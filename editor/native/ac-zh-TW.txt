@@ -1,609 +1,695 @@
-jawbreaker	sin	func	(x)	sin($0)	正弦 (角度: 度)
-jawbreaker	cos	func	(x)	cos($0)	餘弦 (角度: 度)
-jawbreaker	tan	func	(x)	tan($0)	正切 (角度: 度)
-jawbreaker	asin	func	(x)	asin($0)	反正弦 → 度 (值為 -1 ~ 1)
-jawbreaker	acos	func	(x)	acos($0)	反餘弦 → 度 (值為 -1 ~ 1)
-jawbreaker	atan	func	(x)	atan($0)	反正切 → 度
-jawbreaker	atan2	func	(a, b)	atan2($0)	atan2(y, x) → 度 (方向角)
-jawbreaker	sinRad	func	(x)	sinRad($0)	正弦 (角度: 弧度)
-jawbreaker	cosRad	func	(x)	cosRad($0)	餘弦 (角度: 弧度)
-jawbreaker	tanRad	func	(x)	tanRad($0)	正切 (角度: 弧度)
-jawbreaker	asinRad	func	(x)	asinRad($0)	反正弦 → 弧度
-jawbreaker	acosRad	func	(x)	acosRad($0)	反餘弦 → 弧度
-jawbreaker	atanRad	func	(x)	atanRad($0)	反正切 → 弧度
-jawbreaker	atan2Rad	func	(a, b)	atan2Rad($0)	atan2(y, x) → 弧度
-jawbreaker	sqrt	func	(x)	sqrt($0)	平方根 (0 以上)
-jawbreaker	pow	func	(a, b)	pow($0)	pow(a, b) = a 的 b 次方
-jawbreaker	ln	func	(x)	ln($0)	自然對數 (大於 0 的值)
-jawbreaker	log10	func	(x)	log10($0)	常用對數 (大於 0 的值)
-jawbreaker	abs	func	(x)	abs($0)	絕對值
-jawbreaker	floor	func	(x)	floor($0)	向下取整 → int
-jawbreaker	ceil	func	(x)	ceil($0)	向上取整 → int
-jawbreaker	round	func	(x)	round($0)	四捨五入 → int
-jawbreaker	digits	func	(x)	digits($0)	位數 (整數部分) → int
-jawbreaker	min	func	(a, b)	min($0)	兩者中較小的值
-jawbreaker	max	func	(a, b)	max($0)	兩者中較大的值
-jawbreaker	random	func	(a, b)	random($0)	random(a, b) = a 以上、b 以下 (不含 b) 的隨機浮點數
+jawbreaker	sin	func	(float.x)	sin($0)	正弦 (角度: 度)
+jawbreaker	cos	func	(float.x)	cos($0)	餘弦 (角度: 度)
+jawbreaker	tan	func	(float.x)	tan($0)	正切 (角度: 度)
+jawbreaker	asin	func	(float.x)	asin($0)	反正弦 → 度 (值為 -1 ~ 1)
+jawbreaker	acos	func	(float.x)	acos($0)	反餘弦 → 度 (值為 -1 ~ 1)
+jawbreaker	atan	func	(float.x)	atan($0)	反正切 → 度
+jawbreaker	atan2	func	(float.a, float.b)	atan2($0)	atan2(y, x) → 度 (方向角)
+jawbreaker	sinRad	func	(float.x)	sinRad($0)	正弦 (角度: 弧度)
+jawbreaker	cosRad	func	(float.x)	cosRad($0)	餘弦 (角度: 弧度)
+jawbreaker	tanRad	func	(float.x)	tanRad($0)	正切 (角度: 弧度)
+jawbreaker	asinRad	func	(float.x)	asinRad($0)	反正弦 → 弧度
+jawbreaker	acosRad	func	(float.x)	acosRad($0)	反餘弦 → 弧度
+jawbreaker	atanRad	func	(float.x)	atanRad($0)	反正切 → 弧度
+jawbreaker	atan2Rad	func	(float.a, float.b)	atan2Rad($0)	atan2(y, x) → 弧度
+jawbreaker	sqrt	func	(float.x)	sqrt($0)	平方根 (0 以上)
+jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a 的 b 次方
+jawbreaker	ln	func	(float.x)	ln($0)	自然對數 (大於 0 的值)
+jawbreaker	log10	func	(float.x)	log10($0)	常用對數 (大於 0 的值)
+jawbreaker	abs	func	(float.x)	abs($0)	絕對值
+jawbreaker	floor	func	(float.x)	floor($0)	向下取整 → int
+jawbreaker	ceil	func	(float.x)	ceil($0)	向上取整 → int
+jawbreaker	round	func	(float.x)	round($0)	四捨五入 → int
+jawbreaker	digits	func	(float.x)	digits($0)	位數 (整數部分) → int
+jawbreaker	min	func	(float.a, float.b)	min($0)	兩者中較小的值
+jawbreaker	max	func	(float.a, float.b)	max($0)	兩者中較大的值
+jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = a 以上、b 以下 (不含 b) 的隨機浮點數
 jawbreaker	pi	func	()	pi($0)	圓周率 3.14159…
-jawbreaker	strLen	func	(s) → int	strLen($0)	字元數
-jawbreaker	subStr	func	(s, from, n) → string	subStr($0)	從第 from 個字元開始的 n 個字元
-jawbreaker	charAt	func	(s, n) → string	charAt($0)	第 n 個字元 (沒有則為 "")
-jawbreaker	findStr	func	(s, t) → int	findStr($0)	t 第一次出現的字元索引 (沒有則為 0)
-jawbreaker	replaceStr	func	(s, old, new) → string	replaceStr($0)	把所有 old 替換為 new
-jawbreaker	upperStr	func	(s) → string	upperStr($0)	英文轉大寫
-jawbreaker	lowerStr	func	(s) → string	lowerStr($0)	英文轉小寫
-jawbreaker	trimStr	func	(s) → string	trimStr($0)	去掉首尾的空格 · 換行
-jawbreaker	startsWith	func	(s, t) → bit	startsWith($0)	s 以 t 開頭時為 1
-jawbreaker	endsWith	func	(s, t) → bit	endsWith($0)	s 以 t 結尾時為 1
-jawbreaker	toInt	func	(s) → int	toInt($0)	字串 → int (不是數字則為 0)
-jawbreaker	toFloat	func	(s) → float	toFloat($0)	字串 → float (不是數字則為 0)
-jawbreaker	splitStr	func	(s, sep) → list	splitStr($0)	按分隔符拆分成的 list — 只能直接放入串列變數
-jawbreaker	joinStr	func	(list, sep) → string	joinStr($0)	用 sep 連接列表 · compound 的項
-jawbreaker	toJson	func	(v) → string	toJson($0)	把值變成 JSON 文字 (與 genJson 相同)
-jawbreaker	fromJson	func	(s) → compound	fromJson($0)	JSON 文字 → compound ({ } → [["名稱", 值], …] · 最外層不是陣列則 [值])
-jawbreaker	urlEncode	func	(s) → string	urlEncode($0)	變成可放入網址的形式 (%XX)
-jawbreaker	urlDecode	func	(s) → string	urlDecode($0)	解碼 %XX · + (錯誤處保持原樣)
-jawbreaker	base64	func	(s) → string	base64($0)	UTF-8 → base64
-jawbreaker	fromBase64	func	(s) → string	fromBase64($0)	base64 → 文字 (錯誤或不是文字則 "")
-jawbreaker	sha256Str	func	(s) → string	sha256Str($0)	SHA-256 (64 個十六進位字元)
-jawbreaker	randomToken	func	(n) → string	randomToken($0)	用安全亂數產生 n 個十六進位字元 (1 ~ 1024)
+jawbreaker	strLen	func	(string.text) → int	strLen($0)	字元數
+jawbreaker	subStr	func	(string.text, int.from, int.n) → string	subStr($0)	從第 from 個字元開始的 n 個字元
+jawbreaker	charAt	func	(string.text, int.n) → string	charAt($0)	第 n 個字元 (沒有則為 "")
+jawbreaker	findStr	func	(string.text, string.text2) → int	findStr($0)	t 第一次出現的字元索引 (沒有則為 0)
+jawbreaker	replaceStr	func	(string.text, string.old, string.new) → string	replaceStr($0)	把所有 old 替換為 new
+jawbreaker	upperStr	func	(string.text) → string	upperStr($0)	英文轉大寫
+jawbreaker	lowerStr	func	(string.text) → string	lowerStr($0)	英文轉小寫
+jawbreaker	trimStr	func	(string.text) → string	trimStr($0)	去掉首尾的空格 · 換行
+jawbreaker	startsWith	func	(string.text, string.text2) → bit	startsWith($0)	s 以 t 開頭時為 1
+jawbreaker	endsWith	func	(string.text, string.text2) → bit	endsWith($0)	s 以 t 結尾時為 1
+jawbreaker	toInt	func	(string.text) → int	toInt($0)	字串 → int (不是數字則為 0)
+jawbreaker	toFloat	func	(string.text) → float	toFloat($0)	字串 → float (不是數字則為 0)
+jawbreaker	splitStr	func	(string.text, string.sep) → list	splitStr($0)	按分隔符拆分成的 list — 只能直接放入串列變數
+jawbreaker	joinStr	func	(list.items, string.sep) → string	joinStr($0)	用 sep 連接列表 · compound 的項
+jawbreaker	toJson	func	(any.value) → string	toJson($0)	把值變成 JSON 文字 (與 genJson 相同)
+jawbreaker	fromJson	func	(string.text) → compound	fromJson($0)	JSON 文字 → compound ({ } → [["名稱", 值], …] · 最外層不是陣列則 [值])
+jawbreaker	urlEncode	func	(string.text) → string	urlEncode($0)	變成可放入網址的形式 (%XX)
+jawbreaker	urlDecode	func	(string.text) → string	urlDecode($0)	解碼 %XX · + (錯誤處保持原樣)
+jawbreaker	base64	func	(string.text) → string	base64($0)	UTF-8 → base64
+jawbreaker	fromBase64	func	(string.text) → string	fromBase64($0)	base64 → 文字 (錯誤或不是文字則 "")
+jawbreaker	sha256Str	func	(string.text) → string	sha256Str($0)	SHA-256 (64 個十六進位字元)
+jawbreaker	randomToken	func	(int.n) → string	randomToken($0)	用安全亂數產生 n 個十六進位字元 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	目前 run 的 id (run call 名稱 · 否則為固定十六進位 xxxx-xxxx-xxxx-xxxx)
-jawbreaker	runState	func	("id") → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
-jawbreaker	setVarHouse	builtin	(共享緩衝區)	setVarHouse($0);	jawbreaker · 把共享緩衝區 (jaw.share) 設為變數之家 — var house 變數 · C · Python · JS 使用同一塊記憶體 (只一次)
-jawbreaker	share	func	(位元組數) → data	share($0)	共享緩衝區 (填 0 · 大小固定 · 與 C jb_buf · Python memoryview · JS ArrayBuffer 無複製共用記憶體)
+jawbreaker	runState	func	(string.id) → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
+jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 把共享緩衝區 (jaw.share) 設為變數之家 — var house 變數 · C · Python · JS 使用同一塊記憶體 (只一次)
+jawbreaker	share	func	(any.bytes) → data	share($0)	共享緩衝區 (填 0 · 大小固定 · 與 C jb_buf · Python memoryview · JS ArrayBuffer 無複製共用記憶體)
+jawbreaker	nowYear	var	int	nowYear	jawbreaker · 目前年份 (如 2026)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 目前年份 (如 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 目前月份 (1 ~ 12)
+jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 目前月份 (1 ~ 12)
+jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今天的日期 (1 ~ 31)
 jawbreaker	nowDate	var	int	nowDate	jawbreaker · 今天的日期 (1 ~ 31)
 jawbreaker	nowDay	var	int	nowDay	jawbreaker · 星期 (0 日 · 1 一 … 6 六)
+jawbreaker	nowDay	var	int	nowDay	jawbreaker · 星期 (0 日 · 1 一 … 6 六)
+jawbreaker	nowHour	var	int	nowHour	jawbreaker · 目前小時 (0 ~ 23)
 jawbreaker	nowHour	var	int	nowHour	jawbreaker · 目前小時 (0 ~ 23)
 jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 目前分鐘 (0 ~ 59)
+jawbreaker	nowMinute	var	int	nowMinute	jawbreaker · 目前分鐘 (0 ~ 59)
+jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 目前秒 (0 ~ 59)
 jawbreaker	nowSecond	var	int	nowSecond	jawbreaker · 目前秒 (0 ~ 59)
 jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 目前毫秒 (0 ~ 999)
+jawbreaker	nowMilli	var	int	nowMilli	jawbreaker · 目前毫秒 (0 ~ 999)
+jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒數 (小數 = 毫秒)
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒數 (小數 = 毫秒)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初為本機時區)
-jawbreaker	isKeyInput	func	("按鍵") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
-jawbreaker	fileExists	func	("경로") → bit	fileExists("$0")	jawbreaker · 專案中有該檔案 (資料夾) 時為 1
-jawbreaker	log	builtin	(值)	log($0);	jawbreaker · 輸出到除錯日誌
-jawbreaker	print	builtin	(值)	print($0);	jawbreaker · 輸出到除錯日誌
-jawbreaker	wait	builtin	(int ms)	wait($0);	jawbreaker · 等待 ms 毫秒
+jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初為本機時區)
+jawbreaker	isKeyInput	func	(string.key) → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
+jawbreaker	fileExists	func	(string.path) → bit	fileExists("$0")	jawbreaker · 專案中有該檔案 (資料夾) 時為 1
+jawbreaker	log	builtin	(any.value)	log($0);	jawbreaker · 輸出到除錯日誌
+jawbreaker	print	builtin	(any.value)	print($0);	jawbreaker · 輸出到除錯日誌
+jawbreaker	wait	builtin	(int.ms)	wait($0);	jawbreaker · 等待 ms 毫秒
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 結束所有正在進行的任務
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · 只結束這個 run{ }
 jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清理記憶體 (釋放快取)
-jawbreaker	sendto	builtin	(string 路徑)	sendto("$0");	jawbreaker · 轉到該 .jb 檔案 — 目前 run 結束 (不再返回)
+jawbreaker	sendto	builtin	(string.path)	sendto("$0");	jawbreaker · 轉到該 .jb 檔案 — 目前 run 結束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最內層 loop (在 loop 外則跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最內層 loop 的開頭 (條件檢查)
-jawbreaker	returnVal	builtin	(v)	returnVal($0);	jawbreaker · 在有回傳值的函式中回傳該值並離開 (舊的 return(值) 仍可用)
-jawbreaker	goTo	builtin	(int 줄)	goTo($0);	jawbreaker · 跳到該行的陳述式 (目前區塊或外層區塊 · 例如返回選單)
-jawbreaker	label	builtin	("名稱")	label("$0");	jawbreaker · 給這一行命名 (goTo("名稱") 跳到這裡)
-jawbreaker	setup	builtin	(string 路徑)	setup("$0");	jawbreaker · 同時執行 .jb 檔案 (不等待，直接到下一行)
-jawbreaker	extends	builtin	(string 부모.jb)	extends("$0");	jawbreaker · 寫在 run{ } 最上面 (第一行) · 繼承父檔案的變數 · 函式 · run{ } (同名 func 用自己的)
-jawbreaker	deBug	builtin	(string 경로) save as ("id")	deBug("$0");	jawbreaker · 同時執行 .jb 檔案 · 出錯也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
-jawbreaker	termDebug	builtin	("id")	termDebug("$0");	jawbreaker · 停止用 deBug 啟動的檔案並刪除該項
-jawbreaker	breakRun	builtin	("id")	breakRun("$0");	jawbreaker · 停止該 id 的 run (不再執行 · "id.物件" = 該物件的 run)
-jawbreaker	freezeRun	builtin	("id")	freezeRun("$0");	jawbreaker · 凍結該 id 的 run (原地停止 · wait 時間也停止 · 用 reviveRun 繼續)
-jawbreaker	reviveRun	builtin	("id")	reviveRun("$0");	jawbreaker · 恢復凍結的 run (從凍結處繼續)
-jawbreaker	throw	builtin	("메시지")	throw("$0");	jawbreaker · 故意產生錯誤 (在 deBug 啟動的檔案中則留在該 id)
-jawbreaker	timeSetUtc	builtin	(小時)	timeSetUtc($0);	jawbreaker · jaw.now… 改為 UTC+小時 (-14 ~ 14 · 9 = 韓國)
-jawbreaker	setFps	builtin	(n)	setFps($0);	jawbreaker · 每秒影格數 (1 ~ 1000 · 預設 60 · 上限為螢幕更新率)
-jawbreaker	setMaxCore	builtin	(n)	setMaxCore($0);	jawbreaker · 最大核心數 (僅限 Use 與 run 之間 · 0 = 自動 · 超過電腦核心數則為電腦核心數)
-jawbreaker	setCoreShare	builtin	([n, …])	setCoreShare([$0]);	jawbreaker · 核心份額 (僅限 Use 與 run 之間 · run setVirtualCore(k) 的份額 · [] = 自動)
-jawbreaker	copyText	builtin	("글자")	copyText($0);	jawbreaker · 把文字放到剪貼簿
+jawbreaker	returnVal	builtin	(any.value)	returnVal($0);	jawbreaker · 在有回傳值的函式中回傳該值並離開 (舊的 return(值) 仍可用)
+jawbreaker	goTo	builtin	(int.line)	goTo($0);	jawbreaker · 跳到該行的陳述式 (目前區塊或外層區塊 · 例如返回選單)
+jawbreaker	label	builtin	(string.name)	label("$0");	jawbreaker · 給這一行命名 (goTo("名稱") 跳到這裡)
+jawbreaker	setup	builtin	(string.path)	setup("$0");	jawbreaker · 同時執行 .jb 檔案 (不等待，直接到下一行)
+jawbreaker	extends	builtin	(string.parent)	extends("$0");	jawbreaker · 寫在 run{ } 最上面 (第一行) · 繼承父檔案的變數 · 函式 · run{ } (同名 func 用自己的)
+jawbreaker	deBug	builtin	(string.path) save as ("id")	deBug("$0");	jawbreaker · 同時執行 .jb 檔案 · 出錯也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
+jawbreaker	termDebug	builtin	(string.id)	termDebug("$0");	jawbreaker · 停止用 deBug 啟動的檔案並刪除該項
+jawbreaker	breakRun	builtin	(string.id)	breakRun("$0");	jawbreaker · 停止該 id 的 run (不再執行 · "id.物件" = 該物件的 run)
+jawbreaker	freezeRun	builtin	(string.id)	freezeRun("$0");	jawbreaker · 凍結該 id 的 run (原地停止 · wait 時間也停止 · 用 reviveRun 繼續)
+jawbreaker	reviveRun	builtin	(string.id)	reviveRun("$0");	jawbreaker · 恢復凍結的 run (從凍結處繼續)
+jawbreaker	throw	builtin	(string.message)	throw("$0");	jawbreaker · 故意產生錯誤 (在 deBug 啟動的檔案中則留在該 id)
+jawbreaker	timeSetUtc	builtin	(float.hours)	timeSetUtc($0);	jawbreaker · jaw.now… 改為 UTC+小時 (-14 ~ 14 · 9 = 韓國)
+jawbreaker	setFps	builtin	(float.n)	setFps($0);	jawbreaker · 每秒影格數 (1 ~ 1000 · 預設 60 · 上限為螢幕更新率)
+jawbreaker	setMaxCore	builtin	(int.n)	setMaxCore($0);	jawbreaker · 最大核心數 (僅限 Use 與 run 之間 · 0 = 自動 · 超過電腦核心數則為電腦核心數)
+jawbreaker	setCoreShare	builtin	([int.share, …])	setCoreShare([$0]);	jawbreaker · 核心份額 (僅限 Use 與 run 之間 · run setVirtualCore(k) 的份額 · [] = 自動)
+jawbreaker	copyText	builtin	(string.text)	copyText($0);	jawbreaker · 把文字放到剪貼簿
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪貼簿中的文字 (沒有則 "")
-jawbreaker	textInput	builtin	(1)	textInput(1);	jawbreaker · 開啟文字輸入 (手機 = 螢幕鍵盤)
-jawbreaker	setInput	builtin	("글자")	setInput("$0");	jawbreaker · 取代輸入行 · inputDone 歸 0
+jawbreaker	textInput	builtin	(bit.on)	textInput(1);	jawbreaker · 開啟文字輸入 (手機 = 螢幕鍵盤)
+jawbreaker	setInput	builtin	(string.text)	setInput("$0");	jawbreaker · 取代輸入行 · inputDone 歸 0
+jawbreaker	inputText	var	string	inputText	jawbreaker · 輸入的文字 (含組字中)
 jawbreaker	inputText	var	string	inputText	jawbreaker · 輸入的文字 (含組字中)
 jawbreaker	Lang	var	string	Lang	jawbreaker · 啟動遊戲的人的語言 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	Lang	var	string	Lang	jawbreaker · 啟動遊戲的人的語言 (ko · en · ja · zh-CN · zh-TW …)
+jawbreaker	maxCore	var	int	maxCore	jawbreaker · 目前使用的核心數
 jawbreaker	maxCore	var	int	maxCore	jawbreaker · 目前使用的核心數
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 後為 1
-jawbreaker	keyClick	builtin	(string 按鍵)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
-jawbreaker	keyPush	builtin	(string 按鍵)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
-jawbreaker	keyRlse	builtin	(string 按鍵)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵
-jawbreaker	setJson	builtin	("id", 值)	setJson($0);	jawbreaker · 把值以 JSON 形式存起來 (compound 等任何值 · 當時的副本)
-jawbreaker	genJson	builtin	("路徑.json", "id")	genJson($0);	jawbreaker · 把存起來的 JSON 儲存為檔案
-jawbreaker	loadJson	builtin	("路徑.json", "變數")	loadJson($0);	jawbreaker · 把 JSON 檔案讀入 compound 變數
-jawbreaker	copyFileData	builtin	("路徑") as ("data 變數")	copyFileData("$0");	jawbreaker · 把專案檔案的位元組放進 data 變數
-jawbreaker	overWriteFile	builtin	(值, "路徑")	overWriteFile($0);	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
-jawbreaker	exportFile	builtin	("路徑.json", "檔案名稱")	exportFile($0);	jawbreaker · 把該檔案混淆後下載到裝置
-jawbreaker	openFile	builtin	("路徑.json")	openFile("$0");	jawbreaker · 選擇裝置上的檔案並匯入到該路徑 (等待選擇)
-Zerver	peerOn	func	("이름") → bit	peerOn("$0")	Zerver · 連接後端時為 1
-Zerver	peerMsgs	func	("이름") → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知數
-Zerver	clients	func	("이름") → int	clients("$0")	Zerver · 伺服器: 目前連線數
-Zerver	ping	func	("이름"[, 연결번호]) → int	ping("$0")	Zerver · 伺服器: 延遲 ms (平均 · 該連線 · -1 = 未知)
-Zerver	stats	func	("이름") → compound	stats("$0")	Zerver · 伺服器資料 [["名稱", 值], …] (用 dis 監控)
-Zerver	getHeader	func	(머리, "이름") → string	getHeader($0)	Zerver · 從收到的 HTTP 標頭 (m[4][3]) 取該值 (沒有則 "")
-Zerver	getCookie	func	(머리, "이름") → string	getCookie($0)	Zerver · 收到的 HTTP 標頭 (m[4][3]) 中的 Cookie 值 (沒有則 "")
-Zerver	conns	func	("이름") → compound	conns("$0")	Zerver · 伺服器: [[連線號, "來源", 延遲], …]
-Zerver	connect	builtin	("이름", "ws://…")	connect($0);	Zerver · 透過 WebSocket 連接外部程式 (後端)
-Zerver	spawn	builtin	("이름", "명령", ["인자", …])	spawn($0);	Zerver · 啟動外部程式並透過標準輸入輸出連接 (僅 EXE)
-Zerver	emit	builtin	("이름", "알림", 값)	emit($0);	Zerver · 向後端發送通知
-Zerver	ask	builtin	("이름", "함수", [인자, …]) as ("변수")	ask($0);	Zerver · 呼叫後端函式並等待回答 (最多 10 秒)
-Zerver	receive	builtin	("이름") as ("compound 변수")	receive("$0");	Zerver · 等待後端發來的下一個通知 → [名稱, 值]
-Zerver	disconnect	builtin	("名稱")	disconnect("$0");	Zerver · 關閉後端連接
-Zerver	reconnect	builtin	("名稱")	reconnect("$0");	Zerver · 以相同位址重新連接 (斷開後 · disconnect 後也可)
-Zerver	receiveFor	builtin	("이름", "키" 또는 [키, …]) as ("compound 변수")	receiveFor($0);	Zerver · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
-Zerver	handle	builtin	("이름", "키" 또는 [키, …], 함수)	handle($0);	Zerver · 每次收到該鍵的內容時呼叫函式(m) — func(compound) string 則用回傳的文字回答
-Zerver	host	builtin	("이름", 포트)	host($0);	Zerver · 開啟伺服器，接受用戶端的 connect (僅 EXE · 所有位址)
-Zerver	start	builtin	("名稱")	start("$0");	Zerver · 依 serverSettings.json 開啟伺服器 (連接埠 · 僅本機 · 憑證 · 最大封包 · 每秒 · 同時連線 · 僅 EXE)
-Zerver	hostTls	builtin	("이름", 포트, "인증서.pfx", "비밀번호")	hostTls($0);	Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx 或 PEM (fullchain.pem, privkey.pem) · 僅 EXE)
-Zerver	limit	builtin	("이름", 최대 바이트, 초당)	limit($0);	Zerver · 保護伺服器: 本文 · 訊息最大位元組 · 每秒連線 · 訊息 (0 = 預設 · 不限)
-Zerver	route	builtin	("이름", "GET /경로")	route($0);	Zerver · 伺服器: 設定要接收的 HTTP 路徑 (其他 404 · "/api/*" = 其下全部)
-Zerver	serve	builtin	("이름", "/", "폴더")	serve($0);	Zerver · 伺服器: 以該路徑傳送資料夾的檔案 (index.html · 304 · 僅 EXE)
-Zerver	cors	builtin	("이름", "https://…")	cors($0);	Zerver · 伺服器: 允許讀取的網頁位址 (CORS · "*" = 任何人 · "" = 關閉)
-Zerver	every	builtin	("이름", "타이머", ms)	every($0);	Zerver · 伺服器計時器: 每 ms 在 receive 中放入 ["timer", 0, 計時器, 0, 0] (僅 EXE)
-Zerver	after	builtin	("이름", "타이머", ms)	after($0);	Zerver · 伺服器計時器: ms 後一次 (僅 EXE)
-Zerver	stopTimer	builtin	("이름", "타이머")	stopTimer($0);	Zerver · 停止伺服器計時器
-Zerver	reply	builtin	("이름", 요청번호, 값)	reply($0);	Zerver · 伺服器: 回答收到的 ask
-Zerver	replyErr	builtin	("이름", 요청번호, "메시지")	replyErr($0);	Zerver · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
-Zerver	respond	builtin	("이름", 요청번호, 상태, 값)	respond($0);	Zerver · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
-Zerver	setHeader	builtin	("이름", 요청번호, "머리 이름", "값")	setHeader($0);	Zerver · 伺服器: 為 HTTP 回應加標頭 (Set-Cookie · Location 等 · 多次 = 多行)
-Zerver	emitTo	builtin	("이름", 연결번호, "알림", 값)	emitTo($0);	Zerver · 伺服器: 只向一個用戶端發送通知
-Zerver	setId	builtin	("이름", 연결번호, "id")	setId($0);	Zerver · 伺服器: 給連線加 id (/list · /kick · /banid · 已封則斷開)
-Zerver	kick	builtin	("이름", 연결번호)	kick($0);	Zerver · 伺服器: 踢出
-Zerver	banIp	builtin	("이름", "IP" 또는 연결번호)	banIp($0);	Zerver · 伺服器: 封鎖 IP (data/bans.json)
-Zerver	banId	builtin	("이름", "id" 또는 연결번호)	banId($0);	Zerver · 伺服器: 封鎖 id (data/bans.json)
-Zerver	unban	builtin	("이름", "IP 또는 id")	unban($0);	Zerver · 伺服器: 解除封鎖
-Zerver	idOf	func	("이름", 연결번호) → string	idOf($0)	Zerver · 伺服器: setId 設定的 id
-Zerver	bans	func	("이름") → compound	bans("$0")	Zerver · 伺服器: 封鎖清單 [["ip" 或 "id", 值], …]
-Zerver	get	builtin	("주소") as ("변수")	get("$0");	Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]
-Zerver	request	builtin	("방법", "주소", 본문, "머리") as ("변수")	request($0);	Zerver · 呼叫 Web API (方法 · 位址 · 本文 · 標頭) → string = 本文 · int = 狀態 · compound = [狀態, 本文]
-Store	has	func	("모음", "키") → bit	has("$0", "")	Store · 有該鍵則為 1
-Store	count	func	("모음") → int	count("$0")	Store · 鍵數
-Store	length	func	("모음") → int	length("$0")	Store · 追加數
-Store	set	builtin	("모음", "키", 값)	set($0);	Store · 把值放入鍵 (已有則替換)
-Store	get	builtin	("모음", "키") as ("변수")	get($0);	Store · 取出 (沒有則為預設值)
-Store	remove	builtin	("모음", "키")	remove($0);	Store · 刪除鍵
-Store	keys	builtin	("모음") as ("compound 변수")	keys("$0");	Store · 鍵列表
-Store	append	builtin	("모음", 값)	append($0);	Store · 追加到末尾
-Store	items	builtin	("모음") as ("compound 변수")	items("$0");	Store · 所有追加的內容
-Store	clear	builtin	("모음")	clear("$0");	Store · 清空集合
-Store	itemsRange	builtin	("모음", 시작, 개수) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加內容的一部分 (從 1 開始 · 負數 = 從末尾)
-Store	keysRange	builtin	("모음", 시작, 개수) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 鍵列表的一部分 (從 1 開始 · 負數 = 從末尾)
-Store	itemAt	builtin	("모음", 번호) as ("변수")	itemAt("$0", -1);	Store · 一筆追加內容 (-1 = 最後 · 沒有則為預設值)
-Store	update	builtin	("모음", "키", "이름", 값)	update($0);	Store · 只改 [[名稱, 值], …] 值中的一項
-Store	flush	builtin	("모음")	flush("$0");	Store · 確實寫到磁碟 (EXE)
-Locmitt	host	builtin	(최대 인원)	host($0);	Locmitt · 房主 · 開序號房間 (EXE · APK)
-Locmitt	join	builtin	("일련번호")	join("$0");	Locmitt · 用序號加入
+jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 後為 1
+jawbreaker	keyClick	builtin	(string.key)	keyClick("$0");	jawbreaker · 如同輕按了一下該鍵 (1 幀)
+jawbreaker	keyPush	builtin	(string.key)	keyPush("$0");	jawbreaker · 如同一直按住該鍵 (直到 keyRlse)
+jawbreaker	keyRlse	builtin	(string.key)	keyRlse("$0");	jawbreaker · 鬆開用 keyPush · keyClick 按下的鍵
+jawbreaker	setJson	builtin	(string.id, json.value)	setJson($0);	jawbreaker · 把值以 JSON 形式存起來 (compound 等任何值 · 當時的副本)
+jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · 把存起來的 JSON 儲存為檔案
+jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · 把 JSON 檔案讀入 compound 變數
+jawbreaker	copyFileData	builtin	(string.path) as ("data 變數")	copyFileData("$0");	jawbreaker · 把專案檔案的位元組放進 data 變數
+jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
+jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 把該檔案混淆後下載到裝置
+jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 選擇裝置上的檔案並匯入到該路徑 (等待選擇)
+Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 連接後端時為 1
+Zerver	peerMsgs	func	(string.name) → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知數
+Zerver	clients	func	(string.name) → int	clients("$0")	Zerver · 伺服器: 目前連線數
+Zerver	ping	func	(string.name[, int.conn]) → int	ping("$0")	Zerver · 伺服器: 延遲 ms (平均 · 該連線 · -1 = 未知)
+Zerver	stats	func	(string.name) → compound	stats("$0")	Zerver · 伺服器資料 [["名稱", 值], …] (用 dis 監控)
+Zerver	getHeader	func	(compound.headers, string.name) → string	getHeader($0)	Zerver · 從收到的 HTTP 標頭 (m[4][3]) 取該值 (沒有則 "")
+Zerver	getCookie	func	(compound.headers, string.name) → string	getCookie($0)	Zerver · 收到的 HTTP 標頭 (m[4][3]) 中的 Cookie 值 (沒有則 "")
+Zerver	conns	func	(string.name) → compound	conns("$0")	Zerver · 伺服器: [[連線號, "來源", 延遲], …]
+Zerver	connect	builtin	(string.name, string.ws)	connect($0);	Zerver · 透過 WebSocket 連接外部程式 (後端)
+Zerver	spawn	builtin	(string.name, string.command, json.arg)	spawn($0);	Zerver · 啟動外部程式並透過標準輸入輸出連接 (僅 EXE)
+Zerver	emit	builtin	(string.name, string.event, any.value)	emit($0);	Zerver · 向後端發送通知
+Zerver	ask	builtin	(string.name, string.func, json.arg) as ("변수")	ask($0);	Zerver · 呼叫後端函式並等待回答 (最多 10 秒)
+Zerver	receive	builtin	(string.name) as ("compound 변수")	receive("$0");	Zerver · 等待後端發來的下一個通知 → [名稱, 值]
+Zerver	disconnect	builtin	(string.name)	disconnect("$0");	Zerver · 關閉後端連接
+Zerver	reconnect	builtin	(string.name)	reconnect("$0");	Zerver · 以相同位址重新連接 (斷開後 · disconnect 後也可)
+Zerver	receiveFor	builtin	(string.name, string.keyOrList) as ("compound 변수")	receiveFor($0);	Zerver · 只等待該鍵 (通知名 · 伺服器上為類型 · 函式 · HTTP 路徑) 的內容 — 多個檔案分擔
+Zerver	handle	builtin	(string.name, string.keyOrList, string.func)	handle($0);	Zerver · 每次收到該鍵的內容時呼叫函式(m) — func(compound) string 則用回傳的文字回答
+Zerver	host	builtin	(string.name, int.port)	host($0);	Zerver · 開啟伺服器，接受用戶端的 connect (僅 EXE · 所有位址)
+Zerver	start	builtin	(string.name)	start("$0");	Zerver · 依 serverSettings.json 開啟伺服器 (連接埠 · 僅本機 · 憑證 · 最大封包 · 每秒 · 同時連線 · 僅 EXE)
+Zerver	hostTls	builtin	(string.name, int.port, string.certPfx, string.password)	hostTls($0);	Zerver · 開啟安全伺服器 (https · wss · 憑證 .pfx 或 PEM (fullchain.pem, privkey.pem) · 僅 EXE)
+Zerver	limit	builtin	(string.name, int.maxBytes, int.perSec)	limit($0);	Zerver · 保護伺服器: 本文 · 訊息最大位元組 · 每秒連線 · 訊息 (0 = 預設 · 不限)
+Zerver	route	builtin	(string.name, string.gETPath)	route($0);	Zerver · 伺服器: 設定要接收的 HTTP 路徑 (其他 404 · "/api/*" = 其下全部)
+Zerver	serve	builtin	(string.name, string.text, string.folder)	serve($0);	Zerver · 伺服器: 以該路徑傳送資料夾的檔案 (index.html · 304 · 僅 EXE)
+Zerver	cors	builtin	(string.name, string.https)	cors($0);	Zerver · 伺服器: 允許讀取的網頁位址 (CORS · "*" = 任何人 · "" = 關閉)
+Zerver	every	builtin	(string.name, string.timer, int.ms)	every($0);	Zerver · 伺服器計時器: 每 ms 在 receive 中放入 ["timer", 0, 計時器, 0, 0] (僅 EXE)
+Zerver	after	builtin	(string.name, string.timer, int.ms)	after($0);	Zerver · 伺服器計時器: ms 後一次 (僅 EXE)
+Zerver	stopTimer	builtin	(string.name, string.timer)	stopTimer($0);	Zerver · 停止伺服器計時器
+Zerver	reply	builtin	(string.name, int.request, any.value)	reply($0);	Zerver · 伺服器: 回答收到的 ask
+Zerver	replyErr	builtin	(string.name, int.request, string.message)	replyErr($0);	Zerver · 伺服器: 以錯誤回答收到的 ask (該用戶端的那一行出錯)
+Zerver	respond	builtin	(string.name, int.request, int.status, any.value)	respond($0);	Zerver · 伺服器: 以該狀態回答 HTTP 請求 (字串 = text · 其他 = JSON)
+Zerver	setHeader	builtin	(string.name, int.request, string.headerName, string.value)	setHeader($0);	Zerver · 伺服器: 為 HTTP 回應加標頭 (Set-Cookie · Location 等 · 多次 = 多行)
+Zerver	emitTo	builtin	(string.name, int.conn, string.event, any.value)	emitTo($0);	Zerver · 伺服器: 只向一個用戶端發送通知
+Zerver	setId	builtin	(string.name, int.conn, string.id)	setId($0);	Zerver · 伺服器: 給連線加 id (/list · /kick · /banid · 已封則斷開)
+Zerver	kick	builtin	(string.name, int.conn)	kick($0);	Zerver · 伺服器: 踢出
+Zerver	banIp	builtin	(string.name, string.ipOrConn)	banIp($0);	Zerver · 伺服器: 封鎖 IP (data/bans.json)
+Zerver	banId	builtin	(string.name, string.idOrConn)	banId($0);	Zerver · 伺服器: 封鎖 id (data/bans.json)
+Zerver	unban	builtin	(string.name, string.iPOrId)	unban($0);	Zerver · 伺服器: 解除封鎖
+Zerver	idOf	func	(string.name, int.conn) → string	idOf($0)	Zerver · 伺服器: setId 設定的 id
+Zerver	bans	func	(string.name) → compound	bans("$0")	Zerver · 伺服器: 封鎖清單 [["ip" 或 "id", 值], …]
+Zerver	get	builtin	(string.address) as ("변수")	get("$0");	Zerver · 以 GET 呼叫 Web API → string = 本文 · int = 狀態 · compound = [狀態, 本文]
+Zerver	request	builtin	(string.method, string.address, any.body, string.headers) as ("변수")	request($0);	Zerver · 呼叫 Web API (方法 · 位址 · 本文 · 標頭) → string = 本文 · int = 狀態 · compound = [狀態, 本文]
+Store	has	func	(string.collection, string.key) → bit	has("$0", "")	Store · 有該鍵則為 1
+Store	count	func	(string.collection) → int	count("$0")	Store · 鍵數
+Store	length	func	(string.collection) → int	length("$0")	Store · 追加數
+Store	set	builtin	(string.collection, string.key, any.value)	set($0);	Store · 把值放入鍵 (已有則替換)
+Store	get	builtin	(string.collection, string.key) as ("변수")	get($0);	Store · 取出 (沒有則為預設值)
+Store	remove	builtin	(string.collection, string.key)	remove($0);	Store · 刪除鍵
+Store	keys	builtin	(string.collection) as ("compound 변수")	keys("$0");	Store · 鍵列表
+Store	append	builtin	(string.collection, any.value)	append($0);	Store · 追加到末尾
+Store	items	builtin	(string.collection) as ("compound 변수")	items("$0");	Store · 所有追加的內容
+Store	clear	builtin	(string.collection)	clear("$0");	Store · 清空集合
+Store	itemsRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加內容的一部分 (從 1 開始 · 負數 = 從末尾)
+Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 鍵列表的一部分 (從 1 開始 · 負數 = 從末尾)
+Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · 一筆追加內容 (-1 = 最後 · 沒有則為預設值)
+Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · 只改 [[名稱, 值], …] 值中的一項
+Store	flush	builtin	(string.collection)	flush("$0");	Store · 確實寫到磁碟 (EXE)
+Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 開序號房間 (EXE · APK)
+Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序號加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房間代碼 (10 個字元)
-Locmitt	answer	builtin	("코드") as ("string 변수")	answer($0);	Locmitt · 參加者 · 用代碼申請 → 回覆代碼
-Locmitt	accept	builtin	("답신 코드")	accept($0);	Locmitt · 房主 · 讓回覆代碼的人加入
-Locmitt	send	builtin	(값)	send($0);	Locmitt · 傳給所有人
-Locmitt	sendTo	builtin	(번호, 값)	sendTo($0);	Locmitt · 傳給一個人
+Locmitt	answer	builtin	(string.code) as ("string 변수")	answer($0);	Locmitt · 參加者 · 用代碼申請 → 回覆代碼
+Locmitt	accept	builtin	(string.replyCode)	accept($0);	Locmitt · 房主 · 讓回覆代碼的人加入
+Locmitt	send	builtin	(any.value)	send($0);	Locmitt · 傳給所有人
+Locmitt	sendTo	builtin	(int.number, any.value)	sendTo($0);	Locmitt · 傳給一個人
 Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · 接收 → [種類, 編號, 值]
 Locmitt	leave	builtin	()	leave();	Locmitt · 離開 (房主 = 關閉房間)
-Locmitt	kick	builtin	(번호)	kick($0);	Locmitt · 房主 · 踢出
+Locmitt	kick	builtin	(int.number)	kick($0);	Locmitt · 房主 · 踢出
+Locmitt	on	var	bit	on	Locmitt · 在房間中為 1
 Locmitt	on	var	bit	on	Locmitt · 在房間中為 1
 Locmitt	isHost	var	bit	isHost	Locmitt · 是房主為 1
+Locmitt	isHost	var	bit	isHost	Locmitt · 是房主為 1
+Locmitt	me	var	int	me	Locmitt · 我的編號 (房主 = 1)
 Locmitt	me	var	int	me	Locmitt · 我的編號 (房主 = 1)
 Locmitt	count	var	int	count	Locmitt · 房間人數
+Locmitt	count	var	int	count	Locmitt · 房間人數
+Locmitt	msgs	var	int	msgs	Locmitt · 待取數量
 Locmitt	msgs	var	int	msgs	Locmitt · 待取數量
 Locmitt	serial	var	string	serial	Locmitt · 序號 (房主)
+Locmitt	serial	var	string	serial	Locmitt · 序號 (房主)
+Locmitt	netSerial	var	string	netSerial	Locmitt · 網際網路用序號 (UPnP · EXE)
 Locmitt	netSerial	var	string	netSerial	Locmitt · 網際網路用序號 (UPnP · EXE)
 Locmitt	code	var	string	code	Locmitt · 房主的房間代碼
+Locmitt	code	var	string	code	Locmitt · 房主的房間代碼
+Locmitt	peers	var	compound	peers	Locmitt · 房間中的編號
 Locmitt	peers	var	compound	peers	Locmitt · 房間中的編號
 Locmitt	direct	var	int	direct	Locmitt · 參加者之間直接連線數
-DisPlayer	BelongObj	func	("id")	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
-DisPlayer	waitF	func	(int 幀)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
+Locmitt	direct	var	int	direct	Locmitt · 參加者之間直接連線數
+DisPlayer	BelongObj	func	(string.id)	BelongObj("$0");	DisPlayer · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
+DisPlayer	waitF	func	(int.frames)	waitF($0);	DisPlayer · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
-DisPlayer	setDisplayColor	func	(string 十六進位制)	setDisplayColor("#$0");	DisPlayer · 設定顯示畫面顏色 (例: "#1e90ff")
-DisPlayer	setVsync	func	(bit 開)	setVsync($0);	DisPlayer · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
-DisPlayer	setBright	func	(float)	setBright($0);	DisPlayer · 色彩校正 · 亮度 (1 = 不變)
-DisPlayer	setContrast	func	(float)	setContrast($0);	DisPlayer · 色彩校正 · 對比 (1 = 不變)
-DisPlayer	setSaturation	func	(float)	setSaturation($0);	DisPlayer · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
-DisPlayer	setWarmth	func	(float)	setWarmth($0);	DisPlayer · 色彩校正 · 色溫 (−1 ~ 1)
-DisPlayer	setGamma	func	(float)	setGamma($0);	DisPlayer · 色彩校正 · 伽瑪 (1 = 不變)
-DisPlayer	setTint	func	(color, float)	setTint("$0", 0.3);	DisPlayer · 色彩校正 · 疊加顏色 (顏色 · 強度)
-DisPlayer	setVignette	func	(float, float)	setVignette($0, 0.5);	DisPlayer · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
+DisPlayer	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	DisPlayer · 設定顯示畫面顏色 (例: "#1e90ff")
+DisPlayer	setVsync	func	(bit.on)	setVsync($0);	DisPlayer · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
+DisPlayer	setBright	func	(float.bright)	setBright($0);	DisPlayer · 色彩校正 · 亮度 (1 = 不變)
+DisPlayer	setContrast	func	(float.contrast)	setContrast($0);	DisPlayer · 色彩校正 · 對比 (1 = 不變)
+DisPlayer	setSaturation	func	(float.saturation)	setSaturation($0);	DisPlayer · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
+DisPlayer	setWarmth	func	(float.warmth)	setWarmth($0);	DisPlayer · 色彩校正 · 色溫 (−1 ~ 1)
+DisPlayer	setGamma	func	(float.gamma)	setGamma($0);	DisPlayer · 色彩校正 · 伽瑪 (1 = 不變)
+DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer · 色彩校正 · 疊加顏色 (顏色 · 強度)
+DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 色彩校正 · 關閉全部色彩校正
-DisPlayer	setParticle	func	([x, y], string id, [sx, sy], bit 重力, bit 碰撞體, int 數量, float 力, color 顏色)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
-DisPlayer	setFullscreen	func	(bit 開)	setFullscreen($0);	DisPlayer · 全螢幕開 · 關（視窗模式在高更新率下可能略低）
-DisPlayer	setFont	func	("路徑.ttf")	setFont("$0");	DisPlayer · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
+DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
+DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · 全螢幕開 · 關（視窗模式在高更新率下可能略低）
+DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此專案中啟用物件功能
-DisPlayer	setObject	func	([x, y], "id", [寬, 高], 顏色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 建立或覆蓋物件 · 位置為中心
-DisPlayer	setObjScale	func	("id", [寬, 高])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改變大小 · obj.Xscale / obj.Yscale = 目前值
-DisPlayer	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改變位置 · obj.Xpos / obj.Ypos = 目前值
-DisPlayer	getVar	func	("id", "名稱") as 變數	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[1, 2]" 讀到變數中
-DisPlayer	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移動到 [x, y] (等到結束 · 去掉 for 則立即到位)
-DisPlayer	moveEase	func	("id", [x, y], type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 選擇曲線移動到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
-DisPlayer	setText	func	([x, y], "文字內容", "id", 大小, 描邊, 顏色)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文字物件 · 內容用 obj.id.Text 修改 · 描邊為 true/false
-DisPlayer	nudgeObj	func	("id", [左, 上], x 間距, y 間距)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
-DisPlayer	setTextNudge	func	("id", "錨點")	setTextNudge("$0", "left");	DisPlayer · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-DisPlayer	setObjNudge	func	("id", "錨點")	setObjNudge("$0", "left");	DisPlayer · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
+DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 建立或覆蓋物件 · 位置為中心
+DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改變大小 · obj.Xscale / obj.Yscale = 目前值
+DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改變位置 · obj.Xpos / obj.Ypos = 目前值
+DisPlayer	getVar	func	(string.id, string.name) as 變數	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[1, 2]" 讀到變數中
+DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移動到 [x, y] (等到結束 · 去掉 for 則立即到位)
+DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 選擇曲線移動到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
+DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文字物件 · 內容用 obj.id.Text 修改 · 描邊為 true/false
+DisPlayer	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
+DisPlayer	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	DisPlayer · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+DisPlayer	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	DisPlayer · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 顯示角落的 [screenX, screenY] (預設)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隱藏角落的 [screenX, screenY]
-DisPlayer	setResol	func	(int 짧은 쪽)	setResol($0);	DisPlayer · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
+DisPlayer	setResol	func	(int.shortSide)	setResol($0);	DisPlayer · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
-DisPlayer	setLink	func	("id1", "id2")	setLink("$0", "");	DisPlayer · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
-DisPlayer	removeObj	func	("id")	removeObj("$0");	DisPlayer · 刪除物件 (子物件保留)
-DisPlayer	cloneObj	func	("원본", "새 id")	cloneObj($0);	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
-DisPlayer	escParent	func	("id")	escParent("$0");	DisPlayer · 解除父級繼承 — 脫離父物件
-DisPlayer	splitParent	func	("id")	splitParent("$0");	DisPlayer · 解散父物件的家庭 — 分離所有子物件
-DisPlayer	setObjLayer	func	("id", int 圖層)	setObjLayer($0);	DisPlayer · 繪製順序 — 越大越靠上 (預設 0)
-DisPlayer	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	DisPlayer · 把物件及其子物件的圖層上移 n (負數 = 下移)
-DisPlayer	setTxtContent	func	("id", "內容")	setTxtContent("$0", "");	DisPlayer · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
-DisPlayer	tagObj	func	("id", "標籤")	tagObj($0);	DisPlayer · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫
-DisPlayer	setObjCyl	func	([x, y], "id", 半徑, 顏色)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 建立或覆蓋圓形物件 · 位置為中心
-DisPlayer	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
-DisPlayer	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可見 · 255 不透明
-DisPlayer	setObjRenderable	func	("id")	setObjRenderable("$0");	DisPlayer · 隨處繪製 (2倍範圍外也準備)
-DisPlayer	setObjRenderableOut	func	("id")	setObjRenderableOut("$0");	DisPlayer · 取消 setObjRenderable
-DisPlayer	disableObj	func	("id")	disableObj("$0");	DisPlayer · 停用 — 不繪製 · 不移動 (子物件也是)
-DisPlayer	enableObj	func	("id")	enableObj("$0");	DisPlayer · 重新啟用
-DisPlayer	setObjColor	func	("id", 顏色)	setObjColor("$0", "#ffffff");	DisPlayer · 改變顏色 · 加 for ms 則逐漸變化
-DisPlayer	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-DisPlayer	setGlow	func	("id", 顏色, 強度)	setGlow($0);	DisPlayer · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
-DisPlayer	rotateObj	func	("id", 角度, ms)	rotateObj("$0", 90, 500);	DisPlayer · 在目前角度基礎上再旋轉指定角度 (度) — 逆時針為 + · 用 ms 毫秒逐漸旋轉 (0 = 立即)
-DisPlayer	setRenderLimit	func	(int 半徑)	setRenderLimit($0);	DisPlayer · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
-DisPlayer	setTilemap	func	([x, y], "타일맵")	setTilemap($0);	DisPlayer · 鋪設瓦片地圖 (.tl) — 地圖的 [0, 0] 點 (⌖) 放在 [x, y] · 碰撞體自動生成 (需要 colliders)
+DisPlayer	setLink	func	(string.id1, string.id2)	setLink("$0", "");	DisPlayer · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
+DisPlayer	removeObj	func	(string.id)	removeObj("$0");	DisPlayer · 刪除物件 (子物件保留)
+DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 解除父級繼承 — 脫離父物件
+DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 解散父物件的家庭 — 分離所有子物件
+DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 繪製順序 — 越大越靠上 (預設 0)
+DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · 把物件及其子物件的圖層上移 n (負數 = 下移)
+DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
+DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫
+DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 建立或覆蓋圓形物件 · 位置為中心
+DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
+DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可見 · 255 不透明
+DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · 隨處繪製 (2倍範圍外也準備)
+DisPlayer	setObjRenderableOut	func	(string.id)	setObjRenderableOut("$0");	DisPlayer · 取消 setObjRenderable
+DisPlayer	disableObj	func	(string.id)	disableObj("$0");	DisPlayer · 停用 — 不繪製 · 不移動 (子物件也是)
+DisPlayer	enableObj	func	(string.id)	enableObj("$0");	DisPlayer · 重新啟用
+DisPlayer	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	DisPlayer · 改變顏色 · 加 for ms 則逐漸變化
+DisPlayer	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	DisPlayer · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
+DisPlayer	rotateObj	func	(string.id, float.angle, int.ms)	rotateObj("$0", 90, 500);	DisPlayer · 在目前角度基礎上再旋轉指定角度 (度) — 逆時針為 + · 用 ms 毫秒逐漸旋轉 (0 = 立即)
+DisPlayer	setRenderLimit	func	(int.radius)	setRenderLimit($0);	DisPlayer · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
+DisPlayer	setTilemap	func	([float.posX, float.posY], string.tilemap)	setTilemap($0);	DisPlayer · 鋪設瓦片地圖 (.tl) — 地圖的 [0, 0] 點 (⌖) 放在 [x, y] · 碰撞體自動生成 (需要 colliders)
+DisPlayer	displayX	var	int	displayX	DisPlayer · 顯示畫面寬度 (螢幕單位)
 DisPlayer	displayX	var	int	displayX	DisPlayer · 顯示畫面寬度 (螢幕單位)
 DisPlayer	displayY	var	int	displayY	DisPlayer · 顯示畫面高度 (螢幕單位)
+DisPlayer	displayY	var	int	displayY	DisPlayer · 顯示畫面高度 (螢幕單位)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 橫向 (寬 ≥ 高) 時為 1 · 直向時為 0
-obJector	setCube	func	([x, y, z], [w, h, d], "id", color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱子 (面 id_1 ~ 6 · 1 = 頂 · 2 = x+ · 側面逆時針 · 6 = 底)
-obJector	setSphere	func	([x, y, z], [diameter], "id", color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
-obJector	setPlane	func	([x, y, z], [w, 0, d], "id", color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 地板 (朝上 · 面 id_1)
-obJector	setPanel	func	([x, y, z], [x, y, z], "id", color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相對兩角 · 正面 id_1 = 第 1 點左下 · 第 2 點右上的一側 · 背面 id_2)
-obJector	setPolyPanel	func	([x, y], [x, y], [x, y], "id", color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 個頂點的豎立板 (同 dis.setObjPlg)
-obJector	setMesh	func	([x, y, z], [size], "id", vertices, faces, color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 建立的形狀 (每面 id_k)
-obJector	setShape	func	([x, y, z], [尺寸], "id", "形狀", 值, 顏色)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 形狀 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 平滑著色)
-obJector	setLathe	func	([x, y, z], [尺寸], "id", [[半徑, 高度], …], 周邊分段, 顏色)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 輪廓繞 y 軸旋轉產生 (花瓶 · 瓶子)
-obJector	setBlob	func	([x, y, z], [尺寸], "id", [[x, y, z, 半徑], …], 精細度, 顏色)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 負半徑 = 挖去 · 同一 id 再呼叫 = 動畫)
-obJector	setSurface	func	([x, y, z], [尺寸], "id", 頂點, 面, 顏色)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自訂多邊形 (每面 3 個以上頂點 · 平滑著色)
-obJector	setSmooth	func	("id", 級別)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑著色 · 1 ~ 4 細分
-obJector	setFaceCurve	func	("id", 面, 高度, 緩動)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 負高度 = 凹陷 · 緩動 = moveEase 編號 0 ~ 6)
-obJector	setModel	func	([x, y, z], [size], "id", "model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每種材質一個面 id_k)
-obJector	setModelPos	func	("id", [x, y, z])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
-obJector	moveModel	func	("id", [x, y, z], ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 內移動
-obJector	moveEase	func	("id", [x, y, z], type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 選擇曲線移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
-obJector	setRotation	func	("id", [x, y, z])	setRotation("$0", [0, 0, 0]);	obJector · 旋轉角度 (度 · Z → X → Y)
-obJector	rotateModel	func	("id", [x, y, z], ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 從目前角度再旋轉
-obJector	setModelScale	func	("id", [x, y, z])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸
-obJector	orbitCamera	func	(azimuth, elevation, distance)	orbitCamera(35, 25, $0);	obJector · 圍繞注視點的相機
-obJector	orbitDrag	func	(bit)	orbitDrag(1);$0	obJector · 拖曳旋轉相機 (Blender 式)
-obJector	setCamera	func	([eye], [look-at])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 相機位置 · 注視點
-obJector	setFov	func	(deg)	setFov($0);	obJector · 垂直視野角 (預設 50)
-obJector	setLight	func	([x, y, z], 1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
-obJector	setAmbient	func	(0 ~ 1)	setAmbient($0);	obJector · 環境光
-obJector	setLight	func	("id", 強度, 顏色)	setLight("$0", 1, "#ffd166");	obJector · 物件自身發光
-obJector	setObjLight	func	("id", 強度, 顏色)	setObjLight("$0", 1, "#ffffff");	obJector · 物件成為光源
-obJector	setPoint	func	("id", [x, y, z])	setPoint("$0", [0, 0, 0]);	obJector · 點標記
-obJector	setRenderMode	func	("all" | "range" | "watchable")	setRenderMode("$0");	obJector · 繪製範圍 (all · range · watchable)
-obJector	setRenderDistance	func	(n)	setRenderDistance($0);	obJector · 繪製距離 (0 = 無限)
-obJector	setExRender	func	(n)	setExRender($0);	obJector · 模糊繪製 — 距離外為霧 · 模糊紋理
-obJector	setAntiAliasing	func	(bit)	setAntiAliasing($0);	obJector · 抗鋸齒 (3D 邊緣)
-obJector	BelongObj	func	("id")	BelongObj("$0");	obJector · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
-obJector	waitF	func	(int 幀)	waitF($0);	obJector · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
+DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 橫向 (寬 ≥ 高) 時為 1 · 直向時為 0
+obJector	setCube	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱子 (面 id_1 ~ 6 · 1 = 頂 · 2 = x+ · 側面逆時針 · 6 = 底)
+obJector	setSphere	func	([float.posX, float.posY, float.posZ], [float.diameterX, float.diameterY, float.diameterZ], string.id, color.color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
+obJector	setPlane	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, color.color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 地板 (朝上 · 面 id_1)
+obJector	setPanel	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], string.id, color.color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相對兩角 · 正面 id_1 = 第 1 點左下 · 第 2 點右上的一側 · 背面 id_2)
+obJector	setPolyPanel	func	([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 個頂點的豎立板 (同 dis.setObjPlg)
+obJector	setMesh	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 建立的形狀 (每面 id_k)
+obJector	setShape	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.shape, list.values, color.color)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 形狀 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 平滑著色)
+obJector	setLathe	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.radiusHeight, int.sides, color.color)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 輪廓繞 y 軸旋轉產生 (花瓶 · 瓶子)
+obJector	setBlob	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.xYZRadius, int.resolution, color.color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 負半徑 = 挖去 · 同一 id 再呼叫 = 動畫)
+obJector	setSurface	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自訂多邊形 (每面 3 個以上頂點 · 平滑著色)
+obJector	setSmooth	func	(string.id, int.level)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑著色 · 1 ~ 4 細分
+obJector	setFaceCurve	func	(string.id, int.face, float.height, int.ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 負高度 = 凹陷 · 緩動 = moveEase 編號 0 ~ 6)
+obJector	setModel	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.model)	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每種材質一個面 id_k)
+obJector	setModelPos	func	(string.id, [float.posX, float.posY, float.posZ])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
+obJector	moveModel	func	(string.id, [float.posX, float.posY, float.posZ], int.ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 內移動
+obJector	moveEase	func	(string.id, [float.posX, float.posY, float.posZ], int.type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 選擇曲線移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
+obJector	setRotation	func	(string.id, [float.posX, float.posY, float.posZ])	setRotation("$0", [0, 0, 0]);	obJector · 旋轉角度 (度 · Z → X → Y)
+obJector	rotateModel	func	(string.id, [float.rotX, float.rotY, float.rotZ], int.ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 從目前角度再旋轉
+obJector	setModelScale	func	(string.id, [float.posX, float.posY, float.posZ])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸
+obJector	orbitCamera	func	(float.azimuth, float.elevation, float.distance)	orbitCamera(35, 25, $0);	obJector · 圍繞注視點的相機
+obJector	orbitDrag	func	(bit.on)	orbitDrag(1);$0	obJector · 拖曳旋轉相機 (Blender 式)
+obJector	setCamera	func	([float.posX, float.posY, float.posZ], [float.lookX, float.lookY, float.lookZ])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 相機位置 · 注視點
+obJector	setFov	func	(float.deg)	setFov($0);	obJector · 垂直視野角 (預設 50)
+obJector	setLight	func	([float.posX, float.posY, float.posZ], float.strength)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
+obJector	setAmbient	func	(float.ambient)	setAmbient($0);	obJector · 環境光
+obJector	setLight	func	(string.id, float.strength, color.color)	setLight("$0", 1, "#ffd166");	obJector · 物件自身發光
+obJector	setObjLight	func	(string.id, float.strength, color.color)	setObjLight("$0", 1, "#ffffff");	obJector · 物件成為光源
+obJector	setPoint	func	(string.id, [float.posX, float.posY, float.posZ])	setPoint("$0", [0, 0, 0]);	obJector · 點標記
+obJector	setRenderMode	func	(string.allRangeWatchable)	setRenderMode("$0");	obJector · 繪製範圍 (all · range · watchable)
+obJector	setRenderDistance	func	(int.n)	setRenderDistance($0);	obJector · 繪製距離 (0 = 無限)
+obJector	setExRender	func	(int.n)	setExRender($0);	obJector · 模糊繪製 — 距離外為霧 · 模糊紋理
+obJector	setAntiAliasing	func	(bit.on)	setAntiAliasing($0);	obJector · 抗鋸齒 (3D 邊緣)
+obJector	BelongObj	func	(string.id)	BelongObj("$0");	obJector · run{ } 內 · 把整個檔案綁定到物件 (該物件建立時執行)
+obJector	waitF	func	(int.frames)	waitF($0);	obJector · 等待 n 個畫面幀 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 開啟鋪滿螢幕的顯示畫面 · (0, 0) = 左下
-obJector	setDisplayColor	func	(string 十六進位制)	setDisplayColor("#$0");	obJector · 設定顯示畫面顏色 (例: "#1e90ff")
-obJector	setVsync	func	(bit 開)	setVsync($0);	obJector · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
-obJector	setBright	func	(float)	setBright($0);	obJector · 色彩校正 · 亮度 (1 = 不變)
-obJector	setContrast	func	(float)	setContrast($0);	obJector · 色彩校正 · 對比 (1 = 不變)
-obJector	setSaturation	func	(float)	setSaturation($0);	obJector · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
-obJector	setWarmth	func	(float)	setWarmth($0);	obJector · 色彩校正 · 色溫 (−1 ~ 1)
-obJector	setGamma	func	(float)	setGamma($0);	obJector · 色彩校正 · 伽瑪 (1 = 不變)
-obJector	setTint	func	(color, float)	setTint("$0", 0.3);	obJector · 色彩校正 · 疊加顏色 (顏色 · 強度)
-obJector	setVignette	func	(float, float)	setVignette($0, 0.5);	obJector · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
+obJector	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	obJector · 設定顯示畫面顏色 (例: "#1e90ff")
+obJector	setVsync	func	(bit.on)	setVsync($0);	obJector · 開 · 關螢幕更新同步 (vsync) (預設開 · 關 = 依 jaw.setFps 繪製 · HTML 由瀏覽器決定)
+obJector	setBright	func	(float.bright)	setBright($0);	obJector · 色彩校正 · 亮度 (1 = 不變)
+obJector	setContrast	func	(float.contrast)	setContrast($0);	obJector · 色彩校正 · 對比 (1 = 不變)
+obJector	setSaturation	func	(float.saturation)	setSaturation($0);	obJector · 色彩校正 · 飽和度 (1 = 不變 · 0 = 黑白)
+obJector	setWarmth	func	(float.warmth)	setWarmth($0);	obJector · 色彩校正 · 色溫 (−1 ~ 1)
+obJector	setGamma	func	(float.gamma)	setGamma($0);	obJector · 色彩校正 · 伽瑪 (1 = 不變)
+obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector · 色彩校正 · 疊加顏色 (顏色 · 強度)
+obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
 obJector	resetColor	func	()	resetColor();$0	obJector · 色彩校正 · 關閉全部色彩校正
-obJector	setParticle	func	([x, y, z], string id, [sx, sy, sz], bit 重力, bit 碰撞體, int 數量, float 力, color 顏色)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
-obJector	setFullscreen	func	(bit 開)	setFullscreen($0);	obJector · 全螢幕開 · 關（與 dis.setFullscreen 相同）
-obJector	setFont	func	("路徑.ttf")	setFont("$0");	obJector · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
+obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
+obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · 全螢幕開 · 關（與 dis.setFullscreen 相同）
+obJector	setFont	func	(string.path)	setFont("$0");	obJector · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
 obJector	setupObject	func	()	setupObject();$0	obJector · 在此專案中啟用物件功能
-obJector	setObject	func	([x, y], "id", [寬, 高], 顏色)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 建立或覆蓋物件 · 位置為中心
-obJector	setObjScale	func	("id", [寬, 高])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改變大小 · obj.Xscale / obj.Yscale = 目前值
-obJector	setObjPos	func	("id", [x, y])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改變位置 · obj.Xpos / obj.Ypos = 目前值
-obJector	getVar	func	("id", "名稱") as 變數	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[1, 2]" 讀到變數中
-obJector	moveObj	func	("id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移動到 [x, y] (等到結束 · 去掉 for 則立即到位)
-obJector	setText	func	([x, y], "文字內容", "id", 大小, 描邊, 顏色)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文字物件 · 內容用 obj.id.Text 修改 · 描邊為 true/false
-obJector	nudgeObj	func	("id", [左, 上], x 間距, y 間距)	nudgeObj("$0", [true, true], 16, 16);	obJector · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
-obJector	setTextNudge	func	("id", "錨點")	setTextNudge("$0", "left");	obJector · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-obJector	setObjNudge	func	("id", "錨點")	setObjNudge("$0", "left");	obJector · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
+obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 建立或覆蓋物件 · 位置為中心
+obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改變大小 · obj.Xscale / obj.Yscale = 目前值
+obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改變位置 · obj.Xpos / obj.Ypos = 目前值
+obJector	getVar	func	(string.id, string.name) as 變數	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[1, 2]" 讀到變數中
+obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移動到 [x, y] (等到結束 · 去掉 for 則立即到位)
+obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文字物件 · 內容用 obj.id.Text 修改 · 描邊為 true/false
+obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
+obJector	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	obJector · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	obJector · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 顯示角落的 [screenX, screenY] (預設)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隱藏角落的 [screenX, screenY]
-obJector	setResol	func	(int 짧은 쪽)	setResol($0);	obJector · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
+obJector	setResol	func	(int.shortSide)	setResol($0);	obJector · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
 obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
-obJector	setLink	func	("id1", "id2")	setLink("$0", "");	obJector · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
-obJector	removeObj	func	("id")	removeObj("$0");	obJector · 刪除物件 (子物件保留)
-obJector	cloneObj	func	("원본", "새 id")	cloneObj($0);	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
-obJector	escParent	func	("id")	escParent("$0");	obJector · 解除父級繼承 — 脫離父物件
-obJector	splitParent	func	("id")	splitParent("$0");	obJector · 解散父物件的家庭 — 分離所有子物件
-obJector	setObjLayer	func	("id", int 圖層)	setObjLayer($0);	obJector · 繪製順序 — 越大越靠上 (預設 0)
-obJector	ascendObjLayer	func	("id", int n)	ascendObjLayer("$0", 1);	obJector · 把物件及其子物件的圖層上移 n (負數 = 下移)
-obJector	setTxtContent	func	("id", "內容")	setTxtContent("$0", "");	obJector · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
-obJector	tagObj	func	("id", "標籤")	tagObj($0);	obJector · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫
-obJector	setObjCyl	func	([x, y], "id", 半徑, 顏色)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 建立或覆蓋圓形物件 · 位置為中心
-obJector	setObjPlg	func	([x, y], [x, y], [x, y], [x, y], "id", 색)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
-obJector	setObjAlpha	func	("id", 0 ~ 255)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可見 · 255 不透明
-obJector	disableObj	func	("id")	disableObj("$0");	obJector · 停用 — 不繪製 · 不移動 (子物件也是)
-obJector	enableObj	func	("id")	enableObj("$0");	obJector · 重新啟用
-obJector	setObjColor	func	("id", 顏色)	setObjColor("$0", "#ffffff");	obJector · 改變顏色 · 加 for ms 則逐漸變化
-obJector	setObjOverlay	func	("id", 색, 0 ~ 255)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-obJector	setGlow	func	("id", 顏色, 強度)	setGlow($0);	obJector · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
-obJector	rotateObj	func	("id", [x, y, z], ms)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 軸再旋轉 3D 模型 (與 rotateModel 相同) · UI 取一個角度
-obJector	rotateObj	func	("id", "軸", 角度, 類型) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 繞一個軸 (x · y · z) 緩動 (0 ~ 6) 旋轉 3D 模型 · 不等待
-obJector	setRenderLimit	func	(int 半徑)	setRenderLimit($0);	obJector · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
+obJector	setLink	func	(string.id1, string.id2)	setLink("$0", "");	obJector · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
+obJector	removeObj	func	(string.id)	removeObj("$0");	obJector · 刪除物件 (子物件保留)
+obJector	cloneObj	func	(string.source, string.newId)	cloneObj($0);	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+obJector	escParent	func	(string.id)	escParent("$0");	obJector · 解除父級繼承 — 脫離父物件
+obJector	splitParent	func	(string.id)	splitParent("$0");	obJector · 解散父物件的家庭 — 分離所有子物件
+obJector	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	obJector · 繪製順序 — 越大越靠上 (預設 0)
+obJector	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	obJector · 把物件及其子物件的圖層上移 n (負數 = 下移)
+obJector	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	obJector · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
+obJector	tagObj	func	(string.id, string.tag)	tagObj($0);	obJector · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫
+obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 建立或覆蓋圓形物件 · 位置為中心
+obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
+obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可見 · 255 不透明
+obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · 停用 — 不繪製 · 不移動 (子物件也是)
+obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · 重新啟用
+obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · 改變顏色 · 加 for ms 則逐漸變化
+obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	obJector · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
+obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 軸再旋轉 3D 模型 (與 rotateModel 相同) · UI 取一個角度
+obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 繞一個軸 (x · y · z) 緩動 (0 ~ 6) 旋轉 3D 模型 · 不等待
+obJector	setRenderLimit	func	(int.radius)	setRenderLimit($0);	obJector · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
+obJector	displayX	var	int	displayX	obJector · 顯示畫面寬度 (螢幕單位)
 obJector	displayX	var	int	displayX	obJector · 顯示畫面寬度 (螢幕單位)
 obJector	displayY	var	int	displayY	obJector · 顯示畫面高度 (螢幕單位)
+obJector	displayY	var	int	displayY	obJector · 顯示畫面高度 (螢幕單位)
 obJector	idWidthmode	var	bit	idWidthmode	obJector · 橫向 (寬 ≥ 高) 時為 1 · 直向時為 0
-colliders	setVelocity	func	("id", [x, y])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上為 +) · [0, 0] 則停止
-colliders	setVelocityX	func	("id", 속도)	setVelocityX("$0", 0);	colliders · 僅水平速度 (垂直不變)
-colliders	setVelocityY	func	("id", 속도)	setVelocityY("$0", 0);	colliders · 僅垂直速度 (水平不變 · 向上為 +)
-colliders	setAnchor	func	("id", bit)	setAnchor("$0", true);	colliders · 固定 (true) / 解除 (false)
-colliders	setCollider	func	([x, y], [가로, 세로], "id", 탄성, 중력)	setCollider([0, 0], [$0, ], "id", 0.5, true);	colliders · 建立碰撞體 (若存在該 id 的物件則附著其上)
-colliders	setTrigger	func	([x, y], [가로, 세로], "id", hold)	setTrigger([0, 0], [$0, ], "id", false);	colliders · 無碰撞的判定區域 → obj.id.IsTrigged · TriggedId
-colliders	setGravity	func	(f)	setGravity($0);	colliders · 重力倍率 (1 = 980 px/秒²，0 = 無重力，負數 = 向上)
-colliders	setColliderVisible	func	(bit)	setColliderVisible(true$0);	colliders · 顯示碰撞體邊框 (預設: 不顯示)
-colliders	setLink	func	("id1", "id2")	setLink("$0", "");	colliders · 把兩個物件綁在一起 (與 dis.setLink 相同) — 一起移動
-colliders	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材質 (摩擦 · 密度 · 恢復係數)
-colliders	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	colliders · 套用材質 (id 是變數時用這種寫法)
-colliders	setCenter	func	("id", [x, y])	setCenter("$0", [0, 0]);	colliders · 重心 (設定後開啟旋轉物理)
-colliders	setMassCenter	func	("id", [x, y])	setMassCenter("$0", [0, 0]);	colliders · 重心 (設定後開啟旋轉物理)
-colliders	setSpin	func	("id", deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
-colliders	setMass	func	("id", m)	setMass("$0", 1);	colliders · 質量 (預設 = 密度 × 面積 ÷ 10000)
-colliders	push	func	("id", [x, y])	push("$0", [0, 0]);	colliders · 衝量 (速度 += 衝量 / 質量)
+obJector	idWidthmode	var	bit	idWidthmode	obJector · 橫向 (寬 ≥ 高) 時為 1 · 直向時為 0
+colliders	setVelocity	func	(string.id, [float.velX, float.velY])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上為 +) · [0, 0] 則停止
+colliders	setVelocityX	func	(string.id, float.speed)	setVelocityX("$0", 0);	colliders · 僅水平速度 (垂直不變)
+colliders	setVelocityY	func	(string.id, float.speed)	setVelocityY("$0", 0);	colliders · 僅垂直速度 (水平不變 · 向上為 +)
+colliders	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	colliders · 固定 (true) / 解除 (false)
+colliders	setCollider	func	([float.posX, float.posY], [float.width, float.height], string.id, float.bounce, bit.gravity)	setCollider([0, 0], [$0, ], "id", 0.5, true);	colliders · 建立碰撞體 (若存在該 id 的物件則附著其上)
+colliders	setTrigger	func	([float.posX, float.posY], [float.width, float.height], string.id, bit.hold)	setTrigger([0, 0], [$0, ], "id", false);	colliders · 無碰撞的判定區域 → obj.id.IsTrigged · TriggedId
+colliders	setGravity	func	(float.gravity)	setGravity($0);	colliders · 重力倍率 (1 = 980 px/秒²，0 = 無重力，負數 = 向上)
+colliders	setColliderVisible	func	(bit.on)	setColliderVisible(true$0);	colliders · 顯示碰撞體邊框 (預設: 不顯示)
+colliders	setLink	func	(string.id1, string.id2)	setLink("$0", "");	colliders · 把兩個物件綁在一起 (與 dis.setLink 相同) — 一起移動
+colliders	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材質 (摩擦 · 密度 · 恢復係數)
+colliders	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	colliders · 套用材質 (id 是變數時用這種寫法)
+colliders	setCenter	func	(string.id, [float.posX, float.posY])	setCenter("$0", [0, 0]);	colliders · 重心 (設定後開啟旋轉物理)
+colliders	setMassCenter	func	(string.id, [float.posX, float.posY])	setMassCenter("$0", [0, 0]);	colliders · 重心 (設定後開啟旋轉物理)
+colliders	setSpin	func	(string.id, float.deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
+colliders	setMass	func	(string.id, float.mass)	setMass("$0", 1);	colliders · 質量 (預設 = 密度 × 面積 ÷ 10000)
+colliders	push	func	(string.id, [float.forceX, float.forceY])	push("$0", [0, 0]);	colliders · 衝量 (速度 += 衝量 / 質量)
+colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序號) · collidedPointX/Y(.序號) — 碰撞通知
 colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序號) · collidedPointX/Y(.序號) — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
-Canvas	setUi	func	("id")	setUi("$0");	Canvas · 把物件固定在攝影機上 (UI · 位置 = 螢幕座標)
-Canvas	bindInput	func	("按鈕 id") to ("按鍵")	bindInput("$0") to ("");	Canvas · 按住按鈕期間視為按住該鍵 (jaw.isKeyInput)
-Canvas	setasButton	func	("id")	setasButton("$0");	Canvas · 把物件設為按鈕 (can.obj.id.IsButtonClicked)
+Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
+Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · 把物件固定在攝影機上 (UI · 位置 = 螢幕座標)
+Canvas	bindInput	func	(string.buttonId) to ("按鍵")	bindInput("$0") to ("");	Canvas · 按住按鈕期間視為按住該鍵 (jaw.isKeyInput)
+Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · 把物件設為按鈕 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 開啟場景功能
-Canvas	nameScene	func	("名稱")	nameScene("$0");	Canvas · 給目前場景命名
-Canvas	setScene	func	("名稱")	setScene("$0");	Canvas · 建立新場景
-Canvas	popupScene	func	("名稱")	popupScene("$0");	Canvas · 暫停目前場景並開啟該場景 (用 closeScene 關閉)
+Canvas	nameScene	func	(string.name)	nameScene("$0");	Canvas · 給目前場景命名
+Canvas	setScene	func	(string.name)	setScene("$0");	Canvas · 建立新場景
+Canvas	popupScene	func	(string.name)	popupScene("$0");	Canvas · 暫停目前場景並開啟該場景 (用 closeScene 關閉)
 Canvas	closeScene	func	()	closeScene();$0	Canvas · 關閉彈出場景 → 被暫停的場景繼續
-Canvas	sendtoScene	func	("名稱")	sendtoScene("$0");	Canvas · 切換到該場景
+Canvas	sendtoScene	func	(string.name)	sendtoScene("$0");	Canvas · 切換到該場景
 Canvas	SceneName	var	string	SceneName	Canvas · 目前場景名
-Canvas	BelongScene	func	("場景")	BelongScene("$0");	Canvas · run{ } 內 · 把整個檔案綁定到場景 (進入該場景時執行)
+Canvas	SceneName	var	string	SceneName	Canvas · 目前場景名
+Canvas	BelongScene	func	(string.scene)	BelongScene("$0");	Canvas · run{ } 內 · 把整個檔案綁定到場景 (進入該場景時執行)
+Canvas	obj	keyword	物件	obj.	can.obj.id.isMouseTouched — 滑鼠在物件上時為 1
 Canvas	obj	keyword	物件	obj.	can.obj.id.isMouseTouched — 滑鼠在物件上時為 1
 Canvas	MouseX	var	float	MouseX	Canvas · 滑鼠 (觸控) 的 x 位置 — 中央 0，向右為 +
+Canvas	MouseX	var	float	MouseX	Canvas · 滑鼠 (觸控) 的 x 位置 — 中央 0，向右為 +
+Canvas	MouseY	var	float	MouseY	Canvas · 滑鼠 (觸控) 的 y 位置 — 中央 0，向上為 +
 Canvas	MouseY	var	float	MouseY	Canvas · 滑鼠 (觸控) 的 y 位置 — 中央 0，向上為 +
 Canvas	Wheel	var	float	Wheel	Canvas · 滾輪 · 觸控板累計值 (向上一格 +1)
+Canvas	Wheel	var	float	Wheel	Canvas · 滾輪 · 觸控板累計值 (向上一格 +1)
+Canvas	TouchCount	var	int	TouchCount	Canvas · 觸碰螢幕的手指數
 Canvas	TouchCount	var	int	TouchCount	Canvas · 觸碰螢幕的手指數
 Canvas	Touch1X	var	float	Touch1X	Canvas · 第一根手指 x
+Canvas	Touch1X	var	float	Touch1X	Canvas · 第一根手指 x
+Canvas	Touch1Y	var	float	Touch1Y	Canvas · 第一根手指 y
 Canvas	Touch1Y	var	float	Touch1Y	Canvas · 第一根手指 y
 Canvas	Touch2X	var	float	Touch2X	Canvas · 第二根手指 x
+Canvas	Touch2X	var	float	Touch2X	Canvas · 第二根手指 x
 Canvas	Touch2Y	var	float	Touch2Y	Canvas · 第二根手指 y
-Magellan	importFolder	func	("경로")	importFolder("$0");	Magellan · 給資料夾內所有檔案命名 (名稱 = 去掉副檔名的檔名)
-Magellan	importFile	func	("路徑") save as ("id")	importFile("$0") save as ("");	Magellan · 給路徑起一個短名稱 (整個程式共享 · 不復制檔案)
-Magellan	setasTexture	func	("圖片名稱", [x1, y1], [x2, y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把圖片的那一部分做成紋理 (紋理 id)
-Magellan	wearTexture	func	("物件 id", "紋理 id")	wearTexture("$0", "");	Magellan · 給物件貼紋理 ("" = 取下)
-Magellan	rotateTexture	func	("物件 id", 角度)	rotateTexture("$0", 90);	Magellan · 只把紋理再轉該角度 (逆時針 +)
-Magellan	setasAnime	func	(["紋理", …], ms, "id")	setasAnime(["$0"], 100, "");	Magellan · 把多個紋理按 ms 間隔連成動畫
+Canvas	Touch2Y	var	float	Touch2Y	Canvas · 第二根手指 y
+Magellan	importFolder	func	(string.path)	importFolder("$0");	Magellan · 給資料夾內所有檔案命名 (名稱 = 去掉副檔名的檔名)
+Magellan	importFile	func	(string.path) save as ("id")	importFile("$0") save as ("");	Magellan · 給路徑起一個短名稱 (整個程式共享 · 不復制檔案)
+Magellan	setasTexture	func	(string.imageName, [float.x1, float.y1], [float.x2, float.y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把圖片的那一部分做成紋理 (紋理 id)
+Magellan	wearTexture	func	(string.objectId, string.textureId)	wearTexture("$0", "");	Magellan · 給物件貼紋理 ("" = 取下)
+Magellan	rotateTexture	func	(string.objectId, float.angle)	rotateTexture("$0", 90);	Magellan · 只把紋理再轉該角度 (逆時針 +)
+Magellan	setasAnime	func	(list.texture, int.ms, string.id)	setasAnime(["$0"], 100, "");	Magellan · 把多個紋理按 ms 間隔連成動畫
 Magellan	obj	keyword	物件	obj.	mag.obj.id.runAnime("動畫", 倍速) · applyAnime · breakAnime · animeFrame
-Magellan	setObjTexture	func	("id", "圖片名稱", [x1, y1], [x2, y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 把圖片的那一部分直接貼到物件上 (舊方式)
-soundMaster	setSpeaker	func	("id")	setSpeaker("$0");	soundMaster · 建立揚聲器
-soundMaster	playSfx	func	("揚聲器", "聲音", ms)	playSfx("$0", "", 0);	soundMaster · 播放一次 (最多 ms · 0 = 播到結束)
-soundMaster	repeatPart	func	("揚聲器", "聲音", 起點 ms, 終點 ms)	repeatPart("$0", "", 0, -1);	soundMaster · 無限重複起點 ~ 終點這一段 (終點為負 = 到聲音結束)
-soundMaster	introPart	func	("揚聲器", "聲音", 起點 ms, 終點 ms)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
-soundMaster	repeatingPlay	func	("揚聲器", "聲音", 次數)	repeatingPlay("$0", "", 0);	soundMaster · 重複播放 (0 = 無限)
-soundMaster	setVol	func	("揚聲器", 0~255)	setVol("$0", 255);	soundMaster · 音量
-soundMaster	break	func	("揚聲器")	break("$0");	soundMaster · 停止揚聲器的聲音 (淡出)
-soundMaster	break	func	("스피커", true)	break($0);	soundMaster · 立即停止揚聲器的聲音 (忽略淡出)
-soundMaster	setFadein	func	("揚聲器", ms)	setFadein("$0", 300);	soundMaster · 開始時淡入
-soundMaster	setFadeout	func	("揚聲器", ms)	setFadeout("$0", 300);	soundMaster · 停止時淡出
+Magellan	obj	keyword	物件	obj.	mag.obj.id.runAnime("動畫", 倍速) · applyAnime · breakAnime · animeFrame
+Magellan	setObjTexture	func	(string.id, string.imageName, [float.x1, float.y1], [float.x2, float.y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 把圖片的那一部分直接貼到物件上 (舊方式)
+soundMaster	setSpeaker	func	(string.id)	setSpeaker("$0");	soundMaster · 建立揚聲器
+soundMaster	playSfx	func	(string.speaker, string.sound, int.ms)	playSfx("$0", "", 0);	soundMaster · 播放一次 (最多 ms · 0 = 播到結束)
+soundMaster	repeatPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	repeatPart("$0", "", 0, -1);	soundMaster · 無限重複起點 ~ 終點這一段 (終點為負 = 到聲音結束)
+soundMaster	introPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
+soundMaster	repeatingPlay	func	(string.speaker, string.sound, int.count)	repeatingPlay("$0", "", 0);	soundMaster · 重複播放 (0 = 無限)
+soundMaster	setVol	func	(string.speaker, int.n)	setVol("$0", 255);	soundMaster · 音量
+soundMaster	break	func	(string.speaker, bit.now)	break("$0");	soundMaster · 停止揚聲器的聲音 (淡出)
+soundMaster	break	func	(string.speaker, bit.now)	break($0);	soundMaster · 立即停止揚聲器的聲音 (忽略淡出)
+soundMaster	setFadein	func	(string.speaker, int.ms)	setFadein("$0", 300);	soundMaster · 開始時淡入
+soundMaster	setFadeout	func	(string.speaker, int.ms)	setFadeout("$0", 300);	soundMaster · 停止時淡出
+soundMaster	spk	keyword	揚聲器	spk.	sou.spk.揚聲器.belongto("物件") — 空間音效
 soundMaster	spk	keyword	揚聲器	spk.	sou.spk.揚聲器.belongto("物件") — 空間音效
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · 開啟攝影機功能
-SeongBin	setCam	func	("名稱")	setCam("$0");	SeongBin · 建立攝影機 (id "cam.名稱")
-SeongBin	setMainCamas	func	("名稱")	setMainCamas("$0");	SeongBin · 目前場景的主攝影機
+SeongBin	setCam	func	(string.name)	setCam("$0");	SeongBin · 建立攝影機 (id "cam.名稱")
+SeongBin	setMainCamas	func	(string.name)	setMainCamas("$0");	SeongBin · 目前場景的主攝影機
+SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow / followOut
 SeongBin	cam	keyword	攝影機	cam.	seo.cam.名稱.setZoom / moveCamto / follow / followOut
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 開啟 3D 相機功能
-YunMint	setCam	func	("名稱")	setCam("$0");	YunMint · 建立 3D 相機
-YunMint	setMainCamas	func	("名稱")	setMainCamas("$0");	YunMint · 主相機
-YunMint	followObj	func	("id")	followObj("$0");	YunMint · 主相機一直看著該物件的軸心 · 點
+YunMint	setCam	func	(string.name)	setCam("$0");	YunMint · 建立 3D 相機
+YunMint	setMainCamas	func	(string.name)	setMainCamas("$0");	YunMint · 主相機
+YunMint	followObj	func	(string.id)	followObj("$0");	YunMint · 主相機一直看著該物件的軸心 · 點
 YunMint	followOut	func	()	followOut();$0	YunMint · 解除 followObj · follow
 YunMint	cam	keyword	相機	cam.	yun.cam.名稱.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
-jook	setBox	func	([x, y, z], [w, h, d], "id", e, bit)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物體 (附加 · 否則為牆)
-jook	setBall	func	([x, y, z], r, "id", e, bit)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物體
-jook	setTrigger	func	([x, y, z], [w, h, d], "id", bit)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 觸發器 (不碰撞)
-jook	setPolygon	func	("id", "hull" | "mesh")	setPolygon("$0", "hull");	jook · 與模型形狀相同的不動物體 (hull · mesh)
-jook	setPolyTrigger	func	("id", "hull" | "mesh", bit)	setPolyTrigger("$0", "hull", false);	jook · 模型形狀的觸發器 (hull · mesh)
-jook	setVelocity	func	("id", [x, y, z])	setVelocity("$0", [0, 0, 0]);	jook · 速度
-jook	setVelocityX	func	("id", v)	setVelocityX("$0", 0);	jook · x 速度
-jook	setVelocityY	func	("id", v)	setVelocityY("$0", 0);	jook · y 速度
-jook	setVelocityZ	func	("id", v)	setVelocityZ("$0", 0);	jook · z 速度
-jook	push	func	("id", [x, y, z])	push("$0", [0, 0, 0]);	jook · 衝量 (速度 += 衝量 / 質量)
-jook	setMass	func	("id", m)	setMass("$0", 1);	jook · 質量
-jook	setFriction	func	("id", f)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
-jook	setAnchor	func	("id", bit)	setAnchor("$0", true);	jook · 固定
-jook	setAnchorObj	func	("id", bit)	setAnchorObj("$0", true);	jook · 只由程式移動的身體 (推動其他)
-jook	setGravity	func	(f)	setGravity($0);	jook · 重力倍率
-jook	setOccludedStatic	func	(bit)	setOccludedStatic(true);	jook · 被擋物體只與靜態碰撞
-jook	setBoxVisible	func	(bit)	setBoxVisible($0);	jook · 顯示物體邊框
-jook	setMaterial	func	("mat", f, d, e)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材質 (摩擦 · 密度 · 恢復係數)
-jook	setObjMaterialAs	func	("id", "mat")	setObjMaterialAs("$0", "");	jook · 套用材質 (id 是變數時用這種寫法)
-jook	setCenter	func	("id", [x, y, z])	setCenter("$0", [0, 0, 0]);	jook · 重心
-jook	setMassCenter	func	("id", [x, y, z])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
-jook	enableColRot	func	(bit)	enableColRot(true$0);	jook · 開啟 · 關閉旋轉物理 (所有物體 · 預設關閉)
+YunMint	cam	keyword	相機	cam.	yun.cam.名稱.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
+jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, float.bounce, bit.on)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物體 (附加 · 否則為牆)
+jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物體
+jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 觸發器 (不碰撞)
+jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · 與模型形狀相同的不動物體 (hull · mesh)
+jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · 模型形狀的觸發器 (hull · mesh)
+jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · 速度
+jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x 速度
+jook	setVelocityY	func	(string.id, float.value)	setVelocityY("$0", 0);	jook · y 速度
+jook	setVelocityZ	func	(string.id, float.value)	setVelocityZ("$0", 0);	jook · z 速度
+jook	push	func	(string.id, [float.forceX, float.forceY, float.forceZ])	push("$0", [0, 0, 0]);	jook · 衝量 (速度 += 衝量 / 質量)
+jook	setMass	func	(string.id, float.mass)	setMass("$0", 1);	jook · 質量
+jook	setFriction	func	(string.id, float.friction)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
+jook	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	jook · 固定
+jook	setAnchorObj	func	(string.id, bit.on)	setAnchorObj("$0", true);	jook · 只由程式移動的身體 (推動其他)
+jook	setGravity	func	(float.gravity)	setGravity($0);	jook · 重力倍率
+jook	setOccludedStatic	func	(bit.on)	setOccludedStatic(true);	jook · 被擋物體只與靜態碰撞
+jook	setBoxVisible	func	(bit.on)	setBoxVisible($0);	jook · 顯示物體邊框
+jook	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材質 (摩擦 · 密度 · 恢復係數)
+jook	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	jook · 套用材質 (id 是變數時用這種寫法)
+jook	setCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setCenter("$0", [0, 0, 0]);	jook · 重心
+jook	setMassCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
+jook	enableColRot	func	(bit.on)	enableColRot(true$0);	jook · 開啟 · 關閉旋轉物理 (所有物體 · 預設關閉)
+jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋轉物理是否開啟 (bit)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋轉物理是否開啟 (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 街機物理 (關閉液體 · 體積 · 風 · 破裂對物體的力 · 整個程式)
 jook	obj	keyword	物件	obj.	jook.obj.id.collidedObjId(.序號) · collidedPointX/Y/Z(.序號) · angle.X/Y/Z · isTouched (滑鼠懸停) — 接觸的對象 · 接觸點
-jook	setSpin	func	("id", [x, y, z])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
-jook	groupizeObj	func	("id", "id", …) as ("組合")	groupizeObj("$0", "") as ("");	jook · 把多個物體合成一個 (複合剛體 · 實驗性功能)
-jook	separateObj	func	("組合")	separateObj("$0");	jook · 解除組合 (一層 · 實驗性功能)
-wakppuBall	poke	func	("id", [x, y], f)	poke("$0", [0, 0], 400);	wakppuBall · 按壓該點 (柔軟物件)
-wakppuBall	setSoftBody	func	("id", bit)	setSoftBody("$0", true);	wakppuBall · 變成真正的軟體 (3D · 碰撞形狀也變形) · 0 = 恢復剛體
-wakppuBall	setSquashable	func	("id", bit)	setSquashable("$0", true);	wakppuBall · 壓出凹坑後保持 (躲避球) · 0 = 彈回
-wakppuBall	setDeformable	func	("id", bit)	setDeformable("$0", true);	wakppuBall · 變成可變體 (骨骼 · 碰撞為剛體 · 凹陷保留) · 0 = 原形
-wakppuBall	addBone	func	("id", [x, y, z], r)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半徑內頂點跟隨)
-wakppuBall	moveBone	func	("id", n, [dx, dy, dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移動該骨骼 (彈簧跟隨)
-wakppuBall	clearBones	func	("id")	clearBones("$0");	wakppuBall · 刪除所有加入的骨骼
-wakppuBall	setAdvMate	func	("mat", bit, [limit, density, conn])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超過張力極限即斷開 [極限, 密度, 連接數]
-wakppuBall	setVunerable	func	([x, y, z], Force, "id")	setVunerable([$0], 1.0, "");	wakppuBall · 弱點: 該點的 Force 極限
-wakppuBall	getVunerable	func	([x, y, z], "id") → float	getVunerable([$0], "")	wakppuBall · 格點的 Force 極限 (float)
+jook	obj	keyword	物件	obj.	jook.obj.id.collidedObjId(.序號) · collidedPointX/Y/Z(.序號) · angle.X/Y/Z · isTouched (滑鼠懸停) — 接觸的對象 · 接觸點
+jook	setSpin	func	(string.id, [float.spinX, float.spinY, float.spinZ])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+jook	groupizeObj	func	(string.id, string.id2, …) as ("組合")	groupizeObj("$0", "") as ("");	jook · 把多個物體合成一個 (複合剛體 · 實驗性功能)
+jook	separateObj	func	(string.group)	separateObj("$0");	jook · 解除組合 (一層 · 實驗性功能)
+wakppuBall	poke	func	(string.id, [float.posX, float.posY, float.posZ], float.force)	poke("$0", [0, 0], 400);	wakppuBall · 按壓該點 (柔軟物件)
+wakppuBall	setSoftBody	func	(string.id, bit.on)	setSoftBody("$0", true);	wakppuBall · 變成真正的軟體 (3D · 碰撞形狀也變形) · 0 = 恢復剛體
+wakppuBall	setSquashable	func	(string.id, bit.on)	setSquashable("$0", true);	wakppuBall · 壓出凹坑後保持 (躲避球) · 0 = 彈回
+wakppuBall	setDeformable	func	(string.id, bit.on)	setDeformable("$0", true);	wakppuBall · 變成可變體 (骨骼 · 碰撞為剛體 · 凹陷保留) · 0 = 原形
+wakppuBall	addBone	func	(string.id, [float.posX, float.posY, float.posZ], float.radius)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半徑內頂點跟隨)
+wakppuBall	moveBone	func	(string.id, int.n, [float.dx, float.dy, float.dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移動該骨骼 (彈簧跟隨)
+wakppuBall	clearBones	func	(string.id)	clearBones("$0");	wakppuBall · 刪除所有加入的骨骼
+wakppuBall	setAdvMate	func	(string.material, bit.on, list.limitDensityConn)	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超過張力極限即斷開 [極限, 密度, 連接數]
+wakppuBall	setVunerable	func	([float.posX, float.posY, float.posZ], float.force, string.id)	setVunerable([$0], 1.0, "");	wakppuBall · 弱點: 該點的 Force 極限
+wakppuBall	getVunerable	func	([float.posX, float.posY, float.posZ], string.id) → float	getVunerable([$0], "")	wakppuBall · 格點的 Force 極限 (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 軟體裂成的碎片數 (唯讀)
-wakppuBall	setSelfResist	func	("id", Force)	setSelfResist("$0", 1.0);	wakppuBall · 整個物體的 Force 極限 (太小會被自重撕裂)
-wakppuBall	setDebrisLife	func	("id", ms)	setDebrisLife("$0", 2000);	wakppuBall · 脫落碎塊消失前的時間 (0 = 不消失)
-wakppuBall	setDebrisCollide	func	("id", bit)	setDebrisCollide("$0", false);	wakppuBall · 脫落碎塊是否碰撞 (預設 1)
-wakppuBall	setMembrane	func	([x, y, z], [w, d], "id", k, color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四邊固定的橡膠膜 (3D · 把落下的球彈回)
-Fluwery	setLiquid	func	([x, y, z], [w, h, d], "id", color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 填滿盒子的液體 (3D 粒子 · 同一 id = 重新填滿)
-Fluwery	pour	func	("id", [x, y, z], [vx, vy, vz], n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 水龍頭 — 每秒倒入粒子
-Fluwery	stopPour	func	("id")	stopPour("$0");	Fluwery · 停止倒入
-Fluwery	setFluidMate	func	("mat", visc, tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 給材質加上液體性質 (黏性 · 表面張力 0 ~ 1)
-Fluwery	setSpacing	func	(spacing)	setSpacing($0);	Fluwery · 之後液體的粒子間距 (預設 0.12)
-Fluwery	count	func	("id") → int	count("$0")	Fluwery · 粒子數 (height · visual = 體積 ÷ 間距³)
-Fluwery	setMode	func	("id", mode)	setMode("$0", "height");	Fluwery · 液體方式 ("height" 預設 · "particle" · "visual")
-Fluwery	setAutoSimplify	func	(["id",] distance)	setAutoSimplify($0);	Fluwery · 按距離簡化 (遠時用輕的方式 · 預設 25 · 0 = 關閉)
-Fluwery	setClarity	func	("id", distance)	setClarity($0);	Fluwery · 流體透明度 (依在液體中穿過的長度淡入液體顏色 · 可見距離 · 0 = 關閉) + 水下霧
-Fluwery	mode	func	("id") → string	mode("$0")	Fluwery · 目前使用的方式
-SteamFunk	setGas	func	([x, y, z], [w, h, d], "id", color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
-SteamFunk	setCell	func	(size)	setCell($0);	SteamFunk · 之後氣體的格子大小 (2D 預設 8 像素 · 3D 0.25)
-SteamFunk	emit	func	("id", pos, vel, amount, heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 煙囪 — 持續噴出 (量 0 ~ 100 · 熱 0 ~ 1)
-SteamFunk	stopEmit	func	("id")	stopEmit("$0");	SteamFunk · 停止噴出
-SteamFunk	puff	func	("id", pos, amount, power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆開 — 散開並推開周圍身體 (量 · 力)
-SteamFunk	setGasFlow	func	("id", buoy, fade, swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 渦旋
-SteamFunk	setWind	func	("id", [vx, vy, vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 風
-SteamFunk	setWind	func	([x1, y1, z1], [x2, y2, z2], [dx, dy, dz], float, int, bit)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · 區域風 (點1, 點2, 方向, 強度, ms, 穿過)
-SteamFunk	setHotColor	func	("id", color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 熱煙的顏色
-SteamFunk	setPush	func	("id", strength)	setPush("$0", 1);	SteamFunk · 煙推動身體的強度 (0 ~ 10)
-SteamFunk	setOpacity	func	("id", thickness)	setOpacity("$0", 1.5);	SteamFunk · 可見濃度 (0 ~ 10)
-SteamFunk	density	func	("id", pos) → float	density("$0", [0, 0, 0])	SteamFunk · 該位置的煙濃度
-SteamFunk	total	func	("id") → float	total("$0")	SteamFunk · 煙的總量
+wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 軟體裂成的碎片數 (唯讀)
+wakppuBall	setSelfResist	func	(string.id, float.force)	setSelfResist("$0", 1.0);	wakppuBall · 整個物體的 Force 極限 (太小會被自重撕裂)
+wakppuBall	setDebrisLife	func	(string.id, float.ms)	setDebrisLife("$0", 2000);	wakppuBall · 脫落碎塊消失前的時間 (0 = 不消失)
+wakppuBall	setDebrisCollide	func	(string.id, bit.on)	setDebrisCollide("$0", false);	wakppuBall · 脫落碎塊是否碰撞 (預設 1)
+wakppuBall	setMembrane	func	([float.posX, float.posY, float.posZ], [float.width, float.depth], string.id, float.amount, color.color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四邊固定的橡膠膜 (3D · 把落下的球彈回)
+Fluwery	setLiquid	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 填滿盒子的液體 (3D 粒子 · 同一 id = 重新填滿)
+Fluwery	pour	func	(string.id, [float.posX, float.posY, float.posZ], [float.vx, float.vy, float.vz], float.n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 水龍頭 — 每秒倒入粒子
+Fluwery	stopPour	func	(string.id)	stopPour("$0");	Fluwery · 停止倒入
+Fluwery	setFluidMate	func	(string.material, float.visc, float.tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 給材質加上液體性質 (黏性 · 表面張力 0 ~ 1)
+Fluwery	setSpacing	func	(float.spacing)	setSpacing($0);	Fluwery · 之後液體的粒子間距 (預設 0.12)
+Fluwery	count	func	(string.id) → int	count("$0")	Fluwery · 粒子數 (height · visual = 體積 ÷ 間距³)
+Fluwery	setMode	func	(string.id, string.mode)	setMode("$0", "height");	Fluwery · 液體方式 ("height" 預設 · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(float.idDistance)	setAutoSimplify($0);	Fluwery · 按距離簡化 (遠時用輕的方式 · 預設 25 · 0 = 關閉)
+Fluwery	setClarity	func	(string.id, float.distance)	setClarity($0);	Fluwery · 流體透明度 (依在液體中穿過的長度淡入液體顏色 · 可見距離 · 0 = 關閉) + 水下霧
+Fluwery	mode	func	(string.id) → string	mode("$0")	Fluwery · 目前使用的方式
+SteamFunk	setGas	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 煙所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
+SteamFunk	setCell	func	(float.size)	setCell($0);	SteamFunk · 之後氣體的格子大小 (2D 預設 8 像素 · 3D 0.25)
+SteamFunk	emit	func	(string.id, [float.posX, float.posY, float.posZ], [float.velX, float.velY, float.velZ], float.amount, float.heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 煙囪 — 持續噴出 (量 0 ~ 100 · 熱 0 ~ 1)
+SteamFunk	stopEmit	func	(string.id)	stopEmit("$0");	SteamFunk · 停止噴出
+SteamFunk	puff	func	(string.id, [float.posX, float.posY, float.posZ], float.amount, float.power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆開 — 散開並推開周圍身體 (量 · 力)
+SteamFunk	setGasFlow	func	(string.id, float.buoy, float.fade, float.swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 渦旋
+SteamFunk	setWind	func	(string.id, [float.vx, float.vy, float.vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 風
+SteamFunk	setWind	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], [float.dirX, float.dirY, float.dirZ], float.strength, int.ms, bit.pass)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · 區域風 (點1, 點2, 方向, 強度, ms, 穿過)
+SteamFunk	setHotColor	func	(string.id, color.color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 熱煙的顏色
+SteamFunk	setPush	func	(string.id, float.strength)	setPush("$0", 1);	SteamFunk · 煙推動身體的強度 (0 ~ 10)
+SteamFunk	setOpacity	func	(string.id, float.thickness)	setOpacity("$0", 1.5);	SteamFunk · 可見濃度 (0 ~ 10)
+SteamFunk	density	func	(string.id, [float.posX, float.posY, float.posZ]) → float	density("$0", [0, 0, 0])	SteamFunk · 該位置的煙濃度
+SteamFunk	total	func	(string.id) → float	total("$0")	SteamFunk · 煙的總量
 GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專案的 3D (不支援則用原繪製)
 @stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
+@stmt	if	snippet		if [$0]{\n    \n}	條件陳述式
+@stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else	snippet		else{\n    $0\n}	其他情況
 @stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
+@stmt	else if	snippet		else if [$0]{\n    \n}	另一個條件
+@stmt	loop	snippet		loop [$0]{\n    \n}	條件為真時重複
 @stmt	loop	snippet		loop [$0]{\n    \n}	條件為真時重複
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限重複 (用 break 跳出)
+@stmt	loop{}	snippet		loop{\n    $0\n}	無限重複 (用 break 跳出)
+@stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重複指定次數
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重複指定次數
 @stmt	var	snippet		var $0	宣告變數
+@stmt	var	snippet		var $0	宣告變數
+@stmt	Use	snippet		Use $0	使用函式庫 (Use 名稱 call 別名;)
 @stmt	Use	snippet		Use $0	使用函式庫 (Use 名稱 call 別名;)
 @lib	jawbreaker	lib			
+@lib	jawbreaker	lib			
+@lib	Zerver	lib			
 @lib	Zerver	lib			
 @lib	Store	lib			
+@lib	Store	lib			
+@lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			
+@lib	python	lib			
+@lib	DisPlayer	lib			
 @lib	DisPlayer	lib			
 @lib	obJector	lib			
+@lib	obJector	lib			
+@lib	colliders	lib			
 @lib	colliders	lib			
 @lib	Canvas	lib			
+@lib	Canvas	lib			
+@lib	Magellan	lib			
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
+@lib	soundMaster	lib			
+@lib	SeongBin	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
+@lib	YunMint	lib			
+@lib	jook	lib			
 @lib	jook	lib			
 @lib	wakppuBall	lib			
+@lib	wakppuBall	lib			
+@lib	Fluwery	lib			
 @lib	Fluwery	lib			
 @lib	SteamFunk	lib			
+@lib	SteamFunk	lib			
+@lib	KefRame	lib			
 @lib	KefRame	lib			
 @lib	GLManager	lib			
+@lib	GLManager	lib			
+@lib	PageJaw	lib			
 @lib	PageJaw	lib			
 @lib	Terra	lib			
+@lib	Terra	lib			
 @lib	optix	lib			
-python	exec	func	("코드")	exec("$0");	python · 執行 Python 程式碼 (變數用 py.get 讀)
-python	eval	func	("식")	eval("$0")	python · Python 運算式的值
-python	set	func	("이름", 값)	set("$0", 0);	python · 設定 Python 變數
-python	get	func	("이름")	get("$0")	python · Python 變數的值
-KefRame	setKeyFrame	func	("id")	setKeyFrame("$0");	KefRame · 把點設為關鍵影格
-KefRame	setObjKef	func	(["k1", …], "obj", "route")	setObjKef(["$0"], "obj", "route");	KefRame · 把物件綁定到關鍵影格路徑
-KefRame	outObjKef	func	("route")	outObjKef("$0");	KefRame · 解除路徑
-KefRame	setObjAnchored	func	("id")	setObjAnchored("$0");	KefRame · 固定 — 不受物理影響
-KefRame	outObjAnchored	func	("id")	outObjAnchored("$0");	KefRame · 解除固定
-KefRame	setMiddlePoint	func	(["a", "b"], pos, "id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在兩個關鍵影格之間插入
-KefRame	setCurve	func	(["a", "b", "c"], n)	setCurve(["$0", "b", "c"], 1);	KefRame · 經過三個關鍵影格的曲線 (1 圓)
-KefRame	telePortObj	func	("obj", "kf")	telePortObj("$0", "kf");	KefRame · 瞬移到該關鍵影格
-KefRame	moveasKef	func	("obj", "route", speed, ease(, "dest"))	moveasKef("$0", "route", 2, 0);	KefRame · 沿路徑移動
-KefRame	setAnim	func	("obj", "anim")	setAnim("$0", "anim");	KefRame · 物件的動畫
-KefRame	setPoint	func	("point", "anim", ms)	setPoint("$0", "anim", 0);	KefRame · 動畫的時間點 (ms)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 1, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (絕對值)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋轉 (軸 · 角度)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 3, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 縮放 (絕對值)
-KefRame	setPointMovement	func	("part", ["p1", "p2"], 4, [start], [end], ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 樞軸 (旋轉中心)
-KefRame	playAnim	func	("obj", "anim")	playAnim("$0", "anim");	KefRame · 播放動畫
-KefRame	stopAnim	func	("obj"(, "anim"))	stopAnim("$0");	KefRame · 停止
-KefRame	setSpeed	func	(speed, "anim | part")	setSpeed(1, "$0");	KefRame · 速度 (負數 = 倒放)
-KefRame	copyAnimTo	func	("anim", "obj")	copyAnimTo("$0", "obj");	KefRame · 複製到其他物件 (需匹配部件 id)
-KefRame	setPose	func	("obj", "anim", ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 儲存該時刻的姿勢
-KefRame	loadPose	func	("obj", "pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 過渡到姿勢 (for ms)
-KefRame	setAnimAnchor	func	("obj", "anim", "part")	setAnimAnchor("$0", "anim", "part");	KefRame · 動畫中該部件不受軟體晃動
-KefRame	setClearMotion	func	("anim")	setClearMotion("$0");	KefRame · (0.9.10) 動作清理 — 讓關鍵影格轉折 · 抖動變平滑 (開頭 · 結尾不變)
-KefRame	offClearMotion	func	("anim")	offClearMotion("$0");	KefRame · 關閉動作清理
-KefRame	setBone	func	("parent", "child"(, strength))	setBone("$0", "child", 1);	KefRame · 兩個樞軸之間為骨骼
-KefRame	setVector	func	([x, y, z], "vid")	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋轉軸)
-KefRame	setVectorBy	func	(["p1", "p2"], "vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 由兩點得向量
-KefRame	setVectorOf	func	("part", "up|front|right", "vid")	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
-KefRame	outVector	func	("vid")	outVector("$0");	KefRame · 刪除向量
-KefRame	event	func	("obj") → string	event("$0")	KefRame · 經過的點 id
+@lib	optix	lib			
+python	exec	func	(string.code)	exec("$0");	python · 執行 Python 程式碼 (變數用 py.get 讀)
+python	eval	func	(string.expr)	eval("$0")	python · Python 運算式的值
+python	set	func	(string.name, any.value)	set("$0", 0);	python · 設定 Python 變數
+python	get	func	(string.name)	get("$0")	python · Python 變數的值
+KefRame	setKeyFrame	func	(string.id)	setKeyFrame("$0");	KefRame · 把點設為關鍵影格
+KefRame	setObjKef	func	(list.k1, string.obj, string.route)	setObjKef(["$0"], "obj", "route");	KefRame · 把物件綁定到關鍵影格路徑
+KefRame	outObjKef	func	(string.route)	outObjKef("$0");	KefRame · 解除路徑
+KefRame	setObjAnchored	func	(string.id)	setObjAnchored("$0");	KefRame · 固定 — 不受物理影響
+KefRame	outObjAnchored	func	(string.id)	outObjAnchored("$0");	KefRame · 解除固定
+KefRame	setMiddlePoint	func	(list.aB, [float.posX, float.posY, float.posZ], string.id)	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在兩個關鍵影格之間插入
+KefRame	setCurve	func	(list.aBC, float.n)	setCurve(["$0", "b", "c"], 1);	KefRame · 經過三個關鍵影格的曲線 (1 圓)
+KefRame	telePortObj	func	(string.obj, string.kf)	telePortObj("$0", "kf");	KefRame · 瞬移到該關鍵影格
+KefRame	moveasKef	func	(string.obj, string.route, float.speed, int.easeDest)	moveasKef("$0", "route", 2, 0);	KefRame · 沿路徑移動
+KefRame	setAnim	func	(string.obj, string.anim)	setAnim("$0", "anim");	KefRame · 物件的動畫
+KefRame	setPoint	func	(string.point, string.anim, int.ms)	setPoint("$0", "anim", 0);	KefRame · 動畫的時間點 (ms)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (絕對值)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋轉 (軸 · 角度)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 縮放 (絕對值)
+KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 樞軸 (旋轉中心)
+KefRame	playAnim	func	(string.obj, string.anim)	playAnim("$0", "anim");	KefRame · 播放動畫
+KefRame	stopAnim	func	(string.objAnim)	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(float.speed, string.animPart)	setSpeed(1, "$0");	KefRame · 速度 (負數 = 倒放)
+KefRame	copyAnimTo	func	(string.anim, string.obj)	copyAnimTo("$0", "obj");	KefRame · 複製到其他物件 (需匹配部件 id)
+KefRame	setPose	func	(string.obj, string.anim, int.ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 儲存該時刻的姿勢
+KefRame	loadPose	func	(string.obj, string.pose) for ms	loadPose("$0", "pose") for 300;	KefRame · 過渡到姿勢 (for ms)
+KefRame	setAnimAnchor	func	(string.obj, string.anim, string.part)	setAnimAnchor("$0", "anim", "part");	KefRame · 動畫中該部件不受軟體晃動
+KefRame	setClearMotion	func	(string.anim)	setClearMotion("$0");	KefRame · (0.9.10) 動作清理 — 讓關鍵影格轉折 · 抖動變平滑 (開頭 · 結尾不變)
+KefRame	offClearMotion	func	(string.anim)	offClearMotion("$0");	KefRame · 關閉動作清理
+KefRame	setBone	func	(string.parent, string.child[, float.strength])	setBone("$0", "child", 1);	KefRame · 兩個樞軸之間為骨骼
+KefRame	setVector	func	([float.posX, float.posY, float.posZ], string.vid)	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋轉軸)
+KefRame	setVectorBy	func	(list.p1P2, string.vid)	setVectorBy(["$0", "p2"], "vid");	KefRame · 由兩點得向量
+KefRame	setVectorOf	func	(string.part, string.upFrontRight, string.vid)	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
+KefRame	outVector	func	(string.vid)	outVector("$0");	KefRame · 刪除向量
+KefRame	event	func	(string.obj) → string	event("$0")	KefRame · 經過的點 id
 KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (唯讀)
-DisPlayer	setPoint	func	([x, y], "id")	setPoint([0, 0], "$0");	DisPlayer · 2D 點 (KefRame)
-PageJaw	addTitle	builtin	("id", "제목")	addTitle("$0", "");	PageJaw · 大標題區塊
-PageJaw	addText	builtin	("id", "글")	addText("$0", "");	PageJaw · 段落區塊
-PageJaw	addImage	builtin	("id", "그림.png", 너비)	addImage("$0", ".png", 0);	PageJaw · 圖片區塊 (寬度 px · 0 = 原始大小)
-PageJaw	addLink	builtin	("id", "글", "주소")	addLink("$0", "", "https://");	PageJaw · 連結區塊 (點擊開啟瀏覽器)
-PageJaw	addButton	builtin	("id", "글")	addButton("$0", "");	PageJaw · 按鈕區塊 (用 pj.isClicked 檢查)
-PageJaw	addSpace	builtin	(높이)	addSpace($0);	PageJaw · 空白 (px)
-PageJaw	addCanvas	builtin	("id", [너비, 높이])	addCanvas("$0", [480, 270]);	PageJaw · 遊戲畫面框 (每頁一個)
-PageJaw	setText	builtin	("id", "글")	setText("$0", "");	PageJaw · 修改區塊的文字
-PageJaw	setColor	builtin	("id", "#색")	setColor("$0", "#");	PageJaw · 文字顏色 (按鈕為背景色)
-PageJaw	removeItem	builtin	("id")	removeItem("$0");	PageJaw · 移除區塊
+KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (唯讀)
+DisPlayer	setPoint	func	([float.posX, float.posY], string.id)	setPoint([0, 0], "$0");	DisPlayer · 2D 點 (KefRame)
+PageJaw	addTitle	builtin	(string.id, string.title)	addTitle("$0", "");	PageJaw · 大標題區塊
+PageJaw	addText	builtin	(string.id, string.text)	addText("$0", "");	PageJaw · 段落區塊
+PageJaw	addImage	builtin	(string.id, string.image, int.width)	addImage("$0", ".png", 0);	PageJaw · 圖片區塊 (寬度 px · 0 = 原始大小)
+PageJaw	addLink	builtin	(string.id, string.text, string.address)	addLink("$0", "", "https://");	PageJaw · 連結區塊 (點擊開啟瀏覽器)
+PageJaw	addButton	builtin	(string.id, string.text)	addButton("$0", "");	PageJaw · 按鈕區塊 (用 pj.isClicked 檢查)
+PageJaw	addSpace	builtin	(int.height)	addSpace($0);	PageJaw · 空白 (px)
+PageJaw	addCanvas	builtin	(string.id, [float.width, float.height])	addCanvas("$0", [480, 270]);	PageJaw · 遊戲畫面框 (每頁一個)
+PageJaw	setText	builtin	(string.id, string.text)	setText("$0", "");	PageJaw · 修改區塊的文字
+PageJaw	setColor	builtin	(string.id, color.color)	setColor("$0", "#");	PageJaw · 文字顏色 (按鈕為背景色)
+PageJaw	removeItem	builtin	(string.id)	removeItem("$0");	PageJaw · 移除區塊
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 全部清除
-PageJaw	setPageTitle	builtin	("탭 제목")	setPageTitle("$0");	PageJaw · 視窗 · 分頁標題
-PageJaw	setPageColor	builtin	("#배경", "#글자")	setPageColor("$0", "#");	PageJaw · 頁面背景 · 文字顏色
-PageJaw	scrollTo	builtin	("id")	scrollTo("$0");	PageJaw · 捲動到該區塊
-PageJaw	isClicked	func	("id") → bit	isClicked("$0")	PageJaw · 按鈕被點擊則為 1
+PageJaw	setPageTitle	builtin	(string.tabTitle)	setPageTitle("$0");	PageJaw · 視窗 · 分頁標題
+PageJaw	setPageColor	builtin	(color.background, color.text)	setPageColor("$0", "#");	PageJaw · 頁面背景 · 文字顏色
+PageJaw	scrollTo	builtin	(string.id)	scrollTo("$0");	PageJaw · 捲動到該區塊
+PageJaw	isClicked	func	(string.id) → bit	isClicked("$0")	PageJaw · 按鈕被點擊則為 1
+PageJaw	viewingX	var	float	viewingX	PageJaw · 目前檢視位置 X (一個畫面 = 1)
 PageJaw	viewingX	var	float	viewingX	PageJaw · 目前檢視位置 X (一個畫面 = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · 目前檢視位置 Y (一個畫面 = 1)
+PageJaw	viewingY	var	float	viewingY	PageJaw · 目前檢視位置 Y (一個畫面 = 1)
+PageJaw	pcdX	var	int	pcdX	PageJaw · 頁面座標 X (px)
 PageJaw	pcdX	var	int	pcdX	PageJaw · 頁面座標 X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · 頁面座標 Y (px)
-Terra	setTerrain	builtin	([x, y, z], [w, h, d], "id", "height.png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度圖建立地形 (中心 · 尺寸)
-Terra	setTerrainNoise	builtin	([x, y, z], [w, h, d], "id", [nx, nz], seed, rough)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 雜訊山丘地形 (格 · 種子 · 粗糙度 0 ~ 1)
-Terra	setTerrainFlat	builtin	([x, y, z], [w, h, d], "id", [nx, nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
-Terra	setTerrainLimit	builtin	(n)	setTerrainLimit(1025);	Terra · 地形上限 (每邊頂點數 17 ~ 4097 · 預設 1025)
-Terra	setSquareMode	builtin	(bit)	setSquareMode(1);	Terra · 圖層邊界按格子 (方形磁磚 · 預設 0)
-Terra	raise	builtin	("id", [x, z], r, amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半徑內 (負數 = 降低)
-Terra	flatten	builtin	("id", [x, z], r, y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 壓平
-Terra	smooth	builtin	("id", [x, z], r, k)	smooth("$0", [0, 0], 5, 0.5);	Terra · 與周圍取平均 (強度 0 ~ 1)
-Terra	setHeight	builtin	("id", [x, z], y)	setHeight("$0", [0, 0], 0);	Terra · 最近頂點的高度
-Terra	addLayer	builtin	("id", n, "image.png", tile)	addLayer("$0", 1, ".png", 4);	Terra · 紋理圖層 (1 ~ 8 · 重複 = 世界單位)
-Terra	setLayerRule	builtin	("id", n, [y0, y1], [s0, s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 依高度 · 坡度 (度) 規則覆蓋
-Terra	setCliffTexture	builtin	("id", "img", slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 用圖片覆蓋陡峭處 (懸崖 · 牆)
-Terra	setSplatMap	builtin	("id", "splat.png")	setSplatMap("$0", ".png");	Terra · splat 圖片 (R G B A = 圖層 1 ~ 4)
-Terra	paint	builtin	("id", n, [x, z], r, k)	paint("$0", 1, [0, 0], 5, 1);	Terra · 塗抹圖層 (強度 0 ~ 1)
-Terra	setTerrainColor	builtin	("id", "#rrggbb")	setTerrainColor("$0", "#7a6a50");	Terra · 沒有圖層時的顏色
-Terra	heightAt	func	("id", [x, z]) → float	heightAt("$0", [0, 0])	Terra · 該位置的地面高度 (世界 y)
-Terra	slopeAt	func	("id", [x, z]) → float	slopeAt("$0", [0, 0])	Terra · 該位置的坡度 (度)
-Terra	addScatter	builtin	("id", "kind", model, n, seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散佈種植 (內建 pine · oak · bush · rock · 模型 id · 檔案)
-Terra	setPoliageMipmap	builtin	("kind", level, "img")	setPoliageMipmap("$0", 3, "far.png");	Terra · 遠處 mipmap 級別改用自訂圖片 (setPMM)
-Terra	setScatterRule	builtin	("id", "kind", [y0, y1], [s0, s1], [k0, k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 種植規則 (高度 · 坡度 · 倍率) → 重新種植
-Terra	setScatterCollider	builtin	("id", "kind", 0~4)	setScatterCollider("$0", "tree", 1);	Terra · 種植物的碰撞體 (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實)
-Terra	plant	builtin	("id", "kind", [x, z])	plant("$0", "tree", [0, 0]);	Terra · 在該位置再種一個
-Terra	clearScatter	builtin	("id", "kind")	clearScatter("$0", "tree");	Terra · 刪除該種類的全部
-Terra	clearArea	builtin	("id", [x, z], r)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除樹 · 草)
-Terra	setSun	builtin	(angle, rad, str, "tex")	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半徑 · 強度 · 圖片)
-Terra	setMoon	builtin	(angle, rad, str, "tex")	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半徑 · 強度 · 圖片)
-Terra	polyBrush	builtin	("id", "obj", "seat", [w, v], soft, "smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物體形狀塑造地形 (cut · fill · seat · stamp · set)
-Terra	addGrass	builtin	("id", layer, "img", density, [h0, h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (圖層 · 圖片 "" = 內建 · 密度 · 高度)
-Terra	setGrassWind	builtin	("id", [dx, dz], k)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的風 (方向 · 強度 0 ~ 1)
-Terra	setGrassRange	builtin	("id", dist)	setGrassRange("$0", 60);	Terra · 茂密草的距離 (之外稀疏寬大直到遠處)
-Terra	setGrassColor	builtin	("id", layer, color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 圖層全部草的顏色
-Terra	setGrassHeight	builtin	("id", layer, [h0, h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 圖層草的高度 (世界單位)
-Terra	tintGrass	builtin	("id", [x, z], r, color, k)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 該處草的顏色
-Terra	scaleGrass	builtin	("id", [x, z], r, scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 該處草的高度倍率
-Terra	scatterCount	func	("id", "kind") → int	scatterCount("$0", "tree")	Terra · 種植數量
-Terra	addCave	builtin	("terrain", "id", cell)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形內 · "" = 岩石世界)
-Terra	addRockCave	builtin	("id", [x, y, z], [w, h, d], cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩塊洞穴 (僅盒內為岩石)
-Terra	caveTunnel	builtin	("id", [[x, y, z], …], r, rough)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 連接各點的隧道
-Terra	caveRoom	builtin	("id", [x, y, z], [rx, ry, rz], rough)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房間
-Terra	cavePiece	builtin	("id", "kind", [x, y, z], [w, h, d], rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
-Terra	caveCarve	builtin	("id", "obj", "cut", soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物體形狀挖 / 填
-Terra	caveSystem	builtin	("id", [x, y, z], [w, h, d], seed, [rooms, branches], [rmin, rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞廳 + 蜿蜒隧道)
-Terra	caveSpikes	builtin	("id", seed, count, [min, max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 鐘乳石 · 石筍
-Terra	setCaveTexture	builtin	("id", "wall", "img.png", rep)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面紋理 (wall floor ceiling)
-Terra	saveCave	builtin	("id", "file.cave", [lo], [hi])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 儲存盒子區域
-Terra	dropCave	builtin	("id", [lo], [hi])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸載盒子區域
-Terra	loadCave	builtin	("id", "file.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 載入儲存的洞穴
-Terra	caveAt	func	("id", [x, y, z]) → int	caveAt("$0", [0, 0, 0])	Terra · 該點為挖空的空氣時為 1
-optix	setLight	builtin	([x, y, z], strength, color[, dir|"id", angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (點光源 · 方向 + 角度 = 聚光)
+PageJaw	pcdY	var	int	pcdY	PageJaw · 頁面座標 Y (px)
+Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, string.height)	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度圖建立地形 (中心 · 尺寸)
+Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 雜訊山丘地形 (格 · 種子 · 粗糙度 0 ~ 1)
+Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
+Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · 地形上限 (每邊頂點數 17 ~ 4097 · 預設 1025)
+Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · 圖層邊界按格子 (方形磁磚 · 預設 0)
+Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半徑內 (負數 = 降低)
+Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 壓平
+Terra	smooth	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	smooth("$0", [0, 0], 5, 0.5);	Terra · 與周圍取平均 (強度 0 ~ 1)
+Terra	setHeight	builtin	(string.id, [float.posX, float.posZ], float.y)	setHeight("$0", [0, 0], 0);	Terra · 最近頂點的高度
+Terra	addLayer	builtin	(string.id, int.n, string.image, float.tile)	addLayer("$0", 1, ".png", 4);	Terra · 紋理圖層 (1 ~ 8 · 重複 = 世界單位)
+Terra	setLayerRule	builtin	(string.id, int.n, [float.y0, float.y1], [float.s0, float.s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 依高度 · 坡度 (度) 規則覆蓋
+Terra	setCliffTexture	builtin	(string.id, string.image, float.slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 用圖片覆蓋陡峭處 (懸崖 · 牆)
+Terra	setSplatMap	builtin	(string.id, string.splat)	setSplatMap("$0", ".png");	Terra · splat 圖片 (R G B A = 圖層 1 ~ 4)
+Terra	paint	builtin	(string.id, int.n, [float.posX, float.posZ], float.radius, float.amount)	paint("$0", 1, [0, 0], 5, 1);	Terra · 塗抹圖層 (強度 0 ~ 1)
+Terra	setTerrainColor	builtin	(string.id, color.rrggbb)	setTerrainColor("$0", "#7a6a50");	Terra · 沒有圖層時的顏色
+Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0", [0, 0])	Terra · 該位置的地面高度 (世界 y)
+Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · 該位置的坡度 (度)
+Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散佈種植 (內建 pine · oak · bush · rock · 模型 id · 檔案)
+Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · 遠處 mipmap 級別改用自訂圖片 (setPMM)
+Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 種植規則 (高度 · 坡度 · 倍率) → 重新種植
+Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · 種植物的碰撞體 (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實)
+Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · 在該位置再種一個
+Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	Terra · 刪除該種類的全部
+Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除樹 · 草)
+Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半徑 · 強度 · 圖片)
+Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半徑 · 強度 · 圖片)
+Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物體形狀塑造地形 (cut · fill · seat · stamp · set)
+Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (圖層 · 圖片 "" = 內建 · 密度 · 高度)
+Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的風 (方向 · 強度 0 ~ 1)
+Terra	setGrassRange	builtin	(string.id, float.distance)	setGrassRange("$0", 60);	Terra · 茂密草的距離 (之外稀疏寬大直到遠處)
+Terra	setGrassColor	builtin	(string.id, int.layer, color.color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 圖層全部草的顏色
+Terra	setGrassHeight	builtin	(string.id, int.layer, [float.h0, float.h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 圖層草的高度 (世界單位)
+Terra	tintGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, color.color, float.amount)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 該處草的顏色
+Terra	scaleGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, float.scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 該處草的高度倍率
+Terra	scatterCount	func	(string.id, string.kind) → int	scatterCount("$0", "tree")	Terra · 種植數量
+Terra	addCave	builtin	(string.terrain, string.id, float.cell)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形內 · "" = 岩石世界)
+Terra	addRockCave	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩塊洞穴 (僅盒內為岩石)
+Terra	caveTunnel	builtin	(string.id, [[float.x, float.y, float.z], …], float.radius, float.roughness)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 連接各點的隧道
+Terra	caveRoom	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.rx, float.ry, float.rz], float.roughness)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房間
+Terra	cavePiece	builtin	(string.id, string.kind, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	(string.id, string.obj, string.cut, float.soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物體形狀挖 / 填
+Terra	caveSystem	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], int.seed, [float.rooms, float.branches], [float.rmin, float.rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞廳 + 蜿蜒隧道)
+Terra	caveSpikes	builtin	(string.id, int.seed, int.count, [float.min, float.max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 鐘乳石 · 石筍
+Terra	setCaveTexture	builtin	(string.id, string.wall, string.image, float.repeat)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面紋理 (wall floor ceiling)
+Terra	saveCave	builtin	(string.id, string.file, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 儲存盒子區域
+Terra	dropCave	builtin	(string.id, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸載盒子區域
+Terra	loadCave	builtin	(string.id, string.fileCave)	loadCave("$0", "terrain/$0.cave");	Terra · 載入儲存的洞穴
+Terra	caveAt	func	(string.id, [float.posX, float.posY, float.posZ]) → int	caveAt("$0", [0, 0, 0])	Terra · 該點為挖空的空氣時為 1
+optix	setLight	builtin	([float.posX, float.posY, float.posZ], float.strength, color.color[, [float.dirX, float.dirY, float.dirZ] or string.id, float.angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (點光源 · 方向 + 角度 = 聚光)
 optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
-optix	setRayTrace	builtin	(bit)	setRayTrace(true);	optix · 陰影光線 開 / 關
-optix	setPixeLight	builtin	(bit)	setPixeLight(true);	optix · 逐像素光照 開 / 關
-optix	setRealTransp	builtin	("id", bit)	setRealTransp("id", true);	opx · 真實透明 (吸收 · 折射 · 散射) 開 / 關
-optix	setRealTransRate	builtin	(float)	setRealTransRate(0.3);	opx · 真實透明透光程度 (0 ~ 1)
-optix	setObjRefract	builtin	(string, float)	setObjRefract("id", 1.5);	opx · 真實透明折射率 (1 ~ 3 · 玻璃 1.5)
-optix	setRefraction	builtin	(bit, string)	setRefraction(false, "id");	opx · 折射開關 ("" = 全部)
-optix	setShader	builtin	(bit)	setShader(false);	opx · 真實光照開 · 關 (預設 1)
-optix	setBloom	builtin	(bit)	setBloom(true);	opx · 泛光 (亮處暈開)
-optix	setAO	builtin	(bit)	setAO(true);	opx · 環境光遮蔽
-optix	setShadow	builtin	(bit)	setShadow(true);	opx · 太陽陰影
+optix	setRayTrace	builtin	(bit.on)	setRayTrace(true);	optix · 陰影光線 開 / 關
+optix	setPixeLight	builtin	(bit.on)	setPixeLight(true);	optix · 逐像素光照 開 / 關
+optix	setRealTransp	builtin	(string.id, bit.on)	setRealTransp("id", true);	opx · 真實透明 (吸收 · 折射 · 散射) 開 / 關
+optix	setRealTransRate	builtin	(float.rate)	setRealTransRate(0.3);	opx · 真實透明透光程度 (0 ~ 1)
+optix	setObjRefract	builtin	(string.id, float.ior)	setObjRefract("id", 1.5);	opx · 真實透明折射率 (1 ~ 3 · 玻璃 1.5)
+optix	setRefraction	builtin	(bit.on, string.id)	setRefraction(false, "id");	opx · 折射開關 ("" = 全部)
+optix	setShader	builtin	(bit.on)	setShader(false);	opx · 真實光照開 · 關 (預設 1)
+optix	setBloom	builtin	(bit.on)	setBloom(true);	opx · 泛光 (亮處暈開)
+optix	setAO	builtin	(bit.on)	setAO(true);	opx · 環境光遮蔽
+optix	setShadow	builtin	(bit.on)	setShadow(true);	opx · 太陽陰影
 optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
-optix	setObjMetal	builtin	("id", 反射率, 顏色)	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
-optix	setSpark	builtin	([x,y,z], [方向], 角度, 顏色, 半徑, 強度, 亮起ms, 熄滅ms)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)
-optix	setObjBlend	builtin	("id", bit)	setObjBlend("id", true);	opx · 顏色疊加混合
-optix	setBlendMode	builtin	(int, string)	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
-optix	setObjGlow	builtin	("id", 強度, bit)	setObjGlow("id", 0.6, true);	opx · 把物件變成光源 (-1 ~ 0 = 螢光)
+optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
+optix	setObjMetal	builtin	(string.id, float.rate, color.color)	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
+optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, float.dirY, float.dirZ], float.angle], color.color, float.radius, float.strength, int.inMs, int.outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)
+optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · 顏色疊加混合
+optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
+optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · 把物件變成光源 (-1 ~ 0 = 螢光)
+
