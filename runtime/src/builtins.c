@@ -18,7 +18,7 @@ static const struct { const char *n; int a; const char *r; } MATH[] = {
     {"sin",1,"float"},{"cos",1,"float"},{"tan",1,"float"},{"asin",1,"float"},{"acos",1,"float"},{"atan",1,"float"},{"atan2",2,"float"},
     {"sinRad",1,"float"},{"cosRad",1,"float"},{"tanRad",1,"float"},{"asinRad",1,"float"},{"acosRad",1,"float"},{"atanRad",1,"float"},{"atan2Rad",2,"float"},
     {"sqrt",1,"float"},{"pow",2,"float"},{"ln",1,"float"},{"log10",1,"float"},{"abs",1,"same"},{"floor",1,"int"},{"ceil",1,"int"},{"round",1,"int"},
-    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{NULL,0,NULL}};
+    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{"digits",1,"int"},{NULL,0,NULL}};
 /* random(a, b) 의 [0, 1) — xorshift64* · 씨는 처음 쓸 때 안전한 난수 (jb_rand_token) 로 (예전: time(NULL) + rand() — 같은 초에 켠 프로그램이 같은 수열 · Windows 는 32768 가지뿐) */
 char *jb_rand_token(int n);
 static double jb_rand01(void) {
@@ -46,6 +46,8 @@ double math_call(const char *n, double *x) {
     case 23: return isnan(x[0]) || isnan(x[1]) ? NAN : x[0] > x[1] ? x[0] : x[1];
     case 24: return x[0] + (x[1] - x[0]) * jb_rand01();
     case 25: return M_PI;
+    case 26: {   /* digits(x) — 정수 부분의 자릿수 (부호 · 소수는 빼고 · 0 = 1) */
+        double v = fabs(x[0]); if (!isfinite(v)) return 0; v = floor(v); int d = 1; while (v >= 10) { v = floor(v / 10); d++; } return d; }
     }
     return 0;
 }
@@ -61,7 +63,12 @@ static const struct { const char *n; const char *a; int r; } STRF[] = {
 static int si(const char *n) { for (int i = 0; STRF[i].n; i++) if (!strcmp(STRF[i].n, n)) return i; return -1; }
 int strf_n(const char *n, const char **sig, int *rty) { int i = si(n); if (i < 0) return -1; *sig = STRF[i].a; *rty = STRF[i].r; return (int)strlen(STRF[i].a); }
 /* JS 문자열은 UTF-16 — Array.from 은 코드 포인트. 글자 = 코드 포인트 */
-static int u8len(const char *s) { int n = 0; for (; *s; s++) if (((unsigned char)*s & 0xC0) != 0x80) n++; return n; }
+static int u8len(const char *s) {   /* 글자 수 (UTF-8 이어지는 바이트 10xxxxxx 를 뺌) — 8 바이트씩 */
+    size_t L = strlen(s), i = 0, c = 0;
+    for (; i + 8 <= L; i += 8) { unsigned long long w; memcpy(&w, s + i, 8); c += (size_t)__builtin_popcountll(w & ~(w << 1) & 0x8080808080808080ULL); }
+    for (; i < L; i++) if (((unsigned char)s[i] & 0xC0) == 0x80) c++;
+    return (int)(L - c);
+}
 static const char *u8at(const char *s, long k) { while (*s && k > 0) { s++; while (((unsigned char)*s & 0xC0) == 0x80) s++; k--; } return s; }
 static char *substr8(const char *s, double f0, double n0) {
     long f = (long)trunc(f0), n = (long)trunc(n0);

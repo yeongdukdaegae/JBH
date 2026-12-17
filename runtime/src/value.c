@@ -15,12 +15,24 @@ void list_push(List *l, Value v) {
     if (l->n == l->cap) { l->cap = l->cap ? l->cap * 2 : 4; l->items = jb_realloc(l->items, sizeof(Value) * l->cap); }
     l->items[l->n++] = v;
 }
+static int COW_OFF = -1;
+static int cowOff(void) { if (COW_OFF < 0) COW_OFF = getenv("JDH_NOCOW") != NULL; return COW_OFF; }
+List *l_mut(Value *v) {   /* 복사 지연: 나눠 쓰는 리스트를 바꾸기 전에 이 값만 한 겹 복사 (안쪽 리스트는 다시 나눠 씀) */
+    if (v->k != V_LIST) return NULL;
+    List *o = v->u.l; if (o->rc <= 0) return o;
+    Value l = v_list(o->comp); l.u.l->rec = o->rec;
+    l.u.l->cap = o->n ? o->n : 1; l.u.l->items = jb_alloc(sizeof(Value) * l.u.l->cap);
+    for (int i = 0; i < o->n; i++) l.u.l->items[i] = v_copy(o->items[i]);
+    l.u.l->n = o->n; o->rc--; v->u.l = l.u.l; return l.u.l;
+}
 Value v_copy(Value v) {
     switch (v.k) {
     case V_DATA: v.u.dt->rc++; return v;   /* 바이트는 바뀌지 않으므로 나눠 씀 (setPart 는 rc 를 보고 새로 만듦) */
+    case V_FN: fn_retain((int)v.u.n); return v;   /* 클로저 = 나눠 씀 (rc) */
     case V_STR: return v_str(v.u.s);
     case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
     case V_LIST: {
+        if (!cowOff()) { v.u.l->rc++; return v; }   /* 나눠 씀 — 바꿀 때 l_mut 이 복사 */
         Value l = v_list(v.u.l->comp); l.u.l->rec = v.u.l->rec;
         l.u.l->cap = v.u.l->n ? v.u.l->n : 1; l.u.l->items = jb_alloc(sizeof(Value) * l.u.l->cap);
         for (int i = 0; i < v.u.l->n; i++) l.u.l->items[i] = v_copy(v.u.l->items[i]);
@@ -40,9 +52,10 @@ void v_free(Value *v) {
 #else
     case V_STR: free(v->u.s); break;
 #endif
-    case V_DATA: if (--v->u.dt->rc <= 0) { free(v->u.dt->b); free(v->u.dt); } break;
+    case V_DATA: if (--v->u.dt->rc <= 0 && !v->u.dt->shared) { free(v->u.dt->b); free(v->u.dt); } break;   /* 공유 버퍼는 C · 파이썬이 포인터를 들고 있을 수 있어 안 지움 */
+    case V_FN: fn_release((int)v->u.n); break;   /* 클로저: 마지막이면 붙잡은 값을 놓음 */
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
-    case V_LIST: for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
+    case V_LIST: if (v->u.l->rc > 0) { v->u.l->rc--; break; } for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
     }
     v->k = V_NUM; v->u.n = 0;
 }
@@ -56,7 +69,7 @@ int v_eq(Value a, Value b) {
         if (a.u.m->r != b.u.m->r || a.u.m->c != b.u.m->c) return 0;
         for (int i = 0; i < a.u.m->r * a.u.m->c; i++) if (a.u.m->d[i] != b.u.m->d[i]) return 0;
         return 1;
-    case V_FN: return a.u.n == b.u.n;   /* (0.10.1) 같은 함수 · 같은 자리 */
+    case V_FN: return a.u.n == b.u.n;   /* 같은 함수 · 같은 자리 */
     case V_LIST:
         if (!a.u.l->comp != !b.u.l->comp || a.u.l->rec != b.u.l->rec || a.u.l->n != b.u.l->n) return 0;
         for (int i = 0; i < a.u.l->n; i++) if (!v_eq(a.u.l->items[i], b.u.l->items[i])) return 0;
@@ -107,7 +120,7 @@ int from_data(Value d, int ty, const int *dims, Value *out) {
     if (ty == TY_STRING) { *out = v_strown(s); ok = 1; goto done; }
     const char *p = s; while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++;
     Value j;
-    if (isRec(ty) && *p == '{') {   /* (0.10.1) 타입 = JSON 객체 */
+    if (isRec(ty) && *p == '{') {   /* 타입 = JSON 객체 */
         char *o = jb_obj_pairs(s); free(s);
         if (!o || json_parse(o, &j) != 1) { free(o); goto done; }
         free(o); ok = rec_from(j, ty, out); v_free(&j); goto done;
@@ -170,6 +183,12 @@ char *fmt_float(double x) {
 static char *num_str(double v) {   /* JS String(number) */
     if (isnan(v)) return jb_strdup("NaN");
     if (isinf(v)) return jb_strdup(v < 0 ? "-Infinity" : "Infinity");
+    if (v == trunc(v) && fabs(v) < 9e15) {   /* 정수는 printf 없이 (글자는 %.0f 와 같음) */
+        char b[24], *q = b + 23; *q = 0; unsigned long long u = (unsigned long long)fabs(v);
+        do { *--q = (char)('0' + u % 10); u /= 10; } while (u);
+        if (v < 0) *--q = '-';
+        return jb_strdup(q);
+    }
     if (v == trunc(v) && fabs(v) < 1e21) { char b[64]; snprintf(b, sizeof b, "%.0f", v); if (!strcmp(b, "-0")) strcpy(b, "0"); return jb_strdup(b); }
     char b[64];
     for (int p = 1; p <= 17; p++) { snprintf(b, sizeof b, "%.*g", p, v); if (strtod(b, NULL) == v) break; }
@@ -190,7 +209,7 @@ static char *fmt_item(Value v) {
     if (v.k == V_STR) { SB b = {0}; sb_put(&b, "\""); sb_put(&b, v.u.s); sb_put(&b, "\""); return b.s; }
     return fmt_any(v);
 }
-static char *fmt_fn(Value v) {   /* (0.10.1) <func dbl(int) int> */
+static char *fmt_fn(Value v) {   /* <func dbl(int) int> */
     int i = (int)v.u.n; if (i < 0 || i >= JB_NFNS) return jb_strdup("<func (빈 함수)>");
     FnSig *S = &JB_SIGS[JB_FNS[i].sig - TY_FN]; const char *t = S->txt + 4;   /* "func(…) 형식" 의 "(…) 형식" */
     if (JB_FNS[i].obj) return jb_fmt("<func %s.%s%s>", JB_FNS[i].obj, JB_FNS[i].def->name, t);   /* 오브젝트의 메서드 */
@@ -205,7 +224,7 @@ char *fmt_any(Value v) {
     case V_MAT: return fmt_mat(v.u.m);
     case V_LIST: {
         SB b = {0};
-        if (v.u.l->rec) {   /* (0.10.1) 타입: Monster{name: "slime", hp: 30} */
+        if (v.u.l->rec) {   /* 타입: Monster{name: "slime", hp: 30} */
             RecType *R = &JB_RECS[v.u.l->rec - TY_REC]; sb_put(&b, R->name); sb_put(&b, "{");
             for (int i = 0; i < v.u.l->n && i < R->nf; i++) { if (i) sb_put(&b, ", "); sb_put(&b, R->f[i].name); sb_put(&b, ": "); sb_own(&b, fmt_item(v.u.l->items[i])); }
             sb_put(&b, "}"); return b.s;
@@ -273,7 +292,7 @@ static void json_rec(SB *b, Value v) {
         sb_put(b, "]"); return;
     }
     case V_LIST:
-        if (v.u.l->rec) {   /* (0.10.1) 타입 → JSON 객체 {"필드": 값} */
+        if (v.u.l->rec) {   /* 타입 → JSON 객체 {"필드": 값} */
             RecType *R = &JB_RECS[v.u.l->rec - TY_REC]; sb_put(b, "{");
             for (int i = 0; i < v.u.l->n && i < R->nf; i++) { if (i) sb_put(b, ","); json_str(b, R->f[i].name); sb_put(b, ":"); json_rec(b, v.u.l->items[i]); }
             sb_put(b, "}"); return;
@@ -354,7 +373,7 @@ int json_parse(const char *s, Value *out) {
     return 1;
 }
 
-/* ---------- (0.10.1) 함수 형식 · 함수 값 ---------- */
+/* ---------- 함수 형식 · 함수 값 ---------- */
 FnSig *JB_SIGS; int JB_NSIG;
 FnRef *JB_FNS; int JB_NFNS;
 static char *tyTxtD(int t, const int *d) { return t == TY_MATRIX ? jb_fmt("matrix[%d, %d]", d[0], d[1]) : jb_strdup(ty_name(t)); }
@@ -375,9 +394,29 @@ int fn_sig(int np, const int *pt, const int (*pd)[2], int ret, const int *rd) {
     S->txt = b.s;
     return TY_FN + JB_NSIG++;
 }
+/* 클로저: 붙잡은 값 (env = 그 칸들) 이 있는 함수 값 — rc 로 나눠 쓰고 0 이 되면 지움 (빈 자리는 다시 씀) */
+static int *FNFREE; static int NFNFREE, CAPFNFREE;
+void (*JB_CLO_FREE)(FnRef *r);   /* run.c 가 정함 — 칸 놓기 · ref 로 붙잡은 바깥 환경 풀기 */
+int fn_clo(Node *def, struct Module *mod, void *env, int sig, void **pins, int npins) {
+    int i;
+    if (NFNFREE) i = FNFREE[--NFNFREE];
+    else { if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64)); i = JB_NFNS++; }
+    JB_FNS[i].def = def; JB_FNS[i].mod = mod; JB_FNS[i].env = env; JB_FNS[i].sig = sig; JB_FNS[i].obj = NULL; JB_FNS[i].rc = 1; JB_FNS[i].pins = pins; JB_FNS[i].npins = npins;
+    return i;
+}
+void fn_retain(int i) { if (i >= 0 && i < JB_NFNS && JB_FNS[i].rc > 0) JB_FNS[i].rc++; }
+void fn_release(int i) {
+    if (i < 0 || i >= JB_NFNS || JB_FNS[i].rc <= 0) return;
+    if (--JB_FNS[i].rc > 0) return;
+    if (JB_CLO_FREE) JB_CLO_FREE(&JB_FNS[i]);
+    JB_FNS[i].def = NULL; JB_FNS[i].env = NULL; JB_FNS[i].pins = NULL; JB_FNS[i].npins = 0;
+    if (NFNFREE == CAPFNFREE) { CAPFNFREE = CAPFNFREE ? CAPFNFREE * 2 : 16; FNFREE = jb_realloc(FNFREE, sizeof(int) * CAPFNFREE); }
+    FNFREE[NFNFREE++] = i;
+}
 int fn_ref(Node *def, struct Module *mod, void *env, int sig, const char *obj) {
-    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
+    for (int i = 0; i < JB_NFNS; i++) if (JB_FNS[i].rc == 0 && JB_FNS[i].def == def && JB_FNS[i].env == env && (JB_FNS[i].obj == obj || (JB_FNS[i].obj && obj && !strcmp(JB_FNS[i].obj, obj)))) return i;
     if (JB_NFNS % 64 == 0) JB_FNS = jb_realloc(JB_FNS, sizeof(FnRef) * (JB_NFNS + 64));
+    JB_FNS[JB_NFNS].rc = 0; JB_FNS[JB_NFNS].pins = NULL; JB_FNS[JB_NFNS].npins = 0;
     JB_FNS[JB_NFNS].def = def; JB_FNS[JB_NFNS].mod = mod; JB_FNS[JB_NFNS].env = env; JB_FNS[JB_NFNS].sig = sig; JB_FNS[JB_NFNS].obj = obj ? jb_intern(obj, strlen(obj)) : NULL;   /* 오브젝트 표는 고유화한 글자로 찾음 */
     return JB_NFNS++;
 }
@@ -388,7 +427,7 @@ int ty_has_fn(int ty) {
     for (int i = 0; i < R->nf; i++) if (R->f[i].ty != ty && ty_has_fn(R->f[i].ty)) return 1;
     return 0;
 }
-/* ---------- (0.10.1) 사용자 정의 타입 ---------- */
+/* ---------- 사용자 정의 타입 ---------- */
 RecType *JB_RECS; int JB_NREC;
 int rec_find(const char *name) { for (int i = 0; i < JB_NREC; i++) if (!strcmp(JB_RECS[i].name, name)) return TY_REC + i; return 0; }
 int rec_field(int ty, const char *name) {

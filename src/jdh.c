@@ -28,6 +28,9 @@
 #define MKDIR(p) _mkdir(p)
 #else
 #include <unistd.h>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #define MKDIR(p) mkdir(p, 0755)
 #endif
 
@@ -157,13 +160,14 @@ static void lwarn(Lib *L, const char *fmt, ...) { va_list ap; va_start(ap, fmt);
 static int inSet(const char *s, const char **set) { for (; *set; set++) if (!strcmp(s, *set)) return 1; return 0; }
 /* 인자 형식 — 하나짜리 (int · float · string · bit · color · mat12) · 리스트 "[int, string]" (정해진 개수) · "[int, ...]" (몇 개든 · 0개도)
  *   · 행렬 "matrix[2, 3]" (크기 자리에 ... 를 쓰면 아무 크기) — 에디터의 jbxPT 와 같은 규칙 */
-enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT, PK_JSON };   /* PK_JSON = compound 인자 (엔진 1.8 · C 에는 JSON 글자) */
+enum { PK_INT = 1, PK_FLOAT, PK_STRING, PK_BIT, PK_COLOR, PK_MAT12, PK_LIST, PK_MAT, PK_JSON, PK_ANY_, PK_BUF };   /* PK_BUF = 공유 버퍼 "buffer" (C: void * · int 바이트 수) — 실행기의 JDH_T_BUF 와 같은 번호 */   /* PK_JSON = compound 인자 (엔진 1.8 · C 에는 JSON 글자) */
 typedef struct { int k, n, var, el[8], r, c; } PTy;
-#define PT_HELP "int · float · string · bit · color · mat12 · compound (JSON 글자 · 엔진 1.8) · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
+#define PT_HELP "int · float · string · bit · color · mat12 · compound (JSON 글자 · 엔진 1.8) · buffer (공유 버퍼 · void * · int 바이트 수 · 0.10.2) · [int, float] (리스트 · 항목은 int · float · string · bit 를 8개까지) · [int, ...] (몇 개든) · matrix[2, 3] (행렬 · 크기 자리에 ... 를 쓰면 아무 크기)"
 static int ptCode(const char *t, size_t n) {
     static const char *nm[] = { "int", "float", "string", "bit", "color", "mat12" };
     for (int i = 0; i < 6; i++) if (strlen(nm[i]) == n && !strncmp(t, nm[i], n)) return i + 1;
     if (n == 8 && !strncmp(t, "compound", 8)) return PK_JSON;
+    if (n == 6 && !strncmp(t, "buffer", 6)) return PK_BUF;
     return 0;
 }
 static const char *ptSkip(const char *p) { while (*p == ' ' || *p == '\t') p++; return p; }
@@ -208,11 +212,12 @@ static int ptParse(const char *s, PTy *o) {
     o->k = PK_LIST; return 1;
 }
 /* 이 인자가 C 에서 몇 칸인지 (EXE 의 JdhArg 칸 · wasm 의 인자) */
-static int ptSlots(const PTy *t) { return t->k == PK_MAT12 ? 2 : t->k == PK_LIST ? (t->var ? 2 : t->n) : t->k == PK_MAT ? 1 + !t->r + !t->c : 1; }
+static int ptSlots(const PTy *t) { return t->k == PK_MAT12 || t->k == PK_BUF ? 2 : t->k == PK_LIST ? (t->var ? 2 : t->n) : t->k == PK_MAT ? 1 + !t->r + !t->c : 1; }
 static const char *ptCty(int k) { return k == PK_FLOAT ? "double" : k == PK_STRING || k == PK_COLOR || k == PK_JSON ? "const char *" : "int"; }
 /* C 의 인자 꼴 (안내 문구용) */
 static char *ptProto(const PTy *t, char *b, size_t n) {
     if (t->k == PK_MAT12) snprintf(b, n, "double x, double y");
+    else if (t->k == PK_BUF) snprintf(b, n, "void *buf, int bytes");
     else if (t->k == PK_LIST && t->var) snprintf(b, n, "%s, int n", t->el[0] == PK_FLOAT ? "const double *items" : t->el[0] == PK_STRING ? "const char *const *items" : "const int *items");
     else if (t->k == PK_LIST) { b[0] = 0; for (int i = 0; i < t->n; i++) { size_t L = strlen(b); snprintf(b + L, n - L, "%s%s", i ? ", " : "", ptCty(t->el[i])); } }
     else if (t->k == PK_MAT) snprintf(b, n, "const double *m%s%s", t->r ? "" : ", int rows", t->c ? "" : ", int cols");
@@ -429,6 +434,7 @@ static const char *HOSTFN[][2] = {
     {"ws_open", "network"}, {"ws_state", "network|server"}, {"ws_send", "network|server"}, {"ws_peek", "network|server"}, {"ws_recv", "network|server"}, {"ws_close", "network|server"},   /* | = 둘 중 하나 (서버가 받은 WebSocket 도 같은 함수) */
     {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_limit", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
     {"req_info", "server"}, {"req_size", "server"}, {"req_read", "server"}, {"req_respond", "server"},
+    {"jaw_setup", NULL}, {"jaw_send", NULL}, {"jaw_wait", NULL}, {"jaw_var", NULL}, {"jaw_house", NULL}, {"jaw_cmd", NULL}, {"jaw_use", NULL},   /* JawHelper */
     {NULL, NULL}
 };
 /* 가져다 쓰는 host 함수가 모두 있는 것이고 그 권한이 선언에 있는지 — 문제마다 msg 를 부름 */
@@ -574,7 +580,7 @@ static void libPrepare(Lib *L) {
         for (int i = n0; b && i < L->nents; i++) if (!strcmp(L->ents[i].name, "doc/lore.md")) {
             free(L->ents[i].name); free(L->ents[i].data); memmove(&L->ents[i], &L->ents[i + 1], sizeof(Ent) * (L->nents - i - 1)); L->nents--; break; }
     }
-    {   /* lang/<언어>.json (0.9.5) = 보이는 글 {"키": "글"} — jdh.h 의 jdh_tr · jdh_t 가 읽음 */
+    {   /* lang/<언어>.json = 보이는 글 {"키": "글"} — jdh.h 의 jdh_tr · jdh_t 가 읽음 */
         int n0 = L->nents; addFolder(L, "lang");
         static const char *const CODES[] = {"lang/ko.json", "lang/en.json", "lang/ja.json", "lang/zh-CN.json", "lang/zh-TW.json", NULL};
         for (int i = n0; i < L->nents; i++) {
@@ -696,7 +702,7 @@ static int cmdNewLib(const char *id) {
     p = fmtdup("%s/jdl.json", id); t = fmtdup(TPL_JDL, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/native/%s.c", id, id); t = fmtdup(TPL_C, id); writeAll(p, t, strlen(t)); free(p); free(t);
     p = fmtdup("%s/lore.md", id); t = fmtdup(TPL_DOC, id, id); writeAll(p, t, strlen(t)); free(p); free(t);
-    p = fmtdup("%s/lang", id); mkdirs(p); free(p);   /* 보이는 글 (0.9.5) — ko · en · ja · zh-CN · zh-TW */
+    p = fmtdup("%s/lang", id); mkdirs(p); free(p);   /* 보이는 글 — ko · en · ja · zh-CN · zh-TW */
     { static const char *const LF[][2] = {{"ko", "안녕하세요"}, {"en", "hello"}, {"ja", "こんにちは"}, {"zh-CN", "你好"}, {"zh-TW", "你好"}};
       for (int i = 0; i < 5; i++) { p = fmtdup("%s/lang/%s.json", id, LF[i][0]); t = fmtdup("{\n  \"HELLO\": \"%s\"\n}\n", LF[i][1]); writeAll(p, t, strlen(t)); free(p); free(t); } }
     printf("✔ 라이브러리 틀을 만들었습니다: %s/\n    jdl.json        선언 (명령어 · 값 · 권한)\n    native/%s.c  C 구현\n    lore.md         설명서 (doc/ 폴더에 여러 장을 둬도 됨)\n    lang/           보이는 글 (언어마다 {\"키\": \"글\"} · C 에서 jdh_t(\"키\"))\n  다음: cd %s → jdh lib check → jdh lib build\n", id, id, id);
@@ -961,12 +967,16 @@ typedef struct { char **path; int n; } PList;
 static int KEEP_SRV;   /* node · python · php 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python · php 로 돌림) */
 static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
 static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
+static int KEEP_JS; static PList JS_MODS;   /* JS 하위 언어: Use js · 흐름 .js · 그 파일들이 import 하는 .js — 이것만 게임에 들어감 */
+static int codeUsesJs(const char *pd); static void jsModules(const char *pd, PList *out);
+static int jsIsMod(const char *rel) { for (int i = 0; i < JS_MODS.n; i++) if (!strcmp(JS_MODS.path[i], rel)) return 1; return 0; }
 static PList PY_MODS;   /* Use python 의 모듈 (Use 한 .py + 그 파일들이 import 하는 프로젝트 .py) — 이것만 게임에 들어감 · 서버 쪽 .py 는 따로 */
 static int pyIsMod(const char *rel) { for (int i = 0; i < PY_MODS.n; i++) if (!strcmp(PY_MODS.path[i], rel)) return 1; return 0; }
 static int srvSide(const char *n, const char *rel) {
     if (KEEP_SRV) return endsWith(n, ".bat") || endsWith(n, ".cmd") || endsWith(n, ".sh") || endsWith(n, ".pyc");
     if (KEEP_PY && !strncmp(rel, "lib/site/", 9)) return endsWith(n, ".pyc");   /* lib/site/ = pip 꾸러미 (sys.path) · 통째로 */
     if (KEEP_PY && endsWith(n, ".py")) return !pyIsMod(rel);
+    if (KEEP_JS && (endsWith(n, ".js") || endsWith(n, ".mjs"))) return !jsIsMod(rel);
     static const char *X[] = {".js", ".mjs", ".cjs", ".ts", ".py", ".pyc", ".php", ".bat", ".cmd", ".sh", NULL};
     for (int i = 0; X[i]; i++) if (endsWith(n, X[i])) return 1;
     return 0;
@@ -975,7 +985,7 @@ static int isElf(const char *f) {   /* 리눅스 실행 파일 (확장자 없음
     FILE *h = fopen(f, "rb"); if (!h) return 0; char m[4] = {0}; size_t n = fread(m, 1, 4, h); fclose(h);
     return n == 4 && !memcmp(m, "\x7f" "ELF", 4);
 }
-/* (0.10.1) zer.serve 로 내보내는 폴더 (예: public) — 그 안의 .js · .mjs · .ts 는 서버 쪽 스크립트가 아니라 브라우저가 받을 파일이라 EXE 에 넣음 */
+/* zer.serve 로 내보내는 폴더 (예: public) — 그 안의 .js · .mjs · .ts 는 서버 쪽 스크립트가 아니라 브라우저가 받을 파일이라 EXE 에 넣음 */
 static void allScan(const char *root, const char *rel, PList *pl);
 static char **SERVE_DIRS; static int NSERVE;
 static void serveDirsOf(const char *t) {
@@ -1033,7 +1043,7 @@ static void rawScan(const char *root, const char *rel, PList *pl) {   /* 폴더 
 static void put64(FILE *f, uint64_t v) { for (int i = 0; i < 8; i++) fputc((int)((v >> (8 * i)) & 255), f); }
 static void appendPayload(const char *exe, const char *root) {
     PList pl = { NULL, 0 };
-    { PList js = { NULL, 0 }; allScan(root, "", &js);   /* (0.10.1) zer.serve 폴더 먼저 찾음 */
+    { PList js = { NULL, 0 }; allScan(root, "", &js);   /* zer.serve 폴더 먼저 찾음 */
       for (int i = 0; i < js.n; i++) { if (endsWith(js.path[i], ".jb") || endsWith(js.path[i], ".jbl")) { char *fp = fmtdup("%s/%s", root, js.path[i]); char *t = (char *)readAll(fp, NULL); if (t) { serveDirsOf(t); free(t); } free(fp); } free(js.path[i]); }
       free(js.path); }
     projScan(root, "", &pl);
@@ -1101,7 +1111,8 @@ static const char *cType(char *t, int ret) {
     if (!strcmp(t, "bool") || !strcmp(t, "_Bool")) return "bit";
     if (!strcmp(t, "double")) return "float";
     if (!strcmp(t, "const char*") || !strcmp(t, "char const*") || !strcmp(t, "const char *")) return "string";
-    if (!strcmp(t, "jb_json")) return "compound";   /* JSON 글자 ↔ compound (jdh.h) */
+    if (!strcmp(t, "jb_json")) return "compound";
+    if (!ret && !strcmp(t, "jb_buf")) return "buffer";   /* 공유 버퍼 (jaw.share) — 복사 없이 같은 메모리 */   /* JSON 글자 ↔ compound (jdh.h) */
     if (!ret && !strcmp(t, "jb_ints")) return "@int";      /* 뒤에 int 개수 → [int, ...] */
     if (!ret && !strcmp(t, "jb_floats")) return "@float";
     if (!ret && !strcmp(t, "jb_strs")) return "@string";
@@ -1132,6 +1143,14 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             else if (cpp != endsWith(pp, ".cpp") || (!cpp && !endsWith(pp, ".c"))) die("%s: Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", pl.path[i], cpp ? "cpp" : "c", cpp ? ".cpp" : ".c", pp);
             v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; v[n].cs = cs; n++; free(path);
         }
+        free(tx);
+    }
+    for (int i = 0; i < pl.n; i++) {   /* JAW_MAIN 이 있는 .c · .cpp = 흐름 (jaw.setup · sendto · setUpJaw · 시작 파일) — Use c 가 없어도 컴파일해 넣음 */
+        const char *pp = pl.path[i]; if (!endsWith(pp, ".c") && !endsWith(pp, ".cpp")) continue;
+        int dup = 0; for (int k = 0; k < n; k++) if (!strcmp(v[k].path, pp)) dup = 1;
+        if (dup || !okRelPath(pp)) continue;
+        char *fp = fmtdup("%s/%s", pd, pp); char *tx = (char *)readAll(fp, NULL); free(fp); if (!tx) continue;
+        if (strstr(tx, "JAW_MAIN")) { v = realloc(v, sizeof(SrcLib) * (n + 1)); v[n].path = xdup(pp); v[n].id = srcId(pp); v[n].jbx = NULL; v[n].cs = 0; n++; }
         free(tx);
     }
     for (int k = 0; k < n; k++) {
@@ -1178,7 +1197,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             for (int q = 0; q < nty; q++) {
                 char tyc[256]; snprintf(tyc, sizeof tyc, "%s", tys[q]); squash(tyc);
                 const char *jt = cType(tys[q], 0);
-                if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · jb_ints · jb_floats · jb_strs + int 개수 · jb_matrix + int 행 · int 열 · jb_json)", S->path, line, name, q + 1, tyc);
+                if (!jt) die("%s:%d  '%s' 의 %d번째 인자 형식 '%s' 은(는) 쓸 수 없습니다 (int · bool · double · const char * · jb_ints · jb_floats · jb_strs + int 개수 · jb_matrix + int 행 · int 열 · jb_json · jb_buf)", S->path, line, name, q + 1, tyc);
                 if (np >= 8) die("%s:%d  '%s' 의 인자는 8개까지입니다", S->path, line, name);
                 const char *sep = np ? "," : "", *ws = nw ? ", " : "";
                 if (jt[0] == '@') {   /* 배열 + 개수 · 행렬 + 행 · 열 */
@@ -1189,6 +1208,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
                     else { jp = catf(jp, "%s\"[%s, ...]\"", sep, jt + 1); wp = catf(wp, "%s%s a%d, int a%d", ws, ct, nw, nw + 1); wc = catf(wc, "%sa%d, a%d", ws, nw, nw + 1); nw += 2; q += 1; }
                     np++; continue;
                 }
+                if (!strcmp(jt, "buffer")) { jp = catf(jp, "%s\"buffer\"", sep); wp = catf(wp, "%svoid *a%d, int a%d", ws, nw, nw + 1); wc = catf(wc, "%s(jb_buf){a%d, a%d}", ws, nw, nw + 1); nw += 2; np++; continue; }
                 const char *jc = !strcmp(jt, "float") ? "double" : !strcmp(jt, "string") || !strcmp(jt, "compound") ? "const char *" : "int";
                 jp = catf(jp, "%s\"%s\"", sep, jt);
                 wp = catf(wp, "%s%s a%d", ws, jc, nw);
@@ -1205,7 +1225,7 @@ static SrcLib *srcLibs(const char *pd, int *count, int allowCs) {
             cmds = catf(cmds, "%s\"%s\":{\"params\":[%s]%s%s%s}", nf ? "," : "", name, jp, *jr ? ",\"returns\":\"" : "", jr, *jr ? "\"" : "");
             nf++; free(jp); free(wp); free(wc); free(proto);
         }
-        if (!nf) die("%s: JB_EXPORT 를 붙인 함수가 없습니다 — Jawbreaker 에서 부를 함수 앞에 JB_EXPORT 를 붙이세요 (#include \"jdh.h\")", S->path);
+        if (!nf && !strstr(t, "JAW_MAIN")) die("%s: JB_EXPORT 를 붙인 함수가 없습니다 — Jawbreaker 에서 부를 함수 앞에 JB_EXPORT 를 붙이세요 (#include \"jdh.h\")", S->path);
         mkdirs(dir); char *nd = fmtdup("%s/native", dir); mkdirs(nd);
         char *man = fmtdup("{\"jdl\":1,\"id\":\"%s\",\"version\":\"0\",\"permissions\":[\"draw\",\"objects.read\",\"objects.write\",\"files.read\",\"network\",\"server\"],\"requires\":{\"engine\":\">=1.8\"},\"commands\":{%s},\"native\":[\"native/%s\",\"native/jb_wrap.c\"]}", S->id, cmds, base);
         char *p1 = fmtdup("%s/jdl.json", dir), *p2 = fmtdup("%s/%s", nd, base), *p3 = fmtdup("%s/jb_wrap.c", nd);
@@ -1348,10 +1368,10 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         const char *id = jgets(j, "id"); if (!id) die("%s 의 선언에 id 가 없습니다", jbx[li]);
         int isCs = jgets(j, "lang") && !strcmp(jgets(j, "lang"), "cs");   /* C# 하위 언어: wasm 없음 (EXE 만) */
         if (!we && !isCs) die("%s 에 컴파일된 구현(lib.wasm)이 없습니다 — jdh lib build 로 다시 구워 주세요", jbx[li]);
-        int hasInit = 0, hasFrame = 0, hasStop = 0;
+        int hasInit = 0, hasFrame = 0, hasStop = 0, hasMain = 0;
         if (we) { int nx; WExp *ex = wasmExports(we->data, we->len, &nx);
             if (hostCheck(jget(j, "permissions"), exeHostMsg, jbx[li])) die("라이브러리 '%s' 가 선언하지 않은 권한의 기능을 씁니다 — jdh lib build 로 다시 구워 주세요", id);
-            for (int q = 0; q < nx; q++) { if (!strcmp(ex[q].name, "jdh_init")) hasInit = 1; if (!strcmp(ex[q].name, "jdh_frame")) hasFrame = 1; if (!strcmp(ex[q].name, "jdh_stop")) hasStop = 1; } }
+            for (int q = 0; q < nx; q++) { if (!strcmp(ex[q].name, "jdh_init")) hasInit = 1; if (!strcmp(ex[q].name, "jdh_frame")) hasFrame = 1; if (!strcmp(ex[q].name, "jdh_stop")) hasStop = 1; if (!strcmp(ex[q].name, "jdh_main")) hasMain = 1; } }
         int nsrc = 0;
         for (int q = 0; q < ne; q++) {
             if (strncmp(en[q].name, "native/", 7) || !(endsWith(en[q].name, ".c") || endsWith(en[q].name, ".cpp")) || strchr(en[q].name + 7, '/') || strstr(en[q].name, "..")) continue;
@@ -1375,7 +1395,8 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
                 char els[64] = "0"; if (pt.k == PK_LIST) { els[0] = 0; for (int e = 0; e < pt.n; e++) snprintf(els + strlen(els), sizeof els - strlen(els), "%s%d", e ? ", " : "", pt.el[e]); }
                 codes = catf(codes, "%s{%d, %d, %d, {%s}, %d, %d}", a ? ", " : "", pt.k, pt.n, pt.var, els, pt.r, pt.c);
                 const char *sep = k ? ", " : "";
-                if (pt.k == PK_MAT12) { proto = catf(proto, "%sdouble, double", sep); call = catf(call, "%sa[%d].d, a[%d].d", sep, k, k + 1); k += 2; }
+                if (pt.k == PK_BUF) { proto = catf(proto, "%svoid *, int", sep); call = catf(call, "%s(void *)a[%d].p, a[%d].i", sep, k, k + 1); k += 2; }
+                else if (pt.k == PK_MAT12) { proto = catf(proto, "%sdouble, double", sep); call = catf(call, "%sa[%d].d, a[%d].d", sep, k, k + 1); k += 2; }
                 else if (pt.k == PK_LIST && pt.var) {
                     const char *pty = pt.el[0] == PK_FLOAT ? "const double *" : pt.el[0] == PK_STRING ? "const char *const *" : "const int *";
                     proto = catf(proto, "%s%s, int", sep, pty); call = catf(call, "%s(%s)a[%d].p, a[%d].i", sep, pty, k, k + 1); k += 2;
@@ -1404,6 +1425,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (hasInit) gen = catf(gen, "void jdh_x%d_init(void);\n", li);
         if (hasFrame) gen = catf(gen, "void jdh_x%d_frame(double);\n", li);
         if (hasStop) gen = catf(gen, "void jdh_x%d_stop(void);\n", li);
+        if (hasMain) gen = catf(gen, "void jdh_x%d_main(void);\n", li);
         gen = catf(gen, "static const JdhCmd cmds_%d[] = {\n%s    {0}\n};\nstatic const JdhVal vals_%d[] = {\n%s    {0}\n};\n", li, ct, li, vt);
         char *lt = xdup("");   /* lang/<언어>.json → {"ko", "…", …, NULL} (jdh_tr) */
         for (int q = 0; q < ne; q++) {
@@ -1415,7 +1437,7 @@ static char *genExtTable(const char *bd, char **jbx, int nj, char ***objsrcO, in
         if (*lt) gen = catf(gen, "static const char *const lang_%d[] = {%s0};\n", li, lt);
         char *idl = cstrLit(id), *fi = hasInit ? fmtdup("jdh_x%d_init", li) : xdup("0"), *ff = hasFrame ? fmtdup("jdh_x%d_frame", li) : xdup("0"), *fs = hasStop ? fmtdup("jdh_x%d_stop", li) : xdup("0");
         char *lp = *lt ? fmtdup("lang_%d", li) : xdup("0");
-        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp); free(lp); free(lt);
+        tbl = catf(tbl, "    {%s, cmds_%d, %d, vals_%d, %d, %s, %s, %s, %s, %s},\n", idl, li, nc, li, nv, fi, ff, fs, lp, hasMain ? fmtdup("jdh_x%d_main", li) : "0"); free(lp); free(lt);
         printf("  라이브러리 %s %s — C 파일 %d개\n", id, jgets(j, "version") ? jgets(j, "version") : "", nsrc);
     }
     gen = catf(gen, "const JdhLib JDH_LIBS[] = {\n%s    {0}\n};\nconst int JDH_NLIBS = %d;\n", tbl, nj);
@@ -1462,9 +1484,14 @@ static char **jbxUsed(const char *pd, int *count) {
     free(v); *count = m; return o;
 }
 /* 실행 파일의 대상 (jdh build exe --target) — 기본 = jdh 가 도는 운영체제 */
-enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64 };
+enum { TG_WIN = 1, TG_LINUX_X64, TG_LINUX_ARM64, TG_MAC_ARM64, TG_MAC_X64, TG_MAC };   /* TG_MAC = arm64 + x64 를 합친 universal */
+#define IS_MAC(t) ((t) >= TG_MAC_ARM64)
 #ifdef _WIN32
 static int TARGET = TG_WIN;
+#elif defined(__APPLE__) && defined(__aarch64__)
+static int TARGET = TG_MAC_ARM64;
+#elif defined(__APPLE__)
+static int TARGET = TG_MAC_X64;
 #elif defined(__aarch64__)
 static int TARGET = TG_LINUX_ARM64;
 #else
@@ -1474,25 +1501,32 @@ static int targetParse(const char *t) {
     if (!strcmp(t, "windows") || !strcmp(t, "win") || !strcmp(t, "windows-x64")) return TG_WIN;
     if (!strcmp(t, "linux") || !strcmp(t, "linux-x64") || !strcmp(t, "linux-x86_64")) return TG_LINUX_X64;
     if (!strcmp(t, "linux-arm64") || !strcmp(t, "linux-aarch64")) return TG_LINUX_ARM64;
-    die("알 수 없는 대상입니다: %s (windows · linux · linux-arm64)", t); return 0;
+    if (!strcmp(t, "mac") || !strcmp(t, "macos") || !strcmp(t, "mac-universal")) return TG_MAC;
+    if (!strcmp(t, "mac-arm64") || !strcmp(t, "macos-arm64")) return TG_MAC_ARM64;
+    if (!strcmp(t, "mac-x64") || !strcmp(t, "macos-x64") || !strcmp(t, "mac-intel")) return TG_MAC_X64;
+    die("알 수 없는 대상입니다: %s (windows · linux · linux-arm64 · mac · mac-arm64 · mac-x64)", t); return 0;
 }
 static const char *EXT(void) { return TARGET == TG_WIN ? ".exe" : ""; }   /* 실행 파일 끝 */
 static int hostRuns(void) {   /* 만든 실행 파일을 이 PC 에서 바로 돌릴 수 있는지 (jdh run · check) */
 #ifdef _WIN32
     return TARGET == TG_WIN;
+#elif defined(__APPLE__)
+    return IS_MAC(TARGET);   /* Apple Silicon 은 Rosetta 로 x64 도 돎 */
 #elif defined(__aarch64__)
     return TARGET == TG_LINUX_ARM64;
 #else
     return TARGET == TG_LINUX_X64;
 #endif
 }
+static const char *targetName(void) { return TARGET == TG_WIN ? "Windows x64" : TARGET == TG_LINUX_ARM64 ? "리눅스 arm64" : TARGET == TG_LINUX_X64 ? "리눅스 x64" : TARGET == TG_MAC_ARM64 ? "맥 arm64" : TARGET == TG_MAC_X64 ? "맥 x64" : "맥 (arm64 + x64)"; }
 /* 리눅스 대상의 SDL2: 실행 때는 그 PC 의 libSDL2-2.0.so.0 (거의 모든 데스크톱 배포판에 있음) — 링크에는 이름만 있는 빈 판 (stub) 을 그 자리에서 만들어 씀
  *   (어느 운영체제 · CPU 에서든 zig 로 만들 수 있게 · 시스템 SDL2 개발 파일이 없어도 됨) · 함수 이름 = SDK 의 runtime/linux/sdl2.syms */
 static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const char *bd) {
     char *syms = fmtdup("%s/linux/sdl2.syms", rt); size_t n; char *list = (char *)readAll(syms, &n);
     if (!list) die("SDL2 함수 목록이 없습니다: %s — JDH 를 다시 설치해 주세요", syms);
-    char *dir = fmtdup("%s/sdl-%s", bd, TARGET == TG_LINUX_ARM64 ? "arm64" : "x64"); mkdirs(dir);
-    char *so = fmtdup("%s/libSDL2-2.0.so.0", dir), *kp = fmtdup("%s/key", dir), *key = fmtdup("%s\n%zu\n%s\n", tg, n, JDH_VERSION);
+    int mac = IS_MAC(TARGET);
+    char *dir = fmtdup("%s/sdl-%s%s", bd, mac ? "mac-" : "", TARGET == TG_LINUX_ARM64 || TARGET == TG_MAC_ARM64 ? "arm64" : "x64"); mkdirs(dir);
+    char *so = fmtdup(mac ? "%s/libSDL2-2.0.0.dylib" : "%s/libSDL2-2.0.so.0", dir), *kp = fmtdup("%s/key", dir), *key = fmtdup("%s\n%zu\n%s\n%s", tg, n, JDH_VERSION, mac ? "framework\n" : "");
     size_t kl = 0; unsigned char *kb = isFile(so) && isFile(kp) ? readAll(kp, &kl) : NULL;
     if (!(kb && kl == strlen(key) && !memcmp(kb, key, kl))) {
         char *c = xdup("/* jdh 가 만든 파일 — 링크용 SDL2 (함수 이름만 · 실행 때는 시스템의 libSDL2-2.0.so.0) */\n");
@@ -1502,7 +1536,8 @@ static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const
             if (L) c = catf(c, "void %.*s(void) {}\n", (int)L, p);
         }
         char *cf = fmtdup("%s/stub.c", dir); writeAll(cf, c, strlen(c));
-        char *cmd = fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o \"%s\" \"%s\"", zig, tg, so, cf);
+        char *cmd = mac ? fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-install_name,@rpath/SDL2.framework/Versions/A/SDL2 -o \"%s\" \"%s\"", zig, tg, so, cf)   /* 맥: 실행 때는 .app/Contents/Frameworks 의 진짜 SDL2 */
+                        : fmtdup("%s cc -target %s -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o \"%s\" \"%s\"", zig, tg, so, cf);
         remove(so);
         if (run(cmd) || !isFile(so)) die("링크용 SDL2 를 만들지 못했습니다 (위 메시지를 확인하세요)");
         writeAll(kp, key, strlen(key)); free(c); free(cf); free(cmd);
@@ -1512,10 +1547,11 @@ static char *linuxSdlStub(const char *zig, const char *tg, const char *rt, const
 }
 /* 리눅스 대상의 SDL2 머리 파일: SDK 의 runtime/linux/include/SDL2 (tools/linux/sdl-headers.sh 가 만든 것) */
 static char *linuxSdlInc(const char *rt) {
+    if (IS_MAC(TARGET)) { char *m = fmtdup("%s/mac/include/SDL2", rt), *mf = fmtdup("%s/SDL.h", m); int ok = isFile(mf); free(mf); if (ok) return m; free(m); }   /* 맥: SDL 공식 맥 판의 머리 파일 */
     char *p = fmtdup("%s/linux/include/SDL2", rt), *f = fmtdup("%s/SDL.h", p); int ok = isFile(f); free(f); if (ok) return p;
     die("SDL2 머리 파일이 없습니다 (%s) — JDH 를 다시 설치해 주세요", p); return NULL;
 }
-/* 컴파일러 1단계 (runtime/src/cgen.c · docs/design/compiler.md) — 숫자만 쓰는 값 함수를 C 로 바꿔 실행기와 함께 컴파일
+/* 컴파일러 1단계 (runtime/src/cgen.c) — 숫자만 쓰는 값 함수를 C 로 바꿔 실행기와 함께 컴파일
  *   CFN_PATH = build/jdh/cfn.c (실행기의 --cgen 이 만든 것) — 있으면 cfn_none.c 대신 넣음 · 실행기를 다시 쓰는 열쇠에도 그 내용이 들어감
  *   jdh build exe: 기본으로 켬 (--interp = 끔) · jdh run (Emulator 포함): --compile 이나 JDH_COMPILE=1 일 때만 (고칠 때마다 다시 컴파일하지 않게) */
 static const char *CFN_PATH; static int CFN_OFF;
@@ -1536,8 +1572,35 @@ static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
     if (!same) { remove(cf); rename(nf, cf); } else remove(nf);
     free(x); free(y); free(cf); free(nf); return !same;
 }
+/* (3단계) 컴파일된 코드 준비: 이 PC 에서 도는 실행기 (run-base) 로 cfn.c 를 만듦 — 다른 OS 대상 (--target) 이면 잠깐 이 PC 대상으로 바꿔 만든 뒤 되돌림
+ *   (cfn.c 는 OS 와 무관한 C · 숫자는 16진 실수로 적어 어느 libc 로 만들어도 글자가 같음 · 해시가 다르면 실행기가 해석하므로 안전) · 돌려줌 = cfn.c (없으면 NULL) */
+static int cmdBuildExe(const char *proj, const char *outPath, int console, const char *keepBase);
+static char *cfnPrep(const char *pd) {
+    int sv = TARGET;
+#ifdef _WIN32
+    TARGET = TG_WIN;
+#elif defined(__APPLE__) && defined(__aarch64__)
+    TARGET = TG_MAC_ARM64;
+#elif defined(__APPLE__)
+    TARGET = TG_MAC_X64;
+#elif defined(__aarch64__)
+    TARGET = TG_LINUX_ARM64;
+#else
+    TARGET = TG_LINUX_X64;
+#endif
+    if (sv != TARGET) printf("  다른 OS 대상 — 이 PC 용 실행기로 먼저 컴파일한 뒤 대상용으로 만듭니다\n");
+    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
+    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+    CFN_PATH = cfnHas(cf) ? cf : NULL;
+    cmdBuildExe(pd, tmp, 1, base);
+    cfnRegen(pd, base, NULL);
+    CFN_PATH = NULL; TARGET = sv;
+    free(base); free(rd); free(tmp);
+    if (cfnHas(cf)) return cf;
+    printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n"); free(cf); return NULL;
+}
 static unsigned cfnHash(const char *p) { size_t n; unsigned char *b = readAll(p, &n); unsigned h = 2166136261u; for (size_t i = 0; b && i < n; i++) { h ^= b[i]; h *= 16777619u; } free(b); return h; }
-/* (0.10.1) 프로젝트 아이콘: project.jbs 의  icon = 폴더/그림.png (또는 .ico)  — 프로젝트 폴더 안의 파일 · 없으면 예전처럼 icon.ico (EXE) · icon.png (HTML · APK)
+/* 프로젝트 아이콘: project.jbs 의  icon = 폴더/그림.png (또는 .ico)  — 프로젝트 폴더 안의 파일 · 없으면 예전처럼 icon.ico (EXE) · icon.png (HTML · APK)
  *   kind 0 = ICO 가 필요 (EXE: PNG 면 PNG 를 담은 ICO 로 감쌈 · Windows Vista 이후) · 1 = PNG 가 필요 (APK: ICO 면 안의 PNG 칸을 꺼냄) · 2 = 아무거나 (HTML 파비콘) · *isPng = 돌려준 것이 PNG 인지 · *from = 쓴 파일 (안내용) */
 static int pngWH(const unsigned char *b, size_t n, int *w, int *h) { if (n < 24 || memcmp(b, "\x89PNG", 4)) return 0; *w = b[16] << 24 | b[17] << 16 | b[18] << 8 | b[19]; *h = b[20] << 24 | b[21] << 16 | b[22] << 8 | b[23]; return 1; }
 static int isIco(const unsigned char *b, size_t n) { return n >= 6 && !b[0] && !b[1] && b[2] == 1 && !b[3]; }
@@ -1570,8 +1633,149 @@ static unsigned char *projIcon(const char *pd, int kind, size_t *len, int *isPng
     }
     *isPng = png; *len = n; return b;
 }
+typedef struct { unsigned char *b; size_t n, cap; } Bb;   /* 바이트 버퍼 */
+static void bbPut(Bb *o, const void *p, size_t n) { if (o->n + n > o->cap) { o->cap = (o->n + n) * 2 + 64; o->b = realloc(o->b, o->cap); if (!o->b) die("메모리가 부족합니다"); } memcpy(o->b + o->n, p, n); o->n += n; }
+static void bbU8(Bb *o, unsigned v) { unsigned char c = (unsigned char)v; bbPut(o, &c, 1); }
+static void bbU16(Bb *o, unsigned v) { unsigned char c[2] = {(unsigned char)v, (unsigned char)(v >> 8)}; bbPut(o, c, 2); }
+static void bbU32(Bb *o, uint32_t v) { unsigned char c[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)}; bbPut(o, c, 4); }
+static void bbU64(Bb *o, uint64_t v) { bbU32(o, (uint32_t)v); bbU32(o, (uint32_t)(v >> 32)); }
+static void bbBb(Bb *o, const Bb *x) { bbPut(o, x->b, x->n); }
+static void put32at(unsigned char *p, uint32_t v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
+static uint32_t crc32b(const unsigned char *p, size_t n) {
+    static uint32_t T[256]; static int ok;
+    if (!ok) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; T[i] = c; } ok = 1; }
+    uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; i++) c = T[(c ^ p[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
+}
+/* ---------- 맥 (.app) ----------
+ *   게임.app/Contents/{Info.plist · MacOS/게임 · Resources/game.jbp · Resources/icon.icns · Frameworks/SDL2.framework}
+ *   프로젝트는 실행 파일 밖 (끝에 붙이면 서명이 깨짐) · 결과 = zip (Windows 에서 만들어도 실행 권한이 들어가게 zip 의 유닉스 속성으로) */
+static int MAC_SLICE;   /* universal 을 만들 때 한 CPU 몫: 실행기만 (프로젝트 · .app 없이) */
+static void macPayloadFile(const char *path, const char *pd) { remove(path); FILE *f = fopen(path, "wb"); if (!f) die("파일을 만들 수 없습니다: %s", path); fclose(f); appendPayload(path, pd); }
+static uint32_t rdLE32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static void wrBE32(unsigned char *p, uint32_t v) { p[0] = (unsigned char)(v >> 24); p[1] = (unsigned char)(v >> 16); p[2] = (unsigned char)(v >> 8); p[3] = (unsigned char)v; }
+/* arm64 + x64 Mach-O 두 개 → fat (universal) — 머리 + 16 KB 맞춘 두 조각 (조각마다 서명은 그대로) */
+static void macFat(const char *a, const char *x, const char *out) {
+    size_t na, nx; unsigned char *A = readAll(a, &na), *X = readAll(x, &nx);
+    if (!A || !X || na < 32 || nx < 32 || rdLE32(A) != 0xFEEDFACFu || rdLE32(X) != 0xFEEDFACFu) die("맥 실행기 조각을 읽지 못했습니다");
+    size_t al = 16384, oa = al, ox = (oa + nx + al - 1) / al * al;
+    unsigned char h[48] = {0}; wrBE32(h, 0xCAFEBABEu); wrBE32(h + 4, 2);
+    unsigned char *e = h + 8;
+    wrBE32(e, rdLE32(X + 4)); wrBE32(e + 4, rdLE32(X + 8) & 0x00FFFFFFu); wrBE32(e + 8, (uint32_t)oa); wrBE32(e + 12, (uint32_t)nx); wrBE32(e + 16, 14);
+    e += 20; wrBE32(e, rdLE32(A + 4)); wrBE32(e + 4, rdLE32(A + 8) & 0x00FFFFFFu); wrBE32(e + 8, (uint32_t)ox); wrBE32(e + 12, (uint32_t)na); wrBE32(e + 16, 14);
+    /* x64 먼저 · arm64 뒤 (Apple 의 lipo 와 같은 차례) */
+    size_t tot = ox + na; unsigned char *o = calloc(1, tot); if (!o) die("메모리가 부족합니다");
+    memcpy(o, h, 48); memcpy(o + oa, X, nx); memcpy(o + ox, A, na);
+    writeAll(out, o, tot); free(o); free(A); free(X);
+#ifdef __APPLE__
+    { char *c = fmtdup("codesign --force -s - \"%s\" >/dev/null 2>&1", out); if (system(c)) {} free(c); }   /* x64 조각에는 링커 서명이 없음 → 맥에서는 통째로 ad-hoc 서명 */
+#endif
+}
+static void macZipAdd(Bb *body, Bb *cd, int *ne, const char *name, const unsigned char *data, size_t n, unsigned mode) {
+    size_t nl = strlen(name); uint32_t crc = data ? crc32b(data, n) : 0, off = (uint32_t)body->n;
+    bbU32(body, 0x04034b50); bbU16(body, 20); bbU16(body, 0x0800); bbU16(body, 0); bbU16(body, 0); bbU16(body, 0x21);
+    bbU32(body, crc); bbU32(body, (uint32_t)n); bbU32(body, (uint32_t)n); bbU16(body, (unsigned)nl); bbU16(body, 0);
+    bbPut(body, name, nl); if (n) bbPut(body, data, n);
+    bbU32(cd, 0x02014b50); bbU16(cd, 0x0314); bbU16(cd, 20); bbU16(cd, 0x0800); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0x21);   /* 만든 곳 = 유닉스 (3) → 속성 = 권한 */
+    bbU32(cd, crc); bbU32(cd, (uint32_t)n); bbU32(cd, (uint32_t)n); bbU16(cd, (unsigned)nl); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0); bbU16(cd, 0);
+    bbU32(cd, (uint32_t)mode << 16); bbU32(cd, off); bbPut(cd, name, nl); (*ne)++;
+}
+static void plistEsc(char **o, const char *t) { for (; *t; t++) { if (*t == '&') *o = catf(*o, "&amp;"); else if (*t == '<') *o = catf(*o, "&lt;"); else if (*t == '>') *o = catf(*o, "&gt;"); else *o = catf(*o, "%c", *t); } }
+/* bin = 이 대상의 실행기 · out = .zip (기본) 또는 .app 폴더 */
+static void macPackage(const char *pd, const char *rt, const char *bin, const char *outArg) {
+    char *name = projName(pd), *bd = fmtdup("%s/build/jdh/mac", pd); mkdirs(bd);
+    int asApp = endsWith(outArg, ".app");
+    char *app = asApp ? xdup(outArg) : fmtdup("%s/%s.app", bd, name);
+    char *mo = fmtdup("%s/Contents/MacOS", app), *re = fmtdup("%s/Contents/Resources", app), *fw = fmtdup("%s/Contents/Frameworks", app);
+    mkdirs(mo); mkdirs(re); mkdirs(fw);
+    char *exe = fmtdup("%s/%s", mo, name); remove(exe); copyFile(bin, exe);
+#ifndef _WIN32
+    chmod(exe, 0755);
+#endif
+    char *pl = fmtdup("%s/game.jbp", re); macPayloadFile(pl, pd);
+    /* 아이콘: 프로젝트의 icon (PNG · ICO 의 PNG 칸) → icns (PNG 를 그대로 담는 칸) · 없으면 기본 아이콘의 가장 큰 PNG */
+    size_t il = 0; int ipng = 0; char *from = NULL; unsigned char *ib = projIcon(pd, 1, &il, &ipng, &from);
+    if (!ib) { char *dp = fmtdup("%s/win/icon.png", rt); ib = readAll(dp, &il); free(dp); }
+    if (!ib) { char *di = fmtdup("%s/win/icon.ico", rt); size_t n; unsigned char *b = readAll(di, &n);
+        if (b && isIco(b, n)) { int cnt = b[4] | b[5] << 8, bw = -1; size_t bo = 0, bn = 0;
+            for (int i = 0; i < cnt && 6 + 16 * (size_t)(i + 1) <= n; i++) { const unsigned char *e = b + 6 + 16 * i; size_t sz = e[8] | e[9] << 8 | e[10] << 16 | (size_t)e[11] << 24, of = e[12] | e[13] << 8 | e[14] << 16 | (size_t)e[15] << 24; int ew = e[0] ? e[0] : 256;
+                if (of + sz <= n && sz > 8 && !memcmp(b + of, "\x89PNG", 4) && ew > bw) { bw = ew; bo = of; bn = sz; } }
+            if (bw > 0) { ib = malloc(bn); memcpy(ib, b + bo, bn); il = bn; } }
+        free(b); free(di); }
+    int hasIcon = 0;
+    if (ib) { int w, h; if (pngWH(ib, il, &w, &h)) {
+        const char *ty = w >= 1024 ? "ic10" : w >= 512 ? "ic09" : w >= 256 ? "ic08" : "ic07";
+        Bb ic = {0}; unsigned char hd[8]; memcpy(hd, "icns", 4); wrBE32(hd + 4, (uint32_t)(16 + il)); bbPut(&ic, hd, 8);
+        memcpy(hd, ty, 4); wrBE32(hd + 4, (uint32_t)(8 + il)); bbPut(&ic, hd, 8); bbPut(&ic, ib, il);
+        char *ip = fmtdup("%s/icon.icns", re); writeAll(ip, ic.b, ic.n); free(ip); free(ic.b); hasIcon = 1;
+        printf("  아이콘: %s\n", from ? from : "기본 아이콘"); }
+        free(ib); }
+    /* SDL2: SDK 의 runtime/mac/SDL2.framework (SDL 공식 맥 판 그대로 · arm64 + x64 · 서명 보존) — 없으면 넣지 않고 알림 */
+    const char *se = getenv("JDH_SDL_MAC"); char *sdl = se && *se ? xdup(se) : fmtdup("%s/mac/SDL2.framework/Versions/A/SDL2", rt);
+    char *fwd = fmtdup("%s/SDL2.framework/Versions/A/Resources", fw); mkdirs(fwd);
+    char *fsdl = fmtdup("%s/SDL2.framework/Versions/A/SDL2", fw), *fpl = fmtdup("%s/Info.plist", fwd), *spl = xdup(sdl); remove(fsdl);
+    { char *sl = strrchr(spl, '/'); if (sl) { *sl = 0; char *t = fmtdup("%s/Resources/Info.plist", spl); free(spl); spl = t; } }
+    int hasSdl = isFile(sdl), hasSpl = hasSdl && isFile(spl); if (hasSpl) copyFile(spl, fpl);
+    if (hasSdl) { copyFile(sdl, fsdl);
+#ifndef _WIN32
+        chmod(fsdl, 0755);
+#endif
+    } else printf("  ⚠ 맥용 SDL2 가 없어 (%s) .app 에 넣지 못했습니다 — 이대로는 맥에서 열리지 않습니다 (JDH 를 다시 설치하거나 JDH_SDL_MAC)\n", sdl);
+    /* Info.plist */
+    char *bid = xdup("com.jawbreaker."); for (const char *q = name; *q; q++) { unsigned char c = (unsigned char)*q; bid = catf(bid, "%c", isalnum(c) ? c : '-'); }
+    char *ver = projField(pd, "version"); if (!ver || !*ver) { free(ver); ver = xdup("1.0"); }
+    char *ip = xdup("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n");
+    ip = catf(ip, "  <key>CFBundleExecutable</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleName</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleDisplayName</key><string>"); plistEsc(&ip, name); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundleIdentifier</key><string>%s</string>\n", bid);
+    ip = catf(ip, "  <key>CFBundleShortVersionString</key><string>"); plistEsc(&ip, ver); ip = catf(ip, "</string>\n  <key>CFBundleVersion</key><string>"); plistEsc(&ip, ver); ip = catf(ip, "</string>\n");
+    ip = catf(ip, "  <key>CFBundlePackageType</key><string>APPL</string>\n  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>\n");
+    ip = catf(ip, "  <key>LSMinimumSystemVersion</key><string>11.0</string>\n  <key>NSHighResolutionCapable</key><true/>\n  <key>LSApplicationCategoryType</key><string>public.app-category.games</string>\n");
+    if (hasIcon) ip = catf(ip, "  <key>CFBundleIconFile</key><string>icon</string>\n");
+    ip = catf(ip, "</dict>\n</plist>\n");
+    char *ipf = fmtdup("%s/Contents/Info.plist", app); writeAll(ipf, ip, strlen(ip));
+    if (asApp) printf("✔ 만들었습니다: %s (%s)\n", app, targetName());
+    else {
+        char *out = endsWith(outArg, ".zip") ? xdup(outArg) : fmtdup("%s-mac.zip", outArg);
+        Bb body = {0}, cd = {0}, eo = {0}; int ne = 0;
+        const char *dirs[] = {"", "/Contents", "/Contents/MacOS", "/Contents/Resources", "/Contents/Frameworks", "/Contents/Frameworks/SDL2.framework", "/Contents/Frameworks/SDL2.framework/Versions", "/Contents/Frameworks/SDL2.framework/Versions/A", "/Contents/Frameworks/SDL2.framework/Versions/A/Resources"};
+        for (int i = 0; i < (hasSdl ? 9 : 5); i++) { char *d = fmtdup("%s.app%s/", name, dirs[i]); macZipAdd(&body, &cd, &ne, d, NULL, 0, 040755); free(d); }
+        struct { const char *src, *rel; unsigned mode; } F[] = {{ipf, "Contents/Info.plist", 0100644}, {exe, NULL, 0100755}, {pl, "Contents/Resources/game.jbp", 0100644},
+            {hasIcon ? "icon" : NULL, "Contents/Resources/icon.icns", 0100644}, {hasSdl ? fsdl : NULL, "Contents/Frameworks/SDL2.framework/Versions/A/SDL2", 0100755},
+            {hasSpl ? fpl : NULL, "Contents/Frameworks/SDL2.framework/Versions/A/Resources/Info.plist", 0100644}};
+        for (int i = 0; i < 6; i++) {
+            if (!F[i].src) continue;
+            char *src = i == 3 ? fmtdup("%s/icon.icns", re) : xdup(F[i].src);
+            char *rel = F[i].rel ? fmtdup("%s.app/%s", name, F[i].rel) : fmtdup("%s.app/Contents/MacOS/%s", name, name);
+            size_t n; unsigned char *b = readAll(src, &n); if (!b) die("파일을 읽을 수 없습니다: %s", src);
+            macZipAdd(&body, &cd, &ne, rel, b, n, F[i].mode); free(b); free(src); free(rel);
+        }
+        bbU32(&eo, 0x06054b50); bbU16(&eo, 0); bbU16(&eo, 0); bbU16(&eo, (unsigned)ne); bbU16(&eo, (unsigned)ne);
+        bbU32(&eo, (uint32_t)cd.n); bbU32(&eo, (uint32_t)body.n); bbU16(&eo, 0);
+        FILE *f = fopen(out, "wb"); if (!f) die("파일을 만들 수 없습니다: %s", out);
+        fwrite(body.b, 1, body.n, f); fwrite(cd.b, 1, cd.n, f); fwrite(eo.b, 1, eo.n, f); if (fclose(f)) die("파일을 쓰다가 실패했습니다: %s", out);
+        printf("✔ 만들었습니다: %s (%.1f MB · %s · %s.app)\n", out, (body.n + cd.n + eo.n) / 1048576.0, targetName(), name);
+        printf("  맥에서 처음 열 때 「확인되지 않은 개발자」 경고가 나오면: 시스템 설정 › 개인정보 보호 및 보안 › 「그래도 열기」 (터미널: xattr -cr %s.app)\n", name);
+        free(body.b); free(cd.b); free(eo.b); free(out);
+    }
+    free(name); free(bd); free(app); free(mo); free(re); free(fw); free(exe); free(pl); free(sdl); free(fsdl); free(fwd); free(fpl); free(spl); free(bid); free(ver); free(ip); free(ipf);
+}
+static int hasBytes(const unsigned char *b, size_t n, const char *k) { size_t m = strlen(k); for (size_t i = 0; i + m <= n; i++) if (b[i] == (unsigned char)k[0] && !memcmp(b + i, k, m)) return 1; return 0; }
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
+    if (TARGET == TG_MAC && !MAC_SLICE) {   /* universal: arm64 · x64 를 따로 컴파일 → fat 하나로 → .app */
+        char *bdm = fmtdup("%s/build/jdh/mac", pd); mkdirs(bdm);
+        char *a = fmtdup("%s/slice-arm64", bdm), *x = fmtdup("%s/slice-x64", bdm), *u = fmtdup("%s/universal", bdm);
+        MAC_SLICE = 1;
+        printf("  맥 universal — arm64 (Apple 칩) 부터\n"); TARGET = TG_MAC_ARM64; cmdBuildExe(projArg, a, console, NULL);
+        printf("  맥 universal — x64 (인텔)\n"); TARGET = TG_MAC_X64; cmdBuildExe(projArg, x, console, NULL);
+        MAC_SLICE = 0; TARGET = TG_MAC;
+        macFat(a, x, u);
+        const char *ra = getenv("JDH_RUNTIME"); char *sdk0 = sdkDir(); char *rt0 = ra && *ra ? xdup(ra) : fmtdup("%s/runtime", sdk0 ? sdk0 : ".");
+        char *nm = projName(pd), *o = outArg ? xdup(outArg) : fmtdup("%s/%s-mac.zip", pd, nm);
+        macPackage(pd, rt0, u, o);
+        free(a); free(x); free(u); free(bdm); free(nm); free(o); free(rt0); return 0;
+    }
     char *home = homeDir(), *sdk = sdkDir();
     if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
     const char *rte = getenv("JDH_RUNTIME"), *sdle = getenv("JDH_SDL");
@@ -1588,7 +1792,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     /* Locmitt 의 코드 교환 (WebRTC): 프로젝트가 Use Locmitt 을 쓰면 SDK 의 runtime/rtc (libdatachannel · libjuice · usrsctp · mbedTLS) 를 붙임 */
     int useRtc = 0; char *rtcInc = fmtdup("%s/rtc/include", rt), *rtcLib = fmtdup("%s/rtc/lib", rt);
     if (TARGET != TG_WIN) { free(rtcLib); rtcLib = fmtdup("%s/rtc/lib-%s", rt, TARGET == TG_LINUX_ARM64 ? "linux-arm64" : "linux-x64"); }   /* 대상마다 따로 컴파일한 것 */
-    if (codeUsesLocmitt(pd)) {
+    if (codeUsesLocmitt(pd) && IS_MAC(TARGET)) { if (!MAC_SLICE || TARGET == TG_MAC_ARM64) printf("  ⚠ 맥 판에는 아직 WebRTC 라이브러리가 없어 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n"); }
+    else if (codeUsesLocmitt(pd)) {
         char *probe = fmtdup("%s/libdatachannel.a", rtcLib); useRtc = isFile(probe); free(probe);
         if (!useRtc) printf("  ⚠ WebRTC 라이브러리가 없어 (%s) 이 EXE 에서는 Locmitt 의 코드 교환 (lm.offer · answer · accept) 을 쓸 수 없습니다 — 일련번호 (lm.host · join) 는 됨\n", rtcLib);
     }
@@ -1599,6 +1804,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
         char *pyd = fmtdup("%s/python", sdk);
         if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
+        else if (IS_MAC(TARGET)) printf("  Use python — 맥 실행 파일은 그 맥의 파이썬 (libpython3 · python.org 또는 Homebrew) 을 씁니다\n");
         else if (TARGET != TG_WIN) printf("  Use python — 리눅스 실행 파일은 그 PC 의 파이썬 (libpython3) 을 씁니다\n");
         else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
         else {
@@ -1609,16 +1815,23 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
 #endif
         }
     }
+    int useJs = codeUsesJs(pd);
+    if (useJs) {
+        jsModules(pd, &JS_MODS); KEEP_JS = 1;
+        printf("  Use js — JS 엔진 (QuickJS) 을 실행기에 같이 넣고, .js %d 개 (Use js · 흐름 · 그 파일들이 import 하는 것) 를 넣습니다\n", JS_MODS.n);
+        for (int i = 0; i < JS_MODS.n; i++) printf("    · %s\n", JS_MODS.path[i]);
+    }
     char *key = NULL;
     if (base) {   /* 실행기를 다시 쓸 수 있는지: JDH 버전 · SDK 위치 · 라이브러리 (이름 · 크기 · 고친 때) · WebRTC 가 같으면 */
-        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, TARGET);
+        key = fmtdup("jdh %s\nsdk %s\n%s\nrtc %d\njs %d\ntarget %d\n", JDH_VERSION, sdk, console ? "console" : "window", useRtc, useJs, TARGET);
         if (CFN_PATH) key = catf(key, "cfn %08x\n", cfnHash(CFN_PATH));
         for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
         if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
             char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, projName(pd), EXT());
-            remove(out); copyFile(base, out); appendPayload(out, pd);
+            remove(out); copyFile(base, out);
+            if (IS_MAC(TARGET)) { char *jp = fmtdup("%s.jbp", out); macPayloadFile(jp, pd); free(jp); } else appendPayload(out, pd);
 #ifndef _WIN32
             chmod(out, 0755);
 #endif
@@ -1633,7 +1846,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     if (getenv("JDH_GEN_ONLY")) { printf("✔ 표를 만들었습니다: %s\n", genp); return 0; }
     /* 2. 컴파일: 라이브러리 C (라이브러리마다 이름을 구분) → 실행기 + 표 + 라이브러리 */
     char *zig = zigCmd();
-    const char *tgn = TARGET == TG_WIN ? "x86_64-windows-gnu" : TARGET == TG_LINUX_ARM64 ? "aarch64-linux-gnu.2.28" : "x86_64-linux-gnu.2.28";   /* glibc 2.28 = Debian 10 · Ubuntu 18.10 · RHEL 8 부터 */
+    const char *tgn = TARGET == TG_WIN ? "x86_64-windows-gnu" : TARGET == TG_MAC_ARM64 ? "aarch64-macos.11.0" : TARGET == TG_MAC_X64 ? "x86_64-macos.11.0" : TARGET == TG_LINUX_ARM64 ? "aarch64-linux-gnu.2.28" : "x86_64-linux-gnu.2.28";   /* glibc 2.28 = Debian 10 · Ubuntu 18.10 · RHEL 8 부터 */
     char *tgs = fmtdup("-target %s", tgn); const char *tg = tgs;
     char *objs = xdup("");
     for (int q = 0; q < nobj; q++) {
@@ -1644,6 +1857,8 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     }
     char *name = projName(pd);
     char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, name, EXT());
+    char *macOut = NULL;   /* 맥: 실행기만 여기 컴파일 → .app 으로 묶음 (base · 조각 빼고) */
+    if (IS_MAC(TARGET) && !MAC_SLICE && !base) { macOut = outArg ? xdup(outArg) : fmtdup("%s/%s-mac.zip", pd, name); free(out); char *md = fmtdup("%s/mac", bd); mkdirs(md); out = fmtdup("%s/runner", md); free(md); }
     char *srcs = xdup(""); DIR *sd = opendir(rtsrc); struct dirent *se; int nrt = 0;
     while (sd && (se = readdir(sd))) if (endsWith(se->d_name, ".c") && strcmp(se->d_name, "ext_none.c") && strncmp(se->d_name, "wasm", 4) && !(CFN_PATH && !strcmp(se->d_name, "cfn_none.c")))   /* wasm*.c = HTML · APK 판 (runtime/wasm) */ { srcs = catf(srcs, " \"%s/%s\"", rtsrc, se->d_name); nrt++; }
     if (sd) closedir(sd);
@@ -1658,7 +1873,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     char *rcarg = xdup("");
     if (TARGET == TG_WIN) {
         char *mf = fmtdup("%s/win/app.manifest", rt), *di = fmtdup("%s/win/icon.ico", rt), *pi = NULL;
-        size_t ml, il; int ipng; unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = projIcon(pd, 0, &il, &ipng, &pi);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.ico */
+        size_t ml, il; int ipng; unsigned char *mb = isFile(mf) ? readAll(mf, &ml) : NULL, *ib = projIcon(pd, 0, &il, &ipng, &pi);   /* project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.ico */
         const char *ic = ib ? pi : di; if (!ib && isFile(di)) ib = readAll(di, &il);
         if (mb && ib) {
             if (!isIco(ib, il)) die("아이콘 파일이 .ico 형식이 아닙니다: %s", ic);
@@ -1675,23 +1890,48 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
     printf("  실행기를 컴파일합니다 (처음에는 1분쯤 걸릴 수 있습니다)…\n");
     int anyCpp = useRtc; for (int q = 0; q < nobj; q++) if (endsWith(objsrc[q], ".cpp")) anyCpp = 1;   /* C++ 가 있으면 libc++ 와 같이 링크 (libdatachannel 도 C++) */
     char *rtcArg = useRtc ? fmtdup(" -DJB_RTC -I\"%s\"", rtcInc) : xdup("");
+    if (useJs) rtcArg = catf(rtcArg, " -DJB_JS");
+    if (TARGET == TG_WIN && !console) rtcArg = catf(rtcArg, " -DJB_HIDECON");   /* zig 가 -mwindows 를 무시해 콘솔 EXE 가 됨 → 혼자 쓰는 콘솔 (더블클릭) 이면 실행기가 바로 닫음 */   /* js.c · qjs_*.c (QuickJS) */
     char *rtcLibs = useRtc ? fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\" -liphlpapi -lbcrypt", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib) : xdup("");
     if (useRtc) printf("  WebRTC (Locmitt 의 코드 교환) 를 같이 붙입니다\n");
     if (TARGET != TG_WIN && useRtc) { free(rtcLibs); rtcLibs = fmtdup(" \"%s/libdatachannel.a\" \"%s/libjuice.a\" \"%s/libusrsctp.a\" \"%s/libmbedtls.a\" \"%s/libmbedx509.a\" \"%s/libmbedcrypto.a\"", rtcLib, rtcLib, rtcLib, rtcLib, rtcLib, rtcLib); }
+    char macRp[4200] = "";   /* 맥 jdh run (.app 이 아님): SDK 의 runtime/mac/SDL2.framework 를 찾게 */
+#ifndef _WIN32
+    if (IS_MAC(TARGET) && !macOut && !MAC_SLICE) { char ab[4096]; if (realpath(rt, ab)) snprintf(macRp, sizeof macRp, " -Wl,-rpath,\"%s/mac\"", ab); }
+#endif
     char *cmd = TARGET == TG_WIN
         ? fmtdup("%s %s %s -O2 -s %s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -DSDL_MAIN_HANDLED -o \"%s\"%s \"%s\"%s%s \"%s\"%s -lm -lpthread -lcomdlg32 -lsetupapi -lcfgmgr32 -lwinmm -limm32 -lversion -lole32 -loleaut32 -lgdi32 -luuid -lshell32 -luser32 -ladvapi32 -lwinhttp -lws2_32 -lsecur32 -lcrypt32 -lncrypt",
             zig, anyCpp ? "c++" : "cc", tg, console ? "-mconsole" : "-mwindows", rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, rcarg, sdla, rtcLibs)
+        : IS_MAC(TARGET)
+        ? fmtdup("%s %s %s -O2 -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path%s",   /* 맥: SDL2 = .app/Contents/Frameworks · 링커가 ad-hoc 서명 */
+            zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs, macRp)
         : fmtdup("%s %s %s -O2 -s -w%s -I\"%s/vendor\" -I\"%s\" -I\"%s\" -I\"%s\" -D_REENTRANT -o \"%s\"%s \"%s\"%s \"%s\"%s -lm -lpthread -ldl",   /* 리눅스: SDL2 · OpenSSL · 파이썬은 실행 때 그 PC 의 것 */
             zig, anyCpp ? "c++" : "cc", tg, rtcArg, rt, sdlInc, rtsrc, sdk, cout, srcs, genp, objs, sdla, rtcLibs);
     if (run(cmd) || !isFile(cout)) die("실행 파일을 만들지 못했습니다 (위 메시지를 확인하세요)");
+    if (TARGET == TG_WIN) {   /* 링커가 EXE 옆에 남기는 가져오기 .lib (GPU 선택 표시 내보내기 때문 · 실행에 필요 없음) 지우기 */
+        char *dir = xdup(cout); char *sl = (char *)baseName(dir); if (sl > dir) sl[-1] = 0; else strcpy(dir, ".");
+        DIR *d = opendir(dir); struct dirent *e;
+        if (d) { while ((e = readdir(d))) { if (!endsWith(e->d_name, ".lib")) continue; char *lp = fmtdup("%s/%s", dir, e->d_name); size_t ln; unsigned char *lb = readAll(lp, &ln);
+                int imp = lb && ln > 8 && !memcmp(lb, "!<arch>", 7) && hasBytes(lb, ln, "__IMPORT_DESCRIPTOR_") && hasBytes(lb, ln, "NvOptimusEnablement");
+                free(lb); if (imp) remove(lp); free(lp); } closedir(d); }
+        free(dir); }
     if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
+    if (IS_MAC(TARGET)) {   /* 맥: 프로젝트는 실행 파일 밖 (서명 보존) */
+#ifndef _WIN32
+        chmod(out, 0755);
+#endif
+        if (MAC_SLICE) return 0;
+        if (macOut) { macPackage(pd, rt, out, macOut); return 0; }
+        char *jp = fmtdup("%s.jbp", out); macPayloadFile(jp, pd); free(jp);
+        printf("✔ 만들었습니다: %s (%s)\n", out, targetName()); return 0;
+    }
     /* 3. 프로젝트 붙이기 */
     appendPayload(out, pd);
 #ifndef _WIN32
     chmod(out, 0755);
 #endif
     size_t total; unsigned char *b = readAll(out, &total); free(b);
-    printf("✔ 만들었습니다: %s (%.1f MB · %s)\n", out, total / 1048576.0, TARGET == TG_WIN ? "Windows x64" : TARGET == TG_LINUX_ARM64 ? "리눅스 arm64" : "리눅스 x64");
+    printf("✔ 만들었습니다: %s (%.1f MB · %s)\n", out, total / 1048576.0, targetName());
     if (TARGET == TG_WIN) csCopyDlls(out);
     return 0;
 }
@@ -1699,9 +1939,11 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
  *   콘솔 판 실행기를 build/jdh/run-base.exe 에 두고 (라이브러리가 바뀔 때만 다시 컴파일) 프로젝트를 붙여 build/jdh/run/<이름>.exe 로 실행
  *   print 는 이 창에 나옴 · 서버처럼 계속 도는 프로그램은 Ctrl+C 로 끝냄 · 돌려주는 값 = 프로그램의 종료 코드 */
 static char *projField(const char *pd, const char *key);
+static int pyFlowFile(const char *pd, const char *rel); static int jsFlowFile(const char *pd, const char *rel);
 /* main 이 JB 가 아닌 서버 (server.js · server.py · server.php) — jdh run 은 node · python · php 로 돌림 · jdh check 는 건너뜀 */
 static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
+    if (m && (endsWith(m, ".py") || endsWith(m, ".js") || endsWith(m, ".mjs"))) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl = pyFlowFile(pd, q) || jsFlowFile(pd, q); free(r); if (fl) return NULL; }   /* JawHelper 를 쓰는 .js 도 */   /* JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
 static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW; static int RUN_COMPILE;   /* --compile = 값 함수를 C 로 (컴파일러 1단계) */   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
@@ -1911,7 +2153,7 @@ static int cmdCheck(const char *projArg, const char *only) {
     int fb = only ? 0 : chkFiles(pd, NULL);
     { const char *nj = nonJbMain(pd, NULL); if (nj) { printf("JB 검사 없음: main 이 JB 코드가 아닙니다 (%s · node · python · php 서버)\n", nj); return fb ? 1 : 0; } }
     char *bd = fmtdup("%s/build/jdh/run", pd); mkdirs(bd);
-    const char *live = getenv("JB_CHECK_SRC");   /* (0.10.0) Dev. 의 실시간 검사 — 실행 중인 게임의 EXE 와 겹치지 않게 따로 (-live) */
+    const char *live = getenv("JB_CHECK_SRC");   /* Dev. 의 실시간 검사 — 실행 중인 게임의 EXE 와 겹치지 않게 따로 (-live) */
     char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s%s", bd, projName(pd), live && *live ? "-live" : "", EXT());
     { char *cf = cfnFile(pd); if (cfnHas(cf)) CFN_PATH = cf; }   /* 컴파일해 둔 cfn.c 가 있으면 같은 run-base 를 씀 (jdh run --compile 과 번갈아 다시 컴파일하지 않게 · 검사는 함수를 돌리지 않음) */
     cmdBuildExe(pd, out, 1, base);
@@ -1996,7 +2238,19 @@ static const char *uiLang(void) {
 /* HTML · APK 의 엔진 (C 엔진 wasm · runtime/wasm) — 라이브러리 (.jbx · Use c · cpp) 가 없으면 미리 만든 SDK 의 wasm/jbw.wasm,
  *   있으면 EXE 처럼 엔진 소스 + 라이브러리 C + 표를 wasm32-wasi 로 같이 컴파일하고 wasm-opt --asyncify (runtime/wasm/build.sh 와 같은 설정)
  *   돌려줌: wasm 파일 경로 · 같은 라이브러리면 다시 컴파일하지 않음 (build/jdh/wasm/game.wasm.key) */
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+/* 폴더 안의 .c · .h 전부 (하위 폴더 포함) 의 이름 · 크기 · 수정 시각 → 해시 (엔진 캐시 열쇠) */
+static unsigned srcTreeHash(const char *dir, int depth) {
+    unsigned h = 2166136261u; DIR *d = opendir(dir); if (!d || depth > 4) { if (d) closedir(d); return h; }
+    struct dirent *e; while ((e = readdir(d))) { const char *n = e->d_name; if (n[0] == '.') continue;
+        char *p = fmtdup("%s/%s", dir, n); struct stat st;
+        if (!stat(p, &st)) { unsigned x = 0;
+            if (S_ISDIR(st.st_mode)) x = srcTreeHash(p, depth + 1);
+            else if (endsWith(n, ".c") || endsWith(n, ".h") || endsWith(n, ".inc")) { char *k = fmtdup("%s %lld %lld", n, (long long)st.st_size, (long long)st.st_mtime); for (const char *c = k; *c; c++) x = (x ^ (unsigned char)*c) * 16777619u; free(k); }
+            h += x * 2654435761u; }   /* 더하기 = 읽는 순서와 상관없음 */
+        free(p); }
+    closedir(d); return h;
+}
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -2034,15 +2288,7 @@ static char *gameWasm(const char *pd) {
       for (int k = 0; k < ns; k++) { jbx = realloc(jbx, sizeof(char*) * (nj + 1)); jbx[nj++] = xdup(sl[k].jbx); } }
     char *cfn = NULL;   /* 컴파일러 1단계: 값 함수를 C 로 바꿔 엔진과 같이 (jdh build exe 와 같음 · --interp = 끔) */
     if (!CFN_OFF && nonJbMain(pd, NULL) == NULL) {
-        if (hostRuns()) {
-            char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
-            char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
-            CFN_PATH = cfnHas(cf) ? cf : NULL;
-            cmdBuildExe(pd, tmp, 1, base);
-            cfnRegen(pd, base, NULL);
-            CFN_PATH = NULL;
-            if (cfnHas(cf)) cfn = cf; else printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
-        } else printf("  ⚠ 이 PC 에서 돌릴 실행기가 없어 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+        cfn = cfnPrep(pd);
     }
     if (!nj && !cfn) {   /* 라이브러리 · 컴파일된 함수 없음: 미리 만든 엔진 */
         const char *e = getenv("JDH_WASM"); char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
@@ -2056,6 +2302,7 @@ static char *gameWasm(const char *pd) {
     char *key = fmtdup("jdh %s\nsdk %s\nwasm\n", JDH_VERSION, sdk);
     if (cfn) key = catf(key, "cfn %08x\n", cfnHash(cfn));
     for (int li = 0; li < nj; li++) { struct stat st; if (!stat(jbx[li], &st)) key = catf(key, "%s %lld %lld\n", jbx[li], (long long)st.st_size, (long long)st.st_mtime); }
+    key = catf(key, "rt %08x\n", srcTreeHash(rtsrc, 0));   /* 실행기 소스가 바뀌면 다시 컴파일 (예전: 판 번호 · 라이브러리만 봐서 고친 엔진이 HTML 에 안 들어감) */
     { size_t kl = 0; unsigned char *kb = isFile(kp) && isFile(out) ? readAll(kp, &kl) : NULL;
       if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) { free(kb); printf("  게임 엔진 (wasm): 라이브러리가 그대로라 다시 컴파일하지 않음\n"); return out; } free(kb); }
     char **objsrc; int *objlib, nobj; char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);
@@ -2188,8 +2435,8 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
     if (nfOut) *nfOut = nf;
     if (netOut) *netOut = net.n > 0;
     if (grantOut) *grantOut = grant.n > 0;
-    {   /* (0.10.0) 프로젝트 아이콘 (icon.png · Dev. 의 「프로젝트 아이콘」) → 파비콘 */
-        size_t il; int ipng; char *ifrom = NULL; unsigned char *ib = projIcon(pd, 2, &il, &ipng, &ifrom); free(ifrom);   /* (0.10.1) project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.png */
+    {   /* 프로젝트 아이콘 (icon.png · Dev. 의 「프로젝트 아이콘」) → 파비콘 */
+        size_t il; int ipng; char *ifrom = NULL; unsigned char *ib = projIcon(pd, 2, &il, &ipng, &ifrom); free(ifrom);   /* project.jbs 의 icon = … (PNG · ICO) · 없으면 icon.png */
         char *tc = ib ? strstr(html.s, "</title>") : NULL;
         if (tc) { char *e64 = b64(ib, il); Sb h4 = {0}; tc += 8; char keep = *tc; *tc = 0; sbStr(&h4, html.s); *tc = keep;
             sbStr(&h4, ipng ? "<link rel=\"icon\" type=\"image/png\" href=\"data:image/png;base64," : "<link rel=\"icon\" type=\"image/x-icon\" href=\"data:image/x-icon;base64,"); sbStr(&h4, e64); sbStr(&h4, "\">"); sbStr(&h4, tc); free(html.s); html = h4; free(e64); }
@@ -2458,14 +2705,6 @@ static void walkAll(const char *root, const char *rel, PList *pl) {
  *   서명 키: {"pkcs8": base64, "cert": base64, "made": ms} — 웹 판의 「키 내보내기」 파일과 같은 꼴 (서로 가져올 수 있음)
  *     기본 자리 = %APPDATA%\JDH\apk-key.json (그 밖: ~/.config/jdh/apk-key.json) · JDH_APK_KEY 로 바꿈 · 없으면 새로 만듦
  *   RSA: Windows 는 CNG (NCrypt) · 그 밖 (시험용) 은 openssl 명령 */
-typedef struct { unsigned char *b; size_t n, cap; } Bb;   /* 바이트 버퍼 */
-static void bbPut(Bb *o, const void *p, size_t n) { if (o->n + n > o->cap) { o->cap = (o->n + n) * 2 + 64; o->b = realloc(o->b, o->cap); if (!o->b) die("메모리가 부족합니다"); } memcpy(o->b + o->n, p, n); o->n += n; }
-static void bbU8(Bb *o, unsigned v) { unsigned char c = (unsigned char)v; bbPut(o, &c, 1); }
-static void bbU16(Bb *o, unsigned v) { unsigned char c[2] = {(unsigned char)v, (unsigned char)(v >> 8)}; bbPut(o, c, 2); }
-static void bbU32(Bb *o, uint32_t v) { unsigned char c[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)}; bbPut(o, c, 4); }
-static void bbU64(Bb *o, uint64_t v) { bbU32(o, (uint32_t)v); bbU32(o, (uint32_t)(v >> 32)); }
-static void bbBb(Bb *o, const Bb *x) { bbPut(o, x->b, x->n); }
-static void put32at(unsigned char *p, uint32_t v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); p[2] = (unsigned char)(v >> 16); p[3] = (unsigned char)(v >> 24); }
 static unsigned char *unb64(const char *s, size_t *n) {
     size_t L = strlen(s); unsigned char *o = xalloc(L / 4 * 3 + 4); size_t k = 0; unsigned v = 0; int bits = 0;
     for (const char *p = s; *p; p++) {
@@ -2478,11 +2717,6 @@ static unsigned char *unb64(const char *s, size_t *n) {
 static void sha256raw(const unsigned char *p, size_t n, unsigned char out[32]) {
     Sha s; shaInit(&s); shaAdd(&s, p, n); char hx[65]; shaHex(&s, hx);
     for (int i = 0; i < 32; i++) { unsigned v; sscanf(hx + 2 * i, "%2x", &v); out[i] = (unsigned char)v; }
-}
-static uint32_t crc32b(const unsigned char *p, size_t n) {
-    static uint32_t T[256]; static int ok;
-    if (!ok) { for (uint32_t i = 0; i < 256; i++) { uint32_t c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; T[i] = c; } ok = 1; }
-    uint32_t c = 0xFFFFFFFFu; for (size_t i = 0; i < n; i++) c = T[(c ^ p[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
 }
 /* ----- 바이너리 XML (AndroidManifest.xml) ----- */
 typedef struct { const char *name; uint32_t id; int ns; int type; const char *s; uint32_t v; } AxAttr;   /* type: 3 문자열 · 0x10 정수 · 0x11 16진 · 0x12 참거짓 · 1 참조 */
@@ -2572,7 +2806,93 @@ static int codeUsesWord(const char *pd, const char *w);
 /* 코드 (.jb · .jbl) 가 Use Locmitt 을 쓰는지 — EXE 는 그때만 WebRTC (libdatachannel) 를 붙임 · APK 는 INTERNET 권한 */
 static int codeUsesLocmitt(const char *pd) { return codeUsesWord(pd, "Locmitt"); }
 /* Use python (안쪽 · "파일.py") — EXE 만 (실행기 안의 CPython) */
-static int codeUsesPython(const char *pd) { return codeUsesWord(pd, "python"); }
+static void projScanAll(const char *pd, PList *pl) { int k = KEEP_SRV; KEEP_SRV = 1; projScan(pd, "", pl); KEEP_SRV = k; }   /* 서버 쪽으로 빼는 .py 도 (흐름 찾기용) */
+/* 파이썬 파일 흐름: JawHelper 를 import 하는 .py · jaw.setup / sendto("….py") · 시작 파일 (project.jbs 의 main) 이 .py */
+static int flowFile(const char *pd, const char *rel);
+static int pyFlowFile(const char *pd, const char *rel) { return endsWith(rel, ".py") && flowFile(pd, rel); }
+static int jsFlowFile(const char *pd, const char *rel) { return (endsWith(rel, ".js") || endsWith(rel, ".mjs")) && flowFile(pd, rel); }
+static int flowFile(const char *pd, const char *rel) {
+    if (!strncmp(rel, "lib/site/", 9) || !strncmp(rel, "build/", 6)) return 0;
+    char *fp = fmtdup("%s/%s", pd, rel); char *t = (char *)readAll(fp, NULL); free(fp); int r = t && strstr(t, "JawHelper"); free(t);
+    if (r) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl);
+    for (int i = 0; i < pl.n && !r; i++) {
+        const char *fn = pl.path[i];
+        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbs") && !endsWith(fn, ".py") && !endsWith(fn, ".js") && !endsWith(fn, ".mjs") && !endsWith(fn, ".c") && !endsWith(fn, ".cpp")) continue;
+        char *f2 = fmtdup("%s/%s", pd, fn); char *t2 = (char *)readAll(f2, NULL); free(f2); if (!t2) continue;
+        for (char *q = t2; !r && (q = strstr(q, rel)); q++) {
+            char *ls = q; while (ls > t2 && ls[-1] != '\n') ls--;
+            static const char *K[] = {"setup(", "sendto(", "setUpJaw(", "sendJaw(", NULL};
+            for (int k = 0; K[k] && !r; k++) { char *h = strstr(ls, K[k]); if (h && h < q) r = 1; }
+            if (endsWith(fn, ".jbs") && !strncmp(ls, "main", 4)) r = 1;
+        }
+        free(t2);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
+static char *pyNdup(const char *s, size_t n); static void pyAdd(PList *l, const char *rel); static char *pyDirOf(const char *rel);
+/* JS 하위 언어를 쓰는지 (Use js · 흐름 .js) · 넣을 .js (Use js 한 것 · 흐름 · 그 파일들의 import / require 를 따라감) */
+static int codeUsesJs(const char *pd) {
+    if (codeUsesWord(pd, "js")) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) r = jsFlowFile(pd, pl.path[i]);
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
+static void jsAddPath(const char *pd, const char *from, const char *spec, PList *out) {
+    if (!strcmp(spec, "JawHelper")) return;
+    char *rel; if (!strncmp(spec, "./", 2) || !strncmp(spec, "../", 3)) { char *d = pyDirOf(from); rel = *d ? fmtdup("%s/%s", d, spec) : xdup(spec); free(d); } else rel = xdup(spec);
+    /* ./ · ../ 풀기 */
+    char *o = xalloc(strlen(rel) + 1); o[0] = 0;
+    for (char *tok = strtok(rel, "/"); tok; tok = strtok(NULL, "/")) {
+        if (!strcmp(tok, ".")) continue;
+        if (!strcmp(tok, "..")) { char *sl = strrchr(o, '/'); if (sl) *sl = 0; else o[0] = 0; continue; }
+        if (*o) strcat(o, "/"); strcat(o, tok);
+    }
+    free(rel);
+    char *f = fmtdup("%s/%s", pd, o);
+    if (!isFile(f)) { free(f); char *w = fmtdup("%s.js", o); free(o); o = w; f = fmtdup("%s/%s", pd, o); }
+    if (isFile(f) && okRelPath(o)) pyAdd(out, o);
+    free(f); free(o);
+}
+static void jsModules(const char *pd, PList *out) {
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl);
+    for (int i = 0; i < pl.n; i++) {
+        const char *fn = pl.path[i];
+        if (jsFlowFile(pd, fn)) pyAdd(out, fn);
+        if (!endsWith(fn, ".jb") && !endsWith(fn, ".jbl")) continue;
+        char *fp = fmtdup("%s/%s", pd, fn); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        for (char *q = t; (q = strstr(q, "Use")); q += 3) {   /* Use js "경로" */
+            char *e = q + 3; if (*e != ' ' && *e != '\t') continue; while (*e == ' ' || *e == '\t') e++;
+            if (strncmp(e, "js", 2) || (e[2] != ' ' && e[2] != '\t')) continue; e += 2; while (*e == ' ' || *e == '\t') e++;
+            if (*e != '"') continue; char *s0 = ++e; while (*e && *e != '"' && *e != '\n') e++; if (*e != '"') continue;
+            char *rel = pyNdup(s0, e - s0); char *r = rel; while (r[0] == '.' && r[1] == '/') r += 2; jsAddPath(pd, "", r, out); free(rel);
+        }
+        free(t);
+    }
+    for (int i = 0; i < out->n; i++) {   /* import … from "x" · import "x" · require("x") — 넓이 먼저 */
+        char *fp = fmtdup("%s/%s", pd, out->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        char *from = xdup(out->path[i]);
+        for (char *q = t; *q; q++) {
+            int hit = (!strncmp(q, "from", 4) && !isalnum((unsigned char)q[4])) || (!strncmp(q, "import", 6) && !isalnum((unsigned char)q[6])) || !strncmp(q, "require(", 8);
+            if (!hit || (q > t && (isalnum((unsigned char)q[-1]) || q[-1] == '_' || q[-1] == '.'))) continue;
+            char *e = q + (q[0] == 'f' ? 4 : q[0] == 'i' ? 6 : 8); while (*e == ' ' || *e == '\t' || *e == '(') e++;
+            if (*e != '"' && *e != '\'') continue; char c = *e++; char *s0 = e; while (*e && *e != c && *e != '\n') e++; if (*e != c) continue;
+            char *spec = pyNdup(s0, e - s0); jsAddPath(pd, from, spec, out); free(spec);
+        }
+        free(from); free(t);
+    }
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path);
+}
+static int codeUsesPython(const char *pd) {
+    if (codeUsesWord(pd, "python")) return 1;
+    PList pl = { NULL, 0 }; projScanAll(pd, &pl); int r = 0;
+    for (int i = 0; i < pl.n && !r; i++) r = pyFlowFile(pd, pl.path[i]);
+    for (int i = 0; i < pl.n; i++) free(pl.path[i]);
+    free(pl.path); return r;
+}
 /* Use python 모듈 그래프: .jb · .jbl 의 Use python "경로" → 그 .py 들의 import / from … import (상대 . 포함) 를 따라감
    찾는 곳 = 실행기와 같음 (가져오는 파일의 폴더 · Use 한 파일들의 폴더 · 프로젝트 맨 위 · lib/) · 꾸러미는 __init__.py 도
    importlib · __import__ 처럼 실행 때 정해지는 이름은 못 봄 */
@@ -2626,6 +2946,8 @@ static void pyModules(const char *pd, PList *out) {
         }
         free(t);
     }
+    PList fl = { NULL, 0 }; projScanAll(pd, &fl);
+    for (int i = 0; i < fl.n; i++) if (pyFlowFile(pd, fl.path[i])) { pyAdd(out, fl.path[i]); char *dd = pyDirOf(fl.path[i]); pyAdd(&roots, dd); free(dd); }   /* 흐름으로 실행하는 .py */
     pyAdd(&roots, ""); pyAdd(&roots, "lib");
     for (int i = 0; i < out->n; i++) {   /* 넓이 먼저: out 이 늘어나는 동안 계속 */
         char *fp = fmtdup("%s/%s", pd, out->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
@@ -2936,7 +3258,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         char *ip = fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);
         if (!icon) die("아이콘 그림이 없습니다: %s", o->icon);
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
-    } else {   /* (0.10.0) --icon 이 없으면 프로젝트 아이콘 — (0.10.1) project.jbs 의 icon = … (PNG · ICO 안의 PNG) · 없으면 icon.png */
+    } else {   /* --icon 이 없으면 프로젝트 아이콘 — project.jbs 의 icon = … (PNG · ICO 안의 PNG) · 없으면 icon.png */
         int ipng; char *ifrom = NULL; icon = projIcon(pd, 1, &iconN, &ipng, &ifrom);
         if (icon && !ipng) { free(icon); icon = NULL; }
         if (icon) printf("  아이콘: 프로젝트의 %s\n", ifrom); free(ifrom);
@@ -3384,7 +3706,7 @@ static int cmdPort(int argc, char **argv) {
     return strcmp(sub, "help") ? 2 : 0;
 }
 #ifndef _WIN32
-static int devLaunch(const char *a1, const char *a2) {   /* (0.10.1) 리눅스 Dev. (jdh 옆 jbdev) 를 띄움 — 터미널과 떨어져 (setsid) */
+static int devLaunch(const char *a1, const char *a2) {   /* 리눅스 Dev. (jdh 옆 jbdev) 를 띄움 — 터미널과 떨어져 (setsid) */
     char *dev = EXEDIR ? fmtdup("%s/jbdev", EXEDIR) : xdup("jbdev");
     if (EXEDIR && access(dev, X_OK)) die("jbdev 가 없습니다: %s (리눅스 Dev. 는 0.10.1 묶음부터 들어 있습니다)", dev);
     if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) die("화면 (DISPLAY) 이 없습니다 — 바탕화면 세션에서 실행하십시오");
@@ -3492,7 +3814,7 @@ static int cmdPlugin(int argc, char **argv) {
             cpp ? "/* C++: 같은 헤더 (JDH_PLUGIN = extern \"C\") · zig c++ 로 링크 · 예외는 Dev. 로 넘기지 말 것 (콜백 안에서 try / catch) */\n" : "",
             nm);
         writeAll(c, (unsigned char *)src, strlen(src));
-        {   /* 언어 파일 (0.9.5) — 두 언어만 만들어 둠 · 다른 언어는 같은 키로 파일을 더 넣으면 됨 */
+        {   /* 언어 파일 — 두 언어만 만들어 둠 · 다른 언어는 같은 키로 파일을 더 넣으면 됨 */
             char *ld = fmtdup("%s/lang", nm); mkdirs(ld);
             char *ko = fmtdup("{\n  \"MENU\": \"%s: 인사 넣기\",\n  \"BUTTON\": \"인사 넣기\",\n  \"LOADED\": \"[%s] 불러왔습니다\"\n}\n", nm, nm);
             char *en = fmtdup("{\n  \"MENU\": \"%s: insert greeting\",\n  \"BUTTON\": \"Insert greeting\",\n  \"LOADED\": \"[%s] loaded\"\n}\n", nm, nm);
@@ -3520,7 +3842,7 @@ static int cmdPlugin(int argc, char **argv) {
 #elif defined(__APPLE__)
         if (!tWin && !tLin && !tMac) tMac = 1;
 #else
-        if (!tWin && !tLin && !tMac) tLin = 1;   /* 리눅스에서는 리눅스 Dev. 용 .so (0.10.1) */
+        if (!tWin && !tLin && !tMac) tLin = 1;   /* 리눅스에서는 리눅스 Dev. 용 .so */
 #endif
         char *sdk = sdkDir(), *zig = zigCmd();
         char *srcs = strdup(""); int nc = 0, ncpp = 0; plSrcs(d, 0, &srcs, &nc, &ncpp);   /* 하위 폴더까지 (점으로 시작하는 폴더 제외) */
@@ -3533,7 +3855,7 @@ static int cmdPlugin(int argc, char **argv) {
             if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
             printf("✔ 만들었습니다: %s (Windows Dev.)\n", out); free(cmd); free(out);
         }
-        if (tLin) {   /* 리눅스 Dev. (0.10.1): 리눅스에서는 cc (없으면 zig) · Windows 에서는 zig 로 x86_64-linux-gnu */
+        if (tLin) {   /* 리눅스 Dev.: 리눅스에서는 cc (없으면 zig) · Windows 에서는 zig 로 x86_64-linux-gnu */
             char *out = fmtdup("%s/%s.so", d, nm), *cmd;
 #ifdef _WIN32
             int sysCc = 0;
@@ -3546,7 +3868,7 @@ static int cmdPlugin(int argc, char **argv) {
             printf("✔ 만들었습니다: %s (리눅스 Dev.)\n", out); free(cmd); free(out);
             plJsonAdd(d, "so", nm, ".so");
         }
-        if (tMac) {   /* 맥 Dev. 용 (0.10.1 · 미리): zig 로 arm64 (Apple Silicon) — zig 가 ad-hoc 서명을 넣음 */
+        if (tMac) {   /* 맥 Dev. 용 (미리): zig 로 arm64 (Apple Silicon) — zig 가 ad-hoc 서명을 넣음 */
             char *out = fmtdup("%s/%s.dylib", d, nm), *cmd = fmtdup("%s %s -target aarch64-macos -shared -fPIC -O2 -I \"%s\" -o \"%s\"%s -x none", zig, ncpp ? "c++" : "cc", sdk, out, srcs);
             if (run(cmd)) die("빌드하지 못했습니다 (위의 컴파일러 오류를 보십시오)");
             printf("✔ 만들었습니다: %s (맥 Dev. · arm64)\n", out); free(cmd); free(out); plJsonAdd(d, "dylib", nm, ".dylib");
@@ -3584,7 +3906,7 @@ static int cmdPlugin(int argc, char **argv) {
         if (!yes) { char a[16]; printf("설치하겠습니까? (y/n) "); fflush(stdout); if (!fgets(a, sizeof a, stdin) || (a[0] != 'y' && a[0] != 'Y')) { printf("설치하지 않았습니다\n"); free(z); return 1; } }
         char *pd = plugDir(), *to = fmtdup("%s/%s", pd, in.id); mkdirs(pd);
         int up = isDir(to), staged = 0; if (up) rmTree(to);
-        if (isDir(to)) {   /* Dev. 가 불러와 DLL 이 잠김 → _new 에 받아 두고 Dev. 를 다시 열 때 바꿈 (0.9.7a) */
+        if (isDir(to)) {   /* Dev. 가 불러와 DLL 이 잠김 → _new 에 받아 두고 Dev. 를 다시 열 때 바꿈 */
             char *nd = fmtdup("%s/_new", pd); mkdirs(nd); free(to); to = fmtdup("%s/_new/%s", pd, in.id); free(nd);
             if (isDir(to)) rmTree(to);
             staged = 1;
@@ -3763,10 +4085,18 @@ static int pbMenu(void) {
         }
     }
 }
+#ifdef _WIN32
+#include "pbgui.inc"   /* 인자 없이 열면 창 (콘솔 대신) */
+#endif
 int main(int argc, char **argv) {
 #ifdef _WIN32
-    SetConsoleOutputCP(65001); SetConsoleCP(65001);
     { char me[MAX_PATH]; DWORD mn = GetModuleFileNameA(NULL, me, MAX_PATH); if (mn && mn < MAX_PATH) { char *sl = strrchr(me, '\\'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
+    if (argc < 2 && !getenv("PB_CONSOLE")) return pbGui();
+    {   /* 창 프로그램 (-mwindows) — 출력이 파이프 · 파일로 넘어오면 그대로, 아니면 부른 콘솔에 붙어서 찍음 */
+        DWORD t = GetFileType(GetStdHandle(STD_OUTPUT_HANDLE));
+        if ((t == FILE_TYPE_UNKNOWN || t == FILE_TYPE_CHAR) && (GetConsoleWindow() || AttachConsole(ATTACH_PARENT_PROCESS) || (argc < 2 && AllocConsole()))) {
+            if (!freopen("CONOUT$", "w", stdout)) {} if (!freopen("CONOUT$", "w", stderr)) {} if (GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE && !freopen("CONIN$", "r", stdin)) {} } }
+    SetConsoleOutputCP(65001); SetConsoleCP(65001);
 #endif
     if (argc < 2) return pbMenu();
     if (!strcmp(argv[1], "version") || !strcmp(argv[1], "--version")) { puts("PortBreaker " JDH_VERSION); return 0; }
@@ -3792,6 +4122,8 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
     { char me[MAX_PATH]; DWORD mn = GetModuleFileNameA(NULL, me, MAX_PATH); if (mn && mn < MAX_PATH) { char *sl = strrchr(me, '\\'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
+#elif defined(__APPLE__)
+    { char me0[4096], me[4096]; uint32_t sz = sizeof me0; if (!_NSGetExecutablePath(me0, &sz) && realpath(me0, me)) { char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #else
     { char me[4096]; ssize_t mn = readlink("/proc/self/exe", me, sizeof me - 1); if (mn > 0) { me[mn] = 0; char *sl = strrchr(me, '/'); if (sl) { *sl = 0; EXEDIR = xdup(me); } } }
 #endif
@@ -3832,7 +4164,7 @@ int main(int argc, char **argv) {
         const char *pj = NULL, *mf = NULL;
         for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--main")) { if (++i >= argc) die("--main 뒤에 .jb 파일이 필요합니다"); mf = argv[i]; } else if (!strcmp(argv[i], "--debug")) RUN_DEBUG = 1;
             else if (!strcmp(argv[i], "--compile")) RUN_COMPILE = 1;
-            else if ((!strcmp(argv[i], "--shot") || !strcmp(argv[i], "--shot-at") || !strcmp(argv[i], "--size")) && i + 1 < argc) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s \"%s\"", argv[i], argv[i + 1]); i++; RUN_PREVIEW = 1; }   /* 미리보기 (Emulator 플러그인) */
+            else if ((!strcmp(argv[i], "--shot") || !strcmp(argv[i], "--shot-at") || !strcmp(argv[i], "--size") || !strcmp(argv[i], "--record") || !strncmp(argv[i], "--rec-", 6)) && i + 1 < argc) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s \"%s\"", argv[i], argv[i + 1]); i++; RUN_PREVIEW = 1; }   /* 미리보기 (Emulator 플러그인) */
             else if (!strcmp(argv[i], "--hide") || !strcmp(argv[i], "--mute")) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s", argv[i]); RUN_PREVIEW = 1; }
             else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
         return cmdRun(pj, mf);
@@ -3862,7 +4194,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
-        int con = 0;   /* (0.10.1) --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
+        int con = 0;   /* --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             const char *pd = projDir(pj); int srv = isServerProj(pd);
@@ -3870,15 +4202,7 @@ int main(int argc, char **argv) {
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }
             if (srv) printf("  서버 프로젝트 — 콘솔 창이 있는 EXE 로 만듭니다 (serverSettings.json 은 EXE 옆의 것을 먼저 읽음)\n");
             if (!nj && !CFN_OFF) {   /* 컴파일러 1단계: 이 PC 에서 도는 실행기 (jdh run 과 같은 run-base) 로 값 함수를 C 로 바꾼 뒤 같이 컴파일 */
-                if (hostRuns()) {
-                    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd); mkdirs(rd);
-                    char *tmp = fmtdup("%s/%s%s", rd, projName(pd), EXT());
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    cmdBuildExe(pd, tmp, 1, base);
-                    cfnRegen(pd, base, NULL);
-                    CFN_PATH = cfnHas(cf) ? cf : NULL;
-                    if (!CFN_PATH) printf("  컴파일할 값 함수가 없어 모두 실행기가 해석합니다\n");
-                } else printf("  ⚠ 다른 OS 용이라 값 함수 컴파일을 건너뜁니다 (실행기가 해석 · 결과는 같음)\n");
+                CFN_PATH = cfnPrep(pd);
             }
             if (con && !srv) printf("  디버그 창 (콘솔) 이 같이 뜨는 EXE 로 만듭니다 (print · 오류가 그 창에 보임)\n");
             return cmdBuildExe(pj, out, srv || con, NULL);

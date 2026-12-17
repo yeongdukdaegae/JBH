@@ -35,20 +35,25 @@ for A in $ARCHES; do
   $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o "$STUB/libSDL2-2.0.so.0" "$STUB/stub.c"
   SRCS=$(ls runtime/src/*.c | grep -v '/wasm')
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$INC/SDL2" -D_REENTRANT -o "$D/bin/jawbreaker" $SRCS "$STUB/libSDL2-2.0.so.0" -lm -lpthread -ldl
-  # jbdev (0.10.1 · 리눅스 Dev.): X11 을 직접 씀 — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만 · SDL2 와 같은 방법)
+  # jbdev (리눅스 Dev.): X11 을 직접 씀 — libX11 · libXext 는 그 PC 의 것 (링크용은 이름만 · SDL2 와 같은 방법)
   for L in X11:x11 Xext:xext; do n=${L%%:*}; f=${L##*:}
     { echo '/* 링크용 (이름만) */'; sed 's/.*/void &(void) {}/' src/linux/$f.syms; } > "$STUB/$f.c"
     $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,lib$n.so.6 -o "$STUB/lib$n.so.6" "$STUB/$f.c"; done
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$XINC" -o "$D/bin/jbdev" src/linux/jbdev.c "$STUB/libX11.so.6" "$STUB/libXext.so.6" -lm -ldl
   mkdir -p "$D/share"; cp runtime/win/icon.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
+  # 공식 플러그인 묶음 — Dev. 가 처음 열 때 ~/.config/jdh/plugins 에 풂 (git 은 켬)
+  mkdir -p "$D/plugins/git"; $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O2 -s -w -Isdk -o "$D/plugins/git/git.so" sdk/plugins/git/git.c
+  cp sdk/plugins/git/plugin.json "$D/plugins/git/"; cp -r sdk/plugins/git/lang "$D/plugins/git/"
   # SDK (build-win.bat 과 같은 것 + 리눅스 대상 파일)
-  cp sdk/jdh.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/sdk/"
+  cp sdk/jdh.h sdk/JawHelper.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/sdk/"
   mkdir -p "$D/sdk/bridge" "$D/sdk/libs" "$D/sdk/templates/server" "$D/sdk/apk" "$D/sdk/runtime/wasm/sdl"
   find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
-  for p in hello forest emulator styler modellist layercake; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
+  for p in hello forest emulator styler modellist layercake git recorder; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
   cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
   cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
-  mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico "$D/sdk/runtime/win/"
+  mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
+  [ -f runtime/mac/include/SDL2/SDL.h ] || sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못해 --target mac 의 .app 에 SDL2 가 빠집니다"
+  [ -d runtime/mac ] && cp -r runtime/mac "$D/sdk/runtime/mac"   # --target mac 용
   cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$INC" "$D/sdk/runtime/linux/include"
   [ -d build/linux/sdl2-win ] && cp -r build/linux/sdl2-win "$D/sdk/SDL2"   # --target windows 용 (CI 가 받아 둠)
   [ -f runtime/wasm/out/game.html ] && { mkdir -p "$D/sdk/html"; cp runtime/wasm/out/game.html "$D/sdk/html/"; }

@@ -1,4 +1,4 @@
-# (0.10.1) zer.serve · zer.cors — EXE 로 구움 (public/ 은 EXE 에 든 파일) → curl 로 정적 파일 · 폴더 301 · 304 · 막는 경로 · CORS (허용 · 거절 · 미리 묻기)
+# zer.serve · zer.cors — EXE 로 구움 (public/ 은 EXE 에 든 파일) → curl 로 정적 파일 · 폴더 301 · 304 · 막는 경로 · CORS (허용 · 거절 · 미리 묻기)
 dist\bin\jdh.exe new project ServeGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\serve-main.jb ServeGame\main.jb -Force
 New-Item -ItemType Directory ServeGame\public\docs, ServeGame\public\.secret -Force | Out-Null
@@ -28,7 +28,7 @@ $checks += @{ n = '304'; c = (Code @('-H', "If-None-Match: $etag", "$U/app.js"))
 $checks += @{ n = 'cors ok'; c = [bool]((Hdr @('-H', 'Origin: https://ok.example', "$U/api/c")) -match '(?im)^Access-Control-Allow-Origin: https://ok.example'); w = $true }
 $checks += @{ n = 'cors denied'; c = [bool]((Hdr @('-H', 'Origin: https://evil.example', "$U/api/d")) -match '(?im)^Access-Control-Allow-Origin'); w = $false }
 $checks += @{ n = 'preflight'; c = [bool]((Hdr @('-X', 'OPTIONS', '-H', 'Origin: https://ok.example', '-H', 'Access-Control-Request-Method: POST', "$U/api/e")) -match '(?im)^Access-Control-Allow-Methods:'); w = $true }
-# (0.10.1) zer.setHeader (Set-Cookie 두 줄 · Location) · zer.getCookie · getHeader — curl 이 쿠키를 받아 302 를 따라감
+# zer.setHeader (Set-Cookie 두 줄 · Location) · zer.getCookie · getHeader — curl 이 쿠키를 받아 302 를 따라감
 $lh = Hdr @("$U/api/login")
 $checks += @{ n = 'set-cookie x2'; c = @($lh -split "`n" | Where-Object { $_ -match '^Set-Cookie: (sid=abc|theme=dark)' }).Count; w = 2 }
 $checks += @{ n = 'location'; c = [bool]($lh -match '(?im)^Location: /api/me'); w = $true }

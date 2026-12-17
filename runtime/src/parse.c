@@ -1,6 +1,7 @@
 /* 파서 — 편집기의 parse() 를 그대로 옮김 */
 #include "jb.h"
 #include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 #include <stdio.h>
 #include <ctype.h>
@@ -28,9 +29,11 @@ static const char *desc(Tok *t) {
 #define E(...) jb_fail(S->file, T()->line, __VA_ARGS__)
 #define EL(l, ...) jb_fail(S->file, (l), __VA_ARGS__)
 static Node *N(int k, int line) { return node_new(k, line, S->file); }
-static Tok *opx(const char *v) { if (!isOp(v)) E("'%s' 이(가) 필요합니다 (현재: %s)", v, desc(T())); return &S->toks[S->p++]; }
+/* 빠진 것이 다음 줄 토큰에서 드러나면 (예: 'var int call ' 뒤 빈 줄 · 다음 줄 run) 오류 줄은 앞 토큰의 줄 (빨간 줄이 엉뚱한 줄에 가지 않게) */
+static int missLine(void) { int cur = T()->line; if (S->p > 0 && S->toks[S->p - 1].line < cur) return S->toks[S->p - 1].line; return cur; }
+static Tok *opx(const char *v) { if (!isOp(v)) EL(missLine(), "'%s' 이(가) 필요합니다 (현재: %s)", v, desc(T())); return &S->toks[S->p++]; }
 static void semi(void) { if (!isOp(";")) EL(S->toks[S->p > 0 ? S->p - 1 : 0].line, "문장 끝에 ';' 이(가) 필요합니다"); S->p++; }
-static Tok *ident(const char *what) { if (T()->t != T_ID) E("%s이(가) 필요합니다 (현재: %s)", what, desc(T())); return &S->toks[S->p++]; }
+static Tok *ident(const char *what) { if (T()->t != T_ID) EL(missLine(), "%s이(가) 필요합니다 (현재: %s)", what, desc(T())); return &S->toks[S->p++]; }
 
 static Node *expr(void);
 static Node *primary(void);
@@ -68,7 +71,7 @@ static Node *objComp(int line, const char *id, const char *prop) {
     return x;
 }
 
-/* collidedObjId.2 · collidedPointX.1 … (0.9.6): 닿은 상대 / 접점의 번호 (1 부터 · 가운데에 가까운 순) — 렉서는 "." 다음 수 토큰을 줌 */
+/* collidedObjId.2 · collidedPointX.1 …: 닿은 상대 / 접점의 번호 (1 부터 · 가운데에 가까운 순) — 렉서는 "." 다음 수 토큰을 줌 */
 static int hitKey(const char *p) { int k = obj_prop_key(p); return k >= K_COLOID && k <= K_COLPZ; }
 static int idxNext(void) { return isOp(".") && S->p + 1 < S->n && (S->toks[S->p + 1].t == T_INT || S->toks[S->p + 1].t == T_FLOAT); }
 static Node *hitIdx(Node *x) {
@@ -216,22 +219,26 @@ static NodeList argsList(void) {
     opx(")"); return a;
 }
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
-/* (0.10.1 · 사용자) returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return() 은 이름 그대로 */
+/* returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return 은 이름 그대로 */
 static Node *retVal(Node *c) {
     if (c->name && !strcmp(c->name, "returnVal")) {
-        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 반복 처음으로 돌아가려면 return() 을 쓰세요");
+        if (c->args.n == 0) { c->name = "__leave"; return c; }   /* returnVal; = 값 없는 함수에서 바로 빠져나감 */
+        if (c->args.n != 1) E("returnVal 은 값 하나를 돌려줄 때 씁니다 (예: returnVal(x * 2);) — 값 없이 함수를 끝내려면 returnVal(); · 반복 처음으로 돌아가려면 return() 을 쓰세요");
         c->name = "return"; }
     return c;
 }
 /* data.이름.명령어(…) — data 변수의 일부분 (getPart · setPart) */
 static Node *dataRef(int k, Tok *t) {
-    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart)");
+    S->p++; opx("."); Tok *a = ident("data 변수 이름"); opx("."); Tok *f = ident("명령어 이름 (getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8)");
     if (!isOp("(")) EL(f->line, "'data.%s.%s' 다음에는 ( ) 가 필요합니다", a->v, f->v);
-    if (k == N_DPART && strcmp(f->v, "getPart")) EL(f->line, !strcmp(f->v, "setPart") ? "setPart 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.setPart(시작, 끝, 값);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    if (k == N_DSET && strcmp(f->v, "setPart")) EL(f->line, !strcmp(f->v, "getPart") ? "getPart 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var data call p = data.이름.getPart(0, 4);)" : "data 변수의 명령어는 getPart · setPart 입니다 (받은 이름: %s)", f->v);
-    Node *n = N(k, t->line); n->name = a->v; n->args = argsList(); return n;
+    static const char *GET[] = {"getPart", "f64", "i32", "u8", "size", NULL}, *SET[] = {"setPart", "setF64", "setI32", "setU8", NULL};
+    int g = -1, st = -1; for (int i = 0; GET[i]; i++) if (!strcmp(f->v, GET[i])) g = i; for (int i = 0; SET[i]; i++) if (!strcmp(f->v, SET[i])) st = i;
+    if (g < 0 && st < 0) EL(f->line, "data 변수의 명령어는 getPart · setPart · f64 · i32 · u8 · size · setF64 · setI32 · setU8 입니다 (받은 이름: %s)", f->v);
+    if (k == N_DPART && g < 0) EL(f->line, "%s 는 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 문장으로 씁니다 (data.이름.%s(…);)", f->v, f->v);
+    if (k == N_DSET && st < 0) EL(f->line, "%s 는 값을 돌려주는 식이라 단독으로 쓸 수 없습니다 (예: var %s call v = data.이름.%s(…);)", f->v, !strcmp(f->v, "f64") ? "float" : !strcmp(f->v, "getPart") ? "data" : "int", f->v);
+    Node *n = N(k, t->line); n->name = a->v; n->str = (g > 0 || st > 0) ? f->v : NULL; n->args = argsList(); return n;
 }
-/* (0.10.1) 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄) */
+/* 값.필드.필드[번호] … — 사용자 정의 타입의 필드 (검사기가 타입인지 봄) */
 static Node *fieldChain(Node *x) {
     while (isOp(".") && TK(1)->t == T_ID) {
         S->p++; Tok *f = ident("필드 이름");
@@ -240,7 +247,7 @@ static Node *fieldChain(Node *x) {
     }
     return x;
 }
-static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
+static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
 static Node *primary(void) {
     Tok *t = T(); dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
@@ -248,7 +255,7 @@ static Node *primary(void) {
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
     if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return e; }
-    if (isFnTy()) return lambdaExpr();   /* (0.10.1) 익명 함수 */
+    if (isFnTy()) return lambdaExpr();   /* 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) { S->p++; return matLit(t); }
     if (t->t == T_KW && !strcmp(t->v, "obj")) { S->p++; Node *r = objRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
     if (t->t == T_KW && (!strcmp(t->v, "cam") || !strcmp(t->v, "spk"))) { S->p++; Node *r = camRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
@@ -256,7 +263,7 @@ static Node *primary(void) {
         S->p++;
         if (isOp(".")) {
             S->p++;
-            if (T()->t == T_ID && !strcmp(T()->v, "cave") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* (0.10.1) tra.cave.id.rooms · roomSizes · roomCount */
+            if (T()->t == T_ID && !strcmp(T()->v, "cave") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* tra.cave.id.rooms · roomSizes · roomCount */
                 S->p += 2; Tok *a = T(); S->p += 2; Tok *f = T(); S->p++;
                 if (strcmp(f->v, "rooms") && strcmp(f->v, "roomSizes") && strcmp(f->v, "roomCount")) EL(f->line, "'%s.cave.%s.' 다음에는 rooms · roomSizes · roomCount 를 씁니다 (받은 값: %s)", t->v, a->v, f->v);
                 Node *c = callN(t->line, t->v, !strcmp(f->v, "rooms") ? "cave.rooms" : !strcmp(f->v, "roomSizes") ? "cave.roomSizes" : "cave.roomCount");
@@ -300,7 +307,7 @@ static Node *primary(void) {
                 if (strieq(prop, "isbuttonpushed") || strieq(prop, "isbuttonrelease") || strieq(prop, "isbuttonreleased")) {
                     Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonpushed") ? 'p' : 'r'; return x;
                 }
-                if (strieq(prop, "istouched")) { Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = "isTouched"; x->btn = 't'; return x; }   /* (0.9.6b) jook.obj.id.isTouched — 마우스가 올라가 있음 · 손가락이 닿아 있음 */
+                if (strieq(prop, "istouched")) { Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = "isTouched"; x->btn = 't'; return x; }   /* jook.obj.id.isTouched — 마우스가 올라가 있음 · 손가락이 닿아 있음 */
                 if (!strieq(prop, "ismousetouched") && !strieq(prop, "isbuttonclicked")) EL(a->line, "'%s.obj.id.' 다음에는 isMouseTouched 나 IsButtonClicked 를 씁니다 (받은 이름: %s)", t->v, prop);
                 Node *x = N(N_CANOBJ, t->line); x->lib = t->v; x->id = id; x->prop = prop; x->btn = strieq(prop, "isbuttonclicked") ? 'c' : 0; return x;
             }
@@ -319,7 +326,13 @@ static Node *primary(void) {
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
     return NULL;
 }
+static Node *condUnit(void);
 static Node *unary(void) {
+    if (T()->t == T_ID && !strcmp(T()->v, "not") && !getenv("JDH_OLDNOT")) {   /* not 을 값 계산에서도 — var bit b = not [x > 1]; · not done */
+        Tok *o = &S->toks[S->p++];
+        Node *x = (T()->t == T_OP && (!strcmp(T()->v, "[") || !strcmp(T()->v, "("))) ? condUnit() : unary();
+        return unN('!', x, o->line);
+    }
     if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }
     return primary();
 }
@@ -354,6 +367,21 @@ static Node *binL(int l) {
     }
 }
 static Node *expr(void) { return binL(0); }
+/* [ ] 안에서도 and · or · xor · nand · nor · not — if [a and b]{ } = if [a] and [b]{ } */
+static Node *inJoin(int lv) {
+    if (lv == 3) { if (LW("not")) { Tok *o = &S->toks[S->p++]; return unN('!', inJoin(3), o->line); } return expr(); }
+    Node *a = inJoin(lv + 1);
+    for (;;) {
+        Tok *t = T(); if (t->t != T_ID) return a;
+        const char *w = t->v; int ok = lv == 0 ? (!strcmp(w, "or") || !strcmp(w, "nor")) : lv == 1 ? !strcmp(w, "xor") : (!strcmp(w, "and") || !strcmp(w, "nand"));
+        if (!ok) return a;
+        S->p++; Node *b = inJoin(lv + 1);
+        if (lv == 2) { a = binN('&', a, b, t->line); if (w[0] == 'n') a = unN('!', a, t->line); }
+        else if (lv == 0) { a = binN('|', a, b, t->line); if (w[0] == 'n') a = unN('!', a, t->line); }
+        else a = binN('n', unN('!', unN('!', a, t->line), t->line), unN('!', unN('!', b, t->line), t->line), t->line);
+    }
+}
+static Node *inOr(void) { return getenv("JDH_OLDNOT") ? expr() : inJoin(0); }
 static Node *condUnit(void) {
     if (LW("not")) { Tok *o = &S->toks[S->p++]; return unN('!', condUnit(), o->line); }
     if (isOp("(") && ((TK(1)->t == T_OP && !strcmp(TK(1)->v, "[")) ||
@@ -363,7 +391,7 @@ static Node *condUnit(void) {
     const char *close;
     if (isOp("[")) close = "]"; else if (isOp("(")) close = ")";
     else { E("조건은 [ ] 안에 써야 합니다 (현재: %s)", desc(T())); return NULL; }
-    S->p++; Node *e = expr(); opx(close); return e;
+    S->p++; Node *e = inOr(); opx(close); return e;
 }
 static Node *boolN(Node *e) { return unN('!', unN('!', e, e->line), e->line); }
 static Node *condJoin(Node *(*next)(void), const char **words) {
@@ -414,7 +442,7 @@ static void mDims(int *d, int isVar) {
     }
     opx("]");
 }
-/* (0.10.1) 함수 형식 func(형식, …) 돌려주는형식 → 글자 "func(int, matrix[1, 2], Vec) float" (검사기가 번호로) */
+/* 함수 형식 func(형식, …) 돌려주는형식 → 글자 "func(int, matrix[1, 2], Vec) float" (검사기가 번호로) */
 static int isFnTy(void) { return isKw("func") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("); }
 static char *fnTyText(void);
 static char *tyText1(const char *what) {   /* 형식 하나 (함수 형식 안) */
@@ -446,20 +474,35 @@ static char *fnTyText(void) {
 #undef FTPUT
     return b;
 }
-static Node *varDecl(int atTop) {
-    Tok *t = &S->toks[S->p++]; int pub = 0;
+static Node *varDeclX(int atTop, int sh);
+static Node *varDecl(int atTop) { return varDeclX(atTop, 0); }
+/* 짧은 선언: int a; · int a = 5; · matrix[2, 2] m; · public int a; (파일 최상위) — var 형식 call 이름 과 같음 */
+static int shortDeclAt(void) {
+    int k = 0; if (isKw("public")) k = 1;
+    Tok *a = TK(k); if (a->t != T_TYPE) return 0;
+    Tok *b = TK(k + 1); if (b->t == T_ID) { Tok *c = TK(k + 2); return c->t == T_OP && (!strcmp(c->v, "=") || !strcmp(c->v, ";")); }
+    return !strcmp(a->v, "matrix") && b->t == T_OP && !strcmp(b->v, "[");
+}
+static Node *varDeclX(int atTop, int sh) {
+    Tok *t = sh ? T() : &S->toks[S->p++]; int pub = 0, priv = 0;
+    if (LW("private") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "func") && !(TK(2)->t == T_OP && !strcmp(TK(2)->v, "("))) E("var private func … 는 run{ } 바로 아래에만 씁니다 (그 run 만 쓰는 함수 · if · loop · 파일 최상위에는 못 씀)");   /* run 전용 함수 — run 몸통에서 따로 읽음 · var private 형식 call 이름 (변수) 은 아래 */
     if (isKw("public")) { if (!atTop) E("public 변수는 파일 최상위에서만 선언할 수 있습니다 (run{ } · func 밖)"); S->p++; pub = 1; }
-    Node *n = N(N_VAR, t->line); n->pub = pub;
-    if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* (0.10.1) var func(int) int call f = dbl; */
-    else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* (0.10.1) var 타입이름 call 이름; */
+    else if (LW("private") && (TK(1)->t == T_TYPE || (TK(1)->t == T_ID && TK(2)->t == T_KW && !strcmp(TK(2)->v, "call")) || (TK(1)->t == T_KW && !strcmp(TK(1)->v, "func")))) {   /* var private 형식 call 이름 */
+        if (atTop) E("private 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; priv = 1; }
+    int house = 0;
+    if (!pub && !priv && LW("house") && (TK(1)->t == T_TYPE)) { if (atTop) E("house 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; house = 1; }   /* var house 형식 call 이름 */
+    Node *n = N(N_VAR, t->line); n->pub = pub; n->priv = priv; n->house = house;
+    if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* var func(int) int call f = dbl; */
+    else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
     else n->ty = tyOf(S->toks[S->p++].v);
     if (n->ty == TY_MATRIX) { mDims(n->dims, 1); n->hasDims = 1; if ((long)n->dims[0] * n->dims[1] > 100000) E("행렬이 너무 큽니다 (성분 100000개까지)"); }
+    if (!sh) {
     if (!isKw("call")) {
         if (n->ty == TY_MATRIX) E("'call' 이(가) 필요합니다 (예: var matrix[%d, %d] call 이름;)", n->dims[0], n->dims[1]);
         E("'call' 이(가) 필요합니다 (예: var %s call 이름;)", n->tyName ? n->tyName : ty_name(n->ty));
     }
-    S->p++;
+    S->p++; }
     Tok *nm = ident("변수 이름"); n->name = nm->v;
     if (isOp("=")) {
         if (pub) E("public 변수는 선언할 때 값을 넣을 수 없습니다 — run{ } 안에서 '%s = 값;' 으로 넣으세요", nm->v);
@@ -479,7 +522,7 @@ static Node *ifStmt(void) {
 }
 static Node *loopStmt(void) {
     Tok *t = &S->toks[S->p++]; Node *n = N(N_LOOP, t->line);
-    if (isOp("[") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "for")) {   /* (0.10.0b) loop [for (횟수)]{ } — 횟수만큼 되풀이 (n->a) */
+    if (isOp("[") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "for")) {   /* loop [for (횟수)]{ } — 횟수만큼 되풀이 (n->a) */
         S->p += 2;
         if (!isOp("(")) E("loop [for (횟수)]{ } 처럼 횟수를 ( ) 안에 씁니다 (예: loop [for (10)]{ })");
         S->p++; n->a = expr(); opx(")"); opx("]");
@@ -494,7 +537,7 @@ static Node *loopStmt(void) {
     n->body = block();
     return n;
 }
-/* 복합 대입 (0.10.0b): 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
+/* 복합 대입: 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
 static int cmpOp(void) { Tok *t = T(); if (t->t != T_OP || strlen(t->v) != 2 || t->v[1] != '=') return 0; char c = t->v[0]; return c == '+' || c == '-' || c == '*' || c == '/' ? c : 0; }
 static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start = 왼쪽의 첫 토큰 */
     int at = S->p, op = cmpOp();
@@ -504,9 +547,11 @@ static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start
     return binN(op, cur, e, line);
 }
 static Node *stmt(void) {
-    Tok *t = T(); if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
+    Tok *t = T(); if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1);   /* int a = 5; · matrix[2, 2] m; */
+    if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "var")) return varDecl(0);
+        if (!strcmp(t->v, "public") && shortDeclAt()) return varDeclX(0, 1);   /* 안에서는 varDeclX 가 public 을 막음 */
         if (!strcmp(t->v, "if")) return ifStmt();
         if (!strcmp(t->v, "loop")) return loopStmt();
         if (!strcmp(t->v, "while")) E("while 은 loop 로 바뀌었습니다 — 'loop [조건]{ }' 형태로 쓰세요");
@@ -534,7 +579,8 @@ static Node *stmt(void) {
         if (!isOp("(")) EL(m->line, "'<%s>.%s' 다음에는 ( ) 가 필요합니다 (예: <%s>.%s();)", tg->v, m->v, tg->v, m->v);
         Node *c = callN(t->line, jb_in(jb_fmt("<%s>", tg->v)), m->v); c->args = argsList(); c->tagCall = 1; semi(); return c;
     }
-    if (t->t == T_TYPE) E("변수는 'var %s call 이름;' 형태로 만듭니다", t->v);
+    if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1);   /* int a = 5; */
+    if (t->t == T_TYPE) E("변수는 '%s 이름;' · '%s 이름 = 값;' (또는 'var %s call 이름;') 형태로 만듭니다", t->v, t->v, t->v);
     if (t->t == T_ID) {
         Tok *nx = TK(1);
         int start = S->p;
@@ -559,7 +605,7 @@ static Node *stmt(void) {
             Node *c = primary();
             if (c->k == N_OBJPROP && c->key >= K_ROTX && cmpOp()) { Node *e = cmpVal(start, t->line); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X += 각도; */
             if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
-            if ((c->k == N_MEMBER || c->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_FASSIGN, t->line); n->a = c; n->expr = expr(); semi(); return n; }   /* (0.10.1) 값.필드 = 식; */
+            if ((c->k == N_MEMBER || c->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_FASSIGN, t->line); n->a = c; n->expr = expr(); semi(); return n; }   /* 값.필드 = 식; */
             if (c->k == N_IDX && (c->a->k == N_MEMBER || c->a->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_EASSIGN, t->line); n->a = c->a; n->b = c->b; n->c = c->c; n->expr = expr(); semi(); return n; }   /* 값.필드[번호] = 식; */
             if (cmpOp()) EL(t->line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
@@ -575,6 +621,11 @@ static Node *stmt(void) {
                 if (!isKw("obj")) E("'as' 다음에는 obj.부모id 를 씁니다 (예: dis.setParent() obj.자식 as obj.부모;)");
                 S->p++; opx("."); Tok *pa = ident("부모 오브젝트 id");
                 c->relChild = strN(ch->v, ch->line, 0); c->relParent = strN(pa->v, pa->line, 0);
+            }
+            if ((!strcmp(c->name, "setParentOf") || !strcmp(c->name, "setChildOf")) && c->args.n == 1) {   /* setParentOf("부모") as ("자식") · setChildOf("자식") as ("부모") */
+                if (!isKw("as")) E("'as' 가 필요합니다 (예: oje.setParentOf(\"부모\") as (\"자식\");)");
+                S->p++; opx("("); Node *o2 = expr(); opx(")");
+                if (c->name[3] == 'P') { c->relParent = c->args.v[0]; c->relChild = o2; } else { c->relChild = c->args.v[0]; c->relParent = o2; }
             }
             if (LW("save")) {
                 S->p++; if (!isKw("as")) E("'save' 다음에는 'as' 가 필요합니다 (예: mag.importFile(\"img/a.png\") save as (\"hero\");)");
@@ -611,6 +662,11 @@ static Node *useStmt(void) {
         int cpp = !strcmp(lib->v, "cpp"), cs = !strcmp(lib->v, "cs");
         if (cs ? !(L > 3 && !strcmp(x + L - 3, ".cs")) : cpp ? !(L > 4 && !strcmp(x + L - 4, ".cpp")) : !(L > 2 && !strcmp(x + L - 2, ".c"))) E("Use %s 에는 %s 파일을 적습니다 (받은 것: \"%s\")", lib->v, cs ? ".cs" : cpp ? ".cpp" : ".c", x);
         libId = srcLibId(x);
+    } else if (!strcmp(lib->v, "js") && T()->t == T_STR) {   /* Use js "lib/x.js" call al; — JS 파일의 function 을 명령어로 (js.c · QuickJS) */
+        Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
+        if (!((L > 3 && !strcmp(x + L - 3, ".js")) || (L > 4 && !strcmp(x + L - 4, ".mjs")))) E("Use js 에는 .js 파일을 적습니다 (받은 것: \"%s\")", x);
+        while (x[0] == '.' && x[1] == '/') x += 2;
+        char *id = jb_fmt("js:%s", x); libId = jb_in(id); free(id);
     } else if (!strcmp(lib->v, "python") && T()->t == T_STR) {   /* Use python "lib/x.py" call al; — 파이썬 파일의 def 를 명령어로 (py.c) */
         Tok *ps = &S->toks[S->p++]; const char *x = ps->v; size_t L = strlen(x);
         if (!(L > 3 && !strcmp(x + L - 3, ".py"))) E("Use python 에는 .py 파일을 적습니다 (받은 것: \"%s\")", x);
@@ -635,22 +691,34 @@ static Node *funcDef(void) {
     Tok *t = &S->toks[S->p++];
     Node *n = N(N_FUNC, t->line);
     if (T()->t == T_TYPE) { n->retTy = tyOf(S->toks[S->p++].v); if (n->retTy == TY_MATRIX) mDims(n->retDims, 0); }
-    else if (isFnTy()) n->tyName = fnTyText();   /* (0.10.1) func func(int) int 이름(…) — 함수를 돌려주는 함수 */
-    else if (T()->t == T_ID && TK(1)->t == T_ID) n->tyName = S->toks[S->p++].v;   /* (0.10.1) func 타입이름 이름(…) */
+    else if (isFnTy()) n->tyName = fnTyText();   /* func func(int) int 이름(…) — 함수를 돌려주는 함수 */
+    else if (T()->t == T_ID && TK(1)->t == T_ID) n->tyName = S->toks[S->p++].v;   /* func 타입이름 이름(…) */
     n->name = ident("함수 이름")->v; opx("(");
     funcParams(n);
     n->body = block();
     return n;
 }
-/* (0.10.1) 익명 함수 (식): func(int x, string s) int { … } — 돌려주는 형식은 ) 뒤 (없으면 값을 돌려주지 않음) */
+/* 익명 함수 (식): func(int x, string s) int { … } — 돌려주는 형식은 ) 뒤 (없으면 값을 돌려주지 않음) */
 static Node *lambdaExpr(void) {
     Tok *t = &S->toks[S->p++]; opx("(");
     Node *f = N(N_FUNC, t->line); f->name = "";
     funcParams(f);
+#define REFCL (T()->t == T_ID && !strcmp(T()->v, "ref") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "("))
     if (T()->t == T_TYPE) { f->retTy = tyOf(S->toks[S->p++].v); if (f->retTy == TY_MATRIX) mDims(f->retDims, 0); }
     else if (isFnTy()) f->tyName = fnTyText();
-    else if (T()->t == T_ID) f->tyName = S->toks[S->p++].v;
-    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 { … } 로 씁니다 (현재: %s)", desc(T()));
+    else if (T()->t == T_ID && !REFCL) f->tyName = S->toks[S->p++].v;
+    if (REFCL) {   /* ref(a, b) — 바깥 변수를 함께 씀 (붙잡은 쪽에서 바꾸면 바깥도 바뀜) */
+        S->p += 2;
+        for (;;) {
+            if (T()->t != T_ID) E("ref( ) 안에는 바깥 변수 이름을 씁니다 (예: ref(count))");
+            for (int q = 0; q < f->nref; q++) if (!strcmp(f->refN[q], T()->v)) E("ref 에 '%s' 이(가) 두 번 있습니다", T()->v);
+            f->refN = jb_realloc(f->refN, sizeof(char *) * (f->nref + 1)); f->refN[f->nref++] = T()->v; S->p++;
+            if (isOp(",")) { S->p++; continue; }
+            opx(")"); break;
+        }
+    }
+#undef REFCL
+    if (!isOp("{")) E("익명 함수는 func(형식 이름, …) 돌려주는형식 [ref(바깥 변수, …)] { … } 로 씁니다 (현재: %s)", desc(T()));
     f->body = block();
     Node *n = N(N_LAMBDA, t->line); n->a = f;
     return n;
@@ -660,8 +728,8 @@ static void funcParams(Node *n) {
     if (!isOp(")")) {
         for (;;) {
             Param pm; memset(&pm, 0, sizeof pm);
-            if (isFnTy()) pm.tyName = fnTyText();   /* (0.10.1) func(float) float g */
-            else if (T()->t == T_ID && TK(1)->t == T_ID) pm.tyName = S->toks[S->p++].v;   /* (0.10.1) 타입이름 매개변수 */
+            if (isFnTy()) pm.tyName = fnTyText();   /* func(float) float g */
+            else if (T()->t == T_ID && TK(1)->t == T_ID) pm.tyName = S->toks[S->p++].v;   /* 타입이름 매개변수 */
             else if (T()->t != T_TYPE) E("매개변수 형식이 필요합니다 (현재: %s)", desc(T()));
             else { pm.ty = tyOf(S->toks[S->p++].v); if (pm.ty == TY_MATRIX) mDims(pm.dims, 0); }
             pm.name = ident("매개변수 이름")->v;
@@ -673,7 +741,7 @@ static void funcParams(Node *n) {
     }
     opx(")");
 }
-/* (0.10.1) Type 이름{ var 형식 call 필드 (= 기본값); … } — 프로젝트 전체에서 쓰는 타입 */
+/* Type 이름{ var 형식 call 필드 (= 기본값); … } — 프로젝트 전체에서 쓰는 타입 */
 static Node *typeDef(void) {
     Tok *t = &S->toks[S->p++]; Tok *nm = ident("타입 이름 (예: Type Monster{ … })");
     Node *n = N(N_TYPE, t->line); n->name = nm->v;
@@ -687,33 +755,68 @@ static Node *typeDef(void) {
     S->p++; if (isOp(";")) S->p++;
     return n;
 }
+static NodeList PRIV;   /* run 전용 함수 — run 뒤에 파일 함수로 붙임 */
+static void privRename(Node *x, const char **on, const char **nn, int k) {
+    if (!x) return;
+    if ((x->k == N_CALL && !x->lib) || (x->k == N_FNREF && !x->fnObj) || x->k == N_ID) for (int r = 0; r < k; r++) if (x->name == on[r]) { x->name = nn[r]; break; }
+    privRename(x->a, on, nn, k); privRename(x->b, on, nn, k); privRename(x->c, on, nn, k); privRename(x->expr, on, nn, k); privRename(x->ms, on, nn, k);
+    privRename(x->relChild, on, nn, k); privRename(x->relParent, on, nn, k); privRename(x->saveAs, on, nn, k); privRename(x->toExpr, on, nn, k); privRename(x->forExpr, on, nn, k); privRename(x->easeExpr, on, nn, k);
+    for (int q = 0; q < x->args.n; q++) privRename(x->args.v[q], on, nn, k);
+    for (int q = 0; q < x->body.n; q++) privRename(x->body.v[q], on, nn, k);
+    for (int q = 0; q < x->then.n; q++) privRename(x->then.v[q], on, nn, k);
+    for (int q = 0; q < x->els.n; q++) privRename(x->els.v[q], on, nn, k);
+}
 static Node *top(void) {
     Tok *t = T();
     if (t->t == T_ID && !strcmp(t->v, "Type") && TK(1)->t == T_ID) return typeDef();
+    if (t->t == T_TYPE && shortDeclAt()) return varDeclX(1, 1);   /* 파일 최상위 int a = 5; */
     if (t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "BelongObj") || !strcmp(TK(2)->v, "BelongScene"))) {
         int sc = !strcmp(TK(2)->v, "BelongScene");
         E("%s 는 이제 경로 없이 run{ } 안에 씁니다 — 귀속시킬 파일의 run{ } 안에 %s.%s(\"%s\"); (그 파일 전체가 귀속됨)", TK(2)->v, t->v, TK(2)->v, sc ? "장면" : "id");
     }
-    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "setMaxCore") || !strcmp(TK(2)->v, "setCoreShare"))) return stmt();   /* (0.10.1) jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
+    if (!S->isLib && t->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && (!strcmp(TK(2)->v, "setMaxCore") || !strcmp(TK(2)->v, "setCoreShare"))) return stmt();   /* jaw.setMaxCore(n); 은 변수 자리 (Use 와 run 사이) 에 씀 */
     if (t->t == T_KW) {
         if (!strcmp(t->v, "Use") || !strcmp(t->v, "use")) return useStmt();
         if (!strcmp(t->v, "var")) return varDecl(1);
+        if (!strcmp(t->v, "public") && shortDeclAt()) return varDeclX(1, 1);
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
         if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
-            /* (0.10.1) run setCore(n){ } · run setMultiCore([a, b, …]){ } — 이 run 을 그 코어 (0 부터) 에 묶음 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores) 을 넣음 (실행기 · 컴파일러 · 디버거가 같은 길) */
-            const char *cm = NULL; Node *ca = NULL; int cl = t->line;
-            for (int pass = 0; pass < 2; pass++) {   /* (0.10.1) run call 이름 { } — 이 run 의 id (jaw.breakRun · freezeRun · reviveRun) · setCore 앞이나 뒤 */
-                if (!(T()->t == T_KW && !strcmp(T()->v, "call"))) break;
-                if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다");
-                S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })");
-                n->name = T()->v; S->p++;
-                if (!(LW("setCore") || LW("setMultiCore") || LW("setVirtualCore"))) break;
-                cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); break;
+            /* run 과 { 사이 수식어를 아무 순서로 여러 개:
+             *   call 이름 · setCore(n) / setMultiCore([…]) (둘 중 하나) · setVirtualCore(k) · belongObj("id") — 같은 것을 두 번 쓰면 오류
+             *   코어 수식어 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores · __runVCore) · belongObj → n->str (이 run 하나만 그 오브젝트에 귀속 · 오브젝트마다 따로 실행) */
+            NodeList hid = {0}; int hasCore = 0, hasV = 0;
+            for (;;) {
+                if (T()->t == T_KW && !strcmp(T()->v, "call")) { if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다"); S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; continue; }
+                if ((LW("setCore") || LW("setMultiCore") || LW("setVirtualCore") || LW("belongObj")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {
+                    if (LW("belongObj")) { if (n->str) E("run 의 belongObj 는 한 번만 씁니다"); S->p++; opx("("); if (T()->t != T_STR) E("belongObj 에는 오브젝트 id 를 따옴표 문자열 하나로 씁니다 (예: run belongObj(\"hero\") { … })");
+                        if (!*T()->v) E("belongObj 의 id 가 비어 있습니다"); if (strchr(T()->v, '<')) E("belongObj 에는 태그(\"<태그>\")가 아니라 오브젝트 id 를 씁니다");
+                        n->str = (char *)T()->v; S->p++; opx(")"); continue; }
+                    int isV = LW("setVirtualCore");
+                    if (isV) { if (hasV) E("run 의 setVirtualCore 는 한 번만 씁니다"); hasV = 1; } else { if (hasCore) E("코어 수식어 (setCore · setMultiCore) 는 run 하나에 하나만 씁니다"); hasCore = 1; }
+                    const char *cm = LW("setCore") ? "__runCore" : isV ? "__runVCore" : "__runCores"; int cl = T()->line; S->p++; opx("("); Node *ca = expr(); opx(")");
+                    Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&hid, c); continue;
+                }
+                break;
             }
-            if (!cm && (LW("setCore") || LW("setMultiCore") || LW("setVirtualCore")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) { cm = LW("setCore") ? "__runCore" : LW("setVirtualCore") ? "__runVCore" : "__runCores"; cl = T()->line; S->p++; opx("("); ca = expr(); opx(")"); }
-            if (!n->name && T()->t == T_KW && !strcmp(T()->v, "call")) { S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; }   /* run setCore(n) call 이름 { } */
-            n->body = block();
-            if (cm) { Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = c; }
+            /* run 몸통 바로 아래 var private func … = 이 run 안에서만 부르는 함수
+             *   → 파일 함수로 올리되 이름을 '이름@줄' 로 바꾸고, 이 run (과 그 함수들) 안의 부르기만 그 이름으로 바꿈 (다른 run · 파일에서는 안 보임) */
+            opx("{"); NodeList b = {0}, pf = {0};
+            while (!isOp("}")) {
+                if (T()->t == T_EOF) EL(S->toks[S->p > 0 ? S->p - 1 : 0].line, "'}' 이(가) 필요합니다 — 블록이 닫히지 않았습니다");
+                if (isKw("var") && TK(1)->t == T_ID && !strcmp(TK(1)->v, "private") && TK(2)->t == T_KW && !strcmp(TK(2)->v, "func") && !(TK(3)->t == T_OP && !strcmp(TK(3)->v, "("))) {   /* var private func 이름(…) = run 전용 함수 · var private func(…) 형식 call 이름 = private 변수 (stmt) */
+                    S->p += 2; Node *f = funcDef(); nl_push(&pf, f); continue;
+                }
+                nl_push(&b, stmt());
+            }
+            S->p++; n->body = b;
+            if (pf.n) {
+                const char *on[64], *nn[64]; int k = 0;
+                for (int q = 0; q < pf.n && k < 64; q++) { Node *f = pf.v[q]; for (int r = 0; r < k; r++) if (on[r] == f->name) EL(f->line, "run 전용 함수 '%s' 이(가) 이 run 에 두 번 있습니다", f->name);
+                    char buf[256]; snprintf(buf, sizeof buf, "%s@%d", f->name, f->line); on[k] = f->name; nn[k] = jb_in(buf); f->name = nn[k]; k++; }
+                for (int q = 0; q < n->body.n; q++) privRename(n->body.v[q], on, nn, k);
+                for (int q = 0; q < pf.n; q++) { Node *f = pf.v[q]; for (int r = 0; r < f->body.n; r++) privRename(f->body.v[r], on, nn, k); f->pub = 0; nl_push(&PRIV, f); }
+            }
+            for (int q = hid.n - 1; q >= 0; q--) { nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = hid.v[q]; }
             return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */
     }
@@ -721,10 +824,28 @@ static Node *top(void) {
     E("라이브러리 최상위에는 Lib, Use, var, func, Type 만 쓸 수 있습니다");
     return NULL;
 }
+#include "abbr.h"
+/* 준말: 'Use 라이브러리 call 별칭;' 을 모아 두고 '별칭.준말' 토큰을 원래 이름으로 바꿈 (검사 · 실행 · 식 안 값 함수 모두 같은 이름을 봄) */
+static void abbrExpand(Tok *t, int n) {
+    const char *al[32], *lb[32]; int na = 0;
+    for (int i = 0; i + 3 < n && na < 32; i++) {
+        if (t[i].t != T_KW || (strcmp(t[i].v, "Use") && strcmp(t[i].v, "use")) || t[i + 1].t != T_ID) continue;
+        for (int k = i + 2; k < n && k < i + 5; k++) if (t[k].t == T_KW && !strcmp(t[k].v, "call") && k + 1 < n && t[k + 1].t == T_ID) { lb[na] = t[i + 1].v; al[na++] = t[k + 1].v; break; }
+    }
+    if (!na) return;
+    for (int i = 0; i + 2 < n; i++) {
+        if (t[i].t != T_ID || t[i + 1].t != T_OP || strcmp(t[i + 1].v, ".") || t[i + 2].t != T_ID || (i > 0 && t[i - 1].t == T_OP && !strcmp(t[i - 1].v, "."))) continue;
+        for (int a = 0; a < na; a++) if (!strcmp(al[a], t[i].v)) {
+            for (int r = 0; JB_ABBR[r][0]; r++) if (!strcasecmp(JB_ABBR[r][0], lb[a]) && !strcmp(JB_ABBR[r][1], t[i + 2].v)) { t[i + 2].v = JB_ABBR[r][2]; break; }
+            break;
+        }
+    }
+}
 NodeList jb_parse(Tok *toks, int ntok, const char *file, int isLib) {
+    if (!getenv("JDH_NOABBR")) abbrExpand(toks, ntok);
     PS st = {toks, ntok, 0, file, isLib, 0}; PS *prev = S; S = &st;
     NodeList ast = {0};
-    while (T()->t != T_EOF) { nl_push(&ast, top()); st.nast++; }
+    while (T()->t != T_EOF) { nl_push(&ast, top()); st.nast++; for (int q = 0; q < PRIV.n; q++) nl_push(&ast, PRIV.v[q]); PRIV.n = 0; }
     S = prev;
     return ast;
 }

@@ -5,9 +5,11 @@
 //
 // ── Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it) ──
 //   tra.setTerrain(pos, [w, h, d], "id", "height.png");          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
+//   tra.setTerrain(pos, [w, h, d], "id", "image.png", cellSize);   (0.10.2) map from your own image: width · depth = (image pixels − 1) × cell size (w · d ignored) · height = brightness (colour images are read as brightness · white = h)
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
 //   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
+//   tra.setSquareMode(bit);                layer texture borders per grid cell (1 = one layer per cell, the one with the largest share · unblended square tiles · 0 = smooth blending (default) · all terrains · short form setSqM)
 //
 // ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
 //   tra.raise("id", [x, z], radius, amount);        raise (negative = lower) · never leaves the box height
@@ -18,6 +20,7 @@
 // ── Texture layers (1 – 8 · layer 1 = base) ──
 //   tra.addLayer("id", n, "image.png", tile);          tile = world units one copy of the image covers
 //   tra.setLayerRule("id", n, [y0, y1], [slope0, slope1]);   the layer covers world heights y0 – y1 and slopes (degrees · 0 = flat · 90 = wall) in range (soft edges · higher numbers on top)
+//   tra.setCliffTexture("id", "image", slope);   (0.10.2) covers places steeper than slope (degrees · cliffs · walls) with that image — projected from the side, so it does not stretch · uses one free layer slot (needs a ground layer from tra.addLayer first) · "" = off
 //   tra.setSplatMap("id", "splat.png");        R G B A = share of layers 1 – 4 (stretched over the whole terrain · on top of the rules)
 //   tra.paint("id", n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
 //   tra.setTerrainColor("id", "#7a6a50");      color when there are no layers (also used for a layer whose image could not be read)
@@ -30,6 +33,8 @@
 //                                    · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
 //                                    · planted items are ordinary 3D models — id = <terrain>_<kind>_<n> (e.g. land_pine_3) · built-ins vary their colors a little
 //                                    · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with oje.setModel)
+//   tra.setPoliageMipmap("kind", level, "image");   (0.10.2 · shorthand setPMM) when a scattered kind's texture gets far enough to reach mipmap level (1 = half size · 2 = quarter …) it is drawn with that image — far tree impostors too · a project image path also works instead of a kind · other kinds sharing the same texture change as well
+//                                    · hand-made models (model files · template models) planted with addScatter now get the built-in trees' optimisations: impostors when far · crossfade between levels · GPU batching (JDH_NOSCATLOD=1 = off)
 //   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
 //                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
 //   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
@@ -37,6 +42,9 @@
 //                                    · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
 //   tra.plant("id", "kind", [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
 //   tra.clearScatter("id", "kind");         removes every item of that kind
+//   tra.setSun(60, 2, 1, "");     sun — angle (0 = east horizon · 90 = highest · 180 = west · 180 ~ 360 = below the horizon = night) · disc radius (0 ~ 45 degrees) · light strength (0 ~ 10) · image (optional)
+//                                sky colour · red horizon at sunset · light direction · brightness · fog colour follow the angle · tra.setSun(); = no sun
+//   tra.setMoon(250, 1.5, 0.3, "");   moon — same values as the sun · weak light from the moon at night + stars · tra.setMoon(); = no moon
 //   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
 //
 // ── Shaping with an object (0.10.1) ──

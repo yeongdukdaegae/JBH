@@ -1,4 +1,4 @@
-/* Locmitt — 같은 게임을 가진 사람끼리 주고받기 (0.10.0 · EXE · HTML · APK · 서버 없음 · Use Locmitt call lm;)
+/* Locmitt — 같은 게임을 가진 사람끼리 주고받기 (EXE · HTML · APK · 서버 없음 · Use Locmitt call lm;)
  *   ① 일련번호 (같은 네트워크): 방장 lm.host(최대 인원);  (EXE · APK — 브라우저 (HTML) 는 포트를 열 수 없음) → 식 lm.serial
  *      참가자 lm.join("일련번호");  (모두) — 일련번호 = 방장의 같은 네트워크 주소 · 포트 · 방 PIN (네트워크에 알리는 방송 없이 HTML 도 참가)
  *   ③ 짧은 코드 (인터넷 · 셋 다 방장 · 참가): 방장 lm.offer() as ("코드") (10자) → 참가자 lm.answer("코드") as ("답신") (6자) → 방장 lm.accept("답신");

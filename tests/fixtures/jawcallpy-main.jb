@@ -1,0 +1,10 @@
+Use jawbreaker call jaw;
+var data call house = jaw.share(64);
+run call side { jaw.wait(10000); }
+run {
+    jaw.setVarHouse(house);
+    var house int call hp = 5;
+    jaw.setup("cmd.py");
+    loop [hp < 100]{ jaw.wait(5); }
+    print("jb done " + hp + " side " + jaw.runState("side"));
+}

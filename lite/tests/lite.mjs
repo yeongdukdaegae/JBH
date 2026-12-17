@@ -59,7 +59,7 @@ if(await pg.evaluate(()=>!document.getElementById('modal').hidden)){await pg.cli
 await r;await pg.waitForTimeout(300);
 ok((await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent))).some(x=>x.includes('Locmitt')&&x.includes('JawBreaker Dev.')),'Lite: Locmitt is not in Lite');
 ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no server project kind');
-// 다각형 텍스쳐 · mag.rotateTexture (0.9.2 · EXE 와 같은 plgtex-main.jb · CI 와 같은 픽셀) · Lite 에도 3D 가 있음 (0.9.3)
+// 다각형 텍스쳐 · mag.rotateTexture (EXE 와 같은 plgtex-main.jb · CI 와 같은 픽셀) · Lite 에도 3D 가 있음
 {
   const fs=await import('fs');
   const png='data:image/png;base64,'+fs.readFileSync(ROOT+'/tests/fixtures/plgtex-grid.png').toString('base64');
@@ -85,7 +85,7 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   ok(c[0]+c[1]+c[2]<=30,'Lite polygon texture: outside triangle clipped '+c);ok(d[0]>=150,'Lite rotateTexture 90: top-left '+d);
   await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-plgtex.png'});
   await pg.setViewportSize({width:1100,height:800});
-  // 3D (obJector · YunMint · jook) · 회전 물리 · 머티리얼 · moveEase · setPanel · 시간대 · 글자 입력 — Lite 에도 있음 (0.9.3 · 사용자가 정함) · EXE (CI) 와 같은 줄
+  // 3D (obJector · YunMint · jook) · 회전 물리 · 머티리얼 · moveEase · setPanel · 시간대 · 글자 입력 — Lite 에도 있음 · EXE (CI) 와 같은 줄
   const fx=f=>fs.readFileSync(ROOT+'/tests/fixtures/'+f,'utf8');
   const want=(lg,name,lines)=>{for(const l of lines)ok(lg.includes(l),`Lite ${name}: ${l}`+(lg.includes(l)?'':' — 받은 줄: '+lg.slice(-6).join(' | ')));};
   const runWait=async(name,main,extra,ms)=>{lg=await runMain(name,main,extra);for(let t=0;t<ms&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}return lg;};
@@ -99,11 +99,14 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   lg=await runWait('Jook',fx('jook-main.jb'),{},6000);want(lg,'jook',['jook ball y=0.5 vy=0 hit=ground','jook a vx=0 b vx=4','jook gate=1 by=b','jook friction slide vx=0 ice vx=5','jook heavy vx=1 vz=0']);
   lg=await runWait('JookRot',fx('jookrot-main.jb'),{},8000);want(lg,'jook rotation',['jookrot rot before=0','jookrot rot=1 angle0=0','jookrot h vx=2.4 l vx=6.4','jookrot tip fell=1 stay upright=1','jookrot fall flat=1 y=0.5']);
   lg=await runWait('ColMat',fx('colmat-main.jb'),{},6000);want(lg,'colliders mass · rotation',['colmat h vx=30 l vx=80','colmat push vx=5','colmat friction rubber vx=0 plain vx=300','colmat tip fell=1 stay upright=1','colmat old y=-280 angle=0']);
-  // wakppuBall (0.9.3c · 말랑함 · 소프트바디 · 고무막 · 파열 · 소성) — CI 의 Wak · Wak3 · Wak4 · Wak5 와 같은 줄
+  // wakppuBall (말랑함 · 소프트바디 · 고무막 · 파열 · 소성) — CI 의 Wak · Wak3 · Wak4 · Wak5 와 같은 줄
   lg=await runWait('Wak',fx('wak-main.jb'),{'wak-bad.jb':fx('wak-bad.jb'),'wak-bad2.jb':fx('wak-bad2.jb')},5000);
   want(lg,'wakppuBall',['wak bad 1','wak ok']);ok(lg.some(x=>x.includes("'hard'")&&x.includes('말랑하지 않습니다')),'Lite wakppuBall: poke on a hard object');ok(lg.some(x=>x.includes('분할은 1 ~ 8')),'Lite wakppuBall: split 9');
   lg=await runMain('Dbl','Use jawbreaker call jaw;\nvar double call g = 1.5;\nfunc double half(double x){ return(x / 2); }\nrun{\n    var double call a = 7;\n    a = a / 2;\n    print("dbl " + a + " " + half(g));\n}\n',{});ok(lg.includes('dbl 3.5 0.75'),'Lite double = float (0.10.1) '+lg.slice(-2).join(' | '));
   lg=await runMain('RetVal','Use jawbreaker call jaw;\nfunc int dbl(int n){ returnVal(n * 2); }\nfunc int old(int n){ return(n + 1); }\nrun{\n    var int call i = 0;\n    var int call s = 0;\n    loop [i < 6]{ i = i + 1; if [i % 2 == 0]{ return(); } s = s + i; }\n    print("rv " + dbl(21) + " " + old(1) + " " + s);\n}\n',{});ok(lg.includes('rv 42 2 9'),'returnVal(값) · return(값) · return() (반복 처음)',lg);
+  lg=await runWait('LangFix','Use jawbreaker call jaw;\nUse DisPlayer call dis;\nfunc stopAt(int n){ if [n > 2]{ returnVal(); } print("lf under " + n); }\nrun{\n    int a = 3;\n    int b = 5;\n    float g = 64 / 128;\n    int q = 64 / 128;\n    bit nb = not [a > b];\n    if [a > 1 and b > 4]{ print("lf and 1"); }\n    if [a > 9 or not b > 9]{ print("lf or 1"); }\n    stopAt(1);\n    stopAt(5);\n    dis.setDisplay();\n    dis.setupObject();\n    dis.setObject([0, 0], "o", [10, 10], "#ffffff");\n    dis.setObjAlpha("o", 0.5);\n    print("lf g " + g + " q " + q + " nb " + nb);\n    jaw.terminate();\n}\n',{},3000);want(lg,'Language fixes (0.10.2)',['lf and 1','lf or 1','lf under 1','lf g 0.5 q 0 nb 1']);ok(!lg.includes('lf under 5'),'Lite returnVal(); leaves the function');
+  lg=await runMain('ShortVar','Use jawbreaker call jaw;\nint top = 7;\nfloat half = 0.5;\nrun{\n    int a = 5;\n    float b;\n    string s = "x";\n    list l = [1, 2, 3];\n    matrix[2, 2] m;\n    double d = 2.25;\n    var int call old = 3;\n    b = a * half;\n    print("sd " + a + " " + b + " " + s + a + " " + top + " " + l[1] + " " + d + " " + old);\n}\n',{});ok(lg.includes('sd 5 2.5 x5 7 1 2.25 3'),'Lite short var decl int a = 5; (0.10.2) '+lg.slice(-2).join(' | '));
+  lg=await runMain('Abbr','Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun{\n    dis.setD();\n    dis.setDC("#202020");\n    dis.setupO();\n    dis.setObject([10, 10], "q", [20, 20], "#ff0000");\n    dis.setOA("q", 128);\n    print("ab ok");\n}\n',{});ok(lg.includes('ab ok'),'Lite 준말 dis.setD · setDC · setupO · setOA (0.10.2) '+lg.slice(-2).join(' | '));
   lg=await runMain('RunCore','Use jawbreaker call jaw;\nrun setCore(2){\n    print("rc a");\n}\nrun setMultiCore([0, 99]){\n    print("rc b");\n}\nrun setVirtualCore(1){\n    print("rc c");\n}\n',{});ok(lg.includes('rc a')&&lg.includes('rc b')&&lg.includes('rc c'),'Lite run setCore · setMultiCore (문법만 · 0.10.1) '+lg.slice(-2).join(' | '));
   lg=await runMain('WakNoLib',fx('wak-nolib-main.jb'),{});ok(lg.some(x=>x.includes('wakppuBall 이 있어야')),'Lite wakppuBall: fifth slot without Use wakppuBall');
   lg=await runWait('Wak3',fx('wak3-main.jb'),{'wak3-bad.jb':fx('wak3-bad.jb')},12000);
@@ -115,9 +118,9 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   want(lg,'wakppuBall rupture',['wak4 vul 7.5 0','wak4 soft vul 2.5','wak4 self torn 1 resist holds 1','wak4 paper torn 1','wak4 rubber holds 1','wak4 soft rest 11','wak4 shatter 1 whole 1 plain 0','wak4 debris gone 1','wak4 invariant 1 1 1','wak4 bad 111','wak4 ok']);
   lg=await runRetry('Wak5',fx('wak5-main.jb'),{'wak5-bad.jb':fx('wak5-bad.jb')},10000,['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 deform 1 rigid 1','wak5 deform off 1 sb 1','wak5 bad 1','wak5 ok']);
   want(lg,'wakppuBall plasticity',['wak5 old back 1 clay dent 1 goo flat 1','wak5 rock 1 sb 1 pieces 1','wak5 deform 1 rigid 1','wak5 deform off 1 sb 1','wak5 bad 1','wak5 ok']);
-  // Fluwery (0.9.4 · 액체) — CI 의 FluGame · FluNoLib 와 같은 줄
+  // Fluwery (액체) — CI 의 FluGame · FluNoLib 와 같은 줄
   lg=await runWait('Flu',fx('flu-main.jb'),{'flu-bad.jb':fx('flu-bad.jb'),'flu-bad2.jb':fx('flu-bad2.jb')},15000);
-  want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.03 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
+  want(lg,'Fluwery',['flu count 1280','flu float 1 sink 1','flu pour 1 stop 1 none 0','flu bad 11','flu ok']);ok(lg.some(x=>x.includes('입자 간격은 0.01 ~ 1')),'Lite Fluwery: spacing 2');ok(lg.some(x=>x.includes("액체 'nope'")),'Lite Fluwery: pour on a missing liquid');
   lg=await runMain('FluNoLib',fx('flu-nolib-main.jb'),{});ok(lg.some(x=>x.includes('Fluwery 는 jook (obJector 하위)')),'Lite Fluwery: without obJector');
   // SteamFunk (0.9.4 Lite · 기체 · 격자) — CI 의 SfkGame · Sfk3Game · SfkNoLib 와 같은 줄
   lg=await runWait('Sfk',fx('sfk-main.jb'),{'sfk-bad.jb':fx('sfk-bad.jb'),'sfk-bad2.jb':fx('sfk-bad2.jb')},12000);
@@ -150,7 +153,7 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
     lg=await r0;for(let t=0;t<3000&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
     want(lg,'wheel · touch',['wheel=2.5','touch n=2 a=-50,0 b=50,20','touch move a=-100 gap=151','touch up n=1 first=50,20 second=0','touch end n=0']);
   }
-  // (0.10.0a) PageJaw — 진짜 HTML 요소 (제목 · 글 · 단추 · 게임 칸) · 단추 누르기 · 게임 칸 안 좌표
+  // PageJaw — 진짜 HTML 요소 (제목 · 글 · 단추 · 게임 칸) · 단추 누르기 · 게임 칸 안 좌표
   {
     const src='Use jawbreaker call jaw;\nUse PageJaw call pj;\nUse DisPlayer call dis;\nrun{\n    dis.setupObject();\n    dis.setDisplayColor("#203040");\n    dis.setObject([0, 0], "box", [100, 60], "#ffd166");\n    pj.setPageTitle("PJ 시험");\n    pj.addTitle("t", "제목");\n    pj.addText("n", "0");\n    pj.addButton("b", "누르기");\n    pj.addCanvas("g", [400, 200]);\n    pj.addSpace(1200);\n    pj.addText("end", "끝");\n    var int call n = 0;\n    loop [n < 2]{\n        if [pj.isClicked("b")]{\n            n = n + 1;\n            pj.setText("n", "눌림 %n%");\n        }\n        jaw.wait(20);\n    }\n    print("pj clicks " + n + " size " + dis.displayX + "x" + dis.displayY);\n    print("pj view " + pj.viewingX + " " + pj.viewingY);\n    pj.scrollTo("end");\n    jaw.wait(800);\n    print("pj scrolled " + (pj.viewingY > 0.5) + " pcd " + (pj.pcdY > 300) + " " + pj.pcdX);\n    pj.removeItem("t");\n    print("pj end");\n}\n';
     const r0=runMain('PJ',src,{});await pg.waitForSelector('.pj-btn',{timeout:5000}).catch(()=>{});
@@ -170,15 +173,16 @@ const acr=await pg.evaluate(()=>{files['main.jb']='Use jawbreaker call jaw;\nrun
 console.log('  ac:',acr);
 ok(/jaw\.w=wait/.test(acr)&&/pr=print/.test(acr)&&/jaw\.copy=\S*copyText/.test(acr),'autocomplete inside run{ }');
 ok(/cm=1\/1/.test(acr),'multi-line /* */ comment colored across lines');
-// (0.10.0) JB 실시간 검사 · 오류가 있으면 저장 안 함 · jaw.Lang
+// JB 실시간 검사 · 오류가 있으면 저장 안 함 · jaw.Lang
 {
   await pg.evaluate(()=>{if(!files['project.jbs'])files['project.jbs']='jbs 1\nname = L\nmain = main.jb\n';files['main.jb']='Use jawbreaker call jaw;\nrun {\n}\n';projectOpen=true;openFile('main.jb');
     ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang)\n}\n';onInput();});
   await pg.waitForTimeout(900);
-  const r=await pg.evaluate(async()=>{const el=errLine,sv=await flushSave();const bl=LINT_BLOCKED;
-    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll()};});
+  const r=await pg.evaluate(async()=>{const el0=errLine,sv=await flushSave();const bl=LINT_BLOCKED,el=errLine;
+    ta.value='Use jawbreaker call jaw;\nrun {\n  jaw.log(jaw.Lang);\n}\n';onInput();lintNow();return {el0,el,sv,bl,el2:errLine,lang:jawLang(),bad2:!!jbLintAll(),dg:[12345,0,-987.6,9,10].map(MATH.digits.f).join(',')};});
   console.log('  lint:',JSON.stringify(r));
-  ok(r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'live JB syntax check (red line · save blocked)');
+  ok(r.el0===0&&r.el===3&&r.sv===false&&r.bl&&r.el2===0&&!r.bad2,'JB syntax check on save only (no red line while typing · red line + save blocked on save)');
+  ok(r.dg==='5,1,3,1,2','digits(x)');
   ok(/^(ko|en|ja|zh-CN|zh-TW|[a-z]{2,3})$/.test(r.lang),'jaw.Lang');
 }
 console.log(errs.length?errs.join('\n'):'no page errors');

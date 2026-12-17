@@ -47,6 +47,9 @@
 //                                · touch counts only while pressing · 0 off screen · ignores opacity and layers
 //                                · pressing the object: [can.obj.id.isMouseTouched && can.ScreenClicked]
 //                                · in a bound file, can.obj.isMouseTouched = the object itself
+//   can.setText([x, y], "text", "id", size, outline, color);   2D screen text — same as dis.setText in a 2D scene and oje.setText([x, y]) in a 3D scene
+//   can.TouchedObj               id of the object under the mouse (touch) now (string · "" if none) — UI first · then 3D models (the model id, not the face) · then 2D objects
+//                                · Canvas (buttons · setUi · scenes · isMouseTouched) works in 3D scenes too
 //
 // ── Scenes ─────────────────────────────
 //   can.setUpScene();            enable scenes (before any scene command!) — the current screen is the first scene (no name)

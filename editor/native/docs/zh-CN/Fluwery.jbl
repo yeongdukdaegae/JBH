@@ -15,7 +15,7 @@
 //   fl.pour("id", [x, y, z], [vx, vy, vz], 每秒);
 //                                    水龙头 — 在该位置以该速度每秒倒入若干粒子 (液体 id 必须存在)
 //   fl.stopPour("id");               停止倒入
-//   fl.setSpacing(间距);             之后 setLiquid 的粒子间距 (0.03 ~ 1 · 默认 0.12) — 越小越细但越慢
+//   fl.setSpacing(间距);             之后 setLiquid 的粒子间距 (0.01 ~ 1 · 默认 0.12) — 越小越细但越慢
 //   fl.count("id")                   值 · 粒子数 (int · 不存在为 0)
 //   oje.removeObj("id");             删除液体
 //

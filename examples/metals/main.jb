@@ -1,0 +1,146 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+Use Canvas call can;
+Use pinchzoom call pch;   // lib/pinchzoom.jbl — 두 손가락 · 휠 확대
+// 여러 색의 금속 — 금 · 은 · 구리 · 황동 · 크롬 · 로즈골드 · 티타늄 · 코발트
+// 공은 각 금속 · 아래 판은 같은 금속 거울 · 가운데 유령 공 = opx.setObjBlend (색을 더해 섞음 · 뒤가 비침)
+// 몇 초마다 공 위에서 불꽃 (opx.setSpark) 이 튀며 둘레 금속을 비춤 · 하나는 방향 [0, -1, 0] · 원뿔 70° (아래로 내리쬐는 빛)
+// 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · 방향키 = 렌즈 옮기기 (Shift + ↑ ↓ = 앞뒤) · R = 처음대로
+
+func float px(int i){ returnVal(-1.05 + (i % 4) * 0.7); }
+func float pz(int i){ returnVal(-0.35 + (i / 4) * 0.7); }
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#101216");
+    jaw.setFps(240);   // 초당 240 프레임까지 (모니터 주사율이 위 한도 · 기본 60)
+    oje.setLight([-0.4, 1, 0.5], 0.4);
+    oje.setAmbient(0.28);
+    opx.setPixeLight(true);
+
+    // 바닥 · 뒷벽
+    oje.setCube([0, -0.05, 0], [4, 0.1, 2.6], "floor", "#2a2b30");
+    oje.setCube([0, 1.2, -1.3], [4, 2.5, 0.05], "wall", "#1f2026");
+
+    var list call names = ["gold", "silver", "copper", "brass", "chrome", "rosegold", "titanium", "cobalt"];
+    var list call cols = ["#ffc44a", "#e8eaef", "#e0814f", "#d8b25a", "#f2f5fa", "#f0a890", "#8da6c8", "#5c7cd6"];
+    var list call refl = [0.85, 0.9, 0.8, 0.75, 0.97, 0.82, 0.7, 0.78];
+    var int call i = 0;
+    loop [for (8)]{
+        var string call n = names[i + 1];
+        oje.setSphere([px(i), 0.11, pz(i)], [0.2, 0.2, 0.2], n, cols[i + 1]);   // 판 (윗면 0.01) 위에 닿게 — 예전 0.2 는 공이 0.1 떠서 거울 속 모습이 떨어져 보였음
+        opx.setObjMetal(n, refl[i + 1], cols[i + 1]);
+        oje.setCube([px(i), 0.005, pz(i)], [0.6, 0.01, 0.6], n + "_pad", cols[i + 1]);
+        opx.setObjMetal(n + "_pad", 0.6, cols[i + 1]);
+        i = i + 1;
+    }
+
+    // 가운데 위의 유령 공 (가산 블렌딩) — 금속에 비침
+    oje.setSphere([0, 0.75, 0], [0.18, 0.18, 0.18], "ghost", "#1c5ca8");
+    opx.setObjBlend("ghost", true);
+
+    // 빛나는 구슬 (opx.setObjGlow) — 주황 = 세기 0.5 로 둘레 금속을 비춤 · 초록 = 세기 0 (형광 · 겉면만 빛나고 둘레는 비추지 않음)
+    oje.setSphere([-1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "lampOrb", "#ff8a30");
+    opx.setObjGlow("lampOrb", 0.5, true);
+    oje.setSphere([1.55, 0.12, 0.4], [0.12, 0.12, 0.12], "neonOrb", "#5dff7a");
+    opx.setObjGlow("neonOrb", 0, true);
+
+    // 유리 볼록렌즈 (oje.setLathe 로 옆모양을 돌려 만든 3D 렌즈 + opx.setRealTransp · 테두리는 두께 있는 유리 띠) — 카메라 쪽을 보고 서 있음 · 뒤의 금속판이 굴절되어 비침 · 방향키로 옮김
+    oje.setLathe([-0.35, 0.45, 0.9], [0.55, 0.55, 0.55], "lens", [[0, -0.06], [0.05, -0.05962], [0.1, -0.05849], [0.15, -0.0566], [0.2, -0.05395], [0.25, -0.05054], [0.3, -0.04637], [0.35, -0.04143], [0.4, -0.03573], [0.45, -0.02925], [0.5, -0.022], [0.5, 0.022], [0.45, 0.02925], [0.4, 0.03573], [0.35, 0.04143], [0.3, 0.04637], [0.25, 0.05054], [0.2, 0.05395], [0.15, 0.0566], [0.1, 0.05849], [0.05, 0.05962], [0, 0.06]], 64, "#e6f4ff");
+    oje.setRotation("lens", [90, 0, 0]);   // 렌즈 축 (y) 을 카메라 쪽 (z) 으로
+    oje.setSmooth("lens", 0);
+    oje.setObjAlpha("lens", 70);
+    opx.setRealTransp("lens", true);
+    opx.setObjRefract("lens", 1.5);   // 유리 굴절률 (물 1.33 · 다이아몬드 2.42)
+    // 선명한 렌즈: 같은 유리 · 알파 (불투명도) 를 낮추면 흐림 · 뿌연 정도가 줄어 맑게 보임
+    oje.setLathe([0.45, 0.42, 0.85], [0.45, 0.45, 0.45], "lens2", [[0, -0.06], [0.05, -0.05962], [0.1, -0.05849], [0.15, -0.0566], [0.2, -0.05395], [0.25, -0.05054], [0.3, -0.04637], [0.35, -0.04143], [0.4, -0.03573], [0.45, -0.02925], [0.5, -0.022], [0.5, 0.022], [0.45, 0.02925], [0.4, 0.03573], [0.35, 0.04143], [0.3, 0.04637], [0.25, 0.05054], [0.2, 0.05395], [0.15, 0.0566], [0.1, 0.05849], [0.05, 0.05962], [0, 0.06]], 64, "#e6f4ff");
+    oje.setRotation("lens2", [90, 0, 0]);
+    oje.setSmooth("lens2", 0);
+    oje.setObjAlpha("lens2", 12);
+    opx.setRealTransp("lens2", true);
+    opx.setObjRefract("lens2", 1.5);
+    var float call lx = -0.35;
+    var float call ly = 0.45;
+    var float call lz = 0.9;
+
+    // 조명: 위 왼쪽 등 (반짝임)
+    oje.setShape([-0.8, 1.6, 0.9], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
+    oje.setLight("lamp", 1, "#fff1d6");
+    opx.setLight([-0.8, 1.6, 0.9], 0.45, "#fff1d6");
+
+    oje.setText([0, 0], "끌기 = 돌려 보기 · 두 손가락 / 휠 / Z · X = 확대 · Space = 불꽃 · 방향키 = 렌즈 (Shift + ↑↓ 앞뒤) · L = 사실적 빛 · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setText([0, 0], "FPS", "fps", 16, false, "#9fe0a0");   // 프레임 수 (1 초 평균)
+    oje.setTextNudge("fps", "top right");
+    oje.setObjPos("fps", [oje.displayX / 2 - 20, oje.displayY / 2 - 14]);
+    var int call frames = 0;
+    var float call fpsT = jaw.nowTime;
+    oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
+    // 카메라: 끌기 = 돌리기 · 두 손가락 오므림 · 벌림 / 휠 / Z · X = 확대 · 축소
+    pch.setRange(0.4, 4);
+    var float call cyaw = 0;
+    var float call cpit = 29.7;
+    var float call cdist = 2.42;
+    var float call mx = 0;
+    var float call my = 0;
+    var int call held = 0;
+
+    var list call sparkCols = ["#ffb040", "#ff6a2a", "#fff2c0", "#60c8ff"];
+    var int call cool = 0;
+    var int call k = 0;
+    var float call last = jaw.nowTime;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        var float call t = jaw.nowTime;
+        frames = frames + 1;
+        if [t - fpsT >= 1.0]{ obj.fps.Text = "FPS " + round(frames / (t - fpsT)); frames = 0; fpsT = t; }   // 1 초 평균 (0.5 초는 165 Hz 에서 161 ~ 167 로 흔들림)
+        // 유령 공은 천천히 떠다님
+        oje.setModelPos("ghost", [0.9 * sin(t * 0.6), 0.75 + 0.12 * sin(t * 1.7), 0.35 * cos(t * 0.6)]);
+        var bit call fire = t - last > 2.2;
+        if [cool == 0 && jaw.isKeyInput("space")]{ fire = true; cool = 10; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ cyaw = 0; cpit = 29.7; pch.setScale(1); lx = -0.35; ly = 0.45; lz = 0.9; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("l")]{ opx.setShader(!opx.isShader); cool = 15; }   // L = 사실적 빛 켜기 · 끄기
+        pch.update();
+        if [jaw.isKeyInput("z")]{ pch.setScale(pch.scale * 1.02); }
+        if [jaw.isKeyInput("x")]{ pch.setScale(pch.scale / 1.02); }
+        if [pch.pinching == 1]{ held = 0; }
+        if [can.ScreenClicked && pch.pinching == 0]{
+            if [held == 1]{
+                cyaw = cyaw - (can.MouseX - mx) * 0.4;
+                cpit = cpit - (can.MouseY - my) * 0.4;
+            }
+            held = 1;
+            mx = can.MouseX;
+            my = can.MouseY;
+        } else { held = 0; }
+        if [cpit > 85]{ cpit = 85; }
+        if [cpit < 3]{ cpit = 3; }
+        var float call cd = cdist / pch.scale;
+        oje.setCamera([cd * cos(cpit) * sin(cyaw), 0.15 + cd * sin(cpit), cd * cos(cpit) * cos(cyaw)], [0, 0.15, 0]);
+        // 렌즈 옮기기: ← → = 좌우 · ↑ ↓ = 위아래 · Shift + ↑ ↓ = 앞뒤
+        if [jaw.isKeyInput("left")]{ lx = lx - 0.01; }
+        if [jaw.isKeyInput("right")]{ lx = lx + 0.01; }
+        if [jaw.isKeyInput("shift")]{
+            if [jaw.isKeyInput("up")]{ lz = lz - 0.01; }
+            if [jaw.isKeyInput("down")]{ lz = lz + 0.01; }
+        } else {
+            if [jaw.isKeyInput("up")]{ ly = ly + 0.01; }
+            if [jaw.isKeyInput("down")]{ ly = max(0.12, ly - 0.01); }
+        }
+        oje.setModelPos("lens", [lx, ly, lz]);
+        if [fire]{
+            last = t;
+            var int call j = k % 8;
+            opx.setSpark([px(j), 0.5, pz(j)], sparkCols[k % 4 + 1], 0.2, 1.6, 60, 900);
+            opx.setSpark([px(j) + 0.08, 0.6, pz(j) - 0.05], sparkCols[(k + 2) % 4 + 1], 0.08, 1.2, 30, 500);
+            opx.setSpark([px(j), 0.45, pz(j)], [0, -1, 0], 70, "#ffd080", 0.15, 3, 40, 700);   // 방향 있는 불꽃: 아래 (공 · 판) 쪽으로 70° 원뿔
+            k = k + 1;
+        }
+        oje.waitF(1);
+    }
+}

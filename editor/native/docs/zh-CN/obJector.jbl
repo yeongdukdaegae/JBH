@@ -2,6 +2,7 @@
 //   Use obJector call oje;
 //   · 同一场景中不能与 DisPlayer 同时使用 (Brothers Burst — 每个场景只能是 2D 或 3D · 不同场景可以在同一项目中分别使用 · 见 Canvas 场景) · 3D 场景中也不能用 colliders · SeongBin
 //   · 2D 只能作为 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 创建的 2D 对象固定在屏幕上 (画在 3D 之上)
+//   · (0.10.2) 3D 之上的 2D 层: 在 3D 场景中用 dis. 创建的 2D 对象组成画在 3D 之上的 2D 层 — 与 2D 场景完全相同 (2D 坐标 · 图层 · colliders 碰撞 · SeongBin 相机 · Canvas 触摸) · 用 oje. 创建的 2D 仍是 UI · 先用 oje.setDisplay(); 把场景设为 3D 再 dis.setupObject(); (2D 场景中的 oje. 命令仍然 Brothers Burst)
 //   · 与 DisPlayer 同名的命令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
 //   · 下级库: Canvas (点击 3D · 按钮) · Magellan (面纹理 · 给 3D 模型起名) · YunMint (3D 相机 · 代替 SeongBin) · soundMaster (3D 位置声音)
 //   · EXE · HTML · APK · 网页版 (Lite) 均可
@@ -42,6 +43,17 @@
 //                                · 面 = "id_1" … (cylinder 1 侧面 · 2 顶 · 3 底 · wedge 1 斜面 … · roundbox 与盒子一样 6 个面)
 //   oje.setLathe([x, y, z], [尺寸], "id", [[半径, 高度], …], 周边分段 (3 ~ 128), 颜色);
 //                                把侧面轮廓线绕 y 轴旋转生成 (花瓶 · 瓶子 · 棋子) · 半径为 0 的点 = 封闭端
+//   oje.setExtrude([x, y, z], [尺寸], "id", [[x, y], …], [[[x, y], …], …], 厚度, 颜色);
+//                                把 2D 轮廓 (第 2 个值) 按厚度前后挤出 · 第 3 个值 = 孔 (没有就写 []) · 面 = "id_1" 正面 · "id_2" 背面 · "id_3" 侧面
+//   oje.setText([x, y, z], "文字", "id", 大小, 厚度, 颜色);
+//                                3D 文字 — 把字体轮廓按厚度挤出 (孔 · 韩文照样) · 大小 = 文字高度 (单位) · 面 = "id_1" 正面 · "id_2" 背面 · "id_3" 侧面
+//                                · 写成 [x, y] 时仍是屏幕 2D 文字 (与 can.setText 相同)
+//   oje.setParentOf("父") as ("子");   oje.setChildOf("子") as ("父");
+//                                3D 父 · 子 — 用代码移动或旋转父对象时 (setModelPos · moveModel · setRotation · rotateObj · 缓动) 子对象一起 (位置 · 旋转 · 大小各自独立)
+//   oje.setLink("a", "b");      把两个绑在一起 — 移动或旋转任意一个都会一起 · oje.escParent · splitParent 与 2D 相同
+//                                · 由物理 (jook) 移动的对象不会跟随
+//   oje.setVector("vid", "a", "b");   连接两个对象的线 (对象移动时跟随 · 用同一个 vid 再写则替换)
+//   oje.setLine("vid", 粗细, 颜色);   画出那条线 (粗细 = 单位 · 0 = 不画)
 //   oje.setBlob([x, y, z], [尺寸], "id", [[x, y, z, 半径], …], 精细度 (6 ~ 96), 颜色);
 //                                元球 — 球彼此融合的形状 (Σ r² / 距离² = 1 处为表面) · 半径为负时挖去该处
 //                                · 球坐标以位置为基准 · 越精细越平滑 · 越慢 (动画 24 ~ 44 · 静止 64 ~ 96)
@@ -79,6 +91,14 @@
 // ── 相机 · 光 ──────────────────────────
 //   oje.orbitCamera(方位角, 高度角, 距离);      围绕注视点 (默认 [0, 0, 0]) 的相机 — 方位角 = 从上方看的转角 · 高度角 = 俯视角 (-89 ~ 89)
 //   oje.orbitDrag(1);                           在屏幕上按住拖动即可旋转相机 (Blender 式转台 · 物体跟随鼠标) · 0 = 关闭
+//   oje.orbitDrag(2);                           拖动 + 鼠标滚轮 · 双指捏合改变距离 (靠近 · 远离)
+//   oje.orbitTarget([x, y, z]);                 保持角度 · 距离不变，只移动注视点 · … for 500; = 在 500 ms 内平滑移动 (越到最后越慢)
+//   oje.orbitLimit(最小距离, 最大距离, 最小仰角, 最大仰角);   拖动 · 滚轮可到达的范围 (最大距离 0 = 不限 · 仰角 -89 ~ 89)
+//   oje.CamYaw · oje.CamPitch · oje.CamDist     当前方位角 (度) · 仰角 (度) · 距离 — 包括拖动旋转的结果 (float · 只读)
+//   oje.CamX · CamY · CamZ                      相机 (眼睛) 位置 · oje.CamAtX · CamAtY · CamAtZ = 注视点
+//   oje.CamZoom                                 主相机的倍率 (yun.cam.名称.setZoom · 没用过则为 1)
+//                                · 不在环绕模式时 (setCamera · lookAt · YunMint follow 之后) 也按当前眼睛 · 注视点计算 · 画面没打开则为 0
+//                                · 例: var float call y = oje.CamYaw; … 之后用 oje.orbitCamera(y, p, d); 恢复
 //   oje.setCamera([眼 x, y, z], [注视点 x, y, z]);   直接设定相机位置与注视点
 //   oje.setFov(度);                             垂直视场角 (默认 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光照来的方向 (默认 [-0.4, 1, 0.6] = 左上前方)
@@ -90,6 +110,7 @@
 //   oje.setRenderDistance(100);                 绘制距离 (单位 · 初始 100 · 0 = 无限) — 大地图 · 无限地图中省去远处的东西以加快速度
 //   oje.setExRender(12);                       模糊绘制 (3D) — 超过 12 单位的东西逐渐融入雾 (背景色)，纹理变模糊 · 超过 24 (2倍) 不绘制 · 0 = 关闭 (默认)
 //   oje.setAntiAliasing(true);                 抗锯齿 (3D) — 让边缘的锯齿变平滑 (EXE = 以2倍绘制后缩小 · HTML · APK 始终开启) · false = 关闭 (默认)
+//   oje.setParticle([x, y, z], "纹理 id", [大小 x, 大小 y, 大小 z], 重力 bit, 碰撞体 bit, 数量, 力, "#颜色");   3D 粒子 — 始终朝向画面的小片 (火花 · 灰尘 · 蒸汽 · 不与地面碰撞)
 //   YunMint: yun.cam.名称.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (见 YunMint 说明书) — SeongBin 不能在 3D 场景中使用
 //
 // ── 点击 ───────────────────────────────

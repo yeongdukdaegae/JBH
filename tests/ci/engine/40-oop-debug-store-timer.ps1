@@ -11,11 +11,21 @@ Copy-Item tests\fixtures\oop-main.jb OopGame\main.jb -Force; foreach ($n in @('o
 $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $oo = cmd /c "dist\bin\jdh.exe run OopGame < NUL 2>&1"; $oo
 foreach ($e in @('oop twice=8', 'oop hero hp=103 get=103 x=1', 'oop slime hp=15 boss hp=490', 'oop boss cry=... slime cry=puyo', 'oop clone hp=20 x=100 ticks=1', 'oop after tag: slime=14 slime2=19 boss=488')) { if ($oo -notcontains $e) { Write-Host "✖ 없음 (객체지향): $e"; $bad++ } }
-# (0.10.1) run call 이름 · jaw.breakRun · freezeRun · reviveRun · runState · runId — 일반 코드의 run "ai" 와 오브젝트 t 의 run "ai.t" 를 따로 · 자동 id 는 Lite 와 같은 값
+# run call 이름 · jaw.breakRun · freezeRun · reviveRun · runState · runId — 일반 코드의 run "ai" 와 오브젝트 t 의 run "ai.t" 를 따로 · 자동 id 는 Lite 와 같은 값
 dist\bin\jdh.exe new project RunCtl; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\runctl-main.jb RunCtl\main.jb -Force; Copy-Item tests\fixtures\runctl-bot.jb RunCtl\runctl-bot.jb -Force
 $rc = cmd /c "dist\bin\jdh.exe run RunCtl < NUL 2>&1"; $rc
 foreach ($e in @('rc a 0 0 2', 'rc b 0 1', 'rc c 1 0', 'rc d 2 2', 'rc id 16dd-0435-3d5c-6fcf')) { if ($rc -notcontains $e) { Write-Host "✖ 없음 (run 제어): $e"; $bad++ } }
+# 클로저 — 값 복사 · ref(이름) · 중첩 · 카운터 (웹 시험과 같은 줄)
+dist\bin\jdh.exe new project CloGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\closure-main.jb CloGame\main.jb -Force
+$cl = cmd /c "dist\bin\jdh.exe run CloGame < NUL 2>&1"; $cl
+foreach ($e in @('v1 11', 'v2 hi kim', 'r1 3 count=3', 'r2 11', 'n1 10', 'm1 3 1', 'l1 600')) { if ($cl -notcontains $e) { Write-Host "✖ 없음 (클로저): $e"; $bad++ } }
+# var private — run 안에서만 · obj.id 로 못 읽음 · 일반 변수는 그대로
+dist\bin\jdh.exe new project PrivGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\privvar-main.jb PrivGame\main.jb -Force; Copy-Item tests\fixtures\privvar-bot.jb PrivGame\privvar-bot.jb -Force
+$pv = cmd /c "dist\bin\jdh.exe run PrivGame < NUL 2>&1"; $pv
+foreach ($e in @('pv secret 43', 'pv hp 7 me main')) { if ($pv -notcontains $e) { Write-Host "✖ 없음 (private): $e"; $bad++ } }
 # 디버거 (jdh run --debug): 표준 입력으로 중단점 · 명령 → 멈춘 자리 · 변수 (웹 판 디버거와 같은 차례 — 중단점 → 다음 줄 → 들어가기 → 나가기 → 계속)
 dist\bin\jdh.exe new project DbgGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\dbg-main.jb DbgGame\main.jb -Force; Copy-Item tests\fixtures\dbg-lib.jbl DbgGame\lib\dg.jbl -Force
@@ -30,7 +40,7 @@ foreach ($e in @('lee=[["lv", 3], ["name", "Lee"]] lv=3 kim=8 none=[]', 'keys=["
 Set-Content StoreGame\main.jb "Use jawbreaker call jaw;`r`nUse Store call db;`r`nrun{`r`n    var int call k = 0;`r`n    db.get(`"users`", `"kim`") as (`"k`");`r`n    print(`"again kim=`" + k + `" n=`" + db.length(`"log`"));`r`n}`r`n" -Encoding utf8
 $s2 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s2
 if ($s2 -notcontains 'again kim=8 n=2') { Write-Host '✖ 다음 실행이 저장한 것을 읽지 못했습니다'; $bad++ }
-# (0.10.1) 쓰기는 data/<모음>.log 에 한 줄씩 · 합칠 때 바꿔 넣는 도중에 꺼져 .tmp 만 남은 경우 → .tmp 로 살림 · 끝이 잘린 마지막 줄은 버림
+# 쓰기는 data/<모음>.log 에 한 줄씩 · 합칠 때 바꿔 넣는 도중에 꺼져 .tmp 만 남은 경우 → .tmp 로 살림 · 끝이 잘린 마지막 줄은 버림
 $sd = Get-ChildItem -Recurse -Filter users.log -Path build, StoreGame -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $sd) { Write-Host '✖ users.log 를 찾지 못했습니다'; $bad++ } else {
     $dd = $sd.DirectoryName
@@ -44,7 +54,7 @@ if (-not $sd) { Write-Host '✖ users.log 를 찾지 못했습니다'; $bad++ } 
     $s4 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s4
     if (-not ($s4 | Where-Object { "$_" -match 'data/log\.log 2줄' })) { Write-Host '✖ 가운데가 깨진 .log 를 오류로 알리지 않았습니다'; $bad++ }
 }
-# (0.10.1) 일부만 · 한 칸만 · 큰 모음 (1500 개 → .log 가 커져 .json 으로 합침) — 웹 시험과 같은 줄 · 다음 실행이 .json + .log 에서 읽음
+# 일부만 · 한 칸만 · 큰 모음 (1500 개 → .log 가 커져 .json 으로 합침) — 웹 시험과 같은 줄 · 다음 실행이 .json + .log 에서 읽음
 Copy-Item tests\fixtures\store2-main.jb StoreGame\main.jb -Force
 $s5 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s5
 foreach ($e in @('ir=[20, 30]', 'neg=[30, 40]', 'kr=["k6", "k7", "k9"]', 'at=40', 'at9=0', 'u1=[["title", "hi"], ["views", 2], ["likes", 5]]', 'u2=[["views", 7]]', 'big=1499')) { if ($s5 -notcontains $e) { Write-Host "✖ 없음: $e"; $bad++ } }

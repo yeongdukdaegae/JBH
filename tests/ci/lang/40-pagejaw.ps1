@@ -1,4 +1,4 @@
-# PageJaw (0.10.0a · 스크롤 페이지): EXE 로 만들어 돌림 — 보는 자리 · 페이지 좌표 · scrollTo · removeItem · setText · 페이지 좌표 파일 (JDH_RUN_PCD) · 화면을 로그에 (SHOTL) · 잘못 쓴 줄 · HTML 만들기
+# PageJaw (스크롤 페이지): EXE 로 만들어 돌림 — 보는 자리 · 페이지 좌표 · scrollTo · removeItem · setText · 페이지 좌표 파일 (JDH_RUN_PCD) · 화면을 로그에 (SHOTL) · 잘못 쓴 줄 · HTML 만들기
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project PjGame > $null; Copy-Item tests\fixtures\pj-main.jb PjGame\main.jb -Force

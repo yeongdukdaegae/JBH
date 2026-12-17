@@ -61,10 +61,10 @@ typedef struct {
     int rtt;   /* 마지막 핑의 걸린 시간 (ms · -1 = 아직 모름) — 서버 = WebSocket ping → pong (jdh_ws_ping) · 클라이언트 = 규약 {"t":"pong"} (wsPush) · jdh_ws_rtt (zer.ping) */
     char *proto;   /* 클라이언트 WebSocket 의 하위 프로토콜 (Sec-WebSocket-Protocol · Locmitt 의 MQTT 중계 = "mqtt") — jdh_ws_open_proto */
     int limBytes, limRate;   /* K_SRV: jdh_srv_limit — 본문 · 메시지 최대 바이트 (0 = 16MB) · 초당 횟수 (0 = 제한 없음) */
-    char *tlsA, *tlsB; int tlsPem, tlsReloads; long long tlsMa, tlsMb, tlsChk;   /* K_SRV (0.10.1): 디스크에서 읽은 인증서 — A = .pfx 또는 PEM 인증서 · B = 비밀번호 또는 PEM 개인 키 · 바뀐 시각 (다시 읽기) */
-    long long tReady;   /* K_REQ (0.10.1): 받은 시각 (ms) — 답할 때 걸린 시간 */
-    int *lat, latAt, nlat, slowMs; char slowPath[160]; long long warnAt;   /* K_SRV (0.10.1): 최근 1024 요청의 걸린 시간 (ms · 고리) · 가장 느린 것 · 마지막 경고 시각 */
-    struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV (0.10.1): zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
+    char *tlsA, *tlsB; int tlsPem, tlsReloads; long long tlsMa, tlsMb, tlsChk;   /* K_SRV: 디스크에서 읽은 인증서 — A = .pfx 또는 PEM 인증서 · B = 비밀번호 또는 PEM 개인 키 · 바뀐 시각 (다시 읽기) */
+    long long tReady;   /* K_REQ: 받은 시각 (ms) — 답할 때 걸린 시간 */
+    int *lat, latAt, nlat, slowMs; char slowPath[160]; long long warnAt;   /* K_SRV: 최근 1024 요청의 걸린 시간 (ms · 고리) · 가장 느린 것 · 마지막 경고 시각 */
+    struct SvMount *mounts; char *cors; int corsSet; long long nstatic;   /* K_SRV: zer.serve 의 정적 파일 · zer.cors 정책 (corsSet 0 = 기본 "*") · 보낸 정적 파일 수 */
 #ifdef _WIN32
     HINTERNET h, hc;
 #else
@@ -385,7 +385,7 @@ static void credKeyDelete(PCCERT_CONTEXT c) {
     }
     free(ki);
 }
-/* (0.10.1) 인증서를 읽지 못한 까닭 (마지막 것 · 오류 메시지에 붙임) */
+/* 인증서를 읽지 못한 까닭 (마지막 것 · 오류 메시지에 붙임) */
 static char TLS_WHY[200];
 static void tlsWhy(const char *step, long code) { snprintf(TLS_WHY, sizeof TLS_WHY, code ? "%s (0x%08lx)" : "%s", step, (unsigned long)code); }
 const char *jdh_tls_why(void) { return TLS_WHY[0] ? TLS_WHY : NULL; }
@@ -416,7 +416,7 @@ static TCred *credFromStore(HCERTSTORE st) {
     }
     return r;
 }
-/* (0.10.1) PEM 의 "-----BEGIN <tag>-----" 덩어리를 차례로 (DER · 없으면 NULL) — *at 부터 찾고 다음 자리로 옮김 */
+/* PEM 의 "-----BEGIN <tag>-----" 덩어리를 차례로 (DER · 없으면 NULL) — *at 부터 찾고 다음 자리로 옮김 */
 static unsigned char *pemNext(const char *t, size_t n, size_t *at, const char *tag, DWORD *outn) {
     char beg[64]; int bl = snprintf(beg, sizeof beg, "-----BEGIN %s-----", tag);
     for (size_t i = *at; i + (size_t)bl <= n; i++) {
@@ -460,7 +460,7 @@ static int keyMatches(NCRYPT_KEY_HANDLE hk, PCCERT_CONTEXT leaf) {
     } else ok = 1;
     free(x); return ok;
 }
-/* (0.10.1) PEM 인증서 (fullchain) + 개인 키 → SChannel — 키는 CNG 저장소에 이름을 붙여 넣음 (SChannel 이 쓰려면 저장해야 함 · 서버를 닫을 때 지움) */
+/* PEM 인증서 (fullchain) + 개인 키 → SChannel — 키는 CNG 저장소에 이름을 붙여 넣음 (SChannel 이 쓰려면 저장해야 함 · 서버를 닫을 때 지움) */
 static TCred *credPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
     if (cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
     HCERTSTORE st = CertOpenStore(CERT_STORE_PROV_MEMORY, 0, 0, CERT_STORE_CREATE_NEW_FLAG, NULL); if (!st) return NULL;
@@ -836,7 +836,7 @@ static long long hdrLength(const char *hd) {
     }
     return v;
 }
-/* ================= 정적 파일 · CORS (0.10.1 · zer.serve · zer.cors) =================
+/* ================= 정적 파일 · CORS (zer.serve · zer.cors) =================
  *   정적 파일: GET · HEAD 이고 zer.serve 의 경로 아래에 그 파일이 있으면 접속 스레드가 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · 라우트와 상관없음)
  *     없으면 지금처럼 JB 코드로 (zer.route · receive) · 폴더면 끝에 / 를 붙여 301 · 폴더/ = 폴더/index.html
  *     디스크 (프로젝트 폴더로 실행: 고치면 바로 반영) 또는 메모리 (EXE 에 든 파일 · 등록할 때 넘겨받은 주소를 끝까지 씀)
@@ -1045,7 +1045,7 @@ static void *connBody(Acc x) {
         ioClose(io);
         return NULL;
     }
-    /* ---- CORS · 정적 파일 (0.10.1) ---- 본문을 받기 전 · JB 코드 (차례) 를 거치지 않고 이 스레드가 바로 답함 */
+    /* ---- CORS · 정적 파일 ---- 본문을 받기 전 · JB 코드 (차례) 를 거치지 않고 이 스레드가 바로 답함 */
     char cx[1024]; SvMount *ms = NULL;
     pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); corsHdr(sv0, hd, !strcmp(method, "OPTIONS"), cx, sizeof cx); ms = sv0 ? sv0->mounts : NULL; } pthread_mutex_unlock(&MU);
     if (!strcmp(method, "OPTIONS")) { free(hd); free(buf); srvReply(io, 204, NULL, cx, NULL, 0); ioClose(io); return NULL; }   /* 브라우저의 미리 묻기 */
@@ -1183,7 +1183,7 @@ static TCred *credLoad(const char *a, const char *b, int *pem, char **da, char *
     return cr;
 }
 static int tlsRecheck(void) { const char *e = getenv("JB_TLS_RECHECK"); int v = e ? atoi(e) : 0; return v > 0 ? v : 3600; }   /* 인증서 파일을 다시 볼 간격 (초 · 시험용으로 바꿀 수 있음) */
-/* (0.10.1) 접속을 받을 때 · tlsRecheck 초마다 디스크의 인증서 파일이 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (Let's Encrypt 는 90일마다 바뀜 · 서버를 다시 켜지 않음)
+/* 접속을 받을 때 · tlsRecheck 초마다 디스크의 인증서 파일이 바뀌었는지 보고 바뀌었으면 새 접속부터 새 인증서 (Let's Encrypt 는 90일마다 바뀜 · 서버를 다시 켜지 않음)
  *   새 것을 못 읽으면 (쓰는 도중 · 짝이 안 맞음) 옛 것을 계속 쓰고 다음에 다시 봄 · 이미 열린 연결은 옛 인증서로 끝까지 */
 static void tlsMaybeReload(Conn *sv) {
     long long now = (long long)time(NULL);
@@ -1224,13 +1224,13 @@ int jdh_srv_limit(int sid, int max_bytes, int per_sec) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); if (c) { c->limBytes = max_bytes; c->limRate = per_sec; } pthread_mutex_unlock(&MU);
     return c != NULL;
 }
-/* (0.10.1) zer.cors: origins NULL = 기본 ("*") · "" = 끔 · "https://a.com https://b.com" = 그 주소만 */
+/* zer.cors: origins NULL = 기본 ("*") · "" = 끔 · "https://a.com https://b.com" = 그 주소만 */
 int jdh_srv_cors(int sid, const char *origins) {
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV);
     if (c) { free(c->cors); c->cors = origins ? sdup(origins) : NULL; c->corsSet = origins != NULL; }
     pthread_mutex_unlock(&MU); return c != NULL;
 }
-/* (0.10.1) zer.serve: pre = "/" · "/static" (끝에 / 없음) · disk = 절대 경로 (디스크) 또는 NULL (메모리: rels · bufs · lens 를 nf 개 — bufs 는 끝까지 살아 있어야 함)
+/* zer.serve: pre = "/" · "/static" (끝에 / 없음) · disk = 절대 경로 (디스크) 또는 NULL (메모리: rels · bufs · lens 를 nf 개 — bufs 는 끝까지 살아 있어야 함)
  *   같은 pre 를 다시 부르면 바꿈 (옛 것은 목록에서만 뺌) */
 static int svCmp(const void *a, const void *b) { return strcmp(((const SvF *)a)->rel, ((const SvF *)b)->rel); }
 int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens) {
@@ -1297,7 +1297,7 @@ int jdh_req_respond(int rid, int status, const char *headers, const void *body, 
         if (n) { c->rbody = malloc((size_t)n); memcpy(c->rbody, body, (size_t)n); }
         c->done = 1; r = 1; pthread_cond_broadcast(&CV);
         Conn *sv = c->tReady ? slotOf(c->srv, K_SRV) : NULL;
-        if (sv) {   /* (0.10.1) 받은 때부터 답할 때까지 (JB 코드의 차례를 기다린 시간 포함) */
+        if (sv) {   /* 받은 때부터 답할 때까지 (JB 코드의 차례를 기다린 시간 포함) */
             long long now = msNow(); int dt = (int)(now - c->tReady); if (dt < 0) dt = 0;
             if (!sv->lat) sv->lat = calloc(LAT_N, sizeof(int));
             sv->lat[sv->latAt] = dt; sv->latAt = (sv->latAt + 1) % LAT_N; if (sv->nlat < LAT_N) sv->nlat++;
@@ -1311,7 +1311,7 @@ int jdh_req_respond(int rid, int status, const char *headers, const void *body, 
     return r;
 }
 static int intCmp(const void *a, const void *b) { int x = *(const int *)a, y = *(const int *)b; return (x > y) - (x < y); }
-/* (0.10.1) 최근 요청 (1024 개까지) 의 평균 · 95번째 백분위 · 가장 느린 것 (ms) — 돌려주는 값 = 잰 요청 수 */
+/* 최근 요청 (1024 개까지) 의 평균 · 95번째 백분위 · 가장 느린 것 (ms) — 돌려주는 값 = 잰 요청 수 */
 int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn) {
     *avg = *p95 = *slow = 0; if (path && pn > 0) path[0] = 0;
     pthread_mutex_lock(&MU); Conn *c = slotOf(sid, K_SRV); int n = c ? c->nlat : 0; int *v = n ? malloc(sizeof(int) * (size_t)n) : NULL;

@@ -1,0 +1,41 @@
+Use jawbreaker call jaw;
+// (0.10.1) 클로저 — 값 복사 (만든 뒤 바깥을 바꿔도 그대로) · 끝난 함수의 매개변수 · ref(이름) 로 함께 씀 · 중첩 · 카운터 둘 · 반복문
+func func() string mk(string who){ returnVal(func() string { returnVal("hi " + who); }); }
+func func() int mkCounter(){
+    var int call n = 0;
+    returnVal(func() int ref(n) { n = n + 1; returnVal(n); });
+}
+run{
+    var int call base = 10;
+    var func(int) int call add = func(int x) int { returnVal(x + base); };
+    base = 99;
+    print("v1 " + add(1));
+    var func() string call g = mk("kim");
+    print("v2 " + g());
+    var int call count = 0;
+    var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+    next();
+    next();
+    print("r1 " + next() + " count=" + count);
+    count = 10;
+    print("r2 " + next());
+    var int call k = 5;
+    var func() int call outer = func() int { var func() int call inner = func() int { returnVal(k * 2); }; returnVal(inner()); };
+    print("n1 " + outer());
+    var func() int call c1 = mkCounter();
+    var func() int call c2 = mkCounter();
+    c1();
+    c1();
+    print("m1 " + c1() + " " + c2());
+    var int call i = 0;
+    var int call sum = 0;
+    loop{
+        i = i + 1;
+        var int call v = i * 100;
+        var func() int call h = func() int { returnVal(v); };
+        sum = sum + h();
+        if (i == 3) { break(); }
+    }
+    print("l1 " + sum);
+    jaw.terminate();
+}

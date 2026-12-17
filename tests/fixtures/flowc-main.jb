@@ -1,0 +1,10 @@
+Use jawbreaker call jaw;
+var data call house = jaw.share(64);
+run {
+    jaw.setVarHouse(house);
+    var house float call x = 0;
+    var house int call hp = 100;
+    jaw.setup("phys.c");
+    loop [hp > 60]{ jaw.wait(5); }
+    print("jb x " + x + " hp " + hp);
+}

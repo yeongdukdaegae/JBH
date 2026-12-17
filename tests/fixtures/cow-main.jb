@@ -1,0 +1,40 @@
+Use jawbreaker call jaw;
+Type P{ var int call x = 0; var list call tags = []; }
+func list addOne(list l){ l.add(99); returnVal(l); }
+run{
+    list a = [1, 2, 3];
+    list b = a;
+    b[1] = 10;
+    b.add(4);
+    print("cow a " + a + " b " + b);
+    compound c = [[1, "x"], [3, "y"]];
+    compound d = c;
+    d[1][2] = "z";
+    print("cow c " + c + " d " + d);
+    list e = addOne(a);
+    print("cow arg " + a + " " + e);
+    var P call p = P(1, ["x"]);
+    var P call q = p;
+    q.x = 5;
+    list qt = q.tags;
+    qt.add("y");
+    q.tags = qt;
+    print("cow rec " + p.x + " " + p.tags + " " + q.x + " " + q.tags);
+    list f = a;
+    a.remove(1);
+    a.insert(1, 8);
+    print("cow f " + f + " a " + a);
+    list g = a;
+    g.clear();
+    print("cow clear " + a + " " + g);
+    list big = [];
+    int i = 0;
+    loop [i < 2000]{ big.add(i); i = i + 1; }
+    list h = big;
+    int s = 0;
+    i = 1;
+    loop [i <= 2000]{ s = s + h[i]; i = i + 1; }
+    print("cow sum " + s);
+    print("cow ok");
+    jaw.terminate();
+}

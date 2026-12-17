@@ -21,7 +21,7 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
     return WideCharToMultiByte(CP_UTF8, 0, buf, -1, out, (int)outn, NULL, NULL) > 0;
 }
 /* Windows 표시 언어 → "ko" · "en" · "ja" · "zh-CN" · "zh-TW" (jdh.h 의 jdh_lang · JDH_LANG 이 없을 때) */
-/* (0.10.0) jaw.Lang: 시스템 표시 언어의 태그 그대로 (ko-KR · fr-FR …) */
+/* jaw.Lang: 시스템 표시 언어의 태그 그대로 (ko-KR · fr-FR …) */
 void jb_sys_lang(char *out, int n) {
     wchar_t w[86] = L""; out[0] = 0;
     if (LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), w, 85, 0) > 0) WideCharToMultiByte(CP_UTF8, 0, w, -1, out, n, NULL, NULL);
@@ -148,6 +148,25 @@ static int toolPick(char *const argv[], char *out, size_t outn) {   /* 고른 �
     while (k && (out[k - 1] == '\n' || out[k - 1] == '\r')) out[--k] = 0;
     return WIFEXITED(st) && WEXITSTATUS(st) == 0 && k > 0;
 }
+#ifdef __APPLE__
+/* 맥: AppleScript 의 choose file (프레임워크 링크 없이 osascript 로) · 기본 이름의 " 와 \ 는 지움 */
+int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
+    char nm[512]; size_t k = 0; for (const char *q = defName ? defName : ""; *q && k + 1 < sizeof nm; q++) if (*q != '"' && *q != '\\') nm[k++] = *q; nm[k] = 0;
+    char sc[800];
+    if (save) snprintf(sc, sizeof sc, "POSIX path of (choose file name default name \"%s\")", nm);
+    else snprintf(sc, sizeof sc, "POSIX path of (choose file)");
+    char *a[] = {"osascript", "-e", sc, NULL};
+    return toolPick(a, out, outn);
+}
+static void macLang(char *out, size_t n) {   /* Finder 에서 연 앱에는 LANG 이 없음 → 시스템 설정의 첫 언어 (AppleLanguages) */
+    char b[256]; char *a[] = {"defaults", "read", "-g", "AppleLanguages", NULL}; out[0] = 0;
+    if (!toolPick(a, b, sizeof b)) return;
+    char *q = strchr(b, '"'); char *e = q ? strchr(q + 1, '"') : NULL;
+    if (!q) { q = b; while (*q == '(' || *q == ' ' || *q == '\n') q++; e = q; while (*e && *e != ',' && *e != '\n') e++; q--; }
+    if (e) snprintf(out, n, "%.*s", (int)(e - q - 1), q + 1);
+    for (char *c = out; *c; c++) if (*c == '-' && strncmp(out, "zh", 2)) { *c = '_'; break; }
+}
+#else
 int jb_win_pick(int save, const char *defName, char *out, size_t outn) {   /* 1 = 골랐음 · 0 = 취소 · -1 = 고르기 창이 없음 */
     if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY")) return -1;   /* 화면 없는 곳 (서버 · 터미널) */
     int r = portalPick(save, defName, out, outn); if (r >= 0) return r;
@@ -162,12 +181,20 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {   /* 1 
     }
     return -1;
 }
-void jb_sys_lang(char *out, int n) {   /* (0.10.0) jaw.Lang: LC_ALL · LC_MESSAGES · LANG 그대로 */
+#endif
+static const char *sysLangStr(void) {
     const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); if (!l) l = "";
-    snprintf(out, (size_t)n, "%s", l);
+#ifdef __APPLE__
+    static char ml[64]; static int got;
+    if ((!*l || !strcmp(l, "C") || !strncmp(l, "C.", 2)) ) { if (!got) { got = 1; macLang(ml, sizeof ml); } if (*ml) l = ml; }
+#endif
+    return l;
+}
+void jb_sys_lang(char *out, int n) {   /* jaw.Lang: LC_ALL · LC_MESSAGES · LANG 그대로 (맥은 없으면 시스템 설정) */
+    snprintf(out, (size_t)n, "%s", sysLangStr());
 }
 const char *jb_win_ui_lang(void) {   /* LANG (ko_KR.UTF-8 …) → ko · ja · zh-CN · zh-TW · en */
-    const char *l = getenv("LC_ALL"); if (!l || !*l) l = getenv("LC_MESSAGES"); if (!l || !*l) l = getenv("LANG"); if (!l) l = "";
+    const char *l = sysLangStr();
     return !strncmp(l, "ko", 2) ? "ko" : !strncmp(l, "ja", 2) ? "ja" : !strncmp(l, "zh", 2) ? (strstr(l, "TW") || strstr(l, "HK") ? "zh-TW" : "zh-CN") : "en";
 }
 #else

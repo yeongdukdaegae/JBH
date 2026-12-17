@@ -1,0 +1,74 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+Use Magellan call mag;
+// 다마스커스강 칼 — 접고 두드려 생긴 물결 무늬 (그림 damascus.png) 위에 반사율 0.5 의 강철 반사 · 평평한 날은 방을 거울처럼 비춤
+// 빈 곳 끌기 = 돌려 보기 · Space = 칼 돌리기 멈춤 / 다시 · R = 처음대로
+
+func float ang(float t){ returnVal(28 * sin(t * 14)); }
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#0e0f12");
+    oje.setLight([-0.5, 1, 0.4], 0.35);
+    oje.setAmbient(0.25);
+    opx.setPixeLight(true);
+    mag.importFile("damascus.png") save as ("damascus");
+
+    // 진열대: 어두운 나무 탁자 · 뒷벽 · 받침 둘
+    oje.setCube([0, -0.03, 0], [3, 0.06, 2], "table", "#3b2a20");
+    oje.setCube([0, 0.9, -0.8], [3, 1.9, 0.05], "wall", "#26272c");
+    oje.setCube([-0.28, 0.06, 0], [0.06, 0.12, 0.12], "standL", "#1b1b1e");
+    oje.setCube([0.28, 0.06, 0], [0.06, 0.12, 0.12], "standR", "#1b1b1e");
+    oje.setSphere([0.55, 0.12, 0.25], [0.16, 0.16, 0.16], "ball", "#c84b3c");   // 날에 비칠 물건
+    oje.setShape([-0.6, 0.15, 0.2], [0.12, 0.3, 0.12], "cup", "cylinder", 24, "#e0b040");
+
+    // 칼: 날 (다마스커스 · 반사율 0.5) · 받침쇠 (반사율 0.9) · 나무 손잡이
+    oje.setCube([0, 0.2, 0], [0.74, 0.17, 0.012], "blade", "#ffffff");
+    mag.setObjTexture("blade_3", "damascus", [0, 0], [1024, 160]);
+    mag.setObjTexture("blade_5", "damascus", [1024, 0], [0, 160]);
+    opx.setObjMetal("blade", 0.5, "#dfe3ea");
+    oje.setCube([0, 0.2, 0], [0.035, 0.19, 0.03], "bolster", "#9aa0a8");
+    opx.setObjMetal("bolster", 0.9, "#c9cdd4");
+    oje.setCube([0, 0.2, 0], [0.34, 0.13, 0.04], "handle", "#5a3a22");
+
+    // 카메라 뒤 위쪽의 넓은 조명판 (사진관 소프트박스) — 화면에는 안 보이지만 젖힌 날에 밝은 띠로 비침
+    oje.setCube([0, 1.45, 1.9], [1.6, 0.03, 0.8], "softbox", "#fff6ea");
+    oje.setLight("softbox", 1, "#fff6ea");
+    // 조명: 위 왼쪽 작은 등 (날에 반짝임)
+    oje.setShape([-0.5, 1.1, 0.5], [0.05, 0.05, 0.05], "lamp", "icosphere", 2, "#fff1d6");
+    oje.setLight("lamp", 1, "#fff1d6");
+    opx.setLight([-0.5, 1.1, 0.5], 0.35, "#fff1d6");
+
+    oje.setText([0, 0], "빈 곳 끌기 = 돌려 보기 · Space = 칼 돌리기 멈춤 · R = 처음대로", "help", 16, false, "#c8c8c8");
+    oje.setTextNudge("help", "top left");
+    oje.setObjPos("help", [-oje.displayX / 2 + 20, oje.displayY / 2 - 14]);
+    oje.setCamera([0, 0.75, 1.1], [0, 0.28, 0]);
+    oje.orbitDrag(1);
+
+    var bit call spin = true;
+    var int call cool = 0;
+    var float call t0 = jaw.nowTime;
+    var float call tp = 0;
+    loop{
+        if [cool > 0]{ cool = cool - 1; }
+        if [cool == 0 && jaw.isKeyInput("space")]{ spin = !spin; cool = 15; }
+        if [cool == 0 && jaw.isKeyInput("r")]{ spin = true; t0 = jaw.nowTime; tp = 0; cool = 15; oje.setCamera([0, 0.75, 1.1], [0, 0.28, 0]); }
+        if [spin]{ tp = jaw.nowTime - t0; }
+        var float call a = ang(tp);
+        // 날은 뒤로 30° 젖힘 (위쪽 등과 방이 비침) · y 축으로 천천히 흔들림 · 손잡이 · 받침쇠는 날 오른쪽 끝에 붙음
+        var float call cx = cos(a);
+        var float call sx = sin(a);
+        oje.setRotation("blade", [-30, a, 0]);
+        oje.setRotation("bolster", [-30, a, 0]);
+        oje.setRotation("handle", [-30, a, 0]);
+        oje.setModelPos("blade", [-0.1 * cx, 0.2, 0.1 * sx]);
+        oje.setModelPos("bolster", [0.285 * cx, 0.2, -0.285 * sx]);
+        oje.setModelPos("handle", [0.47 * cx, 0.2, -0.47 * sx]);
+        oje.waitF(1);
+    }
+}

@@ -1,6 +1,6 @@
 /* hello — JawBreaker Dev. 플러그인 예제 (jdh plugin build sdk/plugins/hello)
  *   ☰ 메뉴 「인사 넣기」 (Ctrl+Shift+H) = 커서 자리에 print("hello"); · 자동완성 · 설명서 쪽 · 도구 창 하나 · 저장할 때 로그
- *   보이는 글은 lang\<언어>.json 에 (0.9.5 · h->tr · 코드에는 키만) — 예전 Dev. 에서는 키가 그대로 보임
+ *   보이는 글은 lang\<언어>.json 에 (h->tr · 코드에는 키만) — 예전 Dev. 에서는 키가 그대로 보임
  */
 #include "jdh_plugin.h"
 static const JdhHost *H;

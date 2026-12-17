@@ -1,4 +1,4 @@
-# (0.10.1) 함수 값 2 · 3단계 — 메서드 값 (오브젝트id.함수) · 익명 함수 (바깥 변수를 잡지 않음) · zer.handle 검사 — 웹 시험과 같은 main.jb · 같은 줄 · 같은 오류 글
+# 함수 값 2 · 3단계 — 메서드 값 (오브젝트id.함수) · 익명 함수 (바깥 변수를 잡지 않음) · zer.handle 검사 — 웹 시험과 같은 main.jb · 같은 줄 · 같은 오류 글
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project Fn2Game; if ($LASTEXITCODE) { exit 1 }
@@ -23,8 +23,8 @@ function Case($hd, $body, $msg) {
     if (-not ($eo | Where-Object { "$_".Contains('main.jb:') -and "$_".Contains($msg) })) { Write-Host "✖ 오류가 다름: $body → $eo"; $script:bad++ }
 }
 $hd = "Use jawbreaker call jaw;`r`nUse Store call db;`r`nfunc float dbl(float x){ return(x * 2); } func noop(string w){ }`r`n"
-Case $hd 'run{ var int call k = 1; var func() int call f = func() int { return(k); }; }' '익명 함수 안에서는 바깥 변수 ''k'' 를 쓸 수 없습니다'
-Case $hd 'func int outer(int n){ var func() int call f = func() int { return(n); }; return(f()); } run{ }' '익명 함수 안에서는 바깥 변수 ''n'' 를 쓸 수 없습니다'
+Case $hd 'run{ var int call k = 1; var func() call f = func() { k = 2; }; }' '바깥 변수 ''k'' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다'   # (0.10.2) 클로저: 값으로 붙잡은 것은 읽기만
+Case $hd 'func int outer(int n){ var func() call f = func() ref(q) { }; return(1); } run{ }' 'ref(q): 바깥 (run · 함수) 에 그런 변수가 없습니다'
 Case $hd 'run{ var func(int) int call f = func(float x) float { return(x); }; }' 'func(float) float 값을 func(int) int 변수 ''f'' 에 넣을 수 없습니다'
 Case $hd 'run{ var func() call f = func(){ return(1); }; }' '이 익명 함수는 값을 돌려주지 않습니다'
 Case $hd 'run{ var func() int call f = func() int { return("s"); }; }' 'string 값을 돌려줄 수 없습니다 (익명 함수 은(는) int 를 돌려줌)'
@@ -34,7 +34,7 @@ Case $hd 'run{ var func(int) call f = func(Q x){ }; }' '타입 ''Q'' 이(가) �
 Case $hd 'run{ var func(int, int) call f = func(int x, int x){ }; }' '매개변수 ''x'' 이(가) 중복되었습니다'
 Case $hd 'run{ var func() call f = nobody.zzz; }' '''nobody'' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 ''Use 라이브러리id call nobody'' 이 필요합니다'
 Case $hd 'run{ var func(string) call f = oopHero.iceTea; }' 'func(int) 값을 func(string) 변수 ''f'' 에 넣을 수 없습니다'
-Case $hd 'run{ var func() call f = func(){ var int call a = 1; var func() int call g = func() int { return(a); }; }; }' '익명 함수 안에서는 바깥 변수 ''a'' 를 쓸 수 없습니다'
+Case $hd 'run{ var func() call f = func(){ var int call a = 1; var func() call g = func() { a = 3; }; }; }' '바깥 변수 ''a'' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다'
 $hz = "Use jawbreaker call jaw;`r`nUse Zerver call zer;`r`nfunc int bad(int x){ return(x); }`r`nfunc ok(compound m){ }`r`n"
 Case $hz 'run{ zer.connect("c", "ws://127.0.0.1:1"); zer.handle("c", "a", bad); }' 'zer.handle 의 3번째 값은 func(compound) 또는 func(compound) string 함수입니다 (받은 값: func(int) int)'
 Case $hz 'run{ zer.connect("c", "ws://127.0.0.1:1"); zer.handle("c", "a", "ok"); }' '(받은 값: string)'

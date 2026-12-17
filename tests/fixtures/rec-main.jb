@@ -1,0 +1,14 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#203040");
+    dis.setObject([-300, 0], "box", [80, 80], "#ffcc00");
+    var float call x = -300;
+    loop{
+        if [jaw.isKeyInput("right")]{ x = x + 6; }
+        dis.setObjPos("box", [x, 0]);
+        dis.waitF(1);
+    }
+}

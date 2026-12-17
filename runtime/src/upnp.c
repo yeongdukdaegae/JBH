@@ -53,7 +53,7 @@ static int urlSplit(const char *u, char *host, int hn, int *port, char *path, in
     memcpy(host, u, hl); host[hl] = 0; *port = co ? atoi(co + 1) : 80;
     snprintf(path, (size_t)pn, "%s", sl ? sl : "/"); return *port > 0;
 }
-/* 짧은 HTTP (1.0 · 연결을 닫을 때까지 읽음) — 본문 (malloc) · 실패 NULL */
+/* 짧은 HTTP (연결을 닫을 때까지 읽음) — 본문 (malloc) · 실패 NULL */
 static char *http(const char *url, const char *method, const char *soapAction, const char *body, int *status) {
     char host[256], path[1024]; int port; if (!urlSplit(url, host, sizeof host, &port, path, sizeof path)) return NULL;
     struct addrinfo hints, *ai = NULL; memset(&hints, 0, sizeof hints); hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
@@ -116,7 +116,7 @@ static char *soap(const char *ctl, const char *svc, const char *act, const char 
     snprintf(sa, sizeof sa, "%s#%s", svc, act);
     char *r = http(ctl, "POST", sa, body, st); free(body); return r;
 }
-/* ---- PortBreaker 코어 (0.9.2 · jdh port · 서버 자동 열기 "upnp": true · Locmitt 가 같이 씀) ---- */
+/* ---- PortBreaker 코어 (jdh port · 서버 자동 열기 "upnp": true · Locmitt 가 같이 씀) ---- */
 #include "upnp.h"
 static int xget(const char *r, const char *tag, char *out, int n) {   /* <tag>값</tag> */
     if (n > 0) out[0] = 0; if (!r) return 0;

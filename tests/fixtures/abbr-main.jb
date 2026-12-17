@@ -1,0 +1,15 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jk;
+Use optix call opx;
+jaw.setMC(2);
+run {
+    oje.setD();
+    oje.setupO();
+    oje.setCube([0, 0, 0], [2, 2, 2], "b", "#3366cc");
+    oje.setOC("b", "#ff0000");
+    opx.setBM(1);
+    oje.setS(0.5);
+    print("abbr ok");
+    jaw.terminate();
+}

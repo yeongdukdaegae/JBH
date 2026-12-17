@@ -11,6 +11,7 @@
 //   yun.setCam("이름");                 카메라 만들기 — 지금 메인 카메라와 같은 자리 · 방향 · 시야각 (배율 1)
 //   yun.setMainCamas("이름");           화면에 보이는 메인 카메라를 바꿈 ("default" = 처음 카메라)
 //                                       · oje.setCamera · orbitCamera · orbitDrag 는 늘 메인 카메라를 움직임 · 빛 · 주변광 · 끌기 켜기는 카메라를 바꿔도 그대로
+//                                       · oje.CamYaw · CamX … 카메라 값도 화면에 보이는 메인 카메라 기준
 //   yun.cam.이름.setZoom(배율);         배율 (1 = 그대로 · 2 = 두 배 가까이 · 0 보다 커야 함)
 //   yun.cam.이름.moveCamto([x, y, z]) for ms;
 //                                       ms 동안 카메라 (눈) 를 [x, y, z] 로 옮김 — 보는 방향은 그대로 · 기다리지 않음 · for 가 없으면 바로 · 따라가기는 풀림

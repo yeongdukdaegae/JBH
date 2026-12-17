@@ -15,10 +15,12 @@ if not exist dist\editor mkdir dist\editor
 if not exist build mkdir build
 %RC% win\app.rc -O coff -o build\app.res.o || exit /b 1
 %CC% -O2 -static -Wall -o dist\bin\jdh.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
-rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh port 와 같은 코드 · 인자 없이 열면 메뉴)
-%CC% -O2 -static -Wall -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 || exit /b 1
+rem PortBreaker.exe — jdh 없이 따로 받는 포트 포워딩 도구 (jdh port 와 같은 코드 · 인자 없이 열면 창 · 0.10.2 · 콘솔 창 없음)
+%CC% -O2 -static -Wall -mwindows -DPB_STANDALONE -o dist\bin\PortBreaker.exe src\jdh.c runtime\src\upnp.c build\app.res.o -lshell32 -lwinhttp -lncrypt -lws2_32 -lgdi32 -luser32 -lcomctl32 || exit /b 1
 %CC% -O2 -static -Wall -mwindows -o dist\bin\jbdev.exe src\jbdev.c build\app.res.o -lcomctl32 -lcomdlg32 -lshell32 -lole32 -lgdi32 -luser32 -ladvapi32 -lwinmm || exit /b 1
 xcopy /e /i /q /y editor\native\docs dist\editor\native\docs >nul || exit /b 1
+if not exist dist\bin\icons mkdir dist\bin\icons
+copy /y win\icons\*.ico dist\bin\icons\ >nul || exit /b 1
 copy /y editor\native\ac-*.txt dist\editor\native\ >nul || exit /b 1
 copy /y editor\native\patchnotes-*.txt dist\editor\native\ >nul || exit /b 1
 if not exist dist\sdk\html mkdir dist\sdk\html
@@ -33,6 +35,7 @@ if not exist dist\sdk\apk mkdir dist\sdk\apk
 copy /y editor\native\apk-tpl.json dist\sdk\apk\apk-tpl.json >nul || exit /b 1
 if not exist dist\sdk mkdir dist\sdk
 copy /y sdk\jdh.h dist\sdk\jdh.h >nul || exit /b 1
+copy /y sdk\JawHelper.h dist\sdk\JawHelper.h >nul || exit /b 1
 copy /y sdk\jdh_plugin.h dist\sdk\jdh_plugin.h >nul || exit /b 1
 copy /y sdk\jdh_port.h dist\sdk\jdh_port.h >nul || exit /b 1
 copy /y sdk\jdh_gdi.h dist\sdk\jdh_gdi.h >nul || exit /b 1
@@ -63,6 +66,12 @@ xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win
 copy /y runtime\win\app.manifest dist\sdk\runtime\win\app.manifest >nul || exit /b 1
 copy /y runtime\win\icon.ico dist\sdk\runtime\win\icon.ico >nul || exit /b 1
+copy /y runtime\win\icon.png dist\sdk\runtime\win\icon.png >nul || exit /b 1
+rem --target linux · mac 용: SDL2 함수 목록 · 머리 파일 (CI 가 runtime\linux\include 를 만들어 둠) · 맥 SDL2.framework (tools\mac\sdl-mac.sh)
+if not exist dist\sdk\runtime\linux mkdir dist\sdk\runtime\linux
+copy /y runtime\linux\sdl2.syms dist\sdk\runtime\linux\sdl2.syms >nul || exit /b 1
+if exist runtime\linux\include xcopy /e /i /q /y runtime\linux\include dist\sdk\runtime\linux\include >nul
+if exist runtime\mac xcopy /e /i /q /y runtime\mac dist\sdk\runtime\mac >nul
 echo.
 echo 빌드 끝: dist\bin\jdh.exe · dist\bin\jbdev.exe
 echo 설치 파일: Inno Setup 으로 installer\jdh.iss 를 컴파일하면 installer\out\JDH-Setup-(버전).exe

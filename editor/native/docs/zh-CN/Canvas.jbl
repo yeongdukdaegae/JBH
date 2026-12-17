@@ -47,6 +47,9 @@
 //                                · 触摸只在按住期间有效 · 在画面外为 0 · 与不透明度·图层无关
 //                                · 按下对象: [can.obj.id.isMouseTouched && can.ScreenClicked]
 //                                · 在已绑定的文件中 can.obj.isMouseTouched = 自身
+//   can.setText([x, y], "文字", "id", 大小, 描边, 颜色);   屏幕 2D 文字 — 2D 场景中与 dis.setText 相同 · 3D 场景中与 oje.setText([x, y]) 相同
+//   can.TouchedObj               当前鼠标 (触摸) 下方对象的 id (string · 没有则为 "") — 先 UI · 再 3D 模型 (模型 id 而不是面) · 再 2D 对象
+//                                · Canvas (按钮 · setUi · 场景 · isMouseTouched) 在 3D 场景中也照样使用
 //
 // ── 场景 (scene) ───────────────────────
 //   can.setUpScene();            开启场景功能 (要先于场景命令!) — 当前画面是第一个场景 (无名称)

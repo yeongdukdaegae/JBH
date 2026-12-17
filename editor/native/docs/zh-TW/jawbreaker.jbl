@@ -21,6 +21,8 @@
 //   var public 型別 call 名稱;   整個專案 (所有 .jb · .jbl) 共用的變數
 //                                · 宣告時不能賦值 → 在 run 中寫 名稱 = 值;
 //                                · 在其他檔案中寫相同的宣告就是同一個變數 (型別必須相同)
+//   var private 型別 call 名稱 = 值;   僅在 run 內 · 無法用 obj.id.名稱 讀取 (歸屬物件程式碼的隱藏變數)
+//                                · 每個 run 只宣告一次 — 迴圈 · goTo 使此行再次執行則報錯
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
 //   run setMultiCore([a, b, …]){ ... }  此 run 只在所選核心中執行 — 超出電腦核心範圍或不是數字的編號會記錄日誌並剔除 · 一個不剩或清單中有 -1 則自動
@@ -29,6 +31,10 @@
 //   run setVirtualCore(k){ ... }  將此 run 註冊到虛擬核心 k — 按 jaw.setCoreShare 第 k 個份額輪流取得執行 (份額外的編號 = 記錄日誌 + 不註冊) · 未設份額則自動 (平均輪流) · HTML · Lite 為一般 run
 //                                (最上層的 var 是共享的 · 用 wait 調整順序 ·
 //                                 一個 run 中出現 terminate/錯誤時全部停止)
+//   run belongObj("id"){ ... }  (0.10.2) 只把這個 run 歸屬到物件 — 每當該 id 的物件建立時，以該物件為準從頭單獨執行 · 不能解除 (刪除即停止，重新建立則從頭開始)
+//                                · 該檔案的頂層 var 與此 run 的 var 每個物件各自一份 (obj.id.變數) · 其他 run 在開始時執行一次 · 不能與 dis.BelongObj (整個檔案歸屬) 混用 · run id = 名稱.物件id
+//   修飾詞寫在 run 和 { 之間，順序任意、可多個: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一個寫兩次 · setCore 與 setMultiCore 同用 = 錯誤
+//   run 內最上方: var private func 型別 名稱(…){ … }  (0.10.2) 只有這個 run 使用的函式 — 其他 run · 檔案看不到 · 優先於同名的檔案函式 · 不能寫在 if · loop · 檔案頂層
 //
 // ── 命令 (jaw.命令 / 直接寫命令 都可以) ───────────
 //   print(值) / log(值)   輸出到除錯日誌
@@ -79,9 +85,11 @@
 //   return()              回到迴圈開頭 — 回到最內層 loop 的條件檢查
 //                         (在 loop 之外的 if 中則回到該條件陳述式的開頭 (條件檢查))
 //   returnVal(值)         在回傳值的函式中回傳該值並退出 (參見下面的函式庫)
+//   簡寫 (0.10.2): 10 個字母以上的命令也可寫成第一個單字 + 其餘單字的首字母 — oje.setOC = oje.setObjColor · opx.setBM = opx.setBlendMode · jaw.setMC = jaw.setMaxCore (長名稱照常可用 · 表: tools/abbr.json)
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
+//   型別 名稱; · 型別 名稱 = 值;      簡寫 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定義的型別用 var … call)
 //   名稱 = 值;
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
 //                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -175,7 +183,7 @@
 //   var func(string) call h = noop;         不回傳值時省略回傳型別 (不能在運算式中呼叫)
 //   func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
 //   func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    回傳函式的函式
-//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 沒有捕捉外部變數的函式 (閉包)
+//   · 可以放入的: 有名稱的 func (本檔案 · jaw.extends 的父檔案 · 程式庫函式 fx.half) · 方法值 (物件id.函式) · 匿名函式 — 也支援捕獲外部變數的閉包 (見下方匿名函式)
 //   · 參數 · 回傳型別必須完全相同 (執行前檢查) · 宣告時必須放入函式 (沒有空的函式值)
 //   · .jb 的函式在建立該值的檔案 (物件) 的變數上執行 · 程式庫函式在該程式庫的變數上執行 (與直接呼叫相同)
 //   · 作為型別欄位: Type Button{ var func(string) call onClick = noop; }   (必須有預設的函式名稱)
@@ -186,7 +194,10 @@
 //   · 方法值: var func(int) call heal = hero.heal;   heal(5); = hero.heal(5);  (呼叫時在該物件的檔案 · 變數上執行 · 物件已不存在則執行錯誤)
 //   · 匿名函式: func(型別 名稱, …) 回傳型別 { … }   需要值的地方都可以 — 傳遞 · 變數 · 型別欄位只能用有名稱的函式
 //       var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
-//       內部只能用參數和檔案變數 (最上層 var) — 使用 run · 函式中的外部變數會在執行前報錯 (需要值時作為參數傳入) · print → <func(float) float>
+//       使用外部 (run · 函式) 的變數即捕獲 (閉包) — 建立時複製其值 (之後外部改變也不受影響 · 在迴圈中建立則各自保存當時的值)
+//       按值捕獲的變數唯讀 — 要修改請用 ref(名稱, …) 捕獲: 與外部共用同一格 (修改後外部也變 · 外部函式結束後仍保留)
+//       var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+//       · 檔案變數 (頂層 var) 本來就共用 (無需 ref) · 參數 · string 參數不能 ref · print → <func(float) float>
 //   · 直接掛到伺服器路由: zer.handle("srv", "GET /api/score", score);  — 見 Zerver 說明
 //
 // ── data (原樣的位元組) ───────────────
@@ -212,6 +223,7 @@
 //   sqrt(x) pow(a, b) ln(x) log10(x)   pi()
 //   abs(x) min(a, b) max(a, b)         都是 int 則結果為 int
 //   floor(x) ceil(x) round(x)          → int
+//   digits(x)                          → int · 整數部分的位數 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的隨機浮點數
 //   無法計算的值 (sqrt(-1), asin(2) …) 會產生執行階段錯誤
 //   矩陣之間的 + - 等運算目前還沒有 (元素之間可以)
@@ -261,6 +273,10 @@
 //   例: if [jaw.nowDay == 0 or jaw.nowDay == 6]{ print("週末"); }
 //
 // ── 網路 · 伺服器 · Web API → Zerver.jbl (Use Zerver call zer;)
+//   (0.10.2) 共享緩衝區 — var data call b = jaw.share(位元組數);   填 0 的固定大小 data · 直到程式結束位置都不變
+//                                · 以同一塊記憶體無複製傳給 C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) · 副本 (var data call c = b;) 也是同樣的位元組
+//   data.b.f64(i) · i32(i) · u8(i) · size()    第 i 個 8 位元組實數 · 4 位元組整數 · 1 位元組 (運算式中 · 本機位元組順序)
+//   data.b.setF64(i, 值); · setI32 · setU8     原地寫入 (共享緩衝區則共用的各方立刻看到) · 共享緩衝區不能用改變大小的 setPart
 //
 // ── C · C++ 子語言 (JawBreaker Dev.) ──
 //   Use c "lib/x.c" call m;   ·   Use cpp "lib/x.cpp" call v;
@@ -281,6 +297,21 @@
 //   · HTML · APK = 把 Pyodide (瀏覽器用 CPython 3.13) 直接放進遊戲 HTML (+約 7 MB · 離線 · 開頭幾秒 「Python …」) · Lite 不支援 (檢查錯誤)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路徑) (專案檔案 · 不存在 = FileNotFoundError) · jb.log(…) (日誌) · jb.call("別名.函式", 參數…) (呼叫 Use 的 .jbl 的 func · 該函式的錯誤 = Python RuntimeError)
 //   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅 EXE (Windows wheel)
+//
+// ── 變數之家 · JS · 執行其他語言的檔案 (0.10.2 · EXE) ──
+//   jaw.setVarHouse(b);            把共享緩衝區 b 設為變數之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[列, 行])
+//                                · 家變數像一般變數一樣用, 但住在緩衝區裡 · C · Python · JS 依名字讀寫同一位置 · 同名同型別再次宣告 = 同一位置 (值不變)
+//   Use js "lib/x.js" call m;      JS 檔案頂層 function (模組則 export function) 作為命令 — 值的規則與 Python 相同 · 共享緩衝區 = ArrayBuffer · Use js call js;  js.exec("程式碼")  js.eval("運算式") → 值  js.set("名字", 值)  js.get("名字")
+//   jaw.setup("ai.py");  jaw.sendto("phys.c");   .py · .js · .c · .cpp 檔案也像 .jb 一樣執行 (流程 · 專案任意資料夾) · project.jbs 的 main 也可以是 .py · .js · .c
+//                                · .c · .cpp 從 JAW_MAIN { … } 開始 · .py · .js 從檔案開頭 · C · JS 需用 jdh run · build (編譯進執行器)
+//   JawHelper — C: #include "JawHelper.h" · Python: from JawHelper import … · JS: import { … } from "JawHelper"
+//     setUpJaw("檔案") = jaw.setup  ·  sendJaw("檔案") = jaw.sendto (此流程結束)  ·  jawWait(ms) = jaw.wait (長迴圈裡務必加)
+//     jawVar("hp") 家變數 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名字, 列, 行) → 指標 · Python: .value · 矩陣用 numpy · JS: 型別陣列 [0])
+//     jawHouse(位元組) 家 (沒有就建立 · 起始檔案是 C · Python · JS 時)
+//     直接呼叫引擎命令: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (值 = JSON) · jawUse("DisPlayer", "dis")
+//                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("函式庫.命令", …)
+//   · 流程像 run 一樣有自己的執行緒 · 一次只執行一個 (全域鎖) · 家變數在輪換時以及呼叫 C · Python · JS 前後同步
+//   · JS 引擎 (QuickJS) 只放進使用 JS 的遊戲 (+約 0.7 MB) · HTML · APK · Lite 暫不支援
 //
 // ── 儲存 JSON ──────────────────────────
 //   jaw.setJson("id", 值);           把值以 id 存起來 (當時的副本) — 數字 · 字串 · 矩陣 · 串列 · compound

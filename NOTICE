@@ -6,6 +6,7 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 This product includes or uses third-party software under its own license:
 - stb_image, stb_image_write, stb_truetype, stb_vorbis (runtime/vendor) — public domain or MIT, by Sean Barrett
 - dr_wav, dr_mp3 (runtime/vendor) — public domain or MIT No Attribution, by David Reid
+- QuickJS 2021-03-27 (runtime/vendor/quickjs · JS 하위 언어를 쓰는 게임에만 들어감) — MIT License, by Fabrice Bellard and Charlie Gordon (runtime/vendor/quickjs/LICENSE)
 - SDL2 — zlib License
 - Zig (C compiler used by jdh) — MIT License
 - llvm-mingw toolchain — the licenses of its components (LLVM: Apache License 2.0 with LLVM Exceptions; mingw-w64: see its own notices)

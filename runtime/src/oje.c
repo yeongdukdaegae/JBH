@@ -1,4 +1,4 @@
-/* obJector 의 모델 (0.9.2) — .obj · .mtl 읽기 · glTF (.gltf · .glb) · STL · PLY (0.9.6a) · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
+/* obJector 의 모델 — .obj · .mtl 읽기 · glTF (.gltf · .glb) · STL · PLY · 기본 도형 (구 · 평면) · compound 로 만든 메쉬
  *   그리기 · 오브젝트는 render.c (render3d) · gfx.c (setCube · setModel …) — 이 파일은 모양만 만듦 (SDL 없음 · wasm 도 같음)
  *   Model3: 꼭짓점 (위치) + 부분 (삼각형 · 삼각형마다 UV 3개 · 기본 색 · 텍스쳐 경로) — 부분 k 가 오브젝트 "id_k" */
 #include "rt.h"
@@ -42,6 +42,11 @@ Model3 *m3_sphere(int seg) {
         float t1[6] = {u0, v0, u0, v1, u1, v1}, t2[6] = {u0, v0, u1, v1, u1, v0};
         if (i < seg - 1) mbTri(&b, P, a, c, c + 1, t1);   /* 남극 줄은 c · c+1 이 한 점 */
         if (i) mbTri(&b, P, a, c + 1, a + 1, t2);          /* 북극 줄은 a · a+1 이 한 점 */
+    }
+    for (int pi = 0; pi < m->np; pi++) {   /* 부드러운 음영용 꼭짓점 법선 = 중심에서 꼭짓점 방향 */
+        Part3 *pt = &m->p[pi]; if (!pt->ntri || pt->nrm) continue; pt->nrm = jb_alloc(sizeof(float) * 9 * pt->ntri);
+        for (int t = 0; t < pt->ntri; t++) for (int k = 0; k < 3; k++) { const double *v = m->v[pt->t[t][k]]; double l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (l < 1e-12) l = 1;
+            for (int q = 0; q < 3; q++) pt->nrm[t][k * 3 + q] = (float)(v[q] / l); }
     }
     return m;
 }
@@ -205,7 +210,7 @@ Model3 *m3_load_obj(const char *path, char *err, int en) {
     if (!m->nv || !m->np) { snprintf(err, en, "'%s' 에 면이 없습니다 (v · f 줄이 필요합니다)", path); return NULL; }
     return m;
 }
-/* ---------- glTF 2.0 (.gltf · .glb) · STL · PLY (0.9.6a) — m3_load 가 확장자로 고름 · 부분은 .obj 처럼 재질마다 ("id_1" …)
+/* ---------- glTF 2.0 (.gltf · .glb) · STL · PLY — m3_load 가 확장자로 고름 · 부분은 .obj 처럼 재질마다 ("id_1" …)
  *   모두 믿을 수 없는 파일: 자리 · 개수 · 번호를 전부 확인하고, 틀리면 NULL + err (멈추지 않음) · 읽는 것은 처음 한 번뿐 (프레임마다 드는 것 없음)
  *   좌표는 그대로 (glTF = Y 위 · 오른손 · +Z 앞 = obJector 와 같음 · STL · PLY 는 정해진 축이 없어 파일 그대로) */
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
@@ -737,7 +742,7 @@ static void isoV(const double *p, const double *q, double a, double b, double is
 static int isoTri(double (*out)[3], int n, int maxTri, const double *a, const double *b, const double *c, const double *in) {
     if (n >= maxTri) return n;
     double u[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, v[3] = {c[0] - a[0], c[1] - a[1], c[2] - a[2]}, nr[3] = {u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]};
-    const double *d = in;   /* (0.10.1) 안쪽 방향 = 밖 꼭짓점 가운데 → 안 꼭짓점 가운데 (예전: 안 꼭짓점 가운데 − 삼각형 가운데 — 비틀린 사각형의 반쪽은 가끔 거꾸로 → 기본 그리기에서 뒷면으로 빠져 구멍) */
+    const double *d = in;   /* 안쪽 방향 = 밖 꼭짓점 가운데 → 안 꼭짓점 가운데 (예전: 안 꼭짓점 가운데 − 삼각형 가운데 — 비틀린 사각형의 반쪽은 가끔 거꾸로 → 기본 그리기에서 뒷면으로 빠져 구멍) */
     if (nr[0] * nr[0] + nr[1] * nr[1] + nr[2] * nr[2] < 1e-24) return n;
     int flip = nr[0] * d[0] + nr[1] * d[1] + nr[2] * d[2] > 0;   /* 법선이 안쪽을 보면 뒤집음 */
     memcpy(out[n * 3], a, sizeof(double) * 3); memcpy(out[n * 3 + 1], flip ? c : b, sizeof(double) * 3); memcpy(out[n * 3 + 2], flip ? b : c, sizeof(double) * 3);
@@ -775,7 +780,7 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
     return n;
 }
 
-/* ---------- 부드러운 모델링 (0.9.8) — shapes.h (ModelList 미리보기와 같은 코드) ---------- */
+/* ---------- 부드러운 모델링 — shapes.h (ModelList 미리보기와 같은 코드) ---------- */
 #include "shapes.h"
 /* 다각형 메쉬 → 모델 (면 = 부채꼴 삼각형 · 부분 = 면의 부분 번호 · 모서리 법선 = 부드러운 음영용) — pm 은 모델이 가짐 (세분화의 바탕) */
 static Model3 *m3FromPM(ShPM *pm, const char *name) {
@@ -822,9 +827,66 @@ Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en)
     return m;
 }
 Model3 *m3_lathe(const double (*pr)[2], int n, int seg) { ShPM pm; shInit(&pm); shLathe(&pm, pr, n, seg); return m3FromPM(&pm, "lathe"); }
+Model3 *m3_extrude(const double (*P)[2], int np, const int *lo, const int *ln, int nl, double d) { ShPM pm; shInit(&pm); shExtrude(&pm, P, np, lo, ln, nl, d); return m3FromPM(&pm, "extrude"); }
+/* 3D 글자: 글자 가림 (W × H · 아래로 y) 의 0.5 경계를 marching squares 로 고리로 이어 · 바깥 고리마다 안의 구멍과 함께 돌출 · sc = 화소 → 세계 · d = 두께 */
+static double t3dSeg(const double *a, const double *b, const double *p) { double dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L > 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; double ex = a[0] + t * dx - p[0], ey = a[1] + t * dy - p[1]; return ex * ex + ey * ey; }
+static void t3dDP(const double (*P)[2], int i0, int i1, double tol2, char *keep) {   /* Douglas-Peucker */
+    if (i1 <= i0 + 1) return; double best = -1; int bi = -1; for (int i = i0 + 1; i < i1; i++) { double e = t3dSeg(P[i0], P[i1], P[i]); if (e > best) { best = e; bi = i; } }
+    if (best > tol2) { keep[bi] = 1; t3dDP(P, i0, bi, tol2, keep); t3dDP(P, bi, i1, tol2, keep); }
+}
+static int t3dIn(const double (*P)[2], int lo, int n, double x, double y) { int c = 0; for (int i = 0, j = n - 1; i < n; j = i++) { const double *a = P[lo + i], *b = P[lo + j]; if ((a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+Model3 *m3_text3d(const float *m0, int W0, int H0, double sc, double d) {
+    int W = W0 + 2, H = H0 + 2; float *m = (float *)calloc((size_t)W * H, sizeof(float)); for (int y = 0; y < H0; y++) memcpy(m + (size_t)(y + 1) * W + 1, m0 + (size_t)y * W0, sizeof(float) * W0);
+    size_t NK = (size_t)W * H * 2; int *nx = (int *)malloc(sizeof(int) * NK); for (size_t k = 0; k < NK; k++) nx[k] = -1;
+    const float th = 0.5f;
+#define HK(x, y) (((y) * W + (x)) * 2)
+#define VK(x, y) (((y) * W + (x)) * 2 + 1)
+    for (int y = 0; y < H - 1; y++) for (int x = 0; x < W - 1; x++) {
+        float a = m[y * W + x], b = m[y * W + x + 1], c = m[(y + 1) * W + x + 1], dd = m[(y + 1) * W + x];
+        int cs = (a >= th) | (b >= th) << 1 | (c >= th) << 2 | (dd >= th) << 3; if (cs == 0 || cs == 15) continue;
+        int T = HK(x, y), B = HK(x, y + 1), L = VK(x, y), R = VK(x + 1, y), ctr = (a + b + c + dd) / 4 >= th;
+        switch (cs) { case 1: nx[L] = T; break; case 2: nx[T] = R; break; case 4: nx[R] = B; break; case 8: nx[B] = L; break;
+            case 3: nx[L] = R; break; case 6: nx[T] = B; break; case 12: nx[R] = L; break; case 9: nx[B] = T; break;
+            case 7: nx[L] = B; break; case 11: nx[B] = R; break; case 13: nx[R] = T; break; case 14: nx[T] = L; break;
+            case 5: if (ctr) { nx[R] = T; nx[L] = B; } else { nx[L] = T; nx[R] = B; } break;
+            case 10: if (ctr) { nx[T] = L; nx[B] = R; } else { nx[T] = R; nx[B] = L; } break; }
+    }
+    double (*P)[2] = NULL; int np = 0, cp = 0, *lo = NULL, *ln = NULL, nr = 0, cr = 0; double (*Q)[2] = NULL; int cq = 0;
+    for (size_t k0 = 0; k0 < NK; k0++) { if (nx[k0] < 0) continue; int nq = 0; size_t k = k0;
+        while (nx[k] >= 0) { int e = (int)(k >> 1), x = e % W, y = e / W, v = k & 1; double px, py; float p0 = m[y * W + x], p1 = v ? m[(y + 1) * W + x] : m[y * W + x + 1]; double t = p1 != p0 ? (th - p0) / (p1 - p0) : 0.5;
+            if (v) { px = x; py = y + t; } else { px = x + t; py = y; }
+            if (nq == cq) { cq = cq ? cq * 2 : 256; Q = realloc(Q, sizeof *Q * cq); } Q[nq][0] = (px - 1 - W0 / 2.0) * sc; Q[nq][1] = -(py - 1 - H0 / 2.0) * sc; nq++;
+            int nn = nx[k]; nx[k] = -1; k = (size_t)nn; }
+        if (nq < 3) continue;
+        char *keep = (char *)calloc(nq + 1, 1); keep[0] = 1; int mid = nq / 2; keep[mid] = 1;
+        double (*R2)[2] = malloc(sizeof *R2 * (nq + 1)); memcpy(R2, Q, sizeof *Q * nq); R2[nq][0] = Q[0][0]; R2[nq][1] = Q[0][1]; keep[nq] = 1;
+        double tol = 0.35 * sc; t3dDP((const double (*)[2])R2, 0, mid, tol * tol, keep); t3dDP((const double (*)[2])R2, mid, nq, tol * tol, keep);
+        int kept = 0; for (int i = 0; i < nq; i++) kept += keep[i];
+        if (kept >= 3) { if (nr == cr) { cr = cr ? cr * 2 : 32; lo = realloc(lo, sizeof(int) * cr); ln = realloc(ln, sizeof(int) * cr); } lo[nr] = np; ln[nr] = kept; nr++;
+            for (int i = 0; i < nq; i++) if (keep[i]) { if (np == cp) { cp = cp ? cp * 2 : 512; P = realloc(P, sizeof *P * cp); } P[np][0] = R2[i][0]; P[np][1] = R2[i][1]; np++; } }
+        free(keep); free(R2); }
+#undef HK
+#undef VK
+    free(Q); free(nx); free(m);
+    ShPM pm; shInit(&pm);
+    if (nr) { double *ar = (double *)malloc(sizeof(double) * nr); double sgn = 0;
+        for (int r = 0; r < nr; r++) { double a = 0; for (int i = 0, j = ln[r] - 1; i < ln[r]; j = i++) a += P[lo[r] + j][0] * P[lo[r] + i][1] - P[lo[r] + i][0] * P[lo[r] + j][1]; ar[r] = a / 2; if (fabs(ar[r]) > fabs(sgn)) sgn = ar[r]; }   /* 가장 큰 고리 = 바깥 → 그 부호가 바깥 */
+        int *own = (int *)malloc(sizeof(int) * nr);
+        for (int r = 0; r < nr; r++) { own[r] = -1; if ((ar[r] > 0) == (sgn > 0)) continue; double best = 1e300;
+            for (int o = 0; o < nr; o++) if ((ar[o] > 0) == (sgn > 0) && fabs(ar[o]) < best && fabs(ar[o]) > fabs(ar[r]) && t3dIn((const double (*)[2])P, lo[o], ln[o], P[lo[r]][0], P[lo[r]][1])) { best = fabs(ar[o]); own[r] = o; } }
+        int *L2 = (int *)malloc(sizeof(int) * nr), *N2 = (int *)malloc(sizeof(int) * nr);
+        double (*G)[2] = malloc(sizeof *G * (np + 1));   /* 바깥 고리 하나 + 그 구멍들만 앞에서부터 모음 (shExtrude 는 받은 점을 다 꼭짓점으로 씀) */
+        for (int o = 0; o < nr; o++) { if ((ar[o] > 0) != (sgn > 0)) continue; int k = 0, ng = 0;
+            for (int r = -1; r < nr; r++) { int q = r < 0 ? o : r; if (r >= 0 && own[r] != o) continue; L2[k] = ng; N2[k++] = ln[q]; memcpy(G + ng, P + lo[q], sizeof *G * ln[q]); ng += ln[q]; }
+            shExtrude(&pm, (const double (*)[2])G, ng, L2, N2, k, d); }
+        free(G);
+        free(ar); free(own); free(L2); free(N2); }
+    free(P); free(lo); free(ln);
+    return m3FromPM(&pm, "text3d");
+}
 Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); Model3 *m = m3FromPM(&pm, "blob"); m->relive = 1; return m; }
 static void m3_forget(Model3 *base);
-/* (0.9.8) 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
+/* 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */
 void m3_refill(Model3 *dst, Model3 *src) {
     for (int i = 0; i < dst->np; i++) { free(dst->p[i].t); free(dst->p[i].uv); free(dst->p[i].nrm); }
     free(dst->p); free(dst->v);
@@ -870,7 +932,7 @@ Model3 *m3_smooth(Model3 *base, int level) {
     SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
     return m;
 }
-/* (0.9.8) oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
+/* oje.setFaceCurve — 바탕에 면 곡선 n 개 (면 · 높이 · 이징) 를 차례로 준 새 모델 (바탕은 그대로 · 다른 오브젝트가 같은 모델을 써도 안전)
  *   coarse = 세분화할 것 (고리 2 · 나눔 1 → 세분화가 둥근 혹으로 폄) · 아니면 촘촘하게 (고리 6 · 나눔 4) · NULL = 면 번호가 없음 (nfaces = 바탕의 면 수) */
 Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces) {
     ShPM pm; m3ToPM(base, &pm); if (nfaces) *nfaces = pm.nf;
@@ -895,7 +957,7 @@ static void m3ToPM(Model3 *base, ShPM *out) {
     *out = pm;
 }
 
-/* ---------- (0.10.1) Terra 흩뿌리기의 기본 모델 — "pine" (침엽수 6) · "oak" (활엽수 5) · "bush" (덤불 1.2) · "rock" (바위 1) · 세계 단위 · 밑동 = y 0 · 부분 1 = 줄기 (바위는 하나) ---------- */
+/* ---------- Terra 흩뿌리기의 기본 모델 — "pine" (침엽수 6) · "oak" (활엽수 5) · "bush" (덤불 1.2) · "rock" (바위 1) · 세계 단위 · 밑동 = y 0 · 부분 1 = 줄기 (바위는 하나) ---------- */
 static double bnz(int seed, int i) { unsigned h = (unsigned)(i * 374761393 + seed * 668265263); h = (h ^ (h >> 13)) * 1274126177u; h ^= h >> 16; return (h & 0xffff) / 65535.0 * 2 - 1; }
 static void bCyl(MB *b, int P, double y0, double y1, double r0, double r1, int seg) {   /* 원뿔대 옆면 (위 r1 = 0 이면 원뿔) + 아래 뚜껑 */
     int base = b->m->nv;
@@ -938,7 +1000,7 @@ static void bIcoN(MB *b, int P, const double *c, double r, double sy, double amp
     }
     for (int f = 0; f < nf; f++) mbTri(b, P, base + F[f][0], base + F[f][1], base + F[f][2], NULL);   /* 바깥에서 볼 때 시계 반대 (cross(b − a, c − a) = 바깥) */
 }
-/* ---------- (0.10.1) 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
+/* ---------- 현실적인 나무 — "realoak" · "realbirch" · "realpine" · 가지가 재귀로 갈라지는 줄기 (텍스쳐 terra/bark.png) + 끝가지의 잎 카드 (투명 잎 묶음 · 양면) ---------- */
 typedef struct { MB *b; int PB, PL; unsigned rs; int kind; double card; int maxD, lo; int nst, st[16][2]; } TreeB;   /* st = 줄기 꼭짓점 범위 (부딪힘 모양) */   /* lo = 멀리서 쓰는 간단한 판 */
 static double trR(TreeB *t) { t->rs ^= t->rs << 13; t->rs ^= t->rs >> 17; t->rs ^= t->rs << 5; return (t->rs & 0xffffff) / 16777216.0; }
 static void v3n(double *a) { double L = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
@@ -1082,7 +1144,7 @@ Model3 *m3_builtin(const char *kind) {
             if (det) for (int k = 0; k < 3; k++) bIcoN(&b, L, cl[k], cl[k][3], 0.8, 0.18, 31 + k, det);
             else { double c[3] = {0.03, 0.42, -0.03}; bIcoN(&b, L, c, 0.8, 0.75, 0.15, 31, 0); }
         } else {   /* 바위: 납작하고 울퉁불퉁 · 밑은 조금 묻힘 */
-            int R = mbPart(&b, "#69645d"); double c[3] = {0, 0.12, 0};   /* (0.10.1) 지형 바위와 비슷한 어두운 색 · 반쯤 묻힘 */
+            int R = mbPart(&b, "#69645d"); double c[3] = {0, 0.12, 0};   /* 지형 바위와 비슷한 어두운 색 · 반쯤 묻힘 */
             bIcoN(&b, R, c, 0.6, 0.65, 0.22, 77, det);
         }
         free(b.capt); L3[det] = m;

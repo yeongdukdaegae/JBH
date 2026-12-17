@@ -1,4 +1,4 @@
-/* Terra — 지형 (0.10.1 · Use Terra call tra; · obJector 하위 · 이름은 사용자)
+/* Terra — 지형 (Use Terra call tra; · obJector 하위)
  *   높이 = 꼭짓점 격자 (nx × nz · 1025² 까지) 의 세계 단위 높이 (지형 상자 바닥에서 · 0 ~ 높이) — 회색 그림 · 노이즈 · 코드 조각 (올리기 · 평평 · 부드럽게 · 한 점)
  *   겹 (1 ~ 8): 텍스쳐 + 반복 크기 · 높이/경사 규칙 (번호가 큰 겹이 위를 덮음) · 스플랫 맵 (R G B A = 겹 1 ~ 4) · 칠하기 (꼭짓점마다 겹 8 개 몫)
  *   칸 나누기: (i, j) – (i, j+1) – (i+1, j) 와 (i+1, j) – (i, j+1) – (i+1, j+1) — 그림 · 높이 재기 · 충돌이 같은 삼각형을 씀
@@ -17,7 +17,7 @@ extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 Terra **TERS; int nTERS;
 
-int TER_LIM = TER_MAXV;   /* (사용자) tra.setTerrainLimit — 그 뒤에 만드는 지형부터 */
+int TER_LIM = TER_MAXV;   /* tra.setTerrainLimit — 그 뒤에 만드는 지형부터 */
 Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int nz) {
     if (nx < 2) nx = 2; if (nz < 2) nz = 2; if (nx > TER_LIM) nx = TER_LIM; if (nz > TER_LIM) nz = TER_LIM;
     Terra *T = jb_calloc(sizeof(Terra)); T->id = id; T->nx = nx; T->nz = nz;
@@ -31,7 +31,7 @@ Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int
     ter_dirty(T, 0, 0, nx - 1, nz - 1);
     return T;
 }
-unsigned long TER_SHAPE_GEN;   /* (0.10.1) 지형 높이가 바뀔 때마다 +1 (render.c sgHidden 이 가림 결과를 다시 셈) */
+unsigned long TER_SHAPE_GEN;   /* 지형 높이가 바뀔 때마다 +1 (render.c sgHidden 이 가림 결과를 다시 셈) */
 static void tbDrop(Terra *T);
 void ter_free(Terra *T) {
     if (!T) return;
@@ -127,7 +127,7 @@ int ter_at(const Terra *T, double x, double z, double *y, double *n) {
 static float clampH(const Terra *T, double y) { return (float)(y < 0 ? 0 : y > T->ext[1] ? T->ext[1] : y); }
 void ter_raise(Terra *T, double x, double z, double r, double amt) { BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + amt * f)); }
 void ter_flatten(Terra *T, double x, double z, double r, double y) { double t = y - T->lo[1]; BRUSH(T, x, z, r, T->h[q] = clampH(T, T->h[q] + (t - T->h[q]) * f)); }
-void ter_smooth(Terra *T, double x, double z, double r, double k) {   /* (0.10.1) 붓 범위 (+1 칸) 만 복사 — 전에는 부를 때마다 높이 전체 (4097² = 64 MB) 를 복사했음 */
+void ter_smooth(Terra *T, double x, double z, double r, double k) {   /* 붓 범위 (+1 칸) 만 복사 — 전에는 부를 때마다 높이 전체 (4097² = 64 MB) 를 복사했음 */
     int i0 = (int)floor((x - r - T->lo[0]) / T->dx) - 1, i1 = (int)ceil((x + r - T->lo[0]) / T->dx) + 1, j0 = (int)floor((z - r - T->lo[2]) / T->dz) - 1, j1 = (int)ceil((z + r - T->lo[2]) / T->dz) + 1;
     if (i0 < 0) i0 = 0; if (j0 < 0) j0 = 0; if (i1 > T->nx - 1) i1 = T->nx - 1; if (j1 > T->nz - 1) j1 = T->nz - 1; if (i0 > i1 || j0 > j1) return;
     int bw = i1 - i0 + 1, bh = j1 - j0 + 1; float *o = jb_alloc(sizeof(float) * bw * bh);
@@ -180,7 +180,7 @@ static void layLoad(TerLay *L) {
     if (L->tried || !L->img) return; L->tried = 1;
     size_t len; const unsigned char *b = proj_bytes(L->img, &len); if (!b) return;
     int n; L->px = stbi_load_from_memory(b, (int)len, &L->w, &L->h, &n, 4);
-    /* (0.10.1) 밉맵: 2×2 평균으로 줄인 단계들 (멀리 · 흐리게 굽는 조각은 줄인 단계에서 읽음 → 같은 무늬가 촘촘히 되풀이되지 않음) */
+    /* 밉맵: 2×2 평균으로 줄인 단계들 (멀리 · 흐리게 굽는 조각은 줄인 단계에서 읽음 → 같은 무늬가 촘촘히 되풀이되지 않음) */
     L->nm = 0; if (!L->px) return; L->mp[0] = L->px; L->mw[0] = L->w; L->mh[0] = L->h; L->nm = 1;
     while (L->nm < 12 && (L->mw[L->nm - 1] > 1 || L->mh[L->nm - 1] > 1)) {
         int k = L->nm, pw = L->mw[k - 1], ph = L->mh[k - 1], w = pw > 1 ? pw / 2 : 1, h = ph > 1 ? ph / 2 : 1; const unsigned char *s = L->mp[k - 1]; unsigned char *d = jb_alloc((size_t)w * h * 4);
@@ -194,27 +194,38 @@ static double band(double x, double a, double b, double f) {   /* a ~ b 안 = 1 
     if (a > b) { double t = a; a = b; b = t; }
     if (x >= a && x <= b) return 1; double d = x < a ? a - x : x - b; if (d >= f) return 0; double t = 1 - d / f; return t * t * (3 - 2 * t);
 }
-static void vertW(const Terra *T, int i, int j, float *w) {
-    int first = -1; for (int k = 0; k < 8; k++) if (T->L[k].img) { first = k; break; }
+/* 무게를 격자 사이 아무 곳 (gi · gj = 격자 칸 단위 · 소수) 에서 — 굽기가 텍셀마다 불러 겹 경계가 격자를 따라 계단 · 마름모로 잘리지 않게
+ *   y = 그 점의 세계 높이 · sl = 경사 (도) · pm = 칠한 몫 8 개 (0 ~ 255 · 꼭짓점 사이를 섞은 값 · NULL = 없음) */
+static void wAt(const Terra *T, double gi, double gj, double y, double sl, const double *pm, float *w) {
+    int first = -1; for (int k = 0; k < 8; k++) if (T->L[k].img && k != T->cliff1 - 1) { first = k; break; }
     for (int k = 0; k < 8; k++) w[k] = 0; if (first < 0) return;
     w[first] = 1;
-    size_t q = (size_t)j * T->nx + i; double y = T->lo[1] + T->h[q], sl = acos(fmin(1, fmax(-1, T->n[q][1]))) * 180 / M_PI, fh = fmax(0.02 * T->ext[1], 1e-6);
+    double fh = fmax(0.02 * T->ext[1], 1e-6);
     for (int k = 0; k < 8; k++) {   /* 규칙: 번호가 큰 겹이 덮음 */
         const TerLay *L = &T->L[k]; if (!L->img || !L->rule) continue;
         double a = band(y, L->h0, L->h1, fh) * band(sl, L->s0, L->s1, 3); if (a <= 0) continue;
         for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); w[k] += (float)a;
     }
     if (T->splat) {   /* 스플랫: R G B A = 겹 1 ~ 4 의 몫 (합으로 나눔 · 합이 1 보다 작으면 그만큼만 덮음) */
-        double fx = T->nx > 1 ? (double)i * (T->sw - 1) / (T->nx - 1) : 0, fy = T->nz > 1 ? (double)j * (T->sh - 1) / (T->nz - 1) : 0;
+        double fx = T->nx > 1 ? gi * (T->sw - 1) / (T->nx - 1) : 0, fy = T->nz > 1 ? gj * (T->sh - 1) / (T->nz - 1) : 0; if (fx < 0) fx = 0; if (fy < 0) fy = 0; if (fx > T->sw - 1) fx = T->sw - 1; if (fy > T->sh - 1) fy = T->sh - 1;
         int x0 = (int)fx, y0 = (int)fy, x1 = x0 + 1 < T->sw ? x0 + 1 : x0, y1 = y0 + 1 < T->sh ? y0 + 1 : y0; double u = fx - x0, v = fy - y0, s[4], sum = 0;
         for (int c = 0; c < 4; c++) { const unsigned char *P = T->splat; s[c] = ((P[((size_t)y0 * T->sw + x0) * 4 + c] * (1 - u) + P[((size_t)y0 * T->sw + x1) * 4 + c] * u) * (1 - v) + (P[((size_t)y1 * T->sw + x0) * 4 + c] * (1 - u) + P[((size_t)y1 * T->sw + x1) * 4 + c] * u) * v) / 255; sum += s[c]; }
         if (sum > 1e-6) { double a = fmin(1, sum); for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); for (int c = 0; c < 4; c++) w[c] += (float)(a * s[c] / sum); }
     }
-    if (T->paint) { const unsigned char *p = T->paint + q * 8; int s = 0; for (int m = 0; m < 8; m++) s += p[m]; if (s) { double a = s / 255.0; for (int m = 0; m < 8; m++) w[m] = (float)(w[m] * (1 - a) + p[m] / 255.0); } }
+    if (pm) { double s = 0; for (int m = 0; m < 8; m++) s += pm[m]; if (s > 0.5) { double a = fmin(1, s / 255.0); for (int m = 0; m < 8; m++) w[m] = (float)(w[m] * (1 - a) + pm[m] / 255.0); } }
+    if (T->cliff1) {   /* tra.setCliffTexture — 경사가 정한 값 이상인 벽은 맨 위에 그 그림 (옆에서 비춘 텍스쳐 · 칠하기 · 스플랫보다 위) */
+        int k = T->cliff1 - 1; double a = band(sl, T->cliffS, 90, 3);
+        if (a > 0) { for (int m = 0; m < 8; m++) w[m] *= (float)(1 - a); w[k] += (float)a; }
+    }
     double s = 0; for (int m = 0; m < 8; m++) { if (!T->L[m].img) w[m] = 0; s += w[m]; }
     if (s > 1e-6) for (int m = 0; m < 8; m++) w[m] = (float)(w[m] / s); else w[first] = 1;
 }
-static inline double ffl(double x) { double t = (double)(long long)x; return t > x ? t - 1 : t; }   /* (0.10.1) floor 를 libm 부르지 않고 (굽기에서 가장 자주 불림) */
+static void vertW(const Terra *T, int i, int j, float *w) {
+    size_t q = (size_t)j * T->nx + i; double pm[8], *pp = NULL;
+    if (T->paint) { const unsigned char *p = T->paint + q * 8; for (int m = 0; m < 8; m++) pm[m] = p[m]; pp = pm; }
+    wAt(T, i, j, T->lo[1] + T->h[q], acos(fmin(1, fmax(-1, T->n[q][1]))) * 180 / M_PI, pp, w);
+}
+static inline double ffl(double x) { double t = (double)(long long)x; return t > x ? t - 1 : t; }   /* floor 를 libm 부르지 않고 (굽기에서 가장 자주 불림) */
 static inline void layLevel(const unsigned char *px, int W, int H, double u, double v, double *c) {   /* 한 단계: 반복 + 쌍선형 */
     double x = (u - ffl(u)) * W - 0.5, y = (v - ffl(v)) * H - 0.5; int x0 = (int)(x + 1.0) - 1, y0 = (int)(y + 1.0) - 1; double a = x - x0, b = y - y0;   /* x ≥ −0.5 → 자름으로 floor */
     int x1 = x0 + 1, y1 = y0 + 1;
@@ -227,7 +238,7 @@ static inline void laySampleL(const TerLay *L, double u, double v, double lod, d
     if (lod <= 0 || L->nm < 2) { layLevel(L->px, L->w, L->h, u, v, c); return; }
     if (lod >= L->nm - 1) { int k = L->nm - 1; layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); return; }
     int k = (int)lod; double f = lod - k, c2[3];
-    if (f < 1.0 / 64) { layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); return; }   /* (0.10.1) 두 단계 사이가 거의 끝이면 한 단계만 (차이 < 1.6 %) */
+    if (f < 1.0 / 64) { layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); return; }   /* 두 단계 사이가 거의 끝이면 한 단계만 (차이 < 1.6 %) */
     if (f > 63.0 / 64) { layLevel(L->mp[k + 1], L->mw[k + 1], L->mh[k + 1], u, v, c); return; }
     layLevel(L->mp[k], L->mw[k], L->mh[k], u, v, c); layLevel(L->mp[k + 1], L->mw[k + 1], L->mh[k + 1], u, v, c2);
     for (int q = 0; q < 3; q++) c[q] += (c2[q] - c[q]) * f;
@@ -251,23 +262,31 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
         for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov * 1.05 + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
     }
 }
-typedef struct { double tw, lodK[8]; const float *NZ; Terra *T; int ia, ja, cw, chh, res, r0, g0, b0, anyImg; unsigned char *out; const float *W; double gt[8][4]; } BkX;
+typedef struct { double tw, lodK[8]; const float *NZ; Terra *T; int ia, ja, cw, chh, res, r0, g0, b0, anyImg; unsigned char *out; const float *W; double gt[8][4]; int perTx, sg; const float *Wf; double avgL[8], hbD; } BkX;
+int TER_SQUARE;   /* tra.setSquareMode — 겹 그림 경계를 칸 단위로 (칸마다 몫이 가장 큰 겹 하나 · 섞지 않음) */
 static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 (일꾼 스레드에서 나눠 · 읽기만) */
     BkX *X = cx_; Terra *T = X->T; int ia = X->ia, ja = X->ja, cw = X->cw, chh = X->chh, res = X->res, r0 = X->r0, g0 = X->g0, b0 = X->b0; unsigned char *out = X->out; const float *W = X->W; double (*gt)[4] = X->gt;
     for (int ty = y0; ty < y1; ty++) for (int tx = 0; tx < res; tx++) {
         double fi = (tx + 0.5) / res * cw, fj = (ty + 0.5) / res * chh; int i = (int)fi, j = (int)fj; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1;
         double u = fi - i, v = fj - j; const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
         double wx = T->lo[0] + (ia + fi) * T->dx, wz = T->lo[2] + (ja + fj) * T->dz, col[3] = {0, 0, 0};
-        /* (0.10.1) 가파른 곳: 위에서만 비추면 텍스쳐가 세로로 늘어남 → 세 방향 (위 · 옆 x · 옆 z) 에서 비춘 것을 법선으로 섞음 (triplanar) */
+        /* 가파른 곳: 위에서만 비추면 텍스쳐가 세로로 늘어남 → 세 방향 (위 · 옆 x · 옆 z) 에서 비춘 것을 법선으로 섞음 (triplanar) */
         size_t q00 = (size_t)(ja + j) * T->nx + ia + i, q01 = q00 + T->nx; double nn[3], wy = 0;
         for (int e = 0; e < 3; e++) nn[e] = (T->n[q00][e] * (1 - u) + T->n[q00 + 1][e] * u) * (1 - v) + (T->n[q01][e] * (1 - u) + T->n[q01 + 1][e] * u) * v;
         double bxw = nn[0] * nn[0], byw = nn[1] * nn[1], bzw = nn[2] * nn[2]; bxw *= bxw; byw *= byw; bzw *= bzw; double bs = bxw + byw + bzw + 1e-12; bxw /= bs; byw /= bs; bzw /= bs;
         int tri = byw < 0.97; if (tri) wy = T->lo[1] + (T->h[q00] * (1 - u) + T->h[q00 + 1] * u) * (1 - v) + (T->h[q01] * (1 - u) + T->h[q01 + 1] * u) * v;
+        float wt[8];   /* 규칙 · 스플랫이 있으면 칸을 SG × SG 로 나눈 촘촘한 무게표 (bkSetup) 를 섞음 — 꼭짓점 무게만 섞으면 경계가 격자 모양 (계단 · 마름모) 이 됨 */
+        if (X->Wf) { int sg = X->sg, sw = cw * sg + 1; double gx = fi * sg, gz = fj * sg; int i2 = (int)gx, j2 = (int)gz; if (i2 > cw * sg - 1) i2 = cw * sg - 1; if (j2 > chh * sg - 1) j2 = chh * sg - 1;
+            double u2 = gx - i2, v2 = gz - j2; const float *A = X->Wf + ((size_t)j2 * sw + i2) * 8, *B = A + 8, *Cc = A + (size_t)sw * 8, *D = Cc + 8;
+            for (int k = 0; k < 8; k++) wt[k] = (float)((A[k] * (1 - u2) + B[k] * u2) * (1 - v2) + (Cc[k] * (1 - u2) + D[k] * u2) * v2); }
+        else for (int k = 0; k < 8; k++) wt[k] = (float)((a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v);
+        if (TER_SQUARE) { int bk = 0; double bw = -1; for (int k = 0; k < 8; k++) { double m = a[k] + b[k] + c[k] + d[k]; if (m > bw) { bw = m; bk = k; } } for (int k = 0; k < 8; k++) wt[k] = k == bk; }   /* 칸 가운데 몫 (네 꼭짓점 평균) 이 가장 큰 겹 */
+        double sk[8][3]; int nk = 0, kk[8];
         for (int k = 0; k < 8; k++) {
-            double w = (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + d[k] * u) * v; if (w < 0.004) continue;
+            double w = wt[k]; if (w < 0.004) continue;
             const TerLay *L = &T->L[k]; double s[3];
             if (L->px && L->w > 0) {
-                double tl = L->tile > 1e-9 ? L->tile : 1, lod = X->lodK[k];   /* (0.10.1) 굽는 텍셀 하나가 덮는 그림 텍셀 수 → 밉맵 단계 (+1 = 더 세게 · 조각마다 한 번 셈) */
+                double tl = L->tile > 1e-9 ? L->tile : 1, lod = X->lodK[k];   /* 굽는 텍셀 하나가 덮는 그림 텍셀 수 → 밉맵 단계 (+1 = 더 세게 · 조각마다 한 번 셈) */
                 laySampleL(L, wx / tl, wz / tl, lod, s);
                 {   /* 되풀이 깨기: 3.4 배 큰 · 비튼 무늬를 섞고 (주기가 겹치지 않음) 아주 느린 잡음으로 밝기를 바꿈 */
                     double s2[3], ru = (wx * 0.80 - wz * 0.60) / (tl * 3.4), rv = (wx * 0.60 + wz * 0.80) / (tl * 3.4); laySampleL(L, ru + 0.37, rv + 0.71, lod - 1.77, s2);
@@ -275,7 +294,7 @@ static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 
                     double nz = (na[0] * (1 - u) + nb[0] * u) * (1 - v) + (nc[0] * (1 - u) + nd[0] * u) * v, mx = 0.35 + 0.25 * nz, br = 1 + 0.12 * ((na[1] * (1 - u) + nb[1] * u) * (1 - v) + (nc[1] * (1 - u) + nd[1] * u) * v);
                     for (int e = 0; e < 3; e++) s[e] = (s[e] * (1 - mx) + s2[e] * mx) * br;
                 }
-                if (tri) { double sx[3], sz[3];   /* (0.10.1) 몫이 0.4 % 아래인 옆면은 읽지 않음 (그 몫은 윗면 색으로) */
+                if (tri) { double sx[3], sz[3];   /* 몫이 0.4 % 아래인 옆면은 읽지 않음 (그 몫은 윗면 색으로) */
                     if (bxw > 0.004) laySampleL(L, wz / tl, -wy / tl, lod, sx); else for (int e = 0; e < 3; e++) sx[e] = s[e];
                     if (bzw > 0.004) laySampleL(L, wx / tl, -wy / tl, lod, sz); else for (int e = 0; e < 3; e++) sz[e] = s[e];
                     for (int e = 0; e < 3; e++) s[e] = s[e] * byw + sx[e] * bxw + sz[e] * bzw; }
@@ -283,21 +302,27 @@ static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 
             if (gt[k][3] > 0) { double lm[3] = {1, 1, 1}, ls = 1, gm = gt[k][3];
                 if (T->gtint || T->gsc) { ter_grass_mod(T, NULL, ia + fi, ja + fj, lm, &ls); gm *= fmin(1, fmax(0, ls)); }   /* tintGrass · scaleGrass 도 땅 색에 */
                 for (int e = 0; e < 3; e++) s[e] += (gt[k][e] * lm[e] - s[e]) * gm; }
-            for (int q = 0; q < 3; q++) col[q] += w * s[q];
+            for (int q = 0; q < 3; q++) sk[nk][q] = s[q]; kk[nk++] = k;
         }
+        if (nk > 1 && X->hbD > 0) {   /* 높이 섞기: 겹마다 무늬의 밝기 차 (그 겹 평균보다 밝은 = 튀어나온 곳) 를 무게에 더해, 가장 높은 것에서 hbD 안쪽만 남김 → 경계가 무늬 (돌 틈 · 눈 덩이) 를 따라 깔끔하게 갈림 */
+            double v8[8], mx = -1e9, bs = 0;
+            for (int n = 0; n < nk; n++) { double l = (0.3 * sk[n][0] + 0.59 * sk[n][1] + 0.11 * sk[n][2]) / 255 - X->avgL[kk[n]]; v8[n] = wt[kk[n]] + 0.45 * l; if (v8[n] > mx) mx = v8[n]; }
+            for (int n = 0; n < nk; n++) { v8[n] = v8[n] - (mx - X->hbD); if (v8[n] < 0) v8[n] = 0; bs += v8[n]; }
+            if (bs > 1e-9) for (int n = 0; n < nk; n++) for (int q = 0; q < 3; q++) col[q] += v8[n] / bs * sk[n][q];
+        } else for (int n = 0; n < nk; n++) for (int q = 0; q < 3; q++) col[q] += wt[kk[n]] * sk[n][q];
         if (!X->anyImg) { col[0] = r0; col[1] = g0; col[2] = b0; }
         unsigned char *o = out + ((size_t)ty * res + tx) * 4;
         for (int q = 0; q < 3; q++) o[q] = (unsigned char)(col[q] < 0 ? 0 : col[q] > 255 ? 255 : col[q] + 0.5); o[3] = 255;
     }
 }
 static void bkSetup(Terra *T, int cx, int cz, int res, unsigned char *out, BkX *Xp) {   /* 굽기 준비 (무게 · 잡음 표) — 줄 굽기는 bkRows */
-    /* (0.10.1) 풀이 자라는 겹은 땅 색을 풀잎 평균 색 쪽으로 (풀이 성겨지는 먼 곳 · 풀 거리 밖에서도 풀밭으로 보이게) */
+    /* 풀이 자라는 겹은 땅 색을 풀잎 평균 색 쪽으로 (풀이 성겨지는 먼 곳 · 풀 거리 밖에서도 풀밭으로 보이게) */
     double gt[8][4]; memset(gt, 0, sizeof gt);
     for (int g = 0; g < 8; g++) { TerGrass *G = &T->G[g]; if (!(G->dens > 0) || G->layer < 0 || G->layer > 7) continue; int w, h; const unsigned char *px = ter_grass_px(G, &w, &h); if (!px) continue;
         double sc[3] = {0, 0, 0}, sa = 0; for (long q = 0; q < (long)w * h; q++) { double al = px[q * 4 + 3]; for (int e = 0; e < 3; e++) sc[e] += px[q * 4 + e] * al; sa += al; }
         if (sa <= 0) continue; double m = 0.65 * fmin(1, G->dens / 3); for (int e = 0; e < 3; e++) gt[G->layer][e] = sc[e] / sa * 1.05 * (G->tset ? G->tint[e] / 255.0 : 1); gt[G->layer][3] = fmax(gt[G->layer][3], m); }
     int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH;
-    int nv = (cw + 1) * (chh + 1); float *W = jb_alloc(sizeof(float) * 8 * nv);   /* (0.10.1) 굽기는 뒤 스레드에서도 돌므로 static 버퍼 없음 */
+    int nv = (cw + 1) * (chh + 1); float *W = jb_alloc(sizeof(float) * 8 * nv);   /* 굽기는 뒤 스레드에서도 돌므로 static 버퍼 없음 */
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
     float *NZ = jb_alloc(sizeof(float) * 16 * nv);
@@ -305,13 +330,28 @@ static void bkSetup(Terra *T, int cx, int cz, int res, unsigned char *out, BkX *
         for (int k = 0; k < 8; k++) { double tl = T->L[k].tile > 1e-9 ? T->L[k].tile : 1; if (!T->L[k].px) { z[k * 2] = z[k * 2 + 1] = 0; continue; }
             z[k * 2] = (float)perlin(wx / (tl * 7.3) + k * 13.1, wz / (tl * 7.3) - k * 7.7); z[k * 2 + 1] = (float)perlin(wx / (tl * 17.0) - 31.4, wz / (tl * 17.0) + k * 5.3); } }
     int r0, g0, b0; { const char *x = T->color[0] == '#' ? T->color + 1 : T->color; unsigned v = (unsigned)strtoul(x, NULL, 16); if (strlen(x) == 3) { r0 = (v >> 8 & 15) * 17; g0 = (v >> 4 & 15) * 17; b0 = (v & 15) * 17; } else { r0 = v >> 16 & 255; g0 = v >> 8 & 255; b0 = v & 255; } }
-    BkX X; X.NZ = NZ; X.tw = fmax(cw * T->dx, chh * T->dz) / res; for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; double tl = L->tile > 1e-9 ? L->tile : 1; if (L->px) { double r_ = log2(fmax(X.tw * L->w / tl, 1e-9)); X.lodK[k] = r_ + 1.0 + fmax(0, r_ - 2.0); } else X.lodK[k] = 0; }   /* (0.10.1) 먼 (낮은 해상도) 조각은 밉맵을 더 세게 → 타일 무늬가 뭉개짐 */ X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
+    BkX X; X.NZ = NZ; X.tw = fmax(cw * T->dx, chh * T->dz) / res; for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; double tl = L->tile > 1e-9 ? L->tile : 1; if (L->px) { double r_ = log2(fmax(X.tw * L->w / tl, 1e-9)); { static int blur = -1; if (blur < 0) blur = getenv("JDH_TEXBLUR") != NULL; X.lodK[k] = r_ + (blur ? 1.0 : 0.0) + fmax(0, r_ - 2.0); } }   /* 한 단계 더 흐리게 (+1) 뺌 · JDH_TEXBLUR=1 = 예전 */ else X.lodK[k] = 0; }   /* 먼 (낮은 해상도) 조각은 밉맵을 더 세게 → 타일 무늬가 뭉개짐 */ X.T = T; X.ia = ia; X.ja = ja; X.cw = cw; X.chh = chh; X.res = res; X.r0 = r0; X.g0 = g0; X.b0 = b0; X.out = out; X.W = W; memcpy(X.gt, gt, sizeof gt);
     X.anyImg = 0; for (int k = 0; k < 8; k++) if (T->L[k].img) X.anyImg = 1;
+    { static int ob = -1; if (ob < 0) ob = getenv("JDH_OLDBLEND") != NULL;   /* 예전 (꼭짓점 무게 · 직선 섞기) */
+      int rl = 0; for (int k = 0; k < 8; k++) if (T->L[k].img && T->L[k].rule) rl = 1;
+      X.perTx = !ob && (rl || T->splat); X.Wf = NULL; X.sg = cw > 0 ? res / cw / 4 : 1; if (X.sg > 4) X.sg = 4;   /* 칸 하나에 텍셀 8 개 이상일 때만 (먼 · 흐린 조각은 꼭짓점 무게로 충분) */
+      if (X.perTx && X.sg >= 2) { int sg = X.sg, sw = cw * sg + 1, sh = chh * sg + 1; float *Wf = jb_alloc(sizeof(float) * 8 * (size_t)sw * sh);
+          for (int j2 = 0; j2 < sh; j2++) for (int i2 = 0; i2 < sw; i2++) {
+              int i = i2 / sg, j = j2 / sg; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1; double u = (double)i2 / sg - i, v = (double)j2 / sg - j;
+              size_t q00 = (size_t)(ja + j) * T->nx + ia + i, q01 = q00 + T->nx; double nn[3];
+              for (int e = 0; e < 3; e++) nn[e] = (T->n[q00][e] * (1 - u) + T->n[q00 + 1][e] * u) * (1 - v) + (T->n[q01][e] * (1 - u) + T->n[q01 + 1][e] * u) * v;
+              double nl = sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]) + 1e-12, y = T->lo[1] + (T->h[q00] * (1 - u) + T->h[q00 + 1] * u) * (1 - v) + (T->h[q01] * (1 - u) + T->h[q01 + 1] * u) * v;
+              double pm[8], *pp = NULL; if (T->paint) { const unsigned char *P0 = T->paint + q00 * 8, *P1 = P0 + 8, *P2 = T->paint + q01 * 8, *P3 = P2 + 8; for (int m = 0; m < 8; m++) pm[m] = (P0[m] * (1 - u) + P1[m] * u) * (1 - v) + (P2[m] * (1 - u) + P3[m] * u) * v; pp = pm; }
+              wAt(T, ia + i + u, ja + j + v, y, acos(fmin(1, fmax(-1, nn[1] / nl))) * 180 / M_PI, pp, Wf + ((size_t)j2 * sw + i2) * 8); }
+          X.Wf = Wf; }
+      for (int k = 0; k < 8; k++) { const TerLay *L = &T->L[k]; X.avgL[k] = 0.5; if (L->px && L->nm > 0) { const unsigned char *m = L->mp[L->nm - 1]; X.avgL[k] = (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255; } }
+      double lv = 0; for (int k = 0; k < 8; k++) if (X.lodK[k] > lv) lv = X.lodK[k];
+      X.hbD = ob ? 0 : 0.10 + 0.08 * fmin(1, fmax(0, lv - 2) / 4); }   /* 먼 (흐리게 굽는) 조각은 경계를 조금 넓게 (가물거림 없게) */
     *Xp = X;
 }
 #include <time.h>
 static double bkNowMs(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1e3 + t.tv_nsec / 1e6; }   /* 개발용 JDH_BAKEBENCH (굽기 속도) */
-/* (0.10.1 · 코어 몫 자동) 뒤 굽기 스레드는 화면이 밀리는 동안 (render.c frPressure) 일꾼 스레드를 빌리지 않고 혼자 16 줄씩 굽고, 코어가 2 개 이하면 그만큼 쉼 (반반) — 그리는 스레드가 코어를 받도록
+/* (코어 몫 자동) 뒤 굽기 스레드는 화면이 밀리는 동안 (render.c frPressure) 일꾼 스레드를 빌리지 않고 혼자 16 줄씩 굽고, 코어가 2 개 이하면 그만큼 쉼 (반반) — 그리는 스레드가 코어를 받도록
  *   (우선순위를 낮추면 코어가 적은 PC 에서 아예 못 돌아 멈추던 것 대신 · 몫으로 나눔) · JDH_NOBAKESHARE=1 끔 */
 static JB_TLS int TB_SELF;
 typedef struct { void *X; int y0; } BkOff;
@@ -326,23 +366,27 @@ static void bkRun(int res, void *X) {
         else if (y1 < res) { jb_pfor(res - y1, bkRowsOff, &(BkOff){X, y1}, 63); break; }   /* 밀림이 풀리면 나머지는 다시 나눠서 */
     }
 }
-void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); bkRun(res, &X); free((void *)X.W); free((void *)X.NZ);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); bkRun(res, &X); free((void *)X.W); free((void *)X.NZ); free((void *)X.Wf);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
 void ter_bake_prep(Terra *T) {   /* 굽기 전에 본 스레드에서: 겹 그림 · 풀잎 그림 읽기 (뒤 스레드가 늦게 읽다 겹치지 않게) */
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) { int w, h; ter_grass_px(&T->G[g], &w, &h); }
 }
-/* (0.10.1) 뒤 스레드 굽기 (Sodium 처럼 조각 만들기를 그리기와 떼어 냄): 본 스레드는 요청만 · 다 된 것만 올림 · 그동안은 있는 (흐린) 그림
+/* 뒤 스레드 굽기 (Sodium 처럼 조각 만들기를 그리기와 떼어 냄): 본 스레드는 요청만 · 다 된 것만 올림 · 그동안은 있는 (흐린) 그림
  *   지형을 바꾸거나 지우는 명령 (terCall · ter_free) 은 ter_bake_pause 로 굽는 중인 일이 끝나길 기다리고 새 일을 멈춤 (다음 그리기에서 다시 풀림) */
 #define TBQ 48
 typedef struct { Terra *T; int k, res, ver, st; unsigned char *px; long seen; } TBJob;   /* seen = 마지막으로 물어본 차례 (안 보이게 된 조각의 일이 칸을 막지 않게 오래된 것부터 비움) */
-static long TB_TICK;   /* st 0 빈칸 · 1 기다림 · 2 굽는 중 · 3 다 됨 */
+static long TB_TICK;
+/* 다 구운 그림은 기다리는 일보다 TB_KEEP3 번 더 묻는 동안 둠 — 조각이 많은 큰 지형 (산 · 1000 조각 넘게 묻는 프레임) 에서 큐가 늘 차 있어,
+ *   다 구운 2048 그림이 그 조각이 다시 묻기 전에 밀려 버려지고 다시 굽기를 되풀이함 (가까운 땅이 32 px 흐린 그림에 머묾) · JDH_TBKEEP=0 = 예전 */
+#define TB_KEEP3 tbKeep3()
+static long tbKeep3(void) { static long v = -1; if (v < 0) { const char *e = getenv("JDH_TBKEEP"); v = e ? atol(e) : 64L * 48; } return v; }   /* st 0 빈칸 · 1 기다림 · 2 굽는 중 · 3 다 됨 */
 static TBJob TBJ[TBQ];
 #if !defined(__wasm__) && !defined(__EMSCRIPTEN__) && !defined(JB_COOPBAKE)
 #include <pthread.h>
 static pthread_mutex_t TB_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t TB_C = PTHREAD_COND_INITIALIZER, TB_D = PTHREAD_COND_INITIALIZER; static int TB_ON, TB_PAUSE, TB_BUSY;
 static void *tbWork(void *a) {
     TB_SELF = 1;
-    jb_thread_prio(-1);   /* (0.10.1) 뒤 굽기는 그리는 스레드보다 낮게 */
+    jb_thread_prio(-1);   /* 뒤 굽기는 그리는 스레드보다 낮게 */
     (void)a;
     for (;;) {
         pthread_mutex_lock(&TB_M); int b = -1;
@@ -359,8 +403,8 @@ int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rr
     if (!TB_ON) { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &at, tbWork, NULL)) return -1; TB_ON = 1; }
     pthread_mutex_lock(&TB_M); int r = 0, fr = -1, me = -1;
     TB_TICK++; int old = -1;
-    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen < TBJ[old].seen)) old = i; }
-    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 */
+    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen + (TBJ[i].st == 3 ? TB_KEEP3 : 0) < TBJ[old].seen + (TBJ[old].st == 3 ? TB_KEEP3 : 0))) old = i; }
+    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ + (TBJ[old].st == 3 ? TB_KEEP3 : 0)) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 — 다 구운 것은 훨씬 오래 둠 */
     if (me >= 0) TBJ[me].seen = TB_TICK; else if (fr >= 0) TBJ[fr].seen = TB_TICK;
     if (me >= 0 && TBJ[me].st == 3) { *px = TBJ[me].px; *rres = TBJ[me].res; *rver = TBJ[me].ver; TBJ[me].st = 0; TBJ[me].px = NULL; r = 1; }
     else if (me >= 0 && TBJ[me].st == 1) { TBJ[me].res = res; TBJ[me].ver = ver; }
@@ -373,10 +417,10 @@ static void tbDrop(Terra *T) {   /* 지형을 지울 때 (멈춘 채로 부름 �
     pthread_mutex_unlock(&TB_M);
 }
 #else
-/* (0.10.1) HTML (wasm · 스레드 없음): 뒤 스레드 대신 한 프레임에 정해진 시간만큼 줄 단위로 나눠 굽기 (큰 조각 하나를 한 번에 굽다 끊기던 것)
+/* HTML (wasm · 스레드 없음): 뒤 스레드 대신 한 프레임에 정해진 시간만큼 줄 단위로 나눠 굽기 (큰 조각 하나를 한 번에 굽다 끊기던 것)
  *   ter_bake_step(ms) 를 프레임마다 (terDraw 처음) 부름 · 일은 큰 (가까운) 것 먼저 · 다 된 것은 poll 이 넘겨줌 */
 static int TB_PAUSE; static int TB_CUR = -1; static BkX TB_X; static int TB_ROW;
-static void tbAbort(void) { if (TB_CUR >= 0) { free((void *)TB_X.W); free((void *)TB_X.NZ); TB_CUR = -1; } }
+static void tbAbort(void) { if (TB_CUR >= 0) { free((void *)TB_X.W); free((void *)TB_X.NZ); free((void *)TB_X.Wf); TB_CUR = -1; } }
 void ter_bake_pause(void) { if (TB_CUR >= 0) { TBJob *J = &TBJ[TB_CUR]; free(J->px); J->px = NULL; J->st = 1; tbAbort(); } TB_PAUSE = 1; }
 void ter_bake_resume(void) { TB_PAUSE = 0; }
 void ter_bake_step(double ms) {
@@ -385,15 +429,15 @@ void ter_bake_step(double ms) {
         if (TB_CUR < 0) { int b = -1; for (int i = 0; i < TBQ; i++) if (TBJ[i].st == 1 && (b < 0 || TBJ[i].res < TBJ[b].res || (TBJ[i].res == TBJ[b].res && TBJ[i].seen > TBJ[b].seen))) b = i; if (b < 0) return;   /* 작은 것 (흐린 조각) 먼저 · 4 배씩 차례로 올라가므로 가까운 조각도 곧 선명해짐 */
             TBJob *J = &TBJ[b]; J->st = 2; J->px = jb_alloc((size_t)J->res * J->res * 4); bkSetup(J->T, J->k % J->T->cnx, J->k / J->T->cnx, J->res, J->px, &TB_X); TB_CUR = b; TB_ROW = 0; }
         TBJob *J = &TBJ[TB_CUR]; int n = 8; if (TB_ROW + n > J->res) n = J->res - TB_ROW; bkRows(&TB_X, TB_ROW, TB_ROW + n); TB_ROW += n;
-        if (TB_ROW >= J->res) { J->st = 3; free((void *)TB_X.W); free((void *)TB_X.NZ); TB_CUR = -1; }
+        if (TB_ROW >= J->res) { J->st = 3; free((void *)TB_X.W); free((void *)TB_X.NZ); free((void *)TB_X.Wf); TB_CUR = -1; }
     }
 }
 int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver) {
     { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; }
     int r = 0, fr = -1, me = -1;
     TB_TICK++; int old = -1;
-    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen < TBJ[old].seen)) old = i; }
-    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 */
+    for (int i = 0; i < TBQ; i++) { if (TBJ[i].st && TBJ[i].T == T && TBJ[i].k == k) { me = i; break; } if (!TBJ[i].st && fr < 0) fr = i; if ((TBJ[i].st == 1 || TBJ[i].st == 3) && (old < 0 || TBJ[i].seen + (TBJ[i].st == 3 ? TB_KEEP3 : 0) < TBJ[old].seen + (TBJ[old].st == 3 ? TB_KEEP3 : 0))) old = i; }
+    if (me < 0 && fr < 0 && old >= 0 && TB_TICK - TBJ[old].seen > 4 * TBQ + (TBJ[old].st == 3 ? TB_KEEP3 : 0)) { free(TBJ[old].px); TBJ[old].px = NULL; TBJ[old].st = 0; fr = old; }   /* 칸이 다 찼으면 오래 안 물어본 일을 비움 — 다 구운 것은 훨씬 오래 둠 */
     if (me >= 0) TBJ[me].seen = TB_TICK; else if (fr >= 0) TBJ[fr].seen = TB_TICK;
     if (me >= 0 && TBJ[me].st == 3) { *px = TBJ[me].px; *rres = TBJ[me].res; *rver = TBJ[me].ver; TBJ[me].st = 0; TBJ[me].px = NULL; r = 1; }
     else if (me >= 0 && TBJ[me].st == 1) { TBJ[me].res = res; TBJ[me].ver = ver; }
@@ -412,7 +456,7 @@ int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 
     double d[3] = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]}, L = sqrt(d[0] * d[0] + d[2] * d[2]); if (L < 1e-9) return 0;
     int n = (int)(L / fmin(T->dx, T->dz)); if (n < 8) n = 8; if (n > 256) n = 256;
     double cw = TER_CH * T->dx, chh = TER_CH * T->dz, tol = 1e-3 * (1 + T->ext[1]);
-    /* (0.10.1) 선을 이 지형의 xz 사각형으로 자름 — 밖의 점은 ter_at 이 0 이라 결과는 같음 (지형이 여럿이면 대부분 선이 다른 지형 위라 256 번을 헛돌던 것) */
+    /* 선을 이 지형의 xz 사각형으로 자름 — 밖의 점은 ter_at 이 0 이라 결과는 같음 (지형이 여럿이면 대부분 선이 다른 지형 위라 256 번을 헛돌던 것) */
     double ta = 0, tb = 1; for (int a = 0; a < 2; a++) { double dd = d[a * 2], o = eye[a * 2], lo = T->lo[a * 2], hi = lo + (a ? (T->nz - 1) * T->dz : (T->nx - 1) * T->dx);
         if (fabs(dd) < 1e-12) { if (o < lo || o > hi) return 0; continue; } double t0 = (lo - o) / dd, t1 = (hi - o) / dd; if (t0 > t1) { double q = t0; t0 = t1; t1 = q; } if (t0 > ta) ta = t0; if (t1 < tb) tb = t1; }
     if (ta > tb) return 0;
@@ -420,7 +464,7 @@ int ter_occluded(const Terra *T, const double *eye, const double *p) {   /* 눈 
     for (int k = k0; k < k1; k++) {
         double t = (double)k / n; if (t > 0.97) break;
         double x = eye[0] + d[0] * t, y = eye[1] + d[1] * t, z = eye[2] + d[2] * t, hy;
-        {   /* (0.10.1) 조각 (32 칸) 의 가장 높은 꼭짓점보다 이 조각 안의 선이 다 위면 조각 끝까지 건너뜀 — 결과는 같음 (조각 안 땅 ≤ ymax) */
+        {   /* 조각 (32 칸) 의 가장 높은 꼭짓점보다 이 조각 안의 선이 다 위면 조각 끝까지 건너뜀 — 결과는 같음 (조각 안 땅 ≤ ymax) */
             int ci = (int)floor((x - T->lo[0]) / cw), cj = (int)floor((z - T->lo[2]) / chh);
             if (ci >= 0 && cj >= 0 && ci < T->cnx && cj < T->cnz) { const TerChunk *C = &T->ch[cj * T->cnx + ci]; double top = T->lo[1] + C->ymax;
                 double te = 1e300; for (int a = 0; a < 2; a++) { double dd = d[a * 2], o = eye[a * 2], lo = T->lo[a * 2] + (a ? cj * chh : ci * cw), hi = lo + (a ? chh : cw);
@@ -462,7 +506,7 @@ int ter_splat(Terra *T, const unsigned char *b, size_t len) {
 }
 void ter_retex(Terra *T) { for (int k = 0; k < T->cnx * T->cnz; k++) T->ch[k].ver++; }
 
-/* ---- (0.10.1) 풀 ---- */
+/* ---- 풀 ---- */
 void ter_weights(const Terra *T, int i, int j, float *w8) { if (i < 0) i = 0; if (j < 0) j = 0; if (i >= T->nx) i = T->nx - 1; if (j >= T->nz) j = T->nz - 1; vertW(T, i, j, w8); }
 static unsigned gH(unsigned x) { x ^= x >> 16; x *= 0x7feb352dU; x ^= x >> 15; x *= 0x846ca68bU; x ^= x >> 16; return x; }
 unsigned char *ter_grass_px(TerGrass *g, int *w, int *h) {
@@ -492,7 +536,7 @@ int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac) {   
     int cap = 0, n = 0; float *R = NULL;
     static float *W; static int capW; int nv = (cw + 1) * (chh + 1); if (capW < nv) { capW = nv; W = jb_realloc(W, sizeof(float) * 8 * nv); }
     for (int j = 0; j <= chh; j++) for (int i = 0; i <= cw; i++) vertW(T, ia + i, ja + j, W + (j * (cw + 1) + i) * 8);
-    /* (0.10.1) 벽 풀: 칸마다 실제 겉넓이 (위에서 본 넓이 ÷ cos 경사 · 4 배까지) 로 포기 수를 셈 → 절벽 벽면에도 평지와 같은 촘촘함 · 칸 고르기 = 누적 넓이 */
+    /* 벽 풀: 칸마다 실제 겉넓이 (위에서 본 넓이 ÷ cos 경사 · 4 배까지) 로 포기 수를 셈 → 절벽 벽면에도 평지와 같은 촘촘함 · 칸 고르기 = 누적 넓이 */
     static double *CA; static int capC; int nc = cw * chh; if (capC < nc + 1) { capC = nc + 1; CA = jb_realloc(CA, sizeof(double) * capC); }
     double cell = T->dx * T->dz, area = 0; CA[0] = 0;
     for (int j = 0; j < chh; j++) for (int i = 0; i < cw; i++) {
@@ -522,7 +566,7 @@ int ter_grass_gen(const Terra *T, int cx, int cz, float **out, double frac) {   
     }
     *out = R; return n;
 }
-/* ---------- (0.10.1) tra.polyBrush — obJector 오브젝트 모양으로 지형 깎기 ----------
+/* ---------- tra.polyBrush — obJector 오브젝트 모양으로 지형 깎기 ----------
  *   tris = 오브젝트의 세계 삼각형 (9 값씩) → 격자 꼭짓점마다 그 위 · 아래 면 높이 (BOT · TOP · 발자국 = 둘 다 있는 칸)
  *   type 0 cut (파기 · 밑면 − v 까지 내림) · 1 fill (쌓기 · 윗면 + v 까지 올림) · 2 seat (앉히기 · 밑면 + v 에 꼭 맞춤 = 파기 + 쌓기) · 3 stamp (찍기 · 두께 × v 만큼 더함)
  *   둘레 비탈: 폭 = w × soft · 발자국 가장자리 (t = 0) → 폭 끝 (t = 1) 을 ease 곡선으로 원래 땅에 이음 — soft 0 = 비탈 없음 (직각 · 계단)

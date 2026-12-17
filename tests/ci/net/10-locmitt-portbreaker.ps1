@@ -2,7 +2,7 @@
 # (CI 개편: 이 큰 단계를 넷으로 나눔 — 앞 조각이 정한 환경 변수는 머리에 그대로)
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'
 $bad = 0
-# Locmitt (0.10.0 · 일련번호): EXE 방장 + EXE 참가자 둘 — 이 PC 의 같은 네트워크 주소 (사설 IPv4) 로 · 들어가기 · 모두에게 전하기 · 방이 닫히면 "end"
+# Locmitt (일련번호): EXE 방장 + EXE 참가자 둘 — 이 PC 의 같은 네트워크 주소 (사설 IPv4) 로 · 들어가기 · 모두에게 전하기 · 방이 닫히면 "end"
 #   두 프로젝트의 이름이 같아야 들어감 (같은 게임) · PIN 고정 (JDH_LOCMITT_PIN) · 방장이 찍은 일련번호를 참가자 코드에 넣음
 foreach ($n in @('LmHost', 'LmGuest', 'LmGuest2')) { dist\bin\jdh.exe new project $n > $null; Set-Content "$n\project.jbs" "jbs 1`nname = LmGame`nmain = main.jb`n" -Encoding utf8 }
 Copy-Item tests\fixtures\lm-host-main.jb LmHost\main.jb -Force; Copy-Item tests\fixtures\lm-guest-main.jb LmGuest\main.jb -Force; Copy-Item tests\fixtures\lm-guest-main.jb LmGuest2\main.jb -Force
@@ -35,7 +35,7 @@ if (-not ($uo | Where-Object { "$_" -match '^net serial=\d[\d-]{12,19}$' })) { W
 if ($uo -notcontains 'net after leave=[]') { Write-Host '✖ 방을 닫은 뒤에도 인터넷용 일련번호가 남았습니다'; $bad++ }
 if (-not ($fo | Where-Object { "$_" -match '^soap AddPortMapping TCP 7350 -> \d+\.\d+\.\d+\.\d+:7350' })) { Write-Host '✖ 공유기에 포트를 열지 않았습니다'; $bad++ }
 if (-not ($fo | Where-Object { "$_" -match '^soap DeletePortMapping 7350' })) { Write-Host '✖ 공유기의 포트를 닫지 않았습니다'; $bad++ }
-# PortBreaker (0.9.2): jdh port 진단 · 열기 · 목록 · 닫기 · --hold (띄운 쪽이 끝나면 닫음) — 가짜 공유기 (upnp_fake.js) + 가짜 STUN (stun_fake.js)
+# PortBreaker: jdh port 진단 · 열기 · 목록 · 닫기 · --hold (띄운 쪽이 끝나면 닫음) — 가짜 공유기 (upnp_fake.js) + 가짜 STUN (stun_fake.js)
 #   서버 자동 열기: serverSettings.json "upnp": true → zer.start 가 열고 zer.disconnect · 끝날 때 닫음 (jb) · node 도우미는 jdh port open --hold 를 띄움
 $fk = Start-Process node -ArgumentList 'tests\upnp_fake.js', '7096', '198.51.100.7' -RedirectStandardOutput pb-fake.txt -PassThru -WindowStyle Hidden; for ($w = 0; $w -lt 60; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7096); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
 $sf = Start-Process node -ArgumentList 'tests\stun_fake.js', '3479', '198.51.100.7' -PassThru -WindowStyle Hidden; Start-Sleep -Milliseconds 800
@@ -44,9 +44,15 @@ $pc = cmd /c "dist\bin\jdh.exe port 7400 2>&1"; $pc
 if (-not ($pc | Where-Object { "$_" -match 'STUN\)\s+198\.51\.100\.7' })) { Write-Host '✖ PortBreaker 진단: 공인 주소 (STUN) 가 없습니다'; $bad++ }
 if (-not ($pc | Where-Object { "$_" -like '*jdh port open 7400*' })) { Write-Host '✖ PortBreaker 진단: 포워딩할 수 있다는 결론이 없습니다'; $bad++ }
 # 따로 받는 PortBreaker.exe — 같은 진단 · 메뉴 (인자 없이: 포트 → 진단 → 끝)
-$ps = cmd /c "dist\bin\PortBreaker.exe 7400 2>&1"; $ps
+# PortBreaker.exe 는 창 프로그램 — 명령줄 글은 출력을 파일로 받아 확인 · 메뉴 = PB_CONSOLE=1
+function PbRun([string[]]$a, [string]$inp) {
+  $o = "$PWD\pb-out.txt"; $e = "$PWD\pb-err.txt"; $p = @{ FilePath = 'dist\bin\PortBreaker.exe'; Wait = $true; NoNewWindow = $true; RedirectStandardOutput = $o; RedirectStandardError = $e }
+  if ($a) { $p.ArgumentList = $a }
+  if ($inp) { Set-Content "$PWD\pb-in.txt" $inp -NoNewline -Encoding ascii; $p.RedirectStandardInput = "$PWD\pb-in.txt" }
+  Start-Process @p; Get-Content $o, $e -Encoding utf8 }
+$ps = PbRun @('7400'); $ps
 if (-not ($ps | Where-Object { "$_" -like '*PortBreaker open 7400*' })) { Write-Host '✖ PortBreaker.exe 진단 결론이 없습니다'; $bad++ }
-$pm = "7401`n1`n1`n0`n" | & dist\bin\PortBreaker.exe 2>&1; $pm | Select-Object -Last 12
+$env:PB_CONSOLE = '1'; $pm = PbRun $null "7401`n1`n1`n0`n"; Remove-Item Env:PB_CONSOLE; $pm | Select-Object -Last 12
 if (-not ($pm | Where-Object { "$_" -like '*PortBreaker open 7401*' })) { Write-Host '✖ PortBreaker.exe 메뉴 진단이 없습니다'; $bad++ }
 $po = cmd /c "dist\bin\jdh.exe port open 7400 2>&1"; $po
 $pl = cmd /c "dist\bin\jdh.exe port list 2>&1"; $pl

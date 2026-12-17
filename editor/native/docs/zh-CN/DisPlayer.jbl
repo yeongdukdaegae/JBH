@@ -15,7 +15,12 @@
 //   dis.setResol(720);          分辨率 — 把屏幕短边设为该单位数 (长边按比例 · 位置 · 大小 · 鼠标 · displayX/Y 全部) · 0 = 适应屏幕 (默认) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 用十六进制颜色码设置显示画面颜色 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 开 · 关屏幕刷新同步 (vsync) (默认 true · false = 按 jaw.setFps 绘制 · HTML 保持浏览器刷新率) · oje.setVsync 相同
+//   dis.setParticle([x, y], "纹理 id", [大小 x, 大小 y], 重力 bit, 碰撞体 bit, 数量, 力, "#颜色");   一次撒出粒子 (火花 · 灰尘 · 蒸汽) — 按力向四面飞出 · 0.8 ~ 1.4 秒后消失 (纹理 "" = 圆点 · 纹理 id = 用 mag.setasTexture 做的) · 碰撞体 bit = 开启时碰撞并弹开 (2D = colliders · 3D = jook 物体 · 地形)
 //   dis.setFullscreen(bit); 开 · 关全屏（无边框全屏 · 默认 false · 与启动时的 --fullscreen 相同 · HTML 仅在按键 · 点击后浏览器才允许）· oje.setFullscreen 相同
+//   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 颜色校正 — 亮度 · 对比度 · 饱和度 (1 = 不变 · 0 ~ 4 · 饱和度 0 = 黑白)
+//   dis.setWarmth(0.5); 色温 (−1 偏冷 ~ 1 偏暖 · 0 = 不变) · dis.setGamma(1.2); 伽马 (0.2 ~ 5 · 1 = 不变)
+//   dis.setTint("#ff8040", 0.3); 叠加颜色 (颜色 · 强度 0 ~ 1) · dis.setVignette(0.6, 0.5); 边缘变暗 (强度 0 ~ 1 · 起始距离 0 = 中心 ~ 1 = 角落)
+//   dis.resetColor(); 关闭全部颜色校正 — dis. 作用到 2D 对象 (UI 不变) · oje. 只作用于 3D 场景 (上面的 2D · UI 不变) · 没有 GPU (glm.setGL · HTML) 时用 CPU 处理 (较慢)
 //   dis.setFont("路径.ttf");      更改文本对象 (dis.setText) 的字体 — 所有文字都换成新字体 (仅限 .ttf)
 //                                · 字体通过打开 · 拖放放入项目 (在文件列表中点击可预览)
 //                                · 使用 Magellan 时也可以用 mag.importFile("fonts/a.ttf") save as ("a"); 起的名称: dis.setFont("a");
@@ -89,6 +94,8 @@
 //                                "left" 位置 = 左端 · "right" 右端 · "top" 顶端 · "bottom" 底端
 //                                像 "top left" 这样两者组合则为那个角 (也可以写 "topleft" · "left-top")
 //                                · 文字变长或改变时锚点不变 (左对齐 · 右对齐的计分板等)
+//   dis.setTextNudge("id", 行, "left");
+//                                行 0 = 整段文字 (同上) · 行 1 起 = 多行文字中只设置那一行的水平对齐 ("left" · "center" · "right" · 最多 32 行) · oje 也一样
 //                                · 按下 · 触发器等判定也按实际的文字位置 · nudgeObj 也按锚点贴靠
 //   dis.setObjNudge("id", "left");
 //                                对象 (矩形 · 圆 · 多边形 · 图片 · 文字) 的位置锚点 (轴心) — 方式与 setTextNudge 相同
@@ -115,6 +122,7 @@
 //                                父对象移动时子对象一起移动 (子对象也可以单独移动)
 //                                · ( ) 内是 id 字符串 — 也可以用变量 · "a" + n · "" = 自身 (已绑定的文件)
 //                                把自身或自己的子对象设为父对象会报错
+//   dis.setParentOf("父") as ("子");   dis.setChildOf("子") as ("父");   与 setParent 相同 (只是顺序不同 · oje 也可用于 3D)
 //   dis.setLink("id1", "id2");   把两个对象绑在一起 — 任意一个移动时，另一个也移动同样的距离
 //                                · 与父 · 子关系无关 (把父 · 子绑在一起也只移动一次)
 //                                · 绑在一起的会连成一组: setLink("a", "b"); setLink("b", "c"); → a · b · c 一起移动
@@ -123,6 +131,7 @@
 //                                · 可以用 "<标签>" (带该标签的每个对象都绑上) · col.setLink 也一样
 //   dis.escParent("id");         解除父级继承 — 此对象脱离父对象 (位置不变 · 没有父对象则什么都不发生)
 //   dis.splitParent("id");       解散父对象的家庭 — 分离此对象的所有子对象 (子对象保留，位置不变)
+//   dis.setVector("vid", "a", "b");   连接两个对象的线 (对象移动时跟随) · 用 dis.setLine("vid", 粗细, 颜色); 画出 (粗细 = 屏幕单位 · 0 = 不画)
 //   dis.removeObj("id");         删除对象 (子对象保留，只解除父子关系)
 //   dis.setObjRenderable("id");  随处绘制 — 2D 对象若长时间处于以屏幕中心为准、屏幕2倍 (同比例) 范围之外，会释放绘制准备 (文字图像 · 旋转纹理 …) 并等待 (位置 · 大小保留 · 移动 · 碰撞不变) · 此对象始终保持准备
 //   dis.setObjRenderableOut("id"); 取消 setObjRenderable (回到2倍范围规则)

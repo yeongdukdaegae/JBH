@@ -1,0 +1,81 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// 언어 둘러보기 (0.10.2) — 짧은 변수 선언 · 클로저 · ref · var private · returnVal · digits · double · 반복
+// 계산한 값과 기대한 값을 화면 · 로그에 나란히 보여 주고, 모두 맞으면 "모두 통과" 를 띄움
+
+public int score;                // 짧은 선언 (파일 최상위 public · 값은 run 안에서)
+int fails = 0;
+string report = "";
+
+func check(string name, string got, string want){
+    if [got == want]{ report = report + "○ " + name + " = " + got + "\n"; }
+    else { fails = fails + 1; report = report + "× " + name + " = " + got + " (기대 " + want + ")\n"; }
+}
+// 클로저를 돌려주는 함수 — 부를 때마다 따로 세는 카운터
+func func() int counter(int start){
+    int n = start;
+    returnVal(func() int ref(n) { n = n + 1; returnVal(n); });
+}
+func func(int) int adder(int k){ returnVal(func(int x) int { returnVal(x + k); }); }
+func int fib(int n){
+    if [n < 2]{ returnVal(n); }
+    returnVal(fib(n - 1) + fib(n - 2));
+}
+
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#15171c");
+    var private func string twice(string s){ returnVal(s + s); }   // 이 run 만 쓰는 함수
+
+    // 짧은 선언
+    int a = 5;
+    float b = 2.5;
+    double c = 0.25;
+    string s = "jaw";
+    bit on = true;
+    check("짧은 선언", "" + a + " " + b + " " + c + " " + s + " " + on, "5 2.5 0.25 jaw 1");
+
+    // 클로저 (값 복사) · ref
+    int base = 10;
+    var func(int) int call add = func(int x) int { returnVal(x + base); };
+    base = 99;
+    check("값 복사 클로저", "" + add(1), "11");
+    var func() int call c1 = counter(0);
+    var func() int call c2 = counter(100);
+    c1();
+    c1();
+    check("카운터 둘", "" + c1() + " " + c2(), "3 101");
+    var func(int) int call plus7 = adder(7);
+    check("함수가 만든 함수", "" + plus7(3), "10");
+
+    // 재귀 · returnVal
+    check("피보나치 20", "" + fib(20), "6765");
+
+    // digits
+    check("digits", "" + digits(12345) + " " + digits(0) + " " + digits(-907.5), "5 1 3");
+
+    // run 전용 함수
+    check("var private func", twice("ab"), "abab");
+
+    // 반복 · 리스트 · 행렬
+    var list call xs = [3, 1, 4, 1, 5, 9, 2, 6];
+    int sum = 0;
+    int i = 0;
+    loop{
+        i = i + 1;
+        if [i > 8]{ break(); }
+        sum = sum + xs[i];
+    }
+    check("리스트 합", "" + sum, "31");
+    matrix[2, 2] m;
+    m = [1, 2 | 3, 4];
+    m[2, 2] = m[1, 1] + m[2, 1];
+    check("행렬", "" + m, "[1, 2 | 3, 4]");
+
+    score = 100 - fails * 10;
+    if [fails == 0]{ report = report + "\n모두 통과 (" + score + "점)"; }
+    else { report = report + "\n실패 " + fails + "개"; }
+    print(report);
+    dis.setupObject();
+    dis.setText([0, 0], report, "rep", 18, false, "#e8ecf2");
+}

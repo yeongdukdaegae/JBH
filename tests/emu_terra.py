@@ -1,4 +1,4 @@
-# (0.10.1) Terra 붓 (Emulator 「지형 붓」) 시험 — 실행기를 제어 파일과 띄워 terlist · terhit · terbrush (올리기 · 내리기 · 부드럽게 · 평평하게 · 칠하기) · tersave
+# Terra 붓 (Emulator 「지형 붓」) 시험 — 실행기를 제어 파일과 띄워 terlist · terhit · terbrush (올리기 · 내리기 · 부드럽게 · 평평하게 · 칠하기) · tersave
 #   python3 tests/emu_terra.py <jawbreaker 실행기> <프로젝트 폴더 (main.jb = tests/fixtures/ter-main.jb)>
 #   그 뒤 저장한 그림 (16 비트 높이 + 스플랫) 으로 다시 실행해 같은 점의 높이가 같은지 봄 · 겹 그림 (grass.png · rock.png) 은 여기서 만듦
 import mmap, os, shutil, struct, subprocess, sys, tempfile, time, zlib

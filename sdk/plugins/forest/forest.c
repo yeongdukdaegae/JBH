@@ -9,8 +9,8 @@ static const JdhColor UI[9] = { RGB(22, 30, 26), RGB(30, 40, 34), RGB(44, 58, 49
 /* 글자: 형식 · 오류 · 키워드 · 문자열 · 숫자 · 파랑 · 주황 · 로그 시각 · 주석 · 보통 글자 (JDH_NOCOLOR = 기본 테마 색) */
 static const JdhColor SYN[10] = { RGB(120, 220, 160), JDH_NOCOLOR, RGB(250, 140, 110), RGB(232, 210, 120), RGB(170, 200, 255), JDH_NOCOLOR, JDH_NOCOLOR, RGB(90, 112, 96), RGB(110, 138, 116), RGB(222, 232, 222) };
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < 2) return 0;   /* theme() 는 API 2 (0.9.3) 부터 */
-    if (JDH_HAS_PORTABLE(h)) { h->uTheme("숲", 0, UI, SYN); return 1; }   /* OS 공통 (0.10.1) */
+    if (h->api < 2) return 0;   /* theme 는 API 2 부터 */
+    if (JDH_HAS_PORTABLE(h)) { h->uTheme("숲", 0, UI, SYN); return 1; }   /* OS 공통 */
 #ifdef _WIN32
     JdhTheme t; memset(&t, 0, sizeof t); t.name = L"숲"; t.light = 0; memcpy(t.ui, UI, sizeof UI); memcpy(t.syn, SYN, sizeof SYN);
     h->theme(&t);   /* 예전 Windows Dev. (0.9.3 ~ 0.10.0) */

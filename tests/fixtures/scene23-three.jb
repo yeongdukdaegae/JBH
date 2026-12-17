@@ -14,5 +14,5 @@ run{
     jaw.wait(200);
     print(bb.bugMsg);
     print(bs.bugMsg);
-    print("scene23 burst " + bb.bugOn + " " + bs.bugOn);
+    print("scene23 burst " + bb.bugOn + " " + bs.bugOn);   // (0.10.2) 0 0 = 3D 장면 위 2D 층으로 됨
 }

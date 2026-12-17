@@ -1,4 +1,4 @@
-/* 글자 입력 (0.9.1) — jaw.textInput(1); · jaw.setInput("글자"); · 값 jaw.inputText (친 글자 · 조합 중 포함) · jaw.inputDone (Enter → 1 · setInput 까지)
+/* 글자 입력 — jaw.textInput(1); · jaw.setInput("글자"); · 값 jaw.inputText (친 글자 · 조합 중 포함) · jaw.inputDone (Enter → 1 · setInput 까지)
  *   Enter 를 누른 뒤에는 jaw.setInput 을 부를 때까지 더 받지 않음 (그 줄을 꺼내기 전에 다음 글자가 붙지 않게)
  *   기기의 입력기를 그대로 씀 (한글 등) — 휴대폰 (HTML · APK) 은 켜 두면 화면을 누를 때 화면 키보드가 뜸
  *   EXE: SDL 의 글자 입력 (SDL_TEXTINPUT · 조합 중 SDL_TEXTEDITING) · Backspace · Enter · Ctrl+V 붙여넣기 · Ctrl+C 입력 줄 복사 (render.c 가 부름)

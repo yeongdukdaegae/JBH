@@ -15,7 +15,12 @@
 //   dis.setResol(720);          해상도 — 화면의 짧은 쪽을 그 단위 수로 (긴 쪽은 화면 비율대로 · 위치 · 크기 · 마우스 · displayX/Y 모두) · 0 = 화면에 맞춤 (기본) · 16 ~ 100000
 //   dis.setDisplayColor("#hex"); 디스플레이 색을 헥스코드로 설정 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 true · false = jaw.setFps 만큼 그림 · HTML 은 브라우저 주사율 그대로) · oje.setVsync 도 같음
+//   dis.setParticle([x, y], "텍스쳐 id", [크기 x, 크기 y], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   알갱이 (불티 · 먼지 · 김) 를 한 번에 뿌림 — 사방으로 힘 만큼 날아가 0.8 ~ 1.4 초 뒤 사라짐 (텍스쳐 "" = 둥근 점 · 텍스쳐 id = mag.setasTexture 로 만든 것) · 콜라이더 bit = 켜면 부딪혀 튕김 (2D = colliders · 3D = jook 몸 · 지형)
 //   dis.setFullscreen(bit); 전체 화면 켜기 · 끄기 (테두리 없는 전체 화면 · 처음 false · 실행할 때 --fullscreen 과 같음 · HTML 은 키 · 누르기 직후에만 브라우저가 허락) · oje.setFullscreen 도 같음
+//   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 색 보정 — 밝기 · 대비 · 채도 (1 = 그대로 · 0 ~ 4 · 채도 0 = 흑백)
+//   dis.setWarmth(0.5); 색온도 (−1 파랗게 ~ 1 따뜻하게 · 0 = 그대로) · dis.setGamma(1.2); 감마 (0.2 ~ 5 · 1 = 그대로)
+//   dis.setTint("#ff8040", 0.3); 색 입히기 (색 · 세기 0 ~ 1) · dis.setVignette(0.6, 0.5); 가장자리 어둡게 (세기 0 ~ 1 · 시작 거리 0 = 가운데 ~ 1 = 모서리)
+//   dis.resetColor(); 색 보정을 모두 끔 — dis. 는 2D 오브젝트까지 (UI 는 그대로) · oje. 는 3D 장면만 (그 위 2D · UI 는 그대로) · GPU (glm.setGL · HTML) 가 없으면 CPU 로 고침 (느림)
 //   dis.setFont("경로.ttf");      글자 오브젝트(dis.setText)의 글꼴을 바꿈 — 모든 글자가 새 글꼴로 (.ttf 만)
 //                                · 글꼴은 불러오기 · 끌어다 놓기로 프로젝트에 넣음 (파일 목록에서 누르면 미리보기)
 //                                · Magellan 을 쓰면 mag.importFile("fonts/a.ttf") save as ("a"); 로 붙인 이름도 됨: dis.setFont("a");
@@ -89,6 +94,8 @@
 //                                "left" 위치 = 왼쪽 끝 · "right" 오른쪽 끝 · "top" 위 끝 · "bottom" 아래 끝
 //                                "top left" 처럼 둘을 합치면 그 모서리 ("topleft" · "left-top" 도 됨)
 //                                · 글자가 길어지거나 바뀌어도 기준점은 그대로 (왼쪽 맞춤 · 오른쪽 맞춤 점수판 등)
+//   dis.setTextNudge("id", 줄, "left");
+//                                줄 0 = 글자 전체 (위와 같음) · 줄 1 부터 = 여러 줄 글자 중 그 줄만 가로 정렬 ("left" · "center" · "right" · 32 줄까지) · oje 도 같음
 //                                · 눌림 · 트리거 등 판정도 실제 글자 자리로 · nudgeObj 도 기준점에 맞춰 붙임
 //   dis.setObjNudge("id", "left");
 //                                오브젝트(사각형 · 원 · 다각형 · 이미지 · 글자)의 위치 기준점(피벗) — 방식은 setTextNudge 와 같음
@@ -115,6 +122,7 @@
 //                                부모가 움직이면 자식도 같이 움직임 (자식은 따로도 움직일 수 있음)
 //                                · ( ) 안은 id 문자열 — 변수 · "a" + n 도 됨 · "" = 자기 자신 (귀속된 파일)
 //                                자기 자신이나 자신의 자식을 부모로 하면 오류
+//   dis.setParentOf("부모") as ("자식");   dis.setChildOf("자식") as ("부모");   setParent 와 같음 (순서만 다름 · oje 는 3D 도)
 //   dis.setLink("id1", "id2");   두 오브젝트를 묶음 — 어느 쪽이 움직여도 다른 쪽이 같은 만큼 같이 움직임
 //                                · 부모 · 자식 관계와 상관없음 (부모 · 자식끼리 묶어도 한 번만 움직임)
 //                                · 묶인 것끼리 이어짐: setLink("a", "b"); setLink("b", "c"); → a · b · c 가 같이
@@ -123,6 +131,7 @@
 //                                · "<태그>" 가능 (태그가 붙은 오브젝트마다 묶음) · col.setLink 도 같음
 //   dis.escParent("id");         부모 상속 해제 — 이 오브젝트가 부모에게서 떨어짐 (위치 그대로 · 부모가 없으면 아무 일 없음)
 //   dis.splitParent("id");       부모의 가정해체 — 이 오브젝트의 자식을 모두 떼어냄 (자식들은 남고 위치 그대로)
+//   dis.setVector("vid", "a", "b");   두 오브젝트를 잇는 선 (둘이 움직이면 따라감) · dis.setLine("vid", 굵기, 색); 으로 그림 (굵기 = 화면 단위 · 0 = 안 그림)
 //   dis.removeObj("id");         오브젝트 지우기 (자식은 남고 부모 관계만 풀림)
 //   dis.setObjRenderable("id");  어디서나 그림 — 2D 오브젝트는 화면 가운데에서 화면 2배 (같은 비율) 넓이 밖에 오래 있으면 그리기 준비 (글자 그림 · 회전 텍스쳐 …) 를 놓고 기다림 (위치 · 크기는 그대로 · 움직임 · 충돌도 그대로) · 이 오브젝트는 늘 준비해 둠
 //   dis.setObjRenderableOut("id"); setObjRenderable 을 거둠 (다시 2배 넓이 규칙)

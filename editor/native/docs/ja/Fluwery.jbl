@@ -15,7 +15,7 @@
 //   fl.pour("id", [x, y, z], [vx, vy, vz], 毎秒);
 //                                    蛇口 — その場所からその速度で毎秒その数の粒子を注ぐ (液体 id が必要)
 //   fl.stopPour("id");               注ぐのを止める
-//   fl.setSpacing(間隔);             以後の setLiquid の粒子間隔 (0.03 ~ 1 · 初期 0.12) — 小さいほど細かいが重い
+//   fl.setSpacing(間隔);             以後の setLiquid の粒子間隔 (0.01 ~ 1 · 初期 0.12) — 小さいほど細かいが重い
 //   fl.count("id")                   値 · 粒子数 (int · なければ 0)
 //   oje.removeObj("id");             液体を消す
 //

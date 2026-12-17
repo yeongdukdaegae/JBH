@@ -1,4 +1,4 @@
-# (0.10.1) zer.handle — 라우트마다 처리 함수 (이름 있는 함수 · 익명 함수) · 글자를 돌려주면 그것으로 답함 · 처리기 안의 jaw.terminate 로 끝남
+# zer.handle — 라우트마다 처리 함수 (이름 있는 함수 · 익명 함수) · 글자를 돌려주면 그것으로 답함 · 처리기 안의 jaw.terminate 로 끝남
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 dist\bin\jdh.exe new project HandleGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\handle-main.jb HandleGame\main.jb -Force

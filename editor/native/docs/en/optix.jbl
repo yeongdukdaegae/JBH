@@ -16,6 +16,23 @@
 //
 // ── Shadow rays ─────────────────────────
 //   opx.setRayTrace(true);        checks the path between a light and a surface with a ray; hidden places get no light from it (false = off · default off)
+//   opx.setPixeLight(true);      computes the sun and lights per pixel — light pools in the middle of big faces and sharp cone edges (GPU drawing glm.setGL · EXE · HTML · software drawing unchanged · with shadow rays on, lights stay per vertex · false = off · default off)
+//   opx.setRealTransp("pool", true);   realistic transparency — colour-wise absorption by the thickness travelled (water loses red first) · scattering in the body colour · refraction · more reflection at grazing angles (Fresnel) · no boundaries or joint colour inside one body (fluid · overlapping pieces) (clear like glass · colour only faintly where thick · software drawing · GPU drawing glm.setGL · HTML (WebGL2) · false = off)
+//   opx.setRealTransRate(0.3);     how see-through realistic transparency is (1 = like glass · default · towards 0 absorption and scattering grow with thickness until opaque — honey etc. · applies to every realistic transparent object · 0 ~ 1)
+//   opx.setObjRefract("lens", 1.5); refractive index of a realistic transparent object (1 = no bending · water 1.33 · glass 1.5 · diamond 2.42 · default 1.4 · 1 ~ 3) — light really bends at the front and back faces · bounces inside when it cannot leave (total internal reflection) · each colour bends a little differently (rainbow edges)
+//   opx.setRefraction(false, "lens"); turns light bending of a realistic transparent object on or off (off = passes straight like index 1 · transparency and reflection stay) — an empty id "" applies to all (also clears per-object settings) · default on
+//                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
+//   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
+//   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
+//   opx.setShadow(true);           sun shadows — a shadow map in the light direction casts object · tree · terrain shadows on the ground (GPU drawing EXE · default 0 · about 90 m ahead)
+//   opx.setShader(false);           realistic light on / off (default 1 = on · off draws realistic transparency, refraction, metal reflections, mirrors and per-pixel light as plain alpha and plain colour · lights and sparks stay)
+//   opx.isShader                    1 while realistic light is on (bit)
+//   opx.setObjMetal("ball", 0.9, "#e8b860");   metal — reflects the surroundings (sky · ground) tinted by the metal colour + sun glint (reflect rate 0 ~ 1 · 0 = off · colour = gold · copper · silver …)
+//   opx.setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);   spark — a per-pixel glowing disc (additive colour blending) that lights its surroundings meanwhile (radius · strength · fade-in ms · fade-out ms · disappears by itself)
+//   opx.setSpark([0, 1, 0], [0, -1, 0], 60, "#ffb040", 0.2, 1.5, 60, 900);   directional spark — after [x, y, z] a direction [dx, dy, dz] or "model id" + cone angle (degrees · total) — same as opx.setLight · a 3D light cone that way (bright in the middle, fading to the edges and the end) + cone light
+//   opx.setObjBlend("ghost", true);   adds the object's colour onto what is behind it (light · fire · ghost-like see-through · false = normal)
+//   opx.setBlendMode(2, "glass"); blend mode — 0 normal · 1 add · 2 multiply · 3 screen · 4 overlay · 5 subtract · 6 colour only · 7 brightness only · an empty id (or one value) = every 3D object without its own mode · setObjBlend(true) = 1
+//   opx.setObjGlow("orb", 0.6, true);   the object's surface glows in its own colour and lights its surroundings from there (strength = same formula as opx.setLight · 0 = fluorescent (own colour with no light or shade · lights nothing around) · towards -1 the effect fades, -1 = normal object · follows the object · false = off)
 //   · one ray per vertex toward each light (not per pixel · no reflections · no bounced light) — shadow edges are as soft as the vertex spacing
 //   · occluders: cave rock · terrain · objects (moving ones too)
 //   · optimisation: still objects go into a grid and results are cached · for moving objects the range they will sweep is reserved ahead, and only rays crossing it are rechecked each frame
