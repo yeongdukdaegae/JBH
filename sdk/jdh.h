@@ -81,6 +81,14 @@ JDH__IMPORT(tr) int jdh_tr(const char *key, char *out, int n);
 JDH__IMPORT(jaw_setup) void jdh_jaw_setup(const char *path);
 JDH__IMPORT(jaw_send) void jdh_jaw_send(const char *path);
 JDH__IMPORT(jaw_wait) void jdh_jaw_wait(double ms);
+/* 전송 (0.10.2) — 모든 언어 같은 우편함 · JB 는 jaw.transmittToOther("id", 값, 형식) · jaw.isTmed · jaw.TmCn("id", 형식)
+ *   transmittToOther("id", "내용"[, "형식"]);   형식 = "int" · "float" · "bit" · "string" (빼면) · "matrix[행, 열]" · "list" · "compound" — string 이 아니면 내용은 JSON 글자 ("70" · "[1, 2, 3]")
+ *   isTransmitted("id") = 아직 읽지 않은 것이 있음 (1 · 0) · transmittType("id") = 온 형식 ("" = 온 적 없음)
+ *   transmittContent("id"[, "형식"]) = 가장 최근 내용 (글자 · 형식을 적으면 다를 때 게임 오류 · 읽으면 isTransmitted 는 0 · 같은 id 를 다시 읽을 때까지 그대로) */
+JDH__IMPORT(jaw_transmit) void jdh_jaw_transmit(const char *id, const char *msg, const char *ty);
+JDH__IMPORT(jaw_tmed) int jdh_jaw_tmed(const char *id);
+JDH__IMPORT(jaw_tmty) const char *jdh_jaw_tmty(const char *id);
+JDH__IMPORT(jaw_tmcn) const char *jdh_jaw_tmcn(const char *id, const char *want);
 JDH__IMPORT(jaw_var) void *jdh_jaw_var(const char *name, int kind, int rows, int cols);
 JDH__IMPORT(jaw_house) void *jdh_jaw_house(int bytes, int *n);
 /* 엔진 명령을 바로 — jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · 별칭은 jawUse("DisPlayer", "dis") 뒤 "dis.setObjPos"
@@ -93,6 +101,12 @@ JDH__IMPORT(jaw_use) void jdh_jaw_use(const char *lib, const char *alias);
 #define setUpJaw(path) jdh_jaw_setup(path)
 #define sendJaw(path) jdh_jaw_send(path)
 #define jawWait(ms) jdh_jaw_wait(ms)
+#define JDH__TM3(id, msg, ty, ...) jdh_jaw_transmit((id), (msg), (ty))
+#define JDH__TC2(id, ty, ...) jdh_jaw_tmcn((id), (ty))
+#define transmittToOther(...) JDH__TM3(__VA_ARGS__, "string", 0)
+#define isTransmitted(id) jdh_jaw_tmed(id)
+#define transmittType(id) jdh_jaw_tmty(id)
+#define transmittContent(...) JDH__TC2(__VA_ARGS__, "", 0)
 #define jawVarInt(name) ((int *)jdh_jaw_var((name), 1, 0, 0))
 #define jawVarFloat(name) ((double *)jdh_jaw_var((name), 2, 0, 0))
 #define jawVarBit(name) ((unsigned char *)jdh_jaw_var((name), 3, 0, 0))

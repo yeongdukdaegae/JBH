@@ -308,6 +308,8 @@
 //     setUpJaw("文件") = jaw.setup  ·  sendJaw("文件") = jaw.sendto (此流程结束)  ·  jawWait(ms) = jaw.wait (长循环里务必加)
 //     jawVar("hp") 家变量 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名字, 行, 列) → 指针 · Python: .value · 矩阵用 numpy · JS: 类型数组 [0])
 //     jawHouse(字节) 家 (没有就创建 · 起始文件是 C · Python · JS 时)
+//     传送: transmittToOther("id", 值, "类型") · isTransmitted("id") (bit · 有未读) · transmittType("id") (收到的类型) · transmittContent("id", "类型") (该类型的值 · 读取后 isTransmitted = 0)
+//           JB: jaw.transmittToOther("id", 值, 类型); (值 = 变量 · 表达式 · 省略类型则为 string) · jaw.isTmed("id") · jaw.TmCn("id", 类型) — 所有语言 · 所有文件共用一个邮箱 (每个 id 保留最新一条) · 类型不符即报错 (Python · JS 中为可捕获的异常)
 //     直接调用引擎命令: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (值 = JSON) · jawUse("DisPlayer", "dis")
 //                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("库.命令", …)
 //   · 流程像 run 一样有自己的线程 · 一次只运行一个 (全局锁) · 家变量在轮换时以及调用 C · Python · JS 前后同步

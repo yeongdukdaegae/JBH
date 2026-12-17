@@ -85,6 +85,15 @@ static void promoteF(Node *e) {
     if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
     else if (e->k == N_UN && e->op == '-') { e->ty = TY_FLOAT; promoteF(e->a); }
 }
+static int fit(Node *e, int t, int to);
+static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
+    if (!a || a->k != N_STR || !a->tyLit) E(a, "%s 의 마지막 값은 형식입니다 (int · float · bit · string · matrix[행, 열] · list · compound)", who);
+    a->tyOk = 1; const char *s = a->str;
+    if (!strcmp(s, "int")) return TY_INT; if (!strcmp(s, "float") || !strcmp(s, "double")) return TY_FLOAT; if (!strcmp(s, "bit")) return TY_BIT;
+    if (!strcmp(s, "string")) return TY_STRING; if (!strcmp(s, "list")) return TY_LIST; if (!strcmp(s, "compound")) return TY_COMPOUND;
+    if (!strncmp(s, "matrix[", 7) && sscanf(s + 7, "%d, %d", &d[0], &d[1]) == 2) return TY_MATRIX;
+    E(a, "%s 로 보낼 수 있는 형식은 int · float · bit · string · matrix[행, 열] · list · compound 입니다 (받은 형식: %s)", who, s); return 0;
+}
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
     if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);

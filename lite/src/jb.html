@@ -1005,7 +1005,9 @@ function parse(toks,file,kind){
   }
   function dblName(t){if(t.t==='type'&&t.raw){t.t='id';t.v=t.raw;}}   // (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → double = 이름 (parse.c 와 같음)
   function primary(){
-    const t=T();dblName(t);
+    const t=T();
+    if(t.t==='type'&&p>0&&toks[p-1].t==='op'&&toks[p-1].v===','&&toks[p+1].t==='op'&&(toks[p+1].v===')'||(t.v==='matrix'&&toks[p+1].v==='['))){const line=t.line;return N('str',line,{v:tyText1('값의'),tyLit:true});}   // (0.10.2) 마지막 값 자리의 형식 낱말 (parse.c 와 같음)
+    dblName(t);
     if(t.t==='int'||t.t==='float'){p++;return N('num',t.line,{v:t.v,isFloat:t.t==='float',raw:t.raw});}
     if(t.t==='str'){p++;return strNode(t);}
     if(t.t==='kw'&&(t.v==='true'||t.v==='false')){p++;return N('bool',t.line,{v:t.v==='true'});}
@@ -1716,6 +1718,19 @@ const hexOf=b=>Array.from(b,c=>c.toString(16).padStart(2,'0')).join('');
 const dataHex=v=>{const b=dataBytes(v);return b.length<=64?hexOf(b):hexOf(b.subarray(0,32))+`… (${b.length} B)`;};   // 길면 앞 32바이트만
 const JSON_PATH=/^([\p{L}\p{N}_-]+\/)*[\p{L}\p{N}_-]+\.json$/u;
 // JSON → compound (jaw.loadJson): 배열 → compound · 숫자 · 문자열 그대로 · true/false → 1/0 · null → 0 · 맨 바깥이 배열이 아니면 [값]
+function tmEncode(v){return typeof v==='number'?String(v):jbJson(v);}   // (0.10.2) 전송 내용 (string 이 아니면 JSON 글자 · 실행기 json_of 와 같은 꼴)
+function tmDecode(ty,txt,e){   // (0.10.2) jaw.TmCn("id", 형식) → 값
+  if(ty==='string')return txt;
+  if(ty==='int'||ty==='float'||ty==='bit')return Number(txt);
+  let j;try{j=JSON.parse(txt);}catch(_){throw new JBError(`TmCn: ${ty} 로 바꿀 수 없는 내용입니다`,e&&e.line||0,e&&e.file||'');}
+  const m=/^matrix\[(\d+), (\d+)\]$/.exec(ty);
+  if(m){const r=+m[1],c=+m[2],d=[];const bad=()=>{throw new JBError(`TmCn: 내용이 ${ty} 모양이 아닙니다`,e&&e.line||0,e&&e.file||'');};
+    if(!Array.isArray(j))bad();
+    if(r===1&&j.length===c&&j.every(x=>typeof x==='number'))d.push(...j);
+    else if(j.length===r&&j.every(row=>Array.isArray(row)&&row.length===c&&row.every(x=>typeof x==='number')))j.forEach(row=>d.push(...row));else bad();
+    return {r,c,d};}
+  const v=jsonToJb(j);if(typeof v!=='object')throw new JBError(`TmCn: ${ty} 로 바꿀 수 없는 내용입니다`,e&&e.line||0,e&&e.file||'');v.comp=ty==='compound';return v;
+}
 function jsonToJb(v){
   if(Array.isArray(v))return {items:v.map(jsonToJb),comp:true};
   if(typeof v==='number'||typeof v==='string')return v;
@@ -1753,7 +1768,7 @@ const usesDis=mod=>Object.values(mod.uses||{}).some(l=>l==='DisPlayer'||l==='obJ
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},terminateThis:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},transmittToOther:{params:['string','string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   timeSetUtc:{params:['float']},copyText:{params:['string']},pasteText:{params:[]},textInput:{params:['bit']},setInput:{params:['string']},   // 시간대 · 클립보드 · 글자 입력 (C 엔진과 같음)
@@ -1849,6 +1864,13 @@ function check(mod,prog){
   const isNum=t=>t==='int'||t==='float'||t==='bit';
   // 리스트 항목(any)은 실행할 때 형식을 확인 — 쓰이는 곳의 형식을 e.chk 에 적어 둠
   const isNumA=(e,t,w)=>{if(t==='any'){e.chk=w||'float';return true;}return isNum(t);};
+  const tyLitTy=(a,who)=>{   // 전송 형식 → [형식, dims]
+    if(!a||a.k!=='str'||!a.tyLit)throw E(`${who} 의 마지막 값은 형식입니다 (int · float · bit · string · matrix[행, 열] · list · compound)`,a||null);
+    a.tyOk=true;const v=a.v;if(v==='double')return['float',null];
+    if(['int','float','bit','string','list','compound'].includes(v))return[v,null];
+    const m=/^matrix\[(\d+), (\d+)\]$/.exec(v);if(m)return['matrix',[+m[1],+m[2]]];
+    throw E(`${who} 로 보낼 수 있는 형식은 int · float · bit · string · matrix[행, 열] · list · compound 입니다 (받은 형식: ${v})`,a);
+  };
   const promoteF=e=>{if(!e||e.ty!=='int')return;if(e.k==='bin'&&'+-*/%'.includes(e.op)&&e.op.length===1){e.ty='float';promoteF(e.l);promoteF(e.r);}else if(e.k==='un'&&e.op==='-'){e.ty='float';promoteF(e.e);}};   // (0.10.2) float 자리의 정수 계산은 소수로 — 64 / 128 = 0.5
   const fit=(e,t,to)=>{if(to==='float'&&t==='int')promoteF(e);if(t==='any'){if(to==='matrix')return false;e.chk=to;return true;}if(to==='int'&&t==='float'&&e&&e.anyInt)return true;return assignable(to,t);};   // 리스트 항목으로 계산한 값(l[1] - 1)은 int 에도 넣을 수 있음   // list · compound 도 실행할 때 확인
   let curFn=null;   // 지금 검사 중인 함수 (return(값) 용)
@@ -1975,7 +1997,7 @@ function check(mod,prog){
       case 'num':
         if(!e.isFloat&&e.v>2147483647)throw E('int 범위(최대 2147483647)를 넘는 숫자입니다',e);
         return e.ty=e.isFloat?'float':'int';
-      case 'str':return e.ty='string';
+      case 'str':if(e.tyLit&&!e.tyOk)throw E(`형식 '${e.v}' 은(는) 값 자리에 쓸 수 없습니다 — jaw.transmittToOther("id", 값, 형식) · jaw.TmCn("id", 형식) 의 마지막 값에만 씁니다`,e);return e.ty='string';
       case 'bool':return e.ty='bit';
       case 'id':{
         curLine=e.line;
@@ -2232,6 +2254,13 @@ function check(mod,prog){
           if(e.args.length===2){const p2=ex(e.args[1],sc);if(!fit(e.args[1],p2,'int'))throw E(`ping 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: ${tyTxt(p2,e.args[1])}`,e.args[1]);}
           e.peerQ=e.name;return e.ty=e.name==='peerOn'?'bit':(e.name==='stats'||e.name==='conns')?'compound':'int';
         }
+        if((e.name==='isTmed'||e.name==='TmCn')&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // (0.10.2) 전송 받기: jaw.isTmed("id") → bit · jaw.TmCn("id"[, 형식]) → 그 형식 (빼면 string · 가장 최근 · 읽음으로)
+          if(e.name==='TmCn'&&e.args.length===2){const t=ex(e.args[0],sc);if(!fit(e.args[0],t,'string'))throw E(`TmCn 의 첫 값은 문자열 (전송 id) 입니다 — 받은 형식: ${tyTxt(t,e.args[0])}`,e.args[0]);
+            const [w,d]=tyLitTy(e.args[1],'TmCn');if(d)e.dims=d;e.strf='TmCn';return e.ty=w;}
+          if(e.args.length!==1)throw E(`'${e.name}' 은(는) 값 1개 ("전송 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
+          const t=ex(e.args[0],sc);if(!fit(e.args[0],t,'string'))throw E(`${e.name} 의 값은 문자열 (전송 id) 입니다 — 받은 형식: ${tyTxt(t,e.args[0])}`,e.args[0]);
+          e.strf=e.name;return e.ty=e.name==='isTmed'?'bit':'string';
+        }
         if(e.name==='runState'&&(e.lib===null?!uf:hget(mod.uses,e.lib)==='jawbreaker')){   // (0.10.1) jaw.runState("id" · "id.오브젝트") → 0 돎 · 1 얼림 · 2 끝남
           if(e.args.length!==1)throw E(`'runState' 은(는) 값 1개 ("id" · 오브젝트 코드는 "id.오브젝트 id") 가 필요합니다 (받은 값: ${e.args.length}개)`,e);
           const t=ex(e.args[0],sc);if(!fit(e.args[0],t,'string'))throw E(`runState 의 값은 문자열입니다 — 받은 형식: ${tyTxt(t,e.args[0])}`,e.args[0]);
@@ -2368,6 +2397,12 @@ function check(mod,prog){
       const sp=hget(BUILTINS,c.name);
       if(!sp)throw E(`jawbreaker 라이브러리에 '${c.name}' 명령어가 없습니다 (사용 가능: ${Object.keys(BUILTINS).join(', ')})`,c);
       params=sp.params;target={mod:'jawbreaker',name:c.name};
+      if(c.name==='transmittToOther'&&c.args.length===3){   // (0.10.2) jaw.transmittToOther("id", 값, 형식);
+        const [w,d]=tyLitTy(c.args[2],'transmittToOther'),v=c.args[1],t=ex(v,sc);
+        if(w==='matrix'){if(t!=='any'&&(t!=='matrix'||(v.dims&&(v.dims[0]!==d[0]||v.dims[1]!==d[1]))))throw E(`transmittToOther: 내용은 ${c.args[2].v} 이어야 합니다 (받은 형식: ${tyTxt(t,v)})`,v);}
+        else if(!fit(v,t,w))throw E(`transmittToOther: 내용은 ${c.args[2].v} 이어야 합니다 (받은 형식: ${tyTxt(t,v)})`,v);
+        params=['string','any','any'];
+      }
       if((c.name==='breakRun'||c.name==='freezeRun'||c.name==='reviveRun')&&c.args.length===1&&c.args[0].k==='str'){   // (0.10.1) 글자로 쓴 id 는 검사 때 확인
         const v=String(c.args[0].v);
         if(v.includes('.')&&!usesDis(mod))throw E('"run.오브젝트" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다',c.args[0]);
@@ -6780,6 +6815,13 @@ async function execProgram(prog,io,ctl){
           return 0;
         }
         if(e.strf==='fromJson'){const t=ev(e.args[0],env);let v;try{v=JSON.parse(t);}catch(_){throw rt(`fromJson: JSON 이 아닙니다 (${JSON.stringify(String(t).slice(0,40))})`,e);}v=jsonToJb(objPairs(v));return typeof v==='object'?v:{items:[v],comp:true};}
+        if(e.strf==='isTmed'){const m=TMS.get(String(ev(e.args[0],env)));return m&&m.fresh?1:0;}   // (0.10.2) 전송 받기
+        if(e.strf==='TmCn'){const id=String(ev(e.args[0],env)),m=TMS.get(id);
+          if(e.args.length===2){const w=e.args[1].v==='double'?'float':e.args[1].v;
+            if(!m)throw rt(`TmCn("${id.slice(0,70)}"): 아직 온 것이 없습니다 (jaw.isTmed 로 먼저 확인)`,e);
+            if(m.ty!==w)throw rt(`TmCn("${id.slice(0,70)}"): ${m.ty} 로 왔습니다 (${w} 로 받으려 함)`,e);
+            m.fresh=false;return tmDecode(w,m.msg,e);}
+          if(!m)return '';m.fresh=false;return m.msg;}
         if(e.strf==='runId')return runSelf(env);   // (0.10.1) 지금 run 의 id
         if(e.strf==='runState'){const id=String(ev(e.args[0],env));if(id.includes('.')&&e.file&&prog.tasks.get(e.file)&&!usesDis(prog.tasks.get(e.file)))throw rt('runState: "run.오브젝트" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다',e);const r=runCtl(id,3);if(r<0)throw rt(`runState: "${id.slice(0,70)}" 라는 id 의 run 이 없습니다`,e);return r;}
         if(e.strf==='randomToken'){const n=Math.trunc(ev(e.args[0],env));if(!(n>=1&&n<=1024))throw rt(`randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: ${n})`,e);return randTok(n);}
@@ -7448,7 +7490,7 @@ async function execProgram(prog,io,ctl){
   }
   // 파일 최상위 var 를 먼저 만들고, run{ } 블록들은 동시에 실행 (변수는 공유)
   /* jaw.deBug: setup 처럼 띄우되 오류는 그 항목에 (run.c 의 debugThread · debugRun 과 같음) · termDebug = tk.dead */
-  const dbgs=new Map();
+  const dbgs=new Map(),TMS=new Map();   // TMS: (0.10.2) 전송 우편함 (id → {msg, fresh})
   function dbgFail(d,e){
     if(!(e instanceof JBError))throw e;
     if(!d.on){d.on=true;d.msg=String(e.message);d.file=e.file||'';d.line=e.line||0;}
@@ -7757,6 +7799,13 @@ async function execProgram(prog,io,ctl){
           const pr=Promise.resolve().then(()=>runDebug(c.taskPath,d)).catch(e=>{if(!halted)halted=e;});
           bg.add(pr);pr.finally(()=>bg.delete(pr));
           return;
+        }
+        case 'transmittToOther':{   // (0.10.2) jaw.transmittToOther("id", 값[, 형식]); — 다른 파일이 jaw.isTmed · jaw.TmCn 으로 받음 (string 이 아니면 JSON 글자로 둠)
+          const id=String(ev(c.args[0],env));if(!id)throw rt('transmittToOther: 전송 id 가 비었습니다',c);
+          const ty=c.args.length===3?(c.args[2].v==='double'?'float':c.args[2].v):'string',v=ev(c.args[1],env);
+          const m=ty==='string'?String(v):tmEncode(v);
+          if(!TMS.has(id)&&TMS.size>=65536)throw rt('transmittToOther: 전송 id 가 너무 많습니다 (65536 개까지)',c);
+          TMS.set(id,{msg:m,ty,fresh:true});return;
         }
         case 'breakRun':case 'freezeRun':case 'reviveRun':{   // (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 ("id.오브젝트" = 그 오브젝트의 run)
           const id=String(ev(c.args[0],env));

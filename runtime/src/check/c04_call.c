@@ -284,6 +284,12 @@ argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
+    if (IS(M_JAW, "transmittToOther") && c->args.n == 3) {   /* (0.10.2) jaw.transmittToOther("id", 값, 형식); — 내용 = 변수 · 식 (그 형식이어야 함) */
+        int d[2] = {0, 0}; int w = tyLitTy(c->args.v[2], d, "transmittToOther"); Node *v = c->args.v[1]; int t = ex(v, sc, ns);
+        if (w == TY_MATRIX) { if (t != TY_ANY && (t != TY_MATRIX || (v->hasDims && (v->dims[0] != d[0] || v->dims[1] != d[1])))) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v)); }
+        else if (!fit(v, t, w)) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v));
+        np = 3; params[0] = TY_STRING; params[1] = TY_ANY; params[2] = TY_ANY;
+    }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "__leave")) {   /* returnVal; — 값 없는 함수를 중간에 끝냄 */
         if (!curFn) E(c, "returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();");

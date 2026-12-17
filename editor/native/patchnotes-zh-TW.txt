@@ -1,3 +1,7 @@
+0.10.3
+新增
+- 傳送: jaw.transmittToOther("id", 值, 型別) · 接收 jaw.isTmed("id") (bit) · jaw.TmCn("id", 型別) — 值可為變數 · 運算式 · 型別 int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS 透過 JawHelper 的 transmittToOther · isTransmitted · transmittType · transmittContent 使用同一郵箱 · JawHelper 錯誤在 Python · JS 中可作為例外捕捉
+
 0.10.2
 新增
 - obJector 相機值: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (可讀取並恢復拖動後的視角) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) 滾輪 · 雙指捏合改變距離 · orbitLimit(最小距離, 最大距離, 最小仰角, 最大仰角)

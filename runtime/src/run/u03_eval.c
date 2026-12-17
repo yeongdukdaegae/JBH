@@ -135,6 +135,7 @@ static double binNum(Node *e, double x, double y) {
     }
     return 0;
 }
+static char *tmTyNorm(const char *ty, const char *who); static Value tmDecode(Node *e, const char *ty, const char *txt);   /* (0.10.2) 전송 */
 Value ev(Node *e, Env *env) {
     switch (e->k) {
     case N_NUM: return v_num(e->num);
@@ -245,6 +246,15 @@ Value ev(Node *e, Env *env) {
         if (e->isStrf && !strcmp(e->name, "share")) {   /* 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
             Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;
+        }
+        if (e->isStrf && (!strcmp(e->name, "isTmed") || !strcmp(e->name, "TmCn"))) {   /* 전송 받기 */
+            char *id = evs(e->args.v[0], env);
+            if (e->name[0] == 'i') { Value v = v_num(jdh_jaw_tmed(id)); free(id); return v; }
+            if (e->args.n == 2) { const char *ty = e->args.v[1]->str; char *w = tmTyNorm(ty, "TmCn"), sh[80]; const char *have = jdh_jaw_tmty(id); snprintf(sh, sizeof sh, "%.70s", id);
+                if (!*have) { free(id); free(w); RT(e, "TmCn(\"%s\"): 아직 온 것이 없습니다 (jaw.isTmed 로 먼저 확인)", sh); }
+                if (strcmp(have, w)) { char hv[40]; snprintf(hv, sizeof hv, "%s", have); free(id); RT(e, "TmCn(\"%s\"): %s 로 왔습니다 (%s 로 받으려 함)", sh, hv, w); }
+                const char *txt = jdh_jaw_tmcn(id, w); free(id); Value v = tmDecode(e, w, txt); free(w); return v; }
+            Value v = v_str(jdh_jaw_tmcn(id, NULL)); free(id); return v;
         }
         if (e->isStrf && !strcmp(e->name, "runId")) return v_str(rt_run_self(env));   /* 지금 run 의 id */
         if (e->isStrf && !strcmp(e->name, "runState")) {   /* jaw.runState("id" · "id.오브젝트") — 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감 · 아직 시작 안 함) */

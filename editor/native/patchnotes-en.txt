@@ -1,3 +1,7 @@
+0.10.3
+Added
+- transmit: jaw.transmittToOther("id", value, type) · receive with jaw.isTmed("id") (bit) · jaw.TmCn("id", type) — value may be a variable or expression · types int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS use the same mailbox through JawHelper's transmittToOther · isTransmitted · transmittType · transmittContent · JawHelper errors are catchable exceptions in Python · JS
+
 0.10.2
 Added
 - obJector camera values: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (read and restore a dragged view) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) wheel · pinch distance · orbitLimit(min distance, max distance, min pitch, max pitch)

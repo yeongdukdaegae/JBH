@@ -1,3 +1,7 @@
+0.10.3
+追加
+- 送信: jaw.transmittToOther("id", 値, 型) · 受信 jaw.isTmed("id") (bit) · jaw.TmCn("id", 型) — 値に変数 · 式 · 型は int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS も JawHelper の transmittToOther · isTransmitted · transmittType · transmittContent で同じ郵便箱 · JawHelper のエラーは Python · JS で例外として捕まえられる
+
 0.10.2
 追加
 - obJector カメラの値: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (ドラッグで回した視点も読んで戻せる) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) ホイール · ピンチで距離 · orbitLimit(最小距離, 最大距離, 最小高度, 最大高度)

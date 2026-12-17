@@ -7,7 +7,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_NUM:
         if (!e->isFloat && e->num > 2147483647) E(e, "int 범위(최대 2147483647)를 넘는 숫자입니다");
         return e->ty = e->isFloat ? TY_FLOAT : TY_INT;
-    case N_STR: return e->ty = TY_STRING;
+    case N_STR: if (e->tyLit && !e->tyOk) E(e, "형식 '%s' 은(는) 값 자리에 쓸 수 없습니다 — jaw.transmittToOther(\"id\", 값, 형식) · jaw.TmCn(\"id\", 형식) 의 마지막 값에만 씁니다", e->str); return e->ty = TY_STRING;
     case N_BOOL: return e->ty = TY_BIT;
     case N_DPART: {   /* data.이름.getPart(시작, 끝) → data (0 부터 · 끝은 빠짐) */
         dataVar(e, sc, ns);
@@ -347,6 +347,17 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), "share", 0);
             if (e->args.v[0]->k == N_NUM && !(e->args.v[0]->num >= 1 && e->args.v[0]->num <= 1073741824)) E(e->args.v[0], "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다");
             e->isStrf = 1; return e->ty = TY_DATA;
+        }
+        if (jaw && (!strcmp(e->name, "isTmed") || !strcmp(e->name, "TmCn"))) {   /* 전송 받기: jaw.isTmed("id") → bit (새로 온 것이 있음) · jaw.TmCn("id"[, 형식]) → 그 형식 (빼면 string · 가장 최근 내용 · 읽음으로 표시) */
+            if (e->name[0] == 'T' && e->args.n == 2) {
+                int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "TmCn 의 첫 값은 문자열 (전송 id) 입니다 — 받은 형식: %s", tyTxt(t, e->args.v[0]));
+                int d[2] = {0, 0}; int w = tyLitTy(e->args.v[1], d, "TmCn");
+                if (w == TY_MATRIX) { e->dims[0] = d[0]; e->dims[1] = d[1]; e->hasDims = 1; }
+                e->isStrf = 1; return e->ty = w;
+            }
+            if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개 (\"전송 id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
+            { int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "%s 의 값은 문자열 (전송 id) 입니다 — 받은 형식: %s", e->name, tyTxt(t, e->args.v[0])); }
+            e->isStrf = 1; return e->ty = e->name[0] == 'i' ? TY_BIT : TY_STRING;
         }
         if (jaw && !strcmp(e->name, "runState")) {   /* jaw.runState("id" · "id.오브젝트") → int */
             if (e->args.n != 1) E(e, "'runState' 은(는) 값 1개 (\"id\" · 오브젝트 코드는 \"id.오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);

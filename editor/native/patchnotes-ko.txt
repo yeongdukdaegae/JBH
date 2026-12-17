@@ -1,3 +1,7 @@
+0.10.3
+추가
+- 전송: jaw.transmittToOther("id", 값, 형식) · 받기 jaw.isTmed("id") (bit) · jaw.TmCn("id", 형식) — 값에 변수 · 식 · 형식은 int · float · bit · string · list · compound · matrix[r, c] · C · 파이썬 · JS 도 JawHelper 의 transmittToOther · isTransmitted · transmittType · transmittContent 로 같은 우편함 · JawHelper 오류는 파이썬 · JS 에서 예외로 잡힘
+
 0.10.2
 추가
 - obJector 카메라 값: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (끌어서 돌린 시점도 읽고 되살림) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) 휠 · 두 손가락 거리 · orbitLimit(최소 거리, 최대 거리, 최소 고도, 최대 고도)

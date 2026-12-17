@@ -308,6 +308,8 @@
 //     setUpJaw("ファイル") = jaw.setup  ·  sendJaw("ファイル") = jaw.sendto (このフローは終わる)  ·  jawWait(ms) = jaw.wait (長いループに必ず)
 //     jawVar("hp") 家の変数 (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(名前, 行, 列) → ポインタ · Python: .value · 行列は numpy · JS: 型付き配列 [0])
 //     jawHouse(バイト) 家 (なければ作る · 開始ファイルが C · Python · JS のとき)
+//     送信: transmittToOther("id", 値, "型") · isTransmitted("id") (bit · 未読あり) · transmittType("id") (届いた型) · transmittContent("id", "型") (その型の値 · 読むと isTransmitted = 0)
+//           JB は jaw.transmittToOther("id", 値, 型); (値 = 変数 · 式 · 型を省くと string) · jaw.isTmed("id") · jaw.TmCn("id", 型) — 全言語 · 全ファイルが同じ郵便箱 (id ごとに最新 1 つ) · 型が違うとエラー (Python · JS では捕まえられる例外)
 //     エンジンのコマンドを直接: C jawCall("DisPlayer.setObjPos", "[\"hero\", [1, 2]]") · jawGet(…, out, n) (値 = JSON) · jawUse("DisPlayer", "dis")
 //                     Python · JS: jaw.DisPlayer.setObjPos("hero", [1, 2]) · jaw.use("SeongBin", "cam") → jaw.cam.… · jaw.call("ライブラリ.コマンド", …)
 //   · フローは run のように自分のスレッド · 一度に一つだけ動く (グローバルロック) · 家の変数は順番が変わるとき · C · Python · JS を呼ぶ前後に同期

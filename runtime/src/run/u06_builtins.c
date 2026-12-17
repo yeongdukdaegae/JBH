@@ -338,6 +338,13 @@ int jaw_call(Node *c, Env *env) {
         rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
         return S_OK;
     }
+    if (!strcmp(n, "transmittToOther")) {   /* jaw.transmittToOther("id", "내용"); — C · 파이썬 · JS · 다른 JB 파일이 isTmed · TmCn 으로 받음 */
+        char *id = evs(c->args.v[0], env);
+        if (!*id) { free(id); RT(c, "transmittToOther: 전송 id 가 비었습니다"); }
+        const char *ty = c->args.n == 3 ? c->args.v[2]->str : "string"; char *m;
+        if (!strcmp(ty, "string")) m = evs(c->args.v[1], env); else { Value v = ev(c->args.v[1], env); m = json_of(v); v_free(&v); }
+        jdh_jaw_transmit(id, m, ty); free(id); free(m); return S_OK;
+    }
     if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
         char *id = evs(c->args.v[0], env);
         if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
