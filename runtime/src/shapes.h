@@ -247,6 +247,66 @@ static void shLathe(ShPM *m, const double (*pr)[2], int n, int seg) {
     }
     free(row); free(pole);
 }
+/* 돌출 — 외곽선 (x, y 점 n 개) 과 구멍들을 z 로 두께 d 만큼 (앞 z = +d/2 · 뒤 -d/2) · 부분 0 앞면 · 1 뒷면 · 2 옆면
+ *   외곽선은 시계 반대 · 구멍은 시계 방향으로 맞춤 · 앞뒤 면 = 구멍을 다리로 이은 뒤 귀 자르기 (ear clipping) */
+static double shArea2(const double (*P)[2], const int *ix, int n) { double a = 0; for (int i = 0; i < n; i++) { const double *p = P[ix[i]], *q = P[ix[(i + 1) % n]]; a += p[0] * q[1] - q[0] * p[1]; } return a; }
+static int shSegX(const double *a, const double *b, const double *c, const double *d) {   /* 선분 ab · cd 가 끝점 말고 엇갈림 */
+    double d1 = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), d2 = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0]);
+    double d3 = (d[0] - c[0]) * (a[1] - c[1]) - (d[1] - c[1]) * (a[0] - c[0]), d4 = (d[0] - c[0]) * (b[1] - c[1]) - (d[1] - c[1]) * (b[0] - c[0]);
+    return ((d1 > 1e-12 && d2 < -1e-12) || (d1 < -1e-12 && d2 > 1e-12)) && ((d3 > 1e-12 && d4 < -1e-12) || (d3 < -1e-12 && d4 > 1e-12));
+}
+static int shInTri(const double *p, const double *a, const double *b, const double *c) {
+    double d1 = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), d2 = (c[0] - b[0]) * (p[1] - b[1]) - (c[1] - b[1]) * (p[0] - b[0]), d3 = (a[0] - c[0]) * (p[1] - c[1]) - (a[1] - c[1]) * (p[0] - c[0]);
+    return d1 >= -1e-12 && d2 >= -1e-12 && d3 >= -1e-12;
+}
+static void shExtrude(ShPM *m, const double (*P)[2], int np, const int *lo, const int *ln, int nl, double d) {   /* P = 모든 점 · 고리 nl 개 (0 = 외곽선 · 나머지 구멍) · 고리 k = P[lo[k] .. lo[k]+ln[k]) */
+    if (nl < 1 || ln[0] < 3 || d <= 0) return;
+    int **R = (int **)malloc(sizeof(int *) * nl);
+    for (int k = 0; k < nl; k++) { R[k] = (int *)malloc(sizeof(int) * ln[k]); for (int i = 0; i < ln[k]; i++) R[k][i] = lo[k] + i;
+        double a = shArea2(P, R[k], ln[k]); if ((k == 0) == (a < 0)) for (int i = 0; i < ln[k] / 2; i++) { int t = R[k][i]; R[k][i] = R[k][ln[k] - 1 - i]; R[k][ln[k] - 1 - i] = t; } }
+    int *vf = (int *)malloc(sizeof(int) * np), *vb = (int *)malloc(sizeof(int) * np);
+    double x0 = 1e30, y0 = 1e30, x1 = -1e30, y1 = -1e30;
+    for (int i = 0; i < np; i++) { vf[i] = shV(m, P[i][0], P[i][1], d / 2); vb[i] = shV(m, P[i][0], P[i][1], -d / 2); if (i < ln[0]) { if (P[i][0] < x0) x0 = P[i][0]; if (P[i][0] > x1) x1 = P[i][0]; if (P[i][1] < y0) y0 = P[i][1]; if (P[i][1] > y1) y1 = P[i][1]; } }
+    double W = x1 - x0 > 1e-12 ? x1 - x0 : 1, H = y1 - y0 > 1e-12 ? y1 - y0 : 1;
+    /* 구멍 잇기: 가장 오른쪽 점이 큰 구멍부터 · 그 점에서 가장 가깝고 어떤 변과도 엇갈리지 않는 다각형 점으로 다리 */
+    int cap = np + 2 * nl + 4, n = ln[0], *poly = (int *)malloc(sizeof(int) * cap); memcpy(poly, R[0], sizeof(int) * n);
+    int *ord = (int *)malloc(sizeof(int) * nl), no = 0; double *mx = (double *)malloc(sizeof(double) * nl); int *mi = (int *)malloc(sizeof(int) * nl);
+    for (int k = 1; k < nl; k++) { if (ln[k] < 3) continue; mi[k] = 0; for (int i = 1; i < ln[k]; i++) if (P[R[k][i]][0] > P[R[k][mi[k]]][0]) mi[k] = i; mx[k] = P[R[k][mi[k]]][0]; ord[no++] = k; }
+    for (int a = 1; a < no; a++) for (int b = a; b > 0 && mx[ord[b]] > mx[ord[b - 1]]; b--) { int t = ord[b]; ord[b] = ord[b - 1]; ord[b - 1] = t; }
+    for (int oi = 0; oi < no; oi++) { int k = ord[oi]; const double *M = P[R[k][mi[k]]]; int best = -1; double bd = 1e300;
+        for (int i = 0; i < n; i++) { const double *V = P[poly[i]]; double dd = (V[0] - M[0]) * (V[0] - M[0]) + (V[1] - M[1]) * (V[1] - M[1]); if (dd >= bd) continue;
+            int ok = 1; for (int j = 0; j < n && ok; j++) if (shSegX(M, V, P[poly[j]], P[poly[(j + 1) % n]])) ok = 0;
+            for (int q = oi; q < no && ok; q++) { int h = ord[q]; for (int j = 0; j < ln[h] && ok; j++) if (shSegX(M, V, P[R[h][j]], P[R[h][(j + 1) % ln[h]]])) ok = 0; }
+            if (ok) { bd = dd; best = i; } }
+        if (best < 0) continue;
+        int add = ln[k] + 2, *np2 = (int *)malloc(sizeof(int) * (n + add)), w = 0;
+        for (int i = 0; i <= best; i++) np2[w++] = poly[i];
+        for (int j = 0; j <= ln[k]; j++) np2[w++] = R[k][(mi[k] + j) % ln[k]];
+        np2[w++] = poly[best]; for (int i = best + 1; i < n; i++) np2[w++] = poly[i];
+        free(poly); poly = np2; n = w; }
+    /* 귀 자르기 */
+    int *tri = (int *)malloc(sizeof(int) * 3 * (n > 2 ? n : 3)), nt = 0, guard = 0, i = 0;
+    int *L = (int *)malloc(sizeof(int) * n); memcpy(L, poly, sizeof(int) * n); int c = n;
+    while (c > 3 && guard < c * 4) {
+        int a = L[(i + c - 1) % c], b = L[i % c], e = L[(i + 1) % c]; const double *A = P[a], *B = P[b], *E = P[e];
+        double cr = (B[0] - A[0]) * (E[1] - A[1]) - (B[1] - A[1]) * (E[0] - A[0]); int ear = cr > 1e-14;
+        for (int j = 0; j < c && ear; j++) { int q = L[j]; if (q == a || q == b || q == e) continue; const double *Q = P[q];
+            if ((Q[0] == A[0] && Q[1] == A[1]) || (Q[0] == B[0] && Q[1] == B[1]) || (Q[0] == E[0] && Q[1] == E[1])) continue; if (shInTri(Q, A, B, E)) ear = 0; }
+        if (ear) { tri[nt * 3] = a; tri[nt * 3 + 1] = b; tri[nt * 3 + 2] = e; nt++; memmove(L + i % c, L + i % c + 1, sizeof(int) * (c - i % c - 1)); c--; guard = 0; if (i >= c) i = 0; }
+        else { i = (i + 1) % c; guard++; }
+    }
+    if (c == 3) { tri[nt * 3] = L[0]; tri[nt * 3 + 1] = L[1]; tri[nt * 3 + 2] = L[2]; nt++; }
+    for (int t = 0; t < nt; t++) { int a = tri[t * 3], b = tri[t * 3 + 1], e = tri[t * 3 + 2];
+        float uf[6] = {(float)((P[a][0] - x0) / W), (float)(1 - (P[a][1] - y0) / H), (float)((P[b][0] - x0) / W), (float)(1 - (P[b][1] - y0) / H), (float)((P[e][0] - x0) / W), (float)(1 - (P[e][1] - y0) / H)};
+        shF3(m, 0, vf[a], vf[b], vf[e], uf);
+        float ub[6] = {1 - uf[0], uf[1], 1 - uf[4], uf[5], 1 - uf[2], uf[3]}; shF3(m, 1, vb[a], vb[e], vb[b], ub); }
+    /* 옆면: 고리마다 변 i → i+1 (밖에서 볼 때 시계 반대) · u = 둘레 길이 비율 */
+    for (int k = 0; k < nl; k++) { if (ln[k] < 3) continue; double per = 0, acc = 0; for (int q = 0; q < ln[k]; q++) { const double *p = P[R[k][q]], *r = P[R[k][(q + 1) % ln[k]]]; per += hypot(r[0] - p[0], r[1] - p[1]); } if (per <= 0) per = 1;
+        for (int q = 0; q < ln[k]; q++) { int a = R[k][q], b = R[k][(q + 1) % ln[k]]; double l = hypot(P[b][0] - P[a][0], P[b][1] - P[a][1]);
+            float u0 = (float)(acc / per), u1 = (float)((acc + l) / per); acc += l;
+            shF4(m, 2, vf[a], vb[a], vb[b], vf[b], u0, 0, u1, 1); } }
+    for (int k = 0; k < nl; k++) free(R[k]); free(R); free(vf); free(vb); free(poly); free(ord); free(mx); free(mi); free(tri); free(L);
+}
 /* 메타볼 (공 n 개 [x, y, z, 반지름] 이 녹아 붙은 면) — 표면 그물 (surface nets · 사각형 면 → 세분화 · 법선이 고움) · res = 가장 긴 변의 칸 수 · 부분 하나 */
 static void shBlob(ShPM *m, const double (*B)[4], int nb, int res) {
     if (nb < 1) return; res = shClampI(res, 6, 96);

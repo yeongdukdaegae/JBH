@@ -692,4 +692,26 @@ optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, floa
 optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · 색 더해 섞기
 optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · 섞기 방식 (0 ~ 7 · "" = 전체)
 optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · 오브젝트를 광원처럼 (-1 ~ 0 = 형광)
-
+obJector	CamYaw	var	float	CamYaw	obJector · 방위각 (도) · 끌기로 돌린 것도
+obJector	CamPitch	var	float	CamPitch	obJector · 고도 (도)
+obJector	CamDist	var	float	CamDist	obJector · 카메라 거리
+obJector	CamX	var	float	CamX	obJector · 카메라 (눈) X
+obJector	CamY	var	float	CamY	obJector · 카메라 (눈) Y
+obJector	CamZ	var	float	CamZ	obJector · 카메라 (눈) Z
+obJector	CamAtX	var	float	CamAtX	obJector · 보는 곳 X
+obJector	CamAtY	var	float	CamAtY	obJector · 보는 곳 Y
+obJector	CamAtZ	var	float	CamAtZ	obJector · 보는 곳 Z
+obJector	CamZoom	var	float	CamZoom	obJector · 메인 카메라 배율
+obJector	orbitTarget	func	([float.posX, float.posY, float.posZ])	orbitTarget([$0, 0, 0]);	obJector · 각도 · 거리 그대로 보는 곳만 옮김 (… for ms)
+obJector	orbitLimit	func	(float.minDist, float.maxDist, float.minPitch, float.maxPitch)	orbitLimit($0, 0, -89, 89);	obJector · 끌기 · 휠 범위 (거리 · 고도)
+obJector	setExtrude	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.outline, compound.holes, float.thickness, color.color)	setExtrude([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [1, 0], [0, 1]], [], 0.2, "#ffffff");	obJector · 2D 외곽선 · 구멍을 두께만큼 돌출
+obJector	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	obJector · 부모 · 자식 — setParentOf("부모") as ("자식")
+obJector	setChildOf	func	(string.child)	setChildOf("$0") as ("");	obJector · 자식 · 부모 — setChildOf("자식") as ("부모")
+obJector	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	obJector · 두 오브젝트를 잇는 선
+obJector	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 0.05, "#ffffff");	obJector · 선 그리기 (굵기 · 색)
+DisPlayer	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	DisPlayer · 부모 · 자식 — setParentOf("부모") as ("자식")
+DisPlayer	setChildOf	func	(string.child)	setChildOf("$0") as ("");	DisPlayer · 자식 · 부모 — setChildOf("자식") as ("부모")
+DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	DisPlayer · 두 오브젝트를 잇는 선
+DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 선 그리기 (굵기 · 색)
+Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 화면 2D 글자
+Canvas	TouchedObj	var	string	TouchedObj	Canvas · 마우스 (터치) 아래 오브젝트 id

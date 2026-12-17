@@ -103,6 +103,38 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         char err[300]; Model3 *md = m3_shape(kind, prm, np, err, sizeof err); if (!md) RT(c->args.v[3], "%s", err);
         Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK;
     }
+    if (IS("setText") && c->args.n == 6 && c->args.v[0]->hasDims && c->args.v[0]->dims[1] == 3) {   /* oje.setText([x, y, z], "글자", "id", 크기, 두께, 색) — 글꼴 외곽선을 두께만큼 돌출 · 앞 id_1 · 뒤 id_2 · 옆 id_3 */
+        const char *id = idArg(c, 2, env); if (!*id) RT(c->args.v[2], "글자 오브젝트 id 가 비어 있습니다");
+        double pos[3]; mat13(c->args.v[0], env, pos); char *text = strArg(c->args.v[1], env); double sz = numArg(c->args.v[3], env), th = numArg(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        if (!(sz > 0)) { free(text); RT(c->args.v[3], "글자 크기는 0 보다 커야 합니다"); } if (!(th > 0)) { free(text); RT(c->args.v[4], "3D 글자 두께는 0 보다 커야 합니다"); }
+        if (!*text) { free(text); RT(c->args.v[1], "3D 글자가 비어 있습니다"); }
+        enum { PX = 96 }; int W, H; float *mk = rd_text_mask(text, PX, &W, &H); free(text); if (!mk) RT(c->args.v[1], "글자 모양을 만들지 못했습니다 (글꼴이 없거나 너무 김)");
+        Model3 *md = m3_text3d(mk, W, H, sz / PX, th); free(mk); if (!md || !md->np) RT(c->args.v[1], "글자 모양을 만들지 못했습니다 (그릴 글자가 없음)");
+        double size[3] = {1, 1, 1}; Obj *o = modelPut(id, md, pos, size, color, c); o->m3->base = NULL; return S_OK;
+    }
+    if (IS("setExtrude")) { needObj(c);   /* 외곽선 · 구멍들 · 두께 → 앞 id_1 · 뒤 id_2 · 옆 id_3 */
+        double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
+        const char *id = idArg(c, 2, env); int n0 = 0; double *ol = rowsArg(c->args.v[3], env, 2, &n0, "외곽선 점은 [x, y]");
+        if (n0 < 3) { free(ol); RT(c, "외곽선 점은 3 개 이상이어야 합니다 (받은 수: %d)", n0); }
+        Value hv = ev(c->args.v[4], env); int nh = 0;
+        if (hv.k == V_LIST) nh = hv.u.l->n; else if (!(hv.k == V_MAT && hv.u.m->r * hv.u.m->c == 0)) { char *t = kind_txt(hv); free(ol); v_free(&hv); RT(c, "구멍들은 [[[x, y], …], …] 처럼 구멍마다 점 목록입니다 (없으면 []) (받은 값: %s)", t); }
+        int nl = 1 + nh, *lo = malloc(sizeof(int) * nl), *ln = malloc(sizeof(int) * nl), np = n0, cap = n0 + 16; double (*P)[2] = malloc(sizeof(double) * 2 * cap);
+        memcpy(P, ol, sizeof(double) * 2 * n0); free(ol); lo[0] = 0; ln[0] = n0;
+        for (int h = 0; h < nh; h++) { Value *x = &hv.u.l->items[h]; int k = 0; double *q = NULL;
+            if (x->k == V_MAT && x->u.m->c == 2) { k = x->u.m->r; q = malloc(sizeof(double) * 2 * (k ? k : 1)); memcpy(q, x->u.m->d, sizeof(double) * 2 * k); }
+            else if (x->k == V_LIST) { k = x->u.l->n; q = malloc(sizeof(double) * 2 * (k ? k : 1));
+                for (int j = 0; j < k; j++) { Value *y = &x->u.l->items[j]; if (y->k == V_MAT && y->u.m->r * y->u.m->c == 2) { q[j * 2] = y->u.m->d[0]; q[j * 2 + 1] = y->u.m->d[1]; }
+                    else if (y->k == V_LIST && y->u.l->n == 2 && y->u.l->items[0].k == V_NUM && y->u.l->items[1].k == V_NUM) { q[j * 2] = y->u.l->items[0].u.n; q[j * 2 + 1] = y->u.l->items[1].u.n; }
+                    else { free(q); free(P); free(lo); free(ln); v_free(&hv); RT(c, "구멍 %d 의 %d 번째 점이 [x, y] 가 아닙니다", h + 1, j + 1); } } }
+            else { free(P); free(lo); free(ln); v_free(&hv); RT(c, "구멍 %d 은(는) [[x, y], …] 점 목록이어야 합니다", h + 1); }
+            if (k < 3) { free(q); free(P); free(lo); free(ln); v_free(&hv); RT(c, "구멍 %d 의 점은 3 개 이상이어야 합니다 (받은 수: %d)", h + 1, k); }
+            if (np + k > cap) { cap = (np + k) * 2; P = realloc(P, sizeof(double) * 2 * cap); }
+            memcpy(P + np, q, sizeof(double) * 2 * k); free(q); lo[1 + h] = np; ln[1 + h] = k; np += k; }
+        v_free(&hv);
+        double d = numArg(c->args.v[5], env); if (!(d > 0)) { free(P); free(lo); free(ln); RT(c, "두께는 0 보다 커야 합니다 (받은 값: %g)", d); }
+        char color[8]; colorArg(c->args.v[6], env, color);
+        Model3 *md = m3_extrude((const double (*)[2])P, np, lo, ln, nl, d); free(P); free(lo); free(ln);
+        Obj *o = modelPut(id, md, pos, size, color, c); o->m3->smo = 1; o->m3->base = NULL; return S_OK; }
     if (IS("setLathe")) {   /* oje.setLathe([위치], [크기], "id", [[반지름, 높이], …], 둘레 칸, 색) */
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
@@ -174,7 +206,20 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         CAM3.yaw = numArg(c->args.v[0], env); CAM3.pitch = fmax(-89, fmin(89, numArg(c->args.v[1], env))); double d = numArg(c->args.v[2], env);
         if (!(d > 0)) RT(c->args.v[2], "거리는 0 보다 커야 합니다"); CAM3.dist = d; CAM3.orbit = 1; camOrbitApply(); redraw(); return S_OK;
     }
-    if (IS("orbitDrag")) { CAM3.drag = evn(c->args.v[0], env) != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }
+    if (IS("orbitDrag")) { double v = evn(c->args.v[0], env); CAM3.drag = v >= 1.5 ? 2 : v != 0; if (CAM3.drag && !CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } return S_OK; }   /* 1 = 끌기 · 2 = 끌기 + 휠 · 두 손가락 거리 */
+    if (IS("orbitTarget")) {   /* 각도 · 거리는 그대로 두고 보는 곳만 (for ms = 부드럽게) */
+        double p[3]; mat13(c->args.v[0], env, p); if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; }
+        double ms = c->forExpr ? numArg(c->forExpr, env) : 0; if (ms < 0) RT(c->forExpr, "이동 시간은 0 이상이어야 합니다");
+        if (ms <= 0) { OT_on = 0; for (int q = 0; q < 3; q++) CAM3.at[q] = p[q]; camOrbitApply(); redraw(); return S_OK; }
+        for (int q = 0; q < 3; q++) { OT_from[q] = CAM3.at[q]; OT_to[q] = p[q]; } OT_t0 = perf_now(); OT_ms = ms; OT_on = 1; return S_OK;
+    }
+    if (IS("orbitLimit")) {   /* 끌기 · 휠의 한계 — 거리 [최소, 최대] (최대 0 = 없음) · 고도 [최소, 최대] (도) */
+        double d0 = numArg(c->args.v[0], env), d1 = numArg(c->args.v[1], env), p0 = numArg(c->args.v[2], env), p1 = numArg(c->args.v[3], env);
+        if (d0 < 0 || (d1 > 0 && d1 < d0)) RT(c, "거리 한계는 0 ≤ 최소 ≤ 최대 입니다 (최대 0 = 한계 없음)");
+        if (p0 > p1) RT(c, "고도 한계는 최소 ≤ 최대 입니다");
+        OL_D0 = d0; OL_D1 = d1; OL_P0 = fmax(-89, p0); OL_P1 = fmin(89, p1); OL_ON = 1;
+        if (CAM3.orbit) { olClamp(&CAM3); camOrbitApply(); redraw(); } return S_OK;
+    }
     if (IS("setLight") && c->args.n == 3) {   /* oje.setLight("id", 세기, 색) = 그 오브젝트 (모델 · 면) 자체의 발광 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o->m3 || (o->kind != OK_M3D && o->kind != OK_F3D)) RT(c, "'%s' 은(는) 3D 오브젝트가 아닙니다 (setLight 의 발광은 3D 모델 · 면만)", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0)) RT(c->args.v[1], "발광 세기는 0 이상입니다 (0 = 끔)");
@@ -375,6 +420,9 @@ static int gfxCallInner(Node *c, Env *env) {
         o->hasTex = 1; o->tex.ref = tx->img; o->tex.tid = jb_in(tid); o->tex.path = path; o->tex.x1 = a[0]; o->tex.y1 = a[1]; o->tex.x2 = b[0]; o->tex.y2 = b[1];
         strcpy(o->color, "#ffffff"); redraw(); free(tid);
         return S_OK;
+    }
+    if (T_ == M_CAN && IS("setText")) {   /* can.setText([x, y], …) = 화면 2D 글자 (2D 장면은 dis.setText · 3D 장면은 oje.setText([x, y]) 와 같음) */
+        int o0 = c->oje; c->target = M_DIS; c->oje = (*skf(SCN) & 12) == 8; int r = gfxCallInner(c, env); c->target = M_CAN; c->oje = o0; return r;
     }
     if (T_ == M_CAN) {
         if (IS("bindInput")) {
@@ -803,7 +851,22 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!(n == 0 || (n >= 16 && n <= 100000))) RT(c->args.v[0], "setResol 의 값은 0 (화면에 맞춤) 이나 16 ~ 100000 입니다 (받은 값: %d)", n);
         rd_set_resol(n); redraw(); return S_OK;
     }
-    if (IS("setParent")) {
+    if (IS("setVector")) {   /* dis/oje.setVector("vid", "a", "b") */
+        const char *v = idArg(c, 0, env), *a = idArg(c, 1, env), *b = idArg(c, 2, env); objOf(a, c->args.v[1]); objOf(b, c->args.v[2]);
+        if (a == b) RT(c, "선은 서로 다른 두 오브젝트를 잇습니다 ('%s')", a);
+        VLine *L = NULL; for (int i = 0; i < nVLN; i++) if (VLN[i].id == v) L = &VLN[i];
+        if (!L) { if (nVLN >= VLN_MAX) RT(c, "선 (setVector) 은 %d 개까지입니다", VLN_MAX); L = &VLN[nVLN++]; memset(L, 0, sizeof *L); L->id = v; L->th = 0; }
+        L->a = a; L->b = b; L->dim = c->oje ? 3 : 2; redraw(); return S_OK;
+    }
+    if (IS("setLine")) {   /* dis/oje.setLine("vid", 굵기, 색) — 굵기 0 = 안 그림 */
+        const char *v = idArg(c, 0, env); VLine *L = NULL; for (int i = 0; i < nVLN; i++) if (VLN[i].id == v) L = &VLN[i];
+        if (!L) RT(c->args.v[0], "선 '%s' 이(가) 없습니다 (먼저 setVector(\"%s\", \"오브젝트1\", \"오브젝트2\");)", v, v);
+        double th = numArg(c->args.v[1], env); if (!(th >= 0)) RT(c->args.v[1], "선 굵기는 0 이상입니다");
+        char *h = strArg(c->args.v[2], env); if (!jb_hex_ok(h)) RT(c->args.v[2], "색은 헥스코드여야 합니다 (예: \"#1e90ff\") — 받은 값: \"%s\"", h);
+        unsigned r, g, b, a = 255; const char *x = h[0] == '#' ? h + 1 : h; if (strlen(x) >= 8) sscanf(x, "%2x%2x%2x%2x", &r, &g, &b, &a); else sscanf(x, "%2x%2x%2x", &r, &g, &b); free(h);
+        L->th = th; L->c[0] = r; L->c[1] = g; L->c[2] = b; L->c[3] = a; redraw(); return S_OK;
+    }
+    if (IS("setParent") || IS("setParentOf") || IS("setChildOf")) {   /* 2D · 3D 같음 (3D 는 m3Set 이 자식 · 묶음을 따라 옮김) */
         char *a = strArg(c->relChild, env), *b = strArg(c->relParent, env);
         Obj *ch = objOf(rid(a), c->relChild), *pa = objOf(rid(b), c->relParent); free(a); free(b);
         if (ch == pa) RT(c, "오브젝트 '%s' 을(를) 자기 자신의 부모로 할 수 없습니다", ch->id);
@@ -858,6 +921,15 @@ static int gfxCallInner(Node *c, Env *env) {
         if (old && old->kind == OK_TEXT && !strcmp(old->text, text) && old->size == size && old->outline == outline && !strcmp(old->color, color) && old->pos[0] == pos[0] && old->pos[1] == pos[1]) { free(text); return S_OK; }
         Obj *no = obj_new(id, OK_TEXT); no->text = text; no->size = size; no->outline = outline; strcpy(no->color, color); no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->scale[0] = 0; no->scale[1] = size; velNew(no, old);
         keepRel(old, no); camName(id, c); obj_set(no); redraw(); if (!old) born(no, c); return S_OK;
+    }
+    if (IS("setTextNudge") && c->args.n == 3) {   /* ("id", 줄, 종류) — 줄 0 = 글자 전체 (기준점) · 1 부터 = 그 줄만 가로 정렬 (종류의 left · center · right) */
+        Obj *o = objOf(idArg(c, 0, env), c); int ln = (int)numArg(c->args.v[1], env); char *v = strArg(c->args.v[2], env); int nx, ny, ok = jb_parse_nudge(v, &nx, &ny);
+        if (o->kind != OK_TEXT) RT(c, "'%s' 은(는) 글자 오브젝트가 아니라 기준점을 바꿀 수 없습니다 (setText 로 만든 오브젝트만)", o->id);
+        if (!ok) RT(c->args.v[2], "기준점은 \"center\" · \"left\" · \"right\" · \"top\" · \"bottom\" 또는 \"top left\" 처럼 둘을 합친 것입니다 (받은 값: \"%s\")", v);
+        free(v); if (ln < 0 || ln > 32) RT(c->args.v[1], "줄은 0 (글자 전체) 또는 1 ~ 32 입니다 (받은 값: %d)", ln);
+        if (ln == 0) { if (nx || ny) { o->hasNud = 1; o->nud[0] = nx; o->nud[1] = ny; } else o->hasNud = 0; }
+        else { for (int i = 0; i < ln - 1; i++) if (!o->lal[i]) o->lal[i] = 'c'; o->lal[ln - 1] = nx < 0 ? 'l' : nx > 0 ? 'r' : 'c'; }
+        if (o->hasCol) physKick(o); redraw(); return S_OK;
     }
     if (IS("setTextNudge") || IS("setObjNudge")) {
         Obj *o = objOf(idArg(c, 0, env), c); char *v = strArg(c->args.v[1], env); int nx, ny, ok = jb_parse_nudge(v, &nx, &ny);

@@ -1,5 +1,9 @@
 0.10.2
 Added
+- obJector camera values: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (read and restore a dragged view) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) wheel · pinch distance · orbitLimit(min distance, max distance, min pitch, max pitch)
+- oje.setExtrude(pos, size, "id", outline, holes, thickness, color) — extruded 2D outline · oje.setText([x, y, z], …, thickness, color) — 3D text (Korean · holes kept)
+- 3D parent · child: oje.setParentOf("parent") as ("child") · setChildOf · setLink · escParent · splitParent (setParentOf · setChildOf in dis too)
+- setVector("vid", "a", "b") + setLine("vid", thickness, color) — a line joining two objects (dis · oje) · setTextNudge("id", line, "left") per-line alignment · can.setText · can.TouchedObj
 - Short variable declarations: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (no var · call · the old form still works)
 - Language: digits(x) — number of digits in the integer part (12345 → 5 · sign and fraction ignored · 0 → 1) · EXE · HTML · Lite
 - Closures: anonymous functions capture outer (run · function) variables — the value is copied when made (read-only) · func() int ref(count) { … } shares the same slot as outside (counters · totals)

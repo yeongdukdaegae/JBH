@@ -228,6 +228,7 @@ static LineM lineMeasure(const char *t, double px) {
 typedef struct { double k, asc, desc; } FK;
 static FK fkCache; static int fkOk;
 void rd_font_changed(void) { fkOk = 0; }
+float *rd_text_mask(const char *text, double px, int *W, int *H);
 static FK fontK(void) {
     if (fkOk) return fkCache;
     LineM a = lineMeasure("H가", 100), d = lineMeasure("gjpy", 100);
@@ -322,6 +323,7 @@ static void hexRGB(const char *h, int *r, int *g, int *b) {
     long n = strtol(t, NULL, 16); *r = n >> 16 & 255; *g = n >> 8 & 255; *b = n & 255;
 }
 /* 글자 가림 (mask) 을 만듦 — 크기는 편집기와 같은 W × H */
+static const char *TM_AL;   /* textImgMake 한 번에만: 줄마다 정렬 ('l' 'c' 'r' · 0 = 가운데) */
 static float *textMask(const char *text, double sz, int outline, double s, int *pW, int *pH, float **outlineMask, double *bw, double *bh, unsigned **colBuf, LinkR **links, int *nlinks) {
     FK fk = fontK();
     int n = 1; for (const char *p = text; *p; p++) if (*p == '\n') n++;
@@ -348,7 +350,8 @@ static float *textMask(const char *text, double sz, int outline, double s, int *
     double y0 = H / 2.0 - (n - 1) * lh / 2 + bl;
     for (int i = 0; i < n; i++) {
         if (lk) { lk[i].cb = cb; lk[i].out = out; lk[i].nout = nout; lk[i].cap = cap; }
-        drawLineMask(m, W, H, ls[i], px, W / 2.0, y0 + i * lh, lk ? &lk[i] : NULL);
+        double cx = W / 2.0; if (TM_AL && i < 32 && (TM_AL[i] == 'l' || TM_AL[i] == 'r')) { double lw = lineMeasure(ls[i], px).width; cx = TM_AL[i] == 'l' ? W / 2.0 - hw + lw / 2 : W / 2.0 + hw - lw / 2; }
+        drawLineMask(m, W, H, ls[i], px, cx, y0 + i * lh, lk ? &lk[i] : NULL);
         if (lk) { out = lk[i].out; nout = lk[i].nout; cap = lk[i].cap; }
     }
     LK_FREE();
@@ -824,8 +827,12 @@ static void tcPut(char *key, SDL_Texture *t, int W, int H, double w, double h) {
     if (nTXC == TXC_N) { SDL_DestroyTexture(TXC[0].tex); free(TXC[0].key); memmove(TXC, TXC + 1, sizeof(TXC[0]) * (TXC_N - 1)); nTXC--; }
     TXC[nTXC].key = key; TXC[nTXC].tex = t; TXC[nTXC].W = W; TXC[nTXC].H = H; TXC[nTXC].w = w; TXC[nTXC].h = h; nTXC++;
 }
+float *rd_text_mask(const char *text, double px, int *W, int *H) {   /* 3D 글자 (oje.setText [x, y, z]) 의 모양 — 글자 가림 (0 ~ 1 · 아래로 y) */
+    float *om = NULL; double bw, bh; float *m = textMask(text, px, 0, 1, W, H, &om, &bw, &bh, NULL, NULL, NULL); free(om); return m;
+}
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
-    char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g", text, sz, color, outline, userKey, s);
+    const char *al = TM_AL && *TM_AL ? TM_AL : NULL; char als[34] = ""; if (al) { for (int i = 0; i < 32 && i < 33; i++) als[i] = al[i] ? al[i] : '.'; als[32] = 0; } TM_AL = NULL;
+    char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g\x01%s", text, sz, color, outline, userKey, s, als);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
     if (T->tex && T->key && !T->nlk) tcPut(T->key, T->tex, T->W, T->H, T->w, T->h), T->key = NULL;   /* 바뀌기 전 글자 그림은 버리지 않고 모아 둠 */
     else if (T->tex) SDL_DestroyTexture(T->tex);
@@ -838,7 +845,7 @@ static void textImgMake(TextImg *T, const char *text, double sz, const char *col
     int W, H; float *om = NULL; double bw, bh;
     for (int i = 0; i < T->nlk; i++) free(T->lk[i].url); free(T->lk); T->lk = NULL; T->nlk = 0;
     unsigned *cb = NULL;
-    float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk);
+    TM_AL = al; float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk); TM_AL = NULL;
     if (!m) return;
     int r, g, b; hexRGB(color, &r, &g, &b); int r0 = r, g0 = g, b0 = b;
     double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255; int orr = lum > 0.55 ? 0 : 255;
@@ -933,8 +940,8 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
 static void drawPrep(Obj *o, double sc) {
     if (o->kind == OK_TEXT) {
         if (!o->text || !*o->text) return;
-        RC *rc = rcOf(o); textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
-        if (o->hasOv && o->ovA > 0) textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
+        RC *rc = rcOf(o); TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        if (o->hasOv && o->ovA > 0) TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
         return;
     }
     if (o->hasTex && o->tex.ref && !o->tex.ref->tlc) {
@@ -1049,11 +1056,11 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->soft && o->soft->dim == 2 && (!o->soft->idle || o->soft->shaped) && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
-        textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
         if (!rc->ti.tex) return;
         drawTexQuad(rc->ti.tex, px, py, rc->ti.w, rc->ti.h, rot, (Uint8)(al * 255 + 0.5));
         if (rc->ti.nlk) linkHit(&rc->ti, px, py, rot);
-        if (ov) { textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
+        if (ov) { TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
         return;
     }
     if (o->hasTex && o->tex.ref && o->tex.ref->tlc) { tlDraw(o, o->tex.ref, px, py, sw, sh, rot, al, ov, oa, vx, vy, vw, vh); return; }

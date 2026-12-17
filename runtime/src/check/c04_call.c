@@ -327,6 +327,8 @@ argCheck:;
         Node *nn = node_new(N_NUM, a->line, a->file); nn->num = ln; snprintf(nn->raw, sizeof nn->raw, "%d", ln);
         c->args.v[0] = nn;
     }
+    if (IS(M_DIS, "setText") && c->oje && c->args.n == 6) { int t0 = ex(c->args.v[0], sc, ns); Node *a0 = c->args.v[0]; if (t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 3) { params[0] = M13; params[4] = F_; } }   /* oje.setText([x, y, z], 글자, id, 크기, 두께, 색) = 3D 돌출 글자 */
+    if (IS(M_DIS, "setTextNudge") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* ("id", 종류) = 글자 전체 (예전 꼴) */
     if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
         int o3 = mod_uses_lib(M, OJE_ID), MV = o3 ? TY_MAT13 : TY_MAT12; const char *xyz = o3 ? "[x, y, z]" : "[x, y]";
         if (IS(M_KEF, "outObjKef") && c->args.n == 3) { np = 3; params[0] = TY_LIST; params[1] = params[2] = TY_STRING; }   /* (["k1", …], "objid", "routeid") 도 됨 */
@@ -397,6 +399,11 @@ argCheck:;
         if (i->ty != TY_COMPOUND) E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
         c->jinfo = i; c->jname = nm;
     }
+    if (IS(M_DIS, "setParentOf") || IS(M_DIS, "setChildOf")) {
+        if (!c->relChild) E(c, "%s 는 'oje.%s(\"…\") as (\"…\");' 형태로 씁니다", c->name, c->name);
+        int t = ex(c->relChild == c->args.v[0] ? c->relParent : (c->relParent == c->args.v[0] ? c->relChild : c->relParent), sc, ns); Node *x2 = c->relChild == c->args.v[0] ? c->relParent : c->relChild;
+        if (!fit(x2, t, TY_STRING)) E(x2, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, x2));
+    }
     if (IS(M_DIS, "setParent")) {
         if (!c->relChild) E(c, "setParent 는 'dis.setParent() (\"자식\") as (\"부모\");' 형태로 씁니다");
         Node *xs[2] = {c->relChild, c->relParent};
@@ -424,7 +431,7 @@ argCheck:;
     } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
-        if (!tw && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));

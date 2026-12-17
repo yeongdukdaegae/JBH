@@ -1,5 +1,9 @@
 0.10.2
 新增
+- obJector 相机值: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (可读取并恢复拖动后的视角) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) 滚轮 · 双指捏合改变距离 · orbitLimit(最小距离, 最大距离, 最小仰角, 最大仰角)
+- oje.setExtrude(位置, 尺寸, "id", 轮廓, 孔, 厚度, 颜色) — 挤出 2D 轮廓 · oje.setText([x, y, z], …, 厚度, 颜色) — 3D 文字 (韩文 · 孔照样)
+- 3D 父 · 子: oje.setParentOf("父") as ("子") · setChildOf · setLink · escParent · splitParent (dis 也有 setParentOf · setChildOf)
+- setVector("vid", "a", "b") + setLine("vid", 粗细, 颜色) — 连接两个对象的线 (dis · oje) · setTextNudge("id", 行, "left") 每行对齐 · can.setText · can.TouchedObj
 - 简短变量声明: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (省略 var · call · 旧写法照常可用)
 - 语言: digits(x) — 数字整数部分的位数 (12345 → 5 · 忽略符号和小数 · 0 → 1) · EXE · HTML · Lite
 - 闭包: 匿名函数捕获外部 (run · 函数) 变量 — 创建时复制其值 (只读) · func() int ref(count) { … } 与外部共用同一格 (计数器 · 累计)

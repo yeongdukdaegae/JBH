@@ -402,6 +402,18 @@ Value gfx_value(Node *e, Env *env) {
             if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
             if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
             if (!strcmp(e->name, "TouchCount")) return v_num(in_touch(-1, NULL, NULL));
+            if (!strcmp(e->name, "TouchedObj")) {   /* 손가락 (첫째) 또는 마우스 밑의 오브젝트 id — UI 위부터 · 3D 는 모델 id · 없으면 "" */
+                double ux, uy, wx, wy;
+                if (!in_touch(0, &ux, &uy)) { if (!in_mouse_in()) return v_str(""); in_mouse(&ux, &uy); }
+                toW(ux, uy, &wx, &wy);
+                DrawList dl; gfx_draw_list(&dl); Obj *hit = NULL;
+                for (int pass = 0; pass < 2 && !hit; pass++) {
+                    if (pass == 1 && gfx_oje()) { Obj *m = NULL, *f = rd_pick3d(ux, uy, &m); hit = m ? m : f; if (hit) break; }
+                    for (int i = dl.n - 1; i >= 0 && !hit; i--) { Obj *o = dl.v[i]; if (o->kind >= OK_M3D || o->kind == OK_NONE || !live(o) || (o->ui != 0) != (pass == 0)) continue;
+                        if (o->kind == OK_TEXT) fitText(o); if (inObj(o, o->ui ? ux : wx, o->ui ? uy : wy)) hit = o; }
+                }
+                return v_str(hit ? hit->id : "");
+            }
             if (!strncmp(e->name, "Touch", 5)) {   /* Touch1X · Touch1Y · Touch2X · Touch2Y — 닿은 차례로 첫째 · 둘째 손가락 (없으면 0) */
                 double tx, ty, wx, wy; if (!in_touch(e->name[5] - '1', &tx, &ty)) return v_num(0);
                 toW(tx, ty, &wx, &wy); return v_num(e->name[6] == 'X' ? wx : wy);
@@ -411,6 +423,7 @@ Value gfx_value(Node *e, Env *env) {
         }
         if (e->target == M_DIS) {
             if (!disOn) return v_num(0);
+            if (e->key >= 100) return v_num(gfx_cam_val(e->key - 100));
             double w, h; rd_size(&w, &h);
             if (!strcmp(e->name, "idWidthmode")) return v_num(w >= h ? 1 : 0);
             return v_num(!strcmp(e->name, "displayX") ? w : h);

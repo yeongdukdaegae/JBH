@@ -33,6 +33,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = i->ty;
     }
     case N_MAT: {
+        if (!e->asList && !e->empty && e->nrows == 1) for (int q = 0; q < e->args.n; q++) if (e->args.v[q]->k == N_MAT && !e->args.v[q]->empty) { e->asList = 1; e->comp = 1; break; }   /* [[x, y], …] 안의 [[…]] = 행렬 목록 (리스트) */
         if (e->asList) {
             if (e->nrows != 1) E(e, "리스트는 [a, b, c] 처럼 한 줄로 씁니다 ('|' 는 쓸 수 없음)");
             for (int q = 0; q < e->args.n; q++) { Node *x = e->args.v[q]; if (e->comp) compMark(x, sc, ns); itemOk(x, ex(x, sc, ns), e->comp); }
@@ -162,9 +163,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const char *n = e->name;
-            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") ? TY_STRING : 0;
-            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", e->name);
+            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") ? TY_STRING : 0;
+            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj)", e->name);
             e->target = M_CAN; return e->ty = t;
+        }
+        if (!strcmp(al, OJE_ID)) {   /* 메인 카메라 읽기 값 (oje 만) */
+            static const char *CN[] = {"CamYaw", "CamPitch", "CamDist", "CamX", "CamY", "CamZ", "CamAtX", "CamAtY", "CamAtZ", "CamZoom"};
+            for (int q = 0; q < 10; q++) if (!strcmp(e->name, CN[q])) { e->target = M_DIS; e->key = 100 + q; return e->ty = TY_FLOAT; }
+            if (strcmp(e->name, "displayX") && strcmp(e->name, "displayY") && strcmp(e->name, "idWidthmode")) E(e, "obJector 에 변수 '%s' 이(가) 없습니다 (사용 가능: displayX, displayY, idWidthmode, CamYaw, CamPitch, CamDist, CamX, CamY, CamZ, CamAtX, CamAtY, CamAtZ, CamZoom)", e->name);
         }
         if (!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) {
             if (strcmp(e->name, "displayX") && strcmp(e->name, "displayY") && strcmp(e->name, "idWidthmode")) E(e, "DisPlayer 에 변수 '%s' 이(가) 없습니다 (사용 가능: displayX, displayY, idWidthmode)", e->name);

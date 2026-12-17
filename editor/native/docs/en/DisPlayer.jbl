@@ -94,6 +94,8 @@
 //                                "left" position = left end · "right" right end · "top" top end · "bottom" bottom end
 //                                combine two like "top left" for that corner ("topleft" · "left-top" work too)
 //                                · the anchor stays put when the text gets longer or changes (left-aligned · right-aligned scores …)
+//   dis.setTextNudge("id", line, "left");
+//                                line 0 = whole text (as above) · line 1 and up = horizontal alignment of that line only in multi-line text ("left" · "center" · "right" · up to 32 lines) · oje too
 //                                · presses · triggers use where the text really is · nudgeObj snaps by the anchor too
 //   dis.setObjNudge("id", "left");
 //                                any object's (box · circle · polygon · image · text) position anchor (pivot) — works like setTextNudge
@@ -120,6 +122,7 @@
 //                                when the parent moves the child moves with it (the child can still move on its own)
 //                                · the ( ) hold id strings — variables · "a" + n work too · "" = itself (bound file)
 //                                an object can't be its own parent or its child's child
+//   dis.setParentOf("parent") as ("child");   dis.setChildOf("child") as ("parent");   same as setParent (only the order differs · oje also in 3D)
 //   dis.setLink("id1", "id2");   tie two objects together — whichever moves, the other moves by the same amount
 //                                · independent of parent/child links (tying a parent and child still moves each once)
 //                                · links chain: setLink("a", "b"); setLink("b", "c"); → a · b · c move together
@@ -128,6 +131,7 @@
 //                                · "<tag>" works (each tagged object is tied) · col.setLink is the same command
 //   dis.escParent("id");         leave the parent — this object detaches from its parent (stays in place · no parent = nothing happens)
 //   dis.splitParent("id");       break up the family — detaches all of this object's children (they stay in place)
+//   dis.setVector("vid", "a", "b");   a line joining two objects (follows them) · draw it with dis.setLine("vid", thickness, color); (thickness in screen units · 0 = hidden)
 //   dis.removeObj("id");         delete an object (its children stay, without a parent)
 //   dis.setObjRenderable("id");  renderable anywhere — 2D objects that stay outside an area twice the screen (same ratio, around the screen centre) drop their draw caches (text images · rotated textures …) and wait (position · size kept · movement · collisions unchanged) · this object always keeps them ready
 //   dis.setObjRenderableOut("id"); undo setObjRenderable (back to the 2× area rule)

@@ -160,6 +160,24 @@ static void ptcEmit3(void) {
         SDL_Color col = {q->c[0], q->c[1], q->c[2], (Uint8)(a * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
     T3_FR = fr; T3_SM = sm; T3_IMG = im;
 }
+static void vlineEmit3(void) {   /* oje.setVector + setLine — 두 오브젝트 사이 띠 (카메라를 봄) */
+    if (!nVLN) return; int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
+    for (int i = 0; i < nVLN; i++) { const VLine *L = &VLN[i]; if (L->dim != 3 || L->th <= 0) continue; double a[3], b[3]; if (!gfx_vline_end(L, 0, a) || !gfx_vline_end(L, 1, b)) continue;
+        double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, m[3] = {(a[0] + b[0]) / 2 - C3E[0], (a[1] + b[1]) / 2 - C3E[1], (a[2] + b[2]) / 2 - C3E[2]}, s[3] = {d[1] * m[2] - d[2] * m[1], d[2] * m[0] - d[0] * m[2], d[0] * m[1] - d[1] * m[0]};
+        double sl = sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]); if (sl < 1e-12) continue; for (int q = 0; q < 3; q++) s[q] *= L->th * 0.5 / sl;
+        double P[4][3]; for (int q = 0; q < 3; q++) { P[0][q] = a[q] + s[q]; P[1][q] = a[q] - s[q]; P[2][q] = b[q] - s[q]; P[3][q] = b[q] + s[q]; }
+        CV A = terCV(P[0], 0, 0), B = terCV(P[1], 0, 1), C = terCV(P[2], 1, 1), D = terCV(P[3], 1, 0);
+        SDL_Color col = {L->c[0], L->c[1], L->c[2], L->c[3]}; triEmit(A, B, C, col, NULL, NULL); triEmit(A, C, D, col, NULL, NULL); triEmit(A, C, B, col, NULL, NULL); triEmit(A, D, C, col, NULL, NULL); }
+    T3_FR = fr; T3_SM = sm; T3_IMG = im;
+}
+static void vlineDraw2(void) {   /* dis.setVector + setLine */
+    for (int i = 0; i < nVLN; i++) { const VLine *L = &VLN[i]; if (L->dim != 2 || L->th <= 0) continue; double a[3], b[3]; if (!gfx_vline_end(L, 0, a) || !gfx_vline_end(L, 1, b)) continue;
+        float ax, ay, bx, by; w2s(a[0], a[1], &ax, &ay); w2s(b[0], b[1], &bx, &by); float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy); if (l < 1e-6f) continue;
+        float h = (float)(L->th * TX_z * TX_d * 0.5); if (h < 0.5f) h = 0.5f; float nx = -dy / l * h, ny = dx / l * h;
+        SDL_Vertex v[4]; float px[4] = {ax + nx, ax - nx, bx - nx, bx + nx}, py[4] = {ay + ny, ay - ny, by - ny, by + ny}; int idx[6] = {0, 1, 2, 0, 2, 3};
+        for (int k = 0; k < 4; k++) { v[k].position.x = px[k]; v[k].position.y = py[k]; v[k].color.r = L->c[0]; v[k].color.g = L->c[1]; v[k].color.b = L->c[2]; v[k].color.a = L->c[3]; v[k].tex_coord.x = v[k].tex_coord.y = 0; }
+        SDL_RenderGeometry(ren, NULL, v, 4, idx, 6); }
+}
 static void ptcDraw2(void) {
     if (!nPTCL) return; ptcStep(2);
     for (int i = 0; i < nPTCL; i++) { const Ptc *q = &PTCL[i]; if (q->dim != 2) continue; float a = ptcFade(q); if (a <= 0.004f) continue;

@@ -45,16 +45,40 @@ static void camFromEyeK(Cam3 *k) {
     k->dist = d; k->pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; k->yaw = atan2(dx, dz) / D2R;
 }
 static void camOrbitApply(void) { camOrbitK(&CAM3); }
+/* 끌기 한계 (orbitLimit) · 보는 곳 트윈 (orbitTarget for ms) */
+static double OL_D0 = 0, OL_D1 = 0, OL_P0 = -89, OL_P1 = 89; static int OL_ON;
+static void olClamp(Cam3 *k) { if (!OL_ON) return; if (OL_D1 > 0 && k->dist > OL_D1) k->dist = OL_D1; if (k->dist < OL_D0) k->dist = OL_D0; k->pitch = fmax(OL_P0, fmin(OL_P1, k->pitch)); }
+static double OT_from[3], OT_to[3], OT_t0, OT_ms; static int OT_on;
+static void camFromEyeK(Cam3 *k);
+double gfx_cam_val(int q) {   /* 0 yaw · 1 pitch · 2 dist · 3..5 눈 · 6..8 보는 곳 · 9 배율 — 궤도가 아니어도 눈 · 보는 곳에서 계산 (CAM3 는 그대로) */
+    Cam3 k = CAM3; if (!k.orbit) camFromEyeK(&k);
+    switch (q) { case 0: return k.yaw; case 1: return k.pitch; case 2: return k.dist; case 3: case 4: case 5: return k.eye[q - 3]; case 6: case 7: case 8: return k.at[q - 6]; case 9: return k.zoom > 0 ? k.zoom : 1; }
+    return 0;
+}
 static void camFromEye(void) { camFromEyeK(&CAM3); }
 /* 이동 · 돌림 트윈 (ms) */
 typedef struct { const char *id; int prop, ease; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
 static T3 *T3S; static int nT3, capT3;
 static int kBoneKids(Obj *o);
 static void kBoneFollow(Obj *o, const double *p0, const double *r0, int depth);
-static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 */
+static void rotMat(const double *rot, double *R); static void rotEul(const double *R, double *rot); static void mvR(const double *R, const double *v, double *o); static void m9mul(const double *A, const double *B, double *O);
+static void m3Rigid(Obj *o, const double *p0, const double *r0, IdSet *seen, int depth) {   /* 3D 부모 (setParentOf · setChildOf) · 묶음 (setLink) — o 가 p0 · r0 에서 지금 자리로 옮겨진 만큼 자식 · 묶인 것을 그대로 따라 옮김 */
+    if (depth > 64) return;
+    double R0[9], R1[9], R0T[9], Rd[9], p1[3] = {o->pos[0], o->pos[1], o->m3->z};
+    rotMat(r0, R0); rotMat(o->m3->rot, R1); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) R0T[i * 3 + j] = R0[j * 3 + i]; m9mul(R1, R0T, Rd);
+    IdSet *sets[2] = {setOf(&kids, o->id, 0), setOf(&links, o->id, 0)};
+    for (int s = 0; s < 2; s++) { IdSet *ks = sets[s]; if (!ks) continue;
+        for (int i = 0; i < ks->n; i++) { Obj *c = obj_get(ks->v[i]); if (!c || c->kind != OK_M3D || !c->m3 || is_has(seen, c->id)) continue; if (s == 0 && c->parent != o->id) continue;
+            is_add(seen, c->id); double cp0[3] = {c->pos[0], c->pos[1], c->m3->z}, cr0[3], d[3], e[3], Rc[9], Rn[9]; memcpy(cr0, c->m3->rot, sizeof cr0);
+            for (int q = 0; q < 3; q++) d[q] = cp0[q] - p0[q]; mvR(Rd, d, e); c->pos[0] = p1[0] + e[0]; c->pos[1] = p1[1] + e[1]; c->m3->z = p1[2] + e[2];
+            rotMat(c->m3->rot, Rc); m9mul(Rd, Rc, Rn); rotEul(Rn, c->m3->rot);
+            if (kBoneKids(c)) kBoneFollow(c, cp0, cr0, 0); m3Rigid(c, cp0, cr0, seen, depth + 1); } }
+}
+static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 · 3D 부모 자식 · 묶음도 따라옴 */
     double p0[3] = {o->pos[0], o->pos[1], o->m3->z}, r0[3]; memcpy(r0, o->m3->rot, sizeof r0);
     if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3);
     if (kBoneKids(o)) kBoneFollow(o, p0, r0, 0);
+    if (setOf(&kids, o->id, 0) || setOf(&links, o->id, 0)) { IdSet seen = {0}; is_add(&seen, o->id); m3Rigid(o, p0, r0, &seen, 0); free(seen.v); }
 }
 static void t3Add(Obj *o, int prop, const double *to, double ms) {
     for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
@@ -75,14 +99,31 @@ static void t3Step(void) {
     }
 }
 /* 화면을 누른 채 끌면 카메라가 가운데 (보는 곳) 를 돎 — 블렌더식 턴테이블 · 물체가 마우스를 따라 돎 */
+static void otStep(void) {   /* orbitTarget for ms — 보는 곳만 부드럽게 (ease out) · 각도 · 거리는 그대로 */
+    if (!OT_on) return; double k = OT_ms > 0 ? (perf_now() - OT_t0) / OT_ms : 1; if (k >= 1) { k = 1; OT_on = 0; }
+    double e = 1 - (1 - k) * (1 - k) * (1 - k);
+    for (int q = 0; q < 3; q++) CAM3.at[q] = OT_from[q] + (OT_to[q] - OT_from[q]) * e;
+    CAM3.orbit = 1; camOrbitApply(); redraw();
+}
 static void ojeDrag(void) {
-    static int held; static double lx, ly;
-    if (!CAM3.drag || !rd_is_open()) { held = 0; return; }
+    static int held, pin, wOn; static double lx, ly, pd, lw;
+    otStep();
+    if (!CAM3.drag || !rd_is_open()) { held = 0; pin = 0; wOn = 0; return; }
+    if (CAM3.drag == 2) {   /* 휠 · 두 손가락 오므리기 = 거리 (휠 값은 누적 → 지난 프레임과의 차) */
+        double wn = in_wheel(), w = wOn ? wn - lw : 0; lw = wn; wOn = 1; if (w != 0) { if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } CAM3.dist *= pow(0.9, w); if (CAM3.dist < 1e-3) CAM3.dist = 1e-3; olClamp(&CAM3); camOrbitApply(); redraw(); }
+        double ax, ay, bx, by;
+        if (in_touch(-1, NULL, NULL) >= 2 && in_touch(0, &ax, &ay) && in_touch(1, &bx, &by)) {
+            double d = hypot(bx - ax, by - ay);
+            if (pin && pd > 1 && d > 1) { if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } CAM3.dist *= pd / d; if (CAM3.dist < 1e-3) CAM3.dist = 1e-3; olClamp(&CAM3); camOrbitApply(); redraw(); }
+            pin = 1; pd = d; held = 0; return;
+        }
+        pin = 0;
+    }
     if (!in_clicked()) { held = 0; return; }
     double mx, my; in_mouse(&mx, &my);
     if (held && (mx != lx || my != ly)) {
         CAM3.yaw -= (mx - lx) * 0.4; CAM3.pitch = fmax(-89, fmin(89, CAM3.pitch - (my - ly) * 0.4));
-        CAM3.orbit = 1; camOrbitApply(); redraw();
+        CAM3.orbit = 1; olClamp(&CAM3); camOrbitApply(); redraw();
     }
     held = 1; lx = mx; ly = my;
 }
@@ -139,6 +180,8 @@ static void yunStep(void) {
 /* optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
 OpxSpark SPKS[SPARK_MAX]; int nSPKS;
 Ptc PTCL[PTC_MAX]; int nPTCL;
+VLine VLN[VLN_MAX]; int nVLN;
+int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
 OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {

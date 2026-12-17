@@ -827,6 +827,63 @@ Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en)
     return m;
 }
 Model3 *m3_lathe(const double (*pr)[2], int n, int seg) { ShPM pm; shInit(&pm); shLathe(&pm, pr, n, seg); return m3FromPM(&pm, "lathe"); }
+Model3 *m3_extrude(const double (*P)[2], int np, const int *lo, const int *ln, int nl, double d) { ShPM pm; shInit(&pm); shExtrude(&pm, P, np, lo, ln, nl, d); return m3FromPM(&pm, "extrude"); }
+/* 3D 글자: 글자 가림 (W × H · 아래로 y) 의 0.5 경계를 marching squares 로 고리로 이어 · 바깥 고리마다 안의 구멍과 함께 돌출 · sc = 화소 → 세계 · d = 두께 */
+static double t3dSeg(const double *a, const double *b, const double *p) { double dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy, t = L > 0 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t; double ex = a[0] + t * dx - p[0], ey = a[1] + t * dy - p[1]; return ex * ex + ey * ey; }
+static void t3dDP(const double (*P)[2], int i0, int i1, double tol2, char *keep) {   /* Douglas-Peucker */
+    if (i1 <= i0 + 1) return; double best = -1; int bi = -1; for (int i = i0 + 1; i < i1; i++) { double e = t3dSeg(P[i0], P[i1], P[i]); if (e > best) { best = e; bi = i; } }
+    if (best > tol2) { keep[bi] = 1; t3dDP(P, i0, bi, tol2, keep); t3dDP(P, bi, i1, tol2, keep); }
+}
+static int t3dIn(const double (*P)[2], int lo, int n, double x, double y) { int c = 0; for (int i = 0, j = n - 1; i < n; j = i++) { const double *a = P[lo + i], *b = P[lo + j]; if ((a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+Model3 *m3_text3d(const float *m0, int W0, int H0, double sc, double d) {
+    int W = W0 + 2, H = H0 + 2; float *m = (float *)calloc((size_t)W * H, sizeof(float)); for (int y = 0; y < H0; y++) memcpy(m + (size_t)(y + 1) * W + 1, m0 + (size_t)y * W0, sizeof(float) * W0);
+    size_t NK = (size_t)W * H * 2; int *nx = (int *)malloc(sizeof(int) * NK); for (size_t k = 0; k < NK; k++) nx[k] = -1;
+    const float th = 0.5f;
+#define HK(x, y) (((y) * W + (x)) * 2)
+#define VK(x, y) (((y) * W + (x)) * 2 + 1)
+    for (int y = 0; y < H - 1; y++) for (int x = 0; x < W - 1; x++) {
+        float a = m[y * W + x], b = m[y * W + x + 1], c = m[(y + 1) * W + x + 1], dd = m[(y + 1) * W + x];
+        int cs = (a >= th) | (b >= th) << 1 | (c >= th) << 2 | (dd >= th) << 3; if (cs == 0 || cs == 15) continue;
+        int T = HK(x, y), B = HK(x, y + 1), L = VK(x, y), R = VK(x + 1, y), ctr = (a + b + c + dd) / 4 >= th;
+        switch (cs) { case 1: nx[L] = T; break; case 2: nx[T] = R; break; case 4: nx[R] = B; break; case 8: nx[B] = L; break;
+            case 3: nx[L] = R; break; case 6: nx[T] = B; break; case 12: nx[R] = L; break; case 9: nx[B] = T; break;
+            case 7: nx[L] = B; break; case 11: nx[B] = R; break; case 13: nx[R] = T; break; case 14: nx[T] = L; break;
+            case 5: if (ctr) { nx[R] = T; nx[L] = B; } else { nx[L] = T; nx[R] = B; } break;
+            case 10: if (ctr) { nx[T] = L; nx[B] = R; } else { nx[T] = R; nx[B] = L; } break; }
+    }
+    double (*P)[2] = NULL; int np = 0, cp = 0, *lo = NULL, *ln = NULL, nr = 0, cr = 0; double (*Q)[2] = NULL; int cq = 0;
+    for (size_t k0 = 0; k0 < NK; k0++) { if (nx[k0] < 0) continue; int nq = 0; size_t k = k0;
+        while (nx[k] >= 0) { int e = (int)(k >> 1), x = e % W, y = e / W, v = k & 1; double px, py; float p0 = m[y * W + x], p1 = v ? m[(y + 1) * W + x] : m[y * W + x + 1]; double t = p1 != p0 ? (th - p0) / (p1 - p0) : 0.5;
+            if (v) { px = x; py = y + t; } else { px = x + t; py = y; }
+            if (nq == cq) { cq = cq ? cq * 2 : 256; Q = realloc(Q, sizeof *Q * cq); } Q[nq][0] = (px - 1 - W0 / 2.0) * sc; Q[nq][1] = -(py - 1 - H0 / 2.0) * sc; nq++;
+            int nn = nx[k]; nx[k] = -1; k = (size_t)nn; }
+        if (nq < 3) continue;
+        char *keep = (char *)calloc(nq + 1, 1); keep[0] = 1; int mid = nq / 2; keep[mid] = 1;
+        double (*R2)[2] = malloc(sizeof *R2 * (nq + 1)); memcpy(R2, Q, sizeof *Q * nq); R2[nq][0] = Q[0][0]; R2[nq][1] = Q[0][1]; keep[nq] = 1;
+        double tol = 0.35 * sc; t3dDP((const double (*)[2])R2, 0, mid, tol * tol, keep); t3dDP((const double (*)[2])R2, mid, nq, tol * tol, keep);
+        int kept = 0; for (int i = 0; i < nq; i++) kept += keep[i];
+        if (kept >= 3) { if (nr == cr) { cr = cr ? cr * 2 : 32; lo = realloc(lo, sizeof(int) * cr); ln = realloc(ln, sizeof(int) * cr); } lo[nr] = np; ln[nr] = kept; nr++;
+            for (int i = 0; i < nq; i++) if (keep[i]) { if (np == cp) { cp = cp ? cp * 2 : 512; P = realloc(P, sizeof *P * cp); } P[np][0] = R2[i][0]; P[np][1] = R2[i][1]; np++; } }
+        free(keep); free(R2); }
+#undef HK
+#undef VK
+    free(Q); free(nx); free(m);
+    ShPM pm; shInit(&pm);
+    if (nr) { double *ar = (double *)malloc(sizeof(double) * nr); double sgn = 0;
+        for (int r = 0; r < nr; r++) { double a = 0; for (int i = 0, j = ln[r] - 1; i < ln[r]; j = i++) a += P[lo[r] + j][0] * P[lo[r] + i][1] - P[lo[r] + i][0] * P[lo[r] + j][1]; ar[r] = a / 2; if (fabs(ar[r]) > fabs(sgn)) sgn = ar[r]; }   /* 가장 큰 고리 = 바깥 → 그 부호가 바깥 */
+        int *own = (int *)malloc(sizeof(int) * nr);
+        for (int r = 0; r < nr; r++) { own[r] = -1; if ((ar[r] > 0) == (sgn > 0)) continue; double best = 1e300;
+            for (int o = 0; o < nr; o++) if ((ar[o] > 0) == (sgn > 0) && fabs(ar[o]) < best && fabs(ar[o]) > fabs(ar[r]) && t3dIn((const double (*)[2])P, lo[o], ln[o], P[lo[r]][0], P[lo[r]][1])) { best = fabs(ar[o]); own[r] = o; } }
+        int *L2 = (int *)malloc(sizeof(int) * nr), *N2 = (int *)malloc(sizeof(int) * nr);
+        double (*G)[2] = malloc(sizeof *G * (np + 1));   /* 바깥 고리 하나 + 그 구멍들만 앞에서부터 모음 (shExtrude 는 받은 점을 다 꼭짓점으로 씀) */
+        for (int o = 0; o < nr; o++) { if ((ar[o] > 0) != (sgn > 0)) continue; int k = 0, ng = 0;
+            for (int r = -1; r < nr; r++) { int q = r < 0 ? o : r; if (r >= 0 && own[r] != o) continue; L2[k] = ng; N2[k++] = ln[q]; memcpy(G + ng, P + lo[q], sizeof *G * ln[q]); ng += ln[q]; }
+            shExtrude(&pm, (const double (*)[2])G, ng, L2, N2, k, d); }
+        free(G);
+        free(ar); free(own); free(L2); free(N2); }
+    free(P); free(lo); free(ln);
+    return m3FromPM(&pm, "text3d");
+}
 Model3 *m3_blob(const double (*bl)[4], int n, int res) { ShPM pm; shInit(&pm); shBlob(&pm, bl, n, res); Model3 *m = m3FromPM(&pm, "blob"); m->relive = 1; return m; }
 static void m3_forget(Model3 *base);
 /* 메타볼 애니메이션: dst 의 내용을 src 로 바꾸고 src 껍데기는 버림 — dst 주소는 그대로 (오브젝트 · 복제본이 같은 것을 가리켜도 안전 · 프레임마다 새 모델이 쌓이지 않음) */

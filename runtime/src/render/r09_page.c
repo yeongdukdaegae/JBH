@@ -172,7 +172,7 @@ static void gamePaint(void) {
         }
         drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
-    ptcDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
+    vlineDraw2(); ptcDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
     cgApply(&CGR[0]);   /* dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */

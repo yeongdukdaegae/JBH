@@ -156,6 +156,11 @@ typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; 
 typedef struct { float p[3], v[3], age, life, s[2], uv[4]; unsigned char c[3], dim, grav, col; void *img; } Ptc;
 #define PTC_MAX 16384
 extern Ptc PTCL[PTC_MAX]; extern int nPTCL;
+/* dis/oje.setVector("vid", "a", "b") — 두 오브젝트를 잇는 선 (둘이 움직이면 따라감) · setLine("vid", 굵기, 색) 으로 그림 */
+typedef struct { const char *id, *a, *b; double th; unsigned char c[4]; int dim; } VLine;
+#define VLN_MAX 1024
+extern VLine VLN[VLN_MAX]; extern int nVLN;
+int gfx_vline_end(const VLine *L, int k, double *p);   /* k 0 = a · 1 = b 의 가운데 (3D 는 x y z) · 없으면 0 */
 void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
@@ -324,6 +329,9 @@ Model3 *m3_cube(void);
 Model3 *m3_sphere(int seg);
 Model3 *m3_shape(const char *kind, const double *prm, int np, char *err, int en);   /* oje.setShape */
 Model3 *m3_lathe(const double (*pr)[2], int n, int seg);
+double gfx_cam_val(int q);
+Model3 *m3_text3d(const float *m, int W, int H, double sc, double d); float *rd_text_mask(const char *text, double px, int *W, int *H);
+Model3 *m3_extrude(const double (*P)[2], int np, const int *lo, const int *ln, int nl, double d);
 Model3 *m3_blob(const double (*b)[4], int n, int res);
 Model3 *m3_smooth(Model3 *base, int level);   /* 0 = 부드러운 음영만 · 1 ~ 4 = Catmull-Clark (캐시) */
 Model3 *m3_plane(void);
@@ -362,7 +370,7 @@ typedef struct Obj {
     int hasTex; TexUse tex; double texRot;   /* texRot = mag.rotateTexture 로 돌린 각도 (도 · 시계 반대 +) */
     Anime *an;
     int ui;
-    int hasNud; int nud[2];
+    int hasNud; int nud[2]; char lal[33];   /* lal = 줄마다 가로 정렬 (setTextNudge("id", 줄, 종류) · 0 = 가운데 · 'l' · 'c' · 'r') */
     int btn; double btnSeen, relSeen; BtnSt *bst;
     int cam; double zoom; const char *follow;
     int spk;

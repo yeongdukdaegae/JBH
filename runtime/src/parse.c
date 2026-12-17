@@ -622,6 +622,11 @@ static Node *stmt(void) {
                 S->p++; opx("."); Tok *pa = ident("부모 오브젝트 id");
                 c->relChild = strN(ch->v, ch->line, 0); c->relParent = strN(pa->v, pa->line, 0);
             }
+            if ((!strcmp(c->name, "setParentOf") || !strcmp(c->name, "setChildOf")) && c->args.n == 1) {   /* setParentOf("부모") as ("자식") · setChildOf("자식") as ("부모") */
+                if (!isKw("as")) E("'as' 가 필요합니다 (예: oje.setParentOf(\"부모\") as (\"자식\");)");
+                S->p++; opx("("); Node *o2 = expr(); opx(")");
+                if (c->name[3] == 'P') { c->relParent = c->args.v[0]; c->relChild = o2; } else { c->relChild = c->args.v[0]; c->relParent = o2; }
+            }
             if (LW("save")) {
                 S->p++; if (!isKw("as")) E("'save' 다음에는 'as' 가 필요합니다 (예: mag.importFile(\"img/a.png\") save as (\"hero\");)");
                 S->p++; c->saveAs = expr();

@@ -43,6 +43,17 @@
 //                                · 면 = "id_1" … (cylinder 1 옆 · 2 위 · 3 아래 · wedge 1 빗면 … · roundbox 는 상자처럼 6 면)
 //   oje.setLathe([x, y, z], [크기], "id", [[반지름, 높이], …], 둘레 칸 (3 ~ 128), 색);
 //                                옆모양 선을 y 축 둘레로 돌려 만듦 (꽃병 · 병 · 체스 말) · 반지름 0 인 점 = 막힌 끝
+//   oje.setExtrude([x, y, z], [크기], "id", [[x, y], …], [[[x, y], …], …], 두께, 색);
+//                                2D 외곽선 (둘째 값) 을 두께만큼 앞뒤로 돌출 · 셋째 값 = 구멍들 (없으면 []) · 면 = "id_1" 앞 · "id_2" 뒤 · "id_3" 옆
+//   oje.setText([x, y, z], "글자", "id", 크기, 두께, 색);
+//                                3D 글자 — 글꼴 외곽선을 두께만큼 돌출 (구멍 · 한글 그대로) · 크기 = 글자 높이 (단위) · 면 = "id_1" 앞 · "id_2" 뒤 · "id_3" 옆
+//                                · [x, y] 로 쓰면 지금처럼 화면 2D 글자 (can.setText 와 같음)
+//   oje.setParentOf("부모") as ("자식");   oje.setChildOf("자식") as ("부모");
+//                                3D 부모 · 자식 — 코드로 부모를 옮기거나 돌리면 (setModelPos · moveModel · setRotation · rotateObj · 이징) 자식도 같이 (위치 · 회전 · 크기는 따로)
+//   oje.setLink("a", "b");      둘을 묶음 — 어느 쪽을 옮기거나 돌려도 같이 · oje.escParent · splitParent 도 2D 와 같음
+//                                · 물리 (jook) 로 움직인 것은 따라가지 않음
+//   oje.setVector("vid", "a", "b");   두 오브젝트를 잇는 선 (둘이 움직이면 따라감 · 같은 vid 로 다시 쓰면 바꿈)
+//   oje.setLine("vid", 굵기, 색);     그 선을 그림 (굵기 = 단위 · 0 = 안 그림)
 //   oje.setBlob([x, y, z], [크기], "id", [[x, y, z, 반지름], …], 촘촘함 (6 ~ 96), 색);
 //                                메타볼 — 공들이 녹아 이어진 모양 (값 = Σ r² / 거리² 이 1 인 곳이 표면) · 반지름이 음수면 그 자리를 파냄
 //                                · 공 좌표는 위치 기준 그대로 · 촘촘함이 클수록 매끈 · 느림 (애니메이션 24 ~ 44 · 정지 64 ~ 96)
@@ -80,6 +91,14 @@
 // ── 카메라 · 빛 ─────────────────────────
 //   oje.orbitCamera(방위각, 고도, 거리);        보는 곳 (기본 [0, 0, 0]) 을 둘러싼 카메라 — 방위각 = 위에서 볼 때 돈 각도 · 고도 = 내려다보는 각도 (-89 ~ 89)
 //   oje.orbitDrag(1);                           화면을 누른 채 끌면 카메라가 돎 (블렌더식 턴테이블 · 물체가 마우스를 따라 돎) · 0 = 끔
+//   oje.orbitDrag(2);                           끌기 + 마우스 휠 · 두 손가락 오므리기로 거리 (가까이 · 멀리)
+//   oje.orbitTarget([x, y, z]);                 각도 · 거리는 그대로 두고 보는 곳만 옮김 · … for 500; = 500 ms 동안 부드럽게 (끝으로 갈수록 느리게)
+//   oje.orbitLimit(최소 거리, 최대 거리, 최소 고도, 최대 고도);   끌기 · 휠로 갈 수 있는 범위 (최대 거리 0 = 끝 없음 · 고도 -89 ~ 89)
+//   oje.CamYaw · oje.CamPitch · oje.CamDist     지금 방위각 (도) · 고도 (도) · 거리 — 끌어서 돌린 것도 반영 (float · 읽기만)
+//   oje.CamX · CamY · CamZ                      카메라 (눈) 위치 · oje.CamAtX · CamAtY · CamAtZ = 보는 곳
+//   oje.CamZoom                                 메인 카메라의 배율 (yun.cam.이름.setZoom · 안 썼으면 1)
+//                                · 궤도가 아닐 때 (setCamera · lookAt · YunMint follow 뒤) 에도 지금 눈 · 보는 곳에서 계산 · 화면이 안 켜졌으면 0
+//                                · 예: var float call y = oje.CamYaw; … 나중에 oje.orbitCamera(y, p, d); 로 되살림
 //   oje.setCamera([눈 x, y, z], [보는 곳 x, y, z]);   카메라 자리와 보는 곳을 바로
 //   oje.setFov(도);                             세로 시야각 (기본 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 빛이 오는 방향 (기본 [-0.4, 1, 0.6] = 왼쪽 위 앞)

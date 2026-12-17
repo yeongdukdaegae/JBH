@@ -1,5 +1,9 @@
 0.10.2
 追加
+- obJector カメラの値: oje.CamYaw · CamPitch · CamDist · CamX/Y/Z · CamAtX/Y/Z · CamZoom (ドラッグで回した視点も読んで戻せる) · oje.orbitTarget([x, y, z]) (… for ms) · orbitDrag(2) ホイール · ピンチで距離 · orbitLimit(最小距離, 最大距離, 最小高度, 最大高度)
+- oje.setExtrude(位置, 大きさ, "id", 輪郭, 穴, 厚さ, 色) — 2D 輪郭の押し出し · oje.setText([x, y, z], …, 厚さ, 色) — 3D 文字 (ハングル · 穴もそのまま)
+- 3D の親 · 子: oje.setParentOf("親") as ("子") · setChildOf · setLink · escParent · splitParent (dis にも setParentOf · setChildOf)
+- setVector("vid", "a", "b") + setLine("vid", 太さ, 色) — 2 つのオブジェクトを結ぶ線 (dis · oje) · setTextNudge("id", 行, "left") 行ごとの揃え · can.setText · can.TouchedObj
 - 短い変数宣言: int a = 5; · float b; · matrix[2, 2] m; · public int hp; (var · call 省略 · 従来の書き方もそのまま)
 - 言語: digits(x) — 数の整数部分の桁数 (12345 → 5 · 符号 · 小数は除く · 0 → 1) · EXE · HTML · Lite
 - クロージャ: 無名関数が外側 (run · 関数) の変数を捕まえる — 作った瞬間の値をコピー (読むだけ) · func() int ref(count) { … } は外側と同じ枠を共有 (カウンタ · 累計)
