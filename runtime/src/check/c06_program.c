@@ -41,7 +41,7 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
     }
     if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
-        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID, OPX_ID};   /* (0.9.10) 대소문자만 틀린 기본 라이브러리 (Use objector) */
+        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID, OPX_ID};   /* 대소문자만 틀린 기본 라이브러리 (Use objector) */
             for (size_t q = 0; q < sizeof BI / sizeof *BI; q++) if (!strcasecmp(id, BI[q])) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use %s call …;' 로 씁니다", id, BI[q]); }
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }
@@ -86,7 +86,7 @@ static void findTask(Node *c, void *ud) {
     if (c->args.v[0]->k != N_STR) jb_fail(f->m->file, c->line, "%s 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.%s(\"tools/a.jb\");)", c->name, c->name);
     f->v = jb_realloc(f->v, sizeof(Node*) * (f->n + 1)); f->v[f->n++] = c;
 }
-/* (0.10.2) .py · .c · .cpp 를 흐름으로 실행 — 그 파일 안의 setUpJaw("…") · sendJaw("…") 글자 상수를 따라가 .jb 를 미리 읽어 검사 */
+/* .py · .c · .cpp 를 흐름으로 실행 — 그 파일 안의 setUpJaw("…") · sendJaw("…") 글자 상수를 따라가 .jb 를 미리 읽어 검사 */
 static const char **FSEEN; static int NFSEEN;
 static Module *loadTask(const char *path);
 static void foreignScan(const char *path) {
@@ -137,7 +137,7 @@ static Module *loadTask(const char *path) {
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = scene; mod->belong[mod->nbelong].id = jb_in(id); mod->nbelong++; }
         }
     }
-    {   /* (0.10.2) run belongObj("id") { } — 이 run 하나만 귀속 (scene 2) · 파일 전체 귀속 (dis.BelongObj) 과 함께 쓰지 않음 */
+    {   /* run belongObj("id") { } — 이 run 하나만 귀속 (scene 2) · 파일 전체 귀속 (dis.BelongObj) 과 함께 쓰지 않음 */
         int fileB = 0; for (int q = 0; q < mod->nbelong; q++) if (mod->belong[q].scene == 0) fileB = 1;
         for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->str) continue;
             if (fileB) jb_fail(path, r->line, "이 파일은 dis.BelongObj 로 파일 전체가 귀속되어 있어 run belongObj 를 함께 쓸 수 없습니다 — 둘 중 하나만 쓰세요");
@@ -167,7 +167,7 @@ static Module *loadTask(const char *path) {
         if (!n) jb_fail(path, c->line, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", raw);
         if (!proj_file(n)) jb_fail(path, c->line, "프로젝트에 '%s' 파일이 없습니다", n);
         size_t L = strlen(n);
-        if (rt_foreign_kind(n) && strcmp(c->name, "deBug")) { c->taskPath = proj_file(n)->path; foreignScan(c->taskPath); continue; }   /* (0.10.2) 파이썬 · C 파일 = 그 언어의 흐름 */
+        if (rt_foreign_kind(n) && strcmp(c->name, "deBug")) { c->taskPath = proj_file(n)->path; foreignScan(c->taskPath); continue; }   /* 파이썬 · C 파일 = 그 언어의 흐름 */
         if (L < 3 || strcmp(n + L - 3, ".jb")) jb_fail(path, c->line, "%s 는 .jb (· .py · .js · .c · .cpp) 파일만 실행할 수 있습니다: %s", c->name, n);
         c->taskPath = proj_file(n)->path;
         if (!strcmp(c->name, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — id 는 식 id.bugLine … 에 쓰므로 이름 꼴의 글자 상수 */
@@ -214,8 +214,8 @@ static Belong *belongAdd(Belong **arr, int *n, const char *id, const char *file)
     return b;
 }
 static int dimsEq(Info *a, int ty, const int *d) { return a->ty == ty && (ty != TY_MATRIX || (a->dims[0] == d[0] && a->dims[1] == d[1])); }
-/* ---------- (0.10.1) 사용자 정의 타입: 모든 파일의 Type 을 모으고 형식 이름을 번호로 ---------- */
-/* (0.10.1) 함수 형식 글자 "func(int, matrix[1, 2], Vec) float" (parse.c 가 만듦) → TY_FN + 번호 */
+/* ---------- 사용자 정의 타입: 모든 파일의 Type 을 모으고 형식 이름을 번호로 ---------- */
+/* 함수 형식 글자 "func(int, matrix[1, 2], Vec) float" (parse.c 가 만듦) → TY_FN + 번호 */
 static int fnTyText(const char *file, int line, const char **pp, int *dims) {
     const char *p = *pp; while (*p == ' ') p++;
     char w[128]; int n = 0; while (*p && (isalnum((unsigned char)*p) || *p == '_' || (unsigned char)*p >= 0x80) && n < 127) w[n++] = *p++; w[n] = 0;
@@ -302,7 +302,7 @@ static void recCollect(void) {
     for (int m = 0; m < nm; m++) recWalk(&ms[m]->ast, ms[m]->file);
     free(ms);
 }
-/* (0.10.2) JawHelper 의 jawCall — 짧은 JB 코드 (Use · var · run{ 명령 }) 하나를 실행 중에 검사 (오류는 jb_fail) */
+/* JawHelper 의 jawCall — 짧은 JB 코드 (Use · var · run{ 명령 }) 하나를 실행 중에 검사 (오류는 jb_fail) */
 Module *jb_snippet(const char *src) {
     Module *saveM = M; int sr = runK, sn = runN; Node *sf = curFn; int so = objCtx;
     Module *mod = jb_calloc(sizeof(Module)); mod->name = jb_in("@JawHelper"); mod->file = "JawHelper"; mod->isLib = 0;
@@ -314,13 +314,13 @@ Module *jb_snippet(const char *src) {
 const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
-    if (rt_foreign_kind(P.main)) foreignScan(P.main); else loadTask(P.main);   /* (0.10.2) 시작 파일이 .py · .c 일 수 있음 */
+    if (rt_foreign_kind(P.main)) foreignScan(P.main); else loadTask(P.main);   /* 시작 파일이 .py · .c 일 수 있음 */
     for (int i = 0; i < P.nfiles; i++) {
         const char *f = P.files[i].path; size_t L = strlen(f);
         if (L < 3 || strcmp(f + L - 3, ".jb") || task_by_path(f)) continue;
         if (hasBelongDecl(P.files[i].text)) loadTask(f);
     }
-    if (JB_CHECK_REL) {   /* (0.10.0) Dev. 의 실시간 검사: 고치는 파일이 main 에서 닿지 않아도 (sendto · setup 없이) 검사 — .jb = 코드 파일처럼 · .jbl = 문법만 */
+    if (JB_CHECK_REL) {   /* Dev. 의 실시간 검사: 고치는 파일이 main 에서 닿지 않아도 (sendto · setup 없이) 검사 — .jb = 코드 파일처럼 · .jbl = 문법만 */
         size_t L = strlen(JB_CHECK_REL); SrcFile *sf = proj_file(JB_CHECK_REL);
         if (sf && L > 3 && !strcmp(JB_CHECK_REL + L - 3, ".jb") && !task_by_path(sf->path)) loadTask(sf->path);
         else if (sf && L > 4 && !strcmp(JB_CHECK_REL + L - 4, ".jbl")) (void)parseFile(sf->path, 1);
@@ -329,12 +329,12 @@ void jb_build(void) {
         Module *m = P.tasks[i]; int k = 0;
         for (Module *a = m->ext; a && k < 64; a = a->ext, k++) if (a == m) jb_fail(m->file, m->extLine, "jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '%s' 로 돌아옴)", m->file);
     }
-    for (int i = 0; i < P.ntasks; i++) {   /* (0.10.1) run call 이름 — 한 파일 안에서는 겹치지 않게 (다른 파일끼리는 같은 이름 = 함께 멈춤 · 얼림) */
+    for (int i = 0; i < P.ntasks; i++) {   /* run call 이름 — 한 파일 안에서는 겹치지 않게 (다른 파일끼리는 같은 이름 = 함께 멈춤 · 얼림) */
         Module *m = P.tasks[i];
         for (int a = 0; a < m->ast.n; a++) { Node *x = m->ast.v[a]; if (x->k != N_RUN || !x->name) continue;
             for (int b = 0; b < a; b++) { Node *y = m->ast.v[b]; if (y->k == N_RUN && y->name && !strcmp(y->name, x->name)) jb_fail(m->file, x->line, "run 이름 '%s' 은(는) 이 파일 %d번째 줄에서 이미 썼습니다", x->name, y->line); } }
     }
-    recCollect();   /* (0.10.1) Type — public 변수 · 함수 표보다 먼저 */
+    recCollect();   /* Type — public 변수 · 함수 표보다 먼저 */
     for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */
         Module *m = P.tasks[i];
         for (int q = 0; q < m->ast.n; q++) {
@@ -384,7 +384,7 @@ void jb_build(void) {
             if (m->belong[q].scene == 1) { belongAdd(&P.sceneBelongs, &P.nsceneBelongs, m->belong[q].id, m->file); m->sceneBound = 1; continue; }
             int dup = 0; for (int k = 0; k < bd[i].n; k++) if (!strcmp(bd[i].ids[k], m->belong[q].id)) dup = 1;
             if (!dup && bd[i].n < 16) bd[i].ids[bd[i].n++] = m->belong[q].id;
-            if (!strcmp(m->file, P.main) && m->belong[q].scene != 2) continue;   /* (0.10.2) run belongObj 는 처음 파일에서도 오브젝트마다 */
+            if (!strcmp(m->file, P.main) && m->belong[q].scene != 2) continue;   /* run belongObj 는 처음 파일에서도 오브젝트마다 */
             belongAdd(&P.belongs, &P.nbelongs, m->belong[q].id, m->file);
         }
     }
@@ -396,7 +396,7 @@ void jb_build(void) {
             for (int q = 0; q < a->ast.n; q++) { Node *s = a->ast.v[q]; if (s->k == N_VAR && !s->pub) { ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = -1; nov++; } }
         int rk = 0;
         for (int q = 0; q < m->ast.n; q++) { Node *r = m->ast.v[q]; if (r->k != N_RUN) continue;
-            for (int k = 0; k < r->body.n; k++) { Node *s = r->body.v[k]; if (s->k == N_VAR && !s->pub && !s->priv) {   /* (0.10.1) private 은 obj.id 로 못 읽음 */ ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = rk; nov++; } }
+            for (int k = 0; k < r->body.n; k++) { Node *s = r->body.v[k]; if (s->k == N_VAR && !s->pub && !s->priv) {   /* private 은 obj.id 로 못 읽음 */ ov = jb_realloc(ov, sizeof(OV) * (nov + 1)); ov[nov].s = s; ov[nov].runK = rk; nov++; } }
             rk++; }
         for (int q = 0; q < nov; q++) {
             Node *s = ov[q].s;

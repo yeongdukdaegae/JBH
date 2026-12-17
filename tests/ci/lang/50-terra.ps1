@@ -1,4 +1,4 @@
-# Terra (0.10.1 · 지형): EXE 로 만들어 돌림 — 평평한 땅 · raise · flatten · setHeight · 잡음 · 겹 · 칠하기 · jook 공이 땅에 내려앉음 · 화면을 로그에 (SHOTL) · 잘못 쓴 줄
+# Terra (지형): EXE 로 만들어 돌림 — 평평한 땅 · raise · flatten · setHeight · 잡음 · 겹 · 칠하기 · jook 공이 땅에 내려앉음 · 화면을 로그에 (SHOTL) · 잘못 쓴 줄
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project TerGame > $null; Copy-Item tests\fixtures\terra-main.jb TerGame\main.jb -Force; Copy-Item examples\jook\floor.png TerGame\ -Force

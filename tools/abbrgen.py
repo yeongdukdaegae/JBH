@@ -1,5 +1,5 @@
-# (0.10.2) 준말 표 tools/abbr.json → runtime/src/abbr.h + Lite (lite/src/jb.html 의 const JB_ABBR=…;)
-# 규칙 (사용자): 10글자 이상 명령 · 첫 단어 (set · get · is · add … 동사) 는 그대로 · 뒤 단어는 머리글자 대문자 · 라이브러리 안에서 겹치지 않음
+# 준말 표 tools/abbr.json → runtime/src/abbr.h + Lite (lite/src/jb.html 의 const JB_ABBR=…;)
+# 규칙: 10글자 이상 명령 · 첫 단어 (set · get · is · add … 동사) 는 그대로 · 뒤 단어는 머리글자 대문자 · 라이브러리 안에서 겹치지 않음
 import json, re
 d = json.load(open('tools/abbr.json', encoding='utf-8'))
 rows = [(lib, a, n) for lib, o in d.items() for n, a in o.items()]

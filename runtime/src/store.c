@@ -1,5 +1,5 @@
 /* Store — 저장 (Use Store call db;) · 엔진 내장 · 웹 판 에디터의 STORE 와 같은 규칙
- *   모음 (collection) 마다 (0.10.1):
+ *   모음 (collection) 마다:
  *     data/<이름>.json = 스냅숏 [[["키", 값], …], [쌓인 값, …], 차례번호] (JB 의 JSON 꼴 · json_of · 예전 판의 두 칸짜리도 읽음)
  *     data/<이름>.log  = 스냅숏 뒤에 바뀐 것을 한 줄씩 덧붙임 — [차례, "s", 키, 값] · [차례, "r", 키] · [차례, "a", 값] · [차례, "u", 키, 칸, 값]
  *       · 쓸 때마다 한 줄만 씀 (예전: 모음 전체를 다시 씀) · 로그가 64KB 를 넘고 스냅숏보다 커지면 합쳐 새 스냅숏 (.tmp → fsync → 바꿔 넣기) 뒤 로그를 지움
@@ -10,7 +10,7 @@
  *   웹 · HTML · APK (wasm): 브라우저 저장 공간에 스냅숏을 통째로 (로그 없음 · 용량이 작아서)
  *   db.set("users", "lee", 값); · db.get("users", "lee") as ("v"); (없으면 그 형식의 기본값) · db.remove · db.keys("users") as ("k"); · db.clear("users");
  *   db.append("log", 값); · db.items("log") as ("c"); · 식: db.has("users", "lee") (bit) · db.count("users") (키 수) · db.length("log") (쌓인 수)
- *   (0.10.1) db.itemsRange("log", 시작, 개수) as ("c") · db.itemAt("log", 번호) as ("v") · db.keysRange("users", 시작, 개수) as ("k") — 번호는 1 부터 · 음수 = 뒤에서 (-1 = 마지막)
+ *   db.itemsRange("log", 시작, 개수) as ("c") · db.itemAt("log", 번호) as ("v") · db.keysRange("users", 시작, 개수) as ("k") — 번호는 1 부터 · 음수 = 뒤에서 (-1 = 마지막)
  *            db.update("users", "lee", "lv", 값); — [["이름", 값], …] 꼴 값의 한 칸만 바꿈 (없으면 덧붙임 · 키가 없으면 새로) · db.flush("모음"); — 디스크까지 (fsync) */
 #include "rt.h"
 #include <stdio.h>
@@ -239,7 +239,7 @@ Value rec_new(int ty);
 static Value defOf(int ty) { if (isRec(ty)) return rec_new(ty); return ty == TY_STRING ? v_str("") : (ty == TY_LIST || ty == TY_COMPOUND) ? v_list(ty == TY_COMPOUND) : v_num(0); }
 static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 변수의 형식 (zer.ask 의 답과 같은 규칙) */
     int ty = info->ty;
-    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "저장된 값 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
+    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "저장된 값 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* */
     if (ty == TY_COMPOUND) { if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
@@ -253,7 +253,7 @@ static Value asType(Value v, Info *info, Node *c) {   /* 꺼낸 값 → 받는 �
     return v;
 }
 static void norm(Value *v) {   /* JSON 으로 한 번 돌림 — 행렬 → 목록 · data → 16진수 글자 (웹의 storeNorm 과 같게) */
-    char *j = json_of(*v), *o = jb_obj_pairs(j); Value w; if (json_parse(o ? o : j, &w) > 0) { v_free(v); *v = w; } free(o); free(j);   /* (0.10.1) 타입 ({ }) → [이름, 값] 짝 */
+    char *j = json_of(*v), *o = jb_obj_pairs(j); Value w; if (json_parse(o ? o : j, &w) > 0) { v_free(v); *v = w; } free(o); free(j);   /* 타입 ({ }) → [이름, 값] 짝 */
     if (v->k == V_LIST) { l_mut(v); v->u.l->comp = 1; }
 }
 static void putAs(Node *c, Env *env, Value v) { Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v; }

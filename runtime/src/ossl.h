@@ -22,7 +22,7 @@ typedef struct {
     void *(*d2i_PKCS12)(void **, const unsigned char **, long); int (*PKCS12_parse)(void *, const char *, void **, void **, void **); void (*PKCS12_free)(void *);
     void (*X509_free)(void *); void (*EVP_PKEY_free)(void *); int (*sk_num)(const void *); void *(*sk_value)(const void *, int); void (*sk_free)(void *);
     void (*ERR_clear)(void);
-    /* libcrypto (0.10.1): PEM (인증서 체인 · 개인 키) */
+    /* libcrypto: PEM (인증서 체인 · 개인 키) */
     void *(*BIO_new_mem_buf)(const void *, int); int (*BIO_free)(void *);
     void *(*PEM_read_bio_X509)(void *, void **, void *, void *); void *(*PEM_read_bio_PrivateKey)(void *, void **, void *, void *);
 } OsslApi;
@@ -33,10 +33,20 @@ static int osslLoad(void) {
     if (!OS.tried) {
         OS.tried = 1;
         signal(SIGPIPE, SIG_IGN);   /* OpenSSL 은 MSG_NOSIGNAL 없이 보냄 — 닫힌 연결에 쓰면 프로그램이 통째로 끝나지 않게 (오류로 돌려받음) */
+#ifdef __APPLE__
+        /* 맥: 시스템 libssl 을 열면 프로세스가 멈춤 (Apple 이 막음) → Homebrew · MacPorts 의 OpenSSL 3 만 */
+        static const char *SL[] = {"/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib", "/usr/local/opt/openssl@3/lib/libssl.3.dylib", "/opt/local/lib/libssl.3.dylib"},
+                          *CL[] = {"/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib", "/usr/local/opt/openssl@3/lib/libcrypto.3.dylib", "/opt/local/lib/libcrypto.3.dylib"};
+#else
         static const char *SL[] = {"libssl.so.3", "libssl.so.1.1", "libssl.so"}, *CL[] = {"libcrypto.so.3", "libcrypto.so.1.1", "libcrypto.so"};
+#endif
         void *s = NULL, *c = NULL;
         for (int i = 0; i < 3 && !s; i++) { c = dlopen(CL[i], RTLD_NOW | RTLD_GLOBAL); if (c) { s = dlopen(SL[i], RTLD_NOW); if (!s) { dlclose(c); c = NULL; } } }   /* 같은 판끼리 (3 + 3 · 1.1 + 1.1) */
+#ifdef __APPLE__
+        if (!s) snprintf(OS.err, sizeof OS.err, "https · wss 를 쓰려면 OpenSSL 3 이 필요합니다 (터미널에서: brew install openssl@3)");
+#else
         if (!s) snprintf(OS.err, sizeof OS.err, "https · wss 를 쓰려면 OpenSSL 이 필요합니다 (libssl.so.3 — 예: sudo apt install libssl3)");
+#endif
         else {
             int miss = 0;
 #define OSF(f, lib, name) do { *(void **)&OS.f = dlsym(lib, name); if (!OS.f) { miss = 1; snprintf(OS.err, sizeof OS.err, "OpenSSL 에 %s 가 없습니다", name); } } while (0)
@@ -148,7 +158,7 @@ static void *tsServerCtx(const unsigned char *pfx, size_t n, const char *pw) {
     OS.ERR_clear();
     return ctx;
 }
-/* (0.10.1) PEM — cert = 서버 인증서 다음에 중간 인증서들 (Let's Encrypt 의 fullchain.pem) · key = 개인 키 (PKCS#8 · RSA · EC · 암호 없음) */
+/* PEM — cert = 서버 인증서 다음에 중간 인증서들 (Let's Encrypt 의 fullchain.pem) · key = 개인 키 (PKCS#8 · RSA · EC · 암호 없음) */
 static void *tsServerCtxPem(const unsigned char *cert, size_t cn, const unsigned char *key, size_t kn) {
     if (!osslLoad() || cn > 0x7fffffff || kn > 0x7fffffff) return NULL;
     void *bc = OS.BIO_new_mem_buf(cert, (int)cn), *bk = OS.BIO_new_mem_buf(key, (int)kn);

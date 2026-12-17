@@ -25,7 +25,7 @@ Set-Content $ds "experimental=0" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe
 Set-Content $ds "experimental=1" -Encoding ascii; $xo = cmd /c "dist\bin\jdh.exe run ExpGame < NUL 2>&1"; if ($LASTEXITCODE -ne 0) { Write-Host "✖ 설정 experimental=1 인데 실패: $xo"; $bad++ }
 if ($null -ne $dsOld) { Set-Content $ds $dsOld -NoNewline } else { Remove-Item $ds }
 Remove-Item Env:JDH_EXP_MARK
-# 실행 오류 (0.9.1): run 안의 오류는 ✖ 줄만 내고 그 run 만 끝 · 다른 run 은 계속 · 끝나면 종료 코드 1 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
+# 실행 오류: run 안의 오류는 ✖ 줄만 내고 그 run 만 끝 · 다른 run 은 계속 · 끝나면 종료 코드 1 (wasm 판도 같은 줄 — runtime/wasm/cmp.sh)
 dist\bin\jdh.exe new project RunErrGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\runerr-main.jb RunErrGame\main.jb -Force
 $re = cmd /c "dist\bin\jdh.exe run RunErrGame < NUL 2>&1"; $rec = $LASTEXITCODE; $re

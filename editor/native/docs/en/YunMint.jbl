@@ -11,6 +11,7 @@
 //   yun.setCam("name");                 make a camera — same position · direction · field of view as the current main camera (zoom 1)
 //   yun.setMainCamas("name");           change the main camera shown on screen ("default" = the first camera)
 //                                       · oje.setCamera · orbitCamera · orbitDrag always move the main camera · light · ambient · drag stay when the camera changes
+//                                       · camera values such as oje.CamYaw · CamX … follow the main camera shown on screen
 //   yun.cam.name.setZoom(zoom);         zoom (1 = as is · 2 = twice as close · must be above 0)
 //   yun.cam.name.moveCamto([x, y, z]) for ms;
 //                                       move the camera (eye) to [x, y, z] over ms — keeps its direction · does not wait · without for = at once · stops following

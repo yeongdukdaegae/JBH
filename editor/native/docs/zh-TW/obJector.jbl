@@ -43,6 +43,17 @@
 //                                · 面 = "id_1" … (cylinder 1 側面 · 2 頂 · 3 底 · wedge 1 斜面 … · roundbox 與盒子一樣 6 個面)
 //   oje.setLathe([x, y, z], [尺寸], "id", [[半徑, 高度], …], 周邊分段 (3 ~ 128), 顏色);
 //                                把側面輪廓線繞 y 軸旋轉產生 (花瓶 · 瓶子 · 棋子) · 半徑為 0 的點 = 封閉端
+//   oje.setExtrude([x, y, z], [尺寸], "id", [[x, y], …], [[[x, y], …], …], 厚度, 顏色);
+//                                把 2D 輪廓 (第 2 個值) 依厚度前後擠出 · 第 3 個值 = 孔 (沒有就寫 []) · 面 = "id_1" 正面 · "id_2" 背面 · "id_3" 側面
+//   oje.setText([x, y, z], "文字", "id", 大小, 厚度, 顏色);
+//                                3D 文字 — 把字型輪廓依厚度擠出 (孔 · 韓文照樣) · 大小 = 文字高度 (單位) · 面 = "id_1" 正面 · "id_2" 背面 · "id_3" 側面
+//                                · 寫成 [x, y] 時仍是畫面 2D 文字 (與 can.setText 相同)
+//   oje.setParentOf("父") as ("子");   oje.setChildOf("子") as ("父");
+//                                3D 父 · 子 — 用程式碼移動或旋轉父物件時 (setModelPos · moveModel · setRotation · rotateObj · 緩動) 子物件一起 (位置 · 旋轉 · 大小各自獨立)
+//   oje.setLink("a", "b");      把兩個綁在一起 — 移動或旋轉任一個都會一起 · oje.escParent · splitParent 與 2D 相同
+//                                · 由物理 (jook) 移動的物件不會跟隨
+//   oje.setVector("vid", "a", "b");   連接兩個物件的線 (物件移動時跟隨 · 用同一個 vid 再寫則取代)
+//   oje.setLine("vid", 粗細, 顏色);   畫出那條線 (粗細 = 單位 · 0 = 不畫)
 //   oje.setBlob([x, y, z], [尺寸], "id", [[x, y, z, 半徑], …], 精細度 (6 ~ 96), 顏色);
 //                                元球 — 球彼此融合的形狀 (Σ r² / 距離² = 1 處為表面) · 半徑為負時挖去該處
 //                                · 球座標以位置為基準 · 越精細越平滑 · 越慢 (動畫 24 ~ 44 · 靜止 64 ~ 96)
@@ -80,6 +91,14 @@
 // ── 相機 · 光 ──────────────────────────
 //   oje.orbitCamera(方位角, 高度角, 距離);      圍繞注視點 (預設 [0, 0, 0]) 的相機 — 方位角 = 從上方看的轉角 · 高度角 = 俯視角 (-89 ~ 89)
 //   oje.orbitDrag(1);                           在屏幕上按住拖動即可旋轉相機 (Blender 式轉台 · 物體跟隨滑鼠) · 0 = 關閉
+//   oje.orbitDrag(2);                           拖動 + 滑鼠滾輪 · 雙指捏合改變距離 (靠近 · 遠離)
+//   oje.orbitTarget([x, y, z]);                 保持角度 · 距離不變，只移動注視點 · … for 500; = 在 500 ms 內平滑移動 (越到最後越慢)
+//   oje.orbitLimit(最小距離, 最大距離, 最小仰角, 最大仰角);   拖動 · 滾輪可到達的範圍 (最大距離 0 = 不限 · 仰角 -89 ~ 89)
+//   oje.CamYaw · oje.CamPitch · oje.CamDist     目前方位角 (度) · 仰角 (度) · 距離 — 包含拖動旋轉的結果 (float · 唯讀)
+//   oje.CamX · CamY · CamZ                      相機 (眼睛) 位置 · oje.CamAtX · CamAtY · CamAtZ = 注視點
+//   oje.CamZoom                                 主相機的倍率 (yun.cam.名稱.setZoom · 沒用過則為 1)
+//                                · 不在環繞模式時 (setCamera · lookAt · YunMint follow 之後) 也依目前眼睛 · 注視點計算 · 畫面沒開啟則為 0
+//                                · 例: var float call y = oje.CamYaw; … 之後用 oje.orbitCamera(y, p, d); 恢復
 //   oje.setCamera([眼 x, y, z], [注視點 x, y, z]);   直接設定相機位置與注視點
 //   oje.setFov(度);                             垂直視野角 (預設 50 · 5 ~ 170)
 //   oje.setLight([x, y, z], 1);                 光照來的方向 (預設 [-0.4, 1, 0.6] = 左上前方)

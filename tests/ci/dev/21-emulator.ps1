@@ -32,10 +32,10 @@ $pj = Get-Content $pt[0].FullName -Raw -Encoding utf8 | ConvertFrom-Json
 if ($pj.format -ne 'jdh-emulator-point' -or $null -eq $pj.gameTimeMs -or $null -eq $pj.seed) { Write-Host "✖ point.json 모양이 다릅니다: $($pj | ConvertTo-Json -Compress)"; exit 1 }
 # 실행 중에 지점 1 불러오기 → 앞 실행을 멈추고 다시 실행 → 지점에 도착 → 멈추지 않고 계속 돎 (0.9.6: 불러오면 굳던 것)
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] loadpt btn=1 arrive=1 running=1 fail=0' -Quiet -Encoding utf8)) { Write-Host '✖ 지점 불러오기 뒤 지점에 도착해 계속 돌지 않았습니다'; exit 1 }
-# (0.9.6b) 편집: 「편집」 단추 → 게임 창을 누르면 오른쪽 칸에 고른 오브젝트 (mint) · 「편집 끝」
+# 편집: 「편집」 단추 → 게임 창을 누르면 오른쪽 칸에 고른 오브젝트 (mint) · 「편집 끝」
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1' -Quiet -Encoding utf8)) { Write-Host '✖ Emulator 「편집」 단추 · 게임 창이 없습니다'; exit 1 }
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] edit btn=1 game=1 sel=1' -Quiet -Encoding utf8)) { Write-Host '::warning::편집 모드에서 누른 오브젝트가 오른쪽 칸에 나오지 않았습니다 (jbdev-shot-emu-edit.bmp 참고)' }
-# (0.10.0) 게임 화면 우클릭 (진짜 마우스 · 편집기에 포커스가 있는 채로) = 오버레이 · 빈 곳 우클릭 = 닫기
+# 게임 화면 우클릭 (진짜 마우스 · 편집기에 포커스가 있는 채로) = 오버레이 · 빈 곳 우클릭 = 닫기
 Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick' -Encoding utf8 | ForEach-Object { Write-Host $_.Line }
 if (-not (Select-String -Path jbdev-shot-emu.log -Pattern '\[emushot\] rclick game=1 state=ok 1 \w+ \S+ \d+ \d 1 .* close=ok \d \w+ \S* ?\d+ \d 0 ' -Quiet -Encoding utf8)) { Write-Host '::warning::게임 화면 우클릭으로 오버레이가 열리지 않았거나 닫히지 않았습니다 (jbdev-shot-emu-ovl.bmp 참고)' }
 if (-not (Select-String -Path jbdev-shot-emu.log -SimpleMatch '[emushot] objpane shown=1' -Quiet -Encoding utf8)) { Write-Host '✖ 오브젝트 창 (왼쪽 도구 창 줄) 이 열리지 않았습니다'; exit 1 }

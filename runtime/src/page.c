@@ -1,4 +1,4 @@
-/* PageJaw — 웹페이지 만들기 (0.10.0a · Use PageJaw call pj;) · 엔진 내장
+/* PageJaw — 웹페이지 만들기 (Use PageJaw call pj;) · 엔진 내장
  *   run{} 안에서 위에서 아래로 쌓음: pj.addTitle("id", "글") · addText · addImage("id", "그림.png", 너비) · addLink("id", "글", "주소")
  *     addButton("id", "글") (식 pj.isClicked("id") = 눌렸으면 1 · 읽으면 지움) · addSpace(높이 px) · addCanvas("id", [너비, 높이]) = 게임 화면 칸
  *     setText("id", "글") · setColor("id", "#색") · removeItem("id") · clearPage() · setPageTitle("탭 제목") · setPageColor("#배경", "#글자") · scrollTo("id")
@@ -45,7 +45,7 @@ __attribute__((export_name("jbw_page_click"))) void jbw_page_click(const char *i
 static void push(void) {}
 #endif
 
-static volatile double PG_VX, PG_VY;   /* (0.10.0a) 지금 보는 자리: 처음 (맨 위 · 왼쪽) = 0, 0 · 한 화면 (창 너비 · 높이) = 1 */
+static volatile double PG_VX, PG_VY;   /* 지금 보는 자리: 처음 (맨 위 · 왼쪽) = 0, 0 · 한 화면 (창 너비 · 높이) = 1 */
 static volatile int PG_PX, PG_PY;      /* 페이지 좌표 (pcd · 정수 px · 페이지 맨 위 · 왼쪽 = 0) — 보는 곳의 왼쪽 위 */
 void pg_view_set(double x, double y, int px, int py) { PG_VX = x; PG_VY = y; PG_PX = px; PG_PY = py; }   /* 그리는 쪽이 부름 (잠그지 않음) */
 double pg_view(int axis) { return axis == 0 ? PG_VX : axis == 1 ? PG_VY : axis == 2 ? PG_PX : PG_PY; }

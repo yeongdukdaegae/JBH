@@ -228,6 +228,7 @@ static LineM lineMeasure(const char *t, double px) {
 typedef struct { double k, asc, desc; } FK;
 static FK fkCache; static int fkOk;
 void rd_font_changed(void) { fkOk = 0; }
+float *rd_text_mask(const char *text, double px, int *W, int *H);
 static FK fontK(void) {
     if (fkOk) return fkCache;
     LineM a = lineMeasure("H가", 100), d = lineMeasure("gjpy", 100);
@@ -264,7 +265,7 @@ static char *linkLine(const char *t, LineLk *L) {
         const char *a = strchr(p, 0x1d), *b = a ? strchr(a, 0x1f) : NULL, *e = b ? strchr(b, 0x1e) : NULL;
         if (!e) { size_t l = strlen(p); memcpy(o + k, p, l); k += l; break; }
         memcpy(o + k, p, (size_t)(a - p)); k += (size_t)(a - p);
-        /* 밑줄만 (0.9.1): 첫 글자가 \x1c 이면 주소 없음 (누를 수 없음) · 색 칸이 비면 글자 색 그대로 — 입력 줄의 조합 중 글자 등 */
+        /* 밑줄만: 첫 글자가 \x1c 이면 주소 없음 (누를 수 없음) · 색 칸이 비면 글자 색 그대로 — 입력 줄의 조합 중 글자 등 */
         int uo = a[1] == 0x1c; const char *ts = a + 1 + uo;
         unsigned c = uo ? 0 : 0xffd166; if (e - b == 8) c = (unsigned)strtoul(b + 2, NULL, 16);
         size_t un = (size_t)(b - ts);
@@ -322,6 +323,7 @@ static void hexRGB(const char *h, int *r, int *g, int *b) {
     long n = strtol(t, NULL, 16); *r = n >> 16 & 255; *g = n >> 8 & 255; *b = n & 255;
 }
 /* 글자 가림 (mask) 을 만듦 — 크기는 편집기와 같은 W × H */
+static const char *TM_AL;   /* textImgMake 한 번에만: 줄마다 정렬 ('l' 'c' 'r' · 0 = 가운데) */
 static float *textMask(const char *text, double sz, int outline, double s, int *pW, int *pH, float **outlineMask, double *bw, double *bh, unsigned **colBuf, LinkR **links, int *nlinks) {
     FK fk = fontK();
     int n = 1; for (const char *p = text; *p; p++) if (*p == '\n') n++;
@@ -348,7 +350,8 @@ static float *textMask(const char *text, double sz, int outline, double s, int *
     double y0 = H / 2.0 - (n - 1) * lh / 2 + bl;
     for (int i = 0; i < n; i++) {
         if (lk) { lk[i].cb = cb; lk[i].out = out; lk[i].nout = nout; lk[i].cap = cap; }
-        drawLineMask(m, W, H, ls[i], px, W / 2.0, y0 + i * lh, lk ? &lk[i] : NULL);
+        double cx = W / 2.0; if (TM_AL && i < 32 && (TM_AL[i] == 'l' || TM_AL[i] == 'r')) { double lw = lineMeasure(ls[i], px).width; cx = TM_AL[i] == 'l' ? W / 2.0 - hw + lw / 2 : W / 2.0 + hw - lw / 2; }
+        drawLineMask(m, W, H, ls[i], px, cx, y0 + i * lh, lk ? &lk[i] : NULL);
         if (lk) { out = lk[i].out; nout = lk[i].nout; cap = lk[i].cap; }
     }
     LK_FREE();
@@ -379,12 +382,12 @@ static void sdlStart(void) {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
     SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
 #ifndef JB_WASM
-    if (EMU_EMBED_HINT()) SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");   /* (0.10.0) Emulator 탭에 끼운 창: 창을 활성화하는 첫 클릭도 게임 · 편집이 받음 (Windows SDL 은 기본으로 버림 → 우클릭 오버레이가 안 뜸) */
+    if (EMU_EMBED_HINT()) SDL_SetHint("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");   /* Emulator 탭에 끼운 창: 창을 활성화하는 첫 클릭도 게임 · 편집이 받음 (Windows SDL 은 기본으로 버림 → 우클릭 오버레이가 안 뜸) */
 #endif
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) { fprintf(stderr, "화면을 열 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
 }
 /* 창은 메인 스레드에서만 만들고 그림 (OpenGL 등은 스레드에 묶임) — rd_open 은 표시만 하고 다음 rd_poll 에서 만듦 */
-static int GLON; static int glInit(void);   /* (0.9.7) GLManager: 이 창의 3D 를 OpenGL 로 (glInit 이 성공했을 때만) */
+static int GLON; static int glInit(void);   /* GLManager: 이 창의 3D 를 OpenGL 로 (glInit 이 성공했을 때만) */
 static volatile int wantOpen;
 int rd_open(void) { if (!opened) { opened = 1; wantOpen = 1; } return 1; }
 #ifndef JB_WASM
@@ -401,7 +404,7 @@ static void reallyOpen(void) {
     Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide || EMU_EMBED() ? SDL_WINDOW_HIDDEN : 0);   /* Emulator 탭에 끼울 창은 숨긴 채 만들어 끼운 뒤 보임 */
     const char *title = P.name && *P.name ? P.name : "Jawbreaker";
 #ifndef JB_WASM
-    if (P.gl && !getenv("JDH_NO_GL")) {   /* (0.9.7) GLManager: OpenGL 창 (깊이 24 비트) — 3.3 이 안 되면 창 · 그리기를 지우고 원래대로 (오래된 PC 가 느린 GL 1.1 로 2D 까지 그리지 않게) */
+    if (P.gl && !getenv("JDH_NO_GL")) {   /* GLManager: OpenGL 창 (깊이 24 비트) — 3.3 이 안 되면 창 · 그리기를 지우고 원래대로 (오래된 PC 가 느린 GL 1.1 로 2D 까지 그리지 않게) */
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "opengl"); SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
         win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, RT_OPT.winW, RT_OPT.winH, fl | SDL_WINDOW_OPENGL);
         if (!win) rt_sys("GLManager: OpenGL 창을 만들 수 없어 원래 그리기로 그립니다 (%s)", SDL_GetError());
@@ -419,7 +422,7 @@ static void reallyOpen(void) {
 #ifndef JB_WASM
     }
 #else
-    if (P.gl && !GLON) GLON = glInit();   /* (0.10.1) HTML · APK: glm.setGL() = WebGL2 로 3D (깊이 버퍼 · 밉맵) · WebGL2 가 없으면 원래 그리기 */
+    if (P.gl && !GLON) GLON = glInit();   /* HTML · APK: glm.setGL = WebGL2 로 3D (깊이 버퍼 · 밉맵) · WebGL2 가 없으면 원래 그리기 */
 #endif
     SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
 #ifndef JB_WASM
@@ -429,8 +432,8 @@ static void reallyOpen(void) {
 }
 int rd_is_open(void) { return opened; }
 static double RD_REFMS;   /* 모니터 한 주기 (ms) · rd_fast_vsync 가 잼 */
-double rd_refresh_ms(void) { return rd_fast_vsync() ? RD_REFMS : 0; }   /* (0.10.1) vsync 켠 빠른 모니터면 그 주기 — run.c 가 프레임 간격을 맞춤 */
-int rd_fast_vsync(void) {   /* (0.10.1) 진짜 화면 + vsync 켬 + 90 Hz 이상 (사용자: 「90 으로 하향」) — 프레임 사이 쉼을 다음 프레임 차례까지로 줄여도 되는 때 (run.c) · 헤드리스 (dummy) · vsync 끔은 0 */
+double rd_refresh_ms(void) { return rd_fast_vsync() ? RD_REFMS : 0; }   /* vsync 켠 빠른 모니터면 그 주기 — run.c 가 프레임 간격을 맞춤 */
+int rd_fast_vsync(void) {   /* 진짜 화면 + vsync 켬 + 90 Hz 이상 — 프레임 사이 쉼을 다음 프레임 차례까지로 줄여도 되는 때 (run.c) · 헤드리스 (dummy) · vsync 끔은 0 */
 #ifndef JB_WASM
     static int cache = -1, chk; if (!opened || !ren || !RD_VSYNC) return 0;
     if (cache < 0 || (chk++ % 240) == 0) { const char *dv = SDL_GetCurrentVideoDriver(); SDL_DisplayMode dm; cache = dv && strcmp(dv, "dummy") && strcmp(dv, "offscreen") && win && SDL_GetWindowDisplayMode(win, &dm) == 0 && dm.refresh_rate >= 90; if (cache) RD_REFMS = 1000.0 / dm.refresh_rate; }
@@ -440,8 +443,8 @@ int rd_fast_vsync(void) {   /* (0.10.1) 진짜 화면 + vsync 켬 + 90 Hz 이상
 #endif
 }
 void rd_set_bg(const char *hex) { snprintf(bgNow, sizeof bgNow, "%s", hex); }
-/* RD_VSYNC 는 위 (창 만들기 전) */ /* (0.10.1) dis/oje.setVsync(bit) — 끄면 화면 주사율에 묶이지 않음 (jaw.setFps 까지) · HTML 은 브라우저가 늘 주사율에 맞춤 */
-/* (0.10.1 · 사용자: 「전체 화면 명령」) dis · oje.setFullscreen(bit) — 테두리 없는 전체 화면 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 157 ~ 162 에 머묾)
+/* RD_VSYNC 는 위 (창 만들기 전) */ /* dis/oje.setVsync(bit) — 끄면 화면 주사율에 묶이지 않음 (jaw.setFps 까지) · HTML 은 브라우저가 늘 주사율에 맞춤 */
+/* dis · oje.setFullscreen(bit) — 테두리 없는 전체 화면 (창 모드는 Windows 화면 합성 때문에 165 Hz 에서 157 ~ 162 에 머묾)
  *   창이 아직 없으면 열 때 · HTML = 브라우저 전체 화면 (키 · 누르기 직후에만 브라우저가 허락) */
 #ifdef JB_WASM
 __attribute__((import_module("jbwg"), import_name("full"))) void jbwg_full(int on);
@@ -465,12 +468,12 @@ static struct { int on, x, y, w, h; } PGV;
 static int pgCvOn(void) { int a, b; return pg_canvas(&a, &b); }   /* (0.10.0a PageJaw) 게임 화면 칸: 그리는 동안 · 마우스 셈은 화면 크기 = 칸 크기 · x y = 창 안 자리 (픽셀) */
 static int AAOV[2];   /* oje.setAntiAliasing: 2 배 판에 그리는 동안 화면 크기는 원래대로 */
 static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1]; return; } if (PGV.on || (PGV.w && pgCvOn())) { *w = PGV.w; *h = PGV.h; return; } if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
-/* 화면 단위 (0.9.1): 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
+/* 화면 단위: 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
 static int resol;
 void rd_set_resol(int n) { resol = n; }
 static double dpiScale(void) {
     static double s = 0; static Uint32 at = 0; static int key[6]; Uint32 now = SDL_GetTicks();
-    int k[6] = {0, 0, 0, 0, 0, 0}; k[5] = (win ? 1 : 0) | (ren ? 2 : 0);   /* (0.10.0) 창 · 그리기 크기 · 모니터가 바뀌면 바로 다시 잼 — 예전: 창이 열리기 전 · Emulator 탭에 끼우기 전에 잰 값을 1초 동안 써서 오브젝트 크기가 1초 뒤 갑자기 바뀜 */
+    int k[6] = {0, 0, 0, 0, 0, 0}; k[5] = (win ? 1 : 0) | (ren ? 2 : 0);   /* 창 · 그리기 크기 · 모니터가 바뀌면 바로 다시 잼 — 예전: 창이 열리기 전 · Emulator 탭에 끼우기 전에 잰 값을 1초 동안 써서 오브젝트 크기가 1초 뒤 갑자기 바뀜 */
     if (win) { k[0] = SDL_GetWindowDisplayIndex(win); SDL_GetWindowSize(win, &k[1], &k[2]); }
     if (ren) SDL_GetRendererOutputSize(ren, &k[3], &k[4]);
     if (s > 0 && now - at < 1000 && !memcmp(k, key, sizeof k)) return s;   /* 그 밖에는 1초마다 다시 잼 (배율 설정을 바꿀 때) */
@@ -526,7 +529,7 @@ static double FL_PRES, RD_PIN[4]; static int FL_ON = -1, FL_RIT; static long FLC
 #define MIP_DIRTY(t) ((void)0)
 static double FL_PRES, RD_PIN[4]; static int FL_ON = -1, FL_RIT; static long FLC[8];
 #endif
-/* (0.10.1) 투명한 칸의 색을 옆의 보이는 칸 색으로 채움 (알파는 그대로) — 선형 필터 · 밉맵에서 잎 · 풀 테두리에 흰 · 검은 테가 끼지 않게 */
+/* 투명한 칸의 색을 옆의 보이는 칸 색으로 채움 (알파는 그대로) — 선형 필터 · 밉맵에서 잎 · 풀 테두리에 흰 · 검은 테가 끼지 않게 */
 static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
     size_t n = (size_t)w * h; int any = 0; for (size_t i = 0; i < n && !any; i++) any = src[i * 4 + 3] < 255;
     if (!any) return NULL;
@@ -546,7 +549,7 @@ static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
     free(m); free(m2); return p;
 }
 #ifndef JB_WASM
-/* (0.10.2) 소프트웨어 깊이 버퍼: 3D 삼각형을 CPU 로 칠하려면 텍스쳐 픽셀이 필요 — SDL 텍스쳐는 GPU 에만 있으므로 올릴 때 사본을 둠 (GLManager 가 켜져 있으면 두지 않음) */
+/* 소프트웨어 깊이 버퍼: 3D 삼각형을 CPU 로 칠하려면 텍스쳐 픽셀이 필요 — SDL 텍스쳐는 GPU 에만 있으므로 올릴 때 사본을 둠 (GLManager 가 켜져 있으면 두지 않음) */
 typedef struct { SDL_Texture *t; int w, h; uint32_t *px; } DbMir;
 static DbMir *DBM; static int DBMcap, DBMn;
 static int DB_ON = -1;   /* -1 = 아직 모름 · JDH_NODEPTH=1 이면 0 */
@@ -618,7 +621,7 @@ static SDL_Texture *imgTexUp(Img *im) {
 /* oje.setExRender: 멀리 있는 면의 흐린 텍스쳐 — 단계 L (1 ~ 4) = 가로세로 1/2^L 로 평균내어 줄인 뒤 쌍선형으로 다시 키운 그림 (뭉개짐)
  *   작은 그림을 그대로 쓰면 렌더러에 따라 (선형 필터를 안 쓰는 소프트웨어 렌더러 등) 줄무늬가 생기므로 늘 보통 크기 (긴 변 ≤ 512) 로 만듦 */
 static SDL_Texture *pxTexLod(const unsigned char *src, int iw, int ih, int L);
-/* (0.10.2) tra.setPoliageMipmap: 그림 im 의 밉맵 단계 lv 부터 사용자 그림 u 를 씀 (GL = 그 단계 이하를 u 로 채움 · 기본 그리기 = 흐린 단계 대신 u) */
+/* tra.setPoliageMipmap: 그림 im 의 밉맵 단계 lv 부터 사용자 그림 u 를 씀 (GL = 그 단계 이하를 u 로 채움 · 기본 그리기 = 흐린 단계 대신 u) */
 typedef struct { Img *im, *u; int lv; } UMip; static UMip UMP[64]; static int nUMP, IMP_DIRTY;
 static SDL_Texture *imgTexLod(Img *im, int L);
 static const UMip *umipOf(const Img *im) { for (int i = 0; i < nUMP; i++) if (UMP[i].im == im) return &UMP[i]; return NULL; }
@@ -684,7 +687,7 @@ static void geomTex(SDL_Texture *t, SDL_Vertex *v, int nv, const int *idx, int n
     SDL_RenderGeometry(ren, t, v, nv, idx, ni);
     SDL_SetTextureColorMod(t, mod.r, mod.g, mod.b); SDL_SetTextureAlphaMod(t, mod.a);
 }
-/* 다각형의 텍스쳐 (0.9.2)
+/* 다각형의 텍스쳐
  *   꼭짓점 4개 = 그 모양으로 찌그러뜨림 — 1번째 꼭짓점 = 이미지 왼쪽 위 · 2번째 = 오른쪽 위 · 3번째 = 오른쪽 아래 · 4번째 = 왼쪽 아래
  *     볼록하면 원근 (네 점을 지나는 사영 변환 · 평면 사각형을 비스듬히 본 모양 = 3D 면) · 오목 · 꼬임이면 쌍선형 — 칸으로 나눠 삼각형으로 (SDL_RenderGeometry)
  *   꼭짓점 3개 = 그 모양으로 자름 (임시) — 이미지를 꼭짓점을 감싸는 사각형에 펴고 삼각형 밖은 버림 */
@@ -819,26 +822,30 @@ void rd_obj_gone(Obj *o) {
     free(rc); o->rc = NULL;
 }
 #define TXC_N 96
-static struct { char *key; SDL_Texture *tex; int W, H; double w, h; } TXC[TXC_N]; static int nTXC;   /* (0.10.1) 글자 그림 모음 (오래된 것부터 놓음) */
+static struct { char *key; SDL_Texture *tex; int W, H; double w, h; } TXC[TXC_N]; static int nTXC;   /* 글자 그림 모음 (오래된 것부터 놓음) */
 static void tcPut(char *key, SDL_Texture *t, int W, int H, double w, double h) {
     if (nTXC == TXC_N) { SDL_DestroyTexture(TXC[0].tex); free(TXC[0].key); memmove(TXC, TXC + 1, sizeof(TXC[0]) * (TXC_N - 1)); nTXC--; }
     TXC[nTXC].key = key; TXC[nTXC].tex = t; TXC[nTXC].W = W; TXC[nTXC].H = H; TXC[nTXC].w = w; TXC[nTXC].h = h; nTXC++;
 }
+float *rd_text_mask(const char *text, double px, int *W, int *H) {   /* 3D 글자 (oje.setText [x, y, z]) 의 모양 — 글자 가림 (0 ~ 1 · 아래로 y) */
+    float *om = NULL; double bw, bh; float *m = textMask(text, px, 0, 1, W, H, &om, &bw, &bh, NULL, NULL, NULL); free(om); return m;
+}
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
-    char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g", text, sz, color, outline, userKey, s);
+    const char *al = TM_AL && *TM_AL ? TM_AL : NULL; char als[34] = ""; if (al) { for (int i = 0; i < 32 && i < 33; i++) als[i] = al[i] ? al[i] : '.'; als[32] = 0; } TM_AL = NULL;
+    char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g\x01%s", text, sz, color, outline, userKey, s, als);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
-    if (T->tex && T->key && !T->nlk) tcPut(T->key, T->tex, T->W, T->H, T->w, T->h), T->key = NULL;   /* (0.10.1) 바뀌기 전 글자 그림은 버리지 않고 모아 둠 */
+    if (T->tex && T->key && !T->nlk) tcPut(T->key, T->tex, T->W, T->H, T->w, T->h), T->key = NULL;   /* 바뀌기 전 글자 그림은 버리지 않고 모아 둠 */
     else if (T->tex) SDL_DestroyTexture(T->tex);
     T->tex = NULL;
     free(T->key); T->key = key;
-    {   /* (0.10.1) 전에 그린 같은 글자 (FPS 숫자 · 구간 이름처럼 되풀이되는 것) 는 다시 그리지 않음 — 165 Hz 에서 글자를 바꾼 프레임이 늦어지던 것 */
+    {   /* 전에 그린 같은 글자 (FPS 숫자 · 구간 이름처럼 되풀이되는 것) 는 다시 그리지 않음 — 165 Hz 에서 글자를 바꾼 프레임이 늦어지던 것 */
         for (int i = 0; i < nTXC; i++) if (!strcmp(TXC[i].key, key)) { for (int k = 0; k < T->nlk; k++) free(T->lk[k].url); free(T->lk); T->lk = NULL; T->nlk = 0;
             T->tex = TXC[i].tex; T->W = TXC[i].W; T->H = TXC[i].H; T->w = TXC[i].w; T->h = TXC[i].h; free(TXC[i].key); TXC[i] = TXC[--nTXC]; return; }
     }
     int W, H; float *om = NULL; double bw, bh;
     for (int i = 0; i < T->nlk; i++) free(T->lk[i].url); free(T->lk); T->lk = NULL; T->nlk = 0;
     unsigned *cb = NULL;
-    float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk);
+    TM_AL = al; float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk); TM_AL = NULL;
     if (!m) return;
     int r, g, b; hexRGB(color, &r, &g, &b); int r0 = r, g0 = g, b0 = b;
     double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255; int orr = lum > 0.55 ? 0 : 255;
@@ -933,8 +940,8 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
 static void drawPrep(Obj *o, double sc) {
     if (o->kind == OK_TEXT) {
         if (!o->text || !*o->text) return;
-        RC *rc = rcOf(o); textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
-        if (o->hasOv && o->ovA > 0) textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
+        RC *rc = rcOf(o); TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        if (o->hasOv && o->ovA > 0) TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
         return;
     }
     if (o->hasTex && o->tex.ref && !o->tex.ref->tlc) {
@@ -1033,7 +1040,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
         if (o->kind == OK_TEXT) { ex += fabs(o->size) * 0.4; ey += fabs(o->size) * 0.4; }
         if (o->angle || o->kind == OK_POLY) { double r = hypot(ex, ey); ex = r; ey = r; }
         if (fabs(px - vx) - ex > vw || fabs(py - vy) - ey > vh) {   /* 화면 밖 */
-            /* (0.9.3c) 화면 가운데 기준 가로 · 세로 2배 범위 안 (또는 dis.setObjRenderable) = 그리지는 않고 준비만 (글자 그림 · 텍스쳐) — 들어올 때 끊기지 않게
+            /* 화면 가운데 기준 가로 · 세로 2배 범위 안 (또는 dis.setObjRenderable) = 그리지는 않고 준비만 (글자 그림 · 텍스쳐) — 들어올 때 끊기지 않게
              *          그 밖 = 얼림: 1 초 (60 프레임) 넘게 밖에 있으면 이 오브젝트의 그리기 캐시를 놓고 위치 · 크기 같은 데이터만 남김 (다시 들어오면 새로 만듦) */
             if (o->rAny || !(fabs(px - vx) - ex > 2 * vw || fabs(py - vy) - ey > 2 * vh)) { o->frz = 0; drawPrep(o, TX_d * (ui ? 1 : TX_z)); }
             else if (o->rc && ++o->frz >= 60) { rd_obj_gone(o); o->frz = 0; }
@@ -1049,11 +1056,11 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->soft && o->soft->dim == 2 && (!o->soft->idle || o->soft->shaped) && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
-        textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
         if (!rc->ti.tex) return;
         drawTexQuad(rc->ti.tex, px, py, rc->ti.w, rc->ti.h, rot, (Uint8)(al * 255 + 0.5));
         if (rc->ti.nlk) linkHit(&rc->ti, px, py, rot);
-        if (ov) { textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
+        if (ov) { TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
         return;
     }
     if (o->hasTex && o->tex.ref && o->tex.ref->tlc) { tlDraw(o, o->tex.ref, px, py, sw, sh, rot, al, ov, oa, vx, vy, vw, vh); return; }

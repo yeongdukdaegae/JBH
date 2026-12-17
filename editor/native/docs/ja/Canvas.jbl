@@ -47,6 +47,9 @@
 //                                · タッチは押している間だけ · 画面の外なら 0 · 不透明度・レイヤーとは無関係
 //                                · オブジェクトを押したこと: [can.obj.id.isMouseTouched && can.ScreenClicked]
 //                                · バインドされたファイルでは can.obj.isMouseTouched = 自分自身
+//   can.setText([x, y], "文字", "id", 大きさ, 縁取り, 色);   画面の 2D 文字 — 2D シーンでは dis.setText · 3D シーンでは oje.setText([x, y]) と同じ
+//   can.TouchedObj               いまマウス (タッチ) の下にあるオブジェクトの id (string · なければ "") — UI が先 · 次に 3D モデル (面ではなくモデルの id) · 次に 2D オブジェクト
+//                                · Canvas (ボタン · setUi · シーン · isMouseTouched) は 3D シーンでもそのまま使える
 //
 // ── シーン (scene) ─────────────────────
 //   can.setUpScene();            シーン機能をオン (シーンのコマンドより先に!) — 現在の画面が最初のシーン (名前なし)

@@ -32,9 +32,9 @@ static void walkLabels(NodeList *l) {
 static struct { const char *name; int line; } labelSeen[512]; static int nLabelSeen; static Module *labelSeenMod;
 
 static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
-    if (c->name && !strcmp(c->name, "setCoreShare") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* (0.10.1) 변수 자리에서만 */
+    if (c->name && !strcmp(c->name, "setCoreShare") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* 변수 자리에서만 */
         E(c, "%s.setCoreShare 는 변수처럼 Use 와 run 사이 (파일 최상위) 에만 씁니다 — run{ } · 함수 안에서는 쓸 수 없습니다", c->lib);
-    if (c->name && !strcmp(c->name, "setMaxCore") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* (0.10.1) 변수 자리 (Use 와 run 사이) 에서만 */
+    if (c->name && !strcmp(c->name, "setMaxCore") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* 변수 자리 (Use 와 run 사이) 에서만 */
         E(c, "%s.setMaxCore 는 변수처럼 Use 와 run 사이 (파일 최상위) 에만 씁니다 — run{ } · 함수 안에서는 쓸 수 없습니다", c->lib);
     const Spec *sp = NULL; int params[64]; int np = 0;
     int ismath = math_n(c->name) >= 0, isstrf; { const char *sg; int r; isstrf = strf_n(c->name, &sg, &r) >= 0; }
@@ -46,7 +46,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var int call n = strLen(\"abc\");)", c->name);
 #define SETSPEC(t, mod) do { np = (t)->n; memcpy(params, (t)->p, sizeof(int) * np); c->target = (mod); } while (0)
     { Info *fv = c->lib ? NULL : look(c->name, sc, ns);
-      if (fv && isFn(fv->ty)) { fnvArgs(c, &JB_SIGS[fv->ty - TY_FN], sc, ns); c->target = M_FNV; c->info = fv; return; }   /* (0.10.1) f(3); */
+      if (fv && isFn(fv->ty)) { fnvArgs(c, &JB_SIGS[fv->ty - TY_FN], sc, ns); c->target = M_FNV; c->info = fv; return; }   /* f(3); */
       fnFieldCall(c, sc, ns); }
     if (!c->lib) {
         Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : taskFunc(M, c->name, &def);
@@ -54,7 +54,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
         else if ((sp = spec(BUILTINS, c->name))) SETSPEC(sp, M_JAW);
         else E(c, "함수 '%s' 을(를) 찾을 수 없습니다", c->name);
     } else {
-        Info *li = listOf(c->lib, sc, ns); if (li && strcmp(c->name, "find")) capRO(c, li);   /* (0.10.1) 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함 */
+        Info *li = listOf(c->lib, sc, ns); if (li && strcmp(c->name, "find")) capRO(c, li);   /* 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함 */
         if (li) {
             if (!strcmp(c->name, "find")) E(c, "%s.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = %s.find(3);)", c->lib, c->lib);
             const char *ps = !strcmp(c->name, "add") ? "v" : !strcmp(c->name, "insert") ? "iv" : !strcmp(c->name, "remove") ? "i" : !strcmp(c->name, "clear") ? "" : NULL;
@@ -149,17 +149,17 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
-            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* (0.10.1) obJector → jook → Terra */
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* obJector → jook → Terra */
             sp = spec(TRA_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             if (!strcmp(c->name, "setTerrain") && c->args.n == 5) sp = &TRA_SET5;
             if (!strcmp(c->name, "setTerrain") && c->args.n != 4 && c->args.n != 5) E(c, "'setTerrain' 은(는) 값 4개 (pos, [가로, 높이, 깊이], \"id\", \"그림\") 또는 5개 (… , 칸 크기 = 픽셀 하나가 덮는 세계 단위) 가 필요합니다 (받은 값: %d개)", c->args.n);
-            if (!strcmp(c->name, "setSun") || !strcmp(c->name, "setMoon")) { int mo = c->name[3] == 'M';   /* (0.10.2) 값 4개 (그림까지) · 3개 · 0개 (없앰) */
+            if (!strcmp(c->name, "setSun") || !strcmp(c->name, "setMoon")) { int mo = c->name[3] == 'M';   /* 값 4개 (그림까지) · 3개 · 0개 (없앰) */
                 if (c->args.n == 3) sp = &TRA_SKY[mo * 2]; else if (c->args.n == 0) sp = &TRA_SKY[mo * 2 + 1];
                 else if (c->args.n != 4) E(c, "'%s' 은(는) 값 3개 (각도, 반지름 각도, 빛 세기) · 4개 (… , \"그림\") 또는 0개 (없앰) 가 필요합니다 (받은 값: %d개)", c->name, c->args.n); }
             SETSPEC(sp, M_TRA);
         } else if (!strcmp(al, FLW_ID)) {
-            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", FLW_NEED);   /* (0.10.1) obJector → jook → Fluwery */
+            if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", FLW_NEED);   /* obJector → jook → Fluwery */
             sp = spec(FLW_FUNCS, c->name); if (sp && !strcmp(c->name, "setAutoSimplify") && c->args.n == 2) sp = &FLW_AUTO2;
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Fluwery 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %scount(\"id\") · %smode(\"id\"))", c->name, specList(FLW_FUNCS, pre, 0), pre, pre); }
             if (!strcmp(c->name, "setMode") && c->args.n == 2 && c->args.v[1] && c->args.v[1]->k == N_STR) {   /* 글자 그대로면 검사 때 */
@@ -223,15 +223,15 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(BUILTINS, c->name);
             if (!sp) E(c, "jawbreaker 라이브러리에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(BUILTINS, "", 0));
             SETSPEC(sp, M_JAW);
-            if ((!strcmp(c->name, "breakRun") || !strcmp(c->name, "freezeRun") || !strcmp(c->name, "reviveRun")) && c->args.n == 1 && c->args.v[0] && c->args.v[0]->k == N_STR && c->args.v[0]->str) {   /* (0.10.1) 글자로 쓴 id 는 검사 때 확인 */
+            if ((!strcmp(c->name, "breakRun") || !strcmp(c->name, "freezeRun") || !strcmp(c->name, "reviveRun")) && c->args.n == 1 && c->args.v[0] && c->args.v[0]->k == N_STR && c->args.v[0]->str) {   /* 글자로 쓴 id 는 검사 때 확인 */
                 char id[160]; snprintf(id, sizeof id, "%s", c->args.v[0]->str); { char *d = strchr(id, '.'); if (d) { *d = 0; if (!usesDis(M)) E(c->args.v[0], "\"run.오브젝트\" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다"); } } int ok = 0;   /* "run.오브젝트" 는 run 부분만 */
                 for (int i = 0; i < P.ntasks && !ok; i++) { Module *tm = P.tasks[i]; for (int j = 0; j < tm->ast.n && !ok; j++) if (tm->ast.v[j]->k == N_RUN && !strcmp(rt_run_id(tm->ast.v[j], tm), id)) ok = 1; }
                 if (!ok) E(c->args.v[0], "\"%s\" 라는 id 의 run 이 없습니다 — run call 이름 { } 으로 이름을 붙이거나 jaw.runId() 로 자동 id 를 보십시오", id);
             }
         } else if (!strcmp(al, OJE_ID)) {   /* obJector: 3D 명령 + DisPlayer 와 같은 이름의 명령 (2D 는 UI) */
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
-            static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* (0.9.3) oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
-            static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* (0.9.3) oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
+            static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
+            static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
             sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (sp && !strcmp(c->name, "setPoint") && c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; }   /* (KefRame) oje.setPoint([x, y, z], "id") 순서도 됨 */
@@ -244,7 +244,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) E(c, "DisPlayer 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(DIS_FUNCS, "", 0));
             SETSPEC(sp, M_DIS);
         } else if (!strcmp(al, COL_ID)) {
-            /* (0.10.2) obJector 와 같은 파일도 됨 — 3D 장면 위의 2D 층 (dis. 오브젝트끼리) */
+            /* obJector 와 같은 파일도 됨 — 3D 장면 위의 2D 층 (dis. 오브젝트끼리) */
             needDis(c, "colliders 는 DisPlayer 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 도 필요합니다");
             if (!strcmp(c->name, "setColliderof")) E(c, "setColliderof 는 setLink 로 바뀌었습니다 — dis.setLink(\"id1\", \"id2\"); (둘이 묶여 같이 움직임)");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->canObj ? "obj." : "", c->name);
@@ -285,7 +285,7 @@ argCheck:;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
-    if (IS(M_JAW, "__leave")) {   /* (0.10.2) returnVal(); — 값 없는 함수를 중간에 끝냄 */
+    if (IS(M_JAW, "__leave")) {   /* returnVal; — 값 없는 함수를 중간에 끝냄 */
         if (!curFn) E(c, "returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();");
         if (curFn->retTy) E(c, "값을 돌려주는 함수는 returnVal(값); 으로 끝냅니다");
         return;
@@ -327,6 +327,8 @@ argCheck:;
         Node *nn = node_new(N_NUM, a->line, a->file); nn->num = ln; snprintf(nn->raw, sizeof nn->raw, "%d", ln);
         c->args.v[0] = nn;
     }
+    if (IS(M_DIS, "setText") && c->oje && c->args.n == 6) { int t0 = ex(c->args.v[0], sc, ns); Node *a0 = c->args.v[0]; if (t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 3) { params[0] = M13; params[4] = F_; } }   /* oje.setText([x, y, z], 글자, id, 크기, 두께, 색) = 3D 돌출 글자 */
+    if (IS(M_DIS, "setTextNudge") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* ("id", 종류) = 글자 전체 (예전 꼴) */
     if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
         int o3 = mod_uses_lib(M, OJE_ID), MV = o3 ? TY_MAT13 : TY_MAT12; const char *xyz = o3 ? "[x, y, z]" : "[x, y]";
         if (IS(M_KEF, "outObjKef") && c->args.n == 3) { np = 3; params[0] = TY_LIST; params[1] = params[2] = TY_STRING; }   /* (["k1", …], "objid", "routeid") 도 됨 */
@@ -347,7 +349,7 @@ argCheck:;
         if (IS(M_KEF, "setPose") && !*c->asName) EL(c->asLine, "포즈 id 가 비어 있습니다");
         if (IS(M_KEF, "setCurve") && c->args.n == 2 && c->args.v[1]->k == N_NUM && c->args.v[1]->num == 0) E(c->args.v[1], "setCurve 의 type 0 은 쓸 수 없습니다 (1 = 원 · 2 이상 = n차 곡선 · -1 = 유리곡선 · 소수 = 무리곡선)");
     }
-    if (IS(M_BOX, "groupizeObj")) {   /* (0.9.6b) jook.groupizeObj("a", "b", …) as ("묶음") */
+    if (IS(M_BOX, "groupizeObj")) {   /* jook.groupizeObj("a", "b", …) as ("묶음") */
         if (c->args.n < 2) E(c, "groupizeObj 는 묶을 id 를 2개 이상 씁니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (c->args.n > 64) E(c, "groupizeObj 는 한 번에 64개까지 묶습니다 (더 많으면 하위 묶음을 만들어 묶습니다)");
         np = c->args.n; for (int i = 0; i < np; i++) params[i] = TY_STRING;
@@ -367,7 +369,7 @@ argCheck:;
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
         int t = ex(a, sc, ns);
         objCtx = 0;
-        if (zh && i == 2) {   /* (0.10.1) zer.handle 의 처리 함수: func(compound) 또는 func(compound) string */
+        if (zh && i == 2) {   /* zer.handle 의 처리 함수: func(compound) 또는 func(compound) string */
             FnSig *S = isFn(t) ? &JB_SIGS[t - TY_FN] : NULL;
             if (!S || S->np != 1 || S->pt[0] != TY_COMPOUND || (S->ret && S->ret != TY_STRING)) E(a, "zer.handle 의 3번째 값은 func(compound) 또는 func(compound) string 함수입니다 (받은 값: %s) — 받은 것 m 을 받고, 글자를 돌려주면 그것으로 답함", tyTxt(t, a));
             continue;
@@ -397,6 +399,11 @@ argCheck:;
         if (i->ty != TY_COMPOUND) E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
         c->jinfo = i; c->jname = nm;
     }
+    if (IS(M_DIS, "setParentOf") || IS(M_DIS, "setChildOf")) {
+        if (!c->relChild) E(c, "%s 는 'oje.%s(\"…\") as (\"…\");' 형태로 씁니다", c->name, c->name);
+        int t = ex(c->relChild == c->args.v[0] ? c->relParent : (c->relParent == c->args.v[0] ? c->relChild : c->relParent), sc, ns); Node *x2 = c->relChild == c->args.v[0] ? c->relParent : c->relChild;
+        if (!fit(x2, t, TY_STRING)) E(x2, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, x2));
+    }
     if (IS(M_DIS, "setParent")) {
         if (!c->relChild) E(c, "setParent 는 'dis.setParent() (\"자식\") as (\"부모\");' 형태로 씁니다");
         Node *xs[2] = {c->relChild, c->relParent};
@@ -424,7 +431,7 @@ argCheck:;
     } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
-        if (!tw && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));
@@ -627,4 +634,4 @@ argCheck:;
 #undef IS
 }
 
-/* (0.10.1) 필드에 넣을 때: 맨 앞이 변수여야 함 (함수가 돌려준 값 · 리스트 항목의 필드는 넣어도 남지 않음) */
+/* 필드에 넣을 때: 맨 앞이 변수여야 함 (함수가 돌려준 값 · 리스트 항목의 필드는 넣어도 남지 않음) */

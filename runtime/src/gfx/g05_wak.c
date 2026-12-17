@@ -1,6 +1,6 @@
 /* gfx/g05_wak.c — wakppuBall 1 · 2 단계 (말랑함 · 격자 용수철)
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* ---------- wakppuBall — 말랑함 (0.9.3c · Use wakppuBall call wak; · DisPlayer · obJector 하위) ----------
+/* ---------- wakppuBall — 말랑함 (Use wakppuBall call wak; · DisPlayer · obJector 하위) ----------
  *   머티리얼 다섯째 칸 [분할, 블렌딩, 강성, 감쇠] → setObjMaterialAs 가 그 오브젝트를 분할 × 분할 (3D 는 × 분할) 칸의 격자 파츠로 나눔
  *   마디마다 용수철 둘: 원래 자리로 (강성) · 이웃 마디와 (가로 · 세로 · 깊이) — 부딪힌 쪽 마디가 충격만큼 밀려 들어가고 옆으로 퍼졌다가 출렁이며 돌아옴
  *   그리기에만 (충돌 모양은 단단한 그대로 · 진짜 소프트바디는 다음 단계) · 3D 꼭짓점 · 2D 칸은 블렌딩대로 마디를 따라감 (0 = 가장 가까운 파츠만 · 1 = 부드럽게 섞음) */
@@ -204,7 +204,7 @@ static void softHit(Obj *o, const double *dir, double speed, const double *pt) {
 static double softLast;
 static void softStep(void) {
     double now = perf_now(), dt = (now - softLast) / 1000; softLast = now;
-    if (!softAny) return;   /* (0.10.1) 말랑 몸이 없으면 틱마다 모든 오브젝트를 훑지 않음 */
+    if (!softAny) return;   /* 말랑 몸이 없으면 틱마다 모든 오브젝트를 훑지 않음 */
     if (!(dt > 0)) return; if (dt > 0.05) dt = 0.05;
     FOR_OBJ(o) {
         Soft *s = o->soft; if (!s || s->sb || s->idle || o->dead) continue;
@@ -247,7 +247,7 @@ static void wakSet(Obj *o, int on, int sq, Node *c) {   /* sq 0 = setSoftBody (�
     if (on && !o->soft->sb) sbOn(o); else if (!on && o->soft->sb) sbOff(o);
     redraw();
 }
-/* 가변체 (리깅 · 0.9.3c notes · 사용자: 「점토는 리깅으로 변경, 가변체 태그 부활. 리깅에 맞춰 폴리곤이 움직이는거임」)
+/* 가변체 (리깅)
  *   wak.setDeformable("id", bit) — 말랑한 머티리얼을 입힌 오브젝트를 가변체로: 충돌 · 움직임은 단단한 몸 그대로 (jook · colliders) 이고,
  *   격자 마디 (자동 뼈대) 와 wak.addBone 뼈가 리그가 되어 폴리곤 (꼭짓점) 이 그것을 따라 움직임 · 맞으면 리그가 눌려 남음 (탄성 · 변형 마찰대로) */
 static void wakDeform(Obj *o, int on, Node *c) {
@@ -296,7 +296,7 @@ static int wakCall(Node *c, Env *env, const char *n) {
         if (membSelf(c, in, f)) return S_OK;
         Obj *o = objOf(in, c); if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (!o->soft || o->soft->dim != 3) RT(c, "'%s' 은(는) 고무막도 말랑한 3D 몸도 아닙니다", o->id);
-        Soft *s = o->soft; s->selfRes = f; s->inv = f == 0;   /* 0 = 불변 강체 (찢어지지도 찌그러지지도 않음 · 0.9.3c notes · 사용자: 「0이면 강체로 불변성 강체 됨」) */
+        Soft *s = o->soft; s->selfRes = f; s->inv = f == 0;   /* 0 = 불변 강체 (찢어지지도 찌그러지지도 않음) */
         if (s->inv) { s->rigid = 1; softRigid(o); }
         else if (s->rigid && !s->mrig) { s->rigid = 0; if (s->want && !s->deform && !s->sb && o->m3 && o->m3->body && !o->m3->btrig) sbOn(o); }
         redraw(); return S_OK;

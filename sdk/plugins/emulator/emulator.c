@@ -119,7 +119,7 @@ static unsigned long long rnd64(void) {
 
 /* ---- 제어 파일 (runtime/src/emu.c 의 EmuCtl 과 같은 배치 · Windows = 파일 매핑 · 그 밖 = mmap) ---- */
 typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, speed; char macro[8192];
-    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; volatile int fullReq; } EmuCtl;   /* fullReq (0.10.2) = 게임 창에서 F11 */
+    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; volatile int fullReq; } EmuCtl;   /* fullReq = 게임 창에서 F11 */
 static EmuCtl *CT;
 static void ctlMap(void) {
     if (CT) return;
@@ -183,7 +183,7 @@ static int projRoot(void) {
     const char *cd = H->uConfigDir ? H->uConfigDir() : ""; if (!cd || !*cd) return 0;
     snprintf(ROOT, sizeof ROOT, "%s/emulator/%s", cd, id); mkdirs(ROOT);
     snprintf(PROOT, sizeof PROOT, "%s/emulator", pj);
-    {   /* (0.10.2) 지점 · 매크로는 프로젝트 폴더에 (옮기거나 다른 PC 로 복사해도 같이) — 예전 위치 (설정 폴더) 에 있던 것은 한 번 옮김 */
+    {   /* 지점 · 매크로는 프로젝트 폴더에 (옮기거나 다른 PC 로 복사해도 같이) — 예전 위치 (설정 폴더) 에 있던 것은 한 번 옮김 */
         static const char *K[2] = { "points", "macros" }; int moved = 0;
         for (int i = 0; i < 2; i++) { char a[PN], b[PN]; rp(a, "%s", K[i]); pp(b, "%s", K[i]); if (attrOf(a) == 1 && !exists(b)) { copyTree(a, b); delTree(a); moved = 1; } }
         if (moved) { ptUpgrade(); H->uLog(T("PT_MOVED")); }
@@ -284,7 +284,7 @@ static void speedMenu(void) {   /* 「배속」 단추 → 고르기 */
     H->uMenu(m, spdPick, NULL);
 }
 static void ptPath(char *o, int k, const char *rest) { if (rest[0]) pp(o, "points/%d/%s", k, rest); else pp(o, "points/%d", k); }
-/* (0.10.2) 지점 = points/N/point.json (게임 시각 · 저장 시각 · 난수 씨 · 배속 · 프레임 · 해상도 …) + inputs.txt (입력) + base/ (처음 파일 상태) */
+/* 지점 = points/N/point.json (게임 시각 · 저장 시각 · 난수 씨 · 배속 · 프레임 · 해상도 …) + inputs.txt (입력) + base/ (처음 파일 상태) */
 static int jNum(const char *s, const char *key, double *v) { char k[64]; snprintf(k, sizeof k, "\"%s\"", key); const char *q = strstr(s, k); if (!q) return 0; q = strchr(q + strlen(k), ':'); if (!q) return 0; *v = atof(q + 1); return 1; }
 static int jStr(const char *s, const char *key, char *o, int on) { char k[64]; snprintf(k, sizeof k, "\"%s\"", key); const char *q = strstr(s, k); o[0] = 0; if (!q) return 0; q = strchr(q + strlen(k), ':'); if (!q) return 0; q = strchr(q, '"'); if (!q) return 0; q++; int i = 0; while (*q && *q != '"' && i < on - 1) o[i++] = *q++; o[i] = 0; return 1; }
 static char *ptJson(int k) { char p[PN]; ptPath(p, k, "point.json"); return readA(p, NULL); }
@@ -308,7 +308,7 @@ static void ptUpgrade(void) {   /* 예전 지점 (at.txt · seed.txt) → point.
         ptWrite(k, at, when, seed, 0, 0); rmFile(a); rmFile(sd);
     }
 }
-static int CURPT;   /* (0.10.2) 마지막으로 저장 · 불러온 지점 — 지점 메뉴에서 ✓ + 열릴 때 선택 */
+static int CURPT;   /* 마지막으로 저장 · 불러온 지점 — 지점 메뉴에서 ✓ + 열릴 때 선택 */
 static void savePoint(void) {
     if (!live()) { H->uStatus(T("PT_ONLYRUN")); return; }
     if (CT->replaying) { H->uStatus(T("PT_REPLAYING")); return; }
@@ -482,7 +482,7 @@ static void slider(JdhCanvas *cv, HitTab *t, int x, int y, int w, int h, int id,
 }
 static int slPos(const Hit *h, const Sl *s, int mx) { int x0 = h->x + S(6), x1 = h->x + h->w - S(6); if (x1 <= x0) return s->min; double f = (double)(mx - x0) / (x1 - x0); if (f < 0) f = 0; if (f > 1) f = 1; return s->min + (int)lround(f * (s->max - s->min)); }
 
-/* ---- 매크로 (「매크로」 탭 · 파일 = 프로젝트/emulator/macros/N.txt (0.10.2 · 예전 = 설정 폴더) · 편집은 Dev. 편집기) ---- */
+/* ---- 매크로 (「매크로」 탭 · 파일 = 프로젝트/emulator/macros/N.txt (예전 = 설정 폴더) · 편집은 Dev. 편집기) ---- */
 #define NMAC 5
 static int MSEL = 0, MRECING = -1, MRUNNING = -1, MIDLE; static double MREC0; static char MERR[400]; static char *MTEXT; static int MSCR;
 static void mredraw(void) { if (MACT) H->cvRedraw(MACT); }
@@ -836,7 +836,7 @@ static int brNum(const char *t, int p, int *e) {   /* t[p] = '[' 이고 안이 �
     if (t[p] != '[') return 0; int q = p + 1; while (t[q] && t[q] != ']') { if (!strchr("0123456789.-+eE, \t", t[q])) return 0; q++; } if (t[q] != ']') return 0; *e = q + 1; return 1;
 }
 static void headOf(const char *t, int p, int e, char *hd) { int q = p; while (q < e && t[q] != '(') q++; int hn = q < e ? (q - p < 79 ? q - p : 79) : 0; memcpy(hd, t + p, (size_t)hn); hd[hn] = 0; }
-/* (0.10.2) 2D: 만든 줄이 dis.setObject([x, y], "id", [w, h], …) · setObjCyl([x, y], "id", r, …) 면 그 숫자를 바로 고침 · 돌림은 바로 아래 rotateObj 줄 (없으면 넣음 · 0 이면 지움) */
+/* 2D: 만든 줄이 dis.setObject([x, y], "id", [w, h], …) · setObjCyl([x, y], "id", r, …) 면 그 숫자를 바로 고침 · 돌림은 바로 아래 rotateObj 줄 (없으면 넣음 · 0 이면 지움) */
 static int edPatch2D(void) {
     if (strcmp(SELKIND, "2d")) return 0;
     char *t = H->uText(); if (!t) return 0; size_t L = strlen(t); const char *nl = strstr(t, "\r\n") ? "\r\n" : "\n";
@@ -980,7 +980,7 @@ static void freeToggle(void) {   /* 카메라 벗어나기: 게임 카메라를 
     char r[128]; if (!ctlCmd(FREEC ? "cam off" : "cam free", r, sizeof r) || strncmp(r, "ok", 2)) { H->uStatus(T("ED_CAMFAIL")); return; }
     FREEC = !FREEC; H->uStatus(T(FREEC ? "ST_CAMFREE" : "ST_CAMFIT")); if (EDIT) edRefresh(1); redraw();
 }
-static void fullToggle(void) {   /* (0.10.2) 전체화면 = 게임 화면만 모니터 가득 (Dev. 의 칸 · 머리 단추 모두 숨김) · F11 (게임 창에서도) · Esc (Dev. 쪽) 로 돌아옴 */
+static void fullToggle(void) {   /* 전체화면 = 게임 화면만 모니터 가득 (Dev. 의 칸 · 머리 단추 모두 숨김) · F11 (게임 창에서도) · Esc (Dev. 쪽) 로 돌아옴 */
     static const int P[] = { JDH_PANE_TOOLBAR, JDH_PANE_STRIP, JDH_PANE_PROJECT, JDH_PANE_TABS, JDH_PANE_LOG, JDH_PANE_STATUS, JDH_PANE_RIGHT };
     if (!H->hide) return; FULL = !FULL;
     if (FULL) H->cvShow(TAB, 1);   /* Emulator 탭을 띄운 채 */
@@ -999,7 +999,7 @@ static void fullToggle(void) {   /* (0.10.2) 전체화면 = 게임 화면만 모
 }
 
 /* ---- 오브젝트 도구 창 (왼쪽 줄 · 실행기 「list」 → 트리 · 누르면 그것과 하위를 빛냄 + ModelList 에 그것만)
- *   (0.10.2) 층 목록: 「오브젝트 층」 · 「캔버스 층」 (can.setUi · 3D 위 2D) 으로 나눔 · 층마다 「편집」 = 3D 장면의 오브젝트 층 → ModelList · 그 밖 → LayerCake
+ *   층 목록: 「오브젝트 층」 · 「캔버스 층」 (can.setUi · 3D 위 2D) 으로 나눔 · 층마다 「편집」 = 3D 장면의 오브젝트 층 → ModelList · 그 밖 → LayerCake
  *   왼쪽 아래 장면 메뉴 (can.setUpScene 뒤): 고른 장면을 그림으로만 봄 (sceneview) · 지금 켜진 장면이 아니면 「멈춤」 · 「소스에 적용」 = 편집기에서 바꾼 값을 만든 줄에 씀 */
 typedef struct { char *id; char label[160]; int depth, hdr; } ORow;   /* hdr: 0 오브젝트 줄 · 1 오브젝트 층 머리 · 2 캔버스 층 머리 */
 static ORow ORW[4096]; static int OSEL = -1, OSCR;
@@ -1208,7 +1208,7 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; HitTab *t = &HTAB; t->n = 0; LH = H->cvLineH(cv, JDH_F_UI);
     int lw = LASTW, lh = LASTH; LASTW = w; LASTH = h;
     H->cvFill(cv, 0, 0, w, h, C(JDH_C_BG));
-    if (FULL) {   /* (0.10.2) 전체화면: 게임 화면만 (머리 · 여백 없음) */
+    if (FULL) {   /* 전체화면: 게임 화면만 (머리 · 여백 없음) */
         H->cvFill(cv, 0, 0, w, h, 0);
         if (RUNNING) { int nx = 0, ny = 0, nw = w, nh = h; if (RESW > 0 && RESH > 0) { nx = w > RESW ? (w - RESW) / 2 : 0; ny = h > RESH ? (h - RESH) / 2 : 0; nw = RESW; nh = RESH; }
             natPlace(NATSHOWN, nx, ny, nw, nh); if (!NATSHOWN) wrapText(cv, S(24), S(24), w - S(48), h, T("RUN_HINT"), C(JDH_C_DIM), JDH_F_UI); }
@@ -1344,7 +1344,7 @@ static void tick(void *ud) {   /* 0.2초마다: 실행 상태 → 글 · 단추 
     if (!RUNNING) return;
     if (!H->running()) { onRunEnd(); return; }
     if (!live()) return;
-    { static int lastFR = -1; if (lastFR < 0 || CT->fullReq < lastFR) lastFR = CT->fullReq; if (CT->fullReq != lastFR) { lastFR = CT->fullReq; fullToggle(); } }   /* (0.10.2) 게임 창에서 F11 */
+    { static int lastFR = -1; if (lastFR < 0 || CT->fullReq < lastFR) lastFR = CT->fullReq; if (CT->fullReq != lastFR) { lastFR = CT->fullReq; fullToggle(); } }   /* 게임 창에서 F11 */
     if (CT->frames > 0 && !NATSHOWN) { NATSHOWN = 1; redraw(); H->uLog(T("LOG_EMBED")); }
     char w[200];
     if (CT->replaying) snprintf(w, sizeof w, T("ST_REPLAY"), CT->vt / 1000);
@@ -1404,7 +1404,7 @@ static int onKeyW(UINT msg, WPARAM wp, LPARAM lp, HWND to, void *ud) {   /* Dev.
 }
 #endif
 JDH_PLUGIN int emulator_ctl(const char *c, char *rep, int cap) { return ctlCmd(c, rep, cap); }   /* 실행 중인 게임에 제어 명령 (tool · sel · edit …) — 시험 · 다른 플러그인 */
-/* (0.10.2) Recorder (하위 플러그인) 가 씀: 이 프로젝트의 매크로 k (1 ~ 5) 를 실행기 입력 줄 ("ms d|u 키") 로 — 돌려줌 = 길이 · 없음 0 · 오류 -1 (err) · 칸이 작음 -2 */
+/* Recorder (하위 플러그인) 가 씀: 이 프로젝트의 매크로 k (1 ~ 5) 를 실행기 입력 줄 ("ms d|u 키") 로 — 돌려줌 = 길이 · 없음 0 · 오류 -1 (err) · 칸이 작음 -2 */
 JDH_PLUGIN int emulator_macro_keys(int k, char *out, int cap, char *err, int en) {
     if (err && en > 0) err[0] = 0; if (out && cap > 0) out[0] = 0;
     if (k < 1 || k > NMAC || !projRoot()) return 0;
@@ -1416,15 +1416,15 @@ JDH_PLUGIN int emulator_macro_keys(int k, char *out, int cap, char *err, int en)
 }
 JDH_PLUGIN void emulator_macro_name(int k, char *out, int cap) { if (!out || cap <= 0) return; out[0] = 0; if (k < 1 || k > NMAC || !projRoot()) return; macName(k - 1, out, cap); }   /* 메뉴 글 (첫 줄 주석) */
 JDH_PLUGIN int emulator_res(int *w, int *h) { if (w) *w = RESW; if (h) *h = RESH; return RESW > 0 && RESH > 0; }   /* 설정의 「Emulator 화면」 해상도 (0 = 탭에 맞춤) */
-JDH_PLUGIN int emulator_ui(const char *c, char *rep, int cap) {   /* (0.10.1) 탭을 손 대신 — "click <단추 글>" · "loadpt N" · "sel" (고른 것 글) · "objects" (오브젝트 창을 엶 · 보이면 1) — 시험 */
+JDH_PLUGIN int emulator_ui(const char *c, char *rep, int cap) {   /* 탭을 손 대신 — "click <단추 글>" · "loadpt N" · "sel" (고른 것 글) · "objects" (오브젝트 창을 엶 · 보이면 1) — 시험 */
     if (!H || !c) return 0; if (rep && cap) rep[0] = 0;
     if (!strncmp(c, "click ", 6)) { for (int i = 0; i < HTAB.n; i++) { int id = HTAB.h[i].id; if (id > 0 && id < 200 && !strcmp(LBL[id], c + 6)) { tabAct(id); return 1; } } return 0; }
     if (!strncmp(c, "loadpt ", 7)) { int k = atoi(c + 7); if (k < 1 || k > MAXPT) return 0; loadPoint(k); return 1; }
     if (!strcmp(c, "sel")) { if (rep && cap) snprintf(rep, (size_t)cap, "%s", SELLAB); return SEL[0] != 0; }
     if (!strcmp(c, "objects")) { if (!OBJP) return 0; H->cvShow(OBJP, 1); return H->cvShown(OBJP); }
     if (!strcmp(c, "pause")) { togglePause(); return 1; }
-    if (!strcmp(c, "full")) { fullToggle(); return FULL; }   /* (0.10.2) CI: 전체화면 켜기 / 끄기 (켜면 머리 단추가 숨으므로 손 대신) · 돌려준 값 = 지금 전체화면인지 */
-    if (!strncmp(c, "scene ", 6)) { scRefresh(); int k = atoi(c + 6); if (k < 0 || k >= NSC) return 0; scPick(k, NULL); return 1; }   /* (0.10.2) CI: 왼쪽 아래 장면 메뉴의 k 번째 */
+    if (!strcmp(c, "full")) { fullToggle(); return FULL; }   /* CI: 전체화면 켜기 / 끄기 (켜면 머리 단추가 숨으므로 손 대신) · 돌려준 값 = 지금 전체화면인지 */
+    if (!strncmp(c, "scene ", 6)) { scRefresh(); int k = atoi(c + 6); if (k < 0 || k >= NSC) return 0; scPick(k, NULL); return 1; }   /* CI: 왼쪽 아래 장면 메뉴의 k 번째 */
     return 0;
 }
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {

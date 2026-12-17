@@ -2,7 +2,7 @@
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
-    case N_FNREF: return e->ty;   /* (0.10.1) 다시 검사할 때 */
+    case N_FNREF: return e->ty;   /* 다시 검사할 때 */
     case N_LAMBDA: lambdaCheck(e, sc, ns); return e->ty;
     case N_NUM:
         if (!e->isFloat && e->num > 2147483647) E(e, "int 범위(최대 2147483647)를 넘는 숫자입니다");
@@ -11,7 +11,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_BOOL: return e->ty = TY_BIT;
     case N_DPART: {   /* data.이름.getPart(시작, 끝) → data (0 부터 · 끝은 빠짐) */
         dataVar(e, sc, ns);
-        if (e->str) {   /* (0.10.2) data.이름.f64(번호) · i32 · u8 · size() — 몇 번째 값 (바이트 = 번호 × 크기) */
+        if (e->str) {   /* data.이름.f64(번호) · i32 · u8 · size — 몇 번째 값 (바이트 = 번호 × 크기) */
             int sz = !strcmp(e->str, "size");
             if (e->args.n != (sz ? 0 : 1)) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->str, sz ? 0 : 1, e->args.n);
             if (!sz) idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), e->str, 0);
@@ -25,7 +25,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         curLine = e->line;
         Info *i = look(e->name, sc, ns);
         if (!i) {
-            Node *fd; Module *fm = fnByName(e->name, &fd); if (fm) return fnRefNode(e, fm, fd);   /* (0.10.1) 함수 이름 = 함수 값 */
+            Node *fd; Module *fm = fnByName(e->name, &fd); if (fm) return fnRefNode(e, fm, fd);   /* 함수 이름 = 함수 값 */
             if (mod_use(M, e->name)) E(e, "'%s' 은(는) 라이브러리 별칭입니다 — '%s.명령어' 형태로 쓰세요", e->name, e->name);
             E(e, "변수 '%s' 이(가) 선언되지 않았습니다 (var 형식 call %s; 으로 먼저 만드세요)", e->name, e->name);
         }
@@ -33,6 +33,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = i->ty;
     }
     case N_MAT: {
+        if (!e->asList && !e->empty && e->nrows == 1) for (int q = 0; q < e->args.n; q++) if (e->args.v[q]->k == N_MAT && !e->args.v[q]->empty) { e->asList = 1; e->comp = 1; break; }   /* [[x, y], …] 안의 [[…]] = 행렬 목록 (리스트) */
         if (e->asList) {
             if (e->nrows != 1) E(e, "리스트는 [a, b, c] 처럼 한 줄로 씁니다 ('|' 는 쓸 수 없음)");
             for (int q = 0; q < e->args.n; q++) { Node *x = e->args.v[q]; if (e->comp) compMark(x, sc, ns); itemOk(x, ex(x, sc, ns), e->comp); }
@@ -98,7 +99,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CANOBJ: {
         const char *al = mod_use(M, e->lib); if (!al) aliasErr(e->lib, e);
-        if (e->btn == 't') {   /* (0.9.6b) jook.obj.id.isTouched */
+        if (e->btn == 't') {   /* jook.obj.id.isTouched */
             if (strcmp(al, BOX_ID)) E(e, "'%s.obj.….isTouched' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
             if (jbExpBlocked(al, "isTouched")) E(e, "'%s.obj.….isTouched' 은(는) 시범적 기능입니다 — 설정 「중요 설정」 에서 「시범적 기능」 을 켜고 저장 및 재시작하거나, 이 줄을 지우십시오", e->lib);
             if (!mod_uses_lib(M, OJE_ID)) E(e, "jook 은 obJector 의 3D 충돌이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
@@ -111,7 +112,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = TY_BIT;
     }
     case N_MEMBER: {
-        if (!mod_use(M, e->lib)) {   /* (0.10.1) 변수.필드 — 그 변수가 Type 으로 만든 값이면 */
+        if (!mod_use(M, e->lib)) {   /* 변수.필드 — 그 변수가 Type 으로 만든 값이면 */
             Info *vi = look(e->lib, sc, ns);
             if (vi && isRec(vi->ty)) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }
             if (vi && !isL(vi->ty) && !dbg_has_id(e->lib)) E(e, "'%s.%s' — '.필드' 는 Type 으로 만든 값에만 씁니다 ('%s' 은(는) %s)", e->lib, e->name, e->lib, tyTxt(vi->ty, NULL));
@@ -129,9 +130,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (k < 0) E(e, "디버그 '%s' 의 값은 %s.bugOn · bugMsg · bugLine · bugFile · running 입니다 (받은 이름: %s)", e->lib, e->lib, e->name);
             e->target = M_JAW; e->key = 100 + k; return e->ty = k == 1 || k == 3 ? TY_STRING : k == 2 ? TY_INT : TY_BIT;
         }
-        if (!al && !look(e->lib, sc, ns)) { Node *d = NULL; Module *o = methodFn(e, &d); if (o) { fnRefNode(e, o, d); e->fnObj = e->lib; return e->ty; } }   /* (0.10.1) hero.heal = 오브젝트의 메서드 값 */
+        if (!al && !look(e->lib, sc, ns)) { Node *d = NULL; Module *o = methodFn(e, &d); if (o) { fnRefNode(e, o, d); e->fnObj = e->lib; return e->ty; } }   /* hero.heal = 오브젝트의 메서드 값 */
         if (!al) aliasErr(e->lib, e);
-        if (!strcmp(al, OPX_ID)) {   /* (0.10.2) opx.isShader = 사실적 빛 켜짐 (opx.setShader) */
+        if (!strcmp(al, OPX_ID)) {   /* opx.isShader = 사실적 빛 켜짐 (opx.setShader) */
             if (!strcmp(e->name, "isShader")) { e->target = M_JAW; e->key = 19; return e->ty = TY_BIT; }
             E(e, "optix 에 값 '%s' 이(가) 없습니다 (사용 가능: isShader · 명령어는 %s.%s(...) 로 호출)", e->name, e->lib, e->name);
         }
@@ -140,7 +141,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
             if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
-            if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* (0.10.1) 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* (0.10.0) 게임을 켠 사람의 언어 (run.c jaw_lang) */
+            if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* 게임을 켠 사람의 언어 (run.c jaw_lang) */
             if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = k; return e->ty = k == 8 || k == 9 ? TY_FLOAT : TY_INT;
         }
@@ -149,7 +150,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (k < 0) E(e, "Locmitt 에 값 '%s' 이(가) 없습니다 (사용 가능: %s · 명령어는 %s.%s(...) 로 호출)", e->name, LM_VAL_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = 200 + k; return e->ty = k <= 1 ? TY_BIT : k == 5 || k == 8 || k == 9 ? TY_STRING : k == 6 ? TY_COMPOUND : TY_INT;
         }
-        if (!strcmp(al, PJ_ID)) {   /* (0.10.0a) pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1) */
+        if (!strcmp(al, PJ_ID)) {   /* pj.viewingX · viewingY — 지금 보는 자리 (처음 0, 0 · 한 화면 = 1) */
             int pc = !strcmp(e->name, "pcdX") ? 16 : !strcmp(e->name, "pcdY") ? 17 : 0;   /* pcdX · pcdY = 페이지 좌표 (정수 px · 페이지 맨 위 · 왼쪽 = 0) */
             if (pc) { e->target = M_JAW; e->key = pc; return e->ty = TY_INT; }
             if (strcmp(e->name, "viewingX") && strcmp(e->name, "viewingY")) E(e, "PageJaw 에 값 '%s' 이(가) 없습니다 (사용 가능: viewingX, viewingY, pcdX, pcdY · 단추는 %s.isClicked(\"id\"))", e->name, e->lib);
@@ -162,9 +163,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const char *n = e->name;
-            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") ? TY_STRING : 0;
-            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", e->name);
+            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") ? TY_STRING : 0;
+            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj)", e->name);
             e->target = M_CAN; return e->ty = t;
+        }
+        if (!strcmp(al, OJE_ID)) {   /* 메인 카메라 읽기 값 (oje 만) */
+            static const char *CN[] = {"CamYaw", "CamPitch", "CamDist", "CamX", "CamY", "CamZ", "CamAtX", "CamAtY", "CamAtZ", "CamZoom"};
+            for (int q = 0; q < 10; q++) if (!strcmp(e->name, CN[q])) { e->target = M_DIS; e->key = 100 + q; return e->ty = TY_FLOAT; }
+            if (strcmp(e->name, "displayX") && strcmp(e->name, "displayY") && strcmp(e->name, "idWidthmode")) E(e, "obJector 에 변수 '%s' 이(가) 없습니다 (사용 가능: displayX, displayY, idWidthmode, CamYaw, CamPitch, CamDist, CamX, CamY, CamZ, CamAtX, CamAtY, CamAtZ, CamZoom)", e->name);
         }
         if (!strcmp(al, DIS_ID) || !strcmp(al, OJE_ID)) {
             if (strcmp(e->name, "displayX") && strcmp(e->name, "displayY") && strcmp(e->name, "idWidthmode")) E(e, "DisPlayer 에 변수 '%s' 이(가) 없습니다 (사용 가능: displayX, displayY, idWidthmode)", e->name);
@@ -176,12 +182,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             E(e, "라이브러리 '%s' 에 값 '%s' 이(가) 없습니다", xl->id, e->name);
           } }
         Info *i = resolveVar(al, e->name);
-        if (!i) { Node *fd; Module *fm = resolveFunc(al, e->name, &fd); if (fm) return fnRefNode(e, fm, fd); }   /* (0.10.1) g.add = 라이브러리 함수 값 */
+        if (!i) { Node *fd; Module *fm = resolveFunc(al, e->name, &fd); if (fm) return fnRefNode(e, fm, fd); }   /* g.add = 라이브러리 함수 값 */
         if (!i) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
         e->target = M_USER; e->info = i; if (i->hasDims) { e->dims[0] = i->dims[0]; e->dims[1] = i->dims[1]; e->hasDims = 1; }
         return e->ty = i->ty;
     }
-    case N_FIELD: {   /* (0.10.1) 값.필드 */
+    case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
         int t = ex(e->a, sc, ns);
         if (t == TY_ANY) E(e, "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다", e->name, e->name);
@@ -197,7 +203,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CALL: {
         { Info *fv = e->lib ? NULL : look(e->name, sc, ns);
-          if (fv && isFn(fv->ty)) {   /* (0.10.1) 함수 형식 변수로 부르기 — f(3) */
+          if (fv && isFn(fv->ty)) {   /* 함수 형식 변수로 부르기 — f(3) */
               FnSig *S = &JB_SIGS[fv->ty - TY_FN];
               if (!S->ret) E(e, "'%s' 은(는) 값을 돌려주지 않는 함수 (%s) 라 식 안에서 쓸 수 없습니다 — 문장으로 %s(…); 처럼 부릅니다", e->name, S->txt, e->name);
               fnvArgs(e, S, sc, ns); e->target = M_FNV; e->info = fv;
@@ -205,7 +211,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
               return e->ty = S->ret;
           }
           fnFieldCall(e, sc, ns); }
-        if (!e->lib && rec_find(e->name)) {   /* (0.10.1) 타입이름(필드 값, …) — 앞에서부터 · 빠진 필드는 기본값 · 타입이름(compound) = 이름으로 */
+        if (!e->lib && rec_find(e->name)) {   /* 타입이름(필드 값, …) — 앞에서부터 · 빠진 필드는 기본값 · 타입이름(compound) = 이름으로 */
             int r = rec_find(e->name); RecType *R = &JB_RECS[r - TY_REC]; e->recCtor = r;
             if (e->args.n > R->nf) E(e, "타입 %s 의 필드는 %d개입니다 (받은 값: %d개)", R->name, R->nf, e->args.n);
             if (e->args.n == 1 && R->nf && !isL(R->f[0].ty) && e->args.v[0]->k != N_MAT) {
@@ -292,22 +298,22 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         int trv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), TRA_ID);
         if ((trv || (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID))) && (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID))) E(e, "%s", trv ? TRA_NEED : FLW_NEED);   /* 값 (heightAt · count …) 도 */
-        if (trv && !strcmp(e->name, "scatterCount")) {   /* (0.10.1) tra.scatterCount("id", "종류") → 심은 수 */
+        if (trv && !strcmp(e->name, "scatterCount")) {   /* tra.scatterCount("id", "종류") → 심은 수 */
             if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
             e->traQ = 1; return e->ty = TY_INT;
         }
-        if (e->name && !strncmp(e->name, "cave.", 5)) {   /* (0.10.1) tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
+        if (e->name && !strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
             if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");
             e->traQ = 1; return e->ty = !strcmp(e->name, "cave.roomCount") ? TY_INT : TY_LIST;
         }
-        if (trv && !strcmp(e->name, "caveAt")) {   /* (0.10.1) tra.caveAt("동굴", [x, y, z]) → 1 = 동굴 (파낸 공기) 안 */
+        if (trv && !strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 동굴 (파낸 공기) 안 */
             if (e->args.n != 2) E(e, "'caveAt' 은(는) 값 2개 (\"동굴\", [x, y, z]) 가 필요합니다 (받은 값: %d개)", e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "caveAt 의 첫째 값은 동굴 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
             int p1 = ex(e->args.v[1], sc, ns); if (p1 != TY_ANY && p1 != TY_MAT13 && p1 != TY_MATRIX) E(e->args.v[1], "caveAt 의 둘째 값은 자리 [x, y, z] 입니다 — 받은 형식: %s", tyTxt(p1, e->args.v[1]));
             e->traQ = 1; return e->ty = TY_INT;
         }
-        if (trv && (!strcmp(e->name, "heightAt") || !strcmp(e->name, "slopeAt"))) {   /* (0.10.1) tra.heightAt("id", [x, z]) → 세계 y · slopeAt → 경사 (도) */
+        if (trv && (!strcmp(e->name, "heightAt") || !strcmp(e->name, "slopeAt"))) {   /* tra.heightAt("id", [x, z]) → 세계 y · slopeAt → 경사 (도) */
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (\"id\", [x, z]) 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 첫째 값은 지형 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
             int p1 = ex(e->args.v[1], sc, ns); if (p1 != TY_ANY && p1 != TY_MAT12 && p1 != TY_MATRIX) E(e->args.v[1], "%s 의 둘째 값은 자리 [x, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));
@@ -331,18 +337,18 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n == 2) { int p2 = ex(e->args.v[1], sc, ns); if (!fit(e->args.v[1], p2, TY_INT)) E(e->args.v[1], "%s 의 둘째 값은 연결번호 (int · receive 로 받은 m[2]) 입니다 — 받은 형식: %s", e->name, tyTxt(p2, e->args.v[1])); }
             e->peerQ = 1; return e->ty = !strcmp(e->name, "peerOn") ? TY_BIT : idq ? TY_STRING : (!strcmp(e->name, "stats") || !strcmp(e->name, "conns") || !strcmp(e->name, "bans")) ? TY_COMPOUND : TY_INT;
         }
-        if (zer && (!strcmp(e->name, "getHeader") || !strcmp(e->name, "getCookie"))) {   /* (0.10.1) zer.getHeader(m[4][3], "이름") · zer.getCookie(m[4][3], "이름") → string */
+        if (zer && (!strcmp(e->name, "getHeader") || !strcmp(e->name, "getCookie"))) {   /* zer.getHeader(m[4][3], "이름") · zer.getCookie(m[4][3], "이름") → string */
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (머리 글자 m[4][3], \"이름\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             for (int i = 0; i < 2; i++) { int t = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t, TY_STRING)) E(e->args.v[i], "%s 의 %s 값은 문자열입니다 — 받은 형식: %s", e->name, i ? "둘째" : "첫째", tyTxt(t, e->args.v[i])); }
             e->peerQ = 1; return e->ty = TY_STRING;
         }
-        if (jaw && !strcmp(e->name, "share")) {   /* (0.10.2) jaw.share(바이트 수) → 공유 버퍼 data */
+        if (jaw && !strcmp(e->name, "share")) {   /* jaw.share(바이트 수) → 공유 버퍼 data */
             if (e->args.n != 1) E(e, "'share' 은(는) 값 1개 (바이트 수) 가 필요합니다 (받은 값: %d개)", e->args.n);
             idxInt(e->args.v[0], ex(e->args.v[0], sc, ns), "share", 0);
             if (e->args.v[0]->k == N_NUM && !(e->args.v[0]->num >= 1 && e->args.v[0]->num <= 1073741824)) E(e->args.v[0], "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다");
             e->isStrf = 1; return e->ty = TY_DATA;
         }
-        if (jaw && !strcmp(e->name, "runState")) {   /* (0.10.1) jaw.runState("id" · "id.오브젝트") → int */
+        if (jaw && !strcmp(e->name, "runState")) {   /* jaw.runState("id" · "id.오브젝트") → int */
             if (e->args.n != 1) E(e, "'runState' 은(는) 값 1개 (\"id\" · 오브젝트 코드는 \"id.오브젝트 id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             { int t = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], t, TY_STRING)) E(e->args.v[0], "runState 의 값은 문자열입니다 — 받은 형식: %s", tyTxt(t, e->args.v[0])); }
             if (e->args.v[0]->k == N_STR && e->args.v[0]->str) { char id[160]; snprintf(id, sizeof id, "%s", e->args.v[0]->str); { char *d = strchr(id, '.'); if (d) { *d = 0; if (!usesDis(M)) E(e->args.v[0], "\"run.오브젝트\" 꼴은 오브젝트 코드의 run 을 고릅니다 — 이 파일에 Use DisPlayer (또는 obJector) 가 있어야 합니다"); } } int ok = 0;
@@ -424,7 +430,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
             E(e, "data 에는 '%s' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)", os);
         }
-        if (isRec(a) || isRec(b) || isFn(a) || isFn(b)) {   /* (0.10.1) 타입 · 함수 값: == · != (같은 형식끼리) 와 문자열 + 만 */
+        if (isRec(a) || isRec(b) || isFn(a) || isFn(b)) {   /* 타입 · 함수 값: == · != (같은 형식끼리) 와 문자열 + 만 */
             if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
             if ((op == 'e' || op == 'n') && (a == b || a == TY_ANY || b == TY_ANY)) return e->ty = TY_BIT;
             if (op == 'e' || op == 'n') E(e, "%s 와 %s 는 비교할 수 없습니다 (같은 형식끼리만)", ty_name(a), ty_name(b));

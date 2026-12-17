@@ -36,7 +36,7 @@ static Slot *instSlot(Obj *o, const char *name) {
     for (int i = 0; i < o->ninsts; i++) {
         Inst *in = o->insts[i];
         for (int q = 0; q < in->env->n; q++) if (in->env->s[q]->name == name) return in->env->s[q];
-        for (int r = 0; r < in->env->nrun; r++) { Env *re = in->env->runEnvs[r]; for (int q = 0; q < re->n; q++) if (re->s[q]->name == name && !re->s[q]->priv) return re->s[q]; }   /* (0.10.1) private 은 obj.id 로 못 찾음 */
+        for (int r = 0; r < in->env->nrun; r++) { Env *re = in->env->runEnvs[r]; for (int q = 0; q < re->n; q++) if (re->s[q]->name == name && !re->s[q]->priv) return re->s[q]; }   /* private 은 obj.id 로 못 찾음 */
     }
     return NULL;
 }
@@ -58,7 +58,7 @@ static void startInst(Obj *o, Inst *in) {
     Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
-        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* (0.10.2) run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
+        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
@@ -69,7 +69,7 @@ static void startInst(Obj *o, Inst *in) {
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
     if (n && !o->srcFile) { o->srcFile = n->file; o->srcLine = n->line; }
-    if ((*skf(SCN) & 8) && o->kind < OK_M3D && !(n && !n->oje && n->target == M_DIS)) o->ui = 1;   /* obJector (3D) 장면: oje. 로 만든 2D 는 UI · (0.10.2) dis. 로 만든 2D 는 3D 위 2D 층 (2D 장면과 같게 · 카메라 · 충돌) */
+    if ((*skf(SCN) & 8) && o->kind < OK_M3D && !(n && !n->oje && n->target == M_DIS)) o->ui = 1;   /* obJector (3D) 장면: oje. 로 만든 2D 는 UI · dis. 로 만든 2D 는 3D 위 2D 층 (2D 장면과 같게 · 카메라 · 충돌) */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
     adopt(o);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];
@@ -143,7 +143,7 @@ Slot *gfx_ovslot(Node *e, Env *env) {
     return NULL;
 }
 /* ---------- 객체지향: 메서드 (hero.iceTea() · <태그>.iceTea()) ---------- */
-void gfx_need_obj(Node *c) { if (!objOn) RT(c, "%s", NOOBJ); }   /* (0.10.1) 메서드 값 (hero.heal) 을 부를 때 */
+void gfx_need_obj(Node *c) { if (!objOn) RT(c, "%s", NOOBJ); }   /* 메서드 값 (hero.heal) 을 부를 때 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids) {
     (void)env;
     if (!objOn) RT(c, "%s", NOOBJ);
@@ -166,7 +166,7 @@ int gfx_belong(Node *c, Env *env) {
     if (!objOn) RT(c, "%s", NOOBJ);
     Obj *o = objOf(c->args.v[0]->str, c);
     Env *root = env; while (root->p) root = root->p;
-    root->hasSelf = 1; root->self = o->id; C.selfNow = o->id;
+    root->hasSelf = 1; root->self = o->id; C.selfNow = o->id; { extern int JBC_BGEN; JBC_BGEN++; }   /* (3단계) 컴파일된 몸통이 귀속을 다시 봄 */
     int has = 0; for (int i = 0; i < o->ninsts; i++) if (o->insts[i]->env == root) has = 1;
     if (!has) {
         Inst *in = jb_calloc(sizeof(Inst)); in->path = c->file; in->env = root; in->tk = jb_calloc(sizeof(Tk)); in->rt = 1;
@@ -356,7 +356,7 @@ Value gfx_value(Node *e, Env *env) {
     }
     case N_CANOBJ: {
         Obj *o = e->id ? objOf(e->id, e) : selfObj(env, e);
-        if (e->btn == 't') {   /* (0.9.6b) jook.obj.id.isTouched — 마우스가 올라가 있거나 손가락이 닿아 있음 (가장 앞의 면 · 묶음이면 그 부분 아무것이나) */
+        if (e->btn == 't') {   /* jook.obj.id.isTouched — 마우스가 올라가 있거나 손가락이 닿아 있음 (가장 앞의 면 · 묶음이면 그 부분 아무것이나) */
             if (!rd_is_open() || !live(o)) return v_num(0);
             double (*pp)[3]; int np = in_pointers(&pp), hit = 0;
             for (int q = -1; q < np && !hit; q++) {
@@ -402,6 +402,18 @@ Value gfx_value(Node *e, Env *env) {
             if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
             if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
             if (!strcmp(e->name, "TouchCount")) return v_num(in_touch(-1, NULL, NULL));
+            if (!strcmp(e->name, "TouchedObj")) {   /* 손가락 (첫째) 또는 마우스 밑의 오브젝트 id — UI 위부터 · 3D 는 모델 id · 없으면 "" */
+                double ux, uy, wx, wy;
+                if (!in_touch(0, &ux, &uy)) { if (!in_mouse_in()) return v_str(""); in_mouse(&ux, &uy); }
+                toW(ux, uy, &wx, &wy);
+                DrawList dl; gfx_draw_list(&dl); Obj *hit = NULL;
+                for (int pass = 0; pass < 2 && !hit; pass++) {
+                    if (pass == 1 && gfx_oje()) { Obj *m = NULL, *f = rd_pick3d(ux, uy, &m); hit = m ? m : f; if (hit) break; }
+                    for (int i = dl.n - 1; i >= 0 && !hit; i--) { Obj *o = dl.v[i]; if (o->kind >= OK_M3D || o->kind == OK_NONE || !live(o) || (o->ui != 0) != (pass == 0)) continue;
+                        if (o->kind == OK_TEXT) fitText(o); if (inObj(o, o->ui ? ux : wx, o->ui ? uy : wy)) hit = o; }
+                }
+                return v_str(hit ? hit->id : "");
+            }
             if (!strncmp(e->name, "Touch", 5)) {   /* Touch1X · Touch1Y · Touch2X · Touch2Y — 닿은 차례로 첫째 · 둘째 손가락 (없으면 0) */
                 double tx, ty, wx, wy; if (!in_touch(e->name[5] - '1', &tx, &ty)) return v_num(0);
                 toW(tx, ty, &wx, &wy); return v_num(e->name[6] == 'X' ? wx : wy);
@@ -411,6 +423,7 @@ Value gfx_value(Node *e, Env *env) {
         }
         if (e->target == M_DIS) {
             if (!disOn) return v_num(0);
+            if (e->key >= 100) return v_num(gfx_cam_val(e->key - 100));
             double w, h; rd_size(&w, &h);
             if (!strcmp(e->name, "idWidthmode")) return v_num(w >= h ? 1 : 0);
             return v_num(!strcmp(e->name, "displayX") ? w : h);

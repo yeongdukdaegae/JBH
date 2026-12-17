@@ -1,4 +1,4 @@
-/* JawBreaker Dev. 리눅스판 — 플러그인 (4단계 · docs/design/linux-dev.md)
+/* JawBreaker Dev. 리눅스판 — 플러그인 (4단계)
  *   jbdev.c 가 #include 함 (같은 static 을 씀) · 헤더 = sdk/jdh_plugin.h (API II 에 덧붙인 cv* 로 Windows · 리눅스 같은 소스)
  *   폴더 = ~/.config/jdh/plugins (jdh plugin install 과 같은 곳)
  *     <id>/plugin.json + "so" (없으면 "dll" 의 .dll → .so) · 또는 낱개 *.so
@@ -38,7 +38,7 @@ static int plInListL(const char *list, const char *nm) {
     for (const char *q = list; (q = strstr(q, nm)); q += L) if ((q == list || q[-1] == '\n') && (q[L] == '\r' || q[L] == '\n' || !q[L])) return 1;
     return 0;
 }
-/* (0.10.2) 공식 플러그인 묶음 (설치본 bin/../plugins/<id>/) 을 플러그인 폴더에 풂 — Windows 의 plBundled 와 같음
+/* 공식 플러그인 묶음 (설치본 bin/../plugins/<id>/) 을 플러그인 폴더에 풂 — Windows 의 plBundled 와 같음
  *   기록 plugins/_bundled.txt (한 줄 = id) · 처음 보는 것 = 넣음 (git 은 켬) · 이미 있는 것 = 새 판으로 바꿈 · 지운 것은 되살리지 않음 */
 static int cpTree(const char *src, const char *dst) {
     struct stat st; if (stat(src, &st)) return 0;
@@ -397,7 +397,7 @@ static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (
             if (p->out) p->out[p->n] = 0; JdhSpawnFn fn = p->fn; void *ud = p->ud; char *o = p->out; memset(p, 0, sizeof *p); if (fn) fn(code, o ? o : "", ud); free(o); if (CVPEND) { CVPEND = 0; paintAll(); } } }
 }
 static const char *uJdhPathL(void) { return JDHBIN; }
-/* (0.10.2) uTreeMark · uStatusSlot · uOpenProject */
+/* uTreeMark · uStatusSlot · uOpenProject */
 static void uTreeMarkL(const char *rel, JdhColor c, const char *badge) {
     if (!rel) { for (int i = 0; i < NTMK; i++) free(TMK[i].path); NTMK = 0; paintTree(); return; }
     char ab[4600]; if (rel[0] == '/') snprintf(ab, sizeof ab, "%s", rel); else snprintf(ab, sizeof ab, "%s/%s", PROJDIR ? PROJDIR : "", rel);
@@ -429,7 +429,7 @@ static int phCvFont(int font, int px) {
 static int phCvLineH(JdhCanvas *cv, int f) { (void)cv; return FS[cvFt(f)].h + 6; }
 static int phCvText(JdhCanvas *cv, int x, int y, const char *s, JdhColor c, int f) { if (!cv || !s) return x; int e = drawText(cvFt(f), cv->x + x, cv->y + y, phCvLineH(cv, f), s, crPx(c)); return e - cv->x; }
 static int phCvTextW(JdhCanvas *cv, const char *s, int f) { (void)cv; return s ? textW(cvFt(f), s) : 0; }
-/* 그리기 더 · 타이머 · 메뉴 · 입력 · 클립보드 (0.10.1 · OS 공통) */
+/* 그리기 더 · 타이머 · 메뉴 · 입력 · 클립보드 (OS 공통) */
 static void cvClipTo(JdhCanvas *cv, int x, int y, int w, int h) {   /* 그 cv 안으로만 */
     int x0 = cv->x, y0 = cv->y, x1 = cv->x + cv->w, y1 = cv->y + cv->h;
     if (w >= 0) { if (cv->x + x > x0) x0 = cv->x + x; if (cv->y + y > y0) y0 = cv->y + y; if (cv->x + x + w < x1) x1 = cv->x + x + w; if (cv->y + y + h < y1) y1 = cv->y + y + h; }
@@ -510,6 +510,7 @@ static void plPopupTick(void) {   /* 메뉴 · 입력 상자를 고르지 않고
     if (ASKWAIT && !INON) { ASKWAIT = 0; ASKFN(NULL, ASKUD); }
 }
 static char *uClipGetL(void) {   /* X 클립보드를 기다려 받음 (0.5 초까지) */
+    if (WL) { size_t n = 0; return wlClipRead(&n); }
     if (XGetSelectionOwner(dpy, aClip) == win) return CLIPTXT ? strndup(CLIPTXT, CLIPN) : NULL;
     Atom prop = XInternAtom(dpy, "JBDEV_PLCLIP", False); XConvertSelection(dpy, aClip, aUtf8, prop, win, CurrentTime); XFlush(dpy);
     double end = nowMs() + 500; XEvent ev;
@@ -604,7 +605,7 @@ static int cvKey(KeySym ks, unsigned st, const char *txt, int tn) {   /* 키를 
     { int x, y, w, h; if (!cvRect(idx, &x, &y, &w, &h)) { KFOCUS = 0; return 0; } }
     if (st & (ControlMask | Mod1Mask)) {   /* Ctrl · Alt 조합: 글자 · 숫자 키만 · 플러그인이 JDH_EAT 를 돌려주면 Dev. 는 처리하지 않음 */
         KeySym lo = ks, up; XConvertCase(ks, &lo, &up); unsigned k = 0;
-        if (up >= XK_A && up <= XK_Z) k = 'A' + (unsigned)(up - XK_A); else if (ks >= XK_0 && ks <= XK_9) k = '0' + (unsigned)(ks - XK_0); else if (ks == XK_Return || ks == XK_KP_Enter) k = JDH_K_ENTER;   /* (0.10.2) Ctrl+Enter 도 */
+        if (up >= XK_A && up <= XK_Z) k = 'A' + (unsigned)(up - XK_A); else if (ks >= XK_0 && ks <= XK_9) k = '0' + (unsigned)(ks - XK_0); else if (ks == XK_Return || ks == XK_KP_Enter) k = JDH_K_ENTER;   /* Ctrl+Enter 도 */
         if (!k) return 0; JdhInput in = { 0 }; in.kind = JDH_IN_KEY; in.key = k; in.mods = cvMods(st);
         int r = cvSend(idx, &in); if (r & 1) cvRepaint(idx); if (CVPEND) { CVPEND = 0; paintAll(); } return (r & JDH_EAT) != 0;
     }

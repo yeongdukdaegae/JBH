@@ -11,6 +11,7 @@
 //   yun.setCam("名稱");                 建立相機 — 與目前主相機相同的位置 · 方向 · 視野角 (縮放 1)
 //   yun.setMainCamas("名稱");           切換畫面上顯示的主相機 ("default" = 最初的相機)
 //                                       · oje.setCamera · orbitCamera · orbitDrag 總是移動主相機 · 光 · 環境光 · 拖曳在切換相機後保持不變
+//                                       · oje.CamYaw · CamX … 等相機值也以畫面上顯示的主相機為準
 //   yun.cam.名稱.setZoom(倍率);         縮放 (1 = 原樣 · 2 = 拉近兩倍 · 必須大於 0)
 //   yun.cam.名稱.moveCamto([x, y, z]) for ms;
 //                                       在 ms 內把相機 (眼睛) 移到 [x, y, z] — 方向不變 · 不等待 · 沒有 for 則立即 · 取消跟隨

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Git 공식 플러그인 시험 (0.10.2 · 리눅스 Dev.) — 쓰는 법: bash tests/git_plugin.sh <jbdev 경로>
+# Git 공식 플러그인 시험 (리눅스 Dev.) — 쓰는 법: bash tests/git_plugin.sh <jbdev 경로>
 #   새 HOME: 설치본 bin/../plugins/git 을 Dev. 가 처음 열 때 풀고 켜는지 · 임시 저장소에서 스테이지 (네모 누름) · 메시지 · Ctrl+Enter 커밋
 #   이름 · 이메일이 없으면 안내 → 넣은 뒤 커밋이 들어가는지 (git log)
 set -e

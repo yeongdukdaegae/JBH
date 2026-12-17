@@ -43,7 +43,7 @@ TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
     }
     return t;
 }
-/* 타일맵 레이어 (0.9.3c): 전에는 레이어 하나를 (칸 수 × 타일 크기) 픽셀의 그림 한 장으로 미리 그려, 큰 맵은 메모리를 크게 쓰고
+/* 타일맵 레이어: 전에는 레이어 하나를 (칸 수 × 타일 크기) 픽셀의 그림 한 장으로 미리 그려, 큰 맵은 메모리를 크게 쓰고
  *   GPU 그림 크기 한도 (흔히 4096 ~ 16384) 를 넘으면 맵이 안 보였음 → TL_CHUNK 픽셀 조각으로 나눠, 화면에 처음 보일 때 그 조각만 만들고 보이는 조각만 그림 (빈 조각은 건너뜀) */
 #define TL_CHUNK 1024
 typedef struct TLC { TL *t; int li, nx, ny; Img **ck; unsigned char *st; } TLC;   /* st: 0 아직 · 1 만듦 · 2 비어 있음 */
@@ -134,16 +134,16 @@ static struct { char name[24]; long f; } taps[64]; static int nTaps;
 static double downAt[16][4]; static int nDown;   /* id, x, y, f */
 static void toUnits(int x, int y, double *ux, double *uy) {
     int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
-    int ow = pw, oh = ph; if (PGV.w && ren && pg_on()) SDL_GetRendererOutputSize(ren, &ow, &oh), PGV.on = 1, pixSize(&pw, &ph);   /* (0.10.0a) PageJaw 게임 칸: 창 픽셀 → 칸 안 */
+    int ow = pw, oh = ph; if (PGV.w && ren && pg_on()) SDL_GetRendererOutputSize(ren, &ow, &oh), PGV.on = 1, pixSize(&pw, &ph);   /* PageJaw 게임 칸: 창 픽셀 → 칸 안 */
     double sx = w ? (double)ow / w : 1, sy = h ? (double)oh / h : 1, u = unitPx(), X = x * sx, Y = y * sy;
     if (PGV.on) { X -= PGV.x; Y -= PGV.y; PGV.on = 0; }
     *ux = (X - pw / 2.0) / u; *uy = (ph / 2.0 - Y) / u;
 }
-void rd_to_units(int x, int y, double *ux, double *uy) { toUnits(x, y, ux, uy); }   /* (0.9.6b) Emulator pick */
-/* (0.9.6b) Emulator 편집 모드의 마우스 — 왼쪽: 손잡이를 끌면 옮기기 · 크기 · 돌리기 / 빈 곳을 누르면 고르기 (같은 것을 또 누르면 한 단계 안쪽: 묶음 → 부분)
- *   오른쪽 끌기 = 자유 시점 돌리기 · 가운데 끌기 = 옮기기 · 휠 = 가까이 / 멀리 · Ctrl = 눈금 (0.5 · 15° · 0.1 배) */
+void rd_to_units(int x, int y, double *ux, double *uy) { toUnits(x, y, ux, uy); }   /* Emulator pick */
+/* Emulator 편집 모드의 마우스 — 왼쪽: 손잡이를 끌면 옮기기 · 크기 · 돌리기 / 빈 곳을 누르면 고르기 (같은 것을 또 누르면 한 단계 안쪽: 묶음 → 부분)
+ *   오른쪽 끌기 = 자유 시점 돌리기 · 가운데 끌기 = 옮기기 · 휠 = 가까이 / 멀리 · Ctrl = 눈금 (15° · 0.1 배) */
 static struct { int drag, axis, moved, lpick; double m0[2], last[2], p0[3], s0[3], r0[3], a0, c0[2]; } GD;
-static int EMU_CAMAUTO, OVLPAUSED;   /* (0.9.7a) 멈춘 동안 돌린 시점 (계속하면 게임 카메라로) · 오버레이가 멈춤 */
+static int EMU_CAMAUTO, OVLPAUSED;   /* 멈춘 동안 돌린 시점 (계속하면 게임 카메라로) · 오버레이가 멈춤 */
 static double gzSeg(double px, double py, double x0, double y0, double x1, double y1) {
     double dx = x1 - x0, dy = y1 - y0, L = dx * dx + dy * dy, t = L > 1e-9 ? ((px - x0) * dx + (py - y0) * dy) / L : 0; if (t < 0) t = 0; if (t > 1) t = 1;
     double ex = x0 + t * dx - px, ey = y0 + t * dy - py; return sqrt(ex * ex + ey * ey);
@@ -173,7 +173,7 @@ static void emuOvlClose(void) {   /* 오버레이 닫기: 다중 선택 풀기 �
     EMU_OVL = 0; EMU_NMSEL = 0; EMU_EDIT = EMU_EDITP; if (!EMU_EDITP) EMU_OUTLINE = NULL; EMU_SEQ++;
     if (OVLPAUSED) { OVLPAUSED = 0; emu_pause_set(0); }
 }
-static void emuClick(int middle, double x, double y) {   /* (0.9.7a) 게임 화면 우클릭 = 그 모델을 오버레이로 (또 누르면 안쪽 부분) · 가운데 클릭 = 다중 선택에 넣거나 뺌 */
+static void emuClick(int middle, double x, double y) {   /* 게임 화면 우클릭 = 그 모델을 오버레이로 (또 누르면 안쪽 부분) · 가운데 클릭 = 다중 선택에 넣거나 뺌 */
     if (!emu_edit_ok() && !EMU_EDIT) return;
     char cmd[64], rep[1024]; snprintf(cmd, sizeof cmd, "pick %d %d", (int)x, (int)y); gfx_emu_cmd(cmd, rep, sizeof rep);
     char *ids[16]; int n = 0; for (char *q = strchr(rep, '\t'); q && n < 16; q = strchr(q, '\t')) { *q++ = 0; ids[n++] = q; }
@@ -190,12 +190,12 @@ static void emuClick(int middle, double x, double y) {   /* (0.9.7a) 게임 화�
     if (!EMU_OVL) { EMU_OVL = 1; EMU_EDIT = 1; if (!RT_PAUSE) { OVLPAUSED = 1; emu_pause_set(1); } }
     EMU_SEQ++; emu_dirty();
 }
-void rd_emu_ovl(char *out, int cap) {   /* (0.9.7a) 오버레이 단추 가운데 (창 픽셀) 6 개 · 안 보이면 "ok" */
+void rd_emu_ovl(char *out, int cap) {   /* 오버레이 단추 가운데 (창 픽셀) 6 개 · 안 보이면 "ok" */
     int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph); double kx = pw ? (double)w / pw : 1, ky = ph ? (double)h / ph : 1;
     int L = snprintf(out, cap, "ok"); if (!EMU_OVL || !OVBOK) return;
     for (int i = 0; i < OVN && L < cap - 30; i++) { float x, y, s; ovlRect(i, &x, &y, &s); L += snprintf(out + L, cap - L, "\t%.0f %.0f", (x + s / 2) * kx, (y + s / 2) * ky); }
 }
-/* (0.10.1) Terra 붓 — Emulator 편집 칸의 「지형 붓」: 켜면 왼쪽 끌기가 고르기 · 손잡이 대신 지형을 고침 (실행 중에만 · 코드는 「저장」 이 그림 + 줄로)
+/* Terra 붓 — Emulator 편집 칸의 「지형 붓」: 켜면 왼쪽 끌기가 고르기 · 손잡이 대신 지형을 고침 (실행 중에만 · 코드는 「저장」 이 그림 + 줄로)
  *   TBR_MODE 0 올리기 · 1 내리기 · 2 평평하게 (누른 곳 높이) · 3 부드럽게 · 4 칠하기 (겹 TBR_L · 0 부터) */
 int TBR_ON, TBR_MODE, TBR_L; double TBR_R = 4, TBR_S = 0.5; static double TBR_Y; static Terra *TBR_T; static unsigned TBR_LAST;
 static int terRay(double px, double py, Terra **out, double *hit) {   /* 창 그림 픽셀 → 지난 프레임 카메라의 광선 → 가장 가까운 지형 점 */
@@ -216,7 +216,7 @@ static int terRay(double px, double py, Terra **out, double *hit) {   /* 창 그
     }
     return got;
 }
-static int caveRayPx(double px, double py, double *hit, double *dir) {   /* (0.10.1) 창 픽셀 → 동굴 (지형 포함) 바위 첫 점 */
+static int caveRayPx(double px, double py, double *hit, double *dir) {   /* 창 픽셀 → 동굴 (지형 포함) 바위 첫 점 */
     if (!nCAVES || C3f <= 0) return 0; double d[3]; for (int q = 0; q < 3; q++) d[q] = C3F[q] + C3R[q] * (px - C3W / 2) / C3f + C3U[q] * (C3H / 2 - py) / C3f; norm3(d);
     double best = 1e300, h[3]; int got = 0;
     for (int k = 0; k < nCAVES; k++) { Cave *C = CAVES[k]; if (C->solid ? 0 : !C->T || !C->T->o || C->T->o->dead) continue;
@@ -229,7 +229,7 @@ int rd_cave_hit(double x, double y, char *out, int cap) {   /* (시험) 창 픽�
     snprintf(out, cap, "ok\t%.4g %.4g %.4g", p[0], p[1], p[2]); return 1;
 }
 static void terBrushAt(double px, double py, int first) {
-    if (TBR_MODE >= 5) {   /* (0.10.1) 동굴 파기 · 메우기 — 누른 바위 겉에 공 (메우기는 눈 쪽으로 반지름 절반 당김) · 0.06 초에 한 번 */
+    if (TBR_MODE >= 5) {   /* 동굴 파기 · 메우기 — 누른 바위 겉에 공 (메우기는 눈 쪽으로 반지름 절반 당김) · 0.06 초에 한 번 */
         static unsigned last; unsigned now = SDL_GetTicks(); if (!first && now - last < 60) return; last = now;
         double p[3], d[3]; if (!caveRayPx(px, py, p, d)) return; extern void gfx_cave_brush(const double *p, double r, int fill);
         double r = TBR_R * (0.4 + 0.6 * TBR_S); if (TBR_MODE == 6) for (int q = 0; q < 3; q++) p[q] -= d[q] * r * 0.5;
@@ -262,16 +262,16 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
     int snap = (SDL_GetModState() & KMOD_CTRL) != 0;
 #endif
     if (kind == 0) {
-        { int t = ovlHit(px, py); if (t >= 0) { char rep[64];   /* (0.9.7a) 오버레이 단추 */
+        { int t = ovlHit(px, py); if (t >= 0) { char rep[64];   /* 오버레이 단추 */
             if (t < 4) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; gfx_emu_cmd(TN[t], rep, sizeof rep); }
             else if (t == 4) { EMU_MLREQ++; EMU_SEQ++; }
             else emuOvlClose();
             emu_dirty(); return; } }
         { int t = gtmHit(px, py); if (t >= 0) { static const char *TN[4] = {"tool move", "tool scale", "tool rot", "tool pivot"}; char rep[64]; gfx_emu_cmd(TN[t], rep, sizeof rep); emu_dirty(); return; } }
-        if (TBR_ON && nTERS && gfx_oje()) { GD.drag = 6; GD.moved = 0; terBrushAt(px, py, 1); return; }   /* (0.10.1) 지형 붓 */
+        if (TBR_ON && nTERS && gfx_oje()) { GD.drag = 6; GD.moved = 0; terBrushAt(px, py, 1); return; }   /* 지형 붓 */
         int k = gzHit(px, py); double R[9]; int gd = 0;
         if (k >= 0 && gfx_emu_pivot(GD.p0, R, GD.s0, GD.r0, &gd)) { GD.drag = 1; GD.axis = k; GD.m0[0] = px; GD.m0[1] = py; GD.a0 = atan2(-(py - GZ.o[1]), px - GZ.o[0]); return; }
-        if (EMU_FREE && gfx_oje() && GD.lpick != 2) { GD.drag = 3; GD.lpick = 1; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.c0[1] = GD.last[1] = py; return; }   /* (0.9.8) 카메라 벗어남: 왼쪽 끌기 = 돌리기 · 그냥 누르면 (편집 중) 고르기 */
+        if (EMU_FREE && gfx_oje() && GD.lpick != 2) { GD.drag = 3; GD.lpick = 1; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.c0[1] = GD.last[1] = py; return; }   /* 카메라 벗어남: 왼쪽 끌기 = 돌리기 · 그냥 누르면 (편집 중) 고르기 */
         char cmd[64], rep[1024]; snprintf(cmd, sizeof cmd, "pick %d %d", (int)x, (int)y); gfx_emu_cmd(cmd, rep, sizeof rep);
         char *ids[16]; int n = 0; for (char *q = strchr(rep, '\t'); q && n < 16; q = strchr(q, '\t')) { *q++ = 0; ids[n++] = q; }
         for (int i = 0; i < n; i++) { char *e = strchr(ids[i], '\t'); if (e) *e = 0; }
@@ -279,7 +279,7 @@ void rd_emu_mouse(int kind, double x, double y, int fromSdl) {
         if (n) { int cur = -1; for (int i = 0; i < n; i++) if (EMU_OUTLINE && !strcmp(ids[i], EMU_OUTLINE)) cur = i; pick = cur > 0 ? ids[cur - 1] : cur == 0 ? ids[0] : ids[n - 1]; }   /* 처음 = 가장 바깥 묶음 · 또 누르면 안쪽 */
         snprintf(cmd, sizeof cmd, "sel %s", pick ? pick : ""); gfx_emu_cmd(cmd, rep, sizeof rep); emu_dirty(); return;
     }
-    if (kind == 4 || kind == 6) { int click = GD.drag == kind - 1 && !GD.moved; GD.drag = 0; if (click) emuClick(kind == 6, x, y); return; }   /* (0.9.7a) 움직이지 않고 뗌 = 누름 (우클릭 · 가운데 클릭) */
+    if (kind == 4 || kind == 6) { int click = GD.drag == kind - 1 && !GD.moved; GD.drag = 0; if (click) emuClick(kind == 6, x, y); return; }   /* 움직이지 않고 뗌 = 누름 (우클릭 · 가운데 클릭) */
     if (kind == 2) { int click = GD.lpick && GD.drag == 3 && !GD.moved; GD.drag = 0; GD.lpick = 0; if (click && EMU_EDIT) { GD.lpick = 2; rd_emu_mouse(0, x, y, 0); GD.drag = 0; GD.lpick = 0; } return; }
     if (kind == 3 || kind == 5) { GD.drag = kind; GD.moved = 0; GD.c0[0] = GD.last[0] = px; GD.last[1] = GD.c0[1] = py; return; }   /* 시점은 끌기 시작할 때 (누르기만 하면 그대로) */
     if (kind == 7) { if (!gfx_oje() || !(EMU_EDIT || RT_PAUSE || EMU_FREE)) return; if (!EMU_CAM_ON && !EMU_EDIT) EMU_CAMAUTO = 1; emuCamInit(); double f = pow(0.88, x); for (int q = 0; q < 3; q++) EMU_CAM.eye[q] = EMU_CAM.at[q] + (EMU_CAM.eye[q] - EMU_CAM.at[q]) * f; EMU_SEQ++; emu_dirty(); return; }
@@ -336,6 +336,9 @@ static void keyNames(SDL_Keysym ks, char out[4][24], int *n) {
             else if (k > 32 && k < 127) { b[0] = (char)k; b[1] = 0; nm = b; }
     }
     if (nm) snprintf(out[(*n)++], 24, "%s", nm);
+#ifdef __APPLE__
+    if (k == SDLK_LGUI || k == SDLK_RGUI) { snprintf(out[(*n)++], 24, "ctrl"); snprintf(out[(*n)++], 24, "cmd"); }   /* 맥: Command 도 ctrl (Control 과 둘 다) */
+#endif
     /* e.code 쪽 이름 (Comma → "comma" 등) */
     static const struct { SDL_Keycode k; const char *n; } CODE[] = {{',', "comma"},{'.', "period"},{'/', "slash"},{';', "semicolon"},{'\'', "quote"},{'[', "bracketleft"},{']', "bracketright"},{'\\', "backslash"},{'-', "minus"},{'=', "equal"},{'`', "backquote"},{0, NULL}};
     for (int i = 0; CODE[i].n; i++) if (CODE[i].k == k && *n < 4) snprintf(out[(*n)++], 24, "%s", CODE[i].n);
@@ -463,9 +466,9 @@ void rd_poll(void) {
     keyScript();
     EMU(emu_poll());
 #ifndef JB_WASM
-    if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* (0.9.7a) 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
+    if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
-    SDL_Event e; double hs = 0;   /* (0.10.1) JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
+    SDL_Event e; double hs = 0;   /* JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
     while (1) {
         double t0 = FL_ON > 0 ? perf_now() : 0; if (hs > 0 && t0 - hs > RD_PIN[2]) RD_PIN[2] = t0 - hs;
         int got = SDL_PollEvent(&e);
@@ -473,22 +476,22 @@ void rd_poll(void) {
         if (!got) break;
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
-        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* (0.10.2) Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */
+        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
         if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */
-        if (!EMU_EDIT && emu_active()) {   /* (0.9.7a) 우클릭 · 가운데 클릭 (게임은 왼쪽 단추만 씀) = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
+        if (!EMU_EDIT && emu_active()) {   /* 우클릭 · 가운데 클릭 (게임은 왼쪽 단추만 씀) = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
             int b = e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP ? e.button.button : 0;
             if (b == SDL_BUTTON_RIGHT || b == SDL_BUTTON_MIDDLE) { rd_emu_mouse((b == SDL_BUTTON_RIGHT ? 3 : 5) + (e.type == SDL_MOUSEBUTTONUP), e.button.x, e.button.y, 1); continue; }
             if (e.type == SDL_MOUSEMOTION && GD.drag) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); if (GD.moved) continue; }
-            if (EMU_FREE && gfx_oje() && (b == SDL_BUTTON_LEFT || (e.type == SDL_MOUSEMOTION && GD.drag))) { rd_emu_mouse(b ? (e.type == SDL_MOUSEBUTTONUP ? 2 : 0) : 1, b ? e.button.x : e.motion.x, b ? e.button.y : e.motion.y, 1); continue; }   /* (0.9.8) 카메라 벗어남: 왼쪽은 시점 (게임에 안 넘김) */
+            if (EMU_FREE && gfx_oje() && (b == SDL_BUTTON_LEFT || (e.type == SDL_MOUSEMOTION && GD.drag))) { rd_emu_mouse(b ? (e.type == SDL_MOUSEBUTTONUP ? 2 : 0) : 1, b ? e.button.x : e.motion.x, b ? e.button.y : e.motion.y, 1); continue; }   /* 카메라 벗어남: 왼쪽은 시점 (게임에 안 넘김) */
             if (e.type == SDL_MOUSEWHEEL && (RT_PAUSE || EMU_FREE) && gfx_oje()) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); continue; }
         }
-        if (EMU_EDIT) {   /* (0.9.6b) 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · T 피벗 · Esc 고르기 풀기 · 오른쪽 위 단추 넷도 같음) */
+        if (EMU_EDIT) {   /* 편집 모드: 마우스 · 키는 게임에 넘기지 않음 (W 옮기기 · E 돌리기 · R 크기 · T 피벗 · Esc 고르기 풀기 · 오른쪽 위 단추 넷도 같음) */
             int wd = 0;
             if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { int up = e.type == SDL_MOUSEBUTTONUP, b = e.button.button; rd_emu_mouse(b == SDL_BUTTON_RIGHT ? 3 + up : b == SDL_BUTTON_MIDDLE ? 5 + up : up ? 2 : 0, e.button.x, e.button.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEMOTION) { rd_emu_mouse(1, e.motion.x, e.motion.y, 1); wd = 1; }
             else if (e.type == SDL_MOUSEWHEEL) { double d = e.wheel.preciseY; if (e.wheel.direction == SDL_MOUSEWHEEL_FLIPPED) d = -d; rd_emu_mouse(7, d, 0, 1); wd = 1; }
-            else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE && EMU_OVL) { emuOvlClose(); emu_dirty(); wd = 1; }   /* (0.9.7a) Esc = 오버레이 닫기 */
+            else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE && EMU_OVL) { emuOvlClose(); emu_dirty(); wd = 1; }   /* Esc = 오버레이 닫기 */
             else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; const char *t = k == SDLK_w ? "tool move" : k == SDLK_e ? "tool rot" : k == SDLK_r ? "tool scale" : k == SDLK_t ? "tool pivot" : k == SDLK_ESCAPE ? "sel" : NULL; if (t) { char rep[64]; gfx_emu_cmd(t, rep, sizeof rep); emu_dirty(); } wd = 1; }
             else if (e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) wd = 1;
             if (wd) continue;
@@ -497,7 +500,7 @@ void rd_poll(void) {
         if (e.type == SDL_TEXTINPUT && ti_on() && !(SDL_GetModState() & KMOD_CTRL)) emu_text(e.text.text);
 #endif
 #ifndef JB_WASM
-        if (pg_on() && ren && pageEvent(&e)) continue;   /* (0.10.0a) PageJaw: 스크롤 · 단추 · 링크 (게임 칸 밖) */
+        if (pg_on() && ren && pageEvent(&e)) continue;   /* PageJaw: 스크롤 · 단추 · 링크 (게임 칸 밖) */
 #endif
         switch (e.type) {
         case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
@@ -536,7 +539,7 @@ void rd_poll(void) {
         }
         case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: {
             int pw, ph; pixSize(&pw, &ph); double u = unitPx(), fx = e.tfinger.x * pw, fy = e.tfinger.y * ph;
-            if (PGV.w && ren && pg_on()) { int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh); PGV.on = 1; pixSize(&pw, &ph); u = unitPx(); PGV.on = 0; fx = e.tfinger.x * ow - PGV.x; fy = e.tfinger.y * oh - PGV.y; }   /* (0.10.0a) PageJaw 게임 칸 */
+            if (PGV.w && ren && pg_on()) { int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh); PGV.on = 1; pixSize(&pw, &ph); u = unitPx(); PGV.on = 0; fx = e.tfinger.x * ow - PGV.x; fy = e.tfinger.y * oh - PGV.y; }   /* PageJaw 게임 칸 */
             double x = (fx - pw / 2.0) / u, y = (ph / 2.0 - fy) / u; int id = 2 + (int)(e.tfinger.fingerId & 0xffff);
             fingSet(id, x, y, e.type == SDL_FINGERDOWN ? 1 : e.type == SDL_FINGERUP ? 2 : 0);
             if (e.type == SDL_FINGERDOWN) { ptrDown(id, x, y); lkFX = e.tfinger.x; lkFY = e.tfinger.y; } else if (e.type == SDL_FINGERMOTION) { mx = x; my = y; ptrMove(id, x, y); }
@@ -547,13 +550,13 @@ void rd_poll(void) {
     }
     static double shotT0; if (RT_OPT.shot && !shotT0) shotT0 = rt_mono();
 #ifndef JB_WASM
-    extern volatile int RT_RUNACT;   /* (0.9.7a) run 이 모두 자거나 끝난 뒤 (시작 코드가 다 그린 화면) · 계속 도는 run 이 있으면 실제 3 초 뒤 */
+    extern volatile int RT_RUNACT;   /* run 이 모두 자거나 끝난 뒤 (시작 코드가 다 그린 화면) · 계속 도는 run 이 있으면 실제 3 초 뒤 */
     int shotReady = RT_OPT.shotAt > 50 || (__atomic_load_n(&RT_RUNACT, __ATOMIC_ACQUIRE) <= 0 && RT_FRAME >= 1) || rt_mono() - shotT0 > RT_OPT.shotAt + 3000;   /* 50 ms 이하 = 시작 화면 (Emulator 미리보기) 만 · 그 밖 (시험의 --shot-at 4000 등) 은 예전 그대로 */
 #else
     int shotReady = 1;
 #endif
 #ifndef JB_WASM
-    {   /* (0.10.1 · 개발용) JDH_SEQ=폴더:시작ms:장수 — 시작 시각부터 매 프레임 그 폴더에 f0000.png … (깜빡임 · 끊김 찾기) */
+    {   /* (개발용) JDH_SEQ=폴더:시작ms:장수 — 시작 시각부터 매 프레임 그 폴더에 f0000.png … (깜빡임 · 끊김 찾기) */
         static int sq = -1, sqN, sqI; static double sqT; static char sqD[512];
         if (sq < 0) { const char *e = getenv("JDH_SEQ"); sq = 0; if (e) { const char *c1 = strchr(e, ':'); if (c1 && (size_t)(c1 - e) < sizeof sqD) { memcpy(sqD, e, c1 - e); sqD[c1 - e] = 0; sqT = atof(c1 + 1); const char *c2 = strchr(c1 + 1, ':'); sqN = c2 ? atoi(c2 + 1) : 60; sq = 1; } } }
         if (sq && sqI < sqN && perf_now() >= sqT) { char fn[600]; snprintf(fn, sizeof fn, "%s/f%04d.png", sqD, sqI++); rd_shot(fn); if (sqI >= sqN) { fflush(stdout); _exit(0); } }

@@ -1,4 +1,4 @@
-/* Recorder — Emulator 하위 공식 플러그인 (0.10.2)
+/* Recorder — Emulator 하위 공식 플러그인
  *
  *   도구 막대의 ⏺ 단추 → 녹화 메뉴: 매크로 (Emulator 매크로 1 ~ 5 · 없음) · 해상도 · 화질 · fps · 저장 위치 · ● 녹화 / ■ 중지
  *   녹화 = 화면에 보이지 않는 녹화 (렌더리스): jdh run <프로젝트> --hide --mute --record 파일 …
@@ -214,7 +214,7 @@ static void pickOut(const char *p, void *ud) {
     cfgSave();
 }
 static void mainPick(int i, void *ud) {
-    /* (0.10.2) 한 메뉴 · 하위 메뉴는 옆에 붙어 펼침 (줄 앞 탭) — 번호 = 고를 수 있는 줄 순서:
+    /* 한 메뉴 · 하위 메뉴는 옆에 붙어 펼침 (줄 앞 탭) — 번호 = 고를 수 있는 줄 순서:
      * 0 녹화 · 매크로 (NMAC+1) · 해상도 (NRES) · 화질 (NQ) · fps (NFPS) · 저장 위치 · 기본 위치로 */
     (void)ud; if (i < 0) return;
     if (i == 0) { if (SPAWN) stop(); else start(); return; }

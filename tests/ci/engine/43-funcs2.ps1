@@ -1,4 +1,4 @@
-# (0.10.1) 함수 값 2 · 3단계 — 메서드 값 (오브젝트id.함수) · 익명 함수 (바깥 변수를 잡지 않음) · zer.handle 검사 — 웹 시험과 같은 main.jb · 같은 줄 · 같은 오류 글
+# 함수 값 2 · 3단계 — 메서드 값 (오브젝트id.함수) · 익명 함수 (바깥 변수를 잡지 않음) · zer.handle 검사 — 웹 시험과 같은 main.jb · 같은 줄 · 같은 오류 글
 $env:JDH_HOME = ''; $env:SDL_VIDEODRIVER = 'dummy'; $env:SDL_AUDIODRIVER = 'dummy'
 $bad = 0
 dist\bin\jdh.exe new project Fn2Game; if ($LASTEXITCODE) { exit 1 }

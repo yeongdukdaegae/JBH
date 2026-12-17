@@ -2,7 +2,7 @@
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 static SDL_Texture *AAT; static int AAW, AAH;
 
-/* (0.10.2) 평면 반사: 화면에 보이는 평평한 금속 (반사율 0.5 이상) 중 가장 크게 보이는 것 하나 → MPW · MIRO (없으면 0)
+/* 평면 반사: 화면에 보이는 평평한 금속 (반사율 0.5 이상) 중 가장 크게 보이는 것 하나 → MPW · MIRO (없으면 0)
  *   평평함 = 넓이가 가장 큰 면 방향의 삼각형 넓이가 모델 전체의 35 % 넘음 (얇은 판 · 메쉬 평면) · 그 방향 중 카메라 쪽 면 */
 static int mirFind(DrawList *dl) {
     static int off = -1; if (off < 0) off = getenv("JDH_NOMIRROR") != NULL; if (off) return 0;
@@ -12,7 +12,7 @@ static int mirFind(DrawList *dl) {
         M3 *m = o->m3; Model3 *md = m->model; int nt = 0; for (int p = 0; p < md->np; p++) nt += md->p[p].ntri; if (nt < 1 || nt > 20000) continue;
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z}, Mm[9]; rtXf(m, Mm);
         double ed[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}; if (dot3(ed, C3F) <= 0) continue;   /* 카메라 뒤 */
-        /* (0.10.2 · 최적화) 평평한지 · 면 방향은 크기를 곱한 모델 공간에서 한 번만 셈 (회전 · 자리와 상관없음) — 물체 · 모델 · 크기가 같으면 지난 결과에 회전 · 자리만 곱함 (JDH_NOMIRCACHE=1 = 매 프레임) */
+        /* (최적화) 평평한지 · 면 방향은 크기를 곱한 모델 공간에서 한 번만 셈 (회전 · 자리와 상관없음) — 물체 · 모델 · 크기가 같으면 지난 결과에 회전 · 자리만 곱함 (JDH_NOMIRCACHE=1 = 매 프레임) */
         typedef struct { const void *o; const void *md; int nv; double k[3]; signed char ok[2]; double ns[2][3], dk[2], ag[2]; } MfC; static MfC MFC[1024]; static int mfOff = -1; if (mfOff < 0) mfOff = getenv("JDH_NOMIRCACHE") != NULL;
         MfC *mc = &MFC[((uintptr_t)o >> 4) & 1023];
         if (mfOff || mc->o != o || mc->md != md || mc->nv != md->nv || memcmp(mc->k, s, sizeof s)) {
@@ -86,7 +86,7 @@ static void mirPass(DrawList *dl) {
 #endif
 }
 static void render3dB(DrawList *dl);
-/* (0.10.2) opx.setSpark: 화면을 보는 빛 조각 (가운데가 밝은 동그라미 · 더해 섞기) + 그동안 잠깐 optix 점광 — 켜짐 genTime ms 동안 0 → 1 · 꺼짐 demTime ms 동안 1 → 0 */
+/* opx.setSpark: 화면을 보는 빛 조각 (가운데가 밝은 동그라미 · 더해 섞기) + 그동안 잠깐 optix 점광 — 켜짐 genTime ms 동안 0 → 1 · 꺼짐 demTime ms 동안 1 → 0 */
 static double sparkEnv(const OpxSpark *S, double now) { double t = now - S->t0; if (t < 0) return 0; if (t < S->gen) return t / S->gen; t -= S->gen; return S->dem > 0 ? fmax(0, 1 - t / S->dem) : (t <= 0 ? 1 : 0); }
 static void sparkTick(double now) { int k = 0; for (int i = 0; i < nSPKS; i++) if (now - SPKS[i].t0 < SPKS[i].gen + SPKS[i].dem) SPKS[k++] = SPKS[i]; nSPKS = k; }
 static SDL_Texture *SPKT;
@@ -131,7 +131,7 @@ static void sparkEmit(void) {
     }
     T3_FR = fr; T3_SM = sm; T3_IMG = im; T3_BL = 0;
 }
-/* (0.10.2) dis/oje.setParticle — 입자: 프레임마다 움직임 (힘 · 중력 · 공기 저항 조금) · 끝 40 % 동안 흐려짐 · 3D = 카메라를 보는 판 · 2D = 화면 판 */
+/* dis/oje.setParticle — 입자: 프레임마다 움직임 (힘 · 중력 · 공기 저항 조금) · 끝 40 % 동안 흐려짐 · 3D = 카메라를 보는 판 · 2D = 화면 판 */
 static SDL_Texture *PTCT;
 static SDL_Texture *ptcDefTex(void) {
     if (!PTCT) { enum { N = 32 }; static uint32_t px[N * N]; for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { double dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, r = sqrt(dx * dx + dy * dy), a = r >= 1 ? 0 : pow(1 - r * r, 1.6);
@@ -160,6 +160,24 @@ static void ptcEmit3(void) {
         SDL_Color col = {q->c[0], q->c[1], q->c[2], (Uint8)(a * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
     T3_FR = fr; T3_SM = sm; T3_IMG = im;
 }
+static void vlineEmit3(void) {   /* oje.setVector + setLine — 두 오브젝트 사이 띠 (카메라를 봄) */
+    if (!nVLN) return; int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
+    for (int i = 0; i < nVLN; i++) { const VLine *L = &VLN[i]; if (L->dim != 3 || L->th <= 0) continue; double a[3], b[3]; if (!gfx_vline_end(L, 0, a) || !gfx_vline_end(L, 1, b)) continue;
+        double d[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]}, m[3] = {(a[0] + b[0]) / 2 - C3E[0], (a[1] + b[1]) / 2 - C3E[1], (a[2] + b[2]) / 2 - C3E[2]}, s[3] = {d[1] * m[2] - d[2] * m[1], d[2] * m[0] - d[0] * m[2], d[0] * m[1] - d[1] * m[0]};
+        double sl = sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]); if (sl < 1e-12) continue; for (int q = 0; q < 3; q++) s[q] *= L->th * 0.5 / sl;
+        double P[4][3]; for (int q = 0; q < 3; q++) { P[0][q] = a[q] + s[q]; P[1][q] = a[q] - s[q]; P[2][q] = b[q] - s[q]; P[3][q] = b[q] + s[q]; }
+        CV A = terCV(P[0], 0, 0), B = terCV(P[1], 0, 1), C = terCV(P[2], 1, 1), D = terCV(P[3], 1, 0);
+        SDL_Color col = {L->c[0], L->c[1], L->c[2], L->c[3]}; triEmit(A, B, C, col, NULL, NULL); triEmit(A, C, D, col, NULL, NULL); triEmit(A, C, B, col, NULL, NULL); triEmit(A, D, C, col, NULL, NULL); }
+    T3_FR = fr; T3_SM = sm; T3_IMG = im;
+}
+static void vlineDraw2(void) {   /* dis.setVector + setLine */
+    for (int i = 0; i < nVLN; i++) { const VLine *L = &VLN[i]; if (L->dim != 2 || L->th <= 0) continue; double a[3], b[3]; if (!gfx_vline_end(L, 0, a) || !gfx_vline_end(L, 1, b)) continue;
+        float ax, ay, bx, by; w2s(a[0], a[1], &ax, &ay); w2s(b[0], b[1], &bx, &by); float dx = bx - ax, dy = by - ay, l = sqrtf(dx * dx + dy * dy); if (l < 1e-6f) continue;
+        float h = (float)(L->th * TX_z * TX_d * 0.5); if (h < 0.5f) h = 0.5f; float nx = -dy / l * h, ny = dx / l * h;
+        SDL_Vertex v[4]; float px[4] = {ax + nx, ax - nx, bx - nx, bx + nx}, py[4] = {ay + ny, ay - ny, by - ny, by + ny}; int idx[6] = {0, 1, 2, 0, 2, 3};
+        for (int k = 0; k < 4; k++) { v[k].position.x = px[k]; v[k].position.y = py[k]; v[k].color.r = L->c[0]; v[k].color.g = L->c[1]; v[k].color.b = L->c[2]; v[k].color.a = L->c[3]; v[k].tex_coord.x = v[k].tex_coord.y = 0; }
+        SDL_RenderGeometry(ren, NULL, v, 4, idx, 6); }
+}
 static void ptcDraw2(void) {
     if (!nPTCL) return; ptcStep(2);
     for (int i = 0; i < nPTCL; i++) { const Ptc *q = &PTCL[i]; if (q->dim != 2) continue; float a = ptcFade(q); if (a <= 0.004f) continue;
@@ -176,7 +194,7 @@ static void render3d(DrawList *dl) {
         OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
         if (S->dir) { L.spot = 1; L.ang = S->ang; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); }   /* 방향 = 원뿔 빛 (opx.setLight 와 같음) */
         OPX[nOPX++] = L; SPK_NL++; }
-    for (int i = 0; i < nOGLOW && nOPX < OPX_MAX; i++) {   /* (0.10.2) opx.setObjGlow — 오브젝트 자리의 점광 (따라 움직임 · 진짜 빛처럼 동굴 어둠도 켬) */
+    for (int i = 0; i < nOGLOW && nOPX < OPX_MAX; i++) {   /* opx.setObjGlow — 오브젝트 자리의 점광 (따라 움직임 · 진짜 빛처럼 동굴 어둠도 켬) */
         if (OGLOW_S[i] <= 0) continue;   /* 0 = 형광 — 빛은 안 냄 */
         Obj *o = gfx_obj(jb_in(OGLOW_ID[i])); if (!o || !o->m3 || o->off) continue;
         OpxL L; memset(&L, 0, sizeof L); L.p[0] = o->pos[0]; L.p[1] = o->pos[1]; L.p[2] = o->m3->z; int R_, G_, B_; hexRGB(o->color, &R_, &G_, &B_); L.c[0] = R_ / 255.0; L.c[1] = G_ / 255.0; L.c[2] = B_ / 255.0; L.s = OGLOW_S[i]; OPX[nOPX++] = L; }
@@ -194,7 +212,7 @@ static void render3dB(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가
             AAT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w * 2, h * 2); AAW = w * 2; AAH = h * 2;
             if (AAT) { SDL_SetTextureScaleMode(AAT, SDL_ScaleModeLinear); SDL_SetTextureBlendMode(AAT, SDL_BLENDMODE_NONE); }
         }
-        SDL_Texture *prevT = SDL_GetRenderTarget(ren);   /* (0.10.0a) PageJaw 게임 칸에 그리는 중이면 그 판으로 되돌림 */
+        SDL_Texture *prevT = SDL_GetRenderTarget(ren);   /* PageJaw 게임 칸에 그리는 중이면 그 판으로 되돌림 */
         if (AAT && SDL_SetRenderTarget(ren, AAT) == 0) {
             int r, g, b; hexRGB(bgNow, &r, &g, &b);
             SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
@@ -207,7 +225,7 @@ static void render3dB(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가
         }
     }
 #endif
-    static int st = -1; static double tS, t0; static long nTri, nTer, nOb, nObD, nBat; static double mS[3]; static int nS; if (st < 0) st = getenv("JDH_R3_STATS") != NULL;   /* (0.10.1) JDH_R3_STATS=1: 3D 그리기 평균 ms · 삼각형 (2 초마다) */
+    static int st = -1; static double tS, t0; static long nTri, nTer, nOb, nObD, nBat; static double mS[3]; static int nS; if (st < 0) st = getenv("JDH_R3_STATS") != NULL;   /* JDH_R3_STATS=1: 3D 그리기 평균 ms · 삼각형 (2 초마다) */
     if (FL_ON < 0) { const char *e = getenv("JDH_FRAMELOG"); FL_ON = e && *e ? 1 : 0; }
     double a0 = st || FL_ON > 0 ? perf_now() : 0;
     memset(FBR, 0, sizeof FBR); R3_FB = 0; R3_BK[0] = R3_BK[1] = R3_BK[2] = R3_BK[3] = 0; R3_TERT = R3_OBJ = R3_OBJD = R3_BAT = 0; R3_MS[0] = R3_MS[1] = R3_MS[2] = 0;
@@ -247,7 +265,7 @@ static int w3s(const double *p, float *x, float *y) {
     if (c[2] < NEAR3) return 0; *x = (float)(C3W / 2 + C3f * c[0] / c[2]); *y = (float)(C3H / 2 - C3f * c[1] / c[2]); return 1;
 }
 static void wline(const double *a, const double *b) { SDL_FPoint p[2]; if (w3s(a, &p[0].x, &p[0].y) && w3s(b, &p[1].x, &p[1].y)) SDL_RenderDrawLinesF(ren, p, 2); }   /* 작은 SDL (wasm) 은 DrawLinesF 만 */
-/* (0.9.6b) Emulator 편집 손잡이 — 옮기기 (화살표) · 크기 (끝 네모) · 돌리기 (고리) · X 빨강 · Y 초록 · Z 파랑 (화면 픽셀 · 그린 뒤 마우스가 이것으로 고름) */
+/* Emulator 편집 손잡이 — 옮기기 (화살표) · 크기 (끝 네모) · 돌리기 (고리) · X 빨강 · Y 초록 · Z 파랑 (화면 픽셀 · 그린 뒤 마우스가 이것으로 고름) */
 static struct { int on, dim; float o[2], a[3][2], ring[3][33][2]; int rok[3][33]; double L, ax[3][3]; } GZ;
 static const Uint8 GZC[3][3] = {{235, 77, 75}, {106, 186, 76}, {72, 126, 232}};
 static void gzLine(float x0, float y0, float x1, float y1) {   /* 굵기 3 픽셀 */
@@ -335,7 +353,7 @@ static void gzDraw2(float cx, float cy, double ppu, double ang) {   /* 2D (화�
     }
     if (EMU_TOOL == 3) gzPivotMark(cx, cy);
 }
-/* (0.9.7a) 발광 — 오브젝트 창에서 누른 것 (금색) · 오버레이로 고른 것 (주황) · 다중 선택 (하늘색): 화면에 비친 모양의 볼록 껍질을 몇 겹으로 (벽 너머도 보임) */
+/* 발광 — 오브젝트 창에서 누른 것 (금색) · 오버레이로 고른 것 (주황) · 다중 선택 (하늘색): 화면에 비친 모양의 볼록 껍질을 몇 겹으로 (벽 너머도 보임) */
 static SDL_FPoint OVB[2]; static int OVBOK;   /* 오버레이로 고른 것의 화면 상자 (픽셀) — 도구 단추를 그 옆에 */
 static int hullF(SDL_FPoint *p, int n, SDL_FPoint *h) {   /* 볼록 껍질 (monotone chain · p 는 정렬됨) */
     for (int i = 1; i < n; i++) { SDL_FPoint t = p[i]; int j = i - 1; while (j >= 0 && (p[j].x > t.x || (p[j].x == t.x && p[j].y > t.y))) { p[j + 1] = p[j]; j--; } p[j + 1] = t; }
@@ -391,7 +409,7 @@ static void ovlDraw(void) {
     }
 }
 static int ovlHit(double px, double py) { if (!EMU_OVL || !OVBOK) return -1; for (int i = 0; i < OVN; i++) { float x, y, s; ovlRect(i, &x, &y, &s); if (px >= x && px < x + s && py >= y && py < y + s) return i; } return -1; }
-/* (0.9.6b) 편집 도구 메뉴 — 창 오른쪽 위 작은 단추 넷 (옮기기 · 크기 · 돌리기 · 피벗) · 누르면 도구가 바뀜 (W · R · E · T 와 같음) */
+/* 편집 도구 메뉴 — 창 오른쪽 위 작은 단추 넷 (옮기기 · 크기 · 돌리기 · 피벗) · 누르면 도구가 바뀜 (W · R · E · T 와 같음) */
 static const int GTM_ORD[4] = {0, 1, 2, 3};
 static void gtmRect(int i, float *x, float *y, float *s) { int pw, ph; pixSize(&pw, &ph); float k = (float)fmax(1, unitPx() > 0 ? pw / 1280.0 : 1); *s = 30 * k; *x = pw - (4 - i) * (*s + 4 * k) - 6 * k; *y = 8 * k; }
 static void gtmIcon(int t, float x, float y, float s) {
@@ -415,7 +433,7 @@ static void boxWire(DrawList *dl) {
         Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->body || o->m3->body == 3) continue;   /* 묶음 (body 3) 은 부분만 그림 */
         M3 *m = o->m3; double c[3] = {o->pos[0] + m->boff[0], o->pos[1] + m->boff[1], m->z + m->boff[2]};
         if (m->btrig) SDL_SetRenderDrawColor(ren, 255, 214, 0, 255); else SDL_SetRenderDrawColor(ren, 77, 226, 120, 255);
-        if (m->body == 4) {   /* (0.10.1) 폴리곤 몸: 껍질 모서리 · 공 · 삼각형 (3000 개까지) */
+        if (m->body == 4) {   /* 폴리곤 몸: 껍질 모서리 · 공 · 삼각형 (3000 개까지) */
             JPoly *P = m->poly; if (!P || P->key[9] != 1) continue;
             for (int k = 0; k < P->nh; k++) { JHull *H = &P->h[k]; for (int e = 0; e < H->ne; e++) wline(H->v[H->e[e][0]], H->v[H->e[e][1]]); }
             for (int k = 0; k < P->ns; k++) for (int ax = 0; ax < 3; ax++) for (int q = 0; q < 24; q++) {

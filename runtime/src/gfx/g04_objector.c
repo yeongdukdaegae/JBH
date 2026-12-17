@@ -12,7 +12,7 @@ static void mat13(Node *a, Env *env, double *out) {
     if (v.k != V_MAT || v.u.m->r != 1 || v.u.m->c != 3) { char *k = kind_txt(v); RT(a, "matrix[1, 3] 행렬 ([x, y, z]) 이 필요합니다 (받은 값: %s)", k); }
     out[0] = v.u.m->d[0]; out[1] = v.u.m->d[1]; out[2] = v.u.m->d[2]; v_free(&v);
 }
-/* (0.9.8) 숫자 몇 개 — 숫자 하나 · [a, b, …] 행렬 · 리스트 (setShape 의 값) */
+/* 숫자 몇 개 — 숫자 하나 · [a, b, …] 행렬 · 리스트 (setShape 의 값) */
 static int numsArg(Node *a, Env *env, double *out, int max) {
     Value v = ev(a, env); int n = 0;
     if (v.k == V_NUM) out[n++] = v.u.n;
@@ -21,7 +21,7 @@ static int numsArg(Node *a, Env *env, double *out, int max) {
     else { char *k = kind_txt(v); RT(a, "값은 숫자 · [숫자, …] 입니다 (받은 값: %s)", k); }
     v_free(&v); return n;
 }
-/* (0.9.8) compound [[a, b, …], …] — 줄마다 k 개 (malloc · 줄 수 *n) */
+/* compound [[a, b, …], …] — 줄마다 k 개 (malloc · 줄 수 *n) */
 static double *rowsArg(Node *a, Env *env, int k, int *n, const char *what) {
     Value v = ev(a, env);
     if (v.k == V_MAT && v.u.m->c == k) { double *o = malloc(sizeof(double) * k * (v.u.m->r ? v.u.m->r : 1)); memcpy(o, v.u.m->d, sizeof(double) * k * v.u.m->r); *n = v.u.m->r; v_free(&v); return o; }
@@ -45,16 +45,40 @@ static void camFromEyeK(Cam3 *k) {
     k->dist = d; k->pitch = asin(fmax(-1, fmin(1, dy / d))) / D2R; k->yaw = atan2(dx, dz) / D2R;
 }
 static void camOrbitApply(void) { camOrbitK(&CAM3); }
+/* 끌기 한계 (orbitLimit) · 보는 곳 트윈 (orbitTarget for ms) */
+static double OL_D0 = 0, OL_D1 = 0, OL_P0 = -89, OL_P1 = 89; static int OL_ON;
+static void olClamp(Cam3 *k) { if (!OL_ON) return; if (OL_D1 > 0 && k->dist > OL_D1) k->dist = OL_D1; if (k->dist < OL_D0) k->dist = OL_D0; k->pitch = fmax(OL_P0, fmin(OL_P1, k->pitch)); }
+static double OT_from[3], OT_to[3], OT_t0, OT_ms; static int OT_on;
+static void camFromEyeK(Cam3 *k);
+double gfx_cam_val(int q) {   /* 0 yaw · 1 pitch · 2 dist · 3..5 눈 · 6..8 보는 곳 · 9 배율 — 궤도가 아니어도 눈 · 보는 곳에서 계산 (CAM3 는 그대로) */
+    Cam3 k = CAM3; if (!k.orbit) camFromEyeK(&k);
+    switch (q) { case 0: return k.yaw; case 1: return k.pitch; case 2: return k.dist; case 3: case 4: case 5: return k.eye[q - 3]; case 6: case 7: case 8: return k.at[q - 6]; case 9: return k.zoom > 0 ? k.zoom : 1; }
+    return 0;
+}
 static void camFromEye(void) { camFromEyeK(&CAM3); }
 /* 이동 · 돌림 트윈 (ms) */
 typedef struct { const char *id; int prop, ease; double from[3], to[3], start, ms; } T3;   /* prop 0 = 위치 · 1 = 돌림 */
 static T3 *T3S; static int nT3, capT3;
 static int kBoneKids(Obj *o);
 static void kBoneFollow(Obj *o, const double *p0, const double *r0, int depth);
-static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 (0.9.8) */
+static void rotMat(const double *rot, double *R); static void rotEul(const double *R, double *rot); static void mvR(const double *R, const double *v, double *o); static void m9mul(const double *A, const double *B, double *O);
+static void m3Rigid(Obj *o, const double *p0, const double *r0, IdSet *seen, int depth) {   /* 3D 부모 (setParentOf · setChildOf) · 묶음 (setLink) — o 가 p0 · r0 에서 지금 자리로 옮겨진 만큼 자식 · 묶인 것을 그대로 따라 옮김 */
+    if (depth > 64) return;
+    double R0[9], R1[9], R0T[9], Rd[9], p1[3] = {o->pos[0], o->pos[1], o->m3->z};
+    rotMat(r0, R0); rotMat(o->m3->rot, R1); for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) R0T[i * 3 + j] = R0[j * 3 + i]; m9mul(R1, R0T, Rd);
+    IdSet *sets[2] = {setOf(&kids, o->id, 0), setOf(&links, o->id, 0)};
+    for (int s = 0; s < 2; s++) { IdSet *ks = sets[s]; if (!ks) continue;
+        for (int i = 0; i < ks->n; i++) { Obj *c = obj_get(ks->v[i]); if (!c || c->kind != OK_M3D || !c->m3 || is_has(seen, c->id)) continue; if (s == 0 && c->parent != o->id) continue;
+            is_add(seen, c->id); double cp0[3] = {c->pos[0], c->pos[1], c->m3->z}, cr0[3], d[3], e[3], Rc[9], Rn[9]; memcpy(cr0, c->m3->rot, sizeof cr0);
+            for (int q = 0; q < 3; q++) d[q] = cp0[q] - p0[q]; mvR(Rd, d, e); c->pos[0] = p1[0] + e[0]; c->pos[1] = p1[1] + e[1]; c->m3->z = p1[2] + e[2];
+            rotMat(c->m3->rot, Rc); m9mul(Rd, Rc, Rn); rotEul(Rn, c->m3->rot);
+            if (kBoneKids(c)) kBoneFollow(c, cp0, cr0, 0); m3Rigid(c, cp0, cr0, seen, depth + 1); } }
+}
+static void m3Set(Obj *o, int prop, const double *v) {   /* 코드로 위치 · 돌림 (setObjPos · setRotation · rotateObj · 이징) — 뼈 자식 (kef.setBone) 이 관절 둘레로 따라옴 · 3D 부모 자식 · 묶음도 따라옴 */
     double p0[3] = {o->pos[0], o->pos[1], o->m3->z}, r0[3]; memcpy(r0, o->m3->rot, sizeof r0);
     if (prop == 0) { o->pos[0] = v[0]; o->pos[1] = v[1]; o->m3->z = v[2]; } else memcpy(o->m3->rot, v, sizeof(double) * 3);
     if (kBoneKids(o)) kBoneFollow(o, p0, r0, 0);
+    if (setOf(&kids, o->id, 0) || setOf(&links, o->id, 0)) { IdSet seen = {0}; is_add(&seen, o->id); m3Rigid(o, p0, r0, &seen, 0); free(seen.v); }
 }
 static void t3Add(Obj *o, int prop, const double *to, double ms) {
     for (int i = 0; i < nT3; i++) if (T3S[i].id == o->id && T3S[i].prop == prop) T3S[i--] = T3S[--nT3];
@@ -75,19 +99,36 @@ static void t3Step(void) {
     }
 }
 /* 화면을 누른 채 끌면 카메라가 가운데 (보는 곳) 를 돎 — 블렌더식 턴테이블 · 물체가 마우스를 따라 돎 */
+static void otStep(void) {   /* orbitTarget for ms — 보는 곳만 부드럽게 (ease out) · 각도 · 거리는 그대로 */
+    if (!OT_on) return; double k = OT_ms > 0 ? (perf_now() - OT_t0) / OT_ms : 1; if (k >= 1) { k = 1; OT_on = 0; }
+    double e = 1 - (1 - k) * (1 - k) * (1 - k);
+    for (int q = 0; q < 3; q++) CAM3.at[q] = OT_from[q] + (OT_to[q] - OT_from[q]) * e;
+    CAM3.orbit = 1; camOrbitApply(); redraw();
+}
 static void ojeDrag(void) {
-    static int held; static double lx, ly;
-    if (!CAM3.drag || !rd_is_open()) { held = 0; return; }
+    static int held, pin, wOn; static double lx, ly, pd, lw;
+    otStep();
+    if (!CAM3.drag || !rd_is_open()) { held = 0; pin = 0; wOn = 0; return; }
+    if (CAM3.drag == 2) {   /* 휠 · 두 손가락 오므리기 = 거리 (휠 값은 누적 → 지난 프레임과의 차) */
+        double wn = in_wheel(), w = wOn ? wn - lw : 0; lw = wn; wOn = 1; if (w != 0) { if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } CAM3.dist *= pow(0.9, w); if (CAM3.dist < 1e-3) CAM3.dist = 1e-3; olClamp(&CAM3); camOrbitApply(); redraw(); }
+        double ax, ay, bx, by;
+        if (in_touch(-1, NULL, NULL) >= 2 && in_touch(0, &ax, &ay) && in_touch(1, &bx, &by)) {
+            double d = hypot(bx - ax, by - ay);
+            if (pin && pd > 1 && d > 1) { if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } CAM3.dist *= pd / d; if (CAM3.dist < 1e-3) CAM3.dist = 1e-3; olClamp(&CAM3); camOrbitApply(); redraw(); }
+            pin = 1; pd = d; held = 0; return;
+        }
+        pin = 0;
+    }
     if (!in_clicked()) { held = 0; return; }
     double mx, my; in_mouse(&mx, &my);
     if (held && (mx != lx || my != ly)) {
         CAM3.yaw -= (mx - lx) * 0.4; CAM3.pitch = fmax(-89, fmin(89, CAM3.pitch - (my - ly) * 0.4));
-        CAM3.orbit = 1; camOrbitApply(); redraw();
+        CAM3.orbit = 1; olClamp(&CAM3); camOrbitApply(); redraw();
     }
     held = 1; lx = mx; ly = my;
 }
 /* YunMint — obJector 의 3D 카메라 (SeongBin 과 같은 이름 + rotateCam · lookAt · setFov · orbit)
- *   followObj (0.9.8) = 눈은 그대로 · 매 프레임 그 오브젝트의 피벗 (또는 KefRame 포인트) 을 봄 — followOut · 다른 것을 보면 (lookAt · follow · rotateCam · orbit) 풀림
+ *   followObj = 눈은 그대로 · 매 프레임 그 오브젝트의 피벗 (또는 KefRame 포인트) 을 봄 — followOut · 다른 것을 보면 (lookAt · follow · rotateCam · orbit) 풀림
  *   메인 카메라 = CAM3 그 자체 (oje.setCamera · orbitCamera · orbitDrag 도 메인 카메라에) · 다른 카메라는 사본 · 빛 · 주변광 · 끌기는 카메라와 따로 (바꿔도 그대로) */
 typedef struct { const char *name; Cam3 c; const char *follow, *look; double mf[3], mt[3], ms0, mms; int mv; double rf[3], rt[3], rs0, rms; int rv; } Yun;
 static Yun *YUN; static int nYun, capYun, yunMain = -1, yunOn;
@@ -136,9 +177,11 @@ static void yunStep(void) {
         if (ch && i == yunMain) redraw();
     }
 }
-/* (0.10.1) optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
+/* optix — 빛 (obJector 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
 OpxSpark SPKS[SPARK_MAX]; int nSPKS;
 Ptc PTCL[PTC_MAX]; int nPTCL;
+VLine VLN[VLN_MAX]; int nVLN;
+int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
 OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND; double OPX_TR = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
@@ -160,7 +203,7 @@ static int opxCall(Node *c, Env *env, const char *n) {
         OPX[nOPX++] = L; OPX_VER++; redraw(); return S_OK;
     }
     if (IS("clearLights")) { nOPX = 0; OPX_VER++; redraw(); return S_OK; }
-    if (IS("setSpark")) {   /* (0.10.2) opx.setSpark([x, y, z], "#색", 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (가산 블렌딩) + 그동안 둘레를 비춤 · 끝나면 저절로 사라짐 */
+    if (IS("setSpark")) {   /* opx.setSpark([x, y, z], "#색", 반지름, 세기, 켜지는 ms, 꺼지는 ms) — 화소마다 빛나는 불꽃 (가산 블렌딩) + 그동안 둘레를 비춤 · 끝나면 저절로 사라짐 */
         OpxSpark S; memset(&S, 0, sizeof S); mat13(c->args.v[0], env, S.p);
         int o = c->args.n == 8 ? 2 : 0;   /* 8 개 = [x, y, z] 뒤에 방향 (빛처럼 [dx, dy, dz] 또는 "모델 id") + 원뿔 각 (도 · 전체) */
         if (o) { Value v = ev(c->args.v[1], env);
@@ -180,7 +223,7 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (nSPKS >= SPARK_MAX) { memmove(SPKS, SPKS + 1, sizeof(OpxSpark) * (SPARK_MAX - 1)); nSPKS--; }   /* 가득하면 가장 오래된 것을 뺌 */
         SPKS[nSPKS++] = S; redraw(); return S_OK;
     }
-    if (IS("setObjGlow")) {   /* (0.10.2) opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 (발광) 그 자리에서 둘레를 비춤 (opx.setLight 와 같은 세기 식 · 닿는 거리 24 √세기) · false = 끔 */
+    if (IS("setObjGlow")) {   /* opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 (발광) 그 자리에서 둘레를 비춤 (opx.setLight 와 같은 세기 식 · 닿는 거리 24 √세기) · false = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         double s = numArg(c->args.v[1], env); if (!(s >= -1 && s <= 1000)) RT(c->args.v[1], "빛의 세기는 -1 ~ 1000 입니다 (0 = 형광 · -1 쪽으로 갈수록 형광이 줄어 -1 = 보통 물체 · 0 보다 크면 둘레도 비춤 · 1 = 횃불 · 받은 값: %g)", s);
@@ -191,23 +234,23 @@ static int opxCall(Node *c, Env *env, const char *n) {
         else { if (k >= 0) { memmove(OGLOW_ID + k, OGLOW_ID + k + 1, sizeof OGLOW_ID[0] * (nOGLOW - k - 1)); memmove(OGLOW_S + k, OGLOW_S + k + 1, sizeof(double) * (nOGLOW - k - 1)); nOGLOW--; } o->m3->glow = 0; o->m3->fluo = 0; }
         OPX_VER++; redraw(); return S_OK;
     }
-    if (IS("setObjBlend")) {   /* (0.10.2) opx.setObjBlend("id", bit) — 그 오브젝트의 색을 뒤에 더함 (가산 블렌딩 · 빛 · 불 · 유령) · false = 보통 */
+    if (IS("setObjBlend")) {   /* opx.setObjBlend("id", bit) — 그 오브젝트의 색을 뒤에 더함 (가산 블렌딩 · 빛 · 불 · 유령) · false = 보통 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         o->m3->blend = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
     }
-    if (IS("setRealTransp")) {   /* (0.10.2) 사실적 투명: 두께만큼 흡수 · 굴절 · 산란 · 한 몸 안의 경계 · 접합부 색 없음 (깊이 버퍼 그리기) */
+    if (IS("setRealTransp")) {   /* 사실적 투명: 두께만큼 흡수 · 굴절 · 산란 · 한 몸 안의 경계 · 접합부 색 없음 (깊이 버퍼 그리기) */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK;
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         o->m3->rtr = numArg(c->args.v[1], env) != 0; redraw(); return S_OK;
     }
-    if (IS("setObjRefract")) {   /* (0.10.2) opx.setObjRefract("id", 굴절률) — 사실적 투명 물체의 굴절률 (1 = 안 꺾임 · 물 1.33 · 유리 1.5 · 다이아몬드 2.42 · 기본 1.4) · 색 갈라짐도 이 값을 따름 */
+    if (IS("setObjRefract")) {   /* opx.setObjRefract("id", 굴절률) — 사실적 투명 물체의 굴절률 (1 = 안 꺾임 · 물 1.33 · 유리 1.5 · 다이아몬드 2.42 · 기본 1.4) · 색 갈라짐도 이 값을 따름 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         double v = numArg(c->args.v[1], env); if (!(v >= 1 && v <= 3)) RT(c, "optix: 굴절률은 1 ~ 3 이어야 합니다 (받은 값 %g)", v);
         o->m3->ior = (float)v; redraw(); return S_OK;
     }
-    if (IS("setBlendMode") || IS("setBlentMode")) {   /* (0.10.2) opx.setBlendMode(mode, "id") — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 가 "" (또는 없음) 이면 따로 정하지 않은 모든 3D 오브젝트 */
+    if (IS("setBlendMode") || IS("setBlentMode")) {   /* opx.setBlendMode(mode, "id") — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 가 "" (또는 없음) 이면 따로 정하지 않은 모든 3D 오브젝트 */
         int m = (int)numArg(c->args.v[0], env); if (m < 0 || m > 7) RT(c, "optix: 섞기 방식은 0 ~ 7 입니다 (지금 %d)", m);
         const char *id = c->args.n > 1 ? idArg(c, 1, env) : "";
         if (!id || !*id) { OPX_BLEND = m; redraw(); return S_OK; }
@@ -215,29 +258,29 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         o->m3->blend = m ? m : 8; redraw(); return S_OK;
     }
-    if (IS("setRefraction")) {   /* (0.10.2) opx.setRefraction(bit, "id") — 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 = 곧게 지나감) · id 가 "" 이면 전체 (모든 물체의 따로 정한 값도 지움) */
+    if (IS("setRefraction")) {   /* opx.setRefraction(bit, "id") — 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 = 곧게 지나감) · id 가 "" 이면 전체 (모든 물체의 따로 정한 값도 지움) */
         int on = numArg(c->args.v[0], env) != 0; const char *id = c->args.n > 1 ? idArg(c, 1, env) : "";
         if (!id || !*id) { OPX_REFR = on; FOR_OBJ(q) if (q->m3) q->m3->refr = 0; redraw(); return S_OK; }
         Obj *o = objOf(id, c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c); if (!o) return S_OK;
         if (!o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         o->m3->refr = on ? 1 : 2; redraw(); return S_OK;
     }
-    if (IS("setObjMetal")) {   /* (0.10.2) opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
+    if (IS("setObjMetal")) {   /* opx.setObjMetal("id", 반사율 0 ~ 1, 색) — 주변 (하늘 · 땅) 을 비추는 금속 + 금속 색 반짝임 · 0 = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[1], "반사율은 0 ~ 1 입니다 (받은 값: %g)", k);
         char cc[8]; colorArg(c->args.v[2], env, cc); double q[3]; hexRgb(cc, q);
         o->m3->metal = k; for (int i = 0; i < 3; i++) o->m3->metalC[i] = q[i] / 255.0; redraw(); return S_OK;
     }
-    if (IS("setRealTransRate")) {   /* (0.10.2) 사실적 투명의 투명한 정도: 1 = 유리처럼 (기본) · 0 = 불투명 (두께만큼 흡수 · 산란이 세짐) */
+    if (IS("setRealTransRate")) {   /* 사실적 투명의 투명한 정도: 1 = 유리처럼 (기본) · 0 = 불투명 (두께만큼 흡수 · 산란이 세짐) */
         double r = numArg(c->args.v[0], env); if (!(r >= 0 && r <= 1)) RT(c->args.v[0], "투명 비율은 0 ~ 1 입니다 (받은 값: %g)", r);
         OPX_TR = r; redraw(); return S_OK;
     }
-    if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* (0.10.2) opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
-    if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */
-    if (IS("setBloom")) { OPX_BLOOM = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* (0.10.2) opx.setBloom(bit) — 밝은 곳이 둘레로 번짐 (블룸) */
-    if (IS("setShader")) { OPX_SHADER = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) opx.setShader(bit) — 사실적 빛 (사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛) 켜기 · 끄기 (기본 1) · 끄면 보통 반투명 · 보통 색 */
-    if (IS("setPixeLight")) { OPX_PX = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* (0.10.2) 1 = 해 · optix 빛을 화소마다 (GPU 그리기 · 그림자 광선을 켜면 그 빛은 꼭짓점 그대로) */
+    if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
+    if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */
+    if (IS("setBloom")) { OPX_BLOOM = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setBloom(bit) — 밝은 곳이 둘레로 번짐 (블룸) */
+    if (IS("setShader")) { OPX_SHADER = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShader(bit) — 사실적 빛 (사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛) 켜기 · 끄기 (기본 1) · 끄면 보통 반투명 · 보통 색 */
+    if (IS("setPixeLight")) { OPX_PX = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 해 · optix 빛을 화소마다 (GPU 그리기 · 그림자 광선을 켜면 그 빛은 꼭짓점 그대로) */
     if (IS("setRayTrace")) { OPX_RT = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 그림자 광선 (동굴 바위 · 지형 · 모델) · 0 = 그림자 없음 (빠름) */
     RT(c, "optix 에 '%s' 명령어가 없습니다", n); return S_OK;
 }
@@ -307,7 +350,7 @@ static int yunCall(Node *c, Env *env, const char *n) {
     }
     return S_OK;
 }
-void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* (0.10.1) 바람에 흔들리는 풀은 늘 다시 그림 */
+void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* 바람에 흔들리는 풀은 늘 다시 그림 */
 /* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
 static HM ojeModels;
 static Model3 *modelFile(Node *c, Node *arg, const char *path) {
@@ -348,11 +391,11 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         a->brad = b->brad; a->be = b->be; a->bmass = b->bmass; a->bfric = b->bfric; a->bfricSet = b->bfricSet; a->btrigId = b->btrigId; a->bcolWith = b->bcolWith;
         a->poly = b->poly; a->bdens = b->bdens; a->brot = b->brot; a->glow = b->glow; a->lightK = b->lightK; memcpy(a->glowC, b->glowC, sizeof a->glowC); memcpy(a->lightC, b->lightC, sizeof a->lightC); memcpy(a->bcom, b->bcom, sizeof a->bcom); memcpy(a->bw, b->bw, sizeof a->bw);
     }
-    if (MP_NOFACE) { no->m3->nf = 0; no->m3->fids = NULL; keepRel(old, no); obj_set(no); redraw(); if (!old) born(no, c); return no; }   /* (0.10.1) 심은 나무: 면은 함께 쓰는 것 (scatFaces) */
+    if (MP_NOFACE) { no->m3->nf = 0; no->m3->fids = NULL; keepRel(old, no); obj_set(no); redraw(); if (!old) born(no, c); return no; }   /* 심은 나무: 면은 함께 쓰는 것 (scatFaces) */
     no->m3->nf = md->np; no->m3->fids = jb_alloc(sizeof(char *) * (md->np ? md->np : 1));
     for (int k = 0; k < md->np; k++) { char *t = jb_fmt("%s_%d", id, k + 1); no->m3->fids[k] = jb_in(t); free(t); }
     int keepCol = old && !strcmp(old->color, color);
-    if (old && old->m3 && old->m3->poly && old->m3->model != md) { extern void gfx_poly_set(Obj *o, int type); int ty = old->m3->poly->mode; no->m3->poly = NULL; gfx_poly_set(no, ty); }   /* (0.10.1) 모델이 바뀌면 폴리곤 몸도 다시 */
+    if (old && old->m3 && old->m3->poly && old->m3->model != md) { extern void gfx_poly_set(Obj *o, int type); int ty = old->m3->poly->mode; no->m3->poly = NULL; gfx_poly_set(no, ty); }   /* 모델이 바뀌면 폴리곤 몸도 다시 */
     keepRel(old, no); obj_set(no);
     for (int k = 0; k < md->np; k++) {
         Obj *of = obj_get(no->m3->fids[k]);
@@ -371,7 +414,7 @@ static void modelTex(Obj *no, Model3 *md, const char *path, Node *c) {
         f->hasTex = 1; f->tex.ref = e->img; f->tex.path = md->p[k].texPath; f->tex.tid = NULL; f->tex.x1 = 0; f->tex.y1 = 0; f->tex.x2 = e->w; f->tex.y2 = e->h;
     }
 }
-/* (0.9.8) 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
+/* 면 곡선을 바탕 (cbase) 부터 다시 만들고 m->smo 만큼 다듬음 — 0 = 면 번호가 없음 */
 static int curveRebuild(M3 *m, const float *cv, int n, int *nfaces) {
     extern Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces);
     int lv = m->smo - 1; Model3 *nb = m3_bulges(m->cbase, cv, n, lv >= 1, nfaces); if (!nb) return 0;
@@ -383,7 +426,7 @@ static Obj *modelOf(Node *c, Env *env) {
     if (o->kind != OK_M3D) RT(c, "'%s' 은(는) 3D 모델이 아닙니다 (oje.setCube 등으로 만든 것만)", o->id);
     return o;
 }
-/* ---------- jook — obJector 의 3D 충돌 (0.9.2 · colliders 의 3D 판 · 뉴턴 역학) ----------
+/* ---------- jook — obJector 의 3D 충돌 (colliders 의 3D 판 · 뉴턴 역학) ----------
  *   몸 (body) = 3D 모델에 붙은 상자 (축에 맞춘 · 돌림 무시) 또는 공 · 모델이 없으면 보이지 않는 벽 (움직이지 않음)
  *   질량 = 부피 (setMass 로 바꿈) · 묶어둔 몸 · 보이지 않는 몸 = 질량 무한 · 부딪히면 충격량 (탄성계수 = 두 몸 중 큰 값) · 중력 9.8 단위/초² × setGravity */
 static void matSet(Node *c, Env *env) {

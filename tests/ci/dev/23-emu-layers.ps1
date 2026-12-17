@@ -1,4 +1,4 @@
-# (0.10.2) Emulator 층 목록 · 장면 보기 — 멈춘 화면을 오브젝트 / 캔버스(UI) 층으로 · 장면 메뉴로 멈춘 장면 보기 (그림을 로그에)
+# Emulator 층 목록 · 장면 보기 — 멈춘 화면을 오브젝트 / 캔버스(UI) 층으로 · 장면 메뉴로 멈춘 장면 보기 (그림을 로그에)
 $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'; $env:JDH_EXPERIMENTAL = '1'; $env:JDH_EMULAY = '1'
 dist\bin\jdh.exe new project LayGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\emulay-main.jb LayGame\main.jb -Force

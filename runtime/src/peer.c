@@ -36,7 +36,7 @@ int jdh_srv_cors(int sid, const char *origins); long long jdh_srv_static_count(i
 const char *jb_tls_error(void);
 #endif
 #ifndef JB_WASM
-const char *jdh_tls_why(void);   /* (0.10.1) 인증서를 읽지 못한 까닭 (없으면 NULL) */
+const char *jdh_tls_why(void);   /* 인증서를 읽지 못한 까닭 (없으면 NULL) */
 #endif
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
 int jdh_srv_serve(int sid, const char *pre, const char *disk, int nf, const char *const *rels, const unsigned char *const *bufs, const size_t *lens);
@@ -239,7 +239,7 @@ static Peer *peerOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P) R
 /* 받은 값 → 받는 변수의 형식 (에디터의 peerVal 과 같은 문구) */
 static Value peerVal(Value v, Info *info, Node *c) {
     int ty = info->ty;
-    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "답 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* (0.10.1) */
+    if (isRec(ty)) { Value r; if (rec_from(v, ty, &r)) { v_free(&v); return r; } char *j = json_of(v); RT(c, "답 %s 은(는) %s 이(가) 아니라 변수 '%s' 에 넣을 수 없습니다 (필드 이름과 형식이 맞아야 함)", j, ty_name(ty), c->asName); }   /* */
     if (ty == TY_COMPOUND) { if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 1; return v; } Value l = v_list(1); list_push(l.u.l, v); return l; }
     if (ty == TY_LIST) {
         if (v.k != V_LIST) { Value l = v_list(0); list_push(l.u.l, v); return l; }
@@ -453,7 +453,7 @@ static void hostPump(Peer *P) {
     for (int r; (r = jdh_srv_next(P->srv)); ) {   /* HTTP: ["http", 0, 경로, [방법, 본문, 머리], 요청번호] → zer.reply · respond · replyErr */
         char meth[24] = "", path[4096] = ""; jdh_req_info(r, 0, meth, sizeof meth); jdh_req_info(r, 1, path, sizeof path);
         { char ra[96] = ""; jdh_req_info(r, 3, ra, sizeof ra); if (ipBanned(ra)) { const char *b = "banned"; jdh_req_respond(r, 403, "Content-Type: text/plain; charset=utf-8", b, (int)strlen(b)); P->blockedN++; continue; } }   /* IP 밴 */
-        /* OPTIONS (미리 묻기) 는 엔진 (net.c) 이 CORS 정책대로 바로 답함 (0.10.1) */
+        /* OPTIONS (미리 묻기) 는 엔진 (net.c) 이 CORS 정책대로 바로 답함 */
         int hn = jdh_req_info(r, 2, NULL, 0); char *hd = malloc(hn > 0 ? hn + 1 : 1); hd[0] = 0; if (hn > 0) jdh_req_info(r, 2, hd, hn + 1);
         int bn = jdh_req_size(r); char *bd = malloc(bn + 1); int got = bn > 0 ? jdh_req_read(r, 0, bd, bn) : 0; bd[got > 0 ? got : 0] = 0;
         const char *rk = NULL;   /* zer.route: "GET /api/x" · "/api/x" · "/api/*" (끝의 * = 그 아래 모두) — 맞는 것이 없으면 404 */
@@ -492,7 +492,7 @@ static void hostPump(Peer *P) {
 }
 /* 서버 설정 파일 serverSettings.json (프로젝트 최상위 · { } 꼴 · 없으면 기본값) — zer.start 는 모두 · zer.host · hostTls 는 port · pfx 를 뺀 나머지
  *   {"port": 7000, "host": "0.0.0.0", "pfx": "", "password": "", "maxPacket": 0, "perSec": 0, "maxClients": 0}
- *   (0.10.1) "cert": "fullchain.pem", "key": "privkey.pem" = PEM 인증서 (Let's Encrypt) — pfx 대신 · 디스크의 파일이 바뀌면 다시 읽음
+ *   "cert": "fullchain.pem", "key": "privkey.pem" = PEM 인증서 (Let's Encrypt) — pfx 대신 · 디스크의 파일이 바뀌면 다시 읽음
  *   "upnp": true = PortBreaker — 켤 때 공유기에 포트를 열고 (UPnP · TCP · 2시간 · 켜진 동안 다시) 끌 때 닫음 (EXE 만 · 기본 false)
  *   host = "0.0.0.0" (같은 네트워크도) · "127.0.0.1" / "localhost" (이 PC 만) · maxPacket = HTTP 본문 · 메시지 최대 바이트 (0 = 16MB) · perSec = 초당 새 접속 (IP 마다) · 메시지 (연결마다) · maxClients = 동시 접속 (0 = 제한 없음) */
 typedef struct { int found, port, local, maxPacket, perSec, maxClients, upnp; char *pfx, *pw, *cert, *key; } SrvSet;
@@ -637,7 +637,7 @@ static Peer *hostOf(const char *nm, Node *c) { Peer *P = peerFind(nm); if (!P ||
 /* 문장 — 처리했으면 1 (*st 에 S_OK 등) */
 static int ciEqN(const char *a, const char *b, size_t n) { for (size_t i = 0; i < n; i++) { char x = a[i], y = b[i]; if (x >= 'A' && x <= 'Z') x += 32; if (y >= 'A' && y <= 'Z') y += 32; if (x != y) return 1; if (!x) return 0; } return 0; }   /* 0 = 같음 (대소문자 무시) */
 static int ciEq(const char *a, const char *b) { return strlen(a) == strlen(b) && !ciEqN(a, b, strlen(a)); }
-/* (0.10.1) 받은 HTTP 머리 글자 ("이름: 값\n…" · m[4][3]) 에서 — 이름은 대소문자 무시 · 같은 이름이 여러 줄이면 ", " 로 이음 (Cookie 는 "; ") */
+/* 받은 HTTP 머리 글자 ("이름: 값\n…" · m[4][3]) 에서 — 이름은 대소문자 무시 · 같은 이름이 여러 줄이면 ", " 로 이음 (Cookie 는 "; ") */
 static char *headerOf(const char *h, const char *name) {
     size_t nl = strlen(name), cap = 64, len = 0; char *out = jb_alloc(cap); out[0] = 0; int cookie = ciEq(name, "cookie");
     for (const char *p = h; *p; ) {
@@ -706,7 +706,7 @@ static int peerTake(Peer *P, char **keys, int nk, Value *out, Node *c, const cha
     }
     return 0;
 }
-/* (0.10.1) zer.handle — 키에 맞는 것을 받을 때마다 함수를 부르는 실행 하나 (receiveFor 반복을 엔진이 대신) */
+/* zer.handle — 키에 맞는 것을 받을 때마다 함수를 부르는 실행 하나 (receiveFor 반복을 엔진이 대신) */
 typedef struct { char *nm; char **keys; int nk; int fi; Node *c; Env *env; const char *self; } HArg;
 static void handleThread(void *ud) {
     HArg h = *(HArg *)ud; free(ud); C.selfNow = h.self;
@@ -738,11 +738,11 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Peer *P = peerNew(nm, 1); P->ws = jdh_ws_open(url); P->st = P->ws ? 0 : 2; P->url = jb_strdup(url);
         rt_sys("⇄ %s → %s", nm, url); free(nm); free(url); return 1;
     }
-    if (!strcmp(n, "handle")) {   /* (0.10.1) zer.handle("이름", "키" · [키, …], 함수) — 키에 맞는 것을 받을 때마다 함수(m) · 함수가 글자를 돌려주면 그것으로 답함 */
+    if (!strcmp(n, "handle")) {   /* zer.handle("이름", "키" · [키, …], 함수) — 키에 맞는 것을 받을 때마다 함수(m) · 함수가 글자를 돌려주면 그것으로 답함 */
         char *nm = evs(c->args.v[0], env); peerOf(nm, c);
         Value kv = ev(c->args.v[1], env), fv = ev(c->args.v[2], env); int nk = kv.k == V_LIST ? kv.u.l->n : 1;
         if (!nk) RT(c->args.v[1], "zer.handle 의 키가 비었습니다 (예: \"GET /api/score\" · \"chat\" · [\"open\", \"close\"])");
-        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; fn_retain(h->fi);   /* (0.10.1) 클로저면 붙잡아 둠 (라우트는 서버가 끝날 때까지) */ h->c = c; h->self = C.selfNow;
+        HArg *h = jb_calloc(sizeof *h); h->nm = nm; h->nk = nk; h->keys = jb_alloc(sizeof(char *) * nk); h->fi = (int)fv.u.n; fn_retain(h->fi);   /* 클로저면 붙잡아 둠 (라우트는 서버가 끝날 때까지) */ h->c = c; h->self = C.selfNow;
         for (int q = 0; q < nk; q++) { Value x = kv.k == V_LIST ? kv.u.l->items[q] : kv; h->keys[q] = x.k == V_STR ? jb_strdup(x.u.s) : fmt_any(x); }
         v_free(&kv);
         Env *root = env; while (root->p) root = root->p;
@@ -950,7 +950,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = out;
         free(rb); free(meth); free(url); free(body); free(hd); return 1;
     }
-    if (!strcmp(n, "setHeader")) {   /* (0.10.1) zer.setHeader("이름", 요청번호, "머리 이름", "값") — 그 HTTP 요청의 답 (reply · respond) 에 붙일 머리 · 여러 번 = 여러 줄 (Set-Cookie 등) */
+    if (!strcmp(n, "setHeader")) {   /* zer.setHeader("이름", 요청번호, "머리 이름", "값") — 그 HTTP 요청의 답 (reply · respond) 에 붙일 머리 · 여러 번 = 여러 줄 (Set-Cookie 등) */
         char *nm = evs(c->args.v[0], env); Peer *P = hostOf(nm, c); int req = (int)evn(c->args.v[1], env);
         if (req < 1 || req > P->seq) RT(c->args.v[1], "요청 번호 %d 은(는) 받은 적이 없습니다 (zer.receive 로 받은 [종류, 연결, 이름, 값, 요청번호] 의 다섯째)", req);
         char *hn = evs(c->args.v[2], env), *hv = evs(c->args.v[3], env);

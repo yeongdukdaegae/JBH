@@ -692,4 +692,26 @@ optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, floa
 optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · additive colour blending
 optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · blend mode (0 ~ 7 · "" = all)
 optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · object as a light source (-1 ~ 0 = fluorescent)
-
+obJector	CamYaw	var	float	CamYaw	obJector · yaw (deg) · includes dragging
+obJector	CamPitch	var	float	CamPitch	obJector · pitch (deg)
+obJector	CamDist	var	float	CamDist	obJector · camera distance
+obJector	CamX	var	float	CamX	obJector · camera (eye) X
+obJector	CamY	var	float	CamY	obJector · camera (eye) Y
+obJector	CamZ	var	float	CamZ	obJector · camera (eye) Z
+obJector	CamAtX	var	float	CamAtX	obJector · look-at X
+obJector	CamAtY	var	float	CamAtY	obJector · look-at Y
+obJector	CamAtZ	var	float	CamAtZ	obJector · look-at Z
+obJector	CamZoom	var	float	CamZoom	obJector · main camera zoom
+obJector	orbitTarget	func	([float.posX, float.posY, float.posZ])	orbitTarget([$0, 0, 0]);	obJector · move only the look-at point (… for ms)
+obJector	orbitLimit	func	(float.minDist, float.maxDist, float.minPitch, float.maxPitch)	orbitLimit($0, 0, -89, 89);	obJector · drag · wheel range (distance · pitch)
+obJector	setExtrude	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.outline, compound.holes, float.thickness, color.color)	setExtrude([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [1, 0], [0, 1]], [], 0.2, "#ffffff");	obJector · extrude a 2D outline · holes by a thickness
+obJector	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	obJector · parent · child — setParentOf("parent") as ("child")
+obJector	setChildOf	func	(string.child)	setChildOf("$0") as ("");	obJector · child · parent — setChildOf("child") as ("parent")
+obJector	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	obJector · a line joining two objects
+obJector	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 0.05, "#ffffff");	obJector · draw a line (thickness · color)
+DisPlayer	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	DisPlayer · parent · child — setParentOf("parent") as ("child")
+DisPlayer	setChildOf	func	(string.child)	setChildOf("$0") as ("");	DisPlayer · child · parent — setChildOf("child") as ("parent")
+DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	DisPlayer · a line joining two objects
+DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · draw a line (thickness · color)
+Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 2D screen text
+Canvas	TouchedObj	var	string	TouchedObj	Canvas · id of the object under the mouse (touch)

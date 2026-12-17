@@ -74,7 +74,7 @@ static void obj_compact(void) {
 /* 죽은 오브젝트 (지움 · 같은 id 로 다시 만듦) 는 바로 놓지 않고 무덤에 두었다가 gfx_reap 이 화면 그리기 직전 (GIL 안) 에 놓음.
  *   전에는 영영 놓지 않아, 매 프레임 setText · setObject 를 다시 부르는 게임이 오브젝트 (+ 글자 그림) 만큼 계속 커졌음 */
 static Obj **GRAVE; static int nGrave, capGrave; static M3 JMM0;
-static unsigned OBJ_GEN = 1;   /* (0.10.1) 오브젝트 목록 · 속성이 바뀌었을 수 있음 (만들기 · 지우기 · 명령) — 틱마다 전체를 훑던 것을 목록 캐시로 */
+static unsigned OBJ_GEN = 1;   /* 오브젝트 목록 · 속성이 바뀌었을 수 있음 (만들기 · 지우기 · 명령) — 틱마다 전체를 훑던 것을 목록 캐시로 */
 static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 생김 (없으면 틱마다 훑지 않음) */
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
@@ -144,7 +144,7 @@ static void hitAdd(Obj *o, long N, const char *other, double x, double y, double
     H->h[i].id = other; H->h[i].c = 1; memcpy(H->h[i].p, p, sizeof p);
 }
 static void hitDel(Hits *H, int i) { H->h[i] = H->h[--H->k]; }
-/* jook.setArcadePhysics(); (0.9.6 · 프로그램 전체 · 되돌리기 없음): 콜라이더 (colliders · jook 몸) 에 힘을 주는 유체 (Fluwery 부력 · 끌림 · 미는 것) · 부피 (wakppuBall 소성 부피 지킴) ·
+/* jook.setArcadePhysics; (프로그램 전체 · 되돌리기 없음): 콜라이더 (colliders · jook 몸) 에 힘을 주는 유체 (Fluwery 부력 · 끌림 · 미는 것) · 부피 (wakppuBall 소성 부피 지킴)
  *   바람 (SteamFunk 구역 바람 · 기체가 미는 힘) · 파열 (wakppuBall 연결부 끊어짐) 을 계산하지 않음 — 그것만을 위한 명령은 알림 한 줄 (이름마다 한 번) 과 함께 건너뜀 */
 static int ARCADE;
 static int arcSkip(Node *c, const char *n) {
@@ -214,7 +214,7 @@ static int camNow(double *x, double *y, double *z) {
     if (!o) return 0;
     *x = o->pos[0]; *y = o->pos[1]; *z = o->zoom ? o->zoom : 1; return 1;
 }
-int gfx_cam_now(double *x, double *y, double *z) { return camNow(x, y, z); }   /* (0.10.0a) render.c 의 페이지 좌표 */
+int gfx_cam_now(double *x, double *y, double *z) { return camNow(x, y, z); }   /* render.c 의 페이지 좌표 */
 static void toW(double x, double y, double *ox, double *oy) {
     double cx, cy, cz; if (camNow(&cx, &cy, &cz)) { *ox = cx + x / cz; *oy = cy + y / cz; } else { *ox = x; *oy = y; }
 }
@@ -223,12 +223,12 @@ void gfx_draw_list(DrawList *dl) {
     static Obj **buf, **buf2; static int cap;
     static DrawList dlC; static unsigned dlG; static Obj **TX; static int nTX, capTX; static int dlOff = -1; if (dlOff < 0) dlOff = getenv("JDH_NODLCACHE") != NULL;
     double cx = 0, cy = 0, cz = 1; int k = camNow(&cx, &cy, &cz);
-    int cacheOK = !dlOff && !offOn && !sceneOn && renderLim <= 0;   /* (0.10.1) 목록이 그대로면 (만들기 · 지우기 · 목록을 바꿀 수 있는 명령 없음) 지난 프레임 목록 그대로 — 오브젝트 2 만 개를 매 프레임 훑지 않음 */
+    int cacheOK = !dlOff && !offOn && !sceneOn && renderLim <= 0;   /* 목록이 그대로면 (만들기 · 지우기 · 목록을 바꿀 수 있는 명령 없음) 지난 프레임 목록 그대로 — 오브젝트 2 만 개를 매 프레임 훑지 않음 */
     if (cacheOK && dlG == OBJ_GEN && dlC.v) { for (int i = 0; i < nTX; i++) fitText(TX[i]); *dl = dlC; dl->hasCam = k; dl->camX = cx; dl->camY = cy; dl->camZ = cz; dl->gen = dlG; return; }
     if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); buf2 = jb_realloc(buf2, sizeof(Obj*) * cap); }
     int n = 0, n2 = 0; nTX = 0;
     FOR_OBJ(o) {
-        if (o->kind == OK_F3D) continue;   /* (0.10.1) 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
+        if (o->kind == OK_F3D) continue;   /* 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
         if ((offOn || sceneOn) && !live(o)) continue;
         if (renderLim > 0 && !o->ui) {
             double R = renderLim / (k ? cz : 1), dx = o->pos[0] - (k ? cx : 0), dy = o->pos[1] - (k ? cy : 0), r = R + hypot(o->scale[0], o->scale[1]) / 2;
@@ -389,12 +389,12 @@ void gfx_reap(void) {
         for (int q = 0; q < nTw && !busy; q++) if (tweens[q]->o == o) busy = 1;
         for (int q = 0; q < nAn && !busy; q++) if (anims[q]->o == o) busy = 1;
         for (int q = 0; q < nAnimObjs && !busy; q++) if (animObjs[q] == o) busy = 1;
-        if (!busy) { intptr_t q = (intptr_t)hm_get(&OIDX, o->id); if (q && ORD[q - 1] == o) busy = 1; }   /* 다시 들어갔으면 (드묾) 놓지 않음 — (0.10.1) 전체를 훑지 않고 id 로 */
+        if (!busy) { intptr_t q = (intptr_t)hm_get(&OIDX, o->id); if (q && ORD[q - 1] == o) busy = 1; }   /* 다시 들어갔으면 (드묾) 놓지 않음 — 전체를 훑지 않고 id 로 */
         if (busy) { GRAVE[w_++] = o; continue; }
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
-        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* (0.10.1) 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }

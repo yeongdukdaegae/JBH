@@ -2,6 +2,9 @@
  *   사용법: jawbreaker [옵션] <프로젝트 폴더 | 파일.jb>
  */
 #define _GNU_SOURCE
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #include "jb.h"
 #include "rt.h"
 #include <stdio.h>
@@ -126,7 +129,7 @@ SrcFile *proj_file(const char *path) {
     SrcFile key; key.path = (char*)path;
     SrcFile *f = bsearch(&key, P.files, P.nfiles, sizeof(SrcFile), cmpFile); if (f) return f;
     for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i];
-    static int inAsset; extern int jb_asset_make(const char *);   /* (0.10.1) Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
+    static int inAsset; extern int jb_asset_make(const char *);   /* Terra 내장 에셋 "terra/<이름>.png" — 처음 찾을 때 만들어 메모리 파일로 */
     if (!inAsset && !strncmp(path, "terra/", 6)) { inAsset = 1; int ok = jb_asset_make(path); inAsset = 0; if (ok) for (int i = 0; i < nVFILE; i++) if (!strcmp(VFILE[i]->path, path)) return VFILE[i]; }
     return NULL;
 }
@@ -183,10 +186,26 @@ static char *selfExe(void) {
     WideCharToMultiByte(CP_UTF8, 0, w, -1, r, L, NULL, NULL);
     for (char *q = r; *q; q++) if (*q == '\\') *q = '/';
     return r;
+#elif defined(__APPLE__)
+    char buf[PATH_MAX]; uint32_t sz = sizeof buf; if (_NSGetExecutablePath(buf, &sz)) return NULL;
+    char *r = realpath(buf, NULL); if (!r) return jb_strdup(buf); char *o = jb_strdup(r); free(r); return o;
 #else
     char buf[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
     if (n <= 0) return NULL; buf[n] = 0; return jb_strdup(buf);
 #endif
+}
+/* 맥: 게임.app/Contents/MacOS/게임 → 프로젝트는 실행 파일 밖 ../Resources/game.jbp (끝에 붙이면 서명이 깨짐) */
+static char *macPayload(const char *exe) {
+#ifdef __APPLE__
+    const char *sl = strrchr(exe, '/'); if (!sl) return NULL;
+    char *p = jb_fmt("%.*s/../Resources/game.jbp", (int)(sl - exe), exe);
+    FILE *f = fopen(p, "rb"); if (f) { fclose(f); return p; } free(p);
+    p = jb_fmt("%s.jbp", exe);   /* jdh run 이 실행기 옆에 둔 것 */
+    f = fopen(p, "rb"); if (f) { fclose(f); return p; } free(p);
+#else
+    (void)exe;
+#endif
+    return NULL;
 }
 static uint32_t rd32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static int loadPayload(const char *exe) {
@@ -242,7 +261,7 @@ static void readJbs(const char *pickMain) {
     const char *src = proj_text(jbs);
     int ver = -1, ln = 0;
     const char *p = src;
-    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* (0.10.2) BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
+    if ((unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF) p += 3;   /* BOM 있는 UTF-8 (메모장 · PowerShell 이 붙임) */
     while (*p) {
         const char *e = strchr(p, '\n'); if (!e) e = p + strlen(p);
         ln++;
@@ -347,7 +366,7 @@ static void usage(const char *a0) {
         "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms]   숨긴 창을 영상으로 (Recorder)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
-/* (0.10.0) Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
+/* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
 static void checkSrcOverride(void) {
     const char *e = getenv("JB_CHECK_SRC"); if (!e || !*e || !RT_OPT.checkOnly) return;
     const char *bar = strchr(e, '|'); if (!bar) return;
@@ -358,20 +377,20 @@ static void checkSrcOverride(void) {
     SrcFile *f = proj_file(rel); if (f) { f->text = t; f->len = L; extern const char *JB_CHECK_REL; JB_CHECK_REL = f->path; }
 }
 #ifdef _WIN32
-/* (0.10.1) 노트북 (내장 + 외장 그래픽) 에서 Windows 가 이 EXE 를 내장 그래픽에 두지 않도록 — NVIDIA Optimus · AMD PowerXpress 가 읽는 표시 */
+/* 노트북 (내장 + 외장 그래픽) 에서 Windows 가 이 EXE 를 내장 그래픽에 두지 않도록 — NVIDIA Optimus · AMD PowerXpress 가 읽는 표시 */
 __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 int main(int argc, char **argv) {
 #if defined(_WIN32) && defined(JB_HIDECON)
-    {   /* (0.10.2) 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
+    {   /* 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
         DWORD pl[2]; if (!getenv("JDH_KEEPCON") && GetConsoleWindow() && GetConsoleProcessList(pl, 2) == 1) FreeConsole();
     }
 #endif
     {   /* 실행 파일이 있는 폴더 (기본 글꼴 찾기) */
 #ifndef _WIN32
-        char buf[PATH_MAX]; ssize_t n = readlink("/proc/self/exe", buf, sizeof buf - 1);
-        if (n > 0) { buf[n] = 0; char *sl = strrchr(buf, '/'); if (sl) { *sl = 0; JB_EXE_DIR = jb_strdup(buf); } }
+        char *se = selfExe();
+        if (se) { char *sl = strrchr(se, '/'); if (sl) { *sl = 0; JB_EXE_DIR = se; } else free(se); }
 #endif
         if (!strcmp(JB_EXE_DIR, ".") && strchr(argv[0], '/')) { char *d = jb_strdup(argv[0]); *strrchr(d, '/') = 0; JB_EXE_DIR = d; }
     }
@@ -392,7 +411,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(a, "--shot") && i + 1 < argc) RT_OPT.shot = argv[++i];
         else if (!strcmp(a, "--shot-at") && i + 1 < argc) RT_OPT.shotAt = atof(argv[++i]);
         else if (!strcmp(a, "--keys") && i + 1 < argc) RT_OPT.keys = argv[++i];
-        else if (!strncmp(a, "--rec", 5) && i + 1 < argc && rec_arg(a, argv[i + 1])) i++;   /* (0.10.2) Recorder 녹화 (rec.c) */
+        else if (!strncmp(a, "--rec", 5) && i + 1 < argc && rec_arg(a, argv[i + 1])) i++;   /* Recorder 녹화 (rec.c) */
         else if (!strcmp(a, "--hide")) RT_OPT.hide = 1;   /* 창을 숨긴 채 (--shot 과 함께 · Dev. 의 Emulator 플러그인 미리보기) */
         else if (a[0] == '-') { usage(argv[0]); return 2; }
         else target = a;
@@ -405,13 +424,17 @@ int main(int argc, char **argv) {
     timeBeginPeriod(1);   /* 1ms 타이머 (틱 · 프레임 간격) */
 #endif
     emu_init();   /* Emulator (JDH_RUN_* · 없으면 아무것도 안 함) */
-    rec_init();   /* (0.10.2) --record: 걸음 시계 · 매크로 */
-    char *exe = selfExe();
-    if (!target && exe && loadPayload(exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
+    rec_init();   /* --record: 걸음 시계 · 매크로 */
+    char *exe = selfExe(), *mpl = exe && !target ? macPayload(exe) : NULL;
+    if (!target && exe && loadPayload(mpl ? mpl : exe)) {   /* 편집기에서 EXE 로 변환한 게임 */
         RT_OPT.box = !noBox;
         char *dir = jb_strdup(exe); char *sl = strrchr(dir, '/'); if (sl) *sl = 0; JB_EXE_DIR = dir;
         char *base = sl ? sl + 1 : exe; size_t bl = strlen(base); if (bl > 4 && (!strcmp(base + bl - 4, ".exe") || !strcmp(base + bl - 4, ".EXE"))) bl -= 4;
         P.root = jb_fmt("%s/%.*s_data", dir, (int)bl, base);
+        if (mpl && strstr(mpl, "/Resources/game.jbp")) {   /* .app 안은 쓰면 서명이 깨짐 → ~/Library/Application Support/<이름> */
+            const char *h = getenv("HOME"); char *as = jb_fmt("%s/Library/Application Support", h && *h ? h : "/tmp"); mkdir(as, 0755);
+            P.root = jb_fmt("%s/%.*s", as, (int)bl, base);
+        }
         if (emu_data_dir()) { P.root = jb_strdup(emu_data_dir()); for (char *q = P.root; *q; q++) if (*q == '\\') *q = '/'; }   /* Emulator 지점마다 따로 */
         mkdir(P.root, 0755);
         { const char *sn = getenv("JDH_RUN_SNAP"); if (sn && *sn) emu_copy_tree(P.root, sn); }   /* 지점의 처음 파일 상태 */

@@ -11,6 +11,7 @@
 //   yun.setCam("名前");                 カメラを作る — 今のメインカメラと同じ位置 · 向き · 視野角 (倍率 1)
 //   yun.setMainCamas("名前");           画面に映るメインカメラを変える ("default" = 最初のカメラ)
 //                                       · oje.setCamera · orbitCamera · orbitDrag は常にメインカメラを動かす · 光 · 環境光 · ドラッグはカメラを変えてもそのまま
+//                                       · oje.CamYaw · CamX … などのカメラの値も画面に映るメインカメラ基準
 //   yun.cam.名前.setZoom(倍率);         倍率 (1 = そのまま · 2 = 2 倍近く · 0 より大きい)
 //   yun.cam.名前.moveCamto([x, y, z]) for ms;
 //                                       ms かけてカメラ (目) を [x, y, z] へ — 向きはそのまま · 待たない · for がなければすぐ · 追従は解除

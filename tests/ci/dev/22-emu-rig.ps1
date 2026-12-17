@@ -1,4 +1,4 @@
-# (0.9.7a) Emulator: 3D 장면 (도로 · 가로등 · 사람 모양) 을 탭에서 실행 → 전체화면 · 편집 · 피벗 도구로 묶음 human 을 고름 (부분 피벗 = 관절 점)
+# Emulator: 3D 장면 (도로 · 가로등 · 사람 모양) 을 탭에서 실행 → 전체화면 · 편집 · 피벗 도구로 묶음 human 을 고름 (부분 피벗 = 관절 점)
 $env:JDH_HOME = ''; $env:JDH_LANG = 'ko'; $env:JDH_EXPERIMENTAL = '1'; $env:JDH_EMUSEL = 'human'
 dist\bin\jdh.exe new project EmuRig; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\emu-rig.jb EmuRig\main.jb -Force

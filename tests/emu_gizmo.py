@@ -1,4 +1,4 @@
-# (0.9.6b) Emulator 편집 손잡이 예시 · 시험 — 오른쪽 위 도구 메뉴 (옮기기 · 크기 · 돌리기 · 피벗) 를 눌러 바꾸고 손잡이를 끌어 값이 바뀌는지 봄
+# Emulator 편집 손잡이 예시 · 시험 — 오른쪽 위 도구 메뉴 (옮기기 · 크기 · 돌리기 · 피벗) 를 눌러 바꾸고 손잡이를 끌어 값이 바뀌는지 봄
 #   python3 tests/emu_gizmo.py <jawbreaker 실행기> <프로젝트 폴더> <오브젝트 id> [그림 폴더]
 #   그림 폴더를 주면 단계마다 화면 (shot 명령) 을 PNG 로 · PIL 이 있으면 마우스를 그려 넣은 움직이는 GIF (gizmo.gif) 도
 import math, mmap, os, struct, subprocess, sys, tempfile, time

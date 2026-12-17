@@ -316,7 +316,7 @@ L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store-main.jb','utf8'),300);
  ok(keys.some(k=>k.endsWith('.users'))&&keys.some(k=>k.endsWith('.log')),'store: kept in browser storage: '+keys.join(' '));
  L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    var int call k = 0;\n    db.get("users", "kim") as ("k");\n    print("again kim=" + k + " n=" + db.length("log"));\n}\n',300);
  ok(L.includes('again kim=8 n=2'),'store: the next run reads it back: '+L.join(' | '));}
-// (0.10.1) 일부만 · 한 칸만 · 큰 모음 — EXE (CI) 와 같은 줄
+// 일부만 · 한 칸만 · 큰 모음 — EXE (CI) 와 같은 줄
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/store2-main.jb','utf8'),1500);
 {const ST=['ir=[20, 30]','neg=[30, 40]','kr=["k6", "k7", "k9"]','at=40','at9=0','u1=[["title", "hi"], ["views", 2], ["likes", 5]]','u2=[["views", 7]]','big=1499'];
  ok(ST.every(e=>L.includes(e)),'store ranges · update: same lines as the EXE: '+ST.filter(e=>!L.includes(e)).join(' | '));
@@ -326,7 +326,7 @@ for(const [body,want] of [['db.set("a b", "k", 1);','저장 모음 이름은 글
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nrun{\n    '+body+'\n}\n',300);
   ok(L.some(x=>x.includes(want)),'store error: '+want);
 }
-// (0.10.1) 사용자 정의 타입 — EXE (CI) 와 같은 줄 · 같은 오류 글
+// 사용자 정의 타입 — EXE (CI) 와 같은 줄 · 같은 오류 글
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/types-main.jb','utf8'),400);
 {const TY=['ty dflt=Monster{name: "slime", hp: 30, pos: Vec{x: 1.5, y: 2}, tags: ["a", "b"], box: [1, 2]}','ty set=Monster{name: "orc", hp: 80, pos: Vec{x: 10, y: 2}, tags: ["a", "boss"], box: [1, 7]}','ty copy=80 65','ty dist=8.5','ty eq=1 0','ty item=b 10 list=orc','ty json={"name":"orc","hp":80,"pos":{"x":10,"y":2},"tags":["a","boss"],"box":[1,7]}','ty from=Monster{name: "bat", hp: 5, pos: Vec{x: 3, y: 4}, tags: ["a", "b"], box: [1, 2]}','ty data=1','ty pub=dragon 999 Vec{x: 1.5, y: 5}','ty store=1 slime'];
  ok(TY.every(e=>L.includes(e)),'types: same lines as the EXE: '+TY.filter(e=>!L.includes(e)).join(' | '));}
@@ -337,7 +337,7 @@ for(const [body,want] of [['run{ var V call a; a.y = 1; }',"타입 V 에는 필�
 {const R=await pg.evaluate(()=>{const at=src=>{files['main.jb']=src;openFile('main.jb');ta.value=src;ta.selectionStart=ta.selectionEnd=src.length;const r=acCompute();return r?r.items.map(i=>i.label):[];};
   const H='Use jawbreaker call jaw;\nType Monster{ var int call hp; }\n';const r={top:at(H).includes('Type'),ty:at(H+'run{\n    var ').includes('Monster'),call:at(H+'run{\n    var Monster ').includes('call'),mk:at(H+'var Monster call m;\nrun{\n    ').filter(x=>x==='m'||x==='Monster').length};files['main.jb']='';return r;});
  ok(R.top&&R.ty&&R.call&&R.mk===2,'types: autocomplete (Type snippet · type after var · call · variable and constructor): '+JSON.stringify(R));}
-// (0.10.1) 함수 값 (func(형식) 형식 · 이름 있는 func 만) — EXE (CI) 와 같은 줄 · 같은 오류 글
+// 함수 값 (func(형식) 형식 · 이름 있는 func 만) — EXE (CI) 와 같은 줄 · 같은 오류 글
 await pg.evaluate(t=>{files['lib/fx.jbl']=t;},fs.readFileSync(ROOT+'/tests/fixtures/funcs-lib.jbl','utf8'));
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/funcs-main.jb','utf8'),1500);
 {const FN=['fn call=6 twice=81','fn pick=25 eq=1 0','fn show=<func sq(float) float> lib=<func half(float) float>','fn map=[2, 4, 6] half=[2] calls=1','fn click b hits=1','fn click c hits=2','fn click d hits=3','fn waited x','fn done hits=3'];
@@ -346,7 +346,7 @@ for(const [body,want] of [['run{ var func(float) float call f; }',"함수 형식
   L=await run('Use jawbreaker call jaw;\nUse Store call db;\nfunc float dbl(float x){ return(x * 2); } func noop(string w){ } func hang(string w){ jaw.wait(10); }\n'+body+'\n',300);
   ok(L.some(x=>x.includes('main.jb:')&&x.includes(want)),'funcs error: '+want+' → '+L.slice(-1)[0]);
 }
-// (0.10.1) 함수 값 2 · 3단계 (메서드 값 · 익명 함수 · zer.handle) — EXE (CI 43-funcs2 · 24-handle) 와 같은 줄 · 같은 오류 글
+// 함수 값 2 · 3단계 (메서드 값 · 익명 함수 · zer.handle) — EXE (CI 43-funcs2 · 24-handle) 와 같은 줄 · 같은 오류 글
 await pg.evaluate(t=>{files['oop-hero.jb']=t;},fs.readFileSync(ROOT+'/tests/fixtures/oop-hero.jb','utf8'));
 L=await run(fs.readFileSync(ROOT+'/tests/fixtures/funcs2-main.jb','utf8'),1500);
 {const FN=["fn2 heal hp=107 show=<func oopHero.iceTea(int)> eq=1", "fn2 lambda=6 apply=11 show=<func(float) float>", "fn2 map=[11, 14]", "fn2 say a base=11", "fn2 say b base=12", "fn2 say c base=13", "fn2 done base=13"];
@@ -372,7 +372,7 @@ for(const [body,want] of [['jaw.deBug("debug-bad.jb");','save as ("id") 로 이�
   ok(L.some(x=>x.includes(want)),'deBug error: '+want);
 }
 await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop.jb'])delete files[n];});
-// 해상도 (0.9.1 · dis.setResol): 기본 = 화면 크기 · setResol(360) = 짧은 쪽 360 · 0 = 원래대로 — EXE (CI) 와 같은 줄
+// 해상도 (dis.setResol): 기본 = 화면 크기 · setResol(360) = 짧은 쪽 360 · 0 = 원래대로 — EXE (CI) 와 같은 줄
 {L=await run(fs.readFileSync(ROOT+'/tests/fixtures/resol-main.jb','utf8'),900);
  ok(L.includes('resol short=360')&&L.includes('resol back=1'),'dis.setResol: '+L.filter(x=>x.startsWith('resol')).join(' | '));
  L=await run('Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun{\n    dis.setResol(5);\n}\n',300);ok(L.some(x=>x.includes('setResol 의 값은 0')),'dis.setResol range error');

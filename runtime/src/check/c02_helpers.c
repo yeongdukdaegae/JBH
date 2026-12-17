@@ -41,7 +41,7 @@ static void methErr(Node *c) {
 }
 #define EL(l, ...) jb_fail(M->file, (l), __VA_ARGS__)
 
-/* (0.10.1) 클로저: 익명 함수를 검사하는 동안 — 바깥 (run · 함수 · 바깥 익명 함수) 의 변수를 쓰면 붙잡음 (값 복사 · ref 면 함께 씀) */
+/* 클로저: 익명 함수를 검사하는 동안 — 바깥 (run · 함수 · 바깥 익명 함수) 의 변수를 쓰면 붙잡음 (값 복사 · ref 면 함께 씀) */
 typedef struct LamCtx { Node *f; InfoMap **outer; int nouter; InfoMap *caps; struct LamCtx *parent; } LamCtx;
 static __thread LamCtx *LAM;
 static void capRO(Node *at, Info *i);
@@ -53,6 +53,7 @@ static Info *lamCap(LamCtx *L, const char *n) {
     int isRef = 0; for (int q = 0; q < L->f->nref; q++) if (!strcmp(L->f->refN[q], n)) isRef = 1;
     if (isRef && o->cap == 1) jb_fail(M->file, curLine, "바깥 익명 함수가 값으로 복사한 변수 '%s' 는 ref 로 붙잡을 수 없습니다 — 바깥 익명 함수에서도 ref(%s) 로 붙잡습니다", n, n);
     if (isRef && o->param && o->ty == TY_STRING) jb_fail(M->file, curLine, "string 매개변수 '%s' 는 바꿀 수 없어 ref 로 붙잡을 수 없습니다 (값으로 붙잡으면 읽을 수 있습니다)", n);
+    o->capd = 1;
     c = info_new(o->name, o->ty, o->hasDims ? o->dims : NULL); c->kind = VK_LOCAL; c->mod = M->name; c->cap = isRef ? 2 : 1; c->file = o->file; c->line = o->line; c->used = 1;
     im_set(L->caps, c);
     Node *f = L->f; f->capN = jb_realloc(f->capN, sizeof(char *) * (f->ncap + 1)); f->capRef = jb_realloc(f->capRef, f->ncap + 1);
@@ -61,7 +62,7 @@ static Info *lamCap(LamCtx *L, const char *n) {
 }
 static Info *look(const char *n, InfoMap **sc, int ns) {
     for (int i = ns - 1; i >= (LAM ? 1 : 0); i--) { Info *v = im_get(sc[i], n); if (v) return v; }
-    if (LAM) { Info *c = lamCap(LAM, n); if (c) return c; Info *v = ns > 0 ? im_get(sc[0], n) : NULL; if (v) return v; }   /* (0.10.1) 익명 함수 안: 매개변수 · 안쪽 → 바깥 (붙잡음) → 파일 변수 */
+    if (LAM) { Info *c = lamCap(LAM, n); if (c) return c; Info *v = ns > 0 ? im_get(sc[0], n) : NULL; if (v) return v; }   /* 익명 함수 안: 매개변수 · 안쪽 → 바깥 (붙잡음) → 파일 변수 */
     Info *v = M->isLib && M->parentId ? resolveVar(M->parentId, n) : NULL;
     Info *pv = v ? v : publicOf(n); if (pv) return pv;
     if (M->bound) {
@@ -78,7 +79,7 @@ static const char *tyTxt(int t, Node *e) {
     return ty_name(t);
 }
 static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t); }
-/* (0.10.2) float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
+/* float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
 static void promoteF(Node *e) {
     if (!e || e->ty != TY_INT) return;
     if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
@@ -98,7 +99,7 @@ static Module *userFn(Node *c, Node **def) {
     if (!al || is_builtin_lib(al)) return NULL;
     return resolveFunc(al, c->name, def);
 }
-/* (0.10.1) 함수 값: 이름 있는 func 만 (이 파일 · jaw.extends 부모 · 라이브러리면 부모 라이브러리까지) */
+/* 함수 값: 이름 있는 func 만 (이 파일 · jaw.extends 부모 · 라이브러리면 부모 라이브러리까지) */
 static Module *fnByName(const char *n, Node **def) { return M->isLib ? resolveFunc(M->name, n, def) : taskFunc(M, n, def); }
 static int defSig(Node *d) {
     int pt[64], pd[64][2]; int np = d->nparams < 64 ? d->nparams : 64;
@@ -109,7 +110,7 @@ static int fnRefNode(Node *e, Module *m, Node *d) { e->k = N_FNREF; e->tmod = m;
 static void fnClash(Node *at, const char *n, int ty) {   /* 함수 형식 변수 · 매개변수는 함수와 이름이 같으면 안 됨 (n(…) 이 무엇을 부르는지 헷갈림) */
     Node *d; if (isFn(ty) && fnByName(n, &d)) E(at, "함수 형식 변수 '%s' 은(는) 함수 '%s' (%s:%d) 와 이름이 같습니다 — %s(…) 가 무엇을 부르는지 헷갈려서 다른 이름을 씁니다", n, n, d->file, d->line, n);
 }
-static __thread int zerH;   /* (0.10.1) 지금 검사하는 명령이 zer.handle */
+static __thread int zerH;   /* 지금 검사하는 명령이 zer.handle */
 static void noFn(Node *a, int t, const char *where) {
     if (!ty_has_fn(t)) return;
     if (isFn(t)) E(a, "함수 값은 %s 에 넣을 수 없습니다 — 함수는 데이터가 아니라 코드를 가리키는 값이라 저장 · 전송 · 변환하지 않습니다", where);
@@ -131,7 +132,7 @@ static void fnArgs(Node *c, Node *def, InfoMap **sc, int ns) {
         if (!fit(a, t, pt)) E(a, "'%s' 의 %d번째 값은 %s 형식이어야 합니다 (받은 형식: %s)", c->name, i + 1, ty_name(pt), tyTxt(t, a));
     }
 }
-/* (0.10.1) 함수 형식 변수로 부를 때의 값: 서명의 형식대로 */
+/* 함수 형식 변수로 부를 때의 값: 서명의 형식대로 */
 static void fnvArgs(Node *c, FnSig *S, InfoMap **sc, int ns) {
     if (c->args.n != S->np) E(c, "'%s' (%s) 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, S->txt, S->np, c->args.n);
     for (int i = 0; i < c->args.n; i++) {
@@ -223,19 +224,19 @@ static void ext_arg(Node *c, int i, Node *a, int t, const JdhPT *pt) {
 static void aliasErr(const char *name, Node *n) { E(n, "'%s' 은(는) 라이브러리 별칭이 아닙니다 (파일 위쪽에 'Use 라이브러리id call %s' 이 필요합니다)", name, name); }
 static const Spec MAT5 = {"setMaterial",5,{S_,F_,F_,F_,L_}};
 static const Spec RWIND2 = {"setWind",6,{M12,M12,M12,F_,I_,B_}}, RWIND3 = {"setWind",6,{M13,M13,M13,F_,I_,B_}};   /* 구역 바람: 지점1, 지점2, 방향, 강도, 지속 ms, 통과 */   /* 다섯째 칸 = wakppuBall 말랑함 [분할, 블렌딩, 강성, 감쇠] */
-static const Spec OPX_BM1[] = {{"setBlendMode",1,{I_}},{NULL}};   /* (0.10.2) 값 1개 = 전체 */
-static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setBlendMode",2,{I_,S_}},{"setBlentMode",2,{I_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{"setBloom",1,{B_}},{"setAO",1,{B_}},{"setShadow",1,{B_}},{NULL}};   /* optix (0.10.1) */
+static const Spec OPX_BM1[] = {{"setBlendMode",1,{I_}},{NULL}};   /* 값 1개 = 전체 */
+static const Spec OPX_FUNCS[] = {{"setLight",3,{M13,F_,C_}},{"clearLights",0,{0}},{"setRayTrace",1,{B_}},{"setPixeLight",1,{B_}},{"setRealTransp",2,{S_,B_}},{"setRealTransRate",1,{F_}},{"setObjRefract",2,{S_,F_}},{"setRefraction",2,{B_,S_}},{"setBlendMode",2,{I_,S_}},{"setBlentMode",2,{I_,S_}},{"setShader",1,{B_}},{"setObjMetal",3,{S_,F_,C_}},{"setSpark",6,{M13,C_,F_,F_,I_,I_}},{"setObjBlend",2,{S_,B_}},{"setObjGlow",3,{S_,F_,B_}},{"setBloom",1,{B_}},{"setAO",1,{B_}},{"setShadow",1,{B_}},{NULL}};   /* optix */
 static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
-static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* (0.10.2) 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
-static const Spec TRA_SKY[4] = {{"setSun",3,{F_,F_,F_}},{"setSun",0,{0}},{"setMoon",3,{F_,F_,F_}},{"setMoon",0,{0}}};   /* (0.10.2) 해 · 달: 그림 없이 3개 · 비우면 없앰 */
-static const Spec TRA_SET5 = {"setTerrain",5,{M13,M13,S_,S_,F_}};   /* (0.10.2) 칸 크기 = 그림 픽셀 하나가 덮는 세계 단위 */
+static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
+static const Spec TRA_SKY[4] = {{"setSun",3,{F_,F_,F_}},{"setSun",0,{0}},{"setMoon",3,{F_,F_,F_}},{"setMoon",0,{0}}};   /* 해 · 달: 그림 없이 3개 · 비우면 없앰 */
+static const Spec TRA_SET5 = {"setTerrain",5,{M13,M13,S_,S_,F_}};   /* 칸 크기 = 그림 픽셀 하나가 덮는 세계 단위 */
 static const Spec TRA_FUNCS[] = {{"setSun",4,{F_,F_,F_,S_}},{"setMoon",4,{F_,F_,F_,S_}},{"setTerrainLimit",1,{I_}},{"setSquareMode",1,{B_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
     {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setCliffTexture",3,{S_,S_,F_}},{"setPoliageMipmap",3,{S_,I_,S_}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
     {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},
-    {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"addRockCave",4,{S_,M13,M13,F_}},{"caveSpikes",4,{S_,I_,I_,M12}},{"saveCave",4,{S_,S_,M13,M13}},{"dropCave",3,{S_,M13,M13}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (0.10.1 · 3D 만) */
+    {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"addRockCave",4,{S_,M13,M13,F_}},{"caveSpikes",4,{S_,I_,I_,M12}},{"saveCave",4,{S_,S_,M13,M13}},{"dropCave",3,{S_,M13,M13}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (3D 만) */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{"setClarity",2,{S_,F_}},{NULL}};   /* Fluwery (3D 만) */
-static const Spec GLM_FUNCS[] = {{"setGL",0,{0}},{NULL}};   /* GLManager (0.9.7) */
+static const Spec GLM_FUNCS[] = {{"setGL",0,{0}},{NULL}};   /* GLManager */
 static const Spec FLW_AUTO2 = {"setAutoSimplify",2,{S_,F_}};   /* fl.setAutoSimplify("id", 거리) = 그 액체만 (값 1개 = 모든 액체) */
 static const Spec SFK_FUNCS2[] = {{"setGas",4,{M12,M12,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M12,M12,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M12,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M12}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};
 static const Spec SFK_FUNCS3[] = {{"setGas",4,{M13,M13,S_,C_}},{"setCell",1,{F_}},{"emit",5,{S_,M13,M13,F_,F_}},{"stopEmit",1,{S_}},{"puff",4,{S_,M13,F_,F_}},{"setGasFlow",4,{S_,F_,F_,F_}},{"setWind",2,{S_,M13}},{"setHotColor",2,{S_,C_}},{"setPush",2,{S_,F_}},{"setOpacity",2,{S_,F_}},{NULL}};   /* SteamFunk: 2D (DisPlayer · [x, y] 화소) · 3D (obJector · [x, y, z]) */

@@ -66,6 +66,12 @@ xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win
 copy /y runtime\win\app.manifest dist\sdk\runtime\win\app.manifest >nul || exit /b 1
 copy /y runtime\win\icon.ico dist\sdk\runtime\win\icon.ico >nul || exit /b 1
+copy /y runtime\win\icon.png dist\sdk\runtime\win\icon.png >nul || exit /b 1
+rem --target linux · mac 용: SDL2 함수 목록 · 머리 파일 (CI 가 runtime\linux\include 를 만들어 둠) · 맥 SDL2.framework (tools\mac\sdl-mac.sh)
+if not exist dist\sdk\runtime\linux mkdir dist\sdk\runtime\linux
+copy /y runtime\linux\sdl2.syms dist\sdk\runtime\linux\sdl2.syms >nul || exit /b 1
+if exist runtime\linux\include xcopy /e /i /q /y runtime\linux\include dist\sdk\runtime\linux\include >nul
+if exist runtime\mac xcopy /e /i /q /y runtime\mac dist\sdk\runtime\mac >nul
 echo.
 echo 빌드 끝: dist\bin\jdh.exe · dist\bin\jbdev.exe
 echo 설치 파일: Inno Setup 으로 installer\jdh.iss 를 컴파일하면 installer\out\JDH-Setup-(버전).exe

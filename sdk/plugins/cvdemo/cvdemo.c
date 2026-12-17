@@ -1,4 +1,4 @@
-/* cvdemo — OS 공통 칸 (0.10.1 · u* · cv*) 만 쓰는 예제 플러그인
+/* cvdemo — OS 공통 칸 (u* · cv*) 만 쓰는 예제 플러그인
  *   글 = UTF-8 (char *) · 색 = JdhColor · 창 = 번호 → 같은 소스가 Windows (cvdemo.dll) · 리눅스 (cvdemo.so) Dev. 에서 똑같이 돎 (wchar_t 를 쓰지 않음)
  *   jdh plugin build sdk/plugins/cvdemo            (지금 OS 용)
  *   jdh plugin build sdk/plugins/cvdemo --all      (Windows + 리눅스 둘 다 · zig)

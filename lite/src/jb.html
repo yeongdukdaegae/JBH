@@ -11345,6 +11345,7 @@ async function flushSave(){
     toast(`저장하지 않았습니다 — ${bad.path} ${bad.line}줄: ${bad.msg}`,true);
     if(bad.path===active){errLine=bad.line;render();}else openFile(bad.path,bad.line);
     return false;}}
+  /*DEV-START*/if(NATIVE&&nativeDir)return nativeSave();/*DEV-END*/
   if(zipHandle)return writeZip();
   if(canLinkZip()){await linkZip(false);return !!zipHandle&&!isDirty();}
   try{const snap={f:Object.assign({},files),d:[...dirs]};await exportZip(snap.f,snap.d,projName());savedFrom(snap);return true;}   // 내려받은 파일 = 저장
@@ -15486,6 +15487,7 @@ async function handleImport(list,ctx,handles){
 let importCtx='start';
 let importDir='';   // 파일 · 폴더 관리에서 폴더를 선택한 채 불러오면 그 폴더 안에
 function pickImport(ctx,dir){
+  /*DEV-START*/if(NATIVE&&(ctx==='start'||dir)){NATIVE.postMessage({op:'open'});return;}/*DEV-END*/
   importCtx=ctx;importDir=ctx==='project'&&!$('#explorer').hidden&&exs.selType==='dir'?exs.sel:'';
   if(!dir&&typeof window.showOpenFilePicker==='function'){   // 되는 곳: 파일을 직접 열어서 (zip 이면 그 zip 에 바로 저장)
     window.showOpenFilePicker({multiple:true}).then(async hs=>{
@@ -15848,8 +15850,45 @@ function iconRender(bmp,s){
   return c;
 }
 const exeCfgKey=n=>'jawbreaker.exe.cfg.'+(n||'');
+/*DEV-START*/
+/* ----- 맥 Dev. (tools/mac/devapp · WKWebView 셸): 진짜 폴더 열기 · 저장 · jdh 명령 (실행 파일 내보내기) -----
+   셸이 window.webkit.messageHandlers.jdh 를 줌 → op: open (폴더 고르기) · save (파일 쓰기) · jdh (명령 · 출력은 jdhNativeLog 로) */
+const NATIVE=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.jdh||null;
+let nativeDir=null;
+window.jdhNativeOpen=async(dir,label,list)=>{   // list = [{path,b64} | {path,dir:true}]
+  const entries=[];
+  for(const it of list){
+    if(it.dir){entries.push({path:it.path,dir:true});continue;}
+    const data=Uint8Array.from(atob(it.b64),c=>c.charCodeAt(0));
+    if(isImg(it.path)||JBX_RE.test(it.path))entries.push({path:it.path,text:bytesToDataUrl(baseOf(it.path),data)});
+    else if(SRC_EXT.test(it.path)||/\.(json|tl|txt|md|js|py|php|bat|sh|html|css|c|h|cpp|cs)$/i.test(it.path))entries.push({path:it.path,text:decodeText(data)});
+  }
+  const r=buildImported(entries,label);
+  if(r.err){addLog('✖ '+r.err,'err');showPanel('log');return;}
+  if(projectOpen&&!await confirmReplace('폴더 열기'))return;
+  applyProject(r.files,r.dirs,null,true);nativeDir=dir;takeSnap();updateDirtyUI();
+  addLog(`📂 폴더를 열었습니다: ${dir} — 저장(💾 · ⌘S)이 이 폴더에 바로 씁니다`,'sys');
+};
+window.jdhNativeLog=(t,kind)=>{addLog(t,kind||'sys');showPanel('log');};
+window.jdhNativeSaved=(ok,msg)=>{if(ok)toast('💾 저장됨');else addLog('✖ 저장하지 못했습니다: '+msg,'err');};
+function nativeSave(){
+  const snap={f:Object.assign({},files),d:[...dirs]};
+  NATIVE.postMessage({op:'save',dir:nativeDir,files:snap.f,dirs:snap.d});
+  savedFrom(snap);return Promise.resolve(true);
+}
+async function nativeExport(){
+  if(isDirty()&&!await flushSave())return;
+  const F=mkForm();
+  const t=F.row('대상',F.sel([['mac','맥 앱 (Apple 칩 + 인텔)'],['mac-arm64','맥 앱 (Apple 칩만)'],['windows','Windows EXE'],['linux','리눅스 (x64)']],'mac'));
+  const v=await ask('📦 실행 파일로 내보내기','jdh build exe 로 만듭니다. 결과는 프로젝트 폴더에 생깁니다.',[{label:'내보내기',value:'ok',primary:true},{label:'취소',value:null}],F.form);
+  if(!v)return;
+  NATIVE.postMessage({op:'jdh',dir:nativeDir,args:['build','exe','.','--target',t.value]});
+  addLog(`⏳ jdh build exe --target ${t.value} — 처음에는 1분쯤 걸릴 수 있습니다`,'sys');showPanel('log');
+}
+/*DEV-END*/
 async function exportExe(){
   if(exporting)return;
+  /*DEV-START*/if(NATIVE&&nativeDir){nativeExport();return;}/*DEV-END*/
   /*DEV-START*/if(Object.keys(files).some(f=>/^(lib|ext)\/[^/]+\.jbx$/i.test(f))){addLog('✖ 사용자 라이브러리가 들어 있는 프로젝트의 EXE 는 명령 창에서 만듭니다:  jdh build exe <프로젝트 폴더>','err');setPanelOpen(true);showPanel('log');return;}/*DEV-END*/
   const c=exportCheck('EXE');if(!c)return;
   const rt=exeRuntime();

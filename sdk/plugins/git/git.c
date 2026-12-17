@@ -1,4 +1,4 @@
-/* Git — 공식 플러그인 (0.10.2 · 기본으로 켜짐) — PC 에 설치된 git 을 뒤에서 실행 (uSpawn) · OS 공통 칸만 써서 Windows · 리눅스 같은 소스
+/* Git — 공식 플러그인 (기본으로 켜짐) — PC 에 설치된 git 을 뒤에서 실행 (uSpawn) · OS 공통 칸만 써서 Windows · 리눅스 같은 소스
  *   왼쪽 도구 창: 브랜치 · ↑↓ · 바뀐 파일 (스테이지 · 차이) · 커밋 메시지 · ⋯ 메뉴 (Fetch · Pull · Push · 브랜치 · 원격 연결 · 가져오기 · 이름 · 이메일)
  *   프로젝트 트리 색 (uTreeMark) · 상태 줄 칸 (uStatusSlot) · 차이 탭 (cvTab)
  *   로그인 정보는 받지 않음 (Git 의 자격 증명 관리자) · force push · reset --hard · rebase 는 하지 않음

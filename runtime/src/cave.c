@@ -1,4 +1,4 @@
-/* Terra 동굴 (0.10.1 · tra.addCave · obJector · 이름은 사용자)
+/* Terra 동굴 (tra.addCave · obJector)
  *   부피 = 희소 3D 칸 (16³ 조각 · 해시) — 점마다 파낸 값 c (부호 있는 거리 · 양수 = 파낸 공기 · 손대지 않은 곳 = far = −4 칸)
  *   바위 밀도 D = max(min(ts, −c), −c − 8 칸) — ts = 바탕 (지형 높이 − y · 바위 덩어리면 상자 안 거리 · 안 양수) · D > 0 = 바위 · D < 0 = 공기 · 겉면 = D 0
  *     c 가 −8 칸보다 낮으면 바탕과 상관없이 바위 (덧붙인 바위 · 땅 위 처마 · 아치 — 메우기가 땅 위에서도 됨 · c 는 −12 ~ +4 칸)
@@ -83,7 +83,7 @@ double cave_surf_val(const Terra *T, double x, double z) {   /* 지형 구멍 �
 }
 int cave_surf_open(const Terra *T, double x, double z) { return cave_surf_val(T, x, z) > 0; }
 double cave_min_cs(const Terra *T) { double m = 0; for (int n = 0; n < nCAVES; n++) { Cave *C = CAVES[n]; if (C->T == T && C->nch && (m == 0 || C->cs < m)) m = C->cs; } return m; }
-/* (0.10.1) 동굴 조각들의 묶음 상자 (+ 한 칸) — 밖의 점은 8 칸 모두 조각 없음 (= far ≤ 0) 이라 파낸 공기일 수 없음 · 조각 수가 바뀌면 다시 셈 */
+/* 동굴 조각들의 묶음 상자 (+ 한 칸) — 밖의 점은 8 칸 모두 조각 없음 (= far ≤ 0) 이라 파낸 공기일 수 없음 · 조각 수가 바뀌면 다시 셈 */
 static struct { const Cave *C; int n; double cs, lo[3], hi[3]; } CBB[32];
 static int caveBox(const Cave *C, double *lo, double *hi) {
     if (C->far > 0) return 0; int s = -1;

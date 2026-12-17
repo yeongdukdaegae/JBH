@@ -1,6 +1,6 @@
 /* check/c05_stmt.c — 문장 · 몸통 · 람다 검사 · jb_check
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-static void capRO(Node *at, Info *i) {   /* (0.10.1) 값으로 붙잡은 바깥 변수는 읽기만 */
+static void capRO(Node *at, Info *i) {   /* 값으로 붙잡은 바깥 변수는 읽기만 */
     if (i && i->cap == 1) E(at, "바깥 변수 '%s' 는 이 익명 함수에 값으로 복사되어 읽기만 합니다 — 바꾸려면 ref(%s) 로 붙잡습니다 (예: func() int ref(%s) { … })", i->name, i->name, i->name);
 }
 static void capROroot(Node *x) { Node *r = x; while (r && (r->k == N_FIELD || r->k == N_IDX)) r = r->a; if (r && r->k == N_ID) capRO(x, r->info); }
@@ -17,7 +17,7 @@ static void constOnly(Node *e) {   /* 타입 필드의 기본값: 숫자 · 글�
     case N_UN: constOnly(e->a); return;
     case N_MAT: for (int i = 0; i < e->args.n; i++) constOnly(e->args.v[i]); return;
     case N_CALL: if (!e->lib && rec_find(e->name)) { for (int i = 0; i < e->args.n; i++) constOnly(e->args.v[i]); return; } break;
-    case N_ID: { Node *d; if (fnByName(e->name, &d)) return; break; }   /* (0.10.1) 함수 형식 필드의 기본값 = 함수 이름 */
+    case N_ID: { Node *d; if (fnByName(e->name, &d)) return; break; }   /* 함수 형식 필드의 기본값 = 함수 이름 */
     case N_MEMBER: { const char *al = mod_use(M, e->lib); Node *d; if (al && !is_builtin_lib(al) && resolveFunc(al, e->name, &d)) return; break; }
     }
     E(e, "타입 필드의 기본값에는 숫자 · 글자 · bit · [ ] · 계산 · 다른 타입 만들기 · 함수 이름 (함수 형식 필드) 만 씁니다 (변수 · 명령어는 run{ } 안에서 넣습니다)");
@@ -28,7 +28,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     case N_USE: case N_LIB: return;
     case N_VAR: {
         if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
-        if (s->house) {   /* (0.10.2) 크기가 정해진 숫자 형식만 (버퍼 안 자리가 고정) */
+        if (s->house) {   /* 크기가 정해진 숫자 형식만 (버퍼 안 자리가 고정) */
             if (M->isLib || runK < 0 || curFn) E(s, "house 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
             if (!(s->ty == TY_INT || s->ty == TY_FLOAT || s->ty == TY_BIT || (s->ty == TY_MATRIX && s->hasDims && s->dims[0] > 0 && s->dims[1] > 0)))
                 E(s, "house 변수는 int · float · bit · matrix[행, 열] (크기를 적은 것) 만 됩니다 — '%s' 은(는) %s (글자 · 리스트처럼 크기가 바뀌는 값은 버퍼에 자리를 고정할 수 없습니다)", s->name, ty_name(s->ty));
@@ -38,7 +38,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         Info *old_ = im_get(cur, s->name);
         if (old_ && !(old_->inh && ns == 1)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
         if (old_ && !dimsEq(old_, s->ty, s->dims)) E(s, "'%s' 은(는) 부모 파일 (jaw.extends) 에서 %s 형식으로 물려받은 변수입니다 — 다시 선언하려면 같은 형식으로 씁니다", s->name, ty_name(old_->ty));
-        if (isFn(s->ty)) {   /* (0.10.1) 함수 형식 변수: 선언할 때 함수를 넣음 (빈 함수 값이 없게) */
+        if (isFn(s->ty)) {   /* 함수 형식 변수: 선언할 때 함수를 넣음 (빈 함수 값이 없게) */
             if (s->pub) E(s, "함수 형식은 public 변수로 쓸 수 없습니다 (public 은 선언할 때 값을 넣을 수 없어서) — 파일 변수로 쓰거나 함수에 매개변수로 넘깁니다");
             if (!s->expr) E(s, "함수 형식 변수 '%s' 은(는) 선언할 때 함수를 넣습니다 (예: var %s call %s = 함수이름;)", s->name, ty_name(s->ty), s->name);
             fnClash(s, s->name, s->ty);
@@ -56,11 +56,12 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         Info *i = info_new(s->name, s->ty, s->hasDims ? s->dims : NULL);
         i->kind = ns == 1 ? (M->isLib ? VK_GLOBAL : VK_TVAR) : (!M->isLib && runK >= 0 && ns == 2) ? VK_RVAR : VK_LOCAL;
         i->mod = M->name; i->runK = runK; i->file = M->file; i->line = s->line;
+        if (s->house) i->capd = 1;   /* 버퍼 안 변수 — 컴파일러가 C 변수로 올리지 않음 */
         s->info = i; im_set(cur, i); return;
     }
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); */
         curLine = s->line; dataVar(s, sc, ns);
-        if (s->str) {   /* (0.10.2) data.이름.setF64(번호, 값) · setI32 · setU8 */
+        if (s->str) {   /* data.이름.setF64(번호, 값) · setI32 · setU8 */
             if (s->args.n != 2) E(s, "'%s' 은(는) 값 2개 (번호, 값) 가 필요합니다 (받은 값: %d개)", s->str, s->args.n);
             idxInt(s->args.v[0], ex(s->args.v[0], sc, ns), s->str, 0);
             int t = ex(s->args.v[1], sc, ns), w = !strcmp(s->str, "setF64") ? TY_FLOAT : TY_INT;
@@ -113,7 +114,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         if (!isNumA(s->expr, t, 0)) E(s->expr, "행렬 성분에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, s->expr));
         return;
     }
-    case N_FASSIGN: {   /* (0.10.1) 값.필드 = 식; */
+    case N_FASSIGN: {   /* 값.필드 = 식; */
         curLine = s->line;
         int t = ex(s->a, sc, ns);
         if (s->a->k != N_FIELD) E(s, "'=' 앞에는 변수 · 필드가 옵니다 (예: hero.hp = 10;)");
@@ -208,7 +209,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
 }
 static void body(NodeList *l, InfoMap **sc, int ns, CS *cs, int ncs) { for (int i = 0; i < l->n; i++) stmt(l->v[i], sc, ns, cs, ncs, NULL); }
 
-/* (0.10.1) 익명 함수: 매개변수 + 파일 변수만 보고 검사 (바깥 run · 함수의 변수는 못 씀 — 클로저 없음) → 함수 값 (N_FNREF) */
+/* 익명 함수: 매개변수 + 파일 변수만 보고 검사 (바깥 run · 함수의 변수는 못 씀 — 클로저 없음) → 함수 값 (N_FNREF) */
 static void recTy(const char *file, int line, const char *nm, int *ty);
 static void recWalk(NodeList *l, const char *file);
 static void lambdaCheck(Node *e, InfoMap **sc, int ns) {

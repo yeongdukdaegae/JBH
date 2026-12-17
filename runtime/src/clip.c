@@ -1,7 +1,8 @@
-/* 클립보드 (0.9.1) — jaw.copyText("글자"); · jaw.pasteText() as ("string 변수");   EXE · HTML · APK 같은 뜻
+/* 클립보드 — jaw.copyText("글자"); · jaw.pasteText as ("string 변수");   EXE · HTML · APK 같은 뜻
  *   EXE (Windows): Win32 클립보드 (CF_UNICODETEXT · UTF-8 ↔ UTF-16)
  *   wasm (HTML · APK): jbw.mjs 의 clip_* — APK 는 실행기 (Java) 의 JBClip (ClipboardManager) · 브라우저는 navigator.clipboard
  *     (읽기는 브라우저가 허락을 물음 · 기다림 10초 · 못 읽으면 "") · 쓰기가 막히면 execCommand("copy")
+ *   macOS: pbcopy / pbpaste (UTF-8)
  *   그 밖의 판 (리눅스 시험 빌드): 이 프로그램 안에서만 (시험용) */
 #include "rt.h"
 #ifdef _WIN32
@@ -19,6 +20,9 @@ __attribute__((import_module("jbw"), import_name("clip_take"))) char *jbw_clip_t
 #if !defined(_WIN32) && !defined(JB_WASM)
 static char *CLIP;
 #endif
+#if defined(__APPLE__) && !defined(JB_WASM)
+#include <stdio.h>
+#endif
 int jb_clip_set(const char *s) {
 #ifdef JB_WASM
     return jbw_clip_set(s);
@@ -28,6 +32,10 @@ int jb_clip_set(const char *s) {
     wchar_t *w = (wchar_t *)GlobalLock(h); MultiByteToWideChar(CP_UTF8, 0, s, -1, w, wl); GlobalUnlock(h);
     for (int i = 0; i < 20; i++) { if (OpenClipboard(NULL)) { EmptyClipboard(); int ok = SetClipboardData(CF_UNICODETEXT, h) != NULL; CloseClipboard(); if (!ok) GlobalFree(h); return ok; } Sleep(10); }   /* 다른 프로그램이 잠깐 열고 있으면 조금 기다림 */
     GlobalFree(h); return 0;
+#elif defined(__APPLE__)
+    FILE *f = popen("LANG=en_US.UTF-8 /usr/bin/pbcopy", "w");
+    if (f) { fputs(s, f); if (pclose(f) == 0) return 1; }
+    free(CLIP); CLIP = strdup(s); return 1;
 #else
     free(CLIP); CLIP = strdup(s); return 1;
 #endif
@@ -52,6 +60,15 @@ char *jb_clip_get(Env *env, Node *c, int *st) {
         CloseClipboard();
     }
     return out ? out : jb_strdup("");
+#elif defined(__APPLE__)
+    (void)env; (void)c;
+    FILE *f = popen("LANG=en_US.UTF-8 /usr/bin/pbpaste", "r");
+    if (f) {
+        size_t cap = 256, n = 0, k; char *out = jb_alloc(cap);
+        while ((k = fread(out + n, 1, cap - n - 1, f)) > 0) { n += k; if (n + 1 >= cap) { char *o2 = jb_alloc(cap * 2); memcpy(o2, out, n); free(out); out = o2; cap *= 2; } }
+        out[n] = 0; if (pclose(f) == 0) return out; free(out);
+    }
+    return jb_strdup(CLIP ? CLIP : "");
 #else
     (void)env; (void)c; return jb_strdup(CLIP ? CLIP : "");
 #endif

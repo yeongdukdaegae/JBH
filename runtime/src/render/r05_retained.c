@@ -13,9 +13,9 @@ static MCe *mcGet(const Model3 *md) {
     if (!e->md) { e->md = md; e->fr = -1; e->key = 0; e->fp = 0; e->stab = 0; e->cv = -1; }
     if (e->fr == TER_FRAME) return e;
     e->fr = TER_FRAME;
-    /* (0.10.1) 내용 지문은 처음 120 프레임 동안 매 프레임 · 그 뒤로 안 바뀐 모델은 8 프레임마다 (모델마다 엇갈려) — 숲 · 동굴 조각을 매 프레임 통째로 읽던 CPU 를 줄임 (자리 · 개수 지문은 매 프레임) */
+    /* 내용 지문은 처음 120 프레임 동안 매 프레임 · 그 뒤로 안 바뀐 모델은 8 프레임마다 (모델마다 엇갈려) — 숲 · 동굴 조각을 매 프레임 통째로 읽던 CPU 를 줄임 (자리 · 개수 지문은 매 프레임) */
     { unsigned long long fp = mcFp(md); if (fp == e->fp && e->key && e->np == md->np && e->stab >= 120 && ((TER_FRAME + (long)(h >> 3)) & 7)) return e;
-      if (md->cave && fp == e->fp && e->key && e->np == md->np && e->cv == CAVE_VER) return e;   /* (0.10.1) 동굴 조각은 동굴을 팔 때 (CAVE_VER) 만 바뀜 — 내용 지문을 다시 읽지 않음 */
+      if (md->cave && fp == e->fp && e->key && e->np == md->np && e->cv == CAVE_VER) return e;   /* 동굴 조각은 동굴을 팔 때 (CAVE_VER) 만 바뀜 — 내용 지문을 다시 읽지 않음 */
       e->fp = fp; e->cv = md->cave ? CAVE_VER : -1; }
     unsigned k = mcHash(md); if (k == e->key && e->np == md->np) { if (e->stab < 1000000) e->stab++; return e; } e->stab = 0;
     if (e->np != md->np) { for (int p = 0; p < e->np; p++) rtDel(e->buf[p]); free(e->buf); free(e->n); e->np = md->np; e->buf = jb_calloc(sizeof(unsigned) * (md->np ? md->np : 1)); e->n = jb_calloc(sizeof(int) * (md->np ? md->np : 1)); }
@@ -42,21 +42,21 @@ static void rtXf(const M3 *m, double *Mm) {   /* 크기 → Z → X → Y 회전
         t = x * cz - y * sz; y = x * sz + y * cz; x = t; t = y * cx - z * sx; z = y * sx + z * cx; y = t; t = x * cy + z * sy; z = -x * sy + z * cy; x = t;
         Mm[k * 3] = x; Mm[k * 3 + 1] = y; Mm[k * 3 + 2] = z; }
 }
-/* (0.10.1) 모델 면 오브젝트 찾기 — 이름표 (해시) 대신 오브젝트 목록이 그대로인 동안 주소를 기억해 둠 (그리는 모델마다 면 수만큼 매 프레임 찾던 것) */
+/* 모델 면 오브젝트 찾기 — 이름표 (해시) 대신 오브젝트 목록이 그대로인 동안 주소를 기억해 둠 (그리는 모델마다 면 수만큼 매 프레임 찾던 것) */
 static Obj *faceObj(M3 *m, int pi) {
     unsigned g = gfx_obj_gen();
     if (!m->fco || m->fcg != g) { m->fco = jb_realloc(m->fco, sizeof(Obj *) * (m->nf ? m->nf : 1)); for (int k = 0; k < m->nf; k++) m->fco[k] = gfx_obj(m->fids[k]); m->fcg = g; }
     return m->fco[pi];
 }
-/* (0.10.2) opx.setObjMetal: 금속 = 주변을 비춤 (반사 방향이 위면 하늘 · 아래면 어두운 땅) × 금속 색 + 해 반짝임 — base (0 ~ 255 빛 받은 색) 와 반사율로 섞음 */
-/* (0.10.2) 사실적 투명 반사 uniform: 카메라 공간 위 · 해 방향 · 하늘 · 땅 색 (0 ~ 1) — 기본 그리기 · GL · WebGL 같은 값 */
+/* opx.setObjMetal: 금속 = 주변을 비춤 (반사 방향이 위면 하늘 · 아래면 어두운 땅) × 금속 색 + 해 반짝임 — base (0 ~ 255 빛 받은 색) 와 반사율로 섞음 */
+/* 사실적 투명 반사 uniform: 카메라 공간 위 · 해 방향 · 하늘 · 땅 색 (0 ~ 1) — 기본 그리기 · GL · WebGL 같은 값 */
 static void rtReflU(float *o) {
     double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); o[0] = (float)C3R[1]; o[1] = (float)C3U[1]; o[2] = (float)C3F[1];
     o[3] = (float)dot3(L, C3R); o[4] = (float)dot3(L, C3U); o[5] = (float)dot3(L, C3F);
     int br, bgg, bb; hexRGB(bgNow, &br, &bgg, &bb); float B3[3] = {(float)br, (float)bgg, (float)bb};
-    for (int c = 0; c < 3; c++) { o[6 + c] = fminf(1, (B3[c] * 0.4f + 175) / 255); o[9 + c] = (B3[c] * 0.5f + 62) / 255; }   /* (0.10.2 · 사용자: 「사실적인 유체는 겉면 반사로 테두리가 보여야」) 어두운 배경에서도 밝은 하늘빛을 비춤 */
+    for (int c = 0; c < 3; c++) { o[6 + c] = fminf(1, (B3[c] * 0.4f + 175) / 255); o[9 + c] = (B3[c] * 0.5f + 62) / 255; }   /* 어두운 배경에서도 밝은 하늘빛을 비춤 */
 }
-/* (0.10.2 · 「위에 조명 두고 반사 확인」) 사실적 투명 겉면에 비치는 optix 빛: 가까운 8 개 · [수, (카메라 공간 자리 3 · 색 × 세기 3 · 닿는 거리² · 0) × 8] */
+/* 사실적 투명 겉면에 비치는 optix 빛: 가까운 8 개 · [수, (카메라 공간 자리 3 · 색 × 세기 3 · 닿는 거리² · 0) × 8] */
 static int rtLightsU(float *o) {
     int n = 0;
     for (int i = 0; i < nOPX && n < 8; i++) { const OpxL *L = &OPX[i]; double d[3] = {L->p[0] - C3E[0], L->p[1] - C3E[1], L->p[2] - C3E[2]}; float *q = o + 1 + n * 8;
@@ -65,23 +65,23 @@ static int rtLightsU(float *o) {
 }
 static void metalCol(const M3 *m, const double *P, const double *n, const double *base, double *out) {
     double v[3] = {P[0] - C3E[0], P[1] - C3E[1], P[2] - C3E[2]}; norm3(v); double d = dot3(v, n), r[3] = {v[0] - 2 * d * n[0], v[1] - 2 * d * n[1], v[2] - 2 * d * n[2]};
-    static char bgK[16]; static int br, bgg, bb; if (strncmp(bgK, bgNow, 15)) { hexRGB(bgNow, &br, &bgg, &bb); snprintf(bgK, sizeof bgK, "%s", bgNow); }   /* (0.10.2 · 최적화) 배경색 글자를 꼭짓점마다 풀지 않음 */
-    double sky[3] = {br * 0.4 + 175, bgg * 0.4 + 175, bb * 0.4 + 175}, gr[3] = {br * 0.5 + 62, bgg * 0.5 + 62, bb * 0.5 + 62};   /* (0.10.2) 사실적 투명 반사와 같은 밝은 하늘빛 */
+    static char bgK[16]; static int br, bgg, bb; if (strncmp(bgK, bgNow, 15)) { hexRGB(bgNow, &br, &bgg, &bb); snprintf(bgK, sizeof bgK, "%s", bgNow); }   /* (최적화) 배경색 글자를 꼭짓점마다 풀지 않음 */
+    double sky[3] = {br * 0.4 + 175, bgg * 0.4 + 175, bb * 0.4 + 175}, gr[3] = {br * 0.5 + 62, bgg * 0.5 + 62, bb * 0.5 + 62};   /* 사실적 투명 반사와 같은 밝은 하늘빛 */
     double t = fmax(0, fmin(1, (r[1] + 0.6) / 1.0)); t = t * t * (3 - 2 * t);
-    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double rl = fmax(0, dot3(r, L)), r2 = rl * rl, r4 = r2 * r2, r8 = r4 * r4, sp = (rl > 0.85 ? exp(60 * log(rl)) * 320 : 0) + r8 * 40;   /* (0.10.2 · 최적화) pow 대신 곱셈 · 0.85^60 ≈ 6e-5 아래는 버림 */
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}; norm3(L); double rl = fmax(0, dot3(r, L)), r2 = rl * rl, r4 = r2 * r2, r8 = r4 * r4, sp = (rl > 0.85 ? exp(60 * log(rl)) * 320 : 0) + r8 * 40;   /* (최적화) pow 대신 곱셈 · 0.85^60 ≈ 6e-5 아래는 버림 */
     double lg[3] = {0, 0, 0};   /* optix 빛이 금속에 비친 반짝임 */
-    /* (0.10.2) 반사율 0.9 ~ 1 = 거울처럼 닦은 금속: 넓은 번짐을 줄이고 빛이 작고 또렷한 상으로 (1 이면 번짐 거의 없음) */
+    /* 반사율 0.9 ~ 1 = 거울처럼 닦은 금속: 넓은 번짐을 줄이고 빛이 작고 또렷한 상으로 (1 이면 번짐 거의 없음) */
     double q = fmax(0, fmin(1, (m->metal - 0.9) / 0.1)), ex = 300 + 2700 * q, ka = 2.5 * (1 + 5 * q), kb = 0.4 * (1 - 0.9 * q);
     for (int i = 0; i < nOPX; i++) { if (i < 64 && !((OPM >> i) & 1)) continue; const OpxL *L2 = &OPX[i]; double dl[3] = {L2->p[0] - P[0], L2->p[1] - P[1], L2->p[2] - P[2]}, dd = dot3(dl, dl), R2 = 576 * L2->s; if (dd > R2 || dd < 1e-10) continue;
-        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; double ls = log(s2), kk = 1 - dd / R2, g = (exp(ex * ls) * ka + exp(24 * ls) * kb) * kk * kk / (1 + dd * 0.05) * 255;   /* (0.10.2 · 최적화) 0.6^24 ≈ 5e-6 아래는 버림 · log 한 번 */
+        double s2 = dot3(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; double ls = log(s2), kk = 1 - dd / R2, g = (exp(ex * ls) * ka + exp(24 * ls) * kb) * kk * kk / (1 + dd * 0.05) * 255;   /* (최적화) 0.6^24 ≈ 5e-6 아래는 버림 · log 한 번 */
         for (int q = 0; q < 3; q++) lg[q] += L2->c[q] * L2->s * g * 3; }
     for (int q = 0; q < 3; q++) { double env = gr[q] + (sky[q] - gr[q]) * t, refl = m->metalC[q] * (env + sp + lg[q]); out[q] = fmin(255, base[q] * (1 - m->metal) + refl * m->metal); }
 }
 static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, int nLO, int skyOn) {
     static int noM = -1; if (noM < 0) noM = getenv("JDH_NORTM") != NULL;
     static int noC = -1; if (noC < 0) noC = getenv("JDH_NOCAVERT") != NULL;
-    static int noLG = -1; if (noLG < 0) noLG = getenv("JDH_NOLOGPU") != NULL;   /* (0.10.2) 광원 오브젝트가 있어도 붙박이 (빛은 셰이더가 화소마다) · JDH_NOLOGPU=1 = 예전 (전부 CPU) */
-    static int noMtl = -1; if (noMtl < 0) noMtl = getenv("JDH_NOGPUMTL") != NULL;   /* (0.10.2 · 「꼭짓점 빛 GPU 로」) 거울 그림의 금속 = 붙박이 + 셰이더 반사 · JDH_NOGPUMTL=1 = 예전 (CPU) */   /* (0.10.1) 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
+    static int noLG = -1; if (noLG < 0) noLG = getenv("JDH_NOLOGPU") != NULL;   /* 광원 오브젝트가 있어도 붙박이 (빛은 셰이더가 화소마다) · JDH_NOLOGPU=1 = 예전 (전부 CPU) */
+    static int noMtl = -1; if (noMtl < 0) noMtl = getenv("JDH_NOGPUMTL") != NULL;   /* 거울 그림의 금속 = 붙박이 + 셰이더 반사 · JDH_NOGPUMTL=1 = 예전 (CPU) */   /* 동굴 조각도 GPU 에 올려 둠 (예전: 매 프레임 CPU 로 · 빛 · 하늘빛이 있으면 위 조건으로 원래 길) · JDH_NOCAVERT=1 = 예전 */
     static int rtwhy = -1; if (rtwhy < 0) rtwhy = getenv("JDH_T_RTWHY") != NULL; if (rtwhy) { static long W[12]; static int fr; static double t0; int why = noM ? 0 : !rtOK() ? 1 : (nLO && noLG) ? 2 : OLVX ? 3 : (m->rtr && OPX_SHADER) ? 4 : (m->metal > 0 && (!MIRP || noMtl) && OPX_SHADER) ? 5 : m->blend ? 6 : m->fluo > 0 ? 7 : md->nv < 3 ? 8 : (skyOn && md->sky) ? 9 : 11;
         W[why] += md->nv; if (perf_now() - t0 > 2000) { t0 = perf_now(); fprintf(stderr, "[rtwhy] noM %ld rtOK %ld LO %ld OLVX %ld rtr %ld metal %ld blend %ld fluo %ld nv %ld sky %ld ok/other %ld (verts/2s)\n", W[0],W[1],W[2],W[3],W[4],W[5],W[6],W[7],W[8],W[9],W[11]); memset(W,0,sizeof W); } (void)fr; }
     if (noM || !rtOK() || (nLO && noLG) || OLVX || ((m->rtr || (m->metal > 0 && (!MIRP || noMtl))) && OPX_SHADER) || M3BM(m) || (m->fluo > 0 && ENVON("JDH_NOFLUORT")) || (md->cave && noC) || md->relive || OJE_RMODE || md->nv < 3) return 0;
@@ -104,7 +104,7 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
         R->cut = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6); R->df = T3_DF / 16.0f;
         R->col[0] = r / 255.0f; R->col[1] = g / 255.0f; R->col[2] = b / 255.0f; R->col[3] = 1; { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_RTDBG") != NULL; if (dbg) { R->col[0] = md->own ? 0 : 1; R->col[1] = md->lod ? 0 : 1; R->col[2] = md->own; R->t = NULL; } }
         for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = (float)P_[q]; }
-        if (m->fluo > 0) { float f = (float)fmin(1, m->fluo); for (int q = 0; q < 3; q++) { R->gl[q] += R->col[q] * f; R->col[q] *= 1 - f; } }   /* (0.10.2 · 최적화) 형광 = 색 × (빛 (1−f) + f) = (색 (1−f)) × 빛 + 색 f → 몸 색 · 발광 자리로 나눠 GPU 그대로 (예전: 형광 물체는 매 프레임 CPU) · JDH_NOFLUORT=1 = 예전 */ for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
+        if (m->fluo > 0) { float f = (float)fmin(1, m->fluo); for (int q = 0; q < 3; q++) { R->gl[q] += R->col[q] * f; R->col[q] *= 1 - f; } }   /* (최적화) 형광 = 색 × (빛 (1−f) + f) = (색 (1−f)) × 빛 + 색 f → 몸 색 · 발광 자리로 나눠 GPU 그대로 (예전: 형광 물체는 매 프레임 CPU) · JDH_NOFLUORT=1 = 예전 */ for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
         if (m->metal > 0) { for (int q = 0; q < 3; q++) R->mt[q] = (float)m->metalC[q]; R->mt[3] = (float)m->metal; RT_MTL = 1; }
         if (tex) { double w = uvm[6] > 0 ? uvm[6] : 1, h = uvm[7] > 0 ? uvm[7] : 1;
             if (uvm[4]) { R->uv[0] = (float)((uvm[0] + uvm[2]) / w); R->uv[1] = (float)(-uvm[2] / w); } else { R->uv[0] = (float)(uvm[0] / w); R->uv[1] = (float)(uvm[2] / w); }
@@ -117,7 +117,7 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     if (nRHO >= capRHO) { capRHO = capRHO ? capRHO * 2 : 256; RHO = jb_realloc(RHO, sizeof(RHOe) * capRHO); } RHO[nRHO].o = o; RHO[nRHO].md = md; nRHO++; RT_NM++;
     return 1;
 }
-/* (0.10.1 · 사용자: 「먼 나무 GPU 로 한 번에 그리기」) 먼 나무 그림 (impostor) = GPU 에 한 번 올린 판 (네모 하나) + 오브젝트마다 자리 · 크기 · 방향 · 아틀라스 칸만
+/* 먼 나무 그림 (impostor) = GPU 에 한 번 올린 판 (네모 하나) + 오브젝트마다 자리 · 크기 · 방향 · 아틀라스 칸만
  *   붙박이 모델 (md 1) 과 같은 길 → 같은 그림 (아틀라스) 끼리 인스턴스로 한 번에 그림 · 빛 = 예전 impDraw 와 같은 값 (하늘빛 자리로 맞춤) · 반투명 · 빛 오브젝트 · 기본 그리기는 예전 길 · JDH_NOIMPGPU=1 끔 */
 static Model3 IMPQ;
 static int impGpu(const Imp *I, const double *P, double hw, double ht, double yb, double ex, double ez, double u0, double u1, double li) {
@@ -133,10 +133,10 @@ static int impGpuM(const Imp *I, const double *M, const double *S, const double 
         static double V[4][3] = {{-1, 0, 0}, {1, 0, 0}, {1, 1, 0}, {-1, 1, 0}}; static int T[2][3] = {{0, 1, 2}, {0, 2, 3}};
         static float UV[2][6] = {{0, 1, 1, 1, 1, 0}, {0, 1, 1, 0, 0, 0}}; static Part3 PT;
         PT.ntri = 2; PT.t = T; PT.uv = UV; IMPQ.nv = 4; IMPQ.v = V; IMPQ.np = 1; IMPQ.p = &PT; IMPQ.rad = 1.5; IMPQ.own = 1; }
-    static MCe *eq; static long eqF = -1; if (eqF != TER_FRAME || !eq || eq->md != &IMPQ) { eq = mcGet(&IMPQ); eqF = TER_FRAME; }   /* (0.10.1) 판 버퍼는 프레임에 한 번만 찾음 */
+    static MCe *eq; static long eqF = -1; if (eqF != TER_FRAME || !eq || eq->md != &IMPQ) { eq = mcGet(&IMPQ); eqF = TER_FRAME; }   /* 판 버퍼는 프레임에 한 번만 찾음 */
     MCe *e = eq; if (!e || !e->n[0] || !e->buf[0]) return 0;
     if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
-    RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1; R->df = T3_DF / 16.0f;   /* (0.10.1) 디더 섞기 (LOD · 칸 바뀜) 도 GPU 에서 */
+    RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1; R->df = T3_DF / 16.0f;   /* 디더 섞기 (LOD · 칸 바뀜) 도 GPU 에서 */
     for (int q = 0; q < 9; q++) R->M[q] = (float)M[q];
     for (int q = 0; q < 3; q++) { R->S[q] = (float)S[q]; R->P[q] = (float)B[q]; }
     double want = fmin(1.3, li); R->sky = (float)(ls > 0.01 ? want / ls : want);   /* 셰이더가 판 법선 (눈 쪽) 으로 셈하는 빛 → 하늘빛 자리로 예전 값에 맞춤 */
@@ -146,7 +146,7 @@ static int impGpuM(const Imp *I, const double *M, const double *S, const double 
     { double dn = sqrt(dot3(d, d)) - rr; if (dn < RZMIN) RZMIN = dn; }
     return 1;
 }
-/* (0.10.1) 이번 프레임에 모은 먼 나무 (그림마다) → RItem uMd 4 하나씩 (인스턴스 값은 IMPI 에 이어 붙임 · glDrawRet 이 한 번 올림) */
+/* 이번 프레임에 모은 먼 나무 (그림마다) → RItem uMd 4 하나씩 (인스턴스 값은 IMPI 에 이어 붙임 · glDrawRet 이 한 번 올림) */
 static float *IMPI; static int nIMPI, capIMPI;
 static void impFlushGpu(void) {
     nIMPI = 0;
@@ -187,13 +187,13 @@ static int rhoPick(double px, double py, const Hit3 *best, Hit3 *out) {   /* 붙
 }
 static double CT_MS[3]; static long CT_N[4];   /* JDH_R3_STATS: 물체 고르기 · 먼 나무 그림 · 모델 (ms · 개수 · 모델 삼각형) */
 static long R3_TERT, R3_OBJ, R3_OBJD; static double R3_MS[3];   /* R3_MS = 지형 · 정렬 · GL 보내기 ms */   /* JDH_R3_STATS: 지형 삼각형 · 그린 물체 · 건너뛴 물체 */
-/* (0.10.1) 붙박이 물체 격자: 움직이지 않는 모델 (심은 나무 · 바위 · 선로 마디 …) 을 48 m 칸에 묶고, 칸의 둘레 구가 시야 밖 · 그리기 범위 밖이면 칸 전체를 건너뜀
+/* 붙박이 물체 격자: 움직이지 않는 모델 (심은 나무 · 바위 · 선로 마디 …) 을 48 m 칸에 묶고, 칸의 둘레 구가 시야 밖 · 그리기 범위 밖이면 칸 전체를 건너뜀
  *   매 프레임 수만 개를 하나씩 시야 검사하던 것 → 칸 수백 개 · 움직인 물체는 격자에서 빼고 하나씩 (목록 · 차례가 바뀌면 다시 만듦) · JDH_NOGRID=1 이면 끔 */
 #define SG_CS 48.0
 typedef struct { int a, n; double c[3], r, lo[3], hi[3]; int hid; double he[3]; long hf; unsigned long hk; int chid; double che[3]; long chf; double rm; long recF; int rc, rbad, ok; float *cf; } SGc;   /* cf = 칸째 그림 나무 값 (물체마다 6 · 8 프레임마다 다시 읽음) */   /* rm = 물체 반지름 최대 · recF/rc/rbad/ok = 먼 칸 그림 나무 기억 (아래 sgImpCell) */   /* chid = 동굴 안에서 볼 때 바위에 가림 */   /* hid = 지형에 가림 (he = 그때 눈) */
 static Obj **SGo; static double (*SGp)[4]; static unsigned char *SGin, *SGdyn, *SGskip; static int *SGix, SGn, SGcap, nSGC, SGbad; static SGc *SGC; static long SGbuilds;
 static int *SGcell; static const Imp **SGimp; static const Model3 **SGmod; static int SGcellCap;
-/* (0.10.1 · 사용자: 「최적화 더」) 붙박이 물체의 GPU 그리기 항목 기억: 텍스쳐 없는 모델 (선로 · 기둥 같은 상자) 은 rtModel 이 만든 항목을 물체마다 기억해 두고
+/* 붙박이 물체의 GPU 그리기 항목 기억: 텍스쳐 없는 모델 (선로 · 기둥 같은 상자) 은 rtModel 이 만든 항목을 물체마다 기억해 두고
  *   8 프레임 중 7 은 그대로 붙임 (면 찾기 · 색 풀기 · 회전 행렬 · 버퍼 찾기를 건너뜀) · 8 번째에 다시 만듦 · GPU 버퍼가 바뀌면 (RT_BGEN) 바로 다시 · JDH_NORICACHE=1 = 끔 */
 typedef struct { RItem *r; int n, cap; const Model3 *md; long f; unsigned long bg; } SGRi; static SGRi *SGri; static int SGriCap;   /* 물체 → 칸 · 기억한 그림 · 모델 */
 static int sgElig(const Obj *o) {
@@ -230,12 +230,12 @@ static void sgBuild(DrawList *dl) {
     if (pdn < n) pd = jb_realloc(pd, sizeof *pd * (n + 1024)); pdn = n; memcpy(pd, SGo, sizeof *pd * n); (void)pdy;
     if (getenv("JDH_R3_STATS") && SGbuilds % 50 == 1) fprintf(stderr, "[grid] build %ld · cells %d · in %d\n", SGbuilds, nSGC, ne);
 }
-/* (0.10.1) 칸이 지형 (언덕 · 산등성이) 뒤에 숨었는지: 칸 상자 윗면 (물체 반지름만큼 높임) 의 모서리 4 · 변 가운데 4 · 가운데 1 이 모두 가려야 숨음 (보수적)
+/* 칸이 지형 (언덕 · 산등성이) 뒤에 숨었는지: 칸 상자 윗면 (물체 반지름만큼 높임) 의 모서리 4 · 변 가운데 4 · 가운데 1 이 모두 가려야 숨음 (보수적)
  *   눈이 0.5 m + 거리의 0.5 % 넘게 움직이면 다시 봄 · 숨은 칸은 8 프레임마다 다시 확인 · JDH_NOTEROCC=1 이면 끔 */
 static int sgHidden(SGc *C, double dist, double R) {
     if (dist < R * 1.2 + 4) return 0;
     double mv = sqrt((C3E[0] - C->he[0]) * (C3E[0] - C->he[0]) + (C3E[1] - C->he[1]) * (C3E[1] - C->he[1]) + (C3E[2] - C->he[2]) * (C3E[2] - C->he[2]));
-    /* (0.10.1 · 사용자: 「최적화 더」) 눈이 그대로고 지형 (높이 · 수) 이 그대로면 결과도 그대로 — 예전엔 4 / 8 프레임마다 광선 9 개를 다시 쏨 · 이제 32 프레임마다 (안전) · JDH_OCCOLD=1 = 예전 */
+    /* 눈이 그대로고 지형 (높이 · 수) 이 그대로면 결과도 그대로 — 예전엔 4 / 8 프레임마다 광선 9 개를 다시 쏨 · 이제 32 프레임마다 (안전) · JDH_OCCOLD=1 = 예전 */
     extern unsigned long TER_SHAPE_GEN; static int old = -1; if (old < 0) old = getenv("JDH_OCCOLD") != NULL;
     unsigned long key = TER_SHAPE_GEN * 64 + (unsigned long)nTERS;
     if (TER_FRAME - C->hf < (old ? (C->hid ? 8 : 4) : 32) && mv < 0.5 + 0.005 * dist && (old || C->hk == key)) return C->hid;
@@ -248,7 +248,7 @@ static int sgHidden(SGc *C, double dist, double R) {
     }
     C->hid = 1; return 1;
 }
-/* (0.10.1 · 사용자: 「최적화 더」) 먼 칸 그림 나무 기억: 칸 전체가 그림 나무 (GPU 묶음) 로만 그려질 만큼 멀면 물체를 하나씩 보지 않고 칸째 넘김
+/* 먼 칸 그림 나무 기억: 칸 전체가 그림 나무 (GPU 묶음) 로만 그려질 만큼 멀면 물체를 하나씩 보지 않고 칸째 넘김
  *   기록: 칸이 시야 안에 다 들어오고 멀 때 한 프레임은 평소대로 그리며 물체마다 그림 · 모델을 기억 (모두 GPU 묶음으로 갔을 때만 씀)
  *   재생: 멀고 (가장 큰 물체도 그림 단계 문턱 아래) 시야에 걸치면 칸의 물체마다 자리 · 배율 · 회전만 읽어 바로 묶음에 넣음 (모델 · 투명도 · 기울임이 바뀌었으면 그 칸은 평소대로)
  *   하나씩 하던 시야 · 크기 검사는 칸째 — 화면 밖 나무 몇 그루가 GPU 로 더 갈 수 있음 · JDH_NOIMPCELL=1 = 끔 */
@@ -292,8 +292,8 @@ static void sgImpRec(int i, const Imp *imp, const Obj *o, const double *P) {   /
 }
 /* 이 프레임에 건너뛸 물체 표시 · 0 = 격자 안 씀 */
 static int NOCC_ = -1;   /* JDH_NOCAVECELL = 붙박이 물체 동굴 가림 결과 재사용 끔 */
-static float (*SGce)[3]; static long *SGcf; static unsigned char *SGcb;   /* (0.10.1) 붙박이 물체의 동굴 가림 결과 · 그때 눈 위치 · 프레임 */
-/* (0.10.2) 해 그림자: 화면 밖 물체 (둘레 구 P · R) 의 그림자가 화면에 닿을 수 있는지 — 빛이 가는 쪽으로 구를 밀며 시야 안인지 봄 */
+static float (*SGce)[3]; static long *SGcf; static unsigned char *SGcb;   /* 붙박이 물체의 동굴 가림 결과 · 그때 눈 위치 · 프레임 */
+/* 해 그림자: 화면 밖 물체 (둘레 구 P · R) 의 그림자가 화면에 닿을 수 있는지 — 빛이 가는 쪽으로 구를 밀며 시야 안인지 봄 */
 static int shReachView(const double *P, double R, double frNW, double frNH) {
 #ifdef JB_WASM
     (void)P; (void)R; (void)frNW; (void)frNH; return 0;   /* HTML: 그림자 패스가 JS 쪽이라 아직 안 함 */
@@ -315,7 +315,7 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
     int n = dl->n, rebuild = n != SGn; static unsigned sgG;
     if (!(dl->gen && dl->gen == sgG)) for (int i = 0; i < n && !rebuild; i++) if (dl->v[i] != SGo[i]) rebuild = 1;   /* 목록이 그대로 (dl->gen) 면 비교 생략 */
     sgG = dl->gen;
-    /* (0.10.1) 목록이 그대로면 격자 안 물체만 (자리 목록) · 3D 기록은 기억한 주소로 · 앞의 것을 미리 읽어 둠 — 나무 2 만 그루의 자리 확인이 매 프레임 1 ms 가까이 들던 것 */
+    /* 목록이 그대로면 격자 안 물체만 (자리 목록) · 3D 기록은 기억한 주소로 · 앞의 것을 미리 읽어 둠 — 나무 2 만 그루의 자리 확인이 매 프레임 1 ms 가까이 들던 것 */
     static int *SGmi; static M3 **SGmm; static int nSGm, capSGm; static unsigned sgMG;
     static int stg = -1; static unsigned sgPh; if (stg < 0) stg = getenv("JDH_NOGRIDSTAGGER") == NULL; sgPh++;
     if (!rebuild && dl->gen && dl->gen == sgMG) {   /* 지난 프레임에 숨은 칸의 물체는 8 프레임에 한 번씩 나눠 봄 (보이는 칸은 매 프레임) — 처음 움직인 붙박이 물체가 보이지 않던 칸에서 늦어도 7 프레임 뒤 격자를 떠남 */
@@ -341,7 +341,7 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
         if (!out && OJE_EXR > 0 && sqrt(dot3(d, d)) - R > 2 * OJE_EXR) out = 1;
         if (!out && OJE_RMODE && OJE_RDIST > 0 && sqrt(dot3(d, d)) - R > OJE_RDIST) out = 1;
         { int fo = out; if (!out && occOK) out = sgHidden((SGc *)C, sqrt(dot3(d, d)), R);
-          if (fo && shReachView(C->c, R, frNW, frNH)) out = 0; }   /* (0.10.2) 시야 밖이지만 그림자가 화면에 닿는 칸 — 물체 단위로 다시 봄 (그림자만 그림) */
+          if (fo && shReachView(C->c, R, frNW, frNH)) out = 0; }   /* 시야 밖이지만 그림자가 화면에 닿는 칸 — 물체 단위로 다시 봄 (그림자만 그림) */
         if (out) { for (int k = C->a; k < C->a + C->n; k++) SGskip[SGix[k]] = 1; continue; }
         sgImpCell((SGc *)C, dl, d, cc, R, frNW, frNH); }
     return 1;
@@ -349,10 +349,10 @@ static int sgFrame(DrawList *dl, double frNW, double frNH) {
 #ifdef JB_WASM
 static double RT_FLR[8];   /* wasm: 그리기 밖 시간 나눔 없음 (JDH_FRAMELOG 는 네이티브) */
 #endif
-/* (0.10.1 · 사용자: 「163 유지 · 가끔 120」) 지난 프레임이 화면 주기 (모니터 주사율) 를 25 % 넘기면 다음 30 프레임은 지형 그림 올리기 · 풀 만들기 몫을 1/4 로
+/* 지난 프레임이 화면 주기 (모니터 주사율) 를 25 % 넘기면 다음 30 프레임은 지형 그림 올리기 · 풀 만들기 몫을 1/4 로
    (밀린 일은 여유가 생긴 프레임에 · 한 번 놓친 프레임 뒤에 또 몰아서 하다 연달아 놓치던 것) · JDH_NOPRESS=1 끔 */
 static int FR_PRESS;
-int rd_frame_press(void) { return FR_PRESS > 0; }   /* (0.10.1) 뒤 굽기가 몫을 줄일 때 (terra.c bkRun) */
+int rd_frame_press(void) { return FR_PRESS > 0; }   /* 뒤 굽기가 몫을 줄일 때 (terra.c bkRun) */
 static void frPressure(void) {
     static double last, per = 1000.0 / 60; static int off = -1, chk; if (off < 0) off = getenv("JDH_NOPRESS") != NULL;
     if (off) { FR_PRESS = 0; return; }
@@ -363,8 +363,8 @@ static void frPressure(void) {
 #endif
     double now = perf_now(), dt = last ? now - last : 0; last = now;
     if (dt > per * 1.25 && dt < 1000) FR_PRESS = 30; else if (FR_PRESS) FR_PRESS--;
-    /* (0.10.1 · 사용자: 「162 는 중간중간 툭툭 끊겨 평균 감소」) 지난 프레임이 주기를 조금이라도 넘겼으면 이번과 다음 프레임은 텍스쳐를 올리지 않음 — 기록에서 늦은 프레임 대부분 (900/1217) 이 올림과 겹침 · JDH_NOLATESKIP=1 = 끔 */
-    { static int ls = -1; static double lr; if (ls < 0) ls = getenv("JDH_LATESKIP") == NULL;   /* (사용자: 「다시 162 권으로 회귀」) 기본 끔 · JDH_LATESKIP=1 = 켬 */ int late = dt > per * 1.08 && dt < 1000; lr = lr * 0.97 + (late ? 0.03 : 0);   /* 늘 늦는 PC (느린 GPU · HTML) 는 건너뛰지 않음 — 안 그러면 지형이 영영 안 올라감 */
+    /* 지난 프레임이 주기를 조금이라도 넘겼으면 이번과 다음 프레임은 텍스쳐를 올리지 않음 — 기록에서 늦은 프레임 대부분 (900/1217) 이 올림과 겹침 · JDH_NOLATESKIP=1 = 끔 */
+    { static int ls = -1; static double lr; if (ls < 0) ls = getenv("JDH_LATESKIP") == NULL;   /* 기본 끔 · JDH_LATESKIP=1 = 켬 */ int late = dt > per * 1.08 && dt < 1000; lr = lr * 0.97 + (late ? 0.03 : 0);   /* 늘 늦는 PC (느린 GPU · HTML) 는 건너뛰지 않음 — 안 그러면 지형이 영영 안 올라감 */
       if (!ls && late && lr < 0.3) FR_LATE = 2; else if (FR_LATE) FR_LATE--; }
 }
 static void cbRun(void *x, int a, int b) {   /* 동굴 가림 광선 (일꾼 스레드) — 물체 자리 · 모델 반지름 (LOD 고르기 전 모델) · 결과를 SGcb · SGcf · SGce 에 */

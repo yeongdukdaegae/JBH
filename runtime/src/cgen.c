@@ -1,4 +1,4 @@
-/* cgen.c — 컴파일러 (docs/design/compiler.md) · 1단계: 값을 돌려주는 함수 (숫자만) 를 C 로 · 2단계: run{ } · 함수 몸통을 C 로 (아래 「2단계」)
+/* cgen.c — 컴파일러 · 1단계: 값을 돌려주는 함수 (숫자만) 를 C 로 · 2단계: run{ } · 함수 몸통을 C 로 (아래 「2단계」)
  *
  *   jawbreaker --cgen 나온파일.c <프로젝트>   : 검사한 뒤 컴파일할 수 있는 func 를 C 로 써서 냄
  *   그 파일을 cfn_none.c 대신 실행기와 함께 컴파일하면, 시작할 때 (cgen_link) 같은 코드인지 확인하고 이어 붙임
@@ -73,6 +73,14 @@ static void collect(void) {
 }
 
 /* ---------- 한 함수 만들기 ---------- */
+/* (3단계) 숫자 상수 — printf 의 %a 는 C 라이브러리마다 모양이 달라 (mingw · wasi) 해시가 어긋날 수 있어 직접 씀: 정수 가수 + 2 의 지수 (0x1fp+3) */
+static void bnum(Buf *b, double x) {
+    if (x == 0) { bput(b, signbit(x) ? "-0.0" : "0.0"); return; }
+    if (!isfinite(x)) { bput(b, isnan(x) ? "(0.0/0.0)" : x > 0 ? "(1.0/0.0)" : "(-1.0/0.0)"); return; }
+    int e; double m = frexp(fabs(x), &e); unsigned long long q = (unsigned long long)ldexp(m, 53); e -= 53;
+    while (!(q & 1)) { q >>= 1; e++; }
+    bput(b, "%s0x%llxp%+d", x < 0 ? "-" : "", q, e);
+}
 static inline int numT(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
 typedef struct { Node *n; int id; } Lab;
 typedef struct { Buf *b; int fail; Info **vi; int nv; Lab lab[256]; int nlab; int labN, tmpN; } G;
@@ -105,7 +113,7 @@ static void bin(G *g, const char *fn, Node *e, int withPos) {   /* fn(왼, 오[,
 static void expr(G *g, Node *e) {
     if (g->fail) return;
     switch (e->k) {
-    case N_NUM: bput(g->b, "%a", e->num); return;
+    case N_NUM: bnum(g->b, e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
     case N_ID: { int v = e->chk ? -1 : var(g, e->info); if (v < 0) { g->fail = 1; return; } bput(g->b, "v%d", v); return; }
     case N_UN:
@@ -248,7 +256,7 @@ static int genFn(Buf *out, int k) {
     bput(out, "%s", b.b); free(b.b); return 1;
 }
 
-/* ================= 2단계: run{ } · 함수 몸통 (docs/design/compiler.md 7장) =================
+/* ================= 2단계: run{ } · 함수 몸통 =================
  *   몸통 하나 = C 함수 하나 (int jbc_bK(void *env) — seq(몸통, 0, env) 와 같은 신호를 돌려줌)
  *   if · loop · run · 숫자 var · 숫자 대입 은 C 로 · 나머지 문장 (명령 · 문자열 · 리스트 · 오브젝트 …) 은 실행기의 exec 를 그 마디로 부름
  *   숫자 지역 변수는 C 변수로 올림 — 실행기로 넘기는 마디가 그 변수를 하나도 건드리지 않을 때만 (아니면 실행기의 환경에 그대로)
@@ -262,11 +270,16 @@ int jbc_sig(int r) { if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; } return r;
 void *jbc_pslot(void *env, int i, int p) { return env_get(env, ND[i]->params[p].name); }
 void *jbc_slot(int i, void *env) { return env_get(env, ND[i]->name); }
 double jbc_ld(void *s) { Slot *q = s; return q->v.k == V_NUM ? q->v.u.n : 0; }
+double *jbc_gp(int i, void *env) { Node *n = ND[i]; Slot *s = slot_of(n->info, n->name, env, n); if (s->v.k != V_NUM) { v_free(&s->v); s->v = v_num(0); } return &s->v.u.n; }   /* (3단계) 숫자 변수 칸 — 숫자 형식 변수는 늘 숫자 */
 void jbc_st(void *s, double x) { Slot *q = s; if (q->v.k == V_NUM) q->v.u.n = x; }
 
 typedef struct { NodeList *l; Module *m; Node *def; int ok; } Bd;
 static Bd *BD; static int NBD;
-typedef struct { Buf *b; int dry; Info **pv; int npv; char *sp; Node **dl; int ndl; int lab; } G2;
+typedef struct { Buf *b; int dry; Info **pv; int npv; char *sp; Node **dl; int ndl; int lab; Module *m; Info **gi; int ngi; int gto; char *dlf; Node **pn; } G2;
+/* (3단계) dlf[k] = 1: 그 넘김은 리스트 빠른 길이 실패했을 때만 (항목이 숫자가 아님 · 범위 밖) — 그 마디만 건드리는 변수는 sp = 2 (평소엔 C 변수 · 넘길 때만 지금 환경에 칸을 만들어 씀) */
+/* (3단계) gi = 파일 · public · (귀속 파일의) run 변수 가운데 숫자 — C 변수로 올리지 않고 칸을 가리키는 포인터 (gK) 로 바로 읽고 씀 (값을 따로 들고 있지 않으므로 다른 run · 넘긴 마디와 늘 같음) */
+static NodeList **NLS; static int NNL;   /* (3단계) goTo 가 찾을 문장 목록 — ND 처럼 번호로 */
+NodeList *jbc_nl(int i) { return NLS[i]; }
 /* sp[v] = 넘기는 마디가 건드리는 변수 — C 변수가 주인이고, 실행기 쪽 칸 (sv) 에 넘기기 전에 써 두고 돌아오면 다시 읽음 */
 
 static int ndref(G2 *g, Node *n) {
@@ -274,12 +287,25 @@ static int ndref(G2 *g, Node *n) {
     ND = jb_realloc(ND, sizeof(Node *) * (NND + 1)); ND[NND] = n; return NND++;
 }
 static int pidx(G2 *g, Info *in) { if (!in) return -1; for (int i = 0; i < g->npv; i++) if (g->pv[i] == in) return i; return -1; }
-static void deleg(G2 *g, Node *n) { if (!g->dry) return; g->dl = jb_realloc(g->dl, sizeof(Node *) * (g->ndl + 1)); g->dl[g->ndl++] = n; }
+static int candOk(Info *in, Module *m);
+static int gvar(G2 *g, Node *e) {   /* 포인터로 다룰 숫자 변수 (파일 · public · 귀속 run) — 아니면 -1 */
+    Info *in = e ? e->info : NULL;
+    if (!in || e->chk || !numT(in->ty) || in->hasDims || in->cap || in->capd || getenv("JDH_NOCGLOB")) return -1;
+    if (!(in->kind == VK_GLOBAL || in->kind == VK_TVAR || in->kind == VK_PUBLIC || (in->kind == VK_RVAR && !candOk(in, g->m)))) return -1;
+    for (int i = 0; i < g->ngi; i++) if (g->gi[i] == in) return i;
+    g->gi = jb_realloc(g->gi, sizeof(Info *) * (g->ngi + 1)); g->gi[g->ngi] = in; return g->ngi++;
+}
+static int nlref(G2 *g, NodeList *l) { if (g->dry) return 0; NLS = jb_realloc(NLS, sizeof(NodeList *) * (NNL + 1)); NLS[NNL] = l; return NNL++; }
+static int DLF;   /* 지금 넘기는 마디가 빠른 길의 예비인지 */
+static void deleg(G2 *g, Node *n) { if (!g->dry) return; g->dl = jb_realloc(g->dl, sizeof(Node *) * (g->ndl + 1)); g->dlf = jb_realloc(g->dlf, g->ndl + 1); g->dlf[g->ndl] = (char)DLF; g->dl[g->ndl++] = n; }
 static int refs(Node *n, Info *v);
+static const char *SPE = "e0";   /* spill 이 sp = 2 칸을 만들 환경 */
 static void spill(G2 *g, Node *n, int post, Info *skip) {   /* 넘기기 전: C → 칸 · 돌아온 뒤: 칸 → C */
     if (g->dry) return;
-    for (int v = 0; v < g->npv; v++) if (g->sp[v] && g->pv[v] != skip && refs(n, g->pv[v]))
+    for (int v = 0; v < g->npv; v++) if (g->sp[v] && g->pv[v] != skip && refs(n, g->pv[v])) {
+        if (g->sp[v] == 2) { if (post) bput(g->b, "v%d = jbc_ld(z%d); ", v, v); else bput(g->b, "z%d = jbc_lzs(%s, %d, v%d); ", v, SPE, ndref(g, g->pn[v]), v); continue; }
         bput(g->b, post ? "if (s%d) v%d = jbc_ld(s%d); " : "if (s%d) jbc_st(s%d, v%d); ", v, v, v);
+    }
 }
 
 /* 식을 C 로 만들 수 있나 (아니면 실행기의 evn) */
@@ -287,7 +313,7 @@ static int can2(G2 *g, Node *e) {
     if (!numExpr(e)) return 0;
     switch (e->k) {
     case N_NUM: case N_BOOL: return 1;
-    case N_ID: return pidx(g, e->info) >= 0;
+    case N_ID: return pidx(g, e->info) >= 0 || gvar(g, e) >= 0;
     case N_UN: return (e->op == '!' || e->op == '-') && numExpr(e->a);
     case N_BIN: if (e->ty == TY_ANY || !numExpr(e->a) || !numExpr(e->b)) return 0;
         return strchr("&|+-*/%<>lgen", e->op) != NULL;
@@ -307,6 +333,29 @@ static int may2(G2 *g, Node *e) {   /* 오류 · 부작용이 있을 수 있음 
     return 1;
 }
 static void x2(G2 *g, Node *e, const char *E);
+/* (3단계) 리스트 빠른 길: 리스트 항목 (형식이 정해지지 않은 값) 이 숫자라고 보고 C 로 계산 — 아니면 (_o = 0) 그 식 · 문장 전체를 실행기가 다시 (부작용 · 오류가 없는 식만) */
+static int sp3(G2 *g, Node *e) {
+    static int nc = -1; if (nc < 0) nc = getenv("JDH_NOCLIST") != NULL; if (!e || nc) return 0;
+    if (can2(g, e) && !may2(g, e)) return 1;
+    switch (e->k) {
+    case N_IDX: return !e->strKey && e->a && e->a->k == N_ID && e->a->info && sp3(g, e->b) && (!e->c || sp3(g, e->c));   /* 리스트[i] · 행렬[r, c] */
+    case N_BIN:
+        if (e->ty == TY_ANY) return e->op == '+' && sp3(g, e->a) && sp3(g, e->b);
+        if (!numT(e->ty) || (e->ty == TY_INT && e->op == '/')) return 0;
+        return strchr("+-*/<>lgen", e->op) && sp3(g, e->a) && sp3(g, e->b);
+    }
+    return 0;
+}
+static void xs(G2 *g, Node *e, const char *E, int o) {
+    if (can2(g, e) && !may2(g, e)) { x2(g, e, E); return; }
+    if (e->k == N_IDX && e->c) { bput(g->b, "jbc_mget(%d, %s, ", ndref(g, e), E); xs(g, e->b, E, o); bput(g->b, ", "); xs(g, e->c, E, o); bput(g->b, ", &_o%d)", o); return; }
+    if (e->k == N_IDX) { bput(g->b, "jbc_lget(%d, %s, ", ndref(g, e), E); xs(g, e->b, E, o); bput(g->b, ", &_o%d)", o); return; }
+    if (e->ty == TY_ANY) { bput(g->b, "jbc_chkn(%d, (", ndref(g, e)); xs(g, e->a, E, o); bput(g->b, ") + ("); xs(g, e->b, E, o); bput(g->b, "), &_o%d)", o); return; }
+    int I = e->ty == TY_INT; const char *fn = "";
+    switch (e->op) { case '+': fn = I ? "jbc_addi" : "jbc_add"; break; case '-': fn = I ? "jbc_subi" : "jbc_sub"; break; case '*': fn = I ? "jbc_muli" : "jbc_mul"; break;
+        case '/': fn = "jbc_div"; break; case '<': fn = "jbc_lt"; break; case '>': fn = "jbc_gt"; break; case 'l': fn = "jbc_le"; break; case 'g': fn = "jbc_ge"; break; case 'e': fn = "jbc_eq"; break; case 'n': fn = "jbc_ne"; break; }
+    bput(g->b, "%s(", fn); xs(g, e->a, E, o); bput(g->b, ", "); xs(g, e->b, E, o); bput(g->b, ")");
+}
 static void bin2(G2 *g, const char *fn, Node *e, int withPos, const char *E) {
     int both = may2(g, e->a) && may2(g, e->b);
     if (both) {
@@ -318,15 +367,22 @@ static void bin2(G2 *g, const char *fn, Node *e, int withPos, const char *E) {
     bput(g->b, both ? "); })" : ")");
 }
 static void x2(G2 *g, Node *e, const char *E) {
+    if (!can2(g, e) && sp3(g, e)) {   /* 리스트 빠른 길 (실패하면 evn 과 같게 실행기로) */
+        int o = g->lab++, sv = DLF; DLF = 1; deleg(g, e); DLF = sv;
+        bput(g->b, "({ int _o%d = 1; double _s%d = ", o, o); xs(g, e, E, o);
+        SPE = E; bput(g->b, "; if (!_o%d) { ", o); DLF = 1; spill(g, e, 0, NULL); bput(g->b, "_s%d = jbc_evn(%d, %s); ", o, ndref(g, e), E); spill(g, e, 1, NULL); DLF = sv;
+        bput(g->b, "} _s%d; })", o); return;
+    }
     if (!can2(g, e)) {
         deleg(g, e); int t = g->lab++;
-        bput(g->b, "({ "); spill(g, e, 0, NULL); bput(g->b, "double _d%d = jbc_evn(%d, %s); ", t, ndref(g, e), E); spill(g, e, 1, NULL); bput(g->b, "_d%d; })", t);
+        SPE = E; bput(g->b, "({ "); spill(g, e, 0, NULL); bput(g->b, "double _d%d = jbc_evn(%d, %s); ", t, ndref(g, e), E); spill(g, e, 1, NULL); bput(g->b, "_d%d; })", t);
         return;
     }
     switch (e->k) {
-    case N_NUM: bput(g->b, "%a", e->num); return;
+    case N_NUM: bnum(g->b, e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
-    case N_ID: bput(g->b, "v%d", pidx(g, e->info)); return;
+    case N_ID: { int v = pidx(g, e->info); if (v >= 0) { bput(g->b, "v%d", v); return; }
+        int k = gvar(g, e); bput(g->b, "(*(g%d ? g%d : (g%d = jbc_gp(%d, %s))))", k, k, k, ndref(g, e), E); return; }
     case N_UN:
         if (e->op == '!') { bput(g->b, "(("); x2(g, e->a, E); bput(g->b, ") == 0 ? 1.0 : 0.0)"); return; }
         bput(g->b, e->ty == TY_INT ? "jbc_i32(-(" : "(-("); x2(g, e->a, E); bput(g->b, "))"); return;
@@ -367,9 +423,9 @@ static int pure2(G2 *g, Node *s);
 static int pureL(G2 *g, NodeList *l) { for (int i = 0; i < l->n; i++) if (!pure2(g, l->v[i])) return 0; return 1; }
 static int pure2(G2 *g, Node *s) {
     switch (s->k) {
-    case N_VAR: { if (s->priv) return 0;   /* (0.10.1) private = 실행기 (다시 실행 검사) */
-        int v = s->pub ? -1 : pidx(g, s->info); return v >= 0 && !g->sp[v]; }
-    case N_ASSIGN: return pidx(g, s->info) >= 0 && numExpr(s->expr);
+    case N_VAR: { if (s->priv) return 0;   /* private = 실행기 (다시 실행 검사) */
+        int v = s->pub ? -1 : pidx(g, s->info); return v >= 0 && g->sp[v] != 1; }
+    case N_ASSIGN: return (pidx(g, s->info) >= 0 || gvar(g, s) >= 0) && numExpr(s->expr);
     case N_IF: return pureL(g, &s->then) && (!s->hasEls || (s->elseIf ? pure2(g, s->els.v[0]) : pureL(g, &s->els)));
     case N_LOOP: case N_RUN: return pureL(g, &s->body);
     }
@@ -380,7 +436,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind);
 static void nullSp(G2 *g, NodeList *l) {
     for (int i = 0; i < l->n; i++) {
         Node *s = l->v[i]; int v = s->k == N_VAR && !s->pub ? pidx(g, s->info) : -1;
-        if (v >= 0 && g->sp[v]) bput(g->b, " s%d = 0;", v);
+        if (v >= 0 && g->sp[v] == 1) bput(g->b, " s%d = 0;", v);
         nullSp(g, &s->body); nullSp(g, &s->then); nullSp(g, &s->els);
     }
 }
@@ -391,10 +447,18 @@ static void list2(G2 *g, NodeList *l, const char *E, const char *H, int ind, int
         bput(g->b, "%*s{ void *e%d = jbc_take(%s);\n", ind * 4, "", k, E);
         E = E2; H = H2;
     }
+    int Q = -1, li = 0;
+    if (g->gto) { Q = g->lab++; li = nlref(g, l); }   /* goTo 가 있는 몸통: 이 목록의 문장마다 이름표 · 신호가 S_GOTO 면 이 목록에서 그 줄을 찾음 (seq 와 같음) */
     for (int i = 0; i < l->n; i++) {
-        bput(g->b, "%*sif ((r = jbc_gate(%s)) != 0) goto %s;   /* %d */\n", ind * 4, "", E, H, l->v[i]->line);
-        st2(g, l->v[i], E, H, ind);
-        bput(g->b, "%*sif ((r = jbc_sig(r)) != 0) goto %s;\n", ind * 4, "", H);
+        char Hq[24]; const char *Hs = H; if (Q >= 0) { snprintf(Hq, sizeof Hq, "Q%d", Q); Hs = Hq; bput(g->b, "%*sQ%d_%d: ;\n", ind * 4, "", Q, i); }
+        bput(g->b, "%*sif ((r = jbc_gate2(%s, &bd)) != 0) goto %s;   /* %d */\n", ind * 4, "", E, Hs, l->v[i]->line);
+        st2(g, l->v[i], E, Hs, ind);
+        bput(g->b, "%*sif ((r = jbc_sig(r)) != 0) goto %s;\n", ind * 4, "", Hs);
+    }
+    if (Q >= 0) {
+        bput(g->b, "%*sgoto Q%d_end;\n%*sQ%d: if (r == %d) switch (jbc_goto(%d)) {", ind * 4, "", Q, ind * 4, "", Q, S_GOTO, li);
+        for (int i = 0; i < l->n; i++) bput(g->b, " case %d: goto Q%d_%d;", i, Q, i);
+        bput(g->b, " }\n%*sgoto %s;\n%*sQ%d_end: ;\n", ind * 4, "", H, ind * 4, "", Q);
     }
     if (env) {
         Buf z = {0}; Buf *ob = g->b; g->b = &z; bput(&z, " "); nullSp(g, l); g->b = ob;   /* 이 환경을 돌려주면 그 안의 칸은 없어짐 */
@@ -407,8 +471,8 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
     switch (s->k) {
     case N_VAR: {
         int v = s->pub ? -1 : pidx(g, s->info); if (v < 0) break;
-        if (g->sp[v]) {   /* 실행기가 칸을 만들고 (값 계산 포함) → C 로 읽음 */
-            int i = ndref(g, s); deleg(g, s);
+        if (g->sp[v] == 1) {   /* 실행기가 칸을 만들고 (값 계산 포함) → C 로 읽음 */
+            int i = ndref(g, s); deleg(g, s); SPE = E;
             bput(g->b, "%*s", I, ""); spill(g, s, 0, s->info);
             bput(g->b, "r = jbc_exec(%d, %s); s%d = jbc_slot(%d, %s); v%d = jbc_ld(s%d); ", i, E, v, i, E, v, v); spill(g, s, 1, s->info); bput(g->b, "\n");
             return;
@@ -418,8 +482,13 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         bput(g->b, "; r = 0;\n"); return;
     }
     case N_ASSIGN: {
-        int v = pidx(g, s->info); if (v < 0 || !numExpr(s->expr)) break;
-        bput(g->b, "%*sv%d = ", I, "", v); co2(g, s->info->ty, s->expr, E); bput(g->b, "; r = 0;\n"); return;
+        if (!numExpr(s->expr)) break;
+        int v = pidx(g, s->info);
+        if (v >= 0) { bput(g->b, "%*sv%d = ", I, "", v); co2(g, s->info->ty, s->expr, E); bput(g->b, "; r = 0;\n"); return; }
+        int k = gvar(g, s); if (k < 0) break;   /* 오른쪽을 먼저 계산 (실행기와 같은 차례) 한 뒤 칸에 씀 */
+        int t = g->lab++;
+        bput(g->b, "%*s{ double _w%d = ", I, "", t); co2(g, s->info->ty, s->expr, E);
+        bput(g->b, "; *(g%d ? g%d : (g%d = jbc_gp(%d, %s))) = _w%d; } r = 0;\n", k, k, k, ndref(g, s), E, t); return;
     }
     case N_IF: {   /* runIf 와 같음 */
         int L = g->lab++, i = ndref(g, s); char Hh[24]; snprintf(Hh, sizeof Hh, "L%d_h", L);
@@ -457,7 +526,30 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         bput(g->b, "%*sr = 0;\n", I, "");
         return;
     }
-    deleg(g, s);
+    if (s->k == N_ASSIGN && !numExpr(s->expr) && numT(s->info ? s->info->ty : 0) && sp3(g, s->expr) && (pidx(g, s->info) >= 0 || gvar(g, s) >= 0)) {   /* 숫자 변수 = 리스트 항목 식 */
+        int o = g->lab++, v = pidx(g, s->info), k = v < 0 ? gvar(g, s) : -1, sv = DLF;
+        bput(g->b, "%*s{ int _o%d = 1; double _w%d = ", I, "", o, o); xs(g, s->expr, E, o); bput(g->b, ";\n%*s  if (_o%d) { ", I, "", o);
+        if (v >= 0) { bput(g->b, "v%d = ", v); } else bput(g->b, "*(g%d ? g%d : (g%d = jbc_gp(%d, %s))) = ", k, k, k, ndref(g, s), E);
+        bput(g->b, s->info->ty == TY_INT ? "jbc_i32(_w%d)" : s->info->ty == TY_BIT ? "(_w%d != 0)" : "_w%d", o);
+        DLF = 1; deleg(g, s); SPE = E;
+        bput(g->b, "; r = 0; } else { "); spill(g, s, 0, NULL); bput(g->b, "r = jbc_exec(%d, %s); ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "} }\n"); DLF = sv;
+        return;
+    }
+    if (s->k == N_EASSIGN && s->isList && !s->strKey && s->a && s->a->k == N_ID && s->a->info && sp3(g, s->b) && sp3(g, s->expr)) {   /* 리스트[번호] = 숫자 식 */
+        int o = g->lab++, sv = DLF;
+        bput(g->b, "%*s{ int _o%d = 1; double _i%d = ", I, "", o, o); xs(g, s->b, E, o); bput(g->b, ", _w%d = ", o); xs(g, s->expr, E, o);
+        DLF = 1; deleg(g, s); SPE = E;
+        bput(g->b, ";\n%*s  if (_o%d && jbc_lset(%d, %s, _i%d, _w%d)) r = 0; else { ", I, "", o, ndref(g, s), E, o, o); spill(g, s, 0, NULL); bput(g->b, "r = jbc_exec(%d, %s); ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "} }\n"); DLF = sv;
+        return;
+    }
+    if (s->k == N_EASSIGN && !s->isList && s->c && s->a && s->a->k == N_ID && s->a->info && sp3(g, s->b) && sp3(g, s->c) && sp3(g, s->expr)) {   /* 행렬[행, 열] = 숫자 식 */
+        int o = g->lab++, sv = DLF;
+        bput(g->b, "%*s{ int _o%d = 1; double _i%d = ", I, "", o, o); xs(g, s->b, E, o); bput(g->b, ", _j%d = ", o); xs(g, s->c, E, o); bput(g->b, ", _w%d = ", o); xs(g, s->expr, E, o);
+        DLF = 1; deleg(g, s); SPE = E;
+        bput(g->b, ";\n%*s  if (_o%d && jbc_mset(%d, %s, _i%d, _j%d, _w%d)) r = 0; else { ", I, "", o, ndref(g, s), E, o, o, o); spill(g, s, 0, NULL); bput(g->b, "r = jbc_exec(%d, %s); ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "} }\n"); DLF = sv;
+        return;
+    }
+    deleg(g, s); SPE = E;
     bput(g->b, "%*s", I, ""); spill(g, s, 0, NULL);
     bput(g->b, "r = jbc_exec(%d, %s); ", ndref(g, s), E); spill(g, s, 1, NULL); bput(g->b, "\n");
 }
@@ -487,51 +579,53 @@ static int goto1(Node *s) {
 static int hasGoto(NodeList *l) { for (int i = 0; i < l->n; i++) if (goto1(l->v[i])) return 1; return 0; }
 /* 올릴 수 있는 변수 후보: 이 몸통에서 선언한 숫자 var (+ 함수의 숫자 매개변수) */
 static int candOk(Info *in, Module *m) {
-    if (!in || in->hasDims || !numT(in->ty)) return 0;
+    if (!in || in->hasDims || !numT(in->ty) || in->cap || in->capd) return 0;   /* 익명 함수가 붙잡은 변수는 칸에 (클로저가 그 칸을 읽고 씀) */
     if (in->kind == VK_LOCAL) return 1;
     return in->kind == VK_RVAR && !m->isLib && !m->bound;   /* run{ } 바로 안의 var — 귀속 파일이면 다른 오브젝트가 obj.id.이름 으로 읽음 */
 }
 static void cands(G2 *g, NodeList *l, Module *m) {
     for (int i = 0; i < l->n; i++) {
         Node *s = l->v[i];
-        if (s->k == N_VAR && !s->pub && !s->hasDims && candOk(s->info, m) && pidx(g, s->info) < 0) { g->pv = jb_realloc(g->pv, sizeof(Info *) * (g->npv + 1)); g->pv[g->npv++] = s->info; }
+        if (s->k == N_VAR && !s->pub && !s->hasDims && candOk(s->info, m) && pidx(g, s->info) < 0) { g->pv = jb_realloc(g->pv, sizeof(Info *) * (g->npv + 1)); g->pn = jb_realloc(g->pn, sizeof(Node *) * (g->npv + 1)); g->pn[g->npv] = s; g->pv[g->npv++] = s->info; }
         cands(g, &s->body, m); cands(g, &s->then, m); cands(g, &s->els, m);
     }
 }
 static void body2(G2 *g, Bd *bd, int k) {
     Node *d = bd->def; int di = d ? ndref(g, d) : 0;
-    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
+    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, bd = -1;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
     if (g->npv) {
         bput(g->b, "    double "); for (int i = 0; i < g->npv; i++) bput(g->b, "%sv%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
         bput(g->b, "    void "); for (int i = 0; i < g->npv; i++) bput(g->b, "%s*s%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
         for (int i = 0; i < g->npv; i++) bput(g->b, "    (void)s%d;\n", i);
     }
+    for (int i = 0; i < g->ngi; i++) bput(g->b, "    double *g%d = 0; (void)g%d;\n", i, i);
+    for (int i = 0; i < g->npv; i++) if (g->sp && g->sp[i] == 2) bput(g->b, "    void *z%d = 0; (void)z%d;\n", i, i);
     if (d) for (int p = 0; p < d->nparams; p++) { int v = pidx(g, d->params[p].info); if (v >= 0) bput(g->b, "    s%d = jbc_pslot(e0, %d, %d); v%d = jbc_ld(s%d);\n", v, di, p, v, v); }
     list2(g, bd->l, "e0", "Hret", 1, 1);
     bput(g->b, "    return 0;\n  Hret: return r;\n}\n");
 }
 /* 몸통 하나 → C (올릴 변수를 정한 뒤) */
 static void genBody(Buf *out, int k) {
-    Bd *bd = &BD[k]; G2 g = {0};
+    Bd *bd = &BD[k]; G2 g = {0}; g.m = bd->m; g.gto = hasGoto(bd->l);
     cands(&g, bd->l, bd->m);
-    if (bd->def) for (int p = 0; p < bd->def->nparams; p++) { Info *in = bd->def->params[p].info; if (candOk(in, bd->m) && pidx(&g, in) < 0) { g.pv = jb_realloc(g.pv, sizeof(Info *) * (g.npv + 1)); g.pv[g.npv++] = in; } }
+    if (bd->def) for (int p = 0; p < bd->def->nparams; p++) { Info *in = bd->def->params[p].info; if (candOk(in, bd->m) && pidx(&g, in) < 0) { g.pv = jb_realloc(g.pv, sizeof(Info *) * (g.npv + 1)); g.pn = jb_realloc(g.pn, sizeof(Node *) * (g.npv + 1)); g.pn[g.npv] = NULL; g.pv[g.npv++] = in; } }
     g.sp = jb_calloc(g.npv + 1);
-    for (int changed = 1; changed && g.npv; ) {   /* 넘기는 마디가 건드리는 변수 = sp — 더 바뀌지 않을 때까지 (sp 가 되면 그 var 도 넘기므로) */
+    for (int changed = 1, first = 1; (changed && g.npv) || first; first = 0) {   /* 한 번은 꼭 (gi 를 모음) */   /* 넘기는 마디가 건드리는 변수 = sp — 더 바뀌지 않을 때까지 (sp 가 되면 그 var 도 넘기므로) */
         changed = 0; Buf t = {0}; g.b = &t; g.dry = 1; g.ndl = 0; g.lab = 0;
         body2(&g, bd, k); free(t.b);
-        for (int i = 0; i < g.npv; i++) if (!g.sp[i]) {
-            int hit = 0; for (int q = 0; q < g.ndl && !hit; q++) hit = refs(g.dl[q], g.pv[i]);
-            if (hit) { g.sp[i] = 1; changed = 1; }
+        for (int i = 0; i < g.npv; i++) if (g.sp[i] != 1) {
+            int hit = 0, hitF = 0; for (int q = 0; q < g.ndl && !hit; q++) if (refs(g.dl[q], g.pv[i])) { if (g.dlf[q] && g.pn[i]) hitF = 1; else hit = 1; }
+            if (hit) { g.sp[i] = 1; changed = 1; } else g.sp[i] = hitF ? 2 : 0;
         }
     }
     g.b = out; g.dry = 0; g.lab = 0;
     body2(&g, bd, k);
-    free(g.pv); free(g.dl); free(g.sp);
+    free(g.pv); free(g.dl); free(g.sp); free(g.gi); free(g.dlf); free(g.pn);
 }
 static void collectBodies(void) {
     BD = NULL; NBD = 0;
     #define ADDB(L_, M_, D_) do { NodeList *l_ = (L_); int dup_ = 0; for (int z = 0; z < NBD; z++) if (BD[z].l == l_) dup_ = 1; \
-        if (!dup_ && l_->n && !hasGoto(l_)) { BD = jb_realloc(BD, sizeof(Bd) * (NBD + 1)); BD[NBD].l = l_; BD[NBD].m = (M_); BD[NBD].def = (D_); BD[NBD].ok = 1; NBD++; } } while (0)
+        if (!dup_ && l_->n && (!hasGoto(l_) || !getenv("JDH_NOCGOTO"))) { BD = jb_realloc(BD, sizeof(Bd) * (NBD + 1)); BD[NBD].l = l_; BD[NBD].m = (M_); BD[NBD].def = (D_); BD[NBD].ok = 1; NBD++; } } while (0)
     for (int k = 0; k < NFN; k++) if (!FN[k].ok) ADDB(&FN[k].def->body, FN[k].m, FN[k].def);
     Module **ms[2] = {P.libs, P.tasks}; int ns[2] = {P.nlibs, P.ntasks};
     for (int gi = 0; gi < 2; gi++) for (int i = 0; i < ns[gi]; i++) {
@@ -549,7 +643,9 @@ static const char *HEAD =
     "extern __thread int *JBC_DN;\n"
     "void jbc_slice(void); void jbc_fail(const char *file, int line, const char *msg);\n"
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
-    "int jbc_gate(void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
+    "double jbc_mget(int i, void *env, double r, double c, int *ok); int jbc_mset(int i, void *env, double r, double c, double x);\n"
+    "double jbc_lget(int i, void *env, double ix, int *ok); int jbc_lset(int i, void *env, double ix, double x); double jbc_chkn(int i, double x, int *ok); void *jbc_lzs(void *env, int i, double x);\n"
+    "int jbc_gate(void *env); int jbc_gate2(void *env, int *bd); int jbc_goto(int li); double *jbc_gp(int i, void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
     "void *jbc_take(void *env); void jbc_give(void *env); double jbc_perf(void); void *jbc_pslot(void *env, int i, int p); void *jbc_slot(int i, void *env);\n"
     "double jbc_ld(void *s); void jbc_st(void *s, double x);\n"
     "static inline double jbc_i32(double x) {\n"
@@ -596,7 +692,7 @@ static char *genAll(int *count) {
     for (int k = 0; k < NFN; k++) if (FN[k].ok) { bput(&b, "    { "); bstr(&b, FN[k].m->name); bput(&b, ", "); bstr(&b, FN[k].def->name); bput(&b, ", jbc_w%d },\n", k); }
     bput(&b, "};\n");
     /* 2단계: run{ } · 함수 몸통 */
-    free(ND); ND = NULL; NND = 0;
+    free(ND); ND = NULL; NND = 0; free(NLS); NLS = NULL; NNL = 0;
     collectBodies();
     for (int k = 0; k < NBD; k++) genBody(&b, k);
     bput(&b, "const int JBC_NB = %d;\nint jbc_body(int k, void *e) {\n    switch (k) {\n", NBD);
@@ -626,7 +722,9 @@ void cgen_link(void) {
     if (JBC_N <= 0 && JBC_NB <= 0) return;
     const char *ip = getenv("JDH_INTERP"); if (ip && *ip && *ip != '0') return;
     char *t = genAll(NULL); char h[17]; hashOf(t, h); free(t);
-    if (strcmp(h, JBC_HASH)) return;   /* 코드가 바뀜 → 전부 실행기 */
+    int st = getenv("JDH_CGEN_STAT") != NULL;
+    if (strcmp(h, JBC_HASH)) { if (st) fprintf(stderr, "[cgen] 해시 다름 → 실행기\n"); return; }   /* 코드가 바뀜 → 전부 실행기 */
+    if (st) fprintf(stderr, "[cgen] 이어 붙임: 값 함수 %d · 몸통 %d\n", JBC_N, RT_OPT.debug ? 0 : NBD);
     for (int i = 0; i < JBC_N; i++)
         for (int k = 0; k < NFN; k++)
             if (FN[k].ok && !strcmp(FN[k].m->name, JBC_TAB[i].mod) && !strcmp(FN[k].def->name, JBC_TAB[i].fn)) FN[k].def->cfn = (void *)JBC_TAB[i].f;

@@ -1,4 +1,4 @@
-# (0.9.6b) Emulator 편집 채널 시험 — 실행기를 제어 파일 (JDH_RUN_CTRL) 과 띄워 pick · list · set · cam · outline 을 보냄 (CI 리눅스 · 로컬 같은 것)
+# Emulator 편집 채널 시험 — 실행기를 제어 파일 (JDH_RUN_CTRL) 과 띄워 pick · list · set · cam · outline 을 보냄 (CI 리눅스 · 로컬 같은 것)
 #   python3 tests/emu_edit.py <jawbreaker 실행기> <프로젝트 폴더 (tests/fixtures/grp-main.jb)>
 #   --shot-at 8000 (게임 시각 · 일시 정지 동안은 멈춤) 에 화면을 찍고 끝남 · 제어 파일 배치 = runtime/src/emu.c 의 EmuCtl (x86_64 · aarch64 같음)
 import mmap, os, struct, subprocess, sys, tempfile, time
@@ -64,7 +64,7 @@ want('오른쪽 끌기 · 휠 = 자유 시점', c0 != c1 and st()[5] == '1', c1)
 md = cmd('model bell').split('\n')
 want('model 묶음 → ModelList 줄 (묶음 · 부분 · 면)', md[0] == 'ok' and md[1].startswith('node\tbell\tgroup\t\t') and any(l.startswith('node\tl1\tsphere\tbell\t') for l in md) and any(l.startswith('node\tbar\tcube\tbell\t') for l in md) and any(l.startswith('face\tbar\t') for l in md), ' / '.join(md[:3]))
 want('model 2D · 없는 id = 오류', cmd('model nope').startswith('err '), '')
-# (0.9.7a) 편집 모드가 아닐 때: 우클릭 = 오버레이 (고른 것 옆 도구 단추) · 가운데 클릭 = 다중 선택 · 발광 · 피벗 = 켜고 끔
+# 편집 모드가 아닐 때: 우클릭 = 오버레이 (고른 것 옆 도구 단추) · 가운데 클릭 = 다중 선택 · 발광 · 피벗 = 켜고 끔
 cmd('cam on 0 30 0.01 0 0 0 60'); cmd('tool move'); cmd('sel bell'); (o, ax, ay, az), L = giz(); bx, by = int(o[0]), int(o[1])   # 묶음 bell 이 보이는 자리
 cmd('edit off'); cmd('sel'); time.sleep(0.3)
 cmd('mouse rdown %d %d' % (bx, by)); cmd('mouse rup %d %d' % (bx, by)); time.sleep(0.3); s = st()

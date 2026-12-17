@@ -1,6 +1,6 @@
 /* gfx/g06_jook.c — jook 묶음 (groupize) · 회전 물리
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* ---- (0.9.6b) 묶음 (jook.groupizeObj(…) as ("id")) — 복합 강체 ----
+/* ---- 묶음 (jook.groupizeObj(…) as ("id")) — 복합 강체 ----
  *   묶음 = 모델 없는 3D 오브젝트 (body 3) · 자리 = 무게 중심 · rot = 묶음의 돌림 · bvel · bw = 묶음 전체의 속도 · 각속도
  *   부분 (상자 · 공 · 하위 묶음) 은 묶음 틀 안의 자리 l · 돌림 Q 를 지키며 따라감 (grpSync) · 충돌은 부분 모양 그대로 · 같은 묶음의 부분끼리는 부딪히지 않음
  *   질량 = 부분 질량의 합 · 무게 중심 = 질량 가중 평균 · 관성 = 부분 관성 + 평행축 정리 · 하나라도 고정 (setAnchor · 모델 없음) 이면 묶음 전체가 고정 */
@@ -199,13 +199,13 @@ static int bodyPrep(BCt *C, Obj *a, Obj *b, double h) {
     double dep, pts[16][3], pd[16]; int np = bodyContacts(a, b, C->n, &dep, pts, pd); if (!np) return 0;
     return bodyPrepPts(C, a, b, h, dep, pts, pd, np);
 }
-/* (0.10.1) Terra: 몸 (상자 = 꼭짓점 8 + 면 가운데 6 · 공 = 가운데 아래) 이 지형 아래로 들어간 점들 — n = 몸에서 지형 쪽 (지형 법선의 반대) */
+/* Terra: 몸 (상자 = 꼭짓점 8 + 면 가운데 6 · 공 = 가운데 아래) 이 지형 아래로 들어간 점들 — n = 몸에서 지형 쪽 (지형 법선의 반대) */
 static int terPrep(BCt *C, Obj *a, Terra *T, double h) {
     M3 *A = a->m3; double c[3], R[9], pts[16][3], pd[16], N[3] = {0, 0, 0}, dep = 0; int np = 0; bodyC(a, c); bodyR(a, R);
     if (A->body == 2) {
         double y, n[3]; if (!ter_at(T, c[0], c[2], &y, n)) return 0;
         double dist = (c[1] - y) * n[1]; if (dist >= A->brad) return 0;
-        if (nCAVES && cave_skip_ter(T, c)) return 0;   /* (0.10.1) 동굴 안 · 입구 = 동굴 메쉬 몸이 맡음 */
+        if (nCAVES && cave_skip_ter(T, c)) return 0;   /* 동굴 안 · 입구 = 동굴 메쉬 몸이 맡음 */
         for (int q = 0; q < 3; q++) { pts[0][q] = c[q] - n[q] * dist; N[q] = n[q]; } pd[0] = dep = A->brad - dist; np = 1;
     } else if (A->body == 1) {
         double hs[3] = {A->bsize[0] / 2, A->bsize[1] / 2, A->bsize[2] / 2};
@@ -224,7 +224,7 @@ static int terPrep(BCt *C, Obj *a, Terra *T, double h) {
     for (int q = 0; q < 3; q++) C->n[q] = -N[q];
     return bodyPrepPts(C, a, T->o, h, dep, pts, pd, np);
 }
-/* (0.10.1) 폴리곤 몸 (body 4 · 움직이지 않음) 과 움직이는 상자 · 공 */
+/* 폴리곤 몸 (body 4 · 움직이지 않음) 과 움직이는 상자 · 공 */
 static void polyUpd(Obj *p) { M3 *m = p->m3; double pos[3] = {p->pos[0], p->pos[1], m->z}, sc[3] = {p->scale[0], p->scale[1], m->sz}; jp_update(m->poly, pos, m->rot, sc); }
 static int polyHit(Obj *a, Obj *p, double *n, double *dep, double (*pts)[3], double *pd) {
     M3 *A = a->m3; if (!p->m3->poly || (A->body != 1 && A->body != 2)) return 0;
@@ -300,7 +300,7 @@ static void bodySpin(Obj *o, double h) {
     o->pos[0] = g0[0] - wv[0]; o->pos[1] = g0[1] - wv[1]; m->z = g0[2] - wv[2];
     double damp = 1 - 0.05 * h; for (int q = 0; q < 3; q++) m->bw[q] *= damp;   /* 아주 작은 감쇠 (끝없이 흔들리지 않게) */
 }
-/* ---- (0.9.6b) 묶음 계산 ---- */
+/* ---- 묶음 계산 ---- */
 static void m9mul(const double *A, const double *B, double *O) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) O[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; }
 static void m9tmul(const double *A, const double *B, double *O) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) O[i * 3 + j] = A[i] * B[j] + A[3 + i] * B[3 + j] + A[6 + i] * B[6 + j]; }   /* Aᵀ · B */
 static int m9inv(const double *A, double *O) {
@@ -435,7 +435,7 @@ static Obj *grpMake(Node *c, const char *gid, Obj **ch, int n) {
     if (!boxOn) { boxOn = 1; boxLast = perf_now(); }
     grpVelOut(ch, n); redraw(); return g;
 }
-/* (0.10.1) 폴리곤 몸 붙이기 — type 0 = 뗌 · 1 = 상자/공 하나 · 2 = 여러 개 · 3 = 볼록 껍질 · 4 = 삼각형 그대로 (Terra 콜라이더 종류와 같은 번호) */
+/* 폴리곤 몸 붙이기 — type 0 = 뗌 · 1 = 상자/공 하나 · 2 = 여러 개 · 3 = 볼록 껍질 · 4 = 삼각형 그대로 (Terra 콜라이더 종류와 같은 번호) */
 void gfx_poly_set(Obj *o, int type) {
     M3 *m = o->m3; if (!m) return;
     if (m->body == 4) { jp_free(m->poly); m->poly = NULL; m->body = 0; m->banch = 0; }
@@ -452,7 +452,7 @@ static int bodyOverlapAABB(Obj *a, Obj *b) {   /* 트리거 판정 (둘레 상�
     return 1;
 }
 
-/* ---- (0.10.2) 입자 · 콜라이더 (setParticle 의 interferedWithCollider) ----
+/* ---- 입자 · 콜라이더 (setParticle 의 interferedWithCollider) ----
  * 3D: jook 몸 (상자 1 · 공 2 · 폴리곤 4 = 감싸는 상자) + Terra 지형 · 2D: colliders 사각형 (돌린 각도 포함)
  * 이번 프레임에 지나간 선분 (p − v·dt → p) 으로 검사 — 빠른 불티가 얇은 바닥을 뚫지 않게
  * 닿으면 그 면 바로 밖으로 놓고, 면 방향 속도는 0.35 로 튕기고 옆 속도는 0.6 (마찰) · 입자 전체를 감싸는 상자와 닿는 물체만 봄 */

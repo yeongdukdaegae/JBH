@@ -55,6 +55,9 @@ jobs:
         run: python tools/genlang.py --check
       - name: 자동완성 목록 (ac-*.txt — Use 다음 라이브러리 · 검사기의 명령어 · 다섯 언어가 같은지)
         run: python tools/accheck.py
+      - name: 맥 대상용 SDL2 (SDL 공식 맥 판 · --target mac 의 .app 에 넣음)
+        shell: bash
+        run: sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못함"
       - name: 빌드
         shell: cmd
         run: build-win.bat
@@ -187,7 +190,7 @@ jobs:
           $p = Start-Process .\GameIcon.exe -RedirectStandardOutput gi-out.txt -RedirectStandardError gi-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
           if (-not (Select-String -Path gi-out.txt -SimpleMatch 'count=2' -Quiet)) { Write-Host '✖ 줄인 실행 파일이 제대로 실행되지 않았습니다'; Get-Content gi-err.txt; $bad++ }
-          # 라이브러리의 보이는 글 (0.9.5 · lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
+          # 라이브러리의 보이는 글 (lang/<언어>.json · jdh_t): JDH_LANG=ko → ko.json · ja 에 없는 키는 en → ko → 키
           $env:JDH_LANG = 'ko'
           $p = Start-Process .\Game.exe -RedirectStandardOutput ko-out.txt -RedirectStandardError ko-err.txt -PassThru
           if (-not $p.WaitForExit(60000)) { $p.Kill(); Write-Error '1분 안에 끝나지 않았습니다'; exit 1 }
@@ -330,7 +333,7 @@ jobs:
           # 지난 릴리스 (이 버전보다 낮고 파일 목록이 붙은 가장 새 것) 의 목록 · 변경 목록 → 파일마다 "마지막으로 바뀐 버전" 을 이어받음
           New-Item -ItemType Directory -Force prev | Out-Null
           $tags = gh release list --limit 40 --json tagName --jq '.[].tagName' 2>$null
-          # 버전 비교 열쇠 (0.8.7 · 0.8.7a 꼴 — 끝 글자 = 같은 번호의 고친 판 · 없음 < a < b)
+          # 버전 비교 열쇠 (0.8.7a 꼴 — 끝 글자 = 같은 번호의 고친 판 · 없음 < a < b)
           function VKey($v) { if ($v -match '^(\d+)\.(\d+)\.(\d+)(?:\.(\d+))?([a-z]?)$') { '{0:D5}{1:D5}{2:D5}{3:D5}{4}' -f [int]$matches[1], [int]$matches[2], [int]$matches[3], [int]("0" + $matches[4]), $matches[5] } else { '' } }
           $me = VKey $ver
           $cands = @($tags | Where-Object { $_ -like 'v*' } | ForEach-Object { [pscustomobject]@{ t = $_; k = (VKey $_.Substring(1)) } } | Where-Object { $_.k -and $_.k -lt $me } | Sort-Object k -Descending)
@@ -341,7 +344,7 @@ jobs:
           $global:LASTEXITCODE = 0
           if (Test-Path prev\jdh-manifest.txt) { dist\bin\jdh.exe pack-update dist upd $ver --prev prev } else { Write-Host '지난 릴리스 목록 없음 — 모든 파일을 이번 버전에서 바뀐 것으로 적음'; dist\bin\jdh.exe pack-update dist upd $ver }
           if ($LASTEXITCODE) { exit 1 }
-          # 시험: 지금 것을 "설치본" 으로 복사해 몇 파일을 망가뜨리고, 가짜 새 버전 (99.0.0) 으로 업데이트 — HTTP (Range) 로 받음
+          # 시험: 지금 것을 "설치본" 으로 복사해 몇 파일을 망가뜨리고, 가짜 새 버전 으로 업데이트 — HTTP (Range) 로 받음
           #   99.0.0 은 지금 것을 지난 릴리스로 삼아 만듦 (--prev upd) · 파일 하나 (ac-en.txt) 는 크기를 그대로 두고 내용만 바꿈 → 변경 목록으로만 알 수 있음
           $acf = "$PWD\dist\editor\native\ac-en.txt"; $acb = [IO.File]::ReadAllBytes($acf); $acn = [byte[]]$acb.Clone(); $acn[0] = $acn[0] -bxor 1
           [IO.File]::WriteAllBytes($acf, $acn)
@@ -465,6 +468,18 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devp.txt
           grep -q '^\[mem\] 시험 끝' devp.txt && grep -qx '\[plug\] loaded=2' devp.txt; test ! -s ~/.config/jdh/plugins-crash.txt
           kill $XP
+      - name: 리눅스 Dev. — Wayland 바로 (weston 헤드리스 · 창 · 버퍼 보내기 · 프로토콜 오류 없음)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
+          sudo apt-get install -y -qq --no-install-recommends weston libwayland-client0 libwayland-cursor0 libxkbcommon0 >/dev/null
+          export XDG_RUNTIME_DIR=$(mktemp -d); chmod 700 $XDG_RUNTIME_DIR
+          weston --backend=headless --socket=wl-ci --width=1280 --height=800 >weston.log 2>&1 & WP=$!; sleep 3
+          export WAYLAND_DISPLAY=wl-ci; unset DISPLAY
+          jbdev --selftest DevT/main.jb 2>&1 | tee devw.txt
+          grep -q '(Wayland' devw.txt && grep -q '^\[mem\] 시험 끝' devw.txt
+          (WAYLAND_DEBUG=1 timeout 4 jbdev DevT/main.jb > wl.txt 2>&1 || true)
+          grep -q 'wl_surface@.*attach' wl.txt && ! grep -q 'error(' wl.txt
+          kill $WP
       - name: (0.10.2) Git 플러그인 — 설치본 묶음으로 처음 열 때 켜짐 · 트리 표시 · 스테이지 · Ctrl+Enter 커밋 · 이름 · 이메일 안내
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" LC_ALL=C.UTF-8
@@ -504,6 +519,19 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Cg3Game && cp tests/fixtures/cgen3-main.jb Cg3Game/main.jb
+          jdh build exe Cg3Game -o cg3 2>&1 | tee cg3-build.txt
+          grep -q '함수 몸통 [1-9][0-9]* 개를 C 로' cg3-build.txt || { echo '✖ 3단계: 몸통이 컴파일되지 않음'; exit 1; }
+          JDH_CGEN_STAT=1 ./cg3 --no-box < /dev/null > cg3-c.txt 2>&1 || true
+          grep -q '\[cgen\] 이어 붙임' cg3-c.txt || { echo '✖ 3단계: 컴파일된 코드가 붙지 않음'; cat cg3-c.txt; exit 1; }
+          sed -i '/^\[cgen\]/d' cg3-c.txt; JDH_INTERP=1 ./cg3 --no-box < /dev/null > cg3-i.txt 2>&1 || true
+          cat cg3-c.txt; diff cg3-i.txt cg3-c.txt || { echo '✖ 3단계: 컴파일한 것과 실행기의 결과가 다름'; exit 1; }
+          for e in 'goto n=4' 'after m=3' 'M=[6, "y5", 8] c=5' 'mm=188250 188125 374875'; do grep -qxF "$e" cg3-c.txt || { echo "✖ 3단계: $e"; exit 1; }; done
+          rm -rf Cg3Game/build; jdh build exe Cg3Game -o cg3-arm --target linux-arm64 2>&1 | tee cg3-arm.txt
+          grep -q '다른 OS 대상' cg3-arm.txt && grep -q '컴파일된 값 함수를 같이 넣습니다' cg3-arm.txt || { echo '✖ 3단계: 다른 OS 대상에서 컴파일되지 않음'; exit 1; }
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -712,3 +740,59 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh version && jdh new project Hi && (cd Hi && timeout 300 jdh run | tee ../hi.txt) && grep -q 'Hello, Hi' hi.txt
           (cd Hi && timeout 60 jawbreaker . | grep -q 'Hello, Hi')
+  mac:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || contains(github.event.head_commit.message, '[full-ci]')
+    runs-on: macos-latest   # Apple 칩 (arm64) — x64 쪽은 Rosetta 로 같이 돌려 봄
+    permissions:
+      contents: write   # 태그일 때 릴리스에 붙임
+    steps:
+      - uses: actions/checkout@v4
+      - name: 도구 (zig · 7z 없이 hdiutil 로 SDL2)
+        run: python3 -m pip install -q --break-system-packages ziglang==0.17.1 -t zig-mac --no-deps
+      - name: 묶기 (tools/mac/build.sh — universal)
+        run: ZIG="$PWD/zig-mac/ziglang/zig" sh tools/mac/build.sh
+      - name: 설치 · 새 프로젝트 · 실행 · .app 내보내기 · 열어 보기
+        run: |
+          set -e; mkdir -p t && tar -C t -xzf out/mac/JDH-mac.tar.gz && sh t/jdh-*/install.sh
+          export PATH="$HOME/.local/bin:$PATH" JDH_ZIG="$PWD/zig-mac/ziglang/zig" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh version; file "$(readlink -f "$(command -v jdh)")"
+          codesign -v "$HOME/Library/Application Support/jdh/bin/jdh" && echo "jdh 서명 ok"
+          jdh new project Hi && (cd Hi && jdh run | tee ../hi.txt)
+          grep -q 'Hello, Hi' hi.txt
+          (cd Hi && jawbreaker . | grep -q 'Hello, Hi')
+          arch -x86_64 jawbreaker Hi | grep -q 'Hello, Hi' && echo "x64 (Rosetta) ok"
+          jdh build exe Hi --target mac -o Hi.zip && unzip -q Hi.zip
+          file Hi.app/Contents/MacOS/Hi | grep -q 'universal'
+          codesign -v Hi.app/Contents/MacOS/Hi && codesign -v Hi.app/Contents/Frameworks/SDL2.framework/Versions/A/SDL2
+          Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          arch -x86_64 Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          # 맥 Dev. 앱: 묶음에 있는지 · 서명 · 띄워서 5초 동안 살아 있는지
+          D="$HOME/Library/Application Support/jdh/JawBreaker Dev.app"
+          test -f "$D/Contents/Resources/jbdev.html" && codesign -v "$D" && file "$D/Contents/MacOS/JawBreaker Dev" | grep -q universal
+          "$D/Contents/MacOS/JawBreaker Dev" & DP=$!; sleep 5; kill -0 $DP && echo "Dev. 앱 ok"; kill $DP || true
+          test -s out/mac/JDH-mac.dmg
+          jdh build exe Hi -o HiWin.exe --target windows 2>&1 | tail -1 || true
+      - name: 창 게임 (DisPlayer) 화면 저장 · 실제 창 (dummy 아님)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" JDH_ZIG="$PWD/zig-mac/ziglang/zig" SDL_AUDIODRIVER=dummy
+          jdh build exe examples/metals --target mac-arm64 -o Metals.app
+          Metals.app/Contents/MacOS/Metals --shot metals-mac.png --shot-at 4000 || true
+          ls -la metals-mac.png || echo "⚠ 화면 저장 없음 (러너에 화면이 없을 수 있음)"
+          SDL_VIDEODRIVER=dummy Metals.app/Contents/MacOS/Metals --shot metals-dummy.png --shot-at 3000
+          test -s metals-dummy.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: JDH-mac
+          path: |
+            out/mac/*.tar.gz
+            out/mac/*.dmg
+            metals-*.png
+          compression-level: 0
+      - name: 릴리스에 붙임 (태그 · Windows 쪽이 릴리스를 만들 때까지 기다림)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 120); do gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break; sleep 30; done
+          gh release upload "$GITHUB_REF_NAME" out/mac/JDH-mac.tar.gz out/mac/JDH-mac.dmg --clobber

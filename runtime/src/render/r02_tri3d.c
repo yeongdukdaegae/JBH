@@ -1,6 +1,6 @@
 /* render/r02_tri3d.c — 3D 삼각형 (Tri3) 모으기 · 정렬 · 잘라내기 · 부드러운 몸 메쉬 · optix 빛 계산 · 그림자 광선
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; float ior; unsigned short ro; unsigned char rl; } Tri3;   /* (0.10.1) fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
+typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; float ior; unsigned short ro; unsigned char rl; } Tri3;   /* fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
 static Hit3 *H3; static int nH3, capH3;
@@ -14,12 +14,12 @@ struct Obj *rd_pick3d(double ux, double uy, struct Obj **model) {   /* 화면 �
         if (neg && pos) continue;
         if (!best || t->lay > best->lay || (t->lay == best->lay && t->depth < best->depth)) best = t;
     }
-    static Hit3 rb_; if (rhoPick(px, py, best, &rb_)) best = &rb_;   /* (0.10.1) 붙박이 모델은 누를 때만 삼각형을 셈 */
+    static Hit3 rb_; if (rhoPick(px, py, best, &rb_)) best = &rb_;   /* 붙박이 모델은 누를 때만 삼각형을 셈 */
     if (model) *model = best ? best->model : NULL;
     return best ? best->face : NULL;
 }
 static Tri3 *T3B; static int nT3B, capT3B; static long R3_BAT, R3_INST, R3_BK[4];   /* R3_BK = 인스턴스 묶음 · 낱 모델 · 풀 · 지형 (JDH_R3_STATS) */
-static signed char T3_DF;   /* (0.10.1) LOD 디더 전환: + q = 이 삼각형은 화소의 q/16 만 (가까운 단계) · − q = 나머지 (먼 단계) · 0 = 다 — GL 에서만 */   /* GL 그리기 묶음 수 (JDH_R3_STATS) */
+static signed char T3_DF;   /* LOD 디더 전환: + q = 이 삼각형은 화소의 q/16 만 (가까운 단계) · − q = 나머지 (먼 단계) · 0 = 다 — GL 에서만 */   /* GL 그리기 묶음 수 (JDH_R3_STATS) */
 static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 : 1024; T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B); } T3B[nT3B].seq = nT3B; T3B[nT3B].df = T3_DF; memset(T3B[nT3B].fg, 0, sizeof T3B[nT3B].fg); return &T3B[nT3B++]; }
 static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
 static int *T3O;   /* 정렬한 차례 (triSort) — 88 바이트 구조체를 두 번 옮기지 않고 번호만 */
@@ -33,7 +33,7 @@ static void triSort(void) {
     for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
         unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
         K[i] = ((unsigned long long)(unsigned)(T3B[i].lay + 0x40000000) << 32) | (unsigned)~u; I[i] = i;
-        if (GLON) {   /* (0.10.1) GL (깊이 버퍼): 차례가 상관없는 불투명 삼각형은 층 안에서 먼저 · 텍스쳐끼리 모음 (그리기 호출 수 = 텍스쳐 수) · 반투명은 그 뒤에 먼 것부터 */
+        if (GLON) {   /* GL (깊이 버퍼): 차례가 상관없는 불투명 삼각형은 층 안에서 먼저 · 텍스쳐끼리 모음 (그리기 호출 수 = 텍스쳐 수) · 반투명은 그 뒤에 먼 것부터 */
             const Tri3 *T = &T3B[i]; unsigned lo32 = 0x80000000u | (~u >> 1);
             if (T->fr && nTX < TXH / 2 && T->v[0].color.a == 255 && T->v[1].color.a == 255 && T->v[2].color.a == 255 && T->lay != 0x30000000) {
                 unsigned long long key = ((unsigned long long)(uintptr_t)T->t << 16) | ((unsigned long long)(unsigned char)T->df << 2) | T->fr; unsigned hh = (unsigned)(((key >> 4) ^ (key >> 20)) * 2654435761u) & (TXH - 1);
@@ -56,34 +56,34 @@ static void triSort(void) {
 }
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
-/* (0.10.2 · 사용자: 「평면 반사 넣어줘」) 평평한 거울 금속: 거울 건너편 카메라로 장면을 한 번 더 그려 (MIRP) 거울 화소에 그대로 붙임
+/* 평평한 거울 금속: 거울 건너편 카메라로 장면을 한 번 더 그려 (MIRP) 거울 화소에 그대로 붙임
  *   MPW = 거울 평면 (세계 · n·X = d · n 은 카메라 쪽) · MPC = 같은 평면 (거울 카메라 공간 · 그 뒤쪽을 자름) · MIRO = 거울 오브젝트 · MRC = 기본 그리기의 거울 그림 */
 static int MBBon; static double MBB[4], MBBe;   /* 거울 그림에서 거울이 차지하는 화면 칸 */
-static int MIRP, MIRON; static unsigned MRTEX; static double MPW[4], MPC[4]; static const void *MIRO; static const void *MIRS[256]; static int nMIRS;   /* (0.10.2) MIRS = 거울과 같은 평면의 금속 (같이 진짜 거울로) */
+static int MIRP, MIRON; static unsigned MRTEX; static double MPW[4], MPC[4]; static const void *MIRO; static const void *MIRS[256]; static int nMIRS;   /* MIRS = 거울과 같은 평면의 금속 (같이 진짜 거울로) */
 static int mirIn(const void *o) { if (o == MIRO) return 1; for (int i = 0; i < nMIRS; i++) if (MIRS[i] == o) return 1; return 0; } static uint32_t *MRC; static int MRW, MRH, MRCcap;
 static inline double dot3(const double *a, const double *b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 static inline void cross3(const double *a, const double *b, double *o) { o[0] = a[1] * b[2] - a[2] * b[1]; o[1] = a[2] * b[0] - a[0] * b[2]; o[2] = a[0] * b[1] - a[1] * b[0]; }
 static inline void norm3(double *a) { double L = sqrt(dot3(a, a)); if (L > 1e-12) { a[0] /= L; a[1] /= L; a[2] /= L; } }
-typedef struct { double c[3]; double u, v; float l[3]; float g[4]; float fo; float wn[3]; } CV;   /* (0.10.1) g = 먼 풀 색 (RGB 0 ~ 255) + 몫 (0 ~ 1) · T3_GRS 일 때만 읽음 */   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
-static int T3_SM; static float T3_GLA[3]; static int T3_FR;   /* T3_FR = 넣는 삼각형의 fr (지형 1 · 내장 terra/ 텍스쳐 2) */   /* (0.9.8) 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
+typedef struct { double c[3]; double u, v; float l[3]; float g[4]; float fo; float wn[3]; } CV;   /* g = 먼 풀 색 (RGB 0 ~ 255) + 몫 (0 ~ 1) · T3_GRS 일 때만 읽음 */   /* 카메라 공간 꼭짓점 + UV · l = 꼭짓점의 빛 (0.9.8 부드러운 음영 · T3_SM 일 때만) */
+static int T3_SM; static float T3_GLA[3]; static int T3_FR;   /* T3_FR = 넣는 삼각형의 fr (지형 1 · 내장 terra/ 텍스쳐 2) */   /* 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
 #define NEAR3 0.05
-/* oje.setExRender (0.9.3c): 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
-static Img *T3_IMG; static double T3_ND, T3_PX;   /* (0.10.1) T3_PX = 지금 모델의 화면 반지름 (화소 · 0 = 모름) */   /* T3_ND = 지금 모델의 가장 가까운 거리 (흐림 단계는 모델마다 하나 · 삼각형마다 바꾸면 이음매가 자글자글함) */            /* 지금 넣는 면의 텍스쳐 그림 (흐린 단계를 고를 때) */
+/* oje.setExRender: 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는 거리에 따라 흐린 단계 (imgTexLod) · 덜 잘게 나눔 */
+static Img *T3_IMG; static double T3_ND, T3_PX;   /* T3_PX = 지금 모델의 화면 반지름 (화소 · 0 = 모름) */   /* T3_ND = 지금 모델의 가장 가까운 거리 (흐림 단계는 모델마다 하나 · 삼각형마다 바꾸면 이음매가 자글자글함) */            /* 지금 넣는 면의 텍스쳐 그림 (흐린 단계를 고를 때) */
 static int EXF[3];             /* 안개 색 = 배경색 */
 static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) return 0; double f = (dist - d) / d; return f > 1 ? 1 : f; }   /* d ~ 2d: 점점 흐려짐 · 2d 밖 = 배경색 (안 보임) */
 static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: 꼭짓점마다 투명도 · 색 (CV 의 u · v) */
-/* (0.10.1) 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
+/* 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
 static double WAT[8][9]; static const Model3 *WMD[8]; static int nWAT, WUND = -1, T3_WS, WTJ = -1;
-static void sparkEmit(void); static void ptcEmit3(void); static void ptcDraw2(void); static int SPK_NL;   /* (0.10.2) 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
-static int T3_VN;   /* (0.10.2) 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
-static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* (0.10.2) 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
+static void sparkEmit(void); static void ptcEmit3(void); static void ptcDraw2(void); static void vlineEmit3(void); static void vlineDraw2(void); static int SPK_NL;   /* 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static int T3_VN;   /* 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
+static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
     if (!T->hv) { *nx = fx; *ny = fy; return; }
     const float *w = T->vn[q]; float x = (float)(w[0] * C3R[0] + w[1] * C3R[1] + w[2] * C3R[2]), y = (float)(w[0] * C3U[0] + w[1] * C3U[1] + w[2] * C3U[2]), z = (float)(w[0] * C3F[0] + w[1] * C3F[1] + w[2] * C3F[2]), l = sqrtf(x * x + y * y + z * z);
     if (l < 1e-9f) { *nx = fx; *ny = fy; return; } x /= l; y /= l; z /= l; if (x * P[0] + y * P[1] + z * P[2] > 0) { x = -x; y = -y; } *nx = x; *ny = y;
 }
-static int T3_RTR, T3_RTB, T3_A0, T3_BL, T3_RO, RT_LAYERS, RT_LAYER, RO_N;   /* (0.10.2) T3_RO = 이 프레임 투명체 번호 (겹친 유리 두 겹) · RT_LAYER 0 앞 / 1 뒤 */
-static float T3_SG, T3_IOR = 1.4f; static unsigned char T3_BC[3];   /* (0.10.2) T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
-static void rtReflU(float *o); static int rtLightsU(float *o);   /* (0.10.2) opx.setRealTransp: 이 물체 삼각형 = 사실적 투명 (1 앞면 · 2 뒷면) · SG = 흡수 계수 (1/거리) */
+static int T3_RTR, T3_RTB, T3_A0, T3_BL, T3_RO, RT_LAYERS, RT_LAYER, RO_N;   /* T3_RO = 이 프레임 투명체 번호 (겹친 유리 두 겹) · RT_LAYER 0 앞 / 1 뒤 */
+static float T3_SG, T3_IOR = 1.4f; static unsigned char T3_BC[3];   /* T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
+static void rtReflU(float *o); static int rtLightsU(float *o);   /* opx.setRealTransp: 이 물체 삼각형 = 사실적 투명 (1 앞면 · 2 뒷면) · SG = 흡수 계수 (1/거리) */
 static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c → 물 흐림 (0 ~ 1) · WTC = 그 물의 색 */
     double P[3]; for (int q = 0; q < 3; q++) P[q] = C3E[q] + c[0] * C3R[q] + c[1] * C3U[q] + c[2] * C3F[q];
     int j = WUND; double L = 0;
@@ -96,7 +96,7 @@ static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c
     if (L > dist) L = dist; if (L <= 0) return 0;
     WTJ = j; return 1 - exp(-WAT[j][5] * L);
 }
-static int T3_GRS;   /* (0.10.1) 지형: 꼭짓점의 g (먼 풀) 를 씀 */
+static int T3_GRS;   /* 지형: 꼭짓점의 g (먼 풀) 를 씀 */
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
     const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}, gc[3][3] = {{0}}; int fog = 0;
     if (OJE_EXR > 0 || nWAT || T3_GRS) {
@@ -104,13 +104,13 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
             double d = sqrt(dot3(s[i]->c, s[i]->c)), f = OJE_EXR > 0 ? exFog(d) : 0, w = nWAT && !GLON ? (WTJ = -1, watFog(s[i]->c, d)) : 0, A = 1 - (1 - w) * (1 - f);
             fg[i] = A; if (A > 0) fog = 1;
             for (int q = 0; q < 3; q++) gc[i][q] = A > 1e-6 ? (WUND >= 0 ? (w > 0 ? WAT[WTJ][6 + q] * w : 0) + EXF[q] * f * (1 - w) : (w > 0 ? WAT[WTJ][6 + q] * w * (1 - f) : 0) + EXF[q] * f) / A : EXF[q];   /* 가까운 쪽이 나중에 덮음: 물속이면 물이 · 물 밖이면 공기가 */
-            if (T3_GRS && s[i]->g[3] > 0.002f) {   /* (0.10.1) 먼 풀밭: 땅 바로 위라 안개 · 물보다 먼저 — 섞을 색 = 풀색 (꼭짓점 빛) 을 안개 아래에 */
+            if (T3_GRS && s[i]->g[3] > 0.002f) {   /* 먼 풀밭: 땅 바로 위라 안개 · 물보다 먼저 — 섞을 색 = 풀색 (꼭짓점 빛) 을 안개 아래에 */
                 double g = s[i]->g[3], B = 1 - (1 - g) * (1 - A), G3[3]; for (int q = 0; q < 3; q++) G3[q] = fmin(255, s[i]->g[q] * (T3_SM ? s[i]->l[q] : 1));
                 for (int q = 0; q < 3; q++) gc[i][q] = (G3[q] * g * (1 - A) + (A > 1e-6 ? gc[i][q] * A : 0)) / B;
                 fg[i] = A = B; fog = 1;
             }
         }
-        if (fog) {   /* (0.10.1) 섞을 색이 꼭짓점마다 따로 보간되므로, 흐림이 적은 꼭짓점의 색은 삼각형의 흐린 색 쪽으로 (풀밭 가장자리에 밝은 테두리가 생기지 않게) */
+        if (fog) {   /* 섞을 색이 꼭짓점마다 따로 보간되므로, 흐림이 적은 꼭짓점의 색은 삼각형의 흐린 색 쪽으로 (풀밭 가장자리에 밝은 테두리가 생기지 않게) */
             double sf = fg[0] + fg[1] + fg[2], fm = fmax(fg[0], fmax(fg[1], fg[2])), M[3] = {0, 0, 0};
             if (sf > 1e-6 && fm > 1e-6) { for (int q = 0; q < 3; q++) M[q] = (gc[0][q] * fg[0] + gc[1][q] * fg[1] + gc[2][q] * fg[2]) / sf;
                 for (int i = 0; i < 3; i++) { double k = 1 - fg[i] / fm; for (int q = 0; q < 3; q++) gc[i][q] += (M[q] - gc[i][q]) * k; } }
@@ -119,7 +119,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
             if (T3_ND > OJE_EXR) { int L = 1 + (int)floor(log2(T3_ND / OJE_EXR)); t = imgTexLod(T3_IMG, L); }
         }
     }
-    if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* (0.10.1) 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
+    if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
         int L = T3_PX < 45 ? 3 : T3_PX < 100 ? 2 : T3_PX < 200 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);   /* (더 세게: 바위 · 먼 모델 반짝임) */
     }
     Tri3 *T = triPush(); T->ro = (unsigned short)T3_RO; T->rl = 0; T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
@@ -131,7 +131,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         if (fog) {   /* 색만 있으면 안개색으로 섞음 · 텍스쳐면 어둡게 한 뒤 안개색 삼각형을 덧칠 (SDL 의 곱하기만으로는 밝은 안개를 못 냄) */
             double f = fg[i];
             if (!t && !GLON) { cc.r = (Uint8)(cb.r * (1 - f) + gc[i][0] * f + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + gc[i][1] * f + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + gc[i][2] * f + 0.5); }
-            else if (GLON) { for (int q = 0; q < 3; q++) T->fg[i][q] = (unsigned char)(gc[i][q] + 0.5); T->fg[i][3] = (unsigned char)(f * 255 + 0.5); }   /* (0.10.1) GL: 셰이더가 픽셀마다 안개색으로 섞음 (덧칠 삼각형 없음 · 잎 모양 그대로) */
+            else if (GLON) { for (int q = 0; q < 3; q++) T->fg[i][q] = (unsigned char)(gc[i][q] + 0.5); T->fg[i][3] = (unsigned char)(f * 255 + 0.5); }   /* GL: 셰이더가 픽셀마다 안개색으로 섞음 (덧칠 삼각형 없음 · 잎 모양 그대로) */
             else { cc.r = (Uint8)(cb.r * (1 - f) + 0.5); cc.g = (Uint8)(cb.g * (1 - f) + 0.5); cc.b = (Uint8)(cb.b * (1 - f) + 0.5); }
         }
         if (T3_GASV) {   /* SteamFunk 층: u = 투명도 (0 ~ 1) · v = 뜨거움 (0 ~ 1) — 기본색 ↔ 뜨거운 색 */
@@ -143,7 +143,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         if (T3_WS) {   /* 수면: 비스듬히 볼수록 진하게 (프레넬) · 바로 내려다보면 물속이 비침 */
             double e1[3], e2[3], nn[3]; for (int q = 0; q < 3; q++) { e1[q] = b->c[q] - a->c[q]; e2[q] = c->c[q] - a->c[q]; } cross3(e1, e2, nn);
             double ln = sqrt(dot3(nn, nn)) * sqrt(dot3(s[i]->c, s[i]->c)), ct = ln > 1e-12 ? fabs(dot3(nn, s[i]->c)) / ln : 1, k = 1 - ct, fr = 0.18 + 0.72 * k * k * k;
-            if (T3_SM && s[i]->fo > 0) fr = fr + (1 - fr) * fmin(1, s[i]->fo * 0.5);   /* (0.10.2) 거품은 안 비침 */
+            if (T3_SM && s[i]->fo > 0) fr = fr + (1 - fr) * fmin(1, s[i]->fo * 0.5);   /* 거품은 안 비침 */
             cc.a = (Uint8)(col.a * fr + 0.5);
         }
         T->v[i].color = cc;
@@ -157,11 +157,11 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
 }
 static CV cvLerp(const CV *a, const CV *b, double k) { CV r; r.fo = (float)(a->fo + (b->fo - a->fo) * k); for (int q = 0; q < 3; q++) { r.c[q] = a->c[q] + (b->c[q] - a->c[q]) * k; r.l[q] = (float)(a->l[q] + (b->l[q] - a->l[q]) * k); } r.u = a->u + (b->u - a->u) * k; r.v = a->v + (b->v - a->v) * k; for (int q = 0; q < 4; q++) r.g[q] = (float)(a->g[q] + (b->g[q] - a->g[q]) * k); for (int q = 0; q < 3; q++) r.wn[q] = (float)(a->wn[q] + (b->wn[q] - a->wn[q]) * k); return r; }
 /* 삼각형 하나 (카메라 공간): 가까운 면 (z = NEAR3) 으로 자르고 · 텍스쳐면 화면 크기만큼 잘게 나눠 (원근을 흉내) 넣음 */
-/* 잘게 나눔 (0.9.2 · 원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
+/* 잘게 나눔 (원근 기준): SDL_RenderGeometry 는 삼각형 안의 텍스쳐를 평면 그대로 펴므로 (원근 보정 없음) 가까운 쪽 · 먼 쪽 거리가 많이 다른 변을 반으로 나눔
  *   변마다 「진짜 가운데 (3D 가운데를 투영)」 와 「화면에서 두 끝의 가운데」 가 몇 픽셀 어긋나는지 (= 텍스쳐가 휘는 정도) 를 재서 1 픽셀이 넘으면 나눔 —
  *   변의 두 끝만으로 정하므로 이웃 삼각형도 같은 변을 똑같이 나눔 (틈 없음) · 색만 있는 삼각형은 깊이 순서를 위해 화면에서 60 픽셀 넘는 변도 나눔 (0.9.6b: 90 → 60 — 물통 벽과 액체 옆면이 톱니처럼 섞이던 것) · 깊이 14 · 프레임당 삼각형 한도 */
 static int T3_BUDGET;
-static int watEdge(const CV *p, const CV *q) {   /* (0.10.1) 변이 setClarity 액체 상자 (수면 아래) 에 걸침 → 기본 그리기는 꼭짓점마다 물 흐림을 매기므로 잘게 나눔 */
+static int watEdge(const CV *p, const CV *q) {   /* 변이 setClarity 액체 상자 (수면 아래) 에 걸침 → 기본 그리기는 꼭짓점마다 물 흐림을 매기므로 잘게 나눔 */
     double P[3], Q[3]; for (int k = 0; k < 3; k++) { P[k] = C3E[k] + p->c[0] * C3R[k] + p->c[1] * C3U[k] + p->c[2] * C3F[k]; Q[k] = C3E[k] + q->c[0] * C3R[k] + q->c[1] * C3U[k] + q->c[2] * C3F[k]; }
     for (int j = 0; j < nWAT; j++) if (fmax(P[0], Q[0]) >= WAT[j][0] && fmin(P[0], Q[0]) <= WAT[j][1] && fmax(P[2], Q[2]) >= WAT[j][2] && fmin(P[2], Q[2]) <= WAT[j][3] && fmin(P[1], Q[1]) < WAT[j][4]) return 1;
     return 0;
@@ -342,15 +342,15 @@ static void softLatP(const Soft *sf, const double *q, int comp, double *x) {
 }
 /* 깨진 안쪽 면: 서로 다른 조각에 속한 이웃 마디 (i, j) 사이 — 두 마디 가운데의 평면에 조각마다 하나씩 (i 쪽은 j 를 향함 · j 쪽은 i 를 향함)
    보이는 것만: 뒷면 · 아직 붙어 있어 서로 가리는 면 (두 쪽 꼭짓점이 거의 같은 자리) · 그리기 범위 밖은 넣지 않음 · 색 = 오브젝트 색을 조금 어둡게 (속살) */
-/* (0.10.1) optix 빛 (opx.setLight) — 그 프레임의 풀이: 방향 (비출 모델) · 원뿔 · 닿는 거리 */
+/* optix 빛 (opx.setLight) — 그 프레임의 풀이: 방향 (비출 모델) · 원뿔 · 닿는 거리 */
 typedef struct { double p[3], c[3], s, r2, d[3], c0, c1; int spot; } OLx;
-static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY; static unsigned long long OLM = ~0ull, OPM = ~0ull;   /* (0.10.2 · 사용자: 「빛 강도 일정 이하는 생략」) 이 물체 둘레에서 색 한 단계 (1/255) 도 못 바꾸는 빛은 건너뜀 */
-/* (0.10.2) opx.setPixeLight(1): GPU 그리기에서 해 · optix 빛을 화소마다 — 빛이 있어도 붙박이 (GPU 상주) 길을 씀 · 그림자 광선 (setRayTrace) 이 켜지면 그 빛은 원래 꼭짓점 길 */
+static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY; static unsigned long long OLM = ~0ull, OPM = ~0ull;   /* 이 물체 둘레에서 색 한 단계 (1/255) 도 못 바꾸는 빛은 건너뜀 */
+/* opx.setPixeLight(1): GPU 그리기에서 해 · optix 빛을 화소마다 — 빛이 있어도 붙박이 (GPU 상주) 길을 씀 · 그림자 광선 (setRayTrace) 이 켜지면 그 빛은 원래 꼭짓점 길 */
 #define PXN 16
 static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && OPX_SHADER && GLON && !OPX_RT && !off
 ; }
 #define OLVX (nOLV && !PXON())
-static int RT_MTL; static float LOU[16 * 4], LOUC[16 * 4]; static int nLOU;   /* (0.10.2) 광원 오브젝트 (oje.setObjLight · 예전 빛) → 셰이더 (자리 · 세기 | 색) */   /* (0.10.2) 이번 그림에 GPU 금속 (붙박이) 이 있음 → 빛 목록을 셰이더에 */
+static int RT_MTL; static float LOU[16 * 4], LOUC[16 * 4]; static int nLOU;   /* 광원 오브젝트 (oje.setObjLight · 예전 빛) → 셰이더 (자리 · 세기 | 색) */   /* 이번 그림에 GPU 금속 (붙박이) 이 있음 → 빛 목록을 셰이더에 */
 static int pxLights(float *lp, float *lc, float *ld) {   /* 눈에서 가까운 빛 PXN 개 → 셰이더 (자리 · 닿는 거리² | 색 · 세기 | 방향 · 원뿔 cos (-2 = 점광)) */
     if ((!PXON() && !RT_MTL) || !nOLV) return 0; int id[OPX_MAX], n = 0; double dk[OPX_MAX];
     for (int L = 0; L < nOLV; L++) { double d[3] = {OLV[L].p[0] - C3E[0], OLV[L].p[1] - C3E[1], OLV[L].p[2] - C3E[2]}; dk[L] = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - sqrt(OLV[L].r2); id[n++] = L; }
@@ -380,7 +380,7 @@ static double opxF(const OLx *L, const double *w, const double *nn) {   /* 2.4 �
     if (L->spot && dl > 1e-9) { double ca = -dot3(d, L->d) / dl; if (ca <= L->c0) return 0; if (ca < L->c1) { double t = (ca - L->c0) / (L->c1 - L->c0); f *= t * t * (3 - 2 * t); } }
     return f;
 }
-/* (0.10.2 · 사용자: 「물은 현실성 극대화」) 물 겉면: 슐리크 프레넬 (물 n = 1.33 → 바로 볼 때 2 % 반사) · 하늘 (배경색) 반사 · 해 반짝임 (블린-퐁) — 꼭짓점마다 (JDH_NOWATSH=1 끔) */
+/* 물 겉면: 슐리크 프레넬 (물 n = 1.33 → 바로 볼 때 2 % 반사) · 하늘 (배경색) 반사 · 해 반짝임 (블린-퐁) — 꼭짓점마다 (JDH_NOWATSH=1 끔) */
 static int WATSH = 1;
 static double watFres(double c, double f0) { c = c < 0 ? 0 : c > 1 ? 1 : c; double k = 1 - c, k2 = k * k; return f0 + (1 - f0) * k2 * k2 * k; }
 /* md->wat 1 = 유전체 (물 · 기름 · 꿀 …) · 2 = 금속 (수은: 바탕색으로 물든 하늘 반사가 대부분) · fo = 거품 (0 ~ 1 · 흰 거품은 빛을 고루 흩뿌림) */
@@ -400,7 +400,7 @@ static void watShade(const Model3 *md, const double *w, const double *n, int r, 
 static void opxAdd(const double *w, const double *nn, const float *vis, double *lc) {
     for (int L = 0; L < nOLV; L++) { if ((L < 64 && !((OLM >> L) & 1)) || (vis && vis[L] <= 0)) continue; double f = opxF(&OLV[L], w, nn); if (f <= 0) continue; if (vis) f *= vis[L]; for (int q = 0; q < 3; q++) lc[q] += f * OLV[L].c[q]; }
 }
-/* ---- (0.10.1) opx.setRayTrace(1): 그림자 광선 — 빛 → 점 선분이 동굴 바위 · 지형 · 3D 모델 삼각형에 막히는지
+/* ---- opx.setRayTrace(1): 그림자 광선 — 빛 → 점 선분이 동굴 바위 · 지형 · 3D 모델 삼각형에 막히는지
    최적화 (켰을 때 기준): 빛이 닿는 거리 안의 모델만 · 균일 격자 + 3D DDA + 메일박스 · 가리개가 그대로면 격자 다시 쓰기 · 결과는 꼭짓점마다 캐시 (빛 · 가리개 · 동굴이 바뀔 때만) ---- */
 typedef struct { float a[3], e1[3], e2[3]; } RTri;
 static unsigned RTgen = 1; static RTri *RTT; static int RTn, RTcap; static unsigned *RTmb, RTstamp; static int *RTcs, *RTci, RTnc, RTnci, RTnciCap; static int RTg[3]; static double RTo[3], RTh; static unsigned RTKEY, SHKEY; static int DBG_SV, DBG_SL, DBG_DV, DBG_PL; static double DBG_T[4];
@@ -664,7 +664,7 @@ static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO
 }
 /* SteamFunk 3D 기체: 보는 방향에 가장 가까운 축으로 칸 가운데마다 자른 층 — 층 안의 사각형 (이웃 칸 가운데 넷) 을 꼭짓점마다 투명도로 넣음 (먼 것부터는 3D 정렬이 함)
  *   층 하나의 투명도 = 1 − e^(−밀도 × 짙기 × 2 / 층 수) (상자를 꿰뚫어 보면 2D 와 비슷한 짙기 · 칸 크기와 상관없음) · 거의 빈 사각형은 건너뜀 */
-/* (0.9.5b) 기체를 가리는 물체: 깊이 버퍼가 없어 기체 층을 단단한 물체와 깊이로 섞어 정렬하면 큰 면 (삼각형 하나 = 깊이 하나) 과 작은 기체 칸의 차례가
+/* 기체를 가리는 물체: 깊이 버퍼가 없어 기체 층을 단단한 물체와 깊이로 섞어 정렬하면 큰 면 (삼각형 하나 = 깊이 하나) 과 작은 기체 칸의 차례가
    어긋나 굴뚝이 대각선으로 반쪽만 덮이는 등 깨져 보였음 → 기체는 모든 물체 다음에 그리고, 칸 가운데에서 눈까지의 선분이 불투명한 모델 (돌린 상자 · 공은 타원체) 을
    지나면 그 칸을 투명하게 함 */
 typedef struct { double M[3][3], P[3], lo[3], hi[3]; int ball; } Occ3;
@@ -721,7 +721,7 @@ static double occT(const double *dir, double tmax) {
     }
     return tmax;
 }
-/* (0.9.5b) SteamFunk 3D 기체 = 광선 진행 (ray marching): 화면에서 기체 상자가 덮는 곳만 낮은 해상도 (화소 P × P 마다 광선 하나) 로
+/* SteamFunk 3D 기체 = 광선 진행 (ray marching): 화면에서 기체 상자가 덮는 곳만 낮은 해상도 (화소 P × P 마다 광선 하나) 로
    눈 → 상자 안을 반 칸 걸음으로 걸으며 밀도 · 뜨거움을 세 방향 선형 보간 (주변 칸과 섞음) 해 앞에서부터 쌓음 (부동소수로 쌓고 마지막에 한 번만 8 비트) →
    선형으로 늘려 물체 다음에 그림. 예전의 칸마다 층 하나 (꼭짓점 투명도 삼각형) 는 층 가장자리 · 옅은 곳의 8 비트 투명도가 계단처럼 보였음.
    가리는 물체 (불투명한 모델 · 돌린 상자 · 공) 에 닿으면 그 광선은 거기서 멈춤 · 구간을 반 칸 안팎의 같은 걸음으로 나눠 가운데에서 잼 */
@@ -870,7 +870,7 @@ static void gasDraw3(Obj *o) {
         gasRay(&K, x0 + (px + 0.5) * P, y0 + (py + 0.5) * P, f); if (f[3] > 1e-3f) anyPix = 1;
     }
     if (!anyPix) return;
-    /* 2) 가리개 윤곽 (이웃 텍셀과 막힘 여부 · 막힌 거리가 다름) — 여기를 낮은 해상도로 늘리면 물체 둘레가 계단 · 네모 덩어리로 깨져 보였음 (0.9.6a) */
+    /* 2) 가리개 윤곽 (이웃 텍셀과 막힘 여부 · 막힌 거리가 다름) — 여기를 낮은 해상도로 늘리면 물체 둘레가 계단 · 네모 덩어리로 깨져 보였음 */
     static unsigned char *EG; static int capEG; if (bw * bh > capEG) { capEG = bw * bh; EG = jb_realloc(EG, capEG); }
     memset(EG, 0, bw * bh); int anyEdge = 0; double dT = cs * 1.5;
     for (int py = 0; py < bh; py++) for (int px = 0; px < bw; px++) {

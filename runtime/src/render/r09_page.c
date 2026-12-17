@@ -85,7 +85,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
 #ifdef JB_WASM
 __attribute__((import_module("jbwg"), import_name("cg"))) int jbwg_cg(const float *p);
 #else
-static void cgCpu(const ColGrade *C) {   /* (0.10.2) 색 보정 — GPU 가 없을 때: 화면을 읽어 CPU 로 고쳐 다시 그림 */
+static void cgCpu(const ColGrade *C) {   /* 색 보정 — GPU 가 없을 때: 화면을 읽어 CPU 로 고쳐 다시 그림 */
     int w = 0, h = 0; SDL_Texture *tg = SDL_GetRenderTarget(ren);
     if (tg) { if (SDL_QueryTexture(tg, NULL, NULL, &w, &h)) return; } else if (SDL_GetRendererOutputSize(ren, &w, &h)) return;
     if (w < 1 || h < 1 || (long)w * h > 16L * 1024 * 1024) return;
@@ -133,22 +133,22 @@ static void gamePaint(void) {
     int anyUi = 0;
     /* 사용자 라이브러리의 오브젝트 층: 레이어 번호가 n 인 것은 번호가 n 이하인 오브젝트를 다 그린 뒤에 */
     int xn = XN[XW_OBJ] ? xobjList() : 0, xi = 0;
-    Cam3 camSave; if (EMU_CAM_ON) { camSave = CAM3; CAM3 = EMU_CAM; }   /* (0.9.6b) Emulator 자유 시점 — 그릴 때만 바꿔 끼움 (게임의 카메라 값은 그대로) */
+    Cam3 camSave; if (EMU_CAM_ON) { camSave = CAM3; CAM3 = EMU_CAM; }   /* Emulator 자유 시점 — 그릴 때만 바꿔 끼움 (게임의 카메라 값은 그대로) */
     GPF[0] = perf_now() - gpA; gp0 = perf_now(); render3d(&dl); GP_MS[1] += perf_now() - gp0; gp0 = perf_now(); GPF[2] = gp0;   /* obJector: 3D 장면 (2D 는 모두 UI 라 그 위에) */
     if (BOX_VIS && gfx_oje()) boxWire(&dl);   /* jook.setBoxVisible(true): jook 몸의 테두리 */
-    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 3 && gfx_oje()) {   /* (0.9.6b) Emulator 가 고른 오브젝트 테두리 (주황) */
+    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 3 && gfx_oje()) {   /* Emulator 가 고른 오브젝트 테두리 (주황) */
         SDL_SetRenderDrawColor(ren, 255, 159, 67, 255); double P[8][3];
         for (int k = 0; k < 8; k++) { double l[3] = {k & 1 ? oh[0] : -oh[0], k & 2 ? oh[1] : -oh[1], k & 4 ? oh[2] : -oh[2]}; for (int a = 0; a < 3; a++) P[k][a] = oc[a] + oR[a * 3] * l[0] + oR[a * 3 + 1] * l[1] + oR[a * 3 + 2] * l[2]; }
         for (int k = 0; k < 8; k++) for (int b = 1; b < 8; b <<= 1) if (!(k & b)) wline(P[k], P[k | b]);
     } }
     OVBOK = 0;
 #ifndef JB_WASM
-    if ((EMU_NGLOW || EMU_OVL || EMU_NMSEL) && gfx_oje()) glow3();   /* (0.9.7a) 발광 · 오버레이로 고른 것 */
+    if ((EMU_NGLOW || EMU_OVL || EMU_NMSEL) && gfx_oje()) glow3();   /* 발광 · 오버레이로 고른 것 */
 #endif
     GZ.on = 0;
     if (EMU_EDIT && gfx_oje()) { double gp[3], gR[9], gs[3], gr[3]; int gd = 0; if (gfx_emu_pivot(gp, gR, gs, gr, &gd) && (gd == 3 || gd == 4)) gzDraw3(gp, gR, gr, gd == 4); }
-    if (EMU_EDIT && gfx_oje()) { static double pv[64][3]; int np = gfx_emu_grp_pivots(pv, 64); SDL_SetRenderDrawColor(ren, 255, 214, 0, 255);   /* (0.9.7a) 묶음의 관절 (부분 피벗) = 노란 점 */
-        for (int i = 0; i < np; i++) { float x, y; if (!w3s(pv[i], &x, &y)) continue; for (int t = -4; t <= 4; t++) { float h = sqrtf((float)(16 - t * t)); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }   /* (0.9.6b) 편집 손잡이 */
+    if (EMU_EDIT && gfx_oje()) { static double pv[64][3]; int np = gfx_emu_grp_pivots(pv, 64); SDL_SetRenderDrawColor(ren, 255, 214, 0, 255);   /* 묶음의 관절 (부분 피벗) = 노란 점 */
+        for (int i = 0; i < np; i++) { float x, y; if (!w3s(pv[i], &x, &y)) continue; for (int t = -4; t <= 4; t++) { float h = sqrtf((float)(16 - t * t)); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }   /* 편집 손잡이 */
     if (EMU_EMBED() && gfx_oje() && gfx_kef_route_n()) {   /* (0.9.8 KefRame) Emulator: 경로 = 초록 선 · 키프레임 = 큰 점 */
         static double rp[2048][3], kp[256][3]; SDL_SetRenderDrawColor(ren, 77, 226, 122, 255);
         for (int r = 0; r < gfx_kef_route_n(); r++) { int nk = 0, n = gfx_kef_route(r, rp, 2048, kp, 256, &nk); SDL_FPoint L[2]; int has = 0;
@@ -156,13 +156,13 @@ static void gamePaint(void) {
             for (int i = 0; i < nk; i++) { float x, y; if (!w3s(kp[i], &x, &y)) continue; for (int t = -6; t <= 6; t++) { float h = sqrtf((float)(36 - t * t)); SDL_FPoint q[2] = {{x - h, y + t}, {x + h, y + t}}; SDL_RenderDrawLinesF(ren, q, 2); } } }
     }
 #ifndef JB_WASM
-    if (EMU_CAM_ON && gfx_oje()) emuCamIcons(&camSave);   /* (0.9.8) 카메라 벗어나기: 게임 카메라 = 카메라 모양 아이콘 · 카메라 키프레임 길 */
+    if (EMU_CAM_ON && gfx_oje()) emuCamIcons(&camSave);   /* 카메라 벗어나기: 게임 카메라 = 카메라 모양 아이콘 · 카메라 키프레임 길 */
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
-    cgApply(&CGR[1]);   /* (0.10.2) oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
+    cgApply(&CGR[1]);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
-    for (int i = 0; i < dl.n2; i++) {   /* (0.10.1) 2D 로 그릴 것만 (dl.v2) */
+    for (int i = 0; i < dl.n2; i++) {   /* 2D 로 그릴 것만 (dl.v2) */
         if (dl.v2[i]->ui) { anyUi = 1; continue; }
         while (xi < xn && XO[xi]->ln < dl.v2[i]->layer) xdraw(XO[xi++], TX_d * TX_z);
         if (i >= plainTo && !tileOff && plainTile(dl.v2[i])) {
@@ -172,10 +172,10 @@ static void gamePaint(void) {
         }
         drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
-    ptcDraw2();   /* (0.10.2) dis.setParticle 입자 (오브젝트 위) */
+    vlineDraw2(); ptcDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
-    cgApply(&CGR[0]);   /* (0.10.2) dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */
+    cgApply(&CGR[0]);   /* dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */
     { double t_ = perf_now(); GPS[1] = t_ - gs0; gs0 = t_; }
     if (anyUi || XN[XW_UI]) {
         setView(1, &dl); vx = 0; vy = 0; vw = w / 2.0 / TX_d; vh = h / 2.0 / TX_d;
@@ -188,7 +188,7 @@ static void gamePaint(void) {
         for (int i = 0; i < dl.n; i++) { Obj *o = dl.v[i]; if (o->hasCol && !o->ui) { SDL_Color c = {0x4d, 0xe2, 0xb4, 255}; strokeBox(o, o->colOff, o->colSize, c); } }
         for (int i = 0; i < dl.n; i++) { Obj *o = dl.v[i]; if (o->hasTrig && !o->ui) { SDL_Color c = {0xff, 0xd1, 0x66, (Uint8)(o->isTrig ? 255 : 153)}; strokeBox(o, o->trigOff, o->trigSize, c); } }
     }
-    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 2) {   /* (0.9.6b) Emulator 가 고른 2D 오브젝트 테두리 (주황) */
+    { double oc[3], oh[3], oR[9]; int od = 0; if (gfx_emu_outline(oc, oh, oR, &od) && od == 2) {   /* Emulator 가 고른 2D 오브젝트 테두리 (주황) */
         if (oR[1]) setView(1, &dl);
         double a = oR[0] * D2R, ca = cos(a), sa = sin(a), L[5][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}; SDL_FPoint pt[5];
         float q0x, q0y, q1x, q1y; w2s(oc[0], oc[1], &q0x, &q0y); w2s(oc[0] + 1, oc[1], &q1x, &q1y); double kpx = fmax(1e-6, fabs(q1x - q0x));   /* 화면 px / 세계 단위 */
@@ -200,7 +200,7 @@ static void gamePaint(void) {
         if (oR[1]) setView(0, &dl);
     } }
 #ifndef JB_WASM
-    if (EMU_NGLOW || EMU_OVL || EMU_NMSEL) {   /* (0.9.7a) 2D 오브젝트 발광 (돌린 네모) */
+    if (EMU_NGLOW || EMU_OVL || EMU_NMSEL) {   /* 2D 오브젝트 발광 (돌린 네모) */
         Obj *gv[256]; int gc[256], gn = gfx_emu_glow(gv, gc, 256);
         for (int i = 0; i < gn; i++) { Obj *o = gv[i]; if (o->kind == OK_M3D || o->kind == OK_F3D) continue;
             double oc[3], oh[3], oR[9]; int od = 0; const char *keep = EMU_OUTLINE; EMU_OUTLINE = o->id; int ok = gfx_emu_outline(oc, oh, oR, &od) && od == 2; EMU_OUTLINE = keep; if (!ok) continue;   /* 테두리와 같은 상자 (글자 높이 · 어긋남 포함) */
@@ -219,7 +219,7 @@ static void gamePaint(void) {
       if (st) { GP_MS[2] += perf_now() - gp0; GP_MS[3] += perf_now() - gpA; GP_N++; static double t0; if (!t0) t0 = gpA;
         if (gpA - t0 > 2000) { fprintf(stderr, "[paint] 목록 %.2f · 3D %.2f · 2D 등 %.2f · 합 %.2f ms\n", GP_MS[0] / GP_N, GP_MS[1] / GP_N, GP_MS[2] / GP_N, GP_MS[3] / GP_N); t0 = gpA; GP_N = 0; for (int q = 0; q < 4; q++) GP_MS[q] = 0; } } }
 }
-/* ---------- (0.10.0a) PageJaw: 웹페이지를 창 안에 (EXE · Dev. ▶) — HTML · APK 는 jbw.mjs 가 진짜 HTML 요소로 ----------
+/* ---------- PageJaw: 웹페이지를 창 안에 (EXE · Dev. ▶) — HTML · APK 는 jbw.mjs 가 진짜 HTML 요소로 ----------
  *   가운데 단 (최대 720 px · 양옆 24 px) · 위에서 아래로 · 휠 · 끌기 · PageUp/Down · Home/End 로 스크롤 · 단추 · 링크는 누르면
  *   addCanvas 칸 = 게임 화면 (그 칸 크기의 판에 그린 뒤 붙임 · 마우스는 그 칸 안에서만 게임으로) */
 #ifndef JB_WASM
@@ -301,7 +301,7 @@ static int pgHit(double x, double y) {   /* 창 픽셀 → 누를 수 있는 것
 }
 static double pgMaxScroll(void) { int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh); return fmax(0, pgH - oh); }
 static void pgScrollBy(double d) { pgScroll = fmax(0, fmin(pgMaxScroll(), pgScroll + d)); }
-/* (0.10.0a) 페이지 좌표 (pcd · 페이지 px · 맨 위 · 왼쪽 = 0 · 아래로 +) ↔ 게임 칸 화면 단위: 페이지 x = A + B · 단위 x · y = C − B · 단위 y
+/* 페이지 좌표 (pcd · 페이지 px · 맨 위 · 왼쪽 = 0 · 아래로 +) ↔ 게임 칸 화면 단위: 페이지 x = A + B · 단위 x · y = C − B · 단위 y
  *   rd_pcd(m): m[0..2] = 화면 단위 (UI) A B C · m[3..5] = 세계 (카메라 반영) · Emulator · LayerCake 가 「페이지 좌표」 로 보여 줄 때 씀 */
 static struct { int on; double x, y, w, h, k, u; char last[200]; } PCD;
 int gfx_cam_now(double *x, double *y, double *z);
@@ -396,7 +396,7 @@ void rd_paint(void) {
         if (on) { double t0 = perf_now(); R3_MS[2] = 0; memset(TT, 0, sizeof TT); gamePaint(); fprintf(cf, "%.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f %.2f\n", t0, perf_now() - t0, R3_MS[2], R3_MS[0], R3_MS[1], SPK[1], SPK[2], SPK[3], TT[0], TT[1], TT[2], TT[3], TT[4], TT[5]); return; }
     }
 #endif
-    {   /* (0.10.2) Emulator 장면 보기: 그림만 고른 장면으로 · 지금 켜진 장면이 아니면 왼쪽 위에 「장면 멈춤」 */
+    {   /* Emulator 장면 보기: 그림만 고른 장면으로 · 지금 켜진 장면이 아니면 왼쪽 위에 「장면 멈춤」 */
         extern int gfx_view_begin(void); extern void gfx_view_end(int); extern const char *gfx_view_frozen(void);
         const char *fz = gfx_view_frozen(); int vk = gfx_view_begin();
         gamePaint();
@@ -411,7 +411,7 @@ void rd_paint(void) {
 }
 void rd_present(void) { if (opened && ren) { double t = FL_ON > 0 ? perf_now() : 0; SDL_RenderPresent(ren);
 #if defined(_WIN32) && !defined(JB_WASM)
-    /* (0.10.1 · 사용자: 「162 ~ 157 의 저주」) JDH_DWMFLUSH=1: 창 모드에서 GL vsync 대신 Windows 화면 합성기 (DWM) 박자에 맞춤 — GL vsync 와 DWM 합성이 따로 놀아 가끔 한 번 더 기다리는 것 시험용 */
+    /* JDH_DWMFLUSH=1: 창 모드에서 GL vsync 대신 Windows 화면 합성기 (DWM) 박자에 맞춤 — GL vsync 와 DWM 합성이 따로 놀아 가끔 한 번 더 기다리는 것 시험용 */
     { static int dm = -1; static HRESULT (WINAPI *dwmFlush)(void); if (dm < 0) { dm = getenv("JDH_DWMFLUSH") != NULL; if (dm) { HMODULE h = LoadLibraryA("dwmapi.dll"); dwmFlush = h ? (HRESULT (WINAPI *)(void))GetProcAddress(h, "DwmFlush") : NULL; if (!dwmFlush) dm = 0; else SDL_RenderSetVSync(ren, 0); } }
       if (dm && !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN)) dwmFlush(); }
 #endif

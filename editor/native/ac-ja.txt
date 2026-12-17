@@ -692,4 +692,26 @@ optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, floa
 optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · 色の加算合成
 optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · ブレンドモード (0 ~ 7 · "" = 全体)
 optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · オブジェクトを光源に (-1 ~ 0 = 蛍光)
-
+obJector	CamYaw	var	float	CamYaw	obJector · 方位角 (度) · ドラッグも反映
+obJector	CamPitch	var	float	CamPitch	obJector · 高度 (度)
+obJector	CamDist	var	float	CamDist	obJector · カメラ距離
+obJector	CamX	var	float	CamX	obJector · カメラ (目) X
+obJector	CamY	var	float	CamY	obJector · カメラ (目) Y
+obJector	CamZ	var	float	CamZ	obJector · カメラ (目) Z
+obJector	CamAtX	var	float	CamAtX	obJector · 見る点 X
+obJector	CamAtY	var	float	CamAtY	obJector · 見る点 Y
+obJector	CamAtZ	var	float	CamAtZ	obJector · 見る点 Z
+obJector	CamZoom	var	float	CamZoom	obJector · メインカメラの倍率
+obJector	orbitTarget	func	([float.posX, float.posY, float.posZ])	orbitTarget([$0, 0, 0]);	obJector · 見る点だけ動かす (… for ms)
+obJector	orbitLimit	func	(float.minDist, float.maxDist, float.minPitch, float.maxPitch)	orbitLimit($0, 0, -89, 89);	obJector · ドラッグ · ホイールの範囲 (距離 · 高度)
+obJector	setExtrude	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.outline, compound.holes, float.thickness, color.color)	setExtrude([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [1, 0], [0, 1]], [], 0.2, "#ffffff");	obJector · 2D の輪郭 · 穴を厚さぶん押し出す
+obJector	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	obJector · 親 · 子 — setParentOf("親") as ("子")
+obJector	setChildOf	func	(string.child)	setChildOf("$0") as ("");	obJector · 子 · 親 — setChildOf("子") as ("親")
+obJector	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	obJector · 2 つのオブジェクトを結ぶ線
+obJector	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 0.05, "#ffffff");	obJector · 線を描く (太さ · 色)
+DisPlayer	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	DisPlayer · 親 · 子 — setParentOf("親") as ("子")
+DisPlayer	setChildOf	func	(string.child)	setChildOf("$0") as ("");	DisPlayer · 子 · 親 — setChildOf("子") as ("親")
+DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	DisPlayer · 2 つのオブジェクトを結ぶ線
+DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 線を描く (太さ · 色)
+Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 画面の 2D 文字
+Canvas	TouchedObj	var	string	TouchedObj	Canvas · マウス (タッチ) の下のオブジェクト id

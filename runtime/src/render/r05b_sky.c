@@ -1,4 +1,4 @@
-/* render/r05b_sky.c — 하늘 · 시간대 (0.10.2 · tra.setSun / tra.setMoon)
+/* render/r05b_sky.c — 하늘 · 시간대 (tra.setSun / tra.setMoon)
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀)
  *   하늘 = 3D 보다 먼저 SDL 로 그리는 그러데이션 격자 (GL · WebGL · 기본 그리기 모두 같은 길) + 해 · 달 원반 + 밤 별
  *   빛 = 해 (낮) 또는 달 (밤) 쪽 방향 · 세기는 높이에 따라 → CAM3.light 길이와 CAM3.amb 로 (모든 그리기 자리가 같은 식을 쓰므로 한곳에서)

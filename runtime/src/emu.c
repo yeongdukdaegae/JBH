@@ -1,7 +1,7 @@
-/* Emulator 연결 (0.9.3 · JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
+/* Emulator 연결 (JawBreaker Dev. 의 공식 플러그인 Emulator 가 씀 · 네이티브만)
  *   환경 변수 (Dev. 가 ▶ 실행 때 플러그인의 runEnv 로 넘김 · 없으면 아무것도 안 함):
  *     JDH_RUN_EMBED  = 부모 창 HWND (10진수) — 게임 창을 그 창 안에 끼움 (Windows) · 부모 크기를 따라감
- *                      리눅스 (0.10.1) = 부모 X11 창 id (Dev. 의 cvNative) — X11 로 끼움 (libX11 은 dlopen · SDL 은 x11 로)
+ *                      리눅스 = 부모 X11 창 id (Dev. 의 cvNative) — X11 로 끼움 (libX11 은 dlopen · SDL 은 x11 로)
  *     JDH_RUN_CTRL   = 제어 파일 (8 KB · 메모리에 펼쳐 공유) — 일시 정지 · 재생 배속 · 매크로 실행 / 중지 · 게임 시각
  *     JDH_RUN_REC    = 입력 기록 파일 (덧붙여 씀) — 한 줄 = "ms d|u 키" (ms = 첫 프레임부터의 게임 시각)
  *     JDH_RUN_PLAY   = 재생할 입력 (같은 형식) · JDH_RUN_PLAYTO = 그 시각에 재생을 끝내고 이어서 실행 (지점 불러오기)
@@ -11,7 +11,7 @@
  *     JDH_RUN_SNAP   = 시작할 때 데이터 폴더를 이 폴더로 복사 (지점의 처음 파일 상태 · main.c)
  *   키 이름 = render.c 의 이름 (a · space · left …) · click@x;y · move@x;y · wheel@n · text@글자 (화면 단위)
  *   Alt+Space = 일시 정지 켬 / 끔 (게임에는 넘기지 않음 · render.c)
- *   (0.9.6b) 편집 채널: cmd · cmdSeq → gfx_emu_cmd → reply · cmdDone (자유 시점 · 오브젝트 고르기 · 실행 중 옮기기) */
+ *   편집 채널: cmd · cmdSeq → gfx_emu_cmd → reply · cmdDone (자유 시점 · 오브젝트 고르기 · 실행 중 옮기기) */
 #ifndef JB_WASM
 #include "rt.h"
 #include <stdio.h>
@@ -43,11 +43,11 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
     volatile int frames;
     volatile int speed;     /* 재생 배속 × 100 (0 = 100 · 10 ~ 1600) — 플러그인이 씀 */
     char macro[8192];       /* "ms d|u 키" 줄 (ms = 실행 순간부터) */
-    volatile int cmdSeq;    /* (0.9.6b) 편집 채널: 플러그인이 cmd 를 쓰고 1 늘림 */
+    volatile int cmdSeq;    /* 편집 채널: 플러그인이 cmd 를 쓰고 1 늘림 */
     volatile int cmdDone;   /* 실행기: 답 (reply) 을 쓴 뒤 cmdSeq 와 같게 */
     char cmd[1024];         /* pick · info · list · set · cam · outline · collider (gfx.c gfx_emu_cmd) */
     char reply[32768];
-    volatile int fullReq;   /* (0.10.2) 끼운 게임 창에서 F11 → 1 늘림 (플러그인이 전체화면 켬 / 끔) */
+    volatile int fullReq;   /* 끼운 게임 창에서 F11 → 1 늘림 (플러그인이 전체화면 켬 / 끔) */
 } EmuCtl;
 static EmuCtl *CT; static int lastSeq, lastStop, REPAINT;
 int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 명령 뒤 한 번 다시 그림 (일시 정지 중에는 게임 시계가 멈춰 화면을 그리지 않으므로) */
@@ -60,7 +60,7 @@ static char *DATA;
 #ifdef _WIN32
 static HWND PARENT, CHILD; static int lastW = -1, lastH = -1;
 #elif defined(__linux__) && !defined(JB_WASM) && !defined(__ANDROID__)
-#define EMU_X11 1   /* (0.10.1) 리눅스 Dev. 의 Emulator 탭에 끼움 */
+#define EMU_X11 1   /* 리눅스 Dev. 의 Emulator 탭에 끼움 */
 #include <dlfcn.h>
 #include <SDL.h>
 typedef struct SDL_SysWMinfo { SDL_version version; int subsystem; union { struct { void *display; unsigned long window; } x11; unsigned char dummy[64]; } info; } SDL_SysWMinfo;   /* SDL_syswm.h 의 그 꼴 (X11 머리 파일 없이) */
@@ -128,8 +128,8 @@ void emu_init(void) {
     if ((v = getenv("JDH_RUN_PLAY")) && *v) { char *s = readFile(v); if (s) { emu_keys_add(s, 0, 0); free(s); } }
     if ((v = getenv("JDH_RUN_PLAYTO")) && *v) { PLAYTO = atof(v); REPLAY = PLAYTO > 0; }
     if ((v = getenv("JDH_RUN_REC")) && *v) REC = fopen(v, "ab");
-    if ((v = getenv("JDH_RUN_PLAYPAUSE")) && *v == '1') PLAYPAUSE = 1;   /* (0.9.7a) 시점 슬라이더: 그 시각에 도착하면 멈춤 */
-    if ((v = getenv("JDH_RUN_EDIT")) && *v == '1') EDITOK = 1;           /* (0.9.7a) 게임 화면 우클릭 · 가운데 클릭 = 편집 (시범적 기능) */
+    if ((v = getenv("JDH_RUN_PLAYPAUSE")) && *v == '1') PLAYPAUSE = 1;   /* 시점 슬라이더: 그 시각에 도착하면 멈춤 */
+    if ((v = getenv("JDH_RUN_EDIT")) && *v == '1') EDITOK = 1;           /* 게임 화면 우클릭 · 가운데 클릭 = 편집 (시범적 기능) */
 #ifdef _WIN32
     if ((v = getenv("JDH_RUN_EMBED")) && *v) PARENT = (HWND)(uintptr_t)strtoull(v, NULL, 10);
     if (PARENT && !IsWindow(PARENT)) PARENT = NULL;
@@ -137,7 +137,7 @@ void emu_init(void) {
     if ((v = getenv("JDH_RUN_EMBED")) && *v) { XE.par = strtoul(v, NULL, 10); if (XE.par) setenv("SDL_VIDEODRIVER", "x11", 1); }   /* 끼우려면 X11 (Wayland 세션에서도 XWayland) */
 #endif
     if (CT) CT->replaying = REPLAY;
-    if (REPLAY) rt_fast(1);   /* (0.9.6b) 지점까지 빨리 감기 — 실제 시간을 기다리지 않음 */
+    if (REPLAY) rt_fast(1);   /* 지점까지 빨리 감기 — 실제 시간을 기다리지 않음 */
     if (CT && CT->speed) rt_speed(CT->speed / 100.0);
     if (CT && CT->pause) rt_pause(1);
 }
@@ -156,7 +156,7 @@ int emu_live_input(void) { return !REPLAY; }
 int emu_active(void) { return CT != NULL; }      /* Emulator 탭 안에서 실행 중 (일시 정지 중 시점 돌리기) */
 int emu_edit_ok(void) { return CT != NULL && EDITOK; }
 static double vt(void) { return T0 < 0 ? 0 : perf_now() - T0; }
-static void recM(int down, const char *key, int macro) {   /* (0.9.7a) 매크로가 한 입력은 D · U (시점 슬라이더는 이것만 다시 넣음) */
+static void recM(int down, const char *key, int macro) {   /* 매크로가 한 입력은 D · U (시점 슬라이더는 이것만 다시 넣음) */
     if (!REC || REPLAY) return;
     fprintf(REC, "%.1f %c %s\n", vt(), macro ? (down ? 'D' : 'U') : (down ? 'd' : 'u'), key); fflush(REC);
 }
@@ -221,7 +221,7 @@ void emu_poll(void) {
         { int sp = CT->speed > 0 ? CT->speed : 100; if (sp != (int)(rt_speed_now() * 100 + 0.5)) rt_speed(sp / 100.0); }   /* 재생 배속 */
         CT->paused = RT_PAUSE; CT->vt = vt(); CT->frames++;
         if (CT->macroStop != lastStop) { lastStop = CT->macroStop; emu_macro_stop(); }
-        if (CT->cmdSeq != CT->cmdDone) {   /* (0.9.6b) 편집 채널 — 일시 정지 중에도 */
+        if (CT->cmdSeq != CT->cmdDone) {   /* 편집 채널 — 일시 정지 중에도 */
             int sq = CT->cmdSeq; __sync_synchronize();
             char c[sizeof CT->cmd + 1]; memcpy(c, CT->cmd, sizeof CT->cmd); c[sizeof CT->cmd] = 0;
             gfx_emu_cmd(c, CT->reply, (int)sizeof CT->reply); REPAINT = 1; __sync_synchronize(); CT->cmdDone = sq;
@@ -241,7 +241,7 @@ void emu_poll(void) {
     if (i) { memmove(Q, Q + i, sizeof(Ev) * (nQ - i)); nQ -= i; }
     if (REPLAY && now >= PLAYTO) {   /* 지점에 도착 — 남은 (기록 뒤의) 입력은 버리고 멈춤 */
         REPLAY = 0; int w = 0; for (int k = 0; k < nQ; k++) if (Q[k].macro) Q[w++] = Q[k]; nQ = w;
-        if (PLAYPAUSE) { rt_pause(1); if (CT) CT->pause = 1; }   /* (0.9.7a) 시점 슬라이더 = 그 시각에서 멈춘 화면 */
+        if (PLAYPAUSE) { rt_pause(1); if (CT) CT->pause = 1; }   /* 시점 슬라이더 = 그 시각에서 멈춘 화면 */
         rt_fast(0); REPAINT = 1;
         if (CT) CT->replaying = 0;   /* 멈추지 않고 그대로 이어서 (멈추면 불러온 뒤 게임이 굳은 것처럼 보였음) */
         if (PLAYPAUSE) printf("⏸ %.1f초 시점입니다 (일시 정지)\n", PLAYTO / 1000);
@@ -263,8 +263,8 @@ void emu_poll(void) {
     }
 #endif
 }
-void emu_full_req(void) { if (CT && emu_embedded()) CT->fullReq++; }   /* (0.10.2) F11 (render.c) */
-void emu_pause_set(int on) { on = on ? 1 : 0; rt_pause(on); if (CT) CT->pause = on; }   /* (0.9.7a) 오버레이를 열면 멈춤 · 닫으면 되돌림 */
+void emu_full_req(void) { if (CT && emu_embedded()) CT->fullReq++; }   /* F11 (render.c) */
+void emu_pause_set(int on) { on = on ? 1 : 0; rt_pause(on); if (CT) CT->pause = on; }   /* 오버레이를 열면 멈춤 · 닫으면 되돌림 */
 /* 일시 정지 켬 / 끔 (Alt+Space) — 제어 파일에도 (플러그인 단추가 같은 상태를 보게) */
 void emu_toggle_pause(void) {
     int on = !RT_PAUSE; rt_pause(on); if (CT) CT->pause = on;

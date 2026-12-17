@@ -96,7 +96,7 @@ int jaw_call(Node *c, Env *env) {
     C.selfNow = env_self(env);
     const char *n = c->name;
     if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
-    if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; (0.10.0a) */
+    if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; */
     if (c->lm) { int st = S_OK; if (lm_stmt(c, env, &st)) return st; RT(c, "Locmitt 에 '%s' 명령어가 없습니다", n); }   /* Use Locmitt call lm; (locmitt.c) */
     if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */
         if (!c->jawJump) c->jawJump = !strcmp(n, "break") ? 1 : !strcmp(n, "return") ? 2 : 3;
@@ -134,7 +134,7 @@ int jaw_call(Node *c, Env *env) {
         gil_unlock(); fputs(s, stdout); fputc('\n', stdout); fflush(stdout); gil_lock();
         free(s); return S_OK;
     }
-    if (!strcmp(n, "setVarHouse")) {   /* (0.10.2) 이 공유 버퍼를 변수 집으로 (한 번만 · 같은 버퍼는 다시 써도 됨) */
+    if (!strcmp(n, "setVarHouse")) {   /* 이 공유 버퍼를 변수 집으로 (한 번만 · 같은 버퍼는 다시 써도 됨) */
         Value v = chkd(ev(c->args.v[0], env), c->args.v[0]);
         if (v.k != V_DATA || !v.u.dt->shared) { v_free(&v); RT(c, "setVarHouse 에는 공유 버퍼 (jaw.share 로 만든 data) 만 넣습니다 — 일반 data 는 자리가 바뀔 수 있어 C · 파이썬과 나눌 수 없습니다"); }
         if (HOUSE && HOUSE != v.u.dt) { v_free(&v); RT(c, "변수 집은 하나만 씁니다 — 이미 다른 공유 버퍼가 집입니다"); }
@@ -256,11 +256,11 @@ int jaw_call(Node *c, Env *env) {
     }
     if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
     if (!strcmp(n, "collectGarbage")) { RT_GC_REQ = 1; return S_OK; }   /* 다음 그리기 직전에 정리 (그리는 스레드에서 · 텍스쳐는 그 스레드만 지울 수 있음) */
-    if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (0.9.3b · 함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
+    if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
     if (!strcmp(n, "goTo")) { C.gotoLine = i32(evn(c->args.v[0], env)); C.gotoFile = c->file; C.gotoAt = c->line; return S_GOTO; }
     if (!strcmp(n, "label")) return S_OK;
-    if (n[0] == '_' && !strcmp(n, "__leave")) { v_free(&C.ret); C.ret = v_num(0); return S_RET; }   /* (0.10.2) returnVal(); */
+    if (n[0] == '_' && !strcmp(n, "__leave")) { v_free(&C.ret); C.ret = v_num(0); return S_RET; }   /* returnVal; */
     if (!strcmp(n, "break") || !strcmp(n, "return")) {
         if (c->ret) { C.ret = dcoD(chkd(ev(c->args.v[0], env), c->args.v[0]), c->retTy, c->retDims); return S_RET; }
         C.jump = c->jump; return !strcmp(n, "break") ? S_BREAK : S_CONT;
@@ -276,7 +276,7 @@ int jaw_call(Node *c, Env *env) {
         if (st != S_OK) { free(t); return st; }
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
     }
-    if (!strcmp(n, "__runCore") || !strcmp(n, "__runCores")) {   /* (0.10.1) run setCore(n){ } · run setMultiCore([…]){ } — 이 run 의 스레드를 그 코어에 묶음 (0 부터 · PC 코어 밖 = 로그 + 자동) */
+    if (!strcmp(n, "__runCore") || !strcmp(n, "__runCores")) {   /* run setCore(n){ } · run setMultiCore([…]){ } — 이 run 의 스레드를 그 코어에 묶음 (0 부터 · PC 코어 밖 = 로그 + 자동) */
         Value v = ev(c->args.v[0], env); int want[256], nw = 0, bad = 0, autoAll = 0, one = n[8] == 'e' && n[9] == 0;   /* "__runCore" · setMultiCore 목록에 -1 = 자동 배정 */
         int nc = jb_core_count();
         #define CORE_ADD(x) do { double q_ = (x); if (isfinite(q_) && q_ >= 0 && q_ < nc && q_ == floor(q_)) { if (nw < 256) want[nw++] = (int)q_; } else bad++; } while (0)
@@ -290,7 +290,7 @@ int jaw_call(Node *c, Env *env) {
         if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
         jb_pin_thread(want, nw); return S_OK;
     }
-    if (!strcmp(n, "__runVCore")) {   /* (0.10.1) run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
+    if (!strcmp(n, "__runVCore")) {   /* run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
         double f = evn(c->args.v[0], env);
 #ifndef JB_WASM
         extern void rt_vcore_set(int); extern int rt_core_share_n(void); int nv = rt_core_share_n();
@@ -301,7 +301,7 @@ int jaw_call(Node *c, Env *env) {
 #endif
         return S_OK;
     }
-    if (!strcmp(n, "setCoreShare")) {   /* (0.10.1) jaw.setCoreShare([70, 20, 10]); — 가상 코어 0, 1, 2 … 의 몫 (합 100 기준 · 남으면 등록 안 한 run 몫) · [] = 자동 */
+    if (!strcmp(n, "setCoreShare")) {   /* jaw.setCoreShare([70, 20, 10]); — 가상 코어 0, 1, 2 … 의 몫 (합 100 기준 · 남으면 등록 안 한 run 몫) · [] = 자동 */
         Value v = ev(c->args.v[0], env); double sh[64]; int ns = 0, bad = 0;
         if (v.k == V_NUM) { if (ns < 64) sh[ns++] = v.u.n; }
         else if (v.k == V_MAT) for (int i = 0; i < v.u.m->r * v.u.m->c && ns < 64; i++) sh[ns++] = v.u.m->d[i];
@@ -315,12 +315,12 @@ int jaw_call(Node *c, Env *env) {
 #endif
         return S_OK;
     }
-    if (!strcmp(n, "setMaxCore")) {   /* (0.10.1) jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
+    if (!strcmp(n, "setMaxCore")) {   /* jaw.setMaxCore(n); — 엔진이 나눠 쓰는 코어 수 (본 스레드 포함) · 0 = 자동 · PC 코어보다 크면 PC 코어 수 */
         double f = evn(c->args.v[0], env); extern void jb_set_max_core(int);
         if (!isfinite(f) || f < 0) RT(c->args.v[0], "코어 수는 0 (자동) 이상입니다 (받은 값: %g)", f);
         jb_set_max_core(f > 4096 ? 4096 : (int)f); return S_OK;
     }
-    if (!strcmp(n, "setFps")) {   /* (0.10.1) jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
+    if (!strcmp(n, "setFps")) {   /* jaw.setFps(n); — 초당 프레임 (1 ~ 1000 · 기본 60) · 모니터 주사율보다 높이면 주사율까지 (vsync) */
         double f = evn(c->args.v[0], env);
         if (!isfinite(f) || f < 1 || f > 1000) RT(c->args.v[0], "초당 프레임은 1 ~ 1000 입니다 (받은 값: %g)", f);
         RT_FPS = f; return S_OK;
@@ -338,7 +338,7 @@ int jaw_call(Node *c, Env *env) {
         rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
         return S_OK;
     }
-    if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* (0.10.1) jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
+    if (!strcmp(n, "breakRun") || !strcmp(n, "freezeRun") || !strcmp(n, "reviveRun")) {   /* jaw.breakRun("id") 멈춤 · freezeRun 얼림 · reviveRun 되살림 (얼린 것만 · 멈춘 run 은 되살리지 않음) */
         char *id = evs(c->args.v[0], env);
         if (strchr(id, '.') && !runDisOk(c->file)) { free(id); RT(c, "%s: \"run.오브젝트\" 꼴은 Use DisPlayer (또는 obJector) 가 있는 파일에서만 씁니다", n); }
         int r = rt_run_ctl(id, n[0] == 'b' ? 0 : n[0] == 'f' ? 1 : 2);

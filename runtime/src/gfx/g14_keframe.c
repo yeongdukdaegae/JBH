@@ -310,7 +310,7 @@ static int kTrackVal(KAnim *A, const char *part, int ty, double t, double *v, in
     }
     return got;
 }
-/* ---- 모션 클리닝 (0.9.10): kef.setClearMotion("애님") — 재생할 때 채널 값 (위치 · 회전 각 · 크기 · 피벗) 을 시간 창 (±KCLR ms · 이항 7 점 ≈ 가우스 σ 49 ms) 으로 평균
+/* ---- 모션 클리닝: kef.setClearMotion("애님") — 재생할 때 채널 값 (위치 · 회전 각 · 크기 · 피벗) 을 시간 창 (±KCLR ms · 이항 7 점 ≈ 가우스 σ 49 ms) 으로 평균
  *   키에서 꺾이는 빠르기 · 끊기는 이음새 · 짧은 떨림이 부드러워짐 · 처음 (0) 과 끝 (마지막 포인트) 에서는 창이 줄어 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 (offClearMotion 으로 돌아감) */
 #define KCLR 120.0
 static const double KCW[7] = {1, 6, 15, 20, 15, 6, 1};
@@ -363,7 +363,7 @@ static void kOwnT(KRig *G, KAnim *A, const char *part, double t, KT *T) {
     for (int q = 0; q < 3; q++) T->t[q] = -Ap[q] + T->piv[q] + (p[q] - P->o0[q]);
     memcpy(T->f, sc, sizeof sc); T->on = 1;
 }
-/* ---- 뼈 = 계층 (0.9.8): 코드로 부모 파트를 옮기거나 돌리면 뼈 자식이 (강도만큼) 관절 둘레로 따라옴 · 묶음이면 안의 것 전부 ---- */
+/* ---- 뼈 = 계층: 코드로 부모 파트를 옮기거나 돌리면 뼈 자식이 (강도만큼) 관절 둘레로 따라옴 · 묶음이면 안의 것 전부 ---- */
 static int kBoneKids(Obj *o) { if (!o || !nKBN) return 0; for (int b = 0; b < nKBN; b++) if (KBN[b].k > 0 && kPartObj(KBN[b].a) == o) return 1; return 0; }
 static void kXfLeaf(Obj *c, const double *Rk, const double *J, const double *dJ) {   /* c (묶음이면 안의 것 전부) 를 J 둘레로 Rk 만큼 돌리고 dJ 만큼 옮김 */
     if (!c || !c->m3) return;
@@ -514,7 +514,7 @@ static void kAnimStep(double now, double dt) {
     int w = 0; for (int i = 0; i < nKIN; i++) if (KIN[i].alive) KIN[w++] = KIN[i]; nKIN = w;
     if (nKTOUCH) redraw();
 }
-/* ---- 카메라 애니메이션 (0.9.8): kef.setAnim("cam.이름", "애님") — YunMint 카메라를 키프레임으로
+/* ---- 카메라 애니메이션: kef.setAnim("cam.이름", "애님") — YunMint 카메라를 키프레임으로
  *   1 = 눈 자리 [x, y, z] · 2 = 돌림 (X 위아래 · Y 좌우 · Z 기울임 · 도 · 재생 시작 때 방향 기준) · 3 = 배율 (첫 칸) · 4 = 보는 곳 [x, y, z]
  *   끝에 닿으면 그 자리에 멈춤 (stopAnim 까지 · 시각이 그대로면 다시 쓰지 않아 코드로 더 움직일 수 있음) · followObj 가 켜져 있으면 보는 방향은 followObj 가 이김 */
 typedef struct { const char *cam, *aid; KAnim *A; double t, last; int alive; double e0[3], a0[3], z0; } KCamI;
@@ -717,7 +717,7 @@ static int kefCall(Node *c, Env *env, const char *n) {
         if (ms <= 0) kAnimStep(perf_now(), 0);
         return S_OK;
     }
-    if (IS("setClearMotion") || IS("offClearMotion")) {   /* (0.9.10) 모션 클리닝 켜기 / 끄기 — 원본 키는 그대로 · 재생 중이면 다음 프레임부터 */
+    if (IS("setClearMotion") || IS("offClearMotion")) {   /* 모션 클리닝 켜기 / 끄기 — 원본 키는 그대로 · 재생 중이면 다음 프레임부터 */
         const char *aid = idArg(c, 0, env); KAnim *A = kAnimOf(aid);
         if (!A) RT(c, "애니메이션 '%s' 이(가) 없습니다 — kef.setAnim(\"오브젝트\", \"%s\"); 을 먼저 씁니다", aid, aid);
         A->clean = IS("setClearMotion") ? KCLR : 0;
@@ -759,12 +759,12 @@ static int kefCall(Node *c, Env *env, const char *n) {
 #undef IS
 /* Emulator · ModelList 가 경로를 그릴 때 (gfx_kef_paths): 경로마다 꺾은선 점 · 키프레임 자리 */
 int gfx_kef_route_n(void) { return nKRT; }
-int gfx_yun_cams(double (*eye)[3], double (*at)[3], int *mainIx, int cap) {   /* (0.9.8) Emulator 카메라 아이콘: YunMint 카메라 (없으면 0 · 메인 = CAM3) */
+int gfx_yun_cams(double (*eye)[3], double (*at)[3], int *mainIx, int cap) {   /* Emulator 카메라 아이콘: YunMint 카메라 (없으면 0 · 메인 = CAM3) */
     *mainIx = -1; if (!yunOn) return 0; int n = 0;
     for (int i = 0; i < nYun && n < cap; i++, n++) { Cam3 *k = ycam(i); memcpy(eye[n], k->eye, sizeof(double) * 3); memcpy(at[n], k->at, sizeof(double) * 3); if (i == yunMain) *mainIx = n; }
     return n;
 }
-int gfx_kef_cam_path(int a, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk) {   /* (0.9.8) 카메라 애니메이션 a 번째 (cam.*) 의 눈 자리 꺾은선 · 키프레임 자리 — 없으면 -1 */
+int gfx_kef_cam_path(int a, double (*out)[3], int cap, double (*kf)[3], int kcap, int *nk) {   /* 카메라 애니메이션 a 번째 (cam.*) 의 눈 자리 꺾은선 · 키프레임 자리 — 없으면 -1 */
     int k = -1; KAnim *A = NULL; for (int i = 0; i < nKAN; i++) if (kCamIx(KAN[i].owner) >= 0 && ++k == a) { A = &KAN[i]; break; }
     *nk = 0; if (!A) return -1; int has = 0; for (int i = 0; i < A->ntr; i++) if (A->tr[i].ty == 1) has = 1; if (!has) return 0;
     Cam3 *c = ycam(kCamIx(A->owner)); double e0[3]; memcpy(e0, c->eye, sizeof e0);

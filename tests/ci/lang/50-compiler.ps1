@@ -28,6 +28,18 @@ $env:JDH_INTERP = '1'; $i = cmd /c "Cg2Game.exe --no-box < NUL 2>&1"; $ic = $LAS
 foreach ($w in $want) { if ($c -notcontains $w) { Write-Host "✖ 2단계 컴파일: 없음 $w"; $bad++ } }
 if (-not ($c | Where-Object { "$_".Contains('main.jb:68  0으로 나눌 수 없습니다') })) { Write-Host '✖ 2단계: 오류 줄'; $bad++ }
 if (($c -join "`n") -ne ($i -join "`n") -or $cc -ne $ic) { Write-Host '✖ 2단계: 컴파일한 것과 실행기의 결과가 다릅니다'; $bad++ }
+# 3단계: 파일 · public 변수를 C 에서 바로 · 리스트 · 행렬 항목 빠른 길 (숫자가 아니면 실행기로) · goTo 몸통 (tests/fixtures/cgen3-main.jb)
+dist\bin\jdh.exe new project Cg3Game > $null; Copy-Item tests\fixtures\cgen3-main.jb Cg3Game\main.jb -Force
+$bo3 = cmd /c "dist\bin\jdh.exe build exe Cg3Game -o Cg3Game.exe 2>&1"; $bo3
+if ($LASTEXITCODE -or -not (Test-Path Cg3Game.exe)) { Write-Host '✖ 3단계: EXE 를 만들지 못했습니다'; exit 1 }
+$want3 = @('g=100000 gf=1.25001e+09 pc=200000', 'gwrap=-2147483648', 'a=2', 'b=3.5', 's=x1', 'L=[1, 2.5, 2, 40]', 'M=[6, "y5", 8] c=5', 'sum=10', 'goto n=4', 'after m=3', 'mm=188250 188125 374875')
+$env:JDH_CGEN_STAT = '1'; $c3 = cmd /c "Cg3Game.exe --no-box < NUL 2>&1"; $cc3 = $LASTEXITCODE; $env:JDH_CGEN_STAT = ''; $c3
+if (-not ($c3 | Where-Object { "$_".Contains('[cgen] 이어 붙임') })) { Write-Host '✖ 3단계: 컴파일된 코드가 붙지 않았습니다 (해시가 다름?)'; $bad++ }
+$c3 = @($c3 | Where-Object { -not "$_".StartsWith('[cgen]') })
+$env:JDH_INTERP = '1'; $i3 = cmd /c "Cg3Game.exe --no-box < NUL 2>&1"; $ic3 = $LASTEXITCODE; $env:JDH_INTERP = ''
+foreach ($w in $want3) { if ($c3 -notcontains $w) { Write-Host "✖ 3단계 컴파일: 없음 $w"; $bad++ } }
+if (-not ($c3 | Where-Object { "$_".Contains('main.jb:82  리스트 번호 3') })) { Write-Host '✖ 3단계: 오류 줄'; $bad++ }
+if (($c3 -join "`n") -ne ($i3 -join "`n") -or $cc3 -ne $ic3) { Write-Host '✖ 3단계: 컴파일한 것과 실행기의 결과가 다릅니다'; $bad++ }
 if ($bad) { Write-Host "✖ 컴파일러 시험 $bad 개 실패"; exit 1 }
 Write-Host '✔ 컴파일러 시험 통과'
 exit 0

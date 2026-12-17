@@ -41,7 +41,7 @@ static pthread_mutex_t gClkMu = PTHREAD_MUTEX_INITIALIZER;
 #define CLK_LOCK() ((void)0)
 #define CLK_UNLOCK() ((void)0)
 #endif
-/* (0.9.6b) 빨리 감기 (Emulator 지점 불러오기 · 시점 슬라이더): (0.9.7a) 게임 시계를 실제 시간과 떼어 놓음 — 주 반복 한 바퀴마다 4 ms 씩 (rt_fast_step)
+/* 빨리 감기 (Emulator 지점 불러오기 · 시점 슬라이더): 게임 시계를 실제 시간과 떼어 놓음 — 주 반복 한 바퀴마다 4 ms 씩 (rt_fast_step)
  *   기다리는 run 은 실제로 자지 않고 다음 바퀴를 기다림 (rt_sleep_ms) · 그리지 않음 → 컴퓨터가 낼 수 있는 가장 빠른 속도로 지점까지 (물리 한 걸음도 4 ms 그대로) */
 volatile int RT_FAST; static volatile double gFastT;
 static double clkRaw(double m) { return RT_PAUSE ? gFrozen : RT_FAST ? gFastT : gBase + (m - mBase) * gSpeed; }
@@ -76,8 +76,8 @@ void rt_speed(double k) { if (k < 0.05) k = 0.05; if (k > 16) k = 16; if (k == g
 double rt_speed_now(void) { return gSpeed; }
 static const char *const JAW_NOW_N[] = { "nowYear", "nowMonth", "nowDate", "nowDay", "nowHour", "nowMinute", "nowSecond", "nowMilli", "nowTime", "nowUtc" };
 int jaw_now_key(const char *name) { for (int i = 0; i < 10; i++) if (!strcmp(name, JAW_NOW_N[i])) return i; return -1; }
-double RT_FPS = 60;   /* (0.10.1) jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
-/* 시간대 (0.9.1): jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
+double RT_FPS = 60;   /* jaw.setFps(n): 초당 프레임 (그리기 · 프레임 기다리기 · 누름 판정이 모두 이 빠르기) · 기본 60 · 화면 주사율 (vsync) 이 위 한도 */
+/* 시간대: jaw.timeSetUtc(시간) 를 하면 nowYear ~ nowSecond · nowDay 가 UTC+시간 · 안 하면 이 컴퓨터의 시간대 (jaw.nowUtc = 지금 쓰는 시차) */
 static volatile int UTC_SET; static volatile double UTC_OFF;
 #ifdef JB_WASM
 __attribute__((import_module("jbw"), import_name("tzoff"))) double jbw_tzoff(void);   /* 브라우저의 시간대 (분 · 동쪽 +) — wasi 의 localtime 은 늘 UTC */
@@ -101,9 +101,9 @@ double jaw_now(int k) {
     struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
     long ms = ts.tv_nsec / 1000000;
 #ifndef JB_WASM
-    if (k == 8 && RT_REC) { static double rb = -1; if (rb < 0) rb = ts.tv_sec + ts.tv_nsec / 1e9 - perf_now() / 1000; return rb + perf_now() / 1000; }   /* (0.10.2) 녹화 중 = 게임 시계 (걸음 시계로 빨리 그려도 영상 속 시간이 맞게) */
+    if (k == 8 && RT_REC) { static double rb = -1; if (rb < 0) rb = ts.tv_sec + ts.tv_nsec / 1e9 - perf_now() / 1000; return rb + perf_now() / 1000; }   /* 녹화 중 = 게임 시계 (걸음 시계로 빨리 그려도 영상 속 시간이 맞게) */
 #endif
-    if (k == 8) {   /* (0.10.1) 처음 한 번 잰 실제 시각 + 단조 시계 (마이크로초 아래까지) — 밀리초로 자르면 165 Hz 에서 프레임 간격이 6 · 7 ms 로 번갈아 움직임이 떨리고, Windows 의 실제 시각은 더 거칠 수 있음 */
+    if (k == 8) {   /* 처음 한 번 잰 실제 시각 + 단조 시계 (마이크로초 아래까지) — 밀리초로 자르면 165 Hz 에서 프레임 간격이 6 · 7 ms 로 번갈아 움직임이 떨리고, Windows 의 실제 시각은 더 거칠 수 있음 */
         static double base = -1, m0; struct timespec mt; clock_gettime(CLOCK_MONOTONIC, &mt); double m = mt.tv_sec + mt.tv_nsec / 1e9;
         if (base < 0 || fabs(base + (m - m0) - (ts.tv_sec + ts.tv_nsec / 1e9)) > 1.0) { base = ts.tv_sec + ts.tv_nsec / 1e9; m0 = m; }   /* 시계를 고친 경우 (1 초 넘게 어긋남) 다시 맞춤 */
         return base + (m - m0); }
@@ -135,14 +135,14 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
     if (a < 0) a = 0; if (a > (double)n) a = (double)n; if (b > (double)n) b = (double)n; if (b < a) b = a;
     *s = (size_t)a; *e = (size_t)b;
 }
-static Data *HOUSE;   /* (0.10.2) 변수 집 (아래 house_*) */
+static Data *HOUSE;   /* 변수 집 (아래 house_*) */
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
 typedef struct GW { pthread_cond_t c; struct GW *next; int go; int init; int g; } GW;
 static GW *qh, *qt; static int gOwned; static int gWaiting;
 static __thread GW myW;
-/* (0.10.1) 코어 몫 (jaw.setCoreShare · run setVirtualCore): 몫이 정해지면 차례를 FIFO 대신 "몫 대비 덜 쓴 무리" 에게 줌 (stride scheduling)
+/* 코어 몫 (jaw.setCoreShare · run setVirtualCore): 몫이 정해지면 차례를 FIFO 대신 "몫 대비 덜 쓴 무리" 에게 줌 (stride scheduling)
  *   무리 g = run setVirtualCore(k) 의 k (0 …) · -1 = 등록 안 한 run · -2 = 엔진 (그리기 · 본 루프 — 늘 먼저)
  *   g 의 가상 시간 VT[g] += 쓴 ms / 몫 → 기다리는 무리 중 VT 가 가장 작은 쪽 · 오래 쉰 무리는 지금 기준으로 당겨 와 한꺼번에 몰아 받지 않음
  *   몫이 없으면 (자동) 예전처럼 FIFO */
@@ -170,7 +170,7 @@ static GW *vcPick(void) {   /* Gm 잡은 채 · 기다리는 것 중 하나를 �
 void rt_vcore_set(int k) { myG = k; }   /* run setVirtualCore(k) · -2 = 엔진 스레드 */
 double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 static void gil_lock_(void);
-void gil_lock(void) { gil_lock_(); if (HOUSE) house_load(); }   /* (0.10.2) 차례를 받으면 집 변수를 버퍼에서 다시 읽음 (다른 흐름 · C · 파이썬이 고쳤을 수 있음) */
+void gil_lock(void) { gil_lock_(); if (HOUSE) house_load(); }   /* 차례를 받으면 집 변수를 버퍼에서 다시 읽음 (다른 흐름 · C · 파이썬이 고쳤을 수 있음) */
 static void gil_lock_(void) {
     pthread_mutex_lock(&Gm);
     if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = myT0 = rt_mono(); return; }
@@ -184,7 +184,7 @@ static void gil_lock_(void) {
     C.sliceT = myT0 = rt_mono();
 }
 void gil_unlock(void) {
-    if (HOUSE) house_flush();   /* (0.10.2) 차례를 놓기 전에 고친 집 변수를 버퍼에 씀 */
+    if (HOUSE) house_flush();   /* 차례를 놓기 전에 고친 집 변수를 버퍼에 씀 */
     pthread_mutex_lock(&Gm);
     vcCharge();
     if (qh) { GW *w; if (VC_N) w = vcPick(); else { w = qh; qh = w->next; if (!qh) qt = NULL; } gWaiting--; w->go = 1; pthread_cond_signal(&w->c); }
@@ -208,13 +208,13 @@ static pthread_mutex_t Tm = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t Tc = PTHREAD_COND_INITIALIZER, Fc = PTHREAD_COND_INITIALIZER;
 static volatile long tickNo;
 volatile long RT_FRAME;
-/* (0.9.7a) 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
+/* 빨리 감기의 잠: 자는 run 은 깰 시각 (FNEXT) 을 알리고 다음 걸음을 기다림 · 주 반복은 그 시각까지만 시계를 옮기고 (실제 시간처럼 정확히)
  *   깨운 run 이 모두 GIL 을 한 번씩 잡을 때까지 (FPEND) 기다린 뒤 다음 걸음 — 실행 차례가 실제 시간과 같아 지점 · 시점 슬라이더가 원래 실행과 같은 상태 */
 static int FSLEEP; static volatile int FPEND, FAWAKE; static double FNEXT = 1e300; static __thread int tAwake;   /* tAwake = 이 run 이 깨어나 아직 다시 자지 않음 */
-volatile int RT_RUNACT;   /* (0.9.7a) 자지 않고 도는 run 수 — 미리보기 (--shot) 는 0 이 된 뒤 찍음 (시작 코드가 다 그린 첫 화면) */
+volatile int RT_RUNACT;   /* 자지 않고 도는 run 수 — 미리보기 (--shot) 는 0 이 된 뒤 찍음 (시작 코드가 다 그린 첫 화면) */
 static void actAdd(int d) { __atomic_add_fetch(&RT_RUNACT, d, __ATOMIC_ACQ_REL); }
 static int FRW_N; static volatile int FRW_PEND; static __thread int tFrAwake;
-static pthread_cond_t FRW_C = PTHREAD_COND_INITIALIZER;   /* (0.10.1) 프레임 차례가 끝남 (rt_frame_settle 이 잠들어 기다림 — 전에는 sched_yield 로 헛돌아 스크립트가 도는 동안 한 코어를 씀) */
+static pthread_cond_t FRW_C = PTHREAD_COND_INITIALIZER;   /* 프레임 차례가 끝남 (rt_frame_settle 이 잠들어 기다림 — 전에는 sched_yield 로 헛돌아 스크립트가 도는 동안 한 코어를 씀) */
 static void frAsleep(void) { if (tFrAwake) { tFrAwake = 0; if (__atomic_load_n(&FRW_PEND, __ATOMIC_ACQUIRE) > 0 && __atomic_sub_fetch(&FRW_PEND, 1, __ATOMIC_ACQ_REL) == 0) { pthread_mutex_lock(&Tm); pthread_cond_broadcast(&FRW_C); pthread_mutex_unlock(&Tm); } } }
 static void fastAsleep(void) { frAsleep(); if (tAwake) { tAwake = 0; __atomic_sub_fetch(&FAWAKE, 1, __ATOMIC_ACQ_REL); } }
 void rt_tick_signal(void) { pthread_mutex_lock(&Tm); tickNo++; if (RT_FAST) { FPEND = FSLEEP; FNEXT = 1e300; } pthread_cond_broadcast(&Tc); pthread_mutex_unlock(&Tm); }
@@ -238,7 +238,7 @@ void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까�
     double t0 = rt_mono();
     while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0) && rt_mono() - t0 < 1.5) sched_yield();
 }
-/* (0.10.1) 프레임 차례: 프레임을 기다리던 run (waitF 등) 을 깨운 뒤, 그 run 들이 한 바퀴 돌고 다시 기다릴 때까지 주 반복이 GIL 을 먼저 잡지 않음
+/* 프레임 차례: 프레임을 기다리던 run (waitF 등) 을 깨운 뒤, 그 run 들이 한 바퀴 돌고 다시 기다릴 때까지 주 반복이 GIL 을 먼저 잡지 않음
  *   (전에는 vsync 로 내보내기가 길면 주 반복이 바로 다음 그리기를 하느라 run 이 프레임을 건너뜀 → 화면은 165 인데 반복은 105) */
 void rt_frame_signal(void) { pthread_mutex_lock(&Tm); RT_FRAME++; __atomic_store_n(&FRW_PEND, FRW_N, __ATOMIC_RELEASE); pthread_cond_broadcast(&Fc); pthread_mutex_unlock(&Tm); }
 void rt_frame_settle(double maxMs) {
@@ -263,13 +263,13 @@ static void tswait(pthread_cond_t *cv, volatile long *ctr, double maxMs) {
 }
 void rt_wait_tick(void) { tswait(&Tc, &tickNo, 20); }
 void rt_wait_frame(void) { tswait(&Fc, &RT_FRAME, 100); }
-/* (0.10.1 · 사용자 frame.txt: 「사막 120 · 드문드문 드롭」) 정밀하게 쉼 — Windows 는 nanosleep 이 짧은 쉼도 타이머 한 칸 (최대 약 15 ms) 까지 늘려
+/* 정밀하게 쉼 — Windows 는 nanosleep 이 짧은 쉼도 타이머 한 칸 (최대 약 15 ms) 까지 늘려
    그릴 것이 적은 장면이 64 fps 에 묶였음 (기록: 잠 13.7 · 넘침 최대 11.8 ms). 고해상도 대기 타이머로 목표 1 ms 앞까지 자고 나머지는 양보하며 기다림 · JDH_NOPSLEEP=1 = 예전 */
 static void psleep(double ms) {
     if (ms <= 0) return;
 #ifdef _WIN32
     static int off = -1; if (off < 0) off = getenv("JDH_NOPSLEEP") != NULL;
-    /* (0.10.1) Emulator 탭에 끼운 창은 예전처럼 (Windows 는 다른 프로세스의 부모 창과 입력 대기열을 함께 써서 · 바쁜 기다림이 Dev. 쪽 메시지를 붙잡아 CI 의 Emulator 시험이 멈췄음) */
+    /* Emulator 탭에 끼운 창은 예전처럼 (Windows 는 다른 프로세스의 부모 창과 입력 대기열을 함께 써서 · 바쁜 기다림이 Dev. 쪽 메시지를 붙잡아 CI 의 Emulator 시험이 멈췄음) */
     if (!off && !emu_embedded()) {
         static __thread HANDLE tm; static __thread int tried;
         if (!tm && !tried) { tried = 1; tm = CreateWaitableTimerExW(NULL, NULL, 0x00000002 /* CREATE_WAITABLE_TIMER_HIGH_RESOLUTION */, 0x1F0003 /* TIMER_ALL_ACCESS */); if (!tm) tm = CreateWaitableTimerW(NULL, TRUE, NULL); }
@@ -282,7 +282,7 @@ static void psleep(double ms) {
     struct timespec t = {(time_t)(ms / 1000), (long)(fmod(ms, 1000) * 1e6)}; nanosleep(&t, NULL);
 }
 void rt_sleep_ms(double ms) {
-    if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* (0.9.7a) 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
+    if (RT_FAST && ms > 0 && !RT_PAUSE) { fastWait(ms); return; }   /* 빨리 감는 중: 깰 시각을 알리고 다음 걸음까지 */
     fastAsleep(); if (ms > 0) actAdd(-1); gil_unlock();
     if (ms > 0) { struct timespec t; t.tv_sec = (time_t)(ms / 1000); t.tv_nsec = (long)(fmod(ms, 1000) * 1e6); while (nanosleep(&t, &t) && errno == EINTR); }
     else sched_yield();
@@ -290,7 +290,7 @@ void rt_sleep_ms(double ms) {
 }
 
 #endif
-/* ---------- (0.10.2) 변수 집 — jaw.setVarHouse 의 공유 버퍼 안에 사는 변수 (var house)
+/* ---------- 변수 집 — jaw.setVarHouse 의 공유 버퍼 안에 사는 변수 (var house)
  *   JB 쪽은 보통 칸 (Slot.v) 을 그대로 쓰고, C · 파이썬을 부르기 전 · 뒤와 차례 (GIL) 가 바뀔 때 버퍼와 맞춤 (house_flush · house_load)
  *   버퍼 자리: int = 4바이트 정수 · float = 8바이트 실수 · bit = 1바이트 · matrix[r, c] = 실수 r×c 개 (행 순서) — 8바이트 맞춤 */
 typedef struct { const char *name; int ty, r, c, off; } HVar;
@@ -330,8 +330,8 @@ static void houseUnreg(Slot *s) { int k = s->house - 1; if (k >= 0 && k < NHR &&
 static unsigned long ENV_ID;
 Env *env_new(Env *p) { Env *e = jb_calloc(sizeof(Env)); e->p = p; e->tk = p ? p->tk : NULL; e->id = ++ENV_ID; return e; }
 static void env_free(Env *e) {
-    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; if (i < e->nalloc) e->s[i] = NULL; continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘김 (환경만 놓음) */ for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
-/* 환경 풀 (0.10.0b · 함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; if (i < e->nalloc) e->s[i] = NULL; continue; } v_free(&e->s[i]->v); }   /* ref 로 붙잡힌 칸은 클로저에 넘김 (환경만 놓음) */ for (int i = 0; i < e->nalloc; i++) free(e->s[i]); free(e->s); free(e->runEnvs); free(e); }
+/* 환경 풀 (함수 부르기 · var 가 있는 블록) — 부를 때마다 calloc · free 하던 Env · Slot 을 스레드 (run) 마다 모아 두고 다시 씀
  *   다시 쓸 때 새 id 를 받으므로 변수 자리 캐시 (cId) 는 예전 환경과 섞이지 않음 · 값은 돌려줄 때 모두 놓음 */
 static __thread Env *EPOOL; static __thread int EPOOL_N;
 static Env *env_take(Env *p) {
@@ -344,7 +344,7 @@ static Env *env_take(Env *p) {
 }
 static void env_give(Env *e) {
     if (EPOOL_N >= 256 || e->cap > 64) { env_free(e); return; }
-    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; e->s[i] = jb_calloc(sizeof(Slot)); continue; } v_free(&e->s[i]->v); }   /* (0.10.1) ref 로 붙잡힌 칸은 클로저에 넘기고 새 칸으로 (다시 쓸 때 클로저의 값을 덮지 않게) */
+    for (int i = 0; i < e->n; i++) { if (e->s[i]->house) houseUnreg(e->s[i]); if (e->s[i]->pins > 0) { e->s[i]->orphan = 1; e->s[i] = jb_calloc(sizeof(Slot)); continue; } v_free(&e->s[i]->v); }   /* ref 로 붙잡힌 칸은 클로저에 넘기고 새 칸으로 (다시 쓸 때 클로저의 값을 덮지 않게) */
     e->n = 0; e->p = EPOOL; EPOOL = e; EPOOL_N++;
 }
 Slot *env_get(Env *e, const char *n) {
@@ -424,7 +424,7 @@ Value dflt(int ty, const int *dims) {
 }
 static Value dynChk(Value v, Node *n) {
     int w = n->chk;
-    if (isRec(w)) {   /* (0.10.1) 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝 */
+    if (isRec(w)) {   /* 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝 */
         Value r; if (rec_from(v, w, &r)) { v_free(&v); return r; }
         char *k = kind_txt(v); RT(n, "항목이 %s 이(가) 아닙니다 (값: %s)", ty_name(w), k);
     }
