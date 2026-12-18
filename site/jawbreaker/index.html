@@ -395,11 +395,23 @@ run{
     list = list.filter(r => !r.draft && !r.prerelease);
     if (!list.length) throw 0;
     box.innerHTML = list.map((r, i) => row(r, i, latest && latest.tag_name)).join('');
-    if (list.length > SHOW){ more.hidden = false; more.textContent = T('showOlder', {n: list.length - SHOW}, 'Show {n} older releases'); }
+    if (list.length > SHOW){ more.hidden = false; label(); }
   }).catch(() => {
     box.innerHTML = '<div class="rel-msg">' + T('error_html', null, 'Couldn\'t load the release list right now. <a href="https://github.com/yeongdukdaegae/JBH/releases">See all releases on GitHub ↗</a>') + '</div>';
   });
-  more.addEventListener('click', () => { box.querySelectorAll('.rel[hidden]').forEach(e => e.hidden = false); more.hidden = true; });
+  /* 펼치기 ↔ 접기 */
+  let open = false;
+  const label = () => {
+    const n = box.querySelectorAll('.rel').length - SHOW;
+    more.textContent = open ? T('hideOlder', {n}, 'Hide {n} older releases') : T('showOlder', {n}, 'Show {n} older releases');
+    more.setAttribute('aria-expanded', open);
+  };
+  more.addEventListener('click', () => {
+    open = !open;
+    box.querySelectorAll('.rel').forEach((e, i) => { if (i >= SHOW) e.hidden = !open; });
+    label();
+    if (!open) box.querySelectorAll('.rel')[SHOW - 1].scrollIntoView({block: 'nearest'});   // 접으면 목록 끝으로
+  });
 })();
 </script>
 </body>
