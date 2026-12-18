@@ -79,7 +79,7 @@ h1{margin:10px 0 12px;font-size:clamp(44px,7vw,80px);line-height:1;letter-spacin
 .facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
 .facts span{font:600 12px var(--mono);padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--dim)}
 .spin-zone{padding:40px;margin:-40px;display:grid;place-items:center}
-.logo-link{display:block;line-height:0;border-radius:22%}   /* 누르면 최신 릴리스 */   /* 아이콘 둘레 40px 까지 = 「근처」 */
+.logo-link{display:block;line-height:0;border-radius:22%}   /* 누르면 소개 페이지 (jawbreaker/) */   /* 아이콘 둘레 40px 까지 = 「근처」 */
 .logo.spin{animation:jawspin .7s cubic-bezier(.3,1.4,.5,1)}
 @keyframes jawspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.logo.spin{animation:none}}
@@ -145,7 +145,7 @@ footer a{color:var(--dim)}
       <div class="card">
         <div class="spin-zone" id="spinZone">
         <!-- JawBreaker 로고: win/jdh.svg (사용자 그림) (검은 판 · 세 겹을 가장 밝은 파랑 #255ff5 고리 하나로 · 흰 점 · 모서리만 둥글게) -->
-        <a class="logo-link" href="https://github.com/yeongdukdaegae/JBH/releases/latest" aria-label="JawBreaker — latest release"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a>
+        <a class="logo-link" href="jawbreaker/" aria-label="About JawBreaker"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a>
         </div>
         <div class="kicker">Product 01 · <span id="ver">v0.10.3</span></div>
         <h1>JawBreaker</h1>

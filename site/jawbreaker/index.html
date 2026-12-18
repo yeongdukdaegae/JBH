@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JawBreaker — Snacks Found.</title>
+<meta name="description" content="JawBreaker — a programming language and editor by Snacks Found.">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<!--
+  JawBreaker 소개 페이지 — 첫 페이지 (../index.html) 의 JawBreaker 아이콘을 누르면 옴
+  ※ 글은 임시 초안 (영어) · 구역마다 「✎」 주석 아래를 바꿔 쓰면 됨 · 구역을 빼거나 순서를 바꿔도 됨
+-->
+<style>
+:root{
+  --bg:#0e0e10; --panel:#16171a; --line:#242529; --text:#d6d8dd; --dim:#767a82; --strong:#f4f5f7; --code:#121316;
+  --jaw:#4b7bff; --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"D2Coding",ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#ffffff;--panel:#f6f7f9;--line:#dee0e5;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--code:#f6f7f9;--jaw:#255ff5;
+    --mint:#0a8764;--pink:#d02464;--lemon:#a86800;--grape:#6840d6;--sky:#146ec8;--peach:#c46014;color-scheme:light}
+}
+@media (prefers-color-scheme:dark){svg rect[fill="#111"],.mono rect{stroke:#3a3c42;stroke-width:1.5}.mono rect{stroke-width:6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:8px}
+code{font-family:var(--mono);font-size:.92em}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+
+/* 맨 위 (첫 페이지와 같음) */
+header{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+header .in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
+.found{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-.02em;color:var(--strong);font-size:17px;flex:none}
+.found svg{width:30px;height:30px}
+.products{display:flex;gap:4px;margin-left:auto}
+.products a{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap}
+.products a svg{width:22px;height:22px;flex:none}
+.products a:hover{color:var(--strong);background:var(--panel)}
+.products a[aria-current=page]{color:var(--strong);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.products .label{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding-right:8px;align-self:center}
+@media (max-width:560px){.products .label{display:none}.products a span{display:none}.products a{padding:7px}}
+
+/* 첫 구역 */
+.hero{padding:80px 0 64px;text-align:center;position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero::before{content:"";position:absolute;inset:-30% -10% auto;height:120%;background:radial-gradient(40% 45% at 50% 35%,color-mix(in srgb,var(--jaw) 20%,transparent),transparent 70%);pointer-events:none}
+.hero .wrap{position:relative}
+.hero svg.logo{width:104px;height:104px}
+.kicker{margin-top:22px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--jaw)}
+h1{margin:10px 0 14px;font-size:clamp(44px,7vw,76px);line-height:1;letter-spacing:-.045em;color:var(--strong);font-weight:800}
+.lede{margin:0 auto 28px;max-width:34em;color:var(--dim);font-size:clamp(16px,1.7vw,19px)}
+.lede b{color:var(--text);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:650;font-size:15px;padding:12px 18px;border-radius:12px;border:1px solid var(--line);color:var(--strong);background:var(--panel)}
+.btn:hover{border-color:var(--dim)}
+.btn.primary{background:var(--strong);color:var(--bg);border-color:var(--strong)}
+
+/* 구역 */
+section.block{padding:80px 0;border-bottom:1px solid var(--line)}
+.head{margin-bottom:32px;max-width:40em}
+.head .k{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--jaw)}
+.head h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em;line-height:1.1;margin:8px 0 10px;color:var(--strong)}
+.head p{margin:0;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+.item{padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.item b{display:block;color:var(--strong);margin-bottom:6px}
+.item p{margin:0;font-size:14px;color:var(--dim)}
+.item code{color:var(--jaw)}
+
+.two{display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:start}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+.editor{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--code)}
+.editor .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font:12.5px var(--mono);color:var(--dim)}
+.editor .bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.editor .bar span{margin-left:8px}
+.editor pre{margin:0;padding:18px 20px;overflow:auto;font:13.5px/1.7 var(--mono);color:var(--text)}
+.t-k{color:var(--grape)}.t-s{color:var(--lemon)}.t-n{color:var(--peach)}.t-c{color:var(--dim);font-style:italic}.t-l{color:var(--mint)}.t-f{color:var(--sky)}
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
+.points li{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:14px;color:var(--dim)}
+.points b{display:block;color:var(--strong);font-size:15px;margin-bottom:2px}
+
+.libs{display:flex;flex-wrap:wrap;gap:8px}
+.libs span{font:600 13px var(--mono);padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.libs span em{font-style:normal;color:var(--dim);font-weight:500}
+
+.outs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:700px){.outs{grid-template-columns:1fr}}
+.out{padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.out h3{margin:0 0 6px;font:700 22px var(--mono);color:var(--strong)}
+.out p{margin:0;font-size:14px;color:var(--dim)}
+
+.end{padding:80px 0;text-align:center}
+.end h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em;margin:0 0 10px;color:var(--strong)}
+.end p{color:var(--dim);margin:0 0 24px}
+
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+footer .in{max-width:1200px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--dim)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <a class="found" href="../" aria-label="Snacks Found. home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><mask id="bite"><rect width="64" height="64" fill="#fff"/><circle cx="47" cy="17" r="9" fill="#000"/></mask><rect width="64" height="64" rx="14" fill="#111"/><circle cx="32" cy="32" r="19" fill="#fff" mask="url(#bite)"/></svg>
+      Snacks Found.
+    </a>
+    <nav class="products" aria-label="Products">
+      <span class="label">Products</span>
+      <a href="./" aria-current="page">
+        <svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
+        <span>JawBreaker</span>
+      </a>
+      <a href="../#coming-soon">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
+        <span>Coming soon</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ✎ 첫 구역: 한 줄 소개 -->
+<section class="hero">
+  <div class="wrap">
+    <svg class="logo mono" viewBox="0 0 256 256" role="img" aria-label="JawBreaker logo"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
+    <div class="kicker">About JawBreaker</div>
+    <h1>Hard on the outside.<br>Sweet all the way through.</h1>
+    <p class="lede">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
+    <div class="ctas">
+      <a class="btn primary" href="../">Download</a>
+      <a class="btn" href="#taste">See the code</a>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 왜 JawBreaker 인가 -->
+<section class="block" id="why">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">Why</span>
+      <h2>One file. Every layer.</h2>
+      <p>Most projects start as a pile of tools glued together. JawBreaker starts with one file and grows layer by layer, like the candy it is named after.</p>
+    </div>
+    <div class="grid">
+      <div class="item"><b>Readable by default</b><p>Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do.</p></div>
+      <div class="item"><b>Batteries included</b><p>2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in.</p></div>
+      <div class="item"><b>Write once, ship everywhere</b><p>The same code becomes a desktop app, a web page or an Android app.</p></div>
+      <div class="item"><b>Plays well with others</b><p>Call into C, Python and JavaScript, or write your own libraries in C.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 언어 맛보기 (코드는 docs/ai/sample-2d.jb 를 줄인 것) -->
+<section class="block" id="taste">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">The language</span>
+      <h2>A whole game in a screenful.</h2>
+      <p>Move the paddle with ← → and catch the falling ball.</p>
+    </div>
+    <div class="two">
+      <div class="editor">
+        <div class="bar"><i></i><i></i><i></i><span>main.jb</span></div>
+        <pre><code id="code">Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+
+var int call score = 0;
+
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
+    col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
+        if [obj.ball.Ypos &lt; -270]{
+            score = score + 1;
+            obj.ball.Ypos = 300;
+        }
+        dis.waitF(1);
+    }
+}</code></pre>
+      </div>
+      <ul class="points">
+        <li><b>Libraries by name</b><code>Use … call …;</code> brings a library in under a short alias.</li>
+        <li><b>Objects you can touch</b>Every object has an id; read and write it as <code>obj.ball.Ypos</code>.</li>
+        <li><b>Loops that wait</b><code>dis.waitF(1)</code> waits one frame — no callbacks to wire up.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 에디터 -->
+<section class="block" id="editor">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">The editor</span>
+      <h2>JawBreaker Dev.</h2>
+      <p>A fast, native editor built for the language — and a command-line tool, <code>jdh</code>, for everything else.</p>
+    </div>
+    <div class="grid">
+      <div class="item"><b>Autocomplete &amp; manual</b><p>Every built-in command is documented right where you type.</p></div>
+      <div class="item"><b>Live preview</b><p>See the game run beside your code with the Emulator.</p></div>
+      <div class="item"><b>Plugins &amp; themes</b><p>Extend the editor and make it yours.</p></div>
+      <div class="item"><b>Light on memory</b><p>A few megabytes of RAM, even with plugins on.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 라이브러리 (Use 이름 · call 별칭) -->
+<section class="block" id="libraries">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">Built in</span>
+      <h2>Layers of flavor.</h2>
+      <p>Built-in libraries, each a single <code>Use</code> away.</p>
+    </div>
+    <div class="libs">
+      <span>jawbreaker <em>core</em></span><span>DisPlayer <em>2D</em></span><span>obJector <em>3D</em></span>
+      <span>colliders <em>2D physics</em></span><span>jook <em>3D physics</em></span><span>wakppuBall <em>soft bodies</em></span>
+      <span>Fluwery <em>liquids</em></span><span>SteamFunk <em>gas</em></span><span>Terra <em>terrain</em></span>
+      <span>optix <em>light</em></span><span>GLManager <em>GPU</em></span><span>KefRame <em>animation</em></span>
+      <span>YunMint <em>3D camera</em></span><span>SeongBin <em>2D camera</em></span><span>Canvas <em>input</em></span>
+      <span>Magellan <em>images</em></span><span>soundMaster <em>sound</em></span><span>Zerver <em>networking</em></span>
+      <span>Store <em>storage</em></span><span>Locmitt <em>peer-to-peer</em></span><span>PageJaw <em>web pages</em></span>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 내보내기 -->
+<section class="block" id="ship">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">Ship it</span>
+      <h2>Same code, three ways out.</h2>
+    </div>
+    <div class="outs">
+      <div class="out"><h3>EXE</h3><p>A standalone desktop app for Windows, macOS and Linux.</p></div>
+      <div class="out"><h3>HTML</h3><p>A web page that runs in any modern browser.</p></div>
+      <div class="out"><h3>APK</h3><p>An Android app, touch controls included.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 끝 -->
+<section class="end">
+  <div class="wrap">
+    <h2>Ready for a bite?</h2>
+    <p>JawBreaker is free and open source under the Apache License 2.0.</p>
+    <div class="ctas">
+      <a class="btn primary" href="../">Download JawBreaker Dev.</a>
+      <a class="btn" href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="in">
+    <span>© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+  </div>
+</footer>
+
+<script>
+/* 코드 색칠 (첫 페이지 초안과 같은 규칙) */
+(() => {
+  const el = document.getElementById('code'), src = el.textContent;
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const KW = /^(Use|call|var|int|float|string|bit|func|run|loop|if|else|return|true|false)$/, LIB = /^(jaw|dis|col|obj)$/;
+  const re = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(-?\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([\s\S])/g;
+  let out = '', m;
+  while ((m = re.exec(src))){
+    if (m[1]) out += `<span class="t-c">${esc(m[1])}</span>`;
+    else if (m[2]) out += `<span class="t-s">${esc(m[2])}</span>`;
+    else if (m[3]) out += `<span class="t-n">${m[3]}</span>`;
+    else if (m[4]){ const w = m[4], n = src[re.lastIndex];
+      out += KW.test(w) ? `<span class="t-k">${w}</span>` : LIB.test(w) && n === '.' ? `<span class="t-l">${w}</span>` : n === '(' ? `<span class="t-f">${w}</span>` : w; }
+    else out += esc(m[5]);
+  }
+  el.innerHTML = out;
+})();
+</script>
+</body>
+</html>
