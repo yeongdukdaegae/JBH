@@ -131,6 +131,7 @@ Terra *ter_new(const char *id, const double *pos, const double *ext, int nx, int
 void ter_free(Terra *T);
 int ter_png(Terra *T, const unsigned char *b, size_t len);         /* 회색 높이 그림 → 높이 (그림 크기 = 격자 · 1025 넘으면 줄임) — 0 = 읽지 못함 */
 void ter_noise(Terra *T, int seed, double rough);
+double ter_wnoise(int seed, double rough, double fq, double x, double z);   /* 월드 잡음 (세계 좌표 · 0 ~ 1) */
 void ter_dirty(Terra *T, int i0, int j0, int i1, int j1);          /* 법선 · 조각 범위 다시 · 텍스쳐 다시 굽기 */
 int ter_at(const Terra *T, double x, double z, double *y, double *n);   /* 세계 x · z 의 높이 (세계 y) · 법선 — 밖이면 0 */
 void ter_raise(Terra *T, double x, double z, double r, double amt);
@@ -161,6 +162,11 @@ typedef struct { const char *id, *a, *b; double th; unsigned char c[4]; int dim;
 #define VLN_MAX 1024
 extern VLine VLN[VLN_MAX]; extern int nVLN;
 int gfx_vline_end(const VLine *L, int k, double *p);   /* k 0 = a · 1 = b 의 가운데 (3D 는 x y z) · 없으면 0 */
+typedef struct { float p[3], v[3], age, life, r0, a, rs, uv[4]; unsigned char c[3], dim; void *img; } FogP;   /* 점 안개 덩어리 (oje · dis.setFog) */
+#define FOGP_MAX 4096
+extern FogP FOGP[FOGP_MAX]; extern int nFOGP;
+void gfx_fog_step(int dim, double dt);   /* 안개 뿜기 · 움직이기 (그리기 쪽이 프레임마다 부름) */
+double gfx_fog_inside(const double *eye, float *rgb);   /* 카메라가 안개 덩어리 안 → 덮는 진하기 0~1 (색 rgb 0~255) */
 void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
@@ -168,7 +174,8 @@ extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern in
 extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND;
 typedef struct { int on; float b, c, s, w, g, t[3], tk, vk, vr; } ColGrade; extern ColGrade CGR[2];   /* 색 보정: [0] = dis. (2D 오브젝트 뒤 · UI 앞) · [1] = oje. (3D 뒤) */
 #define M3BM(m) ((m)->blend == 8 ? 0 : (m)->blend ? (m)->blend : OPX_BLEND)   /* 섞기 방식: blend 0 = 전체 값 따름 · 1–7 = 방식 · 8 = 따로 보통 */
-typedef struct { int on; double ang, rad, str; char tex[256]; } SkyBody; extern SkyBody SKY_SUN, SKY_MOON;   /* tra.setSun · setMoon (하늘 · 시간대) */ extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
+typedef struct { int on; double ang, rad, str; char tex[256]; } SkyBody; extern SkyBody SKY_SUN, SKY_MOON;
+typedef struct { int on; char tex[256]; double h, dir[2], rate; } SkyCloud; extern SkyCloud SKY_CLOUD;   /* tra.setCloud (구름층) */   /* tra.setSun · setMoon (하늘 · 시간대) */ extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
 extern Cave **CAVES; extern int nCAVES; int cave_surf_open(const Terra *T, double x, double z); double cave_surf_val(const Terra *T, double x, double z); double cave_min_cs(const Terra *T);
 Cave *cave_new(const char *id, Terra *T, double cs);
 double cave_base(const Cave *C, double x, double y, double z);   /* 바탕 (지형 아래 · 바위 덩어리 안 = 양수) */
@@ -292,7 +299,7 @@ typedef struct Model3 { const char *name; int nv; int bbN; const void *bbV; doub
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend;   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend; double bflt; float bspl;   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 /* jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
  *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
 typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */
@@ -366,6 +373,7 @@ typedef struct Obj {
     int layer, hasLayer;
     const char **tags; int ntags;
     int off;
+    int strm, slp, slpOff;     /* oje.setStream: 월드 반경 밖이면 잠듦 (slp · 그리기 · 물리 멈춤 = off 를 대신 켬 · slpOff = 잠들 때 off 를 켠 것이 이쪽) */
     int *scenes; int nscenes; int hasScenes;   /* -1 = '*' */
     int hasTex; TexUse tex; double texRot;   /* texRot = mag.rotateTexture 로 돌린 각도 (도 · 시계 반대 +) */
     Anime *an;

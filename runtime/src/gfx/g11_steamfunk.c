@@ -184,6 +184,13 @@ static void gBodies2(GasX *G, double dt) {
 }
 static void gBodies3(GasX *G, Obj **B, int nb, double dt) {
     memset(G->sol, 0, G->n);
+    static int toff = -1; if (toff < 0) toff = getenv("JDH_NOTERSOFT") != NULL;
+    if (nTERS && !toff) { double h = G->g.cs;   /* Terra 땅 아래 칸 = 막힘 (멈춘 벽) */
+        for (int kz = 0; kz < G->nz; kz++) for (int i = 0; i < G->nx; i++) {
+            double x = G->g.lo[0] + (i + 0.5) * h, z = G->g.lo[2] + (kz + 0.5) * h, y; if (!terGround(x, z, &y, NULL, NULL)) continue;
+            int jt = (int)floor((y - G->g.lo[1]) / h - 0.5); if (jt >= G->ny) jt = G->ny - 1;
+            for (int j = 0; j <= jt; j++) { int cc = gI(G, i, j, kz); G->sol[cc] = 1; for (int a = 0; a < 3; a++) G->sv[a][cc] = 0; G->g.d[cc] = 0; G->g.T[cc] = 0; } }
+    }
     for (int b = 0; b < nb; b++) {
         Obj *o = B[b]; M3 *m = o->m3; if (m->btrig || !live(o)) continue;
         double c[3]; bodyC(o, c); double hs[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2}; int ball = m->body == 2; if (ball) hs[0] = hs[1] = hs[2] = m->brad;
@@ -562,6 +569,7 @@ static void jookHidden(Obj **B, int nb) {   /* jook.setOccludedStatic: 눈 → �
         m->bhid = (char)hid;
     }
 }
+static void seaForces(Obj **B, int nb, double h);
 static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
@@ -605,6 +613,7 @@ static void boxStep(void) {
             if (m->bvel[0] != 0 || m->bvel[1] != 0 || m->bvel[2] != 0) { double d[3] = {m->bvel[0] * h, m->bvel[1] * h, m->bvel[2] * h}; bodyMove(B[i], d); moved = 1; }
             if (m->brot && (m->bw[0] != 0 || m->bw[1] != 0 || m->bw[2] != 0)) { bodySpin(B[i], h); moved = 1; }
         }
+        seaForces(B, nb, h);   /* jook.setFloat (바다 · 호수) */
         int nc = 0; Obj **P; int np = jookMerged(B, nb, &P);   /* 붙은 정적 상자는 큰 상자 하나로 */
         if (JOOK_HID && s == 0) jookHidden(B, nb);
         char *fix = jb_alloc(np ? np : 1); for (int i = 0; i < np; i++) fix[i] = P[i]->m3->btrig || sbOf(P[i]) ? 2 : bodyInvM(P[i]) == 0;
@@ -684,6 +693,12 @@ static int boxCall(Node *c, Env *env, const char *n) {
     if (IS("setArcadePhysics")) { ARCADE = 1; return S_OK; }
     if (IS("setOccludedStatic")) { JOOK_HID = evn(c->args.v[0], env) != 0; if (!JOOK_HID) FOR_OBJ(o) if (o->kind == OK_M3D && o->m3) o->m3->bhid = 0; return S_OK; }   /* 카메라에서 벽 · 지형에 가린 움직이는 몸은 정적 콜라이더와만 부딪힘 (움직이는 몸끼리는 건너뜀 · 처음 켬) */   /* 유체 · 부피 · 바람 · 파열이 콜라이더에 주는 힘을 끔 (프로그램 전체) */
     if (IS("setGravity")) { boxGrav = numArg(c->args.v[0], env); return S_OK; }
+    if (IS("setFloat")) {   /* jook.setFloat("id", 밀도 비율) — 바다 · 호수에 뜸 (몸 밀도 ÷ 물 밀도 · 0 = 끔) */
+        needObj(c); const char *in = jb_in(idArg(c, 0, env)); Obj *o = obj_get(in); double r = numArg(c->args.v[1], env);
+        if (!o || o->dead || !o->m3 || !o->m3->body) RT(c->args.v[0], "'%s' 은(는) jook 몸이 아닙니다 (jook.setBox · setBall 로 먼저)", in);
+        if (!(r >= 0 && r <= 100)) RT(c->args.v[1], "밀도 비율은 0 ~ 100 입니다 (0 = 끔 · 1 보다 작으면 뜸 · 받은 값: %g)", r);
+        o->m3->bflt = r; if (!boxOn) { boxOn = 1; boxLast = perf_now(); } return S_OK;
+    }
     if (IS("enableColRot")) { JOOK_ROT = evn(c->args.v[0], env) != 0; return S_OK; }   /* 모든 jook 몸의 회전 물리 켜기 · 끄기 (처음 끔) */
     if (IS("setBoxVisible")) { BOX_VIS = evn(c->args.v[0], env) != 0; redraw(); return S_OK; }
     needObj(c);

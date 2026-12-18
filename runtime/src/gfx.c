@@ -13,6 +13,8 @@
 #include "gfx/g09_fluwery_height.c"   /* Fluwery 높이 물 (SWE) · 물줄기 · 물방울 · 거품 · 표면 메쉬 */
 #include "gfx/g10_terra.c"   /* Terra 지형 명령 · 흩뿌리기 · 동굴 */
 #include "gfx/g11_steamfunk.c"   /* SteamFunk 기체 · 붙은 상자 묶기 · 상자 물리 명령 */
+#include "gfx/g10b_water.c"   /* Terra 큰 물 (바다 · 호수 · 파도 · jook.setFloat) */
+#include "gfx/g10c_fog.c"   /* 점 안개 (oje · dis.setFog) */
 #include "gfx/g12_emu.c"   /* Emulator 편집 채널 (gfx_emu_cmd · 손잡이 · 도구) */
 #include "gfx/g13_dispatch.c"   /* 명령 나눠 보내기 (ojeCall · gfxCallInner) */
 #include "gfx/g14_keframe.c"   /* 사용자 라이브러리 오브젝트 접근 · KefRame (키프레임 · 뼈 · 카메라 애니메이션) */

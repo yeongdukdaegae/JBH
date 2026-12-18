@@ -25,6 +25,7 @@ static int ptcCmd(Node *c, Env *env, int dim) {
 }
 static int ojeCall(Node *c, Env *env, const char *n) {
     if (IS("setParticle")) return ptcCmd(c, env, 3);
+    if (fogCmd(c, env, n, 3)) return S_OK;
     if (IS("setCube")) {
         needObj(c);
         double pos[3], size[3]; mat13(c->args.v[0], env, pos); mat13(c->args.v[1], env, size);
@@ -754,9 +755,14 @@ static int gfxCallInner(Node *c, Env *env) {
         if (o->rAny != on) { o->rAny = on; o->frz = 0; redraw(); }
         return S_OK;
     }
+    if (IS("setStream")) {   /* oje.setStream("id", bit) — 월드 반경 (없으면 500) 밖이면 잠듦: 그리기 · 물리 멈춤 (지워지지 않음 · 값은 그대로 읽고 씀) */
+        Obj *o = objOf(idArg(c, 0, env), c); if (o->kind != OK_M3D) RT(c->args.v[0], "'%s' 은(는) 3D 모델이 아닙니다 (setStream 은 obJector 모델에)", o->id);
+        o->strm = numArg(c->args.v[1], env) != 0; return S_OK;
+    }
     if (IS("disableObj") || IS("enableObj")) {
         Obj *o = objOf(idArg(c, 0, env), c); int off = IS("disableObj");
         if (o->cam && off) RT(c, "카메라 '%s' 는 비활성화할 수 없습니다", o->id);
+        o->slpOff = 0;   /* 사용자가 직접 켜고 끔 — 잠들기 (setStream) 가 깨울 때 되돌리지 않음 */
         if (!!o->off == off) return S_OK;
         o->off = off; if (off) offOn = 1;
         redraw(); if (!off) physStart(); return S_OK;
@@ -895,6 +901,7 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (IS("setupObject")) { sceneKind(c, c->oje ? 8 : 4); *skf(SCN) |= 2; rt_sys(c->oje ? "obJector: 오브젝트 기능 활성화" : "DisPlayer: 오브젝트 기능 활성화"); return S_OK; }
     if (IS("setParticle")) return ptcCmd(c, env, 2);
+    if (fogCmd(c, env, n, 2)) return S_OK;
     if (IS("setObject")) {
         needObj(c);
         const char *id = idArg(c, 1, env);

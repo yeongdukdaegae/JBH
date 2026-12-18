@@ -197,6 +197,7 @@ static void fluSolidP(Flu *F, Obj **B, int nb, double h, int fin, int rec, int I
             for (int a = 0; a < 3; a++) x[a] += nr[a] * dep;
             if (fin && vn < -1.0 && k->im > 0 && ip > 0 && !ARCADE) {   /* ARCADE: 몸은 안 밂 */ double jn = -(vn + 1.0) / w;   /* 튀기는 것만 (가만히 받치는 힘은 부력이 함) */ for (int a = 0; a < 3; a++) bv[a] -= nr[a] * jn * k->im; }
         }
+        if (nTERS) terSoftPush(x, &F->x[i * 3], pr, 0.1, NULL);   /* Terra 땅 (위치만 밖으로 · 들어오던 속도 없앰) */
         for (int q = 0; q < nMBS && fin; q++) {
             Memb *M = MBS[q]; int i0, i1, j0, j1; if (x[1] > M->y0 + 3 * (M->w + M->d) || x[1] < M->y0 - 3 * (M->w + M->d)) continue;
             mbRange(M, x, pr + M->pr, &i0, &i1, &j0, &j1);
@@ -518,6 +519,7 @@ static void fluPourSpawn(Flu *F, double h) {   /* 붓기 (모든 방식 같음) 
         }
     }
 }
+static int seaSwallow(const double *x, const double *v);   /* g10b: 바다 · 호수 수면 아래로 들어온 입자 = 큰 물에 섞임 */
 static void fluSub(Flu *F, Obj **B, int nb, double h) {
     double g = BOX_G * boxGrav;
     fluPourSpawn(F, h);
@@ -590,7 +592,7 @@ static void fluSub(Flu *F, Obj **B, int nb, double h) {
     }
     fluSleep(F);
     int w = 0;   /* 아주 아래로 떨어진 입자는 버림 */
-    for (int i = 0; i < n; i++) { if (F->x[i * 3 + 1] < -60) continue; if (w != i) { memcpy(&F->x[w * 3], &F->x[i * 3], sizeof(double) * 3); memcpy(&F->v[w * 3], &F->v[i * 3], sizeof(double) * 3); F->nn[w] = F->nn[i]; F->slp[w] = F->slp[i]; F->lam[w] = F->lam[i]; F->rho[w] = F->rho[i]; } w++; }
+    for (int i = 0; i < n; i++) { if (F->x[i * 3 + 1] < -60 || seaSwallow(&F->x[i * 3], &F->v[i * 3])) continue; if (w != i) { memcpy(&F->x[w * 3], &F->x[i * 3], sizeof(double) * 3); memcpy(&F->v[w * 3], &F->v[i * 3], sizeof(double) * 3); F->nn[w] = F->nn[i]; F->slp[w] = F->slp[i]; F->lam[w] = F->lam[i]; F->rho[w] = F->rho[i]; } w++; }
     if (w != n) F->nbAll = 1;   /* 번호가 바뀜 → 이웃 목록 다시 */
     F->n = w;
 }

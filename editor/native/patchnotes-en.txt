@@ -1,6 +1,20 @@
 0.10.3
 Added
 - transmit: jaw.transmittToOther("id", value, type) · receive with jaw.isTmed("id") (bit) · jaw.TmCn("id", type) — value may be a variable or expression · types int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS use the same mailbox through JawHelper's transmittToOther · isTransmitted · transmittType · transmittContent · JawHelper errors are catchable exceptions in Python · JS
+- open world: tra.setWorld("id", [x0, z0], tile size, height, "terrain/w_{x}_{z}.png", radius) · tra.setWorldNoise("id", tile size, height, seed, roughness, radius) — loads only the tiles around the camera and drops far ones (tiles without a file are noise terrain) · layers · grass · scatter · brushes given to the world id apply to every tile · heightAt etc. take the world id
+- oje.setStream("id", bit) — outside the world radius drawing and physics stop (values still read)
+- origin shift (no command): the screen no longer jitters kilometres away (only the drawing origin follows · code coordinates unchanged)
+- tra.setCloud("image", height, direction, speed) — sky cloud layer (direction = angle or [x, z] · follows day · sunset · night of the sun and moon) · built-in image "terra/cloud.png"
+- tra.setTerrainWater(buoyancy, drag) — terrain water (visual liquids) gives only buoyancy and slowing (0 – 1 · default 0 = no force)
+- Large water: tra.setSea("id", height, colour, clarity) endless sea · tra.setLake("id", [x, z], height, colour, clarity) lake that fills only low terrain · tra.setWave("id", height, direction, speed, roughness) · tra.waveAt("id", [x, z]) · shore foam · underwater fog
+- jook.setFloat("id", weight ratio) — floats on seas · lakes (tilts with the waves · water slows it) · tra.setSplash(bit) spray · wake (on by default)
+- tra.AutoMipMap(bit) — automatic water mipmap: near waves in detail · far away the waves too fine for the screen fade first, so no stripes (on by default)
+- tra.setPoliage · setPoliagePoint — define a foliage kind and plant an average count around a point (any terrain · collider 0 – 4 · max slope)
+- Point fog: oje · dis.setFog([x, y, z] or "object id", [dx, dy, dz], spread angle, "#color", radius, density, interval ms, life ms, "fog id") — chimney smoke · steam · dry ice · morning mist (wind · flows along the ground · optix light · screen cover inside fog) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
+- Lakes: tra.setLakeLevel("id", height) · tra.refillLake("id") · tra.setLakeAuto(bit) — lakes refill by themselves when the terrain changes (on at start)
+Improved
+- Fluwery water that goes under a sea or lake surface mixes into the large water (spray when it falls fast)
+- wakppuBall soft bodies and Fluwery particle liquids rest on Terra terrain, and SteamFunk smoke no longer goes under the ground
 
 0.10.2
 Added

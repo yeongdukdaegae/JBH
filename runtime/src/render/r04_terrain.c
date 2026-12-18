@@ -22,9 +22,9 @@ static TDet *tdPrep(Terra *T) {
         if (L->px && L->w > 0 && L->h > 0) { int m = L->w > L->h ? L->w : L->h, lv = 1; while (m > 1 && lv < 12) { m >>= 1; lv++; } full = L->nm >= lv && L->mp[0] == L->px; }   /* 밉맵이 다 만들어진 뒤에만 (굽는 스레드가 만드는 중일 수 있음) */
         const unsigned char *px = full ? L->px : NULL;
         if (px != D->lpx[k]) { D->lpx[k] = px; if (px) tdLayUp(D, k, L); }
-        double tl = L->tile > 1e-9 ? L->tile : 1; D->P[8 + k * 4] = px ? (float)(1 / tl) : 0; D->P[9 + k * 4] = px ? (float)L->w : 0; D->P[10 + k * 4] = D->P[11 + k * 4] = 0; nl += px != NULL; }
+        double tl = L->tile > 1e-9 ? L->tile : 1; D->P[8 + k * 4] = px ? (float)(1 / tl) : 0; D->P[9 + k * 4] = px ? (float)L->w : 0; D->P[10 + k * 4] = (float)(WO[0] / tl - floor(WO[0] / tl)); D->P[11 + k * 4] = (float)(WO[2] / tl - floor(WO[2] / tl));   /* 원점 이동만큼 무늬 위상 */ nl += px != NULL; }
     if (!nl) return NULL;
-    D->P[0] = (float)T->lo[0]; D->P[1] = (float)T->lo[2]; D->P[2] = (float)(1 / (T->nx * T->dx)); D->P[3] = (float)(1 / (T->nz * T->dz)); D->P[4] = (TER_SQUARE ? -0.5f : 0.5f) / T->nx; D->P[5] = (TER_SQUARE ? -0.5f : 0.5f) / T->nz; D->P[6] = (float)TD_R; D->P[7] = 0;
+    D->P[0] = WOF(T->lo[0], 0); D->P[1] = WOF(T->lo[2], 2); D->P[2] = (float)(1 / (T->nx * T->dx)); D->P[3] = (float)(1 / (T->nz * T->dz)); D->P[4] = (TER_SQUARE ? -0.5f : 0.5f) / T->nx; D->P[5] = (TER_SQUARE ? -0.5f : 0.5f) / T->nz; D->P[6] = (float)TD_R; D->P[7] = 0;
     double t0 = perf_now();
     for (int cz = 0; cz < T->cnz; cz++) for (int cx = 0; cx < T->cnx; cx++) { int k = cz * T->cnx + cx; TerChunk *C = &T->ch[k]; if (D->cv[k] == C->ver) continue;
         int ia = cx * TER_CH, ja = cz * TER_CH, cw = T->nx - 1 - ia, chh = T->nz - 1 - ja; if (cw > TER_CH) cw = TER_CH; if (chh > TER_CH) chh = TER_CH; if (cw <= 0 || chh <= 0) continue;
@@ -360,7 +360,7 @@ static int impBatchOn(void) {
 static void impPush(Imp *J, const double *P, double sh, double sv, double ry) {   /* GPU 묶음에 나무 하나 (자리 3 · 가로 · 세로 배율 · y 회전) */
     if (J->nib >= J->cib) { J->cib = J->cib ? J->cib * 2 : 1024; J->ib = jb_realloc(J->ib, sizeof(float) * 6 * J->cib); }
     float *o = J->ib + (size_t)J->nib * 6; J->nib++;
-    o[0] = (float)P[0]; o[1] = (float)P[1]; o[2] = (float)P[2]; o[3] = (float)sh; o[4] = (float)sv; o[5] = (float)ry;
+    o[0] = WOF(P[0], 0); o[1] = (float)P[1]; o[2] = WOF(P[2], 2); o[3] = (float)sh; o[4] = (float)sv; o[5] = (float)ry;
 }
 static void impDraw(const Imp *I, const double *P, const double *s, double ry, int al) {
     if (impOcta()) {   /* 반구 팔면체: 모델 공간에서 눈 쪽 방향 → 가장 가까운 칸 · 판은 그 칸의 방향을 바라봄 (구운 그림과 같은 기하) */
@@ -463,7 +463,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
     if (wl > 1e-9) { wx /= wl; wz /= wl; } else { wx = 1; wz = 0; }
     double hw = C3W / 2 / C3f, hh = C3H / 2 / C3f;
     int rtG = rtOK() && al == 255 && !getenv("JDH_NOGRT");   /* 풀잎을 GPU 에 올려 둠 (조각 · 풀 종류마다 한 번) · 바람 · 거리 줄임은 셰이더 — CPU 는 조각만 고름 */
-    unsigned gkey = 0; if (rtG) { float kk[4] = {(float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2], (float)CAM3.amb}; gkey = 2166136261u; const unsigned char *kb = (const unsigned char *)kk; for (int q = 0; q < 16; q++) gkey = (gkey ^ kb[q]) * 16777619u; gkey = (gkey ^ (unsigned)T->gver * 7919u ^ (unsigned)T->gmod * 104729u) * 16777619u; }
+    unsigned gkey = 0; if (rtG) { float kk[4] = {(float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2], (float)CAM3.amb}; gkey = 2166136261u; const unsigned char *kb = (const unsigned char *)kk; for (int q = 0; q < 16; q++) gkey = (gkey ^ kb[q]) * 16777619u; gkey = (gkey ^ (unsigned)T->gver * 7919u ^ (unsigned)T->gmod * 104729u ^ WO_GEN * 2246822519u) * 16777619u; }
     T3_SM = 0; T3_IMG = NULL; T3_GROUND = -1; T3_WS = 0; T3_RTR = 0; T3_FR = 2;   /* 풀잎 = 잘라내는 텍스쳐 (알파 0 / 1) — GL 에서 텍스쳐끼리 묶임 (풀 종류가 여럿이어도 그리기 호출이 늘지 않음) */
     for (int q = 0; q < no; q++) {
         int k = ord[q], cx = k % T->cnx, cz = k / T->cnx; TerChunk *C = &T->ch[k];
@@ -489,7 +489,7 @@ static void terGrass(Terra *T, const int *LOD, int al) {
                         for (int pl = 0; pl < 2; pl++) { double ux = pl ? -o[5] : o[4], uz = pl ? o[4] : o[5];
                             double P[4][3] = {{o[0] - ux * w2, o[1], o[2] - uz * w2}, {o[0] + ux * w2, o[1], o[2] + uz * w2}, {o[0] + tx_ + ux * w2, o[1] + ty_, o[2] + tz_ + uz * w2}, {o[0] + tx_ - ux * w2, o[1] + ty_, o[2] + tz_ - uz * w2}};
                             static const float UU[4][2] = {{0.02f, 0.99f}, {0.98f, 0.99f}, {0.98f, 0.01f}, {0.02f, 0.01f}}; static const int ID[6] = {0, 1, 2, 0, 2, 3};
-                            for (int e = 0; e < 6; e++) { RV *v = &GB[nv++]; int c = ID[e]; v->x = (float)P[c][0]; v->y = (float)P[c][1]; v->z = (float)P[c][2]; v->l[0] = cr; v->l[1] = cg; v->l[2] = cb; v->l[3] = 255; v->u = UU[c][0]; v->v = UU[c][1]; v->g[0] = ph; v->g[1] = hq; v->g[2] = v->g[3] = 0; } }
+                            for (int e = 0; e < 6; e++) { RV *v = &GB[nv++]; int c = ID[e]; v->x = WOF(P[c][0], 0); v->y = (float)P[c][1]; v->z = WOF(P[c][2], 2); v->l[0] = cr; v->l[1] = cg; v->l[2] = cb; v->l[3] = 255; v->u = UU[c][0]; v->v = UU[c][1]; v->g[0] = ph; v->g[1] = hq; v->g[2] = v->g[3] = 0; } }
                     }
                     if (nv) C->grb[g] = rtUp(C->grb[g], GB, nv); else if (C->grb[g]) { rtDel(C->grb[g]); C->grb[g] = 0; } C->grn[g] = nv; C->grh[g] = hm;
                 }
@@ -596,7 +596,7 @@ static int terMesh(Terra *T, TerChunk *C, int ia, int ja, int cw, int chh, int s
         for (int j = 0; j < chh; j += step) J[nj++] = j; J[nj++] = chh;
                 for (int b = 0; b < nj; b++) for (int a = 0; a < ni; a++) {
                     int i = ia + I[a], j = ja + J[b]; size_t q = (size_t)j * T->nx + i; RV *r = &RG[b * ni + a];
-                    r->x = (float)(T->lo[0] + i * T->dx); r->y = (float)(T->lo[1] + T->h[q]); r->z = (float)(T->lo[2] + j * T->dz);
+                    r->x = WOF(T->lo[0] + i * T->dx, 0); r->y = (float)(T->lo[1] + T->h[q]); r->z = WOF(T->lo[2] + j * T->dz, 2);
                     r->u = u0 + us * (float)((0.5 + (double)I[a] / cw * (tr - 1)) / tr); r->v = v0 + us * (float)((0.5 + (double)J[b] / chh * (tr - 1)) / tr);
                     double nn[3] = {T->n[q][0], T->n[q][1], T->n[q][2]}, li = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)); Uint8 lb = (Uint8)(fmin(1, li) * 255 + 0.5);
                     r->l[0] = r->l[1] = r->l[2] = lb; r->l[3] = 255;
@@ -686,7 +686,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             unsigned key = 2166136261u, tkey = 2166136261u;
             #define FKH(h, x) h = (h ^ (unsigned)(x)) * 16777619u
             { float lf[4] = {(float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2], (float)CAM3.amb}; for (int q = 0; q < 4; q++) { unsigned u; memcpy(&u, &lf[q], 4); FKH(key, u); } }
-            FKH(key, gNear > 0); FKH(key, sr); FKH(tkey, sr);
+            FKH(key, gNear > 0); FKH(key, WO_GEN); FKH(key, sr); FKH(tkey, sr);
             for (int z = bz * FB_N; z < bz * FB_N + FB_N && z < T->cnz; z++) for (int x = bx * FB_N; x < bx * FB_N + FB_N && x < T->cnx; x++) {
                 int k = z * T->cnx + x; TerChunk *C = &T->ch[k]; FKH(key, k); FKH(key, LOD[k]); FKH(key, C->ver); FKH(key, gNear > 0 ? C->gfgen + 1 : 0); FKH(tkey, k); FKH(tkey, C->bver);
                 for (int side = 0; side < 4; side++) { int nx_ = x + (side == 0 ? -1 : side == 1 ? 1 : 0), nz_ = z + (side == 2 ? -1 : side == 3 ? 1 : 0);
@@ -751,7 +751,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             #define RKH(x) key = (key ^ (unsigned)(x)) * 16777619u
             for (int side = 0; side < 4; side++) { int nx_ = cx + (side == 0 ? -1 : side == 1 ? 1 : 0), nz_ = cz + (side == 2 ? -1 : side == 3 ? 1 : 0);
                 nsE[side] = nx_ < 0 || nz_ < 0 || nx_ >= T->cnx || nz_ >= T->cnz ? 0 : (LOD[nz_ * T->cnx + nx_] ? LOD[nz_ * T->cnx + nx_] : step); RKH(nsE[side]); }
-            RKH(step); RKH(C->ver); RKH(gNear > 0 ? C->gfgen + 1 : 0); RKH((int)tr); RKH(tex != NULL); RKH(hcR ? T->hch[k] : 0);
+            RKH(step); RKH(WO_GEN); RKH(C->ver); RKH(gNear > 0 ? C->gfgen + 1 : 0); RKH((int)tr); RKH(tex != NULL); RKH(hcR ? T->hch[k] : 0);
             { float lf[4] = {(float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2], (float)CAM3.amb}; for (int q = 0; q < 4; q++) { unsigned u; memcpy(&u, &lf[q], 4); RKH(u); } }
             #undef RKH
             C->seen = (int)TER_FRAME;

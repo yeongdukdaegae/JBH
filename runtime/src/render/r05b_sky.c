@@ -83,3 +83,45 @@ static void skyDraw(void) {   /* 하늘 그러데이션 + 별 + 해 · 달 (3D �
     if (SKY_MOON.on) { static const double MC[3] = {225, 230, 240}; skyBodyDraw(&SKY_MOON, SKY_M, MC, skySm(-0.03, 0.04, SKY_M[1]) * (1 - 0.75 * SKY_DAY)); }
     if (SKY_SUN.on) { double e = SKY_S[1], wm = skySm(0, 0.35, e); double SC[3] = {255, 170 + 80 * wm, 110 + 130 * wm}; skyBodyDraw(&SKY_SUN, SKY_S, SC, skySm(-0.03, 0.03, e)); }
 }
+/* 구름층 (tra.setCloud) — 높이 y 의 평면을 아래에서 봄 · 화면 1/3 해상도로 시선마다 평면과 만나는 점의 그림 (이음매 없이 되풀이) 을 찍고 늘려 그림
+ *   그림 한 장 = 구름 높이 (카메라 위) 의 3 배 · 방향 × 빠르기 × 게임 시계로 흐름 · 지평선 쪽은 옅어지고 하늘 · 안개색에 섞임 · 해 · 달이 있으면 낮 · 노을 · 밤을 따름 */
+static SDL_Texture *CLT; static int CLW, CLH; static unsigned char *CLB;
+typedef struct { const unsigned char *P; int iw, ih, W, H, sky; double fx, fy, T, ox, oz, R, dh, lit, tw; } CloudJob;
+static void cloudRows(void *cx, int y0, int y1) {
+    const CloudJob *J = cx; enum { SX = 32 };
+    for (int y = y0; y < y1; y++) { unsigned char *o = CLB + (size_t)y * J->W * 4; double sy = (y + 0.5) * J->fy;
+        double d0[3], d1[3]; skyScreenDir(0.5 * J->fx, sy, d0); skyScreenDir((J->W - 0.5) * J->fx, sy, d1);
+        if (d0[1] <= 0.002 && d1[1] <= 0.002) { memset(o, 0, (size_t)J->W * 4); continue; }   /* 줄 전체가 지평선 아래 */
+        double SCs[64][3]; int ns = 0;   /* 섞을 하늘색: 줄마다 SX 픽셀 간격으로만 계산 (잇기) */
+        for (int k = 0; k * SX <= J->W + SX && k < 64; k++, ns++) { double d[3], sxp = fmin(J->W, k * SX) * J->fx; skyScreenDir(sxp, sy, d); if (d[1] < 0.003) d[1] = 0.003;
+            if (J->sky) skyCol(d, SCs[k]); else for (int q = 0; q < 3; q++) SCs[k][q] = EXF[q]; }
+        double bx[3], ex[3]; skyScreenDir(0, sy, bx); for (int q = 0; q < 3; q++) bx[q] = C3F[q] + (0 - C3W / 2) / C3f * C3R[q] + (C3H / 2 - sy) / C3f * C3U[q];
+        for (int q = 0; q < 3; q++) ex[q] = J->fx / C3f * C3R[q];
+        for (int x = 0; x < J->W; x++, o += 4) { double d[3]; for (int q = 0; q < 3; q++) d[q] = bx[q] + (x + 0.5) * ex[q]; double l = 1 / sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); d[0] *= l; d[1] *= l; d[2] *= l;
+            if (d[1] <= 0.002) { o[0] = o[1] = o[2] = o[3] = 0; continue; }
+            double t = J->dh / d[1]; if (t > J->R) { o[3] = 0; continue; }
+            double u = (C3E[0] + d[0] * t - J->ox) / J->T * J->iw, v = (C3E[2] + d[2] * t - J->oz) / J->T * J->ih; u -= floor(u / J->iw) * J->iw; v -= floor(v / J->ih) * J->ih;
+            int x0 = (int)u, y0_ = (int)v; double ax = u - x0, ay = v - y0_; x0 %= J->iw; y0_ %= J->ih; int x1 = (x0 + 1) % J->iw, y1_ = (y0_ + 1) % J->ih;
+            const unsigned char *A = J->P + ((size_t)y0_ * J->iw + x0) * 4, *B = J->P + ((size_t)y0_ * J->iw + x1) * 4, *C = J->P + ((size_t)y1_ * J->iw + x0) * 4, *D = J->P + ((size_t)y1_ * J->iw + x1) * 4;
+            double al = ((A[3] * (1 - ax) + B[3] * ax) * (1 - ay) + (C[3] * (1 - ax) + D[3] * ax) * ay) / 255 * skySm(0.0, 0.10, d[1]) * (1 - skySm(J->R * 0.45, J->R, t));
+            if (al < 0.004) { o[3] = 0; continue; }
+            double hz = (1 - skySm(0.0, 0.28, d[1])) * 0.75, fk = (x + 0.5) / SX; int k0 = (int)fk; if (k0 >= ns - 1) k0 = ns - 2; double fr = fk - k0;
+            for (int q = 0; q < 3; q++) { double c = ((A[q] * (1 - ax) + B[q] * ax) * (1 - ay) + (C[q] * (1 - ax) + D[q] * ax) * ay) * J->lit, sc = SCs[k0][q] * (1 - fr) + SCs[k0 + 1][q] * fr;
+                if (J->tw > 0) c = c * (1 - J->tw) + sc * 1.15 * J->tw; c = c * (1 - hz) + sc * hz; o[q] = (unsigned char)(c < 0 ? 0 : c > 255 ? 255 : c); }
+            o[3] = (unsigned char)fmin(255, al * 255 + 0.5); } }
+}
+static void cloudDraw(void) {
+    if (!SKY_CLOUD.on || getenv("JDH_NOCLOUD")) return;
+    Img *im = skyImg(SKY_CLOUD.tex); if (!im || !imgLoad(im) || !im->px || im->w < 2 || im->h < 2) return;
+    double dh = SKY_CLOUD.h - C3E[1]; if (dh <= 0.5) return;   /* 구름 위에서는 그리지 않음 */
+    int W = C3W / 3, H = C3H / 3; if (W > 480) { H = H * 480 / W; W = 480; } if (W < 32 || H < 18) return;
+    if (!CLT || W != CLW || H != CLH) { if (CLT) SDL_DestroyTexture(CLT); CLT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H); CLW = W; CLH = H; free(CLB); CLB = jb_alloc((size_t)W * H * 4);
+        if (!CLT) return; SDL_SetTextureBlendMode(CLT, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(CLT, SDL_ScaleModeLinear); }
+    CloudJob J; J.P = im->px; J.iw = im->w; J.ih = im->h; J.W = W; J.H = H; J.fx = (double)C3W / W; J.fy = (double)C3H / H; J.dh = dh;
+    double s = perf_now() / 1000.0; J.T = fmax(30, 3 * dh); J.ox = SKY_CLOUD.dir[0] * SKY_CLOUD.rate * s; J.oz = SKY_CLOUD.dir[1] * SKY_CLOUD.rate * s; J.R = 40 * dh;
+    J.sky = skyOnNow(); J.lit = J.sky ? 0.30 + 0.70 * SKY_DAY : 1; J.tw = 0;   /* 노을 섞기 */
+    if (J.sky && SKY_SUN.on) J.tw = skySm(-0.18, 0.0, SKY_S[1]) * (1 - skySm(0.06, 0.32, SKY_S[1])) * 0.55;
+    jb_pfor(H, cloudRows, &J, 24);
+    SDL_UpdateTexture(CLT, NULL, CLB, W * 4);
+    SDL_FRect Rr = {0, 0, (float)C3W, (float)C3H}; SDL_RenderCopyF(ren, CLT, NULL, &Rr);
+}

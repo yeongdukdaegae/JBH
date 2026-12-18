@@ -211,6 +211,30 @@ static void flhWave(Flu *F, double h) {
         for (int c = 0; c < gx * gz; c++) H[c] += dt * V[c];
     }
 }
+double TW_B = 0, TW_R = 0;   /* tra.setTerrainWater (부력 몫 · 끌림 몫 · 0 ~ 1 · 기본 0 = 힘 없음) */
+static void flvForces(Flu *F, int nb, double h) {   /* visual 액체 (지형 물) → 몸: 평평한 수면 아래 몫만큼 부력 + 끌림 (물결 · 튐 없음 · 1 = height 방식과 같은 세기) */
+    double g = BOX_G * boxGrav, L = flhLevel(F);
+    for (int j = 0; j < nb; j++) {
+        BCache *k = &BCC[j]; if (k->skip || k->im <= 0) continue; double e[3]; flhExt(k, e);
+        if (k->c[1] - e[1] > L || k->c[1] + e[1] < F->y0 - F->sp) continue;
+        if (k->c[0] + e[0] < F->fx0 || k->c[0] - e[0] > F->fx0 + F->fw || k->c[2] + e[2] < F->fz0 || k->c[2] - e[2] > F->fz0 + F->fd) continue;
+        double fr = 0, all = 0; int N = 6;
+        for (int z = 0; z < N; z++) for (int x = 0; x < N; x++) {
+            double px = k->c[0] + ((x + 0.5) / N * 2 - 1) * e[0], pz = k->c[2] + ((z + 0.5) / N * 2 - 1) * e[2], lo, hi;
+            if (!flhChord(k, px, pz, &lo, &hi)) continue; all += hi - lo;
+            if (!flhIn(F, px, pz)) continue;
+            double u = fmin(hi, L) - fmax(lo, F->y0 - F->sp); if (u > 0) fr += u;
+        }
+        if (all <= 0 || fr <= 0) continue;
+        fr /= all;
+        double V = k->ball ? 4.0 / 3 * M_PI * k->rad * k->rad * k->rad : 8 * k->h[0] * k->h[1] * k->h[2], *bv = k->o->m3->bvel;
+        if (TW_B > 0) { double b0 = bv[1]; bv[1] += TW_B * F->dens * V * fr * g * k->im * h;
+            double cap = sqrt(2 * fabs(g) * TW_B * fr * 2 * e[1]); if (bv[1] > cap) bv[1] = fmax(b0, cap); }   /* 떠오르는 빠르기 상한 (잠긴 깊이만큼) */
+        if (TW_R > 0) { double dr = 1 - exp(-h * TW_R * 15 * (1 + 4 * F->visc) * fr * F->dens * V * k->im);   /* 1 = 걸쭉함 (나무 상자 ≈ 0.3 m/s 로 가라앉음 · 무거울수록 빨리) */
+            bv[0] -= bv[0] * dr; bv[1] -= bv[1] * dr; bv[2] -= bv[2] * dr;
+            M3 *m = k->o->m3; if (m->brot) { double q = exp(-h * 2 * TW_R * fr * (0.5 + F->visc)); for (int a = 0; a < 3; a++) m->bw[a] *= q; } }
+    }
+}
 static void flvRipples(Flu *F, int nb, double h) {   /* visual: 몸이 수면을 지나면 (들어감 · 나옴 · 걸쳐 옆으로 움직임) 그 자리에 둥근 물결 하나 (보이기만 · 몸은 그대로) */
     double L = flhLevel(F), cw = fmin(1.2, sqrt(BOX_G * fmax(0.01, L - F->y0))); F->rpt -= h;
     for (int j = 0; j < nb; j++) {
@@ -344,6 +368,7 @@ static void flhParts(Flu *F, int nb, double h) {   /* 높이장 위의 물줄기
         } else if (!gone) {   /* 밖에서 멈춤 1.5 초: 물줄기는 쏟아진 것 (사라짐) · 튄 물방울은 가장 가까운 칸으로 돌아옴 (양이 줄지 않게) */
             double s2 = dot3g(v, v); if (s2 < 0.09) { if (++F->slp[i] > 90) { gone = 1; if (F->nn[i] == 1) { F->vol += q; ev += q; } } } else F->slp[i] = 0;
         }
+        if (!gone && seaSwallow(x, v)) gone = 1;   /* 바다 · 호수에 떨어짐 → 큰 물에 섞임 */
         if (gone) continue;
         if (w != i) { memcpy(&F->x[w * 3], x, sizeof(double) * 3); memcpy(&F->v[w * 3], v, sizeof(double) * 3); F->slp[w] = F->slp[i]; F->nn[w] = F->nn[i]; } w++;
     }
@@ -408,7 +433,7 @@ static void flhFoam(Flu *F, double h) {
 static void flhSub(Flu *F, Obj **B, int nb, double h) {   /* height · visual 의 한 걸음 (1/60 초) */
     F->tv += h; fluPourSpawn(F, h);
     if (F->emode == FM_HEIGHT) { flhDisplace(F, B, nb, h); if (!ARCADE) flhForces(F, B, nb, h); flhSpill(F, nb, h); flhPile(F, h);   /* ARCADE: 물이 몸을 안 밂 (몸이 물결을 만드는 것은 그대로) */  flhWave(F, h); }
-    else flvRipples(F, nb, h);
+    else { if (F->mode == FM_VIS && (TW_B > 0 || TW_R > 0) && !ARCADE) flvForces(F, nb, h); flvRipples(F, nb, h); }
     flhParts(F, nb, h);
     if (F->emode == FM_HEIGHT) flhFoam(F, h);
 }
@@ -679,6 +704,7 @@ int flu_waters(double (*w)[9], const Model3 **md, int max) {
         unsigned r = 60, g = 120, b = 160; if (F->color[0] == '#') sscanf(F->color + 1, "%02x%02x%02x", &r, &g, &b);
         double *W = w[n]; W[0] = F->fx0; W[1] = F->fx0 + F->fw; W[2] = F->fz0; W[3] = F->fz0 + F->fd; W[4] = lv; W[5] = 3 / F->clar; W[6] = r; W[7] = g; W[8] = b; md[n] = F->md; n++;
     }
+    { extern int sea_waters(double (*w)[9], const Model3 **md, int max); n += sea_waters(w + n, md + n, max - n); }   /* 바다 · 호수 */
     return n;
 }
 extern const unsigned char *proj_bytes(const char *path, size_t *len);

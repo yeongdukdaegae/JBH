@@ -313,7 +313,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int p1 = ex(e->args.v[1], sc, ns); if (p1 != TY_ANY && p1 != TY_MAT13 && p1 != TY_MATRIX) E(e->args.v[1], "caveAt 의 둘째 값은 자리 [x, y, z] 입니다 — 받은 형식: %s", tyTxt(p1, e->args.v[1]));
             e->traQ = 1; return e->ty = TY_INT;
         }
-        if (trv && (!strcmp(e->name, "heightAt") || !strcmp(e->name, "slopeAt"))) {   /* tra.heightAt("id", [x, z]) → 세계 y · slopeAt → 경사 (도) */
+        if (trv && (!strcmp(e->name, "heightAt") || !strcmp(e->name, "slopeAt") || !strcmp(e->name, "waveAt"))) {   /* tra.heightAt("id", [x, z]) → 세계 y · slopeAt → 경사 (도) */
             if (e->args.n != 2) E(e, "'%s' 은(는) 값 2개 (\"id\", [x, z]) 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 첫째 값은 지형 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
             int p1 = ex(e->args.v[1], sc, ns); if (p1 != TY_ANY && p1 != TY_MAT12 && p1 != TY_MATRIX) E(e->args.v[1], "%s 의 둘째 값은 자리 [x, z] 입니다 — 받은 형식: %s", e->name, tyTxt(p1, e->args.v[1]));

@@ -51,9 +51,9 @@ jawbreaker	runId	func	() → string	runId()	지금 run 의 id (run call 이름 �
 jawbreaker	runState	func	(string.id) → int	runState("$0")	run 의 상태: 0 돎 · 1 얼림 · 2 끝남 ("id.오브젝트" = 그 오브젝트 코드의 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 공유 버퍼 (jaw.share) 를 변수 집으로 — var house 변수 · C · 파이썬 · JS 가 같은 메모리 (한 번만)
 jawbreaker	share	func	(any.bytes) → data	share($0)	공유 버퍼 (0 으로 채움 · 크기 고정 · C jb_buf · 파이썬 memoryview · JS ArrayBuffer 와 복사 없이 같은 메모리)
-jawbreaker	transmittToOther	builtin	("id", 값, 형식)	transmittToOther("$0", , string);	jawbreaker · 전송 — 값 = 변수 · 식 · 형식을 빼면 string · 다른 파일 · C · 파이썬 · JS 가 isTmed · TmCn 으로 받음 (id 마다 가장 최근 것)
-jawbreaker	isTmed	func	("id") → bit	isTmed("$0")	전송 받기: 아직 읽지 않은 것이 있으면 1
-jawbreaker	TmCn	func	("id", 형식) → 그 형식	TmCn("$0", string)	전송 받기: 가장 최근 값 (읽음으로 표시 · 보낸 형식과 다르면 오류 · 형식을 빼면 string)
+jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 전송 — 값 = 변수 · 식 · 형식을 빼면 string · 다른 파일 · C · 파이썬 · JS 가 isTmed · TmCn 으로 받음 (id 마다 가장 최근 것)
+jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	전송 받기: 아직 읽지 않은 것이 있으면 1
+jawbreaker	TmCn	func	(string.id, any.type) → 그 형식	TmCn("$0", string)	전송 받기: 가장 최근 값 (읽음으로 표시 · 보낸 형식과 다르면 오류 · 형식을 빼면 string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 지금 월 (1 ~ 12)
@@ -222,6 +222,12 @@ DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer 
 DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · 색 보정 · 가장자리 어둡게 (세기 · 시작 거리)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 색 보정 · 색 보정 모두 끄기
 DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 알갱이 (불티 · 먼지) 를 뿌림 — 중력 · 개수 · 힘 · 색
+DisPlayer	setFog	func	([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · 점 안개 (뿜는 자리 · 방향 · 퍼짐 · 색 · 크기 · 진하기 · 간격 · 수명)
+DisPlayer	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	DisPlayer · 안개 덩어리 그림
+DisPlayer	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	DisPlayer · 안개 뜨기 (+ 뜸 · − 가라앉음)
+DisPlayer	setFogWind	func	([float.posX, float.posY])	setFogWind([$0]);	DisPlayer · 모든 안개를 미는 바람
+DisPlayer	offFog	func	(string.id)	offFog("$0");	DisPlayer · 안개 그만 뿜기
+DisPlayer	clearFog	func	()	clearFog();	DisPlayer · 안개 모두 지우기
 DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · 전체 화면 켜기 · 끄기 (창 모드는 높은 주사율에서 조금 덜 나올 수 있음)
 DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · 글자 오브젝트의 글꼴 (.ttf · Magellan 이 있으면 파일 이름도)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 이 프로젝트에서 오브젝트 기능을 켬
@@ -313,6 +319,12 @@ obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector ·
 obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · 색 보정 · 가장자리 어둡게 (세기 · 시작 거리)
 obJector	resetColor	func	()	resetColor();$0	obJector · 색 보정 · 색 보정 모두 끄기
 obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 알갱이 (불티 · 먼지) 를 뿌림 — 중력 · 개수 · 힘 · 색
+obJector	setFog	func	([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · 점 안개 (뿜는 자리 · 방향 · 퍼짐 · 색 · 크기 · 진하기 · 간격 · 수명)
+obJector	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	obJector · 안개 덩어리 그림
+obJector	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	obJector · 안개 뜨기 (+ 뜸 · − 가라앉음)
+obJector	setFogWind	func	([float.posX, float.posY, float.posZ])	setFogWind([$0]);	obJector · 모든 안개를 미는 바람
+obJector	offFog	func	(string.id)	offFog("$0");	obJector · 안개 그만 뿜기
+obJector	clearFog	func	()	clearFog();	obJector · 안개 모두 지우기
 obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · 전체 화면 켜기 · 끄기 (dis.setFullscreen 과 같음)
 obJector	setFont	func	(string.path)	setFont("$0");	obJector · 글자 오브젝트의 글꼴 (.ttf · Magellan 이 있으면 파일 이름도)
 obJector	setupObject	func	()	setupObject();$0	obJector · 이 프로젝트에서 오브젝트 기능을 켬
@@ -342,6 +354,7 @@ obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, colo
 obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 꼭짓점 3 · 4개로 다각형 오브젝트 (3개면 4번째를 빼고 씀)
 obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · 투명도 — 0 안 보임 · 255 불투명
 obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · 비활성화 — 안 그리고 · 안 움직임 (자식도)
+obJector	setStream	func	(string.id, bit.on)	setStream("$0", 1);	obJector · 멀면 잠듦 (안 그리고 · 안 움직임)
 obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · 다시 활성화
 obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · 색 바꾸기 · for ms 면 서서히
 obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
@@ -442,6 +455,7 @@ jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.heig
 jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 공 몸
 jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 트리거 (부딪히지 않음)
 jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · 모델 모양 그대로의 움직이지 않는 몸 (hull · mesh)
+jook	setFloat	func	(string.id, float.ratio)	setFloat("$0", 0.5);	jook · 바다 · 호수에 뜸 (물에 대한 무게 비)
 jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · 모델 모양의 트리거 (hull · mesh)
 jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · 속도
 jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · 가로 속도
@@ -632,6 +646,8 @@ Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, fl
 Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 잡음 언덕 지형 (칸 · 씨앗 · 거칠기 0 ~ 1)
 Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 평평한 지형 (칸)
 Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · 지형 한도 (한 변의 꼭짓점 수 17 ~ 4097 · 기본 1025)
+Terra	setWorld	builtin	(string.id, [float.x0, float.z0], float.tileSize, float.height, string.file, float.radius)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · 타일 월드 (파일 · 반경 안만 불러옴)
+Terra	setWorldNoise	builtin	(string.id, float.tileSize, float.height, int.seed, float.roughness, float.radius)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · 잡음 월드 (끝없음 · 씨앗)
 Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · 겹 그림 경계 칸 단위 (네모 타일 · 기본 0)
 Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · 반지름 안을 올림 (음수 = 내림)
 Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · 세계 높이 y 쪽으로 평평하게
@@ -647,6 +663,8 @@ Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0
 Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · 그 자리의 경사 (도)
 Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 흩뿌려 심기 (기본 pine · oak · bush · rock · 모델 id · 파일)
 Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · 먼 거리 밉맵 단계를 사용자 그림으로 (setPMM)
+Terra	setPoliage	builtin	(string.id, string.model, [float.minScale, float.maxScale], int.collider, float.maxSlope)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · 식물 종류 (모델 · 크기 · 콜라이더 · 최대 경사)
+Terra	setPoliagePoint	builtin	([float.posX, float.posZ], float.average, float.radius, string.id)	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · 그 둘레에 식물 심기 (평균 개수 · 반지름)
 Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 심기 규칙 (높이 · 경사 · 크기 배율) → 다시 심음
 Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · 심은 것의 콜라이더 (0 없음 · 1 단순화 · 2 약한 단순화 · 3 사실화 · 4 극사실화)
 Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · 그 자리에 하나 더 심기
@@ -654,6 +672,17 @@ Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	
 Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · 공터 (나무 · 풀 비움)
 Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · 해 (각도 · 반지름 · 세기 · 그림)
 Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · 달 (각도 · 반지름 · 세기 · 그림)
+Terra	setCloud	builtin	(string.texture, float.height, any.direction, float.speed)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · 구름 (그림 · 높이 · 방향 · 빠르기)
+Terra	setTerrainWater	builtin	(float.buoyancy, float.drag)	setTerrainWater(1, 0.6);	Terra · 지형 물 (부력 · 끌림 0 ~ 1)
+Terra	setSea	builtin	(string.id, float.level, color.color, float.clarity)	setSea("$0", 0, "#2a6a80", 12);	Terra · 큰 물 · 바다
+Terra	setLake	builtin	(string.id, [float.posX, float.posZ], float.level, color.color, float.clarity)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · 큰 물 · 호수 (지형 낮은 곳만)
+Terra	setLakeLevel	builtin	(string.id, float.level)	setLakeLevel("$0", 0);	Terra · 큰 물 · 호수 수면 높이 바꾸기
+Terra	refillLake	builtin	(string.id)	refillLake("$0");	Terra · 큰 물 · 호수 다시 채우기
+Terra	setLakeAuto	builtin	(bit.on)	setLakeAuto(true);	Terra · 큰 물 · 지형이 바뀌면 호수 저절로 다시 채움
+Terra	setWave	builtin	(string.id, float.height, float.direction, float.speed, float.roughness)	setWave("$0", 1, 0, 6, 0.5);	Terra · 물결 (파고 · 방향 · 빠르기 · 거칠기)
+Terra	waveAt	builtin	(string.id, [float.posX, float.posZ])	waveAt("$0", [0, 0])	Terra · 그 점의 수면 높이
+Terra	setSplash	builtin	(bit.on)	setSplash($0);	Terra · 바다 · 호수 물 튀김
+Terra	AutoMipMap	builtin	(bit.on)	AutoMipMap($0);	Terra · 물 밉맵 자동 (먼 물결 흐릿하게)
 Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 오브젝트 모양으로 깎기 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 풀 (겹 · 그림 "" = 기본 · 촘촘함 · 키)
 Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · 풀 바람 (방향 · 세기 0 ~ 1)

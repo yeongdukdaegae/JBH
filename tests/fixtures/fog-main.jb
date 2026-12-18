@@ -1,0 +1,24 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+// 점 안개 시험 — oje.setFog · setFogTexture · setFogRise · setFogWind · offFog · clearFog (3D · 땅 위)
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 8, 30], [0, 0, 0]);
+    tra.setTerrainNoise([0, -5, 0], [80, 10, 80], "land", [64, 64], 3, 0.5);
+    oje.setCube([-8, 2, 0], [2, 4, 2], "chimney", "#884433");
+    oje.setFog([-8, 4.5, 0], [0, 2, 0], 30, "#dddddd", 1.5, 0.6, 60, 4000, "smoke");
+    oje.setFogRise("smoke", 1);
+    oje.setFog("chimney", [2, 0, 0], 120, "#cfe8ff", 2.5, 0.5, 80, 5000, "ice");
+    oje.setFogRise("ice", -2);
+    oje.setFogTexture("ice", "");
+    oje.setFogWind([0.5, 0, 0]);
+    jaw.wait(2000);
+    print("fog run 1");
+    oje.offFog("smoke");
+    oje.clearFog();
+    print("fog ok");
+    jaw.terminateThis();
+}

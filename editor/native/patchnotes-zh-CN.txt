@@ -1,6 +1,20 @@
 0.10.3
 新增
 - 传送: jaw.transmittToOther("id", 值, 类型) · 接收 jaw.isTmed("id") (bit) · jaw.TmCn("id", 类型) — 值可为变量 · 表达式 · 类型 int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS 通过 JawHelper 的 transmittToOther · isTransmitted · transmittType · transmittContent 使用同一邮箱 · JawHelper 错误在 Python · JS 中可作为异常捕获
+- 开放世界: tra.setWorld("id", [x0, z0], 瓦片大小, 高度, "terrain/w_{x}_{z}.png", 半径) · tra.setWorldNoise("id", 瓦片大小, 高度, 种子, 粗糙度, 半径) — 只加载相机周围的瓦片, 远处的卸载 (没有文件的格子用噪声地形) · 给世界 id 的图层 · 草 · 散布 · 笔刷应用到所有瓦片 · heightAt 等直接用世界 id
+- oje.setStream("id", bit) — 在世界半径外停止绘制 · 物理 (值照常可读)
+- 原点移动 (无命令): 相机走到几公里外画面也不抖动 (只有绘制基准跟随 · 代码坐标不变)
+- tra.setCloud("图片", 高度, 方向, 速度) — 天空云层 (方向 = 角度或 [x, z] · 随太阳 · 月亮变成白天 · 晚霞 · 夜晚) · 内置图片 "terra/cloud.png"
+- tra.setTerrainWater(浮力, 阻力) — 地形水 (visual 液体) 只施加浮力和减速 (0 ~ 1 · 默认 0 = 无力)
+- 大片水: tra.setSea("id", 高度, 颜色, 清澈度) 无边的海 · tra.setLake("id", [x, z], 高度, 颜色, 清澈度) 只填低处地形的湖 · tra.setWave("id", 波高, 方向, 速度, 粗糙度) · tra.waveAt("id", [x, z]) · 岸边泡沫 · 水下雾
+- jook.setFloat("id", 重量比) — 浮在海 · 湖上 (随波倾斜 · 水使其减速) · tra.setSplash(bit) 水花 · 尾迹 (默认开)
+- tra.AutoMipMap(bit) — 水的自动 mipmap: 近处波浪细致 · 远处先去掉在屏幕上过细的波, 不再出现条纹 (默认开)
+- tra.setPoliage · setPoliagePoint — 定义植物种类并在一点周围按平均数量种植 (任意地形 · 碰撞体 0 ~ 4 · 最大坡度)
+- 点雾: oje · dis.setFog([x, y, z] 或 "对象 id", [dx, dy, dz], 扩散角, "#颜色", 半径, 浓度, 间隔 ms, 寿命 ms, "雾 id") — 烟囱的烟 · 蒸汽 · 干冰 · 晨雾 (风 · 沿地面流动 · optix 光 · 雾中画面覆盖) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
+- 湖: tra.setLakeLevel("id", 高度) · tra.refillLake("id") · tra.setLakeAuto(bit) — 地形改变时自动重新填充湖 (默认开启)
+改进
+- Fluwery 的水进入海 · 湖水面以下时会混入大水中消失 (快速落下时溅起水花)
+- wakppuBall 软体 · Fluwery 粒子液体会停在 Terra 地形上，SteamFunk 的烟不再钻到地面以下
 
 0.10.2
 新增

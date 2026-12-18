@@ -51,9 +51,9 @@ jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名�
 jawbreaker	runState	func	(string.id) → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
 jawbreaker	share	func	(any.bytes) → data	share($0)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
-jawbreaker	transmittToOther	builtin	("id", 値, 型)	transmittToOther("$0", , string);	jawbreaker · 送信 — 値 = 変数 · 式 · 型を省くと string · 他のファイル · C · Python · JS が isTmed · TmCn で受信 (id ごとに最新)
-jawbreaker	isTmed	func	("id") → bit	isTmed("$0")	受信: 未読があれば 1
-jawbreaker	TmCn	func	("id", 型) → その型	TmCn("$0", string)	受信: 最新の値 (既読にする · 違う型で届いたらエラー · 型を省くと string)
+jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 送信 — 値 = 変数 · 式 · 型を省くと string · 他のファイル · C · Python · JS が isTmed · TmCn で受信 (id ごとに最新)
+jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	受信: 未読があれば 1
+jawbreaker	TmCn	func	(string.id, any.type) → その型	TmCn("$0", string)	受信: 最新の値 (既読にする · 違う型で届いたらエラー · 型を省くと string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 現在の月 (1 ~ 12)
@@ -222,6 +222,12 @@ DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer 
 DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · 色補正 · 周辺を暗く (強さ · 開始距離)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 色補正 · 色補正をすべてオフ
 DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 粒 (火花 · ほこり) をまく — 重力 · 個数 · 力 · 色
+DisPlayer	setFog	func	([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · 点の霧 (噴く場所 · 方向 · 広がり · 色 · 大きさ · 濃さ · 間隔 · 寿命)
+DisPlayer	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	DisPlayer · 霧の塊の絵
+DisPlayer	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	DisPlayer · 霧の浮き (+ 浮く · − 沈む)
+DisPlayer	setFogWind	func	([float.posX, float.posY])	setFogWind([$0]);	DisPlayer · すべての霧を押す風
+DisPlayer	offFog	func	(string.id)	offFog("$0");	DisPlayer · 霧を噴くのをやめる
+DisPlayer	clearFog	func	()	clearFog();	DisPlayer · 霧をすべて消す
 DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · 全画面のオン · オフ (ウィンドウモードは高リフレッシュレートで少し下回ることがある)
 DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · このプロジェクトでオブジェクト機能を有効にする
@@ -313,6 +319,12 @@ obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector ·
 obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · 色補正 · 周辺を暗く (強さ · 開始距離)
 obJector	resetColor	func	()	resetColor();$0	obJector · 色補正 · 色補正をすべてオフ
 obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 粒 (火花 · ほこり) をまく — 重力 · 個数 · 力 · 色
+obJector	setFog	func	([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · 点の霧 (噴く場所 · 方向 · 広がり · 色 · 大きさ · 濃さ · 間隔 · 寿命)
+obJector	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	obJector · 霧の塊の絵
+obJector	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	obJector · 霧の浮き (+ 浮く · − 沈む)
+obJector	setFogWind	func	([float.posX, float.posY, float.posZ])	setFogWind([$0]);	obJector · すべての霧を押す風
+obJector	offFog	func	(string.id)	offFog("$0");	obJector · 霧を噴くのをやめる
+obJector	clearFog	func	()	clearFog();	obJector · 霧をすべて消す
 obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · 全画面のオン · オフ (dis.setFullscreen と同じ)
 obJector	setFont	func	(string.path)	setFont("$0");	obJector · 文字オブジェクトのフォント (.ttf · Magellan があればファイルの名前も可)
 obJector	setupObject	func	()	setupObject();$0	obJector · このプロジェクトでオブジェクト機能を有効にする
@@ -342,6 +354,7 @@ obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, colo
 obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 頂点 3 · 4 個で多角形オブジェクト (3 個なら 4 番目を省く)
 obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 見えない · 255 不透明
 obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · 無効化 — 描画せず · 動かない (子も)
+obJector	setStream	func	(string.id, bit.on)	setStream("$0", 1);	obJector · 遠いと眠る (描かず · 動かず)
 obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · 再び有効化
 obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · 色を変える · for ms なら徐々に
 obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
@@ -442,6 +455,7 @@ jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.heig
 jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球の体
 jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · トリガー (ぶつからない)
 jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · モデルの形そのままの動かない物体 (hull · mesh)
+jook	setFloat	func	(string.id, float.ratio)	setFloat("$0", 0.5);	jook · 海 · 湖に浮く (水に対する重さの比)
 jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · モデルの形のトリガー (hull · mesh)
 jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · 速度
 jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x 速度
@@ -632,6 +646,8 @@ Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, fl
 Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · ノイズの丘の地形 (セル · シード · 粗さ 0 ~ 1)
 Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平らな地形 (セル)
 Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · 地形の上限 (1 辺の頂点数 17 ~ 4097 · 既定 1025)
+Terra	setWorld	builtin	(string.id, [float.x0, float.z0], float.tileSize, float.height, string.file, float.radius)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · タイルワールド (ファイル · 半径内だけ読み込み)
+Terra	setWorldNoise	builtin	(string.id, float.tileSize, float.height, int.seed, float.roughness, float.radius)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · ノイズワールド (果てしない · シード)
 Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · レイヤー境界をマス単位 (四角タイル · 既定 0)
 Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · 半径内を上げる (負 = 下げる)
 Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · ワールド高さ y に向けて平らに
@@ -647,6 +663,8 @@ Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0
 Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · その位置の傾斜 (度)
 Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布して植える (組み込み pine · oak · bush · rock · モデル id · ファイル)
 Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · 遠くのミップマップ段階をユーザー画像に (setPMM)
+Terra	setPoliage	builtin	(string.id, string.model, [float.minScale, float.maxScale], int.collider, float.maxSlope)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · 植物の種類 (モデル · サイズ · コライダー · 最大傾斜)
+Terra	setPoliagePoint	builtin	([float.posX, float.posZ], float.average, float.radius, string.id)	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · その周りに植物を植える (平均個数 · 半径)
 Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 植えるルール (高さ · 傾斜 · 倍率) → 植え直し
 Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · 植えたもののコライダー (0 なし · 1 単純化 · 2 弱い単純化 · 3 写実 · 4 超写実)
 Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · その位置にもうひとつ植える
@@ -654,6 +672,17 @@ Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	
 Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · 空き地 (木 · 草なし)
 Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半径 · 強さ · 画像)
 Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · 月 (角度 · 半径 · 強さ · 画像)
+Terra	setCloud	builtin	(string.texture, float.height, any.direction, float.speed)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · 雲 (画像 · 高さ · 方向 · 速さ)
+Terra	setTerrainWater	builtin	(float.buoyancy, float.drag)	setTerrainWater(1, 0.6);	Terra · 地形の水 (浮力 · 抵抗 0 ~ 1)
+Terra	setSea	builtin	(string.id, float.level, color.color, float.clarity)	setSea("$0", 0, "#2a6a80", 12);	Terra · 大きな水 · 海
+Terra	setLake	builtin	(string.id, [float.posX, float.posZ], float.level, color.color, float.clarity)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · 大きな水 · 湖 (低い地形だけ)
+Terra	setLakeLevel	builtin	(string.id, float.level)	setLakeLevel("$0", 0);	Terra · 大きな水 · 湖の水面の高さを変える
+Terra	refillLake	builtin	(string.id)	refillLake("$0");	Terra · 大きな水 · 湖を満たし直す
+Terra	setLakeAuto	builtin	(bit.on)	setLakeAuto(true);	Terra · 大きな水 · 地形が変わると湖を自動で満たし直す
+Terra	setWave	builtin	(string.id, float.height, float.direction, float.speed, float.roughness)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波 (波高 · 向き · 速さ · 粗さ)
+Terra	waveAt	builtin	(string.id, [float.posX, float.posZ])	waveAt("$0", [0, 0])	Terra · その点の水面の高さ
+Terra	setSplash	builtin	(bit.on)	setSplash($0);	Terra · 海 · 湖の水しぶき
+Terra	AutoMipMap	builtin	(bit.on)	AutoMipMap($0);	Terra · 水のミップマップ自動 (遠い波をぼかす)
 Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · オブジェクトの形で地形を削る (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
 Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草の風 (向き · 強さ 0 ~ 1)

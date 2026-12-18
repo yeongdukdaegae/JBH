@@ -16,6 +16,13 @@
 //   dis.setDisplayColor("#hex"); set the display color as a hex code ("#000", "#1e90ff")
 //   dis.setVsync(bit); turn display-rate sync (vsync) on · off (default true · false = draws at jaw.setFps · HTML keeps the browser rate) · oje.setVsync is the same
 //   dis.setParticle([x, y], "texture id", [size x, size y], gravity bit, collider bit, count, force, "#colour");   burst of particles (sparks · dust · steam) — fly out in all directions at about force, fade after 0.8 ~ 1.4 s (texture "" = soft dot · texture id = made with mag.setasTexture) · collider bit = on: they bounce off colliders (2D = colliders · 3D = jook bodies · terrain)
+//   dis.setFog([x, y] or "object id", [dx, dy], spread angle, "#color", radius, density, emit interval ms, life ms, "fog id");   point fog — keeps puffing fog blobs from that spot (chimney smoke · steam · dry ice · morning mist)
+//     · [dx, dy] = puff direction (length = speed in units/s · [0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1
+//     · an object id makes it follow that object · drawn over objects (under UI) · calling again with the same fog id changes it
+//   dis.setFogTexture("fog id", "texture name");   blob picture (a name made with mag.setasTexture · "" = built-in cloud blob)
+//   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither
+//   dis.setFogWind([x, y]);   wind pushing all 2D fog (units/s)
+//   dis.offFog("fog id");   stop puffing (blobs already out fade over their life)        dis.clearFog();   remove all 2D fog at once
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); colour grading — brightness · contrast · saturation (1 = unchanged · 0 ~ 4 · saturation 0 = greyscale)
 //   dis.setWarmth(0.5); colour temperature (−1 cooler ~ 1 warmer · 0 = unchanged) · dis.setGamma(1.2); gamma (0.2 ~ 5 · 1 = unchanged)

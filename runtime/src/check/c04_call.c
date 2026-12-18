@@ -154,6 +154,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             if (!strcmp(c->name, "setTerrain") && c->args.n == 5) sp = &TRA_SET5;
             if (!strcmp(c->name, "setTerrain") && c->args.n != 4 && c->args.n != 5) E(c, "'setTerrain' 은(는) 값 4개 (pos, [가로, 높이, 깊이], \"id\", \"그림\") 또는 5개 (… , 칸 크기 = 픽셀 하나가 덮는 세계 단위) 가 필요합니다 (받은 값: %d개)", c->args.n);
+            if (!strcmp(c->name, "setCloud") && c->args.n == 0) sp = &TRA_CLOUD0;
+            else if (!strcmp(c->name, "setCloud") && c->args.n != 4) E(c, "'setCloud' 은(는) 값 4개 (\"그림\", 높이, 움직이는 방향 (각도 또는 [x, z]), 빠르기) 또는 0개 (없앰) 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setSun") || !strcmp(c->name, "setMoon")) { int mo = c->name[3] == 'M';   /* 값 4개 (그림까지) · 3개 · 0개 (없앰) */
                 if (c->args.n == 3) sp = &TRA_SKY[mo * 2]; else if (c->args.n == 0) sp = &TRA_SKY[mo * 2 + 1];
                 else if (c->args.n != 4) E(c, "'%s' 은(는) 값 3개 (각도, 반지름 각도, 빛 세기) · 4개 (… , \"그림\") 또는 0개 (없앰) 가 필요합니다 (받은 값: %d개)", c->name, c->args.n); }

@@ -615,6 +615,12 @@ jobs:
           jdh new project TimgGame && cp tests/fixtures/timg-main.jb TimgGame/main.jb && cp tests/fixtures/timg-map.png TimgGame/
           (cd TimgGame && timeout 120 jawbreaker . | tee ../timg-out.txt)
           bad=0; for e in 'ti h -50 -4 -25' 'ti ok'; do grep -qxF "$e" timg-out.txt || { echo "✖ 없음 (Terra 자체 그림): $e"; bad=1; }; done; exit $bad
+      - name: Terra 월드 스트리밍 (setWorld · setWorldNoise · setStream · 원점 이동)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project WorldGame && cp tests/fixtures/world-main.jb WorldGame/main.jb && cp tests/fixtures/world-tile.png WorldGame/w_0_0.png
+          (cd WorldGame && timeout 120 jawbreaker . | tee ../world-out.txt)
+          bad=0; for e in 'wo file 400' 'wo noise ok' 'wo same ok' 'wo rocks ok' 'wo far ok' 'wo box 40' 'wo back 400' 'wo ok'; do grep -qxF "$e" world-out.txt || { echo "✖ 없음 (월드 스트리밍): $e"; bad=1; }; done; exit $bad
       - name: (0.10.2) Terra 절벽 텍스쳐 · 흩뿌림 밉맵 (setCliffTexture · setPoliageMipmap · 직접 만든 모델 흩뿌리기)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -646,6 +652,30 @@ jobs:
           jdh new project SkyGame && cp tests/fixtures/sky-main.jb SkyGame/main.jb
           (cd SkyGame && timeout 120 jawbreaker . | tee ../sky-out.txt)
           grep -qxF 'sky day' sky-out.txt && grep -qxF 'sky night' sky-out.txt && grep -qxF 'sky ok' sky-out.txt
+      - name: 지형 물 (tra.setTerrainWater · visual 액체의 부력 · 감속)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project TwGame && cp tests/fixtures/tw-main.jb TwGame/main.jb
+          (cd TwGame && timeout 120 jawbreaker . | tee ../tw-out.txt)
+          for l in 'tw none 1' 'tw float 1' 'tw slow 1' 'tw drag sink 1' 'tw ok'; do grep -qxF "$l" tw-out.txt; done
+      - name: 큰 물 (tra.setSea · setLake · setWave · waveAt · jook.setFloat · setSplash · AutoMipMap)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SeaGame && cp tests/fixtures/sea-main.jb SeaGame/main.jb
+          (cd SeaGame && timeout 120 jawbreaker . | tee ../sea-out.txt)
+          for l in 'sea wave 1' 'sea float 1' 'sea sink 1' 'sea lake 1' 'sea level 1' 'sea mix 1' 'sea ok'; do grep -qxF "$l" sea-out.txt; done
+      - name: 점 안개 (oje.setFog · setFogRise · setFogWind · offFog · clearFog)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project FogGame && cp tests/fixtures/fog-main.jb FogGame/main.jb
+          (cd FogGame && timeout 120 jawbreaker . | tee ../fog-out.txt)
+          for l in 'fog run 1' 'fog ok'; do grep -qxF "$l" fog-out.txt; done
+      - name: 식물 (tra.setPoliage · setPoliagePoint · 무른 몸 ↔ 지형)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PoliGame && cp tests/fixtures/poli-main.jb PoliGame/main.jb
+          (cd PoliGame && timeout 120 jawbreaker . | tee ../poli-out.txt)
+          for l in 'poli both 1' 'poli count 1' 'poli abs 1' 'poli rock 1' 'poli soft 1' 'poli flu 1' 'poli gas 1' 'poli ok'; do grep -qxF "$l" poli-out.txt; done
       - name: (0.10.2) 색 보정 · 섞기 방식 (setBright … resetColor · opx.setBlendMode)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

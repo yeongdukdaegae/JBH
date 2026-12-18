@@ -16,6 +16,13 @@
 //   dis.setDisplayColor("#hex"); 用十六進位制顏色碼設定顯示畫面顏色 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 開 · 關螢幕更新同步 (vsync) (預設 true · false = 依 jaw.setFps 繪製 · HTML 維持瀏覽器更新率) · oje.setVsync 相同
 //   dis.setParticle([x, y], "材質 id", [大小 x, 大小 y], 重力 bit, 碰撞體 bit, 數量, 力, "#顏色");   一次撒出粒子 (火花 · 灰塵 · 蒸氣) — 依力向四面飛出 · 0.8 ~ 1.4 秒後消失 (材質 "" = 圓點 · 材質 id = 用 mag.setasTexture 做的) · 碰撞體 bit = 開啟時碰撞並彈開 (2D = colliders · 3D = jook 物體 · 地形)
+//   dis.setFog([x, y] 或 "物件 id", [dx, dy], 擴散角, "#顏色", 半徑, 濃度, 噴出間隔 ms, 壽命 ms, "霧 id");   點霧 — 從該處持續噴出霧團 (煙囪的煙 · 蒸氣 · 乾冰 · 晨霧)
+//     · [dx, dy] = 噴出方向 (長度 = 速度 單位/秒 · [0, 0] = 原地) · 擴散角 0 ~ 360 度 (360 = 四面八方) · 半徑 = 霧團大小 (長大到 1.4 倍) · 濃度 0 ~ 1
+//     · 給物件 id 則跟隨該物件 · 畫在物件上方 (UI 下方) · 用同一霧 id 再呼叫即修改
+//   dis.setFogTexture("霧 id", "材質名");   霧團圖片 (用 mag.setasTexture 建立的名字 · "" = 預設雲團)
+//   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變
+//   dis.setFogWind([x, y]);   推動所有 2D 霧的風 (單位/秒)
+//   dis.offFog("霧 id");   停止噴出 (已噴出的霧團按壽命散去)        dis.clearFog();   立即清除所有 2D 霧
 //   dis.setFullscreen(bit); 開 · 關全螢幕（無邊框全螢幕 · 預設 false · 與啟動時的 --fullscreen 相同 · HTML 僅在按鍵 · 點擊後瀏覽器才允許）· oje.setFullscreen 相同
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 色彩校正 — 亮度 · 對比 · 飽和度 (1 = 不變 · 0 ~ 4 · 飽和度 0 = 黑白)
 //   dis.setWarmth(0.5); 色溫 (−1 偏冷 ~ 1 偏暖 · 0 = 不變) · dis.setGamma(1.2); 伽瑪 (0.2 ~ 5 · 1 = 不變)

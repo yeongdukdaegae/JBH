@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+// tra.setWorld (타일 파일) + tra.setWorldNoise (파일 없는 칸) · 카메라를 옮기면 먼 타일은 내리고 새 타일을 불러옴 · oje.setStream
+Use jook call jook;
+Use Terra call tra;
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([32, 30, 32], [40, 20, 32]);
+    tra.setWorld("w", [0, 0], 64, 10, "w_{x}_{z}.png", 150);
+    tra.setWorldNoise("w", 64, 40, 3, 0.5, 150);
+    tra.addLayer("w", 1, "terra/grass.png", 8);
+    tra.addScatter("w", "rock", "rock", 20, 1);
+    print("wo file " + round(tra.heightAt("w", [32, 32]) * 10));
+    var float call a = tra.heightAt("w", [-100, 20]);
+    if [a > 0] and [a < 40] { print("wo noise ok"); }
+    if [a == tra.heightAt("w", [-100, 20])] { print("wo same ok"); }
+    if [tra.scatterCount("w", "rock") > 0] { print("wo rocks ok"); }
+    oje.setCube([40, 20, 32], [1, 1, 1], "box", "#ff0000");
+    oje.setStream("box", 1);
+    oje.setCamera([5000, 60, 32], [5010, 50, 32]);
+    oje.waitF(30);
+    var float call b = tra.heightAt("w", [5000, 32]);
+    if [b > 0] and [b < 40] { print("wo far ok"); }
+    print("wo box " + round(obj.box.Xpos));
+    oje.setCamera([32, 30, 32], [40, 20, 32]);
+    oje.waitF(30);
+    print("wo back " + round(tra.heightAt("w", [32, 32]) * 10));
+    print("wo ok");
+    jaw.terminate();
+}

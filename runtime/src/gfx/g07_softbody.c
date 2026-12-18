@@ -371,6 +371,25 @@ static void sbRestit(SB *b, Obj *o, double h) {
     for (int a = 0; a < 3; a++) { b->vc[a] -= ds * b->rN[a]; r->m3->bvel[a] += dr * b->rN[a]; }
     (void)o;
 }
+/* Terra 지형과 무른 몸 (소프트바디 입자 · Fluwery 입자 · SteamFunk 칸) — 그 자리 땅 높이 · 법선 (동굴 구멍 · 지형 밖은 없음) */
+static int terGround(double x, double z, double *y, double *n, const char **id) {
+    for (int t = 0; t < nTERS; t++) { const Terra *T = TERS[t]; if (!T->o || T->o->dead) continue;
+        if (x < T->lo[0] || x > T->lo[0] + T->ext[0] || z < T->lo[2] || z > T->lo[2] + T->ext[2]) continue;
+        if (T->hole) { int i = (int)((x - T->lo[0]) / T->dx), j = (int)((z - T->lo[2]) / T->dz); if (i >= 0 && j >= 0 && i < T->nx - 1 && j < T->nz - 1 && T->hole[(size_t)j * (T->nx - 1) + i]) continue; }
+        double nn[3]; if (!ter_at(T, x, z, y, n ? n : nn)) continue; if (id) *id = T->id; return 1; }
+    return 0;
+}
+static int terContact(const double *x, double r, double *n, double *dep, const char **id) {   /* 반지름 r 인 점이 땅에 묻힌 깊이 (법선 방향) · 2 단위보다 깊으면 (땅 밑 동굴 등) 없음 */
+    static int off = -1; if (off < 0) off = getenv("JDH_NOTERSOFT") != NULL; if (off) return 0;   /* JDH_NOTERSOFT=1 = 예전 (땅을 지나감) */
+    double y; if (!nTERS || !terGround(x[0], x[2], &y, n, id)) return 0;
+    double d = r - (x[1] - y) * n[1]; if (d <= 0 || d > r + 2) return 0; *dep = d; return 1;
+}
+static void terSoftPush(double *x, double *xp, double r, double mu, const char **id) {   /* 땅 밖으로 · 들어오던 법선 속도 없앰 · 미끄럼은 mu 만큼 줄임 */
+    double n[3], dep; const char *tid = NULL; if (!terContact(x, r, n, &dep, &tid)) return; if (id) *id = tid;
+    double v[3]; for (int a = 0; a < 3; a++) { x[a] += n[a] * dep; v[a] = x[a] - xp[a]; }
+    double vn = v[0] * n[0] + v[1] * n[1] + v[2] * n[2], f = fmin(1, fmax(0, mu));
+    for (int a = 0; a < 3; a++) { double vt = v[a] - n[a] * vn; xp[a] += vt * f + (vn < 0 ? n[a] * vn : 0); }
+}
 static void wakSub(Obj **B, int nb, double h) {
     double g = BOX_G * boxGrav;
     /* 1. 미리 움직임 */
@@ -497,6 +516,7 @@ static void wakSub(Obj **B, int nb, double h) {
                 double vcap = -1; if (b->lk[p] && n[1] < -0.5 && ap < 1.0) {   /* 위에 얹힌 몸을 천천히 받칠 때만 */ ipp = b->im / (b->split ? b->kn[b->comp[p]] : b->np); vcap = (ap > 0 ? ap : 0) + 2 * BOX_G * boxGrav * h; }   /* 압축 한계에 닿은 마디는 그 조각 전체가 단단한 덩어리로 받침 (무거운 것도 밀어냄) — 몸 속도는 덩어리가 다가오던 만큼 + 중력 두 걸음까지만 (안 그러면 운동량이 생겨 맞은 몸이 튕겨 나감) */
                 pbPush(x, xp, ipp, k, n, dep, h, mu, vcap); b->hit = 1; b->hitId = oj->id; for (int a = 0; a < 3; a++) b->rn[a] += n[a]; b->rc++; b->rIdNow = oj->id; b->re = fmax(oi->m3->be, oj->m3->be); oj->m3->bcolN = boxN; oj->m3->bcolWith = oi->id; hitPair3(oi, oj, x);
             }
+            if (nTERS) { const char *tid = NULL; terSoftPush(x, xp, b->pr, sqrt(b->mu * 0.5), &tid); if (tid) { b->hit = 1; b->hitId = tid; } }   /* Terra 땅 */
             if (!b->surf[p]) continue;
             for (int k = 0; nm && k < nMBS; k++) {
                 Memb *M = MBS[k]; int i0, i1, j0, j1; double rr = b->pr + M->pr; mbRange(M, x, rr, &i0, &i1, &j0, &j1);

@@ -61,7 +61,7 @@ static void render3dIn(DrawList *dl) {
           SDL_SetRenderDrawColor(ren, (Uint8)(WAT[WUND][6] * 0.7), (Uint8)(WAT[WUND][7] * 0.7), (Uint8)(WAT[WUND][8] * 0.7), 255);
           SDL_FRect R = {0, 0, (float)w, (float)h}; SDL_RenderFillRectF(ren, &R);
           for (int q = 0; q < 3; q++) WAT[WUND][6 + q] *= 0.7;
-      } else if (!MIRP) skyDraw(); }
+      } else if (!MIRP) { skyDraw(); { double t0 = perf_now(); cloudDraw(); static double acc; static int nc; acc += perf_now() - t0; if (++nc == 120 && getenv("JDH_CLOUDMS")) { fprintf(stderr, "[cloud] %.2f ms\n", acc / nc); } if (nc == 120) { nc = 0; acc = 0; } } } }
     /* 광원 오브젝트 (oje.setObjLight) — 점광 · 세기 × 색 × max(0, n·l) / (1 + (d/4)²) · 자기 자신은 비추지 않음 */
     Obj *LO[16]; int nLO = 0;
     /* 목록이 그대로면 (dl->gen) 빛 · 동굴 조각 자리만 기억해 두고 그것만 봄 — 나무 2 만 그루를 매 프레임 세 번 훑던 것 */
@@ -73,7 +73,7 @@ static void render3dIn(DrawList *dl) {
         spGen = dl->gen; spN = dl->n; }
     const int *LI = SPI, *CI = SPI + nSPL; int nLI = nSPL, nCI = nSPC;
     for (int q = 0; q < nLI && nLO < 16; q++) { Obj *o = dl->v[LI[q]]; if (o->kind == OK_M3D && o->m3 && o->m3->lightK > 0 && !o->off) LO[nLO++] = o; }
-    nLOU = nLO; for (int L = 0; L < nLO; L++) { Obj *lo = LO[L]; LOU[L * 4] = (float)lo->pos[0]; LOU[L * 4 + 1] = (float)lo->pos[1]; LOU[L * 4 + 2] = (float)lo->m3->z; LOU[L * 4 + 3] = (float)lo->m3->lightK;
+    nLOU = nLO; for (int L = 0; L < nLO; L++) { Obj *lo = LO[L]; LOU[L * 4] = WOF(lo->pos[0], 0); LOU[L * 4 + 1] = (float)lo->pos[1]; LOU[L * 4 + 2] = WOF(lo->m3->z, 2); LOU[L * 4 + 3] = (float)lo->m3->lightK;
         for (int q = 0; q < 3; q++) LOUC[L * 4 + q] = (float)lo->m3->lightC[q]; LOUC[L * 4 + 3] = 0; }
     static int opxDbg = -1; if (opxDbg < 0) opxDbg = getenv("JDH_OPXDBG") != NULL;
     if (opxDbg) { static int fr; if (++fr % 2 == 0) fprintf(stderr, "[opxdbg] %d", fr), fprintf(stderr, " dv %d pl %d t %.1f %.1f %.1f %.1f", DBG_DV, DBG_PL, DBG_T[0], DBG_T[1], DBG_T[2], DBG_T[3]), (nRDY ? fprintf(stderr, " sr0 %.2f r0 %.2f", RDY[0].sr, RDY[0].r) : 0), (nRDY > 1 ? fprintf(stderr, " sr1 %.2f r1 %.2f", RDY[1].sr, RDY[1].r) : 0), DBG_DV = DBG_PL = 0, DBG_T[0] = DBG_T[1] = DBG_T[2] = DBG_T[3] = 0, fprintf(stderr, " sv %d sl %d dyn %d rtn %d key %08x\n", DBG_SV, DBG_SL, nRDY, RTn, SHKEY); DBG_SV = DBG_SL = 0; }
@@ -491,14 +491,15 @@ static void render3dIn(DrawList *dl) {
                 }
                 T3_YMAX = (float)fmax(W[ia][1], fmax(W[ib][1], W[ic][1]));
                 if (md->cave && tex) { double z = (Cm[ia][2] + Cm[ib][2] + Cm[ic][2]) / 3; T3_PX = z > NEAR3 ? md->prm[pi < 3 ? pi : 0] * C3f / z : 0; }   /* 동굴 = 삼각형마다 밉맵 (그림 한 장이 화면에서 130 · 60 화소보다 작으면 줄인 그림) */
+                T3_DMAX = md->wat && md->name && (!strcmp(md->name, "sea") || !strcmp(md->name, "lake"));
                 triEmit(A, B, Cv, col, tex && uv ? tex : NULL, tex && uv ? uvm : NULL);
-                T3_SM = 0; T3_VN = 0;
+                T3_SM = 0; T3_VN = 0; T3_DMAX = 0;
             }
         }
         T3_FR = 0;
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
-    OLM = OPM = ~0ull; sparkEmit(); ptcEmit3(); vlineEmit3();
+    OLM = OPM = ~0ull; sparkEmit(); ptcEmit3(); fogEmit3(); vlineEmit3();
     T3_DF = 0; T3_RTR = 0; T3_BL = 0; R3P[2] = perf_now() - r3p0; r3p0 = perf_now();
     if (!nT3B && !nRIT) { if (nGasQ && !MIRP) gasPass(dl); return; }
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */

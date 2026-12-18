@@ -118,6 +118,8 @@ OVR={('Zerver','ping'):'(string.name[, int.conn])',('soundMaster','break'):'(str
  ('obJector','rotateObj'):'(string.id, string.axis, float.angle, int.ease)',
  ('SteamFunk','density'):'(string.id, [float.posX, float.posY, float.posZ])',
  ('obJector','setPolyPanel'):'([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)'}
+OVR.update({('DisPlayer','setFog'):'([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)',
+ ('obJector','setFog'):'([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)'})
 OVR.update({('DisPlayer','setBright'):'(float.bright)',
  ('DisPlayer','setContrast'):'(float.contrast)',
  ('DisPlayer','setSaturation'):'(float.saturation)',

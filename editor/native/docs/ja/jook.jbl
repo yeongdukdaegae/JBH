@@ -18,6 +18,7 @@
 //                                    ぶつからない判定箱 — ほかの体が重なると obj.id.IsTrigged = 1 · obj.id.TriggedId = その id
 //                                    · hold false = 重なっている間だけ 1 · true = obj.id.IsTrigged = 0; で解くまで 1
 //   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 3D モデルの形そのままの動かない物体 — "hull" = 凸包 (速い)
+//   jook.setFloat("id", 0.5);     海 · 湖に浮く · 水に対する重さの比 (0.5 = 半分沈む · 1 を超えると沈む · 0 = オフ) · 波に合わせて傾き · 水が遅くする
 //                                    · "mesh" = 三角形そのまま (くぼみ · 洞窟 · 橋の下も · 遅い) · モデルを動かしたり回したりすると付いていく
 //   jook.setPolyTrigger("id", "hull" | "mesh", hold);
 //                                    同じ形の判定物体 — 衝突せず obj.id.IsTrigged · TriggedId だけ (setTrigger と同じ)

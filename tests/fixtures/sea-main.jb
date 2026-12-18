@@ -1,0 +1,47 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use Fluwery call fl;
+// 큰 물 시험 — 바다 (setSea · setWave · waveAt) · 뜨기 (jook.setFloat) · 호수 (setLake · setLakeLevel · refillLake · setLakeAuto) · setSplash · AutoMipMap · Fluwery 물이 바다에 섞임
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 6, 15], [0, 0, -20]);
+    tra.setSea("sea", 0, "#2a6a80", 12);
+    tra.setWave("sea", 1, 30, 6, 0.5);
+    tra.setSplash(1);
+    tra.AutoMipMap(1);
+    var float call w0 = tra.waveAt("sea", [0, 0]);
+    print("sea wave " + (w0 > -1.5 && w0 < 1.5));
+    oje.setCube([0, 4, -20], [3, 1, 2], "raft", "#8a5a30");
+    jook.setBox([0, 4, -20], [3, 1, 2], "raft", 0, true);
+    jook.setFloat("raft", 0.5);
+    oje.setCube([6, 4, -20], [1, 1, 1], "rock", "#777777");
+    jook.setBox([6, 4, -20], [1, 1, 1], "rock", 0, true);
+    jook.setFloat("rock", 3);
+    jaw.wait(6000);
+    var float call d = obj.raft.Ypos - tra.waveAt("sea", [obj.raft.Xpos, obj.raft.Zpos]);
+    print("sea float " + (d > -0.8 && d < 0.8));
+    print("sea sink " + (obj.rock.Ypos < -3));
+    tra.setTerrainNoise([0, -10, 200], [200, 30, 200], "land", [64, 64], 3, 0.5);
+    var float call lv = tra.heightAt("land", [0, 200]) + 3;
+    tra.setLake("lake", [0, 200], lv, "#3a7a90", 8);
+    var float call lw = tra.waveAt("lake", [0, 200]);
+    print("sea lake " + (lw > lv - 1 && lw < lv + 1));
+    tra.setLakeLevel("lake", lv + 1);
+    print("sea level " + (tra.waveAt("lake", [0, 200]) > lv + 0.5));
+    tra.setLakeAuto(0);
+    tra.raise("land", [0, 200], 8, 2);
+    tra.refillLake("lake");
+    tra.setLakeAuto(1);
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    fl.setLiquid([0, 3, -10], [1, 0.6, 1], "drop", "#3a8cff");
+    fl.setMode("drop", "particle");
+    var int call c0 = fl.count("drop");
+    jaw.wait(2500);
+    print("sea mix " + (c0 > 0 && fl.count("drop") < c0 / 4));
+    print("sea ok");
+    jaw.terminateThis();
+}

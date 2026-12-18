@@ -16,6 +16,13 @@
 //   dis.setDisplayColor("#hex"); ディスプレイの色を 16 進カラーコードで設定 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 画面リフレッシュ同期 (vsync) のオン · オフ (既定 true · false = jaw.setFps のぶん描く · HTML はブラウザのリフレッシュレートのまま) · oje.setVsync も同じ
 //   dis.setParticle([x, y], "テクスチャ id", [大きさ x, 大きさ y], 重力 bit, コライダー bit, 個数, 力, "#色");   粒 (火花 · ほこり · 湯気) を一度にまく — 四方へ力のぶん飛び 0.8 ~ 1.4 秒で消える (テクスチャ "" = 丸い点 · テクスチャ id = mag.setasTexture で作ったもの) · コライダー bit = オンでぶつかって跳ねる (2D = colliders · 3D = jook の体 · 地形)
+//   dis.setFog([x, y] または "オブジェクト id", [dx, dy], 広がり角, "#色", 半径, 濃さ, 噴く間隔 ms, 寿命 ms, "霧 id");   点の霧 — その場所から霧の塊を噴き続けます (煙突の煙 · 湯気 · ドライアイス · 朝霧)
+//     · [dx, dy] = 噴く方向 (長さ = 速さ 単位/秒 · [0, 0] = その場) · 広がり角 0 ~ 360 度 (360 = 全方向) · 半径 = 塊の大きさ (育って 1.4 倍まで) · 濃さ 0 ~ 1
+//     · オブジェクト id を渡すとそのオブジェクトについて行きます · オブジェクトの上に描かれます (UI の下) · 同じ霧 id で呼ぶと変更
+//   dis.setFogTexture("霧 id", "テクスチャ名");   塊の絵 (mag.setasTexture で作った名前 · "" = 既定の雲の塊)
+//   dis.setFogRise("霧 id", 強さ);   + 上に浮く (煙 · 湯気) · − 沈む · 0 = そのまま
+//   dis.setFogWind([x, y]);   すべての 2D 霧を押す風 (単位/秒)
+//   dis.offFog("霧 id");   噴くのをやめる (出た塊は寿命どおり散る)        dis.clearFog();   2D の霧をすべてすぐ消す
 //   dis.setFullscreen(bit); 全画面のオン · オフ (枠なし全画面 · 既定 false · 起動時の --fullscreen と同じ · HTML はキー · クリック直後のみブラウザが許可) · oje.setFullscreen も同じ
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 色補正 — 明るさ · コントラスト · 彩度 (1 = そのまま · 0 ~ 4 · 彩度 0 = 白黒)
 //   dis.setWarmth(0.5); 色温度 (−1 青く ~ 1 暖かく · 0 = そのまま) · dis.setGamma(1.2); ガンマ (0.2 ~ 5 · 1 = そのまま)
