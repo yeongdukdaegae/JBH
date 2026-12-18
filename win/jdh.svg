@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
   <!-- JawBreaker Dev. 아이콘 (사용자 그림을 벡터로 옮김 · 0.10.2 · 검은 바탕) -->
-  <!-- 0.10.3: 파랑 세 겹 (#255ff5 · #2152d3 · #1138a1) 을 가장 밝은 #255ff5 고리 하나로 (안 · 바깥 지름 그대로) -->
+  <!-- 0.10.3: 파랑 세 겹 (#255ff5 · #2152d3 · #1138a1) 을 가장 밝은 #255ff5 고리 하나로 (바깥 지름 그대로 · 두께 26) -->
   <rect x="0" y="0" width="256" height="256" fill="#000000"/>
-  <circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/>
+  <circle cx="128" cy="128" r="101" fill="none" stroke="#255ff5" stroke-width="26"/>
   <circle cx="185" cy="48.2" r="16.9" fill="#ffffff"/>
 </svg>
