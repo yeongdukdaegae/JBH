@@ -211,6 +211,10 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(STORE_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Store 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %shas(\"모음\", \"키\") · %scount(\"모음\") · %slength(\"모음\"))", c->name, specList(STORE_FUNCS, pre, 0), pre, pre, pre); }
             SETSPEC(sp, M_JAW); c->store = 1;
+        } else if (!strcmp(al, NN_ID)) {
+            sp = spec(NN_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Neuron 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(NN_FUNCS, pre, 0), NN_VAL_LIST); }
+            SETSPEC(sp, M_JAW); c->nn = 1;
         } else if (!strcmp(al, LM_ID)) {
             sp = spec(LM_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Locmitt 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(LM_FUNCS, pre, 0), LM_VAL_LIST); }
@@ -535,7 +539,17 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items · itemsRange · keysRange · itemAt 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    int isNn = c->nn && (!strcmp(c->name, "predict") || !strcmp(c->name, "exportModel"));
+    if (isNn) {   /* nn.predict("m", 입력) as ("out") (list · compound · float) · nn.exportModel("m") as ("s") (string) */
+        int pr = !strcmp(c->name, "predict");
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"%s\");)", c->name, c->lib, pr ? "predict(\"m\", [0, 1])" : "exportModel(\"m\")", pr ? "out" : "s");
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (pr && i->ty != TY_LIST && i->ty != TY_COMPOUND && i->ty != TY_FLOAT) EL(c->asLine, "nn.predict 는 list · compound (출력 전부) 또는 float (첫 출력) 변수에 넣습니다 ('%s' 은(는) %s · 번호는 nn.classify(…) 식으로)", c->asName, ty_name(i->ty));
+        if (!pr && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · exportModel 뒤에)", c->name);
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

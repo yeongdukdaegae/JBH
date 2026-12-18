@@ -1,0 +1,90 @@
+// Neuron — machine learning built-in library (read-only manual) · a neural network that finds the rule from examples you show it
+//   Use Neuron call nn;
+//
+// ── How machine learning works ──
+//   Normal program: a person writes the rule (if [x > 0]{ … }) → the computer follows it
+//   Machine learning: a person only gives examples (input → answer) → the computer tunes the rule (numbers = weights)
+//
+//   1. One neuron:  output = activation(w1·x1 + w2·x2 + … + b)
+//      the multipliers w (weights) and the added number b (bias) are everything that is "learned"
+//      activation = a function that bends the straight line (relu · tanh · sigmoid) — without it, any stack of layers is still one straight line
+//   2. Layers: many neurons look at the same input · stacked, one layer's outputs are the next layer's inputs
+//      [2, 8, 1] = 2 inputs → 8 hidden neurons → 1 output (weights 2×8 + 8 + 8×1 + 1 = 33)
+//   3. Predict (forward): pass the input through each layer to get the output
+//   4. Loss: one number for how far the prediction is from the answer (nn.loss) — closer to 0 = better
+//   5. Backpropagation (backward): for every weight, work out which way and how much it should move to lower the loss (the gradient),
+//      from the output back toward the input (the chain rule)
+//   6. Gradient descent: move each weight a little (by the learning rate) against its gradient → the loss goes down
+//      Neuron uses Adam (remembers the average and size of each gradient to pick a step per weight)
+//   7. Doing 3 to 6 once over all the data = 1 epoch · after hundreds to thousands of epochs the rule lives in the weights
+//      gradients are averaged over a few samples at a time (mini-batch · nn.setBatch) · the order is shuffled every epoch
+//
+//   Watch out — overfitting: it memorizes the data and gets new inputs wrong (add data or make the model smaller)
+//               input size: it learns best with inputs roughly -1 to 1 (screen coordinate 300 → 300 / 300.0 = 1)
+//               learning rate: too big and the loss jumps or fails · too small and it is slow (pick from 0.001 to 0.1)
+//
+// ── Make a model ──
+//   nn.setModel("m", [2, 8, 1], "tanh", "sigmoid");
+//       layer sizes (list · first = inputs · last = outputs · middle = hidden layers · up to 16 layers · 4096 per layer)
+//       hidden activation: "relu" (fast · deep models) · "tanh" (smooth · small models) · "sigmoid"
+//       output activation (pick by what you predict · it also picks the loss):
+//         "sigmoid"  yes / no — each output 0 to 1 (a probability) · binary cross-entropy
+//         "softmax"  one of several — outputs add up to 1 (a probability per kind) · cross-entropy · 2 or more outputs
+//         "linear"   a number (regression) — no range · mean squared error
+//       the same name replaces the model (and empties its data) · weights start random (nn.setSeed)
+//   nn.setLearnRate("m", 0.01);    learning rate (default 0.01)
+//   nn.setBatch("m", 32);          mini-batch size (default 32 · bigger than the data = all at once)
+//   nn.setSeed(1);                 random seed — fixes the starting weights and the shuffle order of models made after it
+//                                  · same seed + same data = same result in EXE · web · HTML · APK (default 1)
+//   nn.removeModel("m");           remove the model
+//
+// ── Data · learning ──
+//   nn.addData("m", input, answer);   one example — input = a number · list · matrix (as many numbers as the input layer)
+//                                     · answer = as many numbers as the output layer · softmax also takes one class number (from 1) → that slot is 1
+//   nn.clearData("m");                remove all samples (weights stay)
+//   nn.train("m", epochs);            learn from the samples for that many epochs — the next line waits until it is done
+//                                     · in a game, a little each frame: loop{ nn.train("m", 5); dis.waitF(1); } → the screen does not freeze
+//
+// ── Use it (predict) ──
+//   nn.predict("m", input) as ("out");   out = list · compound → every output · float → the first output
+//   expression: nn.classify("m", input)  predicted class (int) — softmax = number of the biggest slot (from 1) · single-output sigmoid = 0 or 1 · linear = rounded
+//
+// ── Values (expressions) ──
+//   nn.loss("m")          average loss of the last epoch (float)
+//   nn.accuracy("m")      share of the samples it gets right, 0 to 1 (float · sigmoid = split at 0.5 · softmax = biggest slot · 0 for linear)
+//   nn.dataCount("m")     number of samples (int)
+//   nn.epochCount("m")    epochs trained so far (int)
+//
+// ── Save · load ──
+//   nn.exportModel("m") as ("s");    model (layers · activations · weights · epochs) → JSON text (string variable)
+//   nn.importModel("m2", s);         make a model from that text (no data · no Adam memory · training again continues from it)
+//   · with Store: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
+//
+// ── e.g. XOR — a problem one straight line cannot split ──
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+//       nn.setLearnRate("xor", 0.05);
+//       nn.addData("xor", [0, 0], 0);
+//       nn.addData("xor", [0, 1], 1);
+//       nn.addData("xor", [1, 0], 1);
+//       nn.addData("xor", [1, 1], 0);
+//       nn.train("xor", 1500);
+//       print("loss " + nn.loss("xor") + " · accuracy " + nn.accuracy("xor"));
+//       print(nn.classify("xor", [1, 0]));    // 1
+//   }
+//
+// ── e.g. one of three (softmax · the answer is a class number) ──
+//   nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+//   nn.addData("zone", -0.8, 1);  nn.addData("zone", 0, 2);  nn.addData("zone", 0.8, 3);  …
+//   nn.train("zone", 400);
+//   var list call p = [];
+//   nn.predict("zone", 0.9) as ("p");      // like [0.01, 0.03, 0.96] — a probability per kind
+//
+// ── e.g. predict a number (linear) ──
+//   nn.setModel("price", [3, 16, 1], "relu", "linear");   // 3 inputs → one number
+//
+//   · all the math runs inside the engine (C) — no outside library · internet · GPU needed · web · HTML · APK work the same
+//   · models live in memory only while running — to keep one, make text with exportModel and put it in Store · a file
+//   · example: examples/neuron (watch it learn the border between two kinds of points · click to add points)

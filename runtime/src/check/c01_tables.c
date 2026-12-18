@@ -43,6 +43,7 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
+#define NN_ID "Neuron"   /* 머신러닝 (Use Neuron call nn; · neuron.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define OPX_ID "optix"      /* 빛 (obJector 하위 · 옛 oje 빛은 레거시) */
 #define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c) */
@@ -104,6 +105,9 @@ int lm_value_key(const char *name);
 static const Spec PJ_FUNCS[] = {{"addTitle",2,{S_,S_}},{"addText",2,{S_,S_}},{"addImage",3,{S_,S_,I_}},{"addLink",3,{S_,S_,S_}},{"addButton",2,{S_,S_}},{"addSpace",1,{I_}},{"addCanvas",2,{S_,M12}},
     {"setText",2,{S_,S_}},{"setColor",2,{S_,C_}},{"removeItem",1,{S_}},{"clearPage",0},{"setPageTitle",1,{S_}},{"setPageColor",2,{C_,C_}},{"scrollTo",1,{S_}},{NULL}};
 static const Spec STORE_FUNCS[] = {{"set",3,{S_,S_,A_}},{"get",2,{S_,S_}},{"remove",2,{S_,S_}},{"keys",1,{S_}},{"append",2,{S_,A_}},{"items",1,{S_}},{"clear",1,{S_}},{"itemsRange",3,{S_,I_,I_}},{"keysRange",3,{S_,I_,I_}},{"itemAt",2,{S_,I_}},{"update",4,{S_,S_,S_,A_}},{"flush",1,{S_}},{NULL}};
+static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_,A_}},{"clearData",1,{S_}},{"setLearnRate",2,{S_,F_}},{"setBatch",2,{S_,I_}},{"setSeed",1,{I_}},{"train",2,{S_,I_}},
+    {"predict",2,{S_,A_}},{"exportModel",1,{S_}},{"importModel",2,{S_,S_}},{"removeModel",1,{S_}},{NULL}};
+#define NN_VAL_LIST "loss(\"모델\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\")"
 /* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
 static const char *DBG_IDS[256]; static int NDBG;
 static void dbg_add_id(const char *id) { for (int i = 0; i < NDBG; i++) if (DBG_IDS[i] == id) return; if (NDBG < 256) DBG_IDS[NDBG++] = id; }
@@ -124,7 +128,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, NN_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
 static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }

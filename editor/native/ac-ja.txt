@@ -178,6 +178,22 @@ Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 
 Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · 積んだもの 1 つ (-1 = 最後 · なければ既定値)
 Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · [[名前, 値], …] の値の 1 項目だけ変更
 Store	flush	builtin	(string.collection)	flush("$0");	Store · 確実にディスクへ (EXE)
+Neuron	loss	func	(string.model) → float	loss("$0")	Neuron · 平均損失 (最後の世代 · 小さいほどよく合う)
+Neuron	accuracy	func	(string.model) → float	accuracy("$0")	Neuron · データで当たった割合 (0 〜 1 · linear は 0)
+Neuron	classify	func	(string.model, any.input) → int	classify("$0", [])	Neuron · 予測した番号 (softmax = 1 から · sigmoid 1 つ = 0 · 1)
+Neuron	dataCount	func	(string.model) → int	dataCount("$0")	Neuron · 集めたデータ数
+Neuron	epochCount	func	(string.model) → int	epochCount("$0")	Neuron · これまでに学んだ世代数
+Neuron	setModel	builtin	(string.model, list.sizes, string.hidden, string.output)	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · モデルを作る (層の大きさ · 隠れ層の活性化 relu · tanh · sigmoid · 出力 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model, any.input, any.answer)	addData("$0", [], 0);	Neuron · データを入れる (入力 · 正解)
+Neuron	clearData	builtin	(string.model)	clearData("$0");	Neuron · データをすべて消す
+Neuron	setLearnRate	builtin	(string.model, float.rate)	setLearnRate("$0", 0.01);	Neuron · 学習率 (既定 0.01)
+Neuron	setBatch	builtin	(string.model, int.size)	setBatch("$0", 32);	Neuron · ミニバッチの大きさ (既定 32)
+Neuron	setSeed	builtin	(int.seed)	setSeed($0);	Neuron · 乱数の種 (同じなら同じ結果)
+Neuron	train	builtin	(string.model, int.epochs)	train("$0", 100);	Neuron · 集めたデータでその世代数だけ学ぶ
+Neuron	predict	builtin	(string.model, any.input) as ("変数")	predict("$0", []) as ("out");	Neuron · 予測 (list · compound = 出力すべて · float = 最初の出力)
+Neuron	exportModel	builtin	(string.model) as ("変数")	exportModel("$0") as ("s");	Neuron · モデル → JSON 文字列
+Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 文字列 → モデル
+Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · モデルを消す
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · ホスト · シリアル番号の部屋を開く (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · シリアル番号で入る
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · ホスト · 部屋コード (10 文字)
@@ -544,6 +560,8 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

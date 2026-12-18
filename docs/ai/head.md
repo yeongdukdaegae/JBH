@@ -136,6 +136,7 @@ main = main.jb
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 (신경망 · 배우기 · 예측) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |

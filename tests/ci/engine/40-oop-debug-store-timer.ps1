@@ -62,6 +62,11 @@ if (-not (Test-Path "$dd\big.json")) { Write-Host '✖ 큰 모음의 .log 를 .j
 Copy-Item tests\fixtures\store2-again.jb StoreGame\main.jb -Force
 $s6 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s6
 if ($s6 -notcontains 'again big=1499 has8=0 k7=seven last=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1499 u1=[["title", "hi"], ["views", 2], ["likes", 5]] q=4') { Write-Host '✖ 다음 실행이 .json + .log 를 읽지 못했습니다'; $bad++ }
+# 머신러닝 (Neuron): XOR · softmax · linear · 내보내기 → 불러오기 (씨앗을 정해 늘 같은 결과 · 웹 시험과 같은 줄)
+dist\bin\jdh.exe new project NnGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\neuron-main.jb NnGame\main.jb -Force
+$nn = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nn
+foreach ($e in @('xor data=4 epochs=1500 acc=1', 'xor classes=0110', 'xor p10>0.9=[1] loss<0.05=[1]', 'zone acc>0.9=[1] c=123 n=3', 'line ok=[1]', 'import classes=0110 epochs=1500')) { if ($nn -notcontains $e) { Write-Host "✖ 없음 (Neuron): $e"; $bad++ } }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

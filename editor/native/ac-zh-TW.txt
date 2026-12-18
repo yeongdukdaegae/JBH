@@ -178,6 +178,22 @@ Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 
 Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · 一筆追加內容 (-1 = 最後 · 沒有則為預設值)
 Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · 只改 [[名稱, 值], …] 值中的一項
 Store	flush	builtin	(string.collection)	flush("$0");	Store · 確實寫到磁碟 (EXE)
+Neuron	loss	func	(string.model) → float	loss("$0")	Neuron · 平均損失 (最後一輪 · 越小越準)
+Neuron	accuracy	func	(string.model) → float	accuracy("$0")	Neuron · 資料中預測正確的比例 (0 ~ 1 · linear 為 0)
+Neuron	classify	func	(string.model, any.input) → int	classify("$0", [])	Neuron · 預測的類別 (softmax = 從 1 開始 · 單個 sigmoid = 0 · 1)
+Neuron	dataCount	func	(string.model) → int	dataCount("$0")	Neuron · 已加入的資料數
+Neuron	epochCount	func	(string.model) → int	epochCount("$0")	Neuron · 已訓練的輪數
+Neuron	setModel	builtin	(string.model, list.sizes, string.hidden, string.output)	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · 建立模型 (層大小 · 隱藏層激活 relu · tanh · sigmoid · 輸出 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model, any.input, any.answer)	addData("$0", [], 0);	Neuron · 加入資料 (輸入 · 答案)
+Neuron	clearData	builtin	(string.model)	clearData("$0");	Neuron · 清除全部資料
+Neuron	setLearnRate	builtin	(string.model, float.rate)	setLearnRate("$0", 0.01);	Neuron · 學習率 (預設 0.01)
+Neuron	setBatch	builtin	(string.model, int.size)	setBatch("$0", 32);	Neuron · 小批次大小 (預設 32)
+Neuron	setSeed	builtin	(int.seed)	setSeed($0);	Neuron · 亂數種子 (相同則結果相同)
+Neuron	train	builtin	(string.model, int.epochs)	train("$0", 100);	Neuron · 用已加入的資料訓練那麼多輪
+Neuron	predict	builtin	(string.model, any.input) as ("變數")	predict("$0", []) as ("out");	Neuron · 預測 (list · compound = 全部輸出 · float = 第一個輸出)
+Neuron	exportModel	builtin	(string.model) as ("變數")	exportModel("$0") as ("s");	Neuron · 模型 → JSON 文字
+Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 文字 → 模型
+Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · 刪除模型
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 開序號房間 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序號加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房間代碼 (10 個字元)
@@ -544,6 +560,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

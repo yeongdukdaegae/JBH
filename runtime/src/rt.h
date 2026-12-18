@@ -95,6 +95,8 @@ const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" =
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
+int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */
+Value nn_query(Node *e, Env *env);
 /* PageJaw (page.c · 0.10.0a) — 웹페이지 블록 */
 enum { PG_TITLE, PG_TEXT, PG_IMAGE, PG_LINK, PG_BUTTON, PG_SPACE, PG_CANVAS };
 typedef struct { int k; char *id, *text, *url, *color; int w, h, clicks; } PgItem;

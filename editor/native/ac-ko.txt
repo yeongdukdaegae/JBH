@@ -178,6 +178,22 @@ Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 
 Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · 쌓인 것 하나 (-1 = 마지막 · 없으면 기본값)
 Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · [[이름, 값], …] 값의 한 칸만 바꿈
 Store	flush	builtin	(string.collection)	flush("$0");	Store · 디스크까지 확실히 씀 (EXE)
+Neuron	loss	func	(string.model) → float	loss("$0")	Neuron · 평균 손실 (마지막 세대 · 작을수록 잘 맞음)
+Neuron	accuracy	func	(string.model) → float	accuracy("$0")	Neuron · 데이터에서 맞힌 비율 (0 ~ 1 · linear 는 0)
+Neuron	classify	func	(string.model, any.input) → int	classify("$0", [])	Neuron · 예측한 번호 (softmax = 1 부터 · sigmoid 하나 = 0 · 1)
+Neuron	dataCount	func	(string.model) → int	dataCount("$0")	Neuron · 모은 데이터 수
+Neuron	epochCount	func	(string.model) → int	epochCount("$0")	Neuron · 지금까지 배운 세대 수
+Neuron	setModel	builtin	(string.model, list.sizes, string.hidden, string.output)	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · 모델 만들기 (층 크기 · 숨은 층 활성화 relu · tanh · sigmoid · 출력 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model, any.input, any.answer)	addData("$0", [], 0);	Neuron · 데이터 넣기 (입력 · 정답)
+Neuron	clearData	builtin	(string.model)	clearData("$0");	Neuron · 데이터 모두 지우기
+Neuron	setLearnRate	builtin	(string.model, float.rate)	setLearnRate("$0", 0.01);	Neuron · 배우는 속도 (기본 0.01)
+Neuron	setBatch	builtin	(string.model, int.size)	setBatch("$0", 32);	Neuron · 미니 배치 크기 (기본 32)
+Neuron	setSeed	builtin	(int.seed)	setSeed($0);	Neuron · 난수 씨앗 (같으면 같은 결과)
+Neuron	train	builtin	(string.model, int.epochs)	train("$0", 100);	Neuron · 모은 데이터로 그만큼 배움
+Neuron	predict	builtin	(string.model, any.input) as ("변수")	predict("$0", []) as ("out");	Neuron · 예측 (list · compound = 출력 전부 · float = 첫 출력)
+Neuron	exportModel	builtin	(string.model) as ("변수")	exportModel("$0") as ("s");	Neuron · 모델 → JSON 글자
+Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 글자 → 모델
+Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · 모델 지우기
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 방장 · 일련번호 방을 엶 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 일련번호로 들어감
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 방 코드 (10자)
@@ -544,6 +560,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

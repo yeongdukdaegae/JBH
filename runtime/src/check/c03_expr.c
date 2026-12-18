@@ -268,6 +268,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             for (int i = 0; i < want; i++) { int pt = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], pt, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(pt, e->args.v[i])); }
             e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
         }
+        int nnv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NN_ID);
+        if (nnv && (!strcmp(e->name, "loss") || !strcmp(e->name, "accuracy") || !strcmp(e->name, "classify") || !strcmp(e->name, "dataCount") || !strcmp(e->name, "epochCount"))) {   /* nn.loss("m") · nn.classify("m", 입력) … */
+            int want = !strcmp(e->name, "classify") ? 2 : 1;
+            if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, want, e->args.n);
+            int pt = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 의 첫 값은 모델 이름 (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
+            if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
+            e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "accuracy")) ? TY_FLOAT : TY_INT;
+        }
         int wakv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), WAK_ID);
         if (wakv && (!strcmp(e->name, "getVunerable") || !strcmp(e->name, "getVulnerable"))) {   /* wak.getVunerable([x, y, z], "id") → int */
             if (!mod_uses_lib(M, OJE_ID)) E(e, "getVunerable 은 3D (obJector) 에서만 씁니다");
