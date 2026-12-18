@@ -216,7 +216,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [engine, interop, lang, net, dev]
+        group: [engine, interop, interop2, lang, lang2, net, dev, apk]   # 오래 걸리는 묶음은 둘로 나눠 같은 시간에 (apk · interop2 · lang2)
     env:
       PYTHONUTF8: '1'
       PYTHONIOENCODING: utf-8
@@ -235,13 +235,13 @@ jobs:
         shell: bash
         run: tar -xf jdh-dist.tar && rm jdh-dist.tar && dist/bin/jdh.exe version
       - name: NuGet 캐시 (C# 하위 언어 시험의 NativeAOT 컴파일러)
-        if: matrix.group == 'interop'
+        if: matrix.group == 'interop2'
         uses: actions/cache@v4
         with:
           path: ~\.nuget\packages
           key: nuget-v1
       - name: PHP (백엔드 · 서버 틀 시험용 — 러너에 없으면 설치)
-        if: matrix.group == 'interop' || matrix.group == 'net'
+        if: matrix.group == 'interop2' || matrix.group == 'net'
         shell: pwsh
         run: |
           if (Get-Command php -ErrorAction SilentlyContinue) { php -v | Select-Object -First 1; exit 0 }
@@ -264,10 +264,11 @@ jobs:
           if-no-files-found: ignore
   # 묶기: 시험이 모두 통과한 뒤 (태그면 설치 파일 · 릴리스까지)
   package:
-    needs: [build, test]
+    needs: build   # 시험과 같은 시간에 돎 — 릴리스 게시 앞에서만 시험 결과를 기다림 (아래 「시험 통과 기다림」)
     timeout-minutes: 30
     runs-on: windows-latest
     permissions:
+      actions: read      # 시험 통과 기다림 (같은 실행의 job 상태)
       contents: write   # 릴리스 게시 (태그일 때만 씀)
     env:
       PYTHONUTF8: '1'
@@ -405,6 +406,23 @@ jobs:
             installer/out/*.exe
             dist/bin/PortBreaker.exe
           if-no-files-found: ignore
+      - name: 시험 통과 기다림 (버전 태그만 — 시험이 하나라도 떨어지면 게시하지 않음)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ($i = 0; $i -lt 120; $i++) {
+            $j = gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=50" --jq '.jobs[] | select(.name | startswith("test")) | .status + " " + (.conclusion // "-") + " " + .name'
+            $j = @($j); $open = @($j | Where-Object { -not $_.StartsWith('completed') })
+            if ($j.Count -gt 0 -and $open.Count -eq 0) {
+              $bad = @($j | Where-Object { -not $_.StartsWith('completed success') })
+              if ($bad.Count) { $bad; Write-Error '시험이 통과하지 않아 게시하지 않습니다'; exit 1 }
+              Write-Host "시험 $($j.Count) 묶음 모두 통과"; exit 0
+            }
+            Start-Sleep 15
+          }
+          Write-Error '시험을 기다리다 시간이 다 됐습니다'; exit 1
       - name: 릴리스 게시 (버전 태그를 올렸을 때만 — 설치 파일 · 업데이트 파일)
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -668,7 +686,7 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project CaveGame && cp tests/fixtures/cave-main.jb CaveGame/main.jb
-          (cd CaveGame && timeout 120 jawbreaker . | tee ../cave-out.txt)
+          tests/rununtil.sh CaveGame cave-out.txt 'cave ok'
           grep -qxF 'cave ok' cave-out.txt
           python3 tests/emu_cave.py "$(command -v jawbreaker)" CaveGame
       - name: (0.10.1) optix 빛 · 그림자 광선 + 바위 월드 동굴 (caveSystem · caveSpikes · rooms)
@@ -687,25 +705,25 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project TwGame && cp tests/fixtures/tw-main.jb TwGame/main.jb
-          (cd TwGame && timeout 120 jawbreaker . | tee ../tw-out.txt)
+          tests/rununtil.sh TwGame tw-out.txt 'tw ok'
           for l in 'tw none 1' 'tw float 1' 'tw slow 1' 'tw drag sink 1' 'tw ok'; do grep -qxF "$l" tw-out.txt; done
       - name: 큰 물 (tra.setSea · setLake · setWave · waveAt · jook.setFloat · setSplash · AutoMipMap)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project SeaGame && cp tests/fixtures/sea-main.jb SeaGame/main.jb
-          (cd SeaGame && timeout 120 jawbreaker . | tee ../sea-out.txt)
+          tests/rununtil.sh SeaGame sea-out.txt 'sea ok'
           for l in 'sea wave 1' 'sea float 1' 'sea sink 1' 'sea lake 1' 'sea level 1' 'sea mix 1' 'sea ok'; do grep -qxF "$l" sea-out.txt; done
       - name: 점 안개 (oje.setFog · setFogRise · setFogWind · offFog · clearFog)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project FogGame && cp tests/fixtures/fog-main.jb FogGame/main.jb
-          (cd FogGame && timeout 120 jawbreaker . | tee ../fog-out.txt)
+          tests/rununtil.sh FogGame fog-out.txt 'fog ok'
           for l in 'fog run 1' 'fog ok'; do grep -qxF "$l" fog-out.txt; done
       - name: 식물 (tra.setPoliage · setPoliagePoint · 무른 몸 ↔ 지형)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PoliGame && cp tests/fixtures/poli-main.jb PoliGame/main.jb
-          (cd PoliGame && timeout 120 jawbreaker . | tee ../poli-out.txt)
+          tests/rununtil.sh PoliGame poli-out.txt 'poli ok'
           for l in 'poli both 1' 'poli count 1' 'poli abs 1' 'poli rock 1' 'poli soft 1' 'poli flu 1' 'poli gas 1' 'poli ok'; do grep -qxF "$l" poli-out.txt; done
       - name: (0.10.2) 색 보정 · 섞기 방식 (setBright … resetColor · opx.setBlendMode)
         run: |
