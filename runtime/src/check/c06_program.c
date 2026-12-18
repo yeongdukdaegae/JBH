@@ -137,9 +137,24 @@ static Module *loadTask(const char *path) {
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = scene; mod->belong[mod->nbelong].id = jb_in(id); mod->nbelong++; }
         }
     }
+    for (int i = 0; i < mod->ast.n; i++) {   /* run{ jaw.belongToClass("id"); … } = run belongClass("id"){ … } (run 몸통 바로 안 · 여러 번 = 여러 클래스) */
+        Node *r = mod->ast.v[i]; if (r->k != N_RUN) continue;
+        for (int q = 0; q < r->body.n; q++) {
+            Node *c = r->body.v[q];
+            if (!c || c->k != N_CALL || !c->lib || strcmp(c->name, "belongToClass")) continue;
+            const char *al = mod_use(mod, c->lib); if (!al || strcmp(al, "jawbreaker")) continue;
+            if (c->args.n != 1 || c->args.v[0]->k != N_STR || !*c->args.v[0]->str) jb_fail(path, c->line, "jaw.belongToClass 에는 클래스 id 를 따옴표 문자열 하나로 씁니다 (예: jaw.belongToClass(\"ai\");)");
+            if (r->str && *r->str) jb_fail(path, c->line, "run belongObj 와 jaw.belongToClass 를 함께 쓸 수 없습니다");
+            const char *id = c->args.v[0]->str; int dup = 0;
+            for (int k = 0; k < r->args.n; k++) if (!strcmp(r->args.v[k]->str, id)) dup = 1;
+            if (dup) jb_fail(path, c->line, "이 run 은 이미 클래스 '%s' 에 속합니다", id);
+            Node *s = jb_calloc(sizeof(Node)); s->k = N_STR; s->line = c->line; s->file = c->file; s->str = jb_strdup(id); nl_push(&r->args, s);
+            r->str = (char *)""; c->belongOk = 1;
+        }
+    }
     {   /* run belongObj("id") { } — 이 run 하나만 귀속 (scene 2) · 파일 전체 귀속 (dis.BelongObj) 과 함께 쓰지 않음 */
         int fileB = 0; for (int q = 0; q < mod->nbelong; q++) if (mod->belong[q].scene == 0) fileB = 1;
-        for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->str) continue;
+        for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->str || !*r->str) continue;
             if (fileB) jb_fail(path, r->line, "이 파일은 dis.BelongObj 로 파일 전체가 귀속되어 있어 run belongObj 를 함께 쓸 수 없습니다 — 둘 중 하나만 쓰세요");
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = 2; mod->belong[mod->nbelong].id = jb_in(r->str); mod->nbelong++; } }
     }
@@ -390,6 +405,7 @@ void jb_build(void) {
     }
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; m->bound = bd[i].n > 0;
+        for (int q = 0; q < m->ast.n && !m->bound; q++) { Node *r = m->ast.v[q]; if (r->k == N_RUN && r->str && !*r->str) m->bound = 1; }   /* 클래스 부품 = hookClass 하면 그 오브젝트가 자기 자신 */
         /* 파일 최상위 var + run{ } 바로 안의 var */
         typedef struct { Node *s; int runK; } OV; OV *ov = NULL; int nov = 0;
         for (Module *a = m; a; a = a->ext)   /* 내 것 + jaw.extends 로 물려받은 파일 변수 */

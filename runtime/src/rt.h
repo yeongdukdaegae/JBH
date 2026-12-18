@@ -28,7 +28,7 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
 typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
@@ -277,6 +277,7 @@ int gfx_oassign(Node *s, Env *env);
 void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old);
 double *gfx_objmat(Node *e, Env *env, int *r, int *c);   /* obj.id.Position 등 — 그 행렬의 자리 */
 int gfx_belong(Node *c, Env *env);
+int gfx_obj_live(const char *id); void rt_class_obj(const char *obj, int alive);   /* 클래스 (실행자) 후킹 */
 void rt_module_vars(Module *m, Env *env);   /* 파일 최상위 var — jaw.extends 부모부터 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids);   /* 메서드를 부를 오브젝트 (hero · <태그>) */
 Env *gfx_method_find(const char *id, const char *name, Node **def);   /* 그 오브젝트의 귀속 파일 (부모 포함) 에서 함수 → 그 실행의 환경 */
@@ -408,6 +409,7 @@ void soft_at_c(const Soft *s, const double *q, int want, double *d);   /* 그 �
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; Obj **v2; int n2; unsigned gen; } DrawList;   /* v2 = 2D 로 그릴 것만 (UI · 2D 모양 · 2D 기체 · 같은 레이어 순서) — 3D 장면의 나무 수만 그루를 2D 그리기 고리가 매 프레임 훑지 않게 */
 void gfx_draw_list(DrawList *dl);
+double gfx_okeep(Node *e, Env *env, int i, void **co, unsigned *cg);   /* 컴파일된 코드의 obj.id.Xpos · Ypos … (자리마다 오브젝트 기억) */
 unsigned gfx_obj_gen(void);   /* 오브젝트 목록 세대 (만들기 · 지우기 · 목록을 바꾸는 명령마다 올라감) */
 int gfx_live(Obj *o);
 extern int GFX_SHOW_COL;
@@ -419,6 +421,8 @@ int rd_open(void);
 int rd_is_open(void);
 int rd_fast_vsync(void);
 void rd_set_bg(const char *hex);
+void rd_pip_ctx(int on, const float *r, int w, int h);   /* 장면 칸: 화면 크기 · 입력 좌표를 칸 안으로 (on 0 = 원래대로) */
+void gfx_pip_unlock(void); void gfx_pip_lock(void);   /* 장면 칸 run: 차례를 내줄 때 · 받을 때 */
 void rd_set_vsync(int on);
 void rd_set_fullscreen(int on);   /* setFullscreen */   /* setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */

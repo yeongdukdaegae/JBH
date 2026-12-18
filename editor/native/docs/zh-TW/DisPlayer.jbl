@@ -20,7 +20,7 @@
 //     · [dx, dy] = 噴出方向 (長度 = 速度 單位/秒 · [0, 0] = 原地) · 擴散角 0 ~ 360 度 (360 = 四面八方) · 半徑 = 霧團大小 (長大到 1.4 倍) · 濃度 0 ~ 1
 //     · 給物件 id 則跟隨該物件 · 畫在物件上方 (UI 下方) · 用同一霧 id 再呼叫即修改
 //   dis.setFogTexture("霧 id", "材質名");   霧團圖片 (用 mag.setasTexture 建立的名字 · "" = 預設雲團)
-//   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變
+//   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變 · 下沉時停在碰撞體 (地面 · 牆) 上並沿表面流動
 //   dis.setFogWind([x, y]);   推動所有 2D 霧的風 (單位/秒)
 //   dis.offFog("霧 id");   停止噴出 (已噴出的霧團按壽命散去)        dis.clearFog();   立即清除所有 2D 霧
 //   dis.setFullscreen(bit); 開 · 關全螢幕（無邊框全螢幕 · 預設 false · 與啟動時的 --fullscreen 相同 · HTML 僅在按鍵 · 點擊後瀏覽器才允許）· oje.setFullscreen 相同
@@ -148,6 +148,8 @@
 //   dis.setTxtContent("id", "內容");  更改文字物件 (用 dis.setText 建立的) 的內容 — 與 obj.id.Text = "內容"; 相同
 //                                · 數字請用 "" + 值 · 可以用 "<標籤>" · "" (自身) · 不是文字物件則報錯
 //   dis.setObjLayer("id", n);    繪製順序 (圖層) — 越大越靠上 · 預設 0 · 相同時先建立的在下面
+//   dis.setPIPScene("場景", [x, y], [w, h]);   場景框 (PIP) — 把用 can.setScene 建立的另一個場景 (也可以是 3D obJector 場景) 畫在目前 2D 畫面的該位置 · 大小的框裡 · 框內場景的 run · 物理 · 動畫繼續執行，框內點擊 · 拖曳由該場景接收 (oje.orbitDrag 等) · 框背景 = 該場景背景色 · 再次呼叫只改位置 · 大小 · 可多個框 (每個場景一個 · 最多 8) · 僅限 2D 場景 · HTML 中暫不繪製
+//   dis.offPIPScene("場景");   關閉場景框 (該場景的 run 也停止) · 圖層 = dis.setObjLayer("場景", n)
 //   dis.ascendObjLayer("id", n); 把物件及其子物件 (以及更下級的子物件) 的圖層全部上移 n · 負數則下移
 //                                · 是在各自的圖層上相加，所以父 · 子之間的順序不變 · 可以用 "<標籤>"
 //   dis.tagObj("id", "標籤");     給物件新增標籤 (可以有多個 · 重新建立後仍保留)

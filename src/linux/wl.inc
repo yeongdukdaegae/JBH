@@ -107,15 +107,15 @@ static void wlPaintButtons(int *bx, int by, int bh) {   /* 머리 줄 오른쪽 
     if (!wlCsd()) return;
     for (int i = 2; i >= 0; i--) {
         int x = W - (3 - i) * WLBTNW; int cx = x + WLBTNW / 2, cy = by + bh / 2;
-        if (HOVER == HB_NONE && WLPY >= 0 && (int)WLPX >= x && (int)WLPX < x + WLBTNW && (int)WLPY < TBH) fill(x, 0, WLBTNW, TBH - 1, i == 2 ? SY.red : TH.panel2);
-        if (i == 0) fill(cx - 5, cy, 11, 1, TH.text);
-        else if (i == 1) { fill(cx - 5, cy - 5, 11, 1, TH.text); fill(cx - 5, cy + 5, 11, 1, TH.text); fill(cx - 5, cy - 5, 1, 11, TH.text); fill(cx + 5, cy - 5, 1, 11, TH.text); }
-        else { line(cx - 5, cy - 5, cx + 5, cy + 5, 1, TH.text); line(cx - 5, cy + 5, cx + 5, cy - 5, 1, TH.text); }
+        if (HOVER == HB_NONE && WLPY >= 0 && (int)WLPX >= x && (int)WLPX < x + WLBTNW && (int)WLPY < TBH) fill(x, 0, WLBTNW, TBH - US(1), i == 2 ? SY.red : TH.panel2);
+        if (i == 0) fill(cx - US(5), cy, US(11), US(1), TH.text);
+        else if (i == 1) { fill(cx - US(5), cy - US(5), US(11), US(1), TH.text); fill(cx - US(5), cy + US(5), US(11), US(1), TH.text); fill(cx - US(5), cy - US(5), US(1), US(11), TH.text); fill(cx + US(5), cy - US(5), US(1), US(11), TH.text); }
+        else { line(cx - US(5), cy - US(5), cx + US(5), cy + US(5), US(1), TH.text); line(cx - US(5), cy + US(5), cx + US(5), cy - US(5), US(1), TH.text); }
     }
 
 }
 static int wlEdge(int x, int y) {   /* 가장자리 크기 바꾸기 (6 px) */
-    if (!wlCsd() || WLMAX) return 0; int e = 0, m = 6;
+    if (!wlCsd() || WLMAX) return 0; int e = 0, m = US(6);
     if (y < m) e |= XDG_TOPLEVEL_RESIZE_EDGE_TOP; else if (y >= H - m) e |= XDG_TOPLEVEL_RESIZE_EDGE_BOTTOM;
     if (x < m) e |= XDG_TOPLEVEL_RESIZE_EDGE_LEFT; else if (x >= W - m) e |= XDG_TOPLEVEL_RESIZE_EDGE_RIGHT;
     return e;
@@ -147,10 +147,10 @@ static void wlButtonEv(int press, int button, uint32_t time) {
     XButtonEvent e = { 0 }; e.type = press ? ButtonPress : ButtonRelease; e.x = (int)WLPX; e.y = (int)WLPY; e.button = (unsigned)button; e.state = wlMask(); e.time = time;
     if (press) evButtonPress(&e); else evButtonRelease(&e);
 }
-static void pEnter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)s; WLENTERSER = serial; WLPX = wl_fixed_to_double(x); WLPY = wl_fixed_to_double(y); wlCursorSet(); }
+static void pEnter(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)s; WLENTERSER = serial; WLPX = wl_fixed_to_double(x) * WLSCALE; WLPY = wl_fixed_to_double(y) * WLSCALE; wlCursorSet(); }
 static void pLeave(void *d, struct wl_pointer *p, uint32_t serial, struct wl_surface *s) { (void)d; (void)p; (void)serial; (void)s; WLPX = WLPY = -1; evLeave(); if (wlCsd()) paintToolbar(); }
 static void pMotion(void *d, struct wl_pointer *p, uint32_t time, wl_fixed_t x, wl_fixed_t y) { (void)d; (void)p; (void)time; int wasBtn = wlCsd() && (int)WLPY < TBH && (int)WLPX >= W - 3 * WLBTNW;
-    WLPX = wl_fixed_to_double(x); WLPY = wl_fixed_to_double(y); evMotion((int)WLPX, (int)WLPY, wlMask());
+    WLPX = wl_fixed_to_double(x) * WLSCALE; WLPY = wl_fixed_to_double(y) * WLSCALE; evMotion((int)WLPX, (int)WLPY, wlMask());
     int isBtn = wlCsd() && (int)WLPY < TBH && (int)WLPX >= W - 3 * WLBTNW; if (wasBtn || isBtn) paintToolbar(); }
 static void pButton(void *d, struct wl_pointer *p, uint32_t serial, uint32_t time, uint32_t button, uint32_t state) { (void)d; (void)p;
     WLPSERIAL = WLSERIAL = serial; int b = button == 0x110 ? 1 : button == 0x111 ? 3 : button == 0x112 ? 2 : 0; if (!b) return;
@@ -253,7 +253,7 @@ static void wmPing(void *d, struct xdg_wm_base *b, uint32_t s) { (void)d; xdg_wm
 static const struct xdg_wm_base_listener WBASEL = { wmPing };
 static void xsConfigure(void *d, struct xdg_surface *s, uint32_t serial) { (void)d;
     xdg_surface_ack_configure(s, serial);
-    int w = WLCFGW > 0 ? WLCFGW : W, h = WLCFGH > 0 ? WLCFGH : H;
+    int w = WLCFGW > 0 ? WLCFGW * WLSCALE : W, h = WLCFGH > 0 ? WLCFGH * WLSCALE : H;   /* 설정 크기 = 논리 px · fb = 버퍼 px */
     if (!WLREADY || w != W || h != H) { wlFbMake(w, h); paintAll(); }
     if (!WLREADY) { WLREADY = 1; title(); }
     WLPEND = 1; flush(); }
@@ -271,6 +271,11 @@ static void seatCaps(void *d, struct wl_seat *s, uint32_t caps) { (void)d;
     if ((caps & WL_SEAT_CAPABILITY_KEYBOARD) && !WKBD) { WKBD = wl_seat_get_keyboard(s); wl_keyboard_add_listener(WKBD, &WKL, NULL); } }
 static void seatName(void *d, struct wl_seat *s, const char *n) { (void)d; (void)s; (void)n; }
 static const struct wl_seat_listener WSEATL = { seatCaps, seatName };
+static void outGeom(void *d, struct wl_output *o, int32_t x, int32_t y, int32_t pw, int32_t ph, int32_t sp, const char *mk, const char *md, int32_t tr) { (void)d; (void)o; (void)x; (void)y; (void)pw; (void)ph; (void)sp; (void)mk; (void)md; (void)tr; }
+static void outMode(void *d, struct wl_output *o, uint32_t f, int32_t w, int32_t h, int32_t r) { (void)d; (void)o; (void)f; (void)w; (void)h; (void)r; }
+static void outDone(void *d, struct wl_output *o) { (void)d; (void)o; }
+static void outScale(void *d, struct wl_output *o, int32_t f) { (void)d; (void)o; if (f > WLSCALE && f <= 4) WLSCALE = f; }   /* 처음 열 때만 (가장 큰 출력 배율) */
+static const struct wl_output_listener WOUTL = { outGeom, outMode, outDone, outScale };
 static void regGlobal(void *d, struct wl_registry *r, uint32_t name, const char *ifc, uint32_t ver) { (void)d;
 #define BIND(I, V) wl_registry_bind(r, name, &I, ver < (V) ? ver : (V))
     if (!strcmp(ifc, "wl_compositor")) WCOMP = BIND(wl_compositor_interface, 4);
@@ -279,6 +284,7 @@ static void regGlobal(void *d, struct wl_registry *r, uint32_t name, const char 
     else if (!strcmp(ifc, "xdg_wm_base")) { WBASE = BIND(xdg_wm_base_interface, 2); xdg_wm_base_add_listener(WBASE, &WBASEL, NULL); }
     else if (!strcmp(ifc, "zxdg_decoration_manager_v1")) WDECOM = BIND(zxdg_decoration_manager_v1_interface, 1);
     else if (!strcmp(ifc, "wl_data_device_manager")) WDDM = BIND(wl_data_device_manager_interface, 3);
+    else if (!strcmp(ifc, "wl_output") && ver >= 2) { struct wl_output *o = BIND(wl_output_interface, 2); wl_output_add_listener(o, &WOUTL, NULL); }
     else if (!strcmp(ifc, "zwp_text_input_manager_v3")) WTIM = BIND(zwp_text_input_manager_v3_interface, 1);
 #undef BIND
 }
@@ -296,7 +302,7 @@ static int wlInit(void) {   /* 1 = Wayland 로 엶 · 0 = X11 로 */
     if (wcThemeLoad) { const char *cs = getenv("XCURSOR_SIZE"); void *th = wcThemeLoad(getenv("XCURSOR_THEME"), cs ? atoi(cs) : 24, WSHM); if (th) { WCUR = wcGet(th, "left_ptr"); if (!WCUR) WCUR = wcGet(th, "default"); WCURS = wl_compositor_create_surface(WCOMP); } }
     WSURF = wl_compositor_create_surface(WCOMP); WXS = xdg_wm_base_get_xdg_surface(WBASE, WSURF); xdg_surface_add_listener(WXS, &WXSL, NULL);
     WTOP = xdg_surface_get_toplevel(WXS); xdg_toplevel_add_listener(WTOP, &WTLL, NULL);
-    xdg_toplevel_set_app_id(WTOP, "jbdev"); xdg_toplevel_set_title(WTOP, "JawBreaker Dev."); xdg_toplevel_set_min_size(WTOP, 480, 320);
+    xdg_toplevel_set_app_id(WTOP, "jbdev"); xdg_toplevel_set_title(WTOP, "JawBreaker Dev."); xdg_toplevel_set_min_size(WTOP, 480, 320); if (WLSCALE > 1) wl_surface_set_buffer_scale(WSURF, WLSCALE);
     if (WDECOM) { WDECO = zxdg_decoration_manager_v1_get_toplevel_decoration(WDECOM, WTOP); zxdg_toplevel_decoration_v1_add_listener(WDECO, &WDECOL, NULL); zxdg_toplevel_decoration_v1_set_mode(WDECO, ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE); }
     wl_surface_commit(WSURF); wdFlush(WD);
     return 1;

@@ -59,7 +59,7 @@ static const Spec DIS_FUNCS[] = {
     {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},{"moveEase",3,{S_,M12,I_}},
     {"setText",6,{M12,S_,S_,F_,B_,C_}},{"nudgeObj",4,{S_,M12,F_,F_}},{"setTextNudge",3,{S_,I_,S_}},{"setObjNudge",2,{S_,S_}},
     {"enableScreenScale",0},{"disableScreenScale",0},{"setResol",1,{I_}},{"setParent",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"removeObj",1,{S_}},{"cloneObj",2,{S_,S_}},
-    {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
+    {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"setPIPScene",3,{S_,M12,M12}},{"offPIPScene",1,{S_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
     {"setObjCyl",4,{M12,S_,F_,C_}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,F_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjRenderable",1,{S_}},{"setObjRenderableOut",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setGlow",3,{S_,C_,F_}},
     {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",8,{M12,S_,M12,B_,B_,I_,F_,C_}},{"setFog",9,{A_,M12,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M12}},{"offFog",1,{S_}},{"clearFog",0},{NULL}};
@@ -89,7 +89,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};

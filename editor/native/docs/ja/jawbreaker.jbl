@@ -34,6 +34,11 @@
 //   run belongObj("id"){ ... }  (0.10.2) この run だけをオブジェクトに帰属 — その id のオブジェクトができるたびにそのオブジェクト基準で最初から別々に実行 · 外せない (消すと止まり、作り直すと最初から)
 //                                · そのファイルの最上位 var · この run の var はオブジェクトごとに別 (obj.id.変数) · ほかの run は最初に一度 · dis.BelongObj (ファイル全体の帰属) とは併用不可 · run id = 名前.オブジェクトid
 //   修飾子は run と { の間に順不同で複数: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同じものを二度 · setCore と setMultiCore の併用 = エラー
+//   クラス (実行者) (0.10.4) — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · 部品 run の束
+//   run belongClass("ai", "hp"){ ... }   この run をクラスの部品に (複数クラス可) · 最初は動かない · run 内の先頭 jaw.belongToClass("ai"); も同じ
+//   jaw.setClass("ai");                  クラスを読み込む — 部品 run がすぐ開始 · 名前ごとに一つ (二回目は無視) · ファイル変数はクラスごとに別 · 止めるのは run 単位 (jaw.terminateThis · breakRun)
+//   jaw.hookClass("ai") to ("enemy");    クラスをオブジェクトにフック — オブジェクトごとに一つずつ (ファイル変数も別 · id "&" (または "") · obj.Xpos = そのオブジェクト) · そのオブジェクトがある間だけ存在 (消すと止まる · 作り直すと最初から)
+//   jaw.runClass("ai");                  部品 run を関数の束のように今、順に一回ずつ (この run の中で · 終わると次の行)
 //   run の中の一番上: var private func 型 名前(…){ … }  (0.10.2) この run だけが使う関数 — ほかの run · ファイルからは見えない · 同名のファイル関数より優先 · if · loop · ファイル最上位には書けない
 //
 // ── コマンド (jaw.コマンド / コマンドだけ、どちらも可) ──

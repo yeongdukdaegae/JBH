@@ -55,9 +55,9 @@ static Inst *initInst(Obj *o, const char *path) {
 typedef struct { NodeList *body; Env *env; } IR;
 static void instRun(void *a) { IR r = *(IR *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void startInst(Obj *o, Inst *in) {
-    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str) rb = 1;
+    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str && *m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || (r->str && !*r->str)) continue;   /* run belongClass = 클래스가 생길 때만 */
         if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
@@ -71,25 +71,27 @@ static void born(Obj *o, Node *n) {
     if (n && !o->srcFile) { o->srcFile = n->file; o->srcLine = n->line; }
     if ((*skf(SCN) & 8) && o->kind < OK_M3D && !(n && !n->oje && n->target == M_DIS)) o->ui = 1;   /* obJector (3D) 장면: oje. 로 만든 2D 는 UI · dis. 로 만든 2D 는 3D 위 2D 층 (2D 장면과 같게 · 카메라 · 충돌) */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
-    adopt(o);
+    adopt(o); rt_class_obj(o->id, 1);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];
     if (!b) return;
     if (spawnDepth >= 64) RT(n, "귀속된 파일이 오브젝트를 너무 깊게 연달아 만들고 있습니다");
     spawnDepth++;
     Inst **made = jb_alloc(sizeof(Inst*) * (b->n + 1)); int nm = 0;
-    for (int i = 0; i < b->n; i++) { Inst *in = initInst(o, b->files[i]); if (in) made[nm++] = in; }
+    for (int i = 0; i < b->n; i++) { Inst *in = initInst(o, b->files[i]); if (in) { if (PIP_IN >= 0) in->tk->scn = curScene + 1; made[nm++] = in; } }
     for (int i = 0; i < nm; i++) if (!made[i]->tk->dead) startInst(o, made[i]);
     free(made);
     spawnDepth--;
 }
-static void runSceneCode(const char *name) {
+static void runSceneCodeTo(const char *name, Tk ***L, int *nL, int scn);
+static void runSceneCode(const char *name) { runSceneCodeTo(name, &sceneInsts, &nSceneInsts, 0); }
+static void runSceneCodeTo(const char *name, Tk ***L, int *nL, int scn) {   /* scn = 장면 칸이면 그 장면 + 1 (그 run 의 명령은 칸 장면 안에서) */
     if (!name || !*name) return;
     Belong *b = NULL; for (int i = 0; i < P.nsceneBelongs; i++) if (!strcmp(P.sceneBelongs[i].id, name)) b = &P.sceneBelongs[i];
     if (!b) return;
     for (int i = 0; i < b->n; i++) {
         Module *m = task_by_path(b->files[i]);
-        Tk *tk = jb_calloc(sizeof(Tk)); Env *env = env_new(NULL); env->tk = tk;
-        sceneInsts = jb_realloc(sceneInsts, sizeof(Tk*) * (nSceneInsts + 1)); sceneInsts[nSceneInsts++] = tk;
+        Tk *tk = jb_calloc(sizeof(Tk)); tk->scn = scn; Env *env = env_new(NULL); env->tk = tk;
+        *L = jb_realloc(*L, sizeof(Tk*) * (*nL + 1)); (*L)[(*nL)++] = tk;
         rt_sys("⊕ %s → 장면 %s", b->files[i], name);
         const char *prev = C.selfNow;
         rt_module_vars(m, env);
@@ -161,6 +163,7 @@ Env *gfx_method_find(const char *id, const char *name, Node **def) {
     }
     return NULL;
 }
+int gfx_obj_live(const char *id) { return objOn && id && obj_get(jb_in(id)) != NULL; }
 int gfx_belong(Node *c, Env *env) {
     if (strcmp(c->name, "BelongObj") || env_self(env)) return S_OK;
     if (!objOn) RT(c, "%s", NOOBJ);
@@ -302,6 +305,12 @@ static Obj *objT(Node *tg, Env *env) { return tg->id ? objOf(tg->id, tg) : selfO
 static const char *textOf(Obj *o, Node *n) { if (o->kind != OK_TEXT) RT(n, "'%s' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)", o->id); return o->text; }
 static Value matv(const double *d) { Value m = v_mat(1, 2); m.u.m->d[0] = d[0]; m.u.m->d[1] = d[1]; return m; }
 static double *propMat(Obj *o, int key) { return key == K_POS ? o->pos : key == K_SCALE ? o->scale : o->kind == OK_M3D && o->m3 ? o->m3->bvel : o->vel; }   /* 3D 모델의 속도 = jook 몸의 속도 (x · y) */
+double gfx_okeep(Node *e, Env *env, int i, void **co, unsigned *cg) {   /* 컴파일된 코드: obj.id.Xpos 등 — 이름 찾기를 자리마다 기억 (오브젝트 목록이 바뀌면 다시) */
+    Obj *o = (Obj *)*co; unsigned g = gfx_obj_gen();
+    if (!o || *cg != g) { o = objT(e, env); if (e->id && e->id[0] && strcmp(e->id, "&") && e->id[0] != '<') { *co = o; *cg = g; } }
+    if (o->kind == OK_TEXT) fitText(o);
+    return propMat(o, e->key)[i];
+}
 double *gfx_objmat(Node *e, Env *env, int *r, int *c) {
     Obj *o = objT(e, env); if (o->kind == OK_TEXT) fitText(o);
     *r = 1; *c = 2;
@@ -313,7 +322,7 @@ void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old) {
     if (target->key == K_VEL) physKick(o);
     else { if (target->key == K_POS) shiftKids(o->id, k == 0 ? v - old : 0, k == 1 ? v - old : 0, NULL); redraw(); }
 }
-Value gfx_value(Node *e, Env *env) {
+static Value gfxValue0(Node *e, Env *env) {
     switch (e->k) {
     case N_OBJPROP: {
         Obj *o = objT(e, env); if (o->kind == OK_TEXT) fitText(o);
@@ -348,7 +357,7 @@ Value gfx_value(Node *e, Env *env) {
         Obj *o = C.curObj ? C.curObj : env_self(env) ? selfObj(env, e) : NULL;
         if (!o) {
             Module *m = task_by_path(e->file);
-            if (m && m->bound) RT(e, "obj.%s 처럼 id 없이 쓰려면 이 실행이 오브젝트에 귀속되어 있어야 합니다 — 아직 귀속되지 않았습니다 (dis.BelongObj(\"id\"); 줄을 먼저 실행하세요)", e->name);
+            if (m && m->bound) RT(e, "obj.%s 처럼 id 없이 쓰려면 이 실행이 오브젝트에 귀속되어 있어야 합니다 — 아직 귀속되지 않았습니다 (dis.BelongObj(\"id\"); 줄을 먼저 실행하세요 · 클래스는 jaw.hookClass 로 붙인 것만)", e->name);
             RT(e, "obj.%s 은(는) 이미 있는 오브젝트를 바꿀 때만 쓸 수 있습니다", e->name);
         }
         if (o->kind == OK_TEXT) fitText(o);
@@ -566,7 +575,7 @@ static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인�
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
 }
-static const char *rid(const char *v) { return !*v && C.selfNow ? C.selfNow : jb_in(v); }
+static const char *rid(const char *v) { return (!*v || (v[0] == '&' && !v[1])) && C.selfNow ? C.selfNow : jb_in(v); }   /* "" · "&" = 붙은 오브젝트 */
 static const char *idArg(Node *c, int k, Env *env) {
     if (C.idOvNode == c->args.v[k]) return C.idOv;
     char *s = evs(c->args.v[k], env); const char *r = rid(s); free(s); return r;
@@ -638,7 +647,7 @@ static int waitFrames(double n0, Env *env, Node *c) {
 }
 static int popClosed(void *p) { return ((Pop *)p)->closed; }
 
-int gfx_call(Node *c, Env *env) {
+static int gfxCall0(Node *c, Env *env) {
     C.selfNow = env_self(env);
     if (c->target == M_DIS || c->target == M_COL || c->target == M_MAG || c->target == M_CAN) {
         int k = tagArg(c->name);

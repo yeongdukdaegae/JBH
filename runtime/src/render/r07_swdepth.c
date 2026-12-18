@@ -122,7 +122,9 @@ static void swShRaster(void *cx, int i0, int i1) {
                 float z = e0 * o[2] + e1 * o[5] + (1 - e0 - e1) * o[8] + dz * (s0 - xa);
                 for (int x = s0; x <= s1; x++, z += dz) if (z < row[x]) row[x] = z; } } }
 }
-static void swShBuild(void) {
+static void swShBuild0(void);
+static void swShBuild(void) { swShBuild0(); nSWOFF = 0; }
+static void swShBuild0(void) {
     SWSON = 0;
     { static int off = -1; if (off < 0) off = getenv("JDH_NOSWSHADOW") != NULL || getenv("JDH_NOSHADOW") != NULL; if (off || !OPX_SHADOW || GLON || MIRP || nT3B <= 0) return; }
     double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
@@ -145,6 +147,16 @@ static void swShBuild(void) {
             double lz = dot3(d, swF); if (lz <= 1) { ok = 0; break; }
             o[k * 3] = (float)(dot3(d, swR) * swFl / lz + S * 0.5); o[k * 3 + 1] = (float)(S * 0.5 - dot3(d, swU) * swFl / lz); o[k * 3 + 2] = (float)lz; }
         if (ok) SWSTn++; }
+    for (int i = 0; i < nSWOFF; i++) { const SwOff *F = &SWOFF[i]; const Model3 *md = F->md; static double (*WV)[3]; static int capWV;   /* 화면 밖 물체 → 그림자 지도에만 */
+        if (md->nv > capWV) { capWV = md->nv + 256; WV = jb_realloc(WV, sizeof(double) * 3 * (size_t)capWV); }
+        for (int k = 0; k < md->nv; k++) { double cm[3]; xf3(&F->xf, md->v[k][0], md->v[k][1], md->v[k][2], WV[k], cm); }
+        for (int p = 0; p < md->np; p++) { const Part3 *pt = &md->p[p]; for (int t = 0; t < pt->ntri; t++) {
+            if (SWSTn >= cap) { cap = SWSTn + 4096; SWST = jb_realloc(SWST, sizeof *SWST * (size_t)cap); }
+            float *o = SWST[SWSTn]; int ok = 1;
+            for (int k = 0; k < 3; k++) { int vi = pt->t[t][k]; if (vi < 0 || vi >= md->nv) { ok = 0; break; } double d[3]; for (int q = 0; q < 3; q++) d[q] = WV[vi][q] - swE[q];
+                double lz = dot3(d, swF); if (lz <= 1) { ok = 0; break; }
+                o[k * 3] = (float)(dot3(d, swR) * swFl / lz + S * 0.5); o[k * 3 + 1] = (float)(S * 0.5 - dot3(d, swU) * swFl / lz); o[k * 3 + 2] = (float)lz; }
+            if (ok) SWSTn++; } } }
     if (!SWSTn) return;
     static int tm = -1; if (tm < 0) tm = getenv("JDH_SWSHT") != NULL; double t0 = tm ? perf_now() : 0;
     if (SWBin < 0) SWBin = getenv("JDH_NOSWBIN") == NULL;
@@ -163,6 +175,20 @@ static void swShBuild(void) {
 static inline double swShVP(int x, int y, double sx, double *P) {   /* 화면 화소 → 카메라 공간 자리 (0 = 빈 곳) */
     float w = DBZ[(size_t)y * DBW + x]; if (w <= 0) return 0; double z = 1.0 / w;
     P[0] = ((x + 0.5) / sx - C3W / 2) * z / C3f; P[1] = (C3H / 2 - (y + 0.5) / sx) * z / C3f; P[2] = z; return z;
+}
+static float SWCL[17]; static int SWCLON;   /* 구름 그림자 (clParams 와 같은 값) */
+static void swClRows(int ya, int yb) {
+    Img *im = clImg; if (!im || !im->px) return; double sx = DB_SX > 0 ? DB_SX : 1, h = SWCL[4], T = SWCL[5], K = SWCL[6], R = SWCL[7], L[3] = {SWCL[8], SWCL[9], SWCL[10]}, o0 = SWCL[11], o1 = SWCL[12];
+    int iw = im->w, ih = im->h; const unsigned char *px = (const unsigned char *)im->px;
+    for (int y = ya; y <= yb; y++) for (int x = 0; x < DBW; x++) { double P[3]; if (!swShVP(x, y, sx, P)) continue;
+        double W[3]; for (int q = 0; q < 3; q++) W[q] = C3E[q] + C3R[q] * P[0] + C3U[q] * P[1] + C3F[q] * P[2];
+        double hx = W[0] - C3E[0], hz = W[2] - C3E[2], hd = sqrt(hx * hx + hz * hz), fd = hd <= 0.45 * R ? 1 : hd >= R ? 0 : 1 - (hd - 0.45 * R) / (0.55 * R); if (fd <= 0) continue; fd = fd * fd * (3 - 2 * fd);
+        double t = (h - W[1]) / L[1]; if (t < 0) continue;
+        double u = ((W[0] + L[0] * t) / T + o0) * iw - 0.5, v = ((W[2] + L[2] * t) / T + o1) * ih - 0.5; u -= floor(u / iw) * iw; v -= floor(v / ih) * ih;
+        int i0 = (int)u, j0 = (int)v; double ax = u - i0, ay = v - j0; int i1 = (i0 + 1) % iw, j1 = (j0 + 1) % ih;
+        double a = ((px[((size_t)j0 * iw + i0) * 4 + 3] * (1 - ax) + px[((size_t)j0 * iw + i1) * 4 + 3] * ax) * (1 - ay) + (px[((size_t)j1 * iw + i0) * 4 + 3] * (1 - ax) + px[((size_t)j1 * iw + i1) * 4 + 3] * ax) * ay) / 255.0;
+        double f = 1 - K * a * fd; if (f >= 0.999) continue;
+        unsigned char *c = (unsigned char *)&DBC[(size_t)y * DBW + x]; for (int q = 0; q < 3; q++) c[q] = (unsigned char)(c[q] * f + 0.5); }
 }
 static void swShRows(int ya, int yb) {
     int S = SWSS; double sx = DB_SX > 0 ? DB_SX : 1, tx = swRad * 2 / S;
@@ -204,7 +230,8 @@ static void dbBand(void *cx, int i0, int i1) {
                     dbTri(T, pass, ya, yb);
                 }
             }
-            if (pass == 1 && SWSON) for (int band = it; (band << 3) < DBH; band += DBNI) { int ya = band << 3, yb = ya + 7; if (yb > DBH - 1) yb = DBH - 1; swShRows(ya, yb); }   /* 불투명을 다 칠한 띠에 해 그림자 */
+            if (pass == 1 && SWSON) for (int band = it; (band << 3) < DBH; band += DBNI) { int ya = band << 3, yb = ya + 7; if (yb > DBH - 1) yb = DBH - 1; swShRows(ya, yb); }
+            if (pass == 1 && SWCLON) for (int band = it; (band << 3) < DBH; band += DBNI) { int ya = band << 3, yb = ya + 7; if (yb > DBH - 1) yb = DBH - 1; swClRows(ya, yb); }   /* 구름 그림자 */   /* 불투명을 다 칠한 띠에 해 그림자 */
         }
     }
 }
@@ -467,7 +494,7 @@ static int dbDraw(void) {
     }
     int ngl0 = ngl; RT_LAYERS = 0; RT_LAYER = 0;
     if (DB_GLASS && !MIRP && RLAY) { RT_LAYERS = 1; if (RT_LAYERS) { int g1 = 0; ngl0 = 0; for (int i = 0; i < DBTn; i++) if (DBT_[i].rt && DBT_[i].sg >= 0) { if (DBT_[i].rl) g1++; else ngl0++; } if (!g1) RT_LAYERS = 0; else RT_LAYER = 1; } }   /* 기본 그리기 두 겹 유리 (JDH_NOGLASS2) */
-    DB_SX = sx; swShBuild();
+    DB_SX = sx; swShBuild(); SWCLON = !MIRP && clParams(0.1, 100, SWCL);
     QZM = perf_now(); DB_PASS = 1; jb_pfor(DBNI, dbBand, NULL, 1); SWSON = 0; QZT[0] += perf_now() - QZM; QZM = perf_now();
     if (MIRP) {   /* 거울 그림: 화면에 내지 않고 MRC 로 (빈 곳 = 배경색) */
         if ((long)np > MRCcap) { MRCcap = (int)np; MRC = jb_realloc(MRC, 4 * np); } MRW = tw; MRH = th;

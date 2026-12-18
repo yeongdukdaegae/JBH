@@ -73,6 +73,24 @@ static void rtLayers(void) {
     RT_LAYERS = 1;
 }
 #define RT_SKIP(T) (RT_LAYERS && ((T)->rl != RT_LAYER || (RT_LAYER == 1 && (T)->sg < 0)))   /* 뒤 층 = 유리만 · 금속은 앞 층 */
+static Img *skyImg(const char *path); static int skyOnNow(void); static double SKY_S[3], SKY_DAY;
+/* 구름 그림자 값 16 개 (GL · WebGL 같은 것): 0 켬 · 1 2 깊이 식 · 3 초점 · 4 높이 · 5 그림 한 장 크기 · 6 진하기 · 7 사라지는 거리 · 8 ~ 10 해 쪽 · 11 12 그림 자리 · 13 14 그림 주소 (wasm) · 15 16 그림 크기 */
+static Img *clImg;
+static int clParams(double n, double f, float *u) {
+    if (!SKY_CLOUD.on || MIRP) return 0;
+    { static int off = -1; if (off < 0) off = getenv("JDH_NOCLOUDSH") != NULL || getenv("JDH_NOCLOUD") != NULL; if (off) return 0; }
+    double dh = SKY_CLOUD.h - C3E[1]; if (dh <= 0.5) return 0;
+    double L[3]; if (skyOnNow()) { if (!SKY_SUN.on) return 0; memcpy(L, SKY_S, sizeof L); } else { for (int q = 0; q < 3; q++) L[q] = -CAM3.light[q]; }
+    { double l = sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]); if (l < 1e-9) return 0; for (int q = 0; q < 3; q++) L[q] /= l; }
+    double vis = (skyOnNow() ? SKY_DAY : 1) * fmin(1, (L[1] - 0.04) / 0.16); if (vis <= 0.01) return 0;
+    Img *im = skyImg(SKY_CLOUD.tex); if (!im || !imgLoad(im) || !im->px || im->w < 2 || im->h < 2) return 0; clImg = im;
+    double T = fmax(30, 3 * dh), s = perf_now() / 1000.0, ox = SKY_CLOUD.dir[0] * SKY_CLOUD.rate * s, oz = SKY_CLOUD.dir[1] * SKY_CLOUD.rate * s;
+    double of0 = (WO[0] - ox) / T, of1 = (WO[2] - oz) / T; of0 -= floor(of0); of1 -= floor(of1);   /* 원점 이동을 빼 둔 자리 → 그림 자리 (소수부만) */
+    const char *ek = getenv("JDH_CLSK"); uintptr_t pa = (uintptr_t)im->px;
+    u[0] = 1; u[1] = (float)((f + n) / (f - n)); u[2] = (float)(-2 * f * n / (f - n)); u[3] = (float)C3f; u[4] = (float)SKY_CLOUD.h; u[5] = (float)T; u[6] = (float)((ek ? atof(ek) : 0.45) * vis); u[7] = (float)(40 * dh);
+    for (int q = 0; q < 3; q++) u[8 + q] = (float)L[q]; u[11] = (float)of0; u[12] = (float)of1; u[13] = (float)(pa & 0xFFFF); u[14] = (float)((pa >> 16) & 0xFFFF); u[15] = (float)im->w; u[16] = (float)im->h;
+    return 1;
+}
 #ifndef JB_WASM
 #include <SDL_opengl.h>
 static struct {
@@ -686,6 +704,52 @@ static void aoGL(int w, int h, double n, double f) {
     G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
 }
+/* 구름 그림자 (tra.setCloud) — 화면 깊이로 각 점의 자리를 되살려 해 쪽으로 구름 평면까지 올라가 구름 그림의 덮임을 읽고 곱해서 어둡게
+ *   하늘에 그리는 구름과 같은 크기 · 흐름 · 해가 낮으면 옅어짐 · 멀면 (구름이 안 보이는 거리) 사라짐 · JDH_NOCLOUDSH=1 끔 · JDH_CLSK = 진하기 (기본 0.45) */
+static GLuint clP, clGT; static int clOK = -1, clDW, clDH; static GLuint clDT; static Img *clGI;
+static void clGL(int w, int h, double n, double f) {
+    float u[17]; if (w < 16 || h < 16 || !clParams(n, f, u)) return; Img *im = clImg;
+    if (clOK < 0) { clOK = 0; if (!rtGLInit()) return;
+        static const char *VSQ = "#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n";
+        static const char *FS = "#version 120\nuniform sampler2D uD, uC; uniform vec2 uVp, uAB, uOf; uniform float uF, uH, uT, uK, uR, uDb;\n"
+            "uniform vec3 uE, uR3, uU, uFw, uL;\n"
+            "void main() { vec2 px = floor(gl_FragCoord.xy) + 0.5; float d0 = texture2D(uD, px / uVp).r; if (d0 >= 0.99999) { gl_FragColor = vec4(1.0); return; }\n"
+            " float z = uAB.y / ((2.0 * d0 - 1.0) - uAB.x); vec2 q = (px - uVp * 0.5) / uF * z; vec3 W = uE + uR3 * q.x + uU * q.y + uFw * z;\n"
+            " float up = uH - W.y; if (up <= 0.0) { gl_FragColor = vec4(1.0); return; }\n"
+            " vec3 Q = W + uL * (up / uL.y); vec2 uv = Q.xz / uT + uOf; float a = texture2D(uC, uv).a;\n"
+            " float dd = length(W.xz - uE.xz); a *= 1.0 - smoothstep(uR * 0.45, uR, dd);\n"
+            " if (uDb > 0.5) { gl_FragColor = vec4(fract(uv), a, 1.0); return; } gl_FragColor = vec4(vec3(1.0 - uK * a), 1.0); }\n";
+        clP = rtProg(VSQ, FS, 1); if (!clP) return; GX.GenTextures(1, &clDT); GX.GenTextures(1, &clGT); clOK = 1; }
+    if (!clOK) return;
+    G.ActiveTexture(GL_TEXTURE1); G.BindTexture(GL_TEXTURE_2D, clGT);
+    if (clGI != im) { clGI = im; G.PixelStorei(0x0CF2, 0); G.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        G.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, im->w, im->h, 0, GL_RGBA, GL_UNSIGNED_BYTE, im->px);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        if (G.GenerateMipmap) { G.GenerateMipmap(GL_TEXTURE_2D); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); } else G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); }
+    G.ActiveTexture(GL_TEXTURE0);
+    if (clDW != w || clDH != h) { clDW = w; clDH = h; G.BindTexture(GL_TEXTURE_2D, clDT); G.TexImage2D(GL_TEXTURE_2D, 0, 0x81A6, w, h, 0, GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, NULL);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST); G.TexParameteri(GL_TEXTURE_2D, 0x884C, GL_NONE);
+        G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); }
+    GLboolean sc = G.IsEnabled(GL_SCISSOR_TEST);
+    G.BindTexture(GL_TEXTURE_2D, clDT); GX.CopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h);
+    G.Disable(GL_DEPTH_TEST); G.Disable(GL_SCISSOR_TEST); G.DepthMask(GL_FALSE);
+    int dbg = getenv("JDH_CLDBG") != NULL; G.Enable(GL_BLEND); if (dbg) G.BlendFuncSeparate(GL_ONE, GL_ZERO, GL_ZERO, GL_ONE); else G.BlendFuncSeparate(GL_DST_COLOR, GL_ZERO, GL_ZERO, GL_ONE);   /* JDH_CLDBG = 그림 자리 · 덮임만 */
+    G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0);
+    GLuint p = clP; G.UseProgram(p);
+    G.Uniform1i(G.GetUniformLocation(p, "uD"), 0); G.Uniform1i(G.GetUniformLocation(p, "uC"), 1);
+    G.Uniform2f(G.GetUniformLocation(p, "uVp"), (float)w, (float)h); G.Uniform2f(G.GetUniformLocation(p, "uAB"), (float)((f + n) / (f - n)), (float)(-2 * f * n / (f - n)));
+    G.Uniform2f(G.GetUniformLocation(p, "uOf"), u[11], u[12]); G.Uniform1f(G.GetUniformLocation(p, "uF"), u[3]);
+    G.Uniform1f(G.GetUniformLocation(p, "uH"), u[4]); G.Uniform1f(G.GetUniformLocation(p, "uT"), u[5]); G.Uniform1f(G.GetUniformLocation(p, "uK"), u[6]); G.Uniform1f(G.GetUniformLocation(p, "uR"), u[7]);
+    G.Uniform3f(G.GetUniformLocation(p, "uE"), WOF(C3E[0], 0), (float)C3E[1], WOF(C3E[2], 2)); G.Uniform3f(G.GetUniformLocation(p, "uR3"), (float)C3R[0], (float)C3R[1], (float)C3R[2]);
+    G.Uniform3f(G.GetUniformLocation(p, "uU"), (float)C3U[0], (float)C3U[1], (float)C3U[2]); G.Uniform3f(G.GetUniformLocation(p, "uFw"), (float)C3F[0], (float)C3F[1], (float)C3F[2]);
+    G.Uniform3f(G.GetUniformLocation(p, "uL"), u[8], u[9], u[10]); G.Uniform1f(G.GetUniformLocation(p, "uDb"), dbg ? 1.0f : 0.0f);
+    G.ActiveTexture(GL_TEXTURE1); G.BindTexture(GL_TEXTURE_2D, clGT); G.ActiveTexture(GL_TEXTURE0);
+    G.DrawArrays(GL_TRIANGLES, 0, 3);
+    G.DisableVertexAttribArray(1); G.ActiveTexture(GL_TEXTURE1); G.BindTexture(GL_TEXTURE_2D, 0); G.ActiveTexture(GL_TEXTURE0); G.BindTexture(GL_TEXTURE_2D, 0);
+    G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
+    G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+}
 /* opx.setShadow — 해 그림자 지도: 빛 쪽 카메라로 붙박이 장면 깊이를 그림 → 화면 깊이로 각 점의 자리를 되살려 비교 (3×3 PCF) → 빛 받은 몫만 곱해서 어둡게
  *   덮는 범위 = 카메라 앞 반지름 (기본 90 · JDH_SHR) · 지도 크기 (기본 2048 · JDH_SHS) · 흘려 보내는 삼각형은 그림자를 드리우지 않음 · JDH_NOSHADOW=1 끔 · JDH_SHDBG=1 그림자만 */
 static GLuint shFbo, shT[2], shDT, shP; static int shOK = -1, shS, shDW, shDH, shOn;
@@ -939,7 +1003,7 @@ static void glDraw3(void) {
     }
     G.Disable(GL_POLYGON_OFFSET_FILL);
     G.DisableVertexAttribArray(GLA_P); G.DisableVertexAttribArray(GLA_C); G.DisableVertexAttribArray(GLA_T); G.DisableVertexAttribArray(GLA_F); G.DisableVertexAttribArray(GLA_W);
-    shGL(w, h, n, f); aoGL(w, h, n, f); blGL(w, h);
+    shGL(w, h, n, f); clGL(w, h, n, f); aoGL(w, h, n, f); blGL(w, h);
     G.BindBuffer(GL_ARRAY_BUFFER, (GLuint)abuf); G.UseProgram((GLuint)prog);
     G.DepthMask(dm); if (!dt) G.Disable(GL_DEPTH_TEST);
     G.BlendFuncSeparate((GLenum)bs[0], (GLenum)bs[1], (GLenum)bs[2], (GLenum)bs[3]); if (!blend) G.Disable(GL_BLEND);
@@ -1014,7 +1078,7 @@ static void glDraw3(void) {
     float zmax = 1, zmin = 1e30f;
     for (int i = 0; i < nT3B; i++) { const Tri3 *T = &T3B[T3O[i]]; GLV *o = &VB[i * 3]; for (int k = 0; k < 3; k++) { o[k].x = T->v[k].position.x; o[k].y = T->v[k].position.y; o[k].z = T->cz[k]; memcpy(o[k].c, &T->v[k].color, 4); o[k].u = T->v[k].tex_coord.x; o[k].v = T->v[k].tex_coord.y; memcpy(o[k].f, T->fg[k], 4); o[k].wx = o[k].wy = o[k].wz = 0; if (nWAT) { double cx = (o[k].x - C3W / 2) * T->cz[k] / C3f, cy = (C3H / 2 - o[k].y) * T->cz[k] / C3f, cz = T->cz[k]; o[k].wx = (float)(C3E[0] - WO[0] + cx * C3R[0] + cy * C3U[0] + cz * C3F[0]); o[k].wy = (float)(C3E[1] + cx * C3R[1] + cy * C3U[1] + cz * C3F[1]); o[k].wz = (float)(C3E[2] - WO[2] + cx * C3R[2] + cy * C3U[2] + cz * C3F[2]); } if (T->cz[k] > zmax) zmax = T->cz[k]; if (T->cz[k] < zmin) zmin = T->cz[k]; } }
     if (nRIT && RZMAX > zmax) zmax = (float)RZMAX;
-    float U[576]; memset(U, 0, sizeof U);
+    float U[640]; memset(U, 0, sizeof U);
     double n = glNear(zmin), f = zmax * 1.05 + 1;
     U[0] = (float)C3W; U[1] = (float)C3H; U[2] = (float)((f + n) / (f - n)); U[3] = (float)(-2 * f * n / (f - n));
     int nw = nWAT > 4 ? 4 : nWAT; U[4] = (float)nw; U[5] = (float)(WUND < 4 ? WUND : -1); U[6] = WOF(C3E[0], 0); U[7] = (float)C3E[1]; U[8] = WOF(C3E[2], 2);
@@ -1026,6 +1090,7 @@ static void glDraw3(void) {
     rtLightsU(U + 296);   /* 겉면에 비치는 빛 → U[296 ~ 360] */
     U[362] = MIRON ? 1.0f : 0.0f;   /* 평면 거울 그림 있음 (jbw.mjs rt.mro) */
     /* 붙박이: 광원 오브젝트 · 금속은 꼭짓점 빛 (render.c VS2 uVx 와 같음) · 거울 그림은 거울 면 뒤를 버리고 감기는 방향 반대 · 거울 칸만 칠함 */
+    clParams(n, f, U + 576);   /* 구름 그림자 → jbw.mjs clGL (U[576 ~ 592]) */
     U[367] = OPX_BLOOM && !MIRP && !getenv("JDH_NOBLOOM") ? 1.0f : 0.0f;
     if (OPX_AO && !MIRP && !getenv("JDH_NOAO")) { const char *e = getenv("JDH_AOR"), *k = getenv("JDH_AOK"); U[560] = 1; U[561] = (float)((f + n) / (f - n)); U[562] = (float)(-2 * f * n / (f - n)); U[563] = (float)C3f; U[564] = e ? (float)atof(e) : 0.6f; U[565] = k ? (float)atof(k) : 2.0f; }   /* U[512 ~ 540] = 그림자 */   /* opx.setAO → jbw.mjs aoGL */   /* opx.setBloom (jbw.mjs bloom) */
     U[364] = (float)nLOU; U[365] = (nLOU > 0 || RT_MTL) ? 1.0f : 0.0f; U[366] = MIRP ? 1.0f : 0.0f;
@@ -1078,6 +1143,6 @@ static void glDraw3(void) {
         shCamW(U + 512);
         jbwg_gl3r(IT, nRIT, U); FL_RIT = nRIT; nRIT = 0;
     }
-    if (nT3B) jbwg_gl3(VB, n3, BT, nb, U);
+    if (nT3B || U[560] > 0.5f || U[576] > 0.5f || U[367] > 0.5f) jbwg_gl3(VB, n3, BT, nb, U);   /* 흘려 보낼 삼각형이 없어도 화면 효과 (AO · 구름 그림자 · 블룸) 는 돌림 */
 }
 #endif

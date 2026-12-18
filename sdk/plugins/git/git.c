@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 static const JdhHost *H;
 static int PANEL, TAB, TIMER;
@@ -29,7 +32,9 @@ static int SCROLL;
 enum { R_HEAD, R_FILE };
 typedef struct { int kind, idx, staged, y; } Row;
 static Row RW[4096]; static int NRW;
-static int HIT_REFRESH[4], HIT_MORE[4], HIT_INIT[4], HIT_CLONE[4], HIT_RECHECK[4], HIT_MSG[4], HIT_COMMIT[4];
+static int HIT_REFRESH[4], HIT_MORE[4], HIT_INIT[4], HIT_CLONE[4], HIT_RECHECK[4], HIT_MSG[4], HIT_COMMIT[4], HIT_TUT[4], HIT_BACK[4];
+static int TUT;   /* 설치 · 적용 안내 화면 */
+enum { NLINK = 8 }; static int HIT_LINK[NLINK][4]; static const char *LINKU[NLINK]; static int NLK;
 static int rowH, listTop, listBot;
 static int inBox(const int *b, int x, int y) { return b[2] > 0 && x >= b[0] && y >= b[1] && x < b[0] + b[2] && y < b[1] + b[3]; }
 static void box(int *b, int x, int y, int w, int h) { b[0] = x; b[1] = y; b[2] = w; b[3] = h; }
@@ -261,6 +266,7 @@ static void pickMore(int i, void *ud) {
     case 6: doClone(); break;
     case 7: H->uAsk(T("ASKNAME"), "", askName, NULL); break;
     case 8: HAVEGIT = -1; detect(); break;
+    case 9: TUT = 1; SCROLL = 0; H->cvRedraw(PANEL); break;
     }
 }
 
@@ -304,13 +310,61 @@ static void button(JdhCanvas *cv, int *b, int x, int y, const char *t, int prima
     H->cvText(cv, x + 10, y + 5, t, primary ? RGB(255, 255, 255) : col(JDH_C_TEXT), JDH_F_UI);
     box(b, x, y, w, h);
 }
+static void openUrl(const char *u) {   /* 기본 브라우저로 */
+#ifdef _WIN32   /* ShellExecute (Dev. 의 uSpawn 은 작업 묶음 안이라 새로 뜬 브라우저가 같이 닫힐 수 있음) */
+    typedef void *(__stdcall *SE)(void *, const char *, const char *, const char *, const char *, int);
+    void *m = LoadLibraryA("shell32.dll"); SE f = m ? (SE)(void *)GetProcAddress(m, "ShellExecuteA") : NULL;
+    if (f) f(NULL, "open", u, NULL, NULL, 1);
+    return;
+#elif defined(__APPLE__)
+    const char *a[] = { "open", u, NULL };
+#else
+    const char *a[] = { "xdg-open", u, NULL };
+#endif
+#ifndef _WIN32
+    H->uSpawn(a, NULL, NULL, NULL);
+#endif
+}
+static int linkText(JdhCanvas *cv, int x, int y, const char *t, const char *url) {   /* 밑줄 친 링크 · 누르면 브라우저 */
+    int w = H->cvTextW(cv, t, JDH_F_UI), lh = H->cvLineH(cv, JDH_F_UI);
+    H->cvText(cv, x, y, t, col(JDH_C_ACCENT), JDH_F_UI); H->cvFill(cv, x, y + lh - 1, w, 1, col(JDH_C_ACCENT));
+    if (NLK < NLINK) { box(HIT_LINK[NLK], x, y, w, lh); LINKU[NLK++] = url; }
+    return w;
+}
+#ifdef _WIN32
+#define GIT_DL "https://git-scm.com/download/win"
+#elif defined(__APPLE__)
+#define GIT_DL "https://git-scm.com/download/mac"
+#else
+#define GIT_DL "https://git-scm.com/download/linux"
+#endif
+static int drawTut(JdhCanvas *cv, int w, int y) {   /* 설치 · 적용 안내 (단계마다 한 줄 머리 + 설명 줄) */
+    int lh = H->cvLineH(cv, JDH_F_UI); (void)w;
+    H->cvText(cv, 12, y, T("TUT_TITLE"), col(JDH_C_TEXT), JDH_F_BOLD); y += lh + 10;
+    for (int k = 1; k <= 6; k++) {
+        char key[16]; snprintf(key, sizeof key, "TUT%d", k);
+        const char *t = T(key); char line[400]; int first = 1;
+        while (*t) {   /* 줄바꿈으로 나눔 · 첫 줄 = 굵게 · {link} = 그 단계의 링크 */
+            const char *e = strchr(t, '\n'); size_t n = e ? (size_t)(e - t) : strlen(t); if (n >= sizeof line) n = sizeof line - 1;
+            memcpy(line, t, n); line[n] = 0;
+            if (!strcmp(line, "{dl}")) linkText(cv, 30, y, GIT_DL, GIT_DL);
+            else if (!strcmp(line, "{gh}")) linkText(cv, 30, y, "https://github.com/new", "https://github.com/new");
+            else H->cvText(cv, first ? 12 : 30, y, line, first ? col(JDH_C_TEXT) : col(JDH_C_DIM), first ? JDH_F_BOLD : JDH_F_UI);
+            y += lh + 3; first = 0; t += n; if (*t == '\n') t++;
+        }
+        y += 8;
+    }
+    button(cv, HIT_BACK, 12, y, T("TUT_BACK"), 0); return y + lh + 18;
+}
 static void drawPanel(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; int lh = H->cvLineH(cv, JDH_F_UI); rowH = lh + 8; NRW = 0;
-    box(HIT_REFRESH, 0, 0, 0, 0); box(HIT_MORE, 0, 0, 0, 0); box(HIT_INIT, 0, 0, 0, 0); box(HIT_CLONE, 0, 0, 0, 0); box(HIT_RECHECK, 0, 0, 0, 0); box(HIT_MSG, 0, 0, 0, 0); box(HIT_COMMIT, 0, 0, 0, 0);
+    box(HIT_REFRESH, 0, 0, 0, 0); box(HIT_MORE, 0, 0, 0, 0); box(HIT_INIT, 0, 0, 0, 0); box(HIT_CLONE, 0, 0, 0, 0); box(HIT_RECHECK, 0, 0, 0, 0); box(HIT_MSG, 0, 0, 0, 0); box(HIT_COMMIT, 0, 0, 0, 0); box(HIT_TUT, 0, 0, 0, 0); box(HIT_BACK, 0, 0, 0, 0); NLK = 0;
     int y = 10;
-    if (STATE == ST_NOPROJ || STATE == ST_UNKNOWN) { H->cvText(cv, 12, y, T("NOPROJ"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_CLONE, 12, y, T("CLONE"), 0); goto foot; }
-    if (STATE == ST_NOGIT) { H->cvText(cv, 12, y, T("NOGIT"), col(JDH_C_ERROR), JDH_F_BOLD); y += lh + 4; H->cvText(cv, 12, y, T("NOGIT2"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_RECHECK, 12, y, T("RECHECK"), 0); goto foot; }
-    if (STATE == ST_NOREPO) { H->cvText(cv, 12, y, T("NOREPO"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_INIT, 12, y, T("INIT"), 1); y += lh + 18; button(cv, HIT_CLONE, 12, y, T("CLONE"), 0); goto foot; }
+    if (TUT) { H->cvClip(cv, 0, 0, w, h); y = drawTut(cv, w, y - SCROLL); goto foot; }
+    if (STATE == ST_NOPROJ || STATE == ST_UNKNOWN) { H->cvText(cv, 12, y, T("NOPROJ"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_CLONE, 12, y, T("CLONE"), 0); y += lh + 18; button(cv, HIT_TUT, 12, y, T("TUT"), 0); goto foot; }
+    if (STATE == ST_NOGIT) { H->cvText(cv, 12, y, T("NOGIT"), col(JDH_C_ERROR), JDH_F_BOLD); y += lh + 4; H->cvText(cv, 12, y, T("NOGIT2"), col(JDH_C_DIM), JDH_F_UI); y += lh + 4; linkText(cv, 12, y, GIT_DL, GIT_DL); y += lh + 14;
+        button(cv, HIT_RECHECK, 12, y, T("RECHECK"), 1); y += lh + 18; button(cv, HIT_TUT, 12, y, T("TUT"), 0); goto foot; }
+    if (STATE == ST_NOREPO) { H->cvText(cv, 12, y, T("NOREPO"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_INIT, 12, y, T("INIT"), 1); y += lh + 18; button(cv, HIT_CLONE, 12, y, T("CLONE"), 0); y += lh + 18; button(cv, HIT_TUT, 12, y, T("TUT"), 0); goto foot; }
     {   /* 머리: ⎇ 브랜치 ↑ ↓ · ↻ · ⋯ */
         char b[300]; if (AHEAD || BEHIND) snprintf(b, sizeof b, "⎇ %s   ↑%d ↓%d", BRANCH, AHEAD, BEHIND); else snprintf(b, sizeof b, "⎇ %s", BRANCH[0] ? BRANCH : "?");
         H->cvText(cv, 12, y, b, col(JDH_C_TEXT), JDH_F_BOLD);
@@ -371,6 +425,9 @@ static int inPanel(const JdhInput *in, void *ud) {
         if (inBox(HIT_INIT, x, y)) { doInit(); return 1; }
         if (inBox(HIT_CLONE, x, y)) { doClone(); return 1; }
         if (inBox(HIT_RECHECK, x, y)) { HAVEGIT = -1; detect(); return 1; }
+        for (int k = 0; k < NLK; k++) if (inBox(HIT_LINK[k], x, y)) { openUrl(LINKU[k]); return 1; }
+        if (inBox(HIT_TUT, x, y)) { TUT = 1; SCROLL = 0; return 1; }
+        if (inBox(HIT_BACK, x, y)) { TUT = 0; SCROLL = 0; HAVEGIT = -1; detect(); return 1; }
         if (inBox(HIT_COMMIT, x, y)) { doCommit(); return 1; }
         if (y >= listTop && y < listBot) for (int r = 0; r < NRW; r++) if (RW[r].kind == R_FILE && y >= RW[r].y && y < RW[r].y + rowH) {
             if (in->button == 3) { FMIDX = RW[r].idx; FMSTAGED = RW[r].staged; H->uMenu(T("FILEMENU"), pickFile, NULL); }
@@ -433,7 +490,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
 #else
     setenv("GIT_TERMINAL_PROMPT", "0", 1);
 #endif
-    PANEL = h->cvPanel(T("PANEL"), "G", drawPanel, inPanel, NULL);
+    PANEL = h->cvPanel(T("PANEL"), jdhVerAtLeast__(h, 0, 10, 4, 0) ? "@git" : "G", drawPanel, inPanel, NULL);   /* "@git" = Dev. 가 그리는 Git 로고 (0.10.4 부터) */
     TAB = h->cvTab(T("DIFF"), drawTab, inTab, NULL);
     h->uCommand(T("MENU"), "Ctrl+Shift+G", openPanel, NULL);
     h->uCommand(T("CLONE"), NULL, cmdClone, NULL);

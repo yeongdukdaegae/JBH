@@ -295,5 +295,9 @@
   "S_PRENAME": "이름 변경",
   "S_RM_EDITOR": "에디터에서 지우기",
   "S_PREN_FAIL": "이름을 바꾸지 못했습니다: %ls",
-  "S_PREN_OPEN": "열려 있는 프로젝트는 이름을 바꿀 수 없습니다 — 먼저 닫으세요"
+  "S_PREN_OPEN": "열려 있는 프로젝트는 이름을 바꿀 수 없습니다 — 먼저 닫으세요",
+  "S_SET_FONT": "편집기 글꼴",
+  "S_FONT_IMPORT": "글꼴 가져오기…",
+  "S_FONT_BAD": "글꼴 파일을 읽지 못했습니다 (.ttf · .otf · .ttc)",
+  "S_FONT_SET": "편집기 글꼴: %ls"
 }

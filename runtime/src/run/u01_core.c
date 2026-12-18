@@ -170,7 +170,7 @@ static GW *vcPick(void) {   /* Gm 잡은 채 · 기다리는 것 중 하나를 �
 void rt_vcore_set(int k) { myG = k; }   /* run setVirtualCore(k) · -2 = 엔진 스레드 */
 double RT_FLR[8];   /* JDH_FRAMELOG: 0 입력 · 1 물리 틱 · 2 run 기다림 (settle) · 3 GIL 기다림 · 4 잠 · 5 잠 넘침 최대 */
 static void gil_lock_(void);
-void gil_lock(void) { gil_lock_(); if (HOUSE) house_load(); }   /* 차례를 받으면 집 변수를 버퍼에서 다시 읽음 (다른 흐름 · C · 파이썬이 고쳤을 수 있음) */
+void gil_lock(void) { gil_lock_(); if (HOUSE) house_load(); gfx_pip_lock(); }   /* 차례를 받으면 집 변수를 버퍼에서 다시 읽음 (다른 흐름 · C · 파이썬이 고쳤을 수 있음) */
 static void gil_lock_(void) {
     pthread_mutex_lock(&Gm);
     if (!gOwned && !qh) { gOwned = 1; pthread_mutex_unlock(&Gm); C.sliceT = myT0 = rt_mono(); return; }
@@ -184,6 +184,7 @@ static void gil_lock_(void) {
     C.sliceT = myT0 = rt_mono();
 }
 void gil_unlock(void) {
+    gfx_pip_unlock();   /* 장면 칸 run: 끼워 둔 장면을 풀어 두고 차례를 놓음 (다시 받으면 gil_lock 이 다시 끼움) */
     if (HOUSE) house_flush();   /* 차례를 놓기 전에 고친 집 변수를 버퍼에 씀 */
     pthread_mutex_lock(&Gm);
     vcCharge();

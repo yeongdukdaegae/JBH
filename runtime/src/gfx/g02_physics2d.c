@@ -385,11 +385,12 @@ static int physTick(double dt) {
 #define TICK_MS 4.0
 static int nRW; static void rwStep2(void);
 void gfx_oje_tick(void);
+static int pipTick3(void); void gfx_pip_leave(int t);
 static void kefStep(void); static int kefCall(Node *c, Env *env, const char *n); static int kefDisPoint(Node *c, Env *env);   /* KefRame (맨 끝) */
 void gfx_tick_loop(double dtms) {
     (void)dtms;
     kefStep();   /* KefRame: 경로 이동 · 애니메이션 (물리 앞) */
-    gfx_oje_tick();
+    { int pt = pipTick3(); gfx_oje_tick(); gfx_pip_leave(pt); }   /* 2D 장면의 3D 칸: 끌어 돌리기 · 누르기를 칸 안 좌표로 */
     softStep();
     if (nGSS) gasStep2();   /* SteamFunk 2D 기체 */
     if (nRW && !ARCADE) rwStep2();   /* 구역 바람 (2D colliders) */

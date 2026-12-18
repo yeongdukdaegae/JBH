@@ -349,18 +349,41 @@ int in_key(const char *canon) {
     for (int i = 0; i < nTaps; i++) if (!strcmp(taps[i].name, canon) && RT_FRAME <= taps[i].f + 1) return 1;
     return 0;
 }
-int in_clicked(void) { return opened && (pDown > 0 || RT_FRAME <= tapF + 1) ? 1 : 0; }
+/* 장면 칸 (dis.setPIPScene): 칸 장면의 명령 · 틱이 도는 동안 입력을 칸 안 좌표로 (칸 안에서 누른 것만 그 장면의 누름) */
+static struct { int on; double u0, w0, h0, rx, ry, rw, rh, u1, w1, h1; } IMAP; static double pSX, pSY;
+static void imPx(double x, double y, double *X, double *Y) { *X = x * IMAP.u0 + IMAP.w0 / 2; *Y = IMAP.h0 / 2 - y * IMAP.u0; }
+static int imIn(double x, double y) { if (!IMAP.on) return 1; double X, Y; imPx(x, y, &X, &Y); return X >= IMAP.rx && X < IMAP.rx + IMAP.rw && Y >= IMAP.ry && Y < IMAP.ry + IMAP.rh; }
+static void imU(double *x, double *y) { if (!IMAP.on) return; double X, Y; imPx(*x, *y, &X, &Y); X = (X - IMAP.rx) * IMAP.w1 / IMAP.rw; Y = (Y - IMAP.ry) * IMAP.h1 / IMAP.rh; *x = (X - IMAP.w1 / 2) / IMAP.u1; *y = (IMAP.h1 / 2 - Y) / IMAP.u1; }
+void rd_pip_ctx(int on, const float *r, int w, int h) {   /* r = 칸의 화면 자리 (그리기 픽셀 x y w h) · w h = 칸 판 크기 */
+    if (!on) { IMAP.on = 0; PIPV.on = 0; return; }
+    int pw, ph; PIPV.on = 0; pixSize(&pw, &ph); IMAP.u0 = unitPx(); IMAP.w0 = pw; IMAP.h0 = ph;
+    IMAP.rx = r[0]; IMAP.ry = r[1]; IMAP.rw = r[2] > 1 ? r[2] : 1; IMAP.rh = r[3] > 1 ? r[3] : 1;
+    PIPV.on = 1; PIPV.w = w > 1 ? w : 1; PIPV.h = h > 1 ? h : 1; IMAP.u1 = unitPx(); IMAP.w1 = PIPV.w; IMAP.h1 = PIPV.h; IMAP.on = 1;
+}
+int in_clicked(void) { return opened && (pDown > 0 || RT_FRAME <= tapF + 1) && imIn(pSX, pSY) ? 1 : 0; }
 int in_mouse_in(void) { return opened && mIn; }
-void in_mouse(double *x, double *y) { *x = mx; *y = my; }
-int in_clicks(Click **out) { *out = clickLog; return opened ? nClick : 0; }
-int in_ptrlog(PtrEv **out) { *out = ptrLog; return opened ? nPtr : 0; }
-int in_pointers(double (**xy)[3]) { *xy = ptrs; return opened ? nPtrs : 0; }
+void in_mouse(double *x, double *y) { *x = mx; *y = my; imU(x, y); }
+int in_clicks(Click **out) {
+    if (!IMAP.on) { *out = clickLog; return opened ? nClick : 0; }
+    static Click M[64]; int n = 0; for (int i = 0; i < nClick && n < 64; i++) { if (!imIn(clickLog[i].dx, clickLog[i].dy)) continue; M[n] = clickLog[i]; imU(&M[n].dx, &M[n].dy); imU(&M[n].ux, &M[n].uy); n++; }
+    *out = M; return opened ? n : 0;
+}
+int in_ptrlog(PtrEv **out) {
+    if (!IMAP.on) { *out = ptrLog; return opened ? nPtr : 0; }
+    static PtrEv M[256]; int n = nPtr < 256 ? nPtr : 256; for (int i = 0; i < n; i++) { M[i] = ptrLog[i]; imU(&M[i].x, &M[i].y); }
+    *out = M; return opened ? n : 0;
+}
+int in_pointers(double (**xy)[3]) {
+    if (!IMAP.on) { *xy = ptrs; return opened ? nPtrs : 0; }
+    static double M[16][3]; for (int i = 0; i < nPtrs; i++) { M[i][0] = ptrs[i][0]; M[i][1] = ptrs[i][1]; M[i][2] = ptrs[i][2]; imU(&M[i][1], &M[i][2]); }
+    *xy = M; return opened ? nPtrs : 0;
+}
 double in_wheel(void) { return wheelSum; }
 int in_touch(int i, double *x, double *y) {
     if (!opened) return 0;
     if (i < 0) return nFing;
     if (i >= nFing) return 0;
-    *x = fing[i][1]; *y = fing[i][2]; return 1;
+    *x = fing[i][1]; *y = fing[i][2]; imU(x, y); return 1;
 }
 static void fingSet(int id, double x, double y, int kind) {   /* kind 0 움직임 · 1 닿음 · 2 뗌 */
     int fi = -1; for (int i = 0; i < nFing; i++) if ((int)fing[i][0] == id) fi = i;
@@ -382,7 +405,7 @@ static void keyDown(SDL_Keysym ks, int repeat) {
 }
 static void keyUp(SDL_Keysym ks) { for (int i = 0; i < nHeld; i++) if (held[i].sc == ks.scancode) { held[i] = held[--nHeld]; return; } }
 static void ptrDown(int id, double x, double y) {
-    mIn = 1; mx = x; my = y; pDown++; tapF = RT_FRAME;
+    mIn = 1; mx = x; my = y; pDown++; tapF = RT_FRAME; pSX = x; pSY = y;
     if (nDown < 16) { downAt[nDown][0] = id; downAt[nDown][1] = x; downAt[nDown][2] = y; downAt[nDown][3] = (double)RT_FRAME; nDown++; }
     int pi = -1; for (int i = 0; i < nPtrs; i++) if ((int)ptrs[i][0] == id) pi = i;
     if (pi < 0 && nPtrs < 16) pi = nPtrs++;

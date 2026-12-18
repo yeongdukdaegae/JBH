@@ -265,6 +265,8 @@ static Node **ND; static int NND;   /* 생성한 코드가 번호로 가리키�
 Node *jbc_nd(int i) { return ND[i]; }
 int jbc_exec(int i, void *env) { return exec(ND[i], env); }
 double jbc_evn(int i, void *env) { return evn(ND[i], env); }
+double jbc_okeep(int i, void *env, int k) { static struct { void *o; unsigned g; } *OK_; static int nOK; if (i >= nOK) { int n = i + 64; OK_ = realloc(OK_, sizeof *OK_ * (size_t)n); memset(OK_ + nOK, 0, sizeof *OK_ * (size_t)(n - nOK)); nOK = n; }
+    return gfx_okeep(ND[i]->a, env, k, &OK_[i].o, &OK_[i].g); }   /* obj.id.Xpos 직접 읽기 (JDH_NOCOKEEP=1 끔) */
 int jbc_jump(int i) { return C.jump == ND[i]; }
 int jbc_sig(int r) { if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; } return r; }
 void *jbc_pslot(void *env, int i, int p) { return env_get(env, ND[i]->params[p].name); }
@@ -309,9 +311,15 @@ static void spill(G2 *g, Node *n, int post, Info *skip) {   /* 넘기기 전: C 
 }
 
 /* 식을 C 로 만들 수 있나 (아니면 실행기의 evn) */
+static int okFast(Node *e) {   /* obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel (오브젝트 이름이 글자 그대로) */
+    static int off = -1; if (off < 0) off = getenv("JDH_NOCOKEEP") != NULL; if (off) return 0;
+    Node *a = e->a; return e->k == N_IDX && a && a->k == N_OBJPROP && a->id && a->id[0] && strcmp(a->id, "&") && a->id[0] != '<' && (a->key == K_POS || a->key == K_SCALE || a->key == K_VEL)
+        && e->b && e->b->k == N_NUM && e->b->num == 1 && e->c && e->c->k == N_NUM && (e->c->num == 1 || e->c->num == 2);
+}
 static int can2(G2 *g, Node *e) {
     if (!numExpr(e)) return 0;
     switch (e->k) {
+    case N_IDX: return okFast(e);
     case N_NUM: case N_BOOL: return 1;
     case N_ID: return pidx(g, e->info) >= 0 || gvar(g, e) >= 0;
     case N_UN: return (e->op == '!' || e->op == '-') && numExpr(e->a);
@@ -379,6 +387,7 @@ static void x2(G2 *g, Node *e, const char *E) {
         return;
     }
     switch (e->k) {
+    case N_IDX: bput(g->b, "jbc_okeep(%d, %s, %d)", ndref(g, e), E, (int)e->c->num - 1); return;
     case N_NUM: bnum(g->b, e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
     case N_ID: { int v = pidx(g, e->info); if (v >= 0) { bput(g->b, "v%d", v); return; }
@@ -645,7 +654,7 @@ static const char *HEAD =
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
     "double jbc_mget(int i, void *env, double r, double c, int *ok); int jbc_mset(int i, void *env, double r, double c, double x);\n"
     "double jbc_lget(int i, void *env, double ix, int *ok); int jbc_lset(int i, void *env, double ix, double x); double jbc_chkn(int i, double x, int *ok); void *jbc_lzs(void *env, int i, double x);\n"
-    "int jbc_gate(void *env); int jbc_gate2(void *env, int *bd); int jbc_goto(int li); double *jbc_gp(int i, void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
+    "int jbc_gate(void *env); int jbc_gate2(void *env, int *bd); int jbc_goto(int li); double *jbc_gp(int i, void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_okeep(int i, void *env, int k); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
     "void *jbc_take(void *env); void jbc_give(void *env); double jbc_perf(void); void *jbc_pslot(void *env, int i, int p); void *jbc_slot(int i, void *env);\n"
     "double jbc_ld(void *s); void jbc_st(void *s, double x);\n"
     "static inline double jbc_i32(double x) {\n"

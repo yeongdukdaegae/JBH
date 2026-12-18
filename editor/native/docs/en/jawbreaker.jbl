@@ -34,6 +34,11 @@
 //   run belongObj("id"){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
 //                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
 //   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
+//   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
+//   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same
+//   jaw.setClass("ai");                  loads the class — its part runs start at once · one per name (a second call is ignored) · file vars are per class · stop it per run (jaw.terminateThis · breakRun)
+//   jaw.hookClass("ai") to ("enemy");    hooks the class to an object — one instance per object (own file variables · id "&" (or "") · obj.Xpos = that object) · it exists only while that object exists (stops when removed · restarts when re-created)
+//   jaw.runClass("ai");                  runs the part runs once each, in order, like a bundle of functions (inside this run · then the next line)
 //   at the top of a run: var private func type name(…){ … }  (0.10.2) a function only this run uses — invisible to other runs and files · wins over a file function of the same name · not inside if · loop · not at file top level
 //
 // ── Commands (jaw.command or just command) ──

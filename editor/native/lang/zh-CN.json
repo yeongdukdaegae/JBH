@@ -295,5 +295,9 @@
   "S_PRENAME": "重命名",
   "S_RM_EDITOR": "从编辑器中移除",
   "S_PREN_FAIL": "无法重命名: %ls",
-  "S_PREN_OPEN": "无法重命名已打开的项目 — 请先关闭"
+  "S_PREN_OPEN": "无法重命名已打开的项目 — 请先关闭",
+  "S_SET_FONT": "编辑器字体",
+  "S_FONT_IMPORT": "导入字体…",
+  "S_FONT_BAD": "无法读取字体文件 (.ttf · .otf · .ttc)",
+  "S_FONT_SET": "编辑器字体: %ls"
 }

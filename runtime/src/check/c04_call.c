@@ -296,6 +296,13 @@ argCheck:;
         else if (!fit(v, t, w)) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v));
         np = 3; params[0] = TY_STRING; params[1] = TY_ANY; params[2] = TY_ANY;
     }
+    if (IS(M_JAW, "belongToClass") && !c->belongOk) E(c, "jaw.belongToClass(\"id\"); 는 .jb 파일의 run{ } 바로 안에 씁니다 (if · loop · 함수 안은 안 됨) — 그 run 이 클래스의 부품이 됩니다");
+    if (IS(M_JAW, "hookClass")) {   /* jaw.hookClass("클래스") to ("오브젝트"); */
+        if (!c->toExpr) E(c, "hookClass 는 jaw.hookClass(\"클래스 id\") to (\"오브젝트 id\"); 로 씁니다");
+        if (c->forExpr) E(c->forExpr, "hookClass 뒤에는 for 를 쓸 수 없습니다");
+        int kt = ex(c->toExpr, sc, ns);
+        if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "hookClass 의 to 에는 오브젝트 id (문자열) 를 넣습니다 (예: to (\"enemy\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
+    }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "__leave")) {   /* returnVal; — 값 없는 함수를 중간에 끝냄 */
         if (!curFn) E(c, "returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();");
@@ -440,8 +447,8 @@ argCheck:;
         if (c->forExpr) E(c->forExpr, "bindInput 뒤에는 for 를 쓸 수 없습니다");
         int kt = ex(c->toExpr, sc, ns);
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
-    } else if (c->toExpr && !isMove) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
-    if (c->forExpr && !isMove) {
+    } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
+    if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
         if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);

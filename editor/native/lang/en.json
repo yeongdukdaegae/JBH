@@ -295,5 +295,9 @@
   "S_PRENAME": "Rename",
   "S_RM_EDITOR": "Remove from editor",
   "S_PREN_FAIL": "Could not rename: %ls",
-  "S_PREN_OPEN": "Close the project before renaming it"
+  "S_PREN_OPEN": "Close the project before renaming it",
+  "S_SET_FONT": "Editor font",
+  "S_FONT_IMPORT": "Import font…",
+  "S_FONT_BAD": "Could not read the font file (.ttf · .otf · .ttc)",
+  "S_FONT_SET": "Editor font: %ls"
 }

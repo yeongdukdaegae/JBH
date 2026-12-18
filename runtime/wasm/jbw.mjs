@@ -383,7 +383,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3Ret(ip, n, up, sp) {   // 붙박이 지형을 먼저 그림 (깊이 지우고 · 불투명) · sp = 그림자 지도 그리기
     flush(); if (!g3Init() || !g3.p2) return;
-    const RIF = 50, F = new Float32Array(memOf().buffer, up, 576), I = new Float32Array(memOf().buffer, ip, n * RIF), U = g3.U2, w = sp ? F[513] : F[0] || W, h = sp ? F[513] : F[1] || H;
+    const RIF = 50, F = new Float32Array(memOf().buffer, up, 640), I = new Float32Array(memOf().buffer, ip, n * RIF), U = g3.U2, w = sp ? F[513] : F[0] || W, h = sp ? F[513] : F[1] || H;
     const shOn = !sp && F[512] > 0.5 && g3Shadow(ip, n, up, F);
     gl.useProgram(g3.p2); gl.bindVertexArray(g3.vao2); gl.viewport(0, 0, w, h);
     gl.uniform2f(U.uVp, w, h); if (sp) gl.uniform4f(U.uPj, F[516], F[517], 1, 1); else gl.uniform4f(U.uPj, F[2], F[3], 1, 1); gl.uniform1f(U.uLb, 0.0);
@@ -732,6 +732,48 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.depthMask(true);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
+  // tra.setCloud 구름 그림자 — 네이티브 clGL 과 같은 식: 캔버스 깊이 (aoGL 과 같은 blit) → 자리 되살림 → 해 쪽 구름 평면의 덮임만큼 곱해서 어둡게 (U[576 ~ 592])
+  const cl = { ok: null, p: null, U: {}, t: null, key: '' };
+  function clGL(w, h, F) {
+    if (w < 16 || h < 16 || !aoInit()) return;
+    if (cl.ok === null) { cl.ok = false;
+      const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(x)); return null; } return x; };
+      const VS = '#version 300 es\nin vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n';
+      const FS = '#version 300 es\nprecision highp float; uniform highp sampler2D uD; uniform sampler2D uC; uniform vec2 uVp, uAB, uOf; uniform float uF, uH, uT, uK, uR; uniform vec3 uE, uR3, uU, uFw, uL; out vec4 o;\n'
+        + 'void main() { vec2 px = floor(gl_FragCoord.xy) + 0.5; float d0 = texture(uD, px / uVp).r; if (d0 >= 0.99999) { o = vec4(1.0); return; }\n'
+        + ' float z = uAB.y / ((2.0 * d0 - 1.0) - uAB.x); vec2 q = (px - uVp * 0.5) / uF * z; vec3 W = uE + uR3 * q.x + uU * q.y + uFw * z;\n'
+        + ' float up = uH - W.y; if (up <= 0.0) { o = vec4(1.0); return; }\n'
+        + ' vec3 Q = W + uL * (up / uL.y); float a = texture(uC, Q.xz / uT + uOf).a; a *= 1.0 - smoothstep(uR * 0.45, uR, length(W.xz - uE.xz)); o = vec4(vec3(1.0 - uK * a), 1.0); }\n';
+      const v = sh(gl.VERTEX_SHADER, VS), f = sh(gl.FRAGMENT_SHADER, FS); if (!v || !f) return; const p = gl.createProgram(); gl.attachShader(p, v); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'aQ'); gl.linkProgram(p);
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return; for (const k of ['uD', 'uC', 'uVp', 'uAB', 'uOf', 'uF', 'uH', 'uT', 'uK', 'uR', 'uE', 'uR3', 'uU', 'uFw', 'uL']) cl.U[k] = gl.getUniformLocation(p, k);
+      cl.p = p; cl.t = gl.createTexture(); cl.ok = true; }
+    if (!cl.ok) return;
+    const ofb = gl.getParameter(gl.FRAMEBUFFER_BINDING), iw = F[591] | 0, ih = F[592] | 0, pa = (F[589] | 0) + (F[590] | 0) * 65536, key = pa + ':' + iw + 'x' + ih;
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cl.t);
+    if (cl.key !== key) { cl.key = key; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, iw, ih, 0, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(pa, pa + iw * ih * 4));
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+    gl.activeTexture(gl.TEXTURE0);
+    if (ao.w !== w || ao.h !== h) { ao.w = w; ao.h = h;   // aoGL 과 같은 깊이 판 (크기가 바뀌면 다시 만듦)
+      gl.bindTexture(gl.TEXTURE_2D, ao.tD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH24_STENCIL8, w, h, 0, gl.DEPTH_STENCIL, gl.UNSIGNED_INT_24_8, null);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindRenderbuffer(gl.RENDERBUFFER, ao.rbC); gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ao.fbD); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, ao.rbC); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_STENCIL_ATTACHMENT, gl.TEXTURE_2D, ao.tD, 0);
+      const hw = (w + 1) >> 1, hh = (h + 1) >> 1; gl.bindTexture(gl.TEXTURE_2D, ao.tA); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, hw, hh, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, ao.fbA); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, ao.tA, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, ofb); }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, ofb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, ao.fbD); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+    { const e = gl.getError(); gl.bindFramebuffer(gl.FRAMEBUFFER, ofb); if (e !== gl.NO_ERROR) { cl.ok = false; return; } }
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.SCISSOR_TEST); gl.depthMask(false); gl.bindVertexArray(bl.vao); gl.viewport(0, 0, w, h);
+    gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.DST_COLOR, gl.ZERO, gl.ZERO, gl.ONE);
+    const U = cl.U; gl.useProgram(cl.p); gl.bindTexture(gl.TEXTURE_2D, ao.tD); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, cl.t); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(U.uD, 0); gl.uniform1i(U.uC, 1); gl.uniform2f(U.uVp, w, h); gl.uniform2f(U.uAB, F[577], F[578]); gl.uniform2f(U.uOf, F[587], F[588]); gl.uniform1f(U.uF, F[579]);
+    gl.uniform1f(U.uH, F[580]); gl.uniform1f(U.uT, F[581]); gl.uniform1f(U.uK, F[582]); gl.uniform1f(U.uR, F[583]); gl.uniform3f(U.uL, F[584], F[585], F[586]);
+    gl.uniform3f(U.uE, F[6], F[7], F[8]); gl.uniform3f(U.uR3, F[56], F[57], F[58]); gl.uniform3f(U.uU, F[59], F[60], F[61]); gl.uniform3f(U.uFw, F[62], F[63], F[64]);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.depthMask(true);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
   function bloomGL(w, h) {
     if (w < 16 || h < 16 || !blInit()) return;
     if (bl.w !== w || bl.h !== h) {
@@ -755,7 +797,7 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3Draw(vbp, nvx, bp, nb, up) {
     flush(); if (!g3Init()) return;
-    const m = u8(), F = new Float32Array(memOf().buffer, up, 80), B = new Int32Array(memOf().buffer, bp, nb * 4), U = g3.U, FS_ = new Float32Array(memOf().buffer, up, 576), scD = FS_[378] > 0.5;
+    const m = u8(), F = new Float32Array(memOf().buffer, up, 80), B = new Int32Array(memOf().buffer, bp, nb * 4), U = g3.U, FS_ = new Float32Array(memOf().buffer, up, 640), scD = FS_[378] > 0.5;
     if (scD) { gl.enable(gl.SCISSOR_TEST); gl.scissor(FS_[379], FS_[380], FS_[381], FS_[382]); }
     const w = F[0] || W, h = F[1] || H;
     gl.useProgram(g3.prog); gl.bindVertexArray(g3.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g3.vb); gl.bufferData(gl.ARRAY_BUFFER, m.subarray(vbp, vbp + nvx * 40), gl.STREAM_DRAW);
@@ -798,6 +840,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     }
     gl.uniform1i(U.uRtM, 0); if (scD) gl.disable(gl.SCISSOR_TEST);
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.DEPTH_TEST); gl.uniform1f(U.uDf, 0);
+    if (FS_[576] > 0.5) clGL(w, h, FS_);
     if (FS_[560] > 0.5) aoGL(w, h, FS_);
     if (FS_[367] > 0.5) bloomGL(w, h);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
