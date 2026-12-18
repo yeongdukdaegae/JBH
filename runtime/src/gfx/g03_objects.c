@@ -303,6 +303,12 @@ static Obj *objT(Node *tg, Env *env) { return tg->id ? objOf(tg->id, tg) : selfO
 static const char *textOf(Obj *o, Node *n) { if (o->kind != OK_TEXT) RT(n, "'%s' 은(는) 글자 오브젝트가 아니라 Text 가 없습니다 (dis.setText 로 만든 오브젝트만)", o->id); return o->text; }
 static Value matv(const double *d) { Value m = v_mat(1, 2); m.u.m->d[0] = d[0]; m.u.m->d[1] = d[1]; return m; }
 static double *propMat(Obj *o, int key) { return key == K_POS ? o->pos : key == K_SCALE ? o->scale : o->kind == OK_M3D && o->m3 ? o->m3->bvel : o->vel; }   /* 3D 모델의 속도 = jook 몸의 속도 (x · y) */
+double gfx_okeep(Node *e, Env *env, int i, void **co, unsigned *cg) {   /* 컴파일된 코드: obj.id.Xpos 등 — 이름 찾기를 자리마다 기억 (오브젝트 목록이 바뀌면 다시) */
+    Obj *o = (Obj *)*co; unsigned g = gfx_obj_gen();
+    if (!o || *cg != g) { o = objT(e, env); if (e->id && e->id[0] && strcmp(e->id, "&") && e->id[0] != '<') { *co = o; *cg = g; } }
+    if (o->kind == OK_TEXT) fitText(o);
+    return propMat(o, e->key)[i];
+}
 double *gfx_objmat(Node *e, Env *env, int *r, int *c) {
     Obj *o = objT(e, env); if (o->kind == OK_TEXT) fitText(o);
     *r = 1; *c = 2;

@@ -1,0 +1,26 @@
+// 컴파일러: obj.id.Xpos 등 직접 읽기 (컴파일 = 실행기 · 지우고 다시 만들어도 새 오브젝트를 읽음)
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+func float sx(int n){
+    var float call s = 0;
+    var int call k = 0;
+    loop [k < n]{
+        k += 1;
+        s = s + obj.box.Xpos + obj.box.Ypos * 0.5 + obj.box.Xscale + obj.box.Yvel;
+    }
+    return(s);
+}
+
+run{
+    dis.setupObject();
+    dis.setObject([10, 20], "box", [30, 40], "#ff0000");
+    print("ok a=" + sx(10));
+    dis.setObjPos("box", [11, 21]);
+    print("ok b=" + sx(10));
+    dis.removeObj("box");
+    dis.setObject([5, 6], "box", [7, 8], "#00ff00");
+    print("ok c=" + sx(10));
+    print("ok big=" + sx(200000));
+    jaw.terminateThis();
+}

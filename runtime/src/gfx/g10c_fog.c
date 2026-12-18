@@ -22,6 +22,20 @@ static void fogEmit(FogE *E) {
     q->age = 0; q->life = (float)(E->life / 1000.0 * (0.75 + 0.5 * fogRnd())); q->r0 = (float)(E->rad * (0.7 + 0.6 * fogRnd())); q->a = (float)(E->str * 0.35); q->rs = (float)E->rise;
     memcpy(q->c, E->c, 3); q->dim = (unsigned char)E->dim; q->img = E->img; memcpy(q->uv, E->uv, sizeof q->uv);
 }
+static int fogNo2D(void) { static int v = -1; if (v < 0) v = getenv("JDH_NOFOG2DCOL") != NULL; return v; }
+static void fogPush2(FogP *q) {   /* 2D: 충돌체 (바닥 · 벽) 를 뚫지 않고 면을 따라 흐름 */
+    double r = q->r0 * (0.6 + 0.8 * q->age / q->life), pad = r * 0.35;
+    for (int j = 0; j < NORD; j++) { Obj *o = ORD[j]; if (!o || o->dead || o->off || !o->hasCol || o->m3 || o->isTrig) continue;
+        double a = o->angle * 0.017453292519943295, cs = cos(a), sn = sin(a), cx = o->pos[0] + o->colOff[0], cy = o->pos[1] + o->colOff[1];
+        double hx = fabs(o->colSize[0]) / 2 + pad, hy = fabs(o->colSize[1]) / 2 + pad, dx = q->p[0] - cx, dy = q->p[1] - cy;
+        double lx = cs * dx + sn * dy, ly = -sn * dx + cs * dy; if (fabs(lx) >= hx || fabs(ly) >= hy) continue;
+        double ox = hx - fabs(lx), oy = hy - fabs(ly), nx, ny;   /* 가까운 면으로 밀어냄 */
+        if (ox < oy) { lx = lx < 0 ? -hx : hx; nx = lx < 0 ? -1 : 1; ny = 0; } else { ly = ly < 0 ? -hy : hy; nx = 0; ny = ly < 0 ? -1 : 1; }
+        q->p[0] = (float)(cx + cs * lx - sn * ly); q->p[1] = (float)(cy + sn * lx + cs * ly);
+        double wx = cs * nx - sn * ny, wy = sn * nx + cs * ny, vn = q->v[0] * wx + q->v[1] * wy;
+        if (vn < 0) { double tx = -wy, ty = wx, vt = q->v[0] * tx + q->v[1] * ty, sp = -vn * 0.5 * (vt >= 0 ? 1 : -1);   /* 들어가던 힘 절반은 옆으로 퍼짐 */
+            q->v[0] = (float)((vt + sp) * tx); q->v[1] = (float)((vt + sp) * ty); } }
+}
 void gfx_fog_step(int dim, double dt) {
     if (dt <= 0) return; if (dt > 0.1) dt = 0.1;
     for (int i = 0; i < nFOGE; i++) { FogE *E = &FOGE[i]; if (E->dim != dim || !E->on) continue;
@@ -35,7 +49,8 @@ void gfx_fog_step(int dim, double dt) {
             for (int k = 0; k < 3; k++) q->p[k] += q->v[k] * (float)dt;
             if (dim == 3) { double y, r = q->r0 * (0.6 + 0.8 * q->age / q->life); if (terYAny(q->p[0], q->p[2], &y) && q->p[1] < y + r * 0.35) {   /* 땅에 닿음 → 위로 올리고 땅을 따라 옆으로 흐름 */
                     double gx0, gx1, gz0, gz1; terYAny(q->p[0] + 0.5, q->p[2], &gx1); terYAny(q->p[0] - 0.5, q->p[2], &gx0); terYAny(q->p[0], q->p[2] + 0.5, &gz1); terYAny(q->p[0], q->p[2] - 0.5, &gz0);
-                    q->p[1] = (float)(y + r * 0.35); if (q->v[1] < 0) { q->v[0] -= (float)((gx1 - gx0) * 0.5 * -q->v[1]); q->v[2] -= (float)((gz1 - gz0) * 0.5 * -q->v[1]); q->v[1] = 0; } } } }
+                    q->p[1] = (float)(y + r * 0.35); if (q->v[1] < 0) { q->v[0] -= (float)((gx1 - gx0) * 0.5 * -q->v[1]); q->v[2] -= (float)((gz1 - gz0) * 0.5 * -q->v[1]); q->v[1] = 0; } } } 
+            if (dim == 2 && !fogNo2D()) fogPush2(q); }
         if (w != i) FOGP[w] = *q; w++; }
     nFOGP = w;
 }

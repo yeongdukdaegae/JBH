@@ -10,6 +10,19 @@ static void terStgFrame(void) {   /* 올림 몫 = 프레임 시간에 비례 (�
 }
 /* opx.setShadow: 화면 밖 물체도 그림자 지도 범위 (빛 방향으로 본 원기둥) 안이면 그림자만 드리우게 붙박이 항목으로 (sho = 1 · 본 그림에서는 빠짐) · JDH_NOSHOFF=1 끔 */
 static int R3_SHO; static int R3_SHOD = -1;
+typedef struct { const Model3 *md; XF3 xf; } SwOff; static SwOff *SWOFF; static int nSWOFF, capSWOFF;   /* 기본 그리기: 화면 밖이지만 그림자가 화면에 닿는 물체 (swShBuild 가 빛 깊이 지도에만 그림) */
+static int swShOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, double frNW, double frNH) {
+    if (!OPX_SHADOW || GLON || MIRP || (o->alpha >= 0 && o->alpha < 255) || o->kind != OK_M3D) return 0;
+    if (!shReachView(P_, R, frNW, frNH)) return 0;
+    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
+    static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
+    double c[3], d[3]; for (int q = 0; q < 3; q++) { c[q] = C3E[q] + C3F[q] * rad * 0.7; d[q] = P_[q] - c[q]; }
+    double a = dot3(d, L), p2 = dot3(d, d) - a * a; if (p2 > (rad + R) * (rad + R) || a < -R) return 0;
+    if (nSWOFF == capSWOFF) { capSWOFF = capSWOFF ? capSWOFF * 2 : 64; SWOFF = jb_realloc(SWOFF, sizeof *SWOFF * (size_t)capSWOFF); }
+    SwOff *w = &SWOFF[nSWOFF++]; w->md = md->lod && md->lod != md ? md->lod : md;
+    XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)}; w->xf = xf;
+    return 1;
+}
 static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, int nLO, double frNW, double frNH) {
     if (!OPX_SHADOW || !GLON || MIRP || !rtOK() || (o->alpha >= 0 && o->alpha < 255)) return 0;
     if (!shReachView(P_, R, frNW, frNH)) return 0;
@@ -154,7 +167,10 @@ static void render3dIn(DrawList *dl) {
                 double dp = dot3(MPW, P_) - MPW[3]; if ((MBBe > 0 ? dp : -dp) > R) out = 1;
                 else if (cc[2] > R + NEAR3) { double sx = C3W / 2 + C3f * cc[0] / cc[2], sy = C3H / 2 - C3f * cc[1] / cc[2], r = R * C3f / (cc[2] - R) + 2;
                     if (sx + r < MBB[0] || sx - r > MBB[2] || sy + r < MBB[1] || sy - r > MBB[3]) out = 1; } }
-            if (out) { if (shCastOff(o, md, m, s, P_, R, nLO, frNW, frNH)) { R3_SHO++; if (R3_SHOD < 0) R3_SHOD = getenv("JDH_SHODBG") != NULL; if (R3_SHOD) fprintf(stderr, "[sho] %s\n", o->id); } R3_OBJD++; continue; }
+            static int swoff = -1; if (swoff < 0) swoff = getenv("JDH_NOSWSHOFF") == NULL;
+            if (!out && swoff && !sf && OPX_SHADOW && !GLON && !MIRP) { int part = cc[2] < R + NEAR3; for (int k = 0; k < 4 && !part; k++) if (frPlane(k, cc) < R * (k < 2 ? frNW : frNH)) part = 1;
+                if (part) swShOff(o, md, m, s, P_, R, frNW, frNH); }   /* 화면 가장자리에 걸친 물체: 화면 밖 부분도 그림자 지도에 */
+            if (out) { if (swoff && !sf) swShOff(o, md, m, s, P_, R, frNW, frNH); if (shCastOff(o, md, m, s, P_, R, nLO, frNW, frNH)) { R3_SHO++; if (R3_SHOD < 0) R3_SHOD = getenv("JDH_SHODBG") != NULL; if (R3_SHOD) fprintf(stderr, "[sho] %s\n", o->id); } R3_OBJD++; continue; }
             if (cc[2] > NEAR3) T3_PX = R * C3f / cc[2];
             if (md->lod && cc[2] > NEAR3) { double px = R * C3f / cc[2];
                 static int noImp = -1; if (noImp < 0) noImp = getenv("JDH_NOIMP") != NULL;

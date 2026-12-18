@@ -20,7 +20,7 @@
 //     · [dx, dy] = 噴出方向 (長度 = 速度 單位/秒 · [0, 0] = 原地) · 擴散角 0 ~ 360 度 (360 = 四面八方) · 半徑 = 霧團大小 (長大到 1.4 倍) · 濃度 0 ~ 1
 //     · 給物件 id 則跟隨該物件 · 畫在物件上方 (UI 下方) · 用同一霧 id 再呼叫即修改
 //   dis.setFogTexture("霧 id", "材質名");   霧團圖片 (用 mag.setasTexture 建立的名字 · "" = 預設雲團)
-//   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變
+//   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變 · 下沉時停在碰撞體 (地面 · 牆) 上並沿表面流動
 //   dis.setFogWind([x, y]);   推動所有 2D 霧的風 (單位/秒)
 //   dis.offFog("霧 id");   停止噴出 (已噴出的霧團按壽命散去)        dis.clearFog();   立即清除所有 2D 霧
 //   dis.setFullscreen(bit); 開 · 關全螢幕（無邊框全螢幕 · 預設 false · 與啟動時的 --fullscreen 相同 · HTML 僅在按鍵 · 點擊後瀏覽器才允許）· oje.setFullscreen 相同

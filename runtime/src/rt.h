@@ -407,6 +407,7 @@ void soft_at_c(const Soft *s, const double *q, int want, double *d);   /* 그 �
 /* 그리기 목록 */
 typedef struct { Obj **v; int n; int hasCam; double camX, camY, camZ; Obj **v2; int n2; unsigned gen; } DrawList;   /* v2 = 2D 로 그릴 것만 (UI · 2D 모양 · 2D 기체 · 같은 레이어 순서) — 3D 장면의 나무 수만 그루를 2D 그리기 고리가 매 프레임 훑지 않게 */
 void gfx_draw_list(DrawList *dl);
+double gfx_okeep(Node *e, Env *env, int i, void **co, unsigned *cg);   /* 컴파일된 코드의 obj.id.Xpos · Ypos … (자리마다 오브젝트 기억) */
 unsigned gfx_obj_gen(void);   /* 오브젝트 목록 세대 (만들기 · 지우기 · 목록을 바꾸는 명령마다 올라감) */
 int gfx_live(Obj *o);
 extern int GFX_SHOW_COL;

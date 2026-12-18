@@ -299,7 +299,7 @@ static int shReachView(const double *P, double R, double frNW, double frNH) {
     (void)P; (void)R; (void)frNW; (void)frNH; return 0;   /* HTML: 그림자 패스가 JS 쪽이라 아직 안 함 */
 #endif
     static int off = -1; if (off < 0) off = getenv("JDH_NOSHOFF") != NULL;
-    if (off || !OPX_SHADOW || !GLON || MIRP) return 0;
+    if (off || !OPX_SHADOW || MIRP) return 0;
     double T[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, ll = sqrt(dot3(T, T)); if (ll < 1e-6 || T[1] > -0.05 * ll) return 0; for (int q = 0; q < 3; q++) T[q] /= ll;
     static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
     double h = P[1] + R - (C3E[1] - rad), tmax = fmin(2 * rad, h / -T[1]); if (tmax <= 0) return 0;   /* 눈 아래 rad 까지 떨어지는 길이 */

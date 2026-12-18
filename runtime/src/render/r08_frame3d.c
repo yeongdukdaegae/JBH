@@ -177,6 +177,12 @@ static void fogLit(const FogP *q, Uint8 *o) {   /* 안개 빛: 해 쪽은 밝게
     for (int i = 0; i < nOPX; i++) { const OpxL *P = &OPX[i]; double d2 = 0; for (int k = 0; k < 3; k++) { double d = P->p[k] - q->p[k]; d2 += d * d; } double f = P->s / (1 + d2 / 16.0); if (f < 0.004) continue; for (int k = 0; k < 3; k++) L[k] += P->c[k] * f * 0.8; }
     for (int k = 0; k < 3; k++) { double v = q->c[k] * fmin(1.6, L[k] + 0.38); o[k] = (Uint8)(v > 255 ? 255 : v); }
 }
+static int fogNoSoft(void) { static int v = -1; if (v < 0) v = getenv("JDH_NOFOGSOFT") != NULL; return v; }
+static int fogGround(double x, double z, double *y) {   /* 안개 밑 땅 높이 (Terra 지형 · 바다/호수 면) */
+    int ok = 0; double best = -1e300;
+    for (int t = 0; t < nTERS; t++) { const Terra *T = TERS[t]; if (!T->o || T->o->dead || T->o->off) continue; double h; if (ter_at(T, x, z, &h, NULL) && h > best) { best = h; ok = 1; } }
+    if (ok) *y = best; return ok;
+}
 static void fogEmit3(void) {
     if (!MIRP) fogStep(3); if (!nFOGP) return;
     int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
@@ -188,8 +194,20 @@ static void fogEmit3(void) {
         double P[4][3], rt = (i * 2.399963) - (int)(i * 2.399963 / 6.283185) * 6.283185, cr = cos(rt), sr = sin(rt);   /* 덩어리마다 돌려 같은 무늬가 늘어서지 않게 */
         static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
         for (int k = 0; k < 4; k++) { double u = sx[k] * cr - sy[k] * sr, w = sx[k] * sr + sy[k] * cr; for (int c = 0; c < 3; c++) P[k][c] = q->p[c] + (C3R[c] * u + C3U[c] * w) * r; }
-        CV A = terCV(P[0], q->uv[0], q->uv[1]), B = terCV(P[1], q->uv[0], q->uv[3]), C = terCV(P[2], q->uv[2], q->uv[3]), D = terCV(P[3], q->uv[2], q->uv[1]);
-        Uint8 lc[3]; fogLit(q, lc); SDL_Color col = {lc[0], lc[1], lc[2], (Uint8)(fminf(1, a) * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
+        Uint8 lc[3]; fogLit(q, lc);
+        double gy; int low = !fogNoSoft() && fogGround(q->p[0], q->p[2], &gy) && q->p[1] - r < gy + r * 0.5;   /* 땅에 걸친 덩어리만 잘게 나눠 땅 가까운 칸을 흐리게 */
+        if (!low) { CV A = terCV(P[0], q->uv[0], q->uv[1]), B = terCV(P[1], q->uv[0], q->uv[3]), C = terCV(P[2], q->uv[2], q->uv[3]), D = terCV(P[3], q->uv[2], q->uv[1]);
+            SDL_Color col = {lc[0], lc[1], lc[2], (Uint8)(fminf(1, a) * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); continue; }
+        enum { G = 6 }; double V[G + 1][G + 1][3], U_[G + 1], W_[G + 1];
+        for (int j = 0; j <= G; j++) { double fy = (double)j / G; W_[j] = q->uv[1] + (q->uv[3] - q->uv[1]) * fy;
+            for (int k = 0; k <= G; k++) { double fx = (double)k / G; if (!j) U_[k] = q->uv[0] + (q->uv[2] - q->uv[0]) * fx;
+                for (int c = 0; c < 3; c++) { double top = P[0][c] + (P[3][c] - P[0][c]) * fx, bot = P[1][c] + (P[2][c] - P[1][c]) * fx; V[j][k][c] = top + (bot - top) * fy; } } }
+        for (int j = 0; j < G; j++) for (int k = 0; k < G; k++) { double cx = 0, cy = 0, cz = 0;
+            for (int c = 0; c < 4; c++) { const double *v = V[j + (c >> 1)][k + (c & 1)]; cx += v[0] * 0.25; cy += v[1] * 0.25; cz += v[2] * 0.25; }
+            double g2; if (!fogGround(cx, cz, &g2)) g2 = gy; double e = (cy - g2) / (r * 0.45); if (e <= 0) continue; if (e > 1) e = 1; e = e * e * (3 - 2 * e);
+            float aa = (float)(fminf(1, a) * e); if (aa <= 0.004f) continue;
+            CV A = terCV(V[j][k], U_[k], W_[j]), B = terCV(V[j + 1][k], U_[k], W_[j + 1]), C = terCV(V[j + 1][k + 1], U_[k + 1], W_[j + 1]), D = terCV(V[j][k + 1], U_[k + 1], W_[j]);
+            SDL_Color col = {lc[0], lc[1], lc[2], (Uint8)(aa * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); } }
     T3_FR = fr; T3_SM = sm; T3_IMG = im;
 }
 static void fogDraw2(void) {

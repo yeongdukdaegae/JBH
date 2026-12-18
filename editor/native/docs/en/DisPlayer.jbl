@@ -20,7 +20,7 @@
 //     · [dx, dy] = puff direction (length = speed in units/s · [0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1
 //     · an object id makes it follow that object · drawn over objects (under UI) · calling again with the same fog id changes it
 //   dis.setFogTexture("fog id", "texture name");   blob picture (a name made with mag.setasTexture · "" = built-in cloud blob)
-//   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither
+//   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither · sinking fog rests on colliders (floors · walls) and flows along them
 //   dis.setFogWind([x, y]);   wind pushing all 2D fog (units/s)
 //   dis.offFog("fog id");   stop puffing (blobs already out fade over their life)        dis.clearFog();   remove all 2D fog at once
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same

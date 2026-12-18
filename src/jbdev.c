@@ -2820,12 +2820,14 @@ static void runJdhCmd(const wchar_t *args, const wchar_t *label) {
     startChild(cmd, label);
 }
 static void cmdRun0(void);
-static void cmdRun(void) { cmdRun0(); runEnvApply(0); }
+static int RUNCOMP;   /* ▶ 실행 = 컴파일된 코드 (jdh run 이 JDH_COMPILE 을 봄 · 사용자가 JDH_COMPILE 을 정해 두었으면 그대로) */
+static void cmdRun(void) { cmdRun0(); runEnvApply(0); if (RUNCOMP) { SetEnvironmentVariableW(L"JDH_COMPILE", NULL); RUNCOMP = 0; } }
 static void cmdRun0(void) {
     if (CFG.askRun && anyDirtyDoc() && !SELFTEST && MessageBoxW(hMain, T(S_ASKRUN), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     if (!prep()) return;
     plFire(JDH_EV_RUN, PROJ);
     runEnvApply(1);   /* 플러그인의 JDH_RUN_* (Emulator 등) — cmdRun 이 끝에 뺌 */
+    { wchar_t jc[8]; if (!GetEnvironmentVariableW(L"JDH_COMPILE", jc, 8)) { SetEnvironmentVariableW(L"JDH_COMPILE", L"1"); RUNCOMP = 1; } }
     wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
     _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;   /* 서버로 지정된 프로젝트 = server.bat · 그 밖은 run.bat */
     if (!fileExists(bat)) { _snwprintf(bat, MAX_PATH, L"%ls\\run.bat", PROJ); bat[MAX_PATH - 1] = 0; }

@@ -544,6 +544,15 @@ jobs:
           for e in 'goto n=4' 'after m=3' 'M=[6, "y5", 8] c=5' 'mm=188250 188125 374875'; do grep -qxF "$e" cg3-c.txt || { echo "✖ 3단계: $e"; exit 1; }; done
           rm -rf Cg3Game/build; jdh build exe Cg3Game -o cg3-arm --target linux-arm64 2>&1 | tee cg3-arm.txt
           grep -q '다른 OS 대상' cg3-arm.txt && grep -q '컴파일된 값 함수를 같이 넣습니다' cg3-arm.txt || { echo '✖ 3단계: 다른 OS 대상에서 컴파일되지 않음'; exit 1; }
+      - name: 컴파일러 — obj.id.Xpos 직접 읽기 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Cg4Game && cp tests/fixtures/cgen4-main.jb Cg4Game/main.jb
+          jdh build exe Cg4Game -o cg4 2>&1 | tail -2
+          ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-c.txt || true
+          JDH_INTERP=1 ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-i.txt || true
+          cat cg4-c.txt; diff cg4-i.txt cg4-c.txt || { echo '✖ obj 직접 읽기: 컴파일한 것과 실행기의 결과가 다름'; exit 1; }
+          for e in 'ok a=500' 'ok b=515' 'ok c=150' 'ok big=3e+06'; do grep -qxF "$e" cg4-c.txt || { echo "✖ obj 직접 읽기: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

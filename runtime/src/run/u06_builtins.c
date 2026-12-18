@@ -178,7 +178,7 @@ int jaw_call(Node *c, Env *env) {
         if (r && !c->args.v[0]->chk) s = fmt_val(*r, c->args.v[0]->ty);
         else { Value v = chkd(ev(c->args.v[0], env), c->args.v[0]); s = fmt_val(v, c->args.v[0]->ty); v_free(&v); }
         if (strchr(s, 0x1d)) { char *t = jb_link_term(s); free(s); s = t; }   /* 링크 [[…]] → 터미널 링크 (OSC 8) + 색 */
-        gil_unlock(); fputs(s, stdout); fputc('\n', stdout); fflush(stdout); gil_lock();
+        { size_t L = strlen(s); char *o = jb_alloc(L + 1); memcpy(o, s, L); o[L] = '\n'; gil_unlock(); fwrite(o, 1, L + 1, stdout); fflush(stdout); gil_lock(); free(o); }   /* 줄과 줄바꿈을 한 번에 (다른 스레드 · C 라이브러리 출력이 사이에 끼지 않게) */
         free(s); return S_OK;
     }
     if (!strcmp(n, "setVarHouse")) {   /* 이 공유 버퍼를 변수 집으로 (한 번만 · 같은 버퍼는 다시 써도 됨) */
