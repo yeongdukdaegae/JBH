@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JawBreaker — Snacks Found.</title>
-<meta name="description" content="JawBreaker — a programming language and editor by Snacks Found.">
+<title data-t="jawbreaker.title">JawBreaker — Snacks Found.</title>
+<meta name="description" data-t-attr="content:jawbreaker.description" content="JawBreaker — a programming language and editor by Snacks Found.">
 <meta name="theme-color" content="#0e0e10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
 <!--
@@ -30,17 +30,17 @@ html{scroll-behavior:smooth}
 [id]{scroll-margin-top:72px}   /* 맨 위 메뉴 (64px) 에 가리지 않게 */
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:8px}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:6px}
 code{font-family:var(--mono);font-size:.92em}
 .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
 
 /* 맨 위 (첫 페이지와 같음) */
 header{border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 header .in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
-.found{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-.02em;color:var(--strong);font-size:17px;flex:none}
+.found{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:-.01em;color:var(--strong);font-size:16px;flex:none}
 .found svg{width:30px;height:30px}
 .products{display:flex;gap:4px;margin-left:auto}
-.products a{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap}
+.products a{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:6px;font-size:14px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap}
 .products a svg{width:22px;height:22px;flex:none}
 .products a:hover{color:var(--strong);background:var(--panel)}
 .products a[aria-current=page]{color:var(--strong);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
@@ -53,11 +53,11 @@ header .in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:fle
 .hero .wrap{position:relative}
 .hero svg.logo{width:104px;height:104px}
 .kicker{margin-top:22px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--jaw)}
-h1{margin:10px 0 14px;font-size:clamp(44px,7vw,76px);line-height:1;letter-spacing:-.045em;color:var(--strong);font-weight:800}
+h1{margin:10px 0 14px;font-size:clamp(32px,4.6vw,52px);line-height:1.1;letter-spacing:-.025em;color:var(--strong);font-weight:700}
 .lede{margin:0 auto 28px;max-width:34em;color:var(--dim);font-size:clamp(16px,1.7vw,19px)}
-.lede b{color:var(--text);font-weight:600}
+.lede b{color:var(--text);font-weight:500}
 .ctas{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:650;font-size:15px;padding:12px 18px;border-radius:12px;border:1px solid var(--line);color:var(--strong);background:var(--panel)}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;font-size:15px;padding:12px 18px;border-radius:8px;border:1px solid var(--line);color:var(--strong);background:var(--panel)}
 .btn:hover{border-color:var(--dim)}
 .btn.primary{background:var(--strong);color:var(--bg);border-color:var(--strong)}
 
@@ -65,51 +65,51 @@ h1{margin:10px 0 14px;font-size:clamp(44px,7vw,76px);line-height:1;letter-spacin
 section.block{padding:80px 0;border-bottom:1px solid var(--line)}
 .head{margin-bottom:32px;max-width:40em}
 .head .k{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--jaw)}
-.head h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em;line-height:1.1;margin:8px 0 10px;color:var(--strong)}
+.head h2{font-size:clamp(24px,2.8vw,32px);letter-spacing:-.015em;line-height:1.2;margin:8px 0 10px;color:var(--strong);font-weight:600}
 .head p{margin:0;color:var(--dim)}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 @media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
 @media (max-width:520px){.grid{grid-template-columns:1fr}}
-.item{padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
-.item b{display:block;color:var(--strong);margin-bottom:6px}
+.item{padding:20px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.item b{display:block;color:var(--strong);margin-bottom:6px;font-weight:600}
 .item p{margin:0;font-size:14px;color:var(--dim)}
 .item code{color:var(--jaw)}
 
 .two{display:grid;grid-template-columns:1.2fr .8fr;gap:28px;align-items:start}
 @media (max-width:860px){.two{grid-template-columns:1fr}}
-.editor{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--code)}
+.editor{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--code)}
 .editor .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font:12.5px var(--mono);color:var(--dim)}
 .editor .bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
 .editor .bar span{margin-left:8px}
 .editor pre{margin:0;padding:18px 20px;overflow:auto;font:13.5px/1.7 var(--mono);color:var(--text)}
 .t-k{color:var(--grape)}.t-s{color:var(--lemon)}.t-n{color:var(--peach)}.t-c{color:var(--dim);font-style:italic}.t-l{color:var(--mint)}.t-f{color:var(--sky)}
 .points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}
-.points li{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);font-size:14px;color:var(--dim)}
-.points b{display:block;color:var(--strong);font-size:15px;margin-bottom:2px}
+.points li{padding:16px 18px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:14px;color:var(--dim)}
+.points b{display:block;color:var(--strong);font-size:15px;margin-bottom:2px;font-weight:600}
 
 .libs{display:flex;flex-wrap:wrap;gap:8px}
-.libs span{font:600 13px var(--mono);padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
+.libs span{font:600 13px var(--mono);padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text)}
 .libs span em{font-style:normal;color:var(--dim);font-weight:500}
 
 .outs{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 @media (max-width:700px){.outs{grid-template-columns:1fr}}
-.out{padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
-.out h3{margin:0 0 6px;font:700 22px var(--mono);color:var(--strong)}
+.out{padding:22px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.out h3{margin:0 0 6px;font:600 19px var(--mono);color:var(--strong)}
 .out p{margin:0;font-size:14px;color:var(--dim)}
 
 .end{padding:80px 0;text-align:center}
-.end h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em;margin:0 0 10px;color:var(--strong)}
+.end h2{font-size:clamp(24px,2.8vw,32px);letter-spacing:-.015em;margin:0 0 10px;color:var(--strong);font-weight:600}
 .end p{color:var(--dim);margin:0 0 24px}
 
 /* 릴리스 목록 */
 #releases{padding:72px 0 88px;border-top:1px solid var(--line)}
-.rels{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.rels{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .rel{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 20px;border-top:1px solid var(--line);background:var(--bg)}
 .rel:first-child{border-top:0;background:var(--panel)}
 .rel[hidden]{display:none}
 .ver{display:flex;flex-direction:column;gap:4px}
-.ver b{font:700 17px var(--mono);color:var(--strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.ver .tag{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:var(--jaw);color:#fff}
+.ver b{font:600 16px var(--mono);color:var(--strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ver .tag{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:3px;background:var(--jaw);color:#fff}
 .ver .tag.lite{background:var(--chip,#2a2b30);color:var(--dim);border:1px solid var(--line)}
 .ver small{font:12.5px var(--mono);color:var(--dim)}
 .ver a{font-size:13px;color:var(--dim)}
@@ -117,13 +117,13 @@ section.block{padding:80px 0;border-bottom:1px solid var(--line)}
 .og h4{margin:0 0 6px;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--dim);font-weight:600}
 .og h4 svg{width:15px;height:15px}
 .og div{display:flex;flex-wrap:wrap;gap:6px}
-.og a{font:12.5px var(--mono);text-decoration:none;padding:5px 9px;border-radius:8px;border:1px solid var(--line);color:var(--text);background:var(--bg);white-space:nowrap}
+.og a{font:12.5px var(--mono);text-decoration:none;padding:5px 9px;border-radius:6px;border:1px solid var(--line);color:var(--text);background:var(--bg);white-space:nowrap}
 .og a:hover{border-color:var(--jaw);color:var(--strong)}
 .rel:first-child .og a.main{background:var(--strong);color:var(--bg);border-color:var(--strong)}
 .og[data-os=win],.og[data-os=web]{grid-column:1}.og[data-os=mac]{grid-column:2}.og[data-os=linux]{grid-column:3}   /* 없는 운영체제는 빈 칸 */
 .og.none{color:var(--dim);font-size:13px;opacity:.6}
 .more-rel{display:flex;justify-content:center;margin-top:18px;gap:16px;font-size:14px}
-.more-rel button{all:unset;cursor:pointer;font-weight:600;padding:9px 16px;border-radius:10px;border:1px solid var(--line);color:var(--strong)}
+.more-rel button{all:unset;cursor:pointer;font-weight:600;padding:9px 16px;border-radius:6px;border:1px solid var(--line);color:var(--strong)}
 .more-rel button:hover{border-color:var(--dim)}
 .more-rel a{color:var(--dim);align-self:center}
 .rel-msg{padding:24px;text-align:center;color:var(--dim)}
@@ -139,17 +139,17 @@ footer a{color:var(--dim)}
   <div class="in">
     <a class="found" href="../" aria-label="Snacks Found. home">
       <svg viewBox="0 0 64 64" aria-hidden="true"><mask id="bite"><rect width="64" height="64" fill="#fff"/><circle cx="47" cy="17" r="9" fill="#000"/></mask><rect width="64" height="64" rx="14" fill="#111"/><circle cx="32" cy="32" r="19" fill="#fff" mask="url(#bite)"/></svg>
-      Snacks Found.
+      <span data-t="common.brand">Snacks Found.</span>
     </a>
     <nav class="products" aria-label="Products">
-      <span class="label">Products</span>
+      <span class="label" data-t="common.products">Products</span>
       <a href="./" aria-current="page">
         <svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
-        <span>JawBreaker</span>
+        <span data-t="common.jawbreaker">JawBreaker</span>
       </a>
       <a href="../#coming-soon">
         <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
-        <span>Coming soon</span>
+        <span data-t="common.comingSoon">Coming soon</span>
       </a>
     </nav>
   </div>
@@ -161,12 +161,12 @@ footer a{color:var(--dim)}
 <section class="hero">
   <div class="wrap">
     <svg class="logo mono" viewBox="0 0 256 256" role="img" aria-label="JawBreaker logo"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
-    <div class="kicker">About JawBreaker</div>
-    <h1>Hard on the outside.<br>Sweet all the way through.</h1>
-    <p class="lede">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
+    <div class="kicker" data-t="jawbreaker.hero.kicker">About JawBreaker</div>
+    <h1 data-t-html="jawbreaker.hero.title_html">Hard on the outside.<br>Sweet all the way through.</h1>
+    <p class="lede" data-t-html="jawbreaker.hero.lede_html">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
     <div class="ctas">
-      <a class="btn primary" href="#releases">Download</a>
-      <a class="btn" href="#taste">Inspect the Code</a>
+      <a class="btn primary" href="#releases" data-t="jawbreaker.hero.download">Download</a>
+      <a class="btn" href="#taste" data-t="jawbreaker.hero.inspect">Inspect the Code</a>
     </div>
   </div>
 </section>
@@ -175,15 +175,15 @@ footer a{color:var(--dim)}
 <section class="block" id="why">
   <div class="wrap">
     <div class="head">
-      <span class="k">Why</span>
-      <h2>One file. Every layer.</h2>
-      <p>Most projects start as a pile of tools glued together. JawBreaker starts with one file and grows layer by layer, like the candy it is named after.</p>
+      <span class="k" data-t="jawbreaker.why.kicker">Why</span>
+      <h2 data-t="jawbreaker.why.title">One file. Every layer.</h2>
+      <p data-t="jawbreaker.why.text">Most projects start as a pile of tools glued together. JawBreaker starts with one file and grows layer by layer, like the candy it is named after.</p>
     </div>
     <div class="grid">
-      <div class="item"><b>Readable by default</b><p>Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do.</p></div>
-      <div class="item"><b>Batteries included</b><p>2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in.</p></div>
-      <div class="item"><b>Write once, ship everywhere</b><p>The same code becomes a desktop app, a web page or an Android app.</p></div>
-      <div class="item"><b>Plays well with others</b><p>Call into C, Python and JavaScript, or write your own libraries in C.</p></div>
+      <div class="item"><b data-t="jawbreaker.why.items.0.title">Readable by default</b><p data-t-html="jawbreaker.why.items.0.text_html">Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do.</p></div>
+      <div class="item"><b data-t="jawbreaker.why.items.1.title">Batteries included</b><p data-t-html="jawbreaker.why.items.1.text_html">2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in.</p></div>
+      <div class="item"><b data-t="jawbreaker.why.items.2.title">Write once, ship everywhere</b><p data-t-html="jawbreaker.why.items.2.text_html">The same code becomes a desktop app, a web page or an Android app.</p></div>
+      <div class="item"><b data-t="jawbreaker.why.items.3.title">Plays well with others</b><p data-t-html="jawbreaker.why.items.3.text_html">Call into C, Python and JavaScript, or write your own libraries in C.</p></div>
     </div>
   </div>
 </section>
@@ -192,9 +192,9 @@ footer a{color:var(--dim)}
 <section class="block" id="taste">
   <div class="wrap">
     <div class="head">
-      <span class="k">The language</span>
-      <h2>A whole game in a screenful.</h2>
-      <p>Move the paddle with ← → and catch the falling ball.</p>
+      <span class="k" data-t="jawbreaker.language.kicker">The language</span>
+      <h2 data-t="jawbreaker.language.title">A whole game in a screenful.</h2>
+      <p data-t="jawbreaker.language.text">Move the paddle with ← → and catch the falling ball.</p>
     </div>
     <div class="two">
       <div class="editor">
@@ -223,9 +223,9 @@ run{
 }</code></pre>
       </div>
       <ul class="points">
-        <li><b>Libraries by name</b><code>Use … call …;</code> brings a library in under a short alias.</li>
-        <li><b>Objects you can touch</b>Every object has an id; read and write it as <code>obj.ball.Ypos</code>.</li>
-        <li><b>Loops that wait</b><code>dis.waitF(1)</code> waits one frame — no callbacks to wire up.</li>
+        <li><b data-t="jawbreaker.language.points.0.title">Libraries by name</b><span data-t-html="jawbreaker.language.points.0.text_html"><code>Use … call …;</code> brings a library in under a short alias.</span></li>
+        <li><b data-t="jawbreaker.language.points.1.title">Objects you can touch</b><span data-t-html="jawbreaker.language.points.1.text_html">Every object has an id; read and write it as <code>obj.ball.Ypos</code>.</span></li>
+        <li><b data-t="jawbreaker.language.points.2.title">Loops that wait</b><span data-t-html="jawbreaker.language.points.2.text_html"><code>dis.waitF(1)</code> waits one frame — no callbacks to wire up.</span></li>
       </ul>
     </div>
   </div>
@@ -235,15 +235,15 @@ run{
 <section class="block" id="editor">
   <div class="wrap">
     <div class="head">
-      <span class="k">The editor</span>
-      <h2>JawBreaker Dev.</h2>
-      <p>A fast, native editor built for the language — and a command-line tool, <code>jdh</code>, for everything else.</p>
+      <span class="k" data-t="jawbreaker.editor.kicker">The editor</span>
+      <h2 data-t="jawbreaker.editor.title">JawBreaker Dev.</h2>
+      <p data-t-html="jawbreaker.editor.text_html">A fast, native editor built for the language — and a command-line tool, <code>jdh</code>, for everything else.</p>
     </div>
     <div class="grid">
-      <div class="item"><b>Autocomplete &amp; manual</b><p>Every built-in command is documented right where you type.</p></div>
-      <div class="item"><b>Live preview</b><p>See the game run beside your code with the Emulator.</p></div>
-      <div class="item"><b>Plugins &amp; themes</b><p>Extend the editor and make it yours.</p></div>
-      <div class="item"><b>Light on memory</b><p>A few megabytes of RAM, even with plugins on.</p></div>
+      <div class="item"><b data-t="jawbreaker.editor.items.0.title">Autocomplete &amp; manual</b><p data-t-html="jawbreaker.editor.items.0.text_html">Every built-in command is documented right where you type.</p></div>
+      <div class="item"><b data-t="jawbreaker.editor.items.1.title">Live preview</b><p data-t-html="jawbreaker.editor.items.1.text_html">See the game run beside your code with the Emulator.</p></div>
+      <div class="item"><b data-t="jawbreaker.editor.items.2.title">Plugins &amp; themes</b><p data-t-html="jawbreaker.editor.items.2.text_html">Extend the editor and make it yours.</p></div>
+      <div class="item"><b data-t="jawbreaker.editor.items.3.title">Light on memory</b><p data-t-html="jawbreaker.editor.items.3.text_html">A few megabytes of RAM, even with plugins on.</p></div>
     </div>
   </div>
 </section>
@@ -252,18 +252,18 @@ run{
 <section class="block" id="libraries">
   <div class="wrap">
     <div class="head">
-      <span class="k">Built in</span>
-      <h2>Layers of flavor.</h2>
-      <p>Built-in libraries, each a single <code>Use</code> away.</p>
+      <span class="k" data-t="jawbreaker.libraries.kicker">Built in</span>
+      <h2 data-t="jawbreaker.libraries.title">Layers of flavor.</h2>
+      <p data-t-html="jawbreaker.libraries.text_html">Built-in libraries, each a single <code>Use</code> away.</p>
     </div>
     <div class="libs">
-      <span>jawbreaker <em>core</em></span><span>DisPlayer <em>2D</em></span><span>obJector <em>3D</em></span>
-      <span>colliders <em>2D physics</em></span><span>jook <em>3D physics</em></span><span>wakppuBall <em>soft bodies</em></span>
-      <span>Fluwery <em>liquids</em></span><span>SteamFunk <em>gas</em></span><span>Terra <em>terrain</em></span>
-      <span>optix <em>light</em></span><span>GLManager <em>GPU</em></span><span>KefRame <em>animation</em></span>
-      <span>YunMint <em>3D camera</em></span><span>SeongBin <em>2D camera</em></span><span>Canvas <em>input</em></span>
-      <span>Magellan <em>images</em></span><span>soundMaster <em>sound</em></span><span>Zerver <em>networking</em></span>
-      <span>Store <em>storage</em></span><span>Locmitt <em>peer-to-peer</em></span><span>PageJaw <em>web pages</em></span>
+      <span>jawbreaker <em data-t="jawbreaker.libraries.libs.jawbreaker">core</em></span><span>DisPlayer <em data-t="jawbreaker.libraries.libs.DisPlayer">2D</em></span><span>obJector <em data-t="jawbreaker.libraries.libs.obJector">3D</em></span>
+      <span>colliders <em data-t="jawbreaker.libraries.libs.colliders">2D physics</em></span><span>jook <em data-t="jawbreaker.libraries.libs.jook">3D physics</em></span><span>wakppuBall <em data-t="jawbreaker.libraries.libs.wakppuBall">soft bodies</em></span>
+      <span>Fluwery <em data-t="jawbreaker.libraries.libs.Fluwery">liquids</em></span><span>SteamFunk <em data-t="jawbreaker.libraries.libs.SteamFunk">gas</em></span><span>Terra <em data-t="jawbreaker.libraries.libs.Terra">terrain</em></span>
+      <span>optix <em data-t="jawbreaker.libraries.libs.optix">light</em></span><span>GLManager <em data-t="jawbreaker.libraries.libs.GLManager">GPU</em></span><span>KefRame <em data-t="jawbreaker.libraries.libs.KefRame">animation</em></span>
+      <span>YunMint <em data-t="jawbreaker.libraries.libs.YunMint">3D camera</em></span><span>SeongBin <em data-t="jawbreaker.libraries.libs.SeongBin">2D camera</em></span><span>Canvas <em data-t="jawbreaker.libraries.libs.Canvas">input</em></span>
+      <span>Magellan <em data-t="jawbreaker.libraries.libs.Magellan">images</em></span><span>soundMaster <em data-t="jawbreaker.libraries.libs.soundMaster">sound</em></span><span>Zerver <em data-t="jawbreaker.libraries.libs.Zerver">networking</em></span>
+      <span>Store <em data-t="jawbreaker.libraries.libs.Store">storage</em></span><span>Locmitt <em data-t="jawbreaker.libraries.libs.Locmitt">peer-to-peer</em></span><span>PageJaw <em data-t="jawbreaker.libraries.libs.PageJaw">web pages</em></span>
     </div>
   </div>
 </section>
@@ -272,13 +272,13 @@ run{
 <section class="block" id="ship">
   <div class="wrap">
     <div class="head">
-      <span class="k">Ship it</span>
-      <h2>Same code, three ways out.</h2>
+      <span class="k" data-t="jawbreaker.ship.kicker">Ship it</span>
+      <h2 data-t="jawbreaker.ship.title">Same code, three ways out.</h2>
     </div>
     <div class="outs">
-      <div class="out"><h3>EXE</h3><p>A standalone desktop app for Windows, macOS and Linux.</p></div>
-      <div class="out"><h3>HTML</h3><p>A web page that runs in any modern browser.</p></div>
-      <div class="out"><h3>APK</h3><p>An Android app, touch controls included.</p></div>
+      <div class="out"><h3 data-t="jawbreaker.ship.items.0.title">EXE</h3><p data-t="jawbreaker.ship.items.0.text">A standalone desktop app for Windows, macOS and Linux.</p></div>
+      <div class="out"><h3 data-t="jawbreaker.ship.items.1.title">HTML</h3><p data-t="jawbreaker.ship.items.1.text">A web page that runs in any modern browser.</p></div>
+      <div class="out"><h3 data-t="jawbreaker.ship.items.2.title">APK</h3><p data-t="jawbreaker.ship.items.2.text">An Android app, touch controls included.</p></div>
     </div>
   </div>
 </section>
@@ -286,11 +286,11 @@ run{
 <!-- ✎ 끝 -->
 <section class="end">
   <div class="wrap">
-    <h2>Ready for a bite?</h2>
-    <p>JawBreaker is free and open source under the Apache License 2.0.</p>
+    <h2 data-t="jawbreaker.end.title">Ready for a bite?</h2>
+    <p data-t="jawbreaker.end.text">JawBreaker is free and open source under the Apache License 2.0.</p>
     <div class="ctas">
-      <a class="btn primary" href="#releases">Download JawBreaker Dev.</a>
-      <a class="btn" href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+      <a class="btn primary" href="#releases" data-t="jawbreaker.end.download">Download JawBreaker Dev.</a>
+      <a class="btn" href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
     </div>
   </div>
 </section>
@@ -299,14 +299,14 @@ run{
 <section id="releases">
   <div class="wrap">
     <div class="head">
-      <span class="k">Releases</span>
-      <h2>Every batch, fresh out of the oven.</h2>
-      <p>Pick a version and your platform. The newest is at the top.</p>
+      <span class="k" data-t="jawbreaker.releases.kicker">Releases</span>
+      <h2 data-t="jawbreaker.releases.title">Every batch, fresh out of the oven.</h2>
+      <p data-t="jawbreaker.releases.text">Pick a version and your platform. The newest is at the top.</p>
     </div>
-    <div class="rels" id="rels"><div class="rel-msg">Loading releases…</div></div>
+    <div class="rels" id="rels"><div class="rel-msg" data-t="jawbreaker.releases.loading">Loading releases…</div></div>
     <div class="more-rel">
       <button type="button" id="moreRel" hidden>Show older releases</button>
-      <a href="https://github.com/yeongdukdaegae/JBH/releases">All releases on GitHub ↗</a>
+      <a href="https://github.com/yeongdukdaegae/JBH/releases" data-t="jawbreaker.releases.allOnGithub">All releases on GitHub ↗</a>
     </div>
     <noscript><p class="rel-msg">See all releases on <a href="https://github.com/yeongdukdaegae/JBH/releases">GitHub</a>.</p></noscript>
   </div>
@@ -316,11 +316,12 @@ run{
 
 <footer>
   <div class="in">
-    <span>© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
-    <a href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
   </div>
 </footer>
 
+<script src="../i18n.js"></script>
 <script>
 /* 코드 색칠 (첫 페이지 초안과 같은 규칙) */
 (() => {
@@ -361,8 +362,9 @@ run{
     [/^JawBreaker-Lite-.*\.html$/,'web',   '.html', 1]
   ];
   const OS = [['win','Windows'],['mac','macOS'],['linux','Linux'],['web','Browser']];
+  const T = (k, v, f) => window.i18n ? i18n.T('jawbreaker.releases.' + k, v, f) : (f || k).replace(/\{(\w+)\}/g, (m, n) => v && n in v ? v[n] : m);
   const box = document.getElementById('rels'), more = document.getElementById('moreRel');
-  const date = d => new Date(d).toLocaleDateString('en', {year:'numeric', month:'short', day:'numeric'});
+  const date = d => new Date(d).toLocaleDateString(window.i18n ? i18n.lang : 'en', {year:'numeric', month:'short', day:'numeric'});
 
   function row(r, i, latest){
     const lite = r.tag_name.startsWith('lite-');
@@ -371,24 +373,25 @@ run{
       const a = r.assets.find(x => re.test(x.name));
       if (a) (files[os] ||= []).push(`<a ${main ? 'class="main"' : ''} href="${a.browser_download_url}">${label}</a>`);
     }
-    const groups = OS.filter(([k]) => files[k]).map(([k, n]) => `<div class="og" data-os="${k}"><h4>${IC[k]}${n}</h4><div>${files[k].join('')}</div></div>`).join('');
-    const name = lite ? 'Lite ' + r.tag_name.slice(6) : r.tag_name;
+    const groups = OS.filter(([k]) => files[k]).map(([k, n]) => `<div class="og" data-os="${k}"><h4>${IC[k]}${T('os.' + k, null, n)}</h4><div>${files[k].join('')}</div></div>`).join('');
+    const name = lite ? T('lite', {v: r.tag_name.slice(6)}, 'Lite {v}') : r.tag_name;
     return `<div class="rel"${i >= SHOW ? ' hidden' : ''}>
-      <div class="ver"><b>${name}${r.tag_name === latest ? '<span class="tag">Latest</span>' : ''}${lite ? '<span class="tag lite">Browser</span>' : ''}</b>
-        <small>${date(r.published_at)}</small><a href="${r.html_url}">Release notes ↗</a></div>
-      <div class="oss">${groups || '<div class="og none">No downloads in this release</div>'}</div></div>`;
+      <div class="ver"><b>${name}${r.tag_name === latest ? `<span class="tag">${T('latest', null, 'Latest')}</span>` : ''}${lite ? `<span class="tag lite">${T('browser', null, 'Browser')}</span>` : ''}</b>
+        <small>${date(r.published_at)}</small><a href="${r.html_url}">${T('notes', null, 'Release notes ↗')}</a></div>
+      <div class="oss">${groups || `<div class="og none">${T('none', null, 'No downloads in this release')}</div>`}</div></div>`;
   }
 
   Promise.all([
+    window.i18n ? i18n.ready : null,   // 문구를 먼저 읽고 그림
     fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=100').then(r => r.ok ? r.json() : Promise.reject(r.status)),
     fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases/latest').then(r => r.ok ? r.json() : null).catch(() => null)
-  ]).then(([list, latest]) => {
+  ]).then(([, list, latest]) => {
     list = list.filter(r => !r.draft && !r.prerelease);
     if (!list.length) throw 0;
     box.innerHTML = list.map((r, i) => row(r, i, latest && latest.tag_name)).join('');
-    if (list.length > SHOW){ more.hidden = false; more.textContent = `Show ${list.length - SHOW} older releases`; }
+    if (list.length > SHOW){ more.hidden = false; more.textContent = T('showOlder', {n: list.length - SHOW}, 'Show {n} older releases'); }
   }).catch(() => {
-    box.innerHTML = '<div class="rel-msg">Couldn\'t load the release list right now. <a href="https://github.com/yeongdukdaegae/JBH/releases">See all releases on GitHub ↗</a></div>';
+    box.innerHTML = '<div class="rel-msg">' + T('error_html', null, 'Couldn\'t load the release list right now. <a href="https://github.com/yeongdukdaegae/JBH/releases">See all releases on GitHub ↗</a>') + '</div>';
   });
   more.addEventListener('click', () => { box.querySelectorAll('.rel[hidden]').forEach(e => e.hidden = false); more.hidden = true; });
 })();
