@@ -76,6 +76,8 @@ h1{margin:4px 0 12px;font-size:clamp(28px,3.8vw,42px);line-height:1.15;color:var
 .btn:hover{background:var(--panel2)}
 .btn.primary{background:var(--jaw);color:#fff;border-color:var(--jaw)}
 .btn.primary:hover{background:#1f50d4}
+.btn.big{font-size:17px;padding:14px 44px}   /* 맨 위 Download 크게 */
+.ctas.sub{margin-top:10px}
 .btn.doc{border-color:var(--jaw);color:var(--strong)}   /* 설명서 · AI 가이드 (site/docs/) 강조 */
 .btn.doc:hover{background:var(--jaw);color:#fff}
 .btn.doc svg{width:16px;height:16px;color:var(--jaw-text)}.btn.doc:hover svg{color:#fff}
@@ -185,7 +187,9 @@ footer a{color:var(--dim)}
     <h1 data-t-html="jawbreaker.hero.title_html">Hard on the outside.<br>Sweet all the way through.</h1>
     <p class="lede" data-t-html="jawbreaker.hero.lede_html">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
     <div class="ctas">
-      <a class="btn primary" href="#releases" data-t="jawbreaker.hero.download">Download</a>
+      <a class="btn primary big" href="#releases" data-t="jawbreaker.hero.download">Download</a>
+    </div>
+    <div class="ctas sub">
       <a class="btn" href="#taste" data-t="jawbreaker.hero.inspect">Inspect the Code</a>
       <a class="btn doc" href="../docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
       <a class="btn doc" href="../docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
