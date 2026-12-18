@@ -14,6 +14,7 @@
     "title": "Snacks Found.",
     "description": "Snacks Found. — the foundation behind JawBreaker and the tools that come next.",
     "jaw": {
+      "learn": "Learn about JawBreaker",
       "kicker": "Product 01",
       "name": "JawBreaker",
       "lede_html": "A programming language and editor. Write <b>2D, 3D, physics and servers</b> in one <code>.jb</code> file, then ship the same code as <b>EXE · HTML · APK</b>.",

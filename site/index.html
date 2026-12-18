@@ -60,6 +60,8 @@ main{flex:1;position:relative;display:flex}
 @media (prefers-reduced-motion:reduce){.logo-link{transition:none}}
 
 .kicker{margin-top:20px;font-size:13px;color:var(--dim)}
+.learn{display:block;margin-bottom:20px;font-size:13px;color:var(--dim);text-decoration:none}   /* 가운데 로고 위 안내 (kicker 와 같은 모양) */
+.learn:hover{color:var(--text);text-decoration:underline}
 .kicker #ver{font-family:var(--mono)}
 h1{margin:4px 0 10px;font-size:clamp(32px,4.4vw,48px);line-height:1.1;color:var(--strong);font-weight:700}
 .lede{margin:0 auto 24px;max-width:34em;color:var(--dim);font-size:16px}
@@ -142,6 +144,7 @@ footer a{color:var(--dim)}
     <section class="slide" style="--c:var(--jaw)" aria-roledescription="slide" aria-label="1 of 2: JawBreaker">
       <div class="card">
         <!-- JawBreaker 로고: win/jdh.svg (사용자 그림) (검은 판 · 세 겹을 가장 밝은 파랑 #255ff5 고리 하나로 · 흰 점 · 모서리만 둥글게) -->
+        <a class="learn" href="jawbreaker/" data-t="home.jaw.learn">Learn about JawBreaker</a>
         <div class="mark"><a class="logo-link" href="jawbreaker/" aria-label="About JawBreaker"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a></div>
         <div class="kicker"><span data-t="home.jaw.kicker">Product 01</span> · <span id="ver">v0.10.3</span></div>
         <h1 data-t="home.jaw.name">JawBreaker</h1>
@@ -210,8 +213,10 @@ footer a{color:var(--dim)}
     document.querySelectorAll('[data-asset]').forEach(a => a.href = REL + tag + '/' + a.dataset.asset.replace('{v}', v.replace(/^(\d+\.\d+\.\d+)([a-z])$/, a.dataset.asset.endsWith('.deb') ? '$1+$2' : '$1$2')));
   }
   links('v0.10.3');
-  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases/latest').then(r => r.ok ? r.json() : null).then(j => {
-    if (!j || !/^v\d/.test(j.tag_name)) return;
+  /* 파일이 붙은 가장 새 JDH 판 (새 판을 막 올려 아직 빌드 중이면 그 앞 판) */
+  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=20').then(r => r.ok ? r.json() : null).then(list => {
+    const j = (list || []).find(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name) && x.assets.length);
+    if (!j) return;
     links(j.tag_name);
     const have = new Set(j.assets.map(x => x.name));   // 그 릴리스에 없는 파일은 숨김 (예: 맥판 없는 판)
     document.querySelectorAll('[data-asset]').forEach(a => a.hidden = !have.has(a.href.split('/').pop()));
