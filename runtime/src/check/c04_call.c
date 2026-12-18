@@ -47,6 +47,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
 #define SETSPEC(t, mod) do { np = (t)->n; memcpy(params, (t)->p, sizeof(int) * np); c->target = (mod); } while (0)
     { Info *fv = c->lib ? NULL : look(c->name, sc, ns);
       if (fv && isFn(fv->ty)) { fnvArgs(c, &JB_SIGS[fv->ty - TY_FN], sc, ns); c->target = M_FNV; c->info = fv; return; }   /* f(3); */
+      if (fv && fv->ty == TY_DYN) { dynArgs(c, fv, sc, ns); c->target = M_DYN; c->info = fv; return; }   /* dynFunc f(1, 2); — 매개변수 변수만 바꾸고 값은 버림 */
       fnFieldCall(c, sc, ns); }
     if (!c->lib) {
         Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : taskFunc(M, c->name, &def);

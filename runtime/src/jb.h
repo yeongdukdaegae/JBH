@@ -66,7 +66,7 @@ unsigned char *data_bytes(Value v, size_t *n, int *own);
 
 /* ---------- 형식 ---------- */
 enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMPOUND, TY_ANY,
-       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13 };   /* 뒤의 셋은 명령 매개변수 전용 */
+       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN };   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 /* 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
@@ -116,9 +116,10 @@ typedef struct Info {
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
     int cap;   /* 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
     int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
+    struct Node *dynDecl; int dynNs;   /* dynFunc 변수: 선언 (매개변수) · 선언한 범위 깊이 (몸통은 이 깊이까지 보이는 변수만) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV, M_DYN };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
 int jb_core_count(void); void jb_pin_thread(const int *core, int n); void jb_thread_prio(int lv);   /* affin.c run setCore · setMultiCore */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime, nowUtc"
@@ -186,6 +187,7 @@ struct Node {
     int elseIf;
     int pub;
     int tyLit, tyOk;  /* 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
+    int dyn; unsigned char *dynOld;   /* var dynFunc call f(형식 a, …) — 매개변수마다 1 = 이미 있던 변수를 씀 (검사기가 정함) */
     int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
     int priv;   /* var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;

@@ -154,6 +154,33 @@ static void fnvArgs(Node *c, FnSig *S, InfoMap **sc, int ns) {
         if (!fit(a, t, pt)) E(a, "'%s' 의 %d번째 값은 %s 형식이어야 합니다 (받은 형식: %s)", c->name, i + 1, ty_name(pt), tyTxt(t, a));
     }
 }
+/* dynFunc f(값, …) — 값 없이 f() (지금 매개변수 그대로) 또는 매개변수 수만큼 */
+static void dynArgs(Node *c, Info *fv, InfoMap **sc, int ns) {
+    Node *d = fv->dynDecl;
+    if (LAM || !d) E(c, "dynFunc '%s' 은(는) 익명 함수 안에서 부를 수 없습니다 (선언한 자리의 변수를 써서)", c->name);
+    if (c->args.n && c->args.n != d->nparams) E(c, "dynFunc '%s' 은(는) 값 %d개 (매개변수 수) 또는 0개 (지금 값 그대로) 로 부릅니다 (받은 값: %d개)", c->name, d->nparams, c->args.n);
+    for (int i = 0; i < c->args.n; i++) {
+        Node *a = c->args.v[i]; int t = ex(a, sc, ns), pt = d->params[i].info ? d->params[i].info->ty : d->params[i].ty;
+        if (!isNumA(a, t, 0) || (pt != TY_FLOAT && !fit(a, t, pt) && !fit(a, t, TY_FLOAT))) E(a, "dynFunc '%s' 의 %d번째 값은 숫자 (%s) 입니다 (받은 형식: %s)", c->name, i + 1, ty_name(pt), tyTxt(t, a));
+    }
+}
+/* 몸통 (f = 식; · 선언의 = 식): 숫자 식 · 선언한 곳에서 보이는 변수만 (다른 자리에서 불러도 선언한 환경에서 계산) · 자기 자신은 못 부름 */
+static void dynWalk(Node *e, Info *fi, InfoMap **sc) {
+    if (!e) return;
+    if ((e->k == N_ID || (e->k == N_CALL && e->target == M_DYN)) && e->info && e->info->kind != VK_PUBLIC) {
+        if (e->k == N_CALL && e->info == fi) E(e, "dynFunc '%s' 의 몸통에서 자기 자신을 부를 수 없습니다", fi->name);
+        if (look(e->name, sc, fi->dynNs) != e->info) E(e, "dynFunc '%s' 의 몸통에는 '%s' 을(를) 선언한 곳에서 보이는 변수만 씁니다 — '%s' 은(는) 더 안쪽에서 만든 변수입니다", fi->name, fi->name, e->name);
+        e->info->capd = 1;   /* 컴파일러: C 변수로 올리지 않음 (몸통은 실행기가 칸에서 읽음) */
+    }
+    dynWalk(e->a, fi, sc); dynWalk(e->b, fi, sc); dynWalk(e->c, fi, sc);
+    for (int i = 0; i < e->args.n; i++) dynWalk(e->args.v[i], fi, sc);
+}
+static void dynBody(Info *fi, Node *b, InfoMap **sc, int ns) {
+    if (LAM) E(b, "dynFunc '%s' 의 식은 익명 함수 안에서 넣을 수 없습니다", fi->name);
+    int t = ex(b, sc, ns);
+    if (!isNumA(b, t, 0)) E(b, "dynFunc '%s' 의 식은 숫자 식입니다 (받은 형식: %s) — 예: %s = %s * 2;", fi->name, tyTxt(t, b), fi->name, fi->dynDecl->nparams ? fi->dynDecl->params[0].name : "1");
+    dynWalk(b, fi, sc);
+}
 static void fnFieldCall(Node *c, InfoMap **sc, int ns) {   /* b.onClick(…) — 타입 값의 함수 필드는 먼저 변수에 받음 */
     if (!c->lib || mod_use(M, c->lib)) return;
     Info *v = look(c->lib, sc, ns); if (!v || !isRec(v->ty)) return;

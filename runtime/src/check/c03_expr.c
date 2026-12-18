@@ -29,6 +29,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (mod_use(M, e->name)) E(e, "'%s' 은(는) 라이브러리 별칭입니다 — '%s.명령어' 형태로 쓰세요", e->name, e->name);
             E(e, "변수 '%s' 이(가) 선언되지 않았습니다 (var 형식 call %s; 으로 먼저 만드세요)", e->name, e->name);
         }
+        if (i->ty == TY_DYN) E(e, "dynFunc '%s' 은(는) 값이 아니라 %s(…) 로 부릅니다 (값 없이 %s() = 지금 매개변수 그대로)", e->name, e->name, e->name);
         e->info = i; if (i->hasDims) { e->dims[0] = i->dims[0]; e->dims[1] = i->dims[1]; e->hasDims = 1; }
         return e->ty = i->ty;
     }
@@ -203,6 +204,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CALL: {
         { Info *fv = e->lib ? NULL : look(e->name, sc, ns);
+          if (fv && fv->ty == TY_DYN) { dynArgs(e, fv, sc, ns); e->target = M_DYN; e->info = fv; return e->ty = TY_FLOAT; }   /* dynFunc f(1, 2) */
           if (fv && isFn(fv->ty)) {   /* 함수 형식 변수로 부르기 — f(3) */
               FnSig *S = &JB_SIGS[fv->ty - TY_FN];
               if (!S->ret) E(e, "'%s' 은(는) 값을 돌려주지 않는 함수 (%s) 라 식 안에서 쓸 수 없습니다 — 문장으로 %s(…); 처럼 부릅니다", e->name, S->txt, e->name);

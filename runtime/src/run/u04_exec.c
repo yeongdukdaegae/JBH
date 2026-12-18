@@ -212,6 +212,13 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (s->dyn) {   /* var dynFunc call f(…): 새 매개변수 변수 (이미 있던 것은 그대로) · f 칸 = 동적 함수 표의 번호 */
+            for (int i = 0; i < s->nparams; i++) if (!s->dynOld[i]) env_def(env, s->params[i].name, s->params[i].ty, NULL, v_num(0));
+            if (NDYN == CAPDYN) { CAPDYN = CAPDYN ? CAPDYN * 2 : 16; DYN = jb_realloc(DYN, sizeof(DynFn) * CAPDYN); }
+            DYN[NDYN] = (DynFn){s, s->expr, env};
+            env_def(env, s->name, TY_DYN, NULL, v_num(NDYN++));
+            return S_OK;
+        }
         if (s->house) {   /* var house: 같은 이름 · 같은 형식이면 같은 자리를 다시 씀 (값 그대로 · 초기값은 처음 한 번) */
             if (!HOUSE) RT(s, "house 변수 '%s' 을(를) 만들기 전에 jaw.setVarHouse(공유 버퍼); 가 필요합니다", s->name);
             int r = s->ty == TY_MATRIX ? s->dims[0] : 1, c = s->ty == TY_MATRIX ? s->dims[1] : 1, hi = -1;
@@ -284,6 +291,7 @@ int exec(Node *s, Env *env) {
     }
     case N_ASSIGN: {
         Slot *sl = slot_of(s->info, s->name, env, s);
+        if (s->ty == TY_DYN) { dynOf(sl, s)->body = s->expr; return S_OK; }   /* f = 식; — 식을 기억 (계산하지 않음) */
         {   /* s = s + "글자" (· 숫자 · 다른 변수): 그 자리에 이어 붙임 (매번 통째로 복사하지 않음) — 오른쪽이 부작용 없는 것일 때만 */
             Node *x = s->expr;
             if (x->k == N_BIN && x->op == '+' && x->ty == TY_STRING && !x->chk && x->a->k == N_ID && x->a->name == s->name && x->a->info == s->info && !x->a->chk
@@ -380,6 +388,7 @@ int exec(Node *s, Env *env) {
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_FNV) r = fnvRun(s, env, NULL);
+        else if (s->target == M_DYN) { Value v = dynCall(s, env); v_free(&v); r = S_OK; }
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
         else if (s->target == M_GLM) r = S_OK;   /* glm.setGL(); 은 검사 때 정함 (P.gl) */
         else r = gfx_call(s, env);
@@ -417,6 +426,30 @@ static int methCall(Node *c, Env *env, Value *out) {
     for (int i = 0; i < np; i++) v_free(&av[i]);
     free(av); free(ids);
     return r;
+}
+/* dynFunc — f(값, …): 값을 모두 먼저 계산 → 매개변수 변수 (선언한 자리의 칸 · 이미 있던 변수면 그 변수) 에 넣음 → 몸통을 선언한 자리의 환경에서 계산
+ *   f() = 지금 매개변수 값 그대로 · 몸통은 선언한 곳에서 보이는 변수만 (검사기) 이라 그 환경에서 늘 찾음 */
+static DynFn *dynOf(Slot *sl, Node *at) {
+    int k = sl->v.k == V_NUM ? (int)sl->v.u.n : -1;
+    if (sl->ty != TY_DYN || k < 0 || k >= NDYN) RT(at, "'%s' 은(는) dynFunc 가 아닙니다", sl->name);
+    return &DYN[k];
+}
+static __thread int dynDepth;
+static Value dynCall(Node *c, Env *env) {
+    DynFn *d = dynOf(slot_of(c->info, c->name, env, c), c);
+    Node *decl = d->decl; Env *de = d->env;
+    if (!d->body) RT(c, "dynFunc '%s' 에 아직 식이 없습니다 — %s = 식; 으로 넣습니다 (예: %s = %s * 2;)", c->name, c->name, c->name, decl->nparams ? decl->params[0].name : "1");
+    int np = c->args.n; Value av[32];
+    for (int i = 0; i < np; i++) av[i] = chkd(ev(c->args.v[i], env), c->args.v[i]);
+    for (int i = 0; i < np; i++) {
+        Param *p = &decl->params[i]; Slot *ps = slot_of_slow(p->info, p->name, de, NULL);
+        Value v = co(av[i], ps->ty); v_free(&av[i]); v_free(&ps->v); ps->v = v;
+    }
+    if (++dynDepth > 200) { dynDepth = 0; RT(c, "dynFunc '%s' 가 너무 깊게 서로 부릅니다 (200 단계) — 몸통이 자기 자신을 다시 부르는지 봅니다", c->name); }
+    Node *b = d->body;
+    Value r = chkd(ev(b, de), b); dynDepth--;
+    double x = r.k == V_NUM ? r.u.n : 0; v_free(&r);
+    return v_num(x);
 }
 /* 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
 static int fnvRun(Node *c, Env *env, Value *out) {

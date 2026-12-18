@@ -498,6 +498,27 @@ static Node *varDeclX(int atTop, int sh) {
     if (!pub && !priv && LW("house") && (TK(1)->t == T_TYPE)) { if (atTop) E("house 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; house = 1; }   /* var house 형식 call 이름 */
     Node *n = N(N_VAR, t->line); n->pub = pub; n->priv = priv; n->house = house;
     if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* var func(int) int call f = dbl; */
+    else if (T()->t == T_ID && !strcmp(T()->v, "dynFunc") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) {   /* var dynFunc call f(float a, int b) (= 식); — 동적 함수 */
+        if (pub || priv || house) E("dynFunc 에는 public · private · house 를 붙일 수 없습니다");
+        if (sh) E("dynFunc 는 var dynFunc call 이름(형식 매개변수, …); 로 선언합니다");
+        S->p += 2; Tok *nm = ident("dynFunc 이름"); n->name = nm->v; n->ty = TY_DYN; n->dyn = 1;
+        if (!isOp("(")) E("dynFunc 는 이름 뒤에 매개변수를 씁니다 (예: var dynFunc call %s(float a, float b);)", nm->v);
+        S->p++;
+        if (!isOp(")")) for (;;) {
+            Tok *pt = T();
+            if (pt->t != T_TYPE || !(!strcmp(pt->v, "int") || !strcmp(pt->v, "float") || !strcmp(pt->v, "bit")))
+                E("dynFunc 의 매개변수는 int · float · double · bit 입니다 (현재: %s)", desc(pt));
+            S->p++; Tok *pn = ident("매개변수 이름");
+            n->params = jb_realloc(n->params, sizeof(Param) * (n->nparams + 1));
+            Param *P0 = &n->params[n->nparams++]; memset(P0, 0, sizeof *P0); P0->ty = tyOf(pt->v); P0->name = pn->v;
+            if (n->nparams > 32) E("dynFunc 의 매개변수는 32개까지입니다");
+            if (isOp(",")) { S->p++; continue; }
+            break;
+        }
+        opx(")");
+        if (isOp("=")) { S->p++; n->expr = expr(); }
+        semi(); return n;
+    }
     else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
     else n->ty = tyOf(S->toks[S->p++].v);

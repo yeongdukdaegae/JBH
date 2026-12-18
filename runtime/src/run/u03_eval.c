@@ -79,6 +79,8 @@ static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경
     if (v->k == V_LIST && v->u.l->rec) for (int q = 0; q < v->u.l->n; q++) fnBind(&v->u.l->items[q], env);
 }
 static int fnvRun(Node *c, Env *env, Value *out);
+static Value dynCall(Node *c, Env *env);   /* u04 — dynFunc f(…) */
+static DynFn *dynOf(Slot *sl, Node *at);
 static int methCall(Node *c, Env *env, Value *out);
 /* 복사하지 않고 읽기 — 변수 · 라이브러리 변수 · obj.id.변수 · 리스트 항목 */
 Value *ev_ref(Node *e, Env *env) {
@@ -269,6 +271,7 @@ Value ev(Node *e, Env *env) {
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1024)) RT(e, "randomToken 의 글자 수는 1 ~ 1024 입니다 (받은 값: %d)", (int)n);
             return v_strown(jb_rand_token((int)n));
         }
+        if (e->target == M_DYN) return dynCall(e, env);
         if (e->isStrf) {
             Value a[3]; for (int i = 0; i < e->args.n; i++) a[i] = chkd(ev(e->args.v[i], env), e->args.v[i]);
             Value r = strf_call(e->name, a);

@@ -251,10 +251,10 @@ char *kind_txt(Value v) {
     return jb_strdup(v.u.l->comp ? "compound" : "리스트");
 }
 const char *ty_name(int ty) {
-    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]"};
+    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]","dynFunc"};
     if (isFn(ty)) return ty - TY_FN < JB_NSIG ? JB_SIGS[ty - TY_FN].txt : "?";
     if (isRec(ty)) return ty - TY_REC < JB_NREC ? JB_RECS[ty - TY_REC].name : "?";
-    return ty >= 0 && ty <= TY_MAT13 ? N[ty] : "?";
+    return ty >= 0 && ty <= TY_DYN ? N[ty] : "?";
 }
 
 /* ---------- JSON ---------- */

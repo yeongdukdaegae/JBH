@@ -136,6 +136,9 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
     *s = (size_t)a; *e = (size_t)b;
 }
 static Data *HOUSE;   /* 변수 집 (아래 house_*) */
+/* dynFunc 표 (var dynFunc call f(…) 가 실행될 때마다 하나 · f 칸의 값 = 번호) — decl = 선언 · body = 지금 식 (f = 식;) · env = 선언한 자리의 환경 */
+typedef struct { Node *decl, *body; Env *env; } DynFn;
+static DynFn *DYN; static int NDYN, CAPDYN;
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
