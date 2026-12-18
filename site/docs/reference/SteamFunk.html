@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SteamFunk reference · JawBreaker</title>
+<meta name="description" content="gas · smoke (read-only manual · 0.9.5)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="SteamFunk reference · JawBreaker">
+<meta property="og:description" content="gas · smoke (read-only manual · 0.9.5)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#gas">Gas</a><a href="#behaviour">Behaviour</a><a href="#values">Values</a><a href="#good-to-know">Good to know</a><a href="#example">Example</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html" aria-current="page">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>SteamFunk</code></h1>
+      <p class="lede">gas · smoke (read-only manual · 0.9.5)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<pre class="code ref"><code>Space is split into cells (a grid) and the smoke&#x27;s density · temperature · wind are computed (stable fluids). Hot smoke rises, swirls, flows around objects and <span class="a">fades</span>.
+Works with both DisPlayer (2D) and obJector (3D) — the same file needs Use DisPlayer or Use <span class="a">obJector</span>.
+colliders (2D) and jook bodies (3D) block the smoke (it flows around them) · moving bodies push the smoke · smoke (wind · puffs) pushes bodies <span class="a">too</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code ref"><code>  Use DisPlayer call dis;   (or Use obJector call oje;)
+  Use SteamFunk call sf;</code></pre>
+<h2 id="gas">Gas</h2>
+<pre class="code ref"><code>  <span class="a">sf</span>.<span class="f">setGas</span>([x, y], [width, height], <span class="s">&quot;id&quot;</span>, color);           2D · the box the smoke lives in (screen units · centre)
+  <span class="a">sf</span>.<span class="f">setGas</span>([x, y, z], [width, height, depth], <span class="s">&quot;id&quot;</span>, color); 3D · same id again = cleared and made again
+                                   · smoke leaving the box disappears (open space) · cells = size ÷ cell size (up to 256² in 2D · 48³ in 3D)
+  <span class="a">sf</span>.<span class="f">setCell</span>(size);                cell size for later setGas (2D 2 – 64 px · default 8 / 3D 0.02 – 4 · default 0.25) — smaller is finer but heavier
+  <span class="a">sf</span>.<span class="f">emit</span>(<span class="s">&quot;id&quot;</span>, pos, vel, amount, heat);  chimney — keeps blowing from that spot at that velocity (amount 0 – 100 = density per second · heat 0 – 1 = hotter rises faster, hot colour)
+  <span class="a">sf</span>.<span class="f">stopEmit</span>(<span class="s">&quot;id&quot;</span>);               stop blowing
+  <span class="a">sf</span>.<span class="f">puff</span>(<span class="s">&quot;id&quot;</span>, pos, amount, power);  one burst — a cloud bursts outward and pushes nearby bodies away (amount 0 – 100 · power 0 – 1000)</code></pre>
+<h2 id="behaviour">Behaviour</h2>
+<pre class="code ref"><code>  <span class="a">sf</span>.<span class="f">setGasFlow</span>(<span class="s">&quot;id&quot;</span>, buoyancy, fade, swirl);
+                                   buoyancy −1 – 1 (default 0.3 · negative = heavy gas sinks) · fade 0 – 1 (default 0.15 · larger thins out faster)
+                                   · swirl 0 – 1 (default 0.4 · larger curls finer)
+  <span class="a">sf</span>.<span class="f">setWind</span>(<span class="s">&quot;id&quot;</span>, [vx, vy(, vz)]);  wind — the smoke slowly follows this velocity
+  <span class="a">sf</span>.<span class="f">setWind</span>([point1], [point2], [dir], strength, durationMs, passThrough);
+                                   region wind — blows toward dir inside the box between the two points (2D = [x, y] · pixels) · no gas id, whole scene
+                                   · strength = wind pressure (0 ~ 100000 · force of strength per unit area · wind speed = √(strength ÷ 0.6) units/s)
+                                   · pushes jook bodies · colliders · SteamFunk gas · Fluwery liquids (things faster than the wind are not pushed further)
+                                   · duration in ms (0 = forever) · passThrough false = objects block the wind (wind shadow behind them)
+                                   · gas itself pushes bodies like wind (<span class="a">sf</span>.<span class="f">setPush</span> strength)
+  <span class="a">sf</span>.<span class="f">setHotColor</span>(<span class="s">&quot;id&quot;</span>, color);     colour of hot smoke (fades to the setGas colour as it cools)
+  <span class="a">sf</span>.<span class="f">setPush</span>(<span class="s">&quot;id&quot;</span>, strength);      how strongly smoke pushes bodies (0 – 10 · default 1 · 0 = no push · bodies still block smoke)
+  <span class="a">sf</span>.<span class="f">setOpacity</span>(<span class="s">&quot;id&quot;</span>, thickness);  visible thickness (0 – 10 · default 1.5)</code></pre>
+<h2 id="values">Values</h2>
+<pre class="code ref"><code>  <span class="a">sf</span>.<span class="f">density</span>(<span class="s">&quot;id&quot;</span>, pos)            smoke density at that spot (float · 0 = none · 0 outside the box)
+  <span class="a">sf</span>.<span class="f">total</span>(<span class="s">&quot;id&quot;</span>)                   total amount of smoke (float · 0 if none)
+  <span class="a">oje</span>.<span class="f">removeObj</span>(<span class="s">&quot;id&quot;</span>) / <span class="a">dis</span>.<span class="f">removeObj</span>(<span class="s">&quot;id&quot;</span>);   remove the gas</code></pre>
+<h2 id="good-to-know">Good to know</h2>
+<pre class="code ref"><code>  · The box edges are open and smoke leaves through them — let floors · walls overlap the box (so heavy gas does not drain through the floor).
+  · Computed in 1/60 s steps (up to 3 per frame · if the screen is very slow only the smoke slows down).
+  · Lighter bodies (material density · <span class="a">col</span>.<span class="f">setMass</span>) are pushed more by the <span class="a">smoke</span>.
+  · The gas is an object (obj.<span class="f">id</span>.<span class="f">Xpos</span> <span class="a">etc</span>.) but its cells are not objects. In 3D it is drawn as stacked translucent <span class="a">slices</span>.</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code ref"><code>  <span class="a">sf</span>.<span class="f">setGas</span>([0, 1.5, 0], [4, 3, 3], <span class="s">&quot;smoke&quot;</span>, <span class="s">&quot;#9aa0a8&quot;</span>);
+  <span class="a">sf</span>.<span class="f">setHotColor</span>(<span class="s">&quot;smoke&quot;</span>, <span class="s">&quot;#ff9a3d&quot;</span>);
+  <span class="a">sf</span>.<span class="f">emit</span>(<span class="s">&quot;smoke&quot;</span>, [0, 0.2, 0], [0, 1.5, 0], 8, 0.8);
+  <span class="a">sf</span>.<span class="f">puff</span>(<span class="s">&quot;smoke&quot;</span>, [1, 0.3, 0], 5, 4);
+  Example: examples/steamfunk</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>

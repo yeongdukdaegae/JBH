@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wakppuBall reference · JawBreaker</title>
+<meta name="description" content="softness (read-only reference · 0.9.3c)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="wakppuBall reference · JawBreaker">
+<meta property="og:description" content="softness (read-only reference · 0.9.3c)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#material-fifth-slot">Material fifth slot</a><a href="#commands">Commands</a><a href="#stage-3-real-soft-bodies-rubber-membranes-3d-objector-jook">Stage 3: real soft bodies · rubber membranes (3D · obJector + jook)</a><a href="#deformable-bodies-rigging-2d-3d">Deformable bodies (rigging · 2D · 3D)</a><a href="#tension-rupture-wak-setadvmate-3d-membranes-soft-bodies">Tension · rupture (wak.setAdvMate · 3D membranes · soft bodies)</a><a href="#example">Example</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html" aria-current="page">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>wakppuBall</code></h1>
+      <p class="lede">softness (read-only reference · 0.9.3c)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<pre class="code ref"><code>A sub-library of DisPlayer · obJector. The same file must have Use DisPlayer (2D · colliders bodies) or Use obJector (3D · jook bodies).
+Softness goes into materials — setMaterial takes a fifth slot only in files that Use this library (otherwise a check error).</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code ref"><code>  Use DisPlayer call dis;   (or Use obJector call oje;)
+  Use colliders call col;   (3D: Use jook call jook;)
+  Use wakppuBall call wak;</code></pre>
+<h2 id="material-fifth-slot">Material fifth slot</h2>
+<pre class="code ref"><code>  <span class="a">col</span>.<span class="f">setMaterial</span>(<span class="s">&quot;jelly&quot;</span>, friction, density, restitution, [parts, blend, stiffness, damping]);   (3D: <span class="a">jook</span>.<span class="f">setMaterial</span>)
+  <span class="a">col</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;jelly&quot;</span>);     makes that object soft (3D: <span class="a">jook</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">setObjMaterialAs</span> · a face id means its model)
+    parts      integer 1 ~ 8 — like a Blender lattice, splits the object into parts × parts (3D: × parts) cells · 1 = not soft
+    blend      0 ~ 1 — 0 = each point follows only the nearest part (blocky chunks) · 1 = neighbouring parts are blended smoothly
+    stiffness  0 ~ 1 — strength of the springs between parts and back to the original shape (0 = slow, big wobble · 1 = fast, small)
+    damping    0 ~ 1 — how fast the wobble dies (1 = returns without wobbling)
+  · On impact it squashes along the contact by the approach speed, spreads sideways (as if keeping its volume) and springs back with a wobble · deeper around the contact point
+  · Drawing only — the collision shape stays a rigid box · ball · slow resting contacts do not squash (stage 3 setSoftBody deforms the collision shape too)
+  · 2D: rectangles · circles · polygons (with textures · the texture is stretched over the object&#x27;s box) · text is never soft · 3D: every model (low-poly ones like boxes are subdivided for drawing)</code></pre>
+<h2 id="commands">Commands</h2>
+<pre class="code ref"><code>  <span class="a">wak</span>.<span class="f">poke</span>(<span class="s">&quot;id&quot;</span>, [x, y], force);           presses that point (toward the object&#x27;s centre · force = units/s · 3D: [x, y, z]) · error if the object is not soft</code></pre>
+<h2 id="stage-3-real-soft-bodies-rubber-membranes-3d-objector-jook">Stage 3: real soft bodies · rubber membranes (3D · obJector + jook)</h2>
+<pre class="code ref"><code>  <span class="a">wak</span>.<span class="f">setSoftBody</span>(<span class="s">&quot;id&quot;</span>, bit);             turns a soft jook body (setBox · setBall + a fifth-slot material) into a real soft body · 0 = rigid again
+    · a soft body is a rigid body that deforms — tune it by extending the fifth slot: [split, blending, stiffness, damping, deform tendency, elasticity, deform friction] (the last three are optional · without them nothing changes · with them stiffness is replaced by 1 − tendency)
+      deform tendency 0 ~ 1 — how easily it deforms (0 = just a rigid body · never squashes · setSoftBody keeps it rigid · 1 = very squishy)
+      elasticity      0 ~ 1 — how well it remembers its shape (1 = always springs back (default) · 0 = stays squashed · in between = sets slowly while pressed)
+      deform friction 0 ~ 1 — deformation up to this much springs back even at elasticity 0 (elasticity 0 + friction = clay · elasticity 0 + friction 0 = slumps flat under its own weight)
+    · bodies with elasticity &lt; 1 behave like real material: the more they deform, the harder they get (work hardening) · volume is kept — pressed material is pushed sideways and up, so a rim rises around the spot where something heavy landed (donut shape) · compression limit defaults to 0.5
+    · one particle per lattice node — they keep returning to the original shape (stiffness = same frequency as stage 2) and each particle collides with the ground · other bodies · membranes · other soft bodies → the collision shape really deforms
+    · position · rotation · velocity (obj.<span class="f">id</span>.<span class="f">Xpos</span> · Xvel · <span class="a">jook</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">angle</span>.<span class="f">X</span> …) follow the particles · setModelPos · setVelocity · push work · so do isCollided · collidedObj
+    · more divisions = more particles = slower (3 = 64 · 4 = 125 recommended)
+  <span class="a">wak</span>.<span class="f">setSquashable</span>(<span class="s">&quot;id&quot;</span>, bit);          1 = a deep dent stays (like an old dodgeball) · 0 = it pops back out (default 0)
+  values <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">softBody</span> · <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">squashable</span> (bit · read and write — <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">squashable</span> = true; equals setSquashable · in an attached file <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">squashable</span>)</code></pre>
+<h2 id="deformable-bodies-rigging-2d-3d">Deformable bodies (rigging · 2D · 3D)</h2>
+<pre class="code ref"><code>  <span class="a">wak</span>.<span class="f">setDeformable</span>(<span class="s">&quot;id&quot;</span>, bit);          turns an object wearing a soft material into a deformable body — collisions · motion stay those of the rigid body (jook · colliders) while the polygons (vertices) follow a rig
+    · rig = an automatic lattice skeleton (as many nodes as the material&#x27;s split) + bones added with <span class="a">wak</span>.<span class="f">addBone</span>
+    · on a hit the rig dents in the push direction and the same volume is pushed aside and up around it (clay)
+    · deform tendency = how deep · elasticity 1 = wobbles back · 0 = stays dented · deform friction = weaker touches below it spring back
+    · not used together with setSoftBody (turning one on turns the other off) · 0 = back to the original shape
+  <span class="a">wak</span>.<span class="f">addBone</span>(<span class="s">&quot;id&quot;</span>, [x, y, z], radius);   one bone at that place from the centre (before rotation) (32 per object · numbered 1, 2, … in order) — vertices within the radius follow it (more when closer)
+  <span class="a">wak</span>.<span class="f">moveBone</span>(<span class="s">&quot;id&quot;</span>, number, [dx, dy, dz]); moves that bone this far from its original place (units · follows by spring · animation · faces …)
+  <span class="a">wak</span>.<span class="f">clearBones</span>(<span class="s">&quot;id&quot;</span>);                  removes all added bones (the lattice stays)
+  value <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">deformable</span> (bit · read · write)   · 2D uses [x, y]
+  <span class="a">wak</span>.<span class="f">setMembrane</span>([x, y, z], [w, d], <span class="s">&quot;id&quot;</span>, stiffness, color);   rubber membrane pinned on all four edges (lying sheet · centre [x, y, z] · size w × d · stiffness 0 ~ 1 = very stretchy ~ taut)
+    · rigid balls · boxes · soft bodies dropped on it sink in and get bounced back · calling it again with the same id flattens it · remove with <span class="a">oje</span>.<span class="f">removeObj</span> · face id_1 = top · id_2 = bottom
+  <span class="a">wak</span>.<span class="f">poke</span>(<span class="s">&quot;id&quot;</span>, [x, y, z], force);       also pokes soft bodies · membranes (a membrane is pushed down around that point)
+  · with stage 3, jook steps every 1/480 s (only while a membrane or soft body exists) · 2D (colliders) is still stage 2 (drawing only)</code></pre>
+<h2 id="tension-rupture-wak-setadvmate-3d-membranes-soft-bodies">Tension · rupture (wak.setAdvMate · 3D membranes · soft bodies)</h2>
+<pre class="code ref"><code>  <span class="a">wak</span>.<span class="f">setAdvMate</span>(<span class="s">&quot;material&quot;</span>, rupture, [tension limit, density, connections]);   on a material (made first with <span class="a">jook</span>.<span class="f">setMaterial</span>) → applied when <span class="a">jook</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;membrane or body&quot;</span>, <span class="s">&quot;material&quot;</span>) puts it on
+    · rupture (bit) = 1: a link breaks the moment it stretches past the tension limit (times its rest length · above 1 · <span class="a">e</span>.<span class="f">g</span>. 1.1) → a membrane tears there (holes · flaps) · 0 = never breaks
+    · density = lattice points per unit length (0 = default · membranes 2 ~ 64 cells · soft bodies use it instead of the split, 2 ~ 8) — denser tears look smoother but run slower
+    · connections = links from one point to its neighbours (0 = default) — membranes 4 (across · along) · 6 (+ one diagonal) · 8 (+ both diagonals · default) · soft bodies 6 (axes) · 18 (+ face diagonals · default) · 26 (+ body diagonals)
+    · call setAdvMate before putting the material on (calling setObjMaterialAs again applies changes · a membrane becomes flat again)
+    · optional fourth slot, compression limit (0 ~ below 1): [tension limit, density, connections, compression limit] — soft-body links never get shorter than this fraction of their rest length (it has density, so it cannot be crushed flat · points at the limit brace the whole piece, so even heavy things are pushed back) · omitted = from the material density (0.8 × density ÷ (density + 1) · density 1 = 0.4)
+    · soft bodies (setSoftBody) with rupture 1 also split into pieces where links break — each piece keeps its own shape and moves on its own · drawing splits the same way (the inner fracture faces of open cracks are drawn — only visible ones · pieces of one body collide with each other and pile up · position · velocity = the biggest piece)
+  Force = a push from a point along [x, y, z] (unlike velocity it grows with mass) — a link takes Force as it stretches · more when something heavy presses or a rigid body shoves harder
+  <span class="a">wak</span>.<span class="f">setVunerable</span>([x, y, z], Force, <span class="s">&quot;id&quot;</span>);   weak point — the Force limit of the links at that lattice point (an unusually small limit · past it they break there · 0 = not weak · coordinates = the bottom-left point at creation is [0, 0, 0] · membranes use [x, 0, z])
+  <span class="a">wak</span>.<span class="f">setSelfResist</span>(<span class="s">&quot;id&quot;</span>, Force);          the Force limit of the whole object (thickness · toughness · 0 = none) — too small and it cannot hold its own weight (its own Force) and tears by itself
+    · weak points and setSelfResist also need rupture 1 · putting the material on again (setObjMaterialAs) clears them, so call them afterwards
+  <span class="a">wak</span>.<span class="f">setDebrisLife</span>(<span class="s">&quot;id&quot;</span>, ms);           how long a broken-off piece lasts before it disappears (from when it broke off · 0 = never · default 0) · the biggest piece stays
+  <span class="a">wak</span>.<span class="f">setDebrisCollide</span>(<span class="s">&quot;id&quot;</span>, bit);        whether broken-off pieces collide (default 1 · 0 = they pass through the floor and other bodies and vanish 30 below the biggest piece)
+    · the value <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">pieces</span> does not count vanished pieces · both settings survive putting the material on again
+  value <span class="a">wak</span>.<span class="f">getVunerable</span>([x, y, z], <span class="s">&quot;id&quot;</span>)    (float · 0 where there is no weak point)
+  value <span class="a">wak</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">pieces</span>    (int · read-only · number of pieces — 0 if not soft · 1 if whole)</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code ref"><code>  run{
+      <span class="a">dis</span>.<span class="f">setDisplay</span>();
+      <span class="a">dis</span>.<span class="f">setupObject</span>();
+      <span class="a">col</span>.<span class="f">setGravity</span>(1);
+      <span class="a">col</span>.<span class="f">setMaterial</span>(<span class="s">&quot;jelly&quot;</span>, 0.5, 1, 0.3, [4, 1, 0.3, 0.15]);
+      <span class="a">dis</span>.<span class="f">setObject</span>([0, -320], <span class="s">&quot;ground&quot;</span>, [2000, 40], <span class="s">&quot;#888888&quot;</span>);
+      <span class="a">col</span>.<span class="f">setCollider</span>([0, -320], [2000, 40], <span class="s">&quot;ground&quot;</span>, 0, false);
+      <span class="a">dis</span>.<span class="f">setObject</span>([0, 100], <span class="s">&quot;j&quot;</span>, [160, 160], <span class="s">&quot;#ff5d8f&quot;</span>);
+      <span class="a">col</span>.<span class="f">setCollider</span>([0, 100], [160, 160], <span class="s">&quot;j&quot;</span>, 0.3, true);
+      <span class="a">col</span>.<span class="f">obj</span>.<span class="f">j</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;jelly&quot;</span>);
+  }</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>

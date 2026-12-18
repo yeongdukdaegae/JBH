@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terra reference · JawBreaker</title>
+<meta name="description" content="built-in terrain library (a sub-library of jook — obJector → jook → Terra · read-only reference) · heights + layered textures · jook collision (0.10.1)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Terra reference · JawBreaker">
+<meta property="og:description" content="built-in terrain library (a sub-library of jook — obJector → jook → Terra · read-only reference) · heights + layered textures · jook collision (0.10.1)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#creating-pos-center-of-the-terrain-box-size-width-height-depth-calling-again-with-the-same-id-recreates-it">Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it)</a><a href="#sculpting-in-code-x-z-world-coordinates-strongest-at-the-center-fading-smoothly-to-the-radius">Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius)</a><a href="#texture-layers-1-8-layer-1-base">Texture layers (1 – 8 · layer 1 = base)</a><a href="#planting-trees-bushes-rocks-scatter-0-10-1">Planting: trees · bushes · rocks (scatter · 0.10.1)</a><a href="#shaping-with-an-object-0-10-1">Shaping with an object (0.10.1)</a><a href="#built-in-assets-0-10-1">Built-in assets (0.10.1)</a><a href="#grass-0-10-1">Grass (0.10.1)</a><a href="#expressions-values">Expressions (values)</a><a href="#collision-drawing">Collision · drawing</a><a href="#emulator-terrain-brush-edit-pane-while-running">Emulator "Terrain brush" (edit pane · while running)</a><a href="#caves-0-10-1-carves-3d-cells-breaking-the-ground-surface-makes-an-entrance-walls-floor-and-ceiling-collide-with-jook">Caves (0.10.1 · carves 3D cells · breaking the ground surface makes an entrance · walls, floor and ceiling collide with jook)</a><a href="#example">Example</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html" aria-current="page">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>Terra</code></h1>
+      <p class="lede">built-in terrain library (a sub-library of jook — obJector → jook → Terra · read-only reference) · heights + layered textures · jook collision (0.10.1)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<pre class="code ref"><code>  Use obJector call oje;
+  Use jook call jook;
+  Use Terra call tra;          (Use obJector and jook first · 3D only · not in Lite)</code></pre>
+<h2 id="creating-pos-center-of-the-terrain-box-size-width-height-depth-calling-again-with-the-same-id-recreates-it">Creating (pos = center of the terrain box · size [width, height, depth] · calling again with the same id recreates it)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">setTerrain</span>(pos, [w, h, d], <span class="s">&quot;id&quot;</span>, <span class="s">&quot;height.png&quot;</span>);          grayscale image = heights (black = bottom · white = top) · 8 or 16 bit · image size = grid (shrunk above the limit)
+  <span class="a">tra</span>.<span class="f">setTerrain</span>(pos, [w, h, d], <span class="s">&quot;id&quot;</span>, <span class="s">&quot;image.png&quot;</span>, cellSize);   (0.10.2) map from your own image: width · depth = (image pixels − 1) × cell size (w · d ignored) · height = brightness (colour images are read as brightness · white = h)
+  <span class="a">tra</span>.<span class="f">setTerrainNoise</span>(pos, [w, h, d], <span class="s">&quot;id&quot;</span>, [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
+  <span class="a">tra</span>.<span class="f">setTerrainFlat</span>(pos, [w, h, d], <span class="s">&quot;id&quot;</span>, [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
+  <span class="a">tra</span>.<span class="f">setTerrainLimit</span>(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
+  <span class="a">tra</span>.<span class="f">setWorld</span>(<span class="s">&quot;id&quot;</span>, [x0, z0], tileSize, height, <span class="s">&quot;terrain/w_{x}_{z}.png&quot;</span>, radius);   large world — one height image per tile ({x} {z} = tile index · [x0, z0] = corner of tile 0,0) · only tiles within the camera radius are loaded, far ones are dropped · tiles without a file use noise (when setWorldNoise is also given) or stay flat
+  <span class="a">tra</span>.<span class="f">setWorldNoise</span>(<span class="s">&quot;id&quot;</span>, tileSize, height, seed, roughness, radius);   endless noise world (same seed = same land · roughness 0 – 1) · with the same id as setWorld it fills tiles that have no file
+    · addLayer · setLayerRule · addGrass · addScatter · brushes (raise · paint · clearArea …) given to the world id apply to every tile (also tiles loaded later) · tile id = <span class="s">&quot;id_tileX_tileZ&quot;</span>
+    · <span class="a">tra</span>.<span class="f">heightAt</span> / slopeAt / scatterCount take the world id (loaded tiles first, then noise) · the drawing origin follows the camera automatically so far places do not jitter (no command · code coordinates unchanged)
+  <span class="a">tra</span>.<span class="f">setSquareMode</span>(bit);                layer texture borders per grid cell (1 = one layer per cell, the one with the largest share · unblended square tiles · 0 = smooth blending (default) · all terrains · short form setSqM)</code></pre>
+<h2 id="sculpting-in-code-x-z-world-coordinates-strongest-at-the-center-fading-smoothly-to-the-radius">Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">raise</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius, amount);        raise (negative = lower) · never leaves the box height
+  <span class="a">tra</span>.<span class="f">flatten</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius, y);           pull toward the world height y
+  <span class="a">tra</span>.<span class="f">smooth</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius, strength);     average with neighbors (strength 0 – 1)
+  <span class="a">tra</span>.<span class="f">setHeight</span>(<span class="s">&quot;id&quot;</span>, [x, z], y);                 height of the single nearest vertex (world y)</code></pre>
+<h2 id="texture-layers-1-8-layer-1-base">Texture layers (1 – 8 · layer 1 = base)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">addLayer</span>(<span class="s">&quot;id&quot;</span>, n, <span class="s">&quot;image.png&quot;</span>, tile);          tile = world units one copy of the image covers
+  <span class="a">tra</span>.<span class="f">setLayerRule</span>(<span class="s">&quot;id&quot;</span>, n, [y0, y1], [slope0, slope1]);   the layer covers world heights y0 – y1 and slopes (degrees · 0 = flat · 90 = wall) in range (soft edges · higher numbers on top)
+  <span class="a">tra</span>.<span class="f">setCliffTexture</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;image&quot;</span>, slope);   (0.10.2) covers places steeper than slope (degrees · cliffs · walls) with that image — projected from the side, so it does not stretch · uses one free layer slot (needs a ground layer from <span class="a">tra</span>.<span class="f">addLayer</span> first) · <span class="s">&quot;&quot;</span> = off
+  <span class="a">tra</span>.<span class="f">setSplatMap</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;splat.png&quot;</span>);        R G B A = share of layers 1 – 4 (stretched over the whole terrain · on top of the rules)
+  <span class="a">tra</span>.<span class="f">paint</span>(<span class="s">&quot;id&quot;</span>, n, [x, z], radius, strength);   paints that layer (strength 0 – 1 · on top of everything)
+  <span class="a">tra</span>.<span class="f">setTerrainColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#7a6a50&quot;</span>);      color when there are no layers (also used for a layer whose image could not be read)</code></pre>
+<h2 id="planting-trees-bushes-rocks-scatter-0-10-1">Planting: trees · bushes · rocks (scatter · 0.10.1)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">addScatter</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>, model, count, seed);   model = built-in <span class="s">&quot;pine&quot;</span> · <span class="s">&quot;oak&quot;</span> (broadleaf) · <span class="s">&quot;bush&quot;</span> · <span class="s">&quot;rock&quot;</span>
+                                   · realistic trees <span class="s">&quot;realoak&quot;</span> · <span class="s">&quot;realbirch&quot;</span> · <span class="s">&quot;realpine&quot;</span> · <span class="s">&quot;realbush&quot;</span>
+                                     = branching limbs + bark · leaf textures (built-in assets) · detailed up close (~2400 triangles) · a simpler version far away · very far = one picture pre-drawn from 8 directions (2 triangles · built-in trees · bushes · rocks · only when not tilted)
+                                   · a 3D model id (its scale · colors · textures are copied) · a model file (.<span class="f">obj</span> · .<span class="f">gltf</span> · .<span class="f">glb</span> · .<span class="f">stl</span> · .<span class="f">ply</span>)
+                                   · count 0 – 5000 · same seed = always the same spots · calling again with the same kind replants
+                                   · planted items are ordinary 3D models — id = &lt;terrain&gt;_&lt;kind&gt;_&lt;n&gt; (<span class="a">e</span>.<span class="f">g</span>. land_pine_3) · built-ins vary their colors a little
+                                   · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with <span class="a">oje</span>.<span class="f">setModel</span>)
+  <span class="a">tra</span>.<span class="f">setPoliageMipmap</span>(<span class="s">&quot;kind&quot;</span>, level, <span class="s">&quot;image&quot;</span>);   (0.10.2 · shorthand setPMM) when a scattered kind&#x27;s texture gets far enough to reach mipmap level (1 = half size · 2 = quarter …) it is drawn with that image — far tree impostors too · a project image path also works instead of a kind · other kinds sharing the same texture change as well
+                                   · hand-made models (model files · template models) planted with addScatter now get the built-in trees&#x27; optimisations: impostors when far · crossfade between levels · GPU batching (JDH_NOSCATLOD=1 = off)
+  <span class="a">tra</span>.<span class="f">setPoliage</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;model&quot;</span>, [min, max scale], collider, max slope);   (shorthand setP)   foliage kind (not tied to a terrain) — model as in addScatter (built-in <span class="s">&quot;pine&quot;</span> · <span class="s">&quot;oak&quot;</span> … · 3D model id · model file) · collider 0 – 4 (as in setScatterCollider) · not planted where steeper than max slope (degrees)
+  <span class="a">tra</span>.<span class="f">setPoliagePoint</span>([x, z], average count, radius, <span class="s">&quot;id&quot;</span>);   (shorthand setPP)   plants foliage around that point (within the radius) — the average count is taken as an absolute value (whole part + one more with the leftover fraction as chance) · planted on whichever terrain covers each spot (scatter kind <span class="s">&quot;id&quot;</span> per terrain · scatterCount · clearScatter work as usual) · no overlaps · skips clearings and cave holes
+  <span class="a">tra</span>.<span class="f">setScatterRule</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>, [y0, y1], [slope0, slope1], [scale0, scale1]);
+                                   plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
+  <span class="a">tra</span>.<span class="f">setScatterCollider</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>, type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
+                                   · 3 realistic (convex hull · <span class="a">jook</span>.<span class="f">setPolygon</span> <span class="s">&quot;hull&quot;</span>) · 4 hyper-realistic (triangles as-is · <span class="s">&quot;mesh&quot;</span>) — all static bodies
+                                   · realistic trees (real…) collide with the trunk only (leaves · side branches let things through)
+  <span class="a">tra</span>.<span class="f">plant</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>, [x, z]);        one more at that spot (ignores the rule · snapped to the ground)
+  <span class="a">tra</span>.<span class="f">clearScatter</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>);         removes every item of that kind
+  <span class="a">tra</span>.<span class="f">setSun</span>(60, 2, 1, <span class="s">&quot;&quot;</span>);     sun — angle (0 = east horizon · 90 = highest · 180 = west · 180 ~ 360 = below the horizon = night) · disc radius (0 ~ 45 degrees) · light strength (0 ~ 10) · image (optional)
+                               sky colour · red horizon at sunset · light direction · brightness · fog colour follow the angle · <span class="a">tra</span>.<span class="f">setSun</span>(); = no sun
+  <span class="a">tra</span>.<span class="f">setMoon</span>(250, 1.5, 0.3, <span class="s">&quot;&quot;</span>);   moon — same values as the sun · weak light from the moon at night + stars · <span class="a">tra</span>.<span class="f">setMoon</span>(); = no moon
+  <span class="a">tra</span>.<span class="f">setCloud</span>(<span class="s">&quot;terra/cloud.png&quot;</span>, 260, 30, 12);   cloud layer — image · height (y) · drift direction (angle · 0 = +x · 90 = +z · or [x, z]) · speed (units/s) · one image = 3 × the height above the camera
+                               sky clouds seen from below · thinner toward the horizon · follow day · sunset · night when a sun or moon is set · built-in image <span class="s">&quot;terra/cloud.png&quot;</span> · <span class="a">tra</span>.<span class="f">setCloud</span>(); or image <span class="s">&quot;&quot;</span> = no clouds · with a sun, clouds cast shadows on the ground (fading with distance)
+  <span class="a">tra</span>.<span class="f">setTerrainWater</span>(1, 0.6);     terrain water — force that <span class="a">fl</span>.<span class="f">setMode</span> <span class="s">&quot;visual&quot;</span> liquids (lakes · seas) put on jook bodies · buoyancy share · drag share (0 – 1 · default 0 0 = no force)
+  <span class="a">tra</span>.<span class="f">setSea</span>(<span class="s">&quot;sea&quot;</span>, 0, <span class="s">&quot;#2a6a80&quot;</span>, 12);     large water — endless sea (id · surface height · colour · clarity m (0 = opaque)) · grid follows the camera · shore foam · underwater fog
+  <span class="a">tra</span>.<span class="f">setLake</span>(<span class="s">&quot;lake&quot;</span>, [x, z], height, <span class="s">&quot;#2a6a80&quot;</span>, 12);     lake — fills only terrain below the surface around that point (as far as it connects)
+  <span class="a">tra</span>.<span class="f">setLakeLevel</span>(<span class="s">&quot;lake&quot;</span>, height);   change the lake surface height and refill (higher = wider · lower = smaller)
+  <span class="a">tra</span>.<span class="f">refillLake</span>(<span class="s">&quot;lake&quot;</span>);   refill the lake from the current terrain · <span class="a">tra</span>.<span class="f">setLakeAuto</span>(bit);   refill lakes by themselves when the terrain changes (on at start · at most every 0.1 s)
+    · if the ground at the lake centre rises above the surface the water empties and the log says so · Fluwery liquid that goes under a sea or lake surface mixes into it and disappears (spray when fast)
+  <span class="a">tra</span>.<span class="f">setWave</span>(<span class="s">&quot;sea&quot;</span>, 1.2, 30, 6, 0.6);     waves · wave height m (0 – 100) · direction (angle or [x, z]) · wave speed m/s (0 – 200 · faster = longer waves) · roughness (0 – 1)
+  <span class="a">tra</span>.<span class="f">waveAt</span>(<span class="s">&quot;sea&quot;</span>, [x, z])     water surface height at that point (float · waves included)
+  <span class="a">tra</span>.<span class="f">setSplash</span>(1);     splashes on seas · lakes (spray when a body enters · wake when it moves fast · on by default)
+  <span class="a">tra</span>.<span class="f">AutoMipMap</span>(1);   (shorthand AutoMM)     automatic water mipmap (near waves in detail · far away the waves too fine for the screen fade out first · on by default · 0 = all waves everywhere)
+                               buoyancy 1 = full displaced volume (light bodies float) · drag 1 = thick (a wooden box sinks slowly) · only these two, no waves or splashes · applies to all visual liquids
+  <span class="a">tra</span>.<span class="f">clearArea</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards</code></pre>
+<h2 id="shaping-with-an-object-0-10-1">Shaping with an object (0.10.1)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">polyBrush</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;object&quot;</span>, <span class="s">&quot;type&quot;</span>, [width, value], softness, <span class="s">&quot;curve&quot;</span>);
+                               shapes the terrain with an obJector 3D object (box · sphere · setShape · any model) — inside its footprint (seen from above) the ground follows the object, around it a slope joins the old ground
+                               · <span class="s">&quot;cut&quot;</span>   dig: lowers the ground to the object&#x27;s bottom (pits · cave mouths · cuttings) — value = extra depth
+                               · <span class="s">&quot;fill&quot;</span>  raise: lifts the ground to the object&#x27;s top (mounds · banks · terraces) — value = extra height
+                               · <span class="s">&quot;seat&quot;</span>  seat: fits the ground to the bottom = cuts the high side and fills the low side (house pads on hillsides · sloped roads · bridge ends) — value = up/down offset
+                               · <span class="s">&quot;stamp&quot;</span> stamp: adds object thickness × value to the ground (negative = subtract · rock marks · letters · patterns)
+                               · <span class="s">&quot;set&quot;</span>   set: fits the ground to the object&#x27;s top = fills where it is lower and cuts where it is higher (ground shaped exactly like the block · walls · stone steps · flat yards) — value = shift up/down
+                               · width = slope width around it (world units) · softness 0 – 1 = multiplies the width — 0 is a right angle with no slope (steps · blocky) · 1 uses the whole width as a curve
+                               · curve = slope shape: <span class="s">&quot;linear&quot;</span> straight · <span class="s">&quot;smooth&quot;</span> S-curve (rounded top and bottom) · <span class="s">&quot;in&quot;</span> gentle near the edge · <span class="s">&quot;out&quot;</span> gentle on the outside · <span class="s">&quot;round&quot;</span> rounded shoulder
+                               · scattered things inside the footprint (trees · rocks) are removed · those on the slope follow the ground · the object stays (<span class="a">oje</span>.<span class="f">removeObj</span> when not needed)
+                               · <span class="a">e</span>.<span class="f">g</span>. <span class="a">oje</span>.<span class="f">setCube</span>([x, y, z], [12, 0.2, 10], <span class="s">&quot;pad&quot;</span>, <span class="s">&quot;#fff&quot;</span>); <span class="a">tra</span>.<span class="f">polyBrush</span>(<span class="s">&quot;land&quot;</span>, <span class="s">&quot;pad&quot;</span>, <span class="s">&quot;seat&quot;</span>, [7, 0], 1, <span class="s">&quot;smooth&quot;</span>); <span class="a">oje</span>.<span class="f">removeObj</span>(<span class="s">&quot;pad&quot;</span>);</code></pre>
+<h2 id="built-in-assets-0-10-1">Built-in assets (0.10.1)</h2>
+<pre class="code ref"><code>  write <span class="s">&quot;terra/&lt;name&gt;.png&quot;</span> where an image path goes and the engine makes the image itself, no file needed (addLayer · addGrass · model textures, anywhere an image is accepted)
+  · a project file with the same path wins · 256 × 256 · terrain images tile seamlessly
+  terrain: grass · dirt · mud (with pebbles) · sand (ripples) · rock (cracks · moss) · snow · gravel · forest (forest floor with fallen leaves)
+  trees: bark · birchbark · leaves (leaf cluster · transparent) · birchleaves · needles
+  grass: blade (grass blades · transparent)
+  structures: logs (4 horizontal logs) · planks (vertical boards) · shingles (wooden roof · moss) · stone (fieldstone + mortar) — one image ≈ 1.4 units · textures do not repeat, so split faces into tiles (name it with <span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;terra/logs.png&quot;</span>) save as (<span class="s">&quot;terra/logs.png&quot;</span>); then <span class="a">mag</span>.<span class="f">setObjTexture</span>(<span class="s">&quot;id_k&quot;</span>, …) · example cabin)
+  sky: cloud (clouds · transparent · <span class="a">tra</span>.<span class="f">setCloud</span>)
+  <span class="a">e</span>.<span class="f">g</span>. <span class="a">tra</span>.<span class="f">addLayer</span>(<span class="s">&quot;land&quot;</span>, 1, <span class="s">&quot;terra/grass.png&quot;</span>, 6);</code></pre>
+<h2 id="grass-0-10-1">Grass (0.10.1)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">addGrass</span>(<span class="s">&quot;id&quot;</span>, layer, <span class="s">&quot;grass.png&quot;</span>, density, [h0, h1]);   grass grows as much as that layer covers · <span class="s">&quot;&quot;</span> = built-in blades · density = clumps per square unit (0 – 50 · 0 = remove)
+  · grass also grows on cliffs · walls: the clump count uses surface area, not top-down area · blades on steep ground lean out from the wall (paint the layer on the wall with <span class="a">tra</span>.<span class="f">paint</span>)
+                                   · the image&#x27;s bottom is the root · transparent pixels show through · calling again with the same layer replaces it (one per layer · up to 8)
+  <span class="a">tra</span>.<span class="f">setGrassWind</span>(<span class="s">&quot;id&quot;</span>, [dx, dz], strength);   wind direction · strength 0 – 1 (0 = still)
+  <span class="a">tra</span>.<span class="f">setGrassRange</span>(<span class="s">&quot;id&quot;</span>, distance);      dense-grass distance (default 50) — beyond it, up to 8× with GL · 3× in the basic renderer, clumps get fewer and wider with distance so the ground stays covered (fades over the last 15% · the dense distance shrinks by itself when the frame budget is exceeded and grows up to the far end when there is room) · ground of a grass layer is tinted toward the blade colour · ground covered by enough grass turns grass-coloured between 0.5× and 2× the dense distance (a meadow from afar)
+  <span class="a">tra</span>.<span class="f">setGrassColor</span>(<span class="s">&quot;id&quot;</span>, layer, <span class="s">&quot;#colour&quot;</span>);   colour of all grass of that layer (multiplied · <span class="s">&quot;#ffffff&quot;</span> = image as is) · the ground follows
+  <span class="a">tra</span>.<span class="f">setGrassHeight</span>(<span class="s">&quot;id&quot;</span>, layer, [h0, h1]);   change that layer&#x27;s grass height (world units · existing grass too)
+  <span class="a">tra</span>.<span class="f">tintGrass</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius, <span class="s">&quot;#colour&quot;</span>, strength);   only the grass there toward the colour (strength 0 – 1 · soft edge · <span class="s">&quot;#ffffff&quot;</span> = undo)
+  <span class="a">tra</span>.<span class="f">scaleGrass</span>(<span class="s">&quot;id&quot;</span>, [x, z], radius, scale);             only the grass there toward the height scale (0 = no grass · 1 = as is · up to 4)
+  · grass is visual only (no collision) · up to 16000 clumps per frame with GL · 3000 with the default renderer (nearest first)</code></pre>
+<h2 id="expressions-values">Expressions (values)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">heightAt</span>(<span class="s">&quot;id&quot;</span>, [x, z])    (float) ground height there (world y · outside the terrain = edge value)
+  <span class="a">tra</span>.<span class="f">slopeAt</span>(<span class="s">&quot;id&quot;</span>, [x, z])     (float) slope there (degrees)
+  <span class="a">tra</span>.<span class="f">scatterCount</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;kind&quot;</span>)   (int) number planted</code></pre>
+<h2 id="collision-drawing">Collision · drawing</h2>
+<pre class="code ref"><code>  · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · wakppuBall (soft-body particles) and Fluwery (particle liquid) also rest on the terrain · SteamFunk smoke does not enter cells under the ground
+  · each 32-cell chunk gets coarser far away (LOD) · seams are hidden by skirts · layers are pre-blended into one texture per chunk (sharper up close)
+  · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with <span class="a">glm</span>.<span class="f">setGL</span>() the depth buffer is used
+  · models off screen or smaller than 1 pixel are not drawn · far trees · rocks switch to simpler shapes automatically · steep slopes use textures projected from three directions (no stretching)
+  · for wide terrain · thousands of trees, <span class="a">glm</span>.<span class="f">setGL</span>() is recommended (draws by texture in one go) — example examples/mountain (3 km · big mountain · 10 000 trees)
+  · fog: <span class="a">oje</span>.<span class="f">setExRender</span>(n) — beyond n things fade into the background colour and beyond 2n they are not drawn (distant ridges fade layer by layer · faster) — example examples/forest (forested mountains · lake · fog)</code></pre>
+<h2 id="emulator-terrain-brush-edit-pane-while-running">Emulator &quot;Terrain brush&quot; (edit pane · while running)</h2>
+<pre class="code ref"><code>  · tick <span class="s">&quot;Terrain brush&quot;</span> → left-drag on the game screen to raise · lower · flatten (to the height where you pressed) · smooth · paint (layer number)
+  · <span class="s">&quot;Save terrain&quot;</span> writes &lt;id&gt;-<span class="a">height</span>.<span class="f">png</span> (16 bit) + (if painted) &lt;id&gt;-<span class="a">splat</span>.<span class="f">png</span> into the project&#x27;s terrain folder
+    and copies <span class="a">tra</span>.<span class="f">setTerrain</span>(…) · <span class="a">tra</span>.<span class="f">setSplatMap</span>(…) lines to the clipboard → paste them in place of the setTerrainNoise / setTerrainFlat line
+  · the splat image holds layers 1 – 4 only (paint on layers 5 – 8 is not saved)</code></pre>
+<h2 id="caves-0-10-1-carves-3d-cells-breaking-the-ground-surface-makes-an-entrance-walls-floor-and-ceiling-collide-with-jook">Caves (0.10.1 · carves 3D cells · breaking the ground surface makes an entrance · walls, floor and ceiling collide with jook)</h2>
+<pre class="code ref"><code>  <span class="a">tra</span>.<span class="f">addCave</span>(<span class="s">&quot;terrain&quot;</span>, <span class="s">&quot;cave&quot;</span>, cell);       a cave inside a terrain (cell = cell size 0.1 – 8 · smaller = smoother · calling again with the same id clears it)
+  <span class="a">tra</span>.<span class="f">addCave</span>(<span class="s">&quot;&quot;</span>, <span class="s">&quot;cave&quot;</span>, cell);              rock world: no terrain, rock everywhere — carve inside it (for cave-only games)
+  <span class="a">tra</span>.<span class="f">addRockCave</span>(<span class="s">&quot;cave&quot;</span>, [centre], [w, h, d], cell);   one rock block (rock only inside the box · air outside, so it mixes with other scenes)
+  <span class="a">tra</span>.<span class="f">caveTunnel</span>(<span class="s">&quot;cave&quot;</span>, [[x, y, z], …], radius, rough);   a tunnel through the points (rough 0 – 1 = bumpy walls)
+  <span class="a">tra</span>.<span class="f">caveRoom</span>(<span class="s">&quot;cave&quot;</span>, [x, y, z], [rx, ry, rz], rough);    a room with a flat floor
+  <span class="a">tra</span>.<span class="f">cavePiece</span>(<span class="s">&quot;cave&quot;</span>, <span class="s">&quot;kind&quot;</span>, [x, y, z], [w, h, d], rotY);   pieces: room hall tunnel shaft ramp dome box pillar (pillar = fill)
+  <span class="a">tra</span>.<span class="f">caveCarve</span>(<span class="s">&quot;cave&quot;</span>, <span class="s">&quot;object&quot;</span>, <span class="s">&quot;cut | fill&quot;</span>, soft);     carve / fill in the exact shape of an obJector object (the object stays · fill also adds rock above ground)
+  <span class="a">tra</span>.<span class="f">caveSystem</span>(<span class="s">&quot;cave&quot;</span>, [centre], [w, h, d], seed, [caverns, branches], [tunnel radius min, max]);
+                                   giant cave: caverns joined by winding tunnels, loops, dead-end branches and pillars in wide caverns (first cavern = centre · same seed = same cave)
+  <span class="a">tra</span>.<span class="f">caveSpikes</span>(<span class="s">&quot;cave&quot;</span>, seed, count, [length min, max]);   stalactites (ceiling) · stalagmites (floor) · they become columns when they meet (same seed = same places)
+  <span class="a">tra</span>.<span class="f">setCaveTexture</span>(<span class="s">&quot;cave&quot;</span>, <span class="s">&quot;wall | floor | ceiling&quot;</span>, <span class="s">&quot;image&quot;</span>, repeat);   texture per face direction (<span class="s">&quot;&quot;</span> = colour only)
+  <span class="a">tra</span>.<span class="f">saveCave</span>(<span class="s">&quot;cave&quot;</span>, <span class="s">&quot;file.cave&quot;</span>, [lo], [hi]);   saves only the chunks touching the box (split saves · loadCave can read it back in the same run)
+  <span class="a">tra</span>.<span class="f">dropCave</span>(<span class="s">&quot;cave&quot;</span>, [lo], [hi]);           empties the chunks touching the box (unload far areas → loadCave later)
+  <span class="a">tra</span>.<span class="f">loadCave</span>(<span class="s">&quot;cave&quot;</span>, <span class="s">&quot;terrain/cave.cave&quot;</span>);  loads a saved cave (chunks in the file take the file&#x27;s values)
+  <span class="a">tra</span>.<span class="f">caveAt</span>(<span class="s">&quot;cave&quot;</span>, [x, y, z])     → int    1 when that point is carved air
+  <span class="a">tra</span>.<span class="f">cave</span>.<span class="f">cave</span>.<span class="f">rooms</span>               → list   cavern centres [[x, y, z], …] (caveSystem · caveRoom)
+  <span class="a">tra</span>.<span class="f">cave</span>.<span class="f">cave</span>.<span class="f">roomSizes</span>           → list   cavern sizes [[rx, ry, rz], …]
+  <span class="a">tra</span>.<span class="f">cave</span>.<span class="f">cave</span>.<span class="f">roomCount</span>           → int    number of caverns
+  · hidden cave chunks and objects behind rock are not drawn (inside a cave the outside terrain is drawn only when an entrance is visible)
+  · to darken caves and light them with torches or flashlights, use optix (Use optix call opx;)
+  · Emulator edit pane 「Terrain brush」 modes cave carve / fill → 「Save terrain」 = &lt;cave&gt;.<span class="f">cave</span> + a <span class="a">tra</span>.<span class="f">loadCave</span> line</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code ref"><code>  Use jawbreaker call jaw;
+  Use obJector call oje;
+  Use jook call jook;
+  Use Terra call tra;
+  run{
+      <span class="a">oje</span>.<span class="f">setDisplay</span>();
+      <span class="a">oje</span>.<span class="f">setupObject</span>();
+      <span class="a">oje</span>.<span class="f">orbitCamera</span>(0, 35, 90);
+      <span class="a">tra</span>.<span class="f">setTerrainNoise</span>([0, 5, 0], [80, 20, 80], <span class="s">&quot;land&quot;</span>, [128, 128], 7, 0.5);
+      <span class="a">tra</span>.<span class="f">addLayer</span>(<span class="s">&quot;land&quot;</span>, 1, <span class="s">&quot;terra/grass.png&quot;</span>, 4);
+      <span class="a">tra</span>.<span class="f">addLayer</span>(<span class="s">&quot;land&quot;</span>, 2, <span class="s">&quot;terra/rock.png&quot;</span>, 6);
+      <span class="a">tra</span>.<span class="f">setLayerRule</span>(<span class="s">&quot;land&quot;</span>, 2, [-100, 100], [30, 90]);    <span class="c">// steep places = rock</span>
+      <span class="a">oje</span>.<span class="f">setSphere</span>([0, 30, 0], [2, 2, 2], <span class="s">&quot;ball&quot;</span>, <span class="s">&quot;#ff5d8f&quot;</span>);
+      <span class="a">jook</span>.<span class="f">setBall</span>([0, 30, 0], 1, <span class="s">&quot;ball&quot;</span>, 0.2, true);
+      <span class="a">tra</span>.<span class="f">addScatter</span>(<span class="s">&quot;land&quot;</span>, <span class="s">&quot;pine&quot;</span>, <span class="s">&quot;realpine&quot;</span>, 60, 1);
+      <span class="a">tra</span>.<span class="f">setScatterRule</span>(<span class="s">&quot;land&quot;</span>, <span class="s">&quot;pine&quot;</span>, [-100, 100], [0, 30], [0.7, 1.3]);
+      <span class="a">tra</span>.<span class="f">addGrass</span>(<span class="s">&quot;land&quot;</span>, 1, <span class="s">&quot;&quot;</span>, 6, [0.5, 1.1]);
+      <span class="a">tra</span>.<span class="f">setGrassWind</span>(<span class="s">&quot;land&quot;</span>, [1, 0.4], 0.25);
+  }</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>

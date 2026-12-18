@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+# 사이트 설명서 만들기 (Snacks Found. · site/docs/)
+#   python3 tools/gensite.py
+#   docs/site/manual.md       → site/docs/index.html          (설명서)
+#   docs/site/vibe-coding.md  → site/docs/vibe-coding.html    (AI 바이브코딩 가이드)
+#   editor/native/docs/en/*.jbl → site/docs/reference/<이름>.html  (라이브러리 레퍼런스 · Dev. 내장 설명서와 같은 글)
+#   docs/ai/head-en.md + 영어 레퍼런스 → site/docs/jawbreaker-ai-guide.md   (AI 에 붙여 넣는 파일 · 영어)
+#   docs/ai/jawbreaker-guide.md (genguide.py)  → site/docs/jawbreaker-ai-guide-ko.md
+# 글은 docs/site/*.md 를 고치고 이 스크립트를 다시 돌리면 됨 (Markdown: ## 제목 · 문단 · - 목록 · 1. 목록 · 표 · ``` 코드 · `code` · **굵게** · [글](주소) · < 로 시작하는 줄은 HTML 그대로)
+import html, os, re, subprocess, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, 'docs', 'site')
+AI = os.path.join(ROOT, 'docs', 'ai')
+JBL = os.path.join(ROOT, 'editor', 'native', 'docs', 'en')
+OUT = os.path.join(ROOT, 'site', 'docs')
+ORDER = ['jawbreaker', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan', 'soundMaster', 'SeongBin', 'YunMint',
+         'jook', 'Terra', 'optix', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager', 'KefRame', 'PageJaw', 'Zerver', 'Store', 'Locmitt']
+
+
+def read(p):
+    with open(p, encoding='utf-8') as f:
+        return f.read()
+
+
+def write(p, s):
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(s)
+
+
+def libs():
+    have = [n for n in ORDER if os.path.exists(os.path.join(JBL, n + '.jbl'))]
+    return have + sorted(f[:-4] for f in os.listdir(JBL) if f.endswith('.jbl') and f[:-4] not in have)
+
+
+VERSION = re.search(r'#define\s+JDH_VERSION\s+"([^"]+)"', read(os.path.join(ROOT, 'win', 'version.h'))).group(1)
+
+# ---------- JawBreaker 코드 색 (사이트 소개 페이지와 같은 색) ----------
+KW = {'Use', 'call', 'var', 'run', 'func', 'if', 'else', 'loop', 'for', 'and', 'or', 'not', 'xor', 'nand', 'nor', 'Type', 'Lib', 'id',
+      'parent', 'public', 'private', 'save', 'as', 'to', 'belongClass', 'belongObj', 'setCore', 'setMultiCore', 'setVirtualCore', 'ref'}
+TY = {'int', 'float', 'string', 'bit', 'list', 'compound', 'matrix', 'data', 'double'}
+CTL = {'returnVal', 'return', 'break', 'true', 'false'}
+TOK = re.compile(r'(//[^\n]*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)|(.)', re.S)
+
+
+def hl(code, ref=False):
+    """ref = 레퍼런스 글 (설명이 섞임) → 명령 · 문자열만 색칠"""
+    out = []
+    prev_dot = False
+    for m in TOK.finditer(code):
+        c, s, n, w, o = m.groups()
+        if c is not None:
+            out.append('<span class="c">%s</span>' % html.escape(c))
+        elif s is not None:
+            out.append('<span class="s">%s</span>' % html.escape(s))
+        elif n is not None:
+            out.append(n if ref else '<span class="n">%s</span>' % n)
+        elif w is not None:
+            nxt = code[m.end():m.end() + 1]
+            if prev_dot:
+                out.append('<span class="f">%s</span>' % w)
+            elif ref:
+                out.append('<span class="a">%s</span>' % w if nxt == '.' and w != 'obj' and code[m.end():m.end() + 2] != '. ' else html.escape(w))
+            elif w in KW:
+                out.append('<span class="k">%s</span>' % w)
+            elif w in TY:
+                out.append('<span class="t">%s</span>' % w)
+            elif w in CTL:
+                out.append('<span class="r">%s</span>' % w)
+            elif nxt == '.' and w != 'obj':
+                out.append('<span class="a">%s</span>' % w)
+            else:
+                out.append(html.escape(w))
+        else:
+            out.append(html.escape(o))
+        prev_dot = o == '.'
+    return ''.join(out)
+
+
+# ---------- 작은 Markdown ----------
+def slug(t):
+    t = re.sub(r'<[^>]+>', '', t)
+    return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
+
+
+def inline(t):
+    codes = []
+
+    def keep(m):
+        codes.append('<code>%s</code>' % html.escape(m.group(1)))
+        return '\x00%d\x00' % (len(codes) - 1)
+
+    t = re.sub(r'`([^`]+)`', keep, t)          # 코드는 먼저 빼 두었다가 마지막에 넣음 (굵게 안의 코드도 됨)
+    t = html.escape(t, quote=False)
+    t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
+    t = re.sub(r'\[([^\]]+)\]\(([^)\s]+)\)', lambda m: '<a href="%s">%s</a>' % (m.group(2), m.group(1)), t)
+    return re.sub('\x00(\\d+)\x00', lambda m: codes[int(m.group(1))], t)
+
+
+def md(text):
+    lines = text.split('\n')
+    out, toc, i = [], [], 0
+    para = []
+
+    def flush():
+        if para:
+            out.append('<p>%s</p>' % inline(' '.join(para)))
+            para.clear()
+
+    while i < len(lines):
+        ln = lines[i]
+        if ln.startswith('```'):
+            flush()
+            lang = ln[3:].strip()
+            buf = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith('```'):
+                buf.append(lines[i])
+                i += 1
+            code = '\n'.join(buf)
+            body = hl(code) if lang == 'jb' else html.escape(code)
+            out.append('<pre class="code%s"><code>%s</code></pre>' % (' jb' if lang == 'jb' else '', body))
+        elif re.match(r'#{2,3} ', ln):
+            flush()
+            lv = 2 if ln.startswith('## ') else 3
+            t = ln[lv + 1:].strip()
+            sid = slug(t)
+            out.append('<h%d id="%s">%s</h%d>' % (lv, sid, inline(t), lv))
+            if lv == 2:
+                toc.append((sid, re.sub(r'<[^>]+>', '', inline(t))))
+        elif ln.startswith('<'):
+            flush()
+            m = re.match(r'<h2 id="([^"]+)">(.*?)</h2>', ln)
+            if m:
+                toc.append((m.group(1), m.group(2)))
+            out.append(ln)
+        elif ln.startswith('|'):
+            flush()
+            rows = []
+            while i < len(lines) and lines[i].startswith('|'):
+                cells = re.split(r'(?<!\\)\|', lines[i].strip()[1:-1])
+                rows.append([c.strip().replace('\\|', '|') for c in cells])
+                i += 1
+            i -= 1
+            head, body = rows[0], [r for r in rows[2:]]
+            t = ['<div class="tbl"><table><thead><tr>%s</tr></thead><tbody>' % ''.join('<th>%s</th>' % inline(c) for c in head)]
+            t += ['<tr>%s</tr>' % ''.join('<td>%s</td>' % inline(c) for c in r) for r in body]
+            out.append(''.join(t) + '</tbody></table></div>')
+        elif re.match(r'(- |\d+\. )', ln):
+            flush()
+            ordered = not ln.startswith('- ')
+            items = []
+            while i < len(lines) and re.match(r'(- |\d+\. |   )', lines[i]) and lines[i].strip():
+                if re.match(r'(- |\d+\. )', lines[i]):
+                    items.append(re.sub(r'^(- |\d+\. )', '', lines[i]))
+                else:
+                    items[-1] += ' ' + lines[i].strip()
+                i += 1
+            i -= 1
+            tag = 'ol' if ordered else 'ul'
+            out.append('<%s>%s</%s>' % (tag, ''.join('<li>%s</li>' % inline(x) for x in items), tag))
+        elif not ln.strip():
+            flush()
+        else:
+            para.append(ln.strip())
+        i += 1
+    flush()
+    return '\n'.join(out), toc
+
+
+def front(text):
+    meta = {}
+    if text.startswith('---\n'):
+        end = text.index('\n---\n', 4)
+        for ln in text[4:end].split('\n'):
+            k, _, v = ln.partition(':')
+            meta[k.strip()] = v.strip()
+        text = text[end + 5:]
+    return meta, text
+
+
+# ---------- 틀 ----------
+JAW_SVG = '<svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>'
+SOON_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>'
+FOUND_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg>'
+FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E"
+
+
+def page(title, desc, up, active, kicker, h1, lede, side, body):
+    """up = 사이트 뿌리까지 (../ · ../../) · active = manual | ai | ref"""
+    d = up + 'docs/'
+    tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'index.html#reference', 'Library reference')]
+    tabhtml = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if k == active else '', t) for k, h, t in tabs)
+    return f'''<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)}</title>
+<meta name="description" content="{html.escape(desc)}">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="{html.escape(title)}">
+<meta property="og:description" content="{html.escape(desc)}">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="{FAVICON}">
+<link rel="stylesheet" href="{d}docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="{up}" aria-label="Snacks Found. home">{FOUND_SVG}<span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="{up}jawbreaker/" aria-current="page">{JAW_SVG}<span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="{up}#coming-soon">{SOON_SVG}<span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in">{tabhtml}<span class="ver">v{VERSION}</span></div></nav>
+<div class="page">
+  <aside class="side">{side}</aside>
+  <main>
+    <div class="top">
+      <div class="kicker">{html.escape(kicker)}</div>
+      <h1>{h1}</h1>
+      <p class="lede">{lede}</p>
+    </div>
+{body}
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="{up}i18n.js"></script>
+</body>
+</html>
+'''
+
+
+def toc_html(toc, extra=''):
+    return '<div class="toc"><b>On this page</b>' + ''.join('<a href="#%s">%s</a>' % (a, t) for a, t in toc) + '</div>' + extra
+
+
+def reflist(up_to_docs):
+    return '<div class="reflist">' + ''.join('<a href="%sreference/%s.html"><code>%s</code></a>' % (up_to_docs, n, n) for n in libs()) + '</div>'
+
+
+# ---------- 설명서 · AI 가이드 ----------
+def build_md(name, out, active):
+    meta, text = front(read(os.path.join(SRC, name)))
+    body, toc = md(text)
+    body = body.replace('@@REFLIST@@', reflist(''))
+    write(os.path.join(OUT, out), page(meta['title'] + ' · Snacks Found.', meta.get('lede', ''), '../', active,
+                                       meta.get('kicker', ''), html.escape(meta['title']), inline(meta.get('lede', '')), toc_html(toc), body))
+
+
+# ---------- 라이브러리 레퍼런스 (.jbl → HTML) ----------
+SEC = re.compile(r'^──\s*(.*?)\s*─*$')
+
+
+def build_ref():
+    names = libs()
+    for n in names:
+        raw = read(os.path.join(JBL, n + '.jbl')).rstrip('\n').split('\n')
+        lines = [re.sub(r'^// ?', '', l) for l in raw]
+        first = lines[0]
+        lede = first.split('—', 1)[1].strip() if '—' in first else ''
+        blocks, cur, secs = [], [], []
+        title = None
+
+        def close():
+            while cur and not cur[-1].strip():
+                cur.pop()
+            while cur and not cur[0].strip():
+                cur.pop(0)
+            if cur or title:
+                blocks.append((title, '\n'.join(cur)))
+
+        for l in lines[1:]:
+            m = SEC.match(l.strip())
+            if m:
+                close()
+                cur = []
+                title = m.group(1).strip()
+            else:
+                cur.append(l)
+        close()
+        body = []
+        for t, txt in blocks:
+            if t:
+                sid = slug(t) or 'section'
+                secs.append((sid, t))
+                body.append('<h2 id="%s">%s</h2>' % (sid, html.escape(t)))
+            if txt.strip():
+                body.append('<pre class="code ref"><code>%s</code></pre>' % hl(txt, True))
+        side = toc_html(secs) + '<div class="toc"><b>Libraries</b>' + ''.join(
+            '<a href="%s.html"%s>%s</a>' % (x, ' aria-current="page"' if x == n else '', x) for x in names) + '</div>'
+        note = '<p class="note">The same text as the built-in reference in JawBreaker Dev. %s. Back to the <a href="../index.html">manual</a>.</p>' % VERSION
+        write(os.path.join(OUT, 'reference', n + '.html'),
+              page('%s reference · JawBreaker' % n, lede or ('%s library reference' % n), '../../', 'ref',
+                   'Library reference · JawBreaker %s' % VERSION, '<code>%s</code>' % html.escape(n), html.escape(lede), side,
+                   note + '\n' + '\n'.join(body)))
+    return names
+
+
+# ---------- AI 에 붙여 넣는 파일 ----------
+def build_ai():
+    head = read(os.path.join(AI, 'head-en.md'))
+    head = head.replace('@@A@@', read(os.path.join(AI, 'sample-2d-en.jb')).rstrip('\n'))
+    head = head.replace('@@B@@', read(os.path.join(AI, 'sample-3d-en.jb')).rstrip('\n'))
+    names = libs()
+    out = [head.rstrip('\n'), '', 'Appendix contents: ' + ' · '.join(names), '']
+    for n in names:
+        out += ['## Appendix · %s' % n, '', '```jb', read(os.path.join(JBL, n + '.jbl')).rstrip('\n'), '```', '']
+    write(os.path.join(OUT, 'jawbreaker-ai-guide.md'), '\n'.join(out))
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'genguide.py')], check=True)
+    write(os.path.join(OUT, 'jawbreaker-ai-guide-ko.md'), read(os.path.join(AI, 'jawbreaker-guide.md')))
+
+
+if __name__ == '__main__':
+    build_md('manual.md', 'index.html', 'manual')
+    build_md('vibe-coding.md', 'vibe-coding.html', 'ai')
+    n = build_ref()
+    build_ai()
+    print('site/docs: index.html · vibe-coding.html · reference/ %d · AI guides (JDH %s)' % (len(n), VERSION))

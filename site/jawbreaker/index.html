@@ -6,6 +6,17 @@
 <title data-t="jawbreaker.title">JawBreaker · Snacks Found.</title>
 <meta name="description" data-t-attr="content:jawbreaker.description" content="JawBreaker is a programming language and editor by Snacks Found.">
 <meta name="theme-color" content="#0e0e10">
+<!-- 공유 미리보기 (그림: tools/genog.js) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="JawBreaker · Snacks Found.">
+<meta property="og:description" content="JawBreaker is a programming language and editor by Snacks Found.">
+<meta property="og:url" content="https://yeongdukdaegae.github.io/JBH/jawbreaker/">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
 <!--
   JawBreaker 소개 페이지 — 첫 페이지 (../index.html) 의 JawBreaker 아이콘을 누르면 옴
@@ -65,6 +76,11 @@ h1{margin:4px 0 12px;font-size:clamp(28px,3.8vw,42px);line-height:1.15;color:var
 .btn:hover{background:var(--panel2)}
 .btn.primary{background:var(--jaw);color:#fff;border-color:var(--jaw)}
 .btn.primary:hover{background:#1f50d4}
+.btn.big{font-size:17px;padding:14px 44px}   /* 맨 위 Download 크게 */
+.ctas.sub{margin-top:10px}
+.btn.doc{border-color:var(--jaw);color:var(--strong)}   /* 설명서 · AI 가이드 (site/docs/) 강조 */
+.btn.doc:hover{background:var(--jaw);color:#fff}
+.btn.doc svg{width:16px;height:16px;color:var(--jaw-text)}.btn.doc:hover svg{color:#fff}
 
 /* 구역 */
 section.block{padding:64px 0;border-bottom:1px solid var(--line)}
@@ -171,8 +187,12 @@ footer a{color:var(--dim)}
     <h1 data-t-html="jawbreaker.hero.title_html">Hard on the outside.<br>Sweet all the way through.</h1>
     <p class="lede" data-t-html="jawbreaker.hero.lede_html">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
     <div class="ctas">
-      <a class="btn primary" href="#releases" data-t="jawbreaker.hero.download">Download</a>
+      <a class="btn primary big" href="#releases" data-t="jawbreaker.hero.download">Download</a>
+    </div>
+    <div class="ctas sub">
       <a class="btn" href="#taste" data-t="jawbreaker.hero.inspect">Inspect the Code</a>
+      <a class="btn doc" href="../docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
+      <a class="btn doc" href="../docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
     </div>
   </div>
 </section>
@@ -296,6 +316,8 @@ run{
     <p data-t="jawbreaker.end.text">JawBreaker is free and open source under the Apache License 2.0.</p>
     <div class="ctas">
       <a class="btn primary" href="#releases" data-t="jawbreaker.end.download">Download JawBreaker Dev. Now.</a>
+      <a class="btn doc" href="../docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
+      <a class="btn doc" href="../docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
     </div>
   </div>

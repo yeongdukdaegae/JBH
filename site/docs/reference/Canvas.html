@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canvas reference · JawBreaker</title>
+<meta name="description" content="built-in sub-library of DisPlayer · input · scenes (read-only reference)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Canvas reference · JawBreaker">
+<meta property="og:description" content="built-in sub-library of DisPlayer · input · scenes (read-only reference)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#values-read-only-names-follow-your-alias">Values (read-only; names follow your alias)</a><a href="#scenes">Scenes</a><a href="#example">Example</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html" aria-current="page">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>Canvas</code></h1>
+      <p class="lede">built-in sub-library of DisPlayer · input · scenes (read-only reference)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<pre class="code ref"><code>It depends on DisPlayer: the same file needs Use <span class="a">DisPlayer</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code ref"><code>  Use DisPlayer call dis;
+  Use Canvas call can;</code></pre>
+<h2 id="values-read-only-names-follow-your-alias">Values (read-only; names follow your alias)</h2>
+<pre class="code ref"><code>  <span class="a">can</span>.<span class="f">ScreenClicked</span>            1 while the screen (display) is pressed, otherwise 0  (bit)
+                               · mouse · touch · pen · not the ✕ bar at the top
+                               · even a quick tap stays 1 for at least 1 frame (checking every frame won&#x27;t miss it)
+                               · 0 while the display is closed
+  <span class="a">can</span>.<span class="f">MouseX</span> · <span class="a">can</span>.<span class="f">MouseY</span>      mouse (touch) position (float) — same coordinates as objects
+  <span class="a">can</span>.<span class="f">Wheel</span>                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
+                               · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
+  <span class="a">can</span>.<span class="f">TouchCount</span>               number of fingers on the screen (int · the mouse is not counted)
+  <span class="a">can</span>.<span class="f">Touch1X</span> · <span class="a">can</span>.<span class="f">Touch1Y</span>    first finger position (float · in touch order) · <span class="a">can</span>.<span class="f">Touch2X</span> · <span class="a">can</span>.<span class="f">Touch2Y</span> = second — 0 if none
+                               · pinch zoom = the distance between two fingers (<span class="a">e</span>.<span class="f">g</span>. lib/<span class="a">pinchzoom</span>.<span class="f">jbl</span> in examples/chip)
+  <span class="a">can</span>.<span class="f">setUi</span>(<span class="s">&quot;id&quot;</span>);             fix the object to the camera (UI) — from then on its position is a screen coordinate ([0, 0] = screen center · up +)
+                               · it stays put at the same size whatever the camera does · drawn above world objects (UI among itself by layer)
+                               · buttons · isMouseTouched use screen coordinates · it never hits colliders · triggers · setRenderLimit doesn&#x27;t apply
+                               · its children (and theirs) become UI too · an object later made a child of a UI object becomes UI as well
+                               · <span class="s">&quot;&lt;tag&gt;&quot;</span> works · <span class="a">e</span>.<span class="f">g</span>. HP bars · dialog boxes · menus
+  <span class="a">can</span>.<span class="f">setasButton</span>(<span class="s">&quot;id&quot;</span>);       makes the object a button (<span class="s">&quot;&lt;tag&gt;&quot;</span> · <span class="s">&quot;&quot;</span> (itself) work)
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">IsButtonClicked</span>   1 when the button was pressed and released on it  (bit)
+                               · one click is 1 only once (reading it resets it) — check it every frame in a loop
+                               · clicks from before it became a button · clicks older than 0.5 s don&#x27;t count
+                               · 0 while the button is disabled or not in the current scene · an error on non-buttons
+                               · in a bound file, <span class="a">can</span>.<span class="f">obj</span>.<span class="f">IsButtonClicked</span> = itself
+                               · <span class="a">e</span>.<span class="f">g</span>. <span class="a">can</span>.<span class="f">setasButton</span>(<span class="s">&quot;start&quot;</span>);  loop{ if [<span class="a">can</span>.<span class="f">obj</span>.<span class="f">start</span>.<span class="f">IsButtonClicked</span>]{ print(<span class="s">&quot;start&quot;</span>); } <span class="a">dis</span>.<span class="f">waitF</span>(1); }
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">IsButtonPushed</span>    1 while the button is held (bit) — a finger · mouse pressed down over it (several fingers work)
+                               · even a very short press is 1 for at least 1 frame · <span class="a">e</span>.<span class="f">g</span>. run while held  loop{ if [<span class="a">can</span>.<span class="f">obj</span>.<span class="f">run</span>.<span class="f">IsButtonPushed</span>]{ … } <span class="a">dis</span>.<span class="f">waitF</span>(1); }
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">IsButtonRelease</span>   1 the moment a press on the button is let go (bit) — released anywhere · once (reading resets it) · older than 0.5 s doesn&#x27;t count
+                               · IsButtonReleased works too · in a bound file, <span class="a">can</span>.<span class="f">obj</span>.<span class="f">IsButtonPushed</span> without an id = itself
+  <span class="a">can</span>.<span class="f">bindInput</span>(<span class="s">&quot;button id&quot;</span>) to (<span class="s">&quot;key&quot;</span>);
+                               while that button is held, the key counts as pressed — <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;key&quot;</span>) is 1
+                               · makes it a button if it isn&#x27;t one · one key per button (calling again replaces it · to (<span class="s">&quot;&quot;</span>) unbinds)
+                               · several fingers can hold several buttons at once (an on-screen joypad)
+                               · a quick tap stays 1 for at least 1 frame · disabled buttons or ones not in the current scene don&#x27;t press
+                               · <span class="a">e</span>.<span class="f">g</span>. <span class="a">can</span>.<span class="f">bindInput</span>(<span class="s">&quot;btnLeft&quot;</span>) to (<span class="s">&quot;left&quot;</span>);  <span class="a">can</span>.<span class="f">bindInput</span>(<span class="s">&quot;btnJump&quot;</span>) to (<span class="s">&quot;space&quot;</span>);
+  (key input, <span class="a">jaw</span>.<span class="f">isKeyInput</span>, moved to the jawbreaker library)
+                               · (0, 0) = center of the screen · right and up are +
+                               · the mouse updates while hovering too · touch = where you press / drag
+                               · keeps the last position when the pointer leaves · starts at (0, 0)
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">isMouseTouched</span>    1 while the mouse (touch) is over that object (bit)
+                               · rectangles · text use their box, circles the circle (ellipse) · overlapping objects are all 1
+                               · touch counts only while pressing · 0 off screen · ignores opacity and layers
+                               · pressing the object: [<span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">isMouseTouched</span> &amp;&amp; <span class="a">can</span>.<span class="f">ScreenClicked</span>]
+                               · in a bound file, <span class="a">can</span>.<span class="f">obj</span>.<span class="f">isMouseTouched</span> = the object itself
+  <span class="a">can</span>.<span class="f">setText</span>([x, y], <span class="s">&quot;text&quot;</span>, <span class="s">&quot;id&quot;</span>, size, outline, color);   2D screen text — same as <span class="a">dis</span>.<span class="f">setText</span> in a 2D scene and <span class="a">oje</span>.<span class="f">setText</span>([x, y]) in a 3D scene
+  <span class="a">can</span>.<span class="f">TouchedObj</span>               id of the object under the mouse (touch) now (string · <span class="s">&quot;&quot;</span> if none) — UI first · then 3D models (the model id, not the face) · then 2D objects
+                               · Canvas (buttons · setUi · scenes · isMouseTouched) works in 3D scenes too</code></pre>
+<h2 id="scenes">Scenes</h2>
+<pre class="code ref"><code>  <span class="a">can</span>.<span class="f">setUpScene</span>();            enable scenes (before any scene command!) — the current screen is the first scene (no name)
+                               · objects that already exist belong to the first scene
+                               · every scene must call <span class="a">dis</span>.<span class="f">setDisplay</span>(); (or <span class="a">oje</span>.<span class="f">setDisplay</span>();) and setupObject(); itself — that decides whether the scene is 2D (DisPlayer) or 3D (obJector) · the background colour (setDisplayColor) is per scene too
+                               · mixing DisPlayer and obJector in the same scene stops that line with a Brothers Burst error (also colliders · SeongBin in a 3D scene · jook · YunMint in a 2D scene) · other scenes are not affected
+  <span class="a">can</span>.<span class="f">nameScene</span>(<span class="s">&quot;name&quot;</span>);       name the current scene
+  <span class="a">can</span>.<span class="f">setScene</span>(<span class="s">&quot;name&quot;</span>);        create a new scene (doesn&#x27;t move there)
+  <span class="a">can</span>.<span class="f">sendtoScene</span>(<span class="s">&quot;name&quot;</span>);     move to that scene
+                               · only objects that can exist there are drawn · move · collide · trigger · get mouse hits
+                               · the others aren&#x27;t deleted; they rest and reappear unchanged when you come back
+  <span class="a">can</span>.<span class="f">popupScene</span>(<span class="s">&quot;name&quot;</span>);      freeze the whole current scene and open that scene (menu · dialog · pause screen …)
+                               · frozen: the current scene&#x27;s scene code · objects · bound code · motion · animations · remaining wait time
+                               · the code that called it waits until the popup is closed, then goes on
+                               · the popup&#x27;s scene code (BelongScene) starts fresh each time · popups can stack
+                               · sendtoScene while a popup is open discards the popups and frozen scenes · not in the C conversion yet
+  <span class="a">can</span>.<span class="f">closeScene</span>();            close the popup scene → the frozen scene resumes exactly where it stopped (camera too)
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">setExistableScene</span>(<span class="s">&quot;scene&quot;</span>, <span class="s">&quot;id&quot;</span>);
+                               add a scene the object can exist in (call again for more · <span class="s">&quot;*&quot;</span> = every scene)
+                               · a new object exists only in the scene it was created in · the id can be <span class="s">&quot;&lt;tag&gt;&quot;</span> or <span class="s">&quot;&quot;</span> (itself)
+  <span class="a">can</span>.<span class="f">SceneName</span>                the current scene&#x27;s name (string · <span class="s">&quot;&quot;</span> if it has no name)
+  <span class="a">can</span>.<span class="f">BelongScene</span>(<span class="s">&quot;scene&quot;</span>);    directly inside run{ } — like <span class="a">dis</span>.<span class="f">BelongObj</span>, binds this whole file to that scene
+                               entering the scene runs this file&#x27;s run{ } · leaving stops it (coming back starts over)
+  · code bound to an object pauses while that object isn&#x27;t in the current scene or is disabled, then continues
+  · <span class="a">e</span>.<span class="f">g</span>. <span class="a">can</span>.<span class="f">setUpScene</span>(); <span class="a">can</span>.<span class="f">nameScene</span>(<span class="s">&quot;title&quot;</span>); <span class="a">can</span>.<span class="f">setScene</span>(<span class="s">&quot;game&quot;</span>);
+         <span class="a">dis</span>.<span class="f">setObject</span>([0, 0], <span class="s">&quot;hud&quot;</span>, [100, 20], <span class="s">&quot;#fff&quot;</span>); <span class="a">can</span>.<span class="f">obj</span>.<span class="f">setExistableScene</span>(<span class="s">&quot;*&quot;</span>, <span class="s">&quot;hud&quot;</span>);
+         if [<span class="a">can</span>.<span class="f">ScreenClicked</span>]{ <span class="a">can</span>.<span class="f">sendtoScene</span>(<span class="s">&quot;game&quot;</span>); }</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code ref"><code>  Use DisPlayer call dis;
+  Use Canvas call can;
+  run{
+      <span class="a">dis</span>.<span class="f">setDisplay</span>();
+      <span class="a">dis</span>.<span class="f">setupObject</span>();
+      <span class="a">dis</span>.<span class="f">setObject</span>([0, 0], <span class="s">&quot;box&quot;</span>, [80, 80], <span class="s">&quot;#5c68ff&quot;</span>);
+      loop{
+          obj.<span class="f">box</span>.<span class="f">Position</span> = [<span class="a">can</span>.<span class="f">MouseX</span>, <span class="a">can</span>.<span class="f">MouseY</span>];   <span class="c">// follows the mouse</span>
+          if [<span class="a">can</span>.<span class="f">ScreenClicked</span>]{ obj.<span class="f">box</span>.<span class="f">Color</span> = <span class="s">&quot;#ffd166&quot;</span>; }
+          else{ obj.<span class="f">box</span>.<span class="f">Color</span> = <span class="s">&quot;#5c68ff&quot;</span>; }
+          <span class="a">dis</span>.<span class="f">waitF</span>(1);
+      }
+  }</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>
