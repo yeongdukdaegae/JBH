@@ -4,6 +4,9 @@
 改進
 - 圖形: tra.setCloud 的雲在地面投下陰影 (GPU · HTML · 軟體繪製 · 太陽方向 · 隨距離變淡) · 點霧接觸地面的下部柔和淡出 · 2D 霧 (dis.setFog) 不再穿過碰撞體 (地面 · 牆) 而是沿表面流動 · 軟體繪製的太陽陰影 (opx.setShadow) 也包括螢幕外 · 螢幕邊緣物體的陰影
 - 編譯器: 編譯後的程式碼直接讀取 obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel (每處記住物件查找 · 重複讀取約快 5 倍) · JawBreaker Dev. 的 ▶ 執行也使用編譯後的程式碼 (Windows · 編譯失敗時由直譯器執行)
+- Dev.: JSON 檔案像 VS Code 一樣著色 (鍵 · 字串值 · 數字 · true/false/null · 括號依深度著色) · 編輯時只重繪改動的行,文字不再閃爍
+- Linux Dev.: JSON 著色 (與 Windows 相同) · ▶ 執行編譯後的程式碼 (jdh run · 失敗時用直譯器) · 高解析度螢幕縮放 (Wayland 輸出縮放 · Xft.dpi · JBDEV_SCALE)
+- 點霧: 碰到後方 · 側面山丘的霧片在貼近地面處也柔和淡出
 
 0.10.3
 新增

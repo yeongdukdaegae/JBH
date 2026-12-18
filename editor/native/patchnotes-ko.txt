@@ -4,6 +4,9 @@
 개선
 - 그래픽: tra.setCloud 구름이 땅에 그림자를 드리움 (GPU · HTML · 기본 그리기 · 해 방향 · 거리에 따라 옅어짐) · 점 안개가 땅에 닿는 아랫부분을 부드럽게 흐림 · 2D 안개 (dis.setFog) 가 충돌체 (바닥 · 벽) 를 뚫지 않고 면을 따라 흐름 · 기본 그리기의 해 그림자 (opx.setShadow) 도 화면 밖 · 화면 가장자리 물체의 그림자를 그림
 - 컴파일러: 컴파일된 코드가 obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel 을 바로 읽음 (오브젝트 이름 찾기를 자리마다 기억 · 반복 읽기 약 5배 빠름) · JawBreaker Dev. 의 ▶ 실행도 컴파일된 코드를 씀 (Windows · 컴파일하지 못하면 실행기가 해석)
+- Dev.: JSON 파일을 VS Code 처럼 칠함 (키 · 문자열 값 · 숫자 · true/false/null · 괄호 깊이별 색) · 고칠 때 바뀐 줄만 다시 칠해 글자가 깜빡이지 않음
+- 리눅스 Dev.: JSON 색 (Windows 와 같음) · ▶ 실행이 컴파일된 코드로 돎 (jdh run · 실패하면 해석 실행) · 고해상도 화면 배율 (Wayland 출력 배율 · Xft.dpi · JBDEV_SCALE)
+- 점 안개: 뒤 · 옆 언덕에 닿는 판도 땅 가까운 곳을 부드럽게 흐림
 
 0.10.3
 추가

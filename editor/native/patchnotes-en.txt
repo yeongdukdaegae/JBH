@@ -4,6 +4,9 @@ Added
 Improved
 - Graphics: tra.setCloud clouds cast shadows on the ground (GPU · HTML · software · sun direction · fade with distance) · point fog fades softly where it meets the ground · 2D fog (dis.setFog) flows along colliders (floors · walls) instead of passing through · software sun shadows (opx.setShadow) now include objects off screen or at the screen edge
 - Compiler: compiled code reads obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel directly (the object lookup is remembered per place · repeated reads about 5× faster) · ▶ Run in JawBreaker Dev. also uses compiled code (Windows · falls back to the interpreter if compiling fails)
+- Dev.: JSON files are coloured like VS Code (keys · string values · numbers · true/false/null · brackets by depth) · editing repaints only the changed lines, so text no longer flickers
+- Linux Dev.: JSON colours (same as Windows) · ▶ runs compiled code (jdh run · falls back to the interpreter on failure) · HiDPI scaling (Wayland output scale · Xft.dpi · JBDEV_SCALE)
+- Point fog: puffs touching hills behind or beside them also fade softly near the ground
 
 0.10.3
 Added
