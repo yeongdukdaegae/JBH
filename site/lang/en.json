@@ -47,13 +47,13 @@
 
     "why": {
       "kicker": "Why",
-      "title": "One file. Every layer.",
-      "text": "Most projects start as a pile of tools glued together. JawBreaker starts with one file and grows layer by layer, like the candy it is named after.",
+      "title": "One file needed to Start",
+      "text": "Most projects start as a pile of tools glued together. But, JawBreaker starts with one file and grows layer by layer, like the candy grows with layers of Sugars.",
       "items": [
-        { "title": "Readable by default", "text_html": "Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do." },
-        { "title": "Batteries included", "text_html": "2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in." },
-        { "title": "Write once, ship everywhere", "text_html": "The same code becomes a desktop app, a web page or an Android app." },
-        { "title": "Plays well with others", "text_html": "Call into C, Python and JavaScript, or write your own libraries in C." }
+        { "title": "Readable by everyone", "text_html": "Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do." },
+        { "title": "Affluent tools", "text_html": "2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in." },
+        { "title": "Written once, shipped everywhere", "text_html": "The same code becomes a desktop app, a web page or an Android app." },
+        { "title": "Link and manage well", "text_html": "Called into C, Python and JavaScript, or write your own libraries in C." }
       ]
     },
 
@@ -62,20 +62,20 @@
       "title": "A whole game in a screenful.",
       "text": "Move the paddle with ← → and catch the falling ball.",
       "points": [
-        { "title": "Libraries by name", "text_html": "<code>Use … call …;</code> brings a library in under a short alias." },
+        { "title": "a Bunch of Libraries", "text_html": "<code>Use … call …;</code> brings a library in under a short alias." },
         { "title": "Objects you can touch", "text_html": "Every object has an id; read and write it as <code>obj.ball.Ypos</code>." },
         { "title": "Loops that wait", "text_html": "<code>dis.waitF(1)</code> waits one frame — no callbacks to wire up." }
       ]
     },
 
     "editor": {
-      "kicker": "The editor",
+      "kicker": "The Editor",
       "title": "JawBreaker Dev.",
-      "text_html": "A fast, native editor built for the language — and a command-line tool, <code>jdh</code>, for everything else.",
+      "text_html": "A fast, native editor built for the language — and a command-line tool, <code>JDH</code>, for everything else.",
       "items": [
         { "title": "Autocomplete & manual", "text_html": "Every built-in command is documented right where you type." },
-        { "title": "Live preview", "text_html": "See the game run beside your code with the Emulator." },
-        { "title": "Plugins & themes", "text_html": "Extend the editor and make it yours." },
+        { "title": "Live preview", "text_html": "See the game run beside your code with the Emulator Plugin." },
+        { "title": "Plugins", "text_html": "Extend the editor and make it yours." },
         { "title": "Light on memory", "text_html": "A few megabytes of RAM, even with plugins on." }
       ]
     },
@@ -85,33 +85,33 @@
       "title": "Layers of flavor.",
       "text_html": "Built-in libraries, each a single <code>Use</code> away.",
       "libs": {
-        "jawbreaker": "core",
+        "jawbreaker": "Core",
         "DisPlayer": "2D",
         "obJector": "3D",
         "colliders": "2D physics",
         "jook": "3D physics",
-        "wakppuBall": "soft bodies",
-        "Fluwery": "liquids",
-        "SteamFunk": "gas",
-        "Terra": "terrain",
-        "optix": "light",
+        "wakppuBall": "Soft bodies",
+        "Fluwery": "Liquids",
+        "SteamFunk": "Gas",
+        "Terra": "Terrain",
+        "optix": "Light and Optics",
         "GLManager": "GPU",
-        "KefRame": "animation",
+        "KefRame": "Animation",
         "YunMint": "3D camera",
         "SeongBin": "2D camera",
-        "Canvas": "input",
-        "Magellan": "images",
-        "soundMaster": "sound",
-        "Zerver": "networking",
-        "Store": "storage",
-        "Locmitt": "peer-to-peer",
-        "PageJaw": "web pages"
+        "Canvas": "Input, GUI",
+        "Magellan": "Importing Files",
+        "soundMaster": "Sound",
+        "Zerver": "Networking with Others",
+        "Store": "Storaging",
+        "Locmitt": "Local Networks",
+        "PageJaw": "Web pages"
       }
     },
 
     "ship": {
       "kicker": "Ship it",
-      "title": "Same code, three ways out.",
+      "title": "Same code, but can be extracted in three ways out.",
       "items": [
         { "title": "EXE", "text": "A standalone desktop app for Windows, macOS and Linux." },
         { "title": "HTML", "text": "A web page that runs in any modern browser." },
@@ -122,7 +122,7 @@
     "end": {
       "title": "Ready for a bite?",
       "text": "JawBreaker is free and open source under the Apache License 2.0.",
-      "download": "Download JawBreaker Dev."
+      "download": "Download JawBreaker Dev. Now."
     },
 
     "releases": {
