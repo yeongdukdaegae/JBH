@@ -58,7 +58,7 @@ static const Spec DIS_FUNCS[] = {
     {"getVar",2,{S_,S_}},{"moveObj",1,{S_}},{"moveEase",3,{S_,M12,I_}},
     {"setText",6,{M12,S_,S_,F_,B_,C_}},{"nudgeObj",4,{S_,M12,F_,F_}},{"setTextNudge",3,{S_,I_,S_}},{"setObjNudge",2,{S_,S_}},
     {"enableScreenScale",0},{"disableScreenScale",0},{"setResol",1,{I_}},{"setParent",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"removeObj",1,{S_}},{"cloneObj",2,{S_,S_}},
-    {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
+    {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"setPIPScene",3,{S_,M12,M12}},{"offPIPScene",1,{S_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
     {"setObjCyl",4,{M12,S_,F_,C_}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,F_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjRenderable",1,{S_}},{"setObjRenderableOut",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setGlow",3,{S_,C_,F_}},
     {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",8,{M12,S_,M12,B_,B_,I_,F_,C_}},{"setFog",9,{A_,M12,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M12}},{"offFog",1,{S_}},{"clearFog",0},{NULL}};

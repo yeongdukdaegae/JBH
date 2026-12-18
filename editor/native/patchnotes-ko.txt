@@ -1,6 +1,7 @@
 0.10.4
 추가
 - 클래스 (실행자): jaw.setClass("id") — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음 · run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) 로 run 을 클래스의 부품으로 (한 run 이 여러 클래스에) · jaw.hookClass("id") to ("오브젝트") = 오브젝트마다 따로 하나 (변수도 따로 · id "&" · obj. = 그 오브젝트) · 그 오브젝트가 있을 때만 존재 · jaw.runClass("id") = 부품 run 들을 함수처럼 한 번씩
+- 장면 칸: dis.setPIPScene("장면", [x, y], [w, h]) — 다른 장면 (3D obJector 장면도) 을 2D 화면의 칸 안에 그림 (2D 슬라이드 안에 3D 모델) · 칸 장면은 계속 돌고 칸 안 누르기 · 끌기를 받음 · dis.offPIPScene("장면") · 레이어는 dis.setObjLayer("장면", n) · HTML 은 아직
 개선
 - 그래픽: tra.setCloud 구름이 땅에 그림자를 드리움 (GPU · HTML · 기본 그리기 · 해 방향 · 거리에 따라 옅어짐) · 점 안개가 땅에 닿는 아랫부분을 부드럽게 흐림 · 2D 안개 (dis.setFog) 가 충돌체 (바닥 · 벽) 를 뚫지 않고 면을 따라 흐름 · 기본 그리기의 해 그림자 (opx.setShadow) 도 화면 밖 · 화면 가장자리 물체의 그림자를 그림
 - 컴파일러: 컴파일된 코드가 obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel 을 바로 읽음 (오브젝트 이름 찾기를 자리마다 기억 · 반복 읽기 약 5배 빠름) · JawBreaker Dev. 의 ▶ 실행도 컴파일된 코드를 씀 (Windows · 컴파일하지 못하면 실행기가 해석)

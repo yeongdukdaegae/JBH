@@ -77,19 +77,21 @@ static void born(Obj *o, Node *n) {
     if (spawnDepth >= 64) RT(n, "귀속된 파일이 오브젝트를 너무 깊게 연달아 만들고 있습니다");
     spawnDepth++;
     Inst **made = jb_alloc(sizeof(Inst*) * (b->n + 1)); int nm = 0;
-    for (int i = 0; i < b->n; i++) { Inst *in = initInst(o, b->files[i]); if (in) made[nm++] = in; }
+    for (int i = 0; i < b->n; i++) { Inst *in = initInst(o, b->files[i]); if (in) { if (PIP_IN >= 0) in->tk->scn = curScene + 1; made[nm++] = in; } }
     for (int i = 0; i < nm; i++) if (!made[i]->tk->dead) startInst(o, made[i]);
     free(made);
     spawnDepth--;
 }
-static void runSceneCode(const char *name) {
+static void runSceneCodeTo(const char *name, Tk ***L, int *nL, int scn);
+static void runSceneCode(const char *name) { runSceneCodeTo(name, &sceneInsts, &nSceneInsts, 0); }
+static void runSceneCodeTo(const char *name, Tk ***L, int *nL, int scn) {   /* scn = 장면 칸이면 그 장면 + 1 (그 run 의 명령은 칸 장면 안에서) */
     if (!name || !*name) return;
     Belong *b = NULL; for (int i = 0; i < P.nsceneBelongs; i++) if (!strcmp(P.sceneBelongs[i].id, name)) b = &P.sceneBelongs[i];
     if (!b) return;
     for (int i = 0; i < b->n; i++) {
         Module *m = task_by_path(b->files[i]);
-        Tk *tk = jb_calloc(sizeof(Tk)); Env *env = env_new(NULL); env->tk = tk;
-        sceneInsts = jb_realloc(sceneInsts, sizeof(Tk*) * (nSceneInsts + 1)); sceneInsts[nSceneInsts++] = tk;
+        Tk *tk = jb_calloc(sizeof(Tk)); tk->scn = scn; Env *env = env_new(NULL); env->tk = tk;
+        *L = jb_realloc(*L, sizeof(Tk*) * (*nL + 1)); (*L)[(*nL)++] = tk;
         rt_sys("⊕ %s → 장면 %s", b->files[i], name);
         const char *prev = C.selfNow;
         rt_module_vars(m, env);
@@ -320,7 +322,7 @@ void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old) {
     if (target->key == K_VEL) physKick(o);
     else { if (target->key == K_POS) shiftKids(o->id, k == 0 ? v - old : 0, k == 1 ? v - old : 0, NULL); redraw(); }
 }
-Value gfx_value(Node *e, Env *env) {
+static Value gfxValue0(Node *e, Env *env) {
     switch (e->k) {
     case N_OBJPROP: {
         Obj *o = objT(e, env); if (o->kind == OK_TEXT) fitText(o);
@@ -645,7 +647,7 @@ static int waitFrames(double n0, Env *env, Node *c) {
 }
 static int popClosed(void *p) { return ((Pop *)p)->closed; }
 
-int gfx_call(Node *c, Env *env) {
+static int gfxCall0(Node *c, Env *env) {
     C.selfNow = env_self(env);
     if (c->target == M_DIS || c->target == M_COL || c->target == M_MAG || c->target == M_CAN) {
         int k = tagArg(c->name);

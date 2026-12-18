@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+run {
+    can.BelongScene("model");
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setCube([0, 0, 0], [1, 1, 1], "box", "#ffc04d");
+    oje.setCamera([2.2, 1.6, 3], [0, 0, 0]);
+    print("pip 3d " + can.SceneName);
+    var float call t = 0;
+    loop [for (120)] {
+        t = t + 3;
+        oje.setRotation("box", [t * 0.5, t, 0]);
+        jaw.wait(16);
+        if [t == 60] { print("pip rot " + obj.box.Xpos); }
+    }
+}

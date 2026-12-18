@@ -534,6 +534,13 @@ jobs:
           jdh build exe ClsGame -o clsx 2>&1 | tail -1
           ./clsx --no-box < /dev/null > cls-c.txt 2>&1 || true
           for e in 'ai part hp 3' 'tool hp 13' 'second ai part' 'make dog' 'pet amp y 5' 'pet alive x 70 n 2' 'main end'; do grep -qxF "$e" cls-c.txt || { echo "✖ 클래스: 컴파일한 EXE 에 없음: $e"; exit 1; }; done
+      - name: 장면 칸 — dis.setPIPScene · 칸 장면 run 이 돎 · 옮기기 · 끄기 · 다시 켜면 run 새로 시작
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PipGame && cp tests/fixtures/pip-main.jb PipGame/main.jb && cp tests/fixtures/pip-three.jb PipGame/three.jb
+          (cd PipGame && timeout 15 jawbreaker . < /dev/null 2>&1 || true) | tee pip.txt
+          for e in 'pip 3d model' 'pip rot 0' 'pip moved' 'pip off' 'pip again' 'pip main slide -150'; do grep -qxF "$e" pip.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
+          [ "$(grep -cxF 'pip 3d model' pip.txt)" = 2 ] || { echo "✖ 장면 칸: 끈 뒤 다시 켜면 장면 run 이 새로 시작해야 함"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

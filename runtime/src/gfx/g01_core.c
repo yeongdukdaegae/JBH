@@ -188,9 +188,10 @@ static void checkTriggers(void);
 static void fitText(Obj *o);
 
 /* ---------- 살아 있음 (활성 · 지금 장면) ---------- */
+static int pipLive(int s); static int liveDraw, PIP_IN;   /* 장면 칸 (g03b_pip.c): 칸 장면의 오브젝트도 살아 있음 (물리 · 애니메이션) · 그리기 목록만 그 장면 것 */
 static int inScene(Obj *x) {
     if (!x->hasScenes) return 1;
-    for (int i = 0; i < x->nscenes; i++) if (x->scenes[i] == -1 || x->scenes[i] == curScene) return 1;
+    for (int i = 0; i < x->nscenes; i++) if (x->scenes[i] == -1 || x->scenes[i] == curScene || (!liveDraw && pipLive(x->scenes[i]))) return 1;
     return 0;
 }
 int gfx_live(Obj *o) {
@@ -226,7 +227,7 @@ void gfx_draw_list(DrawList *dl) {
     int cacheOK = !dlOff && !offOn && !sceneOn && renderLim <= 0;   /* 목록이 그대로면 (만들기 · 지우기 · 목록을 바꿀 수 있는 명령 없음) 지난 프레임 목록 그대로 — 오브젝트 2 만 개를 매 프레임 훑지 않음 */
     if (cacheOK && dlG == OBJ_GEN && dlC.v) { for (int i = 0; i < nTX; i++) fitText(TX[i]); *dl = dlC; dl->hasCam = k; dl->camX = cx; dl->camY = cy; dl->camZ = cz; dl->gen = dlG; return; }
     if (cap < NORD + 1) { cap = NORD + 64; buf = jb_realloc(buf, sizeof(Obj*) * cap); buf2 = jb_realloc(buf2, sizeof(Obj*) * cap); }
-    int n = 0, n2 = 0; nTX = 0;
+    int n = 0, n2 = 0; nTX = 0; liveDraw = 1;
     FOR_OBJ(o) {
         if (o->kind == OK_F3D) continue;   /* 3D 면 (id_1 …) 은 모델이 fids 로 찾아 그림 — 목록에서 빼면 매 프레임 그리기 고리 (3D · 2D) 가 나무 2 만 그루의 면 4 만 개를 건너뛰지 않아도 됨 */
         if ((offOn || sceneOn) && !live(o)) continue;
@@ -238,6 +239,7 @@ void gfx_draw_list(DrawList *dl) {
         buf[n++] = o;
         if (o->ui || (o->kind != OK_M3D && o->kind != OK_NONE) || (o->gas && o->gas->dim == 2)) buf2[n2++] = o;
     }
+    liveDraw = 0;
     if (layerOn) {   /* 안정 정렬 (같은 레이어는 만든 순서) — 거의 정렬된 흔한 경우는 삽입 정렬, 많이 옮겨야 하면 병합 정렬 (전에는 늘 삽입 = 최악 n²) */
         long budget = 8L * n + 64, moves = 0; int i = 1;
         for (; i < n && moves <= budget; i++) { Obj *x = buf[i]; int j = i - 1; while (j >= 0 && buf[j]->layer > x->layer) { buf[j + 1] = buf[j]; j--; moves++; } buf[j + 1] = x; }

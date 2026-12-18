@@ -255,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 親からの継承を解除 — 親から離れる
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 親の家族を解散 — 子をすべて切り離す
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 描画順 — 大きいほど上 (デフォルト 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · シーン枠 (PIP) — 別のシーンを 2D 画面の枠に描く (動き続け · 入力を受ける)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · シーン枠を消す
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · オブジェクトと子のレイヤーを n だけ上げる (負 = 下げる)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 文字オブジェクトの内容を変える (obj.id.Text = "内容"; と同じ)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · タグを付ける → id 欄に "<タグ>" と書くとすべて呼び出す

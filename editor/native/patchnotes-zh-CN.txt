@@ -1,6 +1,7 @@
 0.10.4
 新增
 - 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 每个对象各一个 (变量各自独立 · id "&" · obj. = 该对象) · 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次
+- 场景框: dis.setPIPScene("场景", [x, y], [w, h]) — 在 2D 画面的框里画另一个场景 (也可以是 3D obJector 场景，2D 幻灯片里放 3D 模型) · 框内场景继续运行并接收框内点击 · 拖动 · dis.offPIPScene("场景") · 图层用 dis.setObjLayer("场景", n) · HTML 暂不支持
 改进
 - 图形: tra.setCloud 的云在地面投下阴影 (GPU · HTML · 软件绘制 · 太阳方向 · 随距离变淡) · 点雾接触地面的下部柔和淡出 · 2D 雾 (dis.setFog) 不再穿过碰撞体 (地面 · 墙) 而是沿表面流动 · 软件绘制的太阳阴影 (opx.setShadow) 也包括屏幕外 · 屏幕边缘物体的阴影
 - 编译器: 编译后的代码直接读取 obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel (每处记住对象查找 · 重复读取约快 5 倍) · JawBreaker Dev. 的 ▶ 运行也使用编译后的代码 (Windows · 编译失败时由解释器执行)

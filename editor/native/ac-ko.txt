@@ -255,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 부모 상속 해제 — 부모에게서 떨어짐
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 부모의 가정해체 — 자식을 모두 떼어냄
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 그리는 순서 — 클수록 위 (기본 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · 장면 칸 (PIP) — 다른 장면을 2D 화면 칸 안에 그림 (계속 돎 · 입력 받음)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · 장면 칸 끄기
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · 오브젝트와 자식들의 레이어를 n 만큼 올림 (음수 = 내림)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 글자 오브젝트의 내용을 바꿈 (obj.id.Text = "내용"; 과 같음)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 태그 붙이기 → id 란에 "<태그>" 로 모두 부름

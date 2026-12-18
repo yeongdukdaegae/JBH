@@ -87,7 +87,7 @@ const char *rt_run_id(Node *run, Module *m) {
         for (const unsigned char *q = (const unsigned char *)f; *q; q++) { h ^= *q == '\\' ? '/' : *q; h *= 0x100000001b3ULL; }
         char ks[24]; snprintf(ks, sizeof ks, "#%d", k); for (const unsigned char *q = (const unsigned char *)ks; *q; q++) { h ^= *q; h *= 0x100000001b3ULL; }
         char o[24]; snprintf(o, sizeof o, "%04llx-%04llx-%04llx-%04llx", (h >> 48) & 0xffff, (h >> 32) & 0xffff, (h >> 16) & 0xffff, h & 0xffff);
-        run->str = jb_strdup(o);
+        return jb_in(o);   /* run->str 에 넣지 않음 — 그 자리는 run belongObj 표시 (넣으면 두 번째부터 장면 · 장면 칸 run 이 건너뛰어짐) */
     }
     return run->str;
 }

@@ -255,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 解除父級繼承 — 脫離父物件
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 解散父物件的家庭 — 分離所有子物件
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 繪製順序 — 越大越靠上 (預設 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · 場景框 (PIP) — 在 2D 畫面的框裡畫另一個場景 (繼續執行 · 接收輸入)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · 關閉場景框
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · 把物件及其子物件的圖層上移 n (負數 = 下移)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫

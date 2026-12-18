@@ -1,6 +1,7 @@
 0.10.4
 Added
 - Classes (runners): jaw.setClass("id") — objects with no position or shape (ghosts) · not tied to scenes · run belongClass("a", "b"){ } (or jaw.belongToClass("a"); inside a run) makes a run a part of classes (one run in several classes) · jaw.hookClass("id") to ("object") = one instance per object (own variables · id "&" · obj. = that object) · exists only while that object exists · jaw.runClass("id") = runs the part runs once each like functions
+- Scene box: dis.setPIPScene("scene", [x, y], [w, h]) — draws another scene (a 3D obJector scene too) in a box on the 2D screen (a 3D model inside a 2D slide) · the box scene keeps running and takes clicks · drags inside the box · dis.offPIPScene("scene") · layer via dis.setObjLayer("scene", n) · not in HTML yet
 Improved
 - Graphics: tra.setCloud clouds cast shadows on the ground (GPU · HTML · software · sun direction · fade with distance) · point fog fades softly where it meets the ground · 2D fog (dis.setFog) flows along colliders (floors · walls) instead of passing through · software sun shadows (opx.setShadow) now include objects off screen or at the screen edge
 - Compiler: compiled code reads obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel directly (the object lookup is remembered per place · repeated reads about 5× faster) · ▶ Run in JawBreaker Dev. also uses compiled code (Windows · falls back to the interpreter if compiling fails)

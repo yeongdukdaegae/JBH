@@ -255,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 解除父级继承 — 脱离父对象
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 解散父对象的家庭 — 分离所有子对象
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 绘制顺序 — 越大越靠上 (默认 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · 场景框 (PIP) — 在 2D 画面的框里画另一个场景 (继续运行 · 接收输入)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · 关闭场景框
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · 把对象及其子对象的图层上移 n (负数 = 下移)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用

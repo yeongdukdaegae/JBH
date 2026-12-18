@@ -255,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · leave the parent — detach from it
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · break up the family — detach all children
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · drawing order — higher is on top (default 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · scene box (PIP) — draws another scene inside a box on the 2D screen (keeps running · takes input)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · turn a scene box off
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · raise the layer of the object and its children by n (negative = lower)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · change a text object's content (same as obj.id.Text = "content";)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · add a tag → "<tag>" in an id field calls them all

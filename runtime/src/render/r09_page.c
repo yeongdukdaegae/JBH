@@ -118,6 +118,49 @@ static void cgApply(const ColGrade *C) {
     cgCpu(C);
 #endif
 }
+/* ---------- 장면 칸 (dis.setPIPScene) — 칸마다 그 장면을 판에 그려 두고 (rd_paint 앞) 2D 를 그릴 때 레이어 차례에 붙임 ----------
+ *   GL: 창의 뒤 화면 왼쪽 아래에 칸 크기로 그린 뒤 판으로 베낌 (SDL 판에 직접 그리면 GL 3D 가 위아래 뒤집힘 · 깊이 버퍼도 없음) → 붙일 때 위아래 뒤집기
+ *   기본 그리기: SDL 판에 바로 · HTML (wasm) 은 아직 없음 */
+extern int gfx_pip_n(void); extern int gfx_pip_layer(int i); extern int gfx_pip_info(int i, int *sc, float *r); extern void gfx_pip_rect(int i, const float *r); extern int gfx_pip_enter(int i); extern void gfx_pip_leave(int t);
+static struct { int sc, w, h, ok, flip; SDL_Texture *t; } PIPT[8]; static int PIPDRAW;
+static int pipTex(int sc) {
+    int f = -1; for (int k = 0; k < 8; k++) { if (PIPT[k].t && PIPT[k].sc == sc) return k; if (!PIPT[k].t && f < 0) f = k; }
+    if (f >= 0) { PIPT[f].sc = sc; PIPT[f].ok = 0; } return f;
+}
+static void pipBlit(int i) {   /* 2D 고리 안 (view 0): 칸 자리를 세계 → 화면으로 · 판이 있으면 붙임 */
+    int sc; float r[4]; double p[2], s[2]; extern int gfx_pip_geom(int i, int *sc, double *p, double *s); if (!gfx_pip_geom(i, &sc, p, s)) return;
+    float x0, y0, x1, y1; w2s(p[0] - s[0] / 2, p[1] + s[1] / 2, &x0, &y0); w2s(p[0] + s[0] / 2, p[1] - s[1] / 2, &x1, &y1);
+    r[0] = fminf(x0, x1); r[1] = fminf(y0, y1); r[2] = fabsf(x1 - x0); r[3] = fabsf(y1 - y0); gfx_pip_rect(i, r);
+#ifndef JB_WASM   /* HTML: 칸 그리기는 아직 없음 */
+    int k = pipTex(sc); if (k < 0 || !PIPT[k].t || !PIPT[k].ok) { jdh__redraw(); return; }
+    SDL_FRect d = {r[0], r[1], r[2], r[3]}; SDL_SetTextureAlphaMod(PIPT[k].t, 255); SDL_RenderCopyExF(ren, PIPT[k].t, NULL, &d, 0, NULL, PIPT[k].flip ? SDL_FLIP_VERTICAL : SDL_FLIP_NONE);
+#endif
+}
+static void gamePaint(void);
+static void pipPass(void) {
+#ifdef JB_WASM
+    return;
+#else
+    int n = gfx_pip_n(); if (!n || PIPDRAW) return;
+    int W, H; SDL_GetRendererOutputSize(ren, &W, &H);
+    static void (APIENTRY *cpTex)(GLenum, GLint, GLint, GLint, GLint, GLint, GLsizei, GLsizei); if (GLON && !cpTex) *(void **)&cpTex = SDL_GL_GetProcAddress("glCopyTexSubImage2D");
+    for (int i = 0; i < n; i++) {
+        int sc; float r[4]; if (!gfx_pip_info(i, &sc, r)) continue;
+        int w = (int)lrintf(r[2]), h = (int)lrintf(r[3]); if (w < 8 || h < 8) continue; if (w > 4096) w = 4096; if (h > 4096) h = 4096;
+        int gl = GLON && cpTex; if (gl) { if (w > W) w = W; if (h > H) h = H; }
+        int k = pipTex(sc); if (k < 0) continue;
+        if (!PIPT[k].t || PIPT[k].w != w || PIPT[k].h != h) { if (PIPT[k].t) SDL_DestroyTexture(PIPT[k].t); PIPT[k].t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, w, h); PIPT[k].w = w; PIPT[k].h = h; PIPT[k].ok = 0; if (!PIPT[k].t) continue; SDL_SetTextureBlendMode(PIPT[k].t, SDL_BLENDMODE_NONE); }
+        PIPDRAW = 1; int t = gfx_pip_enter(i);
+        if (gl) {
+            SDL_Rect vp = {0, H - h, w, h}; SDL_RenderSetViewport(ren, &vp);
+            gamePaint(); SDL_RenderFlush(ren);
+            float tw, th; if (!SDL_GL_BindTexture(PIPT[k].t, &tw, &th)) { cpTex(GL_TEXTURE_2D, 0, 0, 0, 0, 0, w, h); SDL_GL_UnbindTexture(PIPT[k].t); PIPT[k].ok = 1; PIPT[k].flip = 1; }
+            SDL_RenderSetViewport(ren, NULL);
+        } else if (SDL_SetRenderTarget(ren, PIPT[k].t) == 0) { gamePaint(); SDL_SetRenderTarget(ren, NULL); PIPT[k].ok = 1; PIPT[k].flip = 0; }
+        gfx_pip_leave(t); PIPDRAW = 0;
+    }
+#endif
+}
 static double GP_MS[4]; static int GP_N;   /* JDH_R3_STATS: 그리기 목록 · 3D · 나머지 (2D) ms */
 static void gamePaint(void) {
     double gpA = perf_now();
@@ -163,8 +206,10 @@ static void gamePaint(void) {
     cgApply(&CGR[1]);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
+    int pn = PIPDRAW ? 0 : gfx_pip_n(), pj = 0;   /* 장면 칸: 레이어 n 의 칸은 레이어 n 이하 오브젝트 뒤에 */
     for (int i = 0; i < dl.n2; i++) {   /* 2D 로 그릴 것만 (dl.v2) */
         if (dl.v2[i]->ui) { anyUi = 1; continue; }
+        while (pj < pn && gfx_pip_layer(pj) < dl.v2[i]->layer) pipBlit(pj++);
         while (xi < xn && XO[xi]->ln < dl.v2[i]->layer) xdraw(XO[xi++], TX_d * TX_z);
         if (i >= plainTo && !tileOff && plainTile(dl.v2[i])) {
             int drawn, e = tileRun(dl.v2, i, dl.n2, vx, vy, vw, vh, &drawn);
@@ -173,6 +218,7 @@ static void gamePaint(void) {
         }
         drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
+    while (pj < pn) pipBlit(pj++);
     vlineDraw2(); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
@@ -400,6 +446,7 @@ void rd_paint(void) {
     {   /* Emulator 장면 보기: 그림만 고른 장면으로 · 지금 켜진 장면이 아니면 왼쪽 위에 「장면 멈춤」 */
         extern int gfx_view_begin(void); extern void gfx_view_end(int); extern const char *gfx_view_frozen(void);
         const char *fz = gfx_view_frozen(); int vk = gfx_view_begin();
+        if (vk < 0) pipPass();   /* 장면 칸들을 먼저 판에 (Emulator 장면 보기 중에는 그대로) */
         gamePaint();
         gfx_view_end(vk);
 #ifndef JB_WASM

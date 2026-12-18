@@ -1,6 +1,7 @@
 0.10.4
 追加
 - クラス (実行者): jaw.setClass("id") — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · run belongClass("a", "b"){ } (または run 内 jaw.belongToClass("a");) で run をクラスの部品に (一つの run が複数クラスに) · jaw.hookClass("id") to ("オブジェクト") = オブジェクトごとに一つずつ (変数も別 · id "&" · obj. = そのオブジェクト) · そのオブジェクトがある間だけ存在 · jaw.runClass("id") = 部品 run を関数のように一回ずつ
+- シーン枠: dis.setPIPScene("シーン", [x, y], [w, h]) — 別のシーン (3D obJector シーンも) を 2D 画面の枠に描く (2D スライドの中に 3D モデル) · 枠のシーンは動き続け枠内のクリック · ドラッグを受ける · dis.offPIPScene("シーン") · レイヤーは dis.setObjLayer("シーン", n) · HTML はまだ
 改善
 - グラフィック: tra.setCloud の雲が地面に影を落とす (GPU · HTML · ソフトウェア描画 · 太陽の向き · 距離で薄くなる) · 点の霧が地面に触れる下側をやわらかくぼかす · 2D の霧 (dis.setFog) が当たり判定 (床 · 壁) を抜けずに面に沿って流れる · ソフトウェア描画の太陽の影 (opx.setShadow) も画面外 · 画面端の物体の影を描く
 - コンパイラ: コンパイルしたコードが obj.id.Xpos · Ypos · Xscale · Yscale · Xvel · Yvel を直接読む (オブジェクト検索を場所ごとに記憶 · 繰り返し読みが約 5 倍速い) · JawBreaker Dev. の ▶ 実行もコンパイルしたコードを使う (Windows · コンパイルできないときはインタプリタ)
