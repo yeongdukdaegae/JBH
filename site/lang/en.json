@@ -1,0 +1,149 @@
+{
+  "_help": "Snacks Found. site text. Edit the values only (keep the keys). Values marked with HTML may use <b>, <code>, <br> and <a>. {n} and {v} are filled in by the page. To add a language, copy this file to <code>.json (e.g. ko.json) and add the code to LANGS in site/i18n.js.",
+
+  "common": {
+    "brand": "Snacks Found.",
+    "products": "Products",
+    "jawbreaker": "JawBreaker",
+    "comingSoon": "Coming soon",
+    "github": "GitHub",
+    "footer": "© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next."
+  },
+
+  "home": {
+    "title": "Snacks Found.",
+    "description": "Snacks Found. — the foundation behind JawBreaker and the tools that come next.",
+    "jaw": {
+      "kicker": "Product 01",
+      "name": "JawBreaker",
+      "lede_html": "A programming language and editor. Write <b>2D, 3D, physics and servers</b> in one <code>.jb</code> file, then ship the same code as <b>EXE · HTML · APK</b>.",
+      "yourOS": "your OS",
+      "installer": "Installer",
+      "diskImage": "Disk image",
+      "archive": "Archive",
+      "debian": "Debian package",
+      "tryLite": "Try Lite in the browser →",
+      "allReleases": "All releases"
+    },
+    "soon": {
+      "kicker": "Product 02",
+      "name": "Coming soon",
+      "lede": "The next snack is still in the oven.",
+      "baking": "baking"
+    }
+  },
+
+  "jawbreaker": {
+    "title": "JawBreaker — Snacks Found.",
+    "description": "JawBreaker — a programming language and editor by Snacks Found.",
+
+    "hero": {
+      "kicker": "About JawBreaker",
+      "title_html": "Hard on the outside.<br>Sweet all the way through.",
+      "lede_html": "JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.",
+      "download": "Download",
+      "inspect": "Inspect the Code"
+    },
+
+    "why": {
+      "kicker": "Why",
+      "title": "One file. Every layer.",
+      "text": "Most projects start as a pile of tools glued together. JawBreaker starts with one file and grows layer by layer, like the candy it is named after.",
+      "items": [
+        { "title": "Readable by default", "text_html": "Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do." },
+        { "title": "Batteries included", "text_html": "2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in." },
+        { "title": "Write once, ship everywhere", "text_html": "The same code becomes a desktop app, a web page or an Android app." },
+        { "title": "Plays well with others", "text_html": "Call into C, Python and JavaScript, or write your own libraries in C." }
+      ]
+    },
+
+    "language": {
+      "kicker": "The language",
+      "title": "A whole game in a screenful.",
+      "text": "Move the paddle with ← → and catch the falling ball.",
+      "points": [
+        { "title": "Libraries by name", "text_html": "<code>Use … call …;</code> brings a library in under a short alias." },
+        { "title": "Objects you can touch", "text_html": "Every object has an id; read and write it as <code>obj.ball.Ypos</code>." },
+        { "title": "Loops that wait", "text_html": "<code>dis.waitF(1)</code> waits one frame — no callbacks to wire up." }
+      ]
+    },
+
+    "editor": {
+      "kicker": "The editor",
+      "title": "JawBreaker Dev.",
+      "text_html": "A fast, native editor built for the language — and a command-line tool, <code>jdh</code>, for everything else.",
+      "items": [
+        { "title": "Autocomplete & manual", "text_html": "Every built-in command is documented right where you type." },
+        { "title": "Live preview", "text_html": "See the game run beside your code with the Emulator." },
+        { "title": "Plugins & themes", "text_html": "Extend the editor and make it yours." },
+        { "title": "Light on memory", "text_html": "A few megabytes of RAM, even with plugins on." }
+      ]
+    },
+
+    "libraries": {
+      "kicker": "Built in",
+      "title": "Layers of flavor.",
+      "text_html": "Built-in libraries, each a single <code>Use</code> away.",
+      "libs": {
+        "jawbreaker": "core",
+        "DisPlayer": "2D",
+        "obJector": "3D",
+        "colliders": "2D physics",
+        "jook": "3D physics",
+        "wakppuBall": "soft bodies",
+        "Fluwery": "liquids",
+        "SteamFunk": "gas",
+        "Terra": "terrain",
+        "optix": "light",
+        "GLManager": "GPU",
+        "KefRame": "animation",
+        "YunMint": "3D camera",
+        "SeongBin": "2D camera",
+        "Canvas": "input",
+        "Magellan": "images",
+        "soundMaster": "sound",
+        "Zerver": "networking",
+        "Store": "storage",
+        "Locmitt": "peer-to-peer",
+        "PageJaw": "web pages"
+      }
+    },
+
+    "ship": {
+      "kicker": "Ship it",
+      "title": "Same code, three ways out.",
+      "items": [
+        { "title": "EXE", "text": "A standalone desktop app for Windows, macOS and Linux." },
+        { "title": "HTML", "text": "A web page that runs in any modern browser." },
+        { "title": "APK", "text": "An Android app, touch controls included." }
+      ]
+    },
+
+    "end": {
+      "title": "Ready for a bite?",
+      "text": "JawBreaker is free and open source under the Apache License 2.0.",
+      "download": "Download JawBreaker Dev."
+    },
+
+    "releases": {
+      "kicker": "Releases",
+      "title": "Every batch, fresh out of the oven.",
+      "text": "Pick a version and your platform. The newest is at the top.",
+      "loading": "Loading releases…",
+      "showOlder": "Show {n} older releases",
+      "allOnGithub": "All releases on GitHub ↗",
+      "latest": "Latest",
+      "browser": "Browser",
+      "lite": "Lite {v}",
+      "notes": "Release notes ↗",
+      "none": "No downloads in this release",
+      "error_html": "Couldn't load the release list right now. <a href=\"https://github.com/yeongdukdaegae/JBH/releases\">See all releases on GitHub ↗</a>",
+      "os": {
+        "win": "Windows",
+        "mac": "macOS",
+        "linux": "Linux",
+        "web": "Browser"
+      }
+    }
+  }
+}
