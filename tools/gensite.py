@@ -264,6 +264,76 @@ def build_md(name, out, active):
 SEC = re.compile(r'^──\s*(.*?)\s*─*$')
 
 
+# ---------- 레퍼런스 글 → 표 (명령 | 설명) ----------
+#   .jbl 한 줄 = "명령   설명" (두 칸 이상 띄움) · 설명 칸 아래로 들여 쓴 줄 · 「·」 로 시작하는 줄 = 앞 줄 설명에 이어짐
+#   설명이 거의 없는 덩어리 (예제 프로그램) 는 코드 칸 그대로
+VER_TAG = re.compile(r'\((\d+\.\d+\.\d+[a-z]?)\)')
+
+
+def desc_html(t):
+    """설명 글: 명령 이름 · 문자열 · 판 번호를 색칠 (설명 안의 [..] · 기호는 그대로)"""
+    out = []
+    for m in re.finditer(r'("(?:[^"\\]|\\.)*")|(\b[a-zA-Z_]\w*\.[a-zA-Z_]\w*(?:\([^()]*\))?)|(\(\d+\.\d+\.\d+[a-z]?\))|([^"]+?(?=["]|\b[a-zA-Z_]\w*\.[a-zA-Z_]|\(\d+\.\d+\.\d+|$))', t):
+        st, cmd, ver, plain = m.groups()
+        if st:
+            out.append('<span class="s">%s</span>' % html.escape(st))
+        elif cmd:
+            if re.match(r'^(e\.g|i\.e)\b', cmd) or re.match(r'^\w+\.(jb|jbl|jbx|jbs|png|json|ttf|ico|wav|mp3|obj|glb|gltf|exe|html|apk|c|py|js|txt|md)\b', cmd):
+                out.append(html.escape(cmd))
+            else:
+                out.append('<code class="cmd">%s</code>' % hl(cmd))
+        elif ver:
+            out.append('<span class="ver">%s</span>' % html.escape(ver[1:-1]))
+        elif plain:
+            out.append(html.escape(plain))
+    return ''.join(out)
+
+
+def looks_code(t):
+    t = t.strip()
+    if ' — ' in t or t.startswith(('e.g', '※', '(', '·')):
+        return False
+    return bool(re.search(r'[;{}]\s*$|^\w+\.\w+\(|^(Use|var|run|func|Lib|Type|if|loop)\b|\w\(.*\)', t))
+
+
+def ref_block(txt):
+    lines = txt.split('\n')
+    rows = []          # [code, [desc lines], desc_col] · code None = 한 줄 글
+    for ln in lines:
+        if not ln.strip():
+            continue
+        ind = len(ln) - len(ln.lstrip(' '))
+        body = ln.strip()
+        prev = rows[-1] if rows else None
+        cont = prev is not None and (body.startswith('·') or (prev[2] and ind >= prev[2] - 3) or (prev[0] is not None and ind > prev[3] + 1 and (not looks_code(body) or (not prev[1] and not re.match(r'^\w+\.\w+', body)))))
+        if cont:
+            prev[1].append(body)
+            continue
+        m = re.match(r'^(.*?\S)\s{2,}(\S.*)$', body)
+        if not (m and looks_code(m.group(1))):          # 한 칸만 띄운 설명: 「명령; 설명…」
+            m = re.match(r'^(.*?[;}])\s+([a-z(\u00b7][^;]*.*)$', body)
+            if m and (not looks_code(m.group(1)) or re.match(r'^[a-z]+\.[a-zA-Z]+\(', m.group(2))):
+                m = None
+        if m and looks_code(m.group(1)):
+            rows.append([m.group(1), [m.group(2)], ind + body.index(m.group(2)), ind])
+        elif looks_code(body):
+            rows.append([body, [], 0, ind])
+        else:
+            rows.append([None, [body], 0, ind])
+    coded = sum(1 for r in rows if r[0] is not None and r[1])
+    if not rows or coded < max(1, len(rows) // 3):
+        return '<pre class="code"><code>%s</code></pre>' % hl(txt)          # 예제 · 글 덩어리
+    out = ['<div class="tbl reft"><table><tbody>']
+    for code, desc, _, _ in rows:
+        d = '<br>'.join(desc_html(x) for x in desc)
+        if code is None:
+            out.append('<tr class="txt"><td colspan="2">%s</td></tr>' % d)
+        else:
+            out.append('<tr><td class="cc"><code>%s</code></td><td>%s</td></tr>' % (hl(code), d))
+    out.append('</tbody></table></div>')
+    return ''.join(out)
+
+
 def build_ref():
     names = libs()
     for n in names:
@@ -298,7 +368,7 @@ def build_ref():
                 secs.append((sid, t))
                 body.append('<h2 id="%s">%s</h2>' % (sid, html.escape(t)))
             if txt.strip():
-                body.append('<pre class="code ref"><code>%s</code></pre>' % hl(txt, True))
+                body.append(ref_block(txt))
         side = toc_html(secs) + '<div class="toc"><b><a class="all" href="./">All libraries</a></b>' + ''.join(
             '<a href="%s.html"%s>%s</a>' % (x, ' aria-current="page"' if x == n else '', x) for x in names) + '</div>'
         note = '<p class="note">The same text as the built-in reference in JawBreaker Dev. %s. <a href="./">All libraries</a></p>' % VERSION

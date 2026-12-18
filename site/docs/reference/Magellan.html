@@ -40,82 +40,43 @@
       <p class="lede">built-in sub-library of DisPlayer · images · textures (read-only reference)</p>
     </div>
 <p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
-<pre class="code ref"><code>It depends on DisPlayer: the same file needs Use <span class="a">DisPlayer</span>.</code></pre>
+<pre class="code"><code>It depends on DisPlayer: the same file needs <span class="k">Use</span> <span class="a">DisPlayer</span>.</code></pre>
 <h2 id="use">Use</h2>
-<pre class="code ref"><code>  Use DisPlayer call dis;
-  Use Magellan call mag;</code></pre>
+<pre class="code"><code>  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Magellan <span class="k">call</span> mag;</code></pre>
 <h2 id="adding-images">Adding images</h2>
-<pre class="code ref"><code>  ☰ Open or drag and drop .<span class="f">png</span> · .<span class="f">jpg</span> · .<span class="f">gif</span> · .<span class="f">webp</span> · .<span class="f">bmp</span> files into the project
-  (zip export includes them · tap one in the file list to preview it)
-  (3D models .<span class="f">obj</span> · .<span class="f">gltf</span> · .<span class="f">glb</span> · .<span class="f">stl</span> · .<span class="f">ply</span> are named with importFile too and used by <span class="a">oje</span>.<span class="f">setModel</span>)</code></pre>
+<pre class="code"><code>  ☰ Open <span class="k">or</span> drag <span class="k">and</span> drop .<span class="f">png</span> · .<span class="f">jpg</span> · .<span class="f">gif</span> · .<span class="f">webp</span> · .<span class="f">bmp</span> files into the project
+  (zip export includes them · tap one in the file <span class="t">list</span> <span class="k">to</span> preview it)
+  (3D models .<span class="f">obj</span> · .<span class="f">gltf</span> · .<span class="f">glb</span> · .<span class="f">stl</span> · .<span class="f">ply</span> are named with importFile too <span class="k">and</span> used by <span class="a">oje</span>.<span class="f">setModel</span>)</code></pre>
 <h2 id="commands">Commands</h2>
-<pre class="code ref"><code>  <span class="a">mag</span>.<span class="f">importFolder</span>(<span class="s">&quot;path&quot;</span>);
-                               name every image · sound · font · tilemap · 3D model in that folder (subfolders too)
-                               · name = the file name without its extension (assets/sounds/<span class="a">choose</span>.<span class="f">mp3</span> → <span class="s">&quot;choose&quot;</span>)
-                               · clashing names are an error (name those with importFile) · <span class="s">&quot;&quot;</span> = the whole project · the path is a quoted constant
-  <span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;path&quot;</span>) save as (<span class="s">&quot;id&quot;</span>);
-                               gives the path a short name (id) — nothing is copied or stored; from then on the id means that path
-                               · the name is shared by the whole program (every file) · the same id again points it at another path
-                               · the path is a quoted constant (from the project root; ./ ../ from the current file)
-                               · doesn&#x27;t wait (the picture appears once the file has loaded)
-  <span class="a">mag</span>.<span class="f">setObjTexture</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]);
-                               puts the [x1, y1] ~ [x2, y2] part of the image on the object (image pixels · top-left is [0, 0])
-                               · the object&#x27;s color becomes #ffffff — changing the color tints it (multiply)
-                                 (<span class="a">dis</span>.<span class="f">setObjColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#ff8080&quot;</span>); for red · gradually with for ms too)
-                               · circles map the rectangle with its four corners cut off
-                               · polygons (<span class="a">dis</span>.<span class="f">setObjPlg</span>) — 4 corners: the image is warped to that shape (1st corner = image top-left · 2nd = top-right · 3rd = bottom-right · 4th = bottom-left)
-                                 convex = perspective (a plane seen at an angle, like a 3D face) · concave = an even bend · re-setting the corners every frame keeps the texture
-                                 3 corners: the image is spread over the box around the corners and cut to the triangle (for now)
-                               · x2 &lt; x1 flips left-right · y2 &lt; y1 flips upside down
-                               · opacity · layers · size · tags (<span class="s">&quot;&lt;tag&gt;&quot;</span>) all still work · image name <span class="s">&quot;&quot;</span> removes the texture
-                               · sprite sheets: animate by changing the cell on the same image (textures · animations below are easier)</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">importFolder</span>(<span class="s">&quot;path&quot;</span>);</code></td><td>name every image · sound · font · tilemap · 3D model in that folder (subfolders too)<br>· name = the file name without its extension (assets/sounds/choose.mp3 → <span class="s">&quot;choose&quot;</span>)<br>· clashing names are an error (name those with importFile) · <span class="s">&quot;&quot;</span> = the whole project · the path is a quoted constant</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;path&quot;</span>) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;id&quot;</span>);</code></td><td>gives the path a short name (id) — nothing is copied or stored; from then on the id means that path<br>· the name is shared by the whole program (every file) · the same id again points it at another path<br>· the path is a quoted constant (from the project root; ./ ../ from the current file)<br>· doesn&#x27;t wait (the picture appears once the file has loaded)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setObjTexture</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]);</code></td><td>puts the [x1, y1] ~ [x2, y2] part of the image on the object (image pixels · top-left is [0, 0])<br>· the object&#x27;s color becomes #ffffff — changing the color tints it (multiply)<br>(<code class="cmd"><span class="a">dis</span>.<span class="f">setObjColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#ff8080&quot;</span>)</code>; for red · gradually with for ms too)<br>· circles map the rectangle with its four corners cut off<br>· polygons (<code class="cmd"><span class="a">dis</span>.<span class="f">setObjPlg</span></code>) — 4 corners: the image is warped to that shape (1st corner = image top-left · 2nd = top-right · 3rd = bottom-right · 4th = bottom-left)<br>convex = perspective (a plane seen at an angle, like a 3D face) · concave = an even bend · re-setting the corners every frame keeps the texture<br>3 corners: the image is spread over the box around the corners and cut to the triangle (for now)<br>· x2 &lt; x1 flips left-right · y2 &lt; y1 flips upside down<br>· opacity · layers · size · tags (<span class="s">&quot;&lt;tag&gt;&quot;</span>) all still work · image name <span class="s">&quot;&quot;</span> removes the texture<br>· sprite sheets: animate by changing the cell on the same image (textures · animations below are easier)</td></tr></tbody></table></div>
 <h2 id="textures">Textures</h2>
-<pre class="code ref"><code>  <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]) save as (<span class="s">&quot;texture id&quot;</span>);
-                               make the [x1, y1] ~ [x2, y2] rectangle of an image a texture with an id (flip · range rules as setObjTexture)
-                               · ids are shared by the whole program · the same id again replaces it
-  <span class="a">mag</span>.<span class="f">wearTexture</span>(<span class="s">&quot;object id&quot;</span>, <span class="s">&quot;texture id&quot;</span>);
-                               put a texture on an object · <span class="s">&quot;&quot;</span> = remove · <span class="s">&quot;&lt;tag&gt;&quot;</span> works
-                               · the first texture turns the color #ffffff (change it to tint) · a playing animation stops
-  <span class="a">mag</span>.<span class="f">rotateTexture</span>(<span class="s">&quot;object id&quot;</span>, angle);
-                               rotate only the texture by that angle (degrees) more — counterclockwise + · negative = clockwise · immediate (no easing)
-                               · the object · its shape · mouse tests stay · corners that leave the box are cut and empty corners are transparent · multiples of 90 rotate cleanly
-                               · rectangles · circles · polygons · the angle stays when another texture is worn (undo with the opposite angle) · <span class="s">&quot;&lt;tag&gt;&quot;</span> works
-                               · the region is redrawn whenever the angle changes, so spinning a big image every frame can be slow</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;texture id&quot;</span>);</code></td><td>make the [x1, y1] ~ [x2, y2] rectangle of an image a texture with an id (flip · range rules as setObjTexture)<br>· ids are shared by the whole program · the same id again replaces it</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">wearTexture</span>(<span class="s">&quot;object id&quot;</span>, <span class="s">&quot;texture id&quot;</span>);</code></td><td>put a texture on an object · <span class="s">&quot;&quot;</span> = remove · <span class="s">&quot;&lt;tag&gt;&quot;</span> works<br>· the first texture turns the color #ffffff (change it to tint) · a playing animation stops</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">rotateTexture</span>(<span class="s">&quot;object id&quot;</span>, angle);</code></td><td>rotate only the texture by that angle (degrees) more — counterclockwise + · negative = clockwise · immediate (no easing)<br>· the object · its shape · mouse tests stay · corners that leave the box are cut and empty corners are transparent · multiples of 90 rotate cleanly<br>· rectangles · circles · polygons · the angle stays when another texture is worn (undo with the opposite angle) · <span class="s">&quot;&lt;tag&gt;&quot;</span> works<br>· the region is redrawn whenever the angle changes, so spinning a big image every frame can be slow</td></tr></tbody></table></div>
 <h2 id="animations">Animations</h2>
-<pre class="code ref"><code>  <span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;texture id&quot;</span>, …], ms, <span class="s">&quot;anime id&quot;</span>);
-                               an animation showing the textures in order, ms apart (a list variable works too)
-  <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">applyAnime</span>(<span class="s">&quot;anime id&quot;</span>);        play an animation (1× · once)
-  <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">runAnime</span>(<span class="s">&quot;anime id&quot;</span>, speed);   play it at that speed (2.0 = twice as fast · 0.5 = half)
-                               · plays once and stops on the last frame · doesn&#x27;t wait (the next line runs at once)
-                               · calling again while one plays (another or the same) switches after the current one ends — the last call wins
-                                 (calling runAnime(<span class="s">&quot;walk&quot;</span>, 1.0) every frame while walking repeats it seamlessly)
-  <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">breakAnime</span>();                  stop the animation — keeps the texture of the frame it stopped on · cancels the waiting next one
-  <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">animeFrame</span>                     int — the animation frame now shown (from 1) · -1 when not playing
-                               · in a bound file <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">runAnime</span>(<span class="s">&quot;walk&quot;</span>, 1.0); · <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">animeFrame</span> = the object itself
-                               · not for text · invisible objects</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;texture id&quot;</span>, …], ms, <span class="s">&quot;anime id&quot;</span>);</code></td><td>an animation showing the textures in order, ms apart (a list variable works too)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">applyAnime</span>(<span class="s">&quot;anime id&quot;</span>);</code></td><td>play an animation (1× · once)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">runAnime</span>(<span class="s">&quot;anime id&quot;</span>, speed);</code></td><td>play it at that speed (2.0 = twice as fast · 0.5 = half)<br>· plays once and stops on the last frame · doesn&#x27;t wait (the next line runs at once)<br>· calling again while one plays (another or the same) switches after the current one ends — the last call wins<br>(calling runAnime(<span class="s">&quot;walk&quot;</span>, 1.0) every frame while walking repeats it seamlessly)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">breakAnime</span>();</code></td><td>stop the animation — keeps the texture of the frame it stopped on · cancels the waiting next one</td></tr><tr class="txt"><td colspan="2">mag.obj.<code class="cmd"><span class="k">id</span>.<span class="f">animeFrame</span></code>                     int — the animation frame now shown (from 1) · -1 when not playing<br>· in a bound file mag.obj.runAnime(<span class="s">&quot;walk&quot;</span>, 1.0); · mag.obj.animeFrame = the object itself<br>· not for text · invisible objects</td></tr></tbody></table></div>
 <h2 id="example">Example</h2>
-<pre class="code ref"><code>  Use jawbreaker call jaw;
-  Use DisPlayer call dis;
-  Use Magellan call mag;
-  run{
+<pre class="code"><code>  <span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Magellan <span class="k">call</span> mag;
+  <span class="k">run</span>{
       <span class="a">dis</span>.<span class="f">setDisplay</span>();
       <span class="a">dis</span>.<span class="f">setupObject</span>();
-      <span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;img/hero.png&quot;</span>) save as (<span class="s">&quot;hero&quot;</span>);
-      <span class="a">dis</span>.<span class="f">setObject</span>([0, 0], <span class="s">&quot;player&quot;</span>, [96, 96], <span class="s">&quot;#fff&quot;</span>);
-      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [0, 0], [32, 32]) save as (<span class="s">&quot;w1&quot;</span>);     <span class="c">// four 32 × 32 cells</span>
-      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [32, 0], [64, 32]) save as (<span class="s">&quot;w2&quot;</span>);
-      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [64, 0], [96, 32]) save as (<span class="s">&quot;w3&quot;</span>);
-      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [96, 0], [128, 32]) save as (<span class="s">&quot;w4&quot;</span>);
+      <span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;img/hero.png&quot;</span>) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;hero&quot;</span>);
+      <span class="a">dis</span>.<span class="f">setObject</span>([<span class="n">0</span>, <span class="n">0</span>], <span class="s">&quot;player&quot;</span>, [<span class="n">96</span>, <span class="n">96</span>], <span class="s">&quot;#fff&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">0</span>, <span class="n">0</span>], [<span class="n">32</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w1&quot;</span>);     <span class="c">// four 32 × 32 cells</span>
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">32</span>, <span class="n">0</span>], [<span class="n">64</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w2&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">64</span>, <span class="n">0</span>], [<span class="n">96</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w3&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">96</span>, <span class="n">0</span>], [<span class="n">128</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w4&quot;</span>);
       <span class="a">mag</span>.<span class="f">wearTexture</span>(<span class="s">&quot;player&quot;</span>, <span class="s">&quot;w1&quot;</span>);
-      <span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;w1&quot;</span>, <span class="s">&quot;w2&quot;</span>, <span class="s">&quot;w3&quot;</span>, <span class="s">&quot;w4&quot;</span>], 120, <span class="s">&quot;walk&quot;</span>);
-      loop{   <span class="c">// walk while held · stop when released</span>
-          if [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">runAnime</span>(<span class="s">&quot;walk&quot;</span>, 1.5); }
-          else{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">breakAnime</span>(); }
-          <span class="a">dis</span>.<span class="f">waitF</span>(1);
+      <span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;w1&quot;</span>, <span class="s">&quot;w2&quot;</span>, <span class="s">&quot;w3&quot;</span>, <span class="s">&quot;w4&quot;</span>], <span class="n">120</span>, <span class="s">&quot;walk&quot;</span>);
+      <span class="k">loop</span>{   <span class="c">// walk while held · stop when released</span>
+          <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">runAnime</span>(<span class="s">&quot;walk&quot;</span>, <span class="n">1.5</span>); }
+          <span class="k">else</span>{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">breakAnime</span>(); }
+          <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>);
       }
   }
 
-· C conversion: reads the image at the named path with SDL2_image the first time it is used (run it from the project folder).</code></pre>
+· C conversion: reads the image at the named path with SDL2_image the first time it is used (<span class="k">run</span> it from the project folder).</code></pre>
   </main>
 </div>
 <footer>

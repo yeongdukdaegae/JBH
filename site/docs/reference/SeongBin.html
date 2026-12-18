@@ -40,44 +40,30 @@
       <p class="lede">built-in sub-library of Canvas · cameras (read-only reference)</p>
     </div>
 <p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
-<pre class="code ref"><code>It depends on Canvas (under DisPlayer): the same file needs Use DisPlayer and Use <span class="a">Canvas</span>.
+<pre class="code"><code>It depends on Canvas (under DisPlayer): the same file needs <span class="k">Use</span> DisPlayer <span class="k">and</span> <span class="k">Use</span> <span class="a">Canvas</span>.
 Cannot be used with obJector (3D) — the 3D camera is <span class="a">YunMint</span>.
-(0.10.2) Usable for the 2D layer over a 3D scene (dis. objects) — it moves only the 2D layer (the 3D camera is YunMint).</code></pre>
+(<span class="n">0.10</span>.<span class="n">2</span>) Usable <span class="k">for</span> the 2D layer over a 3D scene (<span class="a">dis</span>. objects) — it moves only the 2D layer (the 3D camera is YunMint).</code></pre>
 <h2 id="use">Use</h2>
-<pre class="code ref"><code>  Use DisPlayer call dis;
-  Use Canvas call can;
-  Use SeongBin call seo;</code></pre>
+<pre class="code"><code>  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Canvas <span class="k">call</span> can;
+  <span class="k">Use</span> SeongBin <span class="k">call</span> seo;</code></pre>
 <h2 id="commands">Commands</h2>
-<pre class="code ref"><code>  <span class="a">seo</span>.<span class="f">setUpCam</span>();                 turn cameras on — the default camera <span class="a">cam</span>.<span class="f">default</span> appears
-                                  · <span class="a">cam</span>.<span class="f">default</span>: fresh each time a scene is entered (center [0, 0] · zoom 1 · not following) · exists in every scene
-  <span class="a">seo</span>.<span class="f">setCam</span>(<span class="s">&quot;name&quot;</span>);             make a camera — an invisible object (its id is <span class="s">&quot;cam.name&quot;</span>)
-                                  · it exists in the scene it was made in (add more with <span class="a">can</span>.<span class="f">obj</span>.<span class="f">setExistableScene</span>) · can&#x27;t be disabled
-                                  · each scene&#x27;s main camera is <span class="a">cam</span>.<span class="f">default</span> by default — the main camera&#x27;s position is the screen center
-                                  · object names can no longer start with <span class="s">&quot;cam.&quot;</span> (nor <span class="s">&quot;spk.&quot;</span> for speakers)
-  <span class="a">seo</span>.<span class="f">setMainCamas</span>(<span class="s">&quot;name&quot;</span>);       change the current scene&#x27;s main camera (several cameras · <span class="s">&quot;default&quot;</span> = <span class="a">cam</span>.<span class="f">default</span>)
-  <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">setZoom</span>(factor);   zoom (1 = as is · 2 = twice as large · must be more than 0)
-  <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">moveCamto</span>([x, y]) for ms;
-                                  move the camera to [x, y] over ms (waits until done · without for it jumps) · stops following
-  <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">follow</span>(<span class="s">&quot;id&quot;</span>);      follow an object — it stays at the screen center every frame (not another camera)
-  <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">followOut</span>();       stop following</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">setUpCam</span>();</code></td><td>turn cameras on — the default camera <code class="cmd"><span class="a">cam</span>.<span class="f">default</span></code> appears<br>· <code class="cmd"><span class="a">cam</span>.<span class="f">default</span></code>: fresh each time a scene is entered (center [0, 0] · zoom 1 · not following) · exists in every scene</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">setCam</span>(<span class="s">&quot;name&quot;</span>);</code></td><td>make a camera — an invisible object (its id is <span class="s">&quot;cam.name&quot;</span>)<br>· it exists in the scene it was made in (add more with can.obj.setExistableScene) · can&#x27;t be disabled<br>· each scene&#x27;s main camera is <code class="cmd"><span class="a">cam</span>.<span class="f">default</span></code> by default — the main camera&#x27;s position is the screen center<br>· object names can no longer start with <span class="s">&quot;cam.&quot;</span> (nor <span class="s">&quot;spk.&quot;</span> for speakers)</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">setMainCamas</span>(<span class="s">&quot;name&quot;</span>);</code></td><td>change the current scene&#x27;s main camera (several cameras · <span class="s">&quot;default&quot;</span> = <code class="cmd"><span class="a">cam</span>.<span class="f">default</span></code>)</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">setZoom</span>(factor);</code></td><td>zoom (1 = as is · 2 = twice as large · must be more than 0)</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">moveCamto</span>([x, y]) <span class="k">for</span> ms;</code></td><td>move the camera to [x, y] over ms (waits until done · without for it jumps) · stops following</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">follow</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>follow an object — it stays at the screen center every frame (not another camera)</td></tr><tr><td class="cc"><code><span class="a">seo</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">followOut</span>();</code></td><td>stop following</td></tr></tbody></table></div>
 <h2 id="cameras-are-objects">Cameras are objects</h2>
-<pre class="code ref"><code>  <span class="a">cam</span>.<span class="f">name</span>.<span class="f">Position</span> · <span class="a">cam</span>.<span class="f">name</span>.<span class="f">Xpos</span> · <span class="a">cam</span>.<span class="f">name</span>.<span class="f">Ypos</span> …   read and write like obj.<span class="f">id</span> (<span class="a">cam</span>.<span class="f">main</span>.<span class="f">Xpos</span> = 100;)
-  <span class="a">dis</span>.<span class="f">setObjPos</span>(<span class="s">&quot;cam.main&quot;</span>, [0, 0]);  · <span class="a">dis</span>.<span class="f">setLink</span>(<span class="s">&quot;cam.main&quot;</span>, <span class="s">&quot;hud&quot;</span>);   <span class="s">&quot;cam.name&quot;</span> works as a command id too
-  · objects tied (setLink) or parented to a camera move with it → a HUD that stays on screen
-  · with a camera, <span class="a">can</span>.<span class="f">MouseX</span> · <span class="a">can</span>.<span class="f">MouseY</span> · isMouseTouched · buttons · bindInput use world coordinates</code></pre>
+<div class="tbl reft"><table><tbody><tr class="txt"><td colspan="2"><code class="cmd"><span class="a">cam</span>.<span class="f">name</span></code>.Position · <code class="cmd"><span class="a">cam</span>.<span class="f">name</span></code>.Xpos · <code class="cmd"><span class="a">cam</span>.<span class="f">name</span></code>.Ypos …   read and write like <code class="cmd">obj.<span class="f">id</span></code> (<code class="cmd"><span class="a">cam</span>.<span class="f">main</span></code>.Xpos = 100;)</td></tr><tr><td class="cc"><code><span class="a">dis</span>.<span class="f">setObjPos</span>(<span class="s">&quot;cam.main&quot;</span>, [<span class="n">0</span>, <span class="n">0</span>]);</code></td><td>· <code class="cmd"><span class="a">dis</span>.<span class="f">setLink</span>(<span class="s">&quot;cam.main&quot;</span>, <span class="s">&quot;hud&quot;</span>)</code>;   <span class="s">&quot;cam.name&quot;</span> works as a command id too<br>· objects tied (setLink) or parented to a camera move with it → a HUD that stays on screen<br>· with a camera, <code class="cmd"><span class="a">can</span>.<span class="f">MouseX</span></code> · <code class="cmd"><span class="a">can</span>.<span class="f">MouseY</span></code> · isMouseTouched · buttons · bindInput use world coordinates</td></tr></tbody></table></div>
 <h2 id="example">Example</h2>
-<pre class="code ref"><code>  run{
+<pre class="code"><code>  <span class="k">run</span>{
       <span class="a">dis</span>.<span class="f">setDisplay</span>();
       <span class="a">dis</span>.<span class="f">setupObject</span>();
       <span class="a">seo</span>.<span class="f">setUpCam</span>();
       <span class="a">seo</span>.<span class="f">setCam</span>(<span class="s">&quot;main&quot;</span>);
-      <span class="a">dis</span>.<span class="f">setObject</span>([0, 0], <span class="s">&quot;player&quot;</span>, [40, 40], <span class="s">&quot;#4de2b4&quot;</span>);
+      <span class="a">dis</span>.<span class="f">setObject</span>([<span class="n">0</span>, <span class="n">0</span>], <span class="s">&quot;player&quot;</span>, [<span class="n">40</span>, <span class="n">40</span>], <span class="s">&quot;#4de2b4&quot;</span>);
       <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">main</span>.<span class="f">follow</span>(<span class="s">&quot;player&quot;</span>);
-      <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">main</span>.<span class="f">setZoom</span>(1.5);
-      loop{ if [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ obj.<span class="f">player</span>.<span class="f">Xpos</span> = obj.<span class="f">player</span>.<span class="f">Xpos</span> + 4; } <span class="a">dis</span>.<span class="f">waitF</span>(1); }
+      <span class="a">seo</span>.<span class="f">cam</span>.<span class="f">main</span>.<span class="f">setZoom</span>(<span class="n">1.5</span>);
+      <span class="k">loop</span>{ <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ obj.<span class="f">player</span>.<span class="f">Xpos</span> = obj.<span class="f">player</span>.<span class="f">Xpos</span> + <span class="n">4</span>; } <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>); }
   }
 
-· C conversion: draws with the same camera position and zoom (text scales too).</code></pre>
+· C conversion: draws with the same camera position <span class="k">and</span> zoom (text scales too).</code></pre>
   </main>
 </div>
 <footer>

@@ -40,52 +40,36 @@
       <p class="lede">built-in web page library (read-only reference) · a scrolling page stacked top to bottom (0.10.0a)</p>
     </div>
 <p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
-<pre class="code ref"><code>  Use PageJaw call pj;</code></pre>
+<pre class="code"><code>  <span class="k">Use</span> PageJaw <span class="k">call</span> pj;</code></pre>
 <h2 id="stacking-blocks-inside-run-top-to-bottom-in-call-order">Stacking blocks (inside run{} · top to bottom in call order)</h2>
-<pre class="code ref"><code>  <span class="a">pj</span>.<span class="f">addTitle</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;Title&quot;</span>);                big heading
-  <span class="a">pj</span>.<span class="f">addText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);                  paragraph (long text wraps to the column width)
-  <span class="a">pj</span>.<span class="f">addImage</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;pic.png&quot;</span>, width);       an image in the project (width px · 0 = original size · shrunk to fit the column)
-  <span class="a">pj</span>.<span class="f">addLink</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>, <span class="s">&quot;https://…&quot;</span>);     opens the address in the browser when clicked
-  <span class="a">pj</span>.<span class="f">addButton</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);                button → check it with the expression <span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)
-  <span class="a">pj</span>.<span class="f">addSpace</span>(height);                       empty space (px · up to 4000 · no id)
-  <span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;id&quot;</span>, [width, height]);       game screen slot (16 ~ 4096 px · only one per page)
-  · the page column is 720 px wide (centred) · ids must be unique within the page</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addTitle</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;Title&quot;</span>);</code></td><td>big heading</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);</code></td><td>paragraph (long text wraps to the column width)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addImage</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;pic.png&quot;</span>, width);</code></td><td>an image in the project (width px · 0 = original size · shrunk to fit the column)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addLink</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>, <span class="s">&quot;https://…&quot;</span>);</code></td><td>opens the address in the browser when clicked</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addButton</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);</code></td><td>button → check it with the expression <code class="cmd"><span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)</code></td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addSpace</span>(height);</code></td><td>empty space (px · up to 4000 · no id)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;id&quot;</span>, [width, height]);</code></td><td>game screen slot (16 ~ 4096 px · only one per page)<br>· the page column is 720 px wide (centred) · ids must be unique within the page</td></tr></tbody></table></div>
 <h2 id="changing">Changing</h2>
-<pre class="code ref"><code>  <span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;new text&quot;</span>);              changes the text of a title · text · link · button (<span class="s">&quot;%var%&quot;</span> works)
-  <span class="a">pj</span>.<span class="f">setColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#e5534b&quot;</span>);              text colour (background for buttons) · <span class="s">&quot;#rgb&quot;</span> or <span class="s">&quot;#rrggbb&quot;</span>
-  <span class="a">pj</span>.<span class="f">removeItem</span>(<span class="s">&quot;id&quot;</span>);                       removes that block (nothing happens if it does not exist)
-  <span class="a">pj</span>.<span class="f">clearPage</span>();                            removes everything
-  <span class="a">pj</span>.<span class="f">setPageTitle</span>(<span class="s">&quot;tab title&quot;</span>);              title of the window · browser tab
-  <span class="a">pj</span>.<span class="f">setPageColor</span>(<span class="s">&quot;#bg&quot;</span>, <span class="s">&quot;#text&quot;</span>);           page background and default text colour
-  <span class="a">pj</span>.<span class="f">scrollTo</span>(<span class="s">&quot;id&quot;</span>);                         scrolls so that the block is visible</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;new text&quot;</span>);</code></td><td>changes the text of a title · text · link · button (<span class="s">&quot;%var%&quot;</span> works)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#e5534b&quot;</span>);</code></td><td>text colour (background for buttons) · <span class="s">&quot;#rgb&quot;</span> or <span class="s">&quot;#rrggbb&quot;</span></td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">removeItem</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>removes that block (nothing happens if it does not exist)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">clearPage</span>();</code></td><td>removes everything</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setPageTitle</span>(<span class="s">&quot;tab title&quot;</span>);</code></td><td>title of the window · browser tab</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setPageColor</span>(<span class="s">&quot;#bg&quot;</span>, <span class="s">&quot;#text&quot;</span>);</code></td><td>page background and default text colour</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">scrollTo</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>scrolls so that the block is visible</td></tr></tbody></table></div>
 <h2 id="expressions-values">Expressions (values)</h2>
-<pre class="code ref"><code>  <span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)    1 if the button was clicked (reading clears one click · several clicks give 1 that many times)
-  <span class="a">pj</span>.<span class="f">viewingX</span> · <span class="a">pj</span>.<span class="f">viewingY</span>   (float) where you are looking now · start (top · left) = 0, 0 · one screen (window width · height) = 1
-                               <span class="a">e</span>.<span class="f">g</span>. 0.5 = half a screen down · 2 = two screens down
-  <span class="a">pj</span>.<span class="f">pcdX</span> · <span class="a">pj</span>.<span class="f">pcdY</span>     (int) page coordinates (pcd) — page top · left = 0 · px grow to the right · downward · top-left of the view</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)</code></td><td>1 if the button was clicked (reading clears one click · several clicks give 1 that many times)</td></tr><tr class="txt"><td colspan="2"><code class="cmd"><span class="a">pj</span>.<span class="f">viewingX</span></code> · <code class="cmd"><span class="a">pj</span>.<span class="f">viewingY</span></code>   (float) where you are looking now · start (top · left) = 0, 0 · one screen (window width · height) = 1</td></tr><tr class="txt"><td colspan="2">e.g. 0.5 = half a screen down · 2 = two screens down</td></tr><tr class="txt"><td colspan="2"><code class="cmd"><span class="a">pj</span>.<span class="f">pcdX</span></code> · <code class="cmd"><span class="a">pj</span>.<span class="f">pcdY</span></code>     (int) page coordinates (pcd) — page top · left = 0 · px grow to the right · downward · top-left of the view</td></tr></tbody></table></div>
 <h2 id="game-screen-slot-addcanvas">Game screen slot (addCanvas)</h2>
-<pre class="code ref"><code>  · with at least one block the program is in page mode — DisPlayer · Canvas · obJector draw only inside the addCanvas slot (no slot = no game screen)
-  · coordinates and <span class="a">can</span>.<span class="f">MouseX</span> · Y inside the slot are the same as on a normal game screen (slot centre = 0, 0)</code></pre>
+<pre class="code"><code>  · with at least one block the program is in page mode — DisPlayer · Canvas · obJector draw only inside the addCanvas slot (no slot = no game screen)
+  · coordinates <span class="k">and</span> <span class="a">can</span>.<span class="f">MouseX</span> · Y inside the slot are the same <span class="k">as</span> on a normal game screen (slot centre = <span class="n">0</span>, <span class="n">0</span>)</code></pre>
 <h2 id="page-coordinates-pcd">Page coordinates (pcd)</h2>
-<pre class="code ref"><code>  a coordinate system separate from game coordinates — page top · left is 0, 0 and y grows downward, in integer px
-  · the Emulator edit pane&#x27;s 「Page coordinates」 checkbox · the 「Page coordinates」 item in the LayerCake / ModelList (2D) view menu show and edit object positions in page coordinates
-    (only display · editing change · values written to code stay in game coordinates) · only in 2D games with a PageJaw addCanvas</code></pre>
+<pre class="code"><code>  a coordinate system separate from game coordinates — page top · left is <span class="n">0</span>, <span class="n">0</span> <span class="k">and</span> y grows downward, in integer px
+  · the Emulator edit pane&#x27;s 「Page coordinates」 checkbox · the 「Page coordinates」 item in the LayerCake / ModelList (2D) view menu show <span class="k">and</span> edit object positions in page coordinates
+    (only display · editing change · values written <span class="k">to</span> code stay in game coordinates) · only in 2D games with a PageJaw addCanvas</code></pre>
 <h2 id="where-it-shows-and-how">Where it shows and how</h2>
-<pre class="code ref"><code>  EXE · Dev. ▶ : drawn in the window with the same layout · scroll with the wheel · dragging · the scroll bar
+<pre class="code"><code>  EXE · <span class="a">Dev</span>. ▶ : drawn in the window with the same layout · scroll with the wheel · dragging · the scroll bar
   HTML (jdh build html) · APK : real HTML elements (text selection · copy · browser scrolling)
-  Lite (web edition) : same as HTML</code></pre>
+  Lite (web edition) : same <span class="k">as</span> HTML</code></pre>
 <h2 id="example">Example</h2>
-<pre class="code ref"><code>  Use jawbreaker call jaw;
-  Use PageJaw call pj;
-  run{
+<pre class="code"><code>  <span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+  <span class="k">Use</span> PageJaw <span class="k">call</span> pj;
+  <span class="k">run</span>{
       <span class="a">pj</span>.<span class="f">addTitle</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;My blog&quot;</span>);
       <span class="a">pj</span>.<span class="f">addText</span>(<span class="s">&quot;a&quot;</span>, <span class="s">&quot;Hello. You can play the game right below.&quot;</span>);
-      <span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;game&quot;</span>, [480, 270]);
+      <span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;game&quot;</span>, [<span class="n">480</span>, <span class="n">270</span>]);
       <span class="a">pj</span>.<span class="f">addButton</span>(<span class="s">&quot;like&quot;</span>, <span class="s">&quot;♥ Like 0&quot;</span>);
-      var int call n = 0;
-      loop [1]{
-          if [<span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;like&quot;</span>)]{ n = n + 1; <span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;like&quot;</span>, <span class="s">&quot;♥ Like %n%&quot;</span>); }
-          <span class="a">jaw</span>.<span class="f">wait</span>(30);
+      <span class="k">var</span> <span class="t">int</span> <span class="k">call</span> n = <span class="n">0</span>;
+      <span class="k">loop</span> [<span class="n">1</span>]{
+          <span class="k">if</span> [<span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;like&quot;</span>)]{ n = n + <span class="n">1</span>; <span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;like&quot;</span>, <span class="s">&quot;♥ Like %n%&quot;</span>); }
+          <span class="a">jaw</span>.<span class="f">wait</span>(<span class="n">30</span>);
       }
   }</code></pre>
   </main>

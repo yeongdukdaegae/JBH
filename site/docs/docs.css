@@ -101,3 +101,14 @@ pre.ref .c{color:var(--dim)}
 footer{background:var(--panel);border-top:1px solid var(--line);color:var(--dim);font-size:12px}
 footer .in{max-width:1200px;margin:0 auto;padding:14px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{color:var(--dim)}
+
+/* 레퍼런스 표 (명령 | 설명) */
+.reft table{font-size:13.5px}
+.reft td{padding:7px 12px;line-height:1.55}
+.reft td.cc{width:42%;background:var(--panel)}
+.reft td.cc code{font:13px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word;background:none;padding:0;color:var(--text)}
+.reft tr.txt td{color:var(--dim);background:var(--bg)}
+.reft code.cmd{background:none;padding:0;font-size:12.5px}
+.reft .ver{font:600 11px var(--mono);padding:0 5px;background:var(--jaw);color:#fff;white-space:nowrap}
+.reft .s{color:var(--lemon)}
+@media (max-width:700px){.reft td.cc{width:auto}.reft tr{display:block}.reft td{display:block;border-bottom:0}.reft tr{border-bottom:1px solid var(--line)}}

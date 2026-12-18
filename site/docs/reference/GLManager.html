@@ -40,23 +40,22 @@
       <p class="lede">GPU (OpenGL) 3D drawing (read-only manual · 0.9.7)</p>
     </div>
 <p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
-<pre class="code ref"><code>Draws obJector&#x27;s 3D scene on the graphics card (GPU). Write it once in any file of the project and it is on for the whole <span class="a">project</span>.</code></pre>
+<pre class="code"><code>Draws obJector&#x27;s 3D scene on the graphics card (GPU). Write it once in any file of the project <span class="k">and</span> it is on <span class="k">for</span> the whole <span class="a">project</span>.</code></pre>
 <h2 id="use">Use</h2>
-<pre class="code ref"><code>  Use GLManager call glm;
-  <span class="a">glm</span>.<span class="f">setGL</span>();                     draw this project&#x27;s 3D on the GPU (decided when the project is checked, not when the line runs, so it does not matter where it is)</code></pre>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="k">Use</span> GLManager <span class="k">call</span> glm;</code></td><td></td></tr><tr><td class="cc"><code><span class="a">glm</span>.<span class="f">setGL</span>();</code></td><td>draw this project&#x27;s 3D on the GPU (decided when the project is checked, not when the line runs, so it does not matter where it is)</td></tr></tbody></table></div>
 <h2 id="what-changes">What changes</h2>
-<pre class="code ref"><code>  · Depth buffer — objects that go into each other · overlapping faces are drawn front-to-back per pixel (the original drawing sorts whole triangles, far ones first)
-  · Perspective-correct textures — textures do not bend even without splitting triangles (fewer triangles)
-  · 2D (UI · text) and SteamFunk gas are drawn as before
-  · <span class="a">oje</span>.<span class="f">setAntiAliasing</span> is not used with GPU drawing yet</code></pre>
+<pre class="code"><code>  · Depth buffer — objects that go into each other · overlapping faces are drawn front-<span class="k">to</span>-back per pixel (the original drawing sorts whole triangles, far ones first)
+  · Perspective-correct textures — textures do <span class="k">not</span> bend even without splitting triangles (fewer triangles)
+  · 2D (UI · text) <span class="k">and</span> SteamFunk gas are drawn <span class="k">as</span> before
+  · <span class="a">oje</span>.<span class="f">setAntiAliasing</span> is <span class="k">not</span> used with GPU drawing yet</code></pre>
 <h2 id="pcs-that-cannot">PCs that cannot</h2>
-<pre class="code ref"><code>  If OpenGL 3.3 is not available or the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes to --log).
+<pre class="code"><code>  If OpenGL <span class="n">3.3</span> is <span class="k">not</span> available <span class="k">or</span> the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes <span class="k">to</span> --log).
   HTML · APK (jdh build html · apk) draw 3D on the GPU with WebGL2 (browsers without WebGL2 keep the original drawing). JawBreaker Lite keeps the original drawing (<span class="a">glm</span>.<span class="f">setGL</span> is ignored).
-  Uses 20 ~ 60 MB more memory (graphics driver).</code></pre>
+  Uses <span class="n">20</span> ~ <span class="n">60</span> MB more memory (graphics driver).</code></pre>
 <h2 id="example">Example</h2>
-<pre class="code ref"><code>  Use obJector call oje;
-  Use GLManager call glm;
-  run{
+<pre class="code"><code>  <span class="k">Use</span> obJector <span class="k">call</span> oje;
+  <span class="k">Use</span> GLManager <span class="k">call</span> glm;
+  <span class="k">run</span>{
       <span class="a">glm</span>.<span class="f">setGL</span>();
       <span class="a">oje</span>.<span class="f">setDisplay</span>();
       <span class="a">oje</span>.<span class="f">setupObject</span>();

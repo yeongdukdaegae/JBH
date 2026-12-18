@@ -221,7 +221,7 @@ footer a{color:var(--dim)}
     <div class="head">
       <span class="k" data-t="jawbreaker.language.kicker">The language</span>
       <h2 data-t="jawbreaker.language.title">A whole game in a screenful.</h2>
-      <p data-t="jawbreaker.language.text">Move the paddle with ← → and catch the falling ball.</p>
+      <p data-t="jawbreaker.language.text">Move the paddle with ← → and keep the ball in the air. Every bounce scores.</p>
     </div>
     <div class="two">
       <div class="editor">
@@ -231,20 +231,30 @@ Use DisPlayer call dis;
 Use colliders call col;
 
 var int call score = 0;
+var float call lastVy = 0;
 
 run{
     dis.setDisplay();
+    dis.setResol(720);
     dis.setupObject();
     dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    col.setCollider([0, -300], [160, 24], "pad", 0, false);
+    col.setAnchor("pad", true);
     dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
     col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
     loop{
-        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
-        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
-        if [obj.ball.Ypos &lt; -270]{
-            score = score + 1;
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos -= 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos += 8; }
+        if [lastVy &lt; 0] and [obj.ball.Yvel &gt; 0]{
+            score += 1;
+            col.setVelocity("ball", [0, 950]);
+        }
+        if [obj.ball.Ypos &lt; -380]{
+            score = 0;
+            col.setVelocity("ball", [0, 0]);
             obj.ball.Ypos = 300;
         }
+        lastVy = obj.ball.Yvel;
         dis.waitF(1);
     }
 }</code></pre>
