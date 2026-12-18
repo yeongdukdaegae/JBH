@@ -1,6 +1,6 @@
 0.10.4
 追加
-- クラス (実行者): jaw.setClass("id") — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · run belongClass("a", "b"){ } (または run 内 jaw.belongToClass("a");) で run をクラスの部品に (一つの run が複数クラスに) · jaw.hookClass("id") to ("オブジェクト") = そのオブジェクトがある間だけ存在 · jaw.runClass("id") = 部品 run を関数のように一回ずつ
+- クラス (実行者): jaw.setClass("id") — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · run belongClass("a", "b"){ } (または run 内 jaw.belongToClass("a");) で run をクラスの部品に (一つの run が複数クラスに) · jaw.hookClass("id") to ("オブジェクト") = オブジェクトごとに一つずつ (変数も別 · id "&" · obj. = そのオブジェクト) · そのオブジェクトがある間だけ存在 · jaw.runClass("id") = 部品 run を関数のように一回ずつ
 
 0.10.3
 追加

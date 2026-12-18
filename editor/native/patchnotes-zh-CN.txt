@@ -1,6 +1,6 @@
 0.10.4
 新增
-- 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次
+- 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 每个对象各一个 (变量各自独立 · id "&" · obj. = 该对象) · 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次
 
 0.10.3
 新增

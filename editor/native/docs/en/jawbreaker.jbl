@@ -37,7 +37,7 @@
 //   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
 //   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same
 //   jaw.setClass("ai");                  loads the class — its part runs start at once · one per name (a second call is ignored) · file vars are per class · stop it per run (jaw.terminateThis · breakRun)
-//   jaw.hookClass("ai") to ("enemy");    hooks the class to an object — it exists only while that object exists (stops when removed · restarts when re-created)
+//   jaw.hookClass("ai") to ("enemy");    hooks the class to an object — one instance per object (own file variables · id "&" (or "") · obj.Xpos = that object) · it exists only while that object exists (stops when removed · restarts when re-created)
 //   jaw.runClass("ai");                  runs the part runs once each, in order, like a bundle of functions (inside this run · then the next line)
 //   at the top of a run: var private func type name(…){ … }  (0.10.2) a function only this run uses — invisible to other runs and files · wins over a file function of the same name · not inside if · loop · not at file top level
 //

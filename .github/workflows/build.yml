@@ -526,8 +526,11 @@ jobs:
           (cd ClsGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cls.txt
           [ "$(grep -cxF 'ai part hp 3' cls.txt)" = 1 ] || { echo "✖ 클래스: setClass 한 번만"; exit 1; }
           [ "$(grep -cxF 'tool hp 13' cls.txt)" = 2 ] || { echo "✖ 클래스: runClass"; exit 1; }
-          for e in 'second ai part' 'make dog' 'pet alive' 'main end'; do grep -qxF "$e" cls.txt || { echo "✖ 클래스: $e"; exit 1; }; done
-          awk '/^make dog$/{f=1} /^remove dog$/{f=2} /^pet alive$/{ if (f!=1) bad=1 } END{exit bad}' cls.txt || { echo "✖ 클래스: hookClass 가 오브젝트를 따라가지 않음"; exit 1; }
+          for e in 'second ai part' 'make dog' 'pet alive x 0 n 1' 'pet alive x 70 n 1' 'pet alive x 70 n 2' 'main end'; do grep -qxF "$e" cls.txt || { echo "✖ 클래스: $e"; exit 1; }; done
+          [ "$(grep -cxF 'pet amp y 5' cls.txt)" = 2 ] || { echo '✖ 클래스: "&" 가 후킹된 오브젝트를 가리키지 않음'; exit 1; }
+          [ "$(grep -cxF 'pet alive x 70 n 1' cls.txt)" = 1 ] || { echo "✖ 클래스: 같은 오브젝트에 두 번 후킹하면 하나여야 함"; exit 1; }
+          awk '/^make dog$/{f=1} /^remove dog$/{f=2} /^pet alive x 0 /{ if (f!=1) bad=1 } /^pet alive x 70 /{ if (f<1) bad=1 } END{exit bad}' cls.txt || { echo "✖ 클래스: hookClass 가 오브젝트를 따라가지 않음"; exit 1; }
+          [ "$(sed -n '/^remove dog$/,/^main end$/p' cls.txt | grep -c '^pet alive x 70 ')" -ge 1 ] || { echo "✖ 클래스: dog 를 지우면 cat 것도 멈춤"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

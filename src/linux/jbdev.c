@@ -350,7 +350,7 @@ typedef struct { uint32_t bg, panel, panel2, line, text, dim, accent, deep, acce
 typedef struct { uint32_t mint, red, pink, yellow, violet, blue, orange, ts, com, code; } SynCol;
 #undef RGB   /* jdh_plugin.h 의 RGB (COLORREF) 대신 화면 색 */
 #define RGB(r, g, b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
-static const Theme TH_DARK = {RGB(14, 14, 16), RGB(22, 23, 26), RGB(36, 37, 41), RGB(14, 14, 16), RGB(214, 216, 221), RGB(118, 122, 130), RGB(200, 202, 208), RGB(62, 64, 70), RGB(48, 50, 55)};
+static const Theme TH_DARK = {RGB(7, 7, 8), RGB(13, 13, 15), RGB(26, 27, 30), RGB(7, 7, 8), RGB(214, 216, 221), RGB(112, 116, 124), RGB(200, 202, 208), RGB(52, 54, 60), RGB(38, 40, 44)};   /* 더 어둡게 (바탕 14 → 7 · 칸 22 → 13) */
 static const Theme TH_LIGHT = {RGB(255, 255, 255), RGB(246, 247, 249), RGB(222, 224, 229), RGB(235, 236, 240), RGB(28, 29, 33), RGB(104, 108, 122), RGB(40, 42, 48), RGB(64, 66, 74), RGB(214, 216, 222)};
 static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64), RGB(30, 31, 34), RGB(223, 225, 229), RGB(134, 138, 145), RGB(206, 208, 214), RGB(78, 81, 87), RGB(67, 69, 74)};
 static const SynCol SY_DARK = {RGB(77, 226, 180), RGB(255, 107, 107), RGB(255, 93, 143), RGB(255, 209, 102), RGB(182, 156, 255), RGB(108, 182, 255), RGB(255, 166, 107), RGB(93, 88, 121), RGB(111, 106, 138), RGB(233, 230, 245)};

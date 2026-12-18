@@ -37,7 +37,7 @@
 //   类 (执行者) (0.10.4) — 没有位置和形状的对象 (幽灵) · 不受场景限制 · 部件 run 的集合
 //   run belongClass("ai", "hp"){ ... }   把这个 run 设为类的部件 (可属于多个类) · 不会自行启动 · run 内顶部写 jaw.belongToClass("ai"); 效果相同
 //   jaw.setClass("ai");                  载入类 — 部件 run 立即启动 · 每个名称只有一个 (第二次调用被忽略) · 文件变量每个类各一份 · 以 run 为单位停止 (jaw.terminateThis · breakRun)
-//   jaw.hookClass("ai") to ("enemy");    把类挂到对象上 — 只在该对象存在时存在 (删除即停止 · 重新创建则从头开始)
+//   jaw.hookClass("ai") to ("enemy");    把类挂到对象上 — 每个对象各一个 (文件变量各自独立 · id "&" (或 "") · obj.Xpos = 该对象) · 只在该对象存在时存在 (删除即停止 · 重新创建则从头开始)
 //   jaw.runClass("ai");                  像函数集合一样，立即按顺序把部件 run 各运行一次 (在当前 run 内 · 结束后执行下一行)
 //   run 内最上方: var private func 类型 名称(…){ … }  (0.10.2) 只有这个 run 使用的函数 — 其他 run · 文件看不到 · 优先于同名的文件函数 · 不能写在 if · loop · 文件顶层
 //

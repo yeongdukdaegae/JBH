@@ -349,7 +349,7 @@ Value gfx_value(Node *e, Env *env) {
         Obj *o = C.curObj ? C.curObj : env_self(env) ? selfObj(env, e) : NULL;
         if (!o) {
             Module *m = task_by_path(e->file);
-            if (m && m->bound) RT(e, "obj.%s 처럼 id 없이 쓰려면 이 실행이 오브젝트에 귀속되어 있어야 합니다 — 아직 귀속되지 않았습니다 (dis.BelongObj(\"id\"); 줄을 먼저 실행하세요)", e->name);
+            if (m && m->bound) RT(e, "obj.%s 처럼 id 없이 쓰려면 이 실행이 오브젝트에 귀속되어 있어야 합니다 — 아직 귀속되지 않았습니다 (dis.BelongObj(\"id\"); 줄을 먼저 실행하세요 · 클래스는 jaw.hookClass 로 붙인 것만)", e->name);
             RT(e, "obj.%s 은(는) 이미 있는 오브젝트를 바꿀 때만 쓸 수 있습니다", e->name);
         }
         if (o->kind == OK_TEXT) fitText(o);
@@ -567,7 +567,7 @@ static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인�
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;
 }
-static const char *rid(const char *v) { return !*v && C.selfNow ? C.selfNow : jb_in(v); }
+static const char *rid(const char *v) { return (!*v || (v[0] == '&' && !v[1])) && C.selfNow ? C.selfNow : jb_in(v); }   /* "" · "&" = 붙은 오브젝트 */
 static const char *idArg(Node *c, int k, Env *env) {
     if (C.idOvNode == c->args.v[k]) return C.idOv;
     char *s = evs(c->args.v[k], env); const char *r = rid(s); free(s); return r;

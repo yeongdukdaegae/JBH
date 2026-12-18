@@ -557,11 +557,23 @@ static void cvPaintPanel(void) {   /* paintTree 대신 (LEFTSEL 이 플러그인
     cvPaintOne(LEFTSEL, x0, y0 + 36, w - 1, h - 36); damage(x0, y0, w, 36);
 }
 enum { HB_CVSTRIP = 200, HB_CVRSTRIP, HB_PLBTN, HB_CVSIDEX };
+static int vecIconL(const char *ic, int x, int y, int box, int on) {   /* "@git" = 주황 마름모 + 가지 (Windows Dev. 의 vecIcon 과 같은 모양) */
+    if (!ic || strcmp(ic, "@git")) return 0;
+    int sz = box * 78 / 100, cx = x + box / 2, cy = y + box / 2, hs = sz / 2;
+    uint32_t c = on ? 0xF05032 : mixT(TH.dim, 0xF05032, 150), wc = on ? 0xFFFFFF : TH.panel;
+    for (int j = -hs; j <= hs; j++) { int r = hs - abs(j); fill(cx - r, cy + j, 2 * r + 1, 1, c); }
+    int t = sz / 9 < 2 ? 2 : sz / 9, dr = sz / 11 < 2 ? 2 : sz / 11;
+    int ax = cx - sz * 12 / 100, ay = cy - sz * 20 / 100, by = cy + sz * 22 / 100, kx = cx + sz * 17 / 100, ky = cy - sz * 2 / 100;
+    line(ax, ay - sz * 14 / 100, ax, by, t, wc); line(ax, ay, kx, ky, t, wc);
+    int px[3] = { ax, ax, kx }, py[3] = { ay, by, ky };
+    for (int q = 0; q < 3; q++) for (int j = -dr; j <= dr; j++) { int r = (int)__builtin_sqrt((double)(dr * dr - j * j)); fill(px[q] - r, py[q] + j, 2 * r + 1, 1, wc); }
+    return 1;
+}
 static void cvStripIcons(void) {   /* 왼쪽 도구 창 줄: 폴더 아이콘 아래에 플러그인 도구 창 */
     int ix = 6, s = 28, iy = TBH + 6 + 34;
     for (int i = 0; i < NCVW; i++) if (CVW[i].kind == CV_PANEL) {
         int sel = EXPL && LEFTSEL == i; if (sel) roundRect(ix, iy, s, s, 6, TH.accent2); else if (HOVER == HB_CVSTRIP && HOVERARG == i) roundRect(ix, iy, s, s, 6, TH.panel2);
-        drawText(FT_BOLD, ix + (s - textW(FT_BOLD, CVW[i].icon)) / 2, iy, s, CVW[i].icon, sel ? TH.text : TH.dim); hit(ix, iy, s, s, HB_CVSTRIP, i); iy += 34;
+        if (!vecIconL(CVW[i].icon, ix, iy, s, sel)) drawText(FT_BOLD, ix + (s - textW(FT_BOLD, CVW[i].icon)) / 2, iy, s, CVW[i].icon, sel ? TH.text : TH.dim); hit(ix, iy, s, s, HB_CVSTRIP, i); iy += 34;
     }
 }
 static void paintRight(void) {   /* 오른쪽 도구 창 줄 + 펼친 사이드바 */

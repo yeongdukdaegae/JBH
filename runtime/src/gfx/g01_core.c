@@ -267,6 +267,7 @@ static const char *NOOBJ = "오브젝트 기능이 꺼져 있습니다 — 먼�
 static const char *NOSCENE = "장면 기능이 꺼져 있습니다 — 먼저 can.setUpScene(); 을 실행하세요";
 static Obj *objOf(const char *id, Node *n) {
     if (!objOn) RT(n, "%s", NOOBJ);
+    if (id[0] == '&' && !id[1]) { if (!C.selfNow) RT(n, "\"&\" 는 후킹된 클래스 (jaw.hookClass) 나 귀속된 run 안에서만 붙은 오브젝트를 가리킵니다"); id = C.selfNow; }   /* "&" = 붙은 오브젝트 */
     if (!*id && C.selfNow) id = C.selfNow;
     Obj *o = obj_get(jb_in(id));
     if (!o) RT(n, "오브젝트 '%s' 이(가) 없습니다 (dis.setObject 로 먼저 만드세요)", id);

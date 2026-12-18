@@ -405,6 +405,7 @@ void jb_build(void) {
     }
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; m->bound = bd[i].n > 0;
+        for (int q = 0; q < m->ast.n && !m->bound; q++) { Node *r = m->ast.v[q]; if (r->k == N_RUN && r->str && !*r->str) m->bound = 1; }   /* 클래스 부품 = hookClass 하면 그 오브젝트가 자기 자신 */
         /* 파일 최상위 var + run{ } 바로 안의 var */
         typedef struct { Node *s; int runK; } OV; OV *ov = NULL; int nov = 0;
         for (Module *a = m; a; a = a->ext)   /* 내 것 + jaw.extends 로 물려받은 파일 변수 */

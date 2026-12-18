@@ -93,27 +93,28 @@ static int doSleep(double ms, Env *env, Node *c) {
 }
 /* ---------- 클래스 (실행자) — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음
  *   run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) = 그 클래스의 부품
- *   jaw.setClass("a") = 지금 시작 (이름당 하나) · jaw.hookClass("a") to ("obj") = 그 오브젝트가 있을 때만 존재
+ *   jaw.setClass("a") = 지금 시작 (이름당 하나) · jaw.hookClass("a") to ("obj") = 오브젝트마다 따로 하나 (파일 변수도 따로) · 그 오브젝트가 있을 때만 존재
  *   jaw.runClass("a") = 부품 run 들을 함수처럼 지금 한 번씩 (이 run 안에서 차례로) */
 typedef struct { const char *id, *hook; Tk *tk; int set; } Cls;
 static Cls *CLS; static int NCLS;
 static int clsHas(Node *r, const char *id) { if (r->k != N_RUN || !r->str || *r->str) return 0; for (int q = 0; q < r->args.n; q++) if (!strcmp(r->args.v[q]->str, id)) return 1; return 0; }
 static int clsKnown(const char *id) { for (int i = 0; i < P.ntasks; i++) { Module *m = P.tasks[i]; for (int j = 0; j < m->ast.n; j++) if (clsHas(m->ast.v[j], id)) return 1; } return 0; }
-static Cls *clsOf(const char *id, int mk) {
-    for (int i = 0; i < NCLS; i++) if (!strcmp(CLS[i].id, id)) return &CLS[i];
-    if (!mk) return NULL;
-    CLS = jb_realloc(CLS, sizeof(Cls) * (NCLS + 1)); memset(&CLS[NCLS], 0, sizeof(Cls)); CLS[NCLS].id = jb_in(id); return &CLS[NCLS++];
+static Cls *clsOf(const char *id, const char *hook) {   /* (클래스, 후킹 오브젝트) 마다 하나 · hook NULL = setClass 의 것 */
+    id = jb_in(id); if (hook) hook = jb_in(hook);
+    for (int i = 0; i < NCLS; i++) if (CLS[i].id == id && CLS[i].hook == hook) return &CLS[i];
+    CLS = jb_realloc(CLS, sizeof(Cls) * (NCLS + 1)); memset(&CLS[NCLS], 0, sizeof(Cls)); CLS[NCLS].id = id; CLS[NCLS].hook = hook; return &CLS[NCLS++];
 }
 static int clsLive(Cls *k) { return k->tk && !tk_dead(k->tk); }
-static void clsStop(Cls *k) { if (k->tk) { k->tk->dead = 1; rt_sys("⊖ 클래스 %s", k->id); } k->tk = NULL; }
+static void clsStop(Cls *k) { if (k->tk) { k->tk->dead = 1; rt_sys(k->hook ? "⊖ 클래스 %s · %s" : "⊖ 클래스 %s", k->id, k->hook); } k->tk = NULL; }
 static void clsStart(Cls *k) {
     if (clsLive(k)) return;
-    Tk *tk = jb_calloc(sizeof(Tk)); k->tk = tk; rt_sys("⊕ 클래스 %s", k->id);
+    Tk *tk = jb_calloc(sizeof(Tk)); k->tk = tk; rt_sys(k->hook ? "⊕ 클래스 %s · %s" : "⊕ 클래스 %s", k->id, k->hook);
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; int any = 0; for (int j = 0; j < m->ast.n; j++) if (clsHas(m->ast.v[j], k->id)) any = 1;
         if (!any) continue;
         Env *menv = env_new(NULL); menv->tk = tk;   /* 파일 변수 = 클래스마다 따로 */
-        const char *prev = C.selfNow; C.selfNow = NULL; rt_module_vars(m, menv); C.selfNow = prev;
+        if (k->hook) { menv->hasSelf = 1; menv->self = k->hook; }   /* 후킹 = 그 오브젝트가 자기 자신 (obj. · "" id) */
+        const char *prev = C.selfNow; C.selfNow = k->hook; rt_module_vars(m, menv); C.selfNow = prev;
         for (int j = 0; j < m->ast.n; j++) {
             Node *r = m->ast.v[j]; if (!clsHas(r, k->id)) continue;
             Env *renv = rt_run_env(menv, r, m); env_add_run(menv, renv);
@@ -122,7 +123,7 @@ static void clsStart(Cls *k) {
     }
 }
 void rt_class_obj(const char *obj, int alive) {   /* gfx: 오브젝트가 생김 (1) · 지워짐 (0) → 그 오브젝트에 후킹된 클래스 */
-    for (int i = 0; i < NCLS; i++) { Cls *k = &CLS[i]; if (!k->hook || strcmp(k->hook, obj)) continue; if (alive) clsStart(k); else clsStop(k); }
+    obj = jb_in(obj); for (int i = 0; i < NCLS; i++) { Cls *k = &CLS[i]; if (k->hook != obj) continue; if (alive) clsStart(k); else clsStop(k); }
 }
 static int clsRunNow(const char *id, Env *env) {   /* jaw.runClass — 부품 run 들을 이 스레드에서 차례로 (파일 변수는 이번 한 번만) */
     for (int i = 0; i < P.ntasks; i++) {
@@ -389,11 +390,10 @@ int jaw_call(Node *c, Env *env) {
         if (!*id) { free(id); RT(c, "%s: 클래스 id 가 비었습니다", n); }
         if (!clsKnown(id)) { free(id); RT(c, "%s: \"%s\" 클래스의 부품 run 이 없습니다 (run belongClass(\"%s\") { } 또는 run 안 jaw.belongToClass(\"%s\");)", n, sh, sh, sh); }
         if (n[0] == 'r') { int r = clsRunNow(jb_in(id), env); free(id); return r; }
-        Cls *k = clsOf(id, 1); free(id);
-        if (n[0] == 's') { k->set = 1; if (!k->hook) clsStart(k); else if (gfx_obj_live(k->hook)) clsStart(k); return S_OK; }
-        char *ob = evs(c->toExpr, env); if (!*ob) { free(ob); RT(c, "hookClass: 오브젝트 id 가 비었습니다"); }
-        k->hook = jb_in(ob); free(ob);
-        if (gfx_obj_live(k->hook)) clsStart(k); else clsStop(k);
+        if (n[0] == 's') { Cls *k = clsOf(id, NULL); free(id); k->set = 1; clsStart(k); return S_OK; }
+        char *ob = evs(c->toExpr, env); if (!*ob) { free(id); free(ob); RT(c, "hookClass: 오브젝트 id 가 비었습니다"); }
+        Cls *k = clsOf(id, ob); free(id); free(ob);   /* 같은 짝을 다시 후킹하면 그대로 */
+        if (gfx_obj_live(k->hook)) clsStart(k);
         return S_OK;
     }
     if (!strcmp(n, "belongToClass")) return S_OK;   /* 검사기가 run 을 클래스 부품으로 바꿔 둠 */

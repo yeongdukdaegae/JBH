@@ -228,7 +228,7 @@ typedef struct { COLORREF bg, panel, panel2, line, text, dim, accent, deep, acce
 static const Theme TH_COLOR_UNUSED = {RGB(0, 0, 12), RGB(1, 1, 20), RGB(3, 3, 30), RGB(11, 11, 56), RGB(233, 230, 245), RGB(140, 135, 166), RGB(92, 104, 255), RGB(0, 0, 159), RGB(42, 52, 224)};
 #endif
 /* IntelliJ IDEA (New UI · Dark) 의 회색 계열 — bg = 편집기 · panel = 도구 창 · 막대 · panel2 = 칸 · 강조 · line = 나눔 줄 · deep = 테두리 · 주 단추 · accent2 = 고른 줄 */
-static const Theme TH_DARK = {RGB(14, 14, 16), RGB(22, 23, 26), RGB(36, 37, 41), RGB(14, 14, 16), RGB(214, 216, 221), RGB(118, 122, 130), RGB(200, 202, 208), RGB(62, 64, 70), RGB(48, 50, 55)};
+static const Theme TH_DARK = {RGB(7, 7, 8), RGB(13, 13, 15), RGB(26, 27, 30), RGB(7, 7, 8), RGB(214, 216, 221), RGB(112, 116, 124), RGB(200, 202, 208), RGB(52, 54, 60), RGB(38, 40, 44)};   /* 더 어둡게 (바탕 14 → 7 · 칸 22 → 13) */
 static const Theme TH_LIGHT = {RGB(255, 255, 255), RGB(246, 247, 249), RGB(222, 224, 229), RGB(235, 236, 240), RGB(28, 29, 33), RGB(104, 108, 122), RGB(40, 42, 48), RGB(64, 66, 74), RGB(214, 216, 222)};
 static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64), RGB(30, 31, 34), RGB(223, 225, 229), RGB(134, 138, 145), RGB(206, 208, 214), RGB(78, 81, 87), RGB(67, 69, 74)};
 static Theme TH;
@@ -261,6 +261,40 @@ static int appPath(const wchar_t *name, wchar_t *out) {
     _snwprintf(out, MAX_PATH, L"%ls\\JDH", app); CreateDirectoryW(out, NULL);
     _snwprintf(out, MAX_PATH, L"%ls\\JDH\\%ls", app, name); out[MAX_PATH - 1] = 0; return 1;
 }
+/* 편집기 · 로그 글꼴 (설정 → 표시 → 편집기 글꼴) — BSTR 꼴 (앞에 바이트 수 · TOM SetName 에 그대로) · 가져온 글꼴 = %APPDATA%\\JDH\\fonts */
+static struct { UINT32 n; wchar_t s[LF_FACESIZE]; } CODEF_B = {16, L"Consolas"};
+#define CODEFACE CODEF_B.s
+static void codeFaceSet(const wchar_t *f) { if (!f || !*f) f = L"Consolas"; wcsncpy(CODEF_B.s, f, LF_FACESIZE - 1); CODEF_B.s[LF_FACESIZE - 1] = 0; CODEF_B.n = (UINT32)(wcslen(CODEF_B.s) * 2); }
+static int appPath(const wchar_t *name, wchar_t *out);
+static int fontFamily(const wchar_t *path, wchar_t *out) {   /* 글꼴 파일의 이름 (name 표 · nameID 1 · Windows 판 영어 먼저) — .ttf · .otf · .ttc (첫 글꼴) */
+    out[0] = 0; HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    DWORD sz = GetFileSize(f, NULL), n = 0; if (sz < 12 || sz > (64u << 20)) { CloseHandle(f); return 0; }
+    unsigned char *b = malloc(sz); if (!b) { CloseHandle(f); return 0; } ReadFile(f, b, sz, &n, NULL); CloseHandle(f); if (n != sz) { free(b); return 0; }
+    #define U16(o) ((unsigned)b[o] << 8 | b[(o) + 1])
+    #define U32(o) ((unsigned)b[o] << 24 | (unsigned)b[(o) + 1] << 16 | (unsigned)b[(o) + 2] << 8 | b[(o) + 3])
+    unsigned base = 0; if (!memcmp(b, "ttcf", 4) && sz >= 16) base = U32(12);
+    int ok = 0;
+    if (base + 12 <= sz) { unsigned nt = U16(base + 4);
+        for (unsigned t = 0; t < nt && base + 12 + t * 16 + 16 <= sz; t++) { unsigned e = base + 12 + t * 16; if (memcmp(b + e, "name", 4)) continue;
+            unsigned o = U32(e + 8); if (o + 6 > sz) break; unsigned cnt = U16(o + 2), so = o + U16(o + 4); int best = -1;
+            for (unsigned r = 0; r < cnt && o + 6 + r * 12 + 12 <= sz; r++) { unsigned q = o + 6 + r * 12; if (U16(q + 6) != 1) continue;
+                int sc = U16(q) == 3 ? (U16(q + 4) == 0x409 ? 3 : 2) : U16(q) == 1 ? 1 : 0; if (sc <= best) continue;
+                unsigned L = U16(q + 8), s0 = so + U16(q + 10); if (s0 + L > sz) continue;
+                int k = 0; if (U16(q) == 3) { for (unsigned i = 0; i + 1 < L && k < LF_FACESIZE - 1; i += 2) out[k++] = (wchar_t)U16(s0 + i); }
+                else for (unsigned i = 0; i < L && k < LF_FACESIZE - 1; i++) out[k++] = b[s0 + i];
+                out[k] = 0; if (k) { best = sc; ok = 1; } }
+            break; } }
+    #undef U16
+    #undef U32
+    free(b); return ok;
+}
+static void fontsLoadAll(void) {   /* 가져온 글꼴을 이 프로세스에만 (FR_PRIVATE · Windows 에 설치하지 않음) */
+    wchar_t d[MAX_PATH], q[MAX_PATH]; if (!appPath(L"fonts", d)) return; CreateDirectoryW(d, NULL);
+    _snwprintf(q, MAX_PATH, L"%ls\\*", d); q[MAX_PATH - 1] = 0; WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(q, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do { const wchar_t *x = wcsrchr(fd.cFileName, L'.'); if (!x || (_wcsicmp(x, L".ttf") && _wcsicmp(x, L".otf") && _wcsicmp(x, L".ttc"))) continue;
+        wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\%ls", d, fd.cFileName); p[MAX_PATH - 1] = 0; AddFontResourceExW(p, FR_PRIVATE, 0); } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
 static void cfgLoad(void) {
     wchar_t p[MAX_PATH]; if (!appPath(L"dev-settings.txt", p)) return;
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
@@ -281,6 +315,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "ambvol")) { int v = atoi(eq); AMBVOL = v < 0 ? 0 : v > 100 ? 100 : v; }
         else if (!strcmp(ln, "projvol")) { int v = atoi(eq); PROJVOL = v < 0 ? 0 : v > 100 ? 100 : v; }
         else if (!strcmp(ln, "experimental")) EXP_ON = EXP_SET = atoi(eq) != 0;
+        else if (!strcmp(ln, "codefont")) { wchar_t f[LF_FACESIZE]; MultiByteToWideChar(CP_UTF8, 0, eq, -1, f, LF_FACESIZE); f[LF_FACESIZE - 1] = 0; codeFaceSet(f); }
         else if (!strcmp(ln, "ptheme")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, PTSEL, 32); PTSEL[31] = 0; }
         else if (!strcmp(ln, "sidew")) { int v = atoi(eq); SIDEW = v < 220 ? 220 : v > 1200 ? 1200 : v; }
         else if (!strcmp(ln, "sideopen")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, SIDEOPEN, 64); SIDEOPEN[63] = 0; }
@@ -295,6 +330,7 @@ static void cfgSave(void) {
     int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\nzoom=%d\r\nglnote=%d\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so, ZOOM, GLNOTE);
     { char ap[MAX_PATH * 3] = ""; WideCharToMultiByte(CP_UTF8, 0, AMBPATH, -1, ap, sizeof ap, NULL, NULL); ap[sizeof ap - 1] = 0;
       n += snprintf(b + n, sizeof b - n, "autosave=%d\r\nambient=%s\r\nambon=%d\r\nambvol=%d\r\nprojvol=%d\r\n", AUTOSAVE, ap, AMBON, AMBVOL, PROJVOL); }
+    { char cf[LF_FACESIZE * 3]; WideCharToMultiByte(CP_UTF8, 0, CODEFACE, -1, cf, sizeof cf, NULL, NULL); cf[sizeof cf - 1] = 0; n += snprintf(b + n, sizeof b - n, "codefont=%s\r\n", cf); }
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
@@ -345,7 +381,7 @@ static void logPut(const wchar_t *t, int n, COLORREF c) {
     if (LOGURL) cf.dwEffects = CFE_LINK | CFE_UNDERLINE; else if (LOGLCON) cf.dwEffects = CFE_UNDERLINE;
     if (LOGURL && NLK && LKS[NLK - 1].b == L && !wcscmp(LKS[NLK - 1].url, LOGURL)) LKS[NLK - 1].b = L + n;   /* 나뉘어 온 같은 링크는 하나로 */
     else if (LOGURL) { if (NLK == CAPLK) { CAPLK = CAPLK ? CAPLK * 2 : 16; LKS = realloc(LKS, sizeof(LogLk) * CAPLK); } LKS[NLK].a = L; LKS[NLK].b = L + n; LKS[NLK].url = _wcsdup(LOGURL); NLK++; }
-    wcscpy(cf.szFaceName, L"Consolas"); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
+    wcscpy(cf.szFaceName, CODEFACE); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
     SendMessageW(hLog, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
     wchar_t *b = malloc((n + 1) * sizeof(wchar_t)); memcpy(b, t, n * sizeof(wchar_t)); b[n] = 0; SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)b); free(b);
 }
@@ -647,10 +683,9 @@ static void tomPaint(long a, long b, int c) {
     r->lpVtbl->Release(r);
 }
 static void tomPaintL(long a, long b, int c) { tomPaint(a, b, c); }
-/* 글꼴 이름을 Consolas 로 되돌림 (한글 · 한자 · 가나 밖의 글자만): 한국어 입력기로 친 영문 · 빈칸이 RichEdit 의 자동 글꼴 (맑은 고딕) 로 들어가
+/* 글꼴 이름을 코드 글꼴 (CODEFACE · 기본 Consolas) 로 되돌림 (한글 · 한자 · 가나 밖의 글자만): 한국어 입력기로 친 영문 · 빈칸이 RichEdit 의 자동 글꼴 (맑은 고딕) 로 들어가
  *   띄어쓰기 폭이 불러온 글과 달라지던 것 (0.9.7 뒤) — 칠할 때마다 그 줄의 영문 묶음을 고정폭 글꼴로 */
 static int cjkCh(wchar_t c) { return c >= 0x1100 && !(c >= 0x2000 && c <= 0x206F); }   /* 0x2000~ = 문장 부호 (— · …) 는 고정폭 쪽 */
-static const struct { UINT32 n; wchar_t s[9]; } CONSOLAS_B = {16, L"Consolas"};   /* BSTR 꼴 (앞에 바이트 수) — oleaut32 없이 */
 static void codeFace(long ca, const wchar_t *w, int L) {
     for (int i = 0; i < L;) {
         if (cjkCh(w[i])) { i++; continue; }
@@ -658,11 +693,11 @@ static void codeFace(long ca, const wchar_t *w, int L) {
         if (TDOC) {
             ITextRange *r = NULL; ITextFont *f = NULL;
             if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, ca + i, ca + j, &r)) && r) {
-                if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetName(f, (BSTR)CONSOLAS_B.s); f->lpVtbl->Release(f); }
+                if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetName(f, (BSTR)CODEF_B.s); f->lpVtbl->Release(f); }
                 r->lpVtbl->Release(r);
             }
         } else {
-            CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_FACE; wcscpy(cf.szFaceName, L"Consolas");
+            CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_FACE; wcscpy(cf.szFaceName, CODEFACE);
             CHARRANGE cr = {ca + i, ca + j}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
         }
         i = j;
@@ -3044,7 +3079,32 @@ static void bugOpen(void) {   /* 새 이슈 창: 본문 = 적을 칸 + 환경 �
     for (unsigned char *c = (unsigned char *)u8; *c && k < (int)sizeof url - 4; c++) { if (isalnum(*c) || strchr("-_.~", *c)) url[k++] = (char)*c; else k += snprintf(url + k, 4, "%%%02X", *c); }
     url[k] = 0; ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
 }
+static HWND sFont;
+static void codeFontApply(int face);
+static void fontComboFill(void) {   /* 기본 고정폭 글꼴 + 가져온 글꼴 (fonts 폴더) + 지금 글꼴 */
+    if (!sFont) return; SendMessageW(sFont, CB_RESETCONTENT, 0, 0);
+    const wchar_t *base[] = { L"Consolas", L"Cascadia Mono", L"Courier New", L"Lucida Console" };
+    for (int i = 0; i < 4; i++) SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)base[i]);
+    wchar_t d[MAX_PATH], q[MAX_PATH]; if (appPath(L"fonts", d)) { _snwprintf(q, MAX_PATH, L"%ls\\*", d); q[MAX_PATH - 1] = 0; WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(q, &fd);
+        if (h != INVALID_HANDLE_VALUE) { do { wchar_t p[MAX_PATH], fam[LF_FACESIZE]; _snwprintf(p, MAX_PATH, L"%ls\\%ls", d, fd.cFileName); p[MAX_PATH - 1] = 0;
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fontFamily(p, fam) && SendMessageW(sFont, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)fam) == CB_ERR) SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)fam); } while (FindNextFileW(h, &fd)); FindClose(h); } }
+    LRESULT k = SendMessageW(sFont, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)CODEFACE); if (k == CB_ERR) k = SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)CODEFACE);
+    SendMessageW(sFont, CB_SETCURSEL, k, 0);
+}
+static void fontUse(const wchar_t *fam) { codeFaceSet(fam); cfgSave(); codeFontApply(1); recolor(); status(T(S_FONT_SET), CODEFACE); }
+static int fontImport(HWND d) {   /* 글꼴 파일 고르기 → fonts 폴더로 복사 → 이 프로세스에 등록 → 편집기에 적용 */
+    wchar_t f[MAX_PATH]; OPENFILENAMEW o; ZeroMemory(&o, sizeof o); f[0] = 0; o.lStructSize = sizeof o; o.hwndOwner = d; o.lpstrFile = f; o.nMaxFile = MAX_PATH;
+    o.lpstrFilter = L"Font (*.ttf; *.otf; *.ttc)\0*.ttf;*.otf;*.ttc\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR; if (!GetOpenFileNameW(&o)) return 0;
+    wchar_t fam[LF_FACESIZE]; if (!fontFamily(f, fam)) { MessageBoxW(d, T(S_FONT_BAD), L"JawBreaker Dev.", MB_ICONWARNING); return 0; }
+    wchar_t dir[MAX_PATH], dst[MAX_PATH]; if (!appPath(L"fonts", dir)) return 0; CreateDirectoryW(dir, NULL);
+    const wchar_t *nm = wcsrchr(f, L'\\'); nm = nm ? nm + 1 : f; _snwprintf(dst, MAX_PATH, L"%ls\\%ls", dir, nm); dst[MAX_PATH - 1] = 0;
+    if (_wcsicmp(f, dst)) CopyFileW(f, dst, FALSE);
+    AddFontResourceExW(dst, FR_PRIVATE, 0); fontUse(fam); fontComboFill(); return 0;
+}
 static int setCmd(HWND d, int id, int code) {
+    if (id == ID_D_FIRST + 160 && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sFont, CB_GETCURSEL, 0, 0); wchar_t fam[LF_FACESIZE];
+        if (k >= 0 && SendMessageW(sFont, CB_GETLBTEXTLEN, k, 0) < LF_FACESIZE) { SendMessageW(sFont, CB_GETLBTEXT, k, (LPARAM)fam); if (wcscmp(fam, CODEFACE)) fontUse(fam); } return 0; }
+    if (id == ID_D_FIRST + 161) return fontImport(d);
     if (id == ID_D_FIRST && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sLang, CB_GETCURSEL, 0, 0); if (k >= 0 && k < 5 && k != LANG) { CFG.lang = k; cfgSave(); applyLang(); sReopen = 1; return 1; } return 0; }
     if (id >= ID_D_FIRST + 2 && id <= ID_D_FIRST + 4) {   /* 테마 */
         int t = id - ID_D_FIRST - 2; if (t == themeNow()) return 0;
@@ -3230,6 +3290,9 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
           if (first) { dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_PLOPT), 0); first = 0; }
           dlgButton(d, ID_D_FIRST + 80 + k, M + LW, y, fw, SC(30), POPT[k].label, POPT[k].val ? BS_J_CHKON : BS_J_CHKOFF); y += SC(34); }
       if (!first) y += SC(10); }
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_FONT), 0);   /* 편집기 글꼴 · 가져오기 */
+    { int iw = SC(150); sFont = dlgCombo(d, ID_D_FIRST + 160, M + LW, y, fw - iw - SC(8)); fontComboFill();
+      dlgButton(d, ID_D_FIRST + 161, M + LW + fw - iw, y, iw, SC(30), T(S_FONT_IMPORT), BS_J_PLAIN); y += SC(44); }
     tabMark(d, 0); yEnd = y; y = y0;   /* ── 기능 ── */
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RUN), 0);
     sSepCon = dlgButton(d, ID_D_FIRST + 9, M + LW, y, fw, SC(30), T(S_SEPCON), CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF);
@@ -3840,6 +3903,23 @@ static RECT sideFold(int W) { RECT r; r.right = W - RSTW - SC(6); r.left = r.rig
 static RECT sideMaxR(int W) { RECT r = sideFold(W); r.right = r.left - SC(2); r.left = r.right - SC(28); return r; }   /* 그 왼쪽: 전체화면 / 되돌리기 */
 static void plPaint(HDC dc, const RECT *r);
 static void paintMain0(HDC dc);
+/* 그림 아이콘 — 플러그인 아이콘이 "@이름" 이면 글자 대신 그림 (지금: @git = 주황 마름모 + 가지) · 모르는 이름 = 0 */
+static int vecIcon(HDC dc, const wchar_t *ic, RECT r, int on) {
+    if (!ic || wcscmp(ic, L"@git")) return 0;
+    int w = r.right - r.left, h = r.bottom - r.top, sz = (w < h ? w : h) * 78 / 100, cx = r.left + w / 2, cy = r.top + h / 2, hs = sz / 2;
+    COLORREF c = on ? RGB(240, 80, 50) : mix(TH.dim, RGB(240, 80, 50), 150), wc = on ? RGB(255, 255, 255) : TH.panel;
+    POINT d[4] = { {cx, cy - hs}, {cx + hs, cy}, {cx, cy + hs}, {cx - hs, cy} };
+    HBRUSH b = CreateSolidBrush(c); HPEN pn = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn);
+    Polygon(dc, d, 4);
+    int t = sz / 9 < 2 ? 2 : sz / 9, dr = sz / 11 < 2 ? 2 : sz / 11;
+    int ax = cx - sz * 12 / 100, ay = cy - sz * 20 / 100, bx = ax, by = cy + sz * 22 / 100, kx = cx + sz * 17 / 100, ky = cy - sz * 2 / 100;
+    HPEN lp = CreatePen(PS_SOLID, t, wc); HBRUSH wb = CreateSolidBrush(wc); SelectObject(dc, lp); SelectObject(dc, wb);
+    MoveToEx(dc, ax, ay - sz * 14 / 100, NULL); LineTo(dc, bx, by); MoveToEx(dc, ax, ay, NULL); LineTo(dc, kx, ky);
+    SelectObject(dc, GetStockObject(NULL_PEN));
+    Ellipse(dc, bx - dr, by - dr, bx + dr + 1, by + dr + 1); Ellipse(dc, kx - dr, ky - dr, kx + dr + 1, ky + dr + 1); Ellipse(dc, ax - dr, ay - dr, ax + dr + 1, ay + dr + 1);
+    SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn); DeleteObject(lp); DeleteObject(wb);
+    return 1;
+}
 static void paintMain(HDC dc) { paintMain0(dc); RECT r; GetClientRect(hMain, &r); plPaint(dc, &r); }
 static void paintMain0(HDC dc) {
     RECT r; GetClientRect(hMain, &r); int W = r.right, H = r.bottom, pw = PWID, rt = runTop(H);
@@ -3854,7 +3934,7 @@ static void paintMain0(HDC dc) {
         textAt(dc, k == 0 ? hFontEmoji : hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, k == 0 ? L"🗀" : L"▶", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (STW) for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, H); int on = PANON == k;   /* 플러그인 도구 창 */
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
-        textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+        if (!vecIcon(dc, PLP[k].icon, ic, on)) textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (STW && belowVis()) { RECT ic = stripeIcon(2 + NPLP, H); int on = BELOWSHOW;   /* 폴더 아래 창 아이콘 (Emulator 탭을 볼 때만) */
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
         textAt(dc, hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLW[BELOWON].icon[0] ? PLW[BELOWON].icon : L"◇", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
@@ -5569,11 +5649,11 @@ static void cmdClip(void) {
     }
     if (IsWindowVisible(hEdit)) SetFocus(hEdit);
 }
-/* ---- 글자 크기 (보기 → 글자 크게 · 작게 · 원래 크기 · Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠): 코드 칸 · 자동완성 · 줄 번호 ---- */
-static void zoomSet(int z) {
-    if (z < 50) z = 50; if (z > 300) z = 300; if (z == ZOOM) { status(T(S_ZOOMED), ZOOM); return; }
-    ZOOM = z; cfgSave();
-    HFONT old = hFontCode; hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas");
+/* 코드 글꼴을 다시 만들어 편집기 전체에 (크기 · 글꼴 이름 바꿀 때) — FACECHG = 이름도 바꿈 */
+static int FACECHG;
+static void codeFontApply(int face) {
+    FACECHG = face;
+    HFONT old = hFontCode; hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE);
     SendMessageW(hAc, WM_SETFONT, (WPARAM)hFontCode, FALSE);
     int ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);
     DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0); long fz = 0; COLORING = 1;
@@ -5582,7 +5662,7 @@ static void zoomSet(int z) {
     if (TDOC) {
         ITextRange *r = NULL;
         if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, 0, edLen() + 1, &r)) && r) {
-            ITextFont *f = NULL; if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetSize(f, 10.5f * ZOOM / 100); f->lpVtbl->Release(f); }
+            ITextFont *f = NULL; if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetSize(f, 10.5f * ZOOM / 100); if (FACECHG) f->lpVtbl->SetName(f, (BSTR)CODEF_B.s); f->lpVtbl->Release(f); }
             ITextPara *p = NULL; if (SUCCEEDED(r->lpVtbl->GetPara(r, &p)) && p) { p->lpVtbl->SetLineSpacing(p, 4 /* tomLineSpaceExactly */, 16.5f * ZOOM / 100); p->lpVtbl->Release(p); }
             r->lpVtbl->Release(r);
         }
@@ -5590,6 +5670,13 @@ static void zoomSet(int z) {
     }
     COLORING = 0; SendMessageW(hEdit, EM_SETEVENTMASK, 0, em); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0);
     DeleteObject(old); layout(); recolor(); InvalidateRect(hGut, NULL, FALSE);
+    if (face) { HFONT ol = hFontLog; hFontLog = mkFont(13, FW_NORMAL, CODEFACE); SendMessageW(hLog, WM_SETFONT, (WPARAM)hFontLog, TRUE); DeleteObject(ol); }
+    FACECHG = 0;
+}
+/* ---- 글자 크기 (보기 → 글자 크게 · 작게 · 원래 크기 · Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠): 코드 칸 · 자동완성 · 줄 번호 ---- */
+static void zoomSet(int z) {
+    if (z < 50) z = 50; if (z > 300) z = 300; if (z == ZOOM) { status(T(S_ZOOMED), ZOOM); return; }
+    ZOOM = z; cfgSave(); codeFontApply(0);
     status(T(S_ZOOMED), ZOOM);
 }
 static void themePick(int t) {
@@ -6002,7 +6089,7 @@ static void createUI(HINSTANCE hi) {
     /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
     hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");
     hFontSmall = mkFont(11, FW_NORMAL, L"Segoe UI"); hFontEmoji = mkFont(15, FW_NORMAL, L"Segoe UI Emoji");
-    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas"); hFontLog = mkFont(13, FW_NORMAL, L"Consolas"); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
+    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE); hFontLog = mkFont(13, FW_NORMAL, CODEFACE); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
     hFontIcon = mkFont(15, FW_NORMAL, L"Segoe UI Symbol"); hFontTitle = mkFont(15, FW_SEMIBOLD, L"Segoe UI");
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
@@ -6177,7 +6264,7 @@ static void regSync(void) {
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
-    cfgLoad(); pickLang(); uiLangApply();
+    cfgLoad(); fontsLoadAll(); pickLang(); uiLangApply();
     projVolEnv();   /* 프로젝트 볼륨 → Dev. 가 띄우는 게임 (JB_MASTER_VOL) */
     { wchar_t ev[8]; if (!GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8)) SetEnvironmentVariableW(L"JDH_EXPERIMENTAL", EXP_ON ? L"1" : L"0"); else EXP_ON = EXP_SET = ev[0] == L'1'; }   /* 실행 · 검사 · 빌드 (jdh · 실행기) 가 물려받음 */
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);
