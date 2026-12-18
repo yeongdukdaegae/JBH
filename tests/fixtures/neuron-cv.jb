@@ -1,0 +1,34 @@
+Use jawbreaker call jaw;
+Use Neuron call nn;
+// 교차 검증 · 예측 구간 (Neuron 0.10.5): 같은 CSV (y = 50·sin(temp / 20) + 0.01·pressure + 잡음 표준편차 1)
+run{
+    nn.setSeed(3);
+    nn.setModel("y", [2, 16, 1], "tanh", "linear");
+    nn.setLearnRate("y", 0.01);
+    nn.setValidation("y", 0.2);
+    nn.setEarlyStop("y", 30);
+    nn.loadCsv("y", "neuron-data.csv", "temp,pressure", "yield");
+    var compound call cv = [];
+    nn.crossValidate("y", 4, 1500) as ("cv");
+    var compound call f = cv["perFold"];
+    print("cv folds=" + cv["folds"] + " per=" + f.length + " r2>0.95=" + [cv["r2"] > 0.95] + " sd ok=" + [cv["r2Sd"] < 0.05] + " rmse<3=" + [cv["rmse"] < 3]);
+    print("cv untouched epochs=" + nn.epochCount("y"));
+    nn.setEnsemble("y", 5);
+    nn.setInterval("y", 0.9);
+    nn.train("y", 1500);
+    var float call cov = nn.metric("y", "coverage", "val");
+    print("ens val r2>0.95=" + [nn.metric("y", "r2", "val") > 0.95] + " cov 0.8~1=" + [cov > 0.8] + [cov <= 1] + " width>0=" + [nn.metric("y", "width", "val") > 0]);
+    var list call pi = [];
+    nn.predictInterval("y", [50, 3000]) as ("pi");
+    print("pi lo<mean<hi=" + [pi[2] < pi[1]] + [pi[1] < pi[3]] + " near=" + [abs(pi[1] - 59.85) < 3]);
+    var float call p = 0;
+    nn.predict("y", [50, 3000]) as ("p");
+    print("predict=mean " + [p == pi[1]]);
+    var string call s = "";
+    nn.exportModel("y") as ("s");
+    nn.importModel("y2", s);
+    var list call p2 = [];
+    nn.predictInterval("y2", [50, 3000]) as ("p2");
+    print("import same=" + [p2[1] == pi[1]] + [p2[2] == pi[2]] + [p2[3] == pi[3]]);
+    nn.predictCsv("y", "neuron-query.csv", "temp,pressure", "out/pi.csv");
+}

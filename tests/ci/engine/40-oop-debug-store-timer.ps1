@@ -73,6 +73,12 @@ $nc = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nc
 foreach ($e in @('rows=400', 'stopped=1 hist=[1] early=[1]', 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]', 'p(50,3000) near 59.8=[1]', 'import same=[1]', 'raw worse=[1]')) { if ($nc -notcontains $e) { Write-Host "✖ 없음 (Neuron CSV): $e"; $bad++ } }
 $pc = Get-ChildItem -Recurse -Filter pred.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pc -or (Get-Content $pc.FullName)[0] -ne 'temp,pressure,pred' -or (Get-Content $pc.FullName).Count -ne 4) { Write-Host '✖ nn.predictCsv 의 결과 파일이 없거나 꼴이 다릅니다'; $bad++ }
+# 교차 검증 · 앙상블 예측 구간 (coverage · width · predictInterval · 내보내기 · predictCsv 의 pred_lo · pred_hi)
+Copy-Item tests\fixtures\neuron-cv.jb NnGame\main.jb -Force
+$ncv = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $ncv
+foreach ($e in @('cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]', 'cv untouched epochs=0', 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]', 'pi lo<mean<hi=[1][1] near=[1]', 'predict=mean [1]', 'import same=[1][1][1]')) { if ($ncv -notcontains $e) { Write-Host "✖ 없음 (Neuron CV): $e"; $bad++ } }
+$pi = Get-ChildItem -Recurse -Filter pi.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pi -or (Get-Content $pi.FullName)[0] -ne 'temp,pressure,pred,pred_lo,pred_hi') { Write-Host '✖ nn.predictCsv 의 구간 열이 없습니다'; $bad++ }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

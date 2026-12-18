@@ -207,14 +207,14 @@ run{
 | PageJaw | `Use PageJaw call pj;` | scrolling web pages | |
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
-| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, metrics; 0.10.5) | |
+| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.10.5) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
 ---
 
 ## 7. Recent versions (0.10.1 to 0.10.5; the rest is in the patch notes)
 
-- **0.10.5**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.10.5**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).
@@ -2395,7 +2395,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                    · after it stops nn.train does nothing (until data · settings change) · expression nn.isStopped("m")
 //   nn.history("m") as ("h");        [[epoch, loss, validation loss (-1 if none)], …] → compound (plot learning curves · save to a file)
 //   expression: nn.metric("m", metric, set) (float)
-//       metric = "loss" · "mse" · "rmse" · "mae" · "r2" (coefficient of determination) · "accuracy" (sigmoid · softmax)
+//       metric = "loss" · "mse" · "rmse" · "mae" · "r2" (coefficient of determination) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
 //       set = "train" (training rows) · "val" (validation rows) · "all" · regression metrics in original units · several outputs = averaged per output
 //       nn.valLoss("m") = validation loss of the last epoch (-1 if none)
 //   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   predict every row and write the original cells + pred (pred1 … for several outputs)
@@ -2417,6 +2417,21 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //       print("epochs " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
 //       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
 //   }
+//
+// ── Cross-validation · prediction intervals ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k-fold cross-validation — split the data in 5, learn from the rest and measure on each piece
+//       · each fold gets a new model with the same layers · settings (normalization · inner validation · early stop · ensemble all inside the fold) · the model itself is untouched
+//       · cv = [["folds", 5], ["r2", mean], ["r2Sd", std], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [metrics per fold]]]
+//       · softmax · sigmoid give accuracy · loss · with an ensemble also coverage · width · needs 2+ rows per fold
+//   nn.setEnsemble("m", 5);          bootstrap ensemble — 5 members each learn from a resample of the data · predictions are the mean (0 · 1 = off)
+//                                    · after nn.setModel · before nn.train (clears what was learned)
+//   nn.setInterval("m", 0.95);       prediction interval level (default 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", input) as ("pi");   linear + ensemble → [mean, low, high] (compound for several outputs)
+//       · width = variance between members (what the model does not know) + noise variance (out-of-bag residuals minus the model's share) · assumes a normal distribution
+//       · nn.predict gives the same mean · predictCsv also writes pred_lo · pred_hi · saved in exports
+//   nn.metric("m", "coverage", "val") = share of true values inside the interval (should be near the level) · "width" = mean interval width (original units)
+//   · on test data (2000 rows · noise std 1 · 95 %) the real coverage was 0.98 — intervals come out a little wide (conservative)
+//   · trust intervals only inside the range the data covered — outside it (extrapolation) members can be wrong together
 //
 // ── e.g. XOR — a problem one straight line cannot split ──
 //   Use jawbreaker call jaw;

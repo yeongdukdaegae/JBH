@@ -73,7 +73,7 @@
 //                                    · 멈춘 뒤 nn.train 은 아무것도 안 함 (데이터 · 설정을 바꾸면 다시) · 식 nn.isStopped("m")
 //   nn.history("m") as ("h");        [[세대, 손실, 검증 손실 (없으면 -1)], …] → compound (학습 곡선 그리기 · 파일로)
 //   식: nn.metric("m", 지표, 데이터) (float)
-//       지표 = "loss" · "mse" · "rmse" · "mae" · "r2" (결정 계수) · "accuracy" (sigmoid · softmax)
+//       지표 = "loss" · "mse" · "rmse" · "mae" · "r2" (결정 계수) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
 //       데이터 = "train" (배우는 줄) · "val" (검증 줄) · "all" · 회귀 지표는 원래 단위 · 출력이 여럿이면 출력마다 계산해 평균
 //       nn.valLoss("m") = 마지막 세대의 검증 손실 (없으면 -1)
 //   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   줄마다 예측해 원래 칸 + pred (출력이 여럿이면 pred1 …) 로 씀
@@ -95,6 +95,21 @@
 //       print("세대 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
 //       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
 //   }
+//
+// ── 교차 검증 · 예측 구간 ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k 겹 교차 검증 — 데이터를 5 조각으로 나눠 조각마다 나머지로 배우고 그 조각으로 잼
+//       · 겹마다 같은 구조 · 설정의 새 모델 (정규화 · 안쪽 검증 · 조기 멈춤 · 앙상블도 겹 안에서) · 원래 모델은 그대로
+//       · cv = [["folds", 5], ["r2", 평균], ["r2Sd", 표준편차], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [겹마다 지표]]]
+//       · softmax · sigmoid 는 accuracy · loss · 앙상블이면 coverage · width 도 · 겹마다 2줄 이상 필요
+//   nn.setEnsemble("m", 5);          부트스트랩 앙상블 — 구성원 5개가 데이터를 복원 추출해 따로 배움 · 예측은 평균 (0 · 1 = 끔)
+//                                    · nn.setModel 뒤 · nn.train 앞에 (배운 것이 지워짐)
+//   nn.setInterval("m", 0.95);       예측 구간 수준 (기본 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", 입력) as ("pi");   linear + 앙상블 → [평균, 아래, 위] (출력이 여럿이면 compound)
+//       · 폭 = 구성원 사이 분산 (모델이 모르는 정도) + 잡음 분산 (뽑히지 않은 줄 (OOB) 의 잔차에서 모델 몫을 뺌) · 정규 분포로 가정
+//       · nn.predict 는 같은 평균 · predictCsv 는 pred_lo · pred_hi 열도 씀 · 내보내기에 들어감
+//   nn.metric("m", "coverage", "val") = 실제 값이 구간 안에 든 비율 (수준과 비슷해야 맞음) · "width" = 평균 구간 폭 (원래 단위)
+//   · 검사 데이터 (2000줄 · 잡음 표준편차 1 · 95 %) 에서 실제로 든 비율 0.98 — 구간은 조금 넓게 (보수적으로) 나옴
+//   · 구간은 데이터가 있던 범위 안에서만 믿을 것 — 범위 밖 (외삽) 은 구성원이 비슷하게 틀릴 수 있음
 //
 // ── 예) XOR — 직선 하나로는 못 가르는 문제 ──
 //   Use jawbreaker call jaw;

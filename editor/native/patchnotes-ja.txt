@@ -1,6 +1,7 @@
 0.10.5
 追加
 - 機械学習: Neuron 内蔵ライブラリ (Use Neuron call nn;) — 例 (入力 → 正解) を入れるとニューラルネットワークが規則を学ぶ · nn.setModel("id", [層の大きさ], 隠れ層の活性化, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (誤差逆伝播 + Adam · ミニバッチ) · nn.predict … as · 式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文字列 · Store に保存) · nn.setSeed で EXE · Web · HTML · APK が同じ結果 · 研究用のデータ推定: nn.loadCsv (列名 · 番号 · 空欄 · NA の行は飛ばす) · 自動正規化 (予測 · 指標は元の単位) · nn.setValidation · setL2 · setEarlyStop (最良の重みに戻す) · 式 nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (予測列を付けて書く) · サンプル examples/neuron · examples/neuron-csv
+- 機械学習の検証 · 不確かさ: nn.crossValidate("m", 分割数, 世代) as ("cv") — k 分割交差検証 (平均 · 標準偏差 · 分割ごとの指標 · 元のモデルはそのまま) · nn.setEnsemble("m", 5) ブートストラップアンサンブル · nn.setInterval("m", 0.95) · nn.predictInterval as → [平均, 下, 上] (メンバー間の分散 + OOB 残差のノイズ) · nn.metric の "coverage" · "width" · predictCsv の pred_lo · pred_hi 列
 
 0.10.4
 追加

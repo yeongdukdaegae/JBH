@@ -1,6 +1,7 @@
 0.10.5
 新增
 - 機器學習: Neuron 內建函式庫 (Use Neuron call nn;) — 加入例子 (輸入 → 答案), 神經網路就會學出規則 · nn.setModel("id", [層大小], 隱藏層激活, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (反向傳播 + Adam · 小批次) · nn.predict … as · 運算式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文字 · 可存入 Store) · nn.setSeed 讓 EXE · 網頁 · HTML · APK 結果相同 · 研究用資料估計: nn.loadCsv (欄名 · 編號 · 略過含空格 · NA 的列) · 自動正規化 (預測 · 指標為原始單位) · nn.setValidation · setL2 · setEarlyStop (回到最好的權重) · 運算式 nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (加上預測欄寫出) · 範例 examples/neuron · examples/neuron-csv
+- 機器學習驗證 · 不確定性: nn.crossValidate("m", 折數, 輪數) as ("cv") — k 折交叉驗證 (平均 · 標準差 · 每折指標 · 原模型不變) · nn.setEnsemble("m", 5) 自助法集成 · nn.setInterval("m", 0.95) · nn.predictInterval as → [平均, 下限, 上限] (成員間變異數 + 袋外殘差雜訊) · nn.metric 的 "coverage" · "width" · predictCsv 的 pred_lo · pred_hi 欄
 
 0.10.4
 新增

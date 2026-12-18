@@ -2,7 +2,7 @@ Use jawbreaker call jaw;
 Use Neuron call nn;
 // Neuron 예제 (연구용 데이터 추정) — data.csv 의 temp · pressure 로 yield 를 추정하는 회귀
 //   data.csv : 400줄 + NA · 빈칸 줄 2개 (참값 yield = 50·sin(temp / 20) + 0.01·pressure + 잡음 · 잡음 표준편차 1)
-//   결과     : 콘솔에 보고 (검증 지표) · out/pred.csv (new.csv 의 예측) · out/history.csv (학습 곡선)
+//   결과     : 콘솔에 보고 (5겹 교차 검증 · 검증 지표 · 95 % 예측 구간) · out/pred.csv (new.csv 의 예측 + 구간) · out/history.csv (학습 곡선)
 //   jdh run examples/neuron-csv  ·  JawBreaker Dev. 로 열고 ▶
 run{
     nn.setSeed(3);                                          // 같은 씨앗 = 다시 돌려도 같은 수
@@ -12,15 +12,27 @@ run{
     nn.setL2("y", 0.0001);
     nn.setEarlyStop("y", 40);                               // 검증 손실이 40 세대 동안 안 좋아지면 멈춤
     nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+
+    // 5겹 교차 검증 — 이 설정이 데이터에 얼마나 맞는지 (평균 ± 표준편차) · 모델 "y" 는 그대로
+    var compound call cv = [];
+    nn.crossValidate("y", 5, 5000) as ("cv");
+
+    nn.setEnsemble("y", 5);                                 // 구성원 5개 → 예측 구간
     nn.train("y", 5000);
 
     print("== Neuron 보고 ==");
+    print("5겹 CV R² " + cv["r2"] + " ± " + cv["r2Sd"] + " · RMSE " + cv["rmse"] + " ± " + cv["rmseSd"]);
     print("데이터 " + nn.dataCount("y") + "줄 · 배운 세대 " + nn.epochCount("y") + " · 조기 멈춤 " + nn.isStopped("y"));
     print("train  R² " + nn.metric("y", "r2", "train") + " · RMSE " + nn.metric("y", "rmse", "train"));
     print("val    R² " + nn.metric("y", "r2", "val") + " · RMSE " + nn.metric("y", "rmse", "val") + " · MAE " + nn.metric("y", "mae", "val"));
 
+    print("95 % 구간 · val 에서 든 비율 " + nn.metric("y", "coverage", "val") + " · 평균 폭 " + nn.metric("y", "width", "val"));
+    var list call pi = [];
+    nn.predictInterval("y", [50, 3000]) as ("pi");
+    print("temp 50 · pressure 3000 → " + pi[1] + " (" + pi[2] + " ~ " + pi[3] + ")");
+
     nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
-    print("예측 → out/pred.csv");
+    print("예측 → out/pred.csv (pred · pred_lo · pred_hi)");
 
     // 학습 곡선 → out/history.csv (세대, 손실, 검증 손실)
     var compound call h = [];

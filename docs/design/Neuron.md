@@ -47,22 +47,26 @@
 | `nn.setSeed(n)` | int | 난수 씨앗 (전역) · 기본 1 |
 | `nn.train(id, 세대)` | string · int | 동기 실행 (끝날 때까지 다음 줄로 안 감) |
 | `nn.removeModel(id)` | string | 없으면 아무 일 없음 |
+| `nn.setEnsemble(id, K)` | string · int | 부트스트랩 앙상블 구성원 2 ~ 50 (0 · 1 = 끔) · 배운 것을 지움 |
+| `nn.setInterval(id, 수준)` | string · float | 예측 구간 수준 0.5 ~ 0.999 · 기본 0.95 |
 
 ### 3.2 쓰기 · 보고 · 저장
 
 | 명령 | 인자 | 설명 |
 |---|---|---|
 | `nn.predict(id, 입력) as ("v")` | string · any | v = list · compound (출력 전부) · float (첫 출력) · 원래 단위 |
-| `nn.predictCsv(id, 경로, 입력 열, 쓸 경로)` | string · string · any · string | 줄마다 예측 → 원래 칸 + `pred` (여럿이면 `pred1` …) |
+| `nn.predictCsv(id, 경로, 입력 열, 쓸 경로)` | string · string · any · string | 줄마다 예측 → 원래 칸 + `pred` (여럿이면 `pred1` …) · linear 앙상블이면 `pred_lo` · `pred_hi` 도 |
+| `nn.predictInterval(id, 입력) as ("v")` | string · any | linear 앙상블 → v = list `[평균, 아래, 위]` · compound (출력마다) |
+| `nn.crossValidate(id, k, 세대) as ("cv")` | string · int · int | k 겹 교차 검증 → compound (4.10) · 원래 모델은 그대로 |
 | `nn.history(id) as ("h")` | string | `[[세대, 손실, 검증 손실 (없으면 -1)], …]` → compound |
 | `nn.exportModel(id) as ("s")` | string | s = string (JSON · 정규화 통계 포함) |
-| `nn.importModel(id, s)` | string · string | JSON → 모델 (판 1 · 2) |
+| `nn.importModel(id, s)` | string · string | JSON → 모델 (판 1 · 2 · 3) |
 
 ### 3.3 식 (값)
 
 | 식 | 형식 | 설명 |
 |---|---|---|
-| `nn.metric(id, 지표, 데이터)` | float | 지표 `loss` · `mse` · `rmse` · `mae` · `r2` · `accuracy` / 데이터 `train` · `val` · `all` |
+| `nn.metric(id, 지표, 데이터)` | float | 지표 `loss` · `mse` · `rmse` · `mae` · `r2` · `accuracy` · `coverage` · `width` (구간 · linear 앙상블) / 데이터 `train` · `val` · `all` |
 | `nn.loss(id)` · `nn.valLoss(id)` | float | 마지막 세대의 배우기 · 검증 손실 (검증 없으면 -1) |
 | `nn.accuracy(id)` | float | `metric(id, "accuracy", "all")` (linear 는 0) |
 | `nn.classify(id, 입력)` | int | softmax = 가장 큰 칸 번호 (1 부터) · 출력 하나 sigmoid = 0 · 1 · linear = 반올림 |
@@ -158,7 +162,7 @@ sigmoid `a(1−a)` · tanh `1−a²` · relu `a > 0 ? 1 : 0`
 - 읽기: 이번 실행에서 쓴 파일 → 프로젝트 파일 차례 (`rt_read_text` · `jaw.loadJson` 과 같음).
 - `predictCsv` 쓰기: `jaw.overWriteFile` 과 같은 곳 · 같은 금지 경로 (`rt_write_text`). 원래 칸은 그대로 (필요하면 따옴표) · 예측은 `%.10g` · 입력이 빈 줄은 `pred` 칸을 비움.
 
-### 4.9 내보내기 형식 (판 2)
+### 4.9 내보내기 형식 (판 3)
 
 JSON 배열 하나 (엔진의 `json_parse` 로 다시 읽음 · 숫자는 `%.17g` 로 그대로 되돌아옴):
 
@@ -168,9 +172,28 @@ JSON 배열 하나 (엔진의 `json_parse` 로 다시 읽음 · 숫자는 `%.17g
  정규화 (0/1), 통계 있음 (0/1), [입력 평균…], [입력 표준편차…], [출력 평균…], [출력 표준편차…]]
 ```
 
-- 판 1 (정규화 칸 없음 · 10칸) 도 읽음 → 정규화 없이 배운 모델로.
+- 판 3 = 판 2 의 16칸 뒤에 `구간 수준, [[구성원 W…], [구성원 B…]] …, [잡음 분산 (출력마다)…], 잡음 분산 있음 (0/1)` (앙상블이 없으면 구성원 목록이 빔).
+- 판 1 (정규화 칸 없음 · 10칸) · 판 2 (16칸) 도 읽음 → 판 1 은 정규화 없이 배운 모델로.
 - 데이터 · Adam 모멘트 · 학습 기록은 넣지 않음. 불러와 다시 배우면 Adam 은 처음부터 · 통계는 그대로.
 - 칸 수 · 가중치 · 통계 개수가 층 크기와 맞지 않으면 오류.
+
+### 4.10 교차 검증 — `crossValidate`
+
+- 데이터 줄을 씨앗으로 섞어 k 조각 (조각 크기 차이 ≤ 1 · 조각마다 2줄 이상 필요).
+- 겹마다 **새 모델**: 같은 층 · 활성화 · 배우는 속도 · 배치 · L2 · 조기 멈춤 · 검증 비율 · 정규화 · 앙상블 · 구간 수준. 나머지 조각을 그 모델의 데이터로 넣고 `세대` 만큼 배움 → 정규화 통계 · 안쪽 검증 (조기 멈춤용) · 부트스트랩이 모두 그 겹 안에서만 정해짐 (빼 둔 조각이 새지 않음).
+- 빼 둔 조각으로 `evalSet` → 지표. 결과는 `[["folds", k], [지표, 평균], [지표Sd, 표본 표준편차 (k-1)], …, ["perFold", [[[지표, 값], …], …]]]`.
+  - linear: `r2` · `rmse` · `mae` · `loss` (+ 앙상블이면 `coverage` · `width`) · sigmoid · softmax: `accuracy` · `loss`.
+- 원래 모델의 가중치 · 데이터 · 세대는 바뀌지 않음 (난수 흐름만 앞으로 감 → 뒤의 결과도 씨앗으로 정해짐).
+
+### 4.11 앙상블 · 예측 구간
+
+- `setEnsemble(id, K)`: 원래 모델 (`k`) 은 정규화 통계 · 데이터 · 설정을 들고, 구성원 K 개 (`k->mem`) 가 따로 가중치 · Adam 을 가짐. 구성원마다 처음 가중치가 다름 (같은 씨앗 흐름에서 차례로).
+- `prepare` 에서 구성원마다 배우는 줄 n 개를 복원 추출 (`boot`). 세대마다 구성원을 차례로 한 세대씩 (lockstep) · 구성원마다 조기 멈춤 · 가장 좋던 가중치. 모두 멈추면 `isStopped` = 1. `valLoss` · `history` 는 앙상블 평균 예측의 손실.
+- 예측 `fwd`: 정규화된 출력 공간에서 구성원 평균 μ · 구성원 사이 분산 σ²ₘ (모델이 모르는 정도).
+- 잡음 분산 σ²ₙ (`ensureS2`, 출력마다 · 원래 단위): 배우는 줄마다 그 줄을 뽑지 않은 구성원 (OOB) 의 평균 예측과의 잔차² 평균에서, 그 줄의 구성원 사이 분산 평균을 뺌 (Heskes 1997 — OOB 잔차에는 잡음과 모델 오차가 함께 들어 있어 그대로 더하면 두 번 셈). 음수면 잔차² 의 1 %. OOB 가 하나도 없으면 배우는 줄 전체 잔차 (낙관적).
+- 구간: `μ ± z · √(σ²ₘ · ys² + σ²ₙ)` · z = 정규 분위수 (Acklam 근사 · 수준 (1+p)/2). 정규 분포 · 고른 분산을 가정.
+- `coverage` = 실제 값이 구간 안에 든 비율 · `width` = 평균 폭 (원래 단위 · 출력이 여럿이면 출력마다 평균).
+- 출력이 sigmoid · softmax 이면 구간은 없음 (앙상블 평균 확률은 그대로 씀).
 
 ## 5. 엔진에 연결한 자리
 
@@ -184,7 +207,7 @@ Store 가 연결된 자리를 그대로 따름.
 | `run/u03_eval.c` | 식 분기 |
 | `runtime/src/jb.h` | Node 표시 `nn` (명령) · `nnQ` (식) |
 | `check/c01_tables.c` | `NN_ID` · `NN_FUNCS` 표 · `is_builtin_lib` |
-| `check/c04_call.c` | 명령 찾기 · `as` 검사 (predict → list/compound/float · history → compound · exportModel → string) |
+| `check/c04_call.c` | 명령 찾기 · `as` 검사 (predict → list/compound/float · history · crossValidate → compound · predictInterval → list/compound · exportModel → string) |
 | `check/c03_expr.c` | 식 값 8개 · 인자 수 · string 인자 |
 | `check/c06_program.c` | 대소문자 오타 안내 (`Use neuron`) |
 | `src/jdh.c` | 기본 라이브러리 목록 · wasm 소스 목록 |
@@ -208,11 +231,14 @@ Store 가 연결된 자리를 그대로 따름.
 | 데이터 | 모델마다 4M 줄 (원래 + 정규화 사본) | 메모리 |
 | CSV 열 지정 | 4096개 | 층 크기와 같음 |
 | 모델 이름 | 1 ~ 64 글자 | Store 와 같은 길이 |
+| 앙상블 구성원 | 2 ~ 50 | 메모리 · 시간이 K 배 |
+| 교차 검증 겹 | 2 ~ 50 · 겹마다 2줄 이상 | |
+| 구간 수준 | 0.5 ~ 0.999 | |
 
 ## 7. 오류 정책
 
 - 검사 단계 (실행 전): 없는 명령 (사용 가능 목록 · 식 값 목록을 같이 보임) · `as` 빠짐 · 받는 변수 형식 · `as` 를 쓰면 안 되는 명령 · 식 인자 수 · 형식 · 대소문자 오타.
-- 실행 단계: 없는 모델 · 입력 / 정답 개수 · 정답 번호 범위 · 활성화 이름 · 데이터 없이 train · 층 크기 · 손실 발산 · 잘못된 내보내기 글자 · 없는 파일 · 없는 열 이름 · 열 수가 층과 다름 · 쓸 수 없는 경로 · 검증 없이 조기 멈춤 · 검증 없이 `val` 지표 · linear 에 `accuracy` 지표 · 배운 뒤 정규화 바꾸기.
+- 실행 단계: 없는 모델 · 입력 / 정답 개수 · 정답 번호 범위 · 활성화 이름 · 데이터 없이 train · 층 크기 · 손실 발산 · 잘못된 내보내기 글자 · 없는 파일 · 없는 열 이름 · 열 수가 층과 다름 · 쓸 수 없는 경로 · 검증 없이 조기 멈춤 · 검증 없이 `val` 지표 · linear 에 `accuracy` 지표 · 배운 뒤 정규화 바꾸기 · 앙상블 아닌 모델의 `predictInterval` · `coverage` · `width` · 줄이 모자란 교차 검증.
 - 조용히 넘기지 않는 것: CSV 에서 건너뛴 줄 수는 늘 알림.
 - 메시지는 고칠 방법 (예: `nn.setValidation("m", 0.2);`) 을 같이 보임.
 
@@ -227,6 +253,11 @@ Store 가 연결된 자리를 그대로 따름.
 | 정규화를 끈 같은 모델 (pressure 1000 ~ 5000 그대로) | val R² 가 더 낮음 (정규화가 필요한 까닭) |
 | 50,000줄 × 10열 · `[10, 64, 64, 1]` relu · 배치 64 · 20 세대 | CSV 읽기 0.14 초 · 학습 5.8 초 (세대당 약 0.3 초) · val R² 0.997 |
 
+| 교차 검증 · 구간 — 같은 데이터 · 같은 모델 · 5겹 CV | R² 0.9989 ± 0.0003 · RMSE 1.22 ± 0.11 |
+| 앙상블 8개 · 95 % 구간 · 검증 줄 | val R² 0.9993 · coverage 0.975 · 평균 폭 4.97 |
+| 같은 모델 · 새로 뽑은 2000줄 (같은 식 · 같은 잡음) | coverage 0.979 · 평균 폭 5.08 · 새 데이터 RMSE 1.19 → 바르게 맞춘 폭은 약 4.66 · 구간이 약 10 % 넓음 (보수적) |
+| 고치기 전 (OOB 잔차를 그대로 잡음으로) | coverage 0.989 · 폭 5.46 — 모델 오차를 두 번 세어 너무 넓었음 |
+
 - 순수 C · 배치마다 할당 없음 (`a` · `d` · `g*` 를 다시 씀).
 - 한 스레드. `train` 은 동기 — 게임 루프에서는 `loop{ nn.train("m", 5); dis.waitF(1); }` 처럼 나눠 부름.
 
@@ -236,17 +267,18 @@ Store 가 연결된 자리를 그대로 따름.
 |---|---|
 | `tests/fixtures/neuron-main.jb` | XOR (sigmoid) · 세 구간 (softmax · 번호 정답) · `y = 2x + 1` (linear) · 내보내기 → 지움 → 불러오기 |
 | `tests/fixtures/neuron-csv.jb` + `neuron-data.csv` · `neuron-query.csv` | CSV (열 이름 · 번호 · NA 줄) → 검증 · L2 · 조기 멈춤 → R² · RMSE · MAE → 예측 → `predictCsv` → 내보내기 / 불러오기 같은 예측 · 정규화 끔과 비교 |
-| `tests/ci/engine/40-oop-debug-store-timer.ps1` (Windows) · `.github/workflows/build.yml` (Linux) | 위 둘을 돌려 줄 확인 · `pred.csv` 꼴 · 건너뛴 줄 알림 |
-| `runtime/wasm/cmp.sh` | 위 둘을 네이티브 · wasm 으로 돌려 줄이 같은지 |
+| `tests/fixtures/neuron-cv.jb` | 4겹 CV (지표 · 겹 수 · 원래 모델은 0 세대 그대로) → 앙상블 5 · 90 % 구간 → coverage · width → `predictInterval` (아래 < 평균 < 위 · `predict` 와 같은 평균) → 내보내기 / 불러오기 같은 구간 → `predictCsv` 의 `pred_lo` · `pred_hi` |
+| `tests/ci/engine/40-oop-debug-store-timer.ps1` (Windows) · `.github/workflows/build.yml` (Linux) | 위 셋을 돌려 줄 확인 · `pred.csv` 꼴 · 건너뛴 줄 알림 |
+| `runtime/wasm/cmp.sh` | 위 셋을 네이티브 · wasm 으로 돌려 줄이 같은지 |
 | `examples/neuron` | 눈으로 확인 (안쪽 원 · 바깥 고리 경계 · 누르면 점 추가) |
-| `examples/neuron-csv` | 연구 흐름 예제 (보고 · `out/pred.csv` · `out/history.csv` · `out/model.json`) |
+| `examples/neuron-csv` | 연구 흐름 예제 (5겹 CV · 앙상블 95 % 구간 · 보고 · `out/pred.csv` · `out/history.csv` · `out/model.json`) |
 
 ## 10. 연구에 쓸 때의 한계 · 다음 후보
 
 지금 없는 것 (보고서에 쓸 때 알아야 함):
 
-- **불확실성 없음**: 예측은 점 추정 하나. 신뢰 구간 · 예측 구간이 없음.
-- **교차 검증 없음**: 검증은 한 번 나눈 것. 데이터가 작으면 나누는 운에 따라 지표가 흔들림 (씨앗을 바꿔 여러 번 돌려 평균 · 표준편차를 내는 것은 사용자 코드로 가능).
+- **예측 구간의 가정**: 정규 분포 · 고른 분산 (입력에 따라 잡음 크기가 달라지면 맞지 않음). 시험에서는 조금 넓게 나옴 (95 % 에 0.98). 데이터 범위 밖 (외삽) 에서는 구성원이 함께 틀려 구간이 너무 좁을 수 있음. 분류 (sigmoid · softmax) 에는 구간이 없음.
+- **교차 검증**: 무작위 k 겹만. 시간 순서 · 묶음 (같은 환자 · 같은 장소) 을 지키는 나누기는 없음 → 그런 데이터는 미리 나눠서 따로 돌려야 함. 바깥 겹 안에서 설정을 고르는 중첩 CV 도 없음.
 - **범주형 열**: 글자 열 (예: `site`) 은 숫자가 아니면 줄을 건너뜀 → one-hot 은 미리 만들어 둬야 함.
 - **결측값 채우기 없음**: 빈칸 · NA 줄은 버림 (채우기 · 대치 없음).
 - **설명 없음**: 변수 중요도 · 부분 의존 같은 해석 도구가 없음.
@@ -256,10 +288,9 @@ Store 가 연결된 자리를 그대로 따름.
 
 다음 후보 (연구용 우선 차례):
 
-1. `nn.crossValidate(id, k, 세대) as ("r")` — k 겹 교차 검증 (겹마다 새 가중치 · 지표 평균 · 표준편차)
-2. 앙상블 · 부트스트랩으로 예측 구간 (`nn.predictInterval` · 여러 씨앗 모델의 평균 · 분산)
-3. `loadCsv` 에서 범주형 열 one-hot (`"site:cat"` 같은 표시) · 결측값 평균 대치 옵션
-4. 순열 중요도 (`nn.importance(id, "val") as ("c")`)
-5. 배우는 속도 일정 (계단 · 코사인) · 드롭아웃
-6. 여러 스레드 학습 (배치 기울기를 나눠 계산 · 더하는 차례를 고정해 같은 결과 유지)
-7. Lite (JS) 판 · 로고 (`brand/libs/Neuron.svg`)
+1. 묶음 · 시간 순서 교차 검증 (`nn.crossValidate` 에 묶음 열) · 분위수 회귀 / 등분산 아닌 잡음 (입력마다 다른 구간 폭)
+2. `loadCsv` 에서 범주형 열 one-hot (`"site:cat"` 같은 표시) · 결측값 평균 대치 옵션
+3. 순열 중요도 (`nn.importance(id, "val") as ("c")`)
+4. 배우는 속도 일정 (계단 · 코사인) · 드롭아웃
+5. 여러 스레드 학습 (배치 기울기를 나눠 계산 · 더하는 차례를 고정해 같은 결과 유지)
+6. Lite (JS) 판 · 로고 (`brand/libs/Neuron.svg`)

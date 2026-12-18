@@ -199,15 +199,19 @@ Neuron	exportModel	builtin	(string.model) as ("變數")	exportModel("$0") as ("s
 Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 文字 → 模型
 Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · 刪除模型
 Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · 驗證資料的平均損失 (最後一輪 · 沒有則 -1)
-Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指標 — loss · mse · rmse · mae · r2 · accuracy / train · val · all (原始單位)
+Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指標 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (區間) / train · val · all (原始單位)
 Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 因提前停止而停下則為 1
 Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · 讀取 CSV (欄 = "名稱,名稱" · [編號, …] · 自動辨識標頭 · 略過空格 · NA 列)
-Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐列預測 CSV 並加上 pred 欄寫出
+Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐列預測 CSV 並加上 pred 欄寫出 · 集成時另加 pred_lo · pred_hi
 Neuron	setNormalize	builtin	(string.model, bit.on)	setNormalize("$0", true);	Neuron · 正規化 開 / 關 (預設開 · 輸入和 linear 答案)
 Neuron	setValidation	builtin	(string.model, float.ratio)	setValidation("$0", 0.2);	Neuron · 驗證比例 (0 ~ 0.9 · 打亂後劃分)
 Neuron	setL2	builtin	(string.model, float.strength)	setL2("$0", 0.0001);	Neuron · L2 正則化強度 (讓權重變小 · 0 = 關)
 Neuron	setEarlyStop	builtin	(string.model, int.patience)	setEarlyStop("$0", 20);	Neuron · 驗證損失在那麼多輪內沒有改善就停止並回到最好的權重
 Neuron	history	builtin	(string.model) as ("compound 變數")	history("$0") as ("h");	Neuron · 訓練記錄 [[輪, 損失, 驗證損失], …]
+Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neuron · 成員數 (2 ~ 50 · 0 = 關閉) · 自助法集成 → 預測區間
+Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · 預測區間水準 (預設 0.95)
+Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound 變數")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 折交叉驗證 → [["r2", 平均], ["r2Sd", 標準差], …] (原模型不變)
+Neuron	predictInterval	builtin	(string.model, any.input) as ("list 變數")	predictInterval("$0", []) as ("pi");	Neuron · 預測區間 [平均, 下限, 上限] (linear + 集成)
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 開序號房間 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序號加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房間代碼 (10 個字元)

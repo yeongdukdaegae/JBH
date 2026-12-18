@@ -21,7 +21,7 @@
 | 폴더 | 무엇 | 켜는 법 |
 |---|---|---|
 | `neuron/` | 신경망이 점 두 종류 (안쪽 원 · 바깥 고리) 를 가르는 경계를 배우는 모습 — 바탕 칸 색 = 모델이 그 자리를 주황으로 보는 확률 · 프레임마다 4 세대씩 배우며 경계가 또렷해짐 · 누르기 = 점 넣기 · Space = 점 색 바꾸기 · R = 새 모델 · C = 점 지우기 | `▶` · `jdh run examples/neuron` · HTML · APK 로 내보내도 됨 |
-| `neuron-csv/` | 연구용 데이터 추정 — `data.csv` (온도 · 압력 → 수율 · NA 줄 포함) 를 `nn.loadCsv` 로 읽어 검증 20 % · L2 · 조기 멈춤으로 회귀 · 검증 R² · RMSE · MAE 보고 · `new.csv` 예측을 `out/pred.csv` 로 · 학습 곡선 `out/history.csv` · 모델 `out/model.json` | `jdh run examples/neuron-csv` · `▶` |
+| `neuron-csv/` | 연구용 데이터 추정 — `data.csv` (온도 · 압력 → 수율 · NA 줄 포함) 를 `nn.loadCsv` 로 읽어 검증 20 % · L2 · 조기 멈춤으로 회귀 · 5겹 교차 검증 (평균 ± 표준편차) · 앙상블 5개의 95 % 예측 구간 (coverage · width) · 검증 R² · RMSE · MAE 보고 · `new.csv` 예측과 구간을 `out/pred.csv` 로 · 학습 곡선 `out/history.csv` · 모델 `out/model.json` | `jdh run examples/neuron-csv` · `▶` |
 
 ## 3D 정팔면체 (다각형 오브젝트로 그리는 3D)
 | 폴더 | 무엇 | 켜는 법 |

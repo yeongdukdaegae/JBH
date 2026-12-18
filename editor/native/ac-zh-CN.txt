@@ -199,15 +199,19 @@ Neuron	exportModel	builtin	(string.model) as ("变量")	exportModel("$0") as ("s
 Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 文本 → 模型
 Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · 删除模型
 Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · 验证数据的平均损失 (最后一轮 · 没有则 -1)
-Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指标 — loss · mse · rmse · mae · r2 · accuracy / train · val · all (原始单位)
+Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指标 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区间) / train · val · all (原始单位)
 Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 因提前停止而停下则为 1
 Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · 读取 CSV (列 = "名称,名称" · [编号, …] · 自动识别表头 · 跳过空格 · NA 行)
-Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐行预测 CSV 并加上 pred 列写出
+Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐行预测 CSV 并加上 pred 列写出 · 集成时另加 pred_lo · pred_hi
 Neuron	setNormalize	builtin	(string.model, bit.on)	setNormalize("$0", true);	Neuron · 归一化 开 / 关 (默认开 · 输入和 linear 答案)
 Neuron	setValidation	builtin	(string.model, float.ratio)	setValidation("$0", 0.2);	Neuron · 验证比例 (0 ~ 0.9 · 打乱后划分)
 Neuron	setL2	builtin	(string.model, float.strength)	setL2("$0", 0.0001);	Neuron · L2 正则化强度 (让权重变小 · 0 = 关)
 Neuron	setEarlyStop	builtin	(string.model, int.patience)	setEarlyStop("$0", 20);	Neuron · 验证损失在那么多轮内没有改善就停止并回到最好的权重
 Neuron	history	builtin	(string.model) as ("compound 变量")	history("$0") as ("h");	Neuron · 训练记录 [[轮, 损失, 验证损失], …]
+Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neuron · 成员数 (2 ~ 50 · 0 = 关闭) · 自助法集成 → 预测区间
+Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · 预测区间水平 (默认 0.95)
+Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound 变量")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 折交叉验证 → [["r2", 平均], ["r2Sd", 标准差], …] (原模型不变)
+Neuron	predictInterval	builtin	(string.model, any.input) as ("list 变量")	predictInterval("$0", []) as ("pi");	Neuron · 预测区间 [平均, 下限, 上限] (linear + 集成)
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)

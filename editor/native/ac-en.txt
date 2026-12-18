@@ -199,15 +199,19 @@ Neuron	exportModel	builtin	(string.model) as ("variable")	exportModel("$0") as (
 Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON text → model
 Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · remove the model
 Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · average validation loss (last epoch · -1 if none)
-Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · metric — loss · mse · rmse · mae · r2 · accuracy / train · val · all (original units)
+Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · metric — loss · mse · rmse · mae · r2 · accuracy · coverage · width (intervals) / train · val · all (original units)
 Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 1 if early stopping stopped training
 Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · load a CSV (columns = "name,name" · [number, …] · header auto · rows with blanks · NA skipped)
-Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · predict every CSV row and write it with pred columns added
+Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · predict every CSV row and write it with pred columns added · plus pred_lo · pred_hi with an ensemble
 Neuron	setNormalize	builtin	(string.model, bit.on)	setNormalize("$0", true);	Neuron · normalization on / off (default on · inputs and linear answers)
 Neuron	setValidation	builtin	(string.model, float.ratio)	setValidation("$0", 0.2);	Neuron · validation ratio (0 to 0.9 · shuffled split)
 Neuron	setL2	builtin	(string.model, float.strength)	setL2("$0", 0.0001);	Neuron · L2 regularization strength (shrinks weights · 0 = off)
 Neuron	setEarlyStop	builtin	(string.model, int.patience)	setEarlyStop("$0", 20);	Neuron · stop when validation loss does not improve for that many epochs and go back to the best weights
 Neuron	history	builtin	(string.model) as ("compound variable")	history("$0") as ("h");	Neuron · training history [[epoch, loss, validation loss], …]
+Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neuron · number of members (2 ~ 50 · 0 = off) · bootstrap ensemble → prediction intervals
+Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · prediction interval level (default 0.95)
+Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound variable")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k-fold cross-validation → [["r2", mean], ["r2Sd", std], …] (the model itself is untouched)
+Neuron	predictInterval	builtin	(string.model, any.input) as ("list variable")	predictInterval("$0", []) as ("pi");	Neuron · prediction interval [mean, low, high] (linear + ensemble)
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)

@@ -537,7 +537,7 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
-      - name: (0.10.5) 머신러닝 (Neuron) — XOR · softmax · linear · 내보내기 → 불러오기
+      - name: (0.10.5) 머신러닝 (Neuron) — XOR · softmax · linear · 내보내기 → 불러오기 · CSV · 교차 검증 · 예측 구간
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project NnGame && cp tests/fixtures/neuron-main.jb NnGame/main.jb
@@ -549,6 +549,10 @@ jobs:
           for e in 'rows=400' 'stopped=1 hist=[1] early=[1]' 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]' 'p(50,3000) near 59.8=[1]' 'import same=[1]' 'raw worse=[1]'; do grep -qxF "$e" nc.txt || { echo "✖ Neuron CSV: $e"; exit 1; }; done
           grep -q "nn.loadCsv: 400줄 넣음 · 2줄은" nc.txt || { echo "✖ Neuron CSV: 건너뛴 줄 알림"; exit 1; }
           [ "$(head -1 NnGame/out/pred.csv)" = "temp,pressure,pred" ] && [ "$(wc -l < NnGame/out/pred.csv)" = 4 ] || { echo "✖ Neuron CSV: predictCsv 결과"; exit 1; }
+          cp tests/fixtures/neuron-cv.jb NnGame/main.jb
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee ncv.txt
+          for e in 'cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]' 'cv untouched epochs=0' 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]' 'pi lo<mean<hi=[1][1] near=[1]' 'predict=mean [1]' 'import same=[1][1][1]'; do grep -qxF "$e" ncv.txt || { echo "✖ Neuron CV · 구간: $e"; exit 1; }; done
+          [ "$(head -1 NnGame/out/pi.csv)" = "temp,pressure,pred,pred_lo,pred_hi" ] && [ "$(wc -l < NnGame/out/pi.csv)" = 4 ] || { echo "✖ Neuron: predictCsv 구간 열"; exit 1; }
       - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

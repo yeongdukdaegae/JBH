@@ -73,7 +73,7 @@
 //                                    · 停止后 nn.train 什么也不做 (数据 · 设置改变后重新开始) · 表达式 nn.isStopped("m")
 //   nn.history("m") as ("h");        [[轮, 损失, 验证损失 (没有则 -1)], …] → compound (画学习曲线 · 存文件)
 //   表达式: nn.metric("m", 指标, 数据) (float)
-//       指标 = "loss" · "mse" · "rmse" · "mae" · "r2" (决定系数) · "accuracy" (sigmoid · softmax)
+//       指标 = "loss" · "mse" · "rmse" · "mae" · "r2" (决定系数) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
 //       数据 = "train" (训练行) · "val" (验证行) · "all" · 回归指标为原始单位 · 多个输出时逐个计算后取平均
 //       nn.valLoss("m") = 最后一轮的验证损失 (没有则 -1)
 //   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   逐行预测, 写出原来的格 + pred (多个输出为 pred1 …)
@@ -95,6 +95,21 @@
 //       print("轮 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
 //       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
 //   }
+//
+// ── 交叉验证 · 预测区间 ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k 折交叉验证 — 把数据分成 5 份，每份用其余数据训练、用该份测量
+//       · 每折是相同结构 · 设置的新模型 (标准化 · 内部验证 · 早停 · 集成都在折内) · 原模型不变
+//       · cv = [["folds", 5], ["r2", 平均], ["r2Sd", 标准差], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [每折指标]]]
+//       · softmax · sigmoid 给出 accuracy · loss · 集成时另有 coverage · width · 每折需要 2 行以上
+//   nn.setEnsemble("m", 5);          自助法集成 — 5 个成员各用有放回抽样的数据分别训练 · 预测取平均 (0 · 1 = 关闭)
+//                                    · 在 nn.setModel 之后 · nn.train 之前 (会清除已学内容)
+//   nn.setInterval("m", 0.95);       预测区间水平 (默认 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", 输入) as ("pi");   linear + 集成 → [平均, 下限, 上限] (多个输出时为 compound)
+//       · 宽度 = 成员间方差 (模型不知道的程度) + 噪声方差 (袋外 (OOB) 残差减去模型部分) · 假设正态分布
+//       · nn.predict 给出相同平均 · predictCsv 另写 pred_lo · pred_hi 列 · 包含在导出中
+//   nn.metric("m", "coverage", "val") = 真实值落在区间内的比例 (接近水平才对) · "width" = 平均区间宽度 (原始单位)
+//   · 在测试数据 (2000 行 · 噪声标准差 1 · 95 %) 上实际覆盖率 0.98 — 区间略宽 (偏保守)
+//   · 只在数据覆盖的范围内信任区间 — 范围外 (外推) 成员可能一起出错
 //
 // ── 例) XOR — 一条直线分不开的问题 ──
 //   Use jawbreaker call jaw;

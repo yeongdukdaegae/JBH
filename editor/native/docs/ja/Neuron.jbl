@@ -73,7 +73,7 @@
 //                                    · 止まった後 nn.train は何もしない (データ · 設定を変えると再開) · 式 nn.isStopped("m")
 //   nn.history("m") as ("h");        [[世代, 損失, 検証損失 (なければ -1)], …] → compound (学習曲線 · ファイルへ)
 //   式: nn.metric("m", 指標, データ) (float)
-//       指標 = "loss" · "mse" · "rmse" · "mae" · "r2" (決定係数) · "accuracy" (sigmoid · softmax)
+//       指標 = "loss" · "mse" · "rmse" · "mae" · "r2" (決定係数) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
 //       データ = "train" (学習行) · "val" (検証行) · "all" · 回帰の指標は元の単位 · 出力が複数なら出力ごとに計算して平均
 //       nn.valLoss("m") = 最後の世代の検証損失 (なければ -1)
 //   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   各行を予測して元の欄 + pred (出力が複数なら pred1 …) で書く
@@ -95,6 +95,21 @@
 //       print("世代 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
 //       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
 //   }
+//
+// ── 交差検証 · 予測区間 ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k 分割交差検証 — データを 5 つに分け、各片を残りで学習してその片で測る
+//       · 各分割は同じ構造 · 設定の新しいモデル (正規化 · 内側の検証 · 早期終了 · アンサンブルも分割の中で) · 元のモデルはそのまま
+//       · cv = [["folds", 5], ["r2", 平均], ["r2Sd", 標準偏差], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [分割ごとの指標]]]
+//       · softmax · sigmoid は accuracy · loss · アンサンブルなら coverage · width も · 各分割 2 行以上が必要
+//   nn.setEnsemble("m", 5);          ブートストラップアンサンブル — メンバー 5 つが復元抽出したデータで別々に学習 · 予測は平均 (0 · 1 = オフ)
+//                                    · nn.setModel の後 · nn.train の前に (学習済みの内容は消える)
+//   nn.setInterval("m", 0.95);       予測区間の水準 (既定 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", 入力) as ("pi");   linear + アンサンブル → [平均, 下, 上] (出力が複数なら compound)
+//       · 幅 = メンバー間の分散 (モデルが知らない度合い) + ノイズ分散 (OOB 残差からモデルの分を引く) · 正規分布を仮定
+//       · nn.predict は同じ平均 · predictCsv は pred_lo · pred_hi 列も書く · エクスポートに含まれる
+//   nn.metric("m", "coverage", "val") = 実際の値が区間に入った割合 (水準に近ければ正しい) · "width" = 平均区間幅 (元の単位)
+//   · テストデータ (2000 行 · ノイズ標準偏差 1 · 95 %) での実際の被覆率 0.98 — 区間はやや広め (保守的) に出る
+//   · 区間はデータがあった範囲の中でだけ信頼すること — 範囲外 (外挿) ではメンバーが揃って外れることがある
 //
 // ── 例) XOR — 直線 1 本では分けられない問題 ──
 //   Use jawbreaker call jaw;
