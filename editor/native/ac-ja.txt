@@ -52,6 +52,10 @@ jawbreaker	runState	func	(string.id) → int	runState("$0")	run の状態: 0 実
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
 jawbreaker	share	func	(any.bytes) → data	share($0)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
 jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 送信 — 値 = 変数 · 式 · 型を省くと string · 他のファイル · C · Python · JS が isTmed · TmCn で受信 (id ごとに最新)
+jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · クラスを読み込む — 部品 run 開始 · 名前ごとに一つ
+jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · クラスをオブジェクトにフック — そのオブジェクトがある間だけ
+jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · 部品 run を関数のように今一回ずつ
+jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · run をクラスの部品に (run 内の先頭)
 jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	受信: 未読があれば 1
 jawbreaker	TmCn	func	(string.id, any.type) → その型	TmCn("$0", string)	受信: 最新の値 (既読にする · 違う型で届いたらエラー · 型を省くと string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)

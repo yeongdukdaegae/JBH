@@ -52,6 +52,10 @@ jawbreaker	runState	func	(string.id) → int	runState("$0")	run 의 상태: 0 �
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 공유 버퍼 (jaw.share) 를 변수 집으로 — var house 변수 · C · 파이썬 · JS 가 같은 메모리 (한 번만)
 jawbreaker	share	func	(any.bytes) → data	share($0)	공유 버퍼 (0 으로 채움 · 크기 고정 · C jb_buf · 파이썬 memoryview · JS ArrayBuffer 와 복사 없이 같은 메모리)
 jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 전송 — 값 = 변수 · 식 · 형식을 빼면 string · 다른 파일 · C · 파이썬 · JS 가 isTmed · TmCn 으로 받음 (id 마다 가장 최근 것)
+jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · 클래스 불러옴 — 부품 run 시작 · 이름당 하나
+jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · 클래스를 오브젝트에 후킹 — 그 오브젝트가 있을 때만
+jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · 부품 run 들을 함수처럼 지금 한 번씩
+jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · run 을 클래스의 부품으로 (run 안 맨 위)
 jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	전송 받기: 아직 읽지 않은 것이 있으면 1
 jawbreaker	TmCn	func	(string.id, any.type) → 그 형식	TmCn("$0", string)	전송 받기: 가장 최근 값 (읽음으로 표시 · 보낸 형식과 다르면 오류 · 형식을 빼면 string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 지금 연도 (2026 꼴)

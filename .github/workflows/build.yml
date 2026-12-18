@@ -519,6 +519,15 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ClsGame && cp tests/fixtures/class-main.jb ClsGame/main.jb
+          (cd ClsGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cls.txt
+          [ "$(grep -cxF 'ai part hp 3' cls.txt)" = 1 ] || { echo "✖ 클래스: setClass 한 번만"; exit 1; }
+          [ "$(grep -cxF 'tool hp 13' cls.txt)" = 2 ] || { echo "✖ 클래스: runClass"; exit 1; }
+          for e in 'second ai part' 'make dog' 'pet alive' 'main end'; do grep -qxF "$e" cls.txt || { echo "✖ 클래스: $e"; exit 1; }; done
+          awk '/^make dog$/{f=1} /^remove dog$/{f=2} /^pet alive$/{ if (f!=1) bad=1 } END{exit bad}' cls.txt || { echo "✖ 클래스: hookClass 가 오브젝트를 따라가지 않음"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

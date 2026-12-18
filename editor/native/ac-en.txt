@@ -52,6 +52,10 @@ jawbreaker	runState	func	(string.id) → int	runState("$0")	state of a run: 0 ru
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
 jawbreaker	share	func	(any.bytes) → data	share($0)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
 jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · transmit — value = variable or expression · no type means string · other files · C · Python · JS receive it with isTmed · TmCn (latest per id)
+jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · loads a class — its part runs start · one per name
+jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · hooks a class to an object — exists only while it does
+jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · runs the part runs once now, like functions
+jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · makes this run a part of the class (top of a run)
 jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	receive: 1 if something unread came
 jawbreaker	TmCn	func	(string.id, any.type) → that type	TmCn("$0", string)	receive: the latest value (marks it read · error if it came as another type · no type means string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)

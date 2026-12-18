@@ -848,6 +848,7 @@ static int gfxCallInner(Node *c, Env *env) {
         hm_del(&kids, o->id); obj_delete(o->id);
         unlinkAll(o->id);
         for (int i = 0; i < o->ninsts; i++) o->insts[i]->tk->dead = 1;
+        rt_class_obj(o->id, 0);
         if (trigAny) FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
         redraw(); return S_OK;
     }

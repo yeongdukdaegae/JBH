@@ -34,6 +34,11 @@
 //   run belongObj("id"){ ... }  (0.10.2) 只把這個 run 歸屬到物件 — 每當該 id 的物件建立時，以該物件為準從頭單獨執行 · 不能解除 (刪除即停止，重新建立則從頭開始)
 //                                · 該檔案的頂層 var 與此 run 的 var 每個物件各自一份 (obj.id.變數) · 其他 run 在開始時執行一次 · 不能與 dis.BelongObj (整個檔案歸屬) 混用 · run id = 名稱.物件id
 //   修飾詞寫在 run 和 { 之間，順序任意、可多個: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一個寫兩次 · setCore 與 setMultiCore 同用 = 錯誤
+//   類別 (執行者) (0.10.4) — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · 部件 run 的集合
+//   run belongClass("ai", "hp"){ ... }   把這個 run 設為類別的部件 (可屬於多個類別) · 不會自行啟動 · run 內頂部寫 jaw.belongToClass("ai"); 效果相同
+//   jaw.setClass("ai");                  載入類別 — 部件 run 立即啟動 · 每個名稱只有一個 (第二次呼叫被忽略) · 檔案變數每個類別各一份 · 以 run 為單位停止 (jaw.terminateThis · breakRun)
+//   jaw.hookClass("ai") to ("enemy");    把類別掛到物件上 — 只在該物件存在時存在 (刪除即停止 · 重新建立則從頭開始)
+//   jaw.runClass("ai");                  像函式集合一樣，立即依序把部件 run 各執行一次 (在目前 run 內 · 結束後執行下一行)
 //   run 內最上方: var private func 型別 名稱(…){ … }  (0.10.2) 只有這個 run 使用的函式 — 其他 run · 檔案看不到 · 優先於同名的檔案函式 · 不能寫在 if · loop · 檔案頂層
 //
 // ── 命令 (jaw.命令 / 直接寫命令 都可以) ───────────

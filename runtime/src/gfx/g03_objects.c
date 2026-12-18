@@ -55,9 +55,9 @@ static Inst *initInst(Obj *o, const char *path) {
 typedef struct { NodeList *body; Env *env; } IR;
 static void instRun(void *a) { IR r = *(IR *)a; free(a); C.selfNow = env_self(r.env); rt_run_body_thread(r.body, r.env); }
 static void startInst(Obj *o, Inst *in) {
-    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str) rb = 1;
+    Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str && *m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN) continue;
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || (r->str && !*r->str)) continue;   /* run belongClass = 클래스가 생길 때만 */
         if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
@@ -71,7 +71,7 @@ static void born(Obj *o, Node *n) {
     if (n && !o->srcFile) { o->srcFile = n->file; o->srcLine = n->line; }
     if ((*skf(SCN) & 8) && o->kind < OK_M3D && !(n && !n->oje && n->target == M_DIS)) o->ui = 1;   /* obJector (3D) 장면: oje. 로 만든 2D 는 UI · dis. 로 만든 2D 는 3D 위 2D 층 (2D 장면과 같게 · 카메라 · 충돌) */
     if (sceneOn && !o->hasScenes) scenesSet1(o, curScene);
-    adopt(o);
+    adopt(o); rt_class_obj(o->id, 1);
     Belong *b = NULL; for (int i = 0; i < P.nbelongs; i++) if (!strcmp(P.belongs[i].id, o->id)) b = &P.belongs[i];
     if (!b) return;
     if (spawnDepth >= 64) RT(n, "귀속된 파일이 오브젝트를 너무 깊게 연달아 만들고 있습니다");
@@ -161,6 +161,7 @@ Env *gfx_method_find(const char *id, const char *name, Node **def) {
     }
     return NULL;
 }
+int gfx_obj_live(const char *id) { return objOn && id && obj_get(jb_in(id)) != NULL; }
 int gfx_belong(Node *c, Env *env) {
     if (strcmp(c->name, "BelongObj") || env_self(env)) return S_OK;
     if (!objOn) RT(c, "%s", NOOBJ);

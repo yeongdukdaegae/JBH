@@ -1,3 +1,7 @@
+0.10.4
+추가
+- 클래스 (실행자): jaw.setClass("id") — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음 · run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) 로 run 을 클래스의 부품으로 (한 run 이 여러 클래스에) · jaw.hookClass("id") to ("오브젝트") = 그 오브젝트가 있을 때만 존재 · jaw.runClass("id") = 부품 run 들을 함수처럼 한 번씩
+
 0.10.3
 추가
 - 오픈월드: tra.setWorld("id", [x0, z0], 타일 크기, 높이, "terrain/w_{x}_{z}.png", 반경) · tra.setWorldNoise("id", 타일 크기, 높이, 씨앗, 거칠기, 반경) — 카메라 둘레 타일만 불러오고 멀어지면 내림 (파일 없는 칸은 잡음 지형) · 월드 id 에 준 겹 · 풀 · 흩뿌리기 · 붓은 모든 타일에 적용

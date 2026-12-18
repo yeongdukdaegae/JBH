@@ -52,6 +52,10 @@ jawbreaker	runState	func	(string.id) → int	runState("$0")	run 的状态: 0 运
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 把共享缓冲区 (jaw.share) 设为变量之家 — var house 变量 · C · Python · JS 使用同一块内存 (只一次)
 jawbreaker	share	func	(any.bytes) → data	share($0)	共享缓冲区 (填 0 · 大小固定 · 与 C jb_buf · Python memoryview · JS ArrayBuffer 无复制共用内存)
 jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 传送 — 值 = 变量 · 表达式 · 省略类型则为 string · 其他文件 · C · Python · JS 用 isTmed · TmCn 接收 (每个 id 最新)
+jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · 载入类 — 部件 run 启动 · 每个名称一个
+jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · 把类挂到对象 — 仅在该对象存在时
+jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · 像函数一样立即把部件 run 各运行一次
+jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · 把 run 设为类的部件 (run 内顶部)
 jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	接收: 有未读则为 1
 jawbreaker	TmCn	func	(string.id, any.type) → 该类型	TmCn("$0", string)	接收: 最新的值 (标为已读 · 类型不同则报错 · 省略类型则为 string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 当前年份 (如 2026)

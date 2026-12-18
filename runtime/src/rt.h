@@ -275,6 +275,7 @@ int gfx_oassign(Node *s, Env *env);
 void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old);
 double *gfx_objmat(Node *e, Env *env, int *r, int *c);   /* obj.id.Position 등 — 그 행렬의 자리 */
 int gfx_belong(Node *c, Env *env);
+int gfx_obj_live(const char *id); void rt_class_obj(const char *obj, int alive);   /* 클래스 (실행자) 후킹 */
 void rt_module_vars(Module *m, Env *env);   /* 파일 최상위 var — jaw.extends 부모부터 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids);   /* 메서드를 부를 오브젝트 (hero · <태그>) */
 Env *gfx_method_find(const char *id, const char *name, Node **def);   /* 그 오브젝트의 귀속 파일 (부모 포함) 에서 함수 → 그 실행의 환경 */

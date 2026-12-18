@@ -1,3 +1,7 @@
+0.10.4
+Added
+- Classes (runners): jaw.setClass("id") — objects with no position or shape (ghosts) · not tied to scenes · run belongClass("a", "b"){ } (or jaw.belongToClass("a"); inside a run) makes a run a part of classes (one run in several classes) · jaw.hookClass("id") to ("object") = exists only while that object exists · jaw.runClass("id") = runs the part runs once each like functions
+
 0.10.3
 Added
 - Open world: tra.setWorld("id", [x0, z0], tile size, height, "terrain/w_{x}_{z}.png", radius) · tra.setWorldNoise("id", tile size, height, seed, roughness, radius) — loads only the tiles around the camera and drops far ones (tiles without a file are noise terrain) · layers · grass · scatter · brushes given to the world id apply to every tile

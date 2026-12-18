@@ -1,3 +1,7 @@
+0.10.4
+新增
+- 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次
+
 0.10.3
 新增
 - 开放世界: tra.setWorld("id", [x0, z0], 瓦片大小, 高度, "terrain/w_{x}_{z}.png", 半径) · tra.setWorldNoise("id", 瓦片大小, 高度, 种子, 粗糙度, 半径) — 只加载相机周围的瓦片，远离后卸载 (没有文件的格子为噪声地形) · 给世界 id 设置的图层 · 草 · 散布 · 笔刷适用于所有瓦片

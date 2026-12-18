@@ -792,8 +792,18 @@ static Node *top(void) {
             NodeList hid = {0}; int hasCore = 0, hasV = 0;
             for (;;) {
                 if (T()->t == T_KW && !strcmp(T()->v, "call")) { if (n->name) E("run 의 이름 (call) 은 한 번만 씁니다"); S->p++; if (T()->t != T_ID) E("run call 뒤에는 이름이 필요합니다 (예: run call mover { … })"); n->name = T()->v; S->p++; continue; }
+                if (LW("belongClass") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {   /* belongClass("a", "b") — 이 run 을 클래스(실행자) 의 부품으로 · 여러 클래스 가능 · n->str = "" 표시 + 이름은 n->args */
+                    if (n->str && *n->str) E("run 하나에 belongObj 와 belongClass 를 함께 쓸 수 없습니다");
+                    if (n->str) E("run 의 belongClass 는 한 번만 씁니다 — 클래스가 여럿이면 belongClass(\"a\", \"b\")");
+                    S->p++; opx("(");
+                    for (;;) { if (T()->t != T_STR) E("belongClass 에는 클래스 id 를 따옴표 문자열로 씁니다 (예: run belongClass(\"ai\", \"hp\") { … })");
+                        if (!*T()->v) E("belongClass 의 클래스 id 가 비어 있습니다");
+                        for (int q = 0; q < n->args.n; q++) if (!strcmp(n->args.v[q]->str, T()->v)) E("belongClass 에 같은 클래스 '%s' 가 두 번 있습니다", T()->v);
+                        nl_push(&n->args, strN(T()->v, T()->line, 0)); S->p++; if (isOp(",")) { S->p++; continue; } break; }
+                    opx(")"); n->str = (char *)""; continue;
+                }
                 if ((LW("setCore") || LW("setMultiCore") || LW("setVirtualCore") || LW("belongObj")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {
-                    if (LW("belongObj")) { if (n->str) E("run 의 belongObj 는 한 번만 씁니다"); S->p++; opx("("); if (T()->t != T_STR) E("belongObj 에는 오브젝트 id 를 따옴표 문자열 하나로 씁니다 (예: run belongObj(\"hero\") { … })");
+                    if (LW("belongObj")) { if (n->str && !*n->str) E("run 하나에 belongObj 와 belongClass 를 함께 쓸 수 없습니다"); if (n->str) E("run 의 belongObj 는 한 번만 씁니다"); S->p++; opx("("); if (T()->t != T_STR) E("belongObj 에는 오브젝트 id 를 따옴표 문자열 하나로 씁니다 (예: run belongObj(\"hero\") { … })");
                         if (!*T()->v) E("belongObj 의 id 가 비어 있습니다"); if (strchr(T()->v, '<')) E("belongObj 에는 태그(\"<태그>\")가 아니라 오브젝트 id 를 씁니다");
                         n->str = (char *)T()->v; S->p++; opx(")"); continue; }
                     int isV = LW("setVirtualCore");
