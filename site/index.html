@@ -76,6 +76,8 @@ h1{margin:4px 0 10px;font-size:clamp(32px,4.4vw,48px);line-height:1.1;color:var(
 .os h3 svg{width:16px;height:16px;flex:none}
 .os h3 em{margin-left:auto;font-size:12px;font-style:normal;font-weight:400;color:var(--jaw-text);display:none}
 .os.mine h3 em{display:inline}
+.os h3 .osver{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--dim)}   /* 최신 판에 아직 없는 운영체제 = 그 앞 판 번호 */
+.os:not(.mine) h3 .osver{margin-left:auto}
 .os a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;text-decoration:none;font-size:13px;color:var(--text);padding:6px 9px;border-radius:0;background:var(--panel2);border:1px solid transparent}
 .os a:hover{background:var(--sel)}
 .os a small{font:12px var(--mono);color:var(--dim)}
@@ -205,22 +207,33 @@ footer a{color:var(--dim)}
 <script src="i18n.js"></script>
 <script>
 (() => {
-  /* 받기 링크: 기본 v0.10.3 → GitHub 의 최신 릴리스 (releases/latest = JDH · Lite 는 최신으로 두지 않음) 로 고침 */
+  /* 받기 링크: 파일마다 그 파일이 붙은 가장 새 JDH 판으로 (새 판의 맥판이 아직 빌드 중이면 맥판만 그 앞 판) */
   const REL = 'https://github.com/yeongdukdaegae/JBH/releases/download/';
-  function links(tag){
+  const fileOf = (a, tag) => {
     const v = tag.replace(/^v/, '');
-    document.getElementById('ver').textContent = tag;
-    document.querySelectorAll('[data-asset]').forEach(a => a.href = REL + tag + '/' + a.dataset.asset.replace('{v}', v.replace(/^(\d+\.\d+\.\d+)([a-z])$/, a.dataset.asset.endsWith('.deb') ? '$1+$2' : '$1$2')));
-  }
-  links('v0.10.3');
-  /* 파일이 붙은 가장 새 JDH 판 (새 판을 막 올려 아직 빌드 중이면 그 앞 판) */
-  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=20').then(r => r.ok ? r.json() : null).then(list => {
-    const j = (list || []).find(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name) && x.assets.length);
-    if (!j) return;
-    links(j.tag_name);
-    const have = new Set(j.assets.map(x => x.name));   // 그 릴리스에 없는 파일은 숨김 (예: 맥판 없는 판)
-    document.querySelectorAll('[data-asset]').forEach(a => a.hidden = !have.has(a.href.split('/').pop()));
-    document.querySelectorAll('.os').forEach(o => o.hidden = !o.querySelector('[data-asset]:not([hidden])'));
+    return a.dataset.asset.replace('{v}', v.replace(/^(\d+\.\d+\.\d+)([a-z])$/, a.dataset.asset.endsWith('.deb') ? '$1+$2' : '$1$2'));
+  };
+  const assets = [...document.querySelectorAll('[data-asset]')];
+  assets.forEach(a => a.href = REL + 'v0.10.3/' + fileOf(a, 'v0.10.3'));
+  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=30').then(r => r.ok ? r.json() : null).then(list => {
+    const rels = (list || []).filter(x => !x.draft && !x.prerelease && /^v\d/.test(x.tag_name) && x.assets.length);
+    if (!rels.length) return;
+    const newest = rels[0].tag_name;
+    document.getElementById('ver').textContent = newest;
+    assets.forEach(a => {
+      const r = rels.find(x => x.assets.some(f => f.name === fileOf(a, x.tag_name)));
+      a.hidden = !r;
+      if (r){ a.href = REL + r.tag_name + '/' + fileOf(a, r.tag_name); a.dataset.tag = r.tag_name; }
+    });
+    document.querySelectorAll('.os').forEach(o => {
+      const shown = [...o.querySelectorAll('[data-asset]:not([hidden])')];
+      o.hidden = !shown.length;
+      const tag = shown.length && shown[0].dataset.tag;
+      if (tag && tag !== newest){   // 이 운영체제는 앞 판 → 머리에 판 번호
+        const s = document.createElement('span'); s.className = 'osver'; s.textContent = tag;
+        o.querySelector('h3').append(s);
+      }
+    });
   }).catch(() => {});
 
   /* 지금 운영체제를 맨 앞 · 표시 */
