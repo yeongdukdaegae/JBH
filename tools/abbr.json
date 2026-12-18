@@ -38,7 +38,10 @@
 "setObjColor": "setOC",
 "setObjOverlay": "setOO",
 "setRenderLimit": "setRL",
-"setTilemap": "setT"
+"setTilemap": "setT",
+"setFogTexture": "setFT",
+"setFogRise": "setFR",
+"setFogWind": "setFW"
 },
 "obJector": {
 "setPolyPanel": "setPP",
@@ -76,7 +79,10 @@
 "setObjAlpha": "setOA",
 "setObjColor": "setOC",
 "setObjOverlay": "setOO",
-"setRenderLimit": "setRL"
+"setRenderLimit": "setRL",
+"setFogTexture": "setFT",
+"setFogRise": "setFR",
+"setFogWind": "setFW"
 },
 "colliders": {
 "setVelocity": "setV",
@@ -206,7 +212,14 @@
 "caveSystem": "caveS",
 "caveSpikes": "caveSp",
 "setCaveTexture": "setCT",
-"setPoliageMipmap": "setPMM"
+"setPoliageMipmap": "setPMM",
+"setTerrainWater": "setTW",
+"setPoliage": "setP",
+"setPoliagePoint": "setPP",
+"AutoMipMap": "AutoMM",
+"setLakeLevel": "setLL",
+"setLakeAuto": "setLA",
+"refillLake": "refillL"
 },
 "optix": {
 "clearLights": "clearL",

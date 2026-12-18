@@ -56,6 +56,18 @@ static void triSort(void) {
 }
 static float T3_YMAX; static int T3_GROUND;   /* 지금 넣는 삼각형의 ymax · 바닥이면 -1 이 아닌 바닥 번호 */
 static double C3R[3], C3U[3], C3F[3], C3E[3], C3f, C3W, C3H;
+/* 원점 이동 (오픈월드): 카메라가 기준점에서 4096 넘게 멀어지면 GPU 로 보내는 세계 좌표 (float) 의 기준을 카메라 근처 (2048 칸에 맞춤 · x · z 만) 로 옮김
+ *   코드의 좌표 (double) 는 그대로 · 원점 둘레 장면은 늘 0 이라 예전과 같음 · 바뀌면 WO_GEN++ → 지형 · 풀 · 붙박이 버퍼를 다시 만듦
+ *   JDH_NOORIGIN=1 = 끔 · JDH_WORIGIN=1 = 처음부터 (300, -500) 으로 옮겨 시작 · 1024 마다 옮김 (시험용) */
+static double WO[3]; static unsigned WO_GEN;
+#define WOF(v, a) ((float)((v) - WO[a]))
+static void woFrame(void) {
+    static int md = -1; if (md < 0) md = getenv("JDH_NOORIGIN") ? 0 : getenv("JDH_WORIGIN") ? 2 : 1; if (!md) return;
+    double ex = CAM3.eye[0], ez = CAM3.eye[2], lim = md == 2 ? 1024 : 4096;
+    if (md == 2 && !WO_GEN) { WO[0] = 300; WO[2] = -500; WO_GEN++; return; }   /* 시험: 처음부터 어긋난 원점 */
+    if (fabs(ex - WO[0]) > lim || fabs(ez - WO[2]) > lim) { WO[0] = floor(ex / 2048 + 0.5) * 2048; WO[2] = floor(ez / 2048 + 0.5) * 2048; WO_GEN++;
+        if (getenv("JDH_WORLDDBG")) fprintf(stderr, "[origin] %.0f %.0f\n", WO[0], WO[2]); }
+}
 /* 평평한 거울 금속: 거울 건너편 카메라로 장면을 한 번 더 그려 (MIRP) 거울 화소에 그대로 붙임
  *   MPW = 거울 평면 (세계 · n·X = d · n 은 카메라 쪽) · MPC = 같은 평면 (거울 카메라 공간 · 그 뒤쪽을 자름) · MIRO = 거울 오브젝트 · MRC = 기본 그리기의 거울 그림 */
 static int MBBon; static double MBB[4], MBBe;   /* 거울 그림에서 거울이 차지하는 화면 칸 */
@@ -74,7 +86,8 @@ static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) 
 static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: 꼭짓점마다 투명도 · 색 (CV 의 u · v) */
 /* 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
 static double WAT[8][9]; static const Model3 *WMD[8]; static int nWAT, WUND = -1, T3_WS, WTJ = -1;
-static void sparkEmit(void); static void ptcEmit3(void); static void ptcDraw2(void); static void vlineEmit3(void); static void vlineDraw2(void); static int SPK_NL;   /* 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static void sparkEmit(void); static void ptcEmit3(void); static void fogEmit3(void); static void ptcDraw2(void); static void vlineEmit3(void); static void vlineDraw2(void); static int SPK_NL;   /* 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static int T3_DMAX;   /* 바다 · 호수: 큰 삼각형을 가장 먼 꼭짓점 깊이로 정렬 (물보라 등 반투명이 물에 덮이지 않게) */
 static int T3_VN;   /* 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
 static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
     if (!T->hv) { *nx = fx; *ny = fy; return; }
@@ -122,7 +135,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     if (t && T3_IMG && !GLON && T3_PX > 0 && !(OJE_EXR > 0 && T3_ND > OJE_EXR)) {   /* 기본 그리기 밉맵: 화면에서 작은 모델 (반지름 화소) 은 줄인 텍스쳐 (GL 은 밉맵이 자동) */
         int L = T3_PX < 45 ? 3 : T3_PX < 100 ? 2 : T3_PX < 200 ? 1 : 0; if (L) t = imgTexLod(T3_IMG, L);   /* (더 세게: 바위 · 먼 모델 반짝임) */
     }
-    Tri3 *T = triPush(); T->ro = (unsigned short)T3_RO; T->rl = 0; T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
+    Tri3 *T = triPush(); T->ro = (unsigned short)T3_RO; T->rl = 0; T->bl = (unsigned char)T3_BL; T->hv = (unsigned char)(T3_VN != 0); if (T3_VN) { const CV *sv[3] = {a, b, c}; for (int q = 0; q < 3; q++) memcpy(T->vn[q], sv[q]->wn, sizeof T->vn[q]); } T->rt = (unsigned char)(T3_RTR ? (T3_RTB ? 2 : 1) : 0); T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->t = t; T->ymax = T3_YMAX; T->lay = T3_GROUND; T->depth = T3_DMAX ? (float)fmax(a->c[2], fmax(b->c[2], c->c[2])) : (float)((a->c[2] + b->c[2] + c->c[2]) / 3); T->fr = (unsigned char)(t ? T3_FR : 1);
     for (int i = 0; i < 3; i++) {
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
         SDL_Color cb = col;
@@ -357,7 +370,7 @@ static int pxLights(float *lp, float *lc, float *ld) {   /* 눈에서 가까운 
     for (int i = 1; i < n; i++) { int x = id[i], j = i; while (j > 0 && dk[id[j - 1]] > dk[x]) { id[j] = id[j - 1]; j--; } id[j] = x; }
     if (n > PXN) n = PXN;
     for (int i = 0; i < n; i++) { const OLx *o = &OLV[id[i]];
-        for (int q = 0; q < 3; q++) { lp[i * 4 + q] = (float)o->p[q]; lc[i * 4 + q] = (float)o->c[q]; ld[i * 4 + q] = (float)o->d[q]; }
+        for (int q = 0; q < 3; q++) { lp[i * 4 + q] = WOF(o->p[q], q); lc[i * 4 + q] = (float)o->c[q]; ld[i * 4 + q] = (float)o->d[q]; }
         lp[i * 4 + 3] = (float)o->r2; lc[i * 4 + 3] = (float)o->s; ld[i * 4 + 3] = o->spot ? (float)o->c0 : -2.f; }
     return n;
 }

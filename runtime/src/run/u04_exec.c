@@ -590,6 +590,64 @@ void jdh_jaw_send(const char *raw) {
     (void)p; jb_fail("", 0, "sendJaw 는 아직 EXE 에서만 됩니다");
 #endif
 }
+/* (0.10.2) 전송 — jaw.transmittToOther("id", 값[, 형식]) · 모든 언어 (JB · C · 파이썬 · JS) 가 같은 우편함 (전역 잠금 안)
+ *   내용은 글자로 둠: string = 그대로 · 다른 형식 = JSON · 형식 = "int" · "float" · "bit" · "string" · "matrix[행, 열]" · "list" · "compound"
+ *   받기: isTransmitted / jaw.isTmed (bit) = 아직 읽지 않은 것이 있음 · transmittContent / jaw.TmCn = 가장 최근 내용 (형식을 적으면 그 형식으로 · 다르면 오류) · 읽으면 isTmed = 0 */
+typedef struct { char *id, *msg, *rd, *ty; int fresh; } TmBox;
+static TmBox *TMS; static int NTM, CTM;
+static TmBox *tmFind(const char *id, int make) {
+    for (int i = 0; i < NTM; i++) if (!strcmp(TMS[i].id, id)) return &TMS[i];
+    if (!make) return NULL;
+    if (NTM >= 65536) jb_fail("", 0, "transmittToOther: 전송 id 가 너무 많습니다 (65536 개까지)");
+    if (NTM == CTM) { CTM = CTM ? CTM * 2 : 16; TMS = realloc(TMS, sizeof *TMS * CTM); }
+    TmBox *t = &TMS[NTM++]; t->id = jb_strdup(id); t->msg = NULL; t->rd = NULL; t->ty = NULL; t->fresh = 0; return t;
+}
+static char *tmTyNorm(const char *ty, const char *who) {   /* 형식 글자를 한 꼴로 ("matrix[2,3]" → "matrix[2, 3]") · 모르는 형식 = 오류 */
+    if (!ty || !*ty) return jb_strdup("string");
+    static const char *K[] = {"int", "float", "bit", "string", "list", "compound"};
+    for (int i = 0; i < 6; i++) if (!strcmp(ty, K[i])) return jb_strdup(K[i]);
+    if (!strcmp(ty, "double")) return jb_strdup("float");
+    int r, c; if (!strncmp(ty, "matrix[", 7) && sscanf(ty + 7, "%d ,%d", &r, &c) == 2 && r >= 1 && c >= 1 && strchr(ty, ']')) return jb_fmt("matrix[%d, %d]", r, c);
+    char sh[60]; snprintf(sh, sizeof sh, "%.50s", ty);
+    jb_fail("", 0, "%s: 형식 \"%s\" 은(는) 쓸 수 없습니다 (int · float · bit · string · matrix[행, 열] · list · compound)", who, sh); return NULL;
+}
+void jdh_jaw_transmit(const char *id, const char *msg, const char *ty) {
+    if (!id || !*id) jb_fail("", 0, "transmittToOther: 전송 id 가 비었습니다");
+    char *t = tmTyNorm(ty, "transmittToOther"); const char *m = msg ? msg : "";
+    if (strcmp(t, "string")) {   /* C · 파이썬 · JS 가 보낸 글자가 그 형식인지 */
+        int ok; if (!strcmp(t, "int") || !strcmp(t, "float") || !strcmp(t, "bit")) { char *e; strtod(m, &e); while (*e == ' ') e++; ok = *m && !*e; }
+        else { Value v; ok = json_parse(m, &v) > 0; if (ok) { ok = v.k == V_LIST; v_free(&v); } }
+        if (!ok) { char sh[60]; snprintf(sh, sizeof sh, "%.50s", m); char *tt = t; jb_fail("", 0, "transmittToOther(\"%s\"): 내용 \"%s\" 은(는) %s 가 아닙니다 (string 이 아니면 JSON 글자로 보냅니다)", id, sh, tt); }
+    }
+    TmBox *b = tmFind(id, 1); free(b->msg); free(b->ty); b->msg = jb_strdup(m); b->ty = t; b->fresh = 1;
+}
+int jdh_jaw_tmed(const char *id) { TmBox *t = id ? tmFind(id, 0) : NULL; return t && t->fresh; }
+const char *jdh_jaw_tmty(const char *id) { TmBox *t = id ? tmFind(id, 0) : NULL; return t && t->ty ? t->ty : ""; }   /* 온 형식 ("" = 온 적 없음) */
+const char *jdh_jaw_tmcn(const char *id, const char *want) {   /* 돌려준 글자는 같은 id 를 다시 읽을 때까지 그대로 · want = 받을 형식 (NULL · "" = 검사 안 함) */
+    TmBox *t = id ? tmFind(id, 0) : NULL;
+    if (want && *want) {
+        char *w = tmTyNorm(want, "transmittContent");
+        if (!t) { free(w); jb_fail("", 0, "TmCn(\"%s\"): 아직 온 것이 없습니다 (isTmed 로 먼저 확인)", id ? id : ""); }
+        if (strcmp(w, t->ty)) { char sh[160]; snprintf(sh, sizeof sh, "TmCn(\"%.60s\"): %s 로 왔습니다 (%s 로 받으려 함)", id, t->ty, w); free(w); jb_fail("", 0, "%s", sh); }
+        free(w);
+    }
+    if (!t) return "";
+    free(t->rd); t->rd = jb_strdup(t->msg ? t->msg : ""); t->fresh = 0; return t->rd;
+}
+static Value tmDecode(Node *e, const char *ty, const char *txt) {   /* JB 의 jaw.TmCn("id", 형식) → 값 */
+    if (!strcmp(ty, "string")) return v_str(txt);
+    if (!strcmp(ty, "int") || !strcmp(ty, "float") || !strcmp(ty, "bit")) return v_num(strtod(txt, NULL));
+    char *o = jb_obj_pairs(txt); Value v; int ok = json_parse(o ? o : txt, &v) > 0; free(o);
+    if (!ok || v.k != V_LIST) RT(e, "TmCn: %s 로 바꿀 수 없는 내용입니다", ty);
+    if (!strncmp(ty, "matrix[", 7)) {
+        int r = 0, c = 0; sscanf(ty + 7, "%d, %d", &r, &c); Value m = v_mat(r, c); List *L = v.u.l; int bad = 0;
+        if (r == 1 && L->n == c && (c == 0 || L->items[0].k == V_NUM)) { for (int j = 0; j < c; j++) { if (L->items[j].k != V_NUM) bad = 1; else m.u.m->d[j] = L->items[j].u.n; } }
+        else if (L->n == r) { for (int i = 0; i < r && !bad; i++) { Value row = L->items[i]; if (row.k != V_LIST || row.u.l->n != c) { bad = 1; break; } for (int j = 0; j < c; j++) { if (row.u.l->items[j].k != V_NUM) bad = 1; else m.u.m->d[i * c + j] = row.u.l->items[j].u.n; } } }
+        else bad = 1;
+        v_free(&v); if (bad) { v_free(&m); RT(e, "TmCn: 내용이 %s 모양이 아닙니다", ty); } return m;
+    }
+    v.u.l->comp = !strcmp(ty, "compound"); return v;
+}
 void jdh_jaw_wait(double ms) { if (!(ms >= 0)) ms = 0; rt_sleep_ms(ms); }   /* 차례를 놓고 기다림 (jaw.wait 와 같음 · 집 변수는 놓을 때 · 받을 때 맞춤) */
 void *jdh_jaw_var(const char *name, int kind, int rows, int cols) {   /* kind: 1 int · 2 float · 3 bit · 4 matrix */
     static const char *KN[] = {"", "int", "float", "bit", "matrix"};
@@ -618,7 +676,11 @@ int jdh_call(const char *fn, const char *args, char *out, int n) {
 typedef struct { int dcn, sync; const char *self, *cur; Node *node; } CallSave;
 static CallSave CSV;
 static void callSave(void) { CSV.dcn = dc0.n; CSV.sync = C.sync; CSV.self = C.selfNow; CSV.cur = EXT_CUR; CSV.node = EXT_NODE; }
+void jdh__save(void);
+void jdh__restore(void);
 static void callRestore(void) { dc0.n = CSV.dcn; C.sync = CSV.sync; C.selfNow = CSV.self; EXT_CUR = CSV.cur; EXT_NODE = CSV.node; }
+void jdh__save(void) { callSave(); }   /* (0.10.2) 파이썬 · JS 의 JawHelper 가 오류를 그 언어의 예외로 바꿀 때 */
+void jdh__restore(void) { callRestore(); }
 static char *callRes(const char *fn, char *j) {
     if (!j) return jb_fmt("eJB 함수 '%s' 이(가) 없습니다 (Use 한 .jbl 의 '별칭.함수' 꼴로 적습니다)", fn ? fn : "");
     char *r = jb_fmt("j%s", j); free(j); return r;

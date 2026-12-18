@@ -144,5 +144,8 @@ jobs:
           Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @('--no-plugins')))
           Write-Host ("[startmem] " + (Meas "dist\bin\jbdev.exe" @()))
           $pt = "$env:APPDATA\JDH\plugins.txt"; $all = Get-Content $pt
-          foreach ($pl in @('forest', 'emulator', 'styler', 'modellist', 'layercake')) { [IO.File]::WriteAllText($pt, "$pl`n"); Write-Host ("[startmem] $pl 만 · " + (Meas "dist\bin\jbdev.exe" @())) }
+          foreach ($pl in @('forest', 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'recorder')) { [IO.File]::WriteAllText($pt, "$pl`n"); Write-Host ("[startmem] $pl 만 · " + (Meas "dist\bin\jbdev.exe" @())) }
           [IO.File]::WriteAllText($pt, ($all -join "`n") + "`n")
+          $env:JDH_PLMEM = "$PWD\plmem.txt"; $p = Start-Process dist\bin\jbdev.exe -ArgumentList @('--no-update', "$PWD\M") -PassThru; Start-Sleep 6; $p.Refresh()
+          Remove-Item Env:JDH_PLMEM; if (Test-Path plmem.txt) { Get-Content plmem.txt -Encoding utf8 | ForEach-Object { Write-Host $_ } }
+          Write-Host ("[plmem] 6 초 뒤 개인 {0:N0} KB · 작업 집합 {1:N0} KB" -f ($p.PrivateMemorySize64 / 1KB), ($p.WorkingSet64 / 1KB)); $p.Kill(); Start-Sleep 1

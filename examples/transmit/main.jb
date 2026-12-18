@@ -1,0 +1,43 @@
+// 전송 예제 — 파일 · 언어끼리 우편함으로 값 주고받기
+//   main.jb (JB)  → "heroPos" (matrix[1, 2]) · "score" (int) 보냄
+//   ai.py (파이썬) → "heroPos" 를 읽고 "aiMove" (string) 로 갈 방향을 보냄
+//   hud.jb (JB)   → "score" 를 읽어 글자로 보여 줌
+// 우편함은 id 마다 가장 최근 값 하나 · 읽으면 isTmed 가 0 이 됨
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+run {
+    dis.setupObject();
+    dis.setDisplayColor("#1b1f2a");
+    dis.setObject([0, 0], "hero", [40, 40], "#4fc3f7");
+    dis.setObject([150, 80], "coin", [24, 24], "#ffd54f");
+    var float call x = 0;
+    var float call y = 0;
+    var float call cx = 150;
+    var float call cy = 80;
+    var int call score = 0;
+    var string call move = "stop";
+
+    jaw.setup("ai.py");     // 파이썬 AI 를 따로 돌림
+    jaw.setup("hud.jb");    // 점수판 파일
+    jaw.transmittToOther("coinPos", [cx, cy], matrix[1, 2]);
+
+    loop {
+        jaw.transmittToOther("heroPos", [x, y], matrix[1, 2]);   // 내 위치를 보냄
+        if (jaw.isTmed("aiMove")) { move = jaw.TmCn("aiMove"); }  // 형식을 빼면 string
+        if (move == "left") { x = x - 3; }
+        if (move == "right") { x = x + 3; }
+        if (move == "up") { y = y + 3; }
+        if (move == "down") { y = y - 3; }
+        dis.setObjPos("hero", [x, y]);
+        if ([abs(x - cx) < 10] and [abs(y - cy) < 10]) {
+            score = score + 1;
+            jaw.transmittToOther("score", score, int);
+            cx = (score * 97) % 400 - 200;
+            cy = (score * 61) % 240 - 120;
+            dis.setObjPos("coin", [cx, cy]);
+            jaw.transmittToOther("coinPos", [cx, cy], matrix[1, 2]);
+        }
+        dis.waitF(1);
+    }
+}

@@ -1672,7 +1672,7 @@ static void selDir(void) { if (!selPath() || !dirExists(MENUPATH)) MENUPATH[0] =
 static void cmdImport(void) {
     if (!PROJ[0]) return;
     selDir(); wchar_t dir[MAX_PATH]; menuDir(dir);
-    static wchar_t buf[32768]; buf[0] = 0;
+    static wchar_t *buf; if (!buf && !(buf = malloc(32768 * sizeof *buf))) return; buf[0] = 0;   /* 처음 불러올 때 잡음 */
     OPENFILENAMEW o; ZeroMemory(&o, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = buf; o.nMaxFile = 32768;
     o.lpstrFilter = L"*.*\0*.*\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
     if (!GetOpenFileNameW(&o)) return;
@@ -2646,6 +2646,9 @@ static HANDLE hChildIn;   /* 디버그 실행일 때 자식의 표준 입력 (�
 static int DBGON;          /* 디버그 실행 중 */
 static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn);
 static int startChild(const wchar_t *cmdline, const wchar_t *label) { return startChildEx(cmdline, label, 0); }
+static int epBufs(wchar_t **e, wchar_t **o) {   /* 실행 때 PATH 앞에 bin 을 붙이는 버퍼 (32768 · 30000 글자) — 처음 실행할 때 잡음 (늘 들고 있던 375 KB) */
+    static wchar_t *E, *O; if (!E) E = malloc(32768 * sizeof *E); if (!O) O = malloc(30000 * sizeof *O); *e = E; *o = O; return E && O;
+}
 static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn) {
     if (childProc) { status(L"%ls", T(S_BUSY)); return 0; }
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd, wr;
@@ -2657,7 +2660,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr; si.hStdInput = nul;
     PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     /* 자식이 jdh 를 찾도록 PATH 앞에 bin 폴더 · 언어 */
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return 0; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     SetEnvironmentVariableW(L"JDH_NOPAUSE", L"1");   /* run.bat 이 끝에 키를 기다리지 않게 (두 번 눌러 연 창에서만 기다림) */
     wchar_t *cl = _wcsdup(cmdline);
@@ -2678,7 +2681,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
 static DWORD WINAPI waitThread(LPVOID arg) { HANDLE p = (HANDLE)arg; WaitForSingleObject(p, INFINITE); DWORD code = 1; GetExitCodeProcess(p, &code); PostMessageW(hMain, WM_APP_END, code, 0); return 0; }
 static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     if (childProc) { status(L"%ls", T(S_BUSY)); return 0; }
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return 0; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     wchar_t *cl = _wcsdup(cmdline);
@@ -2764,7 +2767,7 @@ static void cmdShell(void) {
     if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return; }
     wchar_t cmdexe[MAX_PATH], cmd[MAX_PATH * 2]; GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
     _snwprintf(cmd, MAX_PATH * 2, L"\"%ls\" /k \"title JawBreaker Shell - %ls & chcp 65001 >nul\"", cmdexe, baseName(PROJ)); cmd[MAX_PATH * 2 - 1] = 0;
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     envGuard(); BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
@@ -4711,6 +4714,14 @@ static void uTreeMarkW(const char *rel, JdhColor c, const char *badge) {
 static void uStatusSlotW(const char *t) { wchar_t *w = u8w(t ? t : ""); wcsncpy(PLSLOT, w, 159); PLSLOT[159] = 0; free(w); if (hPath) InvalidateRect(hPath, NULL, FALSE); }
 static int uOpenProjectW(const char *dir) { if (!dir || !*dir) return 0; wchar_t *w = u8w(dir); for (wchar_t *q = w; *q; q++) if (*q == L'/') *q = L'\\'; DWORD a = GetFileAttributesW(w); int ok = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && openProject(w); free(w); return ok; }
 static const char *uConfigDirW(void) { static char u[MAX_PATH * 3]; wchar_t a[MAX_PATH], p[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); if (!n || n >= MAX_PATH - 8) return ""; _snwprintf(p, MAX_PATH, L"%ls\\JDH", a); p[MAX_PATH - 1] = 0; CreateDirectoryW(p, NULL); WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
+static void plMem(const wchar_t *name, const char *step) {   /* JDH_PLMEM=파일: 플러그인마다 불러오기 · init 앞뒤 메모리 (CI 측정용) */
+    static wchar_t f[MAX_PATH]; static int got; if (!got) { got = 1; if (!GetEnvironmentVariableW(L"JDH_PLMEM", f, MAX_PATH)) f[0] = 0; } if (!f[0]) return;
+    typedef struct { DWORD cb, PageFaultCount; SIZE_T PeakWorkingSetSize, WorkingSetSize, a, b, c, d, PagefileUsage, PeakPagefileUsage, PrivateUsage; } PMCX;
+    static BOOL (WINAPI *gpmi)(HANDLE, void *, DWORD); if (!gpmi) *(FARPROC *)&gpmi = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo");
+    PMCX pm; ZeroMemory(&pm, sizeof pm); pm.cb = sizeof pm; if (gpmi) gpmi(GetCurrentProcess(), &pm, sizeof pm);
+    FILE *o = _wfopen(f, L"ab"); if (!o) return; char nm[128]; WideCharToMultiByte(CP_UTF8, 0, name, -1, nm, sizeof nm, NULL, NULL); nm[sizeof nm - 1] = 0;
+    fprintf(o, "[plmem] %-10s %-6s private=%lu KB ws=%lu KB\n", nm, step, (unsigned long)(pm.PrivateUsage / 1024), (unsigned long)(pm.WorkingSetSize / 1024)); fclose(o);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
@@ -4741,12 +4752,12 @@ static void plLoadAll(void) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->verBad) { logLine(T(S_PL_SKIPVER), p->name, JDH_VER_W, p->range); continue; }   /* 지원 Dev. 판 밖 */
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */
-        plMarkName(PLLOAD_P, p->name, 0);   /* 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
+        plMem(p->name, "before"); plMarkName(PLLOAD_P, p->name, 0);   /* 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
         p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
         if (!p->mod) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
         int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
         if (!init) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
-        int okInit = init(&HOST); DeleteFileW(PLLOAD_P);
+        plMem(p->name, "loaded"); int okInit = init(&HOST); DeleteFileW(PLLOAD_P); plMem(p->name, "init");
         if (!okInit) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
         p->stop = (void (*)(void))(void *)GetProcAddress(p->mod, "jdh_plugin_stop");
         NPLOAD++; logLine(T(S_PL_LOADED), p->name);
@@ -4900,10 +4911,10 @@ static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 �
 static void emuShot(void) {
     logLine(L"[emushot] plugins loaded=%d", NPLOAD);
     ShowWindow(hMain, SW_SHOWNORMAL); SetForegroundWindow(hMain);
+    for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) { if (i != CURD) { docStash(); docShow(i); } break; }   /* 미리보기는 Emulator 탭을 처음 볼 때 찍음 → 먼저 탭을 띄움 */
     DWORD t0 = GetTickCount(); while (!logHas(L"[Emulator] 미리보기") && GetTickCount() - t0 < 300000) stPump(500);
     logLine(L"[emushot] preview=%d (%lu ms)", logHas(L"[Emulator] 미리보기를 찍었습니다"), GetTickCount() - t0);
-    { int keep = CURD; for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) { if (i != CURD) { docStash(); docShow(i); } stPump(1200); break; }   /* 미리보기는 Emulator 탭을 띄운 채 찍음 */
-      emuShotSave(L"preview"); (void)keep; }
+    stPump(1200); emuShotSave(L"preview");
     cmdRun(); t0 = GetTickCount();
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);

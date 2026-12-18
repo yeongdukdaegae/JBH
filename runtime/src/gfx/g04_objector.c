@@ -350,7 +350,8 @@ static int yunCall(Node *c, Env *env, const char *n) {
     }
     return S_OK;
 }
-void gfx_oje_tick(void) { if (!anyOje) return; t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* 바람에 흔들리는 풀은 늘 다시 그림 */
+static void wlTick(void); static void seaTick(void);
+void gfx_oje_tick(void) { if (!anyOje) return; wlTick(); seaTick(); t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* 바람에 흔들리는 풀은 늘 다시 그림 */
 /* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
 static HM ojeModels;
 static Model3 *modelFile(Node *c, Node *arg, const char *path) {

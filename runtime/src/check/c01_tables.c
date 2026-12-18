@@ -50,7 +50,7 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 #define FLW_NEED "Fluwery 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
 #define PJ_ID "PageJaw"   /* 웹페이지 만들기 (Use PageJaw call pj; · page.c) */
 #define ZER_ID "Zerver"   /* 네트워크 · 서버 (엔진 1.8 · Use Zerver call zer;) — 실행은 jawbreaker 와 같은 길 (M_JAW · peer.c) */
-typedef struct { const char *name; int n; int p[8]; } Spec;
+typedef struct { const char *name; int n; int p[10]; } Spec;
 enum { I_ = TY_INT, F_ = TY_FLOAT, S_ = TY_STRING, B_ = TY_BIT, M12 = TY_MAT12, M13 = TY_MAT13, CP = TY_COMPOUND, C_ = TY_COLOR, L_ = TY_LIST, A_ = TY_ANY, J_ = TY_JSON };
 static const Spec DIS_FUNCS[] = {
     {"waitF",1,{I_}},{"setDisplay",0},{"setDisplayColor",1,{S_}},{"setVsync",1,{B_}},{"setBright",1,{F_}},{"setContrast",1,{F_}},{"setSaturation",1,{F_}},{"setWarmth",1,{F_}},{"setGamma",1,{F_}},{"setTint",2,{C_,F_}},{"setVignette",2,{F_,F_}},{"resetColor",0},{"setFullscreen",1,{B_}},{"setFont",1,{S_}},{"setupObject",0},
@@ -61,11 +61,11 @@ static const Spec DIS_FUNCS[] = {
     {"escParent",1,{S_}},{"splitParent",1,{S_}},{"setObjLayer",2,{S_,I_}},{"ascendObjLayer",2,{S_,I_}},{"setTxtContent",2,{S_,S_}},{"tagObj",2,{S_,S_}},
     {"setObjCyl",4,{M12,S_,F_,C_}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,F_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjRenderable",1,{S_}},{"setObjRenderableOut",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setGlow",3,{S_,C_,F_}},
-    {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",8,{M12,S_,M12,B_,B_,I_,F_,C_}},{NULL}};
+    {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",8,{M12,S_,M12,B_,B_,I_,F_,C_}},{"setFog",9,{A_,M12,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M12}},{"offFog",1,{S_}},{"clearFog",0},{NULL}};
 static const Spec CAN_FUNCS[] = {{"setText",6,{M12,S_,S_,F_,B_,C_}},{"setUi",1,{S_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
-static const Spec OJE_FUNCS[] = {{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"escParent",1,{S_}},{"splitParent",1,{S_}},{"setParticle",8,{M13,S_,M13,B_,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
+static const Spec OJE_FUNCS[] = {{"setStream",2,{S_,B_}},{"setFog",9,{A_,M13,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M13}},{"offFog",1,{S_}},{"clearFog",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"escParent",1,{S_}},{"splitParent",1,{S_}},{"setParticle",8,{M13,S_,M13,B_,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
     {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setObjLight",3,{S_,F_,C_}},{"setPoint",2,{S_,M13}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
     {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setShape",6,{M13,M13,S_,S_,A_,C_}},{"setLathe",6,{M13,M13,S_,CP,I_,C_}},{"setExtrude",7,{M13,M13,S_,CP,CP,F_,C_}},{"orbitTarget",1,{M13}},{"orbitLimit",4,{F_,F_,F_,F_}},{"setBlob",6,{M13,M13,S_,CP,I_,C_}},{"setSurface",6,{M13,M13,S_,CP,CP,C_}},{"setSmooth",2,{S_,I_}},{"setFaceCurve",4,{S_,I_,F_,I_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},{"setExRender",1,{I_}},{"setAntiAliasing",1,{B_}},
     {"setPanel",4,{A_,A_,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
@@ -81,14 +81,14 @@ static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas
     {"cam.setZoom",2,{S_,F_}},{"cam.moveCamto",2,{S_,M13}},{"cam.follow",2,{S_,S_}},{"cam.followOut",1,{S_}},{"cam.followObj",2,{S_,S_}},{"followObj",1,{S_}},{"followOut",0},
     {"cam.rotateCam",2,{S_,M13}},{"cam.lookAt",2,{S_,A_}},{"cam.setFov",2,{S_,F_}},{"cam.orbit",4,{S_,F_,F_,F_}},{NULL}};
 static const Spec BOX_FUNCS[] = {{"setVelocity",2,{S_,M13}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setVelocityZ",2,{S_,F_}},{"setAnchorObj",2,{S_,B_}},{"setAnchor",2,{S_,B_}},
-    {"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
+    {"setFloat",2,{S_,F_}},{"setBox",5,{M13,M13,S_,F_,B_}},{"setBall",5,{M13,F_,S_,F_,B_}},{"setTrigger",4,{M13,M13,S_,B_}},{"setGravity",1,{F_}},{"setMass",2,{S_,F_}},{"setFriction",2,{S_,F_}},{"push",2,{S_,M13}},{"setBoxVisible",1,{B_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M13}},{"setMassCenter",2,{S_,M13}},{"setSpin",2,{S_,M13}},{"enableColRot",1,{B_}},{"setArcadePhysics",0},{"setOccludedStatic",1,{B_}},{"groupizeObj",2,{S_,S_}},{"separateObj",1,{S_}},{"setPolygon",2,{S_,S_}},{"setPolyTrigger",3,{S_,S_,B_}},{NULL}};
 static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S_,F_}},{"setVelocityY",2,{S_,F_}},{"setAnchor",2,{S_,B_}},
     {"setCollider",5,{M12,M12,S_,F_,B_}},{"setColider",5,{M12,M12,S_,F_,B_}},
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
     {NULL}};

@@ -160,6 +160,55 @@ static void ptcEmit3(void) {
         SDL_Color col = {q->c[0], q->c[1], q->c[2], (Uint8)(a * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
     T3_FR = fr; T3_SM = sm; T3_IMG = im;
 }
+static SDL_Texture *FOGT;
+static SDL_Texture *fogDefTex(void) {   /* 기본 안개 덩어리 64 px: 둥근 가장자리 + 잡음 (뭉게구름처럼 · 겹치면 이음매가 안 보임) */
+    if (!FOGT) { enum { N = 64 }; static uint32_t px[N * N];
+        for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) { double dx = (x + 0.5) / N * 2 - 1, dy = (y + 0.5) / N * 2 - 1, r = sqrt(dx * dx + dy * dy), nz = 0, am = 0.5, f = 3;
+            for (int o = 0; o < 4; o++) { nz += am * sin(dx * f * 2.1 + o * 1.3 + sin(dy * f * 1.7 + o)) * cos(dy * f * 1.9 - o * 0.7 + sin(dx * f * 1.3)); am *= 0.5; f *= 2.03; }
+            double e = r + nz * 0.22, a = e >= 1 ? 0 : pow(1 - e * e, 1.8) * (0.8 + 0.2 * nz); if (a < 0) a = 0; if (a > 1) a = 1;
+            px[y * N + x] = 0x00ffffffu | ((uint32_t)(a * 255 + 0.5) << 24); }
+        FOGT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, N, N); if (FOGT) { SDL_SetTextureBlendMode(FOGT, SDL_BLENDMODE_BLEND); SDL_UpdateTexture(FOGT, NULL, px, N * 4); } }
+    return FOGT;
+}
+static void fogStep(int dim) { static double last[4]; double now = perf_now(), dt = last[dim] > 0 ? (now - last[dim]) / 1000.0 : 0; last[dim] = now; gfx_fog_step(dim, dt); }
+static float fogFade(const FogP *q) { float t = q->age / q->life; return t < 0.15f ? t / 0.15f : t > 0.6f ? fmaxf(0, 1 - (t - 0.6f) / 0.4f) : 1.0f; }
+static void fogLit(const FogP *q, Uint8 *o) {   /* 안개 빛: 해 쪽은 밝게 (구름처럼 고르게) + optix 점광 (가까울수록) */
+    double L[3] = {0.62, 0.62, 0.62};
+    for (int i = 0; i < nOPX; i++) { const OpxL *P = &OPX[i]; double d2 = 0; for (int k = 0; k < 3; k++) { double d = P->p[k] - q->p[k]; d2 += d * d; } double f = P->s / (1 + d2 / 16.0); if (f < 0.004) continue; for (int k = 0; k < 3; k++) L[k] += P->c[k] * f * 0.8; }
+    for (int k = 0; k < 3; k++) { double v = q->c[k] * fmin(1.6, L[k] + 0.38); o[k] = (Uint8)(v > 255 ? 255 : v); }
+}
+static void fogEmit3(void) {
+    if (!MIRP) fogStep(3); if (!nFOGP) return;
+    int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
+    for (int i = 0; i < nFOGP; i++) { const FogP *q = &FOGP[i]; if (q->dim != 3) continue; float a = fogFade(q) * q->a; if (a <= 0.004f) continue;
+        SDL_Texture *t = q->img ? imgTex((Img *)q->img) : fogDefTex(); if (!t) continue;
+        double r = q->r0 * (0.6 + 0.8 * q->age / q->life), d2 = 0; for (int k = 0; k < 3; k++) { double d = q->p[k] - C3E[k]; d2 += d * d; }
+        if (d2 < r * r * 0.5) continue;   /* 카메라가 덩어리 안 → 판 대신 화면 덮개 (gfx_fog_inside) */
+        float sa = (float)fmin(1, (sqrt(d2) - r * 0.7) / (r * 0.6 + 1e-9)); a *= sa;   /* 가까이 오면 서서히 (판이 눈앞에서 툭 사라지지 않게) */
+        double P[4][3], rt = (i * 2.399963) - (int)(i * 2.399963 / 6.283185) * 6.283185, cr = cos(rt), sr = sin(rt);   /* 덩어리마다 돌려 같은 무늬가 늘어서지 않게 */
+        static const double sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, -1, 1};
+        for (int k = 0; k < 4; k++) { double u = sx[k] * cr - sy[k] * sr, w = sx[k] * sr + sy[k] * cr; for (int c = 0; c < 3; c++) P[k][c] = q->p[c] + (C3R[c] * u + C3U[c] * w) * r; }
+        CV A = terCV(P[0], q->uv[0], q->uv[1]), B = terCV(P[1], q->uv[0], q->uv[3]), C = terCV(P[2], q->uv[2], q->uv[3]), D = terCV(P[3], q->uv[2], q->uv[1]);
+        Uint8 lc[3]; fogLit(q, lc); SDL_Color col = {lc[0], lc[1], lc[2], (Uint8)(fminf(1, a) * 255)}; triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); }
+    T3_FR = fr; T3_SM = sm; T3_IMG = im;
+}
+static void fogDraw2(void) {
+    fogStep(2); if (!nFOGP) return; jdh__redraw();
+    for (int i = 0; i < nFOGP; i++) { const FogP *q = &FOGP[i]; if (q->dim != 2) continue; float a = fogFade(q) * q->a; if (a <= 0.004f) continue;
+        SDL_Texture *t = q->img ? imgTex((Img *)q->img) : fogDefTex(); if (!t) continue;
+        double r = q->r0 * (0.6 + 0.8 * q->age / q->life), rt = i * 2.399963, cr = cos(rt), sr = sin(rt);
+        SDL_Vertex v[4]; static const float cx[4] = {-1, 1, 1, -1}, cy[4] = {1, 1, -1, -1}; int idx[6] = {0, 1, 2, 0, 2, 3};
+        float uu[4] = {q->uv[0], q->uv[2], q->uv[2], q->uv[0]}, vv[4] = {q->uv[1], q->uv[1], q->uv[3], q->uv[3]};
+        for (int k = 0; k < 4; k++) { double u = cx[k] * cr - cy[k] * sr, w = cx[k] * sr + cy[k] * cr; w2s(q->p[0] + u * r, q->p[1] + w * r, &v[k].position.x, &v[k].position.y);
+            v[k].color.r = q->c[0]; v[k].color.g = q->c[1]; v[k].color.b = q->c[2]; v[k].color.a = (Uint8)(fminf(1, a) * 255); v[k].tex_coord.x = uu[k]; v[k].tex_coord.y = vv[k]; }
+        SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_RenderGeometry(ren, t, v, 4, idx, 6); }
+}
+static void fogCover3(void) {   /* 카메라가 안개 속 → 화면 전체를 안개 색으로 덮음 (3D 장면 위 · 2D/UI 아래) */
+    if (!nFOGP) return; float rgb[3]; double a = gfx_fog_inside(C3E, rgb); if (a <= 0.004) return;
+    int w, h; pixSize(&w, &h); SDL_Vertex v[4]; int idx[6] = {0, 1, 2, 0, 2, 3}; float X[4] = {0, (float)w, (float)w, 0}, Y[4] = {0, 0, (float)h, (float)h};
+    for (int k = 0; k < 4; k++) { v[k].position.x = X[k]; v[k].position.y = Y[k]; v[k].color.r = (Uint8)rgb[0]; v[k].color.g = (Uint8)rgb[1]; v[k].color.b = (Uint8)rgb[2]; v[k].color.a = (Uint8)(a * 255); v[k].tex_coord.x = v[k].tex_coord.y = 0; }
+    SDL_RenderGeometry(ren, NULL, v, 4, idx, 6);
+}
 static void vlineEmit3(void) {   /* oje.setVector + setLine — 두 오브젝트 사이 띠 (카메라를 봄) */
     if (!nVLN) return; int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
     for (int i = 0; i < nVLN; i++) { const VLine *L = &VLN[i]; if (L->dim != 3 || L->th <= 0) continue; double a[3], b[3]; if (!gfx_vline_end(L, 0, a) || !gfx_vline_end(L, 1, b)) continue;
@@ -189,7 +238,7 @@ static void ptcDraw2(void) {
         SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_RenderGeometry(ren, t, v, 4, idx, 6); }
 }
 static void render3d(DrawList *dl) {
-    double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
+    woFrame(); double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
     for (int i = 0; i < nSPKS && nOPX < OPX_MAX; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now); if (e <= 0.01) continue;
         OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
         if (S->dir) { L.spot = 1; L.ang = S->ang; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); }   /* 방향 = 원뿔 빛 (opx.setLight 와 같음) */
@@ -201,7 +250,7 @@ static void render3d(DrawList *dl) {
     if (nOPX != n0) OPX_VER++;
     render3dB(dl);
     if (nOPX != n0) { nOPX = n0; OPX_VER++; } SPK_NL = 0;
-    if (nSPKS) jdh__redraw();   /* 불꽃이 남아 있는 동안 계속 다시 그림 */
+    if (nSPKS || nFOGP) jdh__redraw();   /* 불꽃이 남아 있는 동안 계속 다시 그림 */
 }
 static void render3dB(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가로 · 세로 2 배 판에 그린 뒤 줄여서 (선형 = 2×2 평균) 화면에 — 모서리 계단이 부드러워짐 */
 #ifndef JB_WASM   /* HTML · APK 는 WebGL 이 이미 안티에일리어싱 (antialias: true) */

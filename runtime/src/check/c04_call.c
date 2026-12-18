@@ -154,6 +154,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Terra 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %sheightAt(\"id\", [x, z]) · %sslopeAt(\"id\", [x, z]) · %sscatterCount(\"id\", \"종류\"))", c->name, specList(TRA_FUNCS, pre, 0), pre, pre, pre); }
             if (!strcmp(c->name, "setTerrain") && c->args.n == 5) sp = &TRA_SET5;
             if (!strcmp(c->name, "setTerrain") && c->args.n != 4 && c->args.n != 5) E(c, "'setTerrain' 은(는) 값 4개 (pos, [가로, 높이, 깊이], \"id\", \"그림\") 또는 5개 (… , 칸 크기 = 픽셀 하나가 덮는 세계 단위) 가 필요합니다 (받은 값: %d개)", c->args.n);
+            if (!strcmp(c->name, "setCloud") && c->args.n == 0) sp = &TRA_CLOUD0;
+            else if (!strcmp(c->name, "setCloud") && c->args.n != 4) E(c, "'setCloud' 은(는) 값 4개 (\"그림\", 높이, 움직이는 방향 (각도 또는 [x, z]), 빠르기) 또는 0개 (없앰) 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setSun") || !strcmp(c->name, "setMoon")) { int mo = c->name[3] == 'M';   /* 값 4개 (그림까지) · 3개 · 0개 (없앰) */
                 if (c->args.n == 3) sp = &TRA_SKY[mo * 2]; else if (c->args.n == 0) sp = &TRA_SKY[mo * 2 + 1];
                 else if (c->args.n != 4) E(c, "'%s' 은(는) 값 3개 (각도, 반지름 각도, 빛 세기) · 4개 (… , \"그림\") 또는 0개 (없앰) 가 필요합니다 (받은 값: %d개)", c->name, c->args.n); }
@@ -284,6 +286,12 @@ argCheck:;
     int T_ = c->target;
 #define IS(mod, nm) (T_ == (mod) && !strcmp(c->name, nm))
     if (IS(M_JAW, "setVarHouse") && c->args.n == 1) { int t = ex(c->args.v[0], sc, ns); if (t != TY_ANY && t != TY_DATA) E(c->args.v[0], "setVarHouse 에는 공유 버퍼 (var data call 이름 = jaw.share(바이트 수);) 를 넣습니다 — 받은 형식: %s", tyTxt(t, c->args.v[0])); }
+    if (IS(M_JAW, "transmittToOther") && c->args.n == 3) {   /* (0.10.2) jaw.transmittToOther("id", 값, 형식); — 내용 = 변수 · 식 (그 형식이어야 함) */
+        int d[2] = {0, 0}; int w = tyLitTy(c->args.v[2], d, "transmittToOther"); Node *v = c->args.v[1]; int t = ex(v, sc, ns);
+        if (w == TY_MATRIX) { if (t != TY_ANY && (t != TY_MATRIX || (v->hasDims && (v->dims[0] != d[0] || v->dims[1] != d[1])))) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v)); }
+        else if (!fit(v, t, w)) E(v, "transmittToOther: 내용은 %s 이어야 합니다 (받은 형식: %s)", c->args.v[2]->str, tyTxt(t, v));
+        np = 3; params[0] = TY_STRING; params[1] = TY_ANY; params[2] = TY_ANY;
+    }
     if (IS(M_JAW, "extends") && !c->extOk) E(c, "jaw.extends(\"부모.jb\"); 는 .jb 파일의 run{ } 맨 위 (첫 줄) 에 파일마다 한 번 씁니다");
     if (IS(M_JAW, "__leave")) {   /* returnVal; — 값 없는 함수를 중간에 끝냄 */
         if (!curFn) E(c, "returnVal(); 은 함수(func 이름(...) { }) 안에서 그 함수를 끝낼 때 씁니다 — run{ } 하나를 끝내려면 jaw.terminateThis();");

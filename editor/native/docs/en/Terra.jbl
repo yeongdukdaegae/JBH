@@ -9,6 +9,10 @@
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [cellsX, cellsZ], seed, roughness);   Perlin-noise hills (cells 1 – limit − 1 · roughness 0 – 1 · same seed = same land)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [cellsX, cellsZ]);      flat ground (height 0 = bottom of the box) — sculpt it with the brushes below
 //   tra.setTerrainLimit(n);                  limit on vertices per side (= heightmap pixels) (17 – 4097 · default 1025 · applies to terrains made afterwards · bigger = more memory and drawing work)
+//   tra.setWorld("id", [x0, z0], tileSize, height, "terrain/w_{x}_{z}.png", radius);   large world — one height image per tile ({x} {z} = tile index · [x0, z0] = corner of tile 0,0) · only tiles within the camera radius are loaded, far ones are dropped · tiles without a file use noise (when setWorldNoise is also given) or stay flat
+//   tra.setWorldNoise("id", tileSize, height, seed, roughness, radius);   endless noise world (same seed = same land · roughness 0 – 1) · with the same id as setWorld it fills tiles that have no file
+//     · addLayer · setLayerRule · addGrass · addScatter · brushes (raise · paint · clearArea …) given to the world id apply to every tile (also tiles loaded later) · tile id = "id_tileX_tileZ"
+//     · tra.heightAt / slopeAt / scatterCount take the world id (loaded tiles first, then noise) · the drawing origin follows the camera automatically so far places do not jitter (no command · code coordinates unchanged)
 //   tra.setSquareMode(bit);                layer texture borders per grid cell (1 = one layer per cell, the one with the largest share · unblended square tiles · 0 = smooth blending (default) · all terrains · short form setSqM)
 //
 // ── Sculpting in code ([x, z] = world coordinates · strongest at the center, fading smoothly to the radius) ──
@@ -35,6 +39,8 @@
 //                                    · planted ones get no face objects (id_1 …) — face colours · textures are shared within a kind (saves memory · to paint one, use a model made separately with oje.setModel)
 //   tra.setPoliageMipmap("kind", level, "image");   (0.10.2 · shorthand setPMM) when a scattered kind's texture gets far enough to reach mipmap level (1 = half size · 2 = quarter …) it is drawn with that image — far tree impostors too · a project image path also works instead of a kind · other kinds sharing the same texture change as well
 //                                    · hand-made models (model files · template models) planted with addScatter now get the built-in trees' optimisations: impostors when far · crossfade between levels · GPU batching (JDH_NOSCATLOD=1 = off)
+//   tra.setPoliage("id", "model", [min, max scale], collider, max slope);   (shorthand setP)   foliage kind (not tied to a terrain) — model as in addScatter (built-in "pine" · "oak" … · 3D model id · model file) · collider 0 – 4 (as in setScatterCollider) · not planted where steeper than max slope (degrees)
+//   tra.setPoliagePoint([x, z], average count, radius, "id");   (shorthand setPP)   plants foliage around that point (within the radius) — the average count is taken as an absolute value (whole part + one more with the leftover fraction as chance) · planted on whichever terrain covers each spot (scatter kind "id" per terrain · scatterCount · clearScatter work as usual) · no overlaps · skips clearings and cave holes
 //   tra.setScatterRule("id", "kind", [y0, y1], [slope0, slope1], [scale0, scale1]);
 //                                    plants only within that world height · slope (degrees) and picks a scale in between → replants at once (default = any height · slope 0 – 35 · scale 0.8 – 1.2)
 //   tra.setScatterCollider("id", "kind", type);   0 none · 1 simplified (one box · default) · 2 lightly simplified (several boxes by height)
@@ -45,6 +51,19 @@
 //   tra.setSun(60, 2, 1, "");     sun — angle (0 = east horizon · 90 = highest · 180 = west · 180 ~ 360 = below the horizon = night) · disc radius (0 ~ 45 degrees) · light strength (0 ~ 10) · image (optional)
 //                                sky colour · red horizon at sunset · light direction · brightness · fog colour follow the angle · tra.setSun(); = no sun
 //   tra.setMoon(250, 1.5, 0.3, "");   moon — same values as the sun · weak light from the moon at night + stars · tra.setMoon(); = no moon
+//   tra.setCloud("terra/cloud.png", 260, 30, 12);   cloud layer — image · height (y) · drift direction (angle · 0 = +x · 90 = +z · or [x, z]) · speed (units/s) · one image = 3 × the height above the camera
+//                                sky clouds seen from below · thinner toward the horizon · follow day · sunset · night when a sun or moon is set · built-in image "terra/cloud.png" · tra.setCloud(); or image "" = no clouds
+//   tra.setTerrainWater(1, 0.6);     terrain water — force that fl.setMode "visual" liquids (lakes · seas) put on jook bodies · buoyancy share · drag share (0 – 1 · default 0 0 = no force)
+//   tra.setSea("sea", 0, "#2a6a80", 12);     large water — endless sea (id · surface height · colour · clarity m (0 = opaque)) · grid follows the camera · shore foam · underwater fog
+//   tra.setLake("lake", [x, z], height, "#2a6a80", 12);     lake — fills only terrain below the surface around that point (as far as it connects)
+//   tra.setLakeLevel("lake", height);   change the lake surface height and refill (higher = wider · lower = smaller)
+//   tra.refillLake("lake");   refill the lake from the current terrain · tra.setLakeAuto(bit);   refill lakes by themselves when the terrain changes (on at start · at most every 0.1 s)
+//     · if the ground at the lake centre rises above the surface the water empties and the log says so · Fluwery liquid that goes under a sea or lake surface mixes into it and disappears (spray when fast)
+//   tra.setWave("sea", 1.2, 30, 6, 0.6);     waves · wave height m (0 – 100) · direction (angle or [x, z]) · wave speed m/s (0 – 200 · faster = longer waves) · roughness (0 – 1)
+//   tra.waveAt("sea", [x, z])     water surface height at that point (float · waves included)
+//   tra.setSplash(1);     splashes on seas · lakes (spray when a body enters · wake when it moves fast · on by default)
+//   tra.AutoMipMap(1);   (shorthand AutoMM)     automatic water mipmap (near waves in detail · far away the waves too fine for the screen fade out first · on by default · 0 = all waves everywhere)
+//                                buoyancy 1 = full displaced volume (light bodies float) · drag 1 = thick (a wooden box sinks slowly) · only these two, no waves or splashes · applies to all visual liquids
 //   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards
 //
 // ── Shaping with an object (0.10.1) ──
@@ -67,6 +86,7 @@
 //   trees: bark · birchbark · leaves (leaf cluster · transparent) · birchleaves · needles
 //   grass: blade (grass blades · transparent)
 //   structures: logs (4 horizontal logs) · planks (vertical boards) · shingles (wooden roof · moss) · stone (fieldstone + mortar) — one image ≈ 1.4 units · textures do not repeat, so split faces into tiles (name it with mag.importFile("terra/logs.png") save as ("terra/logs.png"); then mag.setObjTexture("id_k", …) · example cabin)
+//   sky: cloud (clouds · transparent · tra.setCloud)
 //   e.g. tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── Grass (0.10.1) ──
@@ -87,7 +107,7 @@
 //   tra.scatterCount("id", "kind")   (int) number planted
 //
 // ── Collision · drawing ──
-//   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · no collision with wakppuBall · Fluwery · SteamFunk
+//   · jook boxes and balls (setBox · setBall) stand and roll on the terrain (the terrain is a static body) · wakppuBall (soft-body particles) and Fluwery (particle liquid) also rest on the terrain · SteamFunk smoke does not enter cells under the ground
 //   · each 32-cell chunk gets coarser far away (LOD) · seams are hidden by skirts · layers are pre-blended into one texture per chunk (sharper up close)
 //   · with the default (software) renderer the terrain is drawn first and models fully hidden behind hills are skipped · with glm.setGL() the depth buffer is used
 //   · models off screen or smaller than 1 pixel are not drawn · far trees · rocks switch to simpler shapes automatically · steep slopes use textures projected from three directions (no stretching)

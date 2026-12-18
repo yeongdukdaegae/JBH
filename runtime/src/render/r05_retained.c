@@ -103,7 +103,7 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
         RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[pi]; R->n = e->n[pi]; R->t = tex; R->md = 1; R->mir = mir; R->smo = m->smo > 0 && pt->nrm;
         R->cut = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6); R->df = T3_DF / 16.0f;
         R->col[0] = r / 255.0f; R->col[1] = g / 255.0f; R->col[2] = b / 255.0f; R->col[3] = 1; { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_RTDBG") != NULL; if (dbg) { R->col[0] = md->own ? 0 : 1; R->col[1] = md->lod ? 0 : 1; R->col[2] = md->own; R->t = NULL; } }
-        for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = (float)P_[q]; }
+        for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = WOF(P_[q], q); }
         if (m->fluo > 0) { float f = (float)fmin(1, m->fluo); for (int q = 0; q < 3; q++) { R->gl[q] += R->col[q] * f; R->col[q] *= 1 - f; } }   /* (최적화) 형광 = 색 × (빛 (1−f) + f) = (색 (1−f)) × 빛 + 색 f → 몸 색 · 발광 자리로 나눠 GPU 그대로 (예전: 형광 물체는 매 프레임 CPU) · JDH_NOFLUORT=1 = 예전 */ for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
         if (m->metal > 0) { for (int q = 0; q < 3; q++) R->mt[q] = (float)m->metalC[q]; R->mt[3] = (float)m->metal; RT_MTL = 1; }
         if (tex) { double w = uvm[6] > 0 ? uvm[6] : 1, h = uvm[7] > 0 ? uvm[7] : 1;
@@ -138,7 +138,7 @@ static int impGpuM(const Imp *I, const double *M, const double *S, const double 
     if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
     RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = e->buf[0]; R->n = e->n[0]; R->t = I->tex[0]; R->md = 1; R->cut = 1; R->df = T3_DF / 16.0f;   /* 디더 섞기 (LOD · 칸 바뀜) 도 GPU 에서 */
     for (int q = 0; q < 9; q++) R->M[q] = (float)M[q];
-    for (int q = 0; q < 3; q++) { R->S[q] = (float)S[q]; R->P[q] = (float)B[q]; }
+    for (int q = 0; q < 3; q++) { R->S[q] = (float)S[q]; R->P[q] = WOF(B[q], q); }
     double want = fmin(1.3, li); R->sky = (float)(ls > 0.01 ? want / ls : want);   /* 셰이더가 판 법선 (눈 쪽) 으로 셈하는 빛 → 하늘빛 자리로 예전 값에 맞춤 */
     R->col[0] = R->col[1] = R->col[2] = 1; R->col[3] = 1;
     for (int q = 0; q < 4; q++) R->uv[q] = uv[q];
@@ -311,6 +311,7 @@ static int shReachView(const double *P, double R, double frNW, double frNH) {
     return 0;
 }
 static int sgFrame(DrawList *dl, double frNW, double frNH) {
+    { static unsigned wg; if (wg != WO_GEN) { wg = WO_GEN; for (int c = 0; c < nSGC; c++) { free(SGC[c].cf); SGC[c].cf = NULL; } for (int k = 0; k < SGriCap; k++) SGri[k].n = 0; } }   /* 원점이 옮겨짐 → 기억한 자리 값 버림 */
     static int off = -1; if (off < 0) off = getenv("JDH_NOGRID") != NULL; if (off) return 0;
     int n = dl->n, rebuild = n != SGn; static unsigned sgG;
     if (!(dl->gen && dl->gen == sgG)) for (int i = 0; i < n && !rebuild; i++) if (dl->v[i] != SGo[i]) rebuild = 1;   /* 목록이 그대로 (dl->gen) 면 비교 생략 */

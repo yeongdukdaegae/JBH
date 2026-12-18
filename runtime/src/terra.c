@@ -103,6 +103,25 @@ void ter_noise(Terra *T, int seed, double rough) {
     for (long q = 0; q < (long)T->nx * T->nz; q++) T->h[q] = (float)((T->h[q] - mn) * k);
     ter_dirty(T, 0, 0, T->nx - 1, T->nz - 1);
 }
+/* 월드 잡음 (tra.setWorldNoise) — 세계 좌표 그대로라 타일 경계가 이어짐 · 0 ~ 1 · 표를 따로 둠 (굽기 스레드가 PERM 을 읽음) */
+static unsigned char WPERM[512]; static int WP_SEED = -2147483647 - 1, WP_ON;
+static double wperlin(double x, double y) {
+    int X = (int)floor(x) & 255, Y = (int)floor(y) & 255; x -= floor(x); y -= floor(y); double u = fade(x), v = fade(y);
+    int a = WPERM[X] + Y, b = WPERM[X + 1] + Y;
+    double n00 = grad2(WPERM[a], x, y), n10 = grad2(WPERM[b], x - 1, y), n01 = grad2(WPERM[a + 1], x, y - 1), n11 = grad2(WPERM[b + 1], x - 1, y - 1);
+    return (n00 + (n10 - n00) * u) * (1 - v) + (n01 + (n11 - n01) * u) * v;
+}
+double ter_wnoise(int seed, double rough, double fq, double x, double z) {   /* fq = 세계 단위마다 바탕 주기 수 */
+    if (!WP_ON || seed != WP_SEED) {
+        unsigned s = (unsigned)seed * 2654435761u + 12345u; for (int i = 0; i < 256; i++) WPERM[i] = (unsigned char)i;
+        for (int i = 255; i > 0; i--) { s = s * 1103515245u + 12345u; int j = (int)((s >> 8) % (unsigned)(i + 1)); unsigned char t = WPERM[i]; WPERM[i] = WPERM[j]; WPERM[j] = t; }
+        for (int i = 0; i < 256; i++) WPERM[256 + i] = WPERM[i]; WP_SEED = seed; WP_ON = 1;
+    }
+    if (rough < 0) rough = 0; if (rough > 1) rough = 1;
+    double per = 0.3 + 0.4 * rough, a = 1, f = 1, s = 0, as = 0, ox = (seed & 1023) * 0.618, oz = ((seed >> 10) & 1023) * 0.382;
+    for (int o = 0; o < 6; o++) { s += a * wperlin(x * fq * f + ox + o * 17.3, z * fq * f + oz - o * 11.9); as += a; a *= per; f *= 2.03; }
+    double v = 0.5 + 0.75 * s / as; return v < 0 ? 0 : v > 1 ? 1 : v;
+}
 int ter_at(const Terra *T, double x, double z, double *y, double *n) {
     double fx = (x - T->lo[0]) / T->dx, fz = (z - T->lo[2]) / T->dz;
     if (!(fx >= 0 && fz >= 0 && fx <= T->nx - 1 && fz <= T->nz - 1)) return 0;

@@ -326,7 +326,12 @@ static unsigned char *pngStored(const unsigned char *px, int w, int h, int *len)
     #undef BE
     *len = (int)(q - o); return o;
 }
-static const char *NAMES[] = {"grass", "dirt", "mud", "sand", "rock", "snow", "gravel", "forest", "bark", "birchbark", "leaves", "birchleaves", "needles", "blade", "logs", "planks", "shingles", "stone", NULL};
+static void cloud(void) {   /* 구름: 흰 뭉게 + 투명 (알파 = 덮임) · 이음매 없음 */
+    vnoise(A, 91, 3, 6, 0.55); vnoise(B, 92, 12, 4, 0.5);
+    for (int i = 0; i < N * N; i++) { double c = clamp01((A[i] - 0.47) * 3.4), v = 0.80 + 0.20 * B[i] * (0.4 + 0.6 * c);
+        IMG[i * 4] = (float)v; IMG[i * 4 + 1] = (float)v; IMG[i * 4 + 2] = (float)fmin(1, v * 1.02); IMG[i * 4 + 3] = (float)(c * c * (3 - 2 * c)); }
+}
+static const char *NAMES[] = {"grass", "dirt", "mud", "sand", "rock", "snow", "gravel", "forest", "bark", "birchbark", "leaves", "birchleaves", "needles", "blade", "logs", "planks", "shingles", "stone", "cloud", NULL};
 const char *const *jb_asset_names(void) { return NAMES; }
 /* "terra/<이름>.png" 이면 만들어 프로젝트의 메모리 파일로 붙이고 1 · 아니면 0 */
 int jb_asset_make(const char *path) {
@@ -341,7 +346,7 @@ int jb_asset_make(const char *path) {
         case 0: grass(); break; case 1: dirt(); break; case 2: mud(); break; case 3: sand(); break;
         case 4: rockTex(41, rgb(84, 80, 76), rgb(156, 150, 140), 0.5); break; case 5: snow(); break; case 6: gravel(); break; case 7: forest(); break;
         case 8: bark(0); break; case 9: bark(1); break; case 10: leaves(0); break; case 11: leaves(1); break; case 12: leaves(2); break; case 13: blade(); break;
-        case 14: logs(); break; case 15: planks(); break; case 16: shingles(); break; case 17: stone(); break;
+        case 14: logs(); break; case 15: planks(); break; case 16: shingles(); break; case 17: stone(); break; case 18: cloud(); break;
     }
     unsigned char *px = jb_alloc((size_t)N * N * 4);
     for (int i = 0; i < N * N * 4; i++) { double v = IMG[i]; px[i] = (unsigned char)(v <= 0 ? 0 : v >= 1 ? 255 : v * 255 + 0.5); }

@@ -247,9 +247,14 @@ static Node *fieldChain(Node *x) {
     }
     return x;
 }
+static char *tyText1(const char *what);
 static void dblName(Tok *t) { if (t->t == T_TYPE && t->raw[0]) { t->t = T_ID; t->v = jb_in(t->raw); } }   /* 식 · 문장 머리에는 형식이 오지 않음 → 형식 낱말 = 이름 (lex.c 가 raw 를 남긴 것 · data 는 빼냄) */
 static Node *primary(void) {
-    Tok *t = T(); dblName(t);
+    Tok *t = T();
+    if (t->t == T_TYPE && S->p > 0 && S->toks[S->p - 1].t == T_OP && !strcmp(S->toks[S->p - 1].v, ",") && TK(1)->t == T_OP && (!strcmp(TK(1)->v, ")") || (!strcmp(t->v, "matrix") && !strcmp(TK(1)->v, "[")))) {
+        Node *n = N(N_STR, t->line); n->str = tyText1("값의"); n->tyLit = 1; return n;   /* 마지막 값 자리의 형식 낱말 (jaw.transmittToOther("id", 값, int) · jaw.TmCn("id", matrix[1, 3])) — 다른 곳은 검사기가 막음 */
+    }
+    dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
     if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }

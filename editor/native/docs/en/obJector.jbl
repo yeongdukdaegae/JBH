@@ -4,6 +4,7 @@
 //   · 2D exists only as UI: 2D objects made with oje.setText · setObject · setObjCyl · setObjPlg are fixed to the screen (drawn over the 3D scene)
 //   · (0.10.2) 2D layer over 3D: 2D objects made with dis. in a 3D scene form a 2D layer drawn over the 3D view — they behave exactly as in a 2D scene (2D coordinates · layers · colliders · SeongBin camera · Canvas touch) · 2D made with oje. stays UI · make the scene 3D first with oje.setDisplay(); then dis.setupObject(); (oje. commands in a 2D scene are still Brothers Burst)
 //   · Commands with the same names as DisPlayer work as they are (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   oje.setStream("id", bit);   1 = sleeps when far from the camera (world radius · 500 without a world) — not drawn · not moved · not removed, values stay readable · wakes up when near again
 //   · Sub-libraries: Canvas (clicking 3D · buttons) · Magellan (face textures · naming 3D model files) · YunMint (3D camera · instead of SeongBin) · soundMaster (3D positioned sound)
 //   · EXE · HTML · APK · web edition (Lite)
 //
@@ -111,6 +112,13 @@
 //   oje.setExRender(12);                       fade distance (3D) — beyond 12 units things fade into fog (background colour) and textures blur · beyond 24 (2×) nothing is drawn · 0 = off (default)
 //   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
 //   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, collider bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
+//   oje.setFog([x, y, z] or "object id", [dx, dy, dz], spread angle, "#color", radius, density, emit interval ms, life ms, "fog id");   point fog — keeps puffing fog blobs from that spot (chimney smoke · steam · dry ice · morning mist)
+//     · [dx, dy, dz] = puff direction (length = speed in units/s · [0, 0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1
+//     · an object id makes it follow that object · blobs touching the ground flow along it · lit by optix lights · the screen is covered in fog colour when the camera is inside · calling again with the same fog id changes it
+//   oje.setFogTexture("fog id", "texture name");   blob picture (a name made with mag.setasTexture · "" = built-in cloud blob)
+//   oje.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks and spreads over the ground (dry ice · morning mist) · 0 = neither
+//   oje.setFogWind([x, y, z]);   wind pushing all 3D fog (units/s)
+//   oje.offFog("fog id");   stop puffing (blobs already out fade over their life)        oje.clearFog();   remove all 3D fog at once
 //   YunMint: yun.cam.name.follow("model id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (see the YunMint manual) — SeongBin cannot be used in a 3D scene
 //
 // ── Clicking ────────────────────────────

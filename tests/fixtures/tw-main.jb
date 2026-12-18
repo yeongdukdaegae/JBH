@@ -1,0 +1,43 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Fluwery call fl;
+Use Terra call tra;
+// tra.setTerrainWater 시험 — 보이기만 하는 물 (visual) 이 몸에 주는 힘: 0 0 = 그대로 가라앉음 · 부력 1 = 뜸 · 끌림만 = 천천히 가라앉음
+func pool(string id, float x){
+    fl.setLiquid([x, 0.5, 0], [2, 1, 2], id, "#3a8cff");
+    fl.setMode(id, "visual");
+}
+func drop(string id, float x){
+    oje.setCube([x, 1.6, 0], [0.3, 0.3, 0.3], id, "#d9a35b");
+    jook.setBox([x, 1.6, 0], [0.3, 0.3, 0.3], id, 0.1, true);
+    jook.setObjMaterialAs(id, "wood");
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 2, 8], [0, 0.5, 0]);
+    jook.setBox([0, -0.5, 0], [40, 1, 40], "ground", 0.1, false);
+    jook.setMaterial("wood", 0.5, 0.5, 0.1);
+    pool("p0", -6);
+    pool("p1", -2);
+    pool("p2", 2);
+    tra.setTerrainWater(0, 0);
+    drop("a", -6);
+    jaw.wait(2000);
+    print("tw none " + (obj.a.Ypos < 0.25));
+    tra.setTerrainWater(1, 1);
+    drop("b", -2);
+    jaw.wait(2500);
+    print("tw float " + (obj.b.Ypos > 0.7 && obj.b.Ypos < 1.1));
+    tra.setTerrainWater(0, 1);
+    drop("c", 2);
+    jaw.wait(900);
+    var float call y1 = obj.c.Ypos;
+    print("tw slow " + (y1 > 0.4));
+    print("tw y " + y1);
+    jaw.wait(4000);
+    print("tw drag sink " + (obj.c.Ypos < 0.25));
+    print("tw ok");
+    jaw.terminateThis();
+}

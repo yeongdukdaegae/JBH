@@ -51,6 +51,9 @@ jawbreaker	runId	func	() → string	runId()	目前 run 的 id (run call 名稱 �
 jawbreaker	runState	func	(string.id) → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 把共享緩衝區 (jaw.share) 設為變數之家 — var house 變數 · C · Python · JS 使用同一塊記憶體 (只一次)
 jawbreaker	share	func	(any.bytes) → data	share($0)	共享緩衝區 (填 0 · 大小固定 · 與 C jb_buf · Python memoryview · JS ArrayBuffer 無複製共用記憶體)
+jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 傳送 — 值 = 變數 · 運算式 · 省略型別則為 string · 其他檔案 · C · Python · JS 用 isTmed · TmCn 接收 (每個 id 最新)
+jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	接收: 有未讀則為 1
+jawbreaker	TmCn	func	(string.id, any.type) → 該型別	TmCn("$0", string)	接收: 最新的值 (標為已讀 · 型別不同則報錯 · 省略型別則為 string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 目前年份 (如 2026)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 目前年份 (如 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 目前月份 (1 ~ 12)
@@ -219,6 +222,12 @@ DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer 
 DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 色彩校正 · 關閉全部色彩校正
 DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
+DisPlayer	setFog	func	([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · 點霧 (噴出位置 · 方向 · 擴散 · 顏色 · 大小 · 濃度 · 間隔 · 壽命)
+DisPlayer	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	DisPlayer · 霧團圖片
+DisPlayer	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	DisPlayer · 霧上浮 (+ 上浮 · − 下沉)
+DisPlayer	setFogWind	func	([float.posX, float.posY])	setFogWind([$0]);	DisPlayer · 推動所有霧的風
+DisPlayer	offFog	func	(string.id)	offFog("$0");	DisPlayer · 停止噴霧
+DisPlayer	clearFog	func	()	clearFog();	DisPlayer · 清除所有霧
 DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · 全螢幕開 · 關（視窗模式在高更新率下可能略低）
 DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此專案中啟用物件功能
@@ -310,6 +319,12 @@ obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector ·
 obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · 色彩校正 · 邊緣變暗 (強度 · 起始距離)
 obJector	resetColor	func	()	resetColor();$0	obJector · 色彩校正 · 關閉全部色彩校正
 obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰塵) — 重力 · 數量 · 力 · 顏色
+obJector	setFog	func	([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · 點霧 (噴出位置 · 方向 · 擴散 · 顏色 · 大小 · 濃度 · 間隔 · 壽命)
+obJector	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	obJector · 霧團圖片
+obJector	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	obJector · 霧上浮 (+ 上浮 · − 下沉)
+obJector	setFogWind	func	([float.posX, float.posY, float.posZ])	setFogWind([$0]);	obJector · 推動所有霧的風
+obJector	offFog	func	(string.id)	offFog("$0");	obJector · 停止噴霧
+obJector	clearFog	func	()	clearFog();	obJector · 清除所有霧
 obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · 全螢幕開 · 關（與 dis.setFullscreen 相同）
 obJector	setFont	func	(string.path)	setFont("$0");	obJector · 文字物件的字型 (.ttf · 有 Magellan 時也可以寫檔名稱)
 obJector	setupObject	func	()	setupObject();$0	obJector · 在此專案中啟用物件功能
@@ -339,6 +354,7 @@ obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, colo
 obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
 obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可見 · 255 不透明
 obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · 停用 — 不繪製 · 不移動 (子物件也是)
+obJector	setStream	func	(string.id, bit.on)	setStream("$0", 1);	obJector · 遠時休眠 (不繪製 · 不移動)
 obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · 重新啟用
 obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · 改變顏色 · 加 for ms 則逐漸變化
 obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
@@ -439,6 +455,7 @@ jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.heig
 jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物體
 jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 觸發器 (不碰撞)
 jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · 與模型形狀相同的不動物體 (hull · mesh)
+jook	setFloat	func	(string.id, float.ratio)	setFloat("$0", 0.5);	jook · 浮在海 · 湖上 (相對水的重量比)
 jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · 模型形狀的觸發器 (hull · mesh)
 jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · 速度
 jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x 速度
@@ -629,6 +646,8 @@ Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, fl
 Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 雜訊山丘地形 (格 · 種子 · 粗糙度 0 ~ 1)
 Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
 Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · 地形上限 (每邊頂點數 17 ~ 4097 · 預設 1025)
+Terra	setWorld	builtin	(string.id, [float.x0, float.z0], float.tileSize, float.height, string.file, float.radius)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · 瓦片世界 (檔案 · 只載入半徑內)
+Terra	setWorldNoise	builtin	(string.id, float.tileSize, float.height, int.seed, float.roughness, float.radius)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · 雜訊世界 (無盡 · 種子)
 Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · 圖層邊界按格子 (方形磁磚 · 預設 0)
 Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半徑內 (負數 = 降低)
 Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 壓平
@@ -644,6 +663,8 @@ Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0
 Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · 該位置的坡度 (度)
 Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散佈種植 (內建 pine · oak · bush · rock · 模型 id · 檔案)
 Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · 遠處 mipmap 級別改用自訂圖片 (setPMM)
+Terra	setPoliage	builtin	(string.id, string.model, [float.minScale, float.maxScale], int.collider, float.maxSlope)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · 植物種類 (模型 · 縮放 · 碰撞體 · 最大坡度)
+Terra	setPoliagePoint	builtin	([float.posX, float.posZ], float.average, float.radius, string.id)	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · 在該點周圍種植物 (平均數量 · 半徑)
 Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 種植規則 (高度 · 坡度 · 倍率) → 重新種植
 Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · 種植物的碰撞體 (0 無 · 1 簡化 · 2 輕度簡化 · 3 寫實 · 4 超寫實)
 Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · 在該位置再種一個
@@ -651,6 +672,17 @@ Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	
 Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除樹 · 草)
 Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · 太陽 (角度 · 半徑 · 強度 · 圖片)
 Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半徑 · 強度 · 圖片)
+Terra	setCloud	builtin	(string.texture, float.height, any.direction, float.speed)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · 雲 (圖片 · 高度 · 方向 · 速度)
+Terra	setTerrainWater	builtin	(float.buoyancy, float.drag)	setTerrainWater(1, 0.6);	Terra · 地形水 (浮力 · 阻力 0 ~ 1)
+Terra	setSea	builtin	(string.id, float.level, color.color, float.clarity)	setSea("$0", 0, "#2a6a80", 12);	Terra · 大片水 · 海
+Terra	setLake	builtin	(string.id, [float.posX, float.posZ], float.level, color.color, float.clarity)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · 大片水 · 湖 (僅低處地形)
+Terra	setLakeLevel	builtin	(string.id, float.level)	setLakeLevel("$0", 0);	Terra · 大水 · 改變湖面高度
+Terra	refillLake	builtin	(string.id)	refillLake("$0");	Terra · 大水 · 重新填充湖
+Terra	setLakeAuto	builtin	(bit.on)	setLakeAuto(true);	Terra · 大水 · 地形改變時自動重新填充湖
+Terra	setWave	builtin	(string.id, float.height, float.direction, float.speed, float.roughness)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波浪 (波高 · 方向 · 速度 · 粗糙度)
+Terra	waveAt	builtin	(string.id, [float.posX, float.posZ])	waveAt("$0", [0, 0])	Terra · 該點水面高度
+Terra	setSplash	builtin	(bit.on)	setSplash($0);	Terra · 海 · 湖水花
+Terra	AutoMipMap	builtin	(bit.on)	AutoMipMap($0);	Terra · 水的自動 mipmap (遠處波浪變模糊)
 Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物體形狀塑造地形 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (圖層 · 圖片 "" = 內建 · 密度 · 高度)
 Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的風 (方向 · 強度 0 ~ 1)

@@ -4,6 +4,7 @@
 //   · 2D 는 UI 로만: oje.setText · setObject · setObjCyl · setObjPlg 로 만든 2D 오브젝트는 화면에 고정 (3D 위에 그림)
 //   · (0.10.2) 3D 위 2D 층: 3D 장면에서 dis. 로 만든 2D 오브젝트는 3D 위의 2D 층 — 2D 장면과 똑같이 (2D 좌표 · 레이어 · colliders 충돌 · SeongBin 카메라 · Canvas 누르기) · oje. 로 만든 2D 는 지금처럼 UI · 장면은 먼저 oje.setDisplay(); 로 3D 로 정한 뒤 dis.setupObject(); (2D 장면에서 oje. 명령은 여전히 Brothers Burst)
 //   · DisPlayer 와 같은 이름의 명령은 그대로 씀 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   oje.setStream("id", bit);   1 = 카메라에서 멀면 (월드 반경 · 월드가 없으면 500) 잠듦 — 안 그리고 · 안 움직임 · 지워지지 않고 값은 그대로 읽힘 · 가까워지면 깨어남
 //   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · 3D 모델 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
 //   · EXE · HTML · APK · 웹 판 (Lite) 모두
 //
@@ -111,6 +112,13 @@
 //   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
 //   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
+//   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
+//     · [dx, dy, dz] = 뿜는 방향 (길이 = 빠르기 단위/초 · [0, 0, 0] = 제자리) · 퍼짐 각 0 ~ 360 도 (360 = 사방) · 반지름 = 덩어리 크기 (자라면서 1.4 배까지) · 진하기 0 ~ 1
+//     · 오브젝트 id 를 주면 그 오브젝트를 따라 다님 · 땅에 닿으면 땅을 타고 흐름 · optix 빛을 받음 · 카메라가 안개 속이면 화면이 안개 색으로 덮임 · 같은 안개 id 로 다시 부르면 바뀜
+//   oje.setFogTexture("안개 id", "텍스쳐 이름");   덩어리 그림 (mag.setasTexture 로 만든 이름 · "" = 기본 구름 덩어리)
+//   oje.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 가라앉아 땅을 따라 퍼짐 (드라이아이스 · 새벽 안개) · 0 = 그대로
+//   oje.setFogWind([x, y, z]);   모든 3D 안개를 미는 바람 (단위/초)
+//   oje.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        oje.clearFog();   3D 안개를 모두 바로 지움
 //   YunMint: yun.cam.이름.follow("모델 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint 설명서) — SeongBin 은 3D 장면에서 쓸 수 없음
 //
 // ── 누르기 ─────────────────────────────

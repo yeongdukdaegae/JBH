@@ -4,6 +4,7 @@
 //   · 2D 只能作為 UI: 用 oje.setText · setObject · setObjCyl · setObjPlg 建立的 2D 物件固定在螢幕上 (畫在 3D 之上)
 //   · (0.10.2) 3D 之上的 2D 層: 在 3D 場景中用 dis. 建立的 2D 物件組成畫在 3D 之上的 2D 層 — 與 2D 場景完全相同 (2D 座標 · 圖層 · colliders 碰撞 · SeongBin 相機 · Canvas 觸控) · 用 oje. 建立的 2D 仍是 UI · 先用 oje.setDisplay(); 把場景設為 3D 再 dis.setupObject(); (2D 場景中的 oje. 命令仍然 Brothers Burst)
 //   · 與 DisPlayer 同名的指令照常使用 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   oje.setStream("id", bit);   1 = 離相機遠時休眠 (世界半徑 · 沒有世界時 500) — 不繪製 · 不移動 · 不刪除，值仍可讀取 · 靠近後喚醒
 //   · 下級函式庫: Canvas (點擊 3D · 按鈕) · Magellan (面紋理 · 給 3D 模型命名) · YunMint (3D 相機 · 代替 SeongBin) · soundMaster (3D 位置聲音)
 //   · EXE · HTML · APK · 網頁版 (Lite) 皆可
 //
@@ -111,6 +112,13 @@
 //   oje.setExRender(12);                       模糊繪製 (3D) — 超過 12 單位的東西逐漸融入霧 (背景色)，紋理變模糊 · 超過 24 (2倍) 不繪製 · 0 = 關閉 (預設)
 //   oje.setAntiAliasing(true);                 抗鋸齒 (3D) — 讓邊緣的鋸齒變平滑 (EXE = 以2倍繪製後縮小 · HTML · APK 始終開啟) · false = 關閉 (預設)
 //   oje.setParticle([x, y, z], "材質 id", [大小 x, 大小 y, 大小 z], 重力 bit, 碰撞體 bit, 數量, 力, "#顏色");   3D 粒子 — 始終朝向畫面的小片 (火花 · 灰塵 · 蒸氣 · 不與地面碰撞)
+//   oje.setFog([x, y, z] 或 "物件 id", [dx, dy, dz], 擴散角, "#顏色", 半徑, 濃度, 噴出間隔 ms, 壽命 ms, "霧 id");   點霧 — 從該處持續噴出霧團 (煙囪的煙 · 蒸氣 · 乾冰 · 晨霧)
+//     · [dx, dy, dz] = 噴出方向 (長度 = 速度 單位/秒 · [0, 0, 0] = 原地) · 擴散角 0 ~ 360 度 (360 = 四面八方) · 半徑 = 霧團大小 (長大到 1.4 倍) · 濃度 0 ~ 1
+//     · 給物件 id 則跟隨該物件 · 碰到地面會沿地面流動 · 受 optix 光照 · 相機在霧中時畫面被霧色覆蓋 · 用同一霧 id 再呼叫即修改
+//   oje.setFogTexture("霧 id", "材質名");   霧團圖片 (用 mag.setasTexture 建立的名字 · "" = 預設雲團)
+//   oje.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉並沿地面擴散 (乾冰 · 晨霧) · 0 = 不變
+//   oje.setFogWind([x, y, z]);   推動所有 3D 霧的風 (單位/秒)
+//   oje.offFog("霧 id");   停止噴出 (已噴出的霧團按壽命散去)        oje.clearFog();   立即清除所有 3D 霧
 //   YunMint: yun.cam.名稱.follow("模型 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (見 YunMint 說明書) — SeongBin 不能在 3D 場景中使用
 //
 // ── 點擊 ───────────────────────────────

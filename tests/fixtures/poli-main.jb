@@ -1,0 +1,68 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use wakppuBall call wak;
+Use Fluwery call fl;
+Use SteamFunk call sf;
+// 식물 시험 — tra.setPoliage 로 종류 · tra.setPoliagePoint 로 그 둘레에 심음 (지형 두 개에 걸침) · 바위 콜라이더에 공이 걸림
+//   무른 몸 (wakppuBall 소프트바디) 이 지형 위에 멈춤 · 연기 (SteamFunk) 는 땅 아래 칸에 들어가지 않음 · 지형을 바닥으로 한 물통 (벽만 jook) 의 액체가 새지 않아 나무 상자가 뜸
+func wall(string id, float x, float y, float z, float w, float h, float d){
+    oje.setCube([x, y, z], [w, h, d], id, "#55606e");
+    jook.setBox([x, y, z], [w, h, d], id, 0.1, false);
+    jook.setAnchor(id, true);
+}
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.orbitCamera(20, 25, 40);
+    tra.setTerrainFlat([-10, -2, 0], [20, 4, 20], "la", [16, 16]);
+    tra.setTerrainFlat([10, -2, 0], [20, 4, 20], "lb", [16, 16]);
+    tra.setPoliage("tree", "pine", [0.8, 1.2], 1, 30);
+    tra.setPoliagePoint([0, 0], 12.6, 8, "tree");
+    var int call a = tra.scatterCount("la", "tree");
+    var int call b = tra.scatterCount("lb", "tree");
+    print("poli both " + (a > 0 && b > 0));
+    print("poli count " + (a + b >= 10 && a + b <= 13));
+    tra.setPoliagePoint([0, 0], -3, 8, "tree");
+    var int call c = tra.scatterCount("la", "tree") + tra.scatterCount("lb", "tree");
+    print("poli abs " + (c >= a + b + 2 && c <= a + b + 3));
+    tra.setPoliage("stone", "rock", [3, 3], 1, 60);
+    tra.setPoliagePoint([-14, 6], 1, 0, "stone");
+    oje.setSphere([-14, 8, 6], [1, 1, 1], "ball", "#ff5d8f");
+    jook.setBall([-14, 8, 6], 0.5, "ball", 0, true);
+    var float call gb = tra.heightAt("lb", [12, 6]);
+    jook.setMaterial("jelly", 0.6, 1, 0.2, [3, 1, 0.4, 0.12]);
+    oje.setSphere([12, gb + 3, 6], [1, 1, 1], "sb", "#ffaa33");
+    jook.setBall([12, gb + 3, 6], 0.5, "sb", 0.2, true);
+    jook.setObjMaterialAs("sb", "jelly");
+    wak.setSoftBody("sb", true);
+    var float call gp = tra.heightAt("lb", [14, -6]);
+    oje.setCamera([14, gp + 1.4, -3], [14, gp + 0.4, -6]);
+    wall("w1", 14, gp + 0.6, -7.1, 2.4, 1.2, 0.2);
+    wall("w2", 14, gp + 0.6, -4.9, 2.4, 1.2, 0.2);
+    wall("w3", 12.9, gp + 0.6, -6, 0.2, 1.2, 2);
+    wall("w4", 15.1, gp + 0.6, -6, 0.2, 1.2, 2);
+    jook.setMaterial("water", 0, 1, 0);
+    fl.setFluidMate("water", 0.1, 0.3);
+    fl.setLiquid([14, gp + 0.35, -6], [1.92, 0.6, 1.92], "pool", "#3a8cff");
+    jook.setObjMaterialAs("pool", "water");
+    fl.setMode("pool", "particle");
+    jaw.wait(1200);
+    jook.setMaterial("wood", 0.5, 0.5, 0.1);
+    oje.setCube([13.6, gp + 1.4, -6], [0.4, 0.4, 0.4], "bx", "#d9a35b");
+    jook.setBox([13.6, gp + 1.4, -6], [0.4, 0.4, 0.4], "bx", 0.1, true);
+    jook.setObjMaterialAs("bx", "wood");
+    var float call gg = tra.heightAt("lb", [6, 6]);
+    sf.setGas([6, gg, 6], [3, 3, 3], "smoke", "#9aa0a8");
+    sf.puff("smoke", [6, gg + 0.3, 6], 40, 2);
+    jaw.wait(3000);
+    print("poli soft " + (obj.sb.Ypos > gb - 0.1 && obj.sb.Ypos < gb + 1));
+    print("poli flu " + (obj.bx.Ypos > gp + 0.45));
+    print("poli gas " + (sf.density("smoke", [6, gg - 0.7, 6]) == 0 && sf.density("smoke", [6, gg + 0.4, 6]) > 0));
+    print("poli dbg " + obj.sb.Ypos + " " + gb + " " + obj.bx.Ypos + " " + gp + " " + fl.count("pool") + " " + fl.mode("pool"));
+    var float call g = tra.heightAt("la", [-14, 6]);
+    print("poli rock " + (obj.ball.Ypos > g + 1));
+    print("poli ok");
+    jaw.terminateThis();
+}

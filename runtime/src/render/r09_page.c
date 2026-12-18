@@ -159,6 +159,7 @@ static void gamePaint(void) {
     if (EMU_CAM_ON && gfx_oje()) emuCamIcons(&camSave);   /* 카메라 벗어나기: 게임 카메라 = 카메라 모양 아이콘 · 카메라 키프레임 길 */
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
+    if (gfx_oje()) fogCover3();
     cgApply(&CGR[1]);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
@@ -172,7 +173,7 @@ static void gamePaint(void) {
         }
         drawO(dl.v2[i], vx, vy, vw, vh, 0);
     }
-    vlineDraw2(); ptcDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
+    vlineDraw2(); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
     cgApply(&CGR[0]);   /* dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */

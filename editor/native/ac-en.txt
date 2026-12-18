@@ -51,6 +51,9 @@ jawbreaker	runId	func	() → string	runId()	id of the current run (run call name
 jawbreaker	runState	func	(string.id) → int	runState("$0")	state of a run: 0 running · 1 frozen · 2 ended ("id.object" = that object's run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
 jawbreaker	share	func	(any.bytes) → data	share($0)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
+jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · transmit — value = variable or expression · no type means string · other files · C · Python · JS receive it with isTmed · TmCn (latest per id)
+jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	receive: 1 if something unread came
+jawbreaker	TmCn	func	(string.id, any.type) → that type	TmCn("$0", string)	receive: the latest value (marks it read · error if it came as another type · no type means string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · current year (like 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · current month (1 – 12)
@@ -219,6 +222,12 @@ DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer 
 DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · colour grading · darker edges (strength · start)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · colour grading · turn all grading off
 DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · burst of particles (sparks · dust) — gravity · count · force · colour
+DisPlayer	setFog	func	([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · point fog (spot · direction · spread · colour · size · density · interval · life)
+DisPlayer	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	DisPlayer · fog blob picture
+DisPlayer	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	DisPlayer · fog rise (+ rises · − sinks)
+DisPlayer	setFogWind	func	([float.posX, float.posY])	setFogWind([$0]);	DisPlayer · wind pushing all fog
+DisPlayer	offFog	func	(string.id)	offFog("$0");	DisPlayer · stop puffing fog
+DisPlayer	clearFog	func	()	clearFog();	DisPlayer · remove all fog
 DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · fullscreen on · off (windowed mode can run slightly below high refresh rates)
 DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · font of text objects (.ttf · a Magellan file name works too)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in this project
@@ -310,6 +319,12 @@ obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector ·
 obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · colour grading · darker edges (strength · start)
 obJector	resetColor	func	()	resetColor();$0	obJector · colour grading · turn all grading off
 obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · burst of particles (sparks · dust) — gravity · count · force · colour
+obJector	setFog	func	([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · point fog (spot · direction · spread · colour · size · density · interval · life)
+obJector	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	obJector · fog blob picture
+obJector	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	obJector · fog rise (+ rises · − sinks)
+obJector	setFogWind	func	([float.posX, float.posY, float.posZ])	setFogWind([$0]);	obJector · wind pushing all fog
+obJector	offFog	func	(string.id)	offFog("$0");	obJector · stop puffing fog
+obJector	clearFog	func	()	clearFog();	obJector · remove all fog
 obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · fullscreen on · off (same as dis.setFullscreen)
 obJector	setFont	func	(string.path)	setFont("$0");	obJector · font of text objects (.ttf · a Magellan file name works too)
 obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this project
@@ -339,6 +354,7 @@ obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, colo
 obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · a polygon object from 3 or 4 corners (leave out the 4th for 3)
 obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · opacity — 0 invisible · 255 opaque
 obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · disable — not drawn · doesn't move (children too)
+obJector	setStream	func	(string.id, bit.on)	setStream("$0", 1);	obJector · sleep when far (not drawn · not moved)
 obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · enable again
 obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
 obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
@@ -439,6 +455,7 @@ jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.heig
 jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · ball body
 jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · trigger (no collision)
 jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · static body shaped like the model (hull · mesh)
+jook	setFloat	func	(string.id, float.ratio)	setFloat("$0", 0.5);	jook · floats on seas · lakes (weight ratio to water)
 jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · trigger shaped like the model (hull · mesh)
 jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · velocity
 jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x velocity
@@ -629,6 +646,8 @@ Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, fl
 Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · noise-hill terrain (cells · seed · roughness 0 – 1)
 Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · flat terrain (cells)
 Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · terrain limit (vertices per side 17 – 4097 · default 1025)
+Terra	setWorld	builtin	(string.id, [float.x0, float.z0], float.tileSize, float.height, string.file, float.radius)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · tile world (files · loads only within radius)
+Terra	setWorldNoise	builtin	(string.id, float.tileSize, float.height, int.seed, float.roughness, float.radius)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · noise world (endless · seed)
 Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · layer borders per cell (square tiles · default 0)
 Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · raise inside the radius (negative = lower)
 Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · flatten toward world height y
@@ -644,6 +663,8 @@ Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0
 Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · slope there (degrees)
 Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · scatter plants (built-in pine · oak · bush · rock · model id · file)
 Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · user image for far mipmap levels (setPMM)
+Terra	setPoliage	builtin	(string.id, string.model, [float.minScale, float.maxScale], int.collider, float.maxSlope)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · foliage kind (model · scale · collider · max slope)
+Terra	setPoliagePoint	builtin	([float.posX, float.posZ], float.average, float.radius, string.id)	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · plant foliage around a point (average count · radius)
 Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · planting rule (height · slope · scale) → replants
 Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · collider of planted items (0 none · 1 simplified · 2 lightly simplified · 3 realistic · 4 hyper-realistic)
 Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · plant one more there
@@ -651,6 +672,17 @@ Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	
 Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · clearing (no trees · grass)
 Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · sun (angle · radius · strength · image)
 Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · moon (angle · radius · strength · image)
+Terra	setCloud	builtin	(string.texture, float.height, any.direction, float.speed)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · clouds (image · height · direction · speed)
+Terra	setTerrainWater	builtin	(float.buoyancy, float.drag)	setTerrainWater(1, 0.6);	Terra · terrain water (buoyancy · drag 0 – 1)
+Terra	setSea	builtin	(string.id, float.level, color.color, float.clarity)	setSea("$0", 0, "#2a6a80", 12);	Terra · large water · sea
+Terra	setLake	builtin	(string.id, [float.posX, float.posZ], float.level, color.color, float.clarity)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · large water · lake (low terrain only)
+Terra	setLakeLevel	builtin	(string.id, float.level)	setLakeLevel("$0", 0);	Terra · large water · change lake surface height
+Terra	refillLake	builtin	(string.id)	refillLake("$0");	Terra · large water · refill the lake
+Terra	setLakeAuto	builtin	(bit.on)	setLakeAuto(true);	Terra · large water · refill lakes when the terrain changes
+Terra	setWave	builtin	(string.id, float.height, float.direction, float.speed, float.roughness)	setWave("$0", 1, 0, 6, 0.5);	Terra · waves (height · direction · speed · roughness)
+Terra	waveAt	builtin	(string.id, [float.posX, float.posZ])	waveAt("$0", [0, 0])	Terra · water surface height at a point
+Terra	setSplash	builtin	(bit.on)	setSplash($0);	Terra · sea · lake splashes
+Terra	AutoMipMap	builtin	(bit.on)	AutoMipMap($0);	Terra · automatic water mipmap (far waves fade)
 Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
 Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · grass wind (direction · strength 0 – 1)

@@ -18,6 +18,7 @@
 //                                    不碰撞的判定盒 — 其他物體重疊時 obj.id.IsTrigged = 1 · obj.id.TriggedId = 其 id
 //                                    · hold false = 僅重疊時為 1 · true = 直到 obj.id.IsTrigged = 0; 為止保持 1
 //   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 與 3D 模型形狀完全相同的不動物體 — "hull" = 凸包 (快)
+//   jook.setFloat("id", 0.5);     浮在海 · 湖上 · 相對水的重量比 (0.5 = 半沉 · 超過 1 下沉 · 0 = 關) · 隨波傾斜 · 水使其減速
 //                                    · "mesh" = 三角形原樣 (凹處 · 洞穴 · 橋下也可 · 較慢) · 移動或旋轉模型時跟隨
 //   jook.setPolyTrigger("id", "hull" | "mesh", hold);
 //                                    相同形狀的判定物體 — 不碰撞, 只設 obj.id.IsTrigged · TriggedId (與 setTrigger 相同)

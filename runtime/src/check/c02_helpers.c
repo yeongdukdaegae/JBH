@@ -85,6 +85,15 @@ static void promoteF(Node *e) {
     if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
     else if (e->k == N_UN && e->op == '-') { e->ty = TY_FLOAT; promoteF(e->a); }
 }
+static int fit(Node *e, int t, int to);
+static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
+    if (!a || a->k != N_STR || !a->tyLit) E(a, "%s 의 마지막 값은 형식입니다 (int · float · bit · string · matrix[행, 열] · list · compound)", who);
+    a->tyOk = 1; const char *s = a->str;
+    if (!strcmp(s, "int")) return TY_INT; if (!strcmp(s, "float") || !strcmp(s, "double")) return TY_FLOAT; if (!strcmp(s, "bit")) return TY_BIT;
+    if (!strcmp(s, "string")) return TY_STRING; if (!strcmp(s, "list")) return TY_LIST; if (!strcmp(s, "compound")) return TY_COMPOUND;
+    if (!strncmp(s, "matrix[", 7) && sscanf(s + 7, "%d, %d", &d[0], &d[1]) == 2) return TY_MATRIX;
+    E(a, "%s 로 보낼 수 있는 형식은 int · float · bit · string · matrix[행, 열] · list · compound 입니다 (받은 형식: %s)", who, s); return 0;
+}
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
     if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
@@ -230,9 +239,10 @@ static const Spec OPX_SPOT = {"setLight",5,{M13,F_,C_,A_,F_}};
 static const Spec OPX_SPARK8 = {"setSpark",8,{M13,A_,F_,C_,F_,F_,I_,I_}};   /* 방향 있는 불꽃: [x, y, z], [dx, dy, dz] 또는 "모델 id", 원뿔 각, 색, … (빛과 같음) */
 static const Spec TRA_SKY[4] = {{"setSun",3,{F_,F_,F_}},{"setSun",0,{0}},{"setMoon",3,{F_,F_,F_}},{"setMoon",0,{0}}};   /* 해 · 달: 그림 없이 3개 · 비우면 없앰 */
 static const Spec TRA_SET5 = {"setTerrain",5,{M13,M13,S_,S_,F_}};   /* 칸 크기 = 그림 픽셀 하나가 덮는 세계 단위 */
-static const Spec TRA_FUNCS[] = {{"setSun",4,{F_,F_,F_,S_}},{"setMoon",4,{F_,F_,F_,S_}},{"setTerrainLimit",1,{I_}},{"setSquareMode",1,{B_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
+static const Spec TRA_CLOUD0 = {"setCloud",0,{0}};   /* 비우면 없앰 */
+static const Spec TRA_FUNCS[] = {{"setSea",4,{S_,F_,C_,F_}},{"setLake",5,{S_,M12,F_,C_,F_}},{"setWave",5,{S_,F_,A_,F_,F_}},{"setSplash",1,{B_}},{"AutoMipMap",1,{B_}},{"setLakeAuto",1,{B_}},{"refillLake",1,{S_}},{"setLakeLevel",2,{S_,F_}},{"setTerrainWater",2,{F_,F_}},{"setCloud",4,{S_,F_,A_,F_}},{"setWorld",6,{S_,M12,F_,F_,S_,F_}},{"setWorldNoise",6,{S_,F_,F_,I_,F_,F_}},{"setSun",4,{F_,F_,F_,S_}},{"setMoon",4,{F_,F_,F_,S_}},{"setTerrainLimit",1,{I_}},{"setSquareMode",1,{B_}},{"setTerrain",4,{M13,M13,S_,S_}},{"setTerrainNoise",6,{M13,M13,S_,M12,I_,F_}},{"setTerrainFlat",4,{M13,M13,S_,M12}},
     {"raise",4,{S_,M12,F_,F_}},{"flatten",4,{S_,M12,F_,F_}},{"smooth",4,{S_,M12,F_,F_}},{"setHeight",3,{S_,M12,F_}},
-    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setCliffTexture",3,{S_,S_,F_}},{"setPoliageMipmap",3,{S_,I_,S_}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
+    {"addLayer",4,{S_,I_,S_,F_}},{"setLayerRule",4,{S_,I_,M12,M12}},{"setCliffTexture",3,{S_,S_,F_}},{"setPoliageMipmap",3,{S_,I_,S_}},{"setPoliage",5,{S_,S_,M12,I_,F_}},{"setPoliagePoint",4,{M12,F_,F_,S_}},{"setSplatMap",2,{S_,S_}},{"paint",5,{S_,I_,M12,F_,F_}},{"setTerrainColor",2,{S_,C_}},
     {"addScatter",5,{S_,S_,S_,I_,I_}},{"setScatterRule",5,{S_,S_,M12,M12,M12}},{"setScatterCollider",3,{S_,S_,I_}},{"plant",3,{S_,S_,M12}},{"clearScatter",2,{S_,S_}},
     {"addGrass",5,{S_,I_,S_,F_,M12}},{"setGrassWind",3,{S_,M12,F_}},{"setGrassRange",2,{S_,F_}},{"clearArea",3,{S_,M12,F_}},{"polyBrush",6,{S_,S_,S_,M12,F_,S_}},{"addCave",3,{S_,S_,F_}},{"caveTunnel",4,{S_,CP,F_,F_}},{"caveRoom",4,{S_,M13,M13,F_}},{"caveSystem",6,{S_,M13,M13,I_,M12,M12}},{"addRockCave",4,{S_,M13,M13,F_}},{"caveSpikes",4,{S_,I_,I_,M12}},{"saveCave",4,{S_,S_,M13,M13}},{"dropCave",3,{S_,M13,M13}},{"cavePiece",5,{S_,S_,M13,M13,F_}},{"caveCarve",4,{S_,S_,S_,F_}},{"setCaveTexture",4,{S_,S_,S_,F_}},{"loadCave",2,{S_,S_}},{"setGrassColor",3,{S_,I_,C_}},{"setGrassHeight",3,{S_,I_,M12}},{"tintGrass",5,{S_,M12,F_,C_,F_}},{"scaleGrass",4,{S_,M12,F_,F_}},{NULL}};   /* Terra (3D 만) */
 static const Spec FLW_FUNCS[] = {{"setLiquid",4,{M13,M13,S_,C_}},{"pour",4,{S_,M13,M13,F_}},{"stopPour",1,{S_}},{"setFluidMate",3,{S_,F_,F_}},{"setSpacing",1,{F_}},{"setMode",2,{S_,S_}},{"setAutoSimplify",1,{F_}},{"setClarity",2,{S_,F_}},{NULL}};   /* Fluwery (3D 만) */

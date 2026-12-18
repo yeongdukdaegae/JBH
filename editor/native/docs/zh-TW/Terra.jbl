@@ -9,6 +9,10 @@
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [格x, 格z], 種子, 粗糙度);   柏林雜訊山丘 (格 1 ~ 上限 − 1 · 粗糙度 0 ~ 1 · 相同種子 = 相同地形)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [格x, 格z]);      平地 (高度 0 = 盒底) — 用下面的筆刷挖和堆
 //   tra.setTerrainLimit(n);                  每邊頂點 (= 高度圖像素) 數上限 (17 ~ 4097 · 預設 1025 · 對之後建立的地形生效 · 越大越佔記憶體和繪製)
+//   tra.setWorld("id", [x0, z0], 瓦片大小, 高度, "terrain/w_{x}_{z}.png", 半徑);   大世界 — 每格一張高度圖 ({x} {z} = 格編號 · [x0, z0] = 格 0,0 的角) · 只載入相機半徑內的瓦片，遠了就卸載 · 沒有檔案的格用雜訊 (同時使用 setWorldNoise 時) 或平地
+//   tra.setWorldNoise("id", 瓦片大小, 高度, 種子, 粗糙度, 半徑);   無盡雜訊世界 (相同種子 = 相同地形 · 粗糙度 0 ~ 1) · 與 setWorld 同 id 時填補沒有檔案的格
+//     · 給世界 id 的 addLayer · setLayerRule · addGrass · addScatter · 筆刷 (raise · paint · clearArea …) 套用到所有瓦片 (之後載入的也是) · 瓦片 id = "id_格x_格z"
+//     · tra.heightAt / slopeAt / scatterCount 直接用世界 id (已載入瓦片 → 雜訊) · 為避免遠處抖動，繪製原點自動跟隨相機 (無命令 · 程式座標不變)
 //   tra.setSquareMode(bit);                圖層紋理邊界按格子劃分 (1 = 每格取佔比最大的一個圖層 · 不混合的方形磁磚 · 0 = 平滑混合 (預設) · 所有地形 · 簡寫 setSqM)
 //
 // ── 用程式碼雕刻 ([x, z] = 世界座標 · 中心最強, 向半徑平滑減弱) ──
@@ -35,6 +39,8 @@
 //                                    · 種下的東西不單獨建面物件 (id_1 …) — 面顏色 · 紋理在同一種類內共用 (節省記憶體 · 要單獨上色請用 oje.setModel 另建的模型)
 //   tra.setPoliageMipmap("種類", 級別, "圖片");   (0.10.2 · 簡寫 setPMM) 散布種類的紋理遠到 mipmap 級別 (1 = 長寬 1/2 · 2 = 1/4 …) 以上時改用該圖片繪製 — 遠處的圖片樹也適用 · 也可用專案圖片路徑代替種類 · 使用同一紋理的其他種類也會一起改變
 //                                    · 自製模型 (模型檔 · 範本模型) 散布後也像內建樹一樣：遠處用圖片樹 (impostor) · 級別切換時混合 · GPU 批次繪製 (JDH_NOSCATLOD=1 = 關閉)
+//   tra.setPoliage("id", "模型", [最小, 最大縮放], 碰撞體, 最大坡度);   (簡寫 setP)   植物種類 (與地形無關) — 模型同 addScatter (內建 "pine" · "oak" … · 3D 模型 id · 模型檔案) · 碰撞體 0 ~ 4 (同 setScatterCollider) · 比最大坡度 (度) 陡的地方不種
+//   tra.setPoliagePoint([x, z], 平均數量, 半徑, "id");   (簡寫 setPP)   在該點周圍 (半徑內) 種植物 — 平均數量取絕對值 (整數部分 + 以餘數為機率再多一棵) · 種在覆蓋該處的地形上 (每個地形的散布種類 "id" · scatterCount · clearScatter 照常) · 不重疊 · 跳過空地 · 洞口
 //   tra.setScatterRule("id", "種類", [y0, y1], [坡度0, 坡度1], [倍率0, 倍率1]);
 //                                    只在該世界高度 · 坡度 (度) 內種植, 大小在倍率之間選取 → 立即重新種植 (預設 = 所有高度 · 坡度 0 ~ 35 · 倍率 0.8 ~ 1.2)
 //   tra.setScatterCollider("id", "種類", 類型);   0 無 · 1 簡化 (一個盒子 · 預設) · 2 輕度簡化 (依高度的多個盒子)
@@ -45,6 +51,19 @@
 //   tra.setSun(60, 2, 1, "");     太陽 — 角度 (0 = 東方地平線 · 90 = 最高 · 180 = 西方 · 180 ~ 360 = 地平線以下 = 夜晚) · 圓盤半徑 (0 ~ 45 度) · 光強 (0 ~ 10) · 圖片 (可省略)
 //                                天空顏色 · 日落時的紅色地平線 · 光線方向 · 亮度 · 霧色隨角度變化 · tra.setSun(); = 去掉太陽
 //   tra.setMoon(250, 1.5, 0.3, "");   月亮 — 與太陽相同的值 · 夜晚來自月亮的弱光 + 星星 · tra.setMoon(); = 去掉月亮
+//   tra.setCloud("terra/cloud.png", 260, 30, 12);   雲層 — 圖片 · 高度 (y) · 飄動方向 (角度 · 0 = +x · 90 = +z · 或 [x, z]) · 速度 (單位/秒) · 一張圖 = 相機上方高度的 3 倍
+//                                從下方看到的天空雲 · 越靠近地平線越淡 · 有太陽 · 月亮時隨白天 · 晚霞 · 夜晚變化 · 內建圖片 "terra/cloud.png" · tra.setCloud(); 或圖片 "" = 去掉雲
+//   tra.setTerrainWater(1, 0.6);     地形水 — fl.setMode "visual" 液體 (湖 · 海) 對 jook 物體施加的力 · 浮力比例 · 阻力比例 (0 ~ 1 · 預設 0 0 = 無力)
+//   tra.setSea("sea", 0, "#2a6a80", 12);     大片水 — 無邊的海 (id · 水面高度 · 顏色 · 清澈度 m (0 = 不透明)) · 跟隨相機的網格 · 岸邊泡沫 · 水下霧
+//   tra.setLake("lake", [x, z], 高度, "#2a6a80", 12);     湖 — 只填滿該點下方地形中低於水面的部分 (到相連處為止)
+//   tra.setLakeLevel("lake", 高度);   改變湖面高度並重新填充 (升高 = 更廣 · 降低 = 縮小)
+//   tra.refillLake("lake");   依目前地形重新填充湖 · tra.setLakeAuto(bit);   地形改變時自動重新填充湖 (預設開啟 · 最多每 0.1 秒一次)
+//     · 湖中心地面高於水面時湖水清空並在日誌中提示 · Fluwery 液體進入海 · 湖水面以下會混入大水中消失 (快時濺起水花)
+//   tra.setWave("sea", 1.2, 30, 6, 0.6);     波浪 · 波高 m (0 ~ 100) · 方向 (角度或 [x, z]) · 波速 m/s (0 ~ 200 · 越快波長越長) · 粗糙度 (0 ~ 1)
+//   tra.waveAt("sea", [x, z])     該點的水面高度 (float · 含波浪)
+//   tra.setSplash(1);     海 · 湖的水花 (物體落入時的水花 · 快速經過時的尾跡 · 預設開)
+//   tra.AutoMipMap(1);   (簡寫 AutoMM)     水的自動 mipmap (近處波浪細緻 · 遠處在畫面上過細的短波先消失 · 預設開 · 0 = 所有波浪到處都有)
+//                                浮力 1 = 按浸沒體積 (輕的物體浮起) · 阻力 1 = 黏稠 (木箱緩慢下沉) · 只有這兩項, 沒有波浪 · 濺水 · 對所有 visual 液體生效
 //   tra.clearArea("id", [x, z], 半徑);     空地 — 刪除其中散布的東西 (所有種類) 並去掉草 (邊緣平滑) · 之後用 addScatter · setScatterRule 重新種植也保持空著 (plant 照樣種) · 用於房屋 · 道路 · 院子
 //
 // ── 用物體塑形 (0.10.1) ──
@@ -67,6 +86,7 @@
 //   樹: bark (樹皮) · birchbark (白樺樹皮) · leaves (葉簇 · 透明) · birchleaves · needles (針葉)
 //   草: blade (草葉簇 · 透明)
 //   建築: logs (4 根橫原木) · planks (直木板) · shingles (木瓦屋頂 · 苔蘚) · stone (毛石 + 灰漿) — 一張 ≈ 1.4 單位 · 紋理不重複, 所以把面分成格子貼 (先用 mag.importFile("terra/logs.png") save as ("terra/logs.png"); 命名, 再 mag.setObjTexture("id_k", …) · 範例 cabin)
+//   天空: cloud (雲 · 透明 · tra.setCloud)
 //   例: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 草 (0.10.1) ──
@@ -87,7 +107,7 @@
 //   tra.scatterCount("id", "種類")   (int) 種植數量
 //
 // ── 碰撞 · 繪製 ──
-//   · jook 的盒子 · 球 (setBox · setBall) 會站在地形上並滾動 (地形是不動的物體) · 與 wakppuBall · Fluwery · SteamFunk 不碰撞
+//   · jook 的盒子 · 球 (setBox · setBall) 會站在地形上並滾動 (地形是不動的物體) · wakppuBall (軟體粒子) · Fluwery (粒子液體) 也會停在地形上 · SteamFunk 的煙不進入地面以下的格子
 //   · 每個 32 格的區塊遠處變粗 (LOD) · 接縫用裙邊遮住 · 圖層依區塊預先混合成一張紋理繪製 (越近越清晰)
 //   · 預設繪製 (軟體) 先畫地形, 完全被山丘擋住的模型不繪製 · 使用 glm.setGL() 時用深度緩衝
 //   · 螢幕外 · 小於 1 像素的模型不繪製 · 遠處的樹 · 岩石自動變為簡單形狀 · 陡坡使用三方向投影的紋理 (不拉伸)

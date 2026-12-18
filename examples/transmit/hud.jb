@@ -1,0 +1,15 @@
+// 점수판: "score" 가 오면 글자를 바꿈
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+run {
+    dis.setText([-280, 160], "점수 0", "hud", 20, 0, "#ffffff");
+    loop {
+        if (jaw.isTmed("score")) {
+            var int call s = jaw.TmCn("score", int);
+            dis.setText([-280, 160], "점수 " + s, "hud", 20, 0, "#ffffff");
+            print("점수 " + s);
+        }
+        jaw.wait(50);
+    }
+}
