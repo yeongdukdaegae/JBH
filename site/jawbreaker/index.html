@@ -98,6 +98,33 @@ section.block{padding:80px 0;border-bottom:1px solid var(--line)}
 .end h2{font-size:clamp(28px,3.6vw,40px);letter-spacing:-.03em;margin:0 0 10px;color:var(--strong)}
 .end p{color:var(--dim);margin:0 0 24px}
 
+/* 릴리스 목록 */
+#releases{padding:72px 0 88px;border-top:1px solid var(--line)}
+.rels{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.rel{display:grid;grid-template-columns:200px 1fr;gap:20px;padding:18px 20px;border-top:1px solid var(--line);background:var(--bg)}
+.rel:first-child{border-top:0;background:var(--panel)}
+.rel[hidden]{display:none}
+.ver{display:flex;flex-direction:column;gap:4px}
+.ver b{font:700 17px var(--mono);color:var(--strong);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ver .tag{font:700 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:var(--jaw);color:#fff}
+.ver .tag.lite{background:var(--chip,#2a2b30);color:var(--dim);border:1px solid var(--line)}
+.ver small{font:12.5px var(--mono);color:var(--dim)}
+.ver a{font-size:13px;color:var(--dim)}
+.oss{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.og h4{margin:0 0 6px;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--dim);font-weight:600}
+.og h4 svg{width:15px;height:15px}
+.og div{display:flex;flex-wrap:wrap;gap:6px}
+.og a{font:12.5px var(--mono);text-decoration:none;padding:5px 9px;border-radius:8px;border:1px solid var(--line);color:var(--text);background:var(--bg);white-space:nowrap}
+.og a:hover{border-color:var(--jaw);color:var(--strong)}
+.rel:first-child .og a.main{background:var(--strong);color:var(--bg);border-color:var(--strong)}
+.og[data-os=win],.og[data-os=web]{grid-column:1}.og[data-os=mac]{grid-column:2}.og[data-os=linux]{grid-column:3}   /* 없는 운영체제는 빈 칸 */
+.og.none{color:var(--dim);font-size:13px;opacity:.6}
+.more-rel{display:flex;justify-content:center;margin-top:18px;gap:16px;font-size:14px}
+.more-rel button{all:unset;cursor:pointer;font-weight:600;padding:9px 16px;border-radius:10px;border:1px solid var(--line);color:var(--strong)}
+.more-rel button:hover{border-color:var(--dim)}
+.more-rel a{color:var(--dim);align-self:center}
+.rel-msg{padding:24px;text-align:center;color:var(--dim)}
+@media (max-width:760px){.rel{grid-template-columns:1fr;gap:12px}.oss{grid-template-columns:1fr}.oss .og{grid-column:auto}}
 footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px}
 footer .in{max-width:1200px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{color:var(--dim)}
@@ -135,7 +162,7 @@ footer a{color:var(--dim)}
     <h1>Hard on the outside.<br>Sweet all the way through.</h1>
     <p class="lede">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
     <div class="ctas">
-      <a class="btn primary" href="../">Download</a>
+      <a class="btn primary" href="#releases">Download</a>
       <a class="btn" href="#taste">Inspect the Code</a>
     </div>
   </div>
@@ -259,9 +286,26 @@ run{
     <h2>Ready for a bite?</h2>
     <p>JawBreaker is free and open source under the Apache License 2.0.</p>
     <div class="ctas">
-      <a class="btn primary" href="../">Download JawBreaker Dev.</a>
+      <a class="btn primary" href="#releases">Download JawBreaker Dev.</a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
     </div>
+  </div>
+</section>
+
+<!-- 릴리스 목록 — 열 때 GitHub 에서 받아 옴 (판마다 실제로 있는 파일만 · 운영체제별) -->
+<section id="releases">
+  <div class="wrap">
+    <div class="head">
+      <span class="k">Releases</span>
+      <h2>Every batch, fresh out of the oven.</h2>
+      <p>Pick a version and your platform. The newest is at the top.</p>
+    </div>
+    <div class="rels" id="rels"><div class="rel-msg">Loading releases…</div></div>
+    <div class="more-rel">
+      <button type="button" id="moreRel" hidden>Show older releases</button>
+      <a href="https://github.com/yeongdukdaegae/JBH/releases">All releases on GitHub ↗</a>
+    </div>
+    <noscript><p class="rel-msg">See all releases on <a href="https://github.com/yeongdukdaegae/JBH/releases">GitHub</a>.</p></noscript>
   </div>
 </section>
 
@@ -291,6 +335,59 @@ run{
     else out += esc(m[5]);
   }
   el.innerHTML = out;
+})();
+
+/* 릴리스 목록 */
+(() => {
+  const SHOW = 6;   // 처음에 보이는 판 수
+  const IC = {
+    win:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>',
+    mac:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.8 1.3 10.3.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.2zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>',
+    linux:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2.3 0-3.6 1.9-3.6 4.4 0 1.3.2 2.2-.6 3.5-.9 1.4-2.7 3.6-2.7 6.3 0 .6.1 1.2.3 1.7-.8.3-1.9.6-1.9 1.4 0 1 1.7 1.1 3.3 1.7 1.2.5 2.1 1 3 1 .9 0 1.4-.6 1.9-.6h1.6c.5 0 1 .6 1.9.6.9 0 1.8-.5 3-1 1.6-.6 3.3-.7 3.3-1.7 0-.8-1.1-1.1-1.9-1.4.2-.5.3-1.1.3-1.7 0-2.7-1.8-4.9-2.7-6.3-.8-1.3-.6-2.2-.6-3.5C15.6 3.9 14.3 2 12 2z"/></svg>',
+    web:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>'
+  };
+  /* 파일 이름 → [운영체제, 표시, 맨 앞 여부] (build.yml · tools/linux · tools/mac · lite.yml 의 릴리스 파일) */
+  const KIND = [
+    [/^JDH-Setup-.*\.exe$/,       'win',   '.exe', 1],
+    [/^JDH-mac\.dmg$/,            'mac',   '.dmg', 1],
+    [/^JDH-mac\.tar\.gz$/,       'mac',   '.tar.gz'],
+    [/_amd64\.deb$/,              'linux', '.deb x64', 1],
+    [/_arm64\.deb$/,              'linux', '.deb arm64'],
+    [/^JDH-linux-x64\.tar\.gz$/, 'linux', '.tar.gz x64'],
+    [/^JDH-linux-arm64\.tar\.gz$/,'linux','.tar.gz arm64'],
+    [/^JawBreaker-Lite-.*\.html$/,'web',   '.html', 1]
+  ];
+  const OS = [['win','Windows'],['mac','macOS'],['linux','Linux'],['web','Browser']];
+  const box = document.getElementById('rels'), more = document.getElementById('moreRel');
+  const date = d => new Date(d).toLocaleDateString('en', {year:'numeric', month:'short', day:'numeric'});
+
+  function row(r, i, latest){
+    const lite = r.tag_name.startsWith('lite-');
+    const files = {};
+    for (const [re, os, label, main] of KIND){   // KIND 순서대로 (주 파일이 맨 앞)
+      const a = r.assets.find(x => re.test(x.name));
+      if (a) (files[os] ||= []).push(`<a ${main ? 'class="main"' : ''} href="${a.browser_download_url}">${label}</a>`);
+    }
+    const groups = OS.filter(([k]) => files[k]).map(([k, n]) => `<div class="og" data-os="${k}"><h4>${IC[k]}${n}</h4><div>${files[k].join('')}</div></div>`).join('');
+    const name = lite ? 'Lite ' + r.tag_name.slice(6) : r.tag_name;
+    return `<div class="rel"${i >= SHOW ? ' hidden' : ''}>
+      <div class="ver"><b>${name}${r.tag_name === latest ? '<span class="tag">Latest</span>' : ''}${lite ? '<span class="tag lite">Browser</span>' : ''}</b>
+        <small>${date(r.published_at)}</small><a href="${r.html_url}">Release notes ↗</a></div>
+      <div class="oss">${groups || '<div class="og none">No downloads in this release</div>'}</div></div>`;
+  }
+
+  Promise.all([
+    fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=100').then(r => r.ok ? r.json() : Promise.reject(r.status)),
+    fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases/latest').then(r => r.ok ? r.json() : null).catch(() => null)
+  ]).then(([list, latest]) => {
+    list = list.filter(r => !r.draft && !r.prerelease);
+    if (!list.length) throw 0;
+    box.innerHTML = list.map((r, i) => row(r, i, latest && latest.tag_name)).join('');
+    if (list.length > SHOW){ more.hidden = false; more.textContent = `Show ${list.length - SHOW} older releases`; }
+  }).catch(() => {
+    box.innerHTML = '<div class="rel-msg">Couldn\'t load the release list right now. <a href="https://github.com/yeongdukdaegae/JBH/releases">See all releases on GitHub ↗</a></div>';
+  });
+  more.addEventListener('click', () => { box.querySelectorAll('.rel[hidden]').forEach(e => e.hidden = false); more.hidden = true; });
 })();
 </script>
 </body>
