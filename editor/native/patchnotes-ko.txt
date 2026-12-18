@@ -1,20 +1,19 @@
 0.10.3
 추가
-- 전송: jaw.transmittToOther("id", 값, 형식) · 받기 jaw.isTmed("id") (bit) · jaw.TmCn("id", 형식) — 값에 변수 · 식 · 형식은 int · float · bit · string · list · compound · matrix[r, c] · C · 파이썬 · JS 도 JawHelper 의 transmittToOther · isTransmitted · transmittType · transmittContent 로 같은 우편함 · JawHelper 오류는 파이썬 · JS 에서 예외로 잡힘
-- 오픈월드: tra.setWorld("id", [x0, z0], 타일 크기, 높이, "terrain/w_{x}_{z}.png", 반경) · tra.setWorldNoise("id", 타일 크기, 높이, 씨앗, 거칠기, 반경) — 카메라 둘레 타일만 불러오고 멀어지면 내림 (파일 없는 칸은 잡음 지형) · 월드 id 에 준 겹 · 풀 · 흩뿌리기 · 붓은 모든 타일에 적용 · heightAt 등에 월드 id 그대로
+- 오픈월드: tra.setWorld("id", [x0, z0], 타일 크기, 높이, "terrain/w_{x}_{z}.png", 반경) · tra.setWorldNoise("id", 타일 크기, 높이, 씨앗, 거칠기, 반경) — 카메라 둘레 타일만 불러오고 멀어지면 내림 (파일 없는 칸은 잡음 지형) · 월드 id 에 준 겹 · 풀 · 흩뿌리기 · 붓은 모든 타일에 적용
 - oje.setStream("id", bit) — 월드 반경 밖에서는 그리기 · 물리를 멈춤 (값은 그대로 읽힘)
-- 원점 이동 (명령 없음): 카메라가 수 km 밖으로 가도 화면이 떨리지 않음 (그리기 기준만 따라감 · 코드 좌표는 그대로)
-- tra.setCloud("그림", 높이, 방향, 빠르기) — 하늘 구름층 (방향 = 각도 또는 [x, z] · 해 · 달을 따라 낮 · 노을 · 밤) · 내장 그림 "terra/cloud.png"
-- tra.setTerrainWater(부력, 끌림) — 지형 물 (visual 액체) 에 부력 · 감속만 줌 (0 ~ 1 · 기본 0 = 힘 없음)
-- 큰 물: tra.setSea("id", 높이, 색, 맑기) 끝없는 바다 · tra.setLake("id", [x, z], 높이, 색, 맑기) 지형 낮은 곳만 채우는 호수 · tra.setWave("id", 파고, 방향, 빠르기, 거칠기) · tra.waveAt("id", [x, z]) · 물가 거품 · 물속 안개
-- jook.setFloat("id", 무게 비) — 바다 · 호수에 뜸 (물결 따라 기울고 물이 늦춤) · tra.setSplash(bit) 물보라 · 물살 (기본 켬)
-- tra.AutoMipMap(bit) — 물 밉맵 자동: 가까운 물결은 자세히 · 먼 곳은 화면에서 너무 잘게 보이는 파부터 지워 줄무늬 없음 (기본 켬)
-- tra.setPoliage · setPoliagePoint — 식물 종류를 정하고 한 점 둘레에 평균 개수만큼 심음 (지형 상관없이 · 콜라이더 0 ~ 4 · 최대 경사)
-- 점 안개: oje · dis.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 간격 ms, 수명 ms, "안개 id") — 굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개 (바람 · 땅을 타고 흐름 · optix 빛 · 안개 속 화면 덮개) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
-- 호수: tra.setLakeLevel("id", 높이) · tra.refillLake("id") · tra.setLakeAuto(bit) — 지형이 바뀌면 호수를 저절로 다시 채움 (처음 켬)
+- 큰 물: tra.setSea("id", 높이, 색, 맑기) 끝없는 바다 · tra.setLake("id", [x, z], 높이, 색, 맑기) 지형 낮은 곳만 채우는 호수 · tra.setWave · tra.waveAt · 물가 거품 · 물속 안개 · tra.setLakeLevel · refillLake · setLakeAuto (지형이 바뀌면 다시 채움)
+- jook.setFloat("id", 무게 비) — 바다 · 호수에 뜸 · tra.setSplash(bit) 물보라 · tra.AutoMipMap(bit) 먼 물결의 줄무늬를 없앰
+- tra.setTerrainWater(부력, 끌림) — 지형 물 (visual 액체) 에 부력 · 감속 (0 ~ 1)
+- tra.setCloud("그림", 높이, 방향, 빠르기) — 하늘 구름층 (해 · 달 따라 낮 · 노을 · 밤 · 내장 "terra/cloud.png")
+- 식물: tra.setPoliage("id", "모델", [최소, 최대 크기], 콜라이더, 최대 경사) · tra.setPoliagePoint([x, z], 평균 개수, 반경, "id") — 한 점 둘레에 심기
+- 점 안개: oje · dis.setFog(위치 또는 "오브젝트 id", 방향, 퍼짐 각, "#색", 반지름, 진하기, 간격 ms, 수명 ms, "안개 id") — 연기 · 김 · 새벽 안개 (바람 · 땅을 타고 흐름 · optix 빛) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
+- 신호 전송: jaw.transmittToOther("id", 값, 형식) · jaw.isTmed("id") · jaw.TmCn("id", 형식) — C · 파이썬 · JS 도 JawHelper 로 같은 우편함
 개선
-- Fluwery 물이 바다 · 호수 수면 아래로 들어가면 큰 물에 섞여 사라짐 (빠르게 떨어지면 물보라)
-- wakppuBall 소프트바디 · Fluwery 입자 액체가 Terra 지형 위에 멈추고, SteamFunk 연기는 땅 아래로 들어가지 않음
+- 원점 이동 (명령 없음): 수 km 밖에서도 화면이 떨리지 않음 (코드 좌표는 그대로)
+- 무른 몸체와 지형 충돌: wakppuBall · Fluwery 는 Terra 땅 위에 멈추고 SteamFunk 연기는 땅을 뚫지 않음
+- Fluwery 물이 바다 · 호수에 들어가면 섞여 사라짐 (빠르게 떨어지면 물보라)
+- JawBreaker Dev. 메모리: 플러그인 없이 5.7 → 4.2 MB · 플러그인 모두 9.0 → 5.2 MB (큰 표를 처음 쓸 때 잡음) · Emulator 미리보기는 탭을 처음 열 때 찍음
 
 0.10.2
 추가
