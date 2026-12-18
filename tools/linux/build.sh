@@ -40,7 +40,7 @@ for A in $ARCHES; do
     { echo '/* 링크용 (이름만) */'; sed 's/.*/void &(void) {}/' src/linux/$f.syms; } > "$STUB/$f.c"
     $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,lib$n.so.6 -o "$STUB/lib$n.so.6" "$STUB/$f.c"; done
   $ZIG cc -target $ZT-linux-gnu.2.28 -O2 -s -w -Iruntime/vendor -I"$XINC" -o "$D/bin/jbdev" src/linux/jbdev.c "$STUB/libX11.so.6" "$STUB/libXext.so.6" -lm -ldl
-  mkdir -p "$D/share"; cp runtime/win/icon.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
+  mkdir -p "$D/share"; cp win/jdh.png "$D/share/jbdev.png"; cp tools/linux/jbdev.desktop "$D/share/jbdev.desktop"
   # 공식 플러그인 묶음 — Dev. 가 처음 열 때 ~/.config/jdh/plugins 에 풂 (git 은 켬)
   mkdir -p "$D/plugins/git"; $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O2 -s -w -Isdk -o "$D/plugins/git/git.so" sdk/plugins/git/git.c
   cp sdk/plugins/git/plugin.json "$D/plugins/git/"; cp -r sdk/plugins/git/lang "$D/plugins/git/"
@@ -69,8 +69,8 @@ for A in $ARCHES; do
     P=$ROOT/build/linux/$A/deb; rm -rf "${P:?}"; mkdir -p "$P/DEBIAN" "$P/opt" "$P/usr/bin"
     cp -r "$D" "$P/opt/jdh"; rm -f "$P/opt/jdh/install.sh" "$P/opt/jdh/uninstall.sh"
     ln -s /opt/jdh/bin/jdh "$P/usr/bin/jdh"; ln -s /opt/jdh/bin/jawbreaker "$P/usr/bin/jawbreaker"; ln -s /opt/jdh/bin/jbdev "$P/usr/bin/jbdev"
-    mkdir -p "$P/usr/share/applications" "$P/usr/share/icons/hicolor/192x192/apps"   # 바탕화면 메뉴 · 아이콘
-    sed -e 's|@BIN@|/opt/jdh/bin|' -e 's|@ICON@|jbdev|' tools/linux/jbdev.desktop > "$P/usr/share/applications/jbdev.desktop"; cp runtime/win/icon.png "$P/usr/share/icons/hicolor/192x192/apps/jbdev.png"
+    mkdir -p "$P/usr/share/applications" "$P/usr/share/icons/hicolor/256x256/apps"   # 바탕화면 메뉴 · 아이콘
+    sed -e 's|@BIN@|/opt/jdh/bin|' -e 's|@ICON@|jbdev|' tools/linux/jbdev.desktop > "$P/usr/share/applications/jbdev.desktop"; cp win/jdh.png "$P/usr/share/icons/hicolor/256x256/apps/jbdev.png"
     DV=$(echo "$VER" | sed 's/^\([0-9.]*\)\([a-z]\)$/\1+\2/')
     SZ=$(du -sk "$P/opt" | cut -f1)
     cat > "$P/DEBIAN/control" <<EOC
