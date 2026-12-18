@@ -190,7 +190,7 @@ FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox=
 def page(title, desc, up, active, kicker, h1, lede, side, body):
     """up = 사이트 뿌리까지 (../ · ../../) · active = manual | ai | ref"""
     d = up + 'docs/'
-    tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'index.html#reference', 'Library reference')]
+    tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'reference/', 'Library reference')]
     tabhtml = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if k == active else '', t) for k, h, t in tabs)
     return f'''<!DOCTYPE html>
 <html lang="en">
@@ -252,21 +252,86 @@ def toc_html(toc, extra=''):
     return '<div class="toc"><b>On this page</b>' + ''.join('<a href="#%s">%s</a>' % (a, t) for a, t in toc) + '</div>' + extra
 
 
-def reflist(up_to_docs):
-    return '<div class="reflist">' + ''.join('<a href="%sreference/%s.html"><code>%s</code></a>' % (up_to_docs, n, n) for n in libs()) + '</div>'
-
-
 # ---------- 설명서 · AI 가이드 ----------
 def build_md(name, out, active):
     meta, text = front(read(os.path.join(SRC, name)))
     body, toc = md(text)
-    body = body.replace('@@REFLIST@@', reflist(''))
     write(os.path.join(OUT, out), page(meta['title'] + ' · Snacks Found.', meta.get('lede', ''), '../', active,
                                        meta.get('kicker', ''), html.escape(meta['title']), inline(meta.get('lede', '')), toc_html(toc), body))
 
 
 # ---------- 라이브러리 레퍼런스 (.jbl → HTML) ----------
 SEC = re.compile(r'^──\s*(.*?)\s*─*$')
+
+
+# ---------- 레퍼런스 글 → 표 (명령 | 설명) ----------
+#   .jbl 한 줄 = "명령   설명" (두 칸 이상 띄움) · 설명 칸 아래로 들여 쓴 줄 · 「·」 로 시작하는 줄 = 앞 줄 설명에 이어짐
+#   설명이 거의 없는 덩어리 (예제 프로그램) 는 코드 칸 그대로
+VER_TAG = re.compile(r'\((\d+\.\d+\.\d+[a-z]?)\)')
+
+
+def desc_html(t):
+    """설명 글: 명령 이름 · 문자열 · 판 번호를 색칠 (설명 안의 [..] · 기호는 그대로)"""
+    out = []
+    for m in re.finditer(r'("(?:[^"\\]|\\.)*")|(\b[a-zA-Z_]\w*\.[a-zA-Z_]\w*(?:\([^()]*\))?)|(\(\d+\.\d+\.\d+[a-z]?\))|([^"]+?(?=["]|\b[a-zA-Z_]\w*\.[a-zA-Z_]|\(\d+\.\d+\.\d+|$))', t):
+        st, cmd, ver, plain = m.groups()
+        if st:
+            out.append('<span class="s">%s</span>' % html.escape(st))
+        elif cmd:
+            if re.match(r'^(e\.g|i\.e)\b', cmd) or re.match(r'^\w+\.(jb|jbl|jbx|jbs|png|json|ttf|ico|wav|mp3|obj|glb|gltf|exe|html|apk|c|py|js|txt|md)\b', cmd):
+                out.append(html.escape(cmd))
+            else:
+                out.append('<code class="cmd">%s</code>' % hl(cmd))
+        elif ver:
+            out.append('<span class="ver">%s</span>' % html.escape(ver[1:-1]))
+        elif plain:
+            out.append(html.escape(plain))
+    return ''.join(out)
+
+
+def looks_code(t):
+    t = t.strip()
+    if ' — ' in t or t.startswith(('e.g', '※', '(', '·')):
+        return False
+    return bool(re.search(r'[;{}]\s*$|^\w+\.\w+\(|^(Use|var|run|func|Lib|Type|if|loop)\b|\w\(.*\)', t))
+
+
+def ref_block(txt):
+    lines = txt.split('\n')
+    rows = []          # [code, [desc lines], desc_col] · code None = 한 줄 글
+    for ln in lines:
+        if not ln.strip():
+            continue
+        ind = len(ln) - len(ln.lstrip(' '))
+        body = ln.strip()
+        prev = rows[-1] if rows else None
+        cont = prev is not None and (body.startswith('·') or (prev[2] and ind >= prev[2] - 3) or (prev[0] is not None and ind > prev[3] + 1 and (not looks_code(body) or (not prev[1] and not re.match(r'^\w+\.\w+', body)))))
+        if cont:
+            prev[1].append(body)
+            continue
+        m = re.match(r'^(.*?\S)\s{2,}(\S.*)$', body)
+        if not (m and looks_code(m.group(1))):          # 한 칸만 띄운 설명: 「명령; 설명…」
+            m = re.match(r'^(.*?[;}])\s+([a-z(\u00b7][^;]*.*)$', body)
+            if m and (not looks_code(m.group(1)) or re.match(r'^[a-z]+\.[a-zA-Z]+\(', m.group(2))):
+                m = None
+        if m and looks_code(m.group(1)):
+            rows.append([m.group(1), [m.group(2)], ind + body.index(m.group(2)), ind])
+        elif looks_code(body):
+            rows.append([body, [], 0, ind])
+        else:
+            rows.append([None, [body], 0, ind])
+    coded = sum(1 for r in rows if r[0] is not None and r[1])
+    if not rows or coded < max(1, len(rows) // 3):
+        return '<pre class="code"><code>%s</code></pre>' % hl(txt)          # 예제 · 글 덩어리
+    out = ['<div class="tbl reft"><table><tbody>']
+    for code, desc, _, _ in rows:
+        d = '<br>'.join(desc_html(x) for x in desc)
+        if code is None:
+            out.append('<tr class="txt"><td colspan="2">%s</td></tr>' % d)
+        else:
+            out.append('<tr><td class="cc"><code>%s</code></td><td>%s</td></tr>' % (hl(code), d))
+    out.append('</tbody></table></div>')
+    return ''.join(out)
 
 
 def build_ref():
@@ -303,15 +368,66 @@ def build_ref():
                 secs.append((sid, t))
                 body.append('<h2 id="%s">%s</h2>' % (sid, html.escape(t)))
             if txt.strip():
-                body.append('<pre class="code ref"><code>%s</code></pre>' % hl(txt, True))
-        side = toc_html(secs) + '<div class="toc"><b>Libraries</b>' + ''.join(
+                body.append(ref_block(txt))
+        side = toc_html(secs) + '<div class="toc"><b><a class="all" href="./">All libraries</a></b>' + ''.join(
             '<a href="%s.html"%s>%s</a>' % (x, ' aria-current="page"' if x == n else '', x) for x in names) + '</div>'
-        note = '<p class="note">The same text as the built-in reference in JawBreaker Dev. %s. Back to the <a href="../index.html">manual</a>.</p>' % VERSION
+        note = '<p class="note">The same text as the built-in reference in JawBreaker Dev. %s. <a href="./">All libraries</a></p>' % VERSION
         write(os.path.join(OUT, 'reference', n + '.html'),
               page('%s reference · JawBreaker' % n, lede or ('%s library reference' % n), '../../', 'ref',
                    'Library reference · JawBreaker %s' % VERSION, '<code>%s</code>' % html.escape(n), html.escape(lede), side,
                    note + '\n' + '\n'.join(body)))
     return names
+
+
+# ---------- 레퍼런스 첫 페이지 (site/docs/reference/index.html) ----------
+GROUPS = [
+    ('Core', [('jawbreaker', 'the language, maths, text, JSON, time, keys', '')]),
+    ('2D', [('DisPlayer', '2D screen, objects, text, movement', ''), ('colliders', '2D physics and collisions', 'DisPlayer'),
+            ('SeongBin', '2D camera', 'Canvas')]),
+    ('3D', [('obJector', '3D screen, shapes, models, light, camera', ''), ('YunMint', '3D camera', 'obJector'), ('jook', '3D physics', 'obJector'),
+            ('Terra', 'terrain, open worlds, seas, lakes, clouds', 'obJector, jook'), ('optix', 'lights, shadows, glass, metal', 'obJector'),
+            ('GLManager', 'draw 3D on the GPU', '')]),
+    ('Simulation and animation', [('wakppuBall', 'soft bodies, breaking, bending', 'DisPlayer or obJector'), ('Fluwery', '3D liquids', 'obJector, jook'),
+            ('SteamFunk', 'gas, smoke, wind', 'DisPlayer or obJector'), ('KefRame', 'keyframes, animation, bones', 'wakppuBall')]),
+    ('Input, images and sound', [('Canvas', 'mouse, touch, buttons, scenes', 'DisPlayer or obJector'),
+            ('Magellan', 'load images, textures, sounds, models, fonts', 'DisPlayer or obJector'), ('soundMaster', 'speakers, sound effects, 3D sound', 'Magellan')]),
+    ('Network and data', [('Zerver', 'networking, servers, web APIs', ''), ('Store', 'key and value storage that survives restarts', ''),
+            ('Locmitt', 'play together over LAN or a short code, no server', '')]),
+    ('Web pages', [('PageJaw', 'scrolling web pages', '')]),
+]
+
+
+def use_line(n):
+    m = re.search(r'Use\s+%s\s+call\s+(\w+)\s*;' % re.escape(n), read(os.path.join(JBL, n + '.jbl')))
+    return 'Use %s call %s;' % (n, m.group(1) if m else n.lower()[:3])
+
+
+def build_ref_index():
+    names, seen, body, toc = libs(), set(), [], []
+    for g, items in GROUPS:
+        items = [x for x in items if x[0] in names]
+        seen |= {x[0] for x in items}
+        if not items:
+            continue
+        sid = slug(g)
+        toc.append((sid, g))
+        body.append('<h2 id="%s">%s</h2><div class="libgrid">' % (sid, html.escape(g)))
+        for n, what, parent in items:
+            body.append('<a class="lib" href="%s.html"><b>%s</b><span>%s</span><code>%s</code>%s</a>' % (
+                n, n, html.escape(what), html.escape(use_line(n)), '<em>needs %s</em>' % html.escape(parent) if parent else ''))
+        body.append('</div>')
+    rest = [n for n in names if n not in seen]
+    if rest:
+        toc.append(('other', 'Other'))
+        body.append('<h2 id="other">Other</h2><div class="libgrid">' + ''.join(
+            '<a class="lib" href="%s.html"><b>%s</b><code>%s</code></a>' % (n, n, html.escape(use_line(n))) for n in rest) + '</div>')
+    intro = ('<p>Every command of every built-in library, with its arguments and what it does. It is the same text as the '
+             'built-in reference in JawBreaker Dev. %s. For how to use the language and the editor, see the <a href="../">manual</a>.</p>'
+             '<p>A library marked <em class="need">needs</em> must have its parent in the same file\'s <code>Use</code> lines too.</p>') % VERSION
+    write(os.path.join(OUT, 'reference', 'index.html'),
+          page('Library reference · JawBreaker', 'Every command of every built-in JawBreaker library.', '../../', 'ref',
+               'Library reference · JawBreaker %s' % VERSION, 'Library reference',
+               '%d built-in libraries. Pick one to see all of its commands.' % len(names), toc_html(toc), intro + '\n'.join(body)))
 
 
 # ---------- AI 에 붙여 넣는 파일 ----------
@@ -332,5 +448,6 @@ if __name__ == '__main__':
     build_md('manual.md', 'index.html', 'manual')
     build_md('vibe-coding.md', 'vibe-coding.html', 'ai')
     n = build_ref()
+    build_ref_index()
     build_ai()
     print('site/docs: index.html · vibe-coding.html · reference/ %d · AI guides (JDH %s)' % (len(n), VERSION))

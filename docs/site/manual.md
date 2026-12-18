@@ -53,7 +53,7 @@ Shortcuts you will use a lot: Ctrl+S save, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+F
 ### Writing code
 
 - **Autocomplete** offers every built-in command as you type, with the parameter names and types (`float.posX`, `int.type`).
-- **Built-in reference** opens the manual of each library inside Dev. It is read-only, and it is the same text as the [library reference](#reference) on this site.
+- **Built-in reference** opens the manual of each library inside Dev. It is read-only, and it is the same text as the [library reference](reference/) on this site.
 - **Syntax check** runs while you type and again when you save. If a file has a syntax error it is not saved. The log shows the file, line and reason.
 - **Check** (toolbar) checks the whole project without running it. Same as `jdh check`.
 
@@ -340,7 +340,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 
 2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).
 
-The full command list of every library is in the [library reference](#reference).
+The full command list of every library is in the [library reference](reference/).
 
 ## Shipping
 
@@ -422,9 +422,3 @@ The full list for every version is under Patch notes in Dev.
 **Dev. crashes on start.** Hold Shift while opening it to start without plugins. If that doesn't help, run `jdh update --repair`.
 
 Still stuck? Settings → Bug report opens a GitHub issue with your environment filled in.
-
-<h2 id="reference">Library reference</h2>
-
-The full reference of each library, the same text as the built-in reference in Dev.:
-
-@@REFLIST@@

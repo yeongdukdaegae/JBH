@@ -184,7 +184,7 @@ footer a{color:var(--dim)}
   <div class="wrap">
     <div class="mark"><svg class="logo mono" viewBox="0 0 256 256" role="img" aria-label="JawBreaker logo"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></div>
     <div class="kicker" data-t="jawbreaker.hero.kicker">About JawBreaker</div>
-    <h1 data-t-html="jawbreaker.hero.title_html">Hard on the outside.<br>Sweet all the way through.</h1>
+    <h1 data-t-html="jawbreaker.hero.title_html">be Cracked for Free.<br>However you crack is all your own.</h1>
     <p class="lede" data-t-html="jawbreaker.hero.lede_html">JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.</p>
     <div class="ctas">
       <a class="btn primary big" href="#releases" data-t="jawbreaker.hero.download">Download</a>
@@ -193,6 +193,7 @@ footer a{color:var(--dim)}
       <a class="btn" href="#taste" data-t="jawbreaker.hero.inspect">Inspect the Code</a>
       <a class="btn doc" href="../docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
       <a class="btn doc" href="../docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
+      <a class="btn doc" href="../docs/reference/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="common.reference">Library reference</span></a>
     </div>
   </div>
 </section>
@@ -220,7 +221,7 @@ footer a{color:var(--dim)}
     <div class="head">
       <span class="k" data-t="jawbreaker.language.kicker">The language</span>
       <h2 data-t="jawbreaker.language.title">A whole game in a screenful.</h2>
-      <p data-t="jawbreaker.language.text">Move the paddle with ← → and catch the falling ball.</p>
+      <p data-t="jawbreaker.language.text">Move the paddle with ← → and keep the ball in the air. Every bounce scores.</p>
     </div>
     <div class="two">
       <div class="editor">
@@ -230,20 +231,30 @@ Use DisPlayer call dis;
 Use colliders call col;
 
 var int call score = 0;
+var float call lastVy = 0;
 
 run{
     dis.setDisplay();
+    dis.setResol(720);
     dis.setupObject();
     dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    col.setCollider([0, -300], [160, 24], "pad", 0, false);
+    col.setAnchor("pad", true);
     dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
     col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
     loop{
-        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
-        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
-        if [obj.ball.Ypos &lt; -270]{
-            score = score + 1;
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos -= 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos += 8; }
+        if [lastVy &lt; 0] and [obj.ball.Yvel &gt; 0]{
+            score += 1;
+            col.setVelocity("ball", [0, 950]);
+        }
+        if [obj.ball.Ypos &lt; -380]{
+            score = 0;
+            col.setVelocity("ball", [0, 0]);
             obj.ball.Ypos = 300;
         }
+        lastVy = obj.ball.Yvel;
         dis.waitF(1);
     }
 }</code></pre>
@@ -318,6 +329,7 @@ run{
       <a class="btn primary" href="#releases" data-t="jawbreaker.end.download">Download JawBreaker Dev. Now.</a>
       <a class="btn doc" href="../docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
       <a class="btn doc" href="../docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
+      <a class="btn doc" href="../docs/reference/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span data-t="common.reference">Library reference</span></a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
     </div>
   </div>

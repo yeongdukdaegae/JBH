@@ -1,12 +1,14 @@
 Use jawbreaker call jaw;
 Use DisPlayer call dis;
 Use colliders call col;
-// 2D 뼈대: ← → 로 판을 움직여 떨어지는 공을 받기 (받으면 1 점 · 놓치면 0 점부터)
+// 2D 뼈대: ← → 로 판을 움직여 공을 계속 튕기기 (튕길 때마다 1 점 · 놓치면 0 점부터)
 var int call score = 0;
-func drop(){   // 공을 위쪽 아무 데나 다시 놓음
+var float call lastVy = 0;
+func drop(){   // 공을 위쪽 아무 데나 멈춘 채로 다시 놓음 (속도도 0 으로)
+    col.setVelocity("ball", [0, 0]);
     obj.ball.Xpos = jaw.random(-300, 300);
     obj.ball.Ypos = 300;
-    col.setVelocity("ball", [0, 0]);
+    lastVy = 0;
 }
 run{
     dis.setDisplay();
@@ -15,17 +17,24 @@ run{
     dis.setDisplayColor("#1d2230");
     dis.disableScreenScale();
     dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    col.setCollider([0, -300], [160, 24], "pad", 0, false);
+    col.setAnchor("pad", true);   // 판은 벽: 공이 튕겨 나가고 판은 떨어지지 않음
     dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
     col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
     dis.setText([0, 320], "점수 0", "score", 28, false, "#ffffff");
     loop{
-        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
-        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
-        if [obj.ball.Ypos < -270]{   // 판 높이까지 내려옴
-            if [jaw.abs(obj.ball.Xpos - obj.pad.Xpos) < 100]{ score = score + 1; } else{ score = 0; }
-            obj.score.Text = "점수 " + score;
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos -= 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos += 8; }
+        if [lastVy < 0] and [obj.ball.Yvel > 0] and [obj.ball.Ypos < -200]{   // 방금 판에 튕김 (아래로 가다가 위로)
+            score += 1;
+            col.setVelocity("ball", [jaw.random(-150, 150), 950]);
+        }
+        if [obj.ball.Ypos < -380]{   // 놓침: 판 아래로 떨어짐
+            score = 0;
             drop();
         }
+        lastVy = obj.ball.Yvel;
+        obj.score.Text = "점수 " + score;
         dis.waitF(1);
     }
 }

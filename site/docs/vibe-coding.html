@@ -30,7 +30,7 @@
     </nav>
   </div>
 </header>
-<nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/">Manual</a><a href="../docs/vibe-coding.html" aria-current="page">AI vibe coding</a><a href="../docs/index.html#reference">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/">Manual</a><a href="../docs/vibe-coding.html" aria-current="page">AI vibe coding</a><a href="../docs/reference/">Library reference</a><span class="ver">v0.10.4</span></div></nav>
 <div class="page">
   <aside class="side"><div class="toc"><b>On this page</b><a href="#the-one-problem-to-solve-first">The one problem to solve first</a><a href="#get-the-guide-file">Get the guide file</a><a href="#chat-assistants-claude-chatgpt-gemini">Chat assistants (Claude, ChatGPT, Gemini)</a><a href="#coding-agents-claude-code-cursor-codex">Coding agents (Claude Code, Cursor, Codex)</a><a href="#what-ais-get-wrong">What AIs get wrong</a><a href="#working-in-small-steps">Working in small steps</a><a href="#prompts-that-help">Prompts that help</a><a href="#limits">Limits</a><a href="#everything-else">Everything else</a></div></aside>
   <main>
@@ -80,7 +80,7 @@ editing code and use only the syntax and commands in it. After every change run
 <ul><li><b>Order at the start of a 2D program:</b> <code>setDisplay()</code>, then <code>setResol(…)</code>, then <code>setupObject()</code>, then objects.</li><li><b>Waiting inside a function used in an expression.</b> It runs to the end at once, so <code>wait</code> and <code>waitF</code> can't be used there. Move the waiting into <code>run</code>.</li></ul>
 <h2 id="working-in-small-steps">Working in small steps</h2>
 <p>The AI does best when each request is small and can be tested.</p>
-<ol><li>Get something on screen first. One object that moves.</li><li>Add one rule at a time: collisions, then score, then a menu.</li><li>After each step, run it. Don't stack three untested changes.</li><li>When the AI suggests a command you haven't seen, search for it in the built-in reference (or the <a href="index.html#reference">library reference</a>). If it isn't there, it doesn't exist. Tell the AI which section to use instead.</li><li>Keep object ids short and consistent (<code>ship</code>, <code>bullet1</code>). Ask the AI to list the ids it uses when the file gets long.</li></ol>
+<ol><li>Get something on screen first. One object that moves.</li><li>Add one rule at a time: collisions, then score, then a menu.</li><li>After each step, run it. Don't stack three untested changes.</li><li>When the AI suggests a command you haven't seen, search for it in the built-in reference (or the <a href="reference/">library reference</a>). If it isn't there, it doesn't exist. Tell the AI which section to use instead.</li><li>Keep object ids short and consistent (<code>ship</code>, <code>bullet1</code>). Ask the AI to list the ids it uses when the file gets long.</li></ol>
 <p>If a chat gets long and the AI starts slipping back to C-like syntax, start a new chat with the guide and the current <code>main.jb</code>.</p>
 <h2 id="prompts-that-help">Prompts that help</h2>
 <ul><li>"Before writing code, list which libraries and commands from the guide you will use."</li><li>"This line gives the error below. Quote the part of the guide that covers this command, then fix it."</li><li>"Rewrite only the function <code>spawn()</code>. Keep everything else the same."</li><li>"Explain what each <code>run</code> block does in one line."</li></ul>

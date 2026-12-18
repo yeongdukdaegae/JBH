@@ -9,6 +9,7 @@
     "github": "GitHub",
     "manual": "Manual",
     "aiGuide": "AI vibe coding guide",
+    "reference": "Library reference",
     "footer": "© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next."
   },
 
@@ -42,7 +43,7 @@
 
     "hero": {
       "kicker": "About JawBreaker",
-      "title_html": "Hard on the outside.<br>Sweet all the way through.",
+      "title_html": "be Cracked for Free.<br>However you crack is all your own.",
       "lede_html": "JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.",
       "download": "Download",
       "inspect": "Inspect the Code"
@@ -63,7 +64,7 @@
     "language": {
       "kicker": "The language",
       "title": "A whole game in a screenful.",
-      "text": "Move the paddle with ← → and catch the falling ball.",
+      "text": "Move the paddle with ← → and keep the ball in the air. Every bounce scores.",
       "points": [
         { "title": "a Bunch of Libraries", "text_html": "<code>Use … call …;</code> brings a library in under a short alias." },
         { "title": "Objects you can touch", "text_html": "Every object has an id; read and write it as <code>obj.ball.Ypos</code>." },
