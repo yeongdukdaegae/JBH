@@ -12,7 +12,7 @@
 
   "home": {
     "title": "Snacks Found.",
-    "description": "Snacks Found. — the foundation behind JawBreaker and the tools that come next.",
+    "description": "Snacks Found. is the foundation behind JawBreaker and the tools that come next.",
     "jaw": {
       "learn": "Learn about JawBreaker",
       "kicker": "Product 01",
@@ -35,8 +35,8 @@
   },
 
   "jawbreaker": {
-    "title": "JawBreaker — Snacks Found.",
-    "description": "JawBreaker — a programming language and editor by Snacks Found.",
+    "title": "JawBreaker · Snacks Found.",
+    "description": "JawBreaker is a programming language and editor by Snacks Found.",
 
     "hero": {
       "kicker": "About JawBreaker",
