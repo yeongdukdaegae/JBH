@@ -65,6 +65,8 @@ h1{margin:4px 0 12px;font-size:clamp(28px,3.8vw,42px);line-height:1.15;color:var
 .btn:hover{background:var(--panel2)}
 .btn.primary{background:var(--jaw);color:#fff;border-color:var(--jaw)}
 .btn.primary:hover{background:#1f50d4}
+.doclinks{display:flex;justify-content:center;gap:18px;margin-top:16px;font-size:13px}   /* 설명서 · AI 가이드 (site/docs/) */
+.doclinks a{color:var(--dim)}.doclinks a:hover{color:var(--text)}
 
 /* 구역 */
 section.block{padding:64px 0;border-bottom:1px solid var(--line)}
@@ -174,6 +176,7 @@ footer a{color:var(--dim)}
       <a class="btn primary" href="#releases" data-t="jawbreaker.hero.download">Download</a>
       <a class="btn" href="#taste" data-t="jawbreaker.hero.inspect">Inspect the Code</a>
     </div>
+    <div class="doclinks"><a href="../docs/" data-t="common.manual">Manual</a><a href="../docs/vibe-coding.html" data-t="common.aiGuide">AI vibe coding guide</a></div>
   </div>
 </section>
 
@@ -296,6 +299,8 @@ run{
     <p data-t="jawbreaker.end.text">JawBreaker is free and open source under the Apache License 2.0.</p>
     <div class="ctas">
       <a class="btn primary" href="#releases" data-t="jawbreaker.end.download">Download JawBreaker Dev. Now.</a>
+      <a class="btn" href="../docs/" data-t="common.manual">Manual</a>
+      <a class="btn" href="../docs/vibe-coding.html" data-t="common.aiGuide">AI vibe coding guide</a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
     </div>
   </div>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KefRame reference · JawBreaker</title>
+<meta name="description" content="keyframes · animation · bones (read-only manual · a sub-library of wakppuBall)">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#points-keyframes">Points · keyframes</a><a href="#routes">Routes</a><a href="#animation-time-synced-ms">Animation (time-synced · ms)</a><a href="#camera-keyframes-yunmint-0-9-8">Camera keyframes (YunMint · 0.9.8)</a><a href="#poses">Poses</a><a href="#bones">Bones</a><a href="#physics">Physics</a><a href="#vectors-rotation-axes">Vectors (rotation axes)</a><a href="#events">Events</a><a href="#example">Example</a><a href="#not-yet">Not yet</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html" aria-current="page">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>KefRame</code></h1>
+      <p class="lede">keyframes · animation · bones (read-only manual · a sub-library of wakppuBall)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<pre class="code ref"><code>Moves objects along keyframe routes and builds time-synced (ms) animations that rotate · move · scale parts of a <span class="a">group</span>.
+※ Requires the ModelList plugin — the keyframe list · green routes · bottom animating sidebar (timeline) live in the <span class="a">plugin</span>.
+  Games run without it (EXE · HTML · APK), but you would have to type every position and time by hand, which is a lot of <span class="a">work</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code ref"><code>  Use DisPlayer call dis;     (or Use obJector call oje;)
+  Use wakppuBall call wak;    KefRame is a sub-library of wakppuBall — both are needed
+  Use KefRame call kef;
+  2D = [x, y] · 3D = [x, y, z] · no command waits (the next line runs at once)</code></pre>
+<h2 id="points-keyframes">Points · keyframes</h2>
+<pre class="code ref"><code>  <span class="a">dis</span>.<span class="f">setPoint</span>([x, y], <span class="s">&quot;id&quot;</span>);            2D point (invisible · writing it again moves it)
+  <span class="a">oje</span>.<span class="f">setPoint</span>([x, y, z], <span class="s">&quot;id&quot;</span>);         3D point (the old form <span class="a">oje</span>.<span class="f">setPoint</span>(<span class="s">&quot;id&quot;</span>, [x, y, z]) also works)
+  <span class="a">kef</span>.<span class="f">setKeyFrame</span>(<span class="s">&quot;id&quot;</span>);                 turns a point into a keyframe
+  <span class="a">kef</span>.<span class="f">setMiddlePoint</span>([<span class="s">&quot;a&quot;</span>, <span class="s">&quot;b&quot;</span>], [x, y(, z)], <span class="s">&quot;id&quot;</span>);   inserts a keyframe between a and b (also creates the point)
+  <span class="a">kef</span>.<span class="f">setCurve</span>([<span class="s">&quot;a&quot;</span>, <span class="s">&quot;b&quot;</span>, <span class="s">&quot;c&quot;</span>], n);      the curve y = A + B(x − C)ⁿ through three keyframes
+                                   · 1 = circle (arc) · 2 or more = degree-n curve · −1 = rational curve · decimal = irrational curve · 0 = error
+                                   · in 3D it lies in the plane of the three points (y = up projected onto that plane) · error if no such curve exists</code></pre>
+<h2 id="routes">Routes</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setObjKef</span>([<span class="s">&quot;k1&quot;</span>, <span class="s">&quot;k2&quot;</span>, …], <span class="s">&quot;objid&quot;</span>, <span class="s">&quot;routeid&quot;</span>);
+                                   binds an object to a route — it follows offset from the first keyframe by its current position
+                                   · moving the object by code · collisions does not change the keyframes (the offset stays)
+  <span class="a">kef</span>.<span class="f">outObjKef</span>(<span class="s">&quot;routeid&quot;</span>);              releases the route
+  <span class="a">kef</span>.<span class="f">moveasKef</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;routeid&quot;</span>, speed, ease(, <span class="s">&quot;destination keyframe&quot;</span>));
+                                   moves along the route — speed = units/s along the path tangent (negative = backwards) · ease = moveEase 0 ~ 6
+                                   · without a destination it goes to the end (to the start when backwards)
+  <span class="a">kef</span>.<span class="f">telePortObj</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;kfid&quot;</span>);      jumps to that keyframe (+ the offset)
+  <span class="a">kef</span>.<span class="f">setObjAnchored</span>(<span class="s">&quot;id&quot;</span>);              anchors — physics neither moves nor affects it (routes · animations still move it) · <span class="a">kef</span>.<span class="f">outObjAnchored</span>(<span class="s">&quot;id&quot;</span>) releases</code></pre>
+<h2 id="animation-time-synced-ms">Animation (time-synced · ms)</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setAnim</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;animid&quot;</span>);        an animation received by that object (usually a group)
+  <span class="a">kef</span>.<span class="f">setPoint</span>(<span class="s">&quot;pointid&quot;</span>, <span class="s">&quot;animid&quot;</span>, ms); a time point (ms inside the animation · not server time)
+  <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;part&quot;</span>, [<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], type, …, ease);   movement between p1 → p2 (all values absolute · end values)
+      1 position: <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;part&quot;</span>, [<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], 1, [start], [end], ease);
+      2 rotation: <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;part&quot;</span>, [<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], 2, <span class="s">&quot;axis&quot;</span>, angle, isRadian, ease);   axis = <span class="s">&quot;X&quot;</span> · <span class="s">&quot;Y&quot;</span> · <span class="s">&quot;Z&quot;</span> or a vector id
+      3 scale:    <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;part&quot;</span>, [<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], 3, [start], [end], ease);
+      4 pivot:    <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;part&quot;</span>, [<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], 4, [start], [end], ease);   centre of rotation (inside the part · default = <span class="a">jook</span>.<span class="f">setCenter</span>)
+  <span class="a">kef</span>.<span class="f">playAnim</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;animid&quot;</span>);       plays (holds the last pose at the end — until stopAnim)
+                                   · calling playAnim again after setSpeed flipped the direction reverses from the current spot (no jump) · same direction = restart
+  <span class="a">kef</span>.<span class="f">stopAnim</span>(<span class="s">&quot;objid&quot;</span>(, <span class="s">&quot;animid&quot;</span>));     stops (all when animid is omitted)
+  <span class="a">kef</span>.<span class="f">setSpeed</span>(speed, <span class="s">&quot;id&quot;</span>);             id = an animation id or a part id · 1 = normal · negative = reverse
+  <span class="a">kef</span>.<span class="f">copyAnimTo</span>(<span class="s">&quot;animid&quot;</span>, <span class="s">&quot;objid&quot;</span>);     the same animation for another object
+                                   ⚠ matching part ids is your job — different part names give unwanted motion
+  <span class="a">kef</span>.<span class="f">setAnimAnchor</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;animid&quot;</span>, <span class="s">&quot;part&quot;</span>);   during the animation that part ignores deformable (wak) wobble (the hand does not droop when the arm rises)
+  <span class="a">kef</span>.<span class="f">setClearMotion</span>(<span class="s">&quot;animid&quot;</span>);          (0.9.10) motion cleaning — smooths speed kinks at keys, seams and short jitter while playing (averages 120 ms before and after)
+                                   · the first and last poses stay as they are · the original keys are not changed · also works on camera animations (<span class="a">cam</span>.*)
+  <span class="a">kef</span>.<span class="f">offClearMotion</span>(<span class="s">&quot;animid&quot;</span>);          turns motion cleaning off (the keys as written)
+  · part id = <span class="s">&quot;group.part&quot;</span> (<span class="a">e</span>.<span class="f">g</span>. <span class="a">ParkHakDong</span>.<span class="f">Head</span> · <span class="a">ragDoll</span>.1) — the object is looked up by the id after &#x27;.&#x27; · a group part moves everything inside
+  · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
+  · when two animations move the same part, the one started later wins</code></pre>
+<h2 id="camera-keyframes-yunmint-0-9-8">Camera keyframes (YunMint · 0.9.8)</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setAnim</span>(<span class="s">&quot;cam.name&quot;</span>, <span class="s">&quot;animid&quot;</span>);     an animation for a YunMint camera (after <span class="a">yun</span>.<span class="f">setUpCam</span>(); · <span class="s">&quot;cam.default&quot;</span> = the first camera)
+  the only part is <span class="s">&quot;cam.name&quot;</span> — type 1 = eye position [x, y, z] · 2 = turn (<span class="s">&quot;X&quot;</span> up/down · <span class="s">&quot;Y&quot;</span> left/right · <span class="s">&quot;Z&quot;</span> tilt · relative to the direction when playback starts)
+                           3 = zoom ([z, z, z] · first slot) · 4 = look-at point [x, y, z] (used instead of turning when present)
+  <span class="a">kef</span>.<span class="f">playAnim</span>(<span class="s">&quot;cam.name&quot;</span>, <span class="s">&quot;animid&quot;</span>);  ·  <span class="a">kef</span>.<span class="f">stopAnim</span> · <span class="a">kef</span>.<span class="f">setSpeed</span> · <span class="a">kef</span>.<span class="f">event</span>(<span class="s">&quot;cam.name&quot;</span>) work the same (no poses)
+  · it stops where it ends — yun commands can move it further afterwards · while followObj is on, followObj decides where it looks</code></pre>
+<h2 id="poses">Poses</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setPose</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;animid&quot;</span>, ms) as (<span class="s">&quot;poseid&quot;</span>);   stores each part (pivot · position · rotation · scale) at that time
+  <span class="a">kef</span>.<span class="f">loadPose</span>(<span class="s">&quot;objid&quot;</span>, <span class="s">&quot;poseid&quot;</span>) for ms;              blends into that pose over ms (at once without for)</code></pre>
+<h2 id="bones">Bones</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setBone</span>(<span class="s">&quot;parent part&quot;</span>, <span class="s">&quot;child part&quot;</span>(, strength));   the segment between two pivots is a bone — the child follows the parent by strength
+                                   · 1 = does not bend (default) · 0 = no bone · in between = bends that much
+                                   · when the child is a deformable (<span class="a">wak</span>.<span class="f">setDeformable</span>) with <span class="a">wak</span>.<span class="f">addBone</span> bones: they are dragged by the gap
+                                     that a strength below 1 opens at the joint (more near the joint) — the root stays on the parent and the body bends
+                                     (<span class="a">wak</span>.<span class="f">moveBone</span> values are overwritten meanwhile)
+                                   · bones = hierarchy: even without an animation, moving or rotating the parent in code (<span class="a">oje</span>.<span class="f">setModelPos</span> · setRotation · rotateObj · moveModel)
+                                     carries the child by strength (a group child moves as a whole · collision stays one group · ModelList shows it under the parent)</code></pre>
+<h2 id="physics">Physics</h2>
+<pre class="code ref"><code>  · while an animation runs (until stopAnim) the group only pushes other moving bodies and is not pushed back
+  · touching a fixed body (<span class="a">jook</span>.<span class="f">setAnchor</span> <span class="a">etc</span>.) pushes the whole group — a part bound by bones drags its parent along
+  · scale (type 3) also changes the collision size (box · ball)</code></pre>
+<h2 id="vectors-rotation-axes">Vectors (rotation axes)</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setVector</span>([x, y(, z)], <span class="s">&quot;vid&quot;</span>);             directly
+  <span class="a">kef</span>.<span class="f">setVectorBy</span>([<span class="s">&quot;p1&quot;</span>, <span class="s">&quot;p2&quot;</span>], <span class="s">&quot;vid&quot;</span>);          from two points (p1 → p2)
+  <span class="a">kef</span>.<span class="f">setVectorOf</span>(<span class="s">&quot;part&quot;</span>, <span class="s">&quot;up&quot;</span> | <span class="s">&quot;front&quot;</span> | <span class="s">&quot;right&quot;</span>, <span class="s">&quot;vid&quot;</span>);   that part&#x27;s up · front · right (follows when the part turns)
+  <span class="a">kef</span>.<span class="f">vec</span>.<span class="f">vid</span>.<span class="f">X</span>   (Y · Z)  → float    a component of the vector (read-only)
+  <span class="a">kef</span>.<span class="f">outVector</span>(<span class="s">&quot;vid&quot;</span>);                          removes it</code></pre>
+<h2 id="events">Events</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">event</span>(<span class="s">&quot;objid&quot;</span>)   → string    pops one passed point · keyframe id (<span class="s">&quot;&quot;</span> when none) — routes: the moving object · animations: the receiving object</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code ref"><code>  <span class="a">kef</span>.<span class="f">setAnim</span>(<span class="s">&quot;ParkHakDong&quot;</span>, <span class="s">&quot;wave&quot;</span>);
+  <span class="a">kef</span>.<span class="f">setPoint</span>(<span class="s">&quot;w0&quot;</span>, <span class="s">&quot;wave&quot;</span>, 0);
+  <span class="a">kef</span>.<span class="f">setPoint</span>(<span class="s">&quot;w1&quot;</span>, <span class="s">&quot;wave&quot;</span>, 400);
+  <span class="a">kef</span>.<span class="f">setPointMovement</span>(<span class="s">&quot;ParkHakDong.Arm_R&quot;</span>, [<span class="s">&quot;w0&quot;</span>, <span class="s">&quot;w1&quot;</span>], 2, <span class="s">&quot;Z&quot;</span>, 150, false, 1);
+  <span class="a">kef</span>.<span class="f">setBone</span>(<span class="s">&quot;ParkHakDong.Arm_R&quot;</span>, <span class="s">&quot;ParkHakDong.Fore_R&quot;</span>);
+  <span class="a">kef</span>.<span class="f">playAnim</span>(<span class="s">&quot;ParkHakDong&quot;</span>, <span class="s">&quot;wave&quot;</span>);
+  if [<span class="a">kef</span>.<span class="f">event</span>(<span class="s">&quot;ParkHakDong&quot;</span>) == <span class="s">&quot;w1&quot;</span>]{ … }</code></pre>
+<h2 id="not-yet">Not yet</h2>
+<pre class="code ref"><code>  ragdoll · recording · root motion · glTF skin · IK come later · not in Lite (web edition) yet</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>

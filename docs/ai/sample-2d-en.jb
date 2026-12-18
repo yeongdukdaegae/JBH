@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// 2D example: move the paddle with left/right and catch the falling ball (catch = +1 · miss = back to 0)
+var int call score = 0;
+func drop(){   // put the ball back somewhere along the top
+    obj.ball.Xpos = jaw.random(-300, 300);
+    obj.ball.Ypos = 300;
+    col.setVelocity("ball", [0, 0]);
+}
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1d2230");
+    dis.disableScreenScale();
+    dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
+    col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
+    dis.setText([0, 320], "Score 0", "score", 28, false, "#ffffff");
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
+        if [obj.ball.Ypos < -270]{   // reached the paddle height
+            if [jaw.abs(obj.ball.Xpos - obj.pad.Xpos) < 100]{ score = score + 1; } else{ score = 0; }
+            obj.score.Text = "Score " + score;
+            drop();
+        }
+        dis.waitF(1);
+    }
+}

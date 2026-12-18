@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>jawbreaker reference · JawBreaker</title>
+<meta name="description" content="core built-in library (read-only reference)">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/index.html#reference" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#project-layout">Project layout</a><a href="#project-jbs-format">project.jbs format</a><a href="#code-files-jb">Code files (.jb)</a><a href="#commands-jaw-command-or-just-command">Commands (jaw.command or just command)</a><a href="#syntax">Syntax</a><a href="#matrices">Matrices</a><a href="#lists">Lists</a><a href="#compound">compound</a><a href="#user-defined-types-type-0-10-1">user-defined types (Type · 0.10.1)</a><a href="#function-values-func-types-0-10-1">function values (func types · 0.10.1)</a><a href="#data-raw-bytes">data (raw bytes)</a><a href="#math-functions-in-expressions-jaw-sin-30-works-too">Math functions (in expressions · jaw.sin(30) works too)</a><a href="#string-functions-in-expressions-jaw-strlen-s-works-too">String functions (in expressions · jaw.strLen(s) works too)</a><a href="#current-time-in-expressions-values-this-computer-s-time-zone">Current time (in expressions · values · this computer's time zone)</a><a href="#network-servers-web-apis-zerver-jbl-use-zerver-call-zer">Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)</a><a href="#c-c-sub-languages-jawbreaker-dev">C · C++ sub-languages (JawBreaker Dev.)</a><a href="#python-sub-language-exe-html-apk-early-support">Python sub-language (EXE · HTML · APK · early support)</a><a href="#variable-house-js-running-files-in-other-languages-0-10-2-exe">variable house · JS · running files in other languages (0.10.2 · EXE)</a><a href="#saving-json">Saving JSON</a><a href="#libraries-jbl-lib-folder">Libraries (.jbl, lib/ folder)</a><a href="#built-in-libraries">Built-in libraries</a></div><div class="toc"><b>Libraries</b><a href="jawbreaker.html" aria-current="page">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>jawbreaker</code></h1>
+      <p class="lede">core built-in library (read-only reference)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. Back to the <a href="../index.html">manual</a>.</p>
+<h2 id="project-layout">Project layout</h2>
+<pre class="code ref"><code>  projectFolder/
+    <span class="a">project</span>.<span class="f">jbs</span>      exactly one at the root; marks the folder as a project
+    <span class="a">main</span>.<span class="f">jb</span>          code file (.<span class="f">jb</span>)
+    lib/             library files (.<span class="f">jbl</span>) · user libraries (.<span class="f">jbx</span>)
+      <span class="a">base</span>.<span class="f">jbl</span>       Lib id base;
+      <span class="a">greet</span>.<span class="f">jbl</span>      Lib id greet parent base;</code></pre>
+<h2 id="project-jbs-format">project.jbs format</h2>
+<pre class="code ref"><code>  jbs 1              (first line, required)
+  name = Name
+  main = <span class="a">main</span>.<span class="f">jb</span>     ▶ the file Run starts
+  icon = art/<span class="a">icon</span>.<span class="f">png</span>  (optional) icon of EXE · HTML · APK builds — a PNG or ICO inside the project folder
+                     without it: <span class="a">icon</span>.<span class="f">ico</span> (EXE) · <span class="a">icon</span>.<span class="f">png</span> (HTML · APK) · else the default icon</code></pre>
+<h2 id="code-files-jb">Code files (.jb)</h2>
+<pre class="code ref"><code>  Use jawbreaker call jaw;     use a library id under an alias
+  var type call name = value;  the top level allows only Use, var, func, run
+  var public type call name;   a variable shared by the whole project (every .<span class="f">jb</span> · .<span class="f">jbl</span>)
+                               · no value at declaration → set it in run with name = value;
+                               · the same declaration in another file is the same variable (same type)
+  var private type call name = v;   only inside run · not readable as obj.<span class="f">id</span>.<span class="f">name</span> (a hidden variable of object code)
+                               · declared once per run — running this line again (loop · goTo) is an error
+  run{ ... }                   code runs only inside run! Several run blocks run at the same time
+  run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC&#x27;s cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
+  run setMultiCore([a, b, …]){ ... }  run this block only on the chosen cores — numbers outside the PC&#x27;s cores (or not numbers) are dropped with a log line · none left, or -1 in the list = automatic
+  run call name{ ... }         give this run a name (id) — used by <span class="a">jaw</span>.<span class="f">breakRun</span> · freezeRun · reviveRun · runState (with setCore: run call name setCore(n){ … })
+                               · without a name: a fixed id xxxx-xxxx-xxxx-xxxx from the file path + which run it is (same every run · <span class="a">jaw</span>.<span class="f">runId</span>())
+  run setVirtualCore(k){ ... }  register this run on virtual core k — it gets turns by share k of <span class="a">jaw</span>.<span class="f">setCoreShare</span> (a number outside the shares = log line, not registered) · without shares = automatic (equal turns) · HTML · Lite: plain run
+                               (top-level vars are shared · use wait to order them ·
+                                terminate or an error in one run stops them all)
+  run belongObj(<span class="s">&quot;id&quot;</span>){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
+                               · the file&#x27;s top-level vars and this run&#x27;s vars are per object (obj.<span class="f">id</span>.<span class="f">var</span>) · other runs run once at start · cannot be mixed with <span class="a">dis</span>.<span class="f">BelongObj</span> (whole-file binding) · run id = <span class="a">name</span>.<span class="f">objectid</span>
+  modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj(<span class="s">&quot;enemy&quot;</span>){ … } — the same one twice · setCore with setMultiCore = error
+  classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
+  run belongClass(<span class="s">&quot;ai&quot;</span>, <span class="s">&quot;hp&quot;</span>){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · <span class="a">jaw</span>.<span class="f">belongToClass</span>(<span class="s">&quot;ai&quot;</span>); at the top of a run does the same
+  <span class="a">jaw</span>.<span class="f">setClass</span>(<span class="s">&quot;ai&quot;</span>);                  loads the class — its part runs start at once · one per name (a second call is ignored) · file vars are per class · stop it per run (<span class="a">jaw</span>.<span class="f">terminateThis</span> · breakRun)
+  <span class="a">jaw</span>.<span class="f">hookClass</span>(<span class="s">&quot;ai&quot;</span>) to (<span class="s">&quot;enemy&quot;</span>);    hooks the class to an object — one instance per object (own file variables · id <span class="s">&quot;&amp;&quot;</span> (or <span class="s">&quot;&quot;</span>) · obj.<span class="f">Xpos</span> = that object) · it exists only while that object exists (stops when removed · restarts when re-created)
+  <span class="a">jaw</span>.<span class="f">runClass</span>(<span class="s">&quot;ai&quot;</span>);                  runs the part runs once each, in order, like a bundle of functions (inside this run · then the next line)
+  at the top of a run: var private func type name(…){ … }  (0.10.2) a function only this run uses — invisible to other runs and files · wins over a file function of the same name · not inside if · loop · not at file top level</code></pre>
+<h2 id="commands-jaw-command-or-just-command">Commands (jaw.command or just command)</h2>
+<pre class="code ref"><code>  print(value) / log(value)  print to the debug log
+  wait(ms)              wait ms milliseconds
+  isKeyInput(<span class="s">&quot;key&quot;</span>)     1 while that key is held, otherwise 0  (bit · in expressions)
+  fileExists(<span class="s">&quot;path&quot;</span>)    1 if that file is in the project, otherwise 0  (bit · in expressions)
+                        · path: from the project root (./ ../ = from this file) · a folder gives 1 if it has files
+                        · also sees files made by genJson in this run · C executable: from the folder it runs in
+                        · <span class="a">e</span>.<span class="f">g</span>. if [<span class="a">jaw</span>.<span class="f">fileExists</span>(<span class="s">&quot;save/s.json&quot;</span>)]{ <span class="a">jaw</span>.<span class="f">loadJson</span>(<span class="s">&quot;save/s.json&quot;</span>, <span class="s">&quot;sav&quot;</span>); }
+                        · letters <span class="s">&quot;a&quot;</span>–<span class="s">&quot;z&quot;</span> · digits <span class="s">&quot;0&quot;</span>–<span class="s">&quot;9&quot;</span> · <span class="s">&quot;space&quot;</span> <span class="s">&quot;enter&quot;</span> <span class="s">&quot;esc&quot;</span> <span class="s">&quot;tab&quot;</span> <span class="s">&quot;backspace&quot;</span>
+                          <span class="s">&quot;up&quot;</span> <span class="s">&quot;down&quot;</span> <span class="s">&quot;left&quot;</span> <span class="s">&quot;right&quot;</span> <span class="s">&quot;shift&quot;</span> <span class="s">&quot;ctrl&quot;</span> <span class="s">&quot;alt&quot;</span> (case doesn&#x27;t matter)
+                        · letters are also found by key position (other layouts / IMEs) · even a quick press stays 1 for at least 1 frame
+                        · every key while the display (DisPlayer) is open · without a display, only keys pressed
+                          outside the editor&#x27;s text area (press keys right after clicking Run)
+                        · keys pressed with keyClick / keyPush and buttons bound with <span class="a">can</span>.<span class="f">bindInput</span> count too
+                        · <span class="a">e</span>.<span class="f">g</span>. if [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ obj.<span class="f">p</span>.<span class="f">Xpos</span> = obj.<span class="f">p</span>.<span class="f">Xpos</span> + 4; }
+  keyClick(<span class="s">&quot;key&quot;</span>)       act as if the key was tapped (isKeyInput is 1 for 1 frame)
+  keyPush(<span class="s">&quot;key&quot;</span>)        act as if the key is held down (1 until keyRlse)
+  keyRlse(<span class="s">&quot;key&quot;</span>)        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
+  terminate()           end everything that is running (every run block too)
+  terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
+  collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)
+  sendto(<span class="s">&quot;path&quot;</span>)        move on to a .<span class="f">jb</span> file in the project — this run ends here (it doesn&#x27;t come back)
+                        · the next line doesn&#x27;t run · other run{ } blocks of the same file go on · the display · objects · sound stay
+                        · files may keep sending to each other (menu → game → menu …, no limit)
+                        (relative to the project root; ./ ../ are relative to this file; the path must be a quoted constant)
+  setup(<span class="s">&quot;path&quot;</span>)         run a .<span class="f">jb</span> file in the project alongside (continues without waiting)
+                        · the program ends only after files started by setup finish
+  deBug(<span class="s">&quot;path&quot;</span>) save as (<span class="s">&quot;id&quot;</span>);   run alongside like setup — an error in that file does not stop the program, only that file ends
+                        · the error stays in id: <span class="a">id</span>.<span class="f">bugOn</span> (1 if one happened) · <span class="a">id</span>.<span class="f">bugMsg</span> (message) · <span class="a">id</span>.<span class="f">bugLine</span> (line) · <span class="a">id</span>.<span class="f">bugFile</span> (file) · <span class="a">id</span>.<span class="f">running</span> (1 while running)
+                        · logged as ⚠ debug &#x27;id&#x27; — file:line · id is a name of letters · digits · _ · the same id again stops the earlier one
+  termDebug(<span class="s">&quot;id&quot;</span>)       stop a file started with deBug and remove its entry (<span class="a">id</span>.… then reads 0 · <span class="s">&quot;&quot;</span>)
+  breakRun(<span class="s">&quot;id&quot;</span>)        stop the run with that id (ends at its next statement · does not run again)
+  freezeRun(<span class="s">&quot;id&quot;</span>)       freeze the run with that id (stops where it is · remaining wait time stops too)
+  reviveRun(<span class="s">&quot;id&quot;</span>)       revive a frozen run (continues from where it froze · a stopped run is not revived)
+                        · <span class="s">&quot;id&quot;</span> = a run of plain code · <span class="s">&quot;id.object&quot;</span> = a run bound to that object (only in files with Use DisPlayer)
+                        · several runs with the same id: all of them · a run that freezes itself needs another run to revive it
+  runState(<span class="s">&quot;id&quot;</span>)        value: 0 running · 1 frozen · 2 ended (stopped · reached the end)
+  runId()               value: id of the current run (run call name · otherwise the fixed hex id)
+  throw(<span class="s">&quot;message&quot;</span>)      raise an error on purpose — kept in the id inside a deBug file, otherwise stops like any error
+  goTo(line)            jump to the statement on that line and continue from there (the number in the editor&#x27;s gutter)
+                        · only to a statement in the current block or a block around it (<span class="a">e</span>.<span class="f">g</span>. leave a loop and go back up)
+                        · not into an inner block · another function · another run · the line must start a statement
+                        · <span class="a">e</span>.<span class="f">g</span>. go back to the line that draws a menu — goTo(42);   · the C conversion needs a number constant
+                        · adding or removing lines above changes the numbers
+  break()               leave the loop — exits the innermost loop
+                        (inside an if outside any loop: leaves that if)
+  return()              back to the loop&#x27;s start — the innermost loop&#x27;s condition check
+                        (inside an if outside any loop: back to that if&#x27;s condition)
+  returnVal(value)         in a value-returning function: return that value and leave (see Libraries)
+  Shorthand (0.10.2): commands of 10+ letters can also be written as the first word + initials of the rest — <span class="a">oje</span>.<span class="f">setOC</span> = <span class="a">oje</span>.<span class="f">setObjColor</span> · <span class="a">opx</span>.<span class="f">setBM</span> = <span class="a">opx</span>.<span class="f">setBlendMode</span> · <span class="a">jaw</span>.<span class="f">setMC</span> = <span class="a">jaw</span>.<span class="f">setMaxCore</span> (long names still work · table: tools/<span class="a">abbr</span>.<span class="f">json</span>)</code></pre>
+<h2 id="syntax">Syntax</h2>
+<pre class="code ref"><code>  var type call name;          types: int float string bit  (matrix · list below) · double = same as float
+  type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
+  name = value;
+  name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
+                               list items · matrix elements · obj.<span class="f">id</span>.<span class="f">Xpos</span> too: l[2] += 1; · m[1, 2] *= 2; · obj.<span class="f">p</span>.<span class="f">Xpos</span> += 4;
+                               strings append with +=: s += <span class="s">&quot;!&quot;</span>; · the old form (k = k + 1;) still works
+  <span class="s">&quot;text %name% text&quot;</span>           %name% → the variable&#x27;s value (%<span class="a">alias</span>.<span class="f">var</span>% works too, %% = a % sign)
+  <span class="s">&quot;Wild %dex[n]% appeared!&quot;</span>   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
+  <span class="s">&quot;Wild &quot;</span> dex[n] <span class="s">&quot; appeared!&quot;</span> a value written right before or after a string is joined (= <span class="s">&quot;Wild &quot;</span> + dex[n] + <span class="s">&quot; appeared!&quot;</span>)
+                               · put spaces inside the quotes · <span class="a">e</span>.<span class="f">g</span>. print(<span class="s">&quot;Lv.&quot;</span> lv <span class="s">&quot;  HP &quot;</span> hp * 2);
+  [[<span class="a">www</span>.<span class="f">example</span>.<span class="f">com</span>]]          hyperlink — written outside the quotes (joined to strings) · yellow by default · [[address|#ff0000]] for that color
+                               underlined in print and text objects · clicking opens the browser (https:<span class="c">// when no scheme)</span>
+                               <span class="a">e</span>.<span class="f">g</span>. print(<span class="s">&quot;Visit: &quot;</span> [[<span class="a">www</span>.<span class="f">example</span>.<span class="f">com</span>]]);  <span class="a">dis</span>.<span class="f">setText</span>([0, 0], [[<span class="a">jaw</span>.<span class="f">dev</span>|#4de2b4]], <span class="s">&quot;lnk&quot;</span>, 30, false, <span class="s">&quot;#ffffff&quot;</span>);
+  if [condition]{ } else if [condition]{ } else{ }
+  loop [condition]{ }          repeat while the condition is true (instead of while)
+  [cond] and [cond]            chain several bracket conditions (if · loop)
+                               and · or · xor (exactly one) · nand · nor · not [cond] · &amp;&amp; · || work too
+                               precedence not &gt; and · nand &gt; xor &gt; or · nor  ·  group with ( )
+                               <span class="a">e</span>.<span class="f">g</span>. if [hp &gt; 0] and not [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;esc&quot;</span>)] or ([x &lt; 0] xor [y &lt; 0]){ }
+  loop{ }                      repeat forever (end with break() or terminate())
+  loop for 1000{ }             repeat for 1000 milliseconds (the end time is set at the start · checked before each pass)
+  loop [condition] for 3000{ } repeat while the condition holds and 3000 ms haven&#x27;t passed
+                               break() · return() work as usual · wait · waitF inside are fine
+  loop [for (10)]{ }           repeat 10 times (0.10.0b) — the count is read once at the start · decimals dropped · 0 or less = no pass
+                               break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms</code></pre>
+<h2 id="matrices">Matrices</h2>
+<pre class="code ref"><code>  var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
+  var public matrix[1, 4] call coord; public works too
+  m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
+  m[1, 4] = 4;                        one element reads and writes like a float variable
+  var float call x = m[2, 1];
+  print(m);  <span class="s">&quot;value %m%&quot;</span>              → [1, 1, 4 | 5, 1, 4]</code></pre>
+<h2 id="lists">Lists</h2>
+<pre class="code ref"><code>  var list call myList;            an empty list (items are numbers or strings · mixing is fine)
+  var list call b = [1, 2, <span class="s">&quot;three&quot;</span>];  start with items
+  myList[a]                        the a-th item (indexes start at 1) — change it: myList[2] = <span class="s">&quot;x&quot;</span>;
+                                      assigning past the end grows the list to that index · the gap items are 0
+                                      (b = [1, 2]; b[5] = 9; → [1, 2, 0, 0, 9] · reading must stay in range)
+  <span class="a">myList</span>.<span class="f">add</span>(value);               add at the end
+  <span class="a">myList</span>.<span class="f">insert</span>(index, value);     insert at that position (later items shift back)
+  <span class="a">myList</span>.<span class="f">remove</span>(index);            remove that item
+  <span class="a">myList</span>.<span class="f">clear</span>();                  remove everything
+  <span class="a">myList</span>.<span class="f">length</span>                    number of items (int)
+  <span class="a">myList</span>.<span class="f">find</span>(value)               index of the first match (0 if none)
+  print(myList);  <span class="s">&quot;%myList%&quot;</span>    → [1, 2, <span class="s">&quot;three&quot;</span>]
+  · an item used where a number is expected must be a number, where a string is expected a string
+    (checked when it runs: var int call x = b[1] + 1;   var string call s = b[3];)
+  · item + item joins text if either is a string, otherwise adds · - * / calculate as floats
+  · b = a; copies (changing b leaves a alone) · not allowed as function parameters (use a public list)</code></pre>
+<h2 id="compound">compound</h2>
+<pre class="code ref"><code>  like a list, but an item can be anything: number · string · matrix · list · compound
+  var compound call c = [1, <span class="s">&quot;name&quot;</span>, [1, 2 | 3, 4], b];   (b is a list variable)
+  <span class="a">c</span>.<span class="f">add</span>(m);  <span class="a">c</span>.<span class="f">insert</span>(1, b);  <span class="a">c</span>.<span class="f">remove</span>(2);  <span class="a">c</span>.<span class="f">clear</span>();  <span class="a">c</span>.<span class="f">length</span>  <span class="a">c</span>.<span class="f">find</span>(value)   same as lists
+  c[3][1, 2]                          an element of a matrix item (change it: c[3][1, 2] = 5;)
+  c[4][2]                             an item of a list · compound item (change it: c[4][2] = <span class="s">&quot;x&quot;</span>;)
+  var matrix[2, 2] call m2 = c[3];    taking an item out checks the expected type when it runs
+  var list call l2 = c[4];            (matrices including size · list · compound · number · string)
+  print(c);                           → [1, <span class="s">&quot;name&quot;</span>, [1, 2 | 3, 4], [1, 2, <span class="s">&quot;three&quot;</span>]]
+  · items are copied in (changing the original variable later leaves c alone) · == and find compare all the way in
+  · a list still holds only numbers and strings — use compound for matrices and lists
+  · a [ … ] inside a compound is a compound when it holds strings · lists · another [ … ] <span class="a">etc</span>., and a matrix when it holds only numbers (like an [x, y] position)
+      var compound call party = [[<span class="s">&quot;Pikachu&quot;</span>, 35, [0, 0]], [<span class="s">&quot;Squirtle&quot;</span>, 44, [1, 2]]];   → party[2][1] = <span class="s">&quot;Squirtle&quot;</span> · party[1][3] = [0, 0] (matrix)
+      <span class="a">party</span>.<span class="f">add</span>([<span class="s">&quot;Bulbasaur&quot;</span>, 45, [3, 3]]);   party[1] = [<span class="s">&quot;Raichu&quot;</span>, 60, [0, 0]];   party[1][2] = party[1][2] - 10;
+      var compound call bag = [];         [] = an empty list · compound</code></pre>
+<h2 id="user-defined-types-type-0-10-1">user-defined types (Type · 0.10.1)</h2>
+<pre class="code ref"><code>  Type Vec{ var float call x; var float call y; }          a field is var type call name; (default: = value)
+  Type Monster{
+      var string call name = <span class="s">&quot;slime&quot;</span>;   var int call hp = 30;
+      var Vec call pos = Vec(1.5, 2);   var list call tags = [<span class="s">&quot;a&quot;</span>];   var compound call bag = [];
+  }
+  var Monster call m;                 every field gets its default (none written: 0 / <span class="s">&quot;&quot;</span> / [] / zero matrix / that type&#x27;s default)
+  var Monster call o = Monster(<span class="s">&quot;orc&quot;</span>, 80);   fields in order · the rest take defaults · Monster() = all defaults
+  <span class="a">o</span>.<span class="f">hp</span> = <span class="a">o</span>.<span class="f">hp</span> - 5;   <span class="a">o</span>.<span class="f">pos</span>.<span class="f">x</span> = 10;   <span class="a">o</span>.<span class="f">tags</span>[2] = <span class="s">&quot;boss&quot;</span>;   print(<span class="s">&quot;%o.name%&quot;</span>);
+  · a type name is one per project · made in any .<span class="f">jb</span> · .<span class="f">jbl</span>, usable in every file (start it with a capital letter)
+  · field names · types are checked before running (<span class="a">o</span>.<span class="f">hpp</span> · <span class="a">o</span>.<span class="f">hp</span> = <span class="s">&quot;x&quot;</span> get a red line) · a field default may only use numbers · text · [ ] · arithmetic · making another type
+  · copied like a value — after var Monster call b = o; changing b leaves o as it was · also copied when passed to and returned from functions
+      func Monster hurt(Monster m, int d){ <span class="a">m</span>.<span class="f">hp</span> = <span class="a">m</span>.<span class="f">hp</span> - d; returnVal(m); }      o = hurt(o, 15);
+  · ==  != compare every field · print · <span class="s">&quot;&quot;</span> + o → Monster{name: <span class="s">&quot;orc&quot;</span>, hp: 80, …}
+  · cannot go in a list → put it in a compound (var compound call ms = [m, o];)
+      take it out into a typed variable: var Monster call b = ms[2];   (not ms[2].<span class="f">name</span> directly — the type is only known when running)
+  · JSON: toJson(o) → {<span class="s">&quot;name&quot;</span>:<span class="s">&quot;orc&quot;</span>,<span class="s">&quot;hp&quot;</span>:80,…} · Monster(fromJson(<span class="s">&quot;…&quot;</span>)) fills fields by name from a compound (missing fields take defaults)
+  · data · Store (<span class="a">db</span>.<span class="f">set</span> / <span class="a">db</span>.<span class="f">get</span>) · the network carry it as JSON with field names
+  · a type cannot hold itself as a field (Type Node{ var Node call next; } is an error) — use a compound field for many</code></pre>
+<h2 id="function-values-func-types-0-10-1">function values (func types · 0.10.1)</h2>
+<pre class="code ref"><code>  func float dbl(float x){ returnVal(x * 2); }
+  var func(float) float call f = dbl;      a function type = func(parameter types, …) return type (types only, no names)
+  f(3);   var float call y = f(3) * 2;     call through the variable — as a statement or in an expression (in an expression, like any function, it cannot wait)
+  var func(string) call h = noop;         no return value → leave the return type out (cannot be called in an expression)
+  func float twice(func(float) float g, float x){ returnVal(g(g(x))); }       twice(dbl, 3) → 12
+  func func(float) float pick(bit big){ if [big]{ returnVal(sq); } returnVal(dbl); }    a function that returns a function
+  · what goes in: named funcs (this file · <span class="a">jaw</span>.<span class="f">extends</span> parents · library functions <span class="a">fx</span>.<span class="f">half</span>) · method values (<span class="a">objectId</span>.<span class="f">function</span>) · anonymous functions — closures that capture outer variables work too (see anonymous functions below)
+  · parameter and return types must match exactly (checked before running) · a function must be given when declared (no empty function value)
+  · a .<span class="f">jb</span> function runs on the variables of the file (object) where the value was made · a library function on its library&#x27;s variables (same as calling it directly)
+  · as a type field: Type Button{ var func(string) call onClick = noop; }   (a default function name is required)
+      to call it, take it into a variable first: var func(string) call h = <span class="a">b</span>.<span class="f">onClick</span>; h(<span class="s">&quot;a&quot;</span>);   (not <span class="a">b</span>.<span class="f">onClick</span>(<span class="s">&quot;a&quot;</span>) directly)
+  · ==  != : the same function? · print · <span class="s">&quot;&quot;</span> + f → &lt;func dbl(float) float&gt;
+  · it points at code, not data — cannot go into lists · compound · data · toJson · Store · the network · as (nor can a type with a function field)
+  · not as a public variable · a function-type variable cannot share its name with a function (f(…) would be ambiguous)
+  · method values: var func(int) call heal = <span class="a">hero</span>.<span class="f">heal</span>;   heal(5); = <span class="a">hero</span>.<span class="f">heal</span>(5);  (runs on that object&#x27;s file · variables when called · runtime error if the object is gone)
+  · anonymous functions: func(type name, …) returnType { … }   anywhere a value goes — pass it · a variable · type fields take named functions only
+      var func(float) float call tri = func(float x) float { returnVal(x * 3); };     apply(func(float x) float { returnVal(x + 1); }, 2)
+      using an outer (run · function) variable captures it (closure) — its value is copied when the function is made (later changes outside do not affect it · each loop pass keeps its own value)
+      a value-captured variable is read-only — to change it capture it with ref(name, …): it shares the same slot as outside (changes show outside · it lives on after the outer function ends)
+      var int call count = 0;   var func() int call next = func() int ref(count) { count = count + 1; returnVal(count); };
+      · file variables (top-level var) are always shared (no ref needed) · parameters and string parameters cannot be ref · print → &lt;func(float) float&gt;
+  · straight onto a server route: <span class="a">zer</span>.<span class="f">handle</span>(<span class="s">&quot;srv&quot;</span>, <span class="s">&quot;GET /api/score&quot;</span>, score);  — see the Zerver docs</code></pre>
+<h2 id="data-raw-bytes">data (raw bytes)</h2>
+<pre class="code ref"><code>  var data call d = value;       <span class="s">&quot;data&quot;</span> (a bundle of bytes) that takes anything and goes into anything
+                               · number → 8-byte float · string → UTF-8 · matrix · list · compound → JSON text
+  var int call n = d;            reading it forces the bytes into the receiving type — skipped if they do not fit
+                               · numbers only from 8 bytes · strings only from valid UTF-8 · list · matrix · compound only from JSON [ ]
+                               · when skipped: an assignment keeps the old value · a declaration · parameter gets the default
+  print(d);   <span class="s">&quot;&quot;</span> + d             shown as hex (over 64 bytes: the first 32 bytes … (size B))
+                               · no calculation (+ - == …) · cannot go into a list · compound (move it into another type first)
+  <span class="a">data</span>.<span class="f">d</span>.<span class="f">getPart</span>(start, end)     the bytes of that range (data · in expressions) — indexes from 0 · end excluded (getPart(0, 4) = first 4 bytes)
+                               · out-of-range parts are cut off · end &lt; start gives empty data
+  <span class="a">data</span>.<span class="f">d</span>.<span class="f">setPart</span>(start, end, v); replace that range with the bytes of v (the length may differ · start = end inserts)
+                               · data connected to the camera · microphone is disconnected first (the bytes of that moment are changed)
+  <span class="a">jaw</span>.<span class="f">copyFileData</span>(<span class="s">&quot;path&quot;</span>) as (<span class="s">&quot;var&quot;</span>); put a project file&#x27;s bytes into a data variable (files written this run too)
+  <span class="a">jaw</span>.<span class="f">overWriteFile</span>(v, <span class="s">&quot;path&quot;</span>);  overwrite a file with the bytes of v · written to the same place as genJson
+                               · cannot write code (.<span class="f">jb</span> · .<span class="f">jbl</span>) · <span class="a">project</span>.<span class="f">jbs</span> · libraries (.<span class="f">jbx</span>)</code></pre>
+<h2 id="math-functions-in-expressions-jaw-sin-30-works-too">Math functions (in expressions · jaw.sin(30) works too)</h2>
+<pre class="code ref"><code>  sin(deg) cos(deg) tan(deg)         angles are in degrees by default   sin(30) → 0.5
+  sinRad(x) cosRad(x) tanRad(x)      the Rad suffix = radians   sinRad(pi() / 2) → 1
+  asin acos atan atan2(y, x)         results in degrees  (asinRad … atan2Rad give radians)
+  sqrt(x) pow(a, b) ln(x) log10(x)   pi()
+  abs(x) min(a, b) max(a, b)         int when all values are ints
+  floor(x) ceil(x) round(x)          → int
+  digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
+  random(a, b)                       random number from a up to (not including) b
+  values that can&#x27;t be calculated (sqrt(-1), asin(2) …) are run errors
+  no matrix-to-matrix + - yet (elements can be calculated)</code></pre>
+<h2 id="string-functions-in-expressions-jaw-strlen-s-works-too">String functions (in expressions · jaw.strLen(s) works too)</h2>
+<pre class="code ref"><code>  characters are numbered from 1 · a Hangul syllable or an emoji is one character
+  strLen(s)                       number of characters → int   strLen(<span class="s">&quot;abc&quot;</span>) → 3
+  subStr(s, from, count)          count characters from the from-th   subStr(<span class="s">&quot;Jawbreaker&quot;</span>, 4, 5) → <span class="s">&quot;break&quot;</span>
+  charAt(s, n)                    the n-th character (<span class="s">&quot;&quot;</span> if none)
+  findStr(s, t)                   position of the first t → int (0 if none)
+  replaceStr(s, old, new)         replace every old
+  upperStr(s) · lowerStr(s)       A-Z upper · lower case
+  trimStr(s)                      remove spaces · line breaks at both ends
+  startsWith(s, t) · endsWith(s, t)   1 (bit) if s starts · ends with t
+  toInt(s) · toFloat(s)           string → number (0 if it isn&#x27;t a number)   toInt(<span class="s">&quot; 42 &quot;</span>) → 42
+  splitStr(s, sep)                split into a list — only straight into a list variable
+                                  var list call a = splitStr(<span class="s">&quot;a,b,c&quot;</span>, <span class="s">&quot;,&quot;</span>);   (sep <span class="s">&quot;&quot;</span> = one character each)
+  joinStr(list, sep)              join the items into text   joinStr([<span class="s">&quot;a&quot;</span>, 1], <span class="s">&quot;|&quot;</span>) → <span class="s">&quot;a|1&quot;</span>
+  toJson(v) · fromJson(<span class="s">&quot;…&quot;</span>)       value → JSON text · JSON text → compound ({ } → [[<span class="s">&quot;name&quot;</span>, value], …] — read with c[<span class="s">&quot;name&quot;</span>] · error on that line if wrong)
+  urlEncode(s) · urlDecode(s)     text for a URL (%XX) · back (+ → space)
+  base64(s) · fromBase64(s)       UTF-8 → base64 · back (<span class="s">&quot;&quot;</span> if wrong)
+  sha256Str(s)                    SHA-256 (64 hex characters · do not store passwords as they are — mix with randomToken)
+  randomToken(n)                  n hex characters from a secure random source (1 ~ 1024 · login tokens …)
+  number → string: <span class="s">&quot;&quot;</span> + value   (<span class="a">e</span>.<span class="f">g</span>. <span class="s">&quot;score: &quot;</span> + score)</code></pre>
+<h2 id="current-time-in-expressions-values-this-computer-s-time-zone">Current time (in expressions · values · this computer&#x27;s time zone)</h2>
+<pre class="code ref"><code>  <span class="a">jaw</span>.<span class="f">nowYear</span> · <span class="a">jaw</span>.<span class="f">nowMonth</span> · <span class="a">jaw</span>.<span class="f">nowDate</span>   year · month (1 – 12) · day (1 – 31) → int
+  <span class="a">jaw</span>.<span class="f">nowDay</span>                      day of the week → int (0 Sun · 1 Mon · 2 Tue · 3 Wed · 4 Thu · 5 Fri · 6 Sat)
+  <span class="a">jaw</span>.<span class="f">nowHour</span> · <span class="a">jaw</span>.<span class="f">nowMinute</span> · <span class="a">jaw</span>.<span class="f">nowSecond</span> · <span class="a">jaw</span>.<span class="f">nowMilli</span>   hour (0 – 23) · minute · second · millisecond (0 – 999) → int
+  <span class="a">jaw</span>.<span class="f">nowTime</span>                     seconds since 1970-01-01 UTC → float (fraction = below a second · EXE · HTML: smooth down to microseconds · for timing)
+  <span class="a">jaw</span>.<span class="f">nowUtc</span>                      the UTC offset in use (hours) → float — at first this computer&#x27;s time zone (Korea = 9 · exported HTML · APK use the browser&#x27;s)
+  <span class="a">jaw</span>.<span class="f">timeSetUtc</span>(hours);          from then on nowYear ~ nowSecond · nowDay are UTC+hours (-14 ~ 14 · 9 = Korea · 5.5 = India · nowTime · nowMilli unchanged)
+  <span class="a">jaw</span>.<span class="f">setFps</span>(n);                frames per second (1 – 1000 · default 60) — drawing, <span class="a">oje</span>.<span class="f">waitF</span> / frame waits and click checks all follow it · above the monitor refresh rate (<span class="a">e</span>.<span class="f">g</span>. 165 Hz) it stops at the refresh rate · movement timed with <span class="a">jaw</span>.<span class="f">now</span> stays the same at any rate
+  <span class="a">jaw</span>.<span class="f">setMaxCore</span>(n);            (variable position only = between Use and run) maximum number of cores the engine splits work across (main thread included) — split work: terrain texture baking · Fluwery liquid steps · liquid surface meshing · the first optix shadow pass · other commands and run blocks are placed by the OS automatically — 0 = automatic (the PC&#x27;s cores · up to 8) · more than the PC has = the PC&#x27;s core count · HTML is always 1
+  <span class="a">jaw</span>.<span class="f">setCoreShare</span>([70, 20, 10]);  (variable position only = between Use and run) splits one core (100) among virtual cores 0, 1, 2 … — runs registered with run setVirtualCore(k) get turns by their share (runs take turns one at a time) · if the sum is below 100 the rest goes to unregistered runs (otherwise 5) · 0 = a tiny share (never stops) · [] = automatic · the engine (drawing) always goes first · automatic share: while frames are late, terrain baking does not borrow worker threads (with 2 cores or fewer it works half the time) · HTML: does nothing
+                                  · a client can send its <span class="a">jaw</span>.<span class="f">nowUtc</span> to the server so times are stamped in that person&#x27;s zone
+  read fresh every time · works inside strings too: print(<span class="s">&quot;%jaw.nowHour%:%jaw.nowMinute%&quot;</span>);
+  <span class="a">jaw</span>.<span class="f">copyText</span>(<span class="s">&quot;text&quot;</span>);          puts text on the clipboard (EXE · HTML · APK)
+  <span class="a">jaw</span>.<span class="f">pasteText</span>() as (<span class="s">&quot;s&quot;</span>);     the clipboard text → a string variable (empty or unreadable → <span class="s">&quot;&quot;</span> · HTML: the browser asks for permission · waits up to 10 s)
+                                  · <span class="a">e</span>.<span class="f">g</span>. copy a Locmitt code to send it by messenger, then paste the code you got back
+  <span class="a">jaw</span>.<span class="f">textInput</span>(1);              turns text input on (0 = off) — uses the device&#x27;s own input method (Korean <span class="a">etc</span>.) · on phones (HTML · APK) tapping the screen opens the keyboard
+  <span class="a">jaw</span>.<span class="f">inputText</span>                  the typed text → string (incl. text being composed) · <span class="a">jaw</span>.<span class="f">inputDone</span> → bit (1 after Enter)
+  <span class="a">jaw</span>.<span class="f">setInput</span>(<span class="s">&quot;&quot;</span>);              replaces the input line (usually <span class="s">&quot;&quot;</span> to clear) · resets inputDone — after Enter nothing more is taken until this is called
+                                  · Ctrl+V paste · Ctrl+C copy the line · <span class="a">e</span>.<span class="f">g</span>. if [<span class="a">jaw</span>.<span class="f">inputDone</span> == 1]{ print(<span class="a">jaw</span>.<span class="f">inputText</span>); <span class="a">jaw</span>.<span class="f">setInput</span>(<span class="s">&quot;&quot;</span>); }
+  <span class="a">jaw</span>.<span class="f">Lang</span>                       the player&#x27;s language → string — ko · en · ja · zh-CN · zh-TW · others the first part (fr · de …) · <span class="a">e</span>.<span class="f">g</span>. if [<span class="a">jaw</span>.<span class="f">Lang</span> == <span class="s">&quot;ko&quot;</span>]{ print(<span class="s">&quot;안녕&quot;</span>); }
+  <span class="a">jaw</span>.<span class="f">maxCore</span>                    number of cores in use now → int (the value set with <span class="a">jaw</span>.<span class="f">setMaxCore</span> · the chosen count when automatic)
+  <span class="a">e</span>.<span class="f">g</span>. if [<span class="a">jaw</span>.<span class="f">nowDay</span> == 0 or <span class="a">jaw</span>.<span class="f">nowDay</span> == 6]{ print(<span class="s">&quot;weekend&quot;</span>); }</code></pre>
+<h2 id="network-servers-web-apis-zerver-jbl-use-zerver-call-zer">Network · servers · web APIs → Zerver.jbl (Use Zerver call zer;)</h2>
+<pre class="code ref"><code>  (0.10.2) shared buffer — var data call b = <span class="a">jaw</span>.<span class="f">share</span>(bytes);   zero-filled fixed-size data · stays at the same place until the program ends
+                               · goes to C (jb_buf) · Python (memoryview) · JS (ArrayBuffer) as the same memory, no copy · copies (var data call c = b;) share the bytes
+  <span class="a">data</span>.<span class="f">b</span>.<span class="f">f64</span>(i) · i32(i) · u8(i) · size()    the i-th 8-byte float · 4-byte int · byte (in expressions · this machine&#x27;s byte order)
+  <span class="a">data</span>.<span class="f">b</span>.<span class="f">setF64</span>(i, v); · setI32 · setU8     write in place (everyone sharing the buffer sees it at once) · a shared buffer cannot use a size-changing setPart</code></pre>
+<h2 id="c-c-sub-languages-jawbreaker-dev">C · C++ sub-languages (JawBreaker Dev.)</h2>
+<pre class="code ref"><code>  Use c <span class="s">&quot;lib/x.c&quot;</span> call m;   ·   Use cpp <span class="s">&quot;lib/x.cpp&quot;</span> call v;
+  C side: #include <span class="s">&quot;jdh.h&quot;</span>  JB_EXPORT int add(int a, int b) { return a + b; }   → var int call n = <span class="a">m</span>.<span class="f">add</span>(1, 2);
+  types: int · bool (bit) · double (float) · const char * (string) · void — jdh compiles them when running · exporting
+  Use cs <span class="s">&quot;lib/X.cs&quot;</span> call k;   C# [JbExport] public static methods (int · bool · double · string) — EXE only · needs the .<span class="f">NET</span> SDK</code></pre>
+<h2 id="python-sub-language-exe-html-apk-early-support">Python sub-language (EXE · HTML · APK · early support)</h2>
+<pre class="code ref"><code>  Use python <span class="s">&quot;lib/calc.py&quot;</span> call calc;   top-level defs of the file become commands (names starting with _ are hidden)
+      def add(a: int, b: int) -&gt; int: return a + b      → var int call n = <span class="a">calc</span>.<span class="f">add</span>(1, 2);
+      type hints: int · float · str (string) · bool (bit) = checked · others / none = any value · -&gt; None = no value (statement only)
+      list · tuple · dict ↔ compound (dict → [[<span class="s">&quot;name&quot;</span>, value], …]) · bytes ↔ data · None → default of the receiving type
+      parameters with defaults may be left out · *args = any number after · other .<span class="f">py</span> files of the project via import
+  Use python call py;   <span class="a">py</span>.<span class="f">exec</span>(<span class="s">&quot;code&quot;</span>);   <span class="a">py</span>.<span class="f">eval</span>(<span class="s">&quot;expr&quot;</span>) → value   <span class="a">py</span>.<span class="f">set</span>(<span class="s">&quot;name&quot;</span>, v);   <span class="a">py</span>.<span class="f">get</span>(<span class="s">&quot;name&quot;</span>) → value
+  · a Python exception = an error on that JB line (ValueError: … (lib/<span class="a">calc</span>.<span class="f">py</span>:12)) · print goes to the log · CPython inside the runner (same process)
+  · jdh run uses JDH&#x27;s Python (sdk\python) · build exe puts Python into the EXE and unpacks it to &lt;name&gt;_data\python on first run (about +11 MB)
+  · Only modules go into the game (the Used files + project .<span class="f">py</span> they import · package <span class="a">__init__</span>.<span class="f">py</span>) — server-side .<span class="f">py</span> (<span class="a">server</span>.<span class="f">py</span> <span class="a">etc</span>.) and unused .<span class="f">py</span> stay out · names decided at run time (importlib · __import__) are not found
+  · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
+  · import jb — <span class="a">jb</span>.<span class="f">read_text</span>(<span class="s">&quot;data/a.txt&quot;</span>) · <span class="a">jb</span>.<span class="f">read_bytes</span>(path) (project files · missing = FileNotFoundError) · <span class="a">jb</span>.<span class="f">log</span>(…) (log) · <span class="a">jb</span>.<span class="f">call</span>(<span class="s">&quot;alias.func&quot;</span>, args…) (calls a func of a Used .<span class="f">jbl</span> · its error = Python RuntimeError)
+  · pip packages = the lib/site/ folder (<span class="a">sys</span>.<span class="f">path</span> · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy <span class="a">etc</span>.) only in EXE (Windows wheels)</code></pre>
+<h2 id="variable-house-js-running-files-in-other-languages-0-10-2-exe">variable house · JS · running files in other languages (0.10.2 · EXE)</h2>
+<pre class="code ref"><code>  <span class="a">jaw</span>.<span class="f">setVarHouse</span>(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])
+                               · house variables work like normal ones but live in the buffer · C · Python · JS read and write the same place by name · same name + same type again = same place (value kept)
+  Use js <span class="s">&quot;lib/x.js&quot;</span> call m;      top-level functions of a JS file (export function in a module) as commands — values follow the Python rules · shared buffer = ArrayBuffer · Use js call js;  <span class="a">js</span>.<span class="f">exec</span>(<span class="s">&quot;code&quot;</span>)  <span class="a">js</span>.<span class="f">eval</span>(<span class="s">&quot;expr&quot;</span>) → value  <span class="a">js</span>.<span class="f">set</span>(<span class="s">&quot;name&quot;</span>, v)  <span class="a">js</span>.<span class="f">get</span>(<span class="s">&quot;name&quot;</span>)
+  <span class="a">jaw</span>.<span class="f">setup</span>(<span class="s">&quot;ai.py&quot;</span>);  <span class="a">jaw</span>.<span class="f">sendto</span>(<span class="s">&quot;phys.c&quot;</span>);   .<span class="f">py</span> · .<span class="f">js</span> · .<span class="f">c</span> · .<span class="f">cpp</span> files run like .<span class="f">jb</span> (a flow · any folder of the project) · <span class="a">project</span>.<span class="f">jbs</span> main may be .<span class="f">py</span> · .<span class="f">js</span> · .<span class="f">c</span> too
+                               · .<span class="f">c</span> · .<span class="f">cpp</span> start at JAW_MAIN { … } · .<span class="f">py</span> · .<span class="f">js</span> from the top of the file · C · JS need jdh run · build (compiled into the runtime)
+  JawHelper — C: #include <span class="s">&quot;JawHelper.h&quot;</span> · Python: from JawHelper import … · JS: import { … } from <span class="s">&quot;JawHelper&quot;</span>
+    setUpJaw(<span class="s">&quot;file&quot;</span>) = <span class="a">jaw</span>.<span class="f">setup</span>  ·  sendJaw(<span class="s">&quot;file&quot;</span>) = <span class="a">jaw</span>.<span class="f">sendto</span> (this flow ends)  ·  jawWait(ms) = <span class="a">jaw</span>.<span class="f">wait</span> (put it in long loops)
+    jawVar(<span class="s">&quot;hp&quot;</span>) house variable (C: jawVarInt · jawVarFloat · jawVarBit · jawVarMatrix(name, rows, cols) → pointer · Python: .<span class="f">value</span> · matrix = numpy · JS: typed array [0])
+    jawHouse(bytes) the house (made if missing · when the start file is C · Python · JS)
+    transmit: transmittToOther(<span class="s">&quot;id&quot;</span>, value, <span class="s">&quot;type&quot;</span>) · isTransmitted(<span class="s">&quot;id&quot;</span>) (bit · something unread) · transmittType(<span class="s">&quot;id&quot;</span>) (the type it came as) · transmittContent(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;type&quot;</span>) (the value in that type · reading sets isTransmitted to 0)
+          JB: <span class="a">jaw</span>.<span class="f">transmittToOther</span>(<span class="s">&quot;id&quot;</span>, value, type); (value = a variable or expression · no type means string) · <span class="a">jaw</span>.<span class="f">isTmed</span>(<span class="s">&quot;id&quot;</span>) · <span class="a">jaw</span>.<span class="f">TmCn</span>(<span class="s">&quot;id&quot;</span>, type) — all languages · all files share one mailbox (the latest per id) · a type mismatch is an error (a catchable exception in Python · JS)
+    engine commands directly: C jawCall(<span class="s">&quot;DisPlayer.setObjPos&quot;</span>, <span class="s">&quot;[\&quot;hero\&quot;, [1, 2]]&quot;</span>) · jawGet(…, out, n) (value = JSON) · jawUse(<span class="s">&quot;DisPlayer&quot;</span>, <span class="s">&quot;dis&quot;</span>)
+                    Python · JS: <span class="a">jaw</span>.<span class="f">DisPlayer</span>.<span class="f">setObjPos</span>(<span class="s">&quot;hero&quot;</span>, [1, 2]) · <span class="a">jaw</span>.<span class="f">use</span>(<span class="s">&quot;SeongBin&quot;</span>, <span class="s">&quot;cam&quot;</span>) → <span class="a">jaw</span>.<span class="f">cam</span>.… · <span class="a">jaw</span>.<span class="f">call</span>(<span class="s">&quot;library.command&quot;</span>, …)
+  · each flow has its own thread like a run · only one runs at a time (global lock) · house variables sync when turns change and around C · Python · JS calls
+  · the JS engine (QuickJS) is added only to games that use JS (+about 0.7 MB) · not yet in HTML · APK · Lite</code></pre>
+<h2 id="saving-json">Saving JSON</h2>
+<pre class="code ref"><code>  <span class="a">jaw</span>.<span class="f">setJson</span>(<span class="s">&quot;id&quot;</span>, value);        keep a value under id (a copy at that moment) — number · string · matrix · list · compound
+                                   a bare [ … ] is a compound:  <span class="a">jaw</span>.<span class="f">setJson</span>(<span class="s">&quot;save&quot;</span>, [3, <span class="s">&quot;Lee&quot;</span>, [10, 20]]);
+                                   · writing the same id again replaces it
+  <span class="a">jaw</span>.<span class="f">genJson</span>(<span class="s">&quot;path.json&quot;</span>, <span class="s">&quot;id&quot;</span>);  save the kept value as a JSON file   → [3,<span class="s">&quot;Lee&quot;</span>,[10,20]]
+                                   · number → number · string → <span class="s">&quot;…&quot;</span> · list · compound → [ … ]
+                                   · matrix: one row → [x, y], several rows → [[…], […]]
+                                   · path: from the project root (./ = from this file) · folder/<span class="a">name</span>.<span class="f">json</span> works · overwrites
+                                   · editor: a .<span class="f">json</span> file appears in the project (explorer · save the project to keep it)
+                                   · C program: written relative to the folder it runs in · exported HTML: the file downloads
+  <span class="a">jaw</span>.<span class="f">loadJson</span>(<span class="s">&quot;path.json&quot;</span>, <span class="s">&quot;var&quot;</span>);  read a JSON file into a compound variable (its old value is replaced)
+                                   var compound call sav;   <span class="a">jaw</span>.<span class="f">loadJson</span>(<span class="s">&quot;save/s.json&quot;</span>, <span class="s">&quot;sav&quot;</span>);   print(sav[2]);
+                                   · the variable name goes in <span class="s">&quot;quotes&quot;</span> · that variable must be a compound
+                                   · [ ] → compound · numbers · strings as they are · true/false → 1/0 · null → 0
+                                   · a matrix saved as [x, y] comes back as a compound (take items like sav[3][1])
+                                   · a non-[ ] top level becomes [value] · { } (objects) aren&#x27;t read (error)
+                                   · files written by genJson in this run are read right away · a C program reads relative to its folder</code></pre>
+<h2 id="libraries-jbl-lib-folder">Libraries (.jbl, lib/ folder)</h2>
+<pre class="code ref"><code>  Lib id greet parent base;    identified by id; parent is optional
+  define only var / func — inherits the parent&#x27;s functions and variables
+  func hello(string who){ ... }
+  from another file:  Use greet call g;   <span class="a">g</span>.<span class="f">hello</span>(<span class="s">&quot;x&quot;</span>);
+  func int add(int a, int b){ returnVal(a + b); }
+                               a value-returning function — the return type follows func (int float string bit matrix[rows, cols] list compound)
+  from another file:  var int call s = <span class="a">g</span>.<span class="f">add</span>(1, 2);   print(<span class="a">g</span>.<span class="f">add</span>(3, 4) * 2);
+  · ending without returnVal(value) gives 0 / <span class="s">&quot;&quot;</span> / an empty list / a zero matrix · calling it as a statement <span class="a">g</span>.<span class="f">add</span>(1, 2); is fine (value dropped)
+  · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller&#x27;s variable alone)
+      func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
+      func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+      var compound call p = [<span class="s">&quot;Pikachu&quot;</span>, 35]; p = <span class="a">g</span>.<span class="f">hit</span>(p, 10);   a bare [ … ] works too: <span class="a">g</span>.<span class="f">hit</span>([<span class="s">&quot;Squirtle&quot;</span>, 44], 3);
+    · a returned list · compound goes into a variable, print or another function (taking an item right away like <span class="a">g</span>.<span class="f">f</span>()[1] isn&#x27;t supported yet)
+  · a function called inside an expression runs to the end at once, without waiting
+    → wait · <span class="a">dis</span>.<span class="f">waitF</span> · moveObj … for · sendto can&#x27;t be used inside it</code></pre>
+<h2 id="built-in-libraries">Built-in libraries</h2>
+<pre class="code ref"><code>  jawbreaker   this reference
+  DisPlayer    display library → see <span class="a">DisPlayer</span>.<span class="f">jbl</span>   (Use DisPlayer call dis;)
+  colliders    under DisPlayer · velocity → see <span class="a">colliders</span>.<span class="f">jbl</span>   (Use colliders call col;)
+  Canvas       under DisPlayer · input (clicks · mouse) · scenes → see <span class="a">Canvas</span>.<span class="f">jbl</span>   (Use Canvas call can;)
+  Magellan     under DisPlayer · images · textures · sound files → see <span class="a">Magellan</span>.<span class="f">jbl</span>   (Use Magellan call mag;)
+  soundMaster  under Magellan · speakers · sound effects · spatial sound → see <span class="a">soundMaster</span>.<span class="f">jbl</span>   (Use soundMaster call sou;)
+  SeongBin     under Canvas · cameras → see <span class="a">SeongBin</span>.<span class="f">jbl</span>   (Use SeongBin call seo;)</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>

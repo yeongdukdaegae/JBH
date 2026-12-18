@@ -1,0 +1,98 @@
+/* 설명서 · AI 가이드 · 레퍼런스 (tools/gensite.py 가 만드는 페이지) — 소개 페이지와 같은 색 · 글꼴 · 네모 모서리 · 그라데이션 없음 */
+:root{
+  --bg:#0e0e10; --panel:#16171a; --panel2:#242529; --sel:#3e4046; --line:#303237; --text:#d6d8dd; --dim:#767a82; --strong:#f0f1f3; --code:#0e0e10;
+  --jaw:#255ff5; --jaw-text:#5b86ff;
+  --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b; --cmt:#6f6a8a;
+  --sans:"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"D2Coding",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#ffffff;--panel:#f6f7f9;--panel2:#ebecf0;--sel:#dee0e5;--line:#d6d8de;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--code:#f6f7f9;--jaw-text:#255ff5;
+    --mint:#0a8764;--pink:#d02464;--lemon:#a86800;--grape:#6840d6;--sky:#146ec8;--peach:#c46014;--cmt:#969696;color-scheme:light}
+}
+@media (prefers-color-scheme:dark){svg rect[fill="#111"],.mono rect{stroke:var(--line)}svg rect[fill="#111"]{stroke-width:1.5}.mono rect{stroke-width:6}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+[id]{scroll-margin-top:100px}   /* 맨 위 메뉴 + 탭 줄에 가리지 않게 */
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 var(--sans)}
+a{color:var(--jaw-text)}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:2px}
+code{font-family:var(--mono);font-size:.92em}
+
+/* 맨 위 (다른 페이지와 같음) */
+header{position:sticky;top:0;z-index:6;background:var(--panel);border-bottom:1px solid var(--line)}
+header .in{max-width:1200px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:20px}
+.found{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:16px;color:var(--strong);flex:none}
+.found svg{width:26px;height:26px}
+.products{display:flex;gap:2px;margin-left:auto}
+.products a{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 7px;font-size:13px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap}
+.products a svg{width:20px;height:20px;flex:none}
+.products a:hover{color:var(--text);background:var(--panel2)}
+.products a[aria-current=page]{color:var(--strong);background:var(--sel)}
+.products .label{font-size:12px;color:var(--dim);padding-right:8px;align-self:center}
+@media (max-width:560px){.products .label{display:none}.products a span{display:none}.products a{padding:6px}}
+
+/* 설명서 탭 줄 */
+.tabs{position:sticky;top:52px;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs .in{max-width:1200px;margin:0 auto;padding:0 20px;display:flex;align-items:stretch;gap:2px;overflow-x:auto}
+.tabs a{padding:10px 12px;font-size:13px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
+.tabs a:hover{color:var(--text)}
+.tabs a[aria-current=page]{color:var(--strong);border-bottom-color:var(--jaw)}
+.tabs .ver{margin-left:auto;align-self:center;font:12px var(--mono);color:var(--dim);padding-left:12px}
+
+/* 왼쪽 목차 + 본문 */
+.page{max-width:1200px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px}
+.side{position:sticky;top:101px;align-self:start;max-height:calc(100vh - 101px);overflow:auto;padding:28px 0 40px;font-size:13px}
+.toc{display:flex;flex-direction:column;margin-bottom:22px}
+.toc b{font-size:12px;color:var(--dim);font-weight:600;margin-bottom:6px}
+.toc a{color:var(--dim);text-decoration:none;padding:4px 8px;border-left:2px solid var(--line)}
+.toc a:hover{color:var(--text);border-left-color:var(--sel)}
+.toc a[aria-current=page]{color:var(--strong);border-left-color:var(--jaw);background:var(--panel)}
+@media (max-width:900px){.page{grid-template-columns:1fr;gap:0}.side{position:static;max-height:none;padding:20px 0 0;border-bottom:1px solid var(--line)}.toc{flex-direction:row;flex-wrap:wrap;gap:2px}.toc b{width:100%}.toc a{border-left:0;background:var(--panel)}}
+
+main{padding:28px 0 80px;max-width:820px;min-width:0}
+.top{padding-bottom:20px;margin-bottom:8px;border-bottom:1px solid var(--line)}
+.kicker{font-size:13px;color:var(--dim)}
+h1{margin:4px 0 8px;font-size:clamp(26px,3.4vw,36px);line-height:1.2;color:var(--strong);font-weight:700}
+h1 code{font-size:1em}
+.lede{margin:0;color:var(--dim);font-size:16px}
+h2{margin:44px 0 10px;font-size:22px;line-height:1.3;color:var(--strong);font-weight:600;padding-top:6px}
+h3{margin:28px 0 6px;font-size:16px;color:var(--strong);font-weight:600}
+p{margin:0 0 12px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin:3px 0}
+b{color:var(--strong);font-weight:600}
+p code,li code,td code{background:var(--panel2);padding:1px 5px;color:var(--text)}
+.note{color:var(--dim);font-size:14px}
+
+/* 표 */
+.tbl{overflow-x:auto;margin:4px 0 18px;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--panel);color:var(--strong);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+
+/* 코드 */
+pre.code{margin:4px 0 18px;padding:14px 16px;overflow:auto;background:var(--code);border:1px solid var(--line);font:13.5px/1.6 var(--mono);color:var(--text)}
+@media (prefers-color-scheme:dark){pre.code{background:var(--panel)}}
+pre.ref{font-size:13px;white-space:pre}
+.k{color:var(--grape)}.t{color:var(--grape)}.r{color:var(--pink)}.s{color:var(--lemon)}.n{color:var(--peach)}.c{color:var(--cmt)}.f{color:var(--sky)}.a{color:var(--mint)}
+pre.ref .c{color:var(--dim)}
+
+/* 받을 파일 · 라이브러리 목록 */
+.files{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 18px}
+@media (max-width:640px){.files{grid-template-columns:1fr}}
+.file{display:block;padding:14px 16px;border:1px solid var(--line);background:var(--panel);text-decoration:none;color:var(--text)}
+.file:hover{border-color:var(--jaw)}
+.file b{display:block;font:600 14px var(--mono);color:var(--jaw-text);margin-bottom:2px}
+.file span{font-size:13px;color:var(--dim)}
+.reflist{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 18px}
+.reflist a{padding:6px 10px;background:var(--panel2);color:var(--text);text-decoration:none;font-size:13px}
+.reflist a:hover{background:var(--sel)}
+.reflist code{font-size:13px}
+
+footer{background:var(--panel);border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+footer .in{max-width:1200px;margin:0 auto;padding:14px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--dim)}
