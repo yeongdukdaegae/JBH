@@ -1179,6 +1179,7 @@ static const char *btLabel(int i, char *buf, int n) {
 }
 static char LBL[200][64];   /* 단추 id → 보이는 글 (emulator_ui "click …" 가 글로 찾음) */
 static void tbtn(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (id > 0 && id < 200) snprintf(LBL[id], sizeof LBL[id], "%s", label); btn(cv, &HTAB, x, y, w, h, id, label, enabled, on); }
+static int WANTSHOT;   /* 시작 · 프로젝트 열 때: 탭을 실제로 볼 때 처음 찍음 (보지 않으면 게임을 띄우지도 · 그림을 들고 있지도 않음) */
 static int reshotTick(void) { if (!RUNNING && !H->running()) capture(); return 0; }
 static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 중일 때만) */
     HitTab *t = &HTAB; int x = w - S(PW) - S(8), y = HDRH(), cw = S(PW) - S(4); (void)h;
@@ -1207,6 +1208,7 @@ static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 �
 static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; HitTab *t = &HTAB; t->n = 0; LH = H->cvLineH(cv, JDH_F_UI);
     int lw = LASTW, lh = LASTH; LASTW = w; LASTH = h;
+    if (WANTSHOT) { WANTSHOT = 0; if (!SHOT && !BUSY && !RUNNING) capture(); }
     H->cvFill(cv, 0, 0, w, h, C(JDH_C_BG));
     if (FULL) {   /* 전체화면: 게임 화면만 (머리 · 여백 없음) */
         H->cvFill(cv, 0, 0, w, h, 0);
@@ -1385,7 +1387,7 @@ static int samePath(const char *a, const char *b) {
 }
 static void onEvent(int ev, const char *arg, void *ud) {
     (void)ud;
-    if (ev == JDH_EV_PROJECT) { ROOT[0] = 0; PROOT[0] = 0; free(SHOT); SHOT = NULL; WHEN[0] = 0; free(MTEXT); MTEXT = NULL; MERR[0] = 0; H->cvShow(TAB, 0); capture(); mredraw(); }   /* 늘 있는 탭 */
+    if (ev == JDH_EV_PROJECT) { ROOT[0] = 0; PROOT[0] = 0; free(SHOT); SHOT = NULL; WHEN[0] = 0; free(MTEXT); MTEXT = NULL; MERR[0] = 0; H->cvShow(TAB, 0); WANTSHOT = 1; mredraw(); }   /* 늘 있는 탭 · 찍기는 탭을 볼 때 */
     else if (ev == JDH_EV_SAVE) {
         char mp[PN]; if (ROOT[0]) { macPath(mp, MSEL); if (arg && samePath(arg, mp)) { free(MTEXT); MTEXT = macLoad(MSEL); macCheck(); mredraw(); return; } }   /* 매크로 파일 = 그 탭에 반영 */
         if (!RUNNING) tmSet(TM_RESHOT, 1500, reshotTick);   /* 조금 뒤에 (▶ 가 저장한 바로 뒤라면 실행과 부딪치지 않게) */
@@ -1453,7 +1455,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
 #endif
     if (h->uSetting) h->uSetting(T("RES_BTN"), openRes, NULL);   /* 설정 「기능」 탭 */
     if (!h->uRunEnv || !h->cvNative) H->uLog(T("NO_RUNENV"));
-    if (*proj()) { h->cvShow(TAB, 0); capture(); }   /* 이미 프로젝트가 열려 있으면 */
+    if (*proj()) { h->cvShow(TAB, 0); WANTSHOT = 1; }   /* 이미 프로젝트가 열려 있으면 · 찍기는 탭을 볼 때 */
     H->uLog(T("LOG_ON"));
     return 1;
 }

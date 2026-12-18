@@ -4900,10 +4900,10 @@ static int emuClick(const wchar_t *text) {   /* 플러그인 탭의 단추를 �
 static void emuShot(void) {
     logLine(L"[emushot] plugins loaded=%d", NPLOAD);
     ShowWindow(hMain, SW_SHOWNORMAL); SetForegroundWindow(hMain);
+    for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) { if (i != CURD) { docStash(); docShow(i); } break; }   /* 미리보기는 Emulator 탭을 처음 볼 때 찍음 → 먼저 탭을 띄움 */
     DWORD t0 = GetTickCount(); while (!logHas(L"[Emulator] 미리보기") && GetTickCount() - t0 < 300000) stPump(500);
     logLine(L"[emushot] preview=%d (%lu ms)", logHas(L"[Emulator] 미리보기를 찍었습니다"), GetTickCount() - t0);
-    { int keep = CURD; for (int i = 0; i < NDOCS; i++) if (DOCS[i].kind == 3) { if (i != CURD) { docStash(); docShow(i); } stPump(1200); break; }   /* 미리보기는 Emulator 탭을 띄운 채 찍음 */
-      emuShotSave(L"preview"); (void)keep; }
+    stPump(1200); emuShotSave(L"preview");
     cmdRun(); t0 = GetTickCount();
     while (!logHas(L"[Emulator] 게임 화면") && GetTickCount() - t0 < 240000) { stPump(500); if (!childProc && GetTickCount() - t0 > 5000) break; }
     logLine(L"[emushot] run screen=%d running=%d (%lu ms)", logHas(L"[Emulator] 게임 화면"), childProc != NULL, GetTickCount() - t0);
