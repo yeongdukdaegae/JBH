@@ -1,20 +1,19 @@
 0.10.3
 追加
-- 送信: jaw.transmittToOther("id", 値, 型) · 受信 jaw.isTmed("id") (bit) · jaw.TmCn("id", 型) — 値に変数 · 式 · 型は int · float · bit · string · list · compound · matrix[r, c] · C · Python · JS も JawHelper の transmittToOther · isTransmitted · transmittType · transmittContent で同じ郵便箱 · JawHelper のエラーは Python · JS で例外として捕まえられる
-- オープンワールド: tra.setWorld("id", [x0, z0], タイルの大きさ, 高さ, "terrain/w_{x}_{z}.png", 半径) · tra.setWorldNoise("id", タイルの大きさ, 高さ, シード, 粗さ, 半径) — カメラの周りのタイルだけ読み込み、遠いものは下ろす (ファイルのないマスはノイズ地形) · ワールド id に与えたレイヤー · 草 · 散布 · ブラシは全タイルに適用 · heightAt などにワールド id をそのまま
-- oje.setStream("id", bit) — ワールド半径の外では描画 · 物理を止める (値はそのまま読める)
-- 原点移動 (命令なし): カメラが数 km 先へ行っても画面が震えない (描画の基準だけ追従 · コードの座標はそのまま)
-- tra.setCloud("画像", 高さ, 方向, 速さ) — 空の雲の層 (方向 = 角度または [x, z] · 太陽 · 月に従い昼 · 夕焼け · 夜) · 内蔵画像 "terra/cloud.png"
-- tra.setTerrainWater(浮力, 抵抗) — 地形の水 (visual 液体) に浮力 · 減速だけを与える (0 ~ 1 · 既定 0 = 力なし)
-- 大きな水: tra.setSea("id", 高さ, 色, 透明度) 果てしない海 · tra.setLake("id", [x, z], 高さ, 色, 透明度) 低い地形だけ満たす湖 · tra.setWave("id", 波高, 向き, 速さ, 粗さ) · tra.waveAt("id", [x, z]) · 岸の泡 · 水中の霧
-- jook.setFloat("id", 重さの比) — 海 · 湖に浮く (波に合わせて傾き · 水が遅くする) · tra.setSplash(bit) しぶき · 航跡 (既定オン)
-- tra.AutoMipMap(bit) — 水のミップマップ自動: 近くの波は細かく · 遠くは画面で細かすぎる波から消して縞模様なし (既定オン)
-- tra.setPoliage · setPoliagePoint — 植物の種類を決め、一点の周りに平均個数だけ植える (地形を問わない · コライダー 0 ~ 4 · 最大傾斜)
-- 点の霧: oje · dis.setFog([x, y, z] または "オブジェクト id", [dx, dy, dz], 広がり角, "#色", 半径, 濃さ, 間隔 ms, 寿命 ms, "霧 id") — 煙突の煙 · 湯気 · ドライアイス · 朝霧 (風 · 地面に沿って流れる · optix の光 · 霧の中の画面覆い) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
-- 湖: tra.setLakeLevel("id", 高さ) · tra.refillLake("id") · tra.setLakeAuto(bit) — 地形が変わると湖を自動で満たし直す (最初はオン)
+- オープンワールド: tra.setWorld("id", [x0, z0], タイルサイズ, 高さ, "terrain/w_{x}_{z}.png", 半径) · tra.setWorldNoise("id", タイルサイズ, 高さ, シード, 粗さ, 半径) — カメラ周辺のタイルだけ読み込み、遠ざかると解放 (ファイルのないマスはノイズ地形) · ワールド id に与えたレイヤー · 草 · 散布 · ブラシはすべてのタイルに適用
+- oje.setStream("id", bit) — ワールド半径の外では描画 · 物理を停止 (値はそのまま読める)
+- 大きな水: tra.setSea("id", 高さ, 色, 透明度) 果てしない海 · tra.setLake("id", [x, z], 高さ, 色, 透明度) 地形の低い所だけを満たす湖 · tra.setWave · tra.waveAt · 水際の泡 · 水中の霧 · tra.setLakeLevel · refillLake · setLakeAuto (地形が変わると満たし直す)
+- jook.setFloat("id", 重さの比) — 海 · 湖に浮く · tra.setSplash(bit) しぶき · tra.AutoMipMap(bit) 遠くの波の縞をなくす
+- tra.setTerrainWater(浮力, 抵抗) — 地形の水 (visual 液体) に浮力 · 減速 (0 ~ 1)
+- tra.setCloud("画像", 高さ, 方向, 速さ) — 空の雲の層 (太陽 · 月に合わせて昼 · 夕焼け · 夜 · 内蔵 "terra/cloud.png")
+- 植物: tra.setPoliage("id", "モデル", [最小, 最大サイズ], コライダー, 最大傾斜) · tra.setPoliagePoint([x, z], 平均数, 半径, "id") — 一点の周りに植える
+- 点の霧: oje · dis.setFog(位置 または "オブジェクト id", 方向, 広がり角, "#色", 半径, 濃さ, 間隔 ms, 寿命 ms, "霧 id") — 煙 · 湯気 · 朝霧 (風 · 地面に沿って流れる · optix の光) · setFogTexture · setFogRise · setFogWind · offFog · clearFog
+- 信号の送信: jaw.transmittToOther("id", 値, 型) · jaw.isTmed("id") · jaw.TmCn("id", 型) — C · Python · JS も JawHelper で同じ郵便受け
 改善
-- Fluwery の水が海 · 湖の水面下に入ると大きな水に混ざって消える (速く落ちると水しぶき)
-- wakppuBall のソフトボディ · Fluwery の粒子液体が Terra の地形の上に止まり、SteamFunk の煙は地面の下に入らなくなりました
+- 原点移動 (コマンドなし): 数 km 離れても画面が揺れない (コードの座標はそのまま)
+- 柔らかい物体と地形の衝突: wakppuBall · Fluwery は Terra の地面の上で止まり、SteamFunk の煙は地面を突き抜けない
+- Fluwery の水が海 · 湖に入ると混ざって消える (速く落ちるとしぶき)
+- JawBreaker Dev. のメモリ: プラグインなし 5.7 → 4.2 MB · プラグインすべて 9.0 → 5.2 MB (大きな表は初めて使うときに確保) · Emulator のプレビューはタブを初めて開いたときに撮る
 
 0.10.2
 追加
