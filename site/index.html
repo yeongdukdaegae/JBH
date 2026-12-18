@@ -79,7 +79,9 @@ h1{margin:10px 0 12px;font-size:clamp(44px,7vw,80px);line-height:1;letter-spacin
 .facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
 .facts span{font:600 12px var(--mono);padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--dim)}
 .spin-zone{padding:40px;margin:-40px;display:grid;place-items:center}
-.logo-link{display:block;line-height:0;border-radius:22%}   /* 누르면 소개 페이지 (jawbreaker/) */   /* 아이콘 둘레 40px 까지 = 「근처」 */
+.logo-link{display:block;line-height:0;border-radius:22%;transition:transform .22s cubic-bezier(.3,1.3,.5,1)}   /* 누르면 소개 페이지 (jawbreaker/) */
+.logo-link:hover,.logo-link:focus-visible{transform:scale(1.06)}   /* 닿으면 살짝 커지고 떨어지면 원래대로 (도는 것은 안의 svg 가 따로) */
+@media (prefers-reduced-motion:reduce){.logo-link{transition:none}}
 .logo.spin{animation:jawspin .7s cubic-bezier(.3,1.4,.5,1)}
 @keyframes jawspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.logo.spin{animation:none}}
