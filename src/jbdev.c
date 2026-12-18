@@ -4711,6 +4711,14 @@ static void uTreeMarkW(const char *rel, JdhColor c, const char *badge) {
 static void uStatusSlotW(const char *t) { wchar_t *w = u8w(t ? t : ""); wcsncpy(PLSLOT, w, 159); PLSLOT[159] = 0; free(w); if (hPath) InvalidateRect(hPath, NULL, FALSE); }
 static int uOpenProjectW(const char *dir) { if (!dir || !*dir) return 0; wchar_t *w = u8w(dir); for (wchar_t *q = w; *q; q++) if (*q == L'/') *q = L'\\'; DWORD a = GetFileAttributesW(w); int ok = a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY) && openProject(w); free(w); return ok; }
 static const char *uConfigDirW(void) { static char u[MAX_PATH * 3]; wchar_t a[MAX_PATH], p[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"APPDATA", a, MAX_PATH); if (!n || n >= MAX_PATH - 8) return ""; _snwprintf(p, MAX_PATH, L"%ls\\JDH", a); p[MAX_PATH - 1] = 0; CreateDirectoryW(p, NULL); WideCharToMultiByte(CP_UTF8, 0, p, -1, u, (int)sizeof u, NULL, NULL); return u; }
+static void plMem(const wchar_t *name, const char *step) {   /* JDH_PLMEM=파일: 플러그인마다 불러오기 · init 앞뒤 메모리 (CI 측정용) */
+    static wchar_t f[MAX_PATH]; static int got; if (!got) { got = 1; if (!GetEnvironmentVariableW(L"JDH_PLMEM", f, MAX_PATH)) f[0] = 0; } if (!f[0]) return;
+    typedef struct { DWORD cb, PageFaultCount; SIZE_T PeakWorkingSetSize, WorkingSetSize, a, b, c, d, PagefileUsage, PeakPagefileUsage, PrivateUsage; } PMCX;
+    static BOOL (WINAPI *gpmi)(HANDLE, void *, DWORD); if (!gpmi) *(FARPROC *)&gpmi = GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32GetProcessMemoryInfo");
+    PMCX pm; ZeroMemory(&pm, sizeof pm); pm.cb = sizeof pm; if (gpmi) gpmi(GetCurrentProcess(), &pm, sizeof pm);
+    FILE *o = _wfopen(f, L"ab"); if (!o) return; char nm[128]; WideCharToMultiByte(CP_UTF8, 0, name, -1, nm, sizeof nm, NULL, NULL); nm[sizeof nm - 1] = 0;
+    fprintf(o, "[plmem] %-10s %-6s private=%lu KB ws=%lu KB\n", nm, step, (unsigned long)(pm.PrivateUsage / 1024), (unsigned long)(pm.WorkingSetSize / 1024)); fclose(o);
+}
 static void plLoadAll(void) {
     plApplyNew();
     plRemovePending();
@@ -4741,12 +4749,12 @@ static void plLoadAll(void) {
         Plug *p = &PLG[i]; if (!p->on) continue;
         if (p->verBad) { logLine(T(S_PL_SKIPVER), p->name, JDH_VER_W, p->range); continue; }   /* 지원 Dev. 판 밖 */
         if (p->parent[0]) { int q = plFind(p->parent); if (q < 0 || !PLG[q].mod) { logLine(T(S_PL_NOPARENT), p->name, p->parent); continue; } }   /* 위계: 부모가 먼저 (plOrder 차례) 불러와져야 */
-        plMarkName(PLLOAD_P, p->name, 0);   /* 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
+        plMem(p->name, "before"); plMarkName(PLLOAD_P, p->name, 0);   /* 불러오는 중 — 여기서 멈추면 다음에 열 때 끔 */
         p->mod = LoadLibraryExW(p->path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);   /* 플러그인 폴더의 다른 DLL 도 찾음 */
         if (!p->mod) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"LoadLibrary"); continue; }
         int (*init)(const JdhHost *) = (int (*)(const JdhHost *))(void *)GetProcAddress(p->mod, "jdh_plugin_init");
         if (!init) { DeleteFileW(PLLOAD_P); logLine(T(S_PL_FAIL), p->name, L"jdh_plugin_init"); FreeLibrary(p->mod); p->mod = NULL; continue; }
-        int okInit = init(&HOST); DeleteFileW(PLLOAD_P);
+        plMem(p->name, "loaded"); int okInit = init(&HOST); DeleteFileW(PLLOAD_P); plMem(p->name, "init");
         if (!okInit) { logLine(T(S_PL_FAIL), p->name, L"init = 0"); FreeLibrary(p->mod); p->mod = NULL; continue; }
         p->stop = (void (*)(void))(void *)GetProcAddress(p->mod, "jdh_plugin_stop");
         NPLOAD++; logLine(T(S_PL_LOADED), p->name);
