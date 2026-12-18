@@ -6,6 +6,17 @@
 <title data-t="home.title">Snacks Found.</title>
 <meta name="description" data-t-attr="content:home.description" content="Snacks Found. is the foundation behind JawBreaker and the tools that come next.">
 <meta name="theme-color" content="#0e0e10">
+<!-- 공유 미리보기 (그림: tools/genog.js) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Snacks Found.">
+<meta property="og:description" content="Snacks Found. is the foundation behind JawBreaker and the tools that come next.">
+<meta property="og:url" content="https://yeongdukdaegae.github.io/JBH/">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-snacks.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-snacks.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M32 32H51A19 19 0 1 1 32 13Z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 /* 사용자 스타일 = JawBreaker Dev. 화면 그대로
@@ -86,6 +97,10 @@ h1{margin:4px 0 10px;font-size:clamp(32px,4.4vw,48px);line-height:1.1;color:var(
 .os a.main small{color:#fff;opacity:.75}
 .os[hidden],.os a[hidden]{display:none}
 .sub{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:13px}
+.docbtns{display:flex;justify-content:center;gap:8px;margin-top:18px;flex-wrap:wrap}   /* 설명서 · AI 가이드 버튼 (강조) */
+.docbtns a{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid var(--jaw);color:var(--strong);background:var(--panel);font-size:14px;font-weight:600;text-decoration:none}
+.docbtns a:hover{background:var(--jaw);color:#fff}
+.docbtns svg{width:16px;height:16px;color:var(--jaw-text)}.docbtns a:hover svg{color:#fff}
 .sub a{color:var(--dim)}.sub a:hover{color:var(--text)}
 @media (max-width:700px){.dl{grid-template-columns:1fr}}
 
@@ -170,9 +185,11 @@ footer a{color:var(--dim)}
             <a data-asset="JDH-linux-arm64.tar.gz"><span data-t="home.jaw.archive">Archive</span> <small>.tar.gz · arm64</small></a>
           </div>
         </div>
+        <div class="docbtns">
+          <a href="docs/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span data-t="common.manual">Manual</span></a>
+          <a href="docs/vibe-coding.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span data-t="common.aiGuide">AI vibe coding guide</span></a>
+        </div>
         <div class="sub">
-          <a href="docs/" data-t="common.manual">Manual</a>
-          <a href="docs/vibe-coding.html" data-t="common.aiGuide">AI vibe coding guide</a>
           <a href="https://github.com/yeongdukdaegae/JBH/releases?q=lite&amp;expanded=true" data-t="home.jaw.tryLite">Try Lite in the browser →</a>
           <a href="https://github.com/yeongdukdaegae/JBH/releases" data-t="home.jaw.allReleases">All releases</a>
           <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
