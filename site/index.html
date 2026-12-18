@@ -6,102 +6,102 @@
 <title data-t="home.title">Snacks Found.</title>
 <meta name="description" data-t-attr="content:home.description" content="Snacks Found. — the foundation behind JawBreaker and the tools that come next.">
 <meta name="theme-color" content="#0e0e10">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cmask id='b'%3E%3Crect width='64' height='64' fill='%23fff'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23000'/%3E%3C/mask%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23fff' mask='url(%23b)'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Cpath d='M32 32H51A19 19 0 1 1 32 13Z' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-/* 색: JawBreaker Dev. Dark / Light 테마 + 문법 색 · --jaw = win/jdh.svg 바깥 고리 #255ff5 (다크 바탕에서는 글자가 읽히게 밝힘) */
+/* 사용자 스타일 = JawBreaker Dev. 화면 그대로
+ *   색: TH_DARK · TH_LIGHT (src/jbdev.c) · 글꼴: Segoe UI / Consolas · 모서리 4 ~ 6px · 그림자 · 흐림 없음
+ *   그라데이션은 가운데 로고 둘레 (.mark::before) 에만 · --jaw = win/jdh.svg 고리 #255ff5 */
 :root{
-  --bg:#0e0e10; --panel:#16171a; --line:#242529; --text:#d6d8dd; --dim:#767a82; --strong:#f4f5f7;
-  --jaw:#4b7bff; --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b;
-  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-  --mono:"D2Coding",ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+  --bg:#0e0e10; --panel:#16171a; --panel2:#242529; --sel:#3e4046; --line:#303237; --text:#d6d8dd; --dim:#767a82; --strong:#f0f1f3;
+  --jaw:#255ff5; --jaw-text:#5b86ff; --lemon:#ffd166;
+  --sans:"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"D2Coding",ui-monospace,Menlo,monospace;
   color-scheme:dark;
 }
 @media (prefers-color-scheme:light){
-  :root{--bg:#ffffff;--panel:#f6f7f9;--line:#dee0e5;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--jaw:#255ff5;color-scheme:light}
+  :root{--bg:#ffffff;--panel:#f6f7f9;--panel2:#ebecf0;--sel:#dee0e5;--line:#d6d8de;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--jaw-text:#255ff5;--lemon:#a86800;color-scheme:light}
 }
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans);display:flex;flex-direction:column;min-height:100vh}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:6px}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:2px}
 button{font:inherit}
-@media (prefers-color-scheme:dark){.mono rect{stroke:#3a3c42;stroke-width:6}}
-/* 다크 바탕에서 검은 로고 판이 묻히지 않게 */
-@media (prefers-color-scheme:dark){svg rect[fill="#111"]{stroke:#3a3c42;stroke-width:1.5}}
+@media (prefers-color-scheme:dark){svg rect[fill="#111"],.mono rect{stroke:var(--line)}svg rect[fill="#111"]{stroke-width:1.5}.mono rect{stroke-width:6}}
 
 /* ── 맨 위: 재단 + 제품 메뉴 ── */
-header{border-bottom:1px solid var(--line)}
-header .in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
-.found{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:-.01em;color:var(--strong);font-size:16px;flex:none}
-.found svg{width:30px;height:30px}
-.products{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+header .in{max-width:1200px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:20px}
+.found{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:16px;color:var(--strong);flex:none}
+.found svg{width:26px;height:26px}
+.products{display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
 .products::-webkit-scrollbar{display:none}
-.products button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:6px;font-size:14px;font-weight:600;color:var(--dim);white-space:nowrap}
-.products button svg{width:22px;height:22px;flex:none}
-.products button:hover{color:var(--strong);background:var(--panel)}
-.products button[aria-current=true]{color:var(--strong);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
-.products .label{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:0 8px 0 0;align-self:center}
-@media (max-width:560px){.products .label{display:none}.products button span{display:none}.products button{padding:7px}}
+.products button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 10px 6px 7px;border-radius:0;font-size:13px;font-weight:600;color:var(--dim);white-space:nowrap}
+.products button svg{width:20px;height:20px;flex:none}
+.products button:hover{color:var(--text);background:var(--panel2)}
+.products button[aria-current=true]{color:var(--strong);background:var(--sel)}
+.products .label{font-size:12px;color:var(--dim);padding-right:8px;align-self:center}
+@media (max-width:560px){.products .label{display:none}.products button span{display:none}.products button{padding:6px}}
 
 /* ── 슬라이드 ── */
 main{flex:1;position:relative;display:flex}
 .track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain}
 .track::-webkit-scrollbar{display:none}
-.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:48px 88px 64px;position:relative;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:40px 80px 60px;position:relative;overflow-x:hidden;overflow-y:auto;scrollbar-width:none}
 .slide::-webkit-scrollbar{display:none}   /* Windows 에서 슬라이드 경계에 세로 막대가 보이지 않게 (휠 스크롤은 그대로) */
-.slide .glow{position:absolute;inset:0;background:radial-gradient(56% 63% at 50% 39%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%);pointer-events:none}
-.card{position:relative;max-width:720px;text-align:center;display:flex;flex-direction:column;align-items:center}
-.logo{width:clamp(96px,12vw,136px);height:auto;filter:drop-shadow(0 18px 40px color-mix(in srgb,var(--c) 30%,transparent))}
-.kicker{margin-top:22px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c)}
-h1{margin:10px 0 12px;font-size:clamp(36px,5.2vw,58px);line-height:1.05;letter-spacing:-.025em;color:var(--strong);font-weight:700}
-.lede{margin:0 auto 26px;max-width:32em;color:var(--dim);font-size:clamp(16px,1.6vw,19px)}
-.lede b{color:var(--text);font-weight:500}
-.ctas{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
-.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;font-size:15px;padding:12px 18px;border-radius:8px;border:1px solid var(--line);color:var(--strong);background:var(--panel);transition:transform .15s,border-color .15s}
-.btn:hover{transform:translateY(-1px);border-color:var(--dim)}
-.btn.primary{background:var(--strong);color:var(--bg);border-color:var(--strong)}
-.btn small{font:500 12px var(--mono);opacity:.6}
-.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(800px,100%);margin-top:4px;text-align:left}
-.os{border:1px solid var(--line);border-radius:8px;padding:14px;background:color-mix(in srgb,var(--panel) 85%,transparent);display:flex;flex-direction:column;gap:8px}
-.os.mine{border-color:color-mix(in srgb,var(--c) 70%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent)}
-.os h3{margin:0;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--strong)}
-.os h3 svg{width:18px;height:18px;flex:none}
-.os h3 em{margin-left:auto;font:600 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--c);display:none}
-.os.mine h3 em{display:inline}
-.os a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;text-decoration:none;font-size:13px;color:var(--text);padding:7px 10px;border-radius:6px;background:var(--bg);border:1px solid var(--line)}
-.os a:hover{border-color:var(--dim)}
-.os a small{font:12px var(--mono);color:var(--dim)}
-.os a.main{background:var(--strong);color:var(--bg);border-color:var(--strong);font-weight:600}
-.os a.main small{color:inherit;opacity:.6}
-.sub{display:flex;gap:16px;justify-content:center;margin-top:16px;font-size:14px}
-.sub a{color:var(--dim)}.sub a:hover{color:var(--strong)}
-.os[hidden],.os a[hidden]{display:none}
-@media (max-width:700px){.dl{grid-template-columns:1fr}}
-.facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
-.facts span{font:600 12px var(--mono);padding:5px 10px;border-radius:6px;border:1px solid var(--line);color:var(--dim)}
-.logo-link{display:block;line-height:0;border-radius:22%;transition:transform .22s cubic-bezier(.3,1.3,.5,1)}   /* 누르면 소개 페이지 (jawbreaker/) */
-.logo-link:hover,.logo-link:focus-visible{transform:scale(1.06)}   /* 닿으면 살짝 커지고 떨어지면 원래대로  */
+.card{position:relative;max-width:760px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center}
+
+/* 가운데 로고 + 둘레의 빛 (이 페이지의 유일한 그라데이션) */
+.mark{position:relative;display:grid;place-items:center}
+.mark::before{content:"";position:absolute;width:320%;height:320%;left:-110%;top:-110%;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 26%,transparent),transparent);pointer-events:none}
+.logo{position:relative;width:clamp(88px,10vw,120px);height:auto}
+.logo-link{position:relative;display:block;line-height:0;border-radius:22%;transition:transform .2s ease}   /* 누르면 소개 페이지 (jawbreaker/) */
+.logo-link:hover,.logo-link:focus-visible{transform:scale(1.06)}   /* 닿으면 살짝 커지고 떨어지면 원래대로 */
 @media (prefers-reduced-motion:reduce){.logo-link{transition:none}}
-.soon .logo{filter:none}
+
+.kicker{margin-top:20px;font-size:13px;color:var(--dim)}
+.kicker #ver{font-family:var(--mono)}
+h1{margin:4px 0 10px;font-size:clamp(32px,4.4vw,48px);line-height:1.1;color:var(--strong);font-weight:700}
+.lede{margin:0 auto 24px;max-width:34em;color:var(--dim);font-size:16px}
+.lede b{color:var(--text);font-weight:600}
+.lede code{font-family:var(--mono)}
+
+/* 운영체제별 받기 */
+.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(800px,100%);text-align:left}
+.os{border:1px solid var(--line);border-radius:0;padding:12px;background:var(--panel);display:flex;flex-direction:column;gap:6px}
+.os.mine{border-color:var(--jaw)}
+.os h3{margin:0 0 2px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--strong)}
+.os h3 svg{width:16px;height:16px;flex:none}
+.os h3 em{margin-left:auto;font-size:12px;font-style:normal;font-weight:400;color:var(--jaw-text);display:none}
+.os.mine h3 em{display:inline}
+.os a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;text-decoration:none;font-size:13px;color:var(--text);padding:6px 9px;border-radius:0;background:var(--panel2);border:1px solid transparent}
+.os a:hover{background:var(--sel)}
+.os a small{font:12px var(--mono);color:var(--dim)}
+.os a.main{background:var(--jaw);color:#fff;font-weight:600}
+.os a.main:hover{background:#1f50d4}
+.os a.main small{color:#fff;opacity:.75}
+.os[hidden],.os a[hidden]{display:none}
+.sub{display:flex;gap:18px;justify-content:center;margin-top:14px;font-size:13px}
+.sub a{color:var(--dim)}.sub a:hover{color:var(--text)}
+@media (max-width:700px){.dl{grid-template-columns:1fr}}
+
 .soon h1{color:var(--dim)}
-.oven{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--mono);color:var(--dim)}
-.oven i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{50%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.track{scroll-behavior:auto}.oven i{animation:none}}
+.oven{font:13px var(--mono);color:var(--dim)}
+@media (prefers-reduced-motion:reduce){.track{scroll-behavior:auto}}
 
 /* 좌우 화살표 · 점 */
-.arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--strong);cursor:pointer;display:grid;place-items:center;transition:opacity .2s,border-color .15s}
-.arrow:hover{border-color:var(--dim)}
-.arrow[disabled]{opacity:0;pointer-events:none}
-.arrow svg{width:20px;height:20px}
-.prev{left:24px}.next{right:24px}
-.dots{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
-.dots button{all:unset;cursor:pointer;width:8px;height:8px;border-radius:999px;background:var(--line);transition:width .25s,background .25s}
-.dots button[aria-current=true]{width:24px;background:var(--strong)}
-@media (max-width:700px){.arrow{display:none}.slide{padding:48px 24px 72px}}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:36px;height:36px;border-radius:0;border:1px solid var(--line);background:var(--panel);color:var(--text);cursor:pointer;display:grid;place-items:center}
+.arrow:hover{background:var(--panel2)}
+.arrow[disabled]{visibility:hidden}
+.arrow svg{width:18px;height:18px}
+.prev{left:20px}.next{right:20px}
+.dots{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
+.dots button{all:unset;cursor:pointer;width:18px;height:4px;border-radius:0;background:var(--line)}
+.dots button[aria-current=true]{background:var(--strong)}
+@media (max-width:700px){.arrow{display:none}.slide{padding:40px 20px 64px}}
 
-footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px}
-footer .in{max-width:1200px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer{background:var(--panel);border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+footer .in{max-width:1200px;margin:0 auto;padding:14px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 footer a{color:var(--dim)}
 </style>
 </head>
@@ -110,8 +110,8 @@ footer a{color:var(--dim)}
 <header>
   <div class="in">
     <a class="found" href="#" aria-label="Snacks Found. home">
-      <!-- 재단 로고: 한 입 베어 문 간식 (JawBreaker 로고와 같은 검은 둥근 판) -->
-      <svg viewBox="0 0 64 64" aria-hidden="true"><mask id="bite"><rect width="64" height="64" fill="#fff"/><circle cx="47" cy="17" r="9" fill="#000"/></mask><rect width="64" height="64" rx="14" fill="#111"/><circle cx="32" cy="32" r="19" fill="#fff" mask="url(#bite)"/></svg>
+      <!-- 재단 로고: 오른쪽 위 90° 를 잘라 낸 부채꼴 (JawBreaker 로고와 같은 검은 둥근 판) -->
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg>
       <span data-t="common.brand">Snacks Found.</span>
     </a>
     <nav class="products" aria-label="Products">
@@ -140,10 +140,9 @@ footer a{color:var(--dim)}
 
     <!-- 1. JawBreaker -->
     <section class="slide" style="--c:var(--jaw)" aria-roledescription="slide" aria-label="1 of 2: JawBreaker">
-      <div class="glow"></div>
       <div class="card">
         <!-- JawBreaker 로고: win/jdh.svg (사용자 그림) (검은 판 · 세 겹을 가장 밝은 파랑 #255ff5 고리 하나로 · 흰 점 · 모서리만 둥글게) -->
-        <a class="logo-link" href="jawbreaker/" aria-label="About JawBreaker"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a>
+        <div class="mark"><a class="logo-link" href="jawbreaker/" aria-label="About JawBreaker"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a></div>
         <div class="kicker"><span data-t="home.jaw.kicker">Product 01</span> · <span id="ver">v0.10.3</span></div>
         <h1 data-t="home.jaw.name">JawBreaker</h1>
         <p class="lede" data-t-html="home.jaw.lede_html">A programming language and editor. Write <b>2D, 3D, physics and servers</b> in one <code>.jb</code> file, then ship the same code as <b>EXE · HTML · APK</b>.</p>
@@ -176,13 +175,12 @@ footer a{color:var(--dim)}
 
     <!-- 2. Coming soon -->
     <section class="slide soon" style="--c:var(--lemon)" aria-roledescription="slide" aria-label="2 of 2: Coming soon">
-      <div class="glow"></div>
       <div class="card">
-        <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Coming soon" style="color:var(--dim)"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 5"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
+        <div class="mark"><svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Coming soon" style="color:var(--dim)"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 5"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg></div>
         <div class="kicker" data-t="home.soon.kicker">Product 02</div>
         <h1 data-t="home.soon.name">Coming soon</h1>
         <p class="lede" data-t="home.soon.lede">The next snack is still in the oven.</p>
-        <span class="oven"><i></i><span data-t="home.soon.baking">baking</span></span>
+        <span class="oven"><span data-t="home.soon.baking">baking</span>…</span>
       </div>
     </section>
 
