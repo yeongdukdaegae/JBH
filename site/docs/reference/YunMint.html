@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YunMint reference · JawBreaker</title>
+<meta name="description" content="obJector&#x27;s 3D camera (read-only reference · 0.9.2)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="YunMint reference · JawBreaker">
+<meta property="og:description" content="obJector&#x27;s 3D camera (read-only reference · 0.9.2)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.5</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#commands">Commands</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html" aria-current="page">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Neuron.html">Neuron</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.5</div>
+      <h1><code>YunMint</code></h1>
+      <p class="lede">obJector&#x27;s 3D camera (read-only reference · 0.9.2)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.5. <a href="./">All libraries</a></p>
+<pre class="code"><code>Used with obJector instead of SeongBin (SeongBin is <span class="k">for</span> 2D scenes only — calling it in a 3D scene is a Brothers Burst error). The same file must have <span class="k">Use</span> <span class="a">obJector</span>.
+The command names are the same <span class="k">as</span> SeongBin, plus a few 3D <span class="a">ones</span>. Coordinates are Y-up like <span class="a">obJector</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code"><code>  <span class="k">Use</span> obJector <span class="k">call</span> oje;
+  <span class="k">Use</span> YunMint <span class="k">call</span> yun;</code></pre>
+<h2 id="commands">Commands</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">setUpCam</span>();</code></td><td>turn cameras on — the current camera (set by <code class="cmd"><span class="a">oje</span>.<span class="f">setCamera</span></code> · orbitCamera) becomes the default camera</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">setCam</span>(<span class="s">&quot;name&quot;</span>);</code></td><td>make a camera — same position · direction · field of view as the current main camera (zoom 1)</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">setMainCamas</span>(<span class="s">&quot;name&quot;</span>);</code></td><td>change the main camera shown on screen (<span class="s">&quot;default&quot;</span> = the first camera)<br>· <code class="cmd"><span class="a">oje</span>.<span class="f">setCamera</span></code> · orbitCamera · orbitDrag always move the main camera · light · ambient · drag stay when the camera changes<br>· camera values such as <code class="cmd"><span class="a">oje</span>.<span class="f">CamYaw</span></code> · CamX … follow the main camera shown on screen</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">setZoom</span>(zoom);</code></td><td>zoom (1 = as is · 2 = twice as close · must be above 0)</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">moveCamto</span>([x, y, z]) <span class="k">for</span> ms;</code></td><td>move the camera (eye) to [x, y, z] over ms — keeps its direction · does not wait · without for = at once · stops following</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">rotateCam</span>([x, y, z]) <span class="k">for</span> ms;</code></td><td>turn further in place (degrees · first person) — x + = look up · y + = turn left · z + = tilt left (up/down up to ±89.9)<br>· calling it again while turning adds to that target</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">lookAt</span>(<span class="s">&quot;model id&quot;</span>);</code></td><td>look at that model (or [x, y, z]) — the eye stays · stops following</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">follow</span>(<span class="s">&quot;model id&quot;</span>);</code></td><td>follow that model — every frame it stays in the center at the same distance · direction (a face id = its model · not UI)</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">followOut</span>();</code></td><td>stop following · stop followObj</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">followObj</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>keep looking at that object&#x27;s pivot (<code class="cmd"><span class="a">jook</span>.<span class="f">setCenter</span></code>) or a KefRame point — the eye stays · keeps looking while code · physics · animation move it</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">followObj</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>the same for the main camera (release with <code class="cmd"><span class="a">yun</span>.<span class="f">followOut</span>()</code>; · looking at something else with lookAt · follow · rotateCam · orbit also releases it)</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">setFov</span>(degrees);</code></td><td>field of view (5 ~ 170 · starts at 50)</td></tr><tr><td class="cc"><code><span class="a">yun</span>.<span class="f">cam</span>.<span class="f">name</span>.<span class="f">orbit</span>(yaw, pitch, distance);</code></td><td>orbit around the point it looks at (same meaning as <code class="cmd"><span class="a">oje</span>.<span class="f">orbitCamera</span></code> · for that camera)</td></tr></tbody></table></div>
+<h2 id="example">Example</h2>
+<pre class="code"><code>  <span class="k">run</span>{
+      <span class="a">oje</span>.<span class="f">setDisplay</span>();
+      <span class="a">oje</span>.<span class="f">setupObject</span>();
+      <span class="a">oje</span>.<span class="f">setCube</span>([<span class="n">0</span>, <span class="n">0</span>, <span class="n">0</span>], [<span class="n">2</span>, <span class="n">2</span>, <span class="n">2</span>], <span class="s">&quot;box&quot;</span>, <span class="s">&quot;#e08040&quot;</span>);
+      <span class="a">yun</span>.<span class="f">setUpCam</span>();
+      <span class="a">yun</span>.<span class="f">setCam</span>(<span class="s">&quot;side&quot;</span>);
+      <span class="a">yun</span>.<span class="f">cam</span>.<span class="f">side</span>.<span class="f">orbit</span>(<span class="n">90</span>, <span class="n">20</span>, <span class="n">8</span>);
+      <span class="a">yun</span>.<span class="f">cam</span>.<span class="f">side</span>.<span class="f">follow</span>(<span class="s">&quot;box&quot;</span>);
+      <span class="a">yun</span>.<span class="f">setMainCamas</span>(<span class="s">&quot;side&quot;</span>);
+      <span class="k">loop</span>{
+          <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;left&quot;</span>)]{ <span class="a">yun</span>.<span class="f">cam</span>.<span class="f">side</span>.<span class="f">rotateCam</span>([<span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>]); }
+          <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;up&quot;</span>)]{ <span class="a">oje</span>.<span class="f">moveModel</span>(<span class="s">&quot;box&quot;</span>, [<span class="n">0</span>, <span class="n">0</span>, -<span class="n">6</span>], <span class="n">2000</span>); }
+          <span class="a">oje</span>.<span class="f">waitF</span>(<span class="n">1</span>);
+      }
+  }
+
+· Cameras are <span class="k">not</span> objects (unlike SeongBin · no values like <span class="a">cam</span>.<span class="f">name</span>.<span class="f">Xpos</span>).
+· C conversion: cannot be used with <span class="a">obJector</span>.</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>
