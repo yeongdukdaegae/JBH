@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snacks Found.</title>
+<meta name="description" content="Snacks Found. — the foundation behind JawBreaker and the tools that come next.">
+<meta name="theme-color" content="#0e0e10">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cmask id='b'%3E%3Crect width='64' height='64' fill='%23fff'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23000'/%3E%3C/mask%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23fff' mask='url(%23b)'/%3E%3C/svg%3E">
+<style>
+/* 색: JawBreaker Dev. Dark / Light 테마 + 문법 색 · --jaw = win/jdh.svg 바깥 고리 #255ff5 (다크 바탕에서는 글자가 읽히게 밝힘) */
+:root{
+  --bg:#0e0e10; --panel:#16171a; --line:#242529; --text:#d6d8dd; --dim:#767a82; --strong:#f4f5f7;
+  --jaw:#4b7bff; --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b;
+  --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"D2Coding",ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#ffffff;--panel:#f6f7f9;--line:#dee0e5;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--jaw:#255ff5;color-scheme:light}
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:8px}
+button{font:inherit}
+@media (prefers-color-scheme:dark){.mono rect{stroke:#3a3c42;stroke-width:6}}
+/* 다크 바탕에서 검은 로고 판이 묻히지 않게 */
+@media (prefers-color-scheme:dark){svg rect[fill="#111"]{stroke:#3a3c42;stroke-width:1.5}}
+
+/* ── 맨 위: 재단 + 제품 메뉴 ── */
+header{border-bottom:1px solid var(--line)}
+header .in{max-width:1200px;margin:0 auto;padding:0 24px;height:64px;display:flex;align-items:center;gap:24px}
+.found{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:800;letter-spacing:-.02em;color:var(--strong);font-size:17px;flex:none}
+.found svg{width:30px;height:30px}
+.products{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.products::-webkit-scrollbar{display:none}
+.products button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--dim);white-space:nowrap}
+.products button svg{width:22px;height:22px;flex:none}
+.products button:hover{color:var(--strong);background:var(--panel)}
+.products button[aria-current=true]{color:var(--strong);background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.products .label{font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:0 8px 0 0;align-self:center}
+@media (max-width:560px){.products .label{display:none}.products button span{display:none}.products button{padding:7px}}
+
+/* ── 슬라이드 ── */
+main{flex:1;position:relative;display:flex}
+.track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain}
+.track::-webkit-scrollbar{display:none}
+.slide{flex:0 0 100%;scroll-snap-align:center;scroll-snap-stop:always;display:grid;place-items:center;padding:48px 88px 64px;position:relative;overflow-x:hidden;overflow-y:auto}
+.slide .glow{position:absolute;inset:-20%;background:radial-gradient(40% 45% at 50% 42%,color-mix(in srgb,var(--c) 22%,transparent),transparent 70%);pointer-events:none}
+.card{position:relative;max-width:720px;text-align:center;display:flex;flex-direction:column;align-items:center}
+.logo{width:clamp(96px,12vw,136px);height:auto;filter:drop-shadow(0 18px 40px color-mix(in srgb,var(--c) 30%,transparent))}
+.kicker{margin-top:22px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--c)}
+h1{margin:10px 0 12px;font-size:clamp(44px,7vw,80px);line-height:1;letter-spacing:-.045em;color:var(--strong);font-weight:800}
+.lede{margin:0 auto 26px;max-width:32em;color:var(--dim);font-size:clamp(16px,1.6vw,19px)}
+.lede b{color:var(--text);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:650;font-size:15px;padding:12px 18px;border-radius:12px;border:1px solid var(--line);color:var(--strong);background:var(--panel);transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px);border-color:var(--dim)}
+.btn.primary{background:var(--strong);color:var(--bg);border-color:var(--strong)}
+.btn small{font:500 12px var(--mono);opacity:.6}
+.dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:min(800px,100%);margin-top:4px;text-align:left}
+.os{border:1px solid var(--line);border-radius:14px;padding:14px;background:color-mix(in srgb,var(--panel) 85%,transparent);display:flex;flex-direction:column;gap:8px}
+.os.mine{border-color:color-mix(in srgb,var(--c) 70%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 40%,transparent)}
+.os h3{margin:0;display:flex;align-items:center;gap:8px;font-size:15px;color:var(--strong)}
+.os h3 svg{width:18px;height:18px;flex:none}
+.os h3 em{margin-left:auto;font:600 10px var(--mono);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--c);display:none}
+.os.mine h3 em{display:inline}
+.os a{display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;text-decoration:none;font-size:13px;color:var(--text);padding:7px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--line)}
+.os a:hover{border-color:var(--dim)}
+.os a small{font:12px var(--mono);color:var(--dim)}
+.os a.main{background:var(--strong);color:var(--bg);border-color:var(--strong);font-weight:650}
+.os a.main small{color:inherit;opacity:.6}
+.sub{display:flex;gap:16px;justify-content:center;margin-top:16px;font-size:14px}
+.sub a{color:var(--dim)}.sub a:hover{color:var(--strong)}
+.os[hidden],.os a[hidden]{display:none}
+@media (max-width:700px){.dl{grid-template-columns:1fr}}
+.facts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
+.facts span{font:600 12px var(--mono);padding:5px 10px;border-radius:8px;border:1px solid var(--line);color:var(--dim)}
+.spin-zone{padding:40px;margin:-40px;display:grid;place-items:center}
+.logo-link{display:block;line-height:0;border-radius:22%}   /* 누르면 소개 페이지 (jawbreaker/) */   /* 아이콘 둘레 40px 까지 = 「근처」 */
+.logo.spin{animation:jawspin .7s cubic-bezier(.3,1.4,.5,1)}
+@keyframes jawspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.logo.spin{animation:none}}
+.soon .logo{filter:none}
+.soon h1{color:var(--dim)}
+.oven{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--mono);color:var(--dim)}
+.oven i{width:8px;height:8px;border-radius:50%;background:var(--c);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.track{scroll-behavior:auto}.oven i{animation:none}}
+
+/* 좌우 화살표 · 점 */
+.arrow{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 80%,transparent);color:var(--strong);cursor:pointer;display:grid;place-items:center;transition:opacity .2s,border-color .15s}
+.arrow:hover{border-color:var(--dim)}
+.arrow[disabled]{opacity:0;pointer-events:none}
+.arrow svg{width:20px;height:20px}
+.prev{left:24px}.next{right:24px}
+.dots{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);display:flex;gap:8px;z-index:2}
+.dots button{all:unset;cursor:pointer;width:8px;height:8px;border-radius:999px;background:var(--line);transition:width .25s,background .25s}
+.dots button[aria-current=true]{width:24px;background:var(--strong)}
+@media (max-width:700px){.arrow{display:none}.slide{padding:48px 24px 72px}}
+
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+footer .in{max-width:1200px;margin:0 auto;padding:18px 24px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--dim)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <a class="found" href="#" aria-label="Snacks Found. home">
+      <!-- 재단 로고: 한 입 베어 문 간식 (JawBreaker 로고와 같은 검은 둥근 판) -->
+      <svg viewBox="0 0 64 64" aria-hidden="true"><mask id="bite"><rect width="64" height="64" fill="#fff"/><circle cx="47" cy="17" r="9" fill="#000"/></mask><rect width="64" height="64" rx="14" fill="#111"/><circle cx="32" cy="32" r="19" fill="#fff" mask="url(#bite)"/></svg>
+      Snacks Found.
+    </a>
+    <nav class="products" aria-label="Products">
+      <span class="label">Products</span>
+      <button type="button" data-go="0" aria-current="true">
+        <svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
+        <span>JawBreaker</span>
+      </button>
+      <button type="button" data-go="1" aria-current="false">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
+        <span>Coming soon</span>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <button class="arrow prev" type="button" aria-label="Previous product" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <button class="arrow next" type="button" aria-label="Next product">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+  </button>
+
+  <div class="track" id="track" tabindex="0" aria-roledescription="carousel" aria-label="Products">
+
+    <!-- 1. JawBreaker -->
+    <section class="slide" style="--c:var(--jaw)" aria-roledescription="slide" aria-label="1 of 2: JawBreaker">
+      <div class="glow"></div>
+      <div class="card">
+        <div class="spin-zone" id="spinZone">
+        <!-- JawBreaker 로고: win/jdh.svg (사용자 그림) (검은 판 · 세 겹을 가장 밝은 파랑 #255ff5 고리 하나로 · 흰 점 · 모서리만 둥글게) -->
+        <a class="logo-link" href="jawbreaker/" aria-label="About JawBreaker"><svg class="logo mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg></a>
+        </div>
+        <div class="kicker">Product 01 · <span id="ver">v0.10.3</span></div>
+        <h1>JawBreaker</h1>
+        <p class="lede">A programming language and editor. Write <b>2D, 3D, physics and servers</b> in one <code>.jb</code> file, then ship the same code as <b>EXE · HTML · APK</b>.</p>
+        <!-- 운영체제별 받기 — 파일 이름은 build.yml · tools/linux · tools/mac 의 릴리스 파일 (버전은 아래 VER · 열 때 releases/latest 로 고침) -->
+        <div class="dl" id="dl">
+          <div class="os" data-os="win">
+            <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5l7.5-1v7H3zM11.5 4.3L21 3v8.5h-9.5zM3 12.5h7.5v7L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></svg>Windows<em>your OS</em></h3>
+            <a class="main" data-asset="JDH-Setup-{v}.exe">Installer <small>.exe · x64</small></a>
+          </div>
+          <div class="os" data-os="mac">
+            <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.8 1.3 10.3.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.2zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>macOS<em>your OS</em></h3>
+            <a class="main" data-asset="JDH-mac.dmg">Disk image <small>.dmg · Universal</small></a>
+            <a data-asset="JDH-mac.tar.gz">Archive <small>.tar.gz</small></a>
+          </div>
+          <div class="os" data-os="linux">
+            <h3><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c-2.3 0-3.6 1.9-3.6 4.4 0 1.3.2 2.2-.6 3.5-.9 1.4-2.7 3.6-2.7 6.3 0 .6.1 1.2.3 1.7-.8.3-1.9.6-1.9 1.4 0 1 1.7 1.1 3.3 1.7 1.2.5 2.1 1 3 1 .9 0 1.4-.6 1.9-.6h1.6c.5 0 1 .6 1.9.6.9 0 1.8-.5 3-1 1.6-.6 3.3-.7 3.3-1.7 0-.8-1.1-1.1-1.9-1.4.2-.5.3-1.1.3-1.7 0-2.7-1.8-4.9-2.7-6.3-.8-1.3-.6-2.2-.6-3.5C15.6 3.9 14.3 2 12 2zm-1.4 3.6c.5 0 .8.6.8 1.2s-.3 1-.7 1-.8-.5-.8-1.1.3-1.1.7-1.1zm2.8 0c.4 0 .7.5.7 1.1s-.4 1.1-.8 1.1-.7-.4-.7-1 .3-1.2.8-1.2zM12 8.6c.8 0 2 .6 2 .9 0 .4-1.2 1.2-2 1.2s-2-.8-2-1.2c0-.3 1.2-.9 2-.9z"/></svg>Linux<em>your OS</em></h3>
+            <a class="main" data-asset="jdh_{v}_amd64.deb">Debian package <small>.deb · x64</small></a>
+            <a data-asset="JDH-linux-x64.tar.gz">Archive <small>.tar.gz · x64</small></a>
+            <a data-asset="jdh_{v}_arm64.deb">Debian package <small>.deb · arm64</small></a>
+            <a data-asset="JDH-linux-arm64.tar.gz">Archive <small>.tar.gz · arm64</small></a>
+          </div>
+        </div>
+        <div class="sub">
+          <a href="https://github.com/yeongdukdaegae/JBH/releases?q=lite-v&amp;expanded=true">Try Lite in the browser →</a>
+          <a href="https://github.com/yeongdukdaegae/JBH/releases">All releases</a>
+          <a href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+        </div>
+              </div>
+    </section>
+
+    <!-- 2. Coming soon -->
+    <section class="slide soon" style="--c:var(--lemon)" aria-roledescription="slide" aria-label="2 of 2: Coming soon">
+      <div class="glow"></div>
+      <div class="card">
+        <svg class="logo" viewBox="0 0 64 64" role="img" aria-label="Coming soon" style="color:var(--dim)"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="5 5"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
+        <div class="kicker">Product 02</div>
+        <h1>Coming soon</h1>
+        <p class="lede">The next snack is still in the oven.</p>
+        <span class="oven"><i></i>baking</span>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="dots" role="group" aria-label="Choose product">
+    <button type="button" data-go="0" aria-label="JawBreaker" aria-current="true"></button>
+    <button type="button" data-go="1" aria-label="Coming soon" aria-current="false"></button>
+  </div>
+</main>
+
+<footer>
+  <div class="in">
+    <span>© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  /* 받기 링크: 기본 v0.10.3 → GitHub 의 최신 릴리스 (releases/latest = JDH · Lite 는 최신으로 두지 않음) 로 고침 */
+  const REL = 'https://github.com/yeongdukdaegae/JBH/releases/download/';
+  function links(tag){
+    const v = tag.replace(/^v/, '');
+    document.getElementById('ver').textContent = tag;
+    document.querySelectorAll('[data-asset]').forEach(a => a.href = REL + tag + '/' + a.dataset.asset.replace('{v}', v.replace(/^(\d+\.\d+\.\d+)([a-z])$/, a.dataset.asset.endsWith('.deb') ? '$1+$2' : '$1$2')));
+  }
+  links('v0.10.3');
+  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases/latest').then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !/^v\d/.test(j.tag_name)) return;
+    links(j.tag_name);
+    const have = new Set(j.assets.map(x => x.name));   // 그 릴리스에 없는 파일은 숨김 (예: 맥판 없는 판)
+    document.querySelectorAll('[data-asset]').forEach(a => a.hidden = !have.has(a.href.split('/').pop()));
+    document.querySelectorAll('.os').forEach(o => o.hidden = !o.querySelector('[data-asset]:not([hidden])'));
+  }).catch(() => {});
+
+  /* 지금 운영체제를 맨 앞 · 표시 */
+  const ua = navigator.userAgent, mine = /Windows/.test(ua) ? 'win' : /Mac|iPhone|iPad/.test(ua) ? 'mac' : /Linux|X11/.test(ua) && !/Android/.test(ua) ? 'linux' : '';
+  const box = mine && document.querySelector(`.os[data-os=${mine}]`);
+  if (box){ box.classList.add('mine'); box.parentNode.prepend(box); }
+
+  /* 아이콘 근처에 마우스가 오면 한 바퀴 돌고 제자리 (도는 중에는 다시 걸지 않음) */
+  const zone = document.getElementById('spinZone'), jlogo = zone.querySelector('.logo');
+  zone.addEventListener('mouseenter', () => { if (!jlogo.classList.contains('spin')) jlogo.classList.add('spin'); });
+  jlogo.addEventListener('animationend', () => jlogo.classList.remove('spin'));
+
+  const track = document.getElementById('track');
+  const slides = [...track.children];
+  const prev = document.querySelector('.prev'), next = document.querySelector('.next');
+  const go = i => { i = Math.max(0, Math.min(slides.length - 1, i)); track.scrollTo({left: i * track.clientWidth}); };
+  const cur = () => Math.round(track.scrollLeft / track.clientWidth);
+
+  function sync(){
+    const i = cur();
+    document.querySelectorAll('[data-go]').forEach(b => b.setAttribute('aria-current', +b.dataset.go === i));
+    prev.disabled = i === 0; next.disabled = i === slides.length - 1;
+    history.replaceState(null, '', i ? '#' + ['jawbreaker', 'coming-soon'][i] : location.pathname);
+  }
+  let t; track.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(sync, 60); });
+  document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(+b.dataset.go)));
+  prev.addEventListener('click', () => go(cur() - 1));
+  next.addEventListener('click', () => go(cur() + 1));
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea')) return;
+    if (e.key === 'ArrowRight') { go(cur() + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { go(cur() - 1); e.preventDefault(); }
+  });
+  window.addEventListener('resize', () => track.scrollTo({left: cur() * track.clientWidth, behavior: 'instant'}));
+  if (location.hash === '#coming-soon') requestAnimationFrame(() => { track.style.scrollBehavior = 'auto'; go(1); track.style.scrollBehavior = ''; });
+})();
+</script>
+</body>
+</html>
