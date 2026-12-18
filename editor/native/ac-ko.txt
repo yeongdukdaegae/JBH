@@ -17,6 +17,10 @@ jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a 의 b 제곱
 jawbreaker	ln	func	(float.x)	ln($0)	자연로그 (0 보다 큰 값)
 jawbreaker	log10	func	(float.x)	log10($0)	상용로그 (0 보다 큰 값)
 jawbreaker	abs	func	(float.x)	abs($0)	절댓값
+jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	역행렬 (정사각 행렬)
+jawbreaker	determinant	func	(matrix.m)	determinant($0)	행렬식 (정사각 행렬)
+jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	행렬의 행 수를 실행 중에 정함 (선언한 행이 0 일 때)
+jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	행렬의 열 수를 실행 중에 정함 (선언한 열이 0 일 때)
 jawbreaker	floor	func	(float.x)	floor($0)	내림 → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	올림 → int
 jawbreaker	round	func	(float.x)	round($0)	반올림 → int
@@ -268,7 +272,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 이 프로젝트에�
 DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 오브젝트를 만들거나 덮어씀 · 위치는 가운데
 DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 크기 바꾸기 · obj.Xscale / obj.Yscale = 지금 값
 DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 위치 바꾸기 · obj.Xpos / obj.Ypos = 지금 값
-DisPlayer	getVar	func	(string.id, string.name) as 변수	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[1, 2]" 를 변수로 가져옴
+DisPlayer	getVar	func	(string.id, string.name) as 변수	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[0, 1]" 를 변수로 가져옴
 DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · ms 동안 [x, y] 로 이동 (끝날 때까지 기다림 · for 를 빼면 바로)
 DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 곡선을 골라 [x, y] 로 이동 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 기다림)
 DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 글자 오브젝트 · 내용은 obj.id.Text 로 바꿈 · 테두리는 true/false
@@ -367,7 +371,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · 이 프로젝트에서
 obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 오브젝트를 만들거나 덮어씀 · 위치는 가운데
 obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 크기 바꾸기 · obj.Xscale / obj.Yscale = 지금 값
 obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 위치 바꾸기 · obj.Xpos / obj.Ypos = 지금 값
-obJector	getVar	func	(string.id, string.name) as 변수	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[1, 2]" 를 변수로 가져옴
+obJector	getVar	func	(string.id, string.name) as 변수	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[0, 1]" 를 변수로 가져옴
 obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · ms 동안 [x, y] 로 이동 (끝날 때까지 기다림 · for 를 빼면 바로)
 obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 글자 오브젝트 · 내용은 obj.id.Text 로 바꿈 · 테두리는 true/false
 obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래

@@ -97,7 +97,7 @@
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
-//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
@@ -120,12 +120,30 @@
 //                                break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms
 //
 // ── Matrices ───────────────────────────
-//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
+//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 0 · 0.11.1 — lists · strings start at 1)
 //   var public matrix[1, 4] call coord; public works too
 //   m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
-//   m[1, 4] = 4;                        one element reads and writes like a float variable
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        one element reads and writes like a float variable
+//   var float call x = m[1, 0];
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
+//   · matrix indexes start at 0 (0.11.1 · like data) — lists · compounds · strings still start at 1
+//   ── size decided at run time (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = decided at run time (starts as the empty matrix []) · takes the size of the value put in
+//   var matrix[0, 3] call p;            3 columns fixed · only the row count is decided at run time (like x y z of N points)
+//   jaw.setMatrixRow(5, "p");           change the row count · jaw.setMatrixColumn(4, "d"); the column count (shrinking drops cells · new cells are 0)
+//                                       · only a side declared as 0 · used in math before it has a size, it acts as a zero matrix of the needed size (noted once)
+//   ── matrix math (0.11.1) ──
+//   a + b   a - b                       same size
+//   a * b                               matrix product (columns of a = rows of b)
+//   a * 2   2 * a   a / 2               multiply · divide by a number
+//   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
+//   a @* b                              element-wise product (same size)
+//   ^a                                  transpose (^ is not power)
+//   -a   a == b   a != b                negate · equal
+//   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
+//   a *= 2;   a += b;                   compound assignment works too
+//   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
@@ -149,7 +167,7 @@
 //   like a list, but an item can be anything: number · string · matrix · list · compound
 //   var compound call c = [1, "name", [1, 2 | 3, 4], b];   (b is a list variable)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(value)   same as lists
-//   c[3][1, 2]                          an element of a matrix item (change it: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          an element of a matrix item (change it: c[3][0, 1] = 5;)
 //   c[4][2]                             an item of a list · compound item (change it: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    taking an item out checks the expected type when it runs
 //   var list call l2 = c[4];            (matrices including size · list · compound · number · string)
@@ -231,7 +249,7 @@
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
-//   no matrix-to-matrix + - yet (elements can be calculated)
+//   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above
 //
 // ── String functions (in expressions · jaw.strLen(s) works too) ──
 //   characters are numbered from 1 · a Hangul syllable or an emoji is one character
@@ -349,7 +367,7 @@
 //   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting

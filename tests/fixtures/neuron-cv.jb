@@ -1,6 +1,6 @@
 Use jawbreaker call jaw;
 Use Neuron call nn;
-// 교차 검증 · 예측 구간 (Neuron 0.10.5): 같은 CSV (y = 50·sin(temp / 20) + 0.01·pressure + 잡음 표준편차 1)
+// 교차 검증 · 예측 구간 (Neuron 0.11.1): 같은 CSV (y = 50·sin(temp / 20) + 0.01·pressure + 잡음 표준편차 1)
 run{
     nn.setSeed(3);
     nn.setModel("y", [2, 16, 1], "tanh", "linear");

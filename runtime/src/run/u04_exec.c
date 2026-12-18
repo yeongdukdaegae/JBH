@@ -127,8 +127,8 @@ int jbc_lset(int i, void *env, double ix, double x) {
 }
 static double *jbcMat(Node *a, void *env, double r, double c) {   /* 행렬 칸 (범위 밖 · 행렬 아님 = NULL) */
     Value *m = ev_ref(a, env); if (!m || m->k != V_MAT) return NULL;
-    if (!(r >= 1 && r <= m->u.m->r && c >= 1 && c <= m->u.m->c)) return NULL;
-    return &m->u.m->d[((int)r - 1) * m->u.m->c + (int)c - 1];
+    if (!(r >= 0 && r < m->u.m->r && c >= 0 && c < m->u.m->c)) return NULL;   /* 0 부터 */
+    return &m->u.m->d[(int)r * m->u.m->c + (int)c];
 }
 double jbc_mget(int i, void *env, double r, double c, int *ok) {
     if (!*ok) return 0;

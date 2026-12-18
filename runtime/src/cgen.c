@@ -387,7 +387,7 @@ static void x2(G2 *g, Node *e, const char *E) {
         return;
     }
     switch (e->k) {
-    case N_IDX: bput(g->b, "jbc_okeep(%d, %s, %d)", ndref(g, e), E, (int)e->c->num - 1); return;
+    case N_IDX: bput(g->b, "jbc_okeep(%d, %s, %d)", ndref(g, e), E, (int)e->c->num); return;
     case N_NUM: bnum(g->b, e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
     case N_ID: { int v = pidx(g, e->info); if (v >= 0) { bput(g->b, "v%d", v); return; }

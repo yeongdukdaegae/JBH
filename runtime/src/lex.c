@@ -119,11 +119,11 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             size_t e; char *lk = lexLink(src, i, len, file, line, &e);
             if (lk) { PUSH(T_STR, lk, line); snprintf(t[n-1].raw, sizeof t[n-1].raw, "link"); i = e; continue; }
         }
-        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=",NULL};   /* += -= *= /= = 복합 대입 */
+        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=","**","@*",NULL};   /* += -= *= /= = 복합 대입 · ** 거듭제곱 · @* 성분끼리 곱 (행렬 · 0.11.1) */
         int two = 0;
         for (int q = 0; TWO[q]; q++) if (src[i] == TWO[q][0] && src[i+1] == TWO[q][1]) { PUSH(T_OP, jb_intern(TWO[q], 2), line); i += 2; two = 1; break; }
         if (two) continue;
-        if (strchr("+-*/%<>=!()[]{};,.|", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
+        if (strchr("+-*/%<>=!()[]{};,.|^", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
         {
             char ch[8] = {0}; int k = 1; if (c >= 0x80) { while (k < 4 && ((unsigned char)src[i+k] & 0xC0) == 0x80) k++; }
             memcpy(ch, src + i, k);

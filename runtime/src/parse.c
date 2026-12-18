@@ -62,12 +62,12 @@ static int keepOf(const char *p, int *k, int *i) {   /* Xpos · Ypos · Xscale �
     for (int q = 0; T_[q].n; q++) if (strieq(T_[q].n, p)) { *k = T_[q].k; *i = T_[q].i; return 1; }
     return 0;
 }
-/* obj.id.Xpos → idx(objprop(Position), 1, 1 or 2) */
+/* obj.id.Xpos → idx(objprop(Position), 0, 0 or 1) — 행렬 번호는 0 부터 */
 static Node *objComp(int line, const char *id, const char *prop) {
     int k, i; if (!keepOf(prop, &k, &i)) return NULL;
     Node *base = N(N_OBJPROP, line); base->id = id; base->key = k;
     base->prop = k == K_POS ? "Position" : k == K_SCALE ? "Scale" : "Velocity";
-    Node *x = N(N_IDX, line); x->a = base; x->b = numN(1, line); x->c = numN(i + 1, line);
+    Node *x = N(N_IDX, line); x->a = base; x->b = numN(0, line); x->c = numN(i, line);
     return x;
 }
 
@@ -163,7 +163,7 @@ static Node *withIdx(Node *base) {
     while (isOp("[")) {
         Tok *o = &S->toks[S->p++]; Node *i = expr();
         if (isOp("]")) { S->p++; Node *x = N(N_IDX, o->line); x->a = base; x->b = i; base = x; continue; }
-        if (!isOp(",")) E("행렬 성분은 [행, 열], 리스트 항목은 [번호] 로 씁니다 (예: m[1, 2] · list[3])");
+        if (!isOp(",")) E("행렬 성분은 [행, 열] (0 부터), 리스트 항목은 [번호] (1 부터) 로 씁니다 (예: m[0, 1] · list[3])");
         S->p++; Node *j = expr(); opx("]");
         Node *x = N(N_IDX, o->line); x->a = base; x->b = i; x->c = j; base = x;
     }
@@ -259,7 +259,7 @@ static Node *primary(void) {
     if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
-    if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return e; }
+    if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return withIdx(e); }   /* (a + b)[0, 1] — 계산 결과에서 바로 성분 */
     if (isFnTy()) return lambdaExpr();   /* 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) { S->p++; return matLit(t); }
     if (t->t == T_KW && !strcmp(t->v, "obj")) { S->p++; Node *r = objRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
@@ -322,10 +322,10 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return retVal(c); }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return withIdx(retVal(c)); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(retVal(c)); }
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */
         Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
@@ -338,8 +338,10 @@ static Node *unary(void) {
         Node *x = (T()->t == T_OP && (!strcmp(T()->v, "[") || !strcmp(T()->v, "("))) ? condUnit() : unary();
         return unN('!', x, o->line);
     }
-    if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }
-    return primary();
+    if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!") || !strcmp(T()->v, "^"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }   /* ^m = 전치 (행렬) */
+    Node *b = primary();
+    if (isOp("**")) { Tok *o = &S->toks[S->p++]; return binN('P', b, unary(), o->line); }   /* a ** k — 거듭제곱 (오른쪽부터 · -a ** 2 = -(a ** 2)) */
+    return b;
 }
 static int NOTJ(const char *v) { return !strcmp(v,"and")||!strcmp(v,"or")||!strcmp(v,"xor")||!strcmp(v,"nand")||!strcmp(v,"nor")||!strcmp(v,"not"); }
 static int termStart(void) {
@@ -349,10 +351,11 @@ static int termStart(void) {
     if (t->t == T_KW) return !strcmp(t->v,"obj")||!strcmp(t->v,"cam")||!strcmp(t->v,"spk")||!strcmp(t->v,"true")||!strcmp(t->v,"false");
     return t->t == T_ID && !NOTJ(t->v);
 }
-static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%"}};
+static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%","@*"}};
 static int opCode(const char *v) {
     if (!strcmp(v,"<=")) return 'l'; if (!strcmp(v,">=")) return 'g'; if (!strcmp(v,"==")) return 'e'; if (!strcmp(v,"!=")) return 'n';
     if (!strcmp(v,"&&")) return '&'; if (!strcmp(v,"||")) return '|';
+    if (!strcmp(v,"**")) return 'P'; if (!strcmp(v,"@*")) return '@';   /* 거듭제곱 · 성분끼리 곱 (행렬) */
     return v[0];
 }
 static int inLv(int l, const char *v) { for (int q = 0; q < 5 && LV[l][q]; q++) if (!strcmp(LV[l][q], v)) return 1; return 0; }
@@ -442,7 +445,7 @@ static void mDims(int *d, int isVar) {
     S->p++;
     for (int k = 0; k < 2; k++) {
         Tok *x = T();
-        if (x->t != T_INT || x->num < 1) E("행렬의 %s 개수는 1 이상의 정수여야 합니다 (예: matrix[2, 3])", k ? "열" : "행");
+        if (x->t != T_INT || x->num < 0) E("행렬의 %s 개수는 0 이상의 정수여야 합니다 (예: matrix[2, 3] · 0 = 실행 중에 정함)", k ? "열" : "행");
         S->p++; d[k] = (int)x->num; if (!k) opx(",");
     }
     opx("]");

@@ -161,13 +161,13 @@
 //                                · 不能用於 getVar 這類讀取單個值的命令
 //   dis.getVar("id", "名稱") as 變數;
 //                                名稱: coord(= position) · scale · color · text
-//                                      · 元素寫作 "scale[1, 2]"
+//                                      · 元素寫作 "scale[0, 1]"
 //                                接收變數的型別必須一致:
 //                                coord/scale → matrix[1, 2] · 元素 → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float 元素)
 //                                像變數一樣讀取和修改 (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── 檔案綁定 (直接寫在要綁定的檔案的 run{ } 內) ──────
 //   dis.BelongObj("id");         把整個檔案綁定到物件 — 在該 id 的物件被建立的那一刻
@@ -233,9 +233,9 @@
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // 貼到左上角

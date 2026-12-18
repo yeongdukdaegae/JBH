@@ -125,9 +125,42 @@ static void noFn(Node *a, int t, const char *where) {
     if (isFn(t)) E(a, "함수 값은 %s 에 넣을 수 없습니다 — 함수는 데이터가 아니라 코드를 가리키는 값이라 저장 · 전송 · 변환하지 않습니다", where);
     E(a, "함수 필드가 있는 타입 %s 은(는) %s 에 넣을 수 없습니다 — 함수는 데이터가 아니라 코드를 가리키는 값이라 저장 · 전송 · 변환하지 않습니다", ty_name(t), where);
 }
+/* 행렬 크기: 0 = 실행 중에 정해짐 (matrix[0, 3] · 계산 결과의 모르는 쪽) — 둘 다 아는 쪽만 검사 · 나머지는 실행 때 (chk) */
+static int mdim(Node *x, int k) { return x->hasDims ? x->dims[k] : 0; }
 static void needMat(Node *e, int t, const int *dims, const char *what) {
     if (t == TY_ANY) { e->chk = TY_MATRIX; e->chkDims[0] = dims[0]; e->chkDims[1] = dims[1]; e->hasChkDims = 1; e->dims[0] = dims[0]; e->dims[1] = dims[1]; e->hasDims = 1; return; }
-    if (t != TY_MATRIX || !e->hasDims || e->dims[0] != dims[0] || e->dims[1] != dims[1]) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    if (t != TY_MATRIX) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    int d0 = mdim(e, 0), d1 = mdim(e, 1);
+    if ((dims[0] && d0 && d0 != dims[0]) || (dims[1] && d1 && d1 != dims[1])) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    if ((dims[0] && !d0) || (dims[1] && !d1)) { e->chk = TY_MATRIX; e->chkDims[0] = dims[0]; e->chkDims[1] = dims[1]; e->hasChkDims = 1; }   /* 크기를 실행 때 확인 */
+}
+/* 행렬이 든 이항 연산 (0.11.1): + - @* (같은 크기) · * (행렬 곱 · 숫자 곱) · / 숫자 · ** int (정사각) · == != */
+static int matBinCk(Node *e, int a, int b, int op, const char *os) {
+    int am = a == TY_MATRIX, bm = b == TY_MATRIX, an = isNum(a), bn = isNum(b), d[2] = {0, 0};
+    if ((am && !bm && !bn) || (bm && !am && !an)) E(e, "행렬에는 %s 를 '%s' 할 수 없습니다", ty_name(am ? b : a), os);
+    if (op == '+' || op == '-' || op == '@') {
+        if (!(am && bm)) E(e, "'%s' 는 행렬끼리 (같은 크기) 씁니다 — 행렬과 숫자는 * · / 로 곱하고 나눕니다", os);
+        for (int k = 0; k < 2; k++) { int x = mdim(e->a, k), y = mdim(e->b, k); if (x && y && x != y) E(e, "크기가 다른 행렬은 '%s' 할 수 없습니다 (matrix[%d, %d] %s matrix[%d, %d])", os, mdim(e->a, 0), mdim(e->a, 1), os, mdim(e->b, 0), mdim(e->b, 1)); d[k] = x ? x : y; }
+    } else if (op == '*') {
+        if (am && bm) {
+            int x = mdim(e->a, 1), y = mdim(e->b, 0);
+            if (x && y && x != y) E(e, "행렬 곱은 앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 합니다 (matrix[%d, %d] * matrix[%d, %d]) — 성분끼리 곱은 @*", mdim(e->a, 0), x, y, mdim(e->b, 1));
+            d[0] = mdim(e->a, 0); d[1] = mdim(e->b, 1);
+        } else { Node *m = am ? e->a : e->b; d[0] = mdim(m, 0); d[1] = mdim(m, 1); }
+    } else if (op == '/') {
+        if (!(am && bn)) E(e, "행렬은 숫자로만 나눕니다 — 행렬로 나누려면 revMatrix(…) 를 곱합니다 (예: a * revMatrix(b))");
+        d[0] = mdim(e->a, 0); d[1] = mdim(e->a, 1);
+    } else if (op == 'P') {
+        if (!(am && bn)) E(e, "행렬의 거듭제곱은 행렬 ** int 입니다 (예: m ** 3)");
+        if (b != TY_INT && b != TY_BIT && !e->b->anyInt) E(e->b, "거듭제곱 횟수는 int 입니다 (받은 형식: %s)", tyTxt(b, e->b));
+        d[0] = mdim(e->a, 0); d[1] = mdim(e->a, 1);
+        if (d[0] && d[1] && d[0] != d[1]) E(e, "거듭제곱은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", d[0], d[1]);
+    } else if (op == 'e' || op == 'n') {
+        if (am && bm) return e->ty = TY_BIT;
+        E(e, "행렬과 숫자는 비교할 수 없습니다");
+    } else E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (+ - * / ** @* ^ == != · 성분 m[행, 열] 은 숫자처럼 계산)", os);
+    e->dims[0] = d[0]; e->dims[1] = d[1]; e->hasDims = 1;
+    return e->ty = TY_MATRIX;
 }
 static void fnArgs(Node *c, Node *def, InfoMap **sc, int ns) {
     if (c->args.n != def->nparams) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, def->nparams, c->args.n);
@@ -232,7 +265,7 @@ static void idxCheck(Node *e, InfoMap **sc, int ns, const int *dims) {
         if (t == TY_ANY) { x->chk = TY_INT; continue; }
         if (t == TY_FLOAT && x->anyInt) continue;
         if (t != TY_INT && t != TY_BIT) E(x, "행렬의 %s 번호는 int 여야 합니다 (받은 형식: %s)", w[q], ty_name(t));
-        if (n && x->k == N_NUM && (x->num < 1 || x->num > n)) E(x, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w[q], x->raw, n);
+        if (n && x->k == N_NUM && (x->num < 0 || x->num >= n)) E(x, "행렬의 %s 번호 %s 이(가) 범위(0~%d)를 벗어났습니다 (행렬 번호는 0 부터)", w[q], x->raw, n - 1);
     }
 }
 static void colorCheck(Node *a, int t, const char *what) {

@@ -187,6 +187,7 @@ struct Node {
     int elseIf;
     int pub;
     int tyLit, tyOk;  /* 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
+    int matF;   /* 행렬 함수: 1 revMatrix · 2 determinant (0.11.1) */
     int dyn; unsigned char *dynOld;   /* var dynFunc call f(형식 a, …) — 매개변수마다 1 = 이미 있던 변수를 씀 (검사기가 정함) */
     int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
     int priv;   /* var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */

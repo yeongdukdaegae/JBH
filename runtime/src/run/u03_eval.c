@@ -11,9 +11,10 @@ static int lix(double i, List *L, Node *n, int extra) {
     if (!(i >= 1 && i <= len)) { char *s = fmt_any(v_num(i)); RT(n, "리스트 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", s, len); }
     return (int)i - 1;
 }
-static int ix(double v, int n, const char *w, Node *node) {
-    if (!(v >= 1 && v <= n)) { char *s = fmt_any(v_num(v)); RT(node, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w, s, n); }
-    return (int)v - 1;
+static int ix(double v, int n, const char *w, Node *node) {   /* 행렬 번호는 0 부터 (0.11.1 · data 와 같음 · 리스트 · 글자는 1 부터) */
+    if (!n) RT(node, "행렬의 %s 수가 아직 0 입니다 (크기가 정해지지 않은 행렬 — jaw.setMatrixRow · setMatrixColumn 으로 크기를 정하거나 값을 넣습니다)", w);
+    if (!(v >= 0 && v < n)) { char *s = fmt_any(v_num(v)); RT(node, "행렬의 %s 번호 %s 이(가) 범위(0~%d)를 벗어났습니다", w, s, n - 1); }
+    return (int)v;
 }
 static inline int numTy(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
 double evn(Node *e, Env *env);
@@ -134,6 +135,7 @@ static double binNum(Node *e, double x, double y) {
     case '%': if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다"); return fmod(x, y);
     case '<': return x < y; case '>': return x > y; case 'l': return x <= y; case 'g': return x >= y;
     case 'e': return x == y; case 'n': return x != y;
+    case 'P': return pow(x, y);
     }
     return 0;
 }
@@ -272,6 +274,7 @@ Value ev(Node *e, Env *env) {
             return v_strown(jb_rand_token((int)n));
         }
         if (e->target == M_DYN) return dynCall(e, env);
+        if (e->matF) return matFn(e, env);   /* revMatrix · determinant */
         if (e->isStrf) {
             Value a[3]; for (int i = 0; i < e->args.n; i++) a[i] = chkd(ev(e->args.v[i], env), e->args.v[i]);
             Value r = strf_call(e->name, a);
@@ -308,6 +311,7 @@ Value ev(Node *e, Env *env) {
         if (e->info && e->info->kind == VK_PUBLIC) return v_copy(env_get(PUB, e->name)->v);
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }
     case N_UN: {
+        if (e->ty == TY_MATRIX) return matUn(e, env);   /* ^m · -m */
         Value v = chkd(ev(e->a, env), e->a);
         double x = v.k == V_NUM ? v.u.n : NAN; v_free(&v);
         if (e->op == '!') return v_num(x == 0 ? 1 : 0);
@@ -315,6 +319,7 @@ Value ev(Node *e, Env *env) {
     }
     case N_BIN: {
         int op = e->op;
+        if (e->ty == TY_MATRIX || ((op == 'e' || op == 'n') && e->a->ty == TY_MATRIX)) return matBin(e, env);   /* 행렬 연산 (0.11.1) */
         if (e->ty == TY_ANY) {
             Value a = chkd(ev(e->a, env), e->a), b = chkd(ev(e->b, env), e->b), v;
             if (a.k == V_STR || b.k == V_STR) {
@@ -358,6 +363,7 @@ Value ev(Node *e, Env *env) {
         case '%': if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다"); r = v_num(fmod(x, y)); break;
         case '<': r = v_num(x < y); break; case '>': r = v_num(x > y); break;
         case 'l': r = v_num(x <= y); break; case 'g': r = v_num(x >= y); break;
+        case 'P': r = v_num(pow(x, y)); break;
         default: r = v_num(0);
         }
         return r;

@@ -17,6 +17,10 @@ jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a 的 b 次方
 jawbreaker	ln	func	(float.x)	ln($0)	自然对数 (大于 0 的值)
 jawbreaker	log10	func	(float.x)	log10($0)	常用对数 (大于 0 的值)
 jawbreaker	abs	func	(float.x)	abs($0)	绝对值
+jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	逆矩阵 (方阵)
+jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方阵)
+jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
+jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
 jawbreaker	floor	func	(float.x)	floor($0)	向下取整 → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	向上取整 → int
 jawbreaker	round	func	(float.x)	round($0)	四舍五入 → int
@@ -268,7 +272,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此项目中启�
 DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
 DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改变大小 · obj.Xscale / obj.Yscale = 当前值
 DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-DisPlayer	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[1, 2]" 读到变量中
+DisPlayer	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[0, 1]" 读到变量中
 DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
 DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 选择曲线移动到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
 DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
@@ -367,7 +371,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用�
 obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
 obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改变大小 · obj.Xscale / obj.Yscale = 当前值
 obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-obJector	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[1, 2]" 读到变量中
+obJector	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[0, 1]" 读到变量中
 obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
 obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
 obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下

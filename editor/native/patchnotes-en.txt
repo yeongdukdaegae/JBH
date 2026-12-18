@@ -1,7 +1,12 @@
-0.10.5
+0.11.1
+Changed
+- Matrix indexes start at 0: m[0, 0] is the first element (like data · lists · compounds · strings still start at 1) — obj.id.Position[0, 1] · dis.getVar("id", "scale[0, 1]") too · existing code that indexes matrices must shift by one (left as is, it reads the neighbouring element or the last index goes out of range)
 Added
 - Machine learning: Neuron built-in library (Use Neuron call nn;) — add examples (input → answer) and a neural network learns the rule · nn.setModel("id", [layer sizes], hidden activation, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (backpropagation + Adam · mini-batches) · nn.predict … as · expressions nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON text · keep it in Store) · nn.setSeed gives the same result in EXE · web · HTML · APK · research data estimation: nn.loadCsv (column names · numbers · rows with blanks · NA skipped) · automatic normalization (predictions · metrics in original units) · nn.setValidation · setL2 · setEarlyStop (back to the best weights) · expression nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (writes prediction columns) · example examples/neuron · examples/neuron-csv
 - Machine learning validation · uncertainty: nn.crossValidate("m", folds, epochs) as ("cv") — k-fold cross-validation (mean · std · per-fold metrics · the model itself is untouched) · nn.setEnsemble("m", 5) bootstrap ensemble · nn.setInterval("m", 0.95) · nn.predictInterval as → [mean, low, high] (between-member variance + out-of-bag residual noise) · "coverage" · "width" in nn.metric · pred_lo · pred_hi columns in predictCsv
+- Matrix math: a + b · a - b · a * b (matrix product) · a * 2 · a / 2 · a ** k (power · ** 0 = identity · negative = power of the inverse · numbers too: 2 ** 10) · a @* b (element-wise product) · ^a (transpose) · -a · a == b · revMatrix(a) (inverse) · determinant(a) · an element of a result like (a + b)[0, 1] · compound assignment a *= 2; — sizes are checked before running (unknown sizes at run time)
+- Matrices sized at run time: var matrix[0, 0] call m; · matrix[0, 3] (columns fixed · rows at run time) · jaw.setMatrixRow(n, "m"); · jaw.setMatrixColumn(n, "m"); (shrinking cuts · growing adds 0) · used in math before it has a size, it acts as a zero matrix of the needed size (noted once)
+- Dynamic functions: var dynFunc call f(float a, double b, int c); — the parameters become variables too (an int · float · bit variable with the same name is reused) · put an expression with f = a * b + c; (can change at run time) and evaluate with f(1, 2, 3) · f() (current values)
 
 0.10.4
 Added

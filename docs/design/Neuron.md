@@ -1,6 +1,6 @@
 # Neuron — 머신러닝 내장 라이브러리 설계
 
-`Use Neuron call nn;` · **0.10.5 기능** (main) · 코어 `runtime/src/neuron.c`
+`Use Neuron call nn;` · **0.11.1 기능** (main) · 코어 `runtime/src/neuron.c`
 
 ## 1. 목적과 범위
 
@@ -215,7 +215,7 @@ Store 가 연결된 자리를 그대로 따름.
 | `src/jbdev.c` · `src/linux/jbdev.c` | 설명서 차례 |
 | `editor/native/docs/*/Neuron.jbl` | 설명서 5개 언어 (작동 원리 · 연구용 절) |
 | `editor/native/ac-*.txt` | 자동완성 5개 언어 · `@lib` 줄 |
-| `editor/native/patchnotes-*.txt` · `win/version.h` | 0.10.5 |
+| `editor/native/patchnotes-*.txt` · `win/version.h` | 0.11.1 |
 | `tools/accheck.py` · `acsig.py` · `genguide.py` | 표 · 차례 |
 | `docs/ai/head.md` → `jawbreaker-guide.md` | 라이브러리 표 · 최근 판 · 부록 |
 

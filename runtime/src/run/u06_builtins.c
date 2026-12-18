@@ -248,6 +248,17 @@ int jaw_call(Node *c, Env *env) {
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = d;
         free(raw); return S_OK;
     }
+    if (!strcmp(n, "setMatrixRow") || !strcmp(n, "setMatrixColumn")) {   /* 행렬 크기 바꾸기 — 줄이면 잘린 칸은 사라짐 · 늘리면 새 칸은 0 */
+        int col = n[9] == 'C'; double k = evn(c->args.v[0], env);
+        if (!(k >= 0 && k <= 100000)) RT(c->args.v[0], "%s 수는 0 ~ 100000 입니다 (받은 값: %g)", col ? "열" : "행", k);
+        Slot *sl = slot_of(c->jinfo, c->jname, env, c);
+        if (sl->v.k != V_MAT) RT(c, "'%s' 은(는) 행렬이 아닙니다", c->jname);
+        Mat *o = sl->v.u.m; int r = col ? o->r : (int)k, cc = col ? (int)k : o->c;
+        if ((double)(r > 0 ? r : 0) * (cc > 0 ? cc : 0) > 100000) RT(c, "행렬이 너무 큽니다 (성분 100000개까지 · matrix[%d, %d])", r, cc);
+        Value nv = v_mat(r, cc);
+        for (int i = 0; i < r && i < o->r; i++) for (int j = 0; j < cc && j < o->c; j++) nv.u.m->d[i * cc + j] = o->d[i * o->c + j];
+        v_free(&sl->v); sl->v = nv; return S_OK;
+    }
     if (!strcmp(n, "overWriteFile")) {   /* jaw.overWriteFile(값, "경로") — 값의 바이트로 덮어씀 (genJson 과 같은 곳) */
         Value t = ev(c->args.v[0], env), v = to_data(t); v_free(&t); char *raw = evs(c->args.v[1], env);
         char *path = path_resolve(raw, c->file);

@@ -1,6 +1,6 @@
 Use jawbreaker call jaw;
 Use Neuron call nn;
-// 연구용 흐름 (Neuron 0.10.5): CSV (원래 단위가 큰 열 · 빈칸 · NA) → 검증 20 % → L2 · 조기 멈춤 → 지표 (원래 단위) → 예측 CSV → 내보내기 / 불러오기
+// 연구용 흐름 (Neuron 0.11.1): CSV (원래 단위가 큰 열 · 빈칸 · NA) → 검증 20 % → L2 · 조기 멈춤 → 지표 (원래 단위) → 예측 CSV → 내보내기 / 불러오기
 //   정답 y = 50·sin(temp / 20) + 0.01·pressure + 잡음 (표준편차 1) — 잡음 때문에 val rmse 는 1 근처가 한계
 run{
     nn.setSeed(3);

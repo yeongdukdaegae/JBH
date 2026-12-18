@@ -91,7 +91,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
-    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
+    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},{"setMatrixRow",2,{I_,S_}},{"setMatrixColumn",2,{I_,S_}},
     {NULL}};
 /* Zerver — 밖의 프로그램 · 서버와 주고받기 · 서버 열기 · 웹 API (예전 jaw.connect 등) */
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
@@ -174,13 +174,13 @@ int jb_parse_nudge(const char *v, int *nx, int *ny);
 int jb_ease_ok(const char *v);
 int obj_prop_key(const char *p);
 static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0; return !*a && !*b; }
-/* getVar 이름: "coord" / "scale[1, 2]" */
+/* getVar 이름: "coord" / "scale[0, 1]" (성분 번호는 행렬처럼 0 부터 · 없으면 idx = -1) */
 int jb_parse_objvar(const char *v, int *key, int *idx) {
     const char *p = v; while (*p == ' ' || *p == '\t') p++;
     char w[64]; int n = 0; while (isalpha((unsigned char)*p) && n < 63) w[n++] = *p++; w[n] = 0;
     if (!n) return 0;
     while (*p == ' ' || *p == '\t') p++;
-    idx[0] = idx[1] = 0;
+    idx[0] = idx[1] = -1;
     if (*p == '[') {
         p++; while (*p == ' ') p++;
         if (!isdigit((unsigned char)*p)) return 0; idx[0] = (int)strtol(p, (char**)&p, 10);

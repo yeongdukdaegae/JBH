@@ -161,13 +161,13 @@
 //                                · getVar 처럼 값 하나를 읽는 명령에는 못 씀
 //   dis.getVar("id", "이름") as 변수;
 //                                이름: coord(= position) · scale · color · text
-//                                      · 성분은 "scale[1, 2]" 처럼
+//                                      · 성분은 "scale[0, 1]" 처럼
 //                                받는 변수 형식이 같아야 함:
 //                                coord/scale → matrix[1, 2] · 성분 → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float 성분)
 //                                변수처럼 읽고 바꿈 (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── 파일 귀속 (귀속시킬 파일의 run{ } 바로 안에 씀) ──
 //   dis.BelongObj("id");         이 파일 전체를 오브젝트에 귀속 — 그 id 오브젝트가 만들어지는 순간
@@ -233,9 +233,9 @@
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // 왼쪽 위에 붙임

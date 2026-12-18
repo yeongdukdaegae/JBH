@@ -1,0 +1,38 @@
+Use jawbreaker call jaw;
+// 행렬 (0.11.1): 번호 0 부터 · 계산 · 거듭제곱 · 역행렬 · 행렬식 · 실행 중에 크기 정하기 · 동적 함수
+var matrix[2, 2] call a = [1, 2 | 3, 4];
+var matrix[2, 2] call b = [5, 6 | 7, 8];
+var matrix[0, 0] call z;
+var matrix[0, 2] call pts;
+var dynFunc call f(float x, int k) = x * k + 1;
+run{
+    print("idx " + a[0, 0] + " " + a[0, 1] + " " + a[1, 0] + " " + a[1, 1]);
+    print("add " + (a + b));
+    print("sub " + (b - a));
+    print("mul " + (a * b));
+    print("scale " + (a * 2) + " " + (a / 2));
+    print("hadamard " + (a @* b));
+    print("transpose " + ^a);
+    print("neg " + (-a));
+    print("pow " + (a ** 3) + " " + (a ** 0));
+    print("num pow " + (2 ** 3 ** 2) + " " + (-2 ** 2));
+    print("det " + determinant(a));
+    var matrix[2, 2] call ai = revMatrix(a);
+    print("inv*a " + (ai * a));
+    print("elem " + (a * b)[1, 0]);
+    a *= 2;
+    print("compound " + a);
+    print("empty " + z);
+    jaw.setMatrixRow(2, "z");
+    jaw.setMatrixColumn(3, "z");
+    z[1, 2] = 9;
+    print("sized " + z);
+    jaw.setMatrixRow(3, "pts");
+    pts[2, 1] = 5;
+    print("rows " + pts);
+    jaw.setMatrixRow(1, "pts");
+    print("cut " + pts);
+    print("dyn " + f(2, 3) + " " + f() + " x=" + x + " k=" + k);
+    f = x * x - k;
+    print("dyn2 " + f(4, 1));
+}

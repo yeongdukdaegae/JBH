@@ -53,7 +53,7 @@ main = main.jb
 | join strings | `"Score " + score` · `"Lv." lv` (value next to a string) · `"%score% pts"` (inserted) | `f"…"` · `` `${}` `` |
 | number → string | `"" + n` | `str(n)` · `toString()` |
 | string → number | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
-| indexes | **start at 1** (lists, matrices, characters) | 0 |
+| indexes | **lists and characters start at 1, matrices at 0** (`m[0, 0]` is the first element; 0.11.1) | lists at 0 too |
 | position, size | matrix `[x, y]` · `[x, y, z]` | objects `{x: …}` |
 | multi-row matrix | `[1, 2 \| 3, 4]` (`,` next column · `\|` next row) | `[[1,2],[3,4]]` (that is a compound) |
 | comment | `// …` | |
@@ -140,14 +140,15 @@ Put this in `main.jb` as it is and it runs.
 | PageJaw | `Use PageJaw call pj;` | scrolling web pages | |
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
-| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.10.5) | |
+| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
 ---
 
-## 7. Recent versions (0.10.1 to 0.10.5; the rest is in the patch notes)
+## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
-- **0.10.5**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).

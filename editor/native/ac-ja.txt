@@ -17,6 +17,10 @@ jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a の b 乗
 jawbreaker	ln	func	(float.x)	ln($0)	自然対数 (0 より大きい値)
 jawbreaker	log10	func	(float.x)	log10($0)	常用対数 (0 より大きい値)
 jawbreaker	abs	func	(float.x)	abs($0)	絶対値
+jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	逆行列 (正方行列)
+jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (正方行列)
+jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	行列の行数を実行中に決める (宣言した行が 0 のとき)
+jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	行列の列数を実行中に決める (宣言した列が 0 のとき)
 jawbreaker	floor	func	(float.x)	floor($0)	切り捨て → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	切り上げ → int
 jawbreaker	round	func	(float.x)	round($0)	四捨五入 → int
@@ -268,7 +272,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · このプロジェ�
 DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · オブジェクトを作成または上書き · 位置は中心
 DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · サイズ変更 · obj.Xscale / obj.Yscale = 現在の値
 DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 位置変更 · obj.Xpos / obj.Ypos = 現在の値
-DisPlayer	getVar	func	(string.id, string.name) as 変数	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[1, 2]" を変数に取り出す
+DisPlayer	getVar	func	(string.id, string.name) as 変数	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[0, 1]" を変数に取り出す
 DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · ms かけて [x, y] へ移動 (終わるまで待つ · for を省くと即座に)
 DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 曲線を選んで [x, y] へ移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 待つ)
 DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文字オブジェクト · 内容は obj.id.Text で変更 · 縁取りは true/false
@@ -367,7 +371,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · このプロジェク�
 obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · オブジェクトを作成または上書き · 位置は中心
 obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · サイズ変更 · obj.Xscale / obj.Yscale = 現在の値
 obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 位置変更 · obj.Xpos / obj.Ypos = 現在の値
-obJector	getVar	func	(string.id, string.name) as 変数	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[1, 2]" を変数に取り出す
+obJector	getVar	func	(string.id, string.name) as 変数	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[0, 1]" を変数に取り出す
 obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · ms かけて [x, y] へ移動 (終わるまで待つ · for を省くと即座に)
 obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文字オブジェクト · 内容は obj.id.Text で変更 · 縁取りは true/false
 obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下

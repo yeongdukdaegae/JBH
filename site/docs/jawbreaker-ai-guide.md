@@ -53,7 +53,7 @@ main = main.jb
 | join strings | `"Score " + score` · `"Lv." lv` (value next to a string) · `"%score% pts"` (inserted) | `f"…"` · `` `${}` `` |
 | number → string | `"" + n` | `str(n)` · `toString()` |
 | string → number | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
-| indexes | **start at 1** (lists, matrices, characters) | 0 |
+| indexes | **lists and characters start at 1, matrices at 0** (`m[0, 0]` is the first element; 0.11.1) | lists at 0 too |
 | position, size | matrix `[x, y]` · `[x, y, z]` | objects `{x: …}` |
 | multi-row matrix | `[1, 2 \| 3, 4]` (`,` next column · `\|` next row) | `[[1,2],[3,4]]` (that is a compound) |
 | comment | `// …` | |
@@ -207,14 +207,15 @@ run{
 | PageJaw | `Use PageJaw call pj;` | scrolling web pages | |
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
-| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.10.5) | |
+| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
 ---
 
-## 7. Recent versions (0.10.1 to 0.10.5; the rest is in the patch notes)
+## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
-- **0.10.5**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).
@@ -330,7 +331,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
-//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
@@ -353,12 +354,30 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms
 //
 // ── Matrices ───────────────────────────
-//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
+//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 0 · 0.11.1 — lists · strings start at 1)
 //   var public matrix[1, 4] call coord; public works too
 //   m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
-//   m[1, 4] = 4;                        one element reads and writes like a float variable
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        one element reads and writes like a float variable
+//   var float call x = m[1, 0];
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
+//   · matrix indexes start at 0 (0.11.1 · like data) — lists · compounds · strings still start at 1
+//   ── size decided at run time (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = decided at run time (starts as the empty matrix []) · takes the size of the value put in
+//   var matrix[0, 3] call p;            3 columns fixed · only the row count is decided at run time (like x y z of N points)
+//   jaw.setMatrixRow(5, "p");           change the row count · jaw.setMatrixColumn(4, "d"); the column count (shrinking drops cells · new cells are 0)
+//                                       · only a side declared as 0 · used in math before it has a size, it acts as a zero matrix of the needed size (noted once)
+//   ── matrix math (0.11.1) ──
+//   a + b   a - b                       same size
+//   a * b                               matrix product (columns of a = rows of b)
+//   a * 2   2 * a   a / 2               multiply · divide by a number
+//   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
+//   a @* b                              element-wise product (same size)
+//   ^a                                  transpose (^ is not power)
+//   -a   a == b   a != b                negate · equal
+//   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
+//   a *= 2;   a += b;                   compound assignment works too
+//   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
@@ -382,7 +401,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   like a list, but an item can be anything: number · string · matrix · list · compound
 //   var compound call c = [1, "name", [1, 2 | 3, 4], b];   (b is a list variable)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(value)   same as lists
-//   c[3][1, 2]                          an element of a matrix item (change it: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          an element of a matrix item (change it: c[3][0, 1] = 5;)
 //   c[4][2]                             an item of a list · compound item (change it: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    taking an item out checks the expected type when it runs
 //   var list call l2 = c[4];            (matrices including size · list · compound · number · string)
@@ -464,7 +483,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
-//   no matrix-to-matrix + - yet (elements can be calculated)
+//   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above
 //
 // ── String functions (in expressions · jaw.strLen(s) works too) ──
 //   characters are numbered from 1 · a Hangul syllable or an emoji is one character
@@ -582,7 +601,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting
@@ -764,13 +783,13 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · not for commands that read one value, like getVar
 //   dis.getVar("id", "name") as variable;
 //                                name: coord (= position) · scale · color · text
-//                                      · elements like "scale[1, 2]"
+//                                      · elements like "scale[0, 1]"
 //                                the receiving variable must match:
 //                                coord/scale → matrix[1, 2] · element → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float elements)
 //                                read and write like variables (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── Binding files (directly inside a run{ } of the file to bind) ──
 //   dis.BelongObj("id");         binds this whole file to an object — the moment the object with that id
@@ -836,9 +855,9 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // snap to the top left
@@ -2320,7 +2339,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 ## Appendix · Neuron
 
 ```jb
-// Neuron — machine learning built-in library (0.10.5) (read-only manual) · a neural network that finds the rule from examples you show it
+// Neuron — machine learning built-in library (0.11.1) (read-only manual) · a neural network that finds the rule from examples you show it
 //   Use Neuron call nn;
 //
 // ── How machine learning works ──

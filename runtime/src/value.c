@@ -202,7 +202,7 @@ static void sb_put(SB *b, const char *s) { size_t L = strlen(s); if (b->n + L + 
 static void sb_own(SB *b, char *s) { sb_put(b, s); free(s); }
 static char *fmt_mat(Mat *m) {
     SB b = {0}; sb_put(&b, "[");
-    for (int i = 0; i < m->r; i++) { if (i) sb_put(&b, " | "); for (int j = 0; j < m->c; j++) { if (j) sb_put(&b, ", "); sb_own(&b, fmt_float(m->d[i * m->c + j])); } }
+    if (m->r > 0 && m->c > 0) for (int i = 0; i < m->r; i++) { if (i) sb_put(&b, " | "); for (int j = 0; j < m->c; j++) { if (j) sb_put(&b, ", "); sb_own(&b, fmt_float(m->d[i * m->c + j])); } }
     sb_put(&b, "]"); return b.s;
 }
 static char *fmt_item(Value v) {

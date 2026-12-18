@@ -62,7 +62,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             return e->ty = TY_ANY;
         }
         if (t != TY_MATRIX) E(e, "[행, 열] 은 행렬에만 쓸 수 있습니다 (받은 형식: %s)", ty_name(t));
-        if (!e->c) E(e, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[1, 2])");
+        if (!e->c) E(e, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[0, 1] · 번호는 0 부터)");
         idxCheck(e, sc, ns, e->a->hasDims ? e->a->dims : NULL); return e->ty = TY_FLOAT;
     }
     case N_OBJPROP:
@@ -391,6 +391,17 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
         }
+        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : 0;   /* 역행렬 · 행렬식 (0.11.1) */
+          if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
+            if (e->args.n != 1) E(e, "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
+            Node *a = e->args.v[0]; int t = ex(a, sc, ns);
+            if (t != TY_MATRIX) E(a, "'%s' 에는 행렬을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
+            int r = mdim(a, 0), c = mdim(a, 1);
+            if (r && c && r != c) E(a, "'%s' 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, r, c);
+            e->matF = mf;
+            if (mf == 2) return e->ty = TY_FLOAT;
+            e->dims[0] = r ? r : c; e->dims[1] = c ? c : r; e->hasDims = 1; return e->ty = TY_MATRIX;
+          } }
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
             int anyF = 0, t0 = TY_INT;
@@ -437,9 +448,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         int t = ex(e->a, sc, ns);
         if (t == TY_ANY || e->a->anyInt) e->anyInt = 1;
         if (t == TY_ANY) { e->a->chk = TY_FLOAT; t = TY_FLOAT; }
-        const char *o = e->op == '!' ? "!" : "-";
+        const char *o = e->op == '!' ? "!" : e->op == '^' ? "^" : "-";
         if (isL(t)) E(e, "리스트에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_STRING) E(e, "문자열에는 '%s' 를 쓸 수 없습니다", o);
+        if (e->op == '^') {   /* ^m = 전치 */
+            if (t != TY_MATRIX) E(e, "'^' 는 행렬의 전치입니다 (^m) — 거듭제곱은 ** (받은 형식: %s)", tyTxt(t, e->a));
+            e->dims[0] = mdim(e->a, 1); e->dims[1] = mdim(e->a, 0); e->hasDims = 1; return e->ty = TY_MATRIX;
+        }
+        if (t == TY_MATRIX && e->op == '-') { e->dims[0] = mdim(e->a, 0); e->dims[1] = mdim(e->a, 1); e->hasDims = 1; return e->ty = TY_MATRIX; }   /* -m */
         if (t == TY_MATRIX) E(e, "행렬에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_DATA) E(e, "data 에는 '%s' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)", o);
         return e->ty = e->op == '!' ? TY_BIT : (t == TY_FLOAT ? TY_FLOAT : TY_INT);
@@ -463,7 +479,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (a == TY_ANY || b == TY_ANY) {
             if (op == '+') {
                 if (a == TY_STRING || b == TY_STRING) return e->ty = TY_STRING;
-                if (a == TY_MATRIX || b == TY_MATRIX) E(e, "행렬에는 '+' 를 쓸 수 없습니다");
+                if (a == TY_MATRIX || b == TY_MATRIX) E(e, "리스트 · compound 항목과 행렬은 바로 더할 수 없습니다 — 항목을 먼저 행렬 변수에 받습니다 (예: var matrix[0, 0] call t = c[1];)");
                 return e->ty = TY_ANY;
             }
             if (op == 'e' || op == 'n') return e->ty = TY_BIT;
@@ -472,8 +488,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (a == TY_ANY) { e->a->chk = w; a = w; }
             if (b == TY_ANY) { e->b->chk = w; b = w; }
         }
-        if ((a == TY_MATRIX || b == TY_MATRIX) && !(op == '+' && (a == TY_STRING || b == TY_STRING)))
-            E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (성분 m[행, 열] 은 계산할 수 있고, 문자열과 + 로 이어 붙일 수는 있음)", os);
+        if ((a == TY_MATRIX || b == TY_MATRIX) && !(op == '+' && (a == TY_STRING || b == TY_STRING))) return matBinCk(e, a, b, op, os);
+        if (op == '@') E(e, "'@*' 는 행렬끼리 성분을 곱합니다 (숫자끼리는 *)");
+        if (op == 'P') {   /* 숫자 ** 숫자 = 거듭제곱 (pow 와 같음) */
+            if (a == TY_STRING || b == TY_STRING) E(e, "문자열에는 '**' 를 쓸 수 없습니다");
+            return e->ty = TY_FLOAT;
+        }
 #define INTISH(x, t) ((t) != TY_FLOAT || (x)->anyInt)
         if (op == '+') {
             if (a == TY_STRING || b == TY_STRING) return e->ty = TY_STRING;

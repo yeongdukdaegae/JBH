@@ -4,6 +4,7 @@
  */
 #include "run/u01_core.c"   /* 실행 상태 · 차례 (GIL · FIFO · 코어 나누기) · 환경 · 값 */
 #include "run/u02_ext.c"   /* 사용자 라이브러리 (JDH) C 구현 연결 · 호스트 함수 */
+#include "run/u02m_matrix.c"   /* 행렬 연산 (+ - * ** @* ^ · revMatrix · determinant · 0.11.1) */
 #include "run/u03_eval.c"   /* 식 계산 (ev · ev_ref) */
 #include "run/u04_exec.c"   /* 문장 실행 · 디버거 · 함수 부르기 (exec · seq · jdh_call) */
 #include "run/u05_threads.c"   /* 실행 스레드 · run id · breakRun · deBug 항목 */

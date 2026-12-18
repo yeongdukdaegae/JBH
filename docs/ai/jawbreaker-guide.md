@@ -53,7 +53,7 @@ main = main.jb
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
 | 숫자 → 문자열 | `"" + n` | `str(n)` · `toString()` |
 | 문자열 → 숫자 | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
-| 번호 | **1 부터** (리스트 · 행렬 · 글자) | 0 부터 |
+| 번호 | **리스트 · 글자는 1 부터 · 행렬은 0 부터** (`m[0, 0]` 이 첫 성분 · 0.11.1) | 리스트도 0 부터 |
 | 위치 · 크기 | 행렬 `[x, y]` · `[x, y, z]` | 객체 `{x:…}` |
 | 행렬 여러 줄 | `[1, 2 \| 3, 4]` (`,` = 다음 열 · `\|` = 다음 줄) | `[[1,2],[3,4]]` (이것은 compound) |
 | 주석 | `// …` | |
@@ -205,16 +205,17 @@ run{
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
-| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 0.10.5) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 0.11.1) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.5 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.11.1 · 전부는 패치노트)
 
-- **0.10.5**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 부록 참고).
+- **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 부록 참고).
+- **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
@@ -338,7 +339,7 @@ run{
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
-//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
@@ -361,12 +362,30 @@ run{
 //                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
-//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
+//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 0 부터 · 0.11.1 — 리스트 · 글자는 1 부터)
 //   var public matrix[1, 4] call coord; public 도 가능
 //   m = [1, 1, 4 | 5, 1, 4];            , = 다음 열 · | = 다음 행 (크기가 같아야 함)
-//   m[1, 4] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
+//   var float call x = m[1, 0];
 //   print(m);  "값 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 행렬 번호는 0 부터 (0.11.1 · data 와 같음) — 리스트 · compound · 글자는 그대로 1 부터
+//   ── 크기를 실행 중에 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 실행 중에 정함 (처음은 빈 행렬 []) · 값을 넣으면 그 크기
+//   var matrix[0, 3] call p;            열 3 고정 · 행 수만 실행 중에 (점 N 개의 x y z 처럼)
+//   jaw.setMatrixRow(5, "p");           행 수를 바꿈 · jaw.setMatrixColumn(4, "d"); 열 수 (줄이면 잘린 칸은 사라짐 · 늘리면 새 칸은 0)
+//                                       · 선언에서 0 으로 둔 쪽만 바꿈 · 크기를 정하기 전에 계산에 쓰면 필요한 크기의 0 행렬로 보고 한 번 알림
+//   ── 행렬 계산 (0.11.1) ──
+//   a + b   a - b                       같은 크기끼리
+//   a * b                               행렬 곱 (a 의 열 수 = b 의 행 수)
+//   a * 2   2 * a   a / 2               숫자 곱 · 나눗셈
+//   a ** 3                              거듭제곱 (정사각 · int · ** 0 = 단위 행렬 · ** -1 = 역행렬) · 숫자도 2 ** 10 = 1024
+//   a @* b                              성분끼리 곱 (같은 크기)
+//   ^a                                  전치 (^ 는 거듭제곱이 아님)
+//   -a   a == b   a != b                부호 · 같은지
+//   revMatrix(a)   determinant(a)       역행렬 · 행렬식 (정사각 · 역행렬이 없으면 실행 오류)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  계산 결과의 성분을 바로
+//   a *= 2;   a += b;                   복합 대입도 그대로
+//   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
 //
 // ── 리스트 (list) ──────────────────────
 //   var list call myList;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)
@@ -390,7 +409,7 @@ run{
 //   리스트와 같지만 항목에 무엇이든 넣을 수 있음 — 숫자 · 문자열 · 행렬 · 리스트 · compound
 //   var compound call c = [1, "이름", [1, 2 | 3, 4], b];   (b 는 리스트 변수)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(값)   리스트와 같음
-//   c[3][1, 2]                          항목이 행렬이면 그 성분 (바꾸기: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          항목이 행렬이면 그 성분 (바꾸기: c[3][0, 1] = 5;)
 //   c[4][2]                             항목이 리스트 · compound 이면 그 항목 (바꾸기: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    항목을 꺼낼 때는 쓰는 곳의 형식을 실행할 때 확인
 //   var list call l2 = c[4];            (행렬은 크기까지 · 리스트 · compound · 숫자 · 문자열)
@@ -472,7 +491,7 @@ run{
 //   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
-//   행렬끼리 + - 같은 계산은 아직 없음 (성분끼리는 가능)
+//   행렬 계산 (+ - * ** @* ^ · revMatrix · determinant) 은 위 행렬 절
 //
 // ── 문자열 함수 (식 안에서 · jaw.strLen(s) 도 가능) ──
 //   글자 번호는 1 부터 · 한글 · 이모지도 한 글자
@@ -590,7 +609,7 @@ run{
 //   · returnVal(값) 없이 끝나면 0 / "" / 빈 리스트 / 0 행렬 · 문장으로 g.add(1, 2); 처럼 불러도 됨 (값은 버림)
 //   · 매개변수 · 돌려주는 값에 list · compound · matrix[행, 열] 도 됨 — 넘기고 받을 때 복사 (함수 안에서 바꿔도 넘긴 변수는 그대로)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["피카츄", 35]; p = g.hit(p, 10);   g.hit(["꼬부기", 44], 3); 처럼 [ … ] 를 바로 넘겨도 됨
 //     · 돌려받은 리스트 · compound 는 변수에 넣거나 print · 다른 함수에 넘겨 씀 (g.f()[1] 처럼 바로 꺼내기는 아직 안 됨)
 //   · 식 안에서 부른 함수는 기다리지 않고 끝까지 한 번에 실행
@@ -732,7 +751,7 @@ run{
 ## 부록 · Neuron
 
 ```jb
-// Neuron — 머신러닝 내장 라이브러리 (0.10.5) (읽기 전용 설명서) · 예시를 보여 주면 규칙을 스스로 찾는 신경망
+// Neuron — 머신러닝 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 예시를 보여 주면 규칙을 스스로 찾는 신경망
 //   Use Neuron call nn;
 //
 // ── 머신러닝은 어떻게 작동하나 ──
@@ -1093,13 +1112,13 @@ run{
 //                                · getVar 처럼 값 하나를 읽는 명령에는 못 씀
 //   dis.getVar("id", "이름") as 변수;
 //                                이름: coord(= position) · scale · color · text
-//                                      · 성분은 "scale[1, 2]" 처럼
+//                                      · 성분은 "scale[0, 1]" 처럼
 //                                받는 변수 형식이 같아야 함:
 //                                coord/scale → matrix[1, 2] · 성분 → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float 성분)
 //                                변수처럼 읽고 바꿈 (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── 파일 귀속 (귀속시킬 파일의 run{ } 바로 안에 씀) ──
 //   dis.BelongObj("id");         이 파일 전체를 오브젝트에 귀속 — 그 id 오브젝트가 만들어지는 순간
@@ -1165,9 +1184,9 @@ run{
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // 왼쪽 위에 붙임

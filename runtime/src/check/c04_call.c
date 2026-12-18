@@ -40,6 +40,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     int ismath = math_n(c->name) >= 0, isstrf; { const char *sg; int r; isstrf = strf_n(c->name, &sg, &r) >= 0; }
     Node *dd;
     int libJaw = !c->lib || (mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker"));
+    if (libJaw && c->name && (!strcmp(c->name, "revMatrix") || !strcmp(c->name, "determinant")) && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))
+        E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: %s)", c->name, !strcmp(c->name, "revMatrix") ? "var matrix[0, 0] call r = revMatrix(m);" : "var float call d = determinant(m);");
     if (ismath && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var float call y = %s(%s);)", c->name, c->name, math_n(c->name) ? "30" : "");
     if (isstrf && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
@@ -419,6 +421,17 @@ argCheck:;
         if (i->ty != TY_COMPOUND) E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
         c->jinfo = i; c->jname = nm;
     }
+    if (IS(M_JAW, "setMatrixRow") || IS(M_JAW, "setMatrixColumn")) {   /* jaw.setMatrixRow(행 수, "행렬 변수") — 선언에서 0 으로 둔 쪽만 (0.11.1) */
+        int col = !strcmp(c->name, "setMatrixColumn"); Node *a = c->args.v[1];
+        if (a->k != N_STR) E(a, "%s 의 두 번째 값은 행렬 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.%s(5, \"m\");)", c->name, c->name);
+        const char *nm = jb_in(a->str); Info *i = look(nm, sc, ns);
+        if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var matrix[0, 0] call %s; 로 먼저 만드세요)", a->str, a->str);
+        if (i->ty != TY_MATRIX) E(a, "%s 은(는) 행렬 변수에만 씁니다 ('%s' 은(는) %s)", c->name, a->str, ty_name(i->ty));
+        if (i->cap == 1) E(a, "익명 함수가 값으로 붙잡은 '%s' 의 크기는 바꿀 수 없습니다 — ref(%s) 로 붙잡습니다", a->str, a->str);
+        if (i->hasDims && i->dims[col]) E(a, "'%s' 은(는) matrix[%d, %d] 로 %s 수가 정해져 있습니다 — 실행 중에 바꿀 쪽은 선언에서 0 으로 둡니다 (예: var matrix[%s] call %s;)", a->str, i->dims[0], i->dims[1], col ? "열" : "행", col ? "3, 0" : "0, 3", a->str);
+        Node *n0 = c->args.v[0]; if (n0->k == N_NUM && n0->num < 0) E(n0, "%s 수는 0 이상입니다", col ? "열" : "행");
+        c->jinfo = i; c->jname = nm;
+    }
     if (IS(M_DIS, "setParentOf") || IS(M_DIS, "setChildOf")) {
         if (!c->relChild) E(c, "%s 는 'oje.%s(\"…\") as (\"…\");' 형태로 씁니다", c->name, c->name);
         int t = ex(c->relChild == c->args.v[0] ? c->relParent : (c->relParent == c->args.v[0] ? c->relChild : c->relParent), sc, ns); Node *x2 = c->relChild == c->args.v[0] ? c->relParent : c->relChild;
@@ -584,18 +597,18 @@ argCheck:;
         c->asInfo = i;
     }
     if (IS(M_DIS, "getVar")) {
-        if (!c->asName) E(c, "getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar(\"yaju\", \"scale[1, 2]\") as s;)");
+        if (!c->asName) E(c, "getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar(\"yaju\", \"scale[0, 1]\") as s;)");
         Info *info = look(c->asName, sc, ns);
         if (!info) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다 (getVar 로 받을 변수를 먼저 만드세요)", c->asName);
         c->asInfo = info;
         Node *nameArg = c->args.v[1];
         if (nameArg->k == N_STR) {
             int key, idx[2];
-            if (!jb_parse_objvar(nameArg->str, &key, idx)) E(nameArg, "getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 \"scale[1, 2]\") — 받은 값: \"%s\"", nameArg->str);
+            if (!jb_parse_objvar(nameArg->str, &key, idx)) E(nameArg, "getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 \"scale[0, 1]\") — 받은 값: \"%s\"", nameArg->str);
             const char *kn = key == K_POS ? "pos" : key == K_SCALE ? "scale" : key == K_COLOR ? "color" : key == K_TEXT ? "text" : key == K_VEL ? "vel" : key == K_ISTRIG ? "istrig" : "trigid";
-            if (idx[0]) {
+            if (idx[0] >= 0) {
                 if (STR_KEY(key) || key == K_ISTRIG) E(nameArg, "%s 에는 [행, 열] 성분이 없습니다", kn);
-                if (idx[0] != 1 || idx[1] < 1 || idx[1] > 2) E(nameArg, "%s 는 (1, 2) 행렬이라 성분은 [1, 1] 또는 [1, 2] 입니다", key == K_POS ? "coord" : "scale");
+                if (idx[0] != 0 || idx[1] < 0 || idx[1] > 1) E(nameArg, "%s 는 (1, 2) 행렬이라 성분은 [0, 0] 또는 [0, 1] 입니다 (번호는 0 부터)", key == K_POS ? "coord" : "scale");
                 if (!assignable(info->ty, TY_FLOAT)) EL(c->asLine, "행렬 성분(float)은 %s 변수 '%s' 에 넣을 수 없습니다 (float 변수가 필요)", ty_name(info->ty), c->asName);
             } else if (key == K_ISTRIG) {
                 if (!assignable(info->ty, TY_BIT)) EL(c->asLine, "istrigged(bit)는 %s 변수 '%s' 에 넣을 수 없습니다", ty_name(info->ty), c->asName);

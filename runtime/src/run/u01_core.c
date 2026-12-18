@@ -436,7 +436,7 @@ static Value dynChk(Value v, Node *n) {
     if (w == -1) { if (v.k == V_MAT || v.k == V_LIST) { char *k = kind_txt(v); RT(n, "리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: %s) — compound 를 쓰세요", k); } return v; }
     if (w == TY_MATRIX) {
         if (v.k != V_MAT) { char *k = kind_txt(v); RT(n, "항목이 행렬이 아닙니다 (값: %s)", k); }
-        if (n->hasChkDims && (v.u.m->r != n->chkDims[0] || v.u.m->c != n->chkDims[1])) RT(n, "matrix[%d, %d] 행렬이 필요합니다 (항목: matrix[%d, %d])", n->chkDims[0], n->chkDims[1], v.u.m->r, v.u.m->c);
+        if (n->hasChkDims && ((n->chkDims[0] && v.u.m->r != n->chkDims[0]) || (n->chkDims[1] && v.u.m->c != n->chkDims[1]))) RT(n, "matrix[%d, %d] 행렬이 필요합니다 (받은 값: matrix[%d, %d] · 0 = 아무 크기)", n->chkDims[0], n->chkDims[1], v.u.m->r, v.u.m->c);
         return v;
     }
     if (w == TY_LIST) { if (v.k != V_LIST || v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 리스트가 아닙니다 (값: %s)", k); } return v; }

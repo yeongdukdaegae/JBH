@@ -79,6 +79,11 @@ $ncv = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $ncv
 foreach ($e in @('cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]', 'cv untouched epochs=0', 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]', 'pi lo<mean<hi=[1][1] near=[1]', 'predict=mean [1]', 'import same=[1][1][1]')) { if ($ncv -notcontains $e) { Write-Host "✖ 없음 (Neuron CV): $e"; $bad++ } }
 $pi = Get-ChildItem -Recurse -Filter pi.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pi -or (Get-Content $pi.FullName)[0] -ne 'temp,pressure,pred,pred_lo,pred_hi') { Write-Host '✖ nn.predictCsv 의 구간 열이 없습니다'; $bad++ }
+# 행렬 (0.11.1): 번호 0 부터 · 계산 · 역행렬 · 행렬식 · 실행 중 크기 · 동적 함수
+dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force
+$mx = cmd /c "dist\bin\jdh.exe run MxGame < NUL 2>&1"; $mx
+foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

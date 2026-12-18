@@ -17,6 +17,10 @@ jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a to the power b
 jawbreaker	ln	func	(float.x)	ln($0)	natural log (value above 0)
 jawbreaker	log10	func	(float.x)	log10($0)	base-10 log (value above 0)
 jawbreaker	abs	func	(float.x)	abs($0)	absolute value
+jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	inverse matrix (square)
+jawbreaker	determinant	func	(matrix.m)	determinant($0)	determinant (square matrix)
+jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	set a matrix row count at run time (declared rows 0)
+jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	set a matrix column count at run time (declared columns 0)
 jawbreaker	floor	func	(float.x)	floor($0)	round down → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	round up → int
 jawbreaker	round	func	(float.x)	round($0)	round → int
@@ -268,7 +272,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in th
 DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
 DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · resize · obj.Xscale / obj.Yscale = current values
 DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · move · obj.Xpos / obj.Ypos = current values
-DisPlayer	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[1, 2]" into a variable
+DisPlayer	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[0, 1]" into a variable
 DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · move to [x, y] over ms (waits until done · without for it jumps)
 DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · move to [x, y] with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · waits)
 DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · text object · change the text with obj.id.Text · outline is true/false
@@ -367,7 +371,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this
 obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
 obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · resize · obj.Xscale / obj.Yscale = current values
 obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · move · obj.Xpos / obj.Ypos = current values
-obJector	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[1, 2]" into a variable
+obJector	getVar	func	(string.id, string.name) as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[0, 1]" into a variable
 obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · move to [x, y] over ms (waits until done · without for it jumps)
 obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · text object · change the text with obj.id.Text · outline is true/false
 obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right

@@ -336,7 +336,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [PageJaw](reference/PageJaw.html) | `Use PageJaw call pj;` | scrolling web pages | |
 | [Zerver](reference/Zerver.html) | `Use Zerver call zer;` | networking, servers, web APIs | |
 | [Store](reference/Store.html) | `Use Store call db;` | key and value storage that survives restarts | |
-| [Neuron](reference/Neuron.html) | `Use Neuron call nn;` | machine learning: CSV data, training, validation metrics, prediction (0.10.5) | |
+| [Neuron](reference/Neuron.html) | `Use Neuron call nn;` | machine learning: CSV data, training, validation metrics, prediction (0.11.1) | |
 | [Locmitt](reference/Locmitt.html) | `Use Locmitt call lm;` | play together over LAN or a short code, no server | |
 
 2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).

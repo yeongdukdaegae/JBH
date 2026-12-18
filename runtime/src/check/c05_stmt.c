@@ -138,7 +138,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             if (bt == TY_ANY) s->anyBase = 1; else itemOk(s->expr, vt, bt == TY_COMPOUND);
             s->isList = 1; return;
         }
-        if (bt == TY_MATRIX && !s->c) E(s, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[1, 2] = 값;)");
+        if (bt == TY_MATRIX && !s->c) E(s, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[0, 1] = 값; · 번호는 0 부터)");
         if (bt != TY_MATRIX) E(s, "[행, 열] 은 행렬에만 쓸 수 있습니다 ('%s' 은(는) %s)", s->a->name ? s->a->name : s->a->prop ? s->a->prop : "?", ty_name(bt));
         idxCheck(s, sc, ns, s->a->hasDims ? s->a->dims : NULL);
         int t = ex(s->expr, sc, ns);

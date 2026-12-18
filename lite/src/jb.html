@@ -747,7 +747,7 @@ function objCompNode(N,line,id,prop){
   const k=hget(OBJ_KEEP,prop.toLowerCase());if(!k)return null;
   const one=v=>N('num',line,{v,isFloat:false,raw:String(v)});
   const base=N('objprop',line,{id,prop:{pos:'Position',scale:'Scale',vel:'Velocity'}[k[0]],key:k[0]});
-  return N('idx',line,{base,i:one(1),j:one(k[1]+1)});
+  return N('idx',line,{base,i:one(0),j:one(k[1])});   // 행렬 번호는 0 부터 (0.11.1)
 }   // 문자열 속성
 // 글자 폭 어림값 (화면이 없을 때) — 한글 등 전각 1칸, 나머지 0.55칸
 const textWidthEst=(t,size)=>[...String(t)].reduce((w,ch)=>w+(ch.codePointAt(0)>=0x2e80?1:0.55),0)*size;
@@ -756,7 +756,7 @@ const NOOBJ='오브젝트 기능이 꺼져 있습니다 — 먼저 dis.setupObje
 const matNew=(r,c)=>({r,c,d:new Array(r*c).fill(0)});
 const matCopy=m=>({r:m.r,c:m.c,d:m.d.slice()});
 const dimsTxt=d=>`matrix[${d[0]}, ${d[1]}]`;
-// getVar 의 변수 이름: "coord" / "scale" / "color" / "scale[1, 2]"
+// getVar 의 변수 이름: "coord" / "scale" / "color" / "scale[0, 1]" (성분 번호는 행렬처럼 0 부터)
 function parseObjVar(v){
   const m=/^\s*([A-Za-z]+)\s*(?:\[\s*(\d+)\s*,\s*(\d+)\s*\])?\s*$/.exec(String(v));
   if(!m)return null;
@@ -1995,7 +1995,7 @@ function check(mod,prog){
       if(t==='any'){x.chk='int';return;}
       if(t==='float'&&x.anyInt)return;   // selectedBox[1] - 1 처럼 리스트 항목으로 계산한 번호
       if(t!=='int'&&t!=='bit')throw E(`행렬의 ${w} 번호는 int 여야 합니다 (받은 형식: ${t})`,x);
-      if(n&&x.k==='num'&&(x.v<1||x.v>n))throw E(`행렬의 ${w} 번호 ${x.v} 이(가) 범위(1~${n})를 벗어났습니다`,x);
+      if(n&&x.k==='num'&&(x.v<0||x.v>=n))throw E(`행렬의 ${w} 번호 ${x.v} 이(가) 범위(0~${n-1})를 벗어났습니다 (행렬 번호는 0 부터)`,x);
     });
   }
   function colorCheck(a,t,what){
@@ -2790,17 +2790,17 @@ function check(mod,prog){
       c.asInfo=i;
     }
     if(target.mod===DIS_ID&&c.name==='getVar'){
-      if(c.asName===undefined)throw E(`getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar("yaju", "scale[1, 2]") as s;)`,c);
+      if(c.asName===undefined)throw E(`getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar("yaju", "scale[0, 1]") as s;)`,c);
       const info=look(c.asName,sc);
       if(!info)throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다 (getVar 로 받을 변수를 먼저 만드세요)`,{line:c.asLine});
       c.asInfo=info;
       const nameArg=c.args[1];
       if(nameArg.k==='str'){
         const pv=parseObjVar(nameArg.v);
-        if(!pv)throw E(`getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 "scale[1, 2]") — 받은 값: "${nameArg.v}"`,nameArg);
+        if(!pv)throw E(`getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 "scale[0, 1]") — 받은 값: "${nameArg.v}"`,nameArg);
         if(pv.idx){
           if(STR_KEYS.has(pv.key)||pv.key==='istrig')throw E(`${pv.key} 에는 [행, 열] 성분이 없습니다`,nameArg);
-          if(pv.idx[0]!==1||pv.idx[1]<1||pv.idx[1]>2)throw E(`${pv.key==='pos'?'coord':'scale'} 는 (1, 2) 행렬이라 성분은 [1, 1] 또는 [1, 2] 입니다`,nameArg);
+          if(pv.idx[0]!==0||pv.idx[1]<0||pv.idx[1]>1)throw E(`${pv.key==='pos'?'coord':'scale'} 는 (1, 2) 행렬이라 성분은 [0, 0] 또는 [0, 1] 입니다 (번호는 0 부터)`,nameArg);
           if(!assignable(info.ty,'float'))throw E(`행렬 성분(float)은 ${tyTxt(info.ty,info)} 변수 '${c.asName}' 에 넣을 수 없습니다 (float 변수가 필요)`,{line:c.asLine});
         }else if(pv.key==='istrig'){
           if(!assignable(info.ty,'bit'))throw E(`istrigged(bit)는 ${tyTxt(info.ty,info)} 변수 '${c.asName}' 에 넣을 수 없습니다`,{line:c.asLine});
@@ -3957,9 +3957,9 @@ async function execProgram(prog,io,ctl){
     if(typeof v==='number'&&/^(\d{3}|\d{6})$/.test(raw))return six(raw);
     throw rt(`색은 헥스코드여야 합니다 (예: "#ff8800" 또는 114514) — 받은 값: ${typeof v==='string'?'"'+v+'"':v}`,n);
   }
-  function ix(v,n,w,node){
-    if(v<1||v>n)throw rt(`행렬의 ${w} 번호 ${v} 이(가) 범위(1~${n})를 벗어났습니다`,node);
-    return v-1;
+  function ix(v,n,w,node){   // 행렬 번호는 0 부터 (0.11.1 · data 와 같음 · 리스트 · 글자는 1 부터)
+    if(!(v>=0&&v<n))throw rt(`행렬의 ${w} 번호 ${v} 이(가) 범위(0~${n-1})를 벗어났습니다`,node);
+    return Math.trunc(v);
   }
   // 글자 오브젝트: Scale = [글자 폭, 글자 크기] — 크기(Y)를 바꾸면 폰트 크기가 바뀌고 폭은 다시 잼
   const measure1=(t,size)=>io.dis&&io.dis.measure?io.dis.measure(t,size):textWidthEst(t,size);
