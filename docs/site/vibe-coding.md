@@ -102,7 +102,7 @@ The AI does best when each request is small and can be tested.
 1. Get something on screen first. One object that moves.
 2. Add one rule at a time: collisions, then score, then a menu.
 3. After each step, run it. Don't stack three untested changes.
-4. When the AI suggests a command you haven't seen, search for it in the built-in reference (or the [library reference](index.html#reference)). If it isn't there, it doesn't exist. Tell the AI which section to use instead.
+4. When the AI suggests a command you haven't seen, search for it in the built-in reference (or the [library reference](reference/)). If it isn't there, it doesn't exist. Tell the AI which section to use instead.
 5. Keep object ids short and consistent (`ship`, `bullet1`). Ask the AI to list the ids it uses when the file gets long.
 
 If a chat gets long and the AI starts slipping back to C-like syntax, start a new chat with the guide and the current `main.jb`.
