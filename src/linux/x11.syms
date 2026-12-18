@@ -39,3 +39,4 @@ XSync
 XUnmapWindow
 XUnsetICFocus
 Xutf8LookupString
+XResourceManagerString
