@@ -25,6 +25,9 @@
 }
 @media (prefers-color-scheme:dark){svg rect[fill="#111"],.mono rect{stroke:#3a3c42;stroke-width:1.5}.mono rect{stroke-width:6}}
 *{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+[id]{scroll-margin-top:72px}   /* 맨 위 메뉴 (64px) 에 가리지 않게 */
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased}
 a{color:inherit}
 :focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:8px}
