@@ -194,7 +194,7 @@ run{
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
-| Neuron | `Use Neuron call nn;` | 머신러닝 (신경망 · 배우기 · 예측 · 0.10.5) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 (CSV · 검증 · 지표 · 0.10.5) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
@@ -203,7 +203,7 @@ run{
 
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.5 · 전부는 패치노트)
 
-- **0.10.5**: `Neuron` — 머신러닝 (`nn.setModel` · `addData` · `train` · `predict … as` · `classify` · `exportModel` / `importModel` · 부록 참고).
+- **0.10.5**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 부록 참고).
 - **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
 - **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
 - **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
@@ -739,7 +739,7 @@ run{
 //      한 번에 몇 개씩 묶어 기울기를 평균 (미니 배치 · nn.setBatch) · 세대마다 순서를 섞음
 //
 //   주의 — 과적합: 데이터를 외워 버려 처음 보는 입력에 틀림 (데이터를 늘리거나 모델을 작게)
-//          입력 크기: 입력은 대략 -1 ~ 1 로 맞추면 잘 배움 (화면 좌표 300 → 300 / 300.0 = 1)
+//          입력 크기: 입력은 대략 -1 ~ 1 일 때 잘 배움 — Neuron 은 정규화로 저절로 맞춤 (nn.setNormalize · 기본 켬)
 //          배우는 속도: 너무 크면 손실이 튀거나 오류 · 너무 작으면 느림 (0.001 ~ 0.1 에서 고름)
 //
 // ── 모델 만들기 ──
@@ -779,6 +779,42 @@ run{
 //   nn.importModel("m2", s);         그 글자로 모델을 만듦 (데이터 · Adam 기억은 없음 · 다시 배우면 이어서)
 //   · Store 와 함께: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
 //
+// ── 연구용 데이터 추정 (표 데이터 · 회귀 · 분류) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   CSV 를 데이터로 (프로젝트 안의 경로)
+//       열 = "이름,이름" (머리줄의 열 이름) · "1,2" · [1, 2] (번호는 1 부터) · 구분자 , ; 탭 · "…" 따옴표 · UTF-8 BOM 자동
+//       머리줄은 저절로 알아봄 · 빈칸 · NA · 숫자가 아닌 칸이 있는 줄은 건너뛰고 몇 줄인지 알림 · softmax 정답은 번호 열 하나도 됨
+//   nn.setNormalize("m", true);      정규화 (기본 켬) — 입력마다 (x - 평균) / 표준편차 · linear 출력은 정답도
+//                                    · 통계는 처음 배울 때 배우는 줄로만 정하고 고정 (검증 줄이 새지 않음 · 내보내기에 들어감)
+//                                    · 예측 · 지표 · predictCsv 는 원래 단위 · 끄려면 nn.setModel 바로 뒤에 false
+//   nn.setValidation("m", 0.2);      데이터의 20 % 를 검증으로 (씨앗으로 섞어 나눔 · 배우기에는 안 씀)
+//   nn.setL2("m", 0.0001);           L2 규제 — 가중치를 작게 (과적합을 줄임 · 0 = 끔)
+//   nn.setEarlyStop("m", 20);        검증 손실이 20 세대 동안 좋아지지 않으면 멈추고 가장 좋던 가중치로 되돌림 (검증 필요)
+//                                    · 멈춘 뒤 nn.train 은 아무것도 안 함 (데이터 · 설정을 바꾸면 다시) · 식 nn.isStopped("m")
+//   nn.history("m") as ("h");        [[세대, 손실, 검증 손실 (없으면 -1)], …] → compound (학습 곡선 그리기 · 파일로)
+//   식: nn.metric("m", 지표, 데이터) (float)
+//       지표 = "loss" · "mse" · "rmse" · "mae" · "r2" (결정 계수) · "accuracy" (sigmoid · softmax)
+//       데이터 = "train" (배우는 줄) · "val" (검증 줄) · "all" · 회귀 지표는 원래 단위 · 출력이 여럿이면 출력마다 계산해 평균
+//       nn.valLoss("m") = 마지막 세대의 검증 손실 (없으면 -1)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   줄마다 예측해 원래 칸 + pred (출력이 여럿이면 pred1 …) 로 씀
+//                                    · 쓰는 곳은 jaw.overWriteFile 과 같음 · 입력이 빈 줄은 pred 칸이 빔
+//   · 보고: 결과는 검증 (val) 지표로 — train 지표는 외운 정도까지 섞임 · 같은 씨앗 (nn.setSeed) 이면 다시 돌려도 같은 수
+//   · 모든 계산은 double (64비트) · 데이터 모델마다 4M 줄까지
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("세대 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
 // ── 예) XOR — 직선 하나로는 못 가르는 문제 ──
 //   Use jawbreaker call jaw;
 //   Use Neuron call nn;
@@ -806,7 +842,7 @@ run{
 //
 //   · 계산은 모두 엔진 안 (C) — 바깥 라이브러리 · 인터넷 · GPU 가 필요 없음 · 웹 · HTML · APK 도 같음
 //   · 모델은 실행하는 동안만 메모리에 있음 — 남기려면 exportModel 로 글자를 만들어 Store · 파일에
-//   · 예제: examples/neuron (점 두 종류를 가르는 경계를 배우는 모습 · 누르면 점 추가)
+//   · 예제: examples/neuron (점 두 종류를 가르는 경계를 배우는 모습 · 누르면 점 추가) · examples/neuron-csv (CSV 회귀 · 검증 지표 보고 · 예측 · 학습 곡선 파일)
 ```
 
 ## 부록 · Locmitt

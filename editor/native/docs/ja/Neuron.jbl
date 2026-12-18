@@ -20,7 +20,7 @@
 //      数個ずつまとめて勾配を平均 (ミニバッチ · nn.setBatch) · 世代ごとに順番を混ぜる
 //
 //   注意 — 過学習: データを丸暗記して初めて見る入力を間違える (データを増やすかモデルを小さく)
-//          入力の大きさ: 入力はおよそ -1 〜 1 に合わせるとよく学ぶ (画面座標 300 → 300 / 300.0 = 1)
+//          入力の大きさ: 入力はおよそ -1 〜 1 だとよく学ぶ — Neuron は正規化で自動的に合わせる (nn.setNormalize · 既定オン)
 //          学習率: 大きすぎると損失が跳ねたりエラー · 小さすぎると遅い (0.001 〜 0.1 から選ぶ)
 //
 // ── モデルを作る ──
@@ -60,6 +60,42 @@
 //   nn.importModel("m2", s);         その文字列からモデルを作る (データ · Adam の記憶はなし · また学ぶと続きから)
 //   · Store と一緒に: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
 //
+// ── 研究用のデータ推定 (表データ · 回帰 · 分類) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   CSV をデータに (プロジェクト内のパス)
+//       列 = "名前,名前" (ヘッダーの列名) · "1,2" · [1, 2] (番号は 1 から) · 区切り , ; タブ · "…" 引用符 · UTF-8 BOM 自動
+//       ヘッダーは自動で判定 · 空欄 · NA · 数でない欄がある行は飛ばして行数を知らせる · softmax の正解は番号の列 1 つでもよい
+//   nn.setNormalize("m", true);      正規化 (既定オン) — 入力ごとに (x - 平均) / 標準偏差 · linear 出力は正解も
+//                                    · 統計は最初に学ぶとき学習行だけで決めて固定 (検証行が漏れない · エクスポートに入る)
+//                                    · 予測 · 指標 · predictCsv は元の単位 · 切るには nn.setModel の直後に false
+//   nn.setValidation("m", 0.2);      データの 20 % を検証用に (種で混ぜて分ける · 学習には使わない)
+//   nn.setL2("m", 0.0001);           L2 正則化 — 重みを小さく (過学習を減らす · 0 = オフ)
+//   nn.setEarlyStop("m", 20);        検証損失が 20 世代よくならなければ止めて最良の重みに戻す (検証が必要)
+//                                    · 止まった後 nn.train は何もしない (データ · 設定を変えると再開) · 式 nn.isStopped("m")
+//   nn.history("m") as ("h");        [[世代, 損失, 検証損失 (なければ -1)], …] → compound (学習曲線 · ファイルへ)
+//   式: nn.metric("m", 指標, データ) (float)
+//       指標 = "loss" · "mse" · "rmse" · "mae" · "r2" (決定係数) · "accuracy" (sigmoid · softmax)
+//       データ = "train" (学習行) · "val" (検証行) · "all" · 回帰の指標は元の単位 · 出力が複数なら出力ごとに計算して平均
+//       nn.valLoss("m") = 最後の世代の検証損失 (なければ -1)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   各行を予測して元の欄 + pred (出力が複数なら pred1 …) で書く
+//                                    · 書く場所は jaw.overWriteFile と同じ · 入力が空欄の行は pred が空
+//   · 報告: 結果は検証 (val) の指標で — train の指標は丸暗記の分も含む · 同じ種 (nn.setSeed) ならもう一度回しても同じ数
+//   · 計算はすべて double (64 ビット) · データはモデルごとに 4M 行まで
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("世代 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
 // ── 例) XOR — 直線 1 本では分けられない問題 ──
 //   Use jawbreaker call jaw;
 //   Use Neuron call nn;
@@ -87,4 +123,4 @@
 //
 //   · 計算はすべてエンジンの中 (C) — 外部ライブラリ · インターネット · GPU は不要 · Web · HTML · APK も同じ
 //   · モデルは実行中だけメモリにある — 残すには exportModel で文字列にして Store · ファイルへ
-//   · サンプル: examples/neuron (2 種類の点を分ける境目を学ぶ様子 · 押すと点を追加)
+//   · サンプル: examples/neuron (2 種類の点を分ける境目を学ぶ様子 · 押すと点を追加) · examples/neuron-csv (CSV の回帰 · 検証指標の報告 · 予測 · 学習曲線ファイル)

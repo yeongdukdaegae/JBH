@@ -4,56 +4,77 @@
 
 ## 1. 목적과 범위
 
-- jaw 코드만으로 **예시를 보여 주면 규칙을 스스로 찾는** 모델을 만들고, 배우고, 쓰게 한다.
-- 게임 안에서 쓰는 크기 (적 AI · 제스처 인식 · 간단한 분류 · 회귀) 가 목표. 큰 모델 · 이미지 학습 · GPU 는 범위 밖.
-- 바깥 라이브러리 · 인터넷 · 파이썬 없이 **엔진 안의 C 하나**로. EXE · 웹 · HTML · APK 가 같은 코드로 같은 결과.
+- **목표: 연구에 쓸 수 있는 데이터 추정.** 표 데이터 (CSV) 를 읽어 회귀 · 분류 모델을 배우고, 검증 데이터로 성능을 재서 보고하고, 새 데이터를 예측해 파일로 내보내는 데까지를 jaw 코드만으로.
+  - 재현성: 같은 씨앗 · 같은 데이터면 EXE · 웹 · HTML · APK 어디서나 같은 수.
+  - 정직한 평가: 검증 줄은 배우기에도 정규화 통계에도 쓰지 않음. 지표는 원래 단위.
+  - 계산은 모두 double (64비트).
+- 게임 안의 작은 용도 (적 AI · 제스처 · 간단한 분류) 도 같은 API 로 (프레임마다 나눠 배우기).
+- 바깥 라이브러리 · 인터넷 · 파이썬 없이 **엔진 안의 C 하나**로.
+- 범위 밖: 이미지 · 소리 · 글 같은 큰 모델 (CNN · RNN · 트랜스포머) · GPU · 수백만 가중치 이상.
 - 다른 내장 라이브러리 (특히 Store) 와 같은 모양: 이름 붙은 대상 (`"모델 이름"`) + 명령 + `as ("변수")` + 식 값.
 
 ## 2. 머신러닝 작동 원리 (라이브러리가 구현하는 것)
 
 | 단계 | 하는 일 | neuron.c |
 |---|---|---|
-| 뉴런 | `출력 = 활성화(Σ wᵢ·xᵢ + b)` — 배우는 것은 `w` · `b` 뿐 | `forward` |
+| 뉴런 | `출력 = 활성화(Σ wᵢ·xᵢ + b)` — 배우는 것은 `w` · `b` 뿐 | `forwardN` |
 | 활성화 | 직선을 굽힘. 없으면 층을 쌓아도 직선 하나 | relu · tanh · sigmoid · softmax · linear |
 | 층 | `[2, 8, 1]` = 입력 2 → 숨은 8 → 출력 1 (가중치 33개) | `sz[]` · `W[l]` · `B[l]` |
-| 예측 | 입력을 층마다 통과 | `forward` |
+| 정규화 | 입력 (과 회귀 정답) 을 평균 0 · 표준편차 1 로 | `prepare` |
+| 예측 | 입력을 층마다 통과 | `forwardN` · `forwardRaw` |
 | 손실 | 예측과 정답의 차이를 숫자 하나로 | `lossOf` |
 | 역전파 | 가중치마다 손실을 줄이는 방향 · 크기 (기울기) 를 출력 → 입력으로 거꾸로 (연쇄 법칙) | `backward` |
-| 경사 하강 | 기울기 반대쪽으로 조금 이동 (Adam) | `adam` |
-| 세대 | 데이터 전체를 한 번 (미니 배치 · 세대마다 섞음) | `train` |
+| 경사 하강 | 기울기 반대쪽으로 조금 이동 (Adam · L2) | `adam` |
+| 세대 | 배우는 줄 전체를 한 번 (미니 배치 · 세대마다 섞음) | `train` |
+| 검증 | 배우지 않은 줄로 손실 · 지표를 잼 · 조기 멈춤 | `evalLoss` · `metric` |
 
 ## 3. API
 
-### 명령 (문장)
+### 3.1 모델 · 데이터 · 배우기
 
 | 명령 | 인자 | 설명 |
 |---|---|---|
 | `nn.setModel(id, 층, 숨은, 출력)` | string · list/행렬 · string · string | 모델 만들기 (같은 이름이면 교체 · 데이터도 비움) |
 | `nn.addData(id, 입력, 정답)` | string · any · any | 예시 하나 |
-| `nn.clearData(id)` | string | 데이터 비움 (가중치 유지) |
+| `nn.loadCsv(id, 경로, 입력 열, 정답 열)` | string · string · any · any | CSV 를 데이터로 |
+| `nn.clearData(id)` | string | 데이터 비움 (가중치 · 정규화 통계 유지) |
+| `nn.setNormalize(id, bit)` | string · bit | 정규화 (기본 켬 · 배우기 전에만 바꿈) |
+| `nn.setValidation(id, 비율)` | string · float | 0 ~ 0.9 · 씨앗으로 섞어 나눔 |
 | `nn.setLearnRate(id, r)` | string · float | 0 < r ≤ 10 · 기본 0.01 |
 | `nn.setBatch(id, n)` | string · int | 기본 32 |
+| `nn.setL2(id, λ)` | string · float | 0 ~ 1 · 기본 0 (가중치에만 · 편향은 아님) |
+| `nn.setEarlyStop(id, 세대)` | string · int | 0 = 끔 · 검증 필요 |
 | `nn.setSeed(n)` | int | 난수 씨앗 (전역) · 기본 1 |
 | `nn.train(id, 세대)` | string · int | 동기 실행 (끝날 때까지 다음 줄로 안 감) |
-| `nn.predict(id, 입력) as ("v")` | string · any | v = list · compound (출력 전부) · float (첫 출력) |
-| `nn.exportModel(id) as ("s")` | string | s = string (JSON) |
-| `nn.importModel(id, s)` | string · string | JSON → 모델 |
 | `nn.removeModel(id)` | string | 없으면 아무 일 없음 |
 
-### 식 (값)
+### 3.2 쓰기 · 보고 · 저장
+
+| 명령 | 인자 | 설명 |
+|---|---|---|
+| `nn.predict(id, 입력) as ("v")` | string · any | v = list · compound (출력 전부) · float (첫 출력) · 원래 단위 |
+| `nn.predictCsv(id, 경로, 입력 열, 쓸 경로)` | string · string · any · string | 줄마다 예측 → 원래 칸 + `pred` (여럿이면 `pred1` …) |
+| `nn.history(id) as ("h")` | string | `[[세대, 손실, 검증 손실 (없으면 -1)], …]` → compound |
+| `nn.exportModel(id) as ("s")` | string | s = string (JSON · 정규화 통계 포함) |
+| `nn.importModel(id, s)` | string · string | JSON → 모델 (판 1 · 2) |
+
+### 3.3 식 (값)
 
 | 식 | 형식 | 설명 |
 |---|---|---|
-| `nn.loss(id)` | float | 마지막 세대의 평균 손실 |
-| `nn.accuracy(id)` | float | 모은 데이터에서 맞힌 비율 (linear 는 0) |
+| `nn.metric(id, 지표, 데이터)` | float | 지표 `loss` · `mse` · `rmse` · `mae` · `r2` · `accuracy` / 데이터 `train` · `val` · `all` |
+| `nn.loss(id)` · `nn.valLoss(id)` | float | 마지막 세대의 배우기 · 검증 손실 (검증 없으면 -1) |
+| `nn.accuracy(id)` | float | `metric(id, "accuracy", "all")` (linear 는 0) |
 | `nn.classify(id, 입력)` | int | softmax = 가장 큰 칸 번호 (1 부터) · 출력 하나 sigmoid = 0 · 1 · linear = 반올림 |
-| `nn.dataCount(id)` | int | 데이터 수 |
-| `nn.epochCount(id)` | int | 배운 세대 수 (불러오면 이어짐) |
+| `nn.dataCount(id)` · `nn.epochCount(id)` | int | 데이터 수 · 배운 세대 수 (불러오면 이어짐) |
+| `nn.isStopped(id)` | bit | 조기 멈춤으로 멈췄으면 1 |
 
-### 값 받기 규칙
+### 3.4 값 받기 규칙
 
 - 입력 · 정답: 숫자 하나 · `list` · 행렬 (줄 차례로 펼침). 개수는 입력 층 · 출력 층과 같아야 함.
-- softmax 의 정답은 번호 하나 (1 부터) 도 받음 → 그 칸만 1 (one-hot).
+- softmax 의 정답은 번호 하나 (1 부터) 도 받음 → 그 칸만 1 (one-hot). CSV 도 번호 열 하나로 됨.
+- CSV 열 지정: `"temp,pressure"` (쉼표로 이은 머리줄 이름 · 이름이 없으면 번호로 읽음) · `"1,2"` · `[1, 2]` · `3`. 번호는 1 부터.
+  - `["temp", "pressure"]` 는 언어에서 행렬 글자로 읽혀 검사 오류가 나므로 쉼표 글자 꼴을 둠.
 - 번호가 1 부터인 것은 언어 규칙 (리스트 · 행렬 · 글자) 과 맞춤.
 
 ## 4. 내부 구조
@@ -61,20 +82,36 @@
 ### 4.1 모델 (`Net`)
 
 ```c
-int nl, sz[16];                 // 층 수 (입력 포함) · 층 크기
-int hid, out;                   // 활성화
-double *W[l], *B[l];            // W[l] = sz[l+1] × sz[l] (줄 = 다음 층 뉴런 · 한 줄이 이어진 메모리)
-double *gW, *gB;                // 배치의 기울기 합
-double *mW, *vW, *mB, *vB;      // Adam 1차 · 2차 모멘트
-double *a[l], *d[l];            // 층마다 출력 · 오차 (견본 하나 분량 · 다시 씀)
-double lr; int batch; long long step, epochs; double loss;
-double *X, *Y; int nData;       // 데이터 (줄마다 입력 · 정답 · 두 배씩 늘림)
+int nl, sz[16];                       // 층 수 (입력 포함) · 층 크기
+int hid, out;                         // 활성화
+double *W[l], *B[l];                  // W[l] = sz[l+1] × sz[l] (줄 = 다음 층 뉴런 · 한 줄이 이어진 메모리)
+double *gW, *gB;                      // 배치의 기울기 합
+double *mW, *vW, *mB, *vB;            // Adam 1차 · 2차 모멘트
+double *bW, *bB; int hasBest;         // 조기 멈춤: 검증 손실이 가장 낮던 가중치
+double *a[l], *d[l];                  // 층마다 출력 · 오차 (견본 하나 분량 · 다시 씀)
+double lr, l2; int batch; long long step, epochs; double loss, valLoss;
+double *X, *Y, *Xn, *Yn; int nData;   // 원래 단위 · 정규화한 사본 (줄마다 · 두 배씩 늘림)
+int norm, statsOk; double *xm, *xs, *ym, *ys;   // 정규화 통계
+double valFrac; int *perm, nTrain, nVal, dirty; // perm 앞 nTrain = 배우는 줄 · 뒤 nVal = 검증 줄
+int patience, wait, stopped; double best;       // 조기 멈춤
+double *hT, *hV; int nH;              // 학습 기록
 ```
 
 - 모델은 전역 배열 `NETS` 에 이름으로 (Store 의 모음과 같은 방식 · 선형 검색 — 모델 수는 몇 개뿐).
-- 실행하는 동안만 메모리에 있음. 남기는 것은 `exportModel` → Store · 파일 (사용자 몫).
+- 실행하는 동안만 메모리에 있음. 남기는 것은 `exportModel` → Store · 파일.
 
-### 4.2 출력 활성화 ↔ 손실 짝
+### 4.2 데이터 흐름 — `prepare`
+
+데이터는 원래 단위로 `X` · `Y` 에 모으고, 배우기 · 지표 전에 `dirty` 일 때만 다시 준비한다.
+
+1. **검증 분리**: `perm` = 0 … n−1. 검증 비율이 있으면 씨앗 난수로 섞고 뒤 `round(n·비율)` 줄 (1 ~ n−1) 을 검증으로. 비율이 0 이면 섞지 않음 (난수 흐름이 그대로 → 검증을 안 쓰는 코드의 결과가 바뀌지 않음).
+2. **정규화 통계** (켬 · 아직 없을 때만): **배우는 줄로만** 입력마다 평균 · 표준편차 (모집단 · 0 이면 1). linear 출력이면 정답도. 한 번 정하면 고정 → 데이터를 더하거나 검증 비율을 바꿔도 그대로 (경고). 내보내기에 들어감.
+3. `Xn = (X − xm) / xs` · `Yn` (linear 만 정규화).
+4. 조기 멈춤 기록 (best · wait · stopped) 을 처음으로.
+
+`addData` · `loadCsv` · `clearData` · `setValidation` · `setNormalize` 가 `dirty` 를 켬.
+
+### 4.3 출력 활성화 ↔ 손실 짝
 
 셋 다 출력 층의 오차가 `예측 − 정답` 으로 같아지는 짝을 골라 `backward` 의 첫 줄이 하나로 끝남.
 
@@ -82,45 +119,58 @@ double *X, *Y; int nData;       // 데이터 (줄마다 입력 · 정답 · 두 
 |---|---|---|
 | sigmoid | 이진 교차 엔트로피 (출력 수로 평균) | 예 / 아니오 · 여러 개 동시 (다중 레이블) |
 | softmax | 교차 엔트로피 | 여럿 중 하나 |
-| linear | 평균 제곱 오차 | 숫자 맞히기 |
+| linear | 평균 제곱 오차 (정규화한 단위) | 숫자 맞히기 |
 
-- log 는 확률을 `[1e-12, 1 − 1e-12]` 로 잘라 계산 (무한대 방지).
-- softmax 는 최댓값을 빼고 exp (넘침 방지).
+- log 는 확률을 `[1e-12, 1 − 1e-12]` 로 잘라 계산 (무한대 방지) · softmax 는 최댓값을 빼고 exp (넘침 방지).
+- `loss` · `valLoss` 는 배우는 단위 (정규화) · `metric` 의 `mse` · `rmse` · `mae` · `r2` 는 원래 단위.
 
-### 4.3 숨은 층 미분 (출력값 `a` 로)
+### 4.4 숨은 층 미분 (출력값 `a` 로)
 
 sigmoid `a(1−a)` · tanh `1−a²` · relu `a > 0 ? 1 : 0`
 
-### 4.4 처음 가중치
+`backward` 는 가중치 줄을 한 번씩 차례로 읽으며 기울기 합과 앞 층 오차를 같이 계산 (열을 건너뛰어 읽지 않음 · 오차가 0 인 relu 뉴런은 건너뜀). 더하는 차례는 그대로라 결과는 같은 수.
+
+### 4.5 처음 가중치
 
 - 다음 층이 relu 인 숨은 층: He 고른 분포 `±√(6 / 입력 수)`
 - 나머지: Xavier 고른 분포 `±√(6 / (입력 수 + 출력 수))` · 편향 0
 
-### 4.5 최적화 — Adam
+### 4.6 최적화 — Adam + L2 · 조기 멈춤
 
 - β1 0.9 · β2 0.999 · ε 1e-8 · 편향 보정을 걸음 크기에 합침 (`lr·√(1−β2ᵗ)/(1−β1ᵗ)`).
-- 배치 기울기 합을 배치 크기로 나눠 평균.
-- 세대마다 Fisher–Yates 로 순서를 섞음.
-- 손실이 NaN · 무한대가 되면 바로 실행 오류 (배우는 속도를 줄이라는 안내).
+- 기울기 = 배치 평균 + `λ·w` (L2 · 가중치만).
+- 세대마다 배우는 줄의 차례를 Fisher–Yates 로 섞음.
+- 세대마다 검증 손실을 재서 기록 (`history`).
+- 조기 멈춤: 검증 손실이 가장 낮으면 가중치를 남기고, `patience` 세대 동안 낮아지지 않으면 남긴 가중치로 되돌리고 멈춤. 멈춘 뒤 `train` 은 아무것도 안 함 (데이터 · 설정이 바뀌면 다시).
+- 손실 · 검증 손실이 NaN · 무한대가 되면 바로 실행 오류 (배우는 속도를 줄이라는 안내).
 
-### 4.6 난수 — 같은 결과 보장
+### 4.7 난수 — 같은 결과 보장
 
 - 자체 xorshift64* (`seed` · `rnd01`). C 표준 `rand()` 를 쓰지 않음 → 플랫폼마다 다르지 않음.
-- 씨앗은 전역 하나. `setModel` 의 처음 가중치와 `train` 의 섞기가 같은 흐름을 씀 → 같은 씨앗 · 같은 명령 차례 · 같은 데이터면 같은 결과.
-- 확인: `runtime/wasm/cmp.sh` 에서 네이티브와 wasm 출력이 같음.
+- 씨앗은 전역 하나. 처음 가중치 · 검증 분리 · 세대마다 섞기가 같은 흐름을 씀 → 같은 씨앗 · 같은 명령 차례 · 같은 데이터면 같은 결과.
+- 확인: `runtime/wasm/cmp.sh` 에서 네이티브와 wasm 출력이 같음 (neuron · neuroncsv).
 
-### 4.7 내보내기 형식
+### 4.8 CSV
+
+- 구분자: 첫 줄에서 `,` `;` 탭 중 가장 많은 것. `"…"` 안의 구분자 · 줄바꿈 · `""` (따옴표). UTF-8 BOM · CRLF. 빈 줄은 건너뜀.
+- 머리줄: 열 이름을 썼거나, 첫 줄의 고른 칸 중 숫자가 아닌 것이 있으면.
+- 칸: 앞뒤 빈칸 무시 · `strtod` 로 끝까지 읽혀야 숫자. 빈칸 · `NA` · 글자 · 무한대가 고른 칸에 있으면 그 줄을 건너뛰고 수를 알림 (`⚠ nn.loadCsv: N줄 넣음 · M줄은 …`).
+- 읽기: 이번 실행에서 쓴 파일 → 프로젝트 파일 차례 (`rt_read_text` · `jaw.loadJson` 과 같음).
+- `predictCsv` 쓰기: `jaw.overWriteFile` 과 같은 곳 · 같은 금지 경로 (`rt_write_text`). 원래 칸은 그대로 (필요하면 따옴표) · 예측은 `%.10g` · 입력이 빈 줄은 `pred` 칸을 비움.
+
+### 4.9 내보내기 형식 (판 2)
 
 JSON 배열 하나 (엔진의 `json_parse` 로 다시 읽음 · 숫자는 `%.17g` 로 그대로 되돌아옴):
 
 ```
-["jbnn", 1, [층 크기…], "숨은 활성화", "출력 활성화", 배우는 속도, 배치, 세대,
- [[W₀…], [W₁…], …], [[B₀…], [B₁…], …]]
+["jbnn", 2, [층 크기…], "숨은 활성화", "출력 활성화", 배우는 속도, 배치, 세대,
+ [[W₀…], [W₁…], …], [[B₀…], [B₁…], …],
+ 정규화 (0/1), 통계 있음 (0/1), [입력 평균…], [입력 표준편차…], [출력 평균…], [출력 표준편차…]]
 ```
 
-- 첫 칸 `"jbnn"` · 둘째 칸 판 번호 `1` (형식이 바뀌면 올림).
-- 데이터 · Adam 모멘트는 넣지 않음 (크기 · 쓸모). 불러와 다시 배우면 Adam 은 처음부터.
-- 칸 수 · 가중치 개수가 층 크기와 맞지 않으면 오류.
+- 판 1 (정규화 칸 없음 · 10칸) 도 읽음 → 정규화 없이 배운 모델로.
+- 데이터 · Adam 모멘트 · 학습 기록은 넣지 않음. 불러와 다시 배우면 Adam 은 처음부터 · 통계는 그대로.
+- 칸 수 · 가중치 · 통계 개수가 층 크기와 맞지 않으면 오류.
 
 ## 5. 엔진에 연결한 자리
 
@@ -129,20 +179,22 @@ Store 가 연결된 자리를 그대로 따름.
 | 자리 | 바뀐 것 |
 |---|---|
 | `runtime/src/neuron.c` | 코어 (`nn_stmt` · `nn_query`) |
-| `runtime/src/rt.h` | 두 함수 선언 |
+| `runtime/src/rt.h` | 선언 · `rt_read_text` · `rt_write_text` |
+| `run/u06_builtins.c` | 실행 분기 · 파일 출입구 (`rt_read_text` · `rt_write_text`) |
+| `run/u03_eval.c` | 식 분기 |
 | `runtime/src/jb.h` | Node 표시 `nn` (명령) · `nnQ` (식) |
 | `check/c01_tables.c` | `NN_ID` · `NN_FUNCS` 표 · `is_builtin_lib` |
-| `check/c04_call.c` | 명령 찾기 · `as` 검사 (predict → list/compound/float · exportModel → string) |
-| `check/c03_expr.c` | 식 값 5개 · 인자 수 · 첫 인자 string |
+| `check/c04_call.c` | 명령 찾기 · `as` 검사 (predict → list/compound/float · history → compound · exportModel → string) |
+| `check/c03_expr.c` | 식 값 8개 · 인자 수 · string 인자 |
 | `check/c06_program.c` | 대소문자 오타 안내 (`Use neuron`) |
-| `run/u06_builtins.c` · `run/u03_eval.c` | 실행 분기 |
 | `src/jdh.c` | 기본 라이브러리 목록 · wasm 소스 목록 |
-| `runtime/wasm/build.sh` | wasm 소스 목록 |
+| `runtime/wasm/build.sh` · `cmp.sh` | wasm 소스 목록 · 네이티브 / wasm 비교 |
 | `src/jbdev.c` · `src/linux/jbdev.c` | 설명서 차례 |
-| `editor/native/docs/*/Neuron.jbl` | 설명서 5개 언어 (ko 에 작동 원리) |
+| `editor/native/docs/*/Neuron.jbl` | 설명서 5개 언어 (작동 원리 · 연구용 절) |
 | `editor/native/ac-*.txt` | 자동완성 5개 언어 · `@lib` 줄 |
+| `editor/native/patchnotes-*.txt` · `win/version.h` | 0.10.5 |
 | `tools/accheck.py` · `acsig.py` · `genguide.py` | 표 · 차례 |
-| `docs/ai/head.md` → `jawbreaker-guide.md` | 라이브러리 표 · 부록 |
+| `docs/ai/head.md` → `jawbreaker-guide.md` | 라이브러리 표 · 최근 판 · 부록 |
 
 컴파일러 (cgen) 는 손대지 않음 — 라이브러리 명령이 든 문장은 Store 와 같이 실행기 길로 감.
 
@@ -150,40 +202,64 @@ Store 가 연결된 자리를 그대로 따름.
 
 | 항목 | 값 | 까닭 |
 |---|---|---|
-| 층 수 | 16 | 고정 배열 · 게임용으로 충분 |
+| 층 수 | 16 | 고정 배열 · 표 데이터에는 충분 |
 | 한 층 | 4096 | 실수 방지 |
-| 가중치 + 편향 | 8M (≈ 64MB · Adam 포함 그 4배) | 메모리 |
-| 데이터 | 모델마다 4M 개 | 메모리 |
+| 가중치 + 편향 | 8M (≈ 64MB · 기울기 · Adam · 최선 사본 포함 그 5배) | 메모리 |
+| 데이터 | 모델마다 4M 줄 (원래 + 정규화 사본) | 메모리 |
+| CSV 열 지정 | 4096개 | 층 크기와 같음 |
 | 모델 이름 | 1 ~ 64 글자 | Store 와 같은 길이 |
 
 ## 7. 오류 정책
 
-- 검사 단계 (실행 전): 없는 명령 (사용 가능 목록 · 식 값 목록을 같이 보임) · `as` 빠짐 · 받는 변수 형식 · `as` 를 쓰면 안 되는 명령 · 식 인자 수 · 대소문자 오타.
-- 실행 단계: 없는 모델 · 입력 / 정답 개수 · 정답 번호 범위 · 활성화 이름 · 데이터 없이 train · 층 크기 · 손실 발산 · 잘못된 내보내기 글자.
-- 메시지는 고칠 방법 (예: `nn.setModel(...)` 꼴) 을 같이 보임.
+- 검사 단계 (실행 전): 없는 명령 (사용 가능 목록 · 식 값 목록을 같이 보임) · `as` 빠짐 · 받는 변수 형식 · `as` 를 쓰면 안 되는 명령 · 식 인자 수 · 형식 · 대소문자 오타.
+- 실행 단계: 없는 모델 · 입력 / 정답 개수 · 정답 번호 범위 · 활성화 이름 · 데이터 없이 train · 층 크기 · 손실 발산 · 잘못된 내보내기 글자 · 없는 파일 · 없는 열 이름 · 열 수가 층과 다름 · 쓸 수 없는 경로 · 검증 없이 조기 멈춤 · 검증 없이 `val` 지표 · linear 에 `accuracy` 지표 · 배운 뒤 정규화 바꾸기.
+- 조용히 넘기지 않는 것: CSV 에서 건너뛴 줄 수는 늘 알림.
+- 메시지는 고칠 방법 (예: `nn.setValidation("m", 0.2);`) 을 같이 보임.
 
-## 8. 성능
+## 8. 검증한 수 · 성능
 
-- 순수 C · 배치마다 할당 없음 (`a` · `d` · `g*` 를 다시 씀) · 섞기 배열만 `train` 마다 하나.
-- `train` 은 동기 — 게임 루프에서는 `loop{ nn.train("m", 5); dis.waitF(1); }` 처럼 나눠 부르도록 설명서에 안내.
-- 예제 (`[2, 12, 12, 1]` · 점 120개 · 프레임마다 4 세대 + 3 프레임마다 20×20 칸 예측) 가 화면을 멈추지 않고 돎 (프레임 속도는 재지 않음).
+리눅스 실행기 (gcc -O2) 에서 잰 것:
+
+| 시험 | 결과 |
+|---|---|
+| `neuron-data.csv` (참값 `50·sin(temp/20) + 0.01·pressure` · 잡음 σ = 1 · 400줄 + NA 2줄) · `[2, 32, 32, 1]` tanh · 검증 20 % · L2 1e-4 · 조기 멈춤 40 | 204 세대에서 멈춤 · val R² 0.9987 · val RMSE 1.25 (잡음 σ 1 이 한계) · 0.5 초 |
+| 같은 모델을 `predictCsv` 로 400줄 예측 → 파이썬으로 R² · MSE · MAE 다시 계산 | 엔진 `metric(…, "all")` 과 소수점까지 같음 (R² 0.999019 · MSE 1.45952 · MAE 0.953696) |
+| 정규화를 끈 같은 모델 (pressure 1000 ~ 5000 그대로) | val R² 가 더 낮음 (정규화가 필요한 까닭) |
+| 50,000줄 × 10열 · `[10, 64, 64, 1]` relu · 배치 64 · 20 세대 | CSV 읽기 0.14 초 · 학습 5.8 초 (세대당 약 0.3 초) · val R² 0.997 |
+
+- 순수 C · 배치마다 할당 없음 (`a` · `d` · `g*` 를 다시 씀).
+- 한 스레드. `train` 은 동기 — 게임 루프에서는 `loop{ nn.train("m", 5); dis.waitF(1); }` 처럼 나눠 부름.
 
 ## 9. 시험
 
 | 시험 | 내용 |
 |---|---|
 | `tests/fixtures/neuron-main.jb` | XOR (sigmoid) · 세 구간 (softmax · 번호 정답) · `y = 2x + 1` (linear) · 내보내기 → 지움 → 불러오기 |
-| `tests/ci/engine/40-oop-debug-store-timer.ps1` | 위 시험을 `jdh run` 으로 · 줄 6개 확인 |
-| `runtime/wasm/cmp.sh` | 같은 시험을 네이티브 · wasm 으로 돌려 줄이 같은지 |
+| `tests/fixtures/neuron-csv.jb` + `neuron-data.csv` · `neuron-query.csv` | CSV (열 이름 · 번호 · NA 줄) → 검증 · L2 · 조기 멈춤 → R² · RMSE · MAE → 예측 → `predictCsv` → 내보내기 / 불러오기 같은 예측 · 정규화 끔과 비교 |
+| `tests/ci/engine/40-oop-debug-store-timer.ps1` (Windows) · `.github/workflows/build.yml` (Linux) | 위 둘을 돌려 줄 확인 · `pred.csv` 꼴 · 건너뛴 줄 알림 |
+| `runtime/wasm/cmp.sh` | 위 둘을 네이티브 · wasm 으로 돌려 줄이 같은지 |
 | `examples/neuron` | 눈으로 확인 (안쪽 원 · 바깥 고리 경계 · 누르면 점 추가) |
+| `examples/neuron-csv` | 연구 흐름 예제 (보고 · `out/pred.csv` · `out/history.csv` · `out/model.json`) |
 
-## 10. 하지 않은 것 · 다음 후보
+## 10. 연구에 쓸 때의 한계 · 다음 후보
 
-- **JawBreaker Lite (웹 에디터)**: 따로 업데이트하는 JS 실행기라 아직 없음 → Lite 에서 `Use Neuron` 은 오류. 넣으려면 `lite/src/jb.html` 에 같은 계산을 JS 로 (같은 xorshift · 같은 결과).
-- 패치 노트 (`editor/native/patchnotes-*.txt`) · 로고 (`brand/libs/Neuron.svg`).
-- 다음 후보 (필요해지면):
-  - 입력 정규화 자동 (`nn.setNormalize`) — 지금은 사용자가 -1 ~ 1 로 맞춤
-  - 검증 데이터 나누기 · 조기 멈춤 (과적합 확인)
-  - 드롭아웃 · L2 규제
-  - 비동기 학습 (스레드) — 지금은 프레임마다 나눠 부르기로 충분
-  - 강화 학습 도우미 (보상으로 배우기 · 적 AI)
+지금 없는 것 (보고서에 쓸 때 알아야 함):
+
+- **불확실성 없음**: 예측은 점 추정 하나. 신뢰 구간 · 예측 구간이 없음.
+- **교차 검증 없음**: 검증은 한 번 나눈 것. 데이터가 작으면 나누는 운에 따라 지표가 흔들림 (씨앗을 바꿔 여러 번 돌려 평균 · 표준편차를 내는 것은 사용자 코드로 가능).
+- **범주형 열**: 글자 열 (예: `site`) 은 숫자가 아니면 줄을 건너뜀 → one-hot 은 미리 만들어 둬야 함.
+- **결측값 채우기 없음**: 빈칸 · NA 줄은 버림 (채우기 · 대치 없음).
+- **설명 없음**: 변수 중요도 · 부분 의존 같은 해석 도구가 없음.
+- **최적화 설정**: Adam 고정 · 배우는 속도 일정 (줄이는 일정 없음) · 드롭아웃 없음.
+- **한 스레드 · CPU 만**.
+- **JawBreaker Lite (웹 에디터)**: 따로 업데이트하는 JS 실행기라 아직 없음 → Lite 에서 `Use Neuron` 은 오류.
+
+다음 후보 (연구용 우선 차례):
+
+1. `nn.crossValidate(id, k, 세대) as ("r")` — k 겹 교차 검증 (겹마다 새 가중치 · 지표 평균 · 표준편차)
+2. 앙상블 · 부트스트랩으로 예측 구간 (`nn.predictInterval` · 여러 씨앗 모델의 평균 · 분산)
+3. `loadCsv` 에서 범주형 열 one-hot (`"site:cat"` 같은 표시) · 결측값 평균 대치 옵션
+4. 순열 중요도 (`nn.importance(id, "val") as ("c")`)
+5. 배우는 속도 일정 (계단 · 코사인) · 드롭아웃
+6. 여러 스레드 학습 (배치 기울기를 나눠 계산 · 더하는 차례를 고정해 같은 결과 유지)
+7. Lite (JS) 판 · 로고 (`brand/libs/Neuron.svg`)

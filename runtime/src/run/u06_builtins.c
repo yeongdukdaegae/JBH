@@ -46,6 +46,9 @@ int jb_write_proj(const char *raw, const char *from, const unsigned char *b, siz
 }
 static void writeOut(const char *path, const char *text) { writeOutB(path, (const unsigned char *)text, strlen(text)); }
 static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return &outs[i]; return NULL; }
+/* 다른 파일 (neuron.c 의 CSV) 에서 쓰는 출입구 — 이번 실행에서 쓴 것 → 프로젝트 파일 차례로 읽음 · 쓰기는 overWriteFile 과 같은 규칙 */
+const char *rt_read_text(const char *path) { const char *t = outText(path); return t ? t : proj_text(path); }
+int rt_write_text(const char *path, const char *text) { if (noWritePath(path)) return 0; writeOut(path, text); return 1; }
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
 static void keyStream(unsigned char *k, size_t n) { uint32_t x = 0x6A62786Bu; for (size_t i = 0; i < n; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; k[i] = (unsigned char)((x ^ (uint32_t)(i * 131)) & 255); } }
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

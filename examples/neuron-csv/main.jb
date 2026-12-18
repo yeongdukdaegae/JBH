@@ -1,0 +1,42 @@
+Use jawbreaker call jaw;
+Use Neuron call nn;
+// Neuron 예제 (연구용 데이터 추정) — data.csv 의 temp · pressure 로 yield 를 추정하는 회귀
+//   data.csv : 400줄 + NA · 빈칸 줄 2개 (참값 yield = 50·sin(temp / 20) + 0.01·pressure + 잡음 · 잡음 표준편차 1)
+//   결과     : 콘솔에 보고 (검증 지표) · out/pred.csv (new.csv 의 예측) · out/history.csv (학습 곡선)
+//   jdh run examples/neuron-csv  ·  JawBreaker Dev. 로 열고 ▶
+run{
+    nn.setSeed(3);                                          // 같은 씨앗 = 다시 돌려도 같은 수
+    nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");     // 입력 2 → 숨은 층 32 · 32 → 숫자 1
+    nn.setLearnRate("y", 0.005);
+    nn.setValidation("y", 0.2);                             // 20 % 는 검증 (배우지 않음)
+    nn.setL2("y", 0.0001);
+    nn.setEarlyStop("y", 40);                               // 검증 손실이 40 세대 동안 안 좋아지면 멈춤
+    nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+    nn.train("y", 5000);
+
+    print("== Neuron 보고 ==");
+    print("데이터 " + nn.dataCount("y") + "줄 · 배운 세대 " + nn.epochCount("y") + " · 조기 멈춤 " + nn.isStopped("y"));
+    print("train  R² " + nn.metric("y", "r2", "train") + " · RMSE " + nn.metric("y", "rmse", "train"));
+    print("val    R² " + nn.metric("y", "r2", "val") + " · RMSE " + nn.metric("y", "rmse", "val") + " · MAE " + nn.metric("y", "mae", "val"));
+
+    nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+    print("예측 → out/pred.csv");
+
+    // 학습 곡선 → out/history.csv (세대, 손실, 검증 손실)
+    var compound call h = [];
+    nn.history("y") as ("h");
+    var string call t = "epoch,loss,val_loss\n";
+    var int call i = 1;
+    loop [i <= h.length]{
+        var list call r = h[i];
+        t += r[1] + "," + r[2] + "," + r[3] + "\n";
+        i += 1;
+    }
+    jaw.overWriteFile(t, "out/history.csv");
+    print("학습 곡선 → out/history.csv (" + h.length + "줄)");
+
+    // 모델 저장 (다른 프로젝트에서 nn.importModel 로)
+    var string call s = "";
+    nn.exportModel("y") as ("s");
+    jaw.overWriteFile(s, "out/model.json");
+}

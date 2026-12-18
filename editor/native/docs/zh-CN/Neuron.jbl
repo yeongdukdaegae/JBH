@@ -20,7 +20,7 @@
 //      每次取几个样本平均梯度 (小批量 · nn.setBatch) · 每轮打乱顺序
 //
 //   注意 — 过拟合: 把数据背下来, 对没见过的输入就答错 (增加数据或把模型变小)
-//          输入大小: 输入大约在 -1 ~ 1 时学得好 (屏幕坐标 300 → 300 / 300.0 = 1)
+//          输入大小: 输入大约在 -1 ~ 1 时学得好 — Neuron 用归一化自动调整 (nn.setNormalize · 默认开)
 //          学习率: 太大损失会跳动或出错 · 太小学得慢 (在 0.001 ~ 0.1 之间选)
 //
 // ── 创建模型 ──
@@ -60,6 +60,42 @@
 //   nn.importModel("m2", s);         用该文本创建模型 (没有数据 · 没有 Adam 记忆 · 再训练会接着学)
 //   · 与 Store 一起: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
 //
+// ── 研究用数据估计 (表格数据 · 回归 · 分类) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   把 CSV 作为数据 (项目内的路径)
+//       列 = "名称,名称" (表头列名) · "1,2" · [1, 2] (编号从 1 开始) · 分隔符 , ; 制表符 · "…" 引号 · 自动处理 UTF-8 BOM
+//       自动识别表头 · 含空格 · NA · 非数字的行会跳过并报告行数 · softmax 的答案也可以是一个编号列
+//   nn.setNormalize("m", true);      归一化 (默认开) — 每个输入 (x - 平均) / 标准差 · linear 输出的答案也是
+//                                    · 统计量在第一次训练时只用训练行确定并固定 (不泄露验证行 · 包含在导出中)
+//                                    · 预测 · 指标 · predictCsv 都是原始单位 · 要关闭在 nn.setModel 之后马上设 false
+//   nn.setValidation("m", 0.2);      把 20 % 的数据留作验证 (用种子打乱划分 · 不参与训练)
+//   nn.setL2("m", 0.0001);           L2 正则化 — 让权重变小 (减少过拟合 · 0 = 关)
+//   nn.setEarlyStop("m", 20);        验证损失 20 轮没有改善就停止并回到最好的权重 (需要验证数据)
+//                                    · 停止后 nn.train 什么也不做 (数据 · 设置改变后重新开始) · 表达式 nn.isStopped("m")
+//   nn.history("m") as ("h");        [[轮, 损失, 验证损失 (没有则 -1)], …] → compound (画学习曲线 · 存文件)
+//   表达式: nn.metric("m", 指标, 数据) (float)
+//       指标 = "loss" · "mse" · "rmse" · "mae" · "r2" (决定系数) · "accuracy" (sigmoid · softmax)
+//       数据 = "train" (训练行) · "val" (验证行) · "all" · 回归指标为原始单位 · 多个输出时逐个计算后取平均
+//       nn.valLoss("m") = 最后一轮的验证损失 (没有则 -1)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   逐行预测, 写出原来的格 + pred (多个输出为 pred1 …)
+//                                    · 写入位置与 jaw.overWriteFile 相同 · 输入为空的行 pred 为空
+//   · 报告: 用验证 (val) 指标报告结果 — train 指标包含死记硬背的部分 · 同一种子 (nn.setSeed) 再运行得到相同的数
+//   · 计算全部为 double (64 位) · 每个模型最多 4M 行数据
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("轮 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
 // ── 例) XOR — 一条直线分不开的问题 ──
 //   Use jawbreaker call jaw;
 //   Use Neuron call nn;
@@ -87,4 +123,4 @@
 //
 //   · 计算全部在引擎内部 (C) — 不需要外部库 · 网络 · GPU · 网页 · HTML · APK 也一样
 //   · 模型只在运行期间存在内存中 — 要保留就用 exportModel 变成文本放进 Store · 文件
-//   · 示例: examples/neuron (观看它学习分开两种点的边界 · 点击添加点)
+//   · 示例: examples/neuron (观看它学习分开两种点的边界 · 点击添加点) · examples/neuron-csv (CSV 回归 · 验证指标报告 · 预测 · 学习曲线文件)

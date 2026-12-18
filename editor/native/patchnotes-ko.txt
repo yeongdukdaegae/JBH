@@ -1,6 +1,6 @@
 0.10.5
 추가
-- 머신러닝: Neuron 내장 라이브러리 (Use Neuron call nn;) — 예시 (입력 → 정답) 를 넣으면 신경망이 규칙을 배움 · nn.setModel("id", [층 크기], 숨은 층 활성화, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (역전파 + Adam · 미니 배치) · nn.predict … as · 식 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 글자 · Store 에 넣어 두기) · nn.setSeed 로 EXE · 웹 · HTML · APK 가 같은 결과 · 예제 examples/neuron
+- 머신러닝: Neuron 내장 라이브러리 (Use Neuron call nn;) — 예시 (입력 → 정답) 를 넣으면 신경망이 규칙을 배움 · nn.setModel("id", [층 크기], 숨은 층 활성화, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (역전파 + Adam · 미니 배치) · nn.predict … as · 식 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 글자 · Store 에 넣어 두기) · nn.setSeed 로 EXE · 웹 · HTML · APK 가 같은 결과 · 연구용 데이터 추정: nn.loadCsv (열 이름 · 번호 · 빈칸 · NA 줄 건너뜀) · 자동 정규화 (예측 · 지표는 원래 단위) · nn.setValidation · setL2 · setEarlyStop (가장 좋던 가중치로) · 식 nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (예측 열을 붙여 씀) · 예제 examples/neuron · examples/neuron-csv
 
 0.10.4
 추가

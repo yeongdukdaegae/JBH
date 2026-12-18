@@ -1,6 +1,6 @@
 0.10.5
 新增
-- 机器学习: Neuron 内置库 (Use Neuron call nn;) — 加入例子 (输入 → 答案), 神经网络就会学出规则 · nn.setModel("id", [层大小], 隐藏层激活, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (反向传播 + Adam · 小批量) · nn.predict … as · 表达式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文本 · 可存入 Store) · nn.setSeed 让 EXE · 网页 · HTML · APK 结果相同 · 示例 examples/neuron
+- 机器学习: Neuron 内置库 (Use Neuron call nn;) — 加入例子 (输入 → 答案), 神经网络就会学出规则 · nn.setModel("id", [层大小], 隐藏层激活, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (反向传播 + Adam · 小批量) · nn.predict … as · 表达式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文本 · 可存入 Store) · nn.setSeed 让 EXE · 网页 · HTML · APK 结果相同 · 研究用数据估计: nn.loadCsv (列名 · 编号 · 跳过含空格 · NA 的行) · 自动归一化 (预测 · 指标为原始单位) · nn.setValidation · setL2 · setEarlyStop (回到最好的权重) · 表达式 nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (加上预测列写出) · 示例 examples/neuron · examples/neuron-csv
 
 0.10.4
 新增

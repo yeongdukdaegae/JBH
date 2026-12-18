@@ -20,7 +20,7 @@
 //      gradients are averaged over a few samples at a time (mini-batch · nn.setBatch) · the order is shuffled every epoch
 //
 //   Watch out — overfitting: it memorizes the data and gets new inputs wrong (add data or make the model smaller)
-//               input size: it learns best with inputs roughly -1 to 1 (screen coordinate 300 → 300 / 300.0 = 1)
+//               input size: it learns best with inputs roughly -1 to 1 — Neuron scales them for you (nn.setNormalize · on by default)
 //               learning rate: too big and the loss jumps or fails · too small and it is slow (pick from 0.001 to 0.1)
 //
 // ── Make a model ──
@@ -60,6 +60,42 @@
 //   nn.importModel("m2", s);         make a model from that text (no data · no Adam memory · training again continues from it)
 //   · with Store: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
 //
+// ── Research data estimation (tabular data · regression · classification) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   use a CSV as data (a path in the project)
+//       columns = "name,name" (header names) · "1,2" · [1, 2] (numbers from 1) · separator , ; tab · "…" quotes · UTF-8 BOM handled
+//       the header is detected · rows with blanks · NA · non-numbers are skipped and counted · softmax answers may be one class-number column
+//   nn.setNormalize("m", true);      normalization (default on) — each input (x - mean) / std · linear answers too
+//                                    · the stats come from the training rows the first time it learns and then stay fixed (no validation leak · saved in exports)
+//                                    · predictions · metrics · predictCsv are in original units · to turn it off use false right after nn.setModel
+//   nn.setValidation("m", 0.2);      keep 20 % of the data for validation (shuffled with the seed · not learned from)
+//   nn.setL2("m", 0.0001);           L2 regularization — keeps weights small (less overfitting · 0 = off)
+//   nn.setEarlyStop("m", 20);        stop when validation loss has not improved for 20 epochs and go back to the best weights (needs validation)
+//                                    · after it stops nn.train does nothing (until data · settings change) · expression nn.isStopped("m")
+//   nn.history("m") as ("h");        [[epoch, loss, validation loss (-1 if none)], …] → compound (plot learning curves · save to a file)
+//   expression: nn.metric("m", metric, set) (float)
+//       metric = "loss" · "mse" · "rmse" · "mae" · "r2" (coefficient of determination) · "accuracy" (sigmoid · softmax)
+//       set = "train" (training rows) · "val" (validation rows) · "all" · regression metrics in original units · several outputs = averaged per output
+//       nn.valLoss("m") = validation loss of the last epoch (-1 if none)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   predict every row and write the original cells + pred (pred1 … for several outputs)
+//                                    · written where jaw.overWriteFile writes · rows with blank inputs get an empty pred
+//   · reporting: report validation (val) metrics — train metrics include memorization · the same seed (nn.setSeed) gives the same numbers again
+//   · all math is double (64-bit) · up to 4M rows per model
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("epochs " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
 // ── e.g. XOR — a problem one straight line cannot split ──
 //   Use jawbreaker call jaw;
 //   Use Neuron call nn;
@@ -87,4 +123,4 @@
 //
 //   · all the math runs inside the engine (C) — no outside library · internet · GPU needed · web · HTML · APK work the same
 //   · models live in memory only while running — to keep one, make text with exportModel and put it in Store · a file
-//   · example: examples/neuron (watch it learn the border between two kinds of points · click to add points)
+//   · examples: examples/neuron (watch it learn the border between two kinds of points · click to add points) · examples/neuron-csv (CSV regression · validation report · prediction · learning-curve files)

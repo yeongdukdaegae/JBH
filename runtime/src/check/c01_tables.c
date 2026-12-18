@@ -106,8 +106,9 @@ static const Spec PJ_FUNCS[] = {{"addTitle",2,{S_,S_}},{"addText",2,{S_,S_}},{"a
     {"setText",2,{S_,S_}},{"setColor",2,{S_,C_}},{"removeItem",1,{S_}},{"clearPage",0},{"setPageTitle",1,{S_}},{"setPageColor",2,{C_,C_}},{"scrollTo",1,{S_}},{NULL}};
 static const Spec STORE_FUNCS[] = {{"set",3,{S_,S_,A_}},{"get",2,{S_,S_}},{"remove",2,{S_,S_}},{"keys",1,{S_}},{"append",2,{S_,A_}},{"items",1,{S_}},{"clear",1,{S_}},{"itemsRange",3,{S_,I_,I_}},{"keysRange",3,{S_,I_,I_}},{"itemAt",2,{S_,I_}},{"update",4,{S_,S_,S_,A_}},{"flush",1,{S_}},{NULL}};
 static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_,A_}},{"clearData",1,{S_}},{"setLearnRate",2,{S_,F_}},{"setBatch",2,{S_,I_}},{"setSeed",1,{I_}},{"train",2,{S_,I_}},
-    {"predict",2,{S_,A_}},{"exportModel",1,{S_}},{"importModel",2,{S_,S_}},{"removeModel",1,{S_}},{NULL}};
-#define NN_VAL_LIST "loss(\"모델\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\")"
+    {"predict",2,{S_,A_}},{"exportModel",1,{S_}},{"importModel",2,{S_,S_}},{"removeModel",1,{S_}},
+    {"loadCsv",4,{S_,S_,A_,A_}},{"predictCsv",4,{S_,S_,A_,S_}},{"setNormalize",2,{S_,B_}},{"setValidation",2,{S_,F_}},{"setL2",2,{S_,F_}},{"setEarlyStop",2,{S_,I_}},{"history",1,{S_}},{NULL}};
+#define NN_VAL_LIST "loss(\"모델\") · valLoss(\"모델\") · metric(\"모델\", \"r2\", \"val\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\") · isStopped(\"모델\")"
 /* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
 static const char *DBG_IDS[256]; static int NDBG;
 static void dbg_add_id(const char *id) { for (int i = 0; i < NDBG; i++) if (DBG_IDS[i] == id) return; if (NDBG < 256) DBG_IDS[NDBG++] = id; }

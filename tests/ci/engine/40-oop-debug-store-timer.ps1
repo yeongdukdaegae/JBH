@@ -67,6 +67,12 @@ dist\bin\jdh.exe new project NnGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\neuron-main.jb NnGame\main.jb -Force
 $nn = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nn
 foreach ($e in @('xor data=4 epochs=1500 acc=1', 'xor classes=0110', 'xor p10>0.9=[1] loss<0.05=[1]', 'zone acc>0.9=[1] c=123 n=3', 'line ok=[1]', 'import classes=0110 epochs=1500')) { if ($nn -notcontains $e) { Write-Host "✖ 없음 (Neuron): $e"; $bad++ } }
+# 연구용 흐름: CSV (머리줄 · NA 줄) → 검증 · L2 · 조기 멈춤 → 지표 → predictCsv → 내보내기 / 불러오기 · 정규화 끔과 비교
+Copy-Item tests\fixtures\neuron-csv.jb NnGame\main.jb -Force; Copy-Item tests\fixtures\neuron-data.csv, tests\fixtures\neuron-query.csv NnGame\ -Force
+$nc = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nc
+foreach ($e in @('rows=400', 'stopped=1 hist=[1] early=[1]', 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]', 'p(50,3000) near 59.8=[1]', 'import same=[1]', 'raw worse=[1]')) { if ($nc -notcontains $e) { Write-Host "✖ 없음 (Neuron CSV): $e"; $bad++ } }
+$pc = Get-ChildItem -Recurse -Filter pred.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pc -or (Get-Content $pc.FullName)[0] -ne 'temp,pressure,pred' -or (Get-Content $pc.FullName).Count -ne 4) { Write-Host '✖ nn.predictCsv 의 결과 파일이 없거나 꼴이 다릅니다'; $bad++ }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

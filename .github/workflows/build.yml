@@ -544,6 +544,11 @@ jobs:
           (cd NnGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nn.txt
           for e in 'xor data=4 epochs=1500 acc=1' 'xor classes=0110' 'xor p10>0.9=[1] loss<0.05=[1]' 'zone acc>0.9=[1] c=123 n=3' 'line ok=[1]' 'import classes=0110 epochs=1500'; do grep -qxF "$e" nn.txt || { echo "✖ Neuron: $e"; exit 1; }; done
           jawbreaker --check examples/neuron
+          cp tests/fixtures/neuron-csv.jb NnGame/main.jb && cp tests/fixtures/neuron-data.csv tests/fixtures/neuron-query.csv NnGame/
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee nc.txt
+          for e in 'rows=400' 'stopped=1 hist=[1] early=[1]' 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]' 'p(50,3000) near 59.8=[1]' 'import same=[1]' 'raw worse=[1]'; do grep -qxF "$e" nc.txt || { echo "✖ Neuron CSV: $e"; exit 1; }; done
+          grep -q "nn.loadCsv: 400줄 넣음 · 2줄은" nc.txt || { echo "✖ Neuron CSV: 건너뛴 줄 알림"; exit 1; }
+          [ "$(head -1 NnGame/out/pred.csv)" = "temp,pressure,pred" ] && [ "$(wc -l < NnGame/out/pred.csv)" = 4 ] || { echo "✖ Neuron CSV: predictCsv 결과"; exit 1; }
       - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

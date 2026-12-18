@@ -1,6 +1,6 @@
 0.10.5
 Added
-- Machine learning: Neuron built-in library (Use Neuron call nn;) — add examples (input → answer) and a neural network learns the rule · nn.setModel("id", [layer sizes], hidden activation, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (backpropagation + Adam · mini-batches) · nn.predict … as · expressions nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON text · keep it in Store) · nn.setSeed gives the same result in EXE · web · HTML · APK · example examples/neuron
+- Machine learning: Neuron built-in library (Use Neuron call nn;) — add examples (input → answer) and a neural network learns the rule · nn.setModel("id", [layer sizes], hidden activation, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (backpropagation + Adam · mini-batches) · nn.predict … as · expressions nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON text · keep it in Store) · nn.setSeed gives the same result in EXE · web · HTML · APK · research data estimation: nn.loadCsv (column names · numbers · rows with blanks · NA skipped) · automatic normalization (predictions · metrics in original units) · nn.setValidation · setL2 · setEarlyStop (back to the best weights) · expression nn.metric("m", "r2" | "rmse" | "mae" | "mse" | "loss" | "accuracy", "train" | "val" | "all") · nn.history as · nn.predictCsv (writes prediction columns) · example examples/neuron · examples/neuron-csv
 
 0.10.4
 Added
