@@ -8,22 +8,22 @@
 <meta name="theme-color" content="#0e0e10">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cmask id='b'%3E%3Crect width='64' height='64' fill='%23fff'/%3E%3Ccircle cx='47' cy='17' r='9' fill='%23000'/%3E%3C/mask%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='19' fill='%23fff' mask='url(%23b)'/%3E%3C/svg%3E">
 <style>
-/* 색: JawBreaker Dev. Dark / Light 테마 + 문법 색 */
+/* 색: JawBreaker Dev. Dark / Light 테마 + 문법 색 · --jaw = win/jdh.svg 바깥 고리 #255ff5 (다크 바탕에서는 글자가 읽히게 밝힘) */
 :root{
   --bg:#0e0e10; --panel:#16171a; --line:#242529; --text:#d6d8dd; --dim:#767a82; --strong:#f4f5f7;
-  --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b;
+  --jaw:#4b7bff; --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b;
   --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
   --mono:"D2Coding",ui-monospace,"Cascadia Code",Consolas,Menlo,monospace;
   color-scheme:dark;
 }
 @media (prefers-color-scheme:light){
-  :root{--bg:#ffffff;--panel:#f6f7f9;--line:#dee0e5;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;color-scheme:light}
+  :root{--bg:#ffffff;--panel:#f6f7f9;--line:#dee0e5;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--jaw:#255ff5;color-scheme:light}
 }
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100vh}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:8px}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:3px;border-radius:8px}
 button{font:inherit}
 @media (prefers-color-scheme:dark){.mono rect{stroke:#3a3c42;stroke-width:6}}
 /* 다크 바탕에서 검은 로고 판이 묻히지 않게 */
@@ -135,7 +135,7 @@ footer a{color:var(--dim)}
   <div class="track" id="track" tabindex="0" aria-roledescription="carousel" aria-label="Products">
 
     <!-- 1. JawBreaker -->
-    <section class="slide" style="--c:var(--pink)" aria-roledescription="slide" aria-label="1 of 2: JawBreaker">
+    <section class="slide" style="--c:var(--jaw)" aria-roledescription="slide" aria-label="1 of 2: JawBreaker">
       <div class="glow"></div>
       <div class="card">
         <!-- JawBreaker 로고: win/jdh.svg (사용자 그림) · brand/libs/jawbreaker.svg 배색 (#111 판 · 흰 고리 · 판 색 점) -->
