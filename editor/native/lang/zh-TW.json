@@ -295,5 +295,9 @@
   "S_PRENAME": "重新命名",
   "S_RM_EDITOR": "從編輯器中移除",
   "S_PREN_FAIL": "無法重新命名: %ls",
-  "S_PREN_OPEN": "無法重新命名已開啟的專案 — 請先關閉"
+  "S_PREN_OPEN": "無法重新命名已開啟的專案 — 請先關閉",
+  "S_SET_FONT": "編輯器字型",
+  "S_FONT_IMPORT": "匯入字型…",
+  "S_FONT_BAD": "無法讀取字型檔案 (.ttf · .otf · .ttc)",
+  "S_FONT_SET": "編輯器字型: %ls"
 }

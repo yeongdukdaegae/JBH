@@ -337,7 +337,8 @@ struct JdhCanvas { int x, y, w, h; };
 enum { CV_PANEL, CV_SIDE, CV_TAB };
 typedef struct { int kind, lw, lh, hover; char *title, icon[16]; JdhDrawFn draw; JdhInputFn input; void *ud; Window nat; int nx, ny, nw, nh, nmapped; } CvWin;   /* nat = cvNative 의 X 창 (게임 창을 끼울 곳) */
 static CvWin CVW[32]; static int NCVW, SIDESEL = -1, KFOCUS, CVBUSY, CVPEND, CVHOVER;   /* LEFTSEL = 왼쪽에 보이는 도구 창 (-1 = 프로젝트) · SIDESEL = 펼친 사이드바 · KFOCUS = 키를 받는 cv */
-enum { RSTW_ = 40, SIDEW_ = 320 };
+#define RSTW_ US(40)
+#define SIDEW_ US(320)
 #define RSTW (PHIDE[JDH_PANE_RIGHT] ? 0 : RSTW_)
 static int sideX0(void) { return SIDEMAXL == 2 ? STW : SIDEMAXL == 1 ? EX : W - RSTW - SIDEW_; }
 static int sideH(void) { return (SIDEMAXL == 1 && LOGV ? RT_ : H - SBH) - TBH; }
@@ -546,40 +547,52 @@ static void cvPaintOne(int idx, int x, int y, int w, int h) {
 /* 자리: 도구 창 = 프로젝트 창 자리 (머리 아래) · 사이드바 = 오른쪽 줄 왼쪽 · 탭 = 코드 칸 자리 */
 static int cvRect(int idx, int *x, int *y, int *w, int *h) {
     CvWin *c = &CVW[idx];
-    if (c->kind == CV_PANEL) { if (LEFTSEL != idx || !PW_) return 0; *x = STW; *y = TBH + 36; *w = PW_ - 1; *h = RT_ - TBH - 36; return 1; }
-    if (c->kind == CV_SIDE) { if (SIDESEL != idx) return 0; *x = sideX0() + 1; *y = TBH + 36; *w = W - RSTW - sideX0() - 1; *h = sideH() - 36; return 1; }
+    if (c->kind == CV_PANEL) { if (LEFTSEL != idx || !PW_) return 0; *x = STW; *y = TBH + US(36); *w = PW_ - 1; *h = RT_ - TBH - US(36); return 1; }
+    if (c->kind == CV_SIDE) { if (SIDESEL != idx) return 0; *x = sideX0() + 1; *y = TBH + US(36); *w = W - RSTW - sideX0() - 1; *h = sideH() - US(36); return 1; }
     if (CVDOC != idx + 1) return 0; *x = EX; *y = EY; *w = EW; *h = EH; return 1;
 }
 static void cvRepaint(int idx) { int x, y, w, h; if (cvRect(idx, &x, &y, &w, &h)) { cvPaintOne(idx, x, y, w, h); overlays(); } }
 static void cvPaintPanel(void) {   /* paintTree 대신 (LEFTSEL 이 플러그인 도구 창일 때) */
     int x0 = STW, y0 = TBH, w = PW_, h = RT_ - TBH; CvWin *c = &CVW[LEFTSEL];
-    fill(x0, y0, w, 36, TH.panel); fill(x0 + w - 1, y0, 1, h, TH.line); drawText(FT_BOLD, x0 + 12, y0, 36, c->title, TH.text);
-    cvPaintOne(LEFTSEL, x0, y0 + 36, w - 1, h - 36); damage(x0, y0, w, 36);
+    fill(x0, y0, w, US(36), TH.panel); fill(x0 + w - US(1), y0, US(1), h, TH.line); drawText(FT_BOLD, x0 + US(12), y0, US(36), c->title, TH.text);
+    cvPaintOne(LEFTSEL, x0, y0 + US(36), w - US(1), h - US(36)); damage(x0, y0, w, US(36));
 }
 enum { HB_CVSTRIP = 200, HB_CVRSTRIP, HB_PLBTN, HB_CVSIDEX };
+static int vecIconL(const char *ic, int x, int y, int box, int on) {   /* "@git" = 주황 마름모 + 가지 (Windows Dev. 의 vecIcon 과 같은 모양) */
+    if (!ic || strcmp(ic, "@git")) return 0;
+    int sz = box * 78 / 100, cx = x + box / 2, cy = y + box / 2, hs = sz / 2;
+    uint32_t c = on ? 0xF05032 : mixT(TH.dim, 0xF05032, 150), wc = on ? 0xFFFFFF : TH.panel;
+    for (int j = -hs; j <= hs; j++) { int r = hs - abs(j); fill(cx - r, cy + j, 2 * r + 1, 1, c); }
+    int t = sz / 9 < 2 ? 2 : sz / 9, dr = sz / 11 < 2 ? 2 : sz / 11;
+    int ax = cx - sz * 12 / 100, ay = cy - sz * 20 / 100, by = cy + sz * 22 / 100, kx = cx + sz * 17 / 100, ky = cy - sz * 2 / 100;
+    line(ax, ay - sz * 14 / 100, ax, by, t, wc); line(ax, ay, kx, ky, t, wc);
+    int px[3] = { ax, ax, kx }, py[3] = { ay, by, ky };
+    for (int q = 0; q < 3; q++) for (int j = -dr; j <= dr; j++) { int r = (int)__builtin_sqrt((double)(dr * dr - j * j)); fill(px[q] - r, py[q] + j, 2 * r + 1, 1, wc); }
+    return 1;
+}
 static void cvStripIcons(void) {   /* 왼쪽 도구 창 줄: 폴더 아이콘 아래에 플러그인 도구 창 */
-    int ix = 6, s = 28, iy = TBH + 6 + 34;
+    int ix = US(6), s = US(28), iy = TBH + US(6) + US(34);
     for (int i = 0; i < NCVW; i++) if (CVW[i].kind == CV_PANEL) {
-        int sel = EXPL && LEFTSEL == i; if (sel) roundRect(ix, iy, s, s, 6, TH.accent2); else if (HOVER == HB_CVSTRIP && HOVERARG == i) roundRect(ix, iy, s, s, 6, TH.panel2);
-        drawText(FT_BOLD, ix + (s - textW(FT_BOLD, CVW[i].icon)) / 2, iy, s, CVW[i].icon, sel ? TH.text : TH.dim); hit(ix, iy, s, s, HB_CVSTRIP, i); iy += 34;
+        int sel = EXPL && LEFTSEL == i; if (sel) roundRect(ix, iy, s, s, US(6), TH.accent2); else if (HOVER == HB_CVSTRIP && HOVERARG == i) roundRect(ix, iy, s, s, US(6), TH.panel2);
+        if (!vecIconL(CVW[i].icon, ix, iy, s, sel)) drawText(FT_BOLD, ix + (s - textW(FT_BOLD, CVW[i].icon)) / 2, iy, s, CVW[i].icon, sel ? TH.text : TH.dim); hit(ix, iy, s, s, HB_CVSTRIP, i); iy += US(34);
     }
 }
 static void paintRight(void) {   /* 오른쪽 도구 창 줄 + 펼친 사이드바 */
     if (!fb || !win) return; int rw = plRightW(); if (!rw) return;
-    int sx = W - RSTW, y0 = TBH, h = H - TBH - SBH; fill(sx, y0, RSTW, h, TH.panel); fill(sx, y0, 1, h, TH.line);
-    int iy = TBH + 6; for (int i = 0; i < NCVW; i++) if (CVW[i].kind == CV_SIDE) {
-        int sel = SIDESEL == i; if (sel) roundRect(sx + 6, iy, 28, 28, 6, TH.accent2); else if (HOVER == HB_CVRSTRIP && HOVERARG == i) roundRect(sx + 6, iy, 28, 28, 6, TH.panel2);
-        drawText(FT_BOLD, sx + 6 + (28 - textW(FT_BOLD, CVW[i].icon)) / 2, iy, 28, CVW[i].icon, sel ? TH.text : TH.dim); hit(sx + 6, iy, 28, 28, HB_CVRSTRIP, i); iy += 34; }
+    int sx = W - RSTW, y0 = TBH, h = H - TBH - SBH; fill(sx, y0, RSTW, h, TH.panel); fill(sx, y0, US(1), h, TH.line);
+    int iy = TBH + US(6); for (int i = 0; i < NCVW; i++) if (CVW[i].kind == CV_SIDE) {
+        int sel = SIDESEL == i; if (sel) roundRect(sx + US(6), iy, US(28), US(28), US(6), TH.accent2); else if (HOVER == HB_CVRSTRIP && HOVERARG == i) roundRect(sx + US(6), iy, US(28), US(28), US(6), TH.panel2);
+        drawText(FT_BOLD, sx + US(6) + (US(28) - textW(FT_BOLD, CVW[i].icon)) / 2, iy, US(28), CVW[i].icon, sel ? TH.text : TH.dim); hit(sx + US(6), iy, US(28), US(28), HB_CVRSTRIP, i); iy += US(34); }
     damage(sx, y0, RSTW, h);
     if (SIDESEL >= 0) {
-        int x0 = sideX0(), sw = W - RSTW - x0, sh = sideH(); (void)rw; fill(x0, y0, sw, 36, TH.panel); fill(x0, y0, 1, sh, TH.line); drawText(FT_BOLD, x0 + 12, y0, 36, CVW[SIDESEL].title, TH.text);
-        int bx = x0 + sw - 32; line(bx + 6, y0 + 18, bx + 18, y0 + 18, 1, TH.dim); hit(bx, y0 + 6, 24, 24, HB_CVSIDEX, SIDESEL);   /* — 접기 */
-        damage(x0, y0, sw, 36); cvPaintOne(SIDESEL, x0 + 1, y0 + 36, sw - 1, sh - 36);
+        int x0 = sideX0(), sw = W - RSTW - x0, sh = sideH(); (void)rw; fill(x0, y0, sw, US(36), TH.panel); fill(x0, y0, US(1), sh, TH.line); drawText(FT_BOLD, x0 + US(12), y0, US(36), CVW[SIDESEL].title, TH.text);
+        int bx = x0 + sw - US(32); line(bx + US(6), y0 + US(18), bx + US(18), y0 + US(18), US(1), TH.dim); hit(bx, y0 + US(6), US(24), US(24), HB_CVSIDEX, SIDESEL);   /* — 접기 */
+        damage(x0, y0, sw, US(36)); cvPaintOne(SIDESEL, x0 + US(1), y0 + US(36), sw - US(1), sh - US(36));
     }
 }
 static void plButtonsPaint(int *bx, int by, int bh) {   /* 도구 막대 「셸 열기」 왼쪽 */
-    for (int i = NLPB - 1; i >= 0; i--) { *bx -= 34; if (HOVER == HB_PLBTN && HOVERARG == i) roundRect(*bx, by, 32, bh, 6, TH.panel2);
-        drawText(FT_BOLD, *bx + (32 - textW(FT_BOLD, LPB[i].icon)) / 2, by, bh, LPB[i].icon, TH.text); hit(*bx, by, 32, bh, HB_PLBTN, i); }
+    for (int i = NLPB - 1; i >= 0; i--) { *bx -= US(34); if (HOVER == HB_PLBTN && HOVERARG == i) roundRect(*bx, by, US(32), bh, US(6), TH.panel2);
+        drawText(FT_BOLD, *bx + (US(32) - textW(FT_BOLD, LPB[i].icon)) / 2, by, bh, LPB[i].icon, TH.text); hit(*bx, by, US(32), bh, HB_PLBTN, i); }
 }
 static int cvAt(int x, int y) {   /* 그 자리의 cv (번호 · 없으면 -1) */
     for (int i = 0; i < NCVW; i++) { int cx, cy, cw, ch; if (cvRect(i, &cx, &cy, &cw, &ch) && x >= cx && y >= cy && x < cx + cw && y < cy + ch) return i; }

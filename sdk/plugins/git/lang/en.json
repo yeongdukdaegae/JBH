@@ -3,7 +3,7 @@
  "MENU": "Open Git panel",
  "BUTTON": "Git",
  "NOGIT": "Git is not installed",
- "NOGIT2": "Install it from git-scm.com, then [Check again]",
+ "NOGIT2": "Download and install it from the link below, then [Check again]",
  "RECHECK": "Check again",
  "NOREPO": "This project is not a Git repository",
  "INIT": "Create repository",
@@ -15,7 +15,7 @@
  "MSGHINT": "Commit message (Ctrl+Enter = commit)",
  "COMMIT": "Commit",
  "COMMITALL": "Commit all",
- "MORE": "Fetch\nPull\nPush\n-\nSwitch branch\nNew branch\n-\nConnect remote\nClone from Git\n-\nSet name · email\nRefresh",
+ "MORE": "Fetch\nPull\nPush\n-\nSwitch branch\nNew branch\n-\nConnect remote\nClone from Git\n-\nSet name · email\nRefresh\n-\nSetup guide",
  "RESTOREQ": "Discard changes (cannot be undone)\nCancel",
  "FILEMENU": "Show diff\nOpen file\n-\nStage · unstage\nDiscard changes …",
  "ASKURL": "Repository URL (https://… or git@…)",
@@ -35,5 +35,14 @@
  "DIFF": "Diff",
  "NODIFF": "(no differences)",
  "BINARY": "(binary file)",
- "DOC": "Git plugin (official · on by default)\n\nLeft tool window 「Git」:\n· top: branch · ↑ commits to push · ↓ commits to pull · ↻ refresh · ⋯ menu (Fetch · Pull · Push · branches · connect remote · clone · name · email)\n· changed files: box = stage · name = diff tab · right click = menu (discard etc.)\n· bottom: commit message → [Commit] (nothing staged = commit all)\n\nProject tree: changed = yellow M · new = green A · U · conflict = red !\n\n· uses the git installed on the PC (tells you if missing)\n· the plugin never takes login details — Git's credential manager handles them\n· no force push · reset --hard · rebase (use a terminal)"
+ "DOC": "Git plugin (official · on by default)\n\nLeft tool window 「Git」:\n· top: branch · ↑ commits to push · ↓ commits to pull · ↻ refresh · ⋯ menu (Fetch · Pull · Push · branches · connect remote · clone · name · email)\n· changed files: box = stage · name = diff tab · right click = menu (discard etc.)\n· bottom: commit message → [Commit] (nothing staged = commit all)\n\nProject tree: changed = yellow M · new = green A · U · conflict = red !\n\n· uses the git installed on the PC (tells you if missing)\n· the plugin never takes login details — Git's credential manager handles them\n· no force push · reset --hard · rebase (use a terminal)",
+ "TUT": "Setup guide",
+ "TUT_TITLE": "Installing and using Git",
+ "TUT_BACK": "← Back (check again)",
+ "TUT1": "1. Install Git\nDownload from the link below and install with the defaults\n{dl}\n(Windows terminal: winget install --id Git.Git -e)",
+ "TUT2": "2. Check\nAfter installing, press [Check again] — no need to restart Dev.",
+ "TUT3": "3. Name · email\n⋯ menu › \"Set name · email\" (written in commits)",
+ "TUT4": "4. Create a repository\nWith the project open, [Create repository] — or \"Clone from Git\"",
+ "TUT5": "5. Commit\nStage files with their boxes → message → [Commit]",
+ "TUT6": "6. Push to GitHub\nCreate an empty repository on GitHub and copy its address\n{gh}\n⋯ menu › \"Connect remote\" → Push (a sign-in window appears the first time)"
 }

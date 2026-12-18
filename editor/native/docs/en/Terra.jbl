@@ -52,7 +52,7 @@
 //                                sky colour · red horizon at sunset · light direction · brightness · fog colour follow the angle · tra.setSun(); = no sun
 //   tra.setMoon(250, 1.5, 0.3, "");   moon — same values as the sun · weak light from the moon at night + stars · tra.setMoon(); = no moon
 //   tra.setCloud("terra/cloud.png", 260, 30, 12);   cloud layer — image · height (y) · drift direction (angle · 0 = +x · 90 = +z · or [x, z]) · speed (units/s) · one image = 3 × the height above the camera
-//                                sky clouds seen from below · thinner toward the horizon · follow day · sunset · night when a sun or moon is set · built-in image "terra/cloud.png" · tra.setCloud(); or image "" = no clouds
+//                                sky clouds seen from below · thinner toward the horizon · follow day · sunset · night when a sun or moon is set · built-in image "terra/cloud.png" · tra.setCloud(); or image "" = no clouds · with a sun, clouds cast shadows on the ground (fading with distance)
 //   tra.setTerrainWater(1, 0.6);     terrain water — force that fl.setMode "visual" liquids (lakes · seas) put on jook bodies · buoyancy share · drag share (0 – 1 · default 0 0 = no force)
 //   tra.setSea("sea", 0, "#2a6a80", 12);     large water — endless sea (id · surface height · colour · clarity m (0 = opaque)) · grid follows the camera · shore foam · underwater fog
 //   tra.setLake("lake", [x, z], height, "#2a6a80", 12);     lake — fills only terrain below the surface around that point (as far as it connects)

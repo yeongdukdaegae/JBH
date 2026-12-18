@@ -228,7 +228,7 @@ typedef struct { COLORREF bg, panel, panel2, line, text, dim, accent, deep, acce
 static const Theme TH_COLOR_UNUSED = {RGB(0, 0, 12), RGB(1, 1, 20), RGB(3, 3, 30), RGB(11, 11, 56), RGB(233, 230, 245), RGB(140, 135, 166), RGB(92, 104, 255), RGB(0, 0, 159), RGB(42, 52, 224)};
 #endif
 /* IntelliJ IDEA (New UI · Dark) 의 회색 계열 — bg = 편집기 · panel = 도구 창 · 막대 · panel2 = 칸 · 강조 · line = 나눔 줄 · deep = 테두리 · 주 단추 · accent2 = 고른 줄 */
-static const Theme TH_DARK = {RGB(14, 14, 16), RGB(22, 23, 26), RGB(36, 37, 41), RGB(14, 14, 16), RGB(214, 216, 221), RGB(118, 122, 130), RGB(200, 202, 208), RGB(62, 64, 70), RGB(48, 50, 55)};
+static const Theme TH_DARK = {RGB(7, 7, 8), RGB(13, 13, 15), RGB(26, 27, 30), RGB(7, 7, 8), RGB(214, 216, 221), RGB(112, 116, 124), RGB(200, 202, 208), RGB(52, 54, 60), RGB(38, 40, 44)};   /* 더 어둡게 (바탕 14 → 7 · 칸 22 → 13) */
 static const Theme TH_LIGHT = {RGB(255, 255, 255), RGB(246, 247, 249), RGB(222, 224, 229), RGB(235, 236, 240), RGB(28, 29, 33), RGB(104, 108, 122), RGB(40, 42, 48), RGB(64, 66, 74), RGB(214, 216, 222)};
 static const Theme TH_MONO = {RGB(30, 31, 34), RGB(43, 45, 48), RGB(57, 59, 64), RGB(30, 31, 34), RGB(223, 225, 229), RGB(134, 138, 145), RGB(206, 208, 214), RGB(78, 81, 87), RGB(67, 69, 74)};
 static Theme TH;
@@ -261,6 +261,40 @@ static int appPath(const wchar_t *name, wchar_t *out) {
     _snwprintf(out, MAX_PATH, L"%ls\\JDH", app); CreateDirectoryW(out, NULL);
     _snwprintf(out, MAX_PATH, L"%ls\\JDH\\%ls", app, name); out[MAX_PATH - 1] = 0; return 1;
 }
+/* 편집기 · 로그 글꼴 (설정 → 표시 → 편집기 글꼴) — BSTR 꼴 (앞에 바이트 수 · TOM SetName 에 그대로) · 가져온 글꼴 = %APPDATA%\\JDH\\fonts */
+static struct { UINT32 n; wchar_t s[LF_FACESIZE]; } CODEF_B = {16, L"Consolas"};
+#define CODEFACE CODEF_B.s
+static void codeFaceSet(const wchar_t *f) { if (!f || !*f) f = L"Consolas"; wcsncpy(CODEF_B.s, f, LF_FACESIZE - 1); CODEF_B.s[LF_FACESIZE - 1] = 0; CODEF_B.n = (UINT32)(wcslen(CODEF_B.s) * 2); }
+static int appPath(const wchar_t *name, wchar_t *out);
+static int fontFamily(const wchar_t *path, wchar_t *out) {   /* 글꼴 파일의 이름 (name 표 · nameID 1 · Windows 판 영어 먼저) — .ttf · .otf · .ttc (첫 글꼴) */
+    out[0] = 0; HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return 0;
+    DWORD sz = GetFileSize(f, NULL), n = 0; if (sz < 12 || sz > (64u << 20)) { CloseHandle(f); return 0; }
+    unsigned char *b = malloc(sz); if (!b) { CloseHandle(f); return 0; } ReadFile(f, b, sz, &n, NULL); CloseHandle(f); if (n != sz) { free(b); return 0; }
+    #define U16(o) ((unsigned)b[o] << 8 | b[(o) + 1])
+    #define U32(o) ((unsigned)b[o] << 24 | (unsigned)b[(o) + 1] << 16 | (unsigned)b[(o) + 2] << 8 | b[(o) + 3])
+    unsigned base = 0; if (!memcmp(b, "ttcf", 4) && sz >= 16) base = U32(12);
+    int ok = 0;
+    if (base + 12 <= sz) { unsigned nt = U16(base + 4);
+        for (unsigned t = 0; t < nt && base + 12 + t * 16 + 16 <= sz; t++) { unsigned e = base + 12 + t * 16; if (memcmp(b + e, "name", 4)) continue;
+            unsigned o = U32(e + 8); if (o + 6 > sz) break; unsigned cnt = U16(o + 2), so = o + U16(o + 4); int best = -1;
+            for (unsigned r = 0; r < cnt && o + 6 + r * 12 + 12 <= sz; r++) { unsigned q = o + 6 + r * 12; if (U16(q + 6) != 1) continue;
+                int sc = U16(q) == 3 ? (U16(q + 4) == 0x409 ? 3 : 2) : U16(q) == 1 ? 1 : 0; if (sc <= best) continue;
+                unsigned L = U16(q + 8), s0 = so + U16(q + 10); if (s0 + L > sz) continue;
+                int k = 0; if (U16(q) == 3) { for (unsigned i = 0; i + 1 < L && k < LF_FACESIZE - 1; i += 2) out[k++] = (wchar_t)U16(s0 + i); }
+                else for (unsigned i = 0; i < L && k < LF_FACESIZE - 1; i++) out[k++] = b[s0 + i];
+                out[k] = 0; if (k) { best = sc; ok = 1; } }
+            break; } }
+    #undef U16
+    #undef U32
+    free(b); return ok;
+}
+static void fontsLoadAll(void) {   /* 가져온 글꼴을 이 프로세스에만 (FR_PRIVATE · Windows 에 설치하지 않음) */
+    wchar_t d[MAX_PATH], q[MAX_PATH]; if (!appPath(L"fonts", d)) return; CreateDirectoryW(d, NULL);
+    _snwprintf(q, MAX_PATH, L"%ls\\*", d); q[MAX_PATH - 1] = 0; WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(q, &fd); if (h == INVALID_HANDLE_VALUE) return;
+    do { const wchar_t *x = wcsrchr(fd.cFileName, L'.'); if (!x || (_wcsicmp(x, L".ttf") && _wcsicmp(x, L".otf") && _wcsicmp(x, L".ttc"))) continue;
+        wchar_t p[MAX_PATH]; _snwprintf(p, MAX_PATH, L"%ls\\%ls", d, fd.cFileName); p[MAX_PATH - 1] = 0; AddFontResourceExW(p, FR_PRIVATE, 0); } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
 static void cfgLoad(void) {
     wchar_t p[MAX_PATH]; if (!appPath(L"dev-settings.txt", p)) return;
     HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
@@ -281,6 +315,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "ambvol")) { int v = atoi(eq); AMBVOL = v < 0 ? 0 : v > 100 ? 100 : v; }
         else if (!strcmp(ln, "projvol")) { int v = atoi(eq); PROJVOL = v < 0 ? 0 : v > 100 ? 100 : v; }
         else if (!strcmp(ln, "experimental")) EXP_ON = EXP_SET = atoi(eq) != 0;
+        else if (!strcmp(ln, "codefont")) { wchar_t f[LF_FACESIZE]; MultiByteToWideChar(CP_UTF8, 0, eq, -1, f, LF_FACESIZE); f[LF_FACESIZE - 1] = 0; codeFaceSet(f); }
         else if (!strcmp(ln, "ptheme")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, PTSEL, 32); PTSEL[31] = 0; }
         else if (!strcmp(ln, "sidew")) { int v = atoi(eq); SIDEW = v < 220 ? 220 : v > 1200 ? 1200 : v; }
         else if (!strcmp(ln, "sideopen")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, SIDEOPEN, 64); SIDEOPEN[63] = 0; }
@@ -295,6 +330,7 @@ static void cfgSave(void) {
     int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\nzoom=%d\r\nglnote=%d\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so, ZOOM, GLNOTE);
     { char ap[MAX_PATH * 3] = ""; WideCharToMultiByte(CP_UTF8, 0, AMBPATH, -1, ap, sizeof ap, NULL, NULL); ap[sizeof ap - 1] = 0;
       n += snprintf(b + n, sizeof b - n, "autosave=%d\r\nambient=%s\r\nambon=%d\r\nambvol=%d\r\nprojvol=%d\r\n", AUTOSAVE, ap, AMBON, AMBVOL, PROJVOL); }
+    { char cf[LF_FACESIZE * 3]; WideCharToMultiByte(CP_UTF8, 0, CODEFACE, -1, cf, sizeof cf, NULL, NULL); cf[sizeof cf - 1] = 0; n += snprintf(b + n, sizeof b - n, "codefont=%s\r\n", cf); }
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
     DWORD w; WriteFile(f, b, (DWORD)n, &w, NULL); CloseHandle(f);
@@ -345,7 +381,7 @@ static void logPut(const wchar_t *t, int n, COLORREF c) {
     if (LOGURL) cf.dwEffects = CFE_LINK | CFE_UNDERLINE; else if (LOGLCON) cf.dwEffects = CFE_UNDERLINE;
     if (LOGURL && NLK && LKS[NLK - 1].b == L && !wcscmp(LKS[NLK - 1].url, LOGURL)) LKS[NLK - 1].b = L + n;   /* 나뉘어 온 같은 링크는 하나로 */
     else if (LOGURL) { if (NLK == CAPLK) { CAPLK = CAPLK ? CAPLK * 2 : 16; LKS = realloc(LKS, sizeof(LogLk) * CAPLK); } LKS[NLK].a = L; LKS[NLK].b = L + n; LKS[NLK].url = _wcsdup(LOGURL); NLK++; }
-    wcscpy(cf.szFaceName, L"Consolas"); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
+    wcscpy(cf.szFaceName, CODEFACE); cf.yHeight = 13 * 15;   /* 줄마다 글꼴 · 크기를 다시 정함 (이모지 뒤에 글꼴이 바뀌지 않게) */
     SendMessageW(hLog, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
     wchar_t *b = malloc((n + 1) * sizeof(wchar_t)); memcpy(b, t, n * sizeof(wchar_t)); b[n] = 0; SendMessageW(hLog, EM_REPLACESEL, FALSE, (LPARAM)b); free(b);
 }
@@ -456,9 +492,16 @@ static wchar_t *editText(void) { int L = GetWindowTextLengthW(hEdit); wchar_t *w
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
 static const wchar_t *KW[] = {L"Use", L"use", L"Lib", L"call", L"var", L"public", L"private", L"if", L"else", L"loop", L"while", L"run", L"func", L"true", L"false", L"as", L"obj", L"cam", L"spk", L"to", L"for", L"parent", L"id", L"Type", NULL};
 static const wchar_t *TY[] = {L"int", L"float", L"double", L"string", L"bit", L"matrix", L"list", L"compound", L"data", NULL};
-enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_N };
+enum { C_TEXT, C_KW, C_TYPE, C_STR, C_NUM, C_COM, C_JKEY, C_JSTR, C_JNUM, C_JLIT, C_BR1, C_BR2, C_BR3, C_N };
 /* 웹 판 #hl 의 색: 키워드 분홍 (굵게) · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 흐린 보라 (기울임) */
-static COLORREF colOf(int c) { return c == C_KW ? CR_PINK : c == C_TYPE ? CR_MINT : c == C_STR ? CR_YELLOW : c == C_NUM ? CR_VIOLET : c == C_COM ? CR_COM : CR_CODE; }
+/* JSON (VS Code 처럼): 키 하늘색 · 문자열 값 주황 · 숫자 연두 · true/false/null 파랑 · 괄호는 깊이마다 금색 · 자주 · 파랑 (밝은 테마는 진한 색) */
+static int synLight(void) { return GetRValue(SY.code) + GetGValue(SY.code) + GetBValue(SY.code) < 384; }
+static COLORREF jsonCol(int c) {
+    static const COLORREF D[7] = {RGB(156, 220, 254), RGB(206, 145, 120), RGB(181, 206, 168), RGB(86, 156, 214), RGB(255, 215, 0), RGB(218, 112, 214), RGB(23, 159, 255)};
+    static const COLORREF Lt[7] = {RGB(4, 81, 165), RGB(163, 21, 21), RGB(9, 134, 88), RGB(0, 0, 255), RGB(4, 49, 250), RGB(49, 147, 49), RGB(123, 56, 20)};
+    return (synLight() ? Lt : D)[c - C_JKEY];
+}
+static COLORREF colOf(int c) { if (c >= C_JKEY && c <= C_BR3) return jsonCol(c); return c == C_KW ? CR_PINK : c == C_TYPE ? CR_MINT : c == C_STR ? CR_YELLOW : c == C_NUM ? CR_VIOLET : c == C_COM ? CR_COM : CR_CODE; }
 static int inList(const wchar_t *w, int n, const wchar_t **L) { for (int i = 0; L[i]; i++) if ((int)wcslen(L[i]) == n && !wcsncmp(L[i], w, n)) return 1; return 0; }
 static void paintRange(int a, int b, int c) {
     CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_COLOR | CFM_ITALIC | CFM_BOLD; cf.crTextColor = colOf(c); cf.dwEffects = (c == C_COM ? CFE_ITALIC : 0) | (c == C_KW ? CFE_BOLD : 0);
@@ -578,7 +621,95 @@ static void codeColor(const wchar_t *w, int L, LONG ca, int lg, int inB, void (*
         i++;
     }
 }
+static void jsonColor(const wchar_t *w, int L, LONG ca, int depth, void (*paintFn)(long, long, int)) {
+    for (int i = 0; i < L;) {
+        wchar_t c = w[i];
+        if (c == L'"') {
+            int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++;
+            int k = j; while (k < L && (w[k] == L' ' || w[k] == L'\t')) k++;
+            CPAINT(i, j, k < L && w[k] == L':' ? C_JKEY : C_JSTR); i = j; continue;
+        }
+        if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; CPAINT(i, j, C_COM); i = j; continue; }   /* jsonc */
+        if (c == L'{' || c == L'[') { CPAINT(i, i + 1, C_BR1 + depth % 3); depth++; i++; continue; }
+        if (c == L'}' || c == L']') { if (depth > 0) depth--; CPAINT(i, i + 1, C_BR1 + depth % 3); i++; continue; }
+        if ((c >= L'0' && c <= L'9') || (c == L'-' && i + 1 < L && w[i + 1] >= L'0' && w[i + 1] <= L'9')) {
+            int j = i + 1; while (j < L && (iswalnum(w[j]) || w[j] == L'.' || ((w[j] == L'+' || w[j] == L'-') && (w[j - 1] == L'e' || w[j - 1] == L'E')))) j++;
+            CPAINT(i, j, C_JNUM); i = j; continue;
+        }
+        if (iswalpha(c)) { int j = i; while (j < L && iswalnum(w[j])) j++; if (inList(w + i, j - i, KW_JSON)) CPAINT(i, j, C_JLIT); i = j; continue; }
+        i++;
+    }
+}
+/* JB (.jb · .jbl): 주석 · 문자열 (%이름% · 이스케이프) · 링크 · 숫자 · 키워드 · 형식 */
+static void jbColor(const wchar_t *w, int L, LONG ca, void (*paintFn)(long, long, int)) {
+    for (int i = 0; i < L;) {
+        wchar_t c = w[i];
+        if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; CPAINT(i, j, C_COM); i = j; continue; }
+        if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; CPAINT(i, j, C_STR);
+            for (int k = i + 1; k < j - 1; k++) {   /* "…%이름%…" 의 %이름% · %별칭.변수% 를 강조 (웹 판 Lite 와 같게 · %% = % 글자라 건너뜀) · \n \t \" \\ 같은 이스케이프는 민트 */
+                if (w[k] == L'\\' && k + 1 < j) { CPAINT(k, k + 2, C_TYPE); k++; continue; }
+                if (w[k] != L'%') continue; if (w[k + 1] == L'%') { k++; continue; }
+                int q = k + 1, dots = 0; if (!(iswalpha(w[q]) || w[q] == L'_' || w[q] > 0x7f)) continue;
+                while (q < j && (iswalnum(w[q]) || w[q] == L'_' || w[q] > 0x7f || (w[q] == L'.' && !dots && q + 1 < j && (iswalpha(w[q + 1]) || w[q + 1] == L'_' || w[q + 1] > 0x7f)))) { if (w[q] == L'.') dots++; q++; }
+                if (q < j && w[q] == L'%') { CPAINT(k, q + 1, C_KW); k = q; } }
+            i = j; continue; }
+        if (c == L'[' && i + 1 < L && w[i + 1] == L'[') {   /* 링크 [[주소|색]] (웹 판 urlish 와 거의 같게: 빈칸 · 따옴표 · 쉼표 · 대괄호 없음 + . 또는 :) */
+            int j = i + 2, dot = 0; while (j + 1 < L && !(w[j] == L']' && w[j + 1] == L']') && w[j] > L' ' && w[j] != L'"' && w[j] != L',' && w[j] != L'[' && w[j] != L']') { if (w[j] == L'.' || w[j] == L':') dot = 1; j++; }
+            if (dot && j + 1 < L && w[j] == L']' && w[j + 1] == L']') { CPAINT(i, j + 2, C_STR); i = j + 2; continue; }
+        }
+        if ((c >= L'0' && c <= L'9') && (i == 0 || !(iswalnum(w[i - 1]) || w[i - 1] == L'_'))) { int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'.')) j++; CPAINT(i, j, C_NUM); i = j; continue; }
+        if (iswalpha(c) || c == L'_') {
+            int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'_')) j++;
+            if (inList(w + i, j - i, KW)) CPAINT(i, j, C_KW); else if (inList(w + i, j - i, TY)) CPAINT(i, j, C_TYPE);
+            i = j; continue;
+        }
+        i++;
+    }
+}
 #undef CPAINT
+/* 줄 끝의 상태 (다음 줄 시작 상태): 여러 줄 주석 언어 = 주석 안인지 · JSON = 괄호 깊이 · 그 밖 0 */
+static int lineState(const wchar_t *w, int L, int lg, int st) {
+    if (lg == LG_JSON) {
+        for (int i = 0; i < L; i++) {
+            wchar_t c = w[i];
+            if (c == L'"') { i++; while (i < L && w[i] != L'"' && w[i] != L'\r' && w[i] != L'\n') { if (w[i] == L'\\') i++; i++; } }
+            else if (c == L'/' && i + 1 < L && w[i + 1] == L'/') break;
+            else if (c == L'{' || c == L'[') st++;
+            else if ((c == L'}' || c == L']') && st > 0) st--;
+        }
+        return st;
+    }
+    if (!lgBlock(lg)) return 0;
+    for (int i = 0; i < L; i++) {
+        wchar_t c = w[i];
+        if (st) { if (c == L'*' && i + 1 < L && w[i + 1] == L'/') { st = 0; i++; } continue; }
+        if (c == L'/' && i + 1 < L && w[i + 1] == L'*') { st = 1; i++; continue; }
+        if (c == L'/' && i + 1 < L && w[i + 1] == L'/') break;
+        if (c == L'"' || c == L'\'' || (c == L'`' && lg == LG_JS)) { wchar_t q = c; i++; while (i < L && w[i] != q && w[i] != L'\r' && w[i] != L'\n') { if (w[i] == L'\\') i++; i++; } }
+    }
+    return st;
+}
+static int jsonDepthBefore(LONG ca) {
+    if (ca <= 0) return 0;
+    wchar_t *w = malloc((ca + 2) * sizeof(wchar_t)); if (!w) return 0; TEXTRANGEW tr = {{0, ca}, w};
+    int L = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); w[L] = 0;
+    int d = lineState(w, L, LG_JSON, 0); free(w); return d;
+}
+/* 줄마다 칠한 내용 (글자 + 시작 상태) 의 지문 — 같으면 다시 칠하지 않음 (칠할 때마다 화면 전체가 다시 그려져 글자가 깜빡이던 것)
+ *   고칠 때 (EN_CHANGE) 커서 줄 둘레를 지우고 · 줄 수가 바뀌면 그 뒤 줄 지문을 함께 밀어 둠 · 파일 · 테마 · 글꼴이 바뀌면 (recolor) 모두 지움 */
+static unsigned *LKEY; static int LKN, LKLINES = -1;
+static void lkReset(void) { if (LKEY) memset(LKEY, 0, LKN * sizeof *LKEY); LKLINES = -1; }
+static void lkEnsure(int n) { if (n <= LKN) return; int m = n + 256; unsigned *p = realloc(LKEY, m * sizeof *p); if (!p) return; memset(p + LKN, 0, (m - LKN) * sizeof *p); LKEY = p; LKN = m; }
+static void lkEdit(void) {
+    if (!hEdit) return;
+    int n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0); CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
+    int c = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), d = LKLINES >= 0 ? n - LKLINES : 0, ad = d < 0 ? -d : d;
+    lkEnsure(n + ad + 2); if (!LKEY || c < 0) { LKLINES = n; return; }
+    if (d > 0) { for (int i = LKN - 1; i > c; i--) LKEY[i] = i - d >= 0 ? LKEY[i - d] : 0; }
+    else if (d < 0) { for (int i = c + 1; i < LKN; i++) LKEY[i] = i - d < LKN ? LKEY[i - d] : 0; }
+    for (int i = c - ad - 1; i <= c + 1; i++) if (i >= 0 && i < LKN) LKEY[i] = 0;
+    LKLINES = n;
+}
 /* 색칠은 줄 안에서 끝남 (주석 · 문자열이 줄을 넘지 않음) → 아무 줄 범위나 따로 칠해도 결과가 같음
  *   고친 뒤: 보이는 줄 (+ 커서 줄) 만 바로 · 나머지는 TIMER_BGCOLOR 로 조금씩 (긴 파일에서 멈추지 않게)
  *   TOM (ITextDocument) 범위로 칠함 — 선택 · 스크롤을 건드리지 않고 · 되돌리기 기록에 남기지 않고 (tomSuspend) · Freeze 로 다시 그리기를 한 번만 */
@@ -647,10 +778,9 @@ static void tomPaint(long a, long b, int c) {
     r->lpVtbl->Release(r);
 }
 static void tomPaintL(long a, long b, int c) { tomPaint(a, b, c); }
-/* 글꼴 이름을 Consolas 로 되돌림 (한글 · 한자 · 가나 밖의 글자만): 한국어 입력기로 친 영문 · 빈칸이 RichEdit 의 자동 글꼴 (맑은 고딕) 로 들어가
+/* 글꼴 이름을 코드 글꼴 (CODEFACE · 기본 Consolas) 로 되돌림 (한글 · 한자 · 가나 밖의 글자만): 한국어 입력기로 친 영문 · 빈칸이 RichEdit 의 자동 글꼴 (맑은 고딕) 로 들어가
  *   띄어쓰기 폭이 불러온 글과 달라지던 것 (0.9.7 뒤) — 칠할 때마다 그 줄의 영문 묶음을 고정폭 글꼴로 */
 static int cjkCh(wchar_t c) { return c >= 0x1100 && !(c >= 0x2000 && c <= 0x206F); }   /* 0x2000~ = 문장 부호 (— · …) 는 고정폭 쪽 */
-static const struct { UINT32 n; wchar_t s[9]; } CONSOLAS_B = {16, L"Consolas"};   /* BSTR 꼴 (앞에 바이트 수) — oleaut32 없이 */
 static void codeFace(long ca, const wchar_t *w, int L) {
     for (int i = 0; i < L;) {
         if (cjkCh(w[i])) { i++; continue; }
@@ -658,11 +788,11 @@ static void codeFace(long ca, const wchar_t *w, int L) {
         if (TDOC) {
             ITextRange *r = NULL; ITextFont *f = NULL;
             if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, ca + i, ca + j, &r)) && r) {
-                if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetName(f, (BSTR)CONSOLAS_B.s); f->lpVtbl->Release(f); }
+                if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetName(f, (BSTR)CODEF_B.s); f->lpVtbl->Release(f); }
                 r->lpVtbl->Release(r);
             }
         } else {
-            CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_FACE; wcscpy(cf.szFaceName, L"Consolas");
+            CHARFORMAT2W cf; ZeroMemory(&cf, sizeof cf); cf.cbSize = sizeof cf; cf.dwMask = CFM_FACE; wcscpy(cf.szFaceName, CODEFACE);
             CHARRANGE cr = {ca + i, ca + j}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr); SendMessageW(hEdit, EM_SETCHARFORMAT, SCF_SELECTION, (LPARAM)&cf);
         }
         i = j;
@@ -679,44 +809,48 @@ static void colorLines(int la, int lb) {
     if (cb <= ca) return;
     int L = cb - ca; wchar_t *w = malloc((L + 2) * sizeof(wchar_t)); TEXTRANGEW tr = {{ca, cb}, w};
     L = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); w[L] = 0;
+    int lg = langOf(DOCS[CURD].path), st = lgBlock(lg) ? blockBefore(ca, lg) : lg == LG_JSON ? jsonDepthBefore(ca) : 0, fr = 0;
     COLORING = 1;
     DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0);
-    long fz = 0; CHARRANGE sel; POINT sp;
-    int ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro && TDOC) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);   /* 읽기 전용이면 TOM 이 서식을 바꾸지 않음 → 칠하는 동안만 풂 */
-    if (TDOC) { TDOC->lpVtbl->Undo(TDOC, tomSuspend, NULL); TDOC->lpVtbl->Freeze(TDOC, &fz); }
-    else { SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, FALSE, 0); }
-    #define PAINT(x, y, c) (TDOC ? tomPaint(ca + (x), ca + (y), (c)) : paintRange(ca + (x), ca + (y), (c)))
-    PAINT(0, L, C_TEXT);
-    codeFace(ca, w, L);
-    int lg = langOf(DOCS[CURD].path);
-    if (lg == LG_MD) { mdColor(w, L, ca, TDOC ? tomPaintL : paintRangeL); L = 0; }
-    else if (lg != LG_JB) { if (lg != LG_PLAIN) codeColor(w, L, ca, lg, blockBefore(ca, lg), TDOC ? tomPaintL : paintRangeL); L = 0; }   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
-    for (int i = 0; i < L;) {
-        wchar_t c = w[i];
-        if (c == L'/' && i + 1 < L && w[i + 1] == L'/') { int j = i; while (j < L && w[j] != L'\r' && w[j] != L'\n') j++; PAINT(i, j, C_COM); i = j; continue; }
-        if (c == L'"') { int j = i + 1; while (j < L && w[j] != L'"' && w[j] != L'\r' && w[j] != L'\n') { if (w[j] == L'\\' && j + 1 < L) j++; j++; } if (j < L && w[j] == L'"') j++; PAINT(i, j, C_STR);
-            for (int k = i + 1; k < j - 1; k++) {   /* "…%이름%…" 의 %이름% · %별칭.변수% 를 강조 (웹 판 Lite 와 같게 · %% = % 글자라 건너뜀) · \n \t \" \\ 같은 이스케이프는 민트 */
-                if (w[k] == L'\\' && k + 1 < j) { PAINT(k, k + 2, C_TYPE); k++; continue; }
-                if (w[k] != L'%') continue; if (w[k + 1] == L'%') { k++; continue; }
-                int q = k + 1, dots = 0; if (!(iswalpha(w[q]) || w[q] == L'_' || w[q] > 0x7f)) continue;
-                while (q < j && (iswalnum(w[q]) || w[q] == L'_' || w[q] > 0x7f || (w[q] == L'.' && !dots && q + 1 < j && (iswalpha(w[q + 1]) || w[q + 1] == L'_' || w[q + 1] > 0x7f)))) { if (w[q] == L'.') dots++; q++; }
-                if (q < j && w[q] == L'%') { PAINT(k, q + 1, C_KW); k = q; } }
-            i = j; continue; }
-        if (c == L'[' && i + 1 < L && w[i + 1] == L'[') {   /* 링크 [[주소|색]] (웹 판 urlish 와 거의 같게: 빈칸 · 따옴표 · 쉼표 · 대괄호 없음 + . 또는 :) */
-            int j = i + 2, dot = 0; while (j + 1 < L && !(w[j] == L']' && w[j + 1] == L']') && w[j] > L' ' && w[j] != L'"' && w[j] != L',' && w[j] != L'[' && w[j] != L']') { if (w[j] == L'.' || w[j] == L':') dot = 1; j++; }
-            if (dot && j + 1 < L && w[j] == L']' && w[j + 1] == L']') { PAINT(i, j + 2, C_STR); i = j + 2; continue; }
+    long fz = 0; CHARRANGE sel; POINT sp; int ro = 0;
+    void (*pf)(long, long, int) = TDOC ? tomPaintL : paintRangeL;
+    lkEnsure(lb + 2);
+    int line = la, rs = -1, rst = 0;
+    for (int s0 = 0; s0 <= L; line++) {
+        int e = s0; while (e < L && w[e] != L'\r' && w[e] != L'\n') e++;
+        int ne = e; if (ne < L && w[ne] == L'\r') ne++; if (ne < L && w[ne] == L'\n') ne++;
+        int fin = s0 >= L;
+        if (!fin) {
+            unsigned key = 2166136261u ^ (unsigned)lg * 16777619u ^ (unsigned)st * 2654435761u;
+            for (int k = s0; k < ne; k++) { key ^= w[k]; key *= 16777619u; }
+            if (!key) key = 1;
+            int dirty = !LKEY || line >= LKN || LKEY[line] != key;
+            if (dirty && rs < 0) { rs = s0; rst = st; }
+            if (!dirty && rs >= 0) fin = 2;
+            if (LKEY && line < LKN) LKEY[line] = key;
         }
-        if ((c >= L'0' && c <= L'9') && (i == 0 || !(iswalnum(w[i - 1]) || w[i - 1] == L'_'))) { int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'.')) j++; PAINT(i, j, C_NUM); i = j; continue; }
-        if (iswalpha(c) || c == L'_') {
-            int j = i; while (j < L && (iswalnum(w[j]) || w[j] == L'_')) j++;
-            if (inList(w + i, j - i, KW)) PAINT(i, j, C_KW); else if (inList(w + i, j - i, TY)) PAINT(i, j, C_TYPE);
-            i = j; continue;
+        if (fin && rs >= 0) {   /* 바뀐 줄 묶음 [rs, s0) 만 칠함 */
+            if (!fr) {
+                fr = 1; ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro && TDOC) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);   /* 읽기 전용이면 TOM 이 서식을 바꾸지 않음 → 칠하는 동안만 풂 */
+                if (TDOC) { TDOC->lpVtbl->Undo(TDOC, tomSuspend, NULL); TDOC->lpVtbl->Freeze(TDOC, &fz); }
+                else { SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_GETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, FALSE, 0); }
+            }
+            int n = s0 - rs; const wchar_t *ws = w + rs; LONG cs = ca + rs;
+            pf(cs, cs + n, C_TEXT); codeFace(cs, ws, n);
+            if (lg == LG_MD) mdColor(ws, n, cs, pf);
+            else if (lg == LG_JSON) jsonColor(ws, n, cs, rst, pf);
+            else if (lg == LG_JB) jbColor(ws, n, cs, pf);
+            else if (lg != LG_PLAIN) codeColor(ws, n, cs, lg, rst, pf);   /* JB 가 아닌 파일 (js · C · … · 글자만은 색 없이) */
+            rs = -1;
         }
-        i++;
+        if (s0 >= L) break;
+        st = lineState(w + s0, ne - s0, lg, st);
+        s0 = ne > s0 ? ne : L;
     }
-    #undef PAINT
-    if (TDOC) { TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); }
-    else { SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_SETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, TRUE, 0); InvalidateRect(hEdit, NULL, FALSE); }
+    if (fr) {
+        if (TDOC) { TDOC->lpVtbl->Unfreeze(TDOC, &fz); TDOC->lpVtbl->Undo(TDOC, tomResume, NULL); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0); }
+        else { SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&sel); SendMessageW(hEdit, EM_SETSCROLLPOS, 0, (LPARAM)&sp); SendMessageW(hEdit, WM_SETREDRAW, TRUE, 0); InvalidateRect(hEdit, NULL, FALSE); }
+    }
     SendMessageW(hEdit, EM_SETEVENTMASK, 0, em);
     COLORING = 0; free(w);
 }
@@ -733,6 +867,7 @@ static void colorVisible(void) {
 /* 파일 전체: 보이는 줄은 바로 · 나머지는 뒤에서 */
 static void recolor(void) {
     if (!hEdit || CURD < 0) return;
+    lkReset(); LKLINES = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0);
     colorVisible();
     BGLINE = 0; SetTimer(hMain, TIMER_BGCOLOR, 15, NULL);
 }
@@ -2785,12 +2920,14 @@ static void runJdhCmd(const wchar_t *args, const wchar_t *label) {
     startChild(cmd, label);
 }
 static void cmdRun0(void);
-static void cmdRun(void) { cmdRun0(); runEnvApply(0); }
+static int RUNCOMP;   /* ▶ 실행 = 컴파일된 코드 (jdh run 이 JDH_COMPILE 을 봄 · 사용자가 JDH_COMPILE 을 정해 두었으면 그대로) */
+static void cmdRun(void) { cmdRun0(); runEnvApply(0); if (RUNCOMP) { SetEnvironmentVariableW(L"JDH_COMPILE", NULL); RUNCOMP = 0; } }
 static void cmdRun0(void) {
     if (CFG.askRun && anyDirtyDoc() && !SELFTEST && MessageBoxW(hMain, T(S_ASKRUN), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     if (!prep()) return;
     plFire(JDH_EV_RUN, PROJ);
     runEnvApply(1);   /* 플러그인의 JDH_RUN_* (Emulator 등) — cmdRun 이 끝에 뺌 */
+    { wchar_t jc[8]; if (!GetEnvironmentVariableW(L"JDH_COMPILE", jc, 8)) { SetEnvironmentVariableW(L"JDH_COMPILE", L"1"); RUNCOMP = 1; } }
     wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
     _snwprintf(bat, MAX_PATH, L"%ls\\server.bat", PROJ); bat[MAX_PATH - 1] = 0;   /* 서버로 지정된 프로젝트 = server.bat · 그 밖은 run.bat */
     if (!fileExists(bat)) { _snwprintf(bat, MAX_PATH, L"%ls\\run.bat", PROJ); bat[MAX_PATH - 1] = 0; }
@@ -3044,7 +3181,32 @@ static void bugOpen(void) {   /* 새 이슈 창: 본문 = 적을 칸 + 환경 �
     for (unsigned char *c = (unsigned char *)u8; *c && k < (int)sizeof url - 4; c++) { if (isalnum(*c) || strchr("-_.~", *c)) url[k++] = (char)*c; else k += snprintf(url + k, 4, "%%%02X", *c); }
     url[k] = 0; ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
 }
+static HWND sFont;
+static void codeFontApply(int face);
+static void fontComboFill(void) {   /* 기본 고정폭 글꼴 + 가져온 글꼴 (fonts 폴더) + 지금 글꼴 */
+    if (!sFont) return; SendMessageW(sFont, CB_RESETCONTENT, 0, 0);
+    const wchar_t *base[] = { L"Consolas", L"Cascadia Mono", L"Courier New", L"Lucida Console" };
+    for (int i = 0; i < 4; i++) SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)base[i]);
+    wchar_t d[MAX_PATH], q[MAX_PATH]; if (appPath(L"fonts", d)) { _snwprintf(q, MAX_PATH, L"%ls\\*", d); q[MAX_PATH - 1] = 0; WIN32_FIND_DATAW fd; HANDLE h = FindFirstFileW(q, &fd);
+        if (h != INVALID_HANDLE_VALUE) { do { wchar_t p[MAX_PATH], fam[LF_FACESIZE]; _snwprintf(p, MAX_PATH, L"%ls\\%ls", d, fd.cFileName); p[MAX_PATH - 1] = 0;
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && fontFamily(p, fam) && SendMessageW(sFont, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)fam) == CB_ERR) SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)fam); } while (FindNextFileW(h, &fd)); FindClose(h); } }
+    LRESULT k = SendMessageW(sFont, CB_FINDSTRINGEXACT, (WPARAM)-1, (LPARAM)CODEFACE); if (k == CB_ERR) k = SendMessageW(sFont, CB_ADDSTRING, 0, (LPARAM)CODEFACE);
+    SendMessageW(sFont, CB_SETCURSEL, k, 0);
+}
+static void fontUse(const wchar_t *fam) { codeFaceSet(fam); cfgSave(); codeFontApply(1); recolor(); status(T(S_FONT_SET), CODEFACE); }
+static int fontImport(HWND d) {   /* 글꼴 파일 고르기 → fonts 폴더로 복사 → 이 프로세스에 등록 → 편집기에 적용 */
+    wchar_t f[MAX_PATH]; OPENFILENAMEW o; ZeroMemory(&o, sizeof o); f[0] = 0; o.lStructSize = sizeof o; o.hwndOwner = d; o.lpstrFile = f; o.nMaxFile = MAX_PATH;
+    o.lpstrFilter = L"Font (*.ttf; *.otf; *.ttc)\0*.ttf;*.otf;*.ttc\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR; if (!GetOpenFileNameW(&o)) return 0;
+    wchar_t fam[LF_FACESIZE]; if (!fontFamily(f, fam)) { MessageBoxW(d, T(S_FONT_BAD), L"JawBreaker Dev.", MB_ICONWARNING); return 0; }
+    wchar_t dir[MAX_PATH], dst[MAX_PATH]; if (!appPath(L"fonts", dir)) return 0; CreateDirectoryW(dir, NULL);
+    const wchar_t *nm = wcsrchr(f, L'\\'); nm = nm ? nm + 1 : f; _snwprintf(dst, MAX_PATH, L"%ls\\%ls", dir, nm); dst[MAX_PATH - 1] = 0;
+    if (_wcsicmp(f, dst)) CopyFileW(f, dst, FALSE);
+    AddFontResourceExW(dst, FR_PRIVATE, 0); fontUse(fam); fontComboFill(); return 0;
+}
 static int setCmd(HWND d, int id, int code) {
+    if (id == ID_D_FIRST + 160 && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sFont, CB_GETCURSEL, 0, 0); wchar_t fam[LF_FACESIZE];
+        if (k >= 0 && SendMessageW(sFont, CB_GETLBTEXTLEN, k, 0) < LF_FACESIZE) { SendMessageW(sFont, CB_GETLBTEXT, k, (LPARAM)fam); if (wcscmp(fam, CODEFACE)) fontUse(fam); } return 0; }
+    if (id == ID_D_FIRST + 161) return fontImport(d);
     if (id == ID_D_FIRST && code == CBN_SELCHANGE) { int k = (int)SendMessageW(sLang, CB_GETCURSEL, 0, 0); if (k >= 0 && k < 5 && k != LANG) { CFG.lang = k; cfgSave(); applyLang(); sReopen = 1; return 1; } return 0; }
     if (id >= ID_D_FIRST + 2 && id <= ID_D_FIRST + 4) {   /* 테마 */
         int t = id - ID_D_FIRST - 2; if (t == themeNow()) return 0;
@@ -3230,6 +3392,9 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
           if (first) { dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_PLOPT), 0); first = 0; }
           dlgButton(d, ID_D_FIRST + 80 + k, M + LW, y, fw, SC(30), POPT[k].label, POPT[k].val ? BS_J_CHKON : BS_J_CHKOFF); y += SC(34); }
       if (!first) y += SC(10); }
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_FONT), 0);   /* 편집기 글꼴 · 가져오기 */
+    { int iw = SC(150); sFont = dlgCombo(d, ID_D_FIRST + 160, M + LW, y, fw - iw - SC(8)); fontComboFill();
+      dlgButton(d, ID_D_FIRST + 161, M + LW + fw - iw, y, iw, SC(30), T(S_FONT_IMPORT), BS_J_PLAIN); y += SC(44); }
     tabMark(d, 0); yEnd = y; y = y0;   /* ── 기능 ── */
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RUN), 0);
     sSepCon = dlgButton(d, ID_D_FIRST + 9, M + LW, y, fw, SC(30), T(S_SEPCON), CFG.sepCon ? BS_J_CHKON : BS_J_CHKOFF);
@@ -3840,6 +4005,23 @@ static RECT sideFold(int W) { RECT r; r.right = W - RSTW - SC(6); r.left = r.rig
 static RECT sideMaxR(int W) { RECT r = sideFold(W); r.right = r.left - SC(2); r.left = r.right - SC(28); return r; }   /* 그 왼쪽: 전체화면 / 되돌리기 */
 static void plPaint(HDC dc, const RECT *r);
 static void paintMain0(HDC dc);
+/* 그림 아이콘 — 플러그인 아이콘이 "@이름" 이면 글자 대신 그림 (지금: @git = 주황 마름모 + 가지) · 모르는 이름 = 0 */
+static int vecIcon(HDC dc, const wchar_t *ic, RECT r, int on) {
+    if (!ic || wcscmp(ic, L"@git")) return 0;
+    int w = r.right - r.left, h = r.bottom - r.top, sz = (w < h ? w : h) * 78 / 100, cx = r.left + w / 2, cy = r.top + h / 2, hs = sz / 2;
+    COLORREF c = on ? RGB(240, 80, 50) : mix(TH.dim, RGB(240, 80, 50), 150), wc = on ? RGB(255, 255, 255) : TH.panel;
+    POINT d[4] = { {cx, cy - hs}, {cx + hs, cy}, {cx, cy + hs}, {cx - hs, cy} };
+    HBRUSH b = CreateSolidBrush(c); HPEN pn = CreatePen(PS_SOLID, 1, c); HGDIOBJ ob = SelectObject(dc, b), op = SelectObject(dc, pn);
+    Polygon(dc, d, 4);
+    int t = sz / 9 < 2 ? 2 : sz / 9, dr = sz / 11 < 2 ? 2 : sz / 11;
+    int ax = cx - sz * 12 / 100, ay = cy - sz * 20 / 100, bx = ax, by = cy + sz * 22 / 100, kx = cx + sz * 17 / 100, ky = cy - sz * 2 / 100;
+    HPEN lp = CreatePen(PS_SOLID, t, wc); HBRUSH wb = CreateSolidBrush(wc); SelectObject(dc, lp); SelectObject(dc, wb);
+    MoveToEx(dc, ax, ay - sz * 14 / 100, NULL); LineTo(dc, bx, by); MoveToEx(dc, ax, ay, NULL); LineTo(dc, kx, ky);
+    SelectObject(dc, GetStockObject(NULL_PEN));
+    Ellipse(dc, bx - dr, by - dr, bx + dr + 1, by + dr + 1); Ellipse(dc, kx - dr, ky - dr, kx + dr + 1, ky + dr + 1); Ellipse(dc, ax - dr, ay - dr, ax + dr + 1, ay + dr + 1);
+    SelectObject(dc, ob); SelectObject(dc, op); DeleteObject(b); DeleteObject(pn); DeleteObject(lp); DeleteObject(wb);
+    return 1;
+}
 static void paintMain(HDC dc) { paintMain0(dc); RECT r; GetClientRect(hMain, &r); plPaint(dc, &r); }
 static void paintMain0(HDC dc) {
     RECT r; GetClientRect(hMain, &r); int W = r.right, H = r.bottom, pw = PWID, rt = runTop(H);
@@ -3854,7 +4036,7 @@ static void paintMain0(HDC dc) {
         textAt(dc, k == 0 ? hFontEmoji : hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, k == 0 ? L"🗀" : L"▶", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (STW) for (int k = 0; k < NPLP; k++) { RECT ic = stripeIcon(2 + k, H); int on = PANON == k;   /* 플러그인 도구 창 */
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
-        textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
+        if (!vecIcon(dc, PLP[k].icon, ic, on)) textAt(dc, hFontEmoji, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLP[k].icon, DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
     if (STW && belowVis()) { RECT ic = stripeIcon(2 + NPLP, H); int on = BELOWSHOW;   /* 폴더 아래 창 아이콘 (Emulator 탭을 볼 때만) */
         if (on) roundRect(dc, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, SC(6), TH.accent2, TH.accent2);
         textAt(dc, hFontIcon, on ? TH.text : TH.dim, ic.left, ic.top, ic.right - ic.left, ic.bottom - ic.top, PLW[BELOWON].icon[0] ? PLW[BELOWON].icon : L"◇", DT_CENTER | DT_VCENTER | DT_SINGLELINE); }
@@ -5144,16 +5326,16 @@ static void selftestNext(void) {
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
           {   /* 다른 언어 파일: 열림 · 그 언어로 칠함 (js 키워드 · 문자열 · 주석 · C 의 여러 줄 주석 · #include) */
-              const char *srcs[2] = {"const x = 'a'; // c\nfunction f() {}\n", "#include <stdio.h>\n/* a\nb */ int y;\n"};
-              const wchar_t *nm[2] = {L"st_lang.js", L"st_lang.c"}; int okc = 1; wchar_t why[160] = L"";
-              for (int q = 0; q < 2; q++) {
+              const char *srcs[3] = {"const x = 'a'; // c\nfunction f() {}\n", "#include <stdio.h>\n/* a\nb */ int y;\n", "{\"a\": [1, true]}\n"};
+              const wchar_t *nm[3] = {L"st_lang.js", L"st_lang.c", L"st_lang.json"}; int okc = 1; wchar_t why[160] = L"";
+              for (int q = 0; q < 3; q++) {
                   wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", PROJ, nm[q]); fp[MAX_PATH - 1] = 0;
                   writeFileA(fp, srcs[q], (DWORD)strlen(srcs[q]));
                   if (openFile(fp, 0) < 0) { okc = 0; wcscpy(why, L"open"); DeleteFileW(fp); continue; }
                   /* 글자 위치 → 색 (RichEdit 은 줄 끝이 한 칸): js = const (0 · 키워드) · 'a' (10 · 문자열) · // c (15 · 주석) · function (20)
                    *   c = 셋째 줄만 칠해 봄 (앞 줄의 여는 표시를 훑어 앎 · blockBefore): b (24 · 여러 줄 주석) · int (29 · 형식) → 모두 칠한 뒤 #include (0) · <stdio.h> (9 · 문자열) */
-                  int at[2][4] = {{0, 10, 15, 20}, {24, 29, 0, 9}}, want[2][4] = {{C_KW, C_STR, C_COM, C_KW}, {C_COM, C_TYPE, C_KW, C_STR}};
-                  if (q == 1) { paintRange(0, -1, C_TEXT); colorLines(2, 2); } else colorLines(0, 10);
+                  int at[3][4] = {{0, 10, 15, 20}, {24, 29, 0, 9}, {1, 6, 7, 10}}, want[3][4] = {{C_KW, C_STR, C_COM, C_KW}, {C_COM, C_TYPE, C_KW, C_STR}, {C_JKEY, C_BR2, C_JNUM, C_JLIT}};   /* json: "a" 키 · [ 둘째 깊이 · 1 · true */
+                  if (q == 1) { paintRange(0, -1, C_TEXT); lkReset(); colorLines(2, 2); } else colorLines(0, 10);
                   for (int k = 0; k < 4; k++) {
                       if (q == 1 && k == 2) colorLines(0, 10);
                       CHARRANGE cr = {at[q][k], at[q][k] + 1}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&cr);
@@ -5569,11 +5751,11 @@ static void cmdClip(void) {
     }
     if (IsWindowVisible(hEdit)) SetFocus(hEdit);
 }
-/* ---- 글자 크기 (보기 → 글자 크게 · 작게 · 원래 크기 · Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠): 코드 칸 · 자동완성 · 줄 번호 ---- */
-static void zoomSet(int z) {
-    if (z < 50) z = 50; if (z > 300) z = 300; if (z == ZOOM) { status(T(S_ZOOMED), ZOOM); return; }
-    ZOOM = z; cfgSave();
-    HFONT old = hFontCode; hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas");
+/* 코드 글꼴을 다시 만들어 편집기 전체에 (크기 · 글꼴 이름 바꿀 때) — FACECHG = 이름도 바꿈 */
+static int FACECHG;
+static void codeFontApply(int face) {
+    FACECHG = face;
+    HFONT old = hFontCode; hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE);
     SendMessageW(hAc, WM_SETFONT, (WPARAM)hFontCode, FALSE);
     int ro = (GetWindowLongPtrW(hEdit, GWL_STYLE) & ES_READONLY) != 0; if (ro) SendMessageW(hEdit, EM_SETREADONLY, FALSE, 0);
     DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0); long fz = 0; COLORING = 1;
@@ -5582,7 +5764,7 @@ static void zoomSet(int z) {
     if (TDOC) {
         ITextRange *r = NULL;
         if (SUCCEEDED(TDOC->lpVtbl->Range(TDOC, 0, edLen() + 1, &r)) && r) {
-            ITextFont *f = NULL; if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetSize(f, 10.5f * ZOOM / 100); f->lpVtbl->Release(f); }
+            ITextFont *f = NULL; if (SUCCEEDED(r->lpVtbl->GetFont(r, &f)) && f) { f->lpVtbl->SetSize(f, 10.5f * ZOOM / 100); if (FACECHG) f->lpVtbl->SetName(f, (BSTR)CODEF_B.s); f->lpVtbl->Release(f); }
             ITextPara *p = NULL; if (SUCCEEDED(r->lpVtbl->GetPara(r, &p)) && p) { p->lpVtbl->SetLineSpacing(p, 4 /* tomLineSpaceExactly */, 16.5f * ZOOM / 100); p->lpVtbl->Release(p); }
             r->lpVtbl->Release(r);
         }
@@ -5590,6 +5772,13 @@ static void zoomSet(int z) {
     }
     COLORING = 0; SendMessageW(hEdit, EM_SETEVENTMASK, 0, em); if (ro) SendMessageW(hEdit, EM_SETREADONLY, TRUE, 0);
     DeleteObject(old); layout(); recolor(); InvalidateRect(hGut, NULL, FALSE);
+    if (face) { HFONT ol = hFontLog; hFontLog = mkFont(13, FW_NORMAL, CODEFACE); SendMessageW(hLog, WM_SETFONT, (WPARAM)hFontLog, TRUE); DeleteObject(ol); }
+    FACECHG = 0;
+}
+/* ---- 글자 크기 (보기 → 글자 크게 · 작게 · 원래 크기 · Ctrl+= · Ctrl+- · Ctrl+0 · Ctrl+휠): 코드 칸 · 자동완성 · 줄 번호 ---- */
+static void zoomSet(int z) {
+    if (z < 50) z = 50; if (z > 300) z = 300; if (z == ZOOM) { status(T(S_ZOOMED), ZOOM); return; }
+    ZOOM = z; cfgSave(); codeFontApply(0);
     status(T(S_ZOOMED), ZOOM);
 }
 static void themePick(int t) {
@@ -5923,7 +6112,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_M_RENAME: cmdRename(); return 0;
         case ID_M_DELETE: cmdDelete(); return 0;
         case ID_EDIT:
-            if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) { DOCS[CURD].ver++;   /* 빨간 줄 검사는 저장할 때만 (전에는 0.7 초 쉬면) */ if (!DOCS[CURD].dirty) { DOCS[CURD].dirty = 1; tabLabel(CURD); } SetTimer(h, TIMER_COLOR, 80, NULL); InvalidateRect(hGut, NULL, FALSE); InvalidateRect(hTabs, NULL, FALSE); }
+            if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) { DOCS[CURD].ver++; lkEdit();   /* 빨간 줄 검사는 저장할 때만 (전에는 0.7 초 쉬면) */ if (!DOCS[CURD].dirty) { DOCS[CURD].dirty = 1; tabLabel(CURD); } SetTimer(h, TIMER_COLOR, 80, NULL); InvalidateRect(hGut, NULL, FALSE); InvalidateRect(hTabs, NULL, FALSE); }
             if (HIWORD(wp) == EN_VSCROLL || HIWORD(wp) == EN_UPDATE) InvalidateRect(hGut, NULL, FALSE);
             return 0;
         case ID_AC: if (HIWORD(wp) == LBN_DBLCLK) acAccept(); else if (HIWORD(wp) == LBN_SELCHANGE) { int k = (int)SendMessageW(hAc, LB_GETCURSEL, 0, 0); if (k >= 0 && k < nAcShown) { AcItem *a = acAt(acShown[k]); status(L"%ls %ls — %ls", a->label, a->detail, a->doc); } } return 0;
@@ -6002,7 +6191,7 @@ static void createUI(HINSTANCE hi) {
     /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
     hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");
     hFontSmall = mkFont(11, FW_NORMAL, L"Segoe UI"); hFontEmoji = mkFont(15, FW_NORMAL, L"Segoe UI Emoji");
-    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, L"Consolas"); hFontLog = mkFont(13, FW_NORMAL, L"Consolas"); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
+    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE); hFontLog = mkFont(13, FW_NORMAL, CODEFACE); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
     hFontIcon = mkFont(15, FW_NORMAL, L"Segoe UI Symbol"); hFontTitle = mkFont(15, FW_SEMIBOLD, L"Segoe UI");
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
@@ -6177,7 +6366,7 @@ static void regSync(void) {
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     (void)hp; (void)cl;
-    cfgLoad(); pickLang(); uiLangApply();
+    cfgLoad(); fontsLoadAll(); pickLang(); uiLangApply();
     projVolEnv();   /* 프로젝트 볼륨 → Dev. 가 띄우는 게임 (JB_MASTER_VOL) */
     { wchar_t ev[8]; if (!GetEnvironmentVariableW(L"JDH_EXPERIMENTAL", ev, 8)) SetEnvironmentVariableW(L"JDH_EXPERIMENTAL", EXP_ON ? L"1" : L"0"); else EXP_ON = EXP_SET = ev[0] == L'1'; }   /* 실행 · 검사 · 빌드 (jdh · 실행기) 가 물려받음 */
     wchar_t exe[MAX_PATH]; DWORD n = GetModuleFileNameW(NULL, exe, MAX_PATH);

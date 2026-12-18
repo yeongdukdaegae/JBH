@@ -467,6 +467,7 @@ static int gfxCallInner(Node *c, Env *env) {
             if (k - 1 == curScene) RT(c->args.v[0], "장면 '%s' 은(는) 지금 장면입니다 — 다른 장면을 팝업으로 여세요", nm);
             for (int i = 0; i < nPop; i++) if (popStack[i]->scene == k - 1) RT(c->args.v[0], "장면 '%s' 은(는) 이미 팝업 아래에 멈춰 있습니다", nm);
             rt_need_async(c);
+            { int pi_ = pipIdx((int)k - 1); if (pi_ >= 0) pipStop(pi_); }
             Pop *f = popOpen((int)k - 1, inm);
             return rt_wait_until(popClosed, f, env, 0);
         }
@@ -480,6 +481,7 @@ static int gfxCallInner(Node *c, Env *env) {
             intptr_t k = (intptr_t)hm_get(&sceneByName, inm);
             if (!k) RT(c->args.v[0], "장면 '%s' 이(가) 없습니다 (can.setScene 으로 먼저 만들거나 can.nameScene 으로 이름을 붙이세요)", nm);
             if (k - 1 == curScene) return S_OK;
+            { int pi_ = pipIdx((int)k - 1); if (pi_ >= 0) pipStop(pi_); }   /* 칸에 있던 장면으로 가면 칸은 닫음 (run 은 새로) */
             popAll(); leaveScene(); curScene = (int)k - 1; camDefault(); sceneBg();
             rt_sys("→ 장면 %s", nm);
             redraw(); physStart(); runSceneCode(inm); return S_OK;
@@ -780,7 +782,9 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!path || !jb_is_tl(path)) RT(c->args.v[1], "'%s' 은(는) 타일맵(.tl)이 아닙니다 (mag.importFile(\"경로.tl\") save as (\"%s\"); 로 이름을 붙이거나 .tl 경로를 쓰세요)", raw, raw);
         int r = tilemapPlace(raw, path, pos[0], pos[1], c); free(raw); return r;
     }
+    if (IS("setPIPScene") || IS("offPIPScene")) return pipCmd(c, env, n);
     if (IS("setObjLayer")) {
+        if (nPIP && pipLayer(idArg(c, 0, env), i32(numArg(c->args.v[1], env)))) return S_OK;   /* 장면 칸의 레이어 (id = 장면 이름) */
         Obj *o = objOf(idArg(c, 0, env), c); int k = i32(numArg(c->args.v[1], env));
         if (o->layer != k || !layerOn) { o->layer = k; o->hasLayer = 1; layerOn = 1; redraw(); }
         return S_OK;
@@ -848,6 +852,7 @@ static int gfxCallInner(Node *c, Env *env) {
         hm_del(&kids, o->id); obj_delete(o->id);
         unlinkAll(o->id);
         for (int i = 0; i < o->ninsts; i++) o->insts[i]->tk->dead = 1;
+        rt_class_obj(o->id, 0);
         if (trigAny) FOR_OBJ(t) if (t->trigId == o->id) { if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; } }
         redraw(); return S_OK;
     }

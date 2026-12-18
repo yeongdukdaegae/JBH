@@ -519,6 +519,28 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ClsGame && cp tests/fixtures/class-main.jb ClsGame/main.jb
+          (cd ClsGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cls.txt
+          [ "$(grep -cxF 'ai part hp 3' cls.txt)" = 1 ] || { echo "✖ 클래스: setClass 한 번만"; exit 1; }
+          [ "$(grep -cxF 'tool hp 13' cls.txt)" = 2 ] || { echo "✖ 클래스: runClass"; exit 1; }
+          for e in 'second ai part' 'make dog' 'pet alive x 0 n 1' 'pet alive x 70 n 1' 'pet alive x 70 n 2' 'main end'; do grep -qxF "$e" cls.txt || { echo "✖ 클래스: $e"; exit 1; }; done
+          [ "$(grep -cxF 'pet amp y 5' cls.txt)" = 2 ] || { echo '✖ 클래스: "&" 가 후킹된 오브젝트를 가리키지 않음'; exit 1; }
+          [ "$(grep -cxF 'pet alive x 70 n 1' cls.txt)" = 1 ] || { echo "✖ 클래스: 같은 오브젝트에 두 번 후킹하면 하나여야 함"; exit 1; }
+          awk '/^make dog$/{f=1} /^remove dog$/{f=2} /^pet alive x 0 /{ if (f!=1) bad=1 } /^pet alive x 70 /{ if (f<1) bad=1 } END{exit bad}' cls.txt || { echo "✖ 클래스: hookClass 가 오브젝트를 따라가지 않음"; exit 1; }
+          [ "$(sed -n '/^remove dog$/,/^main end$/p' cls.txt | grep -c '^pet alive x 70 ')" -ge 1 ] || { echo "✖ 클래스: dog 를 지우면 cat 것도 멈춤"; exit 1; }
+          jdh build exe ClsGame -o clsx 2>&1 | tail -1
+          ./clsx --no-box < /dev/null > cls-c.txt 2>&1 || true
+          for e in 'ai part hp 3' 'tool hp 13' 'second ai part' 'make dog' 'pet amp y 5' 'pet alive x 70 n 2' 'main end'; do grep -qxF "$e" cls-c.txt || { echo "✖ 클래스: 컴파일한 EXE 에 없음: $e"; exit 1; }; done
+      - name: 장면 칸 — dis.setPIPScene · 칸 장면 run 이 돎 · 옮기기 · 끄기 · 다시 켜면 run 새로 시작
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PipGame && cp tests/fixtures/pip-main.jb PipGame/main.jb && cp tests/fixtures/pip-three.jb PipGame/three.jb
+          (cd PipGame && timeout 15 jawbreaker . < /dev/null 2>&1 || true) | tee pip.txt
+          for e in 'pip 3d model' 'pip rot 0' 'pip moved' 'pip off' 'pip again' 'pip main slide -150'; do grep -qxF "$e" pip.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
+          [ "$(grep -cxF 'pip 3d model' pip.txt)" = 2 ] || { echo "✖ 장면 칸: 끈 뒤 다시 켜면 장면 run 이 새로 시작해야 함"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -532,6 +554,15 @@ jobs:
           for e in 'goto n=4' 'after m=3' 'M=[6, "y5", 8] c=5' 'mm=188250 188125 374875'; do grep -qxF "$e" cg3-c.txt || { echo "✖ 3단계: $e"; exit 1; }; done
           rm -rf Cg3Game/build; jdh build exe Cg3Game -o cg3-arm --target linux-arm64 2>&1 | tee cg3-arm.txt
           grep -q '다른 OS 대상' cg3-arm.txt && grep -q '컴파일된 값 함수를 같이 넣습니다' cg3-arm.txt || { echo '✖ 3단계: 다른 OS 대상에서 컴파일되지 않음'; exit 1; }
+      - name: 컴파일러 — obj.id.Xpos 직접 읽기 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Cg4Game && cp tests/fixtures/cgen4-main.jb Cg4Game/main.jb
+          jdh build exe Cg4Game -o cg4 2>&1 | tail -2
+          ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-c.txt || true
+          JDH_INTERP=1 ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-i.txt || true
+          cat cg4-c.txt; diff cg4-i.txt cg4-c.txt || { echo '✖ obj 직접 읽기: 컴파일한 것과 실행기의 결과가 다름'; exit 1; }
+          for e in 'ok a=500' 'ok b=515' 'ok c=150' 'ok big=3e+06'; do grep -qxF "$e" cg4-c.txt || { echo "✖ obj 직접 읽기: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

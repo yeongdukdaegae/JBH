@@ -52,6 +52,10 @@ jawbreaker	runState	func	(string.id) → int	runState("$0")	run の状態: 0 実
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
 jawbreaker	share	func	(any.bytes) → data	share($0)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
 jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 送信 — 値 = 変数 · 式 · 型を省くと string · 他のファイル · C · Python · JS が isTmed · TmCn で受信 (id ごとに最新)
+jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · クラスを読み込む — 部品 run 開始 · 名前ごとに一つ
+jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · クラスをオブジェクトにフック — そのオブジェクトがある間だけ
+jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · 部品 run を関数のように今一回ずつ
+jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · run をクラスの部品に (run 内の先頭)
 jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	受信: 未読があれば 1
 jawbreaker	TmCn	func	(string.id, any.type) → その型	TmCn("$0", string)	受信: 最新の値 (既読にする · 違う型で届いたらエラー · 型を省くと string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 現在の年 (2026 など)
@@ -251,6 +255,8 @@ DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer ·
 DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 親からの継承を解除 — 親から離れる
 DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 親の家族を解散 — 子をすべて切り離す
 DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 描画順 — 大きいほど上 (デフォルト 0)
+DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · シーン枠 (PIP) — 別のシーンを 2D 画面の枠に描く (動き続け · 入力を受ける)
+DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · シーン枠を消す
 DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · オブジェクトと子のレイヤーを n だけ上げる (負 = 下げる)
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 文字オブジェクトの内容を変える (obj.id.Text = "内容"; と同じ)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · タグを付ける → id 欄に "<タグ>" と書くとすべて呼び出す

@@ -1,0 +1,47 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+var int call hp = 3;
+run {
+    dis.setupObject();
+    print("main start");
+    jaw.setClass("ai");
+    jaw.setClass("ai");
+    jaw.wait(100);
+    jaw.runClass("tool");
+    jaw.runClass("tool");
+    jaw.hookClass("pet") to ("dog");
+    jaw.hookClass("pet") to ("cat");
+    jaw.hookClass("pet") to ("cat");
+    jaw.wait(100);
+    print("make dog");
+    dis.setObject([0, 0], "dog", [10, 10], "#fff");
+    dis.setObject([70, 0], "cat", [10, 10], "#fff");
+    jaw.wait(150);
+    print("remove dog");
+    dis.removeObj("dog");
+    jaw.wait(150);
+    dis.removeObj("cat");
+    jaw.wait(100);
+    print("main end");
+    terminate();
+}
+run belongClass("ai", "both") {
+    print("ai part hp " + hp);
+}
+run {
+    jaw.belongToClass("ai");
+    print("second ai part");
+}
+run belongClass("tool") {
+    hp = hp + 10;
+    print("tool hp " + hp);
+}
+var int call n = 0;
+run belongClass("pet") {
+    loop {
+        n = n + 1;
+        if [n == 1] { dis.setObjPos("&", [obj.Xpos, 5]); print("pet amp y " + obj.Ypos); }
+        print("pet alive x " + obj.Xpos + " n " + n);
+        jaw.wait(60);
+    }
+}

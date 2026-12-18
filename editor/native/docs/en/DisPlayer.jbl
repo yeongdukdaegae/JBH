@@ -20,7 +20,7 @@
 //     · [dx, dy] = puff direction (length = speed in units/s · [0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1
 //     · an object id makes it follow that object · drawn over objects (under UI) · calling again with the same fog id changes it
 //   dis.setFogTexture("fog id", "texture name");   blob picture (a name made with mag.setasTexture · "" = built-in cloud blob)
-//   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither
+//   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither · sinking fog rests on colliders (floors · walls) and flows along them
 //   dis.setFogWind([x, y]);   wind pushing all 2D fog (units/s)
 //   dis.offFog("fog id");   stop puffing (blobs already out fade over their life)        dis.clearFog();   remove all 2D fog at once
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
@@ -148,6 +148,8 @@
 //   dis.setTxtContent("id", "content");  change the text of a text object (made with dis.setText) — same as obj.id.Text = "content";
 //                                · numbers as "" + value · "<tag>" · "" (itself) work · an error on non-text objects
 //   dis.setObjLayer("id", n);    drawing order (layer) — higher draws on top · default 0 · same layer: created first is below
+//   dis.setPIPScene("scene", [x, y], [w, h]);   scene box (PIP) — draws another scene made with can.setScene (a 3D obJector scene too) inside a box at that place · size on the current 2D screen · the box scene's runs · physics · animation keep running and clicks · drags inside the box go to that scene (oje.orbitDrag etc.) · box background = that scene's background colour · calling again only moves · resizes · several boxes (one per scene · up to 8) · 2D scenes only · not drawn in HTML yet
+//   dis.offPIPScene("scene");   turn the scene box off (its runs stop too) · layer = dis.setObjLayer("scene", n)
 //   dis.ascendObjLayer("id", n); raise the layer of the object and all its children (and theirs) by n · negative lowers
 //                                · added to each one's own layer, so the order between parent and children stays · "<tag>" works
 //   dis.tagObj("id", "tag");     add a tag to an object (several allowed · kept when re-created)
