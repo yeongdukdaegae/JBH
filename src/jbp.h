@@ -251,8 +251,13 @@ static int jbpInfoParse(const char *js, JbpInfo *in, char *err, int en) {
     return 0;
 }
 /* .jbp 전체 확인: plugin.json 이 있고 · dll 이 묶음 안에 있고 · 모든 항목이 읽힘 · 0 = 됨 */
+static int jbpCheckE(const uint8_t *z, size_t n, JbpInfo *in, int apiMax, char *err, int en, JbpEnt *E);
 static int jbpCheck(const uint8_t *z, size_t n, JbpInfo *in, int apiMax, char *err, int en) {
-    static JbpEnt E[1024]; int k = jbpList(z, n, E, 1024);
+    JbpEnt *E = (JbpEnt *)malloc(1024 * sizeof *E); if (!E) { snprintf(err, en, "메모리가 부족합니다"); return 1; }
+    int r = jbpCheckE(z, n, in, apiMax, err, en, E); free(E); return r;
+}
+static int jbpCheckE(const uint8_t *z, size_t n, JbpInfo *in, int apiMax, char *err, int en, JbpEnt *E) {   /* 항목 표는 부르는 쪽이 잡음 (1024 개 · 548 KB 를 늘 들고 있지 않게) */
+    int k = jbpList(z, n, E, 1024);
     if (k < 0) { snprintf(err, en, ".jbp (zip) 파일이 아니거나 깨졌습니다 (항목 1024 개까지)"); return 1; }
     int ji = -1; for (int i = 0; i < k; i++) if (!E[i].dir && !strcmp(E[i].name, "plugin.json")) ji = i;
     if (ji < 0) { snprintf(err, en, "묶음 맨 위에 plugin.json 이 없습니다"); return 1; }
@@ -266,8 +271,13 @@ static int jbpCheck(const uint8_t *z, size_t n, JbpInfo *in, int apiMax, char *e
 }
 /* 풀기: 항목마다 put(ud, 상대 경로, 내용, 길이) (폴더는 내용 NULL) · 0 = 됨 */
 typedef int (*JbpPutFn)(void *ud, const char *rel, const uint8_t *d, size_t len);
+static int jbpExtractE(const uint8_t *z, size_t n, JbpPutFn put, void *ud, char *err, int en, JbpEnt *E);
 static int jbpExtract(const uint8_t *z, size_t n, JbpPutFn put, void *ud, char *err, int en) {
-    static JbpEnt E[1024]; int k = jbpList(z, n, E, 1024);
+    JbpEnt *E = (JbpEnt *)malloc(1024 * sizeof *E); if (!E) { snprintf(err, en, "메모리가 부족합니다"); return 1; }
+    int r = jbpExtractE(z, n, put, ud, err, en, E); free(E); return r;
+}
+static int jbpExtractE(const uint8_t *z, size_t n, JbpPutFn put, void *ud, char *err, int en, JbpEnt *E) {
+    int k = jbpList(z, n, E, 1024);
     if (k < 0) { snprintf(err, en, ".jbp (zip) 파일이 깨졌습니다"); return 1; }
     for (int i = 0; i < k; i++) {
         if (E[i].dir) { if (put(ud, E[i].name, NULL, 0)) { snprintf(err, en, "폴더를 만들지 못했습니다: %s", E[i].name); return 1; } continue; }

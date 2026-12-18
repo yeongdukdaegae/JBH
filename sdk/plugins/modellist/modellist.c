@@ -454,8 +454,8 @@ typedef struct { char part[96], p1[64], p2[64], axis[64]; int ty, ease; double a
 typedef struct { char id[64], owner[64]; int np, nt, clean; char pid[32][64]; double pms[32]; KTr tr[64]; } KAn;   /* clean = kef.setClearMotion (코드로 내보낼 때 그대로) */
 typedef struct { char a[96], b[96]; double k; } KBn;
 typedef struct { char id[64]; double v[3]; } KVc;
-static KPt KPT[256]; static int NKPT; static KRt KRT_[32]; static int NKRT; static KCv KCV_[64]; static int NKCV; static KMd KMD_[64]; static int NKMD;
-static KAn KAN_[16]; static int NKAN; static KBn KBN_[64]; static int NKBN; static KVc KVC[32]; static int NKVC;
+static KPt KPT[256]; static int NKPT; static KRt *KRT_; static int NKRT; static KCv KCV_[64]; static int NKCV; static KMd KMD_[64]; static int NKMD;
+static KAn *KAN_;   /* 애니메이션 16 · 경로 32: 처음 만들 때 잡음 (DLL 을 불러오기만 해도 잡히던 470 KB) */ static int NKAN; static KBn KBN_[64]; static int NKBN; static KVc KVC[32]; static int NKVC;
 static int KSELA = -1, KSELO = -1, KSELP = -1, KPLAY; static double KTIME;   /* 고른 애니메이션 · 오브젝트 (주인) · 키프레임 · 재생 중 · 지금 시각 (ms) */
 typedef struct { int t, nv, nl; double v[3]; char s[96]; char L[32][64]; } KArg;   /* t: 0 수 · 1 글 · 2 [수] · 3 ["글", …] · 4 낱말 (true …) */
 static const char *kArg(const char *p, KArg *a) {
@@ -488,11 +488,11 @@ static void kefParse(const char *src) {
             if (w == 0 && n == 2) { int s = A[0].t == 1 ? 0 : 1, v = 1 - s; if (A[s].t == 1 && A[v].t == 2 && NKPT < 256) { KPt *P = kPtOf(A[s].s); if (!P) { P = &KPT[NKPT++]; memset(P, 0, sizeof *P); snprintf(P->id, 64, "%s", A[s].s); } memcpy(P->p, A[v].v, sizeof P->p); } }
             else if (w == 0 && n == 3 && A[0].t == 1 && A[1].t == 1 && A[2].t == 0) { KAn *An = kAnOf(A[1].s); if (An && An->np < 32) { snprintf(An->pid[An->np], 64, "%s", A[0].s); An->pms[An->np++] = A[2].v[0]; } }
             else if (w == 1 && n == 1 && A[0].t == 1) { KPt *P = kPtOf(A[0].s); if (P) P->kf = 1; }
-            else if (w == 2 && n == 3 && A[0].t == 3 && NKRT < 32) { KRt *R = &KRT_[NKRT++]; memset(R, 0, sizeof *R); snprintf(R->obj, 64, "%s", A[1].s); snprintf(R->id, 64, "%s", A[2].s); R->nk = A[0].nl; for (int k = 0; k < A[0].nl; k++) snprintf(R->kf[k], 64, "%s", A[0].L[k]); }
+            else if (w == 2 && n == 3 && A[0].t == 3 && NKRT < 32 && (KRT_ || (KRT_ = calloc(32, sizeof *KRT_)))) { KRt *R = &KRT_[NKRT++]; memset(R, 0, sizeof *R); snprintf(R->obj, 64, "%s", A[1].s); snprintf(R->id, 64, "%s", A[2].s); R->nk = A[0].nl; for (int k = 0; k < A[0].nl; k++) snprintf(R->kf[k], 64, "%s", A[0].L[k]); }
             else if (w == 3 && n == 3 && A[0].t == 3 && A[0].nl == 2 && A[1].t == 2 && NKMD < 64 && NKPT < 256) { KMd *M = &KMD_[NKMD++]; snprintf(M->a, 64, "%s", A[0].L[0]); snprintf(M->b, 64, "%s", A[0].L[1]); snprintf(M->m, 64, "%s", A[2].s);
                 KPt *P = kPtOf(A[2].s); if (!P) { P = &KPT[NKPT++]; memset(P, 0, sizeof *P); snprintf(P->id, 64, "%s", A[2].s); } memcpy(P->p, A[1].v, sizeof P->p); P->kf = 1; }
             else if (w == 4 && n == 2 && A[0].t == 3 && A[0].nl == 3 && NKCV < 64) { KCv *C = &KCV_[NKCV++]; snprintf(C->a, 64, "%s", A[0].L[0]); snprintf(C->b, 64, "%s", A[0].L[1]); snprintf(C->c, 64, "%s", A[0].L[2]); C->n = A[1].v[0]; }
-            else if (w == 5 && n == 2 && A[0].t == 1 && A[1].t == 1 && !kAnOf(A[1].s) && NKAN < 16) { KAn *An = &KAN_[NKAN++]; memset(An, 0, sizeof *An); snprintf(An->id, 64, "%s", A[1].s); snprintf(An->owner, 64, "%s", A[0].s); }
+            else if (w == 5 && n == 2 && A[0].t == 1 && A[1].t == 1 && !kAnOf(A[1].s) && NKAN < 16 && (KAN_ || (KAN_ = calloc(16, sizeof *KAN_)))) { KAn *An = &KAN_[NKAN++]; memset(An, 0, sizeof *An); snprintf(An->id, 64, "%s", A[1].s); snprintf(An->owner, 64, "%s", A[0].s); }
             else if (w == 6 && n >= 6 && A[0].t == 1 && A[1].t == 3 && A[1].nl == 2) {
                 KAn *An = NULL; for (int i = NKAN - 1; i >= 0 && !An; i--) if (!isnan(kAnMs(&KAN_[i], A[1].L[0])) && !isnan(kAnMs(&KAN_[i], A[1].L[1]))) An = &KAN_[i];
                 if (An && An->nt < 64) { KTr *T = &An->tr[An->nt++]; memset(T, 0, sizeof *T); snprintf(T->part, 96, "%s", A[0].s); snprintf(T->p1, 64, "%s", A[1].L[0]); snprintf(T->p2, 64, "%s", A[1].L[1]); T->ty = (int)A[2].v[0];
@@ -1311,7 +1311,7 @@ static void drawTools(HDC dc, int W) {
 static int KSCRUB; static DWORD KLAST;
 static int kAnimH(int H_) { if (!PAN[P_ANIM]) return 0; int h = H_ * 32 / 100; if (h < S(170)) h = S(170); if (h > H_ - S(120)) h = H_ - S(120); return h < 0 ? 0 : h; }
 static void kDrawRoutes(HDC dc) {
-    static double P[2048][3]; COLORREF G = RGB(77, 226, 122);
+    static double (*P)[3]; if (!P && !(P = malloc(2048 * sizeof *P))) return; COLORREF G = RGB(77, 226, 122);
     HPEN pn = CreatePen(PS_SOLID, S(2), G); HGDIOBJ op = SelectObject(dc, pn);
     for (int r = 0; r < NKRT; r++) { int n = kRoutePts(&KRT_[r], P, 2048); POINT a, b; double z; int has = 0;
         for (int i = 0; i < n; i++) { if (!proj(P[i], &b, &z)) { has = 0; continue; } if (has) { MoveToEx(dc, a.x, a.y, NULL); LineTo(dc, b.x, b.y); } a = b; has = 1; } }
@@ -1365,6 +1365,7 @@ static int kTopOf(int i) { if (i < 0 || i >= NN) return -1; while (ND[i].par >= 
 static int kNewAnim(void) {
     int g = kTopOf(SELN); if (g < 0) for (int i = 0; i < NN; i++) if (ND[i].par < 0 && isGroup(i)) { g = i; break; } if (g < 0 && NN) g = 0;
     if (g < 0 || NKAN >= 16) { H->status(T(L"M_ANOOBJ")); return 0; }
+    if (!KAN_ && !(KAN_ = calloc(16, sizeof *KAN_))) return 0;
     KAn *A = &KAN_[NKAN]; memset(A, 0, sizeof *A); snprintf(A->owner, 64, "%s", ND[g].id);
     for (int n = 1; n < 1000; n++) { char id[64]; snprintf(id, 64, "anim%d", n); if (!kAnOf(id)) { snprintf(A->id, 64, "%s", id); break; } }
     KSELA = NKAN++; KSELO = -1; KTIME = 0; kSelClear(); PAN[P_ANIM] = 1; return 1;

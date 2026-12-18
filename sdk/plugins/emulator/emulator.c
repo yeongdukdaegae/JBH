@@ -552,7 +552,7 @@ static int mcBlock(Mc *c, McL *L, int n, int i, int ind, int depth) {   /* L[i..
     return i;
 }
 static char *macCompile(const char *src, char *err, int en) {
-    static McL L[600]; int n = 0, lno = 0;
+    static McL *L; if (!L && !(L = malloc(600 * sizeof *L))) { snprintf(err, en, "out of memory"); return NULL; } int n = 0, lno = 0;
     for (const char *p = src; p && *p && n < 600; ) {
         const char *e = strchr(p, '\n'); size_t len = e ? (size_t)(e - p) : strlen(p); lno++;
         char t[240]; if (len > 239) len = 239; memcpy(t, p, len); t[len] = 0;
@@ -914,8 +914,8 @@ typedef int (*MlOpenFn)(const char *, const wchar_t *); typedef int (*MlOnlyFn)(
 static void mlOpen(const char *id, int only) {   /* 고른 3D 오브젝트 · 묶음을 ModelList 플러그인으로 (그 플러그인의 modellist_open) */
     void *m = H->uPlugin ? H->uPlugin("modellist") : NULL; MlOpenFn fn = m && H->uSym ? (MlOpenFn)H->uSym(m, "modellist_open") : NULL; MlOnlyFn on = m && H->uSym ? (MlOnlyFn)H->uSym(m, "modellist_only") : NULL;
     if (!fn) { H->uStatus(T("ED_NOML")); return; }
-    static char buf[32768]; char c[200]; snprintf(c, sizeof c, "model %s", id);
-    if (!ctlCmd(c, buf, sizeof buf)) { H->uStatus(T("NOT_RUNNING")); return; }
+    static char *buf; if (!buf && !(buf = malloc(32768))) return; char c[200]; snprintf(c, sizeof c, "model %s", id);
+    if (!ctlCmd(c, buf, 32768)) { H->uStatus(T("NOT_RUNNING")); return; }
     if (!strncmp(buf, "err ", 4)) { H->uStatus(buf + 4); return; }
     wchar_t wid[128]; size_t i = 0; for (const unsigned char *q = (const unsigned char *)id; *q && i < 120; ) {   /* UTF-8 → wchar_t (Windows UTF-16 · 그 밖 UTF-32) */
         unsigned cp = *q++; int more = cp >= 0xF0 ? 3 : cp >= 0xE0 ? 2 : cp >= 0xC0 ? 1 : 0; cp &= more == 3 ? 7 : more == 2 ? 15 : more == 1 ? 31 : 127; while (more-- && *q) cp = cp << 6 | (*q++ & 63);
@@ -1002,7 +1002,7 @@ static void fullToggle(void) {   /* 전체화면 = 게임 화면만 모니터 �
  *   층 목록: 「오브젝트 층」 · 「캔버스 층」 (can.setUi · 3D 위 2D) 으로 나눔 · 층마다 「편집」 = 3D 장면의 오브젝트 층 → ModelList · 그 밖 → LayerCake
  *   왼쪽 아래 장면 메뉴 (can.setUpScene 뒤): 고른 장면을 그림으로만 봄 (sceneview) · 지금 켜진 장면이 아니면 「멈춤」 · 「소스에 적용」 = 편집기에서 바꾼 값을 만든 줄에 씀 */
 typedef struct { char *id; char label[160]; int depth, hdr; } ORow;   /* hdr: 0 오브젝트 줄 · 1 오브젝트 층 머리 · 2 캔버스 층 머리 */
-static ORow ORW[4096]; static int OSEL = -1, OSCR;
+static ORow *ORW;   /* 4096 줄 · 오브젝트 창을 처음 채울 때 잡음 (DLL 을 불러오기만 해도 잡히던 720 KB) */ static int OSEL = -1, OSCR;
 static int SCON, SCNOW, SCVIEW = -1, NSC; static char SCNM[64][64], SCKD[64][4], SCST[64][8];   /* 장면: 켜짐 · 지금 · 보는 장면 (-1 = 지금 것) · 이름 · 종류 · 상태 */
 static int LAYED = -1, LAYL; static char *LAYIDS[1024]; static int NLAYID;   /* 마지막으로 연 층 편집기 (0 ModelList · 1 LayerCake) · 층 · 그 id 들 */
 static void objClear(void) { for (int i = 0; i < NOID; i++) free(ORW[i].id); NOID = 0; OHASH = 0; OSEL = -1; OSCR = 0; NSC = 0; SCON = 0; SCVIEW = -1; if (OBJP) H->cvRedraw(OBJP); }
@@ -1035,7 +1035,7 @@ static void scRefresh(void) {
 }
 static void objRefresh(int force) {
     if (!OBJP || !live() || CT->replaying) return;
-    static char buf[32768]; if (!ctlCmd("list", buf, sizeof buf) || strncmp(buf, "ok", 2)) return;
+    static char *buf; if (!buf && !(buf = malloc(32768))) return; if (!ctlCmd("list", buf, 32768) || strncmp(buf, "ok", 2)) return;
     int osc = SCON, onow = SCNOW, oview = SCVIEW, onsc = NSC; scRefresh();
     unsigned hs = 2166136261u;   /* 이름 · 종류 · 든 묶음 · 층 · 장면만 셈 (위치가 바뀌어도 트리를 다시 만들지 않음) */
     for (char *q = buf; *q; ) {
@@ -1045,9 +1045,10 @@ static void objRefresh(int force) {
     }
     hs = (hs ^ (unsigned)(SCON * 7 + SCNOW * 131 + (SCVIEW + 1) * 9973 + NSC * 31)) * 16777619u;
     if (!force && hs == OHASH && osc == SCON && onow == SCNOW && oview == SCVIEW && onsc == NSC) return;
+    if (!ORW && !(ORW = calloc(4096, sizeof *ORW))) return;
     char keep[128] = ""; if (OSEL >= 0 && OSEL < NOID && ORW[OSEL].id) snprintf(keep, sizeof keep, "%s", ORW[OSEL].id);
     for (int i = 0; i < NOID; i++) free(ORW[i].id); NOID = 0; OSEL = -1; OHASH = hs;
-    static char *ln[4096]; int n = 0; for (char *q = strchr(buf, '\n'); q && n < 4096; ) { q++; ln[n++] = q; q = strchr(q, '\n'); if (q) *q = 0; }
+    static char **ln; if (!ln && !(ln = malloc(4096 * sizeof *ln))) return; int n = 0; for (char *q = strchr(buf, '\n'); q && n < 4096; ) { q++; ln[n++] = q; q = strchr(q, '\n'); if (q) *q = 0; }
     for (int ui = 0; ui < 2; ui++) {
         ORow *h = &ORW[NOID++]; h->id = NULL; h->depth = 0; h->hdr = ui + 1; snprintf(h->label, sizeof h->label, "%s", T(ui ? "LAY_UI" : "LAY_OBJ"));
         objAdd(ln, n, "", 1, ui);
@@ -1069,16 +1070,16 @@ static int layIs3D(void) {
 }
 static void layEdit(int ui) {
     if (!live()) { H->uStatus(T("NOT_RUNNING")); return; }
-    int sc = SCON ? scView() : -1, three = !ui && layIs3D(); static char buf[65536]; char c[80];
+    int sc = SCON ? scView() : -1, three = !ui && layIs3D(); static char *buf; if (!buf && !(buf = malloc(65536))) return; char c[80];
     for (int i = 0; i < NLAYID; i++) free(LAYIDS[i]); NLAYID = 0;
     for (int i = 0; i < NOID && NLAYID < 1024; i++) if (ORW[i].id) { int u = 0; for (int k = i; k >= 0; k--) if (ORW[k].hdr) { u = ORW[k].hdr == 2; break; } if (u == ui) LAYIDS[NLAYID++] = strdup(ORW[i].id); }
     if (three) {
-        snprintf(c, sizeof c, "layermodel %d", sc); if (!ctlCmd(c, buf, sizeof buf)) { H->uStatus(T("NOT_RUNNING")); return; }
+        snprintf(c, sizeof c, "layermodel %d", sc); if (!ctlCmd(c, buf, 65536)) { H->uStatus(T("NOT_RUNNING")); return; }
         void *m = H->uPlugin ? H->uPlugin("modellist") : NULL; MlOpenFn fn = m && H->uSym ? (MlOpenFn)H->uSym(m, "modellist_open") : NULL; MlOnlyFn on = m && H->uSym ? (MlOnlyFn)H->uSym(m, "modellist_only") : NULL;
         if (!fn) { H->uStatus(T("ED_NOML")); return; }
         if (on) on(0); fn(buf, L"Emulator"); LAYED = 0; LAYL = ui;
     } else {
-        snprintf(c, sizeof c, "layercode %s %d", ui ? "ui" : "obj", sc); if (!ctlCmd(c, buf, sizeof buf) || strncmp(buf, "ok", 2)) { H->uStatus(T("NOT_RUNNING")); return; }
+        snprintf(c, sizeof c, "layercode %s %d", ui ? "ui" : "obj", sc); if (!ctlCmd(c, buf, 65536) || strncmp(buf, "ok", 2)) { H->uStatus(T("NOT_RUNNING")); return; }
         void *m = H->uPlugin ? H->uPlugin("layercake") : NULL; MlCodeInFn fn = m && H->uSym ? (MlCodeInFn)H->uSym(m, "modellist_code_in") : NULL; MlShowFn sh = m && H->uSym ? (MlShowFn)H->uSym(m, "modellist_show") : NULL;
         if (!fn) { H->uStatus(T("LAY_NOLC")); return; }
         fn(buf + 3); if (sh) sh(1); LAYED = 1; LAYL = ui;
@@ -1435,7 +1436,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     char tmp[PN]; tmpDir(tmp, sizeof tmp);
     snprintf(BMP, sizeof BMP, "%s/jdh-emulator-%lu.bmp", tmp, pidNow());
     snprintf(CTLF, sizeof CTLF, "%s/jdh-emulator-%lu.ctl", tmp, pidNow());
-    { static char z[sizeof(EmuCtl)]; writeA(CTLF, z, sizeof z); }
+    { char *z = calloc(1, sizeof(EmuCtl)); if (z) { writeA(CTLF, z, sizeof(EmuCtl)); free(z); } }
     ctlMap();
     srand((unsigned)time(NULL) ^ (unsigned)pidNow());
 #ifdef _WIN32

@@ -1672,7 +1672,7 @@ static void selDir(void) { if (!selPath() || !dirExists(MENUPATH)) MENUPATH[0] =
 static void cmdImport(void) {
     if (!PROJ[0]) return;
     selDir(); wchar_t dir[MAX_PATH]; menuDir(dir);
-    static wchar_t buf[32768]; buf[0] = 0;
+    static wchar_t *buf; if (!buf && !(buf = malloc(32768 * sizeof *buf))) return; buf[0] = 0;   /* 처음 불러올 때 잡음 */
     OPENFILENAMEW o; ZeroMemory(&o, sizeof o); o.lStructSize = sizeof o; o.hwndOwner = hMain; o.lpstrFile = buf; o.nMaxFile = 32768;
     o.lpstrFilter = L"*.*\0*.*\0\0"; o.Flags = OFN_FILEMUSTEXIST | OFN_NOCHANGEDIR | OFN_ALLOWMULTISELECT | OFN_EXPLORER;
     if (!GetOpenFileNameW(&o)) return;
@@ -2646,6 +2646,9 @@ static HANDLE hChildIn;   /* 디버그 실행일 때 자식의 표준 입력 (�
 static int DBGON;          /* 디버그 실행 중 */
 static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn);
 static int startChild(const wchar_t *cmdline, const wchar_t *label) { return startChildEx(cmdline, label, 0); }
+static int epBufs(wchar_t **e, wchar_t **o) {   /* 실행 때 PATH 앞에 bin 을 붙이는 버퍼 (32768 · 30000 글자) — 처음 실행할 때 잡음 (늘 들고 있던 375 KB) */
+    static wchar_t *E, *O; if (!E) E = malloc(32768 * sizeof *E); if (!O) O = malloc(30000 * sizeof *O); *e = E; *o = O; return E && O;
+}
 static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn) {
     if (childProc) { status(L"%ls", T(S_BUSY)); return 0; }
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; HANDLE rd, wr;
@@ -2657,7 +2660,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = wr; si.hStdError = wr; si.hStdInput = nul;
     PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     /* 자식이 jdh 를 찾도록 PATH 앞에 bin 폴더 · 언어 */
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return 0; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     SetEnvironmentVariableW(L"JDH_NOPAUSE", L"1");   /* run.bat 이 끝에 키를 기다리지 않게 (두 번 눌러 연 창에서만 기다림) */
     wchar_t *cl = _wcsdup(cmdline);
@@ -2678,7 +2681,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
 static DWORD WINAPI waitThread(LPVOID arg) { HANDLE p = (HANDLE)arg; WaitForSingleObject(p, INFINITE); DWORD code = 1; GetExitCodeProcess(p, &code); PostMessageW(hMain, WM_APP_END, code, 0); return 0; }
 static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     if (childProc) { status(L"%ls", T(S_BUSY)); return 0; }
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return 0; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     wchar_t *cl = _wcsdup(cmdline);
@@ -2764,7 +2767,7 @@ static void cmdShell(void) {
     if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return; }
     wchar_t cmdexe[MAX_PATH], cmd[MAX_PATH * 2]; GetSystemDirectoryW(cmdexe, MAX_PATH); wcscat(cmdexe, L"\\cmd.exe");
     _snwprintf(cmd, MAX_PATH * 2, L"\"%ls\" /k \"title JawBreaker Shell - %ls & chcp 65001 >nul\"", cmdexe, baseName(PROJ)); cmd[MAX_PATH * 2 - 1] = 0;
-    static wchar_t envPath[32768]; static wchar_t old[30000]; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
+    wchar_t *envPath, *old; if (!epBufs(&envPath, &old)) return; DWORD on = GetEnvironmentVariableW(L"PATH", old, 30000); if (on >= 30000) on = 0; old[on] = 0;
     _snwprintf(envPath, 32768, L"%ls;%ls", BINDIR, old); envPath[32767] = 0; SetEnvironmentVariableW(L"PATH", envPath);
     STARTUPINFOW si; ZeroMemory(&si, sizeof si); si.cb = sizeof si; PROCESS_INFORMATION pi; ZeroMemory(&pi, sizeof pi);
     envGuard(); BOOL ok = CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NEW_CONSOLE, NULL, PROJ, &si, &pi);
