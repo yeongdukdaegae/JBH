@@ -1,3 +1,7 @@
+0.10.5
+추가
+- 머신러닝: Neuron 내장 라이브러리 (Use Neuron call nn;) — 예시 (입력 → 정답) 를 넣으면 신경망이 규칙을 배움 · nn.setModel("id", [층 크기], 숨은 층 활성화, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (역전파 + Adam · 미니 배치) · nn.predict … as · 식 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 글자 · Store 에 넣어 두기) · nn.setSeed 로 EXE · 웹 · HTML · APK 가 같은 결과 · 예제 examples/neuron
+
 0.10.4
 추가
 - 클래스 (실행자): jaw.setClass("id") — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음 · run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) 로 run 을 클래스의 부품으로 (한 run 이 여러 클래스에) · jaw.hookClass("id") to ("오브젝트") = 오브젝트마다 따로 하나 (변수도 따로 · id "&" · obj. = 그 오브젝트) · 그 오브젝트가 있을 때만 존재 · jaw.runClass("id") = 부품 run 들을 함수처럼 한 번씩

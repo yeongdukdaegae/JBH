@@ -136,15 +136,16 @@ main = main.jb
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
-| Neuron | `Use Neuron call nn;` | 머신러닝 (신경망 · 배우기 · 예측) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 (신경망 · 배우기 · 예측 · 0.10.5) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.5 · 전부는 패치노트)
 
+- **0.10.5**: `Neuron` — 머신러닝 (`nn.setModel` · `addData` · `train` · `predict … as` · `classify` · `exportModel` / `importModel` · 부록 참고).
 - **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
 - **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
 - **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.

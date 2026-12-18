@@ -1,3 +1,7 @@
+0.10.5
+新增
+- 機器學習: Neuron 內建函式庫 (Use Neuron call nn;) — 加入例子 (輸入 → 答案), 神經網路就會學出規則 · nn.setModel("id", [層大小], 隱藏層激活, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (反向傳播 + Adam · 小批次) · nn.predict … as · 運算式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文字 · 可存入 Store) · nn.setSeed 讓 EXE · 網頁 · HTML · APK 結果相同 · 範例 examples/neuron
+
 0.10.4
 新增
 - 類別 (執行者): jaw.setClass("id") — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · run belongClass("a", "b"){ } (或 run 內 jaw.belongToClass("a");) 把 run 設為類別的部件 (一個 run 可屬於多個類別) · jaw.hookClass("id") to ("物件") = 每個物件各一個 (變數各自獨立 · id "&" · obj. = 該物件) · 僅在該物件存在時存在 · jaw.runClass("id") = 像函式一樣把部件 run 各執行一次

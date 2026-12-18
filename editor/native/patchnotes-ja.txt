@@ -1,3 +1,7 @@
+0.10.5
+追加
+- 機械学習: Neuron 内蔵ライブラリ (Use Neuron call nn;) — 例 (入力 → 正解) を入れるとニューラルネットワークが規則を学ぶ · nn.setModel("id", [層の大きさ], 隠れ層の活性化, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (誤差逆伝播 + Adam · ミニバッチ) · nn.predict … as · 式 nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON 文字列 · Store に保存) · nn.setSeed で EXE · Web · HTML · APK が同じ結果 · サンプル examples/neuron
+
 0.10.4
 追加
 - クラス (実行者): jaw.setClass("id") — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · run belongClass("a", "b"){ } (または run 内 jaw.belongToClass("a");) で run をクラスの部品に (一つの run が複数クラスに) · jaw.hookClass("id") to ("オブジェクト") = オブジェクトごとに一つずつ (変数も別 · id "&" · obj. = そのオブジェクト) · そのオブジェクトがある間だけ存在 · jaw.runClass("id") = 部品 run を関数のように一回ずつ

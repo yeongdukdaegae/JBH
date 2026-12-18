@@ -1,4 +1,4 @@
-// Neuron — machine learning built-in library (read-only manual) · a neural network that finds the rule from examples you show it
+// Neuron — machine learning built-in library (0.10.5) (read-only manual) · a neural network that finds the rule from examples you show it
 //   Use Neuron call nn;
 //
 // ── How machine learning works ──

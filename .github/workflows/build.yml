@@ -537,6 +537,13 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: (0.10.5) 머신러닝 (Neuron) — XOR · softmax · linear · 내보내기 → 불러오기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NnGame && cp tests/fixtures/neuron-main.jb NnGame/main.jb
+          (cd NnGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nn.txt
+          for e in 'xor data=4 epochs=1500 acc=1' 'xor classes=0110' 'xor p10>0.9=[1] loss<0.05=[1]' 'zone acc>0.9=[1] c=123 n=3' 'line ok=[1]' 'import classes=0110 epochs=1500'; do grep -qxF "$e" nn.txt || { echo "✖ Neuron: $e"; exit 1; }; done
+          jawbreaker --check examples/neuron
       - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

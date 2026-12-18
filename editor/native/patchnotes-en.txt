@@ -1,3 +1,7 @@
+0.10.5
+Added
+- Machine learning: Neuron built-in library (Use Neuron call nn;) — add examples (input → answer) and a neural network learns the rule · nn.setModel("id", [layer sizes], hidden activation, "sigmoid" | "softmax" | "linear") · nn.addData · nn.train (backpropagation + Adam · mini-batches) · nn.predict … as · expressions nn.loss · accuracy · classify · dataCount · epochCount · nn.exportModel / importModel (JSON text · keep it in Store) · nn.setSeed gives the same result in EXE · web · HTML · APK · example examples/neuron
+
 0.10.4
 Added
 - Classes (runners): jaw.setClass("id") — objects with no position or shape (ghosts) · not tied to scenes · run belongClass("a", "b"){ } (or jaw.belongToClass("a"); inside a run) makes a run a part of classes (one run in several classes) · jaw.hookClass("id") to ("object") = one instance per object (own variables · id "&" · obj. = that object) · exists only while that object exists · jaw.runClass("id") = runs the part runs once each like functions
