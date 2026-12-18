@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ko" data-lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snacks Found. — JawBreaker</title>
+<meta name="description" content="JawBreaker 로 구운 작은 게임 · 예제 · 라이브러리를 모아 둔 곳. .jb 로 쓰고 EXE · HTML · APK 로 내보냅니다.">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:title" content="Snacks Found. — JawBreaker">
+<meta property="og:description" content="JawBreaker 로 구운 작은 게임 · 예제 · 라이브러리">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111'/%3E%3Ccircle cx='32' cy='32' r='17' fill='none' stroke='%23fff' stroke-width='8'/%3E%3Ccircle cx='21.5' cy='18' r='3.4' fill='%23111'/%3E%3C/svg%3E">
+<style>
+/* ── 색: JawBreaker Dev. Dark / Light 테마 + 문법 색 (SY_DARK · SY_LIGHT) 을 캔디 색으로 ── */
+:root{
+  --bg:#0e0e10; --panel:#16171a; --line:#242529; --text:#d6d8dd; --dim:#767a82; --strong:#f4f5f7;
+  --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b; --cherry:#ff6b6b;
+  --code:#121316; --chip:#1d1e22;
+  --r:16px; --wrap:1120px;
+  --sans:"Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  --mono:"D2Coding",ui-monospace,"Cascadia Code",Consolas,"SFMono-Regular",Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#ffffff; --panel:#f6f7f9; --line:#dee0e5; --text:#1c1d21; --dim:#686c7a; --strong:#0b0b0d;
+    --mint:#0a8764; --pink:#d02464; --lemon:#a86800; --grape:#6840d6; --sky:#146ec8; --peach:#c46014; --cherry:#d62828;
+    --code:#f6f7f9; --chip:#eceef2;
+    color-scheme:light;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans);-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:break-word}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--mint);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 24px}
+html[data-lang=ko] [lang=en]:not(html), html[data-lang=en] [lang=ko]:not(html){display:none!important}
+
+/* ── 머리 ── */
+header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:20px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;color:var(--strong);letter-spacing:-.01em}
+.brand svg{width:28px;height:28px;flex:none}
+nav.menu{display:flex;gap:4px;margin-left:auto}
+nav.menu a{text-decoration:none;color:var(--dim);font-size:14px;padding:6px 10px;border-radius:8px}
+nav.menu a:hover{color:var(--strong);background:var(--panel)}
+.langs{display:flex;border:1px solid var(--line);border-radius:999px;padding:2px}
+.langs button{all:unset;cursor:pointer;font-size:12px;font-weight:600;color:var(--dim);padding:3px 10px;border-radius:999px}
+.langs button[aria-pressed=true]{background:var(--strong);color:var(--bg)}
+@media (max-width:760px){nav.menu{display:none}.langs{margin-left:auto}}
+
+/* ── 첫 화면 ── */
+.hero{padding:88px 0 72px;border-bottom:1px solid var(--line)}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:7px 12px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 3px color-mix(in srgb,var(--mint) 25%,transparent)}
+h1{font-size:clamp(48px,8vw,92px);line-height:.98;letter-spacing:-.045em;margin:22px 0 20px;color:var(--strong);font-weight:800}
+h1 .dot{color:var(--pink)}
+.lede{font-size:clamp(17px,1.8vw,20px);color:var(--dim);max-width:34em;margin:0 0 32px}
+.lede b{color:var(--text);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:650;font-size:15px;padding:13px 20px;border-radius:12px;border:1px solid var(--line);color:var(--strong);background:var(--panel);transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-1px);border-color:var(--dim)}
+.btn.primary{background:var(--strong);color:var(--bg);border-color:var(--strong)}
+.btn small{font:500 12px var(--mono);opacity:.65}
+.meta{margin-top:18px;font-size:13px;color:var(--dim)}
+.meta code{font-family:var(--mono);font-size:12.5px}
+
+.candy{position:relative;aspect-ratio:1;max-width:440px;justify-self:center;width:100%}
+.candy svg{width:100%;height:100%;overflow:visible}
+.candy .ring{transition:opacity .2s,transform .3s;transform-origin:220px 220px;cursor:default}
+.candy:hover .ring{opacity:.35}
+.candy .ring:hover{opacity:1;transform:scale(1.025)}
+.candy .core{fill:var(--strong)}
+.candy-label{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);font:600 13px var(--mono);color:var(--dim);white-space:nowrap;min-height:1.4em}
+@media (prefers-reduced-motion:no-preference){.candy .spin{animation:spin 60s linear infinite;transform-origin:220px 220px}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:860px){.hero .wrap{grid-template-columns:1fr}.candy{max-width:320px;order:-1}.hero{padding-top:48px}}
+
+/* ── 구역 공통 ── */
+section.block{padding:88px 0;border-bottom:1px solid var(--line)}
+.head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:36px;flex-wrap:wrap}
+.head h2{font-size:clamp(30px,4vw,44px);letter-spacing:-.03em;line-height:1.1;margin:8px 0 0;color:var(--strong)}
+.head p{margin:0;color:var(--dim);max-width:30em}
+.kicker{font:600 12px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+
+/* ── 간식 (예제) ── */
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:-12px 0 24px}
+.filters button{all:unset;cursor:pointer;font-size:13px;font-weight:600;padding:6px 14px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.filters button[aria-pressed=true]{color:var(--bg);background:var(--strong);border-color:var(--strong)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.snack{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-decoration:none;transition:transform .18s,border-color .18s}
+.snack:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--c) 60%,var(--line))}
+.snack .art{height:132px;display:grid;place-items:center;background:
+  radial-gradient(120% 90% at 30% 20%,color-mix(in srgb,var(--c) 32%,transparent),transparent 70%),
+  color-mix(in srgb,var(--c) 7%,var(--bg));border-bottom:1px solid var(--line)}
+.snack .art svg{width:72px;height:72px;color:var(--c)}
+.snack .body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.snack h3{margin:0;font-size:18px;letter-spacing:-.01em;color:var(--strong)}
+.snack p{margin:0;font-size:14px;color:var(--dim);line-height:1.55;flex:1}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tags span{font:600 11px var(--mono);padding:3px 8px;border-radius:6px;background:var(--chip);color:var(--dim)}
+.run{font:12.5px var(--mono);color:var(--c);margin-top:4px}
+.snack[hidden]{display:none}
+
+/* ── 재료 (라이브러리) ── */
+.libs{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.lib{display:flex;gap:14px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.lib svg{width:40px;height:40px;flex:none;border-radius:10px}
+.lib b{display:block;color:var(--strong);font-size:15px}
+.lib code{font:12px var(--mono);color:var(--dim)}
+.lib p{margin:4px 0 0;font-size:13px;color:var(--dim);line-height:1.5}
+.lib.nologo .mark{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;font:700 15px var(--mono);background:var(--chip);color:var(--dim)}
+
+/* ── 맛보기 (코드) ── */
+.taste{display:grid;grid-template-columns:1.25fr .75fr;gap:32px;align-items:start}
+.editor{border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--code)}
+.editor .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font:12.5px var(--mono);color:var(--dim)}
+.editor .bar i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.editor .bar span{margin-left:8px}
+.editor pre{margin:0;padding:18px 20px;overflow:auto;font:13.5px/1.7 var(--mono);color:var(--text);tab-size:4}
+.t-k{color:var(--grape)} .t-s{color:var(--lemon)} .t-n{color:var(--peach)} .t-c{color:var(--dim);font-style:italic} .t-l{color:var(--mint)} .t-f{color:var(--sky)} .t-o{color:var(--pink)}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;counter-reset:s}
+.steps li{position:relative;padding:16px 18px 16px 56px;border:1px solid var(--line);border-radius:14px;background:var(--panel);counter-increment:s}
+.steps li::before{content:counter(s);position:absolute;left:16px;top:16px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--mono);background:var(--strong);color:var(--bg)}
+.steps b{display:block;color:var(--strong)}
+.steps span{font-size:14px;color:var(--dim)}
+.outs{display:flex;gap:8px;margin-top:8px}
+.outs em{font:600 12px var(--mono);font-style:normal;padding:4px 10px;border-radius:8px;border:1px solid var(--line);color:var(--text)}
+@media (max-width:860px){.taste{grid-template-columns:1fr}}
+
+/* ── 새로 나온 것 ── */
+.news{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.new{padding:20px;border-radius:var(--r);border:1px solid var(--line);background:var(--panel);border-top:3px solid var(--c)}
+.new b{display:block;color:var(--strong);font-size:16px;margin-bottom:6px}
+.new p{margin:0;font-size:14px;color:var(--dim)}
+.new code{font:12px var(--mono);color:var(--c)}
+.more{margin-top:24px;font-size:14px}
+.more a{color:var(--dim)}
+
+/* ── 받기 ── */
+.get{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{padding:28px;border-radius:20px;border:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0;font-size:24px;letter-spacing:-.02em;color:var(--strong)}
+.card ul{margin:0;padding-left:18px;color:var(--dim);font-size:14px}
+.card .btn{align-self:flex-start;margin-top:auto}
+.card.dark{background:var(--strong);color:var(--bg);border-color:var(--strong)}
+.card.dark h3{color:var(--bg)} .card.dark ul{color:color-mix(in srgb,var(--bg) 70%,var(--strong))}
+.card.dark .btn{background:var(--bg);color:var(--strong);border-color:var(--bg)}
+@media (max-width:760px){.get{grid-template-columns:1fr}}
+
+footer{padding:40px 0 56px;color:var(--dim);font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+footer a{color:var(--dim)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="8"/><circle cx="21.5" cy="18" r="3.4" fill="#111"/></svg>
+      Snacks Found.
+    </a>
+    <nav class="menu" aria-label="Sections">
+      <a href="#snacks"><span lang="ko">간식</span><span lang="en">Snacks</span></a>
+      <a href="#layers"><span lang="ko">재료</span><span lang="en">Ingredients</span></a>
+      <a href="#taste"><span lang="ko">맛보기</span><span lang="en">Taste</span></a>
+      <a href="#new"><span lang="ko">새 맛</span><span lang="en">What's new</span></a>
+      <a href="#get"><span lang="ko">받기</span><span lang="en">Get it</span></a>
+    </nav>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-set-lang="ko" aria-pressed="true">한</button>
+      <button type="button" data-set-lang="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main>
+
+<!-- ── 첫 화면 ── -->
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow"><i></i>JawBreaker 0.10.3</span>
+      <h1>Snacks<br>Found<span class="dot">.</span></h1>
+      <p class="lede" lang="ko"><b>JawBreaker 로 구운 작은 게임</b>을 모아 둔 곳입니다. <code>.jb</code> 파일 하나로 2D · 3D · 물리 · 서버까지 쓰고, <b>EXE · HTML · APK</b> 로 내보냅니다.</p>
+      <p class="lede" lang="en">A jar of <b>small games baked with JawBreaker</b>. Write 2D, 3D, physics and servers in one <code>.jb</code> file, then export to <b>EXE · HTML · APK</b>.</p>
+      <div class="ctas">
+        <a class="btn primary" href="https://github.com/yeongdukdaegae/JBH/releases/latest">
+          <span lang="ko">JawBreaker Dev. 받기</span><span lang="en">Get JawBreaker Dev.</span>
+          <small>Windows</small>
+        </a>
+        <a class="btn" href="#snacks"><span lang="ko">간식 둘러보기 ↓</span><span lang="en">Browse snacks ↓</span></a>
+      </div>
+      <p class="meta" lang="ko">설치 없이 써 보려면 브라우저용 <a href="https://github.com/yeongdukdaegae/JBH/releases?q=lite-v&amp;expanded=true">JawBreaker Lite</a> (HTML 파일 하나).</p>
+      <p class="meta" lang="en">No install? Try <a href="https://github.com/yeongdukdaegae/JBH/releases?q=lite-v&amp;expanded=true">JawBreaker Lite</a> in the browser (a single HTML file).</p>
+    </div>
+
+    <!-- 반으로 자른 조브레이커: 바깥에서 안으로 겹마다 라이브러리 -->
+    <div class="candy" id="candy">
+      <svg viewBox="0 0 440 440" role="img" aria-labelledby="candy-t">
+        <title id="candy-t">JawBreaker layers</title>
+        <g class="spin">
+          <circle class="ring" data-name="Zerver · Store · Locmitt" cx="220" cy="220" r="200" fill="#b69cff"/>
+          <circle class="ring" data-name="Terra · optix" cx="220" cy="220" r="172" fill="#6cb6ff"/>
+          <circle class="ring" data-name="jook · wakppuBall · Fluwery · SteamFunk" cx="220" cy="220" r="144" fill="#4de2b4"/>
+          <circle class="ring" data-name="obJector · YunMint · KefRame" cx="220" cy="220" r="116" fill="#ffd166"/>
+          <circle class="ring" data-name="DisPlayer · Canvas · colliders · Magellan" cx="220" cy="220" r="88" fill="#ff5d8f"/>
+          <circle class="ring" data-name="jawbreaker" cx="220" cy="220" r="60" fill="#ffa66b"/>
+        </g>
+        <circle class="core" cx="220" cy="220" r="32"/>
+        <circle cx="198" cy="192" r="7" fill="var(--bg)"/>
+      </svg>
+      <div class="candy-label" id="candy-label" aria-live="polite"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── 간식 ── -->
+<section class="block" id="snacks">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="kicker" style="color:var(--pink)">Snacks</span>
+        <h2 lang="ko">찾은 간식</h2><h2 lang="en">Snacks found</h2>
+      </div>
+      <p lang="ko">저장소의 <code>examples/</code> 에 있는 게임들입니다. JawBreaker Dev. 로 폴더를 열고 ▶, 또는 명령 창에서 <code>jdh run</code>.</p>
+      <p lang="en">Games from the repository's <code>examples/</code>. Open the folder in JawBreaker Dev. and press ▶, or use <code>jdh run</code>.</p>
+    </div>
+
+    <div class="filters" role="group" aria-label="Filter">
+      <button type="button" data-f="all" aria-pressed="true"><span lang="ko">전부</span><span lang="en">All</span></button>
+      <button type="button" data-f="3d" aria-pressed="false">3D</button>
+      <button type="button" data-f="physics" aria-pressed="false"><span lang="ko">물리</span><span lang="en">Physics</span></button>
+      <button type="button" data-f="phone" aria-pressed="false"><span lang="ko">휴대폰</span><span lang="en">Phone</span></button>
+      <button type="button" data-f="online" aria-pressed="false"><span lang="ko">온라인</span><span lang="en">Online</span></button>
+    </div>
+
+    <div class="grid" id="grid"><!-- 카드는 아래 SNACKS 로 그림 --></div>
+  </div>
+</section>
+
+<!-- ── 재료 ── -->
+<section class="block" id="layers">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="kicker" style="color:var(--mint)">Ingredients</span>
+        <h2 lang="ko">겹겹이 든 재료</h2><h2 lang="en">Layer by layer</h2>
+      </div>
+      <p lang="ko">내장 라이브러리를 <code>Use … call …;</code> 한 줄로 불러 씁니다. 모자란 것은 C 로 직접 굽습니다 (<code>jdh new lib</code>).</p>
+      <p lang="en">Pull in a built-in library with one line: <code>Use … call …;</code>. Missing something? Bake your own in C (<code>jdh new lib</code>).</p>
+    </div>
+    <div class="libs" id="libs"></div>
+  </div>
+</section>
+
+<!-- ── 맛보기 ── -->
+<section class="block" id="taste">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="kicker" style="color:var(--lemon)">Taste</span>
+        <h2 lang="ko">한 입 맛보기</h2><h2 lang="en">Take a bite</h2>
+      </div>
+      <p lang="ko">떨어지는 공을 판으로 받는 2D 게임 전체입니다.</p>
+      <p lang="en">A whole 2D game: catch the falling ball with a paddle.</p>
+    </div>
+    <div class="taste">
+      <div class="editor">
+        <div class="bar"><i></i><i></i><i></i><span>main.jb</span></div>
+        <pre><code id="code"></code></pre>
+      </div>
+      <ol class="steps">
+        <li>
+          <b lang="ko">쓰기</b><b lang="en">Write</b>
+          <span lang="ko">JawBreaker Dev. — 자동 완성 · 내장 설명서 · 미리 보기 (Emulator)</span>
+          <span lang="en">JawBreaker Dev. — autocomplete · built-in manual · live preview (Emulator)</span>
+        </li>
+        <li>
+          <b lang="ko">돌리기</b><b lang="en">Run</b>
+          <span lang="ko">▶ 한 번, 또는 <code>jdh run</code></span>
+          <span lang="en">Press ▶ once, or <code>jdh run</code></span>
+        </li>
+        <li>
+          <b lang="ko">내보내기</b><b lang="en">Ship</b>
+          <span lang="ko">같은 코드를 그대로</span>
+          <span lang="en">The same code, as is</span>
+          <div class="outs"><em>EXE</em><em>HTML</em><em>APK</em></div>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ── 새 맛 ── -->
+<section class="block" id="new">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="kicker" style="color:var(--sky)">0.10.3</span>
+        <h2 lang="ko">새로 나온 맛</h2><h2 lang="en">New flavors</h2>
+      </div>
+      <p lang="ko">오픈월드 · 큰 물 · 구름 · 식물 · 점 안개 · 신호 전송.</p>
+      <p lang="en">Open worlds · large water · clouds · foliage · point fog · transmit.</p>
+    </div>
+    <div class="news">
+      <div class="new" style="--c:var(--mint)">
+        <b lang="ko">오픈월드 스트리밍</b><b lang="en">Open-world streaming</b>
+        <p lang="ko">카메라 둘레 타일만 불러오고 멀어지면 내립니다. 수 km 밖에서도 화면이 떨리지 않습니다.</p>
+        <p lang="en">Only the tiles around the camera are loaded; far ones are dropped. No jitter even kilometres out.</p>
+        <code>tra.setWorld · setWorldNoise</code>
+      </div>
+      <div class="new" style="--c:var(--sky)">
+        <b lang="ko">바다 · 호수</b><b lang="en">Seas · lakes</b>
+        <p lang="ko">끝없는 바다와 낮은 땅만 채우는 호수 · 물결 · 물가 거품 · 물속 안개 · 뜨는 몸체.</p>
+        <p lang="en">Endless seas and lakes that fill the low ground · waves · shore foam · underwater fog · floating bodies.</p>
+        <code>tra.setSea · setLake · jook.setFloat</code>
+      </div>
+      <div class="new" style="--c:var(--lemon)">
+        <b lang="ko">구름 · 식물</b><b lang="en">Clouds · foliage</b>
+        <p lang="ko">해 · 달을 따라 물드는 구름층, 경사에 맞춰 심기는 풀과 나무.</p>
+        <p lang="en">A cloud layer lit by sun and moon, grass and trees planted to fit the slope.</p>
+        <code>tra.setCloud · setPoliage</code>
+      </div>
+      <div class="new" style="--c:var(--grape)">
+        <b lang="ko">점 안개</b><b lang="en">Point fog</b>
+        <p lang="ko">연기 · 김 · 새벽 안개가 바람과 땅을 타고 흐릅니다.</p>
+        <p lang="en">Smoke, steam and dawn mist that drift with the wind and hug the ground.</p>
+        <code>dis.setFog · oje.setFog</code>
+      </div>
+      <div class="new" style="--c:var(--pink)">
+        <b lang="ko">신호 전송</b><b lang="en">Transmit</b>
+        <p lang="ko">C · 파이썬 · JS 도 JawHelper 로 같은 우편함을 씁니다.</p>
+        <p lang="en">C, Python and JS share the same mailbox through JawHelper.</p>
+        <code>jaw.transmittToOther · isTmed</code>
+      </div>
+      <div class="new" style="--c:var(--peach)">
+        <b lang="ko">더 가벼운 에디터</b><b lang="en">A lighter editor</b>
+        <p lang="ko">JawBreaker Dev. 메모리 5.7 → 4.2 MB (플러그인 모두 9.0 → 5.2 MB).</p>
+        <p lang="en">JawBreaker Dev. memory 5.7 → 4.2 MB (with all plugins 9.0 → 5.2 MB).</p>
+        <code>JawBreaker Dev.</code>
+      </div>
+    </div>
+    <p class="more">
+      <a lang="ko" href="https://github.com/yeongdukdaegae/JBH/blob/main/editor/native/patchnotes-ko.txt">전체 패치 노트 →</a>
+      <a lang="en" href="https://github.com/yeongdukdaegae/JBH/blob/main/editor/native/patchnotes-en.txt">Full patch notes →</a>
+    </p>
+  </div>
+</section>
+
+<!-- ── 받기 ── -->
+<section class="block" id="get">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="kicker" style="color:var(--peach)">Get it</span>
+        <h2 lang="ko">하나 집어 가세요</h2><h2 lang="en">Grab one</h2>
+      </div>
+    </div>
+    <div class="get">
+      <div class="card dark">
+        <h3>JawBreaker Dev.</h3>
+        <ul lang="ko">
+          <li>Windows 설치 프로그램 (<code>JDH-Setup</code>) · 에디터 + <code>jdh</code> 명령</li>
+          <li>서버 · 온라인 · EXE · APK 내보내기 · 플러그인</li>
+          <li>열 때 새 판을 확인하고 바뀐 파일만 받습니다</li>
+        </ul>
+        <ul lang="en">
+          <li>Windows installer (<code>JDH-Setup</code>) · editor + the <code>jdh</code> command</li>
+          <li>Servers · online · EXE · APK export · plugins</li>
+          <li>Checks for updates on launch and downloads only changed files</li>
+        </ul>
+        <a class="btn" href="https://github.com/yeongdukdaegae/JBH/releases/latest"><span lang="ko">최신 판 받기</span><span lang="en">Download latest</span> <small>0.10.3</small></a>
+      </div>
+      <div class="card">
+        <h3>JawBreaker Lite</h3>
+        <ul lang="ko">
+          <li>브라우저에서 여는 HTML 파일 하나 · 설치 없음</li>
+          <li>쓰고 돌리고 HTML 로 내보내기</li>
+          <li>서버 · 온라인 기능은 JawBreaker Dev. 에서만</li>
+        </ul>
+        <ul lang="en">
+          <li>A single HTML file that opens in your browser · no install</li>
+          <li>Write, run and export to HTML</li>
+          <li>Servers and online features are in JawBreaker Dev. only</li>
+        </ul>
+        <a class="btn" href="https://github.com/yeongdukdaegae/JBH/releases?q=lite-v&amp;expanded=true"><span lang="ko">Lite 받기</span><span lang="en">Get Lite</span></a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span lang="ko">JawBreaker Dev. 시작 창의 「Snacks Found.」 에서 왔습니다. · Apache License 2.0</span>
+    <span lang="en">You came here from "Snacks Found." on the JawBreaker Dev. welcome screen. · Apache License 2.0</span>
+    <a href="https://github.com/yeongdukdaegae/JBH">GitHub</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const REPO = 'https://github.com/yeongdukdaegae/JBH/tree/main/examples/';
+
+  /* 카드 그림: 단순한 선 그림 (currentColor = 카드 색) */
+  const ART = {
+    train:'<path d="M8 50h56M14 58h44M18 50l-4 8M54 50l4 8" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="18" y="18" width="36" height="26" rx="6" fill="currentColor"/><rect x="24" y="24" width="10" height="8" rx="2" fill="var(--bg)"/><rect x="38" y="24" width="10" height="8" rx="2" fill="var(--bg)"/>',
+    jook:'<rect x="34" y="14" width="12" height="12" rx="2" fill="currentColor" opacity=".55"/><rect x="28" y="28" width="12" height="12" rx="2" fill="currentColor" opacity=".75"/><rect x="42" y="28" width="12" height="12" rx="2" fill="currentColor" opacity=".55"/><rect x="22" y="42" width="12" height="12" rx="2" fill="currentColor"/><rect x="36" y="42" width="12" height="12" rx="2" fill="currentColor" opacity=".75"/><rect x="50" y="42" width="12" height="12" rx="2" fill="currentColor"/><circle cx="12" cy="30" r="7" fill="currentColor"/><path d="M4 58h64" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    slingshot:'<path d="M24 62V40M24 40L14 18M24 40l10-22" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M14 18q10 20 20 0" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="24" cy="26" r="5" fill="currentColor"/><path d="M44 14q10 8 20 30" stroke="currentColor" stroke-width="2" stroke-dasharray="3 4" fill="none"/>',
+    fluwery:'<rect x="12" y="12" width="48" height="48" rx="6" stroke="currentColor" stroke-width="3" fill="none"/><path d="M14 40q8-6 16 0t16 0 12-2v18a4 4 0 0 1-4 4H18a4 4 0 0 1-4-4Z" fill="currentColor"/><rect x="38" y="30" width="10" height="10" rx="2" fill="currentColor" opacity=".6"/><circle cx="26" cy="54" r="3" fill="var(--bg)"/>',
+    steamfunk:'<rect x="18" y="38" width="14" height="24" rx="2" fill="currentColor"/><path d="M25 34c-6-6 6-8 0-14s4-8 8-10M36 30c-4-4 6-8 2-12s6-6 10-4" stroke="currentColor" stroke-width="3.5" fill="none" stroke-linecap="round" opacity=".75"/><path d="M8 62h56" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    fingers:'<rect x="18" y="36" width="34" height="24" rx="10" fill="currentColor"/><rect x="19" y="14" width="7" height="24" rx="3.5" fill="currentColor"/><rect x="28" y="8" width="7" height="30" rx="3.5" fill="currentColor"/><rect x="37" y="11" width="7" height="27" rx="3.5" fill="currentColor"/><rect x="46" y="18" width="6" height="22" rx="3" fill="currentColor" opacity=".8"/><rect x="6" y="36" width="16" height="7" rx="3.5" fill="currentColor" transform="rotate(-30 14 40)"/>',
+    arcade:'<circle cx="22" cy="40" r="10" fill="currentColor"/><rect x="38" y="46" width="26" height="6" rx="3" fill="currentColor" opacity=".6"/><circle cx="46" cy="28" r="4" fill="currentColor"/><circle cx="58" cy="20" r="4" fill="currentColor"/><path d="M6 58h60" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>',
+    chat:'<rect x="8" y="12" width="38" height="24" rx="8" fill="currentColor"/><path d="M16 36l-2 10 10-10" fill="currentColor"/><rect x="28" y="32" width="36" height="22" rx="8" fill="currentColor" opacity=".55"/><path d="M56 54l2 8-10-8" fill="currentColor" opacity=".55"/>',
+    yunmint:'<path d="M36 10l20 11v22L36 54 16 43V21Z" stroke="currentColor" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M16 21l20 11 20-11M36 32v22" stroke="currentColor" stroke-width="3" fill="none"/><circle cx="58" cy="58" r="5" fill="currentColor"/><path d="M58 58L40 40" stroke="currentColor" stroke-width="2" stroke-dasharray="2 3"/>',
+    octahedron:'<path d="M36 8L60 36 36 64 12 36Z" fill="currentColor" opacity=".4"/><path d="M36 8L60 36 36 64 12 36ZM36 8l6 28-6 28M12 36h30l18 0" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round"/><path d="M36 8l6 28 18 0Z" fill="currentColor"/>',
+    metaball:'<circle cx="28" cy="34" r="14" fill="currentColor"/><circle cx="46" cy="40" r="11" fill="currentColor"/><rect x="28" y="30" width="18" height="16" fill="currentColor"/><circle cx="54" cy="18" r="6" fill="currentColor" opacity=".6"/>',
+    slime:'<path d="M12 56c0-22 10-38 24-38s24 16 24 38Z" fill="currentColor"/><circle cx="28" cy="38" r="4" fill="var(--bg)"/><circle cx="44" cy="38" r="4" fill="var(--bg)"/><path d="M8 58h56" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>'
+  };
+
+  /* 간식 목록 — examples/README.md 를 줄여 씀 */
+  const SNACKS = [
+    {id:'train', c:'--sky', tags:['3d'], ko:['고가철도 기차','6 km 를 달리며 사막 · 초원 · 호수 다리 · 숲 터널 · 산 · 설원을 지나감. 카메라가 기차 뒤를 따라감.'], en:['Elevated train','A 6 km ride through desert, grassland, a lake bridge, a forest tunnel, mountains and snow fields.']},
+    {id:'jook', c:'--peach', tags:['3d','physics','phone'], ko:['공 던지기','jook 3D 충돌 · 뉴턴 역학. 공을 끌어 던져 상자 탑을 무너뜨림 (쇠 · 나무 · 고무).'], en:['Ball toss','jook 3D collisions and Newtonian physics. Drag and throw to topple a tower of crates (iron · wood · rubber).']},
+    {id:'slingshot', c:'--pink', tags:['3d','physics','phone'], ko:['새총','wakppuBall — 쪼개지는 판자 · 움푹 들어가는 점토 · 산산조각 나는 유리구슬.'], en:['Slingshot','wakppuBall — planks that split, clay that dents, glass marbles that shatter.']},
+    {id:'fluwery', c:'--mint', tags:['3d','physics','phone'], ko:['물통','Fluwery 액체 입자. 나무 · 코르크는 뜨고 쇠공은 가라앉음. 물 · 꿀 · 수은.'], en:['Water tank','Fluwery liquid particles. Wood and cork float, iron sinks. Water · honey · mercury.']},
+    {id:'steamfunk', c:'--grape', tags:['3d','physics','phone'], ko:['굴뚝','SteamFunk 격자 기체. 뜨거운 연기는 올라가 소용돌이치고 무거운 가스는 바닥을 김.'], en:['Chimney','SteamFunk grid gas. Hot smoke rises and swirls; heavy gas crawls along the floor.']},
+    {id:'fingers', c:'--lemon', tags:['3d','phone'], ko:['손가락','KefRame 뼈 · 포즈. 손가락을 눌러 접고 펴기, 주먹 쥐기.'], en:['Fingers','KefRame bones and poses. Tap a finger to bend it, or make a fist.']},
+    {id:'arcade', c:'--cherry', tags:['3d','physics','phone'], ko:['공 굴리기','아케이드 물리 · 움직이는 발판 · 동전 8 개 모으기.'], en:['Roll the ball','Arcade physics · moving platforms · collect 8 coins.']},
+    {id:'chat-game', art:'chat', c:'--sky', tags:['online','phone'], ko:['채팅 · 점수판','Zerver 서버 (JB · Node · Python · PHP 중 하나) 와 게임 클라이언트.'], en:['Chat · scoreboard','A Zerver server (JB, Node, Python or PHP) and a game client.']},
+    {id:'yunmint', c:'--mint', tags:['3d'], ko:['3D 마당','obJector 상자 · 공 · 기둥 + YunMint 카메라 셋 (따라가기 · 위 · 옆).'], en:['3D yard','obJector boxes, balls and pillars + three YunMint cameras (follow · top · side).']},
+    {id:'octahedron', c:'--grape', tags:['3d','phone'], ko:['정팔면체','다각형 오브젝트만으로 그리는 3D. 끌어서 돌려 보기.'], en:['Octahedron','3D drawn with nothing but polygon objects. Drag to spin it.']},
+    {id:'metaball', c:'--pink', tags:['3d'], ko:['메타볼','oje.setBlob 튜토리얼 — 서로 녹아 붙는 덩어리를 7 단계로 넘겨 봄.'], en:['Metaballs','An oje.setBlob tutorial — blobs that melt into each other, in 7 steps.']},
+    {id:'slime', c:'--lemon', tags:['3d'], ko:['슬라임','메타볼 공 7 개를 용수철로 이어 꿀렁이며 뛰는 슬라임.'], en:['Slime','Seven metaballs on springs — a slime that squishes as it hops.']}
+  ];
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = SNACKS.map(s => {
+    const t = s.tags.map(x => ({'3d':'3D',physics:'Physics',phone:'Phone',online:'Online'})[x]);
+    return `<a class="snack" href="${REPO}${s.id}" data-tags="${s.tags.join(' ')}" style="--c:var(${s.c})">
+      <div class="art"><svg viewBox="0 0 72 72" aria-hidden="true">${ART[s.art || s.id] || ''}</svg></div>
+      <div class="body">
+        <h3><span lang="ko">${s.ko[0]}</span><span lang="en">${s.en[0]}</span></h3>
+        <p><span lang="ko">${s.ko[1]}</span><span lang="en">${s.en[1]}</span></p>
+        <div class="tags">${t.map(x => `<span>${x}</span>`).join('')}</div>
+        <div class="run">jdh run examples/${s.id}</div>
+      </div></a>`;
+  }).join('');
+
+  document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    const f = b.dataset.f;
+    grid.querySelectorAll('.snack').forEach(c => c.hidden = f !== 'all' && !c.dataset.tags.split(' ').includes(f));
+  }));
+
+  /* 재료 — brand/libs 로고 (흑백) */
+  const L = (inner) => `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/>${inner}</svg>`;
+  const S = 'fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.6"';
+  const LIBS = [
+    {n:'jawbreaker', a:'jaw', logo:L('<circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="8"/><circle cx="21.5" cy="18" r="3.4" fill="#111"/>'), ko:'키 · 시간 · 수학 · 다른 언어와 신호', en:'Input · time · math · signals to other languages'},
+    {n:'DisPlayer', a:'dis', logo:L(`<g ${S}><rect x="11" y="13" width="42" height="29" rx="3.5"/><path d="M24 52h16M32 42v10"/></g><rect x="18" y="20" width="11" height="11" rx="1.5" fill="#fff"/>`), ko:'화면 · 2D 오브젝트 · 글자', en:'Display · 2D objects · text'},
+    {n:'obJector', a:'oje', logo:L(`<g ${S}><path d="M32 11l19 11v22L32 55 13 44V22Z"/><path d="M13 22l19 11 19-11M32 33v22"/></g>`), ko:'3D 오브젝트 · 카메라', en:'3D objects · camera'},
+    {n:'colliders', a:'col', logo:L(`<g ${S}><rect x="12" y="12" width="25" height="25" rx="3"/><rect x="27" y="27" width="25" height="25" rx="3"/></g><rect x="27" y="27" width="10" height="10" fill="#fff"/>`), ko:'2D 충돌 · 속도', en:'2D collisions · velocity'},
+    {n:'Canvas', a:'can', logo:L('<path d="M19 11l27 19.5-12 2.3 7.5 13.5-6 3-7.5-13.5-9 8.2Z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'), ko:'입력 · 장면', en:'Input · scenes'},
+    {n:'Zerver', a:'zer', logo:L(`<g ${S}><rect x="15" y="13" width="34" height="13" rx="3"/><rect x="15" y="31" width="34" height="13" rx="3"/><path d="M32 44v7M22 51h20"/></g><circle cx="22" cy="19.5" r="2.2" fill="#fff"/><circle cx="22" cy="37.5" r="2.2" fill="#fff"/>`), ko:'서버 · 웹소켓 · HTTP', en:'Servers · WebSocket · HTTP'},
+    {n:'Store', a:'db', logo:L(`<g ${S}><ellipse cx="32" cy="16" rx="15" ry="5.5"/><path d="M17 16v32c0 3 6.7 5.5 15 5.5s15-2.5 15-5.5V16"/><path d="M17 32c0 3 6.7 5.5 15 5.5s15-2.5 15-5.5"/></g>`), ko:'서버의 사용자 · 점수 · 기록 저장', en:'Keep users · scores · logs on a server'},
+    {n:'Locmitt', a:'lm', logo:L(`<g ${S}><path d="M18 46L32 18L46 46Z"/></g><circle cx="32" cy="18" r="5.5" fill="#fff"/><circle cx="18" cy="46" r="5.5" fill="#fff"/><circle cx="46" cy="46" r="5.5" fill="#fff"/>`), ko:'서버 없이 같은 게임끼리 주고받기', en:'Peer-to-peer play, no server needed'},
+    {n:'Magellan', a:'mag', logo:L(`<g ${S}><circle cx="32" cy="32" r="21"/></g><path d="M32 15l6.5 17h-13Z" fill="#fff"/><path d="M32 49l-6.5-17h13Z" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>`), ko:'그림 · 텍스처', en:'Images · textures'},
+    {n:'soundMaster', a:'sou', logo:L(`<path d="M10 25h9l12-10v34l-12-10h-9Z" fill="#fff" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><g ${S}><path d="M39 23a12 12 0 0 1 0 18"/><path d="M45.5 16.5a21 21 0 0 1 0 31"/></g>`), ko:'소리 · 음악', en:'Sound · music'},
+    {n:'jook', a:'jook', ko:'3D 충돌 · 뉴턴 역학', en:'3D collisions · Newtonian physics'},
+    {n:'wakppuBall', a:'wak', ko:'무른 몸체 · 쪼개짐 · 찌그러짐', en:'Soft bodies · fracture · dents'},
+    {n:'Fluwery', a:'fl', ko:'액체 입자', en:'Liquid particles'},
+    {n:'SteamFunk', a:'sf', ko:'격자 기체 · 연기', en:'Grid gas · smoke'},
+    {n:'Terra', a:'tra', ko:'지형 · 오픈월드 · 물 · 구름', en:'Terrain · open world · water · clouds'},
+    {n:'optix', a:'opx', ko:'빛 · 그림자 · 블룸 · 투명', en:'Light · shadows · bloom · transparency'},
+    {n:'YunMint', a:'yun', ko:'3D 카메라', en:'3D cameras'},
+    {n:'SeongBin', a:'seo', ko:'2D 카메라', en:'2D cameras'},
+    {n:'KefRame', a:'kef', ko:'키프레임 · 애니메이션 · 뼈', en:'Keyframes · animation · bones'},
+    {n:'GLManager', a:'glm', ko:'GPU (OpenGL) 3D 그리기', en:'GPU (OpenGL) 3D drawing'},
+    {n:'PageJaw', a:'pj', ko:'스크롤 웹 페이지', en:'Scrolling web pages'}
+  ];
+  document.getElementById('libs').innerHTML = LIBS.map(l => `
+    <div class="lib${l.logo ? '' : ' nologo'}">
+      ${l.logo || `<span class="mark">${l.n.slice(0, 2)}</span>`}
+      <div><b>${l.n}</b>${l.a ? `<code>call ${l.a}</code>` : ''}
+        <p><span lang="ko">${l.ko}</span><span lang="en">${l.en}</span></p></div>
+    </div>`).join('');
+
+  /* 맛보기 — docs/ai/sample-2d.jb */
+  const CODE = {
+ko:`Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// ← → 로 판을 움직여 떨어지는 공을 받기
+var int call score = 0;
+func drop(){
+    obj.ball.Xpos = jaw.random(-300, 300);
+    obj.ball.Ypos = 300;
+    col.setVelocity("ball", [0, 0]);
+}
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1d2230");
+    dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
+    col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
+    dis.setText([0, 320], "점수 0", "score", 28, false, "#ffffff");
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
+        if [obj.ball.Ypos < -270]{
+            if [jaw.abs(obj.ball.Xpos - obj.pad.Xpos) < 100]{ score = score + 1; } else{ score = 0; }
+            obj.score.Text = "점수 " + score;
+            drop();
+        }
+        dis.waitF(1);
+    }
+}`};
+  CODE.en = CODE.ko.replace('// ← → 로 판을 움직여 떨어지는 공을 받기', '// move the paddle with ← → and catch the falling ball').replace(/"점수 /g, '"Score ');
+
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const KW = /^(Use|call|var|int|float|string|bit|func|run|loop|if|else|return|true|false)$/;
+  const LIBN = /^(jaw|dis|col|obj)$/;
+  function hl(src){
+    const re = /(\/\/[^\n]*)|("(?:[^"\\]|\\.)*")|(-?\b\d+(?:\.\d+)?\b)|([A-Za-z_]\w*)|([\s\S])/g;
+    let out = '', m;
+    while ((m = re.exec(src))){
+      if (m[1]) out += `<span class="t-c">${esc(m[1])}</span>`;
+      else if (m[2]) out += `<span class="t-s">${esc(m[2])}</span>`;
+      else if (m[3]) out += `<span class="t-n">${m[3]}</span>`;
+      else if (m[4]){
+        const w = m[4], next = src[re.lastIndex];
+        if (KW.test(w)) out += `<span class="t-k">${w}</span>`;
+        else if (LIBN.test(w) && next === '.') out += `<span class="t-l">${w}</span>`;
+        else if (next === '(') out += `<span class="t-f">${w}</span>`;
+        else out += w;
+      } else out += esc(m[5]);
+    }
+    return out;
+  }
+
+  /* 조브레이커 겹 이름 */
+  const label = document.getElementById('candy-label');
+  document.querySelectorAll('.candy .ring').forEach(r => {
+    r.addEventListener('mouseenter', () => label.textContent = r.dataset.name);
+    r.addEventListener('mouseleave', () => label.textContent = '');
+  });
+
+  /* 언어: 저장된 값 → 브라우저 언어 */
+  function setLang(l){
+    document.documentElement.dataset.lang = l;
+    document.documentElement.lang = l;
+    document.querySelectorAll('[data-set-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.setLang === l));
+    document.getElementById('code').innerHTML = hl(CODE[l]);
+    try { localStorage.setItem('snacks-lang', l); } catch(e){}
+  }
+  document.querySelectorAll('[data-set-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.setLang)));
+  let saved = null; try { saved = localStorage.getItem('snacks-lang'); } catch(e){}
+  setLang(saved || (/^ko/i.test(navigator.language || '') ? 'ko' : 'en'));
+})();
+</script>
+</body>
+</html>
