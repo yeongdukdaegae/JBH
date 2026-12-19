@@ -3,6 +3,11 @@
 
   "common": {
     "brand": "Snacks Found.",
+    "menu": "Menu",
+    "menuClose": "Close menu",
+    "menuMain": "Main",
+    "extensions": "Extensions",
+    "bugReport": "Bug Report",
     "products": "Products",
     "jawbreaker": "JawBreaker",
     "comingSoon": "Coming soon",

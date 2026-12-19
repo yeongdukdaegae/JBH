@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bug Report · Snacks Found.</title>
+<meta name="description" content="Report a bug in JawBreaker Dev., Lite, an exported game or this site. The form fills in a GitHub issue for you.">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Bug Report · Snacks Found.">
+<meta property="og:description" content="Report a bug in JawBreaker Dev., Lite, an exported game or this site. The form fills in a GitHub issue for you.">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+
+<div class="page">
+  <aside class="side"><div class="toc"><b>Before you send</b><p>Search the <a href="https://github.com/yeongdukdaegae/JBH/issues">open issues</a> first. Someone may have reported it already.</p><p>In Dev., Settings → Bug report → "Copy info" copies your version, OS, language and plugins. Paste it into the last box.</p><p>The smallest code that still shows the bug helps the most.</p><p>Don't paste passwords, keys or private files.</p></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">JawBreaker 0.10.4</div>
+      <h1>Bug Report</h1>
+      <p class="lede">Fill in the form and press "Open on GitHub". It opens a new GitHub issue with everything filled in, and you can still edit it there. You need a GitHub account to post.</p>
+    </div>
+    <form class="bugform" id="bug" novalidate>
+      <div class="row2">
+        <label>Product
+          <select name="product">
+            <option>JawBreaker Dev.</option>
+            <option>JawBreaker Lite</option>
+            <option>Exported game (EXE · HTML · APK)</option>
+            <option>jdh (command line)</option>
+            <option>Website or docs</option>
+          </select>
+        </label>
+        <label>Version
+          <input name="version" value="0.10.4" autocomplete="off">
+        </label>
+      </div>
+      <div class="row2">
+        <label>OS
+          <select name="os">
+            <option>Windows</option>
+            <option>macOS</option>
+            <option>Linux</option>
+            <option>Android</option>
+            <option>iOS</option>
+            <option>Other</option>
+          </select>
+        </label>
+        <label>Type
+          <select name="kind">
+            <option>Something is broken</option>
+            <option>Crash or freeze</option>
+            <option>Wrong result</option>
+            <option>Docs are wrong or unclear</option>
+            <option>Feature request</option>
+          </select>
+        </label>
+      </div>
+      <label><span>Summary <b class="req">required</b></span>
+        <input name="title" required maxlength="120" placeholder="isCollided stays 0 when a ball bounces off a floor">
+      </label>
+      <label><span>What did you do? <b class="req">required</b></span>
+        <textarea name="did" required rows="3" placeholder="Opened the project, pressed Run, let the ball fall onto the floor."></textarea>
+      </label>
+      <div class="row2">
+        <label>What did you expect?
+          <textarea name="expected" rows="3" placeholder="col.obj.ball.isCollided is 1 in the frame of the bounce."></textarea>
+        </label>
+        <label><span>What happened instead? <b class="req">required</b></span>
+          <textarea name="actual" required rows="3" placeholder="It stays 0 every frame."></textarea>
+        </label>
+      </div>
+      <label>Steps to make it happen again
+        <textarea name="steps" rows="3" placeholder="1. …&#10;2. …&#10;3. …"></textarea>
+      </label>
+      <label>Code that shows it
+        <textarea name="code" class="mono" rows="6" spellcheck="false" placeholder="Use jawbreaker call jaw;&#10;run{ … }"></textarea>
+      </label>
+      <label>Environment info
+        <textarea name="env" class="mono" rows="3" spellcheck="false" placeholder="Paste what Settings → Bug report → Copy info gives you."></textarea>
+      </label>
+      <p class="formerr" id="bugerr" hidden>Fill in the boxes marked required.</p>
+      <div class="formbtns">
+        <button type="submit" class="btn primary">Open on GitHub</button>
+        <button type="button" class="btn" id="bugcopy">Copy as text</button>
+        <span class="done" id="bugdone" hidden>Copied.</span>
+      </div>
+    </form>
+
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../menu.js"></script>
+<script src="../i18n.js"></script>
+<script>
+(() => {
+  const f = document.getElementById('bug');
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Mac/i.test(ua) ? 'macOS' : /Win/i.test(ua) ? 'Windows' : /Linux|X11/i.test(ua) ? 'Linux' : 'Other';
+  f.os.value = os;
+  /* 판 번호 칸 = 파일이 붙은 가장 최근 릴리스 (못 읽으면 그대로) */
+  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=10').then(r => r.ok ? r.json() : []).then(list => {
+    const r = list.find(x => !x.draft && !/^lite/i.test(x.tag_name) && x.assets && x.assets.length);
+    if (r && f.version.value === '0.10.4') f.version.value = r.tag_name.replace(/^v/, '');
+  }).catch(() => {});
+
+  const sec = (h, v, code) => v.trim() ? `### ${h}\n\n${code ? '```' + code + '\n' + v.trim() + '\n```' : v.trim()}\n\n` : '';
+  const body = () =>
+    `**Product:** ${f.product.value}  \n**Version:** ${f.version.value.trim() || '?'}  \n**OS:** ${f.os.value}  \n**Type:** ${f.kind.value}\n\n` +
+    sec('What I did', f.did.value) + sec('Expected', f.expected.value) + sec('What happened', f.actual.value) +
+    sec('Steps', f.steps.value) + sec('Code', f.code.value, 'jb') + sec('Environment', f.env.value, '');
+  const ok = () => {
+    let good = true;
+    for (const el of f.querySelectorAll('[required]')) { const bad = !el.value.trim(); el.classList.toggle('bad', bad); if (bad) good = false; }
+    document.getElementById('bugerr').hidden = good;
+    if (!good) f.querySelector('.bad').focus();
+    return good;
+  };
+  f.addEventListener('input', e => { if (e.target.classList.contains('bad') && e.target.value.trim()) e.target.classList.remove('bad'); });
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!ok()) return;
+    let b = body();
+    if (b.length > 6000) b = b.slice(0, 6000) + '\n\n(cut here: the rest was too long for a link. Paste it below.)';
+    const u = 'https://github.com/yeongdukdaegae/JBH/issues/new?title=' + encodeURIComponent('[' + f.product.value.split(' (')[0] + '] ' + f.title.value.trim()) + '&body=' + encodeURIComponent(b);
+    window.open(u, '_blank', 'noopener');
+  });
+  document.getElementById('bugcopy').addEventListener('click', () => {
+    const t = '## ' + (f.title.value.trim() || 'Bug report') + '\n\n' + body();
+    const done = () => { const d = document.getElementById('bugdone'); d.hidden = false; setTimeout(() => d.hidden = true, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(done, () => {});
+  });
+})();
+</script>
+</body>
+</html>

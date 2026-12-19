@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extensions · Snacks Found.</title>
+<meta name="description" content="Three file types add to JawBreaker. A `.jbl` is a library written in JB. A `.jbx` is a library written in C. A `.jbp` is a plugin that changes the editor.">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Extensions · Snacks Found.">
+<meta property="og:description" content="Three file types add to JawBreaker. A `.jbl` is a library written in JB. A `.jbx` is a library written in C. A `.jbp` is a plugin that changes the editor.">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/">Manual</a><a href="../docs/vibe-coding.html">AI vibe coding</a><a href="../docs/reference/">Library reference</a><a href="../docs/extensions.html" aria-current="page">Extensions</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#at-a-glance">At a glance</a><a href="#jbl-libraries-in-jb">.jbl: libraries in JB</a><a href="#jbx-libraries-in-c">.jbx: libraries in C</a><a href="#jbp-plugins-for-dev">.jbp: plugins for Dev.</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">JawBreaker 0.10.4</div>
+      <h1>Extensions</h1>
+      <p class="lede">Three file types add to JawBreaker. A <code>.jbl</code> is a library written in JB. A <code>.jbx</code> is a library written in C. A <code>.jbp</code> is a plugin that changes the editor.</p>
+    </div>
+<h2 id="at-a-glance">At a glance</h2>
+<div class="tbl"><table><thead><tr><th>File</th><th>Written in</th><th>What it changes</th><th>Runs in</th><th>Made with</th></tr></thead><tbody><tr><td><code>.jbl</code></td><td>JB</td><td>your game: new functions and variables</td><td>Dev., EXE, HTML, APK, Lite</td><td>any text editor</td></tr><tr><td><code>.jbx</code></td><td>C</td><td>your game: new commands and values</td><td>Dev., EXE, HTML, APK (not Lite)</td><td><code>jdh new lib</code> · <code>jdh lib build</code></td></tr><tr><td><code>.jbp</code></td><td>C or C++</td><td>JawBreaker Dev. itself: menus, buttons, panels, themes</td><td>Dev. on Windows, Linux and macOS</td><td><code>jdh plugin new</code> · <code>jdh plugin pack</code></td></tr></tbody></table></div>
+<p>A <code>.jbl</code> or <code>.jbx</code> goes into the project's <code>lib/</code> folder and travels with the game. A <code>.jbp</code> is installed once into Dev. and never ends up in a game.</p>
+<h2 id="jbl-libraries-in-jb">.jbl: libraries in JB</h2>
+<p>A <code>.jbl</code> file is plain JB code with a <code>Lib id</code> line at the top. It holds <code>var</code> and <code>func</code> only, so it has no <code>run{ }</code> of its own. Use it to share helpers between files or projects: score keeping, menus, text formatting, small game rules.</p>
+<h3 id="example">Example</h3>
+<p><code>lib/greet.jbl</code></p>
+<pre class="code jb"><code><span class="k">Lib</span> <span class="k">id</span> greet;
+<span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+
+<span class="k">var</span> <span class="t">int</span> <span class="k">call</span> said = <span class="n">0</span>;
+
+<span class="k">func</span> hello(<span class="t">string</span> who){
+    said += <span class="n">1</span>;
+    print(<span class="s">&quot;Hi &quot;</span> + who + <span class="s">&quot; (&quot;</span> + said + <span class="s">&quot;)&quot;</span>);
+}
+<span class="k">func</span> <span class="t">string</span> shout(<span class="t">string</span> s){ <span class="r">return</span>(s + <span class="s">&quot;!&quot;</span>); }</code></pre>
+<p><code>main.jb</code></p>
+<pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+<span class="k">Use</span> greet <span class="k">call</span> g;
+
+<span class="k">run</span>{
+    <span class="a">g</span>.<span class="f">hello</span>(<span class="s">&quot;Mina&quot;</span>);
+    print(<span class="a">g</span>.<span class="f">shout</span>(<span class="s">&quot;ready&quot;</span>));
+    <span class="a">jaw</span>.<span class="f">terminate</span>();
+}</code></pre>
+<p>A library can sit under a parent with <code>Lib id greet parent base;</code>. It then inherits the parent's functions and variables, and the parent has to be in the <code>Use</code> lines too. A <code>.jbl</code> can load other libraries with its own <code>Use</code> lines.</p>
+<h3 id="where-it-is-used">Where it is used</h3>
+<ul><li><code>jdh new server &lt;name&gt; jb</code> puts <code>lib/zerkit.jbl</code> into the server project. It wraps the <code>Zerver</code> library with logging and HTTP helpers. Open it as a full example.</li></ul>
+<h3 id="links">Links</h3>
+<ul><li><a href="index.html#writing-your-own-jbl-library">Writing your own .jbl library</a> in the manual</li><li><a href="reference/">Library reference</a> for everything a <code>.jbl</code> can call</li><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/libs/zerkit.jbl">zerkit.jbl</a> on GitHub</li></ul>
+<h2 id="jbx-libraries-in-c">.jbx: libraries in C</h2>
+<p>A <code>.jbx</code> is a library written once in C and packed into one file. Dev., HTML and APK compile the C to WebAssembly. An EXE compiles it together with the runtime. Your game calls it like any built-in library. Use it for work that is slow in JB, for code you already have in C, or for features that need the engine's C API (drawing, objects, files, network, servers).</p>
+<h3 id="steps">Steps</h3>
+<pre class="code"><code>jdh new lib Hello                     → Hello/ (jdl.json · native/Hello.c · lore.md · lang/)
+cd Hello
+jdh lib check                         → checks jdl.json against the C and compiles it once
+jdh lib build                         → Hello-0.1.0.jbx
+jdh lib add Hello-0.1.0.jbx &lt;project&gt; → copies it into &lt;project&gt;/lib/</code></pre>
+<p><code>jdh lib list &lt;project&gt;</code> shows the libraries in a project and <code>jdh lib remove &lt;id&gt; &lt;project&gt;</code> takes one out.</p>
+<h3 id="example">Example</h3>
+<p><code>jdl.json</code> declares what the game can call.</p>
+<pre class="code"><code>{
+  <span class="s">&quot;jdl&quot;</span>: <span class="n">1</span>,
+  <span class="s">&quot;id&quot;</span>: <span class="s">&quot;Hello&quot;</span>,
+  <span class="s">&quot;version&quot;</span>: <span class="s">&quot;0.1.0&quot;</span>,
+  <span class="s">&quot;requires&quot;</span>: { <span class="s">&quot;engine&quot;</span>: <span class="s">&quot;&gt;=1.6&quot;</span>, <span class="s">&quot;libs&quot;</span>: [] },
+  <span class="s">&quot;permissions&quot;</span>: [],
+  <span class="s">&quot;commands&quot;</span>: {
+    <span class="s">&quot;hello&quot;</span>: { <span class="s">&quot;params&quot;</span>: [<span class="s">&quot;string&quot;</span>] },
+    <span class="s">&quot;reset&quot;</span>: { <span class="s">&quot;params&quot;</span>: [] }
+  },
+  <span class="s">&quot;values&quot;</span>: { <span class="s">&quot;count&quot;</span>: <span class="s">&quot;int&quot;</span> },
+  <span class="s">&quot;native&quot;</span>: [<span class="s">&quot;native/Hello.c&quot;</span>]
+}</code></pre>
+<p><code>native/Hello.c</code> implements it.</p>
+<pre class="code"><code><span class="k">#include</span> <span class="s">&quot;jdh.h&quot;</span>
+<span class="k">#include</span> &lt;stdio.h&gt;
+
+<span class="k">static</span> <span class="k">int</span> count;
+
+<span class="f">JDH_COMMAND</span>(hello, <span class="k">const</span> <span class="k">char</span> *name) {
+    <span class="k">char</span> line[<span class="n">256</span>];
+    count++;
+    snprintf(line, <span class="k">sizeof</span> line, <span class="s">&quot;%s, %s&quot;</span>, jdh_t(<span class="s">&quot;HELLO&quot;</span>), name);
+    jdh_log(line);
+}
+<span class="f">JDH_COMMAND</span>(reset, <span class="k">void</span>) { count = <span class="n">0</span>; }
+<span class="f">JDH_VALUE</span>(<span class="k">int</span>, count) { <span class="k">return</span> count; }</code></pre>
+<p><code>main.jb</code> uses it.</p>
+<pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+<span class="k">Use</span> Hello <span class="k">call</span> hi;
+
+<span class="k">run</span>{
+    <span class="a">hi</span>.<span class="f">hello</span>(<span class="s">&quot;Mina&quot;</span>);
+    <span class="a">hi</span>.<span class="f">hello</span>(<span class="s">&quot;Joon&quot;</span>);
+    print(<span class="a">hi</span>.<span class="f">count</span>);
+    <span class="a">jaw</span>.<span class="f">terminate</span>();
+}</code></pre>
+<h3 id="good-to-know">Good to know</h3>
+<ul><li>Commands don't return anything. Return data through a value (<code>JDH_VALUE</code>), or declare <code>&quot;returns&quot;: &quot;int&quot;</code> and write a <code>JDH_FUNCTION</code>.</li><li><code>JDH_INIT()</code>, <code>JDH_FRAME(dt)</code> and <code>JDH_STOP()</code> run at start, every frame and at the end.</li><li>List and matrix parameters such as <code>&quot;[float, ...]&quot;</code> or <code>&quot;matrix[2, 3]&quot;</code> arrive as C arrays. The header lists every type.</li><li>Engine features need a permission in <code>jdl.json</code>: <code>draw</code>, <code>objects.read</code>, <code>objects.write</code>, <code>files.read</code>, <code>network</code> or <code>server</code>.</li><li>Visible text goes into <code>lang/&lt;language&gt;.json</code> and is read with <code>jdh_t(&quot;KEY&quot;)</code>.</li><li><code>lore.md</code> becomes the library's manual. Dev. shows it when you open the <code>.jbx</code>.</li><li>Lite can't load <code>.jbx</code> files.</li></ul>
+<h3 id="links">Links</h3>
+<ul><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh.h">sdk/jdh.h</a>: the C API, with every macro and type</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/libs/ServerKit">ServerKit</a>: a full <code>.jbx</code> source (an HTTP server)</li><li><a href="index.html#libraries-in-c">Libraries in C</a> in the manual</li></ul>
+<h2 id="jbp-plugins-for-dev">.jbp: plugins for Dev.</h2>
+<p>A <code>.jbp</code> is a plugin package for JawBreaker Dev. It changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete entries, themes and event hooks. One <code>.jbp</code> can carry a Windows <code>.dll</code>, a Linux <code>.so</code> and a macOS <code>.dylib</code>, and Dev. loads the one that fits.</p>
+<p>The official plugins are all <code>.jbp</code> files: Emulator (runs the game in a tab with save points, macros and a recorder), ModelList, LayerCake, Styler and forest.</p>
+<h3 id="steps">Steps</h3>
+<pre class="code"><code>jdh plugin new hi              → hi/ (hi.c · plugin.json · lang/)
+jdh plugin build hi --all      → hi.dll · hi.so · hi.dylib
+jdh plugin pack hi             → hi.jbp
+jdh plugin install hi.jbp      → copies it into Dev.&#x27;s plugin folder</code></pre>
+<p>Then turn it on in Settings under Important → Apply plugins and press "Save and restart". You can also install from Dev. with "Install plugin (.jbp)".</p>
+<h3 id="example">Example</h3>
+<p><code>hi/hi.c</code> adds a menu entry with a shortcut and a toolbar button. Both insert a line at the cursor.</p>
+<pre class="code"><code><span class="k">#include</span> <span class="s">&quot;jdh_plugin.h&quot;</span>
+<span class="k">static</span> <span class="k">const</span> JdhHost *H;
+<span class="k">static</span> <span class="k">const</span> wchar_t *T(<span class="k">const</span> wchar_t *key) { <span class="k">return</span> jdhTr(H, <span class="s">L&quot;hi&quot;</span>, key, key); }
+<span class="k">static</span> <span class="k">void</span> hello(<span class="k">void</span> *ud) { (<span class="k">void</span>)ud; H-&gt;replace(<span class="s">L&quot;print(\&quot;hi\&quot;);&quot;</span>); }
+
+<span class="f">JDH_PLUGIN</span> <span class="k">int</span> jdh_plugin_init(<span class="k">const</span> JdhHost *h) {
+    <span class="k">if</span> (h-&gt;api &lt; <span class="n">2</span>) <span class="k">return</span> <span class="n">0</span>;
+    H = h;
+    h-&gt;command(T(<span class="s">L&quot;MENU&quot;</span>), <span class="s">L&quot;Ctrl+Alt+H&quot;</span>, hello, NULL);
+    h-&gt;button(<span class="s">L&quot;✦&quot;</span>, T(<span class="s">L&quot;BUTTON&quot;</span>), hello, NULL);
+    h-&gt;log(T(<span class="s">L&quot;LOADED&quot;</span>));
+    <span class="k">return</span> <span class="n">1</span>;
+}
+<span class="f">JDH_PLUGIN</span> <span class="k">void</span> jdh_plugin_stop(<span class="k">void</span>) {}</code></pre>
+<p><code>hi/plugin.json</code> names it and lists the binaries.</p>
+<pre class="code"><code>{
+  <span class="s">&quot;id&quot;</span>: <span class="s">&quot;hi&quot;</span>,
+  <span class="s">&quot;name&quot;</span>: <span class="s">&quot;hi&quot;</span>,
+  <span class="s">&quot;version&quot;</span>: <span class="s">&quot;1.0&quot;</span>,
+  <span class="s">&quot;api&quot;</span>: <span class="n">2</span>,
+  <span class="s">&quot;jdhMin&quot;</span>: <span class="s">&quot;0.10.4&quot;</span>,
+  <span class="s">&quot;dll&quot;</span>: <span class="s">&quot;hi.dll&quot;</span>,
+  <span class="s">&quot;so&quot;</span>: <span class="s">&quot;hi.so&quot;</span>,
+  <span class="s">&quot;dylib&quot;</span>: <span class="s">&quot;hi.dylib&quot;</span>
+}</code></pre>
+<h3 id="good-to-know">Good to know</h3>
+<ul><li>Plugins run inside Dev. with the same rights, so only install ones you trust.</li><li>A plugin can change how the editor looks and behaves, but it can't change the compiler. Checking, running and building stay untouched.</li><li>If a plugin crashes Dev., Dev. turns it off on the next start. Hold Shift while opening Dev., or start it with <code>--no-plugins</code>, to open without any plugins.</li><li>For one source that builds on every OS, use only the OS-common <code>u*</code> and <code>cv*</code> functions (UTF-8 text, <code>JdhColor</code>, canvas numbers). <code>sdk/plugins/cvdemo</code> shows how.</li><li>Visible text goes into <code>lang/&lt;language&gt;.json</code> and is read with <code>T(L&quot;KEY&quot;)</code>.</li></ul>
+<h3 id="links">Links</h3>
+<ul><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh_plugin.h">sdk/jdh_plugin.h</a>: the plugin API (API II)</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins/hello">sdk/plugins/hello</a>: menu, autocomplete, manual page, panel and events</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins/cvdemo">sdk/plugins/cvdemo</a>: the OS-common API</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins">All sample plugins</a>, including Emulator, LayerCake and Styler</li></ul>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../menu.js"></script>
+<script src="../i18n.js"></script>
+</body>
+</html>

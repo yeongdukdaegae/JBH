@@ -112,3 +112,24 @@ footer a{color:var(--dim)}
 .reft .ver{font:600 11px var(--mono);padding:0 5px;background:var(--jaw);color:#fff;white-space:nowrap}
 .reft .s{color:var(--lemon)}
 @media (max-width:700px){.reft td.cc{width:auto}.reft tr{display:block}.reft td{display:block;border-bottom:0}.reft tr{border-bottom:1px solid var(--line)}}
+/* 버그 신고 양식 (bug/) — 네모 · 단색 · 에디터 입력 칸과 같은 꼴 */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid var(--line);background:var(--panel2);color:var(--strong);font:600 14px var(--sans);text-decoration:none;cursor:pointer;border-radius:0}
+.btn:hover{border-color:var(--jaw)}
+.btn.primary{background:var(--jaw);border-color:var(--jaw);color:#fff}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn:focus-visible{outline:2px solid var(--jaw);outline-offset:2px}
+.bugform{display:flex;flex-direction:column;gap:16px;max-width:760px;margin-top:8px}
+.bugform label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--strong)}
+.bugform .req{font-weight:400;font-size:12px;color:var(--dim)}
+.bugform input,.bugform select,.bugform textarea{font:14px/1.5 var(--sans);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:0;padding:9px 11px;width:100%;box-sizing:border-box}
+.bugform textarea{resize:vertical}
+.bugform .mono{font:13px/1.5 var(--mono)}
+.bugform input:focus,.bugform select:focus,.bugform textarea:focus{outline:none;border-color:var(--jaw)}
+.bugform .bad{border-color:var(--pink)}
+.bugform .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.bugform .formerr{margin:0;color:var(--pink);font-size:14px}
+.formbtns{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.formbtns .done{color:var(--mint);font-size:14px}
+.toc p{margin:8px 0;font-size:13.5px;line-height:1.5;color:var(--text)}
+@media (max-width:640px){.bugform .row2{grid-template-columns:1fr}}
+.toc p a{display:inline;border:0;padding:0;background:none;color:var(--jaw-text);text-decoration:underline}
