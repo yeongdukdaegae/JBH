@@ -236,6 +236,18 @@ Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 删除复平面
 advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 刻度间隔 (100 像素 = 一个间隔 · 每 5 个间隔粗线)
+advMath	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	advMath · 每轴刻度间隔 (横 = 实轴 · 纵 = 虚轴)
+advMath	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	advMath · 窗口缩放 (2 = 两倍 · 缩小时刻度变疏)
+advMath	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	advMath · 向量 (箭头) · 颜色可省略
+advMath	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	advMath · 删除向量
+advMath	clearVectors	builtin	(string.plane)	clearVectors("$0");	advMath · 删除全部向量
+advMath	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	advMath · 向量存在则为 1 (bit)
+advMath	vectorCount	builtin	(string.plane)	vectorCount("$0")	advMath · 向量数量 (int)
+advMath	zoom	builtin	(string.plane)	zoom("$0")	advMath · 当前缩放 (float)
+advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	advMath · 函数图像 (axisY=f(x, a) · x 为横轴 · 不连续处断开)
+advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · 删除全部图像
+advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 处连续则为 1 (bit)
+advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · 图像数量 (int)
 advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 在专用窗口显示平面 (不用 DisPlayer · 只在变化时重画)
 advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 关闭平面窗口
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置点 (同名则移动)

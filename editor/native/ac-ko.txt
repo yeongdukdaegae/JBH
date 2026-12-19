@@ -236,6 +236,18 @@ Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 복소평면을 지움
 advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 눈금 간격 (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선)
+advMath	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	advMath · 축마다 눈금 간격 (가로 = 실수축 · 세로 = 허수축)
+advMath	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	advMath · 창 확대 배율 (2 = 두 배 · 줄이면 눈금이 성기게)
+advMath	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	advMath · 벡터 (화살표) · 색은 생략 가능
+advMath	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	advMath · 벡터 지우기
+advMath	clearVectors	builtin	(string.plane)	clearVectors("$0");	advMath · 벡터 모두 지우기
+advMath	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	advMath · 벡터가 있으면 1 (bit)
+advMath	vectorCount	builtin	(string.plane)	vectorCount("$0")	advMath · 벡터 수 (int)
+advMath	zoom	builtin	(string.plane)	zoom("$0")	advMath · 지금 확대 배율 (float)
+advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	advMath · 함수 그래프 (axisY=f(x, a) · x 는 가로축 · 불연속은 끊음)
+advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · 그래프 모두 지우기
+advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · x0 에서 연속이면 1 (bit)
+advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · 그래프 수 (int)
 advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 평면을 전용 창에 보여 줌 (DisPlayer 없이 · 바뀔 때만 다시 그림)
 advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 평면 창을 닫음
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)

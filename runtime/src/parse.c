@@ -213,9 +213,17 @@ static void camFix(Node *x, const char *pre, const char *what, int line) {
     EL(line, "%s는 %s.id.Position · %s.id.Xpos 처럼 씁니다", what, pre, pre);
 }
 static Node *camRef(Tok *t) { Node *r = objRef(t); camFix(r, t->v, !strcmp(t->v, "cam") ? "카메라" : "스피커", t->line); return r; }
+static const char *argsFor;   /* 지금 값을 읽는 명령 이름 (이름 붙은 값 axisY=식 을 받는지 봄 · argsList 가 읽고 지움) */
 static NodeList argsList(void) {
+    const char *fn = argsFor; argsFor = NULL;
     NodeList a = {0}; opx("(");
-    if (!isOp(")")) { for (;;) { nl_push(&a, expr()); if (isOp(",")) { S->p++; continue; } break; } }
+    if (!isOp(")")) { for (;;) {
+        if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — avM.setFuncDisplayed · avM.isContinuous 만 */
+            Tok *k = T();
+            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
+            S->p += 2; Node *e = expr(); e->argKey = k->v; nl_push(&a, e);
+        } else nl_push(&a, expr());
+        if (isOp(",")) { S->p++; continue; } break; } }
     opx(")"); return a;
 }
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
@@ -322,7 +330,7 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return withIdx(retVal(c)); }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); argsFor = m->v; c->args = argsList(); return withIdx(retVal(c)); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
         if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */

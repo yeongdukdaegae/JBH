@@ -30,7 +30,25 @@
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
 //
 // ── Showing it in a window (grid · points · not through DisPlayer) ──
-//   avM.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · real and imaginary axes darker · default 1
+//   avM.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
+//   avM.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
+//   avM.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
+//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · avM.zoom("p") = current zoom
+//   avM.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
+//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
+//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
+//
+// ── Function graphs · continuity ──
+//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
+//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
+//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · avM.clearFuncs("p"); removes all
+//                                       · computed when called, at the current zoom, over twice the window width — after setZoom or a grid change call it again to get that resolution
+//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
+//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
+//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+//   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
+//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · numeric test: a jump smaller than a millionth of the value counts as continuous
+//   avM.funcCount("p")                  number of graphs (int)
 //   avM.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
 //   avM.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
 //   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch

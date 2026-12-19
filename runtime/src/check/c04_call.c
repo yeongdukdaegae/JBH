@@ -382,6 +382,19 @@ argCheck:;
         if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
     }
+    for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: avM.setFuncDisplayed 의 둘째 값 axisY= 만 */
+        Node *a = c->args.v[i];
+        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous 에서만 씁니다", a->argKey);
+        if (i != 1) E(a, "setFuncDisplayed 의 이름 붙은 값은 둘째 자리입니다 — avM.setFuncDisplayed(\"p\", axisY=f(x, a, b));");
+        if (strcmp(a->argKey, "axisY")) E(a, "setFuncDisplayed 의 이름 붙은 값은 axisY= 입니다 (세로축 = 식 · x 는 가로축 · 받은 이름: %s)", a->argKey);
+    }
+    if (c->avm && !strcmp(c->name, "setVector")) {   /* avM.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
+        if (c->args.n == 4) np = 4;
+        else if (c->args.n != 5) E(c, "setVector 는 값 4개 또는 5개입니다 — avM.setVector([x1, y1], [x2, y2], \"벡터 id\", \"평면 id\", \"#ffcc00\"); (색은 생략 가능 · 받은 값: %d개)", c->args.n);
+        for (int i = 0; i < 2; i++) { Node *a = c->args.v[i];
+            if (a->k == N_MAT && !a->asList && !(a->args.n == 2 || (a->hasDims && a->dims[0] * a->dims[1] == 2)))
+                E(a, "setVector 의 %s 은(는) [x, y] (숫자 두 개) 또는 복소수입니다 (예: [1, 2] · 1 + 2i)", i ? "끝점" : "시작점"); }
+    }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
         !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjPlg"));
@@ -393,7 +406,8 @@ argCheck:;
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
         if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
-        int t = ex(a, sc, ns);
+        int t = (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed")) ? exX(a, sc, ns) : ex(a, sc, ns);
+        if (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed") && t == TY_COMP) t = TY_FLOAT;   /* comp 식도 됨 (허수부가 남는 x 는 정의 안 됨) */
         objCtx = 0;
         if (zh && i == 2) {   /* zer.handle 의 처리 함수: func(compound) 또는 func(compound) string */
             FnSig *S = isFn(t) ? &JB_SIGS[t - TY_FN] : NULL;

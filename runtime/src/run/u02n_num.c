@@ -101,7 +101,7 @@ static void cOf(Value v, double *z, Node *at) {
     char *k = kind_txt(v); RT(at, "복소수 계산에는 숫자가 필요합니다 (값: %s)", k);
 }
 static void cDiv(const double *a, const double *b, double *r, Node *at) {   /* Smith (1962) — 넘침 · 모자람을 줄임 */
-    if (b[0] == 0 && b[1] == 0) RT(at, "0으로 나눌 수 없습니다 (복소수)");
+    if (b[0] == 0 && b[1] == 0) { if (JB_NANOK) { r[0] = r[1] = NAN; return; } RT(at, "0으로 나눌 수 없습니다 (복소수)"); }
     if (fabs(b[0]) >= fabs(b[1])) { double t = b[1] / b[0], d = b[0] + b[1] * t; r[0] = (a[0] + a[1] * t) / d; r[1] = (a[1] - a[0] * t) / d; }
     else { double t = b[0] / b[1], d = b[0] * t + b[1]; r[0] = (a[0] * t + a[1]) / d; r[1] = (a[1] * t - a[0]) / d; }
 }

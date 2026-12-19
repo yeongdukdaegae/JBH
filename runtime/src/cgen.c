@@ -27,10 +27,11 @@ __thread int *JBC_DN;   /* 지금 부르는 쪽의 함수 깊이 (dc->n) — 컴
 /* ---------- 컴파일된 코드가 부르는 실행기 쪽 ---------- */
 void jbc_slice(void);   /* run.c — slice() 와 같음 (8초 감시) */
 void jbc_fail(const char *file, int line, const char *msg) { jb_fail(file, line, "%s", msg); }
+double jbc_div0(const char *file, int line) { if (JB_NANOK) return NAN; jb_fail(file, line, "0으로 나눌 수 없습니다"); return 0; }   /* advMath 그래프를 계산하는 동안은 NaN */
 double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line) {   /* run.c ev 의 isMath 와 같음 */
     double xs[2] = {x0, x1};
     double v = math_call(name, xs);
-    if (!isfinite(v)) {
+    if (!isfinite(v) && !JB_NANOK) {
         char b[256] = ""; for (int i = 0; i < n; i++) { char *s = fmt_float(xs[i]); if (i) strcat(b, ", "); strncat(b, s, 60); free(s); }
         jb_fail(file, line, "%s(%s) 은(는) 계산할 수 없습니다 (범위를 벗어난 값)", name, b);
     }
@@ -652,6 +653,7 @@ static const char *HEAD =
     "extern __thread int *JBC_DN;\n"
     "void jbc_slice(void); void jbc_fail(const char *file, int line, const char *msg);\n"
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
+    "double jbc_div0(const char *file, int line);\n"
     "double jbc_mget(int i, void *env, double r, double c, int *ok); int jbc_mset(int i, void *env, double r, double c, double x);\n"
     "double jbc_lget(int i, void *env, double ix, int *ok); int jbc_lset(int i, void *env, double ix, double x); double jbc_chkn(int i, double x, int *ok); void *jbc_lzs(void *env, int i, double x);\n"
     "int jbc_gate(void *env); int jbc_gate2(void *env, int *bd); int jbc_goto(int li); double *jbc_gp(int i, void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_okeep(int i, void *env, int k); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
@@ -669,7 +671,7 @@ static const char *HEAD =
     "static inline double jbc_addi(double x, double y) { return jbc_i32(x + y); }\n"
     "static inline double jbc_subi(double x, double y) { return jbc_i32(x - y); }\n"
     "static inline double jbc_muli(double x, double y) { return (double)(int32_t)((uint32_t)jbc_i32(x) * (uint32_t)jbc_i32(y)); }\n"
-    "static inline double jbc_divi(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return jbc_i32(trunc(x / y)); }\n"
+    "static inline double jbc_divi(double x, double y, const char *f, int l) { if (y == 0) return jbc_div0(f, l); return jbc_i32(trunc(x / y)); }\n"
     "static inline double jbc_mod(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눈 나머지는 구할 수 없습니다\"); return fmod(x, y); }\n"
     "static inline double jbc_lt(double x, double y) { return x < y; }\n"
     "static inline double jbc_gt(double x, double y) { return x > y; }\n"

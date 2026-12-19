@@ -132,7 +132,7 @@ static double binNum(Node *e, double x, double y) {
     case '+': return isI ? i32(x + y) : x + y;
     case '-': return isI ? i32(x - y) : x - y;
     case '*': return isI ? (double)(int32_t)((uint32_t)i32(x) * (uint32_t)i32(y)) : x * y;
-    case '/': if (isI) { if (y == 0) RT(e, "0으로 나눌 수 없습니다"); return i32(trunc(x / y)); } return x / y;
+    case '/': if (isI) { if (y == 0) { if (JB_NANOK) return NAN; RT(e, "0으로 나눌 수 없습니다"); } return i32(trunc(x / y)); } return x / y;
     case '%': if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다"); return fmod(x, y);
     case '<': return x < y; case '>': return x > y; case 'l': return x <= y; case 'g': return x >= y;
     case 'e': return x == y; case 'n': return x != y;
@@ -291,7 +291,7 @@ Value ev(Node *e, Env *env) {
         double xs[2] = {0, 0};
         for (int i = 0; i < e->args.n; i++) xs[i] = evn(e->args.v[i], env);
         double v = math_call(e->name, xs);
-        if (!isfinite(v)) {
+        if (!isfinite(v) && !JB_NANOK) {
             char b[256] = ""; for (int i = 0; i < e->args.n; i++) { char *s = fmt_float(xs[i]); if (i) strcat(b, ", "); strncat(b, s, 60); free(s); }
             RT(e, "%s(%s) 은(는) 계산할 수 없습니다 (범위를 벗어난 값)", e->name, b);
         }
@@ -368,7 +368,7 @@ Value ev(Node *e, Env *env) {
         case '+': r = v_num(isI ? i32(x + y) : x + y); break;
         case '-': r = v_num(isI ? i32(x - y) : x - y); break;
         case '*': r = v_num(isI ? (double)(int32_t)((uint32_t)i32(x) * (uint32_t)i32(y)) : x * y); break;
-        case '/': if (isI) { if (y == 0) RT(e, "0으로 나눌 수 없습니다"); r = v_num(i32(trunc(x / y))); } else r = v_num(x / y); break;
+        case '/': if (isI) { if (y == 0) { if (!JB_NANOK) RT(e, "0으로 나눌 수 없습니다"); r = v_num(NAN); } else r = v_num(i32(trunc(x / y))); } else r = v_num(x / y); break;
         case '%': if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다"); r = v_num(fmod(x, y)); break;
         case '<': r = v_num(x < y); break; case '>': r = v_num(x > y); break;
         case 'l': r = v_num(x <= y); break; case 'g': r = v_num(x >= y); break;

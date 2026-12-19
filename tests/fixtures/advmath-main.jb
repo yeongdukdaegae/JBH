@@ -8,6 +8,15 @@ var matrix[2, 2] call sym = [2, 1 | 1, 2];
 var matrix[2, 2] call jor = [1, 1 | 0, 1];
 var matrix[4, 4] call c4 = [0, 0, 0, -1 | 1, 0, 0, 0 | 0, 1, 0, 0 | 0, 0, 1, 0];
 var matrix[20, 20] call R;
+func float para(float x, float k, float c){
+    returnVal(k * x * x + c);
+}
+func int idiv(int n, int d){
+    returnVal(n / d);
+}
+var float call kk = 0.5;
+var float call c0 = -1;
+var dynFunc call inv(float t) = 1 / t;
 run{
     print("rot " + compEigenValues(rot) + " v1 " + compEigenVector(rot, 1) + " v2 " + compEigenVector(rot, 2));
     print("a " + compEigenValues(a));
@@ -87,4 +96,25 @@ run{
     avM.setGrid("p", 0.5);
     avM.hideCompCoord("p");   // 창 없이 (열지 않은 창을 닫아도 됨)
     print("grid ok " + avM.pointCount("p"));
+    avM.setGridAxis("p", 1, 0.25);
+    avM.setVector([0, 0], [2, 1], "v1", "p");
+    avM.setVector(1 - 1i, [3, 0.5], "v2", "p", "#33ccff");
+    avM.setVector([0, 0], [1, 1], "v1", "p", 114514);   // 같은 id → 바꿔 놓음
+    avM.setCompCoord("q");
+    avM.setVector([0, 0], [0, 1], "w", "q");
+    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v2") + " " + avM.hasVector("p", "w") + " " + avM.vectorCount("q"));
+    avM.removeVector("p", "v1");
+    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v1"));
+    avM.clearVectors("p");
+    print("vec " + avM.vectorCount("p"));
+    avM.setZoom("p", 0.25);
+    print("zoom " + avM.zoom("p") + " " + avM.zoom("q"));
+    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));
+    avM.setFuncDisplayed("p", axisY=inv(x));
+    avM.setFuncDisplayed("p", axisY=sqrt(x) + idiv(1, floor(x)));   // 정의 안 되는 곳 (음수 · 0 으로 나눔) 은 끊김
+    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));                  // 같은 자리가 아니면 새 그래프
+    print("funcs " + avM.funcCount("p") + " kk " + kk + " c0 " + c0);
+    print("cont " + avM.isContinuous(axisY=para(x, kk, c0), 1) + avM.isContinuous(axisY=inv(x), 0) + avM.isContinuous(axisY=inv(x), 2) + avM.isContinuous(axisY=floor(x), 1) + avM.isContinuous(axisY=floor(x), 1.5) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=tanRad(x), pi() / 2) + avM.isContinuous(axisY=sqrt(x), 0) + avM.isContinuous(axisY=idiv(1, floor(x)), 0.5));
+    avM.clearFuncs("p");
+    print("funcs " + avM.funcCount("p"));
 }

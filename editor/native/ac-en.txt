@@ -236,6 +236,18 @@ Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · remove a complex plane
 advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · grid step (100 pixels per step · thick line every 5 steps)
+advMath	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	advMath · per-axis grid step (horizontal = real axis · vertical = imaginary axis)
+advMath	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	advMath · window zoom (2 = twice · zooming out thins the grid)
+advMath	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	advMath · vector (arrow) · colour optional
+advMath	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	advMath · remove a vector
+advMath	clearVectors	builtin	(string.plane)	clearVectors("$0");	advMath · remove all vectors
+advMath	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	advMath · 1 if the vector exists (bit)
+advMath	vectorCount	builtin	(string.plane)	vectorCount("$0")	advMath · number of vectors (int)
+advMath	zoom	builtin	(string.plane)	zoom("$0")	advMath · current zoom (float)
+advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	advMath · function graph (axisY=f(x, a) · x runs along the horizontal axis · breaks at discontinuities)
+advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · remove all graphs
+advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 1 if continuous at x0 (bit)
+advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · number of graphs (int)
 advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · show the plane in its own window (no DisPlayer · redrawn only on change)
 advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · close the plane window
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · place a point (same name moves it)

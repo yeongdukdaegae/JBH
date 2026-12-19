@@ -1,5 +1,12 @@
 /* check/c03_expr.c — 식 검사 (ex)
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* 식 안의 x = 가로축 값 (float · 이 식만의 변수) — avM.setFuncDisplayed · isContinuous */
+static int ex(Node *e, InfoMap **sc, int ns);
+static int exX(Node *a, InfoMap **sc, int ns) {
+    InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
+    Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; im_set(s2[ns], xi);
+    int t = ex(a, s2, ns + 1); free(s2); return t;
+}
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
     case N_FNREF: return e->ty;   /* 다시 검사할 때 */
@@ -292,9 +299,18 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
+        if (advv && !strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → bit */
+            if (e->args.n != 2) E(e, "isContinuous 는 값 2개입니다 — avM.isContinuous(axisY=f(x, a), 0) (식 안의 x 를 x0 로 가까이 보냄 · 받은 값: %d개)", e->args.n);
+            Node *a0 = e->args.v[0];
+            if (a0->argKey && strcmp(a0->argKey, "axisY")) E(a0, "isContinuous 의 이름 붙은 값은 axisY= 입니다 (받은 이름: %s)", a0->argKey);
+            int t0 = exX(a0, sc, ns); if (!isNumA(a0, t0, 0) && t0 != TY_COMP) E(a0, "isContinuous 의 첫 값은 x 로 계산하는 숫자 식입니다 (예: axisY=f(x, a)) — 받은 형식: %s", tyTxt(t0, a0));
+            if (e->args.v[1]->argKey) E(e->args.v[1], "isContinuous 의 둘째 값 (x0) 에는 이름을 붙이지 않습니다");
+            int t1 = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], t1, 0)) E(e->args.v[1], "isContinuous 의 둘째 값은 x0 (숫자) 입니다 — 받은 형식: %s", tyTxt(t1, e->args.v[1]));
+            e->avmQ = 1; return e->ty = TY_BIT;
+        }
         if (advv) {   /* avM.point("A") · dist · angle · fieldAt · roots · conj · exp … (advmath.c) */
             static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
-                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
+                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"hasVector",2,"ps",TY_BIT},{"vectorCount",1,"p",TY_INT},{"zoom",1,"p",TY_FLOAT},{"funcCount",1,"p",TY_INT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
                 {"fieldAt",3,"pnn",TY_COMP},{"fieldCount",3,"pnn",TY_INT},{"fieldZ",3,"pnn",TY_COMP},{"fieldWidth",1,"p",TY_INT},{"fieldHeight",1,"p",TY_INT},
                 {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
             int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;

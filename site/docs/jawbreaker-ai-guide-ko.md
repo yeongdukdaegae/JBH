@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
-- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때의 배율로 계산) · `clearFuncs` · `funcCount` · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘에서만) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -995,7 +995,25 @@ run{
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
 //
 // ── 창으로 보기 (눈금 · 점 · DisPlayer 와 다른 길) ──
-//   avM.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 실수축 · 허수축은 진하게 · 기본 1
+//   avM.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 검은 바탕 · 실수축 · 허수축은 흰색 · 기본 1
+//   avM.setGridAxis("p", 1, 0.25);      축마다 눈금 간격 — 값1 = 가로 (실수축) · 값2 = 세로 (허수축) · 100 픽셀이 간격 하나 (setGrid 는 둘을 같게)
+//   avM.setZoom("p", 2);                창 확대 배율 — 2 = 두 배 크게 · 0.5 = 절반 · 가운데 (0) 는 그대로 · 기본 1 · 계산 값은 바뀌지 않음 (그림만)
+//                                       · 줄이면 선 사이가 20 픽셀보다 좁아지지 않게 5 간격씩 묶어 성기게 그림  · avM.zoom("p") = 지금 배율
+//   avM.setVector([0, 0], [2, 1], "v", "p");             벡터 (화살표) [x1, y1] → [x2, y2] · 셋째 = 벡터 id · 넷째 = 평면 id · 같은 id 면 바꿔 놓음
+//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 자리는 [x, y] 나 복소수 · 다섯째 색 (헥스코드 · 생략하면 노랑)
+//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
+//
+// ── 함수 그래프 · 연속 판별 ──
+//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   세로축 = 식 · x 는 가로축을 따라 바뀜 (이 식만의 변수) · a, b 는 지금 변수 값
+//                                       · func (값을 돌려주는 함수) · dynFunc · 그냥 식 (axisY=x * x + 1) 모두 됨 · axisY= 는 생략 가능
+//                                       · 부를 때마다 그래프가 늘어남 (색은 차례로) · 같은 줄에서 다시 부르면 바꿔 놓음 · avM.clearFuncs("p"); 로 모두 지움
+//                                       · 부르는 순간 지금 배율로 창 2 배 넓이를 계산해 둠 — 확대 (setZoom) · 눈금을 바꾼 뒤에는 다시 불러야 그 배율로 촘촘해짐
+//                                       · 불연속 (1/x · floor · tanRad) 과 정의 안 되는 곳 (sqrt 의 음수 · 0 으로 나눔) 은 선을 끊음 — 오류로 멈추지 않음
+//                                       · 이웃 점의 높이 차가 1.5 픽셀 이하가 될 때까지 구간을 반씩 나눔 · 끝까지 줄지 않으면 뜀 = 불연속
+//                                       · int 를 돌려주는 함수는 정의 안 되는 값이 0 이 됨 (int 에는 '없음' 이 없음) — 그래프에는 float 함수를 씀
+//   avM.isContinuous(axisY=f(x, a), 1)  x = 1 에서 연속이면 1 (bit) — f(1) 이 정의되고, 양쪽에서 다가갈 때 (h = 10^-2 … 10^-12) 차이가 0 으로 줄어듦
+//                                       · 정의역의 끝 (sqrt 의 0) 은 한쪽이 없어 0 · 숫자로 보는 판별이라 아주 작은 뜀 (값의 100만 분의 1 이하) 은 연속으로 봄
+//   avM.funcCount("p")                  그래프 수 (int)
 //   avM.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
 //   avM.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
 //   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번
