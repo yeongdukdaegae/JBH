@@ -200,7 +200,7 @@
       "jdhH": "C API: sdk/jdh.h",
       "manualC": "Manual: libraries in C",
       "serverKit": "ServerKit source ↗",
-      "pluginH": "Plugin API: sdk/jdh_plugin.h",
+      "pluginH": "Plugin API II: sdk/jdh_plugin.h",
       "hello": "hello example ↗",
       "cvdemo": "cvdemo example ↗",
       "allPlugins": "All plugin sources ↗"
@@ -208,6 +208,7 @@
     "jbx": {
       "title": "Libraries in C",
       "text": "Write the library once in C. Dev., HTML and APK compile it to WebAssembly, and an EXE compiles it with the runtime. Your game calls it like any built-in library.",
+      "structure": "Folder structure",
       "items": [
         {
           "title": "Good for",
@@ -228,9 +229,36 @@
       ]
     },
     "terminal": "Terminal",
+    "tree": {
+      "srcFolder": "Library folder",
+      "jdl": "declaration: commands, values, permissions",
+      "nativeC": "the C code (listed in \"native\")",
+      "lore": "first page of the manual",
+      "doc": "more manual pages (optional)",
+      "lang": "visible text, one file per language",
+      "packedJbx": "Packed .jbx and where it goes",
+      "jbxPacked": "one file, made by jdh lib build",
+      "wasm": "compiled for Dev., HTML and APK",
+      "nativeExe": "compiled with the runtime for EXE",
+      "docLore": "from lore.md",
+      "added": "put here by jdh lib add",
+      "pluginFolder": "Plugin folder",
+      "pluginJson": "id, name, version, \"api\": 2, binaries",
+      "pluginC": "the plugin (hi.cpp for C++)",
+      "dll": "Windows",
+      "so": "Linux",
+      "dylib": "macOS (Apple Silicon)",
+      "packedJbp": "Packed .jbp and where it goes",
+      "jbpPacked": "one file, made by jdh plugin pack",
+      "extra": "other files and folders you add (images…)",
+      "left": "sources, .o, .pdb and .lib are left out",
+      "installed": "installed by Dev. into",
+      "win": "Windows",
+      "linux": "Linux"
+    },
     "jbp": {
       "title": "Plugins for Dev.",
-      "text": "A plugin changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete, themes and event hooks. One .jbp can carry a Windows .dll, a Linux .so and a macOS .dylib, and Dev. loads the one that fits.",
+      "text": "A plugin changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete, themes and event hooks. Plugins are written against API II. One .jbp can carry a Windows .dll, a Linux .so and a macOS .dylib, and Dev. loads the one that fits.",
       "points": [
         {
           "title": "Turn it on",
@@ -251,8 +279,13 @@
         {
           "title": "Trust",
           "text_html": "Plugins run inside Dev. with its rights. If one crashes Dev., it is turned off next time. Hold Shift, or start with <code>--no-plugins</code>, to open without any."
+        },
+        {
+          "title": "API II",
+          "text_html": "The plugin API is API II: <code>\"api\": 2</code> in <code>plugin.json</code> and <code>JDH_PLUGIN_API 2</code> in the header. Check <code>h-&gt;api &gt;= 2</code> in <code>jdh_plugin_init</code>. <code>jdh plugin new</code> already starts from API II."
         }
-      ]
+      ],
+      "structure": "Folder structure"
     },
     "end": {
       "title": "Made something?",

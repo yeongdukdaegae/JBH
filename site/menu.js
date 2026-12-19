@@ -4,8 +4,10 @@
  */
 (() => {
   const root = new URL('./', document.currentScript.src);
+  /* JawBreaker 아래 항목 — Main = JawBreaker 소개 페이지 */
+  const GROUP = ['common.jawbreaker', 'JawBreaker'];
   const ITEMS = [
-    ['', 'common.menuMain', 'Main'],
+    ['jawbreaker/', 'common.menuMain', 'Main'],
     ['extensions/', 'common.extensions', 'Extensions'],
     ['bug/', 'common.bugReport', 'Bug Report'],
   ];
@@ -22,7 +24,10 @@
 .drawer .dhead{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--strong)}
 .drawer .dhead button{margin-left:auto}
 .drawer nav{display:flex;flex-direction:column;padding:8px 0}
-.drawer nav a{display:block;padding:11px 18px;color:var(--text);text-decoration:none;font-size:15px;border-left:3px solid transparent}
+.drawer .group{display:flex;align-items:center;gap:8px;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim)}
+.drawer .group svg{width:16px;height:16px}
+.drawer .dhead a{color:inherit;text-decoration:none}
+.drawer nav a{display:block;padding:10px 18px 10px 42px;color:var(--text);text-decoration:none;font-size:15px;border-left:3px solid transparent}
 .drawer nav a:hover{background:var(--panel2)}
 .drawer nav a[aria-current="page"]{background:var(--sel);border-left-color:var(--jaw);color:var(--strong);font-weight:600}
 @media (prefers-reduced-motion: reduce){.drawer,.drawer-veil{transition:none}}
@@ -42,7 +47,8 @@
   const veil = document.createElement('div'); veil.className = 'drawer-veil';
   const drawer = document.createElement('aside'); drawer.className = 'drawer'; drawer.id = 'site-drawer';
   drawer.setAttribute('aria-hidden', 'true');
-  drawer.innerHTML = `<div class="dhead"><span data-t="common.brand">Snacks Found.</span><button type="button" class="menubtn" data-t-attr="aria-label:common.menuClose" aria-label="Close menu">${ICON_X}</button></div><nav aria-label="Site">${links}</nav>`;
+  const JAW = '<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>';
+  drawer.innerHTML = `<div class="dhead"><a href="${root.href}" data-t="common.brand">Snacks Found.</a><button type="button" class="menubtn" data-t-attr="aria-label:common.menuClose" aria-label="Close menu">${ICON_X}</button></div><nav aria-label="JawBreaker"><div class="group">${JAW}<span data-t="${GROUP[0]}">${GROUP[1]}</span></div>${links}</nav>`;
   document.body.append(veil, drawer);
 
   const btn = document.createElement('button');

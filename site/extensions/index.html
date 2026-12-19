@@ -130,6 +130,12 @@ footer .in{max-width:1200px;margin:0 auto;padding:14px 20px;display:flex;justify
 footer a{color:var(--dim)}
 
 /* 이 쪽만 */
+.subh{margin:28px 0 10px;font-size:17px;color:var(--strong);font-weight:600}
+.trees{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
+@media (max-width:860px){.trees{grid-template-columns:1fr}}
+.tree pre{line-height:1.7}
+.t-d{color:var(--sky);font-weight:600}
+.head .k .api{font:600 11px var(--sans);padding:1px 6px;margin-left:6px;background:var(--jaw);color:#fff;vertical-align:1px}
 .btn.kind{border-color:var(--jaw);color:var(--strong)}.btn.kind:hover{background:var(--jaw);color:#fff}
 .btn.kind code{font-weight:700;color:var(--jaw-text)}.btn.kind:hover code{color:#fff}
 .btn.doc span{color:inherit}
@@ -319,6 +325,30 @@ run{
 2</code></pre></div>
       </div>
     </div>
+    <h3 class="subh" data-t="extensions.jbx.structure">Folder structure</h3>
+    <div class="trees">
+      <div class="editor tree"><div class="bar"><span data-t="extensions.tree.srcFolder">Library folder</span></div><pre><code><span class="t-d">Hello/</span>
+├─ jdl.json          <span class="t-c" data-t="extensions.tree.jdl">declaration: commands, values, permissions</span>
+├─ <span class="t-d">native/</span>
+│  └─ Hello.c        <span class="t-c" data-t="extensions.tree.nativeC">the C code (listed in "native")</span>
+├─ lore.md           <span class="t-c" data-t="extensions.tree.lore">first page of the manual</span>
+├─ <span class="t-d">doc/</span>              <span class="t-c" data-t="extensions.tree.doc">more manual pages (optional)</span>
+└─ <span class="t-d">lang/</span>             <span class="t-c" data-t="extensions.tree.lang">visible text, one file per language</span>
+   ├─ en.json
+   ├─ ko.json
+   └─ ja.json · zh-CN.json · zh-TW.json</code></pre></div>
+      <div class="editor tree"><div class="bar"><span data-t="extensions.tree.packedJbx">Packed .jbx and where it goes</span></div><pre><code><span class="t-d">Hello-0.1.0.jbx</span>     <span class="t-c" data-t="extensions.tree.jbxPacked">one file, made by jdh lib build</span>
+├─ jdl.json
+├─ lib.wasm          <span class="t-c" data-t="extensions.tree.wasm">compiled for Dev., HTML and APK</span>
+├─ native/Hello.c    <span class="t-c" data-t="extensions.tree.nativeExe">compiled with the runtime for EXE</span>
+├─ doc/lore.md       <span class="t-c" data-t="extensions.tree.docLore">from lore.md</span>
+└─ lang/*.json
+
+<span class="t-d">MyGame/</span>
+├─ main.jb
+└─ <span class="t-d">lib/</span>
+   └─ Hello.jbx      <span class="t-c" data-t="extensions.tree.added">put here by jdh lib add</span></code></pre></div>
+    </div>
     <div class="grid">
       <div class="item"><b data-t="extensions.jbx.items.0.title">Good for</b><p data-t="extensions.jbx.items.0.text">Work that is slow in JB, C code you already have, and features that need the engine's C API.</p></div>
       <div class="item"><b data-t="extensions.jbx.items.1.title">Returning values</b><p data-t-html="extensions.jbx.items.1.text_html">Commands return nothing. Use <code>JDH_VALUE</code>, or declare <code>"returns"</code> and write a <code>JDH_FUNCTION</code>.</p></div>
@@ -337,9 +367,9 @@ run{
 <section class="block" id="jbp">
   <div class="wrap">
     <div class="head">
-      <span class="k">.jbp</span>
+      <span class="k">.jbp <span class="api">API II</span></span>
       <h2 data-t="extensions.jbp.title">Plugins for Dev.</h2>
-      <p data-t="extensions.jbp.text">A plugin changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete, themes and event hooks. One .jbp can carry a Windows .dll, a Linux .so and a macOS .dylib, and Dev. loads the one that fits.</p>
+      <p data-t="extensions.jbp.text">A plugin changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete, themes and event hooks. Plugins are written against API II. One .jbp can carry a Windows .dll, a Linux .so and a macOS .dylib, and Dev. loads the one that fits.</p>
     </div>
     <div class="two">
       <div class="stack">
@@ -363,6 +393,7 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
 JDH_PLUGIN void jdh_plugin_stop(void) {}</code></pre></div>
       </div>
       <ul class="points">
+        <li><b data-t="extensions.jbp.points.5.title">API II</b><span data-t-html="extensions.jbp.points.5.text_html">The plugin API is API II: <code>"api": 2</code> in <code>plugin.json</code> and <code>JDH_PLUGIN_API 2</code> in the header. Check <code>h-&gt;api &gt;= 2</code> in <code>jdh_plugin_init</code>. <code>jdh plugin new</code> already starts from API II.</span></li>
         <li><b data-t="extensions.jbp.points.0.title">Turn it on</b><span data-t-html="extensions.jbp.points.0.text_html">Settings → Important → Apply plugins, then <b>Save and restart</b>. Dev. can also install a file with "Install plugin (.jbp)".</span></li>
         <li><b data-t="extensions.jbp.points.1.title">Official plugins</b><span data-t="extensions.jbp.points.1.text">Emulator, ModelList, LayerCake, Styler and forest are all .jbp files. Their sources are in sdk/plugins.</span></li>
         <li><b data-t="extensions.jbp.points.2.title">The editor only</b><span data-t="extensions.jbp.points.2.text">A plugin can reshape the editor but can't touch the compiler. Checking, running and building stay the same.</span></li>
@@ -370,8 +401,30 @@ JDH_PLUGIN void jdh_plugin_stop(void) {}</code></pre></div>
         <li><b data-t="extensions.jbp.points.4.title">Trust</b><span data-t-html="extensions.jbp.points.4.text_html">Plugins run inside Dev. with its rights. If one crashes Dev., it is turned off next time. Hold Shift, or start with <code>--no-plugins</code>, to open without any.</span></li>
       </ul>
     </div>
+    <h3 class="subh" data-t="extensions.jbp.structure">Folder structure</h3>
+    <div class="trees">
+      <div class="editor tree"><div class="bar"><span data-t="extensions.tree.pluginFolder">Plugin folder</span></div><pre><code><span class="t-d">hi/</span>
+├─ plugin.json       <span class="t-c" data-t="extensions.tree.pluginJson">id, name, version, "api": 2, binaries</span>
+├─ hi.c              <span class="t-c" data-t="extensions.tree.pluginC">the plugin (hi.cpp for C++)</span>
+├─ <span class="t-d">lang/</span>             <span class="t-c" data-t="extensions.tree.lang">visible text, one file per language</span>
+│  ├─ en.json
+│  └─ ko.json · ja.json · zh-CN.json · zh-TW.json
+├─ hi.dll            <span class="t-c" data-t="extensions.tree.dll">Windows</span>
+├─ hi.so             <span class="t-c" data-t="extensions.tree.so">Linux</span>
+└─ hi.dylib          <span class="t-c" data-t="extensions.tree.dylib">macOS (Apple Silicon)</span></code></pre></div>
+      <div class="editor tree"><div class="bar"><span data-t="extensions.tree.packedJbp">Packed .jbp and where it goes</span></div><pre><code><span class="t-d">hi.jbp</span>              <span class="t-c" data-t="extensions.tree.jbpPacked">one file, made by jdh plugin pack</span>
+├─ plugin.json
+├─ hi.dll · hi.so · hi.dylib
+├─ lang/*.json
+└─ …                <span class="t-c" data-t="extensions.tree.extra">other files and folders you add (images…)</span>
+                    <span class="t-c" data-t="extensions.tree.left">sources, .o, .pdb and .lib are left out</span>
+
+<span class="t-c" data-t="extensions.tree.installed">installed by Dev. into</span>
+<span class="t-d">%APPDATA%\JDH\plugins\hi\</span>     <span class="t-c" data-t="extensions.tree.win">Windows</span>
+<span class="t-d">~/.config/jdh/plugins/hi/</span>      <span class="t-c" data-t="extensions.tree.linux">Linux</span></code></pre></div>
+    </div>
     <div class="links">
-      <a class="btn doc" href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh_plugin.h"><span data-t="extensions.links.pluginH">Plugin API: sdk/jdh_plugin.h</span></a>
+      <a class="btn doc" href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh_plugin.h"><span data-t="extensions.links.pluginH">Plugin API II: sdk/jdh_plugin.h</span></a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins/hello" data-t="extensions.links.hello">hello example ↗</a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins/cvdemo" data-t="extensions.links.cvdemo">cvdemo example ↗</a>
       <a class="btn" href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/plugins" data-t="extensions.links.allPlugins">All plugin sources ↗</a>
