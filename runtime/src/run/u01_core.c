@@ -397,8 +397,10 @@ static int32_t i32(double x) {
 }
 Value co(Value v, int ty) {
     switch (ty) {
-    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : 0);
-    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : 1);
+    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : v.k == V_BIG ? big_i32(v.u.bg) : 0);   /* 무한 자릿수 → 보통 int = 32비트로 감음 */
+    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : v.k == V_BIG ? v.u.bg->n != 0 : 1);
+    case TY_FLOAT: return v.k == V_BIG ? v_num(big_dbl(v.u.bg)) : v_copy(v);
+    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v_copy(v);
     case TY_MATRIX: case TY_COMPOUND: return v_copy(v);
     case TY_LIST: { Value r = v_copy(v); if (r.k == V_LIST) { l_mut(&r); r.u.l->comp = 0; } return r; }
     case TY_STRING: return v_copy(v);
@@ -410,6 +412,7 @@ Value co(Value v, int ty) {
 Value co_move(Value v, int ty) {
     switch (ty) {
     case TY_INT: case TY_BIT: { Value r = co(v, ty); v_free(&v); return r; }
+    case TY_FLOAT: case TY_COMP: if (v.k == V_BIG || (ty == TY_COMP && v.k == V_NUM)) { Value r = co(v, ty); v_free(&v); return r; } return v;
     case TY_LIST: if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 0; } return v;
     }
     return v;
@@ -423,6 +426,7 @@ Value dflt(int ty, const int *dims) {
     case TY_MATRIX: return v_mat(dims ? dims[0] : 1, dims ? dims[1] : 1);
     case TY_LIST: return v_list(0);
     case TY_COMPOUND: return v_list(1);
+    case TY_COMP: return v_cpx(0, 0);
     }
     return v_num(0);
 }

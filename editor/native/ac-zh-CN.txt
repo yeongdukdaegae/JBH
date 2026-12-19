@@ -21,6 +21,7 @@ jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	逆矩阵 (方阵)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方阵)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
+jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	把 int 变量变成没有位数限制的整数 (普通 int 是 32 位)
 jawbreaker	floor	func	(float.x)	floor($0)	向下取整 → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	向上取整 → int
 jawbreaker	round	func	(float.x)	round($0)	四舍五入 → int

@@ -253,8 +253,8 @@ static int fnTyText(const char *file, int line, const char **pp, int *dims) {
     } else if (!strcmp(w, "matrix") && *p == '[') {
         ty = TY_MATRIX; dims[0] = (int)strtol(p + 1, (char **)&p, 10); while (*p == ',' || *p == ' ') p++; dims[1] = (int)strtol(p, (char **)&p, 10); if (*p == ']') p++;
     } else {
-        static const char *B[] = {"int", "float", "string", "bit", "list", "compound", "data"}; static const int BT[] = {TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_LIST, TY_COMPOUND, TY_DATA};
-        ty = 0; for (int i = 0; i < 7; i++) if (!strcmp(w, B[i])) ty = BT[i];
+        static const char *B[] = {"int", "float", "string", "bit", "list", "compound", "data", "comp"}; static const int BT[] = {TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_LIST, TY_COMPOUND, TY_DATA, TY_COMP};
+        ty = 0; for (int i = 0; i < 8; i++) if (!strcmp(w, B[i])) ty = BT[i];
         if (!ty) { ty = rec_find(w); if (!ty) jb_fail(file, line, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", w, w); }
     }
     *pp = p; return ty;
@@ -327,6 +327,28 @@ Module *jb_snippet(const char *src) {
     return mod;
 }
 const char *JB_CHECK_REL;   /* main.c 의 checkSrcOverride 가 정함 */
+/* 검사가 끝난 뒤: jaw.setInfinite 변수를 쓰는 식에 big = 1 (아래에서 위로) · 큰 정수 글자 (big = 2) 는 그런 식 · 대입 안에서만 */
+static void bigWalk(Node *e);
+static void bigList(NodeList *l) { for (int i = 0; i < l->n; i++) bigWalk(l->v[i]); }
+static void bigLitChk(Node *c, int ok) {
+    if (c && c->big == 2) { if (ok) c->big = 1; else jb_fail(c->file, c->line, "int 범위(최대 2147483647)를 넘는 숫자입니다 — 더 큰 정수는 jaw.setInfinite(\"변수\") 로 고른 int 변수의 식 · 대입에만 씁니다"); }
+}
+static void bigWalk(Node *e) {
+    if (!e) return;
+    Node *ch[] = {e->a, e->b, e->c, e->expr, e->ms, e->relChild, e->relParent, e->saveAs, e->toExpr, e->forExpr, e->easeExpr};
+    for (unsigned i = 0; i < sizeof ch / sizeof *ch; i++) bigWalk(ch[i]);
+    bigList(&e->args); bigList(&e->body); bigList(&e->then); bigList(&e->els); bigList(&e->fields);
+    if (e->k == N_ID && e->info && e->info->inf && e->ty == TY_INT) e->big = 1;
+    else if (e->k == N_BIN && e->a && e->b && ((e->a->big == 1) || (e->b->big == 1)) && ((strchr("+-*/%", e->op) && e->ty == TY_INT) || strchr("<>lgen", e->op))) e->big = 1;
+    else if (e->k == N_UN && e->op == '-' && e->a && e->a->big && e->ty == TY_INT) e->big = e->a->big;
+    int ok = e->big == 1 || ((e->k == N_ASSIGN || e->k == N_VAR) && e->info && e->info->inf);
+    for (unsigned i = 0; i < sizeof ch / sizeof *ch; i++) if (!(e->k == N_UN && e->big == 2)) bigLitChk(ch[i], ok);
+    for (int i = 0; i < e->args.n; i++) bigLitChk(e->args.v[i], 0);
+}
+static void bigMarkAll(void) {
+    for (int i = 0; i < P.nlibs; i++) bigList(&P.libs[i]->ast);
+    for (int i = 0; i < P.ntasks; i++) bigList(&P.tasks[i]->ast);
+}
 void jb_build(void) {
     if (!proj_file(P.main)) jb_fail("", 1, "실행할 .jb 파일이 없습니다: %s", P.main);
     if (rt_foreign_kind(P.main)) foreignScan(P.main); else loadTask(P.main);   /* 시작 파일이 .py · .c 일 수 있음 */
@@ -450,4 +472,5 @@ void jb_build(void) {
         for (Module *a = P.tasks[i]; a && n < 64 && !a->checked; a = a->ext) ch[n++] = a;
         while (n--) { ch[n]->checked = 1; jb_check(ch[n]); }
     }
+    if (NINF || BIGLIT) bigMarkAll();   /* jaw.setInfinite (0.11.1) */
 }

@@ -21,6 +21,7 @@ jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	逆行列 (正方行列)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (正方行列)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	行列の行数を実行中に決める (宣言した行が 0 のとき)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	行列の列数を実行中に決める (宣言した列が 0 のとき)
+jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	int 変数を桁数制限のない整数に (普通の int は 32 ビット)
 jawbreaker	floor	func	(float.x)	floor($0)	切り捨て → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	切り上げ → int
 jawbreaker	round	func	(float.x)	round($0)	四捨五入 → int

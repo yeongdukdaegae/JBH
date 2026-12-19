@@ -8,6 +8,8 @@
 - 矩陣運算: a + b · a - b · a * b (矩陣乘法) · a * 2 · a / 2 · a ** k (冪 · ** 0 = 單位矩陣 · 負數 = 反矩陣的冪 · 數也可以 2 ** 10) · a @* b (逐元素乘) · ^a (轉置) · -a · a == b · revMatrix(a) (反矩陣) · determinant(a) (行列式) · (a + b)[0, 1] 這樣取運算結果的元素 · 複合指定 a *= 2; — 大小在執行前檢查 (未知的大小在執行時)
 - 執行時決定大小的矩陣: var matrix[0, 0] call m; · matrix[0, 3] (欄固定 · 只有列在執行時) · jaw.setMatrixRow(n, "m"); · jaw.setMatrixColumn(n, "m"); (縮小則截掉 · 擴大則補 0) · 未定大小就參與運算時視為所需大小的 0 矩陣並提示一次
 - 動態函式: var dynFunc call f(float a, double b, int c); — 參數也作為變數建立 (已有同名的 int · float · bit 變數則使用它) · 用 f = a * b + c; 放入運算式 (執行中可更改) · 用 f(1, 2, 3) · f() (目前的值) 計算
+- 複數: var comp call a; — a.rl (實部) · a.im (虛部) 為 double · a = 3; · a = 3 + 4i; (數字後的 i = 虛數) · a.rl = b; · a.im = b; (只改虛部) · + - * / ** -a == != · abs(a) · 顯示 3+4i
+- 無限位數 int: jaw.setInfinite("n"); — 選中的 int 變數沒有位數限制 (+ - * / % 比較 · 30! 這樣的大數也精確) · 普通 int 仍為 32 位元 · 大值放進普通 int 會回繞為 32 位元
 
 0.10.4
 新增

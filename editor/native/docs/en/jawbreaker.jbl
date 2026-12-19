@@ -145,6 +145,28 @@
 //   a *= 2;   a += b;                   compound assignment works too
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
+// ── Complex numbers (comp · 0.11.1) ──────
+//   var comp call a;                    starts at 0+0i · real part a.rl · imaginary part a.im (both double)
+//   a = 3;                              a number gives imaginary part 0 (= 3+0i)
+//   a = 3 + 4i;                         i after a number = imaginary (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               change one part (a.im = b sets the imaginary part to b)
+//   var float call r = a.rl;            parts read like float
+//   a + b  a - b  a * b  a / b  -a      numbers can be mixed in (result is comp)
+//   a ** 2   a ** 0.5                   power (integer = repeated multiply · otherwise principal value)
+//   a == b   a != b                     equality (no < > · use abs(a) for size)
+//   abs(a)                              magnitude √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
+//
+// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+//   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  comparisons  print · string joining as usual (/ truncates toward 0 · % takes the dividend's sign)
+//   var int call k = n;                 into a normal int it wraps to 32 bits · into a float it becomes the nearest float
+//   · ** is float, so repeat * for big powers · not for parameters, public variables or variables captured by lambdas
+//
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
 //   var list call b = [1, 2, "three"];  start with items

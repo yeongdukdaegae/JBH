@@ -421,6 +421,17 @@ argCheck:;
         if (i->ty != TY_COMPOUND) E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
         c->jinfo = i; c->jname = nm;
     }
+    if (IS(M_JAW, "setInfinite")) {   /* jaw.setInfinite("n") — 그 int 변수는 선언부터 무한 자릿수 (0.11.1) */
+        Node *a = c->args.v[0];
+        if (a->k != N_STR) E(a, "setInfinite 의 값은 int 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.setInfinite(\"n\");)");
+        Info *i = look(jb_in(a->str), sc, ns);
+        if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var int call %s; 를 먼저)", a->str, a->str);
+        if (i->ty != TY_INT) E(a, "setInfinite 는 int 변수에만 씁니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
+        if (i->param) E(a, "함수의 매개변수 '%s' 는 무한 자릿수로 바꿀 수 없습니다 — 함수 안에서 var int call 로 새 변수를 만들어 받으십시오", a->str);
+        if (i->cap) E(a, "익명 함수가 붙잡은 '%s' 는 무한 자릿수로 바꿀 수 없습니다", a->str);
+        if (i->kind == VK_PUBLIC) E(a, "public 변수 '%s' 는 무한 자릿수로 바꿀 수 없습니다 (파일 · run · 함수 안의 변수만)", a->str);
+        i->inf = 1; c->jinfo = i; c->jname = jb_in(a->str); NINF++;
+    }
     if (IS(M_JAW, "setMatrixRow") || IS(M_JAW, "setMatrixColumn")) {   /* jaw.setMatrixRow(행 수, "행렬 변수") — 선언에서 0 으로 둔 쪽만 (0.11.1) */
         int col = !strcmp(c->name, "setMatrixColumn"); Node *a = c->args.v[1];
         if (a->k != N_STR) E(a, "%s 의 두 번째 값은 행렬 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.%s(5, \"m\");)", c->name, c->name);

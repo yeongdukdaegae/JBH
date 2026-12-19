@@ -23,12 +23,13 @@ static const char *sView(Node *n, Env *env, char **own, int borrow) {
     *own = NULL;
     if (!n->chk && n->k == N_STR) return n->str;
     if (!n->chk && borrow && n->k == N_ID && n->ty == TY_STRING) { Value *r = ev_ref(n, env); if (r && r->k == V_STR) return r->u.s; }
-    if (!n->chk && numTy(n->ty)) { double x = evn(n, env); return *own = fmt_val(v_num(x), n->ty); }
+    if (!n->chk && !n->big && numTy(n->ty)) { double x = evn(n, env); return *own = fmt_val(v_num(x), n->ty); }
     Value v = chkd(ev(n, env), n); *own = fmt_val(v, n->ty); v_free(&v); return *own;
 }
 static double binNum(Node *e, double x, double y);
 /* 숫자 식은 값을 만들지 않고 바로 (변수는 복사 없이 읽음) — 결과는 ev 와 같음 */
 double evn(Node *e, Env *env) {
+    if (e->big) { Value v = ev(e, env); double r = v.k == V_BIG ? big_dbl(v.u.bg) : v.k == V_NUM ? v.u.n : NAN; v_free(&v); return r; }   /* 무한 자릿수 → double (float 자리 · 함수 값) */
     switch (e->k) {
     case N_NUM: return e->num;
     case N_ID: if (!e->chk) { Slot *s = slot_of(e->info, e->name, env, e); if (s->v.k == V_NUM) return s->v.u.n; } break;
@@ -37,7 +38,7 @@ double evn(Node *e, Env *env) {
             { double x = evn(e->a, env), y = evn(e->b, env); return binNum(e, x, y); }
         break;
     }
-    Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : (v_free(&v), NAN); return r;
+    Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : v.k == V_BIG ? big_dbl(v.u.bg) : NAN; v_free(&v); return r;
 }
 char *evs(Node *e, Env *env) {
     Value v = ev(e, env);
@@ -92,7 +93,7 @@ Value *ev_ref(Node *e, Env *env) {
         if (e->lnode || e->target == M_CAN || e->target == M_DIS || e->target == M_EXT || e->target == M_JAW) return NULL;
         if (e->info && e->info->kind == VK_PUBLIC) return &env_get(PUB, e->name)->v;
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; return s ? &s->v : NULL; }
-    case N_FIELD: { Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* */
+    case N_FIELD: { if (e->cpx) return NULL; Value *L = ev_ref(e->a, env); return L ? &L->u.l->items[e->fld] : NULL; }   /* */
     case N_IDX:
         if (!e->c) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
@@ -109,7 +110,7 @@ Value *ev_ref(Node *e, Env *env) {
 }
 Value *ev_refw(Node *e, Env *env) {   /* 쓰기용 ev_ref: 지나가는 리스트마다 l_mut (나눠 쓰면 이 변수 것만 복사) */
     switch (e->k) {
-    case N_FIELD: { Value *L = ev_refw(e->a, env); if (!L) return NULL; l_mut(L); return &L->u.l->items[e->fld]; }
+    case N_FIELD: { if (e->cpx) return NULL; Value *L = ev_refw(e->a, env); if (!L) return NULL; l_mut(L); return &L->u.l->items[e->fld]; }
     case N_IDX:
         if (!e->c) {
             Value *L = ev_refw(e->a, env); if (!L) return NULL;
@@ -142,7 +143,7 @@ static double binNum(Node *e, double x, double y) {
 static char *tmTyNorm(const char *ty, const char *who); static Value tmDecode(Node *e, const char *ty, const char *txt);   /* (0.10.2) 전송 */
 Value ev(Node *e, Env *env) {
     switch (e->k) {
-    case N_NUM: return v_num(e->num);
+    case N_NUM: if (e->cpx) return v_cpx(0, e->num); if (e->big) return bigLit(e); return v_num(e->num);   /* 3i · 큰 정수 글자 (jaw.setInfinite 변수의 식) */
     case N_STR: return v_str(e->str);
     case N_BOOL: return v_num(e->num ? 1 : 0);
     case N_ID: return v_copy(slot_of(e->info, e->name, env, e)->v);
@@ -197,6 +198,8 @@ Value ev(Node *e, Env *env) {
     case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* 클로저 */
         Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* 함수 이름 = 함수 값 */
     case N_FIELD: {   /* 값.필드 */
+        if (e->cpx) { Value *p = ev_ref(e->a, env); if (p && p->k == V_CPX) return v_num(p->u.cx[e->cpx - 1]);   /* z.rl · z.im */
+            Value t = ev(e->a, env); double z[2]; cOf(t, z, e->a); v_free(&t); return v_num(z[e->cpx - 1]); }
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
         Value t = ev(e->a, env), r; if (t.u.l->rc > 0) r = v_copy(t.u.l->items[e->fld]); else { r = t.u.l->items[e->fld]; t.u.l->items[e->fld] = v_num(0); } v_free(&t); return r;
@@ -282,6 +285,7 @@ Value ev(Node *e, Env *env) {
             return r;
         }
         if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
+        if (!e->isMath && e->cpx) { Value t = ev(e->args.v[0], env); double z[2]; cOf(t, z, e->args.v[0]); v_free(&t); return v_num(hypot(z[0], z[1])); }   /* abs(z) */
         if (!e->isMath) return callValue(e, env);
         double xs[2] = {0, 0};
         for (int i = 0; i < e->args.n; i++) xs[i] = evn(e->args.v[i], env);
@@ -312,6 +316,8 @@ Value ev(Node *e, Env *env) {
         { Env *le = lib_env(e->info->mod); Slot *s = le ? env_own(le, e->name) : NULL; if (!s) RT(e, "라이브러리 변수 '%s' 이(가) 아직 없습니다", e->name); return v_copy(s->v); }
     case N_UN: {
         if (e->ty == TY_MATRIX) return matUn(e, env);   /* ^m · -m */
+        if (e->ty == TY_COMP) return cpxUn(e, env);    /* -z */
+        if (e->big == 1) return bigUn(e, env);          /* -n (무한 자릿수) */
         Value v = chkd(ev(e->a, env), e->a);
         double x = v.k == V_NUM ? v.u.n : NAN; v_free(&v);
         if (e->op == '!') return v_num(x == 0 ? 1 : 0);
@@ -320,6 +326,8 @@ Value ev(Node *e, Env *env) {
     case N_BIN: {
         int op = e->op;
         if (e->ty == TY_MATRIX || ((op == 'e' || op == 'n') && e->a->ty == TY_MATRIX)) return matBin(e, env);   /* 행렬 연산 (0.11.1) */
+        if (e->big == 1) return bigBin(e, env);   /* 무한 자릿수 int (jaw.setInfinite) */
+        if (e->ty == TY_COMP || ((op == 'e' || op == 'n') && (e->a->ty == TY_COMP || e->b->ty == TY_COMP))) return cpxBin(e, env);   /* 복소수 */
         if (e->ty == TY_ANY) {
             Value a = chkd(ev(e->a, env), e->a), b = chkd(ev(e->b, env), e->b), v;
             if (a.k == V_STR || b.k == V_STR) {

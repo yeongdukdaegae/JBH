@@ -21,6 +21,7 @@ jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	inverse matrix (square)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	determinant (square matrix)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	set a matrix row count at run time (declared rows 0)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	set a matrix column count at run time (declared columns 0)
+jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	make an int variable an integer with no digit limit (normal int is 32-bit)
 jawbreaker	floor	func	(float.x)	floor($0)	round down → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	round up → int
 jawbreaker	round	func	(float.x)	round($0)	round → int

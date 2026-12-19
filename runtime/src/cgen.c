@@ -100,7 +100,7 @@ static void coerce(G *g, int ty, Node *e) {   /* dcoD 의 숫자 변환 */
     else if (ty == TY_BIT) { bput(g->b, "(("); expr(g, e); bput(g->b, ") != 0)"); }
     else expr(g, e);
 }
-static int numExpr(Node *e) { return e && numT(e->ty) && !e->chk; }
+static int numExpr(Node *e) { return e && numT(e->ty) && !e->chk && !e->big; }   /* big = jaw.setInfinite 변수의 식 (실행기가 무한 자릿수로) */
 static void bin(G *g, const char *fn, Node *e, int withPos) {   /* fn(왼, 오[, 파일, 줄]) — 왼쪽부터 */
     if (mayFail(e->a) && mayFail(e->b)) {
         int t = g->tmpN++;
@@ -292,7 +292,7 @@ static int pidx(G2 *g, Info *in) { if (!in) return -1; for (int i = 0; i < g->np
 static int candOk(Info *in, Module *m);
 static int gvar(G2 *g, Node *e) {   /* 포인터로 다룰 숫자 변수 (파일 · public · 귀속 run) — 아니면 -1 */
     Info *in = e ? e->info : NULL;
-    if (!in || e->chk || !numT(in->ty) || in->hasDims || in->cap || in->capd || getenv("JDH_NOCGLOB")) return -1;
+    if (!in || e->chk || !numT(in->ty) || in->hasDims || in->cap || in->capd || in->inf || getenv("JDH_NOCGLOB")) return -1;
     if (!(in->kind == VK_GLOBAL || in->kind == VK_TVAR || in->kind == VK_PUBLIC || (in->kind == VK_RVAR && !candOk(in, g->m)))) return -1;
     for (int i = 0; i < g->ngi; i++) if (g->gi[i] == in) return i;
     g->gi = jb_realloc(g->gi, sizeof(Info *) * (g->ngi + 1)); g->gi[g->ngi] = in; return g->ngi++;
@@ -588,7 +588,7 @@ static int goto1(Node *s) {
 static int hasGoto(NodeList *l) { for (int i = 0; i < l->n; i++) if (goto1(l->v[i])) return 1; return 0; }
 /* 올릴 수 있는 변수 후보: 이 몸통에서 선언한 숫자 var (+ 함수의 숫자 매개변수) */
 static int candOk(Info *in, Module *m) {
-    if (!in || in->hasDims || !numT(in->ty) || in->cap || in->capd) return 0;   /* 익명 함수가 붙잡은 변수는 칸에 (클로저가 그 칸을 읽고 씀) */
+    if (!in || in->hasDims || !numT(in->ty) || in->cap || in->capd || in->inf) return 0;   /* 익명 함수가 붙잡은 변수는 칸에 (클로저가 그 칸을 읽고 씀) */
     if (in->kind == VK_LOCAL) return 1;
     return in->kind == VK_RVAR && !m->isLib && !m->bound;   /* run{ } 바로 안의 var — 귀속 파일이면 다른 오브젝트가 obj.id.이름 으로 읽음 */
 }

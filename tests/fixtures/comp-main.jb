@@ -1,0 +1,54 @@
+Use jawbreaker call jaw;
+// (0.11.1) 복소수 comp · 무한 자릿수 int (jaw.setInfinite)
+var comp call a;
+var comp call g = 2;
+func comp sq(comp z){ return(z * z); }
+func int fact(int k){
+    var int call r = 1;
+    jaw.setInfinite("r");
+    var int call i = 1;
+    loop [i <= k]{ r = r * i; i += 1; }
+    print("fact " + k + " = " + r);
+    return(r);
+}
+run{
+    print("zero " + a + " " + g);
+    a.rl = 3;
+    a.im = 4;
+    print("parts " + a + " " + a.rl + " " + a.im + " abs " + abs(a));
+    var comp call b = 1 - 2i;
+    print("ops " + (a + b) + " " + (a - b) + " " + (a * b) + " " + (a / b));
+    print("pow " + (a ** 2) + " " + (1i ** 2) + " " + (a ** 0.5) + " " + (-a));
+    print("cmp " + (a == 3 + 4i) + " " + (a != b) + " " + (g == 2));
+    var float call r = 2.5;
+    b = r;
+    b.im = r;
+    print("assign " + b);
+    var comp call c = a;
+    a.rl = 100;
+    print("copy " + c + " " + a);
+    print("func " + sq(1 + 1i) + " " + sq(c).rl);
+    var list call L = [c, 2i];
+    print("list " + L);
+    var int call n = 1;
+    jaw.setInfinite("n");
+    var int call i = 1;
+    loop [i <= 30]{ n = n * i; i += 1; }
+    print("big " + n);
+    var int call m = 0;
+    jaw.setInfinite("m");
+    m = 123456789012345678901234567890;
+    print("bigops " + (m + n) + " " + (m - n) + " " + (n / m) + " " + (n % m));
+    print("bigsign " + (-n / 7) + " " + (-m % 7) + " " + (n > m) + " " + (m == 123456789012345678901234567890));
+    var int call k = 5;
+    k = m;
+    var float call f = n;
+    print("wrap " + k + " float " + f);
+    var int call p = 2;
+    jaw.setInfinite("p");
+    i = 0;
+    loop [i < 7]{ p = p * p; i += 1; }
+    print("pow2 " + p);
+    var int call q = fact(25);
+    print("normal " + q);
+}

@@ -8,6 +8,8 @@
 - 행렬 계산: a + b · a - b · a * b (행렬 곱) · a * 2 · a / 2 · a ** k (거듭제곱 · ** 0 = 단위 행렬 · 음수 = 역행렬의 거듭제곱 · 숫자도 2 ** 10) · a @* b (성분끼리 곱) · ^a (전치) · -a · a == b · revMatrix(a) (역행렬) · determinant(a) (행렬식) · (a + b)[0, 1] 처럼 계산 결과의 성분 · 복합 대입 a *= 2; — 크기 검사는 실행 전 (모르는 크기는 실행 때)
 - 크기를 실행 중에 정하는 행렬: var matrix[0, 0] call m; · matrix[0, 3] (열 고정 · 행만 실행 중에) · jaw.setMatrixRow(n, "m"); · jaw.setMatrixColumn(n, "m"); (줄이면 잘림 · 늘리면 0) · 크기를 정하기 전에 계산에 쓰면 필요한 크기의 0 행렬로 보고 한 번 알림
 - 동적 함수: var dynFunc call f(float a, double b, int c); — 매개변수도 변수로 만듦 (같은 이름의 int · float · bit 변수가 있으면 그것을 씀) · f = a * b + c; 로 식을 넣고 (실행 중에 바꿀 수 있음) f(1, 2, 3) · f() (지금 값) 로 계산
+- 복소수: var comp call a; — a.rl (실수부) · a.im (허수부) 는 double · a = 3; · a = 3 + 4i; (숫자 뒤 i = 허수) · a.rl = b; · a.im = b; (허수부만) · + - * / ** -a == != · abs(a) · 출력 3+4i
+- 끝없는 int: jaw.setInfinite("n"); — 고른 int 변수는 자릿수 제한 없음 (+ - * / % 비교 · 30! 처럼 큰 수도 정확히) · 보통 int 는 그대로 32비트 · 큰 값을 보통 int 에 넣으면 32비트로 감음
 
 0.10.4
 추가

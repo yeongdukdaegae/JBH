@@ -5,7 +5,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_FNREF: return e->ty;   /* 다시 검사할 때 */
     case N_LAMBDA: lambdaCheck(e, sc, ns); return e->ty;
     case N_NUM:
-        if (!e->isFloat && e->num > 2147483647) E(e, "int 범위(최대 2147483647)를 넘는 숫자입니다");
+        if (e->cpx) return e->ty = TY_COMP;   /* 3i — 허수 */
+        if (!e->isFloat && e->num > 2147483647) { BIGLIT++; e->big = 2; }   /* 큰 정수 글자: jaw.setInfinite 변수의 식에만 (검사가 끝난 뒤 bigMark 가 확인) */
         return e->ty = e->isFloat ? TY_FLOAT : TY_INT;
     case N_STR: if (e->tyLit && !e->tyOk) E(e, "형식 '%s' 은(는) 값 자리에 쓸 수 없습니다 — jaw.transmittToOther(\"id\", 값, 형식) · jaw.TmCn(\"id\", 형식) 의 마지막 값에만 씁니다", e->str); return e->ty = TY_STRING;
     case N_BOOL: return e->ty = TY_BIT;
@@ -116,6 +117,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!mod_use(M, e->lib)) {   /* 변수.필드 — 그 변수가 Type 으로 만든 값이면 */
             Info *vi = look(e->lib, sc, ns);
             if (vi && isRec(vi->ty)) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }
+            if (vi && vi->ty == TY_COMP) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }   /* z.rl · z.im */
             if (vi && !isL(vi->ty) && !dbg_has_id(e->lib)) E(e, "'%s.%s' — '.필드' 는 Type 으로 만든 값에만 씁니다 ('%s' 은(는) %s)", e->lib, e->name, e->lib, tyTxt(vi->ty, NULL));
         }
         Info *li = listOf(e->lib, sc, ns);
@@ -191,6 +193,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
         int t = ex(e->a, sc, ns);
+        if (t == TY_COMP) {   /* 복소수의 실수부 · 허수부 (double) */
+            e->cpx = !strcmp(e->name, "rl") ? 1 : !strcmp(e->name, "im") ? 2 : 0;
+            if (!e->cpx) E(e, "복소수에는 '.%s' 이(가) 없습니다 (.rl = 실수부 · .im = 허수부)", e->name);
+            e->fld = e->cpx - 1; return e->ty = TY_FLOAT;
+        }
         if (t == TY_ANY) E(e, "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다", e->name, e->name);
         if (!isRec(t)) E(e, "'.%s' 은(는) Type 으로 만든 값의 필드에만 씁니다 (받은 형식: %s)", e->name, tyTxt(t, e->a));
         int k = rec_field(t, e->name); RecType *R = &JB_RECS[t - TY_REC];
@@ -405,6 +412,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
             int anyF = 0, t0 = TY_INT;
+            if (!strcmp(e->name, "abs") && e->args.n == 1 && ex(e->args.v[0], sc, ns) == TY_COMP) { e->cpx = 1; return e->ty = TY_FLOAT; }   /* abs(z) = 복소수의 크기 */
             for (int i = 0; i < e->args.n; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns);
                 if (!isNumA(a, t, 0)) E(a, "'%s' 에는 숫자만 넣을 수 있습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
@@ -455,6 +463,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (t != TY_MATRIX) E(e, "'^' 는 행렬의 전치입니다 (^m) — 거듭제곱은 ** (받은 형식: %s)", tyTxt(t, e->a));
             e->dims[0] = mdim(e->a, 1); e->dims[1] = mdim(e->a, 0); e->hasDims = 1; return e->ty = TY_MATRIX;
         }
+        if (t == TY_COMP) { if (e->op != '-') E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (-z 만 됨)", o); return e->ty = TY_COMP; }   /* -z */
         if (t == TY_MATRIX && e->op == '-') { e->dims[0] = mdim(e->a, 0); e->dims[1] = mdim(e->a, 1); e->hasDims = 1; return e->ty = TY_MATRIX; }   /* -m */
         if (t == TY_MATRIX) E(e, "행렬에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_DATA) E(e, "data 에는 '%s' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)", o);
@@ -473,6 +482,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if ((op == 'e' || op == 'n') && (a == b || a == TY_ANY || b == TY_ANY)) return e->ty = TY_BIT;
             if (op == 'e' || op == 'n') E(e, "%s 와 %s 는 비교할 수 없습니다 (같은 형식끼리만)", ty_name(a), ty_name(b));
             E(e, "%s 에는 '%s' 를 쓸 수 없습니다 (== · != 와 문자열과 + 로 이어 붙이기만 됨)", ty_name(isRec(a) || isFn(a) ? a : b), os);
+        }
+        if (a == TY_COMP || b == TY_COMP) {   /* 복소수 (0.11.1): + - * / ** · == != · 숫자와 섞으면 허수부 0 */
+            if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
+            int o = a == TY_COMP ? b : a; Node *on = a == TY_COMP ? e->b : e->a;
+            if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
+            if (o != TY_COMP && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "복소수와 %s 는 '%s' 로 계산할 수 없습니다 (복소수 · 숫자끼리만)", tyTxt(o, on), os);
+            if (op == 'e' || op == 'n') return e->ty = TY_BIT;
+            if (op == '+' || op == '-' || op == '*' || op == '/' || op == 'P') return e->ty = TY_COMP;
+            E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (+ - * / ** == != 만 · 크기 비교는 abs(z) 로)", os);
         }
         if ((isL(a) || isL(b)) && !(op == '+' && (a == TY_STRING || b == TY_STRING)) && !((op == 'e' || op == 'n') && (a == TY_ANY || b == TY_ANY)))
             E(e, "리스트에는 '%s' 를 쓸 수 없습니다 (항목 list[번호] 는 계산할 수 있고, 문자열과 + 로 이어 붙일 수는 있음)", os);

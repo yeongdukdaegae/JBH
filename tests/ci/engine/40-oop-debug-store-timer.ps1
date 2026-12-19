@@ -88,6 +88,11 @@ dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force
 $mx = cmd /c "dist\bin\jdh.exe run MxGame < NUL 2>&1"; $mx
 foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
+# 복소수 comp · 무한 자릿수 int (0.11.1)
+dist\bin\jdh.exe new project CxGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\comp-main.jb CxGame\main.jb -Force
+$cx = cmd /c "dist\bin\jdh.exe run CxGame < NUL 2>&1"; $cx
+foreach ($e in @('zero 0+0i 2+0i', 'parts 3+4i 3 4 abs 5', 'ops 4+2i 2+6i 11-2i -1+2i', 'pow -7+24i -1+0i 2+1i -3-4i', 'cmp 1 1 1', 'assign 2.5+2.5i', 'copy 3+4i 100+4i', 'func 0+2i -7', 'list [3+4i, 0+2i]', 'big 265252859812191058636308480000000', 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280', 'bigsign -37893265687455865519472640000000 0 1 1', 'wrap 1312754386 float 2.65253e+32', 'pow2 340282366920938463463374607431768211456', 'fact 25 = 15511210043330985984000000', 'normal 2076180480')) { if ($cx -notcontains $e) { Write-Host "✖ 없음 (복소수 · 무한 int): $e"; $bad++ } }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

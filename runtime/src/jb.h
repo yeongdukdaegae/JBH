@@ -24,18 +24,20 @@ const char *jb_intern(const char *s, size_t n);
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */
 
 /* ---------- 토큰 ---------- */
-enum { T_INT, T_FLOAT, T_STR, T_ID, T_KW, T_TYPE, T_OP, T_EOF };
+enum { T_INT, T_FLOAT, T_STR, T_ID, T_KW, T_TYPE, T_OP, T_EOF, T_IMAG };   /* T_IMAG = 허수 글자 3i · 2.5i (0.11.1) */
 typedef struct { int t, line; const char *v; double num; char raw[32]; } Tok;
 Tok *jb_lex(const char *src, const char *file, int *count);
 
 /* ---------- 값 (숫자는 JS 처럼 모두 double · 형식은 검사기가 정함) ---------- */
-enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN };   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
+enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN, V_CPX, V_BIG };   /* V_CPX: 복소수 (u.cx = [실수부, 허수부]) · V_BIG: 무한 자릿수 정수 (jaw.setInfinite) */   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
 typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
-typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
+typedef struct Big Big;
+typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; double *cx; Big *bg; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared: jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
+struct Big { int neg, n; uint32_t *d; };   /* 무한 자릿수 정수: 10⁹ 진법 · d[0] = 가장 낮은 자리 · n = 0 이면 0 */
 struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc: 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
 Value v_num(double n);
@@ -43,6 +45,12 @@ Value v_str(const char *s);
 Value v_strown(char *s);
 Value v_list(int comp);
 Value v_mat(int r, int c);
+Value v_cpx(double re, double im);
+Value v_bigd(double x);          /* 정수 부분 (소수점 아래 버림) → 무한 자릿수 */
+Value v_bigs(const char *s, int *ok);   /* "−123…" → 무한 자릿수 (ok = 0 이면 숫자가 아님) */
+char *big_str(const Big *b);
+double big_i32(const Big *b);
+double big_dbl(const Big *b);
 Value v_copy(Value v);          /* 안쪽까지 복사 (JS deepCopy) */
 List *l_mut(Value *v);         /* 바꾸기 전에: 나눠 쓰는 리스트면 이 값만 따로 복사 (복사 지연) */
 Value v_own(Value v);           /* 리스트에 넣을 때: ev 가 만든 값을 그대로 가짐 (복사 없음) */
@@ -66,7 +74,7 @@ unsigned char *data_bytes(Value v, size_t *n, int *own);
 
 /* ---------- 형식 ---------- */
 enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMPOUND, TY_ANY,
-       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN };   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
+       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN, TY_COMP };   /* TY_COMP = var comp call z (복소수 · 0.11.1) */   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 /* 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
@@ -116,6 +124,7 @@ typedef struct Info {
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
     int cap;   /* 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
     int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
+    int inf;   /* jaw.setInfinite("이름") — 무한 자릿수 int */
     struct Node *dynDecl; int dynNs;   /* dynFunc 변수: 선언 (매개변수) · 선언한 범위 깊이 (몸통은 이 깊이까지 보이는 변수만) */
 } Info;
 /* 명령의 대상 */
@@ -188,6 +197,8 @@ struct Node {
     int pub;
     int tyLit, tyOk;  /* 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
     int matF;   /* 행렬 함수: 1 revMatrix · 2 determinant (0.11.1) */
+    int cpx;    /* N_FIELD: 복소수의 1 = .rl · 2 = .im · N_NUM: 1 = 허수 글자 (3i) · N_CALL abs: 1 = 복소수의 크기 */
+    int big;    /* 이 식이 jaw.setInfinite 변수를 씀 → 무한 자릿수로 계산 (검사가 끝난 뒤 정함 · 컴파일러는 이 몸통을 해석기에 맡김) */
     int dyn; unsigned char *dynOld;   /* var dynFunc call f(형식 a, …) — 매개변수마다 1 = 이미 있던 변수를 씀 (검사기가 정함) */
     int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
     int priv;   /* var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */

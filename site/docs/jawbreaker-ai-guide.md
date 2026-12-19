@@ -216,6 +216,7 @@ run{
 
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
+- **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).
@@ -378,6 +379,28 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
 //   a *= 2;   a += b;                   compound assignment works too
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
+//
+// ── Complex numbers (comp · 0.11.1) ──────
+//   var comp call a;                    starts at 0+0i · real part a.rl · imaginary part a.im (both double)
+//   a = 3;                              a number gives imaginary part 0 (= 3+0i)
+//   a = 3 + 4i;                         i after a number = imaginary (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               change one part (a.im = b sets the imaginary part to b)
+//   var float call r = a.rl;            parts read like float
+//   a + b  a - b  a * b  a / b  -a      numbers can be mixed in (result is comp)
+//   a ** 2   a ** 0.5                   power (integer = repeated multiply · otherwise principal value)
+//   a == b   a != b                     equality (no < > · use abs(a) for size)
+//   abs(a)                              magnitude √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
+//
+// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+//   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  comparisons  print · string joining as usual (/ truncates toward 0 · % takes the dividend's sign)
+//   var int call k = n;                 into a normal int it wraps to 32 bits · into a float it becomes the nearest float
+//   · ** is float, so repeat * for big powers · not for parameters, public variables or variables captured by lambdas
 //
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)

@@ -205,6 +205,12 @@ int exec(Node *s, Env *env) {
     switch (s->k) {
     case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
     case N_FASSIGN: {   /* 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+        if (s->a->cpx) {   /* z.rl = 식; · z.im = 식; (복소수의 한쪽만 바꿈) */
+            double x = evn(s->expr, env); Value *p = ev_refw(s->a->a, env);
+            if (!p) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
+            if (p->k != V_CPX) { double z[2]; cOf(*p, z, s->a->a); v_free(p); *p = v_cpx(z[0], z[1]); }
+            p->u.cx[s->a->cpx - 1] = x; return S_OK;
+        }
         Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
         Value *p = ev_refw(s->a, env);
         if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
@@ -249,6 +255,10 @@ int exec(Node *s, Env *env) {
             sl->priv = 1; return S_OK;
         }
         if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
+        if (s->info && s->info->inf) {   /* jaw.setInfinite 가 고른 int: 선언부터 무한 자릿수 */
+            Value v = s->expr ? chkd(ev(s->expr, env), s->expr) : v_num(0); Big *b = bOf(v, s->expr ? s->expr : s); v_free(&v);
+            Slot *sl = env_def(env, s->name, s->ty, NULL, bVal(b)); sl->inf = 1; return S_OK;
+        }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
@@ -310,7 +320,11 @@ int exec(Node *s, Env *env) {
                 return S_OK;
             }
         }
-        if (numTy(sl->ty) && numTy(s->expr->ty) && !s->expr->chk && sl->v.k == V_NUM) {   /* 숫자 → 숫자 변수: 값을 만들지 않고 (dco · co 와 같은 변환) */
+        if (sl->inf) {   /* jaw.setInfinite 변수: 무한 자릿수로 받음 (float 은 소수점 아래 버림) */
+            Value v = chkd(ev(s->expr, env), s->expr); Big *b = bOf(v, s->expr); v_free(&v);
+            sl = slot_of(s->info, s->name, env, s); v_free(&sl->v); sl->v = bVal(b); return S_OK;
+        }
+        if (numTy(sl->ty) && numTy(s->expr->ty) && !s->expr->chk && !s->expr->big && sl->v.k == V_NUM) {   /* 숫자 → 숫자 변수: 값을 만들지 않고 (dco · co 와 같은 변환) */
             double x = evn(s->expr, env);
             sl = slot_of(s->info, s->name, env, s);
             sl->v.u.n = sl->ty == TY_INT ? i32(x) : sl->ty == TY_BIT ? (x != 0) : x; return S_OK;

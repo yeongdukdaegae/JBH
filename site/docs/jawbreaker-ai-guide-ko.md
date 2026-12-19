@@ -216,6 +216,7 @@ run{
 
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
+- **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
@@ -386,6 +387,28 @@ run{
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  계산 결과의 성분을 바로
 //   a *= 2;   a += b;                   복합 대입도 그대로
 //   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
+//
+// ── 복소수 (comp · 0.11.1) ──────────────
+//   var comp call a;                    0+0i 로 시작 · 실수부 a.rl · 허수부 a.im (둘 다 double)
+//   a = 3;                              숫자를 넣으면 허수부 0 (= 3+0i)
+//   a = 3 + 4i;                         4i · 1.5i 처럼 숫자 뒤에 i = 허수
+//   a.rl = 2;   a.im = 5;               한 부분만 바꿈 (a.im = b 이면 허수부가 b)
+//   var float call r = a.rl;            부분은 float 처럼 읽음
+//   a + b  a - b  a * b  a / b  -a      숫자와 섞어도 됨 (결과는 comp)
+//   a ** 2   a ** 0.5                   거듭제곱 (정수 = 곱셈 · 그 밖 = 주값)
+//   a == b   a != b                     같은지 (< > 는 없음 · 크기는 abs(a))
+//   abs(a)                              크기 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 를 int · float 변수에 그냥 넣을 수는 없음 (a.rl · abs(a) 로 꺼냄)
+//
+// ── 끝없는 int (jaw.setInfinite · 0.11.1) ──
+//   보통 int 는 32비트 (−2147483648 ~ 2147483647 · 넘치면 감음)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 은 자릿수 제한 없는 정수 (같은 범위 어디에 써도 선언부터)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  비교  print · 글자 잇기 그대로 (/ 는 몫 · 0 쪽으로 버림 · % 는 나뉘는 수의 부호)
+//   var int call k = n;                 보통 int 에 넣으면 32비트로 감음 · float 에 넣으면 가장 가까운 소수
+//   · ** 는 float 이라 큰 거듭제곱은 * 를 되풀이 · 매개변수 · public · 익명 함수에 갇힌 변수에는 못 씀
 //
 // ── 리스트 (list) ──────────────────────
 //   var list call myList;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)

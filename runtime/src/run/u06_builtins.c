@@ -248,6 +248,11 @@ int jaw_call(Node *c, Env *env) {
         Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = d;
         free(raw); return S_OK;
     }
+    if (!strcmp(n, "setInfinite")) {   /* 검사기가 선언부터 무한 자릿수로 정함 — 여기서는 그 칸을 확인 (값이 이미 보통 int 면 바꿈) */
+        Slot *sl = slot_of(c->jinfo, c->jname, env, c);
+        if (!sl->inf) { Big *b = bOf(sl->v, c); v_free(&sl->v); sl->v = bVal(b); sl->inf = 1; }
+        return S_OK;
+    }
     if (!strcmp(n, "setMatrixRow") || !strcmp(n, "setMatrixColumn")) {   /* 행렬 크기 바꾸기 — 줄이면 잘린 칸은 사라짐 · 늘리면 새 칸은 0 */
         int col = n[9] == 'C'; double k = evn(c->args.v[0], env);
         if (!(k >= 0 && k <= 100000)) RT(c->args.v[0], "%s 수는 0 ~ 100000 입니다 (받은 값: %g)", col ? "열" : "행", k);

@@ -24,7 +24,7 @@ static char dbuf[256];
 static const char *desc(Tok *t) {
     if (t->t == T_EOF) return "파일 끝";
     if (t->t == T_STR) return "문자열";
-    snprintf(dbuf, sizeof dbuf, "'%s'", t->t == T_INT || t->t == T_FLOAT ? t->raw : t->v); return dbuf;
+    snprintf(dbuf, sizeof dbuf, "'%s'", t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG ? t->raw : t->v); return dbuf;
 }
 #define E(...) jb_fail(S->file, T()->line, __VA_ARGS__)
 #define EL(l, ...) jb_fail(S->file, (l), __VA_ARGS__)
@@ -256,7 +256,7 @@ static Node *primary(void) {
     }
     dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
-    if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
+    if (t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t != T_INT; n->cpx = t->t == T_IMAG; n->str = (char *)t->v; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
     if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return withIdx(e); }   /* (a + b)[0, 1] — 계산 결과에서 바로 성분 */
@@ -346,7 +346,7 @@ static Node *unary(void) {
 static int NOTJ(const char *v) { return !strcmp(v,"and")||!strcmp(v,"or")||!strcmp(v,"xor")||!strcmp(v,"nand")||!strcmp(v,"nor")||!strcmp(v,"not"); }
 static int termStart(void) {
     Tok *t = T();
-    if (t->t == T_STR || t->t == T_INT || t->t == T_FLOAT) return 1;
+    if (t->t == T_STR || t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG) return 1;
     if (t->t == T_OP) return !strcmp(t->v, "(");
     if (t->t == T_KW) return !strcmp(t->v,"obj")||!strcmp(t->v,"cam")||!strcmp(t->v,"spk")||!strcmp(t->v,"true")||!strcmp(t->v,"false");
     return t->t == T_ID && !NOTJ(t->v);
@@ -437,7 +437,7 @@ static NodeList block(void) {
 static int tyOf(const char *v) {
     if (!strcmp(v,"int")) return TY_INT; if (!strcmp(v,"float")) return TY_FLOAT; if (!strcmp(v,"string")) return TY_STRING;
     if (!strcmp(v,"bit")) return TY_BIT; if (!strcmp(v,"matrix")) return TY_MATRIX; if (!strcmp(v,"list")) return TY_LIST;
-    if (!strcmp(v,"data")) return TY_DATA;
+    if (!strcmp(v,"data")) return TY_DATA; if (!strcmp(v,"comp")) return TY_COMP;
     return TY_COMPOUND;
 }
 static void mDims(int *d, int isVar) {
