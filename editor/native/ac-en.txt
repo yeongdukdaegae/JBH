@@ -204,6 +204,7 @@ Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neu
 Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · remove the model
 Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · average validation loss (last epoch · -1 if none)
 Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · metric — loss · mse · rmse · mae · r2 · accuracy · coverage · width (intervals) / train · val · all (original units)
+Neuron	coef	func	(string.model, string.term, string.what) → float	coef("$0", "x1", "p")	Neuron · one regression term — coef · se · t · p · lo · hi
 Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 1 if early stopping stopped training
 Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · load a CSV (columns = "name,name" · [number, …] · header auto · rows with blanks · NA skipped)
 Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · predict every CSV row and write it with pred columns added · plus pred_lo · pred_hi with an ensemble
@@ -216,6 +217,16 @@ Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neu
 Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · prediction interval level (default 0.95)
 Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound variable")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k-fold cross-validation → [["r2", mean], ["r2Sd", std], …] (the model itself is untouched)
 Neuron	predictInterval	builtin	(string.model, any.input) as ("list variable")	predictInterval("$0", []) as ("pi");	Neuron · prediction interval [mean, low, high] (linear + ensemble)
+Neuron	setRegression	builtin	(string.model, int.inputs, int.degree)	setRegression("$0", 1, 2);	Neuron · regression (least squares) · inputs · degree (1 line · 2 curve · up to 5) · fit with nn.train("m", 1)
+Neuron	setInteraction	builtin	(string.model, bit.on)	setInteraction("$0", 1);	Neuron · interaction terms x_i*x_j for a regression (1 = on)
+Neuron	setRobust	builtin	(string.model, bit.on)	setRobust("$0", 1);	Neuron · robust HC3 standard errors for a regression (1 = on)
+Neuron	summary	builtin	(string.model) as ("compound variable")	summary("$0") as ("s");	Neuron · regression results → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model, string.input) as ("list variable")	optimum("$0", "x1") as ("o");	Neuron · peak of a quadratic [x*, low, high, standard error, 1 max · -1 min]
+Neuron	meanInterval	builtin	(string.model, any.input) as ("list variable")	meanInterval("$0", []) as ("ci");	Neuron · confidence interval of the mean [mean, low, high] (regression · ensemble)
+Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neuron · split — random · group (keeps groups whole) · time (in order) · auto
+Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
+Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
+Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)

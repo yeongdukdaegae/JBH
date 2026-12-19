@@ -79,6 +79,10 @@ $ncv = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $ncv
 foreach ($e in @('cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]', 'cv untouched epochs=0', 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]', 'pi lo<mean<hi=[1][1] near=[1]', 'predict=mean [1]', 'import same=[1][1][1]')) { if ($ncv -notcontains $e) { Write-Host "✖ 없음 (Neuron CV): $e"; $bad++ } }
 $pi = Get-ChildItem -Recurse -Filter pi.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pi -or (Get-Content $pi.FullName)[0] -ne 'temp,pressure,pred,pred_lo,pred_hi') { Write-Host '✖ nn.predictCsv 의 구간 열이 없습니다'; $bad++ }
+# 회귀 · 추론 통계 (Neuron 0.11.1): statsmodels 와 같은 값 · 묶음 · 시간 교차 검증 · 중요도
+Copy-Item tests\fixtures\neuron-reg.jb NnGame\main.jb -Force
+$rg = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $rg
+foreach ($e in @('coef [2.95769, 2.13005, -0.166305]', 'se [0.20338, 0.0946242, 0.00911366]', 'p [4.89766e-07, 1.60553e-08, 8.36348e-08]', 'r2 0.988194 adj 0.985242 F 334.808 pF 1.94278e-08 aic 4.65873 df 8', 'optimum [6.40404, 6.1538, 6.65429, 0.108519, 1]', 'pred [9.17525, 8.49978, 9.85072]', 'mean [9.17525, 8.89722, 9.45328]', 'hc3 se [0.160951, 0.092588, 0.00837066] F 354.794', 'import 2.13005 0.092588', 'group cv folds 4 r2>0.5 1 rmse 2.05592', 'time cv folds 3 rmse 2.25641', 'importance ["x1", "x2"] fert>junk 1')) { if ($rg -notcontains $e) { Write-Host "✖ 없음 (회귀): $e"; $bad++ } }
 # 행렬 (0.11.1): 번호 0 부터 · 계산 · 역행렬 · 행렬식 · 실행 중 크기 · 동적 함수
 dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force

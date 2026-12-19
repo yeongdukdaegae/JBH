@@ -271,11 +271,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
         }
         int nnv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NN_ID);
-        if (nnv && (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || !strcmp(e->name, "metric") || !strcmp(e->name, "classify") || !strcmp(e->name, "dataCount") || !strcmp(e->name, "epochCount") || !strcmp(e->name, "isStopped"))) {   /* nn.loss("m") · nn.metric("m", "r2", "val") · nn.classify("m", 입력) … */
-            int met = !strcmp(e->name, "metric"), want = met ? 3 : !strcmp(e->name, "classify") ? 2 : 1;
-            if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)%s", e->name, want, e->args.n, met ? " — nn.metric(\"모델\", \"r2\", \"val\")" : "");
+        if (nnv && (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || !strcmp(e->name, "metric") || !strcmp(e->name, "classify") || !strcmp(e->name, "dataCount") || !strcmp(e->name, "epochCount") || !strcmp(e->name, "isStopped") || !strcmp(e->name, "coef"))) {   /* nn.loss("m") · nn.metric("m", "r2", "val") · nn.classify("m", 입력) … */
+            int met = !strcmp(e->name, "metric") || !strcmp(e->name, "coef"), cf = !strcmp(e->name, "coef"), want = met ? 3 : !strcmp(e->name, "classify") ? 2 : 1;
+            if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)%s", e->name, want, e->args.n, met ? (cf ? " — nn.coef(\"회귀\", \"항\", \"p\")" : " — nn.metric(\"모델\", \"r2\", \"val\")") : "");
             int pt = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 의 첫 값은 모델 이름 (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
-            if (met) for (int i = 1; i < 3; i++) { int t2 = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t2, TY_STRING)) E(e->args.v[i], "metric 의 %d번째 값은 문자열입니다 (%s) — 받은 형식: %s", i + 1, i == 1 ? "loss · mse · rmse · mae · r2 · accuracy" : "train · val · all", tyTxt(t2, e->args.v[i])); }
+            if (met) for (int i = 1; i < 3; i++) { int t2 = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t2, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열입니다 (%s) — 받은 형식: %s", e->name, i + 1, cf ? (i == 1 ? "항 이름: intercept · temp · temp^2 · temp*pressure" : "coef · se · t · p · lo · hi") : i == 1 ? "loss · mse · rmse · mae · r2 · accuracy" : "train · val · all", tyTxt(t2, e->args.v[i])); }
             if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }

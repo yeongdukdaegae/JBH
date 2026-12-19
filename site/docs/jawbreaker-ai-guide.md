@@ -207,14 +207,14 @@ run{
 | PageJaw | `Use PageJaw call pj;` | scrolling web pages | |
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
-| Neuron | `Use Neuron call nn;` | machine learning, data estimation (CSV, validation, cross-validation, prediction intervals, metrics; 0.11.1) | |
+| Neuron | `Use Neuron call nn;` | machine learning, data estimation, regression with inference (CSV, validation, cross-validation, prediction intervals, metrics, coefficients and p values, group and time splits, importance; 0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
 ---
 
 ## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
-- **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel`; see the appendix).
+- **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
@@ -2451,6 +2451,32 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   nn.metric("m", "coverage", "val") = share of true values inside the interval (should be near the level) · "width" = mean interval width (original units)
 //   · on test data (2000 rows · noise std 1 · 95 %) the real coverage was 0.98 — intervals come out a little wide (conservative)
 //   · trust intervals only inside the range the data covered — outside it (extrapolation) members can be wrong together
+//
+// ── Regression and inference (0.11.1): "does this variable matter, how much, with what error" ──
+//   nn.setRegression("m", inputs, degree);   least-squares regression: 1 = line · 2 = quadratic (has a peak) · 3 to 5 · one output
+//       · terms: intercept · x · x^2 … (input names from the CSV header, otherwise x1 x2 …) · data via addData · loadCsv as usual
+//       · nn.train("m", 1); fits in one go (no epochs, the number is ignored) · validation rows (setValidation) are left out of the fit
+//       · normalization, ensembles, learning rate, L2 and early stopping are not used (error)
+//   nn.setInteraction("m", 1);       also interaction terms x_i*x_j (do two inputs act together)
+//   nn.setRobust("m", 1);            heteroscedasticity-robust standard errors (HC3), for error size that changes from place to place · F becomes Wald
+//   nn.summary("m") as ("s");        s = [["n", rows], ["nTerms", terms], ["df", n - terms], ["r2", …], ["adjR2", …], ["sigma", residual SD],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [names]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      expression: one term's coef · se · t · p · lo · hi (lo · hi = confidence interval of the coefficient; level = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   peak of a quadratic → [x*, low, high, standard error, 1 = maximum · -1 = minimum] (delta method)
+//   nn.predictInterval("m", input) as ("pi");   prediction interval for a new observation (t distribution) · nn.meanInterval = confidence interval of the mean (no noise, narrower)
+//   · p from the t distribution (df = n - terms) · computed by QR decomposition · same as statsmodels OLS to 6 significant digits (tools/nnbench.py)
+//   · collinearity (a constant column, a multiple of another column, the square of a two-valued column) is an error naming the term
+//   · a small p means "if the effect were 0, data like this would be unlikely"; it is not causation, and with many terms some small p values appear by chance
+//
+// ── Group and time splits, variable importance (0.11.1) ──
+//   nn.setGroup("m", "fieldA");      group of the following addData rows (same field · patient · school) · "" = none
+//   nn.setGroupColumn("m", "field"); loadCsv reads this column as the group (rows with an empty cell are skipped)
+//   nn.setSplit("m", "group");       validation and cross-validation keep groups whole; the same group on both sides inflates the score
+//       · "time" = the order rows were added is time: validation is the last rows · cross-validation trains on earlier blocks and scores the next one (k + 1 blocks)
+//       · "random" · "auto" (default: group when there are groups)
+//   nn.importance("m", "val", 10) as ("imp");   permutation importance: how much the error (MSE · loss for classifiers) grows when one input column is shuffled · 10 repeats
+//       · imp = [["base", before], ["names", [inputs]], ["increase", [growth]], ["sd", [repeat SD]]] · near 0 = the column is not used
+//       · similar columns share credit and can both come out small · works for networks and regression
 //
 // ── e.g. XOR — a problem one straight line cannot split ──
 //   Use jawbreaker call jaw;

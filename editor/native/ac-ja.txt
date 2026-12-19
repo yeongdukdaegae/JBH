@@ -204,6 +204,7 @@ Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neu
 Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · モデルを消す
 Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · 検証データの平均損失 (最後の世代 · なければ -1)
 Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指標 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区間) / train · val · all (元の単位)
+Neuron	coef	func	(string.model, string.term, string.what) → float	coef("$0", "x1", "p")	Neuron · 回帰の項 1 つの値 — coef · se · t · p · lo · hi
 Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 早期終了で止まっていれば 1
 Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · CSV を読み込む (列 = "名前,名前" · [番号, …] · ヘッダー自動 · 空欄 · NA の行は飛ばす)
 Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · CSV の各行を予測して pred 列を付けて書く · アンサンブルなら pred_lo · pred_hi も
@@ -216,6 +217,16 @@ Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neu
 Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · 予測区間の水準 (既定 0.95)
 Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound 変数")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 分割交差検証 → [["r2", 平均], ["r2Sd", 標準偏差], …] (元のモデルはそのまま)
 Neuron	predictInterval	builtin	(string.model, any.input) as ("list 変数")	predictInterval("$0", []) as ("pi");	Neuron · 予測区間 [平均, 下, 上] (linear + アンサンブル)
+Neuron	setRegression	builtin	(string.model, int.inputs, int.degree)	setRegression("$0", 1, 2);	Neuron · 回帰 (最小二乗) · 入力数 · 次数 (1 直線 · 2 曲線 · ~5) · nn.train("m", 1) で当てはめ
+Neuron	setInteraction	builtin	(string.model, bit.on)	setInteraction("$0", 1);	Neuron · 回帰に交互作用項 x_i*x_j (1 = オン)
+Neuron	setRobust	builtin	(string.model, bit.on)	setRobust("$0", 1);	Neuron · 回帰の頑健標準誤差 HC3 (1 = オン)
+Neuron	summary	builtin	(string.model) as ("compound 変数")	summary("$0") as ("s");	Neuron · 回帰の結果 → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model, string.input) as ("list 変数")	optimum("$0", "x1") as ("o");	Neuron · 2次回帰の頂点 [x*, 下, 上, 標準誤差, 1 最大 · -1 最小]
+Neuron	meanInterval	builtin	(string.model, any.input) as ("list 変数")	meanInterval("$0", []) as ("ci");	Neuron · 平均の信頼区間 [平均, 下, 上] (回帰 · アンサンブル)
+Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neuron · 分割 — random · group (グループごと) · time (順番に) · auto
+Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 続く addData のグループ ("" = なし)
+Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv がこの列をグループとして読む
+Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 変数")	importance("$0", "val", 10) as ("imp");	Neuron · 順列重要度 → [["names", …], ["increase", …], ["sd", …]] (データ · 回数)
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · ホスト · シリアル番号の部屋を開く (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · シリアル番号で入る
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · ホスト · 部屋コード (10 文字)

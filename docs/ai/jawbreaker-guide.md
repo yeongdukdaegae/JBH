@@ -205,7 +205,7 @@ run{
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
-| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 0.11.1) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
@@ -214,7 +214,7 @@ run{
 
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.11.1 · 전부는 패치노트)
 
-- **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 부록 참고).
+- **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -863,6 +863,32 @@ run{
 //   nn.metric("m", "coverage", "val") = 실제 값이 구간 안에 든 비율 (수준과 비슷해야 맞음) · "width" = 평균 구간 폭 (원래 단위)
 //   · 검사 데이터 (2000줄 · 잡음 표준편차 1 · 95 %) 에서 실제로 든 비율 0.98 — 구간은 조금 넓게 (보수적으로) 나옴
 //   · 구간은 데이터가 있던 범위 안에서만 믿을 것 — 범위 밖 (외삽) 은 구성원이 비슷하게 틀릴 수 있음
+//
+// ── 회귀 · 추론 통계 (0.11.1) — "이 변수가 영향을 주는가 · 그 크기와 오차는" ──
+//   nn.setRegression("m", 입력 수, 차수);   최소 제곱 회귀 — 1 = 직선 · 2 = 2차 곡선 (꼭짓점) · 3 ~ 5 · 출력 하나
+//       · 항: intercept · x · x^2 … (입력 이름은 CSV 머리줄 · 없으면 x1 x2 …) · 데이터는 addData · loadCsv 그대로
+//       · nn.train("m", 1); 로 한 번에 맞춤 (세대 없음 · 숫자는 무시) · 검증 줄 (setValidation) 은 빼고 맞춤
+//       · 정규화 · 앙상블 · 속도 · L2 · 조기 멈춤은 쓰지 않음 (오류)
+//   nn.setInteraction("m", 1);       교호작용 항 x_i*x_j 도 (두 입력이 함께 작용하는가)
+//   nn.setRobust("m", 1);            이분산 강건 표준오차 (HC3) — 오차 크기가 곳마다 다를 때 · F 는 Wald 로
+//   nn.summary("m") as ("s");        s = [["n", 줄], ["nTerms", 항 수], ["df", n - 항], ["r2", …], ["adjR2", …], ["sigma", 잔차 표준편차],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [항 이름]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      식: 항 하나의 coef · se · t · p · lo · hi (lo · hi = 계수의 신뢰구간 · 수준 = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   2차 회귀의 꼭짓점 → [x*, 아래, 위, 표준오차, 1 = 최대 · -1 = 최소] (델타 방법)
+//   nn.predictInterval("m", 입력) as ("pi");   새 관측의 예측 구간 (t 분포) · nn.meanInterval = 평균의 신뢰구간 (잡음 빼고 · 더 좁음)
+//   · p 는 t 분포 (자유도 n - 항) · 계산은 QR 분해 · statsmodels OLS 와 유효 숫자 6자리까지 같음 (tools/nnbench.py)
+//   · 공선성 (값이 모두 같은 열 · 다른 열의 배수 · 두 값뿐인 열의 제곱) 은 그 항 이름과 함께 오류
+//   · p 가 작다 = "효과가 0 이라면 이런 데이터가 나오기 어렵다" — 인과는 아님 · 여러 항을 보면 우연히 작은 p 도 나옴
+//
+// ── 묶음 · 시간 나누기 · 변수 중요도 (0.11.1) ──
+//   nn.setGroup("m", "밭A");          뒤따르는 addData 의 묶음 (같은 밭 · 환자 · 학교) · "" = 없음
+//   nn.setGroupColumn("m", "field");  loadCsv 가 이 열을 묶음으로 읽음 (빈칸이면 그 줄을 건너뜀)
+//   nn.setSplit("m", "group");        검증 · 교차 검증을 묶음째로 — 같은 묶음이 배우는 쪽과 재는 쪽에 함께 있으면 성능이 부풀려짐
+//       · "time" = 넣은 순서가 시간: 검증은 마지막 줄들 · 교차 검증은 앞 구간으로 배우고 바로 뒤 구간을 잼 (k + 1 구간)
+//       · "random" · "auto" (기본: 묶음이 있으면 group)
+//   nn.importance("m", "val", 10) as ("imp");   순열 중요도 — 입력 열 하나만 섞었을 때 오차 (MSE · 분류는 손실) 가 늘어난 양 · 10번 평균
+//       · imp = [["base", 섞기 전], ["names", [입력]], ["increase", [늘어난 양]], ["sd", [반복 표준편차]]] · 0 근처 = 그 열을 안 씀
+//       · 서로 닮은 열은 몫을 나눠 가져 둘 다 작게 나올 수 있음 · 신경망 · 회귀 모두
 //
 // ── 예) XOR — 직선 하나로는 못 가르는 문제 ──
 //   Use jawbreaker call jaw;

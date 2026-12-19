@@ -42,6 +42,12 @@ typedef struct NetS {
     double *xbuf;                                /* 입력 한 줄 정규화 자리 */
     struct NetS **mem; int nMem; int *boot;      /* 앙상블 (nn.setEnsemble): 구성원 · 구성원마다 부트스트랩 줄 nTrain 개 */
     double level, *ev, *s2; int s2Ok;            /* 예측 구간: 수준 · 구성원 사이 분산 (정규화 단위) · OOB 잔차 분산 (원래 단위) */
+    /* 회귀 (nn.setRegression): 최소 제곱 (QR) · 계수 · 표준오차 · t · p · 신뢰구간 · F · AIC — 신경망 칸은 쓰지 않음 (출력 하나 · 정규화 끔) */
+    int ols, deg, inter, robust, olsOk, np;      /* 차수 · 교호작용 (x_i·x_j) · HC3 · 맞춤 끝 · 항 수 (절편 포함) */
+    double *beta, *C, *V;                        /* 계수 · (XᵀX)⁻¹ · 계수 공분산 (보통 = σ²·C · robust = HC3) */
+    double s2r, rss, tss, dfr, Fv, pF, llf; int nFit;   /* σ² · 잔차 제곱합 · 전체 제곱합 · 자유도 · F · F 의 p · 로그 가능도 · 맞춘 줄 수 */
+    char **inName;                               /* 입력 이름 (CSV 머리줄 · 없으면 x1 …) */
+    int *G, nG, capG, curG, split; char **gName, *gCol; /* 줄마다 묶음 번호 (-1 = 없음) · 묶음 이름 · nn.setGroup 의 지금 묶음 · 나누기 (0 자동 · 1 random · 2 group · 3 time) */
 } Net;
 static Net **NETS; static int NNETS;
 static void netFree(Net *k);
@@ -66,6 +72,9 @@ static void netFree(Net *k) {
     for (int l = 0; l < NN_MAX_LAYERS; l++) { free(k->W[l]); free(k->B[l]); free(k->gW[l]); free(k->gB[l]); free(k->mW[l]); free(k->vW[l]); free(k->mB[l]); free(k->vB[l]); free(k->bW[l]); free(k->bB[l]); free(k->a[l]); free(k->d[l]); }
     for (int m = 0; m < k->nMem; m++) netFree(k->mem[m]);
     free(k->mem); free(k->boot); free(k->ev); free(k->s2);
+    free(k->beta); free(k->C); free(k->V); free(k->G); free(k->gCol);
+    if (k->inName) for (int i = 0; i < k->sz[0]; i++) free(k->inName[i]);
+    free(k->inName); for (int g = 0; g < k->nG; g++) free(k->gName[g]); free(k->gName);
     free(k->X); free(k->Y); free(k->Xn); free(k->Yn); free(k->xm); free(k->xs); free(k->ym); free(k->ys); free(k->perm); free(k->hT); free(k->hV); free(k->xbuf);
     free(k->name); free(k);
 }
@@ -98,6 +107,7 @@ static Net *netAlloc(const char *name, const int *sz, int nl, int hid, int out, 
     for (int j = 0; j < no; j++) k->ys[j] = 1;
     k->xbuf = jb_alloc(sizeof(double) * (size_t)ni);
     k->level = 0.95; k->ev = jb_calloc(sizeof(double) * (size_t)no); k->s2 = jb_calloc(sizeof(double) * (size_t)no);
+    k->curG = -1;
     return k;
 }
 /* 처음 가중치: relu 앞은 He · 나머지는 Xavier (고른 분포) · 편향 0 */
@@ -127,8 +137,15 @@ static void inputOf(Net *k, Node *arg, Env *env, double *dst) {
 }
 
 /* ---- 앞으로 (a[0] 에 정규화한 입력이 들어 있음) ---- */
+static void olsRow(Net *k, const double *x, double *f);
 static void forwardN(Net *k, const double *xn) {
     memcpy(k->a[0], xn, sizeof(double) * (size_t)NI(k));
+    if (k->ols) {   /* 회귀: 예측 = β·φ(x) · ev = 평균의 분산 φᵀVφ · s2 = 잡음 분산 (정규화를 끄므로 xn = 원래 단위) */
+        int p = k->np; double f[256], y = 0, v = 0;
+        olsRow(k, xn, f);
+        for (int i = 0; i < p; i++) { y += k->beta[i] * f[i]; double t = 0; for (int j = 0; j < p; j++) t += k->V[(size_t)i * p + j] * f[j]; v += f[i] * t; }
+        k->a[1][0] = y; k->ev[0] = v > 0 ? v : 0; return;
+    }
     for (int l = 0; l + 1 < k->nl; l++) {
         int fi = k->sz[l], fo = k->sz[l + 1], last = l + 2 == k->nl, act = last ? k->out : k->hid;
         const double *W = k->W[l], *in = k->a[l]; double *o = k->a[l + 1];
@@ -163,6 +180,60 @@ static double probit(double p) {
     q = p - 0.5; r = q * q;
     return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 }
+/* ---- 분포 (회귀의 p · 구간) — 자체 구현 (어디서나 같은 결과) ----
+ *   lgam: Lanczos (g = 7 · 9항) · ibeta: 정규화한 불완전 베타 (연분수 · Lentz) */
+static double lgam(double x) {
+    static const double g[] = {0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7};
+    if (x < 0.5) return log(3.14159265358979323846 / fabs(sin(3.14159265358979323846 * x))) - lgam(1 - x);
+    x -= 1; double a = g[0], t = x + 7.5;
+    for (int i = 1; i < 9; i++) a += g[i] / (x + i);
+    return 0.91893853320467274178 + (x + 0.5) * log(t) - t + log(a);
+}
+static double betacf(double a, double b, double x) {
+    const double tiny = 1e-300; double qab = a + b, qap = a + 1, qam = a - 1, c = 1, d = 1 - qab * x / qap;
+    if (fabs(d) < tiny) d = tiny; d = 1 / d; double h = d;
+    for (int m = 1; m <= 400; m++) {
+        int m2 = 2 * m; double aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+        d = 1 + aa * d; if (fabs(d) < tiny) d = tiny; c = 1 + aa / c; if (fabs(c) < tiny) c = tiny; d = 1 / d; h *= d * c;
+        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+        d = 1 + aa * d; if (fabs(d) < tiny) d = tiny; c = 1 + aa / c; if (fabs(c) < tiny) c = tiny; d = 1 / d; double del = d * c; h *= del;
+        if (fabs(del - 1) < 1e-15) break;
+    }
+    return h;
+}
+static double ibeta(double a, double b, double x) {   /* I_x(a, b) */
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    double bt = exp(lgam(a + b) - lgam(a) - lgam(b) + a * log(x) + b * log(1 - x));
+    return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+static double tP2(double t, double df) { return df > 0 && isfinite(t) ? ibeta(df / 2, 0.5, df / (df + t * t)) : (isfinite(t) ? 1 : 0); }   /* 양쪽 p */
+static double fP(double F, double d1, double d2) { return F > 0 && d1 > 0 && d2 > 0 ? ibeta(d2 / 2, d1 / 2, d2 / (d2 + d1 * F)) : 1; }
+static double tQ(double p, double df) {   /* t 분포의 분위수 (p > 0.5) — 이분법 (양쪽 p = 2(1 - p)) */
+    if (!(df > 0)) return probit(p);
+    double want = 2 * (1 - p), lo = 0, hi = 1;
+    while (tP2(hi, df) > want && hi < 1e8) hi *= 2;
+    for (int i = 0; i < 200; i++) { double m = (lo + hi) / 2; if (tP2(m, df) > want) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+}
+/* 회귀의 항: [1, x1 … xn, x1² … xn², …, x1^d … xn^d, (교호작용) x1·x2 …] */
+static int olsTerms(int ni, int deg, int inter) { return 1 + ni * deg + (inter ? ni * (ni - 1) / 2 : 0); }
+static void olsRow(Net *k, const double *x, double *f) {
+    int ni = NI(k), q = 0; f[q++] = 1;
+    for (int d = 1; d <= k->deg; d++) for (int i = 0; i < ni; i++) f[q++] = pow(x[i], d);
+    if (k->inter) for (int i = 0; i < ni; i++) for (int j = i + 1; j < ni; j++) f[q++] = x[i] * x[j];
+}
+static const char *inNameOf(Net *k, int i, char *buf, size_t n) { if (k->inName && k->inName[i]) return k->inName[i]; snprintf(buf, n, "x%d", i + 1); return buf; }
+static void termName(Net *k, int t, char *out, size_t n) {   /* 항 이름: intercept · temp · temp^2 · temp*pressure */
+    int ni = NI(k); char a[80], b[80];
+    if (t == 0) { snprintf(out, n, "intercept"); return; }
+    t--; if (t < ni * k->deg) { int d = t / ni + 1, i = t % ni; if (d == 1) snprintf(out, n, "%s", inNameOf(k, i, a, sizeof a)); else snprintf(out, n, "%s^%d", inNameOf(k, i, a, sizeof a), d); return; }
+    t -= ni * k->deg;
+    for (int i = 0; i < ni; i++) for (int j = i + 1; j < ni; j++) if (!t--) { snprintf(out, n, "%s*%s", inNameOf(k, i, a, sizeof a), inNameOf(k, j, b, sizeof b)); return; }
+    snprintf(out, n, "?");
+}
+/* 구간의 z: 회귀는 t (자유도 n - p) · 신경망은 정규 분포 */
+static double zOf(Net *k) { return k->ols ? tQ((1 + k->level) / 2, k->dfr) : probit((1 + k->level) / 2); }
+static int hasPI(Net *k) { return k->out == A_LIN && (k->nMem >= 2 || (k->ols && k->olsOk)); }
 /* fwd 뒤: 출력 j 의 예측 구간 (원래 단위) — 평균 ± z·√(구성원 사이 분산 + OOB 잔차 분산) */
 static void bounds(Net *k, int j, double z, double *lo, double *hi) {
     double m = outRaw(k, j), sd = sqrt(k->ev[j] * ysOf(k, j) * ysOf(k, j) + k->s2[j]);
@@ -221,7 +292,9 @@ static void addRow(Net *k, const double *x, const double *y, int ny, Node *c) { 
         k->capData = k->capData ? k->capData * 2 : 64;
         k->X = jb_realloc(k->X, sizeof(double) * (size_t)k->capData * ni); k->Y = jb_realloc(k->Y, sizeof(double) * (size_t)k->capData * no);
         k->Xn = jb_realloc(k->Xn, sizeof(double) * (size_t)k->capData * ni); k->Yn = jb_realloc(k->Yn, sizeof(double) * (size_t)k->capData * no);
+        k->G = jb_realloc(k->G, sizeof(int) * (size_t)k->capData);
     }
+    k->G[k->nData] = k->curG;
     double *dx = k->X + (size_t)k->nData * ni, *dy = k->Y + (size_t)k->nData * no;
     memcpy(dx, x, sizeof(double) * (size_t)ni);
     if (ny == no) memcpy(dy, y, sizeof(double) * (size_t)no);
@@ -232,6 +305,24 @@ static void addRow(Net *k, const double *x, const double *y, int ny, Node *c) { 
     }
     k->nData++; k->dirty = 1;
 }
+/* ---- 묶음 (nn.setGroup · nn.setGroupColumn) · 나누기 (nn.setSplit) ----
+ *   group: 같은 묶음 (같은 밭 · 같은 환자) 의 줄은 검증 · 교차 검증의 한쪽에만 — 묶음이 없는 줄은 저마다 한 묶음
+ *   time: 넣은 순서 = 시간 순서 · 검증은 마지막 줄들 · 교차 검증은 앞 구간으로 배우고 바로 뒤 구간을 잼 */
+static int groupId(Net *k, const char *key) {
+    for (int g = 0; g < k->nG; g++) if (!strcmp(k->gName[g], key)) return g;
+    if (k->nG == k->capG) { k->capG = k->capG ? k->capG * 2 : 16; k->gName = jb_realloc(k->gName, sizeof(char *) * (size_t)k->capG); }
+    k->gName[k->nG] = jb_strdup(key); return k->nG++;
+}
+static int gidOf(Net *k, int r) { return k->G[r] >= 0 ? k->G[r] : k->nG + r; }
+static int splitOf(Net *k) { return k->split ? k->split : k->nG ? 2 : 1; }   /* 자동: 묶음이 있으면 group */
+/* rows (cnt 개) 의 묶음 → 서로 다른 묶음 번호 (처음 나온 순서) · 줄마다 그 묶음의 자리 */
+static int groupsOf(Net *k, const int *rows, int cnt, int **uniq, int **slot) {
+    int span = k->nG + k->nData, *seen = jb_alloc(sizeof(int) * (size_t)(span ? span : 1)), nu = 0;
+    for (int i = 0; i < span; i++) seen[i] = -1;
+    *uniq = jb_alloc(sizeof(int) * (size_t)(cnt ? cnt : 1)); *slot = jb_alloc(sizeof(int) * (size_t)(cnt ? cnt : 1));
+    for (int q = 0; q < cnt; q++) { int g = gidOf(k, rows[q]); if (seen[g] < 0) { seen[g] = nu; (*uniq)[nu++] = g; } (*slot)[q] = seen[g]; }
+    free(seen); return nu;
+}
 /* 배우기 · 지표 전에: 검증 분리 · 정규화 통계 (처음 한 번) · 정규화한 사본 · 앙상블이면 구성원마다 부트스트랩 줄 */
 static void prepare(Net *k) {
     if (!k->dirty) return;
@@ -239,7 +330,23 @@ static void prepare(Net *k) {
     k->perm = jb_realloc(k->perm, sizeof(int) * (size_t)(n ? n : 1));
     for (int i = 0; i < n; i++) k->perm[i] = i;
     k->nVal = 0;
-    if (k->valFrac > 0 && n >= 2) { shuffle(k->perm, n); k->nVal = (int)floor(n * k->valFrac + 0.5); if (k->nVal < 1) k->nVal = 1; if (k->nVal > n - 1) k->nVal = n - 1; }
+    int mode = splitOf(k);
+    if (k->valFrac > 0 && n >= 2 && mode == 1) { shuffle(k->perm, n); k->nVal = (int)floor(n * k->valFrac + 0.5); if (k->nVal < 1) k->nVal = 1; if (k->nVal > n - 1) k->nVal = n - 1; }
+    else if (k->valFrac > 0 && n >= 2 && mode == 3) { k->nVal = (int)floor(n * k->valFrac + 0.5); if (k->nVal < 1) k->nVal = 1; if (k->nVal > n - 1) k->nVal = n - 1; }   /* 마지막 줄들 */
+    else if (k->valFrac > 0 && n >= 2) {   /* 묶음째로: 섞은 묶음을 줄 수가 비율에 닿을 때까지 검증으로 (배우는 묶음은 하나 이상 남김) */
+        int *u, *sl, nu = groupsOf(k, k->perm, n, &u, &sl), want = (int)floor(n * k->valFrac + 0.5), *ord = jb_alloc(sizeof(int) * (size_t)nu), *cnt = jb_calloc(sizeof(int) * (size_t)nu);
+        unsigned char *isV = jb_calloc((size_t)nu);
+        for (int q = 0; q < n; q++) cnt[sl[q]]++;
+        for (int g = 0; g < nu; g++) ord[g] = g;
+        shuffle(ord, nu);
+        int got = 0; for (int g = 0; g + 1 < nu && got < (want < 1 ? 1 : want); g++) { isV[ord[g]] = 1; got += cnt[ord[g]]; }
+        int *np2 = jb_alloc(sizeof(int) * (size_t)n), a = 0;
+        for (int q = 0; q < n; q++) if (!isV[sl[q]]) np2[a++] = q;
+        k->nVal = n - a;
+        for (int q = 0; q < n; q++) if (isV[sl[q]]) np2[a++] = q;
+        memcpy(k->perm, np2, sizeof(int) * (size_t)n);
+        free(np2); free(u); free(sl); free(ord); free(cnt); free(isV);
+    }
     k->nTrain = n - k->nVal;
     if (k->norm && !k->statsOk && k->nTrain > 0) {   /* 배우는 줄로만 (검증 줄이 새지 않게) · 표준편차 0 이면 1 */
         int m = k->nTrain;
@@ -261,6 +368,139 @@ static void prepare(Net *k) {
     }
     k->s2Ok = 0; k->dirty = 0;
 }
+
+/* ---- 회귀 (최소 제곱) ----
+ *   배우는 줄 (검증 줄은 뺌) 의 설계 행렬 X (n × p) 를 Householder QR 로: R β = Qᵀy · C = (XᵀX)⁻¹ = R⁻¹R⁻ᵀ
+ *   σ² = RSS / (n - p) · 계수 공분산 V = σ²C (robust = HC3: C·Σ e²/(1-h)² φφᵀ·C) · t = β / se · p = t 분포 (자유도 n - p)
+ *   F = 기울기가 모두 0 이라는 가설 (robust 면 Wald) · AIC · BIC = 정규 오차의 로그 가능도 (statsmodels 와 같은 정의) */
+static void olsSetup(Net *k) {
+    int p = olsTerms(NI(k), k->deg, k->inter); k->np = p;
+    k->beta = jb_realloc(k->beta, sizeof(double) * (size_t)p); k->C = jb_realloc(k->C, sizeof(double) * (size_t)p * p); k->V = jb_realloc(k->V, sizeof(double) * (size_t)p * p);
+    memset(k->beta, 0, sizeof(double) * (size_t)p); memset(k->C, 0, sizeof(double) * (size_t)p * p); memset(k->V, 0, sizeof(double) * (size_t)p * p);
+    k->olsOk = 0; k->dirty = 1;
+}
+static int symInv(double *A, int n) {   /* 대칭 행렬의 역 (가우스-조르당 · 부분 피벗) — 0 = 역이 없음 */
+    double *B = jb_calloc(sizeof(double) * (size_t)n * n); for (int i = 0; i < n; i++) B[(size_t)i * n + i] = 1;
+    double mx = 0; for (int i = 0; i < n * n; i++) if (fabs(A[i]) > mx) mx = fabs(A[i]);
+    for (int c = 0; c < n; c++) {
+        int pv = c; for (int r = c + 1; r < n; r++) if (fabs(A[(size_t)r * n + c]) > fabs(A[(size_t)pv * n + c])) pv = r;
+        if (fabs(A[(size_t)pv * n + c]) <= mx * 1e-14) { free(B); return 0; }
+        if (pv != c) for (int j = 0; j < n; j++) { double t = A[(size_t)c * n + j]; A[(size_t)c * n + j] = A[(size_t)pv * n + j]; A[(size_t)pv * n + j] = t; t = B[(size_t)c * n + j]; B[(size_t)c * n + j] = B[(size_t)pv * n + j]; B[(size_t)pv * n + j] = t; }
+        double d = A[(size_t)c * n + c]; for (int j = 0; j < n; j++) { A[(size_t)c * n + j] /= d; B[(size_t)c * n + j] /= d; }
+        for (int r = 0; r < n; r++) if (r != c) { double f = A[(size_t)r * n + c]; if (f != 0) for (int j = 0; j < n; j++) { A[(size_t)r * n + j] -= f * A[(size_t)c * n + j]; B[(size_t)r * n + j] -= f * B[(size_t)c * n + j]; } }
+    }
+    memcpy(A, B, sizeof(double) * (size_t)n * n); free(B); return 1;
+}
+static void olsFit(Net *k, Node *c) {
+    if (!k->nData) RT(c, "회귀 '%s' 에 데이터가 없습니다 — 먼저 nn.addData(\"%s\", 입력, 정답); 또는 nn.loadCsv 로 넣으십시오", k->name, k->name);
+    prepare(k);
+    int n = k->nTrain, p = k->np, ni = NI(k);
+    if (n <= p) RT(c, "회귀 '%s' 의 배우는 줄 %d개로는 항 %d개를 맞출 수 없습니다 (줄이 항보다 많아야 함 · 차수나 교호작용을 줄이거나 데이터를 더 넣으십시오)", k->name, n, p);
+    double *A = jb_alloc(sizeof(double) * (size_t)n * p), *y = jb_alloc(sizeof(double) * (size_t)n), *dg = jb_alloc(sizeof(double) * (size_t)p), f[256];
+    for (int q = 0; q < n; q++) { int r = k->perm[q]; olsRow(k, k->X + (size_t)r * ni, f); for (int j = 0; j < p; j++) A[(size_t)j * n + q] = f[j]; y[q] = k->Y[r]; }
+    for (int j = 0; j < p; j++) {   /* Householder: 열 j 의 아래쪽을 0 으로 · 겹치는 항 (남은 크기가 열 크기의 1e-10 배 아래) 은 오류 */
+        double *a = A + (size_t)j * n, cn = 0, nr = 0;
+        for (int i = 0; i < n; i++) cn += a[i] * a[i];
+        for (int i = j; i < n; i++) nr += a[i] * a[i];
+        cn = sqrt(cn); nr = sqrt(nr);
+        if (!(nr > 1e-10 * cn) || cn == 0) {
+            char t[200]; termName(k, j, t, sizeof t); free(A); free(y); free(dg);
+            if (cn == 0) RT(c, "회귀 '%s' 의 항 '%s' 이(가) 모든 줄에서 0 입니다", k->name, t);
+            RT(c, "회귀 '%s' 의 항 '%s' 이(가) 앞의 항들로 만들어집니다 (공선성 — 값이 모두 같은 열 · 다른 열의 배수 · 차수에 비해 서로 다른 값이 적음)", k->name, t);
+        }
+        double al = a[j] > 0 ? -nr : nr; a[j] -= al; double vv = 0; for (int i = j; i < n; i++) vv += a[i] * a[i];
+        for (int m = j + 1; m < p; m++) { double *b = A + (size_t)m * n, d = 0; for (int i = j; i < n; i++) d += a[i] * b[i]; d *= 2 / vv; for (int i = j; i < n; i++) b[i] -= d * a[i]; }
+        { double d = 0; for (int i = j; i < n; i++) d += a[i] * y[i]; d *= 2 / vv; for (int i = j; i < n; i++) y[i] -= d * a[i]; }
+        dg[j] = al;
+    }
+#define RR(i, j) ((i) == (j) ? dg[i] : A[(size_t)(j) * n + (i)])
+    for (int i = p - 1; i >= 0; i--) { double t = y[i]; for (int j = i + 1; j < p; j++) t -= RR(i, j) * k->beta[j]; k->beta[i] = t / dg[i]; }
+    double *Ri = jb_calloc(sizeof(double) * (size_t)p * p);   /* R⁻¹ (위 삼각) */
+    for (int j = 0; j < p; j++) { Ri[(size_t)j * p + j] = 1 / dg[j]; for (int i = j - 1; i >= 0; i--) { double t = 0; for (int m = i + 1; m <= j; m++) t += RR(i, m) * Ri[(size_t)m * p + j]; Ri[(size_t)i * p + j] = -t / dg[i]; } }
+#undef RR
+    for (int i = 0; i < p; i++) for (int j = 0; j < p; j++) { double t = 0; for (int m = (i > j ? i : j); m < p; m++) t += Ri[(size_t)i * p + m] * Ri[(size_t)j * p + m]; k->C[(size_t)i * p + j] = t; }
+    free(Ri); free(A); free(y); free(dg);
+    double rss = 0, sy = 0, sy2 = 0;
+    double *M = k->robust ? jb_calloc(sizeof(double) * (size_t)p * p) : NULL;
+    for (int q = 0; q < n; q++) {
+        int r = k->perm[q]; olsRow(k, k->X + (size_t)r * ni, f);
+        double yh = 0; for (int j = 0; j < p; j++) yh += k->beta[j] * f[j];
+        double yv = k->Y[r], e = yv - yh; rss += e * e; sy += yv; sy2 += yv * yv;
+        if (M) {
+            double h = 0; for (int i = 0; i < p; i++) { double t = 0; for (int j = 0; j < p; j++) t += k->C[(size_t)i * p + j] * f[j]; h += f[i] * t; }
+            double w = h < 1 - 1e-12 ? e * e / ((1 - h) * (1 - h)) : 0;
+            for (int i = 0; i < p; i++) for (int j = 0; j < p; j++) M[(size_t)i * p + j] += w * f[i] * f[j];
+        }
+    }
+    k->nFit = n; k->rss = rss; k->tss = sy2 - sy * sy / n; if (k->tss < 0) k->tss = 0; k->dfr = n - p; k->s2r = rss / k->dfr;
+    if (M) {
+        double *T = jb_alloc(sizeof(double) * (size_t)p * p);
+        for (int i = 0; i < p; i++) for (int j = 0; j < p; j++) { double t = 0; for (int m = 0; m < p; m++) t += k->C[(size_t)i * p + m] * M[(size_t)m * p + j]; T[(size_t)i * p + j] = t; }
+        for (int i = 0; i < p; i++) for (int j = 0; j < p; j++) { double t = 0; for (int m = 0; m < p; m++) t += T[(size_t)i * p + m] * k->C[(size_t)m * p + j]; k->V[(size_t)i * p + j] = t; }
+        free(T); free(M);
+    } else for (int i = 0; i < p * p; i++) k->V[i] = k->s2r * k->C[i];
+    k->Fv = 0; k->pF = 1;
+    if (p > 1) {
+        if (!k->robust) { k->Fv = k->s2r > 0 ? ((k->tss - rss) / (p - 1)) / k->s2r : INFINITY; }
+        else {   /* Wald: bᵀ V_s⁻¹ b / (p - 1) (기울기만) */
+            int q = p - 1; double *S = jb_alloc(sizeof(double) * (size_t)q * q);
+            for (int i = 0; i < q; i++) for (int j = 0; j < q; j++) S[(size_t)i * q + j] = k->V[(size_t)(i + 1) * p + j + 1];
+            if (symInv(S, q)) { double w = 0; for (int i = 0; i < q; i++) for (int j = 0; j < q; j++) w += k->beta[i + 1] * S[(size_t)i * q + j] * k->beta[j + 1]; k->Fv = w / q; } else k->Fv = INFINITY;
+            free(S);
+        }
+        k->pF = isfinite(k->Fv) ? fP(k->Fv, p - 1, k->dfr) : 0;
+    }
+    double rr = rss / n > 1e-300 ? rss / n : 1e-300;
+    k->llf = -0.5 * n * (log(2 * 3.14159265358979323846) + log(rr) + 1);
+    k->s2[0] = k->s2r; k->s2Ok = 1; k->olsOk = 1; k->loss = rss / n; k->epochs++;
+}
+static void olsReady(Net *k, Node *c) { if (k->ols && (!k->olsOk || (k->dirty && k->nData))) olsFit(k, c); }
+static double olsSe(Net *k, int t) { double v = k->V[(size_t)t * k->np + t]; return v > 0 ? sqrt(v) : 0; }
+static int termIx(Net *k, const char *nm, Node *c) {
+    char t[200]; for (int j = 0; j < k->np; j++) { termName(k, j, t, sizeof t); if (!strcmp(t, nm)) return j; }
+    char all[2048]; size_t L = 0; all[0] = 0;
+    for (int j = 0; j < k->np && L + 210 < sizeof all; j++) { termName(k, j, t, sizeof t); L += (size_t)snprintf(all + L, sizeof all - L, "%s%s", j ? " · " : "", t); }
+    RT(c, "회귀 '%s' 에 항 '%s' 이(가) 없습니다 (있는 항: %s)", k->name, nm, all); return -1;
+}
+static double olsStat(Net *k, int t, const char *what, Node *c) {
+    double b = k->beta[t], se = olsSe(k, t), tv = se > 0 ? b / se : (b == 0 ? 0 : INFINITY), z = tQ((1 + k->level) / 2, k->dfr);
+    if (!strcmp(what, "coef")) return b;
+    if (!strcmp(what, "se")) return se;
+    if (!strcmp(what, "t")) return tv;
+    if (!strcmp(what, "p")) return tP2(tv, k->dfr);
+    if (!strcmp(what, "lo")) return b - z * se;
+    if (!strcmp(what, "hi")) return b + z * se;
+    RT(c, "'%s' 은(는) 없습니다 (coef · se · t · p · lo · hi)", what); return 0;
+}
+static void kv(Value out, const char *key, Value v) { Value p = v_list(1); list_push(p.u.l, v_str(key)); list_push(p.u.l, v); list_push(out.u.l, p); }
+static Value olsSummary(Net *k) {
+    int p = k->np, n = k->nFit; Value out = v_list(1); char t[200];
+    double r2 = k->tss > 1e-300 ? 1 - k->rss / k->tss : 1, ar2 = n - 1 > 0 && k->dfr > 0 ? 1 - (1 - r2) * (n - 1) / k->dfr : r2;
+    kv(out, "n", v_num(n)); kv(out, "nTerms", v_num(p)); kv(out, "df", v_num(k->dfr));
+    kv(out, "r2", v_num(r2)); kv(out, "adjR2", v_num(ar2)); kv(out, "sigma", v_num(sqrt(k->s2r)));
+    kv(out, "F", v_num(k->Fv)); kv(out, "pF", v_num(k->pF));
+    kv(out, "aic", v_num(-2 * k->llf + 2 * p)); kv(out, "bic", v_num(-2 * k->llf + p * log((double)n)));
+    kv(out, "robust", v_num(k->robust)); kv(out, "level", v_num(k->level));
+    Value tm = v_list(0); for (int j = 0; j < p; j++) { termName(k, j, t, sizeof t); list_push(tm.u.l, v_str(t)); } kv(out, "terms", tm);
+    const char *W[] = {"coef", "se", "t", "p", "lo", "hi"};
+    for (int w = 0; w < 6; w++) { Value l = v_list(0); for (int j = 0; j < p; j++) list_push(l.u.l, v_num(olsStat(k, j, W[w], NULL))); kv(out, W[w], l); }
+    return out;
+}
+/* 꼭짓점 (2차 회귀의 최대 · 최소): x* = -b₁ / (2b₂) · 표준오차는 델타 방법 (x* 를 b₁ 로 미분 = -1/(2b₂) · b₂ 로 미분 = b₁/(2b₂²)) */
+static Value olsOptimum(Net *k, const char *in, Node *c) {
+    if (!k->ols) RT(c, "nn.optimum 은 회귀 (nn.setRegression) 의 값입니다");
+    if (k->deg != 2) RT(c, "nn.optimum 은 차수 2 회귀입니다 (회귀 '%s' 의 차수 %d)", k->name, k->deg);
+    int ni = NI(k), i = -1; char b[80];
+    for (int q = 0; q < ni; q++) if (!strcmp(inNameOf(k, q, b, sizeof b), in)) i = q;
+    if (i < 0) RT(c, "회귀 '%s' 에 입력 '%s' 이(가) 없습니다", k->name, in);
+    if (k->inter && ni > 1) RT(c, "교호작용이 있으면 '%s' 의 꼭짓점이 다른 입력에 따라 달라져 하나로 정할 수 없습니다 (nn.setInteraction(\"%s\", 0);)", in, k->name);
+    int t1 = 1 + i, t2 = 1 + ni + i, p = k->np; double b1 = k->beta[t1], b2 = k->beta[t2];
+    if (b2 == 0) RT(c, "'%s^2' 의 계수가 0 이라 꼭짓점이 없습니다", in);
+    double x = -b1 / (2 * b2), g1 = -1 / (2 * b2), g2 = b1 / (2 * b2 * b2);
+    double v = g1 * g1 * k->V[(size_t)t1 * p + t1] + 2 * g1 * g2 * k->V[(size_t)t1 * p + t2] + g2 * g2 * k->V[(size_t)t2 * p + t2], se = v > 0 ? sqrt(v) : 0, z = tQ((1 + k->level) / 2, k->dfr);
+    Value l = v_list(0); list_push(l.u.l, v_num(x)); list_push(l.u.l, v_num(x - z * se)); list_push(l.u.l, v_num(x + z * se)); list_push(l.u.l, v_num(se)); list_push(l.u.l, v_num(b2 < 0 ? 1 : -1));
+    return l;
+}
 static double evalLossW(Net *k, Net *w, int from, int to) {   /* 구성원 하나 (또는 모델 그 자체) 의 손실 */
     int ni = NI(k), no = NO(k); double t = 0;
     for (int q = from; q < to; q++) { int r = k->perm[q]; forwardN(w, k->Xn + (size_t)r * ni); t += lossOf(w, k->Yn + (size_t)r * no); }
@@ -277,6 +517,7 @@ static void histPush(Net *k, double t, double v) {
 }
 /* 배우기 — 앙상블이면 구성원마다 자기 부트스트랩 줄로 한 세대씩 차례로 (세대가 나란히 · 구성원마다 조기 멈춤) */
 static void train(Net *k, long long epochs, Node *c) {
+    if (k->ols) { (void)epochs; olsFit(k, c); return; }   /* 회귀: 세대 없이 한 번에 맞춤 */
     if (!k->nData) RT(c, "모델 '%s' 에 데이터가 없습니다 — 먼저 nn.addData(\"%s\", 입력, 정답); 또는 nn.loadCsv 로 넣으십시오", k->name, k->name);
     prepare(k);
     if (k->patience > 0 && !k->nVal) RT(c, "조기 멈춤 (nn.setEarlyStop) 에는 검증 데이터가 필요합니다 — nn.setValidation(\"%s\", 0.2); 처럼 나누십시오", k->name);
@@ -319,6 +560,7 @@ static void train(Net *k, long long epochs, Node *c) {
 /* 예측 구간의 잡음 분산: 배우는 줄마다 그 줄을 뽑지 않은 구성원 (OOB) 의 평균 예측과의 잔차 → 출력마다 제곱 평균 (원래 단위)
  *   OOB 가 하나도 없으면 (데이터가 아주 적음) 배우는 줄 전체의 잔차로 (낙관적) */
 static void ensureS2(Net *k, Node *c) {
+    if (k->ols) { olsReady(k, c); return; }
     if (k->s2Ok) return;
     if (!k->nData) RT(c, "모델 '%s' 에 예측 구간을 잴 데이터가 없습니다 (불러온 모델은 내보낼 때의 잔차를 씀 — 데이터를 넣었다면 nn.train 뒤에)", k->name);
     prepare(k);
@@ -354,8 +596,9 @@ static int classOf(Net *k) {   /* 1 부터 (출력 하나 = sigmoid 0 · 1 · li
 typedef struct { double loss, mse, rmse, mae, r2, acc, cov, width; int hasPI; } Res;
 static void evalSet(Net *k, const int *rows, int cnt, const double *X, const double *Y, Res *o, Node *c) {
     int no = NO(k), ni = NI(k); memset(o, 0, sizeof *o);
-    o->hasPI = k->nMem >= 2 && k->out == A_LIN;
-    double z = 0; if (o->hasPI) { ensureS2(k, c); z = probit((1 + k->level) / 2); }
+    if (k->ols) olsReady(k, c);
+    o->hasPI = hasPI(k);
+    double z = 0; if (o->hasPI) { ensureS2(k, c); z = zOf(k); }
     double *se = jb_calloc(sizeof(double) * (size_t)no), *ae = jb_calloc(sizeof(double) * (size_t)no), *sy = jb_calloc(sizeof(double) * (size_t)no), *sy2 = jb_calloc(sizeof(double) * (size_t)no), *yn = jb_alloc(sizeof(double) * (size_t)no);
     int ok = 0, inside = 0;
     for (int q = 0; q < cnt; q++) {
@@ -383,13 +626,13 @@ static void evalSet(Net *k, const int *rows, int cnt, const double *X, const dou
 /* 지표 — set: 0 = train · 1 = val · 2 = all */
 static double metric(Net *k, const char *name, int set, Node *c) {
     if (!k->nData) RT(c, "모델 '%s' 에 데이터가 없습니다", k->name);
-    prepare(k);
+    olsReady(k, c); prepare(k);
     int from = set == 1 ? k->nTrain : 0, to = set == 0 ? k->nTrain : k->nData;
     if (to <= from) RT(c, "모델 '%s' 에 %s 데이터가 없습니다%s", k->name, set == 1 ? "검증" : "배우는", set == 1 ? " — nn.setValidation(\"모델\", 0.2); 로 나누십시오" : "");
     int w = !strcmp(name, "loss") ? 1 : !strcmp(name, "mse") ? 2 : !strcmp(name, "rmse") ? 3 : !strcmp(name, "mae") ? 4 : !strcmp(name, "r2") ? 5 : !strcmp(name, "accuracy") ? 6 : !strcmp(name, "coverage") ? 7 : !strcmp(name, "width") ? 8 : 0;
     if (!w) RT(c, "지표 '%s' 은(는) 없습니다 (loss · mse · rmse · mae · r2 · accuracy · coverage · width)", name);
     if (w == 6 && k->out == A_LIN) RT(c, "accuracy 는 sigmoid · softmax 모델의 지표입니다 (linear 는 mse · rmse · mae · r2)");
-    if (w >= 7 && !(k->nMem >= 2 && k->out == A_LIN)) RT(c, "%s 는 예측 구간의 지표라 linear 모델에 nn.setEnsemble(\"%s\", 5); 가 필요합니다", name, k->name);
+    if (w >= 7 && !(k->out == A_LIN && (k->nMem >= 2 || k->ols))) RT(c, "%s 는 예측 구간의 지표라 회귀 (nn.setRegression) 나 linear 모델의 앙상블 (nn.setEnsemble(\"%s\", 5);) 이 필요합니다", name, k->name);
     Res r; evalSet(k, k->perm + from, to - from, k->X, k->Y, &r, c);
     return w == 1 ? r.loss : w == 2 ? r.mse : w == 3 ? r.rmse : w == 4 ? r.mae : w == 5 ? r.r2 : w == 6 ? r.acc : w == 7 ? r.cov : r.width;
 }
@@ -404,26 +647,54 @@ static void setEnsemble(Net *k, int K, Node *c) {
     }
     k->epochs = 0; k->nH = 0; k->loss = 0; k->valLoss = -1; k->step = 0; k->dirty = 1;
 }
-/* k 겹 교차 검증 — 원래 모델은 그대로 · 겹마다 같은 구조 · 설정의 새 모델 (정규화 · 안쪽 검증 · 조기 멈춤 · 앙상블도 겹 안에서) */
+/* 겹 모델: 같은 구조 · 설정 (회귀 · 입력 이름 · 묶음 이름 · 나누기도) 의 빈 모델 */
+static Net *cloneCfg(Net *k, Node *c) {
+    Net *t = netAlloc(k->name, k->sz, k->nl, k->hid, k->out, c);
+    t->lr = k->lr; t->l2 = k->l2; t->batch = k->batch; t->norm = k->norm; t->valFrac = k->valFrac; t->patience = k->patience; t->level = k->level; t->split = k->split;
+    if (k->ols) { t->ols = 1; t->deg = k->deg; t->inter = k->inter; t->robust = k->robust; t->norm = 0; olsSetup(t); }
+    if (k->inName) { t->inName = jb_calloc(sizeof(char *) * (size_t)NI(k)); for (int i = 0; i < NI(k); i++) t->inName[i] = k->inName[i] ? jb_strdup(k->inName[i]) : NULL; }
+    for (int g = 0; g < k->nG; g++) groupId(t, k->gName[g]);
+    if (!k->ols) { netInit(t); if (k->nMem >= 2) setEnsemble(t, k->nMem, c); }
+    return t;
+}
+static void addRowOf(Net *t, Net *k, int r, Node *c) { int g = t->curG; t->curG = k->G[r]; addRow(t, k->X + (size_t)r * NI(k), k->Y + (size_t)r * NO(k), NO(k), c); t->curG = g; }
+/* k 겹 교차 검증 — 원래 모델은 그대로 · 겹마다 같은 구조 · 설정의 새 모델 (정규화 · 안쪽 검증 · 조기 멈춤 · 앙상블도 겹 안에서)
+ *   random: 섞어서 k 조각 · group: 묶음째로 k 조각 (섞은 묶음을 줄이 가장 적은 겹에) · time: 순서대로 k + 1 구간 — 겹 f 는 구간 0 ~ f 로 배우고 f + 1 을 잼 */
 static Value crossValidate(Net *k, int folds, long long epochs, Node *c) {
-    int n = k->nData, ni = NI(k), no = NO(k), lin = k->out == A_LIN, pi = lin && k->nMem >= 2;
+    int n = k->nData, lin = k->out == A_LIN, pi = lin && (k->nMem >= 2 || k->ols), mode = splitOf(k);
     if (folds < 2 || folds > 50) RT(c, "겹 수는 2 ~ 50 입니다 (보통 5 · 10)");
+    if (mode == 3 && n < 2 * (folds + 1)) RT(c, "모델 '%s' 의 데이터 %d줄로는 시간 순서 %d겹 (구간 %d개 · 구간마다 2줄 이상) 을 만들 수 없습니다", k->name, n, folds, folds + 1);
     if (n < 2 * folds) RT(c, "모델 '%s' 의 데이터 %d줄로는 %d겹으로 나눌 수 없습니다 (겹마다 2줄 이상 · 겹 수를 줄이세요)", k->name, n, folds);
-    int *idx = jb_alloc(sizeof(int) * (size_t)n); for (int i = 0; i < n; i++) idx[i] = i; shuffle(idx, n);
+    int *idx = jb_alloc(sizeof(int) * (size_t)n), *fold = jb_alloc(sizeof(int) * (size_t)n), *tr = jb_alloc(sizeof(int) * (size_t)n), *te = jb_alloc(sizeof(int) * (size_t)n);
+    for (int i = 0; i < n; i++) idx[i] = i;
+    if (mode == 1) shuffle(idx, n);
+    else if (mode == 2) {
+        int *u, *sl, nu = groupsOf(k, idx, n, &u, &sl);
+        if (nu < folds) { free(idx); free(fold); free(tr); free(te); free(u); free(sl); RT(c, "모델 '%s' 의 묶음이 %d개라 %d겹으로 나눌 수 없습니다 (묶음째로 나눔 · 겹 수를 묶음 수 이하로)", k->name, nu, folds); }
+        int *ord = jb_alloc(sizeof(int) * (size_t)nu), *cnt = jb_calloc(sizeof(int) * (size_t)nu), *fs = jb_calloc(sizeof(int) * (size_t)folds), *gf = jb_alloc(sizeof(int) * (size_t)nu);
+        for (int q = 0; q < n; q++) cnt[sl[q]]++;
+        for (int g = 0; g < nu; g++) ord[g] = g;
+        shuffle(ord, nu);
+        for (int g = 0; g < nu; g++) { int b = 0; for (int f = 1; f < folds; f++) if (fs[f] < fs[b]) b = f; gf[ord[g]] = b; fs[b] += cnt[ord[g]]; }
+        for (int q = 0; q < n; q++) fold[q] = gf[sl[q]];
+        free(u); free(sl); free(ord); free(cnt); free(fs); free(gf);
+    }
     const char *nmL[] = {"r2", "rmse", "mae", "loss", "coverage", "width"}, *nmC[] = {"accuracy", "loss"};
     int nk = lin ? (pi ? 6 : 4) : 2; double val[64][6];
     for (int f = 0; f < folds; f++) {
-        int a = (int)((long long)f * n / folds), b = (int)((long long)(f + 1) * n / folds);
-        Net *t = netAlloc(k->name, k->sz, k->nl, k->hid, k->out, c);
-        t->lr = k->lr; t->l2 = k->l2; t->batch = k->batch; t->norm = k->norm; t->valFrac = k->valFrac; t->patience = k->patience; t->level = k->level;
-        netInit(t); if (k->nMem >= 2) setEnsemble(t, k->nMem, c);
-        for (int i = 0; i < n; i++) if (i < a || i >= b) { int r = idx[i]; addRow(t, k->X + (size_t)r * ni, k->Y + (size_t)r * no, no, c); }
+        int ntr = 0, nte = 0;
+        if (mode == 1) { int a = (int)((long long)f * n / folds), b = (int)((long long)(f + 1) * n / folds); for (int i = 0; i < n; i++) { if (i < a || i >= b) tr[ntr++] = idx[i]; else te[nte++] = idx[i]; } }
+        else if (mode == 2) { for (int i = 0; i < n; i++) { if (fold[i] == f) te[nte++] = i; else tr[ntr++] = i; } }
+        else { int b1 = (int)((long long)(f + 1) * n / (folds + 1)), b2 = (int)((long long)(f + 2) * n / (folds + 1)); for (int i = 0; i < b2; i++) { if (i < b1) tr[ntr++] = i; else te[nte++] = i; } }
+        Net *t = cloneCfg(k, c);
+        for (int i = 0; i < ntr; i++) addRowOf(t, k, tr[i], c);
         train(t, epochs, c);
-        Res r; evalSet(t, idx + a, b - a, k->X, k->Y, &r, c);
+        Res r; evalSet(t, te, nte, k->X, k->Y, &r, c);
         if (lin) { val[f][0] = r.r2; val[f][1] = r.rmse; val[f][2] = r.mae; val[f][3] = r.loss; val[f][4] = r.cov; val[f][5] = r.width; }
         else { val[f][0] = r.acc; val[f][1] = r.loss; }
         netFree(t);
     }
+    free(fold); free(tr); free(te);
     free(idx);
     Value out = v_list(1), per = v_list(1);
     Value p0 = v_list(1); list_push(p0.u.l, v_str("folds")); list_push(p0.u.l, v_num(folds)); list_push(out.u.l, p0);
@@ -440,6 +711,34 @@ static Value crossValidate(Net *k, int folds, long long epochs, Node *c) {
         list_push(per.u.l, row);
     }
     Value pf = v_list(1); list_push(pf.u.l, v_str("perFold")); list_push(pf.u.l, per); list_push(out.u.l, pf);
+    return out;
+}
+
+/* 순열 중요도: 입력 열 하나의 값만 줄끼리 섞었을 때 오차가 얼마나 늘어나는가 (linear = MSE · 분류 = 손실) — 반복 평균 · 표준편차
+ *   그 열이 쓸모없으면 0 근처 · 클수록 모델이 그 열에 기댐 (상관이 큰 열끼리는 서로 나눠 가져 작게 나올 수 있음) */
+static Value importance(Net *k, int set, int reps, Node *c) {
+    if (!k->nData) RT(c, "모델 '%s' 에 데이터가 없습니다", k->name);
+    if (reps < 1 || reps > 100) RT(c, "반복 수는 1 ~ 100 입니다 (보통 5 ~ 20)");
+    olsReady(k, c); prepare(k);
+    int from = set == 1 ? k->nTrain : 0, to = set == 0 ? k->nTrain : k->nData, cnt = to - from, ni = NI(k), lin = k->out == A_LIN;
+    if (cnt < 2) RT(c, "모델 '%s' 에 %s 데이터가 2줄 이상 있어야 합니다", k->name, set == 1 ? "검증" : "잴");
+    const int *rows = k->perm + from; Res r; evalSet(k, rows, cnt, k->X, k->Y, &r, c); double base = lin ? r.mse : r.loss;
+    double *X2 = jb_alloc(sizeof(double) * (size_t)k->nData * ni); int *ix = jb_alloc(sizeof(int) * (size_t)cnt);
+    Value names = v_list(0), inc = v_list(0), sd = v_list(0); char b[80];
+    for (int j = 0; j < ni; j++) {
+        double s1 = 0, s2 = 0;
+        for (int q = 0; q < reps; q++) {
+            memcpy(X2, k->X, sizeof(double) * (size_t)k->nData * ni);
+            for (int i = 0; i < cnt; i++) ix[i] = rows[i];
+            shuffle(ix, cnt);
+            for (int i = 0; i < cnt; i++) X2[(size_t)rows[i] * ni + j] = k->X[(size_t)ix[i] * ni + j];
+            Res t; evalSet(k, rows, cnt, X2, k->Y, &t, c); double d = (lin ? t.mse : t.loss) - base; s1 += d; s2 += d * d;
+        }
+        double m = s1 / reps, v = reps > 1 ? (s2 - reps * m * m) / (reps - 1) : 0;
+        list_push(names.u.l, v_str(inNameOf(k, j, b, sizeof b))); list_push(inc.u.l, v_num(m)); list_push(sd.u.l, v_num(v > 0 ? sqrt(v) : 0));
+    }
+    free(X2); free(ix);
+    Value out = v_list(1); kv(out, "base", v_num(base)); kv(out, "names", names); kv(out, "increase", inc); kv(out, "sd", sd);
     return out;
 }
 
@@ -537,15 +836,23 @@ static void loadCsv(Net *k, Node *c, Env *env) {
     v_free(&vi); v_free(&vo);
     if (nI != ni) { csvFree(&t); RT(c->args.v[2], "모델 '%s' 의 입력은 %d개인데 입력 열은 %d개입니다", k->name, ni, nI); }
     if (nO != no && !(nO == 1 && k->out == A_SOFT)) { csvFree(&t); RT(c->args.v[3], "모델 '%s' 의 출력은 %d개인데 정답 열은 %d개입니다%s", k->name, no, nO, k->out == A_SOFT ? " (softmax 는 번호 열 하나도 됨)" : ""); }
-    int h0 = csvHeader(&t, ic, nI, hdr) || csvHeader(&t, oc, nO, hdr), added = 0, skipped = 0;
+    int gc = -1;
+    if (k->gCol) { Value vg = v_str(k->gCol); int gcs[2]; int ng = colsOf(vg, &t, &hdr, gcs, 1, c, "묶음"); v_free(&vg); (void)ng; gc = gcs[0]; }
+    int h0 = csvHeader(&t, ic, nI, hdr) || csvHeader(&t, oc, nO, hdr), added = 0, skipped = 0, g0 = k->curG;
+    if (h0) {   /* 머리줄의 입력 이름 → 회귀의 항 이름 · 중요도 이름 */
+        if (!k->inName) k->inName = jb_calloc(sizeof(char *) * (size_t)ni);
+        for (int i = 0; i < ni; i++) if (ic[i] < t.r[0].n) { const char *h = t.r[0].v[ic[i]]; while (*h == ' ') h++; size_t L = strlen(h); while (L && h[L - 1] == ' ') L--; if (L) { free(k->inName[i]); k->inName[i] = jb_alloc(L + 1); memcpy(k->inName[i], h, L); k->inName[i][L] = 0; } }
+    }
     double *x = jb_alloc(sizeof(double) * (size_t)ni), *y = jb_alloc(sizeof(double) * (size_t)(nO > no ? nO : no));
     for (int r = h0; r < t.nr; r++) {
         int ok = 1; Row *R = &t.r[r];
         for (int i = 0; ok && i < nI; i++) ok = ic[i] < R->n && cellNum(R->v[ic[i]], &x[i]);
         for (int j = 0; ok && j < nO; j++) ok = oc[j] < R->n && cellNum(R->v[oc[j]], &y[j]);
+        if (ok && gc >= 0) { const char *g = gc < R->n ? R->v[gc] : ""; while (*g == ' ') g++; ok = *g != 0; if (ok) k->curG = groupId(k, g); }
         if (!ok) { skipped++; continue; }
         addRow(k, x, y, nO, c); added++;
     }
+    k->curG = g0;
     free(x); free(y); csvFree(&t);
     if (skipped) { printf("⚠ nn.loadCsv: %d줄 넣음 · %d줄은 빈칸이나 숫자가 아닌 칸이 있어 건너뜀\n", added, skipped); fflush(stdout); }
     rt_sys("📊 Neuron '%s' ← CSV %d줄", k->name, added);
@@ -563,8 +870,9 @@ static void predictCsv(Net *k, Node *c, Env *env) {
     Value vi = ev(c->args.v[2], env); int nI = colsOf(vi, &t, &hdr, ic, NN_MAX_WIDTH, c->args.v[2], "입력"); v_free(&vi);
     if (nI != ni) { csvFree(&t); RT(c->args.v[2], "모델 '%s' 의 입력은 %d개인데 입력 열은 %d개입니다", k->name, ni, nI); }
     int h0 = csvHeader(&t, ic, nI, hdr), w = 0; for (int r = 0; r < t.nr; r++) if (t.r[r].n > w) w = t.r[r].n;
-    int pi = k->nMem >= 2 && k->out == A_LIN; double z = 0;   /* 앙상블 + linear: pred_lo · pred_hi (예측 구간) 도 */
-    if (pi) { ensureS2(k, c); z = probit((1 + k->level) / 2); }
+    if (k->ols) olsReady(k, c);
+    int pi = hasPI(k); double z = 0;   /* 회귀 · 앙상블 + linear: pred_lo · pred_hi (예측 구간) 도 */
+    if (pi) { ensureS2(k, c); z = zOf(k); }
     Buf b = {0}; double *x = jb_alloc(sizeof(double) * (size_t)ni); char nb[96];
     for (int r = 0; r < t.nr; r++) {
         Row *R = &t.r[r];
@@ -615,10 +923,35 @@ static char *exportText(Net *k) {
     bput(&b, "], "); bvec(&b, k->s2, NO(k)); snprintf(t, sizeof t, ", %d]", k->s2Ok); bput(&b, t);
     return b.s;
 }
+/* 회귀 내보내기: ["jbols", 1, 입력 수, 차수, 교호작용, robust, [입력 이름], [β], [C], [V], σ², RSS, TSS, 자유도, F, F 의 p, 로그 가능도, 맞춘 줄 수, 구간 수준] */
+static char *exportOls(Net *k) {
+    Buf b = {0}; char t[160]; int p = k->np, ni = NI(k);
+    snprintf(t, sizeof t, "[\"jbols\", 1, %d, %d, %d, %d, [", ni, k->deg, k->inter, k->robust); bput(&b, t);
+    for (int i = 0; i < ni; i++) { char nb[80]; const char *nm = inNameOf(k, i, nb, sizeof nb); if (i) bput(&b, ", "); bput(&b, "\""); for (const char *q = nm; *q; q++) { char e[3] = {*q, 0, 0}; if (*q == '"' || *q == '\\') { e[0] = '\\'; e[1] = *q; } bput(&b, e); } bput(&b, "\""); }
+    bput(&b, "], "); bvec(&b, k->beta, p); bput(&b, ", "); bvec(&b, k->C, p * p); bput(&b, ", "); bvec(&b, k->V, p * p);
+    double v[] = {k->s2r, k->rss, k->tss, k->dfr, k->Fv, k->pF, k->llf, (double)k->nFit, k->level};
+    for (int i = 0; i < 9; i++) { bput(&b, ", "); if (isfinite(v[i])) bnum(&b, v[i]); else bput(&b, "1e308"); }
+    bput(&b, "]"); return b.s;
+}
 static int vecOf(Value e, double *dst, int n) { if (e.k != V_LIST || e.u.l->n != n) return 0; for (int i = 0; i < n; i++) { if (e.u.l->items[i].k != V_NUM) return 0; dst[i] = e.u.l->items[i].u.n; } return 1; }
 static void importText(const char *name, const char *txt, Node *c) {
     Value v; const char *bad = "Neuron 모델 글자가 아닙니다 (nn.exportModel 로 만든 것만 불러옵니다)";
     if (json_parse(txt, &v) <= 0) RT(c, "%s", bad);
+    if (v.k == V_LIST && v.u.l->n == 19 && v.u.l->items[0].k == V_STR && !strcmp(v.u.l->items[0].u.s, "jbols")) {   /* 회귀 */
+        List *L = v.u.l; int ok = 1; for (int i = 1; i < 19; i++) if (i != 6 && i != 7 && i != 8 && i != 9 && L->items[i].k != V_NUM) ok = 0;
+        int ni = ok ? (int)L->items[2].u.n : 0, deg = ok ? (int)L->items[3].u.n : 0, inter = ok && L->items[4].u.n != 0;
+        if (!ok || ni < 1 || ni > 256 || deg < 1 || deg > 5 || olsTerms(ni, deg, inter) > 256 || L->items[6].k != V_LIST || L->items[6].u.l->n != ni) { v_free(&v); RT(c, "%s", bad); }
+        int sz[2] = {ni, 1}; Net *k = netAlloc(name, sz, 2, A_TANH, A_LIN, c);
+        k->ols = 1; k->deg = deg; k->inter = inter; k->robust = L->items[5].u.n != 0; k->norm = 0; olsSetup(k);
+        int p = k->np; ok = vecOf(L->items[7], k->beta, p) && vecOf(L->items[8], k->C, p * p) && vecOf(L->items[9], k->V, p * p);
+        k->inName = jb_calloc(sizeof(char *) * (size_t)ni);
+        for (int i = 0; ok && i < ni; i++) { Value e = L->items[6].u.l->items[i]; if (e.k != V_STR) ok = 0; else k->inName[i] = jb_strdup(e.u.s); }
+        if (!ok) { netFree(k); v_free(&v); RT(c, "%s (회귀 계수 수가 맞지 않음)", bad); }
+        k->s2r = L->items[10].u.n; k->rss = L->items[11].u.n; k->tss = L->items[12].u.n; k->dfr = L->items[13].u.n; k->Fv = L->items[14].u.n; k->pF = L->items[15].u.n; k->llf = L->items[16].u.n; k->nFit = (int)L->items[17].u.n;
+        if (L->items[18].u.n > 0 && L->items[18].u.n < 1) k->level = L->items[18].u.n;
+        k->s2[0] = k->s2r; k->s2Ok = 1; k->olsOk = 1; k->dirty = 0; k->epochs = 1;
+        v_free(&v); netPut(k); return;
+    }
     List *L = v.k == V_LIST ? v.u.l : NULL; int ver = L && L->n >= 2 && L->items[1].k == V_NUM ? (int)L->items[1].u.n : 0;
     if (!L || L->items[0].k != V_STR || strcmp(L->items[0].u.s, "jbnn") || !((ver == 1 && L->n == 10) || (ver == 2 && L->n == 16) || (ver == 3 && L->n == 20))
         || L->items[2].k != V_LIST || L->items[3].k != V_STR || L->items[4].k != V_STR || L->items[8].k != V_LIST || L->items[9].k != V_LIST) { v_free(&v); RT(c, "%s", bad); }
@@ -675,9 +1008,54 @@ int nn_stmt(Node *c, Env *env, int *st) {
         int ha = actOf(h, 1, c->args.v[2]), oa = actOf(o, 0, c->args.v[3]); free(h); free(o);
         Net *k = netAlloc(nm, sz, nl, ha, oa, c); free(nm); netInit(k); netPut(k); return 1;
     }
+    if (!strcmp(n, "setRegression")) {   /* nn.setRegression("m", 입력 수, 차수) — 최소 제곱 회귀 (출력 하나) */
+        double a = evn(c->args.v[1], env), d = evn(c->args.v[2], env);
+        if (a != floor(a) || a < 1 || a > 256) { free(nm); RT(c->args.v[1], "입력 수는 1 ~ 256 의 정수입니다"); }
+        if (d != floor(d) || d < 1 || d > 5) { free(nm); RT(c->args.v[2], "차수는 1 ~ 5 입니다 (1 = 직선 · 2 = 2차 곡선 (꼭짓점이 있는 모양) · 3 = 3차)"); }
+        if (olsTerms((int)a, (int)d, 0) > 256) { free(nm); RT(c, "항이 너무 많습니다 (입력 × 차수 + 1 ≤ 256)"); }
+        int sz[2] = {(int)a, 1}; Net *k = netAlloc(nm, sz, 2, A_TANH, A_LIN, c); free(nm);
+        k->ols = 1; k->deg = (int)d; k->norm = 0; olsSetup(k); netPut(k); return 1;
+    }
     if (!strcmp(n, "importModel")) { char *s = evs(c->args.v[1], env); importText(nm, s, c); free(s); free(nm); return 1; }
     if (!strcmp(n, "removeModel")) { netDrop(nm); free(nm); return 1; }
     Net *k = netOf(nm, c); free(nm);
+    if (k->ols && (!strcmp(n, "setLearnRate") || !strcmp(n, "setBatch") || !strcmp(n, "setL2") || !strcmp(n, "setEarlyStop") || !strcmp(n, "setEnsemble") || !strcmp(n, "setNormalize")))
+        RT(c, "'%s' 은(는) 회귀 '%s' 에 쓰지 않습니다 — 회귀는 세대 없이 한 번에 맞춤 (최소 제곱) · 구간은 t 분포로 (앙상블 필요 없음)", n, k->name);
+    if (k->ols && (!strcmp(n, "predict") || !strcmp(n, "predictInterval") || !strcmp(n, "meanInterval") || !strcmp(n, "predictCsv") || !strcmp(n, "summary") || !strcmp(n, "optimum") || !strcmp(n, "exportModel"))) olsReady(k, c);
+    if (!strcmp(n, "setInteraction") || !strcmp(n, "setRobust")) {
+        if (!k->ols) RT(c, "nn.%s 은(는) 회귀 (nn.setRegression) 에 씁니다", n);
+        int on = evn(c->args.v[1], env) != 0;
+        if (n[3] == 'I') { if (on && olsTerms(NI(k), k->deg, 1) > 256) RT(c, "교호작용 항까지 256개를 넘습니다"); k->inter = on; olsSetup(k); }
+        else { k->robust = on; k->olsOk = 0; k->dirty = 1; }
+        return 1;
+    }
+    if (!strcmp(n, "setSplit")) {
+        char *m = evs(c->args.v[1], env); int v = !strcmp(m, "auto") ? 0 : !strcmp(m, "random") ? 1 : !strcmp(m, "group") ? 2 : !strcmp(m, "time") ? 3 : -1; free(m);
+        if (v < 0) RT(c->args.v[1], "나누기는 \"random\" · \"group\" (같은 묶음은 한쪽에만) · \"time\" (넣은 순서 = 시간) · \"auto\" (묶음이 있으면 group) 입니다");
+        k->split = v; k->dirty = 1; return 1;
+    }
+    if (!strcmp(n, "setGroup")) {   /* 뒤따르는 nn.addData 의 묶음 ("" = 없음) */
+        Value v = ev(c->args.v[1], env); char t[64];
+        if (v.k == V_STR) { k->curG = *v.u.s ? groupId(k, v.u.s) : -1; }
+        else if (v.k == V_NUM) { snprintf(t, sizeof t, "%.15g", v.u.n); k->curG = groupId(k, t); }
+        else { v_free(&v); RT(c->args.v[1], "묶음은 글자나 숫자입니다 (예: \"밭A\" · 3)"); }
+        v_free(&v); return 1;
+    }
+    if (!strcmp(n, "setGroupColumn")) {   /* nn.loadCsv 가 이 열을 묶음으로 읽음 ("" = 끔) */
+        Value v = ev(c->args.v[1], env); char t[64];
+        free(k->gCol); k->gCol = NULL;
+        if (v.k == V_STR) { if (*v.u.s) k->gCol = jb_strdup(v.u.s); }
+        else if (v.k == V_NUM && v.u.n == floor(v.u.n) && v.u.n >= 1) { snprintf(t, sizeof t, "%d", (int)v.u.n); k->gCol = jb_strdup(t); }
+        else { v_free(&v); RT(c->args.v[1], "묶음 열은 열 이름이나 번호 (1 부터) 입니다"); }
+        v_free(&v); return 1;
+    }
+    if (!strcmp(n, "summary")) { if (!k->ols) RT(c, "nn.summary 는 회귀 (nn.setRegression) 의 결과입니다 — 신경망은 nn.metric · nn.crossValidate · nn.importance 로 보십시오"); putAs(c, env, olsSummary(k)); return 1; }
+    if (!strcmp(n, "optimum")) { char *in = evs(c->args.v[1], env); Value r = olsOptimum(k, in, c); free(in); putAs(c, env, r); return 1; }
+    if (!strcmp(n, "importance")) {
+        char *s = evs(c->args.v[1], env); int set = !strcmp(s, "train") ? 0 : !strcmp(s, "val") ? 1 : !strcmp(s, "all") ? 2 : -1; free(s);
+        if (set < 0) RT(c->args.v[1], "잴 데이터는 \"train\" · \"val\" · \"all\" 입니다");
+        double r = evn(c->args.v[2], env); putAs(c, env, importance(k, set, (int)r, c)); return 1;
+    }
     if (!strcmp(n, "addData")) {
         int ni = NI(k), no = NO(k); double *x = jb_alloc(sizeof(double) * (size_t)ni), *y = jb_alloc(sizeof(double) * (size_t)no);
         inputOf(k, c->args.v[1], env, x);
@@ -714,19 +1092,22 @@ int nn_stmt(Node *c, Env *env, int *st) {
         for (int i = 0; i < k->nH; i++) { Value r = v_list(0); list_push(r.u.l, v_num((double)(e0 + i + 1))); list_push(r.u.l, v_num(k->hT[i])); list_push(r.u.l, v_num(k->hV[i])); list_push(l.u.l, r); }
         putAs(c, env, l); return 1;
     }
+    if (!strcmp(n, "exportModel") && k->ols) { putAs(c, env, v_strown(exportOls(k))); return 1; }
     if (!strcmp(n, "exportModel")) { if (k->nMem >= 2 && k->out == A_LIN && k->nData && k->epochs) ensureS2(k, c); putAs(c, env, v_strown(exportText(k))); return 1; }
     if (!strcmp(n, "setEnsemble")) { double K = evn(c->args.v[1], env); if (K < 0 || K > 50 || K != floor(K)) RT(c->args.v[1], "구성원 수는 2 ~ 50 입니다 (0 · 1 = 앙상블 끔 · 보통 5 ~ 10)"); setEnsemble(k, (int)K, c); return 1; }
     if (!strcmp(n, "setInterval")) { double l = evn(c->args.v[1], env); if (!(l >= 0.5 && l <= 0.999)) RT(c->args.v[1], "구간 수준은 0.5 ~ 0.999 입니다 (보통 0.9 · 0.95)"); k->level = l; return 1; }
     if (!strcmp(n, "crossValidate")) { double f = evn(c->args.v[1], env), e = evn(c->args.v[2], env); if (e < 0) RT(c->args.v[2], "세대 수는 0 이상입니다"); putAs(c, env, crossValidate(k, (int)f, (long long)e, c)); return 1; }
-    if (!strcmp(n, "predictInterval")) {   /* [평균, 아래, 위] (출력 하나 · list) · 출력마다 [평균, 아래, 위] (compound) */
-        if (!(k->nMem >= 2 && k->out == A_LIN)) RT(c, "nn.predictInterval 은 linear 모델의 앙상블이 필요합니다 — nn.setEnsemble(\"%s\", 5); 뒤에 nn.train", k->name);
+    if (!strcmp(n, "predictInterval") || !strcmp(n, "meanInterval")) {   /* [평균, 아래, 위] (출력 하나 · list) · 출력마다 [평균, 아래, 위] (compound) · meanInterval = 평균의 신뢰구간 (잡음 빼고) */
+        if (!hasPI(k)) RT(c, "nn.%s 은(는) 회귀 (nn.setRegression) 나 linear 모델의 앙상블이 필요합니다 — nn.setEnsemble(\"%s\", 5); 뒤에 nn.train", n, k->name);
+        int mean = n[0] == 'm';
         ensureS2(k, c);
         double *x = jb_alloc(sizeof(double) * (size_t)NI(k)); inputOf(k, c->args.v[1], env, x); fwdRaw(k, x); free(x);
-        int no = NO(k), ty = c->asInfo->ty; double z = probit((1 + k->level) / 2), lo, hi;
+        int no = NO(k), ty = c->asInfo->ty; double z = zOf(k), lo, hi;
         if (ty == TY_LIST && no > 1) RT(c, "출력이 %d개라 compound 변수에 출력마다 [평균, 아래, 위] 로 받습니다", no);
         Value out = v_list(ty == TY_COMPOUND);
         for (int j = 0; j < no; j++) {
-            bounds(k, j, z, &lo, &hi); Value r = ty == TY_COMPOUND ? v_list(0) : out;
+            if (mean) { double m = outRaw(k, j), sd = sqrt(k->ev[j] * ysOf(k, j) * ysOf(k, j)); lo = m - z * sd; hi = m + z * sd; } else bounds(k, j, z, &lo, &hi);
+            Value r = ty == TY_COMPOUND ? v_list(0) : out;
             list_push(r.u.l, v_num(outRaw(k, j))); list_push(r.u.l, v_num(lo)); list_push(r.u.l, v_num(hi));
             if (ty == TY_COMPOUND) list_push(out.u.l, r);
         }
@@ -734,8 +1115,14 @@ int nn_stmt(Node *c, Env *env, int *st) {
     }
     return 0;
 }
-Value nn_query(Node *e, Env *env) {   /* 식: loss · valLoss · accuracy · metric · classify · dataCount · epochCount · isStopped */
+Value nn_query(Node *e, Env *env) {   /* 식: loss · valLoss · accuracy · metric · classify · dataCount · epochCount · isStopped · coef */
     char *nm = evs(e->args.v[0], env); Net *k = netOf(nm, e); free(nm);
+    if (k->ols && k->nData && (!strcmp(e->name, "loss") || !strcmp(e->name, "classify") || !strcmp(e->name, "coef"))) olsReady(k, e);
+    if (!strcmp(e->name, "coef")) {   /* nn.coef("m", "항", "coef · se · t · p · lo · hi") */
+        if (!k->ols) RT(e, "nn.coef 는 회귀 (nn.setRegression) 의 값입니다");
+        if (!k->olsOk) RT(e, "회귀 '%s' 에 데이터가 없습니다", k->name);
+        char *t = evs(e->args.v[1], env), *w = evs(e->args.v[2], env); int ix = termIx(k, t, e->args.v[1]); double r = olsStat(k, ix, w, e->args.v[2]); free(t); free(w); return v_num(r);
+    }
     if (!strcmp(e->name, "loss")) return v_num(k->loss);
     if (!strcmp(e->name, "valLoss")) return v_num(k->valLoss);
     if (!strcmp(e->name, "accuracy")) return v_num(!k->nData || k->out == A_LIN ? 0 : metric(k, "accuracy", 2, e));

@@ -560,19 +560,21 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items · itemsRange · keysRange · itemAt 뒤에)", c->name);
-    int isNn = c->nn && (!strcmp(c->name, "predict") || !strcmp(c->name, "exportModel") || !strcmp(c->name, "history") || !strcmp(c->name, "crossValidate") || !strcmp(c->name, "predictInterval"));
+    int isNn = c->nn && (!strcmp(c->name, "predict") || !strcmp(c->name, "exportModel") || !strcmp(c->name, "history") || !strcmp(c->name, "crossValidate") || !strcmp(c->name, "predictInterval")
+        || !strcmp(c->name, "meanInterval") || !strcmp(c->name, "summary") || !strcmp(c->name, "optimum") || !strcmp(c->name, "importance"));
     if (isNn) {   /* nn.predict("m", 입력) as ("out") (list · compound · float) · nn.exportModel("m") as ("s") (string) */
-        int pr = !strcmp(c->name, "predict"), hi = !strcmp(c->name, "history"), cv = !strcmp(c->name, "crossValidate"), pv = !strcmp(c->name, "predictInterval");
-        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"%s\");)", c->name, c->lib, pr ? "predict(\"m\", [0, 1])" : hi ? "history(\"m\")" : cv ? "crossValidate(\"m\", 5, 300)" : pv ? "predictInterval(\"m\", [0, 1])" : "exportModel(\"m\")", pr ? "out" : hi ? "h" : cv ? "cv" : pv ? "pi" : "s");
+        int pr = !strcmp(c->name, "predict"), hi = !strcmp(c->name, "history"), cv = !strcmp(c->name, "crossValidate") || !strcmp(c->name, "summary") || !strcmp(c->name, "importance"), pv = !strcmp(c->name, "predictInterval") || !strcmp(c->name, "meanInterval"), op = !strcmp(c->name, "optimum");
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"%s\");)", c->name, c->lib, pr ? "predict(\"m\", [0, 1])" : hi ? "history(\"m\")" : cv ? "summary(\"m\")" : pv ? "predictInterval(\"m\", [0, 1])" : op ? "optimum(\"m\", \"x\")" : "exportModel(\"m\")", pr ? "out" : hi ? "h" : cv ? "s" : pv ? "pi" : op ? "o" : "s");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (pr && i->ty != TY_LIST && i->ty != TY_COMPOUND && i->ty != TY_FLOAT) EL(c->asLine, "nn.predict 는 list · compound (출력 전부) 또는 float (첫 출력) 변수에 넣습니다 ('%s' 은(는) %s · 번호는 nn.classify(…) 식으로)", c->asName, ty_name(i->ty));
-        if (cv && i->ty != TY_COMPOUND) EL(c->asLine, "nn.crossValidate 는 compound 변수에 [[\"r2\", 평균], [\"r2Sd\", 표준편차], …] 로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
-        if (pv && i->ty != TY_LIST && i->ty != TY_COMPOUND) EL(c->asLine, "nn.predictInterval 은 list ([평균, 아래, 위]) 또는 compound (출력마다) 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (cv && i->ty != TY_COMPOUND) EL(c->asLine, "nn.%s 는 compound 변수에 [[\"이름\", 값], …] 으로 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
+        if (op && i->ty != TY_LIST) EL(c->asLine, "nn.optimum 은 list 변수에 [꼭짓점, 아래, 위, 표준오차, 1 = 최대 · -1 = 최소] 로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (pv && i->ty != TY_LIST && i->ty != TY_COMPOUND) EL(c->asLine, "nn.predictInterval · meanInterval 은 list ([평균, 아래, 위]) 또는 compound (출력마다) 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         if (hi && i->ty != TY_COMPOUND) EL(c->asLine, "nn.history 는 compound 변수에 [[세대, 손실, 검증 손실], …] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
-        if (!pr && !hi && !cv && !pv && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (!pr && !hi && !cv && !pv && !op && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
-    } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · crossValidate · exportModel · history 뒤에)", c->name);
+    } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · meanInterval · crossValidate · summary · optimum · importance · exportModel · history 뒤에)", c->name);
     if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
