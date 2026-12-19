@@ -87,7 +87,7 @@ foreach ($e in @('coef [2.95769, 2.13005, -0.166305]', 'se [0.20338, 0.0946242, 
 dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force
 $mx = cmd /c "dist\bin\jdh.exe run MxGame < NUL 2>&1"; $mx
-foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15', 'lsolve [2 | 3 | -1] [1.1 | 1.96] [-3, -4 | 4, 5]')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
+foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15', 'lsolve [2 | 3 | -1] [1.1 | 1.96] [-3, -4 | 4, 5]', 'decomp [0, 1, 0 | 0, 0, 1 | 1, 0, 0] 1000 [5, 4 | 0, 3] [4, 3] 1 3 4 inf [1, 0, 0 | 0, 0.5, 0]')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
 # 고윳값 (0.11.1)
 dist\bin\jdh.exe new project EgGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\matrix-eigen.jb EgGame\main.jb -Force

@@ -18,6 +18,12 @@ jawbreaker	ln	func	(float.x)	ln($0)	自然對數 (大於 0 的值)
 jawbreaker	log10	func	(float.x)	log10($0)	常用對數 (大於 0 的值)
 jawbreaker	abs	func	(float.x)	abs($0)	絕對值
 jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	反矩陣 (方陣)
+jawbreaker	luOf	func	(matrix.m)	luOf($0)	LU 分解 → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m)	qrOf($0)	QR 分解 → ["Q", "R"] (列 ≥ 行)
+jawbreaker	svdOf	func	(matrix.m)	svdOf($0)	奇異值分解 → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m)	rank($0)	秩 (線性獨立的列數)
+jawbreaker	cond	func	(matrix.m)	cond($0)	條件數 (σ最大/σ最小 · 越大越敏感)
+jawbreaker	pinv	func	(matrix.m)	pinv($0)	偽逆 (任意形狀)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方陣)
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	特徵值 (實對稱矩陣 · 從小到大 · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	特徵向量 (第 k 欄 = 第 k 個特徵值 · 長度 1)

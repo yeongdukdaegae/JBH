@@ -240,6 +240,105 @@ static void mEigen(const Mat *a, Node *e) {
     if (getenv("JB_EIG_STAT")) fprintf(stderr, "[eig] n=%d sweeps=%d\n", n, sweep);
     free(ix); free(m); free(v);
 }
+/* 행렬 분해 (0.11.1): luOf · qrOf · svdOf → [["L", L], …] (d["L"] 로) · rank · cond · pinv
+ *   LU: P A = L U (부분 피벗 · L 대각 1) · QR: Householder (얇은 Q m×n · R n×n · R 의 대각 ≥ 0) · SVD: 단측 야코비 (Hestenes — 열 짝을 돌려 서로 수직이 될 때까지)
+ *   결과 규칙: 특이값은 큰 것부터 · U 의 열마다 절댓값이 가장 큰 성분을 양수로 (V 도 같이) — 고유벡터와 같음 · rank 의 문턱 = max(m, n) · σ_max · 2^-52 (NumPy 와 같음) */
+static Value mPairs(int n, const char **k, Value *v) {
+    Value R = v_list(1);
+    for (int i = 0; i < n; i++) { Value p = v_list(1); list_push(p.u.l, v_str(k[i])); list_push(p.u.l, v[i]); list_push(R.u.l, p); }
+    return R;
+}
+static void mSvd(const Mat *a, double *U, double *S, double *V, int *kk) {   /* a m×n → U m×k · S k · V n×k (k = min(m, n)) */
+    int m = a->r, n = a->c, tr = m < n;
+    int M = tr ? n : m, N = tr ? m : n;   /* M ≥ N 꼴로 (넓으면 전치) */
+    double *W = jb_alloc(sizeof(double) * M * N), *Q = jb_alloc(sizeof(double) * N * N);
+    for (int i = 0; i < M; i++) for (int j = 0; j < N; j++) W[i * N + j] = tr ? a->d[j * n + i] : a->d[i * n + j];
+    for (int i = 0; i < N * N; i++) Q[i] = 0; for (int i = 0; i < N; i++) Q[i * N + i] = 1;
+    for (int sw = 0; sw < 80; sw++) {
+        int rot = 0;
+        for (int p = 0; p < N - 1; p++) for (int q = p + 1; q < N; q++) {
+            double al = 0, be = 0, ga = 0;
+            for (int i = 0; i < M; i++) { double x = W[i * N + p], y = W[i * N + q]; al += x * x; be += y * y; ga += x * y; }
+            if (ga == 0 || fabs(ga) <= 1e-15 * sqrt(al * be)) continue;
+            rot = 1;
+            double ze = (be - al) / (2 * ga), t = (ze >= 0 ? 1 : -1) / (fabs(ze) + sqrt(1 + ze * ze)), c = 1 / sqrt(1 + t * t), s = c * t;
+            for (int i = 0; i < M; i++) { double x = W[i * N + p], y = W[i * N + q]; W[i * N + p] = c * x - s * y; W[i * N + q] = s * x + c * y; }
+            for (int i = 0; i < N; i++) { double x = Q[i * N + p], y = Q[i * N + q]; Q[i * N + p] = c * x - s * y; Q[i * N + q] = s * x + c * y; }
+        }
+        if (!rot) break;
+    }
+    int *ord = jb_alloc(sizeof(int) * N); double *sg = jb_alloc(sizeof(double) * N);
+    for (int j = 0; j < N; j++) { double t = 0; for (int i = 0; i < M; i++) t = hypot(t, W[i * N + j]); sg[j] = t; ord[j] = j; }
+    for (int i = 1; i < N; i++) { int o = ord[i], j = i; while (j > 0 && sg[ord[j - 1]] < sg[o]) { ord[j] = ord[j - 1]; j--; } ord[j] = o; }   /* 큰 것부터 (같으면 원래 차례) */
+    for (int r = 0; r < N; r++) {
+        int j = ord[r]; double s = sg[j]; S[r] = s;
+        double *Lc = tr ? V : U, *Rc = tr ? U : V; int lm = tr ? n : m, rn = tr ? m : n;   /* W 쪽 = 왼쪽 (전치면 V) · Q 쪽 = 오른쪽 */
+        for (int i = 0; i < M; i++) Lc[i * N + r] = s > 0 ? W[i * N + j] / s : 0;
+        for (int i = 0; i < N; i++) Rc[i * N + r] = Q[i * N + j];
+        (void)lm; (void)rn;
+        int bi = 0; double bv = 0; double *Uc = U; int um = m;   /* 부호: U 의 열에서 절댓값이 가장 큰 성분을 양수로 */
+        for (int i = 0; i < um; i++) { double x = fabs(Uc[i * N + r]); if (x > bv + 1e-12 * bv) { bv = x; bi = i; } }
+        if (bv == 0) { int vn = n; for (int i = 0; i < vn; i++) { double x = fabs(V[i * N + r]); if (x > bv + 1e-12 * bv) { bv = x; bi = i; } } if (V[bi * N + r] < 0) { for (int i = 0; i < m; i++) U[i * N + r] = -U[i * N + r]; for (int i = 0; i < n; i++) V[i * N + r] = -V[i * N + r]; } }
+        else if (Uc[bi * N + r] < 0) { for (int i = 0; i < m; i++) U[i * N + r] = -U[i * N + r]; for (int i = 0; i < n; i++) V[i * N + r] = -V[i * N + r]; }
+    }
+    *kk = N; free(W); free(Q); free(ord); free(sg);
+}
+static Value mDecomp(const Mat *a, Node *e) {
+    int m = a->r, n = a->c;
+    for (int i = 0; i < m * n; i++) if (!isfinite(a->d[i])) RT(e, "%s: NaN · 무한대가 든 행렬은 분해할 수 없습니다", e->name);
+    if (e->matF == 8) {   /* LU */
+        if (m != n) RT(e, "luOf 는 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", m, n);
+        Value L = mEye(n), U = v_mat(n, n), P = v_mat(n, n); double *F = U.u.m->d; memcpy(F, a->d, sizeof(double) * n * n);
+        int *pv = jb_alloc(sizeof(int) * n); for (int i = 0; i < n; i++) pv[i] = i;
+        double *l = L.u.m->d;
+        for (int c = 0; c < n; c++) {
+            int p = c; for (int i = c + 1; i < n; i++) if (fabs(F[i * n + c]) > fabs(F[p * n + c])) p = i;
+            if (p != c) { for (int j = 0; j < n; j++) { double t = F[c * n + j]; F[c * n + j] = F[p * n + j]; F[p * n + j] = t; } for (int j = 0; j < c; j++) { double t = l[c * n + j]; l[c * n + j] = l[p * n + j]; l[p * n + j] = t; } int t = pv[c]; pv[c] = pv[p]; pv[p] = t; }
+            if (F[c * n + c] == 0) continue;   /* 특이: 그 열은 이미 0 */
+            for (int i = c + 1; i < n; i++) { double f = F[i * n + c] / F[c * n + c]; l[i * n + c] = f; F[i * n + c] = 0; if (f != 0) for (int j = c + 1; j < n; j++) F[i * n + j] -= f * F[c * n + j]; }
+        }
+        for (int i = 0; i < n; i++) P.u.m->d[i * n + pv[i]] = 1;
+        free(pv);
+        const char *k[3] = {"L", "U", "P"}; Value v[3] = {L, U, P}; return mPairs(3, k, v);
+    }
+    if (e->matF == 9) {   /* QR (얇은 꼴) */
+        if (m < n) RT(e, "qrOf 는 행이 열보다 적지 않은 행렬만 됩니다 (받은 값: matrix[%d, %d] — 넓은 행렬은 svdOf)", m, n);
+        double *F = jb_alloc(sizeof(double) * m * n), *tau = jb_alloc(sizeof(double) * n); memcpy(F, a->d, sizeof(double) * m * n);
+        for (int c = 0; c < n; c++) {
+            double nr = 0; for (int i = c; i < m; i++) nr = hypot(nr, F[i * n + c]);
+            if (nr == 0) { tau[c] = 0; continue; }
+            double al = F[c * n + c] > 0 ? -nr : nr, v0 = F[c * n + c] - al;
+            for (int i = c + 1; i < m; i++) F[i * n + c] /= v0;
+            tau[c] = -v0 / al; F[c * n + c] = al;
+            for (int j = c + 1; j < n; j++) { double w = F[c * n + j]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * F[i * n + j]; w *= tau[c]; F[c * n + j] -= w; for (int i = c + 1; i < m; i++) F[i * n + j] -= F[i * n + c] * w; }
+        }
+        Value Q = v_mat(m, n), R = v_mat(n, n); double *q = Q.u.m->d, *r = R.u.m->d;
+        for (int i = 0; i < n; i++) for (int j = i; j < n; j++) r[i * n + j] = F[i * n + j];
+        for (int j = 0; j < n; j++) {   /* Q 의 j 열 = H0 H1 … e_j */
+            double *col = jb_alloc(sizeof(double) * m); for (int i = 0; i < m; i++) col[i] = i == j;
+            for (int c = n - 1; c >= 0; c--) { if (tau[c] == 0) continue; double w = col[c]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * col[i]; w *= tau[c]; col[c] -= w; for (int i = c + 1; i < m; i++) col[i] -= F[i * n + c] * w; }
+            for (int i = 0; i < m; i++) q[i * n + j] = col[i]; free(col);
+        }
+        for (int i = 0; i < n; i++) if (r[i * n + i] < 0) { for (int j = i; j < n; j++) r[i * n + j] = -r[i * n + j]; for (int t = 0; t < m; t++) q[t * n + i] = -q[t * n + i]; }   /* R 의 대각 ≥ 0 */
+        free(F); free(tau);
+        const char *k[2] = {"Q", "R"}; Value v[2] = {Q, R}; return mPairs(2, k, v);
+    }
+    int K = m < n ? m : n; double *U = jb_alloc(sizeof(double) * m * K), *S = jb_alloc(sizeof(double) * K), *V = jb_alloc(sizeof(double) * n * K); int kk;
+    mSvd(a, U, S, V, &kk);
+    double tol = (m > n ? m : n) * (K ? S[0] : 0) * 2.220446049250313e-16;
+    Value R;
+    if (e->matF == 10) {
+        Value Um = v_mat(m, K), Sm = v_mat(1, K), Vm = v_mat(n, K);
+        memcpy(Um.u.m->d, U, sizeof(double) * m * K); memcpy(Sm.u.m->d, S, sizeof(double) * K); memcpy(Vm.u.m->d, V, sizeof(double) * n * K);
+        const char *k[3] = {"U", "S", "V"}; Value v[3] = {Um, Sm, Vm}; R = mPairs(3, k, v);
+    } else if (e->matF == 11) { int rk = 0; for (int i = 0; i < K; i++) if (S[i] > tol) rk++; R = v_num(rk); }
+    else if (e->matF == 12) R = v_num(K == 0 ? 0 : S[K - 1] == 0 ? INFINITY : S[0] / S[K - 1]);
+    else {   /* pinv = V Σ⁺ Uᵀ (n × m) */
+        R = v_mat(n, m); double *p = R.u.m->d;
+        for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) { double t = 0; for (int r = 0; r < K; r++) if (S[r] > tol) t += V[i * K + r] * U[j * K + r] / S[r]; p[i * m + j] = t; }
+    }
+    free(U); free(S); free(V); return R;
+}
 static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · eigenValues(m) · eigenVector(m) · isSymmetric(m) */
     Node *x = e->args.v[0];
     Value A = mOf(chkd(ev(x, env), x), x); Mat *a = A.u.m;
@@ -248,6 +347,7 @@ static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · e
     if (e->matF == 1) R = mInv(a, e);
     else if (e->matF == 2) R = v_num(mDet(a, e));
     else if (e->matF == 5) R = v_num(mIsSym(a));
+    else if (e->matF >= 8) R = mDecomp(a, e);
     else if (e->matF >= 6) {   /* compEigenValues · compEigenVector — 일반 실수 행렬 (advmath.c) */
         if (a->r != a->c) { int nr = a->r, nc = a->c; v_free(&A); RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, nr, nc); }
         for (int i = 0; i < a->r * a->c; i++) if (!isfinite(a->d[i])) { v_free(&A); RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name); }

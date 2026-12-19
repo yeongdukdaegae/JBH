@@ -139,6 +139,11 @@
 //   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
 //   a @* b                              element-wise product (same size)
 //   a \ b                               solves A x = b for x (square = exact · more rows = least squares · b is matrix[n, k])
+//   luOf(a)                             LU decomposition → ["L", "U", "P"] (P a = L U · partial pivoting · unit diagonal L)
+//   qrOf(a)                             QR decomposition → ["Q", "R"] (thin Q · R diagonal ≥ 0 · rows ≥ columns)
+//   svdOf(a)                            singular value decomposition → ["U", "S", "V"] (a = U · diag(S) · ^V · S largest first)
+//   rank(a) · cond(a) · pinv(a)         rank (from singular values) · condition number (σmax/σmin · inf if singular) · pseudo-inverse
+//     var compound call d = luOf(a);  var matrix[0, 0] call L = d["L"];
 //   · more accurate than multiplying by the inverse (LU · QR refined twice with the residual · to the last digit) · no unique answer (singular · rank-deficient) = run-time error
 //   ^a                                  transpose (^ is not power)
 //   -a   a == b   a != b                negate · equal

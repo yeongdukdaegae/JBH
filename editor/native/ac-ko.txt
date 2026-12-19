@@ -18,6 +18,12 @@ jawbreaker	ln	func	(float.x)	ln($0)	자연로그 (0 보다 큰 값)
 jawbreaker	log10	func	(float.x)	log10($0)	상용로그 (0 보다 큰 값)
 jawbreaker	abs	func	(float.x)	abs($0)	절댓값
 jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	역행렬 (정사각 행렬)
+jawbreaker	luOf	func	(matrix.m)	luOf($0)	LU 분해 → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m)	qrOf($0)	QR 분해 → ["Q", "R"] (행 ≥ 열)
+jawbreaker	svdOf	func	(matrix.m)	svdOf($0)	특잇값 분해 → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m)	rank($0)	계수 (선형 독립인 행의 수)
+jawbreaker	cond	func	(matrix.m)	cond($0)	조건수 (σ최대/σ최소 · 클수록 오차에 민감)
+jawbreaker	pinv	func	(matrix.m)	pinv($0)	유사 역행렬 (정사각이 아니어도)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	행렬식 (정사각 행렬)
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	고윳값 (실수 대칭 행렬 · 작은 것부터 · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	고유벡터 (k 열 = k 번째 고윳값 · 길이 1)

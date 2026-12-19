@@ -1,6 +1,6 @@
 # 테일러 전개 · 행렬 분해 · 미분방정식 — 설계
 
-상태: 1 절 (테일러 · 접선) · 3 절 (미분방정식) 구현됨 (0.11.1) · 2 절 (행렬 분해) 은 설계 · 먼저 들어간 것: `rt(x, n)` · `solve` · `A \ b`
+상태: 셋 모두 구현됨 (0.11.1) — 1 절 테일러 · 접선 · 2 절 행렬 분해 · 3 절 미분방정식 · 먼저 들어간 것: `rt(x, n)` · `solve` · `A \ b`
 
 공통 규칙 (지금 있는 dfc · lim · solve 와 같음):
 - `Use` 없이 쓰는 기본 함수 (jawbreaker). 식 안의 `x` 는 그 함수만의 변수 (`x = …` 이름 붙은 값).
@@ -57,7 +57,7 @@ print(taylor(cosRad(x), x = 0, 6));                 // 지금 x 에서 그 다�
 
 ---
 
-## 2. 행렬 분해 `luOf` · `qrOf` · `svdOf` · `rank` · `cond` · `pinv`
+## 2. 행렬 분해 `luOf` · `qrOf` · `svdOf` · `rank` · `cond` · `pinv` (구현됨)
 
 ### 작동 원리
 
@@ -74,15 +74,16 @@ print(taylor(cosRad(x), x = 0, 6));                 // 지금 x 에서 그 다�
 ### API
 
 ```jb
-var compound call d = [];
-luOf(a) as ("d");        // d["L"] · d["U"] · d["P"] (줄 바꿈 행렬) — P * a == L * U
-qrOf(a) as ("d");        // d["Q"] (m × n · 얇은 꼴) · d["R"] (n × n)
-svdOf(a) as ("d");       // d["U"] · d["S"] (특이값 · 큰 것부터 · matrix[1, k]) · d["V"]
+var compound call d = luOf(a);     // d["L"] · d["U"] · d["P"] (줄 바꿈 행렬) — P * a == L * U
+var compound call q = qrOf(a);     // q["Q"] (m × n · 얇은 꼴) · q["R"] (n × n) · 행 ≥ 열
+var compound call s = svdOf(a);    // s["U"] (m × k) · s["S"] (특이값 · 큰 것부터 · matrix[1, k]) · s["V"] (n × k) · k = min(m, n)
+var matrix[0, 0] call L = d["L"];
 print(rank(a) + " " + cond(a));
 print(pinv(a));          // 의사역행렬 (정사각이 아니거나 특이해도 · 최소제곱 · 최소 길이 답)
 ```
 
-- 분해는 결과가 여러 행렬이라 `as` 로 compound 에 받음 (Neuron 의 summary 와 같은 꼴). 값 함수 `rank` · `cond` · `pinv` 는 식 안에서.
+- 분해는 결과가 여러 행렬이라 compound 로 돌려줌 (설계 때의 `as` 대신 바로 대입 · 식 안에서도 씀). 꺼낼 때는 `matrix[0, 0]` 변수에 받으면 크기가 자동으로 맞음. `rank` (int) · `cond` (float) · `pinv` (matrix[n, m]) 는 값 함수.
+- 이름이 같은 사용자 함수 (`func float rank(…)`) 가 있으면 그쪽이 먼저.
 - 규칙 (결과가 늘 같게): QR 은 R 의 대각을 양수로 · SVD 는 특이값을 큰 것부터 · U 의 각 열에서 절댓값이 가장 큰 성분을 양수로 (고유벡터와 같은 규칙).
 
 ### 만드는 법
@@ -94,9 +95,12 @@ print(pinv(a));          // 의사역행렬 (정사각이 아니거나 특이해
 - cond: σ_max / σ_min (σ_min = 0 이면 inf).
 - pinv: V Σ⁺ Uᵀ (문턱 아래 σ 는 0 으로).
 
-### 시험
+### 시험 (결과)
 
-NumPy (`numpy.linalg.qr · svd · matrix_rank · cond · pinv`) 와 비교 · 재구성 오차 ‖A − UΣVᵀ‖ / ‖A‖ ≤ 1e-14 · 직교성 ‖QᵀQ − I‖ ≤ 1e-14 · 계수 부족 행렬 · 0 행렬 · 1 × 1.
+- NumPy · SciPy (`scipy.linalg.lu` · `numpy.linalg.qr · svd · matrix_rank · cond · pinv`) 와 비교 — 부호 규칙 말고는 모든 성분이 같음 (출력 6 자리).
+- 무작위 8 × 5 (정규분포): 재구성 ‖A − UΣVᵀ‖_max = 1.3e-15 · ‖UᵀU − I‖ = 4.4e-16 · ‖A − QR‖ = 8.9e-16 · ‖pinv(A) A − I‖ = 5.8e-16 · 특이값 · cond 가 NumPy 와 같음.
+- 계수 부족 (`[1, 2 | 2, 4]` → rank 1 · cond inf) · 특이 행렬의 LU (P A = L U 그대로) · 0 행렬 (rank 0 · pinv 0) · 1 × 1 · 넓은 행렬 (svdOf · pinv · rank) · 넓은 행렬의 qrOf 는 실행 전 오류 ("넓은 행렬은 svdOf").
+- 시험 줄 `decomp …` (tests/fixtures/matrix-main.jb · Linux · Windows CI) · cgen 과 같음.
 
 ---
 

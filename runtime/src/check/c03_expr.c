@@ -524,18 +524,23 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             e->symQ = 2; return e->ty = TY_FLOAT;
         }
-        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : !strcmp(e->name, "compEigenValues") ? 6 : !strcmp(e->name, "compEigenVector") ? 7 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
+        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : !strcmp(e->name, "compEigenValues") ? 6 : !strcmp(e->name, "compEigenVector") ? 7 : !strcmp(e->name, "luOf") ? 8 : !strcmp(e->name, "qrOf") ? 9 : !strcmp(e->name, "svdOf") ? 10 : !strcmp(e->name, "rank") ? 11 : !strcmp(e->name, "cond") ? 12 : !strcmp(e->name, "pinv") ? 13 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
           if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != (mf == 7 ? 2 : 1)) E(e, mf == 7 ? "'%s' 은(는) 행렬과 번호를 넣습니다 — compEigenVector(m, k) (k = compEigenValues(m) 의 번호 · 1 부터 · 받은 값: %d개)" : "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
             if (mf == 7) { int tk = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], tk, 0)) E(e->args.v[1], "compEigenVector 의 두 번째 값은 번호 (1 부터) 입니다 — 받은 형식: %s", tyTxt(tk, e->args.v[1])); }
             Node *a = e->args.v[0]; int t = ex(a, sc, ns);
             if (t != TY_MATRIX) E(a, "'%s' 에는 행렬을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
             int r = mdim(a, 0), c = mdim(a, 1);
-            if (r && c && r != c) E(a, "'%s' 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, r, c);
+            if (r && c && r != c && mf <= 8) E(a, "'%s' 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, r, c);
+            if (mf == 9 && r && c && r < c) E(a, "qrOf 는 행이 열보다 적지 않은 행렬만 됩니다 (받은 값: matrix[%d, %d] — 넓은 행렬은 svdOf)", r, c);
             e->matF = mf;
+            if (mf >= 8 && mf <= 10) return e->ty = TY_COMPOUND;   /* [["L", 행렬], …] — d["L"] 로 꺼냄 */
+            if (mf == 11) return e->ty = TY_INT;
+            if (mf == 12) return e->ty = TY_FLOAT;
+            if (mf == 13) { e->dims[0] = c; e->dims[1] = r; e->hasDims = 1; return e->ty = TY_MATRIX; }
             if (mf == 2) return e->ty = TY_FLOAT;
             if (mf == 5) return e->ty = TY_BIT;
-            if (mf >= 6) return e->ty = TY_LIST;   /* comp 리스트 */
+            if (mf == 6 || mf == 7) return e->ty = TY_LIST;   /* comp 리스트 */
             if (mf == 3) { e->dims[0] = 1; e->dims[1] = r ? r : c; e->hasDims = 1; return e->ty = TY_MATRIX; }
             e->dims[0] = r ? r : c; e->dims[1] = c ? c : r; e->hasDims = 1; return e->ty = TY_MATRIX;
           } }

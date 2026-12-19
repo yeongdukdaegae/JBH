@@ -18,6 +18,12 @@ jawbreaker	ln	func	(float.x)	ln($0)	natural log (value above 0)
 jawbreaker	log10	func	(float.x)	log10($0)	base-10 log (value above 0)
 jawbreaker	abs	func	(float.x)	abs($0)	absolute value
 jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	inverse matrix (square)
+jawbreaker	luOf	func	(matrix.m)	luOf($0)	LU decomposition → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m)	qrOf($0)	QR decomposition → ["Q", "R"] (rows ≥ columns)
+jawbreaker	svdOf	func	(matrix.m)	svdOf($0)	singular value decomposition → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m)	rank($0)	rank (number of independent rows)
+jawbreaker	cond	func	(matrix.m)	cond($0)	condition number (σmax/σmin · larger = more sensitive to error)
+jawbreaker	pinv	func	(matrix.m)	pinv($0)	pseudo-inverse (any shape)
 jawbreaker	determinant	func	(matrix.m)	determinant($0)	determinant (square matrix)
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	eigenvalues (real symmetric matrix · smallest first · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	eigenvectors (column k = k-th eigenvalue · length 1)
