@@ -398,7 +398,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
         }
-        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : 0;   /* 역행렬 · 행렬식 (0.11.1) */
+        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
           if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != 1) E(e, "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
             Node *a = e->args.v[0]; int t = ex(a, sc, ns);
@@ -407,6 +407,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (r && c && r != c) E(a, "'%s' 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, r, c);
             e->matF = mf;
             if (mf == 2) return e->ty = TY_FLOAT;
+            if (mf == 5) return e->ty = TY_BIT;
+            if (mf == 3) { e->dims[0] = 1; e->dims[1] = r ? r : c; e->hasDims = 1; return e->ty = TY_MATRIX; }
             e->dims[0] = r ? r : c; e->dims[1] = c ? c : r; e->hasDims = 1; return e->ty = TY_MATRIX;
           } }
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {

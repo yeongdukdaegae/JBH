@@ -216,6 +216,7 @@ run{
 
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
+- **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
 - **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
@@ -378,6 +379,14 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
 //   a *= 2;   a += b;                   compound assignment works too
+//   ── Eigenvalues (0.11.1 · real symmetric matrices) ──
+//   eigenValues(m)                      matrix[1, n] — eigenvalues (smallest first)
+//   eigenVector(m)                      matrix[n, n] — column k = eigenvector of eigenValues(m)[0, k] (length 1 · largest element positive)
+//   isSymmetric(m)                      bit — whether m equals ^m (small rounding noise allowed)
+//   · the directions v and factors λ with m * v = λ v · computed with Jacobi rotations (tens of ms at n = 100 · about 1 s at 316)
+//   · a non-symmetric matrix is a run-time error — make it symmetric with (m + ^m) / 2 · eigenvectors of repeated eigenvalues are not unique
+//   · e.g. PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (data X with each column's mean removed)
+//               var matrix[0, 0] call V = eigenVector(C);       last column = direction of largest variance
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Complex numbers (comp · 0.11.1) ──────

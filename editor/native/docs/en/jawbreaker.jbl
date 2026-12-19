@@ -143,6 +143,14 @@
 //   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
 //   a *= 2;   a += b;                   compound assignment works too
+//   ── Eigenvalues (0.11.1 · real symmetric matrices) ──
+//   eigenValues(m)                      matrix[1, n] — eigenvalues (smallest first)
+//   eigenVector(m)                      matrix[n, n] — column k = eigenvector of eigenValues(m)[0, k] (length 1 · largest element positive)
+//   isSymmetric(m)                      bit — whether m equals ^m (small rounding noise allowed)
+//   · the directions v and factors λ with m * v = λ v · computed with Jacobi rotations (tens of ms at n = 100 · about 1 s at 316)
+//   · a non-symmetric matrix is a run-time error — make it symmetric with (m + ^m) / 2 · eigenvectors of repeated eigenvalues are not unique
+//   · e.g. PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (data X with each column's mean removed)
+//               var matrix[0, 0] call V = eigenVector(C);       last column = direction of largest variance
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Complex numbers (comp · 0.11.1) ──────

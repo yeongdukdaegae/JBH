@@ -40,8 +40,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     int ismath = math_n(c->name) >= 0, isstrf; { const char *sg; int r; isstrf = strf_n(c->name, &sg, &r) >= 0; }
     Node *dd;
     int libJaw = !c->lib || (mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker"));
-    if (libJaw && c->name && (!strcmp(c->name, "revMatrix") || !strcmp(c->name, "determinant")) && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))
-        E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: %s)", c->name, !strcmp(c->name, "revMatrix") ? "var matrix[0, 0] call r = revMatrix(m);" : "var float call d = determinant(m);");
+    if (libJaw && c->name && (!strcmp(c->name, "revMatrix") || !strcmp(c->name, "determinant") || !strcmp(c->name, "eigenValues") || !strcmp(c->name, "eigenVector") || !strcmp(c->name, "isSymmetric")) && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))
+        E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: %s)", c->name, !strcmp(c->name, "revMatrix") ? "var matrix[0, 0] call r = revMatrix(m);" : !strcmp(c->name, "determinant") ? "var float call d = determinant(m);" : !strcmp(c->name, "eigenValues") ? "var matrix[0, 0] call L = eigenValues(m);" : !strcmp(c->name, "eigenVector") ? "var matrix[0, 0] call V = eigenVector(m);" : "if [isSymmetric(m)]{ … }");
     if (ismath && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var float call y = %s(%s);)", c->name, c->name, math_n(c->name) ? "30" : "");
     if (isstrf && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))

@@ -8,6 +8,7 @@
 - 行列の計算: a + b · a - b · a * b (行列の積) · a * 2 · a / 2 · a ** k (累乗 · ** 0 = 単位行列 · 負 = 逆行列の累乗 · 数も 2 ** 10) · a @* b (要素ごとの積) · ^a (転置) · -a · a == b · revMatrix(a) (逆行列) · determinant(a) (行列式) · (a + b)[0, 1] のように計算結果の要素 · 複合代入 a *= 2; — サイズの検査は実行前 (わからないサイズは実行時)
 - サイズを実行中に決める行列: var matrix[0, 0] call m; · matrix[0, 3] (列固定 · 行だけ実行中に) · jaw.setMatrixRow(n, "m"); · jaw.setMatrixColumn(n, "m"); (減らすと切れる · 増やすと 0) · サイズを決める前に計算に使うと必要なサイズの 0 行列とみなし一度だけ知らせる
 - 動的関数: var dynFunc call f(float a, double b, int c); — 引数も変数として作る (同じ名前の int · float · bit 変数があればそれを使う) · f = a * b + c; で式を入れ (実行中に変えられる) f(1, 2, 3) · f() (今の値) で計算
+- 固有値: eigenValues(m) (実対称行列 · 小さい順 · matrix[1, n]) · eigenVector(m) (k 列 = k 番目の固有値の固有ベクトル · 長さ 1 · 絶対値最大の成分が正) · isSymmetric(m) — ヤコビ回転 · EXE と Web で同じ値 · 続けて呼ぶと計算は一度
 - 複素数: var comp call a; — a.rl (実部) · a.im (虚部) は double · a = 3; · a = 3 + 4i; (数値の後ろの i = 虚数) · a.rl = b; · a.im = b; (虚部だけ) · + - * / ** -a == != · abs(a) · 表示 3+4i
 - 桁数無制限の int: jaw.setInfinite("n"); — 選んだ int 変数は桁数制限なし (+ - * / % 比較 · 30! のような大きな数も正確) · 普通の int は 32 ビットのまま · 大きな値を普通の int に入れると 32 ビットに折り返す
 

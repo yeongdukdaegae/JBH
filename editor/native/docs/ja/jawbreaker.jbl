@@ -143,6 +143,14 @@
 //   revMatrix(a)   determinant(a)       逆行列 · 行列式 (正方 · 逆行列がなければ実行エラー)
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  計算結果の要素を直接
 //   a *= 2;   a += b;                   複合代入もそのまま
+//   ── 固有値 (0.11.1 · 実対称行列) ──
+//   eigenValues(m)                      matrix[1, n] — 固有値 (小さい順)
+//   eigenVector(m)                      matrix[n, n] — k 列 = eigenValues(m)[0, k] の固有ベクトル (長さ 1 · 絶対値最大の成分が正)
+//   isSymmetric(m)                      bit — m と ^m が等しいか (小さな計算誤差は許容)
+//   · m * v = λ v を満たす方向 v と倍率 λ · 計算はヤコビ回転 (n = 100 で数十 ms · 316 で約 1 秒)
+//   · 対称でない行列は実行エラー — (m + ^m) / 2 で対称に · 重複した固有値の固有ベクトルは一つに決まらない
+//   · 例) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (列ごとに平均を引いたデータ X)
+//              var matrix[0, 0] call V = eigenVector(C);       最後の列 = 分散が最大の方向
 //   · NumPy から来た方へ: * = 行列の積 (NumPy の @) · @* = 要素ごとの積 (NumPy の *) · ^a = a.T · a ** k = matrix_power · 最初の要素 a[0, 0] は同じ
 //
 // ── 複素数 (comp · 0.11.1) ──────────────

@@ -88,6 +88,11 @@ dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force
 $mx = cmd /c "dist\bin\jdh.exe run MxGame < NUL 2>&1"; $mx
 foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
+# 고윳값 (0.11.1)
+dist\bin\jdh.exe new project EgGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\matrix-eigen.jb EgGame\main.jb -Force
+$eg = cmd /c "dist\bin\jdh.exe run EgGame < NUL 2>&1"; $eg
+foreach ($e in @('vals [1, 3]', 'vecs [0.707107, 0.707107 | -0.707107, 0.707107]', 'diag [1, 2, 3] [0, 0, 1 | 1, 0, 0 | 0, 1, 0]', 'sym 1 0 1', 'one [5] [1]', 'laplace err<1e-12 1 resid<1e-12 1', 'spring [0.585786, 2, 3.41421] [0.5, 0.707107, -0.5 | 0.707107, -1.29289e-16, 0.707107 | 0.5, -0.707107, -0.5]', 'random sorted 1 resid<1e-12 1', 'random vals [-2.89119, -2.11403, -1.51551, -0.959575, -0.903969, 0.272912, 1.00262, 1.48742, 1.84296, 2.48776]', 'repeated [2, 2, 5] [1, 0, 0 | 0, 1, 0 | 0, 0, 1]', 'symmetrized [-0.415476, 5.41548]')) { if ($eg -notcontains $e) { Write-Host "✖ 없음 (고윳값): $e"; $bad++ } }
 # 복소수 comp · 무한 자릿수 int (0.11.1)
 dist\bin\jdh.exe new project CxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\comp-main.jb CxGame\main.jb -Force

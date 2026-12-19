@@ -112,10 +112,81 @@ static Value matBin(Node *e, Env *env) {
     else for (int i = 0; i < n; i++) r[i] = a->d[i] * b->d[i];
     v_free(&A); v_free(&B); return R;
 }
-static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) */
+/* ── 고윳값 (0.11.1) — 실수 대칭 행렬 · 순환 야코비 회전 (Golub & Van Loan 8.5) ──
+ *   대칭 행렬 A 는 회전 J 를 앞뒤로 곱해도 (Jᵀ A J) 고윳값이 그대로 — 비대각 성분 a_pq 를 하나씩 0 으로 만드는 회전을
+ *   모든 짝 (p < q) 에 되풀이하면 비대각이 0 으로 줄고 대각에 고윳값이 남음 · 곱해 온 회전들 V = J₁J₂… 의 열이 고유벡터.
+ *   결과 규칙: 고윳값은 작은 것부터 (같으면 원래 차례) · 고유벡터마다 절댓값이 가장 큰 성분을 양수로 (같으면 앞 번호) */
+static double mSymTol(const Mat *a) { double s = 0; for (int i = 0; i < a->r * a->c; i++) if (fabs(a->d[i]) > s) s = fabs(a->d[i]); return 1e-9 * (s > 1 ? s : 1); }
+static int mIsSym(const Mat *a) {
+    if (a->r != a->c) return 0;
+    int n = a->r; double tol = mSymTol(a);
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (!(fabs(a->d[i * n + j] - a->d[j * n + i]) <= tol)) return 0;
+    return 1;
+}
+static _Thread_local struct { int n; double *in, *val, *vec; } EIG;   /* 마지막 입력 하나 (eigenValues · eigenVector 를 이어 부르면 한 번만 계산) */
+static void mEigen(const Mat *a, Node *e) {
+    int n = a->r;
+    if (a->r != a->c) RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, a->r, a->c);
+    for (int i = 0; i < n * n; i++) if (!isfinite(a->d[i])) RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name);
+    if (EIG.in && EIG.n == n && !memcmp(EIG.in, a->d, sizeof(double) * n * n)) return;
+    if (!mIsSym(a)) RT(e, "%s: 대칭 행렬만 됩니다 (지금 판) — isSymmetric(m) 으로 확인 · 대칭으로 만들려면 (m + ^m) / 2", e->name);
+    double *m = jb_alloc(sizeof(double) * n * n), *v = jb_alloc(sizeof(double) * n * n);
+    double fro = 0;
+    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {   /* 허용 오차 안의 어긋남 (계산 잡음) 은 (m + ^m) / 2 로 */
+        m[i * n + j] = 0.5 * (a->d[i * n + j] + a->d[j * n + i]); v[i * n + j] = i == j; fro += m[i * n + j] * m[i * n + j];
+    }
+    fro = sqrt(fro);
+    int sweep = 0;
+    for (;; sweep++) {
+        double off = 0; for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) off += m[i * n + j] * m[i * n + j];
+        if (sqrt(off) <= 1e-14 * fro || fro == 0) break;
+        if (sweep >= 100) { free(m); free(v); RT(e, "%s: 100 번 돌아도 수렴하지 않았습니다", e->name); }
+        int rot = 0;
+        for (int p = 0; p < n - 1; p++) for (int q = p + 1; q < n; q++) {
+            double apq = m[p * n + q]; if (apq == 0) continue;
+            double th = (m[q * n + q] - m[p * n + p]) / (2 * apq);
+            double t = fabs(th) > 1e150 ? 1 / (2 * th) : (th >= 0 ? 1 : -1) / (fabs(th) + sqrt(th * th + 1));   /* 작은 쪽 각 (|t| ≤ 1) · 넘침 없음 */
+            double c = 1 / sqrt(t * t + 1), s = t * c;
+            for (int k = 0; k < n; k++) {   /* A ← A J (p · q 열) */
+                double x = m[k * n + p], y = m[k * n + q]; m[k * n + p] = c * x - s * y; m[k * n + q] = s * x + c * y;
+                x = v[k * n + p]; y = v[k * n + q]; v[k * n + p] = c * x - s * y; v[k * n + q] = s * x + c * y;   /* V ← V J */
+            }
+            for (int k = 0; k < n; k++) {   /* A ← Jᵀ A (p · q 행) */
+                double x = m[p * n + k], y = m[q * n + k]; m[p * n + k] = c * x - s * y; m[q * n + k] = s * x + c * y;
+            }
+            m[p * n + q] = m[q * n + p] = 0; rot++;
+        }
+        if (!rot) break;
+    }
+    int *ix = jb_alloc(sizeof(int) * n);
+    for (int i = 0; i < n; i++) {   /* 작은 것부터 · 같은 값은 원래 차례 (삽입 정렬 = 안정) */
+        int j = i; while (j > 0 && m[ix[j - 1] * n + ix[j - 1]] > m[i * n + i]) { ix[j] = ix[j - 1]; j--; }
+        ix[j] = i;
+    }
+    free(EIG.in); free(EIG.val); free(EIG.vec);
+    EIG.n = n; EIG.in = jb_alloc(sizeof(double) * n * n); memcpy(EIG.in, a->d, sizeof(double) * n * n);
+    EIG.val = jb_alloc(sizeof(double) * n); EIG.vec = jb_alloc(sizeof(double) * n * n);
+    for (int k = 0; k < n; k++) {
+        int c0 = ix[k]; EIG.val[k] = m[c0 * n + c0];
+        int big = 0; for (int i = 1; i < n; i++) if (fabs(v[i * n + c0]) > fabs(v[big * n + c0])) big = i;
+        double sg = v[big * n + c0] < 0 ? -1 : 1;
+        for (int i = 0; i < n; i++) { double x = sg * v[i * n + c0]; EIG.vec[i * n + k] = x == 0 ? 0 : x; }   /* -0 을 0 으로 */
+    }
+    if (getenv("JB_EIG_STAT")) fprintf(stderr, "[eig] n=%d sweeps=%d\n", n, sweep);
+    free(ix); free(m); free(v);
+}
+static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · eigenValues(m) · eigenVector(m) · isSymmetric(m) */
     Node *x = e->args.v[0];
     Value A = mOf(chkd(ev(x, env), x), x); Mat *a = A.u.m;
     if (mEmpty(a)) { v_free(&A); RT(e, "%s: 크기가 정해지지 않은 행렬입니다 (기준이 될 크기가 없음)", e->name); }
-    Value R = e->matF == 1 ? mInv(a, e) : v_num(mDet(a, e));
+    Value R;
+    if (e->matF == 1) R = mInv(a, e);
+    else if (e->matF == 2) R = v_num(mDet(a, e));
+    else if (e->matF == 5) R = v_num(mIsSym(a));
+    else {
+        mEigen(a, e); int n = EIG.n;
+        if (e->matF == 3) { R = v_mat(1, n); memcpy(R.u.m->d, EIG.val, sizeof(double) * n); }
+        else { R = v_mat(n, n); memcpy(R.u.m->d, EIG.vec, sizeof(double) * n * n); }
+    }
     v_free(&A); return R;
 }

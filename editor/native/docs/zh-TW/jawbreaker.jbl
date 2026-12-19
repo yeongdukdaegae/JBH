@@ -143,6 +143,14 @@
 //   revMatrix(a)   determinant(a)       反矩陣 · 行列式 (方陣 · 沒有反矩陣則執行錯誤)
 //   (a + b)[0, 1]   revMatrix(a)[0, 0]  直接取運算結果的元素
 //   a *= 2;   a += b;                   複合指定同樣可用
+//   ── 特徵值 (0.11.1 · 實對稱矩陣) ──
+//   eigenValues(m)                      matrix[1, n] — 特徵值 (從小到大)
+//   eigenVector(m)                      matrix[n, n] — 第 k 列 = eigenValues(m)[0, k] 的特徵向量 (長度 1 · 絕對值最大的分量為正)
+//   isSymmetric(m)                      bit — m 是否等於 ^m (允許微小計算誤差)
+//   · 滿足 m * v = λ v 的方向 v 和倍數 λ · 用雅可比旋轉計算 (n = 100 約幾十 ms · 316 約 1 秒)
+//   · 非對稱矩陣是執行錯誤 — 用 (m + ^m) / 2 變成對稱 · 重複特徵值的特徵向量不唯一
+//   · 例) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (每欄減去平均的資料 X)
+//              var matrix[0, 0] call V = eigenVector(C);       最後一欄 = 變異數最大的方向
 //   · 從 NumPy 來的話: * = 矩陣乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一個元素 a[0, 0] 相同
 //
 // ── 複數 (comp · 0.11.1) ──────────────
