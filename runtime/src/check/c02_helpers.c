@@ -150,6 +150,12 @@ static int matBinCk(Node *e, int a, int b, int op, const char *os) {
     } else if (op == '/') {
         if (!(am && bn)) E(e, "행렬은 숫자로만 나눕니다 — 행렬로 나누려면 revMatrix(…) 를 곱합니다 (예: a * revMatrix(b))");
         d[0] = mdim(e->a, 0); d[1] = mdim(e->a, 1);
+    } else if (op == '\\') {   /* A \ b — A x = b 의 x (정사각 = 정확히 · 행이 더 많으면 최소제곱) */
+        if (!(am && bm)) E(e, "'\\' 는 행렬 A \\ b 입니다 (A x = b 의 x) — b 도 행렬 (열 하나면 matrix[n, 1])");
+        int ar = mdim(e->a, 0), ac = mdim(e->a, 1), br = mdim(e->b, 0);
+        if (ar && br && ar != br) E(e, "A \\ b 는 A 와 b 의 행 수가 같아야 합니다 (matrix[%d, %d] \\ matrix[%d, %d])", ar, ac, br, mdim(e->b, 1));
+        if (ar && ac && ar < ac) E(e, "A \\ b: 식 (행 %d) 이 미지수 (열 %d) 보다 적어 답이 하나로 정해지지 않습니다", ar, ac);
+        d[0] = ac; d[1] = mdim(e->b, 1);
     } else if (op == 'P') {
         if (!(am && bn)) E(e, "행렬의 거듭제곱은 행렬 ** int 입니다 (예: m ** 3)");
         if (b != TY_INT && b != TY_BIT && !e->b->anyInt) E(e->b, "거듭제곱 횟수는 int 입니다 (받은 형식: %s)", tyTxt(b, e->b));
@@ -158,7 +164,7 @@ static int matBinCk(Node *e, int a, int b, int op, const char *os) {
     } else if (op == 'e' || op == 'n') {
         if (am && bm) return e->ty = TY_BIT;
         E(e, "행렬과 숫자는 비교할 수 없습니다");
-    } else E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (+ - * / ** @* ^ == != · 성분 m[행, 열] 은 숫자처럼 계산)", os);
+    } else E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (+ - * / ** @* \\ ^ == != · 성분 m[행, 열] 은 숫자처럼 계산)", os);
     e->dims[0] = d[0]; e->dims[1] = d[1]; e->hasDims = 1;
     return e->ty = TY_MATRIX;
 }

@@ -443,6 +443,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
         }
+        if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
+            if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);
+            for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) solve 의 둘째 값에만 씁니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2)", e->args.v[i]->argKey);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "solve 의 둘째 값은 x = 시작값 입니다 — solve(f(x), x = 1) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "solve 에는 x 로 계산하는 숫자 식을 넣습니다 (f(x) = 0 인 x 를 찾음 · 받은 형식: %s)", tyTxt(t, e->args.v[0]));
+            for (int i = 1; i < e->args.n; i++) { int ta = ex(e->args.v[i], sc, ns); if (!isNumA(e->args.v[i], ta, 0)) E(e->args.v[i], "solve 의 시작값 · 구간은 숫자입니다 (받은 형식: %s)", tyTxt(ta, e->args.v[i])); }
+            e->symQ = 3; return e->ty = TY_FLOAT;
+        }
         if (!e->lib && !uf && (!strcmp(e->name, "dfc") || !strcmp(e->name, "lim"))) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) → float (0.11.1 · advmath.c) */
             int isD = e->name[0] == 'd';
             for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && !(!isD && i == 1)) E(e->args.v[i], "'%s=' 은(는) %s", e->args.v[i]->argKey, isD ? "dfc 에서 쓰지 않습니다 — dfc(f(x)) · dfc(f(x), 2)" : "lim 의 둘째 값에만 씁니다 — lim(f(x), x = 0) · lim(f(x), x = inf, -inf)");
@@ -580,6 +588,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if ((a == TY_MATRIX || b == TY_MATRIX) && !(op == '+' && (a == TY_STRING || b == TY_STRING))) return matBinCk(e, a, b, op, os);
         if (op == '@') E(e, "'@*' 는 행렬끼리 성분을 곱합니다 (숫자끼리는 *)");
+        if (op == '\\') E(e, "'\\' 는 연립방정식 A \\ b 입니다 — A · b 가 행렬일 때 (A x = b 의 x · 숫자끼리는 /)");
         if (op == 'P') {   /* 숫자 ** 숫자 = 거듭제곱 (pow 와 같음) */
             if (a == TY_STRING || b == TY_STRING) E(e, "문자열에는 '**' 를 쓸 수 없습니다");
             return e->ty = TY_FLOAT;

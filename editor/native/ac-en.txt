@@ -25,6 +25,7 @@ jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	whether the matrix is sym
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	eigenvalues (any real square matrix · list of comp · smallest real part first)
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	derivative with respect to x (at the current x · symbolic · usable as a function)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	limit (x = c · inf · -inf · two directions only if equal)
+jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	x where f(x) = 0 (x = start value · x = a, b interval · to the last digit)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	eigenvector of the k-th eigenvalue (list of comp · length 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	set a matrix row count at run time (declared rows 0)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	set a matrix column count at run time (declared columns 0)
@@ -33,6 +34,7 @@ jawbreaker	floor	func	(float.x)	floor($0)	round down → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	round up → int
 jawbreaker	round	func	(float.x)	round($0)	round → int
 jawbreaker	digits	func	(float.x)	digits($0)	digit count (integer part) → int
+jawbreaker	rt	func	(float.x, float.n)	rt($0, 3)	n-th root (odd roots of negatives are real · also in dfc · lim)
 jawbreaker	min	func	(float.a, float.b)	min($0)	the smaller of two
 jawbreaker	max	func	(float.a, float.b)	max($0)	the larger of two
 jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = random number from a up to (not including) b

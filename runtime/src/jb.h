@@ -273,6 +273,7 @@ extern const char *JB_EXE_DIR;
 int math_n(const char *name);             /* 매개변수 개수 (-1 = 없음) */
 const char *math_r(const char *name);     /* "float" "int" "same" "num" */
 double math_call(const char *name, double *x);
+double jb_rt(double x, double n);   /* rt(x, n) — n 제곱근 (builtins.c) */
 int strf_n(const char *name, const char **sig, int *rty);
 Value strf_call(const char *name, Value *a);
 

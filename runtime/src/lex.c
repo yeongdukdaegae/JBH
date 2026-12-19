@@ -124,7 +124,7 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
         int two = 0;
         for (int q = 0; TWO[q]; q++) if (src[i] == TWO[q][0] && src[i+1] == TWO[q][1]) { PUSH(T_OP, jb_intern(TWO[q], 2), line); i += 2; two = 1; break; }
         if (two) continue;
-        if (strchr("+-*/%<>=!()[]{};,.|^", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
+        if (strchr("+-*/%<>=!()[]{};,.|^\\", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
         {
             char ch[8] = {0}; int k = 1; if (c >= 0x80) { while (k < 4 && ((unsigned char)src[i+k] & 0xC0) == 0x80) k++; }
             memcpy(ch, src + i, k);

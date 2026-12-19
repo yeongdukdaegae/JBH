@@ -40,6 +40,70 @@ static Value mInv(const Mat *a, Node *e) {
     }
     free(m); return R;
 }
+/* A \ b (0.11.1): 정사각 = LU (부분 피벗) · 행이 더 많으면 Householder QR 최소제곱 — 둘 다 잔차 r = b − A x 를 보정 합 (fma 로 곱의 오차까지) 으로 구해 두 번 다듬음
+ *   (보정 합은 플랫폼마다 같은 결과 — long double 은 x86 · ARM · wasm 이 달라 쓰지 않음) */
+static void twoSum(double a, double b, double *s, double *e) { double t = a + b, z = t - a; *e = (a - (t - z)) + (b - z); *s = t; }
+static double resid(const double *A, int n, const double *x, double b, int i) {   /* b − Σ A[i,j] x[j] (거의 두 배 정밀도) */
+    double s = b, c = 0;
+    for (int j = 0; j < n; j++) { double p = -A[i * n + j] * x[j], pe = fma(-A[i * n + j], x[j], -p), t, te; twoSum(s, p, &t, &te); s = t; c += te + pe; }
+    return s + c;
+}
+static Value mSolve(const Mat *a, const Mat *b, Node *e) {
+    int m = a->r, n = a->c, k = b->c;
+    if (mEmpty(a) || mEmpty(b)) RT(e, "A \\ b: 크기가 정해지지 않은 행렬입니다 (matrix[%d, %d] \\ matrix[%d, %d])", a->r, a->c, b->r, b->c);
+    if (b->r != m) RT(e, "A \\ b 는 A 와 b 의 행 수가 같아야 합니다 (matrix[%d, %d] \\ matrix[%d, %d])", m, n, b->r, k);
+    if (m < n) RT(e, "A \\ b: 식 (행 %d) 이 미지수 (열 %d) 보다 적어 답이 하나로 정해지지 않습니다", m, n);
+    double s = 0; for (int i = 0; i < m * n; i++) { if (!isfinite(a->d[i])) RT(e, "A \\ b: NaN · 무한대가 든 행렬은 풀 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
+    for (int i = 0; i < m * k; i++) if (!isfinite(b->d[i])) RT(e, "A \\ b: b 에 NaN · 무한대가 있습니다");
+    double tol = s * (m > n ? m : n) * 1e-13;
+    Value R = v_mat(n, k); double *X = R.u.m->d;
+    double *F = jb_alloc(sizeof(double) * m * n); memcpy(F, a->d, sizeof(double) * m * n);
+    double *col = jb_alloc(sizeof(double) * (m > n ? m : n)), *x = jb_alloc(sizeof(double) * n), *rr = jb_alloc(sizeof(double) * m);
+    int *pv = jb_alloc(sizeof(int) * n); double *tau = jb_alloc(sizeof(double) * n);
+    if (m == n) {   /* LU: F = L U (L 은 대각 1 · 아래에) · pv = 줄 바꿈 */
+        for (int c = 0; c < n; c++) {
+            int p = c; for (int i = c + 1; i < n; i++) if (fabs(F[i * n + c]) > fabs(F[p * n + c])) p = i;
+            pv[c] = p;
+            if (!(fabs(F[p * n + c]) > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 가 특이 행렬 (역행렬 없음 · 행렬식 0 또는 거의 0) 이라 답이 하나로 정해지지 않습니다"); }
+            if (p != c) for (int j = 0; j < n; j++) { double t = F[c * n + j]; F[c * n + j] = F[p * n + j]; F[p * n + j] = t; }
+            for (int i = c + 1; i < n; i++) { double f = F[i * n + c] /= F[c * n + c]; if (f != 0) for (int j = c + 1; j < n; j++) F[i * n + j] -= f * F[c * n + j]; }
+        }
+    } else {   /* Householder QR: F 의 위 삼각 = R · 아래 = 반사 벡터 (첫 성분 1 은 적지 않음) · tau */
+        for (int c = 0; c < n; c++) {
+            double nr = 0; for (int i = c; i < m; i++) nr = hypot(nr, F[i * n + c]);
+            if (!(nr > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 의 열들이 서로 겹쳐 (계수 부족) 최소제곱 답이 하나로 정해지지 않습니다"); }
+            double al = F[c * n + c] > 0 ? -nr : nr, v0 = F[c * n + c] - al;
+            for (int i = c + 1; i < m; i++) F[i * n + c] /= v0;
+            tau[c] = -v0 / al; F[c * n + c] = al;
+            for (int j = c + 1; j < n; j++) {
+                double w = F[c * n + j]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * F[i * n + j];
+                w *= tau[c]; F[c * n + j] -= w; for (int i = c + 1; i < m; i++) F[i * n + j] -= F[i * n + c] * w;
+            }
+            if (!(fabs(al) > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 의 열들이 서로 겹쳐 (계수 부족) 최소제곱 답이 하나로 정해지지 않습니다"); }
+        }
+    }
+    for (int q = 0; q < k; q++) {
+        for (int i = 0; i < m; i++) rr[i] = b->d[i * k + q];
+        for (int j = 0; j < n; j++) x[j] = 0;
+        for (int it = 0; it < 3; it++) {   /* 0 번째 = 처음 답 · 1 · 2 = 다듬기 (rr = 잔차) */
+            if (m == n) {
+                for (int i = 0; i < n; i++) col[i] = rr[i];
+                for (int c = 0; c < n; c++) if (pv[c] != c) { double t = col[c]; col[c] = col[pv[c]]; col[pv[c]] = t; }
+                for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) col[i] -= F[i * n + j] * col[j];
+                for (int i = n - 1; i >= 0; i--) { for (int j = i + 1; j < n; j++) col[i] -= F[i * n + j] * col[j]; col[i] /= F[i * n + i]; }
+            } else {
+                for (int i = 0; i < m; i++) col[i] = rr[i];
+                for (int c = 0; c < n; c++) { double w = col[c]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * col[i]; w *= tau[c]; col[c] -= w; for (int i = c + 1; i < m; i++) col[i] -= F[i * n + c] * w; }
+                for (int i = n - 1; i >= 0; i--) { for (int j = i + 1; j < n; j++) col[i] -= F[i * n + j] * col[j]; col[i] /= F[i * n + i]; }
+            }
+            for (int j = 0; j < n; j++) x[j] += col[j];
+            for (int i = 0; i < m; i++) rr[i] = resid(a->d, n, x, b->d[i * k + q], i);
+        }
+        for (int j = 0; j < n; j++) X[j * k + q] = x[j];
+    }
+    free(F); free(col); free(x); free(rr); free(pv); free(tau);
+    return R;
+}
 /* 행렬식: LU · 부분 피벗 (피벗이 정확히 0 이면 0) */
 static double mDet(const Mat *a, Node *e) {
     int n = a->r; if (a->r != a->c) RT(e, "행렬식은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
@@ -77,6 +141,7 @@ static Value matBin(Node *e, Env *env) {
     int op = e->op;
     Value A = chkd(ev(e->a, env), e->a), B = chkd(ev(e->b, env), e->b), R;
     if (op == 'e' || op == 'n') { int q = v_eq(A, B); v_free(&A); v_free(&B); return v_num(op == 'e' ? q : !q); }
+    if (op == '\\') { Mat *a = mOf(A, e->a).u.m, *b = mOf(B, e->b).u.m; R = mSolve(a, b, e); v_free(&A); v_free(&B); return R; }
     const char *os = op == '@' ? "@*" : op == 'P' ? "**" : op == '+' ? "+" : op == '-' ? "-" : op == '*' ? "*" : "/";
     if (op == '*' && (A.k == V_NUM || B.k == V_NUM)) { Value M = A.k == V_MAT ? A : B; double k = A.k == V_NUM ? A.u.n : B.u.n; R = mScale(mOf(M, e).u.m, k); v_free(&A); v_free(&B); return R; }
     if (op == '/') { if (B.k != V_NUM) RT(e, "행렬은 숫자로만 나눕니다"); if (B.u.n == 0) RT(e, "0으로 나눌 수 없습니다"); R = mScale(mOf(A, e).u.m, 1 / B.u.n); v_free(&A); return R; }

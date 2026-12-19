@@ -138,6 +138,8 @@
 //   a * 2   2 * a   a / 2               multiply · divide by a number
 //   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
 //   a @* b                              element-wise product (same size)
+//   a \ b                               solves A x = b for x (square = exact · more rows = least squares · b is matrix[n, k])
+//   · more accurate than multiplying by the inverse (LU · QR refined twice with the residual · to the last digit) · no unique answer (singular · rank-deficient) = run-time error
 //   ^a                                  transpose (^ is not power)
 //   -a   a == b   a != b                negate · equal
 //   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
@@ -168,6 +170,9 @@
 //   lim(f(x), x = 0)                    limit — left and right of 0 must agree (otherwise an error) · works where f is undefined (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
 //   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
+//   solve(f(x), x = 1)                  x where f(x) = 0 — Newton from the start value (slope by symbolic derivative) · error if no root is found (x² + 1)
+//   solve(f(x), x = 0, 2)               root inside [a, b] (f(a) and f(b) must differ in sign) — bisection to the last digit · a break (1/x at 0) is an error
+//   · the final pick evaluates f in double-double — of neighbouring doubles, the one truly closest to the root (solve(x * x - 2, x = 1) is the same double as sqrt(2))
 //   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
 //   · everything else is tried symbolically first: substitution · 0/0 and ∞/∞ by L'Hôpital (differentiate top and bottom) · 0·∞, 1^∞, 0^0 rewritten · x → ±∞ via x = 1/t — exact to the last digit of a double
 //   · ∞ − ∞ is solved symbolically too (logs combined · √ by conjugate · fractions over a common denominator · factoring out the largest term) · only what that cannot do is numeric: Richardson extrapolation (about 10^-10 to 10^-12) · oscillating functions (sin(x), x → inf) have no limit (error)
@@ -299,6 +304,7 @@
 //   abs(x) min(a, b) max(a, b)         int when all values are ints
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n-th root (rt(8, 3) = 2 · rt(-8, 3) = -2 · even root of a negative is an error · also in dfc · lim)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
 //   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above

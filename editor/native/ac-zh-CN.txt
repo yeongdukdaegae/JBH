@@ -25,6 +25,7 @@ jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	是否对称矩阵 (bit)
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
+jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 区间 · 到最后一位)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
@@ -33,6 +34,7 @@ jawbreaker	floor	func	(float.x)	floor($0)	向下取整 → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	向上取整 → int
 jawbreaker	round	func	(float.x)	round($0)	四舍五入 → int
 jawbreaker	digits	func	(float.x)	digits($0)	位数 (整数部分) → int
+jawbreaker	rt	func	(float.x, float.n)	rt($0, 3)	n 次方根 (负数的奇次方根为实数 · dfc · lim 中也可用)
 jawbreaker	min	func	(float.a, float.b)	min($0)	两者中较小的值
 jawbreaker	max	func	(float.a, float.b)	max($0)	两者中较大的值
 jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = a 以上、b 以下 (不含 b) 的随机浮点数

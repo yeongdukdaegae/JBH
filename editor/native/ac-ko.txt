@@ -25,6 +25,7 @@ jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	대칭 행렬인지 (bit)
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	고윳값 (아무 실수 정사각 행렬 · comp 리스트 · 실수부 작은 것부터)
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	x 로 미분한 값 (지금 x · 식 그대로 미분 · 결과는 함수로 쓸 수 있음)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	극한 (x = c · inf · -inf · 두 방향은 같을 때만)
+jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 인 x (x = 시작값 · x = a, b 구간 · 끝자리까지)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 번째 고윳값의 고유벡터 (comp 리스트 · 길이 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	행렬의 행 수를 실행 중에 정함 (선언한 행이 0 일 때)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	행렬의 열 수를 실행 중에 정함 (선언한 열이 0 일 때)
@@ -33,6 +34,7 @@ jawbreaker	floor	func	(float.x)	floor($0)	내림 → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	올림 → int
 jawbreaker	round	func	(float.x)	round($0)	반올림 → int
 jawbreaker	digits	func	(float.x)	digits($0)	자릿수 (정수 부분) → int
+jawbreaker	rt	func	(float.x, float.n)	rt($0, 3)	n 제곱근 (음수의 홀수 제곱근은 실수 · dfc · lim 에서도)
 jawbreaker	min	func	(float.a, float.b)	min($0)	둘 중 작은 값
 jawbreaker	max	func	(float.a, float.b)	max($0)	둘 중 큰 값
 jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = a 이상 b 미만의 무작위 실수

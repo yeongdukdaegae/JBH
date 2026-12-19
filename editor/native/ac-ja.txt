@@ -25,6 +25,7 @@ jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	対称行列か (bit)
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	固有値 (任意の実正方行列 · comp のリスト · 実部の小さい順)
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	x で微分した値 (今の x · 式のまま微分 · 結果は関数として使える)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	極限 (x = c · inf · -inf · 2 方向は同じときだけ)
+jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 となる x (x = 開始値 · x = a, b 区間 · 最後の桁まで)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 番目の固有値の固有ベクトル (comp のリスト · 長さ 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	行列の行数を実行中に決める (宣言した行が 0 のとき)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	行列の列数を実行中に決める (宣言した列が 0 のとき)
@@ -33,6 +34,7 @@ jawbreaker	floor	func	(float.x)	floor($0)	切り捨て → int
 jawbreaker	ceil	func	(float.x)	ceil($0)	切り上げ → int
 jawbreaker	round	func	(float.x)	round($0)	四捨五入 → int
 jawbreaker	digits	func	(float.x)	digits($0)	桁数 (整数部分) → int
+jawbreaker	rt	func	(float.x, float.n)	rt($0, 3)	n 乗根 (負の数の奇数乗根は実数 · dfc · lim でも)
 jawbreaker	min	func	(float.a, float.b)	min($0)	2 つのうち小さい値
 jawbreaker	max	func	(float.a, float.b)	max($0)	2 つのうち大きい値
 jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = a 以上 b 未満のランダムな浮動小数点数

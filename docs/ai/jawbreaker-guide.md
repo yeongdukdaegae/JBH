@@ -219,6 +219,7 @@ run{
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
 - **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 수학 (Use 없이)**: `rt(x, n)` n 제곱근 (음수의 홀수 제곱근은 실수 · dfc · lim 에서도) · `solve(f(x), x = 1)` (뉴턴) · `solve(f(x), x = a, b)` (구간 · 부호가 달라야) → f(x) = 0 인 x (끝자리까지 · 근이 없으면 오류) · 행렬 `A \ b` 연립방정식 (b 는 matrix[n, k] · 정사각 = 정확히 · 행이 더 많으면 최소제곱 · 특이하면 오류) — 숫자끼리 `\` 는 오류.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -384,6 +385,8 @@ run{
 //   a * 2   2 * a   a / 2               숫자 곱 · 나눗셈
 //   a ** 3                              거듭제곱 (정사각 · int · ** 0 = 단위 행렬 · ** -1 = 역행렬) · 숫자도 2 ** 10 = 1024
 //   a @* b                              성분끼리 곱 (같은 크기)
+//   a \ b                               연립방정식 A x = b 의 x (정사각 = 정확히 · 행이 더 많으면 최소제곱 · b 는 matrix[n, k])
+//   · 역행렬을 곱하는 것보다 정확함 (LU · QR + 잔차로 두 번 다듬음 · 끝자리까지) · 답이 하나가 아니면 (특이 · 계수 부족) 실행 오류
 //   ^a                                  전치 (^ 는 거듭제곱이 아님)
 //   -a   a == b   a != b                부호 · 같은지
 //   revMatrix(a)   determinant(a)       역행렬 · 행렬식 (정사각 · 역행렬이 없으면 실행 오류)
@@ -414,6 +417,9 @@ run{
 //   lim(f(x), x = 0)                    극한 — x = 0 의 왼쪽 · 오른쪽이 같아야 (다르면 오류) · 정의되지 않는 곳도 됨 (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   끝없이 커질 때 · 결과도 inf · -inf 가 될 수 있음
 //   lim(f(x), x = inf, -inf)            두 방향이 같을 때만 값 하나 (다르면 오류)
+//   solve(f(x), x = 1)                  f(x) = 0 인 x — 시작값에서 뉴턴 (기울기는 기호 미분) · 근을 못 찾으면 오류 (x² + 1)
+//   solve(f(x), x = 0, 2)               구간 [a, b] 안의 근 (f(a) · f(b) 부호가 달라야) — 반씩 나눠 끝자리까지 · 끊긴 곳 (1/x 의 0) 은 오류
+//   · 고를 때 두 배 정밀도로 f 를 계산 — 이웃한 double 중 진짜 근에 가까운 것 (solve(x * x - 2, x = 1) = sqrt(2) 와 같은 double)
 //   · 다항식 · 유리식은 차수로 정확히 (a 가 남으면 avM.formula 로 식: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
 //   · 나머지도 먼저 식으로: 넣어 보기 · 0/0 · ∞/∞ 는 로피탈 (분자 · 분모를 미분) · 0·∞ · 1^∞ · 0^0 은 바꿔서 · x → ±∞ 는 x = 1/t — double 끝자리까지 정확
 //   · ∞ − ∞ 도 식으로 (로그는 하나로 · √ 는 켤레 · 분수는 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 수치: 리처드슨 외삽 (약 10^-10 ~ 10^-12) · 흔들리는 함수 (sin(x), x → inf) 는 극한이 없어 오류
@@ -545,6 +551,7 @@ run{
 //   abs(x) min(a, b) max(a, b)         int 끼리면 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 제곱근 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 음수의 짝수 제곱근은 오류 · dfc · lim 에서도)
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
 //   행렬 계산 (+ - * ** @* ^ · revMatrix · determinant) 은 위 행렬 절

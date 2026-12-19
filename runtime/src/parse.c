@@ -220,7 +220,7 @@ static NodeList argsList(void) {
     if (!isOp(")")) { for (;;) {
         if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — avM.setFuncDisplayed · avM.isContinuous 만 */
             Tok *k = T();
-            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous · lim 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
+            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim") && strcmp(fn, "solve"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous · lim · solve 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
             S->p += 2; Node *e = expr(); e->argKey = k->v; nl_push(&a, e);
         } else nl_push(&a, expr());
         if (isOp(",")) { S->p++; continue; } break; } }
@@ -359,7 +359,7 @@ static int termStart(void) {
     if (t->t == T_KW) return !strcmp(t->v,"obj")||!strcmp(t->v,"cam")||!strcmp(t->v,"spk")||!strcmp(t->v,"true")||!strcmp(t->v,"false");
     return t->t == T_ID && !NOTJ(t->v);
 }
-static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%","@*"}};
+static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%","@*","\\"}};
 static int opCode(const char *v) {
     if (!strcmp(v,"<=")) return 'l'; if (!strcmp(v,">=")) return 'g'; if (!strcmp(v,"==")) return 'e'; if (!strcmp(v,"!=")) return 'n';
     if (!strcmp(v,"&&")) return '&'; if (!strcmp(v,"||")) return '|';
