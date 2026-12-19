@@ -134,6 +134,11 @@ run{
     print("rt " + rt(8, 3) + " " + rt(-8, 3) + " " + rt(32, 5) + " " + rt(8, -3) + " " + lim((rt(x, 3) - 2) / (x - 8), x = 8) + " " + lim(rt(x, 3), x = -inf));
     print("solve " + (abs(solve(x * x - 2, x = 1) - sqrt(2)) + abs(solve(x * x - 2, x = 0, 5) - sqrt(2)) + abs(solve(cosRad(x) - x, x = 1) - 0.7390851332151607) + abs(solve(x ** 3 - x - 1, x = 1, 2) - 1.324717957244746) + abs(solve(tanRad(x) - x, x = 4, 4.6) - 4.493409457909064) + abs(solve((x - 1) ** 2, x = 3) - 1)) + " " + solve(rt(x, 3) + 2, x = 1));
     print("taylor " + avM.formula(taylor(sinRad(x), x = 0, 7)) + " | " + avM.formula(taylor(sinRad(x) / x, x = 0, 4)) + " | " + avM.formula(taylor(rt(x, 3), x = -8, 2)) + " | " + avM.formula(tagn(x ** 3, x = 2)) + " | " + tagnVal(x ** 3, x = 2) + " " + tagnVal(sinRad(x) / x, x = 0));
+    var list call osc = odeSystem([v, -x], x = 1, v = 0, t = 0, 6.283185307179586, 4);
+    var list call oend = osc[5];
+    var list call pend = odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 2, 2);
+    var list call p2 = pend[3];
+    print("ode " + (abs(ode(-0.5 * y, t = 0, 4, y = 10) - 1.353352832366127) + abs(ode(y * (1 - y), t = 0, 5, y = 0.1) - 1 / (1 + 9 * 2.718281828459045 ** -5.0)) + abs(ode(cosRad(t), t = 0, 3, y = 0) - sinRad(3)) + abs(oend[2] - 1) + abs(oend[3]) < 0.000000000001) + " " + osc.length + " " + round(p2[2] * 1000000) + " " + round(p2[3] * 1000000));
     avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + avM.funcCount("p"));
 }

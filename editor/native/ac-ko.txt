@@ -29,6 +29,8 @@ jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 인 x (x =
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	테일러 다항식 (c 에서 · 차수 n · 식은 avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	접선 (그 점에서의 1 차식 · 식은 avM.formula)
 jawbreaker	tagnVal	func	(float.expr, float.x)	tagnVal($0, x = 1)	접선 기울기 (x = c 를 빼면 지금 x 에서)
+jawbreaker	ode	func	(float.expr, float.t, float.t1, float.y)	ode($0, t = 0, 1, y = 1)	미분방정식 dy/dt = f(t, y) 의 y(끝) (적응 걸음 · 약 1e-13)
+jawbreaker	odeSystem	func	(list.exprs, float.vars, float.t, float.t1, int.steps)	odeSystem([$0], y = 0, t = 0, 1, 10)	연립 미분방정식 → [[t, y1, …], …] (변수 = 처음 값 · 칸 수)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 번째 고윳값의 고유벡터 (comp 리스트 · 길이 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	행렬의 행 수를 실행 중에 정함 (선언한 행이 0 일 때)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	행렬의 열 수를 실행 중에 정함 (선언한 열이 0 일 때)

@@ -7,6 +7,11 @@ static int exX(Node *a, InfoMap **sc, int ns) {
     Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi);
     int t = ex(a, s2, ns + 1); free(s2); return t;
 }
+static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns) {   /* 그 식만의 float 변수들 (ode 의 t · y · 상태 변수) */
+    InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
+    for (int i = 0; i < n; i++) { Info *xi = info_new(jb_in(nm[i]), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi); }
+    int t = ex(a, s2, ns + 1); free(s2); return t;
+}
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
     case N_FNREF: return e->ty;   /* 다시 검사할 때 */
@@ -456,6 +461,38 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n > 1) { int ta = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], ta, 0)) E(e->args.v[1], "%s 의 점 (x = c) 은 숫자입니다 (받은 형식: %s)", e->name, tyTxt(ta, e->args.v[1])); }
             if (isT) { int tn = ex(e->args.v[2], sc, ns); if (tn != TY_INT && tn != TY_ANY && tn != TY_BIT) E(e->args.v[2], "taylor 의 셋째 값은 차수 (int · 0 ~ 20) 입니다 (받은 형식: %s)", tyTxt(tn, e->args.v[2])); }
             e->symQ = isT ? 4 : isV ? 5 : 6; return e->ty = TY_FLOAT;
+        }
+        if (!e->lib && !uf && (!strcmp(e->name, "ode") || !strcmp(e->name, "odeSystem"))) {   /* ode(f(t, y), t = t0, t1, y = y0) → y(t1) · odeSystem([식…], 이름 = 처음값 …, t = t0, t1, 칸) → [[t, y1, …], …] (0.11.1 · advmath.c) */
+            if (e->name[3] == 0) {
+                const char *use = "ode(-0.5 * y, t = 0, 4, y = 10)";
+                if (e->args.n != 4) E(e, "ode 는 %s 처럼 씁니다 — 기울기 식 (t · y 로) · t = 시작 · 끝 · y = 처음 값 (받은 값: %d개)", use, e->args.n);
+                for (int i = 0; i < 4; i++) { const char *k = e->args.v[i]->argKey, *want = i == 1 ? "t" : i == 3 ? "y" : NULL;
+                    if ((want && (!k || strcmp(k, want))) || (!want && k)) E(e->args.v[i], "ode 의 %d번째 값은 %s 입니다 — %s", i + 1, i == 0 ? "기울기 식 dy/dt" : i == 1 ? "t = 시작 시간" : i == 2 ? "끝 시간" : "y = 처음 값", use); }
+                const char *nm[2] = {"t", "y"};
+                int t = exVars(e->args.v[0], nm, 2, sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "ode 의 기울기 식은 t · y 로 계산하는 숫자 식입니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                for (int i = 1; i < 4; i++) { int ta = ex(e->args.v[i], sc, ns); if (!isNumA(e->args.v[i], ta, 0)) E(e->args.v[i], "ode 의 시간 · 처음 값은 숫자입니다 (받은 형식: %s)", tyTxt(ta, e->args.v[i])); }
+                e->symQ = 7; return e->ty = TY_FLOAT;
+            }
+            const char *use = "odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)";
+            Node *L = e->args.n ? e->args.v[0] : NULL;
+            if (!L || L->k != N_MAT || L->argKey || L->nrows != 1 || L->empty) E(L ? L : e, "odeSystem 의 첫 값은 기울기 식들의 리스트입니다 — %s (변수마다 d변수/dt 를 같은 차례로)", use);
+            int n = L->args.n;
+            if (n > 32) E(L, "odeSystem 의 변수는 32 개까지입니다");
+            if (e->args.n != n + 4) E(e, "odeSystem 은 식 %d 개에 변수 %d 개 (이름 = 처음 값) · t = 시작 · 끝 · 칸 수 가 필요합니다 — %s (받은 값: %d개)", n, n, use, e->args.n);
+            const char *nm[33]; nm[0] = "t";
+            for (int i = 0; i < n; i++) {
+                Node *a = e->args.v[1 + i]; const char *k = a->argKey;
+                if (!k || !strcmp(k, "t")) E(a, "odeSystem 의 %d번째 값은 변수 = 처음 값 입니다 (식 %d 개에 같은 차례로) — %s", i + 2, n, use);
+                for (int j = 1; j <= i; j++) if (!strcmp(nm[j], k)) E(a, "odeSystem 의 변수 '%s' 이(가) 두 번 나옵니다", k);
+                nm[1 + i] = k;
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "'%s' 의 처음 값은 숫자입니다 (받은 형식: %s)", k, tyTxt(ta, a));
+            }
+            Node *t0 = e->args.v[1 + n];
+            if (!t0->argKey || strcmp(t0->argKey, "t")) E(t0, "odeSystem 의 변수 다음은 t = 시작 시간 입니다 — %s", use);
+            for (int i = n + 1; i < n + 4; i++) { Node *a = e->args.v[i]; if (i > n + 1 && a->argKey) E(a, "'%s=' 은(는) 여기 쓰지 않습니다 — t = 시작 · 끝 · 칸 수", a->argKey); int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "odeSystem 의 시간 · 칸 수는 숫자입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+            for (int i = 0; i < n; i++) { Node *x = L->args.v[i]; int t = exVars(x, nm, n + 1, sc, ns); if (!isNumA(x, t, 0)) E(x, "odeSystem 의 %d번째 기울기 식은 숫자 식입니다 (받은 형식: %s)", i + 1, tyTxt(t, x)); }
+            L->ty = TY_LIST; L->asList = 1;
+            e->symQ = 8; return e->ty = TY_LIST;
         }
         if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
             if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);

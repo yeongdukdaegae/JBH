@@ -29,6 +29,8 @@ jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	x where f(x) = 0 (x
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	Taylor polynomial (at c · degree n · expression via avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	tangent line (first-degree at that point · expression via avM.formula)
 jawbreaker	tagnVal	func	(float.expr, float.x)	tagnVal($0, x = 1)	tangent slope (without x = c, at the current x)
+jawbreaker	ode	func	(float.expr, float.t, float.t1, float.y)	ode($0, t = 0, 1, y = 1)	y(end) of the ODE dy/dt = f(t, y) (adaptive steps · about 1e-13)
+jawbreaker	odeSystem	func	(list.exprs, float.vars, float.t, float.t1, int.steps)	odeSystem([$0], y = 0, t = 0, 1, 10)	system of ODEs → [[t, y1, …], …] (var = initial value · steps)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	eigenvector of the k-th eigenvalue (list of comp · length 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	set a matrix row count at run time (declared rows 0)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	set a matrix column count at run time (declared columns 0)

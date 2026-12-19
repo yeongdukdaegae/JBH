@@ -1428,6 +1428,87 @@ static Sym *tySym(Node *e, Env *env) {   /* taylor · tagn → 다항식 */
     if (e->symQ == 4) return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), (int)evn(e->args.v[2], env), e, "taylor");
     return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), 1, e, "tagn");
 }
+/* ode · odeSystem (0.11.1): dy/dt = f(t, y) 를 처음 값에서 걸어감 — Dormand–Prince 5(4) 적응 걸음 (SciPy RK45 와 같은 방법)
+ *   한 걸음에 기울기 7 번 (마지막 = 다음 걸음의 처음 · FSAL) · 5 차 답으로 가고 4 차와의 차이로 오차를 짐작
+ *   · 오차 ≤ 1 (허용치: 상대 1e-13 · 절대 1e-15 · 변수마다 · 정확한 답과 약 1e-13) 이면 받아들임 · 걸음 h ← h · min(5, max(0.2, 0.9 err^(−1/5)))
+ *   · 식은 실행기로 계산 (t · y · 상태 변수 칸을 가진 작은 환경) · 걸음 100 만 번을 넘으면 오류 (굳은 방정식일 수 있음) */
+typedef struct { int n; Node **f; Env *ev; Slot *ts, *ys[32]; Node *at; long steps; } Ode;
+static void odeF(Ode *O, double t, const double *y, double *dy) {
+    O->ts->v = v_num(t); for (int i = 0; i < O->n; i++) O->ys[i]->v = v_num(y[i]);
+    for (int i = 0; i < O->n; i++) {
+        Value r = ev(O->f[i], O->ev); double v = r.k == V_NUM ? r.u.n : NAN; v_free(&r);
+        if (!isfinite(v)) { char *a = fmt_float(t); char m[48]; snprintf(m, sizeof m, "%s", a); free(a); RT(O->f[i], "ode: t = %s 에서 기울기 식이 정의되지 않거나 무한대입니다 (답이 그 전에 끝없이 커짐 · 정의역 밖)", m); }
+        dy[i] = v;
+    }
+}
+static void odeGo(Ode *O, double t, double t1, double *y, double *h, double *k1) {   /* t → t1 (h = 다음 걸음 짐작 · k1 = t 에서의 기울기 · 둘 다 이어 씀) */
+    static const double c2 = 1 / 5.0, c3 = 3 / 10.0, c4 = 4 / 5.0, c5 = 8 / 9.0,
+        a21 = 1 / 5.0, a31 = 3 / 40.0, a32 = 9 / 40.0, a41 = 44 / 45.0, a42 = -56 / 15.0, a43 = 32 / 9.0,
+        a51 = 19372 / 6561.0, a52 = -25360 / 2187.0, a53 = 64448 / 6561.0, a54 = -212 / 729.0,
+        a61 = 9017 / 3168.0, a62 = -355 / 33.0, a63 = 46732 / 5247.0, a64 = 49 / 176.0, a65 = -5103 / 18656.0,
+        b1 = 35 / 384.0, b3 = 500 / 1113.0, b4 = 125 / 192.0, b5 = -2187 / 6784.0, b6 = 11 / 84.0,
+        e1 = 71 / 57600.0, e3 = -71 / 16695.0, e4 = 71 / 1920.0, e5 = -17253 / 339200.0, e6 = 22 / 525.0, e7 = -1 / 40.0;
+    const double RT_ = 1e-13, AT_ = 1e-15; int n = O->n; double dir = t1 >= t ? 1 : -1;
+    double k2[32], k3[32], k4[32], k5[32], k6[32], k7[32], yt[32], yn[32];
+    while ((t1 - t) * dir > 0) {
+        double hh = fabs(*h); if (hh > fabs(t1 - t)) hh = fabs(t1 - t);
+        double hs = hh * dir; int last = hh == fabs(t1 - t);
+        for (int i = 0; i < n; i++) yt[i] = y[i] + hs * a21 * k1[i];                                                        odeF(O, t + c2 * hs, yt, k2);
+        for (int i = 0; i < n; i++) yt[i] = y[i] + hs * (a31 * k1[i] + a32 * k2[i]);                                       odeF(O, t + c3 * hs, yt, k3);
+        for (int i = 0; i < n; i++) yt[i] = y[i] + hs * (a41 * k1[i] + a42 * k2[i] + a43 * k3[i]);                         odeF(O, t + c4 * hs, yt, k4);
+        for (int i = 0; i < n; i++) yt[i] = y[i] + hs * (a51 * k1[i] + a52 * k2[i] + a53 * k3[i] + a54 * k4[i]);           odeF(O, t + c5 * hs, yt, k5);
+        for (int i = 0; i < n; i++) yt[i] = y[i] + hs * (a61 * k1[i] + a62 * k2[i] + a63 * k3[i] + a64 * k4[i] + a65 * k5[i]); odeF(O, t + hs, yt, k6);
+        for (int i = 0; i < n; i++) yn[i] = y[i] + hs * (b1 * k1[i] + b3 * k3[i] + b4 * k4[i] + b5 * k5[i] + b6 * k6[i]);
+        double tn = last ? t1 : t + hs;
+        odeF(O, tn, yn, k7);
+        double err = 0;
+        for (int i = 0; i < n; i++) {
+            double ei = hs * (e1 * k1[i] + e3 * k3[i] + e4 * k4[i] + e5 * k5[i] + e6 * k6[i] + e7 * k7[i]);
+            double sc = AT_ + RT_ * fmax(fabs(y[i]), fabs(yn[i])), q = ei / sc; err += q * q;
+        }
+        err = sqrt(err / n);
+        if (++O->steps > 1000000) RT(O->at, "ode: 걸음이 100 만 번을 넘었습니다 — 굳은 (stiff) 방정식이거나 답이 끝없이 커집니다");
+        double fac = err == 0 ? 5 : 0.9 * pow(err, -0.2); if (fac > 5) fac = 5; if (fac < 0.2) fac = 0.2;
+        if (err <= 1) { t = tn; for (int i = 0; i < n; i++) { y[i] = yn[i]; k1[i] = k7[i]; } if (!last || fac > 1) *h = hh * fac; }
+        else { *h = hh * fac; if (*h < 1e-14 * fmax(1, fabs(t))) RT(O->at, "ode: 걸음이 너무 작아졌습니다 — 이 근처에서 답이 끊기거나 굳은 (stiff) 방정식입니다"); }
+    }
+}
+static double odeH0(Ode *O, double t0, double t1, const double *y, const double *k1) {   /* 처음 걸음 짐작 (Hairer 의 방법 줄임) */
+    double d0 = 0, d1 = 0; for (int i = 0; i < O->n; i++) { double sc = 1e-15 + 1e-13 * fabs(y[i]); d0 += (y[i] / sc) * (y[i] / sc); d1 += (k1[i] / sc) * (k1[i] / sc); }
+    d0 = sqrt(d0 / O->n); d1 = sqrt(d1 / O->n);
+    double h = (d0 < 1e-5 || d1 < 1e-5) ? 1e-6 : 0.01 * d0 / d1;
+    double span = fabs(t1 - t0); if (h > span) h = span; if (h < 1e-12 * fmax(1, span)) h = 1e-12 * fmax(1, span);
+    return h;
+}
+static void odeOpen(Ode *O, Node *at, Env *env, Node **f, const char **nm, int n) {
+    memset(O, 0, sizeof *O); O->n = n; O->f = f; O->at = at; O->ev = env_new(env);
+    O->ts = env_def(O->ev, jb_in("t"), TY_FLOAT, NULL, v_num(0));
+    for (int i = 0; i < n; i++) O->ys[i] = env_def(O->ev, jb_in(nm[i]), TY_FLOAT, NULL, v_num(0));
+}
+static void odeClose(Ode *O) { for (int i = 0; i < O->ev->n; i++) { v_free(&O->ev->s[i]->v); free(O->ev->s[i]); } free(O->ev->s); free(O->ev); }
+static Value odeQuery(Node *e, Env *env) {
+    if (e->symQ == 7) {
+        double t0 = evn(e->args.v[1], env), t1 = evn(e->args.v[2], env), y = evn(e->args.v[3], env);
+        if (!isfinite(t0) || !isfinite(t1) || !isfinite(y)) RT(e, "ode 의 시간 · 처음 값은 유한한 수입니다");
+        Ode O; Node *f[1] = {e->args.v[0]}; const char *nm[1] = {"y"}; odeOpen(&O, e, env, f, nm, 1);
+        double k1[1]; odeF(&O, t0, &y, k1); double h = odeH0(&O, t0, t1, &y, k1);
+        odeGo(&O, t0, t1, &y, &h, k1); odeClose(&O); return v_num(y);
+    }
+    Node *L = e->args.v[0]; int n = L->args.n; const char *nm[32]; double y[32], k1[32];
+    for (int i = 0; i < n; i++) { nm[i] = e->args.v[1 + i]->argKey; y[i] = evn(e->args.v[1 + i], env); if (!isfinite(y[i])) RT(e->args.v[1 + i], "'%s' 의 처음 값은 유한한 수입니다", nm[i]); }
+    double t0 = evn(e->args.v[1 + n], env), t1 = evn(e->args.v[2 + n], env), sv = evn(e->args.v[3 + n], env);
+    if (!isfinite(t0) || !isfinite(t1)) RT(e, "odeSystem 의 시간은 유한한 수입니다");
+    if (!(sv >= 1 && sv <= 1000000 && sv == floor(sv))) RT(e->args.v[3 + n], "odeSystem 의 칸 수는 1 ~ 1000000 의 정수입니다");
+    int steps = (int)sv;
+    Ode O; odeOpen(&O, e, env, L->args.v, nm, n);
+    Value R = v_list(0);
+    #define ROW(tt) do { Value r = v_list(0); list_push(r.u.l, v_num(tt)); for (int i = 0; i < n; i++) list_push(r.u.l, v_num(y[i])); list_push(R.u.l, r); } while (0)
+    ROW(t0);
+    odeF(&O, t0, y, k1); double h = odeH0(&O, t0, t1, y, k1), t = t0;
+    for (int k = 1; k <= steps; k++) { double tk = k == steps ? t1 : t0 + (t1 - t0) * k / steps; odeGo(&O, t, tk, y, &h, k1); t = tk; ROW(t); }
+    #undef ROW
+    odeClose(&O); return R;
+}
 /* solve (0.11.1): f(x) = 0 인 x
  *   solve(f(x), x = x0): 뉴턴 (기울기는 기호 미분 · 0 이면 수치) · 걸음은 |f| 가 줄 때까지 반씩 (멀리 튀지 않게) · 걸음이 double 의 끝자리만큼 작아지면 멈춤
  *   solve(f(x), x = a, b): f(a) · f(b) 부호가 다르면 반씩 나눠 이웃한 두 double 까지 (구간 안의 근 · 끝자리까지 정확)
@@ -1519,6 +1600,7 @@ static double solveAll(Node *e, Env *env) {
 }
 Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */
     int nano = JB_NANOK; double r;
+    if (e->symQ == 7 || e->symQ == 8) return odeQuery(e, env);
     if (e->symQ == 3) { r = solveAll(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 5) { r = tagnSlope(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 4 || e->symQ == 6) { double x = xNow(env, e); Sym *p = tySym(e, env); r = syEv(p, x, env, e); syFreeAll(); return v_num(r); }
@@ -1537,6 +1619,7 @@ static Sym *syTop(Node *e, Env *env) {
     if (e->k == N_CALL && e->symQ == 1) { int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1; if (order < 1 || order > 10) RT(e, "dfc 의 차수는 1 ~ 10 입니다"); return syDer(e->args.v[0], env, order, e); }
     if (e->k == N_CALL && e->symQ == 2) { Sym *f = NULL; limAll(e, env, &f); return f ? f : syN(NAN); }
     if (e->k == N_CALL && e->symQ == 3) return syN(solveAll(e, env));
+    if (e->k == N_CALL && e->symQ == 7) { Value v = odeQuery(e, env); return syN(v.u.n); }
     if (e->k == N_CALL && e->symQ == 5) return syN(tagnSlope(e, env));
     if (e->k == N_CALL && (e->symQ == 4 || e->symQ == 6)) return tySym(e, env);
     return sySimp(syBuild(e, env));

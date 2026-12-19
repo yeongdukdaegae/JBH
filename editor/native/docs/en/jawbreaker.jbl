@@ -183,6 +183,10 @@
 //   · derivatives are symbolic, so coefficients are exact · if the expression is undefined at c but removable, a power series is used (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
 //   tagn(f(x), x = 2)                   tangent line at x = 2 (degree-1 Taylor · y = f(c) + f'(c)(x − c)) — avM.formula gives "12 * (x - 2) + 8"
 //   tagnVal(f(x), x = 2)  tagnVal(f(x))   slope of the tangent f'(c) · without c, at the current x · a sharp point (|x| at 0) is an error
+//   ode(-0.5 * y, t = 0, 4, y = 10)     y(end) of the ODE dy/dt = f(t, y) — t = start · end · y = initial value (t and y are local to the expression)
+//   odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)   several variables (a system) — one d(var)/dt expression per variable, same order · result = [[t, th, w], …] (steps + 1 rows)
+//   · Dormand–Prince 5(4) adaptive steps (same method as SciPy RK45 · denser where it changes fast) · tolerance rel 1e-13 · about 1e-13 from the exact answer
+//   · stiff equations and blow-ups (y' = y² at t = 1) are errors
 //
 // ── Complex numbers (comp · 0.11.1) ──────
 //   var comp call a;                    starts at 0+0i · real part a.rl · imaginary part a.im (both double)

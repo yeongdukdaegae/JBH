@@ -29,6 +29,8 @@ jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 となる 
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	テイラー多項式 (c で · 次数 n · 式は avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	接線 (その点での 1 次式 · 式は avM.formula)
 jawbreaker	tagnVal	func	(float.expr, float.x)	tagnVal($0, x = 1)	接線の傾き (x = c を省くと今の x で)
+jawbreaker	ode	func	(float.expr, float.t, float.t1, float.y)	ode($0, t = 0, 1, y = 1)	微分方程式 dy/dt = f(t, y) の y(終わり) (適応刻み · 約 1e-13)
+jawbreaker	odeSystem	func	(list.exprs, float.vars, float.t, float.t1, int.steps)	odeSystem([$0], y = 0, t = 0, 1, 10)	連立微分方程式 → [[t, y1, …], …] (変数 = 初期値 · 刻み数)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 番目の固有値の固有ベクトル (comp のリスト · 長さ 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	行列の行数を実行中に決める (宣言した行が 0 のとき)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	行列の列数を実行中に決める (宣言した列が 0 のとき)
