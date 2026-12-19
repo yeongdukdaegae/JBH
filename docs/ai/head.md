@@ -139,6 +139,7 @@ main = main.jb
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
+| advMath | `Use advMath call avM;` | 렌더리스 복소좌표계: 점 · 사상 · 격자 (프랙털) · 다항식의 근 · 복소 함수 (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
@@ -150,6 +151,7 @@ main = main.jb
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord();` 렌더리스 복소좌표계 (화면 없이 계산만): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setGrid` · `fillGrid` (`poly` · `mandelbrot` · `julia` · `newton` …) · `gridAt` · `gridCount` · `exportGrid`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.

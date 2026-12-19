@@ -151,6 +151,12 @@
 //   · a non-symmetric matrix is a run-time error — make it symmetric with (m + ^m) / 2 · eigenvectors of repeated eigenvalues are not unique
 //   · e.g. PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (data X with each column's mean removed)
 //               var matrix[0, 0] call V = eigenVector(C);       last column = direction of largest variance
+//   ── Eigenvalues of non-symmetric matrices (0.11.1 · complex) ──
+//   compEigenValues(m)                  list of comp — any real square matrix (smallest real part first · then imaginary part) · e.g. [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               eigenvector k (from 1 · pairs with compEigenValues(m)[k]) — list of comp (length 1 · largest element made positive real)
+//   · complex eigenvalues of a real matrix come in conjugate pairs (a ± bi) · how: Hessenberg form → shifted QR → inverse iteration for vectors (advMath manual)
+//   · a defective matrix (e.g. [1, 1 | 0, 1]) gives the same vector for a repeated eigenvalue · for symmetric matrices eigenValues is faster and more exact
+//   · a single row holding a complex number, like [1, 2i, 3], is a list, not a matrix
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Complex numbers (comp · 0.11.1) ──────

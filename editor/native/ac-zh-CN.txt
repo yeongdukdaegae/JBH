@@ -22,6 +22,8 @@ jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方阵)
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	特征值 (实对称矩阵 · 从小到大 · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	特征向量 (第 k 列 = 第 k 个特征值 · 长度 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	是否对称矩阵 (bit)
+jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
+jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
 jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	把 int 变量变成没有位数限制的整数 (普通 int 是 32 位)
@@ -231,6 +233,32 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 之后 addData 的分组 ("" = 无)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 把这一列读作分组
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 变量")	importance("$0", "val", 10) as ("imp");	Neuron · 置换重要性 → [["names", …], ["increase", …], ["sd", …]] (数据 · 次数)
+advMath	setCompCoord	builtin	()	setCompCoord();	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
+advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · 放置点 (同名则移动)
+advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · 删除点
+advMath	clearPoints	builtin	()	clearPoints();	advMath · 删除所有点
+advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · 映射所有点 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · 绕中心旋转所有点 (度)
+advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · 莫比乌斯变换 (az + b) / (cz + d)
+advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · 网格 [实部范围] [虚部范围] [列, 行]
+advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · 计算每个格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · 网格写成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.name) → comp	point("$0")	advMath · 点的位置 (comp)
+advMath	pointCount	func	() → int	pointCount()	advMath · 点数
+advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · 两点距离 |a − b|
+advMath	angle	func	(string.name) → float	angle("$0")	advMath · 点的辐角 (度 · −180 ~ 180)
+advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · 格子的计算值 f(z)
+advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · 格子的迭代次数 (mandelbrot · julia · newton)
+advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · 格子的位置 z
+advMath	gridWidth	func	() → int	gridWidth()	advMath · 网格列数
+advMath	gridHeight	func	() → int	gridHeight()	advMath · 网格行数
+advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多项式的根 (系数从高次开始 · comp 列表)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共轭复数
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · 辐角 (度)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 复指数 e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · 复对数 (主值)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 复平方根 (主值)
+advMath	polar	func	(float.r, float.degrees) → comp	polar($0, 90)	advMath · 极坐标 → 复数 r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)
@@ -601,6 +629,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	advMath	lib			
+@lib	advMath	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

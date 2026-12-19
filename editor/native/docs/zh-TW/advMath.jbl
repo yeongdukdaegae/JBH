@@ -1,0 +1,38 @@
+// advMath — 高級數學內建庫 (0.11.1) (唯讀說明書) · 無渲染複數座標系
+//   Use advMath call avM;
+//
+// ── 什麼是無渲染 ──
+//   不需要螢幕 · 視窗 · GPU，只做計算的空間 — 把繪製和計算分開
+//   · 在伺服器 (Zerver) · --no-box · 網頁 · APK 上結果相同
+//   · 需要圖像時讀取算好的值 (gridCount · gridAt) 用 DisPlayer · Canvas 繪製，或用 exportGrid 寫成 CSV
+//
+// ── 準備複數座標系 ──
+//   avM.setCompCoord();                 建立想像中的複平面 (横 = 实部 · 纵 = 虚部) · 再次呼叫會清空點和網格
+//
+// ── 點 ──
+//   avM.setPoint("A", 1 + 2i);          命名的點 (同名則移動 · 數字的虛部為 0)
+//   avM.removePoint("A");  avM.clearPoints();
+//   avM.point("A") → comp · avM.pointCount() → int · avM.dist("A", "B") → float · avM.angle("A") → float (度)
+//
+// ── 映射 (一次處理所有點) ──
+//   avM.mapPoints("add", w) z + w · "mul" z·w (旋轉 + 縮放) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
+//   avM.rotatePoints(90, 0);            繞中心按度旋轉 (90 的倍數精確)
+//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
+//
+// ── 網格 ──
+//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   實部範圍 · 虛部範圍 · [欄, 列] (包含端點 · 最多 4000000 格 · y = 0 在下)
+//   avM.fillGrid("mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次數 → gridCount
+//   avM.fillGrid("julia", [c, 迭代]) · "newton" [多項式係數] (gridAt = 到達的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.gridAt(x, y) → comp · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp · gridWidth() · gridHeight()
+//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+//
+// ── 複數函式 (不需要座標系) ──
+//   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式的根 · avM.conj · arg (度) · exp · log · sqrt (主值) · polar(r, 度) → comp
+//
+// ── 原理 ──
+//   · 複數 z = x + yi 是平面上的點 (x, y) — 加法 = 接箭頭 · 乘法 = 長度相乘、角度相加 (乘 i 就是旋轉 90°)
+//   · 曼德博: 每格重複 z² + c，長度超過 2 就停下記錄次數
+//   · 牛顿: 每步走到切线与 0 相交处 — 每格到達的根不同，边界成为分形
+//   · 全部只寫在記憶體表中 (無渲染) — 相同輸入在哪裡都是同一張表
+//
+//   · 非對稱矩陣的特徵值用 jawbreaker 的 compEigenValues(m) · compEigenVector(m, k)

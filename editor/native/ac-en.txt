@@ -22,6 +22,8 @@ jawbreaker	determinant	func	(matrix.m)	determinant($0)	determinant (square matri
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	eigenvalues (real symmetric matrix · smallest first · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	eigenvectors (column k = k-th eigenvalue · length 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	whether the matrix is symmetric (bit)
+jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	eigenvalues (any real square matrix · list of comp · smallest real part first)
+jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	eigenvector of the k-th eigenvalue (list of comp · length 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	set a matrix row count at run time (declared rows 0)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	set a matrix column count at run time (declared columns 0)
 jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	make an int variable an integer with no digit limit (normal int is 32-bit)
@@ -231,6 +233,32 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
+advMath	setCompCoord	builtin	()	setCompCoord();	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
+advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · place a point (same name moves it)
+advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · remove a point
+advMath	clearPoints	builtin	()	clearPoints();	advMath · remove all points
+advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · map every point — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · rotate every point around a center (degrees)
+advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · Möbius transform (az + b) / (cz + d)
+advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · grid [real range] [imaginary range] [columns, rows]
+advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · compute every cell — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · write the grid as CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.name) → comp	point("$0")	advMath · position of a point (comp)
+advMath	pointCount	func	() → int	pointCount()	advMath · number of points
+advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · distance between two points |a − b|
+advMath	angle	func	(string.name) → float	angle("$0")	advMath · argument of a point (degrees · −180 to 180)
+advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · computed value f(z) of a cell
+advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · iteration count of a cell (mandelbrot · julia · newton)
+advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · position z of a cell
+advMath	gridWidth	func	() → int	gridWidth()	advMath · grid columns
+advMath	gridHeight	func	() → int	gridHeight()	advMath · grid rows
+advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · polynomial roots (coefficients highest degree first · list of comp)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · complex conjugate
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · argument (degrees)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · complex exponential e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · complex logarithm (principal value)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · complex square root (principal value)
+advMath	polar	func	(float.r, float.degrees) → comp	polar($0, 90)	advMath · polar form → complex r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)
@@ -601,6 +629,8 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	advMath	lib			
+@lib	advMath	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

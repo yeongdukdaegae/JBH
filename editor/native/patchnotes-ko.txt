@@ -9,6 +9,8 @@
 - 크기를 실행 중에 정하는 행렬: var matrix[0, 0] call m; · matrix[0, 3] (열 고정 · 행만 실행 중에) · jaw.setMatrixRow(n, "m"); · jaw.setMatrixColumn(n, "m"); (줄이면 잘림 · 늘리면 0) · 크기를 정하기 전에 계산에 쓰면 필요한 크기의 0 행렬로 보고 한 번 알림
 - 동적 함수: var dynFunc call f(float a, double b, int c); — 매개변수도 변수로 만듦 (같은 이름의 int · float · bit 변수가 있으면 그것을 씀) · f = a * b + c; 로 식을 넣고 (실행 중에 바꿀 수 있음) f(1, 2, 3) · f() (지금 값) 로 계산
 - 고윳값: eigenValues(m) (실수 대칭 행렬 · 작은 것부터 · matrix[1, n]) · eigenVector(m) (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · isSymmetric(m) — 야코비 회전 · EXE · 웹이 같은 값 · 이어 부르면 한 번만 계산
+- 비대칭 행렬의 고윳값: compEigenValues(m) (comp 리스트 · 아무 실수 정사각 행렬) · compEigenVector(m, k) (k 번째 고유벡터 · comp 리스트) — 헤센베르크 + 이동 QR · 역반복
+- advMath 내장 라이브러리 (Use advMath call avM;): avM.setCompCoord(); 렌더리스 복소좌표계 (화면 · GPU 없이 계산만) · 점 setPoint · mapPoints (add · mul · pow · inv · exp …) · rotatePoints · mobiusPoints · dist · angle · 격자 setGrid · fillGrid (poly · mandelbrot · julia · newton …) · gridAt · gridCount · exportGrid (CSV) · roots (다항식의 근) · conj · arg · exp · log · sqrt · polar
 - 복소수: var comp call a; — a.rl (실수부) · a.im (허수부) 는 double · a = 3; · a = 3 + 4i; (숫자 뒤 i = 허수) · a.rl = b; · a.im = b; (허수부만) · + - * / ** -a == != · abs(a) · 출력 3+4i
 - 끝없는 int: jaw.setInfinite("n"); — 고른 int 변수는 자릿수 제한 없음 (+ - * / % 비교 · 30! 처럼 큰 수도 정확히) · 보통 int 는 그대로 32비트 · 큰 값을 보통 int 에 넣으면 32비트로 감음
 

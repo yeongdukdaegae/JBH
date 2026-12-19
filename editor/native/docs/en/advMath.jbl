@@ -1,0 +1,62 @@
+// advMath — advanced math built-in library (0.11.1) (read-only manual) · renderless complex plane
+//   Use advMath call avM;
+//
+// ── What renderless means ──
+//   a space that only computes, with no screen, window or GPU — drawing and computing are kept apart
+//   · same values on a server (Zerver), with --no-box, on the web and on APK (same C code, same order)
+//   · to show it, read the finished values (gridCount · gridAt) and draw them with DisPlayer · Canvas, or write a CSV with exportGrid
+//
+// ── Preparing the complex plane ──
+//   avM.setCompCoord();                 create the imaginary complex plane (across = real part · up = imaginary part) · calling it again clears points and grid
+//
+// ── Points ──
+//   avM.setPoint("A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
+//   avM.removePoint("A");  avM.clearPoints();
+//   avM.point("A")                      → comp (position)
+//   avM.pointCount()                    → int
+//   avM.dist("A", "B")                  → float  |A − B|
+//   avM.angle("A")                      → float  argument (degrees · −180 to 180)
+//
+// ── Maps (all points at once) ──
+//   avM.mapPoints("add", 1 - 1i);       z → z + w   (shift)
+//   avM.mapPoints("mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
+//   avM.mapPoints("pow", 2);            z → z^w     (angle times w · size to the power w)
+//   avM.mapPoints("inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
+//   avM.rotatePoints(90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
+//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
+//
+// ── Grid (split the plane into cells and compute each) ──
+//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
+//                                        cell (x, y) position: x = 0 is the real start · y = 0 is the imaginary start (bottom)
+//   avM.fillGrid("mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → gridCount (100 = inside the set)
+//   avM.fillGrid("julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
+//   avM.fillGrid("newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = root reached · gridCount = steps taken (Newton fractal)
+//   avM.fillGrid("poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillGrid("mobius", [a, b, c, d]);
+//   avM.gridAt(x, y) → comp f(z) · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp (cell position) · gridWidth() · gridHeight()
+//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
+//
+// ── Complex functions (no plane needed) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
+//   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
+//
+// ── How it works ──
+//   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add
+//     so multiplying by i turns 90° · multiplying by e^{iθ} turns θ (rotatePoints is (z − o)·e^{iθ} + o)
+//   · Mandelbrot: each cell starts at 0 and repeats z² + c — once the size passes 2 it grows forever, so it stops and records the count
+//   · Newton: step to where the tangent meets 0 — which root a cell ends at changes from cell to cell, so the borders are fractal
+//   · all of this is written only to a table in memory, nothing on screen (renderless) — same input, same table everywhere
+//
+// ── Example: the Mandelbrot set in text ──
+//   avM.setCompCoord();
+//   avM.setGrid([-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillGrid("mandelbrot", 50);
+//   var int call y = avM.gridHeight() - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.gridWidth()]{ if [avM.gridCount(x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · eigenvalues of non-symmetric matrices: jawbreaker's compEigenValues(m) · compEigenVector(m, k) (lists of comp)
+//   · the complex type comp: the "Complex numbers" section of the jawbreaker manual

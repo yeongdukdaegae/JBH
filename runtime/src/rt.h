@@ -97,6 +97,9 @@ int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */
 Value nn_query(Node *e, Env *env);
+int avm_stmt(Node *c, Env *env, int *st);   /* Use advMath call avM; (advmath.c) */
+Value avm_query(Node *e, Env *env);
+Value adv_eigen(const double *a, int n, int vecK, Node *e);   /* compEigenValues (vecK 0) · compEigenVector (vecK = 1 부터) */
 const char *rt_read_text(const char *path);              /* 이번 실행에서 쓴 파일 → 프로젝트 파일 (없으면 NULL) */
 int rt_write_text(const char *path, const char *text);   /* overWriteFile 과 같은 곳 · 쓸 수 없는 경로면 0 */
 /* PageJaw (page.c · 0.10.0a) — 웹페이지 블록 */

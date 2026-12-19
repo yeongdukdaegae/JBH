@@ -22,6 +22,8 @@ jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方陣)
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	特徵值 (實對稱矩陣 · 從小到大 · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	特徵向量 (第 k 欄 = 第 k 個特徵值 · 長度 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	是否對稱矩陣 (bit)
+jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	特徵值 (任意實方陣 · comp 清單 · 實部從小到大)
+jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	第 k 個特徵值的特徵向量 (comp 清單 · 長度 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	執行時設定矩陣列數 (宣告的列為 0 時)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	執行時設定矩陣欄數 (宣告的欄為 0 時)
 jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	把 int 變數變成沒有位數限制的整數 (普通 int 是 32 位元)
@@ -231,6 +233,32 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 之後 addData 的分組 ("" = 無)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 把這一欄讀作分組
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 變數")	importance("$0", "val", 10) as ("imp");	Neuron · 置換重要性 → [["names", …], ["increase", …], ["sd", …]] (資料 · 次數)
+advMath	setCompCoord	builtin	()	setCompCoord();	advMath · 建立無渲染複數座標系 (只計算不顯示 · 再次呼叫會清空)
+advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · 放置點 (同名則移動)
+advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · 刪除點
+advMath	clearPoints	builtin	()	clearPoints();	advMath · 刪除所有點
+advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · 映射所有點 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · 繞中心旋轉所有點 (度)
+advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · 莫比烏斯變換 (az + b) / (cz + d)
+advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · 網格 [實部範圍] [虛部範圍] [欄, 列]
+advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · 計算每個格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · 網格寫成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.name) → comp	point("$0")	advMath · 點的位置 (comp)
+advMath	pointCount	func	() → int	pointCount()	advMath · 點數
+advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · 兩點距離 |a − b|
+advMath	angle	func	(string.name) → float	angle("$0")	advMath · 點的輻角 (度 · −180 ~ 180)
+advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · 格子的計算值 f(z)
+advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · 格子的迭代次數 (mandelbrot · julia · newton)
+advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · 格子的位置 z
+advMath	gridWidth	func	() → int	gridWidth()	advMath · 網格欄數
+advMath	gridHeight	func	() → int	gridHeight()	advMath · 網格列數
+advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多項式的根 (係數從高次開始 · comp 清單)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共軛複數
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · 輻角 (度)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 複指數 e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · 複對數 (主值)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 複平方根 (主值)
+advMath	polar	func	(float.r, float.degrees) → comp	polar($0, 90)	advMath · 極座標 → 複數 r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 開序號房間 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序號加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房間代碼 (10 個字元)
@@ -601,6 +629,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	advMath	lib			
+@lib	advMath	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

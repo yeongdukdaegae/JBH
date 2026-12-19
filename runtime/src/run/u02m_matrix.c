@@ -183,6 +183,12 @@ static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · e
     if (e->matF == 1) R = mInv(a, e);
     else if (e->matF == 2) R = v_num(mDet(a, e));
     else if (e->matF == 5) R = v_num(mIsSym(a));
+    else if (e->matF >= 6) {   /* compEigenValues · compEigenVector — 일반 실수 행렬 (advmath.c) */
+        if (a->r != a->c) { int nr = a->r, nc = a->c; v_free(&A); RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, nr, nc); }
+        for (int i = 0; i < a->r * a->c; i++) if (!isfinite(a->d[i])) { v_free(&A); RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name); }
+        int k = 0; if (e->matF == 7) { double kd = evn(e->args.v[1], env); if (kd != floor(kd)) { v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 정수입니다 (받은 값: %g)", kd); } k = (int)kd; if (k < 1 || k > a->r) { int nr = a->r; v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 1 ~ %d 입니다 (compEigenValues(m)[k] 와 짝 · 받은 값: %d)", nr, k); } }
+        R = adv_eigen(a->d, a->r, k, e);
+    }
     else {
         mEigen(a, e); int n = EIG.n;
         if (e->matF == 3) { R = v_mat(1, n); memcpy(R.u.m->d, EIG.val, sizeof(double) * n); }

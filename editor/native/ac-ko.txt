@@ -22,6 +22,8 @@ jawbreaker	determinant	func	(matrix.m)	determinant($0)	행렬식 (정사각 행�
 jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	고윳값 (실수 대칭 행렬 · 작은 것부터 · matrix[1, n])
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	고유벡터 (k 열 = k 번째 고윳값 · 길이 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	대칭 행렬인지 (bit)
+jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	고윳값 (아무 실수 정사각 행렬 · comp 리스트 · 실수부 작은 것부터)
+jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 번째 고윳값의 고유벡터 (comp 리스트 · 길이 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	행렬의 행 수를 실행 중에 정함 (선언한 행이 0 일 때)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	행렬의 열 수를 실행 중에 정함 (선언한 열이 0 일 때)
 jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	int 변수를 자릿수 제한 없는 정수로 (보통 int 는 32비트)
@@ -231,6 +233,32 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 뒤따르는 addData 의 묶음 ("" = 없음)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 가 이 열을 묶음으로 읽음
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 변수")	importance("$0", "val", 10) as ("imp");	Neuron · 순열 중요도 → [["names", …], ["increase", …], ["sd", …]] (데이터 · 반복 수)
+advMath	setCompCoord	builtin	()	setCompCoord();	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
+advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)
+advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · 점을 지움
+advMath	clearPoints	builtin	()	clearPoints();	advMath · 점을 모두 지움
+advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · 모든 점을 사상 — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · 모든 점을 가운데를 축으로 회전 (도)
+advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · 뫼비우스 변환 (az + b) / (cz + d)
+advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · 격자 [실수 범위] [허수 범위] [가로, 세로 칸]
+advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · 칸마다 계산 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · 격자를 CSV 로 (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.name) → comp	point("$0")	advMath · 점의 자리 (comp)
+advMath	pointCount	func	() → int	pointCount()	advMath · 점 수
+advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · 두 점 사이 거리 |a − b|
+advMath	angle	func	(string.name) → float	angle("$0")	advMath · 점의 편각 (도 · −180 ~ 180)
+advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · 칸의 계산 값 f(z)
+advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · 칸의 반복 수 (mandelbrot · julia · newton)
+advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · 칸의 자리 z
+advMath	gridWidth	func	() → int	gridWidth()	advMath · 격자 가로 칸 수
+advMath	gridHeight	func	() → int	gridHeight()	advMath · 격자 세로 칸 수
+advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 다항식의 근 (계수는 높은 차수부터 · comp 리스트)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 켤레 복소수
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · 편각 (도)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 복소 지수 e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · 복소 로그 (주값)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 복소 제곱근 (주값)
+advMath	polar	func	(float.r, float.degrees) → comp	polar($0, 90)	advMath · 극형식 → 복소수 r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 방장 · 일련번호 방을 엶 (EXE · APK)
 Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 일련번호로 들어감
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 방장 · 방 코드 (10자)
@@ -601,6 +629,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	advMath	lib			
+@lib	advMath	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

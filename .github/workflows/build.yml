@@ -578,6 +578,16 @@ jobs:
           jdh build exe EgGame -o egx 2>&1 | tail -1
           ./egx --no-box < /dev/null > eg-c.txt 2>&1 || true
           diff eg.txt eg-c.txt || { echo "✖ 고윳값: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 비대칭 고윳값 (comp) · advMath 렌더리스 복소좌표계 — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project AvGame && cp tests/fixtures/advmath-main.jb AvGame/main.jb
+          (cd AvGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee av.txt
+          for e in 'rot [0-1i, 0+1i] v1 [0.707107+0i, 0+0.707107i] v2 [0.707107+0i, 0-0.707107i]' 'a [-0.90574+0i, 0.198247+0i, 16.7075+0i]' 'a v3 [0.223513+0i, 0.503946+0i, 0.834314+0i]' 'b [2-1i, 2+1i, 3+0i] v1 [0.707107+0i, 0+0.707107i, 0+0i]' 'sym [1+0i, 3+0i] [0.707107+0i, 0.707107+0i]' 'jordan [1+0i, 1+0i] [1+0i, 0+0i]' 'c4 [-0.707107-0.707107i, -0.707107+0.707107i, 0.707107-0.707107i, 0.707107+0.707107i]' 'random20 resid<1e-12 1 first -1.83883+0i' 'pts 3 A=1+1i |AB|=2.23607 angA=45' 'rot90 A=-1+1i B=0+3i' 'mul add A=-1+1i C=-3-1i' 'sq B=-24+10i' '1/z B=-0.035503-0.0147929i' 'after remove 2' 'roots z^2+1 [0-1i, 0+1i] z^3-1 [-0.5-0.866025i, -0.5+0.866025i, 1+0i]' 'roots cpx [0+1i, 0+2i]' '1 1 2 2 2 2 2 ' '1 3 3 6 34 3 2 ' '50 50 50 50 50 5 3 ' '1 3 3 6 34 3 2 ' '1 1 2 2 2 2 2 ' 'z(0,0)=-2-1.5i z(6,4)=1+1.5i' 'newton (4,2) -> 1+0i in 6 · (0,0) -> -0.5-0.866025i' 'poly at (2,4)=-1.25+0i z=0+1.5i' 'julia center 100'; do grep -qxF "$e" av.txt || { echo "✖ advMath: $e"; exit 1; }; done
+          [ "$(head -1 AvGame/out/grid.csv)" = "ix,iy,re,im,f_re,f_im,abs,arg,count" ] && [ "$(wc -l < AvGame/out/grid.csv)" = 26 ] || { echo "✖ advMath: exportGrid"; exit 1; }
+          jdh build exe AvGame -o avx 2>&1 | tail -1
+          ./avx --no-box < /dev/null > av-c.txt 2>&1 || true
+          diff av.txt av-c.txt || { echo "✖ advMath: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) 복소수 comp · 무한 자릿수 int (jaw.setInfinite) — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

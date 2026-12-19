@@ -17,7 +17,7 @@ def tab(name):
     return set(re.findall(r'\{"(\w+)"', m.group(1))) if m else None
 TABLES = {'DisPlayer': ['DIS_FUNCS'], 'Canvas': ['CAN_FUNCS'], 'obJector': ['OJE_FUNCS'], 'Magellan': ['MAG_FUNCS'],
           'soundMaster': ['SND_FUNCS'], 'SeongBin': ['CAM_FUNCS'], 'YunMint': ['YUN_FUNCS'], 'jook': ['BOX_FUNCS'],
-          'colliders': ['COL_FUNCS'], 'Zerver': ['ZER_FUNCS'], 'Locmitt': ['LM_FUNCS'], 'Store': ['STORE_FUNCS'], 'Neuron': ['NN_FUNCS'],
+          'colliders': ['COL_FUNCS'], 'Zerver': ['ZER_FUNCS'], 'Locmitt': ['LM_FUNCS'], 'Store': ['STORE_FUNCS'], 'Neuron': ['NN_FUNCS'], 'advMath': ['ADV_FUNCS'],
           'Fluwery': ['FLW_FUNCS'], 'GLManager': ['GLM_FUNCS'], 'SteamFunk': ['SFK_FUNCS2', 'SFK_FUNCS3'],
           'wakppuBall': ['WAK_FUNCS2', 'WAK_FUNCS3'], 'jawbreaker': ['BUILTINS'], 'Terra': ['TRA_FUNCS'], 'optix': ['OPX_FUNCS']}
 ALIAS = {'repatPart', 'setColider', 'setVulnerable', 'setBlentMode'}   # 틀린 철자도 받는 별칭 (목록에는 한 가지만)

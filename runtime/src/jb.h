@@ -172,7 +172,7 @@ struct Node {
     const char *asName; int asLine; Info *asInfo;
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, avm, avmQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
       /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) · nn = Use Neuron 의 명령 · nnQ = 그 값 (loss · accuracy · classify …) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */

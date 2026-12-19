@@ -206,6 +206,7 @@ run{
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
+| advMath | `Use advMath call avM;` | 렌더리스 복소좌표계: 점 · 사상 · 격자 (프랙털) · 다항식의 근 · 복소 함수 (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
@@ -217,6 +218,7 @@ run{
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord();` 렌더리스 복소좌표계 (화면 없이 계산만): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setGrid` · `fillGrid` (`poly` · `mandelbrot` · `julia` · `newton` …) · `gridAt` · `gridCount` · `exportGrid`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -237,7 +239,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Neuron · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Neuron · advMath · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -395,6 +397,12 @@ run{
 //   · 대칭이 아닌 행렬은 실행 오류 — (m + ^m) / 2 로 대칭으로 · 겹친 고윳값의 고유벡터는 하나로 정해지지 않음
 //   · 예) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (열마다 평균을 뺀 데이터 X)
 //              var matrix[0, 0] call V = eigenVector(C);       마지막 열 = 분산이 가장 큰 방향
+//   ── 비대칭 행렬의 고윳값 (0.11.1 · 복소수) ──
+//   compEigenValues(m)                  comp 리스트 — 아무 실수 정사각 행렬 (실수부 작은 것부터 · 같으면 허수부) · 예) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               k 번째 (1 부터 · compEigenValues(m)[k] 와 짝) 고유벡터 — comp 리스트 (길이 1 · 크기가 가장 큰 성분을 양의 실수로)
+//   · 실수 행렬의 복소 고윳값은 켤레 짝 (a ± bi) 으로 나옴 · 원리: 헤센베르크 꼴 → 이동 QR 반복 → 역반복으로 벡터 (advMath 설명서)
+//   · 결함 행렬 (예: [1, 1 | 0, 1]) 은 겹친 고윳값의 고유벡터가 같게 나옴 · 대칭이면 eigenValues 가 더 빠르고 정확
+//   · [1, 2i, 3] 처럼 복소수가 든 한 줄은 행렬이 아니라 리스트
 //   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
 //
 // ── 복소수 (comp · 0.11.1) ──────────────
@@ -950,6 +958,73 @@ run{
 //   · 계산은 모두 엔진 안 (C) — 바깥 라이브러리 · 인터넷 · GPU 가 필요 없음 · 웹 · HTML · APK 도 같음
 //   · 모델은 실행하는 동안만 메모리에 있음 — 남기려면 exportModel 로 글자를 만들어 Store · 파일에
 //   · 예제: examples/neuron (점 두 종류를 가르는 경계를 배우는 모습 · 누르면 점 추가) · examples/neuron-csv (CSV 회귀 · 검증 지표 보고 · 예측 · 학습 곡선 파일)
+```
+
+## 부록 · advMath
+
+```jb
+// advMath — 고급 수학 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 렌더리스 복소좌표계
+//   Use advMath call avM;
+//
+// ── 렌더리스 (renderless) 란 ──
+//   화면 · 창 · GPU 없이 계산만 하는 공간 — 그리기와 계산을 나눔
+//   · 서버 (Zerver) · --no-box · 웹 · APK 어디서나 같은 값 (같은 C 코드 · 같은 차례)
+//   · 그림이 필요하면 계산이 끝난 값 (gridCount · gridAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportGrid 로 CSV
+//
+// ── 복소좌표계 준비 ──
+//   avM.setCompCoord();                 상상 속의 복소평면을 만듦 (가로 = 실수부 · 세로 = 허수부) · 다시 쓰면 점 · 격자를 비움
+//
+// ── 점 ──
+//   avM.setPoint("A", 1 + 2i);          이름 붙인 점 (같은 이름이면 옮김 · 숫자를 넣으면 허수부 0)
+//   avM.removePoint("A");  avM.clearPoints();
+//   avM.point("A")                      → comp (자리)
+//   avM.pointCount()                    → int
+//   avM.dist("A", "B")                  → float  |A − B|
+//   avM.angle("A")                      → float  편각 (도 · −180 ~ 180)
+//
+// ── 사상 (모든 점을 한꺼번에) ──
+//   avM.mapPoints("add", 1 - 1i);       z → z + w   (평행 이동)
+//   avM.mapPoints("mul", 2i);           z → z · w   (|w| 배로 늘리고 arg(w) 만큼 돌림 — 복소수 곱 = 회전 + 확대)
+//   avM.mapPoints("pow", 2);            z → z^w     (각도가 w 배 · 크기가 w 제곱)
+//   avM.mapPoints("inv", 0);            z → 1/z     (원 안 ↔ 밖을 뒤집음) · "conj" · "exp" · "log" · "sqrt" (두 번째 값은 무시)
+//   avM.rotatePoints(90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
+//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
+//
+// ── 격자 (평면을 칸으로 나눠 칸마다 계산) ──
+//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
+//                                        칸 (x, y) 의 자리: x = 0 이 실수 시작 · y = 0 이 허수 시작 (아래쪽)
+//   avM.fillGrid("mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → gridCount (100 = 집합 안)
+//   avM.fillGrid("julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
+//   avM.fillGrid("newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = 닿은 근 · gridCount = 걸린 반복 (뉴턴 프랙털)
+//   avM.fillGrid("poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillGrid("mobius", [a, b, c, d]);
+//   avM.gridAt(x, y) → comp f(z) · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp (칸 자리) · gridWidth() · gridHeight()
+//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
+//
+// ── 복소 함수 (복소좌표계 없이도 됨) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  다항식의 근 (계수는 높은 차수부터 · 실수 계수 = 동반 행렬의 고윳값 · 복소 계수 = 뒤랑-케르너)
+//   avM.conj(z) · avM.arg(z) (도) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (주값) · avM.polar(r, 도) → comp
+//
+// ── 작동 원리 ──
+//   · 복소수 z = x + yi 는 평면의 한 점 (x, y) — 덧셈 = 화살표 잇기 · 곱셈 = 크기는 곱하고 각도는 더함
+//     그래서 i 를 곱하면 90° 회전 · e^{iθ} 를 곱하면 θ 회전 (rotatePoints 는 (z − o)·e^{iθ} + o)
+//   · 만델브로: 칸마다 0 에서 시작해 z² + c 를 되풀이 — 크기가 2 를 넘으면 무한히 커지므로 거기서 멈추고 센 수를 적음
+//   · 뉴턴: 접선이 0 과 만나는 곳으로 한 걸음씩 — 어느 근으로 가는지가 칸마다 달라 경계가 프랙털이 됨
+//   · 이 모든 계산은 화면과 상관없이 메모리의 표에만 적힘 (렌더리스) — 같은 입력이면 어디서나 같은 표
+//
+// ── 예: 만델브로 집합을 글자로 ──
+//   avM.setCompCoord();
+//   avM.setGrid([-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillGrid("mandelbrot", 50);
+//   var int call y = avM.gridHeight() - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.gridWidth()]{ if [avM.gridCount(x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · 비대칭 행렬의 고윳값은 jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) (comp 리스트)
+//   · 복소수 형식 comp 는 jawbreaker 설명서의 "복소수" 절
 ```
 
 ## 부록 · Locmitt

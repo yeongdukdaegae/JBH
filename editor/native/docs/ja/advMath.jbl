@@ -1,0 +1,38 @@
+// advMath — 高度な数学の内蔵ライブラリ (0.11.1) (読み取り専用の説明書) · レンダーレス複素座標系
+//   Use advMath call avM;
+//
+// ── レンダーレスとは ──
+//   画面 · ウィンドウ · GPU なしで計算だけする空間 — 描画と計算を分ける
+//   · サーバー (Zerver) · --no-box · Web · APK のどこでも同じ値
+//   · 絵が必要なら計算済みの値 (gridCount · gridAt) を読んで DisPlayer · Canvas で描くか exportGrid で CSV に
+//
+// ── 複素座標系の準備 ──
+//   avM.setCompCoord();                 想像上の複素平面を作る (横 = 実部 · 縦 = 虚部) · もう一度呼ぶと点 · 格子を空に
+//
+// ── 点 ──
+//   avM.setPoint("A", 1 + 2i);          名前付きの点 (同じ名前なら移動 · 数値なら虚部 0)
+//   avM.removePoint("A");  avM.clearPoints();
+//   avM.point("A") → comp · avM.pointCount() → int · avM.dist("A", "B") → float · avM.angle("A") → float (度)
+//
+// ── 写像 (すべての点を一度に) ──
+//   avM.mapPoints("add", w) z + w · "mul" z·w (回転 + 拡大) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
+//   avM.rotatePoints(90, 0);            中心のまわりに度で回転 (90 の倍数は正確)
+//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
+//
+// ── 格子 ──
+//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   実部範囲 · 虚部範囲 · [横, 縦のマス] (端を含む · 4000000 マスまで · y = 0 が下)
+//   avM.fillGrid("mandelbrot", 100);    z ← z² + c · |z| > 2 までの回数 → gridCount
+//   avM.fillGrid("julia", [c, 反復]) · "newton" [多項式の係数] (gridAt = 着いた根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.gridAt(x, y) → comp · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp · gridWidth() · gridHeight()
+//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+//
+// ── 複素関数 (座標系なしでも可) ──
+//   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式の根 · avM.conj · arg (度) · exp · log · sqrt (主値) · polar(r, 度) → comp
+//
+// ── 仕組み ──
+//   · 複素数 z = x + yi は平面の点 (x, y) — 足し算 = 矢印をつなぐ · 掛け算 = 大きさを掛けて角度を足す (i を掛けると 90° 回転)
+//   · マンデルブロ: マスごとに z² + c を繰り返し、大きさが 2 を超えたら止めて回数を記録
+//   · ニュートン: 接線が 0 と交わる所へ一歩ずつ — どの根に着くかがマスごとに違い、境界がフラクタルになる
+//   · すべてメモリの表にだけ書かれる (レンダーレス) — 同じ入力ならどこでも同じ表
+//
+//   · 非対称行列の固有値は jawbreaker の compEigenValues(m) · compEigenVector(m, k)

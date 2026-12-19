@@ -44,7 +44,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->empty) E(e, "빈 행렬은 쓸 수 없습니다");
         for (int q = 0; q < e->args.n; q++) {
             Node *x = e->args.v[q]; int t = ex(x, sc, ns);
-            if (!isNumA(x, t, 0)) E(x, "행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, x));
+            if (t == TY_COMP && e->nrows == 1) {   /* [1, 2i, 3] — 복소수가 든 한 줄은 리스트 (행렬은 실수만) */
+                e->asList = 1;
+                for (int r = 0; r < e->args.n; r++) { Node *y = e->args.v[r]; itemOk(y, r <= q ? y->ty : ex(y, sc, ns), 0); }
+                return e->ty = TY_LIST;
+            }
+            if (!isNumA(x, t, 0)) E(x, t == TY_COMP ? "행렬에는 실수만 넣을 수 있습니다 (받은 형식: %s) — 복소수는 한 줄 리스트 [1, 2i] 로" : "행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, x));
         }
         e->dims[0] = e->nrows; e->dims[1] = e->rowLen[0]; e->hasDims = 1;
         return e->ty = TY_MATRIX;
@@ -286,6 +291,24 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
+        int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
+        if (advv) {   /* avM.point("A") · dist · angle · gridAt · roots · conj · exp … (advmath.c) */
+            static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
+                {"point",1,"s",TY_COMP},{"pointCount",0,"",TY_INT},{"dist",2,"ss",TY_FLOAT},{"angle",1,"s",TY_FLOAT},
+                {"gridAt",2,"nn",TY_COMP},{"gridCount",2,"nn",TY_INT},{"gridZ",2,"nn",TY_COMP},{"gridWidth",0,"",TY_INT},{"gridHeight",0,"",TY_INT},
+                {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
+            int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;
+            if (!AQ[q].n) E(e, "advMath 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0));
+            if (e->args.n != AQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, AQ[q].na, e->args.n);
+            for (int i = 0; i < AQ[q].na; i++) {
+                Node *a = e->args.v[i]; int t = ex(a, sc, ns); char k = AQ[q].sig[i];
+                if (k == 's' && !fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 점 이름 (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
+                if (k == 'n' && !isNumA(a, t, 0)) E(a, "%s 의 %d번째 값은 숫자입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
+                if (k == 'c' && t != TY_COMP && !isNumA(a, t, 0)) E(a, "%s 에는 복소수 (comp) 나 숫자를 넣습니다 — 받은 형식: %s", e->name, tyTxt(t, a));
+                if (k == 'l' && t != TY_LIST && t != TY_MATRIX) E(a, "roots 에는 계수 리스트 (높은 차수부터) 를 넣습니다 — 예: avM.roots([1, 0, 1]) (받은 형식: %s)", tyTxt(t, a));
+            }
+            e->avmQ = 1; return e->ty = AQ[q].ty;
+        }
         int wakv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), WAK_ID);
         if (wakv && (!strcmp(e->name, "getVunerable") || !strcmp(e->name, "getVulnerable"))) {   /* wak.getVunerable([x, y, z], "id") → int */
             if (!mod_uses_lib(M, OJE_ID)) E(e, "getVunerable 은 3D (obJector) 에서만 씁니다");
@@ -398,9 +421,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
         }
-        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
+        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : !strcmp(e->name, "compEigenValues") ? 6 : !strcmp(e->name, "compEigenVector") ? 7 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
           if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
-            if (e->args.n != 1) E(e, "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
+            if (e->args.n != (mf == 7 ? 2 : 1)) E(e, mf == 7 ? "'%s' 은(는) 행렬과 번호를 넣습니다 — compEigenVector(m, k) (k = compEigenValues(m) 의 번호 · 1 부터 · 받은 값: %d개)" : "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
+            if (mf == 7) { int tk = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], tk, 0)) E(e->args.v[1], "compEigenVector 의 두 번째 값은 번호 (1 부터) 입니다 — 받은 형식: %s", tyTxt(tk, e->args.v[1])); }
             Node *a = e->args.v[0]; int t = ex(a, sc, ns);
             if (t != TY_MATRIX) E(a, "'%s' 에는 행렬을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
             int r = mdim(a, 0), c = mdim(a, 1);
@@ -408,6 +432,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->matF = mf;
             if (mf == 2) return e->ty = TY_FLOAT;
             if (mf == 5) return e->ty = TY_BIT;
+            if (mf >= 6) return e->ty = TY_LIST;   /* comp 리스트 */
             if (mf == 3) { e->dims[0] = 1; e->dims[1] = r ? r : c; e->hasDims = 1; return e->ty = TY_MATRIX; }
             e->dims[0] = r ? r : c; e->dims[1] = c ? c : r; e->hasDims = 1; return e->ty = TY_MATRIX;
           } }

@@ -445,6 +445,7 @@ static Value dynChk(Value v, Node *n) {
     }
     if (w == TY_LIST) { if (v.k != V_LIST || v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 리스트가 아닙니다 (값: %s)", k); } return v; }
     if (w == TY_COMPOUND) { if (v.k != V_LIST || !v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 compound 가 아닙니다 (값: %s)", k); } return v; }
+    if (w == TY_COMP) { if (v.k == V_NUM) { Value r = v_cpx(v.u.n, 0); return r; } if (v.k == V_CPX) return v; char *k = kind_txt(v); RT(n, "항목이 숫자나 복소수가 아닙니다 (값: %s)", k); }
     if (v.k == V_STR) RT(n, "리스트 항목이 숫자가 아닙니다 (값: \"%s\")", v.u.s);
     if (v.k != V_NUM) { char *k = kind_txt(v); RT(n, "항목이 숫자가 아닙니다 (값: %s)", k); }
     if (w == TY_INT) v.u.n = trunc(v.u.n);

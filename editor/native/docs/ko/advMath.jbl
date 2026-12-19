@@ -1,0 +1,62 @@
+// advMath — 고급 수학 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 렌더리스 복소좌표계
+//   Use advMath call avM;
+//
+// ── 렌더리스 (renderless) 란 ──
+//   화면 · 창 · GPU 없이 계산만 하는 공간 — 그리기와 계산을 나눔
+//   · 서버 (Zerver) · --no-box · 웹 · APK 어디서나 같은 값 (같은 C 코드 · 같은 차례)
+//   · 그림이 필요하면 계산이 끝난 값 (gridCount · gridAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportGrid 로 CSV
+//
+// ── 복소좌표계 준비 ──
+//   avM.setCompCoord();                 상상 속의 복소평면을 만듦 (가로 = 실수부 · 세로 = 허수부) · 다시 쓰면 점 · 격자를 비움
+//
+// ── 점 ──
+//   avM.setPoint("A", 1 + 2i);          이름 붙인 점 (같은 이름이면 옮김 · 숫자를 넣으면 허수부 0)
+//   avM.removePoint("A");  avM.clearPoints();
+//   avM.point("A")                      → comp (자리)
+//   avM.pointCount()                    → int
+//   avM.dist("A", "B")                  → float  |A − B|
+//   avM.angle("A")                      → float  편각 (도 · −180 ~ 180)
+//
+// ── 사상 (모든 점을 한꺼번에) ──
+//   avM.mapPoints("add", 1 - 1i);       z → z + w   (평행 이동)
+//   avM.mapPoints("mul", 2i);           z → z · w   (|w| 배로 늘리고 arg(w) 만큼 돌림 — 복소수 곱 = 회전 + 확대)
+//   avM.mapPoints("pow", 2);            z → z^w     (각도가 w 배 · 크기가 w 제곱)
+//   avM.mapPoints("inv", 0);            z → 1/z     (원 안 ↔ 밖을 뒤집음) · "conj" · "exp" · "log" · "sqrt" (두 번째 값은 무시)
+//   avM.rotatePoints(90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
+//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
+//
+// ── 격자 (평면을 칸으로 나눠 칸마다 계산) ──
+//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
+//                                        칸 (x, y) 의 자리: x = 0 이 실수 시작 · y = 0 이 허수 시작 (아래쪽)
+//   avM.fillGrid("mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → gridCount (100 = 집합 안)
+//   avM.fillGrid("julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
+//   avM.fillGrid("newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = 닿은 근 · gridCount = 걸린 반복 (뉴턴 프랙털)
+//   avM.fillGrid("poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillGrid("mobius", [a, b, c, d]);
+//   avM.gridAt(x, y) → comp f(z) · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp (칸 자리) · gridWidth() · gridHeight()
+//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
+//
+// ── 복소 함수 (복소좌표계 없이도 됨) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  다항식의 근 (계수는 높은 차수부터 · 실수 계수 = 동반 행렬의 고윳값 · 복소 계수 = 뒤랑-케르너)
+//   avM.conj(z) · avM.arg(z) (도) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (주값) · avM.polar(r, 도) → comp
+//
+// ── 작동 원리 ──
+//   · 복소수 z = x + yi 는 평면의 한 점 (x, y) — 덧셈 = 화살표 잇기 · 곱셈 = 크기는 곱하고 각도는 더함
+//     그래서 i 를 곱하면 90° 회전 · e^{iθ} 를 곱하면 θ 회전 (rotatePoints 는 (z − o)·e^{iθ} + o)
+//   · 만델브로: 칸마다 0 에서 시작해 z² + c 를 되풀이 — 크기가 2 를 넘으면 무한히 커지므로 거기서 멈추고 센 수를 적음
+//   · 뉴턴: 접선이 0 과 만나는 곳으로 한 걸음씩 — 어느 근으로 가는지가 칸마다 달라 경계가 프랙털이 됨
+//   · 이 모든 계산은 화면과 상관없이 메모리의 표에만 적힘 (렌더리스) — 같은 입력이면 어디서나 같은 표
+//
+// ── 예: 만델브로 집합을 글자로 ──
+//   avM.setCompCoord();
+//   avM.setGrid([-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillGrid("mandelbrot", 50);
+//   var int call y = avM.gridHeight() - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.gridWidth()]{ if [avM.gridCount(x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · 비대칭 행렬의 고윳값은 jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) (comp 리스트)
+//   · 복소수 형식 comp 는 jawbreaker 설명서의 "복소수" 절
