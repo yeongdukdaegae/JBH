@@ -51,6 +51,7 @@ void jb_run(void) {
             extern double rd_refresh_ms(void); double rms = vpOff ? 0 : rd_refresh_ms(), per = 1000.0 / RT_FPS; if (rms > per) per = rms;
             nextFrame += per; if (nextFrame < now) nextFrame = now + per;
             double p1 = fst ? perf_now() : 0;
+            gfx_frame_mark();
             gil_unlock();
             rt_frame_signal();   /* 내보내기 (vsync 기다림) 전에 깨움 — run 이 다음 프레임을 계산하는 동안 GPU 는 화면을 냄 */
             if (rd_is_open() && !fast) { double q0 = perf_now(); rd_present(); double q1 = perf_now();
@@ -129,6 +130,7 @@ __attribute__((export_name("jbw_step"))) int jbw_step(void) {
         if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();
         if (rd_is_open()) { rd_paint(); rd_present(); }
         STEP_NEXT += 1000.0 / RT_FPS; if (STEP_NEXT < now - 5) STEP_NEXT = now + 1000.0 / RT_FPS;
+        gfx_frame_mark();
         rt_frame_signal();
     }
     return rt_alive() == 0 && !rd_is_open();
