@@ -57,7 +57,12 @@
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 를 71자리까지
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 상대 오차 약 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 가 256비트로 계산 · 결과는 quatro (float 변수에 넣으면 double 로 반올림)
-//   · 행렬 자체는 double 그대로 (A \ b 는 256비트로 풀고 double 로 반올림)
+//   · 행렬 · comp 도 256비트: 성분 · 부분마다 256비트 그림자를 같이 들고 다님 (double 은 반올림 · 출력은 그대로 6자리)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (대칭) · A \ b · 행렬 글자 [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 글자
+//       꺼내기: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 변수에 넣으면 double)
+//   · 분해 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath 의 복소 함수는 아직 double
+//   · 쓰는 곳: 순간의 극정밀 — 조건이 나쁜 행렬 (Hilbert) · 검산 · 짧은 계산 (느림: 3×3 행렬 곱 한 번 수십 µs)
 //   · lim 이 숫자로 어림하는 경우 · taylor 의 멱급수 산술은 아직 double
 //   · 켜면 느려짐 (ode 한 번 약 0.2초) — 오차가 문제일 때만
 //

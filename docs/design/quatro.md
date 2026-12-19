@@ -61,10 +61,20 @@ atan · asin · sind · pow 모두 정확히 반올림한 값과 같음. 글자 
 | lim | `limSQ` (limS 의 Q 판) — 구조 판단 (꼴 · 차수) 은 double, 값은 Q |
 | solve | 뉴턴 · 이분법 모두 Q |
 | ode · odeSystem | Gragg–Bulirsch–Stoer (외삽 16열까지 · rtol 1e-66 · atol 1e-70) — 외삽 분모를 정수로 계산 |
-| A \ b | Q 로 LU (행이 많으면 정규방정식) · 결과는 double 로 반올림 (행렬은 double) |
+| A \ b | Q 로 LU (행이 많으면 정규방정식) · 결과 행렬에 256비트 그림자 |
+| 행렬 | + - @* · * (곱 · 숫자) · / · ** (정수) · ^ · -m · revMatrix · determinant (→ quatro) · 대칭 eigenValues · eigenVector (Q 야코비 · off² ≤ 1e-140‖A‖²) · 행렬 글자 · m[i, j] = q |
+| comp | + - * / ** (정수 지수 = 곱셈 · 그 밖 = exp(w·log z)) · -z · abs → quatro · z.rl / z.im 읽기 (→ quatro) · 쓰기 · 0.1 + 0.2i 글자 |
 
 - 결과는 quatro. float 문맥에서는 double 로 반올림, quatro 변수에는 그대로.
 - 인자의 숫자 · `2 * pi()` 같은 식도 Sym 으로 만들어 256비트로 읽음.
+
+**행렬 · comp 의 그림자 (사용자 결정: "순간의 극정밀")**
+- 표현은 그대로 double. setQuatroMode 의 연산 결과에만 256비트 그림자를 붙임: `Mat.q` (성분마다 Q256) · comp 칸 `CxB { double v[2]; Q256 q[2]; int hq; }` (u.cx 가 v 를 가리킴).
+- 그림자는 `q_tod(q[i]) == d[i]` 일 때만 씀 → double 을 고치는 다른 코드 (setMatrixRow · 물리 · gfx) 가 있어도 저절로 버려짐 (따로 무효화할 곳이 없음).
+- 출력 · JSON · data · 컴파일된 C 는 double 을 봄 (6자리 그대로). 256비트로 보려면 `var quatro call v = m[0, 0];` · `z.rl` 로 꺼냄.
+- 숫자 글자 (`[0.1, …]` · `m * 0.1` · `0.1 + 0.2i`) 는 글자에서 바로 Q 로 (double 을 거치지 않음).
+- 속도: 3×3 행렬 곱 한 번 약 26 µs (double 의 수백 배) — 매 프레임이 아니라 짧은 정밀 계산용.
+- 검증 (mpmath 237비트): 3×3 Hilbert 의 행렬식 · 역행렬 [0, 0] · 가장 작은 고윳값 · H·H⁻¹ 의 비대각 (−2.9e-70) · (0.1 + 0.2i)² / (1 + i) · |0.1 + 0.2i| · √(1 + i) 가 약 70자리 같음.
 
 **검증**: √2 · cos x = x · 3차식 구간 · lim e · dfc(sin x · x) 의 0.5 · taylor(eˣ, 20) 의 0.5 가 mpmath 와 약 71자리 같음.
 ode y′ = −0.5y (0 → 4): 상대 오차 약 6e-69, 0.24초. 조화 진동자 한 바퀴: cos 오차 약 5e-68. lim 1 · 0.5 · −0.5 정확.
@@ -80,7 +90,7 @@ Hilbert 4×4 `A \ b` = [−4, 60, −180, 140].
 ## 7. 아직 안 되는 것
 
 - setQuatroMode 에서도 lim 의 숫자 어림 (limNum) · taylor 의 멱급수 산술 (sin x / x 의 0 같은 경우) 은 double.
-- 행렬 · comp 는 double. `A \ b` 결과도 double 로 반올림.
+- 행렬 분해 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath 의 복소 함수 (avM.exp 등) · 비대칭 고윳값은 double.
 - 비정규수 없음. 크기가 틀린 data → quatro 는 조용히 0 (data 의 기존 규칙).
 - setQuatroMode 는 끌 수 없음 (설계대로).
 - Store · 피어 전송에 quatro 를 직접 넣는 경우는 따로 처리하지 않았고 확인하지 않음 — data (32바이트) 로 바꿔 보내는 것이 안전.

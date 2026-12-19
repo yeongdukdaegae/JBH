@@ -219,7 +219,7 @@
 //   · 加減乗除と sqrt は正しく丸め · 超越関数は最後の桁まで (mpmath と比較)
 //   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double は 5.55e-17) — 2 進数なので 0 ではないが誤差は 10⁵⁵ 倍小さい
 //   · ごく小さい数 (2^-262142 未満) は 0 · ごく大きい数は inf · quatro を使う関数はコンパイルせず実行器が動かす
-//   · 数学機能 (solve · lim · dfc · taylor · ode · A \ b) も 256 ビットで: avM.setQuatroMode(); (advMath)
+//   · 数学機能 (solve · lim · dfc · taylor · ode · A \ b · 行列 · comp) も 256 ビットで: avM.setQuatroMode(); (advMath)
 //// ── 桁数無制限の int (jaw.setInfinite · 0.11.1) ──
 //   普通の int は 32 ビット (−2147483648 ~ 2147483647 · あふれると折り返す)
 //   var int call n = 1;

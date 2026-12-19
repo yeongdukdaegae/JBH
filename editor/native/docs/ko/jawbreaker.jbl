@@ -220,7 +220,7 @@
 //   · 덧셈 · 곱셈 · 나눗셈 · sqrt 는 정확히 반올림 · 초월함수는 마지막 자리까지 (mpmath 와 비교)
 //   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 은 5.55e-17) — 2진수라 0 은 아니지만 오차가 10⁵⁵ 배 작음
 //   · 아주 작은 수 (2^-262142 아래) 는 0 · 아주 큰 수는 inf · quatro 가 든 함수는 컴파일하지 않고 실행기가 돌림
-//   · 수학 기능 (solve · lim · dfc · taylor · ode · A \ b) 도 256비트로: avM.setQuatroMode(); (advMath)
+//   · 수학 기능 (solve · lim · dfc · taylor · ode · A \ b · 행렬 · comp) 도 256비트로: avM.setQuatroMode(); (advMath)
 //// ── 끝없는 int (jaw.setInfinite · 0.11.1) ──
 //   보통 int 는 32비트 (−2147483648 ~ 2147483647 · 넘치면 감음)
 //   var int call n = 1;

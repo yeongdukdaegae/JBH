@@ -400,7 +400,7 @@ Value co(Value v, int ty) {
     case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : v.k == V_BIG ? big_i32(v.u.bg) : v.k == V_QD ? i32(q_tod(*(Q256 *)v.u.qd)) : 0);   /* 무한 자릿수 → 보통 int = 32비트로 감음 */
     case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : v.k == V_BIG ? v.u.bg->n != 0 : v.k == V_QD ? ((Q256 *)v.u.qd)->c != 0 : 1);
     case TY_FLOAT: return v.k == V_BIG ? v_num(big_dbl(v.u.bg)) : v.k == V_QD ? v_num(q_tod(*(Q256 *)v.u.qd)) : v_copy(v);   /* quatro → 가장 가까운 double */
-    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v.k == V_QD ? v_cpx(q_tod(*(Q256 *)v.u.qd), 0) : v_copy(v);
+    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v.k == V_QD ? v_cpxq(*(Q256 *)v.u.qd, q_d(0)) : v_copy(v);
     case TY_QUATRO:
         if (v.k == V_DATA) return v.u.dt->n == 32 ? v_qd(q_from256(v.u.dt->b)) : v_qd(q_nan());   /* 32 바이트 binary256 (작은 쪽 먼저) — 크기는 qdChk 가 확인 */
         return v_qd(qd_of(v));

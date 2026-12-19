@@ -10,7 +10,7 @@ Value v_num(double n) { Value v; v.k = V_NUM; v.u.n = n; return v; }
 Value v_str(const char *s) { Value v; v.k = V_STR; v.u.s = jb_strdup(s ? s : ""); return v; }
 Value v_strown(char *s) { Value v; v.k = V_STR; v.u.s = s; return v; }
 Value v_list(int comp) { Value v; v.k = V_LIST; v.u.l = jb_calloc(sizeof(List)); v.u.l->comp = comp; return v; }
-Value v_mat(int r, int c) { Value v; v.k = V_MAT; v.u.m = jb_alloc(sizeof(Mat)); v.u.m->r = r; v.u.m->c = c; v.u.m->d = jb_calloc(sizeof(double) * (r > 0 && c > 0 ? r * c : 1)); return v; }
+Value v_mat(int r, int c) { Value v; v.k = V_MAT; v.u.m = jb_alloc(sizeof(Mat)); v.u.m->r = r; v.u.m->c = c; v.u.m->d = jb_calloc(sizeof(double) * (r > 0 && c > 0 ? r * c : 1)); v.u.m->q = NULL; return v; }
 Value v_qd(Q256 q) { Value v; v.k = V_QD; v.u.qd = jb_alloc(sizeof(Q256)); *(Q256 *)v.u.qd = q; return v; }
 Q256 qd_of(Value v) {
     if (v.k == V_QD) return *(Q256 *)v.u.qd;
@@ -19,7 +19,25 @@ Q256 qd_of(Value v) {
     if (v.k == V_CPX) return q_d(v.u.cx[0]);
     return q_nan();
 }
-Value v_cpx(double re, double im) { Value v; v.k = V_CPX; v.u.cx = jb_alloc(sizeof(double) * 2); v.u.cx[0] = re; v.u.cx[1] = im; return v; }
+typedef struct { double v[2]; Q256 q[2]; int hq; } CxB;   /* comp 의 칸: v = double 두 개 (u.cx 가 가리킴) · q = setQuatroMode 그림자 */
+Value v_cpx(double re, double im) { Value v; v.k = V_CPX; CxB *b = jb_alloc(sizeof(CxB)); b->v[0] = re; b->v[1] = im; b->hq = 0; v.u.cx = b->v; return v; }
+Value v_cpxq(Q256 re, Q256 im) { Value v = v_cpx(q_tod(re), q_tod(im)); CxB *b = (CxB *)v.u.cx; b->q[0] = re; b->q[1] = im; b->hq = 1; return v; }
+static int qOk(Q256 q, double d) { double t = q_tod(q); return t == d || (t != t && d != d); }
+void cx_q(const double *cx, Q256 *z) {
+    const CxB *b = (const CxB *)cx;
+    for (int i = 0; i < 2; i++) z[i] = b->hq && qOk(b->q[i], b->v[i]) ? b->q[i] : q_d(b->v[i]);
+}
+void cx_setq(double *cx, int part, Q256 v) {
+    CxB *b = (CxB *)cx; Q256 z[2]; cx_q(cx, z); z[part] = v;
+    b->q[0] = z[0]; b->q[1] = z[1]; b->v[0] = q_tod(z[0]); b->v[1] = q_tod(z[1]); b->hq = 1;
+}
+Q256 m_q(const Mat *m, int i) { return m->q && qOk(m->q[i], m->d[i]) ? m->q[i] : q_d(m->d[i]); }
+int m_hasq(const Mat *m, int i) { return m->q && qOk(m->q[i], m->d[i]); }
+void m_setq(Mat *m, int i, Q256 v) {
+    int n = m->r * m->c;
+    if (!m->q) { m->q = jb_alloc(sizeof(Q256) * (size_t)(n > 0 ? n : 1)); for (int k = 0; k < n; k++) m->q[k] = q_d(m->d[k]); }
+    m->q[i] = v; m->d[i] = q_tod(v);
+}
 /* ---- 무한 자릿수 정수 (10⁹ 진법) — 계산은 run/u02n_num.c ---- */
 static Big *big_new(int n) { Big *b = jb_calloc(sizeof(Big)); b->d = jb_calloc(sizeof(uint32_t) * (size_t)(n > 0 ? n : 1)); return b; }
 Value v_bigd(double x) {
@@ -79,10 +97,11 @@ Value v_copy(Value v) {
     case V_DATA: v.u.dt->rc++; return v;   /* 바이트는 바뀌지 않으므로 나눠 씀 (setPart 는 rc 를 보고 새로 만듦) */
     case V_FN: fn_retain((int)v.u.n); return v;   /* 클로저 = 나눠 씀 (rc) */
     case V_STR: return v_str(v.u.s);
-    case V_CPX: return v_cpx(v.u.cx[0], v.u.cx[1]);
+    case V_CPX: { Value c = v_cpx(v.u.cx[0], v.u.cx[1]); *(CxB *)c.u.cx = *(const CxB *)v.u.cx; return c; }
     case V_QD: return v_qd(*(Q256 *)v.u.qd);
     case V_BIG: return big_copy(v.u.bg);
-    case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
+    case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c);
+        if (v.u.m->q && v.u.m->r > 0 && v.u.m->c > 0) { size_t n = (size_t)v.u.m->r * v.u.m->c; m.u.m->q = jb_alloc(sizeof(Q256) * n); memcpy(m.u.m->q, v.u.m->q, sizeof(Q256) * n); } return m; }
     case V_LIST: {
         if (!cowOff()) { v.u.l->rc++; return v; }   /* 나눠 씀 — 바꿀 때 l_mut 이 복사 */
         Value l = v_list(v.u.l->comp); l.u.l->rec = v.u.l->rec;
@@ -106,7 +125,7 @@ void v_free(Value *v) {
 #endif
     case V_DATA: if (--v->u.dt->rc <= 0 && !v->u.dt->shared) { free(v->u.dt->b); free(v->u.dt); } break;   /* 공유 버퍼는 C · 파이썬이 포인터를 들고 있을 수 있어 안 지움 */
     case V_FN: fn_release((int)v->u.n); break;   /* 클로저: 마지막이면 붙잡은 값을 놓음 */
-    case V_MAT: free(v->u.m->d); free(v->u.m); break;
+    case V_MAT: free(v->u.m->d); free(v->u.m->q); free(v->u.m); break;
     case V_CPX: free(v->u.cx); break;
     case V_QD: free(v->u.qd); break;
     case V_BIG: free(v->u.bg->d); free(v->u.bg); break;

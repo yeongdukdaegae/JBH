@@ -98,6 +98,7 @@ static void cOf(Value v, double *z, Node *at) {
     if (v.k == V_CPX) { z[0] = v.u.cx[0]; z[1] = v.u.cx[1]; return; }
     if (v.k == V_NUM) { z[0] = v.u.n; z[1] = 0; return; }
     if (v.k == V_BIG) { z[0] = big_dbl(v.u.bg); z[1] = 0; return; }
+    if (v.k == V_QD) { z[0] = q_tod(qd_of(v)); z[1] = 0; return; }
     char *k = kind_txt(v); RT(at, "복소수 계산에는 숫자가 필요합니다 (값: %s)", k);
 }
 static void cDiv(const double *a, const double *b, double *r, Node *at) {   /* Smith (1962) — 넘침 · 모자람을 줄임 */
@@ -117,8 +118,48 @@ static void cPow(const double *a, const double *b, double *r, Node *at) {
     double er = b[0] * lr - b[1] * th, ei = b[1] * lr + b[0] * th, m = exp(er);
     r[0] = m * cos(ei); r[1] = m * sin(ei);
 }
-static Value cpxUn(Node *e, Env *env) { Value v = ev(e->a, env); double z[2]; cOf(v, z, e->a); v_free(&v); return v_cpx(-z[0], -z[1]); }
+/* setQuatroMode: 복소수를 256 비트로 (그림자 · double 은 반올림) */
+static void cQv(Node *n, Value v, Q256 *z, Node *at) {
+    if (v.k == V_CPX) { cx_q(v.u.cx, z); if (n && n->k == N_NUM && n->cpx) { int ok; char b[400]; snprintf(b, sizeof b, "%s", n->str ? n->str : n->raw); size_t L = strlen(b); if (L && b[L - 1] == 'i') b[L - 1] = 0; Q256 q = q_parse(b, &ok); if (ok) { z[0] = q_d(0); z[1] = q; } } return; }
+    if (v.k == V_NUM || v.k == V_QD || v.k == V_BIG) { z[0] = nQ(n, v); z[1] = q_d(0); return; }
+    char *k = kind_txt(v); RT(at, "복소수 계산에는 숫자가 필요합니다 (값: %s)", k);
+}
+static void cqDiv(const Q256 *a, const Q256 *b, Q256 *r, Node *at) {
+    if (b[0].c == 0 && b[1].c == 0) { if (JB_NANOK) { r[0] = r[1] = q_nan(); return; } RT(at, "0으로 나눌 수 없습니다 (복소수)"); }
+    Q256 d = q_add(q_mul(b[0], b[0]), q_mul(b[1], b[1]));
+    r[0] = q_div(q_add(q_mul(a[0], b[0]), q_mul(a[1], b[1])), d); r[1] = q_div(q_sub(q_mul(a[1], b[0]), q_mul(a[0], b[1])), d);
+}
+static void cqPow(const Q256 *a, const Q256 *b, Q256 *r, Node *at) {
+    double bd = q_tod(b[0]);
+    if (b[1].c == 0 && q_isint(b[0]) && fabs(bd) <= 1024) {
+        long n = (long)fabs(bd); Q256 x[2] = {q_d(1), q_d(0)}, p[2] = {a[0], a[1]};
+        while (n) { if (n & 1) { Q256 t = q_sub(q_mul(x[0], p[0]), q_mul(x[1], p[1])); x[1] = q_add(q_mul(x[0], p[1]), q_mul(x[1], p[0])); x[0] = t; } Q256 t = q_sub(q_mul(p[0], p[0]), q_mul(p[1], p[1])); p[1] = q_mul(q_d(2), q_mul(p[0], p[1])); p[0] = t; n >>= 1; }
+        if (bd < 0) { Q256 one[2] = {q_d(1), q_d(0)}; cqDiv(one, x, r, at); } else { r[0] = x[0]; r[1] = x[1]; }
+        return;
+    }
+    if (a[0].c == 0 && a[1].c == 0) { if (bd > 0) { r[0] = r[1] = q_d(0); return; } RT(at, "0 의 %s 거듭제곱은 정할 수 없습니다", bd == 0 ? "0" : "음수 · 복소수"); }
+    Q256 lr = q_ln(q_sqrt(q_add(q_mul(a[0], a[0]), q_mul(a[1], a[1])))), th = q_atan2(a[1], a[0], 0);
+    Q256 er = q_sub(q_mul(b[0], lr), q_mul(b[1], th)), ei = q_add(q_mul(b[1], lr), q_mul(b[0], th)), m = q_exp(er);
+    r[0] = q_mul(m, q_cos(ei, 0)); r[1] = q_mul(m, q_sin(ei, 0));
+}
+static Value cpxBinQ(Node *e, Env *env) {
+    Value x = ev(e->a, env), y = ev(e->b, env); Q256 a[2], b[2], r[2]; cQv(e->a, x, a, e->a); cQv(e->b, y, b, e->b); v_free(&x); v_free(&y);
+    switch (e->op) {
+    case '+': r[0] = q_add(a[0], b[0]); r[1] = q_add(a[1], b[1]); break;
+    case '-': r[0] = q_sub(a[0], b[0]); r[1] = q_sub(a[1], b[1]); break;
+    case '*': r[0] = q_sub(q_mul(a[0], b[0]), q_mul(a[1], b[1])); r[1] = q_add(q_mul(a[0], b[1]), q_mul(a[1], b[0])); break;
+    case '/': cqDiv(a, b, r, e); break;
+    case 'P': cqPow(a, b, r, e); break;
+    case 'e': return v_num(q_cmp(a[0], b[0]) == 0 && q_cmp(a[1], b[1]) == 0);
+    case 'n': return v_num(!(q_cmp(a[0], b[0]) == 0 && q_cmp(a[1], b[1]) == 0));
+    default: RT(e, "복소수에는 이 계산을 쓸 수 없습니다"); return v_num(0);
+    }
+    return v_cpxq(r[0], r[1]);
+}
+static Value cpxUn(Node *e, Env *env) { if (JB_QMODE) { Value v = ev(e->a, env); Q256 z[2]; cQv(e->a, v, z, e->a); v_free(&v); return v_cpxq(q_neg(z[0]), q_neg(z[1])); }
+    Value v = ev(e->a, env); double z[2]; cOf(v, z, e->a); v_free(&v); return v_cpx(-z[0], -z[1]); }
 static Value cpxBin(Node *e, Env *env) {
+    if (JB_QMODE) return cpxBinQ(e, env);
     Value x = ev(e->a, env), y = ev(e->b, env); double a[2], b[2], r[2]; cOf(x, a, e->a); cOf(y, b, e->b); v_free(&x); v_free(&y);
     switch (e->op) {
     case '+': r[0] = a[0] + b[0]; r[1] = a[1] + b[1]; break;

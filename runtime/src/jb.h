@@ -36,12 +36,12 @@ typedef struct Data Data;
 typedef struct Big Big;
 typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; double *cx; Big *bg; void *qd; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared: jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
-struct Mat { int r, c; double *d; };
 struct Big { int neg, n; uint32_t *d; };   /* 무한 자릿수 정수: 10⁹ 진법 · d[0] = 가장 낮은 자리 · n = 0 이면 0 */
 struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc: 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
 /* quatro (0.11.1): 256비트 부동소수점 (binary256) — quatro.c · 값 = V_QD (u.qd) */
 typedef struct { uint32_t w[8]; int32_t e; uint8_t s, c; } Q256;   /* 가수 256 비트 (w[7] 맨 위 = 1) × 2^(e − 256) · s 부호 · c: 0 영 · 1 유한 · 2 inf · 3 nan */
+struct Mat { int r, c; double *d; Q256 *q; };   /* q: setQuatroMode 의 256비트 그림자 (NULL = 없음 · 성분마다 q_tod(q[i]) == d[i] 일 때만 씀) */
 Q256 q_d(double x); double q_tod(Q256 a); Q256 q_nan(void); Q256 q_pi(void);
 Q256 q_add(Q256 a, Q256 b); Q256 q_sub(Q256 a, Q256 b); Q256 q_mul(Q256 a, Q256 b); Q256 q_div(Q256 a, Q256 b); Q256 q_fmod(Q256 a, Q256 b);
 Q256 q_neg(Q256 a); Q256 q_abs(Q256 a); Q256 q_sqrt(Q256 a); int q_cmp(Q256 a, Q256 b); int q_isint(Q256 a);
@@ -54,6 +54,13 @@ void q_to256(Q256 a, unsigned char *b); Q256 q_from256(const unsigned char *b);
 Value v_num(double n);
 Value v_qd(Q256 q);
 extern int JB_QMODE;   /* avM.setQuatroMode() (advmath.c) */
+/* setQuatroMode 의 행렬 · comp 그림자 (value.c) — 그림자는 double 과 맞을 때만 (다른 곳에서 double 을 바꾸면 저절로 버려짐) */
+Value v_cpxq(Q256 re, Q256 im);            /* double 은 반올림 · 그림자 = re, im */
+void cx_q(const double *cx, Q256 *z);      /* comp → Q (그림자가 맞으면 그것 · 아니면 double 을 넓힘) */
+void cx_setq(double *cx, int part, Q256 v); /* 한쪽만 (0 = 실수부 · 1 = 허수부) */
+Q256 m_q(const Mat *m, int i);             /* 성분 i → Q */
+void m_setq(Mat *m, int i, Q256 v);        /* 성분 i = v (double 은 반올림 · 그림자 만듦) */
+int m_hasq(const Mat *m, int i);           /* 성분 i 에 맞는 그림자가 있나 */
 Q256 qd_of(Value v);   /* 숫자 · quatro · 무한 자릿수 → Q256 (아니면 nan) */
 Value v_str(const char *s);
 Value v_strown(char *s);

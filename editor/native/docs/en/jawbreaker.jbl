@@ -220,7 +220,7 @@
 //   · + − × ÷ and sqrt are correctly rounded · transcendental functions to the last digit (checked against mpmath)
 //   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double gives 5.55e-17) — binary, so not 0, but 10⁵⁵ times smaller
 //   · very small numbers (below 2^-262142) become 0 · very large become inf · functions using quatro are not compiled, the runner runs them
-//   · the math features (solve · lim · dfc · taylor · ode · A \ b) at 256 bits too: avM.setQuatroMode(); (advMath)
+//   · the math features (solve · lim · dfc · taylor · ode · A \ b · matrices · comp) at 256 bits too: avM.setQuatroMode(); (advMath)
 //// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
 //   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
 //   var int call n = 1;

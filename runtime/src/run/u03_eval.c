@@ -165,7 +165,10 @@ Value ev(Node *e, Env *env) {
     case N_MAT: {
         if (e->asList) { Value l = v_list(e->comp); for (int i = 0; i < e->args.n; i++) list_push(l.u.l, v_own(ev(e->args.v[i], env))); return l; }
         Value m = v_mat(e->dims[0], e->dims[1]);
-        for (int i = 0; i < e->args.n; i++) { Value x = chkd(ev(e->args.v[i], env), e->args.v[i]); m.u.m->d[i] = x.k == V_NUM ? x.u.n : NAN; v_free(&x); }
+        for (int i = 0; i < e->args.n; i++) { Value x = chkd(ev(e->args.v[i], env), e->args.v[i]);
+            if (JB_QMODE && (x.k == V_QD || x.k == V_NUM)) m_setq(m.u.m, i, nQ(e->args.v[i], x));   /* setQuatroMode: 글자 · quatro 를 256 비트로 */
+            else m.u.m->d[i] = x.k == V_NUM ? x.u.n : x.k == V_QD ? q_tod(qd_of(x)) : NAN;
+            v_free(&x); }
         return m;
     }
     case N_IDX: {
@@ -192,14 +195,17 @@ Value ev(Node *e, Env *env) {
         double vi = evn(e->b, env), vj = evn(e->c, env);
         if (e->a->k == N_OBJPROP) d = gfx_objmat(e->a, env, &r, &cc);
         else if (!own) { m = ev_ref(e->a, env); d = m->u.m->d; }
-        double v = d[ix(vi, r, "행", e) * cc + ix(vj, cc, "열", e)];
+        int k = ix(vi, r, "행", e) * cc + ix(vj, cc, "열", e); double v = d[k];
+        if (JB_QMODE && m && m->k == V_MAT && m_hasq(m->u.m, k)) { Value q = v_qd(m_q(m->u.m, k)); if (own) v_free(&tmp); return q; }   /* 그림자 → quatro */
         if (own) v_free(&tmp);
         return v_num(v);
     }
     case N_FNREF: { if (e->tdef && e->tdef->ncap) return cloMake(e, env);   /* 클로저 */
         Value v; v.k = V_FN; v.u.n = fn_ref(e->tdef, e->tmod, e->tmod->isLib || e->fnObj || !env ? NULL : envRoot(env), e->ty, e->fnObj); return v; }   /* 함수 이름 = 함수 값 */
     case N_FIELD: {   /* 값.필드 */
-        if (e->cpx) { Value *p = ev_ref(e->a, env); if (p && p->k == V_CPX) return v_num(p->u.cx[e->cpx - 1]);   /* z.rl · z.im */
+        if (e->cpx) { Value *p = ev_ref(e->a, env);
+            if (JB_QMODE) { Value t = p ? v_copy(*p) : ev(e->a, env); Q256 z[2]; cQv(NULL, t, z, e->a); v_free(&t); return v_qd(z[e->cpx - 1]); }   /* 256 비트 부분 */
+            if (p && p->k == V_CPX) return v_num(p->u.cx[e->cpx - 1]);   /* z.rl · z.im */
             Value t = ev(e->a, env); double z[2]; cOf(t, z, e->a); v_free(&t); return v_num(z[e->cpx - 1]); }
         Value *L = ev_ref(e->a, env);
         if (L) return v_copy(L->u.l->items[e->fld]);
@@ -288,6 +294,7 @@ Value ev(Node *e, Env *env) {
             return r;
         }
         if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
+        if (!e->isMath && e->cpx && JB_QMODE) { Value t = ev(e->args.v[0], env); Q256 z[2]; cQv(e->args.v[0], t, z, e->args.v[0]); v_free(&t); return v_qd(q_sqrt(q_add(q_mul(z[0], z[0]), q_mul(z[1], z[1])))); }
         if (!e->isMath && e->cpx) { Value t = ev(e->args.v[0], env); double z[2]; cOf(t, z, e->args.v[0]); v_free(&t); return v_num(hypot(z[0], z[1])); }   /* abs(z) */
         if (!e->isMath) return callValue(e, env);
         if (e->qd) return qdMath(e, env);   /* quatro (256 비트) */

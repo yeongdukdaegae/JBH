@@ -208,6 +208,13 @@ int exec(Node *s, Env *env) {
     switch (s->k) {
     case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
     case N_FASSIGN: {   /* 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+        if (s->a->cpx && JB_QMODE) {   /* 256 비트로 한쪽만 */
+            Value ve = ev(s->expr, env); if (ve.k != V_NUM && ve.k != V_QD && ve.k != V_BIG) { char *k = kind_txt(ve); RT(s->expr, "복소수의 부분에는 숫자를 넣습니다 (값: %s)", k); }
+            Q256 q = nQ(s->expr, ve); v_free(&ve); Value *p = ev_refw(s->a->a, env);
+            if (!p) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
+            if (p->k != V_CPX) { Q256 z[2]; cQv(NULL, *p, z, s->a->a); v_free(p); *p = v_cpxq(z[0], z[1]); }
+            cx_setq(p->u.cx, s->a->cpx - 1, q); return S_OK;
+        }
         if (s->a->cpx) {   /* z.rl = 식; · z.im = 식; (복소수의 한쪽만 바꿈) */
             double x = evn(s->expr, env); Value *p = ev_refw(s->a->a, env);
             if (!p) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
@@ -375,9 +382,11 @@ int exec(Node *s, Env *env) {
             d = m->u.m->d; r = m->u.m->r; cc = m->u.m->c;
         }
         double vi = evn(s->b, env), vj = evn(s->c, env);
-        double v = chkd(ev(s->expr, env), s->expr).u.n;
+        Value ve = chkd(ev(s->expr, env), s->expr); double v = ve.k == V_QD ? q_tod(qd_of(ve)) : ve.u.n;
         if (s->a->k == N_OBJPROP) d = gfx_objmat(s->a, env, &r, &cc); else { m = ev_refw(s->a, env); d = m->u.m->d; }
         int k = ix(vi, r, "행", s) * cc + ix(vj, cc, "열", s);
+        if (JB_QMODE && s->a->k != N_OBJPROP && (ve.k == V_QD || (s->expr->k == N_NUM && !s->expr->cpx))) { Q256 q = nQ(s->expr, ve); v_free(&ve); m_setq(m->u.m, k, q); return S_OK; }   /* 256 비트 그림자 */
+        v_free(&ve);
         if (d[k] == v) return S_OK;
         double old = d[k]; d[k] = v;
         if (s->a->k == N_OBJPROP) gfx_eassign_obj(s->a, env, k, v, old);

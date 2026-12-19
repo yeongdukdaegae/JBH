@@ -40,6 +40,110 @@ static Value mInv(const Mat *a, Node *e) {
     }
     free(m); return R;
 }
+static int mIsSym(const Mat *a);
+/* ── setQuatroMode (0.11.1): 행렬을 256 비트로 — 성분마다 그림자 (Mat.q) 를 쓰고 결과에도 남김 (double 은 반올림) ──
+ *   + - @* · * (곱 · 숫자) · / · ** · ^ · -m · revMatrix · determinant (→ quatro) · A \ b · eigenValues · eigenVector (대칭 · 야코비)
+ *   분해 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigen* 은 double */
+static Q256 QZ_(void) { return q_d(0); }
+static Value mqNew(int r, int c) { Value R = v_mat(r, c); int n = r * c; R.u.m->q = jb_alloc(sizeof(Q256) * (size_t)(n > 0 ? n : 1)); for (int i = 0; i < n; i++) R.u.m->q[i] = QZ_(); return R; }
+static void mqPut(Mat *m, int i, Q256 v) { m->q[i] = v; m->d[i] = q_tod(v); }
+static Q256 nQ(Node *n, Value v) {   /* 숫자 글자는 글자에서 바로 (0.1 이 double 을 거치지 않음) */
+    if (n && n->k == N_NUM && !n->cpx) { int ok; Q256 q = q_parse(n->str ? n->str : n->raw, &ok); if (ok) return q; }
+    if (n && n->k == N_UN && n->op == '-' && n->a && n->a->k == N_NUM && !n->a->cpx) { int ok; Q256 q = q_parse(n->a->str ? n->a->str : n->a->raw, &ok); if (ok) return q_neg(q); }
+    return qd_of(v);
+}
+static Value mqMul(const Mat *a, const Mat *b) {
+    Value R = mqNew(a->r, b->c); Mat *r = R.u.m;
+    for (int i = 0; i < a->r; i++) for (int j = 0; j < b->c; j++) {
+        Q256 s = QZ_(); for (int k = 0; k < a->c; k++) s = q_add(s, q_mul(m_q(a, i * a->c + k), m_q(b, k * b->c + j)));
+        mqPut(r, i * b->c + j, s);
+    }
+    return R;
+}
+static Value mqScale(const Mat *a, Q256 k) { Value R = mqNew(a->r, a->c); int n = mEmpty(a) ? 0 : a->r * a->c; for (int i = 0; i < n; i++) mqPut(R.u.m, i, q_mul(m_q(a, i), k)); return R; }
+static Value mqEye(int n) { Value R = mqNew(n, n); for (int i = 0; i < n; i++) mqPut(R.u.m, i * n + i, q_d(1)); return R; }
+static Value mqInv(const Mat *a, Node *e) {   /* 가우스-요르단 · 부분 피벗 (문턱은 double 판과 같은 크기) */
+    int n = a->r; if (a->r != a->c) RT(e, "역행렬은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    double s = 0; for (int i = 0; i < n * n; i++) { if (!isfinite(a->d[i])) RT(e, "NaN · 무한대가 든 행렬은 역행렬을 구할 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
+    double tol = s * n * 1e-60;
+    Q256 *m = jb_alloc(sizeof(Q256) * n * n); for (int i = 0; i < n * n; i++) m[i] = m_q(a, i);
+    Value R = mqEye(n); Q256 *v = R.u.m->q;
+    for (int c = 0; c < n; c++) {
+        int p = c; for (int i = c + 1; i < n; i++) if (q_cmp(q_abs(m[i * n + c]), q_abs(m[p * n + c])) > 0) p = i;
+        if (!(q_tod(q_abs(m[p * n + c])) > tol)) { free(m); v_free(&R); RT(e, "역행렬이 없습니다 — 행렬식이 0 (또는 거의 0) 입니다 (determinant 로 확인할 수 있습니다)"); }
+        if (p != c) for (int j = 0; j < n; j++) { Q256 t = m[c * n + j]; m[c * n + j] = m[p * n + j]; m[p * n + j] = t; t = v[c * n + j]; v[c * n + j] = v[p * n + j]; v[p * n + j] = t; }
+        Q256 d = m[c * n + c];
+        for (int j = 0; j < n; j++) { m[c * n + j] = q_div(m[c * n + j], d); v[c * n + j] = q_div(v[c * n + j], d); }
+        for (int i = 0; i < n; i++) if (i != c) { Q256 f = m[i * n + c]; if (f.c == 0) continue; for (int j = 0; j < n; j++) { m[i * n + j] = q_sub(m[i * n + j], q_mul(f, m[c * n + j])); v[i * n + j] = q_sub(v[i * n + j], q_mul(f, v[c * n + j])); } }
+    }
+    for (int i = 0; i < n * n; i++) R.u.m->d[i] = q_tod(v[i]);
+    free(m); return R;
+}
+static Q256 mqDet(const Mat *a, Node *e) {
+    int n = a->r; if (a->r != a->c) RT(e, "행렬식은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    Q256 *m = jb_alloc(sizeof(Q256) * n * n); for (int i = 0; i < n * n; i++) m[i] = m_q(a, i);
+    Q256 det = q_d(1);
+    for (int c = 0; c < n; c++) {
+        int p = c; for (int i = c + 1; i < n; i++) if (q_cmp(q_abs(m[i * n + c]), q_abs(m[p * n + c])) > 0) p = i;
+        if (m[p * n + c].c == 0) { free(m); return QZ_(); }
+        if (p != c) { for (int j = 0; j < n; j++) { Q256 t = m[c * n + j]; m[c * n + j] = m[p * n + j]; m[p * n + j] = t; } det = q_neg(det); }
+        det = q_mul(det, m[c * n + c]);
+        for (int i = c + 1; i < n; i++) { Q256 f = q_div(m[i * n + c], m[c * n + c]); for (int j = c; j < n; j++) m[i * n + j] = q_sub(m[i * n + j], q_mul(f, m[c * n + j])); }
+    }
+    free(m); return det;
+}
+static Value mqPow(const Mat *a, double kd, Node *e) {
+    if (kd != floor(kd) || fabs(kd) > 1e9) RT(e, "거듭제곱 횟수는 정수입니다 (받은 값: %g)", kd);
+    long long k = (long long)kd;
+    if (a->r != a->c) RT(e, "거듭제곱은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    Value base = k < 0 ? mqInv(a, e) : mqScale(a, q_d(1)); if (k < 0) k = -k;
+    Value R = mqEye(a->r);
+    while (k) { if (k & 1) { Value t = mqMul(R.u.m, base.u.m); v_free(&R); R = t; } k >>= 1; if (k) { Value t = mqMul(base.u.m, base.u.m); v_free(&base); base = t; } }
+    v_free(&base); return R;
+}
+/* 대칭 고윳값 · 고유벡터 (256 비트 순환 야코비) — 결과 규칙은 double 판과 같음 */
+static Value mqEigen(const Mat *a, Node *e, int vec) {
+    int n = a->r;
+    if (a->r != a->c) RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, a->r, a->c);
+    if (!mIsSym(a)) RT(e, "%s: 대칭 행렬만 됩니다 (지금 판) — isSymmetric(m) 으로 확인 · 대칭으로 만들려면 (m + ^m) / 2", e->name);
+    Q256 *m = jb_alloc(sizeof(Q256) * n * n), *v = jb_alloc(sizeof(Q256) * n * n), half = q_div(q_d(1), q_d(2)), fro = QZ_();
+    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { m[i * n + j] = q_mul(half, q_add(m_q(a, i * n + j), m_q(a, j * n + i))); v[i * n + j] = q_d(i == j); fro = q_add(fro, q_mul(m[i * n + j], m[i * n + j])); }
+    Q256 lim = q_mul(fro, q_pow(q_d(10), q_d(-140)));   /* off² ≤ 1e-140 · ‖A‖² */
+    for (int sweep = 0;; sweep++) {
+        Q256 off = QZ_(); for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) off = q_add(off, q_mul(m[i * n + j], m[i * n + j]));
+        if (q_cmp(off, lim) <= 0 || fro.c == 0) break;
+        if (sweep >= 100) { free(m); free(v); RT(e, "%s: 100 번 돌아도 수렴하지 않았습니다", e->name); }
+        for (int p = 0; p < n - 1; p++) for (int q = p + 1; q < n; q++) {
+            Q256 apq = m[p * n + q]; if (apq.c == 0) continue;
+            Q256 th = q_div(q_sub(m[q * n + q], m[p * n + p]), q_add(apq, apq));
+            Q256 t = q_div(q_d(th.s ? -1 : 1), q_add(q_abs(th), q_sqrt(q_add(q_mul(th, th), q_d(1)))));
+            Q256 c = q_div(q_d(1), q_sqrt(q_add(q_mul(t, t), q_d(1)))), s = q_mul(t, c);
+            for (int k = 0; k < n; k++) {
+                Q256 x = m[k * n + p], y = m[k * n + q]; m[k * n + p] = q_sub(q_mul(c, x), q_mul(s, y)); m[k * n + q] = q_add(q_mul(s, x), q_mul(c, y));
+                x = v[k * n + p]; y = v[k * n + q]; v[k * n + p] = q_sub(q_mul(c, x), q_mul(s, y)); v[k * n + q] = q_add(q_mul(s, x), q_mul(c, y));
+            }
+            for (int k = 0; k < n; k++) { Q256 x = m[p * n + k], y = m[q * n + k]; m[p * n + k] = q_sub(q_mul(c, x), q_mul(s, y)); m[q * n + k] = q_add(q_mul(s, x), q_mul(c, y)); }
+            m[p * n + q] = m[q * n + p] = QZ_();
+        }
+    }
+    int *ix = jb_alloc(sizeof(int) * n);
+    for (int i = 0; i < n; i++) { int j = i; while (j > 0 && q_cmp(m[ix[j - 1] * n + ix[j - 1]], m[i * n + i]) > 0) { ix[j] = ix[j - 1]; j--; } ix[j] = i; }
+    Value R = vec ? mqNew(n, n) : mqNew(1, n);
+    for (int k = 0; k < n; k++) {
+        int c0 = ix[k];
+        if (!vec) { mqPut(R.u.m, k, m[c0 * n + c0]); continue; }
+        int big = 0; for (int i = 1; i < n; i++) if (q_cmp(q_abs(v[i * n + c0]), q_abs(v[big * n + c0])) > 0) big = i;
+        int neg = v[big * n + c0].s && v[big * n + c0].c;
+        for (int i = 0; i < n; i++) { Q256 x = neg ? q_neg(v[i * n + c0]) : v[i * n + c0]; if (x.c == 0) x = QZ_(); mqPut(R.u.m, i * n + k, x); }
+    }
+    free(ix); free(m); free(v); return R;
+}
+static Value matUnQ(Mat *a, int op) {
+    Value R;
+    if (op == '^') { R = mqNew(a->c, a->r); if (!mEmpty(a)) for (int i = 0; i < a->r; i++) for (int j = 0; j < a->c; j++) mqPut(R.u.m, j * a->r + i, m_q(a, i * a->c + j)); }
+    else R = mqScale(a, q_d(-1));
+    return R;
+}
 /* A \ b (0.11.1): 정사각 = LU (부분 피벗) · 행이 더 많으면 Householder QR 최소제곱 — 둘 다 잔차 r = b − A x 를 보정 합 (fma 로 곱의 오차까지) 으로 구해 두 번 다듬음
  *   (보정 합은 플랫폼마다 같은 결과 — long double 은 x86 · ARM · wasm 이 달라 쓰지 않음) */
 static void twoSum(double a, double b, double *s, double *e) { double t = a + b, z = t - a; *e = (a - (t - z)) + (b - z); *s = t; }
@@ -48,14 +152,14 @@ static double resid(const double *A, int n, const double *x, double b, int i) { 
     for (int j = 0; j < n; j++) { double p = -A[i * n + j] * x[j], pe = fma(-A[i * n + j], x[j], -p), t, te; twoSum(s, p, &t, &te); s = t; c += te + pe; }
     return s + c;
 }
-/* setQuatroMode: A \ b 를 256 비트로 — 정사각은 부분 피벗 LU · 행이 많으면 정규 방정식 (AᵀA x = Aᵀb · κ² 도 256 비트에는 넉넉) · 답은 가장 가까운 double */
+/* setQuatroMode: A \ b 를 256 비트로 — 정사각은 부분 피벗 LU · 행이 많으면 정규 방정식 (AᵀA x = Aᵀb · κ² 도 256 비트에는 넉넉) · 답은 그림자 (256 비트) + 가장 가까운 double */
 static Value mSolveQ(const Mat *a, const Mat *b, Node *e, double tol) {
     int m = a->r, n = a->c, k = b->c;
     Q256 *A = jb_alloc(sizeof(Q256) * n * n), *B = jb_alloc(sizeof(Q256) * n * k);
-    if (m == n) { for (int i = 0; i < n * n; i++) A[i] = q_d(a->d[i]); for (int i = 0; i < n * k; i++) B[i] = q_d(b->d[i]); }
+    if (m == n) { for (int i = 0; i < n * n; i++) A[i] = m_q(a, i); for (int i = 0; i < n * k; i++) B[i] = m_q(b, i); }
     else {
-        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(q_d(a->d[r * n + i]), q_d(a->d[r * n + j]))); A[i * n + j] = s; }
-        for (int i = 0; i < n; i++) for (int j = 0; j < k; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(q_d(a->d[r * n + i]), q_d(b->d[r * k + j]))); B[i * k + j] = s; }
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(m_q(a, r * n + i), m_q(a, r * n + j))); A[i * n + j] = s; }
+        for (int i = 0; i < n; i++) for (int j = 0; j < k; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(m_q(a, r * n + i), m_q(b, r * k + j))); B[i * k + j] = s; }
     }
     for (int c = 0; c < n; c++) {
         int p = c; for (int r = c + 1; r < n; r++) if (q_cmp(q_abs(A[r * n + c]), q_abs(A[p * n + c])) > 0) p = r;
@@ -67,10 +171,10 @@ static Value mSolveQ(const Mat *a, const Mat *b, Node *e, double tol) {
             for (int j = 0; j < k; j++) B[r * k + j] = q_sub(B[r * k + j], q_mul(f, B[c * k + j]));
         }
     }
-    Value R = v_mat(n, k);
+    Value R = mqNew(n, k);
     for (int j = 0; j < k; j++) for (int i = n - 1; i >= 0; i--) {
         Q256 s = B[i * k + j]; for (int c = i + 1; c < n; c++) s = q_sub(s, q_mul(A[i * n + c], B[c * k + j]));
-        B[i * k + j] = q_div(s, A[i * n + i]); R.u.m->d[i * k + j] = q_tod(B[i * k + j]);
+        B[i * k + j] = q_div(s, A[i * n + i]); mqPut(R.u.m, i * k + j, B[i * k + j]);
     }
     free(A); free(B); return R;
 }
@@ -160,6 +264,7 @@ static Value mPow(const Mat *a, double kd, Node *e) {
 static Value mScale(const Mat *a, double k) { Value R = v_mat(a->r, a->c); int n = mEmpty(a) ? 0 : a->r * a->c; for (int i = 0; i < n; i++) R.u.m->d[i] = a->d[i] * k; return R; }
 static Value matUn(Node *e, Env *env) {   /* ^m · -m */
     Value A = mOf(chkd(ev(e->a, env), e->a), e->a); Mat *a = A.u.m; Value R;
+    if (JB_QMODE) { R = matUnQ(a, e->op); v_free(&A); return R; }
     if (e->op == '^') { R = v_mat(a->c, a->r); if (!mEmpty(a)) for (int i = 0; i < a->r; i++) for (int j = 0; j < a->c; j++) R.u.m->d[j * a->r + i] = a->d[i * a->c + j]; }
     else R = mScale(a, -1);
     v_free(&A); return R;
@@ -169,6 +274,25 @@ static Value matBin(Node *e, Env *env) {
     Value A = chkd(ev(e->a, env), e->a), B = chkd(ev(e->b, env), e->b), R;
     if (op == 'e' || op == 'n') { int q = v_eq(A, B); v_free(&A); v_free(&B); return v_num(op == 'e' ? q : !q); }
     if (op == '\\') { Mat *a = mOf(A, e->a).u.m, *b = mOf(B, e->b).u.m; R = mSolve(a, b, e); v_free(&A); v_free(&B); return R; }
+    if (JB_QMODE) {   /* 256 비트 (그림자) */
+        if (op == '*' && (A.k != V_MAT || B.k != V_MAT)) { int am = A.k == V_MAT; Value M = am ? A : B; Q256 k = am ? nQ(e->b, B) : nQ(e->a, A); R = mqScale(mOf(M, e).u.m, k); v_free(&A); v_free(&B); return R; }
+        if (op == '/') { if (B.k == V_MAT) RT(e, "행렬은 숫자로만 나눕니다"); Q256 k = nQ(e->b, B); if (k.c == 0) RT(e, "0으로 나눌 수 없습니다"); R = mqScale(mOf(A, e).u.m, q_div(q_d(1), k)); v_free(&A); v_free(&B); return R; }
+        if (op == 'P') { double kd = B.k == V_QD ? q_tod(qd_of(B)) : B.k == V_NUM ? B.u.n : NAN; Mat *a = mOf(A, e).u.m; if (!mEmpty(a)) { R = mqPow(a, kd, e); v_free(&A); v_free(&B); return R; } }
+        else {
+            Mat *a = mOf(A, e->a).u.m, *b = mOf(B, e->b).u.m;
+            if (!mEmpty(a) && !mEmpty(b)) {
+                if (op == '*') { if (a->c != b->r) RT(e, "행렬 곱은 앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 합니다 (matrix[%d, %d] * matrix[%d, %d]) — 성분끼리 곱은 @*", a->r, a->c, b->r, b->c); R = mqMul(a, b); }
+                else {
+                    if (a->r != b->r || a->c != b->c) mSizeErr(e, op == '@' ? "@*" : op == '+' ? "+" : "-", a, b);
+                    R = mqNew(a->r, a->c); int n = a->r * a->c;
+                    for (int i = 0; i < n; i++) { Q256 x = m_q(a, i), y = m_q(b, i); mqPut(R.u.m, i, op == '+' ? q_add(x, y) : op == '-' ? q_sub(x, y) : q_mul(x, y)); }
+                }
+                v_free(&A); v_free(&B); return R;
+            }
+        }
+    }
+    if (A.k == V_QD) { double t = q_tod(qd_of(A)); v_free(&A); A = v_num(t); }
+    if (B.k == V_QD) { double t = q_tod(qd_of(B)); v_free(&B); B = v_num(t); }
     const char *os = op == '@' ? "@*" : op == 'P' ? "**" : op == '+' ? "+" : op == '-' ? "-" : op == '*' ? "*" : "/";
     if (op == '*' && (A.k == V_NUM || B.k == V_NUM)) { Value M = A.k == V_MAT ? A : B; double k = A.k == V_NUM ? A.u.n : B.u.n; R = mScale(mOf(M, e).u.m, k); v_free(&A); v_free(&B); return R; }
     if (op == '/') { if (B.k != V_NUM) RT(e, "행렬은 숫자로만 나눕니다"); if (B.u.n == 0) RT(e, "0으로 나눌 수 없습니다"); R = mScale(mOf(A, e).u.m, 1 / B.u.n); v_free(&A); return R; }
@@ -371,6 +495,10 @@ static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · e
     Value A = mOf(chkd(ev(x, env), x), x); Mat *a = A.u.m;
     if (mEmpty(a)) { v_free(&A); RT(e, "%s: 크기가 정해지지 않은 행렬입니다 (기준이 될 크기가 없음)", e->name); }
     Value R;
+    if (JB_QMODE && (e->matF <= 4)) {   /* revMatrix · determinant · eigenValues · eigenVector 를 256 비트로 */
+        if (e->matF == 1) R = mqInv(a, e); else if (e->matF == 2) R = v_qd(mqDet(a, e)); else R = mqEigen(a, e, e->matF == 4);
+        v_free(&A); return R;
+    }
     if (e->matF == 1) R = mInv(a, e);
     else if (e->matF == 2) R = v_num(mDet(a, e));
     else if (e->matF == 5) R = v_num(mIsSym(a));

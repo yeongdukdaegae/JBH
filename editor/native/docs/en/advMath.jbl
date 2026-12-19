@@ -57,7 +57,12 @@
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e to 71 digits
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · relative error about 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b compute at 256 bits · the result is a quatro (into a float variable it rounds to double)
-//   · matrices themselves stay double (A \ b is solved at 256 bits and rounded to double)
+//   · matrices and comp are 256-bit too: each element and part carries a 256-bit shadow (the double is rounded · printing stays 6 digits)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (symmetric) · A \ b · matrix literals [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · literals 0.1 + 0.2i
+//       to read: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (into a float variable it is a double)
+//   · decompositions (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath's complex functions are still double
+//   · use it for momentary extreme precision — ill-conditioned matrices (Hilbert) · checking · short calculations (slow: one 3×3 product tens of µs)
 //   · lim's numeric estimate and taylor's power-series arithmetic are still double
 //   · slower when on (one ode about 0.2 s) — only when error matters
 //

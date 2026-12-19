@@ -219,7 +219,7 @@
 //   · 加减乘除与 sqrt 正确舍入 · 超越函数精确到最后一位 (与 mpmath 对比)
 //   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 为 5.55e-17) — 二进制所以不为 0, 但误差小 10⁵⁵ 倍
 //   · 极小的数 (小于 2^-262142) 为 0 · 极大的数为 inf · 用到 quatro 的函数不编译, 由运行器执行
-//   · 数学功能 (solve · lim · dfc · taylor · ode · A \ b) 也用 256 位: avM.setQuatroMode(); (advMath)
+//   · 数学功能 (solve · lim · dfc · taylor · ode · A \ b · 矩阵 · comp) 也用 256 位: avM.setQuatroMode(); (advMath)
 //// ── 无限位数 int (jaw.setInfinite · 0.11.1) ──
 //   普通 int 是 32 位 (−2147483648 ~ 2147483647 · 溢出则回绕)
 //   var int call n = 1;

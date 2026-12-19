@@ -46,7 +46,12 @@
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e を 71 桁まで
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 相対誤差 約 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b が 256 ビットで計算 · 結果は quatro (float 変数に入れると double に丸め)
-//   · 行列そのものは double のまま (A \ b は 256 ビットで解いて double に丸め)
+//   · 行列 · comp も 256 ビット: 成分 · 部分ごとに 256 ビットの影を一緒に持つ (double は丸め · 表示はそのまま 6 桁)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (対称) · A \ b · 行列リテラル [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i リテラル
+//       取り出し: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 変数に入れると double)
+//   · 分解 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath の複素関数はまだ double
+//   · 使いどころ: 一瞬の超精密 — 条件の悪い行列 (Hilbert) · 検算 · 短い計算 (遅い: 3×3 行列積 1 回 数十 µs)
 //   · lim の数値近似 · taylor のべき級数演算はまだ double
 //   · オンにすると遅くなる (ode 1 回 約 0.2 秒) — 誤差が問題のときだけ
 //

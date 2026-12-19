@@ -640,7 +640,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int o = a == TY_COMP ? b : a; Node *on = a == TY_COMP ? e->b : e->a;
             if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
             if (o == TY_INT) promoteF(on);   /* z + x / 2 — 복소수와 섞이는 정수 계산도 소수로 */
-            if (o != TY_COMP && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "복소수와 %s 는 '%s' 로 계산할 수 없습니다 (복소수 · 숫자끼리만)", tyTxt(o, on), os);
+            if (o != TY_COMP && o != TY_INT && o != TY_FLOAT && o != TY_BIT && o != TY_QUATRO) E(e, "복소수와 %s 는 '%s' 로 계산할 수 없습니다 (복소수 · 숫자끼리만)", tyTxt(o, on), os);
             if (op == 'e' || op == 'n') return e->ty = TY_BIT;
             if (op == '+' || op == '-' || op == '*' || op == '/' || op == 'P') return e->ty = TY_COMP;
             E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (+ - * / ** == != 만 · 크기 비교는 abs(z) 로)", os);
@@ -649,6 +649,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
             int o = a == TY_QUATRO ? b : a; Node *on = a == TY_QUATRO ? e->b : e->a;
             if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
+            if (o == TY_MATRIX) return matBinCk(e, a == TY_QUATRO ? TY_FLOAT : a, b == TY_QUATRO ? TY_FLOAT : b, op, os);   /* 행렬 * quatro · 행렬 / quatro (setQuatroMode 면 256 비트) */
             if (o != TY_QUATRO && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "quatro 와 %s 는 '%s' 로 계산할 수 없습니다 (quatro · 숫자끼리만)", tyTxt(o, on), os);
             if (op == '&' || op == '|') E(e, "quatro 에는 '%s' 를 쓸 수 없습니다 (비교한 결과 bit 끼리만)", os);
             qPromote(e->a); qPromote(e->b); e->qd = 1;
