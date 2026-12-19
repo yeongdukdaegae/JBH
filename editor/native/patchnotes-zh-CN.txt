@@ -10,7 +10,7 @@
 - 动态函数: var dynFunc call f(float a, double b, int c); — 参数也作为变量创建 (已有同名的 int · float · bit 变量则使用它) · 用 f = a * b + c; 放入表达式 (运行中可更改) · 用 f(1, 2, 3) · f() (当前值) 计算
 - 特征值: eigenValues(m) (实对称矩阵 · 从小到大 · matrix[1, n]) · eigenVector(m) (第 k 列 = 第 k 个特征值的特征向量 · 长度 1 · 绝对值最大的分量为正) · isSymmetric(m) — 雅可比旋转 · EXE 和网页结果相同 · 连续调用只计算一次
 - 非对称矩阵的特征值: compEigenValues(m) (comp 列表 · 任意实方阵) · compEigenVector(m, k) (第 k 个特征向量) — 海森伯格 + 带位移 QR · 反迭代
-- advMath 内置库 (Use advMath call avM;): avM.setCompCoord("p"); 无渲染复数坐标系 (不需屏幕 · GPU，只计算) · setPoint · mapPoints · rotatePoints · mobiusPoints · dist · angle · setGrid · fillGrid (poly · mandelbrot · julia · newton …) · gridAt · gridCount · exportGrid (CSV) · roots · conj · arg · exp · log · sqrt · polar · 平面用 ID 调用 (setCompCoord("p") · removeCompCoord · 命令和值的第一个参数 = ID · hasPoint)
+- advMath 内置库 (Use advMath call avM;): avM.setCompCoord("p"); 无渲染复数坐标系 (不需屏幕 · GPU，只计算) · setPoint · mapPoints · rotatePoints · mobiusPoints · dist · angle · setField · fillField (poly · mandelbrot · julia · newton …) · fieldAt · fieldCount · exportField (CSV) · roots · conj · arg · exp · log · sqrt · polar · 平面用 ID 调用 (setCompCoord("p") · removeCompCoord · 命令和值的第一个参数 = ID · hasPoint) · 窗口显示: avM.setGrid("p", 间隔) (100 像素 = 一个间隔 · 每 5 个间隔粗线) · avM.showCompCoord("p") · hideCompCoord — 不用 DisPlayer 直接用 SDL · 只在变化时重画 · 计算网格为 setField · fillField · fieldAt · fieldCount · fieldZ · exportField
 - 复数: var comp call a; — a.rl (实部) · a.im (虚部) 为 double · a = 3; · a = 3 + 4i; (数字后的 i = 虚数) · a.rl = b; · a.im = b; (只改虚部) · + - * / ** -a == != · abs(a) · 显示 3+4i
 - 无限位数 int: jaw.setInfinite("n"); — 选中的 int 变量没有位数限制 (+ - * / % 比较 · 30! 这样的大数也精确) · 普通 int 仍为 32 位 · 大值放进普通 int 会回绕为 32 位
 

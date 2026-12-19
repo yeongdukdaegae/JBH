@@ -235,25 +235,28 @@ Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "g
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 變數")	importance("$0", "val", 10) as ("imp");	Neuron · 置換重要性 → [["names", …], ["increase", …], ["sd", …]] (資料 · 次數)
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 建立無渲染複數座標系 (只計算不顯示 · 再次呼叫會清空)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 刪除複平面
+advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 刻度間隔 (100 像素 = 一個間隔 · 每 5 個間隔粗線)
+advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 在專用視窗顯示平面 (不用 DisPlayer · 只在變化時重畫)
+advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 關閉平面視窗
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置點 (同名則移動)
 advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 刪除點
 advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 刪除所有點
 advMath	mapPoints	builtin	(string.plane, string.op, comp.w)	mapPoints("$0", "mul", 2);	advMath · 映射所有點 — add · mul · pow · inv · conj · exp · log · sqrt
 advMath	rotatePoints	builtin	(string.plane, float.degrees, comp.center)	rotatePoints("$0", 90, 0);	advMath · 繞中心旋轉所有點 (度)
 advMath	mobiusPoints	builtin	(string.plane, comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · 莫比烏斯變換 (az + b) / (cz + d)
-advMath	setGrid	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setGrid("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 網格 [實部範圍] [虛部範圍] [欄, 列]
-advMath	fillGrid	builtin	(string.plane, string.kind, any.param)	fillGrid("$0", "mandelbrot", 100);	advMath · 計算每個格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
-advMath	exportGrid	builtin	(string.plane, string.path)	exportGrid("$0", "out/grid.csv");	advMath · 網格寫成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	setField	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 網格 [實部範圍] [虛部範圍] [欄, 列]
+advMath	fillField	builtin	(string.plane, string.kind, any.param)	fillField("$0", "mandelbrot", 100);	advMath · 計算每個格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportField	builtin	(string.plane, string.path)	exportField("$0", "out/grid.csv");	advMath · 網格寫成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
 advMath	point	func	(string.plane, string.name) → comp	point("$0", "A")	advMath · 點的位置 (comp)
 advMath	pointCount	func	(string.plane) → int	pointCount("$0")	advMath · 點數
 advMath	hasPoint	func	(string.plane, string.name) → bit	hasPoint("$0", "A")	advMath · 該點是否存在
 advMath	dist	func	(string.plane, string.a, string.b) → float	dist("$0", "A", "B")	advMath · 兩點距離 |a − b|
 advMath	angle	func	(string.plane, string.name) → float	angle("$0", "A")	advMath · 點的輻角 (度 · −180 ~ 180)
-advMath	gridAt	func	(string.plane, int.x, int.y) → comp	gridAt("$0", 0, 0)	advMath · 格子的計算值 f(z)
-advMath	gridCount	func	(string.plane, int.x, int.y) → int	gridCount("$0", 0, 0)	advMath · 格子的迭代次數 (mandelbrot · julia · newton)
-advMath	gridZ	func	(string.plane, int.x, int.y) → comp	gridZ("$0", 0, 0)	advMath · 格子的位置 z
-advMath	gridWidth	func	(string.plane) → int	gridWidth("$0")	advMath · 網格欄數
-advMath	gridHeight	func	(string.plane) → int	gridHeight("$0")	advMath · 網格列數
+advMath	fieldAt	func	(string.plane, int.x, int.y) → comp	fieldAt("$0", 0, 0)	advMath · 格子的計算值 f(z)
+advMath	fieldCount	func	(string.plane, int.x, int.y) → int	fieldCount("$0", 0, 0)	advMath · 格子的迭代次數 (mandelbrot · julia · newton)
+advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	advMath · 格子的位置 z
+advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · 網格欄數
+advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · 網格列數
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多項式的根 (係數從高次開始 · comp 清單)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共軛複數
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 輻角 (度)

@@ -11,7 +11,7 @@
  * 2. 렌더리스 복소좌표계 — 화면 · 창 · GPU 없이 계산만 하는 복소평면 (서버 · --no-box · 웹에서도 똑같이)
  *    점 (이름 → 복소수) 을 놓고 사상 (z → z + w · z·w · zⁿ · 1/z · eᶻ · 뫼비우스 · 회전) 으로 옮기고 거리 · 각도를 읽음
  *    격자: 평면을 nx × ny 칸으로 나눠 칸마다 f(z) (다항식 · 거듭제곱 · 지수 · 뫼비우스 · 만델브로 · 쥘리아 · 뉴턴) 를 계산해 둠
- *    → avM.gridAt · gridCount 로 읽거나 avM.exportGrid 로 CSV — 그리기는 원할 때 따로 (렌더와 계산을 나눔) */
+ *    → avM.fieldAt · fieldCount 로 읽거나 avM.exportField 로 CSV — 그리기는 원할 때 따로 (렌더와 계산을 나눔) */
 #include "rt.h"
 #include <math.h>
 #include <stdio.h>
@@ -207,6 +207,7 @@ Value adv_eigen(const double *a, int n, int vecK, Node *e) {
 typedef struct { char *name; Cx z; } Pt;
 typedef struct {   /* 복소평면 하나 (아이디로 부름) */
     char *id; int np, cap; Pt *p;
+    double step; unsigned long seq;   /* 눈금 간격 (100 픽셀 = step · 0 = 1) · 바뀔 때마다 seq++ (창이 다시 그릴지 봄) */
     int gon, nx, ny; double re0, re1, im0, im1; Cx *f; int *cnt;   /* 격자: f = 칸마다 값 · cnt = 반복 수 (만델브로 · 쥘리아 · 뉴턴) */
 } Plane;
 static Plane **PLS; static int nPL, capPL;
@@ -222,7 +223,8 @@ static void planeOf(Node *idArg, Env *env, Node *at) {   /* 첫 값 = 평면 아
     }
     free(id); cur = q;
 }
-static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); free(q->f); free(q->cnt); char *id = q->id; memset(q, 0, sizeof *q); q->id = id; }
+static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
+static void viewWant(const char *id, int on);
 static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
 static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소평면 '%s' 에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", \"%s\", 1 + 2i); 로 놓음)", PL.id, nm, PL.id, nm); return &PL.p[i]; }
 static Cx argCx(Node *a, Env *env, const char *what) { Value v = ev(a, env); Cx z = cxOf(v, a, what); v_free(&v); return z; }
@@ -284,7 +286,7 @@ static Value roots(const Cx *c0, int n0, Node *at) {
     free(z); free(m); return L;
 }
 static int gridIx(Node *e, Node **A, Env *env, int *ix, int *iy) {
-    if (!PL.gon) RT(e, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
+    if (!PL.gon) RT(e, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
     double x = evn(A[0], env), y = evn(A[1], env);
     if (x != floor(x) || y != floor(y) || x < 0 || y < 0 || x >= PL.nx || y >= PL.ny) RT(e, "격자 번호는 0 ~ %d, 0 ~ %d 입니다 (받은 값: %g, %g)", PL.nx - 1, PL.ny - 1, x, y);
     *ix = (int)x; *iy = (int)y; return (int)y * PL.nx + (int)x;
@@ -292,8 +294,8 @@ static int gridIx(Node *e, Node **A, Env *env, int *ix, int *iy) {
 static Cx cellZ(int ix, int iy) {
     return CX(PL.nx > 1 ? PL.re0 + (PL.re1 - PL.re0) * ix / (PL.nx - 1) : PL.re0, PL.ny > 1 ? PL.im0 + (PL.im1 - PL.im0) * iy / (PL.ny - 1) : PL.im0);
 }
-static void fillGrid(const char *kind, Node *pa, Env *env, Node *c) {
-    if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
+static void fillField(const char *kind, Node *pa, Env *env, Node *c) {
+    if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
     Cx q[64]; int nq = listCx(pa, env, q, 64, "격자 값");
     int N = PL.nx * PL.ny;
     if (!strcmp(kind, "mandelbrot") || !strcmp(kind, "julia")) {   /* z ← z² + c · |z| > 2 면 벗어남 → 그때까지 센 수 */
@@ -346,7 +348,7 @@ int avm_stmt(Node *c, Env *env, int *st) {
         if (!*id || strlen(id) > 64) { free(id); RT(c->args.v[0], "복소평면 아이디는 1 ~ 64 글자입니다"); }
         Plane *q = planeFind(id);
         if (n[0] == 'r') {
-            if (q) { planeClear(q); free(q->id); free(q); int k = 0; while (PLS[k] != q) k++; memmove(PLS + k, PLS + k + 1, sizeof(Plane *) * (size_t)(nPL - k - 1)); nPL--; }
+            if (q) { viewWant(q->id, 0); planeClear(q); free(q->id); free(q); int k = 0; while (PLS[k] != q) k++; memmove(PLS + k, PLS + k + 1, sizeof(Plane *) * (size_t)(nPL - k - 1)); nPL--; }
             free(id); return 1;
         }
         if (q) { planeClear(q); free(id); return 1; }
@@ -356,6 +358,13 @@ int avm_stmt(Node *c, Env *env, int *st) {
     }
     planeOf(c->args.v[0], env, c->args.v[0]);
     Node **A = c->args.v + 1;
+    PL.seq++;   /* 평면이 바뀜 → 열린 창은 다음 프레임에 한 번 다시 그림 */
+    if (!strcmp(n, "setGrid")) {   /* 눈금: 100 픽셀 = 간격 하나 · 5 간격마다 굵은 선 */
+        double g = evn(A[0], env);
+        if (!(g > 0) || !isfinite(g)) RT(A[0], "눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", g);
+        PL.step = g; return 1;
+    }
+    if (!strcmp(n, "showCompCoord") || !strcmp(n, "hideCompCoord")) { viewWant(PL.id, n[0] == 's'); return 1; }
     if (!strcmp(n, "setPoint")) {
         char *nm = evs(A[0], env); Cx z = argCx(A[1], env, "점의 자리");
         if (!*nm || strlen(nm) > 64) { free(nm); RT(A[0], "점 이름은 1 ~ 64 글자입니다"); }
@@ -390,7 +399,7 @@ int avm_stmt(Node *c, Env *env, int *st) {
         for (int i = 0; i < PL.np; i++) PL.p[i].z = mobius(PL.p[i].z, m, c);
         return 1;
     }
-    if (!strcmp(n, "setGrid")) {
+    if (!strcmp(n, "setField")) {
         Cx a[4]; double r[2], im[2], sz[2];
         for (int k = 0; k < 3; k++) {
             int m = listCx(A[k], env, a, 4, "격자 범위");
@@ -405,9 +414,9 @@ int avm_stmt(Node *c, Env *env, int *st) {
         for (int k = 0; k < PL.nx * PL.ny; k++) PL.f[k] = cellZ(k % PL.nx, k / PL.nx);
         return 1;
     }
-    if (!strcmp(n, "fillGrid")) { char *k = evs(A[0], env); fillGrid(k, A[1], env, c); free(k); return 1; }
-    if (!strcmp(n, "exportGrid")) {
-        if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", …); 를 먼저", PL.id, PL.id);
+    if (!strcmp(n, "fillField")) { char *k = evs(A[0], env); fillField(k, A[1], env, c); free(k); return 1; }
+    if (!strcmp(n, "exportField")) {
+        if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", …); 를 먼저", PL.id, PL.id);
         char *path = evs(A[0], env);
         size_t cap = (size_t)PL.nx * PL.ny * 120 + 64, L = 0; char *b = malloc(cap);
         L += (size_t)sprintf(b, "ix,iy,re,im,f_re,f_im,abs,arg,count\n");
@@ -445,11 +454,137 @@ Value avm_query(Node *e, Env *env) {
         char *a = evs(A[0], env), *b = evs(A[1], env); Cx za = ptOf(a, A[0])->z, zb = ptOf(b, A[1])->z; free(a); free(b);
         return v_num(cAbs(cSub(za, zb)));
     }
-    if (!strcmp(n, "gridWidth") || !strcmp(n, "gridHeight")) return v_num(!PL.gon ? 0 : n[4] == 'W' ? PL.nx : PL.ny);
-    if (!strcmp(n, "gridAt") || !strcmp(n, "gridCount") || !strcmp(n, "gridZ")) {
+    if (!strcmp(n, "fieldWidth") || !strcmp(n, "fieldHeight")) return v_num(!PL.gon ? 0 : n[4] == 'W' ? PL.nx : PL.ny);
+    if (!strcmp(n, "fieldAt") || !strcmp(n, "fieldCount") || !strcmp(n, "fieldZ")) {
         int ix, iy, k = gridIx(e, A, env, &ix, &iy);
-        return !strcmp(n, "gridAt") ? cxVal(PL.f[k]) : !strcmp(n, "gridZ") ? cxVal(cellZ(ix, iy)) : v_num(PL.cnt[k]);
+        return !strcmp(n, "fieldAt") ? cxVal(PL.f[k]) : !strcmp(n, "fieldZ") ? cxVal(cellZ(ix, iy)) : v_num(PL.cnt[k]);
     }
     RT(e, "advMath 에 '%s' 값이 없습니다", n);
     return v_num(0);
 }
+
+/* ───────── 3. 복소평면 창 (avM.showCompCoord · 0.11.1) ─────────
+ *   DisPlayer 를 거치지 않고 SDL 렌더러로 바로 — 오브젝트 · 장면 · 물리 없음
+ *   · 눈금선은 창 크기가 바뀔 때만 텍스처 한 장에 그려 두고 (100 픽셀 간격 · 5 칸마다 굵은 선 · 축), 그 뒤에는 복사 한 번
+ *   · 점은 사각형 묶음 한 번 (SDL_RenderFillRects)
+ *   · 평면이 바뀌지 않으면 (seq 그대로) 그리지 않음 — 가만히 있는 창은 그리는 비용 0
+ *   · 창은 주 스레드 (u07_start 의 화면 차례 · GIL 안) 에서만 만들고 그림 · 스크립트는 바라는 상태만 적음
+ *   · 화면이 없는 곳 (서버 · CI) 에서는 한 번 알리고 창 없이 계산만 (렌더리스) */
+#ifndef JB_WASM
+#include <SDL.h>
+typedef struct { char *id; int want, failed, dirty; SDL_Window *w; SDL_Renderer *r; SDL_Texture *grid; int tw, th; unsigned long seq; Uint32 wid; double sum; int n; } View;
+static View *VW; static int nVW, capVW;
+static void viewWant(const char *id, int on) {
+    for (int i = 0; i < nVW; i++) if (!strcmp(VW[i].id, id)) { VW[i].want = on; if (on) VW[i].failed = 0; return; }
+    if (!on) return;
+    if (nVW == capVW) { capVW = capVW ? capVW * 2 : 4; VW = jb_realloc(VW, sizeof(View) * (size_t)capVW); }
+    memset(&VW[nVW], 0, sizeof(View)); VW[nVW].id = jb_strdup(id); VW[nVW].want = 1; nVW++;
+}
+static void viewClose(View *v) {
+    if (v->grid) SDL_DestroyTexture(v->grid);
+    if (v->r) SDL_DestroyRenderer(v->r);
+    if (v->w) SDL_DestroyWindow(v->w);
+    v->grid = NULL; v->r = NULL; v->w = NULL; v->wid = 0;
+    if (v->n && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그린 횟수 %d · 한 번 평균 %.3f ms\n", v->id, v->n, v->sum / v->n);
+    v->n = 0; v->sum = 0;
+}
+static void gridLines(SDL_Renderer *r, int W, int H) {   /* 흰 바탕 · 얇은 선 (100 px) · 굵은 선 (500 px) · 축 — 종류마다 사각형 묶음 한 번 */
+    SDL_SetRenderDrawColor(r, 255, 255, 255, 255); SDL_RenderClear(r);
+    int cx = W / 2, cy = H / 2, cap = (W + H) / 100 + 8, nt = 0, nb = 0, na = 0;
+    SDL_Rect *t = malloc(sizeof(SDL_Rect) * (size_t)cap), *b = malloc(sizeof(SDL_Rect) * (size_t)cap), a[2];
+    for (int k = -(cx / 100) - 1; cx + 100 * k <= W; k++) { int x = cx + 100 * k; if (x < -2) continue;
+        if (k == 0) a[na++] = (SDL_Rect){x - 1, 0, 3, H}; else if (k % 5 == 0) b[nb++] = (SDL_Rect){x - 1, 0, 3, H}; else t[nt++] = (SDL_Rect){x, 0, 1, H}; }
+    for (int k = -(cy / 100) - 1; cy + 100 * k <= H; k++) { int y = cy + 100 * k; if (y < -2) continue;
+        if (k == 0) a[na++] = (SDL_Rect){0, y - 1, W, 3}; else if (k % 5 == 0) b[nb++] = (SDL_Rect){0, y - 1, W, 3}; else t[nt++] = (SDL_Rect){0, y, W, 1}; }
+    SDL_SetRenderDrawColor(r, 222, 226, 232, 255); SDL_RenderFillRects(r, t, nt);
+    SDL_SetRenderDrawColor(r, 160, 168, 180, 255); SDL_RenderFillRects(r, b, nb);
+    SDL_SetRenderDrawColor(r, 50, 60, 80, 255); SDL_RenderFillRects(r, a, na);
+    free(t); free(b);
+}
+static void viewDraw(View *v, Plane *q) {
+    static int noCache = -1; if (noCache < 0) noCache = getenv("JB_AVM_NOCACHE") != NULL;
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    int W, H; SDL_GetRendererOutputSize(v->r, &W, &H);
+    if (!noCache && (!v->grid || v->tw != W || v->th != H)) {   /* 눈금 텍스처: 처음 · 창 크기가 바뀔 때만 */
+        if (v->grid) SDL_DestroyTexture(v->grid);
+        v->grid = SDL_CreateTexture(v->r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, W, H);
+        if (v->grid && !SDL_SetRenderTarget(v->r, v->grid)) { gridLines(v->r, W, H); SDL_SetRenderTarget(v->r, NULL); v->tw = W; v->th = H; }
+        else { if (v->grid) SDL_DestroyTexture(v->grid); v->grid = NULL; noCache = 1; }
+    }
+    if (v->grid && !noCache) SDL_RenderCopy(v->r, v->grid, NULL, NULL); else gridLines(v->r, W, H);
+    double s = 100 / (q->step > 0 ? q->step : 1), cx = W / 2.0, cy = H / 2.0; int n = 0;
+    SDL_Rect *pr = malloc(sizeof(SDL_Rect) * (size_t)(q->np ? q->np : 1));
+    for (int i = 0; i < q->np; i++) {
+        double x = cx + q->p[i].z.r * s, y = cy - q->p[i].z.i * s;
+        if (x < -4 || y < -4 || x > W + 4 || y > H + 4 || !isfinite(x) || !isfinite(y)) continue;
+        pr[n++] = (SDL_Rect){(int)lround(x) - 3, (int)lround(y) - 3, 7, 7};
+    }
+    SDL_SetRenderDrawColor(v->r, 220, 40, 60, 255); SDL_RenderFillRects(v->r, pr, n); free(pr);
+    const char *shot = getenv("JB_AVM_SHOT");
+    if (shot && *shot) {   /* 시험용: 그린 그림을 BMP 로 (내보내기 전에 읽음) */
+        SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (sf && !SDL_RenderReadPixels(v->r, NULL, SDL_PIXELFORMAT_ARGB8888, sf->pixels, sf->pitch)) SDL_SaveBMP(sf, shot);
+        if (sf) SDL_FreeSurface(sf);
+    }
+    SDL_RenderPresent(v->r);
+    v->sum += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(); v->n++;
+}
+int avm_event(void *ev) {   /* advMath 창의 이벤트면 1 (DisPlayer 입력으로 넘기지 않음) */
+    SDL_Event *e = ev; Uint32 id = 0;
+    switch (e->type) {
+    case SDL_WINDOWEVENT: id = e->window.windowID; break;
+    case SDL_MOUSEMOTION: id = e->motion.windowID; break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: id = e->button.windowID; break;
+    case SDL_MOUSEWHEEL: id = e->wheel.windowID; break;
+    case SDL_KEYDOWN: case SDL_KEYUP: id = e->key.windowID; break;
+    default: return 0;
+    }
+    for (int i = 0; i < nVW; i++) if (VW[i].w && VW[i].wid == id) {
+        if (e->type == SDL_WINDOWEVENT) {
+            if (e->window.event == SDL_WINDOWEVENT_CLOSE) VW[i].want = 0;
+            else if (e->window.event == SDL_WINDOWEVENT_EXPOSED || e->window.event == SDL_WINDOWEVENT_SIZE_CHANGED) VW[i].dirty = 1;
+        }
+        return 1;
+    }
+    return 0;
+}
+void avm_frame(void) {   /* 주 스레드 · GIL 안 · 화면 차례마다 */
+    if (!nVW) return;
+    int rdOpen = rd_is_open();
+    for (int i = 0; i < nVW; i++) {
+        View *v = &VW[i]; Plane *q = planeFind(v->id);
+        if (!q) v->want = 0;
+        if (!v->want) { if (v->w) viewClose(v); continue; }
+        if (!v->w && !v->failed) {
+            if (!SDL_WasInit(SDL_INIT_VIDEO) && SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+                v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 않습니다 — 화면이 없음 (%s) · 계산은 그대로 (렌더리스)\n", v->id, SDL_GetError()); continue;
+            }
+            {   /* 실제 화면이 없어 SDL 이 보이지 않는 드라이버로 넘어간 경우 (서버 · 컨테이너) — 일부러 고른 것 (SDL_VIDEODRIVER) 이 아니면 창 없이 */
+                const char *dv = SDL_GetCurrentVideoDriver(), *want = getenv("SDL_VIDEODRIVER");
+                if (dv && (!strcmp(dv, "offscreen") || !strcmp(dv, "dummy")) && !(want && *want)) {
+                    v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 않습니다 — 화면이 없음 (SDL 드라이버 %s) · 계산은 그대로 (렌더리스)\n", v->id, dv); continue;
+                }
+            }
+            char title[96]; snprintf(title, sizeof title, "advMath · %s", v->id);
+            v->w = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 800, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+            if (v->w) { v->r = SDL_CreateRenderer(v->w, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE); if (!v->r) v->r = SDL_CreateRenderer(v->w, -1, SDL_RENDERER_SOFTWARE); }
+            if (!v->w || !v->r) { v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 못했습니다 (%s) · 계산은 그대로 (렌더리스)\n", v->id, SDL_GetError()); viewClose(v); continue; }
+            v->wid = SDL_GetWindowID(v->w); v->dirty = 1;
+            if (getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 창 · 비디오 드라이버 %s\n", v->id, SDL_GetCurrentVideoDriver());
+        }
+        if (v->w && (v->dirty || v->seq != q->seq)) { viewDraw(v, q); v->seq = q->seq; v->dirty = 0; }
+    }
+    if (!rdOpen) {   /* DisPlayer 창이 없으면 이벤트를 여기서 (있으면 rd_poll 이 avm_event 로 넘김) */
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) { if (e.type == SDL_QUIT) { for (int i = 0; i < nVW; i++) VW[i].want = 0; continue; } avm_event(&e); }
+    }
+}
+int avm_open(void) { for (int i = 0; i < nVW; i++) if (VW[i].w || (VW[i].want && !VW[i].failed)) return 1; return 0; }
+#else
+static void viewWant(const char *id, int on) {   /* 웹: 다른 창을 열 수 없음 — 한 번 알리고 계산만 */
+    static int told; if (on && !told) { told = 1; fprintf(stderr, "⚠ 웹에서는 복소평면 '%s' 창을 열지 않습니다 · 계산은 그대로 (렌더리스)\n", id); }
+}
+int avm_event(void *ev) { (void)ev; return 0; }
+void avm_frame(void) {}
+int avm_open(void) { return 0; }
+#endif

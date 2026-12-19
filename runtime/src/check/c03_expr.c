@@ -292,10 +292,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
-        if (advv) {   /* avM.point("A") · dist · angle · gridAt · roots · conj · exp … (advmath.c) */
+        if (advv) {   /* avM.point("A") · dist · angle · fieldAt · roots · conj · exp … (advmath.c) */
             static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
                 {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
-                {"gridAt",3,"pnn",TY_COMP},{"gridCount",3,"pnn",TY_INT},{"gridZ",3,"pnn",TY_COMP},{"gridWidth",1,"p",TY_INT},{"gridHeight",1,"p",TY_INT},
+                {"fieldAt",3,"pnn",TY_COMP},{"fieldCount",3,"pnn",TY_INT},{"fieldZ",3,"pnn",TY_COMP},{"fieldWidth",1,"p",TY_INT},{"fieldHeight",1,"p",TY_INT},
                 {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
             int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;
             if (!AQ[q].n) E(e, "advMath 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0));

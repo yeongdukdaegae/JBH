@@ -4,7 +4,7 @@
 // ── レンダーレスとは ──
 //   画面 · ウィンドウ · GPU なしで計算だけする空間 — 描画と計算を分ける
 //   · サーバー (Zerver) · --no-box · Web · APK のどこでも同じ値
-//   · 絵が必要なら計算済みの値 (gridCount · gridAt) を読んで DisPlayer · Canvas で描くか exportGrid で CSV に
+//   · 絵が必要なら計算済みの値 (fieldCount · fieldAt) を読んで DisPlayer · Canvas で描くか exportField で CSV に
 //
 // ── 複素平面の準備 (ID で呼ぶ) ──
 //   avM.setCompCoord("p");              ID "p" の想像上の複素平面を作る (横 = 実部 · 縦 = 虚部) · 同じ ID でもう一度呼ぶと点 · 格子を空に
@@ -23,12 +23,20 @@
 //   avM.rotatePoints("p", 90, 0);            中心のまわりに度で回転 (90 の倍数は正確)
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
 //
-// ── 格子 ──
-//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   実部範囲 · 虚部範囲 · [横, 縦のマス] (端を含む · 4000000 マスまで · y = 0 が下)
-//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c · |z| > 2 までの回数 → gridCount
-//   avM.fillGrid("p", "julia", [c, 反復]) · "newton" [多項式の係数] (gridAt = 着いた根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
-//   avM.gridAt("p", x, y) → comp · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp · gridWidth() · gridHeight()
-//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+// ── ウィンドウで見る (目盛り · 点 · DisPlayer とは別の方法) ──
+//   avM.setGrid("p", 0.5);              目盛り間隔 — 100 ピクセルで 1 間隔 · 5 間隔ごとに太い線 · 実軸 · 虚軸は濃く · 既定 1
+//   avM.showCompCoord("p");             平面 "p" を専用ウィンドウ (800 × 600 · サイズ変更可) に表示 — 中央が 0 · 右 = 実部 + · 上 = 虚部 +
+//   avM.hideCompCoord("p");             ウィンドウを閉じる (× でも可) · 開いている間は run が終わっても閉じるまで待つ
+//   · DisPlayer を通さず SDL レンダラーで直接 · 目盛り線はウィンドウの大きさが変わったときだけ描き直し · 点は一括
+//   · 平面が変わったときだけ描き直す — 止まっている間は描かない (DisPlayer は毎フレーム描く)
+//   · 画面がない所 (サーバー · CI · Web) では一度知らせて計算のみ (レンダーレス)
+//
+// ── 計算格子 (field) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   実部範囲 · 虚部範囲 · [横, 縦のマス] (端を含む · 4000000 マスまで · y = 0 が下)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c · |z| > 2 までの回数 → fieldCount
+//   avM.fillField("p", "julia", [c, 反復]) · "newton" [多項式の係数] (fieldAt = 着いた根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.fieldAt("p", x, y) → comp · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
 //
 // ── 複素関数 (座標系なしでも可) ──
 //   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式の根 · avM.conj · arg (度) · exp · log · sqrt (主値) · polar(r, 度) → comp

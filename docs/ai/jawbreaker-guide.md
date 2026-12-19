@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
-- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint`): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setGrid` · `fillGrid` (`poly` · `mandelbrot` · `julia` · `newton` …) · `gridAt` · `gridCount` · `exportGrid`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -969,7 +969,7 @@ run{
 // ── 렌더리스 (renderless) 란 ──
 //   화면 · 창 · GPU 없이 계산만 하는 공간 — 그리기와 계산을 나눔
 //   · 서버 (Zerver) · --no-box · 웹 · APK 어디서나 같은 값 (같은 C 코드 · 같은 차례)
-//   · 그림이 필요하면 계산이 끝난 값 (gridCount · gridAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportGrid 로 CSV
+//   · 그림이 필요하면 계산이 끝난 값 (fieldCount · fieldAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportField 로 CSV
 //
 // ── 복소평면 준비 (아이디로 부름) ──
 //   avM.setCompCoord("p");              아이디 "p" 인 상상 속의 복소평면을 만듦 (가로 = 실수부 · 세로 = 허수부) · 같은 아이디로 다시 쓰면 점 · 격자를 비움
@@ -994,16 +994,24 @@ run{
 //   avM.rotatePoints("p", 90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
 //
-// ── 격자 (평면을 칸으로 나눠 칸마다 계산) ──
-//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
+// ── 창으로 보기 (눈금 · 점 · DisPlayer 와 다른 길) ──
+//   avM.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 실수축 · 허수축은 진하게 · 기본 1
+//   avM.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
+//   avM.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
+//   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번
+//   · 평면이 바뀔 때만 다시 그림 — 가만히 있으면 그리지 않음 (DisPlayer 는 매 프레임 다시 그림)
+//   · 화면이 없는 곳 (서버 · CI · 웹) 에서는 한 번 알리고 창 없이 계산만 (렌더리스)
+//
+// ── 계산 격자 (field · 평면을 칸으로 나눠 칸마다 계산) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
 //                                        칸 (x, y) 의 자리: x = 0 이 실수 시작 · y = 0 이 허수 시작 (아래쪽)
-//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → gridCount (100 = 집합 안)
-//   avM.fillGrid("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
-//   avM.fillGrid("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = 닿은 근 · gridCount = 걸린 반복 (뉴턴 프랙털)
-//   avM.fillGrid("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
-//   avM.fillGrid("p", "mobius", [a, b, c, d]);
-//   avM.gridAt("p", x, y) → comp f(z) · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp (칸 자리) · gridWidth() · gridHeight()
-//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → fieldCount (100 = 집합 안)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = 닿은 근 · fieldCount = 걸린 반복 (뉴턴 프랙털)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (칸 자리) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
 //
 // ── 복소 함수 (복소좌표계 없이도 됨) ──
 //   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  다항식의 근 (계수는 높은 차수부터 · 실수 계수 = 동반 행렬의 고윳값 · 복소 계수 = 뒤랑-케르너)
@@ -1018,12 +1026,12 @@ run{
 //
 // ── 예: 만델브로 집합을 글자로 ──
 //   avM.setCompCoord("p");
-//   avM.setGrid("p", [-2, 1], [-1.2, 1.2], [60, 24]);
-//   avM.fillGrid("p", "mandelbrot", 50);
-//   var int call y = avM.gridHeight("p") - 1;
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
 //   loop [y >= 0]{
 //       var string call row = ""; var int call x = 0;
-//       loop [x < avM.gridWidth("p")]{ if [avM.gridCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
 //       print(row); y -= 1;
 //   }
 //

@@ -4,7 +4,7 @@
 // ── 什么是无渲染 ──
 //   不需要屏幕 · 窗口 · GPU，只做计算的空间 — 把绘制和计算分开
 //   · 在服务器 (Zerver) · --no-box · 网页 · APK 上结果相同
-//   · 需要图像时读取算好的值 (gridCount · gridAt) 用 DisPlayer · Canvas 绘制，或用 exportGrid 写成 CSV
+//   · 需要图像时读取算好的值 (fieldCount · fieldAt) 用 DisPlayer · Canvas 绘制，或用 exportField 写成 CSV
 //
 // ── 准备复平面 (用 ID 调用) ──
 //   avM.setCompCoord("p");              创建 ID 为 "p" 的想象中的复平面 (横 = 实部 · 纵 = 虚部) · 用同一 ID 再次调用会清空点和网格
@@ -23,12 +23,20 @@
 //   avM.rotatePoints("p", 90, 0);            绕中心按度旋转 (90 的倍数精确)
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
 //
-// ── 网格 ──
-//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   实部范围 · 虚部范围 · [列, 行] (包含端点 · 最多 4000000 格 · y = 0 在下)
-//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次数 → gridCount
-//   avM.fillGrid("p", "julia", [c, 迭代]) · "newton" [多项式系数] (gridAt = 到达的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
-//   avM.gridAt("p", x, y) → comp · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp · gridWidth() · gridHeight()
-//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+// ── 在窗口中查看 (刻度 · 点 · 不经过 DisPlayer) ──
+//   avM.setGrid("p", 0.5);              刻度间隔 — 100 像素为一个间隔 · 每 5 个间隔一条粗线 · 实轴 · 虚轴加深 · 默认 1
+//   avM.showCompCoord("p");             在专用窗口 (800 × 600 · 可调大小) 中显示平面 "p" — 中心为 0 · 右 = 实部 + · 上 = 虚部 +
+//   avM.hideCompCoord("p");             关闭窗口 (也可点 ×) · 窗口打开时即使 run 结束程序也会等到关闭
+//   · 不经过 DisPlayer，直接用 SDL 渲染器 · 刻度线只在窗口大小变化时重画 · 点一次批量绘制
+//   · 只在平面变化时重画 — 静止时不绘制 (DisPlayer 每帧都重画)
+//   · 没有屏幕的地方 (服务器 · CI · 网页) 只提示一次并只计算 (无渲染)
+//
+// ── 计算网格 (field) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   实部范围 · 虚部范围 · [列, 行] (包含端点 · 最多 4000000 格 · y = 0 在下)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次数 → fieldCount
+//   avM.fillField("p", "julia", [c, 迭代]) · "newton" [多项式系数] (fieldAt = 到达的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.fieldAt("p", x, y) → comp · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
 //
 // ── 复数函数 (不需要坐标系) ──
 //   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多项式的根 · avM.conj · arg (度) · exp · log · sqrt (主值) · polar(r, 度) → comp
