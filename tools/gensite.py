@@ -449,28 +449,6 @@ def build_ref_index():
 
 
 # ---------- AI 에 붙여 넣는 파일 ----------
-def build_ext():
-    """확장 쪽 (site/extensions/index.html · 설명서 탭 밖의 따로 쪽) — 글 원본: docs/site/extensions.md"""
-    meta, text = front(read(os.path.join(SRC, 'extensions.md')))
-    body, toc = md(text)
-    write(os.path.join(ROOT, 'site', 'extensions', 'index.html'),
-          page(meta['title'] + ' · Snacks Found.', re.sub(r'`', '', meta.get('lede', '')), '../', '', meta.get('kicker', ''), html.escape(meta['title']),
-               inline(meta.get('lede', '')), toc_html(toc), body, tabs_on=False))
-
-
-def build_bug():
-    """버그 신고 쪽 (site/bug/index.html) — 글 원본: docs/site/bug.html (양식 · 스크립트 그대로)"""
-    meta, text = front(read(os.path.join(SRC, 'bug.html')))
-    body, tail = text.split('<!-- script -->')
-    write(os.path.join(ROOT, 'site', 'bug', 'index.html'),
-          page(meta['title'] + ' · Snacks Found.', meta['desc'], '../', '', meta['kicker'], html.escape(meta['title']), inline(meta['lede']),
-               meta_side(meta), body, tabs_on=False, tail=tail.rstrip('\n')))
-
-
-def meta_side(meta):
-    return '<div class="toc"><b>Before you send</b>' + ''.join('<p>%s</p>' % inline(x.strip()) for x in meta['side'].split('|')) + '</div>'
-
-
 def build_ai():
     head = read(os.path.join(AI, 'head-en.md'))
     head = head.replace('@@A@@', read(os.path.join(AI, 'sample-2d-en.jb')).rstrip('\n'))
@@ -487,8 +465,6 @@ def build_ai():
 if __name__ == '__main__':
     build_md('manual.md', 'index.html', 'manual')
     build_md('vibe-coding.md', 'vibe-coding.html', 'ai')
-    build_ext()
-    build_bug()
     n = build_ref()
     build_ref_index()
     build_ai()
