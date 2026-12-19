@@ -576,12 +576,14 @@ int avm_stmt(Node *c, Env *env, int *st) {
     }
     return 0;
 }
+static int contSym(Node *e, Env *env, double x0, int *ok);
 Value avm_query(Node *e, Env *env) {
     if (!strcmp(e->name, "formula")) return sym_formula(e->args.v[0], env);
     if (!strcmp(e->name, "coefs")) return sym_coefs(e->args.v[0], env);
     if (!strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → 1 = x0 에서 연속 */
         double x0 = evn(e->args.v[1], env);
-        Smp S; smpOpen(&S, e->args.v[0], env); int r = contAt(&S, x0); smpClose(&S);
+        int ok, r = contSym(e->args.v[0], env, x0, &ok);
+        if (!ok) { Smp S; smpOpen(&S, e->args.v[0], env); r = contAt(&S, x0); smpClose(&S); }
         return v_num(r);
     }
     const char *n = e->name;
@@ -648,19 +650,21 @@ static int syEq(Sym *a, Sym *b) {
     }
 }
 /* ── 식 → 기호 ── */
+static _Thread_local int SY_SOFT, SY_FAILED;   /* SY_SOFT = 펼칠 수 없어도 멈추지 않고 SY_FAILED (연속 판별이 기호로 해 볼 때) */
+#define SYERR(at, ...) do { if (SY_SOFT) { SY_FAILED = 1; return syN(NAN); } RT(at, __VA_ARGS__); } while (0)
 typedef struct { const char *nm; Sym *s; } SyBind;   /* 펼친 함수의 매개변수 */
 Env *rt_fn_base(Node *c, Env *env);
 int rt_dyn_parts(Node *c, Env *env, Node **decl, Node **body, Env **denv);
 static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth);
 static Sym *syInline(Node *c, Env *env, Node *body, const char **pn, int np, Node *bcn, int bdyn, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
-    if (depth > 40) RT(c, "dfc · lim: 함수가 너무 깊게 서로 부릅니다 (40 단계) — 자기 자신을 부르는 함수는 식으로 펼칠 수 없습니다");
-    SyBind nb[32]; if (np > 32) RT(c, "dfc · lim: 매개변수가 32 개보다 많은 함수는 펼치지 않습니다");
+    if (depth > 40) SYERR(c, "dfc · lim: 함수가 너무 깊게 서로 부릅니다 (40 단계) — 자기 자신을 부르는 함수는 식으로 펼칠 수 없습니다");
+    SyBind nb[32]; if (np > 32) SYERR(c, "dfc · lim: 매개변수가 32 개보다 많은 함수는 펼치지 않습니다");
     for (int i = 0; i < np; i++) { nb[i].nm = pn[i]; nb[i].s = i < c->args.n ? syOf(c->args.v[i], env, bd, nbd, cn, dyn, depth + 1) : syN(0); }
     return syOf(body, env, nb, np, bcn, bdyn, depth + 1);
 }
 static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
     switch (e->k) {
-    case N_NUM: if (e->cpx) RT(e, "dfc · lim 은 실수 식만 다룹니다 (허수 %s)", e->raw); return syN(e->num);
+    case N_NUM: if (e->cpx) SYERR(e, "dfc · lim 은 실수 식만 다룹니다 (허수 %s)", e->raw); return syN(e->num);
     case N_BOOL: return syN(e->num);
     case N_ID: {
         for (int i = nbd - 1; i >= 0; i--) if (!strcmp(bd[i].nm, e->name)) return bd[i].s;
@@ -680,18 +684,18 @@ static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int 
         case '/': return syB(SY_MUL, a, syB(SY_POW, b, syN(-1)));
         case 'P': return syB(SY_POW, a, b);
         }
-        RT(e, "dfc · lim 은 + − × ÷ ** 와 수학 함수로 된 식만 다룹니다 (연산 '%c' 는 미분할 수 없음)", e->op == '%' ? '%' : e->op);
+        SYERR(e, "dfc · lim 은 + − × ÷ ** 와 수학 함수로 된 식만 다룹니다 (연산 '%c' 는 미분할 수 없음)", e->op == '%' ? '%' : e->op);
     }
     case N_CALL: {
         if (e->isMath) {
             if (!strcmp(e->name, "pi")) return sy(SY_PI);
             if (!strcmp(e->name, "pow") && e->args.n == 2) return syB(SY_POW, syOf(e->args.v[0], env, bd, nbd, cn, dyn, depth), syOf(e->args.v[1], env, bd, nbd, cn, dyn, depth));
             for (int f = 0; f < F_NF; f++) if (!strcmp(e->name, FNM[f]) && e->args.n == 1) return syF(f, syOf(e->args.v[0], env, bd, nbd, cn, dyn, depth));
-            RT(e, "%s(…) 은(는) 미분할 수 없습니다 (계단 · 무작위 · 최대 최소는 매끄럽지 않음) — dfc · lim 은 sin · cos · tan · asin · … · sqrt · ln · log10 · abs · pow · pi 와 사칙연산", e->name);
+            SYERR(e, "%s(…) 은(는) 미분할 수 없습니다 (계단 · 무작위 · 최대 최소는 매끄럽지 않음) — dfc · lim 은 sin · cos · tan · asin · … · sqrt · ln · log10 · abs · pow · pi 와 사칙연산", e->name);
         }
         if (e->target == M_DYN) {
             Node *decl, *body; Env *de;
-            if (!rt_dyn_parts(e, env, &decl, &body, &de)) RT(e, "dynFunc '%s' 에 아직 식이 없습니다", e->name);
+            if (!rt_dyn_parts(e, env, &decl, &body, &de)) SYERR(e, "dynFunc '%s' 에 아직 식이 없습니다", e->name);
             const char *pn[32]; int np = decl->nparams < 32 ? decl->nparams : 32; for (int i = 0; i < np; i++) pn[i] = decl->params[i].name;
             SYE = jb_realloc(SYE, sizeof(Env *) * (size_t)(nSYE + 1)); SYE[nSYE++] = de;
             return syInline(e, env, body, pn, np, NULL, nSYE - 1, bd, nbd, cn, dyn, depth);
@@ -699,15 +703,15 @@ static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int 
         if (e->tdef && e->target == M_USER) {
             Node *d = e->tdef;
             if (d->body.n != 1 || d->body.v[0]->k != N_CALL || !d->body.v[0]->name || strcmp(d->body.v[0]->name, "return") || d->body.v[0]->args.n != 1)
-                RT(e, "함수 '%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 — 몸통이 returnVal(식); 한 줄인 함수 · dynFunc 만 (반복문 · 여러 문장은 안 됨)", e->name);
+                SYERR(e, "함수 '%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 — 몸통이 returnVal(식); 한 줄인 함수 · dynFunc 만 (반복문 · 여러 문장은 안 됨)", e->name);
             const char *pn[32]; int np = d->nparams < 32 ? d->nparams : 32; for (int i = 0; i < np; i++) pn[i] = d->params[i].name;
             return syInline(e, env, d->body.v[0]->args.v[0], pn, np, e, -1, bd, nbd, cn, dyn, depth);
         }
-        RT(e, "'%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 (라이브러리 · 메서드 · 함수 값)", e->name ? e->name : "?");
+        SYERR(e, "'%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 (라이브러리 · 메서드 · 함수 값)", e->name ? e->name : "?");
     }
     default: break;
     }
-    RT(e, "dfc · lim 은 숫자 식만 다룹니다 (이 꼴은 식으로 바꿀 수 없음)");
+    SYERR(e, "dfc · lim 은 숫자 식만 다룹니다 (이 꼴은 식으로 바꿀 수 없음)");
     return NULL;
 }
 static Sym *syRepX(Sym *s, Sym *r) { if (!s) return NULL; if (s->k == SY_X) return r; if (!syHasX(s)) return s; Sym *t = sy(s->k), *keep = t->nx; *t = *s; t->nx = keep; t->a = syRepX(s->a, r); t->b = syRepX(s->b, r); return t; }
@@ -936,32 +940,126 @@ static Sym *syDer(Node *e, Env *env, int order, Node *at) {
 }
 /* 극한 (수치): x → c (c 유한 · 한쪽 sd = ±1) 또는 x → ±∞ (inf = ±1) */
 static double limNum(Sym *s, double c, int sd, int inf, Env *env, Node *at, int *ok) {
-    double y[16], xs[16]; int n = 0;
-    for (int k = 1; k <= 14; k++) {
-        double x = inf ? inf * pow(10, k) : c + sd * pow(10, -k - 1) * fmax(1, fabs(c));
-        if (!inf && x == c) break;
-        double v = syEv(s, x, env, at); xs[n] = x; y[n] = v; n++;
-        (void)xs;
-    }
+    /* t = 0.1 · 2^-k 로 다가가며 (x = c ± t · max(1, |c|) · 또는 x = ±1/t) 리처드슨 외삽 — 오차가 t 의 거듭제곱 꼴이면 값이 자리 잡기 전에 극한을 짐작 */
+    enum { NK = 18, NJ = 8 };
+    double y[NK], T[NK][NJ];
+    for (int k = 0; k < NK; k++) { double t = 0.1 * ldexp(1, -k), x = inf ? inf / t : c + sd * t * fmax(1, fabs(c)); y[k] = syEv(s, x, env, at); }
     *ok = 1;
-    /* 다가갈수록 (h 가 작아질수록 · x 가 커질수록) 처음으로 값이 자리 잡는 곳 — 더 가면 반올림 오차가 커짐 (1 − cos h 는 h = 10^-8 에서 0)
-     *   자리 잡음: 이웃 차 ≤ 10^-7 · max(1, |y|) · Aitken 으로 다듬음 · 남은 흔들림보다 작은 값은 0 */
+    double best = NAN, be = INFINITY;
+    for (int i = 0; i < NK; i++) {
+        T[i][0] = y[i];
+        for (int j = 1; j < NJ && j <= i; j++) {
+            T[i][j] = T[i][j - 1] + (T[i][j - 1] - T[i - 1][j - 1]) / (ldexp(1, j) - 1);
+            if (!isfinite(T[i][j]) || !isfinite(T[i][j - 1])) continue;
+            double e = fabs(T[i][j] - T[i][j - 1]) + fabs(T[i][j] - T[i - 1][j - 1]);
+            if (e < be) { be = e; best = T[i][j]; }
+        }
+    }
+    if (isfinite(best) && be <= 1e-10 * fmax(1, fabs(best))) return fabs(best) <= 10 * be ? 0 : best;
+    /* 외삽이 안 맞는 꼴 (√t · 흔들림): 10^-k 로 다가가 처음 자리 잡는 곳 · Aitken */
+    double z[16]; int n = 0;
+    for (int k = 1; k <= 14; k++) { double x = inf ? inf * pow(10, k) : c + sd * pow(10, -k - 1) * fmax(1, fabs(c)); if (!inf && x == c) break; z[n++] = syEv(s, x, env, at); }
     for (int i = 2; i < n; i++) {
-        if (!isfinite(y[i]) || !isfinite(y[i - 1]) || !isfinite(y[i - 2])) continue;
-        double d1 = y[i - 1] - y[i - 2], d2 = y[i] - y[i - 1];
-        if (fabs(d2) <= 1e-7 * fmax(1, fabs(y[i]))) {
-            double L = y[i];
-            if (fabs(d2) < fabs(d1) && d2 - d1 != 0) { double t = y[i] - d2 * d2 / (d2 - d1); if (isfinite(t) && fabs(t - y[i]) <= 10 * fabs(d2)) L = t; }
+        if (!isfinite(z[i]) || !isfinite(z[i - 1]) || !isfinite(z[i - 2])) continue;
+        double d1 = z[i - 1] - z[i - 2], d2 = z[i] - z[i - 1];
+        if (fabs(d2) <= 1e-7 * fmax(1, fabs(z[i]))) {
+            double L = z[i];
+            if (fabs(d2) < fabs(d1) && d2 - d1 != 0) { double t = z[i] - d2 * d2 / (d2 - d1); if (isfinite(t) && fabs(t - z[i]) <= 10 * fabs(d2)) L = t; }
             if (fabs(L) <= 10 * fabs(d2) || fabs(L) < 1e-12) L = 0;
             return L;
         }
     }
-    int last = n - 1; while (last >= 0 && isnan(y[last])) last--;
+    int last = n - 1; while (last >= 0 && isnan(z[last])) last--;
     if (last < 3) { *ok = 0; return NAN; }
-    double a = y[last], b = y[last - 2];
-    if (isinf(a)) return a;
-    if (fabs(a) > 1e6 && fabs(a) > 10 * fabs(b) && (a > 0) == (b > 0)) return a > 0 ? INFINITY : -INFINITY;
+    double A = z[last], B = z[last - 2];
+    if (isinf(A)) return A;
+    if (fabs(A) > 1e6 && fabs(A) > 10 * fabs(B) && (A > 0) == (B > 0)) return A > 0 ? INFINITY : -INFINITY;
     *ok = 0; return NAN;
+}
+/* ── 극한 (기호): 넣어 보기 · 0/0 · ∞/∞ 는 로피탈 · 0·∞ · 1^∞ · 0^0 · ∞^0 은 바꿔서 · NaN = 이 길로는 모름 (수치로) ── */
+static double sideH(double c) { return 1e-8 * fmax(1, fabs(c)); }
+static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d);
+static void splitND(Sym *f, Sym **num, Sym **den) {   /* 곱 → 분자 · 분모 (지수가 음수인 인수) */
+    Sym *t[64]; int n = mulFacs(f, t, 0, 64); Sym *nu = NULL, *de = NULL;
+    for (int i = 0; i < n; i++) {
+        if (t[i]->k == SY_POW && t[i]->b->k == SY_N && t[i]->b->v < 0) { Sym *q = t[i]->b->v == -1 ? t[i]->a : syB(SY_POW, t[i]->a, syN(-t[i]->b->v)); de = de ? syB(SY_MUL, de, q) : q; }
+        else nu = nu ? syB(SY_MUL, nu, t[i]) : t[i];
+    }
+    *num = nu ? nu : syN(1); *den = de;
+}
+static double sgnNear(Sym *f, double c, int sd, Env *env, Node *at) {   /* c 의 그쪽 가까이에서 f 의 부호 */
+    for (int k = 8; k <= 14; k += 2) { double h = pow(10, -k) * fmax(1, fabs(c)), v = syEv(f, c + sd * h, env, at); if (isfinite(v) && v != 0) return v > 0 ? 1 : -1; }
+    return 0;
+}
+static double limQuot(Sym *num, Sym *den, double c, int sd, Env *env, Node *at, int d) {
+    if (d > 10) return NAN;
+    double a = limS(num, c, sd, env, at, d + 1), b = limS(den, c, sd, env, at, d + 1);
+    if (isnan(a) || isnan(b)) return NAN;
+    if (b != 0 && isfinite(b)) return a / b;
+    if (isinf(b) && isfinite(a)) return 0;
+    if (b == 0 && a != 0) { double sg = sgnNear(den, c, sd, env, at); if (!sg) return NAN; return ((a > 0) == (sg > 0)) ? INFINITY : -INFINITY; }
+    /* 0/0 · ∞/∞ → 로피탈: 분자 · 분모를 각각 미분 */
+    Sym *n2 = sySimp(syD(num, at)), *d2 = sySimp(syD(den, at));
+    return limQuot(n2, d2, c, sd, env, at, d + 1);
+}
+static double fnLim(int f, double u, Sym *arg, double c, int sd, Env *env, Node *at) {
+    if (isinf(u)) {
+        switch (f) {
+        case F_ATANR: return u > 0 ? M_PI / 2 : -M_PI / 2;
+        case F_ATAN: return u > 0 ? 90 : -90;
+        case F_SQRT: case F_LN: case F_LOG10: return u > 0 ? INFINITY : NAN;
+        case F_ABS: return INFINITY;
+        default: return NAN;   /* sin · cos · tan 은 흔들림 (극한 없음 · 수치가 판단) */
+        }
+    }
+    if ((f == F_LN || f == F_LOG10) && u == 0) return sgnNear(arg, c, sd, env, at) > 0 ? -INFINITY : NAN;
+    if (f == F_TANR && fabs(cos(u)) < 1e-9) return NAN;
+    if (f == F_TAN && fabs(cos(u * M_PI / 180)) < 1e-9) return NAN;
+    double xs[2] = {u, 0}; double v = math_call(FNM[f], xs);
+    if (f == F_SQRT && u == 0) return sgnNear(arg, c, sd, env, at) >= 0 ? 0 : NAN;
+    return isfinite(v) ? v : NAN;
+}
+static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d) {   /* x → c (한쪽 sd) · c 는 유한 */
+    if (d > 40) return NAN;
+    if (!syHasX(f)) return syEv(f, c, env, at);
+    {   /* 이어진 곳이면 넣은 값 (그쪽 가까이도 같은지 봄) */
+        double v = syEv(f, c, env, at);
+        if (isfinite(v)) { double w = syEv(f, c + sd * sideH(c), env, at); if (isfinite(w) && fabs(w - v) <= 1e-5 * fmax(1, fabs(v))) return v; }
+    }
+    switch (f->k) {
+    case SY_X: return c;
+    case SY_ADD: {
+        double a = limS(f->a, c, sd, env, at, d + 1), b = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(a) || isnan(b) || (isinf(a) && isinf(b) && a != b)) return NAN;   /* ∞ − ∞ 는 수치로 */
+        return a + b;
+    }
+    case SY_MUL: {
+        Sym *num, *den; splitND(f, &num, &den);
+        if (den) return limQuot(num, den, c, sd, env, at, d + 1);
+        double a = limS(f->a, c, sd, env, at, d + 1), b = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(a) || isnan(b)) return NAN;
+        if ((a == 0 && isinf(b)) || (isinf(a) && b == 0)) { Sym *z = a == 0 ? f->a : f->b, *w = a == 0 ? f->b : f->a; return limQuot(z, syB(SY_POW, w, syN(-1)), c, sd, env, at, d + 1); }   /* 0·∞ = 0 / (1/∞) */
+        return a * b;
+    }
+    case SY_POW: {
+        if (f->b->k == SY_N && f->b->v < 0) return limQuot(syN(1), f->b->v == -1 ? f->a : syB(SY_POW, f->a, syN(-f->b->v)), c, sd, env, at, d + 1);
+        double u = limS(f->a, c, sd, env, at, d + 1), v = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(u) || isnan(v)) return NAN;
+        if ((u == 1 && isinf(v)) || (u == 0 && v == 0) || (isinf(u) && v == 0)) {   /* 1^∞ · 0^0 · ∞^0 → e^(lim v ln u) */
+            double L = limS(sySimp(syB(SY_MUL, f->b, syF(F_LN, f->a))), c, sd, env, at, d + 1);
+            return isnan(L) ? NAN : exp(L);
+        }
+        if (u == 0) { if (v > 0) return 0; double sg = sgnNear(f->a, c, sd, env, at); if (sg > 0) return INFINITY; return NAN; }
+        double r = pow(u, v); return isnan(r) ? NAN : r;
+    }
+    case SY_FN: { double u = limS(f->a, c, sd, env, at, d + 1); if (isnan(u)) return NAN; return fnLim(f->f, u, f->a, c, sd, env, at); }
+    }
+    return NAN;
+}
+static double limSymAt(Sym *s, double c, int inf, int sd, Env *env, Node *at) {   /* 기호로: 유한 c 는 한쪽 sd · ±∞ 는 x = 1/t (t → 0 그쪽) */
+    if (!inf) return limS(s, c, sd, env, at, 0);
+    Sym *t = sySimp(syRepX(s, syB(SY_POW, sy(SY_X), syN(-1))));
+    return limS(t, 0, inf, env, at, 0);
 }
 /* 극한 (식): 유리식 · 다항식이면 x → ±∞ 를 차수로 · x → c 는 넣어서 (분모가 0 이 아니면) */
 static Sym *limSym(Sym *s, double c, int inf, Env *env, Node *at) {
@@ -993,12 +1091,16 @@ static double limOne(Sym *s, double c, Env *env, Node *at, Sym **form) {   /* x 
     Sym *f = limSym(s, c, inf, env, at);
     if (f) { if (form) *form = f; return syEv(f, 0, env, at); }
     if (inf) {
+        double sv = limSymAt(s, 0, inf, 0, env, at);
+        if (!isnan(sv)) { if (form) *form = syN(sv); return sv; }
         int ok; double v = limNum(s, 0, 0, inf, env, at, &ok);
         if (!ok) RT(at, "lim: x → %s 에서 극한이 없습니다 (값이 한 곳으로 모이지 않음 · 예: sin(x))", inf > 0 ? "inf" : "-inf");
         if (form) *form = syN(v);
         return v;
     }
-    int okL, okR; double L = limNum(s, c, -1, 0, env, at, &okL), R = limNum(s, c, 1, 0, env, at, &okR);
+    int okL = 1, okR = 1; double L = limSymAt(s, c, 0, -1, env, at), R = limSymAt(s, c, 0, 1, env, at);
+    if (isnan(L)) L = limNum(s, c, -1, 0, env, at, &okL);
+    if (isnan(R)) R = limNum(s, c, 1, 0, env, at, &okR);
     char cs[40]; { char *t = fmt_float(c); snprintf(cs, sizeof cs, "%s", t); free(t); }
     if (!okL || !okR) RT(at, "lim: x → %s 에서 극한이 없습니다 (%s 값이 한 곳으로 모이지 않거나 정의되지 않음)", cs, !okL ? "왼쪽" : "오른쪽");
     if (!limSame(L, R)) { char *a = fmt_float(L), *b = fmt_float(R); char m[160]; snprintf(m, sizeof m, "왼쪽 %s · 오른쪽 %s", a, b); free(a); free(b); RT(at, "lim: x → %s 의 왼쪽 · 오른쪽 극한이 다릅니다 (%s)", cs, m); }
@@ -1028,6 +1130,20 @@ static double limAll(Node *e, Env *env, Sym **form) {   /* lim(식, x = c) · li
     }
     if (form) *form = f1;
     return v1;
+}
+/* 연속 판별 (기호): f(x0) 가 정의되고 왼쪽 · 오른쪽 극한이 f(x0) 와 같음 · 펼칠 수 없거나 기호로 모르면 *ok = 0 (수치로) */
+static int contSym(Node *e, Env *env, double x0, int *ok) {
+    *ok = 0; SY_SOFT = 1; SY_FAILED = 0;
+    Sym *s = sySimp(syBuild(e, env)); SY_SOFT = 0;
+    if (SY_FAILED) { syFreeAll(); return 0; }
+    double f0 = syEv(s, x0, env, e);
+    if (!isfinite(f0)) { syFreeAll(); *ok = 1; return 0; }
+    double L = limSymAt(s, x0, 0, -1, env, e), R = limSymAt(s, x0, 0, 1, env, e);
+    syFreeAll();
+    if (isnan(L) || isnan(R)) return 0;
+    *ok = 1;
+    double tol = 1e-12 * fmax(1, fabs(f0));
+    return fabs(L - f0) <= tol && fabs(R - f0) <= tol;
 }
 Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) → float */
     int nano = JB_NANOK; double r;

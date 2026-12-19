@@ -169,7 +169,8 @@
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
 //   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
 //   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
-//   · otherwise numeric: approach with 10^-2 … 10^-15 (or 10 … 10^14) and take where the values settle · about 10^-7 · oscillating functions (sin(x), x → inf) have no limit (error)
+//   · everything else is tried symbolically first: substitution · 0/0 and ∞/∞ by L'Hôpital (differentiate top and bottom) · 0·∞, 1^∞, 0^0 rewritten · x → ±∞ via x = 1/t — exact to the last digit of a double
+//   · only what that cannot do (∞ − ∞ and the like) is numeric: Richardson extrapolation (about 10^-10 to 10^-12) · oscillating functions (sin(x), x → inf) have no limit (error)
 //   · the x of lim belongs to that expression only (unrelated to an outer x) · the x of dfc is the x in scope
 //   · a result that depends on other variables can be used as a function: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same

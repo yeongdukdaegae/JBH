@@ -129,6 +129,7 @@ run{
     print("dfc " + avM.formula(dfc(cub(x, pa, pb))) + " | " + avM.formula(dfc(cub(x, pa, pb), 2)) + " | " + dcub(2) + " | " + avM.coefs(dfc(cub(x, pa, pb))));
     print("dfc2 " + avM.formula(dfc(ln(x * x + 1))) + " | " + avM.formula(dfc(sin(x))) + " | " + avM.formula(dfc((x + 1) / (x - 1))) + " | " + avM.formula(dfc(x ** x)));
     print("lim " + lim(sinRad(x) / x, x = 0) + " " + lim((1 - cosRad(x)) / (x * x), x = 0) + " " + lim((1 + 1 / x) ** x, x = inf) + " " + lim((2 * x + 1) / (x - 3), x = inf, -inf) + " " + lim(x * x * x, x = -inf) + " " + avM.formula(lim((pa * x * x + 1) / (2 * x * x - x), x = inf)) + " " + avM.formula(lim(pa * x + pb, x = 2)));
+    print("limprec " + (abs(lim(sinRad(x) / x, x = 0) - 1) + abs(lim((1 - cosRad(x)) / (x * x), x = 0) - 0.5) + abs(lim(tanRad(x) / x, x = 0) - 1) + abs(lim((sqrt(1 + x) - 1) / x, x = 0) - 0.5) + abs(lim((x - sinRad(x)) / (x ** 3), x = 0) - 1 / 6.0) + abs(lim(ln(x) / x, x = inf))) + " cont " + avM.isContinuous(axisY=sinRad(x) / x, 0) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=sqrt(x), 0));   // 기호 극한 = 정확히
     avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + avM.funcCount("p"));
 }

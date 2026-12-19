@@ -48,7 +48,7 @@
 //                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
 //                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
 //   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
-//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · numeric test: a jump smaller than a millionth of the value counts as continuous
+//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · exact via symbolic limits when the expression can be expanded (left and right limits = f(x0)) · otherwise numeric (a tiny jump may go unnoticed)
 //   avM.funcCount("p")                  number of graphs (int)
 //   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
 //   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
