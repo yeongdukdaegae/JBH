@@ -50,6 +50,8 @@
 //   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
 //                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · numeric test: a jump smaller than a millionth of the value counts as continuous
 //   avM.funcCount("p")                  number of graphs (int)
+//   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
+//   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
 //   avM.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
 //   avM.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
 //   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch

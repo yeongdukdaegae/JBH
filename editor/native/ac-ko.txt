@@ -23,6 +23,8 @@ jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	고윳값 (실수 대칭 
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	고유벡터 (k 열 = k 번째 고윳값 · 길이 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	대칭 행렬인지 (bit)
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	고윳값 (아무 실수 정사각 행렬 · comp 리스트 · 실수부 작은 것부터)
+jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	x 로 미분한 값 (지금 x · 식 그대로 미분 · 결과는 함수로 쓸 수 있음)
+jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	극한 (x = c · inf · -inf · 두 방향은 같을 때만)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	k 번째 고윳값의 고유벡터 (comp 리스트 · 길이 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	행렬의 행 수를 실행 중에 정함 (선언한 행이 0 일 때)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	행렬의 열 수를 실행 중에 정함 (선언한 열이 0 일 때)
@@ -248,6 +250,8 @@ advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$
 advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · 그래프 모두 지우기
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · x0 에서 연속이면 1 (bit)
 advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · 그래프 수 (int)
+advMath	formula	builtin	(float.expr)	formula($0)	advMath · 식을 글자로 (dfc · lim 도)
+advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 다항식의 계수 리스트 (높은 차수부터)
 advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 평면을 전용 창에 보여 줌 (DisPlayer 없이 · 바뀔 때만 다시 그림)
 advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 평면 창을 닫음
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)

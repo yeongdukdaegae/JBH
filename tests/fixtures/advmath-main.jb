@@ -17,6 +17,12 @@ func int idiv(int n, int d){
 var float call kk = 0.5;
 var float call c0 = -1;
 var dynFunc call inv(float t) = 1 / t;
+func float cub(float x, float p, float q){
+    returnVal(p * x * x * x + q * x);
+}
+var float call pa = 3;
+var float call pb = -2;
+var dynFunc call dcub(float x) = dfc(cub(x, pa, pb));
 run{
     print("rot " + compEigenValues(rot) + " v1 " + compEigenVector(rot, 1) + " v2 " + compEigenVector(rot, 2));
     print("a " + compEigenValues(a));
@@ -119,4 +125,10 @@ run{
     print("cont " + avM.isContinuous(axisY=para(x, kk, c0), 1) + avM.isContinuous(axisY=inv(x), 0) + avM.isContinuous(axisY=inv(x), 2) + avM.isContinuous(axisY=floor(x), 1) + avM.isContinuous(axisY=floor(x), 1.5) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=tanRad(x), pi() / 2) + avM.isContinuous(axisY=sqrt(x), 0) + avM.isContinuous(axisY=idiv(1, floor(x)), 0.5));
     avM.clearFuncs("p");
     print("funcs " + avM.funcCount("p"));
+    // 기호 미분 · 극한 (dfc · lim)
+    print("dfc " + avM.formula(dfc(cub(x, pa, pb))) + " | " + avM.formula(dfc(cub(x, pa, pb), 2)) + " | " + dcub(2) + " | " + avM.coefs(dfc(cub(x, pa, pb))));
+    print("dfc2 " + avM.formula(dfc(ln(x * x + 1))) + " | " + avM.formula(dfc(sin(x))) + " | " + avM.formula(dfc((x + 1) / (x - 1))) + " | " + avM.formula(dfc(x ** x)));
+    print("lim " + lim(sinRad(x) / x, x = 0) + " " + lim((1 - cosRad(x)) / (x * x), x = 0) + " " + lim((1 + 1 / x) ** x, x = inf) + " " + lim((2 * x + 1) / (x - 3), x = inf, -inf) + " " + lim(x * x * x, x = -inf) + " " + avM.formula(lim((pa * x * x + 1) / (2 * x * x - x), x = inf)) + " " + avM.formula(lim(pa * x + pb, x = 2)));
+    avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
+    print("dgraph " + avM.funcCount("p"));
 }

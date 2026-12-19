@@ -156,6 +156,21 @@
 //   compEigenVector(m, k)               k 番目 (1 から · compEigenValues(m)[k] と対) の固有ベクトル — comp のリスト (長さ 1)
 //   · 実行列の複素固有値は共役の対 (a ± bi) で出る · 仕組み: ヘッセンベルグ形 → シフト付き QR → 逆反復でベクトル
 //   · [1, 2i, 3] のように複素数を含む 1 行は行列ではなくリスト
+//
+// ── 微分 · 極限 (0.11.1 · 式のまま · Use 不要) ──
+//   dfc(f(x, a))                        f を x で微分した式の値 (今の x で) — 結果がそのまま関数: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        2 階導関数 (階数 1 ~ 10)
+//   · 展開できるもの: 四則演算 · ** · sin cos tan asin acos atan (度) · …Rad (ラジアン) · sqrt · ln · log10 · abs · pow · pi()
+//     本体が returnVal(式); 1 行の関数 · dynFunc (今の本体) — ループ · 複数の文 · floor · round · random は微分できずエラー
+//   · ほかの変数 (a, b) は記号のまま残り計算時にその値 · 微分した式がその x で定義されなければ (abs の 0 · sqrt の 0) エラー
+//   · 式の表示 · 係数は advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多項式の係数 (高い次数から)
+//   lim(f(x), x = 0)                    極限 — x = 0 の左右が一致すること (違えばエラー) · 定義されない所も可 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   限りなく大きくなるとき · 結果が inf · -inf になることも
+//   lim(f(x), x = inf, -inf)            両方向が同じときだけ値 1 つ (違えばエラー)
+//   · 多項式 · 有理式は次数で正確に (a が残れば avM.formula で式: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · それ以外は数値: 10^-2 … 10^-15 (または 10 … 10^14) で近づき値が落ち着く所 · 約 10^-7 まで · 振動する関数 (sin(x), x → inf) は極限なしでエラー
+//   · lim の x はこの式だけの変数 (外の x と無関係) · dfc の x は今ある x
+//   · 結果がほかの変数に依存すれば関数として使える: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · NumPy から来た方へ: * = 行列の積 (NumPy の @) · @* = 要素ごとの積 (NumPy の *) · ^a = a.T · a ** k = matrix_power · 最初の要素 a[0, 0] は同じ
 //
 // ── 複素数 (comp · 0.11.1) ──────────────

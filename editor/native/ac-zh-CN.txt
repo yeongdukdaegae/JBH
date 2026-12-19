@@ -23,6 +23,8 @@ jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	特征值 (实对称矩�
 jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	特征向量 (第 k 列 = 第 k 个特征值 · 长度 1)
 jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	是否对称矩阵 (bit)
 jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
+jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
+jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
 jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
 jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
 jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
@@ -248,6 +250,8 @@ advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$
 advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · 删除全部图像
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 处连续则为 1 (bit)
 advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · 图像数量 (int)
+advMath	formula	builtin	(float.expr)	formula($0)	advMath · 式子的文字 (dfc · lim 也可)
+advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 多项式系数列表 (从高次开始)
 advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 在专用窗口显示平面 (不用 DisPlayer · 只在变化时重画)
 advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 关闭平面窗口
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置点 (同名则移动)

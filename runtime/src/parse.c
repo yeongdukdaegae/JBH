@@ -220,7 +220,7 @@ static NodeList argsList(void) {
     if (!isOp(")")) { for (;;) {
         if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — avM.setFuncDisplayed · avM.isContinuous 만 */
             Tok *k = T();
-            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
+            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous · lim 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
             S->p += 2; Node *e = expr(); e->argKey = k->v; nl_push(&a, e);
         } else nl_push(&a, expr());
         if (isOp(",")) { S->p++; continue; } break; } }
@@ -333,7 +333,7 @@ static Node *primary(void) {
             if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); argsFor = m->v; c->args = argsList(); return withIdx(retVal(c)); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); argsFor = t->v; c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */
         Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));

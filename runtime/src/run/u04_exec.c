@@ -448,6 +448,9 @@ static DynFn *dynOf(Slot *sl, Node *at) {
     if (sl->ty != TY_DYN || k < 0 || k >= NDYN) RT(at, "'%s' 은(는) dynFunc 가 아닙니다", sl->name);
     return &DYN[k];
 }
+/* advMath 기호 계산 (dfc · lim) 이 함수를 식으로 펼칠 때: 사용자 함수의 바탕 환경 · dynFunc 의 선언 · 지금 몸통 · 환경 */
+Env *rt_fn_base(Node *c, Env *env) { return c->tmod && c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env); }
+int rt_dyn_parts(Node *c, Env *env, Node **decl, Node **body, Env **denv) { DynFn *d = dynOf(slot_of(c->info, c->name, env, c), c); *decl = d->decl; *body = d->body; *denv = d->env; return d->body != NULL; }
 static __thread int dynDepth;
 static Value dynCall(Node *c, Env *env) {
     DynFn *d = dynOf(slot_of(c->info, c->name, env, c), c);

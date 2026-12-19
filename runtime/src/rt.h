@@ -98,6 +98,8 @@ Value store_query(Node *e, Env *env);
 int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */
 Value nn_query(Node *e, Env *env);
 extern _Thread_local int JB_NANOK;   /* 1 = 수학 함수의 범위 밖 · 0 으로 나눔을 오류 대신 NaN (advMath 그래프를 계산하는 동안만) */
+Value sym_query(Node *e, Env *env);   /* dfc · lim (advmath.c) */
+Value sym_formula(Node *e, Env *env); Value sym_coefs(Node *e, Env *env);
 int avm_stmt(Node *c, Env *env, int *st);   /* Use advMath call avM; (advmath.c) */
 Value avm_query(Node *e, Env *env);
 void avm_frame(void); int avm_open(void); int avm_event(void *sdlEvent);   /* 복소평면 창 (주 스레드 · 화면 차례마다 · advmath.c) */

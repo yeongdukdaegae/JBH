@@ -156,6 +156,21 @@
 //   compEigenVector(m, k)               第 k 個 (從 1 開始 · 與 compEigenValues(m)[k] 對應) 特徵向量 — comp 清單 (長度 1)
 //   · 實矩陣的複特徵值成共軛對 (a ± bi) · 原理: 海森伯格形 → 帶位移 QR → 反迭代求向量
 //   · 像 [1, 2i, 3] 這樣含複數的一列是清單而不是矩陣
+//
+// ── 導數 · 極限 (0.11.1 · 符號運算 · 不需 Use) ──
+//   dfc(f(x, a))                        f 對 x 微分後在目前 x 的值 — 結果本身就是函數: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        二階導數 (階數 1 ~ 10)
+//   · 可展開: 四則運算 · ** · sin cos tan asin acos atan (角度) · …Rad (弧度) · sqrt · ln · log10 · abs · pow · pi()
+//     函數本體只有一行 returnVal(式); 的函數 · dynFunc (目前本體) — 迴圈 · 多個敘述 · floor · round · random 無法微分, 報錯
+//   · 其他變數 (a, b) 保持符號, 計算時取其值 · 導數在該 x 無定義時 (abs 的 0 · sqrt 的 0) 報錯
+//   · 查看式子 · 係數用 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多項式係數 (從高次開始)
+//   lim(f(x), x = 0)                    極限 — x = 0 左右須一致 (否則報錯) · 無定義的點也可以 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   x 無限增大時 · 結果也可能是 inf · -inf
+//   lim(f(x), x = inf, -inf)            兩個方向相同時才回傳一個值 (否則報錯)
+//   · 多項式 · 有理式依次數精確求 (若剩下 a, 用 avM.formula 看式子: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 其他用數值: 以 10^-2 … 10^-15 (或 10 … 10^14) 逼近, 取值穩定處 · 約 10^-7 · 振盪函數 (sin(x), x → inf) 無極限, 報錯
+//   · lim 的 x 是該式專用變數 (與外部 x 無關) · dfc 的 x 是目前作用域中的 x
+//   · 結果依賴其他變數時可當函數用: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · 從 NumPy 來的話: * = 矩陣乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一個元素 a[0, 0] 相同
 //
 // ── 複數 (comp · 0.11.1) ──────────────

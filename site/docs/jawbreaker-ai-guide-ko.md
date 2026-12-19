@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
-- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘에서만) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식은 정확히 · 그 밖은 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
@@ -403,6 +403,21 @@ run{
 //   · 실수 행렬의 복소 고윳값은 켤레 짝 (a ± bi) 으로 나옴 · 원리: 헤센베르크 꼴 → 이동 QR 반복 → 역반복으로 벡터 (advMath 설명서)
 //   · 결함 행렬 (예: [1, 1 | 0, 1]) 은 겹친 고윳값의 고유벡터가 같게 나옴 · 대칭이면 eigenValues 가 더 빠르고 정확
 //   · [1, 2i, 3] 처럼 복소수가 든 한 줄은 행렬이 아니라 리스트
+//
+// ── 미분 · 극한 (0.11.1 · 식 그대로 · Use 없이) ──
+//   dfc(f(x, a))                        f 를 x 로 미분한 식의 값 (지금 x 에서) — 결과가 그 자체로 함수: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        2 계 도함수 (차수 1 ~ 10)
+//   · 펼칠 수 있는 것: 사칙연산 · ** · sin cos tan asin acos atan (도) · …Rad (라디안) · sqrt · ln · log10 · abs · pow · pi()
+//     몸통이 returnVal(식); 한 줄인 함수 · dynFunc (지금 몸통) — 반복문 · 여러 문장 · floor · round · random 은 미분할 수 없어 오류
+//   · 다른 변수 (a, b) 는 기호로 남고 계산할 때 그 값 · 미분한 식이 그 x 에서 정의되지 않으면 (abs 의 0 · sqrt 의 0) 오류
+//   · 식 보기 · 계수는 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 다항식의 계수 (높은 차수부터)
+//   lim(f(x), x = 0)                    극한 — x = 0 의 왼쪽 · 오른쪽이 같아야 (다르면 오류) · 정의되지 않는 곳도 됨 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   끝없이 커질 때 · 결과도 inf · -inf 가 될 수 있음
+//   lim(f(x), x = inf, -inf)            두 방향이 같을 때만 값 하나 (다르면 오류)
+//   · 다항식 · 유리식은 차수로 정확히 (a 가 남으면 avM.formula 로 식: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 그 밖은 수치: 10^-2 … 10^-15 (또는 10 … 10^14) 로 다가가다 값이 자리 잡는 곳 · 약 10^-7 까지 · 흔들리는 함수 (sin(x), x → inf) 는 극한이 없어 오류
+//   · lim 의 x 는 이 식만의 변수 (바깥 x 와 상관없음) · dfc 의 x 는 지금 있는 x
+//   · 결과가 다른 변수에 기대면 함수로 쓸 수 있음: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
 //
 // ── 복소수 (comp · 0.11.1) ──────────────
@@ -1015,6 +1030,8 @@ run{
 //   avM.isContinuous(axisY=f(x, a), 1)  x = 1 에서 연속이면 1 (bit) — f(1) 이 정의되고, 양쪽에서 다가갈 때 (h = 10^-2 … 10^-12) 차이가 0 으로 줄어듦
 //                                       · 정의역의 끝 (sqrt 의 0) 은 한쪽이 없어 0 · 숫자로 보는 판별이라 아주 작은 뜀 (값의 100만 분의 1 이하) 은 연속으로 봄
 //   avM.funcCount("p")                  그래프 수 (int)
+//   avM.formula(dfc(f(x, a)))           식을 글자로 — dfc · lim · 그냥 식 (예: "3 * a * x ** 2 + b") · x 는 이 식만의 변수
+//   avM.coefs(dfc(f(x)))                x 의 다항식이면 계수 리스트 (높은 차수부터 · 그때의 a, b 값) — avM.roots(avM.coefs(dfc(f(x)))) = 극값 후보
 //   avM.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
 //   avM.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
 //   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번

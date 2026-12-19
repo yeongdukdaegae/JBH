@@ -299,6 +299,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
+        if (advv && (!strcmp(e->name, "formula") || !strcmp(e->name, "coefs"))) {   /* avM.formula(식) → string · avM.coefs(식) → list (x 의 다항식) */
+            if (e->args.n != 1) E(e, "%s 는 식 하나를 넣습니다 — avM.%s(dfc(f(x))) (받은 값: %d개)", e->name, e->name, e->args.n);
+            int t0 = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t0, 0)) E(e->args.v[0], "%s 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t0, e->args.v[0]));
+            e->avmQ = 1; return e->ty = e->name[0] == 'f' ? TY_STRING : TY_LIST;
+        }
         if (advv && !strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → bit */
             if (e->args.n != 2) E(e, "isContinuous 는 값 2개입니다 — avM.isContinuous(axisY=f(x, a), 0) (식 안의 x 를 x0 로 가까이 보냄 · 받은 값: %d개)", e->args.n);
             Node *a0 = e->args.v[0];
@@ -437,6 +442,28 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
+        }
+        if (!e->lib && !uf && (!strcmp(e->name, "dfc") || !strcmp(e->name, "lim"))) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) → float (0.11.1 · advmath.c) */
+            int isD = e->name[0] == 'd';
+            for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && !(!isD && i == 1)) E(e->args.v[i], "'%s=' 은(는) %s", e->args.v[i]->argKey, isD ? "dfc 에서 쓰지 않습니다 — dfc(f(x)) · dfc(f(x), 2)" : "lim 의 둘째 값에만 씁니다 — lim(f(x), x = 0) · lim(f(x), x = inf, -inf)");
+            if (isD) {
+                if (e->args.n < 1 || e->args.n > 2) E(e, "dfc 는 식 하나 (와 차수) 를 넣습니다 — dfc(f(x)) · dfc(f(x, a), 2) (받은 값: %d개)", e->args.n);
+                Info *xi = look(jb_in("x"), sc, ns);
+                if (!xi) E(e, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (avM.setFuncDisplayed 의 axisY= · var dynFunc call d(float x) = dfc(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(dfc(…)))");
+                int t = ex(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "dfc 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                if (e->args.n > 1) { int t2 = ex(e->args.v[1], sc, ns); if (t2 != TY_INT && t2 != TY_ANY) E(e->args.v[1], "dfc 의 둘째 값은 차수 (int · 1 ~ 10) 입니다 (받은 형식: %s)", tyTxt(t2, e->args.v[1])); }
+                e->symQ = 1; return e->ty = TY_FLOAT;
+            }
+            if (e->args.n < 2 || e->args.n > 3) E(e, "lim 은 식과 x 가 다가갈 곳을 넣습니다 — lim(f(x), x = 0) · lim(f(x), x = inf) · lim(f(x), x = inf, -inf) (받은 값: %d개)", e->args.n);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "lim 의 둘째 값은 x = 다가갈 곳 입니다 — lim(f(x), x = 0) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "lim 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+            for (int i = 1; i < e->args.n; i++) {
+                Node *a = e->args.v[i];
+                int isInf = (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf"));
+                if (isInf && !look(jb_in("inf"), sc, ns)) continue;   /* inf · -inf = 끝없이 */
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "lim 의 다가갈 곳은 숫자 · inf · -inf 입니다 (받은 형식: %s)", tyTxt(ta, a));
+            }
+            e->symQ = 2; return e->ty = TY_FLOAT;
         }
         { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : !strcmp(e->name, "compEigenValues") ? 6 : !strcmp(e->name, "compEigenVector") ? 7 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
           if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {

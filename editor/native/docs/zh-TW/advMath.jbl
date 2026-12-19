@@ -44,6 +44,8 @@
 //   avM.isContinuous(axisY=f(x, a), 1)  在 x = 1 處連續則為 1 (bit) — f(1) 有定義, 且從兩側逼近 (h = 10^-2 … 10^-12) 時差值縮小到 0
 //                                       · 定義域端點 (sqrt 的 0) 缺一側, 為 0 · 數值判定: 小於值的百萬分之一的跳躍視為連續
 //   avM.funcCount("p")                  圖形數量 (int)
+//   avM.formula(dfc(f(x, a)))           式子的文字形式 — dfc · lim · 一般運算式 (例: "3 * a * x ** 2 + b") · x 為該式專用變數
+//   avM.coefs(dfc(f(x)))                若為 x 的多項式則回傳係數清單 (從高次開始 · a, b 取當時的值) — avM.roots(avM.coefs(dfc(f(x)))) = 極值候選
 //   avM.showCompCoord("p");             在專用視窗 (800 × 600 · 可調大小) 中顯示平面 "p" — 中心為 0 · 右 = 實部 + · 上 = 虛部 +
 //   avM.hideCompCoord("p");             關閉視窗 (也可點 ×) · 視窗開啟時即使 run 結束程式也會等到關閉
 //   · 不經過 DisPlayer，直接用 SDL 渲染器 · 刻度線只在視窗大小變化時重畫 · 點一次批次繪製

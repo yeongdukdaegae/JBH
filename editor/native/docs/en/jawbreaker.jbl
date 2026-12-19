@@ -157,6 +157,21 @@
 //   · complex eigenvalues of a real matrix come in conjugate pairs (a ± bi) · how: Hessenberg form → shifted QR → inverse iteration for vectors (advMath manual)
 //   · a defective matrix (e.g. [1, 1 | 0, 1]) gives the same vector for a repeated eigenvalue · for symmetric matrices eigenValues is faster and more exact
 //   · a single row holding a complex number, like [1, 2i, 3], is a list, not a matrix
+//
+// ── Derivatives · limits (0.11.1 · symbolic · no Use needed) ──
+//   dfc(f(x, a))                        value of the derivative of f with respect to x (at the current x) — the result is itself a function: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        second derivative (order 1 to 10)
+//   · what can be expanded: + − × ÷ · ** · sin cos tan asin acos atan (degrees) · …Rad (radians) · sqrt · ln · log10 · abs · pow · pi()
+//     functions whose body is a single returnVal(expr); · dynFunc (its current body) — loops, several statements, floor, round, random cannot be differentiated (error)
+//   · other variables (a, b) stay symbolic and use their values when computed · an error if the derivative is undefined at that x (abs at 0 · sqrt at 0)
+//   · formula and coefficients in advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → polynomial coefficients (highest first)
+//   lim(f(x), x = 0)                    limit — left and right of 0 must agree (otherwise an error) · works where f is undefined (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
+//   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
+//   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · otherwise numeric: approach with 10^-2 … 10^-15 (or 10 … 10^14) and take where the values settle · about 10^-7 · oscillating functions (sin(x), x → inf) have no limit (error)
+//   · the x of lim belongs to that expression only (unrelated to an outer x) · the x of dfc is the x in scope
+//   · a result that depends on other variables can be used as a function: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
 //
 // ── Complex numbers (comp · 0.11.1) ──────
