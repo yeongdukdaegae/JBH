@@ -218,9 +218,9 @@ static NodeList argsList(void) {
     const char *fn = argsFor; argsFor = NULL;
     NodeList a = {0}; opx("(");
     if (!isOp(")")) { for (;;) {
-        if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — avM.setFuncDisplayed · avM.isContinuous 만 */
+        if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — gph.setFuncDisplayed · avM.isContinuous 만 */
             Tok *k = T();
-            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim") && strcmp(fn, "solve") && strcmp(fn, "taylor") && strcmp(fn, "tagn") && strcmp(fn, "tagnVal") && strcmp(fn, "ode") && strcmp(fn, "odeSystem"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous · lim · solve · taylor · tagn · tagnVal · ode · odeSystem 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
+            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim") && strcmp(fn, "solve") && strcmp(fn, "taylor") && strcmp(fn, "tagn") && strcmp(fn, "tagnVal") && strcmp(fn, "ode") && strcmp(fn, "odeSystem"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 gph.setFuncDisplayed · avM.isContinuous · lim · solve · taylor · tagn · tagnVal · ode · odeSystem 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
             S->p += 2; Node *e = expr(); e->argKey = k->v; nl_push(&a, e);
         } else nl_push(&a, expr());
         if (isOp(",")) { S->p++; continue; } break; } }

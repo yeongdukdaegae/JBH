@@ -1,5 +1,6 @@
 Use jawbreaker call jaw;
 Use advMath call avM;
+Use Graphite call gph;
 // (0.11.1) 비대칭 행렬의 고윳값 (comp) · advMath 렌더리스 복소좌표계
 var matrix[2, 2] call rot = [0, -1 | 1, 0];
 var matrix[3, 3] call a = [1, 2, 3 | 4, 5, 6 | 7, 8, 10];
@@ -99,32 +100,32 @@ run{
     avM.setCompCoord("p");
     print("reset p " + avM.pointCount("p") + " q " + avM.pointCount("q"));
     avM.removeCompCoord("q");
-    avM.setGrid("p", 0.5);
-    avM.hideCompCoord("p");   // 창 없이 (열지 않은 창을 닫아도 됨)
+    gph.setGrid("p", 0.5);
+    gph.hideCompCoord("p");   // 창 없이 (열지 않은 창을 닫아도 됨)
     print("grid ok " + avM.pointCount("p"));
-    avM.setGridAxis("p", 1, 0.25);
-    avM.setVector([0, 0], [2, 1], "v1", "p");
-    avM.setVector(1 - 1i, [3, 0.5], "v2", "p", "#33ccff");
-    avM.setVector([0, 0], [1, 1], "v1", "p", 114514);   // 같은 id → 바꿔 놓음
+    gph.setGridAxis("p", 1, 0.25);
+    gph.setVector([0, 0], [2, 1], "v1", "p");
+    gph.setVector(1 - 1i, [3, 0.5], "v2", "p", "#33ccff");
+    gph.setVector([0, 0], [1, 1], "v1", "p", 114514);   // 같은 id → 바꿔 놓음
     avM.setCompCoord("q");
-    avM.setVector([0, 0], [0, 1], "w", "q");
-    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v2") + " " + avM.hasVector("p", "w") + " " + avM.vectorCount("q"));
-    avM.removeVector("p", "v1");
-    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v1"));
-    avM.clearVectors("p");
-    print("vec " + avM.vectorCount("p"));
-    avM.setZoom("p", 0.25);
-    print("zoom " + avM.zoom("p") + " " + avM.zoom("q"));
-    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));
-    avM.setFuncDisplayed("p", axisY=inv(x));
-    avM.setFuncDisplayed("p", axisY=sqrt(x) + idiv(1, floor(x)));   // 정의 안 되는 곳 (음수 · 0 으로 나눔) 은 끊김
-    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));                  // 같은 자리가 아니면 새 그래프
-    avM.setZoom("p", 3);   // 그래프를 그 배율로 다시 계산
-    avM.setGridAxis("p", 1, 2);
-    print("funcs " + avM.funcCount("p") + " kk " + kk + " c0 " + c0);
+    gph.setVector([0, 0], [0, 1], "w", "q");
+    print("vec " + gph.vectorCount("p") + " " + gph.hasVector("p", "v2") + " " + gph.hasVector("p", "w") + " " + gph.vectorCount("q"));
+    gph.removeVector("p", "v1");
+    print("vec " + gph.vectorCount("p") + " " + gph.hasVector("p", "v1"));
+    gph.clearVectors("p");
+    print("vec " + gph.vectorCount("p"));
+    gph.setZoom("p", 0.25);
+    print("zoom " + gph.zoom("p") + " " + gph.zoom("q"));
+    gph.setFuncDisplayed("p", axisY=para(x, kk, c0));
+    gph.setFuncDisplayed("p", axisY=inv(x));
+    gph.setFuncDisplayed("p", axisY=sqrt(x) + idiv(1, floor(x)));   // 정의 안 되는 곳 (음수 · 0 으로 나눔) 은 끊김
+    gph.setFuncDisplayed("p", axisY=para(x, kk, c0));                  // 같은 자리가 아니면 새 그래프
+    gph.setZoom("p", 3);   // 그래프를 그 배율로 다시 계산
+    gph.setGridAxis("p", 1, 2);
+    print("funcs " + gph.funcCount("p") + " kk " + kk + " c0 " + c0);
     print("cont " + avM.isContinuous(axisY=para(x, kk, c0), 1) + avM.isContinuous(axisY=inv(x), 0) + avM.isContinuous(axisY=inv(x), 2) + avM.isContinuous(axisY=floor(x), 1) + avM.isContinuous(axisY=floor(x), 1.5) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=tanRad(x), pi() / 2) + avM.isContinuous(axisY=sqrt(x), 0) + avM.isContinuous(axisY=idiv(1, floor(x)), 0.5));
-    avM.clearFuncs("p");
-    print("funcs " + avM.funcCount("p"));
+    gph.clearFuncs("p");
+    print("funcs " + gph.funcCount("p"));
     // 기호 미분 · 극한 (dfc · lim)
     print("dfc " + avM.formula(dfc(cub(x, pa, pb))) + " | " + avM.formula(dfc(cub(x, pa, pb), 2)) + " | " + dcub(2) + " | " + avM.coefs(dfc(cub(x, pa, pb))));
     print("dfc2 " + avM.formula(dfc(ln(x * x + 1))) + " | " + avM.formula(dfc(sin(x))) + " | " + avM.formula(dfc((x + 1) / (x - 1))) + " | " + avM.formula(dfc(x ** x)));
@@ -139,6 +140,6 @@ run{
     var list call pend = odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 2, 2);
     var list call p2 = pend[3];
     print("ode " + (abs(ode(-0.5 * y, t = 0, 4, y = 10) - 1.353352832366127) + abs(ode(y * (1 - y), t = 0, 5, y = 0.1) - 1 / (1 + 9 * 2.718281828459045 ** -5.0)) + abs(ode(cosRad(t), t = 0, 3, y = 0) - sinRad(3)) + abs(oend[2] - 1) + abs(oend[3]) < 0.000000000001) + " " + osc.length + " " + round(p2[2] * 1000000) + " " + round(p2[3] * 1000000));
-    avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
-    print("dgraph " + avM.funcCount("p"));
+    gph.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
+    print("dgraph " + gph.funcCount("p"));
 }

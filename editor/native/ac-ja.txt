@@ -251,23 +251,23 @@ Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · この行から数学機能 (solve · lim · dfc · taylor · ode · A \ b) を quatro (256 ビット · 約 71 桁) で — 元に戻せない
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 複素平面を消す
-advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 目盛り間隔 (100 ピクセル = 1 間隔 · 5 間隔ごとに太線)
-advMath	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	advMath · 軸ごとの目盛り間隔 (横 = 実軸 · 縦 = 虚軸)
-advMath	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	advMath · ウィンドウの拡大率 (2 = 2 倍 · 縮小で目盛りが粗く)
-advMath	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	advMath · ベクトル (矢印) · 色は省略可
-advMath	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	advMath · ベクトルを消す
-advMath	clearVectors	builtin	(string.plane)	clearVectors("$0");	advMath · ベクトルをすべて消す
-advMath	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	advMath · ベクトルがあれば 1 (bit)
-advMath	vectorCount	builtin	(string.plane)	vectorCount("$0")	advMath · ベクトルの数 (int)
-advMath	zoom	builtin	(string.plane)	zoom("$0")	advMath · 今の拡大率 (float)
-advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	advMath · 関数のグラフ (axisY=f(x, a) · x は横軸 · 不連続で切る)
-advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · グラフをすべて消す
+Graphite	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	Graphite · 目盛り間隔 (100 ピクセル = 1 間隔 · 5 間隔ごとに太線)
+Graphite	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	Graphite · 軸ごとの目盛り間隔 (横 = 実軸 · 縦 = 虚軸)
+Graphite	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	Graphite · ウィンドウの拡大率 (2 = 2 倍 · 縮小で目盛りが粗く)
+Graphite	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	Graphite · ベクトル (矢印) · 色は省略可
+Graphite	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	Graphite · ベクトルを消す
+Graphite	clearVectors	builtin	(string.plane)	clearVectors("$0");	Graphite · ベクトルをすべて消す
+Graphite	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	Graphite · ベクトルがあれば 1 (bit)
+Graphite	vectorCount	builtin	(string.plane)	vectorCount("$0")	Graphite · ベクトルの数 (int)
+Graphite	zoom	builtin	(string.plane)	zoom("$0")	Graphite · 今の拡大率 (float)
+Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 関数のグラフ (axisY=f(x, a) · x は横軸 · 不連続で切る)
+Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · グラフをすべて消す
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · x0 で連続なら 1 (bit)
-advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · グラフの数 (int)
+Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · グラフの数 (int)
 advMath	formula	builtin	(float.expr)	formula($0)	advMath · 式を文字で (dfc · lim も)
 advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 多項式の係数リスト (高い次数から)
-advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 平面を専用ウィンドウに表示 (DisPlayer なし · 変化時のみ再描画)
-advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 平面のウィンドウを閉じる
+Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · 平面を専用ウィンドウに表示 (DisPlayer なし · 変化時のみ再描画)
+Graphite	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	Graphite · 平面のウィンドウを閉じる
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 点を置く (同じ名前なら移動)
 advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 点を消す
 advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 点をすべて消す
@@ -665,7 +665,9 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Neuron	lib			
 @lib	Neuron	lib			
 @lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

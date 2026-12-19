@@ -46,6 +46,7 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 static int BIGLIT, NINF;   /* 큰 정수 글자 · jaw.setInfinite 수 (검사가 끝난 뒤 bigMark) */
 #define NN_ID "Neuron"   /* 머신러닝 (Use Neuron call nn; · neuron.c) */
 #define ADV_ID "advMath"   /* 고급 수학 · 렌더리스 복소좌표계 (Use advMath call avM; · advmath.c) */
+#define GPH_ID "Graphite"  /* advMath 의 하위 기능 · 그래프 시각화 (Use Graphite call gph; · 창 · 눈금 · 벡터 · 함수 그래프 · advmath.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define OPX_ID "optix"      /* 빛 (obJector 하위 · 옛 oje 빛은 레거시) */
 #define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c) */
@@ -113,9 +114,10 @@ static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_
     {"setEnsemble",2,{S_,I_}},{"setInterval",2,{S_,F_}},{"crossValidate",3,{S_,I_,I_}},{"predictInterval",2,{S_,A_}},
     {"setRegression",3,{S_,I_,I_}},{"setInteraction",2,{S_,B_}},{"setRobust",2,{S_,B_}},{"summary",1,{S_}},{"optimum",2,{S_,S_}},{"meanInterval",2,{S_,A_}},
     {"setSplit",2,{S_,S_}},{"setGroup",2,{S_,A_}},{"setGroupColumn",2,{S_,A_}},{"importance",3,{S_,S_,I_}},{NULL}};
-static const Spec ADV_FUNCS[] = {{"setQuatroMode",0,{0}},{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},
-    {"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setGrid",2,{S_,F_}},{"setGridAxis",3,{S_,F_,F_}},{"setZoom",2,{S_,F_}},{"setFuncDisplayed",2,{S_,F_}},{"clearFuncs",1,{S_}},{"setVector",5,{A_,A_,S_,S_,C_}},{"removeVector",2,{S_,S_}},{"clearVectors",1,{S_}},{"showCompCoord",1,{S_}},{"hideCompCoord",1,{S_}},{"setField",4,{S_,A_,A_,A_}},{"fillField",3,{S_,S_,A_}},{"exportField",2,{S_,S_}},{NULL}};
-#define ADV_VAL_LIST "point(\"평면\", \"A\") · hasPoint(\"평면\", \"A\") · pointCount(\"평면\") · dist(\"평면\", \"A\", \"B\") · angle(\"평면\", \"A\") · fieldAt(\"평면\", x, y) · fieldCount · fieldZ · fieldWidth(\"평면\") · fieldHeight(\"평면\") · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도) · hasVector · vectorCount · zoom · funcCount(\"평면\") · isContinuous(axisY=f(x), x0) · formula(식) · coefs(식)"
+static const Spec ADV_FUNCS[] = {{"setQuatroMode",0,{0}},{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},{"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setField",4,{S_,A_,A_,A_}},{"fillField",3,{S_,S_,A_}},{"exportField",2,{S_,S_}},{NULL}};
+static const Spec GPH_FUNCS[] = {{"setGrid",2,{S_,F_}},{"setGridAxis",3,{S_,F_,F_}},{"setZoom",2,{S_,F_}},{"setFuncDisplayed",2,{S_,F_}},{"clearFuncs",1,{S_}},{"setVector",5,{A_,A_,S_,S_,C_}},{"removeVector",2,{S_,S_}},{"clearVectors",1,{S_}},{"showCompCoord",1,{S_}},{"hideCompCoord",1,{S_}},{NULL}};
+#define GPH_VAL_LIST "hasVector(\"평면\", \"id\") · vectorCount(\"평면\") · zoom(\"평면\") · funcCount(\"평면\")"
+#define ADV_VAL_LIST "point(\"평면\", \"A\") · hasPoint(\"평면\", \"A\") · pointCount(\"평면\") · dist(\"평면\", \"A\", \"B\") · angle(\"평면\", \"A\") · fieldAt(\"평면\", x, y) · fieldCount · fieldZ · fieldWidth(\"평면\") · fieldHeight(\"평면\") · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도) · isContinuous(axisY=f(x), x0) · formula(식) · coefs(식)"
 #define NN_VAL_LIST "loss(\"모델\") · valLoss(\"모델\") · metric(\"모델\", \"r2\", \"val\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\") · isStopped(\"모델\") · coef(\"회귀\", \"항\", \"p\")"
 /* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
 static const char *DBG_IDS[256]; static int NDBG;
@@ -137,7 +139,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, NN_ID) || !strcmp(l, ADV_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, NN_ID) || !strcmp(l, ADV_ID) || !strcmp(l, GPH_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
 static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }

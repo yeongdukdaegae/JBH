@@ -12,7 +12,7 @@ def load_specs():
         T[m.group(1)]=dict(L)
     return T
 SP=load_specs()
-LIBT={'DisPlayer':['DIS_FUNCS'],'obJector':['OJE_FUNCS','DIS_FUNCS'],'Canvas':['CAN_FUNCS'],'Magellan':['MAG_FUNCS'],'soundMaster':['SND_FUNCS'],'SeongBin':['CAM_FUNCS'],'YunMint':['YUN_FUNCS'],'jook':['BOX_FUNCS'],'colliders':['COL_FUNCS'],'jawbreaker':['BUILTINS'],'Zerver':['ZER_FUNCS'],'Locmitt':['LM_FUNCS'],'PageJaw':['PJ_FUNCS'],'Store':['STORE_FUNCS'],'Neuron':['NN_FUNCS'],'advMath':['ADV_FUNCS'],'optix':['OPX_FUNCS','OPX_BM1'],'Terra':['TRA_FUNCS'],'Fluwery':['FLW_FUNCS'],'GLManager':['GLM_FUNCS'],'SteamFunk':['SFK_FUNCS3','SFK_FUNCS2'],'wakppuBall':['WAK_FUNCS3','WAK_FUNCS2'],'KefRame':['KEF_FUNCS3','KEF_FUNCS2']}
+LIBT={'DisPlayer':['DIS_FUNCS'],'obJector':['OJE_FUNCS','DIS_FUNCS'],'Canvas':['CAN_FUNCS'],'Magellan':['MAG_FUNCS'],'soundMaster':['SND_FUNCS'],'SeongBin':['CAM_FUNCS'],'YunMint':['YUN_FUNCS'],'jook':['BOX_FUNCS'],'colliders':['COL_FUNCS'],'jawbreaker':['BUILTINS'],'Zerver':['ZER_FUNCS'],'Locmitt':['LM_FUNCS'],'PageJaw':['PJ_FUNCS'],'Store':['STORE_FUNCS'],'Neuron':['NN_FUNCS'],'advMath':['ADV_FUNCS'],'Graphite':['GPH_FUNCS'],'optix':['OPX_FUNCS','OPX_BM1'],'Terra':['TRA_FUNCS'],'Fluwery':['FLW_FUNCS'],'GLManager':['GLM_FUNCS'],'SteamFunk':['SFK_FUNCS3','SFK_FUNCS2'],'wakppuBall':['WAK_FUNCS3','WAK_FUNCS2'],'KefRame':['KEF_FUNCS3','KEF_FUNCS2']}
 TN={'I_':'int','F_':'float','S_':'string','B_':'bit','C_':'color','L_':'list','A_':'any','J_':'json','CP':'compound','M12':'mat12','M13':'mat13'}
 TW=r'(?:int|float|double|string|bit|color|colour|list|json|compound|any|matrix|mat12|mat13|bool)'
 def split_top(s):

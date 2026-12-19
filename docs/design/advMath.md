@@ -2,6 +2,13 @@
 
 `Use advMath call avM;` · 코드 `runtime/src/advmath.c` · 검사 `check/c01_tables.c` (ADV_FUNCS) · `check/c03_expr.c` (값) · 실행 `run/u06_builtins.c` · `run/u03_eval.c`.
 
+## Graphite (하위 기능 · 0.11.1)
+
+- 그래프 시각화를 `Use Graphite call gph;` 로 나눔 (사용자 결정): 창 (`showCompCoord` · `hideCompCoord`) · 눈금 · 축 (`setGrid` · `setGridAxis`) · 줌 (`setZoom`) · 벡터 (`setVector` · `removeVector` · `clearVectors`) · 함수 그래프 (`setFuncDisplayed` · `clearFuncs`) · 값 `hasVector` · `vectorCount` · `zoom` · `funcCount`.
+- advMath 에 남는 것 = 계산: 평면 · 점 · 사상 · 계산 격자 (field) · 복소 함수 · `isContinuous` · `formula` · `coefs` · `setQuatroMode`.
+- 평면은 같은 표를 씀 (`avM.setCompCoord("p")` 로 만든 "p" 를 `gph.setGrid("p", 1)` 이 그대로 받음). 실행은 같은 `advmath.c` (검사 표만 `GPH_FUNCS` 로 나눔).
+- 하위 기능이라 같은 파일에 `Use advMath` 가 없으면 검사 오류. 옛 이름 (`avM.setGrid` 등) 을 쓰면 "Graphite 로 옮겼습니다" 안내, 반대로 `gph.setCompCoord` 는 "advMath 에 있습니다" 안내.
+
 ## 렌더리스
 
 - 화면 · 창 · GPU 를 쓰지 않는 계산 전용 공간. 그리기와 계산을 나눠, 같은 입력이면 서버 · `--no-box` · 웹 (wasm) · APK 에서 같은 표를 만듦.
@@ -44,7 +51,7 @@
 - 렌더리스가 그리기를 빠르게 하지는 않음 — 나중에 칸마다 그리면 그 비용은 그대로.
 - 재다가 찾은 것: comp 자리의 정수 나눗셈이 정수로 계산되던 것 (`var comp call c = 7 / 2` 가 3) → float 자리처럼 3.5 로 고침.
 
-## 창 (avM.showCompCoord · 0.11.1)
+## 창 (gph.showCompCoord · 0.11.1)
 
 - DisPlayer 를 거치지 않고 SDL 렌더러로 바로 그림 (오브젝트 · 장면 · 물리 없음). 창은 주 스레드 (`run/u07_start.c` 의 화면 차례 · GIL 안) 에서만 만들고 그림 — 스크립트는 바라는 상태만 적음. 이벤트는 `rd_poll` 이 `avm_event` 로 넘김 (DisPlayer 창이 없으면 `avm_frame` 이 직접).
 - 평면의 `seq` 가 바뀔 때만 다시 그림 (점 · 사상 · 눈금 등 모든 명령이 `seq++`). 눈금선은 창 크기가 바뀔 때만 텍스처 한 장에.

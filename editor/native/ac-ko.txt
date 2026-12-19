@@ -251,23 +251,23 @@ Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 이 줄부터 수학 기능 (solve · lim · dfc · taylor · ode · A \ b) 을 quatro (256비트 · 약 71자리) 로 — 되돌릴 수 없음
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 복소평면을 지움
-advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 눈금 간격 (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선)
-advMath	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	advMath · 축마다 눈금 간격 (가로 = 실수축 · 세로 = 허수축)
-advMath	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	advMath · 창 확대 배율 (2 = 두 배 · 줄이면 눈금이 성기게)
-advMath	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	advMath · 벡터 (화살표) · 색은 생략 가능
-advMath	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	advMath · 벡터 지우기
-advMath	clearVectors	builtin	(string.plane)	clearVectors("$0");	advMath · 벡터 모두 지우기
-advMath	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	advMath · 벡터가 있으면 1 (bit)
-advMath	vectorCount	builtin	(string.plane)	vectorCount("$0")	advMath · 벡터 수 (int)
-advMath	zoom	builtin	(string.plane)	zoom("$0")	advMath · 지금 확대 배율 (float)
-advMath	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	advMath · 함수 그래프 (axisY=f(x, a) · x 는 가로축 · 불연속은 끊음)
-advMath	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	advMath · 그래프 모두 지우기
+Graphite	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	Graphite · 눈금 간격 (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선)
+Graphite	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	Graphite · 축마다 눈금 간격 (가로 = 실수축 · 세로 = 허수축)
+Graphite	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	Graphite · 창 확대 배율 (2 = 두 배 · 줄이면 눈금이 성기게)
+Graphite	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	Graphite · 벡터 (화살표) · 색은 생략 가능
+Graphite	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	Graphite · 벡터 지우기
+Graphite	clearVectors	builtin	(string.plane)	clearVectors("$0");	Graphite · 벡터 모두 지우기
+Graphite	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	Graphite · 벡터가 있으면 1 (bit)
+Graphite	vectorCount	builtin	(string.plane)	vectorCount("$0")	Graphite · 벡터 수 (int)
+Graphite	zoom	builtin	(string.plane)	zoom("$0")	Graphite · 지금 확대 배율 (float)
+Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 함수 그래프 (axisY=f(x, a) · x 는 가로축 · 불연속은 끊음)
+Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · 그래프 모두 지우기
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · x0 에서 연속이면 1 (bit)
-advMath	funcCount	builtin	(string.plane)	funcCount("$0")	advMath · 그래프 수 (int)
+Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · 그래프 수 (int)
 advMath	formula	builtin	(float.expr)	formula($0)	advMath · 식을 글자로 (dfc · lim 도)
 advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 다항식의 계수 리스트 (높은 차수부터)
-advMath	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	advMath · 평면을 전용 창에 보여 줌 (DisPlayer 없이 · 바뀔 때만 다시 그림)
-advMath	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	advMath · 평면 창을 닫음
+Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · 평면을 전용 창에 보여 줌 (DisPlayer 없이 · 바뀔 때만 다시 그림)
+Graphite	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	Graphite · 평면 창을 닫음
 advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)
 advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 점을 지움
 advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 점을 모두 지움
@@ -665,7 +665,9 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	Neuron	lib			
 @lib	Neuron	lib			
 @lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

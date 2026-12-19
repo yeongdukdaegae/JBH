@@ -1,6 +1,6 @@
 /* check/c03_expr.c — 식 검사 (ex)
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
-/* 식 안의 x = 가로축 값 (float · 이 식만의 변수) — avM.setFuncDisplayed · isContinuous */
+/* 식 안의 x = 가로축 값 (float · 이 식만의 변수) — gph.setFuncDisplayed · avM.isContinuous */
 static int ex(Node *e, InfoMap **sc, int ns);
 static int exX(Node *a, InfoMap **sc, int ns) {
     InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
@@ -318,13 +318,24 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int t1 = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], t1, 0)) E(e->args.v[1], "isContinuous 의 둘째 값은 x0 (숫자) 입니다 — 받은 형식: %s", tyTxt(t1, e->args.v[1]));
             e->avmQ = 1; return e->ty = TY_BIT;
         }
+        int gphv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), GPH_ID);
+        if (gphv) {   /* gph.hasVector · vectorCount · zoom · funcCount (advmath.c) */
+            static const struct { const char *n; int na; int ty; } GQ[] = {{"hasVector",2,TY_BIT},{"vectorCount",1,TY_INT},{"zoom",1,TY_FLOAT},{"funcCount",1,TY_INT},{NULL}};
+            int q = 0; while (GQ[q].n && strcmp(GQ[q].n, e->name)) q++;
+            if (!mod_uses_lib(M, ADV_ID)) E(e, "Graphite 는 advMath 의 하위 기능입니다 — 같은 파일 위쪽에 Use advMath call avM; 도 쓰십시오");
+            if (!GQ[q].n) E(e, "Graphite 에 '%s' 값이 없습니다%s (값: %s · 명령: %s)", e->name, strcmp(e->name, "isContinuous") ? "" : " — 계산 값은 advMath 에 있습니다 (avM.…)", GPH_VAL_LIST, specList(GPH_FUNCS, "gph.", 0));
+            if (e->args.n != GQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, GQ[q].na, e->args.n);
+            for (int i = 0; i < GQ[q].na; i++) { Node *a = e->args.v[i]; int t = ex(a, sc, ns); if (!fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 %s (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, i ? "벡터 id" : "복소평면 아이디", tyTxt(t, a)); }
+            e->avmQ = 1; return e->ty = GQ[q].ty;
+        }
         if (advv) {   /* avM.point("A") · dist · angle · fieldAt · roots · conj · exp … (advmath.c) */
             static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
-                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"hasVector",2,"ps",TY_BIT},{"vectorCount",1,"p",TY_INT},{"zoom",1,"p",TY_FLOAT},{"funcCount",1,"p",TY_INT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
+                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
                 {"fieldAt",3,"pnn",TY_COMP},{"fieldCount",3,"pnn",TY_INT},{"fieldZ",3,"pnn",TY_COMP},{"fieldWidth",1,"p",TY_INT},{"fieldHeight",1,"p",TY_INT},
                 {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
             int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;
-            if (!AQ[q].n) E(e, "advMath 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0));
+            if (!AQ[q].n) { int gv = !strcmp(e->name, "hasVector") || !strcmp(e->name, "vectorCount") || !strcmp(e->name, "zoom") || !strcmp(e->name, "funcCount");
+                E(e, "advMath 에 '%s' 값이 없습니다%s (값: %s · 명령: %s)", e->name, gv ? " — 그래프 시각화 값은 Graphite 로 옮겼습니다: Use Graphite call gph; 를 쓰고 gph.… 로" : "", ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0)); }
             if (e->args.n != AQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, AQ[q].na, e->args.n);
             for (int i = 0; i < AQ[q].na; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns); char k = AQ[q].sig[i];
@@ -508,7 +519,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (isD) {
                 if (e->args.n < 1 || e->args.n > 2) E(e, "dfc 는 식 하나 (와 차수) 를 넣습니다 — dfc(f(x)) · dfc(f(x, a), 2) (받은 값: %d개)", e->args.n);
                 Info *xi = look(jb_in("x"), sc, ns);
-                if (!xi) E(e, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (avM.setFuncDisplayed 의 axisY= · var dynFunc call d(float x) = dfc(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(dfc(…)))");
+                if (!xi) E(e, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (gph.setFuncDisplayed 의 axisY= · var dynFunc call d(float x) = dfc(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(dfc(…)))");
                 int t = ex(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "dfc 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
                 if (e->args.n > 1) { int t2 = ex(e->args.v[1], sc, ns); if (t2 != TY_INT && t2 != TY_ANY) E(e->args.v[1], "dfc 의 둘째 값은 차수 (int · 1 ~ 10) 입니다 (받은 형식: %s)", tyTxt(t2, e->args.v[1])); }
                 e->symQ = 1; return e->ty = TY_FLOAT;

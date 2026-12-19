@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
-- **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount`, continuity test `isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
+- **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; **graph visualization is the sub-library Graphite** (`Use Graphite call gph;`, used in the same file as advMath, the following commands are `gph.`): window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount` (end of gph), continuity test `avM.isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
 - **0.11.1 math (no Use)**: `rt(x, n)` n-th root (odd roots of negatives are real · also in dfc · lim) · `solve(f(x), x = 1)` (Newton) · `solve(f(x), x = a, b)` (interval · signs must differ) → x where f(x) = 0 (to the last digit · error if no root) · matrix `A \ b` linear systems (b is matrix[n, k] · square = exact · more rows = least squares · singular = error) — `\` between numbers is an error. · `taylor(f(x), x = c, n)` Taylor polynomial (value at the current x · expression via `avM.formula`) · `tagn(f(x), x = c)` tangent line · `tagnVal(f(x), x = c)` tangent slope (without c, at the current x) · `ode(f(t, y), t = t0, t1, y = y0)` y(end) of an ODE · `odeSystem([exprs…], var = initial …, t = t0, t1, steps)` systems → `[[t, y1, …], …]` (Dormand–Prince adaptive steps · about 1e-13 · number literals have no exponent form like 1e-12) · matrix decompositions `luOf(a)` → `d["L"]` `d["U"]` `d["P"]` (P a = L U) · `qrOf(a)` → Q · R · `svdOf(a)` → U · S · V · `rank(a)` · `cond(a)` · `pinv(a)`
 - **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
 - **0.11.1 256-bit real quatro**: `var quatro call q = 1 / 3;` → 71 digits (IEEE binary256, upward-compatible with double). Any expression with q reads its numbers at 256 bits too. `+ - * / % **`, comparisons, `sqrt ln log sin cos tan asin acos atan pow rt abs` (correctly rounded / to the last digit). `floor ceil round` → int. `var data call d = q;` = 32 bytes (big-endian), back with `var quatro call r = d;`. Into a float it rounds to double; not directly into an int. No `&&` `||` `!`. Functions using quatro are not compiled. After `avM.setQuatroMode();` (advMath, cannot be undone) `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` compute at 256 bits and return quatro (matrices stay double).
@@ -233,7 +233,7 @@ Example projects are in the repository's `examples/` folder (arcade · jook · s
 
 # Appendix: full built-in reference (English, same as JawBreaker Dev.)
 
-Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · advMath · Locmitt
+Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · advMath · Graphite · Locmitt
 
 ## Appendix · jawbreaker
 
@@ -2634,34 +2634,12 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   avM.rotatePoints("p", 90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
 //
-// ── Showing it in a window (grid · points · not through DisPlayer) ──
-//   avM.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
-//   avM.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
-//   avM.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
-//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · avM.zoom("p") = current zoom
-//   avM.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
-//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
-//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
-//
-// ── Function graphs · continuity ──
-//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
-//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
-//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · avM.clearFuncs("p"); removes all
-//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
-//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
-//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
-//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
-//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+// ── Continuity · formulas ──
 //   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
 //                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · exact via symbolic limits when the expression can be expanded (left and right limits = f(x0)) · otherwise numeric (a tiny jump may go unnoticed)
-//   avM.funcCount("p")                  number of graphs (int)
 //   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
 //   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
-//   avM.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
-//   avM.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
-//   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch
-//   · redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)
-//   · where there is no screen (server · CI · web) it says so once and only computes (renderless)
+//   graph visualization (window · grid · zoom · vectors · function graphs) is in Graphite — Use Graphite call gph; (Graphite.jbl)
 //
 // ── Computation grid (field · split the plane into cells and compute each) ──
 //   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
@@ -2708,6 +2686,40 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //
 //   · eigenvalues of non-symmetric matrices: jawbreaker's compEigenValues(m) · compEigenVector(m, k) (lists of comp)
 //   · the complex type comp: the "Complex numbers" section of the jawbreaker manual
+```
+
+## Appendix · Graphite
+
+```jb
+// Graphite — advMath sub-library · graph visualization (0.11.1) (read-only manual)
+//   Use advMath call avM;   Use Graphite call gph;   (used together with advMath · planes are made with avM.setCompCoord("p");)
+//   · computing (points · maps · fields · isContinuous · formula) is advMath · showing (window · grid · axes · zoom · vectors · function graphs) is Graphite
+//
+// ── Graph visualization (window · grid · axes · zoom · vectors) ──
+//   gph.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
+//   gph.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
+//   gph.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
+//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · gph.zoom("p") = current zoom
+//   gph.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
+//   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
+//   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//
+// ── Function graphs ──
+//   gph.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
+//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
+//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · gph.clearFuncs("p"); removes all
+//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
+//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
+//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
+//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
+//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+//   gph.funcCount("p")                  number of graphs (int)
+//   gph.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
+//   gph.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
+//   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch
+//   · redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)
+//   · where there is no screen (server · CI · web) it says so once and only computes (renderless)
+//
 ```
 
 ## Appendix · Locmitt

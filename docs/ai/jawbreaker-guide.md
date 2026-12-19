@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
-- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · **그래프 시각화는 하위 기능 Graphite** (`Use Graphite call gph;` · advMath 와 같은 파일에 같이 Use · 아래 명령은 `gph.` 로): 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · (여기까지 gph) · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
 - **0.11.1 수학 (Use 없이)**: `rt(x, n)` n 제곱근 (음수의 홀수 제곱근은 실수 · dfc · lim 에서도) · `solve(f(x), x = 1)` (뉴턴) · `solve(f(x), x = a, b)` (구간 · 부호가 달라야) → f(x) = 0 인 x (끝자리까지 · 근이 없으면 오류) · 행렬 `A \ b` 연립방정식 (b 는 matrix[n, k] · 정사각 = 정확히 · 행이 더 많으면 최소제곱 · 특이하면 오류) — 숫자끼리 `\` 는 오류. · `taylor(f(x), x = c, n)` 테일러 다항식 (값은 지금 x · 식은 `avM.formula`) · `tagn(f(x), x = c)` 접선 · `tagnVal(f(x), x = c)` 접선 기울기 (c 를 빼면 지금 x) · `ode(f(t, y), t = t0, t1, y = y0)` 미분방정식의 y(끝) · `odeSystem([식…], 변수 = 처음 값 …, t = t0, t1, 칸)` 연립 → `[[t, y1, …], …]` (Dormand–Prince 적응 걸음 · 약 1e-13 · 숫자에 1e-12 같은 지수 표기는 못 씀) · 행렬 분해 `luOf(a)` → `d["L"]` `d["U"]` `d["P"]` (P a = L U) · `qrOf(a)` → Q · R · `svdOf(a)` → U · S · V · `rank(a)` · `cond(a)` · `pinv(a)`
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.11.1 256비트 실수 quatro**: `var quatro call q = 1 / 3;` → 71자리 (IEEE binary256 · double 의 위 호환). q 가 든 식은 숫자까지 256비트로 읽음. `+ - * / % **` · 비교 · `sqrt ln log sin cos tan asin acos atan pow rt abs` (정확히 반올림 / 마지막 자리까지). `floor ceil round` → int. `var data call d = q;` = 32바이트 (큰 끝부터), `var quatro call r = d;` 로 되돌림. float 에 넣으면 double 로 반올림, int 에는 직접 못 넣음. `&&` `||` `!` 안 됨. quatro 를 쓰는 함수는 컴파일되지 않음. `avM.setQuatroMode();` (advMath · 되돌릴 수 없음) 이후 `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` 가 256비트로 계산하고 quatro 를 돌려줌 (행렬은 double 그대로).
@@ -241,7 +241,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Neuron · advMath · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Neuron · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -1046,34 +1046,12 @@ run{
 //   avM.rotatePoints("p", 90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
 //   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
 //
-// ── 창으로 보기 (눈금 · 점 · DisPlayer 와 다른 길) ──
-//   avM.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 검은 바탕 · 실수축 · 허수축은 흰색 · 기본 1
-//   avM.setGridAxis("p", 1, 0.25);      축마다 눈금 간격 — 값1 = 가로 (실수축) · 값2 = 세로 (허수축) · 100 픽셀이 간격 하나 (setGrid 는 둘을 같게)
-//   avM.setZoom("p", 2);                창 확대 배율 — 2 = 두 배 크게 · 0.5 = 절반 · 가운데 (0) 는 그대로 · 기본 1 · 계산 값은 바뀌지 않음 (그림만)
-//                                       · 줄이면 선 사이가 20 픽셀보다 좁아지지 않게 5 간격씩 묶어 성기게 그림  · avM.zoom("p") = 지금 배율
-//   avM.setVector([0, 0], [2, 1], "v", "p");             벡터 (화살표) [x1, y1] → [x2, y2] · 셋째 = 벡터 id · 넷째 = 평면 id · 같은 id 면 바꿔 놓음
-//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 자리는 [x, y] 나 복소수 · 다섯째 색 (헥스코드 · 생략하면 노랑)
-//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
-//
-// ── 함수 그래프 · 연속 판별 ──
-//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   세로축 = 식 · x 는 가로축을 따라 바뀜 (이 식만의 변수) · a, b 는 지금 변수 값
-//                                       · func (값을 돌려주는 함수) · dynFunc · 그냥 식 (axisY=x * x + 1) 모두 됨 · axisY= 는 생략 가능
-//                                       · 부를 때마다 그래프가 늘어남 (색은 차례로) · 같은 줄에서 다시 부르면 바꿔 놓음 · avM.clearFuncs("p"); 로 모두 지움
-//                                       · 지금 배율로 창 2 배 넓이를 계산해 둠 · setZoom · setGrid · setGridAxis 를 부르면 그 배율로 다시 계산 (a, b 도 그때 값)
-//                                       · 다만 이미 끝난 함수 · 블록 안에서 만든 그래프는 그 변수가 없어 다시 계산하지 않고 예전 점을 늘이거나 줄여 그림
-//                                       · 불연속 (1/x · floor · tanRad) 과 정의 안 되는 곳 (sqrt 의 음수 · 0 으로 나눔) 은 선을 끊음 — 오류로 멈추지 않음
-//                                       · 이웃 점의 높이 차가 1.5 픽셀 이하가 될 때까지 구간을 반씩 나눔 · 끝까지 줄지 않으면 뜀 = 불연속
-//                                       · int 를 돌려주는 함수는 정의 안 되는 값이 0 이 됨 (int 에는 '없음' 이 없음) — 그래프에는 float 함수를 씀
+// ── 연속 판별 · 식 ──
 //   avM.isContinuous(axisY=f(x, a), 1)  x = 1 에서 연속이면 1 (bit) — f(1) 이 정의되고, 양쪽에서 다가갈 때 (h = 10^-2 … 10^-12) 차이가 0 으로 줄어듦
 //                                       · 정의역의 끝 (sqrt 의 0) 은 한쪽이 없어 0 · 식으로 펼칠 수 있으면 기호 극한으로 정확히 (왼쪽 · 오른쪽 극한 = f(x0)) · 아니면 수치 (아주 작은 뜀은 못 봄)
-//   avM.funcCount("p")                  그래프 수 (int)
 //   avM.formula(dfc(f(x, a)))           식을 글자로 — dfc · lim · 그냥 식 (예: "3 * a * x ** 2 + b") · x 는 이 식만의 변수
 //   avM.coefs(dfc(f(x)))                x 의 다항식이면 계수 리스트 (높은 차수부터 · 그때의 a, b 값) — avM.roots(avM.coefs(dfc(f(x)))) = 극값 후보
-//   avM.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
-//   avM.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
-//   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번
-//   · 평면이 바뀔 때만 다시 그림 — 가만히 있으면 그리지 않음 (DisPlayer 는 매 프레임 다시 그림)
-//   · 화면이 없는 곳 (서버 · CI · 웹) 에서는 한 번 알리고 창 없이 계산만 (렌더리스)
+//   그래프 시각화 (창 · 눈금 · 줌 · 벡터 · 함수 그래프) 는 Graphite — Use Graphite call gph; (Graphite.jbl)
 //
 // ── 계산 격자 (field · 평면을 칸으로 나눠 칸마다 계산) ──
 //   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
@@ -1120,6 +1098,40 @@ run{
 //
 //   · 비대칭 행렬의 고윳값은 jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) (comp 리스트)
 //   · 복소수 형식 comp 는 jawbreaker 설명서의 "복소수" 절
+```
+
+## 부록 · Graphite
+
+```jb
+// Graphite — advMath 의 하위 기능 · 그래프 시각화 (0.11.1) (읽기 전용 설명서)
+//   Use advMath call avM;   Use Graphite call gph;   (advMath 와 같이 씀 · 평면은 avM.setCompCoord("p"); 로 만듦)
+//   · 계산 (점 · 사상 · 격자 · isContinuous · formula) 은 advMath · 보여 주기 (창 · 눈금 · 축 · 줌 · 벡터 · 함수 그래프) 는 Graphite
+//
+// ── 그래프 시각화 (창 · 눈금 · 축 · 줌 · 벡터) ──
+//   gph.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 검은 바탕 · 실수축 · 허수축은 흰색 · 기본 1
+//   gph.setGridAxis("p", 1, 0.25);      축마다 눈금 간격 — 값1 = 가로 (실수축) · 값2 = 세로 (허수축) · 100 픽셀이 간격 하나 (setGrid 는 둘을 같게)
+//   gph.setZoom("p", 2);                창 확대 배율 — 2 = 두 배 크게 · 0.5 = 절반 · 가운데 (0) 는 그대로 · 기본 1 · 계산 값은 바뀌지 않음 (그림만)
+//                                       · 줄이면 선 사이가 20 픽셀보다 좁아지지 않게 5 간격씩 묶어 성기게 그림  · gph.zoom("p") = 지금 배율
+//   gph.setVector([0, 0], [2, 1], "v", "p");             벡터 (화살표) [x1, y1] → [x2, y2] · 셋째 = 벡터 id · 넷째 = 평면 id · 같은 id 면 바꿔 놓음
+//   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 자리는 [x, y] 나 복소수 · 다섯째 색 (헥스코드 · 생략하면 노랑)
+//   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//
+// ── 함수 그래프 ──
+//   gph.setFuncDisplayed("p", axisY=f(x, a, b));   세로축 = 식 · x 는 가로축을 따라 바뀜 (이 식만의 변수) · a, b 는 지금 변수 값
+//                                       · func (값을 돌려주는 함수) · dynFunc · 그냥 식 (axisY=x * x + 1) 모두 됨 · axisY= 는 생략 가능
+//                                       · 부를 때마다 그래프가 늘어남 (색은 차례로) · 같은 줄에서 다시 부르면 바꿔 놓음 · gph.clearFuncs("p"); 로 모두 지움
+//                                       · 지금 배율로 창 2 배 넓이를 계산해 둠 · setZoom · setGrid · setGridAxis 를 부르면 그 배율로 다시 계산 (a, b 도 그때 값)
+//                                       · 다만 이미 끝난 함수 · 블록 안에서 만든 그래프는 그 변수가 없어 다시 계산하지 않고 예전 점을 늘이거나 줄여 그림
+//                                       · 불연속 (1/x · floor · tanRad) 과 정의 안 되는 곳 (sqrt 의 음수 · 0 으로 나눔) 은 선을 끊음 — 오류로 멈추지 않음
+//                                       · 이웃 점의 높이 차가 1.5 픽셀 이하가 될 때까지 구간을 반씩 나눔 · 끝까지 줄지 않으면 뜀 = 불연속
+//                                       · int 를 돌려주는 함수는 정의 안 되는 값이 0 이 됨 (int 에는 '없음' 이 없음) — 그래프에는 float 함수를 씀
+//   gph.funcCount("p")                  그래프 수 (int)
+//   gph.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
+//   gph.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
+//   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번
+//   · 평면이 바뀔 때만 다시 그림 — 가만히 있으면 그리지 않음 (DisPlayer 는 매 프레임 다시 그림)
+//   · 화면이 없는 곳 (서버 · CI · 웹) 에서는 한 번 알리고 창 없이 계산만 (렌더리스)
+//
 ```
 
 ## 부록 · Locmitt

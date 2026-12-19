@@ -185,7 +185,7 @@ struct Node {
     const char *sub; int canObj, objId;
     Node *relChild, *relParent, *saveAs, *toExpr, *forExpr, *easeExpr;
     const char *asName; int asLine; Info *asInfo;
-    const char *argKey;   /* 이름 붙은 값 (avM.setFuncDisplayed("p", axisY=식) 의 "axisY") · NULL = 보통 값 */
+    const char *argKey;   /* 이름 붙은 값 (gph.setFuncDisplayed("p", axisY=식) 의 "axisY") · NULL = 보통 값 */
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
     int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, avm, avmQ, symQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */

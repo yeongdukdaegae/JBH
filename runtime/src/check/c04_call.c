@@ -220,7 +220,12 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             SETSPEC(sp, M_JAW); c->nn = 1;
         } else if (!strcmp(al, ADV_ID)) {
             sp = spec(ADV_FUNCS, c->name);
-            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "advMath 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(ADV_FUNCS, pre, 0), ADV_VAL_LIST); }
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "advMath 에 '%s' 명령어가 없습니다%s (사용 가능: %s · 값: %s)", c->name, spec(GPH_FUNCS, c->name) ? " — 그래프 시각화는 Graphite 로 옮겼습니다: 파일 위쪽에 Use Graphite call gph; 를 쓰고 gph.… 로" : "", specList(ADV_FUNCS, pre, 0), ADV_VAL_LIST); }
+            SETSPEC(sp, M_JAW); c->avm = 1;
+        } else if (!strcmp(al, GPH_ID)) {
+            sp = spec(GPH_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Graphite 에 '%s' 명령어가 없습니다%s (사용 가능: %s · 값: %s)", c->name, spec(ADV_FUNCS, c->name) ? " — 이 명령은 advMath 에 있습니다 (avM.…)" : "", specList(GPH_FUNCS, pre, 0), GPH_VAL_LIST); }
+            if (!mod_uses_lib(M, ADV_ID)) E(c, "Graphite 는 advMath 의 하위 기능입니다 — 같은 파일 위쪽에 Use advMath call avM; 도 쓰십시오 (평면은 avM.setCompCoord(\"p\"); 로 만듦)");
             SETSPEC(sp, M_JAW); c->avm = 1;
         } else if (!strcmp(al, LM_ID)) {
             sp = spec(LM_FUNCS, c->name);
@@ -382,15 +387,15 @@ argCheck:;
         if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
     }
-    for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: avM.setFuncDisplayed 의 둘째 값 axisY= 만 */
+    for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: gph.setFuncDisplayed 의 둘째 값 axisY= 만 */
         Node *a = c->args.v[i];
-        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous 에서만 씁니다", a->argKey);
-        if (i != 1) E(a, "setFuncDisplayed 의 이름 붙은 값은 둘째 자리입니다 — avM.setFuncDisplayed(\"p\", axisY=f(x, a, b));");
+        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 gph.setFuncDisplayed · avM.isContinuous 에서만 씁니다", a->argKey);
+        if (i != 1) E(a, "setFuncDisplayed 의 이름 붙은 값은 둘째 자리입니다 — gph.setFuncDisplayed(\"p\", axisY=f(x, a, b));");
         if (strcmp(a->argKey, "axisY")) E(a, "setFuncDisplayed 의 이름 붙은 값은 axisY= 입니다 (세로축 = 식 · x 는 가로축 · 받은 이름: %s)", a->argKey);
     }
-    if (c->avm && !strcmp(c->name, "setVector")) {   /* avM.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
+    if (c->avm && !strcmp(c->name, "setVector")) {   /* gph.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
         if (c->args.n == 4) np = 4;
-        else if (c->args.n != 5) E(c, "setVector 는 값 4개 또는 5개입니다 — avM.setVector([x1, y1], [x2, y2], \"벡터 id\", \"평면 id\", \"#ffcc00\"); (색은 생략 가능 · 받은 값: %d개)", c->args.n);
+        else if (c->args.n != 5) E(c, "setVector 는 값 4개 또는 5개입니다 — gph.setVector([x1, y1], [x2, y2], \"벡터 id\", \"평면 id\", \"#ffcc00\"); (색은 생략 가능 · 받은 값: %d개)", c->args.n);
         for (int i = 0; i < 2; i++) { Node *a = c->args.v[i];
             if (a->k == N_MAT && !a->asList && !(a->args.n == 2 || (a->hasDims && a->dims[0] * a->dims[1] == 2)))
                 E(a, "setVector 의 %s 은(는) [x, y] (숫자 두 개) 또는 복소수입니다 (예: [1, 2] · 1 + 2i)", i ? "끝점" : "시작점"); }

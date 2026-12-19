@@ -459,7 +459,7 @@ int avm_stmt(Node *c, Env *env, int *st) {
         if (nPL == capPL) { capPL = capPL ? capPL * 2 : 8; PLS = jb_realloc(PLS, sizeof(Plane *) * (size_t)capPL); }
         q = calloc(1, sizeof(Plane)); q->id = id; PLS[nPL++] = q; return 1;
     }
-    if (!strcmp(n, "setVector")) {   /* avM.setVector([x1, y1], [x2, y2], "벡터 id", "평면 id", 색) — 같은 id 면 바꿔 놓음 */
+    if (!strcmp(n, "setVector")) {   /* gph.setVector([x1, y1], [x2, y2], "벡터 id", "평면 id", 색) — 같은 id 면 바꿔 놓음 */
         Node **V = c->args.v;
         Cx a = argXY(V[0], env, "벡터의 시작점"), b = argXY(V[1], env, "벡터의 끝점");
         char *id = evs(V[2], env);
@@ -491,10 +491,10 @@ int avm_stmt(Node *c, Env *env, int *st) {
         if (!(z > 0) || !isfinite(z) || z < 1e-4 || z > 1e4) RT(A[0], "확대 배율은 0.0001 ~ 10000 입니다 (받은 값: %g) — 1 = 그대로 · 2 = 두 배", z);
         PL.zoom = z; graphsRefresh(cur, env); return 1;
     }
-    if (!strcmp(n, "setFuncDisplayed")) {   /* avM.setFuncDisplayed("p", axisY=f(x, a, b)); — 지금 배율로 계산해 둠 (배율 · 눈금이 바뀌면 다시) */
+    if (!strcmp(n, "setFuncDisplayed")) {   /* gph.setFuncDisplayed("p", axisY=f(x, a, b)); — 지금 배율로 계산해 둠 (배율 · 눈금이 바뀌면 다시) */
         Graph *gr = NULL; for (int i = 0; i < PL.ng; i++) if (PL.g[i].key == A[0]) gr = &PL.g[i];
         if (!gr) {
-            if (PL.ng >= 256) RT(c, "그래프는 평면마다 256 개까지입니다 — avM.clearFuncs(\"%s\"); 로 지웁니다", PL.id);
+            if (PL.ng >= 256) RT(c, "그래프는 평면마다 256 개까지입니다 — gph.clearFuncs(\"%s\"); 로 지웁니다", PL.id);
             if (PL.ng == PL.capg) { PL.capg = PL.capg ? PL.capg * 2 : 4; PL.g = jb_realloc(PL.g, sizeof(Graph) * (size_t)PL.capg); }
             static const int PAL[] = {0x4fc3f7, 0x81c784, 0xffb74d, 0xe57373, 0xba68c8, 0xfff176};
             gr = &PL.g[PL.ng]; memset(gr, 0, sizeof *gr); gr->key = A[0]; gr->rgb = PAL[PL.ng % 6]; PL.ng++;
@@ -2025,7 +2025,7 @@ Value sym_coefs(Node *e, Env *env) {
     syFreeAll(); return L;
 }
 
-/* ───────── 3. 복소평면 창 (avM.showCompCoord · 0.11.1) ─────────
+/* ───────── 3. 복소평면 창 (gph.showCompCoord · 0.11.1) ─────────
  *   DisPlayer 를 거치지 않고 SDL 렌더러로 바로 — 오브젝트 · 장면 · 물리 없음
  *   · 눈금선은 창 크기가 바뀔 때만 텍스처 한 장에 그려 두고 (100 픽셀 간격 · 5 칸마다 굵은 선 · 축), 그 뒤에는 복사 한 번
  *   · 점은 사각형 묶음 한 번 (SDL_RenderFillRects)

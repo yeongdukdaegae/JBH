@@ -1,5 +1,6 @@
 Use jawbreaker call jaw;
 Use advMath call avM;
+Use Graphite call gph;
 // 두 그래프의 교점 = f(x) - g(x) 가 0 이 되는 x
 var dynFunc call F(float t) = 0.5 * t * t - 1;   // 첫 그래프
 var dynFunc call G(float u) = u / 2 + 1;         // 둘째 그래프
@@ -44,8 +45,8 @@ func int crossings(string plane, float left, float right){   // [left, right] �
 run{
     print("① 포물선 0.5x² - 1 과 직선 x/2 + 1");
     avM.setCompCoord("p");
-    avM.setFuncDisplayed("p", axisY=F(x));
-    avM.setFuncDisplayed("p", axisY=G(x));
+    gph.setFuncDisplayed("p", axisY=F(x));
+    gph.setFuncDisplayed("p", axisY=G(x));
     crossings("p", -10, 10);
     print("  정답 x = " + (1 - sqrt(17)) / 2 + ", " + (1 + sqrt(17)) / 2);
 
@@ -53,12 +54,12 @@ run{
     F = tanRad(t);
     G = u;
     avM.setCompCoord("q");
-    avM.setGrid("q", 2);
-    avM.setFuncDisplayed("q", axisY=F(x));
-    avM.setFuncDisplayed("q", axisY=G(x));
+    gph.setGrid("q", 2);
+    gph.setFuncDisplayed("q", axisY=F(x));
+    gph.setFuncDisplayed("q", axisY=G(x));
     crossings("q", -5, 5);
 
-    avM.setZoom("q", 1.5);                     // 확대하면 그래프는 그 배율로 다시 계산됨
-    avM.showCompCoord("p");
-    avM.showCompCoord("q");
+    gph.setZoom("q", 1.5);                     // 확대하면 그래프는 그 배율로 다시 계산됨
+    gph.showCompCoord("p");
+    gph.showCompCoord("q");
 }

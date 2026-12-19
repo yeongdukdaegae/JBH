@@ -1,0 +1,29 @@
+// Graphite — advMath sub-library · graph visualization (0.11.1) (read-only manual)
+//   Use advMath call avM;   Use Graphite call gph;   (used together with advMath · planes are made with avM.setCompCoord("p");)
+//   · computing (points · maps · fields · isContinuous · formula) is advMath · showing (window · grid · axes · zoom · vectors · function graphs) is Graphite
+//
+// ── Graph visualization (window · grid · axes · zoom · vectors) ──
+//   gph.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
+//   gph.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
+//   gph.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
+//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · gph.zoom("p") = current zoom
+//   gph.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
+//   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
+//   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//
+// ── Function graphs ──
+//   gph.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
+//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
+//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · gph.clearFuncs("p"); removes all
+//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
+//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
+//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
+//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
+//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+//   gph.funcCount("p")                  number of graphs (int)
+//   gph.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
+//   gph.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
+//   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch
+//   · redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)
+//   · where there is no screen (server · CI · web) it says so once and only computes (renderless)
+//

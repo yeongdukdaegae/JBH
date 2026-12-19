@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graphite reference · JawBreaker</title>
+<meta name="description" content="advMath sub-library · graph visualization (0.11.1) (read-only manual)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Graphite reference · JawBreaker">
+<meta property="og:description" content="advMath sub-library · graph visualization (0.11.1) (read-only manual)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.11.1</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#graph-visualization-window-grid-axes-zoom-vectors">Graph visualization (window · grid · axes · zoom · vectors)</a><a href="#function-graphs">Function graphs</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Neuron.html">Neuron</a><a href="advMath.html">advMath</a><a href="Graphite.html" aria-current="page">Graphite</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.11.1</div>
+      <h1><code>Graphite</code></h1>
+      <p class="lede">advMath sub-library · graph visualization (0.11.1) (read-only manual)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.11.1. <a href="./">All libraries</a></p>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="k">Use</span> advMath <span class="k">call</span> avM;</code></td><td>Use Graphite call gph;   (used together with advMath · planes are made with <code class="cmd"><span class="a">avM</span>.<span class="f">setCompCoord</span>(<span class="s">&quot;p&quot;</span>)</code>;)<br>· computing (points · maps · fields · isContinuous · formula) is advMath · showing (window · grid · axes · zoom · vectors · function graphs) is Graphite</td></tr></tbody></table></div>
+<h2 id="graph-visualization-window-grid-axes-zoom-vectors">Graph visualization (window · grid · axes · zoom · vectors)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setGrid</span>(<span class="s">&quot;p&quot;</span>, <span class="n">0.5</span>);</code></td><td>grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setGridAxis</span>(<span class="s">&quot;p&quot;</span>, <span class="n">1</span>, <span class="n">0.25</span>);</code></td><td>grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setZoom</span>(<span class="s">&quot;p&quot;</span>, <span class="n">2</span>);</code></td><td>window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)<br>· zooming out groups lines by 5 so they are never closer than 20 pixels  · <code class="cmd"><span class="a">gph</span>.<span class="f">zoom</span>(<span class="s">&quot;p&quot;</span>)</code> = current zoom</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setVector</span>([<span class="n">0</span>, <span class="n">0</span>], [<span class="n">2</span>, <span class="n">1</span>], <span class="s">&quot;v&quot;</span>, <span class="s">&quot;p&quot;</span>);</code></td><td>vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setVector</span>(<span class="n">1</span> - 1i, [<span class="n">3</span>, <span class="n">0.5</span>], <span class="s">&quot;w&quot;</span>, <span class="s">&quot;p&quot;</span>, <span class="s">&quot;#33ccff&quot;</span>);</code></td><td>points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">removeVector</span>(<span class="s">&quot;p&quot;</span>, <span class="s">&quot;v&quot;</span>);</code></td><td><code class="cmd"><span class="a">gph</span>.<span class="f">clearVectors</span>(<span class="s">&quot;p&quot;</span>)</code>;  <code class="cmd"><span class="a">gph</span>.<span class="f">hasVector</span>(<span class="s">&quot;p&quot;</span>, <span class="s">&quot;v&quot;</span>)</code>  <code class="cmd"><span class="a">gph</span>.<span class="f">vectorCount</span>(<span class="s">&quot;p&quot;</span>)</code></td></tr></tbody></table></div>
+<h2 id="function-graphs">Function graphs</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">setFuncDisplayed</span>(<span class="s">&quot;p&quot;</span>, axisY=f(x, a, b));</code></td><td>vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values<br>· a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out<br>· each call adds a graph (colours in turn) · calling again from the same line replaces it · <code class="cmd"><span class="a">gph</span>.<span class="f">clearFuncs</span>(<span class="s">&quot;p&quot;</span>)</code>; removes all<br>· computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)<br>· a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone<br>· discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program<br>· intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity<br>· a func returning int turns undefined values into 0 (int has no <span class="s">&quot;none&quot;</span>) — use float functions for graphs</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">funcCount</span>(<span class="s">&quot;p&quot;</span>)</code></td><td>number of graphs (int)</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">showCompCoord</span>(<span class="s">&quot;p&quot;</span>);</code></td><td>show plane <span class="s">&quot;p&quot;</span> in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +</td></tr><tr><td class="cc"><code><span class="a">gph</span>.<span class="f">hideCompCoord</span>(<span class="s">&quot;p&quot;</span>);</code></td><td>close the window (or press its ×) · while a window is open the program waits for it to close even after run ends<br>· drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch<br>· redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)<br>· where there is no screen (server · CI · web) it says so once and only computes (renderless)</td></tr></tbody></table></div>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../i18n.js"></script>
+</body>
+</html>
