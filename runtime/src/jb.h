@@ -123,6 +123,7 @@ typedef struct Info {
     const char *file, *clash; int line; int used;
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
     int cap;   /* 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
+    int symX;  /* lim · solve · taylor … 의 x (그 식만의 변수 · exX) — dynFunc 몸통 검사에서 바깥 변수로 보지 않음 */
     int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
     int inf;   /* jaw.setInfinite("이름") — 무한 자릿수 int */
     struct Node *dynDecl; int dynNs;   /* dynFunc 변수: 선언 (매개변수) · 선언한 범위 깊이 (몸통은 이 깊이까지 보이는 변수만) */

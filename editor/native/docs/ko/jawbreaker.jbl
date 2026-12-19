@@ -179,6 +179,10 @@
 //   · lim 의 x 는 이 식만의 변수 (바깥 x 와 상관없음) · dfc 의 x 는 지금 있는 x
 //   · 결과가 다른 변수에 기대면 함수로 쓸 수 있음: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
+//   taylor(f(x), x = 0, 5)              c 에서의 테일러 다항식 (차수 0 ~ 20) — 값은 지금 x 에서 · avM.formula 로 식 ("x - x ** 3 / 6 + …") · avM.coefs 로 계수
+//   · 도함수를 기호로 구해 계수가 정확 · c 에서 식이 정의되지 않아도 메울 수 있으면 멱급수로 (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 에서의 접선 (1 차 테일러 · y = f(c) + f'(c)(x − c)) — avM.formula 로 "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   접선 기울기 f'(c) · c 를 빼면 지금 x 에서 · 뾰족한 곳 (|x| 의 0) 은 오류
 //
 // ── 복소수 (comp · 0.11.1) ──────────────
 //   var comp call a;                    0+0i 로 시작 · 실수부 a.rl · 허수부 a.im (둘 다 double)

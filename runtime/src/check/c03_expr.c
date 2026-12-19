@@ -4,7 +4,7 @@
 static int ex(Node *e, InfoMap **sc, int ns);
 static int exX(Node *a, InfoMap **sc, int ns) {
     InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
-    Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; im_set(s2[ns], xi);
+    Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi);
     int t = ex(a, s2, ns + 1); free(s2); return t;
 }
 static int ex(Node *e, InfoMap **sc, int ns) {
@@ -442,6 +442,20 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
+        }
+        if (!e->lib && !uf && (!strcmp(e->name, "taylor") || !strcmp(e->name, "tagn") || !strcmp(e->name, "tagnVal"))) {   /* taylor(f(x), x = c, n) · tagn(f(x), x = c) 접선 · tagnVal(f(x)[, x = c]) 접선 기울기 (0.11.1 · advmath.c) */
+            int isT = e->name[1] == 'a' && e->name[2] == 'y', isV = !strcmp(e->name, "tagnVal");
+            const char *use = isT ? "taylor(f(x), x = 0, 5)" : isV ? "tagnVal(f(x)) · tagnVal(f(x), x = 1)" : "tagn(f(x), x = 1)";
+            int lo = isT ? 3 : isV ? 1 : 2, hi = isT ? 3 : 2;
+            if (e->args.n < lo || e->args.n > hi) E(e, "'%s' 은(는) %s 처럼 씁니다 (받은 값: %d개)", e->name, use, e->args.n);
+            for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) %s 의 둘째 값에만 씁니다 — %s", e->args.v[i]->argKey, e->name, use);
+            if (e->args.n > 1 && (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x"))) E(e->args.v[1], "%s 의 둘째 값은 x = 점 입니다 — %s (받은 것: %s)", e->name, use, e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int needX = !(isV && e->args.n == 2);   /* 값 = 지금 x 에서 (tagnVal(f, x = c) 는 그 점의 기울기라 x 가 없어도 됨) */
+            if (needX && !look(jb_in("x"), sc, ns)) E(e, "%s 의 값은 지금 x 에서 계산합니다 — x 가 있는 곳 (axisY= · var dynFunc call p(float x) = %s(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(%s(…))%s)", e->name, e->name, e->name, isV ? " · 한 점의 기울기는 tagnVal(f(x), x = 1)" : "");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "%s 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, e->args.v[0]));
+            if (e->args.n > 1) { int ta = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], ta, 0)) E(e->args.v[1], "%s 의 점 (x = c) 은 숫자입니다 (받은 형식: %s)", e->name, tyTxt(ta, e->args.v[1])); }
+            if (isT) { int tn = ex(e->args.v[2], sc, ns); if (tn != TY_INT && tn != TY_ANY && tn != TY_BIT) E(e->args.v[2], "taylor 의 셋째 값은 차수 (int · 0 ~ 20) 입니다 (받은 형식: %s)", tyTxt(tn, e->args.v[2])); }
+            e->symQ = isT ? 4 : isV ? 5 : 6; return e->ty = TY_FLOAT;
         }
         if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
             if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);

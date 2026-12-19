@@ -133,6 +133,7 @@ run{
     print("liminf " + (abs(lim(x - sqrt(x * x + x), x = inf) + 0.5) + abs(lim(sqrt(x * x + 3 * x) - x, x = inf) - 1.5) + abs(lim(sqrt(x + 1) - sqrt(x), x = inf)) + abs(lim(sqrt(x * x + x) - sqrt(x * x - x), x = inf) - 1) + abs(lim(x + sqrt(x * x + x), x = -inf) + 0.5) + abs(lim(1 / x - 1 / sinRad(x), x = 0)) + abs(lim(1 / ln(1 + x) - 1 / x, x = 0) - 0.5) + abs(lim(1 / (x - 1) - 2 / (x * x - 1), x = 1) - 0.5) + abs(lim(1 / (sinRad(x) ** 2) - 1 / (x * x), x = 0) - 1 / 3.0)));
     print("rt " + rt(8, 3) + " " + rt(-8, 3) + " " + rt(32, 5) + " " + rt(8, -3) + " " + lim((rt(x, 3) - 2) / (x - 8), x = 8) + " " + lim(rt(x, 3), x = -inf));
     print("solve " + (abs(solve(x * x - 2, x = 1) - sqrt(2)) + abs(solve(x * x - 2, x = 0, 5) - sqrt(2)) + abs(solve(cosRad(x) - x, x = 1) - 0.7390851332151607) + abs(solve(x ** 3 - x - 1, x = 1, 2) - 1.324717957244746) + abs(solve(tanRad(x) - x, x = 4, 4.6) - 4.493409457909064) + abs(solve((x - 1) ** 2, x = 3) - 1)) + " " + solve(rt(x, 3) + 2, x = 1));
+    print("taylor " + avM.formula(taylor(sinRad(x), x = 0, 7)) + " | " + avM.formula(taylor(sinRad(x) / x, x = 0, 4)) + " | " + avM.formula(taylor(rt(x, 3), x = -8, 2)) + " | " + avM.formula(tagn(x ** 3, x = 2)) + " | " + tagnVal(x ** 3, x = 2) + " " + tagnVal(sinRad(x) / x, x = 0));
     avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + avM.funcCount("p"));
 }

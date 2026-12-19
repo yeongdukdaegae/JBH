@@ -178,6 +178,10 @@
 //   · lim の x はこの式だけの変数 (外の x と無関係) · dfc の x は今ある x
 //   · 結果がほかの変数に依存すれば関数として使える: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · NumPy から来た方へ: * = 行列の積 (NumPy の @) · @* = 要素ごとの積 (NumPy の *) · ^a = a.T · a ** k = matrix_power · 最初の要素 a[0, 0] は同じ
+//   taylor(f(x), x = 0, 5)              c でのテイラー多項式 (次数 0 ~ 20) — 値は今の x で · avM.formula で式 ("x - x ** 3 / 6 + …") · avM.coefs で係数
+//   · 導関数を記号で求めるので係数は正確 · c で式が定義されなくても埋められれば冪級数で (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 での接線 (1 次テイラー · y = f(c) + f'(c)(x − c)) — avM.formula で "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   接線の傾き f'(c) · c を省くと今の x で · 尖った点 (|x| の 0) はエラー
 //
 // ── 複素数 (comp · 0.11.1) ──────────────
 //   var comp call a;                    0+0i から · 実部 a.rl · 虚部 a.im (どちらも double)

@@ -1274,6 +1274,160 @@ static int contSym(Node *e, Env *env, double x0, int *ok) {
     double tol = 1e-12 * fmax(1, fabs(f0));
     return fabs(L - f0) <= tol && fabs(R - f0) <= tol;
 }
+/* taylor · tagn · tagnVal (0.11.1): c 에서의 테일러 다항식 Σ f⁽ᵏ⁾(c) / k! · (x − c)^k
+ *   도함수는 기호로 (syD 를 k 번) · 계수는 x 에 c 를 넣은 식 (다른 변수 a 는 남음 → avM.formula 에 "a / 2")
+ *   · c 에서 도함수 식이 정의되지 않으면 (sin x / x 의 0 같은 메울 수 있는 점) 기호 극한 (양쪽이 같아야) · 아니면 오류
+ *   tagn = 1 차 (접선 y = f(c) + f'(c)(x − c)) · tagnVal = f'(c) (접선 기울기) */
+/* 멱급수 (로랑 꼴): x = c + h 에서 Σ a[i] h^(v + i) — 도함수 식이 c 에서 정의되지 않을 때 (sin x / x 의 0) 계수를 구함
+ *   덧셈 · 곱셈 · 나눗셈 (앞의 0 을 떼고 v 를 옮김) · 함수는 미분방정식 점화식 (exp · ln · 거듭제곱 · sin · cos · tan · atan …) */
+enum { SRN = 40 };
+typedef struct { double a[SRN]; int v, ok; } Ser;
+static Ser srC(double x) { Ser r; memset(&r, 0, sizeof r); r.a[0] = x; r.ok = isfinite(x); return r; }
+static Ser srBad(void) { Ser r; memset(&r, 0, sizeof r); return r; }
+static Ser srNorm(Ser s) {   /* 앞의 정확한 0 을 떼어 v 로 */
+    if (!s.ok) return s; int z = 0; while (z < SRN && s.a[z] == 0) z++;
+    if (z == SRN) { s.v = 0; return s; }
+    if (z) { memmove(s.a, s.a + z, sizeof(double) * (SRN - z)); for (int i = SRN - z; i < SRN; i++) s.a[i] = NAN; s.v += z; }
+    return s;
+}
+static Ser srAdd(Ser x, Ser y) {
+    if (!x.ok || !y.ok) return srBad();
+    int v = x.v < y.v ? x.v : y.v; Ser r = srC(0); r.v = v;
+    for (int i = 0; i < SRN; i++) { int ix = i + v - x.v, iy = i + v - y.v; double a = ix >= 0 && ix < SRN ? x.a[ix] : (ix < 0 ? 0 : NAN), b = iy >= 0 && iy < SRN ? y.a[iy] : (iy < 0 ? 0 : NAN); r.a[i] = a + b; }
+    return srNorm(r);
+}
+static Ser srMul(Ser x, Ser y) {
+    if (!x.ok || !y.ok) return srBad();
+    Ser r = srC(0); r.v = x.v + y.v;
+    for (int i = 0; i < SRN; i++) { double t = 0; for (int j = 0; j <= i; j++) t += x.a[j] * y.a[i - j]; r.a[i] = t; }
+    return srNorm(r);
+}
+static Ser srInv(Ser y) {   /* 1 / y */
+    y = srNorm(y); if (!y.ok || y.a[0] == 0 || isnan(y.a[0])) return srBad();
+    Ser r = srC(0); r.v = -y.v; r.a[0] = 1 / y.a[0];
+    for (int i = 1; i < SRN; i++) { double t = 0; for (int j = 1; j <= i; j++) t += y.a[j] * r.a[i - j]; r.a[i] = -t / y.a[0]; }
+    return r;
+}
+static Ser srShift0(Ser u, int *okp) {   /* v ≥ 0 인 급수를 v = 0 꼴로 (함수의 인자) */
+    if (!u.ok || u.v < 0) { *okp = 0; return u; }
+    if (u.v > 0) { int k = u.v; memmove(u.a + k, u.a, sizeof(double) * (SRN - k)); for (int i = 0; i < k; i++) u.a[i] = 0; u.v = 0; }
+    *okp = 1; return u;
+}
+static Ser srD(Ser u) { Ser r = srC(0); for (int i = 0; i + 1 < SRN; i++) r.a[i] = (i + 1) * u.a[i + 1]; r.a[SRN - 1] = NAN; return r; }   /* v = 0 꼴만 */
+static Ser srI(Ser d, double c0) { Ser r = srC(c0); for (int i = 1; i < SRN; i++) r.a[i] = d.a[i - 1] / i; return r; }
+static Ser srFn(int f, double nv, Ser u) {
+    int ok; u = srShift0(u, &ok); if (!ok) return srBad();
+    double u0 = u.a[0]; Ser du = srD(u), r;
+    switch (f) {
+    case F_SINR: case F_COSR: case F_SIN: case F_COS: {
+        double k = (f == F_SIN || f == F_COS) ? M_PI / 180 : 1; Ser S = srC(sin(k * u0)), C = srC(cos(k * u0));
+        for (int i = 1; i < SRN; i++) { double ts = 0, tc = 0; for (int j = 0; j < i; j++) { ts += C.a[j] * du.a[i - 1 - j]; tc += S.a[j] * du.a[i - 1 - j]; } S.a[i] = k * ts / i; C.a[i] = -k * tc / i; }
+        r = (f == F_SINR || f == F_SIN) ? S : C; break;
+    }
+    case F_TANR: case F_TAN: {
+        double k = f == F_TAN ? M_PI / 180 : 1; if (fabs(cos(k * u0)) < 1e-300) return srBad();
+        Ser T = srC(tan(k * u0));   /* T' = k (1 + T²) u' */
+        for (int i = 1; i < SRN; i++) { double t = 0; for (int j = 0; j < i; j++) { double q = (j == 0 ? 1 : 0); for (int m = 0; m <= j; m++) q += T.a[m] * T.a[j - m]; t += q * du.a[i - 1 - j]; } T.a[i] = k * t / i; }
+        r = T; break;
+    }
+    case F_LN: case F_LOG10: {
+        if (!(u0 > 0)) return srBad();
+        Ser q = srMul(du, srInv(u)); int o2; q = srShift0(q, &o2); if (!o2) return srBad();
+        r = srI(q, log(u0)); if (f == F_LOG10) for (int i = 0; i < SRN; i++) r.a[i] /= log(10); break;
+    }
+    case F_SQRT: case F_RT: {
+        double p = f == F_SQRT ? 0.5 : 1 / nv; int odd = f == F_RT && nv == floor(nv) && fmod(fabs(nv), 2) == 1;
+        if (u0 == 0 || (u0 < 0 && !odd)) return srBad();
+        double sg = u0 < 0 ? -1 : 1; Ser w = srC(sg * pow(fabs(u0), p));   /* w' u = p w u' */
+        for (int i = 1; i < SRN; i++) {   /* Σ_{j} w'_j u_{i-1-j} = p Σ w_j u'_{i-1-j} */
+            double rhs = 0, lhs = 0; for (int j = 0; j < i; j++) rhs += w.a[j] * du.a[i - 1 - j];
+            for (int j = 0; j < i - 1; j++) lhs += (j + 1) * w.a[j + 1] * u.a[i - 1 - j];
+            w.a[i] = (p * rhs - lhs) / (i * u0);
+        }
+        r = w; break;
+    }
+    case F_ATANR: case F_ATAN: case F_ASINR: case F_ASIN: case F_ACOSR: case F_ACOS: {
+        Ser uu = srMul(u, u), d;
+        if (f == F_ATANR || f == F_ATAN) d = srMul(du, srInv(srAdd(srC(1), uu)));
+        else { Ser one_m = srAdd(srC(1), srMul(srC(-1), uu)); int o3; one_m = srShift0(one_m, &o3); if (!o3 || !(one_m.a[0] > 0)) return srBad(); Ser rs = srFn(F_SQRT, 0, one_m); d = srMul(du, srInv(rs)); }
+        int o4; d = srShift0(d, &o4); if (!o4) return srBad();
+        double k = (f == F_ATAN || f == F_ASIN || f == F_ACOS) ? 180 / M_PI : 1, c0 = f == F_ATANR || f == F_ATAN ? atan(u0) : f == F_ASINR || f == F_ASIN ? asin(u0) : acos(u0);
+        r = srI(d, c0); if (f == F_ACOSR || f == F_ACOS) for (int i = 1; i < SRN; i++) r.a[i] = -r.a[i];
+        for (int i = 0; i < SRN; i++) r.a[i] *= k; break;
+    }
+    case F_ABS: if (u0 == 0) return srBad(); r = u; if (u0 < 0) for (int i = 0; i < SRN; i++) r.a[i] = -r.a[i]; break;
+    default: return srBad();
+    }
+    r.v = 0; r.ok = 1; return srNorm(r);
+}
+static Ser srOf(Sym *s, double c, Env *env, Node *at) {
+    switch (s->k) {
+    case SY_N: return srC(s->v);
+    case SY_PI: return srC(M_PI);
+    case SY_V: return srC(syEv(s, 0, env, at));
+    case SY_X: { Ser r = srC(c); r.a[1] = 1; return srNorm(r); }
+    case SY_ADD: return srAdd(srOf(s->a, c, env, at), srOf(s->b, c, env, at));
+    case SY_MUL: return srMul(srOf(s->a, c, env, at), srOf(s->b, c, env, at));
+    case SY_POW: {
+        Ser a = srOf(s->a, c, env, at);
+        if (s->b->k == SY_N && s->b->v == floor(s->b->v) && fabs(s->b->v) <= 64) {
+            int n = (int)fabs(s->b->v); Ser r = srC(1);
+            for (int i = 0; i < n; i++) r = srMul(r, a);
+            return s->b->v < 0 ? srInv(r) : r;
+        }
+        if (!syHasX(s->b)) { double p = syEv(s->b, 0, env, at); Ser r = srFn(F_RT, 1 / p, a); return r; }   /* u^p = rt(u, 1/p) (u > 0 쪽) */
+        Ser l = srFn(F_LN, 0, a); Ser e = srMul(srOf(s->b, c, env, at), l); int ok; e = srShift0(e, &ok); if (!ok) return srBad();   /* u^v = exp(v ln u) */
+        Ser r = srC(exp(e.a[0])); Ser de = srD(e);
+        for (int i = 1; i < SRN; i++) { double t = 0; for (int j = 0; j < i; j++) t += r.a[j] * de.a[i - 1 - j]; r.a[i] = t / i; }
+        return srNorm(r);
+    }
+    case SY_FN: return srFn(s->f, s->v, srOf(s->a, c, env, at));
+    }
+    return srBad();
+}
+static double srCoef(Ser s, int k) {   /* h^k 의 계수 (없으면 NaN) */
+    if (!s.ok) return NAN; int i = k - s.v; if (s.v < 0) return NAN; if (i < 0) return 0; if (i >= SRN - 8) return NAN; return s.a[i];
+}
+static int syCount(Sym *s) { if (!s) return 0; int n = 1 + syCount(s->a); return n > 200000 ? n : n + syCount(s->b); }
+static Sym *tyCoef(Sym *d, double c, int k, Env *env, Node *at, const char *who) {   /* d (k 번째 도함수) 의 c 에서의 값 · 식 */
+    double v = syEv(d, c, env, at);   /* 정리하기 전의 식으로 (정리는 0 × ∞ 를 0 으로 만듦) */
+    if (isfinite(v)) return sySimp(syRepX(d, syN(c)));
+    double L = limSymAt(d, c, 0, -1, env, at), R = limSymAt(d, c, 0, 1, env, at);
+    if (isfinite(L) && isfinite(R) && fabs(L - R) <= 1e-12 * fmax(1, fabs(L))) return syN(L == R ? L : (L + R) / 2);
+    char *t = fmt_float(c); char m[48]; snprintf(m, sizeof m, "%s", t); free(t);
+    if (k == 0) RT(at, "%s: x = %s 에서 함수가 정의되지 않고 극한도 없습니다 (끊긴 곳 · 정의역 밖)", who, m);
+    RT(at, "%s: x = %s 에서 %d 번 미분할 수 없습니다 (뾰족한 곳 · 끊긴 곳 · 정의역 끝 — |x| 의 0 · sqrt 의 0)", who, m, k);
+    return syN(NAN);
+}
+static Sym *taylorSym(Node *fe, Env *env, double c, int n, Node *at, const char *who) {
+    if (!isfinite(c)) RT(at, "%s 의 점 x = c 는 유한한 수입니다", who);
+    if (n < 0 || n > 20) RT(at, "taylor 의 차수는 0 ~ 20 입니다 (받은 값: %d)", n);
+    Sym *d = sySimp(syBuild(fe, env)), *r = NULL; double fact = 1; Ser SR; int srDone = 0;
+    Sym *xc = c == 0 ? sy(SY_X) : syB(SY_ADD, sy(SY_X), syN(-c));
+    for (int k = 0; k <= n; k++) {
+        if (k) { d = sySimp(syD(d, at)); fact *= k; }
+        if (syCount(d) > 200000) RT(at, "%s: %d 번째 도함수의 식이 너무 커졌습니다 — 차수를 낮춥니다", who, k);
+        Sym *a;
+        {   /* 도함수 식이 c 에서 정의되면 기호로 · 아니면 멱급수의 계수 × k! */
+            double v = syEv(d, c, env, at);
+            if (isfinite(v)) a = sySimp(syRepX(d, syN(c)));
+            else { if (!srDone) { SR = srOf(sySimp(syBuild(fe, env)), c, env, at); srDone = 1; } double cv = srCoef(SR, k); a = isfinite(cv) ? syN(cv * fact) : tyCoef(d, c, k, env, at, who); }
+        }
+        if (syIsN(a, 0)) continue;
+        Sym *t = k == 0 ? a : syB(SY_MUL, syB(SY_MUL, a, syN(1 / fact)), k == 1 ? xc : syB(SY_POW, xc, syN(k)));
+        r = r ? syB(SY_ADD, r, t) : t;
+    }
+    return sySimp(r ? r : syN(0));
+}
+static double tagnSlope(Node *e, Env *env) {   /* 1 차 테일러의 기울기 (메울 수 있는 점도 멱급수로) */
+    double c = e->args.n > 1 ? evn(e->args.v[1], env) : xNow(env, e);
+    Sym *p = taylorSym(e->args.v[0], env, c, 1, e, "tagnVal");
+    return syEv(sySimp(syD(p, e)), c, env, e);
+}
+static Sym *tySym(Node *e, Env *env) {   /* taylor · tagn → 다항식 */
+    if (e->symQ == 4) return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), (int)evn(e->args.v[2], env), e, "taylor");
+    return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), 1, e, "tagn");
+}
 /* solve (0.11.1): f(x) = 0 인 x
  *   solve(f(x), x = x0): 뉴턴 (기울기는 기호 미분 · 0 이면 수치) · 걸음은 |f| 가 줄 때까지 반씩 (멀리 튀지 않게) · 걸음이 double 의 끝자리만큼 작아지면 멈춤
  *   solve(f(x), x = a, b): f(a) · f(b) 부호가 다르면 반씩 나눠 이웃한 두 double 까지 (구간 안의 근 · 끝자리까지 정확)
@@ -1366,6 +1520,8 @@ static double solveAll(Node *e, Env *env) {
 Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */
     int nano = JB_NANOK; double r;
     if (e->symQ == 3) { r = solveAll(e, env); syFreeAll(); return v_num(r); }
+    if (e->symQ == 5) { r = tagnSlope(e, env); syFreeAll(); return v_num(r); }
+    if (e->symQ == 4 || e->symQ == 6) { double x = xNow(env, e); Sym *p = tySym(e, env); r = syEv(p, x, env, e); syFreeAll(); return v_num(r); }
     if (e->name[0] == 'd') {
         int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1;
         if (order < 1 || order > 10) RT(e->args.v[1], "dfc 의 차수는 1 ~ 10 입니다 (받은 값: %d)", order);
@@ -1381,6 +1537,8 @@ static Sym *syTop(Node *e, Env *env) {
     if (e->k == N_CALL && e->symQ == 1) { int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1; if (order < 1 || order > 10) RT(e, "dfc 의 차수는 1 ~ 10 입니다"); return syDer(e->args.v[0], env, order, e); }
     if (e->k == N_CALL && e->symQ == 2) { Sym *f = NULL; limAll(e, env, &f); return f ? f : syN(NAN); }
     if (e->k == N_CALL && e->symQ == 3) return syN(solveAll(e, env));
+    if (e->k == N_CALL && e->symQ == 5) return syN(tagnSlope(e, env));
+    if (e->k == N_CALL && (e->symQ == 4 || e->symQ == 6)) return tySym(e, env);
     return sySimp(syBuild(e, env));
 }
 Value sym_formula(Node *e, Env *env) { Sym *s = syTop(e, env); SB b = {0}; syStr(s, &b, 0); syFreeAll(); return v_strown(b.s ? b.s : jb_strdup("0")); }

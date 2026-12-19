@@ -206,7 +206,7 @@ static void dynArgs(Node *c, Info *fv, InfoMap **sc, int ns) {
 /* 몸통 (f = 식; · 선언의 = 식): 숫자 식 · 선언한 곳에서 보이는 변수만 (다른 자리에서 불러도 선언한 환경에서 계산) · 자기 자신은 못 부름 */
 static void dynWalk(Node *e, Info *fi, InfoMap **sc) {
     if (!e) return;
-    if ((e->k == N_ID || (e->k == N_CALL && e->target == M_DYN)) && e->info && e->info->kind != VK_PUBLIC) {
+    if ((e->k == N_ID || (e->k == N_CALL && e->target == M_DYN)) && e->info && e->info->kind != VK_PUBLIC && !e->info->symX) {
         if (e->k == N_CALL && e->info == fi) E(e, "dynFunc '%s' 의 몸통에서 자기 자신을 부를 수 없습니다", fi->name);
         if (look(e->name, sc, fi->dynNs) != e->info) E(e, "dynFunc '%s' 의 몸통에는 '%s' 을(를) 선언한 곳에서 보이는 변수만 씁니다 — '%s' 은(는) 더 안쪽에서 만든 변수입니다", fi->name, fi->name, e->name);
         e->info->capd = 1;   /* 컴파일러: C 변수로 올리지 않음 (몸통은 실행기가 칸에서 읽음) */

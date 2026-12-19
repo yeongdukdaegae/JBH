@@ -178,6 +178,10 @@
 //   · lim 的 x 是该式专用变量 (与外部 x 无关) · dfc 的 x 是当前作用域中的 x
 //   · 结果依赖其他变量时可当函数用: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
 //   · 从 NumPy 来的话: * = 矩阵乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一个元素 a[0, 0] 相同
+//   taylor(f(x), x = 0, 5)              在 c 处的泰勒多项式 (次数 0 ~ 20) — 值在当前 x 处 · avM.formula 看式子 ("x - x ** 3 / 6 + …") · avM.coefs 看系数
+//   · 导数用符号求, 系数精确 · c 处式子无定义但可补时用幂级数 (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 处的切线 (1 次泰勒 · y = f(c) + f'(c)(x − c)) — avM.formula 得 "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   切线斜率 f'(c) · 省略 c 则在当前 x · 尖点 (|x| 的 0) 报错
 //
 // ── 复数 (comp · 0.11.1) ──────────────
 //   var comp call a;                    从 0+0i 开始 · 实部 a.rl · 虚部 a.im (都是 double)
