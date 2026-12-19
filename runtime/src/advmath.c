@@ -740,6 +740,12 @@ static Sym *sySimp(Sym *s) {
         if (syIsN(a, 1)) return syN(1);
         if (a->k == SY_N && b->k == SY_N) { double v = pow(a->v, b->v); if (isfinite(v)) return syN(v); }
         if (a->k == SY_POW && b->k == SY_N && a->b->k == SY_N && (b->v == round(b->v))) return sySimp(syB(SY_POW, a->a, syN(a->b->v * b->v)));   /* (u^2)^3 = u^6 (정수 지수만) */
+        if (b->k == SY_N && b->v == round(b->v) && b->v >= 2 && fmod(b->v, 2) == 0 && a->k == SY_FN && a->f == F_SQRT) return sySimp(syB(SY_POW, a->a, syN(b->v / 2)));   /* (√u)^2 = u */
+        if (b->k == SY_N && b->v == round(b->v) && fabs(b->v) <= 64 && a->k == SY_MUL) {   /* (k f g)^n = k^n f^n g^n (정수 지수만) */
+            Sym *f[64]; int n = mulFacs(a, f, 0, 64); Sym *r = NULL;
+            for (int i = 0; i < n; i++) { Sym *q = sySimp(syB(SY_POW, f[i], b)); r = r ? syB(SY_MUL, r, q) : q; }
+            return sySimp(r);
+        }
         return syB(SY_POW, a, b);
     }
     case SY_MUL: {
@@ -991,6 +997,56 @@ static double sgnNear(Sym *f, double c, int sd, Env *env, Node *at) {   /* c 의
     for (int k = 8; k <= 14; k += 2) { double h = pow(10, -k) * fmax(1, fabs(c)), v = syEv(f, c + sd * h, env, at); if (isfinite(v) && v != 0) return v > 0 ? 1 : -1; }
     return 0;
 }
+/* 펼치기: 곱을 합에 나눠 곱함 ((a + b) c = ac + bc) · 작은 정수 거듭제곱의 합도 · 항이 너무 많아지면 그대로 */
+static _Thread_local int EXN;
+static Sym *syExpand(Sym *s) {
+    if (++EXN > 4000) return s;
+    switch (s->k) {
+    case SY_ADD: return syB(SY_ADD, syExpand(s->a), syExpand(s->b));
+    case SY_MUL: {
+        Sym *a = sySimp(syExpand(s->a)), *b = sySimp(syExpand(s->b));
+        if (a->k == SY_ADD) return syB(SY_ADD, syExpand(syB(SY_MUL, a->a, b)), syExpand(syB(SY_MUL, a->b, b)));
+        if (b->k == SY_ADD) return syB(SY_ADD, syExpand(syB(SY_MUL, a, b->a)), syExpand(syB(SY_MUL, a, b->b)));
+        return syB(SY_MUL, a, b);
+    }
+    case SY_POW: {
+        Sym *a = sySimp(syExpand(s->a));
+        if (a->k == SY_ADD && s->b->k == SY_N && s->b->v >= 2 && s->b->v <= 4 && s->b->v == round(s->b->v)) { Sym *r = a; for (int i = 1; i < (int)s->b->v; i++) r = syExpand(syB(SY_MUL, r, a)); return r; }
+        return syB(SY_POW, a, s->b);
+    }
+    default: return s;
+    }
+}
+static Sym *syEx(Sym *s) { EXN = 0; return sySimp(syExpand(sySimp(s))); }
+static int isSqrt(Sym *s, Sym **u) { if (s->k == SY_FN && s->f == F_SQRT) { *u = s->a; return 1; } if (s->k == SY_POW && syIsN(s->b, 0.5)) { *u = s->a; return 1; } return 0; }
+/* g × e: 합에는 항마다 · √u 를 인수로 가진 항은 g 를 √ 안으로 (g · √u = sgn(g) · √(g² u)) — ∞ · 0 이 서로 지워지게 */
+static Sym *syMulIn(Sym *g, Sym *e, double gs) {
+    e = sySimp(e);
+    if (e->k == SY_ADD) { Sym *t[128]; int n = addTerms(e, t, 0, 128); Sym *r = NULL; for (int i = 0; i < n; i++) { Sym *q = syMulIn(g, t[i], gs); r = r ? syB(SY_ADD, r, q) : q; } return sySimp(r); }
+    Sym *f[64]; int n = mulFacs(e, f, 0, 64), qi = -1; Sym *u = NULL;
+    for (int i = 0; i < n; i++) if (isSqrt(f[i], &u)) { qi = i; break; }
+    if (qi < 0 || !gs) return syEx(syB(SY_MUL, g, e));
+    Sym *in = syEx(syB(SY_MUL, syB(SY_MUL, g, g), u)), *r = syB(SY_MUL, syN(gs), syF(F_SQRT, in));
+    for (int i = 0; i < n; i++) if (i != qi) r = syB(SY_MUL, r, f[i]);
+    return sySimp(r);
+}
+static Sym *syRecip(Sym *g) {   /* 1 / (k · f1^p1 · …) = (1/k) · f1^−p1 · … — sySimp 이 (a b)^−1 을 풀지 않으므로 */
+    Sym *f[64]; int n = mulFacs(sySimp(g), f, 0, 64); Sym *r = NULL;
+    for (int i = 0; i < n; i++) {
+        Sym *q;
+        if (f[i]->k == SY_N) q = syN(1 / f[i]->v);
+        else if (f[i]->k == SY_POW && f[i]->b->k == SY_N) q = f[i]->b->v == -1 ? f[i]->a : syB(SY_POW, f[i]->a, syN(-f[i]->b->v));
+        else q = syB(SY_POW, f[i], syN(-1));
+        r = r ? syB(SY_MUL, r, q) : q;
+    }
+    return sySimp(r ? r : syN(1));
+}
+static Sym *domTerm(Sym *e, double c, int sd, Env *env, Node *at) {   /* 합에서 c 가까이 가장 큰 항 (곱 · 거듭제곱 하나) */
+    Sym *t[128]; int n = addTerms(sySimp(e), t, 0, 128); Sym *best = NULL; double bv = -1;
+    double h = 1e-6 * fmax(1, fabs(c));
+    for (int i = 0; i < n; i++) { if (!syHasX(t[i])) continue; double v = fabs(syEv(t[i], c + sd * h, env, at)); if (isfinite(v) && v > bv) { bv = v; best = t[i]; } }
+    return best;
+}
 static double limQuot(Sym *num, Sym *den, double c, int sd, Env *env, Node *at, int d) {
     if (d > 10) return NAN;
     double a = limS(num, c, sd, env, at, d + 1), b = limS(den, c, sd, env, at, d + 1);
@@ -998,6 +1054,13 @@ static double limQuot(Sym *num, Sym *den, double c, int sd, Env *env, Node *at, 
     if (b != 0 && isfinite(b)) return a / b;
     if (isinf(b) && isfinite(a)) return 0;
     if (b == 0 && a != 0) { double sg = sgnNear(den, c, sd, env, at); if (!sg) return NAN; return ((a > 0) == (sg > 0)) ? INFINITY : -INFINITY; }
+    if (isinf(a) && isinf(b) && d < 8) {   /* ∞/∞: 분자에서 가장 큰 항 g 로 위아래를 나눔 (√ 안으로도) — 로피탈이 같은 꼴을 되풀이하는 것 (√ 가 든 식) 을 피함 */
+        Sym *g = domTerm(num, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { double r = limQuot(syMulIn(gi, num, gs), syMulIn(gi, den, gs), c, sd, env, at, d + 2); if (!isnan(r)) return r; }
+        }
+    }
     /* 0/0 · ∞/∞ → 로피탈: 분자 · 분모를 각각 미분 */
     Sym *n2 = sySimp(syD(num, at)), *d2 = sySimp(syD(den, at));
     return limQuot(n2, d2, c, sd, env, at, d + 1);
@@ -1019,6 +1082,50 @@ static double fnLim(int f, double u, Sym *arg, double c, int sd, Env *env, Node 
     if (f == F_SQRT && u == 0) return sgnNear(arg, c, sd, env, at) >= 0 ? 0 : NAN;
     return isfinite(v) ? v : NAN;
 }
+/* ∞ − ∞: 로그는 하나로 (ln u − ln v = ln(u/v)) · 분수는 통분 · √ 가 든 항은 켤레 ((R + S)(R − S) = R² − S²) · 그래도 안 되면 가장 큰 항으로 묶음 */
+static double limInfInf(Sym *f, double c, int sd, Env *env, Node *at, int d) {
+    if (d > 30) return NAN;
+    Sym *t[128]; int n = addTerms(sySimp(f), t, 0, 128);
+    {   /* 로그 */
+        Sym *rest = NULL, *prod = NULL; int nl = 0;
+        for (int i = 0; i < n; i++) { double k; Sym *r; splitCoef(t[i], &k, &r);
+            if (r && r->k == SY_FN && r->f == F_LN) { Sym *q = k == 1 ? r->a : syB(SY_POW, r->a, syN(k)); prod = prod ? syB(SY_MUL, prod, q) : q; nl++; }
+            else rest = rest ? syB(SY_ADD, rest, t[i]) : t[i]; }
+        if (nl >= 2) {
+            double L = limS(sySimp(syF(F_LN, sySimp(prod))), c, sd, env, at, d + 1), R = rest ? limS(rest, c, sd, env, at, d + 1) : 0;
+            if (!isnan(L) && !isnan(R) && !(isinf(L) && isinf(R) && L != R)) return L + R;
+        }
+    }
+    {   /* √ 켤레: 항 하나가 k √u 면 R + S = (R² − S²) / (R − S) */
+        for (int i = 0; i < n; i++) {
+            double k; Sym *r, *u; splitCoef(t[i], &k, &r); if (!r || !isSqrt(r, &u)) continue;
+            Sym *R = NULL; for (int j = 0; j < n; j++) if (j != i) R = R ? syB(SY_ADD, R, t[j]) : t[j];
+            if (!R) break;
+            Sym *num = syEx(syB(SY_ADD, syB(SY_POW, R, syN(2)), syB(SY_MUL, syN(-k * k), u)));
+            Sym *den = sySimp(syB(SY_ADD, R, syB(SY_MUL, syN(-k), r)));
+            double v = limQuot(num, den, c, sd, env, at, d + 1); if (!isnan(v)) return v;
+            break;
+        }
+    }
+    {   /* 분수: 통분 */
+        int anyDen = 0; Sym *nu[128], *de[128];
+        for (int i = 0; i < n; i++) { Sym *num, *den; splitND(t[i], &num, &den); nu[i] = num; de[i] = den ? den : syN(1); if (den) anyDen = 1; }
+        if (anyDen && n <= 6) {
+            Sym *N = NULL, *D = syN(1);
+            for (int i = 0; i < n; i++) { Sym *q = nu[i]; for (int j = 0; j < n; j++) if (j != i) q = syB(SY_MUL, q, de[j]); N = N ? syB(SY_ADD, N, q) : q; D = syB(SY_MUL, D, de[i]); }
+            double r = limQuot(syEx(N), syEx(D), c, sd, env, at, d + 1); if (!isnan(r)) return r;
+        }
+    }
+    {   /* 가장 큰 항 g 로 묶음: g (1 + 나머지 / g) */
+        Sym *g = domTerm(f, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { Sym *in = syMulIn(gi, f, gs); double a = limS(g, c, sd, env, at, d + 1), b = limS(in, c, sd, env, at, d + 1);
+                if (!isnan(a) && !isnan(b)) { if (b != 0) return a * b; return limQuot(in, gi, c, sd, env, at, d + 1); } }
+        }
+    }
+    return NAN;
+}
 static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d) {   /* x → c (한쪽 sd) · c 는 유한 */
     if (d > 40) return NAN;
     if (!syHasX(f)) return syEv(f, c, env, at);
@@ -1030,7 +1137,8 @@ static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d) {   /* x
     case SY_X: return c;
     case SY_ADD: {
         double a = limS(f->a, c, sd, env, at, d + 1), b = limS(f->b, c, sd, env, at, d + 1);
-        if (isnan(a) || isnan(b) || (isinf(a) && isinf(b) && a != b)) return NAN;   /* ∞ − ∞ 는 수치로 */
+        if (isnan(a) || isnan(b)) return NAN;
+        if (isinf(a) && isinf(b) && a != b) return limInfInf(f, c, sd, env, at, d);   /* ∞ − ∞ */
         return a + b;
     }
     case SY_MUL: {
