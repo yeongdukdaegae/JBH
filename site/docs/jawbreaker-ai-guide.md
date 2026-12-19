@@ -221,6 +221,7 @@ run{
 - **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount`, continuity test `isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
 - **0.11.1 math (no Use)**: `rt(x, n)` n-th root (odd roots of negatives are real · also in dfc · lim) · `solve(f(x), x = 1)` (Newton) · `solve(f(x), x = a, b)` (interval · signs must differ) → x where f(x) = 0 (to the last digit · error if no root) · matrix `A \ b` linear systems (b is matrix[n, k] · square = exact · more rows = least squares · singular = error) — `\` between numbers is an error. · `taylor(f(x), x = c, n)` Taylor polynomial (value at the current x · expression via `avM.formula`) · `tagn(f(x), x = c)` tangent line · `tagnVal(f(x), x = c)` tangent slope (without c, at the current x) · `ode(f(t, y), t = t0, t1, y = y0)` y(end) of an ODE · `odeSystem([exprs…], var = initial …, t = t0, t1, steps)` systems → `[[t, y1, …], …]` (Dormand–Prince adaptive steps · about 1e-13 · number literals have no exponent form like 1e-12) · matrix decompositions `luOf(a)` → `d["L"]` `d["U"]` `d["P"]` (P a = L U) · `qrOf(a)` → Q · R · `svdOf(a)` → U · S · V · `rank(a)` · `cond(a)` · `pinv(a)`
 - **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
+- **0.11.1 256-bit real quatro**: `var quatro call q = 1 / 3;` → 71 digits (IEEE binary256, upward-compatible with double). Any expression with q reads its numbers at 256 bits too. `+ - * / % **`, comparisons, `sqrt ln log sin cos tan asin acos atan pow rt abs` (correctly rounded / to the last digit). `floor ceil round` → int. `var data call d = q;` = 32 bytes (big-endian), back with `var quatro call r = d;`. Into a float it rounds to double; not directly into an int. No `&&` `||` `!`. Functions using quatro are not compiled. After `avM.setQuatroMode();` (advMath, cannot be undone) `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` compute at 256 bits and return quatro (matrices stay double).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).
@@ -445,7 +446,22 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   print(a);  "z=" + a                 → 3+4i · 3-4i
 //   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
 //
-// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+// ── 256-bit real (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           upward-compatible with double · 256-bit floating point (about 71 significant digits)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   any expression with q is computed in quatro (numbers such as 1 / 3 · 0.1 are read to 71 digits too)
+//   + - * / % **  == != < > <= >=  -q    mixes with int · float (result is quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   256-bit when given a quatro
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 bytes (IEEE binary256 · big-endian) — lossless for files · network · Store
+//   var quatro call r = d;               32-byte data back to quatro (8-byte data is read as a double)
+//   var float call f = q;                rounds to double · can also go into a comp
+//   · a quatro cannot go straight into an int (floor(q) · round(q))
+//   · + − × ÷ and sqrt are correctly rounded · transcendental functions to the last digit (checked against mpmath)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double gives 5.55e-17) — binary, so not 0, but 10⁵⁵ times smaller
+//   · very small numbers (below 2^-262142) become 0 · very large become inf · functions using quatro are not compiled, the runner runs them
+//   · the math features (solve · lim · dfc · taylor · ode · A \ b) at 256 bits too: avM.setQuatroMode(); (advMath)
+//// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
 //   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
 //   var int call n = 1;
 //   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)
@@ -2661,6 +2677,16 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 // ── Complex functions (no plane needed) ──
 //   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
 //   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
+//
+// ── 256-bit math (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                from this line the math features compute in quatro (256 bits · about 71 digits) — cannot be undone (until the program ends)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 to 71 digits (Newton · bisection both at 256 bits)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e to 71 digits
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · relative error about 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b compute at 256 bits · the result is a quatro (into a float variable it rounds to double)
+//   · matrices themselves stay double (A \ b is solved at 256 bits and rounded to double)
+//   · lim's numeric estimate and taylor's power-series arithmetic are still double
+//   · slower when on (one ode about 0.2 s) — only when error matters
 //
 // ── How it works ──
 //   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add

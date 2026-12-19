@@ -11,6 +11,14 @@ Value v_str(const char *s) { Value v; v.k = V_STR; v.u.s = jb_strdup(s ? s : "")
 Value v_strown(char *s) { Value v; v.k = V_STR; v.u.s = s; return v; }
 Value v_list(int comp) { Value v; v.k = V_LIST; v.u.l = jb_calloc(sizeof(List)); v.u.l->comp = comp; return v; }
 Value v_mat(int r, int c) { Value v; v.k = V_MAT; v.u.m = jb_alloc(sizeof(Mat)); v.u.m->r = r; v.u.m->c = c; v.u.m->d = jb_calloc(sizeof(double) * (r > 0 && c > 0 ? r * c : 1)); return v; }
+Value v_qd(Q256 q) { Value v; v.k = V_QD; v.u.qd = jb_alloc(sizeof(Q256)); *(Q256 *)v.u.qd = q; return v; }
+Q256 qd_of(Value v) {
+    if (v.k == V_QD) return *(Q256 *)v.u.qd;
+    if (v.k == V_NUM) return q_d(v.u.n);
+    if (v.k == V_BIG) { char *s = big_str(v.u.bg); int ok; Q256 q = q_parse(s, &ok); free(s); return q; }
+    if (v.k == V_CPX) return q_d(v.u.cx[0]);
+    return q_nan();
+}
 Value v_cpx(double re, double im) { Value v; v.k = V_CPX; v.u.cx = jb_alloc(sizeof(double) * 2); v.u.cx[0] = re; v.u.cx[1] = im; return v; }
 /* ---- 무한 자릿수 정수 (10⁹ 진법) — 계산은 run/u02n_num.c ---- */
 static Big *big_new(int n) { Big *b = jb_calloc(sizeof(Big)); b->d = jb_calloc(sizeof(uint32_t) * (size_t)(n > 0 ? n : 1)); return b; }
@@ -72,6 +80,7 @@ Value v_copy(Value v) {
     case V_FN: fn_retain((int)v.u.n); return v;   /* 클로저 = 나눠 씀 (rc) */
     case V_STR: return v_str(v.u.s);
     case V_CPX: return v_cpx(v.u.cx[0], v.u.cx[1]);
+    case V_QD: return v_qd(*(Q256 *)v.u.qd);
     case V_BIG: return big_copy(v.u.bg);
     case V_MAT: { Value m = v_mat(v.u.m->r, v.u.m->c); memcpy(m.u.m->d, v.u.m->d, sizeof(double) * v.u.m->r * v.u.m->c); return m; }
     case V_LIST: {
@@ -99,12 +108,17 @@ void v_free(Value *v) {
     case V_FN: fn_release((int)v->u.n); break;   /* 클로저: 마지막이면 붙잡은 값을 놓음 */
     case V_MAT: free(v->u.m->d); free(v->u.m); break;
     case V_CPX: free(v->u.cx); break;
+    case V_QD: free(v->u.qd); break;
     case V_BIG: free(v->u.bg->d); free(v->u.bg); break;
     case V_LIST: if (v->u.l->rc > 0) { v->u.l->rc--; break; } for (int i = 0; i < v->u.l->n; i++) v_free(&v->u.l->items[i]); free(v->u.l->items); free(v->u.l); break;
     }
     v->k = V_NUM; v->u.n = 0;
 }
 int v_eq(Value a, Value b) {
+    if ((a.k == V_QD || b.k == V_QD) && a.k != V_CPX && b.k != V_CPX) {   /* quatro = 숫자 (값이 같으면) */
+        if ((a.k != V_QD && a.k != V_NUM && a.k != V_BIG) || (b.k != V_QD && b.k != V_NUM && b.k != V_BIG)) return 0;
+        return q_cmp(qd_of(a), qd_of(b)) == 0;
+    }
     if (a.k == V_CPX || b.k == V_CPX) {   /* 복소수 = 숫자 (허수부 0) 도 */
         double ar = a.k == V_CPX ? a.u.cx[0] : a.k == V_NUM ? a.u.n : a.k == V_BIG ? big_dbl(a.u.bg) : NAN, ai = a.k == V_CPX ? a.u.cx[1] : 0;
         double br = b.k == V_CPX ? b.u.cx[0] : b.k == V_NUM ? b.u.n : b.k == V_BIG ? big_dbl(b.u.bg) : NAN, bi = b.k == V_CPX ? b.u.cx[1] : 0;
@@ -152,6 +166,7 @@ Value to_data(Value v) {
     if (v.k == V_DATA) { v.u.dt->rc++; return v; }   /* 바이트는 나눠 씀 */
     if (v.k == V_NUM) { unsigned char b[8]; uint64_t u; double x = v.u.n; memcpy(&u, &x, 8); for (int i = 0; i < 8; i++) b[i] = (unsigned char)(u >> (56 - 8 * i)); return v_data(b, 8); }
     if (v.k == V_STR) return v_data((const unsigned char *)v.u.s, strlen(v.u.s));
+    if (v.k == V_QD) { unsigned char b[32]; q_to256(*(Q256 *)v.u.qd, b); return v_data(b, 32); }   /* quatro = binary256 32 바이트 (큰 쪽 먼저) */
     char *j = json_of(v); Value r = v_data((const unsigned char *)j, strlen(j)); free(j); return r;
 }
 static int utf8_ok(const unsigned char *s, size_t n) {
@@ -167,6 +182,11 @@ static int utf8_ok(const unsigned char *s, size_t n) {
 int from_data(Value d, int ty, const int *dims, Value *out) {
     size_t n; int own; unsigned char *b = data_bytes(d, &n, &own); int ok = 0;
     if (ty == TY_DATA) { *out = own ? v_data_own(b, n) : to_data(d); own = 0; ok = 1; goto done; }
+    if (ty == TY_QUATRO) {   /* 32 바이트 = binary256 · 8 바이트 = float (double) */
+        if (n == 32) { *out = v_qd(q_from256(b)); ok = 1; }
+        else if (n == 8) { uint64_t u = 0; for (int i = 0; i < 8; i++) u = u << 8 | b[i]; double x; memcpy(&x, &u, 8); *out = v_qd(q_d(x)); ok = 1; }
+        goto done;
+    }
     if (ty == TY_INT || ty == TY_FLOAT || ty == TY_BIT) {
         if (n == 8) { uint64_t u = 0; for (int i = 0; i < 8; i++) u = u << 8 | b[i]; double x; memcpy(&x, &u, 8); *out = v_num(x); ok = 1; }
         goto done;
@@ -279,6 +299,7 @@ char *fmt_any(Value v) {
     case V_DATA: return data_hex(v);
     case V_MAT: return fmt_mat(v.u.m);
     case V_CPX: return fmt_cpx(v.u.cx);
+    case V_QD: return q_fmt(*(Q256 *)v.u.qd, 71);
     case V_BIG: return big_str(v.u.bg);
     case V_LIST: {
         SB b = {0};
@@ -303,17 +324,17 @@ char *kind_txt(Value v) {
     if (v.k == V_STR) return jb_fmt("\"%s\"", v.u.s);
     if (v.k == V_NUM) return fmt_any(v);
     if (v.k == V_MAT) return jb_fmt("matrix[%d, %d]", v.u.m->r, v.u.m->c);
-    if (v.k == V_CPX || v.k == V_BIG) return fmt_any(v);
+    if (v.k == V_CPX || v.k == V_BIG || v.k == V_QD) return fmt_any(v);
     if (v.k == V_DATA) return jb_strdup("data");
     if (v.k == V_FN) return fmt_fn(v);
     if (v.u.l->rec) return jb_strdup(JB_RECS[v.u.l->rec - TY_REC].name);
     return jb_strdup(v.u.l->comp ? "compound" : "리스트");
 }
 const char *ty_name(int ty) {
-    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]","dynFunc","comp"};
+    static const char *N[] = {"?","int","float","string","bit","matrix","list","compound","any","matrix[1, 2]","색","json","data","matrix[1, 3]","dynFunc","comp","quatro"};
     if (isFn(ty)) return ty - TY_FN < JB_NSIG ? JB_SIGS[ty - TY_FN].txt : "?";
     if (isRec(ty)) return ty - TY_REC < JB_NREC ? JB_RECS[ty - TY_REC].name : "?";
-    return ty >= 0 && ty <= TY_COMP ? N[ty] : "?";
+    return ty >= 0 && ty <= TY_QUATRO ? N[ty] : "?";
 }
 
 /* ---------- JSON ---------- */
@@ -341,6 +362,7 @@ static void json_rec(SB *b, Value v) {
     switch (v.k) {
     case V_NUM: json_num(b, v.u.n); return;
     case V_BIG: sb_own(b, big_str(v.u.bg)); return;   /* JSON 숫자는 자릿수 제한이 없음 */
+    case V_QD: { Q256 q = *(Q256 *)v.u.qd; if (q.c >= 2) { sb_put(b, "null"); return; } sb_own(b, q_fmt(q, 71)); return; }
     case V_CPX: sb_put(b, "["); json_num(b, v.u.cx[0]); sb_put(b, ", "); json_num(b, v.u.cx[1]); sb_put(b, "]"); return;   /* [실수부, 허수부] */
     case V_STR: json_str(b, v.u.s); return;
     case V_DATA: { char *h = data_hex_all(v); json_str(b, h); free(h); return; }

@@ -113,7 +113,7 @@ static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_
     {"setEnsemble",2,{S_,I_}},{"setInterval",2,{S_,F_}},{"crossValidate",3,{S_,I_,I_}},{"predictInterval",2,{S_,A_}},
     {"setRegression",3,{S_,I_,I_}},{"setInteraction",2,{S_,B_}},{"setRobust",2,{S_,B_}},{"summary",1,{S_}},{"optimum",2,{S_,S_}},{"meanInterval",2,{S_,A_}},
     {"setSplit",2,{S_,S_}},{"setGroup",2,{S_,A_}},{"setGroupColumn",2,{S_,A_}},{"importance",3,{S_,S_,I_}},{NULL}};
-static const Spec ADV_FUNCS[] = {{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},
+static const Spec ADV_FUNCS[] = {{"setQuatroMode",0,{0}},{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},
     {"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setGrid",2,{S_,F_}},{"setGridAxis",3,{S_,F_,F_}},{"setZoom",2,{S_,F_}},{"setFuncDisplayed",2,{S_,F_}},{"clearFuncs",1,{S_}},{"setVector",5,{A_,A_,S_,S_,C_}},{"removeVector",2,{S_,S_}},{"clearVectors",1,{S_}},{"showCompCoord",1,{S_}},{"hideCompCoord",1,{S_}},{"setField",4,{S_,A_,A_,A_}},{"fillField",3,{S_,S_,A_}},{"exportField",2,{S_,S_}},{NULL}};
 #define ADV_VAL_LIST "point(\"평면\", \"A\") · hasPoint(\"평면\", \"A\") · pointCount(\"평면\") · dist(\"평면\", \"A\", \"B\") · angle(\"평면\", \"A\") · fieldAt(\"평면\", x, y) · fieldCount · fieldZ · fieldWidth(\"평면\") · fieldHeight(\"평면\") · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도) · hasVector · vectorCount · zoom · funcCount(\"평면\") · isContinuous(axisY=f(x), x0) · formula(식) · coefs(식)"
 #define NN_VAL_LIST "loss(\"모델\") · valLoss(\"모델\") · metric(\"모델\", \"r2\", \"val\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\") · isStopped(\"모델\") · coef(\"회귀\", \"항\", \"p\")"
@@ -153,6 +153,8 @@ static int HEX_ok(const char *v) {
 int jb_hex_ok(const char *v) { return HEX_ok(v); }
 static int assignable(int to, int from) {
     if (isRec(to) || isRec(from) || isFn(to) || isFn(from)) return to == from;   /* 타입 · 함수 형식은 같은 것끼리만 (같은 서명 = 같은 번호) */
+    if (to == TY_QUATRO) return from == TY_QUATRO || from == TY_INT || from == TY_FLOAT || from == TY_BIT || from == TY_DATA;   /* 숫자 → quatro · data (32 바이트 binary256) → quatro */
+    if (from == TY_QUATRO) return to == TY_FLOAT || to == TY_DATA || to == TY_COMP;   /* quatro → float (가장 가까운 double) · data (32 바이트) · comp */
     if (to == TY_DATA || from == TY_DATA) return to == from;
     if (to == TY_MATRIX || from == TY_MATRIX || isL(to) || isL(from)) return to == from;
     if (to == TY_STRING) return from == TY_STRING;

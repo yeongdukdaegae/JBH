@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+func quatro harm(int n){
+    var quatro call s = 0;
+    var int call k = 1;
+    loop [k <= n]{ s += 1 / k; k += 1; }
+    return(s);
+}
+run{
+    var quatro call q = 1 / 3;
+    print("q " + q);
+    var quatro call p = pi();
+    var data call d = p;
+    var quatro call r = d;
+    print("qd " + data.d.size() + " " + (r == p));
+    var float call f = q;
+    print("qf " + f);
+    var quatro call s2 = sqrt(2);
+    print("qs2 " + s2);
+    print("qh " + harm(100));
+    var quatro call z = 0.1;
+    var float call w = 0.1;
+    print("qz " + (z + 0.2 - 0.3) + " " + (w + 0.2 - 0.3));
+    avM.setQuatroMode();
+    var quatro call a = solve(x * x - 2, x = 1);
+    print("qm " + (a == s2));
+    var quatro call l = lim((1 + 1 / x) ** x, x = inf);
+    print("ql " + l);
+    var quatro call o = ode(-0.5 * y, t = 0, 4, y = 10);
+    print("qo " + o);
+}

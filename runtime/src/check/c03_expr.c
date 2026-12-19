@@ -546,10 +546,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
           } }
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
-            int anyF = 0, t0 = TY_INT;
+            int anyF = 0, t0 = TY_INT, anyQ = 0;
             if (!strcmp(e->name, "abs") && e->args.n == 1 && ex(e->args.v[0], sc, ns) == TY_COMP) { e->cpx = 1; return e->ty = TY_FLOAT; }   /* abs(z) = 복소수의 크기 */
             for (int i = 0; i < e->args.n; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns);
+                if (t == TY_QUATRO) { anyQ = 1; anyF = 1; if (!i) t0 = TY_FLOAT; continue; }
                 if (!isNumA(a, t, 0)) E(a, "'%s' 에는 숫자만 넣을 수 있습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
                 if (t == TY_ANY) t = TY_FLOAT;
                 if (t == TY_FLOAT) anyF = 1;
@@ -557,6 +558,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             e->isMath = 1;
             const char *r = math_r(e->name);
+            if (anyQ && qMathOk(e->name)) {   /* quatro 가 들어가면 256 비트로 (floor · ceil · round 는 int) */
+                e->qd = 1; for (int i = 0; i < e->args.n; i++) qPromote(e->args.v[i]);
+                return e->ty = !strcmp(r, "int") ? TY_INT : TY_QUATRO;
+            }
             if (!strcmp(r, "same")) return e->ty = t0 == TY_FLOAT ? TY_FLOAT : TY_INT;
             if (!strcmp(r, "num")) return e->ty = anyF ? TY_FLOAT : TY_INT;
             return e->ty = !strcmp(r, "int") ? TY_INT : TY_FLOAT;
@@ -599,6 +604,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->dims[0] = mdim(e->a, 1); e->dims[1] = mdim(e->a, 0); e->hasDims = 1; return e->ty = TY_MATRIX;
         }
         if (t == TY_COMP) { if (e->op != '-') E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (-z 만 됨)", o); return e->ty = TY_COMP; }   /* -z */
+        if (t == TY_QUATRO) { if (e->op != '-') E(e, "quatro 에는 '%s' 를 쓸 수 없습니다 (-q 만 됨)", o); e->qd = 1; return e->ty = TY_QUATRO; }   /* -q */
         if (t == TY_MATRIX && e->op == '-') { e->dims[0] = mdim(e->a, 0); e->dims[1] = mdim(e->a, 1); e->hasDims = 1; return e->ty = TY_MATRIX; }   /* -m */
         if (t == TY_MATRIX) E(e, "행렬에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_DATA) E(e, "data 에는 '%s' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)", o);
@@ -627,6 +633,17 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == 'e' || op == 'n') return e->ty = TY_BIT;
             if (op == '+' || op == '-' || op == '*' || op == '/' || op == 'P') return e->ty = TY_COMP;
             E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (+ - * / ** == != 만 · 크기 비교는 abs(z) 로)", os);
+        }
+        if (a == TY_QUATRO || b == TY_QUATRO) {   /* quatro (0.11.1): + - * / % ** · 비교 — 숫자와 섞으면 그 숫자도 256 비트로 */
+            if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
+            int o = a == TY_QUATRO ? b : a; Node *on = a == TY_QUATRO ? e->b : e->a;
+            if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
+            if (o != TY_QUATRO && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "quatro 와 %s 는 '%s' 로 계산할 수 없습니다 (quatro · 숫자끼리만)", tyTxt(o, on), os);
+            if (op == '&' || op == '|') E(e, "quatro 에는 '%s' 를 쓸 수 없습니다 (비교한 결과 bit 끼리만)", os);
+            qPromote(e->a); qPromote(e->b); e->qd = 1;
+            if (op == 'e' || op == 'n' || op == '<' || op == '>' || op == 'l' || op == 'g') return e->ty = TY_BIT;
+            if (op == '+' || op == '-' || op == '*' || op == '/' || op == '%' || op == 'P') return e->ty = TY_QUATRO;
+            E(e, "quatro 에는 '%s' 를 쓸 수 없습니다 (+ - * / %% ** · 비교만)", os);
         }
         if ((isL(a) || isL(b)) && !(op == '+' && (a == TY_STRING || b == TY_STRING)) && !((op == 'e' || op == 'n') && (a == TY_ANY || b == TY_ANY)))
             E(e, "리스트에는 '%s' 를 쓸 수 없습니다 (항목 list[번호] 는 계산할 수 있고, 문자열과 + 로 이어 붙일 수는 있음)", os);

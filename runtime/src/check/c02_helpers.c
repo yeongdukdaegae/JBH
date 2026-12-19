@@ -78,12 +78,26 @@ static const char *tyTxt(int t, Node *e) {
     if (t == TY_MATRIX && e && e->hasDims) { k = (k + 1) & 3; snprintf(b[k], 64, "matrix[%d, %d]", e->dims[0], e->dims[1]); return b[k]; }
     return ty_name(t);
 }
-static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t); }
+static int isNumA(Node *e, int t, int w) { if (t == TY_ANY) { e->chk = w ? w : TY_FLOAT; return 1; } return isNum(t) || t == TY_QUATRO; }   /* quatro 도 숫자 자리에 (그 자리가 double 이면 가장 가까운 double) */
 /* float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
 static void promoteF(Node *e) {
     if (!e || e->ty != TY_INT) return;
     if (e->k == N_BIN && strchr("+-*/%", e->op)) { e->ty = TY_FLOAT; promoteF(e->a); promoteF(e->b); }
     else if (e->k == N_UN && e->op == '-') { e->ty = TY_FLOAT; promoteF(e->a); }
+}
+/* quatro 자리에 들어가는 숫자 글자 · 계산은 256 비트로 — var quatro call q = 1 / 3; 이 0.333…(71 자리) · 0.1 은 글자에서 바로 (double 을 거치지 않음) */
+static int qMathOk(const char *n) {
+    static const char *L[] = {"sin","cos","tan","asin","acos","atan","atan2","sinRad","cosRad","tanRad","asinRad","acosRad","atanRad","atan2Rad","sqrt","pow","ln","log10","abs","floor","ceil","round","min","max","rt","pi",NULL};
+    for (int i = 0; L[i]; i++) if (!strcmp(L[i], n)) return 1;
+    return 0;
+}
+static void qPromote(Node *e) {
+    if (!e || e->qd) return;
+    int t = e->ty; if (t != TY_INT && t != TY_FLOAT) return;
+    if (e->k == N_NUM && !e->cpx) { e->qd = 1; e->big = 0; e->ty = TY_QUATRO; return; }
+    if (e->k == N_BIN && e->op && strchr("+-*/%P", e->op)) { e->qd = 1; e->ty = TY_QUATRO; qPromote(e->a); qPromote(e->b); return; }
+    if (e->k == N_UN && e->op == '-') { e->qd = 1; e->ty = TY_QUATRO; qPromote(e->a); return; }
+    if (e->k == N_CALL && e->isMath && t == TY_FLOAT && qMathOk(e->name)) { e->qd = 1; e->ty = TY_QUATRO; for (int i = 0; i < e->args.n; i++) qPromote(e->args.v[i]); }
 }
 static int fit(Node *e, int t, int to);
 static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
@@ -97,6 +111,7 @@ static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
     if ((to == TY_FLOAT || to == TY_COMP) && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);   /* comp 자리도 float 처럼 (7 / 2 = 3.5) */
+    if (to == TY_QUATRO && e && (t == TY_INT || t == TY_FLOAT)) { qPromote(e); if (e->ty == TY_QUATRO) t = TY_QUATRO; }
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
     return assignable(to, t);
 }

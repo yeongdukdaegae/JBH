@@ -205,7 +205,22 @@
 //   print(a);  "z=" + a                 → 3+4i · 3-4i
 //   · comp をそのまま int · float 変数には入れられない (a.rl · abs(a) で取り出す)
 //
-// ── 桁数無制限の int (jaw.setInfinite · 0.11.1) ──
+// ── 256 ビット実数 (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           double の上位互換 · 256 ビット浮動小数点 (有効数字 約 71 桁)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   q を含む式はすべて quatro で計算 (1 / 3 · 0.1 のような数も 71 桁で読む)
+//   + - * / % **  == != < > <= >=  -q    int · float と混ぜられる (結果は quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   quatro を渡すと 256 ビットで
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 バイト (IEEE binary256 · ビッグエンディアン) — ファイル · ネットワーク · Store に損失なく
+//   var quatro call r = d;               32 バイトの data を quatro に戻す (8 バイトの data は double として読む)
+//   var float call f = q;                double に丸める · comp にも入れられる
+//   · quatro をそのまま int には入れられない (floor(q) · round(q))
+//   · 加減乗除と sqrt は正しく丸め · 超越関数は最後の桁まで (mpmath と比較)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double は 5.55e-17) — 2 進数なので 0 ではないが誤差は 10⁵⁵ 倍小さい
+//   · ごく小さい数 (2^-262142 未満) は 0 · ごく大きい数は inf · quatro を使う関数はコンパイルせず実行器が動かす
+//   · 数学機能 (solve · lim · dfc · taylor · ode · A \ b) も 256 ビットで: avM.setQuatroMode(); (advMath)
+//// ── 桁数無制限の int (jaw.setInfinite · 0.11.1) ──
 //   普通の int は 32 ビット (−2147483648 ~ 2147483647 · あふれると折り返す)
 //   var int call n = 1;
 //   jaw.setInfinite("n");               n は桁数制限のない整数 (同じ範囲のどこに書いても宣言から)

@@ -29,18 +29,32 @@ typedef struct { int t, line; const char *v; double num; char raw[32]; } Tok;
 Tok *jb_lex(const char *src, const char *file, int *count);
 
 /* ---------- 값 (숫자는 JS 처럼 모두 double · 형식은 검사기가 정함) ---------- */
-enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN, V_CPX, V_BIG };   /* V_CPX: 복소수 (u.cx = [실수부, 허수부]) · V_BIG: 무한 자릿수 정수 (jaw.setInfinite) */   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
+enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN, V_CPX, V_BIG, V_QD };   /* V_QD: quatro (u.qd → Q256) */   /* V_CPX: 복소수 (u.cx = [실수부, 허수부]) · V_BIG: 무한 자릿수 정수 (jaw.setInfinite) */   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
 typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
 typedef struct Big Big;
-typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; double *cx; Big *bg; } u; } Value;
+typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; double *cx; Big *bg; void *qd; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared: jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
 struct Mat { int r, c; double *d; };
 struct Big { int neg, n; uint32_t *d; };   /* 무한 자릿수 정수: 10⁹ 진법 · d[0] = 가장 낮은 자리 · n = 0 이면 0 */
 struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc: 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
+/* quatro (0.11.1): 256비트 부동소수점 (binary256) — quatro.c · 값 = V_QD (u.qd) */
+typedef struct { uint32_t w[8]; int32_t e; uint8_t s, c; } Q256;   /* 가수 256 비트 (w[7] 맨 위 = 1) × 2^(e − 256) · s 부호 · c: 0 영 · 1 유한 · 2 inf · 3 nan */
+Q256 q_d(double x); double q_tod(Q256 a); Q256 q_nan(void); Q256 q_pi(void);
+Q256 q_add(Q256 a, Q256 b); Q256 q_sub(Q256 a, Q256 b); Q256 q_mul(Q256 a, Q256 b); Q256 q_div(Q256 a, Q256 b); Q256 q_fmod(Q256 a, Q256 b);
+Q256 q_neg(Q256 a); Q256 q_abs(Q256 a); Q256 q_sqrt(Q256 a); int q_cmp(Q256 a, Q256 b); int q_isint(Q256 a);
+Q256 q_trunc(Q256 a); Q256 q_floor(Q256 a); Q256 q_ceil(Q256 a); Q256 q_round(Q256 a);
+Q256 q_exp(Q256 x); Q256 q_ln(Q256 x); Q256 q_log10(Q256 x); Q256 q_pow(Q256 x, Q256 y); Q256 q_rt(Q256 x, Q256 n);
+Q256 q_sin(Q256 x, int deg); Q256 q_cos(Q256 x, int deg); Q256 q_tan(Q256 x, int deg);
+Q256 q_asin(Q256 x, int deg); Q256 q_acos(Q256 x, int deg); Q256 q_atan(Q256 x, int deg); Q256 q_atan2(Q256 y, Q256 x, int deg);
+Q256 q_parse(const char *s, int *ok); char *q_fmt(Q256 a, int digits);
+void q_to256(Q256 a, unsigned char *b); Q256 q_from256(const unsigned char *b);
 Value v_num(double n);
+Value v_qd(Q256 q);
+extern int JB_QMODE;   /* avM.setQuatroMode() (advmath.c) */
+Q256 qd_of(Value v);   /* 숫자 · quatro · 무한 자릿수 → Q256 (아니면 nan) */
 Value v_str(const char *s);
 Value v_strown(char *s);
 Value v_list(int comp);
@@ -74,7 +88,7 @@ unsigned char *data_bytes(Value v, size_t *n, int *own);
 
 /* ---------- 형식 ---------- */
 enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMPOUND, TY_ANY,
-       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN, TY_COMP };   /* TY_COMP = var comp call z (복소수 · 0.11.1) */   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
+       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN, TY_COMP, TY_QUATRO };   /* TY_QUATRO = var quatro call q (256비트 부동소수점 · 0.11.1) */   /* TY_COMP = var comp call z (복소수 · 0.11.1) */   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 /* 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
@@ -200,6 +214,8 @@ struct Node {
     int tyLit, tyOk;  /* 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
     int matF;   /* 행렬 함수: 1 revMatrix · 2 determinant (0.11.1) */
     int cpx;    /* N_FIELD: 복소수의 1 = .rl · 2 = .im · N_NUM: 1 = 허수 글자 (3i) · N_CALL abs: 1 = 복소수의 크기 */
+    void *qc;   /* quatro 글자를 읽어 둔 것 (Q256 · 처음 쓸 때) */
+    int qd;     /* quatro (256 비트) 로 계산: N_NUM = 글자에서 바로 읽음 · N_BIN · N_UN · N_CALL (수학 함수) */
     int big;    /* 이 식이 jaw.setInfinite 변수를 씀 → 무한 자릿수로 계산 (검사가 끝난 뒤 정함 · 컴파일러는 이 몸통을 해석기에 맡김) */
     int dyn; unsigned char *dynOld;   /* var dynFunc call f(형식 a, …) — 매개변수마다 1 = 이미 있던 변수를 씀 (검사기가 정함) */
     int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */

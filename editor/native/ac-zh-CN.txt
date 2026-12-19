@@ -248,6 +248,7 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 之后 addData 的分组 ("" = 无)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 把这一列读作分组
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 变量")	importance("$0", "val", 10) as ("imp");	Neuron · 置换重要性 → [["names", …], ["increase", …], ["sd", …]] (数据 · 次数)
+advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 从这一行起数学功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位 · 约 71 位) — 不可撤销
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 删除复平面
 advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · 刻度间隔 (100 像素 = 一个间隔 · 每 5 个间隔粗线)

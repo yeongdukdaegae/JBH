@@ -205,7 +205,22 @@
 //   print(a);  "z=" + a                 → 3+4i · 3-4i
 //   · comp 不能直接放進 int · float 變數 (用 a.rl · abs(a) 取出)
 //
-// ── 無限位數 int (jaw.setInfinite · 0.11.1) ──
+// ── 256 位元實數 (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           double 的向上相容 · 256 位元浮點 (約 71 位有效數字)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   含 q 的運算式全部用 quatro 計算 (1 / 3 · 0.1 這樣的數也按 71 位讀取)
+//   + - * / % **  == != < > <= >=  -q    可與 int · float 混用 (結果為 quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   傳入 quatro 時按 256 位元計算
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 位元組 (IEEE binary256 · 大端) — 無損存入檔案 · 網路 · Store
+//   var quatro call r = d;               32 位元組 data 轉回 quatro (8 位元組 data 按 double 讀取)
+//   var float call f = q;                捨入為 double · 也可放進 comp
+//   · quatro 不能直接放進 int (floor(q) · round(q))
+//   · 加減乘除與 sqrt 正確捨入 · 超越函數精確到最後一位 (與 mpmath 比對)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 為 5.55e-17) — 二進位所以不為 0, 但誤差小 10⁵⁵ 倍
+//   · 極小的數 (小於 2^-262142) 為 0 · 極大的數為 inf · 用到 quatro 的函式不編譯, 由執行器執行
+//   · 數學功能 (solve · lim · dfc · taylor · ode · A \ b) 也用 256 位元: avM.setQuatroMode(); (advMath)
+//// ── 無限位數 int (jaw.setInfinite · 0.11.1) ──
 //   普通 int 是 32 位元 (−2147483648 ~ 2147483647 · 溢位則回繞)
 //   var int call n = 1;
 //   jaw.setInfinite("n");               n 成為沒有位數限制的整數 (寫在同一範圍任何位置都從宣告起生效)

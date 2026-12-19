@@ -23,12 +23,13 @@ static const char *sView(Node *n, Env *env, char **own, int borrow) {
     *own = NULL;
     if (!n->chk && n->k == N_STR) return n->str;
     if (!n->chk && borrow && n->k == N_ID && n->ty == TY_STRING) { Value *r = ev_ref(n, env); if (r && r->k == V_STR) return r->u.s; }
-    if (!n->chk && !n->big && numTy(n->ty)) { double x = evn(n, env); return *own = fmt_val(v_num(x), n->ty); }
+    if (!n->chk && !n->big && numTy(n->ty) && !(JB_QMODE && n->k == N_CALL && n->symQ)) { double x = evn(n, env); return *own = fmt_val(v_num(x), n->ty); }   /* setQuatroMode 의 dfc · lim · solve … 는 quatro 그대로 (71 자리) */
     Value v = chkd(ev(n, env), n); *own = fmt_val(v, n->ty); v_free(&v); return *own;
 }
 static double binNum(Node *e, double x, double y);
 /* 숫자 식은 값을 만들지 않고 바로 (변수는 복사 없이 읽음) — 결과는 ev 와 같음 */
 double evn(Node *e, Env *env) {
+    if (e->qd) { Value v = ev(e, env); double r = v.k == V_QD ? q_tod(*(Q256 *)v.u.qd) : v.k == V_NUM ? v.u.n : NAN; v_free(&v); return r; }   /* quatro → double */
     if (e->big) { Value v = ev(e, env); double r = v.k == V_BIG ? big_dbl(v.u.bg) : v.k == V_NUM ? v.u.n : NAN; v_free(&v); return r; }   /* 무한 자릿수 → double (float 자리 · 함수 값) */
     switch (e->k) {
     case N_NUM: return e->num;
@@ -38,7 +39,7 @@ double evn(Node *e, Env *env) {
             { double x = evn(e->a, env), y = evn(e->b, env); return binNum(e, x, y); }
         break;
     }
-    Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : v.k == V_BIG ? big_dbl(v.u.bg) : NAN; v_free(&v); return r;
+    Value v = ev(e, env); double r = v.k == V_NUM ? v.u.n : v.k == V_BIG ? big_dbl(v.u.bg) : v.k == V_QD ? q_tod(*(Q256 *)v.u.qd) : NAN; v_free(&v); return r;
 }
 char *evs(Node *e, Env *env) {
     Value v = ev(e, env);
@@ -143,7 +144,7 @@ static double binNum(Node *e, double x, double y) {
 static char *tmTyNorm(const char *ty, const char *who); static Value tmDecode(Node *e, const char *ty, const char *txt);   /* (0.10.2) 전송 */
 Value ev(Node *e, Env *env) {
     switch (e->k) {
-    case N_NUM: if (e->cpx) return v_cpx(0, e->num); if (e->big) return bigLit(e); return v_num(e->num);   /* 3i · 큰 정수 글자 (jaw.setInfinite 변수의 식) */
+    case N_NUM: if (e->qd) return qdLit(e); if (e->cpx) return v_cpx(0, e->num); if (e->big) return bigLit(e); return v_num(e->num);   /* 3i · 큰 정수 글자 (jaw.setInfinite 변수의 식) */
     case N_STR: return v_str(e->str);
     case N_BOOL: return v_num(e->num ? 1 : 0);
     case N_ID: return v_copy(slot_of(e->info, e->name, env, e)->v);
@@ -289,6 +290,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
         if (!e->isMath && e->cpx) { Value t = ev(e->args.v[0], env); double z[2]; cOf(t, z, e->args.v[0]); v_free(&t); return v_num(hypot(z[0], z[1])); }   /* abs(z) */
         if (!e->isMath) return callValue(e, env);
+        if (e->qd) return qdMath(e, env);   /* quatro (256 비트) */
         double xs[2] = {0, 0};
         for (int i = 0; i < e->args.n; i++) xs[i] = evn(e->args.v[i], env);
         double v = math_call(e->name, xs);
@@ -319,6 +321,7 @@ Value ev(Node *e, Env *env) {
     case N_UN: {
         if (e->ty == TY_MATRIX) return matUn(e, env);   /* ^m · -m */
         if (e->ty == TY_COMP) return cpxUn(e, env);    /* -z */
+        if (e->qd) return qdUn(e, env);                /* -q */
         if (e->big == 1) return bigUn(e, env);          /* -n (무한 자릿수) */
         Value v = chkd(ev(e->a, env), e->a);
         double x = v.k == V_NUM ? v.u.n : NAN; v_free(&v);
@@ -328,6 +331,7 @@ Value ev(Node *e, Env *env) {
     case N_BIN: {
         int op = e->op;
         if (e->ty == TY_MATRIX || ((op == 'e' || op == 'n') && e->a->ty == TY_MATRIX)) return matBin(e, env);   /* 행렬 연산 (0.11.1) */
+        if (e->qd) return qdBin(e, env);           /* quatro (256 비트) */
         if (e->big == 1) return bigBin(e, env);   /* 무한 자릿수 int (jaw.setInfinite) */
         if (e->ty == TY_COMP || ((op == 'e' || op == 'n') && (e->a->ty == TY_COMP || e->b->ty == TY_COMP))) return cpxBin(e, env);   /* 복소수 */
         if (e->ty == TY_ANY) {

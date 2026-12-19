@@ -397,10 +397,14 @@ static int32_t i32(double x) {
 }
 Value co(Value v, int ty) {
     switch (ty) {
-    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : v.k == V_BIG ? big_i32(v.u.bg) : 0);   /* 무한 자릿수 → 보통 int = 32비트로 감음 */
-    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : v.k == V_BIG ? v.u.bg->n != 0 : 1);
-    case TY_FLOAT: return v.k == V_BIG ? v_num(big_dbl(v.u.bg)) : v_copy(v);
-    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v_copy(v);
+    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : v.k == V_BIG ? big_i32(v.u.bg) : v.k == V_QD ? i32(q_tod(*(Q256 *)v.u.qd)) : 0);   /* 무한 자릿수 → 보통 int = 32비트로 감음 */
+    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : v.k == V_BIG ? v.u.bg->n != 0 : v.k == V_QD ? ((Q256 *)v.u.qd)->c != 0 : 1);
+    case TY_FLOAT: return v.k == V_BIG ? v_num(big_dbl(v.u.bg)) : v.k == V_QD ? v_num(q_tod(*(Q256 *)v.u.qd)) : v_copy(v);   /* quatro → 가장 가까운 double */
+    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v.k == V_QD ? v_cpx(q_tod(*(Q256 *)v.u.qd), 0) : v_copy(v);
+    case TY_QUATRO:
+        if (v.k == V_DATA) return v.u.dt->n == 32 ? v_qd(q_from256(v.u.dt->b)) : v_qd(q_nan());   /* 32 바이트 binary256 (작은 쪽 먼저) — 크기는 qdChk 가 확인 */
+        return v_qd(qd_of(v));
+    case TY_DATA: if (v.k == V_QD) { unsigned char b[32]; q_to256(*(Q256 *)v.u.qd, b); return v_data(b, 32); } return v_copy(v);
     case TY_MATRIX: case TY_COMPOUND: return v_copy(v);
     case TY_LIST: { Value r = v_copy(v); if (r.k == V_LIST) { l_mut(&r); r.u.l->comp = 0; } return r; }
     case TY_STRING: return v_copy(v);
@@ -412,7 +416,9 @@ Value co(Value v, int ty) {
 Value co_move(Value v, int ty) {
     switch (ty) {
     case TY_INT: case TY_BIT: { Value r = co(v, ty); v_free(&v); return r; }
-    case TY_FLOAT: case TY_COMP: if (v.k == V_BIG || (ty == TY_COMP && v.k == V_NUM)) { Value r = co(v, ty); v_free(&v); return r; } return v;
+    case TY_FLOAT: case TY_COMP: if (v.k == V_BIG || v.k == V_QD || (ty == TY_COMP && v.k == V_NUM)) { Value r = co(v, ty); v_free(&v); return r; } return v;
+    case TY_QUATRO: if (v.k != V_QD) { Value r = co(v, ty); v_free(&v); return r; } return v;
+    case TY_DATA: if (v.k == V_QD) { Value r = co(v, ty); v_free(&v); return r; } return v;
     case TY_LIST: if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 0; } return v;
     }
     return v;
@@ -427,6 +433,7 @@ Value dflt(int ty, const int *dims) {
     case TY_LIST: return v_list(0);
     case TY_COMPOUND: return v_list(1);
     case TY_COMP: return v_cpx(0, 0);
+    case TY_QUATRO: return v_qd(q_d(0));
     }
     return v_num(0);
 }
@@ -445,6 +452,7 @@ static Value dynChk(Value v, Node *n) {
     }
     if (w == TY_LIST) { if (v.k != V_LIST || v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 리스트가 아닙니다 (값: %s)", k); } return v; }
     if (w == TY_COMPOUND) { if (v.k != V_LIST || !v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 compound 가 아닙니다 (값: %s)", k); } return v; }
+    if (w == TY_QUATRO) { if (v.k == V_NUM || v.k == V_BIG) { Value r = v_qd(qd_of(v)); v_free(&v); return r; } if (v.k == V_QD) return v; char *k = kind_txt(v); RT(n, "항목이 숫자나 quatro 가 아닙니다 (값: %s)", k); }
     if (w == TY_COMP) { if (v.k == V_NUM) { Value r = v_cpx(v.u.n, 0); return r; } if (v.k == V_CPX) return v; char *k = kind_txt(v); RT(n, "항목이 숫자나 복소수가 아닙니다 (값: %s)", k); }
     if (v.k == V_STR) RT(n, "리스트 항목이 숫자가 아닙니다 (값: \"%s\")", v.u.s);
     if (v.k != V_NUM) { char *k = kind_txt(v); RT(n, "항목이 숫자가 아닙니다 (값: %s)", k); }

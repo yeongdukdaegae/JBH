@@ -48,6 +48,32 @@ static double resid(const double *A, int n, const double *x, double b, int i) { 
     for (int j = 0; j < n; j++) { double p = -A[i * n + j] * x[j], pe = fma(-A[i * n + j], x[j], -p), t, te; twoSum(s, p, &t, &te); s = t; c += te + pe; }
     return s + c;
 }
+/* setQuatroMode: A \ b 를 256 비트로 — 정사각은 부분 피벗 LU · 행이 많으면 정규 방정식 (AᵀA x = Aᵀb · κ² 도 256 비트에는 넉넉) · 답은 가장 가까운 double */
+static Value mSolveQ(const Mat *a, const Mat *b, Node *e, double tol) {
+    int m = a->r, n = a->c, k = b->c;
+    Q256 *A = jb_alloc(sizeof(Q256) * n * n), *B = jb_alloc(sizeof(Q256) * n * k);
+    if (m == n) { for (int i = 0; i < n * n; i++) A[i] = q_d(a->d[i]); for (int i = 0; i < n * k; i++) B[i] = q_d(b->d[i]); }
+    else {
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(q_d(a->d[r * n + i]), q_d(a->d[r * n + j]))); A[i * n + j] = s; }
+        for (int i = 0; i < n; i++) for (int j = 0; j < k; j++) { Q256 s = q_d(0); for (int r = 0; r < m; r++) s = q_add(s, q_mul(q_d(a->d[r * n + i]), q_d(b->d[r * k + j]))); B[i * k + j] = s; }
+    }
+    for (int c = 0; c < n; c++) {
+        int p = c; for (int r = c + 1; r < n; r++) if (q_cmp(q_abs(A[r * n + c]), q_abs(A[p * n + c])) > 0) p = r;
+        if (q_tod(q_abs(A[p * n + c])) <= (m == n ? tol : tol * tol)) { free(A); free(B); RT(e, "A \\ b: A 의 역행렬이 없습니다 (특이 행렬 · 열이 서로 겹침)"); }
+        if (p != c) { for (int j = 0; j < n; j++) { Q256 t = A[c * n + j]; A[c * n + j] = A[p * n + j]; A[p * n + j] = t; } for (int j = 0; j < k; j++) { Q256 t = B[c * k + j]; B[c * k + j] = B[p * k + j]; B[p * k + j] = t; } }
+        for (int r = c + 1; r < n; r++) {
+            Q256 f = q_div(A[r * n + c], A[c * n + c]); if (f.c == 0) continue;
+            for (int j = c; j < n; j++) A[r * n + j] = q_sub(A[r * n + j], q_mul(f, A[c * n + j]));
+            for (int j = 0; j < k; j++) B[r * k + j] = q_sub(B[r * k + j], q_mul(f, B[c * k + j]));
+        }
+    }
+    Value R = v_mat(n, k);
+    for (int j = 0; j < k; j++) for (int i = n - 1; i >= 0; i--) {
+        Q256 s = B[i * k + j]; for (int c = i + 1; c < n; c++) s = q_sub(s, q_mul(A[i * n + c], B[c * k + j]));
+        B[i * k + j] = q_div(s, A[i * n + i]); R.u.m->d[i * k + j] = q_tod(B[i * k + j]);
+    }
+    free(A); free(B); return R;
+}
 static Value mSolve(const Mat *a, const Mat *b, Node *e) {
     int m = a->r, n = a->c, k = b->c;
     if (mEmpty(a) || mEmpty(b)) RT(e, "A \\ b: 크기가 정해지지 않은 행렬입니다 (matrix[%d, %d] \\ matrix[%d, %d])", a->r, a->c, b->r, b->c);
@@ -56,6 +82,7 @@ static Value mSolve(const Mat *a, const Mat *b, Node *e) {
     double s = 0; for (int i = 0; i < m * n; i++) { if (!isfinite(a->d[i])) RT(e, "A \\ b: NaN · 무한대가 든 행렬은 풀 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
     for (int i = 0; i < m * k; i++) if (!isfinite(b->d[i])) RT(e, "A \\ b: b 에 NaN · 무한대가 있습니다");
     double tol = s * (m > n ? m : n) * 1e-13;
+    if (JB_QMODE) return mSolveQ(a, b, e, tol);
     Value R = v_mat(n, k); double *X = R.u.m->d;
     double *F = jb_alloc(sizeof(double) * m * n); memcpy(F, a->d, sizeof(double) * m * n);
     double *col = jb_alloc(sizeof(double) * (m > n ? m : n)), *x = jb_alloc(sizeof(double) * n), *rr = jb_alloc(sizeof(double) * m);

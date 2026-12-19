@@ -253,8 +253,8 @@ static int fnTyText(const char *file, int line, const char **pp, int *dims) {
     } else if (!strcmp(w, "matrix") && *p == '[') {
         ty = TY_MATRIX; dims[0] = (int)strtol(p + 1, (char **)&p, 10); while (*p == ',' || *p == ' ') p++; dims[1] = (int)strtol(p, (char **)&p, 10); if (*p == ']') p++;
     } else {
-        static const char *B[] = {"int", "float", "string", "bit", "list", "compound", "data", "comp"}; static const int BT[] = {TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_LIST, TY_COMPOUND, TY_DATA, TY_COMP};
-        ty = 0; for (int i = 0; i < 8; i++) if (!strcmp(w, B[i])) ty = BT[i];
+        static const char *B[] = {"int", "float", "string", "bit", "list", "compound", "data", "comp", "quatro"}; static const int BT[] = {TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_LIST, TY_COMPOUND, TY_DATA, TY_COMP, TY_QUATRO};
+        ty = 0; for (int i = 0; i < 9; i++) if (!strcmp(w, B[i])) ty = BT[i];
         if (!ty) { ty = rec_find(w); if (!ty) jb_fail(file, line, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", w, w); }
     }
     *pp = p; return ty;

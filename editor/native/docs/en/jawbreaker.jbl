@@ -206,7 +206,22 @@
 //   print(a);  "z=" + a                 → 3+4i · 3-4i
 //   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
 //
-// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+// ── 256-bit real (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           upward-compatible with double · 256-bit floating point (about 71 significant digits)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   any expression with q is computed in quatro (numbers such as 1 / 3 · 0.1 are read to 71 digits too)
+//   + - * / % **  == != < > <= >=  -q    mixes with int · float (result is quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   256-bit when given a quatro
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 bytes (IEEE binary256 · big-endian) — lossless for files · network · Store
+//   var quatro call r = d;               32-byte data back to quatro (8-byte data is read as a double)
+//   var float call f = q;                rounds to double · can also go into a comp
+//   · a quatro cannot go straight into an int (floor(q) · round(q))
+//   · + − × ÷ and sqrt are correctly rounded · transcendental functions to the last digit (checked against mpmath)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double gives 5.55e-17) — binary, so not 0, but 10⁵⁵ times smaller
+//   · very small numbers (below 2^-262142) become 0 · very large become inf · functions using quatro are not compiled, the runner runs them
+//   · the math features (solve · lim · dfc · taylor · ode · A \ b) at 256 bits too: avM.setQuatroMode(); (advMath)
+//// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
 //   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
 //   var int call n = 1;
 //   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)

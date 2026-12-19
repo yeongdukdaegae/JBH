@@ -248,6 +248,7 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
+advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · from this line the math features (solve · lim · dfc · taylor · ode · A \ b) compute in quatro (256 bits · about 71 digits) — cannot be undone
 advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
 advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · remove a complex plane
 advMath	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	advMath · grid step (100 pixels per step · thick line every 5 steps)

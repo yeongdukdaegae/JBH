@@ -73,6 +73,16 @@
 //   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
 //   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
 //
+// ── 256-bit math (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                from this line the math features compute in quatro (256 bits · about 71 digits) — cannot be undone (until the program ends)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 to 71 digits (Newton · bisection both at 256 bits)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e to 71 digits
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · relative error about 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b compute at 256 bits · the result is a quatro (into a float variable it rounds to double)
+//   · matrices themselves stay double (A \ b is solved at 256 bits and rounded to double)
+//   · lim's numeric estimate and taylor's power-series arithmetic are still double
+//   · slower when on (one ode about 0.2 s) — only when error matters
+//
 // ── How it works ──
 //   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add
 //     so multiplying by i turns 90° · multiplying by e^{iθ} turns θ (rotatePoints is (z − o)·e^{iθ} + o)

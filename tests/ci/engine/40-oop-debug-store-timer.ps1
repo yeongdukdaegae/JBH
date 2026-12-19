@@ -103,6 +103,11 @@ dist\bin\jdh.exe new project CxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\comp-main.jb CxGame\main.jb -Force
 $cx = cmd /c "dist\bin\jdh.exe run CxGame < NUL 2>&1"; $cx
 foreach ($e in @('zero 0+0i 2+0i', 'parts 3+4i 3 4 abs 5', 'ops 4+2i 2+6i 11-2i -1+2i', 'pow -7+24i -1+0i 2+1i -3-4i', 'cmp 1 1 1', 'assign 2.5+2.5i', 'copy 3+4i 100+4i', 'func 0+2i -7', 'list [3+4i, 0+2i]', 'big 265252859812191058636308480000000', 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280', 'bigsign -37893265687455865519472640000000 0 1 1', 'wrap 1312754386 float 2.65253e+32', 'pow2 340282366920938463463374607431768211456', 'fact 25 = 15511210043330985984000000', 'normal 2076180480', 'cdiv 3.5+0i 3.5+1i 3')) { if ($cx -notcontains $e) { Write-Host "✖ 없음 (복소수 · 무한 int): $e"; $bad++ } }
+# quatro (256비트 실수) · avM.setQuatroMode (0.11.1)
+dist\bin\jdh.exe new project QdGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\quatro-main.jb QdGame\main.jb -Force
+$qd = cmd /c "dist\bin\jdh.exe run QdGame < NUL 2>&1"; $qd
+foreach ($e in @('q 0.33333333333333333333333333333333333333333333333333333333333333333333333', 'qd 32 1', 'qf 0.333333', 'qs2 1.4142135623730950488016887242096980785696718753769480731766797379907325', 'qh 5.1873775176396202608051176756582531579089721267084516531765339565872196', 'qz 2.2639197697066780918772798227219479451706327995347845473956537224838753e-72 5.55112e-17', 'qm 1', 'ql 2.7182818284590452353602874713526624977572470936999595749669676277240766', 'qo 1.3533528323661269189399949497248440340763154590957588146815887265406502')) { if ($qd -notcontains $e) { Write-Host "✖ 없음 (quatro): $e"; $bad++ } }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

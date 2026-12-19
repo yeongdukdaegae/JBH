@@ -132,3 +132,65 @@ static Value cpxBin(Node *e, Env *env) {
     }
     return v_cpx(r[0], r[1]);
 }
+
+/* ---- quatro (256 비트 부동소수점 · quatro.c) ---- */
+static Value qdLit(Node *e) {   /* 글자에서 바로 (0.1 이 double 을 거치지 않음) */
+    if (!e->qc) { int ok; Q256 q = q_parse(e->str ? e->str : e->raw, &ok); if (!ok) q = q_d(e->num); Q256 *p = jb_alloc(sizeof(Q256)); *p = q; e->qc = p; }
+    return v_qd(*(Q256 *)e->qc);
+}
+static Q256 qdEv(Node *e, Env *env) {
+    Value v = ev(e, env);
+    if (v.k != V_NUM && v.k != V_QD && v.k != V_BIG) { char *k = kind_txt(v); RT(e, "quatro 계산에는 숫자가 필요합니다 (값: %s)", k); }
+    Q256 q = qd_of(v); v_free(&v); return q;
+}
+static Value qdUn(Node *e, Env *env) { return v_qd(q_neg(qdEv(e->a, env))); }
+static Value qdBin(Node *e, Env *env) {
+    Q256 a = qdEv(e->a, env), b = qdEv(e->b, env), r; int op = e->op;
+    switch (op) {
+    case '+': r = q_add(a, b); break;
+    case '-': r = q_sub(a, b); break;
+    case '*': r = q_mul(a, b); break;
+    case '/': if (b.c == 0 && a.c != 3) { if (JB_NANOK) return v_qd(q_nan()); RT(e, "0으로 나눌 수 없습니다"); } r = q_div(a, b); break;
+    case '%': if (b.c == 0) { if (JB_NANOK) return v_qd(q_nan()); RT(e, "0으로 나눌 수 없습니다"); } r = q_fmod(a, b); break;
+    case 'P':
+        r = q_pow(a, b);
+        if (r.c == 3 && a.c != 3 && b.c != 3 && !JB_NANOK) { char *x = q_fmt(a, 20), *y = q_fmt(b, 20); RT(e, "%s ** %s 은(는) 실수로 계산할 수 없습니다 (음수의 소수 거듭제곱)", x, y); }
+        break;
+    default: {
+        int c = q_cmp(a, b);
+        if (c == 2) return v_num(op == 'n');
+        return v_num(op == 'e' ? c == 0 : op == 'n' ? c != 0 : op == '<' ? c < 0 : op == '>' ? c > 0 : op == 'l' ? c <= 0 : c >= 0);
+    }
+    }
+    return v_qd(r);
+}
+static Value qdMath(Node *e, Env *env) {
+    Q256 x[2]; int n = e->args.n; for (int i = 0; i < n && i < 2; i++) x[i] = qdEv(e->args.v[i], env);
+    const char *f = e->name; Q256 r = q_nan();
+    int rad = strlen(f) > 3 && !strcmp(f + strlen(f) - 3, "Rad"), deg = !rad;
+    if (!strncmp(f, "sin", 3) && strncmp(f, "sinh", 4)) r = q_sin(x[0], deg);
+    else if (!strncmp(f, "cos", 3)) r = q_cos(x[0], deg);
+    else if (!strncmp(f, "tan", 3)) r = q_tan(x[0], deg);
+    else if (!strncmp(f, "asin", 4)) r = q_asin(x[0], deg);
+    else if (!strncmp(f, "acos", 4)) r = q_acos(x[0], deg);
+    else if (!strncmp(f, "atan2", 5)) r = q_atan2(x[0], x[1], deg);
+    else if (!strncmp(f, "atan", 4)) r = q_atan(x[0], deg);
+    else if (!strcmp(f, "sqrt")) r = q_sqrt(x[0]);
+    else if (!strcmp(f, "pow")) r = q_pow(x[0], x[1]);
+    else if (!strcmp(f, "ln")) r = q_ln(x[0]);
+    else if (!strcmp(f, "log10")) r = q_log10(x[0]);
+    else if (!strcmp(f, "abs")) r = q_abs(x[0]);
+    else if (!strcmp(f, "min")) r = q_cmp(x[1], x[0]) < 0 ? x[1] : x[0];
+    else if (!strcmp(f, "max")) r = q_cmp(x[1], x[0]) > 0 ? x[1] : x[0];
+    else if (!strcmp(f, "rt")) r = q_rt(x[0], x[1]);
+    else if (!strcmp(f, "pi")) r = q_pi();
+    else if (!strcmp(f, "floor")) r = q_floor(x[0]);
+    else if (!strcmp(f, "ceil")) r = q_ceil(x[0]);
+    else if (!strcmp(f, "round")) r = q_round(x[0]);
+    if ((r.c == 3 || (r.c == 2 && strcmp(f, "abs") && strcmp(f, "min") && strcmp(f, "max"))) && !JB_NANOK) {
+        int bad = 0; for (int i = 0; i < n; i++) if (x[i].c >= 2) bad = 1;
+        if (!bad) { char b[200] = ""; for (int i = 0; i < n && i < 2; i++) { char *s = q_fmt(x[i], 20); if (i) strcat(b, ", "); strncat(b, s, 60); free(s); } RT(e, "%s(%s) 은(는) 계산할 수 없습니다 (범위를 벗어난 값)", f, b); }
+    }
+    if (e->ty == TY_INT) return v_num(i32(q_tod(r)));
+    return v_qd(r);
+}

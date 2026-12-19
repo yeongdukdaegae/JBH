@@ -62,6 +62,16 @@
 // ── 複素関数 (座標系なしでも可) ──
 //   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式の根 · avM.conj · arg (度) · exp · log · sqrt (主値) · polar(r, 度) → comp
 //
+// ── 256 ビット数学 (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                この行から数学機能を quatro (256 ビット · 約 71 桁) で計算 — 元に戻せない (プログラム終了まで)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 を 71 桁まで (ニュートン · 二分法どちらも 256 ビット)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e を 71 桁まで
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 相対誤差 約 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b が 256 ビットで計算 · 結果は quatro (float 変数に入れると double に丸め)
+//   · 行列そのものは double のまま (A \ b は 256 ビットで解いて double に丸め)
+//   · lim の数値近似 · taylor のべき級数演算はまだ double
+//   · オンにすると遅くなる (ode 1 回 約 0.2 秒) — 誤差が問題のときだけ
+//
 // ── 仕組み ──
 //   · 複素数 z = x + yi は平面の点 (x, y) — 足し算 = 矢印をつなぐ · 掛け算 = 大きさを掛けて角度を足す (i を掛けると 90° 回転)
 //   · マンデルブロ: マスごとに z² + c を繰り返し、大きさが 2 を超えたら止めて回数を記録

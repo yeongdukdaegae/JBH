@@ -1,0 +1,87 @@
+# quatro — 256비트 실수 (0.11.1 · 구현됨)
+
+## 1. 목적
+
+double (유효 숫자 약 16자리) 로는 오차가 쌓이는 계산 — 긴 합 · 뺄셈으로 자릿수가 사라지는 식 · 미분방정식 · 연구용 검산 —
+을 같은 코드로 71자리까지 계산한다. double 의 위 호환이라 숫자 · int · float 와 섞어 쓴다.
+
+```jb
+var quatro call q = 1 / 3;          // 0.33333…(71자리)
+var data call d = q;                // 32바이트 (손실 없이 저장)
+avM.setQuatroMode();                // 이 줄부터 solve · lim · dfc · taylor · ode · A \ b 도 256비트
+```
+
+## 2. 형식 — IEEE 754 binary256
+
+| 부분 | 비트 |
+|---|---|
+| 부호 | 1 |
+| 지수 | 19 (치우침 262143) |
+| 가수 | 236 (+ 숨은 1 = 정밀도 237비트 ≈ 71.3자리) |
+
+- 내부: `Q256 { uint32_t w[8]; int32_t e; uint8_t s, c; }` — 값 = M × 2^(e−256), w[7] 맨 위 비트가 1 (정규화).
+  c = 0 영 · 1 유한 · 2 inf · 3 nan. 32비트 조각만 씀 (wasm32 에 __int128 이 없음).
+- 비정규수 없음: 2^-262142 아래는 0, 2^262144 이상은 inf.
+- data 변환: 32바이트 큰 끝부터 (data 의 float 가 8바이트 큰 끝부터인 것과 같은 규칙).
+  32바이트 → quatro 는 그대로, 8바이트 → double 로 읽어 넓힘. 다른 크기는 data 의 기존 규칙대로 0.
+
+## 3. 계산 (`runtime/src/quatro.c`)
+
+- `+ − × ÷ √ fmod` 는 237비트에서 짝수 쪽 최근접으로 **정확히 반올림** (나눗셈 = 544비트 복원 나눗셈 · √ = 자릿수 방식).
+- 초월함수는 256비트 (보호 비트 19개) 로 계산 뒤 반올림.
+  - exp: k·ln2 로 줄이고 r/2¹² 의 급수를 제곱 12번 (expm1 꼴로 자릿수 보존).
+  - ln: atanh 급수. sin · cos: π/2 의 배수로 줄임 — Cody–Waite 조각을 200비트로 잘라 k < 2⁵⁶ 에서 k·p1 · k·p2 가 정확.
+    도 단위 (sin · cos · tan 의 기본) 는 90° 로 정확히 줄인 뒤 라디안으로.
+  - atan: 절반 공식 3번 + 급수. pow = exp(y·ln x) (정수 지수는 곱셈). rt = pow 후 뉴턴 한 번.
+- 상수 π/2 · ln2 · ln10 은 mpmath 로 만든 768비트 16진 문자열.
+- 글자 ↔ 값: `q_parse` (1000자리 + 지수까지 정확히 반올림), `q_fmt` (≤ 72자리 · −7 ≤ 지수 < 72 이면 그냥 · 아니면 d.ddde+NN).
+
+**검증** (mpmath 237비트와 비교 · 각 300개 무작위): add · sub · mul · div · sqrt · fmod · binary256 왕복 · exp · ln · sin · cos · tan ·
+atan · asin · sind · pow 모두 정확히 반올림한 값과 같음. 글자 읽기 400/400 · 71자리 쓰기 400/400 정확.
+
+## 4. 엔진 연결
+
+- 값 종류 `V_QD` (`u.qd` → 힙의 Q256) · 형식 `TY_QUATRO` (TY_COMP 다음).
+- 검사기 `qPromote`: quatro 와 섞인 식 · quatro 변수에 넣는 식의 int · float 연산과 숫자를 quatro 로 다시 형식 지움 →
+  `var quatro call q = 1 / 3;` 이 int 나눗셈이 아니라 71자리 1/3. 숫자는 소스 글자 (`e->str`) 를 그대로 읽음 (`0.1` 이 double 을 거치지 않음).
+- 넣기: quatro ← quatro · int · float · bit · data. quatro → float (double 로 반올림) · data · comp. int 에는 직접 못 넣음 (floor · round).
+- 연산: `+ - * / % **` · 비교 · 단항 `-`. `&& || !` 는 실행 전 오류. 0 나누기 · 음수의 분수 거듭제곱은 실행 오류.
+- 수학 함수에 quatro 를 넣으면 256비트로 (floor · ceil · round 는 int).
+- 출력 71자리 · JSON 71자리 (inf · nan = null).
+- 컴파일 (cgen): quatro 를 쓰는 함수는 C 로 바꾸지 않고 실행기가 돌림 (`numT` 에서 제외) — 결과는 같음.
+
+## 5. avM.setQuatroMode() — 수학 기능을 256비트로
+
+되돌릴 수 없는 전역 스위치 (`JB_QMODE`). 켜진 뒤로:
+
+| 기능 | 256비트로 하는 일 |
+|---|---|
+| 식 (Sym) | 숫자 · 상수 접기를 Q 로 함께 들고 다님 (`Sym.qv/hq`) · `syEvQ` 로 계산 |
+| dfc · taylor · tagn · tagnVal | 기호 결과의 계수 (1/k! 포함) 를 Q 로 · 값을 Q 로 계산 |
+| lim | `limSQ` (limS 의 Q 판) — 구조 판단 (꼴 · 차수) 은 double, 값은 Q |
+| solve | 뉴턴 · 이분법 모두 Q |
+| ode · odeSystem | Gragg–Bulirsch–Stoer (외삽 16열까지 · rtol 1e-66 · atol 1e-70) — 외삽 분모를 정수로 계산 |
+| A \ b | Q 로 LU (행이 많으면 정규방정식) · 결과는 double 로 반올림 (행렬은 double) |
+
+- 결과는 quatro. float 문맥에서는 double 로 반올림, quatro 변수에는 그대로.
+- 인자의 숫자 · `2 * pi()` 같은 식도 Sym 으로 만들어 256비트로 읽음.
+
+**검증**: √2 · cos x = x · 3차식 구간 · lim e · dfc(sin x · x) 의 0.5 · taylor(eˣ, 20) 의 0.5 가 mpmath 와 약 71자리 같음.
+ode y′ = −0.5y (0 → 4): 상대 오차 약 6e-69, 0.24초. 조화 진동자 한 바퀴: cos 오차 약 5e-68. lim 1 · 0.5 · −0.5 정확.
+Hilbert 4×4 `A \ b` = [−4, 60, −180, 140].
+
+## 6. 시험
+
+- `tests/fixtures/quatro-main.jb`: 1/3 · π ↔ data 32바이트 왕복 · float 반올림 · √2 · H(100) (quatro 함수) · 0.1 + 0.2 − 0.3
+  (quatro 2.26e-72 · double 5.55e-17) · setQuatroMode 뒤 solve · lim · ode.
+- Linux CI (기대 줄 + 컴파일한 EXE = 실행기) · Windows CI (기대 줄).
+- 기존 시험 133개: 바뀌기 전 실행기와 결과 비교 — 다른 것은 실행할 때마다 값이 바뀌는 물리 · 타이밍 시험 6개뿐 (같은 실행기를 두 번 돌려도 다름).
+
+## 7. 아직 안 되는 것
+
+- setQuatroMode 에서도 lim 의 숫자 어림 (limNum) · taylor 의 멱급수 산술 (sin x / x 의 0 같은 경우) 은 double.
+- 행렬 · comp 는 double. `A \ b` 결과도 double 로 반올림.
+- 비정규수 없음. 크기가 틀린 data → quatro 는 조용히 0 (data 의 기존 규칙).
+- setQuatroMode 는 끌 수 없음 (설계대로).
+- Store · 피어 전송에 quatro 를 직접 넣는 경우는 따로 처리하지 않았고 확인하지 않음 — data (32바이트) 로 바꿔 보내는 것이 안전.
+- JawBreaker Lite · 편집기 쪽 검사기에는 아직 없음.

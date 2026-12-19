@@ -445,6 +445,7 @@ static void num(char *b, double x) {   /* CSV 숫자 — 17 자리 (다시 읽�
 }
 int avm_stmt(Node *c, Env *env, int *st) {
     (void)st; const char *n = c->name;
+    if (!strcmp(n, "setQuatroMode")) { JB_QMODE = 1; return 1; }   /* 한 번 켜면 끝까지 (끄는 명령 없음) */
     if (!strcmp(n, "setCompCoord") || !strcmp(n, "removeCompCoord")) {   /* 아이디로 평면을 만듦 (있으면 비움) · 지움 */
         char *id = evs(c->args.v[0], env);
         if (!*id || strlen(id) > 64) { free(id); RT(c->args.v[0], "복소평면 아이디는 1 ~ 64 글자입니다"); }
@@ -629,11 +630,15 @@ Value avm_query(Node *e, Env *env) {
 enum { SY_N, SY_X, SY_V, SY_PI, SY_ADD, SY_MUL, SY_POW, SY_FN };   /* SY_ADD · SY_MUL = 두 항 (a + b · a × b) · 뺄셈 = a + (−1 × b) · 나눗셈 = a × b^−1 */
 enum { F_SIN, F_COS, F_TAN, F_ASIN, F_ACOS, F_ATAN, F_SINR, F_COSR, F_TANR, F_ASINR, F_ACOSR, F_ATANR, F_SQRT, F_LN, F_LOG10, F_ABS, F_NF, F_RT = F_NF };   /* F_RT = rt(u, n) · n (상수) 은 v 에 */
 static const char *FNM[F_NF + 1] = {"sin", "cos", "tan", "asin", "acos", "atan", "sinRad", "cosRad", "tanRad", "asinRad", "acosRad", "atanRad", "sqrt", "ln", "log10", "abs", "rt"};
-typedef struct Sym { int k, f; double v; struct Sym *a, *b; Node *n, *cn; int dyn; struct Sym *nx; } Sym;   /* SY_V: n = 변수 노드 · 계산할 환경: dyn ≥ 0 = dynFunc 의 환경 (SYE) · cn = 펼친 함수를 부른 노드 (그 함수의 파일 · 라이브러리) · 둘 다 없으면 부른 곳 */
+typedef struct Sym { int k, f; double v; struct Sym *a, *b; Node *n, *cn; int dyn; struct Sym *nx; Q256 qv; int hq; } Sym;   /* hq: SY_N 의 quatro 값 qv (avM.setQuatroMode · double 과 다를 때만) */   /* SY_V: n = 변수 노드 · 계산할 환경: dyn ≥ 0 = dynFunc 의 환경 (SYE) · cn = 펼친 함수를 부른 노드 (그 함수의 파일 · 라이브러리) · 둘 다 없으면 부른 곳 */
 static _Thread_local Sym *SYA;   /* 만든 것 모두 (한 번에 놓음) */
 static _Thread_local Env **SYE; static _Thread_local int nSYE;   /* dynFunc 의 환경 (펼칠 때 적어 둠) */
 static Sym *sy(int k) { Sym *s = jb_calloc(sizeof(Sym)); s->k = k; s->nx = SYA; SYA = s; return s; }
 static Sym *syN(double v) { Sym *s = sy(SY_N); s->v = v; return s; }
+int JB_QMODE;   /* avM.setQuatroMode() — 한 번 켜면 끝까지 (되돌릴 수 없음): dfc · lim · solve · taylor · tagn · tagnVal · ode · odeSystem · A \ b 를 256 비트로 */
+static Q256 syq(Sym *s) { return s->hq ? s->qv : q_d(s->v); }
+static Sym *syNQ(double v, Q256 q) { Sym *s = syN(v); if (JB_QMODE && q.c == 1 && q_cmp(q, q_d(v)) != 0) { s->qv = q; s->hq = 1; } return s; }
+static int qIs(Q256 q, double v) { return q_cmp(q, q_d(v)) == 0; }
 static Sym *syB(int k, Sym *a, Sym *b) { Sym *s = sy(k); s->a = a; s->b = b; return s; }
 static Sym *syF(int f, Sym *a) { Sym *s = sy(SY_FN); s->f = f; s->a = a; return s; }
 static void syFreeAll(void) { while (SYA) { Sym *n = SYA->nx; free(SYA); SYA = n; } free(SYE); SYE = NULL; nSYE = 0; }
@@ -665,7 +670,9 @@ static Sym *syInline(Node *c, Env *env, Node *body, const char **pn, int np, Nod
 }
 static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
     switch (e->k) {
-    case N_NUM: if (e->cpx) SYERR(e, "dfc · lim 은 실수 식만 다룹니다 (허수 %s)", e->raw); return syN(e->num);
+    case N_NUM: if (e->cpx) SYERR(e, "dfc · lim 은 실수 식만 다룹니다 (허수 %s)", e->raw);
+        if (JB_QMODE) { int ok; Q256 q = q_parse(e->str ? e->str : e->raw, &ok); return ok ? syNQ(e->num, q) : syN(e->num); }   /* 0.1 은 글자에서 바로 */
+        return syN(e->num);
     case N_BOOL: return syN(e->num);
     case N_ID: {
         for (int i = nbd - 1; i >= 0; i--) if (!strcmp(bd[i].nm, e->name)) return bd[i].s;
@@ -729,10 +736,12 @@ static Sym *syRepX(Sym *s, Sym *r) { if (!s) return NULL; if (s->k == SY_X) retu
 static Sym *sySimp(Sym *s);
 static int addTerms(Sym *s, Sym **t, int n, int max) { if (s->k == SY_ADD) { n = addTerms(s->a, t, n, max); return addTerms(s->b, t, n, max); } if (n < max) t[n++] = s; return n; }
 static int mulFacs(Sym *s, Sym **t, int n, int max) { if (s->k == SY_MUL) { n = mulFacs(s->a, t, n, max); return mulFacs(s->b, t, n, max); } if (n < max) t[n++] = s; return n; }
-static void splitCoef(Sym *s, double *c, Sym **rest) {   /* 3 × a × x → 3 · (a × x) */
-    Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1; Sym *r = NULL;
-    for (int i = 0; i < n; i++) { if (f[i]->k == SY_N) k *= f[i]->v; else r = r ? syB(SY_MUL, r, f[i]) : f[i]; }
-    *c = k; *rest = r;
+static void splitCoefQ(Sym *s, double *c, Q256 *cq, Sym **rest) {   /* 3 × a × x → 3 · (a × x) · cq = quatro 로 (setQuatroMode) */
+    Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1; Q256 kq = q_d(1); Sym *r = NULL;
+    for (int i = 0; i < n; i++) { if (f[i]->k == SY_N) { k *= f[i]->v; if (JB_QMODE) kq = q_mul(kq, syq(f[i])); } else r = r ? syB(SY_MUL, r, f[i]) : f[i]; }
+    *c = k; if (cq) *cq = JB_QMODE ? kq : q_d(k); *rest = r;
+}
+static void splitCoef(Sym *s, double *c, Sym **rest) { splitCoefQ(s, c, NULL, rest);
 }
 static Sym *sySimp(Sym *s) {
     switch (s->k) {
@@ -749,7 +758,7 @@ static Sym *sySimp(Sym *s) {
         if (syIsN(b, 1)) return a;
         if (syIsN(a, 0) && b->k == SY_N && b->v > 0) return syN(0);
         if (syIsN(a, 1)) return syN(1);
-        if (a->k == SY_N && b->k == SY_N) { double v = pow(a->v, b->v); if (isfinite(v)) return syN(v); }
+        if (a->k == SY_N && b->k == SY_N) { double v = pow(a->v, b->v); if (isfinite(v)) return JB_QMODE ? syNQ(v, q_pow(syq(a), syq(b))) : syN(v); }
         if (a->k == SY_POW && b->k == SY_N && a->b->k == SY_N && (b->v == round(b->v))) return sySimp(syB(SY_POW, a->a, syN(a->b->v * b->v)));   /* (u^2)^3 = u^6 (정수 지수만) */
         if (b->k == SY_N && b->v == round(b->v) && b->v >= 2 && fmod(b->v, 2) == 0 && a->k == SY_FN && a->f == F_SQRT) return sySimp(syB(SY_POW, a->a, syN(b->v / 2)));   /* (√u)^2 = u */
         if (b->k == SY_N && b->v == round(b->v) && fabs(b->v) <= 64 && a->k == SY_MUL) {   /* (k f g)^n = k^n f^n g^n (정수 지수만) */
@@ -760,12 +769,12 @@ static Sym *sySimp(Sym *s) {
         return syB(SY_POW, a, b);
     }
     case SY_MUL: {
-        Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1;
+        Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1; Q256 kq = q_d(1);
         Sym *g[64]; double e[64]; int m = 0;   /* 같은 밑끼리 지수를 더함: x × x = x^2 */
         for (int i = 0; i < n; i++) {
             Sym *t = sySimp(f[i]);
             if (t->k == SY_MUL) { Sym *f2[64]; int n2 = mulFacs(t, f2, 0, 64); for (int j = 0; j < n2 && n < 64; j++) f[n++] = f2[j]; continue; }
-            if (t->k == SY_N) { k *= t->v; continue; }
+            if (t->k == SY_N) { k *= t->v; if (JB_QMODE) kq = q_mul(kq, syq(t)); continue; }
             Sym *base = t; double ex = 1; Sym *symEx = NULL;
             if (t->k == SY_POW) { if (t->b->k == SY_N) { base = t->a; ex = t->b->v; } else symEx = t->b; }
             int j = -1; if (!symEx) for (int q = 0; q < m; q++) if (g[q] && syEq(g[q], base)) { j = q; break; }
@@ -773,24 +782,28 @@ static Sym *sySimp(Sym *s) {
         }
         if (k == 0) return syN(0);
         Sym *r = NULL;
-        for (int q = 0; q < m; q++) { if (e[q] == 0) continue; Sym *t = e[q] == 1 ? g[q] : sySimp(syB(SY_POW, g[q], syN(e[q]))); if (t->k == SY_N) { k *= t->v; continue; } r = r ? syB(SY_MUL, r, t) : t; }
+        for (int q = 0; q < m; q++) { if (e[q] == 0) continue; Sym *t = e[q] == 1 ? g[q] : sySimp(syB(SY_POW, g[q], syN(e[q]))); if (t->k == SY_N) { k *= t->v; if (JB_QMODE) kq = q_mul(kq, syq(t)); continue; } r = r ? syB(SY_MUL, r, t) : t; }
+        if (JB_QMODE) { if (!r) return syNQ(k, kq); return qIs(kq, 1) ? r : syB(SY_MUL, syNQ(k, kq), r); }
         if (!r) return syN(k);
         return k == 1 ? r : syB(SY_MUL, syN(k), r);
     }
     case SY_ADD: {
-        Sym *t[128]; int n = addTerms(s, t, 0, 128); double k = 0;
-        Sym *rs[128]; double cs[128]; int m = 0;
+        Sym *t[128]; int n = addTerms(s, t, 0, 128); double k = 0; Q256 kq = q_d(0); int QM = JB_QMODE;
+        Sym *rs[128]; double cs[128]; Q256 csq[128]; int m = 0;
         for (int i = 0; i < n; i++) {
             Sym *u = sySimp(t[i]);
             if (u->k == SY_ADD) { Sym *t2[128]; int n2 = addTerms(u, t2, 0, 128); for (int j = 0; j < n2 && n < 128; j++) t[n++] = t2[j]; continue; }
-            if (u->k == SY_N) { k += u->v; continue; }
-            double c; Sym *r; splitCoef(u, &c, &r); if (!r) { k += c; continue; }
+            if (u->k == SY_N) { k += u->v; if (QM) kq = q_add(kq, syq(u)); continue; }
+            double c; Q256 cq; Sym *r; splitCoefQ(u, &c, &cq, &r); if (!r) { k += c; if (QM) kq = q_add(kq, cq); continue; }
             int j = -1; for (int q = 0; q < m; q++) if (syEq(rs[q], r)) { j = q; break; }
-            if (j >= 0) cs[j] += c; else if (m < 128) { rs[m] = r; cs[m] = c; m++; }
+            if (j >= 0) { cs[j] += c; if (QM) csq[j] = q_add(csq[j], cq); } else if (m < 128) { rs[m] = r; cs[m] = c; csq[m] = cq; m++; }
         }
         Sym *r = NULL;
-        for (int q = 0; q < m; q++) { if (cs[q] == 0) continue; Sym *u = cs[q] == 1 ? rs[q] : syB(SY_MUL, syN(cs[q]), rs[q]); r = r ? syB(SY_ADD, r, u) : u; }
-        if (k != 0 || !r) { Sym *c = syN(k); r = r ? syB(SY_ADD, r, c) : c; }
+        for (int q = 0; q < m; q++) {
+            if (QM ? qIs(csq[q], 0) : cs[q] == 0) continue;
+            Sym *u = (QM ? qIs(csq[q], 1) : cs[q] == 1) ? rs[q] : syB(SY_MUL, QM ? syNQ(cs[q], csq[q]) : syN(cs[q]), rs[q]); r = r ? syB(SY_ADD, r, u) : u;
+        }
+        if ((QM ? !qIs(kq, 0) : k != 0) || !r) { Sym *c = QM ? syNQ(k, kq) : syN(k); r = r ? syB(SY_ADD, r, c) : c; }
         return r;
     }
     }
@@ -846,7 +859,7 @@ static double syEv(Sym *s, double x, Env *env, Node *at) {
     case SY_PI: return M_PI;
     case SY_V: {
         Env *e = s->dyn >= 0 ? SYE[s->dyn] : s->cn ? rt_fn_base(s->cn, env) : env;
-        Value v = ev(s->n, e); double r = v.k == V_NUM ? v.u.n : v.k == V_CPX && v.u.cx[1] == 0 ? v.u.cx[0] : NAN; v_free(&v);
+        Value v = ev(s->n, e); double r = v.k == V_NUM ? v.u.n : v.k == V_QD ? q_tod(*(Q256 *)v.u.qd) : v.k == V_CPX && v.u.cx[1] == 0 ? v.u.cx[0] : NAN; v_free(&v);
         if (isnan(r)) RT(s->n, "dfc · lim: 변수 '%s' 은(는) 숫자여야 합니다", s->n->name);
         return r;
     }
@@ -948,9 +961,11 @@ static Sym *syBuild(Node *e, Env *env) { return syOf(e, env, NULL, 0, NULL, -1, 
 static double xNow(Env *env, Node *at) {   /* dfc 의 값 = 지금 x 에서 */
     Slot *s = env_get(env, jb_in("x"));
     if (!s) RT(at, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (axisY= · dynFunc f(float x) · 함수의 매개변수 x · var float call x) 에서 씁니다");
+    if (s->v.k == V_QD) return q_tod(*(Q256 *)s->v.u.qd);
     if (s->v.k != V_NUM) RT(at, "dfc: x 는 숫자여야 합니다");
     return s->v.u.n;
 }
+static Q256 xNowQ(Env *env, Node *at) { Slot *s = env_get(env, jb_in("x")); if (s && s->v.k == V_QD) return *(Q256 *)s->v.u.qd; return q_d(xNow(env, at)); }
 static Sym *syDer(Node *e, Env *env, int order, Node *at) {
     Sym *s = sySimp(syBuild(e, env));
     for (int i = 0; i < order; i++) s = sySimp(syD(s, at));
@@ -1389,9 +1404,10 @@ static double srCoef(Ser s, int k) {   /* h^k 의 계수 (없으면 NaN) */
     if (!s.ok) return NAN; int i = k - s.v; if (s.v < 0) return NAN; if (i < 0) return 0; if (i >= SRN - 8) return NAN; return s.a[i];
 }
 static int syCount(Sym *s) { if (!s) return 0; int n = 1 + syCount(s->a); return n > 200000 ? n : n + syCount(s->b); }
+static _Thread_local Q256 TYQ;   /* setQuatroMode: 테일러의 점 c (quatro) */
 static Sym *tyCoef(Sym *d, double c, int k, Env *env, Node *at, const char *who) {   /* d (k 번째 도함수) 의 c 에서의 값 · 식 */
     double v = syEv(d, c, env, at);   /* 정리하기 전의 식으로 (정리는 0 × ∞ 를 0 으로 만듦) */
-    if (isfinite(v)) return sySimp(syRepX(d, syN(c)));
+    if (isfinite(v)) return sySimp(syRepX(d, syNQ(c, TYQ)));
     double L = limSymAt(d, c, 0, -1, env, at), R = limSymAt(d, c, 0, 1, env, at);
     if (isfinite(L) && isfinite(R) && fabs(L - R) <= 1e-12 * fmax(1, fabs(L))) return syN(L == R ? L : (L + R) / 2);
     char *t = fmt_float(c); char m[48]; snprintf(m, sizeof m, "%s", t); free(t);
@@ -1402,29 +1418,45 @@ static Sym *tyCoef(Sym *d, double c, int k, Env *env, Node *at, const char *who)
 static Sym *taylorSym(Node *fe, Env *env, double c, int n, Node *at, const char *who) {
     if (!isfinite(c)) RT(at, "%s 의 점 x = c 는 유한한 수입니다", who);
     if (n < 0 || n > 20) RT(at, "taylor 의 차수는 0 ~ 20 입니다 (받은 값: %d)", n);
-    Sym *d = sySimp(syBuild(fe, env)), *r = NULL; double fact = 1; Ser SR; int srDone = 0;
-    Sym *xc = c == 0 ? sy(SY_X) : syB(SY_ADD, sy(SY_X), syN(-c));
+    Sym *d = sySimp(syBuild(fe, env)), *r = NULL; double fact = 1; Q256 factq = q_d(1); Ser SR; int srDone = 0;
+    if (!JB_QMODE) TYQ = q_d(c);
+    Sym *xc = c == 0 && TYQ.c == 0 ? sy(SY_X) : syB(SY_ADD, sy(SY_X), syNQ(-c, q_neg(TYQ)));
     for (int k = 0; k <= n; k++) {
-        if (k) { d = sySimp(syD(d, at)); fact *= k; }
+        if (k) { d = sySimp(syD(d, at)); fact *= k; factq = q_mul(factq, q_d(k)); }
         if (syCount(d) > 200000) RT(at, "%s: %d 번째 도함수의 식이 너무 커졌습니다 — 차수를 낮춥니다", who, k);
         Sym *a;
         {   /* 도함수 식이 c 에서 정의되면 기호로 · 아니면 멱급수의 계수 × k! */
             double v = syEv(d, c, env, at);
-            if (isfinite(v)) a = sySimp(syRepX(d, syN(c)));
+            if (isfinite(v)) a = sySimp(syRepX(d, syNQ(c, TYQ)));
             else { if (!srDone) { SR = srOf(sySimp(syBuild(fe, env)), c, env, at); srDone = 1; } double cv = srCoef(SR, k); a = isfinite(cv) ? syN(cv * fact) : tyCoef(d, c, k, env, at, who); }
         }
         if (syIsN(a, 0)) continue;
-        Sym *t = k == 0 ? a : syB(SY_MUL, syB(SY_MUL, a, syN(1 / fact)), k == 1 ? xc : syB(SY_POW, xc, syN(k)));
+        Sym *t = k == 0 ? a : syB(SY_MUL, syB(SY_MUL, a, syNQ(1 / fact, q_div(q_d(1), factq))), k == 1 ? xc : syB(SY_POW, xc, syN(k)));
         r = r ? syB(SY_ADD, r, t) : t;
     }
     return sySimp(r ? r : syN(0));
 }
+static Q256 syEvQ(Sym *s, Q256 x, Env *env, Node *at);
+static int syHasXk(Sym *s) { return s && (s->k == SY_X || syHasXk(s->a) || syHasXk(s->b)); }
+static Q256 evQ(Node *a, Env *env) {   /* 값 (quatro) — setQuatroMode 면 식으로 펼쳐 256 비트로 (6.2831853… · 2 * pi() 가 double 을 거치지 않음) */
+    if (JB_QMODE && a->ty != TY_STRING) {
+        int so = SY_SOFT, fa = SY_FAILED; SY_SOFT = 1; SY_FAILED = 0;
+        Sym *s = syBuild(a, env); int bad = SY_FAILED || syHasXk(s); SY_SOFT = so; SY_FAILED = fa;
+        if (!bad) return syEvQ(s, q_d(0), env, a);
+    }
+    Value v = ev(a, env); Q256 q = qd_of(v); v_free(&v); return q;
+}
+static Q256 TAGQ;   /* setQuatroMode: tagnVal 의 값 (quatro) */
 static double tagnSlope(Node *e, Env *env) {   /* 1 차 테일러의 기울기 (메울 수 있는 점도 멱급수로) */
     double c = e->args.n > 1 ? evn(e->args.v[1], env) : xNow(env, e);
+    if (JB_QMODE) TYQ = e->args.n > 1 ? evQ(e->args.v[1], env) : xNowQ(env, e);
     Sym *p = taylorSym(e->args.v[0], env, c, 1, e, "tagnVal");
-    return syEv(sySimp(syD(p, e)), c, env, e);
+    Sym *dp = sySimp(syD(p, e));
+    if (JB_QMODE) { TAGQ = syEvQ(dp, TYQ, env, e); return q_tod(TAGQ); }
+    return syEv(dp, c, env, e);
 }
 static Sym *tySym(Node *e, Env *env) {   /* taylor · tagn → 다항식 */
+    if (JB_QMODE) TYQ = evQ(e->args.v[1], env);
     if (e->symQ == 4) return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), (int)evn(e->args.v[2], env), e, "taylor");
     return taylorSym(e->args.v[0], env, evn(e->args.v[1], env), 1, e, "tagn");
 }
@@ -1598,8 +1630,367 @@ static double solveAll(Node *e, Env *env) {
     Sym *df = sySimp(syD(f, e));
     return solveNewton(f, df, a, env, e);
 }
+/* ───────── setQuatroMode (0.11.1): 256 비트로 계산하는 쪽 ─────────
+ *   식 (Sym) 의 숫자는 qv 에 quatro 값도 들고 다님 (sySimp 이 합치는 계수도) · 값은 syEvQ
+ *   lim: 기호 극한 (limS · limQuot · limInfInf) 을 그대로 옮긴 limSQ … — 꼴을 고르는 판단 (부호 · 가장 큰 항) 은 double 로 · 값은 quatro
+ *   solve: 뉴턴 · 반씩 나누기를 quatro 로 · ode: Gragg–Bulirsch–Stoer (중점법 + 외삽 · 차수를 올려 가며) — 상대 허용치 1e-66 */
+static Q256 qFnOf(int f, Q256 u, double nv) {
+    switch (f) {
+    case F_SIN: return q_sin(u, 1); case F_COS: return q_cos(u, 1); case F_TAN: return q_tan(u, 1);
+    case F_ASIN: return q_asin(u, 1); case F_ACOS: return q_acos(u, 1); case F_ATAN: return q_atan(u, 1);
+    case F_SINR: return q_sin(u, 0); case F_COSR: return q_cos(u, 0); case F_TANR: return q_tan(u, 0);
+    case F_ASINR: return q_asin(u, 0); case F_ACOSR: return q_acos(u, 0); case F_ATANR: return q_atan(u, 0);
+    case F_SQRT: return q_sqrt(u); case F_LN: return u.c == 0 ? q_neg(q_div(q_d(1), q_d(0))) : q_ln(u); case F_LOG10: return u.c == 0 ? q_neg(q_div(q_d(1), q_d(0))) : q_log10(u);
+    case F_ABS: return q_abs(u);
+    case F_RT: return q_rt(u, q_d(nv));
+    }
+    return q_nan();
+}
+static Q256 syEvQ(Sym *s, Q256 x, Env *env, Node *at) {
+    switch (s->k) {
+    case SY_N: return syq(s);
+    case SY_X: return x;
+    case SY_PI: return q_pi();
+    case SY_V: {
+        Env *e = s->dyn >= 0 ? SYE[s->dyn] : s->cn ? rt_fn_base(s->cn, env) : env;
+        Value v = ev(s->n, e); Q256 r = v.k == V_NUM || v.k == V_QD || v.k == V_BIG ? qd_of(v) : v.k == V_CPX && v.u.cx[1] == 0 ? q_d(v.u.cx[0]) : q_nan(); int bad = r.c == 3 && v.k != V_NUM && v.k != V_QD; v_free(&v);
+        if (bad) RT(s->n, "dfc · lim: 변수 '%s' 은(는) 숫자여야 합니다", s->n->name);
+        return r;
+    }
+    case SY_ADD: return q_add(syEvQ(s->a, x, env, at), syEvQ(s->b, x, env, at));
+    case SY_MUL: return q_mul(syEvQ(s->a, x, env, at), syEvQ(s->b, x, env, at));
+    case SY_POW: { Q256 a = syEvQ(s->a, x, env, at); if (s->b->k == SY_N && s->b->v == -1 && !s->b->hq) return q_div(q_d(1), a); return q_pow(a, syEvQ(s->b, x, env, at)); }
+    case SY_FN: return qFnOf(s->f, syEvQ(s->a, x, env, at), s->v);
+    }
+    return q_nan();
+}
+#define QNAN_ (q_nan())
+static int qNan(Q256 q) { return q.c == 3; }
+static int qInf(Q256 q) { return q.c == 2; }
+static int qZero(Q256 q) { return q.c == 0; }
+static int qFin(Q256 q) { return q.c <= 1; }
+static int qPos(Q256 q) { return q.c != 0 && q.c != 3 && !q.s; }
+static Q256 qInfS(int neg) { Q256 r = q_div(q_d(1), q_d(0)); return neg ? q_neg(r) : r; }
+static Q256 limSQ(Sym *f, double c, Q256 cq, int sd, Env *env, Node *at, int d);
+static Q256 limQuotQ(Sym *num, Sym *den, double c, Q256 cq, int sd, Env *env, Node *at, int d) {
+    if (d > 10) return QNAN_;
+    Q256 a = limSQ(num, c, cq, sd, env, at, d + 1), b = limSQ(den, c, cq, sd, env, at, d + 1);
+    if (qNan(a) || qNan(b)) return QNAN_;
+    if (!qZero(b) && qFin(b)) return q_div(a, b);
+    if (qInf(b) && qFin(a)) return q_d(0);
+    if (qZero(b) && !qZero(a)) { double sg = sgnNear(den, c, sd, env, at); if (!sg) return QNAN_; return qInfS(qPos(a) != (sg > 0)); }
+    if (qInf(a) && qInf(b) && d < 8) {
+        Sym *g = domTerm(num, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { Q256 r = limQuotQ(syMulIn(gi, num, gs), syMulIn(gi, den, gs), c, cq, sd, env, at, d + 2); if (!qNan(r)) return r; }
+        }
+    }
+    Sym *n2 = sySimp(syD(num, at)), *d2 = sySimp(syD(den, at));
+    return limQuotQ(n2, d2, c, cq, sd, env, at, d + 1);
+}
+static Q256 fnLimQ(int f, Q256 u, Sym *arg, double c, int sd, Env *env, Node *at) {
+    if (qInf(u)) {
+        int pos = qPos(u); Q256 h = q_div(q_pi(), q_d(2));
+        switch (f) {
+        case F_ATANR: return pos ? h : q_neg(h);
+        case F_ATAN: return q_d(pos ? 90 : -90);
+        case F_SQRT: case F_LN: case F_LOG10: return pos ? u : QNAN_;
+        case F_ABS: return qInfS(0);
+        default: return QNAN_;
+        }
+    }
+    double ud = q_tod(u);
+    if ((f == F_LN || f == F_LOG10) && qZero(u)) return sgnNear(arg, c, sd, env, at) > 0 ? qInfS(1) : QNAN_;
+    if (f == F_TANR && fabs(cos(ud)) < 1e-9) return QNAN_;
+    if (f == F_TAN && fabs(cos(ud * M_PI / 180)) < 1e-9) return QNAN_;
+    if (f == F_SQRT && qZero(u)) return sgnNear(arg, c, sd, env, at) >= 0 ? q_d(0) : QNAN_;
+    Q256 v = qFnOf(f, u, 0); return qFin(v) ? v : QNAN_;
+}
+static Q256 limInfInfQ(Sym *f, double c, Q256 cq, int sd, Env *env, Node *at, int d) {
+    if (d > 30) return QNAN_;
+    Sym *t[128]; int n = addTerms(sySimp(f), t, 0, 128);
+    {
+        Sym *rest = NULL, *prod = NULL; int nl = 0;
+        for (int i = 0; i < n; i++) { double k; Q256 kq; Sym *r; splitCoefQ(t[i], &k, &kq, &r);
+            if (r && r->k == SY_FN && r->f == F_LN) { Sym *q = qIs(kq, 1) ? r->a : syB(SY_POW, r->a, syNQ(k, kq)); prod = prod ? syB(SY_MUL, prod, q) : q; nl++; }
+            else rest = rest ? syB(SY_ADD, rest, t[i]) : t[i]; }
+        if (nl >= 2) {
+            Q256 L = limSQ(sySimp(syF(F_LN, sySimp(prod))), c, cq, sd, env, at, d + 1), R = rest ? limSQ(rest, c, cq, sd, env, at, d + 1) : q_d(0);
+            if (!qNan(L) && !qNan(R) && !(qInf(L) && qInf(R) && L.s != R.s)) return q_add(L, R);
+        }
+    }
+    {
+        for (int i = 0; i < n; i++) {
+            double k; Q256 kq; Sym *r, *u; splitCoefQ(t[i], &k, &kq, &r); if (!r || !isSqrt(r, &u)) continue;
+            Sym *R = NULL; for (int j = 0; j < n; j++) if (j != i) R = R ? syB(SY_ADD, R, t[j]) : t[j];
+            if (!R) break;
+            Sym *num = syEx(syB(SY_ADD, syB(SY_POW, R, syN(2)), syB(SY_MUL, syNQ(-k * k, q_neg(q_mul(kq, kq))), u)));
+            Sym *den = sySimp(syB(SY_ADD, R, syB(SY_MUL, syNQ(-k, q_neg(kq)), r)));
+            Q256 v = limQuotQ(num, den, c, cq, sd, env, at, d + 1); if (!qNan(v)) return v;
+            break;
+        }
+    }
+    {
+        int anyDen = 0; Sym *nu[128], *de[128];
+        for (int i = 0; i < n; i++) { Sym *num, *den; splitND(t[i], &num, &den); nu[i] = num; de[i] = den ? den : syN(1); if (den) anyDen = 1; }
+        if (anyDen && n <= 6) {
+            Sym *N = NULL, *D = syN(1);
+            for (int i = 0; i < n; i++) { Sym *q = nu[i]; for (int j = 0; j < n; j++) if (j != i) q = syB(SY_MUL, q, de[j]); N = N ? syB(SY_ADD, N, q) : q; D = syB(SY_MUL, D, de[i]); }
+            Q256 r = limQuotQ(syEx(N), syEx(D), c, cq, sd, env, at, d + 1); if (!qNan(r)) return r;
+        }
+    }
+    {
+        Sym *g = domTerm(f, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { Sym *in = syMulIn(gi, f, gs); Q256 a = limSQ(g, c, cq, sd, env, at, d + 1), b = limSQ(in, c, cq, sd, env, at, d + 1);
+                if (!qNan(a) && !qNan(b)) { if (!qZero(b)) return q_mul(a, b); return limQuotQ(in, gi, c, cq, sd, env, at, d + 1); } }
+        }
+    }
+    return QNAN_;
+}
+static Q256 limSQ(Sym *f, double c, Q256 cq, int sd, Env *env, Node *at, int d) {
+    if (d > 40) return QNAN_;
+    if (!syHasX(f)) return syEvQ(f, cq, env, at);
+    {
+        Q256 v = syEvQ(f, cq, env, at);
+        if (qFin(v)) { double vd = q_tod(v), w = syEv(f, c + sd * sideH(c), env, at); if (isfinite(w) && fabs(w - vd) <= 1e-5 * fmax(1, fabs(vd))) return v; }
+    }
+    switch (f->k) {
+    case SY_X: return cq;
+    case SY_ADD: {
+        Q256 a = limSQ(f->a, c, cq, sd, env, at, d + 1), b = limSQ(f->b, c, cq, sd, env, at, d + 1);
+        if (qNan(a) || qNan(b)) return QNAN_;
+        if (qInf(a) && qInf(b) && a.s != b.s) return limInfInfQ(f, c, cq, sd, env, at, d);
+        return q_add(a, b);
+    }
+    case SY_MUL: {
+        Sym *num, *den; splitND(f, &num, &den);
+        if (den) return limQuotQ(num, den, c, cq, sd, env, at, d + 1);
+        Q256 a = limSQ(f->a, c, cq, sd, env, at, d + 1), b = limSQ(f->b, c, cq, sd, env, at, d + 1);
+        if (qNan(a) || qNan(b)) return QNAN_;
+        if ((qZero(a) && qInf(b)) || (qInf(a) && qZero(b))) { Sym *z = qZero(a) ? f->a : f->b, *w = qZero(a) ? f->b : f->a; return limQuotQ(z, syB(SY_POW, w, syN(-1)), c, cq, sd, env, at, d + 1); }
+        return q_mul(a, b);
+    }
+    case SY_POW: {
+        if (f->b->k == SY_N && f->b->v < 0) return limQuotQ(syN(1), f->b->v == -1 ? f->a : syB(SY_POW, f->a, syNQ(-f->b->v, q_neg(syq(f->b)))), c, cq, sd, env, at, d + 1);
+        Q256 u = limSQ(f->a, c, cq, sd, env, at, d + 1), v = limSQ(f->b, c, cq, sd, env, at, d + 1);
+        if (qNan(u) || qNan(v)) return QNAN_;
+        if ((qIs(u, 1) && qInf(v)) || (qZero(u) && qZero(v)) || (qInf(u) && qZero(v))) {
+            Q256 L = limSQ(sySimp(syB(SY_MUL, f->b, syF(F_LN, f->a))), c, cq, sd, env, at, d + 1);
+            return qNan(L) ? QNAN_ : q_exp(L);
+        }
+        if (qZero(u)) { if (qPos(v)) return q_d(0); double sg = sgnNear(f->a, c, sd, env, at); if (sg > 0) return qInfS(0); return QNAN_; }
+        Q256 r = q_pow(u, v); return qNan(r) ? QNAN_ : r;
+    }
+    case SY_FN: {
+        Q256 u = limSQ(f->a, c, cq, sd, env, at, d + 1); if (qNan(u)) return QNAN_;
+        if (f->f == F_RT) {
+            int odd = f->v == floor(f->v) && fmod(fabs(f->v), 2) == 1;
+            if (qInf(u)) { if (f->v < 0) return (qPos(u) || odd) ? q_d(0) : QNAN_; return qPos(u) ? u : odd ? u : QNAN_; }
+            if (qZero(u)) { if (f->v < 0) { double sg = sgnNear(f->a, c, sd, env, at); return sg > 0 ? qInfS(0) : (sg < 0 && odd) ? qInfS(1) : QNAN_; } if (!odd && sgnNear(f->a, c, sd, env, at) < 0) return QNAN_; return q_d(0); }
+            Q256 v = q_rt(u, q_d(f->v)); return qFin(v) ? v : QNAN_;
+        }
+        return fnLimQ(f->f, u, f->a, c, sd, env, at);
+    }
+    }
+    return QNAN_;
+}
+static Q256 limSymAtQ(Sym *s, double c, Q256 cq, int inf, int sd, Env *env, Node *at) {
+    if (!inf) return limSQ(s, c, cq, sd, env, at, 0);
+    Sym *t = sySimp(syRepX(s, syB(SY_POW, sy(SY_X), syN(-1))));
+    return limSQ(t, 0, q_d(0), inf, env, at, 0);
+}
+static Q256 limTargetQ(Node *a, Env *env) {
+    if (a->k == N_ID && !strcmp(a->name, "inf")) return qInfS(0);
+    if (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf")) return qInfS(1);
+    return evQ(a, env);
+}
+static int qSame(Q256 a, Q256 b) {
+    if (qInf(a) || qInf(b)) return qInf(a) && qInf(b) && a.s == b.s;
+    Q256 d = q_abs(q_sub(a, b)), m = q_abs(a); if (q_cmp(q_abs(b), m) > 0) m = q_abs(b); if (q_cmp(m, q_d(1)) < 0) m = q_d(1);
+    return q_cmp(d, q_mul(m, q_d(1e-60))) <= 0;
+}
+static Q256 limOneQ(Sym *s, Q256 cq, Env *env, Node *at) {
+    double c = q_tod(cq); int inf = qInf(cq) ? (qPos(cq) ? 1 : -1) : 0;
+    Sym *f = limSym(s, c, inf, env, at);
+    if (f) return syEvQ(f, q_d(0), env, at);
+    if (inf) {
+        Q256 sv = limSymAtQ(s, 0, q_d(0), inf, 0, env, at);
+        if (!qNan(sv)) return sv;
+        int ok; double v = limNum(s, 0, 0, inf, env, at, &ok);
+        if (!ok) RT(at, "lim: x → %s 에서 극한이 없습니다 (값이 한 곳으로 모이지 않음 · 예: sin(x))", inf > 0 ? "inf" : "-inf");
+        return q_d(v);
+    }
+    int okL = 1, okR = 1; Q256 L = limSymAtQ(s, c, cq, 0, -1, env, at), R = limSymAtQ(s, c, cq, 0, 1, env, at);
+    if (qNan(L)) L = q_d(limNum(s, c, -1, 0, env, at, &okL));
+    if (qNan(R)) R = q_d(limNum(s, c, 1, 0, env, at, &okR));
+    char cs[40]; { char *t = fmt_float(c); snprintf(cs, sizeof cs, "%s", t); free(t); }
+    if (!okL || !okR) RT(at, "lim: x → %s 에서 극한이 없습니다 (%s 값이 한 곳으로 모이지 않거나 정의되지 않음)", cs, !okL ? "왼쪽" : "오른쪽");
+    if (!qSame(L, R) && !limSame(q_tod(L), q_tod(R))) { char *a = q_fmt(L, 12), *b = q_fmt(R, 12); char m[160]; snprintf(m, sizeof m, "왼쪽 %s · 오른쪽 %s", a, b); free(a); free(b); RT(at, "lim: x → %s 의 왼쪽 · 오른쪽 극한이 다릅니다 (%s)", cs, m); }
+    return qInf(L) ? L : q_cmp(L, R) == 0 ? L : q_div(q_add(L, R), q_d(2));
+}
+static Q256 limAllQ(Node *e, Env *env) {
+    Sym *s = sySimp(syBuild(e->args.v[0], env));
+    Q256 v1 = limOneQ(s, limTargetQ(e->args.v[1], env), env, e);
+    if (e->args.n > 2) {
+        Q256 v2 = limOneQ(s, limTargetQ(e->args.v[2], env), env, e);
+        if (!qSame(v1, v2)) { char *p = q_fmt(v1, 12), *q = q_fmt(v2, 12); char m[200]; snprintf(m, sizeof m, "%s · %s", p, q); free(p); free(q); RT(e, "lim: 두 방향의 극한이 다릅니다 (%s) — 하나씩 따로 구합니다", m); }
+    }
+    return v1;
+}
+/* solve (quatro) */
+static Q256 solveNewtonQ(Sym *f, Sym *df, Q256 x0, Env *env, Node *at) {
+    Q256 x = x0, fx = syEvQ(f, x, env, at), f0 = q_abs(fx);
+    if (!qFin(fx)) { char *t = q_fmt(x0, 20); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); RT(at, "solve: 시작값 x = %s 에서 식이 정의되지 않습니다 — 다른 시작값을 넣습니다", m); }
+    int ok = qZero(fx); Q256 eps = q_pow(q_d(2), q_d(-232));
+    for (int it = 0; it < 400 && !ok; it++) {
+        Q256 d = syEvQ(df, x, env, at);
+        if (!qFin(d) || qZero(d)) break;
+        Q256 st = q_div(fx, d), xn = x, fn = fx; int k;
+        for (k = 0; k < 80; k++) { xn = q_sub(x, st); fn = syEvQ(f, xn, env, at); if (qFin(fn) && q_cmp(q_abs(fn), q_abs(fx)) < 0) break; st = q_div(st, q_d(2)); }
+        Q256 sc = q_abs(x); if (q_cmp(sc, q_d(1e-300)) < 0) sc = q_d(1e-300);
+        if (k == 80) { ok = q_cmp(q_abs(st), q_mul(sc, q_mul(eps, q_d(64)))) <= 0; break; }
+        int tiny = q_cmp(q_abs(q_sub(xn, x)), q_mul(sc, eps)) <= 0;
+        x = xn; fx = fn;
+        if (qZero(fx) || tiny) { ok = 1; break; }
+    }
+    Q256 lim = f0; if (q_cmp(lim, q_d(1)) < 0) lim = q_d(1);
+    if (!ok || q_cmp(q_abs(fx), q_mul(lim, q_d(1e-40))) > 0) { char *t = q_fmt(x0, 20); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); RT(at, "solve: x = %s 근처에서 근 (f(x) = 0) 을 찾지 못했습니다 — 근이 없거나 (x² + 1) 시작값이 멉니다 · 구간을 알면 solve(f(x), x = a, b)", m); }
+    return qZero(x) ? q_d(0) : x;
+}
+static Q256 solveBracketQ(Sym *f, Q256 a, Q256 b, Env *env, Node *at) {
+    if (q_cmp(a, b) > 0) { Q256 t = a; a = b; b = t; }
+    Q256 fa = syEvQ(f, a, env, at), fb = syEvQ(f, b, env, at);
+    if (!qFin(fa) || !qFin(fb)) RT(at, "solve: 구간의 끝 (x = a 또는 b) 에서 식이 정의되지 않습니다");
+    if (qZero(fa)) return a; if (qZero(fb)) return b;
+    if (fa.s == fb.s) RT(at, "solve: f(a) 와 f(b) 의 부호가 같습니다 — 구간 [a, b] 안에서 부호가 바뀌어야 근이 있다고 알 수 있습니다 (시작값 하나로: solve(f(x), x = x0))");
+    Q256 sc = q_abs(fa); if (q_cmp(q_abs(fb), sc) > 0) sc = q_abs(fb); if (q_cmp(sc, q_d(1)) < 0) sc = q_d(1);
+    for (int it = 0; it < 600; it++) {
+        Q256 m = q_add(a, q_div(q_sub(b, a), q_d(2)));
+        if (q_cmp(m, a) <= 0 || q_cmp(m, b) >= 0) break;
+        Q256 fm = syEvQ(f, m, env, at);
+        if (qZero(fm)) return m;
+        if (!qFin(fm)) RT(at, "solve: 구간 안에서 식이 정의되지 않는 곳이 있습니다 (끊긴 곳 · 정의역 밖) — 구간을 좁힙니다");
+        if (fm.s == fa.s) { a = m; fa = fm; } else { b = m; fb = fm; }
+    }
+    Q256 r = q_cmp(q_abs(fa), q_abs(fb)) <= 0 ? a : b, fr = q_cmp(q_abs(fa), q_abs(fb)) <= 0 ? q_abs(fa) : q_abs(fb);
+    if (q_cmp(fr, q_mul(sc, q_d(1e-30))) > 0) RT(at, "solve: 구간 안에서 부호가 바뀌는 곳은 근이 아니라 끊긴 곳입니다 (예: 1/x 의 0 · tan 의 극) — 구간을 바꿉니다");
+    return qZero(r) ? q_d(0) : r;
+}
+static Q256 solveAllQ(Node *e, Env *env) {
+    Sym *f = sySimp(syBuild(e->args.v[0], env));
+    Q256 a = evQ(e->args.v[1], env);
+    if (!qFin(a)) RT(e->args.v[1], "solve 의 시작값 · 구간은 유한한 수입니다");
+    if (e->args.n > 2) { Q256 b = evQ(e->args.v[2], env); if (!qFin(b)) RT(e->args.v[2], "solve 의 구간은 유한한 수입니다"); return solveBracketQ(f, a, b, env, e); }
+    return solveNewtonQ(f, sySimp(syD(f, e)), a, env, e);
+}
+/* ode (quatro): Gragg–Bulirsch–Stoer */
+typedef struct { Ode *O; Sym *F[32]; int xi; long evals; Q256 *X, rtol, atol; } OdeQ;   /* X = 외삽 표 (BSK × BSK × 32) */
+static void odeFQ(OdeQ *Q, Q256 t, const Q256 *y, Q256 *dy) {
+    Ode *O = Q->O; v_free(&O->ts->v); O->ts->v = v_qd(t);
+    for (int i = 0; i < O->n; i++) { v_free(&O->ys[i]->v); O->ys[i]->v = v_qd(y[i]); }
+    Q256 xv = Q->xi >= 0 ? y[Q->xi] : q_d(0);
+    for (int i = 0; i < O->n; i++) {
+        dy[i] = syEvQ(Q->F[i], xv, O->ev, O->f[i]);
+        if (!qFin(dy[i])) { char *a = q_fmt(t, 12); char m[48]; snprintf(m, sizeof m, "%s", a); free(a); RT(O->f[i], "ode: t = %s 에서 기울기 식이 정의되지 않거나 무한대입니다 (답이 그 전에 끝없이 커짐 · 정의역 밖)", m); }
+    }
+    if (++Q->evals > 3000000) RT(O->at, "ode: 계산이 너무 많아졌습니다 (setQuatroMode · 기울기 300 만 번) — 굳은 방정식이거나 구간이 깁니다");
+}
+#define BSK 16
+#define XQ(Q, j, k, i) (Q)->X[((j) * BSK + (k)) * 32 + (i)]
+static int bsStep(OdeQ *Q, Q256 t, Q256 H, const Q256 *y, const Q256 *f0, Q256 *out, int *used) {   /* 한 걸음 H — 중점법 n = 2, 4, 6 … 을 외삽 · 받아들이면 1 */
+    int n = Q->O->n; Q256 z0[32], z1[32], z2[32], fz[32];
+    for (int j = 0; j < BSK; j++) {
+        int nj = 2 * (j + 1); Q256 h = q_div(H, q_d(nj)), h2 = q_mul(h, q_d(2));
+        for (int i = 0; i < n; i++) { z0[i] = y[i]; z1[i] = q_add(y[i], q_mul(h, f0[i])); }
+        for (int m = 1; m < nj; m++) {
+            odeFQ(Q, q_add(t, q_mul(h, q_d(m))), z1, fz);
+            for (int i = 0; i < n; i++) { z2[i] = q_add(z0[i], q_mul(h2, fz[i])); z0[i] = z1[i]; z1[i] = z2[i]; }
+        }
+        odeFQ(Q, q_add(t, H), z1, fz);
+        for (int i = 0; i < n; i++) XQ(Q, j, 0, i) = q_div(q_add(q_add(z1[i], z0[i]), q_mul(h, fz[i])), q_d(2));   /* Gragg 의 다듬기 */
+        for (int k = 1; k <= j; k++) {   /* Aitken–Neville (h² 의 다항식) */
+            double A = (double)(j + 1) * (j + 1), B = (double)(j - k + 1) * (j - k + 1); Q256 den = q_div(q_d(A - B), q_d(B));   /* (n_j / n_{j−k})² − 1 — 정수로 (double 의 4/3 은 끝자리가 틀림) */
+            for (int i = 0; i < n; i++) XQ(Q, j, k, i) = q_add(XQ(Q, j, k - 1, i), q_div(q_sub(XQ(Q, j, k - 1, i), XQ(Q, j - 1, k - 1, i)), den));
+        }
+        if (j < 2) continue;
+        Q256 err = q_d(0);
+        for (int i = 0; i < n; i++) {
+            Q256 sc = q_abs(y[i]); if (q_cmp(q_abs(XQ(Q, j, j, i)), sc) > 0) sc = q_abs(XQ(Q, j, j, i));
+            Q256 e = q_div(q_abs(q_sub(XQ(Q, j, j, i), XQ(Q, j, j - 1, i))), q_add(Q->atol, q_mul(Q->rtol, sc)));
+            if (q_cmp(e, err) > 0) err = e;
+        }
+        if (q_cmp(err, q_d(1)) <= 0) { for (int i = 0; i < n; i++) out[i] = XQ(Q, j, j, i); *used = j; return 1; }
+    }
+    *used = BSK; return 0;
+}
+static void odeGoQ(OdeQ *Q, Q256 t, Q256 t1, Q256 *y, Q256 *H) {
+    int n = Q->O->n; Q256 f0[32], out[32];
+    while (q_cmp(t, t1) != 0) {
+        Q256 rest = q_sub(t1, t); int last = 0;
+        if (q_cmp(q_abs(*H), q_abs(rest)) >= 0) { *H = rest; last = 1; }
+        if (H->s != rest.s) *H = q_neg(*H);
+        odeFQ(Q, t, y, f0);
+        int used, tries = 0;
+        while (!bsStep(Q, t, *H, y, f0, out, &used)) { *H = q_div(*H, q_d(4)); last = 0; if (++tries > 60) RT(Q->O->at, "ode: 걸음이 너무 작아졌습니다 (setQuatroMode) — 굳은 방정식일 수 있습니다"); }
+        for (int i = 0; i < n; i++) y[i] = out[i];
+        t = last ? t1 : q_add(t, *H);
+        if (used <= 5) *H = q_mul(*H, q_d(2)); else if (used >= 11) *H = q_mul(*H, q_d(0.6));
+    }
+}
+static int odeQOpen(OdeQ *Q, Ode *O, Env *env, const char **nm) {   /* 식을 기호로 (못 하면 0 → double 로) */
+    memset(Q, 0, sizeof *Q); Q->O = O; Q->xi = -1; int ok;
+    Q->rtol = q_parse("1e-66", &ok); Q->atol = q_parse("1e-70", &ok); Q->X = jb_alloc(sizeof(Q256) * BSK * BSK * 32);
+    for (int i = 0; i < O->n; i++) if (!strcmp(nm[i], "x")) Q->xi = i;
+    SY_SOFT = 1; SY_FAILED = 0;
+    for (int i = 0; i < O->n && !SY_FAILED; i++) Q->F[i] = sySimp(syBuild(O->f[i], O->ev));
+    SY_SOFT = 0; (void)env;
+    return !SY_FAILED;
+}
+static Value odeQueryQ(Node *e, Env *env) {
+    if (e->symQ == 7) {
+        Q256 t0 = evQ(e->args.v[1], env), t1 = evQ(e->args.v[2], env), y = evQ(e->args.v[3], env);
+        if (!qFin(t0) || !qFin(t1) || !qFin(y)) RT(e, "ode 의 시간 · 처음 값은 유한한 수입니다");
+        Ode O; Node *f[1] = {e->args.v[0]}; const char *nm[1] = {"y"}; odeOpen(&O, e, env, f, nm, 1);
+        OdeQ Q; if (!odeQOpen(&Q, &O, env, nm)) { free(Q.X); odeClose(&O); syFreeAll(); return odeQuery(e, env); }   /* 식으로 펼칠 수 없으면 double 로 */
+        Q256 H = q_div(q_sub(t1, t0), q_d(4));
+        odeGoQ(&Q, t0, t1, &y, &H); odeClose(&O); free(Q.X); syFreeAll(); return v_qd(y);
+    }
+    Node *L = e->args.v[0]; int n = L->args.n; const char *nm[32]; Q256 y[32];
+    for (int i = 0; i < n; i++) { nm[i] = e->args.v[1 + i]->argKey; y[i] = evQ(e->args.v[1 + i], env); if (!qFin(y[i])) RT(e->args.v[1 + i], "'%s' 의 처음 값은 유한한 수입니다", nm[i]); }
+    Q256 t0 = evQ(e->args.v[1 + n], env), t1 = evQ(e->args.v[2 + n], env); double sv = evn(e->args.v[3 + n], env);
+    if (!qFin(t0) || !qFin(t1)) RT(e, "odeSystem 의 시간은 유한한 수입니다");
+    if (!(sv >= 1 && sv <= 1000000 && sv == floor(sv))) RT(e->args.v[3 + n], "odeSystem 의 칸 수는 1 ~ 1000000 의 정수입니다");
+    int steps = (int)sv;
+    Ode O; odeOpen(&O, e, env, L->args.v, nm, n);
+    OdeQ Q; if (!odeQOpen(&Q, &O, env, nm)) { free(Q.X); odeClose(&O); syFreeAll(); return odeQuery(e, env); }   /* 식으로 펼칠 수 없으면 double 로 */
+    Value R = v_list(0);
+    #define ROWQ(tt) do { Value r = v_list(0); list_push(r.u.l, v_qd(tt)); for (int i = 0; i < n; i++) list_push(r.u.l, v_qd(y[i])); list_push(R.u.l, r); } while (0)
+    ROWQ(t0);
+    Q256 H = q_div(q_sub(t1, t0), q_d(4 * steps)), t = t0;
+    for (int k = 1; k <= steps; k++) { Q256 tk = k == steps ? t1 : q_add(t0, q_div(q_mul(q_sub(t1, t0), q_d(k)), q_d(steps))); odeGoQ(&Q, t, tk, y, &H); t = tk; ROWQ(t); }
+    #undef ROWQ
+    odeClose(&O); free(Q.X); syFreeAll(); return R;
+}
 Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */
     int nano = JB_NANOK; double r;
+    if (JB_QMODE) {   /* avM.setQuatroMode — quatro 로 돌려줌 (float 자리에 넣으면 가장 가까운 double) */
+        if (e->symQ == 7 || e->symQ == 8) return odeQueryQ(e, env);
+        Q256 q;
+        if (e->symQ == 3) q = solveAllQ(e, env);
+        else if (e->symQ == 5) { tagnSlope(e, env); q = TAGQ; }
+        else if (e->symQ == 4 || e->symQ == 6) { Q256 x = xNowQ(env, e); Sym *p = tySym(e, env); q = syEvQ(p, x, env, e); }
+        else if (e->name[0] == 'd') {
+            int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1;
+            if (order < 1 || order > 10) RT(e->args.v[1], "dfc 의 차수는 1 ~ 10 입니다 (받은 값: %d)", order);
+            Q256 x = xNowQ(env, e); Sym *s = syDer(e->args.v[0], env, order, e);
+            q = syEvQ(s, x, env, e);
+            if (!qFin(q) && !nano) { char *t = q_fmt(x, 20); char m[64]; snprintf(m, sizeof m, "%s", t); free(t); syFreeAll(); RT(e, "x = %s 에서 미분할 수 없습니다 (미분한 식이 그 점에서 정의되지 않음 — 뾰족한 곳 · 끊긴 곳 · 정의역 밖)", m); }
+        } else q = limAllQ(e, env);
+        syFreeAll(); return v_qd(q);
+    }
     if (e->symQ == 7 || e->symQ == 8) return odeQuery(e, env);
     if (e->symQ == 3) { r = solveAll(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 5) { r = tagnSlope(e, env); syFreeAll(); return v_num(r); }
