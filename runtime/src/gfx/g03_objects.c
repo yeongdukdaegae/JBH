@@ -336,11 +336,11 @@ static Value gfxValue0(Node *e, Env *env) {
         case K_WDF: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->soft && o->soft->deform); }   /* wak.obj.id.deformable */
         case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL || o->soft->want); }   /* wak.obj.id.squashable · softBody */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
-        case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN == physN ? 1 : 0);
+        case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN && o->colN >= physF0 ? 1 : 0);   /* 지난 화면 프레임부터 지금까지의 걸음 어디서든 */
         case K_COLID: if (o->kind == OK_M3D && o->m3) return v_str(o->m3->body && o->m3->bcolWith ? o->m3->bcolWith : ""); return v_str(o->hasCol && o->colWith ? o->colWith : "");
         case K_COLOID: case K_COLPX: case K_COLPY: case K_COLPZ: {   /* collidedObjId · collidedPointX/Y/Z (.번호 · 없으면 가운데에 가장 가까운 것) */
             if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e);
-            Hits *H = o->hits; int k = H && H->n == (o->kind == OK_M3D ? (long)boxN : physN) ? H->k : 0, w = e->hitK ? e->hitK : 1, ord[HITS_N];
+            Hits *H = o->hits; int k = H && (o->kind == OK_M3D ? H->n == (long)boxN : H->n && H->n >= physF0) ? H->k : 0, w = e->hitK ? e->hitK : 1, ord[HITS_N];
             if (w > k) return e->key == K_COLOID ? v_str("") : v_num(0);
             for (int i = 0; i < k; i++) { int j = i; double d = hitD2(H->h[i].p); while (j > 0 && hitD2(H->h[ord[j - 1]].p) > d) { ord[j] = ord[j - 1]; j--; } ord[j] = i; }
             int i = ord[w - 1];

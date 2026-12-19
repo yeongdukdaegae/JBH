@@ -79,6 +79,22 @@ def hl(code, ref=False):
 
 
 # ---------- 작은 Markdown ----------
+CKW = set('static const void int char double float unsigned long short struct enum typedef return if else for while do break continue switch case default sizeof include define'.split())
+def hlc(code):
+    """C · JSON 코드 블록 색 (주석 · 글자 · 숫자 · 예약어 · 매크로)"""
+    out = []
+    for m in re.finditer(r'//[^\n]*|/\*.*?\*/|L?"(?:\\.|[^"\\])*"|#\s*\w+|\b\d+(?:\.\d+)?\b|\b[A-Za-z_]\w*\b|.', code, re.S):
+        t = m.group(0); e = html.escape(t)
+        if t.startswith(('//', '/*')): out.append('<span class="c">%s</span>' % e)
+        elif t.startswith(('"', 'L"')): out.append('<span class="s">%s</span>' % e)
+        elif t.startswith('#'): out.append('<span class="k">%s</span>' % e)
+        elif t[0].isdigit(): out.append('<span class="n">%s</span>' % e)
+        elif t in CKW or t in ('true', 'false', 'null'): out.append('<span class="k">%s</span>' % e)
+        elif re.match(r'JDH_[A-Z_]+$', t): out.append('<span class="f">%s</span>' % e)
+        else: out.append(e)
+    return ''.join(out)
+
+
 def slug(t):
     t = re.sub(r'<[^>]+>', '', t)
     return re.sub(r'[^a-z0-9]+', '-', t.lower()).strip('-')
@@ -119,7 +135,7 @@ def md(text):
                 buf.append(lines[i])
                 i += 1
             code = '\n'.join(buf)
-            body = hl(code) if lang == 'jb' else html.escape(code)
+            body = hl(code) if lang == 'jb' else hlc(code) if lang in ('c', 'json') else html.escape(code)
             out.append('<pre class="code%s"><code>%s</code></pre>' % (' jb' if lang == 'jb' else '', body))
         elif re.match(r'#{2,3} ', ln):
             flush()
@@ -187,11 +203,12 @@ FOUND_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height
 FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E"
 
 
-def page(title, desc, up, active, kicker, h1, lede, side, body):
-    """up = 사이트 뿌리까지 (../ · ../../) · active = manual | ai | ref"""
+def page(title, desc, up, active, kicker, h1, lede, side, body, tabs_on=True, tail=''):
+    """up = 사이트 뿌리까지 (../ · ../../) · active = manual | ai | ref | ext · tabs_on = 설명서 탭 줄 · tail = 맨 끝 스크립트"""
     d = up + 'docs/'
     tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'reference/', 'Library reference')]
     tabhtml = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if k == active else '', t) for k, h, t in tabs)
+    tabbar = f'<nav class="tabs" aria-label="Docs"><div class="in">{tabhtml}<span class="ver">v{VERSION}</span></div></nav>' if tabs_on else ''
     return f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -224,7 +241,7 @@ def page(title, desc, up, active, kicker, h1, lede, side, body):
     </nav>
   </div>
 </header>
-<nav class="tabs" aria-label="Docs"><div class="in">{tabhtml}<span class="ver">v{VERSION}</span></div></nav>
+{tabbar}
 <div class="page">
   <aside class="side">{side}</aside>
   <main>
@@ -242,7 +259,8 @@ def page(title, desc, up, active, kicker, h1, lede, side, body):
     <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
   </div>
 </footer>
-<script src="{up}i18n.js"></script>
+<script src="{up}menu.js"></script>
+<script src="{up}i18n.js"></script>{tail}
 </body>
 </html>
 '''
