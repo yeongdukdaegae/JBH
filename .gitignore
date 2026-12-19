@@ -18,3 +18,9 @@ runtime/linux/include/
 docs/design/
 ROADMAP.md
 runtime/mac/
+docs/book/
+docs/guide/
+tools/book_pdf.mjs
+tools/bookrun.py
+tools/genbook.py
+tools/genmanual.py

@@ -1,5 +1,0 @@
-Lib id base;
-
-func shout(string s){
-    print(s + "!");
-}

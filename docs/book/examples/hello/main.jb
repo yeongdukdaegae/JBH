@@ -1,7 +1,0 @@
-Use jawbreaker call jaw;
-
-var string call name = "Jaw";
-
-run{
-    print("안녕, %name%!");
-}
