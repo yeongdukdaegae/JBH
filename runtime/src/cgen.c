@@ -210,7 +210,7 @@ static void stmt(G *g, Node *s, int ind) {
         if (s->a) { pad(g, ind + 2); bput(g->b, "if (k%d++ >= c%d) break;\n", L, L); }
         if (s->expr) { pad(g, ind + 2); bput(g->b, "if (("); expr(g, s->expr); bput(g->b, ") == 0) break;\n"); }
         pad(g, ind + 2); bput(g->b, "{\n"); stmts(g, &s->body, ind + 3); pad(g, ind + 2); bput(g->b, "}\n");
-        pad(g, ind + 2); bput(g->b, "L%d_cont: jbc_slice();\n", L);
+        pad(g, ind + 2); bput(g->b, "L%d_cont: JBC_TICK();\n", L);
         pad(g, ind + 1); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "L%d_end: (void)0;\n", L);
@@ -227,7 +227,7 @@ static void stmt(G *g, Node *s, int ind) {
             pad(g, ind);
             if (isBreak) bput(g->b, "goto L%d_end;\n", L);
             else if (s->jump->k == N_LOOP) bput(g->b, "goto L%d_cont;\n", L);
-            else bput(g->b, "{ jbc_slice(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
+            else bput(g->b, "{ JBC_TICK(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
             return;
         }
         g->fail = 1; return;
@@ -246,6 +246,7 @@ static int genFn(Buf *out, int k) {
     for (int i = 0; i < d->nparams; i++) bput(&b, "%sdouble a%d", i ? ", " : "", i);
     bput(&b, d->nparams ? ") {   /* " : "void) {   /* ");
     bput(&b, "%s:%d %s */\n", d->file ? d->file : "", d->line, d->name);
+    bput(&b, "    unsigned jbc_n = 0; (void)jbc_n;   /* 반복 감시 카운터 (docs/design/cgen-speed.md) */\n");
     for (int i = 0; i < d->nparams; i++) {
         int v = newVar(&g, d->params[i].info); int ty = d->params[i].ty;
         bput(&b, "    double v%d = %s(a%d)%s;\n", v, ty == TY_INT ? "jbc_i32" : ty == TY_BIT ? "(" : "", i, ty == TY_BIT ? " != 0)" : "");
@@ -511,7 +512,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
             bput(g->b, "%*s}", I, "");
         }
         bput(g->b, "\n%*sgoto L%d_end;\n", I, "", L);
-        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; jbc_slice(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
+        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; JBC_TICK(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
         bput(g->b, "%*sgoto %s;\n%*sL%d_end: r = 0;\n", I, "", H, I, "", L);
         return;
     }
@@ -527,7 +528,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         list2(g, &s->body, E, Hh, ind + 2, 0);
         bput(g->b, "%*sgoto L%d_c;\n", I + 8, "", L);
         bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) break; goto L%d_c; }\n", I + 8, "", L, S_BREAK, S_CONT, i, S_BREAK, L);
-        bput(g->b, "%*sgoto %s;\n%*sL%d_c: jbc_slice();\n", I + 8, "", H, I + 8, "", L);
+        bput(g->b, "%*sgoto %s;\n%*sL%d_c: JBC_TICK();\n", I + 8, "", H, I + 8, "", L);
         bput(g->b, "%*s}\n%*s}\n%*sr = 0;\n", I + 4, "", I, "", I, "");
         return;
     }
@@ -602,7 +603,7 @@ static void cands(G2 *g, NodeList *l, Module *m) {
 }
 static void body2(G2 *g, Bd *bd, int k) {
     Node *d = bd->def; int di = d ? ndref(g, d) : 0;
-    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, bd = -1;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
+    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, bd = -1; unsigned jbc_n = 0; (void)jbc_n;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
     if (g->npv) {
         bput(g->b, "    double "); for (int i = 0; i < g->npv; i++) bput(g->b, "%sv%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
         bput(g->b, "    void "); for (int i = 0; i < g->npv; i++) bput(g->b, "%s*s%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
@@ -651,7 +652,8 @@ static const char *HEAD =
     "typedef double (*JbcFn)(const double *a);\n"
     "typedef struct { const char *mod, *fn; JbcFn f; } JbcEnt;\n"
     "extern __thread int *JBC_DN;\n"
-    "void jbc_slice(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "void jbc_slice(void); void jbc_tick(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "#define JBC_TICK() do { if (__builtin_expect((++jbc_n & 127) == 0, 0)) jbc_tick(); } while (0)   /* 128 바퀴에 한 번만 엔진 (8초 감시 · 차례 넘기기) */\n"
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
     "double jbc_div0(const char *file, int line);\n"
     "double jbc_mget(int i, void *env, double r, double c, int *ok); int jbc_mset(int i, void *env, double r, double c, double x);\n"

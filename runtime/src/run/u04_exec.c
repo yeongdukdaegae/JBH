@@ -1,15 +1,18 @@
 /* run/u04_exec.c — 문장 실행 · 디버거 · 함수 부르기 (exec · seq · jdh_call)
  * run.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 /* ---------- 문장 ---------- */
-static void slice(void) {
-    if ((++C.ops & 127) != 0) return;
+/* 빠른 길 (카운터 · 인라인) 과 느린 길 (시간 보기 · noinline) 을 나눔 — 느린 길은 128 번에 한 번 (docs/design/cgen-speed.md) */
+static void slice_slow(void) __attribute__((noinline));
+static inline void slice(void) { if (__builtin_expect((++C.ops & 127) != 0, 1)) return; slice_slow(); }
+static void slice_slow(void) {
     if (C.sync > 0) {
         if (perf_now() - C.syncStart > 8000) RT(C.syncNode, "값을 돌려주는 함수가 8초 넘게 끝나지 않습니다 (무한 반복?)");
         return;
     }
     if (rt_mono() - C.sliceT > 4) gil_yield();
 }
-void jbc_slice(void) { slice(); }   /* 컴파일된 함수 (cgen.c) 의 반복 — 8초 감시 */
+void jbc_slice(void) { slice(); }   /* 예전 cfn.c 용 (새로 만드는 C 는 jbc_tick) */
+void jbc_tick(void) { slice_slow(); }   /* 컴파일된 반복이 128 바퀴마다 (생성된 C 의 지역 카운터 · JBC_TICK) — 8초 감시 · 차례 넘기기 */
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
  *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"
