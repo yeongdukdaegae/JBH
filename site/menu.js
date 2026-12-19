@@ -24,17 +24,23 @@
 .drawer .dhead{height:52px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);font-weight:700;color:var(--strong)}
 .drawer .dhead button{margin-left:auto}
 .drawer nav{display:flex;flex-direction:column;padding:8px 0}
-.drawer .group{display:flex;align-items:center;gap:8px;padding:12px 18px 6px;font-size:12px;font-weight:600;color:var(--dim)}
-.drawer .group svg{width:16px;height:16px}
+.drawer .group{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px 12px 18px;font:700 16px var(--sans);color:var(--strong);cursor:pointer}
+.drawer .group:hover{background:var(--panel2)}
+.drawer .group:focus-visible{outline:2px solid var(--jaw);outline-offset:-2px}
+.drawer .group svg{width:20px;height:20px;flex:none}
+.drawer .group .chev{width:16px;height:16px;margin-left:auto;color:var(--dim);transition:transform .15s}
+.drawer .group[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+.drawer .sub[hidden]{display:none}
 .drawer .dhead a{color:inherit;text-decoration:none}
-.drawer nav a{display:block;padding:10px 18px 10px 42px;color:var(--text);text-decoration:none;font-size:15px;border-left:3px solid transparent}
+.drawer nav a{display:block;padding:9px 18px 9px 48px;color:var(--text);text-decoration:none;font-size:14px;font-weight:400;border-left:3px solid transparent}
 .drawer nav a:hover{background:var(--panel2)}
-.drawer nav a[aria-current="page"]{background:var(--sel);border-left-color:var(--jaw);color:var(--strong);font-weight:600}
-@media (prefers-reduced-motion: reduce){.drawer,.drawer-veil{transition:none}}
+.drawer nav a[aria-current="page"]{background:var(--sel);border-left-color:var(--jaw);color:var(--strong)}
+@media (prefers-reduced-motion: reduce){.drawer,.drawer-veil,.drawer .chev{transition:none}}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   const ICON_MENU = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
+  const ICON_CHEV = '<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
   const ICON_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" stroke="currentColor" stroke-width="2" fill="none"/></svg>';
 
   const here = location.pathname.replace(/index\.html$/, '');
@@ -48,7 +54,7 @@
   const drawer = document.createElement('aside'); drawer.className = 'drawer'; drawer.id = 'site-drawer';
   drawer.setAttribute('aria-hidden', 'true');
   const JAW = '<svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>';
-  drawer.innerHTML = `<div class="dhead"><a href="${root.href}" data-t="common.brand">Snacks Found.</a><button type="button" class="menubtn" data-t-attr="aria-label:common.menuClose" aria-label="Close menu">${ICON_X}</button></div><nav aria-label="JawBreaker"><div class="group">${JAW}<span data-t="${GROUP[0]}">${GROUP[1]}</span></div>${links}</nav>`;
+  drawer.innerHTML = `<div class="dhead"><a href="${root.href}" data-t="common.brand">Snacks Found.</a><button type="button" class="menubtn" data-t-attr="aria-label:common.menuClose" aria-label="Close menu">${ICON_X}</button></div><nav aria-label="JawBreaker"><button type="button" class="group" aria-expanded="true" aria-controls="drawer-jaw">${JAW}<span data-t="${GROUP[0]}">${GROUP[1]}</span>${ICON_CHEV}</button><div class="sub" id="drawer-jaw">${links}</div></nav>`;
   document.body.append(veil, drawer);
 
   const btn = document.createElement('button');
@@ -63,8 +69,14 @@
     document.documentElement.classList.toggle('drawer-open', open);
     btn.setAttribute('aria-expanded', String(open));
     drawer.setAttribute('aria-hidden', String(!open));
-    if (open) drawer.querySelector('nav a').focus(); else btn.focus();
+    if (open) (sub.hidden ? grp : sub.querySelector('a')).focus(); else btn.focus();
   };
+  /* JawBreaker 묶음 접기 · 펴기 (v 아이콘) — 다음에 열어도 그대로 (localStorage) */
+  const grp = drawer.querySelector('.group'), sub = drawer.querySelector('.sub');
+  const fold = open => { grp.setAttribute('aria-expanded', String(open)); sub.hidden = !open; try { localStorage.setItem('snacks-menu-jaw', open ? '1' : '0'); } catch (e) {} };
+  let saved = null; try { saved = localStorage.getItem('snacks-menu-jaw'); } catch (e) {}
+  fold(saved !== '0');
+  grp.addEventListener('click', () => fold(grp.getAttribute('aria-expanded') !== 'true'));
   btn.addEventListener('click', () => set(true));
   drawer.querySelector('.dhead button').addEventListener('click', () => set(false));
   veil.addEventListener('click', () => set(false));
