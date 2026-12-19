@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Extensions · Snacks Found.</title>
-<meta name="description" content="Three file types add to JawBreaker. A `.jbl` is a library written in JB. A `.jbx` is a library written in C. A `.jbp` is a plugin that changes the editor.">
+<meta name="description" content="Three file types add to JawBreaker. A .jbl is a library written in JB. A .jbx is a library written in C. A .jbp is a plugin that changes the editor.">
 <meta name="theme-color" content="#0e0e10">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Snacks Found.">
 <meta property="og:title" content="Extensions · Snacks Found.">
-<meta property="og:description" content="Three file types add to JawBreaker. A `.jbl` is a library written in JB. A `.jbx` is a library written in C. A `.jbp` is a plugin that changes the editor.">
+<meta property="og:description" content="Three file types add to JawBreaker. A .jbl is a library written in JB. A .jbx is a library written in C. A .jbp is a plugin that changes the editor.">
 <meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -30,7 +30,7 @@
     </nav>
   </div>
 </header>
-<nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/">Manual</a><a href="../docs/vibe-coding.html">AI vibe coding</a><a href="../docs/reference/">Library reference</a><a href="../docs/extensions.html" aria-current="page">Extensions</a><span class="ver">v0.10.4</span></div></nav>
+
 <div class="page">
   <aside class="side"><div class="toc"><b>On this page</b><a href="#at-a-glance">At a glance</a><a href="#jbl-libraries-in-jb">.jbl: libraries in JB</a><a href="#jbx-libraries-in-c">.jbx: libraries in C</a><a href="#jbp-plugins-for-dev">.jbp: plugins for Dev.</a></div></aside>
   <main>
@@ -69,7 +69,7 @@
 <h3 id="where-it-is-used">Where it is used</h3>
 <ul><li><code>jdh new server &lt;name&gt; jb</code> puts <code>lib/zerkit.jbl</code> into the server project. It wraps the <code>Zerver</code> library with logging and HTTP helpers. Open it as a full example.</li></ul>
 <h3 id="links">Links</h3>
-<ul><li><a href="index.html#writing-your-own-jbl-library">Writing your own .jbl library</a> in the manual</li><li><a href="reference/">Library reference</a> for everything a <code>.jbl</code> can call</li><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/libs/zerkit.jbl">zerkit.jbl</a> on GitHub</li></ul>
+<ul><li><a href="../docs/#writing-your-own-jbl-library">Writing your own .jbl library</a> in the manual</li><li><a href="../docs/reference/">Library reference</a> for everything a <code>.jbl</code> can call</li><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/libs/zerkit.jbl">zerkit.jbl</a> on GitHub</li></ul>
 <h2 id="jbx-libraries-in-c">.jbx: libraries in C</h2>
 <p>A <code>.jbx</code> is a library written once in C and packed into one file. Dev., HTML and APK compile the C to WebAssembly. An EXE compiles it together with the runtime. Your game calls it like any built-in library. Use it for work that is slow in JB, for code you already have in C, or for features that need the engine's C API (drawing, objects, files, network, servers).</p>
 <h3 id="steps">Steps</h3>
@@ -121,7 +121,7 @@ jdh lib add Hello-0.1.0.jbx &lt;project&gt; → copies it into &lt;project&gt;/l
 <h3 id="good-to-know">Good to know</h3>
 <ul><li>Commands don't return anything. Return data through a value (<code>JDH_VALUE</code>), or declare <code>&quot;returns&quot;: &quot;int&quot;</code> and write a <code>JDH_FUNCTION</code>.</li><li><code>JDH_INIT()</code>, <code>JDH_FRAME(dt)</code> and <code>JDH_STOP()</code> run at start, every frame and at the end.</li><li>List and matrix parameters such as <code>&quot;[float, ...]&quot;</code> or <code>&quot;matrix[2, 3]&quot;</code> arrive as C arrays. The header lists every type.</li><li>Engine features need a permission in <code>jdl.json</code>: <code>draw</code>, <code>objects.read</code>, <code>objects.write</code>, <code>files.read</code>, <code>network</code> or <code>server</code>.</li><li>Visible text goes into <code>lang/&lt;language&gt;.json</code> and is read with <code>jdh_t(&quot;KEY&quot;)</code>.</li><li><code>lore.md</code> becomes the library's manual. Dev. shows it when you open the <code>.jbx</code>.</li><li>Lite can't load <code>.jbx</code> files.</li></ul>
 <h3 id="links">Links</h3>
-<ul><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh.h">sdk/jdh.h</a>: the C API, with every macro and type</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/libs/ServerKit">ServerKit</a>: a full <code>.jbx</code> source (an HTTP server)</li><li><a href="index.html#libraries-in-c">Libraries in C</a> in the manual</li></ul>
+<ul><li><a href="https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh.h">sdk/jdh.h</a>: the C API, with every macro and type</li><li><a href="https://github.com/yeongdukdaegae/JBH/tree/main/sdk/libs/ServerKit">ServerKit</a>: a full <code>.jbx</code> source (an HTTP server)</li><li><a href="../docs/#libraries-in-c">Libraries in C</a> in the manual</li></ul>
 <h2 id="jbp-plugins-for-dev">.jbp: plugins for Dev.</h2>
 <p>A <code>.jbp</code> is a plugin package for JawBreaker Dev. It changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete entries, themes and event hooks. One <code>.jbp</code> can carry a Windows <code>.dll</code>, a Linux <code>.so</code> and a macOS <code>.dylib</code>, and Dev. loads the one that fits.</p>
 <p>The official plugins are all <code>.jbp</code> files: Emulator (runs the game in a tab with save points, macros and a recorder), ModelList, LayerCake, Styler and forest.</p>

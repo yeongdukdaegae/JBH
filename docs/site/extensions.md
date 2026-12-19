@@ -56,8 +56,8 @@ A library can sit under a parent with `Lib id greet parent base;`. It then inher
 
 ### Links
 
-- [Writing your own .jbl library](index.html#writing-your-own-jbl-library) in the manual
-- [Library reference](reference/) for everything a `.jbl` can call
+- [Writing your own .jbl library](../docs/#writing-your-own-jbl-library) in the manual
+- [Library reference](../docs/reference/) for everything a `.jbl` can call
 - [zerkit.jbl](https://github.com/yeongdukdaegae/JBH/blob/main/sdk/libs/zerkit.jbl) on GitHub
 
 ## .jbx: libraries in C
@@ -142,7 +142,7 @@ run{
 
 - [sdk/jdh.h](https://github.com/yeongdukdaegae/JBH/blob/main/sdk/jdh.h): the C API, with every macro and type
 - [ServerKit](https://github.com/yeongdukdaegae/JBH/tree/main/sdk/libs/ServerKit): a full `.jbx` source (an HTTP server)
-- [Libraries in C](index.html#libraries-in-c) in the manual
+- [Libraries in C](../docs/#libraries-in-c) in the manual
 
 ## .jbp: plugins for Dev.
 

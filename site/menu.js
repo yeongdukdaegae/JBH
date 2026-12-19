@@ -6,7 +6,7 @@
   const root = new URL('./', document.currentScript.src);
   const ITEMS = [
     ['', 'common.menuMain', 'Main'],
-    ['docs/extensions.html', 'common.extensions', 'Extensions'],
+    ['extensions/', 'common.extensions', 'Extensions'],
     ['bug/', 'common.bugReport', 'Bug Report'],
   ];
 

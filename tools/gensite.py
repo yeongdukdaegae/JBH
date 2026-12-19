@@ -206,7 +206,7 @@ FAVICON = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox=
 def page(title, desc, up, active, kicker, h1, lede, side, body, tabs_on=True, tail=''):
     """up = 사이트 뿌리까지 (../ · ../../) · active = manual | ai | ref | ext · tabs_on = 설명서 탭 줄 · tail = 맨 끝 스크립트"""
     d = up + 'docs/'
-    tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'reference/', 'Library reference'), ('ext', d + 'extensions.html', 'Extensions')]
+    tabs = [('manual', d, 'Manual'), ('ai', d + 'vibe-coding.html', 'AI vibe coding'), ('ref', d + 'reference/', 'Library reference')]
     tabhtml = ''.join('<a href="%s"%s>%s</a>' % (h, ' aria-current="page"' if k == active else '', t) for k, h, t in tabs)
     tabbar = f'<nav class="tabs" aria-label="Docs"><div class="in">{tabhtml}<span class="ver">v{VERSION}</span></div></nav>' if tabs_on else ''
     return f'''<!DOCTYPE html>
@@ -449,6 +449,15 @@ def build_ref_index():
 
 
 # ---------- AI 에 붙여 넣는 파일 ----------
+def build_ext():
+    """확장 쪽 (site/extensions/index.html · 설명서 탭 밖의 따로 쪽) — 글 원본: docs/site/extensions.md"""
+    meta, text = front(read(os.path.join(SRC, 'extensions.md')))
+    body, toc = md(text)
+    write(os.path.join(ROOT, 'site', 'extensions', 'index.html'),
+          page(meta['title'] + ' · Snacks Found.', re.sub(r'`', '', meta.get('lede', '')), '../', '', meta.get('kicker', ''), html.escape(meta['title']),
+               inline(meta.get('lede', '')), toc_html(toc), body, tabs_on=False))
+
+
 def build_bug():
     """버그 신고 쪽 (site/bug/index.html) — 글 원본: docs/site/bug.html (양식 · 스크립트 그대로)"""
     meta, text = front(read(os.path.join(SRC, 'bug.html')))
@@ -478,7 +487,7 @@ def build_ai():
 if __name__ == '__main__':
     build_md('manual.md', 'index.html', 'manual')
     build_md('vibe-coding.md', 'vibe-coding.html', 'ai')
-    build_md('extensions.md', 'extensions.html', 'ext')
+    build_ext()
     build_bug()
     n = build_ref()
     build_ref_index()
