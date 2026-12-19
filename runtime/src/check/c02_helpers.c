@@ -96,7 +96,7 @@ static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
 }
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
-    if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
+    if ((to == TY_FLOAT || to == TY_COMP) && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);   /* comp 자리도 float 처럼 (7 / 2 = 3.5) */
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
     return assignable(to, t);
 }

@@ -294,14 +294,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
         if (advv) {   /* avM.point("A") · dist · angle · gridAt · roots · conj · exp … (advmath.c) */
             static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
-                {"point",1,"s",TY_COMP},{"pointCount",0,"",TY_INT},{"dist",2,"ss",TY_FLOAT},{"angle",1,"s",TY_FLOAT},
-                {"gridAt",2,"nn",TY_COMP},{"gridCount",2,"nn",TY_INT},{"gridZ",2,"nn",TY_COMP},{"gridWidth",0,"",TY_INT},{"gridHeight",0,"",TY_INT},
+                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
+                {"gridAt",3,"pnn",TY_COMP},{"gridCount",3,"pnn",TY_INT},{"gridZ",3,"pnn",TY_COMP},{"gridWidth",1,"p",TY_INT},{"gridHeight",1,"p",TY_INT},
                 {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
             int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;
             if (!AQ[q].n) E(e, "advMath 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0));
             if (e->args.n != AQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, AQ[q].na, e->args.n);
             for (int i = 0; i < AQ[q].na; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns); char k = AQ[q].sig[i];
+                if (k == 'p' && !fit(a, t, TY_STRING)) E(a, "%s 의 첫 값은 복소평면 아이디 (문자열) 입니다 — avM.setCompCoord(\"p\"); 로 만든 이름 (받은 형식: %s)", e->name, tyTxt(t, a));
                 if (k == 's' && !fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 점 이름 (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
                 if (k == 'n' && !isNumA(a, t, 0)) E(a, "%s 의 %d번째 값은 숫자입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
                 if (k == 'c' && t != TY_COMP && !isNumA(a, t, 0)) E(a, "%s 에는 복소수 (comp) 나 숫자를 넣습니다 — 받은 형식: %s", e->name, tyTxt(t, a));
@@ -514,6 +515,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
             int o = a == TY_COMP ? b : a; Node *on = a == TY_COMP ? e->b : e->a;
             if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
+            if (o == TY_INT) promoteF(on);   /* z + x / 2 — 복소수와 섞이는 정수 계산도 소수로 */
             if (o != TY_COMP && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "복소수와 %s 는 '%s' 로 계산할 수 없습니다 (복소수 · 숫자끼리만)", tyTxt(o, on), os);
             if (op == 'e' || op == 'n') return e->ty = TY_BIT;
             if (op == '+' || op == '-' || op == '*' || op == '/' || op == 'P') return e->ty = TY_COMP;

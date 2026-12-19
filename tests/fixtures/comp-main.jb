@@ -51,4 +51,7 @@ run{
     print("pow2 " + p);
     var int call q = fact(25);
     print("normal " + q);
+    var int call x7 = 7;
+    var comp call cd = x7 / 2;
+    print("cdiv " + cd + " " + (1i + x7 / 2) + " " + (x7 / 2));
 }

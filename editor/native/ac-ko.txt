@@ -233,25 +233,27 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 뒤따르는 addData 의 묶음 ("" = 없음)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 가 이 열을 묶음으로 읽음
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 변수")	importance("$0", "val", 10) as ("imp");	Neuron · 순열 중요도 → [["names", …], ["increase", …], ["sd", …]] (데이터 · 반복 수)
-advMath	setCompCoord	builtin	()	setCompCoord();	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
-advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)
-advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · 점을 지움
-advMath	clearPoints	builtin	()	clearPoints();	advMath · 점을 모두 지움
-advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · 모든 점을 사상 — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
-advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · 모든 점을 가운데를 축으로 회전 (도)
-advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · 뫼비우스 변환 (az + b) / (cz + d)
-advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · 격자 [실수 범위] [허수 범위] [가로, 세로 칸]
-advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · 칸마다 계산 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
-advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · 격자를 CSV 로 (ix · iy · re · im · f_re · f_im · abs · arg · count)
-advMath	point	func	(string.name) → comp	point("$0")	advMath · 점의 자리 (comp)
-advMath	pointCount	func	() → int	pointCount()	advMath · 점 수
-advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · 두 점 사이 거리 |a − b|
-advMath	angle	func	(string.name) → float	angle("$0")	advMath · 점의 편각 (도 · −180 ~ 180)
-advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · 칸의 계산 값 f(z)
-advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · 칸의 반복 수 (mandelbrot · julia · newton)
-advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · 칸의 자리 z
-advMath	gridWidth	func	() → int	gridWidth()	advMath · 격자 가로 칸 수
-advMath	gridHeight	func	() → int	gridHeight()	advMath · 격자 세로 칸 수
+advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
+advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 복소평면을 지움
+advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 점을 놓음 (같은 이름이면 옮김)
+advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 점을 지움
+advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 점을 모두 지움
+advMath	mapPoints	builtin	(string.plane, string.op, comp.w)	mapPoints("$0", "mul", 2);	advMath · 모든 점을 사상 — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane, float.degrees, comp.center)	rotatePoints("$0", 90, 0);	advMath · 모든 점을 가운데를 축으로 회전 (도)
+advMath	mobiusPoints	builtin	(string.plane, comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · 뫼비우스 변환 (az + b) / (cz + d)
+advMath	setGrid	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setGrid("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 격자 [실수 범위] [허수 범위] [가로, 세로 칸]
+advMath	fillGrid	builtin	(string.plane, string.kind, any.param)	fillGrid("$0", "mandelbrot", 100);	advMath · 칸마다 계산 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.plane, string.path)	exportGrid("$0", "out/grid.csv");	advMath · 격자를 CSV 로 (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane, string.name) → comp	point("$0", "A")	advMath · 점의 자리 (comp)
+advMath	pointCount	func	(string.plane) → int	pointCount("$0")	advMath · 점 수
+advMath	hasPoint	func	(string.plane, string.name) → bit	hasPoint("$0", "A")	advMath · 그 점이 있는지
+advMath	dist	func	(string.plane, string.a, string.b) → float	dist("$0", "A", "B")	advMath · 두 점 사이 거리 |a − b|
+advMath	angle	func	(string.plane, string.name) → float	angle("$0", "A")	advMath · 점의 편각 (도 · −180 ~ 180)
+advMath	gridAt	func	(string.plane, int.x, int.y) → comp	gridAt("$0", 0, 0)	advMath · 칸의 계산 값 f(z)
+advMath	gridCount	func	(string.plane, int.x, int.y) → int	gridCount("$0", 0, 0)	advMath · 칸의 반복 수 (mandelbrot · julia · newton)
+advMath	gridZ	func	(string.plane, int.x, int.y) → comp	gridZ("$0", 0, 0)	advMath · 칸의 자리 z
+advMath	gridWidth	func	(string.plane) → int	gridWidth("$0")	advMath · 격자 가로 칸 수
+advMath	gridHeight	func	(string.plane) → int	gridHeight("$0")	advMath · 격자 세로 칸 수
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 다항식의 근 (계수는 높은 차수부터 · comp 리스트)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 켤레 복소수
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 편각 (도)

@@ -38,43 +38,50 @@ run{
     }
     var comp call l1 = L[1];
     print("random20 resid<1e-12 " + (worst < 0.000000000001) + " first " + l1);
-    avM.setCompCoord();
-    avM.setPoint("A", 1 + 1i);
-    avM.setPoint("B", 3);
-    avM.setPoint("C", 2i);
-    print("pts " + avM.pointCount() + " A=" + avM.point("A") + " |AB|=" + avM.dist("A", "B") + " angA=" + avM.angle("A"));
-    avM.rotatePoints(90, 0);
-    print("rot90 A=" + avM.point("A") + " B=" + avM.point("B"));
-    avM.mapPoints("mul", 2);
-    avM.mapPoints("add", 1 - 1i);
-    print("mul add A=" + avM.point("A") + " C=" + avM.point("C"));
-    avM.mapPoints("pow", 2);
-    print("sq B=" + avM.point("B"));
-    avM.mobiusPoints(0, 1, 1, 0);
-    print("1/z B=" + avM.point("B"));
-    avM.removePoint("C");
-    print("after remove " + avM.pointCount());
+    avM.setCompCoord("p");
+    avM.setPoint("p", "A", 1 + 1i);
+    avM.setPoint("p", "B", 3);
+    avM.setPoint("p", "C", 2i);
+    print("pts " + avM.pointCount("p") + " A=" + avM.point("p", "A") + " |AB|=" + avM.dist("p", "A", "B") + " angA=" + avM.angle("p", "A"));
+    avM.rotatePoints("p", 90, 0);
+    print("rot90 A=" + avM.point("p", "A") + " B=" + avM.point("p", "B"));
+    avM.mapPoints("p", "mul", 2);
+    avM.mapPoints("p", "add", 1 - 1i);
+    print("mul add A=" + avM.point("p", "A") + " C=" + avM.point("p", "C"));
+    avM.mapPoints("p", "pow", 2);
+    print("sq B=" + avM.point("p", "B"));
+    avM.mobiusPoints("p", 0, 1, 1, 0);
+    print("1/z B=" + avM.point("p", "B"));
+    avM.removePoint("p", "C");
+    print("after remove " + avM.pointCount("p"));
     print("roots z^2+1 " + avM.roots([1, 0, 1]) + " z^3-1 " + avM.roots([1, 0, 0, -1]));
     print("roots cpx " + avM.roots([1, -3i, -2]));
     print("fn " + avM.exp(1i * 3.14159265358979) + " " + avM.sqrt(-4) + " " + avM.log(-1) + " " + avM.conj(3 + 4i) + " " + avM.arg(1i) + " " + avM.polar(2, 90));
-    avM.setGrid([-2, 1], [-1.5, 1.5], [7, 5]);
-    avM.fillGrid("mandelbrot", 50);
+    avM.setGrid("p", [-2, 1], [-1.5, 1.5], [7, 5]);
+    avM.fillGrid("p", "mandelbrot", 50);
     var string call row = "";
     var int call y = 0;
-    loop [y < avM.gridHeight()]{
+    loop [y < avM.gridHeight("p")]{
         row = "";
         var int call x = 0;
-        loop [x < avM.gridWidth()]{ row += avM.gridCount(x, y) + " "; x += 1; }
+        loop [x < avM.gridWidth("p")]{ row += avM.gridCount("p", x, y) + " "; x += 1; }
         print(row);
         y += 1;
     }
-    print("z(0,0)=" + avM.gridZ(0, 0) + " z(6,4)=" + avM.gridZ(6, 4));
-    avM.setGrid([-1.5, 1.5], [-1.5, 1.5], [5, 5]);
-    avM.fillGrid("newton", [1, 0, 0, -1]);
-    print("newton (4,2) -> " + avM.gridAt(4, 2) + " in " + avM.gridCount(4, 2) + " · (0,0) -> " + avM.gridAt(0, 0));
-    avM.fillGrid("poly", [1, 0, 1]);
-    print("poly at (2,4)=" + avM.gridAt(2, 4) + " z=" + avM.gridZ(2, 4));
-    avM.fillGrid("julia", [-0.8 + 0.156i, 100]);
-    print("julia center " + avM.gridCount(2, 2));
-    avM.exportGrid("out/grid.csv");
+    print("z(0,0)=" + avM.gridZ("p", 0, 0) + " z(6,4)=" + avM.gridZ("p", 6, 4));
+    avM.setGrid("p", [-1.5, 1.5], [-1.5, 1.5], [5, 5]);
+    avM.fillGrid("p", "newton", [1, 0, 0, -1]);
+    print("newton (4,2) -> " + avM.gridAt("p", 4, 2) + " in " + avM.gridCount("p", 4, 2) + " · (0,0) -> " + avM.gridAt("p", 0, 0));
+    avM.fillGrid("p", "poly", [1, 0, 1]);
+    print("poly at (2,4)=" + avM.gridAt("p", 2, 4) + " z=" + avM.gridZ("p", 2, 4));
+    avM.fillGrid("p", "julia", [-0.8 + 0.156i, 100]);
+    print("julia center " + avM.gridCount("p", 2, 2));
+    avM.exportGrid("p", "out/grid.csv");
+    // 평면은 아이디마다 따로
+    avM.setCompCoord("q");
+    avM.setPoint("q", "A", 5i);
+    print("planes p.A=" + avM.point("p", "A") + " q.A=" + avM.point("q", "A") + " q.has B " + avM.hasPoint("q", "B") + " p.has B " + avM.hasPoint("p", "B") + " q grid " + avM.gridWidth("q"));
+    avM.setCompCoord("p");
+    print("reset p " + avM.pointCount("p") + " q " + avM.pointCount("q"));
+    avM.removeCompCoord("q");
 }

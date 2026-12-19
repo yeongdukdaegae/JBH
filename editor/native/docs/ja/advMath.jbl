@@ -6,25 +6,29 @@
 //   · サーバー (Zerver) · --no-box · Web · APK のどこでも同じ値
 //   · 絵が必要なら計算済みの値 (gridCount · gridAt) を読んで DisPlayer · Canvas で描くか exportGrid で CSV に
 //
-// ── 複素座標系の準備 ──
-//   avM.setCompCoord();                 想像上の複素平面を作る (横 = 実部 · 縦 = 虚部) · もう一度呼ぶと点 · 格子を空に
+// ── 複素平面の準備 (ID で呼ぶ) ──
+//   avM.setCompCoord("p");              ID "p" の想像上の複素平面を作る (横 = 実部 · 縦 = 虚部) · 同じ ID でもう一度呼ぶと点 · 格子を空に
+//   avM.removeCompCoord("p");           平面を消す · 平面は ID ごとに別 (点 · 格子を共有しない · 1000 個まで)
+//   · 平面を扱う命令 · 値はすべて最初の値が平面 ID: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar は平面なしで使う
 //
 // ── 点 ──
-//   avM.setPoint("A", 1 + 2i);          名前付きの点 (同じ名前なら移動 · 数値なら虚部 0)
-//   avM.removePoint("A");  avM.clearPoints();
-//   avM.point("A") → comp · avM.pointCount() → int · avM.dist("A", "B") → float · avM.angle("A") → float (度)
+//   avM.setPoint("p", "A", 1 + 2i);          名前付きの点 (同じ名前なら移動 · 数値なら虚部 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A") → comp · avM.pointCount("p") → int · avM.dist("p", "A", "B") → float · avM.angle("p", "A") → float (度)
+//   avM.hasPoint("p", "A") → bit (その点があるか)
 //
 // ── 写像 (すべての点を一度に) ──
-//   avM.mapPoints("add", w) z + w · "mul" z·w (回転 + 拡大) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
-//   avM.rotatePoints(90, 0);            中心のまわりに度で回転 (90 の倍数は正確)
-//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
+//   avM.mapPoints("p", "add", w) z + w · "mul" z·w (回転 + 拡大) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
+//   avM.rotatePoints("p", 90, 0);            中心のまわりに度で回転 (90 の倍数は正確)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
 //
 // ── 格子 ──
-//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   実部範囲 · 虚部範囲 · [横, 縦のマス] (端を含む · 4000000 マスまで · y = 0 が下)
-//   avM.fillGrid("mandelbrot", 100);    z ← z² + c · |z| > 2 までの回数 → gridCount
-//   avM.fillGrid("julia", [c, 反復]) · "newton" [多項式の係数] (gridAt = 着いた根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
-//   avM.gridAt(x, y) → comp · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp · gridWidth() · gridHeight()
-//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   実部範囲 · 虚部範囲 · [横, 縦のマス] (端を含む · 4000000 マスまで · y = 0 が下)
+//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c · |z| > 2 までの回数 → gridCount
+//   avM.fillGrid("p", "julia", [c, 反復]) · "newton" [多項式の係数] (gridAt = 着いた根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.gridAt("p", x, y) → comp · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp · gridWidth() · gridHeight()
+//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
 //
 // ── 複素関数 (座標系なしでも可) ──
 //   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式の根 · avM.conj · arg (度) · exp · log · sqrt (主値) · polar(r, 度) → comp

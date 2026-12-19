@@ -233,25 +233,27 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 続く addData のグループ ("" = なし)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv がこの列をグループとして読む
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 変数")	importance("$0", "val", 10) as ("imp");	Neuron · 順列重要度 → [["names", …], ["increase", …], ["sd", …]] (データ · 回数)
-advMath	setCompCoord	builtin	()	setCompCoord();	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
-advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · 点を置く (同じ名前なら移動)
-advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · 点を消す
-advMath	clearPoints	builtin	()	clearPoints();	advMath · 点をすべて消す
-advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · すべての点を写像 — add · mul · pow · inv · conj · exp · log · sqrt
-advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · すべての点を中心のまわりに回転 (度)
-advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · メビウス変換 (az + b) / (cz + d)
-advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · 格子 [実部範囲] [虚部範囲] [横, 縦のマス]
-advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · マスごとに計算 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
-advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · 格子を CSV に (ix · iy · re · im · f_re · f_im · abs · arg · count)
-advMath	point	func	(string.name) → comp	point("$0")	advMath · 点の位置 (comp)
-advMath	pointCount	func	() → int	pointCount()	advMath · 点の数
-advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · 2 点間の距離 |a − b|
-advMath	angle	func	(string.name) → float	angle("$0")	advMath · 点の偏角 (度 · −180 ~ 180)
-advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · マスの計算値 f(z)
-advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · マスの反復回数 (mandelbrot · julia · newton)
-advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · マスの位置 z
-advMath	gridWidth	func	() → int	gridWidth()	advMath · 格子の横のマス数
-advMath	gridHeight	func	() → int	gridHeight()	advMath · 格子の縦のマス数
+advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
+advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 複素平面を消す
+advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 点を置く (同じ名前なら移動)
+advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 点を消す
+advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 点をすべて消す
+advMath	mapPoints	builtin	(string.plane, string.op, comp.w)	mapPoints("$0", "mul", 2);	advMath · すべての点を写像 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane, float.degrees, comp.center)	rotatePoints("$0", 90, 0);	advMath · すべての点を中心のまわりに回転 (度)
+advMath	mobiusPoints	builtin	(string.plane, comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · メビウス変換 (az + b) / (cz + d)
+advMath	setGrid	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setGrid("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 格子 [実部範囲] [虚部範囲] [横, 縦のマス]
+advMath	fillGrid	builtin	(string.plane, string.kind, any.param)	fillGrid("$0", "mandelbrot", 100);	advMath · マスごとに計算 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.plane, string.path)	exportGrid("$0", "out/grid.csv");	advMath · 格子を CSV に (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane, string.name) → comp	point("$0", "A")	advMath · 点の位置 (comp)
+advMath	pointCount	func	(string.plane) → int	pointCount("$0")	advMath · 点の数
+advMath	hasPoint	func	(string.plane, string.name) → bit	hasPoint("$0", "A")	advMath · その点があるか
+advMath	dist	func	(string.plane, string.a, string.b) → float	dist("$0", "A", "B")	advMath · 2 点間の距離 |a − b|
+advMath	angle	func	(string.plane, string.name) → float	angle("$0", "A")	advMath · 点の偏角 (度 · −180 ~ 180)
+advMath	gridAt	func	(string.plane, int.x, int.y) → comp	gridAt("$0", 0, 0)	advMath · マスの計算値 f(z)
+advMath	gridCount	func	(string.plane, int.x, int.y) → int	gridCount("$0", 0, 0)	advMath · マスの反復回数 (mandelbrot · julia · newton)
+advMath	gridZ	func	(string.plane, int.x, int.y) → comp	gridZ("$0", 0, 0)	advMath · マスの位置 z
+advMath	gridWidth	func	(string.plane) → int	gridWidth("$0")	advMath · 格子の横のマス数
+advMath	gridHeight	func	(string.plane) → int	gridHeight("$0")	advMath · 格子の縦のマス数
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多項式の根 (係数は高い次数から · comp のリスト)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共役複素数
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 偏角 (度)

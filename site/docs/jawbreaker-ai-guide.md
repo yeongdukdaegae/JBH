@@ -218,7 +218,7 @@ run{
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
-- **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord();` renderless complex plane (computation only, no screen): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setGrid` · `fillGrid` (`poly` · `mandelbrot` · `julia` · `newton` …) · `gridAt` · `gridCount` · `exportGrid`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
+- **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setGrid` · `fillGrid` (`poly` · `mandelbrot` · `julia` · `newton` …) · `gridAt` · `gridCount` · `exportGrid`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
 - **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
@@ -2559,35 +2559,39 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · same values on a server (Zerver), with --no-box, on the web and on APK (same C code, same order)
 //   · to show it, read the finished values (gridCount · gridAt) and draw them with DisPlayer · Canvas, or write a CSV with exportGrid
 //
-// ── Preparing the complex plane ──
-//   avM.setCompCoord();                 create the imaginary complex plane (across = real part · up = imaginary part) · calling it again clears points and grid
+// ── Preparing a complex plane (called by id) ──
+//   avM.setCompCoord("p");              create the imaginary complex plane with id "p" (across = real part · up = imaginary part) · the same id again clears its points and grid
+//   avM.removeCompCoord("p");           remove the plane · each id is its own plane (points and grids are not shared · up to 1000)
+//   · every plane command and value takes the plane id first: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar need no plane
 //
 // ── Points ──
-//   avM.setPoint("A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
-//   avM.removePoint("A");  avM.clearPoints();
-//   avM.point("A")                      → comp (position)
-//   avM.pointCount()                    → int
-//   avM.dist("A", "B")                  → float  |A − B|
-//   avM.angle("A")                      → float  argument (degrees · −180 to 180)
+//   avM.setPoint("p", "A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (position)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (whether the point exists)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  argument (degrees · −180 to 180)
 //
 // ── Maps (all points at once) ──
-//   avM.mapPoints("add", 1 - 1i);       z → z + w   (shift)
-//   avM.mapPoints("mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
-//   avM.mapPoints("pow", 2);            z → z^w     (angle times w · size to the power w)
-//   avM.mapPoints("inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
-//   avM.rotatePoints(90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
-//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (shift)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (angle times w · size to the power w)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
+//   avM.rotatePoints("p", 90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
 //
 // ── Grid (split the plane into cells and compute each) ──
-//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
+//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
 //                                        cell (x, y) position: x = 0 is the real start · y = 0 is the imaginary start (bottom)
-//   avM.fillGrid("mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → gridCount (100 = inside the set)
-//   avM.fillGrid("julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
-//   avM.fillGrid("newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = root reached · gridCount = steps taken (Newton fractal)
-//   avM.fillGrid("poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
-//   avM.fillGrid("mobius", [a, b, c, d]);
-//   avM.gridAt(x, y) → comp f(z) · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp (cell position) · gridWidth() · gridHeight()
-//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
+//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → gridCount (100 = inside the set)
+//   avM.fillGrid("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
+//   avM.fillGrid("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · gridAt = root reached · gridCount = steps taken (Newton fractal)
+//   avM.fillGrid("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillGrid("p", "mobius", [a, b, c, d]);
+//   avM.gridAt("p", x, y) → comp f(z) · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp (cell position) · gridWidth() · gridHeight()
+//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
 //
 // ── Complex functions (no plane needed) ──
 //   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
@@ -2601,13 +2605,13 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · all of this is written only to a table in memory, nothing on screen (renderless) — same input, same table everywhere
 //
 // ── Example: the Mandelbrot set in text ──
-//   avM.setCompCoord();
-//   avM.setGrid([-2, 1], [-1.2, 1.2], [60, 24]);
-//   avM.fillGrid("mandelbrot", 50);
-//   var int call y = avM.gridHeight() - 1;
+//   avM.setCompCoord("p");
+//   avM.setGrid("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillGrid("p", "mandelbrot", 50);
+//   var int call y = avM.gridHeight("p") - 1;
 //   loop [y >= 0]{
 //       var string call row = ""; var int call x = 0;
-//       loop [x < avM.gridWidth()]{ if [avM.gridCount(x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       loop [x < avM.gridWidth("p")]{ if [avM.gridCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
 //       print(row); y -= 1;
 //   }
 //

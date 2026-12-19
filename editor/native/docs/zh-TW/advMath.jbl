@@ -6,25 +6,29 @@
 //   · 在伺服器 (Zerver) · --no-box · 網頁 · APK 上結果相同
 //   · 需要圖像時讀取算好的值 (gridCount · gridAt) 用 DisPlayer · Canvas 繪製，或用 exportGrid 寫成 CSV
 //
-// ── 準備複數座標系 ──
-//   avM.setCompCoord();                 建立想像中的複平面 (横 = 实部 · 纵 = 虚部) · 再次呼叫會清空點和網格
+// ── 準備複平面 (用 ID 呼叫) ──
+//   avM.setCompCoord("p");              建立 ID 為 "p" 的想像中的複平面 (橫 = 實部 · 縱 = 虛部) · 用同一 ID 再次呼叫會清空點和網格
+//   avM.removeCompCoord("p");           刪除平面 · 每個 ID 是獨立的平面 (點和網格不共用 · 最多 1000 個)
+//   · 所有平面命令和值的第一個參數都是平面 ID: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar 不需要平面
 //
 // ── 點 ──
-//   avM.setPoint("A", 1 + 2i);          命名的點 (同名則移動 · 數字的虛部為 0)
-//   avM.removePoint("A");  avM.clearPoints();
-//   avM.point("A") → comp · avM.pointCount() → int · avM.dist("A", "B") → float · avM.angle("A") → float (度)
+//   avM.setPoint("p", "A", 1 + 2i);          命名的點 (同名則移動 · 數字的虛部為 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A") → comp · avM.pointCount("p") → int · avM.dist("p", "A", "B") → float · avM.angle("p", "A") → float (度)
+//   avM.hasPoint("p", "A") → bit (該點是否存在)
 //
 // ── 映射 (一次處理所有點) ──
-//   avM.mapPoints("add", w) z + w · "mul" z·w (旋轉 + 縮放) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
-//   avM.rotatePoints(90, 0);            繞中心按度旋轉 (90 的倍數精確)
-//   avM.mobiusPoints(a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
+//   avM.mapPoints("p", "add", w) z + w · "mul" z·w (旋轉 + 縮放) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
+//   avM.rotatePoints("p", 90, 0);            繞中心按度旋轉 (90 的倍數精確)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
 //
 // ── 網格 ──
-//   avM.setGrid([-2, 1], [-1.5, 1.5], [300, 200]);   實部範圍 · 虛部範圍 · [欄, 列] (包含端點 · 最多 4000000 格 · y = 0 在下)
-//   avM.fillGrid("mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次數 → gridCount
-//   avM.fillGrid("julia", [c, 迭代]) · "newton" [多項式係數] (gridAt = 到達的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
-//   avM.gridAt(x, y) → comp · avM.gridCount(x, y) → int · avM.gridZ(x, y) → comp · gridWidth() · gridHeight()
-//   avM.exportGrid("out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+//   avM.setGrid("p", [-2, 1], [-1.5, 1.5], [300, 200]);   實部範圍 · 虛部範圍 · [欄, 列] (包含端點 · 最多 4000000 格 · y = 0 在下)
+//   avM.fillGrid("p", "mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次數 → gridCount
+//   avM.fillGrid("p", "julia", [c, 迭代]) · "newton" [多項式係數] (gridAt = 到達的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.gridAt("p", x, y) → comp · avM.gridCount("p", x, y) → int · avM.gridZ("p", x, y) → comp · gridWidth() · gridHeight()
+//   avM.exportGrid("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
 //
 // ── 複數函式 (不需要座標系) ──
 //   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式的根 · avM.conj · arg (度) · exp · log · sqrt (主值) · polar(r, 度) → comp

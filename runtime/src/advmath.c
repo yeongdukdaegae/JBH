@@ -205,17 +205,26 @@ Value adv_eigen(const double *a, int n, int vecK, Node *e) {
 
 /* ───────── 2. 렌더리스 복소좌표계 (Use advMath call avM;) ───────── */
 typedef struct { char *name; Cx z; } Pt;
-static struct {
-    int on, np, cap; Pt *p;
+typedef struct {   /* 복소평면 하나 (아이디로 부름) */
+    char *id; int np, cap; Pt *p;
     int gon, nx, ny; double re0, re1, im0, im1; Cx *f; int *cnt;   /* 격자: f = 칸마다 값 · cnt = 반복 수 (만델브로 · 쥘리아 · 뉴턴) */
-} PL;
-static void needOn(Node *c) { if (!PL.on) RT(c, "복소좌표계가 없습니다 — avM.setCompCoord(); 를 먼저 씁니다"); }
-static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
-static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소좌표계에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", 1 + 2i); 로 놓음)", nm, nm); return &PL.p[i]; }
-static void reset(void) {
-    for (int i = 0; i < PL.np; i++) free(PL.p[i].name);
-    free(PL.p); free(PL.f); free(PL.cnt); memset(&PL, 0, sizeof PL); PL.on = 1;
+} Plane;
+static Plane **PLS; static int nPL, capPL;
+static _Thread_local Plane *cur;   /* 지금 명령이 다루는 평면 */
+#define PL (*cur)
+static Plane *planeFind(const char *id) { for (int i = 0; i < nPL; i++) if (!strcmp(PLS[i]->id, id)) return PLS[i]; return NULL; }
+static void planeOf(Node *idArg, Env *env, Node *at) {   /* 첫 값 = 평면 아이디 → cur */
+    char *id = evs(idArg, env); Plane *q = planeFind(id);
+    if (!q) {
+        char m[512] = ""; for (int i = 0; i < nPL && strlen(m) < 400; i++) { if (i) strcat(m, ", "); strncat(m, PLS[i]->id, 64); }
+        char idc[80]; snprintf(idc, sizeof idc, "%s", id); free(id);
+        RT(at, "복소평면 '%s' 이(가) 없습니다 — avM.setCompCoord(\"%s\"); 로 먼저 만듭니다%s%s%s", idc, idc, nPL ? " (있는 평면: " : "", m, nPL ? ")" : "");
+    }
+    free(id); cur = q;
 }
+static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); free(q->f); free(q->cnt); char *id = q->id; memset(q, 0, sizeof *q); q->id = id; }
+static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
+static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소평면 '%s' 에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", \"%s\", 1 + 2i); 로 놓음)", PL.id, nm, PL.id, nm); return &PL.p[i]; }
 static Cx argCx(Node *a, Env *env, const char *what) { Value v = ev(a, env); Cx z = cxOf(v, a, what); v_free(&v); return z; }
 static int listCx(Node *a, Env *env, Cx *dst, int max, const char *what) {   /* list · 행렬 · 숫자 → 복소수 여럿 */
     Value v = ev(a, env); int n = 0;
@@ -274,9 +283,9 @@ static Value roots(const Cx *c0, int n0, Node *at) {
     for (int k = 0; k < d; k++) list_push(L.u.l, cxVal(z[k]));
     free(z); free(m); return L;
 }
-static int gridIx(Node *e, Env *env, int *ix, int *iy) {
-    if (!PL.gon) RT(e, "격자가 없습니다 — avM.setGrid([실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저");
-    double x = evn(e->args.v[0], env), y = evn(e->args.v[1], env);
+static int gridIx(Node *e, Node **A, Env *env, int *ix, int *iy) {
+    if (!PL.gon) RT(e, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
+    double x = evn(A[0], env), y = evn(A[1], env);
     if (x != floor(x) || y != floor(y) || x < 0 || y < 0 || x >= PL.nx || y >= PL.ny) RT(e, "격자 번호는 0 ~ %d, 0 ~ %d 입니다 (받은 값: %g, %g)", PL.nx - 1, PL.ny - 1, x, y);
     *ix = (int)x; *iy = (int)y; return (int)y * PL.nx + (int)x;
 }
@@ -284,7 +293,7 @@ static Cx cellZ(int ix, int iy) {
     return CX(PL.nx > 1 ? PL.re0 + (PL.re1 - PL.re0) * ix / (PL.nx - 1) : PL.re0, PL.ny > 1 ? PL.im0 + (PL.im1 - PL.im0) * iy / (PL.ny - 1) : PL.im0);
 }
 static void fillGrid(const char *kind, Node *pa, Env *env, Node *c) {
-    if (!PL.gon) RT(c, "격자가 없습니다 — avM.setGrid([실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저");
+    if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
     Cx q[64]; int nq = listCx(pa, env, q, 64, "격자 값");
     int N = PL.nx * PL.ny;
     if (!strcmp(kind, "mandelbrot") || !strcmp(kind, "julia")) {   /* z ← z² + c · |z| > 2 면 벗어남 → 그때까지 센 수 */
@@ -332,11 +341,24 @@ static void num(char *b, double x) {   /* CSV 숫자 — 17 자리 (다시 읽�
 }
 int avm_stmt(Node *c, Env *env, int *st) {
     (void)st; const char *n = c->name;
-    if (!strcmp(n, "setCompCoord")) { reset(); return 1; }
-    needOn(c);
+    if (!strcmp(n, "setCompCoord") || !strcmp(n, "removeCompCoord")) {   /* 아이디로 평면을 만듦 (있으면 비움) · 지움 */
+        char *id = evs(c->args.v[0], env);
+        if (!*id || strlen(id) > 64) { free(id); RT(c->args.v[0], "복소평면 아이디는 1 ~ 64 글자입니다"); }
+        Plane *q = planeFind(id);
+        if (n[0] == 'r') {
+            if (q) { planeClear(q); free(q->id); free(q); int k = 0; while (PLS[k] != q) k++; memmove(PLS + k, PLS + k + 1, sizeof(Plane *) * (size_t)(nPL - k - 1)); nPL--; }
+            free(id); return 1;
+        }
+        if (q) { planeClear(q); free(id); return 1; }
+        if (nPL >= 1000) { free(id); RT(c, "복소평면은 1000 개까지입니다"); }
+        if (nPL == capPL) { capPL = capPL ? capPL * 2 : 8; PLS = jb_realloc(PLS, sizeof(Plane *) * (size_t)capPL); }
+        q = calloc(1, sizeof(Plane)); q->id = id; PLS[nPL++] = q; return 1;
+    }
+    planeOf(c->args.v[0], env, c->args.v[0]);
+    Node **A = c->args.v + 1;
     if (!strcmp(n, "setPoint")) {
-        char *nm = evs(c->args.v[0], env); Cx z = argCx(c->args.v[1], env, "점의 자리");
-        if (!*nm || strlen(nm) > 64) { free(nm); RT(c->args.v[0], "점 이름은 1 ~ 64 글자입니다"); }
+        char *nm = evs(A[0], env); Cx z = argCx(A[1], env, "점의 자리");
+        if (!*nm || strlen(nm) > 64) { free(nm); RT(A[0], "점 이름은 1 ~ 64 글자입니다"); }
         int i = ptIx(nm);
         if (i >= 0) { PL.p[i].z = z; free(nm); return 1; }
         if (PL.np >= 100000) { free(nm); RT(c, "점은 100000 개까지입니다"); }
@@ -344,26 +366,26 @@ int avm_stmt(Node *c, Env *env, int *st) {
         PL.p[PL.np].name = nm; PL.p[PL.np].z = z; PL.np++; return 1;
     }
     if (!strcmp(n, "removePoint")) {
-        char *nm = evs(c->args.v[0], env); int i = ptIx(nm); free(nm);
+        char *nm = evs(A[0], env); int i = ptIx(nm); free(nm);
         if (i >= 0) { free(PL.p[i].name); memmove(PL.p + i, PL.p + i + 1, sizeof(Pt) * (size_t)(PL.np - i - 1)); PL.np--; }
         return 1;
     }
     if (!strcmp(n, "clearPoints")) { for (int i = 0; i < PL.np; i++) free(PL.p[i].name); PL.np = 0; return 1; }
     if (!strcmp(n, "mapPoints")) {
-        char *op = evs(c->args.v[0], env); Cx w = argCx(c->args.v[1], env, "사상의 값");
+        char *op = evs(A[0], env); Cx w = argCx(A[1], env, "사상의 값");
         static const char *OPS[] = {"add", "mul", "pow", "inv", "conj", "exp", "log", "sqrt"}; int okop = 0;
         for (size_t q = 0; q < sizeof OPS / sizeof *OPS; q++) if (!strcmp(op, OPS[q])) okop = 1;
-        if (!okop) { char m[80]; snprintf(m, sizeof m, "%s", op); free(op); RT(c->args.v[0], "사상은 add · mul · pow · inv · conj · exp · log · sqrt 입니다 (받은 값: %s)", m); }
+        if (!okop) { char m[80]; snprintf(m, sizeof m, "%s", op); free(op); RT(A[0], "사상은 add · mul · pow · inv · conj · exp · log · sqrt 입니다 (받은 값: %s)", m); }
         for (int i = 0; i < PL.np; i++) PL.p[i].z = mapOne(op, PL.p[i].z, w, c);
         free(op); return 1;
     }
     if (!strcmp(n, "rotatePoints")) {   /* 가운데를 축으로 각도 (도) 만큼 = (z − o)·e^{iθ} + o */
-        Cx r = unitDeg(evn(c->args.v[0], env)), o = argCx(c->args.v[1], env, "회전 가운데");
+        Cx r = unitDeg(evn(A[0], env)), o = argCx(A[1], env, "회전 가운데");
         for (int i = 0; i < PL.np; i++) PL.p[i].z = cAdd(cMul(cSub(PL.p[i].z, o), r), o);
         return 1;
     }
     if (!strcmp(n, "mobiusPoints")) {
-        Cx m[4]; for (int k = 0; k < 4; k++) m[k] = argCx(c->args.v[k], env, "뫼비우스 계수");
+        Cx m[4]; for (int k = 0; k < 4; k++) m[k] = argCx(A[k], env, "뫼비우스 계수");
         if (cAbs(cSub(cMul(m[0], m[3]), cMul(m[1], m[2]))) == 0) RT(c, "뫼비우스 계수는 ad − bc ≠ 0 이어야 합니다 (0 이면 모든 점이 한 점으로)");
         for (int i = 0; i < PL.np; i++) PL.p[i].z = mobius(PL.p[i].z, m, c);
         return 1;
@@ -371,11 +393,11 @@ int avm_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "setGrid")) {
         Cx a[4]; double r[2], im[2], sz[2];
         for (int k = 0; k < 3; k++) {
-            int m = listCx(c->args.v[k], env, a, 4, "격자 범위");
-            if (m != 2) RT(c->args.v[k], "%s 은(는) 숫자 두 개입니다", k == 0 ? "실수 범위 [시작, 끝]" : k == 1 ? "허수 범위 [시작, 끝]" : "칸 수 [가로, 세로]");
+            int m = listCx(A[k], env, a, 4, "격자 범위");
+            if (m != 2) RT(A[k], "%s 은(는) 숫자 두 개입니다", k == 0 ? "실수 범위 [시작, 끝]" : k == 1 ? "허수 범위 [시작, 끝]" : "칸 수 [가로, 세로]");
             double *t = k == 0 ? r : k == 1 ? im : sz; t[0] = a[0].r; t[1] = a[1].r;
         }
-        if (sz[0] != floor(sz[0]) || sz[1] != floor(sz[1]) || sz[0] < 1 || sz[1] < 1 || sz[0] * sz[1] > 4000000) RT(c->args.v[2], "칸 수는 1 이상의 정수 · 모두 합쳐 4000000 칸까지입니다");
+        if (sz[0] != floor(sz[0]) || sz[1] != floor(sz[1]) || sz[0] < 1 || sz[1] < 1 || sz[0] * sz[1] > 4000000) RT(A[2], "칸 수는 1 이상의 정수 · 모두 합쳐 4000000 칸까지입니다");
         if (!(r[0] < r[1]) || !(im[0] < im[1])) RT(c, "범위는 [작은 값, 큰 값] 입니다");
         free(PL.f); free(PL.cnt);
         PL.nx = (int)sz[0]; PL.ny = (int)sz[1]; PL.re0 = r[0]; PL.re1 = r[1]; PL.im0 = im[0]; PL.im1 = im[1];
@@ -383,10 +405,10 @@ int avm_stmt(Node *c, Env *env, int *st) {
         for (int k = 0; k < PL.nx * PL.ny; k++) PL.f[k] = cellZ(k % PL.nx, k / PL.nx);
         return 1;
     }
-    if (!strcmp(n, "fillGrid")) { char *k = evs(c->args.v[0], env); fillGrid(k, c->args.v[1], env, c); free(k); return 1; }
+    if (!strcmp(n, "fillGrid")) { char *k = evs(A[0], env); fillGrid(k, A[1], env, c); free(k); return 1; }
     if (!strcmp(n, "exportGrid")) {
-        if (!PL.gon) RT(c, "격자가 없습니다 — avM.setGrid(…); 를 먼저");
-        char *path = evs(c->args.v[0], env);
+        if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setGrid(\"%s\", …); 를 먼저", PL.id, PL.id);
+        char *path = evs(A[0], env);
         size_t cap = (size_t)PL.nx * PL.ny * 120 + 64, L = 0; char *b = malloc(cap);
         L += (size_t)sprintf(b, "ix,iy,re,im,f_re,f_im,abs,arg,count\n");
         for (int k = 0; k < PL.nx * PL.ny; k++) {
@@ -411,19 +433,21 @@ Value avm_query(Node *e, Env *env) {
         return cxVal(n[0] == 'c' ? cConj(z) : n[0] == 'e' ? cExpx(z) : n[0] == 'l' ? cLogx(z) : cSqrtx(z));
     }
     if (!strcmp(n, "polar")) { double r = evn(e->args.v[0], env); Cx u = unitDeg(evn(e->args.v[1], env)); return cxVal(CX(r * u.r, r * u.i)); }
-    needOn(e);
+    planeOf(e->args.v[0], env, e->args.v[0]);
+    Node **A = e->args.v + 1;
+    if (!strcmp(n, "hasPoint")) { char *nm = evs(A[0], env); int h = ptIx(nm) >= 0; free(nm); return v_num(h); }
     if (!strcmp(n, "pointCount")) return v_num(PL.np);
     if (!strcmp(n, "point") || !strcmp(n, "angle")) {
-        char *nm = evs(e->args.v[0], env); Cx z = ptOf(nm, e->args.v[0])->z; free(nm);
+        char *nm = evs(A[0], env); Cx z = ptOf(nm, A[0])->z; free(nm);
         return n[0] == 'p' ? cxVal(z) : v_num(atan2(z.i, z.r) * 180 / M_PI);
     }
     if (!strcmp(n, "dist")) {
-        char *a = evs(e->args.v[0], env), *b = evs(e->args.v[1], env); Cx za = ptOf(a, e->args.v[0])->z, zb = ptOf(b, e->args.v[1])->z; free(a); free(b);
+        char *a = evs(A[0], env), *b = evs(A[1], env); Cx za = ptOf(a, A[0])->z, zb = ptOf(b, A[1])->z; free(a); free(b);
         return v_num(cAbs(cSub(za, zb)));
     }
     if (!strcmp(n, "gridWidth") || !strcmp(n, "gridHeight")) return v_num(!PL.gon ? 0 : n[4] == 'W' ? PL.nx : PL.ny);
     if (!strcmp(n, "gridAt") || !strcmp(n, "gridCount") || !strcmp(n, "gridZ")) {
-        int ix, iy, k = gridIx(e, env, &ix, &iy);
+        int ix, iy, k = gridIx(e, A, env, &ix, &iy);
         return !strcmp(n, "gridAt") ? cxVal(PL.f[k]) : !strcmp(n, "gridZ") ? cxVal(cellZ(ix, iy)) : v_num(PL.cnt[k]);
     }
     RT(e, "advMath 에 '%s' 값이 없습니다", n);

@@ -233,25 +233,27 @@ Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neu
 Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
 Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
 Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
-advMath	setCompCoord	builtin	()	setCompCoord();	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
-advMath	setPoint	builtin	(string.name, comp.z)	setPoint("$0", 1 + 2i);	advMath · place a point (same name moves it)
-advMath	removePoint	builtin	(string.name)	removePoint("$0");	advMath · remove a point
-advMath	clearPoints	builtin	()	clearPoints();	advMath · remove all points
-advMath	mapPoints	builtin	(string.op, comp.w)	mapPoints("$0", 2);	advMath · map every point — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
-advMath	rotatePoints	builtin	(float.degrees, comp.center)	rotatePoints($0, 0);	advMath · rotate every point around a center (degrees)
-advMath	mobiusPoints	builtin	(comp.a, comp.b, comp.c, comp.d)	mobiusPoints($0, 1, 1, 0);	advMath · Möbius transform (az + b) / (cz + d)
-advMath	setGrid	builtin	(list.reRange, list.imRange, list.cells)	setGrid([-2, 1], [-1.5, 1.5], [$0, 100]);	advMath · grid [real range] [imaginary range] [columns, rows]
-advMath	fillGrid	builtin	(string.kind, any.param)	fillGrid("$0", 100);	advMath · compute every cell — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
-advMath	exportGrid	builtin	(string.path)	exportGrid("$0");	advMath · write the grid as CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
-advMath	point	func	(string.name) → comp	point("$0")	advMath · position of a point (comp)
-advMath	pointCount	func	() → int	pointCount()	advMath · number of points
-advMath	dist	func	(string.a, string.b) → float	dist("$0", "B")	advMath · distance between two points |a − b|
-advMath	angle	func	(string.name) → float	angle("$0")	advMath · argument of a point (degrees · −180 to 180)
-advMath	gridAt	func	(int.x, int.y) → comp	gridAt($0, 0)	advMath · computed value f(z) of a cell
-advMath	gridCount	func	(int.x, int.y) → int	gridCount($0, 0)	advMath · iteration count of a cell (mandelbrot · julia · newton)
-advMath	gridZ	func	(int.x, int.y) → comp	gridZ($0, 0)	advMath · position z of a cell
-advMath	gridWidth	func	() → int	gridWidth()	advMath · grid columns
-advMath	gridHeight	func	() → int	gridHeight()	advMath · grid rows
+advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
+advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · remove a complex plane
+advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · place a point (same name moves it)
+advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · remove a point
+advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · remove all points
+advMath	mapPoints	builtin	(string.plane, string.op, comp.w)	mapPoints("$0", "mul", 2);	advMath · map every point — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane, float.degrees, comp.center)	rotatePoints("$0", 90, 0);	advMath · rotate every point around a center (degrees)
+advMath	mobiusPoints	builtin	(string.plane, comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · Möbius transform (az + b) / (cz + d)
+advMath	setGrid	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setGrid("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · grid [real range] [imaginary range] [columns, rows]
+advMath	fillGrid	builtin	(string.plane, string.kind, any.param)	fillGrid("$0", "mandelbrot", 100);	advMath · compute every cell — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportGrid	builtin	(string.plane, string.path)	exportGrid("$0", "out/grid.csv");	advMath · write the grid as CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane, string.name) → comp	point("$0", "A")	advMath · position of a point (comp)
+advMath	pointCount	func	(string.plane) → int	pointCount("$0")	advMath · number of points
+advMath	hasPoint	func	(string.plane, string.name) → bit	hasPoint("$0", "A")	advMath · whether the point exists
+advMath	dist	func	(string.plane, string.a, string.b) → float	dist("$0", "A", "B")	advMath · distance between two points |a − b|
+advMath	angle	func	(string.plane, string.name) → float	angle("$0", "A")	advMath · argument of a point (degrees · −180 to 180)
+advMath	gridAt	func	(string.plane, int.x, int.y) → comp	gridAt("$0", 0, 0)	advMath · computed value f(z) of a cell
+advMath	gridCount	func	(string.plane, int.x, int.y) → int	gridCount("$0", 0, 0)	advMath · iteration count of a cell (mandelbrot · julia · newton)
+advMath	gridZ	func	(string.plane, int.x, int.y) → comp	gridZ("$0", 0, 0)	advMath · position z of a cell
+advMath	gridWidth	func	(string.plane) → int	gridWidth("$0")	advMath · grid columns
+advMath	gridHeight	func	(string.plane) → int	gridHeight("$0")	advMath · grid rows
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · polynomial roots (coefficients highest degree first · list of comp)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · complex conjugate
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · argument (degrees)

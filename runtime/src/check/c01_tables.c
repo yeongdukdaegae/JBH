@@ -113,9 +113,9 @@ static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_
     {"setEnsemble",2,{S_,I_}},{"setInterval",2,{S_,F_}},{"crossValidate",3,{S_,I_,I_}},{"predictInterval",2,{S_,A_}},
     {"setRegression",3,{S_,I_,I_}},{"setInteraction",2,{S_,B_}},{"setRobust",2,{S_,B_}},{"summary",1,{S_}},{"optimum",2,{S_,S_}},{"meanInterval",2,{S_,A_}},
     {"setSplit",2,{S_,S_}},{"setGroup",2,{S_,A_}},{"setGroupColumn",2,{S_,A_}},{"importance",3,{S_,S_,I_}},{NULL}};
-static const Spec ADV_FUNCS[] = {{"setCompCoord",0},{"setPoint",2,{S_,A_}},{"removePoint",1,{S_}},{"clearPoints",0},{"mapPoints",2,{S_,A_}},{"rotatePoints",2,{F_,A_}},
-    {"mobiusPoints",4,{A_,A_,A_,A_}},{"setGrid",3,{A_,A_,A_}},{"fillGrid",2,{S_,A_}},{"exportGrid",1,{S_}},{NULL}};
-#define ADV_VAL_LIST "point(\"A\") · pointCount() · dist(\"A\", \"B\") · angle(\"A\") · gridAt(x, y) · gridCount(x, y) · gridZ(x, y) · gridWidth() · gridHeight() · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도)"
+static const Spec ADV_FUNCS[] = {{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},
+    {"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setGrid",4,{S_,A_,A_,A_}},{"fillGrid",3,{S_,S_,A_}},{"exportGrid",2,{S_,S_}},{NULL}};
+#define ADV_VAL_LIST "point(\"평면\", \"A\") · hasPoint(\"평면\", \"A\") · pointCount(\"평면\") · dist(\"평면\", \"A\", \"B\") · angle(\"평면\", \"A\") · gridAt(\"평면\", x, y) · gridCount · gridZ · gridWidth(\"평면\") · gridHeight(\"평면\") · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도)"
 #define NN_VAL_LIST "loss(\"모델\") · valLoss(\"모델\") · metric(\"모델\", \"r2\", \"val\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\") · isStopped(\"모델\") · coef(\"회귀\", \"항\", \"p\")"
 /* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
 static const char *DBG_IDS[256]; static int NDBG;
