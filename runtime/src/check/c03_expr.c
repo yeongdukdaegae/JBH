@@ -1,11 +1,19 @@
 /* check/c03_expr.c — 식 검사 (ex)
  * check.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* 식 안의 x = 가로축 값 (float · 이 식만의 변수) — avM.setFuncDisplayed · isContinuous */
+static int ex(Node *e, InfoMap **sc, int ns);
+static int exX(Node *a, InfoMap **sc, int ns) {
+    InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
+    Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; im_set(s2[ns], xi);
+    int t = ex(a, s2, ns + 1); free(s2); return t;
+}
 static int ex(Node *e, InfoMap **sc, int ns) {
     switch (e->k) {
     case N_FNREF: return e->ty;   /* 다시 검사할 때 */
     case N_LAMBDA: lambdaCheck(e, sc, ns); return e->ty;
     case N_NUM:
-        if (!e->isFloat && e->num > 2147483647) E(e, "int 범위(최대 2147483647)를 넘는 숫자입니다");
+        if (e->cpx) return e->ty = TY_COMP;   /* 3i — 허수 */
+        if (!e->isFloat && e->num > 2147483647) { BIGLIT++; e->big = 2; }   /* 큰 정수 글자: jaw.setInfinite 변수의 식에만 (검사가 끝난 뒤 bigMark 가 확인) */
         return e->ty = e->isFloat ? TY_FLOAT : TY_INT;
     case N_STR: if (e->tyLit && !e->tyOk) E(e, "형식 '%s' 은(는) 값 자리에 쓸 수 없습니다 — jaw.transmittToOther(\"id\", 값, 형식) · jaw.TmCn(\"id\", 형식) 의 마지막 값에만 씁니다", e->str); return e->ty = TY_STRING;
     case N_BOOL: return e->ty = TY_BIT;
@@ -29,6 +37,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (mod_use(M, e->name)) E(e, "'%s' 은(는) 라이브러리 별칭입니다 — '%s.명령어' 형태로 쓰세요", e->name, e->name);
             E(e, "변수 '%s' 이(가) 선언되지 않았습니다 (var 형식 call %s; 으로 먼저 만드세요)", e->name, e->name);
         }
+        if (i->ty == TY_DYN) E(e, "dynFunc '%s' 은(는) 값이 아니라 %s(…) 로 부릅니다 (값 없이 %s() = 지금 매개변수 그대로)", e->name, e->name, e->name);
         e->info = i; if (i->hasDims) { e->dims[0] = i->dims[0]; e->dims[1] = i->dims[1]; e->hasDims = 1; }
         return e->ty = i->ty;
     }
@@ -42,7 +51,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->empty) E(e, "빈 행렬은 쓸 수 없습니다");
         for (int q = 0; q < e->args.n; q++) {
             Node *x = e->args.v[q]; int t = ex(x, sc, ns);
-            if (!isNumA(x, t, 0)) E(x, "행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, x));
+            if (t == TY_COMP && e->nrows == 1) {   /* [1, 2i, 3] — 복소수가 든 한 줄은 리스트 (행렬은 실수만) */
+                e->asList = 1;
+                for (int r = 0; r < e->args.n; r++) { Node *y = e->args.v[r]; itemOk(y, r <= q ? y->ty : ex(y, sc, ns), 0); }
+                return e->ty = TY_LIST;
+            }
+            if (!isNumA(x, t, 0)) E(x, t == TY_COMP ? "행렬에는 실수만 넣을 수 있습니다 (받은 형식: %s) — 복소수는 한 줄 리스트 [1, 2i] 로" : "행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, x));
         }
         e->dims[0] = e->nrows; e->dims[1] = e->rowLen[0]; e->hasDims = 1;
         return e->ty = TY_MATRIX;
@@ -61,7 +75,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             return e->ty = TY_ANY;
         }
         if (t != TY_MATRIX) E(e, "[행, 열] 은 행렬에만 쓸 수 있습니다 (받은 형식: %s)", ty_name(t));
-        if (!e->c) E(e, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[1, 2])");
+        if (!e->c) E(e, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[0, 1] · 번호는 0 부터)");
         idxCheck(e, sc, ns, e->a->hasDims ? e->a->dims : NULL); return e->ty = TY_FLOAT;
     }
     case N_OBJPROP:
@@ -115,6 +129,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!mod_use(M, e->lib)) {   /* 변수.필드 — 그 변수가 Type 으로 만든 값이면 */
             Info *vi = look(e->lib, sc, ns);
             if (vi && isRec(vi->ty)) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }
+            if (vi && vi->ty == TY_COMP) { Node *b = node_new(N_ID, e->line, e->file); b->name = e->lib; e->k = N_FIELD; e->a = b; e->lib = NULL; return ex(e, sc, ns); }   /* z.rl · z.im */
             if (vi && !isL(vi->ty) && !dbg_has_id(e->lib)) E(e, "'%s.%s' — '.필드' 는 Type 으로 만든 값에만 씁니다 ('%s' 은(는) %s)", e->lib, e->name, e->lib, tyTxt(vi->ty, NULL));
         }
         Info *li = listOf(e->lib, sc, ns);
@@ -190,6 +205,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
         int t = ex(e->a, sc, ns);
+        if (t == TY_COMP) {   /* 복소수의 실수부 · 허수부 (double) */
+            e->cpx = !strcmp(e->name, "rl") ? 1 : !strcmp(e->name, "im") ? 2 : 0;
+            if (!e->cpx) E(e, "복소수에는 '.%s' 이(가) 없습니다 (.rl = 실수부 · .im = 허수부)", e->name);
+            e->fld = e->cpx - 1; return e->ty = TY_FLOAT;
+        }
         if (t == TY_ANY) E(e, "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다", e->name, e->name);
         if (!isRec(t)) E(e, "'.%s' 은(는) Type 으로 만든 값의 필드에만 씁니다 (받은 형식: %s)", e->name, tyTxt(t, e->a));
         int k = rec_field(t, e->name); RecType *R = &JB_RECS[t - TY_REC];
@@ -203,6 +223,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_CALL: {
         { Info *fv = e->lib ? NULL : look(e->name, sc, ns);
+          if (fv && fv->ty == TY_DYN) { dynArgs(e, fv, sc, ns); e->target = M_DYN; e->info = fv; return e->ty = TY_FLOAT; }   /* dynFunc f(1, 2) */
           if (fv && isFn(fv->ty)) {   /* 함수 형식 변수로 부르기 — f(3) */
               FnSig *S = &JB_SIGS[fv->ty - TY_FN];
               if (!S->ret) E(e, "'%s' 은(는) 값을 돌려주지 않는 함수 (%s) 라 식 안에서 쓸 수 없습니다 — 문장으로 %s(…); 처럼 부릅니다", e->name, S->txt, e->name);
@@ -267,6 +288,48 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, want, e->args.n);
             for (int i = 0; i < want; i++) { int pt = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], pt, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열 (모음 · 키 이름) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(pt, e->args.v[i])); }
             e->storeQ = 1; return e->ty = !strcmp(e->name, "has") ? TY_BIT : TY_INT;
+        }
+        int nnv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NN_ID);
+        if (nnv && (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || !strcmp(e->name, "metric") || !strcmp(e->name, "classify") || !strcmp(e->name, "dataCount") || !strcmp(e->name, "epochCount") || !strcmp(e->name, "isStopped") || !strcmp(e->name, "coef"))) {   /* nn.loss("m") · nn.metric("m", "r2", "val") · nn.classify("m", 입력) … */
+            int met = !strcmp(e->name, "metric") || !strcmp(e->name, "coef"), cf = !strcmp(e->name, "coef"), want = met ? 3 : !strcmp(e->name, "classify") ? 2 : 1;
+            if (e->args.n != want) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)%s", e->name, want, e->args.n, met ? (cf ? " — nn.coef(\"회귀\", \"항\", \"p\")" : " — nn.metric(\"모델\", \"r2\", \"val\")") : "");
+            int pt = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "%s 의 첫 값은 모델 이름 (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(pt, e->args.v[0]));
+            if (met) for (int i = 1; i < 3; i++) { int t2 = ex(e->args.v[i], sc, ns); if (!fit(e->args.v[i], t2, TY_STRING)) E(e->args.v[i], "%s 의 %d번째 값은 문자열입니다 (%s) — 받은 형식: %s", e->name, i + 1, cf ? (i == 1 ? "항 이름: intercept · temp · temp^2 · temp*pressure" : "coef · se · t · p · lo · hi") : i == 1 ? "loss · mse · rmse · mae · r2 · accuracy" : "train · val · all", tyTxt(t2, e->args.v[i])); }
+            if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
+            e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
+        }
+        int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
+        if (advv && (!strcmp(e->name, "formula") || !strcmp(e->name, "coefs"))) {   /* avM.formula(식) → string · avM.coefs(식) → list (x 의 다항식) */
+            if (e->args.n != 1) E(e, "%s 는 식 하나를 넣습니다 — avM.%s(dfc(f(x))) (받은 값: %d개)", e->name, e->name, e->args.n);
+            int t0 = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t0, 0)) E(e->args.v[0], "%s 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t0, e->args.v[0]));
+            e->avmQ = 1; return e->ty = e->name[0] == 'f' ? TY_STRING : TY_LIST;
+        }
+        if (advv && !strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → bit */
+            if (e->args.n != 2) E(e, "isContinuous 는 값 2개입니다 — avM.isContinuous(axisY=f(x, a), 0) (식 안의 x 를 x0 로 가까이 보냄 · 받은 값: %d개)", e->args.n);
+            Node *a0 = e->args.v[0];
+            if (a0->argKey && strcmp(a0->argKey, "axisY")) E(a0, "isContinuous 의 이름 붙은 값은 axisY= 입니다 (받은 이름: %s)", a0->argKey);
+            int t0 = exX(a0, sc, ns); if (!isNumA(a0, t0, 0) && t0 != TY_COMP) E(a0, "isContinuous 의 첫 값은 x 로 계산하는 숫자 식입니다 (예: axisY=f(x, a)) — 받은 형식: %s", tyTxt(t0, a0));
+            if (e->args.v[1]->argKey) E(e->args.v[1], "isContinuous 의 둘째 값 (x0) 에는 이름을 붙이지 않습니다");
+            int t1 = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], t1, 0)) E(e->args.v[1], "isContinuous 의 둘째 값은 x0 (숫자) 입니다 — 받은 형식: %s", tyTxt(t1, e->args.v[1]));
+            e->avmQ = 1; return e->ty = TY_BIT;
+        }
+        if (advv) {   /* avM.point("A") · dist · angle · fieldAt · roots · conj · exp … (advmath.c) */
+            static const struct { const char *n; int na; const char *sig; int ty; } AQ[] = {
+                {"point",2,"ps",TY_COMP},{"hasPoint",2,"ps",TY_BIT},{"hasVector",2,"ps",TY_BIT},{"vectorCount",1,"p",TY_INT},{"zoom",1,"p",TY_FLOAT},{"funcCount",1,"p",TY_INT},{"pointCount",1,"p",TY_INT},{"dist",3,"pss",TY_FLOAT},{"angle",2,"ps",TY_FLOAT},
+                {"fieldAt",3,"pnn",TY_COMP},{"fieldCount",3,"pnn",TY_INT},{"fieldZ",3,"pnn",TY_COMP},{"fieldWidth",1,"p",TY_INT},{"fieldHeight",1,"p",TY_INT},
+                {"roots",1,"l",TY_LIST},{"conj",1,"c",TY_COMP},{"arg",1,"c",TY_FLOAT},{"exp",1,"c",TY_COMP},{"log",1,"c",TY_COMP},{"sqrt",1,"c",TY_COMP},{"polar",2,"nn",TY_COMP},{NULL}};
+            int q = 0; while (AQ[q].n && strcmp(AQ[q].n, e->name)) q++;
+            if (!AQ[q].n) E(e, "advMath 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, ADV_VAL_LIST, specList(ADV_FUNCS, "avM.", 0));
+            if (e->args.n != AQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, AQ[q].na, e->args.n);
+            for (int i = 0; i < AQ[q].na; i++) {
+                Node *a = e->args.v[i]; int t = ex(a, sc, ns); char k = AQ[q].sig[i];
+                if (k == 'p' && !fit(a, t, TY_STRING)) E(a, "%s 의 첫 값은 복소평면 아이디 (문자열) 입니다 — avM.setCompCoord(\"p\"); 로 만든 이름 (받은 형식: %s)", e->name, tyTxt(t, a));
+                if (k == 's' && !fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 점 이름 (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
+                if (k == 'n' && !isNumA(a, t, 0)) E(a, "%s 의 %d번째 값은 숫자입니다 — 받은 형식: %s", e->name, i + 1, tyTxt(t, a));
+                if (k == 'c' && t != TY_COMP && !isNumA(a, t, 0)) E(a, "%s 에는 복소수 (comp) 나 숫자를 넣습니다 — 받은 형식: %s", e->name, tyTxt(t, a));
+                if (k == 'l' && t != TY_LIST && t != TY_MATRIX) E(a, "roots 에는 계수 리스트 (높은 차수부터) 를 넣습니다 — 예: avM.roots([1, 0, 1]) (받은 형식: %s)", tyTxt(t, a));
+            }
+            e->avmQ = 1; return e->ty = AQ[q].ty;
         }
         int wakv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), WAK_ID);
         if (wakv && (!strcmp(e->name, "getVunerable") || !strcmp(e->name, "getVulnerable"))) {   /* wak.getVunerable([x, y, z], "id") → int */
@@ -380,9 +443,55 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "splitStr") && !e->splitOK) E(e, "splitStr 은 리스트 변수에 바로 넣을 때만 씁니다 (예: var list call a = splitStr(s, \",\"); 또는 a = splitStr(s, \",\");)");
             e->isStrf = 1; return e->ty = sr;
         }
+        if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
+            if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);
+            for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) solve 의 둘째 값에만 씁니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2)", e->args.v[i]->argKey);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "solve 의 둘째 값은 x = 시작값 입니다 — solve(f(x), x = 1) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "solve 에는 x 로 계산하는 숫자 식을 넣습니다 (f(x) = 0 인 x 를 찾음 · 받은 형식: %s)", tyTxt(t, e->args.v[0]));
+            for (int i = 1; i < e->args.n; i++) { int ta = ex(e->args.v[i], sc, ns); if (!isNumA(e->args.v[i], ta, 0)) E(e->args.v[i], "solve 의 시작값 · 구간은 숫자입니다 (받은 형식: %s)", tyTxt(ta, e->args.v[i])); }
+            e->symQ = 3; return e->ty = TY_FLOAT;
+        }
+        if (!e->lib && !uf && (!strcmp(e->name, "dfc") || !strcmp(e->name, "lim"))) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) → float (0.11.1 · advmath.c) */
+            int isD = e->name[0] == 'd';
+            for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && !(!isD && i == 1)) E(e->args.v[i], "'%s=' 은(는) %s", e->args.v[i]->argKey, isD ? "dfc 에서 쓰지 않습니다 — dfc(f(x)) · dfc(f(x), 2)" : "lim 의 둘째 값에만 씁니다 — lim(f(x), x = 0) · lim(f(x), x = inf, -inf)");
+            if (isD) {
+                if (e->args.n < 1 || e->args.n > 2) E(e, "dfc 는 식 하나 (와 차수) 를 넣습니다 — dfc(f(x)) · dfc(f(x, a), 2) (받은 값: %d개)", e->args.n);
+                Info *xi = look(jb_in("x"), sc, ns);
+                if (!xi) E(e, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (avM.setFuncDisplayed 의 axisY= · var dynFunc call d(float x) = dfc(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(dfc(…)))");
+                int t = ex(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "dfc 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                if (e->args.n > 1) { int t2 = ex(e->args.v[1], sc, ns); if (t2 != TY_INT && t2 != TY_ANY) E(e->args.v[1], "dfc 의 둘째 값은 차수 (int · 1 ~ 10) 입니다 (받은 형식: %s)", tyTxt(t2, e->args.v[1])); }
+                e->symQ = 1; return e->ty = TY_FLOAT;
+            }
+            if (e->args.n < 2 || e->args.n > 3) E(e, "lim 은 식과 x 가 다가갈 곳을 넣습니다 — lim(f(x), x = 0) · lim(f(x), x = inf) · lim(f(x), x = inf, -inf) (받은 값: %d개)", e->args.n);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "lim 의 둘째 값은 x = 다가갈 곳 입니다 — lim(f(x), x = 0) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "lim 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+            for (int i = 1; i < e->args.n; i++) {
+                Node *a = e->args.v[i];
+                int isInf = (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf"));
+                if (isInf && !look(jb_in("inf"), sc, ns)) continue;   /* inf · -inf = 끝없이 */
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "lim 의 다가갈 곳은 숫자 · inf · -inf 입니다 (받은 형식: %s)", tyTxt(ta, a));
+            }
+            e->symQ = 2; return e->ty = TY_FLOAT;
+        }
+        { int mf = !strcmp(e->name, "revMatrix") ? 1 : !strcmp(e->name, "determinant") ? 2 : !strcmp(e->name, "eigenValues") ? 3 : !strcmp(e->name, "eigenVector") ? 4 : !strcmp(e->name, "isSymmetric") ? 5 : !strcmp(e->name, "compEigenValues") ? 6 : !strcmp(e->name, "compEigenVector") ? 7 : 0;   /* 역행렬 · 행렬식 · 고윳값 · 고유벡터 · 대칭인지 (0.11.1) */
+          if (mf && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
+            if (e->args.n != (mf == 7 ? 2 : 1)) E(e, mf == 7 ? "'%s' 은(는) 행렬과 번호를 넣습니다 — compEigenVector(m, k) (k = compEigenValues(m) 의 번호 · 1 부터 · 받은 값: %d개)" : "'%s' 은(는) 행렬 하나를 넣습니다 (받은 값: %d개)", e->name, e->args.n);
+            if (mf == 7) { int tk = ex(e->args.v[1], sc, ns); if (!isNumA(e->args.v[1], tk, 0)) E(e->args.v[1], "compEigenVector 의 두 번째 값은 번호 (1 부터) 입니다 — 받은 형식: %s", tyTxt(tk, e->args.v[1])); }
+            Node *a = e->args.v[0]; int t = ex(a, sc, ns);
+            if (t != TY_MATRIX) E(a, "'%s' 에는 행렬을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
+            int r = mdim(a, 0), c = mdim(a, 1);
+            if (r && c && r != c) E(a, "'%s' 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, r, c);
+            e->matF = mf;
+            if (mf == 2) return e->ty = TY_FLOAT;
+            if (mf == 5) return e->ty = TY_BIT;
+            if (mf >= 6) return e->ty = TY_LIST;   /* comp 리스트 */
+            if (mf == 3) { e->dims[0] = 1; e->dims[1] = r ? r : c; e->hasDims = 1; return e->ty = TY_MATRIX; }
+            e->dims[0] = r ? r : c; e->dims[1] = c ? c : r; e->hasDims = 1; return e->ty = TY_MATRIX;
+          } }
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
             int anyF = 0, t0 = TY_INT;
+            if (!strcmp(e->name, "abs") && e->args.n == 1 && ex(e->args.v[0], sc, ns) == TY_COMP) { e->cpx = 1; return e->ty = TY_FLOAT; }   /* abs(z) = 복소수의 크기 */
             for (int i = 0; i < e->args.n; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns);
                 if (!isNumA(a, t, 0)) E(a, "'%s' 에는 숫자만 넣을 수 있습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
@@ -426,9 +535,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         int t = ex(e->a, sc, ns);
         if (t == TY_ANY || e->a->anyInt) e->anyInt = 1;
         if (t == TY_ANY) { e->a->chk = TY_FLOAT; t = TY_FLOAT; }
-        const char *o = e->op == '!' ? "!" : "-";
+        const char *o = e->op == '!' ? "!" : e->op == '^' ? "^" : "-";
         if (isL(t)) E(e, "리스트에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_STRING) E(e, "문자열에는 '%s' 를 쓸 수 없습니다", o);
+        if (e->op == '^') {   /* ^m = 전치 */
+            if (t != TY_MATRIX) E(e, "'^' 는 행렬의 전치입니다 (^m) — 거듭제곱은 ** (받은 형식: %s)", tyTxt(t, e->a));
+            e->dims[0] = mdim(e->a, 1); e->dims[1] = mdim(e->a, 0); e->hasDims = 1; return e->ty = TY_MATRIX;
+        }
+        if (t == TY_COMP) { if (e->op != '-') E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (-z 만 됨)", o); return e->ty = TY_COMP; }   /* -z */
+        if (t == TY_MATRIX && e->op == '-') { e->dims[0] = mdim(e->a, 0); e->dims[1] = mdim(e->a, 1); e->hasDims = 1; return e->ty = TY_MATRIX; }   /* -m */
         if (t == TY_MATRIX) E(e, "행렬에는 '%s' 를 쓸 수 없습니다", o);
         if (t == TY_DATA) E(e, "data 에는 '%s' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)", o);
         return e->ty = e->op == '!' ? TY_BIT : (t == TY_FLOAT ? TY_FLOAT : TY_INT);
@@ -447,12 +562,22 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == 'e' || op == 'n') E(e, "%s 와 %s 는 비교할 수 없습니다 (같은 형식끼리만)", ty_name(a), ty_name(b));
             E(e, "%s 에는 '%s' 를 쓸 수 없습니다 (== · != 와 문자열과 + 로 이어 붙이기만 됨)", ty_name(isRec(a) || isFn(a) ? a : b), os);
         }
+        if (a == TY_COMP || b == TY_COMP) {   /* 복소수 (0.11.1): + - * / ** · == != · 숫자와 섞으면 허수부 0 */
+            if (op == '+' && (a == TY_STRING || b == TY_STRING)) return e->ty = TY_STRING;
+            int o = a == TY_COMP ? b : a; Node *on = a == TY_COMP ? e->b : e->a;
+            if (o == TY_ANY) { on->chk = TY_FLOAT; o = TY_FLOAT; }
+            if (o == TY_INT) promoteF(on);   /* z + x / 2 — 복소수와 섞이는 정수 계산도 소수로 */
+            if (o != TY_COMP && o != TY_INT && o != TY_FLOAT && o != TY_BIT) E(e, "복소수와 %s 는 '%s' 로 계산할 수 없습니다 (복소수 · 숫자끼리만)", tyTxt(o, on), os);
+            if (op == 'e' || op == 'n') return e->ty = TY_BIT;
+            if (op == '+' || op == '-' || op == '*' || op == '/' || op == 'P') return e->ty = TY_COMP;
+            E(e, "복소수에는 '%s' 를 쓸 수 없습니다 (+ - * / ** == != 만 · 크기 비교는 abs(z) 로)", os);
+        }
         if ((isL(a) || isL(b)) && !(op == '+' && (a == TY_STRING || b == TY_STRING)) && !((op == 'e' || op == 'n') && (a == TY_ANY || b == TY_ANY)))
             E(e, "리스트에는 '%s' 를 쓸 수 없습니다 (항목 list[번호] 는 계산할 수 있고, 문자열과 + 로 이어 붙일 수는 있음)", os);
         if (a == TY_ANY || b == TY_ANY) {
             if (op == '+') {
                 if (a == TY_STRING || b == TY_STRING) return e->ty = TY_STRING;
-                if (a == TY_MATRIX || b == TY_MATRIX) E(e, "행렬에는 '+' 를 쓸 수 없습니다");
+                if (a == TY_MATRIX || b == TY_MATRIX) E(e, "리스트 · compound 항목과 행렬은 바로 더할 수 없습니다 — 항목을 먼저 행렬 변수에 받습니다 (예: var matrix[0, 0] call t = c[1];)");
                 return e->ty = TY_ANY;
             }
             if (op == 'e' || op == 'n') return e->ty = TY_BIT;
@@ -461,8 +586,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (a == TY_ANY) { e->a->chk = w; a = w; }
             if (b == TY_ANY) { e->b->chk = w; b = w; }
         }
-        if ((a == TY_MATRIX || b == TY_MATRIX) && !(op == '+' && (a == TY_STRING || b == TY_STRING)))
-            E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (성분 m[행, 열] 은 계산할 수 있고, 문자열과 + 로 이어 붙일 수는 있음)", os);
+        if ((a == TY_MATRIX || b == TY_MATRIX) && !(op == '+' && (a == TY_STRING || b == TY_STRING))) return matBinCk(e, a, b, op, os);
+        if (op == '@') E(e, "'@*' 는 행렬끼리 성분을 곱합니다 (숫자끼리는 *)");
+        if (op == '\\') E(e, "'\\' 는 연립방정식 A \\ b 입니다 — A · b 가 행렬일 때 (A x = b 의 x · 숫자끼리는 /)");
+        if (op == 'P') {   /* 숫자 ** 숫자 = 거듭제곱 (pow 와 같음) */
+            if (a == TY_STRING || b == TY_STRING) E(e, "문자열에는 '**' 를 쓸 수 없습니다");
+            return e->ty = TY_FLOAT;
+        }
 #define INTISH(x, t) ((t) != TY_FLOAT || (x)->anyInt)
         if (op == '+') {
             if (a == TY_STRING || b == TY_STRING) return e->ty = TY_STRING;

@@ -136,6 +136,9 @@ static void dRange(Node *c, Env *env, size_t n, size_t *s, size_t *e) {
     *s = (size_t)a; *e = (size_t)b;
 }
 static Data *HOUSE;   /* 변수 집 (아래 house_*) */
+/* dynFunc 표 (var dynFunc call f(…) 가 실행될 때마다 하나 · f 칸의 값 = 번호) — decl = 선언 · body = 지금 식 (f = 식;) · env = 선언한 자리의 환경 */
+typedef struct { Node *decl, *body; Env *env; } DynFn;
+static DynFn *DYN; static int NDYN, CAPDYN;
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */
 /* ---------- 차례 (FIFO) ---------- */
 static pthread_mutex_t Gm = PTHREAD_MUTEX_INITIALIZER;
@@ -394,8 +397,10 @@ static int32_t i32(double x) {
 }
 Value co(Value v, int ty) {
     switch (ty) {
-    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : 0);
-    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : 1);
+    case TY_INT: return v_num(v.k == V_NUM ? i32(v.u.n) : v.k == V_BIG ? big_i32(v.u.bg) : 0);   /* 무한 자릿수 → 보통 int = 32비트로 감음 */
+    case TY_BIT: return v_num(v.k == V_NUM ? (v.u.n != 0) : v.k == V_BIG ? v.u.bg->n != 0 : 1);
+    case TY_FLOAT: return v.k == V_BIG ? v_num(big_dbl(v.u.bg)) : v_copy(v);
+    case TY_COMP: return v.k == V_NUM ? v_cpx(v.u.n, 0) : v.k == V_BIG ? v_cpx(big_dbl(v.u.bg), 0) : v_copy(v);
     case TY_MATRIX: case TY_COMPOUND: return v_copy(v);
     case TY_LIST: { Value r = v_copy(v); if (r.k == V_LIST) { l_mut(&r); r.u.l->comp = 0; } return r; }
     case TY_STRING: return v_copy(v);
@@ -407,6 +412,7 @@ Value co(Value v, int ty) {
 Value co_move(Value v, int ty) {
     switch (ty) {
     case TY_INT: case TY_BIT: { Value r = co(v, ty); v_free(&v); return r; }
+    case TY_FLOAT: case TY_COMP: if (v.k == V_BIG || (ty == TY_COMP && v.k == V_NUM)) { Value r = co(v, ty); v_free(&v); return r; } return v;
     case TY_LIST: if (v.k == V_LIST) { l_mut(&v); v.u.l->comp = 0; } return v;
     }
     return v;
@@ -420,6 +426,7 @@ Value dflt(int ty, const int *dims) {
     case TY_MATRIX: return v_mat(dims ? dims[0] : 1, dims ? dims[1] : 1);
     case TY_LIST: return v_list(0);
     case TY_COMPOUND: return v_list(1);
+    case TY_COMP: return v_cpx(0, 0);
     }
     return v_num(0);
 }
@@ -433,11 +440,12 @@ static Value dynChk(Value v, Node *n) {
     if (w == -1) { if (v.k == V_MAT || v.k == V_LIST) { char *k = kind_txt(v); RT(n, "리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: %s) — compound 를 쓰세요", k); } return v; }
     if (w == TY_MATRIX) {
         if (v.k != V_MAT) { char *k = kind_txt(v); RT(n, "항목이 행렬이 아닙니다 (값: %s)", k); }
-        if (n->hasChkDims && (v.u.m->r != n->chkDims[0] || v.u.m->c != n->chkDims[1])) RT(n, "matrix[%d, %d] 행렬이 필요합니다 (항목: matrix[%d, %d])", n->chkDims[0], n->chkDims[1], v.u.m->r, v.u.m->c);
+        if (n->hasChkDims && ((n->chkDims[0] && v.u.m->r != n->chkDims[0]) || (n->chkDims[1] && v.u.m->c != n->chkDims[1]))) RT(n, "matrix[%d, %d] 행렬이 필요합니다 (받은 값: matrix[%d, %d] · 0 = 아무 크기)", n->chkDims[0], n->chkDims[1], v.u.m->r, v.u.m->c);
         return v;
     }
     if (w == TY_LIST) { if (v.k != V_LIST || v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 리스트가 아닙니다 (값: %s)", k); } return v; }
     if (w == TY_COMPOUND) { if (v.k != V_LIST || !v.u.l->comp) { char *k = kind_txt(v); RT(n, "항목이 compound 가 아닙니다 (값: %s)", k); } return v; }
+    if (w == TY_COMP) { if (v.k == V_NUM) { Value r = v_cpx(v.u.n, 0); return r; } if (v.k == V_CPX) return v; char *k = kind_txt(v); RT(n, "항목이 숫자나 복소수가 아닙니다 (값: %s)", k); }
     if (v.k == V_STR) RT(n, "리스트 항목이 숫자가 아닙니다 (값: \"%s\")", v.u.s);
     if (v.k != V_NUM) { char *k = kind_txt(v); RT(n, "항목이 숫자가 아닙니다 (값: %s)", k); }
     if (w == TY_INT) v.u.n = trunc(v.u.n);

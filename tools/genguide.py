@@ -7,7 +7,7 @@ import os, re
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ai = os.path.join(root, 'docs', 'ai')
 docs = os.path.join(root, 'editor', 'native', 'docs', 'ko')
-ORDER = ['jawbreaker', 'Zerver', 'Store', 'Locmitt', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan',
+ORDER = ['jawbreaker', 'Zerver', 'Store', 'Neuron', 'advMath', 'Locmitt', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan',
          'soundMaster', 'SeongBin', 'YunMint', 'jook', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager']
 
 def read(p):

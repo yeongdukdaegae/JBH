@@ -96,7 +96,7 @@ static int tyLitTy(Node *a, int *d, const char *who) {   /* 전송 형식 */
 }
 static int fit(Node *e, int t, int to) {
     if (t == TY_ANY) { if (to == TY_MATRIX) return 0; e->chk = to; return 1; }
-    if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
+    if ((to == TY_FLOAT || to == TY_COMP) && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);   /* comp 자리도 float 처럼 (7 / 2 = 3.5) */
     if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
     return assignable(to, t);
 }
@@ -125,9 +125,48 @@ static void noFn(Node *a, int t, const char *where) {
     if (isFn(t)) E(a, "함수 값은 %s 에 넣을 수 없습니다 — 함수는 데이터가 아니라 코드를 가리키는 값이라 저장 · 전송 · 변환하지 않습니다", where);
     E(a, "함수 필드가 있는 타입 %s 은(는) %s 에 넣을 수 없습니다 — 함수는 데이터가 아니라 코드를 가리키는 값이라 저장 · 전송 · 변환하지 않습니다", ty_name(t), where);
 }
+/* 행렬 크기: 0 = 실행 중에 정해짐 (matrix[0, 3] · 계산 결과의 모르는 쪽) — 둘 다 아는 쪽만 검사 · 나머지는 실행 때 (chk) */
+static int mdim(Node *x, int k) { return x->hasDims ? x->dims[k] : 0; }
 static void needMat(Node *e, int t, const int *dims, const char *what) {
     if (t == TY_ANY) { e->chk = TY_MATRIX; e->chkDims[0] = dims[0]; e->chkDims[1] = dims[1]; e->hasChkDims = 1; e->dims[0] = dims[0]; e->dims[1] = dims[1]; e->hasDims = 1; return; }
-    if (t != TY_MATRIX || !e->hasDims || e->dims[0] != dims[0] || e->dims[1] != dims[1]) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    if (t != TY_MATRIX) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    int d0 = mdim(e, 0), d1 = mdim(e, 1);
+    if ((dims[0] && d0 && d0 != dims[0]) || (dims[1] && d1 && d1 != dims[1])) E(e, "%s 에는 matrix[%d, %d] 행렬이 필요합니다 (받은 값: %s)", what, dims[0], dims[1], tyTxt(t, e));
+    if ((dims[0] && !d0) || (dims[1] && !d1)) { e->chk = TY_MATRIX; e->chkDims[0] = dims[0]; e->chkDims[1] = dims[1]; e->hasChkDims = 1; }   /* 크기를 실행 때 확인 */
+}
+/* 행렬이 든 이항 연산 (0.11.1): + - @* (같은 크기) · * (행렬 곱 · 숫자 곱) · / 숫자 · ** int (정사각) · == != */
+static int matBinCk(Node *e, int a, int b, int op, const char *os) {
+    int am = a == TY_MATRIX, bm = b == TY_MATRIX, an = isNum(a), bn = isNum(b), d[2] = {0, 0};
+    if ((am && !bm && !bn) || (bm && !am && !an)) E(e, "행렬에는 %s 를 '%s' 할 수 없습니다", ty_name(am ? b : a), os);
+    if (op == '+' || op == '-' || op == '@') {
+        if (!(am && bm)) E(e, "'%s' 는 행렬끼리 (같은 크기) 씁니다 — 행렬과 숫자는 * · / 로 곱하고 나눕니다", os);
+        for (int k = 0; k < 2; k++) { int x = mdim(e->a, k), y = mdim(e->b, k); if (x && y && x != y) E(e, "크기가 다른 행렬은 '%s' 할 수 없습니다 (matrix[%d, %d] %s matrix[%d, %d])", os, mdim(e->a, 0), mdim(e->a, 1), os, mdim(e->b, 0), mdim(e->b, 1)); d[k] = x ? x : y; }
+    } else if (op == '*') {
+        if (am && bm) {
+            int x = mdim(e->a, 1), y = mdim(e->b, 0);
+            if (x && y && x != y) E(e, "행렬 곱은 앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 합니다 (matrix[%d, %d] * matrix[%d, %d]) — 성분끼리 곱은 @*", mdim(e->a, 0), x, y, mdim(e->b, 1));
+            d[0] = mdim(e->a, 0); d[1] = mdim(e->b, 1);
+        } else { Node *m = am ? e->a : e->b; d[0] = mdim(m, 0); d[1] = mdim(m, 1); }
+    } else if (op == '/') {
+        if (!(am && bn)) E(e, "행렬은 숫자로만 나눕니다 — 행렬로 나누려면 revMatrix(…) 를 곱합니다 (예: a * revMatrix(b))");
+        d[0] = mdim(e->a, 0); d[1] = mdim(e->a, 1);
+    } else if (op == '\\') {   /* A \ b — A x = b 의 x (정사각 = 정확히 · 행이 더 많으면 최소제곱) */
+        if (!(am && bm)) E(e, "'\\' 는 행렬 A \\ b 입니다 (A x = b 의 x) — b 도 행렬 (열 하나면 matrix[n, 1])");
+        int ar = mdim(e->a, 0), ac = mdim(e->a, 1), br = mdim(e->b, 0);
+        if (ar && br && ar != br) E(e, "A \\ b 는 A 와 b 의 행 수가 같아야 합니다 (matrix[%d, %d] \\ matrix[%d, %d])", ar, ac, br, mdim(e->b, 1));
+        if (ar && ac && ar < ac) E(e, "A \\ b: 식 (행 %d) 이 미지수 (열 %d) 보다 적어 답이 하나로 정해지지 않습니다", ar, ac);
+        d[0] = ac; d[1] = mdim(e->b, 1);
+    } else if (op == 'P') {
+        if (!(am && bn)) E(e, "행렬의 거듭제곱은 행렬 ** int 입니다 (예: m ** 3)");
+        if (b != TY_INT && b != TY_BIT && !e->b->anyInt) E(e->b, "거듭제곱 횟수는 int 입니다 (받은 형식: %s)", tyTxt(b, e->b));
+        d[0] = mdim(e->a, 0); d[1] = mdim(e->a, 1);
+        if (d[0] && d[1] && d[0] != d[1]) E(e, "거듭제곱은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", d[0], d[1]);
+    } else if (op == 'e' || op == 'n') {
+        if (am && bm) return e->ty = TY_BIT;
+        E(e, "행렬과 숫자는 비교할 수 없습니다");
+    } else E(e, "행렬에는 '%s' 를 쓸 수 없습니다 (+ - * / ** @* \\ ^ == != · 성분 m[행, 열] 은 숫자처럼 계산)", os);
+    e->dims[0] = d[0]; e->dims[1] = d[1]; e->hasDims = 1;
+    return e->ty = TY_MATRIX;
 }
 static void fnArgs(Node *c, Node *def, InfoMap **sc, int ns) {
     if (c->args.n != def->nparams) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, def->nparams, c->args.n);
@@ -153,6 +192,33 @@ static void fnvArgs(Node *c, FnSig *S, InfoMap **sc, int ns) {
         if (pt == TY_MATRIX) { char w[128]; snprintf(w, sizeof w, "'%s' 의 %d번째 값", c->name, i + 1); needMat(a, t, S->pd[i], w); continue; }
         if (!fit(a, t, pt)) E(a, "'%s' 의 %d번째 값은 %s 형식이어야 합니다 (받은 형식: %s)", c->name, i + 1, ty_name(pt), tyTxt(t, a));
     }
+}
+/* dynFunc f(값, …) — 값 없이 f() (지금 매개변수 그대로) 또는 매개변수 수만큼 */
+static void dynArgs(Node *c, Info *fv, InfoMap **sc, int ns) {
+    Node *d = fv->dynDecl;
+    if (LAM || !d) E(c, "dynFunc '%s' 은(는) 익명 함수 안에서 부를 수 없습니다 (선언한 자리의 변수를 써서)", c->name);
+    if (c->args.n && c->args.n != d->nparams) E(c, "dynFunc '%s' 은(는) 값 %d개 (매개변수 수) 또는 0개 (지금 값 그대로) 로 부릅니다 (받은 값: %d개)", c->name, d->nparams, c->args.n);
+    for (int i = 0; i < c->args.n; i++) {
+        Node *a = c->args.v[i]; int t = ex(a, sc, ns), pt = d->params[i].info ? d->params[i].info->ty : d->params[i].ty;
+        if (!isNumA(a, t, 0) || (pt != TY_FLOAT && !fit(a, t, pt) && !fit(a, t, TY_FLOAT))) E(a, "dynFunc '%s' 의 %d번째 값은 숫자 (%s) 입니다 (받은 형식: %s)", c->name, i + 1, ty_name(pt), tyTxt(t, a));
+    }
+}
+/* 몸통 (f = 식; · 선언의 = 식): 숫자 식 · 선언한 곳에서 보이는 변수만 (다른 자리에서 불러도 선언한 환경에서 계산) · 자기 자신은 못 부름 */
+static void dynWalk(Node *e, Info *fi, InfoMap **sc) {
+    if (!e) return;
+    if ((e->k == N_ID || (e->k == N_CALL && e->target == M_DYN)) && e->info && e->info->kind != VK_PUBLIC) {
+        if (e->k == N_CALL && e->info == fi) E(e, "dynFunc '%s' 의 몸통에서 자기 자신을 부를 수 없습니다", fi->name);
+        if (look(e->name, sc, fi->dynNs) != e->info) E(e, "dynFunc '%s' 의 몸통에는 '%s' 을(를) 선언한 곳에서 보이는 변수만 씁니다 — '%s' 은(는) 더 안쪽에서 만든 변수입니다", fi->name, fi->name, e->name);
+        e->info->capd = 1;   /* 컴파일러: C 변수로 올리지 않음 (몸통은 실행기가 칸에서 읽음) */
+    }
+    dynWalk(e->a, fi, sc); dynWalk(e->b, fi, sc); dynWalk(e->c, fi, sc);
+    for (int i = 0; i < e->args.n; i++) dynWalk(e->args.v[i], fi, sc);
+}
+static void dynBody(Info *fi, Node *b, InfoMap **sc, int ns) {
+    if (LAM) E(b, "dynFunc '%s' 의 식은 익명 함수 안에서 넣을 수 없습니다", fi->name);
+    int t = ex(b, sc, ns);
+    if (!isNumA(b, t, 0)) E(b, "dynFunc '%s' 의 식은 숫자 식입니다 (받은 형식: %s) — 예: %s = %s * 2;", fi->name, tyTxt(t, b), fi->name, fi->dynDecl->nparams ? fi->dynDecl->params[0].name : "1");
+    dynWalk(b, fi, sc);
 }
 static void fnFieldCall(Node *c, InfoMap **sc, int ns) {   /* b.onClick(…) — 타입 값의 함수 필드는 먼저 변수에 받음 */
     if (!c->lib || mod_use(M, c->lib)) return;
@@ -205,7 +271,7 @@ static void idxCheck(Node *e, InfoMap **sc, int ns, const int *dims) {
         if (t == TY_ANY) { x->chk = TY_INT; continue; }
         if (t == TY_FLOAT && x->anyInt) continue;
         if (t != TY_INT && t != TY_BIT) E(x, "행렬의 %s 번호는 int 여야 합니다 (받은 형식: %s)", w[q], ty_name(t));
-        if (n && x->k == N_NUM && (x->num < 1 || x->num > n)) E(x, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w[q], x->raw, n);
+        if (n && x->k == N_NUM && (x->num < 0 || x->num >= n)) E(x, "행렬의 %s 번호 %s 이(가) 범위(0~%d)를 벗어났습니다 (행렬 번호는 0 부터)", w[q], x->raw, n - 1);
     }
 }
 static void colorCheck(Node *a, int t, const char *what) {

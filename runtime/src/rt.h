@@ -31,7 +31,7 @@ extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
-typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
+typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house, inf; } Slot;   /* inf = jaw.setInfinite 가 고른 int (값 = V_BIG) */   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
@@ -95,6 +95,17 @@ const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" =
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
+int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */
+Value nn_query(Node *e, Env *env);
+extern _Thread_local int JB_NANOK;   /* 1 = 수학 함수의 범위 밖 · 0 으로 나눔을 오류 대신 NaN (advMath 그래프를 계산하는 동안만) */
+Value sym_query(Node *e, Env *env);   /* dfc · lim (advmath.c) */
+Value sym_formula(Node *e, Env *env); Value sym_coefs(Node *e, Env *env);
+int avm_stmt(Node *c, Env *env, int *st);   /* Use advMath call avM; (advmath.c) */
+Value avm_query(Node *e, Env *env);
+void avm_frame(void); int avm_open(void); int avm_event(void *sdlEvent);   /* 복소평면 창 (주 스레드 · 화면 차례마다 · advmath.c) */
+Value adv_eigen(const double *a, int n, int vecK, Node *e);   /* compEigenValues (vecK 0) · compEigenVector (vecK = 1 부터) */
+const char *rt_read_text(const char *path);              /* 이번 실행에서 쓴 파일 → 프로젝트 파일 (없으면 NULL) */
+int rt_write_text(const char *path, const char *text);   /* overWriteFile 과 같은 곳 · 쓸 수 없는 경로면 0 */
 /* PageJaw (page.c · 0.10.0a) — 웹페이지 블록 */
 enum { PG_TITLE, PG_TEXT, PG_IMAGE, PG_LINK, PG_BUTTON, PG_SPACE, PG_CANVAS };
 typedef struct { int k; char *id, *text, *url, *color; int w, h, clicks; } PgItem;

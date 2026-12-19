@@ -97,7 +97,7 @@
 //   型別 名稱; · 型別 名稱 = 值;      簡寫 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定義的型別用 var … call)
 //   名稱 = 值;
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
-//                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                字串用 += 串接: s += "!"; · 原來的寫法 (k = k + 1;) 照樣可用
 //   "句子 %名稱% 句子"           %變數名% → 變數的值 (也可以寫 %別名.變數%，%% = % 字元)
 //   "Wild %dex[n]% appeared!"   也可以寫 %串列[索引]% · %矩陣[列, 欄]% · %c[1][2]% (方括號內是運算式)
@@ -120,12 +120,86 @@
 //                                break() · return() 照常可用 (return() 也算一次) · 不與其他條件連接 · 可以和 loop for ms 一起用
 //
 // ── 矩陣 (matrix) ──────────────────────
-//   var matrix[列, 欄] call m;          只能放 float 的矩陣 (索引從 1 開始)
+//   var matrix[列, 欄] call m;          只能放 float 的矩陣 (索引從 0 開始 · 0.11.1 — 清單 · 字串從 1 開始)
 //   var public matrix[1, 4] call coord; 也可以是 public
 //   m = [1, 1, 4 | 5, 1, 4];            , = 下一欄 · | = 下一列 (大小必須一致)
-//   m[1, 4] = 4;                        單個元素像 float 變數一樣讀取和修改
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        單個元素像 float 變數一樣讀取和修改
+//   var float call x = m[1, 0];
 //   print(m);  "值 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 矩陣索引從 0 開始 (0.11.1 · 與 data 相同) — 清單 · compound · 字串仍從 1 開始
+//   ── 執行時決定大小 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 執行時決定 (開始是空矩陣 []) · 放入值後就是那個大小
+//   var matrix[0, 3] call p;            固定 3 欄 · 只有列數在執行時決定 (像 N 個點的 x y z)
+//   jaw.setMatrixRow(5, "p");           改變列數 · jaw.setMatrixColumn(4, "d"); 欄數 (縮小則截掉的格子消失 · 擴大則新格子為 0)
+//                                       · 只能改宣告時設為 0 的一側 · 未定大小就參與運算時視為所需大小的 0 矩陣並提示一次
+//   ── 矩陣運算 (0.11.1) ──
+//   a + b   a - b                       相同大小
+//   a * b                               矩陣乘法 (a 的欄數 = b 的列數)
+//   a * 2   2 * a   a / 2               數乘 · 除以數
+//   a ** 3                              冪 (方陣 · int · ** 0 = 單位矩陣 · ** -1 = 反矩陣) · 數也可以 2 ** 10 = 1024
+//   a @* b                              逐元素乘 (相同大小)
+//   a \ b                               解線性方程組 A x = b 的 x (方陣 = 精確 · 列更多 = 最小平方 · b 為 matrix[n, k])
+//   · 比乘反矩陣更精確 (LU · QR + 殘差修正兩次 · 到最後一位) · 解不唯一 (奇異 · 秩虧) 則執行錯誤
+//   ^a                                  轉置 (^ 不是冪)
+//   -a   a == b   a != b                取負 · 是否相等
+//   revMatrix(a)   determinant(a)       反矩陣 · 行列式 (方陣 · 沒有反矩陣則執行錯誤)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  直接取運算結果的元素
+//   a *= 2;   a += b;                   複合指定同樣可用
+//   ── 特徵值 (0.11.1 · 實對稱矩陣) ──
+//   eigenValues(m)                      matrix[1, n] — 特徵值 (從小到大)
+//   eigenVector(m)                      matrix[n, n] — 第 k 列 = eigenValues(m)[0, k] 的特徵向量 (長度 1 · 絕對值最大的分量為正)
+//   isSymmetric(m)                      bit — m 是否等於 ^m (允許微小計算誤差)
+//   · 滿足 m * v = λ v 的方向 v 和倍數 λ · 用雅可比旋轉計算 (n = 100 約幾十 ms · 316 約 1 秒)
+//   · 非對稱矩陣是執行錯誤 — 用 (m + ^m) / 2 變成對稱 · 重複特徵值的特徵向量不唯一
+//   · 例) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (每欄減去平均的資料 X)
+//              var matrix[0, 0] call V = eigenVector(C);       最後一欄 = 變異數最大的方向
+//   ── 非對稱矩陣的特徵值 (0.11.1 · 複數) ──
+//   compEigenValues(m)                  comp 清單 — 任意實方陣 (實部從小到大 · 相同則按虛部) · 例) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               第 k 個 (從 1 開始 · 與 compEigenValues(m)[k] 對應) 特徵向量 — comp 清單 (長度 1)
+//   · 實矩陣的複特徵值成共軛對 (a ± bi) · 原理: 海森伯格形 → 帶位移 QR → 反迭代求向量
+//   · 像 [1, 2i, 3] 這樣含複數的一列是清單而不是矩陣
+//
+// ── 導數 · 極限 (0.11.1 · 符號運算 · 不需 Use) ──
+//   dfc(f(x, a))                        f 對 x 微分後在目前 x 的值 — 結果本身就是函數: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        二階導數 (階數 1 ~ 10)
+//   · 可展開: 四則運算 · ** · sin cos tan asin acos atan (角度) · …Rad (弧度) · sqrt · ln · log10 · abs · pow · pi()
+//     函數本體只有一行 returnVal(式); 的函數 · dynFunc (目前本體) — 迴圈 · 多個敘述 · floor · round · random 無法微分, 報錯
+//   · 其他變數 (a, b) 保持符號, 計算時取其值 · 導數在該 x 無定義時 (abs 的 0 · sqrt 的 0) 報錯
+//   · 查看式子 · 係數用 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多項式係數 (從高次開始)
+//   lim(f(x), x = 0)                    極限 — x = 0 左右須一致 (否則報錯) · 無定義的點也可以 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   x 無限增大時 · 結果也可能是 inf · -inf
+//   lim(f(x), x = inf, -inf)            兩個方向相同時才回傳一個值 (否則報錯)
+//   solve(f(x), x = 1)                  f(x) = 0 的 x — 從初值用牛頓法 (斜率用符號微分) · 找不到根則報錯 (x² + 1)
+//   solve(f(x), x = 0, 2)               區間 [a, b] 內的根 (f(a) 與 f(b) 須異號) — 二分到最後一位 · 斷點 (1/x 的 0) 報錯
+//   · 最後用雙倍精度 (double-double) 計算 f — 在相鄰 double 中選真正最接近根的 (solve(x * x - 2, x = 1) 與 sqrt(2) 是同一個 double)
+//   · 多項式 · 有理式依次數精確求 (若剩下 a, 用 avM.formula 看式子: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 其餘也先用符號: 代入 · 0/0 · ∞/∞ 用羅必達 (分子分母分別微分) · 0·∞ · 1^∞ · 0^0 先變形 · x → ±∞ 用 x = 1/t — 精確到 double 最後一位
+//   · ∞ − ∞ 也用符號 (對數合併 · √ 用共軛 · 分式通分 · 提出最大項) · 符號做不到的才用數值: 理查森外插 (約 10^-10 ~ 10^-12) · 振盪函數 (sin(x), x → inf) 無極限, 報錯
+//   · lim 的 x 是該式專用變數 (與外部 x 無關) · dfc 的 x 是目前作用域中的 x
+//   · 結果依賴其他變數時可當函數用: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · 從 NumPy 來的話: * = 矩陣乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一個元素 a[0, 0] 相同
+//
+// ── 複數 (comp · 0.11.1) ──────────────
+//   var comp call a;                    從 0+0i 開始 · 實部 a.rl · 虛部 a.im (都是 double)
+//   a = 3;                              放入數字則虛部為 0 (= 3+0i)
+//   a = 3 + 4i;                         數字後面的 i = 虛數 (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               只改一部分 (a.im = b 則虛部為 b)
+//   var float call r = a.rl;            部分按 float 讀取
+//   a + b  a - b  a * b  a / b  -a      可以和數字混用 (結果是 comp)
+//   a ** 2   a ** 0.5                   冪 (整數 = 連乘 · 其他 = 主值)
+//   a == b   a != b                     是否相等 (沒有 < > · 大小用 abs(a))
+//   abs(a)                              模 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 不能直接放進 int · float 變數 (用 a.rl · abs(a) 取出)
+//
+// ── 無限位數 int (jaw.setInfinite · 0.11.1) ──
+//   普通 int 是 32 位元 (−2147483648 ~ 2147483647 · 溢位則回繞)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 成為沒有位數限制的整數 (寫在同一範圍任何位置都從宣告起生效)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  比較  print · 字串串接照常 (/ 向 0 截斷 · % 取被除數的符號)
+//   var int call k = n;                 放進普通 int 則回繞為 32 位元 · 放進 float 則為最接近的值
+//   · ** 是 float, 大的冪請重複 * · 不能用於參數 · public · 被匿名函式捕獲的變數
 //
 // ── 串列 (list) ────────────────────────
 //   var list call myList;            空串列 (串列元素為數字或字串 · 可以混用)
@@ -149,7 +223,7 @@
 //   與串列相同，但串列元素可以放任何東西 — 數字 · 字串 · 矩陣 · 串列 · compound
 //   var compound call c = [1, "名稱", [1, 2 | 3, 4], b];   (b 是串列變數)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(值)   與串列相同
-//   c[3][1, 2]                          該元素是矩陣時取它的元素 (修改: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          該元素是矩陣時取它的元素 (修改: c[3][0, 1] = 5;)
 //   c[4][2]                             該元素是串列 · compound 時取它的元素 (修改: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    取出某個元素時，會在執行時檢查使用處的型別
 //   var list call l2 = c[4];            (矩陣連大小也檢查 · 串列 · compound · 數字 · 字串)
@@ -229,9 +303,10 @@
 //   abs(x) min(a, b) max(a, b)         都是 int 則結果為 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 整數部分的位數 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 次方根 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 負數的偶次方根報錯 · dfc · lim 中也可用)
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的隨機浮點數
 //   無法計算的值 (sqrt(-1), asin(2) …) 會產生執行階段錯誤
-//   矩陣之間的 + - 等運算目前還沒有 (元素之間可以)
+//   矩陣運算 (+ - * ** @* ^ · revMatrix · determinant) 見上面的矩陣一節
 //
 // ── 字串函式 (用在運算式中 · 也可以寫 jaw.strLen(s)) ──
 //   字元索引從 1 開始 · 漢字 · 表情符號也算一個字元
@@ -349,7 +424,7 @@
 //   · 沒有 returnVal(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
 //   · 參數 · 回傳值也可以是 list · compound · matrix[列, 欄] — 傳入和回傳時都會複製 (在函式內修改不影響傳入的變數)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["皮卡丘", 35]; p = g.hit(p, 10);   也可以像 g.hit(["傑尼龜", 44], 3); 這樣直接傳 [ … ]
 //     · 回傳的串列 · compound 要放入變數，或交給 print · 其他函式使用 (暫時還不能像 g.f()[1] 這樣直接取出)
 //   · 在運算式中呼叫的函式不會等待，會一次執行到底

@@ -227,7 +227,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "network", "server", NULL };
-static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
+static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Neuron", "advMath", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
 static int okName(const char *s) {
@@ -2250,7 +2250,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "neuron", "advmath", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();

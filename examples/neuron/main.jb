@@ -1,0 +1,97 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use Neuron call nn;
+// Neuron 예제 — 신경망이 점 두 종류를 가르는 경계를 배우는 모습
+//   바탕의 칸 색 = 모델이 그 자리를 "주황" 이라고 보는 확률 (파랑 0 % ~ 주황 100 %)
+//   처음 데이터: 안쪽 원 = 주황 · 바깥 고리 = 파랑 (직선 하나로는 못 가름 → 숨은 층이 필요)
+//   화면 누르기 = 지금 색의 점 넣기 · Space = 색 바꾸기 · R = 모델 새로 (처음부터 다시 배움) · C = 점 모두 지우기
+var int call G = 20;          // 칸 수 (가로 · 세로)
+var float call AREA = 600;    // 그리는 넓이 (화면 좌표) — 데이터는 -1 ~ 1
+var int call npts = 0;
+var int call brush = 1;       // 1 = 주황 · 0 = 파랑
+var int call seed = 1;
+
+func addPoint(float x, float y, int c){   // x, y = -1 ~ 1
+    nn.addData("m", [x, y], c);
+    npts += 1;
+    var string call id = "p" + npts;
+    var string call col = "#7fb2ff";
+    if [c == 1]{ col = "#ffb36b"; }
+    dis.setObjCyl([x * AREA / 2, y * AREA / 2], id, 7, col);
+    dis.setObjLayer(id, 5);
+}
+func newModel(){
+    nn.setSeed(seed);
+    nn.setModel("m", [2, 12, 12, 1], "tanh", "sigmoid");   // 입력 2 (x, y) → 숨은 층 12 · 12 → 출력 1 (주황일 확률)
+    nn.setLearnRate("m", 0.03);
+    nn.setBatch("m", 16);
+}
+func paint(){   // 칸마다 예측 → 주황 덧칠의 짙기
+    var float call cell = AREA / G;
+    var int call i = 0;
+    loop [i < G]{
+        var int call j = 0;
+        loop [j < G]{
+            var float call p = 0;
+            nn.predict("m", [(i + 0.5) / G * 2 - 1, (j + 0.5) / G * 2 - 1]) as ("p");
+            dis.setObjOverlay("t" + i + "_" + j, "#e07a2e", floor(p * 255));
+            j += 1;
+        }
+        i += 1;
+    }
+}
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#10131c");
+    dis.disableScreenScale();
+    var float call cell = AREA / G;
+    var int call i = 0;
+    loop [i < G]{
+        var int call j = 0;
+        loop [j < G]{
+            dis.setObject([-AREA / 2 + (i + 0.5) * cell, -AREA / 2 + (j + 0.5) * cell], "t" + i + "_" + j, [cell, cell], "#26457f");
+            j += 1;
+        }
+        i += 1;
+    }
+    dis.setText([0, 335], "", "info", 22, false, "#ffffff");
+    dis.setText([0, -335], "누르기 = 점 넣기 · Space = 색 바꾸기 · R = 새 모델 · C = 점 지우기", "help", 18, false, "#9aa3b5");
+    newModel();
+    // 처음 데이터: 안쪽 원 (주황) · 바깥 고리 (파랑)
+    var int call k = 0;
+    loop [k < 120]{
+        var float call a = jaw.random(0, 360);
+        var float call r = jaw.random(0, 0.35);
+        var int call c = 1;
+        if [k % 2 == 1]{ r = jaw.random(0.6, 0.9); c = 0; }
+        addPoint(cos(a) * r, sin(a) * r, c);
+        k += 1;
+    }
+    var bit call was = false;
+    var int call frame = 0;
+    loop{
+        if [can.ScreenClicked] and not [was]{
+            var float call mx = can.MouseX / (AREA / 2);
+            var float call my = can.MouseY / (AREA / 2);
+            if [abs(mx) < 1] and [abs(my) < 1]{ addPoint(mx, my, brush); }
+        }
+        was = can.ScreenClicked;
+        if [jaw.isKeyInput("space")]{ jaw.wait(150); brush = 1 - brush; }
+        if [jaw.isKeyInput("r")]{ jaw.wait(150); seed += 1; newModel(); }
+        if [jaw.isKeyInput("c")]{
+            jaw.wait(150);
+            loop [npts > 0]{ dis.removeObj("p" + npts); npts -= 1; }
+            nn.clearData("m");
+        }
+        if [nn.dataCount("m") > 0]{ nn.train("m", 4); }   // 프레임마다 4 세대씩 → 화면이 멈추지 않음
+        if [frame % 3 == 0]{ paint(); }
+        var string call bn = "파랑";
+        if [brush == 1]{ bn = "주황"; }
+        obj.info.Text = "세대 " + nn.epochCount("m") + " · 손실 " + floor(nn.loss("m") * 10000) / 10000.0 + " · 정확도 " + floor(nn.accuracy("m") * 100) + "% · 점 " + nn.dataCount("m") + " · 붓 " + bn;
+        frame += 1;
+        dis.waitF(1);
+    }
+}

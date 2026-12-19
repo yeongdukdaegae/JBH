@@ -97,7 +97,7 @@
 //   类型 名称; · 类型 名称 = 值;      简写 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定义的类型用 var … call)
 //   名称 = 值;
 //   名称 += 值;                  复合赋值 (0.10.0b) — 等同于 名称 = 名称 + 值; · -= *= /= 也可以
-//                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                字符串用 += 拼接: s += "!"; · 原来的写法 (k = k + 1;) 照样可用
 //   "句子 %名称% 句子"           %变量名% → 变量的值 (也可以写 %别名.变量%，%% = % 字符)
 //   "Wild %dex[n]% appeared!"   也可以写 %列表[索引]% · %矩阵[行, 列]% · %c[1][2]% (方括号内是表达式)
@@ -120,12 +120,86 @@
 //                                break() · return() 照常可用 (return() 也算一次) · 不与其他条件连接 · 可以和 loop for ms 一起用
 //
 // ── 矩阵 (matrix) ──────────────────────
-//   var matrix[行, 列] call m;          只能放 float 的矩阵 (索引从 1 开始)
+//   var matrix[行, 列] call m;          只能放 float 的矩阵 (索引从 0 开始 · 0.11.1 — 列表 · 字符串从 1 开始)
 //   var public matrix[1, 4] call coord; 也可以是 public
 //   m = [1, 1, 4 | 5, 1, 4];            , = 下一列 · | = 下一行 (大小必须一致)
-//   m[1, 4] = 4;                        单个元素像 float 变量一样读取和修改
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        单个元素像 float 变量一样读取和修改
+//   var float call x = m[1, 0];
 //   print(m);  "值 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 矩阵索引从 0 开始 (0.11.1 · 与 data 相同) — 列表 · compound · 字符串仍从 1 开始
+//   ── 运行时决定大小 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 运行时决定 (开始是空矩阵 []) · 放入值后就是那个大小
+//   var matrix[0, 3] call p;            固定 3 列 · 只有行数在运行时决定 (像 N 个点的 x y z)
+//   jaw.setMatrixRow(5, "p");           改变行数 · jaw.setMatrixColumn(4, "d"); 列数 (缩小则截掉的格子消失 · 扩大则新格子为 0)
+//                                       · 只能改声明时设为 0 的一侧 · 未定大小就参与运算时视为所需大小的 0 矩阵并提示一次
+//   ── 矩阵运算 (0.11.1) ──
+//   a + b   a - b                       相同大小
+//   a * b                               矩阵乘法 (a 的列数 = b 的行数)
+//   a * 2   2 * a   a / 2               数乘 · 除以数
+//   a ** 3                              幂 (方阵 · int · ** 0 = 单位矩阵 · ** -1 = 逆矩阵) · 数也可以 2 ** 10 = 1024
+//   a @* b                              逐元素乘 (相同大小)
+//   a \ b                               解线性方程组 A x = b 的 x (方阵 = 精确 · 行更多 = 最小二乘 · b 为 matrix[n, k])
+//   · 比乘逆矩阵更精确 (LU · QR + 残差修正两次 · 到最后一位) · 解不唯一 (奇异 · 秩亏) 则运行错误
+//   ^a                                  转置 (^ 不是幂)
+//   -a   a == b   a != b                取负 · 是否相等
+//   revMatrix(a)   determinant(a)       逆矩阵 · 行列式 (方阵 · 没有逆矩阵则运行错误)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  直接取运算结果的元素
+//   a *= 2;   a += b;                   复合赋值同样可用
+//   ── 特征值 (0.11.1 · 实对称矩阵) ──
+//   eigenValues(m)                      matrix[1, n] — 特征值 (从小到大)
+//   eigenVector(m)                      matrix[n, n] — 第 k 列 = eigenValues(m)[0, k] 的特征向量 (长度 1 · 绝对值最大的分量为正)
+//   isSymmetric(m)                      bit — m 是否等于 ^m (允许微小计算误差)
+//   · 满足 m * v = λ v 的方向 v 和倍数 λ · 用雅可比旋转计算 (n = 100 约几十 ms · 316 约 1 秒)
+//   · 非对称矩阵是运行错误 — 用 (m + ^m) / 2 变成对称 · 重复特征值的特征向量不唯一
+//   · 例) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (每列减去均值的数据 X)
+//              var matrix[0, 0] call V = eigenVector(C);       最后一列 = 方差最大的方向
+//   ── 非对称矩阵的特征值 (0.11.1 · 复数) ──
+//   compEigenValues(m)                  comp 列表 — 任意实方阵 (实部从小到大 · 相同则按虚部) · 例) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               第 k 个 (从 1 开始 · 与 compEigenValues(m)[k] 对应) 特征向量 — comp 列表 (长度 1)
+//   · 实矩阵的复特征值成共轭对 (a ± bi) · 原理: 海森伯格形 → 带位移 QR → 反迭代求向量
+//   · 像 [1, 2i, 3] 这样含复数的一行是列表而不是矩阵
+//
+// ── 导数 · 极限 (0.11.1 · 符号运算 · 无需 Use) ──
+//   dfc(f(x, a))                        f 对 x 求导后在当前 x 处的值 — 结果本身就是函数: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        二阶导数 (阶数 1 ~ 10)
+//   · 可展开: 四则运算 · ** · sin cos tan asin acos atan (角度) · …Rad (弧度) · sqrt · ln · log10 · abs · pow · pi()
+//     函数体只有一行 returnVal(式); 的函数 · dynFunc (当前函数体) — 循环 · 多条语句 · floor · round · random 无法求导, 报错
+//   · 其他变量 (a, b) 保持符号, 计算时取其值 · 导数在该 x 无定义时 (abs 的 0 · sqrt 的 0) 报错
+//   · 查看式子 · 系数用 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多项式系数 (从高次开始)
+//   lim(f(x), x = 0)                    极限 — x = 0 左右须一致 (否则报错) · 无定义的点也可以 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   x 无限增大时 · 结果也可能是 inf · -inf
+//   lim(f(x), x = inf, -inf)            两个方向相同时才返回一个值 (否则报错)
+//   solve(f(x), x = 1)                  f(x) = 0 的 x — 从初值用牛顿法 (斜率用符号求导) · 找不到根则报错 (x² + 1)
+//   solve(f(x), x = 0, 2)               区间 [a, b] 内的根 (f(a) 与 f(b) 须异号) — 二分到最后一位 · 断点 (1/x 的 0) 报错
+//   · 最后用双倍精度 (double-double) 计算 f — 在相邻 double 中选真正最接近根的 (solve(x * x - 2, x = 1) 与 sqrt(2) 是同一个 double)
+//   · 多项式 · 有理式按次数精确求 (若剩下 a, 用 avM.formula 看式子: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 其余也先用符号: 代入 · 0/0 · ∞/∞ 用洛必达 (分子分母分别求导) · 0·∞ · 1^∞ · 0^0 先变形 · x → ±∞ 用 x = 1/t — 精确到 double 最后一位
+//   · ∞ − ∞ 也用符号 (对数合并 · √ 用共轭 · 分式通分 · 提出最大项) · 符号做不到的才用数值: 理查森外推 (约 10^-10 ~ 10^-12) · 振荡函数 (sin(x), x → inf) 无极限, 报错
+//   · lim 的 x 是该式专用变量 (与外部 x 无关) · dfc 的 x 是当前作用域中的 x
+//   · 结果依赖其他变量时可当函数用: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · 从 NumPy 来的话: * = 矩阵乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一个元素 a[0, 0] 相同
+//
+// ── 复数 (comp · 0.11.1) ──────────────
+//   var comp call a;                    从 0+0i 开始 · 实部 a.rl · 虚部 a.im (都是 double)
+//   a = 3;                              放入数字则虚部为 0 (= 3+0i)
+//   a = 3 + 4i;                         数字后面的 i = 虚数 (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               只改一部分 (a.im = b 则虚部为 b)
+//   var float call r = a.rl;            部分按 float 读取
+//   a + b  a - b  a * b  a / b  -a      可以和数字混用 (结果是 comp)
+//   a ** 2   a ** 0.5                   幂 (整数 = 连乘 · 其他 = 主值)
+//   a == b   a != b                     是否相等 (没有 < > · 大小用 abs(a))
+//   abs(a)                              模 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 不能直接放进 int · float 变量 (用 a.rl · abs(a) 取出)
+//
+// ── 无限位数 int (jaw.setInfinite · 0.11.1) ──
+//   普通 int 是 32 位 (−2147483648 ~ 2147483647 · 溢出则回绕)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 成为没有位数限制的整数 (写在同一作用域任何位置都从声明起生效)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  比较  print · 字符串拼接照常 (/ 向 0 截断 · % 取被除数的符号)
+//   var int call k = n;                 放进普通 int 则回绕为 32 位 · 放进 float 则为最接近的值
+//   · ** 是 float, 大的幂请重复 * · 不能用于参数 · public · 被匿名函数捕获的变量
 //
 // ── 列表 (list) ────────────────────────
 //   var list call myList;            空列表 (列表元素为数字或字符串 · 可以混用)
@@ -149,7 +223,7 @@
 //   与列表相同，但列表元素可以放任何东西 — 数字 · 字符串 · 矩阵 · 列表 · compound
 //   var compound call c = [1, "名称", [1, 2 | 3, 4], b];   (b 是列表变量)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(值)   与列表相同
-//   c[3][1, 2]                          该元素是矩阵时取它的元素 (修改: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          该元素是矩阵时取它的元素 (修改: c[3][0, 1] = 5;)
 //   c[4][2]                             该元素是列表 · compound 时取它的元素 (修改: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    取出某个元素时，会在运行时检查使用处的类型
 //   var list call l2 = c[4];            (矩阵连大小也检查 · 列表 · compound · 数字 · 字符串)
@@ -229,9 +303,10 @@
 //   abs(x) min(a, b) max(a, b)         都是 int 则结果为 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 整数部分的位数 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 次方根 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 负数的偶次方根报错 · dfc · lim 中也可用)
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的随机浮点数
 //   无法计算的值 (sqrt(-1), asin(2) …) 会产生运行时错误
-//   矩阵之间的 + - 等运算目前还没有 (元素之间可以)
+//   矩阵运算 (+ - * ** @* ^ · revMatrix · determinant) 见上面的矩阵一节
 //
 // ── 字符串函数 (用在表达式中 · 也可以写 jaw.strLen(s)) ──
 //   字符索引从 1 开始 · 汉字 · 表情符号也算一个字符
@@ -349,7 +424,7 @@
 //   · 没有 returnVal(值) 就结束时返回 0 / "" / 空列表 / 全 0 矩阵 · 也可以像 g.add(1, 2); 这样作为语句调用 (值被丢弃)
 //   · 参数 · 返回值也可以是 list · compound · matrix[行, 列] — 传入和返回时都会复制 (在函数内修改不影响传入的变量)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["皮卡丘", 35]; p = g.hit(p, 10);   也可以像 g.hit(["杰尼龟", 44], 3); 这样直接传 [ … ]
 //     · 返回的列表 · compound 要放入变量，或交给 print · 其他函数使用 (暂时还不能像 g.f()[1] 这样直接取出)
 //   · 在表达式中调用的函数不会等待，会一次运行到底

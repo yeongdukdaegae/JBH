@@ -1,0 +1,64 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+// 두 그래프의 교점 = f(x) - g(x) 가 0 이 되는 x
+var dynFunc call F(float t) = 0.5 * t * t - 1;   // 첫 그래프
+var dynFunc call G(float u) = u / 2 + 1;         // 둘째 그래프
+
+func float h(float x){ returnVal(F(x) - G(x)); }
+
+func float bisect(float lo, float hi){           // 부호가 다른 [lo, hi] 를 반씩 줄여 h = 0 인 x 를 찾음
+    var int call n = 0;
+    loop [n < 60]{
+        var float call mid = (lo + hi) / 2;
+        if [h(lo) * h(mid) <= 0]{ hi = mid; } else { lo = mid; }
+        n += 1;
+    }
+    returnVal((lo + hi) / 2);
+}
+
+func int crossings(string plane, float left, float right){   // [left, right] 의 교점을 찾아 평면에 점으로 찍음
+    var int call found = 0;
+    var int call fake = 0;
+    var int call steps = round((right - left) / 0.01);
+    var int call i = 0;
+    loop [i < steps]{
+        var float call x0 = left + i * 0.01;                     // 0.01 씩 훑음 (더해 가면 오차가 쌓이므로 곱해서)
+        var float call x1 = left + (i + 1) * 0.01;
+        var float call r = 0;
+        var bit call hit = 0;
+        if [h(x0) == 0]{ r = x0; hit = 1; }                       // 눈금 위에 딱 걸린 교점
+        if [h(x0) * h(x1) < 0]{ r = bisect(x0, x1); hit = 1; }    // 부호가 바뀜 → 그 사이에 0 이 있거나, 끊긴 곳
+        if [hit]{
+            if [avM.isContinuous(axisY=h(x), r)]{                 // 이어진 곳이면 진짜 교점
+                found += 1;
+                avM.setPoint(plane, "P" + found, r + F(r) * 1i);
+                print("  교점 " + found + ": x = " + r + ", y = " + F(r));
+            } else { fake += 1; }                                 // 점근선처럼 값이 뛴 곳은 버림
+        }
+        i += 1;
+    }
+    print("  교점 " + found + " 개 · 버린 곳 (불연속) " + fake + " 개");
+    returnVal(found);
+}
+
+run{
+    print("① 포물선 0.5x² - 1 과 직선 x/2 + 1");
+    avM.setCompCoord("p");
+    avM.setFuncDisplayed("p", axisY=F(x));
+    avM.setFuncDisplayed("p", axisY=G(x));
+    crossings("p", -10, 10);
+    print("  정답 x = " + (1 - sqrt(17)) / 2 + ", " + (1 + sqrt(17)) / 2);
+
+    print("② tan x 와 y = x");
+    F = tanRad(t);
+    G = u;
+    avM.setCompCoord("q");
+    avM.setGrid("q", 2);
+    avM.setFuncDisplayed("q", axisY=F(x));
+    avM.setFuncDisplayed("q", axisY=G(x));
+    crossings("q", -5, 5);
+
+    avM.setZoom("q", 1.5);                     // 확대하면 그래프는 그 배율로 다시 계산됨
+    avM.showCompCoord("p");
+    avM.showCompCoord("q");
+}

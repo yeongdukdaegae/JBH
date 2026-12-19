@@ -537,6 +537,66 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: (0.11.1) 머신러닝 (Neuron) — XOR · softmax · linear · 내보내기 → 불러오기 · CSV · 교차 검증 · 예측 구간
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NnGame && cp tests/fixtures/neuron-main.jb NnGame/main.jb
+          (cd NnGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nn.txt
+          for e in 'xor data=4 epochs=1500 acc=1' 'xor classes=0110' 'xor p10>0.9=[1] loss<0.05=[1]' 'zone acc>0.9=[1] c=123 n=3' 'line ok=[1]' 'import classes=0110 epochs=1500'; do grep -qxF "$e" nn.txt || { echo "✖ Neuron: $e"; exit 1; }; done
+          jawbreaker --check examples/neuron
+          cp tests/fixtures/neuron-csv.jb NnGame/main.jb && cp tests/fixtures/neuron-data.csv tests/fixtures/neuron-query.csv NnGame/
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee nc.txt
+          for e in 'rows=400' 'stopped=1 hist=[1] early=[1]' 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]' 'p(50,3000) near 59.8=[1]' 'import same=[1]' 'raw worse=[1]'; do grep -qxF "$e" nc.txt || { echo "✖ Neuron CSV: $e"; exit 1; }; done
+          grep -q "nn.loadCsv: 400줄 넣음 · 2줄은" nc.txt || { echo "✖ Neuron CSV: 건너뛴 줄 알림"; exit 1; }
+          [ "$(head -1 NnGame/out/pred.csv)" = "temp,pressure,pred" ] && [ "$(wc -l < NnGame/out/pred.csv)" = 4 ] || { echo "✖ Neuron CSV: predictCsv 결과"; exit 1; }
+          cp tests/fixtures/neuron-cv.jb NnGame/main.jb
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee ncv.txt
+          for e in 'cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]' 'cv untouched epochs=0' 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]' 'pi lo<mean<hi=[1][1] near=[1]' 'predict=mean [1]' 'import same=[1][1][1]'; do grep -qxF "$e" ncv.txt || { echo "✖ Neuron CV · 구간: $e"; exit 1; }; done
+          [ "$(head -1 NnGame/out/pi.csv)" = "temp,pressure,pred,pred_lo,pred_hi" ] && [ "$(wc -l < NnGame/out/pi.csv)" = 4 ] || { echo "✖ Neuron: predictCsv 구간 열"; exit 1; }
+      - name: (0.11.1) 회귀 · 추론 통계 (Neuron) — statsmodels 와 같은 값 · 묶음 · 시간 교차 검증 · 중요도
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RegGame && cp tests/fixtures/neuron-reg.jb RegGame/main.jb
+          (cd RegGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee reg.txt
+          for e in 'coef [2.95769, 2.13005, -0.166305]' 'se [0.20338, 0.0946242, 0.00911366]' 'p [4.89766e-07, 1.60553e-08, 8.36348e-08]' 'r2 0.988194 adj 0.985242 F 334.808 pF 1.94278e-08 aic 4.65873 df 8' 'optimum [6.40404, 6.1538, 6.65429, 0.108519, 1]' 'pred [9.17525, 8.49978, 9.85072]' 'mean [9.17525, 8.89722, 9.45328]' 'hc3 se [0.160951, 0.092588, 0.00837066] F 354.794' 'import 2.13005 0.092588' 'group cv folds 4 r2>0.5 1 rmse 2.05592' 'time cv folds 3 rmse 2.25641' 'importance ["x1", "x2"] fert>junk 1'; do grep -qxF "$e" reg.txt || { echo "✖ 회귀: $e"; exit 1; }; done
+          pip install -q statsmodels scikit-learn && python3 -W ignore tools/nnbench.py "$(command -v jawbreaker)" nnbench
+      - name: (0.11.1) 행렬 — 번호 0 부터 · 계산 · 거듭제곱 · 역행렬 · 행렬식 · 실행 중 크기 · 동적 함수
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project MxGame && cp tests/fixtures/matrix-main.jb MxGame/main.jb
+          (cd MxGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee mx.txt
+          for e in 'idx 1 2 3 4' 'mul [19, 22 | 43, 50]' 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]' 'num pow 512 -4' 'det -2' 'inv*a [1, 0 | 0, 1]' 'elem 43' 'empty []' 'sized [0, 0, 0 | 0, 0, 9]' 'rows [0, 0 | 0, 0 | 0, 5]' 'cut [0, 0]' 'dyn 7 7 x=2 k=3' 'dyn2 15' 'lsolve [2 | 3 | -1] [1.1 | 1.96] [-3, -4 | 4, 5]'; do grep -qxF "$e" mx.txt || { echo "✖ 행렬: $e"; exit 1; }; done
+          jdh build exe MxGame -o mxx 2>&1 | tail -1
+          ./mxx --no-box < /dev/null > mx-c.txt 2>&1 || true
+          diff mx.txt mx-c.txt || { echo "✖ 행렬: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 고윳값 — eigenValues · eigenVector · isSymmetric (야코비 · 컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project EgGame && cp tests/fixtures/matrix-eigen.jb EgGame/main.jb
+          (cd EgGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee eg.txt
+          for e in 'vals [1, 3]' 'vecs [0.707107, 0.707107 | -0.707107, 0.707107]' 'diag [1, 2, 3] [0, 0, 1 | 1, 0, 0 | 0, 1, 0]' 'sym 1 0 1' 'one [5] [1]' 'laplace err<1e-12 1 resid<1e-12 1' 'spring [0.585786, 2, 3.41421] [0.5, 0.707107, -0.5 | 0.707107, -1.29289e-16, 0.707107 | 0.5, -0.707107, -0.5]' 'random sorted 1 resid<1e-12 1' 'random vals [-2.89119, -2.11403, -1.51551, -0.959575, -0.903969, 0.272912, 1.00262, 1.48742, 1.84296, 2.48776]' 'repeated [2, 2, 5] [1, 0, 0 | 0, 1, 0 | 0, 0, 1]' 'symmetrized [-0.415476, 5.41548]'; do grep -qxF "$e" eg.txt || { echo "✖ 고윳값: $e"; exit 1; }; done
+          jdh build exe EgGame -o egx 2>&1 | tail -1
+          ./egx --no-box < /dev/null > eg-c.txt 2>&1 || true
+          diff eg.txt eg-c.txt || { echo "✖ 고윳값: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 비대칭 고윳값 (comp) · advMath 렌더리스 복소좌표계 — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project AvGame && cp tests/fixtures/advmath-main.jb AvGame/main.jb
+          (cd AvGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee av.txt
+          for e in 'rot [0-1i, 0+1i] v1 [0.707107+0i, 0+0.707107i] v2 [0.707107+0i, 0-0.707107i]' 'a [-0.90574+0i, 0.198247+0i, 16.7075+0i]' 'a v3 [0.223513+0i, 0.503946+0i, 0.834314+0i]' 'b [2-1i, 2+1i, 3+0i] v1 [0.707107+0i, 0+0.707107i, 0+0i]' 'sym [1+0i, 3+0i] [0.707107+0i, 0.707107+0i]' 'jordan [1+0i, 1+0i] [1+0i, 0+0i]' 'c4 [-0.707107-0.707107i, -0.707107+0.707107i, 0.707107-0.707107i, 0.707107+0.707107i]' 'random20 resid<1e-12 1 first -1.83883+0i' 'pts 3 A=1+1i |AB|=2.23607 angA=45' 'rot90 A=-1+1i B=0+3i' 'mul add A=-1+1i C=-3-1i' 'sq B=-24+10i' '1/z B=-0.035503-0.0147929i' 'after remove 2' 'roots z^2+1 [0-1i, 0+1i] z^3-1 [-0.5-0.866025i, -0.5+0.866025i, 1+0i]' 'roots cpx [0+1i, 0+2i]' '1 1 2 2 2 ' '1 3 3 6 34 ' '50 50 50 50 50 ' '1 3 3 6 34 ' '1 1 2 2 2 ' 'z(0,0)=-2-1.5i z(6,4)=1+1.5i' 'newton (4,2) -> 1+0i in 6 · (0,0) -> -0.5-0.866025i' 'poly at (2,4)=-1.25+0i z=0+1.5i' 'julia center 100' 'planes p.A=0+0.5i q.A=0+5i q.has B 0 p.has B 1 q grid 0' 'reset p 0 q 1' 'grid ok 0' 'vec 2 1 0 1' 'vec 1 0' 'vec 0' 'zoom 0.25 1' 'funcs 4 kk 0.5 c0 -1' 'cont 101011001' 'funcs 0' 'dfc 3 * pa * x ** 2 + pb | 6 * pa * x | 34 | [9, 0, -2]' 'dfc2 2 * x / (x ** 2 + 1) | pi() * cos(x) / 180 | 1 / (x - 1) - (x + 1) / (x - 1) ** 2 | x ** x * (ln(x) + 1)' 'lim 1 0.5 2.71828 2 -inf pa / 2 2 * pa + pb' 'limprec 0 cont 010' 'liminf 0' 'rt 2 -2 2 0.5 0.0833333 -inf' 'solve 0 -8' 'dgraph 1'; do grep -qxF "$e" av.txt || { echo "✖ advMath: $e"; exit 1; }; done
+          [ "$(head -1 AvGame/out/grid.csv)" = "ix,iy,re,im,f_re,f_im,abs,arg,count" ] && [ "$(wc -l < AvGame/out/grid.csv)" = 26 ] || { echo "✖ advMath: exportField"; exit 1; }
+          jdh build exe AvGame -o avx 2>&1 | tail -1
+          ./avx --no-box < /dev/null > av-c.txt 2>&1 || true
+          diff av.txt av-c.txt || { echo "✖ advMath: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 복소수 comp · 무한 자릿수 int (jaw.setInfinite) — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CxGame && cp tests/fixtures/comp-main.jb CxGame/main.jb
+          (cd CxGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cx.txt
+          for e in 'zero 0+0i 2+0i' 'parts 3+4i 3 4 abs 5' 'ops 4+2i 2+6i 11-2i -1+2i' 'pow -7+24i -1+0i 2+1i -3-4i' 'cmp 1 1 1' 'assign 2.5+2.5i' 'copy 3+4i 100+4i' 'func 0+2i -7' 'list [3+4i, 0+2i]' 'big 265252859812191058636308480000000' 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280' 'bigsign -37893265687455865519472640000000 0 1 1' 'wrap 1312754386 float 2.65253e+32' 'pow2 340282366920938463463374607431768211456' 'fact 25 = 15511210043330985984000000' 'normal 2076180480' 'cdiv 3.5+0i 3.5+1i 3'; do grep -qxF "$e" cx.txt || { echo "✖ 복소수 · 무한 int: $e"; exit 1; }; done
+          jdh build exe CxGame -o cxx 2>&1 | tail -1
+          ./cxx --no-box < /dev/null > cx-c.txt 2>&1 || true
+          diff cx.txt cx-c.txt || { echo "✖ 복소수 · 무한 int: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

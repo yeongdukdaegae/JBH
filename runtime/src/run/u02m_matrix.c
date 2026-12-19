@@ -1,0 +1,263 @@
+/* 행렬 연산 (0.11.1) — run.c 가 포함 (u02 다음)
+ *   + - @* (같은 크기) · * (행렬 곱 · 숫자 곱) · / 숫자 · ** int (정사각 · 0 = 단위 행렬 · 음수 = 역행렬의 거듭제곱) · ^ 전치 · - 부호 · revMatrix · determinant
+ *   크기가 정해지지 않은 행렬 (행이나 열이 0) 은 계산이 요구하는 크기의 0 행렬로 봄 — 처음 한 번 알림 (크기 설정을 잊은 경우를 찾게)
+ *   성분마다 스크립트 반복문을 돌지 않고 여기서 한 번에 (double) */
+static int mEmpty(const Mat *m) { return m->r <= 0 || m->c <= 0; }
+static Value mOf(Value v, Node *at) { if (v.k != V_MAT) { char *k = kind_txt(v); RT(at, "행렬이 필요합니다 (값: %s)", k); } return v; }
+static void mWarn(Node *e, Node *which, int r, int c) {   /* 같은 변수 (변수가 아니면 같은 자리) 는 한 번만 */
+    static const void **seen; static int ns, cap;
+    const void *key = which->k == N_ID && which->info ? (const void *)which->info : (const void *)which;
+    for (int i = 0; i < ns; i++) if (seen[i] == key) return;
+    if (ns == cap) { cap = cap ? cap * 2 : 16; seen = jb_realloc(seen, sizeof(void *) * cap); }
+    seen[ns++] = key;
+    const char *nm = which->k == N_ID ? which->name : "크기가 정해지지 않은 행렬";
+    fprintf(stderr, "⚠ %s:%d  %s 을(를) %d × %d 의 0 행렬로 씀 (크기가 아직 정해지지 않음 — jaw.setMatrixRow · setMatrixColumn 으로 정하거나 값을 넣습니다)\n", e->file, e->line, nm, r, c);
+}
+static void mSizeErr(Node *e, const char *op, const Mat *a, const Mat *b) {
+    RT(e, "크기가 다른 행렬은 '%s' 할 수 없습니다 (matrix[%d, %d] %s matrix[%d, %d])", op, a->r, a->c, op, b->r, b->c);
+}
+static Value mMul(const Mat *a, const Mat *b) {   /* i-k-j 차례 (캐시) */
+    Value R = v_mat(a->r, b->c); double *r = R.u.m->d;
+    for (int i = 0; i < a->r; i++)
+        for (int k = 0; k < a->c; k++) { double x = a->d[i * a->c + k]; if (x == 0) continue; const double *br = b->d + (size_t)k * b->c; double *rr = r + (size_t)i * b->c; for (int j = 0; j < b->c; j++) rr[j] += x * br[j]; }
+    return R;
+}
+static Value mEye(int n) { Value R = v_mat(n, n); for (int i = 0; i < n; i++) R.u.m->d[i * n + i] = 1; return R; }
+/* 역행렬: 가우스-요르단 · 부분 피벗 — 피벗이 (가장 큰 성분 × n × 1e-12) 이하면 역행렬 없음 */
+static Value mInv(const Mat *a, Node *e) {
+    int n = a->r; if (a->r != a->c) RT(e, "역행렬은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    double s = 0; for (int i = 0; i < n * n; i++) { if (!isfinite(a->d[i])) RT(e, "NaN · 무한대가 든 행렬은 역행렬을 구할 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
+    double tol = s * n * 1e-12;
+    double *m = jb_alloc(sizeof(double) * n * n); memcpy(m, a->d, sizeof(double) * n * n);
+    Value R = mEye(n); double *v = R.u.m->d;
+    for (int c = 0; c < n; c++) {
+        int p = c; for (int i = c + 1; i < n; i++) if (fabs(m[i * n + c]) > fabs(m[p * n + c])) p = i;
+        if (!(fabs(m[p * n + c]) > tol)) { free(m); v_free(&R); RT(e, "역행렬이 없습니다 — 행렬식이 0 (또는 거의 0) 입니다 (determinant 로 확인할 수 있습니다)"); }
+        if (p != c) for (int j = 0; j < n; j++) { double t = m[c * n + j]; m[c * n + j] = m[p * n + j]; m[p * n + j] = t; t = v[c * n + j]; v[c * n + j] = v[p * n + j]; v[p * n + j] = t; }
+        double d = m[c * n + c];
+        for (int j = 0; j < n; j++) { m[c * n + j] /= d; v[c * n + j] /= d; }
+        for (int i = 0; i < n; i++) if (i != c) { double f = m[i * n + c]; if (f == 0) continue; for (int j = 0; j < n; j++) { m[i * n + j] -= f * m[c * n + j]; v[i * n + j] -= f * v[c * n + j]; } }
+    }
+    free(m); return R;
+}
+/* A \ b (0.11.1): 정사각 = LU (부분 피벗) · 행이 더 많으면 Householder QR 최소제곱 — 둘 다 잔차 r = b − A x 를 보정 합 (fma 로 곱의 오차까지) 으로 구해 두 번 다듬음
+ *   (보정 합은 플랫폼마다 같은 결과 — long double 은 x86 · ARM · wasm 이 달라 쓰지 않음) */
+static void twoSum(double a, double b, double *s, double *e) { double t = a + b, z = t - a; *e = (a - (t - z)) + (b - z); *s = t; }
+static double resid(const double *A, int n, const double *x, double b, int i) {   /* b − Σ A[i,j] x[j] (거의 두 배 정밀도) */
+    double s = b, c = 0;
+    for (int j = 0; j < n; j++) { double p = -A[i * n + j] * x[j], pe = fma(-A[i * n + j], x[j], -p), t, te; twoSum(s, p, &t, &te); s = t; c += te + pe; }
+    return s + c;
+}
+static Value mSolve(const Mat *a, const Mat *b, Node *e) {
+    int m = a->r, n = a->c, k = b->c;
+    if (mEmpty(a) || mEmpty(b)) RT(e, "A \\ b: 크기가 정해지지 않은 행렬입니다 (matrix[%d, %d] \\ matrix[%d, %d])", a->r, a->c, b->r, b->c);
+    if (b->r != m) RT(e, "A \\ b 는 A 와 b 의 행 수가 같아야 합니다 (matrix[%d, %d] \\ matrix[%d, %d])", m, n, b->r, k);
+    if (m < n) RT(e, "A \\ b: 식 (행 %d) 이 미지수 (열 %d) 보다 적어 답이 하나로 정해지지 않습니다", m, n);
+    double s = 0; for (int i = 0; i < m * n; i++) { if (!isfinite(a->d[i])) RT(e, "A \\ b: NaN · 무한대가 든 행렬은 풀 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
+    for (int i = 0; i < m * k; i++) if (!isfinite(b->d[i])) RT(e, "A \\ b: b 에 NaN · 무한대가 있습니다");
+    double tol = s * (m > n ? m : n) * 1e-13;
+    Value R = v_mat(n, k); double *X = R.u.m->d;
+    double *F = jb_alloc(sizeof(double) * m * n); memcpy(F, a->d, sizeof(double) * m * n);
+    double *col = jb_alloc(sizeof(double) * (m > n ? m : n)), *x = jb_alloc(sizeof(double) * n), *rr = jb_alloc(sizeof(double) * m);
+    int *pv = jb_alloc(sizeof(int) * n); double *tau = jb_alloc(sizeof(double) * n);
+    if (m == n) {   /* LU: F = L U (L 은 대각 1 · 아래에) · pv = 줄 바꿈 */
+        for (int c = 0; c < n; c++) {
+            int p = c; for (int i = c + 1; i < n; i++) if (fabs(F[i * n + c]) > fabs(F[p * n + c])) p = i;
+            pv[c] = p;
+            if (!(fabs(F[p * n + c]) > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 가 특이 행렬 (역행렬 없음 · 행렬식 0 또는 거의 0) 이라 답이 하나로 정해지지 않습니다"); }
+            if (p != c) for (int j = 0; j < n; j++) { double t = F[c * n + j]; F[c * n + j] = F[p * n + j]; F[p * n + j] = t; }
+            for (int i = c + 1; i < n; i++) { double f = F[i * n + c] /= F[c * n + c]; if (f != 0) for (int j = c + 1; j < n; j++) F[i * n + j] -= f * F[c * n + j]; }
+        }
+    } else {   /* Householder QR: F 의 위 삼각 = R · 아래 = 반사 벡터 (첫 성분 1 은 적지 않음) · tau */
+        for (int c = 0; c < n; c++) {
+            double nr = 0; for (int i = c; i < m; i++) nr = hypot(nr, F[i * n + c]);
+            if (!(nr > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 의 열들이 서로 겹쳐 (계수 부족) 최소제곱 답이 하나로 정해지지 않습니다"); }
+            double al = F[c * n + c] > 0 ? -nr : nr, v0 = F[c * n + c] - al;
+            for (int i = c + 1; i < m; i++) F[i * n + c] /= v0;
+            tau[c] = -v0 / al; F[c * n + c] = al;
+            for (int j = c + 1; j < n; j++) {
+                double w = F[c * n + j]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * F[i * n + j];
+                w *= tau[c]; F[c * n + j] -= w; for (int i = c + 1; i < m; i++) F[i * n + j] -= F[i * n + c] * w;
+            }
+            if (!(fabs(al) > tol)) { free(F); free(col); free(x); free(rr); free(pv); free(tau); v_free(&R); RT(e, "A \\ b: A 의 열들이 서로 겹쳐 (계수 부족) 최소제곱 답이 하나로 정해지지 않습니다"); }
+        }
+    }
+    for (int q = 0; q < k; q++) {
+        for (int i = 0; i < m; i++) rr[i] = b->d[i * k + q];
+        for (int j = 0; j < n; j++) x[j] = 0;
+        for (int it = 0; it < 3; it++) {   /* 0 번째 = 처음 답 · 1 · 2 = 다듬기 (rr = 잔차) */
+            if (m == n) {
+                for (int i = 0; i < n; i++) col[i] = rr[i];
+                for (int c = 0; c < n; c++) if (pv[c] != c) { double t = col[c]; col[c] = col[pv[c]]; col[pv[c]] = t; }
+                for (int i = 0; i < n; i++) for (int j = 0; j < i; j++) col[i] -= F[i * n + j] * col[j];
+                for (int i = n - 1; i >= 0; i--) { for (int j = i + 1; j < n; j++) col[i] -= F[i * n + j] * col[j]; col[i] /= F[i * n + i]; }
+            } else {
+                for (int i = 0; i < m; i++) col[i] = rr[i];
+                for (int c = 0; c < n; c++) { double w = col[c]; for (int i = c + 1; i < m; i++) w += F[i * n + c] * col[i]; w *= tau[c]; col[c] -= w; for (int i = c + 1; i < m; i++) col[i] -= F[i * n + c] * w; }
+                for (int i = n - 1; i >= 0; i--) { for (int j = i + 1; j < n; j++) col[i] -= F[i * n + j] * col[j]; col[i] /= F[i * n + i]; }
+            }
+            for (int j = 0; j < n; j++) x[j] += col[j];
+            for (int i = 0; i < m; i++) rr[i] = resid(a->d, n, x, b->d[i * k + q], i);
+        }
+        for (int j = 0; j < n; j++) X[j * k + q] = x[j];
+    }
+    free(F); free(col); free(x); free(rr); free(pv); free(tau);
+    return R;
+}
+/* 행렬식: LU · 부분 피벗 (피벗이 정확히 0 이면 0) */
+static double mDet(const Mat *a, Node *e) {
+    int n = a->r; if (a->r != a->c) RT(e, "행렬식은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    double *m = jb_alloc(sizeof(double) * n * n); memcpy(m, a->d, sizeof(double) * n * n); double det = 1;
+    for (int c = 0; c < n; c++) {
+        int p = c; for (int i = c + 1; i < n; i++) if (fabs(m[i * n + c]) > fabs(m[p * n + c])) p = i;
+        if (m[p * n + c] == 0) { free(m); return 0; }
+        if (p != c) { for (int j = 0; j < n; j++) { double t = m[c * n + j]; m[c * n + j] = m[p * n + j]; m[p * n + j] = t; } det = -det; }
+        det *= m[c * n + c];
+        for (int i = c + 1; i < n; i++) { double f = m[i * n + c] / m[c * n + c]; for (int j = c; j < n; j++) m[i * n + j] -= f * m[c * n + j]; }
+    }
+    free(m); return det;
+}
+static Value mPow(const Mat *a, double kd, Node *e) {
+    if (kd != floor(kd) || fabs(kd) > 1e9) RT(e, "거듭제곱 횟수는 정수입니다 (받은 값: %g)", kd);
+    long long k = (long long)kd;
+    if (mEmpty(a)) { if (k > 0) return v_mat(a->r, a->c); RT(e, "크기가 정해지지 않은 행렬은 ** %lld 를 할 수 없습니다 (단위 행렬 · 역행렬은 크기가 필요)", k); }
+    if (a->r != a->c) RT(e, "거듭제곱은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
+    Value base = k < 0 ? mInv(a, e) : v_copy((Value){.k = V_MAT, .u.m = (Mat *)a}); if (k < 0) k = -k;
+    Value R = mEye(a->r);
+    while (k) {   /* 제곱해 가며 곱하기 */
+        if (k & 1) { Value t = mMul(R.u.m, base.u.m); v_free(&R); R = t; }
+        k >>= 1; if (k) { Value t = mMul(base.u.m, base.u.m); v_free(&base); base = t; }
+    }
+    v_free(&base); return R;
+}
+static Value mScale(const Mat *a, double k) { Value R = v_mat(a->r, a->c); int n = mEmpty(a) ? 0 : a->r * a->c; for (int i = 0; i < n; i++) R.u.m->d[i] = a->d[i] * k; return R; }
+static Value matUn(Node *e, Env *env) {   /* ^m · -m */
+    Value A = mOf(chkd(ev(e->a, env), e->a), e->a); Mat *a = A.u.m; Value R;
+    if (e->op == '^') { R = v_mat(a->c, a->r); if (!mEmpty(a)) for (int i = 0; i < a->r; i++) for (int j = 0; j < a->c; j++) R.u.m->d[j * a->r + i] = a->d[i * a->c + j]; }
+    else R = mScale(a, -1);
+    v_free(&A); return R;
+}
+static Value matBin(Node *e, Env *env) {
+    int op = e->op;
+    Value A = chkd(ev(e->a, env), e->a), B = chkd(ev(e->b, env), e->b), R;
+    if (op == 'e' || op == 'n') { int q = v_eq(A, B); v_free(&A); v_free(&B); return v_num(op == 'e' ? q : !q); }
+    if (op == '\\') { Mat *a = mOf(A, e->a).u.m, *b = mOf(B, e->b).u.m; R = mSolve(a, b, e); v_free(&A); v_free(&B); return R; }
+    const char *os = op == '@' ? "@*" : op == 'P' ? "**" : op == '+' ? "+" : op == '-' ? "-" : op == '*' ? "*" : "/";
+    if (op == '*' && (A.k == V_NUM || B.k == V_NUM)) { Value M = A.k == V_MAT ? A : B; double k = A.k == V_NUM ? A.u.n : B.u.n; R = mScale(mOf(M, e).u.m, k); v_free(&A); v_free(&B); return R; }
+    if (op == '/') { if (B.k != V_NUM) RT(e, "행렬은 숫자로만 나눕니다"); if (B.u.n == 0) RT(e, "0으로 나눌 수 없습니다"); R = mScale(mOf(A, e).u.m, 1 / B.u.n); v_free(&A); return R; }
+    if (op == 'P') { R = mPow(mOf(A, e).u.m, B.k == V_NUM ? B.u.n : NAN, e); v_free(&A); v_free(&B); return R; }
+    Mat *a = mOf(A, e->a).u.m, *b = mOf(B, e->b).u.m;
+    if (op == '*') {
+        if (mEmpty(a) || mEmpty(b)) {   /* 0 을 곱한 것 → 0 · 모르는 바깥 크기는 빈 채로 */
+            if (a->c > 0 && b->r > 0 && a->c != b->r) RT(e, "행렬 곱은 앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 합니다 (matrix[%d, %d] * matrix[%d, %d])", a->r, a->c, b->r, b->c);
+            int r = a->r, c = b->c;
+            if (r > 0 && c > 0) { if (mEmpty(a)) mWarn(e, e->a, r, b->r); else mWarn(e, e->b, a->c, c); }
+            R = v_mat(r > 0 ? r : 0, c > 0 ? c : 0);
+        } else {
+            if (a->c != b->r) RT(e, "행렬 곱은 앞 행렬의 열 수와 뒤 행렬의 행 수가 같아야 합니다 (matrix[%d, %d] * matrix[%d, %d]) — 성분끼리 곱은 @*", a->r, a->c, b->r, b->c);
+            R = mMul(a, b);
+        }
+        v_free(&A); v_free(&B); return R;
+    }
+    /* + - @*: 같은 크기 · 한쪽이 비었으면 상대 크기의 0 행렬 (정해진 쪽은 맞아야 함) */
+    if (mEmpty(a) || mEmpty(b)) {
+        Mat *z = mEmpty(a) ? a : b, *o = mEmpty(a) ? b : a;
+        if (mEmpty(o)) { R = v_mat(a->r > 0 ? a->r : b->r > 0 ? b->r : 0, a->c > 0 ? a->c : b->c > 0 ? b->c : 0); v_free(&A); v_free(&B); return R; }
+        if ((z->r > 0 && z->r != o->r) || (z->c > 0 && z->c != o->c)) mSizeErr(e, os, a, b);
+        mWarn(e, mEmpty(a) ? e->a : e->b, o->r, o->c);
+        if (op == '@') R = v_mat(o->r, o->c);
+        else if (op == '+' || z == b) R = v_copy((Value){.k = V_MAT, .u.m = o});   /* 0 + o · o + 0 · o - 0 */
+        else R = mScale(o, -1);                                                  /* 0 - o */
+        v_free(&A); v_free(&B); return R;
+    }
+    if (a->r != b->r || a->c != b->c) mSizeErr(e, os, a, b);
+    R = v_mat(a->r, a->c); int n = a->r * a->c; double *r = R.u.m->d;
+    if (op == '+') for (int i = 0; i < n; i++) r[i] = a->d[i] + b->d[i];
+    else if (op == '-') for (int i = 0; i < n; i++) r[i] = a->d[i] - b->d[i];
+    else for (int i = 0; i < n; i++) r[i] = a->d[i] * b->d[i];
+    v_free(&A); v_free(&B); return R;
+}
+/* ── 고윳값 (0.11.1) — 실수 대칭 행렬 · 순환 야코비 회전 (Golub & Van Loan 8.5) ──
+ *   대칭 행렬 A 는 회전 J 를 앞뒤로 곱해도 (Jᵀ A J) 고윳값이 그대로 — 비대각 성분 a_pq 를 하나씩 0 으로 만드는 회전을
+ *   모든 짝 (p < q) 에 되풀이하면 비대각이 0 으로 줄고 대각에 고윳값이 남음 · 곱해 온 회전들 V = J₁J₂… 의 열이 고유벡터.
+ *   결과 규칙: 고윳값은 작은 것부터 (같으면 원래 차례) · 고유벡터마다 절댓값이 가장 큰 성분을 양수로 (같으면 앞 번호) */
+static double mSymTol(const Mat *a) { double s = 0; for (int i = 0; i < a->r * a->c; i++) if (fabs(a->d[i]) > s) s = fabs(a->d[i]); return 1e-9 * (s > 1 ? s : 1); }
+static int mIsSym(const Mat *a) {
+    if (a->r != a->c) return 0;
+    int n = a->r; double tol = mSymTol(a);
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) if (!(fabs(a->d[i * n + j] - a->d[j * n + i]) <= tol)) return 0;
+    return 1;
+}
+static _Thread_local struct { int n; double *in, *val, *vec; } EIG;   /* 마지막 입력 하나 (eigenValues · eigenVector 를 이어 부르면 한 번만 계산) */
+static void mEigen(const Mat *a, Node *e) {
+    int n = a->r;
+    if (a->r != a->c) RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, a->r, a->c);
+    for (int i = 0; i < n * n; i++) if (!isfinite(a->d[i])) RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name);
+    if (EIG.in && EIG.n == n && !memcmp(EIG.in, a->d, sizeof(double) * n * n)) return;
+    if (!mIsSym(a)) RT(e, "%s: 대칭 행렬만 됩니다 (지금 판) — isSymmetric(m) 으로 확인 · 대칭으로 만들려면 (m + ^m) / 2", e->name);
+    double *m = jb_alloc(sizeof(double) * n * n), *v = jb_alloc(sizeof(double) * n * n);
+    double fro = 0;
+    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {   /* 허용 오차 안의 어긋남 (계산 잡음) 은 (m + ^m) / 2 로 */
+        m[i * n + j] = 0.5 * (a->d[i * n + j] + a->d[j * n + i]); v[i * n + j] = i == j; fro += m[i * n + j] * m[i * n + j];
+    }
+    fro = sqrt(fro);
+    int sweep = 0;
+    for (;; sweep++) {
+        double off = 0; for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (i != j) off += m[i * n + j] * m[i * n + j];
+        if (sqrt(off) <= 1e-14 * fro || fro == 0) break;
+        if (sweep >= 100) { free(m); free(v); RT(e, "%s: 100 번 돌아도 수렴하지 않았습니다", e->name); }
+        int rot = 0;
+        for (int p = 0; p < n - 1; p++) for (int q = p + 1; q < n; q++) {
+            double apq = m[p * n + q]; if (apq == 0) continue;
+            double th = (m[q * n + q] - m[p * n + p]) / (2 * apq);
+            double t = fabs(th) > 1e150 ? 1 / (2 * th) : (th >= 0 ? 1 : -1) / (fabs(th) + sqrt(th * th + 1));   /* 작은 쪽 각 (|t| ≤ 1) · 넘침 없음 */
+            double c = 1 / sqrt(t * t + 1), s = t * c;
+            for (int k = 0; k < n; k++) {   /* A ← A J (p · q 열) */
+                double x = m[k * n + p], y = m[k * n + q]; m[k * n + p] = c * x - s * y; m[k * n + q] = s * x + c * y;
+                x = v[k * n + p]; y = v[k * n + q]; v[k * n + p] = c * x - s * y; v[k * n + q] = s * x + c * y;   /* V ← V J */
+            }
+            for (int k = 0; k < n; k++) {   /* A ← Jᵀ A (p · q 행) */
+                double x = m[p * n + k], y = m[q * n + k]; m[p * n + k] = c * x - s * y; m[q * n + k] = s * x + c * y;
+            }
+            m[p * n + q] = m[q * n + p] = 0; rot++;
+        }
+        if (!rot) break;
+    }
+    int *ix = jb_alloc(sizeof(int) * n);
+    for (int i = 0; i < n; i++) {   /* 작은 것부터 · 같은 값은 원래 차례 (삽입 정렬 = 안정) */
+        int j = i; while (j > 0 && m[ix[j - 1] * n + ix[j - 1]] > m[i * n + i]) { ix[j] = ix[j - 1]; j--; }
+        ix[j] = i;
+    }
+    free(EIG.in); free(EIG.val); free(EIG.vec);
+    EIG.n = n; EIG.in = jb_alloc(sizeof(double) * n * n); memcpy(EIG.in, a->d, sizeof(double) * n * n);
+    EIG.val = jb_alloc(sizeof(double) * n); EIG.vec = jb_alloc(sizeof(double) * n * n);
+    for (int k = 0; k < n; k++) {
+        int c0 = ix[k]; EIG.val[k] = m[c0 * n + c0];
+        int big = 0; for (int i = 1; i < n; i++) if (fabs(v[i * n + c0]) > fabs(v[big * n + c0])) big = i;
+        double sg = v[big * n + c0] < 0 ? -1 : 1;
+        for (int i = 0; i < n; i++) { double x = sg * v[i * n + c0]; EIG.vec[i * n + k] = x == 0 ? 0 : x; }   /* -0 을 0 으로 */
+    }
+    if (getenv("JB_EIG_STAT")) fprintf(stderr, "[eig] n=%d sweeps=%d\n", n, sweep);
+    free(ix); free(m); free(v);
+}
+static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · eigenValues(m) · eigenVector(m) · isSymmetric(m) */
+    Node *x = e->args.v[0];
+    Value A = mOf(chkd(ev(x, env), x), x); Mat *a = A.u.m;
+    if (mEmpty(a)) { v_free(&A); RT(e, "%s: 크기가 정해지지 않은 행렬입니다 (기준이 될 크기가 없음)", e->name); }
+    Value R;
+    if (e->matF == 1) R = mInv(a, e);
+    else if (e->matF == 2) R = v_num(mDet(a, e));
+    else if (e->matF == 5) R = v_num(mIsSym(a));
+    else if (e->matF >= 6) {   /* compEigenValues · compEigenVector — 일반 실수 행렬 (advmath.c) */
+        if (a->r != a->c) { int nr = a->r, nc = a->c; v_free(&A); RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, nr, nc); }
+        for (int i = 0; i < a->r * a->c; i++) if (!isfinite(a->d[i])) { v_free(&A); RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name); }
+        int k = 0; if (e->matF == 7) { double kd = evn(e->args.v[1], env); if (kd != floor(kd)) { v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 정수입니다 (받은 값: %g)", kd); } k = (int)kd; if (k < 1 || k > a->r) { int nr = a->r; v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 1 ~ %d 입니다 (compEigenValues(m)[k] 와 짝 · 받은 값: %d)", nr, k); } }
+        R = adv_eigen(a->d, a->r, k, e);
+    }
+    else {
+        mEigen(a, e); int n = EIG.n;
+        if (e->matF == 3) { R = v_mat(1, n); memcpy(R.u.m->d, EIG.val, sizeof(double) * n); }
+        else { R = v_mat(n, n); memcpy(R.u.m->d, EIG.vec, sizeof(double) * n * n); }
+    }
+    v_free(&A); return R;
+}

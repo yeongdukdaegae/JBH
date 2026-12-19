@@ -7,7 +7,7 @@
 #include <ctype.h>
 
 static const char *KW[] = {"Use","use","Lib","call","var","public","if","else","loop","while","run","func","true","false","as","obj","cam","spk","to","for",NULL};
-static const char *TY[] = {"int","float","double","string","bit","matrix","list","compound","data",NULL};   /* double = float 와 같음 (읽을 때 float 로 바꿈) */
+static const char *TY[] = {"int","float","double","string","bit","matrix","list","compound","data","comp",NULL};   /* double = float 와 같음 (읽을 때 float 로 바꿈) */
 
 static int inset(const char **set, const char *s, size_t n) {
     for (int i = 0; set[i]; i++) if (strlen(set[i]) == n && !memcmp(set[i], s, n)) return 1;
@@ -78,10 +78,11 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             while (j < len && src[j] >= '0' && src[j] <= '9') j++;
             if (src[j] == '.' && j + 1 < len && src[j+1] >= '0' && src[j+1] <= '9') { isF = 1; j++; while (j < len && src[j] >= '0' && src[j] <= '9') j++; }
             char buf[64]; size_t k = j - i < 63 ? j - i : 63; memcpy(buf, src + i, k); buf[k] = 0;
-            PUSH(isF ? T_FLOAT : T_INT, NULL, line);
-            t[n-1].num = strtod(buf, NULL);
-            snprintf(t[n-1].raw, sizeof t[n-1].raw, "%s", buf);
-            i = j; continue;
+            int im = src[j] == 'i' && !(j + 1 < len && (isalnum((unsigned char)src[j+1]) || src[j+1] == '_' || (unsigned char)src[j+1] >= 0x80));   /* 3i · 2.5i = 허수 (복소수 comp) */
+            PUSH(im ? T_IMAG : isF ? T_FLOAT : T_INT, NULL, line);
+            t[n-1].num = strtod(buf, NULL); t[n-1].v = jb_intern(src + i, j - i);   /* v = 글자 그대로 (무한 자릿수 int 의 큰 글자) */
+            snprintf(t[n-1].raw, sizeof t[n-1].raw, "%s%s", buf, im ? "i" : "");
+            i = j + im; continue;
         }
         if (idstart(c)) {
             size_t j = i; while (j < len && idchar((unsigned char)src[j])) j++;
@@ -119,11 +120,11 @@ Tok *jb_lex(const char *src, const char *file, int *count) {
             size_t e; char *lk = lexLink(src, i, len, file, line, &e);
             if (lk) { PUSH(T_STR, lk, line); snprintf(t[n-1].raw, sizeof t[n-1].raw, "link"); i = e; continue; }
         }
-        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=",NULL};   /* += -= *= /= = 복합 대입 */
+        static const char *TWO[] = {"==","!=","<=",">=","&&","||","+=","-=","*=","/=","**","@*",NULL};   /* += -= *= /= = 복합 대입 · ** 거듭제곱 · @* 성분끼리 곱 (행렬 · 0.11.1) */
         int two = 0;
         for (int q = 0; TWO[q]; q++) if (src[i] == TWO[q][0] && src[i+1] == TWO[q][1]) { PUSH(T_OP, jb_intern(TWO[q], 2), line); i += 2; two = 1; break; }
         if (two) continue;
-        if (strchr("+-*/%<>=!()[]{};,.|", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
+        if (strchr("+-*/%<>=!()[]{};,.|^\\", c) && c) { PUSH(T_OP, jb_intern(src + i, 1), line); i++; continue; }
         {
             char ch[8] = {0}; int k = 1; if (c >= 0x80) { while (k < 4 && ((unsigned char)src[i+k] & 0xC0) == 0x80) k++; }
             memcpy(ch, src + i, k);

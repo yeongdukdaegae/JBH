@@ -15,7 +15,7 @@ AI = os.path.join(ROOT, 'docs', 'ai')
 JBL = os.path.join(ROOT, 'editor', 'native', 'docs', 'en')
 OUT = os.path.join(ROOT, 'site', 'docs')
 ORDER = ['jawbreaker', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan', 'soundMaster', 'SeongBin', 'YunMint',
-         'jook', 'Terra', 'optix', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager', 'KefRame', 'PageJaw', 'Zerver', 'Store', 'Locmitt']
+         'jook', 'Terra', 'optix', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager', 'KefRame', 'PageJaw', 'Zerver', 'Store', 'Neuron', 'advMath', 'Locmitt']
 
 
 def read(p):
@@ -392,7 +392,9 @@ GROUPS = [
     ('Input, images and sound', [('Canvas', 'mouse, touch, buttons, scenes', 'DisPlayer or obJector'),
             ('Magellan', 'load images, textures, sounds, models, fonts', 'DisPlayer or obJector'), ('soundMaster', 'speakers, sound effects, 3D sound', 'Magellan')]),
     ('Network and data', [('Zerver', 'networking, servers, web APIs', ''), ('Store', 'key and value storage that survives restarts', ''),
-            ('Locmitt', 'play together over LAN or a short code, no server', '')]),
+            ('Locmitt', 'play together over LAN or a short code, no server', ''),
+            ('Neuron', 'machine learning: CSV data, training, validation metrics, prediction', ''),
+            ('advMath', 'renderless complex plane: points, maps, grids, fractals, polynomial roots', '')]),
     ('Web pages', [('PageJaw', 'scrolling web pages', '')]),
 ]
 

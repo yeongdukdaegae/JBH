@@ -1,0 +1,138 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+// (0.11.1) 비대칭 행렬의 고윳값 (comp) · advMath 렌더리스 복소좌표계
+var matrix[2, 2] call rot = [0, -1 | 1, 0];
+var matrix[3, 3] call a = [1, 2, 3 | 4, 5, 6 | 7, 8, 10];
+var matrix[3, 3] call b = [2, -1, 0 | 1, 2, 0 | 0, 0, 3];
+var matrix[2, 2] call sym = [2, 1 | 1, 2];
+var matrix[2, 2] call jor = [1, 1 | 0, 1];
+var matrix[4, 4] call c4 = [0, 0, 0, -1 | 1, 0, 0, 0 | 0, 1, 0, 0 | 0, 0, 1, 0];
+var matrix[20, 20] call R;
+func float para(float x, float k, float c){
+    returnVal(k * x * x + c);
+}
+func int idiv(int n, int d){
+    returnVal(n / d);
+}
+var float call kk = 0.5;
+var float call c0 = -1;
+var dynFunc call inv(float t) = 1 / t;
+func float cub(float x, float p, float q){
+    returnVal(p * x * x * x + q * x);
+}
+var float call pa = 3;
+var float call pb = -2;
+var dynFunc call dcub(float x) = dfc(cub(x, pa, pb));
+run{
+    print("rot " + compEigenValues(rot) + " v1 " + compEigenVector(rot, 1) + " v2 " + compEigenVector(rot, 2));
+    print("a " + compEigenValues(a));
+    print("a v3 " + compEigenVector(a, 3));
+    print("b " + compEigenValues(b) + " v1 " + compEigenVector(b, 1));
+    print("sym " + compEigenValues(sym) + " " + compEigenVector(sym, 2));
+    print("jordan " + compEigenValues(jor) + " " + compEigenVector(jor, 1));
+    print("c4 " + compEigenValues(c4));
+    var float call seed = 11;
+    var int call i = 0;
+    loop [i < 20]{ var int call j = 0; loop [j < 20]{ seed = seed * 16807 % 2147483647; R[i, j] = seed / 2147483647 * 2 - 1; j += 1; } i += 1; }
+    var list call L = compEigenValues(R);
+    var float call worst = 0;
+    var int call k = 1;
+    loop [k <= 20]{
+        var list call v = compEigenVector(R, k);
+        var comp call lam = L[k];
+        i = 0;
+        loop [i < 20]{
+            var comp call s = 0;
+            var int call j = 0;
+            loop [j < 20]{ var comp call vj = v[j + 1]; s = s + R[i, j] * vj; j += 1; }
+            var comp call vi = v[i + 1];
+            if [abs(s - lam * vi) > worst]{ worst = abs(s - lam * vi); }
+            i += 1;
+        }
+        k += 1;
+    }
+    var comp call l1 = L[1];
+    print("random20 resid<1e-12 " + (worst < 0.000000000001) + " first " + l1);
+    avM.setCompCoord("p");
+    avM.setPoint("p", "A", 1 + 1i);
+    avM.setPoint("p", "B", 3);
+    avM.setPoint("p", "C", 2i);
+    print("pts " + avM.pointCount("p") + " A=" + avM.point("p", "A") + " |AB|=" + avM.dist("p", "A", "B") + " angA=" + avM.angle("p", "A"));
+    avM.rotatePoints("p", 90, 0);
+    print("rot90 A=" + avM.point("p", "A") + " B=" + avM.point("p", "B"));
+    avM.mapPoints("p", "mul", 2);
+    avM.mapPoints("p", "add", 1 - 1i);
+    print("mul add A=" + avM.point("p", "A") + " C=" + avM.point("p", "C"));
+    avM.mapPoints("p", "pow", 2);
+    print("sq B=" + avM.point("p", "B"));
+    avM.mobiusPoints("p", 0, 1, 1, 0);
+    print("1/z B=" + avM.point("p", "B"));
+    avM.removePoint("p", "C");
+    print("after remove " + avM.pointCount("p"));
+    print("roots z^2+1 " + avM.roots([1, 0, 1]) + " z^3-1 " + avM.roots([1, 0, 0, -1]));
+    print("roots cpx " + avM.roots([1, -3i, -2]));
+    print("fn " + avM.exp(1i * 3.14159265358979) + " " + avM.sqrt(-4) + " " + avM.log(-1) + " " + avM.conj(3 + 4i) + " " + avM.arg(1i) + " " + avM.polar(2, 90));
+    avM.setField("p", [-2, 1], [-1.5, 1.5], [7, 5]);
+    avM.fillField("p", "mandelbrot", 50);
+    var string call row = "";
+    var int call y = 0;
+    loop [y < avM.fieldHeight("p")]{
+        row = "";
+        var int call x = 0;
+        loop [x < avM.fieldWidth("p")]{ row += avM.fieldCount("p", x, y) + " "; x += 1; }
+        print(row);
+        y += 1;
+    }
+    print("z(0,0)=" + avM.fieldZ("p", 0, 0) + " z(6,4)=" + avM.fieldZ("p", 6, 4));
+    avM.setField("p", [-1.5, 1.5], [-1.5, 1.5], [5, 5]);
+    avM.fillField("p", "newton", [1, 0, 0, -1]);
+    print("newton (4,2) -> " + avM.fieldAt("p", 4, 2) + " in " + avM.fieldCount("p", 4, 2) + " · (0,0) -> " + avM.fieldAt("p", 0, 0));
+    avM.fillField("p", "poly", [1, 0, 1]);
+    print("poly at (2,4)=" + avM.fieldAt("p", 2, 4) + " z=" + avM.fieldZ("p", 2, 4));
+    avM.fillField("p", "julia", [-0.8 + 0.156i, 100]);
+    print("julia center " + avM.fieldCount("p", 2, 2));
+    avM.exportField("p", "out/grid.csv");
+    // 평면은 아이디마다 따로
+    avM.setCompCoord("q");
+    avM.setPoint("q", "A", 5i);
+    print("planes p.A=" + avM.point("p", "A") + " q.A=" + avM.point("q", "A") + " q.has B " + avM.hasPoint("q", "B") + " p.has B " + avM.hasPoint("p", "B") + " q grid " + avM.fieldWidth("q"));
+    avM.setCompCoord("p");
+    print("reset p " + avM.pointCount("p") + " q " + avM.pointCount("q"));
+    avM.removeCompCoord("q");
+    avM.setGrid("p", 0.5);
+    avM.hideCompCoord("p");   // 창 없이 (열지 않은 창을 닫아도 됨)
+    print("grid ok " + avM.pointCount("p"));
+    avM.setGridAxis("p", 1, 0.25);
+    avM.setVector([0, 0], [2, 1], "v1", "p");
+    avM.setVector(1 - 1i, [3, 0.5], "v2", "p", "#33ccff");
+    avM.setVector([0, 0], [1, 1], "v1", "p", 114514);   // 같은 id → 바꿔 놓음
+    avM.setCompCoord("q");
+    avM.setVector([0, 0], [0, 1], "w", "q");
+    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v2") + " " + avM.hasVector("p", "w") + " " + avM.vectorCount("q"));
+    avM.removeVector("p", "v1");
+    print("vec " + avM.vectorCount("p") + " " + avM.hasVector("p", "v1"));
+    avM.clearVectors("p");
+    print("vec " + avM.vectorCount("p"));
+    avM.setZoom("p", 0.25);
+    print("zoom " + avM.zoom("p") + " " + avM.zoom("q"));
+    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));
+    avM.setFuncDisplayed("p", axisY=inv(x));
+    avM.setFuncDisplayed("p", axisY=sqrt(x) + idiv(1, floor(x)));   // 정의 안 되는 곳 (음수 · 0 으로 나눔) 은 끊김
+    avM.setFuncDisplayed("p", axisY=para(x, kk, c0));                  // 같은 자리가 아니면 새 그래프
+    avM.setZoom("p", 3);   // 그래프를 그 배율로 다시 계산
+    avM.setGridAxis("p", 1, 2);
+    print("funcs " + avM.funcCount("p") + " kk " + kk + " c0 " + c0);
+    print("cont " + avM.isContinuous(axisY=para(x, kk, c0), 1) + avM.isContinuous(axisY=inv(x), 0) + avM.isContinuous(axisY=inv(x), 2) + avM.isContinuous(axisY=floor(x), 1) + avM.isContinuous(axisY=floor(x), 1.5) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=tanRad(x), pi() / 2) + avM.isContinuous(axisY=sqrt(x), 0) + avM.isContinuous(axisY=idiv(1, floor(x)), 0.5));
+    avM.clearFuncs("p");
+    print("funcs " + avM.funcCount("p"));
+    // 기호 미분 · 극한 (dfc · lim)
+    print("dfc " + avM.formula(dfc(cub(x, pa, pb))) + " | " + avM.formula(dfc(cub(x, pa, pb), 2)) + " | " + dcub(2) + " | " + avM.coefs(dfc(cub(x, pa, pb))));
+    print("dfc2 " + avM.formula(dfc(ln(x * x + 1))) + " | " + avM.formula(dfc(sin(x))) + " | " + avM.formula(dfc((x + 1) / (x - 1))) + " | " + avM.formula(dfc(x ** x)));
+    print("lim " + lim(sinRad(x) / x, x = 0) + " " + lim((1 - cosRad(x)) / (x * x), x = 0) + " " + lim((1 + 1 / x) ** x, x = inf) + " " + lim((2 * x + 1) / (x - 3), x = inf, -inf) + " " + lim(x * x * x, x = -inf) + " " + avM.formula(lim((pa * x * x + 1) / (2 * x * x - x), x = inf)) + " " + avM.formula(lim(pa * x + pb, x = 2)));
+    print("limprec " + (abs(lim(sinRad(x) / x, x = 0) - 1) + abs(lim((1 - cosRad(x)) / (x * x), x = 0) - 0.5) + abs(lim(tanRad(x) / x, x = 0) - 1) + abs(lim((sqrt(1 + x) - 1) / x, x = 0) - 0.5) + abs(lim((x - sinRad(x)) / (x ** 3), x = 0) - 1 / 6.0) + abs(lim(ln(x) / x, x = inf))) + " cont " + avM.isContinuous(axisY=sinRad(x) / x, 0) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=sqrt(x), 0));   // 기호 극한 = 정확히
+    print("liminf " + (abs(lim(x - sqrt(x * x + x), x = inf) + 0.5) + abs(lim(sqrt(x * x + 3 * x) - x, x = inf) - 1.5) + abs(lim(sqrt(x + 1) - sqrt(x), x = inf)) + abs(lim(sqrt(x * x + x) - sqrt(x * x - x), x = inf) - 1) + abs(lim(x + sqrt(x * x + x), x = -inf) + 0.5) + abs(lim(1 / x - 1 / sinRad(x), x = 0)) + abs(lim(1 / ln(1 + x) - 1 / x, x = 0) - 0.5) + abs(lim(1 / (x - 1) - 2 / (x * x - 1), x = 1) - 0.5) + abs(lim(1 / (sinRad(x) ** 2) - 1 / (x * x), x = 0) - 1 / 3.0)));
+    print("rt " + rt(8, 3) + " " + rt(-8, 3) + " " + rt(32, 5) + " " + rt(8, -3) + " " + lim((rt(x, 3) - 2) / (x - 8), x = 8) + " " + lim(rt(x, 3), x = -inf));
+    print("solve " + (abs(solve(x * x - 2, x = 1) - sqrt(2)) + abs(solve(x * x - 2, x = 0, 5) - sqrt(2)) + abs(solve(cosRad(x) - x, x = 1) - 0.7390851332151607) + abs(solve(x ** 3 - x - 1, x = 1, 2) - 1.324717957244746) + abs(solve(tanRad(x) - x, x = 4, 4.6) - 4.493409457909064) + abs(solve((x - 1) ** 2, x = 3) - 1)) + " " + solve(rt(x, 3) + 2, x = 1));
+    avM.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
+    print("dgraph " + avM.funcCount("p"));
+}

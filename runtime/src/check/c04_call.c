@@ -40,6 +40,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     int ismath = math_n(c->name) >= 0, isstrf; { const char *sg; int r; isstrf = strf_n(c->name, &sg, &r) >= 0; }
     Node *dd;
     int libJaw = !c->lib || (mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker"));
+    if (libJaw && c->name && (!strcmp(c->name, "revMatrix") || !strcmp(c->name, "determinant") || !strcmp(c->name, "eigenValues") || !strcmp(c->name, "eigenVector") || !strcmp(c->name, "isSymmetric") || !strcmp(c->name, "compEigenValues") || !strcmp(c->name, "compEigenVector")) && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))
+        E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: %s)", c->name, !strcmp(c->name, "revMatrix") ? "var matrix[0, 0] call r = revMatrix(m);" : !strcmp(c->name, "determinant") ? "var float call d = determinant(m);" : !strcmp(c->name, "eigenValues") ? "var matrix[0, 0] call L = eigenValues(m);" : !strcmp(c->name, "eigenVector") ? "var matrix[0, 0] call V = eigenVector(m);" : !strcmp(c->name, "isSymmetric") ? "if [isSymmetric(m)]{ … }" : !strcmp(c->name, "compEigenValues") ? "var list call L = compEigenValues(m);" : "var list call v = compEigenVector(m, 1);");
     if (ismath && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var float call y = %s(%s);)", c->name, c->name, math_n(c->name) ? "30" : "");
     if (isstrf && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
@@ -47,6 +49,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
 #define SETSPEC(t, mod) do { np = (t)->n; memcpy(params, (t)->p, sizeof(int) * np); c->target = (mod); } while (0)
     { Info *fv = c->lib ? NULL : look(c->name, sc, ns);
       if (fv && isFn(fv->ty)) { fnvArgs(c, &JB_SIGS[fv->ty - TY_FN], sc, ns); c->target = M_FNV; c->info = fv; return; }   /* f(3); */
+      if (fv && fv->ty == TY_DYN) { dynArgs(c, fv, sc, ns); c->target = M_DYN; c->info = fv; return; }   /* dynFunc f(1, 2); — 매개변수 변수만 바꾸고 값은 버림 */
       fnFieldCall(c, sc, ns); }
     if (!c->lib) {
         Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : taskFunc(M, c->name, &def);
@@ -211,6 +214,14 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(STORE_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Store 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %shas(\"모음\", \"키\") · %scount(\"모음\") · %slength(\"모음\"))", c->name, specList(STORE_FUNCS, pre, 0), pre, pre, pre); }
             SETSPEC(sp, M_JAW); c->store = 1;
+        } else if (!strcmp(al, NN_ID)) {
+            sp = spec(NN_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Neuron 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(NN_FUNCS, pre, 0), NN_VAL_LIST); }
+            SETSPEC(sp, M_JAW); c->nn = 1;
+        } else if (!strcmp(al, ADV_ID)) {
+            sp = spec(ADV_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "advMath 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(ADV_FUNCS, pre, 0), ADV_VAL_LIST); }
+            SETSPEC(sp, M_JAW); c->avm = 1;
         } else if (!strcmp(al, LM_ID)) {
             sp = spec(LM_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Locmitt 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(LM_FUNCS, pre, 0), LM_VAL_LIST); }
@@ -371,6 +382,19 @@ argCheck:;
         if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
     }
+    for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: avM.setFuncDisplayed 의 둘째 값 axisY= 만 */
+        Node *a = c->args.v[i];
+        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous 에서만 씁니다", a->argKey);
+        if (i != 1) E(a, "setFuncDisplayed 의 이름 붙은 값은 둘째 자리입니다 — avM.setFuncDisplayed(\"p\", axisY=f(x, a, b));");
+        if (strcmp(a->argKey, "axisY")) E(a, "setFuncDisplayed 의 이름 붙은 값은 axisY= 입니다 (세로축 = 식 · x 는 가로축 · 받은 이름: %s)", a->argKey);
+    }
+    if (c->avm && !strcmp(c->name, "setVector")) {   /* avM.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
+        if (c->args.n == 4) np = 4;
+        else if (c->args.n != 5) E(c, "setVector 는 값 4개 또는 5개입니다 — avM.setVector([x1, y1], [x2, y2], \"벡터 id\", \"평면 id\", \"#ffcc00\"); (색은 생략 가능 · 받은 값: %d개)", c->args.n);
+        for (int i = 0; i < 2; i++) { Node *a = c->args.v[i];
+            if (a->k == N_MAT && !a->asList && !(a->args.n == 2 || (a->hasDims && a->dims[0] * a->dims[1] == 2)))
+                E(a, "setVector 의 %s 은(는) [x, y] (숫자 두 개) 또는 복소수입니다 (예: [1, 2] · 1 + 2i)", i ? "끝점" : "시작점"); }
+    }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
         !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjPlg"));
@@ -382,7 +406,8 @@ argCheck:;
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
         if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
-        int t = ex(a, sc, ns);
+        int t = (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed")) ? exX(a, sc, ns) : ex(a, sc, ns);
+        if (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed") && t == TY_COMP) t = TY_FLOAT;   /* comp 식도 됨 (허수부가 남는 x 는 정의 안 됨) */
         objCtx = 0;
         if (zh && i == 2) {   /* zer.handle 의 처리 함수: func(compound) 또는 func(compound) string */
             FnSig *S = isFn(t) ? &JB_SIGS[t - TY_FN] : NULL;
@@ -412,6 +437,28 @@ argCheck:;
         Info *i = look(nm, sc, ns);
         if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var compound call %s; 로 먼저 만드세요)", a->str, a->str);
         if (i->ty != TY_COMPOUND) E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
+        c->jinfo = i; c->jname = nm;
+    }
+    if (IS(M_JAW, "setInfinite")) {   /* jaw.setInfinite("n") — 그 int 변수는 선언부터 무한 자릿수 (0.11.1) */
+        Node *a = c->args.v[0];
+        if (a->k != N_STR) E(a, "setInfinite 의 값은 int 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.setInfinite(\"n\");)");
+        Info *i = look(jb_in(a->str), sc, ns);
+        if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var int call %s; 를 먼저)", a->str, a->str);
+        if (i->ty != TY_INT) E(a, "setInfinite 는 int 변수에만 씁니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
+        if (i->param) E(a, "함수의 매개변수 '%s' 는 무한 자릿수로 바꿀 수 없습니다 — 함수 안에서 var int call 로 새 변수를 만들어 받으십시오", a->str);
+        if (i->cap) E(a, "익명 함수가 붙잡은 '%s' 는 무한 자릿수로 바꿀 수 없습니다", a->str);
+        if (i->kind == VK_PUBLIC) E(a, "public 변수 '%s' 는 무한 자릿수로 바꿀 수 없습니다 (파일 · run · 함수 안의 변수만)", a->str);
+        i->inf = 1; c->jinfo = i; c->jname = jb_in(a->str); NINF++;
+    }
+    if (IS(M_JAW, "setMatrixRow") || IS(M_JAW, "setMatrixColumn")) {   /* jaw.setMatrixRow(행 수, "행렬 변수") — 선언에서 0 으로 둔 쪽만 (0.11.1) */
+        int col = !strcmp(c->name, "setMatrixColumn"); Node *a = c->args.v[1];
+        if (a->k != N_STR) E(a, "%s 의 두 번째 값은 행렬 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.%s(5, \"m\");)", c->name, c->name);
+        const char *nm = jb_in(a->str); Info *i = look(nm, sc, ns);
+        if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var matrix[0, 0] call %s; 로 먼저 만드세요)", a->str, a->str);
+        if (i->ty != TY_MATRIX) E(a, "%s 은(는) 행렬 변수에만 씁니다 ('%s' 은(는) %s)", c->name, a->str, ty_name(i->ty));
+        if (i->cap == 1) E(a, "익명 함수가 값으로 붙잡은 '%s' 의 크기는 바꿀 수 없습니다 — ref(%s) 로 붙잡습니다", a->str, a->str);
+        if (i->hasDims && i->dims[col]) E(a, "'%s' 은(는) matrix[%d, %d] 로 %s 수가 정해져 있습니다 — 실행 중에 바꿀 쪽은 선언에서 0 으로 둡니다 (예: var matrix[%s] call %s;)", a->str, i->dims[0], i->dims[1], col ? "열" : "행", col ? "3, 0" : "0, 3", a->str);
+        Node *n0 = c->args.v[0]; if (n0->k == N_NUM && n0->num < 0) E(n0, "%s 수는 0 이상입니다", col ? "열" : "행");
         c->jinfo = i; c->jname = nm;
     }
     if (IS(M_DIS, "setParentOf") || IS(M_DIS, "setChildOf")) {
@@ -542,7 +589,22 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items · itemsRange · keysRange · itemAt 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    int isNn = c->nn && (!strcmp(c->name, "predict") || !strcmp(c->name, "exportModel") || !strcmp(c->name, "history") || !strcmp(c->name, "crossValidate") || !strcmp(c->name, "predictInterval")
+        || !strcmp(c->name, "meanInterval") || !strcmp(c->name, "summary") || !strcmp(c->name, "optimum") || !strcmp(c->name, "importance"));
+    if (isNn) {   /* nn.predict("m", 입력) as ("out") (list · compound · float) · nn.exportModel("m") as ("s") (string) */
+        int pr = !strcmp(c->name, "predict"), hi = !strcmp(c->name, "history"), cv = !strcmp(c->name, "crossValidate") || !strcmp(c->name, "summary") || !strcmp(c->name, "importance"), pv = !strcmp(c->name, "predictInterval") || !strcmp(c->name, "meanInterval"), op = !strcmp(c->name, "optimum");
+        if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"%s\");)", c->name, c->lib, pr ? "predict(\"m\", [0, 1])" : hi ? "history(\"m\")" : cv ? "summary(\"m\")" : pv ? "predictInterval(\"m\", [0, 1])" : op ? "optimum(\"m\", \"x\")" : "exportModel(\"m\")", pr ? "out" : hi ? "h" : cv ? "s" : pv ? "pi" : op ? "o" : "s");
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (pr && i->ty != TY_LIST && i->ty != TY_COMPOUND && i->ty != TY_FLOAT) EL(c->asLine, "nn.predict 는 list · compound (출력 전부) 또는 float (첫 출력) 변수에 넣습니다 ('%s' 은(는) %s · 번호는 nn.classify(…) 식으로)", c->asName, ty_name(i->ty));
+        if (cv && i->ty != TY_COMPOUND) EL(c->asLine, "nn.%s 는 compound 변수에 [[\"이름\", 값], …] 으로 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
+        if (op && i->ty != TY_LIST) EL(c->asLine, "nn.optimum 은 list 변수에 [꼭짓점, 아래, 위, 표준오차, 1 = 최대 · -1 = 최소] 로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (pv && i->ty != TY_LIST && i->ty != TY_COMPOUND) EL(c->asLine, "nn.predictInterval · meanInterval 은 list ([평균, 아래, 위]) 또는 compound (출력마다) 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (hi && i->ty != TY_COMPOUND) EL(c->asLine, "nn.history 는 compound 변수에 [[세대, 손실, 검증 손실], …] 으로 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (!pr && !hi && !cv && !pv && !op && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · meanInterval · crossValidate · summary · optimum · importance · exportModel · history 뒤에)", c->name);
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
@@ -566,18 +628,18 @@ argCheck:;
         c->asInfo = i;
     }
     if (IS(M_DIS, "getVar")) {
-        if (!c->asName) E(c, "getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar(\"yaju\", \"scale[1, 2]\") as s;)");
+        if (!c->asName) E(c, "getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar(\"yaju\", \"scale[0, 1]\") as s;)");
         Info *info = look(c->asName, sc, ns);
         if (!info) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다 (getVar 로 받을 변수를 먼저 만드세요)", c->asName);
         c->asInfo = info;
         Node *nameArg = c->args.v[1];
         if (nameArg->k == N_STR) {
             int key, idx[2];
-            if (!jb_parse_objvar(nameArg->str, &key, idx)) E(nameArg, "getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 \"scale[1, 2]\") — 받은 값: \"%s\"", nameArg->str);
+            if (!jb_parse_objvar(nameArg->str, &key, idx)) E(nameArg, "getVar 이름은 coord(position) · scale · color · text 중 하나입니다 (성분은 \"scale[0, 1]\") — 받은 값: \"%s\"", nameArg->str);
             const char *kn = key == K_POS ? "pos" : key == K_SCALE ? "scale" : key == K_COLOR ? "color" : key == K_TEXT ? "text" : key == K_VEL ? "vel" : key == K_ISTRIG ? "istrig" : "trigid";
-            if (idx[0]) {
+            if (idx[0] >= 0) {
                 if (STR_KEY(key) || key == K_ISTRIG) E(nameArg, "%s 에는 [행, 열] 성분이 없습니다", kn);
-                if (idx[0] != 1 || idx[1] < 1 || idx[1] > 2) E(nameArg, "%s 는 (1, 2) 행렬이라 성분은 [1, 1] 또는 [1, 2] 입니다", key == K_POS ? "coord" : "scale");
+                if (idx[0] != 0 || idx[1] < 0 || idx[1] > 1) E(nameArg, "%s 는 (1, 2) 행렬이라 성분은 [0, 0] 또는 [0, 1] 입니다 (번호는 0 부터)", key == K_POS ? "coord" : "scale");
                 if (!assignable(info->ty, TY_FLOAT)) EL(c->asLine, "행렬 성분(float)은 %s 변수 '%s' 에 넣을 수 없습니다 (float 변수가 필요)", ty_name(info->ty), c->asName);
             } else if (key == K_ISTRIG) {
                 if (!assignable(info->ty, TY_BIT)) EL(c->asLine, "istrigged(bit)는 %s 변수 '%s' 에 넣을 수 없습니다", ty_name(info->ty), c->asName);

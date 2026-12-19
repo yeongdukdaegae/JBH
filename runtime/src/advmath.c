@@ -1,0 +1,1572 @@
+/* advMath (0.11.1) — 고급 수학: 비대칭 행렬의 고윳값 (복소수) · 렌더리스 복소좌표계 (Use advMath call avM;)
+ *
+ * 1. 고윳값 (일반 실수 행렬)  cx_eig — jawbreaker 의 compEigenValues · compEigenVector 와 avM.roots 가 씀
+ *    ① 하우스홀더 반사로 헤센베르크 꼴 (대각 바로 아래 한 줄 밑은 모두 0) 로 바꿈 — 고윳값은 그대로
+ *    ② 복소 이동 QR: H − μI = QR → RQ + μI 를 되풀이하면 대각 아래 줄이 0 으로 줄어 고윳값이 대각에 남음
+ *       (μ = 오른쪽 아래 2 × 2 의 고윳값 중 끝 성분에 가까운 쪽 · 윌킨슨 이동 · 10 번 안 줄면 엉뚱한 이동으로 흔듦)
+ *    ③ 실수 행렬의 복소 고윳값은 켤레 짝 (a ± bi) 으로 나오므로 짝끼리 맞춰 정확히 켤레로 · 아주 작은 허수부는 0
+ *    ④ 고유벡터: (A − λI) x = b 를 되풀이해 풀기 (역반복) — λ 가 정확할수록 한두 번에 그 방향으로 모임
+ *    정렬: 실수부 작은 것부터 · 같으면 허수부 작은 것부터 · 벡터: 길이 1 · 크기가 가장 큰 성분 (같으면 앞 번호) 을 양의 실수로
+ *
+ * 2. 렌더리스 복소좌표계 — 화면 · 창 · GPU 없이 계산만 하는 복소평면 (서버 · --no-box · 웹에서도 똑같이)
+ *    점 (이름 → 복소수) 을 놓고 사상 (z → z + w · z·w · zⁿ · 1/z · eᶻ · 뫼비우스 · 회전) 으로 옮기고 거리 · 각도를 읽음
+ *    격자: 평면을 nx × ny 칸으로 나눠 칸마다 f(z) (다항식 · 거듭제곱 · 지수 · 뫼비우스 · 만델브로 · 쥘리아 · 뉴턴) 를 계산해 둠
+ *    → avM.fieldAt · fieldCount 로 읽거나 avM.exportField 로 CSV — 그리기는 원할 때 따로 (렌더와 계산을 나눔) */
+#include "rt.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+typedef struct { double r, i; } Cx;
+static Cx CX(double r, double i) { Cx z = {r, i}; return z; }
+static Cx cAdd(Cx a, Cx b) { return CX(a.r + b.r, a.i + b.i); }
+static Cx cSub(Cx a, Cx b) { return CX(a.r - b.r, a.i - b.i); }
+static Cx cMul(Cx a, Cx b) { return CX(a.r * b.r - a.i * b.i, a.r * b.i + a.i * b.r); }
+static Cx cConj(Cx a) { return CX(a.r, -a.i); }
+static double cAbs(Cx a) { return hypot(a.r, a.i); }
+static Cx cDivx(Cx a, Cx b) {   /* Smith */
+    if (fabs(b.r) >= fabs(b.i)) { double t = b.i / b.r, d = b.r + b.i * t; return CX((a.r + a.i * t) / d, (a.i - a.r * t) / d); }
+    double t = b.r / b.i, d = b.r * t + b.i; return CX((a.r * t + a.i) / d, (a.i * t - a.r) / d);
+}
+static Cx cSqrtx(Cx a) {   /* 주값 (실수부 ≥ 0) */
+    double m = cAbs(a); if (m == 0) return CX(0, 0);
+    double r = sqrt(0.5 * (m + fabs(a.r))), s = 0.5 * a.i / r;
+    return a.r >= 0 ? CX(r, s) : CX(fabs(s), a.i >= 0 ? r : -r);
+}
+static Cx cExpx(Cx a) { double e = exp(a.r); return CX(e * cos(a.i), e * sin(a.i)); }
+static Cx cLogx(Cx a) { return CX(log(cAbs(a)), atan2(a.i, a.r)); }
+static Cx cPowx(Cx a, Cx b) {
+    if (b.i == 0 && b.r == floor(b.r) && fabs(b.r) <= 1 << 20) {   /* 정수 거듭제곱 = 곱셈 (정확) */
+        long k = (long)b.r; Cx r = CX(1, 0), x = a; unsigned long u = k < 0 ? (unsigned long)(-k) : (unsigned long)k;
+        while (u) { if (u & 1) r = cMul(r, x); x = cMul(x, x); u >>= 1; }
+        return k < 0 ? cDivx(CX(1, 0), r) : r;
+    }
+    if (a.r == 0 && a.i == 0) return CX(0, 0);
+    return cExpx(cMul(b, cLogx(a)));
+}
+static Cx cxOf(Value v, Node *at, const char *what) {
+    if (v.k == V_NUM) return CX(v.u.n, 0);
+    if (v.k == V_CPX) return CX(v.u.cx[0], v.u.cx[1]);
+    if (v.k == V_BIG) return CX(big_dbl(v.u.bg), 0);
+    RT(at, "%s 은(는) 숫자나 복소수 (comp) 입니다", what);
+    return CX(0, 0);
+}
+static Cx unitDeg(double deg) {   /* e^{iθ} (도) — 90 의 배수는 정확히 (1 · i · −1 · −i) */
+    double q = fmod(deg, 360); if (q < 0) q += 360;
+    if (q == 0) return CX(1, 0); if (q == 90) return CX(0, 1); if (q == 180) return CX(-1, 0); if (q == 270) return CX(0, -1);
+    double t = deg * M_PI / 180; return CX(cos(t), sin(t));
+}
+static Value cxVal(Cx z) { return v_cpx(z.r == 0 ? 0 : z.r, z.i == 0 ? 0 : z.i); }   /* -0 → 0 */
+
+/* ───────── 1. 일반 실수 행렬의 고윳값 ───────── */
+/* 복소 기븐스: [c s; −s̄ c] [a; b] = [ρ; 0] (c 는 실수) */
+static void givens(Cx a, Cx b, double *c, Cx *s) {
+    double aa = cAbs(a), bb = cAbs(b);
+    if (bb == 0) { *c = 1; *s = CX(0, 0); return; }
+    if (aa == 0) { *c = 0; *s = CX(1, 0); return; }
+    double r = hypot(aa, bb); *c = aa / r;
+    Cx ph = CX(a.r / aa, a.i / aa); *s = cMul(ph, CX(b.r / r, -b.i / r));
+}
+/* A (n × n · 행 우선) → 고윳값 w (n 개) · 고유벡터 V (n × n · k 열 = w[k] · NULL 이면 안 구함) — 0 = 됨 · -1 = 수렴 안 함 */
+int cx_eig(int n, const double *A, double *wr, double *wi, double *vr, double *vi) {
+    double nrm = 0; for (int i = 0; i < n * n; i++) nrm = fmax(nrm, fabs(A[i]));
+    double *h = malloc(sizeof(double) * (size_t)n * n); memcpy(h, A, sizeof(double) * (size_t)n * n);
+    double *u = malloc(sizeof(double) * (size_t)n);
+    for (int k = 0; k + 2 < n; k++) {   /* ① 하우스홀더: k 열의 k+2 행부터 아래를 0 으로 */
+        double al = 0; for (int i = k + 1; i < n; i++) al += h[i * n + k] * h[i * n + k];
+        al = sqrt(al); if (al == 0) continue;
+        if (h[(k + 1) * n + k] > 0) al = -al;
+        double un = 0; for (int i = k + 1; i < n; i++) { u[i] = h[i * n + k]; } u[k + 1] -= al;
+        for (int i = k + 1; i < n; i++) un += u[i] * u[i];
+        if (un == 0) continue;
+        for (int j = 0; j < n; j++) {   /* H ← (I − 2uuᵀ/uᵀu) H */
+            double t = 0; for (int i = k + 1; i < n; i++) t += u[i] * h[i * n + j];
+            t = 2 * t / un; for (int i = k + 1; i < n; i++) h[i * n + j] -= t * u[i];
+        }
+        for (int i = 0; i < n; i++) {   /* H ← H (I − 2uuᵀ/uᵀu) */
+            double t = 0; for (int j = k + 1; j < n; j++) t += h[i * n + j] * u[j];
+            t = 2 * t / un; for (int j = k + 1; j < n; j++) h[i * n + j] -= t * u[j];
+        }
+        for (int i = k + 2; i < n; i++) h[i * n + k] = 0;
+    }
+    Cx *H = malloc(sizeof(Cx) * (size_t)n * n); for (int i = 0; i < n * n; i++) H[i] = CX(h[i], 0);
+    free(h); free(u);
+    Cx *w = malloc(sizeof(Cx) * (size_t)n); double *cs = malloc(sizeof(double) * (size_t)n); Cx *sn = malloc(sizeof(Cx) * (size_t)n);
+    int hi = n - 1, it = 0, total = 0, ok = 0;
+    while (hi >= 0) {   /* ② 이동 QR */
+        int l = hi;
+        while (l > 0) {
+            double s = cAbs(H[(l - 1) * n + l - 1]) + cAbs(H[l * n + l]); if (s == 0) s = nrm;
+            if (cAbs(H[l * n + l - 1]) <= 1e-16 * s) { H[l * n + l - 1] = CX(0, 0); break; }
+            l--;
+        }
+        if (l == hi) { w[hi] = H[hi * n + hi]; hi--; it = 0; continue; }
+        if (++total > 100 * n + 100) { ok = -1; break; }
+        Cx mu;
+        if (++it % 11 == 0) mu = cAdd(H[hi * n + hi], CX(cAbs(H[hi * n + hi - 1]) * 0.75, cAbs(H[hi * n + hi - 1]) * 0.75));   /* 멈춘 듯하면 흔듦 */
+        else {
+            Cx a = H[(hi - 1) * n + hi - 1], b = H[(hi - 1) * n + hi], c = H[hi * n + hi - 1], d = H[hi * n + hi];
+            Cx tr2 = CX((a.r + d.r) / 2, (a.i + d.i) / 2), df = CX((a.r - d.r) / 2, (a.i - d.i) / 2);
+            Cx sq = cSqrtx(cAdd(cMul(df, df), cMul(b, c)));
+            Cx m1 = cAdd(tr2, sq), m2 = cSub(tr2, sq);
+            mu = cAbs(cSub(m1, d)) <= cAbs(cSub(m2, d)) ? m1 : m2;
+        }
+        for (int k = l; k <= hi; k++) H[k * n + k] = cSub(H[k * n + k], mu);
+        for (int k = l; k < hi; k++) {   /* QR: 아래 줄을 기븐스로 0 으로 (행) */
+            givens(H[k * n + k], H[(k + 1) * n + k], &cs[k], &sn[k]);
+            double c = cs[k]; Cx s = sn[k];
+            for (int j = k; j <= hi; j++) {
+                Cx x = H[k * n + j], y = H[(k + 1) * n + j];
+                H[k * n + j] = cAdd(CX(c * x.r, c * x.i), cMul(s, y));
+                H[(k + 1) * n + j] = cAdd(cMul(CX(-s.r, s.i), x), CX(c * y.r, c * y.i));
+            }
+        }
+        for (int k = l; k < hi; k++) {   /* RQ: 같은 회전을 오른쪽에서 (열) */
+            double c = cs[k]; Cx s = sn[k]; int top = k + 2 < hi ? k + 2 : hi;
+            for (int i = l; i <= top; i++) {
+                Cx x = H[i * n + k], y = H[i * n + k + 1];
+                H[i * n + k] = cAdd(CX(c * x.r, c * x.i), cMul(cConj(s), y));
+                H[i * n + k + 1] = cAdd(cMul(CX(-s.r, -s.i), x), CX(c * y.r, c * y.i));
+            }
+        }
+        for (int k = l; k <= hi; k++) H[k * n + k] = cAdd(H[k * n + k], mu);
+    }
+    free(H); free(cs); free(sn);
+    if (ok) { free(w); return -1; }
+    double tol = 1e-12 * (nrm > 0 ? nrm : 1);
+    for (int k = 0; k < n; k++) if (fabs(w[k].i) <= tol) w[k].i = 0;
+    for (int k = 0; k < n; k++) if (w[k].i > 0) {   /* ③ 켤레 짝 맞추기 */
+        int b = -1; double bd = 0;
+        for (int j = 0; j < n; j++) if (w[j].i < 0) { double d = cAbs(cSub(w[j], cConj(w[k]))); if (b < 0 || d < bd) { b = j; bd = d; } }
+        if (b >= 0 && bd <= 1e-6 * (nrm > 0 ? nrm : 1)) { double re = (w[k].r + w[b].r) / 2, im = (w[k].i - w[b].i) / 2; w[k] = CX(re, im); w[b] = CX(re, -im); }
+    }
+    for (int i = 1; i < n; i++) {   /* 정렬 (안정) */
+        Cx x = w[i]; int j = i;
+        while (j > 0 && (w[j - 1].r > x.r + tol || (fabs(w[j - 1].r - x.r) <= tol && w[j - 1].i > x.i))) { w[j] = w[j - 1]; j--; }
+        w[j] = x;
+    }
+    for (int k = 0; k < n; k++) { wr[k] = w[k].r; wi[k] = w[k].i; }
+    if (vr) {   /* ④ 역반복 */
+        Cx *M = malloc(sizeof(Cx) * (size_t)n * n), *x = malloc(sizeof(Cx) * (size_t)n), *y = malloc(sizeof(Cx) * (size_t)n); int *pv = malloc(sizeof(int) * (size_t)n);
+        double tiny = 1e-14 * (nrm > 0 ? nrm : 1);
+        for (int k = 0; k < n; k++) {
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) M[i * n + j] = CX(A[i * n + j] - (i == j ? w[k].r : 0), i == j ? -w[k].i : 0);
+            for (int c = 0; c < n; c++) {   /* LU · 부분 피벗 · 0 피벗은 아주 작은 값으로 (λ 가 정확하면 일부러 특이) */
+                int p = c; for (int i = c + 1; i < n; i++) if (cAbs(M[i * n + c]) > cAbs(M[p * n + c])) p = i;
+                pv[c] = p;
+                if (p != c) for (int j = 0; j < n; j++) { Cx t = M[c * n + j]; M[c * n + j] = M[p * n + j]; M[p * n + j] = t; }
+                if (cAbs(M[c * n + c]) < tiny) M[c * n + c] = CX(tiny, 0);
+                for (int i = c + 1; i < n; i++) {
+                    Cx f = cDivx(M[i * n + c], M[c * n + c]); M[i * n + c] = f;
+                    for (int j = c + 1; j < n; j++) M[i * n + j] = cSub(M[i * n + j], cMul(f, M[c * n + j]));
+                }
+            }
+            for (int i = 0; i < n; i++) x[i] = CX(1, 0);
+            for (int rep = 0; rep < 3; rep++) {
+                for (int c = 0; c < n; c++) if (pv[c] != c) { Cx t = x[c]; x[c] = x[pv[c]]; x[pv[c]] = t; }
+                for (int i = 0; i < n; i++) { Cx s = x[i]; for (int j = 0; j < i; j++) s = cSub(s, cMul(M[i * n + j], y[j])); y[i] = s; }
+                for (int i = n - 1; i >= 0; i--) { Cx s = y[i]; for (int j = i + 1; j < n; j++) s = cSub(s, cMul(M[i * n + j], x[j])); x[i] = cDivx(s, M[i * n + i]); }
+                double m = 0; for (int i = 0; i < n; i++) m = fmax(m, cAbs(x[i]));
+                if (!(m > 0) || !isfinite(m)) { for (int i = 0; i < n; i++) x[i] = CX(i == k % n, 0); continue; }
+                for (int i = 0; i < n; i++) x[i] = CX(x[i].r / m, x[i].i / m);
+            }
+            double s2 = 0, mx = 0; for (int i = 0; i < n; i++) { s2 += x[i].r * x[i].r + x[i].i * x[i].i; mx = fmax(mx, cAbs(x[i])); }
+            int big = 0; for (int i = 0; i < n; i++) if (cAbs(x[i]) >= mx * (1 - 1e-9)) { big = i; break; }
+            Cx ph = cDivx(CX(cAbs(x[big]), 0), x[big]); double inv = 1 / sqrt(s2);
+            for (int i = 0; i < n; i++) {
+                Cx z = cMul(x[i], ph); z.r *= inv; z.i *= inv;
+                if (fabs(z.r) < 1e-13) z.r = 0;
+                if (fabs(z.i) < 1e-13) z.i = 0;
+                vr[i * n + k] = z.r; vi[i * n + k] = z.i;
+            }
+        }
+        free(M); free(x); free(y); free(pv);
+    }
+    free(w); return 0;
+}
+/* jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) — 행렬 모듈 (run.c) 이 부름 */
+static _Thread_local struct { int n, vec; double *in, *wr, *wi, *vr, *vi; } CE;   /* 마지막 입력 하나 (값 → 벡터를 차례로 불러도 한 번만 계산) */
+Value adv_eigen(const double *a, int n, int vecK, Node *e) {
+    int hit = CE.in && CE.n == n && !memcmp(CE.in, a, sizeof(double) * (size_t)n * n);
+    if (!hit || (vecK && !CE.vec)) {
+        double *wr = malloc(sizeof(double) * (size_t)n), *wi = malloc(sizeof(double) * (size_t)n), *vr = NULL, *vi = NULL;
+        if (vecK) { vr = malloc(sizeof(double) * (size_t)n * n); vi = malloc(sizeof(double) * (size_t)n * n); }
+        if (cx_eig(n, a, wr, wi, vr, vi)) { free(wr); free(wi); free(vr); free(vi); RT(e, "%s: 반복해도 수렴하지 않았습니다", e->name); }
+        free(CE.in); free(CE.wr); free(CE.wi); free(CE.vr); free(CE.vi);
+        CE.n = n; CE.vec = vecK != 0; CE.wr = wr; CE.wi = wi; CE.vr = vr; CE.vi = vi;
+        CE.in = malloc(sizeof(double) * (size_t)n * n); memcpy(CE.in, a, sizeof(double) * (size_t)n * n);
+    }
+    Value L = v_list(0);
+    if (!vecK) for (int k = 0; k < n; k++) list_push(L.u.l, cxVal(CX(CE.wr[k], CE.wi[k])));
+    else for (int i = 0; i < n; i++) list_push(L.u.l, cxVal(CX(CE.vr[i * n + vecK - 1], CE.vi[i * n + vecK - 1])));
+    return L;
+}
+
+/* ───────── 2. 렌더리스 복소좌표계 (Use advMath call avM;) ───────── */
+typedef struct { char *name; Cx z; } Pt;
+typedef struct { char *id; Cx a, b; int rgb; } Vec;
+typedef struct Graph { Node *key; int n; double *xy; int rgb; double sx, si; Env *env; unsigned long eid; } Graph;   /* env · eid = 부른 자리의 환경 (배율이 바뀌면 그 환경이 아직 살아 있을 때 다시 계산) */   /* 함수 그래프: 점 (x, y) 차례 · NaN 쌍 = 끊김 (불연속 · 정의 안 됨) · key = 부른 자리 (같은 자리면 바꿔 놓음) · sx · si = 계산할 때의 픽셀 배율 */   /* 벡터 (화살표) a → b · rgb = 0xRRGGBB (-1 = 기본색) */
+typedef struct {   /* 복소평면 하나 (아이디로 부름) */
+    char *id; int np, cap; Pt *p;
+    double step, stepI; unsigned long seq;   /* 눈금 간격: 가로 (실수축) step · 세로 (허수축) stepI (100 픽셀 = 간격 하나 · 0 = 1) · 바뀔 때마다 seq++ (창이 다시 그릴지 봄) */
+    int nv, capv; Vec *v;
+    int ng, capg; struct Graph *g;   /* 함수 그래프 (setFuncDisplayed) */
+    double zoom;   /* 창의 확대 배율 (원점이 가운데 · 0 = 1) — 눈금선 사이 = 100 × zoom 픽셀 */
+    int gon, nx, ny; double re0, re1, im0, im1; Cx *f; int *cnt;   /* 격자: f = 칸마다 값 · cnt = 반복 수 (만델브로 · 쥘리아 · 뉴턴) */
+} Plane;
+static Plane **PLS; static int nPL, capPL;
+static _Thread_local Plane *cur;   /* 지금 명령이 다루는 평면 */
+#define PL (*cur)
+static Plane *planeFind(const char *id) { for (int i = 0; i < nPL; i++) if (!strcmp(PLS[i]->id, id)) return PLS[i]; return NULL; }
+static void planeOf(Node *idArg, Env *env, Node *at) {   /* 첫 값 = 평면 아이디 → cur */
+    char *id = evs(idArg, env); Plane *q = planeFind(id);
+    if (!q) {
+        char m[512] = ""; for (int i = 0; i < nPL && strlen(m) < 400; i++) { if (i) strcat(m, ", "); strncat(m, PLS[i]->id, 64); }
+        char idc[80]; snprintf(idc, sizeof idc, "%s", id); free(id);
+        RT(at, "복소평면 '%s' 이(가) 없습니다 — avM.setCompCoord(\"%s\"); 로 먼저 만듭니다%s%s%s", idc, idc, nPL ? " (있는 평면: " : "", m, nPL ? ")" : "");
+    }
+    free(id); cur = q;
+}
+static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); for (int i = 0; i < q->nv; i++) free(q->v[i].id); free(q->v); for (int i = 0; i < q->ng; i++) free(q->g[i].xy); free(q->g); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
+static void viewWant(const char *id, int on);
+static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
+static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소평면 '%s' 에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", \"%s\", 1 + 2i); 로 놓음)", PL.id, nm, PL.id, nm); return &PL.p[i]; }
+static int vecIx(Plane *q, const char *id) { for (int i = 0; i < q->nv; i++) if (!strcmp(q->v[i].id, id)) return i; return -1; }
+static Cx argXY(Node *a, Env *env, const char *what) {   /* [x, y] (리스트 · 행렬 한 줄) 또는 복소수 x + yi */
+    Value v = ev(a, env); Cx z = CX(0, 0); int ok = 1;
+    if (v.k == V_NUM || v.k == V_CPX) z = cxOf(v, a, what);
+    else if (v.k == V_LIST) { List *l = v.u.l; if (l->n != 2 || l->items[0].k != V_NUM || l->items[1].k != V_NUM) ok = 0; else z = CX(l->items[0].u.n, l->items[1].u.n); }
+    else if (v.k == V_MAT) { Mat *m = v.u.m; if (m->r * m->c != 2) ok = 0; else z = CX(m->d[0], m->d[1]); }
+    else ok = 0;
+    v_free(&v);
+    if (!ok || !isfinite(z.r) || !isfinite(z.i)) RT(a, "%s 은(는) [x, y] (숫자 두 개) 또는 복소수입니다 (예: [1, 2] · 1 + 2i)", what);
+    return z;
+}
+static int argRGB(Node *a, Env *env) {   /* "#ff8800" · "#f80" · 114514 → 0xRRGGBB */
+    Value v = ev(a, env); char t[16] = "";
+    if (v.k == V_STR) snprintf(t, sizeof t, "%s", v.u.s[0] == '#' ? v.u.s + 1 : v.u.s);
+    else if (v.k == V_NUM) snprintf(t, sizeof t, "%.0f", v.u.n);
+    v_free(&v);
+    size_t L = strlen(t); int ok = L == 3 || L == 6;
+    for (size_t i = 0; i < L; i++) if (!isxdigit((unsigned char)t[i])) ok = 0;
+    if (!ok) RT(a, "색은 헥스코드입니다 (예: \"#ff8800\" · \"#f80\" · 114514)");
+    if (L == 3) { char w[7] = {t[0], t[0], t[1], t[1], t[2], t[2], 0}; memcpy(t, w, 7); }
+    return (int)strtol(t, NULL, 16);
+}
+/* ── 함수 그래프 · 연속 판별: 식 안의 x 를 바꿔 가며 계산 (x = 이 식만의 변수 · 검사기가 범위를 만듦) ── */
+_Thread_local int JB_NANOK;
+typedef struct { Node *e; Env *xe; Slot *xs; long cnt; int nanOld; } Smp;
+static void smpOpen(Smp *S, Node *e, Env *env) {
+    S->e = e; S->cnt = 0; S->xe = env_new(env);
+    S->xs = env_def(S->xe, jb_in("x"), TY_FLOAT, NULL, v_num(0));
+    S->nanOld = JB_NANOK; JB_NANOK = 1;   /* sqrt(-1) · 1/0 · log(0) = 그 x 에서 정의 안 됨 (오류로 멈추지 않음) */
+}
+static void smpClose(Smp *S) { JB_NANOK = S->nanOld; for (int i = 0; i < S->xe->n; i++) { v_free(&S->xe->s[i]->v); free(S->xe->s[i]); } free(S->xe->s); free(S->xe); }
+static double fAt(Smp *S, double x) {
+    S->xs->v = v_num(x); S->cnt++;
+    Value r = ev(S->e, S->xe); double y = NAN;
+    if (r.k == V_NUM) y = r.u.n;
+    else if (r.k == V_CPX) y = fabs(r.u.cx[1]) <= 1e-12 * fmax(1, fabs(r.u.cx[0])) ? r.u.cx[0] : NAN;   /* 허수부가 남으면 그 x 에서는 정의 안 됨 */
+    else { v_free(&r); JB_NANOK = S->nanOld; RT(S->e, "그래프 식은 숫자를 돌려줘야 합니다 (예: axisY=f(x, a, b) · axisY=x * x)"); }
+    v_free(&r); return y;
+}
+typedef struct { double *xy; int n, cap; } Pts;
+static void ptsAdd(Pts *P, double x, double y) { if (P->n + 2 > P->cap) { P->cap = P->cap ? P->cap * 2 : 1024; P->xy = jb_realloc(P->xy, sizeof(double) * (size_t)P->cap); } P->xy[P->n++] = x; P->xy[P->n++] = y; }
+static void ptsBrk(Pts *P) { if (P->n >= 2 && !isnan(P->xy[P->n - 1])) ptsAdd(P, NAN, NAN); }
+/* [x0, x1] 을 반씩 나눠 봄: 이웃 점의 높이 차가 1.5 픽셀 이하가 될 때까지 (연속이면 반드시 줄어듦) · 끝까지 줄지 않으면 뜀 (불연속) → 끊음 */
+static void segRefine(Smp *S, Pts *P, double x0, double y0, double x1, double y1, int d, double si, double lim) {
+    int f0 = isfinite(y0), f1 = isfinite(y1);
+    if (!f0 && !f1) { ptsBrk(P); return; }
+    double w = x1 - x0;
+    if (!f0 || !f1) {   /* 정의역의 끝 (sqrt · log · 1/0): 정의된 쪽으로 가까이 가서 끊음 */
+        if (d >= 40 || w <= 1e-12 * fmax(1, fabs(x0)) || S->cnt > 400000) { if (f1) { ptsBrk(P); ptsAdd(P, x1, y1); } else ptsBrk(P); return; }
+        double xm = x0 + w / 2, ym = fAt(S, xm);
+        segRefine(S, P, x0, y0, xm, ym, d + 1, si, lim); segRefine(S, P, xm, ym, x1, y1, d + 1, si, lim); return;
+    }
+    double dy = fabs(y1 - y0) * si;
+    if (dy <= 1.5 || S->cnt > 400000 || (y0 * si > lim && y1 * si > lim) || (y0 * si < -lim && y1 * si < -lim)) { ptsAdd(P, x1, y1); return; }
+    if (d >= 50 || w <= 4e-16 * fmax(1, fabs(x0))) { ptsBrk(P); ptsAdd(P, x1, y1); return; }   /* 폭이 0 에 가까워도 뜀이 남음 = 불연속 */
+    double xm = x0 + w / 2, ym = fAt(S, xm);
+    segRefine(S, P, x0, y0, xm, ym, d + 1, si, lim); segRefine(S, P, xm, ym, x1, y1, d + 1, si, lim);
+}
+/* x0 에서 연속인가: f(x0) 가 정의되고, 양쪽에서 다가갈 때 차이가 0 으로 줄어듦 (h = 10^-2 … 10^-12) */
+static int contAt(Smp *S, double x0) {
+    double f0 = fAt(S, x0); if (!isfinite(f0)) return 0;
+    double dPrev = -1, d3 = 0, d6 = 0, d12 = 0;
+    for (int k = 2; k <= 12; k++) {
+        double h = pow(10, -k) * fmax(1, fabs(x0)), L = fAt(S, x0 - h), R = fAt(S, x0 + h);
+        if (!isfinite(L) || !isfinite(R)) return 0;
+        double dd = fmax(fabs(L - f0), fabs(R - f0));
+        if (k == 3) d3 = dd; if (k == 6) d6 = dd; if (k == 12) d12 = dd; dPrev = dd;
+    }
+    (void)dPrev;
+    double tol = 1e-6 * fmax(1, fabs(f0));
+    if (d12 <= tol) return 1;
+    return d12 < 0.5 * d6 && d6 < 0.5 * d3;   /* 천천히 줄어도 줄면 연속 (세제곱근 같은 곳) · 그대로면 뜀 */
+}
+/* 그래프 하나를 지금 배율로 계산 — 가로 ±1600 픽셀 (창 3200 픽셀까지) 을 2 픽셀마다 · 구간마다 segRefine */
+static void graphSample(Plane *q, Graph *gr, Node *e, Env *env) {
+    double zm = q->zoom > 0 ? q->zoom : 1, g = 100 * zm, st = q->step > 0 ? q->step : 1;
+    double sx = g / st, si = g / (q->stepI > 0 ? q->stepI : st), X = 1600 / sx;
+    Smp S; smpOpen(&S, e, env); Pts P = {0};
+    int N = 1600; double xp = -X, yp = fAt(&S, xp);
+    if (isfinite(yp)) ptsAdd(&P, xp, yp);
+    for (int i = 1; i <= N; i++) { double xn = -X + 2 * X * i / N, yn = fAt(&S, xn); segRefine(&S, &P, xp, yp, xn, yn, 0, si, 3000); xp = xn; yp = yn; }
+    smpClose(&S);
+    free(gr->xy); gr->xy = P.xy; gr->n = P.n / 2; gr->sx = sx; gr->si = si;
+}
+/* 배율 · 눈금이 바뀜 → 그래프를 다시 계산. 부른 자리의 환경이 지금 환경 (또는 그 바깥) 이면 아직 살아 있으므로 그 값으로 (a, b 도 지금 값)
+ *   · 이미 끝난 블록 · 함수에서 만든 그래프는 예전 점을 그대로 (늘이거나 줄여 그림) — 저장한 환경은 따라가지 않고 지금 환경 쪽만 훑음 (끝난 환경을 읽지 않음) */
+static int graphsRefresh(Plane *q, Env *env) {
+    int n = 0;
+    for (int i = 0; i < q->ng; i++) {
+        Graph *gr = &q->g[i]; int alive = 0;
+        for (Env *e = env; e; e = e->p) if (e == gr->env && e->id == gr->eid) { alive = 1; break; }
+        if (alive) { graphSample(q, gr, gr->key, gr->env); n++; }
+    }
+    if (q->ng && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그래프 다시 계산 %d / %d\n", q->id, n, q->ng);
+    return n;
+}
+static Cx argCx(Node *a, Env *env, const char *what) { Value v = ev(a, env); Cx z = cxOf(v, a, what); v_free(&v); return z; }
+static int listCx(Node *a, Env *env, Cx *dst, int max, const char *what) {   /* list · 행렬 · 숫자 → 복소수 여럿 */
+    Value v = ev(a, env); int n = 0;
+    if (v.k == V_LIST) { for (int i = 0; i < v.u.l->n; i++) { if (n >= max) { v_free(&v); RT(a, "%s 은(는) %d개까지입니다", what, max); } dst[n++] = cxOf(v.u.l->items[i], a, what); } }
+    else if (v.k == V_MAT) { int m = v.u.m->r * v.u.m->c; for (int i = 0; i < m; i++) { if (n >= max) { v_free(&v); RT(a, "%s 은(는) %d개까지입니다", what, max); } dst[n++] = CX(v.u.m->d[i], 0); } }
+    else dst[n++] = cxOf(v, a, what);
+    v_free(&v); return n;
+}
+static Cx mapOne(const char *op, Cx z, Cx w, Node *at) {
+    if (!strcmp(op, "add")) return cAdd(z, w);
+    if (!strcmp(op, "mul")) return cMul(z, w);
+    if (!strcmp(op, "pow")) return cPowx(z, w);
+    if (!strcmp(op, "inv")) { if (z.r == 0 && z.i == 0) RT(at, "0 의 역수 (1/z) 는 없습니다"); return cDivx(CX(1, 0), z); }
+    if (!strcmp(op, "conj")) return cConj(z);
+    if (!strcmp(op, "exp")) return cExpx(z);
+    if (!strcmp(op, "log")) { if (z.r == 0 && z.i == 0) RT(at, "log 0 은 없습니다"); return cLogx(z); }
+    if (!strcmp(op, "sqrt")) return cSqrtx(z);
+    RT(at, "사상은 add · mul · pow · inv · conj · exp · log · sqrt 입니다 (받은 값: %s)", op);
+    return z;
+}
+static Cx mobius(Cx z, const Cx *m, Node *at) {
+    Cx d = cAdd(cMul(m[2], z), m[3]);
+    if (d.r == 0 && d.i == 0) RT(at, "뫼비우스 변환의 분모 cz + d 가 0 입니다 (그 점은 무한대로 감)");
+    return cDivx(cAdd(cMul(m[0], z), m[1]), d);
+}
+static Cx polyAt(const Cx *c, int n, Cx z) { Cx r = CX(0, 0); for (int i = 0; i < n; i++) r = cAdd(cMul(r, z), c[i]); return r; }   /* 높은 차수부터 (호너) */
+/* 다항식의 근: 동반 행렬의 고윳값 (cx_eig) — 계수가 복소수면 뒤랑-케르너 반복 */
+static Value roots(const Cx *c0, int n0, Node *at) {
+    int s = 0; while (s < n0 && c0[s].r == 0 && c0[s].i == 0) s++;
+    const Cx *c = c0 + s; int n = n0 - s;
+    if (n < 2) RT(at, "avM.roots 에는 계수를 2개 이상 (높은 차수부터 · 첫 계수 ≠ 0) 넣습니다 — 예: [1, 0, 1] = z² + 1");
+    if (n < 2) return v_list(0);
+    int d = n - 1, real = 1; for (int i = 0; i < n; i++) if (c[i].i != 0) real = 0;
+    Value L = v_list(0);
+    if (real) {
+        double *A = calloc((size_t)d * d, sizeof(double)), *wr = malloc(sizeof(double) * (size_t)d), *wi = malloc(sizeof(double) * (size_t)d);
+        for (int j = 0; j < d; j++) A[j] = -c[j + 1].r / c[0].r;
+        for (int i = 1; i < d; i++) A[i * d + i - 1] = 1;
+        if (cx_eig(d, A, wr, wi, NULL, NULL)) { free(A); free(wr); free(wi); v_free(&L); RT(at, "avM.roots: 수렴하지 않았습니다"); }
+        for (int k = 0; k < d; k++) list_push(L.u.l, cxVal(CX(wr[k], wi[k])));
+        free(A); free(wr); free(wi); return L;
+    }
+    Cx *z = malloc(sizeof(Cx) * (size_t)d), *m = malloc(sizeof(Cx) * (size_t)n);
+    for (int i = 0; i < n; i++) m[i] = cDivx(c[i], c[0]);
+    double R = 1; for (int i = 1; i < n; i++) R = fmax(R, pow(cAbs(m[i]), 1.0 / i) * 2);
+    for (int k = 0; k < d; k++) z[k] = cMul(CX(R * 0.5, 0), cExpx(CX(0, 2 * M_PI * k / d + 0.4)));
+    for (int it = 0; it < 500; it++) {
+        double mv = 0;
+        for (int k = 0; k < d; k++) {
+            Cx den = CX(1, 0); for (int j = 0; j < d; j++) if (j != k) den = cMul(den, cSub(z[k], z[j]));
+            Cx dz = cDivx(polyAt(m, n, z[k]), den); z[k] = cSub(z[k], dz); mv = fmax(mv, cAbs(dz));
+        }
+        if (mv < 1e-15 * R) break;
+    }
+    for (int i = 1; i < d; i++) { Cx x = z[i]; int j = i; while (j > 0 && (z[j - 1].r > x.r || (z[j - 1].r == x.r && z[j - 1].i > x.i))) { z[j] = z[j - 1]; j--; } z[j] = x; }
+    for (int k = 0; k < d; k++) list_push(L.u.l, cxVal(z[k]));
+    free(z); free(m); return L;
+}
+static int gridIx(Node *e, Node **A, Env *env, int *ix, int *iy) {
+    if (!PL.gon) RT(e, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
+    double x = evn(A[0], env), y = evn(A[1], env);
+    if (x != floor(x) || y != floor(y) || x < 0 || y < 0 || x >= PL.nx || y >= PL.ny) RT(e, "격자 번호는 0 ~ %d, 0 ~ %d 입니다 (받은 값: %g, %g)", PL.nx - 1, PL.ny - 1, x, y);
+    *ix = (int)x; *iy = (int)y; return (int)y * PL.nx + (int)x;
+}
+static Cx cellZ(int ix, int iy) {
+    return CX(PL.nx > 1 ? PL.re0 + (PL.re1 - PL.re0) * ix / (PL.nx - 1) : PL.re0, PL.ny > 1 ? PL.im0 + (PL.im1 - PL.im0) * iy / (PL.ny - 1) : PL.im0);
+}
+static void fillField(const char *kind, Node *pa, Env *env, Node *c) {
+    if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", [실수 시작, 끝], [허수 시작, 끝], [가로 칸, 세로 칸]); 를 먼저", PL.id, PL.id);
+    Cx q[64]; int nq = listCx(pa, env, q, 64, "격자 값");
+    int N = PL.nx * PL.ny;
+    if (!strcmp(kind, "mandelbrot") || !strcmp(kind, "julia")) {   /* z ← z² + c · |z| > 2 면 벗어남 → 그때까지 센 수 */
+        int jul = kind[0] == 'j';
+        if (jul && nq != 2) RT(pa, "julia 는 [c, 최대 반복] 을 넣습니다 (예: [-0.8 + 0.156i, 200])");
+        double mi = jul ? q[1].r : q[0].r;
+        if (mi != floor(mi) || mi < 1 || mi > 100000) RT(pa, "최대 반복은 1 ~ 100000 의 정수입니다");
+        for (int k = 0; k < N; k++) {
+            Cx z0 = cellZ(k % PL.nx, k / PL.nx), z = jul ? z0 : CX(0, 0), cc = jul ? q[0] : z0; int it = 0;
+            while (it < (int)mi && z.r * z.r + z.i * z.i <= 4) { z = cAdd(cMul(z, z), cc); it++; }
+            PL.f[k] = z; PL.cnt[k] = it;
+        }
+        return;
+    }
+    if (!strcmp(kind, "newton")) {   /* 뉴턴 z ← z − p(z)/p'(z) · 값 = 닿은 근 · 수 = 걸린 반복 */
+        if (nq < 2) RT(pa, "newton 에는 다항식 계수 (높은 차수부터 · 2개 이상) 를 넣습니다 — 예: [1, 0, 0, -1] = z³ − 1");
+        Cx dp[64]; int d = nq - 1; for (int i = 0; i < d; i++) dp[i] = cMul(q[i], CX(d - i, 0));
+        for (int k = 0; k < N; k++) {
+            Cx z = cellZ(k % PL.nx, k / PL.nx); int it = 0;
+            for (; it < 100; it++) {
+                Cx dd = polyAt(dp, d, z); if (cAbs(dd) == 0) break;
+                Cx st = cDivx(polyAt(q, nq, z), dd); z = cSub(z, st);
+                if (cAbs(st) < 1e-12 * (1 + cAbs(z))) { it++; break; }
+            }
+            PL.f[k] = z; PL.cnt[k] = it;
+        }
+        return;
+    }
+    if (!strcmp(kind, "mobius") && nq != 4) RT(pa, "mobius 에는 [a, b, c, d] 를 넣습니다 ((az + b) / (cz + d))");
+    if (!strcmp(kind, "poly") && nq < 1) RT(pa, "poly 에는 계수 (높은 차수부터) 를 넣습니다");
+    for (int k = 0; k < N; k++) {
+        Cx z = cellZ(k % PL.nx, k / PL.nx), r;
+        if (!strcmp(kind, "z")) r = z;
+        else if (!strcmp(kind, "poly")) r = polyAt(q, nq, z);
+        else if (!strcmp(kind, "mobius")) { Cx d = cAdd(cMul(q[2], z), q[3]); r = d.r == 0 && d.i == 0 ? CX(INFINITY, 0) : cDivx(cAdd(cMul(q[0], z), q[1]), d); }
+        else if (!strcmp(kind, "inv")) r = z.r == 0 && z.i == 0 ? CX(INFINITY, 0) : cDivx(CX(1, 0), z);
+        else if (!strcmp(kind, "log")) r = z.r == 0 && z.i == 0 ? CX(-INFINITY, 0) : cLogx(z);
+        else if (!strcmp(kind, "pow") || !strcmp(kind, "exp") || !strcmp(kind, "sqrt")) r = kind[0] == 'p' ? cPowx(z, q[0]) : kind[0] == 'e' ? cExpx(z) : cSqrtx(z);
+        else RT(c, "격자 종류는 z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton 입니다 (받은 값: %s)", kind);
+        PL.f[k] = r; PL.cnt[k] = 0;
+    }
+}
+static void num(char *b, double x) {   /* CSV 숫자 — 17 자리 (다시 읽으면 같은 값) · 무한대는 inf */
+    if (isinf(x)) strcpy(b, x > 0 ? "inf" : "-inf"); else if (isnan(x)) strcpy(b, "nan"); else snprintf(b, 32, "%.17g", x == 0 ? 0 : x);
+}
+int avm_stmt(Node *c, Env *env, int *st) {
+    (void)st; const char *n = c->name;
+    if (!strcmp(n, "setCompCoord") || !strcmp(n, "removeCompCoord")) {   /* 아이디로 평면을 만듦 (있으면 비움) · 지움 */
+        char *id = evs(c->args.v[0], env);
+        if (!*id || strlen(id) > 64) { free(id); RT(c->args.v[0], "복소평면 아이디는 1 ~ 64 글자입니다"); }
+        Plane *q = planeFind(id);
+        if (n[0] == 'r') {
+            if (q) { viewWant(q->id, 0); planeClear(q); free(q->id); free(q); int k = 0; while (PLS[k] != q) k++; memmove(PLS + k, PLS + k + 1, sizeof(Plane *) * (size_t)(nPL - k - 1)); nPL--; }
+            free(id); return 1;
+        }
+        if (q) { planeClear(q); free(id); return 1; }
+        if (nPL >= 1000) { free(id); RT(c, "복소평면은 1000 개까지입니다"); }
+        if (nPL == capPL) { capPL = capPL ? capPL * 2 : 8; PLS = jb_realloc(PLS, sizeof(Plane *) * (size_t)capPL); }
+        q = calloc(1, sizeof(Plane)); q->id = id; PLS[nPL++] = q; return 1;
+    }
+    if (!strcmp(n, "setVector")) {   /* avM.setVector([x1, y1], [x2, y2], "벡터 id", "평면 id", 색) — 같은 id 면 바꿔 놓음 */
+        Node **V = c->args.v;
+        Cx a = argXY(V[0], env, "벡터의 시작점"), b = argXY(V[1], env, "벡터의 끝점");
+        char *id = evs(V[2], env);
+        if (!*id || strlen(id) > 64) { free(id); RT(V[2], "벡터 id 는 1 ~ 64 글자입니다"); }
+        int rgb = c->args.n > 4 ? argRGB(V[4], env) : -1;
+        planeOf(V[3], env, V[3]); PL.seq++;
+        int i = vecIx(cur, id);
+        if (i >= 0) { free(id); PL.v[i].a = a; PL.v[i].b = b; PL.v[i].rgb = rgb; return 1; }
+        if (PL.nv >= 100000) { free(id); RT(c, "벡터는 평면마다 100000 개까지입니다"); }
+        if (PL.nv == PL.capv) { PL.capv = PL.capv ? PL.capv * 2 : 8; PL.v = jb_realloc(PL.v, sizeof(Vec) * (size_t)PL.capv); }
+        PL.v[PL.nv++] = (Vec){id, a, b, rgb}; return 1;
+    }
+    planeOf(c->args.v[0], env, c->args.v[0]);
+    Node **A = c->args.v + 1;
+    PL.seq++;   /* 평면이 바뀜 → 열린 창은 다음 프레임에 한 번 다시 그림 */
+    if (!strcmp(n, "setGrid")) {   /* 눈금: 100 픽셀 = 간격 하나 · 5 간격마다 굵은 선 */
+        double g = evn(A[0], env);
+        if (!(g > 0) || !isfinite(g)) RT(A[0], "눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", g);
+        PL.step = PL.stepI = g; graphsRefresh(cur, env); return 1;
+    }
+    if (!strcmp(n, "setGridAxis")) {   /* 축마다 눈금 간격: 가로 (실수축) · 세로 (허수축) */
+        double gr = evn(A[0], env), gi = evn(A[1], env);
+        if (!(gr > 0) || !isfinite(gr)) RT(A[0], "실수축 (가로) 눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", gr);
+        if (!(gi > 0) || !isfinite(gi)) RT(A[1], "허수축 (세로) 눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", gi);
+        PL.step = gr; PL.stepI = gi; graphsRefresh(cur, env); return 1;
+    }
+    if (!strcmp(n, "setZoom")) {   /* 창 확대: 2 = 두 배 크게 · 0.5 = 절반 (점 · 벡터 값은 그대로 · 그래프는 그 배율로 다시 계산) */
+        double z = evn(A[0], env);
+        if (!(z > 0) || !isfinite(z) || z < 1e-4 || z > 1e4) RT(A[0], "확대 배율은 0.0001 ~ 10000 입니다 (받은 값: %g) — 1 = 그대로 · 2 = 두 배", z);
+        PL.zoom = z; graphsRefresh(cur, env); return 1;
+    }
+    if (!strcmp(n, "setFuncDisplayed")) {   /* avM.setFuncDisplayed("p", axisY=f(x, a, b)); — 지금 배율로 계산해 둠 (배율 · 눈금이 바뀌면 다시) */
+        Graph *gr = NULL; for (int i = 0; i < PL.ng; i++) if (PL.g[i].key == A[0]) gr = &PL.g[i];
+        if (!gr) {
+            if (PL.ng >= 256) RT(c, "그래프는 평면마다 256 개까지입니다 — avM.clearFuncs(\"%s\"); 로 지웁니다", PL.id);
+            if (PL.ng == PL.capg) { PL.capg = PL.capg ? PL.capg * 2 : 4; PL.g = jb_realloc(PL.g, sizeof(Graph) * (size_t)PL.capg); }
+            static const int PAL[] = {0x4fc3f7, 0x81c784, 0xffb74d, 0xe57373, 0xba68c8, 0xfff176};
+            gr = &PL.g[PL.ng]; memset(gr, 0, sizeof *gr); gr->key = A[0]; gr->rgb = PAL[PL.ng % 6]; PL.ng++;
+        }
+        gr->env = env; gr->eid = env->id;
+        graphSample(cur, gr, A[0], env); return 1;
+    }
+    if (!strcmp(n, "clearFuncs")) { for (int i = 0; i < PL.ng; i++) free(PL.g[i].xy); PL.ng = 0; return 1; }
+    if (!strcmp(n, "removeVector")) {
+        char *id = evs(A[0], env); int i = vecIx(cur, id);
+        if (i < 0) { char t[80]; snprintf(t, sizeof t, "%s", id); free(id); RT(A[0], "복소평면 '%s' 에 벡터 '%s' 이(가) 없습니다", PL.id, t); }
+        free(id); free(PL.v[i].id); memmove(PL.v + i, PL.v + i + 1, sizeof(Vec) * (size_t)(PL.nv - i - 1)); PL.nv--; return 1;
+    }
+    if (!strcmp(n, "clearVectors")) { for (int i = 0; i < PL.nv; i++) free(PL.v[i].id); PL.nv = 0; return 1; }
+    if (!strcmp(n, "showCompCoord") || !strcmp(n, "hideCompCoord")) { viewWant(PL.id, n[0] == 's'); return 1; }
+    if (!strcmp(n, "setPoint")) {
+        char *nm = evs(A[0], env); Cx z = argCx(A[1], env, "점의 자리");
+        if (!*nm || strlen(nm) > 64) { free(nm); RT(A[0], "점 이름은 1 ~ 64 글자입니다"); }
+        int i = ptIx(nm);
+        if (i >= 0) { PL.p[i].z = z; free(nm); return 1; }
+        if (PL.np >= 100000) { free(nm); RT(c, "점은 100000 개까지입니다"); }
+        if (PL.np == PL.cap) { PL.cap = PL.cap ? PL.cap * 2 : 16; PL.p = jb_realloc(PL.p, sizeof(Pt) * (size_t)PL.cap); }
+        PL.p[PL.np].name = nm; PL.p[PL.np].z = z; PL.np++; return 1;
+    }
+    if (!strcmp(n, "removePoint")) {
+        char *nm = evs(A[0], env); int i = ptIx(nm); free(nm);
+        if (i >= 0) { free(PL.p[i].name); memmove(PL.p + i, PL.p + i + 1, sizeof(Pt) * (size_t)(PL.np - i - 1)); PL.np--; }
+        return 1;
+    }
+    if (!strcmp(n, "clearPoints")) { for (int i = 0; i < PL.np; i++) free(PL.p[i].name); PL.np = 0; return 1; }
+    if (!strcmp(n, "mapPoints")) {
+        char *op = evs(A[0], env); Cx w = argCx(A[1], env, "사상의 값");
+        static const char *OPS[] = {"add", "mul", "pow", "inv", "conj", "exp", "log", "sqrt"}; int okop = 0;
+        for (size_t q = 0; q < sizeof OPS / sizeof *OPS; q++) if (!strcmp(op, OPS[q])) okop = 1;
+        if (!okop) { char m[80]; snprintf(m, sizeof m, "%s", op); free(op); RT(A[0], "사상은 add · mul · pow · inv · conj · exp · log · sqrt 입니다 (받은 값: %s)", m); }
+        for (int i = 0; i < PL.np; i++) PL.p[i].z = mapOne(op, PL.p[i].z, w, c);
+        free(op); return 1;
+    }
+    if (!strcmp(n, "rotatePoints")) {   /* 가운데를 축으로 각도 (도) 만큼 = (z − o)·e^{iθ} + o */
+        Cx r = unitDeg(evn(A[0], env)), o = argCx(A[1], env, "회전 가운데");
+        for (int i = 0; i < PL.np; i++) PL.p[i].z = cAdd(cMul(cSub(PL.p[i].z, o), r), o);
+        return 1;
+    }
+    if (!strcmp(n, "mobiusPoints")) {
+        Cx m[4]; for (int k = 0; k < 4; k++) m[k] = argCx(A[k], env, "뫼비우스 계수");
+        if (cAbs(cSub(cMul(m[0], m[3]), cMul(m[1], m[2]))) == 0) RT(c, "뫼비우스 계수는 ad − bc ≠ 0 이어야 합니다 (0 이면 모든 점이 한 점으로)");
+        for (int i = 0; i < PL.np; i++) PL.p[i].z = mobius(PL.p[i].z, m, c);
+        return 1;
+    }
+    if (!strcmp(n, "setField")) {
+        Cx a[4]; double r[2], im[2], sz[2];
+        for (int k = 0; k < 3; k++) {
+            int m = listCx(A[k], env, a, 4, "격자 범위");
+            if (m != 2) RT(A[k], "%s 은(는) 숫자 두 개입니다", k == 0 ? "실수 범위 [시작, 끝]" : k == 1 ? "허수 범위 [시작, 끝]" : "칸 수 [가로, 세로]");
+            double *t = k == 0 ? r : k == 1 ? im : sz; t[0] = a[0].r; t[1] = a[1].r;
+        }
+        if (sz[0] != floor(sz[0]) || sz[1] != floor(sz[1]) || sz[0] < 1 || sz[1] < 1 || sz[0] * sz[1] > 4000000) RT(A[2], "칸 수는 1 이상의 정수 · 모두 합쳐 4000000 칸까지입니다");
+        if (!(r[0] < r[1]) || !(im[0] < im[1])) RT(c, "범위는 [작은 값, 큰 값] 입니다");
+        free(PL.f); free(PL.cnt);
+        PL.nx = (int)sz[0]; PL.ny = (int)sz[1]; PL.re0 = r[0]; PL.re1 = r[1]; PL.im0 = im[0]; PL.im1 = im[1];
+        PL.f = calloc((size_t)PL.nx * PL.ny, sizeof(Cx)); PL.cnt = calloc((size_t)PL.nx * PL.ny, sizeof(int)); PL.gon = 1;
+        for (int k = 0; k < PL.nx * PL.ny; k++) PL.f[k] = cellZ(k % PL.nx, k / PL.nx);
+        return 1;
+    }
+    if (!strcmp(n, "fillField")) { char *k = evs(A[0], env); fillField(k, A[1], env, c); free(k); return 1; }
+    if (!strcmp(n, "exportField")) {
+        if (!PL.gon) RT(c, "복소평면 '%s' 에 격자가 없습니다 — avM.setField(\"%s\", …); 를 먼저", PL.id, PL.id);
+        char *path = evs(A[0], env);
+        size_t cap = (size_t)PL.nx * PL.ny * 120 + 64, L = 0; char *b = malloc(cap);
+        L += (size_t)sprintf(b, "ix,iy,re,im,f_re,f_im,abs,arg,count\n");
+        for (int k = 0; k < PL.nx * PL.ny; k++) {
+            Cx z = cellZ(k % PL.nx, k / PL.nx), f = PL.f[k]; char s[6][32];
+            num(s[0], z.r); num(s[1], z.i); num(s[2], f.r); num(s[3], f.i); num(s[4], cAbs(f)); num(s[5], atan2(f.i, f.r) * 180 / M_PI);
+            if (L + 300 > cap) { cap *= 2; b = jb_realloc(b, cap); }
+            L += (size_t)sprintf(b + L, "%d,%d,%s,%s,%s,%s,%s,%s,%d\n", k % PL.nx, k / PL.nx, s[0], s[1], s[2], s[3], s[4], s[5], PL.cnt[k]);
+        }
+        int ok = rt_write_text(path, b); free(b);
+        if (!ok) { char m[300]; snprintf(m, sizeof m, "%s", path); free(path); RT(c, "'%s' 에 쓸 수 없습니다 (프로젝트 안의 경로)", m); }
+        free(path); return 1;
+    }
+    return 0;
+}
+static int contSym(Node *e, Env *env, double x0, int *ok);
+Value avm_query(Node *e, Env *env) {
+    if (!strcmp(e->name, "formula")) return sym_formula(e->args.v[0], env);
+    if (!strcmp(e->name, "coefs")) return sym_coefs(e->args.v[0], env);
+    if (!strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → 1 = x0 에서 연속 */
+        double x0 = evn(e->args.v[1], env);
+        int ok, r = contSym(e->args.v[0], env, x0, &ok);
+        if (!ok) { Smp S; smpOpen(&S, e->args.v[0], env); r = contAt(&S, x0); smpClose(&S); }
+        return v_num(r);
+    }
+    const char *n = e->name;
+    if (!strcmp(n, "roots")) { Cx q[257]; int m = listCx(e->args.v[0], env, q, 257, "다항식 계수"); return roots(q, m, e); }
+    if (!strcmp(n, "conj") || !strcmp(n, "exp") || !strcmp(n, "log") || !strcmp(n, "sqrt") || !strcmp(n, "arg")) {
+        Cx z = argCx(e->args.v[0], env, n);
+        if (!strcmp(n, "arg")) return v_num(atan2(z.i, z.r) * 180 / M_PI);
+        if (!strcmp(n, "log") && z.r == 0 && z.i == 0) RT(e, "log 0 은 없습니다");
+        return cxVal(n[0] == 'c' ? cConj(z) : n[0] == 'e' ? cExpx(z) : n[0] == 'l' ? cLogx(z) : cSqrtx(z));
+    }
+    if (!strcmp(n, "polar")) { double r = evn(e->args.v[0], env); Cx u = unitDeg(evn(e->args.v[1], env)); return cxVal(CX(r * u.r, r * u.i)); }
+    planeOf(e->args.v[0], env, e->args.v[0]);
+    Node **A = e->args.v + 1;
+    if (!strcmp(n, "hasVector")) { char *nm = evs(A[0], env); int h = vecIx(cur, nm) >= 0; free(nm); return v_num(h); }
+    if (!strcmp(n, "vectorCount")) return v_num(PL.nv);
+    if (!strcmp(n, "zoom")) return v_num(PL.zoom > 0 ? PL.zoom : 1);
+    if (!strcmp(n, "funcCount")) return v_num(PL.ng);
+    if (!strcmp(n, "hasPoint")) { char *nm = evs(A[0], env); int h = ptIx(nm) >= 0; free(nm); return v_num(h); }
+    if (!strcmp(n, "pointCount")) return v_num(PL.np);
+    if (!strcmp(n, "point") || !strcmp(n, "angle")) {
+        char *nm = evs(A[0], env); Cx z = ptOf(nm, A[0])->z; free(nm);
+        return n[0] == 'p' ? cxVal(z) : v_num(atan2(z.i, z.r) * 180 / M_PI);
+    }
+    if (!strcmp(n, "dist")) {
+        char *a = evs(A[0], env), *b = evs(A[1], env); Cx za = ptOf(a, A[0])->z, zb = ptOf(b, A[1])->z; free(a); free(b);
+        return v_num(cAbs(cSub(za, zb)));
+    }
+    if (!strcmp(n, "fieldWidth") || !strcmp(n, "fieldHeight")) return v_num(!PL.gon ? 0 : n[4] == 'W' ? PL.nx : PL.ny);
+    if (!strcmp(n, "fieldAt") || !strcmp(n, "fieldCount") || !strcmp(n, "fieldZ")) {
+        int ix, iy, k = gridIx(e, A, env, &ix, &iy);
+        return !strcmp(n, "fieldAt") ? cxVal(PL.f[k]) : !strcmp(n, "fieldZ") ? cxVal(cellZ(ix, iy)) : v_num(PL.cnt[k]);
+    }
+    RT(e, "advMath 에 '%s' 값이 없습니다", n);
+    return v_num(0);
+}
+
+/* ───────── 4. 기호 미분 · 극한 (dfc · lim · avM.formula · avM.coefs · 0.11.1) ─────────
+ *   식 (Node) → 기호 나무 (Sym): 숫자 · x · 다른 변수 (그때 값으로 계산) · + − × ÷ ** · 수학 함수
+ *   · 사용자 함수는 몸통이 returnVal 하나면 그 식을 펼침 (매개변수 = 넣은 식) · dynFunc 는 지금 몸통을 펼침
+ *   · 미분: 규칙대로 (곱 · 몫 · 연쇄 · 거듭제곱) → 정리 (숫자 모음 · 0 · 1 · 같은 항 합침)
+ *   · 값: 그때의 x 와 다른 변수 값으로 계산 · 식: avM.formula · 다항식이면 계수: avM.coefs
+ *   · 극한: 다항식 · 유리식은 차수로 (정확히) · 그 밖은 x → c 를 10^-k 로 다가가며 (수치) */
+enum { SY_N, SY_X, SY_V, SY_PI, SY_ADD, SY_MUL, SY_POW, SY_FN };   /* SY_ADD · SY_MUL = 두 항 (a + b · a × b) · 뺄셈 = a + (−1 × b) · 나눗셈 = a × b^−1 */
+enum { F_SIN, F_COS, F_TAN, F_ASIN, F_ACOS, F_ATAN, F_SINR, F_COSR, F_TANR, F_ASINR, F_ACOSR, F_ATANR, F_SQRT, F_LN, F_LOG10, F_ABS, F_NF, F_RT = F_NF };   /* F_RT = rt(u, n) · n (상수) 은 v 에 */
+static const char *FNM[F_NF + 1] = {"sin", "cos", "tan", "asin", "acos", "atan", "sinRad", "cosRad", "tanRad", "asinRad", "acosRad", "atanRad", "sqrt", "ln", "log10", "abs", "rt"};
+typedef struct Sym { int k, f; double v; struct Sym *a, *b; Node *n, *cn; int dyn; struct Sym *nx; } Sym;   /* SY_V: n = 변수 노드 · 계산할 환경: dyn ≥ 0 = dynFunc 의 환경 (SYE) · cn = 펼친 함수를 부른 노드 (그 함수의 파일 · 라이브러리) · 둘 다 없으면 부른 곳 */
+static _Thread_local Sym *SYA;   /* 만든 것 모두 (한 번에 놓음) */
+static _Thread_local Env **SYE; static _Thread_local int nSYE;   /* dynFunc 의 환경 (펼칠 때 적어 둠) */
+static Sym *sy(int k) { Sym *s = jb_calloc(sizeof(Sym)); s->k = k; s->nx = SYA; SYA = s; return s; }
+static Sym *syN(double v) { Sym *s = sy(SY_N); s->v = v; return s; }
+static Sym *syB(int k, Sym *a, Sym *b) { Sym *s = sy(k); s->a = a; s->b = b; return s; }
+static Sym *syF(int f, Sym *a) { Sym *s = sy(SY_FN); s->f = f; s->a = a; return s; }
+static void syFreeAll(void) { while (SYA) { Sym *n = SYA->nx; free(SYA); SYA = n; } free(SYE); SYE = NULL; nSYE = 0; }
+static int syHasX(Sym *s) { if (!s) return 0; if (s->k == SY_X) return 1; return syHasX(s->a) || syHasX(s->b); }
+static int syIsN(Sym *s, double v) { return s->k == SY_N && s->v == v; }
+static int syEq(Sym *a, Sym *b) {
+    if (a->k != b->k) return 0;
+    switch (a->k) {
+    case SY_N: return a->v == b->v;
+    case SY_X: case SY_PI: return 1;
+    case SY_V: return a->n->name == b->n->name && a->cn == b->cn && a->dyn == b->dyn;
+    case SY_FN: return a->f == b->f && a->v == b->v && syEq(a->a, b->a);
+    default: return syEq(a->a, b->a) && syEq(a->b, b->b);
+    }
+}
+/* ── 식 → 기호 ── */
+static _Thread_local int SY_SOFT, SY_FAILED;   /* SY_SOFT = 펼칠 수 없어도 멈추지 않고 SY_FAILED (연속 판별이 기호로 해 볼 때) */
+#define SYERR(at, ...) do { if (SY_SOFT) { SY_FAILED = 1; return syN(NAN); } RT(at, __VA_ARGS__); } while (0)
+typedef struct { const char *nm; Sym *s; } SyBind;   /* 펼친 함수의 매개변수 */
+Env *rt_fn_base(Node *c, Env *env);
+int rt_dyn_parts(Node *c, Env *env, Node **decl, Node **body, Env **denv);
+static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth);
+static Sym *sySimp(Sym *s); static double syEv(Sym *s, double x, Env *env, Node *at);
+static Sym *syInline(Node *c, Env *env, Node *body, const char **pn, int np, Node *bcn, int bdyn, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
+    if (depth > 40) SYERR(c, "dfc · lim: 함수가 너무 깊게 서로 부릅니다 (40 단계) — 자기 자신을 부르는 함수는 식으로 펼칠 수 없습니다");
+    SyBind nb[32]; if (np > 32) SYERR(c, "dfc · lim: 매개변수가 32 개보다 많은 함수는 펼치지 않습니다");
+    for (int i = 0; i < np; i++) { nb[i].nm = pn[i]; nb[i].s = i < c->args.n ? syOf(c->args.v[i], env, bd, nbd, cn, dyn, depth + 1) : syN(0); }
+    return syOf(body, env, nb, np, bcn, bdyn, depth + 1);
+}
+static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
+    switch (e->k) {
+    case N_NUM: if (e->cpx) SYERR(e, "dfc · lim 은 실수 식만 다룹니다 (허수 %s)", e->raw); return syN(e->num);
+    case N_BOOL: return syN(e->num);
+    case N_ID: {
+        for (int i = nbd - 1; i >= 0; i--) if (!strcmp(bd[i].nm, e->name)) return bd[i].s;
+        if (!strcmp(e->name, "x") && !cn && dyn < 0) return sy(SY_X);   /* 맨 바깥 식의 x = 미분 · 극한의 변수 */
+        Sym *s = sy(SY_V); s->n = e; s->cn = cn; s->dyn = dyn; return s;
+    }
+    case N_UN:
+        if (e->op == '-') return syB(SY_MUL, syN(-1), syOf(e->a, env, bd, nbd, cn, dyn, depth));
+        if (e->op == '+') return syOf(e->a, env, bd, nbd, cn, dyn, depth);
+        break;
+    case N_BIN: {
+        Sym *a = syOf(e->a, env, bd, nbd, cn, dyn, depth), *b = syOf(e->b, env, bd, nbd, cn, dyn, depth);
+        switch (e->op) {
+        case '+': return syB(SY_ADD, a, b);
+        case '-': return syB(SY_ADD, a, syB(SY_MUL, syN(-1), b));
+        case '*': return syB(SY_MUL, a, b);
+        case '/': return syB(SY_MUL, a, syB(SY_POW, b, syN(-1)));
+        case 'P': return syB(SY_POW, a, b);
+        }
+        SYERR(e, "dfc · lim 은 + − × ÷ ** 와 수학 함수로 된 식만 다룹니다 (연산 '%c' 는 미분할 수 없음)", e->op == '%' ? '%' : e->op);
+    }
+    case N_CALL: {
+        if (e->isMath) {
+            if (!strcmp(e->name, "pi")) return sy(SY_PI);
+            if (!strcmp(e->name, "rt") && e->args.n == 2) {   /* rt(u, n): n 은 x 가 없는 수 (그때 값) · 2 = sqrt */
+                Sym *ns = sySimp(syOf(e->args.v[1], env, bd, nbd, cn, dyn, depth));
+                if (syHasX(ns)) SYERR(e->args.v[1], "rt(u, n) 의 n 에는 x 를 쓸 수 없습니다 (x 를 지수로 쓰려면 u ** (1 / n))");
+                double n = syEv(ns, 0, env, e); if (!isfinite(n) || n == 0) SYERR(e->args.v[1], "rt 의 n 은 0 이 아닌 수입니다");
+                Sym *u = syOf(e->args.v[0], env, bd, nbd, cn, dyn, depth);
+                if (n == 2) return syF(F_SQRT, u);
+                if (n == 1) return u;
+                Sym *r = syF(F_RT, u); r->v = n; return r;
+            }
+            if (!strcmp(e->name, "pow") && e->args.n == 2) return syB(SY_POW, syOf(e->args.v[0], env, bd, nbd, cn, dyn, depth), syOf(e->args.v[1], env, bd, nbd, cn, dyn, depth));
+            for (int f = 0; f < F_NF; f++) if (!strcmp(e->name, FNM[f]) && e->args.n == 1) return syF(f, syOf(e->args.v[0], env, bd, nbd, cn, dyn, depth));
+            SYERR(e, "%s(…) 은(는) 미분할 수 없습니다 (계단 · 무작위 · 최대 최소는 매끄럽지 않음) — dfc · lim 은 sin · cos · tan · asin · … · sqrt · rt · ln · log10 · abs · pow · pi 와 사칙연산", e->name);
+        }
+        if (e->target == M_DYN) {
+            Node *decl, *body; Env *de;
+            if (!rt_dyn_parts(e, env, &decl, &body, &de)) SYERR(e, "dynFunc '%s' 에 아직 식이 없습니다", e->name);
+            const char *pn[32]; int np = decl->nparams < 32 ? decl->nparams : 32; for (int i = 0; i < np; i++) pn[i] = decl->params[i].name;
+            SYE = jb_realloc(SYE, sizeof(Env *) * (size_t)(nSYE + 1)); SYE[nSYE++] = de;
+            return syInline(e, env, body, pn, np, NULL, nSYE - 1, bd, nbd, cn, dyn, depth);
+        }
+        if (e->tdef && e->target == M_USER) {
+            Node *d = e->tdef;
+            if (d->body.n != 1 || d->body.v[0]->k != N_CALL || !d->body.v[0]->name || strcmp(d->body.v[0]->name, "return") || d->body.v[0]->args.n != 1)
+                SYERR(e, "함수 '%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 — 몸통이 returnVal(식); 한 줄인 함수 · dynFunc 만 (반복문 · 여러 문장은 안 됨)", e->name);
+            const char *pn[32]; int np = d->nparams < 32 ? d->nparams : 32; for (int i = 0; i < np; i++) pn[i] = d->params[i].name;
+            return syInline(e, env, d->body.v[0]->args.v[0], pn, np, e, -1, bd, nbd, cn, dyn, depth);
+        }
+        SYERR(e, "'%s' 은(는) 식으로 펼칠 수 없어 미분할 수 없습니다 (라이브러리 · 메서드 · 함수 값)", e->name ? e->name : "?");
+    }
+    default: break;
+    }
+    SYERR(e, "dfc · lim 은 숫자 식만 다룹니다 (이 꼴은 식으로 바꿀 수 없음)");
+    return NULL;
+}
+static Sym *syRepX(Sym *s, Sym *r) { if (!s) return NULL; if (s->k == SY_X) return r; if (!syHasX(s)) return s; Sym *t = sy(s->k), *keep = t->nx; *t = *s; t->nx = keep; t->a = syRepX(s->a, r); t->b = syRepX(s->b, r); return t; }
+/* ── 정리: 숫자 모음 · 0 · 1 · 같은 항 합침 ── */
+static Sym *sySimp(Sym *s);
+static int addTerms(Sym *s, Sym **t, int n, int max) { if (s->k == SY_ADD) { n = addTerms(s->a, t, n, max); return addTerms(s->b, t, n, max); } if (n < max) t[n++] = s; return n; }
+static int mulFacs(Sym *s, Sym **t, int n, int max) { if (s->k == SY_MUL) { n = mulFacs(s->a, t, n, max); return mulFacs(s->b, t, n, max); } if (n < max) t[n++] = s; return n; }
+static void splitCoef(Sym *s, double *c, Sym **rest) {   /* 3 × a × x → 3 · (a × x) */
+    Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1; Sym *r = NULL;
+    for (int i = 0; i < n; i++) { if (f[i]->k == SY_N) k *= f[i]->v; else r = r ? syB(SY_MUL, r, f[i]) : f[i]; }
+    *c = k; *rest = r;
+}
+static Sym *sySimp(Sym *s) {
+    switch (s->k) {
+    case SY_N: case SY_X: case SY_V: case SY_PI: return s;
+    case SY_FN: {
+        Sym *a = sySimp(s->a);
+        if (a->k == SY_N) { double xs[2] = {a->v, s->v}; double v = math_call(FNM[s->f], xs); if (isfinite(v) && (v == round(v) || s->f == F_ABS)) return syN(v); }   /* 깔끔한 값만 숫자로 (sqrt(4) = 2 · sin(0) = 0 · rt(8, 3) = 2) */
+        if (a == s->a) return s;
+        Sym *r = syF(s->f, a); r->v = s->v; return r;
+    }
+    case SY_POW: {
+        Sym *a = sySimp(s->a), *b = sySimp(s->b);
+        if (syIsN(b, 0)) return syN(1);
+        if (syIsN(b, 1)) return a;
+        if (syIsN(a, 0) && b->k == SY_N && b->v > 0) return syN(0);
+        if (syIsN(a, 1)) return syN(1);
+        if (a->k == SY_N && b->k == SY_N) { double v = pow(a->v, b->v); if (isfinite(v)) return syN(v); }
+        if (a->k == SY_POW && b->k == SY_N && a->b->k == SY_N && (b->v == round(b->v))) return sySimp(syB(SY_POW, a->a, syN(a->b->v * b->v)));   /* (u^2)^3 = u^6 (정수 지수만) */
+        if (b->k == SY_N && b->v == round(b->v) && b->v >= 2 && fmod(b->v, 2) == 0 && a->k == SY_FN && a->f == F_SQRT) return sySimp(syB(SY_POW, a->a, syN(b->v / 2)));   /* (√u)^2 = u */
+        if (b->k == SY_N && b->v == round(b->v) && fabs(b->v) <= 64 && a->k == SY_MUL) {   /* (k f g)^n = k^n f^n g^n (정수 지수만) */
+            Sym *f[64]; int n = mulFacs(a, f, 0, 64); Sym *r = NULL;
+            for (int i = 0; i < n; i++) { Sym *q = sySimp(syB(SY_POW, f[i], b)); r = r ? syB(SY_MUL, r, q) : q; }
+            return sySimp(r);
+        }
+        return syB(SY_POW, a, b);
+    }
+    case SY_MUL: {
+        Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = 1;
+        Sym *g[64]; double e[64]; int m = 0;   /* 같은 밑끼리 지수를 더함: x × x = x^2 */
+        for (int i = 0; i < n; i++) {
+            Sym *t = sySimp(f[i]);
+            if (t->k == SY_MUL) { Sym *f2[64]; int n2 = mulFacs(t, f2, 0, 64); for (int j = 0; j < n2 && n < 64; j++) f[n++] = f2[j]; continue; }
+            if (t->k == SY_N) { k *= t->v; continue; }
+            Sym *base = t; double ex = 1; Sym *symEx = NULL;
+            if (t->k == SY_POW) { if (t->b->k == SY_N) { base = t->a; ex = t->b->v; } else symEx = t->b; }
+            int j = -1; if (!symEx) for (int q = 0; q < m; q++) if (g[q] && syEq(g[q], base)) { j = q; break; }
+            if (j >= 0) e[j] += ex; else if (m < 64) { g[m] = symEx ? t : base; e[m] = symEx ? 1 : ex; m++; }
+        }
+        if (k == 0) return syN(0);
+        Sym *r = NULL;
+        for (int q = 0; q < m; q++) { if (e[q] == 0) continue; Sym *t = e[q] == 1 ? g[q] : sySimp(syB(SY_POW, g[q], syN(e[q]))); if (t->k == SY_N) { k *= t->v; continue; } r = r ? syB(SY_MUL, r, t) : t; }
+        if (!r) return syN(k);
+        return k == 1 ? r : syB(SY_MUL, syN(k), r);
+    }
+    case SY_ADD: {
+        Sym *t[128]; int n = addTerms(s, t, 0, 128); double k = 0;
+        Sym *rs[128]; double cs[128]; int m = 0;
+        for (int i = 0; i < n; i++) {
+            Sym *u = sySimp(t[i]);
+            if (u->k == SY_ADD) { Sym *t2[128]; int n2 = addTerms(u, t2, 0, 128); for (int j = 0; j < n2 && n < 128; j++) t[n++] = t2[j]; continue; }
+            if (u->k == SY_N) { k += u->v; continue; }
+            double c; Sym *r; splitCoef(u, &c, &r); if (!r) { k += c; continue; }
+            int j = -1; for (int q = 0; q < m; q++) if (syEq(rs[q], r)) { j = q; break; }
+            if (j >= 0) cs[j] += c; else if (m < 128) { rs[m] = r; cs[m] = c; m++; }
+        }
+        Sym *r = NULL;
+        for (int q = 0; q < m; q++) { if (cs[q] == 0) continue; Sym *u = cs[q] == 1 ? rs[q] : syB(SY_MUL, syN(cs[q]), rs[q]); r = r ? syB(SY_ADD, r, u) : u; }
+        if (k != 0 || !r) { Sym *c = syN(k); r = r ? syB(SY_ADD, r, c) : c; }
+        return r;
+    }
+    }
+    return s;
+}
+/* ── 미분 ── */
+static Sym *syD(Sym *s, Node *at) {
+    switch (s->k) {
+    case SY_N: case SY_V: case SY_PI: return syN(0);
+    case SY_X: return syN(1);
+    case SY_ADD: return syB(SY_ADD, syD(s->a, at), syD(s->b, at));
+    case SY_MUL: return syB(SY_ADD, syB(SY_MUL, syD(s->a, at), s->b), syB(SY_MUL, s->a, syD(s->b, at)));
+    case SY_POW: {
+        Sym *u = s->a, *v = s->b; int hu = syHasX(u), hv = syHasX(v);
+        if (!hu && !hv) return syN(0);
+        if (!hv) return syB(SY_MUL, syB(SY_MUL, v, syB(SY_POW, u, syB(SY_ADD, v, syN(-1)))), syD(u, at));   /* v u^(v−1) u' */
+        if (!hu) return syB(SY_MUL, syB(SY_MUL, s, syF(F_LN, u)), syD(v, at));                           /* a^v ln a · v' */
+        return syB(SY_MUL, s, syB(SY_ADD, syB(SY_MUL, syD(v, at), syF(F_LN, u)), syB(SY_MUL, v, syB(SY_MUL, syD(u, at), syB(SY_POW, u, syN(-1))))));   /* u^v (v' ln u + v u'/u) */
+    }
+    case SY_FN: {
+        Sym *u = s->a, *du = syD(u, at), *r; Sym *D2R = syB(SY_MUL, sy(SY_PI), syN(1.0 / 180)), *R2D = syB(SY_MUL, syN(180), syB(SY_POW, sy(SY_PI), syN(-1)));
+        Sym *one_u2 = syB(SY_ADD, syN(1), syB(SY_MUL, syN(-1), syB(SY_POW, u, syN(2))));
+        switch (s->f) {
+        case F_SINR: r = syF(F_COSR, u); break;
+        case F_COSR: r = syB(SY_MUL, syN(-1), syF(F_SINR, u)); break;
+        case F_TANR: r = syB(SY_POW, syF(F_COSR, u), syN(-2)); break;
+        case F_SIN: r = syB(SY_MUL, D2R, syF(F_COS, u)); break;
+        case F_COS: r = syB(SY_MUL, syB(SY_MUL, syN(-1), D2R), syF(F_SIN, u)); break;
+        case F_TAN: r = syB(SY_MUL, D2R, syB(SY_POW, syF(F_COS, u), syN(-2))); break;
+        case F_ASINR: r = syB(SY_POW, one_u2, syN(-0.5)); break;
+        case F_ACOSR: r = syB(SY_MUL, syN(-1), syB(SY_POW, one_u2, syN(-0.5))); break;
+        case F_ATANR: r = syB(SY_POW, syB(SY_ADD, syN(1), syB(SY_POW, u, syN(2))), syN(-1)); break;
+        case F_ASIN: r = syB(SY_MUL, R2D, syB(SY_POW, one_u2, syN(-0.5))); break;
+        case F_ACOS: r = syB(SY_MUL, syB(SY_MUL, syN(-1), R2D), syB(SY_POW, one_u2, syN(-0.5))); break;
+        case F_ATAN: r = syB(SY_MUL, R2D, syB(SY_POW, syB(SY_ADD, syN(1), syB(SY_POW, u, syN(2))), syN(-1))); break;
+        case F_SQRT: r = syB(SY_MUL, syN(0.5), syB(SY_POW, syF(F_SQRT, u), syN(-1))); break;
+        case F_LN: r = syB(SY_POW, u, syN(-1)); break;
+        case F_LOG10: r = syB(SY_POW, syB(SY_MUL, u, syF(F_LN, syN(10))), syN(-1)); break;
+        case F_ABS: r = syB(SY_MUL, u, syB(SY_POW, syF(F_ABS, u), syN(-1))); break;
+        case F_RT: r = syB(SY_MUL, syB(SY_MUL, s, syN(1 / s->v)), syB(SY_POW, u, syN(-1))); break;   /* rt(u, n)' = rt(u, n) / (n u) · u' (u ≠ 0 · 홀수 n 의 음수 쪽도) */   /* u / |u| — u = 0 에서는 정의 안 됨 (미분할 수 없음) */
+        default: RT(at, "미분할 수 없는 함수입니다"); r = NULL;
+        }
+        return syB(SY_MUL, r, du);
+    }
+    }
+    return syN(0);
+}
+/* ── 값 ── */
+static double syEv(Sym *s, double x, Env *env, Node *at) {
+    switch (s->k) {
+    case SY_N: return s->v;
+    case SY_X: return x;
+    case SY_PI: return M_PI;
+    case SY_V: {
+        Env *e = s->dyn >= 0 ? SYE[s->dyn] : s->cn ? rt_fn_base(s->cn, env) : env;
+        Value v = ev(s->n, e); double r = v.k == V_NUM ? v.u.n : v.k == V_CPX && v.u.cx[1] == 0 ? v.u.cx[0] : NAN; v_free(&v);
+        if (isnan(r)) RT(s->n, "dfc · lim: 변수 '%s' 은(는) 숫자여야 합니다", s->n->name);
+        return r;
+    }
+    case SY_ADD: return syEv(s->a, x, env, at) + syEv(s->b, x, env, at);
+    case SY_MUL: return syEv(s->a, x, env, at) * syEv(s->b, x, env, at);
+    case SY_POW: { double a = syEv(s->a, x, env, at), b = syEv(s->b, x, env, at); return b == -1 ? 1 / a : b == 2 ? a * a : pow(a, b); }
+    case SY_FN: { double xs[2] = {syEv(s->a, x, env, at), s->v}; return math_call(FNM[s->f], xs); }
+    }
+    return NAN;
+}
+/* ── 글자 (avM.formula) ── */
+typedef struct { char *s; size_t n, cap; } SB;
+static void sbAdd(SB *b, const char *t) { size_t L = strlen(t); if (b->n + L + 1 > b->cap) { b->cap = (b->n + L + 1) * 2; b->s = jb_realloc(b->s, b->cap); } memcpy(b->s + b->n, t, L + 1); b->n += L; }
+static int syPrec(Sym *s) { switch (s->k) { case SY_ADD: return 1; case SY_MUL: return 2; case SY_POW: return s->b->k == SY_N && s->b->v < 0 ? 2 : 4; case SY_N: return s->v < 0 ? 3 : 9; default: return 9; } }
+static void syStr(Sym *s, SB *b, int outer);
+static void numStr(SB *b, double v) { char *t = fmt_float(v); sbAdd(b, t); free(t); }
+static void mulStr(Sym *s, SB *b, double neg) {   /* 곱: 숫자 × 분자 인수 / 분모 인수 — neg = −1 이면 부호를 뒤집어 씀 (뺄셈 쪽) */
+    Sym *f[64]; int n = mulFacs(s, f, 0, 64); double k = neg;
+    Sym *nu[64], *de[64]; int nn = 0, nd = 0;
+    for (int i = 0; i < n; i++) {
+        if (f[i]->k == SY_N) { k *= f[i]->v; continue; }
+        if (f[i]->k == SY_POW && f[i]->b->k == SY_N && f[i]->b->v < 0) de[nd++] = f[i]->b->v == -1 ? f[i]->a : syB(SY_POW, f[i]->a, syN(-f[i]->b->v));
+        else nu[nn++] = f[i];
+    }
+    double kd = 1;   /* 1/180 → 분모 180 */
+    if (k != 0 && fabs(k) < 1) { double r = 1 / fabs(k); if (fabs(r - round(r)) < 1e-9 * r && r < 1e9) { kd = round(r); k = k > 0 ? 1 : -1; } }
+    if (k < 0) { sbAdd(b, "-"); k = -k; }
+    int any = 0;
+    if (k != 1 || !nn) { numStr(b, k); any = 1; }
+    for (int i = 0; i < nn; i++) { if (any) sbAdd(b, " * "); syStr(nu[i], b, 3); any = 1; }
+    if (nd || kd != 1) {
+        sbAdd(b, " / ");
+        int cnt = nd + (kd != 1); if (cnt > 1) sbAdd(b, "(");
+        int w = 0; if (kd != 1) { numStr(b, kd); w = 1; }
+        for (int i = 0; i < nd; i++) { if (w) sbAdd(b, " * "); syStr(de[i], b, 3); w = 1; }
+        if (cnt > 1) sbAdd(b, ")");
+    }
+}
+static void syStr(Sym *s, SB *b, int outer) {
+    int p = syPrec(s), par = p < outer; if (par) sbAdd(b, "(");
+    switch (s->k) {
+    case SY_N: numStr(b, s->v); break;
+    case SY_X: sbAdd(b, "x"); break;
+    case SY_PI: sbAdd(b, "pi()"); break;
+    case SY_V: sbAdd(b, s->n->name); break;
+    case SY_FN: sbAdd(b, FNM[s->f]); sbAdd(b, "("); syStr(s->a, b, 0); if (s->f == F_RT) { sbAdd(b, ", "); numStr(b, s->v); } sbAdd(b, ")"); break;
+    case SY_ADD: {
+        Sym *t[128]; int n = addTerms(s, t, 0, 128);
+        for (int i = 0; i < n; i++) {
+            double c; Sym *r; splitCoef(t[i], &c, &r);
+            if (i == 0) { if (t[i]->k == SY_MUL) mulStr(t[i], b, 1); else syStr(t[i], b, 2); continue; }
+            if (c < 0) { sbAdd(b, " - "); if (!r) numStr(b, -c); else mulStr(t[i], b, -1); }
+            else { sbAdd(b, " + "); if (t[i]->k == SY_MUL) mulStr(t[i], b, 1); else syStr(t[i], b, 2); }
+        }
+        break;
+    }
+    case SY_MUL: mulStr(s, b, 1); break;
+    case SY_POW:
+        if (s->b->k == SY_N && s->b->v < 0) { mulStr(s, b, 1); break; }
+        if (syIsN(s->b, 0.5)) { sbAdd(b, "sqrt("); syStr(s->a, b, 0); sbAdd(b, ")"); break; }
+        syStr(s->a, b, 5); sbAdd(b, " ** "); syStr(s->b, b, 5); break;
+    }
+    if (par) sbAdd(b, ")");
+}
+/* ── 다항식이면 계수 (낮은 차수부터 · 계수는 x 가 없는 기호) ── */
+static int syPoly(Sym *s, Sym **c, int max) {   /* → 차수 + 1 (0 = 다항식 아님) */
+    if (!syHasX(s)) { c[0] = s; return 1; }
+    switch (s->k) {
+    case SY_X: if (max < 2) return 0; c[0] = syN(0); c[1] = syN(1); return 2;
+    case SY_ADD: {
+        Sym *a[65], *b[65]; int na = syPoly(s->a, a, max), nb = syPoly(s->b, b, max); if (!na || !nb) return 0;
+        int n = na > nb ? na : nb; for (int i = 0; i < n; i++) c[i] = i < na && i < nb ? syB(SY_ADD, a[i], b[i]) : i < na ? a[i] : b[i]; return n;
+    }
+    case SY_MUL: {
+        Sym *a[65], *b[65]; int na = syPoly(s->a, a, max), nb = syPoly(s->b, b, max); if (!na || !nb || na + nb - 1 > max) return 0;
+        int n = na + nb - 1; for (int i = 0; i < n; i++) c[i] = syN(0);
+        for (int i = 0; i < na; i++) for (int j = 0; j < nb; j++) c[i + j] = syB(SY_ADD, c[i + j], syB(SY_MUL, a[i], b[j]));
+        return n;
+    }
+    case SY_POW: {
+        if (s->b->k != SY_N || s->b->v < 0 || s->b->v != round(s->b->v) || s->b->v > 64) return 0;
+        Sym *a[65]; int na = syPoly(s->a, a, max); if (!na) return 0;
+        int k = (int)s->b->v; Sym *r[65]; int nr = 1; r[0] = syN(1);
+        for (int t = 0; t < k; t++) {
+            if (nr + na - 1 > max) return 0;
+            Sym *q[65]; int nq = nr + na - 1; for (int i = 0; i < nq; i++) q[i] = syN(0);
+            for (int i = 0; i < nr; i++) for (int j = 0; j < na; j++) q[i + j] = syB(SY_ADD, q[i + j], syB(SY_MUL, r[i], a[j]));
+            for (int i = 0; i < nq; i++) r[i] = q[i]; nr = nq;
+        }
+        for (int i = 0; i < nr; i++) c[i] = r[i]; return nr;
+    }
+    default: return 0;
+    }
+}
+
+/* ── 미분 · 극한 · 식 · 계수: 부르는 곳 ── */
+static int limSame(double a, double b) { if (isinf(a) || isinf(b)) return a == b; return a == b || fabs(a - b) <= 1e-6 * fmax(1, fmax(fabs(a), fabs(b))); }
+static Sym *syBuild(Node *e, Env *env) { return syOf(e, env, NULL, 0, NULL, -1, 0); }
+static double xNow(Env *env, Node *at) {   /* dfc 의 값 = 지금 x 에서 */
+    Slot *s = env_get(env, jb_in("x"));
+    if (!s) RT(at, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (axisY= · dynFunc f(float x) · 함수의 매개변수 x · var float call x) 에서 씁니다");
+    if (s->v.k != V_NUM) RT(at, "dfc: x 는 숫자여야 합니다");
+    return s->v.u.n;
+}
+static Sym *syDer(Node *e, Env *env, int order, Node *at) {
+    Sym *s = sySimp(syBuild(e, env));
+    for (int i = 0; i < order; i++) s = sySimp(syD(s, at));
+    return s;
+}
+/* 극한 (수치): x → c (c 유한 · 한쪽 sd = ±1) 또는 x → ±∞ (inf = ±1) */
+static double limNum(Sym *s, double c, int sd, int inf, Env *env, Node *at, int *ok) {
+    /* t = 0.1 · 2^-k 로 다가가며 (x = c ± t · max(1, |c|) · 또는 x = ±1/t) 리처드슨 외삽 — 오차가 t 의 거듭제곱 꼴이면 값이 자리 잡기 전에 극한을 짐작 */
+    enum { NK = 18, NJ = 8 };
+    double y[NK], T[NK][NJ];
+    for (int k = 0; k < NK; k++) { double t = 0.1 * ldexp(1, -k), x = inf ? inf / t : c + sd * t * fmax(1, fabs(c)); y[k] = syEv(s, x, env, at); }
+    *ok = 1;
+    double best = NAN, be = INFINITY;
+    for (int i = 0; i < NK; i++) {
+        T[i][0] = y[i];
+        for (int j = 1; j < NJ && j <= i; j++) {
+            T[i][j] = T[i][j - 1] + (T[i][j - 1] - T[i - 1][j - 1]) / (ldexp(1, j) - 1);
+            if (!isfinite(T[i][j]) || !isfinite(T[i][j - 1])) continue;
+            double e = fabs(T[i][j] - T[i][j - 1]) + fabs(T[i][j] - T[i - 1][j - 1]);
+            if (e < be) { be = e; best = T[i][j]; }
+        }
+    }
+    if (isfinite(best) && be <= 1e-10 * fmax(1, fabs(best))) return fabs(best) <= 10 * be ? 0 : best;
+    /* 외삽이 안 맞는 꼴 (√t · 흔들림): 10^-k 로 다가가 처음 자리 잡는 곳 · Aitken */
+    double z[16]; int n = 0;
+    for (int k = 1; k <= 14; k++) { double x = inf ? inf * pow(10, k) : c + sd * pow(10, -k - 1) * fmax(1, fabs(c)); if (!inf && x == c) break; z[n++] = syEv(s, x, env, at); }
+    for (int i = 2; i < n; i++) {
+        if (!isfinite(z[i]) || !isfinite(z[i - 1]) || !isfinite(z[i - 2])) continue;
+        double d1 = z[i - 1] - z[i - 2], d2 = z[i] - z[i - 1];
+        if (fabs(d2) <= 1e-7 * fmax(1, fabs(z[i]))) {
+            double L = z[i];
+            if (fabs(d2) < fabs(d1) && d2 - d1 != 0) { double t = z[i] - d2 * d2 / (d2 - d1); if (isfinite(t) && fabs(t - z[i]) <= 10 * fabs(d2)) L = t; }
+            if (fabs(L) <= 10 * fabs(d2) || fabs(L) < 1e-12) L = 0;
+            return L;
+        }
+    }
+    int last = n - 1; while (last >= 0 && isnan(z[last])) last--;
+    if (last < 3) { *ok = 0; return NAN; }
+    double A = z[last], B = z[last - 2];
+    if (isinf(A)) return A;
+    if (fabs(A) > 1e6 && fabs(A) > 10 * fabs(B) && (A > 0) == (B > 0)) return A > 0 ? INFINITY : -INFINITY;
+    *ok = 0; return NAN;
+}
+/* ── 극한 (기호): 넣어 보기 · 0/0 · ∞/∞ 는 로피탈 · 0·∞ · 1^∞ · 0^0 · ∞^0 은 바꿔서 · NaN = 이 길로는 모름 (수치로) ── */
+static double sideH(double c) { return 1e-8 * fmax(1, fabs(c)); }
+static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d);
+static void splitND(Sym *f, Sym **num, Sym **den) {   /* 곱 → 분자 · 분모 (지수가 음수인 인수) */
+    Sym *t[64]; int n = mulFacs(f, t, 0, 64); Sym *nu = NULL, *de = NULL;
+    for (int i = 0; i < n; i++) {
+        if (t[i]->k == SY_POW && t[i]->b->k == SY_N && t[i]->b->v < 0) { Sym *q = t[i]->b->v == -1 ? t[i]->a : syB(SY_POW, t[i]->a, syN(-t[i]->b->v)); de = de ? syB(SY_MUL, de, q) : q; }
+        else nu = nu ? syB(SY_MUL, nu, t[i]) : t[i];
+    }
+    *num = nu ? nu : syN(1); *den = de;
+}
+static double sgnNear(Sym *f, double c, int sd, Env *env, Node *at) {   /* c 의 그쪽 가까이에서 f 의 부호 */
+    for (int k = 8; k <= 14; k += 2) { double h = pow(10, -k) * fmax(1, fabs(c)), v = syEv(f, c + sd * h, env, at); if (isfinite(v) && v != 0) return v > 0 ? 1 : -1; }
+    return 0;
+}
+/* 펼치기: 곱을 합에 나눠 곱함 ((a + b) c = ac + bc) · 작은 정수 거듭제곱의 합도 · 항이 너무 많아지면 그대로 */
+static _Thread_local int EXN;
+static Sym *syExpand(Sym *s) {
+    if (++EXN > 4000) return s;
+    switch (s->k) {
+    case SY_ADD: return syB(SY_ADD, syExpand(s->a), syExpand(s->b));
+    case SY_MUL: {
+        Sym *a = sySimp(syExpand(s->a)), *b = sySimp(syExpand(s->b));
+        if (a->k == SY_ADD) return syB(SY_ADD, syExpand(syB(SY_MUL, a->a, b)), syExpand(syB(SY_MUL, a->b, b)));
+        if (b->k == SY_ADD) return syB(SY_ADD, syExpand(syB(SY_MUL, a, b->a)), syExpand(syB(SY_MUL, a, b->b)));
+        return syB(SY_MUL, a, b);
+    }
+    case SY_POW: {
+        Sym *a = sySimp(syExpand(s->a));
+        if (a->k == SY_ADD && s->b->k == SY_N && s->b->v >= 2 && s->b->v <= 4 && s->b->v == round(s->b->v)) { Sym *r = a; for (int i = 1; i < (int)s->b->v; i++) r = syExpand(syB(SY_MUL, r, a)); return r; }
+        return syB(SY_POW, a, s->b);
+    }
+    default: return s;
+    }
+}
+static Sym *syEx(Sym *s) { EXN = 0; return sySimp(syExpand(sySimp(s))); }
+static int isSqrt(Sym *s, Sym **u) { if (s->k == SY_FN && s->f == F_SQRT) { *u = s->a; return 1; } if (s->k == SY_POW && syIsN(s->b, 0.5)) { *u = s->a; return 1; } return 0; }
+/* g × e: 합에는 항마다 · √u 를 인수로 가진 항은 g 를 √ 안으로 (g · √u = sgn(g) · √(g² u)) — ∞ · 0 이 서로 지워지게 */
+static Sym *syMulIn(Sym *g, Sym *e, double gs) {
+    e = sySimp(e);
+    if (e->k == SY_ADD) { Sym *t[128]; int n = addTerms(e, t, 0, 128); Sym *r = NULL; for (int i = 0; i < n; i++) { Sym *q = syMulIn(g, t[i], gs); r = r ? syB(SY_ADD, r, q) : q; } return sySimp(r); }
+    Sym *f[64]; int n = mulFacs(e, f, 0, 64), qi = -1; Sym *u = NULL;
+    for (int i = 0; i < n; i++) if (isSqrt(f[i], &u)) { qi = i; break; }
+    if (qi < 0 || !gs) return syEx(syB(SY_MUL, g, e));
+    Sym *in = syEx(syB(SY_MUL, syB(SY_MUL, g, g), u)), *r = syB(SY_MUL, syN(gs), syF(F_SQRT, in));
+    for (int i = 0; i < n; i++) if (i != qi) r = syB(SY_MUL, r, f[i]);
+    return sySimp(r);
+}
+static Sym *syRecip(Sym *g) {   /* 1 / (k · f1^p1 · …) = (1/k) · f1^−p1 · … — sySimp 이 (a b)^−1 을 풀지 않으므로 */
+    Sym *f[64]; int n = mulFacs(sySimp(g), f, 0, 64); Sym *r = NULL;
+    for (int i = 0; i < n; i++) {
+        Sym *q;
+        if (f[i]->k == SY_N) q = syN(1 / f[i]->v);
+        else if (f[i]->k == SY_POW && f[i]->b->k == SY_N) q = f[i]->b->v == -1 ? f[i]->a : syB(SY_POW, f[i]->a, syN(-f[i]->b->v));
+        else q = syB(SY_POW, f[i], syN(-1));
+        r = r ? syB(SY_MUL, r, q) : q;
+    }
+    return sySimp(r ? r : syN(1));
+}
+static Sym *domTerm(Sym *e, double c, int sd, Env *env, Node *at) {   /* 합에서 c 가까이 가장 큰 항 (곱 · 거듭제곱 하나) */
+    Sym *t[128]; int n = addTerms(sySimp(e), t, 0, 128); Sym *best = NULL; double bv = -1;
+    double h = 1e-6 * fmax(1, fabs(c));
+    for (int i = 0; i < n; i++) { if (!syHasX(t[i])) continue; double v = fabs(syEv(t[i], c + sd * h, env, at)); if (isfinite(v) && v > bv) { bv = v; best = t[i]; } }
+    return best;
+}
+static double limQuot(Sym *num, Sym *den, double c, int sd, Env *env, Node *at, int d) {
+    if (d > 10) return NAN;
+    double a = limS(num, c, sd, env, at, d + 1), b = limS(den, c, sd, env, at, d + 1);
+    if (isnan(a) || isnan(b)) return NAN;
+    if (b != 0 && isfinite(b)) return a / b;
+    if (isinf(b) && isfinite(a)) return 0;
+    if (b == 0 && a != 0) { double sg = sgnNear(den, c, sd, env, at); if (!sg) return NAN; return ((a > 0) == (sg > 0)) ? INFINITY : -INFINITY; }
+    if (isinf(a) && isinf(b) && d < 8) {   /* ∞/∞: 분자에서 가장 큰 항 g 로 위아래를 나눔 (√ 안으로도) — 로피탈이 같은 꼴을 되풀이하는 것 (√ 가 든 식) 을 피함 */
+        Sym *g = domTerm(num, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { double r = limQuot(syMulIn(gi, num, gs), syMulIn(gi, den, gs), c, sd, env, at, d + 2); if (!isnan(r)) return r; }
+        }
+    }
+    /* 0/0 · ∞/∞ → 로피탈: 분자 · 분모를 각각 미분 */
+    Sym *n2 = sySimp(syD(num, at)), *d2 = sySimp(syD(den, at));
+    return limQuot(n2, d2, c, sd, env, at, d + 1);
+}
+static double fnLim(int f, double u, Sym *arg, double c, int sd, Env *env, Node *at) {
+    if (isinf(u)) {
+        switch (f) {
+        case F_ATANR: return u > 0 ? M_PI / 2 : -M_PI / 2;
+        case F_ATAN: return u > 0 ? 90 : -90;
+        case F_SQRT: case F_LN: case F_LOG10: return u > 0 ? INFINITY : NAN;
+        case F_ABS: return INFINITY;
+        default: return NAN;   /* sin · cos · tan 은 흔들림 (극한 없음 · 수치가 판단) */
+        }
+    }
+    if ((f == F_LN || f == F_LOG10) && u == 0) return sgnNear(arg, c, sd, env, at) > 0 ? -INFINITY : NAN;
+    if (f == F_TANR && fabs(cos(u)) < 1e-9) return NAN;
+    if (f == F_TAN && fabs(cos(u * M_PI / 180)) < 1e-9) return NAN;
+    double xs[2] = {u, 0}; double v = math_call(FNM[f], xs);
+    if (f == F_SQRT && u == 0) return sgnNear(arg, c, sd, env, at) >= 0 ? 0 : NAN;
+    return isfinite(v) ? v : NAN;
+}
+/* ∞ − ∞: 로그는 하나로 (ln u − ln v = ln(u/v)) · 분수는 통분 · √ 가 든 항은 켤레 ((R + S)(R − S) = R² − S²) · 그래도 안 되면 가장 큰 항으로 묶음 */
+static double limInfInf(Sym *f, double c, int sd, Env *env, Node *at, int d) {
+    if (d > 30) return NAN;
+    Sym *t[128]; int n = addTerms(sySimp(f), t, 0, 128);
+    {   /* 로그 */
+        Sym *rest = NULL, *prod = NULL; int nl = 0;
+        for (int i = 0; i < n; i++) { double k; Sym *r; splitCoef(t[i], &k, &r);
+            if (r && r->k == SY_FN && r->f == F_LN) { Sym *q = k == 1 ? r->a : syB(SY_POW, r->a, syN(k)); prod = prod ? syB(SY_MUL, prod, q) : q; nl++; }
+            else rest = rest ? syB(SY_ADD, rest, t[i]) : t[i]; }
+        if (nl >= 2) {
+            double L = limS(sySimp(syF(F_LN, sySimp(prod))), c, sd, env, at, d + 1), R = rest ? limS(rest, c, sd, env, at, d + 1) : 0;
+            if (!isnan(L) && !isnan(R) && !(isinf(L) && isinf(R) && L != R)) return L + R;
+        }
+    }
+    {   /* √ 켤레: 항 하나가 k √u 면 R + S = (R² − S²) / (R − S) */
+        for (int i = 0; i < n; i++) {
+            double k; Sym *r, *u; splitCoef(t[i], &k, &r); if (!r || !isSqrt(r, &u)) continue;
+            Sym *R = NULL; for (int j = 0; j < n; j++) if (j != i) R = R ? syB(SY_ADD, R, t[j]) : t[j];
+            if (!R) break;
+            Sym *num = syEx(syB(SY_ADD, syB(SY_POW, R, syN(2)), syB(SY_MUL, syN(-k * k), u)));
+            Sym *den = sySimp(syB(SY_ADD, R, syB(SY_MUL, syN(-k), r)));
+            double v = limQuot(num, den, c, sd, env, at, d + 1); if (!isnan(v)) return v;
+            break;
+        }
+    }
+    {   /* 분수: 통분 */
+        int anyDen = 0; Sym *nu[128], *de[128];
+        for (int i = 0; i < n; i++) { Sym *num, *den; splitND(t[i], &num, &den); nu[i] = num; de[i] = den ? den : syN(1); if (den) anyDen = 1; }
+        if (anyDen && n <= 6) {
+            Sym *N = NULL, *D = syN(1);
+            for (int i = 0; i < n; i++) { Sym *q = nu[i]; for (int j = 0; j < n; j++) if (j != i) q = syB(SY_MUL, q, de[j]); N = N ? syB(SY_ADD, N, q) : q; D = syB(SY_MUL, D, de[i]); }
+            double r = limQuot(syEx(N), syEx(D), c, sd, env, at, d + 1); if (!isnan(r)) return r;
+        }
+    }
+    {   /* 가장 큰 항 g 로 묶음: g (1 + 나머지 / g) */
+        Sym *g = domTerm(f, c, sd, env, at);
+        if (g) {
+            Sym *gi = syRecip(g); double gs = sgnNear(gi, c, sd, env, at);
+            if (gs) { Sym *in = syMulIn(gi, f, gs); double a = limS(g, c, sd, env, at, d + 1), b = limS(in, c, sd, env, at, d + 1);
+                if (!isnan(a) && !isnan(b)) { if (b != 0) return a * b; return limQuot(in, gi, c, sd, env, at, d + 1); } }
+        }
+    }
+    return NAN;
+}
+static double limS(Sym *f, double c, int sd, Env *env, Node *at, int d) {   /* x → c (한쪽 sd) · c 는 유한 */
+    if (d > 40) return NAN;
+    if (!syHasX(f)) return syEv(f, c, env, at);
+    {   /* 이어진 곳이면 넣은 값 (그쪽 가까이도 같은지 봄) */
+        double v = syEv(f, c, env, at);
+        if (isfinite(v)) { double w = syEv(f, c + sd * sideH(c), env, at); if (isfinite(w) && fabs(w - v) <= 1e-5 * fmax(1, fabs(v))) return v; }
+    }
+    switch (f->k) {
+    case SY_X: return c;
+    case SY_ADD: {
+        double a = limS(f->a, c, sd, env, at, d + 1), b = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(a) || isnan(b)) return NAN;
+        if (isinf(a) && isinf(b) && a != b) return limInfInf(f, c, sd, env, at, d);   /* ∞ − ∞ */
+        return a + b;
+    }
+    case SY_MUL: {
+        Sym *num, *den; splitND(f, &num, &den);
+        if (den) return limQuot(num, den, c, sd, env, at, d + 1);
+        double a = limS(f->a, c, sd, env, at, d + 1), b = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(a) || isnan(b)) return NAN;
+        if ((a == 0 && isinf(b)) || (isinf(a) && b == 0)) { Sym *z = a == 0 ? f->a : f->b, *w = a == 0 ? f->b : f->a; return limQuot(z, syB(SY_POW, w, syN(-1)), c, sd, env, at, d + 1); }   /* 0·∞ = 0 / (1/∞) */
+        return a * b;
+    }
+    case SY_POW: {
+        if (f->b->k == SY_N && f->b->v < 0) return limQuot(syN(1), f->b->v == -1 ? f->a : syB(SY_POW, f->a, syN(-f->b->v)), c, sd, env, at, d + 1);
+        double u = limS(f->a, c, sd, env, at, d + 1), v = limS(f->b, c, sd, env, at, d + 1);
+        if (isnan(u) || isnan(v)) return NAN;
+        if ((u == 1 && isinf(v)) || (u == 0 && v == 0) || (isinf(u) && v == 0)) {   /* 1^∞ · 0^0 · ∞^0 → e^(lim v ln u) */
+            double L = limS(sySimp(syB(SY_MUL, f->b, syF(F_LN, f->a))), c, sd, env, at, d + 1);
+            return isnan(L) ? NAN : exp(L);
+        }
+        if (u == 0) { if (v > 0) return 0; double sg = sgnNear(f->a, c, sd, env, at); if (sg > 0) return INFINITY; return NAN; }
+        double r = pow(u, v); return isnan(r) ? NAN : r;
+    }
+    case SY_FN: {
+        double u = limS(f->a, c, sd, env, at, d + 1); if (isnan(u)) return NAN;
+        if (f->f == F_RT) {   /* rt(u, n): 홀수 n 은 부호 그대로 · 짝수 n 은 u ≥ 0 쪽만 */
+            int odd = f->v == floor(f->v) && fmod(fabs(f->v), 2) == 1;
+            if (isinf(u)) { if (f->v < 0) return (u > 0 || odd) ? 0 : NAN; return u > 0 ? INFINITY : odd ? -INFINITY : NAN; }
+            if (u == 0) { if (f->v < 0) { double sg = sgnNear(f->a, c, sd, env, at); return sg > 0 ? INFINITY : (sg < 0 && odd) ? -INFINITY : NAN; } if (!odd && sgnNear(f->a, c, sd, env, at) < 0) return NAN; return 0; }
+            double v = jb_rt(u, f->v); return isfinite(v) ? v : NAN;
+        }
+        return fnLim(f->f, u, f->a, c, sd, env, at);
+    }
+    }
+    return NAN;
+}
+static double limSymAt(Sym *s, double c, int inf, int sd, Env *env, Node *at) {   /* 기호로: 유한 c 는 한쪽 sd · ±∞ 는 x = 1/t (t → 0 그쪽) */
+    if (!inf) return limS(s, c, sd, env, at, 0);
+    Sym *t = sySimp(syRepX(s, syB(SY_POW, sy(SY_X), syN(-1))));
+    return limS(t, 0, inf, env, at, 0);
+}
+/* 극한 (식): 유리식 · 다항식이면 x → ±∞ 를 차수로 · x → c 는 넣어서 (분모가 0 이 아니면) */
+static Sym *limSym(Sym *s, double c, int inf, Env *env, Node *at) {
+    Sym *num = s, *den = syN(1);
+    if (s->k == SY_MUL) {   /* a × b^−1 꼴 */
+        Sym *f[64]; int n = mulFacs(s, f, 0, 64); num = NULL; den = NULL;
+        for (int i = 0; i < n; i++) { if (f[i]->k == SY_POW && f[i]->b->k == SY_N && f[i]->b->v < 0) { Sym *t = f[i]->b->v == -1 ? f[i]->a : syB(SY_POW, f[i]->a, syN(-f[i]->b->v)); den = den ? syB(SY_MUL, den, t) : t; } else num = num ? syB(SY_MUL, num, f[i]) : f[i]; }
+        if (!num) num = syN(1); if (!den) den = syN(1);
+    } else if (s->k == SY_POW && s->b->k == SY_N && s->b->v == -1) { num = syN(1); den = s->a; }
+    Sym *pc[65], *qc[65]; int np = syPoly(num, pc, 64), nq = syPoly(den, qc, 64);
+    if (!np || !nq) {
+        if (inf || !syHasX(s)) return NULL;
+        return NULL;
+    }
+    for (int i = 0; i < np; i++) pc[i] = sySimp(pc[i]);
+    for (int i = 0; i < nq; i++) qc[i] = sySimp(qc[i]);
+    while (np > 1 && syIsN(pc[np - 1], 0)) np--;
+    while (nq > 1 && syIsN(qc[nq - 1], 0)) nq--;
+    if (inf) {
+        if (np < nq) return syN(0);
+        if (np == nq) return sySimp(syB(SY_MUL, pc[np - 1], syB(SY_POW, qc[nq - 1], syN(-1))));
+        double lead = syEv(pc[np - 1], 0, env, at) / syEv(qc[nq - 1], 0, env, at); int odd = (np - nq) % 2;
+        return syN(((lead > 0) != (inf < 0 && odd)) ? INFINITY : -INFINITY);
+    }
+    return NULL;   /* 유한한 c: 수치로 (0/0 · 한쪽만 등을 함께 봄) */
+}
+static double limOne(Sym *s, double c, Env *env, Node *at, Sym **form) {   /* x → c (±∞ 포함) · 두 쪽이 같아야 */
+    int inf = isinf(c) ? (c > 0 ? 1 : -1) : 0;
+    Sym *f = limSym(s, c, inf, env, at);
+    if (f) { if (form) *form = f; return syEv(f, 0, env, at); }
+    if (inf) {
+        double sv = limSymAt(s, 0, inf, 0, env, at);
+        if (!isnan(sv)) { if (form) *form = syN(sv); return sv; }
+        int ok; double v = limNum(s, 0, 0, inf, env, at, &ok);
+        if (!ok) RT(at, "lim: x → %s 에서 극한이 없습니다 (값이 한 곳으로 모이지 않음 · 예: sin(x))", inf > 0 ? "inf" : "-inf");
+        if (form) *form = syN(v);
+        return v;
+    }
+    int okL = 1, okR = 1; double L = limSymAt(s, c, 0, -1, env, at), R = limSymAt(s, c, 0, 1, env, at);
+    if (isnan(L)) L = limNum(s, c, -1, 0, env, at, &okL);
+    if (isnan(R)) R = limNum(s, c, 1, 0, env, at, &okR);
+    char cs[40]; { char *t = fmt_float(c); snprintf(cs, sizeof cs, "%s", t); free(t); }
+    if (!okL || !okR) RT(at, "lim: x → %s 에서 극한이 없습니다 (%s 값이 한 곳으로 모이지 않거나 정의되지 않음)", cs, !okL ? "왼쪽" : "오른쪽");
+    if (!limSame(L, R)) { char *a = fmt_float(L), *b = fmt_float(R); char m[160]; snprintf(m, sizeof m, "왼쪽 %s · 오른쪽 %s", a, b); free(a); free(b); RT(at, "lim: x → %s 의 왼쪽 · 오른쪽 극한이 다릅니다 (%s)", cs, m); }
+    double v = (L + R) / 2; if (isinf(L)) v = L;
+    if (form) {   /* x 를 c 로 넣은 식이 그 값이면 그 식 (a 같은 변수가 남음) · 아니면 숫자 */
+        Sym *t = NULL; double direct = syEv(s, c, env, at);
+        if (isfinite(direct) && fabs(direct - v) <= 1e-9 * fmax(1, fabs(v))) { Sym *cs2 = syN(c); t = sySimp(syRepX(s, cs2)); }
+        *form = t ? t : syN(v);
+    }
+    return v;
+}
+static double limTarget(Node *a, Env *env) {
+    if (a->k == N_ID && !strcmp(a->name, "inf")) return INFINITY;
+    if (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf")) return -INFINITY;
+    return evn(a, env);
+}
+static double limAll(Node *e, Env *env, Sym **form) {   /* lim(식, x = c) · lim(식, x = c1, c2) — 둘이 같을 때만 */
+    Sym *s = sySimp(syBuild(e->args.v[0], env));
+    double c1 = limTarget(e->args.v[1], env);
+    Sym *f1 = NULL; double v1 = limOne(s, c1, env, e, form ? &f1 : NULL);
+    if (e->args.n > 2) {
+        double c2 = limTarget(e->args.v[2], env); Sym *f2 = NULL; double v2 = limOne(s, c2, env, e, form ? &f2 : NULL);
+        if (!limSame(v1, v2)) {
+            char *a = fmt_float(c1), *b = fmt_float(c2), *p = fmt_float(v1), *q = fmt_float(v2); char m[200]; snprintf(m, sizeof m, "x → %s: %s · x → %s: %s", a, p, b, q); free(a); free(b); free(p); free(q);
+            RT(e, "lim: 두 방향의 극한이 다릅니다 (%s) — 하나씩 따로 구합니다", m);
+        }
+    }
+    if (form) *form = f1;
+    return v1;
+}
+/* 연속 판별 (기호): f(x0) 가 정의되고 왼쪽 · 오른쪽 극한이 f(x0) 와 같음 · 펼칠 수 없거나 기호로 모르면 *ok = 0 (수치로) */
+static int contSym(Node *e, Env *env, double x0, int *ok) {
+    *ok = 0; SY_SOFT = 1; SY_FAILED = 0;
+    Sym *s = sySimp(syBuild(e, env)); SY_SOFT = 0;
+    if (SY_FAILED) { syFreeAll(); return 0; }
+    double f0 = syEv(s, x0, env, e);
+    if (!isfinite(f0)) { syFreeAll(); *ok = 1; return 0; }
+    double L = limSymAt(s, x0, 0, -1, env, e), R = limSymAt(s, x0, 0, 1, env, e);
+    syFreeAll();
+    if (isnan(L) || isnan(R)) return 0;
+    *ok = 1;
+    double tol = 1e-12 * fmax(1, fabs(f0));
+    return fabs(L - f0) <= tol && fabs(R - f0) <= tol;
+}
+/* solve (0.11.1): f(x) = 0 인 x
+ *   solve(f(x), x = x0): 뉴턴 (기울기는 기호 미분 · 0 이면 수치) · 걸음은 |f| 가 줄 때까지 반씩 (멀리 튀지 않게) · 걸음이 double 의 끝자리만큼 작아지면 멈춤
+ *   solve(f(x), x = a, b): f(a) · f(b) 부호가 다르면 반씩 나눠 이웃한 두 double 까지 (구간 안의 근 · 끝자리까지 정확)
+ *   끝: 이웃 double 중 |f| 가 가장 작은 것 · |f| 가 0 근처가 아니면 근이 아님 (오류 · 1/x 의 0 같은 끊긴 곳도) */
+static double sF(Sym *f, double x, Env *env, Node *at) { return syEv(f, x, env, at); }
+/* 두 배 정밀도 (double-double · 약 32자리) 로 f 를 계산 — 근 후보 (이웃한 double) 중 진짜 가까운 것을 고를 때만
+ *   + − × ÷ · 정수 거듭제곱 · sqrt · pi 는 두 배로 · 그 밖의 함수는 double (오차가 그 함수의 값 하나뿐) */
+typedef struct { double h, l; } DD;
+static DD ddS(double a, double b) { double s = a + b, z = s - a, e = (a - (s - z)) + (b - z); return (DD){s, e}; }
+static DD ddN(DD a) { double s = a.h + a.l; return (DD){s, a.l - (s - a.h)}; }
+static DD ddAdd(DD a, DD b) { DD s = ddS(a.h, b.h); s.l += a.l + b.l; return ddN(s); }
+static DD ddMul(DD a, DD b) { double p = a.h * b.h, e = fma(a.h, b.h, -p); e += a.h * b.l + a.l * b.h; return ddN((DD){p, e}); }
+static DD ddDiv(DD a, DD b) { double q = a.h / b.h; DD r = ddAdd(a, ddMul((DD){-q, 0}, b)); double q2 = (r.h + r.l) / b.h; return ddN((DD){q, q2}); }
+static DD ddEv(Sym *s, double x, Env *env, Node *at) {
+    switch (s->k) {
+    case SY_N: return (DD){s->v, 0};
+    case SY_X: return (DD){x, 0};
+    case SY_PI: return (DD){3.141592653589793, 1.2246467991473532e-16};
+    case SY_ADD: return ddAdd(ddEv(s->a, x, env, at), ddEv(s->b, x, env, at));
+    case SY_MUL: return ddMul(ddEv(s->a, x, env, at), ddEv(s->b, x, env, at));
+    case SY_POW: {
+        if (s->b->k == SY_N && s->b->v == floor(s->b->v) && fabs(s->b->v) <= 64) {
+            DD a = ddEv(s->a, x, env, at), r = {1, 0}; int n = (int)fabs(s->b->v);
+            while (n) { if (n & 1) r = ddMul(r, a); n >>= 1; if (n) a = ddMul(a, a); }
+            return s->b->v < 0 ? ddDiv((DD){1, 0}, r) : r;
+        }
+        return (DD){syEv(s, x, env, at), 0};
+    }
+    case SY_FN:
+        if (s->f == F_SQRT) { DD a = ddEv(s->a, x, env, at); double r = sqrt(a.h); if (!(r > 0)) return (DD){r, 0}; DD e = ddAdd(a, ddMul((DD){-r, 0}, (DD){r, 0})); return ddN((DD){r, (e.h + e.l) / (2 * r)}); }
+        return (DD){syEv(s, x, env, at), 0};
+    default: return (DD){syEv(s, x, env, at), 0};
+    }
+}
+static double ddAbs(Sym *f, double x, Env *env, Node *at) { DD v = ddEv(f, x, env, at); double r = fabs(v.h + v.l); return isnan(v.h) ? INFINITY : r; }
+static double ddPick(Sym *f, double x, Env *env, Node *at) {   /* x 와 앞뒤 4 개의 double 중 |f| (두 배 정밀도) 가 가장 작은 것 */
+    double best = x, bv = ddAbs(f, x, env, at), l = x, r = x;
+    for (int i = 0; i < 4; i++) {
+        l = nextafter(l, -INFINITY); r = nextafter(r, INFINITY);
+        double vl = ddAbs(f, l, env, at), vr = ddAbs(f, r, env, at);
+        if (vl < bv) { bv = vl; best = l; } if (vr < bv) { bv = vr; best = r; }
+    }
+    return best;
+}
+static char *fx6(double v) { return fmt_float(v); }
+static double solveNewton(Sym *f, Sym *df, double x0, Env *env, Node *at) {
+    double x = x0, fx = sF(f, x, env, at), f0 = fabs(fx);
+    if (!isfinite(fx)) { char *t = fx6(x0); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); RT(at, "solve: 시작값 x = %s 에서 식이 정의되지 않습니다 — 다른 시작값을 넣습니다", m); }
+    int ok = fx == 0;
+    for (int it = 0; it < 200 && !ok; it++) {
+        double d = sF(df, x, env, at);
+        if (!isfinite(d) || d == 0) { double h = 1e-7 * fmax(1, fabs(x)); d = (sF(f, x + h, env, at) - sF(f, x - h, env, at)) / (2 * h); }
+        if (!isfinite(d) || d == 0) break;
+        double st = fx / d, xn = x, fn = fx; int k;
+        for (k = 0; k < 60; k++) { xn = x - st; fn = sF(f, xn, env, at); if (isfinite(fn) && fabs(fn) < fabs(fx)) break; st /= 2; }
+        if (k == 60) { ok = fabs(st) <= 4 * fabs(nextafter(x, INFINITY) - x) || fabs(x - (x - st)) == 0; break; }
+        int tiny = fabs(xn - x) <= 2 * fabs(nextafter(x, INFINITY) - x);
+        x = xn; fx = fn;
+        if (fx == 0 || tiny) { ok = 1; break; }
+    }
+    if (ok) { x = ddPick(f, x, env, at); fx = sF(f, x, env, at); }
+    if (!ok || !(fabs(fx) <= 1e-9 * fmax(1, f0))) { char *t = fx6(x0); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); RT(at, "solve: x = %s 근처에서 근 (f(x) = 0) 을 찾지 못했습니다 — 근이 없거나 (x² + 1) 시작값이 멉니다 · 구간을 알면 solve(f(x), x = a, b)", m); }
+    return x == 0 ? 0 : x;   /* −0 은 0 */
+}
+static double solveBracket(Sym *f, double a, double b, Env *env, Node *at) {
+    if (a > b) { double t = a; a = b; b = t; }
+    double fa = sF(f, a, env, at), fb = sF(f, b, env, at), sc = fmax(1, fmax(fabs(fa), fabs(fb)));
+    if (!isfinite(fa) || !isfinite(fb)) RT(at, "solve: 구간의 끝 (x = a 또는 b) 에서 식이 정의되지 않습니다");
+    if (fa == 0) return a; if (fb == 0) return b;
+    if ((fa > 0) == (fb > 0)) RT(at, "solve: f(a) 와 f(b) 의 부호가 같습니다 — 구간 [a, b] 안에서 부호가 바뀌어야 근이 있다고 알 수 있습니다 (시작값 하나로: solve(f(x), x = x0))");
+    for (int it = 0; it < 2200; it++) {
+        double m = a + (b - a) / 2; if (!(m > a && m < b)) break;
+        double fm = sF(f, m, env, at);
+        if (fm == 0) return m;
+        if (!isfinite(fm)) RT(at, "solve: 구간 안에서 식이 정의되지 않는 곳이 있습니다 (끊긴 곳 · 정의역 밖) — 구간을 좁힙니다");
+        if ((fm > 0) == (fa > 0)) { a = m; fa = fm; } else { b = m; fb = fm; }
+    }
+    double r = ddPick(f, fabs(fa) <= fabs(fb) ? a : b, env, at), fr = fmin(fabs(fa), fabs(fb));
+    if (!(fr <= 1e-6 * sc)) RT(at, "solve: 구간 안에서 부호가 바뀌는 곳은 근이 아니라 끊긴 곳입니다 (예: 1/x 의 0 · tan 의 극) — 구간을 바꿉니다");
+    return r == 0 ? 0 : r;
+}
+static double solveAll(Node *e, Env *env) {
+    Sym *f = sySimp(syBuild(e->args.v[0], env));
+    double a = evn(e->args.v[1], env);
+    if (!isfinite(a)) RT(e->args.v[1], "solve 의 시작값 · 구간은 유한한 수입니다");
+    if (e->args.n > 2) { double b = evn(e->args.v[2], env); if (!isfinite(b)) RT(e->args.v[2], "solve 의 구간은 유한한 수입니다"); return solveBracket(f, a, b, env, e); }
+    Sym *df = sySimp(syD(f, e));
+    return solveNewton(f, df, a, env, e);
+}
+Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */
+    int nano = JB_NANOK; double r;
+    if (e->symQ == 3) { r = solveAll(e, env); syFreeAll(); return v_num(r); }
+    if (e->name[0] == 'd') {
+        int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1;
+        if (order < 1 || order > 10) RT(e->args.v[1], "dfc 의 차수는 1 ~ 10 입니다 (받은 값: %d)", order);
+        double x = xNow(env, e);
+        Sym *s = syDer(e->args.v[0], env, order, e);
+        r = syEv(s, x, env, e); syFreeAll();
+        if (!isfinite(r) && !nano) { char *t = fmt_float(x); char m[64]; snprintf(m, sizeof m, "%s", t); free(t); RT(e, "x = %s 에서 미분할 수 없습니다 (미분한 식이 그 점에서 정의되지 않음 — 뾰족한 곳 · 끊긴 곳 · 정의역 밖)", m); }
+    } else { r = limAll(e, env, NULL); syFreeAll(); }
+    return v_num(r);
+}
+/* avM.formula(식) → 글자 · avM.coefs(식) → 다항식의 계수 리스트 (높은 차수부터 · 그때의 변수 값으로) — 식 안의 dfc · lim 도 식으로 */
+static Sym *syTop(Node *e, Env *env) {
+    if (e->k == N_CALL && e->symQ == 1) { int order = e->args.n > 1 ? (int)evn(e->args.v[1], env) : 1; if (order < 1 || order > 10) RT(e, "dfc 의 차수는 1 ~ 10 입니다"); return syDer(e->args.v[0], env, order, e); }
+    if (e->k == N_CALL && e->symQ == 2) { Sym *f = NULL; limAll(e, env, &f); return f ? f : syN(NAN); }
+    if (e->k == N_CALL && e->symQ == 3) return syN(solveAll(e, env));
+    return sySimp(syBuild(e, env));
+}
+Value sym_formula(Node *e, Env *env) { Sym *s = syTop(e, env); SB b = {0}; syStr(s, &b, 0); syFreeAll(); return v_strown(b.s ? b.s : jb_strdup("0")); }
+Value sym_coefs(Node *e, Env *env) {
+    Sym *s = syTop(e, env), *c[65]; int n = syPoly(s, c, 64);
+    if (!n) { SB b = {0}; syStr(s, &b, 0); char m[200]; snprintf(m, sizeof m, "%.180s", b.s ? b.s : ""); free(b.s); syFreeAll(); RT(e, "coefs: x 의 다항식이 아닙니다 (%s) — 계수는 다항식 (x 의 0 이상 정수 거듭제곱) 일 때만", m); }
+    double v[65]; for (int i = 0; i < n; i++) v[i] = syEv(sySimp(c[i]), 0, env, e);
+    while (n > 1 && v[n - 1] == 0) n--;
+    Value L = v_list(0); for (int i = n - 1; i >= 0; i--) list_push(L.u.l, v_num(v[i]));
+    syFreeAll(); return L;
+}
+
+/* ───────── 3. 복소평면 창 (avM.showCompCoord · 0.11.1) ─────────
+ *   DisPlayer 를 거치지 않고 SDL 렌더러로 바로 — 오브젝트 · 장면 · 물리 없음
+ *   · 눈금선은 창 크기가 바뀔 때만 텍스처 한 장에 그려 두고 (100 픽셀 간격 · 5 칸마다 굵은 선 · 축), 그 뒤에는 복사 한 번
+ *   · 점은 사각형 묶음 한 번 (SDL_RenderFillRects)
+ *   · 평면이 바뀌지 않으면 (seq 그대로) 그리지 않음 — 가만히 있는 창은 그리는 비용 0
+ *   · 창은 주 스레드 (u07_start 의 화면 차례 · GIL 안) 에서만 만들고 그림 · 스크립트는 바라는 상태만 적음
+ *   · 화면이 없는 곳 (서버 · CI) 에서는 한 번 알리고 창 없이 계산만 (렌더리스) */
+#ifndef JB_WASM
+#include <SDL.h>
+typedef struct { char *id; int want, failed, dirty; SDL_Window *w; SDL_Renderer *r; SDL_Texture *grid; int tw, th; double tz; unsigned long seq; Uint32 wid; double sum; int n; } View;
+static View *VW; static int nVW, capVW;
+static void viewWant(const char *id, int on) {
+    for (int i = 0; i < nVW; i++) if (!strcmp(VW[i].id, id)) { VW[i].want = on; if (on) VW[i].failed = 0; return; }
+    if (!on) return;
+    if (nVW == capVW) { capVW = capVW ? capVW * 2 : 4; VW = jb_realloc(VW, sizeof(View) * (size_t)capVW); }
+    memset(&VW[nVW], 0, sizeof(View)); VW[nVW].id = jb_strdup(id); VW[nVW].want = 1; nVW++;
+}
+static void viewClose(View *v) {
+    if (v->grid) SDL_DestroyTexture(v->grid);
+    if (v->r) SDL_DestroyRenderer(v->r);
+    if (v->w) SDL_DestroyWindow(v->w);
+    v->grid = NULL; v->r = NULL; v->w = NULL; v->wid = 0;
+    if (v->n && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그린 횟수 %d · 한 번 평균 %.3f ms\n", v->id, v->n, v->sum / v->n);
+    v->n = 0; v->sum = 0;
+}
+static void gridLines(SDL_Renderer *r, int W, int H, double g) {   /* 검은 바탕 · 흰 축 · 얇은 선 (g 픽셀 = 간격 하나) · 굵은 선 (5 간격) — 종류마다 사각형 묶음 한 번
+                                                                      · 많이 줄이면 (선 사이 20 픽셀 미만) 5 간격씩 묶어 성기게 — 얇은 선 5 개 = 굵은 선 하나가 늘 지킴 */
+    SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderClear(r);
+    double cx = W / 2.0, cy = H / 2.0, st = g;   /* st = 얇은 선 사이 (픽셀) */
+    while (st < 20) st *= 5;
+    int thick = 1, cap = 8 + (int)((W + H) / st) + 8, nt = 0, nb = 0, na = 0;
+    SDL_Rect *t = malloc(sizeof(SDL_Rect) * (size_t)cap), *b = malloc(sizeof(SDL_Rect) * (size_t)cap), a[2];
+    a[na++] = (SDL_Rect){(int)lround(cx) - 1, 0, 3, H}; a[na++] = (SDL_Rect){0, (int)lround(cy) - 1, W, 3};
+    if (thick) for (int ax = 0; ax < 2; ax++) {
+        double c0 = ax ? cy : cx; int L = ax ? H : W;
+        long k0 = (long)floor(-c0 / st) - 1, k1 = (long)ceil((L - c0) / st) + 1;
+        for (long k = k0; k <= k1; k++) {
+            if (k == 0) continue;
+            long kk = k; int p = (int)lround(c0 + k * st); if (p < -2 || p > L + 2) continue;
+            int big = kk % 5 == 0;
+            if (nt + nb >= cap) break;
+            SDL_Rect R = ax ? (big ? (SDL_Rect){0, p - 1, W, 3} : (SDL_Rect){0, p, W, 1}) : (big ? (SDL_Rect){p - 1, 0, 3, H} : (SDL_Rect){p, 0, 1, H});
+            if (big) b[nb++] = R; else t[nt++] = R;
+        }
+    }
+    SDL_SetRenderDrawColor(r, 48, 52, 60, 255); SDL_RenderFillRects(r, t, nt);
+    SDL_SetRenderDrawColor(r, 110, 116, 128, 255); SDL_RenderFillRects(r, b, nb);
+    SDL_SetRenderDrawColor(r, 255, 255, 255, 255); SDL_RenderFillRects(r, a, na);
+    free(t); free(b);
+}
+static void viewDraw(View *v, Plane *q) {
+    static int noCache = -1; if (noCache < 0) noCache = getenv("JB_AVM_NOCACHE") != NULL;
+    Uint64 t0 = SDL_GetPerformanceCounter();
+    int W, H; SDL_GetRendererOutputSize(v->r, &W, &H);
+    double zm = q->zoom > 0 ? q->zoom : 1, g = 100 * zm;
+    if (!noCache && (!v->grid || v->tw != W || v->th != H || v->tz != zm)) {   /* 눈금 텍스처: 처음 · 창 크기나 배율이 바뀔 때만 */
+        if (v->grid) SDL_DestroyTexture(v->grid);
+        v->grid = SDL_CreateTexture(v->r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, W, H);
+        if (v->grid && !SDL_SetRenderTarget(v->r, v->grid)) { gridLines(v->r, W, H, g); SDL_SetRenderTarget(v->r, NULL); v->tw = W; v->th = H; v->tz = zm; }
+        else { if (v->grid) SDL_DestroyTexture(v->grid); v->grid = NULL; noCache = 1; }
+    }
+    if (v->grid && !noCache) SDL_RenderCopy(v->r, v->grid, NULL, NULL); else gridLines(v->r, W, H, g);
+    double s = g / (q->step > 0 ? q->step : 1), si = g / (q->stepI > 0 ? q->stepI : (q->step > 0 ? q->step : 1)), cx = W / 2.0, cy = H / 2.0; int n = 0;
+    for (int gi = 0; gi < q->ng; gi++) {   /* 함수 그래프: 이웃 점마다 폭 2 픽셀 띠 · 그래프 하나를 한 번에 */
+        Graph *G = &q->g[gi]; if (G->n < 2) continue;
+        SDL_Vertex *vx = malloc(sizeof(SDL_Vertex) * 4 * (size_t)G->n); int *ix = malloc(sizeof(int) * 6 * (size_t)G->n), nvx = 0, nix = 0;
+        SDL_Color col = {(Uint8)(G->rgb >> 16), (Uint8)(G->rgb >> 8), (Uint8)G->rgb, 255};
+        for (int k = 0; k + 1 < G->n; k++) {
+            double ax = G->xy[2 * k], ay = G->xy[2 * k + 1], bx = G->xy[2 * k + 2], by = G->xy[2 * k + 3];
+            if (isnan(ax) || isnan(bx) || isnan(ay) || isnan(by)) continue;
+            double x0 = cx + ax * s, y0 = cy - ay * si, x1 = cx + bx * s, y1 = cy - by * si;
+            if (fmax(y0, y1) < -10 || fmin(y0, y1) > H + 10 || fmax(x0, x1) < -10 || fmin(x0, x1) > W + 10) continue;
+            y0 = fmin(fmax(y0, -1e5), 1e5); y1 = fmin(fmax(y1, -1e5), 1e5);
+            double dx = x1 - x0, dy = y1 - y0, L = hypot(dx, dy); if (!(L > 1e-9)) continue;
+            double nx = -dy / L, ny = dx / L;
+            float P[4][2] = {{x0 + nx, y0 + ny}, {x0 - nx, y0 - ny}, {x1 - nx, y1 - ny}, {x1 + nx, y1 + ny}};
+            for (int m = 0; m < 4; m++) vx[nvx + m] = (SDL_Vertex){{P[m][0], P[m][1]}, col, {0, 0}};
+            int T[6] = {0, 1, 2, 0, 2, 3}; for (int m = 0; m < 6; m++) ix[nix++] = nvx + T[m];
+            nvx += 4;
+        }
+        if (nix) SDL_RenderGeometry(v->r, NULL, vx, nvx, ix, nix);
+        free(vx); free(ix);
+    }
+    if (q->nv) {   /* 벡터: 몸통 (사각형 = 삼각형 2) + 머리 (삼각형 1) · 모든 벡터를 정점 하나의 묶음으로 한 번에 */
+        SDL_Vertex *vx = malloc(sizeof(SDL_Vertex) * 7 * (size_t)q->nv); int *ix = malloc(sizeof(int) * 9 * (size_t)q->nv), nvx = 0, nix = 0;
+        for (int i = 0; i < q->nv; i++) {
+            Vec *e = &q->v[i];
+            double x0 = cx + e->a.r * s, y0 = cy - e->a.i * si, x1 = cx + e->b.r * s, y1 = cy - e->b.i * si, dx = x1 - x0, dy = y1 - y0, L = hypot(dx, dy);
+            if (!(L > 0.5) || !isfinite(L) || L > 1e7) continue;
+            if (fmax(x0, x1) < -20 || fmin(x0, x1) > W + 20 || fmax(y0, y1) < -20 || fmin(y0, y1) > H + 20) continue;
+            double ux = dx / L, uy = dy / L, hl = fmin(14, L * 0.6), hw = hl * 0.45, bw = 1.5, bx = x1 - ux * hl, by = y1 - uy * hl;
+            int rgb = e->rgb >= 0 ? e->rgb : 0xffc83c;
+            SDL_Color col = {(Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255};
+            float P[7][2] = {{x0 - uy * bw, y0 + ux * bw}, {x0 + uy * bw, y0 - ux * bw}, {bx + uy * bw, by - ux * bw}, {bx - uy * bw, by + ux * bw},
+                             {bx - uy * hw, by + ux * hw}, {bx + uy * hw, by - ux * hw}, {x1, y1}};
+            for (int k = 0; k < 7; k++) vx[nvx + k] = (SDL_Vertex){{P[k][0], P[k][1]}, col, {0, 0}};
+            int T[9] = {0, 1, 2, 0, 2, 3, 4, 5, 6}; for (int k = 0; k < 9; k++) ix[nix++] = nvx + T[k];
+            nvx += 7;
+        }
+        if (nix) SDL_RenderGeometry(v->r, NULL, vx, nvx, ix, nix);
+        free(vx); free(ix);
+    }
+    SDL_Rect *pr = malloc(sizeof(SDL_Rect) * (size_t)(q->np ? q->np : 1));
+    for (int i = 0; i < q->np; i++) {
+        double x = cx + q->p[i].z.r * s, y = cy - q->p[i].z.i * si;
+        if (x < -4 || y < -4 || x > W + 4 || y > H + 4 || !isfinite(x) || !isfinite(y)) continue;
+        pr[n++] = (SDL_Rect){(int)lround(x) - 3, (int)lround(y) - 3, 7, 7};
+    }
+    SDL_SetRenderDrawColor(v->r, 255, 70, 90, 255); SDL_RenderFillRects(v->r, pr, n); free(pr);
+    const char *shot = getenv("JB_AVM_SHOT");
+    if (shot && *shot) {   /* 시험용: 그린 그림을 BMP 로 (내보내기 전에 읽음) */
+        SDL_Surface *sf = SDL_CreateRGBSurfaceWithFormat(0, W, H, 32, SDL_PIXELFORMAT_ARGB8888);
+        if (sf && !SDL_RenderReadPixels(v->r, NULL, SDL_PIXELFORMAT_ARGB8888, sf->pixels, sf->pitch)) SDL_SaveBMP(sf, shot);
+        if (sf) SDL_FreeSurface(sf);
+    }
+    SDL_RenderPresent(v->r);
+    v->sum += (double)(SDL_GetPerformanceCounter() - t0) * 1000.0 / (double)SDL_GetPerformanceFrequency(); v->n++;
+}
+int avm_event(void *ev) {   /* advMath 창의 이벤트면 1 (DisPlayer 입력으로 넘기지 않음) */
+    SDL_Event *e = ev; Uint32 id = 0;
+    switch (e->type) {
+    case SDL_WINDOWEVENT: id = e->window.windowID; break;
+    case SDL_MOUSEMOTION: id = e->motion.windowID; break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: id = e->button.windowID; break;
+    case SDL_MOUSEWHEEL: id = e->wheel.windowID; break;
+    case SDL_KEYDOWN: case SDL_KEYUP: id = e->key.windowID; break;
+    default: return 0;
+    }
+    for (int i = 0; i < nVW; i++) if (VW[i].w && VW[i].wid == id) {
+        if (e->type == SDL_WINDOWEVENT) {
+            if (e->window.event == SDL_WINDOWEVENT_CLOSE) VW[i].want = 0;
+            else if (e->window.event == SDL_WINDOWEVENT_EXPOSED || e->window.event == SDL_WINDOWEVENT_SIZE_CHANGED) VW[i].dirty = 1;
+        }
+        return 1;
+    }
+    return 0;
+}
+void avm_frame(void) {   /* 주 스레드 · GIL 안 · 화면 차례마다 */
+    if (!nVW) return;
+    int rdOpen = rd_is_open();
+    for (int i = 0; i < nVW; i++) {
+        View *v = &VW[i]; Plane *q = planeFind(v->id);
+        if (!q) v->want = 0;
+        if (!v->want) { if (v->w) viewClose(v); continue; }
+        if (!v->w && !v->failed) {
+            if (!SDL_WasInit(SDL_INIT_VIDEO) && SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+                v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 않습니다 — 화면이 없음 (%s) · 계산은 그대로 (렌더리스)\n", v->id, SDL_GetError()); continue;
+            }
+            {   /* 실제 화면이 없어 SDL 이 보이지 않는 드라이버로 넘어간 경우 (서버 · 컨테이너) — 일부러 고른 것 (SDL_VIDEODRIVER) 이 아니면 창 없이 */
+                const char *dv = SDL_GetCurrentVideoDriver(), *want = getenv("SDL_VIDEODRIVER");
+                if (dv && (!strcmp(dv, "offscreen") || !strcmp(dv, "dummy")) && !(want && *want)) {
+                    v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 않습니다 — 화면이 없음 (SDL 드라이버 %s) · 계산은 그대로 (렌더리스)\n", v->id, dv); continue;
+                }
+            }
+            char title[96]; snprintf(title, sizeof title, "advMath · %s", v->id);
+            v->w = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 800, 600, SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+            if (v->w) { v->r = SDL_CreateRenderer(v->w, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_TARGETTEXTURE); if (!v->r) v->r = SDL_CreateRenderer(v->w, -1, SDL_RENDERER_SOFTWARE); }
+            if (!v->w || !v->r) { v->failed = 1; fprintf(stderr, "⚠ 복소평면 '%s' 창을 열지 못했습니다 (%s) · 계산은 그대로 (렌더리스)\n", v->id, SDL_GetError()); viewClose(v); continue; }
+            v->wid = SDL_GetWindowID(v->w); v->dirty = 1;
+            if (getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 창 · 비디오 드라이버 %s\n", v->id, SDL_GetCurrentVideoDriver());
+        }
+        if (v->w && (v->dirty || v->seq != q->seq)) { viewDraw(v, q); v->seq = q->seq; v->dirty = 0; }
+    }
+    if (!rdOpen) {   /* DisPlayer 창이 없으면 이벤트를 여기서 (있으면 rd_poll 이 avm_event 로 넘김) */
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) { if (e.type == SDL_QUIT) { for (int i = 0; i < nVW; i++) VW[i].want = 0; continue; } avm_event(&e); }
+    }
+}
+int avm_open(void) { for (int i = 0; i < nVW; i++) if (VW[i].w || (VW[i].want && !VW[i].failed)) return 1; return 0; }
+#else
+static void viewWant(const char *id, int on) {   /* 웹: 다른 창을 열 수 없음 — 한 번 알리고 계산만 */
+    static int told; if (on && !told) { told = 1; fprintf(stderr, "⚠ 웹에서는 복소평면 '%s' 창을 열지 않습니다 · 계산은 그대로 (렌더리스)\n", id); }
+}
+int avm_event(void *ev) { (void)ev; return 0; }
+void avm_frame(void) {}
+int avm_open(void) { return 0; }
+#endif

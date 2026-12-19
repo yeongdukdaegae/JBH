@@ -27,10 +27,11 @@ __thread int *JBC_DN;   /* 지금 부르는 쪽의 함수 깊이 (dc->n) — 컴
 /* ---------- 컴파일된 코드가 부르는 실행기 쪽 ---------- */
 void jbc_slice(void);   /* run.c — slice() 와 같음 (8초 감시) */
 void jbc_fail(const char *file, int line, const char *msg) { jb_fail(file, line, "%s", msg); }
+double jbc_div0(const char *file, int line) { if (JB_NANOK) return NAN; jb_fail(file, line, "0으로 나눌 수 없습니다"); return 0; }   /* advMath 그래프를 계산하는 동안은 NaN */
 double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line) {   /* run.c ev 의 isMath 와 같음 */
     double xs[2] = {x0, x1};
     double v = math_call(name, xs);
-    if (!isfinite(v)) {
+    if (!isfinite(v) && !JB_NANOK) {
         char b[256] = ""; for (int i = 0; i < n; i++) { char *s = fmt_float(xs[i]); if (i) strcat(b, ", "); strncat(b, s, 60); free(s); }
         jb_fail(file, line, "%s(%s) 은(는) 계산할 수 없습니다 (범위를 벗어난 값)", name, b);
     }
@@ -100,7 +101,7 @@ static void coerce(G *g, int ty, Node *e) {   /* dcoD 의 숫자 변환 */
     else if (ty == TY_BIT) { bput(g->b, "(("); expr(g, e); bput(g->b, ") != 0)"); }
     else expr(g, e);
 }
-static int numExpr(Node *e) { return e && numT(e->ty) && !e->chk; }
+static int numExpr(Node *e) { return e && numT(e->ty) && !e->chk && !e->big; }   /* big = jaw.setInfinite 변수의 식 (실행기가 무한 자릿수로) */
 static void bin(G *g, const char *fn, Node *e, int withPos) {   /* fn(왼, 오[, 파일, 줄]) — 왼쪽부터 */
     if (mayFail(e->a) && mayFail(e->b)) {
         int t = g->tmpN++;
@@ -209,7 +210,7 @@ static void stmt(G *g, Node *s, int ind) {
         if (s->a) { pad(g, ind + 2); bput(g->b, "if (k%d++ >= c%d) break;\n", L, L); }
         if (s->expr) { pad(g, ind + 2); bput(g->b, "if (("); expr(g, s->expr); bput(g->b, ") == 0) break;\n"); }
         pad(g, ind + 2); bput(g->b, "{\n"); stmts(g, &s->body, ind + 3); pad(g, ind + 2); bput(g->b, "}\n");
-        pad(g, ind + 2); bput(g->b, "L%d_cont: jbc_slice();\n", L);
+        pad(g, ind + 2); bput(g->b, "L%d_cont: JBC_TICK();\n", L);
         pad(g, ind + 1); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "}\n");
         pad(g, ind); bput(g->b, "L%d_end: (void)0;\n", L);
@@ -226,7 +227,7 @@ static void stmt(G *g, Node *s, int ind) {
             pad(g, ind);
             if (isBreak) bput(g->b, "goto L%d_end;\n", L);
             else if (s->jump->k == N_LOOP) bput(g->b, "goto L%d_cont;\n", L);
-            else bput(g->b, "{ jbc_slice(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
+            else bput(g->b, "{ JBC_TICK(); goto L%d_top; }\n", L);   /* if 의 return() = 그 if 를 다시 */
             return;
         }
         g->fail = 1; return;
@@ -245,6 +246,7 @@ static int genFn(Buf *out, int k) {
     for (int i = 0; i < d->nparams; i++) bput(&b, "%sdouble a%d", i ? ", " : "", i);
     bput(&b, d->nparams ? ") {   /* " : "void) {   /* ");
     bput(&b, "%s:%d %s */\n", d->file ? d->file : "", d->line, d->name);
+    bput(&b, "    unsigned jbc_n = 0; (void)jbc_n;   /* 반복 감시 카운터 (docs/design/cgen-speed.md) */\n");
     for (int i = 0; i < d->nparams; i++) {
         int v = newVar(&g, d->params[i].info); int ty = d->params[i].ty;
         bput(&b, "    double v%d = %s(a%d)%s;\n", v, ty == TY_INT ? "jbc_i32" : ty == TY_BIT ? "(" : "", i, ty == TY_BIT ? " != 0)" : "");
@@ -292,7 +294,7 @@ static int pidx(G2 *g, Info *in) { if (!in) return -1; for (int i = 0; i < g->np
 static int candOk(Info *in, Module *m);
 static int gvar(G2 *g, Node *e) {   /* 포인터로 다룰 숫자 변수 (파일 · public · 귀속 run) — 아니면 -1 */
     Info *in = e ? e->info : NULL;
-    if (!in || e->chk || !numT(in->ty) || in->hasDims || in->cap || in->capd || getenv("JDH_NOCGLOB")) return -1;
+    if (!in || e->chk || !numT(in->ty) || in->hasDims || in->cap || in->capd || in->inf || getenv("JDH_NOCGLOB")) return -1;
     if (!(in->kind == VK_GLOBAL || in->kind == VK_TVAR || in->kind == VK_PUBLIC || (in->kind == VK_RVAR && !candOk(in, g->m)))) return -1;
     for (int i = 0; i < g->ngi; i++) if (g->gi[i] == in) return i;
     g->gi = jb_realloc(g->gi, sizeof(Info *) * (g->ngi + 1)); g->gi[g->ngi] = in; return g->ngi++;
@@ -387,7 +389,7 @@ static void x2(G2 *g, Node *e, const char *E) {
         return;
     }
     switch (e->k) {
-    case N_IDX: bput(g->b, "jbc_okeep(%d, %s, %d)", ndref(g, e), E, (int)e->c->num - 1); return;
+    case N_IDX: bput(g->b, "jbc_okeep(%d, %s, %d)", ndref(g, e), E, (int)e->c->num); return;
     case N_NUM: bnum(g->b, e->num); return;
     case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
     case N_ID: { int v = pidx(g, e->info); if (v >= 0) { bput(g->b, "v%d", v); return; }
@@ -510,7 +512,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
             bput(g->b, "%*s}", I, "");
         }
         bput(g->b, "\n%*sgoto L%d_end;\n", I, "", L);
-        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; jbc_slice(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
+        bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) goto L%d_end; JBC_TICK(); goto L%d_top; }\n", I, "", L, S_BREAK, S_CONT, i, S_BREAK, L, L);
         bput(g->b, "%*sgoto %s;\n%*sL%d_end: r = 0;\n", I, "", H, I, "", L);
         return;
     }
@@ -526,7 +528,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
         list2(g, &s->body, E, Hh, ind + 2, 0);
         bput(g->b, "%*sgoto L%d_c;\n", I + 8, "", L);
         bput(g->b, "%*sL%d_h: if ((r == %d || r == %d) && jbc_jump(%d)) { if (r == %d) break; goto L%d_c; }\n", I + 8, "", L, S_BREAK, S_CONT, i, S_BREAK, L);
-        bput(g->b, "%*sgoto %s;\n%*sL%d_c: jbc_slice();\n", I + 8, "", H, I + 8, "", L);
+        bput(g->b, "%*sgoto %s;\n%*sL%d_c: JBC_TICK();\n", I + 8, "", H, I + 8, "", L);
         bput(g->b, "%*s}\n%*s}\n%*sr = 0;\n", I + 4, "", I, "", I, "");
         return;
     }
@@ -588,7 +590,7 @@ static int goto1(Node *s) {
 static int hasGoto(NodeList *l) { for (int i = 0; i < l->n; i++) if (goto1(l->v[i])) return 1; return 0; }
 /* 올릴 수 있는 변수 후보: 이 몸통에서 선언한 숫자 var (+ 함수의 숫자 매개변수) */
 static int candOk(Info *in, Module *m) {
-    if (!in || in->hasDims || !numT(in->ty) || in->cap || in->capd) return 0;   /* 익명 함수가 붙잡은 변수는 칸에 (클로저가 그 칸을 읽고 씀) */
+    if (!in || in->hasDims || !numT(in->ty) || in->cap || in->capd || in->inf) return 0;   /* 익명 함수가 붙잡은 변수는 칸에 (클로저가 그 칸을 읽고 씀) */
     if (in->kind == VK_LOCAL) return 1;
     return in->kind == VK_RVAR && !m->isLib && !m->bound;   /* run{ } 바로 안의 var — 귀속 파일이면 다른 오브젝트가 obj.id.이름 으로 읽음 */
 }
@@ -601,7 +603,7 @@ static void cands(G2 *g, NodeList *l, Module *m) {
 }
 static void body2(G2 *g, Bd *bd, int k) {
     Node *d = bd->def; int di = d ? ndref(g, d) : 0;
-    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, bd = -1;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
+    bput(g->b, "static int jbc_b%d(void *e0) {   /* %s:%d %s */\n    int r = 0, bd = -1; unsigned jbc_n = 0; (void)jbc_n;\n", k, d ? d->file : bd->m->file, d ? d->line : (bd->l->n ? bd->l->v[0]->line : 0), d ? d->name : "run");
     if (g->npv) {
         bput(g->b, "    double "); for (int i = 0; i < g->npv; i++) bput(g->b, "%sv%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
         bput(g->b, "    void "); for (int i = 0; i < g->npv; i++) bput(g->b, "%s*s%d = 0", i ? ", " : "", i); bput(g->b, ";\n");
@@ -650,8 +652,10 @@ static const char *HEAD =
     "typedef double (*JbcFn)(const double *a);\n"
     "typedef struct { const char *mod, *fn; JbcFn f; } JbcEnt;\n"
     "extern __thread int *JBC_DN;\n"
-    "void jbc_slice(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "void jbc_slice(void); void jbc_tick(void); void jbc_fail(const char *file, int line, const char *msg);\n"
+    "#define JBC_TICK() do { if (__builtin_expect((++jbc_n & 127) == 0, 0)) jbc_tick(); } while (0)   /* 128 바퀴에 한 번만 엔진 (8초 감시 · 차례 넘기기) */\n"
     "double jbc_math(const char *name, int n, double x0, double x1, int isInt, const char *file, int line);\n"
+    "double jbc_div0(const char *file, int line);\n"
     "double jbc_mget(int i, void *env, double r, double c, int *ok); int jbc_mset(int i, void *env, double r, double c, double x);\n"
     "double jbc_lget(int i, void *env, double ix, int *ok); int jbc_lset(int i, void *env, double ix, double x); double jbc_chkn(int i, double x, int *ok); void *jbc_lzs(void *env, int i, double x);\n"
     "int jbc_gate(void *env); int jbc_gate2(void *env, int *bd); int jbc_goto(int li); double *jbc_gp(int i, void *env); int jbc_sig(int r); int jbc_exec(int i, void *env); double jbc_okeep(int i, void *env, int k); double jbc_evn(int i, void *env); int jbc_jump(int i);\n"
@@ -669,7 +673,7 @@ static const char *HEAD =
     "static inline double jbc_addi(double x, double y) { return jbc_i32(x + y); }\n"
     "static inline double jbc_subi(double x, double y) { return jbc_i32(x - y); }\n"
     "static inline double jbc_muli(double x, double y) { return (double)(int32_t)((uint32_t)jbc_i32(x) * (uint32_t)jbc_i32(y)); }\n"
-    "static inline double jbc_divi(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return jbc_i32(trunc(x / y)); }\n"
+    "static inline double jbc_divi(double x, double y, const char *f, int l) { if (y == 0) return jbc_div0(f, l); return jbc_i32(trunc(x / y)); }\n"
     "static inline double jbc_mod(double x, double y, const char *f, int l) { if (y == 0) jbc_fail(f, l, \"0으로 나눈 나머지는 구할 수 없습니다\"); return fmod(x, y); }\n"
     "static inline double jbc_lt(double x, double y) { return x < y; }\n"
     "static inline double jbc_gt(double x, double y) { return x > y; }\n"

@@ -43,6 +43,9 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 #define YUN_ID "YunMint"    /* obJector 의 3D 카메라 (SeongBin 대신 · 같은 이름 + 3D) */
 #define OJE_ID "obJector"   /* 3D (DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
+static int BIGLIT, NINF;   /* 큰 정수 글자 · jaw.setInfinite 수 (검사가 끝난 뒤 bigMark) */
+#define NN_ID "Neuron"   /* 머신러닝 (Use Neuron call nn; · neuron.c) */
+#define ADV_ID "advMath"   /* 고급 수학 · 렌더리스 복소좌표계 (Use advMath call avM; · advmath.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
 #define OPX_ID "optix"      /* 빛 (obJector 하위 · 옛 oje 빛은 레거시) */
 #define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c) */
@@ -90,7 +93,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
     {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
-    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},
+    {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},{"setMatrixRow",2,{I_,S_}},{"setMatrixColumn",2,{I_,S_}},{"setInfinite",1,{S_}},
     {NULL}};
 /* Zerver — 밖의 프로그램 · 서버와 주고받기 · 서버 열기 · 웹 API (예전 jaw.connect 등) */
 static const Spec ZER_FUNCS[] = {{"connect",2,{S_,S_}},{"spawn",3,{S_,S_,J_}},{"emit",3,{S_,S_,A_}},{"ask",3,{S_,S_,J_}},{"receive",1,{S_}},{"disconnect",1,{S_}},
@@ -104,6 +107,16 @@ int lm_value_key(const char *name);
 static const Spec PJ_FUNCS[] = {{"addTitle",2,{S_,S_}},{"addText",2,{S_,S_}},{"addImage",3,{S_,S_,I_}},{"addLink",3,{S_,S_,S_}},{"addButton",2,{S_,S_}},{"addSpace",1,{I_}},{"addCanvas",2,{S_,M12}},
     {"setText",2,{S_,S_}},{"setColor",2,{S_,C_}},{"removeItem",1,{S_}},{"clearPage",0},{"setPageTitle",1,{S_}},{"setPageColor",2,{C_,C_}},{"scrollTo",1,{S_}},{NULL}};
 static const Spec STORE_FUNCS[] = {{"set",3,{S_,S_,A_}},{"get",2,{S_,S_}},{"remove",2,{S_,S_}},{"keys",1,{S_}},{"append",2,{S_,A_}},{"items",1,{S_}},{"clear",1,{S_}},{"itemsRange",3,{S_,I_,I_}},{"keysRange",3,{S_,I_,I_}},{"itemAt",2,{S_,I_}},{"update",4,{S_,S_,S_,A_}},{"flush",1,{S_}},{NULL}};
+static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_,A_}},{"clearData",1,{S_}},{"setLearnRate",2,{S_,F_}},{"setBatch",2,{S_,I_}},{"setSeed",1,{I_}},{"train",2,{S_,I_}},
+    {"predict",2,{S_,A_}},{"exportModel",1,{S_}},{"importModel",2,{S_,S_}},{"removeModel",1,{S_}},
+    {"loadCsv",4,{S_,S_,A_,A_}},{"predictCsv",4,{S_,S_,A_,S_}},{"setNormalize",2,{S_,B_}},{"setValidation",2,{S_,F_}},{"setL2",2,{S_,F_}},{"setEarlyStop",2,{S_,I_}},{"history",1,{S_}},
+    {"setEnsemble",2,{S_,I_}},{"setInterval",2,{S_,F_}},{"crossValidate",3,{S_,I_,I_}},{"predictInterval",2,{S_,A_}},
+    {"setRegression",3,{S_,I_,I_}},{"setInteraction",2,{S_,B_}},{"setRobust",2,{S_,B_}},{"summary",1,{S_}},{"optimum",2,{S_,S_}},{"meanInterval",2,{S_,A_}},
+    {"setSplit",2,{S_,S_}},{"setGroup",2,{S_,A_}},{"setGroupColumn",2,{S_,A_}},{"importance",3,{S_,S_,I_}},{NULL}};
+static const Spec ADV_FUNCS[] = {{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},
+    {"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setGrid",2,{S_,F_}},{"setGridAxis",3,{S_,F_,F_}},{"setZoom",2,{S_,F_}},{"setFuncDisplayed",2,{S_,F_}},{"clearFuncs",1,{S_}},{"setVector",5,{A_,A_,S_,S_,C_}},{"removeVector",2,{S_,S_}},{"clearVectors",1,{S_}},{"showCompCoord",1,{S_}},{"hideCompCoord",1,{S_}},{"setField",4,{S_,A_,A_,A_}},{"fillField",3,{S_,S_,A_}},{"exportField",2,{S_,S_}},{NULL}};
+#define ADV_VAL_LIST "point(\"평면\", \"A\") · hasPoint(\"평면\", \"A\") · pointCount(\"평면\") · dist(\"평면\", \"A\", \"B\") · angle(\"평면\", \"A\") · fieldAt(\"평면\", x, y) · fieldCount · fieldZ · fieldWidth(\"평면\") · fieldHeight(\"평면\") · roots([계수]) · conj(z) · arg(z) · exp(z) · log(z) · sqrt(z) · polar(r, 각도) · hasVector · vectorCount · zoom · funcCount(\"평면\") · isContinuous(axisY=f(x), x0) · formula(식) · coefs(식)"
+#define NN_VAL_LIST "loss(\"모델\") · valLoss(\"모델\") · metric(\"모델\", \"r2\", \"val\") · accuracy(\"모델\") · classify(\"모델\", 입력) · dataCount(\"모델\") · epochCount(\"모델\") · isStopped(\"모델\") · coef(\"회귀\", \"항\", \"p\")"
 /* jaw.deBug(…) save as ("id") 의 id 들 (프로젝트 전체 · 파일을 읽을 때 모음) — 식 id.bugLine … */
 static const char *DBG_IDS[256]; static int NDBG;
 static void dbg_add_id(const char *id) { for (int i = 0; i < NDBG; i++) if (DBG_IDS[i] == id) return; if (NDBG < 256) DBG_IDS[NDBG++] = id; }
@@ -124,7 +137,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, NN_ID) || !strcmp(l, ADV_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
 }
 static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
@@ -144,6 +157,8 @@ static int assignable(int to, int from) {
     if (to == TY_MATRIX || from == TY_MATRIX || isL(to) || isL(from)) return to == from;
     if (to == TY_STRING) return from == TY_STRING;
     if (from == TY_STRING) return 0;
+    if (to == TY_COMP) return from == TY_COMP || from == TY_INT || from == TY_FLOAT || from == TY_BIT;   /* 숫자 → 복소수 (허수부 0) */
+    if (from == TY_COMP) return 0;   /* 복소수 → 숫자는 z.rl · z.im · abs(z) 로 */
     if (to == TY_INT) return from == TY_INT || from == TY_BIT;
     if (to == TY_BIT) return from == TY_BIT || from == TY_INT;
     return 1;
@@ -168,13 +183,13 @@ int jb_parse_nudge(const char *v, int *nx, int *ny);
 int jb_ease_ok(const char *v);
 int obj_prop_key(const char *p);
 static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return 0; return !*a && !*b; }
-/* getVar 이름: "coord" / "scale[1, 2]" */
+/* getVar 이름: "coord" / "scale[0, 1]" (성분 번호는 행렬처럼 0 부터 · 없으면 idx = -1) */
 int jb_parse_objvar(const char *v, int *key, int *idx) {
     const char *p = v; while (*p == ' ' || *p == '\t') p++;
     char w[64]; int n = 0; while (isalpha((unsigned char)*p) && n < 63) w[n++] = *p++; w[n] = 0;
     if (!n) return 0;
     while (*p == ' ' || *p == '\t') p++;
-    idx[0] = idx[1] = 0;
+    idx[0] = idx[1] = -1;
     if (*p == '[') {
         p++; while (*p == ' ') p++;
         if (!isdigit((unsigned char)*p)) return 0; idx[0] = (int)strtol(p, (char**)&p, 10);

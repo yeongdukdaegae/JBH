@@ -16,10 +16,10 @@ func float surf(compound B, float x, float y, float z, float a, float b, float c
         var float call f = 0;
         var int call j = 1;
         loop [j <= B.length]{
-            var float call ex = x + a * d - B[j][1, 1];
-            var float call ey = y + b * d - B[j][1, 2];
-            var float call ez = z + c * d - B[j][1, 3];
-            f = f + B[j][1, 4] * B[j][1, 4] / (ex * ex + ey * ey + ez * ez + 0.000001);
+            var float call ex = x + a * d - B[j][0, 0];
+            var float call ey = y + b * d - B[j][0, 1];
+            var float call ez = z + c * d - B[j][0, 2];
+            f = f + B[j][0, 3] * B[j][0, 3] / (ex * ex + ey * ey + ez * ez + 0.000001);
             j = j + 1;
         }
         if [f < 1]{ return(d); }
@@ -173,7 +173,7 @@ run{
         var float call bot = surf(B, cx, py[7], cz, 0, -1, 0);
         var float call lift = 0.005 - (py[7] - bot);           // 밑바닥이 땅 (y 0) 에 딱 닿게 모두 올리고 내림
         var int call j = 1;
-        loop [j <= B.length]{ B[j][1, 2] = B[j][1, 2] + lift; j = j + 1; }
+        loop [j <= B.length]{ B[j][0, 1] = B[j][0, 1] + lift; j = j + 1; }
         oje.setBlob([0, 0, 0], [1, 1, 1], "Slime", B, 44, "#5fd6a4");
 
         // ── 얼굴: 가운데 공 · 위 공 사이 앞면 · 깜빡임 ──

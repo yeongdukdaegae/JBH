@@ -1,0 +1,95 @@
+// advMath — advanced math built-in library (0.11.1) (read-only manual) · renderless complex plane
+//   Use advMath call avM;
+//
+// ── What renderless means ──
+//   a space that only computes, with no screen, window or GPU — drawing and computing are kept apart
+//   · same values on a server (Zerver), with --no-box, on the web and on APK (same C code, same order)
+//   · to show it, read the finished values (fieldCount · fieldAt) and draw them with DisPlayer · Canvas, or write a CSV with exportField
+//
+// ── Preparing a complex plane (called by id) ──
+//   avM.setCompCoord("p");              create the imaginary complex plane with id "p" (across = real part · up = imaginary part) · the same id again clears its points and grid
+//   avM.removeCompCoord("p");           remove the plane · each id is its own plane (points and grids are not shared · up to 1000)
+//   · every plane command and value takes the plane id first: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar need no plane
+//
+// ── Points ──
+//   avM.setPoint("p", "A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (position)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (whether the point exists)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  argument (degrees · −180 to 180)
+//
+// ── Maps (all points at once) ──
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (shift)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (angle times w · size to the power w)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
+//   avM.rotatePoints("p", 90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
+//
+// ── Showing it in a window (grid · points · not through DisPlayer) ──
+//   avM.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
+//   avM.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
+//   avM.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
+//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · avM.zoom("p") = current zoom
+//   avM.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
+//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
+//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
+//
+// ── Function graphs · continuity ──
+//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
+//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
+//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · avM.clearFuncs("p"); removes all
+//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
+//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
+//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
+//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
+//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+//   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
+//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · exact via symbolic limits when the expression can be expanded (left and right limits = f(x0)) · otherwise numeric (a tiny jump may go unnoticed)
+//   avM.funcCount("p")                  number of graphs (int)
+//   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
+//   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
+//   avM.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
+//   avM.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
+//   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch
+//   · redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)
+//   · where there is no screen (server · CI · web) it says so once and only computes (renderless)
+//
+// ── Computation grid (field · split the plane into cells and compute each) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
+//                                        cell (x, y) position: x = 0 is the real start · y = 0 is the imaginary start (bottom)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → fieldCount (100 = inside the set)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = root reached · fieldCount = steps taken (Newton fractal)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (cell position) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
+//
+// ── Complex functions (no plane needed) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
+//   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
+//
+// ── How it works ──
+//   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add
+//     so multiplying by i turns 90° · multiplying by e^{iθ} turns θ (rotatePoints is (z − o)·e^{iθ} + o)
+//   · Mandelbrot: each cell starts at 0 and repeats z² + c — once the size passes 2 it grows forever, so it stops and records the count
+//   · Newton: step to where the tangent meets 0 — which root a cell ends at changes from cell to cell, so the borders are fractal
+//   · all of this is written only to a table in memory, nothing on screen (renderless) — same input, same table everywhere
+//
+// ── Example: the Mandelbrot set in text ──
+//   avM.setCompCoord("p");
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · eigenvalues of non-symmetric matrices: jawbreaker's compEigenValues(m) · compEigenVector(m, k) (lists of comp)
+//   · the complex type comp: the "Complex numbers" section of the jawbreaker manual

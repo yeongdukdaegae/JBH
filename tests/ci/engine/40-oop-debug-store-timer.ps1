@@ -62,6 +62,47 @@ if (-not (Test-Path "$dd\big.json")) { Write-Host '✖ 큰 모음의 .log 를 .j
 Copy-Item tests\fixtures\store2-again.jb StoreGame\main.jb -Force
 $s6 = cmd /c "dist\bin\jdh.exe run StoreGame < NUL 2>&1"; $s6
 if ($s6 -notcontains 'again big=1499 has8=0 k7=seven last=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx1499 u1=[["title", "hi"], ["views", 2], ["likes", 5]] q=4') { Write-Host '✖ 다음 실행이 .json + .log 를 읽지 못했습니다'; $bad++ }
+# 머신러닝 (Neuron): XOR · softmax · linear · 내보내기 → 불러오기 (씨앗을 정해 늘 같은 결과 · 웹 시험과 같은 줄)
+dist\bin\jdh.exe new project NnGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\neuron-main.jb NnGame\main.jb -Force
+$nn = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nn
+foreach ($e in @('xor data=4 epochs=1500 acc=1', 'xor classes=0110', 'xor p10>0.9=[1] loss<0.05=[1]', 'zone acc>0.9=[1] c=123 n=3', 'line ok=[1]', 'import classes=0110 epochs=1500')) { if ($nn -notcontains $e) { Write-Host "✖ 없음 (Neuron): $e"; $bad++ } }
+# 연구용 흐름: CSV (머리줄 · NA 줄) → 검증 · L2 · 조기 멈춤 → 지표 → predictCsv → 내보내기 / 불러오기 · 정규화 끔과 비교
+Copy-Item tests\fixtures\neuron-csv.jb NnGame\main.jb -Force; Copy-Item tests\fixtures\neuron-data.csv, tests\fixtures\neuron-query.csv NnGame\ -Force
+$nc = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $nc
+foreach ($e in @('rows=400', 'stopped=1 hist=[1] early=[1]', 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]', 'p(50,3000) near 59.8=[1]', 'import same=[1]', 'raw worse=[1]')) { if ($nc -notcontains $e) { Write-Host "✖ 없음 (Neuron CSV): $e"; $bad++ } }
+$pc = Get-ChildItem -Recurse -Filter pred.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pc -or (Get-Content $pc.FullName)[0] -ne 'temp,pressure,pred' -or (Get-Content $pc.FullName).Count -ne 4) { Write-Host '✖ nn.predictCsv 의 결과 파일이 없거나 꼴이 다릅니다'; $bad++ }
+# 교차 검증 · 앙상블 예측 구간 (coverage · width · predictInterval · 내보내기 · predictCsv 의 pred_lo · pred_hi)
+Copy-Item tests\fixtures\neuron-cv.jb NnGame\main.jb -Force
+$ncv = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $ncv
+foreach ($e in @('cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]', 'cv untouched epochs=0', 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]', 'pi lo<mean<hi=[1][1] near=[1]', 'predict=mean [1]', 'import same=[1][1][1]')) { if ($ncv -notcontains $e) { Write-Host "✖ 없음 (Neuron CV): $e"; $bad++ } }
+$pi = Get-ChildItem -Recurse -Filter pi.csv -Path build, NnGame -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $pi -or (Get-Content $pi.FullName)[0] -ne 'temp,pressure,pred,pred_lo,pred_hi') { Write-Host '✖ nn.predictCsv 의 구간 열이 없습니다'; $bad++ }
+# 회귀 · 추론 통계 (Neuron 0.11.1): statsmodels 와 같은 값 · 묶음 · 시간 교차 검증 · 중요도
+Copy-Item tests\fixtures\neuron-reg.jb NnGame\main.jb -Force
+$rg = cmd /c "dist\bin\jdh.exe run NnGame < NUL 2>&1"; $rg
+foreach ($e in @('coef [2.95769, 2.13005, -0.166305]', 'se [0.20338, 0.0946242, 0.00911366]', 'p [4.89766e-07, 1.60553e-08, 8.36348e-08]', 'r2 0.988194 adj 0.985242 F 334.808 pF 1.94278e-08 aic 4.65873 df 8', 'optimum [6.40404, 6.1538, 6.65429, 0.108519, 1]', 'pred [9.17525, 8.49978, 9.85072]', 'mean [9.17525, 8.89722, 9.45328]', 'hc3 se [0.160951, 0.092588, 0.00837066] F 354.794', 'import 2.13005 0.092588', 'group cv folds 4 r2>0.5 1 rmse 2.05592', 'time cv folds 3 rmse 2.25641', 'importance ["x1", "x2"] fert>junk 1')) { if ($rg -notcontains $e) { Write-Host "✖ 없음 (회귀): $e"; $bad++ } }
+# 행렬 (0.11.1): 번호 0 부터 · 계산 · 역행렬 · 행렬식 · 실행 중 크기 · 동적 함수
+dist\bin\jdh.exe new project MxGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\matrix-main.jb MxGame\main.jb -Force
+$mx = cmd /c "dist\bin\jdh.exe run MxGame < NUL 2>&1"; $mx
+foreach ($e in @('idx 1 2 3 4', 'mul [19, 22 | 43, 50]', 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]', 'num pow 512 -4', 'det -2', 'inv*a [1, 0 | 0, 1]', 'elem 43', 'empty []', 'sized [0, 0, 0 | 0, 0, 9]', 'rows [0, 0 | 0, 0 | 0, 5]', 'cut [0, 0]', 'dyn 7 7 x=2 k=3', 'dyn2 15', 'lsolve [2 | 3 | -1] [1.1 | 1.96] [-3, -4 | 4, 5]')) { if ($mx -notcontains $e) { Write-Host "✖ 없음 (행렬): $e"; $bad++ } }
+# 고윳값 (0.11.1)
+dist\bin\jdh.exe new project EgGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\matrix-eigen.jb EgGame\main.jb -Force
+$eg = cmd /c "dist\bin\jdh.exe run EgGame < NUL 2>&1"; $eg
+foreach ($e in @('vals [1, 3]', 'vecs [0.707107, 0.707107 | -0.707107, 0.707107]', 'diag [1, 2, 3] [0, 0, 1 | 1, 0, 0 | 0, 1, 0]', 'sym 1 0 1', 'one [5] [1]', 'laplace err<1e-12 1 resid<1e-12 1', 'spring [0.585786, 2, 3.41421] [0.5, 0.707107, -0.5 | 0.707107, -1.29289e-16, 0.707107 | 0.5, -0.707107, -0.5]', 'random sorted 1 resid<1e-12 1', 'random vals [-2.89119, -2.11403, -1.51551, -0.959575, -0.903969, 0.272912, 1.00262, 1.48742, 1.84296, 2.48776]', 'repeated [2, 2, 5] [1, 0, 0 | 0, 1, 0 | 0, 0, 1]', 'symmetrized [-0.415476, 5.41548]')) { if ($eg -notcontains $e) { Write-Host "✖ 없음 (고윳값): $e"; $bad++ } }
+# 비대칭 고윳값 · advMath (0.11.1)
+dist\bin\jdh.exe new project AvGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\advmath-main.jb AvGame\main.jb -Force
+$av = cmd /c "dist\bin\jdh.exe run AvGame < NUL 2>&1"; $av
+foreach ($e in @('rot [0-1i, 0+1i] v1 [0.707107+0i, 0+0.707107i] v2 [0.707107+0i, 0-0.707107i]', 'a [-0.90574+0i, 0.198247+0i, 16.7075+0i]', 'a v3 [0.223513+0i, 0.503946+0i, 0.834314+0i]', 'b [2-1i, 2+1i, 3+0i] v1 [0.707107+0i, 0+0.707107i, 0+0i]', 'sym [1+0i, 3+0i] [0.707107+0i, 0.707107+0i]', 'jordan [1+0i, 1+0i] [1+0i, 0+0i]', 'c4 [-0.707107-0.707107i, -0.707107+0.707107i, 0.707107-0.707107i, 0.707107+0.707107i]', 'random20 resid<1e-12 1 first -1.83883+0i', 'pts 3 A=1+1i |AB|=2.23607 angA=45', 'rot90 A=-1+1i B=0+3i', 'mul add A=-1+1i C=-3-1i', 'sq B=-24+10i', '1/z B=-0.035503-0.0147929i', 'after remove 2', 'roots z^2+1 [0-1i, 0+1i] z^3-1 [-0.5-0.866025i, -0.5+0.866025i, 1+0i]', 'roots cpx [0+1i, 0+2i]', '1 1 2 2 2 ', '1 3 3 6 34 ', '50 50 50 50 50 ', '1 3 3 6 34 ', '1 1 2 2 2 ', 'z(0,0)=-2-1.5i z(6,4)=1+1.5i', 'newton (4,2) -> 1+0i in 6 · (0,0) -> -0.5-0.866025i', 'poly at (2,4)=-1.25+0i z=0+1.5i', 'julia center 100', 'planes p.A=0+0.5i q.A=0+5i q.has B 0 p.has B 1 q grid 0', 'reset p 0 q 1', 'grid ok 0', 'vec 2 1 0 1', 'vec 1 0', 'vec 0', 'zoom 0.25 1', 'funcs 4 kk 0.5 c0 -1', 'cont 101011001', 'funcs 0', 'dfc 3 * pa * x ** 2 + pb | 6 * pa * x | 34 | [9, 0, -2]', 'dfc2 2 * x / (x ** 2 + 1) | pi() * cos(x) / 180 | 1 / (x - 1) - (x + 1) / (x - 1) ** 2 | x ** x * (ln(x) + 1)', 'lim 1 0.5 2.71828 2 -inf pa / 2 2 * pa + pb', 'limprec 0 cont 010', 'liminf 0', 'rt 2 -2 2 0.5 0.0833333 -inf', 'solve 0 -8', 'dgraph 1')) { if ($av -notcontains $e) { Write-Host "✖ 없음 (advMath): $e"; $bad++ } }
+# 복소수 comp · 무한 자릿수 int (0.11.1)
+dist\bin\jdh.exe new project CxGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\comp-main.jb CxGame\main.jb -Force
+$cx = cmd /c "dist\bin\jdh.exe run CxGame < NUL 2>&1"; $cx
+foreach ($e in @('zero 0+0i 2+0i', 'parts 3+4i 3 4 abs 5', 'ops 4+2i 2+6i 11-2i -1+2i', 'pow -7+24i -1+0i 2+1i -3-4i', 'cmp 1 1 1', 'assign 2.5+2.5i', 'copy 3+4i 100+4i', 'func 0+2i -7', 'list [3+4i, 0+2i]', 'big 265252859812191058636308480000000', 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280', 'bigsign -37893265687455865519472640000000 0 1 1', 'wrap 1312754386 float 2.65253e+32', 'pow2 340282366920938463463374607431768211456', 'fact 25 = 15511210043330985984000000', 'normal 2076180480', 'cdiv 3.5+0i 3.5+1i 3')) { if ($cx -notcontains $e) { Write-Host "✖ 없음 (복소수 · 무한 int): $e"; $bad++ } }
 # 서버 타이머 · 서버 데이터 값 (zer.every · after · stopTimer · stats · clients · ping)
 dist\bin\jdh.exe new server TimerSrv jb; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\timer-main.jb TimerSrv\server.jb -Force

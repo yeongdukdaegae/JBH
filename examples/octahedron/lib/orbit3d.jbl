@@ -45,7 +45,7 @@ func string hex2(int v){
     return(charAt(d, floor(n / 16) + 1) + charAt(d, n - floor(n / 16) * 16 + 1));
 }
 func string shade(compound c, int i, float k){
-    return("#" + hex2(round(c[i][1, 1] * k)) + hex2(round(c[i][1, 2] * k)) + hex2(round(c[i][1, 3] * k)));
+    return("#" + hex2(round(c[i][0, 0] * k)) + hex2(round(c[i][0, 1] * k)) + hex2(round(c[i][0, 2] * k)));
 }
 func draw(compound verts, compound faces, compound cols, string pre, float size){
     // 꼭짓점을 카메라 공간으로: Z 축으로 방위각 → X 축으로 고도 · 카메라는 -Y 쪽 dist 에서 +Y 를 봄
@@ -56,9 +56,9 @@ func draw(compound verts, compound faces, compound cols, string pre, float size)
     var compound call pv = [];
     var int call i = 1;
     loop [i <= verts.length]{
-        var float call x = verts[i][1, 1];
-        var float call y = verts[i][1, 2];
-        var float call z = verts[i][1, 3];
+        var float call x = verts[i][0, 0];
+        var float call y = verts[i][0, 1];
+        var float call z = verts[i][0, 2];
         var float call x1 = x * cy - y * sy;
         var float call y1 = x * sy + y * cy;
         var float call y2 = y1 * cp - z * sp;
@@ -69,18 +69,18 @@ func draw(compound verts, compound faces, compound cols, string pre, float size)
     var float call f = size * dist;
     var int call k = 1;
     loop [k <= faces.length]{
-        var int call ia = floor(faces[k][1, 1]);
-        var int call ib = floor(faces[k][1, 2]);
-        var int call ic = floor(faces[k][1, 3]);
-        var float call ax = pv[ia][1, 1];
-        var float call ay = pv[ia][1, 2];
-        var float call az = pv[ia][1, 3];
-        var float call bx = pv[ib][1, 1];
-        var float call by = pv[ib][1, 2];
-        var float call bz = pv[ib][1, 3];
-        var float call qx = pv[ic][1, 1];
-        var float call qy = pv[ic][1, 2];
-        var float call qz = pv[ic][1, 3];
+        var int call ia = floor(faces[k][0, 0]);
+        var int call ib = floor(faces[k][0, 1]);
+        var int call ic = floor(faces[k][0, 2]);
+        var float call ax = pv[ia][0, 0];
+        var float call ay = pv[ia][0, 1];
+        var float call az = pv[ia][0, 2];
+        var float call bx = pv[ib][0, 0];
+        var float call by = pv[ib][0, 1];
+        var float call bz = pv[ib][0, 2];
+        var float call qx = pv[ic][0, 0];
+        var float call qy = pv[ic][0, 1];
+        var float call qz = pv[ic][0, 2];
         // 화면 위치 (원근)
         var float call pax = f * ax / ay;
         var float call pay = f * az / ay;

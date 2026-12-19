@@ -53,7 +53,7 @@ main = main.jb
 | join strings | `"Score " + score` · `"Lv." lv` (value next to a string) · `"%score% pts"` (inserted) | `f"…"` · `` `${}` `` |
 | number → string | `"" + n` | `str(n)` · `toString()` |
 | string → number | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
-| indexes | **start at 1** (lists, matrices, characters) | 0 |
+| indexes | **lists and characters start at 1, matrices at 0** (`m[0, 0]` is the first element; 0.11.1) | lists at 0 too |
 | position, size | matrix `[x, y]` · `[x, y, z]` | objects `{x: …}` |
 | multi-row matrix | `[1, 2 \| 3, 4]` (`,` next column · `\|` next row) | `[[1,2],[3,4]]` (that is a compound) |
 | comment | `// …` | |
@@ -207,12 +207,20 @@ run{
 | PageJaw | `Use PageJaw call pj;` | scrolling web pages | |
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
+| Neuron | `Use Neuron call nn;` | machine learning, data estimation, regression with inference (CSV, validation, cross-validation, prediction intervals, metrics, coefficients and p values, group and time splits, importance; 0.11.1) | |
+| advMath | `Use advMath call avM;` | renderless complex plane: points, maps, grids (fractals), polynomial roots, complex functions (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
 ---
 
-## 7. Recent versions (0.10.1 to 0.10.4; the rest is in the patch notes)
+## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
+- **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
+- **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
+- **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
+- **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount`, continuity test `isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
+- **0.11.1 math (no Use)**: `rt(x, n)` n-th root (odd roots of negatives are real · also in dfc · lim) · `solve(f(x), x = 1)` (Newton) · `solve(f(x), x = a, b)` (interval · signs must differ) → x where f(x) = 0 (to the last digit · error if no root) · matrix `A \ b` linear systems (b is matrix[n, k] · square = exact · more rows = least squares · singular = error) — `\` between numbers is an error.
+- **0.11.1 complex numbers, unlimited int**: `var comp call a;` → `a = 3 + 4i;` (`i` after a number = imaginary) · `a.rl` · `a.im` (double; either part can be assigned alone) · `+ - * / **` · `==` · `abs(a)` · prints `3+4i`. A normal `int` stays 32-bit; only an int variable chosen with `jaw.setInfinite("n");` has no digit limit (`+ - * / %`, comparisons; `**` is float, so use `*` for big powers).
 - **0.10.4**: classes (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` one copy per object · `jaw.runClass("ai");` runs the parts once) · `dis.setPIPScene("scene", [x, y], [w, h])` shows another scene (3D too) in a box on the 2D screen · faster compiled reads of `obj.id.Xpos` and friends.
 - **0.10.3**: open worlds (`tra.setWorld`, `tra.setWorldNoise`) · seas and lakes (`tra.setSea`, `tra.setLake`) · `jook.setFloat` · clouds (`tra.setCloud`) · point fog (`dis.setFog`, `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: camera values (`oje.CamYaw` …) · `oje.setExtrude` · 3D text · parent and child objects (`oje.setParentOf`) · short declarations (`int a = 5;`) · closures with `ref(…)` · `run belongObj("id"){ }` · `var private` · command shorthand (`oje.setOC` = `oje.setObjColor`) · optix light effects (bloom, AO, shadows, realistic glass and metal).
@@ -224,7 +232,7 @@ Example projects are in the repository's `examples/` folder (arcade · jook · s
 
 # Appendix: full built-in reference (English, same as JawBreaker Dev.)
 
-Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Locmitt
+Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · advMath · Locmitt
 
 ## Appendix · jawbreaker
 
@@ -328,7 +336,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
-//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
@@ -351,12 +359,87 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms
 //
 // ── Matrices ───────────────────────────
-//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
+//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 0 · 0.11.1 — lists · strings start at 1)
 //   var public matrix[1, 4] call coord; public works too
 //   m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
-//   m[1, 4] = 4;                        one element reads and writes like a float variable
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        one element reads and writes like a float variable
+//   var float call x = m[1, 0];
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
+//   · matrix indexes start at 0 (0.11.1 · like data) — lists · compounds · strings still start at 1
+//   ── size decided at run time (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = decided at run time (starts as the empty matrix []) · takes the size of the value put in
+//   var matrix[0, 3] call p;            3 columns fixed · only the row count is decided at run time (like x y z of N points)
+//   jaw.setMatrixRow(5, "p");           change the row count · jaw.setMatrixColumn(4, "d"); the column count (shrinking drops cells · new cells are 0)
+//                                       · only a side declared as 0 · used in math before it has a size, it acts as a zero matrix of the needed size (noted once)
+//   ── matrix math (0.11.1) ──
+//   a + b   a - b                       same size
+//   a * b                               matrix product (columns of a = rows of b)
+//   a * 2   2 * a   a / 2               multiply · divide by a number
+//   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
+//   a @* b                              element-wise product (same size)
+//   a \ b                               solves A x = b for x (square = exact · more rows = least squares · b is matrix[n, k])
+//   · more accurate than multiplying by the inverse (LU · QR refined twice with the residual · to the last digit) · no unique answer (singular · rank-deficient) = run-time error
+//   ^a                                  transpose (^ is not power)
+//   -a   a == b   a != b                negate · equal
+//   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
+//   a *= 2;   a += b;                   compound assignment works too
+//   ── Eigenvalues (0.11.1 · real symmetric matrices) ──
+//   eigenValues(m)                      matrix[1, n] — eigenvalues (smallest first)
+//   eigenVector(m)                      matrix[n, n] — column k = eigenvector of eigenValues(m)[0, k] (length 1 · largest element positive)
+//   isSymmetric(m)                      bit — whether m equals ^m (small rounding noise allowed)
+//   · the directions v and factors λ with m * v = λ v · computed with Jacobi rotations (tens of ms at n = 100 · about 1 s at 316)
+//   · a non-symmetric matrix is a run-time error — make it symmetric with (m + ^m) / 2 · eigenvectors of repeated eigenvalues are not unique
+//   · e.g. PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (data X with each column's mean removed)
+//               var matrix[0, 0] call V = eigenVector(C);       last column = direction of largest variance
+//   ── Eigenvalues of non-symmetric matrices (0.11.1 · complex) ──
+//   compEigenValues(m)                  list of comp — any real square matrix (smallest real part first · then imaginary part) · e.g. [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               eigenvector k (from 1 · pairs with compEigenValues(m)[k]) — list of comp (length 1 · largest element made positive real)
+//   · complex eigenvalues of a real matrix come in conjugate pairs (a ± bi) · how: Hessenberg form → shifted QR → inverse iteration for vectors (advMath manual)
+//   · a defective matrix (e.g. [1, 1 | 0, 1]) gives the same vector for a repeated eigenvalue · for symmetric matrices eigenValues is faster and more exact
+//   · a single row holding a complex number, like [1, 2i, 3], is a list, not a matrix
+//
+// ── Derivatives · limits (0.11.1 · symbolic · no Use needed) ──
+//   dfc(f(x, a))                        value of the derivative of f with respect to x (at the current x) — the result is itself a function: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        second derivative (order 1 to 10)
+//   · what can be expanded: + − × ÷ · ** · sin cos tan asin acos atan (degrees) · …Rad (radians) · sqrt · ln · log10 · abs · pow · pi()
+//     functions whose body is a single returnVal(expr); · dynFunc (its current body) — loops, several statements, floor, round, random cannot be differentiated (error)
+//   · other variables (a, b) stay symbolic and use their values when computed · an error if the derivative is undefined at that x (abs at 0 · sqrt at 0)
+//   · formula and coefficients in advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → polynomial coefficients (highest first)
+//   lim(f(x), x = 0)                    limit — left and right of 0 must agree (otherwise an error) · works where f is undefined (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
+//   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
+//   solve(f(x), x = 1)                  x where f(x) = 0 — Newton from the start value (slope by symbolic derivative) · error if no root is found (x² + 1)
+//   solve(f(x), x = 0, 2)               root inside [a, b] (f(a) and f(b) must differ in sign) — bisection to the last digit · a break (1/x at 0) is an error
+//   · the final pick evaluates f in double-double — of neighbouring doubles, the one truly closest to the root (solve(x * x - 2, x = 1) is the same double as sqrt(2))
+//   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · everything else is tried symbolically first: substitution · 0/0 and ∞/∞ by L'Hôpital (differentiate top and bottom) · 0·∞, 1^∞, 0^0 rewritten · x → ±∞ via x = 1/t — exact to the last digit of a double
+//   · ∞ − ∞ is solved symbolically too (logs combined · √ by conjugate · fractions over a common denominator · factoring out the largest term) · only what that cannot do is numeric: Richardson extrapolation (about 10^-10 to 10^-12) · oscillating functions (sin(x), x → inf) have no limit (error)
+//   · the x of lim belongs to that expression only (unrelated to an outer x) · the x of dfc is the x in scope
+//   · a result that depends on other variables can be used as a function: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
+//
+// ── Complex numbers (comp · 0.11.1) ──────
+//   var comp call a;                    starts at 0+0i · real part a.rl · imaginary part a.im (both double)
+//   a = 3;                              a number gives imaginary part 0 (= 3+0i)
+//   a = 3 + 4i;                         i after a number = imaginary (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               change one part (a.im = b sets the imaginary part to b)
+//   var float call r = a.rl;            parts read like float
+//   a + b  a - b  a * b  a / b  -a      numbers can be mixed in (result is comp)
+//   a ** 2   a ** 0.5                   power (integer = repeated multiply · otherwise principal value)
+//   a == b   a != b                     equality (no < > · use abs(a) for size)
+//   abs(a)                              magnitude √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
+//
+// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+//   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  comparisons  print · string joining as usual (/ truncates toward 0 · % takes the dividend's sign)
+//   var int call k = n;                 into a normal int it wraps to 32 bits · into a float it becomes the nearest float
+//   · ** is float, so repeat * for big powers · not for parameters, public variables or variables captured by lambdas
 //
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
@@ -380,7 +463,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   like a list, but an item can be anything: number · string · matrix · list · compound
 //   var compound call c = [1, "name", [1, 2 | 3, 4], b];   (b is a list variable)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(value)   same as lists
-//   c[3][1, 2]                          an element of a matrix item (change it: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          an element of a matrix item (change it: c[3][0, 1] = 5;)
 //   c[4][2]                             an item of a list · compound item (change it: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    taking an item out checks the expected type when it runs
 //   var list call l2 = c[4];            (matrices including size · list · compound · number · string)
@@ -460,9 +543,10 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   abs(x) min(a, b) max(a, b)         int when all values are ints
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n-th root (rt(8, 3) = 2 · rt(-8, 3) = -2 · even root of a negative is an error · also in dfc · lim)
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
-//   no matrix-to-matrix + - yet (elements can be calculated)
+//   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above
 //
 // ── String functions (in expressions · jaw.strLen(s) works too) ──
 //   characters are numbered from 1 · a Hangul syllable or an emoji is one character
@@ -580,7 +664,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting
@@ -762,13 +846,13 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · not for commands that read one value, like getVar
 //   dis.getVar("id", "name") as variable;
 //                                name: coord (= position) · scale · color · text
-//                                      · elements like "scale[1, 2]"
+//                                      · elements like "scale[0, 1]"
 //                                the receiving variable must match:
 //                                coord/scale → matrix[1, 2] · element → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float elements)
 //                                read and write like variables (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── Binding files (directly inside a run{ } of the file to bind) ──
 //   dis.BelongObj("id");         binds this whole file to an object — the moment the object with that id
@@ -834,9 +918,9 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // snap to the top left
@@ -2313,6 +2397,278 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   web · HTML · APK: that device's browser storage (separate per project name · gone if cleared)
 //   · collection names: letters · digits · _ · - (up to 64) · values go through JSON once (matrix → list · data → hex text)
 //   · never store passwords as they are — mix them, e.g. sha256Str(randomToken(16) + password)
+```
+
+## Appendix · Neuron
+
+```jb
+// Neuron — machine learning built-in library (0.11.1) (read-only manual) · a neural network that finds the rule from examples you show it
+//   Use Neuron call nn;
+//
+// ── How machine learning works ──
+//   Normal program: a person writes the rule (if [x > 0]{ … }) → the computer follows it
+//   Machine learning: a person only gives examples (input → answer) → the computer tunes the rule (numbers = weights)
+//
+//   1. One neuron:  output = activation(w1·x1 + w2·x2 + … + b)
+//      the multipliers w (weights) and the added number b (bias) are everything that is "learned"
+//      activation = a function that bends the straight line (relu · tanh · sigmoid) — without it, any stack of layers is still one straight line
+//   2. Layers: many neurons look at the same input · stacked, one layer's outputs are the next layer's inputs
+//      [2, 8, 1] = 2 inputs → 8 hidden neurons → 1 output (weights 2×8 + 8 + 8×1 + 1 = 33)
+//   3. Predict (forward): pass the input through each layer to get the output
+//   4. Loss: one number for how far the prediction is from the answer (nn.loss) — closer to 0 = better
+//   5. Backpropagation (backward): for every weight, work out which way and how much it should move to lower the loss (the gradient),
+//      from the output back toward the input (the chain rule)
+//   6. Gradient descent: move each weight a little (by the learning rate) against its gradient → the loss goes down
+//      Neuron uses Adam (remembers the average and size of each gradient to pick a step per weight)
+//   7. Doing 3 to 6 once over all the data = 1 epoch · after hundreds to thousands of epochs the rule lives in the weights
+//      gradients are averaged over a few samples at a time (mini-batch · nn.setBatch) · the order is shuffled every epoch
+//
+//   Watch out — overfitting: it memorizes the data and gets new inputs wrong (add data or make the model smaller)
+//               input size: it learns best with inputs roughly -1 to 1 — Neuron scales them for you (nn.setNormalize · on by default)
+//               learning rate: too big and the loss jumps or fails · too small and it is slow (pick from 0.001 to 0.1)
+//
+// ── Make a model ──
+//   nn.setModel("m", [2, 8, 1], "tanh", "sigmoid");
+//       layer sizes (list · first = inputs · last = outputs · middle = hidden layers · up to 16 layers · 4096 per layer)
+//       hidden activation: "relu" (fast · deep models) · "tanh" (smooth · small models) · "sigmoid"
+//       output activation (pick by what you predict · it also picks the loss):
+//         "sigmoid"  yes / no — each output 0 to 1 (a probability) · binary cross-entropy
+//         "softmax"  one of several — outputs add up to 1 (a probability per kind) · cross-entropy · 2 or more outputs
+//         "linear"   a number (regression) — no range · mean squared error
+//       the same name replaces the model (and empties its data) · weights start random (nn.setSeed)
+//   nn.setLearnRate("m", 0.01);    learning rate (default 0.01)
+//   nn.setBatch("m", 32);          mini-batch size (default 32 · bigger than the data = all at once)
+//   nn.setSeed(1);                 random seed — fixes the starting weights and the shuffle order of models made after it
+//                                  · same seed + same data = same result in EXE · web · HTML · APK (default 1)
+//   nn.removeModel("m");           remove the model
+//
+// ── Data · learning ──
+//   nn.addData("m", input, answer);   one example — input = a number · list · matrix (as many numbers as the input layer)
+//                                     · answer = as many numbers as the output layer · softmax also takes one class number (from 1) → that slot is 1
+//   nn.clearData("m");                remove all samples (weights stay)
+//   nn.train("m", epochs);            learn from the samples for that many epochs — the next line waits until it is done
+//                                     · in a game, a little each frame: loop{ nn.train("m", 5); dis.waitF(1); } → the screen does not freeze
+//
+// ── Use it (predict) ──
+//   nn.predict("m", input) as ("out");   out = list · compound → every output · float → the first output
+//   expression: nn.classify("m", input)  predicted class (int) — softmax = number of the biggest slot (from 1) · single-output sigmoid = 0 or 1 · linear = rounded
+//
+// ── Values (expressions) ──
+//   nn.loss("m")          average loss of the last epoch (float)
+//   nn.accuracy("m")      share of the samples it gets right, 0 to 1 (float · sigmoid = split at 0.5 · softmax = biggest slot · 0 for linear)
+//   nn.dataCount("m")     number of samples (int)
+//   nn.epochCount("m")    epochs trained so far (int)
+//
+// ── Save · load ──
+//   nn.exportModel("m") as ("s");    model (layers · activations · weights · epochs) → JSON text (string variable)
+//   nn.importModel("m2", s);         make a model from that text (no data · no Adam memory · training again continues from it)
+//   · with Store: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
+//
+// ── Research data estimation (tabular data · regression · classification) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   use a CSV as data (a path in the project)
+//       columns = "name,name" (header names) · "1,2" · [1, 2] (numbers from 1) · separator , ; tab · "…" quotes · UTF-8 BOM handled
+//       the header is detected · rows with blanks · NA · non-numbers are skipped and counted · softmax answers may be one class-number column
+//   nn.setNormalize("m", true);      normalization (default on) — each input (x - mean) / std · linear answers too
+//                                    · the stats come from the training rows the first time it learns and then stay fixed (no validation leak · saved in exports)
+//                                    · predictions · metrics · predictCsv are in original units · to turn it off use false right after nn.setModel
+//   nn.setValidation("m", 0.2);      keep 20 % of the data for validation (shuffled with the seed · not learned from)
+//   nn.setL2("m", 0.0001);           L2 regularization — keeps weights small (less overfitting · 0 = off)
+//   nn.setEarlyStop("m", 20);        stop when validation loss has not improved for 20 epochs and go back to the best weights (needs validation)
+//                                    · after it stops nn.train does nothing (until data · settings change) · expression nn.isStopped("m")
+//   nn.history("m") as ("h");        [[epoch, loss, validation loss (-1 if none)], …] → compound (plot learning curves · save to a file)
+//   expression: nn.metric("m", metric, set) (float)
+//       metric = "loss" · "mse" · "rmse" · "mae" · "r2" (coefficient of determination) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
+//       set = "train" (training rows) · "val" (validation rows) · "all" · regression metrics in original units · several outputs = averaged per output
+//       nn.valLoss("m") = validation loss of the last epoch (-1 if none)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   predict every row and write the original cells + pred (pred1 … for several outputs)
+//                                    · written where jaw.overWriteFile writes · rows with blank inputs get an empty pred
+//   · reporting: report validation (val) metrics — train metrics include memorization · the same seed (nn.setSeed) gives the same numbers again
+//   · all math is double (64-bit) · up to 4M rows per model
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("epochs " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
+// ── Cross-validation · prediction intervals ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k-fold cross-validation — split the data in 5, learn from the rest and measure on each piece
+//       · each fold gets a new model with the same layers · settings (normalization · inner validation · early stop · ensemble all inside the fold) · the model itself is untouched
+//       · cv = [["folds", 5], ["r2", mean], ["r2Sd", std], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [metrics per fold]]]
+//       · softmax · sigmoid give accuracy · loss · with an ensemble also coverage · width · needs 2+ rows per fold
+//   nn.setEnsemble("m", 5);          bootstrap ensemble — 5 members each learn from a resample of the data · predictions are the mean (0 · 1 = off)
+//                                    · after nn.setModel · before nn.train (clears what was learned)
+//   nn.setInterval("m", 0.95);       prediction interval level (default 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", input) as ("pi");   linear + ensemble → [mean, low, high] (compound for several outputs)
+//       · width = variance between members (what the model does not know) + noise variance (out-of-bag residuals minus the model's share) · assumes a normal distribution
+//       · nn.predict gives the same mean · predictCsv also writes pred_lo · pred_hi · saved in exports
+//   nn.metric("m", "coverage", "val") = share of true values inside the interval (should be near the level) · "width" = mean interval width (original units)
+//   · on test data (2000 rows · noise std 1 · 95 %) the real coverage was 0.98 — intervals come out a little wide (conservative)
+//   · trust intervals only inside the range the data covered — outside it (extrapolation) members can be wrong together
+//
+// ── Regression and inference (0.11.1): "does this variable matter, how much, with what error" ──
+//   nn.setRegression("m", inputs, degree);   least-squares regression: 1 = line · 2 = quadratic (has a peak) · 3 to 5 · one output
+//       · terms: intercept · x · x^2 … (input names from the CSV header, otherwise x1 x2 …) · data via addData · loadCsv as usual
+//       · nn.train("m", 1); fits in one go (no epochs, the number is ignored) · validation rows (setValidation) are left out of the fit
+//       · normalization, ensembles, learning rate, L2 and early stopping are not used (error)
+//   nn.setInteraction("m", 1);       also interaction terms x_i*x_j (do two inputs act together)
+//   nn.setRobust("m", 1);            heteroscedasticity-robust standard errors (HC3), for error size that changes from place to place · F becomes Wald
+//   nn.summary("m") as ("s");        s = [["n", rows], ["nTerms", terms], ["df", n - terms], ["r2", …], ["adjR2", …], ["sigma", residual SD],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [names]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      expression: one term's coef · se · t · p · lo · hi (lo · hi = confidence interval of the coefficient; level = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   peak of a quadratic → [x*, low, high, standard error, 1 = maximum · -1 = minimum] (delta method)
+//   nn.predictInterval("m", input) as ("pi");   prediction interval for a new observation (t distribution) · nn.meanInterval = confidence interval of the mean (no noise, narrower)
+//   · p from the t distribution (df = n - terms) · computed by QR decomposition · same as statsmodels OLS to 6 significant digits (tools/nnbench.py)
+//   · collinearity (a constant column, a multiple of another column, the square of a two-valued column) is an error naming the term
+//   · a small p means "if the effect were 0, data like this would be unlikely"; it is not causation, and with many terms some small p values appear by chance
+//
+// ── Group and time splits, variable importance (0.11.1) ──
+//   nn.setGroup("m", "fieldA");      group of the following addData rows (same field · patient · school) · "" = none
+//   nn.setGroupColumn("m", "field"); loadCsv reads this column as the group (rows with an empty cell are skipped)
+//   nn.setSplit("m", "group");       validation and cross-validation keep groups whole; the same group on both sides inflates the score
+//       · "time" = the order rows were added is time: validation is the last rows · cross-validation trains on earlier blocks and scores the next one (k + 1 blocks)
+//       · "random" · "auto" (default: group when there are groups)
+//   nn.importance("m", "val", 10) as ("imp");   permutation importance: how much the error (MSE · loss for classifiers) grows when one input column is shuffled · 10 repeats
+//       · imp = [["base", before], ["names", [inputs]], ["increase", [growth]], ["sd", [repeat SD]]] · near 0 = the column is not used
+//       · similar columns share credit and can both come out small · works for networks and regression
+//
+// ── e.g. XOR — a problem one straight line cannot split ──
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+//       nn.setLearnRate("xor", 0.05);
+//       nn.addData("xor", [0, 0], 0);
+//       nn.addData("xor", [0, 1], 1);
+//       nn.addData("xor", [1, 0], 1);
+//       nn.addData("xor", [1, 1], 0);
+//       nn.train("xor", 1500);
+//       print("loss " + nn.loss("xor") + " · accuracy " + nn.accuracy("xor"));
+//       print(nn.classify("xor", [1, 0]));    // 1
+//   }
+//
+// ── e.g. one of three (softmax · the answer is a class number) ──
+//   nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+//   nn.addData("zone", -0.8, 1);  nn.addData("zone", 0, 2);  nn.addData("zone", 0.8, 3);  …
+//   nn.train("zone", 400);
+//   var list call p = [];
+//   nn.predict("zone", 0.9) as ("p");      // like [0.01, 0.03, 0.96] — a probability per kind
+//
+// ── e.g. predict a number (linear) ──
+//   nn.setModel("price", [3, 16, 1], "relu", "linear");   // 3 inputs → one number
+//
+//   · all the math runs inside the engine (C) — no outside library · internet · GPU needed · web · HTML · APK work the same
+//   · models live in memory only while running — to keep one, make text with exportModel and put it in Store · a file
+//   · examples: examples/neuron (watch it learn the border between two kinds of points · click to add points) · examples/neuron-csv (CSV regression · validation report · prediction · learning-curve files)
+```
+
+## Appendix · advMath
+
+```jb
+// advMath — advanced math built-in library (0.11.1) (read-only manual) · renderless complex plane
+//   Use advMath call avM;
+//
+// ── What renderless means ──
+//   a space that only computes, with no screen, window or GPU — drawing and computing are kept apart
+//   · same values on a server (Zerver), with --no-box, on the web and on APK (same C code, same order)
+//   · to show it, read the finished values (fieldCount · fieldAt) and draw them with DisPlayer · Canvas, or write a CSV with exportField
+//
+// ── Preparing a complex plane (called by id) ──
+//   avM.setCompCoord("p");              create the imaginary complex plane with id "p" (across = real part · up = imaginary part) · the same id again clears its points and grid
+//   avM.removeCompCoord("p");           remove the plane · each id is its own plane (points and grids are not shared · up to 1000)
+//   · every plane command and value takes the plane id first: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar need no plane
+//
+// ── Points ──
+//   avM.setPoint("p", "A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (position)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (whether the point exists)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  argument (degrees · −180 to 180)
+//
+// ── Maps (all points at once) ──
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (shift)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (angle times w · size to the power w)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
+//   avM.rotatePoints("p", 90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
+//
+// ── Showing it in a window (grid · points · not through DisPlayer) ──
+//   avM.setGrid("p", 0.5);              grid step — 100 pixels per step (0.5 means 100 px = 0.5) · a thick line every 5 steps · black background · real and imaginary axes white · default 1
+//   avM.setGridAxis("p", 1, 0.25);      grid step per axis — value 1 = horizontal (real axis) · value 2 = vertical (imaginary axis) · 100 pixels per step (setGrid sets both)
+//   avM.setZoom("p", 2);                window zoom — 2 = twice as big · 0.5 = half · the centre (0) stays · default 1 · values do not change (drawing only)
+//                                       · zooming out groups lines by 5 so they are never closer than 20 pixels  · avM.zoom("p") = current zoom
+//   avM.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
+//   avM.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
+//   avM.removeVector("p", "v");  avM.clearVectors("p");  avM.hasVector("p", "v")  avM.vectorCount("p")
+//
+// ── Function graphs · continuity ──
+//   avM.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
+//                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
+//                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · avM.clearFuncs("p"); removes all
+//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
+//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
+//                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
+//                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
+//                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs
+//   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
+//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · exact via symbolic limits when the expression can be expanded (left and right limits = f(x0)) · otherwise numeric (a tiny jump may go unnoticed)
+//   avM.funcCount("p")                  number of graphs (int)
+//   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
+//   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
+//   avM.showCompCoord("p");             show plane "p" in its own window (800 × 600 · resizable) — 0 in the middle · right = real + · up = imaginary +
+//   avM.hideCompCoord("p");             close the window (or press its ×) · while a window is open the program waits for it to close even after run ends
+//   · drawn with the SDL renderer directly, not DisPlayer: no objects, scenes or physics · grid lines are redrawn only when the window size changes · points in one batch
+//   · redrawn only when the plane changes — nothing is drawn while it is still (DisPlayer redraws every frame)
+//   · where there is no screen (server · CI · web) it says so once and only computes (renderless)
+//
+// ── Computation grid (field · split the plane into cells and compute each) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
+//                                        cell (x, y) position: x = 0 is the real start · y = 0 is the imaginary start (bottom)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → fieldCount (100 = inside the set)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = root reached · fieldCount = steps taken (Newton fractal)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (cell position) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
+//
+// ── Complex functions (no plane needed) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
+//   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
+//
+// ── How it works ──
+//   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add
+//     so multiplying by i turns 90° · multiplying by e^{iθ} turns θ (rotatePoints is (z − o)·e^{iθ} + o)
+//   · Mandelbrot: each cell starts at 0 and repeats z² + c — once the size passes 2 it grows forever, so it stops and records the count
+//   · Newton: step to where the tangent meets 0 — which root a cell ends at changes from cell to cell, so the borders are fractal
+//   · all of this is written only to a table in memory, nothing on screen (renderless) — same input, same table everywhere
+//
+// ── Example: the Mandelbrot set in text ──
+//   avM.setCompCoord("p");
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · eigenvalues of non-symmetric matrices: jawbreaker's compEigenValues(m) · compEigenVector(m, k) (lists of comp)
+//   · the complex type comp: the "Complex numbers" section of the jawbreaker manual
 ```
 
 ## Appendix · Locmitt

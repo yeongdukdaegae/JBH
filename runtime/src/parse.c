@@ -24,7 +24,7 @@ static char dbuf[256];
 static const char *desc(Tok *t) {
     if (t->t == T_EOF) return "파일 끝";
     if (t->t == T_STR) return "문자열";
-    snprintf(dbuf, sizeof dbuf, "'%s'", t->t == T_INT || t->t == T_FLOAT ? t->raw : t->v); return dbuf;
+    snprintf(dbuf, sizeof dbuf, "'%s'", t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG ? t->raw : t->v); return dbuf;
 }
 #define E(...) jb_fail(S->file, T()->line, __VA_ARGS__)
 #define EL(l, ...) jb_fail(S->file, (l), __VA_ARGS__)
@@ -62,12 +62,12 @@ static int keepOf(const char *p, int *k, int *i) {   /* Xpos · Ypos · Xscale �
     for (int q = 0; T_[q].n; q++) if (strieq(T_[q].n, p)) { *k = T_[q].k; *i = T_[q].i; return 1; }
     return 0;
 }
-/* obj.id.Xpos → idx(objprop(Position), 1, 1 or 2) */
+/* obj.id.Xpos → idx(objprop(Position), 0, 0 or 1) — 행렬 번호는 0 부터 */
 static Node *objComp(int line, const char *id, const char *prop) {
     int k, i; if (!keepOf(prop, &k, &i)) return NULL;
     Node *base = N(N_OBJPROP, line); base->id = id; base->key = k;
     base->prop = k == K_POS ? "Position" : k == K_SCALE ? "Scale" : "Velocity";
-    Node *x = N(N_IDX, line); x->a = base; x->b = numN(1, line); x->c = numN(i + 1, line);
+    Node *x = N(N_IDX, line); x->a = base; x->b = numN(0, line); x->c = numN(i, line);
     return x;
 }
 
@@ -163,7 +163,7 @@ static Node *withIdx(Node *base) {
     while (isOp("[")) {
         Tok *o = &S->toks[S->p++]; Node *i = expr();
         if (isOp("]")) { S->p++; Node *x = N(N_IDX, o->line); x->a = base; x->b = i; base = x; continue; }
-        if (!isOp(",")) E("행렬 성분은 [행, 열], 리스트 항목은 [번호] 로 씁니다 (예: m[1, 2] · list[3])");
+        if (!isOp(",")) E("행렬 성분은 [행, 열] (0 부터), 리스트 항목은 [번호] (1 부터) 로 씁니다 (예: m[0, 1] · list[3])");
         S->p++; Node *j = expr(); opx("]");
         Node *x = N(N_IDX, o->line); x->a = base; x->b = i; x->c = j; base = x;
     }
@@ -213,9 +213,17 @@ static void camFix(Node *x, const char *pre, const char *what, int line) {
     EL(line, "%s는 %s.id.Position · %s.id.Xpos 처럼 씁니다", what, pre, pre);
 }
 static Node *camRef(Tok *t) { Node *r = objRef(t); camFix(r, t->v, !strcmp(t->v, "cam") ? "카메라" : "스피커", t->line); return r; }
+static const char *argsFor;   /* 지금 값을 읽는 명령 이름 (이름 붙은 값 axisY=식 을 받는지 봄 · argsList 가 읽고 지움) */
 static NodeList argsList(void) {
+    const char *fn = argsFor; argsFor = NULL;
     NodeList a = {0}; opx("(");
-    if (!isOp(")")) { for (;;) { nl_push(&a, expr()); if (isOp(",")) { S->p++; continue; } break; } }
+    if (!isOp(")")) { for (;;) {
+        if (T()->t == T_ID && TK(1)->t == T_OP && !strcmp(TK(1)->v, "=")) {   /* axisY=식 — avM.setFuncDisplayed · avM.isContinuous 만 */
+            Tok *k = T();
+            if (!fn || (strcmp(fn, "setFuncDisplayed") && strcmp(fn, "isContinuous") && strcmp(fn, "lim") && strcmp(fn, "solve"))) EL(k->line, "'%s=' 처럼 이름 붙은 값은 avM.setFuncDisplayed · avM.isContinuous · lim · solve 에서만 씁니다 (값 안에서 비교는 '==')", k->v);
+            S->p += 2; Node *e = expr(); e->argKey = k->v; nl_push(&a, e);
+        } else nl_push(&a, expr());
+        if (isOp(",")) { S->p++; continue; } break; } }
     opx(")"); return a;
 }
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
@@ -256,10 +264,10 @@ static Node *primary(void) {
     }
     dblName(t);
     if (t->t == T_TYPE && !strcmp(t->v, "data") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".")) return dataRef(N_DPART, t);
-    if (t->t == T_INT || t->t == T_FLOAT) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t == T_FLOAT; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
+    if (t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG) { S->p++; Node *n = N(N_NUM, t->line); n->num = t->num; n->isFloat = t->t != T_INT; n->cpx = t->t == T_IMAG; n->str = (char *)t->v; snprintf(n->raw, sizeof n->raw, "%s", t->raw); return n; }
     if (t->t == T_STR) { S->p++; return strNode(t); }
     if (t->t == T_KW && (!strcmp(t->v, "true") || !strcmp(t->v, "false"))) { S->p++; Node *n = N(N_BOOL, t->line); n->num = !strcmp(t->v, "true"); return n; }
-    if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return e; }
+    if (t->t == T_OP && !strcmp(t->v, "(")) { S->p++; Node *e = expr(); opx(")"); return withIdx(e); }   /* (a + b)[0, 1] — 계산 결과에서 바로 성분 */
     if (isFnTy()) return lambdaExpr();   /* 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) { S->p++; return matLit(t); }
     if (t->t == T_KW && !strcmp(t->v, "obj")) { S->p++; Node *r = objRef(t); return r->k == N_OBJPROP || r->k == N_OBJVAR ? withIdx(r) : r; }
@@ -322,10 +330,10 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); c->args = argsList(); return retVal(c); }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); argsFor = m->v; c->args = argsList(); return withIdx(retVal(c)); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
-        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); c->args = argsList(); return fieldChain(retVal(c)); }
+        if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); argsFor = t->v; c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */
         Node *x = N(N_ID, t->line); x->name = t->v; return fieldChain(withIdx(x));
     }
     E("값(식)이 필요합니다 (현재: %s)", desc(t));
@@ -338,21 +346,24 @@ static Node *unary(void) {
         Node *x = (T()->t == T_OP && (!strcmp(T()->v, "[") || !strcmp(T()->v, "("))) ? condUnit() : unary();
         return unN('!', x, o->line);
     }
-    if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }
-    return primary();
+    if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!") || !strcmp(T()->v, "^"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }   /* ^m = 전치 (행렬) */
+    Node *b = primary();
+    if (isOp("**")) { Tok *o = &S->toks[S->p++]; return binN('P', b, unary(), o->line); }   /* a ** k — 거듭제곱 (오른쪽부터 · -a ** 2 = -(a ** 2)) */
+    return b;
 }
 static int NOTJ(const char *v) { return !strcmp(v,"and")||!strcmp(v,"or")||!strcmp(v,"xor")||!strcmp(v,"nand")||!strcmp(v,"nor")||!strcmp(v,"not"); }
 static int termStart(void) {
     Tok *t = T();
-    if (t->t == T_STR || t->t == T_INT || t->t == T_FLOAT) return 1;
+    if (t->t == T_STR || t->t == T_INT || t->t == T_FLOAT || t->t == T_IMAG) return 1;
     if (t->t == T_OP) return !strcmp(t->v, "(");
     if (t->t == T_KW) return !strcmp(t->v,"obj")||!strcmp(t->v,"cam")||!strcmp(t->v,"spk")||!strcmp(t->v,"true")||!strcmp(t->v,"false");
     return t->t == T_ID && !NOTJ(t->v);
 }
-static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%"}};
+static const char *LV[6][5] = {{"||"},{"&&"},{"==","!="},{"<",">","<=",">="},{"+","-"},{"*","/","%","@*","\\"}};
 static int opCode(const char *v) {
     if (!strcmp(v,"<=")) return 'l'; if (!strcmp(v,">=")) return 'g'; if (!strcmp(v,"==")) return 'e'; if (!strcmp(v,"!=")) return 'n';
     if (!strcmp(v,"&&")) return '&'; if (!strcmp(v,"||")) return '|';
+    if (!strcmp(v,"**")) return 'P'; if (!strcmp(v,"@*")) return '@';   /* 거듭제곱 · 성분끼리 곱 (행렬) */
     return v[0];
 }
 static int inLv(int l, const char *v) { for (int q = 0; q < 5 && LV[l][q]; q++) if (!strcmp(LV[l][q], v)) return 1; return 0; }
@@ -434,7 +445,7 @@ static NodeList block(void) {
 static int tyOf(const char *v) {
     if (!strcmp(v,"int")) return TY_INT; if (!strcmp(v,"float")) return TY_FLOAT; if (!strcmp(v,"string")) return TY_STRING;
     if (!strcmp(v,"bit")) return TY_BIT; if (!strcmp(v,"matrix")) return TY_MATRIX; if (!strcmp(v,"list")) return TY_LIST;
-    if (!strcmp(v,"data")) return TY_DATA;
+    if (!strcmp(v,"data")) return TY_DATA; if (!strcmp(v,"comp")) return TY_COMP;
     return TY_COMPOUND;
 }
 static void mDims(int *d, int isVar) {
@@ -442,7 +453,7 @@ static void mDims(int *d, int isVar) {
     S->p++;
     for (int k = 0; k < 2; k++) {
         Tok *x = T();
-        if (x->t != T_INT || x->num < 1) E("행렬의 %s 개수는 1 이상의 정수여야 합니다 (예: matrix[2, 3])", k ? "열" : "행");
+        if (x->t != T_INT || x->num < 0) E("행렬의 %s 개수는 0 이상의 정수여야 합니다 (예: matrix[2, 3] · 0 = 실행 중에 정함)", k ? "열" : "행");
         S->p++; d[k] = (int)x->num; if (!k) opx(",");
     }
     opx("]");
@@ -498,6 +509,27 @@ static Node *varDeclX(int atTop, int sh) {
     if (!pub && !priv && LW("house") && (TK(1)->t == T_TYPE)) { if (atTop) E("house 변수는 run{ } 안에서만 선언할 수 있습니다 (파일 최상위 · func 안에서는 못 씀)"); S->p++; house = 1; }   /* var house 형식 call 이름 */
     Node *n = N(N_VAR, t->line); n->pub = pub; n->priv = priv; n->house = house;
     if (isFnTy()) { n->tyName = fnTyText(); n->ty = TY_NONE; }   /* var func(int) int call f = dbl; */
+    else if (T()->t == T_ID && !strcmp(T()->v, "dynFunc") && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) {   /* var dynFunc call f(float a, int b) (= 식); — 동적 함수 */
+        if (pub || priv || house) E("dynFunc 에는 public · private · house 를 붙일 수 없습니다");
+        if (sh) E("dynFunc 는 var dynFunc call 이름(형식 매개변수, …); 로 선언합니다");
+        S->p += 2; Tok *nm = ident("dynFunc 이름"); n->name = nm->v; n->ty = TY_DYN; n->dyn = 1;
+        if (!isOp("(")) E("dynFunc 는 이름 뒤에 매개변수를 씁니다 (예: var dynFunc call %s(float a, float b);)", nm->v);
+        S->p++;
+        if (!isOp(")")) for (;;) {
+            Tok *pt = T();
+            if (pt->t != T_TYPE || !(!strcmp(pt->v, "int") || !strcmp(pt->v, "float") || !strcmp(pt->v, "bit")))
+                E("dynFunc 의 매개변수는 int · float · double · bit 입니다 (현재: %s)", desc(pt));
+            S->p++; Tok *pn = ident("매개변수 이름");
+            n->params = jb_realloc(n->params, sizeof(Param) * (n->nparams + 1));
+            Param *P0 = &n->params[n->nparams++]; memset(P0, 0, sizeof *P0); P0->ty = tyOf(pt->v); P0->name = pn->v;
+            if (n->nparams > 32) E("dynFunc 의 매개변수는 32개까지입니다");
+            if (isOp(",")) { S->p++; continue; }
+            break;
+        }
+        opx(")");
+        if (isOp("=")) { S->p++; n->expr = expr(); }
+        semi(); return n;
+    }
     else if (T()->t == T_ID && TK(1)->t == T_KW && !strcmp(TK(1)->v, "call")) { n->tyName = T()->v; n->ty = TY_NONE; S->p++; }   /* var 타입이름 call 이름; */
     else if (T()->t != T_TYPE) E("변수 형식(int, float, string, bit, matrix, list, compound · Type 으로 만든 타입)이 필요합니다 (현재: %s)", desc(T()));
     else n->ty = tyOf(S->toks[S->p++].v);

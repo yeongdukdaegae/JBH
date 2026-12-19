@@ -29,7 +29,7 @@ run{
     var Monster call o = Monster("orc", 80);
     o.pos.x = 10;
     o.tags[2] = "boss";
-    o.box[1, 2] = 7;
+    o.box[0, 1] = 7;
     print("ty set=" + o);
     var Monster call h = hurt(o, 15);
     print("ty copy=" + o.hp + " " + h.hp);
