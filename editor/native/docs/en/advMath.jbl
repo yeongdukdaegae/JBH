@@ -42,7 +42,8 @@
 //   avM.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values
 //                                       · a func that returns a value, a dynFunc, or a plain expression (axisY=x * x + 1) all work · axisY= may be left out
 //                                       · each call adds a graph (colours in turn) · calling again from the same line replaces it · avM.clearFuncs("p"); removes all
-//                                       · computed when called, at the current zoom, over twice the window width — after setZoom or a grid change call it again to get that resolution
+//                                       · computed at the current zoom over twice the window width · setZoom, setGrid and setGridAxis recompute it at the new scale (a, b at their values then)
+//                                       · a graph made inside a function or block that has already ended keeps its old points (scaled), since its variables are gone
 //                                       · discontinuities (1/x · floor · tanRad) and undefined points (sqrt of a negative · division by zero) break the line instead of stopping the program
 //                                       · intervals are halved until neighbouring points are within 1.5 pixels in height · a gap that never shrinks is a discontinuity
 //                                       · a func returning int turns undefined values into 0 (int has no "none") — use float functions for graphs

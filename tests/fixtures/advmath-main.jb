@@ -113,6 +113,8 @@ run{
     avM.setFuncDisplayed("p", axisY=inv(x));
     avM.setFuncDisplayed("p", axisY=sqrt(x) + idiv(1, floor(x)));   // 정의 안 되는 곳 (음수 · 0 으로 나눔) 은 끊김
     avM.setFuncDisplayed("p", axisY=para(x, kk, c0));                  // 같은 자리가 아니면 새 그래프
+    avM.setZoom("p", 3);   // 그래프를 그 배율로 다시 계산
+    avM.setGridAxis("p", 1, 2);
     print("funcs " + avM.funcCount("p") + " kk " + kk + " c0 " + c0);
     print("cont " + avM.isContinuous(axisY=para(x, kk, c0), 1) + avM.isContinuous(axisY=inv(x), 0) + avM.isContinuous(axisY=inv(x), 2) + avM.isContinuous(axisY=floor(x), 1) + avM.isContinuous(axisY=floor(x), 1.5) + avM.isContinuous(axisY=abs(x), 0) + avM.isContinuous(axisY=tanRad(x), pi() / 2) + avM.isContinuous(axisY=sqrt(x), 0) + avM.isContinuous(axisY=idiv(1, floor(x)), 0.5));
     avM.clearFuncs("p");

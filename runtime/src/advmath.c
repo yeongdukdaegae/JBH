@@ -207,7 +207,7 @@ Value adv_eigen(const double *a, int n, int vecK, Node *e) {
 /* ───────── 2. 렌더리스 복소좌표계 (Use advMath call avM;) ───────── */
 typedef struct { char *name; Cx z; } Pt;
 typedef struct { char *id; Cx a, b; int rgb; } Vec;
-typedef struct Graph { Node *key; int n; double *xy; int rgb; double sx, si; } Graph;   /* 함수 그래프: 점 (x, y) 차례 · NaN 쌍 = 끊김 (불연속 · 정의 안 됨) · key = 부른 자리 (같은 자리면 바꿔 놓음) · sx · si = 계산할 때의 픽셀 배율 */   /* 벡터 (화살표) a → b · rgb = 0xRRGGBB (-1 = 기본색) */
+typedef struct Graph { Node *key; int n; double *xy; int rgb; double sx, si; Env *env; unsigned long eid; } Graph;   /* env · eid = 부른 자리의 환경 (배율이 바뀌면 그 환경이 아직 살아 있을 때 다시 계산) */   /* 함수 그래프: 점 (x, y) 차례 · NaN 쌍 = 끊김 (불연속 · 정의 안 됨) · key = 부른 자리 (같은 자리면 바꿔 놓음) · sx · si = 계산할 때의 픽셀 배율 */   /* 벡터 (화살표) a → b · rgb = 0xRRGGBB (-1 = 기본색) */
 typedef struct {   /* 복소평면 하나 (아이디로 부름) */
     char *id; int np, cap; Pt *p;
     double step, stepI; unsigned long seq;   /* 눈금 간격: 가로 (실수축) step · 세로 (허수축) stepI (100 픽셀 = 간격 하나 · 0 = 1) · 바뀔 때마다 seq++ (창이 다시 그릴지 봄) */
@@ -305,6 +305,29 @@ static int contAt(Smp *S, double x0) {
     double tol = 1e-6 * fmax(1, fabs(f0));
     if (d12 <= tol) return 1;
     return d12 < 0.5 * d6 && d6 < 0.5 * d3;   /* 천천히 줄어도 줄면 연속 (세제곱근 같은 곳) · 그대로면 뜀 */
+}
+/* 그래프 하나를 지금 배율로 계산 — 가로 ±1600 픽셀 (창 3200 픽셀까지) 을 2 픽셀마다 · 구간마다 segRefine */
+static void graphSample(Plane *q, Graph *gr, Node *e, Env *env) {
+    double zm = q->zoom > 0 ? q->zoom : 1, g = 100 * zm, st = q->step > 0 ? q->step : 1;
+    double sx = g / st, si = g / (q->stepI > 0 ? q->stepI : st), X = 1600 / sx;
+    Smp S; smpOpen(&S, e, env); Pts P = {0};
+    int N = 1600; double xp = -X, yp = fAt(&S, xp);
+    if (isfinite(yp)) ptsAdd(&P, xp, yp);
+    for (int i = 1; i <= N; i++) { double xn = -X + 2 * X * i / N, yn = fAt(&S, xn); segRefine(&S, &P, xp, yp, xn, yn, 0, si, 3000); xp = xn; yp = yn; }
+    smpClose(&S);
+    free(gr->xy); gr->xy = P.xy; gr->n = P.n / 2; gr->sx = sx; gr->si = si;
+}
+/* 배율 · 눈금이 바뀜 → 그래프를 다시 계산. 부른 자리의 환경이 지금 환경 (또는 그 바깥) 이면 아직 살아 있으므로 그 값으로 (a, b 도 지금 값)
+ *   · 이미 끝난 블록 · 함수에서 만든 그래프는 예전 점을 그대로 (늘이거나 줄여 그림) — 저장한 환경은 따라가지 않고 지금 환경 쪽만 훑음 (끝난 환경을 읽지 않음) */
+static int graphsRefresh(Plane *q, Env *env) {
+    int n = 0;
+    for (int i = 0; i < q->ng; i++) {
+        Graph *gr = &q->g[i]; int alive = 0;
+        for (Env *e = env; e; e = e->p) if (e == gr->env && e->id == gr->eid) { alive = 1; break; }
+        if (alive) { graphSample(q, gr, gr->key, gr->env); n++; }
+    }
+    if (q->ng && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그래프 다시 계산 %d / %d\n", q->id, n, q->ng);
+    return n;
 }
 static Cx argCx(Node *a, Env *env, const char *what) { Value v = ev(a, env); Cx z = cxOf(v, a, what); v_free(&v); return z; }
 static int listCx(Node *a, Env *env, Cx *dst, int max, const char *what) {   /* list · 행렬 · 숫자 → 복소수 여럿 */
@@ -454,35 +477,29 @@ int avm_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "setGrid")) {   /* 눈금: 100 픽셀 = 간격 하나 · 5 간격마다 굵은 선 */
         double g = evn(A[0], env);
         if (!(g > 0) || !isfinite(g)) RT(A[0], "눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", g);
-        PL.step = PL.stepI = g; return 1;
+        PL.step = PL.stepI = g; graphsRefresh(cur, env); return 1;
     }
     if (!strcmp(n, "setGridAxis")) {   /* 축마다 눈금 간격: 가로 (실수축) · 세로 (허수축) */
         double gr = evn(A[0], env), gi = evn(A[1], env);
         if (!(gr > 0) || !isfinite(gr)) RT(A[0], "실수축 (가로) 눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", gr);
         if (!(gi > 0) || !isfinite(gi)) RT(A[1], "허수축 (세로) 눈금 간격은 0 보다 큰 수입니다 (받은 값: %g) — 100 픽셀이 간격 하나", gi);
-        PL.step = gr; PL.stepI = gi; return 1;
+        PL.step = gr; PL.stepI = gi; graphsRefresh(cur, env); return 1;
     }
-    if (!strcmp(n, "setZoom")) {   /* 창 확대: 2 = 두 배 크게 · 0.5 = 절반 (계산 값은 그대로 · 그림만) */
+    if (!strcmp(n, "setZoom")) {   /* 창 확대: 2 = 두 배 크게 · 0.5 = 절반 (점 · 벡터 값은 그대로 · 그래프는 그 배율로 다시 계산) */
         double z = evn(A[0], env);
         if (!(z > 0) || !isfinite(z) || z < 1e-4 || z > 1e4) RT(A[0], "확대 배율은 0.0001 ~ 10000 입니다 (받은 값: %g) — 1 = 그대로 · 2 = 두 배", z);
-        PL.zoom = z; return 1;
+        PL.zoom = z; graphsRefresh(cur, env); return 1;
     }
-    if (!strcmp(n, "setFuncDisplayed")) {   /* avM.setFuncDisplayed("p", axisY=f(x, a, b)); — 지금 보이는 범위 (창 2 배) 를 계산해 둠 */
-        double zm = PL.zoom > 0 ? PL.zoom : 1, g = 100 * zm, st = PL.step > 0 ? PL.step : 1;
-        double sx = g / st, si = g / (PL.stepI > 0 ? PL.stepI : st), X = 1600 / sx;   /* 가로 ±1600 픽셀 (창 3200 픽셀까지) */
-        Smp S; smpOpen(&S, A[0], env); Pts P = {0};
-        int N = 1600; double xp = -X, yp = fAt(&S, xp);
-        if (isfinite(yp)) ptsAdd(&P, xp, yp);
-        for (int i = 1; i <= N; i++) { double xn = -X + 2 * X * i / N, yn = fAt(&S, xn); segRefine(&S, &P, xp, yp, xn, yn, 0, si, 3000); xp = xn; yp = yn; }
-        smpClose(&S);
+    if (!strcmp(n, "setFuncDisplayed")) {   /* avM.setFuncDisplayed("p", axisY=f(x, a, b)); — 지금 배율로 계산해 둠 (배율 · 눈금이 바뀌면 다시) */
         Graph *gr = NULL; for (int i = 0; i < PL.ng; i++) if (PL.g[i].key == A[0]) gr = &PL.g[i];
         if (!gr) {
-            if (PL.ng >= 256) { free(P.xy); RT(c, "그래프는 평면마다 256 개까지입니다 — avM.clearFuncs(\"%s\"); 로 지웁니다", PL.id); }
+            if (PL.ng >= 256) RT(c, "그래프는 평면마다 256 개까지입니다 — avM.clearFuncs(\"%s\"); 로 지웁니다", PL.id);
             if (PL.ng == PL.capg) { PL.capg = PL.capg ? PL.capg * 2 : 4; PL.g = jb_realloc(PL.g, sizeof(Graph) * (size_t)PL.capg); }
             static const int PAL[] = {0x4fc3f7, 0x81c784, 0xffb74d, 0xe57373, 0xba68c8, 0xfff176};
             gr = &PL.g[PL.ng]; memset(gr, 0, sizeof *gr); gr->key = A[0]; gr->rgb = PAL[PL.ng % 6]; PL.ng++;
-        } else free(gr->xy);
-        gr->xy = P.xy; gr->n = P.n / 2; gr->sx = sx; gr->si = si; return 1;
+        }
+        gr->env = env; gr->eid = env->id;
+        graphSample(cur, gr, A[0], env); return 1;
     }
     if (!strcmp(n, "clearFuncs")) { for (int i = 0; i < PL.ng; i++) free(PL.g[i].xy); PL.ng = 0; return 1; }
     if (!strcmp(n, "removeVector")) {
