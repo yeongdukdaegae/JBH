@@ -1,3 +1,7 @@
+0.10.5
+Improved
+- Emulator macros: the macro window moved to a panel left of the game screen · opened and closed with the Macros button · each macro's commands show only when expanded with ▸ · command help also only when expanded · a divider between the panel and the run / code area (drag to resize)
+- Emulator recording keys: Alt+R starts recording · Alt+Space toggles pause (paused time is not recorded) · Alt+R stops — in Dev. and in the game screen
 0.10.4
 Added
 - Classes (runners): jaw.setClass("id") — objects with no position or shape (ghosts) · not tied to scenes · run belongClass("a", "b"){ } (or jaw.belongToClass("a"); inside a run) makes a run a part of classes (one run in several classes) · jaw.hookClass("id") to ("object") = one instance per object (own variables · id "&" · obj. = that object) · exists only while that object exists · jaw.runClass("id") = runs the part runs once each like functions

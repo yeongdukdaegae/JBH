@@ -634,15 +634,16 @@ static void macIdle(void) {   /* 매크로가 끝났으면 「중지」 → 「�
 }
 /* 왼쪽 칸 (실행 창 옆 · 「매크로」 단추로 켜고 끔): 줄마다 ▸ 펼치기 · 이름 (고르기) · ▶ 실행 / ■ 중지 · ● 녹화 — 명령 줄과 명령어 도움말은 펼칠 때만 */
 #define MW 240
-static int MACON, MEXP[NMAC], MHELP, MPS, MPSMAX;
-enum { W_MX = 100, W_MN = 110, W_MR = 120, W_MC = 130, W_MO = 140, W_MK = 150, W_MH = 160, W_MPANE = 161 };
+static int MACON, MEXP[NMAC], MHELP, MPS, MPSMAX, MWV = MW, MSPX;   /* MWV = 매크로 칸 너비 (경계 끌기) · MSPX = 끌기 시작 x 와 너비 차 */
+enum { W_MX = 100, W_MN = 110, W_MR = 120, W_MC = 130, W_MO = 140, W_MK = 150, W_MH = 160, W_MPANE = 161, W_MSPL = 162 };
+static int BT_Y0 = -1, BT_Y1;   /* 매크로 칸: 이 세로 범위를 넘는 단추는 그리지 않음 (단추 그리기는 자르기를 따르지 않음) */
 static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on);
 static void drawMacSide(JdhCanvas *cv, int x0, int y0, int pw, int ph) {
     HitTab *t = &HTAB; int n0 = t->n, bot = y0 + ph;
     H->cvFill(cv, x0, y0, pw, ph, C(JDH_C_PANEL)); H->cvFrame(cv, x0, y0, pw, ph, C(JDH_C_LINE));
     hitAdd(t, x0, y0, pw, ph, W_MPANE);
     int x = x0 + S(8), cw = pw - S(16), y = y0 + S(8) - MPS, cl = H->cvLineH(cv, JDH_F_CODE);
-    H->cvClip(cv, x0 + 1, y0 + 1, pw - 2, ph - 2);
+    H->cvClip(cv, x0 + 1, y0 + 1, pw - 2, ph - 2); BT_Y0 = y0 + 1; BT_Y1 = bot - 1;
     H->cvText(cv, x, y + S(4), T("MAC_SIDE"), C(JDH_C_TEXT), JDH_F_BOLD); y += S(28);
     if (!projRoot()) { y = wrapText(cv, x, y, cw, bot, T("OPEN_PROJECT"), C(JDH_C_DIM), JDH_F_UI); }
     else for (int i = 0; i < NMAC; i++) {
@@ -666,7 +667,7 @@ static void drawMacSide(JdhCanvas *cv, int x0, int y0, int pw, int ph) {
     if (MERR[0]) y = wrapText(cv, x, y + S(2), cw, y + S(2) + LH * 4, MERR, C(JDH_C_ACCENT), JDH_F_UI) + S(6);
     if (projRoot()) { char hb[120]; snprintf(hb, sizeof hb, "%s  %s", MHELP ? "\xE2\x96\xBE" : "\xE2\x96\xB8", T("MAC_HELPT")); btnTab(cv, x, y, cw, S(26), W_MH, hb, 1, MHELP); y += S(32);
         if (MHELP) y = wrapText(cv, x, y, cw, y + LH * 60, T("MAC_HELP"), C(JDH_C_DIM), JDH_F_UI) + S(6); }
-    H->cvClip(cv, 0, 0, -1, -1);
+    H->cvClip(cv, 0, 0, -1, -1); BT_Y0 = -1;
     MPSMAX = y + MPS - bot + S(8); if (MPSMAX < 0) MPSMAX = 0; if (MPS > MPSMAX) MPS = MPSMAX;
     int k = n0 + 1; for (int m = n0 + 1; m < t->n; m++) { Hit *h = &t->h[m]; if (h->y < y0 || h->y + h->h > bot) continue; t->h[k++] = *h; } t->n = k;   /* 칸 밖으로 넘긴 단추는 누를 수 없게 */
 }
@@ -1181,7 +1182,7 @@ static const char *btLabel(int i, char *buf, int n) {
 }
 static char LBL[200][64];   /* 단추 id → 보이는 글 (emulator_ui "click …" 가 글로 찾음) */
 static void tbtn(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (id > 0 && id < 200) snprintf(LBL[id], sizeof LBL[id], "%s", label); btn(cv, &HTAB, x, y, w, h, id, label, enabled, on); }
-static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { tbtn(cv, x, y, w, h, id, label, enabled, on); }
+static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (BT_Y0 >= 0 && (y < BT_Y0 || y + h > BT_Y1)) return; tbtn(cv, x, y, w, h, id, label, enabled, on); }
 static int WANTSHOT;   /* 시작 · 프로젝트 열 때: 탭을 실제로 볼 때 처음 찍음 (보지 않으면 게임을 띄우지도 · 그림을 들고 있지도 않음) */
 static int reshotTick(void) { if (!RUNNING && !H->running()) capture(); return 0; }
 static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 중일 때만) */
@@ -1242,7 +1243,13 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
         field(cv, t, S(72) + tw + S(6), y + S(2), S(76), S(24), W_TSEC, TSECT, TSL.on);
         textIn(cv, S(72) + tw + S(6) + S(80), y, S(110), S(28), TTOT, C(JDH_C_DIM), JDH_F_UI, 0);
     }
-    int mw = MACON ? S(MW) : 0, hy = HDRH(), ax = S(12) + (mw ? mw + S(8) : 0), aw = w - S(24) - (EDIT ? S(PW) + S(8) : 0) - (mw ? mw + S(8) : 0), ah = h - hy - S(12); if (aw < 10) aw = 10; if (ah < 10) ah = 10;
+    int mw = MACON ? S(MWV) : 0, hy = HDRH(), ax = S(12) + (mw ? mw + S(12) : 0), aw = w - S(24) - (EDIT ? S(PW) + S(8) : 0) - (mw ? mw + S(12) : 0), ah = h - hy - S(12); if (aw < 10) aw = 10; if (ah < 10) ah = 10;
+    if (mw) {   /* 매크로 칸 | 실행 · 코드 칸 경계 (끌어서 너비 바꿈) */
+        int gx = S(12) + mw, on = HTAB.hov == W_MSPL || HTAB.down == W_MSPL;
+        H->cvFill(cv, gx + S(5), hy, S(2), ah, on ? C(JDH_C_ACCENT) : C(JDH_C_DIM));
+        for (int k = -1; k <= 1; k++) H->cvFill(cv, gx + S(4), hy + ah / 2 + k * S(6) - S(1), S(4), S(2), on ? C(JDH_C_ACCENT) : C(JDH_C_DIM));
+        hitAdd(&HTAB, gx, hy, S(12), ah, W_MSPL);
+    }
     if (RUNNING) {
         int nx = ax, ny = hy, nw = aw, nh = ah;
         if (RESW > 0 && RESH > 0) { nx = ax + (aw > RESW ? (aw - RESW) / 2 : 0); ny = hy + (ah > RESH ? (ah - RESH) / 2 : 0); nw = RESW; nh = RESH; }   /* 정한 해상도 (가운데) */
@@ -1327,6 +1334,7 @@ static int keyCommon(const JdhInput *in) {   /* Alt+Space = 일시 정지 · F11
 static int inTab(const JdhInput *in, void *ud) {
     (void)ud; HitTab *t = &HTAB;
     if (in->kind == JDH_IN_MOVE) {
+        if (t->down == W_MSPL) { int nw = (in->x - MSPX) * 100 / (S(100) > 0 ? S(100) : 100); if (nw < 160) nw = 160; if (nw > 640) nw = 640; if (nw != MWV) { MWV = nw; redraw(); } return 1; }
         if (t->down == W_TSL) { const Hit *h = hitOf(t, W_TSL); if (h) { TSL.pos = slPos(h, &TSL, in->x); TDRAG = 1; snprintf(TSECT, sizeof TSECT, "%.1f", TSL.pos / 10.0); } return 1; }
         if (t->down >= W_ETB && t->down < W_ETB + 4) { const Hit *h = hitOf(t, t->down); if (h) ETB[t->down - W_ETB].pos = slPos(h, &ETB[t->down - W_ETB], in->x); return 1; }
         int k = hitAt(t, in->x, in->y); if (k != t->hov) { t->hov = k; return 1; } return 0;
@@ -1335,12 +1343,14 @@ static int inTab(const JdhInput *in, void *ud) {
     if (in->kind == JDH_IN_WHEEL) { int k = hitAt(t, in->x, in->y); if (k >= W_MX && k <= W_MPANE) { MPS -= in->wheel * S(40); if (MPS > MPSMAX) MPS = MPSMAX; if (MPS < 0) MPS = 0; redraw(); return 1; } return 0; }
     if (in->kind == JDH_IN_DOWN && in->button == 1) {
         int k = hitAt(t, in->x, in->y); t->down = k; if (!k) return 0;
+        if (k == W_MSPL) { MSPX = in->x - S(MWV); redraw(); return 1; }
         if (k == W_TSL) { const Hit *h = hitOf(t, k); if (h) { TSL.pos = slPos(h, &TSL, in->x); TDRAG = 1; snprintf(TSECT, sizeof TSECT, "%.1f", TSL.pos / 10.0); } return 1; }
         if (k >= W_ETB && k < W_ETB + 4) { const Hit *h = hitOf(t, k); if (h) ETB[k - W_ETB].pos = slPos(h, &ETB[k - W_ETB], in->x); return 1; }
         t->down = 0; tabAct(k); return 1;
     }
     if (in->kind == JDH_IN_UP) {
         int d = t->down; t->down = 0;
+        if (d == W_MSPL) { redraw(); return 1; }
         if (d == W_TSL) { TDRAG = 0; if (live() && abs(TSL.pos * 100 - (int)CT->vt) >= 100) seekTo(TSL.pos * 100); return 1; }
         if (d >= W_ETB && d < W_ETB + 4) { edCamSend(); return 1; }
         return 0;
