@@ -182,13 +182,15 @@ typedef struct { int scene; Tk **insts; int n; double at; int hasCam; double cam
 static Pop **popStack; static int nPop;
 
 /* tween · moveObj */
-typedef struct Tw { Obj *o; int prop; double from[4], to[4]; double start, ms; int nv; volatile int started, done; int active; } Tw;   /* prop: 1 scale 2 alpha 3 angle 4 ov 5 color */
+typedef struct Tw { Obj *o; int prop; double from[4], to[4]; double start, ms; int nv; volatile int started, done; int active, ease; } Tw;   /* prop: 1 scale 2 alpha 3 angle 4 ov 5 color */
 static Tw **tweens; static int nTw, capTw;
 typedef struct An { Obj *o; const char *id; int ease; double from[2], to[2], start, ms; int startOnly; volatile int started, done; int active; } An;
 static An **anims; static int nAn, capAn;
 
 static void physStart(void);
 static void redraw(void);
+static void inbGone(Obj *o);   /* 입력칸 놓기 (g03c) */
+static void tblFree(Obj *o);   /* 표 놓기 (g12b) */
 static void checkTriggers(void);
 static void fitText(Obj *o);
 
@@ -401,6 +403,8 @@ void gfx_reap(void) {
         if (busy) { GRAVE[w_++] = o; continue; }
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
+        if (o->inb) inbGone(o);
+        if (o->tbl) tblFree(o);
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
         if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
@@ -420,14 +424,17 @@ static void rgbHex(const double *v, char out[8]) {
 }
 static int waitFlag(void *p) { return *(volatile int *)p; }
 /* 지금 값 → to 로 ms 동안 — 바뀌기 시작하면 (첫 프레임) 다음 줄 */
+static int TW_EASE;   /* 다음 tween 의 이징 (jb_ease id · 0 = 고른 빠르기) */
+static void fanBuild(Obj *o);
 static int tween(Obj *o, int prop, const double *to, int nv, double ms, Env *env, Node *c) {
     rt_need_async(c);
     Tw *prev = twOf(o, prop); if (prev) twEnd(prev);
-    Tw *w = jb_calloc(sizeof(Tw)); w->o = o; w->prop = prop; w->nv = nv; w->ms = ms; w->start = perf_now(); w->active = 1;
+    Tw *w = jb_calloc(sizeof(Tw)); w->o = o; w->prop = prop; w->nv = nv; w->ms = ms; w->start = perf_now(); w->active = 1; w->ease = TW_EASE; TW_EASE = 0;
     if (prop == 1) { w->from[0] = o->scale[0]; w->from[1] = o->scale[1]; }
     else if (prop == 2) w->from[0] = o->alpha < 0 ? 255 : o->alpha;
     else if (prop == 3) w->from[0] = o->angle;
     else if (prop == 4) { hexRgb(o->ovColor, w->from); w->from[3] = o->ovA; }
+    else if (prop == 8 || prop == 9) w->from[0] = o->fan[prop - 7];   /* 부채꼴 벌어진 각 · 가운데 방향 */
     else hexRgb(o->color, w->from);
     memcpy(w->to, to, sizeof(double) * nv);
     if (nTw == capTw) { capTw = capTw ? capTw * 2 : 16; tweens = jb_realloc(tweens, sizeof(Tw*) * capTw); }
@@ -445,10 +452,12 @@ static void tweenStep(double now) {
         if (obj_get(w->o->id) != w->o) { twEnd(w); continue; }
         if (nPop && !live(w->o)) { tweens[w_++] = w; continue; }
         double k = (now - w->start) / w->ms; if (k > 1) k = 1;
-        double v[4]; for (int q = 0; q < w->nv; q++) v[q] = w->from[q] + (w->to[q] - w->from[q]) * k;
+        double ke = w->ease > 0 && k < 1 ? jb_ease(w->ease, k) : k;
+        double v[4]; for (int q = 0; q < w->nv; q++) v[q] = w->from[q] + (w->to[q] - w->from[q]) * ke;
         if (w->prop == 1) { w->o->scale[0] = v[0]; w->o->scale[1] = v[1]; }
         else if (w->prop == 2) w->o->alpha = (int)floor(v[0] + 0.5);
         else if (w->prop == 3) setAng(w->o, v[0]);
+        else if (w->prop == 8 || w->prop == 9) { w->o->fan[w->prop - 7] = w->prop == 8 ? fmin(360, fmax(0, v[0])) : v[0]; fanBuild(w->o); }
         else if (w->prop == 4) { rgbHex(v, w->o->ovColor); double a = floor(v[3] + 0.5); w->o->ovA = a < 0 ? 0 : a > 255 ? 255 : (int)a; w->o->hasOv = 1; }
         else rgbHex(v, w->o->color);
         w->started = 1;

@@ -18,6 +18,20 @@
 - 无限位数 int: jaw.setInfinite("n"); — 选中的 int 变量没有位数限制 (+ - * / % 比较 · 30! 这样的大数也精确) · 普通 int 仍为 32 位 · 大值放进普通 int 会回绕为 32 位
 - 256 位实数: var quatro call q = 1 / 3; — double 的向上兼容 (IEEE binary256 · 约 71 位) · + - * / % ** 比较 · sqrt · ln · sin · cos · tan · atan · pow · rt 精确到最后一位 · var data call d = q; = 32 字节 (无损保存 · 可转回 quatro) · avM.setQuatroMode(); 之后 solve · lim · dfc · taylor · ode · A \ b · 矩阵 (+ - * ** 逆矩阵 · 行列式 · 对称特征值 · LU · QR · SVD · rank · cond · pinv) · comp · 非对称特征值 (compEigen*) · advMath 复数函数 (exp · log · sqrt · polar · roots) · lim 的数值估计 · taylor 幂级数 · coefs 也用 256 位 (不可撤销 · 用于瞬间的极高精度)
 
+0.10.5
+新增
+- Canvas 输入框: can.setInputBox([x, y], [w, h], "id", "提示文字", 颜色) — 屏幕上的文字输入框 (点击选中 · 闪烁光标 · 选择 · 复制 · 粘贴 · 输入法 · Tab 到下一个 · Enter = can.input.id.done) · 内容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 选中期间 isKeyInput 对输入键返回 0 · HTML 使用设备输入法 · 屏幕键盘
+- dis.setObjFan([x, y], "id", 半径, 张角, 朝向, 颜色) 扇形对象 · dis.setFanAngle (简写 setFA) 改张角 · dis.setFanPivot (简写 setFP) 改朝向 (绕顶点) · 两者都支持 for ms + 缓动类型 (例: dis.setFanAngle("id", 240, 3) for 500;) — Lite 也有
+- dis.saveAsSvg("id", "路径.svg") — 把对象和子对象存为 SVG 矢量图 (矩形 · 圆 · 多边形 · 扇形 · 文字)
+- dis.setGraph([x, y], [宽, 高], "id", [列数, 行数], …) 表格 (4 · 5 · 9 · 10 个值 · 列宽比例 · 线宽 · 高亮 [x, 0] 列 · [0, y] 行 · 线 · 格子 · 高亮颜色) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (用矩阵填充)
+- Dev. 设置「文件夹刷新」(关 · 1 · 3 (默认) · 10 · 30 秒): 在外部更改的文件和文件夹会重新显示在文件列表中 (仅在有变化时重新读取)
+- 外部文件: jaw.openExFile("png|jpg") as ("变量") 选择窗口 · jaw.openExFile("C:/a.png") 路径 (EXE) · jaw.saveExFile(值, "png") 另存为新文件 (保存窗口 · 路径仅 EXE) · jaw.updateExFile(值) 再次保存 · jaw.exFile — 检查扩展名与内容类型 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- 库 (.jbx) 权限 files.write (写入项目文件 · jdh_file_write) · store (存储 · jdh_store_set / get / remove / append) — 引擎 1.9.3
+改进
+- Emulator 宏: 宏窗口移到游戏画面左侧的面板 · 用「宏」按钮打开和关闭 · 每个宏只有用 ▸ 展开时才显示命令 · 命令说明也只在展开时显示 · 面板与运行 · 代码区之间有分隔线 (拖动可调宽度)
+- Emulator 录制快捷键: Alt+R 开始录制 · Alt+Space 切换暂停 (暂停的时间不会被记录) · Alt+R 结束录制 — 在 Dev. 和游戏画面中都可用
+修复
+- Dev.：把文件拖入编辑器时插入的路径不再带引号
 0.10.4
 新增
 - 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 每个对象各一个 (变量各自独立 · id "&" · obj. = 该对象) · 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次

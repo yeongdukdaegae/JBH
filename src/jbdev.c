@@ -135,7 +135,7 @@ static int LANG = L_EN;
 static const wchar_t *LANGCODE[5] = {L"ko", L"en", L"ja", L"zh-CN", L"zh-TW"};
 typedef struct { int lang, ram, mono, askRun, sepCon; } Cfg;   /* sepCon = ▶ 의 콘솔을 따로 창으로 (끄면 로그 칸) */
 static Cfg CFG = {-1, 0, 0, 0};
-static int AUTOSAVE = 2, AMBON, AMBVOL = 50, PROJVOL = 100, AMBOPEN, AMBPLAYING, AMBPAUSED; static wchar_t AMBPATH[MAX_PATH];   /* 자동 저장 (분 · 0 = 끔) · 앰비언트 음악 · 볼륨 (0 ~ 100) */
+static int DIRSYNC = 3, AUTOSAVE = 2, AMBON, AMBVOL = 50, PROJVOL = 100, AMBOPEN, AMBPLAYING, AMBPAUSED; static wchar_t AMBPATH[MAX_PATH];   /* 자동 저장 (분 · 0 = 끔) · 앰비언트 음악 · 볼륨 (0 ~ 100) */
 static int ZOOM = 100;   /* 코드 글자 크기 % (보기 → 글자 크게 · 작게 · Ctrl+휠 · dev-settings zoom=) */   /* ram = MB (0 = 자동) · mono = 테마 (0 기본 · 1 다크 · 2 라이트) */
 #include "jbdev_lang.h"   /* enum S_… + TR[S_N][5] — 원본 editor/native/lang/<언어>.json → python3 tools/genlang.py */
 #define T(k) TR[k][LANG]
@@ -310,6 +310,7 @@ static void cfgLoad(void) {
         else if (!strcmp(ln, "majoronly")) UPD_MAJOR = atoi(eq) != 0;
         else if (!strcmp(ln, "glnote")) GLNOTE = atoi(eq) != 0;
         else if (!strcmp(ln, "autosave")) { int v = atoi(eq); AUTOSAVE = v < 0 ? 0 : v > 60 ? 60 : v; }
+        else if (!strcmp(ln, "dirsync")) { int v = atoi(eq); DIRSYNC = v < 0 ? 0 : v > 600 ? 600 : v; }
         else if (!strcmp(ln, "ambient")) { MultiByteToWideChar(CP_UTF8, 0, eq, -1, AMBPATH, MAX_PATH); AMBPATH[MAX_PATH - 1] = 0; }
         else if (!strcmp(ln, "ambon")) AMBON = atoi(eq) != 0;
         else if (!strcmp(ln, "ambvol")) { int v = atoi(eq); AMBVOL = v < 0 ? 0 : v > 100 ? 100 : v; }
@@ -329,7 +330,7 @@ static void cfgSave(void) {
     if (CFG.ram) snprintf(rv, sizeof rv, "%d", CFG.ram); else strcpy(rv, "auto");
     int n = snprintf(b, sizeof b, "lang=%s\r\nram=%s\r\nrunask=%d\r\ntheme=%d\r\nsepcon=%d\r\nmajoronly=%d\r\nexperimental=%d\r\nptheme=%s\r\nsidew=%d\r\nsideopen=%s\r\nzoom=%d\r\nglnote=%d\r\n", lc, rv, CFG.askRun, CFG.mono, CFG.sepCon, UPD_MAJOR, EXP_SET, pt, SIDEW, so, ZOOM, GLNOTE);
     { char ap[MAX_PATH * 3] = ""; WideCharToMultiByte(CP_UTF8, 0, AMBPATH, -1, ap, sizeof ap, NULL, NULL); ap[sizeof ap - 1] = 0;
-      n += snprintf(b + n, sizeof b - n, "autosave=%d\r\nambient=%s\r\nambon=%d\r\nambvol=%d\r\nprojvol=%d\r\n", AUTOSAVE, ap, AMBON, AMBVOL, PROJVOL); }
+      n += snprintf(b + n, sizeof b - n, "autosave=%d\r\ndirsync=%d\r\nambient=%s\r\nambon=%d\r\nambvol=%d\r\nprojvol=%d\r\n", AUTOSAVE, DIRSYNC, ap, AMBON, AMBVOL, PROJVOL); }
     { char cf[LF_FACESIZE * 3]; WideCharToMultiByte(CP_UTF8, 0, CODEFACE, -1, cf, sizeof cf, NULL, NULL); cf[sizeof cf - 1] = 0; n += snprintf(b + n, sizeof b - n, "codefont=%s\r\n", cf); }
     for (int i = 0; i < NPOPT && n < (int)sizeof b - 200; i++) if (POPT[i].val >= 0) { char k[160]; WideCharToMultiByte(CP_UTF8, 0, POPT[i].key, -1, k, 160, NULL, NULL); n += snprintf(b + n, sizeof b - n, "popt=%s:%d\r\n", k, POPT[i].val); }
     HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL); if (f == INVALID_HANDLE_VALUE) return;
@@ -1115,6 +1116,26 @@ static int askSaveAll(void) { if (CURD >= 0) docStash(); for (int i = 0; i < NDO
 /* ================= 자동 저장 · 앰비언트 음악 · 볼륨 · 프로젝트 아이콘 ================= */
 #define TIMER_AUTOSAVE 7
 #define SNACKS_URL L"https://yeongdukdaegae.github.io/JBH/"
+/* 폴더 새로고침: 정한 초마다 프로젝트 폴더의 이름 · 크기 · 시각을 훑어 바뀌었을 때만 파일 목록을 다시 읽음 (깜빡임 없음) */
+#define TIMER_DIRSYNC 9
+static unsigned long long DSSIG; static int DSN;
+static void dsWalk(const wchar_t *dir, int depth, unsigned long long *h) {
+    if (depth > 12 || DSN > 20000) return;
+    wchar_t pat[MAX_PATH]; _snwprintf(pat, MAX_PATH, L"%ls\\*", dir); pat[MAX_PATH - 1] = 0;
+    WIN32_FIND_DATAW fd; HANDLE f = FindFirstFileW(pat, &fd); if (f == INVALID_HANDLE_VALUE) return;
+    do {
+        if (fd.cFileName[0] == L'.') continue;
+        int isd = (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+        if (isd && depth == 0 && !_wcsicmp(fd.cFileName, L"build")) continue;
+        DSN++; for (const wchar_t *c = fd.cFileName; *c; c++) *h = (*h ^ (unsigned)*c) * 1099511628211ull;
+        *h = (*h ^ (unsigned)depth ^ ((unsigned long long)isd << 8)) * 1099511628211ull;
+        if (isd) { wchar_t full[MAX_PATH]; _snwprintf(full, MAX_PATH, L"%ls\\%ls", dir, fd.cFileName); full[MAX_PATH - 1] = 0; dsWalk(full, depth + 1, h); *h = (*h ^ 0x2Fu) * 1099511628211ull; }
+    } while (FindNextFileW(f, &fd));
+    FindClose(f);
+}
+static unsigned long long dsSig(void) { unsigned long long h = 1469598103934665603ull; DSN = 0; if (PROJ[0]) dsWalk(PROJ, 0, &h); return h; }
+static void dirsyncArm(void) { if (!hMain) return; KillTimer(hMain, TIMER_DIRSYNC); DSSIG = dsSig(); if (DIRSYNC > 0) SetTimer(hMain, TIMER_DIRSYNC, (UINT)DIRSYNC * 1000u, NULL); }
+static void dirsyncTick(void) { if (!PROJ[0] || SOLO) return; unsigned long long s = dsSig(); if (s != DSSIG) { DSSIG = s; treeReload(); } }
 static void autosaveArm(void) { if (!hMain) return; KillTimer(hMain, TIMER_AUTOSAVE); if (AUTOSAVE > 0) SetTimer(hMain, TIMER_AUTOSAVE, (UINT)AUTOSAVE * 60000u, NULL); }
 static int ASPEND; static int autosaveNow(void);
 static int autosaveNow(void) {   /* 고친 글 파일만 조용히 저장 (실패해도 창 없이 · 다음 차례에 다시) */
@@ -1392,6 +1413,7 @@ static void treeReload(void) {
         if (!PROJ[0]) SendMessageW(hTree, TVM_EXPAND, TVE_EXPAND, (LPARAM)r);
     }
     SendMessageW(hTree, WM_SETREDRAW, TRUE, 0);
+    DSSIG = dsSig();   /* 폴더 새로고침이 방금 읽은 것을 다시 읽지 않게 */
 }
 static void rememberProj(void) {
     wchar_t app[MAX_PATH], p[MAX_PATH]; DWORD an = GetEnvironmentVariableW(L"APPDATA", app, MAX_PATH); if (!an || an >= MAX_PATH - 40) return;
@@ -3092,8 +3114,8 @@ static void cmdPlApply(HWND owner) {   /* 설정 · 중요 설정 창 위에 띄
 /* ================= ☰ → 설정 (웹 판과 같은 항목: 언어 · 램 한도 · UI) ================= */
 static void applyLang(void); static void applyTheme(void);
 static int sTab; static HWND sTabB[5];
-static HWND sAuto[5], sAmbName, sAmbPlay, sAmbVol, sProjVol, sAmbVolL, sProjVolL;   /* 자동 저장 · 사운드 탭 */
-static const int AUTOSAVE_OPT[5] = {0, 1, 2, 5, 10};
+static HWND sDsync[5], sAuto[5], sAmbName, sAmbPlay, sAmbVol, sProjVol, sAmbVolL, sProjVolL;   /* 자동 저장 · 사운드 탭 */
+static const int AUTOSAVE_OPT[5] = {0, 1, 2, 5, 10}; static const int DIRSYNC_OPT[5] = {0, 1, 3, 10, 30};
 static HWND sLang, sTheme[3], sRamSeg[2], sRamSl, sRamVal, sSepCon, sMajor, sExp; static int sReopen, sRamTyping, sRestart;
 /* 슬라이더 (직접 그림): 값 = 1 ~ 64 (× 128 MB) · 끌거나 ← → 로 · 바뀌면 부모에 WM_COMMAND (코드 1) */
 static int slVal(HWND h) { return (int)GetWindowLongPtrW(h, GWLP_USERDATA); }
@@ -3238,6 +3260,11 @@ static int setCmd(HWND d, int id, int code) {
         wchar_t dir[MAX_PATH], lp[MAX_PATH]; plDir(dir); plListPath(lp);
         if (dir[0]) plTrash(dir); if (lp[0]) DeleteFileW(lp);
         sReopen = 1; return 1;
+    }
+    if (id >= ID_D_FIRST + 170 && id <= ID_D_FIRST + 174) {   /* 폴더 새로고침 간격 */
+        DIRSYNC = DIRSYNC_OPT[id - ID_D_FIRST - 170]; cfgSave(); dirsyncArm();
+        for (int i = 0; i < 5; i++) if (sDsync[i]) { SetWindowLongPtrW(sDsync[i], GWLP_USERDATA, DIRSYNC == DIRSYNC_OPT[i] ? BS_J_SEGON : BS_J_SEGOFF); InvalidateRect(sDsync[i], NULL, FALSE); }
+        return 0;
     }
     if (id >= ID_D_FIRST + 140 && id <= ID_D_FIRST + 144) {   /* 자동 저장 간격 */
         AUTOSAVE = AUTOSAVE_OPT[id - ID_D_FIRST - 140]; cfgSave(); autosaveArm();
@@ -3407,6 +3434,11 @@ static HWND buildSettings(DlgCtx *c) {   /* IntelliJ 식: 이름은 왼쪽 · �
       for (int i = 0; i < 5; i++) { wchar_t t[32]; if (AUTOSAVE_OPT[i]) _snwprintf(t, 32, T(S_AS_MIN), AUTOSAVE_OPT[i]); else wcsncpy(t, T(S_AS_OFF), 31); t[31] = 0;
           sAuto[i] = dlgButton(d, ID_D_FIRST + 140 + i, M + LW + i * (bw + SC(4)), y, bw, SC(30), t, AUTOSAVE == AUTOSAVE_OPT[i] ? BS_J_SEGON : BS_J_SEGOFF); } }
     y += SC(34); y += dlgLabelFit(d, M + LW, y, fw, SC(18), T(S_AS_HINT), 1) + SC(14);
+    dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_DIRSYNC), 0);   /* 폴더 새로고침: 끔 · 1 · 3 (기본) · 10 · 30 초 */
+    { int bw = SC(86);
+      for (int i = 0; i < 5; i++) { wchar_t t[32]; if (DIRSYNC_OPT[i]) _snwprintf(t, 32, T(S_DS_SEC), DIRSYNC_OPT[i]); else wcsncpy(t, T(S_AS_OFF), 31); t[31] = 0;
+          sDsync[i] = dlgButton(d, ID_D_FIRST + 170 + i, M + LW + i * (bw + SC(4)), y, bw, SC(30), t, DIRSYNC == DIRSYNC_OPT[i] ? BS_J_SEGON : BS_J_SEGOFF); } }
+    y += SC(34); y += dlgLabelFit(d, M + LW, y, fw, SC(18), T(S_DS_HINT), 1) + SC(14);
     dlgLabel(d, M, y + SC(6), LW, SC(20), T(S_SET_RAM), 0);
     { int bw = SC(150);
       sRamSeg[0] = dlgButton(d, ID_D_FIRST + 5, M + LW, y, bw, SC(30), T(S_RAM_AUTO), BS_J_SEGOFF);
@@ -5820,7 +5852,7 @@ static int edPathAt(LONG at, const wchar_t *full) {
         i = j;
     }
     if (qs >= 0) edReplace(ls + qs + 1, ls + qe, rel, ls + qs + 1 + rn, ls + qs + 1 + rn);
-    else { wchar_t q[MAX_PATH + 4]; _snwprintf(q, MAX_PATH + 4, L"\"%ls\"", rel); q[MAX_PATH + 3] = 0; edReplace(at, at, q, at + rn + 2, at + rn + 2); }
+    else edReplace(at, at, rel, at + rn, at + rn);   /* 따옴표 밖 = 경로만 (따옴표는 붙이지 않음) */
     free(t); SetFocus(hEdit); status(T(S_PATHIN), rel); return 1;
 }
 static int edDropPath(const wchar_t *full, POINT sp) {   /* sp = 화면 좌표 · 코드 칸 위가 아니면 0 */
@@ -6123,6 +6155,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == TIMER_COLOR) { KillTimer(h, TIMER_COLOR); if (COMPOSING) SetTimer(h, TIMER_COLOR, 150, NULL); else { colorVisible(); if (CURD >= 0 && lgBlock(langOf(DOCS[CURD].path))) { BGLINE = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0); SetTimer(h, TIMER_BGCOLOR, 15, NULL); } } }   /* 여러 줄 주석이 있는 언어: 아래 줄도 다시 (뒤에서) */
         else if (wp == TIMER_BGCOLOR) colorBackground();
         else if (wp == TIMER_AUTOSAVE) autosaveNow();
+        else if (wp == TIMER_DIRSYNC) dirsyncTick();
         else if (wp == TIMER_LINT) { if (COMPOSING) SetTimer(h, TIMER_LINT, 300, NULL); else { KillTimer(h, TIMER_LINT); lintStart(CURD); } }
         return 0;
     case MM_MCINOTIFY: ambNotify(wp, lp); return 0;
@@ -6400,7 +6433,7 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
     envSnap();     /* 컴파일러 환경 변수 (플러그인이 바꿔도 자식을 띄울 때 되돌림) */
     { int pre = 0; for (int i = 1; i < argc; i++) if (argv[i][0] != L'-') { DWORD fa = GetFileAttributesW(argv[i]); if (fa != INVALID_FILE_ATTRIBUTES && !(fa & FILE_ATTRIBUTE_DIRECTORY)) pre = 1; }
       if (!pre || SELFTEST) plLoadAll(); }   /* 플러그인 (설정 창에서 켠 것) · 파일 하나만 연 순정 편집기는 플러그인 없이 */
-    if (!SELFTEST) autosaveArm(); if (AMBON && !SELFTEST) { if (!ambPlay()) AMBON = 0; }   /* 자동 저장 · 앰비언트 음악 */
+    if (!SELFTEST) { autosaveArm(); dirsyncArm(); } if (AMBON && !SELFTEST) { if (!ambPlay()) AMBON = 0; }   /* 자동 저장 · 앰비언트 음악 */
     if (envGuard()) logLine(L"⚠ 플러그인이 컴파일러 설정 (%ls) 을 바꾸려 해 되돌렸습니다", ENVBAD);
     if (SELFTEST && openArg) {   /* 시험: 시작 창 그림 (최근 목록에 이 프로젝트) */
         wchar_t full[MAX_PATH]; if (GetFullPathNameW(openArg, MAX_PATH, full, NULL)) recentAdd(full);

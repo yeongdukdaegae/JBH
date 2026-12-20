@@ -1,8 +1,11 @@
 /* 파일 고르기 창 (Windows · 리눅스) (jaw.exportFile = 저장 창 · jaw.openFile = 열기 창) — 편집기의 내려받기 · 파일 고르기와 같은 역할
    windows.h 의 S_OK 등이 실행기의 이름과 겹쳐서 따로 둔 파일 */
+const char *jb_pick_exts;   /* 열기 · 저장 창의 종류 (jaw.openExFile · saveExFile · "png|jpg" · NULL = 기본) */
 #ifdef _WIN32
 #include <windows.h>
 #include <commdlg.h>
+#include <stdio.h>
+#include <wchar.h>
 #include <string.h>
 
 int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
@@ -13,7 +16,15 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {
     o.hwndOwner = GetActiveWindow();
     o.lpstrFile = buf; o.nMaxFile = 4096;
     o.lpstrFilter = L"Jawbreaker (*.jbx;*.json)\0*.jbx;*.json\0*.*\0*.*\0\0";
-    o.lpstrDefExt = save ? L"jbx" : NULL;
+    wchar_t flt[600];
+    wchar_t dext[32] = L"";
+    if (jb_pick_exts && *jb_pick_exts) {   /* jaw.openExFile / saveExFile("png|jpg") — 그 종류 먼저 · 모든 파일 */
+        wchar_t pat[260]; int k = 0; const char *q = jb_pick_exts;
+        while (*q && k < 240) { while (*q == '|' || *q == ' ' || *q == '*' || *q == '.') q++; if (!*q) break; if (k) pat[k++] = L';'; pat[k++] = L'*'; pat[k++] = L'.'; while (*q && *q != '|' && *q != ' ' && k < 250) pat[k++] = (wchar_t)(unsigned char)*q++; }
+        pat[k] = 0; if (k > 2) { int d = 0; for (int j = 2; j < k && pat[j] != L';' && d < 30; j++) dext[d++] = pat[j]; dext[d] = 0; }
+        int n = _snwprintf(flt, 560, L"%ls%lc%ls%lc*.*%lc*.*%lc", pat, 0, pat, 0, 0, 0); if (n > 0) { flt[n] = 0; o.lpstrFilter = flt; }
+    }
+    o.lpstrDefExt = save ? (dext[0] ? dext : L"jbx") : NULL;
     o.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT : (OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST));
     CoInitializeEx(NULL, COINIT_APARTMENTTHREADED);
     BOOL ok = save ? GetSaveFileNameW(&o) : GetOpenFileNameW(&o);
@@ -172,7 +183,11 @@ int jb_win_pick(int save, const char *defName, char *out, size_t outn) {   /* 1 
     int r = portalPick(save, defName, out, outn); if (r >= 0) return r;
     char fn[4200]; snprintf(fn, sizeof fn, "--filename=%s", defName && *defName ? defName : "");
     if (haveExe("zenity")) {
-        char *a[] = {"zenity", "--file-selection", save ? "--save" : "--title=열기", save ? "--confirm-overwrite" : NULL, save ? fn : NULL, NULL};
+        char ff[600] = "--file-filter=";
+        if (jb_pick_exts && *jb_pick_exts) { size_t k = strlen(ff); const char *q = jb_pick_exts;
+            while (*q && k < 560) { while (*q == '|' || *q == ' ' || *q == '*' || *q == '.') q++; if (!*q) break; k += snprintf(ff + k, sizeof ff - k, "%s*.", k > 14 ? " " : ""); while (*q && *q != '|' && *q != ' ' && k < 590) ff[k++] = *q++; ff[k] = 0; } }
+        int useF = ff[14] != 0;
+        char *a[] = {"zenity", "--file-selection", save ? "--save" : "--title=열기", save ? "--confirm-overwrite" : useF ? ff : NULL, save ? fn : NULL, save && useF ? ff : NULL, NULL};
         return toolPick(a, out, outn);
     }
     if (haveExe("kdialog")) {

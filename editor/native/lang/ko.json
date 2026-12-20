@@ -299,5 +299,8 @@
   "S_SET_FONT": "편집기 글꼴",
   "S_FONT_IMPORT": "글꼴 가져오기…",
   "S_FONT_BAD": "글꼴 파일을 읽지 못했습니다 (.ttf · .otf · .ttc)",
-  "S_FONT_SET": "편집기 글꼴: %ls"
+  "S_FONT_SET": "편집기 글꼴: %ls",
+  "S_DIRSYNC": "폴더 새로고침",
+  "S_DS_SEC": "%d초",
+  "S_DS_HINT": "프로젝트 폴더를 정한 시간마다 다시 읽어, 밖에서 바꾼 파일 · 폴더를 파일 목록에 보여 줍니다."
 }

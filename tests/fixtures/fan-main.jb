@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObjFan([0, 0], "f", 100, 90, 90, "#ff5d8f");
+    dis.setFA("f", 300);
+    dis.setFanPivot("f", 0);
+    dis.setObjFan([200, 0], "g", 50, 360, 0, "#58c4dd");
+    dis.setObject([-200, 0], "box", [40, 40], "#ffffff");
+    dis.setFanAngle("g", 120, 3) for 300;
+    dis.setFP("g", 450) for 300;
+    jaw.wait(500);
+    print("fan ok " + obj.f.Xpos + " " + obj.g.Xpos);
+    dis.setFanAngle("box", 30);
+}

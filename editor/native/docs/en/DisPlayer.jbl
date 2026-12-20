@@ -46,6 +46,16 @@
 //   dis.setObjCyl([x, y], "id", radius, color);
 //                                circle object — the position is the center · Scale = [diameter, diameter]
 //                                (different Scale width/height makes an ellipse) · collisions still use its box
+//   dis.setObjFan([x, y], "id", radius, spread, pivot, color);
+//                                sector (fan) object — [x, y] = tip (circle center) · spread 0 ~ 360 (360 = circle) · pivot = the direction it faces (0 = right · 90 = up · counter-clockwise)
+//                                Scale = [diameter, diameter] · rotateObj also turns around the tip
+//   dis.setFanAngle("id", degrees);   change only the spread (short setFA) · dis.setFanPivot("id", degrees);   change only the direction (short setFP · turns around the tip) · both change slowly with for ms — a third value = ease type (0 ~ 6 like moveEase · leave it out for an even speed) · e.g. dis.setFanAngle("id", 240, 3) for 500;
+//   dis.setGraph([x, y], [width, height], "id", [cols, rows], [column width ratio], line width, [highlight x, highlight y], line color, cell color, highlight color);   table (1 ~ 256 cells per side · cells count from 1 at the top left) — later values can be left out: 4 values ([x, y], [width, height], "id", [cols, rows]) · 5 (+ column width ratio) · 9 (+ line width ~ highlight color, no ratio) · 10 (all)
+//     column width ratio: [1, 2, 2, 1] = the middle two columns are twice as wide (one value per column · rows share the height) · highlight [x, y] = one cell · [x, 0] = column x · [0, y] = row y · [0, 0] = none · defaults: line 2 · line #8a8a8a · cell #1e1e1e · highlight #3a7bd5
+//   dis.setGraphText("id", [col, row], "text");   cell text ("" = clear · text color follows the cell color · long text shrinks to fit) · dis.setGraphGrid("id", [cols, rows]);   cell count (texts in remaining cells stay) · dis.setGraphRatio("id", [ratio, …]);   column widths ([] = equal)
+//   dis.setGphCont("id", matrix, ([start col, start row]));   fills the table from a matrix (or a list of rows [["name", "score"], ["a", 30]]) — the cell count stays · matrix [1, 1] goes to the start cell (omitted = [1, 1] = top left) · error if it does not fit · numbers shown like print · missing cells of short rows are empty
+//   dis.setGraphLine("id", width);   line width (0 = no lines) · dis.setGraphHighlight("id", [x, y]);   highlighted cell · dis.setGraphColor("id", line color, cell color, highlight color);   — a table is a rectangle object, so setObjPos · setObjScale · setObjAlpha · setParent etc. work as usual
+//   dis.saveAsSvg("id", "path.svg");   save the object and its children (setParent · belong) as an SVG vector image in the project folder — rects · circles · polygons · sectors · text only (mag image textures · 3D are left out with a log note · hidden or alpha 0 too) · drawing order = layer · the font becomes sans-serif
 //   dis.setObjPlg([x1, y1], [x2, y2], [x3, y3], [x4, y4], "id", color);
 //                                polygon object — 3 corners (a triangle) or 4 (corners in screen coordinates · in order around the edge)
 //                                · dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");   ← 3 corners

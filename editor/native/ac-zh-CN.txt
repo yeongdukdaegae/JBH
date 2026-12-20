@@ -150,6 +150,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · 把 JSON 文件读入 compound 变量
 jawbreaker	copyFileData	builtin	(string.path) as ("data 变量")	copyFileData("$0");	jawbreaker · 把项目文件的字节放进 data 变量
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 用值的字节覆盖文件 (与 genJson 相同的位置)
+jawbreaker	openExFile	builtin	(string.types) as ("data 变量")	openExFile("$0") as ("");	jawbreaker · 打开外部文件 (选择窗口 · "png|jpg" · 路径仅 EXE · 类型检查)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 再次保存到打开的外部文件
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 另存为新的外部文件 (保存窗口 · 路径仅 EXE)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 当前打开的外部文件 (没有则 "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 把该文件混淆后下载到设备
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 选择设备上的文件并导入到该路径 (等待选择)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 连接后端时为 1
@@ -374,6 +378,18 @@ DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPla
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
 DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 创建或覆盖圆形对象 · 位置为中心
+DisPlayer	setObjFan	func	([float.posX, float.posY], string.id, float.radius, float.angle, float.pivot, color.color)	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 扇形对象 · 顶点 · 张角 · 朝向
+DisPlayer	setFanAngle	func	(string.id, float.angle)	setFanAngle("$0", 90);	DisPlayer · 只改扇形的张角
+DisPlayer	setFanPivot	func	(string.id, float.pivot)	setFanPivot("$0", 90);	DisPlayer · 只改扇形的朝向
+DisPlayer	setGraph	func	([float.posX, float.posY], [float.width, float.height], string.id, [float.cols, float.rows], list.ratio, float.line, [float.hlX, float.hlY], color.grid, color.cell, color.highlight)	setGraph([0, 0], [400, 200], "$0", [3, 2]);	DisPlayer · 表格 (格子 · 列宽比例 · 高亮)
+DisPlayer	setGraphText	func	(string.id, [float.col, float.row], string.text)	setGraphText("$0", [1, 1], "");	DisPlayer · 表格格子文字
+DisPlayer	setGphCont	func	(string.id, any.content, [float.startCol, float.startRow])	setGphCont("$0", );	DisPlayer · 用矩阵填充表格
+DisPlayer	setGraphGrid	func	(string.id, [float.cols, float.rows])	setGraphGrid("$0", [3, 2]);	DisPlayer · 表格格子数
+DisPlayer	setGraphRatio	func	(string.id, list.ratio)	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 表格列宽比例
+DisPlayer	setGraphLine	func	(string.id, float.line)	setGraphLine("$0", 2);	DisPlayer · 表格线宽
+DisPlayer	setGraphHighlight	func	(string.id, [float.hlX, float.hlY])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 表格高亮格子
+DisPlayer	setGraphColor	func	(string.id, color.grid, color.cell, color.highlight)	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 表格线 · 格子 · 高亮颜色
+DisPlayer	saveAsSvg	func	(string.id, string.path)	saveAsSvg("$0", "image.svg");	DisPlayer · 把对象和子对象存为 SVG
 DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
 DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可见 · 255 不透明
 DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · 随处绘制 (2倍范围外也准备)
@@ -508,6 +524,11 @@ colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collid
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
 Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · 把对象固定在摄像机上 (UI · 位置 = 屏幕坐标)
+Canvas	setInputBox	func	([float.posX, float.posY], [float.sizeX, float.sizeY], string.id, string.placeholder, color.color)	setInputBox([$0], [300, 40], "id", "", "#ffffff");	Canvas · 在屏幕上创建文字输入框
+Canvas	setInputMode	func	(string.id, string.mode)	setInputMode("$0", "text");	Canvas · 输入框类型 (text · number · password · multi)
+Canvas	setInputMax	func	(string.id, int.max)	setInputMax("$0", 10);	Canvas · 输入框最多字数 (0 = 不限)
+Canvas	setInputText	func	(string.id, string.text)	setInputText("$0", "");	Canvas · 替换输入框内容
+Canvas	focusInput	func	(string.id)	focusInput("$0");	Canvas · 选中输入框 ("" = 取消)
 Canvas	bindInput	func	(string.buttonId) to ("按键")	bindInput("$0") to ("");	Canvas · 按住按钮期间视为按住该键 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · 把对象设为按钮 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 开启场景功能
@@ -872,3 +893,4 @@ DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", ""
 DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 画线 (粗细 · 颜色)
 Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 屏幕 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 鼠标 (触摸) 下方对象的 id
+Canvas	FocusedInput	var	string	FocusedInput	Canvas · 当前选中的输入框 id

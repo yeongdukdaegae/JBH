@@ -50,12 +50,12 @@
   "OPEN_PROJECT": "Open a project first",
   "MAC_TITLE": "Make macros — Emulator",
   "MAC_INTRO": "Up to 5 macros per project (outside the project folder · by serial) · press to run · press again to stop · input commands only",
-  "MAC_HELP": "Commands (JB · Python form)\r\n\r\nkey(\"space\")  press and release\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  screen units\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"text\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (indented)\r\n\r\nComments // · #  ·  trailing ; optional\r\nNo other commands can be used",
+  "MAC_HELP": "Recording: Alt+R start · Alt+Space pause on/off · Alt+R stop\r\n\r\nCommands (JB · Python form)\r\n\r\nkey(\"space\")  press and release\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  screen units\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"text\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (indented)\r\n\r\nComments // · #  ·  trailing ; optional\r\nNo other commands can be used",
   "BTN_SAVE": "Save",
   "BTN_RESHOOT": "Capture again",
   "BTN_PTSAVE": "Save point",
   "BTN_PTLOAD": "Load point",
-  "BTN_MACRO": "Make macros",
+  "BTN_MACRO": "Macros",
   "BTN_SPEED1": "Speed 1×",
   "TAB": "Startup preview",
   "RUN_HINT": "Running — the game appears here when it opens a screen (dis.setDisplay(); etc.) · output goes to the log below",
@@ -178,5 +178,7 @@
   "SC_TAG_NOW": "  (now)",
   "SC_TAG_POP": "  (frozen under a popup)",
   "FULL_HINT": "Fullscreen — press ▶ Run to show only the game on the whole monitor · F11 · Esc = back",
-  "PT_MOVED": "Moved points and macros into the project folder (emulator/)"
+  "PT_MOVED": "Moved points and macros into the project folder (emulator/)",
+  "MAC_SIDE": "Macros",
+  "MAC_HELPT": "Command help"
 }

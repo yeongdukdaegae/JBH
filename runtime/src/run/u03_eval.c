@@ -245,6 +245,7 @@ Value ev(Node *e, Env *env) {
         if (e->wakQ) return wak_query(e, env);
         if (e->flQ) return flu_query(e, env);
         if (e->traQ) return ter_query(e, env);
+        if (e->inQ) return gfx_inb_query(e, env);   /* can.input.id.text · done */
         if (e->sfQ) return sfk_query(e, env);
         if (e->kefQ) return kef_query(e, env);
         if (e->fileEx) {
@@ -319,6 +320,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* jaw.Lang */
+        if (e->target == M_JAW && e->key == 20) { extern const char *jb_exfile(void); return v_str(jb_exfile()); }   /* jaw.exFile */
         if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER);   /* opx.isShader */
         if (e->target == M_JAW && e->key == 18) { extern int jb_max_core(void); return v_num(jb_max_core()); }   /* jaw.maxCore */
         if (e->target == M_JAW && e->key == 12) { extern int gfx_jook_rot(void); return v_num(gfx_jook_rot()); }   /* jook.isColRotEnabled */

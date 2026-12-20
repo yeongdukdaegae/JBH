@@ -1,0 +1,31 @@
+Use jawbreaker call jaw;
+Use Saver call sv;
+Use Store call db;
+run {
+    sv.wfile("out/note.txt", "hi file");
+    print("saver write " + sv.wrote + " " + sv.back);
+    sv.wfile("main.jb", "x");
+    print("saver code " + sv.wrote);
+    sv.wfile("../up.txt", "x");
+    print("saver up " + sv.wrote);
+    sv.sput("kv", "a", "[1, \"b\"]");
+    sv.sload("kv", "a");
+    print("saver get " + sv.got);
+    var compound call c;
+    db.get("kv", "a") as ("c");
+    print("saver db " + c.length);
+    db.set("kv", "z", 7);
+    sv.sload("kv", "z");
+    print("saver z " + sv.got);
+    sv.sload("kv", "none");
+    print("saver none " + sv.gotn + " " + sv.got);
+    sv.sdrop("kv", "a");
+    print("saver drop " + sv.dropped + " " + db.has("kv", "a"));
+    sv.spush("lg", "\"x\"");
+    sv.spush("lg", "\"y\"");
+    print("saver push " + sv.pushed + " " + db.length("lg"));
+    sv.sput("bad name!", "a", "1");
+    sv.sload("bad name!", "a");
+    print("saver badcol " + sv.gotn);
+    print("saver ok");
+}

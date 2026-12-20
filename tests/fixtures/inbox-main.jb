@@ -1,0 +1,25 @@
+// Canvas 입력칸 시험 — 누르기 · 최대 길이 · 숫자 · 비밀번호 · 여러 줄 · Tab · Enter (done 은 읽으면 0) · setInputText · 잘못된 id
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    can.setInputBox([0, 100], [300, 40], "name", "이름", "#ffffff");
+    can.setInputMax("name", 5);
+    can.setInputBox([0, 0], [300, 40], "age", "나이", "#ffffff");
+    can.setInputMode("age", "number");
+    can.setInputBox([0, -100], [300, 40], "pw", "비밀번호", "#ffffff");
+    can.setInputMode("pw", "password");
+    can.setInputBox([0, -220], [300, 120], "memo", "메모", "#ffffff");
+    can.setInputMode("memo", "multi");
+    jaw.wait(2000);
+    print("in name " + can.input.name.text + " done " + can.input.name.done + " again " + can.input.name.done);
+    print("in age " + can.input.age.text + " pw " + can.input.pw.text + " focus " + can.FocusedInput);
+    var list call ml = splitStr(can.input.memo.text, "\n");
+    print("in memo lines " + ml.length);
+    can.setInputText("name", "");
+    can.focusInput("");
+    print("in clear [" + can.input.name.text + "] focus [" + can.FocusedInput + "]");
+    can.setInputMode("nope", "text");
+}

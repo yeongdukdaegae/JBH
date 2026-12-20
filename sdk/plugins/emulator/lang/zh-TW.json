@@ -50,12 +50,12 @@
   "OPEN_PROJECT": "請先開啟專案",
   "MAC_TITLE": "建立巨集 — Emulator",
   "MAC_INTRO": "每個專案最多 5 個巨集 (專案資料夾之外 · 依序號) · 按下執行 · 再按停止 · 僅輸入命令",
-  "MAC_HELP": "命令 (JB · Python 形式)\r\n\r\nkey(\"space\")  按下並放開\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  畫面單位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (縮排)\r\n\r\n註解 // · #  ·  末尾的 ; 可有可無\r\n不能使用其他命令",
+  "MAC_HELP": "錄製: Alt+R 開始 · Alt+Space 切換暫停 · Alt+R 結束\r\n\r\n命令 (JB · Python 形式)\r\n\r\nkey(\"space\")  按下並放開\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  畫面單位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (縮排)\r\n\r\n註解 // · #  ·  末尾的 ; 可有可無\r\n不能使用其他命令",
   "BTN_SAVE": "儲存",
   "BTN_RESHOOT": "重新擷取",
   "BTN_PTSAVE": "儲存存檔點",
   "BTN_PTLOAD": "讀取存檔點",
-  "BTN_MACRO": "建立巨集",
+  "BTN_MACRO": "巨集",
   "BTN_SPEED1": "倍速 1×",
   "TAB": "首次執行範例",
   "RUN_HINT": "執行中 — 遊戲開啟畫面後顯示在這裡 (dis.setDisplay(); 等) · 輸出在下方日誌欄",
@@ -178,5 +178,7 @@
   "SC_TAG_NOW": "  (目前)",
   "SC_TAG_POP": "  (在彈出場景下凍結)",
   "FULL_HINT": "全螢幕 — ▶ 執行後只有遊戲畫面佔滿顯示器 · F11 · Esc = 返回",
-  "PT_MOVED": "已將存檔點和巨集移到專案資料夾 (emulator/)"
+  "PT_MOVED": "已將存檔點和巨集移到專案資料夾 (emulator/)",
+  "MAC_SIDE": "巨集",
+  "MAC_HELPT": "指令說明"
 }

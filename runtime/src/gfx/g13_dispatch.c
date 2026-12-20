@@ -1,5 +1,10 @@
 /* gfx/g13_dispatch.c — 명령 나눠 보내기 (ojeCall · gfxCallInner)
  * gfx.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+/* dis.saveAsSvg 의 글자 모으기 */
+typedef struct { char *s; size_t n, cap; } SvgB;
+static void buf_ch(SvgB *b, char c) { if (b->n + 2 > b->cap) { b->cap = b->cap ? b->cap * 2 : 4096; b->s = jb_realloc(b->s, b->cap); } b->s[b->n++] = c; b->s[b->n] = 0; }
+static void buf_str(SvgB *b, const char *t) { while (*t) buf_ch(b, *t++); }
+static void buf_fmt(SvgB *b, const char *f, ...) { char tmp[512]; va_list ap; va_start(ap, f); vsnprintf(tmp, sizeof tmp, f, ap); va_end(ap); buf_str(b, tmp); }
 /* dis.setParticle([x, y], "텍스쳐 id", [가로, 세로], 중력 bit, 개수, 힘, "#색") · oje.setParticle([x, y, z], "텍스쳐 id", [가로, 세로, 깊이], …)
  *   한 자리에서 개수만큼 사방으로 (힘 = 처음 속도 · 단위/초 · 0.5 ~ 1 배로 흩음) · 중력 1 = 아래로 떨어짐 · 수명 0.8 ~ 1.4 초 · 끝의 40 % 동안 흐려짐
  *   텍스쳐 id = mag.setasTexture 로 만든 이름 · "" = 기본 (부드러운 점) · 색 = 텍스쳐에 곱함 */
@@ -433,6 +438,7 @@ static int gfxCallInner(Node *c, Env *env) {
             if (*kb) is_add(setOf(&keyBinds, jb_in(kb), 1), o->id);
             return S_OK;
         }
+        { int r = inbCall(c, env); if (r >= 0) return r; }   /* 입력칸 (g03c) */
         if (IS("setUi")) { uiTree(objOf(idArg(c, 0, env), c)); redraw(); return S_OK; }
         if (IS("setasButton")) { Obj *o = objOf(idArg(c, 0, env), c); if (!o->btn) { o->btn = 1; o->btnSeen = o->relSeen = perf_now(); } return S_OK; }
         if (IS("setUpScene")) {
@@ -707,6 +713,115 @@ static int gfxCallInner(Node *c, Env *env) {
         Obj *no = obj_new(id, OK_CIRCLE); no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->scale[0] = no->scale[1] = r * 2; strcpy(no->color, color); velNew(no, old);
         keepRel(old, no); camName(id, c); obj_set(no); redraw(); if (!old) born(no, c); return S_OK;
     }
+    if (IS("saveAsSvg")) {   /* ("id", "경로.svg") — 그 오브젝트와 자식 (setParent · 귀속) 을 벡터 그림으로 · 사각형 · 원 · 다각형 · 부채꼴 · 글자만 (그림 텍스쳐 · 3D 는 뺌) */
+        Obj *root = objOf(idArg(c, 0, env), c); char *raw = strArg(c->args.v[1], env);
+        size_t rl = strlen(raw);
+        if (rl < 5 || strcasecmp(raw + rl - 4, ".svg")) { char m[300]; snprintf(m, sizeof m, "%s", raw); free(raw); RT(c->args.v[1], "saveAsSvg 의 경로는 이름.svg 여야 합니다 (받은 값: \"%s\")", m); }
+        if (root->kind == OK_M3D || root->kind == OK_F3D || root->kind == OK_NONE) { free(raw); RT(c->args.v[0], "'%s' 은(는) 2D 도형이 아닙니다 — saveAsSvg 는 사각형 · 원 · 다각형 · 부채꼴 · 글자만 그립니다", root->id); }
+        if (root->hasTex && root->tex.ref) { free(raw); RT(c->args.v[0], "'%s' 은(는) 그림 텍스쳐 (mag) 가 입혀져 있어 SVG 로 바꿀 수 없습니다", root->id); }
+        Obj **L = NULL; int nl = 0, cap = 0, skipT = 0, skip3 = 0; IdSet seen = {0};
+        { Obj **Q = jb_alloc(sizeof(Obj *) * 64); int qn = 0, qc = 64; Q[qn++] = root; is_add(&seen, root->id);   /* 부모 먼저 · 자식은 붙인 차례 */
+          for (int h = 0; h < qn; h++) {
+              Obj *o = Q[h];
+              if (o->kind == OK_M3D || o->kind == OK_F3D || o->kind == OK_NONE) skip3++;
+              else if (o->hasTex && o->tex.ref) skipT++;
+              else if (!o->off && o->alpha != 0) { if (nl == cap) { cap = cap ? cap * 2 : 32; L = jb_realloc(L, sizeof(Obj *) * cap); } L[nl++] = o; }
+              IdSet *ks = setOf(&kids, o->id, 0);
+              if (ks) for (int i = 0; i < ks->n; i++) { Obj *k = obj_get(ks->v[i]); if (k && !k->dead && !is_has(&seen, k->id)) { is_add(&seen, k->id); if (qn == qc) { qc *= 2; Q = jb_realloc(Q, sizeof(Obj *) * qc); } Q[qn++] = k; } }
+          }
+          free(Q); }
+        free(seen.v);
+        for (int i = 1; i < nl; i++) { Obj *t = L[i]; int j = i - 1, lt = t->hasLayer ? t->layer : 0; while (j >= 0 && (L[j]->hasLayer ? L[j]->layer : 0) > lt) { L[j + 1] = L[j]; j--; } L[j + 1] = t; }   /* 그리기 순서 = 층 (같은 층은 부모 먼저) */
+        /* 오브젝트마다 세계 좌표 꼭짓점 (글자는 대략 상자) → 전체 범위 */
+        double bx0 = 1e300, by0 = 1e300, bx1 = -1e300, by1 = -1e300;
+        #define SVB(x, y) do { double _x = (x), _y = (y); if (_x < bx0) bx0 = _x; if (_x > bx1) bx1 = _x; if (_y < by0) by0 = _y; if (_y > by1) by1 = _y; } while (0)
+        for (int i = 0; i < nl; i++) {
+            Obj *o = L[i]; double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]), rot = o->angle * D2R, cr = cos(rot), sr = sin(rot);
+            int lines = 1; if (o->kind == OK_TEXT) for (const char *q = o->text; *q; q++) if (*q == '\n') lines++;
+            if (o->kind == OK_TEXT) { int mx = 0, cur = 0; for (const char *q = o->text; ; q++) { if (!*q || *q == '\n') { if (cur > mx) mx = cur; cur = 0; if (!*q) break; } else if (((unsigned char)*q & 0xC0) != 0x80) cur += ((unsigned char)*q >= 0xE0) ? 2 : 1; }
+                                      sw = mx * fabs(o->size) * 0.5; sh = fabs(o->size) * 1.2 * lines; }
+            if (o->hasNud) { px += o->nud[0] * sw / 2; py += o->nud[1] * sh / 2; }
+            if (o->kind == OK_POLY && o->npts >= 3) { double fx = o->scale[0] / o->pbase[0], fy = o->scale[1] / o->pbase[1]; for (int k = 0; k < o->npts; k++) { double x = o->pts[k][0] * fx, y = o->pts[k][1] * fy; SVB(px + x * cr - y * sr, py + x * sr + y * cr); } }
+            else { double e = o->kind == OK_TEXT && o->outline ? fmax(2, fabs(o->size) / 8) : 0; for (int k = 0; k < 4; k++) { double x = (k & 1 ? 1 : -1) * (sw / 2 + e), y = (k & 2 ? 1 : -1) * (sh / 2 + e); SVB(px + x * cr - y * sr, py + x * sr + y * cr); } }
+        }
+        #undef SVB
+        if (!nl) { bx0 = by0 = 0; bx1 = by1 = 1; }
+        bx0 -= 1; by0 -= 1; bx1 += 1; by1 += 1;
+        SvgB B = {0}; double W = bx1 - bx0, H = by1 - by0;
+        buf_fmt(&B, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%.6g\" height=\"%.6g\" viewBox=\"0 0 %.6g %.6g\">\n", W, H, W, H);
+        #define SX(x) ((x) - bx0)
+        #define SY(y) (by1 - (y))
+        for (int i = 0; i < nl; i++) {
+            Obj *o = L[i]; double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]), deg = o->angle, al = o->alpha < 0 ? 1 : o->alpha / 255.0;
+            char fill[40]; snprintf(fill, sizeof fill, "fill=\"%s\"", o->color[0] ? o->color : "#ffffff");
+            char op[40] = ""; if (al < 1) snprintf(op, sizeof op, " fill-opacity=\"%.3g\"", al);
+            int lines = 1; if (o->kind == OK_TEXT) for (const char *q = o->text; *q; q++) if (*q == '\n') lines++;
+            if (o->kind == OK_TEXT) { double fs = fabs(o->size); sh = fs * 1.2 * lines; int mx = 0, cur = 0; for (const char *q = o->text; ; q++) { if (!*q || *q == '\n') { if (cur > mx) mx = cur; cur = 0; if (!*q) break; } else if (((unsigned char)*q & 0xC0) != 0x80) cur += ((unsigned char)*q >= 0xE0) ? 2 : 1; } sw = mx * fs * 0.5; }
+            if (o->hasNud) { px += o->nud[0] * sw / 2; py += o->nud[1] * sh / 2; }
+            char tr[96] = ""; if (deg) snprintf(tr, sizeof tr, " transform=\"rotate(%.6g %.6g %.6g)\"", -deg, SX(px), SY(py));
+            buf_fmt(&B, "  <!-- %s -->\n", o->id);
+            if (o->kind == OK_RECT) buf_fmt(&B, "  <rect x=\"%.6g\" y=\"%.6g\" width=\"%.6g\" height=\"%.6g\" %s%s%s/>\n", SX(px - sw / 2), SY(py + sh / 2), sw, sh, fill, op, tr);
+            else if (o->kind == OK_CIRCLE) buf_fmt(&B, "  <ellipse cx=\"%.6g\" cy=\"%.6g\" rx=\"%.6g\" ry=\"%.6g\" %s%s%s/>\n", SX(px), SY(py), sw / 2, sh / 2, fill, op, tr);
+            else if (o->kind == OK_POLY && o->npts >= 3) {
+                double fx = o->scale[0] / o->pbase[0], fy = o->scale[1] / o->pbase[1];
+                buf_fmt(&B, "  <polygon points=\"");
+                for (int k = 0; k < o->npts; k++) buf_fmt(&B, "%s%.6g,%.6g", k ? " " : "", SX(px + o->pts[k][0] * fx), SY(py + o->pts[k][1] * fy));
+                buf_fmt(&B, "\" %s%s%s/>\n", fill, op, tr);
+            } else if (o->kind == OK_TEXT) {
+                double fs = fabs(o->size), ol = o->outline ? fmax(2, fs / 8) : 0, top = py + sh / 2;
+                buf_fmt(&B, "  <text font-family=\"sans-serif\" font-size=\"%.6g\" %s%s", fs, fill, op);
+                if (ol) buf_fmt(&B, " stroke=\"#000000\" stroke-width=\"%.6g\" stroke-linejoin=\"round\" paint-order=\"stroke\"", ol * 2);
+                buf_fmt(&B, "%s>", tr);
+                const char *q = o->text; int ln = 0;
+                while (1) {
+                    const char *e = strchr(q, '\n'); size_t n = e ? (size_t)(e - q) : strlen(q);
+                    char a = ln < 32 ? o->lal[ln] : 0;
+                    const char *an = a == 'l' ? "start" : a == 'r' ? "end" : "middle"; double x = a == 'l' ? px - sw / 2 : a == 'r' ? px + sw / 2 : px;
+                    buf_fmt(&B, "<tspan x=\"%.6g\" y=\"%.6g\" text-anchor=\"%s\" dominant-baseline=\"central\">", SX(x), SY(top - fs * 1.2 * (ln + 0.5)), an);
+                    for (size_t k = 0; k < n; k++) { char ch = q[k]; if (ch == '&') buf_str(&B, "&amp;"); else if (ch == '<') buf_str(&B, "&lt;"); else if (ch == '>') buf_str(&B, "&gt;"); else if (ch == '"') buf_str(&B, "&quot;"); else if (ch != '\r') buf_ch(&B, ch); }
+                    buf_str(&B, "</tspan>"); ln++;
+                    if (!e) break; q = e + 1;
+                }
+                buf_str(&B, "</text>\n");
+            }
+        }
+        #undef SX
+        #undef SY
+        buf_str(&B, "</svg>\n");
+        char *path = NULL; int ok = jb_write_proj(raw, c->file, (const unsigned char *)B.s, B.n, &path);
+        free(L); free(B.s);
+        if (!ok) { char m[300]; snprintf(m, sizeof m, "%s", raw); free(raw); RT(c->args.v[1], "쓸 수 없는 경로입니다 (받은 값: \"%s\")", m); }
+        rt_sys("🖼 %s → %s (%d개)", root->id, path, nl);
+        if (skipT || skip3) rt_sys("⚠ saveAsSvg: 그림 텍스쳐 %d개 · 3D/빈 오브젝트 %d개는 뺐습니다", skipT, skip3);
+        free(path); free(raw); return S_OK;
+    }
+    { int r = tblCall(c, env); if (r >= 0) return r; }   /* 표 (g12b) */
+    if (IS("setObjFan") || IS("setFanAngle") || IS("setFanPivot")) {   /* 부채꼴 — [x, y] = 꼭짓점 (원 가운데) · 반지름 · 벌어진 각 (0 ~ 360) · 가운데 방향 (도 · 0 = 오른쪽 · 90 = 위) */
+        if (!IS("setObjFan")) {
+            Obj *o = objOf(idArg(c, 0, env), c); double v = numArg(c->args.v[1], env);
+            if (!o->isFan) RT(c->args.v[0], "'%s' 은(는) 부채꼴 (dis.setObjFan) 이 아닙니다", o->id);
+            if (!isfinite(v)) RT(c->args.v[1], "각도가 수가 아닙니다");
+            if (IS("setFanAngle") && (v < 0 || v > 360)) { char *s = fmt_any(v_num(v)); RT(c->args.v[1], "벌어진 각은 0 ~ 360 이어야 합니다 (받은 값: %s)", s); }
+            int ez = c->args.n >= 3 ? easeTypeAt(c, env, 2) : 0; double ms = tweenMs(c, env); int pr = IS("setFanAngle") ? 8 : 9;
+            if (ms > 0) { double to[1] = {v}; TW_EASE = ez; return tween(o, pr, to, 1, ms, env, c); }
+            Tw *pw = twOf(o, pr); if (pw) twEnd(pw);
+            o->fan[pr - 7] = v; fanBuild(o); redraw(); return S_OK;
+        }
+        needObj(c);
+        const char *id = idArg(c, 1, env);
+        if (!*id) RT(c->args.v[1], "오브젝트 id 가 비어 있습니다");
+        C.curObj = obj_get(id);
+        double pos[2]; mat12(c->args.v[0], env, pos); double r = numArg(c->args.v[2], env), a = numArg(c->args.v[3], env), pv = numArg(c->args.v[4], env); char color[8]; colorArg(c->args.v[5], env, color);
+        C.curObj = NULL;
+        if (!(r >= 0)) { char *s = fmt_any(v_num(r)); RT(c->args.v[2], "반지름은 0 이상이어야 합니다 (받은 값: %s)", s); }
+        if (!(a >= 0 && a <= 360)) { char *s = fmt_any(v_num(a)); RT(c->args.v[3], "벌어진 각은 0 ~ 360 이어야 합니다 (받은 값: %s)", s); }
+        if (!isfinite(pv)) RT(c->args.v[4], "가운데 방향이 수가 아닙니다");
+        Obj *old = obj_get(id);
+        if (old && old->isFan && !strcmp(old->color, color) && old->pos[0] == pos[0] && old->pos[1] == pos[1] && old->fan[0] == r && old->fan[1] == a && old->fan[2] == pv) return S_OK;
+        Obj *no = obj_new(id, OK_POLY); no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->scale[0] = no->scale[1] = r * 2; strcpy(no->color, color); velNew(no, old);
+        no->isFan = 1; no->fan[0] = r; no->fan[1] = a; no->fan[2] = pv; no->pbase[0] = no->pbase[1] = r > 0 ? r * 2 : 1; fanBuild(no);
+        keepRel(old, no); camName(id, c); obj_set(no); redraw(); if (!old) born(no, c); return S_OK;
+    }
     if (IS("setObjAlpha")) {
         Obj *o = objOf(idArg(c, 0, env), c); double av0 = numArg(c->args.v[1], env);
         if (c->args.v[1]->ty == TY_FLOAT && !c->args.v[1]->anyInt) av0 *= 255;   /* 소수 = 0 ~ 1 (0.5 = 반투명) · 정수 = 0 ~ 255 (예전 그대로) */
@@ -815,7 +930,7 @@ static int gfxCallInner(Node *c, Env *env) {
         camName(id, c);
         if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
         if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
-        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1;
+        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL;
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
@@ -922,6 +1037,7 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (IS("setText")) {
         needObj(c);
+        { int r = inbSetTextCmd(c, env); if (r >= 0) return r; }   /* 입력칸 id 면 글자 크기 · 색 · 내용 */
         const char *id = idArg(c, 2, env);
         if (!*id) RT(c->args.v[2], "글자 오브젝트 id 가 비어 있습니다");
         Obj *old = obj_get(id); C.curObj = old;

@@ -7,7 +7,7 @@
 #include "../win/version.h"   /* JDH_VERSION ("0.8.7a" 꼴 · 끝 글자 = 같은 번호의 고친 판) · 설치 프로그램 · exe 버전 정보도 여기서 */
 #define JDH_ENGINE_MAJOR 1
 #define JDH_ENGINE_MINOR 9   /* 이 JDH 와 짝인 엔진 버전 (에디터의 JB_VER = 주.부.수) */
-#define JDH_ENGINE_PATCH 2
+#define JDH_ENGINE_PATCH 3
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -226,7 +226,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 }
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
-static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "network", "server", NULL };
+static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "files.write", "store", "network", "server", NULL };
 static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Neuron", "advMath", "Graphite", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
@@ -286,7 +286,7 @@ static void libCheck(Lib *L) {
         if (pm->k != J_ARR) lerr(L, "\"permissions\" 는 [ ] 목록이어야 합니다");
         else for (int i = 0; i < pm->n; i++) {
             if (pm->items[i]->k == J_STR && !strcmp(pm->items[i]->str, "server") && L->needEng < 6) L->needEng = 6;
-            if (pm->items[i]->k != J_STR || !inSet(pm->items[i]->str, PERMS)) lerr(L, "알 수 없는 권한입니다: %s (쓸 수 있는 것: draw · objects.read · objects.write · files.read · network · server)", pm->items[i]->k == J_STR ? pm->items[i]->str : "(문자열 아님)");
+            if (pm->items[i]->k != J_STR || !inSet(pm->items[i]->str, PERMS)) lerr(L, "알 수 없는 권한입니다: %s (쓸 수 있는 것: draw · objects.read · objects.write · files.read · files.write · store · network · server)", pm->items[i]->k == J_STR ? pm->items[i]->str : "(문자열 아님)");
         }
     }
     { const char *en = jgets(jget(j, "requires"), "engine");
@@ -429,7 +429,8 @@ static const char *HOSTFN[][2] = {
     {"draw_clear", "draw"}, {"draw_layer", "draw"}, {"draw_rect", "draw"}, {"draw_circle", "draw"}, {"draw_line", "draw"}, {"draw_text", "draw"},
     {"obj_exists", "objects.read"}, {"obj_pos", "objects.read"}, {"obj_scale", "objects.read"}, {"obj_vel", "objects.read"}, {"obj_color", "objects.read"}, {"obj_text", "objects.read"},
     {"obj_set_pos", "objects.write"}, {"obj_set_scale", "objects.write"}, {"obj_set_vel", "objects.write"}, {"obj_set_color", "objects.write"}, {"obj_set_text", "objects.write"},
-    {"file_size", "files.read"}, {"file_read", "files.read"},
+    {"file_size", "files.read"}, {"file_read", "files.read"}, {"file_write", "files.write"},
+    {"store_set", "store"}, {"store_get", "store"}, {"store_remove", "store"}, {"store_append", "store"},
     {"http_request", "network"}, {"http_status", "network"}, {"http_size", "network"}, {"http_read", "network"}, {"http_close", "network"},
     {"ws_open", "network"}, {"ws_state", "network|server"}, {"ws_send", "network|server"}, {"ws_peek", "network|server"}, {"ws_recv", "network|server"}, {"ws_close", "network|server"},   /* | = 둘 중 하나 (서버가 받은 WebSocket 도 같은 함수) */
     {"srv_listen", "server"}, {"srv_listen_tls", "server"}, {"srv_port", "server"}, {"srv_limit", "server"}, {"srv_close", "server"}, {"srv_next", "server"}, {"srv_ws", "server"},
@@ -664,7 +665,7 @@ static const char *TPL_C =
 "// 값 형식: int · float · string · bit · compound (C 는 JSON 글자를 돌려줌 — 예: return \"[1, \\\"a\\\", [2, 3]]\";)\n"
 "//\n"
 "// 엔진 기능 (그리기 · 오브젝트 읽기 · 쓰기 · 프로젝트 파일 읽기 · 네트워크 · 서버) 은 jdh.h 에 있습니다.\n"
-"//   쓰려면 jdl.json 의 \"permissions\" 에 \"draw\" · \"objects.read\" · \"objects.write\" · \"files.read\" · \"network\" · \"server\" 중 필요한 것을 적습니다.\n"
+"//   쓰려면 jdl.json 의 \"permissions\" 에 \"draw\" · \"objects.read\" · \"objects.write\" · \"files.read\" · \"files.write\" · \"store\" · \"network\" · \"server\" 중 필요한 것을 적습니다.\n"
 "//   server = 이 PC 의 포트를 열고 HTTP · WebSocket 을 받음 (EXE 에서만): jdh_srv_listen(포트, JDH_SRV_LOCAL) 로 열고 JDH_FRAME 에서 jdh_srv_next · jdh_srv_ws 로 꺼냄.\n";
 static const char *TPL_JDL =
 "{\n"
@@ -2373,8 +2374,9 @@ static Sb gameHtml(const char *pd, const char *lang, const char *ram, int *nfOut
         if (!cw) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = xdup(jl[q0]); }
         char *jp = fmtdup("%s/%s", pd, jl[q0]); unsigned char *raw; size_t rl; JV *j = jbxManifest(jp, &raw, &rl);
         const char *id = jgets(j, "id"); JV *pm = jget(j, "permissions");
+        int gf = 0;   /* files.read · files.write 는 같은 파일 허락 (한 번만) */
         if (id && pm && pm->k == J_ARR) for (int q = 0; q < pm->n; q++) if (pm->items[q]->k == J_STR) {
-            if (!strcmp(pm->items[q]->str, "files.read")) { if (grant.n) sbStr(&grant, ","); jsonStr(&grant, id, strlen(id)); }
+            if (!gf && (!strcmp(pm->items[q]->str, "files.read") || !strcmp(pm->items[q]->str, "files.write"))) { gf = 1; if (grant.n) sbStr(&grant, ","); jsonStr(&grant, id, strlen(id)); }
             if (!strcmp(pm->items[q]->str, "network")) { if (net.n) sbStr(&net, ","); jsonStr(&net, id, strlen(id)); }
         }
         free(jp);

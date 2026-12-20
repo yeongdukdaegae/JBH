@@ -150,6 +150,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · JSON 파일을 compound 변수로 읽어 옴
 jawbreaker	copyFileData	builtin	(string.path) as ("data 변수")	copyFileData("$0");	jawbreaker · 프로젝트 파일의 바이트를 data 변수에 넣음
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 값의 바이트로 파일을 덮어씀 (genJson 과 같은 곳)
+jawbreaker	openExFile	builtin	(string.types) as ("data 변수")	openExFile("$0") as ("");	jawbreaker · 바깥 파일 열기 (고르는 창 · "png|jpg" · 경로는 EXE 만 · 종류 검사)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 연 바깥 파일에 다시 저장
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 새 바깥 파일로 저장 (저장 창 · 경로는 EXE 만)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 지금 연 바깥 파일 (없으면 "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 그 파일을 난독화해서 기기로 내려받기
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 기기의 파일을 골라 그 경로로 가져옴 (고를 때까지 기다림)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 백엔드에 연결되어 있으면 1
@@ -374,6 +378,18 @@ DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPla
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 글자 오브젝트의 내용을 바꿈 (obj.id.Text = "내용"; 과 같음)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 태그 붙이기 → id 란에 "<태그>" 로 모두 부름
 DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 원 오브젝트를 만들거나 덮어씀 · 위치는 가운데
+DisPlayer	setObjFan	func	([float.posX, float.posY], string.id, float.radius, float.angle, float.pivot, color.color)	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 부채꼴 오브젝트 · 꼭짓점 · 벌어진 각 · 가운데 방향
+DisPlayer	setFanAngle	func	(string.id, float.angle)	setFanAngle("$0", 90);	DisPlayer · 부채꼴의 벌어진 각만 바꿈
+DisPlayer	setFanPivot	func	(string.id, float.pivot)	setFanPivot("$0", 90);	DisPlayer · 부채꼴의 가운데 방향만 바꿈
+DisPlayer	setGraph	func	([float.posX, float.posY], [float.width, float.height], string.id, [float.cols, float.rows], list.ratio, float.line, [float.hlX, float.hlY], color.grid, color.cell, color.highlight)	setGraph([0, 0], [400, 200], "$0", [3, 2]);	DisPlayer · 표 (칸 · 칸 너비 비율 · 강조)
+DisPlayer	setGraphText	func	(string.id, [float.col, float.row], string.text)	setGraphText("$0", [1, 1], "");	DisPlayer · 표 칸 글
+DisPlayer	setGphCont	func	(string.id, any.content, [float.startCol, float.startRow])	setGphCont("$0", );	DisPlayer · 표에 행렬 채우기
+DisPlayer	setGraphGrid	func	(string.id, [float.cols, float.rows])	setGraphGrid("$0", [3, 2]);	DisPlayer · 표 칸 수
+DisPlayer	setGraphRatio	func	(string.id, list.ratio)	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 표 칸 너비 비율
+DisPlayer	setGraphLine	func	(string.id, float.line)	setGraphLine("$0", 2);	DisPlayer · 표 선 굵기
+DisPlayer	setGraphHighlight	func	(string.id, [float.hlX, float.hlY])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 표 강조 칸
+DisPlayer	setGraphColor	func	(string.id, color.grid, color.cell, color.highlight)	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 표 선 · 칸 · 강조 색
+DisPlayer	saveAsSvg	func	(string.id, string.path)	saveAsSvg("$0", "image.svg");	DisPlayer · 그 오브젝트와 자식을 SVG 그림으로 저장
 DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 꼭짓점 3 · 4개로 다각형 오브젝트 (3개면 4번째를 빼고 씀)
 DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 투명도 — 0 안 보임 · 255 불투명
 DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · 어디서나 그림 (화면 2배 밖에서도 준비)
@@ -508,6 +524,11 @@ colliders	obj	keyword	오브젝트	obj.	col.obj.id.isCollided · collidedObj · 
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 화면을 누르고 있으면 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 화면을 누르고 있으면 1
 Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · 오브젝트를 카메라에 고정 (UI · 위치 = 화면 좌표)
+Canvas	setInputBox	func	([float.posX, float.posY], [float.sizeX, float.sizeY], string.id, string.placeholder, color.color)	setInputBox([$0], [300, 40], "id", "", "#ffffff");	Canvas · 화면에 글자 입력칸을 만듦
+Canvas	setInputMode	func	(string.id, string.mode)	setInputMode("$0", "text");	Canvas · 입력칸 종류 (text · number · password · multi)
+Canvas	setInputMax	func	(string.id, int.max)	setInputMax("$0", 10);	Canvas · 입력칸 글자 수 최대 (0 = 없음)
+Canvas	setInputText	func	(string.id, string.text)	setInputText("$0", "");	Canvas · 입력칸 내용을 바꿈
+Canvas	focusInput	func	(string.id)	focusInput("$0");	Canvas · 입력칸을 고름 ("" = 풂)
 Canvas	bindInput	func	(string.buttonId) to ("키")	bindInput("$0") to ("");	Canvas · 버튼을 누르는 동안 그 키를 누른 것으로 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · 오브젝트를 버튼으로 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 장면 기능 켜기
@@ -872,3 +893,4 @@ DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", ""
 DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 선 그리기 (굵기 · 색)
 Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 화면 2D 글자
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 마우스 (터치) 아래 오브젝트 id
+Canvas	FocusedInput	var	string	FocusedInput	Canvas · 지금 고른 입력칸 id

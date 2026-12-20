@@ -299,5 +299,8 @@
   "S_SET_FONT": "Editor font",
   "S_FONT_IMPORT": "Import font…",
   "S_FONT_BAD": "Could not read the font file (.ttf · .otf · .ttc)",
-  "S_FONT_SET": "Editor font: %ls"
+  "S_FONT_SET": "Editor font: %ls",
+  "S_DIRSYNC": "Folder refresh",
+  "S_DS_SEC": "%d s",
+  "S_DS_HINT": "Re-reads the project folder at the chosen interval so files and folders changed outside show in the file list."
 }

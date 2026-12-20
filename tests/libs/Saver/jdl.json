@@ -1,0 +1,11 @@
+{"jdl":1,"id":"Saver","version":"0.1.0","requires":{"engine":">=1.9.3"},
+ "permissions":["files.read","files.write","store"],
+ "commands":{
+  "wfile":{"params":["string","string"]},
+  "sput":{"params":["string","string","string"]},
+  "sload":{"params":["string","string"]},
+  "sdrop":{"params":["string","string"]},
+  "spush":{"params":["string","string"]}
+ },
+ "values":{"wrote":"int","back":"string","got":"string","gotn":"int","dropped":"int","pushed":"int"},
+ "native":["native/saver.c"]}
