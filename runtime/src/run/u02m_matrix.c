@@ -62,7 +62,7 @@ static Value mqMul(const Mat *a, const Mat *b) {
 }
 static Value mqScale(const Mat *a, Q256 k) { Value R = mqNew(a->r, a->c); int n = mEmpty(a) ? 0 : a->r * a->c; for (int i = 0; i < n; i++) mqPut(R.u.m, i, q_mul(m_q(a, i), k)); return R; }
 static Value mqEye(int n) { Value R = mqNew(n, n); for (int i = 0; i < n; i++) mqPut(R.u.m, i * n + i, q_d(1)); return R; }
-static Value mqInv(const Mat *a, Node *e) {   /* 가우스-요르단 · 부분 피벗 (문턱은 double 판과 같은 크기) */
+static Value mqInv(const Mat *a, Node *e) {   /* 가우스-요르단 · 부분 피벗 (문턱: 가장 큰 성분 × n × 1e-60) */
     int n = a->r; if (a->r != a->c) RT(e, "역행렬은 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", a->r, a->c);
     double s = 0; for (int i = 0; i < n * n; i++) { if (!isfinite(a->d[i])) RT(e, "NaN · 무한대가 든 행렬은 역행렬을 구할 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
     double tol = s * n * 1e-60;
@@ -186,7 +186,7 @@ static Value mSolve(const Mat *a, const Mat *b, Node *e) {
     double s = 0; for (int i = 0; i < m * n; i++) { if (!isfinite(a->d[i])) RT(e, "A \\ b: NaN · 무한대가 든 행렬은 풀 수 없습니다"); if (fabs(a->d[i]) > s) s = fabs(a->d[i]); }
     for (int i = 0; i < m * k; i++) if (!isfinite(b->d[i])) RT(e, "A \\ b: b 에 NaN · 무한대가 있습니다");
     double tol = s * (m > n ? m : n) * 1e-13;
-    if (JB_QMODE) return mSolveQ(a, b, e, tol);
+    if (JB_QMODE) return mSolveQ(a, b, e, s * (m > n ? m : n) * 1e-60);   /* 256 비트: 문턱도 revMatrix (mqInv) 와 같은 1e-60 */
     Value R = v_mat(n, k); double *X = R.u.m->d;
     double *F = jb_alloc(sizeof(double) * m * n); memcpy(F, a->d, sizeof(double) * m * n);
     double *col = jb_alloc(sizeof(double) * (m > n ? m : n)), *x = jb_alloc(sizeof(double) * n), *rr = jb_alloc(sizeof(double) * m);

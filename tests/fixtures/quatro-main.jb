@@ -82,4 +82,18 @@ run{
     bigx = bigx ** 30;
     var quatro call bsin = sinRad(bigx);
     print("qbigsin " + bsin);
+    var matrix[13, 13] call hb;
+    var matrix[13, 1] call hone;
+    var int call hrow = 0;
+    loop [hrow < 13]{
+        var int call hj = 0;
+        loop [hj < 13]{ var quatro call hv = 1; hv = hv / (hrow + hj + 1); hb[hrow, hj] = hv; hj += 1; }
+        hone[hrow, 0] = 1;
+        hrow += 1;
+    }
+    var matrix[13, 1] call hx = hb \ (hb * hone);
+    var quatro call herr = 0;
+    hrow = 0;
+    loop [hrow < 13]{ var quatro call hdiff = hx[hrow, 0]; hdiff = abs(hdiff - 1); if [hdiff > herr]{ herr = hdiff; } hrow += 1; }
+    print("qhil13 " + (herr < 0.000000000000000000000000000000000000000000000001));
 }
