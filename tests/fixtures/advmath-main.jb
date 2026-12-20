@@ -165,4 +165,6 @@ run{
     print("bern " + (abs(bc[19] - 1 / 12.0) + abs(bc[17] + 1 / 720.0) + abs(bc[1] + 529.1242424242424 / 2432902008176640000.0) < 0.000000000000001) + " " + bc.length + " limloop " + lim(psum3(x), x = 0) + " " + lim(psum3(x) / (x + 1), x = inf));   // 반복문이 있는 함수의 극한 = 수치로
     gph.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + gph.funcCount("p"));
+    gph.setFuncDisplayed("p", axisY=ode(t * t + y * y, t = 0, x, y = 0));   // x ≈ ±2.003 에서 터짐 → 그래프 안에서는 끊김 (오류 아님)
+    print("odegraph " + gph.funcCount("p"));
 }

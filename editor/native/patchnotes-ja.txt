@@ -17,7 +17,7 @@
 - 複素数: var comp call a; — a.rl (実部) · a.im (虚部) は double · a = 3; · a = 3 + 4i; (数値の後ろの i = 虚数) · a.rl = b; · a.im = b; (虚部だけ) · + - * / ** -a == != · abs(a) · 表示 3+4i
 - 桁数無制限の int: jaw.setInfinite("n"); — 選んだ int 変数は桁数制限なし (+ - * / % 比較 · 30! のような大きな数も正確) · 普通の int は 32 ビットのまま · 大きな値を普通の int に入れると 32 ビットに折り返す
 - 256 ビット実数: var quatro call q = 1 / 3; — double の上位互換 (IEEE binary256 · 約 71 桁) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt を最後の桁まで · var data call d = q; = 32 バイト (損失なく保存 · quatro に戻せる) · avM.setQuatroMode(); 以降 solve · lim · dfc · taylor · ode · A \ b · 行列 (+ - * ** 逆行列 · 行列式 · 対称固有値 · LU · QR · SVD · rank · cond · pinv) · comp · 非対称の固有値 (compEigen*) · advMath の複素関数 (exp · log · sqrt · polar · roots) · lim の数値近似 · taylor のべき級数 · coefs も 256 ビット (元に戻せない · 一瞬の超精密用) · 非常に大きな角 (10²⁰ 以上) の sin · cos · tan も 2/π の表で正確に縮めて最後の桁まで
-- ドメインカラーリング: gph.setDomainColor("p", axisZ=f(z)) — 複素関数を平面全体の色で表示 (色相 = 偏角 · 明るさの帯 = |w| が 2 倍ごと · 零点で色が集まる) · 黒い背景のウィンドウで半透明の目盛り線 · 白い軸 · グラフ · ベクトルと一緒に · 3 番目 = セルの大きさ · ズームや目盛りが変わると塗り直す · gph.clearDomainColor · gph.domainColorAt("p", z) (その点の色) · lim がループのある関数も受け付ける (数値で両側から近づく) · taylor は導関数の式が大きくなりすぎるか 0/0 の点ではべき級数で (x/(e^x − 1) のベルヌーイ数も 20 次まで)
+- ドメインカラーリング: gph.setDomainColor("p", axisZ=f(z)) — 複素関数を平面全体の色で表示 (色相 = 偏角 · 明るさの帯 = |w| が 2 倍ごと · 零点で色が集まる) · 黒い背景のウィンドウで半透明の目盛り線 · 白い軸 · グラフ · ベクトルと一緒に · 3 番目 = セルの大きさ · ズームや目盛りが変わると塗り直す · gph.clearDomainColor · gph.domainColorAt("p", z) (その点の色) · lim がループのある関数も受け付ける (数値で両側から近づく) · taylor は導関数の式が大きくなりすぎるか 0/0 の点ではべき級数で (x/(e^x − 1) のベルヌーイ数も 20 次まで) · グラフ内の ode は解が発散するとエラーの代わりに線が切れる
 
 0.10.5
 追加

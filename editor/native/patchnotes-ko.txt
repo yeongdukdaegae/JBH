@@ -17,7 +17,7 @@
 - 복소수: var comp call a; — a.rl (실수부) · a.im (허수부) 는 double · a = 3; · a = 3 + 4i; (숫자 뒤 i = 허수) · a.rl = b; · a.im = b; (허수부만) · + - * / ** -a == != · abs(a) · 출력 3+4i
 - 끝없는 int: jaw.setInfinite("n"); — 고른 int 변수는 자릿수 제한 없음 (+ - * / % 비교 · 30! 처럼 큰 수도 정확히) · 보통 int 는 그대로 32비트 · 큰 값을 보통 int 에 넣으면 32비트로 감음
 - 256비트 실수: var quatro call q = 1 / 3; — double 의 위 호환 (IEEE binary256 · 약 71자리) · + - * / % ** 비교 · sqrt · ln · sin · cos · tan · atan · pow · rt 를 마지막 자리까지 · var data call d = q; = 32바이트 (손실 없이 저장 · 다시 quatro 로) · avM.setQuatroMode(); 이후 solve · lim · dfc · taylor · ode · A \ b · 행렬 (+ - * ** 역행렬 · 행렬식 · 대칭 고윳값 · LU · QR · SVD · rank · cond · pinv) · comp · 비대칭 고윳값 (compEigen*) · advMath 복소 함수 (exp · log · sqrt · polar · roots) · lim 의 숫자 어림 · taylor 멱급수 · coefs 도 256비트 (되돌릴 수 없음 · 순간의 극정밀용) · 아주 큰 각 (10²⁰ 이상) 의 sin · cos · tan 도 2/π 표로 정확히 줄여 끝자리까지
-- 도메인 컬러링: gph.setDomainColor("p", axisZ=f(z)) — 복소함수를 평면 전체의 색으로 (색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 영점은 색이 모임) · 검은 바탕 창 위에 반투명 눈금 · 흰 축 · 그래프 · 벡터와 같이 · 셋째 = 칸 크기 · 줌 · 눈금이 바뀌면 다시 칠함 · gph.clearDomainColor · gph.domainColorAt("p", z) (그 점의 색) · lim 이 반복문이 있는 함수도 받음 (수치로 양쪽에서 다가감) · taylor 가 도함수 식이 너무 커지거나 0/0 인 점이면 멱급수로 (x/(e^x − 1) 의 베르누이 수도 20 차까지)
+- 도메인 컬러링: gph.setDomainColor("p", axisZ=f(z)) — 복소함수를 평면 전체의 색으로 (색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 영점은 색이 모임) · 검은 바탕 창 위에 반투명 눈금 · 흰 축 · 그래프 · 벡터와 같이 · 셋째 = 칸 크기 · 줌 · 눈금이 바뀌면 다시 칠함 · gph.clearDomainColor · gph.domainColorAt("p", z) (그 점의 색) · lim 이 반복문이 있는 함수도 받음 (수치로 양쪽에서 다가감) · taylor 가 도함수 식이 너무 커지거나 0/0 인 점이면 멱급수로 (x/(e^x − 1) 의 베르누이 수도 20 차까지) · 그래프 안의 ode 는 답이 터지면 오류 대신 선이 끊김
 
 0.10.5
 추가

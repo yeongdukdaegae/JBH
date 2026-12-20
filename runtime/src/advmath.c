@@ -1880,11 +1880,12 @@ static Sym *tySym(Node *e, Env *env) {   /* taylor · tagn → 다항식 */
  *   한 걸음에 기울기 7 번 (마지막 = 다음 걸음의 처음 · FSAL) · 5 차 답으로 가고 4 차와의 차이로 오차를 짐작
  *   · 오차 ≤ 1 (허용치: 상대 1e-13 · 절대 1e-15 · 변수마다 · 정확한 답과 약 1e-13) 이면 받아들임 · 걸음 h ← h · min(5, max(0.2, 0.9 err^(−1/5)))
  *   · 식은 실행기로 계산 (t · y · 상태 변수 칸을 가진 작은 환경) · 걸음 100 만 번을 넘으면 오류 (굳은 방정식일 수 있음) */
-typedef struct { int n; Node **f; Env *ev; Slot *ts, *ys[32]; Node *at; long steps; } Ode;
+typedef struct { int n; Node **f; Env *ev; Slot *ts, *ys[32]; Node *at; long steps; int soft, bad; } Ode;   /* soft = 그래프 안 (JB_NANOK) — 오류 대신 bad = 1 → NaN (선이 끊김) */
 static void odeF(Ode *O, double t, const double *y, double *dy) {
     O->ts->v = v_num(t); for (int i = 0; i < O->n; i++) O->ys[i]->v = v_num(y[i]);
     for (int i = 0; i < O->n; i++) {
         Value r = ev(O->f[i], O->ev); double v = r.k == V_NUM ? r.u.n : NAN; v_free(&r);
+        if (!isfinite(v) && O->soft) { O->bad = 1; dy[i] = 0; continue; }
         if (!isfinite(v)) { char *a = fmt_float(t); char m[48]; snprintf(m, sizeof m, "%s", a); free(a); RT(O->f[i], "ode: t = %s 에서 기울기 식이 정의되지 않거나 무한대입니다 (답이 그 전에 끝없이 커짐 · 정의역 밖)", m); }
         dy[i] = v;
     }
@@ -1898,7 +1899,7 @@ static void odeGo(Ode *O, double t, double t1, double *y, double *h, double *k1)
         e1 = 71 / 57600.0, e3 = -71 / 16695.0, e4 = 71 / 1920.0, e5 = -17253 / 339200.0, e6 = 22 / 525.0, e7 = -1 / 40.0;
     const double RT_ = 1e-13, AT_ = 1e-15; int n = O->n; double dir = t1 >= t ? 1 : -1;
     double k2[32], k3[32], k4[32], k5[32], k6[32], k7[32], yt[32], yn[32];
-    while ((t1 - t) * dir > 0) {
+    while ((t1 - t) * dir > 0 && !O->bad) {
         double hh = fabs(*h); if (hh > fabs(t1 - t)) hh = fabs(t1 - t);
         double hs = hh * dir; int last = hh == fabs(t1 - t);
         for (int i = 0; i < n; i++) yt[i] = y[i] + hs * a21 * k1[i];                                                        odeF(O, t + c2 * hs, yt, k2);
@@ -1909,16 +1910,19 @@ static void odeGo(Ode *O, double t, double t1, double *y, double *h, double *k1)
         for (int i = 0; i < n; i++) yn[i] = y[i] + hs * (b1 * k1[i] + b3 * k3[i] + b4 * k4[i] + b5 * k5[i] + b6 * k6[i]);
         double tn = last ? t1 : t + hs;
         odeF(O, tn, yn, k7);
+        if (O->bad) return;
         double err = 0;
         for (int i = 0; i < n; i++) {
             double ei = hs * (e1 * k1[i] + e3 * k3[i] + e4 * k4[i] + e5 * k5[i] + e6 * k6[i] + e7 * k7[i]);
             double sc = AT_ + RT_ * fmax(fabs(y[i]), fabs(yn[i])), q = ei / sc; err += q * q;
         }
         err = sqrt(err / n);
-        if (++O->steps > 1000000) RT(O->at, "ode: 걸음이 100 만 번을 넘었습니다 — 굳은 (stiff) 방정식이거나 답이 끝없이 커집니다");
+        if (++O->steps > 1000000 && O->soft) { O->bad = 1; return; }
+        if (O->steps > 1000000) RT(O->at, "ode: 걸음이 100 만 번을 넘었습니다 — 굳은 (stiff) 방정식이거나 답이 끝없이 커집니다");
         double fac = err == 0 ? 5 : 0.9 * pow(err, -0.2); if (fac > 5) fac = 5; if (fac < 0.2) fac = 0.2;
         if (err <= 1) { t = tn; for (int i = 0; i < n; i++) { y[i] = yn[i]; k1[i] = k7[i]; } if (!last || fac > 1) *h = hh * fac; }
-        else { *h = hh * fac; if (*h < 1e-14 * fmax(1, fabs(t))) RT(O->at, "ode: 걸음이 너무 작아졌습니다 — 이 근처에서 답이 끊기거나 굳은 (stiff) 방정식입니다"); }
+        else { *h = hh * fac; if (*h < 1e-14 * fmax(1, fabs(t)) && O->soft) { O->bad = 1; return; } if (*h < 1e-14 * fmax(1, fabs(t))) RT(O->at, "ode: 걸음이 너무 작아졌습니다 — 이 근처에서 답이 끊기거나 굳은 (stiff) 방정식입니다"); }
+        if (O->soft) for (int i = 0; i < n; i++) if (fabs(y[i]) > 1e12) { O->bad = 1; return; }   /* 그래프: 화면 밖으로 끝없이 커짐 → 거기서 끊음 (점근선까지 걸음을 줄이며 가지 않음) */
     }
 }
 static double odeH0(Ode *O, double t0, double t1, const double *y, const double *k1) {   /* 처음 걸음 짐작 (Hairer 의 방법 줄임) */
@@ -1938,9 +1942,10 @@ static Value odeQuery(Node *e, Env *env) {
     if (e->symQ == 7) {
         double t0 = evn(e->args.v[1], env), t1 = evn(e->args.v[2], env), y = evn(e->args.v[3], env);
         if (!isfinite(t0) || !isfinite(t1) || !isfinite(y)) RT(e, "ode 의 시간 · 처음 값은 유한한 수입니다");
-        Ode O; Node *f[1] = {e->args.v[0]}; const char *nm[1] = {"y"}; odeOpen(&O, e, env, f, nm, 1);
-        double k1[1]; odeF(&O, t0, &y, k1); double h = odeH0(&O, t0, t1, &y, k1);
-        odeGo(&O, t0, t1, &y, &h, k1); odeClose(&O); return v_num(y);
+        Ode O; Node *f[1] = {e->args.v[0]}; const char *nm[1] = {"y"}; odeOpen(&O, e, env, f, nm, 1); O.soft = JB_NANOK;
+        double k1[1]; odeF(&O, t0, &y, k1); double h = O.bad ? 0 : odeH0(&O, t0, t1, &y, k1);
+        if (!O.bad) odeGo(&O, t0, t1, &y, &h, k1);
+        odeClose(&O); return v_num(O.bad || !isfinite(y) ? NAN : y);
     }
     Node *L = e->args.v[0]; int n = L->args.n; const char *nm[32]; double y[32], k1[32];
     for (int i = 0; i < n; i++) { nm[i] = e->args.v[1 + i]->argKey; y[i] = evn(e->args.v[1 + i], env); if (!isfinite(y[i])) RT(e->args.v[1 + i], "'%s' 의 처음 값은 유한한 수입니다", nm[i]); }
