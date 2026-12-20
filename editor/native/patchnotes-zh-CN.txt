@@ -17,7 +17,7 @@
 - 复数: var comp call a; — a.rl (实部) · a.im (虚部) 为 double · a = 3; · a = 3 + 4i; (数字后的 i = 虚数) · a.rl = b; · a.im = b; (只改虚部) · + - * / ** -a == != · abs(a) · 显示 3+4i
 - 无限位数 int: jaw.setInfinite("n"); — 选中的 int 变量没有位数限制 (+ - * / % 比较 · 30! 这样的大数也精确) · 普通 int 仍为 32 位 · 大值放进普通 int 会回绕为 32 位
 - 256 位实数: var quatro call q = 1 / 3; — double 的向上兼容 (IEEE binary256 · 约 71 位) · + - * / % ** 比较 · sqrt · ln · sin · cos · tan · atan · pow · rt 精确到最后一位 · var data call d = q; = 32 字节 (无损保存 · 可转回 quatro) · avM.setQuatroMode(); 之后 solve · lim · dfc · taylor · ode · A \ b · 矩阵 (+ - * ** 逆矩阵 · 行列式 · 对称特征值 · LU · QR · SVD · rank · cond · pinv) · comp · 非对称特征值 (compEigen*) · advMath 复数函数 (exp · log · sqrt · polar · roots) · lim 的数值估计 · taylor 幂级数 · coefs 也用 256 位 (不可撤销 · 用于瞬间的极高精度) · 极大角度 (10²⁰ 以上) 的 sin · cos · tan 也用 2/π 表精确约化, 精确到最后一位
-- 域着色: gph.setDomainColor("p", axisZ=f(z)) — 用整个平面的颜色显示复变函数 (色相 = 辐角 · 亮度带 = |w| 每翻一倍 · 零点处颜色汇聚) · 在黑色背景窗口中与半透明网格线 · 白色坐标轴 · 图像 · 向量一起显示 · 第三个 = 格子大小 · 缩放或网格改变时重新着色 · gph.clearDomainColor · gph.domainColorAt("p", z) (该点的颜色) · lim 现在也接受含循环的函数 (数值方式从两侧逼近) · taylor 在导数表达式过大或 0/0 点时改用幂级数 (x/(e^x − 1) 的伯努利数也可到 20 阶) · 图像中的 ode 在解发散时断开线条而不是报错
+- 域着色: gph.setDomainColor("p", axisZ=f(z)) — 用整个平面的颜色显示复变函数 (色相 = 辐角 · 亮度带 = |w| 每翻一倍 · 零点处颜色汇聚) · 在黑色背景窗口中与半透明网格线 · 白色坐标轴 · 图像 · 向量一起显示 · 第三个 = 格子大小 · 缩放或网格改变时重新着色 · gph.clearDomainColor · gph.domainColorAt("p", z) (该点的颜色) · lim 现在也接受含循环的函数 (数值方式从两侧逼近) · taylor 在导数表达式过大或 0/0 点时改用幂级数 (x/(e^x − 1) 的伯努利数也可到 20 阶) · 图像中的 ode 在解发散时断开线条而不是报错 · setQuatroMode 下复数运算中的实数表达式 (2 * pi() · sqrt(3)) 也为 256 位 · 函数图像只用于绘图, 在 setQuatroMode 下也用 double 计算
 
 0.10.5
 新增

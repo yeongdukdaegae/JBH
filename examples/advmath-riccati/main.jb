@@ -1,0 +1,34 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+Use Graphite call gph;
+// 미분방정식 문제: y' = x² + y²,  y(0) = 0   (리카티 방정식 — 초등함수로는 풀리지 않음 · 정확한 해는 베셀 함수)
+//   ① y(1) 은?   ② 답이 무한대로 터지는 곳 x* 는?
+//   double 로 풀고 · 그래프로 보고 · quatro (256 비트) 로 다시 풀어 double 의 오차를 잼
+run{
+    // ── 1. double ──
+    var float call y1 = ode(t * t + y * y, t = 0, 1, y = 0);
+    //    ② 터지는 곳: w = 1/y 로 바꾸면 w' = −(x² w² + 1) → y 가 무한대 = w 가 0 이 되는 x
+    //       x 를 w 의 함수로 보면 dx/dw = −1 / (x² w² + 1) — w 를 1/y(1) 에서 0 까지 걸어가면 끝의 x 가 바로 x*
+    var float call xs = ode(-1 / (t * t * y * y + 1), t = 1 / y1, 0, y = 1);
+    print("double  y(1) = " + y1 + "   x* = " + xs);
+
+    // ── 2. quatro (256 비트) 로 같은 풀이 ── (setQuatroMode 다음부터 ode 가 256 비트 · 되돌릴 수 없음)
+    var quatro call qy = y1;
+    var quatro call qx = xs;
+    avM.setQuatroMode();
+    var quatro call Y1 = ode(t * t + y * y, t = 0, 1, y = 0);
+    var quatro call XS = ode(-1 / (t * t * y * y + 1), t = 1 / Y1, 0, y = 1);
+    print("quatro  y(1) = " + Y1);
+    print("quatro  x*   = " + XS);
+    print("double 의 오차: y(1) " + (qy - Y1) + "   x* " + (qx - XS));
+
+    // ── 3. 그래프 (검은 바탕 창 · 닫으면 끝) ──
+    avM.setCompCoord("p");
+    gph.setGridAxis("p", 1, 2);                                              // 가로 1 · 세로 2 칸
+    gph.setFuncDisplayed("p", axisY=ode(t * t + y * y, t = 0, x, y = 0));    // 풀이 곡선 (x 마다 ode · 터지면 끊김)
+    gph.setFuncDisplayed("p", axisY=x ** 3 / 3 + x ** 7 / 63);               // 0 근처의 급수 (비교용)
+    gph.setVector([xs, -7], [xs, 7], "a1", "p", "#ff5050");                 // 점근선 x = ±x*
+    gph.setVector([-xs, 7], [-xs, -7], "a2", "p", "#ff5050");
+    avM.setPoint("p", "y1", 1 + y1 * 1i);                                    // (1, y(1))
+    gph.showCompCoord("p");
+}

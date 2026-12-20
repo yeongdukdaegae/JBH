@@ -142,8 +142,13 @@ static void cqPow(const Q256 *a, const Q256 *b, Q256 *r, Node *at) {
     Q256 er = q_sub(q_mul(b[0], lr), q_mul(b[1], th)), ei = q_add(q_mul(b[1], lr), q_mul(b[0], th)), m = q_exp(er);
     r[0] = q_mul(m, q_cos(ei, 0)); r[1] = q_mul(m, q_sin(ei, 0));
 }
+static int realExpr(Node *n) { return (n->ty == TY_FLOAT || n->ty == TY_INT) && (n->k == N_CALL || n->k == N_BIN || n->k == N_UN); }   /* 2 * pi() · sqrt(3) 같은 실수 식 */
+static void cqOperand(Node *n, Env *env, Q256 *z) {   /* setQuatroMode: 복소수 계산의 실수 식은 식으로 펼쳐 256 비트로 (pi() 가 double 을 거치지 않음) */
+    if (realExpr(n)) { z[0] = avm_evq(n, env); z[1] = q_d(0); return; }
+    Value v = ev(n, env); cQv(n, v, z, n); v_free(&v);
+}
 static Value cpxBinQ(Node *e, Env *env) {
-    Value x = ev(e->a, env), y = ev(e->b, env); Q256 a[2], b[2], r[2]; cQv(e->a, x, a, e->a); cQv(e->b, y, b, e->b); v_free(&x); v_free(&y);
+    Q256 a[2], b[2], r[2]; cqOperand(e->a, env, a); cqOperand(e->b, env, b);
     switch (e->op) {
     case '+': r[0] = q_add(a[0], b[0]); r[1] = q_add(a[1], b[1]); break;
     case '-': r[0] = q_sub(a[0], b[0]); r[1] = q_sub(a[1], b[1]); break;

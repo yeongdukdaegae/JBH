@@ -502,11 +502,12 @@ static int contAt(Smp *S, double x0) {
 static void graphSample(Plane *q, Graph *gr, Node *e, Env *env) {
     double zm = q->zoom > 0 ? q->zoom : 1, g = 100 * zm, st = q->step > 0 ? q->step : 1;
     double sx = g / st, si = g / (q->stepI > 0 ? q->stepI : st), X = 1600 / sx;
+    int qOld = JB_QMODE; JB_QMODE = 0;   /* 그리는 용도 — setQuatroMode 에서도 double (점 수천 개 · ode 같은 식도 빠르게) */
     Smp S; smpOpen(&S, e, env); Pts P = {0};
     int N = 1600; double xp = -X, yp = fAt(&S, xp);
     if (isfinite(yp)) ptsAdd(&P, xp, yp);
     for (int i = 1; i <= N; i++) { double xn = -X + 2 * X * i / N, yn = fAt(&S, xn); segRefine(&S, &P, xp, yp, xn, yn, 0, si, 3000); xp = xn; yp = yn; }
-    smpClose(&S);
+    smpClose(&S); JB_QMODE = qOld;
     free(gr->xy); gr->xy = P.xy; gr->n = P.n / 2; gr->sx = sx; gr->si = si;
 }
 /* 도메인 컬러링: 가로 1600 · 세로 1000 픽셀 (원점이 가운데) 을 cell 픽셀 칸마다 w = f(z) 로 칠함
@@ -1862,6 +1863,7 @@ static Q256 evQ(Node *a, Env *env) {   /* 값 (quatro) — setQuatroMode 면 식
     }
     Value v = ev(a, env); Q256 q = qd_of(v); v_free(&v); return q;
 }
+Q256 avm_evq(Node *a, Env *env) { return evQ(a, env); }
 static Q256 TAGQ;   /* setQuatroMode: tagnVal 의 값 (quatro) */
 static double tagnSlope(Node *e, Env *env) {   /* 1 차 테일러의 기울기 (메울 수 있는 점도 멱급수로) */
     double c = e->args.n > 1 ? evn(e->args.v[1], env) : xNow(env, e);
@@ -2870,6 +2872,7 @@ static Sym *iRat(Sym *f) {
     for (int i = 0; i < nn; i++) if (syHasV(nc[i])) return NULL;
     for (int i = 0; i < nd; i++) if (syHasV(dc[i])) return NULL;
     int dN = nn - 1, dD = nd - 1; Q256 N[41], D[41];
+    for (int i = 0; i < 41; i++) N[i] = D[i] = q_d(0);   /* 분자 차수 < 분모 차수면 나머지가 N[nn..dD−1] (= 0) 까지 읽음 */
     for (int i = 0; i < nn; i++) N[i] = syEvQ(sySimp(nc[i]), q_d(0), IENV, IAT);
     for (int i = 0; i < nd; i++) D[i] = syEvQ(sySimp(dc[i]), q_d(0), IENV, IAT);
     while (dD > 0 && D[dD].c == 0) dD--; if (dD < 1) return NULL;

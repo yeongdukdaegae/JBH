@@ -100,4 +100,7 @@ run{
     loop [hrow < 13]{ var quatro call hdiff = hx[hrow, 0]; hdiff = abs(hdiff - 1); if [hdiff > herr]{ herr = hdiff; } hrow += 1; }
     print("qhil13 " + (herr < 0.000000000000000000000000000000000000000000000001));
     print("qitgF " + qitgF(2));
+    var comp call cpi = 2 * pi() * 1i / (1 + sqrt(3) * 1i);   // 복소수 계산 안의 실수 식 (pi() · sqrt(3)) 도 256 비트
+    var quatro call cpr = cpi.rl;
+    print("qcpi " + cpr);
 }
