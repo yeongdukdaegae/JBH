@@ -375,7 +375,8 @@ argCheck:;
         np = 3; params[2] = TY_INT; Node *e = c->args.v[2];
         if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "%s 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", c->name, e->raw);
     }
-    if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;   /* 시작 칸은 빼도 됨 (= [1, 1]) */
+    if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;
+    if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
         int n = c->args.n;
         if (n == 4) np = 4;
@@ -545,7 +546,8 @@ argCheck:;
         if (i->ty != TY_STRING) EL(c->asLine, "pasteText 는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     }
-    int isCopy = IS(M_JAW, "copyFileData"), isPeer = !c->store && !c->lm && (IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor")), isWeb = !c->store && !c->lm && (IS(M_JAW, "get") || IS(M_JAW, "request"));
+    int isExOpen = IS(M_JAW, "openExFile");
+    int isCopy = IS(M_JAW, "copyFileData") || isExOpen, isPeer = !c->store && !c->lm && (IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor")), isWeb = !c->store && !c->lm && (IS(M_JAW, "get") || IS(M_JAW, "request"));
     if (isStore) {   /* db.get("모음", "키") as ("v") · db.keys("모음") as ("k") · db.list("모음") as ("c") */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 받을 변수를 as (\"이름\") 으로 정합니다 (예: %s.%s as (\"v\");)", c->name, c->lib, !strcmp(c->name, "get") ? "get(\"users\", \"lee\")" : !strcmp(c->name, "keys") ? "keys(\"users\")" : "items(\"log\")");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
@@ -554,7 +556,7 @@ argCheck:;
         if (i->ty == TY_MATRIX || i->ty == TY_DATA) EL(c->asLine, "저장된 값은 int · float · string · bit · list · compound 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->store && c->asName) E(c, "Store 의 %s 는 as 없이 씁니다 (as 는 get · keys · items · itemsRange · keysRange · itemAt 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
@@ -571,10 +573,11 @@ argCheck:;
         c->asInfo = i;
     }
     if (isCopy) {   /* jaw.copyFileData("경로") as ("data 변수"); */
+        if (isExOpen && (!c->asName || !c->asQ)) E(c, "openExFile 은 받을 변수를 as (\"이름\") 으로 정합니다 (예: jaw.openExFile(\"png|jpg\") as (\"pic\");)");
         if (!c->asName || !c->asQ) E(c, "copyFileData 는 받을 data 변수를 as (\"이름\") 으로 정합니다 (예: jaw.copyFileData(\"doc/a.txt\") as (\"doc\");)");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다 (var data call %s; 로 먼저 만드세요)", c->asName, c->asName);
-        if (i->ty != TY_DATA) EL(c->asLine, "copyFileData 는 data 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (isExOpen ? i->ty != TY_DATA && i->ty != TY_STRING : i->ty != TY_DATA) EL(c->asLine, isExOpen ? "openExFile 은 data 나 string 변수에 넣습니다 ('%s' 은(는) %s)" : "copyFileData 는 data 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     }
     if (IS(M_DIS, "getVar")) {

@@ -124,6 +124,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · s
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · read a JSON file into a compound variable
 jawbreaker	copyFileData	builtin	(string.path) as ("data var")	copyFileData("$0");	jawbreaker · put a project file's bytes into a data variable
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · overwrite a file with the bytes of the value (same place as genJson)
+jawbreaker	openExFile	builtin	(string.types) as ("data var")	openExFile("$0") as ("");	jawbreaker · open an outside file (picker · "png|jpg" · path EXE only · type check)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · write again to the opened outside file
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · save as a new outside file (save dialog · path EXE only)
+jawbreaker	exFile	var	string	exFile	jawbreaker · the outside file open now ("" if none)
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · download that file to the device, obfuscated
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · choose a file on the device and bring it to that path (waits until chosen)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 1 while connected to the backend

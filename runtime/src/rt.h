@@ -13,6 +13,7 @@ void rt_show_error(const char *file, int line, const char *msg);
 void rt_sys(const char *fmt, ...);   /* 시스템 메시지 (--log 일 때만) */
 const char *jb_win_ui_lang(void);   /* Windows 표시 언어 코드 (winpick.c) */
 int jb_win_pick(int save, const char *defName, char *out, size_t outn);   /* Windows 저장 · 열기 창 (winpick.c) */
+extern const char *jb_pick_exts;   /* 열기 창 종류 ("png|jpg") — jaw.openExFile 이 잠깐 정함 */
 
 /* ---------- 차례 (한 번에 하나의 실행만 · 메인 스레드도 같이 줄 섬) ---------- */
 void gil_lock(void);

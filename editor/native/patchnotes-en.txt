@@ -5,9 +5,13 @@ Added
 - dis.saveAsSvg("id", "path.svg") — save an object and its children as an SVG vector image (rects · circles · polygons · sectors · text)
 - dis.setGraph([x, y], [w, h], "id", [cols, rows], …) table (4 · 5 · 9 · 10 values · column width ratio · line width · highlight [x, 0] column · [0, y] row · line · cell · highlight colors) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (fill from a matrix)
 - Dev. setting "Folder refresh" (off · 1 · 3 (default) · 10 · 30 s): files and folders changed outside show again in the file list (re-read only when something changed)
+- Outside files: jaw.openExFile("png|jpg") as ("v") picker · jaw.openExFile("C:/a.png") path (EXE) · jaw.saveExFile(v, "png") save as a new file (save dialog · path EXE) · jaw.updateExFile(v) save again · jaw.exFile — extension and content type check (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- Library (.jbx) permissions files.write (write project files · jdh_file_write) · store (Store · jdh_store_set / get / remove / append) — engine 1.9.3
 Improved
 - Emulator macros: the macro window moved to a panel left of the game screen · opened and closed with the Macros button · each macro's commands show only when expanded with ▸ · command help also only when expanded · a divider between the panel and the run / code area (drag to resize)
 - Emulator recording keys: Alt+R starts recording · Alt+Space toggles pause (paused time is not recorded) · Alt+R stops — in Dev. and in the game screen
+Fixed
+- Dev.: a file dropped into the editor inserts its path without quotes
 0.10.4
 Added
 - Classes (runners): jaw.setClass("id") — objects with no position or shape (ghosts) · not tied to scenes · run belongClass("a", "b"){ } (or jaw.belongToClass("a"); inside a run) makes a run a part of classes (one run in several classes) · jaw.hookClass("id") to ("object") = one instance per object (own variables · id "&" · obj. = that object) · exists only while that object exists · jaw.runClass("id") = runs the part runs once each like functions

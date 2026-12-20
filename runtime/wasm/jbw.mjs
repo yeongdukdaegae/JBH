@@ -49,6 +49,7 @@ export async function load(bytes, io = {}) {
   let cur = 0;     // 지금 도는 코루틴 id
   const started = new Set();
   const clip = { st: 0, text: '' };
+  const xf = { st: 0, bytes: null, name: '', h: null };   // jaw.openExFile
   let pyFn = null;
   const jbw = {
     yield() {
@@ -74,6 +75,49 @@ export async function load(bytes, io = {}) {
       try { globalThis.navigator.clipboard.readText().then(t => { clip.text = String(t || ''); clip.st = 1; }, () => { clip.st = 0; }); } catch (e) { clip.st = 0; }
     },
     clip_state() { return clip.st; },
+    // jaw.openExFile("png|jpg") (u06) — 바깥 파일 고르기 · showOpenFilePicker 가 있으면 핸들도 (updateExFile 이 그 파일에 바로 씀) · 없으면 <input type=file>
+    xf_open(p) {
+      const exts = cstr(p).split(/[|\s]+/).map(e => e.replace(/^[*.]+/, '').toLowerCase()).filter(Boolean);
+      xf.st = -1; xf.bytes = null; xf.name = '';
+      const done = (f, h) => { if (!f) { xf.st = 0; return; } f.arrayBuffer().then(b => { xf.bytes = new Uint8Array(b); xf.name = f.name; xf.h = h || null; xf.st = 1; }, () => { xf.st = 0; }); };
+      const W = globalThis.window, D = globalThis.document;
+      try {
+        if (W?.showOpenFilePicker) {
+          const types = exts.length ? [{ description: exts.join(' · '), accept: { 'application/octet-stream': exts.map(e => '.' + e) } }] : undefined;
+          W.showOpenFilePicker({ types, excludeAcceptAllOption: false }).then(([h]) => h.getFile().then(f => done(f, h)), () => { xf.st = 0; });
+          return;
+        }
+        if (!D) { xf.st = 0; return; }
+        const i = D.createElement('input'); i.type = 'file'; if (exts.length) i.accept = exts.map(e => '.' + e).join(',');
+        i.onchange = () => done(i.files && i.files[0], null); i.oncancel = () => { xf.st = 0; };
+        i.click();
+      } catch (e) { xf.st = 0; }
+    },
+    xf_save(b, n, p) {   // jaw.saveExFile — 저장 창 (showSaveFilePicker) · 없으면 내려받기 → xf.st 1 = 저장 · 2 = 내려받음 · 0 = 취소
+      const exts = cstr(p).split(/[|\s]+/).map(e => e.replace(/^[*.]+/, '').toLowerCase()).filter(Boolean), data = u8().slice(b, b + n);
+      xf.st = -1; const nm0 = 'file' + (exts.length ? '.' + exts[0] : '');
+      const W = globalThis.window, D = globalThis.document;
+      try {
+        if (W?.showSaveFilePicker) {
+          const types = exts.length ? [{ description: exts.join(' · '), accept: { 'application/octet-stream': exts.map(e => '.' + e) } }] : undefined;
+          W.showSaveFilePicker({ suggestedName: nm0, types }).then(h => h.createWritable().then(w => w.write(data).then(() => w.close())).then(() => { xf.h = h; xf.name = h.name; xf.st = 1; }), () => { xf.st = 0; });
+          return;
+        }
+        if (!D) { xf.st = 0; return; }
+        const a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = nm0; D.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        xf.h = null; xf.name = nm0; xf.st = 2;
+      } catch (e) { xf.st = 0; }
+    },
+    xf_state() { return xf.st; },
+    xf_size() { return xf.bytes ? xf.bytes.length : 0; },
+    xf_read(b) { if (xf.bytes) u8().set(xf.bytes, b); },
+    xf_name() { return str(xf.name); },
+    xf_write(b, n) {   // 1 = 그 파일에 씀 (비동기 · 실패는 로그) · 2 = 같은 이름으로 내려받음 · 0 = 못 씀
+      const data = u8().slice(b, b + n);
+      if (xf.h?.createWritable) { xf.h.createWritable().then(w => w.write(data).then(() => w.close())).catch(e => err('💾 ' + xf.name + ': 저장 실패 — ' + (e?.message || e) + '\n')); return 1; }
+      const D = globalThis.document; if (!D) return 0;
+      try { const a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = xf.name || 'file'; D.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return 2; } catch (e) { return 0; }
+    },
     ti_set(on, p) { G.ti(on, p ? cstr(p) : null); },
     inb_set(on, p, s0, s1, mode, max, x, y, w, h) { G.inb(on, p ? cstr(p) : '', s0, s1, mode, max, x, y, w, h); },   // can.setInputBox (g03c)   // jaw.textInput · jaw.setInput (textin.c)
     clip_take() { return str(clip.text); },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc

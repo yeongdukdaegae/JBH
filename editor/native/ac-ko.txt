@@ -124,6 +124,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · JSON 파일을 compound 변수로 읽어 옴
 jawbreaker	copyFileData	builtin	(string.path) as ("data 변수")	copyFileData("$0");	jawbreaker · 프로젝트 파일의 바이트를 data 변수에 넣음
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 값의 바이트로 파일을 덮어씀 (genJson 과 같은 곳)
+jawbreaker	openExFile	builtin	(string.types) as ("data 변수")	openExFile("$0") as ("");	jawbreaker · 바깥 파일 열기 (고르는 창 · "png|jpg" · 경로는 EXE 만 · 종류 검사)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 연 바깥 파일에 다시 저장
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 새 바깥 파일로 저장 (저장 창 · 경로는 EXE 만)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 지금 연 바깥 파일 (없으면 "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 그 파일을 난독화해서 기기로 내려받기
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 기기의 파일을 골라 그 경로로 가져옴 (고를 때까지 기다림)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 백엔드에 연결되어 있으면 1

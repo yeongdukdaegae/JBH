@@ -124,6 +124,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · 把 JSON 檔案讀入 compound 變數
 jawbreaker	copyFileData	builtin	(string.path) as ("data 變數")	copyFileData("$0");	jawbreaker · 把專案檔案的位元組放進 data 變數
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
+jawbreaker	openExFile	builtin	(string.types) as ("data 變數")	openExFile("$0") as ("");	jawbreaker · 開啟外部檔案 (選擇視窗 · "png|jpg" · 路徑僅 EXE · 類型檢查)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 再次儲存到開啟的外部檔案
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 另存為新的外部檔案 (儲存視窗 · 路徑僅 EXE)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 目前開啟的外部檔案 (沒有則 "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 把該檔案混淆後下載到裝置
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 選擇裝置上的檔案並匯入到該路徑 (等待選擇)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 連接後端時為 1

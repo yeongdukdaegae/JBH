@@ -339,3 +339,28 @@ Value store_query(Node *e, Env *env) {   /* 식: has · count · length */
     if (!strcmp(e->name, "count")) return v_num(k->pairs.u.l->n);
     return v_num(k->items.u.l->n);
 }
+/* 사용자 라이브러리 (.jbx · "store" 권한) 의 C 함수 — 값은 JSON 글자로 주고받음 · 같은 모음 · 같은 파일 */
+static Node *xNode(void) { static Node n; n.file = "(라이브러리)"; n.line = 0; return &n; }
+static Col *xCol(const char *nm) { return nm && nameOk(nm) ? colOf(nm, xNode()) : NULL; }
+static int xParse(const char *json, Value *v) { if (!json || !json_parse(json, v)) return 0; norm(v); return 1; }
+int store_x_set(const char *col, const char *key, const char *json) {
+    Col *k = xCol(col); Value v; if (!k || !key || !xParse(json, &v)) return 0;
+    Value ln = opLine("s"); list_push(ln.u.l, v_str(key)); list_push(ln.u.l, v_copy(v));
+    opSet(k, key, v); persist(k, ln, xNode()); return 1;
+}
+int store_x_get(const char *col, const char *key, char *out, int n) {   /* JSON 글자 바이트 수 (끝 0 빼고) · 없으면 -1 */
+    Col *k = xCol(col); if (!k || !key) return -1; int i = keyAt(k, key); if (i < 0) return -1;
+    char *j = json_of(k->pairs.u.l->items[i].u.l->items[1]); int L = (int)strlen(j);
+    if (out && n > 0) { int c = L < n - 1 ? L : n - 1; memcpy(out, j, c); out[c] = 0; }
+    free(j); return L;
+}
+int store_x_remove(const char *col, const char *key) {
+    Col *k = xCol(col); if (!k || !key) return 0;
+    if (!opRemove(k, key)) return 0;
+    Value ln = opLine("r"); list_push(ln.u.l, v_str(key)); persist(k, ln, xNode()); return 1;
+}
+int store_x_append(const char *col, const char *json) {
+    Col *k = xCol(col); Value v; if (!k || !xParse(json, &v)) return 0;
+    Value ln = opLine("a"); list_push(ln.u.l, v_copy(v));
+    list_push(k->items.u.l, v); persist(k, ln, xNode()); return k->items.u.l->n;
+}

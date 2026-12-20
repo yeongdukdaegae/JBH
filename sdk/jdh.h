@@ -155,6 +155,18 @@ JDH__IMPORT(obj_set_text) void jdh_obj_set_text(const char *id, const char *text
 JDH__IMPORT(file_size) int jdh_file_size(const char *path);                 /* 바이트 수 · 없으면 -1 */
 JDH__IMPORT(file_read) int jdh_file_read(const char *path, void *buf, int n);   /* 앞에서부터 n 바이트까지 · 읽은 바이트 수 · 없으면 -1 */
 
+/* "files.write" — 이 프로젝트 안의 파일을 만들거나 덮어씀 (엔진 1.9.3 부터 · 경로는 프로젝트 기준 · 폴더는 알아서 만듦)
+ *   코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) · 프로젝트 밖 (.. · 절대 경로) 은 안 됨 → -1
+ *   웹에서는 사용자가 파일 허락을 한 경우에만 됩니다 (허락하지 않았으면 -1) · EXE 는 실행 폴더 (<이름>_data) 에 씀 */
+JDH__IMPORT(file_write) int jdh_file_write(const char *path, const void *buf, int n);   /* 쓴 바이트 수 · 못 쓰면 -1 */
+
+/* "store" — Use Store call db; 와 같은 저장 모음 (엔진 1.9.3 부터 · 값은 JSON 글자 · 모음 이름은 글자 · 숫자 · _ · - 64자까지)
+ *   EXE: 실행 폴더의 data/<모음>.json · 웹 · HTML · APK: 그 기기의 브라우저 저장 공간 */
+JDH__IMPORT(store_set) int jdh_store_set(const char *col, const char *key, const char *json);   /* 1 = 넣음 · 0 = 이름이나 JSON 이 잘못됨 */
+JDH__IMPORT(store_get) int jdh_store_get(const char *col, const char *key, char *out, int n);    /* JSON 글자 바이트 수 (out 이 작으면 잘림) · 없으면 -1 */
+JDH__IMPORT(store_remove) int jdh_store_remove(const char *col, const char *key);              /* 1 = 지움 · 0 = 없었음 */
+JDH__IMPORT(store_append) int jdh_store_append(const char *col, const char *json);             /* 쌓인 수 · 0 = 잘못됨 */
+
 /* "network" — HTTP 요청과 WebSocket (엔진 1.5 부터)
  *   모두 기다리지 않습니다: 걸어 두고, 다음 명령이나 JDH_FRAME 에서 상태를 물어봅니다 (같은 명령 안에서는 아직 진행 중).
  *   웹 (Dev. · HTML · APK) 에서는 사용자가 허락한 경우에만 됩니다 (허락하지 않았으면 0 을 돌려줌 = 실패).

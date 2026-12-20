@@ -124,6 +124,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · JSON ファイルを compound 変数に読み込む
 jawbreaker	copyFileData	builtin	(string.path) as ("data 変数")	copyFileData("$0");	jawbreaker · プロジェクトのファイルのバイトを data 変数に入れる
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
+jawbreaker	openExFile	builtin	(string.types) as ("data 変数")	openExFile("$0") as ("");	jawbreaker · 外部ファイルを開く (選択ウィンドウ · "png|jpg" · パスは EXE のみ · 種類の検査)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 開いた外部ファイルにもう一度保存
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 新しい外部ファイルとして保存 (保存ウィンドウ · パスは EXE のみ)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 今開いている外部ファイル (なければ "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · そのファイルを難読化して端末にダウンロード
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 端末のファイルを選んでそのパスに取り込む (選ぶまで待つ)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · バックエンドに接続中なら 1

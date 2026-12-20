@@ -5,9 +5,13 @@
 - dis.saveAsSvg("id", "路径.svg") — 把对象和子对象存为 SVG 矢量图 (矩形 · 圆 · 多边形 · 扇形 · 文字)
 - dis.setGraph([x, y], [宽, 高], "id", [列数, 行数], …) 表格 (4 · 5 · 9 · 10 个值 · 列宽比例 · 线宽 · 高亮 [x, 0] 列 · [0, y] 行 · 线 · 格子 · 高亮颜色) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (用矩阵填充)
 - Dev. 设置「文件夹刷新」(关 · 1 · 3 (默认) · 10 · 30 秒): 在外部更改的文件和文件夹会重新显示在文件列表中 (仅在有变化时重新读取)
+- 外部文件: jaw.openExFile("png|jpg") as ("变量") 选择窗口 · jaw.openExFile("C:/a.png") 路径 (EXE) · jaw.saveExFile(值, "png") 另存为新文件 (保存窗口 · 路径仅 EXE) · jaw.updateExFile(值) 再次保存 · jaw.exFile — 检查扩展名与内容类型 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- 库 (.jbx) 权限 files.write (写入项目文件 · jdh_file_write) · store (存储 · jdh_store_set / get / remove / append) — 引擎 1.9.3
 改进
 - Emulator 宏: 宏窗口移到游戏画面左侧的面板 · 用「宏」按钮打开和关闭 · 每个宏只有用 ▸ 展开时才显示命令 · 命令说明也只在展开时显示 · 面板与运行 · 代码区之间有分隔线 (拖动可调宽度)
 - Emulator 录制快捷键: Alt+R 开始录制 · Alt+Space 切换暂停 (暂停的时间不会被记录) · Alt+R 结束录制 — 在 Dev. 和游戏画面中都可用
+修复
+- Dev.：把文件拖入编辑器时插入的路径不再带引号
 0.10.4
 新增
 - 类 (执行者): jaw.setClass("id") — 没有位置和形状的对象 (幽灵) · 不受场景限制 · run belongClass("a", "b"){ } (或 run 内 jaw.belongToClass("a");) 把 run 设为类的部件 (一个 run 可属于多个类) · jaw.hookClass("id") to ("对象") = 每个对象各一个 (变量各自独立 · id "&" · obj. = 该对象) · 仅在该对象存在时存在 · jaw.runClass("id") = 像函数一样把部件 run 各运行一次

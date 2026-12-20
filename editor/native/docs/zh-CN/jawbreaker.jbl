@@ -219,6 +219,12 @@
 //                                · 连接到摄像头 · 麦克风的 data 先解除连接 (修改那一刻的字节)
 //   jaw.copyFileData("路径") as ("变量"); 把项目文件的字节放进 data 变量 (本次运行写入的文件也可以)
 //   jaw.overWriteFile(值, "路径"); 用值的字节覆盖文件 · 写入位置与 genJson 相同
+//   jaw.openExFile("png|jpg") as ("变量"); 用选择窗口打开外部文件,放入 data · string 变量 (取消则不变)
+//   jaw.openExFile("C:/文件夹/a.png", ("png")) as ("变量"); 打开该路径的外部文件 · 仅 EXE (HTML · APK 只有选择窗口)
+//     类型检查: 不在可选类型中,或扩展名与内容不同则出错 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+//   jaw.updateExFile(值); 再次写入用 openExFile · saveExFile 打开的文件 (HTML 需浏览器支持 · 否则以同名下载)
+//   jaw.saveExFile(值, "png|jpg"); 用保存窗口新建文件并写入 · jaw.saveExFile(值, "C:/文件夹/a.png"); 在该路径新建 (仅 EXE) · 之后可用 updateExFile 写入
+//   jaw.exFile  当前打开的外部文件 (EXE = 完整路径 · HTML = 名称 · 没有则 "")
 //                                · 不能写入代码 (.jb · .jbl) · project.jbs · 库 (.jbx)
 //
 // ── 数学函数 (用在表达式中 · 也可以写 jaw.sin(30)) ──

@@ -579,6 +579,22 @@ jobs:
           f=SvgGame/out/card.svg; test -f $f || { echo "✖ SVG: 파일 없음"; exit 1; }
           for k in '<rect' '<ellipse' '<polygon' '&lt;SVG&gt; &amp;' 'rotate(-30'; do grep -qF "$k" $f || { echo "✖ SVG: $k 없음"; exit 1; }; done
           python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" $f
+      - name: 바깥 파일 — jaw.saveExFile · updateExFile · openExFile · 종류 검사
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ExGame && cp tests/fixtures/exfile-main.jb ExGame/main.jb && mkdir -p ExGame/exout
+          (cd ExGame && JB_SAVE_FILE=$PWD/exout/p timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee exf.txt
+          for k in 'ex save exout/a.txt' 'ex open again' 'ex ok'; do grep -qxF "$k" exf.txt || { echo "✖ 바깥 파일: $k 없음"; exit 1; }; done
+          grep -qF 'ex pick ' exf.txt && test -f ExGame/exout/p.txt || { echo "✖ 바깥 파일: 저장 창 대신 JB_SAVE_FILE 파일 없음"; exit 1; }
+          grep -qF '내용이 png 파일이 아닙니다' exf.txt || { echo "✖ 바깥 파일: 종류 검사 오류 없음"; exit 1; }
+      - name: 라이브러리 권한 files.write · store (Saver .jbx)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh lib build tests/libs/Saver
+          jdh new project SaverGame && jdh lib add tests/libs/Saver/Saver-0.1.0.jbx SaverGame && cp tests/fixtures/saver-main.jb SaverGame/main.jb
+          jdh build exe SaverGame -o Sav
+          (timeout 20 ./Sav --no-box < /dev/null 2>&1 || true) | tee saver.txt
+          for k in 'saver write 7 hi file' 'saver code -1' 'saver db 2' 'saver push 2 2' 'saver badcol -1' 'saver ok'; do grep -qF "$k" saver.txt || { echo "✖ Saver: $k 없음"; exit 1; }; done
       - name: 입력칸 — can.setInputBox (누르기 · 최대 길이 · 숫자 · 비밀번호 · 여러 줄 · Tab · Enter · setInputText)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

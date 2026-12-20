@@ -5852,7 +5852,7 @@ static int edPathAt(LONG at, const wchar_t *full) {
         i = j;
     }
     if (qs >= 0) edReplace(ls + qs + 1, ls + qe, rel, ls + qs + 1 + rn, ls + qs + 1 + rn);
-    else { wchar_t q[MAX_PATH + 4]; _snwprintf(q, MAX_PATH + 4, L"\"%ls\"", rel); q[MAX_PATH + 3] = 0; edReplace(at, at, q, at + rn + 2, at + rn + 2); }
+    else edReplace(at, at, rel, at + rn, at + rn);   /* 따옴표 밖 = 경로만 (따옴표는 붙이지 않음) */
     free(t); SetFocus(hEdit); status(T(S_PATHIN), rel); return 1;
 }
 static int edDropPath(const wchar_t *full, POINT sp) {   /* sp = 화면 좌표 · 코드 칸 위가 아니면 0 */
