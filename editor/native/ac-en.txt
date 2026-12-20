@@ -33,6 +33,7 @@ jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	derivative with respect to x
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	limit (x = c · inf · -inf · two directions only if equal)
 jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	x where f(x) = 0 (x = start value · x = a, b interval · to the last digit)
 jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	definite integral ∫[a, b] f(x) dx (inf · -inf allowed · infinite at an end is fine · splits at breaks)
+jawbreaker	area	func	(float.expr, float.x, float)	area($0, x = 0, 1)	area ∫|f| (below the axis counts as +) · area(f, g, x = a, b) between two curves · area(f, g) enclosed area
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	Taylor polynomial (at c · degree n · expression via avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	tangent line (first-degree at that point · expression via avM.formula)
 jawbreaker	tagnVal	func	(float.expr, float.x)	tagnVal($0, x = 1)	tangent slope (without x = c, at the current x)

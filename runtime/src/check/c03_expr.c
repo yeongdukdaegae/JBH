@@ -511,6 +511,22 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             L->ty = TY_LIST; L->asList = 1;
             e->symQ = 8; return e->ty = TY_LIST;
         }
+        if (!e->lib && !uf && !strcmp(e->name, "area")) {   /* area(f(x), x = a, b) · area(f(x), g(x), x = a, b) · area(f(x), g(x)) 넓이 (0.11.1 · advmath.c) */
+            const char *use = "area(sinRad(x), x = 0, 2 * pi()) · area(x * x, x + 2, x = -1, 2) · area(x * x, x + 2)";
+            int n = e->args.n, ki = n == 3 ? 1 : n == 4 ? 2 : -1;
+            if (n < 2 || n > 4) E(e, "area 는 %s 처럼 씁니다 (받은 값: %d개)", use, n);
+            for (int i = 0; i < n; i++) if (e->args.v[i]->argKey && i != ki) E(e->args.v[i], "'%s=' 은(는) 구간의 아래 끝에만 씁니다 — %s", e->args.v[i]->argKey, use);
+            if (ki >= 0 && (!e->args.v[ki]->argKey || strcmp(e->args.v[ki]->argKey, "x"))) E(e->args.v[ki], "area 의 %d번째 값은 x = 아래 끝 입니다 — %s (받은 것: %s)", ki + 1, use, e->args.v[ki]->argKey ? e->args.v[ki]->argKey : "이름 없음");
+            int nf = n == 3 ? 1 : 2;
+            for (int i = 0; i < nf; i++) { int t = exX(e->args.v[i], sc, ns); if (!isNumA(e->args.v[i], t, 0)) E(e->args.v[i], "area 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[i])); }
+            for (int i = nf; i < n; i++) {
+                Node *a = e->args.v[i];
+                int isInf = (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf"));
+                if (isInf && !look(jb_in("inf"), sc, ns)) continue;
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "area 의 구간 끝은 숫자 · inf · -inf 입니다 (받은 형식: %s)", tyTxt(ta, a));
+            }
+            e->symQ = 10; return e->ty = TY_FLOAT;
+        }
         if (!e->lib && !uf && !strcmp(e->name, "itg")) {   /* itg(f(x), x = a, b) 정적분 (0.11.1 · advmath.c) */
             const char *use = "itg(x * x, x = 0, 3)";
             if (e->args.n < 3) E(e, "부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) 은 아직 없습니다 — 정적분은 %s 처럼 식 · x = 아래 끝 · 위 끝 (inf · -inf 도 됨)", use);

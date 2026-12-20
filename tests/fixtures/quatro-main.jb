@@ -76,4 +76,6 @@ run{
     print("qtagn " + ntg);
     var quatro call nig = itg(sqrt(1 - x * x), x = -1, 1);
     print("qitg " + nig);
+    var quatro call nar = area(x * x, 1 - x * x);
+    print("qarea " + nar);
 }

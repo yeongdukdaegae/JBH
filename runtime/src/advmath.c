@@ -2335,22 +2335,28 @@ static Value odeQueryQ(Node *e, Env *env) {
  *   · 구간 안의 끊긴 점 (극 · 점프 · 0/0) 은 1024 칸을 훑어 찾고 (뜀이 반씩 나눠도 줄지 않는 곳) 거기서 나눔
  *   · 발산: 끝점 근처에서 δ · |f| (끝없는 쪽은 x · |f|) 가 줄지 않으면 (1/x · 1/x²) */
 static Q256 limTargetQ(Node *a, Env *env);
-typedef struct { Node *fe; Env *env; Node *at; Sym *f; int sym; Smp S; int smp; } Ig;
-static double igF(Ig *G, double x) { if (G->sym) return syEv(G->f, x, G->env, G->at); return fAt(&G->S, x); }
-static Q256 igFQ(Ig *G, Q256 x) {
-    if (G->sym) return syEvQ(G->f, x, G->env, G->at);
-    G->S.xs->v = v_qd(x); G->S.cnt++; Value r = ev(G->S.e, G->S.xe); Q256 y = q_nan();
+typedef struct { Node *fe, *ge; Env *env; Node *at; Sym *f; int sym; Smp S, S2; int smp, smp2; } Ig;   /* ge = 두 번째 곡선 (area: f − g) */
+static double igF(Ig *G, double x) { if (G->sym) return syEv(G->f, x, G->env, G->at); double y = fAt(&G->S, x); return G->smp2 ? y - fAt(&G->S2, x) : y; }
+static Q256 smpQ(Smp *S, Q256 x) {
+    S->xs->v = v_qd(x); S->cnt++; Value r = ev(S->e, S->xe); Q256 y = q_nan();
     if (r.k == V_NUM || r.k == V_QD || r.k == V_BIG) y = qd_of(r); else if (r.k == V_CPX && r.u.cx[1] == 0) y = q_d(r.u.cx[0]);
     v_free(&r); return y;
 }
-static void igOpen(Ig *G, Node *fe, Env *env, Node *at) {
-    memset(G, 0, sizeof *G); G->fe = fe; G->env = env; G->at = at;
+static Q256 igFQ(Ig *G, Q256 x) {
+    if (G->sym) return syEvQ(G->f, x, G->env, G->at);
+    Q256 y = smpQ(&G->S, x); return G->smp2 ? q_sub(y, smpQ(&G->S2, x)) : y;
+}
+static void igOpen2(Ig *G, Node *fe, Node *ge, Env *env, Node *at) {
+    memset(G, 0, sizeof *G); G->fe = fe; G->ge = ge; G->env = env; G->at = at;
     int so = SY_SOFT, fa = SY_FAILED; SY_SOFT = 1; SY_FAILED = 0;
-    Sym *f = sySimp(syBuild(fe, env)); G->sym = !SY_FAILED; SY_SOFT = so; SY_FAILED = fa;
+    Sym *f = syBuild(fe, env); if (ge) f = syB(SY_ADD, f, syB(SY_MUL, syN(-1), syBuild(ge, env)));
+    f = sySimp(f); G->sym = !SY_FAILED; SY_SOFT = so; SY_FAILED = fa;
     G->f = f;
     smpOpen(&G->S, fe, env); G->smp = 1;   /* NaN 허용 (sqrt(-1) = 그 x 에서 정의 안 됨) · 식으로 못 펼치면 x 를 바꿔 가며 부름 */
+    if (ge) { smpOpen(&G->S2, ge, env); G->smp2 = 1; }
 }
-static void igClose(Ig *G) { if (G->smp) smpClose(&G->S); G->smp = 0; }
+static void igOpen(Ig *G, Node *fe, Env *env, Node *at) { igOpen2(G, fe, NULL, env, at); }
+static void igClose(Ig *G) { if (G->smp2) smpClose(&G->S2); G->smp2 = 0; if (G->smp) smpClose(&G->S); G->smp = 0; }
 /* 한쪽 끝에서의 함수: g(δ) = f(e + sg · δ) — 식이면 기호로 정리 */
 typedef struct { Ig *G; Sym *g; double e; Q256 eq; int sg; } Side;
 static Side sideOf(Ig *G, double e, Q256 eq, int sg) {
@@ -2363,8 +2369,8 @@ static Q256 sdFQ(Side *S, Q256 d) { if (S->g) return syEvQ(S->g, d, S->G->env, S
 static void igDiv(Ig *G, const char *where, double at) {
     char *t = isinf(at) ? strdup(at > 0 ? "inf" : "-inf") : fmt_float(at); char m[48]; snprintf(m, sizeof m, "%s", t); free(t);
     igClose(G); syFreeAll();
-    if (isinf(at)) RT(G->at, "itg: 적분이 발산합니다 — x 가 %s 로 갈 때 함수가 충분히 빨리 0 으로 줄지 않습니다 (예: ∫[1, inf) 1/x · 흔들리는 sin x)", m);
-    RT(G->at, "itg: 적분이 발산합니다 — x = %s %s함수가 너무 빨리 커집니다 (예: ∫[0, 1] 1/x · ∫[-1, 1] 1/x²)", m, where);
+    if (isinf(at)) RT(G->at, "%s: 적분이 발산합니다 — x 가 %s 로 갈 때 함수가 충분히 빨리 0 으로 줄지 않습니다 (예: ∫[1, inf) 1/x · 흔들리는 sin x)", G->at->name, m);
+    RT(G->at, "%s: 적분이 발산합니다 — x = %s %s함수가 너무 빨리 커집니다 (예: ∫[0, 1] 1/x · ∫[-1, 1] 1/x²)", G->at->name, m, where);
 }
 /* 발산 판정: 끝 e 에서 δ · |g(δ)| (끝없는 쪽: X · |g(X)|) 가 세 점에서 줄지 않으면 발산 */
 static void sideDiv(Side *S, double r, int inf, double scale, int Q) {
@@ -2423,8 +2429,8 @@ static double tsSum(Ig *G, double a, double b, double scale) {   /* 조각 하�
     if (isinf(b)) { Side A = sideOf(G, a, q_d(a), 1); sideDiv(&A, 1, 0, scale, 0); sideDiv(&A, 1, 1, scale, 0); v = esD(G, a, 1, scale, &ok); }
     else if (isinf(a)) { Side B = sideOf(G, b, q_d(b), -1); sideDiv(&B, 1, 0, scale, 0); sideDiv(&B, 1, 1, scale, 0); v = esD(G, b, -1, scale, &ok); }
     else { Side A = sideOf(G, a, q_d(a), 1), B = sideOf(G, b, q_d(b), -1); sideDiv(&A, (b - a) / 2, 0, scale, 0); sideDiv(&B, (b - a) / 2, 0, scale, 0); v = tsD(G, a, b, scale, &ok); }
-    if (ok < 0) { char *t = fmt_float(v); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "itg: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하)", m); }
-    if (!ok) { igClose(G); syFreeAll(); RT(G->at, "itg: 적분이 수렴하지 않습니다 (값이 자리 잡지 않음 — 끝없는 구간에서 흔들리는 함수 · 아주 빨리 흔들리는 함수 · 아주 느리게 줄어드는 끝) — 구간을 나눠 보세요"); }
+    if (ok < 0) { char *t = fmt_float(v); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "%s: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하)", G->at->name, m); }
+    if (!ok) { igClose(G); syFreeAll(); RT(G->at, "%s: 적분이 수렴하지 않습니다 (값이 자리 잡지 않음 — 끝없는 구간에서 흔들리는 함수 · 아주 빨리 흔들리는 함수 · 아주 느리게 줄어드는 끝) — 구간을 나눠 보세요", G->at->name); }
     return v;
 }
 /* 구간 안의 끊긴 점: [lo, hi] 를 1024 칸 훑어 (끝없는 쪽은 ±1000 까지) — 정의 안 되는 한 점 · 반씩 나눠도 줄지 않는 뜀 */
@@ -2437,7 +2443,7 @@ static int igBreaks(Ig *G, double a, double b, double *bp, int *bk, int max, dou
     for (int i = 1; i < N && n < max; i++) if (!isfinite(Y[i])) {   /* 한 점만 정의 안 됨 (1/x 의 0 · sin x / x 의 0) 인지 */
         double e = (hi - lo) / N * 1e-6, l = igF(G, X[i] - e), r = igF(G, X[i] + e);
         if (isfinite(l) && isfinite(r)) { bk[n] = 0; bp[n++] = X[i]; }
-        else { char *t = fmt_float(X[i]); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "itg: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하) — 구간을 정의역 안으로", m); }
+        else { char *t = fmt_float(X[i]); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "%s: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하) — 구간을 정의역 안으로", G->at->name, m); }
     }
     for (int i = 0; i < N && n < max; i++) {
         if (!isfinite(Y[i]) || !isfinite(Y[i + 1])) continue;
@@ -2577,8 +2583,8 @@ static Q256 tsSumQ(Ig *G, double a, double b, Q256 aq, Q256 bq, double scale) {
     if (isinf(b)) { Side A = sideOf(G, a, aq, 1); sideDiv(&A, 1, 0, scale, 1); sideDiv(&A, 1, 1, scale, 1); v = esQ(G, aq, 1, scale, &ok); }
     else if (isinf(a)) { Side B = sideOf(G, b, bq, -1); sideDiv(&B, 1, 0, scale, 1); sideDiv(&B, 1, 1, scale, 1); v = esQ(G, bq, -1, scale, &ok); }
     else { Side A = sideOf(G, a, aq, 1), B = sideOf(G, b, bq, -1); sideDiv(&A, (b - a) / 2, 0, scale, 1); sideDiv(&B, (b - a) / 2, 0, scale, 1); v = tsQ(G, aq, bq, scale, &ok); }
-    if (ok < 0) { char *t = q_fmt(v, 12); char m[64]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "itg: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하)", m); }
-    if (!ok) { igClose(G); syFreeAll(); RT(G->at, "itg: 적분이 수렴하지 않습니다 (값이 자리 잡지 않음 — 끝없는 구간에서 흔들리는 함수 · 아주 빨리 흔들리는 함수 · 아주 느리게 줄어드는 끝) — 구간을 나눠 보세요"); }
+    if (ok < 0) { char *t = q_fmt(v, 12); char m[64]; snprintf(m, sizeof m, "%s", t); free(t); igClose(G); syFreeAll(); RT(G->at, "%s: x = %s 근처에서 함수가 정의되지 않습니다 (정의역 밖 · 예: sqrt 의 음수 · ln 의 0 이하)", G->at->name, m); }
+    if (!ok) { igClose(G); syFreeAll(); RT(G->at, "%s: 적분이 수렴하지 않습니다 (값이 자리 잡지 않음 — 끝없는 구간에서 흔들리는 함수 · 아주 빨리 흔들리는 함수 · 아주 느리게 줄어드는 끝) — 구간을 나눠 보세요", G->at->name); }
     return v;
 }
 static Q256 itgAllQ(Node *e, Env *env) {
@@ -2607,6 +2613,81 @@ static double itgAll(Node *e, Env *env) {
     if (a > b) { double t = a; a = b; b = t; return -itgAll2(e, env, a, b); }
     return itgAll2(e, env, a, b);
 }
+
+/* ───────── 넓이 area (0.11.1) ─────────
+ *   area(f(x), x = a, b) = ∫|f| · area(f(x), g(x), x = a, b) = ∫|f − g| · area(f(x), g(x)) = 두 곡선이 둘러싼 넓이 (첫 교점 ~ 마지막 교점 · [-1000, 1000] 에서 찾음)
+ *   근 (부호가 바뀌는 곳) 과 끊긴 점에서 나눠 조각마다 정적분 · 절댓값을 더함 — 조각 안에서는 부호가 같아 |∫| = ∫| | */
+static int igRoots(Ig *G, double lo, double hi, int n, double *r, int max, double sc) {   /* [lo, hi] 를 n 칸 훑어 부호가 바뀌는 곳 → 반씩 나눠 이웃한 double 까지 (뛰는 곳 = 극 · 점프는 뺌) */
+    int m = 0; double x0 = lo, y0 = igF(G, lo);
+    for (int i = 1; i <= n && m < max; i++) {
+        double x1 = lo + (hi - lo) * i / n, y1 = igF(G, x1);
+        if (y1 == 0 && i < n) { r[m++] = x1; x0 = x1; y0 = y1; continue; }
+        if (isfinite(y0) && isfinite(y1) && y0 != 0 && (y0 < 0) != (y1 < 0)) {
+            double a = x0, b = x1, fa = y0, fb = y1;
+            for (int k = 0; k < 200; k++) { double c = a + (b - a) / 2; if (c <= a || c >= b) break; double fc = igF(G, c); if (!isfinite(fc)) break; if (fc == 0) { a = b = c; fa = fb = 0; break; } if ((fc < 0) == (fa < 0)) { a = c; fa = fc; } else { b = c; fb = fc; } }
+            if (fabs(fa) <= 1e-6 * (1 + sc) || fabs(fb) <= 1e-6 * (1 + sc)) r[m++] = fabs(fa) <= fabs(fb) ? a : b;   /* 0 에 다가감 = 근 · 아니면 뜀 (끊긴 점 쪽에서 나눔) */
+        }
+        x0 = x1; y0 = y1;
+    }
+    return m;
+}
+static Q256 igRootQ(Ig *G, double c) {   /* 근을 256 비트로 다시 좁힘 (부호로 반씩) */
+    Q256 w = q_d(fmax(64 * 2.2e-16 * fmax(1, fabs(c)), 1e-300)), a = q_sub(q_d(c), w), b = q_add(q_d(c), w), fa = igFQ(G, a), fb = igFQ(G, b), half = q_d(0.5);
+    if (fa.c > 1 || fb.c > 1 || (fa.c && fb.c && fa.s == fb.s)) return q_d(c);
+    for (int k = 0; k < 240; k++) { Q256 m = q_mul(half, q_add(a, b)); if (q_cmp(m, a) == 0 || q_cmp(m, b) == 0) break; Q256 fm = igFQ(G, m); if (fm.c == 0) return m; if (fm.c > 1) break; if (fm.s == fa.s) { a = m; fa = fm; } else { b = m; fb = fm; } }
+    return q_mul(half, q_add(a, b));
+}
+static int cmpPt(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return a < b ? -1 : a > b; }
+/* 나눌 점 (끊긴 점 + 근) 을 모음 · kind: 0 · 1 · 2 = 끊긴 점의 종류 · 3 = 근 */
+static int areaPts(Ig *G, double a, double b, double *pt, int *kd, int max, double *sc) {
+    int bk[64]; double bp[64]; int nb = igBreaks(G, a, b, bp, bk, 64, sc);
+    double lo = isinf(a) ? (isinf(b) ? -1000 : fmin(b, 0) - 1000) : a, hi = isinf(b) ? (isinf(a) ? 1000 : fmax(a, 0) + 1000) : b;
+    double rt[256]; int nr = igRoots(G, lo, hi, 2048, rt, 256, *sc);
+    int n = 0; double P[320][2];
+    for (int i = 0; i < nb; i++) { P[n][0] = bp[i]; P[n][1] = bk[i]; n++; }
+    for (int i = 0; i < nr && n < 320; i++) if (rt[i] > a && rt[i] < b) { P[n][0] = rt[i]; P[n][1] = 3; n++; }
+    qsort(P, n, sizeof P[0], cmpPt);
+    int m = 0; for (int i = 0; i < n && m < max; i++) if (m == 0 || P[i][0] - pt[m - 1] > 1e-13 * fmax(1, fabs(P[i][0]))) { pt[m] = P[i][0]; kd[m++] = (int)P[i][1]; }
+    return m;
+}
+static void areaBounds(Ig *G, Node *e, double *a, double *b) {   /* area(f, g): 첫 교점 ~ 마지막 교점 */
+    double sc = 0; for (int i = 0; i <= 64; i++) { double y = igF(G, -1000 + 2000.0 * i / 64); if (isfinite(y)) sc = fmax(sc, fabs(y)); }
+    double rt[256]; int nr = igRoots(G, -1000, 1000, 8000, rt, 256, sc);
+    if (nr < 2) { igClose(G); syFreeAll(); RT(e, "area: 두 곡선의 교점이 %d개라 둘러싼 영역이 없습니다 ([-1000, 1000] 에서 찾음) — 구간을 정해 주세요: area(f(x), g(x), x = a, b)", nr); }
+    *a = rt[0]; *b = rt[nr - 1];
+}
+static double areaAll(Node *e, Env *env) {
+    int two = e->args.n != 3; Ig G; igOpen2(&G, e->args.v[0], two ? e->args.v[1] : NULL, env, e);
+    double a, b;
+    if (e->args.n == 2) areaBounds(&G, e, &a, &b);
+    else { a = limTarget(e->args.v[two ? 2 : 1], env); b = limTarget(e->args.v[two ? 3 : 2], env); }
+    if (isnan(a) || isnan(b)) { igClose(&G); RT(e, "area 의 구간은 숫자 · inf · -inf 입니다"); }
+    if (a == b) { igClose(&G); return 0; }
+    if (a > b) { double t = a; a = b; b = t; }
+    double pt[320], sc; int kd[320], n = areaPts(&G, a, b, pt, kd, 320, &sc);
+    double sum = 0, lo = a;
+    for (int i = 0; i <= n; i++) { double hi = i < n ? pt[i] : b; if (hi > lo) sum += fabs(tsSum(&G, lo, hi, sc)); lo = hi; }
+    igClose(&G); return sum;
+}
+static Q256 areaAllQ(Node *e, Env *env) {
+    int two = e->args.n != 3; Ig G; igOpen2(&G, e->args.v[0], two ? e->args.v[1] : NULL, env, e);
+    if (!G.sym) { igClose(&G); return q_d(areaAll(e, env)); }   /* 식으로 못 펼치면 double (itg 와 같은 이유) */
+    double a, b; Q256 aq, bq;
+    if (e->args.n == 2) { areaBounds(&G, e, &a, &b); aq = igRootQ(&G, a); bq = igRootQ(&G, b); }
+    else { aq = limTargetQ(e->args.v[two ? 2 : 1], env); bq = limTargetQ(e->args.v[two ? 3 : 2], env);
+        if (aq.c == 3 || bq.c == 3) { igClose(&G); RT(e, "area 의 구간은 숫자 · inf · -inf 입니다"); }
+        a = aq.c == 2 ? (aq.s ? -INFINITY : INFINITY) : q_tod(aq); b = bq.c == 2 ? (bq.s ? -INFINITY : INFINITY) : q_tod(bq); }
+    if (q_cmp(aq, bq) == 0) { igClose(&G); return q_d(0); }
+    if (q_cmp(aq, bq) > 0) { Q256 t = aq; aq = bq; bq = t; double u = a; a = b; b = u; }
+    double pt[320], sc; int kd[320], n = areaPts(&G, a, b, pt, kd, 320, &sc);
+    Q256 sum = q_d(0), lq = aq; double lo = a;
+    for (int i = 0; i <= n; i++) {
+        double hi = i < n ? pt[i] : b; Q256 hq = i < n ? (kd[i] == 3 ? igRootQ(&G, pt[i]) : igRefineQ(&G, pt[i], kd[i], b - a)) : bq;
+        if (hi > lo) sum = q_add(sum, q_abs(tsSumQ(&G, lo, hi, lq, hq, sc)));
+        lo = hi; lq = hq;
+    }
+    igClose(&G); return sum;
+}
 Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */
     int nano = JB_NANOK; double r;
     if (JB_QMODE) {   /* avM.setQuatroMode — quatro 로 돌려줌 (float 자리에 넣으면 가장 가까운 double) */
@@ -2614,6 +2695,7 @@ Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c
         Q256 q;
         if (e->symQ == 3) q = solveAllQ(e, env);
         else if (e->symQ == 9) q = itgAllQ(e, env);
+        else if (e->symQ == 10) q = areaAllQ(e, env);
         else if (e->symQ == 5) { tagnSlope(e, env); q = TAGQ; }
         else if (e->symQ == 4 || e->symQ == 6) { Q256 x = xNowQ(env, e); Sym *p = tySym(e, env); q = syEvQ(p, x, env, e); }
         else if (e->name[0] == 'd') {
@@ -2627,6 +2709,7 @@ Value sym_query(Node *e, Env *env) {   /* dfc(식, 차수?) · lim(식, x = c, c
     }
     if (e->symQ == 7 || e->symQ == 8) return odeQuery(e, env);
     if (e->symQ == 9) { r = itgAll(e, env); syFreeAll(); return v_num(r); }
+    if (e->symQ == 10) { r = areaAll(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 3) { r = solveAll(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 5) { r = tagnSlope(e, env); syFreeAll(); return v_num(r); }
     if (e->symQ == 4 || e->symQ == 6) { double x = xNow(env, e); Sym *p = tySym(e, env); r = syEv(p, x, env, e); syFreeAll(); return v_num(r); }
@@ -2646,6 +2729,7 @@ static Sym *syTop(Node *e, Env *env) {
     if (e->k == N_CALL && e->symQ == 2) { Sym *f = NULL; limAll(e, env, &f); return f ? f : syN(NAN); }
     if (e->k == N_CALL && e->symQ == 3) return syN(solveAll(e, env));
     if (e->k == N_CALL && e->symQ == 9) return syN(itgAll(e, env));
+    if (e->k == N_CALL && e->symQ == 10) return syN(areaAll(e, env));
     if (e->k == N_CALL && e->symQ == 7) { Value v = odeQuery(e, env); return syN(v.u.n); }
     if (e->k == N_CALL && e->symQ == 5) return syN(tagnSlope(e, env));
     if (e->k == N_CALL && (e->symQ == 4 || e->symQ == 6)) return tySym(e, env);

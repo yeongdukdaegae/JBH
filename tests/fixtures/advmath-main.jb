@@ -141,6 +141,7 @@ run{
     var list call p2 = pend[3];
     print("ode " + (abs(ode(-0.5 * y, t = 0, 4, y = 10) - 1.353352832366127) + abs(ode(y * (1 - y), t = 0, 5, y = 0.1) - 1 / (1 + 9 * 2.718281828459045 ** -5.0)) + abs(ode(cosRad(t), t = 0, 3, y = 0) - sinRad(3)) + abs(oend[2] - 1) + abs(oend[3]) < 0.000000000001) + " " + osc.length + " " + round(p2[2] * 1000000) + " " + round(p2[3] * 1000000));
     print("itg " + (abs(itg(x * x, x = 0, 3) - 9) + abs(itg(ln(x), x = 0, 1) + 1) + abs(itg(1 / sqrt(x), x = 0, 1) - 2) + abs(itg(1 / (1 + x * x), x = 0, inf) - pi() / 2) + abs(itg(abs(x), x = -1, 2) - 2.5) + abs(itg(floor(x), x = 0, 3.5) - 4.5) + abs(itg(sinRad(x) / x, x = -1, 1) - 1.892166140734366) < 0.000000000001) + " " + itg(x, x = 2, 0) + " " + itg(sinRad(x), x = 0, pi()));   // 정적분 (tanh-sinh · 끊긴 점에서 나눔)
+    print("area " + (abs(area(sinRad(x), x = 0, 2 * pi()) - 4) + abs(area(x * x, x + 2, x = -1, 2) - 4.5) + abs(area(x * x, x + 2) - 4.5) + abs(area(x * x, 1 - x * x) - 0.9428090415820634) + abs(area(sinRad(x) - 0.5, x = 0, pi()) - 0.9405028395394557) < 0.000000000001) + " " + area(x, x = -2, 1));   // 넓이 (근 · 끊긴 점에서 나눠 |∫|)
     gph.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + gph.funcCount("p"));
 }
