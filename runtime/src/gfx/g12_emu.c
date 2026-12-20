@@ -48,7 +48,8 @@ static void emuLayerCode(int ui, int sc, char *out, int cap) {
         if (!emuListed(o) || o->kind > OK_POLY || (o->ui ? 1 : 0) != ui || !emuInScene(o, sc) || L >= cap - 400) continue;
         const char *c = o->color[0] ? o->color : "#d0d0d0"; double w = fabs(o->scale[0]), h = fabs(o->scale[1]);
         if (o->kind == OK_TEXT && (w < 1e-9 || h < 1e-9)) { double sz = fabs(o->size) > 0 ? fabs(o->size) : 1; int n = o->text ? (int)strlen(o->text) : 4; w = sz * 0.6 * (n > 0 ? n : 1); h = sz; }
-        if (o->kind == OK_CIRCLE) L += snprintf(out + L, cap - L, "\ndis.setObjCyl([%g, %g], \"%s\", %g, \"%s\");", o->pos[0], o->pos[1], o->id, w / 2, c);
+        if (o->kind == OK_POLY && o->isFan) L += snprintf(out + L, cap - L, "\ndis.setObjFan([%g, %g], \"%s\", %g, %g, %g, \"%s\");", o->pos[0], o->pos[1], o->id, o->fan[0] * o->scale[0] / (o->pbase[0] ? o->pbase[0] : 1), o->fan[1], o->fan[2], c);
+        else if (o->kind == OK_CIRCLE) L += snprintf(out + L, cap - L, "\ndis.setObjCyl([%g, %g], \"%s\", %g, \"%s\");", o->pos[0], o->pos[1], o->id, w / 2, c);
         else if (o->kind == OK_POLY && o->npts >= 3 && o->npts <= 4) { L += snprintf(out + L, cap - L, "\ndis.setObjPlg("); for (int k = 0; k < o->npts; k++) L += snprintf(out + L, cap - L, "[%g, %g], ", o->pos[0] + o->pts[k][0], o->pos[1] + o->pts[k][1]); L += snprintf(out + L, cap - L, "\"%s\", \"%s\");", o->id, c); }
         else L += snprintf(out + L, cap - L, "\ndis.setObject([%g, %g], \"%s\", [%g, %g], \"%s\");", o->pos[0], o->pos[1], o->id, w, h, c);
         if (o->layer) L += snprintf(out + L, cap - L, "\ndis.setObjLayer(\"%s\", %d);", o->id, o->layer);

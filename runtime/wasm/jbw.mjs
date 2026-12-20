@@ -74,7 +74,8 @@ export async function load(bytes, io = {}) {
       try { globalThis.navigator.clipboard.readText().then(t => { clip.text = String(t || ''); clip.st = 1; }, () => { clip.st = 0; }); } catch (e) { clip.st = 0; }
     },
     clip_state() { return clip.st; },
-    ti_set(on, p) { G.ti(on, p ? cstr(p) : null); },   // jaw.textInput · jaw.setInput (textin.c)
+    ti_set(on, p) { G.ti(on, p ? cstr(p) : null); },
+    inb_set(on, p, s0, s1, mode, max, x, y, w, h) { G.inb(on, p ? cstr(p) : '', s0, s1, mode, max, x, y, w, h); },   // can.setInputBox (g03c)   // jaw.textInput · jaw.setInput (textin.c)
     clip_take() { return str(clip.text); },   // 브라우저의 시간대 (분 · 동쪽 +) — jaw.now… · nowUtc
     // Store (Use Store call db;) — io.store = {get, set, del} (기본: 이 실행 동안만 · 브라우저 게임은 localStorage)
     store_get(col) { const v = store.get(storeKey(cstr(col))); if (v == null) return 0; return str(v); },
@@ -907,7 +908,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       if (d) ex.jbw_ev_wheel(d); }, { passive: false });
     on(cv, 'gesturestart', e => { e.preventDefault(); gs = 1; gOn = 1; }); on(cv, 'gestureend', () => { gOn = 0; }); on(cv, 'gesturechange', e => { e.preventDefault(); if (e.scale > 0) { ex.jbw_ev_wheel(Math.log(e.scale / gs) / Math.log(1.25)); gs = e.scale; } });
     on(cv, 'contextmenu', e => e.preventDefault());
-    const tiFocus = () => { if (ti.on && ti.el) ti.el.focus({ preventScroll: true }); };   // jaw.textInput — 누를 때 글자 칸에 (휴대폰은 이때 화면 키보드가 뜸)
+    const tiFocus = () => { if (inb.on && inb.el) { setTimeout(() => inb.on && inb.el.focus({ preventScroll: true }), 0); return; } if (ti.on && ti.el) ti.el.focus({ preventScroll: true }); };   // jaw.textInput — 누를 때 글자 칸에 (휴대폰은 이때 화면 키보드가 뜸)
     on(cv, 'mousedown', tiFocus); on(cv, 'touchend', tiFocus);
   }
   // 글자 입력 (textin.c · jaw.textInput) — 보이지 않는 글자 칸: 기기의 입력기 (한글 · 화면 키보드) 를 그대로 · 내용 = jaw.inputText · Enter = inputDone
@@ -926,6 +927,33 @@ function makeGfx(io, memOf, cstr, alloc) {
       else if (ti.lock && e.key === 'Backspace') e.preventDefault();
       else if ((e.ctrlKey || e.metaKey) && e.key === 'c' && a.selectionStart === a.selectionEnd) { try { navigator.clipboard?.writeText(a.value); } catch (err) {} }   // 고른 것이 없으면 입력 줄 모두
     });
+  }
+  // Canvas 입력칸 (g03c) — 고른 칸 자리에 숨은 글자 칸 (입력기 후보 창 · 휴대폰 키보드가 그 자리를 봄) · 내용 · 선택 · 조합 중 글자를 jbw_inb_text 로
+  const inb = { on: false, el: null, comp: '', mode: -1 };
+  const cpIdx = (v, u) => { let k = 0, i = 0; while (i < u && i < v.length) { const c = v.codePointAt(i); i += c > 0xffff ? 2 : 1; k++; } return k; };   // UTF-16 위치 → 글자 수
+  const cpPos = (v, k) => { let i = 0; while (k > 0 && i < v.length) { const c = v.codePointAt(i); i += c > 0xffff ? 2 : 1; k--; } return i; };
+  const inbSend = () => { const a = inb.el; if (!ex || !a || !inb.on) return; let v = a.value, s0 = a.selectionStart, s1 = a.selectionEnd, c = inb.comp;
+    if (c && s1 >= c.length && v.slice(s1 - c.length, s1) === c) { v = v.slice(0, s1 - c.length) + v.slice(s1); s0 = s1 = s1 - c.length; } else c = '';
+    const te = new TextEncoder(), b1 = te.encode(v + '\0'), b2 = te.encode(c + '\0'), p1 = alloc(b1.length), p2 = alloc(b2.length); u8().set(b1, p1); u8().set(b2, p2);
+    ex.jbw_inb_text(p1, cpIdx(v, Math.min(s0, s1)), cpIdx(v, Math.max(s0, s1)), p2); ex.jbw_free?.(p1); ex.jbw_free?.(p2); };
+  function inbMake() {
+    if (inb.el || !doc || !doc.body) return;
+    const a = doc.createElement('textarea'); inb.el = a;
+    a.setAttribute('autocomplete', 'off'); a.setAttribute('autocorrect', 'off'); a.setAttribute('autocapitalize', 'off'); a.spellcheck = false;
+    a.style.cssText = 'position:fixed;opacity:0;border:0;padding:0;margin:0;resize:none;font-size:16px;overflow:hidden;color:transparent;background:transparent;caret-color:transparent;z-index:1;pointer-events:none;';
+    doc.body.appendChild(a); offs.push(() => { a.remove(); inb.el = null; });
+    a.addEventListener('input', inbSend);
+    a.addEventListener('compositionupdate', e => { inb.comp = e.data || ''; setTimeout(inbSend, 0); });
+    a.addEventListener('compositionend', () => { inb.comp = ''; setTimeout(inbSend, 0); });
+    doc.addEventListener('selectionchange', () => { if (doc.activeElement === a) inbSend(); });
+    a.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.isComposing && (inb.mode !== 3 || e.ctrlKey || e.metaKey)) { e.preventDefault(); inbSend(); ex?.jbw_inb_enter(); }
+      else if (e.key === 'Tab') { e.preventDefault(); inbSend(); ex?.jbw_inb_key(e.shiftKey ? -10 : 10); }   // 칸을 옮기기 전에 지금 내용부터
+      else if (e.key === 'Escape') { e.preventDefault(); inbSend(); ex?.jbw_inb_key(11); }
+      else if (inb.mode === 2 && (e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'x')) e.preventDefault();   // 비밀번호는 복사 안 됨
+      e.stopPropagation();
+    });
+    a.addEventListener('blur', () => { /* 칸 밖을 누르면 엔진이 풂 (mousedown) */ });
   }
   const codes = new Map(); const codeId = c => { if (!codes.has(c)) codes.set(c, codes.size + 1); return codes.get(c); };
   const f32 = () => new Float32Array(memOf().buffer), i32 = () => new Int32Array(memOf().buffer), u8 = () => new Uint8Array(memOf().buffer);
@@ -1036,6 +1064,17 @@ function makeGfx(io, memOf, cstr, alloc) {
       ti.on = !!on; tiMake(); if (!ti.el) return;
       if (text != null) { ti.lock = false; ti.el.value = text; tiSend(); }
       if (ti.on) { try { ti.el.focus({ preventScroll: true }); } catch (e) {} } else ti.el.blur();
+    },
+    inb(on, text, s0, s1, mode, max, x, y, w, h) {   // jbw.inb_set
+      inb.on = !!on; inbMake(); const a = inb.el; if (!a) return;
+      if (!inb.on) { if (doc.activeElement === a) a.blur(); return; }
+      const r = cv ? cv.getBoundingClientRect() : { left: 0, top: 0 }; const st = a.style;
+      st.left = (r.left + x - w / 2) + 'px'; st.top = (r.top + y - h / 2) + 'px'; st.width = Math.max(2, w) + 'px'; st.height = Math.max(2, h) + 'px';
+      if (mode !== inb.mode) { inb.mode = mode; a.setAttribute('inputmode', mode === 1 ? 'decimal' : 'text'); a.setAttribute('enterkeyhint', mode === 3 ? 'enter' : 'done'); }
+      if (max > 0) a.maxLength = max; else a.removeAttribute('maxlength');
+      if (!inb.comp && a.value !== text) a.value = text;
+      if (!inb.comp) { try { a.setSelectionRange(cpPos(text, s0), cpPos(text, s1)); } catch (e) {} }
+      if (doc.activeElement !== a) { try { a.focus({ preventScroll: true }); } catch (e) {} }
     },
     frame(e) { ex = e; if (opened) measure(); try { e.jbw_au_pump?.(); } catch (err) {} },
     detach() { for (const f of offs) f(); offs = []; if (au.ctx) { try { au.node.disconnect(); au.ctx.close(); } catch (e) {} au.ctx = null; } },

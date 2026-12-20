@@ -261,6 +261,18 @@ DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPla
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文字物件的內容 (與 obj.id.Text = "內容"; 相同)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 新增標籤 → 在 id 欄寫 "<標籤>" 即可全部呼叫
 DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 建立或覆蓋圓形物件 · 位置為中心
+DisPlayer	setObjFan	func	([float.posX, float.posY], string.id, float.radius, float.angle, float.pivot, color.color)	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 扇形物件 · 頂點 · 張角 · 朝向
+DisPlayer	setFanAngle	func	(string.id, float.angle)	setFanAngle("$0", 90);	DisPlayer · 只改扇形的張角
+DisPlayer	setFanPivot	func	(string.id, float.pivot)	setFanPivot("$0", 90);	DisPlayer · 只改扇形的朝向
+DisPlayer	setGraph	func	([float.posX, float.posY], [float.width, float.height], string.id, [float.cols, float.rows], list.ratio, float.line, [float.hlX, float.hlY], color.grid, color.cell, color.highlight)	setGraph([0, 0], [400, 200], "$0", [3, 2]);	DisPlayer · 表格 (格子 · 欄寬比例 · 強調)
+DisPlayer	setGraphText	func	(string.id, [float.col, float.row], string.text)	setGraphText("$0", [1, 1], "");	DisPlayer · 表格格子文字
+DisPlayer	setGphCont	func	(string.id, any.content, [float.startCol, float.startRow])	setGphCont("$0", );	DisPlayer · 用矩陣填入表格
+DisPlayer	setGraphGrid	func	(string.id, [float.cols, float.rows])	setGraphGrid("$0", [3, 2]);	DisPlayer · 表格格子數
+DisPlayer	setGraphRatio	func	(string.id, list.ratio)	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 表格欄寬比例
+DisPlayer	setGraphLine	func	(string.id, float.line)	setGraphLine("$0", 2);	DisPlayer · 表格線寬
+DisPlayer	setGraphHighlight	func	(string.id, [float.hlX, float.hlY])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 表格強調格子
+DisPlayer	setGraphColor	func	(string.id, color.grid, color.cell, color.highlight)	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 表格線 · 格子 · 強調顏色
+DisPlayer	saveAsSvg	func	(string.id, string.path)	saveAsSvg("$0", "image.svg");	DisPlayer · 把物件和子物件存成 SVG
 DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 個頂點建立多邊形物件 (3 個時省略第 4 個)
 DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可見 · 255 不透明
 DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · 隨處繪製 (2倍範圍外也準備)
@@ -395,6 +407,11 @@ colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj · collid
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
 Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · 把物件固定在攝影機上 (UI · 位置 = 螢幕座標)
+Canvas	setInputBox	func	([float.posX, float.posY], [float.sizeX, float.sizeY], string.id, string.placeholder, color.color)	setInputBox([$0], [300, 40], "id", "", "#ffffff");	Canvas · 在螢幕上建立文字輸入框
+Canvas	setInputMode	func	(string.id, string.mode)	setInputMode("$0", "text");	Canvas · 輸入框類型 (text · number · password · multi)
+Canvas	setInputMax	func	(string.id, int.max)	setInputMax("$0", 10);	Canvas · 輸入框最多字數 (0 = 不限)
+Canvas	setInputText	func	(string.id, string.text)	setInputText("$0", "");	Canvas · 取代輸入框內容
+Canvas	focusInput	func	(string.id)	focusInput("$0");	Canvas · 選取輸入框 ("" = 取消)
 Canvas	bindInput	func	(string.buttonId) to ("按鍵")	bindInput("$0") to ("");	Canvas · 按住按鈕期間視為按住該鍵 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · 把物件設為按鈕 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 開啟場景功能
@@ -753,3 +770,4 @@ DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", ""
 DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 畫線 (粗細 · 顏色)
 Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 畫面 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 滑鼠 (觸控) 下方物件的 id
+Canvas	FocusedInput	var	string	FocusedInput	Canvas · 目前選取的輸入框 id

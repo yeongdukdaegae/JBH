@@ -371,9 +371,21 @@ argCheck:;
         if (!c->asName || !c->asQ) E(c, "groupizeObj 는 묶음 id 를 as (\"id\") 로 정합니다 (예: jook.groupizeObj(\"body\", \"wheel\") as (\"car\");)");
         if (!*c->asName) EL(c->asLine, "묶음 id 가 비어 있습니다");
     }
+    if (T_ == M_DIS && (!strcmp(c->name, "setFanAngle") || !strcmp(c->name, "setFanPivot")) && c->args.n == 3) {   /* ("id", 각도, 이징 종류) for ms */
+        np = 3; params[2] = TY_INT; Node *e = c->args.v[2];
+        if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "%s 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", c->name, e->raw);
+    }
+    if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;   /* 시작 칸은 빼도 됨 (= [1, 1]) */
+    if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
+        int n = c->args.n;
+        if (n == 4) np = 4;
+        else if (n == 5) np = 5;
+        else if (n == 9) { np = 9; params[4] = TY_FLOAT; params[5] = TY_MAT12; params[6] = params[7] = params[8] = TY_COLOR; }
+        else if (n != 10) E(c, "setGraph 는 ([x, y], [가로, 세로], \"id\", [칸 x, 칸 y]) · + [칸 너비 비율] · + 선 굵기, [강조 x, y], #선, #칸, #강조 를 씁니다 (값 4 · 5 · 9 · 10개 · 받은 값: %d개)", n);
+    }
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
-        !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjPlg"));
+        !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjFan")||!strcmp(c->name,"setObjPlg"));
     int zh = zerH; zerH = 0;   /* 안쪽 (익명 함수 몸통) 의 명령이 덮어쓰지 않게 */
     for (int i = 0; i < c->args.n; i++) {
         Node *a = c->args.v[i]; int pt = params[i];
@@ -445,7 +457,7 @@ argCheck:;
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
     } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
-        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay"));
+        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
         if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;

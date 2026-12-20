@@ -163,8 +163,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const char *n = e->name;
-            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") ? TY_STRING : 0;
-            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj)", e->name);
+            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") || !strcmp(n, "FocusedInput") ? TY_STRING : 0;
+            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj, FocusedInput · 입력칸은 %s.input.id.text · done)", e->name, e->lib);
             e->target = M_CAN; return e->ty = t;
         }
         if (!strcmp(al, OJE_ID)) {   /* 메인 카메라 읽기 값 (oje 만) */
@@ -302,6 +302,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n != 2) E(e, "'scatterCount' 은(는) 값 2개 (\"id\", \"종류\") 가 필요합니다 (받은 값: %d개)", e->args.n);
             for (int a = 0; a < 2; a++) { int pa = ex(e->args.v[a], sc, ns); if (!fit(e->args.v[a], pa, TY_STRING)) E(e->args.v[a], "scatterCount 의 값은 문자열 (지형 id · 종류) 입니다 — 받은 형식: %s", tyTxt(pa, e->args.v[a])); }
             e->traQ = 1; return e->ty = TY_INT;
+        }
+        if (e->name && !strncmp(e->name, "input.", 6) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.input.id.text → string · done → bit */
+            if (!e->lib || !mod_use(M, e->lib) || strcmp(mod_use(M, e->lib), CAN_ID)) E(e, "'%s.input.…' 은(는) Canvas 의 입력칸 값입니다 (Use Canvas call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "can");
+            needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            e->inQ = 1; return e->ty = !strcmp(e->name, "input.done") ? TY_BIT : TY_STRING;
         }
         if (e->name && !strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
             if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");

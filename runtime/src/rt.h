@@ -3,6 +3,7 @@
 #define RT_H
 #include "jb.h"
 #include <pthread.h>
+#include <stdarg.h>
 #define ENVON(n) (__extension__ ({ static int v_ = -1; if (v_ < 0) v_ = getenv(n) != NULL; v_; }))   /* 시험용 환경 변수: 처음 한 번만 읽음 (입자 · 삼각형마다 getenv 가 느림) */
 
 /* ---------- 옵션 ---------- */
@@ -220,6 +221,22 @@ int lm_stmt(Node *c, Env *env, int *st);   /* Use Locmitt call lm; (locmitt.c) *
 Value lm_value(int k);
 void lm_tick(void);
 void lm_close_all(void);
+/* Canvas 입력칸 (can.setInputBox · g03c_input.c) — 글 · 커서 · 선택은 바이트 자리 (UTF-8 글자 경계) · 그리기는 render (r01) */
+/* 표 (dis.setGraph): 칸 수 · 칸 너비 비율 (없으면 같은 너비) · 줄 굵기 · 강조 칸 (1 부터 · 0 = 그 줄 · 열 전체) · 줄 색 · 강조 색 · 칸 글 (위 줄부터) · tic = 칸 글 그림 (render) */
+#define TBL_MAXR 256
+typedef struct Tbl { int gx, gy; double *rx; int nrx; double line; int hx, hy; char gcol[8], hcol[8]; char **txt; void *tic; int ntic; } Tbl;
+void rd_tbl_free(Tbl *t);
+typedef struct InBox { char *t, *comp, *ph; int cur, anc, mode, max, done, ord; double size, sx, sy; int outline, hasCol; char tcol[8]; double blink; struct Obj *o; } InBox;   /* mode 0 text · 1 number · 2 password · 3 multi · size 0 = 칸 높이에 맞춤 */
+Value gfx_inb_query(Node *e, Env *env);    /* can.input.id.text · done */
+InBox *gfx_inb_focus(void);                 /* 지금 고른 칸 (없으면 NULL) */
+int gfx_inb_key(int key, int ctl, int shift); /* 고른 칸에 키 (INK_*) — 받았으면 1 */
+void gfx_inb_text(const char *s); void gfx_inb_comp(const char *s);   /* 입력기에서 온 글자 · 조합 중 글자 */
+int gfx_inb_ptr(int ph, double ux, double uy); /* 누름 0 · 끌기 1 · 뗌 2 (화면 단위) — 칸 고르기 · 커서 자리 */
+void gfx_inb_web(const char *t, int s0, int s1, const char *comp);   /* HTML: 숨은 글자 칸의 내용 · 선택 (바이트 아님 · 글자 수) · 조합 중 */
+void gfx_inb_web_enter(void);
+double rd_text_w(const char *s, int n, double size);
+void rd_units_win(double ux, double uy, double *x, double *y, double *k);   /* 글자 n 바이트의 폭 (세계 단위) — 입력칸의 커서 자리 */
+enum { INK_LEFT = 1, INK_RIGHT, INK_UP, INK_DOWN, INK_HOME, INK_END, INK_BS, INK_DEL, INK_ENTER, INK_TAB, INK_ESC, INK_A, INK_C, INK_X, INK_V };
 int ti_on(void); void ti_enable(int on); void ti_set(const char *s); char *ti_text(void); int ti_done(void);   /* jaw.textInput (textin.c) */
 void ti_append(const char *s); void ti_compose(const char *s); void ti_backspace(void); void ti_enter(void);
 int rt_need_async(Node *c);
@@ -365,7 +382,7 @@ typedef struct Obj {
     double angle;
     char *text; double size; int outline;
     char *fitT; double fitS, fitW; int fitOk;
-    double (*pts)[2]; int npts; double pbase[2];
+    double (*pts)[2]; int npts; double pbase[2]; int isFan; double fan[3];   /* isFan = 부채꼴 (dis.setObjFan) · fan = 반지름 · 벌어진 각 · 가운데 방향 (도) */
     int hasCol; double colOff[2], colSize[2], colE; int colGrav;
     double cMass, cDens, cFric, cCom[2], angVel; int cMassSet, cFricSet, cRot;   /* colliders 질량 · 밀도 · 마찰 · 무게 중심 (콜라이더 가운데 기준 · 돌리기 전) · 각속도 (rad/s) · cRot = setCenter 로 회전 물리 켬 */
     int hasTrig; double trigOff[2], trigSize[2]; int trigHold; int isTrig; const char *trigId;
@@ -393,6 +410,8 @@ typedef struct Obj {
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
     struct Terra *ter;         /* Terra: 이 오브젝트가 지형 (빈 모델 · render.c 가 조각으로) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
+    struct InBox *inb;         /* Canvas 입력칸 (can.setInputBox) — 이 사각형이 글자를 받음 */
+    struct Tbl *tbl;           /* 표 (dis.setGraph) — 이 사각형을 칸으로 나눔 */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
     const char *srcFile; int srcLine;   /* 만든 줄 (Emulator 「코드 열기」) */
 } Obj;

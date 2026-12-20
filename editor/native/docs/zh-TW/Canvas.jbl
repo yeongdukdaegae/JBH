@@ -51,6 +51,23 @@
 //   can.TouchedObj               目前滑鼠 (觸控) 下方物件的 id (string · 沒有則為 "") — 先 UI · 再 3D 模型 (模型 id 而不是面) · 再 2D 物件
 //                                · Canvas (按鈕 · setUi · 場景 · isMouseTouched) 在 3D 場景中也照樣使用
 //
+// ── 輸入框 (接收文字輸入) ─────────────
+//   can.setInputBox([x, y], [w, h], "id", "提示文字", #顏色);   在螢幕 (UI) 上建立文字輸入框 — 中心 [x, y] · 大小 [w, h] · 輸入框背景色
+//                                · 點擊輸入框即選取 (閃爍的游標) · 點擊空白處或 Esc = 取消選取 · Tab = 下一個輸入框 (建立順序 · Shift+Tab 上一個)
+//                                · ← → Home End · 點擊處放置游標 · Shift+方向鍵 / 拖曳 = 選取 · Ctrl+A · C · X · V · 輸入法 (組字中的文字加底線)
+//                                · 空白且未選取時淡色顯示 "提示文字" · 文字過長時向游標方向捲動
+//                                · 選取期間 jaw.isKeyInput 對字母 · 方向 · Enter · Tab · Esc 鍵回傳 0 (遊戲不會跟著動)
+//                                · 文字大小 · 顏色 = dis.setText([x, y], "", "id", 大小, 描邊, 顏色); (未設定時依輸入框高度 · 依背景自動黑/白)
+//                                · 透明度 · 顏色 · 圖層 · 刪除與其他物件相同 (setObjAlpha · setObjColor · setObjLayer · removeObj)
+//   can.setInputMode("id", "text");   "text" (預設) · "number" (僅數字 · - · .) · "password" (顯示為 ● · 不能複製) · "multi" (多行 · Enter = 換行 · Ctrl+Enter = 完成)
+//   can.setInputMax("id", n);    最多字數 (一個中文字 = 1 · 0 = 不限)
+//   can.setInputText("id", "文字"); 取代內容 ("" = 清空)
+//   can.focusInput("id");        選取該輸入框 (游標在末尾) · can.focusInput(""); = 取消選取
+//   can.input.id.text            輸入框的文字 (string · 不含組字中的文字)
+//   can.input.id.done            按 Enter 後為 1 (bit) — 讀取後回到 0 · 例: if [can.input.name.done]{ print(can.input.name.text); }
+//   can.FocusedInput             目前選取的輸入框 id (string · 沒有則為 "")
+//                                · HTML · APK: 把隱藏的輸入框移到該位置, 使用裝置輸入法 · 螢幕鍵盤 (number = 數字鍵盤)
+//
 // ── 場景 (scene) ───────────────────────
 //   can.setUpScene();            開啟場景功能 (要先於場景命令!) — 目前畫面是第一個場景 (無名稱)
 //                                · 已有的物件都屬於第一個場景

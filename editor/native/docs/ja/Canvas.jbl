@@ -51,6 +51,23 @@
 //   can.TouchedObj               いまマウス (タッチ) の下にあるオブジェクトの id (string · なければ "") — UI が先 · 次に 3D モデル (面ではなくモデルの id) · 次に 2D オブジェクト
 //                                · Canvas (ボタン · setUi · シーン · isMouseTouched) は 3D シーンでもそのまま使える
 //
+// ── 入力欄 (文字入力を受け取る) ─────────────
+//   can.setInputBox([x, y], [w, h], "id", "案内文", #色);   画面 (UI) に文字入力欄を作ります — 中心 [x, y] · 大きさ [w, h] · 欄の背景色
+//                                · 欄を押すと選択 (点滅するカーソル) · 空いた所を押すか Esc = 解除 · Tab = 次の欄 (作った順 · Shift+Tab 前の欄)
+//                                · ← → Home End · 押した所にカーソル · Shift+矢印 / ドラッグ = 範囲選択 · Ctrl+A · C · X · V · IME 入力 (変換中の文字は下線)
+//                                · 空で選択していない時は "案内文" を薄く表示 · 長いとカーソル側へスクロール
+//                                · 選択中 jaw.isKeyInput は文字 · 矢印 · Enter · Tab · Esc キーに 0 (ゲームが一緒に動かないように)
+//                                · 文字の大きさ · 色 = dis.setText([x, y], "", "id", 大きさ, 縁, 色); (未指定なら欄の高さに合わせ · 背景に合わせて黒/白)
+//                                · 透明度 · 色 · レイヤー · 削除は他のオブジェクトと同じ (setObjAlpha · setObjColor · setObjLayer · removeObj)
+//   can.setInputMode("id", "text");   "text" (既定) · "number" (数字 · - · . のみ) · "password" (● で表示 · コピー不可) · "multi" (複数行 · Enter = 改行 · Ctrl+Enter = 完了)
+//   can.setInputMax("id", n);    最大文字数 (ハングル 1 文字 = 1 · 0 = 制限なし)
+//   can.setInputText("id", "文"); 内容を変えます ("" = 空にする)
+//   can.focusInput("id");        その欄を選択 (カーソルは末尾) · can.focusInput(""); = 解除
+//   can.input.id.text            欄の文字 (string · 変換中の文字は含まない)
+//   can.input.id.done            Enter で 1 (bit) — 読むと 0 に戻る · 例: if [can.input.name.done]{ print(can.input.name.text); }
+//   can.FocusedInput             今選択している欄の id (string · なければ "")
+//                                · HTML · APK: 隠れた入力欄をその位置に移し、端末の IME · 画面キーボードを使います (number = 数字キーボード)
+//
 // ── シーン (scene) ─────────────────────
 //   can.setUpScene();            シーン機能をオン (シーンのコマンドより先に!) — 現在の画面が最初のシーン (名前なし)
 //                                · すでにあるオブジェクトはすべて最初のシーンに属する
