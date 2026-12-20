@@ -1,0 +1,30 @@
+// OfficeMaster (.jbx · files.write) — ofm.save() 로 .xlsx · .docx · saveExFile 로 바깥 .docx · 종류 검사 (docx 의 내용은 zip)
+Use jawbreaker call jaw;
+Use OfficeMaster call ofm;
+
+run{
+    ofm.setXlsx("docs", "scores");
+    ofm.addSheet("점수");
+    ofm.setBold(1);
+    ofm.addRow(["이름", "점수"]);
+    ofm.resetStyle();
+    ofm.addRow([["lee", 90], ["kim", 85.5]]);
+    ofm.setFormula("B" + ofm.row, "SUM(B2:B3)");
+    ofm.save();
+    print("office xlsx " + ofm.file + " row " + ofm.row);
+
+    ofm.setDocx("docs", "report");
+    ofm.addTitle("보고서 & <시험>");
+    ofm.addBullet("하나");
+    ofm.addTable([["a", "b"], [1, 2]], 1);
+    ofm.save();
+    print("office docx " + ofm.file + " count " + ofm.count);
+
+    var data call b = jaw.share(ofm.size);
+    ofm.writeTo(b);
+    jaw.saveExFile(b, "exout/out.docx");
+    print("office ex " + jaw.exFile);
+    var data call t = "zip 아님";
+    jaw.saveExFile(t, "exout/bad.docx");
+    print("office unreachable");
+}

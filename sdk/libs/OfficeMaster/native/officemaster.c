@@ -4,8 +4,8 @@
 //   ofm.setXlsx("docs", "scores");      새 엑셀 통합 문서 — docs/scores.xlsx (첫 시트 "Sheet1")
 //     ofm.addSheet · setCell · setNum · setFormula · addRow · setWidth · setFill   시트 · 칸
 //   ofm.setFont · setSize · setBold · setItalic · setUnderline · setColor · setAlign · resetStyle   그 뒤에 넣는 글 (칸) 의 모양
-//   저장: var data call b = jaw.share(ofm.size);  ofm.writeTo(b);  jaw.overWriteFile(b, ofm.file);
-//     (라이브러리는 파일을 직접 쓰지 못하므로 공유 버퍼에 파일 바이트를 채워 주고, 파일은 엔진의 overWriteFile 이 씀)
+//   저장: ofm.save();   — ofm.file 에 씀 (권한 files.write · 엔진 1.9.3 부터 · jdh_file_write)
+//     PC 아무 곳에: var data call b = jaw.share(ofm.size);  ofm.writeTo(b);  jaw.saveExFile(b, "docx");   (저장 창 · 공유 버퍼에 파일 바이트를 채움)
 //   값: ofm.file (저장할 경로) · ofm.size (지금 내용의 파일 바이트 수) · ofm.count (넣은 단락 · 표 · 칸 수) · ofm.row (엑셀: addRow 가 다음에 채울 행)
 //
 //   .docx · .xlsx = ZIP (압축하지 않고 담음 · STORED) 안에 XML 몇 개 — 표준 Office Open XML
@@ -636,6 +636,15 @@ JDH_COMMAND(writeTo, void *p, int n) {
         jdh_error(m); return;
     }
     memcpy(p, zip, (size_t)zipn);
+}
+
+JDH_COMMAND(save, void) {
+    if (!need("save", 0)) return;
+    build();
+    if (jdh_file_write(file, zip, zipn) != zipn) {
+        char m[600]; snprintf(m, sizeof m, "OfficeMaster: '%s' 에 저장하지 못했습니다 — 웹에서는 파일 허락이 필요하고, 프로젝트 밖 (.. · 절대 경로) 에는 못 씀 (PC 아무 곳에 저장하려면 writeTo + jaw.saveExFile)", file);
+        jdh_error(m);
+    }
 }
 
 JDH_VALUE(const char *, file) { return file; }

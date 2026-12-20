@@ -221,7 +221,7 @@
 //   jaw.overWriteFile(v, "path");  overwrite a file with the bytes of v · written to the same place as genJson
 //   jaw.openExFile("png|jpg") as ("v"); open an outside file with a picker into a data · string variable (cancel = unchanged)
 //   jaw.openExFile("C:/dir/a.png", ("png")) as ("v"); open the outside file at that path · EXE only (HTML · APK: picker only)
-//     type check: error if the type is not in the list, or the extension and the content differ (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+//     type check: error if the type is not in the list, or the extension and the content differ (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip · docx · xlsx · pptx · odt · ods · odp · epub — content is zip)
 //   jaw.updateExFile(v); write again to the file opened with openExFile · saveExFile (HTML: supported browsers · otherwise downloaded with the same name)
 //   jaw.saveExFile(v, "png|jpg"); make a new file with a save dialog · jaw.saveExFile(v, "C:/dir/a.png"); write a new file at that path (EXE only) · updateExFile writes to it afterwards
 //   jaw.exFile  the outside file open now (EXE = full path · HTML = name · none = "")

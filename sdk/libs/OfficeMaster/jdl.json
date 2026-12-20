@@ -1,5 +1,5 @@
-{"jdl":1,"id":"OfficeMaster","version":"0.2.0","requires":{"engine":">=1.8"},
- "permissions":[],
+{"jdl":1,"id":"OfficeMaster","version":"0.3.0","requires":{"engine":">=1.9.3"},
+ "permissions":["files.write"],
  "commands":{
   "setDocx":{"params":["string","string"]},
   "addTitle":{"params":["string"]},
@@ -18,6 +18,7 @@
   "setAlign":{"params":["string"]},
   "resetStyle":{"params":[]},
   "writeTo":{"params":["buffer"]},
+  "save":{"params":[]},
   "setXlsx":{"params":["string","string"]},
   "addSheet":{"params":["string"]},
   "useSheet":{"params":["string"]},

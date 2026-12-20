@@ -43,10 +43,15 @@
 //   ofm.resetStyle();         모두 기본으로
 //
 // ── 저장 ──
-//   var data call b = jaw.share(ofm.size);   지금 내용의 파일 크기만큼 공유 버퍼
-//   ofm.writeTo(b);                          .docx · .xlsx 바이트를 채움 (크기가 다르면 오류 — share 와 writeTo 사이에 내용을 넣지 말 것)
-//   jaw.overWriteFile(b, ofm.file);          파일로 씀 (쓰는 곳은 genJson 과 같음 · jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data)
-//   · 라이브러리 (.jbx) 는 파일을 직접 쓸 수 없어서 바이트만 만들고, 쓰기는 엔진의 overWriteFile 이 합니다
+//   ofm.save();                              ofm.file 에 바로 씀 (프로젝트 안 · 폴더는 알아서 만듦 · 같은 이름이면 덮어씀)
+//                                            · jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data 에 씀
+//                                            · 웹 (Dev. · HTML) 은 파일 허락을 한 경우에만 (아니면 오류)
+//   PC 아무 곳에 (저장 창):
+//     var data call b = jaw.share(ofm.size);   지금 내용의 파일 크기만큼 공유 버퍼
+//     ofm.writeTo(b);                          .docx · .xlsx 바이트를 채움 (크기가 다르면 오류 — share 와 writeTo 사이에 내용을 넣지 말 것)
+//     jaw.saveExFile(b, "docx");               저장 창 (HTML 은 저장 창 · 없는 브라우저는 내려받기) · EXE 는 경로도: jaw.saveExFile(b, "C:/문서/report.docx");
+//     jaw.updateExFile(b);                     내용을 바꾼 뒤 같은 파일에 다시 (b 는 새로 share · writeTo)
+//   · 예전 방법 (overWriteFile) 도 그대로 됨: ofm.writeTo(b); jaw.overWriteFile(b, ofm.file);
 //
 // ── 값 ──
 //   ofm.file     저장할 경로 ("docs/report.docx" · "docs/scores.xlsx")
@@ -64,9 +69,7 @@
 //       ofm.addTable([["이름", "점수"], ["lee", 90], ["kim", 85]], 1);
 //       ofm.setBold(1); ofm.setColor("#c00");
 //       ofm.addText("다음 주까지 제출");
-//       var data call b = jaw.share(ofm.size);
-//       ofm.writeTo(b);
-//       jaw.overWriteFile(b, ofm.file);
+//       ofm.save();
 //   }
 //
 // ── 예 (엑셀) ──
@@ -81,11 +84,9 @@
 //       ofm.setCell("A" + r, "합계");
 //       ofm.setFormula("B" + r, "SUM(B2:B3)");
 //       ofm.setWidth("A:B", 15);
-//       var data call b = jaw.share(ofm.size);
-//       ofm.writeTo(b);
-//       jaw.overWriteFile(b, ofm.file);
+//       ofm.save();
 //   }
 //
 //   · 워드: A4 · 여백 2.54cm · 기본 글꼴 Calibri / 맑은 고딕 · 표준 Office Open XML (Word 형식)
 //   · 엑셀: 기본 글꼴 Calibri 11 · 글자는 칸 안에 바로 (inlineStr) · 수식은 계산한 값 없이 넣고 열 때 계산
-//   · 공유 버퍼 (jaw.share · buffer 인자) 를 쓰므로 엔진 0.10.2 부터 · jdh run · EXE 에서 시험함
+//   · 권한 files.write (ofm.save) · 엔진 1.9.3 (JDH 0.10.5) 부터 · jdh run · EXE 에서 시험함

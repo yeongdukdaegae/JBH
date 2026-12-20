@@ -42,7 +42,13 @@ static const char *xfMagic(const unsigned char *b, size_t n) {
     if (n >= 4 && !memcmp(b, "PK\x03\x04", 4)) return "zip";
     return "";
 }
-static int xfHasMagic(const char *e) { static const char *K[] = {"png","jpg","jpeg","gif","bmp","webp","wav","mp3","ogg","pdf","zip",NULL}; for (int i = 0; K[i]; i++) if (!strcasecmp(e, K[i])) return 1; return 0; }
+/* 확장자 → 내용 종류: ZIP 안에 든 문서 (Office · OpenDocument · epub) 는 "zip" · jpeg 는 "jpg" · 그 밖은 그대로 */
+static const char *xfFam(const char *e) {
+    static const char *Z[] = {"docx","xlsx","pptx","odt","ods","odp","epub",NULL};
+    for (int i = 0; Z[i]; i++) if (!strcasecmp(e, Z[i])) return "zip";
+    return !strcasecmp(e, "jpeg") ? "jpg" : e;
+}
+static int xfHasMagic(const char *e) { static const char *K[] = {"png","jpg","jpeg","gif","bmp","webp","wav","mp3","ogg","pdf","zip",NULL}; for (int i = 0; K[i]; i++) if (!strcasecmp(e, K[i])) return 1; return !strcmp(xfFam(e), "zip"); }
 static char *xfCheck(const char *exts, const char *name, const unsigned char *b, size_t n) {   /* NULL = 맞음 · 아니면 오류 글 */
     const char *dot = strrchr(name, '.'), *sl = strrchr(name, '/'), *bs = strrchr(name, '\\');
     if (sl && dot < sl) dot = NULL; if (bs && dot < bs) dot = NULL;
@@ -55,7 +61,7 @@ static char *xfCheck(const char *exts, const char *name, const unsigned char *b,
     if (!inList) return jb_fmt("'%s' 은(는) 고를 수 있는 종류 (%s) 가 아닙니다", name, exts);
     const char *m = xfMagic(b, n);
     if (!strcasecmp(ext, "json")) { Value t; char *z = jb_alloc(n + 1); memcpy(z, b, n); z[n] = 0; int ok = json_parse(z, &t); free(z); if (ok == 1) v_free(&t); if (!ok) return jb_fmt("'%s' 은(는) 올바른 JSON 이 아닙니다", name); return NULL; }
-    if (xfHasMagic(ext)) { int same = !strcasecmp(m, ext) || (!strcasecmp(m, "jpg") && !strcasecmp(ext, "jpeg"));
+    if (xfHasMagic(ext)) { int same = !strcasecmp(m, xfFam(ext));
         if (!same) return *m ? jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용은 %s 파일입니다", name, ext, m) : jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용이 %s 파일이 아닙니다", name, ext, ext); }
     return NULL;
 }
@@ -345,7 +351,12 @@ int jaw_call(Node *c, Env *env) {
         needAsync(c);
         extern int rt_peer_sleep(double ms, Env *env, Node *c);
         { const char *m = xfMagic(db, dn); char *bad = NULL;   /* 종류 검사: 내용이 아는 종류면 고를 수 있는 종류 안에 있어야 함 */
-          if (m && *m && *raw) { char fake[64]; snprintf(fake, sizeof fake, "file.%s", m); bad = xfCheck(raw, fake, db, dn); }
+          if (m && *m && *raw) {   /* 그 내용 종류에 맞는 확장자가 목록에 있으면 그것으로 (docx · xlsx … 의 내용은 zip) */
+              char fake[64]; snprintf(fake, sizeof fake, "file.%s", m);
+              for (const char *q = raw; *q; ) { while (*q == '|' || *q == ' ' || *q == '*' || *q == '.') q++; const char *e0 = q; while (*q && *q != '|' && *q != ' ') q++;
+                  char e[32]; size_t L = (size_t)(q - e0); if (!L || L > 31) continue; snprintf(e, sizeof e, "%.*s", (int)L, e0);
+                  if (!strcasecmp(xfFam(e), m)) { snprintf(fake, sizeof fake, "file.%s", e); break; } }
+              bad = xfCheck(raw, fake, db, dn); }
           if (bad) { v_free(&v); free(raw); RT(c->args.v[0], "%s", bad); } }
         jbw_xf_save(db, (int)dn, raw); int xs;
         while ((xs = jbw_xf_state()) < 0) { int r = rt_peer_sleep(16, env, c); if (r != S_OK) { v_free(&v); free(raw); return r; } }

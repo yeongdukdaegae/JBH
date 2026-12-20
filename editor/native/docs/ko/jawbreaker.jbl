@@ -221,7 +221,7 @@
 //   jaw.overWriteFile(값, "경로"); 값의 바이트로 파일을 덮어씀 · 쓰는 곳은 genJson 과 같음
 //   jaw.openExFile("png|jpg") as ("변수"); 고르는 창으로 바깥 파일을 열어 data · string 변수에 넣음 (취소하면 그대로)
 //   jaw.openExFile("C:/폴더/a.png", ("png")) as ("변수"); 그 경로의 바깥 파일을 염 · EXE 만 (HTML · APK 는 고르는 창만)
-//     종류 검사: 고를 수 있는 종류가 아니거나, 확장자와 내용이 다르면 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip) 오류
+//     종류 검사: 고를 수 있는 종류가 아니거나, 확장자와 내용이 다르면 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip · docx · xlsx · pptx · odt · ods · odp · epub — 내용은 zip) 오류
 //   jaw.updateExFile(값); openExFile · saveExFile 로 연 그 파일에 다시 씀 (HTML 은 지원하는 브라우저 · 아니면 같은 이름으로 내려받기)
 //   jaw.saveExFile(값, "png|jpg"); 저장 창으로 새 파일을 만들어 씀 · jaw.saveExFile(값, "C:/폴더/a.png"); 그 경로에 새로 씀 (EXE 만) · 그 뒤 updateExFile 로 다시 쓸 수 있음
 //   jaw.exFile  지금 연 바깥 파일 (EXE = 전체 경로 · HTML = 이름 · 없으면 "")

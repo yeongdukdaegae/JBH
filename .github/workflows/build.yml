@@ -595,6 +595,21 @@ jobs:
           jdh build exe SaverGame -o Sav
           (timeout 20 ./Sav --no-box < /dev/null 2>&1 || true) | tee saver.txt
           for k in 'saver write 7 hi file' 'saver code -1' 'saver db 2' 'saver push 2 2' 'saver badcol -1' 'saver ok'; do grep -qF "$k" saver.txt || { echo "✖ Saver: $k 없음"; exit 1; }; done
+      - name: OfficeMaster (.jbx) — ofm.save() 로 .xlsx · .docx (files.write) · saveExFile docx (내용 zip 검사)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh lib build sdk/libs/OfficeMaster
+          jdh new project OffGame && jdh lib add sdk/libs/OfficeMaster/OfficeMaster-*.jbx OffGame && cp tests/fixtures/office-main.jb OffGame/main.jb
+          jdh build exe OffGame -o Off && mkdir -p exout
+          (timeout 20 ./Off --no-box < /dev/null 2>&1 || true) | tee office.txt
+          for k in 'office xlsx docs/scores.xlsx row 5' 'office docx docs/report.docx count 3' 'office ex exout/out.docx' '내용이 docx 파일이 아닙니다'; do grep -qF "$k" office.txt || { echo "✖ OfficeMaster: $k 없음"; exit 1; }; done
+          ! grep -qF 'office unreachable' office.txt
+          python3 -c "
+          import sys, zipfile, xml.dom.minidom as m
+          for f in sys.argv[1:]:
+              z = zipfile.ZipFile(f); assert z.testzip() is None, f
+              for n in z.namelist(): m.parseString(z.read(n))
+          print('office zip · xml ok')" Off_data/docs/scores.xlsx Off_data/docs/report.docx exout/out.docx
       - name: 입력칸 — can.setInputBox (누르기 · 최대 길이 · 숫자 · 비밀번호 · 여러 줄 · Tab · Enter · setInputText)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
