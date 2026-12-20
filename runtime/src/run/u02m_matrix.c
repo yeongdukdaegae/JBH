@@ -490,11 +490,113 @@ static Value mDecomp(const Mat *a, Node *e) {
     }
     free(U); free(S); free(V); return R;
 }
+/* setQuatroMode: 분해도 256 비트 — 규칙 (차례 · 부호) 은 double 판과 같음 · 결과 행렬에 그림자 · cond → quatro · rank 의 문턱 = max(m, n) · σ_max · 2^-230 */
+static Q256 qHyp(Q256 a, Q256 b) { return q_sqrt(q_add(q_mul(a, a), q_mul(b, b))); }
+static void mqSvd(const Mat *a, Q256 *U, Q256 *S, Q256 *V, int *kk) {
+    int m = a->r, n = a->c, tr = m < n, M = tr ? n : m, N = tr ? m : n;
+    Q256 *W = jb_alloc(sizeof(Q256) * M * N), *Qm = jb_alloc(sizeof(Q256) * N * N), eps = q_pow(q_d(2), q_d(-232));
+    for (int i = 0; i < M; i++) for (int j = 0; j < N; j++) W[i * N + j] = tr ? m_q(a, j * n + i) : m_q(a, i * n + j);
+    for (int i = 0; i < N * N; i++) Qm[i] = q_d(0); for (int i = 0; i < N; i++) Qm[i * N + i] = q_d(1);
+    for (int sw = 0; sw < 80; sw++) {
+        int rot = 0;
+        for (int p = 0; p < N - 1; p++) for (int q = p + 1; q < N; q++) {
+            Q256 al = q_d(0), be = q_d(0), ga = q_d(0);
+            for (int i = 0; i < M; i++) { Q256 x = W[i * N + p], y = W[i * N + q]; al = q_add(al, q_mul(x, x)); be = q_add(be, q_mul(y, y)); ga = q_add(ga, q_mul(x, y)); }
+            if (ga.c == 0 || q_cmp(q_abs(ga), q_mul(eps, q_sqrt(q_mul(al, be)))) <= 0) continue;
+            rot = 1;
+            Q256 ze = q_div(q_sub(be, al), q_add(ga, ga)), t = q_div(q_d(ze.s && ze.c ? -1 : 1), q_add(q_abs(ze), q_sqrt(q_add(q_d(1), q_mul(ze, ze)))));
+            Q256 c = q_div(q_d(1), q_sqrt(q_add(q_d(1), q_mul(t, t)))), sn = q_mul(c, t);
+            for (int i = 0; i < M; i++) { Q256 x = W[i * N + p], y = W[i * N + q]; W[i * N + p] = q_sub(q_mul(c, x), q_mul(sn, y)); W[i * N + q] = q_add(q_mul(sn, x), q_mul(c, y)); }
+            for (int i = 0; i < N; i++) { Q256 x = Qm[i * N + p], y = Qm[i * N + q]; Qm[i * N + p] = q_sub(q_mul(c, x), q_mul(sn, y)); Qm[i * N + q] = q_add(q_mul(sn, x), q_mul(c, y)); }
+        }
+        if (!rot) break;
+    }
+    int *ord = jb_alloc(sizeof(int) * N); Q256 *sg = jb_alloc(sizeof(Q256) * N);
+    for (int j = 0; j < N; j++) { Q256 t = q_d(0); for (int i = 0; i < M; i++) t = q_add(t, q_mul(W[i * N + j], W[i * N + j])); sg[j] = q_sqrt(t); ord[j] = j; }
+    for (int i = 1; i < N; i++) { int o = ord[i], j = i; while (j > 0 && q_cmp(sg[ord[j - 1]], sg[o]) < 0) { ord[j] = ord[j - 1]; j--; } ord[j] = o; }
+    Q256 tiny = q_pow(q_d(10), q_d(-60));
+    for (int r = 0; r < N; r++) {
+        int j = ord[r]; Q256 sv = sg[j]; S[r] = sv;
+        Q256 *Lc = tr ? V : U, *Rc = tr ? U : V;
+        for (int i = 0; i < M; i++) Lc[i * N + r] = sv.c ? q_div(W[i * N + j], sv) : q_d(0);
+        for (int i = 0; i < N; i++) Rc[i * N + r] = Qm[i * N + j];
+        int bi = 0; Q256 bv = q_d(0);
+        for (int i = 0; i < m; i++) { Q256 x = q_abs(U[i * N + r]); if (q_cmp(x, q_add(bv, q_mul(tiny, bv))) > 0) { bv = x; bi = i; } }
+        int flip;
+        if (bv.c == 0) { for (int i = 0; i < n; i++) { Q256 x = q_abs(V[i * N + r]); if (q_cmp(x, q_add(bv, q_mul(tiny, bv))) > 0) { bv = x; bi = i; } } flip = V[bi * N + r].s && V[bi * N + r].c; }
+        else flip = U[bi * N + r].s && U[bi * N + r].c;
+        if (flip) { for (int i = 0; i < m; i++) U[i * N + r] = q_neg(U[i * N + r]); for (int i = 0; i < n; i++) V[i * N + r] = q_neg(V[i * N + r]); }
+    }
+    *kk = N; free(W); free(Qm); free(ord); free(sg);
+}
+static Value mqFrom(int r, int c, const Q256 *q) { Value R = mqNew(r, c); for (int i = 0; i < r * c; i++) mqPut(R.u.m, i, q[i].c == 0 ? q_d(0) : q[i]); return R; }
+static Value mqDecomp(const Mat *a, Node *e) {
+    int m = a->r, n = a->c;
+    for (int i = 0; i < m * n; i++) if (!isfinite(a->d[i])) RT(e, "%s: NaN · 무한대가 든 행렬은 분해할 수 없습니다", e->name);
+    if (e->matF == 8) {   /* LU */
+        if (m != n) RT(e, "luOf 는 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", m, n);
+        Q256 *F = jb_alloc(sizeof(Q256) * n * n), *l = jb_alloc(sizeof(Q256) * n * n); int *pv = jb_alloc(sizeof(int) * n);
+        for (int i = 0; i < n * n; i++) { F[i] = m_q(a, i); l[i] = q_d(i / n == i % n); }
+        for (int i = 0; i < n; i++) pv[i] = i;
+        for (int c = 0; c < n; c++) {
+            int p = c; for (int i = c + 1; i < n; i++) if (q_cmp(q_abs(F[i * n + c]), q_abs(F[p * n + c])) > 0) p = i;
+            if (p != c) { for (int j = 0; j < n; j++) { Q256 t = F[c * n + j]; F[c * n + j] = F[p * n + j]; F[p * n + j] = t; } for (int j = 0; j < c; j++) { Q256 t = l[c * n + j]; l[c * n + j] = l[p * n + j]; l[p * n + j] = t; } int t = pv[c]; pv[c] = pv[p]; pv[p] = t; }
+            if (F[c * n + c].c == 0) continue;
+            for (int i = c + 1; i < n; i++) { Q256 f = q_div(F[i * n + c], F[c * n + c]); l[i * n + c] = f; F[i * n + c] = q_d(0); if (f.c) for (int j = c + 1; j < n; j++) F[i * n + j] = q_sub(F[i * n + j], q_mul(f, F[c * n + j])); }
+        }
+        Value L = mqFrom(n, n, l), U = mqFrom(n, n, F), P = v_mat(n, n);
+        for (int i = 0; i < n; i++) P.u.m->d[i * n + pv[i]] = 1;
+        free(F); free(l); free(pv);
+        const char *k[3] = {"L", "U", "P"}; Value v[3] = {L, U, P}; return mPairs(3, k, v);
+    }
+    if (e->matF == 9) {   /* QR (얇은 꼴 · Householder) */
+        if (m < n) RT(e, "qrOf 는 행이 열보다 적지 않은 행렬만 됩니다 (받은 값: matrix[%d, %d] — 넓은 행렬은 svdOf)", m, n);
+        Q256 *F = jb_alloc(sizeof(Q256) * m * n), *tau = jb_alloc(sizeof(Q256) * n);
+        for (int i = 0; i < m * n; i++) F[i] = m_q(a, i);
+        for (int c = 0; c < n; c++) {
+            Q256 nr = q_d(0); for (int i = c; i < m; i++) nr = q_add(nr, q_mul(F[i * n + c], F[i * n + c])); nr = q_sqrt(nr);
+            if (nr.c == 0) { tau[c] = q_d(0); continue; }
+            int pos = F[c * n + c].c && !F[c * n + c].s;
+            Q256 al = pos ? q_neg(nr) : nr, v0 = q_sub(F[c * n + c], al);
+            for (int i = c + 1; i < m; i++) F[i * n + c] = q_div(F[i * n + c], v0);
+            tau[c] = q_neg(q_div(v0, al)); F[c * n + c] = al;
+            for (int j = c + 1; j < n; j++) { Q256 w = F[c * n + j]; for (int i = c + 1; i < m; i++) w = q_add(w, q_mul(F[i * n + c], F[i * n + j])); w = q_mul(w, tau[c]); F[c * n + j] = q_sub(F[c * n + j], w); for (int i = c + 1; i < m; i++) F[i * n + j] = q_sub(F[i * n + j], q_mul(F[i * n + c], w)); }
+        }
+        Q256 *q = jb_alloc(sizeof(Q256) * m * n), *r = jb_alloc(sizeof(Q256) * n * n), *col = jb_alloc(sizeof(Q256) * m);
+        for (int i = 0; i < n * n; i++) r[i] = q_d(0);
+        for (int i = 0; i < n; i++) for (int j = i; j < n; j++) r[i * n + j] = F[i * n + j];
+        for (int j = 0; j < n; j++) {
+            for (int i = 0; i < m; i++) col[i] = q_d(i == j);
+            for (int c = n - 1; c >= 0; c--) { if (tau[c].c == 0) continue; Q256 w = col[c]; for (int i = c + 1; i < m; i++) w = q_add(w, q_mul(F[i * n + c], col[i])); w = q_mul(w, tau[c]); col[c] = q_sub(col[c], w); for (int i = c + 1; i < m; i++) col[i] = q_sub(col[i], q_mul(F[i * n + c], w)); }
+            for (int i = 0; i < m; i++) q[i * n + j] = col[i];
+        }
+        for (int i = 0; i < n; i++) if (r[i * n + i].s && r[i * n + i].c) { for (int j = i; j < n; j++) r[i * n + j] = q_neg(r[i * n + j]); for (int t = 0; t < m; t++) q[t * n + i] = q_neg(q[t * n + i]); }
+        Value Qv = mqFrom(m, n, q), Rv = mqFrom(n, n, r);
+        free(F); free(tau); free(q); free(r); free(col);
+        const char *k[2] = {"Q", "R"}; Value v[2] = {Qv, Rv}; return mPairs(2, k, v);
+    }
+    int K = m < n ? m : n; Q256 *U = jb_alloc(sizeof(Q256) * m * K), *S = jb_alloc(sizeof(Q256) * (K ? K : 1)), *V = jb_alloc(sizeof(Q256) * n * K); int kk;
+    mqSvd(a, U, S, V, &kk);
+    Q256 tol = K ? q_mul(q_mul(q_d(m > n ? m : n), S[0]), q_pow(q_d(2), q_d(-230))) : q_d(0);
+    Value R;
+    if (e->matF == 10) {
+        Value Um = mqFrom(m, K, U), Sm = mqFrom(1, K, S), Vm = mqFrom(n, K, V);
+        const char *k[3] = {"U", "S", "V"}; Value v[3] = {Um, Sm, Vm}; R = mPairs(3, k, v);
+    } else if (e->matF == 11) { int rk = 0; for (int i = 0; i < K; i++) if (q_cmp(S[i], tol) > 0) rk++; R = v_num(rk); }
+    else if (e->matF == 12) R = K == 0 ? v_qd(q_d(0)) : S[K - 1].c == 0 ? v_num(INFINITY) : v_qd(q_div(S[0], S[K - 1]));
+    else {
+        Q256 *P = jb_alloc(sizeof(Q256) * n * m);
+        for (int i = 0; i < n; i++) for (int j = 0; j < m; j++) { Q256 t = q_d(0); for (int r = 0; r < K; r++) if (q_cmp(S[r], tol) > 0) t = q_add(t, q_div(q_mul(V[i * K + r], U[j * K + r]), S[r])); P[i * m + j] = t; }
+        R = mqFrom(n, m, P); free(P);
+    }
+    free(U); free(S); free(V); return R;
+}
 static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · eigenValues(m) · eigenVector(m) · isSymmetric(m) */
     Node *x = e->args.v[0];
     Value A = mOf(chkd(ev(x, env), x), x); Mat *a = A.u.m;
     if (mEmpty(a)) { v_free(&A); RT(e, "%s: 크기가 정해지지 않은 행렬입니다 (기준이 될 크기가 없음)", e->name); }
     Value R;
+    if (JB_QMODE && e->matF >= 8) { R = mqDecomp(a, e); v_free(&A); return R; }   /* 분해 · rank · cond · pinv 를 256 비트로 */
     if (JB_QMODE && (e->matF <= 4)) {   /* revMatrix · determinant · eigenValues · eigenVector 를 256 비트로 */
         if (e->matF == 1) R = mqInv(a, e); else if (e->matF == 2) R = v_qd(mqDet(a, e)); else R = mqEigen(a, e, e->matF == 4);
         v_free(&A); return R;

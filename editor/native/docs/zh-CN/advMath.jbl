@@ -50,7 +50,8 @@
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (对称) · A \ b · 矩阵字面量 [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 字面量
 //       取出: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (放进 float 变量则为 double)
-//   · 分解 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath 的复数函数仍是 double
+//   · 分解也用 256 位: luOf · qrOf · svdOf (结果矩阵带影子) · cond → quatro · pinv · rank (阈值 = max(m, n) · σ_max · 2^-230 — 只在 double 舍入程度上奇异的矩阵按满秩计)
+//   · compEigenValues · compEigenVector · advMath 的复数函数仍是 double
 //   · 用途: 瞬间的极高精度 — 病态矩阵 (Hilbert) · 验算 · 短计算 (慢: 一次 3×3 矩阵乘法数十 µs)
 //   · lim 的数值估计 · taylor 的幂级数运算仍是 double
 //   · 开启后变慢 (一次 ode 约 0.2 秒) — 只在误差要紧时用

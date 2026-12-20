@@ -50,7 +50,8 @@
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (対称) · A \ b · 行列リテラル [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i リテラル
 //       取り出し: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 変数に入れると double)
-//   · 分解 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath の複素関数はまだ double
+//   · 分解も 256 ビット: luOf · qrOf · svdOf (結果の行列に影) · cond → quatro · pinv · rank (しきい値 = max(m, n) · σ_max · 2^-230 — double の丸め程度でだけ特異な行列はフルランクと数える)
+//   · compEigenValues · compEigenVector · advMath の複素関数はまだ double
 //   · 使いどころ: 一瞬の超精密 — 条件の悪い行列 (Hilbert) · 検算 · 短い計算 (遅い: 3×3 行列積 1 回 数十 µs)
 //   · lim の数値近似 · taylor のべき級数演算はまだ double
 //   · オンにすると遅くなる (ode 1 回 約 0.2 秒) — 誤差が問題のときだけ

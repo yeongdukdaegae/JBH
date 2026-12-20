@@ -61,7 +61,8 @@
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (대칭) · A \ b · 행렬 글자 [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 글자
 //       꺼내기: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 변수에 넣으면 double)
-//   · 분해 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath 의 복소 함수는 아직 double
+//   · 분해도 256비트: luOf · qrOf · svdOf (결과 행렬에 그림자) · cond → quatro · pinv · rank (문턱 = max(m, n) · σ_max · 2^-230 — double 반올림 정도로만 특이인 행렬도 꽉 찬 계수로 셈)
+//   · compEigenValues · compEigenVector · advMath 의 복소 함수는 아직 double
 //   · 쓰는 곳: 순간의 극정밀 — 조건이 나쁜 행렬 (Hilbert) · 검산 · 짧은 계산 (느림: 3×3 행렬 곱 한 번 수십 µs)
 //   · lim 이 숫자로 어림하는 경우 · taylor 의 멱급수 산술은 아직 double
 //   · 켜면 느려짐 (ode 한 번 약 0.2초) — 오차가 문제일 때만

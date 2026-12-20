@@ -63,6 +63,7 @@ atan · asin · sind · pow 모두 정확히 반올림한 값과 같음. 글자 
 | ode · odeSystem | Gragg–Bulirsch–Stoer (외삽 16열까지 · rtol 1e-66 · atol 1e-70) — 외삽 분모를 정수로 계산 |
 | A \ b | Q 로 LU (행이 많으면 정규방정식) · 결과 행렬에 256비트 그림자 |
 | 행렬 | + - @* · * (곱 · 숫자) · / · ** (정수) · ^ · -m · revMatrix · determinant (→ quatro) · 대칭 eigenValues · eigenVector (Q 야코비 · off² ≤ 1e-140‖A‖²) · 행렬 글자 · m[i, j] = q |
+| 분해 | luOf (부분 피벗) · qrOf (Householder) · svdOf (단측 야코비 · 문턱 2^-232) · cond → quatro · pinv · rank (문턱 max(m, n) · σ_max · 2^-230) — 차례 · 부호 규칙은 double 판과 같음. 4×4 Hilbert 의 cond · 가장 작은 특이값 · pinv[0, 0] · R[3, 3] 이 mpmath 와 약 69자리 같음 |
 | comp | + - * / ** (정수 지수 = 곱셈 · 그 밖 = exp(w·log z)) · -z · abs → quatro · z.rl / z.im 읽기 (→ quatro) · 쓰기 · 0.1 + 0.2i 글자 |
 
 - 결과는 quatro. float 문맥에서는 double 로 반올림, quatro 변수에는 그대로.
@@ -90,7 +91,7 @@ Hilbert 4×4 `A \ b` = [−4, 60, −180, 140].
 ## 7. 아직 안 되는 것
 
 - setQuatroMode 에서도 lim 의 숫자 어림 (limNum) · taylor 의 멱급수 산술 (sin x / x 의 0 같은 경우) 은 double.
-- 행렬 분해 (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath 의 복소 함수 (avM.exp 등) · 비대칭 고윳값은 double.
+- compEigenValues · compEigenVector · advMath 의 복소 함수 (avM.exp 등) · 비대칭 고윳값은 double.
 - 비정규수 없음. 크기가 틀린 data → quatro 는 조용히 0 (data 의 기존 규칙).
 - setQuatroMode 는 끌 수 없음 (설계대로).
 - Store · 피어 전송에 quatro 를 직접 넣는 경우는 따로 처리하지 않았고 확인하지 않음 — data (32바이트) 로 바꿔 보내는 것이 안전.

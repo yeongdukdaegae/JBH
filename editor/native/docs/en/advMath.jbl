@@ -61,7 +61,8 @@
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (symmetric) · A \ b · matrix literals [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · literals 0.1 + 0.2i
 //       to read: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (into a float variable it is a double)
-//   · decompositions (luOf · qrOf · svdOf · rank · cond · pinv) · compEigenValues · compEigenVector · advMath's complex functions are still double
+//   · decompositions are 256-bit too: luOf · qrOf · svdOf (shadows in the result matrices) · cond → quatro · pinv · rank (threshold = max(m, n) · σ_max · 2^-230 — a matrix singular only up to double rounding counts as full rank)
+//   · compEigenValues · compEigenVector · advMath's complex functions are still double
 //   · use it for momentary extreme precision — ill-conditioned matrices (Hilbert) · checking · short calculations (slow: one 3×3 product tens of µs)
 //   · lim's numeric estimate and taylor's power-series arithmetic are still double
 //   · slower when on (one ode about 0.2 s) — only when error matters

@@ -45,4 +45,14 @@ run{
     var quatro call caz = abs(cz);
     print("qcx " + cwr + " " + cw);
     print("qabs " + caz);
+    var quatro call hc = cond(h);
+    var compound call hs = svdOf(h);
+    var matrix[0, 0] call hsv = hs["S"];
+    var quatro call smin = hsv[0, 2];
+    var matrix[0, 0] call hp = pinv(h);
+    var quatro call hp00 = hp[0, 0];
+    var matrix[3, 3] call sg = [1, 2, 3 | 4, 5, 6 | 7, 8, 9];
+    print("qcond " + hc);
+    print("qsvd " + smin);
+    print("qpinv " + hp00 + " " + rank(h) + " " + rank(sg));
 }
