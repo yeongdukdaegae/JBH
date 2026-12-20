@@ -16,7 +16,7 @@
 - 定積分 itg(f(x), x = a, b) (無需 Use): 帶符號的面積 · 端點可為 inf · -inf · tanh-sinh 雙指數求積, 端點無窮大的函數 (1/√x · ln x) 也可 · 區間內的跳躍 · 折點 · 0/0 會找出並分開 · 發散 · 定義域外報錯 · avM.setQuatroMode() 後為 256 位元 (約 70 位) · 面積 area(f(x), x = a, b) (下方也算 +) · area(f(x), g(x), x = a, b) 兩曲線之間 · area(f(x), g(x)) 圍成的面積 (自動找交點)
 - 複數: var comp call a; — a.rl (實部) · a.im (虛部) 為 double · a = 3; · a = 3 + 4i; (數字後的 i = 虛數) · a.rl = b; · a.im = b; (只改虛部) · + - * / ** -a == != · abs(a) · 顯示 3+4i
 - 無限位數 int: jaw.setInfinite("n"); — 選中的 int 變數沒有位數限制 (+ - * / % 比較 · 30! 這樣的大數也精確) · 普通 int 仍為 32 位元 · 大值放進普通 int 會回繞為 32 位元
-- 256 位元實數: var quatro call q = 1 / 3; — double 的向上相容 (IEEE binary256 · 約 71 位) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt 精確到最後一位 · var data call d = q; = 32 位元組 (無損保存 · 可轉回 quatro) · avM.setQuatroMode(); 之後 solve · lim · dfc · taylor · ode · A \ b · 矩陣 (+ - * ** 反矩陣 · 行列式 · 對稱特徵值 · LU · QR · SVD · rank · cond · pinv) · comp · 非對稱特徵值 (compEigen*) · advMath 複數函數 (exp · log · sqrt · polar · roots) · lim 的數值估計 · taylor 冪級數 · coefs 也用 256 位元 (不可撤銷 · 用於瞬間的極高精度)
+- 256 位元實數: var quatro call q = 1 / 3; — double 的向上相容 (IEEE binary256 · 約 71 位) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt 精確到最後一位 · var data call d = q; = 32 位元組 (無損保存 · 可轉回 quatro) · avM.setQuatroMode(); 之後 solve · lim · dfc · taylor · ode · A \ b · 矩陣 (+ - * ** 反矩陣 · 行列式 · 對稱特徵值 · LU · QR · SVD · rank · cond · pinv) · comp · 非對稱特徵值 (compEigen*) · advMath 複數函數 (exp · log · sqrt · polar · roots) · lim 的數值估計 · taylor 冪級數 · coefs 也用 256 位元 (不可撤銷 · 用於瞬間的極高精度) · 極大角度 (10²⁰ 以上) 的 sin · cos · tan 也用 2/π 表精確約化, 精確到最後一位
 
 0.10.5
 新增

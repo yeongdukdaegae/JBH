@@ -11,6 +11,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "quatro_2pi.h"
 
 typedef Q256 Q;
 enum { QZ, QF, QI, QN };   /* 0 · 유한 · inf · nan */
@@ -327,22 +328,63 @@ static Q qcosS(Q r) {
     }
     return s;
 }
+/* 큰 라디안 각도 줄이기 (Payne–Hanek): |x| = W · 2^e2 (W 256 비트 정수) 에서 x · (2/π) 의 정수 부분 mod 4 와 소수 부분.
+   2/π 의 2^-(e2-2) 보다 높은 자리는 W · 2^e2 와 곱하면 4 의 배수라 버리고, 그 아래 1024 비트만 곱함 (Q2PI 표).
+   소수 부분이 ½ 이상이면 1 을 빼 [-½, ½) 로 · r = f · π/2 (|r| ≤ π/4) · *qd = 사분면 */
+static Q qredPH(Q x, int *qd) {
+    enum { L = 1024, NC = L / 32 };
+    long e2 = (long)x.e - 256, i0 = e2 - 3;
+    uint32_t C[NC], P[NC + 8];
+    memset(C, 0, sizeof C); memset(P, 0, sizeof P);
+    for (int p = 0; p < L; p++) {   /* C 의 p 번째 비트 = 2/π 의 2^-(i0 + L - p) 자리 */
+        long i = i0 + L - p;
+        if (i < 1 || i > (long)Q2PI_N * 32) continue;
+        if (Q2PI[(i - 1) / 32] >> (31 - (i - 1) % 32) & 1) C[p / 32] |= 1u << (p % 32);
+    }
+    for (int a = 0; a < 8; a++) {   /* P = W × C */
+        uint64_t cy = 0;
+        for (int b = 0; b < NC; b++) {
+            uint64_t t = (uint64_t)x.w[a] * C[b] + P[a + b] + cy;
+            P[a + b] = (uint32_t)t; cy = t >> 32;
+        }
+        for (int k = a + NC; cy && k < NC + 8; k++) { uint64_t t = (uint64_t)P[k] + cy; P[k] = (uint32_t)t; cy = t >> 32; }
+    }
+    /* x · (2/π) = P × 2^(3 − L) → 정수 부분 = P >> (L − 3) · 소수 = 아래 L − 3 비트 */
+    int q = getbit(P, NC + 8, L - 3) | getbit(P, NC + 8, L - 2) << 1;
+    uint32_t F[NC]; memcpy(F, P, sizeof F);
+    F[NC - 1] &= (1u << ((L - 3) % 32)) - 1;   /* L − 3 = 1021 → 위 3 비트를 지움 */
+    int neg = 0;
+    if (getbit(F, NC, L - 4)) {   /* ½ 이상 → 1 − f (음수) · 사분면 +1 */
+        uint32_t one[NC]; memset(one, 0, sizeof one); one[(L - 3) / 32] |= 1u << ((L - 3) % 32);
+        uint64_t bw = 0;
+        for (int k = 0; k < NC; k++) { uint64_t t = (uint64_t)one[k] - F[k] - bw; F[k] = (uint32_t)t; bw = (t >> 32) & 1; }
+        neg = 1; q = (q + 1) & 3;
+    }
+    Q f = qmake(neg, F, NC, 3 - L, 0, QW);
+    Q r = qmulp(f, CPIO2.full, QW);
+    if (x.s) { if (r.c != QZ) r.s ^= 1; q = (4 - q) & 3; }
+    *qd = q;
+    return r;
+}
 static void qsincosW(Q x, int deg, Q *sn, Q *cs) {   /* deg = 1: x 는 도 */
     if (x.c != QF && x.c != QZ) { *sn = *cs = qnan(); return; }
     qcon();
-    Q k, r;
+    Q k, r; int qd;
     if (deg) {
         Q n90 = q_d(90);
+        if (x.c == QF && x.e > 40) x = q_fmod(x, q_d(360));   /* 큰 각은 360 으로 정확히 나눈 나머지 */
         k = q_round(qdivp(x, n90, QW));
         r = qaddp(x, qmulp(k, n90, QW), 1, QW);   /* 도 단위로 정확히 */
         Q pi180 = qdivp(CPIO2.full, n90, QW);
         r = qmulp(r, pi180, QW);
+    } else if (x.c == QF && x.e > 48) {   /* |x| ≥ 2^48: 2/π 표로 정확히 */
+        r = qredPH(x, &qd); k = q_d(qd);
     } else {
         double xd = q_tod(x);
-        k = fabs(xd) < 1e15 ? q_d(nearbyint(xd * 0.63661977236758134308)) : q_round(qdivp(x, CPIO2.full, QW));
+        k = q_d(nearbyint(xd * 0.63661977236758134308));   /* |k| < 2^48 → k · p1 · k · p2 가 정확 */
         r = qredc(x, &CPIO2, k);
     }
-    Q m4 = q_fmod(k, q_d(4)); int qd = (int)q_tod(m4); if (qd < 0) qd += 4;
+    Q m4 = q_fmod(k, q_d(4)); qd = (int)q_tod(m4); if (qd < 0) qd += 4;
     Q s = qsinS(r), c = qcosS(r);
     switch (qd) {
     case 0: *sn = s; *cs = c; break;

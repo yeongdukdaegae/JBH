@@ -78,4 +78,8 @@ run{
     print("qitg " + nig);
     var quatro call nar = area(x * x, 1 - x * x);
     print("qarea " + nar);
+    var quatro call bigx = 10;
+    bigx = bigx ** 30;
+    var quatro call bsin = sinRad(bigx);
+    print("qbigsin " + bsin);
 }

@@ -16,7 +16,7 @@
 - 定積分 itg(f(x), x = a, b) (Use 不要): 符号付きの面積 · 端に inf · -inf · tanh-sinh 二重指数型求積なので端で無限大の関数 (1/√x · ln x) も可 · 区間内の跳び · 折れ · 0/0 は見つけて分ける · 発散 · 定義域外はエラー · avM.setQuatroMode() なら 256 ビット (約 70 桁) · 面積 area(f(x), x = a, b) (下側も +) · area(f(x), g(x), x = a, b) 2 曲線の間 · area(f(x), g(x)) 囲む面積 (交点は自動)
 - 複素数: var comp call a; — a.rl (実部) · a.im (虚部) は double · a = 3; · a = 3 + 4i; (数値の後ろの i = 虚数) · a.rl = b; · a.im = b; (虚部だけ) · + - * / ** -a == != · abs(a) · 表示 3+4i
 - 桁数無制限の int: jaw.setInfinite("n"); — 選んだ int 変数は桁数制限なし (+ - * / % 比較 · 30! のような大きな数も正確) · 普通の int は 32 ビットのまま · 大きな値を普通の int に入れると 32 ビットに折り返す
-- 256 ビット実数: var quatro call q = 1 / 3; — double の上位互換 (IEEE binary256 · 約 71 桁) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt を最後の桁まで · var data call d = q; = 32 バイト (損失なく保存 · quatro に戻せる) · avM.setQuatroMode(); 以降 solve · lim · dfc · taylor · ode · A \ b · 行列 (+ - * ** 逆行列 · 行列式 · 対称固有値 · LU · QR · SVD · rank · cond · pinv) · comp · 非対称の固有値 (compEigen*) · advMath の複素関数 (exp · log · sqrt · polar · roots) · lim の数値近似 · taylor のべき級数 · coefs も 256 ビット (元に戻せない · 一瞬の超精密用)
+- 256 ビット実数: var quatro call q = 1 / 3; — double の上位互換 (IEEE binary256 · 約 71 桁) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt を最後の桁まで · var data call d = q; = 32 バイト (損失なく保存 · quatro に戻せる) · avM.setQuatroMode(); 以降 solve · lim · dfc · taylor · ode · A \ b · 行列 (+ - * ** 逆行列 · 行列式 · 対称固有値 · LU · QR · SVD · rank · cond · pinv) · comp · 非対称の固有値 (compEigen*) · advMath の複素関数 (exp · log · sqrt · polar · roots) · lim の数値近似 · taylor のべき級数 · coefs も 256 ビット (元に戻せない · 一瞬の超精密用) · 非常に大きな角 (10²⁰ 以上) の sin · cos · tan も 2/π の表で正確に縮めて最後の桁まで
 
 0.10.5
 追加
