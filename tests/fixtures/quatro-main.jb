@@ -6,6 +6,9 @@ func quatro harm(int n){
     loop [k <= n]{ s += 1 / k; k += 1; }
     return(s);
 }
+func quatro qitgF(quatro x){
+    returnVal(itg(x * x * ln(x), x = 1));   // ∫[1, x] x² ln x = (8/3) ln 2 − 7/9 (x = 2)
+}
 run{
     var quatro call q = 1 / 3;
     print("q " + q);
@@ -96,4 +99,5 @@ run{
     hrow = 0;
     loop [hrow < 13]{ var quatro call hdiff = hx[hrow, 0]; hdiff = abs(hdiff - 1); if [hdiff > herr]{ herr = hdiff; } hrow += 1; }
     print("qhil13 " + (herr < 0.000000000000000000000000000000000000000000000001));
+    print("qitgF " + qitgF(2));
 }

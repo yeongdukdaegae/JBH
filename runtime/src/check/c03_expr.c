@@ -529,7 +529,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!e->lib && !uf && !strcmp(e->name, "itg")) {   /* itg(f(x), x = a, b) 정적분 (0.11.1 · advmath.c) */
             const char *use = "itg(x * x, x = 0, 3)";
-            if (e->args.n < 3) E(e, "부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) 은 아직 없습니다 — 정적분은 %s 처럼 식 · x = 아래 끝 · 위 끝 (inf · -inf 도 됨)", use);
+            if (e->args.n <= 2) {   /* 부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) = ∫[a, x] — 값은 지금 x 에서 (dfc 처럼) */
+                if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — itg(f(x)) · itg(f(x), x = 0)", e->args.v[0]->argKey);
+                if (e->args.n == 2 && (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x"))) E(e->args.v[1], "itg 의 둘째 값은 x = 아래 끝 입니다 — itg(f(x), x = 0) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+                if (!look(jb_in("x"), sc, ns)) E(e, "itg(f(x)) 의 값은 부정적분 F 를 지금 x 에서 계산합니다 — x 가 있는 곳 (var dynFunc call F(float x) = itg(…) · axisY= · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(itg(…)) · 정적분은 %s)", use);
+                int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "itg 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                if (e->args.n == 2) { Node *a = e->args.v[1]; int isInf = (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf")); if (isInf && !look(jb_in("inf"), sc, ns)) E(a, "itg(f(x), x = a) 의 아래 끝은 숫자입니다 (inf 는 정적분 itg(f(x), x = a, b) 에서)"); int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "itg 의 아래 끝은 숫자입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+                e->symQ = e->args.n == 1 ? 11 : 12; return e->ty = TY_FLOAT;
+            }
             if (e->args.n > 3) E(e, "itg 는 %s 처럼 식 · x = 아래 끝 · 위 끝 을 넣습니다 (받은 값: %d개)", use, e->args.n);
             for (int i = 0; i < 3; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — %s", e->args.v[i]->argKey, use);
             if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "itg 의 둘째 값은 x = 아래 끝 입니다 — %s (받은 것: %s)", use, e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");

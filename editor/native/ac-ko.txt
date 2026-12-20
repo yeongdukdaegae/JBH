@@ -32,7 +32,7 @@ jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	고윳값 (아무
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	x 로 미분한 값 (지금 x · 식 그대로 미분 · 결과는 함수로 쓸 수 있음)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	극한 (x = c · inf · -inf · 두 방향은 같을 때만)
 jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 인 x (x = 시작값 · x = a, b 구간 · 끝자리까지)
-jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	정적분 ∫[a, b] f(x) dx (inf · -inf 도 · 끝에서 무한대여도 · 끊긴 점에서 나눔)
+jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	정적분 ∫[a, b] f(x) dx (inf · -inf 도 · 끝에서 무한대여도 · 끊긴 점에서 나눔) · itg(f) 부정적분 · itg(f, x = a) = ∫[a, x]
 jawbreaker	area	func	(float.expr, float.x, float)	area($0, x = 0, 1)	넓이 ∫|f| (아래쪽도 +) · area(f, g, x = a, b) 두 곡선 사이 · area(f, g) 둘러싼 넓이
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	테일러 다항식 (c 에서 · 차수 n · 식은 avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	접선 (그 점에서의 1 차식 · 식은 avM.formula)

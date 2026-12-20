@@ -181,7 +181,12 @@
 //   · tanh-sinh double-exponential quadrature: points crowd toward the ends, so functions infinite at an end work too (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · infinite ranges use exp-sinh
 //   · breaks inside the range (jumps floor · kinks |x| · 0/0 sin x / x) are found and split there — close to the last double digit (about 1e-15)
 //   · divergence (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · outside the domain (sqrt of a negative) · oscillation on an infinite range (sin x) are errors
-//   · functions made with func (even with loops) work — called at each x · the indefinite integral itg(f(x)) is not there yet
+//   · functions made with func (even with loops) work — called at each x
+//   itg(f(x))                           indefinite integral F (constant 0) — the value is at the current x · var dynFunc call F(float x) = itg(x * x); makes it a function
+//                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
+//   itg(f(x), x = 1)                    ∫[1, x] f — F(x) − F(1) when there is an antiderivative · otherwise (e^(−x²) · functions with loops) numerically at each x
+//   · rules: sums · constants · basic functions (linear inside) · rational functions (partial fractions) · substitution · by parts (polynomial × eˣ · sin · ln …) — checked by differentiating back
+//   · no elementary antiderivative (e^(−x²) · sin x / x) is an error — give bounds for a number · dfc(itg(f)) = f
 //   area(f(x), x = 0, 3)                area ∫[a, b] |f(x)| dx — parts below the axis count as + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg gives 0)
 //   area(f(x), g(x), x = -1, 2)         area between two curves ∫ |f − g|
 //   area(f(x), g(x))                    area enclosed by two curves — first to last intersection (searched in [-1000, 1000] · fewer than 2 intersections is an error)
