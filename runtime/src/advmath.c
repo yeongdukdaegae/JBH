@@ -50,6 +50,7 @@ static Cx cxOf(Value v, Node *at, const char *what) {
     if (v.k == V_NUM) return CX(v.u.n, 0);
     if (v.k == V_CPX) return CX(v.u.cx[0], v.u.cx[1]);
     if (v.k == V_BIG) return CX(big_dbl(v.u.bg), 0);
+    if (v.k == V_QD) return CX(q_tod(qd_of(v)), 0);
     RT(at, "%s 은(는) 숫자나 복소수 (comp) 입니다", what);
     return CX(0, 0);
 }
@@ -185,6 +186,196 @@ int cx_eig(int n, const double *A, double *wr, double *wi, double *vr, double *v
         free(M); free(x); free(y); free(pv);
     }
     free(w); return 0;
+}
+
+/* ───────── 1-Q. setQuatroMode: 일반 실수 행렬의 고윳값 · 복소 함수 · 다항식의 근을 256 비트로 (규칙은 double 판과 같음) ───────── */
+typedef struct { Q256 r, i; } CQ;
+static CQ CQv(Q256 r, Q256 i) { CQ z = {r, i}; return z; }
+static CQ cqD(double r, double i) { return CQv(q_d(r), q_d(i)); }
+static CQ cqAdd(CQ a, CQ b) { return CQv(q_add(a.r, b.r), q_add(a.i, b.i)); }
+static CQ cqSub(CQ a, CQ b) { return CQv(q_sub(a.r, b.r), q_sub(a.i, b.i)); }
+static CQ cqMul(CQ a, CQ b) { return CQv(q_sub(q_mul(a.r, b.r), q_mul(a.i, b.i)), q_add(q_mul(a.r, b.i), q_mul(a.i, b.r))); }
+static CQ cqConj(CQ a) { return CQv(a.r, q_neg(a.i)); }
+static CQ cqSc(CQ a, Q256 k) { return CQv(q_mul(a.r, k), q_mul(a.i, k)); }
+static Q256 cqAbs(CQ a) { return q_sqrt(q_add(q_mul(a.r, a.r), q_mul(a.i, a.i))); }
+static CQ cqDiv(CQ a, CQ b) { Q256 d = q_add(q_mul(b.r, b.r), q_mul(b.i, b.i)); return CQv(q_div(q_add(q_mul(a.r, b.r), q_mul(a.i, b.i)), d), q_div(q_sub(q_mul(a.i, b.r), q_mul(a.r, b.i)), d)); }
+static CQ cqSqrt(CQ a) {
+    Q256 m = cqAbs(a); if (m.c == 0) return cqD(0, 0);
+    Q256 r = q_sqrt(q_mul(q_d(0.5), q_add(m, q_abs(a.r)))), sh = q_div(q_mul(q_d(0.5), a.i), r);
+    if (!(a.r.s && a.r.c)) return CQv(r, sh);
+    return CQv(q_abs(sh), (a.i.s && a.i.c) ? q_neg(r) : r);
+}
+static CQ cqExp(CQ a) { Q256 e = q_exp(a.r); return CQv(q_mul(e, q_cos(a.i, 0)), q_mul(e, q_sin(a.i, 0))); }
+static CQ cqLog(CQ a) { return CQv(q_ln(cqAbs(a)), q_atan2(a.i, a.r, 0)); }
+static int qLt(Q256 a, Q256 b) { return q_cmp(a, b) < 0; }
+static int qNeg(Q256 a) { return a.s && a.c; }
+static Q256 qMax(Q256 a, Q256 b) { return q_cmp(a, b) >= 0 ? a : b; }
+static void givensQ(CQ a, CQ b, Q256 *c, CQ *s) {
+    Q256 aa = cqAbs(a), bb = cqAbs(b);
+    if (bb.c == 0) { *c = q_d(1); *s = cqD(0, 0); return; }
+    if (aa.c == 0) { *c = q_d(0); *s = cqD(1, 0); return; }
+    Q256 r = q_sqrt(q_add(q_mul(aa, aa), q_mul(bb, bb))); *c = q_div(aa, r);
+    CQ ph = CQv(q_div(a.r, aa), q_div(a.i, aa)); *s = cqMul(ph, CQv(q_div(b.r, r), q_neg(q_div(b.i, r))));
+}
+/* A (n × n · Q) → w (n) · V (n × n · NULL = 안 구함) — 0 = 됨 */
+static int cq_eig(int n, const Q256 *A, CQ *wout, CQ *V) {
+    Q256 nrm = q_d(0); for (int i = 0; i < n * n; i++) nrm = qMax(nrm, q_abs(A[i]));
+    Q256 *h = malloc(sizeof(Q256) * (size_t)n * n), *u = malloc(sizeof(Q256) * (size_t)n); memcpy(h, A, sizeof(Q256) * (size_t)n * n);
+    for (int k = 0; k + 2 < n; k++) {
+        Q256 al = q_d(0); for (int i = k + 1; i < n; i++) al = q_add(al, q_mul(h[i * n + k], h[i * n + k]));
+        al = q_sqrt(al); if (al.c == 0) continue;
+        if (h[(k + 1) * n + k].c && !h[(k + 1) * n + k].s) al = q_neg(al);
+        for (int i = k + 1; i < n; i++) u[i] = h[i * n + k]; u[k + 1] = q_sub(u[k + 1], al);
+        Q256 un = q_d(0); for (int i = k + 1; i < n; i++) un = q_add(un, q_mul(u[i], u[i]));
+        if (un.c == 0) continue;
+        for (int j = 0; j < n; j++) { Q256 t = q_d(0); for (int i = k + 1; i < n; i++) t = q_add(t, q_mul(u[i], h[i * n + j])); t = q_div(q_add(t, t), un); for (int i = k + 1; i < n; i++) h[i * n + j] = q_sub(h[i * n + j], q_mul(t, u[i])); }
+        for (int i = 0; i < n; i++) { Q256 t = q_d(0); for (int j = k + 1; j < n; j++) t = q_add(t, q_mul(h[i * n + j], u[j])); t = q_div(q_add(t, t), un); for (int j = k + 1; j < n; j++) h[i * n + j] = q_sub(h[i * n + j], q_mul(t, u[j])); }
+        for (int i = k + 2; i < n; i++) h[i * n + k] = q_d(0);
+    }
+    CQ *H = malloc(sizeof(CQ) * (size_t)n * n); for (int i = 0; i < n * n; i++) H[i] = CQv(h[i], q_d(0));
+    free(h); free(u);
+    CQ *w = malloc(sizeof(CQ) * (size_t)n), *sn = malloc(sizeof(CQ) * (size_t)n); Q256 *cs = malloc(sizeof(Q256) * (size_t)n);
+    Q256 dfl = q_pow(q_d(2), q_d(-240)), q75 = q_d(0.75), half = q_d(0.5);
+    int hi = n - 1, it = 0, total = 0, ok = 0;
+    while (hi >= 0) {
+        int l = hi;
+        while (l > 0) {
+            Q256 sm = q_add(cqAbs(H[(l - 1) * n + l - 1]), cqAbs(H[l * n + l])); if (sm.c == 0) sm = nrm;
+            if (q_cmp(cqAbs(H[l * n + l - 1]), q_mul(dfl, sm)) <= 0) { H[l * n + l - 1] = cqD(0, 0); break; }
+            l--;
+        }
+        if (l == hi) { w[hi] = H[hi * n + hi]; hi--; it = 0; continue; }
+        if (++total > 200 * n + 200) { ok = -1; break; }
+        CQ mu;
+        if (++it % 11 == 0) { Q256 t = q_mul(cqAbs(H[hi * n + hi - 1]), q75); mu = cqAdd(H[hi * n + hi], CQv(t, t)); }
+        else {
+            CQ a = H[(hi - 1) * n + hi - 1], b = H[(hi - 1) * n + hi], c = H[hi * n + hi - 1], d = H[hi * n + hi];
+            CQ tr2 = cqSc(cqAdd(a, d), half), df = cqSc(cqSub(a, d), half), sq = cqSqrt(cqAdd(cqMul(df, df), cqMul(b, c)));
+            CQ m1 = cqAdd(tr2, sq), m2 = cqSub(tr2, sq);
+            mu = q_cmp(cqAbs(cqSub(m1, d)), cqAbs(cqSub(m2, d))) <= 0 ? m1 : m2;
+        }
+        for (int k = l; k <= hi; k++) H[k * n + k] = cqSub(H[k * n + k], mu);
+        for (int k = l; k < hi; k++) {
+            givensQ(H[k * n + k], H[(k + 1) * n + k], &cs[k], &sn[k]); Q256 c = cs[k]; CQ sv = sn[k];
+            for (int j = k; j <= hi; j++) { CQ x = H[k * n + j], y = H[(k + 1) * n + j]; H[k * n + j] = cqAdd(cqSc(x, c), cqMul(sv, y)); H[(k + 1) * n + j] = cqAdd(cqMul(CQv(q_neg(sv.r), sv.i), x), cqSc(y, c)); }
+        }
+        for (int k = l; k < hi; k++) {
+            Q256 c = cs[k]; CQ sv = sn[k]; int top = k + 2 < hi ? k + 2 : hi;
+            for (int i = l; i <= top; i++) { CQ x = H[i * n + k], y = H[i * n + k + 1]; H[i * n + k] = cqAdd(cqSc(x, c), cqMul(cqConj(sv), y)); H[i * n + k + 1] = cqAdd(cqMul(CQv(q_neg(sv.r), q_neg(sv.i)), x), cqSc(y, c)); }
+        }
+        for (int k = l; k <= hi; k++) H[k * n + k] = cqAdd(H[k * n + k], mu);
+    }
+    free(H); free(cs); free(sn);
+    if (ok) { free(w); return -1; }
+    Q256 one = q_d(1), sc = q_cmp(nrm, q_d(0)) > 0 ? nrm : one, tol = q_mul(q_pow(q_d(10), q_d(-60)), sc);
+    for (int k = 0; k < n; k++) if (q_cmp(q_abs(w[k].i), tol) <= 0) w[k].i = q_d(0);
+    for (int k = 0; k < n; k++) if (w[k].i.c && !w[k].i.s) {
+        int b = -1; Q256 bd = q_d(0);
+        for (int j = 0; j < n; j++) if (qNeg(w[j].i)) { Q256 dd = cqAbs(cqSub(w[j], cqConj(w[k]))); if (b < 0 || qLt(dd, bd)) { b = j; bd = dd; } }
+        if (b >= 0 && q_cmp(bd, q_mul(q_pow(q_d(10), q_d(-30)), sc)) <= 0) { Q256 re = q_mul(half, q_add(w[k].r, w[b].r)), im = q_mul(half, q_sub(w[k].i, w[b].i)); w[k] = CQv(re, im); w[b] = CQv(re, q_neg(im)); }
+    }
+    for (int i = 1; i < n; i++) {
+        CQ x = w[i]; int j = i;
+        while (j > 0 && (q_cmp(w[j - 1].r, q_add(x.r, tol)) > 0 || (q_cmp(q_abs(q_sub(w[j - 1].r, x.r)), tol) <= 0 && q_cmp(w[j - 1].i, x.i) > 0))) { w[j] = w[j - 1]; j--; }
+        w[j] = x;
+    }
+    for (int k = 0; k < n; k++) wout[k] = w[k];
+    if (V) {
+        CQ *M = malloc(sizeof(CQ) * (size_t)n * n), *x = malloc(sizeof(CQ) * (size_t)n), *y = malloc(sizeof(CQ) * (size_t)n); int *pv = malloc(sizeof(int) * (size_t)n);
+        Q256 tiny = q_mul(q_pow(q_d(10), q_d(-68)), sc), z13 = q_pow(q_d(10), q_d(-62));
+        for (int k = 0; k < n; k++) {
+            for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) M[i * n + j] = i == j ? CQv(q_sub(A[i * n + j], w[k].r), q_neg(w[k].i)) : CQv(A[i * n + j], q_d(0));
+            for (int c = 0; c < n; c++) {
+                int pp = c; for (int i = c + 1; i < n; i++) if (q_cmp(cqAbs(M[i * n + c]), cqAbs(M[pp * n + c])) > 0) pp = i;
+                pv[c] = pp;
+                if (pp != c) for (int j = 0; j < n; j++) { CQ t = M[c * n + j]; M[c * n + j] = M[pp * n + j]; M[pp * n + j] = t; }
+                if (qLt(cqAbs(M[c * n + c]), tiny)) M[c * n + c] = CQv(tiny, q_d(0));
+                for (int i = c + 1; i < n; i++) { CQ f = cqDiv(M[i * n + c], M[c * n + c]); M[i * n + c] = f; for (int j = c + 1; j < n; j++) M[i * n + j] = cqSub(M[i * n + j], cqMul(f, M[c * n + j])); }
+            }
+            for (int i = 0; i < n; i++) x[i] = cqD(1, 0);
+            for (int rep = 0; rep < 4; rep++) {
+                for (int c = 0; c < n; c++) if (pv[c] != c) { CQ t = x[c]; x[c] = x[pv[c]]; x[pv[c]] = t; }
+                for (int i = 0; i < n; i++) { CQ sm = x[i]; for (int j = 0; j < i; j++) sm = cqSub(sm, cqMul(M[i * n + j], y[j])); y[i] = sm; }
+                for (int i = n - 1; i >= 0; i--) { CQ sm = y[i]; for (int j = i + 1; j < n; j++) sm = cqSub(sm, cqMul(M[i * n + j], x[j])); x[i] = cqDiv(sm, M[i * n + i]); }
+                Q256 m = q_d(0); for (int i = 0; i < n; i++) m = qMax(m, cqAbs(x[i]));
+                if (m.c != 1) { for (int i = 0; i < n; i++) x[i] = cqD(i == k % n, 0); continue; }
+                for (int i = 0; i < n; i++) x[i] = cqSc(x[i], q_div(one, m));
+            }
+            Q256 s2 = q_d(0), mx = q_d(0); for (int i = 0; i < n; i++) { s2 = q_add(s2, q_add(q_mul(x[i].r, x[i].r), q_mul(x[i].i, x[i].i))); mx = qMax(mx, cqAbs(x[i])); }
+            int big = 0; Q256 thr = q_mul(mx, q_sub(one, q_pow(q_d(10), q_d(-40)))); for (int i = 0; i < n; i++) if (q_cmp(cqAbs(x[i]), thr) >= 0) { big = i; break; }
+            CQ ph = cqDiv(CQv(cqAbs(x[big]), q_d(0)), x[big]); Q256 inv = q_div(one, q_sqrt(s2));
+            for (int i = 0; i < n; i++) { CQ z = cqSc(cqMul(x[i], ph), inv); if (qLt(q_abs(z.r), z13)) z.r = q_d(0); if (qLt(q_abs(z.i), z13)) z.i = q_d(0); V[i * n + k] = z; }
+        }
+        free(M); free(x); free(y); free(pv);
+    }
+    free(w); return 0;
+}
+static Value cqVal(CQ z) { return v_cpxq(z.r.c == 0 ? q_d(0) : z.r, z.i.c == 0 ? q_d(0) : z.i); }
+Value adv_eigenQ(const Mat *a, int n, int vecK, Node *e) {
+    Q256 *A = malloc(sizeof(Q256) * (size_t)n * n); for (int i = 0; i < n * n; i++) A[i] = m_q(a, i);
+    CQ *w = malloc(sizeof(CQ) * (size_t)n), *V = vecK ? malloc(sizeof(CQ) * (size_t)n * n) : NULL;
+    if (cq_eig(n, A, w, V)) { free(A); free(w); free(V); RT(e, "%s: 반복해도 수렴하지 않았습니다", e->name); }
+    Value L = v_list(0);
+    if (!vecK) for (int k = 0; k < n; k++) list_push(L.u.l, cqVal(w[k]));
+    else for (int i = 0; i < n; i++) list_push(L.u.l, cqVal(V[i * n + vecK - 1]));
+    free(A); free(w); free(V); return L;
+}
+static CQ cqOfV(Value v, Node *at, const char *what) {
+    if (v.k == V_CPX) { Q256 z[2]; cx_q(v.u.cx, z); return CQv(z[0], z[1]); }
+    if (v.k == V_NUM || v.k == V_QD || v.k == V_BIG) return CQv(qd_of(v), q_d(0));
+    RT(at, "%s 은(는) 숫자나 복소수 (comp) 입니다", what); return cqD(0, 0);
+}
+static CQ cqLitOr(Node *n, Value v, Node *at, const char *what) {   /* 숫자 글자 · 3i 는 글자에서 바로 */
+    if (n && n->k == N_NUM) { char b[400]; snprintf(b, sizeof b, "%s", n->str ? n->str : n->raw); size_t L = strlen(b); int im = L && b[L - 1] == 'i'; if (im) b[L - 1] = 0; int ok; Q256 q = q_parse(b, &ok); if (ok) return im || n->cpx ? CQv(q_d(0), q) : CQv(q, q_d(0)); }
+    if (n && n->k == N_UN && n->op == '-' && n->a && n->a->k == N_NUM) { CQ z = cqLitOr(n->a, v, at, what); return CQv(q_neg(z.r), q_neg(z.i)); }
+    return cqOfV(v, at, what);
+}
+static CQ argCq(Node *a, Env *env, const char *what) { Value v = ev(a, env); CQ z = cqLitOr(a, v, a, what); v_free(&v); return z; }
+static int listCq(Node *a, Env *env, CQ *dst, int max, const char *what) {
+    if (a->k == N_MAT) { if (a->args.n > max) RT(a, "%s 은(는) %d개까지입니다", what, max); for (int i = 0; i < a->args.n; i++) dst[i] = argCq(a->args.v[i], env, what); return a->args.n; }
+    Value v = ev(a, env); int n = 0;
+    if (v.k == V_LIST) { for (int i = 0; i < v.u.l->n; i++) { if (n >= max) { v_free(&v); RT(a, "%s 은(는) %d개까지입니다", what, max); } dst[n++] = cqOfV(v.u.l->items[i], a, what); } }
+    else if (v.k == V_MAT) { int m = v.u.m->r * v.u.m->c; for (int i = 0; i < m; i++) { if (n >= max) { v_free(&v); RT(a, "%s 은(는) %d개까지입니다", what, max); } dst[n++] = CQv(m_q(v.u.m, i), q_d(0)); } }
+    else dst[n++] = cqOfV(v, a, what);
+    v_free(&v); return n;
+}
+static Value rootsQ(const CQ *c0, int n0, Node *at) {
+    int s = 0; while (s < n0 && c0[s].r.c == 0 && c0[s].i.c == 0) s++;
+    const CQ *c = c0 + s; int n = n0 - s;
+    if (n < 2) RT(at, "avM.roots 에는 계수를 2개 이상 (높은 차수부터 · 첫 계수 ≠ 0) 넣습니다 — 예: [1, 0, 1] = z² + 1");
+    int d = n - 1, real = 1; for (int i = 0; i < n; i++) if (c[i].i.c) real = 0;
+    Value L = v_list(0);
+    if (real) {
+        Q256 *A = malloc(sizeof(Q256) * (size_t)(d > 0 ? d : 1) * (size_t)(d > 0 ? d : 1)); CQ *w = malloc(sizeof(CQ) * (size_t)d);
+        for (int i = 0; i < d * d; i++) A[i] = q_d(0);
+        for (int j = 0; j < d; j++) A[j] = q_neg(q_div(c[j + 1].r, c[0].r));
+        for (int i = 1; i < d; i++) A[i * d + i - 1] = q_d(1);
+        if (cq_eig(d, A, w, NULL)) { free(A); free(w); v_free(&L); RT(at, "avM.roots: 수렴하지 않았습니다"); }
+        /* 다듬기: 뉴턴 두 번 (동반 행렬의 고윳값 → 다항식의 근으로 마지막 자리까지) */
+        for (int k = 0; k < d; k++) for (int it = 0; it < 2; it++) {
+            CQ p = c[0], dp = cqD(0, 0); for (int i = 1; i < n; i++) { dp = cqAdd(cqMul(dp, w[k]), p); p = cqAdd(cqMul(p, w[k]), c[i]); }
+            if (cqAbs(dp).c) w[k] = cqSub(w[k], cqDiv(p, dp));
+        }
+        for (int k = 0; k < d; k++) list_push(L.u.l, cqVal(w[k]));
+        free(A); free(w); return L;
+    }
+    CQ *z = malloc(sizeof(CQ) * (size_t)d), *m = malloc(sizeof(CQ) * (size_t)n);
+    for (int i = 0; i < n; i++) m[i] = cqDiv(c[i], c[0]);
+    double R = 1; for (int i = 1; i < n; i++) R = fmax(R, pow(q_tod(cqAbs(m[i])), 1.0 / i) * 2);
+    for (int k = 0; k < d; k++) { double t = 2 * M_PI * k / d + 0.4; z[k] = cqD(R * 0.5 * cos(t), R * 0.5 * sin(t)); }
+    Q256 stop = q_mul(q_d(R), q_pow(q_d(10), q_d(-70)));
+    for (int it = 0; it < 2000; it++) {
+        Q256 mv = q_d(0);
+        for (int k = 0; k < d; k++) {
+            CQ den = cqD(1, 0); for (int j = 0; j < d; j++) if (j != k) den = cqMul(den, cqSub(z[k], z[j]));
+            CQ pz = m[0]; for (int i = 1; i < n; i++) pz = cqAdd(cqMul(pz, z[k]), m[i]);
+            CQ dz = cqDiv(pz, den); z[k] = cqSub(z[k], dz); mv = qMax(mv, cqAbs(dz));
+        }
+        if (q_cmp(mv, stop) < 0) break;
+    }
+    for (int i = 1; i < d; i++) { CQ x = z[i]; int j = i; while (j > 0 && (q_cmp(z[j - 1].r, x.r) > 0 || (q_cmp(z[j - 1].r, x.r) == 0 && q_cmp(z[j - 1].i, x.i) > 0))) { z[j] = z[j - 1]; j--; } z[j] = x; }
+    for (int k = 0; k < d; k++) list_push(L.u.l, cqVal(z[k]));
+    free(z); free(m); return L;
 }
 /* jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) — 행렬 모듈 (run.c) 이 부름 */
 static _Thread_local struct { int n, vec; double *in, *wr, *wi, *vr, *vi; } CE;   /* 마지막 입력 하나 (값 → 벡터를 차례로 불러도 한 번만 계산) */
@@ -588,6 +779,14 @@ Value avm_query(Node *e, Env *env) {
         return v_num(r);
     }
     const char *n = e->name;
+    if (JB_QMODE && !strcmp(n, "roots")) { CQ q[257]; int m = listCq(e->args.v[0], env, q, 257, "다항식 계수"); return rootsQ(q, m, e); }
+    if (JB_QMODE && (!strcmp(n, "conj") || !strcmp(n, "exp") || !strcmp(n, "log") || !strcmp(n, "sqrt") || !strcmp(n, "arg"))) {   /* 256 비트 */
+        CQ z = argCq(e->args.v[0], env, n);
+        if (!strcmp(n, "arg")) return v_qd(q_atan2(z.i, z.r, 1));
+        if (!strcmp(n, "log") && z.r.c == 0 && z.i.c == 0) RT(e, "log 0 은 없습니다");
+        return cqVal(n[0] == 'c' ? cqConj(z) : n[0] == 'e' ? cqExp(z) : n[0] == 'l' ? cqLog(z) : cqSqrt(z));
+    }
+    if (JB_QMODE && !strcmp(n, "polar")) { CQ r = argCq(e->args.v[0], env, "polar 의 크기"), t = argCq(e->args.v[1], env, "polar 의 각도"); return cqVal(CQv(q_mul(r.r, q_cos(t.r, 1)), q_mul(r.r, q_sin(t.r, 1)))); }
     if (!strcmp(n, "roots")) { Cx q[257]; int m = listCx(e->args.v[0], env, q, 257, "다항식 계수"); return roots(q, m, e); }
     if (!strcmp(n, "conj") || !strcmp(n, "exp") || !strcmp(n, "log") || !strcmp(n, "sqrt") || !strcmp(n, "arg")) {
         Cx z = argCx(e->args.v[0], env, n);

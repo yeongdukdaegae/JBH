@@ -91,7 +91,7 @@ Hilbert 4×4 `A \ b` = [−4, 60, −180, 140].
 ## 7. 아직 안 되는 것
 
 - setQuatroMode 에서도 lim 의 숫자 어림 (limNum) · taylor 의 멱급수 산술 (sin x / x 의 0 같은 경우) 은 double.
-- compEigenValues · compEigenVector · advMath 의 복소 함수 (avM.exp 등) · 비대칭 고윳값은 double.
+- (0.11.1 마지막) 비대칭 고윳값 compEigenValues · compEigenVector 와 advMath 복소 함수 (conj · exp · log · sqrt · arg · polar · roots) 도 256비트: Hessenberg + 복소 이동 QR (Givens) 을 Q 로 · 수축 2^-240 · 짝 맞춤 1e-30 · 역반복 4번. roots 는 동반 행렬 고윳값을 뉴턴 두 번으로 다듬음 · 복소 계수는 Durand–Kerner (멈춤 R · 1e-70). 3×3 예에서 mpmath (237 비트) 와 약 70자리 같음.
 - 비정규수 없음. 크기가 틀린 data → quatro 는 조용히 0 (data 의 기존 규칙).
 - setQuatroMode 는 끌 수 없음 (설계대로).
 - Store · 피어 전송에 quatro 를 직접 넣는 경우는 따로 처리하지 않았고 확인하지 않음 — data (32바이트) 로 바꿔 보내는 것이 안전.

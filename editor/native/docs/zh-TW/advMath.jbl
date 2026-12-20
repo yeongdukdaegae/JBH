@@ -51,7 +51,8 @@
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 字面值
 //       取出: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (放進 float 變數則為 double)
 //   · 分解也用 256 位元: luOf · qrOf · svdOf (結果矩陣帶影子) · cond → quatro · pinv · rank (門檻 = max(m, n) · σ_max · 2^-230 — 只在 double 捨入程度上奇異的矩陣按滿秩計)
-//   · compEigenValues · compEigenVector · advMath 的複數函數仍是 double
+//   · 非對稱特徵值也是 256 位元: compEigenValues · compEigenVector (comp 串列 · 取出 var quatro call r = z.rl;)
+//   · advMath 的複數函數也是: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 度) · roots (伴隨矩陣 + 牛頓修正 · 複係數用 Durand–Kerner)
 //   · 用途: 瞬間的極高精度 — 病態矩陣 (Hilbert) · 驗算 · 短計算 (慢: 一次 3×3 矩陣乘法數十 µs)
 //   · lim 的數值估計 · taylor 的冪級數運算仍是 double
 //   · 開啟後變慢 (一次 ode 約 0.2 秒) — 只在誤差要緊時用

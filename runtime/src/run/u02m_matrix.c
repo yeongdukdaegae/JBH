@@ -609,7 +609,7 @@ static Value matFn(Node *e, Env *env) {   /* revMatrix(m) · determinant(m) · e
         if (a->r != a->c) { int nr = a->r, nc = a->c; v_free(&A); RT(e, "%s 은(는) 정사각 행렬만 됩니다 (받은 값: matrix[%d, %d])", e->name, nr, nc); }
         for (int i = 0; i < a->r * a->c; i++) if (!isfinite(a->d[i])) { v_free(&A); RT(e, "%s: NaN · 무한대가 든 행렬은 고윳값을 구할 수 없습니다", e->name); }
         int k = 0; if (e->matF == 7) { double kd = evn(e->args.v[1], env); if (kd != floor(kd)) { v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 정수입니다 (받은 값: %g)", kd); } k = (int)kd; if (k < 1 || k > a->r) { int nr = a->r; v_free(&A); RT(e->args.v[1], "compEigenVector 의 번호는 1 ~ %d 입니다 (compEigenValues(m)[k] 와 짝 · 받은 값: %d)", nr, k); } }
-        R = adv_eigen(a->d, a->r, k, e);
+        R = JB_QMODE ? adv_eigenQ(a, a->r, k, e) : adv_eigen(a->d, a->r, k, e);
     }
     else {
         mEigen(a, e); int n = EIG.n;

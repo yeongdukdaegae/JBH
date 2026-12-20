@@ -55,4 +55,16 @@ run{
     print("qcond " + hc);
     print("qsvd " + smin);
     print("qpinv " + hp00 + " " + rank(h) + " " + rank(sg));
+    var matrix[3, 3] call na = [1, 2, 0 | -3, 1, 0.1 | 0, 0.5, 2];
+    var list call nl = compEigenValues(na);
+    var comp call ne = nl[3];
+    var quatro call ner = ne.rl;
+    print("qceig " + ner + " " + nl.length);
+    var list call nr = avM.roots([1, 0, -2]);
+    ne = nr[2];
+    ner = ne.rl;
+    print("qroots " + ner);
+    var comp call nx = avM.exp(1 + 1i);
+    ner = nx.rl;
+    print("qcexp " + ner);
 }

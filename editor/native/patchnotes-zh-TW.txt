@@ -15,7 +15,7 @@
 - 數學 (無需 Use): rt(x, n) n 次方根 (負數的奇次方根為實數 · dfc · lim 中也可用) · solve(f(x), x = 1) 方程式的根 (牛頓法 · 斜率用符號微分) · solve(f(x), x = a, b) 區間內的根 (二分法) — 都到最後一位 · 矩陣 A \ b 線性方程組 (方陣 = LU · 列更多 = 最小平方 QR · 用殘差修正, 比乘反矩陣更精確) · taylor(f(x), x = c, n) 泰勒多項式 (符號微分 · 無定義點用冪級數 · 式子用 avM.formula) · tagn(f(x), x = c) 切線 · tagnVal(f(x), x = c) 切線斜率 · ode(f(t, y), t = t0, t1, y = y0) 微分方程 (Dormand–Prince 自適應步長 · 約 1e-13) · odeSystem([式…], 變數 = 初值 …, t = t0, t1, 格數) 方程組 → [[t, y1, …], …] · 矩陣分解 luOf(a) → L · U · P · qrOf(a) → Q · R · svdOf(a) → U · S · V · rank(a) · cond(a) · pinv(a)
 - 複數: var comp call a; — a.rl (實部) · a.im (虛部) 為 double · a = 3; · a = 3 + 4i; (數字後的 i = 虛數) · a.rl = b; · a.im = b; (只改虛部) · + - * / ** -a == != · abs(a) · 顯示 3+4i
 - 無限位數 int: jaw.setInfinite("n"); — 選中的 int 變數沒有位數限制 (+ - * / % 比較 · 30! 這樣的大數也精確) · 普通 int 仍為 32 位元 · 大值放進普通 int 會回繞為 32 位元
-- 256 位元實數: var quatro call q = 1 / 3; — double 的向上相容 (IEEE binary256 · 約 71 位) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt 精確到最後一位 · var data call d = q; = 32 位元組 (無損保存 · 可轉回 quatro) · avM.setQuatroMode(); 之後 solve · lim · dfc · taylor · ode · A \ b · 矩陣 (+ - * ** 反矩陣 · 行列式 · 對稱特徵值 · LU · QR · SVD · rank · cond · pinv) · comp 也用 256 位元 (不可撤銷 · 用於瞬間的極高精度)
+- 256 位元實數: var quatro call q = 1 / 3; — double 的向上相容 (IEEE binary256 · 約 71 位) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt 精確到最後一位 · var data call d = q; = 32 位元組 (無損保存 · 可轉回 quatro) · avM.setQuatroMode(); 之後 solve · lim · dfc · taylor · ode · A \ b · 矩陣 (+ - * ** 反矩陣 · 行列式 · 對稱特徵值 · LU · QR · SVD · rank · cond · pinv) · comp · 非對稱特徵值 (compEigen*) · advMath 複數函數 (exp · log · sqrt · polar · roots) 也用 256 位元 (不可撤銷 · 用於瞬間的極高精度)
 
 0.10.4
 新增
