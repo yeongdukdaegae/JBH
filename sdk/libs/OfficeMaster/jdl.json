@@ -14,7 +14,7 @@
   "setBold":{"params":["bit"]},
   "setItalic":{"params":["bit"]},
   "setUnderline":{"params":["bit"]},
-  "setColor":{"params":["color"]},
+  "setColor":{"params":["string"]},
   "setAlign":{"params":["string"]},
   "resetStyle":{"params":[]},
   "writeTo":{"params":["buffer"]},
@@ -27,7 +27,7 @@
   "setFormula":{"params":["string","string"]},
   "addRow":{"params":["compound"]},
   "setWidth":{"params":["string","float"]},
-  "setFill":{"params":["color"]}
+  "setFill":{"params":["string"]}
  },
  "values":{"file":"string","size":"int","count":"int","row":"int"},
  "native":["native/officemaster.c"]}

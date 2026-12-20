@@ -1,0 +1,204 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use OfficeMaster call ofm;
+
+// 상반기 실적을 화면에 표로 보여 주고, 단추를 누르면 워드 (.docx) · 엑셀 (.xlsx) 보고서로 저장
+//   워드로 저장 · 엑셀로 저장   → 프로젝트의 reports/ 폴더 (ofm.save — jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data)
+//   다른 곳에 저장 …            → 저장 창으로 PC 아무 곳에 (ofm.writeTo + jaw.saveExFile)
+
+var list call month = ["1월", "2월", "3월", "4월", "5월", "6월"];
+var matrix[6, 3] call m = [1200, 800, 0 | 1350, 900, 0 | 980, 760, 0 | 1520, 1010, 0 | 1680, 1100, 0 | 1430, 950, 0];
+var list call dept = ["영업", "개발", "마케팅", "지원"];
+var list call share = [40, 30, 18, 12];
+int best = 1;
+float sales = 0;
+float cost = 0;
+
+run {
+    dis.setDisplay(); dis.setupObject();
+    dis.setDisplayColor("#1b1e24");
+    dis.setText([0, 318], "OfficeMaster — 보고서 만들기", "title", 34, 0, "#ffffff");
+    dis.setText([0, 282], "제목을 적고 단추를 누르면 워드 · 엑셀 파일로 저장합니다 (단위: 만 원)", "sub", 16, 0, "#8a93a3");
+
+    // ── 자료: 이익 · 가장 매출이 높은 달 · 합계 ──
+    int i = 1;
+    loop [i <= 6]{
+        m[i, 3] = m[i, 1] - m[i, 2];
+        if [m[i, 1] > m[best, 1]]{ best = i; }
+        sales += m[i, 1];
+        cost += m[i, 2];
+        i += 1;
+    }
+
+    // ── 보고서 제목 입력칸 ──
+    dis.setText([-470, 226], "제목", "titleL", 18, 0, "#d7dbe3");
+    can.setInputBox([-200, 226], [460, 44], "name", "2026 상반기 실적 보고", "#2a2f39");
+    dis.setText([-200, 226], "", "name", 20, 0, "#ffffff");
+    can.setInputMax("name", 40);
+
+    // ── 표 (가장 매출이 높은 달을 강조) ──
+    dis.setGraph([-200, -20], [520, 380], "tbl", [4, 7], [1, 1.4, 1.4, 1.4], 2, [0, best + 1], "#4a5160", "#262a33", "#2f5fb8");
+    dis.setGphCont("tbl", [["월", "매출", "비용", "이익"]]);
+    dis.setGphCont("tbl", [["1월"], ["2월"], ["3월"], ["4월"], ["5월"], ["6월"]], [1, 2]);
+    dis.setGphCont("tbl", m, [2, 2]);
+    dis.setText([-200, -232], "합계  매출 " + sales + " · 비용 " + cost + " · 이익 " + (sales - cost), "sum", 16, 0, "#8a93a3");
+
+    // ── 단추 ──
+    button([330, 150], "btnDoc", "워드로 저장", "#2f5fb8");
+    button([330, 80], "btnXls", "엑셀로 저장", "#2e8b57");
+    button([330, -10], "btnDocEx", "워드 · 다른 곳에 저장 …", "#3a4f78");
+    button([330, -80], "btnXlsEx", "엑셀 · 다른 곳에 저장 …", "#2f5d47");
+    dis.setText([330, -170], "", "status", 15, 0, "#f2b84b");
+    dis.setText([330, -200], "", "status2", 13, 0, "#8a93a3");
+
+    loop {
+        if [can.obj.btnDoc.IsButtonClicked]{
+            makeDocx();
+            ofm.save();
+            status("저장했습니다: " + ofm.file, ofm.size + " 바이트 · 단락 · 표 " + ofm.count + "개");
+        }
+        if [can.obj.btnXls.IsButtonClicked]{
+            makeXlsx();
+            ofm.save();
+            status("저장했습니다: " + ofm.file, ofm.size + " 바이트 · 칸 " + ofm.count + "개 · 시트 2개");
+        }
+        if [can.obj.btnDocEx.IsButtonClicked]{
+            makeDocx();
+            saveElsewhere("docx");
+        }
+        if [can.obj.btnXlsEx.IsButtonClicked]{
+            makeXlsx();
+            saveElsewhere("xlsx");
+        }
+        dis.waitF(1);
+    }
+}
+
+// 단추 하나 (사각형 + 글자 · 사각형이 버튼)
+func button(matrix[1, 2] p, string id, string label, string col){
+    dis.setObject(p, id, [300, 52], col);
+    dis.setText(p, label, id + "T", 18, 0, "#ffffff");
+    can.setasButton(id);
+}
+
+func status(string a, string b){
+    obj.status.Text = a;
+    obj.status2.Text = b;
+}
+
+// 입력칸의 제목 (비었으면 안내 글)
+func string titleText(){
+    var string call t = can.input.name.text;
+    if [t == ""]{ t = "2026 상반기 실적 보고"; }
+    returnVal(t);
+}
+
+// ── 워드: 제목 · 요약 · 표 · 할 일 ──
+func makeDocx(){
+    ofm.setDocx("reports", "report");
+    ofm.addTitle(titleText());
+    ofm.setItalic(1); ofm.setColor("#8a93a3");
+    ofm.addText("단위: 만 원 · JawBreaker OfficeMaster 로 만든 문서");
+    ofm.resetStyle();
+
+    ofm.addHeading("요약", 1);
+    ofm.addBullet("상반기 매출 " + sales + " · 비용 " + cost + " · 이익 " + (sales - cost));
+    ofm.addBullet("매출이 가장 높은 달: " + month[best] + " (" + m[best, 1] + ")");
+    ofm.addBullet("이익률 " + round((sales - cost) / sales * 1000) / 10 + "%");
+
+    ofm.addHeading("달별 실적", 1);
+    var compound call rows = [["월", "매출", "비용", "이익"]];
+    int i = 1;
+    loop [i <= 6]{
+        var compound call row = [];   // [month[i], m[i, 1], …] 는 숫자 행렬로 읽히므로 하나씩 넣음
+        row.add(month[i]); row.add(m[i, 1]); row.add(m[i, 2]); row.add(m[i, 3]);
+        rows.add(row);
+        i += 1;
+    }
+    rows.add(["합계", sales, cost, sales - cost]);
+    ofm.addTable(rows, 1);
+
+    ofm.addHeading("부서별 비용 비중", 2);
+    i = 1;
+    loop [i <= 4]{
+        ofm.addBullet(dept[i] + " " + share[i] + "% (" + round(cost * share[i] / 100) + ")");
+        i += 1;
+    }
+
+    ofm.addHeading("다음 할 일", 1);
+    ofm.addNumber("3월 매출이 줄어든 까닭 살펴보기");
+    ofm.addNumber("하반기 비용 계획 세우기");
+    ofm.setBold(1); ofm.setColor("#c00000");
+    ofm.addNumber("7월 첫 주까지 보고");
+    ofm.resetStyle();
+}
+
+// ── 엑셀: 시트 "달별 실적" (수식) · "부서별 비용" ──
+func makeXlsx(){
+    ofm.setXlsx("reports", "report");
+    ofm.addSheet("달별 실적");
+    ofm.setBold(1); ofm.setSize(14);
+    ofm.setCell("A1", titleText());
+    ofm.resetStyle();
+
+    ofm.setBold(1); ofm.setFill("#2f5fb8"); ofm.setColor("#ffffff"); ofm.setAlign("center");
+    ofm.addRow(["월", "매출", "비용", "이익", "이익률 (%)"]);
+    ofm.resetStyle();
+    int i = 1;
+    loop [i <= 6]{
+        int r = ofm.row;
+        if [i == best]{ ofm.setFill("#fff2cc"); }
+        ofm.setCell("A" + r, month[i]);
+        ofm.setNum("B" + r, m[i, 1]);
+        ofm.setNum("C" + r, m[i, 2]);
+        ofm.setFormula("D" + r, "B" + r + "-C" + r);
+        ofm.setFormula("E" + r, "ROUND(D" + r + "/B" + r + "*100,1)");
+        ofm.setFill("");
+        i += 1;
+    }
+    int t = ofm.row;
+    ofm.setBold(1);
+    ofm.setCell("A" + t, "합계");
+    ofm.setFormula("B" + t, "SUM(B3:B" + (t - 1) + ")");
+    ofm.setFormula("C" + t, "SUM(C3:C" + (t - 1) + ")");
+    ofm.setFormula("D" + t, "B" + t + "-C" + t);
+    ofm.setFormula("E" + t, "ROUND(D" + t + "/B" + t + "*100,1)");
+    ofm.resetStyle();
+    ofm.setWidth("A", 12);
+    ofm.setWidth("B:E", 12);
+
+    ofm.addSheet("부서별 비용");
+    ofm.setBold(1); ofm.setFill("#2e8b57"); ofm.setColor("#ffffff"); ofm.setAlign("center");
+    ofm.addRow(["부서", "비중 (%)", "비용"]);
+    ofm.resetStyle();
+    i = 1;
+    loop [i <= 4]{
+        int r = ofm.row;
+        ofm.setCell("A" + r, dept[i]);
+        ofm.setNum("B" + r, share[i]);
+        ofm.setFormula("C" + r, "ROUND('달별 실적'!C" + t + "*B" + r + "/100,0)");
+        i += 1;
+    }
+    ofm.setWidth("A:C", 12);
+}
+
+// 저장 창으로 PC 아무 곳에 (취소하면 그대로)
+func saveElsewhere(string kind){
+    var string call before = jaw.exFile;
+    var data call b = jaw.share(ofm.size);
+    ofm.writeTo(b);
+    jaw.saveExFile(b, kind);
+    if [jaw.exFile != before]{
+        status("저장했습니다: " + baseName(jaw.exFile), ofm.size + " 바이트");
+    } else {
+        status("저장을 취소했습니다", "");
+    }
+}
+
+// 경로에서 파일 이름만 (화면에 길게 나오지 않게)
+func string baseName(string p){
+    var list call a = splitStr(p, "/");
+    var list call b = splitStr(a[a.length], "\\");
+    returnVal(b[b.length]);
+}
