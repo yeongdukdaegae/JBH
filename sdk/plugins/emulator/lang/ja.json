@@ -50,12 +50,12 @@
   "OPEN_PROJECT": "先にプロジェクトを開いてください",
   "MAC_TITLE": "マクロ作成 — Emulator",
   "MAC_INTRO": "マクロはこのプロジェクトに5個まで (プロジェクトフォルダの外 · 通し番号で) · 押すと実行 · もう一度押すと停止 · 入力コマンドのみ",
-  "MAC_HELP": "コマンド (JB · Python 形式)\r\n\r\nkey(\"space\")  押して離す\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面単位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (インデント)\r\n\r\nコメント // · #  ·  末尾の ; はどちらでも\r\nほかのコマンドは使えません",
+  "MAC_HELP": "記録: Alt+R 開始 · Alt+Space 一時停止の切り替え · Alt+R 終了\r\n\r\nコマンド (JB · Python 形式)\r\n\r\nkey(\"space\")  押して離す\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面単位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (インデント)\r\n\r\nコメント // · #  ·  末尾の ; はどちらでも\r\nほかのコマンドは使えません",
   "BTN_SAVE": "保存",
   "BTN_RESHOOT": "撮り直す",
   "BTN_PTSAVE": "地点を保存",
   "BTN_PTLOAD": "地点を読み込む",
-  "BTN_MACRO": "マクロ作成",
+  "BTN_MACRO": "マクロ",
   "BTN_SPEED1": "速度 1×",
   "TAB": "初回実行の例",
   "RUN_HINT": "実行中 — ゲームが画面を開くとここに表示されます (dis.setDisplay(); など) · 出力は下のログ欄",
@@ -178,5 +178,7 @@
   "SC_TAG_NOW": "  (現在)",
   "SC_TAG_POP": "  (ポップアップの下で停止)",
   "FULL_HINT": "全画面 — ▶ 実行するとゲーム画面だけがモニター全体に表示されます · F11 · Esc = 戻る",
-  "PT_MOVED": "地点 · マクロをプロジェクトフォルダー (emulator/) に移しました"
+  "PT_MOVED": "地点 · マクロをプロジェクトフォルダー (emulator/) に移しました",
+  "MAC_SIDE": "マクロ",
+  "MAC_HELPT": "コマンドの説明"
 }

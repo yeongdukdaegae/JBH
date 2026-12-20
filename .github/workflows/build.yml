@@ -559,6 +559,50 @@ jobs:
           (cd PipGame && timeout 15 jawbreaker . < /dev/null 2>&1 || true) | tee pip.txt
           for e in 'pip 3d model' 'pip rot 0' 'pip moved' 'pip off' 'pip again' 'pip main slide -150'; do grep -qxF "$e" pip.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
           [ "$(grep -cxF 'pip 3d model' pip.txt)" = 2 ] || { echo "✖ 장면 칸: 끈 뒤 다시 켜면 장면 run 이 새로 시작해야 함"; exit 1; }
+      - name: 부채꼴 — dis.setObjFan · setFA (준말) · setFanPivot · 부채꼴 아닌 오브젝트는 오류
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project FanGame && cp tests/fixtures/fan-main.jb FanGame/main.jb
+          (cd FanGame && timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee fan.txt
+          grep -qxF 'fan ok 0 200' fan.txt || { echo "✖ 부채꼴: fan ok 줄 없음"; exit 1; }
+          grep -qF "'box' 은(는) 부채꼴" fan.txt || { echo "✖ 부채꼴: 부채꼴 아닌 오브젝트 오류 없음"; exit 1; }
+          jdh new project GraphGame && cp tests/fixtures/graph-main.jb GraphGame/main.jb
+          (cd GraphGame && timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee graph.txt
+          grep -qxF 'graph ok 10 0' graph.txt || { echo "✖ 표: graph ok 줄 없음"; exit 1; }
+          grep -qF "'box' 은(는) 표가 아닙니다" graph.txt || { echo "✖ 표: 표 아닌 오브젝트 오류 없음"; exit 1; }
+      - name: SVG 저장 — dis.saveAsSvg (부모 + 자식 · 사각형 · 원 · 부채꼴 · 다각형 · 글자)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SvgGame && cp tests/fixtures/svg-main.jb SvgGame/main.jb
+          (cd SvgGame && timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee svg.txt
+          grep -qxF 'svg ok' svg.txt || { echo "✖ SVG: svg ok 줄 없음"; exit 1; }
+          f=SvgGame/out/card.svg; test -f $f || { echo "✖ SVG: 파일 없음"; exit 1; }
+          for k in '<rect' '<ellipse' '<polygon' '&lt;SVG&gt; &amp;' 'rotate(-30'; do grep -qF "$k" $f || { echo "✖ SVG: $k 없음"; exit 1; }; done
+          python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" $f
+      - name: 바깥 파일 — jaw.saveExFile · updateExFile · openExFile · 종류 검사
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ExGame && cp tests/fixtures/exfile-main.jb ExGame/main.jb && mkdir -p ExGame/exout
+          (cd ExGame && JB_SAVE_FILE=$PWD/exout/p timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee exf.txt
+          for k in 'ex save exout/a.txt' 'ex open again' 'ex ok'; do grep -qxF "$k" exf.txt || { echo "✖ 바깥 파일: $k 없음"; exit 1; }; done
+          grep -qF 'ex pick ' exf.txt && test -f ExGame/exout/p.txt || { echo "✖ 바깥 파일: 저장 창 대신 JB_SAVE_FILE 파일 없음"; exit 1; }
+          grep -qF '내용이 png 파일이 아닙니다' exf.txt || { echo "✖ 바깥 파일: 종류 검사 오류 없음"; exit 1; }
+      - name: 라이브러리 권한 files.write · store (Saver .jbx)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh lib build tests/libs/Saver
+          jdh new project SaverGame && jdh lib add tests/libs/Saver/Saver-0.1.0.jbx SaverGame && cp tests/fixtures/saver-main.jb SaverGame/main.jb
+          jdh build exe SaverGame -o Sav
+          (timeout 20 ./Sav --no-box < /dev/null 2>&1 || true) | tee saver.txt
+          for k in 'saver write 7 hi file' 'saver code -1' 'saver db 2' 'saver push 2 2' 'saver badcol -1' 'saver ok'; do grep -qF "$k" saver.txt || { echo "✖ Saver: $k 없음"; exit 1; }; done
+      - name: 입력칸 — can.setInputBox (누르기 · 최대 길이 · 숫자 · 비밀번호 · 여러 줄 · Tab · Enter · setInputText)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project InGame && cp tests/fixtures/inbox-main.jb InGame/main.jb
+          K="300:click@0;100:d,320:click@0;100:u,400:text@abcdefgh:d,500:enter:d,550:enter:u,600:tab:d,650:text@1a2.5-:d,700:tab:d,750:text@xyz:d,800:tab:d,850:text@l1:d,900:enter:d,950:text@l2:d"
+          (cd InGame && timeout 10 jawbreaker . --keys "$K" < /dev/null 2>&1 || true) | tee inbox.txt
+          for k in 'in name abcde done 1 again 0' 'in age 12.5- pw xyz focus memo' 'in memo lines 2' 'in clear [] focus []'; do grep -qxF "$k" inbox.txt || { echo "✖ 입력칸: $k 없음"; exit 1; }; done
+          grep -qF "입력칸 'nope' 이(가) 없습니다" inbox.txt || { echo "✖ 입력칸: 없는 칸 오류 없음"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -145,8 +145,10 @@ void jdh__fail(const char *fmt, ...) {
 static int jbxPath(const char *p) { size_t L = p ? strlen(p) : 0; return !p || !strncmp(p, "ext/", 4) || (L >= 4 && !strcasecmp(p + L - 4, ".jbx")); }
 /* "files.read": 이 프로젝트의 파일 (사용자 라이브러리 .jbx 와 프로젝트 밖은 안 됨) — 텍스트 파일은 에디터처럼 줄바꿈이 \n */
 extern const unsigned char *proj_bytes(const char *path, size_t *len);
+const unsigned char *jb_out_bytes(const char *path, size_t *len);   /* u06 */
 static const unsigned char *xfile(const char *path, size_t *len) {
     if (!path || !*path || path[0] == '/' || path[0] == '\\' || strstr(path, "..") || strchr(path, ':') || jbxPath(path)) return NULL;
+    const unsigned char *w = jb_out_bytes(path, len); if (w) return w;   /* 이번 실행에서 쓴 파일 (files.write · genJson …) 먼저 */
     return proj_bytes(path, len);
 }
 int jdh_file_size(const char *path) { size_t n; const unsigned char *b = xfile(path, &n); return b ? (int)(n > 0x7fffffff ? 0x7fffffff : n) : -1; }
@@ -156,6 +158,19 @@ int jdh_file_read(const char *path, void *buf, int n) {
     if (k && buf) memcpy(buf, b, k);
     return (int)k;
 }
+/* "files.write": 이 프로젝트 안의 파일을 만들거나 덮어씀 — 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) · 프로젝트 밖은 안 됨 */
+extern int jb_write_proj(const char *raw, const char *from, const unsigned char *b, size_t n, char **outPath);
+int jdh_file_write(const char *path, const void *buf, int n) {
+    if (!path || !*path || path[0] == '/' || path[0] == '\\' || strstr(path, "..") || strchr(path, ':') || jbxPath(path) || n < 0 || (n && !buf)) return -1;
+    return jb_write_proj(path, "/", (const unsigned char *)buf, (size_t)n, NULL) ? n : -1;
+}
+/* "store": Use Store 와 같은 저장 모음 (값은 JSON 글자) */
+extern int store_x_set(const char *col, const char *key, const char *json), store_x_get(const char *col, const char *key, char *out, int n),
+           store_x_remove(const char *col, const char *key), store_x_append(const char *col, const char *json);
+int jdh_store_set(const char *col, const char *key, const char *json) { return store_x_set(col, key, json); }
+int jdh_store_get(const char *col, const char *key, char *out, int n) { return store_x_get(col, key, out, n); }
+int jdh_store_remove(const char *col, const char *key) { return store_x_remove(col, key); }
+int jdh_store_append(const char *col, const char *json) { return store_x_append(col, json); }
 /* 리스트 · 행렬 인자 — 에디터의 jbxArg 와 같은 검사 · 같은 문구 */
 static const char *xtyName(int t) { return t == JDH_T_INT ? "int" : t == JDH_T_FLOAT ? "float" : t == JDH_T_STRING ? "string" : "bit"; }
 static int xint(double x) { return x != x ? 0 : x >= 2147483647.0 ? 2147483647 : x <= -2147483648.0 ? (-2147483647 - 1) : (int)x; }   /* 소수점 아래는 버림 */

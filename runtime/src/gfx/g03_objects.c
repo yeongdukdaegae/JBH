@@ -19,6 +19,13 @@ static Obj *keepRel(Obj *old, Obj *o) {
     return o;
 }
 static void velNew(Obj *o, Obj *old) { if (old) { o->vel[0] = old->vel[0]; o->vel[1] = old->vel[1]; } }
+/* 부채꼴 점 — 꼭짓점 (0, 0) + 호 위의 점 (5도마다) · 반지름은 pbase 기준이라 setObjScale 로 키워도 같이 늘어남 */
+static void fanBuild(Obj *o) {
+    double r = o->pbase[0] / 2, a = o->fan[1], c0 = (o->fan[2] - a / 2) * D2R; int k = (int)ceil(a / 5); if (k < 2) k = 2;
+    free(o->pts); o->npts = k + 2; o->pts = jb_alloc(sizeof(double) * 2 * o->npts);
+    o->pts[0][0] = o->pts[0][1] = 0;
+    for (int i = 0; i <= k; i++) { double t = c0 + a * D2R * i / k; o->pts[i + 1][0] = r * cos(t); o->pts[i + 1][1] = r * sin(t); }
+}
 static void camName(const char *id, Node *n) {
     if (!strncmp(id, "cam.", 4)) RT(n, "'cam.' 으로 시작하는 이름은 카메라 전용입니다 ('%s') — 카메라는 seo.setCam(\"이름\"); 으로 만드세요", id);
     if (!strncmp(id, "spk.", 4)) RT(n, "'spk.' 으로 시작하는 이름은 스피커 전용입니다 ('%s') — 스피커는 sou.setSpeaker(\"이름\"); 으로 만드세요", id);
@@ -411,6 +418,7 @@ static Value gfxValue0(Node *e, Env *env) {
             if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
             if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
             if (!strcmp(e->name, "TouchCount")) return v_num(in_touch(-1, NULL, NULL));
+            if (!strcmp(e->name, "FocusedInput")) { InBox *b = gfx_inb_focus(); return v_str(b ? b->o->id : ""); }   /* 지금 고른 입력칸 id (없으면 "") */
             if (!strcmp(e->name, "TouchedObj")) {   /* 손가락 (첫째) 또는 마우스 밑의 오브젝트 id — UI 위부터 · 3D 는 모델 id · 없으면 "" */
                 double ux, uy, wx, wy;
                 if (!in_touch(0, &ux, &uy)) { if (!in_mouse_in()) return v_str(""); in_mouse(&ux, &uy); }
@@ -570,7 +578,7 @@ static const char *sndPath(const char *fid, Node *n) {
 /* ---------- id 인자 ("<태그>" · "" = 자기 자신) ---------- */
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
     static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"moveEase",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
-        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
+        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjFan",1},{"setFanAngle",0},{"setFanPivot",0},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
         {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setObjRenderable",0},{"setObjRenderableOut",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;

@@ -124,6 +124,10 @@ jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · �
 jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · JSON ファイルを compound 変数に読み込む
 jawbreaker	copyFileData	builtin	(string.path) as ("data 変数")	copyFileData("$0");	jawbreaker · プロジェクトのファイルのバイトを data 変数に入れる
 jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
+jawbreaker	openExFile	builtin	(string.types) as ("data 変数")	openExFile("$0") as ("");	jawbreaker · 外部ファイルを開く (選択ウィンドウ · "png|jpg" · パスは EXE のみ · 種類の検査)
+jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 開いた外部ファイルにもう一度保存
+jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 新しい外部ファイルとして保存 (保存ウィンドウ · パスは EXE のみ)
+jawbreaker	exFile	var	string	exFile	jawbreaker · 今開いている外部ファイル (なければ "")
 jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · そのファイルを難読化して端末にダウンロード
 jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 端末のファイルを選んでそのパスに取り込む (選ぶまで待つ)
 Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · バックエンドに接続中なら 1
@@ -261,6 +265,18 @@ DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPla
 DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 文字オブジェクトの内容を変える (obj.id.Text = "内容"; と同じ)
 DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · タグを付ける → id 欄に "<タグ>" と書くとすべて呼び出す
 DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 円オブジェクトを作成または上書き · 位置は中心
+DisPlayer	setObjFan	func	([float.posX, float.posY], string.id, float.radius, float.angle, float.pivot, color.color)	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 扇形オブジェクト · 頂点 · 開き角 · 向き
+DisPlayer	setFanAngle	func	(string.id, float.angle)	setFanAngle("$0", 90);	DisPlayer · 扇形の開き角だけ変える
+DisPlayer	setFanPivot	func	(string.id, float.pivot)	setFanPivot("$0", 90);	DisPlayer · 扇形の向きだけ変える
+DisPlayer	setGraph	func	([float.posX, float.posY], [float.width, float.height], string.id, [float.cols, float.rows], list.ratio, float.line, [float.hlX, float.hlY], color.grid, color.cell, color.highlight)	setGraph([0, 0], [400, 200], "$0", [3, 2]);	DisPlayer · 表 (セル · 列幅の比 · 強調)
+DisPlayer	setGraphText	func	(string.id, [float.col, float.row], string.text)	setGraphText("$0", [1, 1], "");	DisPlayer · 表のセルの文字
+DisPlayer	setGphCont	func	(string.id, any.content, [float.startCol, float.startRow])	setGphCont("$0", );	DisPlayer · 行列で表を埋める
+DisPlayer	setGraphGrid	func	(string.id, [float.cols, float.rows])	setGraphGrid("$0", [3, 2]);	DisPlayer · 表のセル数
+DisPlayer	setGraphRatio	func	(string.id, list.ratio)	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 表の列幅の比
+DisPlayer	setGraphLine	func	(string.id, float.line)	setGraphLine("$0", 2);	DisPlayer · 表の線の太さ
+DisPlayer	setGraphHighlight	func	(string.id, [float.hlX, float.hlY])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 表の強調セル
+DisPlayer	setGraphColor	func	(string.id, color.grid, color.cell, color.highlight)	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 表の線 · セル · 強調色
+DisPlayer	saveAsSvg	func	(string.id, string.path)	saveAsSvg("$0", "image.svg");	DisPlayer · オブジェクトと子を SVG で保存
 DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 頂点 3 · 4 個で多角形オブジェクト (3 個なら 4 番目を省く)
 DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 見えない · 255 不透明
 DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · どこでも描画 (2倍範囲の外でも準備)
@@ -395,6 +411,11 @@ colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedO
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
 Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · オブジェクトをカメラに固定 (UI · 位置 = 画面座標)
+Canvas	setInputBox	func	([float.posX, float.posY], [float.sizeX, float.sizeY], string.id, string.placeholder, color.color)	setInputBox([$0], [300, 40], "id", "", "#ffffff");	Canvas · 画面に文字入力欄を作る
+Canvas	setInputMode	func	(string.id, string.mode)	setInputMode("$0", "text");	Canvas · 入力欄の種類 (text · number · password · multi)
+Canvas	setInputMax	func	(string.id, int.max)	setInputMax("$0", 10);	Canvas · 入力欄の最大文字数 (0 = 制限なし)
+Canvas	setInputText	func	(string.id, string.text)	setInputText("$0", "");	Canvas · 入力欄の内容を変える
+Canvas	focusInput	func	(string.id)	focusInput("$0");	Canvas · 入力欄を選択 ("" = 解除)
 Canvas	bindInput	func	(string.buttonId) to ("キー")	bindInput("$0") to ("");	Canvas · ボタンを押している間、そのキーを押したことにする (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · オブジェクトをボタンにする (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · シーン機能をオン
@@ -753,3 +774,4 @@ DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", ""
 DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 線を描く (太さ · 色)
 Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 画面の 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · マウス (タッチ) の下のオブジェクト id
+Canvas	FocusedInput	var	string	FocusedInput	Canvas · 今選択している入力欄の id

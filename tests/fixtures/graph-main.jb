@@ -1,0 +1,28 @@
+// 표 (dis.setGraph) 시험 — 값 4 · 5 · 9 · 10 개 꼴 · set 명령 · 표 아닌 오브젝트 오류
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setGraph([0, 40], [600, 300], "t", [4, 3], [1, 2, 2, 1], 3, [2, 0], "#c0c4cc", "#2b3038", "#3a7bd5");
+    dis.setGraph([0, -230], [400, 120], "u", [3, 2]);
+    dis.setGraph([300, -230], [100, 60], "v", [2, 2], [1, 3]);
+    dis.setGraph([-300, -230], [100, 60], "w", [2, 2], 1, [1, 1], "#ffffff", "#000000", "#ff0000");
+    dis.setGraphText("t", [1, 1], "이름");
+    dis.setGraphText("t", [3, 2], "아주 긴 글자는 줄어듦");
+    dis.setGraphText("t", [3, 2], "");
+    dis.setGraphHighlight("u", [0, 2]);
+    dis.setGraphColor("u", "#ffffff", "#e8e8e8", "#ffd54a");
+    dis.setGraphLine("u", 0);
+    dis.setGraphRatio("u", [2, 1, 1]);
+    dis.setGraphRatio("u", []);
+    dis.setGraphGrid("t", [2, 2]);
+    dis.setObjPos("t", [10, 20]);
+    jaw.wait(200);
+    var matrix[2, 2] call gm = [1, 2 | 3, 4];
+    dis.setGphCont("t", gm);
+    dis.setGphCont("u", [["a", 1], ["b"]], [2, 1]);
+    print("graph ok " + obj.t.Xpos + " " + obj.u.Xpos);
+    dis.setObject([0, 300], "box", [20, 20], "#ffffff");
+    dis.setGraphText("box", [1, 1], "x");
+}

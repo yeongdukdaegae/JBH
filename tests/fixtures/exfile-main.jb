@@ -1,0 +1,13 @@
+Use jawbreaker call jaw;
+run{
+    jaw.saveExFile("hello", "exout/a.txt");
+    print("ex save " + jaw.exFile);
+    jaw.updateExFile("again");
+    var string call s;
+    jaw.openExFile("exout/a.txt") as ("s");
+    print("ex open " + s);
+    jaw.saveExFile("pick", "txt|md");
+    print("ex pick " + jaw.exFile);
+    print("ex ok");
+    jaw.saveExFile("not png", "exout/b.png");
+}

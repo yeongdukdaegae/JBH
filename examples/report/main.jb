@@ -1,0 +1,176 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+
+var list call month = ["1월", "2월", "3월", "4월", "5월", "6월"];
+var matrix[6, 3] call m = [1200, 800, 0 | 1350, 900, 0 | 980, 760, 0 | 1520, 1010, 0 | 1680, 1100, 0 | 1430, 950, 0];
+int best = 1;
+var list call dept = ["영업", "개발", "마케팅", "지원"];
+var list call share = [40, 30, 18, 12];
+// 달별 부서 비용 비중 (%) · 주별 매출 (만 원)
+var matrix[6, 4] call ms = [42, 28, 18, 12 | 38, 30, 20, 12 | 45, 27, 15, 13 | 40, 31, 17, 12 | 36, 29, 24, 11 | 41, 32, 16, 11];
+var matrix[6, 4] call wk = [280, 310, 290, 320 | 320, 330, 340, 360 | 250, 230, 240, 260 | 360, 380, 370, 410 | 390, 420, 410, 460 | 340, 350, 360, 380];
+int sel = 0;
+int wkOn = 0;   // 주별 막대가 그려져 있는지
+
+// 상반기 실적 보고 — 표 · 막대그래프 · 원그래프
+run {
+    dis.setDisplay(); dis.setupObject();
+    dis.setDisplayColor("#1b1e24");
+    dis.setText([0, 318], "2026 상반기 실적 보고", "title", 34, 0, "#ffffff");
+    dis.setText([0, 282], "단위: 만 원 · 막대를 누르면 그 달 세부 · 원 조각을 누르면 금액", "sub", 16, 0, "#8a93a3");
+
+    // ── 자료 ──
+    int i = 1;
+    loop [i <= 6]{
+        m[i, 3] = m[i, 1] - m[i, 2];
+        if [m[i, 1] > m[best, 1]]{ best = i; }
+        i += 1;
+    }
+
+    // ── 표 (머리 줄 · 월 열 · 숫자 행렬을 시작 칸으로 나눠 채움) ──
+    dis.setGraph([-330, 20], [520, 380], "tbl", [4, 7], [1, 1.4, 1.4, 1.4], 2, [0, best + 1], "#4a5160", "#262a33", "#2f5fb8");
+    dis.setGphCont("tbl", [["월", "매출", "비용", "이익"]]);
+    dis.setGphCont("tbl", [["1월"], ["2월"], ["3월"], ["4월"], ["5월"], ["6월"]], [1, 2]);
+    dis.setGphCont("tbl", m, [2, 2]);
+
+    // ── 막대그래프: 달별 매출 ──
+    dis.setText([340, 258], "달별 매출", "barT", 20, 0, "#d7dbe3");
+    dis.setObject([340, 38], "axis", [500, 2], "#5a6170");
+    i = 1;
+    loop [i <= 6]{
+        float h = m[i, 1] / 1800 * 180;
+        float x = 140 + (i - 1) * 80;
+        dis.setObject([x, 40 + h / 2], "bar" + i, [44, h], "#5b8def");
+        dis.setText([x, 52 + h], "" + m[i, 1], "barV" + i, 14, 0, "#d7dbe3");
+        dis.setText([x, 22], month[i], "barM" + i, 14, 0, "#8a93a3");
+        i += 1;
+    }
+
+    // ── 원그래프: 부서별 비용 비중 (%) ──
+    var list call col = ["#5b8def", "#4cc38a", "#f2b84b", "#e0607e"];
+    dis.setText([340, -40], "부서별 비용 비중", "pieT", 20, 0, "#d7dbe3");
+    dis.setText([500, -300], "", "info", 18, 0, "#f2b84b");
+    float a = 90;
+    i = 1;
+    loop [i <= 4]{
+        float s = share[i] * 3.6;
+        dis.setObjFan([230, -200], "pie" + i, 120, s, a - s / 2, col[i]);
+        dis.setObject([430, -120 - (i - 1) * 40], "lg" + i, [18, 18], col[i]);
+        dis.setText([500, -120 - (i - 1) * 40], dept[i] + "  " + share[i] + "%", "lgT" + i, 16, 0, "#d7dbe3");
+        a -= s;
+        i += 1;
+    }
+
+    // ── 누르기: 막대 = 그 달 세부 · 같은 막대 다시 = 전체 · 원 조각 = 금액 ──
+    int pick = 0;
+    int was = 0;
+    loop {
+        if [can.ScreenClicked && not [was]]{
+            var string call t = can.TouchedObj;
+            int k = 1;
+            loop [k <= 6]{
+                if [t == "bar" + k]{
+                    if [sel == k]{ sel = 0; } else { sel = k; }
+                    pick = 0;
+                    showMonth(sel);
+                }
+                k += 1;
+            }
+            k = 1;
+            loop [k <= 4]{
+                if [t == "pie" + k]{
+                    if [pick == k]{ pick = 0; } else { pick = k; }
+                    showSlice(pick);
+                }
+                k += 1;
+            }
+        }
+        was = can.ScreenClicked;
+        dis.waitF(1);
+    }
+}
+
+// 고른 달 (0 = 상반기 전체) 을 막대 · 표 · 원 · 주별 막대에 반영
+func showMonth(int n){
+    int i = 1;
+    loop [i <= 6]{
+        var string call c = "#5b8def";
+        if [i == n]{ c = "#f2b84b"; }
+        if [n > 0 && i != n]{ c = "#3a4f78"; }
+        dis.setObjColor("bar" + i, c) for 200;
+        i += 1;
+    }
+    if [n > 0]{
+        dis.setGraphHighlight("tbl", [0, n + 1]);
+        obj.pieT.Text = month[n] + " 부서별 비용 비중";
+    } else {
+        dis.setGraphHighlight("tbl", [0, best + 1]);
+        obj.pieT.Text = "부서별 비용 비중";
+    }
+    // 원 조각 각도를 그 달 비중으로 (천천히)
+    float a = 90;
+    i = 1;
+    loop [i <= 4]{
+        float p = share[i];
+        if [n > 0]{ p = ms[n, i]; }
+        float s = p * 3.6;
+        dis.setObjPos("pie" + i, [230, -200]) for 200;
+        dis.setFanAngle("pie" + i, s, 3) for 400;
+        dis.setFanPivot("pie" + i, a - s / 2, 3) for 400;
+        dis.setTxtContent("lgT" + i, dept[i] + "  " + p + "%");
+        a -= s;
+        i += 1;
+    }
+    obj.info.Text = "";
+    // 주별 매출 막대 (표 아래)
+    if [wkOn]{
+        i = 1;
+        loop [i <= 4]{
+            dis.removeObj("wk" + i); dis.removeObj("wkV" + i); dis.removeObj("wkL" + i);
+            i += 1;
+        }
+        dis.removeObj("wkT");
+        wkOn = 0;
+    }
+    if [n > 0]{
+        dis.setText([-330, -215], month[n] + " 주별 매출", "wkT", 18, 0, "#d7dbe3");
+        wkOn = 1;
+        i = 1;
+        loop [i <= 4]{
+            float h = wk[n, i] / 500 * 90;
+            float x = -480 + (i - 1) * 100;
+            dis.setObject([x, -322 + h / 2], "wk" + i, [60, h], "#f2b84b");
+            dis.setText([x, -312 + h], "" + wk[n, i], "wkV" + i, 13, 0, "#d7dbe3");
+            dis.setText([x, -340], i + "주", "wkL" + i, 12, 0, "#8a93a3");
+            i += 1;
+        }
+    }
+}
+
+// 고른 원 조각을 바깥으로 빼고 금액 표시
+func showSlice(int k){
+    float a = 90;
+    int i = 1;
+    loop [i <= 4]{
+        float p = share[i];
+        if [sel > 0]{ p = ms[sel, i]; }
+        float s = p * 3.6;
+        float mid = a - s / 2;
+        if [i == k]{
+            dis.setObjPos("pie" + i, [230 + cos(mid) * 18, -200 + sin(mid) * 18]) for 200;
+            float cost = 0;
+            if [sel > 0]{ cost = m[sel, 2] * p / 100; } else {
+                int j = 1;
+                loop [j <= 6]{ cost += m[j, 2]; j += 1; }
+                cost = cost * p / 100;
+            }
+            obj.info.Text = dept[i] + " 비용 " + round(cost) + " 만 원";
+        } else {
+            dis.setObjPos("pie" + i, [230, -200]) for 200;
+        }
+        a -= s;
+        i += 1;
+    }
+    if [k == 0]{ obj.info.Text = ""; }
+}

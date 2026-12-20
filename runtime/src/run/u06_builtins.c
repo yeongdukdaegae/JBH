@@ -26,6 +26,49 @@ static int jsonPathOk(const char *p) {   /* ^([\p{L}\p{N}_-]+/)*[\p{L}\p{N}_-]+\
     return 1;
 }
 /* jaw.overWriteFile 로 쓸 수 없는 프로젝트 경로 (코드 · 프로젝트 파일 · 사용자 라이브러리) — 편집기의 noWritePath 와 같음 */
+/* jaw.openExFile 로 연 바깥 파일 (EXE = 전체 경로 · HTML = 파일 이름) — jaw.updateExFile 이 다시 씀 · jaw.exFile */
+static char *XF_PATH;
+/* 파일 종류 검사 — 확장자가 목록에 있어야 하고, 앞 바이트를 아는 종류는 내용도 맞아야 함 · NULL = 맞음 · 아니면 실제 종류 ("" = 모름) */
+static const char *xfMagic(const unsigned char *b, size_t n) {
+    if (n >= 8 && !memcmp(b, "\x89PNG\r\n\x1a\n", 8)) return "png";
+    if (n >= 3 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF) return "jpg";
+    if (n >= 4 && !memcmp(b, "GIF8", 4)) return "gif";
+    if (n >= 2 && b[0] == 'B' && b[1] == 'M') return "bmp";
+    if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4)) return "webp";
+    if (n >= 12 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WAVE", 4)) return "wav";
+    if (n >= 3 && (!memcmp(b, "ID3", 3) || (b[0] == 0xFF && (b[1] & 0xE0) == 0xE0))) return "mp3";
+    if (n >= 4 && !memcmp(b, "OggS", 4)) return "ogg";
+    if (n >= 4 && !memcmp(b, "%PDF", 4)) return "pdf";
+    if (n >= 4 && !memcmp(b, "PK\x03\x04", 4)) return "zip";
+    return "";
+}
+static int xfHasMagic(const char *e) { static const char *K[] = {"png","jpg","jpeg","gif","bmp","webp","wav","mp3","ogg","pdf","zip",NULL}; for (int i = 0; K[i]; i++) if (!strcasecmp(e, K[i])) return 1; return 0; }
+static char *xfCheck(const char *exts, const char *name, const unsigned char *b, size_t n) {   /* NULL = 맞음 · 아니면 오류 글 */
+    const char *dot = strrchr(name, '.'), *sl = strrchr(name, '/'), *bs = strrchr(name, '\\');
+    if (sl && dot < sl) dot = NULL; if (bs && dot < bs) dot = NULL;
+    char ext[32] = ""; if (dot) snprintf(ext, sizeof ext, "%s", dot + 1);
+    const char *q = exts ? exts : ""; int inList = !*q;   /* 종류를 주지 않았으면 확장자와 내용만 맞춰 봄 */
+    while (*q) { while (*q == '|' || *q == ' ' || *q == '*' || *q == '.') q++; const char *e0 = q; while (*q && *q != '|' && *q != ' ') q++;
+        size_t L = (size_t)(q - e0); if (!L) continue;
+        char e[32]; snprintf(e, sizeof e, "%.*s", (int)(L < 31 ? L : 31), e0);
+        if (!strcasecmp(e, ext) || ((!strcasecmp(e, "jpg") || !strcasecmp(e, "jpeg")) && (!strcasecmp(ext, "jpg") || !strcasecmp(ext, "jpeg")))) inList = 1; }
+    if (!inList) return jb_fmt("'%s' 은(는) 고를 수 있는 종류 (%s) 가 아닙니다", name, exts);
+    const char *m = xfMagic(b, n);
+    if (!strcasecmp(ext, "json")) { Value t; char *z = jb_alloc(n + 1); memcpy(z, b, n); z[n] = 0; int ok = json_parse(z, &t); free(z); if (ok == 1) v_free(&t); if (!ok) return jb_fmt("'%s' 은(는) 올바른 JSON 이 아닙니다", name); return NULL; }
+    if (xfHasMagic(ext)) { int same = !strcasecmp(m, ext) || (!strcasecmp(m, "jpg") && !strcasecmp(ext, "jpeg"));
+        if (!same) return *m ? jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용은 %s 파일입니다", name, ext, m) : jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용이 %s 파일이 아닙니다", name, ext, ext); }
+    return NULL;
+}
+const char *jb_exfile(void) { return XF_PATH ? XF_PATH : ""; }
+#ifdef JB_WASM
+__attribute__((import_module("jbw"), import_name("xf_open"))) void jbw_xf_open(const char *exts);
+__attribute__((import_module("jbw"), import_name("xf_state"))) int jbw_xf_state(void);   /* -1 기다림 · 0 취소 · 1 골랐음 */
+__attribute__((import_module("jbw"), import_name("xf_size"))) int jbw_xf_size(void);
+__attribute__((import_module("jbw"), import_name("xf_read"))) void jbw_xf_read(void *buf);
+__attribute__((import_module("jbw"), import_name("xf_name"))) char *jbw_xf_name(void);
+__attribute__((import_module("jbw"), import_name("xf_save"))) void jbw_xf_save(const void *buf, int n, const char *exts);   /* 저장 창 → xf_state 1 저장 · 2 내려받음 · 0 취소 */
+__attribute__((import_module("jbw"), import_name("xf_write"))) int jbw_xf_write(const void *buf, int n);   /* 1 = 파일에 씀 · 2 = 내려받음 · 0 = 못 씀 */
+#endif
 static int noWritePath(const char *p) {
     if (!p || !strncmp(p, "ext/", 4)) return 1;
     const char *x = strrchr(p, '.'); if (!x || strchr(x, '/')) return 0;
@@ -46,6 +89,7 @@ int jb_write_proj(const char *raw, const char *from, const unsigned char *b, siz
 }
 static void writeOut(const char *path, const char *text) { writeOutB(path, (const unsigned char *)text, strlen(text)); }
 static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) return &outs[i]; return NULL; }
+const unsigned char *jb_out_bytes(const char *path, size_t *len) { const Out *o = outOf(path); if (!o) return NULL; *len = o->len; return (const unsigned char *)o->text; }
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
 static void keyStream(unsigned char *k, size_t n) { uint32_t x = 0x6A62786Bu; for (size_t i = 0; i < n; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; k[i] = (unsigned char)((x ^ (uint32_t)(i * 131)) & 255); } }
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -252,6 +296,99 @@ int jaw_call(Node *c, Env *env) {
         writeOutB(path, v.u.dt->b, v.u.dt->n);
         rt_sys("💾 %s ← %zu B", path, v.u.dt->n);
         v_free(&v); free(raw); free(path); return S_OK;
+    }
+    if (!strcmp(n, "openExFile")) {   /* jaw.openExFile("png|jpg") as ("v") = 고르는 창 · jaw.openExFile("C:/a.txt") as ("v") = 그 경로 (EXE) */
+        char *raw = evs(c->args.v[0], env); int isPath = raw[0] != '*' && (strpbrk(raw, "/\\") || (strchr(raw, '.') && !strchr(raw, '|')));
+        unsigned char *b = NULL; size_t bn = 0; char *nm = NULL;
+#ifdef JB_WASM
+        if (isPath) RT(c->args.v[0], "HTML · APK 에서는 경로로 열 수 없습니다 — jaw.openExFile(\"png|jpg\") 처럼 종류를 주면 고르는 창이 뜹니다 (받은 값: \"%s\")", raw);
+        needAsync(c);
+        extern int rt_peer_sleep(double ms, Env *env, Node *c);
+        jbw_xf_open(raw); int xs;
+        while ((xs = jbw_xf_state()) < 0) { int r = rt_peer_sleep(16, env, c); if (r != S_OK) { free(raw); return r; } }
+        if (xs == 1) { bn = (size_t)jbw_xf_size(); b = jb_alloc(bn + 1); jbw_xf_read(b); b[bn] = 0; nm = jbw_xf_name(); }
+#else
+        char line[4096] = "";
+        if (isPath) snprintf(line, sizeof line, "%s", raw);
+        else {
+            needAsync(c);
+            const char *envp = getenv("JB_OPEN_FILE");
+            if (envp) snprintf(line, sizeof line, "%s", envp);
+            else { gil_unlock(); jb_pick_exts = raw; int pk = jb_win_pick(0, NULL, line, sizeof line); jb_pick_exts = NULL; gil_lock(); if (pk <= 0) line[0] = 0; }
+        }
+        size_t L = strlen(line); while (L && (line[L-1] == '\n' || line[L-1] == '\r')) line[--L] = 0;
+        if (*line) {
+            FILE *f = fopen(line, "rb");
+            if (!f) { if (isPath) RT(c->args.v[0], "파일을 열 수 없습니다: %s", line); }
+            else { fseek(f, 0, SEEK_END); long fl = ftell(f); fseek(f, 0, SEEK_SET); if (fl < 0) fl = 0; b = jb_alloc((size_t)fl + 1); bn = fread(b, 1, (size_t)fl, f); b[bn] = 0; fclose(f); nm = jb_strdup(line); }
+        }
+#endif
+        if (nm) {
+            char *ex2 = isPath ? (c->args.n > 1 ? evs(c->args.v[1], env) : NULL) : jb_strdup(raw);
+            char *bad = xfCheck(ex2, nm, b, bn); free(ex2);
+            if (bad) { free(b); free(nm); free(raw); RT(c->args.v[0], "%s", bad); }
+        }
+        free(XF_PATH); XF_PATH = nm;
+        if (nm) {
+            Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v);
+            sl->v = c->asInfo->ty == TY_DATA ? v_data(b, bn) : v_str((const char *)b);
+            rt_sys("📂 %s (%zu B)", nm, bn);
+        } else rt_sys("📂 열기 취소");
+        free(b); free(raw); return S_OK;
+    }
+    if (!strcmp(n, "saveExFile")) {   /* jaw.saveExFile(값, "png|jpg") = 저장 창 · jaw.saveExFile(값, "C:/out/a.png") = 그 경로에 새로 (EXE) — 그 뒤 exFile 이 됨 */
+        Value t = ev(c->args.v[0], env), v = to_data(t); v_free(&t); char *raw = evs(c->args.v[1], env);
+        int isPath = raw[0] != '*' && (strpbrk(raw, "/\\") || (strchr(raw, '.') && !strchr(raw, '|')));
+        const unsigned char *db = v.u.dt->b; size_t dn = v.u.dt->n; char *nm = NULL;
+#ifdef JB_WASM
+        if (isPath) { v_free(&v); RT(c->args.v[1], "HTML · APK 에서는 경로로 저장할 수 없습니다 — jaw.saveExFile(값, \"png\") 처럼 종류를 주면 저장 창이 뜹니다 (받은 값: \"%s\")", raw); }
+        needAsync(c);
+        extern int rt_peer_sleep(double ms, Env *env, Node *c);
+        { const char *m = xfMagic(db, dn); char *bad = NULL;   /* 종류 검사: 내용이 아는 종류면 고를 수 있는 종류 안에 있어야 함 */
+          if (m && *m && *raw) { char fake[64]; snprintf(fake, sizeof fake, "file.%s", m); bad = xfCheck(raw, fake, db, dn); }
+          if (bad) { v_free(&v); free(raw); RT(c->args.v[0], "%s", bad); } }
+        jbw_xf_save(db, (int)dn, raw); int xs;
+        while ((xs = jbw_xf_state()) < 0) { int r = rt_peer_sleep(16, env, c); if (r != S_OK) { v_free(&v); free(raw); return r; } }
+        if (xs > 0) { nm = jbw_xf_name(); if (xs == 2) rt_sys("💾 %s ← %zu B (이 브라우저는 저장 창이 없어 내려받음)", nm, dn); }
+#else
+        char line[4096] = "";
+        if (isPath) snprintf(line, sizeof line, "%s", raw);
+        else {
+            needAsync(c);
+            const char *envp = getenv("JB_SAVE_FILE");
+            if (envp) snprintf(line, sizeof line, "%s", envp);
+            else { gil_unlock(); jb_pick_exts = raw; int pk = jb_win_pick(1, NULL, line, sizeof line); jb_pick_exts = NULL; gil_lock(); if (pk <= 0) line[0] = 0; }
+            size_t L = strlen(line); while (L && (line[L-1] == '\n' || line[L-1] == '\r')) line[--L] = 0;
+            if (*line && !strrchr(line, '.') ) {   /* 확장자 없이 고르면 첫 종류를 붙임 */
+                const char *q = raw; while (*q == '|' || *q == ' ' || *q == '*' || *q == '.') q++;
+                size_t k = strcspn(q, "| "); if (k && L + k + 2 < sizeof line) { line[L] = '.'; memcpy(line + L + 1, q, k); line[L + 1 + k] = 0; }
+            }
+        }
+        if (*line) {
+            char *bad = xfCheck(isPath ? NULL : raw, line, db, dn);
+            if (bad) { v_free(&v); free(raw); RT(c->args.v[0], "%s", bad); }
+            FILE *f = fopen(line, "wb"); int ok = f && fwrite(db, 1, dn, f) == dn; if (f) ok &= fclose(f) == 0;
+            if (!ok) { v_free(&v); free(raw); RT(c->args.v[1], "'%s' 에 저장하지 못했습니다 (없는 폴더 · 읽기 전용 · 다른 프로그램이 쓰는 중)", line); }
+            nm = jb_strdup(line);
+        }
+#endif
+        if (nm) { free(XF_PATH); XF_PATH = nm; rt_sys("💾 %s ← %zu B (새 파일)", nm, dn); }
+        else rt_sys("💾 저장 취소");
+        v_free(&v); free(raw); return S_OK;
+    }
+    if (!strcmp(n, "updateExFile")) {   /* jaw.updateExFile(값) — openExFile 로 연 그 파일에 다시 씀 */
+        if (!XF_PATH) RT(c, "jaw.openExFile 로 연 파일이 없습니다 (취소했거나 아직 열지 않음 · jaw.exFile 이 \"\" 이면 열린 파일 없음)");
+        Value t = ev(c->args.v[0], env), v = to_data(t); v_free(&t);
+#ifdef JB_WASM
+        int r = jbw_xf_write(v.u.dt->b, (int)v.u.dt->n);
+        if (!r) { v_free(&v); RT(c, "'%s' 에 다시 저장하지 못했습니다 (브라우저가 거절함)", XF_PATH); }
+        rt_sys(r == 2 ? "💾 %s ← %zu B (이 브라우저는 파일에 바로 쓰지 못해 같은 이름으로 내려받음)" : "💾 %s ← %zu B", XF_PATH, v.u.dt->n);
+#else
+        FILE *f = fopen(XF_PATH, "wb"); int ok = f && fwrite(v.u.dt->b, 1, v.u.dt->n, f) == v.u.dt->n; if (f) ok &= fclose(f) == 0;
+        if (!ok) { v_free(&v); RT(c, "'%s' 에 다시 저장하지 못했습니다 (쓸 수 없는 폴더 · 읽기 전용 · 다른 프로그램이 쓰는 중)", XF_PATH); }
+        rt_sys("💾 %s ← %zu B", XF_PATH, v.u.dt->n);
+#endif
+        v_free(&v); return S_OK;
     }
     if (!strcmp(n, "openFile")) {
         char *raw = evs(c->args.v[0], env), *path = path_resolve(raw, c->file);

@@ -6,6 +6,7 @@
 #include "gfx/g02_physics2d.c"   /* 콜라이더 · 트리거 · 2D 물리 · 틱 */
 #include "gfx/g03_objects.c"   /* 다시 만들기 · 귀속 · 장면 · 메서드 · 팝업 · 키 · 마우스 · 값 (gfx_value) · 타일맵 · 스피커 · id 인자 */
 #include "gfx/g03b_pip.c"   /* 장면 칸 (dis.setPIPScene) · 칸 장면 run 의 명령 · 값 · 차례 */
+#include "gfx/g03c_input.c"   /* Canvas 입력칸 (can.setInputBox) */
 #include "gfx/g04_objector.c"   /* obJector 3D · optix 명령 (opxCall) · jook 머리 */
 #include "gfx/g05_wak.c"   /* wakppuBall 1 · 2 단계 (말랑함 · 격자 용수철) */
 #include "gfx/g06_jook.c"   /* jook 묶음 (groupize) · 회전 물리 */
@@ -17,5 +18,6 @@
 #include "gfx/g10b_water.c"   /* Terra 큰 물 (바다 · 호수 · 파도 · jook.setFloat) */
 #include "gfx/g10c_fog.c"   /* 점 안개 (oje · dis.setFog) */
 #include "gfx/g12_emu.c"   /* Emulator 편집 채널 (gfx_emu_cmd · 손잡이 · 도구) */
+#include "gfx/g12b_table.c"   /* 표 (dis.setGraph) */
 #include "gfx/g13_dispatch.c"   /* 명령 나눠 보내기 (ojeCall · gfxCallInner) */
 #include "gfx/g14_keframe.c"   /* 사용자 라이브러리 오브젝트 접근 · KefRame (키프레임 · 뼈 · 카메라 애니메이션) */

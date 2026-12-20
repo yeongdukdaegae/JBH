@@ -132,6 +132,12 @@ static double wheelSum;                        /* can.Wheel — 휠 · 터치패
 static struct { int sc; char names[4][24]; int n; } held[64]; static int nHeld;
 static struct { char name[24]; long f; } taps[64]; static int nTaps;
 static double downAt[16][4]; static int nDown;   /* id, x, y, f */
+void rd_units_win(double ux, double uy, double *x, double *y, double *k) {   /* toUnits 의 반대 (UI 단위 → 창 좌표 · k = 단위 하나의 창 픽셀) */
+    int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
+    int ow = pw, oh = ph; if (ren) SDL_GetRendererOutputSize(ren, &ow, &oh);
+    double sx = w ? (double)ow / w : 1, sy = h ? (double)oh / h : 1, u = unitPx();
+    *x = (ux * u + pw / 2.0) / sx; *y = (ph / 2.0 - uy * u) / sy; *k = u / sx;
+}
 static void toUnits(int x, int y, double *ux, double *uy) {
     int w = RT_OPT.winW, h = RT_OPT.winH; if (win) SDL_GetWindowSize(win, &w, &h); int pw, ph; pixSize(&pw, &ph);
     int ow = pw, oh = ph; if (PGV.w && ren && pg_on()) SDL_GetRendererOutputSize(ren, &ow, &oh), PGV.on = 1, pixSize(&pw, &ph);   /* PageJaw 게임 칸: 창 픽셀 → 칸 안 */
@@ -343,8 +349,15 @@ static void keyNames(SDL_Keysym ks, char out[4][24], int *n) {
     static const struct { SDL_Keycode k; const char *n; } CODE[] = {{',', "comma"},{'.', "period"},{'/', "slash"},{';', "semicolon"},{'\'', "quote"},{'[', "bracketleft"},{']', "bracketright"},{'\\', "backslash"},{'-', "minus"},{'=', "equal"},{'`', "backquote"},{0, NULL}};
     for (int i = 0; CODE[i].n; i++) if (CODE[i].k == k && *n < 4) snprintf(out[(*n)++], 24, "%s", CODE[i].n);
 }
+static int inbTypeKey(const char *k) {   /* 입력칸을 고른 동안 게임에 0 으로 보이는 키 (글자 · 지우기 · 화살표 · Enter · Tab · Esc) */
+    if (!k[0] || !k[1] || ((unsigned char)k[0] >= 0x80)) return 1;
+    static const char *const T[] = {"space","backspace","delete","enter","tab","escape","left","right","up","down","home","end","comma","period","slash","semicolon","quote","bracketleft","bracketright","backslash","minus","equal","backquote",NULL};
+    for (int i = 0; T[i]; i++) if (!strcmp(T[i], k)) return 1;
+    return 0;
+}
 int in_key(const char *canon) {
     if (!opened) return 0;
+    if (gfx_inb_focus() && inbTypeKey(canon)) return 0;
     for (int i = 0; i < nHeld; i++) for (int q = 0; q < held[i].n; q++) if (!strcmp(held[i].names[q], canon)) return 1;
     for (int i = 0; i < nTaps; i++) if (!strcmp(taps[i].name, canon) && RT_FRAME <= taps[i].f + 1) return 1;
     return 0;
@@ -435,8 +448,9 @@ static const char *codeAlias(const char *k) {   /* 한 글자 키의 다른 이�
 }
 void rd_inject(const char *key, int down) {
     if (!strncmp(key, "move@", 5)) { double x = 0, y = 0; sscanf(key + 5, "%lf;%lf", &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); return; }
-    if (!strncmp(key, "text@", 5)) { if (down) ti_append(key + 5); return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
-    if (!strcmp(key, "enter") && down) ti_enter();
+    if (!strncmp(key, "text@", 5)) { if (down) { if (gfx_inb_focus()) gfx_inb_text(key + 5); else ti_append(key + 5); } return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
+    if (!strcmp(key, "enter") && down) { if (gfx_inb_focus()) gfx_inb_key(INK_ENTER, 0, 0); else ti_enter(); }
+    if (down && gfx_inb_focus()) { static const char *const KN[] = {"left","right","up","down","home","end","backspace","delete",NULL,"tab","escape"}; for (int i = 0; i < 11; i++) if (KN[i] && !strcmp(KN[i], key)) gfx_inb_key(i + 1, 0, 0); }
     if (!strncmp(key, "wheel@", 6)) { if (down) wheelSum += atof(key + 6); return; }   /* wheel@칸 — can.Wheel 의 시험 */
     if (!strncmp(key, "touch@", 6) || !strncmp(key, "tmove@", 6)) {   /* touch@번호;x;y (:d 닿음 · :u 뗌) · tmove@번호;x;y — 손가락 시험 (화면 단위) */
         int fid = 0; double x = 0, y = 0; sscanf(key + 6, "%d;%lf;%lf", &fid, &x, &y); fid += 2;
@@ -447,8 +461,8 @@ void rd_inject(const char *key, int down) {
     }
     if (!strncmp(key, "click@", 6)) {   /* click@x;y (화면 단위) */
         double x = 0, y = 0; sscanf(key + 6, "%lf;%lf", &x, &y);
-        if (down) ptrDown(1, x, y);
-        else { ptrUp(1, x, y); int pw, ph; pixSize(&pw, &ph); double u = unitPx(); linkClick(x * u + pw / 2.0, ph / 2.0 - y * u); }   /* 링크 [[…]] 도 */
+        if (down) { gfx_inb_ptr(0, x, y); ptrDown(1, x, y); }
+        else { gfx_inb_ptr(2, x, y); ptrUp(1, x, y); int pw, ph; pixSize(&pw, &ph); double u = unitPx(); linkClick(x * u + pw / 2.0, ph / 2.0 - y * u); }   /* 링크 [[…]] 도 */
         return;
     }
     int hi = -1; for (int q = 0; q < nHeld; q++) if ((held[q].n && !strcmp(held[q].names[0], key))) hi = q;
@@ -500,6 +514,7 @@ void rd_poll(void) {
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */
+        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_r && (e.key.keysym.mod & KMOD_ALT) && emu_embedded()) { if (!e.key.repeat) { void emu_rec_req(void); emu_rec_req(); } continue; }   /* Alt+R = 매크로 녹화 시작 / 끝 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
         if (!emu_live_input() && (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP || e.type == SDL_TEXTINPUT || e.type == SDL_TEXTEDITING || e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP)) continue;   /* 지점까지 재생하는 동안은 실제 입력을 받지 않음 */
         if (!EMU_EDIT && emu_active()) {   /* 우클릭 · 가운데 클릭 (게임은 왼쪽 단추만 씀) = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
@@ -520,7 +535,7 @@ void rd_poll(void) {
             if (wd) continue;
         }
         if ((e.type == SDL_KEYDOWN && !e.key.repeat) || e.type == SDL_KEYUP) { char nm[4][24]; int n; keyNames(e.key.keysym, nm, &n); if (n) emu_key(nm[0], e.type == SDL_KEYDOWN); }   /* Emulator 입력 기록 (JDH_RUN_REC) */
-        if (e.type == SDL_TEXTINPUT && ti_on() && !(SDL_GetModState() & KMOD_CTRL)) emu_text(e.text.text);
+        if (e.type == SDL_TEXTINPUT && (ti_on() || gfx_inb_focus()) && !(SDL_GetModState() & KMOD_CTRL)) emu_text(e.text.text);
 #endif
 #ifndef JB_WASM
         if (pg_on() && ren && pageEvent(&e)) continue;   /* PageJaw: 스크롤 · 단추 · 링크 (게임 칸 밖) */
@@ -529,7 +544,13 @@ void rd_poll(void) {
         case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
         case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
 #ifndef JB_WASM   /* wasm 은 jbw.mjs 의 글자 칸이 맡음 */
-            if (ti_on()) {   /* jaw.textInput — Backspace · Enter · Ctrl+V · Ctrl+C (textin.c) */
+            if (gfx_inb_focus()) {   /* Canvas 입력칸 (g03c) */
+                SDL_Keycode k = e.key.keysym.sym; int ctl = (e.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) != 0, sh = (e.key.keysym.mod & KMOD_SHIFT) != 0;
+                int ik = k == SDLK_LEFT ? INK_LEFT : k == SDLK_RIGHT ? INK_RIGHT : k == SDLK_UP ? INK_UP : k == SDLK_DOWN ? INK_DOWN : k == SDLK_HOME ? INK_HOME : k == SDLK_END ? INK_END
+                    : k == SDLK_BACKSPACE ? INK_BS : k == SDLK_DELETE ? INK_DEL : (k == SDLK_RETURN || k == SDLK_KP_ENTER) ? INK_ENTER : k == SDLK_TAB ? INK_TAB : k == SDLK_ESCAPE ? INK_ESC
+                    : ctl && k == SDLK_a ? INK_A : ctl && k == SDLK_c ? INK_C : ctl && k == SDLK_x ? INK_X : ctl && k == SDLK_v ? INK_V : 0;
+                if (ik && !(ik == INK_ENTER && e.key.repeat)) gfx_inb_key(ik, ctl, sh);
+            } else if (ti_on()) {   /* jaw.textInput — Backspace · Enter · Ctrl+V · Ctrl+C (textin.c) */
                 SDL_Keycode k = e.key.keysym.sym; int ctl = (e.key.keysym.mod & KMOD_CTRL) != 0;
                 if (k == SDLK_BACKSPACE) ti_backspace();
                 else if ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !e.key.repeat) ti_enter();
@@ -539,8 +560,8 @@ void rd_poll(void) {
 #endif
             break;
 #ifndef JB_WASM
-        case SDL_TEXTINPUT: if (ti_on() && !(SDL_GetModState() & KMOD_CTRL)) ti_append(e.text.text); break;
-        case SDL_TEXTEDITING: ti_compose(e.edit.text); break;
+        case SDL_TEXTINPUT: if (SDL_GetModState() & KMOD_CTRL) break; if (gfx_inb_focus()) gfx_inb_text(e.text.text); else if (ti_on()) ti_append(e.text.text); break;
+        case SDL_TEXTEDITING: if (gfx_inb_focus()) gfx_inb_comp(e.edit.text); else ti_compose(e.edit.text); break;
 #endif
         case SDL_KEYUP: keyUp(e.key.keysym); break;
         case SDL_WINDOWEVENT:
@@ -548,9 +569,9 @@ void rd_poll(void) {
             else if (e.window.event == SDL_WINDOWEVENT_ENTER) mIn = 1;
             else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { nHeld = 0; nTaps = 0; }
             break;
-        case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); EMU(emu_ptr(0, x, y)); mIn = 1; mx = x; my = y; ptrMove(1, x, y); break; }
-        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(1, x, y)); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
-        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(2, x, y)); ptrUp(1, x, y);
+        case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); EMU(emu_ptr(0, x, y)); mIn = 1; mx = x; my = y; gfx_inb_ptr(1, x, y); ptrMove(1, x, y); break; }
+        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(1, x, y)); gfx_inb_ptr(0, x, y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
+        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(2, x, y)); gfx_inb_ptr(2, x, y); ptrUp(1, x, y);
             if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) { int w = 1, h = 1, pw, ph; if (win) SDL_GetWindowSize(win, &w, &h); pixSize(&pw, &ph); linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1)); } } break;
         case SDL_MOUSEWHEEL: {   /* 1 = 휠 한 칸 위 (터치패드는 소수 · 뒤집힌 설정이면 되돌림) */
 #ifdef JB_WASM
