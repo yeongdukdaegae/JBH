@@ -10,8 +10,10 @@
 改進
 - Emulator 巨集: 巨集視窗移到遊戲畫面左側的面板 · 用「巨集」按鈕開關 · 每個巨集只有用 ▸ 展開時才顯示指令 · 指令說明也只在展開時顯示 · 面板與執行 · 程式碼區之間有分隔線 (拖曳可調寬度)
 - Emulator 錄製快捷鍵: Alt+R 開始錄製 · Alt+Space 切換暫停 (暫停的時間不會被記錄) · Alt+R 結束錄製 — 在 Dev. 和遊戲畫面中都可用
+- 應用程式圖示: JawBreaker Dev. (Windows · macOS · Linux · 安裝程式) 使用與網站相同的圖示 — 黑色底板改為圓角
 修正
 - Dev.：把檔案拖入編輯器時插入的路徑不再帶引號
+- colliders: obj.id.isCollided · collidedObjId · collidedPointX/Y 現在涵蓋上一整格 (以前只看最後 4 ms 的物理步, 彈跳這類短暫接觸常讀成 0)
 0.10.4
 新增
 - 類別 (執行者): jaw.setClass("id") — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · run belongClass("a", "b"){ } (或 run 內 jaw.belongToClass("a");) 把 run 設為類別的部件 (一個 run 可屬於多個類別) · jaw.hookClass("id") to ("物件") = 每個物件各一個 (變數各自獨立 · id "&" · obj. = 該物件) · 僅在該物件存在時存在 · jaw.runClass("id") = 像函式一樣把部件 run 各執行一次

@@ -10,8 +10,10 @@
 개선
 - Emulator 매크로: 매크로 창을 게임 화면 왼쪽 칸으로 옮김 · 「매크로」 단추로 열고 닫음 · 매크로마다 ▸ 를 눌러 명령을 펼칠 때만 보임 · 명령어 도움말도 펼칠 때만 · 칸과 실행 · 코드 칸 사이 경계선 (끌어서 너비 조절)
 - Emulator 녹화 단축키: Alt+R 녹화 시작 · Alt+Space 일시 정지 전환 (멈춘 시간은 기록 안 됨) · Alt+R 녹화 끝 — Dev. 와 게임 화면 어디에서나
+- 앱 아이콘: JawBreaker Dev. (Windows · macOS · 리눅스 · 설치 프로그램) 가 사이트와 같은 아이콘을 씀 — 검은 판의 모서리가 둥글어짐
 고침
 - Dev. 파일을 편집기로 끌어 놓을 때 경로를 따옴표 없이 넣음
+- colliders: obj.id.isCollided · collidedObjId · collidedPointX/Y 가 지난 프레임 전체를 봄 (마지막 4 ms 물리 걸음만 봐서 튕김처럼 잠깐 닿으면 0 으로 읽히던 것)
 0.10.4
 추가
 - 클래스 (실행자): jaw.setClass("id") — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음 · run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) 로 run 을 클래스의 부품으로 (한 run 이 여러 클래스에) · jaw.hookClass("id") to ("오브젝트") = 오브젝트마다 따로 하나 (변수도 따로 · id "&" · obj. = 그 오브젝트) · 그 오브젝트가 있을 때만 존재 · jaw.runClass("id") = 부품 run 들을 함수처럼 한 번씩
