@@ -177,6 +177,11 @@
 //   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
 //   solve(f(x), x = 1)                  x where f(x) = 0 — Newton from the start value (slope by symbolic derivative) · error if no root is found (x² + 1)
 //   solve(f(x), x = 0, 2)               root inside [a, b] (f(a) and f(b) must differ in sign) — bisection to the last digit · a break (1/x at 0) is an error
+//   itg(f(x), x = 0, 3)                 definite integral ∫[a, b] f(x) dx (signed area · a > b flips the sign) — inf · -inf allowed as ends (itg(…, x = 0, inf))
+//   · tanh-sinh double-exponential quadrature: points crowd toward the ends, so functions infinite at an end work too (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · infinite ranges use exp-sinh
+//   · breaks inside the range (jumps floor · kinks |x| · 0/0 sin x / x) are found and split there — close to the last double digit (about 1e-15)
+//   · divergence (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · outside the domain (sqrt of a negative) · oscillation on an infinite range (sin x) are errors
+//   · functions made with func (even with loops) work — called at each x · the indefinite integral itg(f(x)) is not there yet
 //   · the final pick evaluates f in double-double — of neighbouring doubles, the one truly closest to the root (solve(x * x - 2, x = 1) is the same double as sqrt(2))
 //   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
 //   · everything else is tried symbolically first: substitution · 0/0 and ∞/∞ by L'Hôpital (differentiate top and bottom) · 0·∞, 1^∞, 0^0 rewritten · x → ±∞ via x = 1/t — exact to the last digit of a double

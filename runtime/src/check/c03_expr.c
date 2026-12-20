@@ -505,6 +505,21 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             L->ty = TY_LIST; L->asList = 1;
             e->symQ = 8; return e->ty = TY_LIST;
         }
+        if (!e->lib && !uf && !strcmp(e->name, "itg")) {   /* itg(f(x), x = a, b) 정적분 (0.11.1 · advmath.c) */
+            const char *use = "itg(x * x, x = 0, 3)";
+            if (e->args.n < 3) E(e, "부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) 은 아직 없습니다 — 정적분은 %s 처럼 식 · x = 아래 끝 · 위 끝 (inf · -inf 도 됨)", use);
+            if (e->args.n > 3) E(e, "itg 는 %s 처럼 식 · x = 아래 끝 · 위 끝 을 넣습니다 (받은 값: %d개)", use, e->args.n);
+            for (int i = 0; i < 3; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — %s", e->args.v[i]->argKey, use);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x")) E(e->args.v[1], "itg 의 둘째 값은 x = 아래 끝 입니다 — %s (받은 것: %s)", use, e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");
+            int t = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "itg 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+            for (int i = 1; i < 3; i++) {
+                Node *a = e->args.v[i];
+                int isInf = (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf"));
+                if (isInf && !look(jb_in("inf"), sc, ns)) continue;
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "itg 의 구간 끝은 숫자 · inf · -inf 입니다 (받은 형식: %s)", tyTxt(ta, a));
+            }
+            e->symQ = 9; return e->ty = TY_FLOAT;
+        }
         if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
             if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);
             for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) solve 의 둘째 값에만 씁니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2)", e->args.v[i]->argKey);
