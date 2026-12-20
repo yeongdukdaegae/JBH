@@ -299,5 +299,8 @@
   "S_SET_FONT": "编辑器字体",
   "S_FONT_IMPORT": "导入字体…",
   "S_FONT_BAD": "无法读取字体文件 (.ttf · .otf · .ttc)",
-  "S_FONT_SET": "编辑器字体: %ls"
+  "S_FONT_SET": "编辑器字体: %ls",
+  "S_DIRSYNC": "文件夹刷新",
+  "S_DS_SEC": "%d 秒",
+  "S_DS_HINT": "按设定的间隔重新读取项目文件夹，在文件列表中显示在外部更改的文件和文件夹。"
 }

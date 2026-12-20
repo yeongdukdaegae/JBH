@@ -1,3 +1,17 @@
+0.10.5
+新增
+- Canvas 輸入框: can.setInputBox([x, y], [w, h], "id", "提示文字", 顏色) — 螢幕上的文字輸入框 (點擊選取 · 閃爍游標 · 選取 · 複製 · 貼上 · 輸入法 · Tab 到下一個 · Enter = can.input.id.done) · 內容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 選取期間 isKeyInput 對輸入鍵回傳 0 · HTML 使用裝置輸入法 · 螢幕鍵盤
+- dis.setObjFan([x, y], "id", 半徑, 張角, 朝向, 顏色) 扇形物件 · dis.setFanAngle (簡寫 setFA) 改張角 · dis.setFanPivot (簡寫 setFP) 改朝向 (繞頂點) · 兩者都支援 for ms + 緩動類型 (例: dis.setFanAngle("id", 240, 3) for 500;) — Lite 也有
+- dis.saveAsSvg("id", "路徑.svg") — 把物件和子物件存成 SVG 向量圖 (矩形 · 圓 · 多邊形 · 扇形 · 文字)
+- dis.setGraph([x, y], [寬, 高], "id", [欄數, 列數], …) 表格 (4 · 5 · 9 · 10 個值 · 欄寬比例 · 線寬 · 強調 [x, 0] 欄 · [0, y] 列 · 線 · 格子 · 強調顏色) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (用矩陣填入)
+- Dev. 設定「資料夾重新整理」(關 · 1 · 3 (預設) · 10 · 30 秒): 在外部變更的檔案與資料夾會重新顯示在檔案清單中 (僅在有變化時重新讀取)
+- 外部檔案: jaw.openExFile("png|jpg") as ("變數") 選擇視窗 · jaw.openExFile("C:/a.png") 路徑 (EXE) · jaw.saveExFile(值, "png") 另存為新檔案 (儲存視窗 · 路徑僅 EXE) · jaw.updateExFile(值) 再次儲存 · jaw.exFile — 檢查副檔名與內容類型 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- 函式庫 (.jbx) 權限 files.write (寫入專案檔案 · jdh_file_write) · store (儲存區 · jdh_store_set / get / remove / append) — 引擎 1.9.3
+改進
+- Emulator 巨集: 巨集視窗移到遊戲畫面左側的面板 · 用「巨集」按鈕開關 · 每個巨集只有用 ▸ 展開時才顯示指令 · 指令說明也只在展開時顯示 · 面板與執行 · 程式碼區之間有分隔線 (拖曳可調寬度)
+- Emulator 錄製快捷鍵: Alt+R 開始錄製 · Alt+Space 切換暫停 (暫停的時間不會被記錄) · Alt+R 結束錄製 — 在 Dev. 和遊戲畫面中都可用
+修正
+- Dev.：把檔案拖入編輯器時插入的路徑不再帶引號
 0.10.4
 新增
 - 類別 (執行者): jaw.setClass("id") — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · run belongClass("a", "b"){ } (或 run 內 jaw.belongToClass("a");) 把 run 設為類別的部件 (一個 run 可屬於多個類別) · jaw.hookClass("id") to ("物件") = 每個物件各一個 (變數各自獨立 · id "&" · obj. = 該物件) · 僅在該物件存在時存在 · jaw.runClass("id") = 像函式一樣把部件 run 各執行一次

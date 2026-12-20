@@ -51,6 +51,23 @@
 //   can.TouchedObj               id of the object under the mouse (touch) now (string · "" if none) — UI first · then 3D models (the model id, not the face) · then 2D objects
 //                                · Canvas (buttons · setUi · scenes · isMouseTouched) works in 3D scenes too
 //
+// ── Input boxes (receiving typed text) ─────────────
+//   can.setInputBox([x, y], [w, h], "id", "placeholder", #color);   a text input box on the screen (UI) — centre [x, y] · size [w, h] · box background colour
+//                                · click the box to focus it (blinking caret) · click an empty spot or Esc = unfocus · Tab = next box (creation order · Shift+Tab previous)
+//                                · ← → Home End · click places the caret · Shift+arrows / drag = select · Ctrl+A · C · X · V · IME input (composing text is underlined)
+//                                · "placeholder" is shown faintly while empty and not focused · long text scrolls toward the caret
+//                                · while a box is focused jaw.isKeyInput returns 0 for letter · arrow · Enter · Tab · Esc keys (so the game does not move along)
+//                                · text size · colour = dis.setText([x, y], "", "id", size, outline, color); (default: fits the box height · black/white by background)
+//                                · alpha · colour · layer · removal like any object (setObjAlpha · setObjColor · setObjLayer · removeObj)
+//   can.setInputMode("id", "text");   "text" (default) · "number" (digits · - · . only) · "password" (shown as ● · cannot be copied) · "multi" (several lines · Enter = new line · Ctrl+Enter = done)
+//   can.setInputMax("id", n);    maximum number of characters (one Korean syllable = 1 · 0 = none)
+//   can.setInputText("id", "text"); replaces the content ("" = clear)
+//   can.focusInput("id");        focuses that box (caret at the end) · can.focusInput(""); = unfocus
+//   can.input.id.text            the box's text (string · characters still being composed are left out)
+//   can.input.id.done            1 after Enter (bit) — back to 0 once read · e.g. if [can.input.name.done]{ print(can.input.name.text); }
+//   can.FocusedInput             id of the focused box (string · "" if none)
+//                                · HTML · APK: a hidden input is moved over the box so the device IME · on-screen keyboard is used (number = numeric keyboard)
+//
 // ── Scenes ─────────────────────────────
 //   can.setUpScene();            enable scenes (before any scene command!) — the current screen is the first scene (no name)
 //                                · objects that already exist belong to the first scene

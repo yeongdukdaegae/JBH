@@ -41,7 +41,9 @@
 "setTilemap": "setT",
 "setFogTexture": "setFT",
 "setFogRise": "setFR",
-"setFogWind": "setFW"
+"setFogWind": "setFW",
+"setFanAngle": "setFA",
+"setFanPivot": "setFP"
 },
 "obJector": {
 "setPolyPanel": "setPP",

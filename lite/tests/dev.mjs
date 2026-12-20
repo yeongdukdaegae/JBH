@@ -74,7 +74,7 @@ ok(gl.some(x=>x.includes('total=7 name=hello')),'exported game runs the library'
 // ---- 엔진 기능 (그리기 · 오브젝트 · 파일) — tests/libs/Probe · 실행기(EXE) 와 같은 결과여야 함 (CI 의 EXE 시험과 같은 main.jb) ----
 await pg.evaluate(a=>{files['lib/Probe.jbx']=bytesToDataUrl('Probe.jbx',new Uint8Array(a[0]));files['data.txt']=a[1];},[[...fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')],fs.readFileSync(ROOT+'/tests/fixtures/probe-data.txt','utf8')]);
 const PROBE=fs.readFileSync(ROOT+'/tests/fixtures/probe-main.jb','utf8');
-A=await runAsk(PROBE,'신뢰 · 파일 읽기 허락',1500);L=A.L;
+A=await runAsk(PROBE,'신뢰 · 파일 허락',1500);L=A.L;
 ok(/화면에 그리기/.test(A.msg)&&/오브젝트 읽기/.test(A.msg)&&/오브젝트 바꾸기/.test(A.msg)&&/파일 읽기/.test(A.msg),'trust window lists the permissions');console.log(L.map(x=>'    | '+x).join('\n'));
 const EXPECT=['look exists=1 px=10 py=20 sw=80 color=#5c68ff text=-','nope exists=0 color=-','lbl text=hello','after pos=[100, -50] color=#ff8800 text=bye scale=[40, 40]','file size=18 head=line one/line two/','ext size=-1','follow tail=[200, -50] frames>0='];
 for(const e of EXPECT)ok(L.some(x=>x.startsWith(e)),'probe: '+e);
@@ -112,7 +112,7 @@ ok(T==='라이브러리를 신뢰하겠습니까?','import → trust window');
 await pg.locator('#m-btns button',{hasText:'취소'}).first().click();await pg.waitForTimeout(300);
 ok(await pg.evaluate(()=>!files['lib/Probe.jbx']),'cancel → not added');
 await pg.setInputFiles('#jbxin',{name:'Probe-0.1.0.jbx',mimeType:'application/octet-stream',buffer:fs.readFileSync(ROOT+'/tests/fixtures/dev-Probe.jbx')});
-await pg.waitForTimeout(500);await pg.locator('#m-btns button',{hasText:'파일 읽기는 막음'}).first().click();await pg.waitForTimeout(300);
+await pg.waitForTimeout(500);await pg.locator('#m-btns button',{hasText:'파일은 막음'}).first().click();await pg.waitForTimeout(300);
 ok(await pg.evaluate(()=>!!files['lib/Probe.jbx']),'trust → added as lib/Probe.jbx (file name from the id)');
 console.log('  log:',(await logs()).slice(-1)[0]);
 // 프로젝트에 파일로 넣어도 (불러오기 · 끌어 놓기) 같은 창

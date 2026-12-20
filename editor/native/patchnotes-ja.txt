@@ -1,3 +1,17 @@
+0.10.5
+追加
+- Canvas 入力欄: can.setInputBox([x, y], [w, h], "id", "案内文", 色) — 画面に文字入力欄 (押すと選択 · 点滅カーソル · 範囲選択 · コピー · 貼り付け · IME · Tab で次の欄 · Enter = can.input.id.done) · 内容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 選択中 isKeyInput は文字キーに 0 · HTML は端末の IME · 画面キーボード
+- dis.setObjFan([x, y], "id", 半径, 開き角, 向き, 色) 扇形オブジェクト · dis.setFanAngle (略称 setFA) で開き角 · dis.setFanPivot (略称 setFP) で向き (頂点が軸) · どちらも for ms + イージングの種類 (例: dis.setFanAngle("id", 240, 3) for 500;) — Lite も
+- dis.saveAsSvg("id", "パス.svg") — オブジェクトと子を SVG ベクター画像で保存 (四角 · 円 · 多角形 · 扇形 · 文字)
+- dis.setGraph([x, y], [幅, 高さ], "id", [列数, 行数], …) 表 (値 4 · 5 · 9 · 10 個 · 列幅の比 · 線の太さ · 強調 [x, 0] 列 · [0, y] 行 · 線 · セル · 強調色) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (行列で埋める)
+- Dev. 設定「フォルダー更新」(オフ · 1 · 3 (既定) · 10 · 30秒): 外で変えたファイル · フォルダーをファイル一覧に再表示 (変わったときだけ読み直す)
+- 外部ファイル: jaw.openExFile("png|jpg") as ("変数") 選択ウィンドウ · jaw.openExFile("C:/a.png") パス (EXE) · jaw.saveExFile(値, "png") 新しいファイルとして保存 (保存ウィンドウ · パスは EXE) · jaw.updateExFile(値) もう一度保存 · jaw.exFile — 拡張子と内容の種類を検査 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- ライブラリ (.jbx) 権限 files.write (プロジェクトのファイルを書く · jdh_file_write) · store (ストア · jdh_store_set / get / remove / append) — エンジン 1.9.3
+改善
+- Emulator マクロ: マクロ窓をゲーム画面の左の欄へ移動 · 「マクロ」ボタンで開閉 · 各マクロは ▸ で展開したときだけコマンドを表示 · コマンドの説明も展開したときだけ · 欄と実行 · コード欄の間に境界線 (ドラッグで幅を変更)
+- Emulator 記録キー: Alt+R 記録開始 · Alt+Space 一時停止の切り替え (止めた時間は記録しない) · Alt+R 記録終了 — Dev. とゲーム画面のどちらでも
+修正
+- Dev.: エディターにファイルをドロップしたとき、パスを引用符なしで入れる
 0.10.4
 追加
 - クラス (実行者): jaw.setClass("id") — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · run belongClass("a", "b"){ } (または run 内 jaw.belongToClass("a");) で run をクラスの部品に (一つの run が複数クラスに) · jaw.hookClass("id") to ("オブジェクト") = オブジェクトごとに一つずつ (変数も別 · id "&" · obj. = そのオブジェクト) · そのオブジェクトがある間だけ存在 · jaw.runClass("id") = 部品 run を関数のように一回ずつ

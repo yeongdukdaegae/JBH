@@ -48,6 +48,7 @@ typedef struct {   /* 제어 파일 (Emulator 의 emulator.c 와 같은 배치) 
     char cmd[1024];         /* pick · info · list · set · cam · outline · collider (gfx.c gfx_emu_cmd) */
     char reply[32768];
     volatile int fullReq;   /* 끼운 게임 창에서 F11 → 1 늘림 (플러그인이 전체화면 켬 / 끔) */
+    volatile int recReq;    /* 끼운 게임 창에서 Alt+R → 1 늘림 (플러그인이 매크로 녹화 시작 / 끝) */
 } EmuCtl;
 static EmuCtl *CT; static int lastSeq, lastStop, REPAINT;
 int emu_repaint(void) { int r = REPAINT; REPAINT = 0; return r; }   /* 편집 명령 뒤 한 번 다시 그림 (일시 정지 중에는 게임 시계가 멈춰 화면을 그리지 않으므로) */
@@ -264,6 +265,7 @@ void emu_poll(void) {
 #endif
 }
 void emu_full_req(void) { if (CT && emu_embedded()) CT->fullReq++; }   /* F11 (render.c) */
+void emu_rec_req(void) { if (CT && emu_embedded()) CT->recReq++; }     /* Alt+R (render.c) */
 void emu_pause_set(int on) { on = on ? 1 : 0; rt_pause(on); if (CT) CT->pause = on; }   /* 오버레이를 열면 멈춤 · 닫으면 되돌림 */
 /* 일시 정지 켬 / 끔 (Alt+Space) — 제어 파일에도 (플러그인 단추가 같은 상태를 보게) */
 void emu_toggle_pause(void) {

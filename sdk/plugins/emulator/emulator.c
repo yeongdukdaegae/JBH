@@ -5,7 +5,7 @@
  *   ② ▶ 실행 (🐞 도) = 게임 창이 이 탭 안에 끼워져 돎 (cvNative → 실행기의 JDH_RUN_EMBED · Windows = HWND · 리눅스 = X11 창)
  *      「일시 정지」 · Alt+Space = 게임 시계째 멈춤 / 계속 · 「배속」 = 0.25× ~ 8×
  *   ③ 「지점 저장」 = 처음부터 지금까지의 입력 + 처음 파일 상태 + 난수 씨 · 9개까지 · 「지점 불러오기」 = 그 지점까지 다시 재생한 뒤 멈춤
- *   ④ 「매크로 생성」 = 「매크로」 탭: 5개 (사용자 설정 폴더/emulator/<일련번호>/macros) · 줄 코드 (JB · 파이썬 형식) · 편집은 Dev. 편집기에서 (Ctrl+S 로 반영)
+ *   ④ 「매크로」 = 실행 창 왼쪽 칸 (켜고 끔): 5개 (프로젝트/emulator/macros) · 줄마다 ▸ 로 명령 줄 펼치기 · 명령어 도움말도 펼칠 때만 · 줄 코드 (JB · 파이썬 형식) · 편집은 Dev. 편집기에서 (Ctrl+S 로 반영)
  *   ⑤ 화면 해상도 = Dev. 설정 「기능」 탭의 「Emulator 화면」 단추 (가로×세로 · 0 = 탭에 맞춤)
  *   ⑥ 「편집」 (시범적 기능) = 일시 정지한 채 오브젝트를 고르고 손잡이로 옮기기 · 돌리기 · 크기 · 피벗 — 오른쪽 칸 (칸을 누르면 값 입력)
  *      「오브젝트」 도구 창 (왼쪽 줄) = 실행 중인 오브젝트 트리 · 누르면 강조 + ModelList 에 그것만
@@ -40,7 +40,7 @@ static const JdhHost *H;
 static const char *T(const char *key) { const char *s = H && H->uTr ? H->uTr("emulator", key) : NULL; return s ? s : key; }   /* 보이는 글 = lang/<언어>.json */
 static void logf_(const char *fmt, ...) { char b[2048]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); H->uLog(b); }
 static void stf(const char *fmt, ...) { char b[1024]; va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof b, fmt, ap); va_end(ap); H->uStatus(b); }
-static int TAB, MACT, OBJP;            /* cv 창 번호: 탭 · 매크로 탭 · 오브젝트 도구 창 */
+static int TAB, OBJP;            /* cv 창 번호: 탭 · 오브젝트 도구 창 */
 static int SC = 100;                   /* 화면 배율 % */
 static int S(int v) { return v * SC / 100; }
 static uint32_t *SHOT; static int SW, SH;   /* 미리보기 그림 (0x00RRGGBB) */
@@ -119,7 +119,7 @@ static unsigned long long rnd64(void) {
 
 /* ---- 제어 파일 (runtime/src/emu.c 의 EmuCtl 과 같은 배치 · Windows = 파일 매핑 · 그 밖 = mmap) ---- */
 typedef struct { int magic; volatile int pause, paused, macroSeq, macroStop, macroRun; volatile double vt; volatile int replaying, pid, frames, speed; char macro[8192];
-    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; volatile int fullReq; } EmuCtl;   /* fullReq = 게임 창에서 F11 */
+    volatile int cmdSeq, cmdDone; char cmd[1024]; char reply[32768]; volatile int fullReq, recReq; } EmuCtl;   /* fullReq = 게임 창에서 F11 */
 static EmuCtl *CT;
 static void ctlMap(void) {
     if (CT) return;
@@ -427,7 +427,7 @@ static void onRunEnd(void) {
 /* ---- 그리기 도움 (누를 곳 표 · 단추 · 글) ---- */
 typedef struct { int x, y, w, h, id; } Hit;
 typedef struct { Hit h[160]; int n, hov, down; } HitTab;
-static HitTab HTAB, HMAC, HOBJ;
+static HitTab HTAB, HOBJ;
 static void hitAdd(HitTab *t, int x, int y, int w, int h, int id) { if (t->n < 160) t->h[t->n++] = (Hit){ x, y, w, h, id }; }
 static int hitAt(const HitTab *t, int x, int y) { for (int i = t->n - 1; i >= 0; i--) { const Hit *h = &t->h[i]; if (x >= h->x && y >= h->y && x < h->x + h->w && y < h->y + h->h) return h->id; } return 0; }
 static const Hit *hitOf(const HitTab *t, int id) { for (int i = 0; i < t->n; i++) if (t->h[i].id == id) return &t->h[i]; return NULL; }
@@ -485,7 +485,7 @@ static int slPos(const Hit *h, const Sl *s, int mx) { int x0 = h->x + S(6), x1 =
 /* ---- 매크로 (「매크로」 탭 · 파일 = 프로젝트/emulator/macros/N.txt (예전 = 설정 폴더) · 편집은 Dev. 편집기) ---- */
 #define NMAC 5
 static int MSEL = 0, MRECING = -1, MRUNNING = -1, MIDLE; static double MREC0; static char MERR[400]; static char *MTEXT; static int MSCR;
-static void mredraw(void) { if (MACT) H->cvRedraw(MACT); }
+static void mredraw(void) { redraw(); }
 static void macPath(char *o, int k) { pp(o, "macros/%d.txt", k + 1); }
 static char *macLoad(int k) { if (!ROOT[0]) return NULL; char p[PN]; macPath(p, k); return readA(p, NULL); }
 static void macName(int k, char *o, int on) {
@@ -632,53 +632,55 @@ static void macRec(int k) {
 static void macIdle(void) {   /* 매크로가 끝났으면 「중지」 → 「실행」 */
     int run = live() && CT->macroRun; if (MRUNNING >= 0 && !run && live()) { if (++MIDLE > 3) { MRUNNING = -1; MIDLE = 0; mredraw(); } } else MIDLE = 0;
 }
-enum { M_NAME = 1, M_RUN = 10, M_REC = 20, M_OPEN = 30, M_CHECK };
-static void drawMac(JdhCanvas *cv, int w, int h, void *ud) {
-    (void)ud; HitTab *t = &HMAC; t->n = 0; LH = H->cvLineH(cv, JDH_F_UI);
-    H->cvFill(cv, 0, 0, w, h, C(JDH_C_BG));
-    if (!ROOT[0] && !projRoot()) { wrapText(cv, S(12), S(12), w - S(24), h, T("OPEN_PROJECT"), C(JDH_C_DIM), JDH_F_UI); return; }
-    int y = wrapText(cv, S(12), S(12), w - S(24), S(12) + LH * 2, T("MAC_INTRO"), C(JDH_C_DIM), JDH_F_UI) + S(8);
-    int lw = S(384);
-    for (int i = 0; i < NMAC; i++) {
-        char nm[200]; macName(i, nm, sizeof nm);
-        btn(cv, t, S(12), y, S(210), S(30), M_NAME + i, nm, 1, i == MSEL);
-        btn(cv, t, S(226), y, S(76), S(30), M_RUN + i, MRUNNING == i ? T("BTN_STOP") : T("BTN_RUN"), 1, 0);
-        btn(cv, t, S(306), y, S(76), S(30), M_REC + i, MRECING == i ? T("BTN_RECEND") : T("BTN_REC"), 1, MRECING == i);
-        y += S(34);
+/* 왼쪽 칸 (실행 창 옆 · 「매크로」 단추로 켜고 끔): 줄마다 ▸ 펼치기 · 이름 (고르기) · ▶ 실행 / ■ 중지 · ● 녹화 — 명령 줄과 명령어 도움말은 펼칠 때만 */
+#define MW 240
+static int MACON, MEXP[NMAC], MHELP, MPS, MPSMAX, MWV = MW, MSPX;   /* MWV = 매크로 칸 너비 (경계 끌기) · MSPX = 끌기 시작 x 와 너비 차 */
+enum { W_MX = 100, W_MN = 110, W_MR = 120, W_MC = 130, W_MO = 140, W_MK = 150, W_MH = 160, W_MPANE = 161, W_MSPL = 162 };
+static int BT_Y0 = -1, BT_Y1;   /* 매크로 칸: 이 세로 범위를 넘는 단추는 그리지 않음 (단추 그리기는 자르기를 따르지 않음) */
+static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on);
+static void drawMacSide(JdhCanvas *cv, int x0, int y0, int pw, int ph) {
+    HitTab *t = &HTAB; int n0 = t->n, bot = y0 + ph;
+    H->cvFill(cv, x0, y0, pw, ph, C(JDH_C_PANEL)); H->cvFrame(cv, x0, y0, pw, ph, C(JDH_C_LINE));
+    hitAdd(t, x0, y0, pw, ph, W_MPANE);
+    int x = x0 + S(8), cw = pw - S(16), y = y0 + S(8) - MPS, cl = H->cvLineH(cv, JDH_F_CODE);
+    H->cvClip(cv, x0 + 1, y0 + 1, pw - 2, ph - 2); BT_Y0 = y0 + 1; BT_Y1 = bot - 1;
+    H->cvText(cv, x, y + S(4), T("MAC_SIDE"), C(JDH_C_TEXT), JDH_F_BOLD); y += S(28);
+    if (!projRoot()) { y = wrapText(cv, x, y, cw, bot, T("OPEN_PROJECT"), C(JDH_C_DIM), JDH_F_UI); }
+    else for (int i = 0; i < NMAC; i++) {
+        char nm[200]; macName(i, nm, sizeof nm); int bw = S(34), nw = cw - S(26) - S(4) - 2 * (bw + S(4));
+        btnTab(cv, x, y, S(26), S(28), W_MX + i, MEXP[i] ? "\xE2\x96\xBE" : "\xE2\x96\xB8", 1, MEXP[i]);
+        btnTab(cv, x + S(30), y, nw, S(28), W_MN + i, nm, 1, i == MSEL);
+        btnTab(cv, x + S(30) + nw + S(4), y, bw, S(28), W_MR + i, MRUNNING == i ? "\xE2\x96\xA0" : "\xE2\x96\xB6", 1, MRUNNING == i);
+        btnTab(cv, x + S(30) + nw + S(8) + bw, y, bw, S(28), W_MC + i, MRECING == i ? "\xE2\x96\xA0" : "\xE2\x97\x8F", 1, MRECING == i);
+        y += S(32);
+        if (MEXP[i]) {   /* 펼침: 그 매크로의 명령 줄 (12 줄까지) + 편집기로 열기 · 검사 */
+            char *src = macLoad(i); const char *q = src && *src ? src : T("MAC_EMPTY"); int nl = 1; for (const char *e = q; *e; e++) if (*e == '\n') nl++; if (nl > 12) nl = 12;
+            int bh = nl * cl + S(8); H->cvFill(cv, x, y, cw, bh, C(JDH_C_DEEP)); H->cvFrame(cv, x, y, cw, bh, C(JDH_C_LINE));
+            int yy = y + S(4), top = y < y0 ? y0 : y, cb = y + bh > bot ? bot : y + bh; if (cb > top) H->cvClip(cv, x + 1, top, cw - 2, cb - top);
+            for (int ln = 0; *q && ln < nl; ln++) { const char *e = strchr(q, '\n'); size_t L = e ? (size_t)(e - q) : strlen(q); char b[400]; if (L > 399) L = 399; memcpy(b, q, L); b[L] = 0; if (L && b[L - 1] == '\r') b[L - 1] = 0;
+                H->cvText(cv, x + S(6), yy, b, src && *src ? C(JDH_C_CODE) : C(JDH_C_DIM), JDH_F_CODE); yy += cl; q = e ? e + 1 : q + L; }
+            free(src); H->cvClip(cv, x0 + 1, y0 + 1, pw - 2, ph - 2); y += bh + S(4);
+            btnTab(cv, x, y, cw * 3 / 5 - S(2), S(26), W_MO + i, T("MAC_OPEN"), 1, 0);
+            btnTab(cv, x + cw * 3 / 5 + S(2), y, cw - cw * 3 / 5 - S(2), S(26), W_MK + i, T("MAC_CHECK"), 1, 0); y += S(32);
+        }
     }
-    y += S(6); if (MERR[0]) y = wrapText(cv, S(12), y, lw - S(12), y + LH * 3, MERR, C(JDH_C_ACCENT), JDH_F_UI) + S(6);
-    wrapText(cv, S(12), y, lw - S(12), h - S(8), T("MAC_HELP"), C(JDH_C_DIM), JDH_F_UI);
-    int rx = S(12) + lw + S(12), rw = w - rx - S(12), by = h - S(44); if (rw < S(160)) return;
-    int ty = S(40), th = by - ty - S(8); H->cvFill(cv, rx, ty, rw, th, C(JDH_C_PANEL)); H->cvFrame(cv, rx, ty, rw, th, C(JDH_C_LINE));
-    const char *src = MTEXT && *MTEXT ? MTEXT : T("MAC_TPL"); int cl = H->cvLineH(cv, JDH_F_CODE), ln = 0, yy = ty + S(6);
-    H->cvClip(cv, rx + 1, ty + 1, rw - 2, th - 2);
-    for (const char *q = src; *q && yy + cl <= ty + th; ln++) { const char *e = strchr(q, '\n'); size_t L = e ? (size_t)(e - q) : strlen(q); if (ln >= MSCR) { char b[400]; if (L > 399) L = 399; memcpy(b, q, L); b[L] = 0; if (L && b[L - 1] == '\r') b[L - 1] = 0; H->cvText(cv, rx + S(8), yy, b, MTEXT && *MTEXT ? C(JDH_C_CODE) : C(JDH_C_DIM), JDH_F_CODE); yy += cl; } q = e ? e + 1 : q + L; }
-    H->cvClip(cv, 0, 0, -1, -1);
-    hitAdd(t, rx, ty, rw, th, 99);   /* 휠 = 넘기기 */
-    btn(cv, t, rx, by, S(150), S(30), M_OPEN, T("MAC_OPEN"), 1, 0);
-    btn(cv, t, rx + S(156), by, S(90), S(30), M_CHECK, T("MAC_CHECK"), 1, 0);
-    textIn(cv, rx + S(252), by, rw - S(252), S(30), T("MAC_SAVEHINT"), C(JDH_C_DIM), JDH_F_UI, 0);
+    if (MERR[0]) y = wrapText(cv, x, y + S(2), cw, y + S(2) + LH * 4, MERR, C(JDH_C_ACCENT), JDH_F_UI) + S(6);
+    if (projRoot()) { char hb[120]; snprintf(hb, sizeof hb, "%s  %s", MHELP ? "\xE2\x96\xBE" : "\xE2\x96\xB8", T("MAC_HELPT")); btnTab(cv, x, y, cw, S(26), W_MH, hb, 1, MHELP); y += S(32);
+        if (MHELP) y = wrapText(cv, x, y, cw, y + LH * 60, T("MAC_HELP"), C(JDH_C_DIM), JDH_F_UI) + S(6); }
+    H->cvClip(cv, 0, 0, -1, -1); BT_Y0 = -1;
+    MPSMAX = y + MPS - bot + S(8); if (MPSMAX < 0) MPSMAX = 0; if (MPS > MPSMAX) MPS = MPSMAX;
+    int k = n0 + 1; for (int m = n0 + 1; m < t->n; m++) { Hit *h = &t->h[m]; if (h->y < y0 || h->y + h->h > bot) continue; t->h[k++] = *h; } t->n = k;   /* 칸 밖으로 넘긴 단추는 누를 수 없게 */
 }
-static int inMac(const JdhInput *in, void *ud) {
-    (void)ud; HitTab *t = &HMAC;
-    if (in->kind == JDH_IN_MOVE) { int k = hitAt(t, in->x, in->y); if (k == 99) k = 0; if (k != t->hov) { t->hov = k; return 1; } return 0; }
-    if (in->kind == JDH_IN_LEAVE) { t->hov = 0; return 1; }
-    if (in->kind == JDH_IN_WHEEL) { if (hitAt(t, in->x, in->y) == 99) { MSCR -= in->wheel * 3; if (MSCR < 0) MSCR = 0; return 1; } return 0; }
-    if (in->kind != JDH_IN_DOWN || in->button != 1) return 0;
-    int k = hitAt(t, in->x, in->y);
-    if (k >= M_NAME && k < M_NAME + NMAC) macShow(k - M_NAME);
-    else if (k >= M_RUN && k < M_RUN + NMAC) macRun(k - M_RUN);
-    else if (k >= M_REC && k < M_REC + NMAC) macRec(k - M_REC);
-    else if (k == M_OPEN) macOpen();
-    else if (k == M_CHECK) { free(MTEXT); MTEXT = macLoad(MSEL); macCheck(); }
-    else return 0;
-    return 1;
-}
-static void macWindow(void) {
-    if (!projRoot()) { H->uStatus(T("OPEN_PROJECT")); return; }
-    if (!MACT) MACT = H->cvTab(T("MAC_TITLE"), drawMac, inMac, NULL);
-    if (!MACT) return;
-    macShow(MSEL); H->cvShow(MACT, 1);
+static int macAct(int k) {   /* 왼쪽 칸 단추 → 1 = 처리함 */
+    if (k == W_MPANE) return 1;
+    if (k >= W_MX && k < W_MX + NMAC) { MEXP[k - W_MX] ^= 1; return 1; }
+    if (k >= W_MN && k < W_MN + NMAC) { macShow(k - W_MN); return 1; }
+    if (k >= W_MR && k < W_MR + NMAC) { macRun(k - W_MR); return 1; }
+    if (k >= W_MC && k < W_MC + NMAC) { macRec(k - W_MC); return 1; }
+    if (k >= W_MO && k < W_MO + NMAC) { macShow(k - W_MO); macOpen(); return 1; }
+    if (k >= W_MK && k < W_MK + NMAC) { macShow(k - W_MK); macCheck(); return 1; }
+    if (k == W_MH) { MHELP ^= 1; return 1; }
+    return 0;
 }
 
 /* ---- 편집 (시범적 기능) — 실행기의 편집 채널 (cmd → reply) 로 고르기 · 옮기기 · 자유 시점 · 오른쪽 칸 ---- */
@@ -1180,6 +1182,7 @@ static const char *btLabel(int i, char *buf, int n) {
 }
 static char LBL[200][64];   /* 단추 id → 보이는 글 (emulator_ui "click …" 가 글로 찾음) */
 static void tbtn(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (id > 0 && id < 200) snprintf(LBL[id], sizeof LBL[id], "%s", label); btn(cv, &HTAB, x, y, w, h, id, label, enabled, on); }
+static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (BT_Y0 >= 0 && (y < BT_Y0 || y + h > BT_Y1)) return; tbtn(cv, x, y, w, h, id, label, enabled, on); }
 static int WANTSHOT;   /* 시작 · 프로젝트 열 때: 탭을 실제로 볼 때 처음 찍음 (보지 않으면 게임을 띄우지도 · 그림을 들고 있지도 않음) */
 static int reshotTick(void) { if (!RUNNING && !H->running()) capture(); return 0; }
 static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 중일 때만) */
@@ -1226,7 +1229,7 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
     for (int j = 0; j < 8; j++) { int k = ord[j]; if (k == 6 && !EXPON) continue; need += bw[k] + S(6); }
     double sc = 1; int room = w - S(12) - S(140); if (need > room && need > 0) { sc = (double)room / need; if (sc < 0.7) sc = 0.7; }   /* 좁으면 단추를 줄여 머리 글이 잘리지 않게 */
     int x = w - S(12);
-    for (int j = 0; j < 8; j++) { int k = ord[j]; if (k == 6 && !EXPON) continue; int b = (int)(bw[k] * sc); x -= b; tbtn(cv, x, S(10), b, S(30), W_BT + k, lab[k], k == 0 ? !BUSY : 1, (k == 4 && live() && CT->pause) || (k == 6 && EDIT) || (k == 7 && FULL)); x -= S(6); }
+    for (int j = 0; j < 8; j++) { int k = ord[j]; if (k == 6 && !EXPON) continue; int b = (int)(bw[k] * sc); x -= b; tbtn(cv, x, S(10), b, S(30), W_BT + k, lab[k], k == 0 ? !BUSY : 1, (k == 3 && MACON) || (k == 4 && live() && CT->pause) || (k == 6 && EDIT) || (k == 7 && FULL)); x -= S(6); }
     int btnl = x;
     textIn(cv, S(12), S(10), S(116), S(30), T("TAB"), C(JDH_C_TEXT), JDH_F_BOLD, 0);
     if (btnl - S(8) > S(130)) textIn(cv, S(130), S(10), btnl - S(8) - S(130), S(30), WHEN, RUNNING ? C(JDH_C_ACCENT) : C(JDH_C_DIM), JDH_F_UI, 0);
@@ -1240,7 +1243,13 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
         field(cv, t, S(72) + tw + S(6), y + S(2), S(76), S(24), W_TSEC, TSECT, TSL.on);
         textIn(cv, S(72) + tw + S(6) + S(80), y, S(110), S(28), TTOT, C(JDH_C_DIM), JDH_F_UI, 0);
     }
-    int hy = HDRH(), ax = S(12), aw = w - S(24) - (EDIT ? S(PW) + S(8) : 0), ah = h - hy - S(12); if (aw < 10) aw = 10; if (ah < 10) ah = 10;
+    int mw = MACON ? S(MWV) : 0, hy = HDRH(), ax = S(12) + (mw ? mw + S(12) : 0), aw = w - S(24) - (EDIT ? S(PW) + S(8) : 0) - (mw ? mw + S(12) : 0), ah = h - hy - S(12); if (aw < 10) aw = 10; if (ah < 10) ah = 10;
+    if (mw) {   /* 매크로 칸 | 실행 · 코드 칸 경계 (끌어서 너비 바꿈) */
+        int gx = S(12) + mw, on = HTAB.hov == W_MSPL || HTAB.down == W_MSPL;
+        H->cvFill(cv, gx + S(5), hy, S(2), ah, on ? C(JDH_C_ACCENT) : C(JDH_C_DIM));
+        for (int k = -1; k <= 1; k++) H->cvFill(cv, gx + S(4), hy + ah / 2 + k * S(6) - S(1), S(4), S(2), on ? C(JDH_C_ACCENT) : C(JDH_C_DIM));
+        hitAdd(&HTAB, gx, hy, S(12), ah, W_MSPL);
+    }
     if (RUNNING) {
         int nx = ax, ny = hy, nw = aw, nh = ah;
         if (RESW > 0 && RESH > 0) { nx = ax + (aw > RESW ? (aw - RESW) / 2 : 0); ny = hy + (ah > RESH ? (ah - RESH) / 2 : 0); nw = RESW; nh = RESH; }   /* 정한 해상도 (가운데) */
@@ -1255,6 +1264,7 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
         } else wrapText(cv, ax, hy, aw, hy + ah, MSGT[0] ? MSGT : T("PRESS_RESHOOT"), strstr(MSGT, "\xE2\x9C\x96") ? C(JDH_C_ERROR) : C(JDH_C_DIM), JDH_F_UI);
         if (SHOT && !BUSY && !(RESW > 0 && RESH > 0) && (w != lw || h != lh)) { int ww = w - S(24), hh = h - hy - S(12); if (ww >= 160 && hh >= 120 && (abs(ww - SW) > 40 || abs(hh - SH) > 40)) tmSet(TM_RESHOT, 700, reshotTick); }   /* 탭 크기가 바뀌면 그 크기로 다시 찍음 */
     }
+    if (mw) drawMacSide(cv, S(12), hy, mw, ah);
     if (EDIT) drawEdit(cv, w, h);
 }
 static char *fieldBuf(int id, int *cap) {
@@ -1285,11 +1295,12 @@ static void askField(int id) {
 static void tbrmPick(int i, void *ud) { (void)ud; if (i >= 0 && i < 7) { TBRM = i; tbrSend(); redraw(); } }
 static void tabAct(int k) {   /* 누른 것 (마우스 · emulator_ui "click …") */
     char r[64];
+    if (macAct(k)) { redraw(); return; }
     if (k >= W_BT && k < W_BT + NBTN) { switch (k - W_BT) {
         case 0: capture(); break;
         case 1: if (projRoot()) savePoint(); break;
         case 2: pointMenu(); break;
-        case 3: macWindow(); break;
+        case 3: if (!projRoot()) H->uStatus(T("OPEN_PROJECT")); else { MACON = !MACON; MPS = 0; if (MACON) macShow(MSEL); } break;
         case 4: togglePause(); break;
         case 5: speedMenu(); break;
         case 6: edToggle(); break;
@@ -1313,6 +1324,8 @@ static void tabAct(int k) {   /* 누른 것 (마우스 · emulator_ui "click …
 static int keyCommon(const JdhInput *in) {   /* Alt+Space = 일시 정지 · F11 = 전체화면 · Esc = 전체화면 끝 */
     int sp = (in->kind == JDH_IN_KEY && in->key == ' ') || (in->kind == JDH_IN_CHAR && in->text && !strcmp(in->text, " "));
     if (sp && (in->mods & JDH_MOD_ALT) && live()) { togglePause(); return 1 | JDH_EAT; }
+    int rk = (in->kind == JDH_IN_KEY && (in->key == 'r' || in->key == 'R')) || (in->kind == JDH_IN_CHAR && in->text && (!strcmp(in->text, "r") || !strcmp(in->text, "R")));
+    if (rk && (in->mods & JDH_MOD_ALT) && live()) { macRec(MRECING >= 0 ? MRECING : MSEL); return 1 | JDH_EAT; }   /* Alt+R = 녹화 시작 / 끝 */
     if (in->kind != JDH_IN_KEY) return 0;
     if (FULL && in->key == JDH_K_ESC) { fullToggle(); return 1; }
     if (in->key == JDH_K_F1 + 10) { fullToggle(); return 1; }
@@ -1321,19 +1334,23 @@ static int keyCommon(const JdhInput *in) {   /* Alt+Space = 일시 정지 · F11
 static int inTab(const JdhInput *in, void *ud) {
     (void)ud; HitTab *t = &HTAB;
     if (in->kind == JDH_IN_MOVE) {
+        if (t->down == W_MSPL) { int nw = (in->x - MSPX) * 100 / (S(100) > 0 ? S(100) : 100); if (nw < 160) nw = 160; if (nw > 640) nw = 640; if (nw != MWV) { MWV = nw; redraw(); } return 1; }
         if (t->down == W_TSL) { const Hit *h = hitOf(t, W_TSL); if (h) { TSL.pos = slPos(h, &TSL, in->x); TDRAG = 1; snprintf(TSECT, sizeof TSECT, "%.1f", TSL.pos / 10.0); } return 1; }
         if (t->down >= W_ETB && t->down < W_ETB + 4) { const Hit *h = hitOf(t, t->down); if (h) ETB[t->down - W_ETB].pos = slPos(h, &ETB[t->down - W_ETB], in->x); return 1; }
         int k = hitAt(t, in->x, in->y); if (k != t->hov) { t->hov = k; return 1; } return 0;
     }
     if (in->kind == JDH_IN_LEAVE) { t->hov = 0; return 1; }
+    if (in->kind == JDH_IN_WHEEL) { int k = hitAt(t, in->x, in->y); if (k >= W_MX && k <= W_MPANE) { MPS -= in->wheel * S(40); if (MPS > MPSMAX) MPS = MPSMAX; if (MPS < 0) MPS = 0; redraw(); return 1; } return 0; }
     if (in->kind == JDH_IN_DOWN && in->button == 1) {
         int k = hitAt(t, in->x, in->y); t->down = k; if (!k) return 0;
+        if (k == W_MSPL) { MSPX = in->x - S(MWV); redraw(); return 1; }
         if (k == W_TSL) { const Hit *h = hitOf(t, k); if (h) { TSL.pos = slPos(h, &TSL, in->x); TDRAG = 1; snprintf(TSECT, sizeof TSECT, "%.1f", TSL.pos / 10.0); } return 1; }
         if (k >= W_ETB && k < W_ETB + 4) { const Hit *h = hitOf(t, k); if (h) ETB[k - W_ETB].pos = slPos(h, &ETB[k - W_ETB], in->x); return 1; }
         t->down = 0; tabAct(k); return 1;
     }
     if (in->kind == JDH_IN_UP) {
         int d = t->down; t->down = 0;
+        if (d == W_MSPL) { redraw(); return 1; }
         if (d == W_TSL) { TDRAG = 0; if (live() && abs(TSL.pos * 100 - (int)CT->vt) >= 100) seekTo(TSL.pos * 100); return 1; }
         if (d >= W_ETB && d < W_ETB + 4) { edCamSend(); return 1; }
         return 0;
@@ -1343,11 +1360,12 @@ static int inTab(const JdhInput *in, void *ud) {
 }
 static unsigned LASTSIG;
 static void tick(void *ud) {   /* 0.2초마다: 실행 상태 → 글 · 단추 */
-    (void)ud; if (MACT) macIdle();
+    (void)ud; macIdle();
     if (!RUNNING) return;
     if (!H->running()) { onRunEnd(); return; }
     if (!live()) return;
-    { static int lastFR = -1; if (lastFR < 0 || CT->fullReq < lastFR) lastFR = CT->fullReq; if (CT->fullReq != lastFR) { lastFR = CT->fullReq; fullToggle(); } }   /* 게임 창에서 F11 */
+    { static int lastFR = -1; if (lastFR < 0 || CT->fullReq < lastFR) lastFR = CT->fullReq; if (CT->fullReq != lastFR) { lastFR = CT->fullReq; fullToggle(); } }
+    { static int lastRR = -1; if (lastRR < 0 || CT->recReq < lastRR) lastRR = CT->recReq; if (CT->recReq != lastRR) { lastRR = CT->recReq; if (live()) macRec(MRECING >= 0 ? MRECING : MSEL); } }   /* 게임 창 Alt+R */   /* 게임 창에서 F11 */
     if (CT->frames > 0 && !NATSHOWN) { NATSHOWN = 1; redraw(); H->uLog(T("LOG_EMBED")); }
     char w[200];
     if (CT->replaying) snprintf(w, sizeof w, T("ST_REPLAY"), CT->vt / 1000);

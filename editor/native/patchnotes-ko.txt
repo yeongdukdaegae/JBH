@@ -1,3 +1,17 @@
+0.10.5
+추가
+- Canvas 입력칸: can.setInputBox([x, y], [w, h], "id", "안내 글", 색) — 화면에 글자 입력칸 (누르면 고름 · 깜박이는 커서 · 고르기 · 복사 · 붙여넣기 · 한글 입력기 · Tab 으로 다음 칸 · Enter = can.input.id.done) · 내용 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 고른 동안 isKeyInput 은 글자 키에 0 · HTML 은 기기 입력기 · 화면 키보드
+- dis.setObjFan([x, y], "id", 반지름, 벌어진 각, 가운데 방향, 색) 부채꼴 오브젝트 · dis.setFanAngle (준말 setFA) 로 벌어진 각 · dis.setFanPivot (준말 setFP) 로 가운데 방향 (꼭짓점이 축) · 둘 다 for ms + 이징 종류 (예: dis.setFanAngle("id", 240, 3) for 500;) — Lite 도
+- dis.saveAsSvg("id", "경로.svg") — 오브젝트와 자식을 SVG 벡터 그림으로 저장 (사각형 · 원 · 다각형 · 부채꼴 · 글자)
+- dis.setGraph([x, y], [가로, 세로], "id", [칸 x, 칸 y], …) 표 (값 4 · 5 · 9 · 10개 · 칸 너비 비율 · 선 굵기 · 강조 칸 [x, 0] 열 · [0, y] 행 · 선 · 칸 · 강조 색) · dis.setGraphText · setGraphGrid · setGraphRatio · setGraphLine · setGraphHighlight · setGraphColor · dis.setGphCont (행렬로 채우기)
+- Dev. 설정 「폴더 새로고침」 (끔 · 1 · 3 (기본) · 10 · 30초): 밖에서 바꾼 파일 · 폴더를 파일 목록에 다시 보여 줌 (바뀌었을 때만 다시 읽음)
+- 바깥 파일: jaw.openExFile("png|jpg") as ("변수") 고르는 창 · jaw.openExFile("C:/a.png") 경로 (EXE) · jaw.saveExFile(값, "png") 새 파일로 저장 (저장 창 · 경로는 EXE) · jaw.updateExFile(값) 다시 저장 · jaw.exFile — 확장자와 내용 종류 검사 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+- 라이브러리 (.jbx) 권한 files.write (프로젝트 파일 쓰기 · jdh_file_write) · store (저장소 · jdh_store_set / get / remove / append) — 엔진 1.9.3
+개선
+- Emulator 매크로: 매크로 창을 게임 화면 왼쪽 칸으로 옮김 · 「매크로」 단추로 열고 닫음 · 매크로마다 ▸ 를 눌러 명령을 펼칠 때만 보임 · 명령어 도움말도 펼칠 때만 · 칸과 실행 · 코드 칸 사이 경계선 (끌어서 너비 조절)
+- Emulator 녹화 단축키: Alt+R 녹화 시작 · Alt+Space 일시 정지 전환 (멈춘 시간은 기록 안 됨) · Alt+R 녹화 끝 — Dev. 와 게임 화면 어디에서나
+고침
+- Dev. 파일을 편집기로 끌어 놓을 때 경로를 따옴표 없이 넣음
 0.10.4
 추가
 - 클래스 (실행자): jaw.setClass("id") — 위치 · 형태 없는 오브젝트 (고스트) · 장면에 매이지 않음 · run belongClass("a", "b"){ } (또는 run 안 jaw.belongToClass("a");) 로 run 을 클래스의 부품으로 (한 run 이 여러 클래스에) · jaw.hookClass("id") to ("오브젝트") = 오브젝트마다 따로 하나 (변수도 따로 · id "&" · obj. = 그 오브젝트) · 그 오브젝트가 있을 때만 존재 · jaw.runClass("id") = 부품 run 들을 함수처럼 한 번씩

@@ -36,6 +36,8 @@ static const char *const JB_ABBR[][3] = {
     {"DisPlayer", "setFT", "setFogTexture"},
     {"DisPlayer", "setFR", "setFogRise"},
     {"DisPlayer", "setFW", "setFogWind"},
+    {"DisPlayer", "setFA", "setFanAngle"},
+    {"DisPlayer", "setFP", "setFanPivot"},
     {"obJector", "setPP", "setPolyPanel"},
     {"obJector", "setSu", "setSurface"},
     {"obJector", "setFC", "setFaceCurve"},

@@ -1,0 +1,22 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "card", [300, 200], "#2a4d8f");
+    dis.setObjCyl([-80, 30], "eye", 40, "#ffffff");
+    dis.setObjFan([80, 30], "pac", 50, 300, 0, "#ffcc00");
+    dis.setText([0, -60], "안녕 <SVG> & 친구\n둘째 줄", "label", 24, 1, "#ffffff");
+    dis.setObjPlg([-20, 80], [20, 80], [0, 110], "tri", "#ff4466");
+    dis.rotateObj("tri", 30, 0);
+    dis.setObjAlpha("eye", 180);
+    dis.setParent() ("eye") as ("card");
+    dis.setParent() ("pac") as ("card");
+    dis.setParent() ("label") as ("card");
+    dis.setParent() ("tri") as ("card");
+    dis.saveAsSvg("card", "out/card.svg");
+    print("svg ok");
+    jaw.wait(400);
+    jaw.terminateThis();
+}
