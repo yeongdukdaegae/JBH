@@ -1,0 +1,359 @@
+// OfficeMaster — 워드 문서 (.docx) 만들기 (C · .jbx)
+//   ofm.setDocx("docs", "report");      새 문서 — 저장할 곳은 docs/report.docx (".docx" 는 빼도 붙여 줌 · 폴더 "" = 프로젝트 맨 위)
+//   ofm.addTitle · addHeading · addText · addBullet · addNumber · addTable · addPageBreak   내용을 차례로 덧붙임
+//   ofm.setFont · setSize · setBold · setItalic · setUnderline · setColor · setAlign · resetStyle   그 뒤에 넣는 글의 모양
+//   저장: var data call b = jaw.share(ofm.size);  ofm.writeTo(b);  jaw.overWriteFile(b, ofm.file);
+//     (라이브러리는 파일을 직접 쓰지 못하므로 공유 버퍼에 .docx 바이트를 채워 주고, 파일은 엔진의 overWriteFile 이 씀)
+//   값: ofm.file (저장할 경로) · ofm.size (지금 내용의 .docx 바이트 수) · ofm.count (넣은 단락 · 표 수)
+//
+//   .docx = ZIP (압축하지 않고 담음 · STORED) 안에 WordprocessingML XML 몇 개 — 표준 Office Open XML (Word 형식)
+#include "jdh.h"
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+
+/* ---- 늘어나는 글자 버퍼 ---- */
+typedef struct { char *p; size_t n, cap; } SB;
+static void sbPut(SB *b, const char *s, size_t n) {
+    if (b->n + n + 1 > b->cap) {
+        size_t c = b->cap ? b->cap : 4096; while (c < b->n + n + 1) c *= 2;
+        char *q = (char *)realloc(b->p, c); if (!q) { jdh_error("OfficeMaster: 메모리가 모자랍니다"); return; }
+        b->p = q; b->cap = c;
+    }
+    memcpy(b->p + b->n, s, n); b->n += n; b->p[b->n] = 0;
+}
+static void sbS(SB *b, const char *s) { sbPut(b, s, strlen(s)); }
+static void sbF(SB *b, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+#include <stdarg.h>
+static void sbF(SB *b, const char *fmt, ...) {
+    char t[1024]; va_list a; va_start(a, fmt); int n = vsnprintf(t, sizeof t, fmt, a); va_end(a);
+    if (n > 0) sbPut(b, t, (size_t)n < sizeof t ? (size_t)n : sizeof t - 1);
+}
+static void sbFree(SB *b) { free(b->p); b->p = 0; b->n = b->cap = 0; }
+
+/* XML 글자 — & < > " 를 바꾸고, XML 에 못 넣는 제어 문자는 버림 (\t \n 은 run 에서 따로) */
+static void sbX(SB *b, const char *s, size_t n) {
+    size_t i0 = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i]; const char *r = 0;
+        if (c == '&') r = "&amp;"; else if (c == '<') r = "&lt;"; else if (c == '>') r = "&gt;"; else if (c == '"') r = "&quot;";
+        else if (c < 0x20) r = "";
+        if (r) { sbPut(b, s + i0, i - i0); sbS(b, r); i0 = i + 1; }
+    }
+    sbPut(b, s + i0, n - i0);
+}
+
+/* ---- 상태 ---- */
+static int opened, count, nlists, last;   /* last: 바로 앞에 넣은 것 (0 그 밖 · 1 점 목록 · 2 번호 목록 · 3 표) — 번호 목록은 끊기면 1 부터 다시 */
+static char file[600], title[256];
+static SB body;
+static char font[128], color[8], align[8]; static int halfpt, bold, italic, underline;
+static unsigned char *zip; static int zipn, dirty = 1;
+
+static void style0(void) { font[0] = color[0] = align[0] = 0; halfpt = bold = italic = underline = 0; }
+static int need(const char *what) {
+    if (opened) return 1;
+    char m[300]; snprintf(m, sizeof m, "OfficeMaster: %s 전에 먼저 ofm.setDocx(\"폴더\", \"이름\"); 으로 문서를 만드세요", what);
+    jdh_error(m); return 0;
+}
+
+/* 글 한 덩이 (run) — \n 은 줄 바꿈 · \t 는 탭 */
+static void run(SB *b, const char *t, int forceBold) {
+    sbS(b, "<w:r>");
+    int B = bold || forceBold;
+    if (font[0] || B || italic || color[0] || halfpt || underline) {
+        sbS(b, "<w:rPr>");
+        if (font[0]) { sbS(b, "<w:rFonts w:ascii=\""); sbX(b, font, strlen(font)); sbS(b, "\" w:hAnsi=\""); sbX(b, font, strlen(font)); sbS(b, "\" w:eastAsia=\""); sbX(b, font, strlen(font)); sbS(b, "\" w:cs=\""); sbX(b, font, strlen(font)); sbS(b, "\"/>"); }
+        if (B) sbS(b, "<w:b/><w:bCs/>");
+        if (italic) sbS(b, "<w:i/><w:iCs/>");
+        if (color[0]) sbF(b, "<w:color w:val=\"%s\"/>", color);
+        if (halfpt) sbF(b, "<w:sz w:val=\"%d\"/><w:szCs w:val=\"%d\"/>", halfpt, halfpt);
+        if (underline) sbS(b, "<w:u w:val=\"single\"/>");
+        sbS(b, "</w:rPr>");
+    }
+    const char *p = t;
+    for (;;) {
+        const char *q = p; while (*q && *q != '\n' && *q != '\t' && *q != '\r') q++;
+        if (q > p) { sbS(b, "<w:t xml:space=\"preserve\">"); sbX(b, p, (size_t)(q - p)); sbS(b, "</w:t>"); }
+        if (!*q) break;
+        if (*q == '\n') sbS(b, "<w:br/>"); else if (*q == '\t') sbS(b, "<w:tab/>");
+        p = q + 1;
+    }
+    sbS(b, "</w:r>");
+}
+/* 단락 하나 — 스타일 (없으면 NULL) · 목록 번호 (0 = 아님) */
+static void para(SB *b, const char *styleId, int numId, const char *t, int forceBold) {
+    sbS(b, "<w:p>");
+    if (styleId || numId || align[0]) {
+        sbS(b, "<w:pPr>");
+        if (styleId) sbF(b, "<w:pStyle w:val=\"%s\"/>", styleId);
+        if (numId) sbF(b, "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"%d\"/></w:numPr>", numId);
+        if (align[0]) sbF(b, "<w:jc w:val=\"%s\"/>", align);
+        sbS(b, "</w:pPr>");
+    }
+    if (*t) run(b, t, forceBold);
+    sbS(b, "</w:p>");
+}
+static void added(int kind) { last = kind; count++; dirty = 1; }
+
+/* ---- 명령 ---- */
+JDH_COMMAND(setDocx, const char *path, const char *name) {
+    while (*name == ' ') name++;
+    if (!*name) { jdh_error("OfficeMaster: setDocx 의 이름이 비었습니다 (예: ofm.setDocx(\"docs\", \"report\");)"); return; }
+    if (strpbrk(name, "/\\:*?\"<>|")) { char m[400]; snprintf(m, sizeof m, "OfficeMaster: setDocx 의 이름에는 / \\ : * ? \" < > | 를 쓸 수 없습니다 — 폴더는 첫 번째 인자로 (받은 이름: \"%.200s\")", name); jdh_error(m); return; }
+    char dir[400]; snprintf(dir, sizeof dir, "%s", path);
+    for (char *c = dir; *c; c++) if (*c == '\\') *c = '/';
+    char *d = dir; while (d[0] == '.' && d[1] == '/') d += 2; while (*d == '/') d++;
+    size_t L = strlen(d); while (L && d[L - 1] == '/') d[--L] = 0;
+    if (!strcmp(d, ".")) d[0] = 0;
+    size_t nl = strlen(name); int hasExt = nl >= 5 && !strncmp(name + nl - 5, ".docx", 5);
+    if (!hasExt && nl >= 5) { const char *e = name + nl - 5; hasExt = e[0] == '.' && (e[1] | 32) == 'd' && (e[2] | 32) == 'o' && (e[3] | 32) == 'c' && (e[4] | 32) == 'x'; }
+    snprintf(file, sizeof file, "%s%s%s%s", d, *d ? "/" : "", name, hasExt ? "" : ".docx");
+    snprintf(title, sizeof title, "%.*s", (int)(hasExt ? nl - 5 : nl), name);
+    body.n = 0; if (body.p) body.p[0] = 0;
+    opened = 1; count = nlists = last = 0; dirty = 1; style0();
+}
+JDH_COMMAND(addTitle, const char *t) { if (!need("addTitle")) return; para(&body, "Title", 0, t, 0); added(0); }
+JDH_COMMAND(addHeading, const char *t, int level) {
+    if (!need("addHeading")) return;
+    if (level < 1) level = 1;
+    if (level > 6) level = 6;
+    char s[16]; snprintf(s, sizeof s, "Heading%d", level); para(&body, s, 0, t, 0); added(0);
+}
+JDH_COMMAND(addText, const char *t) { if (!need("addText")) return; para(&body, NULL, 0, t, 0); added(0); }
+JDH_COMMAND(addBullet, const char *t) { if (!need("addBullet")) return; para(&body, "ListParagraph", 1, t, 0); added(1); }
+JDH_COMMAND(addNumber, const char *t) {
+    if (!need("addNumber")) return;
+    if (last != 2) nlists++;   /* 새 번호 목록 — 1 부터 */
+    para(&body, "ListParagraph", 1 + nlists, t, 0); added(2);
+}
+JDH_COMMAND(addPageBreak, void) { if (!need("addPageBreak")) return; sbS(&body, "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>"); added(0); }
+
+/* ---- 표: compound (JSON) [[칸, 칸, …], …] — 칸은 글자 · 숫자 · true/false · null (빈 칸) ---- */
+typedef struct { char **c; int n; } Row;
+static const char *jws(const char *p) { while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r') p++; return p; }
+static const char *jskip(const char *p) {   /* 값 하나를 건너뜀 (틀리면 NULL) */
+    p = jws(p);
+    if (*p == '"') { for (p++; *p && *p != '"'; p++) if (*p == '\\' && p[1]) p++; return *p ? p + 1 : NULL; }
+    if (*p == '[' || *p == '{') {
+        char cl = *p == '[' ? ']' : '}'; p = jws(p + 1);
+        if (*p == cl) return p + 1;
+        for (;;) { p = jskip(p); if (!p) return NULL; p = jws(p); if (*p == ':') { p = jskip(p + 1); if (!p) return NULL; p = jws(p); } if (*p == ',') { p++; continue; } return *p == cl ? p + 1 : NULL; }
+    }
+    const char *q = p; while (*q && *q != ',' && *q != ']' && *q != '}' && *q != ' ' && *q != '\t' && *q != '\n' && *q != '\r') q++;
+    return q > p ? q : NULL;
+}
+static void putU8(SB *o, unsigned u) {
+    char t[4]; int n;
+    if (u < 0x80) { t[0] = (char)u; n = 1; }
+    else if (u < 0x800) { t[0] = (char)(0xC0 | u >> 6); t[1] = (char)(0x80 | (u & 63)); n = 2; }
+    else if (u < 0x10000) { t[0] = (char)(0xE0 | u >> 12); t[1] = (char)(0x80 | (u >> 6 & 63)); t[2] = (char)(0x80 | (u & 63)); n = 3; }
+    else { t[0] = (char)(0xF0 | u >> 18); t[1] = (char)(0x80 | (u >> 12 & 63)); t[2] = (char)(0x80 | (u >> 6 & 63)); t[3] = (char)(0x80 | (u & 63)); n = 4; }
+    sbPut(o, t, (size_t)n);
+}
+static unsigned hex4(const char *p) { unsigned v = 0; for (int i = 0; i < 4; i++) { char c = p[i]; v = v * 16 + (unsigned)(c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0); } return v; }
+static char *cellText(const char *p, const char *e) {   /* 값 → 칸의 글 */
+    SB o = {0}; p = jws(p);
+    if (*p == '"') {
+        for (p++; p < e && *p != '"'; p++) {
+            if (*p != '\\') { sbPut(&o, p, 1); continue; }
+            p++;
+            switch (*p) {
+            case 'n': sbS(&o, "\n"); break; case 't': sbS(&o, "\t"); break; case 'r': break;
+            case 'b': case 'f': break;
+            case 'u': if (e - p >= 5) { unsigned u = hex4(p + 1); p += 4;
+                        if (u >= 0xD800 && u < 0xDC00 && p[1] == '\\' && p[2] == 'u') { unsigned l = hex4(p + 3); if (l >= 0xDC00 && l < 0xE000) { u = 0x10000 + ((u - 0xD800) << 10) + (l - 0xDC00); p += 6; } }
+                        putU8(&o, u); } break;
+            default: sbPut(&o, p, 1);
+            }
+        }
+    } else if (!strncmp(p, "null", 4)) sbS(&o, "");
+    else if (!strncmp(p, "true", 4)) sbS(&o, "1");
+    else if (!strncmp(p, "false", 5)) sbS(&o, "0");
+    else { const char *q = e; while (q > p && (q[-1] == ' ' || q[-1] == '\n' || q[-1] == '\r' || q[-1] == '\t')) q--; sbPut(&o, p, (size_t)(q - p)); }   /* 숫자 · [ ] 는 그대로 */
+    if (!o.p) sbS(&o, "");
+    return o.p;
+}
+JDH_COMMAND(addTable, const char *json, int header) {
+    if (!need("addTable")) return;
+    const char *p = jws(json);
+    if (*p != '[') { jdh_error("OfficeMaster: addTable 은 [[\"칸\", \"칸\"], [1, 2]] 꼴의 compound 를 받습니다"); return; }
+    Row *rows = 0; int nr = 0, cols = 0;
+    p = jws(p + 1);
+    while (*p && *p != ']') {
+        Row r = {0, 0};
+        if (*p == '[') {   /* 줄 하나 */
+            p = jws(p + 1);
+            while (*p && *p != ']') {
+                const char *e = jskip(p); if (!e) break;
+                r.c = (char **)realloc(r.c, sizeof(char *) * (size_t)(r.n + 1)); r.c[r.n++] = cellText(p, e);
+                p = jws(e); if (*p == ',') p = jws(p + 1);
+            }
+            if (*p == ']') p++;
+        } else {   /* 줄이 아닌 값 = 칸 하나짜리 줄 */
+            const char *e = jskip(p); if (!e) break;
+            r.c = (char **)malloc(sizeof(char *)); r.c[0] = cellText(p, e); r.n = 1; p = e;
+        }
+        rows = (Row *)realloc(rows, sizeof(Row) * (size_t)(nr + 1)); rows[nr++] = r; if (r.n > cols) cols = r.n;
+        p = jws(p); if (*p == ',') p = jws(p + 1);
+    }
+    if (!nr || !cols) { free(rows); jdh_error("OfficeMaster: addTable 에 넣을 줄이 없습니다 (예: [[\"이름\", \"점수\"], [\"lee\", 90]])"); return; }
+    int tw = 9026, cw = tw / cols;   /* A4 · 여백 2.54cm 의 글 너비 (twip) 를 칸 수로 나눔 */
+    sbF(&body, "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"%d\" w:type=\"dxa\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"%d\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>", tw, header ? 1 : 0);
+    for (int c = 0; c < cols; c++) sbF(&body, "<w:gridCol w:w=\"%d\"/>", cw);
+    sbS(&body, "</w:tblGrid>");
+    for (int r = 0; r < nr; r++) {
+        sbS(&body, "<w:tr>");
+        if (r == 0 && header) sbS(&body, "<w:trPr><w:tblHeader/></w:trPr>");
+        for (int c = 0; c < cols; c++) {
+            sbF(&body, "<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/>%s</w:tcPr>", cw, r == 0 && header ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"D9E2F3\"/>" : "");
+            para(&body, NULL, 0, c < rows[r].n ? rows[r].c[c] : "", r == 0 && header);
+            sbS(&body, "</w:tc>");
+        }
+        sbS(&body, "</w:tr>");
+    }
+    sbS(&body, "</w:tbl>");
+    for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); }
+    free(rows);
+    added(3);
+}
+
+/* ---- 글 모양 (그 뒤에 넣는 것부터) ---- */
+JDH_COMMAND(setFont, const char *f) { snprintf(font, sizeof font, "%s", f); }
+JDH_COMMAND(setSize, double pt) {
+    if (pt != 0 && (pt < 1 || pt > 1638)) { char m[200]; snprintf(m, sizeof m, "OfficeMaster: setSize 는 1 ~ 1638 (pt) 입니다 · 0 = 기본 (받은 값: %g)", pt); jdh_error(m); return; }
+    halfpt = (int)(pt * 2 + 0.5);
+}
+JDH_COMMAND(setBold, int on) { bold = on != 0; }
+JDH_COMMAND(setItalic, int on) { italic = on != 0; }
+JDH_COMMAND(setUnderline, int on) { underline = on != 0; }
+JDH_COMMAND(setColor, const char *c) {
+    const char *h = c; if (*h == '#') h++;
+    size_t n = strlen(h); int ok = n == 3 || n == 6;
+    for (size_t i = 0; ok && i < n; i++) { char x = h[i]; ok = (x >= '0' && x <= '9') || ((x | 32) >= 'a' && (x | 32) <= 'f'); }
+    if (!*c) { color[0] = 0; return; }
+    if (!ok) { char m[200]; snprintf(m, sizeof m, "OfficeMaster: setColor 는 \"#rgb\" · \"#rrggbb\" 꼴입니다 (받은 값: \"%.60s\")", c); jdh_error(m); return; }
+    if (n == 3) snprintf(color, sizeof color, "%c%c%c%c%c%c", h[0], h[0], h[1], h[1], h[2], h[2]); else snprintf(color, sizeof color, "%s", h);
+    for (char *x = color; *x; x++) if (*x >= 'a' && *x <= 'f') *x -= 32;
+}
+JDH_COMMAND(setAlign, const char *a) {
+    if (!*a || !strcmp(a, "left")) align[0] = 0;
+    else if (!strcmp(a, "center")) strcpy(align, "center");
+    else if (!strcmp(a, "right")) strcpy(align, "right");
+    else if (!strcmp(a, "justify")) strcpy(align, "both");
+    else { char m[200]; snprintf(m, sizeof m, "OfficeMaster: setAlign 은 \"left\" · \"center\" · \"right\" · \"justify\" 중 하나입니다 (받은 값: \"%.60s\")", a); jdh_error(m); }
+}
+JDH_COMMAND(resetStyle, void) { style0(); }
+
+/* ---- .docx 묶기 (ZIP · STORED) ---- */
+static unsigned crcT[256];
+static unsigned crc32_(const unsigned char *p, size_t n) {
+    if (!crcT[1]) for (unsigned i = 0; i < 256; i++) { unsigned c = i; for (int k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320u ^ (c >> 1) : c >> 1; crcT[i] = c; }
+    unsigned c = 0xFFFFFFFFu; for (size_t i = 0; i < n; i++) c = crcT[(c ^ p[i]) & 255] ^ (c >> 8); return c ^ 0xFFFFFFFFu;
+}
+static void le16(SB *b, unsigned v) { char t[2] = {(char)(v & 255), (char)(v >> 8 & 255)}; sbPut(b, t, 2); }
+static void le32(SB *b, unsigned v) { char t[4] = {(char)(v & 255), (char)(v >> 8 & 255), (char)(v >> 16 & 255), (char)(v >> 24 & 255)}; sbPut(b, t, 4); }
+typedef struct { const char *name; SB data; unsigned crc, off; } Ent;
+
+static const char *CT =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+    "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+    "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/>"
+    "<Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+    "<Override PartName=\"/word/document.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml\"/>"
+    "<Override PartName=\"/word/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml\"/>"
+    "<Override PartName=\"/word/numbering.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml\"/>"
+    "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
+    "</Types>";
+static const char *RELS =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"word/document.xml\"/>"
+    "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/>"
+    "</Relationships>";
+static const char *DOCRELS =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+    "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+    "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering\" Target=\"numbering.xml\"/>"
+    "</Relationships>";
+#define HSTYLE(n, sz, extra) \
+    "<w:style w:type=\"paragraph\" w:styleId=\"Heading" #n "\"><w:name w:val=\"heading " #n "\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"9\"/><w:qFormat/>" \
+    "<w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"" #extra "\"/></w:pPr>" \
+    "<w:rPr><w:b/><w:bCs/><w:color w:val=\"1F3864\"/><w:sz w:val=\"" #sz "\"/><w:szCs w:val=\"" #sz "\"/></w:rPr></w:style>"
+static const char *STYLES =
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+    "<w:styles xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+    "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Calibri\" w:hAnsi=\"Calibri\" w:eastAsia=\"Malgun Gothic\" w:cs=\"Calibri\"/>"
+    "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/><w:lang w:val=\"ko-KR\" w:eastAsia=\"ko-KR\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>"
+    "<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" w:line=\"259\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>"
+    "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/></w:style>"
+    "<w:style w:type=\"paragraph\" w:styleId=\"Title\"><w:name w:val=\"Title\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"10\"/><w:qFormat/>"
+    "<w:pPr><w:spacing w:after=\"240\"/></w:pPr><w:rPr><w:b/><w:bCs/><w:kern w:val=\"28\"/><w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/></w:rPr></w:style>"
+    HSTYLE(1, 36, 0) HSTYLE(2, 30, 1) HSTYLE(3, 26, 2) HSTYLE(4, 24, 3) HSTYLE(5, 22, 4) HSTYLE(6, 22, 5)
+    "<w:style w:type=\"paragraph\" w:styleId=\"ListParagraph\"><w:name w:val=\"List Paragraph\"/><w:basedOn w:val=\"Normal\"/><w:uiPriority w:val=\"34\"/><w:qFormat/>"
+    "<w:pPr><w:spacing w:after=\"60\"/><w:ind w:left=\"720\"/><w:contextualSpacing/></w:pPr></w:style>"
+    "<w:style w:type=\"character\" w:default=\"1\" w:styleId=\"DefaultParagraphFont\"><w:name w:val=\"Default Paragraph Font\"/><w:uiPriority w:val=\"1\"/><w:semiHidden/></w:style>"
+    "<w:style w:type=\"table\" w:default=\"1\" w:styleId=\"TableNormal\"><w:name w:val=\"Normal Table\"/><w:uiPriority w:val=\"99\"/><w:semiHidden/>"
+    "<w:tblPr><w:tblInd w:w=\"0\" w:type=\"dxa\"/><w:tblCellMar><w:top w:w=\"0\" w:type=\"dxa\"/><w:left w:w=\"108\" w:type=\"dxa\"/><w:bottom w:w=\"0\" w:type=\"dxa\"/><w:right w:w=\"108\" w:type=\"dxa\"/></w:tblCellMar></w:tblPr></w:style>"
+    "<w:style w:type=\"table\" w:styleId=\"TableGrid\"><w:name w:val=\"Table Grid\"/><w:basedOn w:val=\"TableNormal\"/><w:uiPriority w:val=\"39\"/>"
+    "<w:pPr><w:spacing w:before=\"40\" w:after=\"40\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr>"
+    "<w:tblPr><w:tblBorders><w:top w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/><w:left w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>"
+    "<w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/><w:right w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/>"
+    "<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/></w:tblBorders></w:tblPr></w:style>"
+    "</w:styles>";
+
+static void build(void) {
+    if (!dirty && zip) return;
+    Ent E[7] = {{"[Content_Types].xml"}, {"_rels/.rels"}, {"docProps/core.xml"}, {"word/_rels/document.xml.rels"}, {"word/document.xml"}, {"word/styles.xml"}, {"word/numbering.xml"}};
+    sbS(&E[0].data, CT); sbS(&E[1].data, RELS); sbS(&E[3].data, DOCRELS); sbS(&E[5].data, STYLES);
+    SB *c = &E[2].data;
+    sbS(c, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>");
+    sbX(c, title, strlen(title)); sbS(c, "</dc:title><dc:creator>JawBreaker OfficeMaster</dc:creator></cp:coreProperties>");
+    SB *d = &E[4].data;
+    sbS(d, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>");
+    if (body.n) sbPut(d, body.p, body.n);
+    if (!body.n || last == 3) sbS(d, "<w:p/>");   /* 빈 문서 · 표로 끝나면 빈 단락 (Word 가 바라는 꼴) */
+    sbS(d, "<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"851\" w:footer=\"992\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>");
+    SB *n = &E[6].data;
+    sbS(n, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+           "<w:abstractNum w:abstractNumId=\"0\"><w:multiLevelType w:val=\"singleLevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"bullet\"/><w:lvlText w:val=\"\xE2\x80\xA2\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>"
+           "<w:abstractNum w:abstractNumId=\"1\"><w:multiLevelType w:val=\"singleLevel\"/><w:lvl w:ilvl=\"0\"><w:start w:val=\"1\"/><w:numFmt w:val=\"decimal\"/><w:lvlText w:val=\"%1.\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"720\" w:hanging=\"360\"/></w:pPr></w:lvl></w:abstractNum>"
+           "<w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num>");
+    for (int i = 1; i <= nlists; i++) sbF(n, "<w:num w:numId=\"%d\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>", 1 + i);
+    sbS(n, "</w:numbering>");
+
+    SB z = {0};
+    for (int i = 0; i < 7; i++) {
+        E[i].crc = crc32_((const unsigned char *)E[i].data.p, E[i].data.n); E[i].off = (unsigned)z.n;
+        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
+        le32(&z, 0x04034b50); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
+        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0);
+        sbPut(&z, E[i].name, nl); sbPut(&z, E[i].data.p, sz);
+    }
+    unsigned cd = (unsigned)z.n;
+    for (int i = 0; i < 7; i++) {
+        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
+        le32(&z, 0x02014b50); le16(&z, 20); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
+        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0); le32(&z, 0); le32(&z, E[i].off);
+        sbPut(&z, E[i].name, nl);
+    }
+    unsigned cdn = (unsigned)z.n - cd;
+    le32(&z, 0x06054b50); le16(&z, 0); le16(&z, 0); le16(&z, 7); le16(&z, 7); le32(&z, cdn); le32(&z, cd); le16(&z, 0);
+    for (int i = 0; i < 7; i++) sbFree(&E[i].data);
+    free(zip); zip = (unsigned char *)z.p; zipn = (int)z.n; dirty = 0;
+}
+
+JDH_COMMAND(writeTo, void *p, int n) {
+    if (!need("writeTo")) return;
+    build();
+    if (n != zipn) {
+        char m[400]; snprintf(m, sizeof m, "OfficeMaster: writeTo 의 버퍼 크기 (%d 바이트) 가 문서 크기 (%d 바이트) 와 다릅니다 — var data call b = jaw.share(ofm.size); 로 만든 뒤 내용을 더 넣지 말고 바로 writeTo 하세요", n, zipn);
+        jdh_error(m); return;
+    }
+    memcpy(p, zip, (size_t)zipn);
+}
+
+JDH_VALUE(const char *, file) { return file; }
+JDH_VALUE(int, size) { if (!opened) return 0; build(); return zipn; }
+JDH_VALUE(int, count) { return count; }

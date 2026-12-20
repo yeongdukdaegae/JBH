@@ -1,0 +1,23 @@
+{"jdl":1,"id":"OfficeMaster","version":"0.1.0","requires":{"engine":">=1.8"},
+ "permissions":[],
+ "commands":{
+  "setDocx":{"params":["string","string"]},
+  "addTitle":{"params":["string"]},
+  "addHeading":{"params":["string","int"]},
+  "addText":{"params":["string"]},
+  "addBullet":{"params":["string"]},
+  "addNumber":{"params":["string"]},
+  "addTable":{"params":["compound","bit"]},
+  "addPageBreak":{"params":[]},
+  "setFont":{"params":["string"]},
+  "setSize":{"params":["float"]},
+  "setBold":{"params":["bit"]},
+  "setItalic":{"params":["bit"]},
+  "setUnderline":{"params":["bit"]},
+  "setColor":{"params":["color"]},
+  "setAlign":{"params":["string"]},
+  "resetStyle":{"params":[]},
+  "writeTo":{"params":["buffer"]}
+ },
+ "values":{"file":"string","size":"int","count":"int"},
+ "native":["native/officemaster.c"]}
