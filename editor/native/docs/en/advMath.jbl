@@ -65,7 +65,7 @@
 //   · non-symmetric eigenvalues are 256-bit too: compEigenValues · compEigenVector (comp lists · read with var quatro call r = z.rl;)
 //   · advMath's complex functions too: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · degrees) · roots (companion matrix + Newton polish · complex coefficients use Durand–Kerner)
 //   · use it for momentary extreme precision — ill-conditioned matrices (Hilbert) · checking · short calculations (slow: one 3×3 product tens of µs)
-//   · lim's numeric estimate and taylor's power-series arithmetic are still double
+//   · lim's numeric estimate (Richardson · Aitken) · taylor's power-series arithmetic · avM.coefs are 256-bit too (the coefficient 1/5040 to 71 digits)
 //   · slower when on (one ode about 0.2 s) — only when error matters
 //
 // ── How it works ──

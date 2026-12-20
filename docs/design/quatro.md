@@ -90,7 +90,7 @@ Hilbert 4×4 `A \ b` = [−4, 60, −180, 140].
 
 ## 7. 아직 안 되는 것
 
-- setQuatroMode 에서도 lim 의 숫자 어림 (limNum) · taylor 의 멱급수 산술 (sin x / x 의 0 같은 경우) 은 double.
+- (0.11.1 마지막) lim 의 숫자 어림도 256비트 (limNumQ: 리처드슨 t = 0.1 · 2^-k · k < 64 · 24 열 · 문턱 1e-40 — 큰 x 의 상쇄 여유 · 안 맞으면 10^-k (k ≤ 60) 중 가장 잘 자리 잡은 곳에 Aitken · 그래도 안 되면 double 판의 판정). taylor 의 멱급수 (SerQ) · avM.coefs 도 256비트. 거듭제곱을 합칠 때 지수 (x · x^(1/3) = x^(4/3)) 와 도 → 라디안 상수 π/180 도 256비트로 고침 — 전에는 17자리 뒤가 틀렸음.
 - (0.11.1 마지막) 비대칭 고윳값 compEigenValues · compEigenVector 와 advMath 복소 함수 (conj · exp · log · sqrt · arg · polar · roots) 도 256비트: Hessenberg + 복소 이동 QR (Givens) 을 Q 로 · 수축 2^-240 · 짝 맞춤 1e-30 · 역반복 4번. roots 는 동반 행렬 고윳값을 뉴턴 두 번으로 다듬음 · 복소 계수는 Durand–Kerner (멈춤 R · 1e-70). 3×3 예에서 mpmath (237 비트) 와 약 70자리 같음.
 - 비정규수 없음. 크기가 틀린 data → quatro 는 조용히 0 (data 의 기존 규칙).
 - setQuatroMode 는 끌 수 없음 (설계대로).

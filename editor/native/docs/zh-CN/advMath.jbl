@@ -54,7 +54,7 @@
 //   · 非对称特征值也是 256 位: compEigenValues · compEigenVector (comp 列表 · 取出 var quatro call r = z.rl;)
 //   · advMath 的复数函数也是: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 度) · roots (伴随矩阵 + 牛顿修正 · 复系数用 Durand–Kerner)
 //   · 用途: 瞬间的极高精度 — 病态矩阵 (Hilbert) · 验算 · 短计算 (慢: 一次 3×3 矩阵乘法数十 µs)
-//   · lim 的数值估计 · taylor 的幂级数运算仍是 double
+//   · lim 的数值估计 (Richardson · Aitken) · taylor 的幂级数运算 · avM.coefs 也是 256 位 (系数 1/5040 到 71 位)
 //   · 开启后变慢 (一次 ode 约 0.2 秒) — 只在误差要紧时用
 //
 // ── 原理 ──

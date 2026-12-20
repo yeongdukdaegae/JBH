@@ -54,7 +54,7 @@
 //   · 非対称の固有値も 256 ビット: compEigenValues · compEigenVector (comp のリスト · 取り出し var quatro call r = z.rl;)
 //   · advMath の複素関数も: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 度) · roots (コンパニオン行列 + ニュートンで仕上げ · 複素係数は Durand–Kerner)
 //   · 使いどころ: 一瞬の超精密 — 条件の悪い行列 (Hilbert) · 検算 · 短い計算 (遅い: 3×3 行列積 1 回 数十 µs)
-//   · lim の数値近似 · taylor のべき級数演算はまだ double
+//   · lim の数値近似 (リチャードソン · Aitken) · taylor のべき級数演算 · avM.coefs も 256 ビット (係数 1/5040 が 71 桁)
 //   · オンにすると遅くなる (ode 1 回 約 0.2 秒) — 誤差が問題のときだけ
 //
 // ── 仕組み ──

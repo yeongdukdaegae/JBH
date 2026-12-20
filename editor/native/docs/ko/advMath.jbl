@@ -65,7 +65,7 @@
 //   · 비대칭 고윳값도 256비트: compEigenValues · compEigenVector (comp 리스트 · 꺼내기 var quatro call r = z.rl;)
 //   · advMath 의 복소 함수도: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 도) · roots (동반 행렬 + 뉴턴 다듬기 · 복소 계수는 Durand–Kerner)
 //   · 쓰는 곳: 순간의 극정밀 — 조건이 나쁜 행렬 (Hilbert) · 검산 · 짧은 계산 (느림: 3×3 행렬 곱 한 번 수십 µs)
-//   · lim 이 숫자로 어림하는 경우 · taylor 의 멱급수 산술은 아직 double
+//   · lim 이 숫자로 어림하는 경우 (리처드슨 외삽 · Aitken) · taylor 의 멱급수 산술 · avM.coefs 도 256비트 (계수 1/5040 이 71자리)
 //   · 켜면 느려짐 (ode 한 번 약 0.2초) — 오차가 문제일 때만
 //
 // ── 작동 원리 ──
