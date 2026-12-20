@@ -405,6 +405,7 @@ typedef struct {   /* 복소평면 하나 (아이디로 부름) */
     int nv, capv; Vec *v;
     int ng, capg; struct Graph *g;   /* 함수 그래프 (setFuncDisplayed) */
     double zoom;   /* 창의 확대 배율 (원점이 가운데 · 0 = 1) — 눈금선 사이 = 100 × zoom 픽셀 */
+    struct { Node *key; Env *env; unsigned long eid; int cell, w, h; unsigned *px; double sx, si; unsigned long seq; } dom;   /* 도메인 컬러링 (setDomainColor): px = 칸마다 0xRRGGBB · w × h 칸 · sx · si = 계산할 때의 픽셀 배율 */
     int gon, nx, ny; double re0, re1, im0, im1; Cx *f; int *cnt;   /* 격자: f = 칸마다 값 · cnt = 반복 수 (만델브로 · 쥘리아 · 뉴턴) */
 } Plane;
 static Plane **PLS; static int nPL, capPL;
@@ -420,7 +421,7 @@ static void planeOf(Node *idArg, Env *env, Node *at) {   /* 첫 값 = 평면 아
     }
     free(id); cur = q;
 }
-static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); for (int i = 0; i < q->nv; i++) free(q->v[i].id); free(q->v); for (int i = 0; i < q->ng; i++) free(q->g[i].xy); free(q->g); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
+static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); for (int i = 0; i < q->nv; i++) free(q->v[i].id); free(q->v); for (int i = 0; i < q->ng; i++) free(q->g[i].xy); free(q->g); free(q->dom.px); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
 static void viewWant(const char *id, int on);
 static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
 static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소평면 '%s' 에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", \"%s\", 1 + 2i); 로 놓음)", PL.id, nm, PL.id, nm); return &PL.p[i]; }
@@ -508,6 +509,42 @@ static void graphSample(Plane *q, Graph *gr, Node *e, Env *env) {
     smpClose(&S);
     free(gr->xy); gr->xy = P.xy; gr->n = P.n / 2; gr->sx = sx; gr->si = si;
 }
+/* 도메인 컬러링: 가로 1600 · 세로 1000 픽셀 (원점이 가운데) 을 cell 픽셀 칸마다 w = f(z) 로 칠함
+ *   색 = 편각 arg w (빨강 = 양의 실수 → 노랑 → 초록 → 청록 = 음의 실수 → 파랑 → 자홍) · 밝기 띠 = |w| 가 2 배 될 때마다 · 정의 안 됨 = 검정 · 무한대 (극) = 흰색
+ *   그리는 데 쓰는 것이라 setQuatroMode 에서도 double 로 계산 (칸 수십만 개) */
+#define DOMW 1600
+#define DOMH 1000
+static unsigned domRGB(double wr, double wi) {
+    if (isnan(wr) || isnan(wi)) return 0;
+    double r = hypot(wr, wi); if (!isfinite(r)) return 0xffffff;
+    double h = atan2(wi, wr) / (2 * M_PI); h -= floor(h);
+    double lr = log2(fmax(r, 1e-300)), band = lr - floor(lr), V = r == 0 ? 0 : 0.55 + 0.45 * band;
+    double S = fmin(fmax(1.6 / (1 + 0.08 * fmax(lr, 0)), 0.35), 1);
+    double h6 = h * 6; int i = (int)h6 % 6; double f = h6 - floor(h6), p = V * (1 - S), q = V * (1 - S * f), t = V * (1 - S * (1 - f)), R, G, B;
+    switch (i) { case 0: R = V; G = t; B = p; break; case 1: R = q; G = V; B = p; break; case 2: R = p; G = V; B = t; break;
+                 case 3: R = p; G = q; B = V; break; case 4: R = t; G = p; B = V; break; default: R = V; G = p; B = q; }
+    return ((unsigned)lround(R * 255) << 16) | ((unsigned)lround(G * 255) << 8) | (unsigned)lround(B * 255);
+}
+static void domSample(Plane *q, Node *e, Env *env) {
+    double zm = q->zoom > 0 ? q->zoom : 1, g = 100 * zm, st = q->step > 0 ? q->step : 1;
+    double sx = g / st, si = g / (q->stepI > 0 ? q->stepI : st);
+    int c = q->dom.cell > 0 ? q->dom.cell : 2, w = DOMW / c, h = DOMH / c;
+    unsigned *px = malloc(sizeof(unsigned) * (size_t)w * (size_t)h);
+    Env *xe = env_new(env); Slot *zs = env_def(xe, jb_in("z"), TY_COMP, NULL, v_cpx(0, 0));
+    int nanOld = JB_NANOK, qOld = JB_QMODE; JB_NANOK = 1; JB_QMODE = 0;
+    for (int iy = 0; iy < h; iy++) for (int ix = 0; ix < w; ix++) {
+        double re = ((ix + 0.5) * c - DOMW / 2.0) / sx, im = (DOMH / 2.0 - (iy + 0.5) * c) / si;
+        v_free(&zs->v); zs->v = v_cpx(re, im);
+        Value r = ev(e, xe); double wr = NAN, wi = NAN;
+        if (r.k == V_NUM) { wr = r.u.n; wi = 0; }
+        else if (r.k == V_CPX) { wr = r.u.cx[0]; wi = r.u.cx[1]; }
+        else { v_free(&r); JB_NANOK = nanOld; JB_QMODE = qOld; free(px); RT(e, "도메인 컬러링 식은 복소수 (또는 숫자) 를 돌려줘야 합니다 (예: axisZ=z * z - 1)"); }
+        v_free(&r); px[(size_t)iy * w + ix] = domRGB(wr, wi);
+    }
+    JB_NANOK = nanOld; JB_QMODE = qOld;
+    for (int i = 0; i < xe->n; i++) { v_free(&xe->s[i]->v); free(xe->s[i]); } free(xe->s); free(xe);
+    free(q->dom.px); q->dom.px = px; q->dom.w = w; q->dom.h = h; q->dom.sx = sx; q->dom.si = si; q->dom.seq++;
+}
 /* 배율 · 눈금이 바뀜 → 그래프를 다시 계산. 부른 자리의 환경이 지금 환경 (또는 그 바깥) 이면 아직 살아 있으므로 그 값으로 (a, b 도 지금 값)
  *   · 이미 끝난 블록 · 함수에서 만든 그래프는 예전 점을 그대로 (늘이거나 줄여 그림) — 저장한 환경은 따라가지 않고 지금 환경 쪽만 훑음 (끝난 환경을 읽지 않음) */
 static int graphsRefresh(Plane *q, Env *env) {
@@ -517,6 +554,7 @@ static int graphsRefresh(Plane *q, Env *env) {
         for (Env *e = env; e; e = e->p) if (e == gr->env && e->id == gr->eid) { alive = 1; break; }
         if (alive) { graphSample(q, gr, gr->key, gr->env); n++; }
     }
+    if (q->dom.px) { int alive = 0; for (Env *e = env; e; e = e->p) if (e == q->dom.env && e->id == q->dom.eid) { alive = 1; break; } if (alive) domSample(q, q->dom.key, q->dom.env); }
     if (q->ng && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그래프 다시 계산 %d / %d\n", q->id, n, q->ng);
     return n;
 }
@@ -693,6 +731,13 @@ int avm_stmt(Node *c, Env *env, int *st) {
         gr->env = env; gr->eid = env->id;
         graphSample(cur, gr, A[0], env); return 1;
     }
+    if (!strcmp(n, "setDomainColor")) {   /* gph.setDomainColor("p", axisZ=f(z), 칸 픽셀) — 평면 전체를 w = f(z) 의 색으로 (배율 · 눈금이 바뀌면 다시) */
+        int cell = 2;
+        if (c->args.n > 2) { double cd = evn(A[1], env); if (!(cd >= 1 && cd <= 16) || cd != floor(cd)) RT(A[1], "도메인 컬러링의 칸 크기는 1 ~ 16 픽셀 (정수) 입니다 (받은 값: %g) — 작을수록 곱고 느림", cd); cell = (int)cd; }
+        PL.dom.cell = cell; PL.dom.key = A[0]; PL.dom.env = env; PL.dom.eid = env->id;
+        domSample(cur, A[0], env); return 1;
+    }
+    if (!strcmp(n, "clearDomainColor")) { free(PL.dom.px); PL.dom.px = NULL; PL.dom.key = NULL; return 1; }
     if (!strcmp(n, "clearFuncs")) { for (int i = 0; i < PL.ng; i++) free(PL.g[i].xy); PL.ng = 0; return 1; }
     if (!strcmp(n, "removeVector")) {
         char *id = evs(A[0], env); int i = vecIx(cur, id);
@@ -801,6 +846,15 @@ Value avm_query(Node *e, Env *env) {
     if (!strcmp(n, "vectorCount")) return v_num(PL.nv);
     if (!strcmp(n, "zoom")) return v_num(PL.zoom > 0 ? PL.zoom : 1);
     if (!strcmp(n, "funcCount")) return v_num(PL.ng);
+    if (!strcmp(n, "domainColorAt")) {   /* gph.domainColorAt("p", z) → "#rrggbb" (도메인 컬러링의 그 점 색 · 없거나 칠한 범위 밖이면 "") */
+        Value zv = ev(A[0], env); Cx z = cxOf(zv, A[0], "domainColorAt 의 점"); v_free(&zv);
+        if (!PL.dom.px) return v_str("");
+        int c = PL.dom.cell > 0 ? PL.dom.cell : 2;
+        double px = z.r * PL.dom.sx + DOMW / 2.0, py = DOMH / 2.0 - z.i * PL.dom.si;
+        int ix = (int)floor(px / c), iy = (int)floor(py / c);
+        if (!(px >= 0 && py >= 0) || ix >= PL.dom.w || iy >= PL.dom.h) return v_str("");
+        char t[8]; snprintf(t, sizeof t, "#%06x", PL.dom.px[(size_t)iy * PL.dom.w + ix]); return v_str(t);
+    }
     if (!strcmp(n, "hasPoint")) { char *nm = evs(A[0], env); int h = ptIx(nm) >= 0; free(nm); return v_num(h); }
     if (!strcmp(n, "pointCount")) return v_num(PL.np);
     if (!strcmp(n, "point") || !strcmp(n, "angle")) {
@@ -1182,11 +1236,13 @@ static Sym *syDer(Node *e, Env *env, int order, Node *at) {
     return s;
 }
 /* 극한 (수치): x → c (c 유한 · 한쪽 sd = ±1) 또는 x → ±∞ (inf = ±1) */
+static _Thread_local Smp *LIMSMP;   /* 식으로 펼칠 수 없는 함수 (반복문) 의 극한: s = NULL 이면 x 를 넣어 직접 계산 */
+static double limEv(Sym *s, double x, Env *env, Node *at) { return s ? syEv(s, x, env, at) : fAt(LIMSMP, x); }
 static double limNum(Sym *s, double c, int sd, int inf, Env *env, Node *at, int *ok) {
     /* t = 0.1 · 2^-k 로 다가가며 (x = c ± t · max(1, |c|) · 또는 x = ±1/t) 리처드슨 외삽 — 오차가 t 의 거듭제곱 꼴이면 값이 자리 잡기 전에 극한을 짐작 */
     enum { NK = 18, NJ = 8 };
     double y[NK], T[NK][NJ];
-    for (int k = 0; k < NK; k++) { double t = 0.1 * ldexp(1, -k), x = inf ? inf / t : c + sd * t * fmax(1, fabs(c)); y[k] = syEv(s, x, env, at); }
+    for (int k = 0; k < NK; k++) { double t = 0.1 * ldexp(1, -k), x = inf ? inf / t : c + sd * t * fmax(1, fabs(c)); y[k] = limEv(s, x, env, at); }
     *ok = 1;
     double best = NAN, be = INFINITY;
     for (int i = 0; i < NK; i++) {
@@ -1201,7 +1257,7 @@ static double limNum(Sym *s, double c, int sd, int inf, Env *env, Node *at, int 
     if (isfinite(best) && be <= 1e-10 * fmax(1, fabs(best))) return fabs(best) <= 10 * be ? 0 : best;
     /* 외삽이 안 맞는 꼴 (√t · 흔들림): 10^-k 로 다가가 처음 자리 잡는 곳 · Aitken */
     double z[16]; int n = 0;
-    for (int k = 1; k <= 14; k++) { double x = inf ? inf * pow(10, k) : c + sd * pow(10, -k - 1) * fmax(1, fabs(c)); if (!inf && x == c) break; z[n++] = syEv(s, x, env, at); }
+    for (int k = 1; k <= 14; k++) { double x = inf ? inf * pow(10, k) : c + sd * pow(10, -k - 1) * fmax(1, fabs(c)); if (!inf && x == c) break; z[n++] = limEv(s, x, env, at); }
     for (int i = 2; i < n; i++) {
         if (!isfinite(z[i]) || !isfinite(z[i - 1]) || !isfinite(z[i - 2])) continue;
         double d1 = z[i - 1] - z[i - 2], d2 = z[i] - z[i - 1];
@@ -1471,7 +1527,30 @@ static double limTarget(Node *a, Env *env) {
     if (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf")) return -INFINITY;
     return evn(a, env);
 }
+static double limOpaque1(Node *e, Env *env, double c) {   /* 반복문이 있는 함수: 수치로만 (양쪽에서 다가감) */
+    char cs[40]; { char *t = fmt_float(c); snprintf(cs, sizeof cs, "%s", isinf(c) ? (c > 0 ? "inf" : "-inf") : t); free(t); }
+    int okL = 1, okR = 1; double L, R;
+    if (isinf(c)) { L = R = limNum(NULL, 0, 0, c > 0 ? 1 : -1, env, e, &okL); }
+    else { L = limNum(NULL, c, -1, 0, env, e, &okL); R = limNum(NULL, c, 1, 0, env, e, &okR); }
+    if (!okL || !okR) RT(e, "lim: x → %s 에서 극한이 없습니다 (값이 한 곳으로 모이지 않거나 정의되지 않음 · 식으로 펼칠 수 없는 함수라 수치로 봄)", cs);
+    if (!limSame(L, R)) { char *a = fmt_float(L), *b = fmt_float(R); char m[160]; snprintf(m, sizeof m, "왼쪽 %s · 오른쪽 %s", a, b); free(a); free(b); RT(e, "lim: x → %s 의 왼쪽 · 오른쪽 극한이 다릅니다 (%s)", cs, m); }
+    return isinf(L) ? L : (L + R) / 2;
+}
+static double limOpaque(Node *e, Env *env) {
+    Smp S; smpOpen(&S, e->args.v[0], env); Smp *old = LIMSMP; LIMSMP = &S;
+    double v1 = limOpaque1(e, env, limTarget(e->args.v[1], env));
+    if (e->args.n > 2) {
+        double v2 = limOpaque1(e, env, limTarget(e->args.v[2], env));
+        if (!limSame(v1, v2)) { LIMSMP = old; smpClose(&S); char *p = fmt_float(v1), *q = fmt_float(v2); char m[160]; snprintf(m, sizeof m, "%s · %s", p, q); free(p); free(q); RT(e, "lim: 두 방향의 극한이 다릅니다 (%s) — 하나씩 따로 구합니다", m); }
+    }
+    LIMSMP = old; smpClose(&S); return v1;
+}
+static int limCanSym(Node *e, Env *env) {   /* 식으로 펼칠 수 있는가 (반복문이 있는 함수 → 0 → 수치로) */
+    int so = SY_SOFT, fa = SY_FAILED; SY_SOFT = 1; SY_FAILED = 0;
+    syBuild(e->args.v[0], env); int ok = !SY_FAILED; SY_SOFT = so; SY_FAILED = fa; return ok;
+}
 static double limAll(Node *e, Env *env, Sym **form) {   /* lim(식, x = c) · lim(식, x = c1, c2) — 둘이 같을 때만 */
+    if (!limCanSym(e, env)) { double v = limOpaque(e, env); if (form) *form = syN(v); return v; }
     Sym *s = sySimp(syBuild(e->args.v[0], env));
     double c1 = limTarget(e->args.v[1], env);
     Sym *f1 = NULL; double v1 = limOne(s, c1, env, e, form ? &f1 : NULL);
@@ -1744,19 +1823,27 @@ static Sym *taylorSym(Node *fe, Env *env, double c, int n, Node *at, const char 
     Sym *d = sySimp(syBuild(fe, env)), *r = NULL; double fact = 1; Q256 factq = q_d(1); Ser SR; SerQ *SQ_ = NULL; int srDone = 0;
     if (!JB_QMODE) TYQ = q_d(c);
     Sym *xc = c == 0 && TYQ.c == 0 ? sy(SY_X) : syB(SY_ADD, sy(SY_X), syNQ(-c, q_neg(TYQ)));
+    int ser = 0;   /* 1 = 멱급수로만 (f 가 c 에서 정의되지 않음 · 도함수 식이 너무 커짐) */
     for (int k = 0; k <= n; k++) {
-        if (k) { d = sySimp(syD(d, at)); fact *= k; factq = q_mul(factq, q_d(k)); }
-        if (syCount(d) > 200000) RT(at, "%s: %d 번째 도함수의 식이 너무 커졌습니다 — 차수를 낮춥니다", who, k);
+        if (k) { fact *= k; factq = q_mul(factq, q_d(k)); }
+        if (k && !ser) { d = sySimp(syD(d, at)); if (syCount(d) > 20000) ser = 1; }
         Sym *a;
         {   /* 도함수 식이 c 에서 정의되면 기호로 · 아니면 멱급수의 계수 × k! */
-            double v = syEv(d, c, env, at);
+            double v = ser ? NAN : syEv(d, c, env, at);
+            if (k == 0 && !isfinite(v)) ser = 1;   /* 0/0 꼴 (x/(e^x − 1) 의 0) — 도함수도 같은 꼴이라 멱급수로 끝까지 */
             if (isfinite(v)) a = sySimp(syRepX(d, syNQ(c, TYQ)));
             else if (JB_QMODE) {   /* 256 비트 멱급수 */
                 if (!srDone) { SQ_ = malloc(sizeof(SerQ)); *SQ_ = sqOf(sySimp(syBuild(fe, env)), TYQ, env, at); srDone = 1; }
                 Q256 cv = sqCoef(*SQ_, k);
-                if (cv.c <= 1) { Q256 aq = q_mul(cv, factq); a = syNQ(q_tod(aq), aq); } else a = tyCoef(d, c, k, env, at, who);
+                if (cv.c <= 1) { Q256 aq = q_mul(cv, factq); a = syNQ(q_tod(aq), aq); }
+                else { if (ser && k) RT(at, "%s: %d 번째 도함수의 식이 너무 커졌고 멱급수로도 구할 수 없습니다 — 차수를 낮춥니다", who, k); a = tyCoef(d, c, k, env, at, who); }
             }
-            else { if (!srDone) { SR = srOf(sySimp(syBuild(fe, env)), c, env, at); srDone = 1; } double cv = srCoef(SR, k); a = isfinite(cv) ? syN(cv * fact) : tyCoef(d, c, k, env, at, who); }
+            else {
+                if (!srDone) { SR = srOf(sySimp(syBuild(fe, env)), c, env, at); srDone = 1; }
+                double cv = srCoef(SR, k);
+                if (isfinite(cv)) a = syN(cv * fact);
+                else { if (ser && k) RT(at, "%s: %d 번째 도함수의 식이 너무 커졌고 멱급수로도 구할 수 없습니다 — 차수를 낮춥니다", who, k); a = tyCoef(d, c, k, env, at, who); }
+            }
         }
         if (syIsN(a, 0)) continue;
         Sym *t = k == 0 ? a : syB(SY_MUL, syB(SY_MUL, a, syNQ(1 / fact, q_div(q_d(1), factq))), k == 1 ? xc : syB(SY_POW, xc, syN(k)));
@@ -2196,6 +2283,7 @@ static Q256 limOneQ(Sym *s, Q256 cq, Env *env, Node *at) {
     return qInf(L) ? L : q_cmp(L, R) == 0 ? L : q_div(q_add(L, R), q_d(2));
 }
 static Q256 limAllQ(Node *e, Env *env) {
+    if (!limCanSym(e, env)) return q_d(limOpaque(e, env));   /* 반복문이 있는 함수 — x 를 float 로 받으니 double 로 */
     Sym *s = sySimp(syBuild(e->args.v[0], env));
     Q256 v1 = limOneQ(s, limTargetQ(e->args.v[1], env), env, e);
     if (e->args.n > 2) {
@@ -3137,7 +3225,7 @@ Value sym_coefs(Node *e, Env *env) {
  *   · 화면이 없는 곳 (서버 · CI) 에서는 한 번 알리고 창 없이 계산만 (렌더리스) */
 #ifndef JB_WASM
 #include <SDL.h>
-typedef struct { char *id; int want, failed, dirty; SDL_Window *w; SDL_Renderer *r; SDL_Texture *grid; int tw, th; double tz; unsigned long seq; Uint32 wid; double sum; int n; } View;
+typedef struct { char *id; int want, failed, dirty; SDL_Window *w; SDL_Renderer *r; SDL_Texture *grid, *dtex; int tw, th; double tz; unsigned long seq, dseq; Uint32 wid; double sum; int n; } View;
 static View *VW; static int nVW, capVW;
 static void viewWant(const char *id, int on) {
     for (int i = 0; i < nVW; i++) if (!strcmp(VW[i].id, id)) { VW[i].want = on; if (on) VW[i].failed = 0; return; }
@@ -3147,15 +3235,17 @@ static void viewWant(const char *id, int on) {
 }
 static void viewClose(View *v) {
     if (v->grid) SDL_DestroyTexture(v->grid);
+    if (v->dtex) SDL_DestroyTexture(v->dtex);
     if (v->r) SDL_DestroyRenderer(v->r);
     if (v->w) SDL_DestroyWindow(v->w);
-    v->grid = NULL; v->r = NULL; v->w = NULL; v->wid = 0;
+    v->grid = NULL; v->dtex = NULL; v->r = NULL; v->w = NULL; v->wid = 0;
     if (v->n && getenv("JB_AVM_STAT")) fprintf(stderr, "[avM] '%s' 그린 횟수 %d · 한 번 평균 %.3f ms\n", v->id, v->n, v->sum / v->n);
     v->n = 0; v->sum = 0;
 }
-static void gridLines(SDL_Renderer *r, int W, int H, double g) {   /* 검은 바탕 · 흰 축 · 얇은 선 (g 픽셀 = 간격 하나) · 굵은 선 (5 간격) — 종류마다 사각형 묶음 한 번
+static void gridLines(SDL_Renderer *r, int W, int H, double g, int over) {   /* 검은 바탕 · 흰 축 · 얇은 선 (g 픽셀 = 간격 하나) · 굵은 선 (5 간격) — 종류마다 사각형 묶음 한 번
                                                                       · 많이 줄이면 (선 사이 20 픽셀 미만) 5 간격씩 묶어 성기게 — 얇은 선 5 개 = 굵은 선 하나가 늘 지킴 */
-    SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderClear(r);
+    if (!over) { SDL_SetRenderDrawColor(r, 0, 0, 0, 255); SDL_RenderClear(r); }
+    else SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);   /* 도메인 컬러링 위: 반투명 선 */
     double cx = W / 2.0, cy = H / 2.0, st = g;   /* st = 얇은 선 사이 (픽셀) */
     while (st < 20) st *= 5;
     int thick = 1, cap = 8 + (int)((W + H) / st) + 8, nt = 0, nb = 0, na = 0;
@@ -3173,9 +3263,10 @@ static void gridLines(SDL_Renderer *r, int W, int H, double g) {   /* 검은 바
             if (big) b[nb++] = R; else t[nt++] = R;
         }
     }
-    SDL_SetRenderDrawColor(r, 48, 52, 60, 255); SDL_RenderFillRects(r, t, nt);
-    SDL_SetRenderDrawColor(r, 110, 116, 128, 255); SDL_RenderFillRects(r, b, nb);
+    if (over) { SDL_SetRenderDrawColor(r, 0, 0, 0, 70); SDL_RenderFillRects(r, t, nt); SDL_SetRenderDrawColor(r, 0, 0, 0, 150); SDL_RenderFillRects(r, b, nb); }
+    else { SDL_SetRenderDrawColor(r, 48, 52, 60, 255); SDL_RenderFillRects(r, t, nt); SDL_SetRenderDrawColor(r, 110, 116, 128, 255); SDL_RenderFillRects(r, b, nb); }
     SDL_SetRenderDrawColor(r, 255, 255, 255, 255); SDL_RenderFillRects(r, a, na);
+    if (over) SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_NONE);
     free(t); free(b);
 }
 static void viewDraw(View *v, Plane *q) {
@@ -3186,11 +3277,29 @@ static void viewDraw(View *v, Plane *q) {
     if (!noCache && (!v->grid || v->tw != W || v->th != H || v->tz != zm)) {   /* 눈금 텍스처: 처음 · 창 크기나 배율이 바뀔 때만 */
         if (v->grid) SDL_DestroyTexture(v->grid);
         v->grid = SDL_CreateTexture(v->r, SDL_PIXELFORMAT_RGBA8888, SDL_TEXTUREACCESS_TARGET, W, H);
-        if (v->grid && !SDL_SetRenderTarget(v->r, v->grid)) { gridLines(v->r, W, H, g); SDL_SetRenderTarget(v->r, NULL); v->tw = W; v->th = H; v->tz = zm; }
+        if (v->grid && !SDL_SetRenderTarget(v->r, v->grid)) { gridLines(v->r, W, H, g, 0); SDL_SetRenderTarget(v->r, NULL); v->tw = W; v->th = H; v->tz = zm; }
         else { if (v->grid) SDL_DestroyTexture(v->grid); v->grid = NULL; noCache = 1; }
     }
-    if (v->grid && !noCache) SDL_RenderCopy(v->r, v->grid, NULL, NULL); else gridLines(v->r, W, H, g);
     double s = g / (q->step > 0 ? q->step : 1), si = g / (q->stepI > 0 ? q->stepI : (q->step > 0 ? q->step : 1)), cx = W / 2.0, cy = H / 2.0; int n = 0;
+    if (q->dom.px) {   /* 도메인 컬러링: 검은 바탕 → 색 그림 (계산한 배율에서 지금 배율로 늘이거나 줄임) → 반투명 눈금 · 흰 축 */
+        SDL_SetRenderDrawColor(v->r, 0, 0, 0, 255); SDL_RenderClear(v->r);
+        if (!v->dtex || v->dseq != q->dom.seq) {
+            if (v->dtex) SDL_DestroyTexture(v->dtex);
+            v->dtex = SDL_CreateTexture(v->r, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, q->dom.w, q->dom.h);
+            if (v->dtex) {
+                Uint32 *buf = malloc(sizeof(Uint32) * (size_t)q->dom.w * (size_t)q->dom.h);
+                for (size_t k = 0; k < (size_t)q->dom.w * (size_t)q->dom.h; k++) buf[k] = 0xff000000u | q->dom.px[k];
+                SDL_UpdateTexture(v->dtex, NULL, buf, q->dom.w * 4); free(buf);
+                SDL_SetTextureScaleMode(v->dtex, SDL_ScaleModeLinear);
+            }
+            v->dseq = q->dom.seq;
+        }
+        double kx = s / q->dom.sx, ky = si / q->dom.si;
+        SDL_Rect d = {(int)lround(cx - DOMW / 2.0 * kx), (int)lround(cy - DOMH / 2.0 * ky), (int)lround(DOMW * kx), (int)lround(DOMH * ky)};
+        if (v->dtex) SDL_RenderCopy(v->r, v->dtex, NULL, &d);
+        gridLines(v->r, W, H, g, 1);
+    }
+    else if (v->grid && !noCache) SDL_RenderCopy(v->r, v->grid, NULL, NULL); else gridLines(v->r, W, H, g, 0);
     for (int gi = 0; gi < q->ng; gi++) {   /* 함수 그래프: 이웃 점마다 폭 2 픽셀 띠 · 그래프 하나를 한 번에 */
         Graph *G = &q->g[gi]; if (G->n < 2) continue;
         SDL_Vertex *vx = malloc(sizeof(SDL_Vertex) * 4 * (size_t)G->n); int *ix = malloc(sizeof(int) * 6 * (size_t)G->n), nvx = 0, nix = 0;

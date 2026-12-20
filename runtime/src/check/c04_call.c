@@ -389,9 +389,19 @@ argCheck:;
     }
     for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: gph.setFuncDisplayed 의 둘째 값 axisY= 만 */
         Node *a = c->args.v[i];
-        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 gph.setFuncDisplayed · avM.isContinuous 에서만 씁니다", a->argKey);
+        if (c->avm && !strcmp(c->name, "setDomainColor")) {
+            if (i != 1) E(a, "setDomainColor 의 이름 붙은 값은 둘째 자리입니다 — gph.setDomainColor(\"p\", axisZ=f(z));");
+            if (strcmp(a->argKey, "axisZ")) E(a, "setDomainColor 의 이름 붙은 값은 axisZ= 입니다 (z = 평면의 복소수 · 색 = f(z) · 받은 이름: %s)", a->argKey);
+            continue;
+        }
+        if (!(c->avm && !strcmp(c->name, "setFuncDisplayed"))) E(a, "'%s=' 처럼 이름 붙은 값은 gph.setFuncDisplayed · gph.setDomainColor · avM.isContinuous 에서만 씁니다", a->argKey);
         if (i != 1) E(a, "setFuncDisplayed 의 이름 붙은 값은 둘째 자리입니다 — gph.setFuncDisplayed(\"p\", axisY=f(x, a, b));");
         if (strcmp(a->argKey, "axisY")) E(a, "setFuncDisplayed 의 이름 붙은 값은 axisY= 입니다 (세로축 = 식 · x 는 가로축 · 받은 이름: %s)", a->argKey);
+    }
+    if (c->avm && !strcmp(c->name, "setDomainColor")) {   /* gph.setDomainColor("p", axisZ=f(z), 칸 픽셀) — 칸 크기는 생략 가능 */
+        if (c->args.n == 2) np = 2;
+        else if (c->args.n != 3) E(c, "setDomainColor 는 값 2개 또는 3개입니다 — gph.setDomainColor(\"p\", axisZ=z * z - 1); · 셋째 = 칸 크기 1 ~ 16 픽셀 (생략 = 2 · 받은 값: %d개)", c->args.n);
+        if (!c->args.v[1]->argKey) E(c->args.v[1], "setDomainColor 의 둘째 값은 axisZ= 식입니다 — gph.setDomainColor(\"p\", axisZ=f(z)); (z = 평면의 복소수)");
     }
     if (c->avm && !strcmp(c->name, "setVector")) {   /* gph.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
         if (c->args.n == 4) np = 4;
@@ -424,7 +434,8 @@ argCheck:;
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
         if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
-        int t = (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed")) ? exX(a, sc, ns) : ex(a, sc, ns);
+        int t = (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed")) ? exX(a, sc, ns) : (c->avm && i == 1 && !strcmp(c->name, "setDomainColor")) ? exZ(a, sc, ns) : ex(a, sc, ns);
+        if (c->avm && i == 1 && !strcmp(c->name, "setDomainColor")) { if (t != TY_COMP && !isNumA(a, t, 0)) E(a, "setDomainColor 의 axisZ= 식은 z 로 계산하는 복소수 (또는 숫자) 식입니다 — 받은 형식: %s", tyTxt(t, a)); t = TY_FLOAT; }
         if (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed") && t == TY_COMP) t = TY_FLOAT;   /* comp 식도 됨 (허수부가 남는 x 는 정의 안 됨) */
         objCtx = 0;
         if (zh && i == 2) {   /* zer.handle 의 처리 함수: func(compound) 또는 func(compound) string */

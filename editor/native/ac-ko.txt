@@ -270,6 +270,9 @@ Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("
 Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · 그래프 모두 지우기
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · x0 에서 연속이면 1 (bit)
 Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · 그래프 수 (int)
+Graphite	setDomainColor	builtin	(string.plane, comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · 도메인 컬러링 (색 = 편각 · 밝기 = |w| · 셋째 = 칸 픽셀)
+Graphite	clearDomainColor	builtin	(string.plane)	clearDomainColor("$0");	Graphite · 도메인 컬러링 지움
+Graphite	domainColorAt	builtin	(string.plane, comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · 그 점의 색 "#rrggbb" (string)
 advMath	formula	builtin	(float.expr)	formula($0)	advMath · 식을 글자로 (dfc · lim 도)
 advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 다항식의 계수 리스트 (높은 차수부터)
 Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · 평면을 전용 창에 보여 줌 (DisPlayer 없이 · 바뀔 때만 다시 그림)

@@ -270,6 +270,9 @@ Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("
 Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · 刪除全部圖形
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 處連續則為 1 (bit)
 Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · 圖形數量 (int)
+Graphite	setDomainColor	builtin	(string.plane, comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · 域著色 (色相 = 輻角 · 亮度 = |w| · 第三個 = 格子像素)
+Graphite	clearDomainColor	builtin	(string.plane)	clearDomainColor("$0");	Graphite · 清除域著色
+Graphite	domainColorAt	builtin	(string.plane, comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · 該點的顏色 "#rrggbb" (string)
 advMath	formula	builtin	(float.expr)	formula($0)	advMath · 式子的文字 (dfc · lim 也可)
 advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 多項式係數清單 (從高次開始)
 Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · 在專用視窗顯示平面 (不用 DisPlayer · 只在變化時重畫)

@@ -270,6 +270,9 @@ Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("
 Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · remove all graphs
 advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 1 if continuous at x0 (bit)
 Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · number of graphs (int)
+Graphite	setDomainColor	builtin	(string.plane, comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · domain coloring (hue = argument · brightness = |w| · third = cell px)
+Graphite	clearDomainColor	builtin	(string.plane)	clearDomainColor("$0");	Graphite · removes the domain coloring
+Graphite	domainColorAt	builtin	(string.plane, comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · color at that point "#rrggbb" (string)
 advMath	formula	builtin	(float.expr)	formula($0)	advMath · the expression as text (dfc · lim too)
 advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · polynomial coefficients (highest first)
 Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · show the plane in its own window (no DisPlayer · redrawn only on change)

@@ -7,6 +7,11 @@ static int exX(Node *a, InfoMap **sc, int ns) {
     Info *xi = info_new(jb_in("x"), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi);
     int t = ex(a, s2, ns + 1); free(s2); return t;
 }
+static int exZ(Node *a, InfoMap **sc, int ns) {   /* 도메인 컬러링의 z = 평면의 복소수 (comp · 이 식만의 변수) */
+    InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
+    Info *zi = info_new(jb_in("z"), TY_COMP, NULL); zi->kind = VK_LOCAL; zi->mod = M->name; zi->file = M->file; zi->line = a->line; zi->used = 1; zi->capd = 1; im_set(s2[ns], zi);
+    int t = ex(a, s2, ns + 1); free(s2); return t;
+}
 static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns) {   /* 그 식만의 float 변수들 (ode 의 t · y · 상태 변수) */
     InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
     for (int i = 0; i < n; i++) { Info *xi = info_new(jb_in(nm[i]), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi); }
@@ -321,12 +326,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         int gphv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), GPH_ID);
         if (gphv) {   /* gph.hasVector · vectorCount · zoom · funcCount (advmath.c) */
-            static const struct { const char *n; int na; int ty; } GQ[] = {{"hasVector",2,TY_BIT},{"vectorCount",1,TY_INT},{"zoom",1,TY_FLOAT},{"funcCount",1,TY_INT},{NULL}};
+            static const struct { const char *n; int na; int ty; } GQ[] = {{"hasVector",2,TY_BIT},{"vectorCount",1,TY_INT},{"zoom",1,TY_FLOAT},{"funcCount",1,TY_INT},{"domainColorAt",2,TY_STRING},{NULL}};
             int q = 0; while (GQ[q].n && strcmp(GQ[q].n, e->name)) q++;
             if (!mod_uses_lib(M, ADV_ID)) E(e, "Graphite 는 advMath 의 하위 기능입니다 — 같은 파일 위쪽에 Use advMath call avM; 도 쓰십시오");
             if (!GQ[q].n) E(e, "Graphite 에 '%s' 값이 없습니다%s (값: %s · 명령: %s)", e->name, strcmp(e->name, "isContinuous") ? "" : " — 계산 값은 advMath 에 있습니다 (avM.…)", GPH_VAL_LIST, specList(GPH_FUNCS, "gph.", 0));
             if (e->args.n != GQ[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, GQ[q].na, e->args.n);
-            for (int i = 0; i < GQ[q].na; i++) { Node *a = e->args.v[i]; int t = ex(a, sc, ns); if (!fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 %s (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, i ? "벡터 id" : "복소평면 아이디", tyTxt(t, a)); }
+            for (int i = 0; i < GQ[q].na; i++) { Node *a = e->args.v[i]; int t = ex(a, sc, ns);
+                if (i == 1 && GQ[q].ty == TY_STRING) { if (t != TY_COMP && !isNumA(a, t, 0)) E(a, "domainColorAt 의 둘째 값은 평면의 점 (복소수) 입니다 (예: 1 + 2i) — 받은 형식: %s", tyTxt(t, a)); continue; }
+                if (!fit(a, t, TY_STRING)) E(a, "%s 의 %d번째 값은 %s (문자열) 입니다 — 받은 형식: %s", e->name, i + 1, i ? "벡터 id" : "복소평면 아이디", tyTxt(t, a)); }
             e->avmQ = 1; return e->ty = GQ[q].ty;
         }
         if (advv) {   /* avM.point("A") · dist · angle · fieldAt · roots · conj · exp … (advmath.c) */

@@ -9,6 +9,12 @@ var matrix[2, 2] call sym = [2, 1 | 1, 2];
 var matrix[2, 2] call jor = [1, 1 | 0, 1];
 var matrix[4, 4] call c4 = [0, 0, 0, -1 | 1, 0, 0, 0 | 0, 1, 0, 0 | 0, 0, 1, 0];
 var matrix[20, 20] call R;
+func float psum3(float x){   // 반복문 → 식으로 펼칠 수 없음 (lim 은 수치로)
+    var float call t = 0;
+    var int call n = 1;
+    loop [n <= 3]{ t = t + x ** n; n += 1; }
+    returnVal(t / x);
+}
 func float para(float x, float k, float c){
     returnVal(k * x * x + c);
 }
@@ -145,6 +151,18 @@ run{
     var dynFunc call IG(float x) = itg(2.718281828459045 ** (-x * x), x = 0);   // 부정적분 · 아래 끝만 (식이 없으면 숫자로)
     var dynFunc call IF(float x) = itg(x * x * ln(x), x = 1);
     print("itgF " + avM.formula(itg(x * ln(x))) + " | " + avM.formula(itg(1 / (x * x + 2 * x + 5))) + " | " + avM.formula(dfc(itg(x * cosRad(x)))) + " | " + IG(1) + " " + IF(2));
+    gph.setDomainColor("p", axisZ=3i + 0 * z);   // 도메인 컬러링: 색 = 편각 (i 방향 = 연두) · 밝기 = log2|w| 의 띠
+    var string call d1 = gph.domainColorAt("p", 0.5 + 0.5i);
+    gph.setDomainColor("p", axisZ=-3 + 0 * z, 8);
+    var string call d2 = gph.domainColorAt("p", 0.5 + 0.5i);
+    gph.setDomainColor("p", axisZ=z * z * z - 1);
+    var string call d3 = gph.domainColorAt("p", 100000 + 0i);
+    gph.setZoom("p", 1);   // 배율이 바뀌면 다시 칠함
+    var string call d4 = gph.domainColorAt("p", 1 + 0i);
+    gph.clearDomainColor("p");
+    print("dom " + d1 + " " + d2 + " [" + d3 + "] " + strLen(d4) + " [" + gph.domainColorAt("p", 0.5 + 0.5i) + "]");
+    var list call bc = avM.coefs(taylor(x / (2.718281828459045 ** x - 1), x = 0, 20));   // 0/0 인 점 · 도함수가 커지면 멱급수로 (베르누이 수)
+    print("bern " + (abs(bc[19] - 1 / 12.0) + abs(bc[17] + 1 / 720.0) + abs(bc[1] + 529.1242424242424 / 2432902008176640000.0) < 0.000000000000001) + " " + bc.length + " limloop " + lim(psum3(x), x = 0) + " " + lim(psum3(x) / (x + 1), x = inf));   // 반복문이 있는 함수의 극한 = 수치로
     gph.setFuncDisplayed("p", axisY=dfc(abs(x)));   // 0 에서 미분할 수 없음 → 그래프는 끊김 (오류 아님)
     print("dgraph " + gph.funcCount("p"));
 }
