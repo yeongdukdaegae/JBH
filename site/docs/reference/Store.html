@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store reference · JawBreaker</title>
+<meta name="description" content="built-in storage library (read-only reference) · keep a server&#x27;s users · scores · logs after it stops">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Store reference · JawBreaker">
+<meta property="og:description" content="built-in storage library (read-only reference) · keep a server&#x27;s users · scores · logs after it stops">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#name-value-collection-key">name → value (collection · key)</a><a href="#appending-in-order-logs-chat">appending in order (logs · chat)</a><a href="#part-of-it-one-field-big-boards-long-logs">part of it · one field (big boards · long logs)</a><a href="#where-it-is-stored">where it is stored</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html" aria-current="page">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>Store</code></h1>
+      <p class="lede">built-in storage library (read-only reference) · keep a server&#x27;s users · scores · logs after it stops</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
+<pre class="code"><code>  <span class="k">Use</span> Store <span class="k">call</span> db;</code></pre>
+<h2 id="name-value-collection-key">name → value (collection · key)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">db</span>.<span class="f">set</span>(<span class="s">&quot;users&quot;</span>, <span class="s">&quot;lee&quot;</span>, value);</code></td><td>put under key lee in collection users (replaces · numbers · text · list · compound)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">get</span>(<span class="s">&quot;users&quot;</span>, <span class="s">&quot;lee&quot;</span>) <span class="k">as</span> (<span class="s">&quot;v&quot;</span>);</code></td><td>read → into the receiving variable&#x27;s type (missing → that type&#x27;s default: 0 · <span class="s">&quot;&quot;</span> · [])</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">remove</span>(<span class="s">&quot;users&quot;</span>, <span class="s">&quot;lee&quot;</span>);</code></td><td>delete</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">keys</span>(<span class="s">&quot;users&quot;</span>) <span class="k">as</span> (<span class="s">&quot;k&quot;</span>);</code></td><td>the keys → compound [<span class="s">&quot;lee&quot;</span>, <span class="s">&quot;kim&quot;</span>, …]</td></tr><tr><td class="cc"><code>expressions: <span class="a">db</span>.<span class="f">has</span>(<span class="s">&quot;users&quot;</span>, <span class="s">&quot;lee&quot;</span>) (<span class="n">1</span> <span class="k">if</span> present) · <span class="a">db</span>.<span class="f">count</span>(<span class="s">&quot;users&quot;</span>) (number of keys)</code></td><td></td></tr></tbody></table></div>
+<h2 id="appending-in-order-logs-chat">appending in order (logs · chat)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">db</span>.<span class="f">append</span>(<span class="s">&quot;log&quot;</span>, value);</code></td><td>add at the end</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">items</span>(<span class="s">&quot;log&quot;</span>) <span class="k">as</span> (<span class="s">&quot;c&quot;</span>);</code></td><td>everything appended → compound · expression: <code class="cmd"><span class="a">db</span>.<span class="f">length</span>(<span class="s">&quot;log&quot;</span>)</code> (how many)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">clear</span>(<span class="s">&quot;log&quot;</span>);</code></td><td>clear the whole collection (keys · items · file)</td></tr></tbody></table></div>
+<h2 id="part-of-it-one-field-big-boards-long-logs">part of it · one field (big boards · long logs)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">db</span>.<span class="f">itemsRange</span>(<span class="s">&quot;log&quot;</span>, start, count) <span class="k">as</span> (<span class="s">&quot;c&quot;</span>);</code></td><td>part of what was appended → compound (numbers start at 1 · negative = from the end: -20, 20 = last 20)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">keysRange</span>(<span class="s">&quot;users&quot;</span>, start, count) <span class="k">as</span> (<span class="s">&quot;k&quot;</span>);</code></td><td>part of the key list (in insertion order)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">itemAt</span>(<span class="s">&quot;log&quot;</span>, n) <span class="k">as</span> (<span class="s">&quot;v&quot;</span>);</code></td><td>one appended item (-1 = last · missing → default)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">update</span>(<span class="s">&quot;posts&quot;</span>, <span class="s">&quot;123&quot;</span>, <span class="s">&quot;views&quot;</span>, value);</code></td><td>change one field of a [[<span class="s">&quot;name&quot;</span>, value], …] value (added if missing · key created if missing)</td></tr><tr><td class="cc"><code><span class="a">db</span>.<span class="f">flush</span>(<span class="s">&quot;log&quot;</span>);</code></td><td>make sure everything written so far is on disk (EXE · usually not needed)</td></tr></tbody></table></div>
+<h2 id="where-it-is-stored">where it is stored</h2>
+<pre class="code"><code>  EXE (jdh <span class="k">run</span> · server EXE · game EXE): <span class="t">data</span>/&lt;collection&gt;.<span class="f">json</span> + <span class="t">data</span>/&lt;collection&gt;.<span class="f">log</span> in the <span class="k">run</span> folder (jdh <span class="k">run</span>: build/jdh/<span class="k">run</span>/&lt;name&gt;_data/<span class="t">data</span> · EXE: &lt;EXE name&gt;_data/<span class="t">data</span>)
+    · each write appends one line <span class="k">to</span> .<span class="f">log</span> (fast even <span class="k">for</span> big collections) · when .<span class="f">log</span> grows past .<span class="f">json</span> they are merged into .<span class="f">json</span> (written <span class="k">to</span> .<span class="f">tmp</span>, then swapped in)
+    · stopping while writing loses at most the last line · a file broken in the middle is an error on that line
+  web · HTML · APK: that device&#x27;s browser storage (separate per project name · gone <span class="k">if</span> cleared)
+  · collection names: letters · digits · _ · - (up <span class="k">to</span> <span class="n">64</span>) · values go through JSON once (<span class="t">matrix</span> → <span class="t">list</span> · <span class="t">data</span> → hex text)
+  · never store passwords <span class="k">as</span> they are — mix them, <span class="a">e</span>.<span class="f">g</span>. sha256Str(randomToken(<span class="n">16</span>) + password)</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PageJaw reference · JawBreaker</title>
+<meta name="description" content="built-in web page library (read-only reference) · a scrolling page stacked top to bottom (0.10.0a)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="PageJaw reference · JawBreaker">
+<meta property="og:description" content="built-in web page library (read-only reference) · a scrolling page stacked top to bottom (0.10.0a)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#stacking-blocks-inside-run-top-to-bottom-in-call-order">Stacking blocks (inside run{} · top to bottom in call order)</a><a href="#changing">Changing</a><a href="#expressions-values">Expressions (values)</a><a href="#game-screen-slot-addcanvas">Game screen slot (addCanvas)</a><a href="#page-coordinates-pcd">Page coordinates (pcd)</a><a href="#where-it-shows-and-how">Where it shows and how</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html" aria-current="page">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>PageJaw</code></h1>
+      <p class="lede">built-in web page library (read-only reference) · a scrolling page stacked top to bottom (0.10.0a)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
+<pre class="code"><code>  <span class="k">Use</span> PageJaw <span class="k">call</span> pj;</code></pre>
+<h2 id="stacking-blocks-inside-run-top-to-bottom-in-call-order">Stacking blocks (inside run{} · top to bottom in call order)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addTitle</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;Title&quot;</span>);</code></td><td>big heading</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);</code></td><td>paragraph (long text wraps to the column width)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addImage</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;pic.png&quot;</span>, width);</code></td><td>an image in the project (width px · 0 = original size · shrunk to fit the column)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addLink</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>, <span class="s">&quot;https://…&quot;</span>);</code></td><td>opens the address in the browser when clicked</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addButton</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;text&quot;</span>);</code></td><td>button → check it with the expression <code class="cmd"><span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)</code></td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addSpace</span>(height);</code></td><td>empty space (px · up to 4000 · no id)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;id&quot;</span>, [width, height]);</code></td><td>game screen slot (16 ~ 4096 px · only one per page)<br>· the page column is 720 px wide (centred) · ids must be unique within the page</td></tr></tbody></table></div>
+<h2 id="changing">Changing</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;new text&quot;</span>);</code></td><td>changes the text of a title · text · link · button (<span class="s">&quot;%var%&quot;</span> works)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#e5534b&quot;</span>);</code></td><td>text colour (background for buttons) · <span class="s">&quot;#rgb&quot;</span> or <span class="s">&quot;#rrggbb&quot;</span></td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">removeItem</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>removes that block (nothing happens if it does not exist)</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">clearPage</span>();</code></td><td>removes everything</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setPageTitle</span>(<span class="s">&quot;tab title&quot;</span>);</code></td><td>title of the window · browser tab</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">setPageColor</span>(<span class="s">&quot;#bg&quot;</span>, <span class="s">&quot;#text&quot;</span>);</code></td><td>page background and default text colour</td></tr><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">scrollTo</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>scrolls so that the block is visible</td></tr></tbody></table></div>
+<h2 id="expressions-values">Expressions (values)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;id&quot;</span>)</code></td><td>1 if the button was clicked (reading clears one click · several clicks give 1 that many times)</td></tr><tr class="txt"><td colspan="2"><code class="cmd"><span class="a">pj</span>.<span class="f">viewingX</span></code> · <code class="cmd"><span class="a">pj</span>.<span class="f">viewingY</span></code>   (float) where you are looking now · start (top · left) = 0, 0 · one screen (window width · height) = 1</td></tr><tr class="txt"><td colspan="2">e.g. 0.5 = half a screen down · 2 = two screens down</td></tr><tr class="txt"><td colspan="2"><code class="cmd"><span class="a">pj</span>.<span class="f">pcdX</span></code> · <code class="cmd"><span class="a">pj</span>.<span class="f">pcdY</span></code>     (int) page coordinates (pcd) — page top · left = 0 · px grow to the right · downward · top-left of the view</td></tr></tbody></table></div>
+<h2 id="game-screen-slot-addcanvas">Game screen slot (addCanvas)</h2>
+<pre class="code"><code>  · with at least one block the program is in page mode — DisPlayer · Canvas · obJector draw only inside the addCanvas slot (no slot = no game screen)
+  · coordinates <span class="k">and</span> <span class="a">can</span>.<span class="f">MouseX</span> · Y inside the slot are the same <span class="k">as</span> on a normal game screen (slot centre = <span class="n">0</span>, <span class="n">0</span>)</code></pre>
+<h2 id="page-coordinates-pcd">Page coordinates (pcd)</h2>
+<pre class="code"><code>  a coordinate system separate from game coordinates — page top · left is <span class="n">0</span>, <span class="n">0</span> <span class="k">and</span> y grows downward, in integer px
+  · the Emulator edit pane&#x27;s 「Page coordinates」 checkbox · the 「Page coordinates」 item in the LayerCake / ModelList (2D) view menu show <span class="k">and</span> edit object positions in page coordinates
+    (only display · editing change · values written <span class="k">to</span> code stay in game coordinates) · only in 2D games with a PageJaw addCanvas</code></pre>
+<h2 id="where-it-shows-and-how">Where it shows and how</h2>
+<pre class="code"><code>  EXE · <span class="a">Dev</span>. ▶ : drawn in the window with the same layout · scroll with the wheel · dragging · the scroll bar
+  HTML (jdh build html) · APK : real HTML elements (text selection · copy · browser scrolling)
+  Lite (web edition) : same <span class="k">as</span> HTML</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code"><code>  <span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+  <span class="k">Use</span> PageJaw <span class="k">call</span> pj;
+  <span class="k">run</span>{
+      <span class="a">pj</span>.<span class="f">addTitle</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;My blog&quot;</span>);
+      <span class="a">pj</span>.<span class="f">addText</span>(<span class="s">&quot;a&quot;</span>, <span class="s">&quot;Hello. You can play the game right below.&quot;</span>);
+      <span class="a">pj</span>.<span class="f">addCanvas</span>(<span class="s">&quot;game&quot;</span>, [<span class="n">480</span>, <span class="n">270</span>]);
+      <span class="a">pj</span>.<span class="f">addButton</span>(<span class="s">&quot;like&quot;</span>, <span class="s">&quot;♥ Like 0&quot;</span>);
+      <span class="k">var</span> <span class="t">int</span> <span class="k">call</span> n = <span class="n">0</span>;
+      <span class="k">loop</span> [<span class="n">1</span>]{
+          <span class="k">if</span> [<span class="a">pj</span>.<span class="f">isClicked</span>(<span class="s">&quot;like&quot;</span>)]{ n = n + <span class="n">1</span>; <span class="a">pj</span>.<span class="f">setText</span>(<span class="s">&quot;like&quot;</span>, <span class="s">&quot;♥ Like %n%&quot;</span>); }
+          <span class="a">jaw</span>.<span class="f">wait</span>(<span class="n">30</span>);
+      }
+  }</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

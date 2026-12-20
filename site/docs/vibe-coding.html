@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibe coding with JawBreaker · Snacks Found.</title>
+<meta name="description" content="Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Vibe coding with JawBreaker · Snacks Found.">
+<meta property="og:description" content="Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/">Manual</a><a href="../docs/vibe-coding.html" aria-current="page">AI vibe coding</a><a href="../docs/reference/">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#the-one-problem-to-solve-first">The one problem to solve first</a><a href="#get-the-guide-file">Get the guide file</a><a href="#chat-assistants-claude-chatgpt-gemini">Chat assistants (Claude, ChatGPT, Gemini)</a><a href="#coding-agents-claude-code-cursor-codex">Coding agents (Claude Code, Cursor, Codex)</a><a href="#what-ais-get-wrong">What AIs get wrong</a><a href="#working-in-small-steps">Working in small steps</a><a href="#prompts-that-help">Prompts that help</a><a href="#limits">Limits</a><a href="#everything-else">Everything else</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">AI guide · JawBreaker 0.10.4</div>
+      <h1>Vibe coding with JawBreaker</h1>
+      <p class="lede">Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.</p>
+    </div>
+<h2 id="the-one-problem-to-solve-first">The one problem to solve first</h2>
+<p>JawBreaker is its own language. Claude, ChatGPT, Gemini and the rest have never seen it in training. Ask one for "a JawBreaker game" with no context and you get code that looks plausible but uses <code>while</code>, <code>if (x &gt; 0)</code>, <code>import</code> and commands that don't exist.</p>
+<p>The fix is simple: give the AI the language guide before you ask for anything. With the guide in context, the same models write code that passes the check most of the time.</p>
+<h2 id="get-the-guide-file">Get the guide file</h2>
+<div class="files">
+<a class="file" href="jawbreaker-ai-guide.md" download><b>jawbreaker-ai-guide.md</b><span>English · rules, common mistakes, two working examples, then the full reference of every library</span></a>
+<a class="file" href="jawbreaker-ai-guide-ko.md" download><b>jawbreaker-ai-guide-ko.md</b><span>한국어 · same structure, Korean reference</span></a>
+</div>
+<p>The file has two parts:</p>
+<ol><li><b>Sections 1 to 7</b>: the grammar rules, the mistakes AIs make most, a 2D and a 3D example that run as they are, and a table of the libraries.</li><li><b>Appendix</b>: the built-in reference of every library, word for word.</li></ol>
+<p>The whole file is long (around 230 KB). If your AI has a small context window, paste sections 1 to 7 plus the appendix of each library you plan to use. For a 2D game that's usually jawbreaker, DisPlayer and colliders.</p>
+<h2 id="chat-assistants-claude-chatgpt-gemini">Chat assistants (Claude, ChatGPT, Gemini)</h2>
+<ol><li>Start a new chat. Attach the guide file, or paste it in as the first message.</li><li>Describe the program. Be concrete about what's on the screen and what the keys do.</li><li>Ask for the whole <code>main.jb</code>, not a snippet.</li><li>Paste it into a JawBreaker project and press Run.</li><li>If something is wrong, copy the error from the debug log into the chat word for word, with the line it points to.</li></ol>
+<p>A first message that works well:</p>
+<pre class="code"><code>I attached the JawBreaker guide. Only use syntax and commands that are in it.
+
+Make a 2D game in one main.jb:
+- a ship at the bottom that moves with left/right
+- space shoots a bullet upward
+- a row of 8 blocks at the top; a bullet that touches a block removes both
+- show the score in the top left
+
+Use DisPlayer and colliders. Give me the complete file.</code></pre>
+<p>The line "only use syntax and commands that are in it" does a lot of work. Leave it in.</p>
+<h2 id="coding-agents-claude-code-cursor-codex">Coding agents (Claude Code, Cursor, Codex)</h2>
+<p>Agents that can run commands do better, because they can check their own work.</p>
+<ol><li>Copy <code>jawbreaker-ai-guide.md</code> into the project folder.</li><li>Tell the agent to read it before writing code. If your agent reads a rules file automatically (<code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>), put a line there that points to the guide.</li><li>Let it use <code>jdh</code>:</li></ol>
+<pre class="code"><code>jdh check                                         check every file, run nothing
+jdh run --shot frame.png --shot-at 2000 --hide    run 2 s, save one frame, quit</code></pre>
+<p><code>jdh check</code> prints errors as <code>file:line</code>. That's the fastest loop: the agent writes, checks, fixes, and only then runs. <code>--shot</code> gives an agent that can read images a way to see the result without you.</p>
+<p>A rules-file line you can copy:</p>
+<pre class="code"><code>This project is written in JawBreaker (.jb). Read jawbreaker-ai-guide.md before
+editing code and use only the syntax and commands in it. After every change run
+`jdh check` and fix all errors before telling me you&#x27;re done.</code></pre>
+<h2 id="what-ais-get-wrong">What AIs get wrong</h2>
+<p>Even with the guide, these come up. If you see one, point the AI at it by name.</p>
+<div class="tbl"><table><thead><tr><th>Wrong</th><th>Right</th></tr></thead><tbody><tr><td><code>if (x &gt; 0)</code> · <code>while (…)</code></td><td><code>if [x &gt; 0]</code> · <code>loop [x &gt; 0]{ }</code></td></tr><tr><td><code>for (int i = 0; i &lt; 10; i++)</code></td><td><code>loop [for (10)]{ }</code></td></tr><tr><td><code>k++</code></td><td><code>k += 1;</code></td></tr><tr><td><code>int hp = 10;</code> at the top, <code>let</code>, <code>const</code></td><td><code>var int call hp = 10;</code> (or the short <code>int hp = 10;</code>)</td></tr><tr><td><code>return a + b;</code></td><td><code>returnVal(a + b);</code></td></tr><tr><td>code at the top level</td><td>everything inside <code>run{ }</code></td></tr><tr><td><code>import</code> · <code>#include</code></td><td><code>Use DisPlayer call dis;</code></td></tr><tr><td><code>str(n)</code> · <code>toString()</code></td><td><code>&quot;&quot; + n</code></td></tr><tr><td>indexes from 0</td><td>indexes from 1</td></tr><tr><td>a drawing loop with no wait</td><td>end each pass with <code>dis.waitF(1);</code></td></tr><tr><td><code>Use colliders</code> alone</td><td>also <code>Use DisPlayer</code> (sub-libraries need their parent)</td></tr><tr><td>expecting a box to fall</td><td>add physics with the same id: <code>col.setCollider</code> (2D), <code>jook.setBox</code> (3D)</td></tr></tbody></table></div>
+<p>Two more that are easy to miss:</p>
+<ul><li><b>Order at the start of a 2D program:</b> <code>setDisplay()</code>, then <code>setResol(…)</code>, then <code>setupObject()</code>, then objects.</li><li><b>Waiting inside a function used in an expression.</b> It runs to the end at once, so <code>wait</code> and <code>waitF</code> can't be used there. Move the waiting into <code>run</code>.</li></ul>
+<h2 id="working-in-small-steps">Working in small steps</h2>
+<p>The AI does best when each request is small and can be tested.</p>
+<ol><li>Get something on screen first. One object that moves.</li><li>Add one rule at a time: collisions, then score, then a menu.</li><li>After each step, run it. Don't stack three untested changes.</li><li>When the AI suggests a command you haven't seen, search for it in the built-in reference (or the <a href="reference/">library reference</a>). If it isn't there, it doesn't exist. Tell the AI which section to use instead.</li><li>Keep object ids short and consistent (<code>ship</code>, <code>bullet1</code>). Ask the AI to list the ids it uses when the file gets long.</li></ol>
+<p>If a chat gets long and the AI starts slipping back to C-like syntax, start a new chat with the guide and the current <code>main.jb</code>.</p>
+<h2 id="prompts-that-help">Prompts that help</h2>
+<ul><li>"Before writing code, list which libraries and commands from the guide you will use."</li><li>"This line gives the error below. Quote the part of the guide that covers this command, then fix it."</li><li>"Rewrite only the function <code>spawn()</code>. Keep everything else the same."</li><li>"Explain what each <code>run</code> block does in one line."</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li><b>Lite</b> (the browser version) has no <code>Zerver</code>, <code>Locmitt</code>, <code>.jbx</code> libraries, Python or C. Tell the AI if you're targeting Lite.</li><li><b>Experimental features</b> (marked in the patch notes) only pass the check when experimental features are on in Settings.</li><li>The guide covers 0.10.4. Commands added later won't be in it. Download the guide again after you update.</li></ul>
+<h2 id="everything-else">Everything else</h2>
+<p>The <a href="index.html">manual</a> covers installing, the editor, the language and building EXE, HTML and APK files.</p>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../menu.js"></script>
+<script src="../i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-t="bug.title">Bug Report · Snacks Found.</title>
+<meta name="description" data-t-attr="content:bug.description" content="Report a bug in JawBreaker Dev., Lite, an exported game or this site.">
+<meta name="theme-color" content="#0e0e10">
+<!-- 공유 미리보기 (그림: tools/genog.js) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Bug Report · Snacks Found.">
+<meta property="og:description" content="Report a bug in JawBreaker Dev., Lite, an exported game or this site.">
+<meta property="og:url" content="https://yeongdukdaegae.github.io/JBH/bug/">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<!--
+  버그 신고 — ☰ 메뉴의 Bug Report · 양식이 GitHub 이슈를 채워 엶
+  ※ 문구는 site/lang/en.json 의 "bug" 에 · 구역마다 「✎」 주석 · 모양은 소개 페이지 (../jawbreaker/) 와 같은 규칙
+-->
+<style>
+/* 사용자 스타일 = JawBreaker Dev. 화면 그대로 (첫 페이지와 같은 규칙)
+ *   색: TH_DARK · TH_LIGHT · 문법 색 SY_DARK · SY_LIGHT (src/jbdev.c) · 글꼴: Segoe UI / Consolas · 모서리 4 ~ 6px · 그림자 · 흐림 없음
+ *   그라데이션은 맨 위 로고 둘레 (.mark::before) 에만 */
+:root{
+  --bg:#0e0e10; --panel:#16171a; --panel2:#242529; --sel:#3e4046; --line:#303237; --text:#d6d8dd; --dim:#767a82; --strong:#f0f1f3; --code:#0e0e10;
+  --jaw:#255ff5; --jaw-text:#5b86ff;
+  --mint:#4de2b4; --pink:#ff5d8f; --lemon:#ffd166; --grape:#b69cff; --sky:#6cb6ff; --peach:#ffa66b; --cmt:#6f6a8a;
+  --sans:"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,-apple-system,sans-serif;
+  --mono:Consolas,"D2Coding",ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){
+  :root{--bg:#ffffff;--panel:#f6f7f9;--panel2:#ebecf0;--sel:#dee0e5;--line:#d6d8de;--text:#1c1d21;--dim:#686c7a;--strong:#0b0b0d;--code:#ffffff;--jaw-text:#255ff5;
+    --mint:#0a8764;--pink:#d02464;--lemon:#a86800;--grape:#6840d6;--sky:#146ec8;--peach:#c46014;--cmt:#969696;color-scheme:light}
+}
+@media (prefers-color-scheme:dark){svg rect[fill="#111"],.mono rect{stroke:var(--line)}svg rect[fill="#111"]{stroke-width:1.5}.mono rect{stroke-width:6}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+[id]{scroll-margin-top:60px}   /* 맨 위 메뉴 (52px) 에 가리지 않게 */
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 var(--sans)}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--jaw);outline-offset:2px}
+code{font-family:var(--mono);font-size:.95em}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+
+/* 맨 위 (첫 페이지와 같음) */
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+header .in{max-width:1200px;margin:0 auto;padding:0 20px;height:52px;display:flex;align-items:center;gap:20px}
+.found{display:flex;align-items:center;gap:9px;text-decoration:none;font-weight:700;font-size:16px;color:var(--strong);flex:none}
+.found svg{width:26px;height:26px}
+.products{display:flex;gap:2px;margin-left:auto}
+.products a{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 7px;border-radius:0;font-size:13px;font-weight:600;color:var(--dim);text-decoration:none;white-space:nowrap}
+.products a svg{width:20px;height:20px;flex:none}
+.products a:hover{color:var(--text);background:var(--panel2)}
+.products a[aria-current=page]{color:var(--strong);background:var(--sel)}
+.products .label{font-size:12px;color:var(--dim);padding-right:8px;align-self:center}
+@media (max-width:560px){.products .label{display:none}.products a span{display:none}.products a{padding:6px}}
+
+/* 첫 구역 */
+.hero{padding:64px 0 56px;text-align:center;border-bottom:1px solid var(--line)}
+.mark{position:relative;display:inline-grid;place-items:center}
+.mark::before{content:"";position:absolute;width:320%;height:320%;left:-110%;top:-110%;background:radial-gradient(closest-side,color-mix(in srgb,var(--jaw) 24%,transparent),transparent);pointer-events:none}
+.hero svg.logo{position:relative;width:96px;height:96px;display:block}
+.kicker{margin-top:18px;font-size:13px;color:var(--dim)}
+h1{margin:4px 0 12px;font-size:clamp(28px,3.8vw,42px);line-height:1.15;color:var(--strong);font-weight:700}
+.lede{margin:0 auto 24px;max-width:36em;color:var(--dim);font-size:16px}
+.lede b{color:var(--text);font-weight:600}
+.ctas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;font-weight:600;font-size:14px;padding:9px 16px;border-radius:0;border:1px solid var(--line);color:var(--text);background:var(--panel)}
+.btn:hover{background:var(--panel2)}
+.btn.primary{background:var(--jaw);color:#fff;border-color:var(--jaw)}
+.btn.primary:hover{background:#1f50d4}
+.btn.big{font-size:17px;padding:14px 44px}   /* 맨 위 Download 크게 */
+.ctas.sub{margin-top:10px}
+.btn.doc{border-color:var(--jaw);color:var(--strong)}   /* 설명서 · AI 가이드 (site/docs/) 강조 */
+.btn.doc:hover{background:var(--jaw);color:#fff}
+.btn.doc svg{width:16px;height:16px;color:var(--jaw-text)}.btn.doc:hover svg{color:#fff}
+
+/* 구역 */
+section.block{padding:64px 0;border-bottom:1px solid var(--line)}
+.head{margin-bottom:24px;max-width:42em}
+.head .k{font-size:13px;color:var(--jaw-text);font-weight:600}
+.head h2{font-size:clamp(22px,2.4vw,28px);line-height:1.25;margin:4px 0 8px;color:var(--strong);font-weight:600}
+.head p{margin:0;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:520px){.grid{grid-template-columns:1fr}}
+.item{padding:16px;border:1px solid var(--line);border-radius:0;background:var(--panel)}
+.item b{display:block;color:var(--strong);margin-bottom:4px;font-weight:600}
+.item p{margin:0;font-size:14px;color:var(--dim)}
+.item code{color:var(--jaw-text)}
+
+.two{display:grid;grid-template-columns:1.25fr .75fr;gap:16px;align-items:start}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+/* 코드 칸: 에디터 탭 모양 (파일 이름 탭 + 본문) */
+.editor{border:1px solid var(--line);border-radius:0;overflow:hidden;background:var(--code)}
+.editor .bar{display:flex;background:var(--panel);border-bottom:1px solid var(--line);font:12.5px var(--mono);color:var(--dim)}
+.editor .bar i{display:none}
+.editor .bar span{padding:7px 14px;background:var(--code);color:var(--text);border-right:1px solid var(--line);margin-bottom:-1px}
+.editor pre{margin:0;padding:14px 16px;overflow:auto;font:13.5px/1.65 var(--mono);color:var(--text)}
+.t-k{color:var(--grape)}.t-s{color:var(--lemon)}.t-n{color:var(--peach)}.t-c{color:var(--cmt)}.t-l{color:var(--mint)}.t-f{color:var(--sky)}
+.points{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.points li{padding:14px 16px;border:1px solid var(--line);border-radius:0;background:var(--panel);font-size:14px;color:var(--dim)}
+.points b{display:block;color:var(--strong);font-size:14px;margin-bottom:2px;font-weight:600}
+
+.libs{display:flex;flex-wrap:wrap;gap:6px}
+.libs a{font:13px var(--mono);padding:5px 10px;border-radius:0;background:var(--panel2);color:var(--text);text-decoration:none;border:1px solid transparent}
+.libs a:hover{border-color:var(--jaw);color:var(--strong)}
+.libs a:focus-visible{outline:2px solid var(--jaw);outline-offset:2px}
+.libs a em{font:12px var(--sans);font-style:normal;color:var(--dim);margin-left:4px}
+
+.outs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media (max-width:700px){.outs{grid-template-columns:1fr}}
+.out{padding:16px;border:1px solid var(--line);border-radius:0;background:var(--panel)}
+.out h3{margin:0 0 4px;font:700 17px var(--mono);color:var(--strong)}
+.out p{margin:0;font-size:14px;color:var(--dim)}
+
+.end{padding:64px 0;text-align:center}
+.end h2{font-size:clamp(22px,2.4vw,28px);margin:0 0 8px;color:var(--strong);font-weight:600}
+.end p{color:var(--dim);margin:0 0 20px}
+
+footer{background:var(--panel);border-top:1px solid var(--line);color:var(--dim);font-size:12px}
+footer .in{max-width:1200px;margin:0 auto;padding:14px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+footer a{color:var(--dim)}
+
+/* 이 쪽만 */
+.btn.kind{border-color:var(--jaw);color:var(--strong)}.btn.kind:hover{background:var(--jaw);color:#fff}
+.btn.kind code{font-weight:700;color:var(--jaw-text)}.btn.kind:hover code{color:#fff}
+.btn.doc span{color:inherit}
+.stack{display:flex;flex-direction:column;gap:8px;min-width:0}
+.two>*{min-width:0}
+a.out{display:block;text-decoration:none}a.out:hover{border-color:var(--jaw)}
+.out p b{color:var(--text);font-weight:600}
+.files3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+@media (max-width:960px){.files3{grid-template-columns:1fr}}
+.editor.term{margin-bottom:0}
+.editor pre{font-size:13px}
+.out-log pre{color:var(--mint)}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.points a{color:var(--jaw-text)}
+.points span b{display:inline;font-size:inherit;margin:0;color:var(--text)}
+.points code{color:var(--jaw-text)}
+/* 버그 신고 양식 — 네모 · 단색 · 에디터 입력 칸과 같은 꼴 */
+.bugform{display:flex;flex-direction:column;gap:16px}
+.bugform label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;color:var(--strong)}
+.bugform .req{font-weight:400;font-size:12px;color:var(--dim)}
+.bugform input,.bugform select,.bugform textarea{font:14px/1.5 var(--sans);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:0;padding:9px 11px;width:100%}
+.bugform textarea{resize:vertical}
+.bugform .mono{font:13px/1.5 var(--mono)}
+.bugform input:focus,.bugform select:focus,.bugform textarea:focus{outline:none;border-color:var(--jaw)}
+.bugform .bad{border-color:var(--pink)}
+.bugform .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.formerr{margin:0;color:var(--pink);font-size:14px}
+.formbtns{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.formbtns button{cursor:pointer;font-family:var(--sans)}
+.formbtns .done{color:var(--mint);font-size:14px}
+@media (max-width:640px){.bugform .row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="in">
+    <a class="found" href="../" aria-label="Snacks Found. home">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg>
+      <span data-t="common.brand">Snacks Found.</span>
+    </a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../jawbreaker/">
+        <svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>
+        <span data-t="common.jawbreaker">JawBreaker</span>
+      </a>
+      <a href="../#coming-soon">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg>
+        <span data-t="common.comingSoon">Coming soon</span>
+      </a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- ✎ 첫 구역 -->
+<section class="hero">
+  <div class="wrap">
+    <div class="mark"><svg class="logo" viewBox="0 0 96 96" role="img" aria-label="Bug report"><rect width="96" height="96" rx="21" fill="#111"/><path d="M36 44l-12-6M36 54H22M36 64l-12 6M60 44l12-6M60 54h14M60 64l12 6M44 22l-5-8M52 22l5-8" stroke="#fff" stroke-width="4"/><circle cx="48" cy="28" r="8" fill="#fff"/><rect x="35" y="34" width="26" height="38" rx="13" fill="#fff"/><path d="M48 36v34" stroke="#255ff5" stroke-width="4"/></svg></div>
+    <div class="kicker" data-t="bug.hero.kicker">Bug Report</div>
+    <h1 data-t="bug.hero.title">Something broke?</h1>
+    <p class="lede" data-t-html="bug.hero.lede_html">Fill in the form and press <b>Open on GitHub</b>. It opens a new GitHub issue with everything filled in, and you can still edit it there. You need a GitHub account to post.</p>
+    <div class="ctas">
+      <a class="btn primary big" href="#report" data-t="bug.hero.start">Write a report</a>
+    </div>
+    <div class="ctas sub">
+      <a class="btn" href="https://github.com/yeongdukdaegae/JBH/issues" data-t="bug.hero.open">See open issues ↗</a>
+    </div>
+  </div>
+</section>
+
+<!-- ✎ 양식 -->
+<section class="block" id="report">
+  <div class="wrap">
+    <div class="head">
+      <span class="k" data-t="bug.form.kicker">Report</span>
+      <h2 data-t="bug.form.title">Tell us what happened.</h2>
+      <p data-t="bug.form.text">Boxes marked required have to be filled in. Everything else helps but can stay empty.</p>
+    </div>
+    <div class="two">
+      <form class="bugform" id="bug" novalidate>
+        <div class="row2">
+          <label><span data-t="bug.form.product">Product</span>
+            <select name="product">
+              <option value="JawBreaker Dev." data-t="bug.form.products.0">JawBreaker Dev.</option>
+              <option value="JawBreaker Lite" data-t="bug.form.products.1">JawBreaker Lite</option>
+              <option value="Exported game" data-t="bug.form.products.2">Exported game (EXE · HTML · APK)</option>
+              <option value="jdh" data-t="bug.form.products.3">jdh (command line)</option>
+              <option value="Website" data-t="bug.form.products.4">Website or docs</option>
+            </select>
+          </label>
+          <label><span data-t="bug.form.version">Version</span>
+            <input name="version" value="0.10.4" autocomplete="off">
+          </label>
+        </div>
+        <div class="row2">
+          <label><span data-t="bug.form.os">OS</span>
+            <select name="os">
+              <option>Windows</option><option>macOS</option><option>Linux</option><option>Android</option><option>iOS</option><option value="Other" data-t="bug.form.other">Other</option>
+            </select>
+          </label>
+          <label><span data-t="bug.form.type">Type</span>
+            <select name="kind">
+              <option value="Broken" data-t="bug.form.types.0">Something is broken</option>
+              <option value="Crash" data-t="bug.form.types.1">Crash or freeze</option>
+              <option value="Wrong result" data-t="bug.form.types.2">Wrong result</option>
+              <option value="Docs" data-t="bug.form.types.3">Docs are wrong or unclear</option>
+              <option value="Feature request" data-t="bug.form.types.4">Feature request</option>
+            </select>
+          </label>
+        </div>
+        <label><span><span data-t="bug.form.summary">Summary</span> <b class="req" data-t="bug.form.required">required</b></span>
+          <input name="title" required maxlength="120" data-t-attr="placeholder:bug.form.ph.summary" placeholder="isCollided stays 0 when a ball bounces off a floor">
+        </label>
+        <label><span><span data-t="bug.form.did">What did you do?</span> <b class="req" data-t="bug.form.required">required</b></span>
+          <textarea name="did" required rows="3" data-t-attr="placeholder:bug.form.ph.did" placeholder="Opened the project, pressed Run, let the ball fall onto the floor."></textarea>
+        </label>
+        <div class="row2">
+          <label><span data-t="bug.form.expected">What did you expect?</span>
+            <textarea name="expected" rows="3" data-t-attr="placeholder:bug.form.ph.expected" placeholder="isCollided is 1 in the frame of the bounce."></textarea>
+          </label>
+          <label><span><span data-t="bug.form.actual">What happened instead?</span> <b class="req" data-t="bug.form.required">required</b></span>
+            <textarea name="actual" required rows="3" data-t-attr="placeholder:bug.form.ph.actual" placeholder="It stays 0 every frame."></textarea>
+          </label>
+        </div>
+        <label><span data-t="bug.form.steps">Steps to make it happen again</span>
+          <textarea name="steps" rows="3" placeholder="1.&#10;2.&#10;3."></textarea>
+        </label>
+        <label><span data-t="bug.form.code">Code that shows it</span>
+          <textarea name="code" class="mono" rows="6" spellcheck="false" placeholder="Use jawbreaker call jaw;&#10;run{ … }"></textarea>
+        </label>
+        <label><span data-t="bug.form.env">Environment info</span>
+          <textarea name="env" class="mono" rows="3" spellcheck="false" data-t-attr="placeholder:bug.form.ph.env" placeholder="Paste what Settings → Bug report → Copy info gives you."></textarea>
+        </label>
+        <p class="formerr" id="bugerr" hidden data-t="bug.form.error">Fill in the boxes marked required.</p>
+        <div class="formbtns">
+          <button type="submit" class="btn primary" data-t="bug.form.send">Open on GitHub</button>
+          <button type="button" class="btn" id="bugcopy" data-t="bug.form.copy">Copy as text</button>
+          <span class="done" id="bugdone" hidden data-t="bug.form.copied">Copied.</span>
+        </div>
+      </form>
+      <ul class="points">
+        <li><b data-t="bug.tips.0.title">Search first</b><span data-t-html="bug.tips.0.text_html">Someone may have reported it already. Check the <a href="https://github.com/yeongdukdaegae/JBH/issues">open issues</a>.</span></li>
+        <li><b data-t="bug.tips.1.title">Copy info from Dev.</b><span data-t-html="bug.tips.1.text_html">Settings → Bug report → <b>Copy info</b> copies your version, OS, language and plugins. Paste it into Environment info.</span></li>
+        <li><b data-t="bug.tips.2.title">Small code helps most</b><span data-t="bug.tips.2.text">Cut the project down to the fewest lines that still show the bug.</span></li>
+        <li><b data-t="bug.tips.3.title">Keep secrets out</b><span data-t="bug.tips.3.text">Don't paste passwords, keys or private files. Issues are public.</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../menu.js"></script>
+<script src="../i18n.js"></script>
+<script>
+(() => {
+  const f = document.getElementById('bug');
+  const ua = navigator.userAgent;
+  f.os.value = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Mac/i.test(ua) ? 'macOS' : /Win/i.test(ua) ? 'Windows' : /Linux|X11/i.test(ua) ? 'Linux' : 'Other';
+  /* 판 번호 칸 = 파일이 붙은 가장 최근 릴리스 (못 읽으면 그대로) */
+  fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=10').then(r => r.ok ? r.json() : []).then(list => {
+    const r = list.find(x => !x.draft && !/^lite/i.test(x.tag_name) && x.assets && x.assets.length);
+    if (r && f.version.value === '0.10.4') f.version.value = r.tag_name.replace(/^v/, '');
+  }).catch(() => {});
+  /* 이슈 글은 영어로 (보이는 글이 다른 언어여도 option 의 value 를 씀) */
+  const sec = (h, v, lang) => v.trim() ? `### ${h}\n\n${lang != null ? '```' + lang + '\n' + v.trim() + '\n```' : v.trim()}\n\n` : '';
+  const body = () =>
+    `**Product:** ${f.product.value}  \n**Version:** ${f.version.value.trim() || '?'}  \n**OS:** ${f.os.value}  \n**Type:** ${f.kind.value}\n\n` +
+    sec('What I did', f.did.value) + sec('Expected', f.expected.value) + sec('What happened', f.actual.value) +
+    sec('Steps', f.steps.value) + sec('Code', f.code.value, 'jb') + sec('Environment', f.env.value, '');
+  const ok = () => {
+    let good = true;
+    for (const el of f.querySelectorAll('[required]')) { const bad = !el.value.trim(); el.classList.toggle('bad', bad); if (bad) good = false; }
+    document.getElementById('bugerr').hidden = good;
+    if (!good) f.querySelector('.bad').focus();
+    return good;
+  };
+  f.addEventListener('input', e => { if (e.target.classList.contains('bad') && e.target.value.trim()) e.target.classList.remove('bad'); });
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    if (!ok()) return;
+    let b = body();
+    if (b.length > 6000) b = b.slice(0, 6000) + '\n\n(cut here: the rest was too long for a link. Paste it below.)';
+    window.open('https://github.com/yeongdukdaegae/JBH/issues/new?title=' + encodeURIComponent('[' + f.product.value + '] ' + f.title.value.trim()) + '&body=' + encodeURIComponent(b), '_blank', 'noopener');
+  });
+  document.getElementById('bugcopy').addEventListener('click', () => {
+    const t = '## ' + (f.title.value.trim() || 'Bug report') + '\n\n' + body();
+    const d = document.getElementById('bugdone');
+    if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => { d.hidden = false; setTimeout(() => d.hidden = true, 2000); }, () => {});
+  });
+})();
+</script>
+</body>
+</html>

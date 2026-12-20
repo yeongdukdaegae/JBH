@@ -126,6 +126,11 @@ static void softFree(Obj *o); static Soft *softDup(const Soft *s); static void s
 static void softHit(Obj *o, const double *dir, double speed, const double *pt); static void softStep(void);
 struct SB; struct Memb; static struct SB *sbOf(Obj *o); static void sbFree(Soft *s); static void sbOn(Obj *o); static void sbOff(Obj *o); static void membTris(struct Memb *M); static void setMembrane(Node *c, Env *env); static void membMat(Node *c, Env *env); static struct Memb *membOf(const char *id); static void wakPokeSB(Obj *o, const double *p, double f); static void wakSet(Obj *o, int on, int sq, Node *c); static void wakDeform(Obj *o, int on, Node *c); static int wakPokeMemb(const char *id, const double *p, double f);
 static long physN = 1;
+/* 2D 물리는 4 ms 걸음 (physTick) 이라 화면 한 프레임에 여러 번 돎 — isCollided · collidedObjId · collidedPointX/Y 는 「지난 화면 프레임 동안」 닿은 것
+ *   (예전엔 마지막 4 ms 걸음만 봐서 튕기는 공처럼 잠깐 닿으면 거의 늘 0)
+ *   physFS = 지금 프레임 첫 걸음 번호 · physF0 = 지난 프레임 첫 걸음 번호 · gfx_frame_mark 가 화면 프레임마다 (스크립트를 깨우기 직전) 넘김 */
+static long physF0 = 1, physFS = 1;
+void gfx_frame_mark(void) { physF0 = physFS; physFS = physN + 1; }
 /* ---- 닿은 상대 · 접점 (0.9.6 · col / jook 의 obj.id.collidedObjId · collidedPointX/Y/Z (.번호)) ----
  *   오브젝트마다 작은 고정 목록 (HITS_N · 처음 닿을 때 한 번만 잡음 · 닿을 때마다 할당 없음) · 걸음 번호 (2D physN · 3D boxN) 가 바뀌면 비움 (isCollided 와 같은 '지난 걸음')
  *   같은 상대는 한 칸 (접점 = 이 걸음 안 접점들의 평균) · 접점은 이 오브젝트 자리 (가운데) 기준 · 읽을 때 가운데에 가까운 순 · 꽉 차면 가장 먼 것을 바꿈 */
@@ -135,7 +140,7 @@ static double hitD2(const double *p) { return p[0] * p[0] + p[1] * p[1] + p[2] *
 static void hitAdd(Obj *o, long N, const char *other, double x, double y, double z) {   /* x y z = 세계 좌표의 접점 */
     if (!o || !other || o->id[0] == '\x01') return;   /* 합친 타일 (\x01cm · \x01jm) 은 colUnmerge / jookUnmerge 가 원래 타일로 */
     Hits *H = o->hits; if (!H) H = o->hits = jb_calloc(sizeof(Hits));
-    if (H->n != N) { H->n = N; H->k = 0; }
+    if (H->n != N) { if (o->kind == OK_M3D || H->n < physF0) H->k = 0; H->n = N; }   /* 2D 는 지난 프레임부터 닿은 것을 둠 */
     double p[3] = {x - o->pos[0], y - o->pos[1], o->kind == OK_M3D && o->m3 ? z - o->m3->z : 0};
     for (int i = 0; i < H->k; i++) if (H->h[i].id == other) { int c = ++H->h[i].c; for (int a = 0; a < 3; a++) H->h[i].p[a] += (p[a] - H->h[i].p[a]) / c; return; }
     int i = H->k;

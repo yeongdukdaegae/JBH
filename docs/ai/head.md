@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.4 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.4 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -46,8 +46,8 @@ main = main.jb
 | 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
 | 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
-| 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
-| 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
+| 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ returnVal(a + b); }` | `function` · `def` · `return a;` |
+| 값 돌려주기 | `returnVal(값);` (`return(값);` 도 됨) | `return 값;` |
 | 실행 코드 | 반드시 `run{ … }` 안 | 최상위에 문장 쓰기 |
 | 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` 만 | |
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
@@ -82,7 +82,7 @@ main = main.jb
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
-   `jook` · `YunMint` · `Fluwery` → `obJector` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector`.
+   `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
 6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다.
 7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
 8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
@@ -100,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.4 실행기로 확인함).
 
 ```jb
 @@A@@
@@ -130,6 +130,8 @@ main = main.jb
 | SeongBin | `Use SeongBin call seo;` | 2D 카메라 | Canvas |
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
+| Terra | `Use Terra call tra;` | 지형 · 오픈 월드 · 바다 · 호수 · 구름 · 식물 (0.10.1) | obJector → jook |
+| optix | `Use optix call opx;` | 빛 · 그림자 · 유리 · 금속 (0.10.1) | obJector |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
 | Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
@@ -142,8 +144,12 @@ main = main.jb
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.4 · 전부는 패치노트)
 
+- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
+- **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
+- **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
+- **0.10.1**: `Terra` (지형) · `optix` (빛) · 사용자 형식 (`Type`) · 함수 값 · 익명 함수 · `returnVal(값)` · 이름 있는 run (`run call 이름{ }` · `jaw.breakRun` …) · `jaw.setFps`.
 - **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
 - **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
 - **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.

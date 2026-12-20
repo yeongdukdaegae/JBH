@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magellan reference · JawBreaker</title>
+<meta name="description" content="built-in sub-library of DisPlayer · images · textures (read-only reference)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Magellan reference · JawBreaker">
+<meta property="og:description" content="built-in sub-library of DisPlayer · images · textures (read-only reference)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#adding-images">Adding images</a><a href="#commands">Commands</a><a href="#textures">Textures</a><a href="#animations">Animations</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html" aria-current="page">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>Magellan</code></h1>
+      <p class="lede">built-in sub-library of DisPlayer · images · textures (read-only reference)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
+<pre class="code"><code>It depends on DisPlayer: the same file needs <span class="k">Use</span> <span class="a">DisPlayer</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code"><code>  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Magellan <span class="k">call</span> mag;</code></pre>
+<h2 id="adding-images">Adding images</h2>
+<pre class="code"><code>  ☰ Open <span class="k">or</span> drag <span class="k">and</span> drop .<span class="f">png</span> · .<span class="f">jpg</span> · .<span class="f">gif</span> · .<span class="f">webp</span> · .<span class="f">bmp</span> files into the project
+  (zip export includes them · tap one in the file <span class="t">list</span> <span class="k">to</span> preview it)
+  (3D models .<span class="f">obj</span> · .<span class="f">gltf</span> · .<span class="f">glb</span> · .<span class="f">stl</span> · .<span class="f">ply</span> are named with importFile too <span class="k">and</span> used by <span class="a">oje</span>.<span class="f">setModel</span>)</code></pre>
+<h2 id="commands">Commands</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">importFolder</span>(<span class="s">&quot;path&quot;</span>);</code></td><td>name every image · sound · font · tilemap · 3D model in that folder (subfolders too)<br>· name = the file name without its extension (assets/sounds/choose.mp3 → <span class="s">&quot;choose&quot;</span>)<br>· clashing names are an error (name those with importFile) · <span class="s">&quot;&quot;</span> = the whole project · the path is a quoted constant</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;path&quot;</span>) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;id&quot;</span>);</code></td><td>gives the path a short name (id) — nothing is copied or stored; from then on the id means that path<br>· the name is shared by the whole program (every file) · the same id again points it at another path<br>· the path is a quoted constant (from the project root; ./ ../ from the current file)<br>· doesn&#x27;t wait (the picture appears once the file has loaded)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setObjTexture</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]);</code></td><td>puts the [x1, y1] ~ [x2, y2] part of the image on the object (image pixels · top-left is [0, 0])<br>· the object&#x27;s color becomes #ffffff — changing the color tints it (multiply)<br>(<code class="cmd"><span class="a">dis</span>.<span class="f">setObjColor</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;#ff8080&quot;</span>)</code>; for red · gradually with for ms too)<br>· circles map the rectangle with its four corners cut off<br>· polygons (<code class="cmd"><span class="a">dis</span>.<span class="f">setObjPlg</span></code>) — 4 corners: the image is warped to that shape (1st corner = image top-left · 2nd = top-right · 3rd = bottom-right · 4th = bottom-left)<br>convex = perspective (a plane seen at an angle, like a 3D face) · concave = an even bend · re-setting the corners every frame keeps the texture<br>3 corners: the image is spread over the box around the corners and cut to the triangle (for now)<br>· x2 &lt; x1 flips left-right · y2 &lt; y1 flips upside down<br>· opacity · layers · size · tags (<span class="s">&quot;&lt;tag&gt;&quot;</span>) all still work · image name <span class="s">&quot;&quot;</span> removes the texture<br>· sprite sheets: animate by changing the cell on the same image (textures · animations below are easier)</td></tr></tbody></table></div>
+<h2 id="textures">Textures</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;image name&quot;</span>, [x1, y1], [x2, y2]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;texture id&quot;</span>);</code></td><td>make the [x1, y1] ~ [x2, y2] rectangle of an image a texture with an id (flip · range rules as setObjTexture)<br>· ids are shared by the whole program · the same id again replaces it</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">wearTexture</span>(<span class="s">&quot;object id&quot;</span>, <span class="s">&quot;texture id&quot;</span>);</code></td><td>put a texture on an object · <span class="s">&quot;&quot;</span> = remove · <span class="s">&quot;&lt;tag&gt;&quot;</span> works<br>· the first texture turns the color #ffffff (change it to tint) · a playing animation stops</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">rotateTexture</span>(<span class="s">&quot;object id&quot;</span>, angle);</code></td><td>rotate only the texture by that angle (degrees) more — counterclockwise + · negative = clockwise · immediate (no easing)<br>· the object · its shape · mouse tests stay · corners that leave the box are cut and empty corners are transparent · multiples of 90 rotate cleanly<br>· rectangles · circles · polygons · the angle stays when another texture is worn (undo with the opposite angle) · <span class="s">&quot;&lt;tag&gt;&quot;</span> works<br>· the region is redrawn whenever the angle changes, so spinning a big image every frame can be slow</td></tr></tbody></table></div>
+<h2 id="animations">Animations</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;texture id&quot;</span>, …], ms, <span class="s">&quot;anime id&quot;</span>);</code></td><td>an animation showing the textures in order, ms apart (a list variable works too)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">applyAnime</span>(<span class="s">&quot;anime id&quot;</span>);</code></td><td>play an animation (1× · once)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">runAnime</span>(<span class="s">&quot;anime id&quot;</span>, speed);</code></td><td>play it at that speed (2.0 = twice as fast · 0.5 = half)<br>· plays once and stops on the last frame · doesn&#x27;t wait (the next line runs at once)<br>· calling again while one plays (another or the same) switches after the current one ends — the last call wins<br>(calling runAnime(<span class="s">&quot;walk&quot;</span>, 1.0) every frame while walking repeats it seamlessly)</td></tr><tr><td class="cc"><code><span class="a">mag</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">breakAnime</span>();</code></td><td>stop the animation — keeps the texture of the frame it stopped on · cancels the waiting next one</td></tr><tr class="txt"><td colspan="2">mag.obj.<code class="cmd"><span class="k">id</span>.<span class="f">animeFrame</span></code>                     int — the animation frame now shown (from 1) · -1 when not playing<br>· in a bound file mag.obj.runAnime(<span class="s">&quot;walk&quot;</span>, 1.0); · mag.obj.animeFrame = the object itself<br>· not for text · invisible objects</td></tr></tbody></table></div>
+<h2 id="example">Example</h2>
+<pre class="code"><code>  <span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Magellan <span class="k">call</span> mag;
+  <span class="k">run</span>{
+      <span class="a">dis</span>.<span class="f">setDisplay</span>();
+      <span class="a">dis</span>.<span class="f">setupObject</span>();
+      <span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;img/hero.png&quot;</span>) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;hero&quot;</span>);
+      <span class="a">dis</span>.<span class="f">setObject</span>([<span class="n">0</span>, <span class="n">0</span>], <span class="s">&quot;player&quot;</span>, [<span class="n">96</span>, <span class="n">96</span>], <span class="s">&quot;#fff&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">0</span>, <span class="n">0</span>], [<span class="n">32</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w1&quot;</span>);     <span class="c">// four 32 × 32 cells</span>
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">32</span>, <span class="n">0</span>], [<span class="n">64</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w2&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">64</span>, <span class="n">0</span>], [<span class="n">96</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w3&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasTexture</span>(<span class="s">&quot;hero&quot;</span>, [<span class="n">96</span>, <span class="n">0</span>], [<span class="n">128</span>, <span class="n">32</span>]) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;w4&quot;</span>);
+      <span class="a">mag</span>.<span class="f">wearTexture</span>(<span class="s">&quot;player&quot;</span>, <span class="s">&quot;w1&quot;</span>);
+      <span class="a">mag</span>.<span class="f">setasAnime</span>([<span class="s">&quot;w1&quot;</span>, <span class="s">&quot;w2&quot;</span>, <span class="s">&quot;w3&quot;</span>, <span class="s">&quot;w4&quot;</span>], <span class="n">120</span>, <span class="s">&quot;walk&quot;</span>);
+      <span class="k">loop</span>{   <span class="c">// walk while held · stop when released</span>
+          <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;right&quot;</span>)]{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">runAnime</span>(<span class="s">&quot;walk&quot;</span>, <span class="n">1.5</span>); }
+          <span class="k">else</span>{ <span class="a">mag</span>.<span class="f">obj</span>.<span class="f">player</span>.<span class="f">breakAnime</span>(); }
+          <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>);
+      }
+  }
+
+· C conversion: reads the image at the named path with SDL2_image the first time it is used (<span class="k">run</span> it from the project folder).</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

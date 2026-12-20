@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library reference · JawBreaker</title>
+<meta name="description" content="Every command of every built-in JawBreaker library.">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Library reference · JawBreaker">
+<meta property="og:description" content="Every command of every built-in JawBreaker library.">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#core">Core</a><a href="#2d">2D</a><a href="#3d">3D</a><a href="#simulation-and-animation">Simulation and animation</a><a href="#input-images-and-sound">Input, images and sound</a><a href="#network-and-data">Network and data</a><a href="#web-pages">Web pages</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1>Library reference</h1>
+      <p class="lede">21 built-in libraries. Pick one to see all of its commands.</p>
+    </div>
+<p>Every command of every built-in library, with its arguments and what it does. It is the same text as the built-in reference in JawBreaker Dev. 0.10.4. For how to use the language and the editor, see the <a href="../">manual</a>.</p><p>A library marked <em class="need">needs</em> must have its parent in the same file's <code>Use</code> lines too.</p><h2 id="core">Core</h2><div class="libgrid">
+<a class="lib" href="jawbreaker.html"><b>jawbreaker</b><span>the language, maths, text, JSON, time, keys</span><code>Use jawbreaker call jaw;</code></a>
+</div>
+<h2 id="2d">2D</h2><div class="libgrid">
+<a class="lib" href="DisPlayer.html"><b>DisPlayer</b><span>2D screen, objects, text, movement</span><code>Use DisPlayer call dis;</code></a>
+<a class="lib" href="colliders.html"><b>colliders</b><span>2D physics and collisions</span><code>Use colliders call col;</code><em>needs DisPlayer</em></a>
+<a class="lib" href="SeongBin.html"><b>SeongBin</b><span>2D camera</span><code>Use SeongBin call seo;</code><em>needs Canvas</em></a>
+</div>
+<h2 id="3d">3D</h2><div class="libgrid">
+<a class="lib" href="obJector.html"><b>obJector</b><span>3D screen, shapes, models, light, camera</span><code>Use obJector call oje;</code></a>
+<a class="lib" href="YunMint.html"><b>YunMint</b><span>3D camera</span><code>Use YunMint call yun;</code><em>needs obJector</em></a>
+<a class="lib" href="jook.html"><b>jook</b><span>3D physics</span><code>Use jook call jook;</code><em>needs obJector</em></a>
+<a class="lib" href="Terra.html"><b>Terra</b><span>terrain, open worlds, seas, lakes, clouds</span><code>Use Terra call tra;</code><em>needs obJector, jook</em></a>
+<a class="lib" href="optix.html"><b>optix</b><span>lights, shadows, glass, metal</span><code>Use optix call opx;</code><em>needs obJector</em></a>
+<a class="lib" href="GLManager.html"><b>GLManager</b><span>draw 3D on the GPU</span><code>Use GLManager call glm;</code></a>
+</div>
+<h2 id="simulation-and-animation">Simulation and animation</h2><div class="libgrid">
+<a class="lib" href="wakppuBall.html"><b>wakppuBall</b><span>soft bodies, breaking, bending</span><code>Use wakppuBall call wak;</code><em>needs DisPlayer or obJector</em></a>
+<a class="lib" href="Fluwery.html"><b>Fluwery</b><span>3D liquids</span><code>Use Fluwery call fl;</code><em>needs obJector, jook</em></a>
+<a class="lib" href="SteamFunk.html"><b>SteamFunk</b><span>gas, smoke, wind</span><code>Use SteamFunk call sf;</code><em>needs DisPlayer or obJector</em></a>
+<a class="lib" href="KefRame.html"><b>KefRame</b><span>keyframes, animation, bones</span><code>Use KefRame call kef;</code><em>needs wakppuBall</em></a>
+</div>
+<h2 id="input-images-and-sound">Input, images and sound</h2><div class="libgrid">
+<a class="lib" href="Canvas.html"><b>Canvas</b><span>mouse, touch, buttons, scenes</span><code>Use Canvas call can;</code><em>needs DisPlayer or obJector</em></a>
+<a class="lib" href="Magellan.html"><b>Magellan</b><span>load images, textures, sounds, models, fonts</span><code>Use Magellan call mag;</code><em>needs DisPlayer or obJector</em></a>
+<a class="lib" href="soundMaster.html"><b>soundMaster</b><span>speakers, sound effects, 3D sound</span><code>Use soundMaster call sou;</code><em>needs Magellan</em></a>
+</div>
+<h2 id="network-and-data">Network and data</h2><div class="libgrid">
+<a class="lib" href="Zerver.html"><b>Zerver</b><span>networking, servers, web APIs</span><code>Use Zerver call zer;</code></a>
+<a class="lib" href="Store.html"><b>Store</b><span>key and value storage that survives restarts</span><code>Use Store call db;</code></a>
+<a class="lib" href="Locmitt.html"><b>Locmitt</b><span>play together over LAN or a short code, no server</span><code>Use Locmitt call lm;</code></a>
+</div>
+<h2 id="web-pages">Web pages</h2><div class="libgrid">
+<a class="lib" href="PageJaw.html"><b>PageJaw</b><span>scrolling web pages</span><code>Use PageJaw call pj;</code></a>
+</div>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,424 @@
+---
+title: JawBreaker Manual
+kicker: Manual · JawBreaker 0.10.4
+lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
+---
+
+## Install
+
+JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that runs, checks and builds projects. Download the file for your system from the [releases page](https://github.com/yeongdukdaegae/JBH/releases).
+
+| System | File | Notes |
+|---|---|---|
+| Windows | `JDH-Setup-0.10.4.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
+| Linux | `jdh_0.10.4_amd64.deb` · `jdh_0.10.4_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+
+Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
+
+### Updates
+
+Dev. looks for a new version when it opens and asks before updating. Only the changed files are downloaded, and each one is checked with SHA-256 before anything is replaced.
+
+- From the terminal: `jdh update`. Add `--yes` to skip the question.
+- If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
+- To skip small patches (0.10.3 → 0.10.4) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
+
+### JawBreaker Lite
+
+Lite is the same language in a single HTML file that runs in the browser. Nothing to install. It is updated separately from Dev., and a few things are missing: servers (`Zerver`), `Locmitt`, user libraries (`.jbx`), and the Python and C sub-languages. `glm.setGL()` is ignored there. Lite releases are tagged `lite-v…` on the releases page.
+
+## JawBreaker Dev.
+
+### Starting a project
+
+The start window lists recent projects and servers. From there:
+
+- **New project** makes a folder with `project.jbs` and `main.jb` in it.
+- **Open folder** opens an existing project. A project folder is any folder with `project.jbs` at its root.
+- **New server** makes a server project (JawBreaker, Node, Python or PHP). See Zerver in the reference.
+
+The **Snacks Found.** link on the start window brings you to this site.
+
+### The window
+
+- **Project panel** on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path.
+- **Code** in the middle, in tabs. Images and sounds open in a preview instead.
+- **Debug log** at the bottom: everything `print()` writes, plus errors with file and line.
+- **Toolbar**: Save, Check, Run (▶) and Stop (■).
+
+Shortcuts you will use a lot: Ctrl+S save, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+F find, Ctrl+H replace. The Edit menu also has go to line, duplicate line, move line up and down, toggle comment and a clipboard history of what you copied.
+
+### Writing code
+
+- **Autocomplete** offers every built-in command as you type, with the parameter names and types (`float.posX`, `int.type`).
+- **Built-in reference** opens the manual of each library inside Dev. It is read-only, and it is the same text as the [library reference](reference/) on this site.
+- **Syntax check** runs while you type and again when you save. If a file has a syntax error it is not saved. The log shows the file, line and reason.
+- **Check** (toolbar) checks the whole project without running it. Same as `jdh check`.
+
+### Running and debugging
+
+**Run** saves (it can ask first, see Settings) and starts `main` from `project.jbs`. Since 0.10.4 Run uses compiled code on Windows and Linux. If compiling fails it falls back to the interpreter, so you still get a run.
+
+To debug, click a line number in the gutter to set a breakpoint (a red dot), then start with the 🐞 button instead of Run. When it stops you see the line and the variables. F8 continue, F10 step over, F11 step into, Shift+F11 step out. From the terminal, `jdh run --debug` does the same.
+
+If you'd rather see output in its own console window, turn on "Show the run console in its own window" in Settings → Run.
+
+### Settings
+
+Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. The ones you'll touch most:
+
+- **Language**: English, 한국어, 日本語, 简体中文, 繁體中文.
+- **Theme**: Default, Dark or Light. **Editor font**: import a .ttf, .otf or .ttc.
+- **Autosave**: off, or every 1, 2, 5 or 10 minutes.
+- **RAM limit** for games you run (see below).
+- **Important**: plugins, experimental features and Repair install.
+- **Sound**: ambient music while you work, and the volume of games run from Dev.
+- **Bug report**: copies your environment info and opens a GitHub issue.
+
+**Experimental features.** New features in a letter patch (like 0.9.6b) start out as experimental. While the switch is off, code that uses them does not pass the check. The patch notes mark them "(experimental)".
+
+**RAM limit.** Caps how much memory decoded images, sounds and text use while a game runs. When it fills up, the least recently used ones are dropped and reloaded later. "Auto" picks a value for your machine.
+
+### Plugins
+
+Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros and a recorder), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+
+Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
+
+## Your first program
+
+Make a new project and put this in `main.jb`:
+
+```jb
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1d2230");
+    dis.setObject([0, 0], "box", [120, 120], "#ffd166");
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.box.Xpos -= 6; }
+        if [jaw.isKeyInput("right")]{ obj.box.Xpos += 6; }
+        dis.waitF(1);
+    }
+}
+```
+
+Press Run. A yellow square appears in the middle, and the arrow keys move it.
+
+What each part does:
+
+1. `Use … call …;` loads a library under a short name. `jaw` and `dis` are names you choose.
+2. Code runs only inside `run{ }`.
+3. `setDisplay()` opens the screen, `setResol(720)` makes the short side 720 units, and `setupObject()` must come before any object is made.
+4. `setObject(position, id, size, colour)` makes a rectangle with the id `box`.
+5. `obj.box.Xpos` is that object's x position. You read and write it like a variable.
+6. `dis.waitF(1)` waits one frame. A loop that draws must wait, or the screen never updates.
+
+## Projects
+
+```
+MyGame/
+  project.jbs      required, exactly one, at the root
+  main.jb          the file Run starts
+  lib/             .jbl libraries and .jbx user libraries (optional)
+  img/  snd/       your images, sounds and models (any names)
+```
+
+`project.jbs`:
+
+```
+jbs 1
+name = MyGame
+main = main.jb
+icon = art/icon.png
+```
+
+`jbs 1` must be the first line. `icon` is optional. It is used for the EXE, HTML and APK builds. You can also set it with "Project icon" in the project menu. Paths in code are relative to the project root. `./` and `../` are relative to the current file.
+
+## The language
+
+### Top level
+
+A `.jb` file holds only four kinds of things at the top level: `Use`, `var`, `func` and `run`. Everything that does something goes inside `run{ }`.
+
+### Variables and types
+
+```jb
+var int call hp = 10;
+var float call speed = 2.5;
+var string call name = "Mina";
+var bit call alive = true;
+int lives = 3;        // short form, same thing
+```
+
+| Type | Holds |
+|---|---|
+| `int` | whole numbers |
+| `float` | decimals (`double` is the same) |
+| `string` | text |
+| `bit` | `true` or `false` (1 or 0) |
+| `matrix[rows, cols]` | a grid of floats. Positions and sizes are matrices: `[x, y]`, `[x, y, z]` |
+| `list` | numbers and strings |
+| `compound` | anything, including matrices, lists and other compounds |
+| `data` | raw bytes |
+
+Indexes start at 1 for lists, matrices and characters. A matrix is written with `,` between columns and `|` between rows: `[1, 2 | 3, 4]`.
+
+`var public int call best;` shares a variable across every file of the project. It can't take a value in the declaration, so set it inside a `run`.
+
+You can define your own types (0.10.1):
+
+```jb
+Type Monster{
+    var string call name = "slime";
+    var int call hp = 30;
+}
+var Monster call m = Monster("orc", 80);
+```
+
+### Changing values
+
+```jb
+hp = hp - 1;
+hp -= 1;            // += -= *= /= work too
+score += 10;
+label += "!";       // appends to a string
+```
+
+There is no `++`.
+
+### Text
+
+```jb
+print("Score " + score);
+print("Lv." lv " HP " hp);       // a value next to a string is joined
+print("Hello %name%!");          // %name% is replaced by the variable
+print("100%% done");             // %% is a plain % sign
+```
+
+A number becomes text with `"" + n`. Text becomes a number with `jaw.toInt(s)` or `jaw.toFloat(s)`.
+
+### Conditions
+
+Conditions go in square brackets, not round ones.
+
+```jb
+if [hp > 0]{
+    print("alive");
+} else if [hp == 0]{
+    print("down");
+} else{
+    print("gone");
+}
+
+if [x > 0] and not [jaw.isKeyInput("esc")]{ … }
+```
+
+`and`, `or`, `xor`, `nand`, `nor` and `not` chain bracket conditions. `&&` and `||` work too.
+
+### Loops
+
+```jb
+loop [i < 10]{ … }           // while the condition holds
+loop [for (10)]{ … }         // 10 times
+loop{ … }                    // forever
+loop for 1000{ … }           // for 1000 ms
+loop [alive] for 3000{ … }   // while alive, at most 3000 ms
+```
+
+`break();` leaves the loop. `return();` jumps back to the loop's condition. Note the brackets: both are written like calls.
+
+### Functions
+
+```jb
+func hit(int dmg){
+    hp -= dmg;
+}
+
+func int add(int a, int b){
+    returnVal(a + b);
+}
+```
+
+`returnVal(value)` returns a value. A function used inside an expression runs to the end at once, so it can't `wait`, `waitF` or `sendto`.
+
+Functions are values too. You can store them in variables, pass them around and write anonymous ones:
+
+```jb
+var func(float) float call twice = func(float x) float { returnVal(x * 2); };
+print(twice(4));
+```
+
+### Several runs at once
+
+A file can have several `run{ }` blocks. They all start together and share the file's top-level variables. An error in one stops all of them, and `terminate()` ends everything.
+
+```jb
+run call spawner{ … }               // a named run
+run belongObj("enemy"){ … }         // one copy of this run per object with id "enemy"
+```
+
+Named runs can be stopped, frozen and revived with `jaw.breakRun`, `jaw.freezeRun` and `jaw.reviveRun`.
+
+### Classes (new in 0.10.4)
+
+A class is a bundle of runs with no position or shape. It isn't tied to a scene.
+
+```jb
+run belongClass("ai"){
+    loop{ … dis.waitF(1); }
+}
+
+run{
+    jaw.setClass("ai");                  // start the class's runs
+    jaw.hookClass("ai") to ("enemy");    // or: one copy per "enemy" object
+}
+```
+
+With `hookClass`, each copy has its own file variables, and `obj.Xpos` means the object it is attached to. The copy stops when the object is removed. `jaw.runClass("ai")` runs the class's runs once each, in order, like a list of functions.
+
+### Moving between files
+
+- `jaw.sendto("menu.jb")` moves this run to another file. It does not come back.
+- `jaw.setup("music.jb")` starts another file alongside this one.
+- `jaw.deBug("risky.jb") save as ("d")` starts a file whose errors don't stop the program. You can read `d.bugOn`, `d.bugMsg` and `d.bugLine`.
+
+### Objects
+
+Every object has an id. Its values read and write like variables:
+
+```jb
+obj.ball.Xpos = 0;
+obj.ball.Ypos += 4;
+obj.score.Text = "Score " + score;
+```
+
+In 2D the middle of the screen is (0, 0), and right and up are positive. In 3D, y is up. Angles are in degrees. Functions ending in `Rad` (`sinRad`) use radians.
+
+### Writing your own .jbl library
+
+```jb
+Lib id greet;
+func hello(string who){ print("Hi " + who); }
+```
+
+Put it in `lib/`. Another file uses it with `Use greet call g;` and `g.hello("Mina");`. A library can take a parent (`Lib id greet parent base;`) and inherits its functions and variables.
+
+## Libraries
+
+Each library is loaded with `Use` and an alias of your choice. Some libraries sit under a parent, and the parent must be in the same file's `Use` lines too.
+
+| Library | Use line | What it does | Needs |
+|---|---|---|---|
+| [jawbreaker](reference/jawbreaker.html) | `Use jawbreaker call jaw;` | the language, maths, text, JSON, time, keys | |
+| [DisPlayer](reference/DisPlayer.html) | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
+| [obJector](reference/obJector.html) | `Use obJector call oje;` | 3D screen, shapes, models, light, camera | |
+| [colliders](reference/colliders.html) | `Use colliders call col;` | 2D physics and collisions | DisPlayer |
+| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, scenes | DisPlayer or obJector |
+| [Magellan](reference/Magellan.html) | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer or obJector |
+| [soundMaster](reference/soundMaster.html) | `Use soundMaster call sou;` | speakers, sound effects, 3D sound | Magellan |
+| [SeongBin](reference/SeongBin.html) | `Use SeongBin call seo;` | 2D camera | Canvas |
+| [YunMint](reference/YunMint.html) | `Use YunMint call yun;` | 3D camera | obJector |
+| [jook](reference/jook.html) | `Use jook call jook;` | 3D physics | obJector |
+| [wakppuBall](reference/wakppuBall.html) | `Use wakppuBall call wak;` | soft bodies, breaking, bending | DisPlayer or obJector |
+| [Fluwery](reference/Fluwery.html) | `Use Fluwery call fl;` | 3D liquids | obJector, jook |
+| [SteamFunk](reference/SteamFunk.html) | `Use SteamFunk call sf;` | gas, smoke, wind | DisPlayer or obJector |
+| [Terra](reference/Terra.html) | `Use Terra call tra;` | terrain, open worlds, seas, lakes, clouds | obJector, jook |
+| [optix](reference/optix.html) | `Use optix call opx;` | lights, shadows, glass, metal | obJector |
+| [GLManager](reference/GLManager.html) | `Use GLManager call glm;` | draw 3D on the GPU | |
+| [KefRame](reference/KefRame.html) | `Use KefRame call kef;` | keyframes, animation, bones | wakppuBall |
+| [PageJaw](reference/PageJaw.html) | `Use PageJaw call pj;` | scrolling web pages | |
+| [Zerver](reference/Zerver.html) | `Use Zerver call zer;` | networking, servers, web APIs | |
+| [Store](reference/Store.html) | `Use Store call db;` | key and value storage that survives restarts | |
+| [Locmitt](reference/Locmitt.html) | `Use Locmitt call lm;` | play together over LAN or a short code, no server | |
+
+2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).
+
+The full command list of every library is in the [library reference](reference/).
+
+## Shipping
+
+The same project builds three ways. In Dev. they are in the project menu.
+
+### EXE (Windows)
+
+"Convert to EXE" asks whether the EXE should also open a debug console that shows `print` output and errors. Pick yes while testing and no for release.
+
+### HTML
+
+"Export as HTML" makes one HTML file that runs in any recent browser. Send it as a file or put it on a web server.
+
+### APK (Android)
+
+"Convert to APK" asks for the app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing it have to allow apps from unknown sources.
+
+To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.
+
+## Command line (jdh)
+
+```
+jdh version
+jdh new project <name>
+jdh new server <name> [jb|node|python|php]
+jdh run [project] [--main file.jb] [--debug]
+jdh check [project] [file]
+jdh build exe  [project] [-o file] [--console]
+jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
+jdh build apk  [project] [-o file] [--label name] [--pkg com.example.game]
+               [--version-code N] [--version-name 1.0]
+               [--orientation auto|landscape|portrait] [--icon icon.png]
+jdh apk-key [path | export <file> | import <file>]
+jdh open [folder|file]
+jdh update [--yes] [--repair]
+jdh port [open|close|list|firewall|router] [port]
+```
+
+- `jdh check` doesn't run anything. It checks JB, C, C++, JS, Python, JSON and C# files and prints errors as `file:line`.
+- `jdh run --shot out.png --shot-at 2000 --size 1280x720` runs the game, saves one frame after 2 s and quits. It is handy for previews and for checking code an AI wrote.
+- `jdh port` opens a port on your router with UPnP, for servers people join from outside. The same tool ships on its own as `PortBreaker.exe`.
+
+### Libraries in C
+
+You can write a library once in C. It is compiled to WebAssembly for Dev., HTML and APK, and compiled together with the runtime for EXE.
+
+```
+jdh new lib Hello
+cd Hello
+jdh lib check
+jdh lib build                       → Hello-0.1.0.jbx
+jdh lib add Hello-0.1.0.jbx <project>
+```
+
+A `lore.md` in the library folder becomes its manual. Dev. shows it when you open the `.jbx`.
+
+## What's new in 0.10.4
+
+- **Classes.** `jaw.setClass`, `run belongClass(…)`, `jaw.hookClass(…) to (…)` and `jaw.runClass`. See [Classes](#classes-new-in-0-10-4).
+- **Scene box.** `dis.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
+- **Graphics.** Clouds from `tra.setCloud` cast shadows. Point fog fades where it meets the ground. 2D fog flows along colliders. Software sun shadows include objects off screen.
+- **Faster compiled code.** Reading `obj.id.Xpos`, `Ypos`, `Xscale`, `Yscale`, `Xvel` and `Yvel` is about 5 times faster. Run in Dev. uses compiled code on Windows and Linux.
+- **Dev.** JSON files are coloured. Typing repaints only the changed lines, so text doesn't flicker. On Linux: the same JSON colours, compiled Run and HiDPI scaling (`JBDEV_SCALE`).
+
+The full list for every version is under Patch notes in Dev.
+
+## When something goes wrong
+
+**The screen opens but nothing moves.** The loop is missing `dis.waitF(1);` (or `oje.waitF(1);` in 3D).
+
+**"Not found" for a command of a sub-library.** Add the parent's `Use` line. `colliders` needs `DisPlayer`, `jook` needs `obJector`, and so on. See the table in [Libraries](#libraries).
+
+**An object falls through the floor.** Drawing and physics are separate. Give the floor a collider with the same id (`col.setCollider` in 2D, `jook.setBox` in 3D), and pin it with `setAnchor("floor", true)`.
+
+**`if (x > 0)` is an error.** Conditions use square brackets: `if [x > 0]`.
+
+**A new command doesn't pass the check.** It may be experimental. Turn on experimental features in Settings, under Important.
+
+**Dev. crashes on start.** Hold Shift while opening it to start without plugins. If that doesn't help, run `jdh update --repair`.
+
+Still stuck? Settings → Bug report opens a GitHub issue with your environment filled in.

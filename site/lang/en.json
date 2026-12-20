@@ -1,0 +1,369 @@
+{
+  "_help": "Snacks Found. site text. Edit the values only (keep the keys). Values marked with HTML may use <b>, <code>, <br> and <a>. {n} and {v} are filled in by the page. To add a language, copy this file to <code>.json (e.g. ko.json) and add the code to LANGS in site/i18n.js.",
+
+  "common": {
+    "brand": "Snacks Found.",
+    "menu": "Menu",
+    "menuClose": "Close menu",
+    "menuMain": "Main",
+    "extensions": "Extensions",
+    "bugReport": "Bug Report",
+    "products": "Products",
+    "jawbreaker": "JawBreaker",
+    "comingSoon": "Coming soon",
+    "github": "GitHub",
+    "manual": "Manual",
+    "aiGuide": "AI vibe coding guide",
+    "reference": "Library reference",
+    "footer": "© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next."
+  },
+
+  "home": {
+    "title": "Snacks Found.",
+    "description": "Snacks Found. is the foundation behind JawBreaker and the tools that come next.",
+    "jaw": {
+      "learn": "Learn about JawBreaker",
+      "kicker": "Product 01",
+      "name": "JawBreaker",
+      "lede_html": "A programming language and editor. Write <b>2D, 3D, physics and servers</b> in one <code>.jb</code> file, then ship the same code as <b>EXE · HTML · APK</b>.",
+      "yourOS": "your OS",
+      "installer": "Installer",
+      "diskImage": "Disk image",
+      "archive": "Archive",
+      "debian": "Debian package",
+      "tryLite": "Try Lite in the browser →",
+      "allReleases": "All releases"
+    },
+    "soon": {
+      "kicker": "Product 02",
+      "name": "Coming soon",
+      "lede": "The next snack is still in the oven.",
+      "baking": "baking"
+    }
+  },
+
+  "jawbreaker": {
+    "title": "JawBreaker · Snacks Found.",
+    "description": "JawBreaker is a programming language and editor by Snacks Found.",
+
+    "hero": {
+      "kicker": "About JawBreaker",
+      "title_html": "be Cracked for Free.<br>However you crack is all your own.",
+      "lede_html": "JawBreaker is a <b>programming language and editor</b> for making things that move — games, tools, simulations and servers — and shipping them anywhere from <b>one codebase</b>.",
+      "download": "Download",
+      "inspect": "Inspect the Code"
+    },
+
+    "why": {
+      "kicker": "Why",
+      "title": "One file needed to Start",
+      "text": "Most projects start as a pile of tools glued together. But, JawBreaker starts with one file and grows layer by layer, like the candy grows with layers of Sugars.",
+      "items": [
+        { "title": "Readable by everyone", "text_html": "Short, plain commands — <code>dis.setObject</code>, <code>jaw.wait</code> — that read like what they do." },
+        { "title": "Affluent tools", "text_html": "2D and 3D, physics, liquids, gas, terrain, light, sound and networking are built in." },
+        { "title": "Written once, shipped everywhere", "text_html": "The same code becomes a desktop app, a web page or an Android app." },
+        { "title": "Link and manage well", "text_html": "Called into C, Python and JavaScript, or write your own libraries in C." }
+      ]
+    },
+
+    "language": {
+      "kicker": "The language",
+      "title": "A whole game in a screenful.",
+      "text": "A ball drops onto the floor. ← → move it, Space jumps.",
+      "points": [
+        { "title": "a Bunch of Libraries", "text_html": "<code>Use … call …;</code> brings a library in under a short alias." },
+        { "title": "Objects you can touch", "text_html": "Every object has an id; read and write it as <code>obj.ball.Ypos</code>." },
+        { "title": "Loops that wait", "text_html": "<code>dis.waitF(1)</code> waits one frame — no callbacks to wire up." }
+      ]
+    },
+
+    "editor": {
+      "kicker": "The Editor",
+      "title": "JawBreaker Dev.",
+      "text_html": "A fast, native editor built for the language — and a command-line tool, <code>JDH</code>, for everything else.",
+      "items": [
+        { "title": "Autocomplete & manual", "text_html": "Every built-in command is documented right where you type." },
+        { "title": "Live preview", "text_html": "See the game run beside your code with the Emulator Plugin." },
+        { "title": "Plugins", "text_html": "Extend the editor and make it yours." },
+        { "title": "Light on memory", "text_html": "A few megabytes of RAM, even with plugins on." }
+      ]
+    },
+
+    "libraries": {
+      "kicker": "Built in",
+      "title": "Layers of flavor.",
+      "text_html": "Built-in libraries, each a single <code>Use</code> away.",
+      "libs": {
+        "jawbreaker": "Core",
+        "DisPlayer": "2D",
+        "obJector": "3D",
+        "colliders": "2D physics",
+        "jook": "3D physics",
+        "wakppuBall": "Soft bodies",
+        "Fluwery": "Liquids",
+        "SteamFunk": "Gas",
+        "Terra": "Terrain",
+        "optix": "Light and Optics",
+        "GLManager": "GPU",
+        "KefRame": "Animation",
+        "YunMint": "3D camera",
+        "SeongBin": "2D camera",
+        "Canvas": "Input, GUI",
+        "Magellan": "Importing Files",
+        "soundMaster": "Sound",
+        "Zerver": "Networking with Others",
+        "Store": "Storage",
+        "Locmitt": "Local Networks",
+        "PageJaw": "Web pages"
+      }
+    },
+
+    "ship": {
+      "kicker": "Ship it",
+      "title": "Same code, but can be extracted in three ways out.",
+      "items": [
+        { "title": "EXE", "text": "A standalone desktop app for Windows, macOS and Linux." },
+        { "title": "HTML", "text": "A web page that runs in any modern browser." },
+        { "title": "APK", "text": "An Android app, touch controls included." }
+      ]
+    },
+
+    "end": {
+      "title": "Ready for a bite?",
+      "text": "JawBreaker is free and open source under the Apache License 2.0.",
+      "download": "Download JawBreaker Dev. Now."
+    },
+
+    "releases": {
+      "kicker": "Releases",
+      "title": "Every batch, fresh out of the oven.",
+      "text": "Pick a version and your platform. The newest is at the top.",
+      "loading": "Loading releases…",
+      "showOlder": "Show {n} older releases",
+      "hideOlder": "Hide {n} older releases",
+      "allOnGithub": "All releases on GitHub ↗",
+      "latest": "Latest",
+      "browser": "Browser",
+      "lite": "Lite {v}",
+      "notes": "Release notes ↗",
+      "none": "No downloads in this release",
+      "error_html": "Couldn't load the release list right now. <a href=\"https://github.com/yeongdukdaegae/JBH/releases\">See all releases on GitHub ↗</a>",
+      "os": {
+        "win": "Windows",
+        "mac": "macOS",
+        "linux": "Linux",
+        "web": "Browser"
+      }
+    }
+  },
+
+  "extensions": {
+    "title": "Extensions · Snacks Found.",
+    "description": "Extend JawBreaker with .jbl and .jbx libraries and .jbp plugins for Dev.",
+    "hero": {
+      "kicker": "JawBreaker Extensions",
+      "title": "Add your own layers.",
+      "lede_html": "Three file types extend JawBreaker. <b>.jbl</b> and <b>.jbx</b> add libraries to your game. <b>.jbp</b> adds plugins to the editor.",
+      "jbl": "Library in JB",
+      "jbx": "Library in C",
+      "jbp": "Plugin for Dev."
+    },
+    "glance": {
+      "kicker": "At a glance",
+      "title": "Which one do you need?",
+      "text": "A .jbl or .jbx goes into the project's lib/ folder and travels with the game. A .jbp is installed once into Dev. and never ends up in a game.",
+      "jbl_html": "<b>Written in</b> JB<br><b>Adds</b> functions and variables to your game<br><b>Runs in</b> Dev., EXE, HTML, APK and Lite",
+      "jbx_html": "<b>Written in</b> C<br><b>Adds</b> commands and values to your game<br><b>Runs in</b> Dev., EXE, HTML and APK (not Lite)",
+      "jbp_html": "<b>Written in</b> C or C++<br><b>Adds</b> menus, buttons, panels and themes to Dev.<br><b>Runs in</b> Dev. on Windows, Linux and macOS"
+    },
+    "jbl": {
+      "title": "Libraries in JB",
+      "text_html": "Plain JB code with a <code>Lib id</code> line at the top. It holds <code>var</code> and <code>func</code> only, so it has no <code>run{ }</code> of its own. Put it in <code>lib/</code> and load it with <code>Use</code>.",
+      "points": [
+        {
+          "title": "Good for",
+          "text": "Helpers you use in many files or projects: score keeping, menus, text formatting, small game rules."
+        },
+        {
+          "title": "Parents",
+          "text_html": "<code>Lib id greet parent base;</code> inherits the functions and variables of <code>base</code>. The parent has to be in the <code>Use</code> lines too."
+        },
+        {
+          "title": "A real one",
+          "text_html": "<code>jdh new server &lt;name&gt; jb</code> puts <code>lib/zerkit.jbl</code> into the project. It wraps <code>Zerver</code> with logging and HTTP helpers."
+        }
+      ]
+    },
+    "output": "Output",
+    "links": {
+      "manualJbl": "Manual: writing a .jbl",
+      "jdhH": "C API: sdk/jdh.h",
+      "manualC": "Manual: libraries in C",
+      "serverKit": "ServerKit source ↗",
+      "pluginH": "Plugin API II: sdk/jdh_plugin.h",
+      "hello": "hello example ↗",
+      "cvdemo": "cvdemo example ↗",
+      "allPlugins": "All plugin sources ↗"
+    },
+    "jbx": {
+      "title": "Libraries in C",
+      "text": "Write the library once in C. Dev., HTML and APK compile it to WebAssembly, and an EXE compiles it with the runtime. Your game calls it like any built-in library.",
+      "structure": "Folder structure",
+      "items": [
+        {
+          "title": "Good for",
+          "text": "Work that is slow in JB, C code you already have, and features that need the engine's C API."
+        },
+        {
+          "title": "Returning values",
+          "text_html": "Commands return nothing. Use <code>JDH_VALUE</code>, or declare <code>\"returns\"</code> and write a <code>JDH_FUNCTION</code>."
+        },
+        {
+          "title": "Engine access",
+          "text_html": "Ask for it in <code>\"permissions\"</code>: <code>draw</code>, <code>objects.read</code>, <code>objects.write</code>, <code>files.read</code>, <code>network</code>, <code>server</code>."
+        },
+        {
+          "title": "Its own manual",
+          "text_html": "<code>lore.md</code> is packed into the <code>.jbx</code>. Dev. shows it when you open the file."
+        }
+      ]
+    },
+    "terminal": "Terminal",
+    "tree": {
+      "srcFolder": "Library folder",
+      "jdl": "declaration: commands, values, permissions",
+      "nativeC": "the C code (listed in \"native\")",
+      "lore": "first page of the manual",
+      "doc": "more manual pages (optional)",
+      "lang": "visible text, one file per language",
+      "packedJbx": "Packed .jbx and where it goes",
+      "jbxPacked": "one file, made by jdh lib build",
+      "wasm": "compiled for Dev., HTML and APK",
+      "nativeExe": "compiled with the runtime for EXE",
+      "docLore": "from lore.md",
+      "added": "put here by jdh lib add",
+      "pluginFolder": "Plugin folder",
+      "pluginJson": "id, name, version, \"api\": 2, binaries",
+      "pluginC": "the plugin (hi.cpp for C++)",
+      "dll": "Windows",
+      "so": "Linux",
+      "dylib": "macOS (Apple Silicon)",
+      "packedJbp": "Packed .jbp and where it goes",
+      "jbpPacked": "one file, made by jdh plugin pack",
+      "extra": "other files and folders you add (images…)",
+      "left": "sources, .o, .pdb and .lib are left out",
+      "installed": "installed by Dev. into",
+      "win": "Windows",
+      "linux": "Linux"
+    },
+    "jbp": {
+      "title": "Plugins for Dev.",
+      "text": "A plugin changes the editor, not your game: menu entries, shortcuts, toolbar buttons, tool panels, autocomplete, themes and event hooks. Plugins are written against API II. One .jbp can carry a Windows .dll, a Linux .so and a macOS .dylib, and Dev. loads the one that fits.",
+      "points": [
+        {
+          "title": "Turn it on",
+          "text_html": "Settings → Important → Apply plugins, then <b>Save and restart</b>. Dev. can also install a file with \"Install plugin (.jbp)\"."
+        },
+        {
+          "title": "Official plugins",
+          "text": "Emulator, ModelList, LayerCake, Styler and forest are all .jbp files. Their sources are in sdk/plugins."
+        },
+        {
+          "title": "The editor only",
+          "text": "A plugin can reshape the editor but can't touch the compiler. Checking, running and building stay the same."
+        },
+        {
+          "title": "One source, every OS",
+          "text_html": "Use only the OS-common <code>u*</code> and <code>cv*</code> functions. <code>sdk/plugins/cvdemo</code> shows how."
+        },
+        {
+          "title": "Trust",
+          "text_html": "Plugins run inside Dev. with its rights. If one crashes Dev., it is turned off next time. Hold Shift, or start with <code>--no-plugins</code>, to open without any."
+        },
+        {
+          "title": "API II",
+          "text_html": "The plugin API is API II: <code>\"api\": 2</code> in <code>plugin.json</code> and <code>JDH_PLUGIN_API 2</code> in the header. Check <code>h-&gt;api &gt;= 2</code> in <code>jdh_plugin_init</code>. <code>jdh plugin new</code> already starts from API II."
+        }
+      ],
+      "structure": "Folder structure"
+    },
+    "end": {
+      "title": "Made something?",
+      "text": "Share it on GitHub, or tell us what the SDK is missing.",
+      "sdk": "Browse the SDK"
+    }
+  },
+
+  "bug": {
+    "title": "Bug Report · Snacks Found.",
+    "description": "Report a bug in JawBreaker Dev., Lite, an exported game or this site.",
+    "hero": {
+      "kicker": "Bug Report",
+      "title": "Something broke?",
+      "lede_html": "Fill in the form and press <b>Open on GitHub</b>. It opens a new GitHub issue with everything filled in, and you can still edit it there. You need a GitHub account to post.",
+      "start": "Write a report",
+      "open": "See open issues ↗"
+    },
+    "form": {
+      "kicker": "Report",
+      "title": "Tell us what happened.",
+      "text": "Boxes marked required have to be filled in. Everything else helps but can stay empty.",
+      "product": "Product",
+      "products": [
+        "JawBreaker Dev.",
+        "JawBreaker Lite",
+        "Exported game (EXE · HTML · APK)",
+        "jdh (command line)",
+        "Website or docs"
+      ],
+      "version": "Version",
+      "os": "OS",
+      "other": "Other",
+      "type": "Type",
+      "types": [
+        "Something is broken",
+        "Crash or freeze",
+        "Wrong result",
+        "Docs are wrong or unclear",
+        "Feature request"
+      ],
+      "summary": "Summary",
+      "required": "required",
+      "did": "What did you do?",
+      "expected": "What did you expect?",
+      "actual": "What happened instead?",
+      "steps": "Steps to make it happen again",
+      "code": "Code that shows it",
+      "env": "Environment info",
+      "error": "Fill in the boxes marked required.",
+      "send": "Open on GitHub",
+      "copy": "Copy as text",
+      "copied": "Copied.",
+      "ph": {
+        "summary": "isCollided stays 0 when a ball bounces off a floor",
+        "did": "Opened the project, pressed Run, let the ball fall onto the floor.",
+        "expected": "isCollided is 1 in the frame of the bounce.",
+        "actual": "It stays 0 every frame.",
+        "env": "Paste what Settings → Bug report → Copy info gives you."
+      }
+    },
+    "tips": [
+      {
+        "title": "Search first",
+        "text_html": "Someone may have reported it already. Check the <a href=\"https://github.com/yeongdukdaegae/JBH/issues\">open issues</a>."
+      },
+      {
+        "title": "Copy info from Dev.",
+        "text_html": "Settings → Bug report → <b>Copy info</b> copies your version, OS, language and plugins. Paste it into Environment info."
+      },
+      {
+        "title": "Small code helps most",
+        "text": "Cut the project down to the fewest lines that still show the bug."
+      },
+      {
+        "title": "Keep secrets out",
+        "text": "Don't paste passwords, keys or private files. Issues are public."
+      }
+    ]
+  }
+}

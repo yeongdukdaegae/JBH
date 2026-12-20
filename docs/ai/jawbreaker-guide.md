@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.1 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.4 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.0b · 엔진 1.9.3 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦)
+> 기준: JDH 0.10.4 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -46,8 +46,8 @@ main = main.jb
 | 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
 | 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
-| 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ return(a + b); }` | `function` · `def` · `return a;` |
-| 값 돌려주기 | `return(값);` (괄호 필수) | `return 값;` |
+| 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ returnVal(a + b); }` | `function` · `def` · `return a;` |
+| 값 돌려주기 | `returnVal(값);` (`return(값);` 도 됨) | `return 값;` |
 | 실행 코드 | 반드시 `run{ … }` 안 | 최상위에 문장 쓰기 |
 | 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` 만 | |
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
@@ -82,7 +82,7 @@ main = main.jb
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
-   `jook` · `YunMint` · `Fluwery` → `obJector` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector`.
+   `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
 6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다.
 7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
 8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
@@ -100,18 +100,20 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.0b 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.4 실행기로 확인함).
 
 ```jb
 Use jawbreaker call jaw;
 Use DisPlayer call dis;
 Use colliders call col;
-// 2D 뼈대: ← → 로 판을 움직여 떨어지는 공을 받기 (받으면 1 점 · 놓치면 0 점부터)
+// 2D 뼈대: ← → 로 판을 움직여 공을 계속 튕기기 (튕길 때마다 1 점 · 놓치면 0 점부터)
 var int call score = 0;
-func drop(){   // 공을 위쪽 아무 데나 다시 놓음
+var float call lastVy = 0;
+func drop(){   // 공을 위쪽 아무 데나 멈춘 채로 다시 놓음 (속도도 0 으로)
+    col.setVelocity("ball", [0, 0]);
     obj.ball.Xpos = jaw.random(-300, 300);
     obj.ball.Ypos = 300;
-    col.setVelocity("ball", [0, 0]);
+    lastVy = 0;
 }
 run{
     dis.setDisplay();
@@ -120,17 +122,24 @@ run{
     dis.setDisplayColor("#1d2230");
     dis.disableScreenScale();
     dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    col.setCollider([0, -300], [160, 24], "pad", 0, false);
+    col.setAnchor("pad", true);   // 판은 벽: 공이 튕겨 나가고 판은 떨어지지 않음
     dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
     col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
     dis.setText([0, 320], "점수 0", "score", 28, false, "#ffffff");
     loop{
-        if [jaw.isKeyInput("left")]{ obj.pad.Xpos = obj.pad.Xpos - 8; }
-        if [jaw.isKeyInput("right")]{ obj.pad.Xpos = obj.pad.Xpos + 8; }
-        if [obj.ball.Ypos < -270]{   // 판 높이까지 내려옴
-            if [jaw.abs(obj.ball.Xpos - obj.pad.Xpos) < 100]{ score = score + 1; } else{ score = 0; }
-            obj.score.Text = "점수 " + score;
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos -= 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos += 8; }
+        if [lastVy < 0] and [obj.ball.Yvel > 0] and [obj.ball.Ypos < -200]{   // 방금 판에 튕김 (아래로 가다가 위로)
+            score += 1;
+            col.setVelocity("ball", [jaw.random(-150, 150), 950]);
+        }
+        if [obj.ball.Ypos < -380]{   // 놓침: 판 아래로 떨어짐
+            score = 0;
             drop();
         }
+        lastVy = obj.ball.Yvel;
+        obj.score.Text = "점수 " + score;
         dis.waitF(1);
     }
 }
@@ -188,6 +197,8 @@ run{
 | SeongBin | `Use SeongBin call seo;` | 2D 카메라 | Canvas |
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
+| Terra | `Use Terra call tra;` | 지형 · 오픈 월드 · 바다 · 호수 · 구름 · 식물 (0.10.1) | obJector → jook |
+| optix | `Use optix call opx;` | 빛 · 그림자 · 유리 · 금속 (0.10.1) | obJector |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
 | Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
@@ -200,8 +211,12 @@ run{
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.0b · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.4 · 전부는 패치노트)
 
+- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
+- **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
+- **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
+- **0.10.1**: `Terra` (지형) · `optix` (빛) · 사용자 형식 (`Type`) · 함수 값 · 익명 함수 · `returnVal(값)` · 이름 있는 run (`run call 이름{ }` · `jaw.breakRun` …) · `jaw.setFps`.
 - **0.10.0b**: 복합 대입 `k += 1;` (`-=` `*=` `/=` · 리스트 항목 · 행렬 성분 · 오브젝트 속성 · 문자열 이어 붙이기) · 횟수 반복 `loop [for (10)]{ }` · 컴파일러 1 · 2단계 (`jdh build exe · html · apk` 가 숫자만 쓰는 값 함수와 모든 `run{ }` · 함수 몸통을 C 로 · 결과는 같음 · `goTo` 가 있는 몸통 · `--debug` 는 실행기 · `--interp` = 끔).
 - **0.10.0a**: `PageJaw` — 위에서 아래로 쌓는 스크롤 웹페이지 (`pj.addTitle` · `addText` · `addButton` · `addCanvas` …).
 - **0.10.0**: `jaw.Lang` (접속한 사람의 언어) · 실시간 문법 검사.
@@ -258,6 +273,11 @@ run{
 //   run belongObj("id"){ ... }  (0.10.2) 이 run 하나만 오브젝트에 귀속 — 그 id 오브젝트가 생길 때마다 그 오브젝트 기준으로 처음부터 따로 실행 · 뗄 수 없음 (지우면 멈추고 다시 만들면 처음부터)
 //                                · 그 파일의 최상위 var · 이 run 의 var 는 오브젝트마다 따로 (obj.id.변수) · 나머지 run 은 처음에 한 번 · dis.BelongObj (파일 전체 귀속) 과 함께 못 씀 · run id = 이름.오브젝트id
 //   수식어는 run 과 { 사이에 아무 순서로 여러 개: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 같은 것 두 번 · setCore 와 setMultiCore 함께 = 오류
+//   클래스 (실행자) (0.10.4) — 위치 · 형태가 없는 오브젝트 (고스트) · 장면에 매이지 않음 · 부품 run 들의 묶음
+//   run belongClass("ai", "hp"){ ... }   이 run 을 클래스의 부품으로 (여러 클래스 가능) · 처음에는 돌지 않음 · run 안 맨 위 jaw.belongToClass("ai"); 도 같음
+//   jaw.setClass("ai");                  클래스를 불러옴 — 부품 run 들이 바로 시작 · 이름당 하나 (두 번째는 무시) · 파일 변수는 클래스마다 따로 · 끄기는 run 단위 (jaw.terminateThis · breakRun)
+//   jaw.hookClass("ai") to ("enemy");    클래스를 오브젝트에 후킹 — 오브젝트마다 따로 하나 (파일 변수도 따로 · id "&" (또는 "") · obj.Xpos = 그 오브젝트) · 그 오브젝트가 있을 때만 존재 (지우면 멈춤 · 다시 만들면 처음부터)
+//   jaw.runClass("ai");                  부품 run 들을 함수 묶음처럼 지금 차례로 한 번씩 (이 run 안에서 · 끝나면 다음 줄)
 //   run 안 맨 위: var private func 형식 이름(…){ … }  (0.10.2) 이 run 만 쓰는 함수 — 다른 run · 파일에서는 안 보임 · 같은 이름의 파일 함수보다 먼저 · if · loop · 파일 최상위에는 못 씀
 //
 // ── 명령어 (jaw.명령어 / 그냥 명령어 둘 다 가능) ──
@@ -780,6 +800,13 @@ run{
 //   dis.setDisplayColor("#hex"); 디스플레이 색을 헥스코드로 설정 ("#000", "#1e90ff")
 //   dis.setVsync(bit); 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 true · false = jaw.setFps 만큼 그림 · HTML 은 브라우저 주사율 그대로) · oje.setVsync 도 같음
 //   dis.setParticle([x, y], "텍스쳐 id", [크기 x, 크기 y], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   알갱이 (불티 · 먼지 · 김) 를 한 번에 뿌림 — 사방으로 힘 만큼 날아가 0.8 ~ 1.4 초 뒤 사라짐 (텍스쳐 "" = 둥근 점 · 텍스쳐 id = mag.setasTexture 로 만든 것) · 콜라이더 bit = 켜면 부딪혀 튕김 (2D = colliders · 3D = jook 몸 · 지형)
+//   dis.setFog([x, y] 또는 "오브젝트 id", [dx, dy], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
+//     · [dx, dy] = 뿜는 방향 (길이 = 빠르기 단위/초 · [0, 0] = 제자리) · 퍼짐 각 0 ~ 360 도 (360 = 사방) · 반지름 = 덩어리 크기 (자라면서 1.4 배까지) · 진하기 0 ~ 1
+//     · 오브젝트 id 를 주면 그 오브젝트를 따라 다님 · 오브젝트 위에 그려짐 (UI 아래) · 같은 안개 id 로 다시 부르면 바뀜
+//   dis.setFogTexture("안개 id", "텍스쳐 이름");   덩어리 그림 (mag.setasTexture 로 만든 이름 · "" = 기본 구름 덩어리)
+//   dis.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 아래로 가라앉음 · 0 = 그대로 · 가라앉으면 충돌체 (바닥 · 벽) 위에 머물러 면을 따라 흐름
+//   dis.setFogWind([x, y]);   모든 2D 안개를 미는 바람 (단위/초)
+//   dis.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        dis.clearFog();   2D 안개를 모두 바로 지움
 //   dis.setFullscreen(bit); 전체 화면 켜기 · 끄기 (테두리 없는 전체 화면 · 처음 false · 실행할 때 --fullscreen 과 같음 · HTML 은 키 · 누르기 직후에만 브라우저가 허락) · oje.setFullscreen 도 같음
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 색 보정 — 밝기 · 대비 · 채도 (1 = 그대로 · 0 ~ 4 · 채도 0 = 흑백)
 //   dis.setWarmth(0.5); 색온도 (−1 파랗게 ~ 1 따뜻하게 · 0 = 그대로) · dis.setGamma(1.2); 감마 (0.2 ~ 5 · 1 = 그대로)
@@ -905,6 +932,8 @@ run{
 //   dis.setTxtContent("id", "내용");  글자 오브젝트(dis.setText 로 만든 것)의 내용을 바꿈 — obj.id.Text = "내용"; 과 같음
 //                                · 숫자는 "" + 값 으로 · "<태그>" · "" (자기 자신) 가능 · 글자가 아닌 오브젝트면 오류
 //   dis.setObjLayer("id", n);    그리는 순서 (레이어) — 클수록 위에 그림 · 기본 0 · 같으면 먼저 만든 것이 아래
+//   dis.setPIPScene("장면", [x, y], [w, h]);   장면 칸 (PIP) — can.setScene 으로 만든 다른 장면 (3D obJector 장면도) 을 지금 2D 화면의 그 자리 · 크기 칸 안에 그림 · 칸 장면의 run · 물리 · 애니메이션은 계속 돌고 칸 안 누르기 · 끌기는 그 장면이 받음 (oje.orbitDrag 등) · 칸 배경 = 그 장면 배경색 · 다시 부르면 자리 · 크기만 바꿈 · 칸 여러 개 (장면마다 하나 · 최대 8) · 2D 장면에서만 · HTML 에서는 아직 그리지 않음
+//   dis.offPIPScene("장면");    장면 칸 끄기 (그 장면의 run 도 멈춤) · 레이어 = dis.setObjLayer("장면", n)
 //   dis.ascendObjLayer("id", n); 오브젝트와 그 자식(과 그 아래 자식) 모두의 레이어를 n 만큼 올림 · 음수면 내림
 //                                · 각자의 레이어에 더하므로 부모 · 자식 사이의 순서는 그대로 · "<태그>" 가능
 //   dis.tagObj("id", "태그");     오브젝트에 태그 붙이기 (여러 개 가능 · 다시 만들어도 유지)
@@ -1014,6 +1043,7 @@ run{
 //   · 2D 는 UI 로만: oje.setText · setObject · setObjCyl · setObjPlg 로 만든 2D 오브젝트는 화면에 고정 (3D 위에 그림)
 //   · (0.10.2) 3D 위 2D 층: 3D 장면에서 dis. 로 만든 2D 오브젝트는 3D 위의 2D 층 — 2D 장면과 똑같이 (2D 좌표 · 레이어 · colliders 충돌 · SeongBin 카메라 · Canvas 누르기) · oje. 로 만든 2D 는 지금처럼 UI · 장면은 먼저 oje.setDisplay(); 로 3D 로 정한 뒤 dis.setupObject(); (2D 장면에서 oje. 명령은 여전히 Brothers Burst)
 //   · DisPlayer 와 같은 이름의 명령은 그대로 씀 (setDisplay · setupObject · waitF · setDisplayColor · setResol · setObjColor · setObjAlpha · removeObj · cloneObj · tagObj · disableObj · BelongObj …)
+//   oje.setStream("id", bit);   1 = 카메라에서 멀면 (월드 반경 · 월드가 없으면 500) 잠듦 — 안 그리고 · 안 움직임 · 지워지지 않고 값은 그대로 읽힘 · 가까워지면 깨어남
 //   · 하위 라이브러리: Canvas (3D 누르기 · 버튼) · Magellan (면 텍스쳐 · 3D 모델 이름 붙이기) · YunMint (3D 카메라 · SeongBin 대신) · soundMaster (3D 위치 소리)
 //   · EXE · HTML · APK · 웹 판 (Lite) 모두
 //
@@ -1121,6 +1151,13 @@ run{
 //   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
 //   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
+//   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
+//     · [dx, dy, dz] = 뿜는 방향 (길이 = 빠르기 단위/초 · [0, 0, 0] = 제자리) · 퍼짐 각 0 ~ 360 도 (360 = 사방) · 반지름 = 덩어리 크기 (자라면서 1.4 배까지) · 진하기 0 ~ 1
+//     · 오브젝트 id 를 주면 그 오브젝트를 따라 다님 · 땅에 닿으면 땅을 타고 흐름 · optix 빛을 받음 · 카메라가 안개 속이면 화면이 안개 색으로 덮임 · 같은 안개 id 로 다시 부르면 바뀜
+//   oje.setFogTexture("안개 id", "텍스쳐 이름");   덩어리 그림 (mag.setasTexture 로 만든 이름 · "" = 기본 구름 덩어리)
+//   oje.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 가라앉아 땅을 따라 퍼짐 (드라이아이스 · 새벽 안개) · 0 = 그대로
+//   oje.setFogWind([x, y, z]);   모든 3D 안개를 미는 바람 (단위/초)
+//   oje.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        oje.clearFog();   3D 안개를 모두 바로 지움
 //   YunMint: yun.cam.이름.follow("모델 id") · setZoom · moveCamto([x, y, z]) · rotateCam([x, y, z]) · lookAt · setFov · orbit (YunMint 설명서) — SeongBin 은 3D 장면에서 쓸 수 없음
 //
 // ── 누르기 ─────────────────────────────
@@ -1623,6 +1660,7 @@ run{
 //                                    부딪히지 않는 판정 상자 — 다른 몸이 겹치면 obj.id.IsTrigged = 1 · obj.id.TriggedId = 그 id
 //                                    · hold false = 겹친 동안만 1 · true = obj.id.IsTrigged = 0; 으로 풀 때까지 1
 //   jook.setPolygon("id", "hull" | "mesh");   (0.10.1) 3D 모델 모양 그대로의 움직이지 않는 몸 — "hull" = 볼록 껍질 (빠름)
+//   jook.setFloat("id", 0.5);     바다 · 호수에 뜸 · 물에 대한 무게 비 (0.5 = 반쯤 잠김 · 1 넘으면 가라앉음 · 0 = 끔) · 물결 따라 기울고 물이 늦춤
 //                                    · "mesh" = 삼각형 그대로 (오목한 곳 · 굴 · 다리 아래도 · 느림) · 모델을 옮기거나 돌리면 따라감
 //   jook.setPolyTrigger("id", "hull" | "mesh", hold);
 //                                    같은 모양의 판정 몸 — 부딪히지 않고 obj.id.IsTrigged · TriggedId 만 (setTrigger 와 같음)
@@ -2125,6 +2163,10 @@ run{
 //   tra.setTerrainNoise(pos, [w, h, d], "id", [칸x, 칸z], 씨앗, 거칠기);   펄린 잡음 언덕 (칸 1 ~ 한도 − 1 · 거칠기 0 ~ 1 · 같은 씨앗 = 같은 땅)
 //   tra.setTerrainFlat(pos, [w, h, d], "id", [칸x, 칸z]);      평평한 땅 (높이 0 = 상자 바닥) — 아래 붓으로 깎고 쌓음
 //   tra.setTerrainLimit(n);                  한 변의 꼭짓점 (= 높이 그림 픽셀) 수 한도 (17 ~ 4097 · 기본 1025 · 그 뒤에 만드는 지형부터 · 클수록 메모리 · 그리기 부담)
+//   tra.setWorld("id", [x0, z0], 타일크기, 높이, "terrain/w_{x}_{z}.png", 반경);   큰 월드 — 타일 높이 그림을 칸마다 ({x} {z} = 칸 번호 · [x0, z0] = 칸 0,0 의 모서리) · 카메라 반경 안 타일만 불러오고 멀어지면 내림 · 파일이 없는 칸은 잡음 (setWorldNoise 를 같이 쓴 경우) 아니면 평지
+//   tra.setWorldNoise("id", 타일크기, 높이, 씨앗, 거칠기, 반경);   끝없는 잡음 월드 (같은 씨앗 = 같은 땅 · 거칠기 0 ~ 1) · setWorld 와 같은 id 면 파일 없는 칸을 채움
+//     · 월드 id 에 주는 addLayer · setLayerRule · addGrass · addScatter · 붓 (raise · paint · clearArea …) 은 모든 타일에 (새로 불러오는 타일에도) 적용 · 타일 id = "id_칸x_칸z"
+//     · tra.heightAt / slopeAt / scatterCount 에 월드 id 를 그대로 씀 (불러온 타일 → 잡음 순) · 먼 곳도 떨리지 않게 그리기 원점은 카메라를 따라 저절로 옮김 (명령 없음 · 코드 좌표는 그대로)
 //   tra.setSquareMode(bit);                겹 그림 경계를 칸 단위로 (1 = 칸마다 몫이 가장 큰 겹 하나 · 섞지 않은 네모 타일 · 0 = 부드럽게 섞음 (기본) · 모든 지형 · 준말 setSqM)
 //
 // ── 코드로 깎기 ([x, z] = 세계 좌표 · 반지름 안에서 가운데가 가장 세고 가장자리로 부드럽게 줄어듦) ──
@@ -2151,6 +2193,8 @@ run{
 //                                    · 심은 것은 면 오브젝트 (id_1 …) 를 따로 만들지 않음 — 면 색 · 텍스쳐는 같은 종류끼리 함께 씀 (메모리 절약 · 하나만 칠하려면 oje.setModel 로 따로 만든 모델을 씀)
 //   tra.setPoliageMipmap("종류", 단계, "그림");   (0.10.2 · 준말 setPMM) 흩뿌린 종류의 텍스쳐가 멀어져 밉맵 단계 (1 = 가로세로 1/2 · 2 = 1/4 …) 이상이 되면 그 그림으로 그림 — 먼 그림 나무에도 · 종류 대신 프로젝트 그림 경로도 됨 · 같은 텍스쳐를 쓰는 다른 종류도 함께 바뀜
 //                                    · 직접 만든 모델 (모델 파일 · 본뜬 모델) 을 심어도 기본 나무처럼 멀면 그림 나무 (임포스터) · 단계 바뀔 때 섞기 · GPU 묶음 그리기를 씀 (JDH_NOSCATLOD=1 = 끔)
+//   tra.setPoliage("id", "모델", [최소, 최대 크기], 콜라이더, 최대 경사);   (준말 setP)   식물 종류 (지형과 상관없이) — 모델은 addScatter 와 같음 (기본 "pine" · "oak" … · 3D 모델 id · 모델 파일) · 콜라이더 0 ~ 4 (setScatterCollider 와 같음) · 최대 경사 (도) 보다 가파른 곳엔 안 심음
+//   tra.setPoliagePoint([x, z], 평균 개수, 반지름, "id");   (준말 setPP)   그 둘레 (반지름 안) 에 식물을 심음 — 평균 개수는 절댓값 (정수 부분 + 남은 몫의 확률로 하나 더) · 그 자리를 덮는 지형에 심음 (지형마다 흩뿌리기 종류 "id" · scatterCount · clearScatter 그대로) · 서로 겹치지 않음 · 공터 · 동굴 구멍은 건너뜀
 //   tra.setScatterRule("id", "종류", [y0, y1], [경사0, 경사1], [배율0, 배율1]);
 //                                    세계 높이 · 경사 (도) 안에만 심고 크기는 배율 사이에서 고름 → 바로 다시 심음 (처음 = 높이 전부 · 경사 0 ~ 35 · 배율 0.8 ~ 1.2)
 //   tra.setScatterCollider("id", "종류", 종류);   0 없음 · 1 단순화 (상자 하나 · 처음) · 2 약한 단순화 (높이별 상자 여러 개)
@@ -2161,6 +2205,19 @@ run{
 //   tra.setSun(60, 2, 1, "");     해 — 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 180 ~ 360 = 지평선 아래 = 밤) · 원반 반지름 (0 ~ 45 도) · 빛 세기 (0 ~ 10) · 그림 (없어도 됨)
 //                                하늘색 · 해 질 녘 붉은 지평선 · 해 쪽 빛 방향 · 밝기 · 안개색이 각도를 따라감 · tra.setSun(); = 해 없앰
 //   tra.setMoon(250, 1.5, 0.3, "");   달 — 해와 같은 값 · 밤에 달 쪽 약한 빛 + 별 · tra.setMoon(); = 달 없앰
+//   tra.setCloud("terra/cloud.png", 260, 30, 12);   구름층 — 그림 · 높이 (y) · 흐르는 방향 (각도 · 0 = +x · 90 = +z · 또는 [x, z]) · 빠르기 (단위/초) · 그림 한 장 = 카메라 위 높이의 3 배
+//                                아래에서 보는 하늘 구름 · 지평선 쪽은 옅어짐 · 해 · 달이 있으면 낮 · 노을 · 밤을 따름 · 내장 그림 "terra/cloud.png" · tra.setCloud(); 또는 그림 "" = 구름 없앰 · 해가 있으면 구름 그림자가 땅에 드리움 (멀수록 옅어짐)
+//   tra.setTerrainWater(1, 0.6);     지형 물 — fl.setMode "visual" 액체 (호수 · 바다) 가 jook 몸에 주는 힘 · 부력 몫 · 끌림 몫 (0 ~ 1 · 기본 0 0 = 힘 없음)
+//   tra.setSea("sea", 0, "#2a6a80", 12);     큰 물 — 끝없는 바다 (id · 수면 높이 · 색 · 맑기 m (0 = 안 비침)) · 카메라를 따라가는 격자 · 물가 거품 · 물속 안개
+//   tra.setLake("lake", [x, z], 높이, "#2a6a80", 12);     호수 — 그 점 아래 지형에서 수면보다 낮은 곳만 채움 (이어진 곳까지)
+//   tra.setLakeLevel("lake", 높이);   호수 수면 높이를 바꾸고 다시 채움 (높이면 더 넓게 · 낮추면 줄어듦)
+//   tra.refillLake("lake");   지금 지형으로 호수를 다시 채움 · tra.setLakeAuto(bit);   지형이 바뀌면 호수를 저절로 다시 채움 (처음 켬 · 0.1 초마다 한 번)
+//     · 호수 가운데 땅이 수면보다 높아지면 물이 비고 로그에 알림 · Fluwery 액체가 바다 · 호수 수면 아래로 들어가면 큰 물에 섞여 사라짐 (빠르면 물보라)
+//   tra.setWave("sea", 1.2, 30, 6, 0.6);     물결 · 파고 m (0 ~ 100) · 방향 (각도 또는 [x, z]) · 파도 빠르기 m/s (0 ~ 200 · 빠를수록 파장이 긺) · 거칠기 (0 ~ 1)
+//   tra.waveAt("sea", [x, z])     그 점의 수면 높이 (float · 물결 포함)
+//   tra.setSplash(1);     바다 · 호수의 물 튀김 (몸이 들어갈 때 물보라 · 빠르게 지날 때 물살 · 기본 켬)
+//   tra.AutoMipMap(1);   (준말 AutoMM)     물 밉맵 자동 (가까운 물결은 자세히 · 먼 곳은 화면에서 너무 잘게 보이는 짧은 파부터 지움 · 기본 켬 · 0 = 모든 파를 끝까지)
+//                                부력 1 = 잠긴 부피만큼 (가벼운 몸은 뜸) · 끌림 1 = 걸쭉하게 (나무 상자가 천천히 가라앉음) · 물결 · 튐 없이 둘만 · 모든 visual 액체에 같이
 //   tra.clearArea("id", [x, z], 반지름);   공터 — 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 (가장자리 부드럽게) · 뒤에 addScatter · setScatterRule 로 다시 심어도 비워 둠 (plant 는 그대로 심음) · 집 · 길 · 마당 자리에
 //
 // ── 오브젝트로 깎기 (0.10.1) ──
@@ -2183,6 +2240,7 @@ run{
 //   나무: bark (나무껍질) · birchbark (자작나무 껍질) · leaves (잎 묶음 · 투명) · birchleaves · needles (바늘잎)
 //   풀: blade (풀잎 묶음 · 투명)
 //   구조물: logs (가로 통나무 4 줄) · planks (세로 널빤지) · shingles (너와 지붕 · 이끼) · stone (막돌 + 회반죽) — 한 장 = 1.4 단위쯤 · 텍스쳐는 되풀이되지 않으므로 면을 칸으로 나눠 입힘 (mag.importFile("terra/logs.png") save as ("terra/logs.png"); 로 이름을 붙인 뒤 mag.setObjTexture("id_k", …) · 예제 cabin)
+//   하늘: cloud (구름 · 투명 · tra.setCloud)
 //   예: tra.addLayer("land", 1, "terra/grass.png", 6);
 //
 // ── 풀 (0.10.1) ──
@@ -2203,7 +2261,7 @@ run{
 //   tra.scatterCount("id", "종류")   (int) 심은 개수
 //
 // ── 충돌 · 그리기 ──
-//   · jook 의 상자 · 공 (setBox · setBall) 이 지형 위에 서고 굴러감 (지형은 움직이지 않는 몸) · wakppuBall · Fluwery · SteamFunk 와는 부딪히지 않음
+//   · jook 의 상자 · 공 (setBox · setBall) 이 지형 위에 서고 굴러감 (지형은 움직이지 않는 몸) · wakppuBall (소프트바디 입자) · Fluwery (입자 액체) 도 지형 위에 멈추고 · SteamFunk 연기는 땅 아래 칸에 들어가지 않음
 //   · 32 칸 조각마다 먼 곳은 성기게 (LOD) · 이음매는 치마로 가림 · 겹은 조각마다 한 장의 텍스쳐로 미리 섞어 그림 (가까울수록 선명)
 //   · 기본 그리기 (소프트웨어) 에서는 지형을 먼저 그리고 언덕 뒤에 완전히 가린 모델은 그리지 않음 · glm.setGL() 이면 깊이 버퍼
 //   · 화면 밖 · 1 픽셀보다 작은 모델은 그리지 않음 · 먼 나무 · 바위는 저절로 간단한 모양 · 가파른 곳은 세 방향에서 비춘 텍스쳐 (늘어나지 않음)

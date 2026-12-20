@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fluwery reference · JawBreaker</title>
+<meta name="description" content="liquids for obJector (read-only manual · 0.9.3c · 0.9.6)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<meta property="og:title" content="Fluwery reference · JawBreaker">
+<meta property="og:description" content="liquids for obJector (read-only manual · 0.9.3c · 0.9.6)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#liquid">Liquid</a><a href="#modes-0-9-6">Modes (0.9.6)</a><a href="#materials">Materials</a><a href="#notes">Notes</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html" aria-current="page">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <h1><code>Fluwery</code></h1>
+      <p class="lede">liquids for obJector (read-only manual · 0.9.3c · 0.9.6)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code>The default (<span class="n">0.9</span>.<span class="n">6</span>) is a light height field (waves · buoyancy);</code></td><td><code class="cmd"><span class="a">fl</span>.<span class="f">setMode</span></code> switches to particles (PBF = position-based fluids · splashes · spilling)</td></tr><tr class="txt"><td colspan="2">or to a liquid that only looks good. The surface is drawn as a smooth 3D model.</td></tr><tr class="txt"><td colspan="2">A sub-library of jook (obJector → jook → Fluwery · 3D only) — the same file needs Use obJector and Use jook. Walls · floors · objects are jook bodies and push against the liquid.</td></tr></tbody></table></div>
+<h2 id="use">Use</h2>
+<pre class="code"><code>  <span class="k">Use</span> obJector <span class="k">call</span> oje;
+  <span class="k">Use</span> jook <span class="k">call</span> jook;
+  <span class="k">Use</span> Fluwery <span class="k">call</span> fl;</code></pre>
+<h2 id="liquid">Liquid</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setLiquid</span>([x, y, z], [width, height, depth], <span class="s">&quot;id&quot;</span>, color);</code></td><td>a box filled with particles · [x, y, z] = box centre · same id again = refill from the start<br>· particles = box volume ÷ spacing³ (up to 16000 per liquid · more is an error on that line)</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">pour</span>(<span class="s">&quot;id&quot;</span>, [x, y, z], [vx, vy, vz], perSecond);</code></td><td>a tap — adds that many particles per second at that spot with that velocity (the liquid id must exist)</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">stopPour</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>stop pouring</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setSpacing</span>(spacing);</code></td><td>particle spacing for later setLiquid calls (0.01 ~ 1 · default 0.12) — smaller = finer but heavier</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">count</span>(<span class="s">&quot;id&quot;</span>)</code></td><td>value · number of particles (int · 0 if none)</td></tr><tr><td class="cc"><code><span class="a">oje</span>.<span class="f">removeObj</span>(<span class="s">&quot;id&quot;</span>);</code></td><td>remove the liquid</td></tr></tbody></table></div>
+<h2 id="modes-0-9-6">Modes (0.9.6)</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setMode</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;height&quot;</span>);</code></td><td>how a liquid is computed, per liquid (switches at once · the amount stays)<br>· <span class="s">&quot;height&quot;</span> (default) = height field: water heights on a grid over the floor area — waves spread and bounce off the walls<br>· falling or moving bodies make waves · buoyancy · drag · pouring work · far cheaper than particles · the water stays inside<br>the floor area of the setLiquid box (edges = walls · no spilling where no wall is outside · only fast-falling bodies throw a few drops that fall back)<br>· <span class="ver">0.9.7a</span> water piles up highest where a stream lands (a small dip right under it from the stream&#x27;s force) · streams and drops push the bodies they hit · when the surface rises above the top of a body (wall) just outside an edge, it spills over and runs down (edges with no wall outside never spill)<br>· <span class="s">&quot;particle&quot;</span> = particles (PBF) — splashes · overflow · spilling · dam breaks · liquids that change shape like mercury drops (heavy · up to 16000)<br>· <span class="s">&quot;visual&quot;</span> = a liquid that only looks good — ripples and rings where bodies cross the surface · pushes no bodies (nothing floats) · almost free</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setAutoSimplify</span>(distance);</code></td><td>distance simplification (all liquids · default 25 · 0 = off): beyond that distance from the camera to the liquid box a liquid drops<br>one level (particle → height → visual) · beyond twice the distance two levels · back when within 0.9 × the distance</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setAutoSimplify</span>(<span class="s">&quot;id&quot;</span>, distance);</code></td><td>only that liquid (wins over the global value · 0 = off for that liquid)</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setClarity</span>(<span class="s">&quot;id&quot;</span>, distance);</code></td><td>liquid transparency (0 = off · default 0): fades to the liquid colour by the length L travelled through it (1 − e^(−3L/distance) · 95 % after that distance)<br>· seen from above, shallow parts show the bottom and deeper parts the liquid colour · underwater = underwater fog (background too) · above the surface only inside the refraction window<br>· the surface shows less at grazing angles (fresnel) · GL per pixel · basic renderer per vertex (large faces are split near the shore as an approximation)<br>· e.g. the lake in examples/forest (<code class="cmd"><span class="a">fl</span>.<span class="f">setClarity</span>(<span class="s">&quot;lake&quot;</span>, <span class="n">25</span>)</code>)</td></tr><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">mode</span>(<span class="s">&quot;id&quot;</span>)</code></td><td>value · the mode in use now (string · after distance simplification · <span class="s">&quot;&quot;</span> if none)<br>· A size-0 liquid (filled only by pouring) is always particle · <code class="cmd"><span class="a">fl</span>.<span class="f">count</span></code> in height · visual = volume ÷ spacing³ + drops in flight (counted like particles)<br>· height · visual have no particle limit (large lakes work) · height computes on a coarse grid and draws a finer, smooth surface</td></tr></tbody></table></div>
+<h2 id="materials">Materials</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">fl</span>.<span class="f">setFluidMate</span>(<span class="s">&quot;mat&quot;</span>, viscosity, tension);</code></td><td>adds liquid properties to a material made with <code class="cmd"><span class="a">jook</span>.<span class="f">setMaterial</span></code> (both 0 ~ 1)<br>· viscosity 0 = water · 1 = sticky like honey · high surface tension pulls it into drops (mercury)</td></tr><tr><td class="cc"><code><span class="a">jook</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;id&quot;</span>, <span class="s">&quot;mat&quot;</span>);</code></td><td>puts it on the liquid — density = that material&#x27;s density (water 1)<br>· jook bodies lighter than the liquid float, heavier ones sink (buoyancy = submerged volume × liquid density)</td></tr><tr><td class="cc"><code>Real liquids (by name, no material needed): <span class="a">jook</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;pool&quot;</span>, <span class="s">&quot;water&quot;</span>);</code></td><td>water · seawater · oil · honey · mercury · milk · alcohol · glycerin · blood<br>(Korean names work too) — density · viscosity · surface tension follow the real values<br>· a material you make with the same name wins · a liquid with no material = water</td></tr></tbody></table></div>
+<h2 id="notes">Notes</h2>
+<pre class="code"><code>  · Gravity follows <span class="a">jook</span>.<span class="f">setGravity</span>. Steps are <span class="n">1</span>/<span class="n">60</span> s (results stay close even on a slow screen).
+  · Splashes: fast streams <span class="k">and</span> drops partly bounce off floors · walls · objects <span class="k">and</span> scatter, <span class="k">and</span> a fast-falling object raises a crown splash
+    (less with high viscosity · small lone drops are visible).
+  · Surface tension <span class="k">and</span> adhesion scale with the particle spacing — a smaller <span class="a">fl</span>.<span class="f">setSpacing</span> (more particles) keeps the same <span class="a">look</span>.
+  · Particles are computed on several CPU cores (EXE · same result <span class="k">as</span> one core).
+  · Anchor walls with <span class="a">jook</span>.<span class="f">setBox</span> + <span class="a">jook</span>.<span class="f">setAnchor</span>(<span class="k">id</span>, <span class="r">true</span>) — otherwise the water pushes them <span class="a">away</span>.
+  · The liquid is an object (obj.<span class="f">id</span>.<span class="f">Xpos</span> …) but single particles are <span class="k">not</span> <span class="a">objects</span>.</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code"><code>  <span class="a">jook</span>.<span class="f">setMaterial</span>(<span class="s">&quot;water&quot;</span>, <span class="n">0.1</span>, <span class="n">1</span>, <span class="n">0</span>);
+  <span class="a">fl</span>.<span class="f">setFluidMate</span>(<span class="s">&quot;water&quot;</span>, <span class="n">0.1</span>, <span class="n">0.3</span>);
+  <span class="a">fl</span>.<span class="f">setLiquid</span>([<span class="n">0</span>, <span class="n">0.3</span>, <span class="n">0</span>], [<span class="n">2</span>, <span class="n">0.5</span>, <span class="n">2</span>], <span class="s">&quot;pool&quot;</span>, <span class="s">&quot;#3a8cff&quot;</span>);
+  <span class="a">jook</span>.<span class="f">setObjMaterialAs</span>(<span class="s">&quot;pool&quot;</span>, <span class="s">&quot;water&quot;</span>);
+  <span class="a">fl</span>.<span class="f">pour</span>(<span class="s">&quot;pool&quot;</span>, [<span class="n">0</span>, <span class="n">2</span>, <span class="n">0</span>], [<span class="n">0</span>, -<span class="n">1</span>, <span class="n">0</span>], <span class="n">150</span>);
+  Example project: examples/fluwery</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+# Snacks Found. — GitHub Pages (https://yeongdukdaegae.github.io/JBH/)
+#   JawBreaker Dev. 시작 창의 「Snacks Found.」 링크가 여는 페이지 (src/jbdev.c 의 SNACKS_URL)
+#   site/ 를 그대로 올림 · 저장소 Settings → Pages → Source 를 「GitHub Actions」 로 한 번 정해 둠
+name: Snacks Found. (Pages)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['site/**', '.github/workflows/pages.yml']
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: d
+        uses: actions/deploy-pages@v4
