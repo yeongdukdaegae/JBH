@@ -1,12 +1,14 @@
-// OfficeMaster — 워드 문서 (.docx) 만들기 (C · .jbx)
-//   ofm.setDocx("docs", "report");      새 문서 — 저장할 곳은 docs/report.docx (".docx" 는 빼도 붙여 줌 · 폴더 "" = 프로젝트 맨 위)
-//   ofm.addTitle · addHeading · addText · addBullet · addNumber · addTable · addPageBreak   내용을 차례로 덧붙임
-//   ofm.setFont · setSize · setBold · setItalic · setUnderline · setColor · setAlign · resetStyle   그 뒤에 넣는 글의 모양
+// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) 문서 만들기 (C · .jbx)
+//   ofm.setDocx("docs", "report");      새 워드 문서 — 저장할 곳은 docs/report.docx (".docx" 는 빼도 붙여 줌 · 폴더 "" = 프로젝트 맨 위)
+//     ofm.addTitle · addHeading · addText · addBullet · addNumber · addTable · addPageBreak   내용을 차례로 덧붙임
+//   ofm.setXlsx("docs", "scores");      새 엑셀 통합 문서 — docs/scores.xlsx (첫 시트 "Sheet1")
+//     ofm.addSheet · setCell · setNum · setFormula · addRow · setWidth · setFill   시트 · 칸
+//   ofm.setFont · setSize · setBold · setItalic · setUnderline · setColor · setAlign · resetStyle   그 뒤에 넣는 글 (칸) 의 모양
 //   저장: var data call b = jaw.share(ofm.size);  ofm.writeTo(b);  jaw.overWriteFile(b, ofm.file);
-//     (라이브러리는 파일을 직접 쓰지 못하므로 공유 버퍼에 .docx 바이트를 채워 주고, 파일은 엔진의 overWriteFile 이 씀)
-//   값: ofm.file (저장할 경로) · ofm.size (지금 내용의 .docx 바이트 수) · ofm.count (넣은 단락 · 표 수)
+//     (라이브러리는 파일을 직접 쓰지 못하므로 공유 버퍼에 파일 바이트를 채워 주고, 파일은 엔진의 overWriteFile 이 씀)
+//   값: ofm.file (저장할 경로) · ofm.size (지금 내용의 파일 바이트 수) · ofm.count (넣은 단락 · 표 · 칸 수) · ofm.row (엑셀: addRow 가 다음에 채울 행)
 //
-//   .docx = ZIP (압축하지 않고 담음 · STORED) 안에 WordprocessingML XML 몇 개 — 표준 Office Open XML (Word 형식)
+//   .docx · .xlsx = ZIP (압축하지 않고 담음 · STORED) 안에 XML 몇 개 — 표준 Office Open XML
 #include "jdh.h"
 #include <stdio.h>
 #include <string.h>
@@ -44,16 +46,19 @@ static void sbX(SB *b, const char *s, size_t n) {
 }
 
 /* ---- 상태 ---- */
-static int opened, count, nlists, last;   /* last: 바로 앞에 넣은 것 (0 그 밖 · 1 점 목록 · 2 번호 목록 · 3 표) — 번호 목록은 끊기면 1 부터 다시 */
+static int opened, mode, count, nlists, last;   /* mode: 1 = 워드 · 2 = 엑셀 */
+   /* last: 바로 앞에 넣은 것 (0 그 밖 · 1 점 목록 · 2 번호 목록 · 3 표) — 번호 목록은 끊기면 1 부터 다시 */
 static char file[600], title[256];
 static SB body;
-static char font[128], color[8], align[8]; static int halfpt, bold, italic, underline;
+static char font[128], color[8], align[8], fill[8]; static int halfpt, bold, italic, underline;
 static unsigned char *zip; static int zipn, dirty = 1;
 
-static void style0(void) { font[0] = color[0] = align[0] = 0; halfpt = bold = italic = underline = 0; }
-static int need(const char *what) {
-    if (opened) return 1;
-    char m[300]; snprintf(m, sizeof m, "OfficeMaster: %s 전에 먼저 ofm.setDocx(\"폴더\", \"이름\"); 으로 문서를 만드세요", what);
+static void style0(void) { font[0] = color[0] = align[0] = fill[0] = 0; halfpt = bold = italic = underline = 0; }
+static int need(const char *what, int want) {   /* want: 0 = 둘 다 · 1 = 워드만 · 2 = 엑셀만 */
+    char m[300];
+    if (!opened) snprintf(m, sizeof m, "OfficeMaster: %s 전에 먼저 ofm.%s(\"폴더\", \"이름\"); 으로 문서를 만드세요", what, want == 2 ? "setXlsx" : "setDocx");
+    else if (want && want != mode) snprintf(m, sizeof m, "OfficeMaster: %s 는 %s 문서에서만 씁니다 — 지금 문서는 %s (%s) 입니다", what, want == 1 ? "워드 (setDocx)" : "엑셀 (setXlsx)", mode == 1 ? "워드" : "엑셀", file);
+    else return 1;
     jdh_error(m); return 0;
 }
 
@@ -97,37 +102,43 @@ static void para(SB *b, const char *styleId, int numId, const char *t, int force
 static void added(int kind) { last = kind; count++; dirty = 1; }
 
 /* ---- 명령 ---- */
-JDH_COMMAND(setDocx, const char *path, const char *name) {
+static void xReset(void);
+/* 저장할 경로 정하기 — 폴더 · 이름 (확장자 ext 는 빼도 붙여 줌) */
+static int openFile(const char *cmd, const char *path, const char *name, const char *ext) {
     while (*name == ' ') name++;
-    if (!*name) { jdh_error("OfficeMaster: setDocx 의 이름이 비었습니다 (예: ofm.setDocx(\"docs\", \"report\");)"); return; }
-    if (strpbrk(name, "/\\:*?\"<>|")) { char m[400]; snprintf(m, sizeof m, "OfficeMaster: setDocx 의 이름에는 / \\ : * ? \" < > | 를 쓸 수 없습니다 — 폴더는 첫 번째 인자로 (받은 이름: \"%.200s\")", name); jdh_error(m); return; }
+    char m[400];
+    if (!*name) { snprintf(m, sizeof m, "OfficeMaster: %s 의 이름이 비었습니다 (예: ofm.%s(\"docs\", \"report\");)", cmd, cmd); jdh_error(m); return 0; }
+    if (strpbrk(name, "/\\:*?\"<>|")) { snprintf(m, sizeof m, "OfficeMaster: %s 의 이름에는 / \\ : * ? \" < > | 를 쓸 수 없습니다 — 폴더는 첫 번째 인자로 (받은 이름: \"%.200s\")", cmd, name); jdh_error(m); return 0; }
     char dir[400]; snprintf(dir, sizeof dir, "%s", path);
     for (char *c = dir; *c; c++) if (*c == '\\') *c = '/';
     char *d = dir; while (d[0] == '.' && d[1] == '/') d += 2; while (*d == '/') d++;
     size_t L = strlen(d); while (L && d[L - 1] == '/') d[--L] = 0;
     if (!strcmp(d, ".")) d[0] = 0;
-    size_t nl = strlen(name); int hasExt = nl >= 5 && !strncmp(name + nl - 5, ".docx", 5);
-    if (!hasExt && nl >= 5) { const char *e = name + nl - 5; hasExt = e[0] == '.' && (e[1] | 32) == 'd' && (e[2] | 32) == 'o' && (e[3] | 32) == 'c' && (e[4] | 32) == 'x'; }
-    snprintf(file, sizeof file, "%s%s%s%s", d, *d ? "/" : "", name, hasExt ? "" : ".docx");
-    snprintf(title, sizeof title, "%.*s", (int)(hasExt ? nl - 5 : nl), name);
+    size_t nl = strlen(name), el = strlen(ext); int hasExt = nl >= el;
+    for (size_t k = 0; hasExt && k < el; k++) hasExt = (name[nl - el + k] | 32) == ext[k];
+    snprintf(file, sizeof file, "%s%s%s%s", d, *d ? "/" : "", name, hasExt ? "" : ext);
+    snprintf(title, sizeof title, "%.*s", (int)(hasExt ? nl - el : nl), name);
     body.n = 0; if (body.p) body.p[0] = 0;
+    xReset();
     opened = 1; count = nlists = last = 0; dirty = 1; style0();
+    return 1;
 }
-JDH_COMMAND(addTitle, const char *t) { if (!need("addTitle")) return; para(&body, "Title", 0, t, 0); added(0); }
+JDH_COMMAND(setDocx, const char *path, const char *name) { if (openFile("setDocx", path, name, ".docx")) mode = 1; }
+JDH_COMMAND(addTitle, const char *t) { if (!need("addTitle", 1)) return; para(&body, "Title", 0, t, 0); added(0); }
 JDH_COMMAND(addHeading, const char *t, int level) {
-    if (!need("addHeading")) return;
+    if (!need("addHeading", 1)) return;
     if (level < 1) level = 1;
     if (level > 6) level = 6;
     char s[16]; snprintf(s, sizeof s, "Heading%d", level); para(&body, s, 0, t, 0); added(0);
 }
-JDH_COMMAND(addText, const char *t) { if (!need("addText")) return; para(&body, NULL, 0, t, 0); added(0); }
-JDH_COMMAND(addBullet, const char *t) { if (!need("addBullet")) return; para(&body, "ListParagraph", 1, t, 0); added(1); }
+JDH_COMMAND(addText, const char *t) { if (!need("addText", 1)) return; para(&body, NULL, 0, t, 0); added(0); }
+JDH_COMMAND(addBullet, const char *t) { if (!need("addBullet", 1)) return; para(&body, "ListParagraph", 1, t, 0); added(1); }
 JDH_COMMAND(addNumber, const char *t) {
-    if (!need("addNumber")) return;
+    if (!need("addNumber", 1)) return;
     if (last != 2) nlists++;   /* 새 번호 목록 — 1 부터 */
     para(&body, "ListParagraph", 1 + nlists, t, 0); added(2);
 }
-JDH_COMMAND(addPageBreak, void) { if (!need("addPageBreak")) return; sbS(&body, "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>"); added(0); }
+JDH_COMMAND(addPageBreak, void) { if (!need("addPageBreak", 1)) return; sbS(&body, "<w:p><w:r><w:br w:type=\"page\"/></w:r></w:p>"); added(0); }
 
 /* ---- 표: compound (JSON) [[칸, 칸, …], …] — 칸은 글자 · 숫자 · true/false · null (빈 칸) ---- */
 typedef struct { char **c; int n; } Row;
@@ -152,9 +163,10 @@ static void putU8(SB *o, unsigned u) {
     sbPut(o, t, (size_t)n);
 }
 static unsigned hex4(const char *p) { unsigned v = 0; for (int i = 0; i < 4; i++) { char c = p[i]; v = v * 16 + (unsigned)(c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 0); } return v; }
-static char *cellText(const char *p, const char *e) {   /* 값 → 칸의 글 */
-    SB o = {0}; p = jws(p);
-    if (*p == '"') {
+/* 값 → 글 · kind: 0 = 글자 · 1 = 숫자 · 2 = true/false · 3 = null · 4 = 그 밖 ([ ] · { } 는 JSON 그대로) */
+static char *jval(const char *p, const char *e, int *kind) {
+    SB o = {0}; p = jws(p); int k = 4;
+    if (*p == '"') { k = 0;
         for (p++; p < e && *p != '"'; p++) {
             if (*p != '\\') { sbPut(&o, p, 1); continue; }
             p++;
@@ -167,15 +179,20 @@ static char *cellText(const char *p, const char *e) {   /* 값 → 칸의 글 */
             default: sbPut(&o, p, 1);
             }
         }
-    } else if (!strncmp(p, "null", 4)) sbS(&o, "");
-    else if (!strncmp(p, "true", 4)) sbS(&o, "1");
-    else if (!strncmp(p, "false", 5)) sbS(&o, "0");
-    else { const char *q = e; while (q > p && (q[-1] == ' ' || q[-1] == '\n' || q[-1] == '\r' || q[-1] == '\t')) q--; sbPut(&o, p, (size_t)(q - p)); }   /* 숫자 · [ ] 는 그대로 */
+    } else if (!strncmp(p, "null", 4)) { k = 3; sbS(&o, ""); }
+    else if (!strncmp(p, "true", 4)) { k = 2; sbS(&o, "1"); }
+    else if (!strncmp(p, "false", 5)) { k = 2; sbS(&o, "0"); }
+    else {   /* 숫자 · [ ] 는 그대로 */
+        const char *q = e; while (q > p && (q[-1] == ' ' || q[-1] == '\n' || q[-1] == '\r' || q[-1] == '\t')) q--; sbPut(&o, p, (size_t)(q - p));
+        if (o.p) { char *x; strtod(o.p, &x); if (x != o.p && !*x && (*o.p == '-' || (*o.p >= '0' && *o.p <= '9'))) k = 1; }
+    }
     if (!o.p) sbS(&o, "");
+    if (kind) *kind = k;
     return o.p;
 }
+static char *cellText(const char *p, const char *e) { return jval(p, e, NULL); }   /* 값 → 칸의 글 */
 JDH_COMMAND(addTable, const char *json, int header) {
-    if (!need("addTable")) return;
+    if (!need("addTable", 1)) return;
     const char *p = jws(json);
     if (*p != '[') { jdh_error("OfficeMaster: addTable 은 [[\"칸\", \"칸\"], [1, 2]] 꼴의 compound 를 받습니다"); return; }
     Row *rows = 0; int nr = 0, cols = 0;
@@ -303,13 +320,36 @@ static const char *STYLES =
     "<w:insideH w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/><w:insideV w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"auto\"/></w:tblBorders></w:tblPr></w:style>"
     "</w:styles>";
 
-static void build(void) {
-    if (!dirty && zip) return;
-    Ent E[7] = {{"[Content_Types].xml"}, {"_rels/.rels"}, {"docProps/core.xml"}, {"word/_rels/document.xml.rels"}, {"word/document.xml"}, {"word/styles.xml"}, {"word/numbering.xml"}};
-    sbS(&E[0].data, CT); sbS(&E[1].data, RELS); sbS(&E[3].data, DOCRELS); sbS(&E[5].data, STYLES);
-    SB *c = &E[2].data;
+/* ZIP (STORED) 로 묶어 zip · zipn 에 — 넣은 것은 비움 */
+static void zipUp(Ent *E, int ne) {
+    SB z = {0};
+    for (int i = 0; i < ne; i++) {
+        E[i].crc = crc32_((const unsigned char *)E[i].data.p, E[i].data.n); E[i].off = (unsigned)z.n;
+        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
+        le32(&z, 0x04034b50); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
+        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0);
+        sbPut(&z, E[i].name, nl); sbPut(&z, E[i].data.p, sz);
+    }
+    unsigned cd = (unsigned)z.n;
+    for (int i = 0; i < ne; i++) {
+        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
+        le32(&z, 0x02014b50); le16(&z, 20); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
+        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0); le32(&z, 0); le32(&z, E[i].off);
+        sbPut(&z, E[i].name, nl);
+    }
+    unsigned cdn = (unsigned)z.n - cd;
+    le32(&z, 0x06054b50); le16(&z, 0); le16(&z, 0); le16(&z, (unsigned)ne); le16(&z, (unsigned)ne); le32(&z, cdn); le32(&z, cd); le16(&z, 0);
+    for (int i = 0; i < ne; i++) sbFree(&E[i].data);
+    free(zip); zip = (unsigned char *)z.p; zipn = (int)z.n; dirty = 0;
+}
+static void coreXml(SB *c) {
     sbS(c, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title>");
     sbX(c, title, strlen(title)); sbS(c, "</dc:title><dc:creator>JawBreaker OfficeMaster</dc:creator></cp:coreProperties>");
+}
+static void buildDocx(void) {
+    Ent E[7] = {{"[Content_Types].xml"}, {"_rels/.rels"}, {"docProps/core.xml"}, {"word/_rels/document.xml.rels"}, {"word/document.xml"}, {"word/styles.xml"}, {"word/numbering.xml"}};
+    sbS(&E[0].data, CT); sbS(&E[1].data, RELS); sbS(&E[3].data, DOCRELS); sbS(&E[5].data, STYLES);
+    coreXml(&E[2].data);
     SB *d = &E[4].data;
     sbS(d, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>");
     if (body.n) sbPut(d, body.p, body.n);
@@ -323,29 +363,273 @@ static void build(void) {
     for (int i = 1; i <= nlists; i++) sbF(n, "<w:num w:numId=\"%d\"><w:abstractNumId w:val=\"1\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride></w:num>", 1 + i);
     sbS(n, "</w:numbering>");
 
-    SB z = {0};
-    for (int i = 0; i < 7; i++) {
-        E[i].crc = crc32_((const unsigned char *)E[i].data.p, E[i].data.n); E[i].off = (unsigned)z.n;
-        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
-        le32(&z, 0x04034b50); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
-        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0);
-        sbPut(&z, E[i].name, nl); sbPut(&z, E[i].data.p, sz);
+    zipUp(E, 7);
+}
+
+/* ==== 엑셀 (.xlsx) ==== */
+typedef struct { int r, c, kind, xf; char *v; } XCell;   /* kind: 0 글자 · 1 숫자 · 2 참/거짓 · 3 수식 */
+typedef struct { int c; double w; } XCol;
+typedef struct { char name[128]; XCell *cells; int n, cap, maxRow; XCol *cols; int ncols; } Sheet;
+typedef struct { char font[128], color[8]; int hp, b, i, u; } XFont;
+typedef struct { int font, fill, wrap; char align[8]; } XXf;
+static Sheet *sheets; static int nsheets, cur;
+static XFont *xfonts; static int nxfonts;
+static char (*xfills)[8]; static int nxfills;   /* 0 · 1 은 엑셀이 바라는 none · gray125 자리 */
+static XXf *xxfs; static int nxxfs;
+
+static void xReset(void) {
+    for (int s = 0; s < nsheets; s++) { for (int i = 0; i < sheets[s].n; i++) free(sheets[s].cells[i].v); free(sheets[s].cells); free(sheets[s].cols); }
+    free(sheets); sheets = 0; nsheets = cur = 0;
+    free(xfonts); xfonts = (XFont *)calloc(1, sizeof(XFont)); nxfonts = 1;
+    free(xfills); xfills = (char (*)[8])calloc(2, 8); nxfills = 2;
+    free(xxfs); xxfs = (XXf *)calloc(1, sizeof(XXf)); nxxfs = 1;
+}
+/* 시트 이름: 1 ~ 31자 · [ ] : * ? / \ 없음 · 겹치지 않음 */
+static int sheetNameOk(const char *nm, char *why, int wn) {
+    size_t L = 0; for (const unsigned char *u = (const unsigned char *)nm; *u; u++) if ((*u & 0xC0) != 0x80) L++;
+    if (!L || L > 31) { snprintf(why, (size_t)wn, "시트 이름은 1 ~ 31 글자입니다 (받은 값: \"%.60s\")", nm); return 0; }
+    if (strpbrk(nm, "[]:*?/\\")) { snprintf(why, (size_t)wn, "시트 이름에는 [ ] : * ? / \\ 를 쓸 수 없습니다 (받은 값: \"%.60s\")", nm); return 0; }
+    if (nm[0] == '\'' || nm[strlen(nm) - 1] == '\'') { snprintf(why, (size_t)wn, "시트 이름은 ' 로 시작하거나 끝날 수 없습니다 (받은 값: \"%.60s\")", nm); return 0; }
+    for (int s = 0; s < nsheets; s++) {
+        const char *a = sheets[s].name, *b = nm; while (*a && *b && ((*a >= 'A' && *a <= 'Z' ? *a | 32 : *a) == (*b >= 'A' && *b <= 'Z' ? *b | 32 : *b))) { a++; b++; }
+        if (!*a && !*b) { snprintf(why, (size_t)wn, "같은 이름의 시트가 이미 있습니다: \"%.60s\"", nm); return 0; }
     }
-    unsigned cd = (unsigned)z.n;
-    for (int i = 0; i < 7; i++) {
-        unsigned nl = (unsigned)strlen(E[i].name), sz = (unsigned)E[i].data.n;
-        le32(&z, 0x02014b50); le16(&z, 20); le16(&z, 20); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0x21);
-        le32(&z, E[i].crc); le32(&z, sz); le32(&z, sz); le16(&z, nl); le16(&z, 0); le16(&z, 0); le16(&z, 0); le16(&z, 0); le32(&z, 0); le32(&z, E[i].off);
-        sbPut(&z, E[i].name, nl);
+    return 1;
+}
+static void newSheet(const char *nm) {
+    sheets = (Sheet *)realloc(sheets, sizeof(Sheet) * (size_t)(nsheets + 1));
+    memset(&sheets[nsheets], 0, sizeof(Sheet)); snprintf(sheets[nsheets].name, sizeof sheets[0].name, "%s", nm);
+    cur = nsheets++; dirty = 1;
+}
+/* 지금 글 모양 → 칸 스타일 번호 (같은 것은 다시 씀) */
+static int curXf(int wrap) {
+    XFont f; memset(&f, 0, sizeof f); snprintf(f.font, sizeof f.font, "%s", font); snprintf(f.color, sizeof f.color, "%s", color); f.hp = halfpt; f.b = bold; f.i = italic; f.u = underline;
+    int fi = -1; for (int i = 0; i < nxfonts && fi < 0; i++) if (!memcmp(&xfonts[i], &f, sizeof f)) fi = i;
+    if (fi < 0) { xfonts = (XFont *)realloc(xfonts, sizeof(XFont) * (size_t)(nxfonts + 1)); xfonts[nxfonts] = f; fi = nxfonts++; }
+    int li = 0;
+    if (fill[0]) { for (int i = 2; i < nxfills && !li; i++) if (!strcmp(xfills[i], fill)) li = i;
+        if (!li) { xfills = (char (*)[8])realloc(xfills, 8 * (size_t)(nxfills + 1)); memcpy(xfills[nxfills], fill, 8); li = nxfills++; } }
+    XXf x; memset(&x, 0, sizeof x); x.font = fi; x.fill = li; x.wrap = wrap; snprintf(x.align, sizeof x.align, "%s", align);
+    for (int i = 0; i < nxxfs; i++) if (!memcmp(&xxfs[i], &x, sizeof x)) return i;
+    xxfs = (XXf *)realloc(xxfs, sizeof(XXf) * (size_t)(nxxfs + 1)); xxfs[nxxfs] = x; return nxxfs++;
+}
+/* "B12" → 열 2 · 행 12 ($ 는 무시 · 소문자도) — 틀리면 0 */
+static int parseRef(const char *ref, int *row, int *col) {
+    const char *p = ref; int c = 0, r = 0;
+    if (*p == '$') p++;
+    while ((*p | 32) >= 'a' && (*p | 32) <= 'z') { c = c * 26 + ((*p | 32) - 'a' + 1); p++; if (c > 16384) return 0; }
+    if (*p == '$') p++;
+    if (!c || *p < '1' || *p > '9') return 0;
+    while (*p >= '0' && *p <= '9') { r = r * 10 + (*p - '0'); p++; if (r > 1048576) return 0; }
+    if (*p) return 0;
+    *row = r; *col = c; return 1;
+}
+static void colName(int c, char *out) { char t[8]; int n = 0; while (c) { c--; t[n++] = (char)('A' + c % 26); c /= 26; } for (int i = 0; i < n; i++) out[i] = t[n - 1 - i]; out[n] = 0; }
+static void putCell(int r, int c, int kind, const char *v) {
+    Sheet *S = &sheets[cur]; int wrap = kind == 0 && strchr(v, '\n') != NULL;
+    XCell x = {r, c, kind, curXf(wrap), NULL};
+    size_t L = strlen(v); x.v = (char *)malloc(L + 1); memcpy(x.v, v, L + 1);
+    for (int i = S->n - 1; i >= 0; i--) if (S->cells[i].r == r && S->cells[i].c == c) { free(S->cells[i].v); S->cells[i] = x; dirty = 1; count++; return; }
+    if (S->n == S->cap) { S->cap = S->cap ? S->cap * 2 : 64; S->cells = (XCell *)realloc(S->cells, sizeof(XCell) * (size_t)S->cap); }
+    S->cells[S->n++] = x; if (r > S->maxRow) S->maxRow = r;
+    dirty = 1; count++;
+}
+static int refOr(const char *cmd, const char *ref, int *r, int *c) {
+    if (parseRef(ref, r, c)) return 1;
+    char m[300]; snprintf(m, sizeof m, "OfficeMaster: %s 의 칸 주소는 \"A1\" · \"C12\" 꼴입니다 (열 XFD · 행 1048576 까지 · 받은 값: \"%.60s\")", cmd, ref); jdh_error(m); return 0;
+}
+
+JDH_COMMAND(setXlsx, const char *path, const char *name) { if (openFile("setXlsx", path, name, ".xlsx")) { mode = 2; newSheet("Sheet1"); } }
+JDH_COMMAND(addSheet, const char *nm) {
+    if (!need("addSheet", 2)) return;
+    char why[200];
+    /* 아직 아무것도 넣지 않은 첫 시트 "Sheet1" 은 이름만 바꿈 */
+    if (nsheets == 1 && !sheets[0].n && !sheets[0].ncols && !strcmp(sheets[0].name, "Sheet1")) { nsheets = 0; if (!sheetNameOk(nm, why, sizeof why)) { nsheets = 1; char m[260]; snprintf(m, sizeof m, "OfficeMaster: %s", why); jdh_error(m); return; } nsheets = 1; snprintf(sheets[0].name, sizeof sheets[0].name, "%s", nm); cur = 0; dirty = 1; return; }
+    if (!sheetNameOk(nm, why, sizeof why)) { char m[260]; snprintf(m, sizeof m, "OfficeMaster: %s", why); jdh_error(m); return; }
+    newSheet(nm);
+}
+JDH_COMMAND(useSheet, const char *nm) {
+    if (!need("useSheet", 2)) return;
+    for (int s = 0; s < nsheets; s++) if (!strcmp(sheets[s].name, nm)) { cur = s; return; }
+    char m[260]; snprintf(m, sizeof m, "OfficeMaster: 그런 시트가 없습니다: \"%.60s\" (만들려면 ofm.addSheet)", nm); jdh_error(m);
+}
+JDH_COMMAND(setCell, const char *ref, const char *text) { int r, c; if (!need("setCell", 2) || !refOr("setCell", ref, &r, &c)) return; putCell(r, c, 0, text); }
+JDH_COMMAND(setNum, const char *ref, double v) {
+    int r, c; if (!need("setNum", 2) || !refOr("setNum", ref, &r, &c)) return;
+    if (v != v || v - v != 0) { jdh_error("OfficeMaster: setNum 에 숫자가 아닌 값 (NaN · 무한) 은 넣을 수 없습니다"); return; }
+    char t[40]; snprintf(t, sizeof t, "%.17g", v);
+    for (int k = 15; k <= 17; k++) { char u[40]; snprintf(u, sizeof u, "%.*g", k, v); if (strtod(u, NULL) == v) { snprintf(t, sizeof t, "%s", u); break; } }   /* 0.1 → "0.1" (짧은 꼴) */
+    putCell(r, c, 1, t);
+}
+JDH_COMMAND(setFormula, const char *ref, const char *f) {
+    int r, c; if (!need("setFormula", 2) || !refOr("setFormula", ref, &r, &c)) return;
+    while (*f == ' ') f++;
+    if (*f == '=') f++;
+    if (!*f) { jdh_error("OfficeMaster: setFormula 의 수식이 비었습니다 (예: ofm.setFormula(\"B4\", \"SUM(B2:B3)\");)"); return; }
+    putCell(r, c, 3, f);
+}
+/* 한 행 ([값, 값]) 또는 여러 행 ([[값, 값], [값]]) 을 지금 시트의 마지막 행 다음에 */
+static void rowAt(int r, const char *p, const char *e) {
+    p = jws(p + 1); int c = 0;
+    while (p < e && *p && *p != ']') {
+        const char *x = jskip(p); if (!x) break;
+        int k; char *v = jval(p, x, &k); c++;
+        if (k == 0) putCell(r, c, 0, v); else if (k == 1) putCell(r, c, 1, v); else if (k == 2) putCell(r, c, 2, v); else if (k == 4) putCell(r, c, 0, v);
+        free(v);   /* null = 빈 칸 (건너뜀) */
+        p = jws(x); if (*p == ',') p = jws(p + 1);
     }
-    unsigned cdn = (unsigned)z.n - cd;
-    le32(&z, 0x06054b50); le16(&z, 0); le16(&z, 0); le16(&z, 7); le16(&z, 7); le32(&z, cdn); le32(&z, cd); le16(&z, 0);
-    for (int i = 0; i < 7; i++) sbFree(&E[i].data);
-    free(zip); zip = (unsigned char *)z.p; zipn = (int)z.n; dirty = 0;
+    if (r > sheets[cur].maxRow) sheets[cur].maxRow = r;   /* 빈 행도 행 하나 */
+}
+JDH_COMMAND(addRow, const char *json) {
+    if (!need("addRow", 2)) return;
+    const char *p = jws(json), *e = jskip(p);
+    if (*p != '[' || !e) { jdh_error("OfficeMaster: addRow 는 [\"이름\", 90] (한 행) 이나 [[\"이름\", \"점수\"], [\"lee\", 90]] (여러 행) 꼴의 리스트 · compound 를 받습니다"); return; }
+    const char *q = jws(p + 1);
+    if (*q != '[') { rowAt(sheets[cur].maxRow + 1, p, e); dirty = 1; return; }
+    while (*q == '[') {
+        const char *x = jskip(q); if (!x) break;
+        rowAt(sheets[cur].maxRow + 1, q, x);
+        q = jws(x); if (*q == ',') q = jws(q + 1);
+    }
+    dirty = 1;
+}
+JDH_COMMAND(setWidth, const char *cols, double w) {
+    if (!need("setWidth", 2)) return;
+    int a = 0, b = 0; char t[32]; snprintf(t, sizeof t, "%s", cols); char *colon = strchr(t, ':'); if (colon) *colon = 0;
+    int r; char ta[40], tb[40];
+    snprintf(ta, sizeof ta, "%s1", t); snprintf(tb, sizeof tb, "%s1", colon ? colon + 1 : t);
+    if (!parseRef(ta, &r, &a) || !parseRef(tb, &r, &b) || w < 0 || w > 255) {
+        char m[300]; snprintf(m, sizeof m, "OfficeMaster: setWidth 는 (\"A\" 또는 \"A:C\", 너비 0 ~ 255 글자) 입니다 (받은 값: \"%.40s\", %g)", cols, w); jdh_error(m); return; }
+    if (a > b) { int s = a; a = b; b = s; }
+    Sheet *S = &sheets[cur];
+    for (int c = a; c <= b; c++) {
+        int k = 0; while (k < S->ncols && S->cols[k].c != c) k++;
+        if (k == S->ncols) { S->cols = (XCol *)realloc(S->cols, sizeof(XCol) * (size_t)(S->ncols + 1)); S->ncols++; }
+        S->cols[k].c = c; S->cols[k].w = w;
+    }
+    dirty = 1;
+}
+JDH_COMMAND(setFill, const char *c) {
+    if (!*c) { fill[0] = 0; return; }
+    const char *h = c; if (*h == '#') h++;
+    size_t n = strlen(h); int ok = n == 3 || n == 6;
+    for (size_t i = 0; ok && i < n; i++) { char x = h[i]; ok = (x >= '0' && x <= '9') || ((x | 32) >= 'a' && (x | 32) <= 'f'); }
+    if (!ok) { char m[200]; snprintf(m, sizeof m, "OfficeMaster: setFill 은 \"#rgb\" · \"#rrggbb\" 꼴입니다 (받은 값: \"%.60s\")", c); jdh_error(m); return; }
+    if (n == 3) snprintf(fill, sizeof fill, "%c%c%c%c%c%c", h[0], h[0], h[1], h[1], h[2], h[2]); else snprintf(fill, sizeof fill, "%s", h);
+    for (char *x = fill; *x; x++) if (*x >= 'a' && *x <= 'f') *x -= 32;
+}
+
+/* 엑셀 글자 — 줄 바꿈 · 탭은 남김 */
+static void sbXt(SB *b, const char *s) {
+    size_t n = strlen(s), i0 = 0;
+    for (size_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i]; const char *r = 0;
+        if (c == '&') r = "&amp;"; else if (c == '<') r = "&lt;"; else if (c == '>') r = "&gt;"; else if (c == '"') r = "&quot;";
+        else if (c < 0x20 && c != '\n' && c != '\t') r = "";
+        if (r) { sbPut(b, s + i0, i - i0); sbS(b, r); i0 = i + 1; }
+    }
+    sbPut(b, s + i0, n - i0);
+}
+static int cellCmp(const void *a, const void *b) { const XCell *x = (const XCell *)a, *y = (const XCell *)b; return x->r != y->r ? (x->r < y->r ? -1 : 1) : (x->c < y->c ? -1 : x->c > y->c); }
+static int colCmp(const void *a, const void *b) { return ((const XCol *)a)->c - ((const XCol *)b)->c; }
+#define XNS "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+#define RNS "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+static void buildXlsx(void) {
+    int ne = 6 + nsheets; Ent *E = (Ent *)calloc((size_t)ne, sizeof(Ent));
+    char **names = (char **)calloc((size_t)nsheets, sizeof(char *));
+    E[0].name = "[Content_Types].xml"; E[1].name = "_rels/.rels"; E[2].name = "docProps/core.xml";
+    E[3].name = "xl/workbook.xml"; E[4].name = "xl/_rels/workbook.xml.rels"; E[5].name = "xl/styles.xml";
+    for (int s = 0; s < nsheets; s++) { names[s] = (char *)malloc(40); snprintf(names[s], 40, "xl/worksheets/sheet%d.xml", s + 1); E[6 + s].name = names[s]; }
+
+    SB *b = &E[0].data;
+    sbS(b, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">"
+           "<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+           "<Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/>"
+           "<Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/>"
+           "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>");
+    for (int s = 0; s < nsheets; s++) sbF(b, "<Override PartName=\"/xl/worksheets/sheet%d.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>", s + 1);
+    sbS(b, "</Types>");
+    sbS(&E[1].data, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+           "<Relationship Id=\"rId1\" Type=\"" RNS "/officeDocument\" Target=\"xl/workbook.xml\"/>"
+           "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>");
+    coreXml(&E[2].data);
+    b = &E[3].data;
+    sbS(b, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<workbook xmlns=\"" XNS "\" xmlns:r=\"" RNS "\"><bookViews><workbookView/></bookViews><sheets>");
+    for (int s = 0; s < nsheets; s++) { sbS(b, "<sheet name=\""); sbX(b, sheets[s].name, strlen(sheets[s].name)); sbF(b, "\" sheetId=\"%d\" r:id=\"rId%d\"/>", s + 1, s + 1); }
+    sbS(b, "</sheets><calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/></workbook>");
+    b = &E[4].data;
+    sbS(b, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for (int s = 0; s < nsheets; s++) sbF(b, "<Relationship Id=\"rId%d\" Type=\"" RNS "/worksheet\" Target=\"worksheets/sheet%d.xml\"/>", s + 1, s + 1);
+    sbF(b, "<Relationship Id=\"rId%d\" Type=\"" RNS "/styles\" Target=\"styles.xml\"/></Relationships>", nsheets + 1);
+
+    b = &E[5].data;   /* 스타일: 글꼴 · 채우기 · 칸 모양 */
+    sbF(b, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"" XNS "\"><fonts count=\"%d\">", nxfonts);
+    for (int i = 0; i < nxfonts; i++) {
+        XFont *f = &xfonts[i]; sbS(b, "<font>");
+        if (f->b) sbS(b, "<b/>");
+        if (f->i) sbS(b, "<i/>");
+        if (f->u) sbS(b, "<u/>");
+        if (f->hp) sbF(b, "<sz val=\"%g\"/>", f->hp / 2.0); else sbS(b, "<sz val=\"11\"/>");
+        if (f->color[0]) sbF(b, "<color rgb=\"FF%s\"/>", f->color);
+        sbS(b, "<name val=\""); if (f->font[0]) sbX(b, f->font, strlen(f->font)); else sbS(b, "Calibri"); sbS(b, "\"/>");
+        if (!f->font[0]) sbS(b, "<family val=\"2\"/>");
+        sbS(b, "</font>");
+    }
+    sbF(b, "</fonts><fills count=\"%d\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>", nxfills);
+    for (int i = 2; i < nxfills; i++) sbF(b, "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF%s\"/><bgColor indexed=\"64\"/></patternFill></fill>", xfills[i]);
+    sbF(b, "</fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>"
+           "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\"%d\">", nxxfs);
+    for (int i = 0; i < nxxfs; i++) {
+        XXf *x = &xxfs[i];
+        sbF(b, "<xf numFmtId=\"0\" fontId=\"%d\" fillId=\"%d\" borderId=\"0\" xfId=\"0\"%s%s", x->font, x->fill, x->font ? " applyFont=\"1\"" : "", x->fill ? " applyFill=\"1\"" : "");
+        if (x->align[0] || x->wrap) {
+            sbS(b, " applyAlignment=\"1\"><alignment");
+            if (x->align[0]) sbF(b, " horizontal=\"%s\"", !strcmp(x->align, "both") ? "justify" : x->align);
+            if (x->wrap) sbS(b, " wrapText=\"1\"");
+            sbS(b, "/></xf>");
+        } else sbS(b, "/>");
+    }
+    sbS(b, "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>");
+
+    for (int s = 0; s < nsheets; s++) {
+        Sheet *S = &sheets[s]; b = &E[6 + s].data;
+        if (S->n) qsort(S->cells, (size_t)S->n, sizeof(XCell), cellCmp);
+        if (S->ncols) qsort(S->cols, (size_t)S->ncols, sizeof(XCol), colCmp);
+        sbS(b, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"" XNS "\" xmlns:r=\"" RNS "\">");
+        if (s == 0) sbS(b, "<sheetViews><sheetView tabSelected=\"1\" workbookViewId=\"0\"/></sheetViews>"); else sbS(b, "<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews>");
+        if (S->ncols) {
+            sbS(b, "<cols>");
+            for (int i = 0; i < S->ncols; i++) sbF(b, "<col min=\"%d\" max=\"%d\" width=\"%g\" customWidth=\"1\"/>", S->cols[i].c, S->cols[i].c, S->cols[i].w);
+            sbS(b, "</cols>");
+        }
+        if (!S->n) sbS(b, "<sheetData/>");
+        else {
+            sbS(b, "<sheetData>");
+            int row = 0;
+            for (int i = 0; i < S->n; i++) {
+                XCell *x = &S->cells[i]; char cn[8]; colName(x->c, cn);
+                if (x->r != row) { if (row) sbS(b, "</row>"); row = x->r; sbF(b, "<row r=\"%d\">", row); }
+                sbF(b, "<c r=\"%s%d\"", cn, x->r); if (x->xf) sbF(b, " s=\"%d\"", x->xf);
+                if (x->kind == 0) { sbS(b, " t=\"inlineStr\"><is><t xml:space=\"preserve\">"); sbXt(b, x->v); sbS(b, "</t></is></c>"); }
+                else if (x->kind == 1) { sbS(b, "><v>"); sbS(b, x->v); sbS(b, "</v></c>"); }
+                else if (x->kind == 2) sbF(b, " t=\"b\"><v>%s</v></c>", x->v);
+                else { sbS(b, "><f>"); sbX(b, x->v, strlen(x->v)); sbS(b, "</f></c>"); }
+            }
+            sbS(b, "</row></sheetData>");
+        }
+        sbS(b, "<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>");
+    }
+    zipUp(E, ne);
+    for (int s = 0; s < nsheets; s++) free(names[s]);
+    free(names); free(E);
+}
+static void build(void) {
+    if (!dirty && zip) return;
+    if (mode == 2) buildXlsx(); else buildDocx();
 }
 
 JDH_COMMAND(writeTo, void *p, int n) {
-    if (!need("writeTo")) return;
+    if (!need("writeTo", 0)) return;
     build();
     if (n != zipn) {
         char m[400]; snprintf(m, sizeof m, "OfficeMaster: writeTo 의 버퍼 크기 (%d 바이트) 가 문서 크기 (%d 바이트) 와 다릅니다 — var data call b = jaw.share(ofm.size); 로 만든 뒤 내용을 더 넣지 말고 바로 writeTo 하세요", n, zipn);
@@ -357,3 +641,4 @@ JDH_COMMAND(writeTo, void *p, int n) {
 JDH_VALUE(const char *, file) { return file; }
 JDH_VALUE(int, size) { if (!opened) return 0; build(); return zipn; }
 JDH_VALUE(int, count) { return count; }
+JDH_VALUE(int, row) { return opened && mode == 2 && nsheets ? sheets[cur].maxRow + 1 : 0; }

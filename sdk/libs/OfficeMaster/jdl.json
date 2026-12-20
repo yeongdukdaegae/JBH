@@ -1,4 +1,4 @@
-{"jdl":1,"id":"OfficeMaster","version":"0.1.0","requires":{"engine":">=1.8"},
+{"jdl":1,"id":"OfficeMaster","version":"0.2.0","requires":{"engine":">=1.8"},
  "permissions":[],
  "commands":{
   "setDocx":{"params":["string","string"]},
@@ -17,7 +17,16 @@
   "setColor":{"params":["color"]},
   "setAlign":{"params":["string"]},
   "resetStyle":{"params":[]},
-  "writeTo":{"params":["buffer"]}
+  "writeTo":{"params":["buffer"]},
+  "setXlsx":{"params":["string","string"]},
+  "addSheet":{"params":["string"]},
+  "useSheet":{"params":["string"]},
+  "setCell":{"params":["string","string"]},
+  "setNum":{"params":["string","float"]},
+  "setFormula":{"params":["string","string"]},
+  "addRow":{"params":["compound"]},
+  "setWidth":{"params":["string","float"]},
+  "setFill":{"params":["color"]}
  },
- "values":{"file":"string","size":"int","count":"int"},
+ "values":{"file":"string","size":"int","count":"int","row":"int"},
  "native":["native/officemaster.c"]}
