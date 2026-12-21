@@ -32,6 +32,17 @@ static void chkPathNode(Node *p, InfoMap **sc, int ns, const char *pu) {   /* z 
         if (tp != TY_LIST) E(p, "경로는 %s 입니다 (받은 형식: %s)", pu, tyTxt(tp, p));
     }
 }
+static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns);
+static int chkCurve(NodeList *A, int iz, InfoMap **sc, int ns, const char *who) {   /* z = g(t), t = t0, t1 (A->v[iz] · iz+1 · iz+2) — 곡선이면 1 */
+    if (A->n < iz + 3 || !A->v[iz + 1]->argKey) return 0;
+    Node *g = A->v[iz], *tA = A->v[iz + 1], *tB = A->v[iz + 2];
+    if (!strcmp(tA->argKey, "z")) E(tA, "%s 의 곡선 변수는 z 가 아닌 이름입니다 — z = g(t), t = 0, 2 * pi()", who);
+    if (tB->argKey) E(tB, "%s 의 곡선 구간 끝에는 이름을 붙이지 않습니다 — z = g(t), t = 0, 2 * pi()", who);
+    const char *nm[1] = {jb_in(tA->argKey)}; int tg = exVars(g, nm, 1, sc, ns);
+    if (tg != TY_COMP && !isNumA(g, tg, 0)) E(g, "곡선 z = g(%s) 는 %s 로 계산하는 복소수 식입니다 (받은 형식: %s)", tA->argKey, tA->argKey, tyTxt(tg, g));
+    for (int i = 1; i < 3; i++) { Node *a = A->v[iz + i]; int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "곡선의 %s 구간은 숫자입니다 (받은 형식: %s)", tA->argKey, tyTxt(ta, a)); }
+    return 1;
+}
 static void chkZPath(Node *e, InfoMap **sc, int ns, const char *pu) {   /* itg 의 z = 경로 — 직선 (셋째 값) 또는 경로 하나 */
     Node *p = e->args.v[1];
     if (e->args.n == 3) {
@@ -348,11 +359,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (advv && (!strcmp(e->name, "residue") || !strcmp(e->name, "countZeros"))) {   /* avM.residue(f(z), z = p) → comp · avM.countZeros(f(z), z = 닫힌 경로) → int */
             int rs = e->name[0] == 'r';
             const char *u = rs ? "avM.residue(1 / (z * z + 1), z = 1i)" : "avM.countZeros(z ** 5 - z - 1, z = circle(0, 1))";
-            if (e->args.n != 2) E(e, "%s 은(는) 값 2개입니다 — %s (받은 값: %d개)", e->name, u, e->args.n);
+            if (e->args.n != 2 && !(!rs && e->args.n == 4 && e->args.v[2]->argKey)) E(e, "%s 은(는) 값 2개입니다 — %s%s (받은 값: %d개)", e->name, u, rs ? "" : " · 닫힌 곡선은 z = g(t), t = 0, 2 * pi()", e->args.n);
             if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) 둘째 값 (z = …) 에만 씁니다 — %s", e->args.v[0]->argKey, u);
             if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "z")) E(e->args.v[1], "%s 의 둘째 값은 z = %s 입니다 — %s", e->name, rs ? "점" : "닫힌 경로", u);
             int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "%s 에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, e->args.v[0]));
             Node *p = e->args.v[1];
+            if (!rs && e->args.n == 4) { chkCurve(&e->args, 1, sc, ns, "countZeros"); e->avmQ = 1; return e->ty = TY_INT; }
             if (rs && p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) E(p, "residue 의 z = 에는 점 하나를 넣습니다 (유수를 구할 극) — 경로를 따라 적분하려면 itg(f(z), z = %s(…))", p->name);
             if (rs) { int tp = ex(p, sc, ns); if (tp != TY_COMP && !isNumA(p, tp, 0)) E(p, "residue 의 z = 에는 점 (숫자나 복소수) 을 넣습니다 (받은 형식: %s)", tyTxt(tp, p)); e->avmQ = 1; return e->ty = TY_COMP; }
             if (!(p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) && p->k != N_MAT) { int tp = ex(p, sc, ns); if (tp != TY_LIST) E(p, "countZeros 의 경로는 닫힌 경로입니다 — z = circle(중심, 반지름) · z = arc(중심, 반지름, 0, 360) · z = [처음, …, 처음] (받은 형식: %s)", tyTxt(tp, p)); }
@@ -583,8 +595,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (e->args.n >= 2 && e->args.v[1]->argKey && !strcmp(e->args.v[1]->argKey, "z")) {   /* 복소 경로 적분 itg(f(z), z = 경로) → comp */
                 const char *pu = "itg(f(z), z = 0, 1 + 1i) (직선) · z = [점, …] (꺾은선) · z = circle(중심, 반지름) · z = arc(중심, 반지름, 시작각, 끝각)";
                 if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — %s", e->args.v[0]->argKey, pu);
-                if (e->args.n > 3) E(e, "경로 적분은 %s 꼴입니다 (받은 값: %d개)", pu, e->args.n);
-                if (e->args.n == 3 && e->args.v[2]->argKey) E(e->args.v[2], "경로 적분의 셋째 값 (직선의 끝) 에는 이름을 붙이지 않습니다 — itg(f(z), z = 0, 1 + 1i)");
+                if (e->args.n == 4 && e->args.v[2]->argKey) {   /* 아무 곡선 z = g(t), t = t0, t1 */
+                    int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "경로 적분에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                    chkCurve(&e->args, 1, sc, ns, "itg");
+                    e->symQ = 13; return e->ty = TY_COMP;
+                }
+                if (e->args.n > 3) E(e, "경로 적분은 %s · z = g(t), t = t0, t1 (아무 곡선) 꼴입니다 (받은 값: %d개)", pu, e->args.n);
+                if (e->args.n == 3 && e->args.v[2]->argKey) E(e->args.v[2], "곡선은 z = g(%s), %s = 시작, 끝 (구간 끝 값까지 4개) · 직선은 itg(f(z), z = 0, 1 + 1i) (셋째 값에 이름 없이)", e->args.v[2]->argKey, e->args.v[2]->argKey);
                 int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "경로 적분에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
                 chkZPath(e, sc, ns, pu);
                 e->symQ = 13; return e->ty = TY_COMP;

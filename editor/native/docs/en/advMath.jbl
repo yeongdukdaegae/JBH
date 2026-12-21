@@ -53,6 +53,7 @@
 //                                       · the radius shrinks from 0.1·max(1, |p|) by 4 until the value stops changing — works with another pole nearby (1/(z (z − 0.001)) at 0 → −1000) · closer than 1e-5·max(1, |p|) gives their sum
 //   avM.countZeros(f(z), z = circle(0, 2))  → int  (zeros − poles) inside a closed path · repeated roots counted with multiplicity — argument principle (how many times f winds around 0 along the path · no f' needed · loop functions too)
 //                                       · paths: circle (clockwise gives a negative count) · arc (a multiple of 360°) · polyline ending at its start [1, 1i, -1, -1i, 1] · a zero or pole on the path is an error · f must be analytic (conj · abs make no sense)
+//                                       · closed curves too: avM.countZeros(f(z), z = g(t), t = 0, 2 * pi()) (g(t0) = g(t1))
 //   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
 //
 // ── 256-bit math (avM.setQuatroMode · 0.11.1) ──

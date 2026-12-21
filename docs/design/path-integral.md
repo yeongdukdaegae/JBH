@@ -1,6 +1,13 @@
 # 복소 경로 적분 (설계 · 0.11.1)
 
-상태: **1 · 2 · 3 단계 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc 의 수치 적분 (double · setQuatroMode) + `avM.residue` · `avM.countZeros` + `gph.setPath` (removePath · clearPaths · pathCount) + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid` · `paths`). 4 · 5 단계 (아무 곡선 z(t) · 식으로 바로) 는 아직 설계.
+상태: **1 ~ 4 단계 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc · 아무 곡선 z = g(t) 의 수치 적분 (double · setQuatroMode) + `avM.residue` · `avM.countZeros` + `gph.setPath` + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid` · `paths` · `curve` · `qcurve`). 5 단계 (식으로 바로) 만 아직 설계.
+
+4 단계에서 설계와 달라진 점:
+- z'(t) 를 기호 미분으로 구하지 않음 — 기호 엔진 (dfc) 이 실수 식만 다루고 (1i · avM.exp 를 모름) 곡선은 복소수 식이라서.
+- **닫힌 매끈한 곡선** (g · g' 이 처음과 끝에서 같음 · double 로 봄): t 를 같은 간격으로 나눈 사다리꼴 + **FFT 스펙트럼 미분** (표본의 푸리에 급수를 미분 · g 를 더 계산하지 않음 · N 을 두 배로 할 때 앞 표본을 다시 씀). 타원 ∮ 1/z 가 quatro 에서 2πi 와 71 자리 · 0.5 초. 수렴하지 않으면 (곡선 안에 꺾인 곳) 아래 방법으로 넘어감.
+- **열린 곡선**: tanh-sinh (double 4 조각 · quatro 1 조각) · z' 는 double = 리더스 외삽 (1.4 배씩 · 10 단계) · quatro = 16 차 중심 차분 (h = 2e-4 × 구간 · 끝 가까이는 거리/9 · 구간 밖은 계산하지 않음) → 약 1e-60 (곡선 조각의 허용치 1e-58).
+- 처음에 quatro 에서도 리더스 (28 단계 · 점마다 g 56 번) 를 썼더니 타원 하나에 3 분 넘게 걸리고 수렴하지 않았음 → 위 두 방법으로 바꿈.
+- 곡선 변수 이름은 아무것 (t = · s = …) · z 는 안 됨. countZeros · setPath 도 같은 꼴 (setPath 는 2048 조각).
 
 3 단계에서 설계와 달라진 점: setPath 의 원 · 원호는 화면 픽셀이 아니라 한 바퀴 512 조각으로 평면 좌표에 저장 (확대해도 다시 계산할 필요가 없음 · 줌 400 배 이상에서만 꺾임이 보임). 직선은 셋째 값이 색과 헷갈려 `z = [시작, 끝]` 으로. 화살표는 닫힌 경로 4 개 (길이의 1/8 · 3/8 · 5/8 · 7/8) · 열린 경로 3 개 (1/4 · 3/4 · 끝). examples/advmath-residue 는 손으로 쓴 유수 (1/g'(p)) 와 setVector 24 개 대신 avM.residue · countZeros · itg (닫힌 경로 C 를 직접 적분) · setPath 두 줄.
 

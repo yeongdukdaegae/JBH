@@ -12,6 +12,7 @@
 //   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
 //   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   路徑 (與 itg 相同的形式 · 箭頭 = 方向 · 閉合路徑 4 個 · 開放路徑在 1/4 · 3/4 · 終點) — 顏色可省略 · 相同 id 則替換
 //                                        z = circle(圓心, 半徑[, -1]) · arc(圓心, 半徑, 起始角, 終止角) (每圈 512 段) · [點, …] (直線為 [起點, 終點]) · 列表變數
+//   gph.setPath("p", "F", z = (1 + 0.5 * cosRad(5 * t)) * avM.exp(1i * t), t = 0, 2 * pi(), "#ffe066");   任意曲線 (2048 段 · 未定義的 t 處斷開)
 //   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
 //
 // ── 函數圖形 ──

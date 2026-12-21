@@ -12,6 +12,7 @@
 //   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
 //   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   path (same forms as itg · arrows = direction · 4 on a closed path · 1/4 · 3/4 · end on an open one) — colour optional · same id replaces it
 //                                        z = circle(center, radius[, -1]) · arc(center, radius, start, end) (512 pieces per turn) · [points, …] (a line is [start, end]) · a list variable
+//   gph.setPath("p", "F", z = (1 + 0.5 * cosRad(5 * t)) * avM.exp(1i * t), t = 0, 2 * pi(), "#ffe066");   any curve (2048 pieces · undefined t leaves a gap)
 //   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
 //
 // ── Function graphs ──

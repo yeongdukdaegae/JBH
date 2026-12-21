@@ -32,7 +32,7 @@ jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	固有値 (任意
 jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	x で微分した値 (今の x · 式のまま微分 · 結果は関数として使える)
 jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	極限 (x = c · inf · -inf · 2 方向は同じときだけ)
 jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 となる x (x = 開始値 · x = a, b 区間 · 最後の桁まで)
-jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	定積分 ∫[a, b] f(x) dx (inf · -inf も · 端で無限大でも · 途切れで分ける) · itg(f) 不定積分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 経路) 複素経路積分 (直線 · [点] · circle(c, r) · arc(c, r, 開始角, 終了角))
+jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	定積分 ∫[a, b] f(x) dx (inf · -inf も · 端で無限大でも · 途切れで分ける) · itg(f) 不定積分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 経路) 複素経路積分 (直線 · [点] · circle(c, r) · arc(c, r, 開始角, 終了角)) · z = g(t), t = 開始, 終了 任意の曲線
 jawbreaker	area	func	(float.expr, float.x, float)	area($0, x = 0, 1)	面積 ∫|f| (下側も +) · area(f, g, x = a, b) 2 曲線の間 · area(f, g) 囲む面積
 jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	テイラー多項式 (c で · 次数 n · 式は avM.formula)
 jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	接線 (その点での 1 次式 · 式は avM.formula)

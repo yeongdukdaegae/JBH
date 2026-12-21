@@ -194,4 +194,12 @@ run{
     var int call pc2 = gph.pathCount("p");
     gph.clearPaths("p");
     print("paths " + pc1 + " " + pc2 + " " + gph.pathCount("p"));
+    // 아무 곡선 z = g(t) — 닫힌 매끈한 곡선 (스펙트럼 사다리꼴) · 열린 곡선 (tanh-sinh) · 영점 세기 · 경로 그림
+    var comp call cv1 = itg(1 / z, z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi());   // 타원 → 2πi
+    var comp call cv2 = itg(avM.conj(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi());   // 2i · 넓이 = 4πi
+    var comp call cv3 = itg(z * z, z = t + 1i * t * t, t = 0, 1);                     // 포물선 0 → 1 + i
+    var comp call cv4 = itg(avM.exp(z), z = s + 1i * sinRad(s), s = 0, 2);             // 열린 곡선 · 변수 이름은 아무것
+    var int call cz1 = avM.countZeros(z ** 3 - 0.5, z = (1 + 0.3 * cosRad(3 * t)) * avM.exp(1i * t), t = 0, 2 * pi());
+    gph.setPath("p", "F", z = (1 + 0.5 * cosRad(5 * t)) * avM.exp(1i * t), t = 0, 2 * pi(), "#ffe066");
+    print("curve " + cv1.im + " " + cv2.im + " " + cv3.rl + " " + cv3.im + " " + cv4.rl + " " + cv4.im + " " + cz1 + " " + gph.pathCount("p"));
 }
