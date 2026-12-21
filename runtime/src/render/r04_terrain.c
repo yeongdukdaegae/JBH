@@ -755,7 +755,9 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
             { float lf[4] = {(float)CAM3.light[0], (float)CAM3.light[1], (float)CAM3.light[2], (float)CAM3.amb}; for (int q = 0; q < 4; q++) { unsigned u; memcpy(&u, &lf[q], 4); RKH(u); } }
             #undef RKH
             C->seen = (int)TER_FRAME;
-            if (!C->rb || C->rbk != key) { double q0 = perf_now();
+            static int rbThr = -1; if (rbThr < 0) rbThr = getenv("JDH_NOMESHTHR") == NULL;   /* 깎는 중인 조각 (ver 가 매 프레임 바뀜): 같은 걸음이면 메쉬 다시 올림은 80 ms 에 한 번 (매 프레임 수 MB 씩 버퍼를 다시 올려 GPU 가 밀리던 것) */
+            int rbSkip = rbThr && C->rb && C->rbk != key && C->rbs == step * 8192 + (int)tr + (tex != NULL) * 4096 && perf_now() - C->rbT < 80;
+            if (!C->rb || (C->rbk != key && !rbSkip)) { double q0 = perf_now(); C->rbs = step * 8192 + (int)tr + (tex != NULL) * 4096; C->rbT = q0;
                 int nv = terMesh(T, C, ia, ja, cw, chh, step, nsE, tr, gNear, RG, RB, 0, 0, 1);
                 C->rb = rtUp(C->rb, RB, nv); C->rbn = nv; C->rbk = key; TT[3] += perf_now() - q0;
             }

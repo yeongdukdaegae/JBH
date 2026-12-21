@@ -805,6 +805,11 @@ function linkPlain(s){return String(s).indexOf('\x1d')<0?s:String(s).replace(LIN
 // 여는 주소: 방식이 없으면 https:// · http · https · mailto 만 엶 (file: · javascript: 등은 열지 않음)
 function linkHref(u){if(!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(u))u='https://'+u;return /^(https?:|mailto:)/i.test(u)?u:null;}
 function linkOpen(u){if(!u)return;try{window.open(u,'_blank','noopener');}catch(e){}}
+/* 안드로이드 앱 (jdh build apk --editor) 안: 내려받기 링크를 앱의 저장 창으로 보냄 */
+if(window.JBSave&&!HTMLAnchorElement.prototype.__jbs){const oc=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.__jbs=1;
+  HTMLAnchorElement.prototype.click=function(){const h=this.href||'',n=this.download;if(n!==undefined&&n!==null&&/^(blob|data):/.test(h)){
+    fetch(h).then(r=>r.arrayBuffer()).then(ab=>{const u=new Uint8Array(ab);let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode.apply(null,u.subarray(i,i+32768));window.JBSave.save(n||'file',btoa(t));}).catch(()=>{});return;}
+    return oc.call(this);};}
 function lex(src,file){
   const toks=[];let i=0,line=1;const n=src.length;
   const push=(t,v,l,raw)=>toks.push({t,v,line:l,raw});
@@ -1709,12 +1714,14 @@ function xfMagic(b){const n=b.length,s=(o,t)=>t.split('').every((ch,i)=>b[o+i]==
   if(n>=8&&b[0]===0x89&&s(1,'PNG'))return 'png';if(n>=3&&b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF)return 'jpg';if(n>=4&&s(0,'GIF8'))return 'gif';if(n>=2&&s(0,'BM'))return 'bmp';
   if(n>=12&&s(0,'RIFF')&&s(8,'WEBP'))return 'webp';if(n>=12&&s(0,'RIFF')&&s(8,'WAVE'))return 'wav';if(n>=3&&(s(0,'ID3')||(b[0]===0xFF&&(b[1]&0xE0)===0xE0)))return 'mp3';
   if(n>=4&&s(0,'OggS'))return 'ogg';if(n>=4&&s(0,'%PDF'))return 'pdf';if(n>=4&&s(0,'PK')&&b[2]===3&&b[3]===4)return 'zip';return '';}
+function xfWant(e){e=String(e||'').toLowerCase();if(e==='jpeg')return 'jpg';if(['png','jpg','gif','bmp','webp','wav','mp3','ogg','pdf','zip'].includes(e))return e;if(['docx','xlsx','pptx','odt','ods','odp','epub'].includes(e))return 'zip';return '';}
+function xfFit(exts,k){const L=String(exts||'').split(/[|\s]+/).map(e=>e.replace(/^[*.]+/,'').toLowerCase()).filter(Boolean);return L.find(e=>xfWant(e)===k)||k;}
 function xfCheck(exts,name,b){
   const m=/\.([^.\/\\]+)$/.exec(name),ext=m?m[1].toLowerCase():'',J=e=>e==='jpeg'?'jpg':e;
   const L=String(exts||'').split(/[|\s]+/).map(e=>e.replace(/^[*.]+/,'').toLowerCase()).filter(Boolean);
   if(L.length&&!L.some(e=>J(e)===J(ext)))return `'${name}' 은(는) 고를 수 있는 종류 (${exts}) 가 아닙니다`;
   if(ext==='json'){const t=new TextDecoder().decode(b);if(!/^\s*\{/.test(t)){try{JSON.parse(t);}catch(e){return `'${name}' 은(는) 올바른 JSON 이 아닙니다`;}}return null;}
-  if(['png','jpg','jpeg','gif','bmp','webp','wav','mp3','ogg','pdf','zip'].includes(ext)){const k=xfMagic(b);if(k!==J(ext))return k?`'${name}' 은(는) 확장자는 ${ext} 이지만 내용은 ${k} 파일입니다`:`'${name}' 은(는) 확장자는 ${ext} 이지만 내용이 ${ext} 파일이 아닙니다`;}
+  const want=xfWant(ext);if(want){const k=xfMagic(b);if(k!==want)return k?`'${name}' 은(는) 확장자는 ${ext} 이지만 내용은 ${k} 파일입니다`:`'${name}' 은(는) 확장자는 ${ext} 이지만 내용이 ${ext} 파일이 아닙니다`;}
   return null;}
 // jaw.overWriteFile 로 쓸 수 없는 프로젝트 경로 (코드 · 프로젝트 파일 · 사용자 라이브러리) — 실행기 run.c 와 같음
 const noWritePath=p=>!p||p.startsWith('ext/')||/\.(jb|jbl|jbs|jbx)$/i.test(p);
@@ -7962,7 +7969,7 @@ async function execProgram(prog,io,ctl){
           const isPath=raw[0]!=='*'&&(/[\/\\]/.test(raw)||(raw.includes('.')&&!raw.includes('|')));
           if(isPath)throw rt(`HTML · 브라우저에서는 경로로 저장할 수 없습니다 — jaw.saveExFile(값, "png") 처럼 종류를 주면 저장 창이 뜹니다 (받은 값: "${raw}")`,c.args[1]);
           const L=raw.split(/[|\s]+/).map(e=>e.replace(/^[*.]+/,'').toLowerCase()).filter(Boolean),nm0='file'+(L.length?'.'+L[0]:'');
-          const k=xfMagic(b);if(k&&L.length){const bad=xfCheck(raw,'file.'+k,b);if(bad)throw rt(bad,c.args[0]);}
+          const k=xfMagic(b);if(k&&L.length){const bad=xfCheck(raw,'file.'+xfFit(raw,k),b);if(bad)throw rt(bad,c.args[0]);}
           if(typeof window!=='undefined'&&window.showSaveFilePicker)return (async()=>{let h;
             try{h=await window.showSaveFilePicker({suggestedName:nm0,types:L.length?[{description:L.join(' · '),accept:{'application/octet-stream':L.map(e=>'.'+e)}}]:undefined});}catch(e){io.sys&&io.sys('💾 저장 취소');return;}
             const bad=xfCheck(raw,h.name,b);if(bad)throw rt(bad,c.args[0]);
