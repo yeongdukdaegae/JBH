@@ -398,11 +398,14 @@ Value adv_eigen(const double *a, int n, int vecK, Node *e) {
 /* ───────── 2. 렌더리스 복소좌표계 (Use advMath call avM;) ───────── */
 typedef struct { char *name; Cx z; } Pt;
 typedef struct { char *id; Cx a, b; int rgb; } Vec;
+typedef struct { char *id; int n, rgb, closed; Cx *z; } PathG;
+static Cx *pathPoints(Node *p, Env *env, int *n);   /* gph.setPath: 꺾은선 (평면 좌표 · 원 · 원호는 한 바퀴 512 조각) · closed = 처음 = 끝 */
 typedef struct Graph { Node *key; int n; double *xy; int rgb; double sx, si; Env *env; unsigned long eid; } Graph;   /* env · eid = 부른 자리의 환경 (배율이 바뀌면 그 환경이 아직 살아 있을 때 다시 계산) */   /* 함수 그래프: 점 (x, y) 차례 · NaN 쌍 = 끊김 (불연속 · 정의 안 됨) · key = 부른 자리 (같은 자리면 바꿔 놓음) · sx · si = 계산할 때의 픽셀 배율 */   /* 벡터 (화살표) a → b · rgb = 0xRRGGBB (-1 = 기본색) */
 typedef struct {   /* 복소평면 하나 (아이디로 부름) */
     char *id; int np, cap; Pt *p;
     double step, stepI; unsigned long seq;   /* 눈금 간격: 가로 (실수축) step · 세로 (허수축) stepI (100 픽셀 = 간격 하나 · 0 = 1) · 바뀔 때마다 seq++ (창이 다시 그릴지 봄) */
     int nv, capv; Vec *v;
+    int nph, capph; PathG *ph;   /* 경로 (setPath) */
     int ng, capg; struct Graph *g;   /* 함수 그래프 (setFuncDisplayed) */
     double zoom;   /* 창의 확대 배율 (원점이 가운데 · 0 = 1) — 눈금선 사이 = 100 × zoom 픽셀 */
     struct { Node *key; Env *env; unsigned long eid; int cell, w, h; unsigned *px; double sx, si; unsigned long seq; } dom;   /* 도메인 컬러링 (setDomainColor): px = 칸마다 0xRRGGBB · w × h 칸 · sx · si = 계산할 때의 픽셀 배율 */
@@ -421,7 +424,7 @@ static void planeOf(Node *idArg, Env *env, Node *at) {   /* 첫 값 = 평면 아
     }
     free(id); cur = q;
 }
-static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); for (int i = 0; i < q->nv; i++) free(q->v[i].id); free(q->v); for (int i = 0; i < q->ng; i++) free(q->g[i].xy); free(q->g); free(q->dom.px); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
+static void planeClear(Plane *q) { for (int i = 0; i < q->np; i++) free(q->p[i].name); free(q->p); for (int i = 0; i < q->nv; i++) free(q->v[i].id); free(q->v); for (int i = 0; i < q->nph; i++) { free(q->ph[i].id); free(q->ph[i].z); } free(q->ph); for (int i = 0; i < q->ng; i++) free(q->g[i].xy); free(q->g); free(q->dom.px); free(q->f); free(q->cnt); char *id = q->id; unsigned long sq = q->seq; memset(q, 0, sizeof *q); q->id = id; q->seq = sq + 1; }
 static void viewWant(const char *id, int on);
 static int ptIx(const char *nm) { for (int i = 0; i < PL.np; i++) if (!strcmp(PL.p[i].name, nm)) return i; return -1; }
 static Pt *ptOf(const char *nm, Node *at) { int i = ptIx(nm); if (i < 0) RT(at, "복소평면 '%s' 에 점 '%s' 이(가) 없습니다 (avM.setPoint(\"%s\", \"%s\", 1 + 2i); 로 놓음)", PL.id, nm, PL.id, nm); return &PL.p[i]; }
@@ -689,6 +692,22 @@ int avm_stmt(Node *c, Env *env, int *st) {
         if (nPL == capPL) { capPL = capPL ? capPL * 2 : 8; PLS = jb_realloc(PLS, sizeof(Plane *) * (size_t)capPL); }
         q = calloc(1, sizeof(Plane)); q->id = id; PLS[nPL++] = q; return 1;
     }
+    if (!strcmp(n, "setPath")) {   /* gph.setPath("p", "id", z = 경로, 색) — 경로를 꺾은선으로 (그림이라 늘 double) · 같은 id 면 바꿔 놓음 */
+        Node **V = c->args.v;
+        char *id = evs(V[1], env);
+        if (!*id || strlen(id) > 64) { free(id); RT(V[1], "경로 id 는 1 ~ 64 글자입니다"); }
+        int rgb = c->args.n > 3 ? argRGB(V[3], env) : -1;
+        int n = 0; Cx *z = pathPoints(V[2], env, &n);
+        planeOf(V[0], env, V[0]); PL.seq++;
+        int k = -1; for (int i = 0; i < PL.nph; i++) if (!strcmp(PL.ph[i].id, id)) k = i;
+        if (k < 0) {
+            if (PL.nph >= 10000) { free(id); free(z); RT(c, "경로는 평면마다 10000 개까지입니다"); }
+            if (PL.nph == PL.capph) { PL.capph = PL.capph ? PL.capph * 2 : 4; PL.ph = jb_realloc(PL.ph, sizeof(PathG) * (size_t)PL.capph); }
+            k = PL.nph++; PL.ph[k].id = id;
+        } else { free(id); free(PL.ph[k].z); }
+        PL.ph[k].z = z; PL.ph[k].n = n; PL.ph[k].rgb = rgb; PL.ph[k].closed = n > 2 && z[0].r == z[n - 1].r && z[0].i == z[n - 1].i;
+        return 1;
+    }
     if (!strcmp(n, "setVector")) {   /* gph.setVector([x1, y1], [x2, y2], "벡터 id", "평면 id", 색) — 같은 id 면 바꿔 놓음 */
         Node **V = c->args.v;
         Cx a = argXY(V[0], env, "벡터의 시작점"), b = argXY(V[1], env, "벡터의 끝점");
@@ -746,6 +765,12 @@ int avm_stmt(Node *c, Env *env, int *st) {
         free(id); free(PL.v[i].id); memmove(PL.v + i, PL.v + i + 1, sizeof(Vec) * (size_t)(PL.nv - i - 1)); PL.nv--; return 1;
     }
     if (!strcmp(n, "clearVectors")) { for (int i = 0; i < PL.nv; i++) free(PL.v[i].id); PL.nv = 0; return 1; }
+    if (!strcmp(n, "removePath")) {
+        char *id = evs(A[0], env); int k = -1; for (int i = 0; i < PL.nph; i++) if (!strcmp(PL.ph[i].id, id)) k = i;
+        if (k < 0) { char t[80]; snprintf(t, sizeof t, "%s", id); free(id); RT(A[0], "복소평면 '%s' 에 경로 '%s' 이(가) 없습니다", PL.id, t); }
+        free(id); free(PL.ph[k].id); free(PL.ph[k].z); memmove(PL.ph + k, PL.ph + k + 1, sizeof(PathG) * (size_t)(PL.nph - k - 1)); PL.nph--; return 1;
+    }
+    if (!strcmp(n, "clearPaths")) { for (int i = 0; i < PL.nph; i++) { free(PL.ph[i].id); free(PL.ph[i].z); } PL.nph = 0; return 1; }
     if (!strcmp(n, "showCompCoord") || !strcmp(n, "hideCompCoord")) { viewWant(PL.id, n[0] == 's'); return 1; }
     if (!strcmp(n, "setPoint")) {
         char *nm = evs(A[0], env); Cx z = argCx(A[1], env, "점의 자리");
@@ -851,6 +876,7 @@ Value avm_query(Node *e, Env *env) {
     if (!strcmp(n, "vectorCount")) return v_num(PL.nv);
     if (!strcmp(n, "zoom")) return v_num(PL.zoom > 0 ? PL.zoom : 1);
     if (!strcmp(n, "funcCount")) return v_num(PL.ng);
+    if (!strcmp(n, "pathCount")) return v_num(PL.nph);
     if (!strcmp(n, "domainColorAt")) {   /* gph.domainColorAt("p", z) → "#rrggbb" (도메인 컬러링의 그 점 색 · 없거나 칠한 범위 밖이면 "") */
         Value zv = ev(A[0], env); Cx z = cxOf(zv, A[0], "domainColorAt 의 점"); v_free(&zv);
         if (!PL.dom.px) return v_str("");
@@ -3292,6 +3318,32 @@ static CQ circTrapQ(Pf *F, CQ c, Q256 r, Q256 t0, int dir, Q256 *sa) {
 static CQ ptQ(Node *n, Env *env) { if (n->ty == TY_FLOAT || n->ty == TY_INT || n->ty == TY_QUATRO) return CQv(evQ(n, env), q_d(0)); return argCq(n, env, "경로의 점"); }
 static Cx ptD(Node *n, Env *env) { Value v = ev(n, env); Cx z = cxOf(v, n, "경로의 점"); v_free(&v); if (!cxFin(z)) RT(n, "경로의 점은 유한한 수입니다"); return z; }
 static int isPathCall(Node *p, const char *nm) { return p->k == N_CALL && !p->lib && !strcmp(p->name, nm); }
+/* gph.setPath 의 점: circle · arc → 한 바퀴 512 조각 (16 ~ 200000) · [점] · 리스트 → 그대로 */
+static Cx *pathPoints(Node *p, Env *env, int *np) {
+    int q0 = JB_QMODE; JB_QMODE = 0; Cx *z = NULL; int n = 0;
+    if (p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) {
+        Node **A = p->args.v; int ci = p->name[0] == 'c'; Cx c = ptD(A[0], env); double r = evn(A[1], env), t0 = 0, t1 = 2 * M_PI;
+        if (!(r > 0) || !isfinite(r)) { JB_QMODE = q0; RT(A[1], "%s 의 반지름은 0 보다 큰 수입니다 (받은 값: %g)", p->name, r); }
+        if (ci && p->args.n > 2) { double dv = evn(A[2], env); if (dv != 1 && dv != -1) { JB_QMODE = q0; RT(A[2], "circle 의 셋째 값은 방향 — 1 (반시계 · 기본) 또는 -1 (시계) 입니다 (받은 값: %g)", dv); } t1 = 2 * M_PI * dv; }
+        if (!ci) { double d0 = evn(A[2], env), d1 = evn(A[3], env); if (!isfinite(d0) || !isfinite(d1) || fabs(d1 - d0) > 360000) { JB_QMODE = q0; RT(p, "arc 의 각도는 유한한 수 (도 · 1000 바퀴까지) 입니다"); } t0 = d0 * M_PI / 180; t1 = d1 * M_PI / 180; }
+        int m = (int)ceil(fabs(t1 - t0) / (2 * M_PI) * 512); if (m < 16) m = 16; if (m > 200000) m = 200000;
+        z = jb_alloc(sizeof(Cx) * (size_t)(m + 1));
+        for (int k = 0; k <= m; k++) { double th = t0 + (t1 - t0) * k / m; z[k] = cAdd(c, CX(r * cos(th), r * sin(th))); }
+        if (ci || fabs(fabs(t1 - t0) - 2 * M_PI * round(fabs(t1 - t0) / (2 * M_PI))) < 1e-12) z[m] = z[0];   /* 닫힌 원 = 처음 = 끝 (정확히) */
+        n = m + 1;
+    } else if (p->k == N_MAT) {
+        n = p->args.n; z = jb_alloc(sizeof(Cx) * (size_t)(n ? n : 1)); for (int i = 0; i < n; i++) z[i] = ptD(p->args.v[i], env);
+    } else {
+        Value L = ev(p, env);
+        if (L.k != V_LIST) { v_free(&L); JB_QMODE = q0; RT(p, "경로는 circle(중심, 반지름) · arc(중심, 반지름, 시작각, 끝각) · [점, …] 입니다"); }
+        n = L.u.l->n; z = jb_alloc(sizeof(Cx) * (size_t)(n ? n : 1));
+        for (int i = 0; i < n; i++) { z[i] = cxOf(L.u.l->items[i], p, "경로의 점"); if (!cxFin(z[i])) { v_free(&L); free(z); JB_QMODE = q0; RT(p, "경로의 점은 유한한 수입니다"); } }
+        v_free(&L);
+    }
+    JB_QMODE = q0;
+    if (n < 2 || n > 200001) { free(z); RT(p, "경로는 점 2 ~ 200000 개입니다 (받은 점: %d개)", n); }
+    *np = n; return z;
+}
 static Value pathQuery(Node *e, Env *env) {
     Node *fe = e->args.v[0], *p = e->args.v[1]; int Q = JB_QMODE;
     Pc pcs[1]; Pf F; Cx S = CX(0, 0); CQ SQ = cqD(0, 0);
@@ -3617,6 +3669,38 @@ static void viewDraw(View *v, Plane *q) {
         }
         if (nix) SDL_RenderGeometry(v->r, NULL, vx, nvx, ix, nix);
         free(vx); free(ix);
+    }
+    for (int pi = 0; pi < q->nph; pi++) {   /* 경로 (setPath): 폭 2.5 픽셀 띠 + 길이를 따라 화살표 (방향) · 닫힌 경로 4 개 · 열린 경로 2 개 + 끝 */
+        PathG *P = &q->ph[pi]; int rgb = P->rgb >= 0 ? P->rgb : 0xffe066;
+        SDL_Color col = {(Uint8)(rgb >> 16), (Uint8)(rgb >> 8), (Uint8)rgb, 255};
+        int nA = P->closed ? 4 : 3, cap = 4 * P->n + 3 * nA;
+        SDL_Vertex *vx = malloc(sizeof(SDL_Vertex) * (size_t)cap); int *ix = malloc(sizeof(int) * (size_t)(6 * P->n + 3 * nA)), nvx = 0, nix = 0;
+        double *cl = malloc(sizeof(double) * (size_t)P->n); cl[0] = 0;
+        for (int k = 0; k + 1 < P->n; k++) {
+            double x0 = cx + P->z[k].r * s, y0 = cy - P->z[k].i * si, x1 = cx + P->z[k + 1].r * s, y1 = cy - P->z[k + 1].i * si, dx = x1 - x0, dy = y1 - y0, L = hypot(dx, dy);
+            cl[k + 1] = cl[k] + (isfinite(L) ? L : 0);
+            if (!(L > 1e-9) || !isfinite(L) || fmax(x0, x1) < -10 || fmin(x0, x1) > W + 10 || fmax(y0, y1) < -10 || fmin(y0, y1) > H + 10) continue;
+            double nx = -dy / L * 1.25, ny = dx / L * 1.25;
+            float Q4[4][2] = {{x0 + nx, y0 + ny}, {x0 - nx, y0 - ny}, {x1 - nx, y1 - ny}, {x1 + nx, y1 + ny}};
+            for (int m = 0; m < 4; m++) vx[nvx + m] = (SDL_Vertex){{Q4[m][0], Q4[m][1]}, col, {0, 0}};
+            int T[6] = {0, 1, 2, 0, 2, 3}; for (int m = 0; m < 6; m++) ix[nix++] = nvx + T[m];
+            nvx += 4;
+        }
+        double tot = cl[P->n - 1];
+        for (int a = 0; a < nA && tot > 20; a++) {   /* 화살표 머리: 길이의 (a + 0.5)/4 (닫힘) · 1/4 · 3/4 · 끝 (열림) */
+            double want = P->closed ? tot * (a + 0.5) / nA : a == 2 ? tot : tot * (a ? 0.75 : 0.25);
+            int k = 0; while (k + 2 < P->n && cl[k + 1] < want) k++;
+            double x0 = cx + P->z[k].r * s, y0 = cy - P->z[k].i * si, x1 = cx + P->z[k + 1].r * s, y1 = cy - P->z[k + 1].i * si, L = hypot(x1 - x0, y1 - y0);
+            if (!(L > 1e-9) || !isfinite(L)) continue;
+            double u = fmin(1, fmax(0, (want - cl[k]) / L)), ux = (x1 - x0) / L, uy = (y1 - y0) / L, tx = x0 + (x1 - x0) * u, ty = y0 + (y1 - y0) * u, hl = 13, hw = 6;
+            if (a == 2 && !P->closed) { tx = x1; ty = y1; }
+            float H3[3][2] = {{tx + ux * hl * 0.5, ty + uy * hl * 0.5}, {tx - ux * hl * 0.5 - uy * hw, ty - uy * hl * 0.5 + ux * hw}, {tx - ux * hl * 0.5 + uy * hw, ty - uy * hl * 0.5 - ux * hw}};
+            if (a == 2 && !P->closed) for (int m = 0; m < 3; m++) { H3[m][0] -= ux * hl * 0.5; H3[m][1] -= uy * hl * 0.5; }
+            for (int m = 0; m < 3; m++) { vx[nvx + m] = (SDL_Vertex){{H3[m][0], H3[m][1]}, col, {0, 0}}; ix[nix++] = nvx + m; }
+            nvx += 3;
+        }
+        if (nix) SDL_RenderGeometry(v->r, NULL, vx, nvx, ix, nix);
+        free(vx); free(ix); free(cl);
     }
     if (q->nv) {   /* 벡터: 몸통 (사각형 = 삼각형 2) + 머리 (삼각형 1) · 모든 벡터를 정점 하나의 묶음으로 한 번에 */
         SDL_Vertex *vx = malloc(sizeof(SDL_Vertex) * 7 * (size_t)q->nv); int *ix = malloc(sizeof(int) * 9 * (size_t)q->nv), nvx = 0, nix = 0;

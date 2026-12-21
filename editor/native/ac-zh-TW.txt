@@ -263,8 +263,12 @@ Graphite	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	Graphite �
 Graphite	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	Graphite · 向量 (箭頭) · 顏色可省略
 Graphite	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	Graphite · 刪除向量
 Graphite	clearVectors	builtin	(string.plane)	clearVectors("$0");	Graphite · 刪除全部向量
+Graphite	setPath	builtin	(string.plane, string.id, path.z, color.color)	setPath("p", "$0", z = circle(0, 1));	Graphite · 路徑 (箭頭 = 方向 · 與 itg 相同的 z = circle · arc · [點]) · 顏色可省略
+Graphite	removePath	builtin	(string.plane, string.id)	removePath("p", "$0");	Graphite · 刪除一條路徑
+Graphite	clearPaths	builtin	(string.plane)	clearPaths("$0");	Graphite · 刪除全部路徑
 Graphite	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	Graphite · 向量存在則為 1 (bit)
 Graphite	vectorCount	builtin	(string.plane)	vectorCount("$0")	Graphite · 向量數量 (int)
+Graphite	pathCount	builtin	(string.plane) → int	pathCount("$0")	Graphite · 路徑數
 Graphite	zoom	builtin	(string.plane)	zoom("$0")	Graphite · 目前縮放 (float)
 Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 函數圖形 (axisY=f(x, a) · x 為橫軸 · 不連續處斷開)
 Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · 刪除全部圖形

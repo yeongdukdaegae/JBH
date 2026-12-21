@@ -389,6 +389,10 @@ argCheck:;
     }
     for (int i = 0; i < c->args.n; i++) if (c->args.v[i]->argKey) {   /* 이름 붙은 값: gph.setFuncDisplayed 의 둘째 값 axisY= 만 */
         Node *a = c->args.v[i];
+        if (c->avm && !strcmp(c->name, "setPath")) {
+            if (i != 2 || strcmp(a->argKey, "z")) E(a, "setPath 의 이름 붙은 값은 셋째 자리의 z= 입니다 — gph.setPath(\"p\", \"C\", z = circle(0, 1), \"#ffe066\");");
+            continue;
+        }
         if (c->avm && !strcmp(c->name, "setDomainColor")) {
             if (i != 1) E(a, "setDomainColor 의 이름 붙은 값은 둘째 자리입니다 — gph.setDomainColor(\"p\", axisZ=f(z));");
             if (strcmp(a->argKey, "axisZ")) E(a, "setDomainColor 의 이름 붙은 값은 axisZ= 입니다 (z = 평면의 복소수 · 색 = f(z) · 받은 이름: %s)", a->argKey);
@@ -402,6 +406,11 @@ argCheck:;
         if (c->args.n == 2) np = 2;
         else if (c->args.n != 3) E(c, "setDomainColor 는 값 2개 또는 3개입니다 — gph.setDomainColor(\"p\", axisZ=z * z - 1); · 셋째 = 칸 크기 1 ~ 16 픽셀 (생략 = 2 · 받은 값: %d개)", c->args.n);
         if (!c->args.v[1]->argKey) E(c->args.v[1], "setDomainColor 의 둘째 값은 axisZ= 식입니다 — gph.setDomainColor(\"p\", axisZ=f(z)); (z = 평면의 복소수)");
+    }
+    if (c->avm && !strcmp(c->name, "setPath")) {   /* gph.setPath("p", "id", z = 경로, 색) — 색은 생략 가능 */
+        if (c->args.n == 3) np = 3;
+        else if (c->args.n != 4) E(c, "setPath 는 값 3개 또는 4개입니다 — gph.setPath(\"p\", \"C\", z = circle(0, 1), \"#ffe066\"); (색은 생략 가능 · 받은 값: %d개)", c->args.n);
+        if (c->args.n >= 3 && (!c->args.v[2]->argKey || strcmp(c->args.v[2]->argKey, "z"))) E(c->args.v[2], "setPath 의 셋째 값은 z = 경로입니다 — z = circle(중심, 반지름) · z = arc(중심, 반지름, 시작각, 끝각) · z = [점, …] (직선은 [시작, 끝])");
     }
     if (c->avm && !strcmp(c->name, "setVector")) {   /* gph.setVector([x1, y1], [x2, y2], "id", "평면", 색) — 색은 생략 가능 */
         if (c->args.n == 4) np = 4;
@@ -434,6 +443,7 @@ argCheck:;
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
         if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
+        if (c->avm && i == 2 && !strcmp(c->name, "setPath")) { chkPathNode(a, sc, ns, "z = circle(중심, 반지름[, -1]) · z = arc(중심, 반지름, 시작각, 끝각) · z = [점, …] (직선은 [시작, 끝])"); objCtx = 0; continue; }
         int t = (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed")) ? exX(a, sc, ns) : (c->avm && i == 1 && !strcmp(c->name, "setDomainColor")) ? exZ(a, sc, ns) : ex(a, sc, ns);
         if (c->avm && i == 1 && !strcmp(c->name, "setDomainColor")) { if (t != TY_COMP && !isNumA(a, t, 0)) E(a, "setDomainColor 의 axisZ= 식은 z 로 계산하는 복소수 (또는 숫자) 식입니다 — 받은 형식: %s", tyTxt(t, a)); t = TY_FLOAT; }
         if (c->avm && i == 1 && !strcmp(c->name, "setFuncDisplayed") && t == TY_COMP) t = TY_FLOAT;   /* comp 식도 됨 (허수부가 남는 x 는 정의 안 됨) */

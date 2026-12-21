@@ -263,8 +263,12 @@ Graphite	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	Graphite �
 Graphite	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	Graphite · ベクトル (矢印) · 色は省略可
 Graphite	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	Graphite · ベクトルを消す
 Graphite	clearVectors	builtin	(string.plane)	clearVectors("$0");	Graphite · ベクトルをすべて消す
+Graphite	setPath	builtin	(string.plane, string.id, path.z, color.color)	setPath("p", "$0", z = circle(0, 1));	Graphite · 経路 (矢印 = 向き · itg と同じ z = circle · arc · [点]) · 色は省略可
+Graphite	removePath	builtin	(string.plane, string.id)	removePath("p", "$0");	Graphite · 経路を 1 つ消す
+Graphite	clearPaths	builtin	(string.plane)	clearPaths("$0");	Graphite · 経路をすべて消す
 Graphite	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	Graphite · ベクトルがあれば 1 (bit)
 Graphite	vectorCount	builtin	(string.plane)	vectorCount("$0")	Graphite · ベクトルの数 (int)
+Graphite	pathCount	builtin	(string.plane) → int	pathCount("$0")	Graphite · 経路の数
 Graphite	zoom	builtin	(string.plane)	zoom("$0")	Graphite · 今の拡大率 (float)
 Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 関数のグラフ (axisY=f(x, a) · x は横軸 · 不連続で切る)
 Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · グラフをすべて消す

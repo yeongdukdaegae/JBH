@@ -1,6 +1,8 @@
 # 복소 경로 적분 (설계 · 0.11.1)
 
-상태: **1 · 2 단계 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc 의 수치 적분 (double · setQuatroMode) + `avM.residue` · `avM.countZeros` + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid`). 3 ~ 5 단계 (gph.setPath · 아무 곡선 z(t) · 식으로 바로) 는 아직 설계.
+상태: **1 · 2 · 3 단계 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc 의 수치 적분 (double · setQuatroMode) + `avM.residue` · `avM.countZeros` + `gph.setPath` (removePath · clearPaths · pathCount) + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid` · `paths`). 4 · 5 단계 (아무 곡선 z(t) · 식으로 바로) 는 아직 설계.
+
+3 단계에서 설계와 달라진 점: setPath 의 원 · 원호는 화면 픽셀이 아니라 한 바퀴 512 조각으로 평면 좌표에 저장 (확대해도 다시 계산할 필요가 없음 · 줌 400 배 이상에서만 꺾임이 보임). 직선은 셋째 값이 색과 헷갈려 `z = [시작, 끝]` 으로. 화살표는 닫힌 경로 4 개 (길이의 1/8 · 3/8 · 5/8 · 7/8) · 열린 경로 3 개 (1/4 · 3/4 · 끝). examples/advmath-residue 는 손으로 쓴 유수 (1/g'(p)) 와 setVector 24 개 대신 avM.residue · countZeros · itg (닫힌 경로 C 를 직접 적분) · setPath 두 줄.
 
 2 단계에서 설계와 달라진 점:
 - **residue** — ρ 와 ρ/4 두 번만 견주면, 다른 극이 둘 다의 안에 있을 때 (1/(z (z − 0.001)) 의 0) 두 유수의 합 (0) 이 맞는 것처럼 나옴 (시제품 없이 엔진에서 찾음). 그래서 ρ0 = 0.1037·max(1, |p|) 에서 4 배씩 1e-5·max(1, |p|) 까지 모두 계산 (크기 ∮|f||dz| 가 1e7 배 넘게 커지거나 f 가 넘치면 멈춤) → 이웃 값이 크기에 견주어 1e-9 (quatro 1e-60) 안이면 같은 무리 → **가장 작은 반지름 쪽 무리** 에서 반지름이 가장 큰 값. 마지막 무리가 값 하나면 오류. 1e-5·max(1, |p|) 보다 가까운 극은 가려내지 못함 (합이 나옴 · 문서에 적음).

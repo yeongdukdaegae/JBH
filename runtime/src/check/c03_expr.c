@@ -12,13 +12,9 @@ static int exZ(Node *a, InfoMap **sc, int ns) {   /* 도메인 컬러링의 z = 
     Info *zi = info_new(jb_in("z"), TY_COMP, NULL); zi->kind = VK_LOCAL; zi->mod = M->name; zi->file = M->file; zi->line = a->line; zi->used = 1; zi->capd = 1; im_set(s2[ns], zi);
     int t = ex(a, s2, ns + 1); free(s2); return t;
 }
-static void chkZPath(Node *e, InfoMap **sc, int ns, const char *pu) {   /* z = 경로 (itg · avM.countZeros) — 직선 (셋째 값) · [점] · circle · arc · 리스트 */
-    Node *p = e->args.v[1];
+static void chkPathNode(Node *p, InfoMap **sc, int ns, const char *pu) {   /* z = 경로 하나 (circle · arc · [점] · 리스트) — itg · avM.countZeros · gph.setPath */
     int isC = p->k == N_CALL && !p->lib && !strcmp(p->name, "circle"), isA = p->k == N_CALL && !p->lib && !strcmp(p->name, "arc");
-    if (e->args.n == 3) {
-        if (isC || isA) E(p, "%s(…) 는 그것만으로 경로입니다 — itg(f(z), z = %s(…)) (셋째 값 없이)", p->name, p->name);
-        for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "직선 경로의 끝은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
-    } else if (isC || isA) {
+    if (isC || isA) {
         int lo = isC ? 2 : 4, hi = isC ? 3 : 4;
         if (p->args.n < lo || p->args.n > hi) E(p, "%s", isC ? "circle 은 (중심, 반지름) 또는 (중심, 반지름, 방향) 입니다 — 방향 1 = 반시계 (기본) · -1 = 시계" : "arc 는 (중심, 반지름, 시작각, 끝각) 입니다 — 각도는 도 · 끝각 < 시작각 이면 시계 방향");
         for (int i = 0; i < p->args.n; i++) {
@@ -33,9 +29,18 @@ static void chkZPath(Node *e, InfoMap **sc, int ns, const char *pu) {   /* z = �
         for (int i = 0; i < p->args.n; i++) { Node *a = p->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "꺾은선의 점은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
     } else {
         int tp = ex(p, sc, ns);
-        if (tp != TY_LIST) E(p, "경로는 %s 입니다 — 점 하나만 주면 직선의 끝 (셋째 값) 이 필요합니다 (받은 형식: %s)", pu, tyTxt(tp, p));
+        if (tp != TY_LIST) E(p, "경로는 %s 입니다 (받은 형식: %s)", pu, tyTxt(tp, p));
     }
-
+}
+static void chkZPath(Node *e, InfoMap **sc, int ns, const char *pu) {   /* itg 의 z = 경로 — 직선 (셋째 값) 또는 경로 하나 */
+    Node *p = e->args.v[1];
+    if (e->args.n == 3) {
+        if (p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) E(p, "%s(…) 는 그것만으로 경로입니다 — itg(f(z), z = %s(…)) (셋째 값 없이)", p->name, p->name);
+        for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "직선 경로의 끝은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+        return;
+    }
+    if (p->k != N_CALL && p->k != N_MAT) { int tp = ex(p, sc, ns); if (tp != TY_LIST) E(p, "경로는 %s 입니다 — 점 하나만 주면 직선의 끝 (셋째 값) 이 필요합니다 (받은 형식: %s)", pu, tyTxt(tp, p)); return; }
+    chkPathNode(p, sc, ns, pu);
 }
 static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns) {   /* 그 식만의 float 변수들 (ode 의 t · y · 상태 변수) */
     InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
@@ -365,7 +370,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         int gphv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), GPH_ID);
         if (gphv) {   /* gph.hasVector · vectorCount · zoom · funcCount (advmath.c) */
-            static const struct { const char *n; int na; int ty; } GQ[] = {{"hasVector",2,TY_BIT},{"vectorCount",1,TY_INT},{"zoom",1,TY_FLOAT},{"funcCount",1,TY_INT},{"domainColorAt",2,TY_STRING},{NULL}};
+            static const struct { const char *n; int na; int ty; } GQ[] = {{"hasVector",2,TY_BIT},{"vectorCount",1,TY_INT},{"zoom",1,TY_FLOAT},{"funcCount",1,TY_INT},{"domainColorAt",2,TY_STRING},{"pathCount",1,TY_INT},{NULL}};
             int q = 0; while (GQ[q].n && strcmp(GQ[q].n, e->name)) q++;
             if (!mod_uses_lib(M, ADV_ID)) E(e, "Graphite 는 advMath 의 하위 기능입니다 — 같은 파일 위쪽에 Use advMath call avM; 도 쓰십시오");
             if (!GQ[q].n) E(e, "Graphite 에 '%s' 값이 없습니다%s (값: %s · 명령: %s)", e->name, strcmp(e->name, "isContinuous") ? "" : " — 계산 값은 advMath 에 있습니다 (avM.…)", GPH_VAL_LIST, specList(GPH_FUNCS, "gph.", 0));

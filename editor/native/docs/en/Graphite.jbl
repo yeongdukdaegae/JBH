@@ -10,6 +10,9 @@
 //   gph.setVector([0, 0], [2, 1], "v", "p");             vector (arrow) [x1, y1] → [x2, y2] · 3rd = vector id · 4th = plane id · the same id replaces it
 //   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); points as [x, y] or comp · optional 5th = colour (hex · yellow if left out)
 //   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   path (same forms as itg · arrows = direction · 4 on a closed path · 1/4 · 3/4 · end on an open one) — colour optional · same id replaces it
+//                                        z = circle(center, radius[, -1]) · arc(center, radius, start, end) (512 pieces per turn) · [points, …] (a line is [start, end]) · a list variable
+//   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
 //
 // ── Function graphs ──
 //   gph.setFuncDisplayed("p", axisY=f(x, a, b));   vertical axis = the expression · x runs along the horizontal axis (a variable of this expression only) · a, b use their current values

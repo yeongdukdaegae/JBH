@@ -10,6 +10,9 @@
 //   gph.setVector([0, 0], [2, 1], "v", "p");             ベクトル (矢印) [x1, y1] → [x2, y2] · 3 番目 = ベクトル id · 4 番目 = 平面 id · 同じ id は置き換え
 //   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 位置は [x, y] か複素数 · 5 番目は色 (ヘックス · 省略で黄色)
 //   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   経路 (itg と同じ形 · 矢印 = 向き · 閉じた経路は 4 個 · 開いた経路は 1/4 · 3/4 · 終点) — 色は省略可 · 同じ id なら置き換え
+//                                        z = circle(中心, 半径[, -1]) · arc(中心, 半径, 開始角, 終了角) (1 周 512 分割) · [点, …] (直線は [始点, 終点]) · リスト変数
+//   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
 //
 // ── 関数グラフ ──
 //   gph.setFuncDisplayed("p", axisY=f(x, a, b));   縦軸 = 式 · x は横軸に沿って変わる (この式だけの変数) · a, b は今の値

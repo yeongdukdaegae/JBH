@@ -10,6 +10,9 @@
 //   gph.setVector([0, 0], [2, 1], "v", "p");             向量 (箭頭) [x1, y1] → [x2, y2] · 第 3 個 = 向量 id · 第 4 個 = 平面 id · 相同 id 則替換
 //   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 位置為 [x, y] 或複數 · 第 5 個為顏色 (十六進位 · 省略為黃色)
 //   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   路徑 (與 itg 相同的形式 · 箭頭 = 方向 · 閉合路徑 4 個 · 開放路徑在 1/4 · 3/4 · 終點) — 顏色可省略 · 相同 id 則替換
+//                                        z = circle(圓心, 半徑[, -1]) · arc(圓心, 半徑, 起始角, 終止角) (每圈 512 段) · [點, …] (直線為 [起點, 終點]) · 列表變數
+//   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
 //
 // ── 函數圖形 ──
 //   gph.setFuncDisplayed("p", axisY=f(x, a, b));   縱軸 = 運算式 · x 沿橫軸變化 (僅此運算式的變數) · a, b 用目前的值
