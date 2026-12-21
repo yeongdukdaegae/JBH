@@ -47,4 +47,16 @@ $z = [IO.Compression.ZipFile]::OpenRead("$PWD\ApkLm.apk"); $de = $z.GetEntry('cl
 $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
 foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
 & "$bt\apksigner.bat" verify ApkLm.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkLm 서명 검사 실패'; $bad++ }
+# Lite 를 안드로이드 앱으로 (--html · --editor) = HTML 하나 + 편집기 표시 (jbeditor.txt) · 실행기에 파일 고르기 · 저장 창 (Files · JBSave)
+python lite\build.py; if ($LASTEXITCODE) { Write-Host '✖ Lite 를 만들지 못했습니다'; exit 1 }
+dist\bin\jdh.exe build apk --html lite\out\JawBreaker-Lite.html --editor --label 'JawBreaker Lite' --pkg com.jawbreaker.lite --icon win\jdh.png -o JawBreaker-Lite.apk; if ($LASTEXITCODE) { Write-Host '✖ Lite APK 를 만들지 못했습니다'; exit 1 }
+& "$bt\apksigner.bat" verify JawBreaker-Lite.apk; if ($LASTEXITCODE) { Write-Host '✖ Lite APK 서명 검사 실패'; $bad++ }
+$bw = & "$bt\aapt.exe" dump badging JawBreaker-Lite.apk 2>&1
+if (-not ($bw | Where-Object { "$_" -match "package: name='com.jawbreaker.lite'" })) { Write-Host '✖ Lite APK 패키지 이름이 다릅니다'; $bad++ }
+$z = [IO.Compression.ZipFile]::OpenRead("$PWD\JawBreaker-Lite.apk"); $hasEd = $null -ne $z.GetEntry('assets/jbeditor.txt'); $hasIx = $null -ne $z.GetEntry('assets/index.html')
+$de = $z.GetEntry('classes.dex'); $ms = New-Object IO.MemoryStream; $st = $de.Open(); $st.CopyTo($ms); $st.Close(); $z.Dispose()
+if (-not ($hasEd -and $hasIx)) { Write-Host '✖ Lite APK 에 assets/index.html · jbeditor.txt 가 없습니다'; $bad++ }
+$dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
+foreach ($e in @('Lcom/jawbreaker/app/Files;', 'JBSave', 'onShowFileChooser')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
+Write-Host ("Lite APK " + (Get-Item JawBreaker-Lite.apk).Length + " B")
 if ($bad) { exit 1 }

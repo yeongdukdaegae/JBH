@@ -253,7 +253,8 @@ static unsigned rtUp(unsigned old, const RV *v, int n) { if (old) RT_BGEN++; GLu
 static void rtDel(unsigned b) { GLuint x = b; RT_BGEN++; if (x && glProg2) G.DeleteBuffers(1, &x); }
 static void umipApply(SDL_Texture *t) {   /* tra.setPoliageMipmap: 밉맵 단계 lv 이하를 사용자 그림으로 (GenerateMipmap 바로 뒤 · 묶인 텍스쳐) */
     for (int i = 0; i < nUMP; i++) { Img *im = UMP[i].im, *u = UMP[i].u; if (!(im->tex == t || im->up == t) || !imgLoad(u) || !u->px) continue;
-        int W = 0, H = 0; SDL_QueryTexture(t, NULL, NULL, &W, &H); if (W < 1 || H < 1) return;
+        int W = 0, H = 0; SDL_QueryTexture(t, NULL, NULL, &W, &H); if (W < 1 || H < 1 || u->w < 1 || u->h < 1) return;
+        GLint rl = 0, al = 4; G.GetIntegerv(0x0CF2, &rl); G.GetIntegerv(GL_UNPACK_ALIGNMENT, &al); G.PixelStorei(0x0CF2 /* UNPACK_ROW_LENGTH: SDL 이 남겨 둔 값이면 드라이버가 줄 버퍼 밖을 읽어 멈춤 */, 0); G.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
         for (int L = UMP[i].lv; (W >> L) >= 1 || (H >> L) >= 1; L++) {
             int w = W >> L, h = H >> L; if (w < 1) w = 1; if (h < 1) h = 1; unsigned char *b = jb_alloc((size_t)w * h * 4);
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {   /* 상자 평균으로 줄임 (알파 곱해 섞음) */
@@ -265,6 +266,7 @@ static void umipApply(SDL_Texture *t) {   /* tra.setPoliageMipmap: 밉맵 단계
             G.TexImage2D(GL_TEXTURE_2D, L, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, b); free(b);
             if (w == 1 && h == 1) break;
         }
+        G.PixelStorei(0x0CF2, rl); G.PixelStorei(GL_UNPACK_ALIGNMENT, al);
         return;
     }
 }

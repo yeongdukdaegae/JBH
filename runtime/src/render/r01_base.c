@@ -398,8 +398,9 @@ int emu_embedded(void);
 #define EMU_EMBED() 0
 #define EMU(x)
 #endif
+static volatile int FS_PEND;
 static void reallyOpen(void) {
-    wantOpen = 0;
+    wantOpen = 0; FS_PEND = 0;   /* 창을 만들기 전에 부른 setFullscreen 은 아래 창 깃발로 바로 들어감 — 남겨 두면 만든 직후 전체 화면을 한 번 더 걸어 (Windows) 창이 오락가락함 */
     sdlStart();
     Uint32 fl = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (RT_OPT.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (RT_OPT.hide || EMU_EMBED() ? SDL_WINDOW_HIDDEN : 0);   /* Emulator 탭에 끼울 창은 숨긴 채 만들어 끼운 뒤 보임 */
     const char *title = P.name && *P.name ? P.name : "Jawbreaker";
@@ -449,7 +450,7 @@ void rd_set_bg(const char *hex) { snprintf(bgNow, sizeof bgNow, "%s", hex); }
 #ifdef JB_WASM
 __attribute__((import_module("jbwg"), import_name("full"))) void jbwg_full(int on);
 #endif
-static volatile int FS_PEND;   /* 창 바꾸기는 그리는 (주) 스레드에서 — run 스레드에서 바로 부르면 멈춤 (X11 등) */
+/* FS_PEND (위): 창 바꾸기는 그리는 (주) 스레드에서 — run 스레드에서 바로 부르면 멈춤 (X11 등) */
 void rd_set_fullscreen(int on) {
     RT_OPT.fullscreen = on ? 1 : 0;
 #ifndef JB_WASM

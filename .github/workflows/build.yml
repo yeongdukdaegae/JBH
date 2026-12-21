@@ -262,6 +262,12 @@ jobs:
             probe-exe.png
             layers-exe.png
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'apk'
+        with:
+          name: JawBreaker-Lite-apk
+          path: JawBreaker-Lite.apk
+          if-no-files-found: ignore
   # 묶기: 시험이 모두 통과한 뒤 (태그면 설치 파일 · 릴리스까지)
   package:
     needs: build   # 시험과 같은 시간에 돎 — 릴리스 게시 앞에서만 시험 결과를 기다림 (아래 「시험 통과 기다림」)
@@ -656,6 +662,11 @@ jobs:
           for k in 'ex save exout/a.txt' 'ex open again' 'ex ok'; do grep -qxF "$k" exf.txt || { echo "✖ 바깥 파일: $k 없음"; exit 1; }; done
           grep -qF 'ex pick ' exf.txt && test -f ExGame/exout/p.txt || { echo "✖ 바깥 파일: 저장 창 대신 JB_SAVE_FILE 파일 없음"; exit 1; }
           grep -qF '내용이 png 파일이 아닙니다' exf.txt || { echo "✖ 바깥 파일: 종류 검사 오류 없음"; exit 1; }
+          jdh new project DxGame && cp tests/fixtures/exdocx-main.jb DxGame/main.jb && mkdir -p DxGame/exout
+          python3 -c "import zipfile; z=zipfile.ZipFile('DxGame/exout/in.zip','w'); z.writestr('a.txt','x'); z.close()"
+          (cd DxGame && JB_SAVE_FILE=$PWD/exout/p timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee dx.txt
+          grep -qxF 'dx zip ok' dx.txt && grep -qF 'dx pick ' dx.txt && test -f DxGame/exout/p.docx || { echo "✖ 바깥 파일: zip 내용 docx 저장 실패"; exit 1; }
+          grep -qF '내용이 docx 파일이 아닙니다' dx.txt || { echo "✖ 바깥 파일: docx 내용 검사 오류 없음"; exit 1; }
       - name: 라이브러리 권한 files.write · store (Saver .jbx)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

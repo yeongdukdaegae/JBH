@@ -3,7 +3,9 @@
 /* MBBon · MBB · MBBe = r02_tri3d.c (r03 의 거울 그림 가위에서도 씀) */
 static void terStgFrame(void) {   /* 올림 몫 = 프레임 시간에 비례 (느린 PC 는 한 프레임에 더 올림 · 384 KB 고정이면 3 fps 에서 2048 조각 하나에 1 분) */
     static double last; double now = perf_now(), dt = last > 0 ? now - last : 16; last = now; if (dt > 250) dt = 250;
-    long base = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX, byT = dt > 16 ? (long)(dt * (24 << 10)) : 0;
+    static double ema = 16; ema += (dt - ema) * 0.05;   /* 느린 PC 판단은 평균 프레임으로 (한 번 멈춘 프레임 뒤에 몫이 수 MB 로 불어 또 멈추던 것) */
+    static int oldT = -1; if (oldT < 0) oldT = getenv("JDH_STGDT") != NULL; double dk = oldT ? dt : fmin(dt, ema);
+    long base = FR_LATE ? 0 : FR_PRESS ? TER_STG_MAX / 4 : TER_STG_MAX, byT = dk > 16 ? (long)(dk * (24 << 10)) : 0;
     static int old = -1; if (old < 0) old = getenv("JDH_OLDSTG") != NULL; if (old) byT = 0;
     TER_STG = base > byT ? base : byT; if (TER_STG > (12L << 20)) TER_STG = 12L << 20;
     TER_STGB = old ? 0 : (2L << 20) + byT;

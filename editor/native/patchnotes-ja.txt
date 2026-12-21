@@ -19,6 +19,14 @@
 - 256 ビット実数: var quatro call q = 1 / 3; — double の上位互換 (IEEE binary256 · 約 71 桁) · + - * / % ** 比較 · sqrt · ln · sin · cos · tan · atan · pow · rt を最後の桁まで · var data call d = q; = 32 バイト (損失なく保存 · quatro に戻せる) · avM.setQuatroMode(); 以降 solve · lim · dfc · taylor · ode · A \ b · 行列 (+ - * ** 逆行列 · 行列式 · 対称固有値 · LU · QR · SVD · rank · cond · pinv) · comp · 非対称の固有値 (compEigen*) · advMath の複素関数 (exp · log · sqrt · polar · roots) · lim の数値近似 · taylor のべき級数 · coefs も 256 ビット (元に戻せない · 一瞬の超精密用) · 非常に大きな角 (10²⁰ 以上) の sin · cos · tan も 2/π の表で正確に縮めて最後の桁まで
 - ドメインカラーリング: gph.setDomainColor("p", axisZ=f(z)) — 複素関数を平面全体の色で表示 (色相 = 偏角 · 明るさの帯 = |w| が 2 倍ごと · 零点で色が集まる) · 黒い背景のウィンドウで半透明の目盛り線 · 白い軸 · グラフ · ベクトルと一緒に · 3 番目 = セルの大きさ · ズームや目盛りが変わると塗り直す · gph.clearDomainColor · gph.domainColorAt("p", z) (その点の色) · lim がループのある関数も受け付ける (数値で両側から近づく) · taylor は導関数の式が大きくなりすぎるか 0/0 の点ではべき級数で (x/(e^x − 1) のベルヌーイ数も 20 次まで) · グラフ内の ode は解が発散するとエラーの代わりに線が切れる · setQuatroMode では複素数計算内の実数式 (2 * pi() · sqrt(3)) も 256 ビット · 関数グラフの計算は描画用なので setQuatroMode でも double
 
+0.10.6
+追加
+- jdh build apk --html ファイル [--editor] — HTML ファイル 1 つを Android アプリにまとめる · --editor はエディタ用 (画面キーボードに合わせて大きさ調整 · ファイル選択 · ダウンロードは保存ダイアログ · 外部リンクはブラウザ) — JawBreaker Lite を Android アプリとして使うため
+- 新しいファイルアイコン: .js · .mjs (紫の Js) · .json · .yml · .yaml (マゼンタの波かっこ) · .txt · .md · .log · .csv · .ini · .cfg · .xml (同じ枠の空アイコン) — 他のプログラムが既定になっていないときだけ既定に
+修正
+- jaw.saveExFile が HTML · APK で docx · xlsx の保存を拒否していた問題 (中身が zip の文書を 'docx ではない' と判定) · EXE は中身を検査していなかった問題 — docx · xlsx · pptx · odt · ods · odp · epub は中身が zip のときだけ通る
+- ファイルごとのアイコン (.jb · .jbl · .jbs · .c · .cpp) がエクスプローラーに出なかった問題 — インストール後 .jb · .jbl · .jbs はすぐ JawBreaker のアイコン · C · C++ は他のプログラムが既定になっていないときだけ · 「プログラムから開く」の JawBreaker 項目 2 つを 1 つに
+- Terra: 高さを変える命令 (setHeight · raise · flatten · smooth) が裏の地形テクスチャ焼き込みの終わりを待ち、他の run まで 0.2〜0.9 秒止まっていた問題 · 地形を作り直す命令も焼き込みをすぐ中断するので待ちが短く · ユーザーミップマップ (setPoliageMipmap) の転送で GPU ドライバーが落ちることがあった問題 · ウィンドウ作成前に setFullscreen を呼ぶと全画面が切り替わり続けた問題 · tra.setHeight 1 回が約 4.5 倍速く (チャンクの高さ範囲を毎回走査しない) · GL: 編集中の地形チャンクのメッシュ再転送は 80 ms に 1 回まで・テクスチャ転送量は平均フレーム基準に (1 回止まったフレームの後に数 MB 送って再び止まっていた問題)
 0.10.5
 追加
 - Canvas 入力欄: can.setInputBox([x, y], [w, h], "id", "案内文", 色) — 画面に文字入力欄 (押すと選択 · 点滅カーソル · 範囲選択 · コピー · 貼り付け · IME · Tab で次の欄 · Enter = can.input.id.done) · 内容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 選択中 isKeyInput は文字キーに 0 · HTML は端末の IME · 画面キーボード

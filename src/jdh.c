@@ -3236,16 +3236,20 @@ static int pkgOk(const char *p) {
     for (;;) { if (!isalpha((unsigned char)*q)) return 0; while (isalnum((unsigned char)*q) || *q == '_') q++; parts++; if (!*q) break; if (*q != '.') return 0; q++; }
     return parts >= 2;
 }
-typedef struct { const char *out, *lang, *label, *pkg, *vname, *orient, *icon, *ram; long vcode; } ApkOpt;
+typedef struct { const char *out, *lang, *label, *pkg, *vname, *orient, *icon, *ram, *html; long vcode; int editor; } ApkOpt;
 static int cmdBuildApk(const char *projArg, ApkOpt *o) {
-    const char *pd = projDir(projArg);
+    /* --html 파일: 프로젝트 대신 그 HTML 을 그대로 넣음 (JawBreaker Lite 같은 완성된 페이지) · --editor = 편집기 모드 (글자판 · 전체 화면 숨김 없음) */
+    const char *pd = o->html ? "." : projDir(projArg);
     char *sdk = sdkDir(); if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
     const char *te = getenv("JDH_APK_TEMPLATE"); char *tp = te && *te ? xdup(te) : fmtdup("%s/apk/apk-tpl.json", sdk);
     unsigned char *tt = readAll(tp, NULL); if (!tt) die("Android 실행기 틀이 없습니다: %s — JDH 를 다시 설치해 주세요", tp);
     const char *err; int line; JV *tj = jparse((char *)tt, &err, &line);
     const char *tdex = jgets(tj, "dex"), *tarsc = jgets(tj, "arsc"), *ticon = jgets(tj, "icon");
     if (!tdex || !tarsc || !ticon) die("Android 실행기 틀이 올바르지 않습니다: %s", tp);
-    char *name = projField(pd, "name"); const char *nm = name && *name ? name : "Jawbreaker";
+    char *name = NULL;
+    if (o->html) { const char *b = strrchr(o->html, '/'), *b2 = strrchr(o->html, '\\'); if (b2 > b) b = b2; name = xdup(b ? b + 1 : o->html); char *d = strrchr(name, '.'); if (d) *d = 0; }
+    else name = projField(pd, "name");
+    const char *nm = name && *name ? name : "Jawbreaker";
     const char *label = o->label && *o->label ? o->label : nm;
     char *pkg = o->pkg && *o->pkg ? xdup(o->pkg) : apkPkgOf(nm);
     if (!pkgOk(pkg)) die("패키지 이름은 영문 · 숫자 · _ 로 된 두 마디 이상입니다 (예: com.example.game): %s", pkg);
@@ -3257,7 +3261,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
     /* 아이콘: 프로젝트의 PNG (그대로 · 크기는 Android 가 맞춤) */
     size_t iconN; unsigned char *icon = NULL;
     if (o->icon && *o->icon) {
-        char *ip = fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);
+        char *ip = o->html ? xdup(o->icon) : fmtdup("%s/%s", pd, o->icon); icon = readAll(ip, &iconN); free(ip);   /* --html 이면 지금 폴더 기준 */
         if (!icon) die("아이콘 그림이 없습니다: %s", o->icon);
         if (iconN < 8 || memcmp(icon, "\x89PNG", 4)) die("아이콘은 PNG 그림만 씁니다: %s", o->icon);
     } else {   /* --icon 이 없으면 프로젝트 아이콘 — project.jbs 의 icon = … (PNG · ICO 안의 PNG) · 없으면 icon.png */
@@ -3265,16 +3269,24 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (icon && !ipng) { free(icon); icon = NULL; }
         if (icon) printf("  아이콘: 프로젝트의 %s\n", ifrom); free(ifrom);
     }
-    int nf, net, grant; Sb html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
-    if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
+    int nf = 0, net = 0, grant = 0; Sb html = {0};
+    if (o->html) {
+        size_t hn; unsigned char *hb = readAll(o->html, &hn); if (!hb) die("HTML 파일이 없습니다: %s", o->html);
+        html.s = (char *)hb; html.n = hn;
+    } else {
+        html = gameHtml(pd, o->lang, o->ram, &nf, &net, &grant);
+        if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;
+    }
+    (void)nf; (void)grant;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
     Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net);
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
-    ZEnt e[5] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
-                  {"res/drawable/icon.png", icon ? icon : dicon, icon ? iconN : in}, {"assets/index.html", (unsigned char *)html.s, html.n} };
-    Bb body = {0}, cd = {0}, eocd = {0}; apkZip(e, 5, &body, &cd, &eocd);
+    ZEnt e[6] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
+                  {"res/drawable/icon.png", icon ? icon : dicon, icon ? iconN : in}, {"assets/index.html", (unsigned char *)html.s, html.n},
+                  {"assets/jbeditor.txt", (unsigned char *)"1", 1} };
+    Bb body = {0}, cd = {0}, eocd = {0}; apkZip(e, o->editor ? 6 : 5, &body, &cd, &eocd);
     ApkKey key; int made; apkKeyGet(&key, &made);
     Bb apk = apkSign(&body, &cd, &eocd, &key);
-    char *out = o->out ? xdup(o->out) : fmtdup("%s/%s.apk", pd, projName(pd));
+    char *out = o->out ? xdup(o->out) : o->html ? fmtdup("%s.apk", nm) : fmtdup("%s/%s.apk", pd, projName(pd));
     writeAll(out, apk.b, apk.n);
     printf("✔ 만들었습니다: %s (%.1f MB · %s · 버전 %s (%ld)%s)\n  휴대폰으로 옮겨 열면 설치됩니다 (Android 7.0 이상 · \"출처를 알 수 없는 앱\" 허용)\n",
         out, apk.n / 1048576.0, pkg, vn, vc, net ? " · 인터넷 권한" : "");
@@ -4033,7 +4045,7 @@ static void usage(void) {
          "  jdh build exe [프로젝트] [-o 파일] [--console]  Windows 실행 파일 만들기 (라이브러리 포함 · --console = 디버그 창 같이)\n"
          "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
-         "  jdh build apk [프로젝트] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
+         "  jdh build apk [프로젝트 | --html 파일 [--editor]] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
          "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
@@ -4186,6 +4198,8 @@ int main(int argc, char **argv) {
             else if (!strcmp(x, "--version-name")) dst = &o.vname; else if (!strcmp(x, "--orientation")) dst = &o.orient; else if (!strcmp(x, "--icon")) dst = &o.icon; else if (!strcmp(x, "--ram")) dst = &o.ram;
             else if (!strcmp(x, "--version-code")) { if (++i >= argc) die("--version-code 뒤에 수가 필요합니다"); o.vcode = strtol(argv[i], NULL, 10); continue; }
             else if (!strcmp(x, "--interp")) { CFN_OFF = 1; continue; }
+            else if (!strcmp(x, "--html")) dst = &o.html;
+            else if (!strcmp(x, "--editor")) { o.editor = 1; continue; }
             else if (x[0] == '-') die("알 수 없는 옵션입니다: %s", x);
             else { pj = x; continue; }
             if (++i >= argc) die("%s 뒤에 값이 필요합니다", x);
