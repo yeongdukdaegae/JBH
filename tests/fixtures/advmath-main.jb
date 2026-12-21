@@ -202,4 +202,10 @@ run{
     var int call cz1 = avM.countZeros(z ** 3 - 0.5, z = (1 + 0.3 * cosRad(3 * t)) * avM.exp(1i * t), t = 0, 2 * pi());
     gph.setPath("p", "F", z = (1 + 0.5 * cosRad(5 * t)) * avM.exp(1i * t), t = 0, 2 * pi(), "#ffe066");
     print("curve " + cv1.im + " " + cv2.im + " " + cv3.rl + " " + cv3.im + " " + cv4.rl + " " + cv4.im + " " + cz1 + " " + gph.pathCount("p"));
+    // 한 값 부정적분이 있으면 식으로 바로 (F(끝) − F(시작)) — 다항식 · 1/z² · avM.exp(일차식) · 다항식 × exp
+    var comp call ex1 = itg((z - 1i) ** 3 * 2 + 5, z = [0, 2, 2 + 1i]);
+    var comp call ex2 = itg(1 / (z * z), z = 1, 1i);
+    var comp call ex3 = itg(z * z * avM.exp(z), z = arc(0, 1, 0, 90));
+    var comp call ex4 = itg(z ** 4, z = t + 1i * t * t, t = 0, 1);
+    print("exact " + ex1 + " " + ex2 + " " + ex3 + " " + ex4 + " " + itg(1 / (z * z), z = circle(0, 1)));
 }

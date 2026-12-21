@@ -115,4 +115,7 @@ run{
     var comp call qcv = itg(1 / z, z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi());   // 곡선 경로도 256 비트 (닫힌 곡선 = 스펙트럼 사다리꼴)
     var quatro call qcvi = qcv.im;
     print("qcurve " + qcvi);
+    var comp call qex = itg(z * z * avM.exp(z), z = arc(0, 1, 0, 90));   // 식으로 바로 — e^z (z² − 2z + 2) 의 끝 − 처음
+    var quatro call qexr = qex.rl;
+    print("qexact " + qexr);
 }

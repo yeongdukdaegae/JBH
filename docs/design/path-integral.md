@@ -1,6 +1,12 @@
 # 복소 경로 적분 (설계 · 0.11.1)
 
-상태: **1 ~ 4 단계 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc · 아무 곡선 z = g(t) 의 수치 적분 (double · setQuatroMode) + `avM.residue` · `avM.countZeros` + `gph.setPath` + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid` · `paths` · `curve` · `qcurve`). 5 단계 (식으로 바로) 만 아직 설계.
+상태: **1 ~ 5 단계 모두 구현 (0.11.1)** — 직선 · 꺾은선 · circle · arc · 아무 곡선 z = g(t) 의 수치 적분 (double · setQuatroMode) + 한 값 부정적분이면 식으로 바로 + `avM.residue` · `avM.countZeros` + `gph.setPath` + 검사기 + 시험 줄 (`path` · `qpath` · `qpaths` · `resid` · `zeros` · `qresid` · `paths` · `curve` · `qcurve` · `exact` · `qexact`).
+
+5 단계에서 설계와 달라진 점:
+- 기존 부정적분 엔진 (iRec) 과 syEvC 를 쓰지 않음 — 기호 엔진이 실수 식만 다루고 z · 1i · avM.exp 를 모르기 때문. 대신 경로 적분만의 작은 펼침: f 를 항 c · zⁿ · e^(az+b) (c · a · b 복소수 · n 정수) 의 합으로 (+ − · × 는 나눠 곱함 · ÷ 는 항 하나로 · ** 는 정수 64 까지 · avM.exp 는 안이 z 의 일차식) · 256 개 항까지.
+- 항마다 부정적분: a = 0 → c e^b z^(n+1)/(n+1) · a ≠ 0, n ≥ 0 → 부분적분을 닫힌 꼴로 (e^(az+b) Σ (−1)^k n!/(n−k)! z^(n−k)/a^(k+1)). n = −1 (log) · a ≠ 0 이고 n < 0 (지수적분) 은 숫자로.
+- 음의 거듭제곱이 있으면 경로가 0 을 지나지 않을 때만 (선분 · 꺾은선 조각의 0 까지 거리 · 원 · 원호는 ||c| − r|) · 곡선은 숫자로. 닫힌 원은 0. 0 을 지나면 숫자 쪽이 "경로 위의 극" 오류를 냄.
+- double 도 계산은 CQ (256 비트) 로 하고 끝에 double 로 — 항이 적어 빠름. arc ∫ z² e^z 가 quatro 에서 mpmath 와 71 자리 · 0.01 초.
 
 4 단계에서 설계와 달라진 점:
 - z'(t) 를 기호 미분으로 구하지 않음 — 기호 엔진 (dfc) 이 실수 식만 다루고 (1i · avM.exp 를 모름) 곡선은 복소수 식이라서.

@@ -195,6 +195,7 @@
 //   itg(f(z), z = circle(0, 1))         circle (center, radius) · counterclockwise — circle(0, 1, -1) is clockwise · ∮ e^z / z dz = 2πi
 //   itg(f(z), z = arc(0, 2, 0, 180))    arc (center, radius, start angle, end angle · degrees) — end < start goes clockwise · 360° is the same as a circle
 //   itg(f(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi())   any curve z = g(t) (t is a real variable local to it · any name) — closed smooth curves use a spectral trapezoid (z' by FFT · about 1e-16 · quatro 1e-70) · open curves tanh-sinh (z' numerically · about 1e-14 · quatro 1e-60) · split itg at corners
+//   · with a single-valued antiderivative the result is exact F(end) − F(start), no quadrature — when f expands into terms c · zⁿ · e^(az+b) (polynomials · 1/z² · avM.exp(linear) · polynomial × exp · integer powers) · a closed circle gives 0 · 1/z (log) · e^z / z fall back to numbers
 //   · z is a comp variable local to this expression · the expression is a number or comp (avM.exp · avM.log · avM.sqrt · avM.conj · func functions too)
 //   · circle = trapezoid (points doubled · converges exponentially) · line · arc = tanh-sinh (1/√z infinite at an end too) — double about 1e-16 · setQuatroMode about 1e-70
 //   · a pole on the path (no principal values) · a circle crossing a branch cut (log · √) · radius 0 are errors

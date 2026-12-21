@@ -3470,7 +3470,107 @@ static Cx *pathPoints(Node *p, Node *tA, Node *tB, Env *env, int *np) {
     if (n < 2 || n > 200001) { free(z); RT(p, "경로는 점 2 ~ 200000 개입니다 (받은 점: %d개)", n); }
     *np = n; return z;
 }
+/* ── 5 단계: 한 값 부정적분이 있으면 식으로 바로 — F(끝) − F(시작) ──
+ *   f(z) 를 항 c · zⁿ · e^(a z + b) 의 합으로 펼침 (c · a · b 복소수 · n 정수 · + − × ÷ (항 하나로) · ** 정수 · avM.exp(일차식))
+ *   항마다: a = 0 이면 c z^(n+1)/(n+1) (n = −1 은 log → 숫자로) · a ≠ 0 · n ≥ 0 이면 e^(az+b) Σ (−1)^k n!/(n−k)! z^(n−k) / a^(k+1)
+ *   펼칠 수 없거나 log · 지수적분 꼴이면 0 (숫자 적분으로) · 음의 거듭제곱이 있으면 경로가 0 을 지나지 않을 때만 */
+typedef struct { CQ c, a, b; int n; } CTm;
+#define CTMAX 256
+static int nodeHasZ(Node *e) {
+    if (!e) return 0;
+    if (e->k == N_ID && e->name && !strcmp(e->name, "z")) return 1;
+    if (nodeHasZ(e->a) || nodeHasZ(e->b)) return 1;
+    if (e->k == N_CALL || e->k == N_MAT) for (int i = 0; i < e->args.n; i++) if (nodeHasZ(e->args.v[i])) return 1;
+    return 0;
+}
+static int cqZero(CQ z) { return z.r.c == 0 && z.i.c == 0; }
+static CQ ctConst(Node *e, Env *env) { return JB_QMODE ? ptQ(e, env) : ({ Cx z = ptD(e, env); cqD(z.r, z.i); }); }
+static int ctMulL(CTm *x, int nx, CTm *y, int ny, CTm *o) {
+    if ((long)nx * ny > CTMAX) return -1;
+    int n = 0; for (int i = 0; i < nx; i++) for (int j = 0; j < ny; j++) o[n++] = (CTm){cqMul(x[i].c, y[j].c), cqAdd(x[i].a, y[j].a), cqAdd(x[i].b, y[j].b), x[i].n + y[j].n};
+    return n;
+}
+static int ctOf(Node *e, Env *env, CTm *o) {
+    if (!nodeHasZ(e)) { o[0] = (CTm){ctConst(e, env), cqD(0, 0), cqD(0, 0), 0}; return 1; }
+    if (e->k == N_ID) { o[0] = (CTm){cqD(1, 0), cqD(0, 0), cqD(0, 0), 1}; return 1; }
+    if (e->k == N_UN && (e->op == '-' || e->op == '+')) { int n = ctOf(e->a, env, o); if (n > 0 && e->op == '-') for (int i = 0; i < n; i++) o[i].c = cqSc(o[i].c, q_d(-1)); return n; }
+    if (e->k == N_BIN) {
+        CTm *x = jb_alloc(sizeof(CTm) * CTMAX), *y = jb_alloc(sizeof(CTm) * CTMAX); int nx = ctOf(e->a, env, x), ny = -1, n = -1;
+        if (nx < 0) goto done;
+        if (e->op == 'P') {
+            if (nodeHasZ(e->b)) goto done;
+            double k = q_tod(ctConst(e->b, env).r); if (k != floor(k) || fabs(k) > 64) goto done;
+            if (k < 0) { if (nx != 1 || cqZero(x[0].c)) goto done; x[0] = (CTm){cqDiv(cqD(1, 0), x[0].c), cqSc(x[0].a, q_d(-1)), cqSc(x[0].b, q_d(-1)), -x[0].n}; k = -k; }
+            CTm *r = jb_alloc(sizeof(CTm) * CTMAX), *t = jb_alloc(sizeof(CTm) * CTMAX); int nr = 1; r[0] = (CTm){cqD(1, 0), cqD(0, 0), cqD(0, 0), 0};
+            for (int i = 0; i < (int)k && nr >= 0; i++) { nr = ctMulL(r, nr, x, nx, t); if (nr >= 0) memcpy(r, t, sizeof(CTm) * (size_t)nr); }
+            if (nr >= 0) memcpy(o, r, sizeof(CTm) * (size_t)nr); n = nr; free(r); free(t); goto done;
+        }
+        ny = ctOf(e->b, env, y); if (ny < 0) goto done;
+        if (e->op == '+' || e->op == '-') { if (nx + ny > CTMAX) goto done; memcpy(o, x, sizeof(CTm) * (size_t)nx); for (int i = 0; i < ny; i++) { o[nx + i] = y[i]; if (e->op == '-') o[nx + i].c = cqSc(y[i].c, q_d(-1)); } n = nx + ny; goto done; }
+        if (e->op == '*') { n = ctMulL(x, nx, y, ny, o); goto done; }
+        if (e->op == '/') { if (ny != 1 || cqZero(y[0].c)) goto done; y[0] = (CTm){cqDiv(cqD(1, 0), y[0].c), cqSc(y[0].a, q_d(-1)), cqSc(y[0].b, q_d(-1)), -y[0].n}; n = ctMulL(x, nx, y, 1, o); goto done; }
+    done:
+        free(x); free(y); return n;
+    }
+    if (e->k == N_CALL && e->avmQ && !strcmp(e->name, "exp") && e->args.n == 1) {   /* avM.exp(a z + b) */
+        CTm *x = jb_alloc(sizeof(CTm) * CTMAX); int nx = ctOf(e->args.v[0], env, x); CQ a = cqD(0, 0), b = cqD(0, 0); int ok = nx > 0;
+        for (int i = 0; ok && i < nx; i++) { if (!cqZero(x[i].a) || !cqZero(x[i].b) || x[i].n < 0 || x[i].n > 1) ok = 0; else if (x[i].n) a = cqAdd(a, x[i].c); else b = cqAdd(b, x[i].c); }
+        free(x); if (!ok) return -1;
+        o[0] = (CTm){cqD(1, 0), a, b, 0}; return 1;
+    }
+    return -1;
+}
+static CQ cqPowI(CQ z, int n) { if (n < 0) return cqDiv(cqD(1, 0), cqPowI(z, -n)); CQ r = cqD(1, 0); while (n) { if (n & 1) r = cqMul(r, z); z = cqMul(z, z); n >>= 1; } return r; }
+static CQ ctF(CTm *t, int n, CQ z) {   /* 부정적분 F(z) */
+    CQ S = cqD(0, 0);
+    for (int i = 0; i < n; i++) {
+        if (cqZero(t[i].a)) { S = cqAdd(S, cqMul(cqMul(t[i].c, cqExp(t[i].b)), cqSc(cqPowI(z, t[i].n + 1), q_div(q_d(1), q_d(t[i].n + 1))))); continue; }
+        CQ E = cqMul(t[i].c, cqExp(cqAdd(cqMul(t[i].a, z), t[i].b))), P = cqD(0, 0), ia = cqDiv(cqD(1, 0), t[i].a), ak = ia; Q256 fac = q_d(1);
+        for (int k = 0; k <= t[i].n; k++) { CQ term = cqMul(cqSc(cqPowI(z, t[i].n - k), fac), ak); P = k & 1 ? cqSub(P, term) : cqAdd(P, term); fac = q_mul(fac, q_d(t[i].n - k)); ak = cqMul(ak, ia); }
+        S = cqAdd(S, cqMul(E, P));
+    }
+    return S;
+}
+static int segNear0(Cx A, Cx B) {   /* 선분 A → B 가 0 을 (거의) 지나는가 */
+    Cx d = cSub(B, A); double L2 = d.r * d.r + d.i * d.i, t = L2 > 0 ? -(A.r * d.r + A.i * d.i) / L2 : 0; t = fmin(1, fmax(0, t));
+    return cAbs(cAdd(A, cMul(d, CX(t, 0)))) <= 1e-9 * fmax(1, fmax(cAbs(A), cAbs(B)));
+}
+static int exactPath(Node *e, Env *env, CQ *res) {
+    Node *fe = e->args.v[0], *p = e->args.v[1];
+    CTm *t = jb_alloc(sizeof(CTm) * CTMAX); int n = ctOf(fe, env, t), neg = 0;
+    if (n <= 0) { free(t); return 0; }
+    for (int i = 0; i < n; i++) { if (cqZero(t[i].c)) continue; if (cqZero(t[i].a) ? t[i].n == -1 : t[i].n < 0) { free(t); return 0; } if (t[i].n < 0) neg = 1; }
+    CQ A, B;
+    if (e->args.n == 4 && e->args.v[2]->argKey) {   /* 곡선: 끝점만 (0 을 지나는지 모르므로 음의 거듭제곱이면 숫자로) */
+        if (neg) { free(t); return 0; }
+        Pc P; memset(&P, 0, sizeof P); curOpen(&P, p, e->args.v[2]->argKey, env);
+        if (JB_QMODE) { A = curQ(&P, evQ(e->args.v[2], env)); B = curQ(&P, evQ(e->args.v[3], env)); }
+        else { Cx a = curD(&P, evn(e->args.v[2], env)), b = curD(&P, evn(e->args.v[3], env)); A = cqD(a.r, a.i); B = cqD(b.r, b.i); }
+        curClose(&P);
+    } else if (e->args.n == 3) { A = ctConst(p, env); B = ctConst(e->args.v[2], env); if (neg && segNear0(CX(q_tod(A.r), q_tod(A.i)), CX(q_tod(B.r), q_tod(B.i)))) { free(t); return 0; } }
+    else if (isPathCall(p, "circle") || isPathCall(p, "arc")) {
+        Node **R = p->args.v; CQ c = ctConst(R[0], env); Q256 r = JB_QMODE ? evQ(R[1], env) : q_d(evn(R[1], env)); double rd = q_tod(r);
+        if (!(rd > 0) || !isfinite(rd)) { free(t); return 0; }   /* 반지름 오류는 숫자 쪽이 알림 */
+        if (neg && fabs(q_tod(cqAbs(c)) - rd) <= 1e-9 * fmax(1, rd)) { free(t); return 0; }
+        if (p->name[0] == 'c') { if (p->args.n > 2) { double dv = evn(R[2], env); if (dv != 1 && dv != -1) { free(t); return 0; } } free(t); *res = cqD(0, 0); return 1; }   /* 닫힌 원 = 0 */
+        Q256 k = q_div(q_pi(), q_d(180)), th0 = q_mul(JB_QMODE ? evQ(R[2], env) : q_d(evn(R[2], env)), k), th1 = q_mul(JB_QMODE ? evQ(R[3], env) : q_d(evn(R[3], env)), k);
+        if (!isfinite(q_tod(th0)) || !isfinite(q_tod(th1))) { free(t); return 0; }
+        A = cqAdd(c, CQv(q_mul(r, q_cos(th0, 0)), q_mul(r, q_sin(th0, 0)))); B = cqAdd(c, CQv(q_mul(r, q_cos(th1, 0)), q_mul(r, q_sin(th1, 0))));
+    } else {   /* 꺾은선: 처음 · 끝 (음의 거듭제곱이면 조각마다 0 을 피하는지) */
+        int m = 0; CQ *pts = NULL;
+        if (p->k == N_MAT) { m = p->args.n; pts = jb_alloc(sizeof(CQ) * (size_t)(m ? m : 1)); for (int i = 0; i < m; i++) pts[i] = ctConst(p->args.v[i], env); }
+        else { Value L = ev(p, env); if (L.k != V_LIST) { v_free(&L); free(t); return 0; } m = L.u.l->n; pts = jb_alloc(sizeof(CQ) * (size_t)(m ? m : 1)); for (int i = 0; i < m; i++) pts[i] = cqOfV(L.u.l->items[i], p, "꺾은선의 점"); v_free(&L); }
+        if (m < 2) { free(pts); free(t); return 0; }
+        for (int i = 0; neg && i + 1 < m; i++) if (segNear0(CX(q_tod(pts[i].r), q_tod(pts[i].i)), CX(q_tod(pts[i + 1].r), q_tod(pts[i + 1].i)))) { free(pts); free(t); return 0; }
+        A = pts[0]; B = pts[m - 1]; free(pts);
+    }
+    if (!cqFin(A) || !cqFin(B)) { free(t); return 0; }
+    CQ r = cqSub(ctF(t, n, B), ctF(t, n, A)); free(t);
+    if (!cqFin(r)) return 0;
+    *res = r; return 1;
+}
 static Value pathQuery(Node *e, Env *env) {
+    { CQ r; if (exactPath(e, env, &r)) return JB_QMODE ? cqVal(r) : cxVal(CX(q_tod(r.r), q_tod(r.i))); }   /* 한 값 부정적분 → 식으로 바로 */
     Node *fe = e->args.v[0], *p = e->args.v[1]; int Q = JB_QMODE;
     Pc pcs[1]; Pf F; Cx S = CX(0, 0); CQ SQ = cqD(0, 0);
     if (e->args.n == 4 && e->args.v[2]->argKey) {   /* 아무 곡선 z = g(t), t = t0, t1 — 4 조각 (quatro 1 조각) 으로 tanh-sinh */
