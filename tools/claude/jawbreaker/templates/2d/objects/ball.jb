@@ -1,0 +1,22 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+Use rules call rl;
+// ball.jb — 공: 떨어지다가 판 높이에서 받았는지 보고 점수를 바꾼 뒤 다시 위로
+var public int call score;
+func drop(){
+    obj.ball.Xpos = jaw.random(-300, 300);
+    obj.ball.Ypos = 300;
+    col.setVelocity("ball", [0, 0]);
+}
+run{
+    dis.setObjCyl([0, 300], "ball", 20, "#ff5d8f");
+    col.setCollider([0, 300], [40, 40], "ball", 0.9, true);
+    loop{
+        if [obj.ball.Ypos < -270]{
+            if [rl.caught(obj.ball.Xpos, obj.pad.Xpos)]{ score += 1; } else{ score = 0; }
+            drop();
+        }
+        dis.waitF(1);
+    }
+}

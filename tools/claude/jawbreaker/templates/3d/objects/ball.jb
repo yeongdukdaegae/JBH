@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+// ball.jb — 공: Space 를 누르면 탑 쪽으로 던짐
+run{
+    oje.setSphere([-6, 1, 0], [1.2, 1.2, 1.2], "ball", "#ff5d8f");
+    jook.setBall([-6, 1, 0], 0.6, "ball", 0.5, true);
+    loop{
+        if [jaw.isKeyInput("space")]{ jook.setVelocity("ball", [12, 3, 0]); }
+        oje.waitF(1);
+    }
+}

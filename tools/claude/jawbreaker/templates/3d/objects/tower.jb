@@ -1,0 +1,10 @@
+Use obJector call oje;
+Use build call bd;
+// tower.jb — 상자 셋을 쌓음
+run{
+    var int call k = 0;
+    loop [k < 3]{
+        bd.box([0, 0.5 + k, 0], [1, 1, 1], "c" + k, "#ffd166", 0.2, true);
+        k += 1;
+    }
+}

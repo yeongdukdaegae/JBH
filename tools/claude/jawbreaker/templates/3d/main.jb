@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+// main.jb — 시작점: 3D 화면 · 빛 · 카메라를 켜고 나머지 파일을 setup 으로 같이 돌림
+//   world/floor.jb   바닥 (고정된 물리 몸)
+//   objects/tower.jb 쌓인 상자들
+//   objects/ball.jb  Space 로 던지는 공
+//   lib/build.jbl    상자 하나 (그림 + 물리) 를 만드는 함수 (Lib id build)
+run{
+    glm.setGL();
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setLight([-0.5, 1, 0.4], 1);
+    oje.setCamera([0, 5, 14], [0, 1, 0]);
+    jaw.setup("world/floor.jb");
+    jaw.setup("objects/tower.jb");
+    jaw.setup("objects/ball.jb");
+}

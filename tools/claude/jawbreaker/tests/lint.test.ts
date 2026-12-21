@@ -17,6 +17,7 @@ describe('문법 실수 (엔진 0.10.2 의 검사기도 잡지만, 고칠 방법
     ['console', 'console.log(k);'],
     ['sleep', 'sleep(10);'],
     ['to-string', 'print(str(k));'],
+    ['not-in-bracket', 'if [not [on]]{ print(1); }'],
   ]
   for (const [rule, body] of cases) test(rule, () => expect(rules(inRun(body))).toContain(rule))
 
@@ -53,6 +54,7 @@ describe('맞는 코드에는 아무것도 내지 않음', () => {
       '  loop [for (3)]{ print("n " + fails); }',
       '  loop{ if [jaw.isKeyInput("space") || jaw.isKeyInput(" ") || jaw.isKeyInput("F1")]{ break(); } dis.waitF(1); }',
       '  print("%fails%점 // 주석 아님 while for (") ; // while k++',
+      '  if not [fails == 0]{ print(1); }',
       '  /* return x; */ return();',
       '}',
     ].join('\n')

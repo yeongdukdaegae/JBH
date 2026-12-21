@@ -44,8 +44,23 @@ export function codeOnly(line: string): string {
   return out
 }
 
+/** 줄에서 `//` 주석만 지운 글 (문자열은 그대로) */
+export function noComment(line: string): string {
+  let inStr = false
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]
+    if (inStr) {
+      if (c === '\\') i++
+      else if (c === '"') inStr = false
+    } else if (c === '"') inStr = true
+    else if (c === '/' && line[i + 1] === '/') return line.slice(0, i)
+  }
+
+  return line
+}
+
 /** 여러 줄 주석 (`/* … *\/`) 을 지운 줄들 (줄 수는 그대로) */
-function stripBlockComments(lines: readonly string[]): string[] {
+export function stripBlockComments(lines: readonly string[]): string[] {
   let inBlock = false
 
   return lines.map(raw => {
@@ -105,6 +120,12 @@ const LINE_RULES: readonly LineRule[] = [
   },
   { id: 'break', severity: 'error', test: /\bbreak\s*;/, message: 'break; → break();' },
   { id: 'continue', severity: 'error', test: /\bcontinue\b/, message: 'continue 는 없음 → 반복의 처음으로는 return();' },
+  {
+    id: 'not-in-bracket',
+    severity: 'error',
+    test: /\[\s*not\s*\[/,
+    message: '[not [x]] 의 안쪽 [x] 는 행렬로 읽힘 (검사기는 「행렬에는 ! 를 쓸 수 없습니다」) → if not [x]{ … } (not 을 대괄호 밖에) 또는 if [x == false]{ … }',
+  },
   { id: 'let-const', severity: 'error', test: /^\s*(let|const)\s+[A-Za-z_]\w*\s*=/, message: 'let · const 는 없음 → var int call 이름 = 값;' },
   {
     id: 'type-name',

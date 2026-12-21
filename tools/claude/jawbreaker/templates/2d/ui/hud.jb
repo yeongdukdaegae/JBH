@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// hud.jb — 점수 글자 (score 가 바뀌면 다시 씀)
+var public int call score;
+run{
+    dis.setText([0, 320], "점수 0", "score", 28, false, "#ffffff");
+    var int call shown = 0;
+    loop{
+        if [score != shown]{ shown = score; obj.score.Text = "점수 " + score; }
+        dis.waitF(1);
+    }
+}

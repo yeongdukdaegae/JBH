@@ -1,0 +1,6 @@
+Use obJector call oje;
+Use build call bd;
+// floor.jb — 바닥: 움직이지 않는 판
+run{
+    bd.box([0, -0.5, 0], [20, 1, 20], "floor", "#3a3f4b", 0, false);
+}

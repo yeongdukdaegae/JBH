@@ -1,0 +1,3 @@
+jbs 1
+name = {{NAME}}
+main = main.jb

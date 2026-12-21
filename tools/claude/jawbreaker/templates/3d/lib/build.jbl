@@ -1,0 +1,9 @@
+Lib id build;
+Use obJector call oje;
+Use jook call jook;
+// build — 그림과 물리를 같은 id 로 함께 만드는 함수
+func box(matrix[1, 3] at, matrix[1, 3] size, string id, string color, float bounce, bit moves){
+    oje.setCube(at, size, id, color);
+    jook.setBox(at, size, id, bounce, moves);
+    if [moves == false]{ jook.setAnchor(id, true); }
+}

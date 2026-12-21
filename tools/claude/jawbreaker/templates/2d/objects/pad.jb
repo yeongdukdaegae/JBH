@@ -1,0 +1,13 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use rules call rl;
+// pad.jb — 판: ← → 로 움직임 (화면 밖으로 나가지 않게)
+run{
+    dis.setObject([0, -300], "pad", [160, 24], "#4de2b4");
+    loop{
+        if [jaw.isKeyInput("left")]{ obj.pad.Xpos -= 8; }
+        if [jaw.isKeyInput("right")]{ obj.pad.Xpos += 8; }
+        obj.pad.Xpos = rl.clampX(obj.pad.Xpos);
+        dis.waitF(1);
+    }
+}
