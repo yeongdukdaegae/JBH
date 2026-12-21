@@ -1,0 +1,9 @@
+{
+  "name": "jawbreaker",
+  "version": "0.1.0",
+  "description": "JawBreaker 게임 프로젝트 작성 도우미: 규칙 주입 · 고칠 때마다 린트 + 엔진 검사 · /jb-new · /jb-check",
+  "author": {
+    "name": "JawBreaker"
+  },
+  "license": "Apache-2.0"
+}
