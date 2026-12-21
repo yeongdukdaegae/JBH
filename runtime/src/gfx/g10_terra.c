@@ -44,7 +44,8 @@ static int terCall(Node *c, Env *env, const char *n) {
         v_free(&v);
         snprintf(SKY_CLOUD.tex, sizeof SKY_CLOUD.tex, "%s", p); free(p); SKY_CLOUD.h = h; SKY_CLOUD.dir[0] = d[0]; SKY_CLOUD.dir[1] = d[1]; SKY_CLOUD.rate = rt; SKY_CLOUD.on = 1; redraw(); return S_OK;
     }
-    if (!(IS("waveAt") || IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt"))) ter_bake_pause();   /* 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
+    static int hw = -1; if (hw < 0) hw = getenv("JDH_HPAUSE") != NULL;
+    if (!(IS("waveAt") || IS("heightAt") || IS("slopeAt") || IS("scatterCount") || IS("caveAt") || (!hw && (IS("setHeight") || IS("raise") || IS("flatten") || IS("smooth"))))) ter_bake_pause();   /* 높이만 바꾸는 명령은 뒤 굽기를 멈추지 않음 (배열 크기 그대로 · 바뀐 조각은 ver 로 다시 구움) · JDH_HPAUSE=1 = 예전 */   /* 지형을 바꾸는 명령: 뒤 스레드 굽기가 끝나길 기다리고 멈춤 (다음 그리기에서 풀림) */
     if (IS("setSquareMode")) {   /* tra.setSquareMode(bit) — 겹 그림 경계를 칸 단위 네모로 (전역 · 이미 만든 지형도 다시 구움) */
         extern int TER_SQUARE; int v = numArg(c->args.v[0], env) != 0; if (v != TER_SQUARE) { TER_SQUARE = v; for (int i = 0; i < nTERS; i++) ter_retex(TERS[i]); redraw(); } return S_OK;
     }

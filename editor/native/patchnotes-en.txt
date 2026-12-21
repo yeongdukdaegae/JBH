@@ -1,3 +1,11 @@
+0.10.6
+Added
+- jdh build apk --html file [--editor] — packs one HTML file into an Android app · --editor for editors (resizes with the on-screen keyboard · file picking · downloads open a save dialog · outside links open in the browser) — used to run JawBreaker Lite as an Android app
+- New file icons: .js · .mjs (purple Js) · .json · .yml · .yaml (magenta braces) · .txt · .md · .log · .csv · .ini · .cfg · .xml (empty icon with the same frame) — used as default only when no other program owns the type
+Fixed
+- jaw.saveExFile refused docx · xlsx in HTML · APK (a zip-based document was judged 'not docx') · the EXE did not check the content — docx · xlsx · pptx · odt · ods · odp · epub now pass only when the content is a zip
+- per-file icons (.jb · .jbl · .jbs · .c · .cpp) did not show in Explorer — after install .jb · .jbl · .jbs show the JawBreaker icons right away · C · C++ only when no other program is their default · the two JawBreaker entries in 'Open with' are now one
+- Terra: height commands (setHeight · raise · flatten · smooth) waited for the background terrain bake to finish, freezing other runs for 0.2–0.9 s · commands that rebuild terrain now stop the running bake instead of waiting · uploading user mipmaps (setPoliageMipmap) could crash the GPU driver · calling setFullscreen before the window existed made the window flip in and out of fullscreen · tra.setHeight is about 4.5× faster (chunk height ranges are no longer rescanned on every call) · GL: terrain chunks being sculpted re-upload their mesh at most every 80 ms, and the texture upload budget follows the average frame (one stalled frame no longer made the next upload several MB)
 0.10.5
 Added
 - Canvas input boxes: can.setInputBox([x, y], [w, h], "id", "placeholder", color) — a text input box on the screen (click to focus · blinking caret · selection · copy · paste · IME · Tab to the next box · Enter = can.input.id.done) · content can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · while focused isKeyInput returns 0 for typing keys · HTML uses the device IME · on-screen keyboard

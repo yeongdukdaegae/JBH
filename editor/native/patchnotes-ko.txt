@@ -1,3 +1,11 @@
+0.10.6
+추가
+- jdh build apk --html 파일 [--editor] — HTML 파일 하나를 안드로이드 앱으로 묶음 · --editor 는 편집기용 (화면 키보드에 맞춰 크기 조절 · 파일 고르기 · 내려받기는 저장 창 · 바깥 링크는 브라우저) — JawBreaker Lite 를 안드로이드 앱으로 쓰는 데 씀
+- 새 파일 아이콘: .js · .mjs (보라 Js) · .json · .yml · .yaml (자홍 중괄호) · .txt · .md · .log · .csv · .ini · .cfg · .xml (같은 테두리의 빈 아이콘) — 다른 프로그램이 기본으로 잡고 있지 않을 때만 기본으로
+고침
+- jaw.saveExFile 이 HTML · APK 에서 docx · xlsx 저장을 거절하던 문제 (속이 zip 인 문서를 'docx 아님' 으로 판단) · EXE 는 내용을 검사하지 않던 문제 — 이제 docx · xlsx · pptx · odt · ods · odp · epub 는 내용이 zip 이어야 통과
+- 파일별 아이콘 (.jb · .jbl · .jbs · .c · .cpp) 이 탐색기에 안 보이던 문제 — 설치하면 .jb · .jbl · .jbs 는 바로 JawBreaker 아이콘 · C · C++ 는 다른 프로그램이 기본으로 잡고 있지 않을 때만 · 「연결 프로그램」의 JawBreaker 항목이 둘이던 것 하나로
+- Terra: 높이를 바꾸는 명령 (setHeight · raise · flatten · smooth) 이 뒤에서 굽는 지형 그림이 끝날 때까지 기다려 다른 run 까지 0.2 ~ 0.9 초 멈추던 것 · 지형을 새로 만드는 명령도 굽던 일을 바로 그만두게 해 기다림이 짧아짐 · 사용자 밉맵 (setPoliageMipmap) 을 올릴 때 GPU 드라이버가 멈추던 것 · 창을 만들기 전에 setFullscreen 을 부르면 창이 전체 화면을 오락가락하던 것 · tra.setHeight 한 번이 약 4.5 배 빨라짐 (조각 높이 범위를 매번 다시 훑지 않음) · GL: 깎는 중인 지형 조각의 메쉬는 80 ms 에 한 번만 다시 올리고, 한 번 멈춘 프레임 뒤에 지형 그림 올림량이 수 MB 로 불어나던 것을 평균 프레임 기준으로 바꿈
 0.10.5
 추가
 - Canvas 입력칸: can.setInputBox([x, y], [w, h], "id", "안내 글", 색) — 화면에 글자 입력칸 (누르면 고름 · 깜박이는 커서 · 고르기 · 복사 · 붙여넣기 · 한글 입력기 · Tab 으로 다음 칸 · Enter = can.input.id.done) · 내용 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 고른 동안 isKeyInput 은 글자 키에 0 · HTML 은 기기 입력기 · 화면 키보드

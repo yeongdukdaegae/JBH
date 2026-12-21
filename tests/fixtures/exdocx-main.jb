@@ -1,0 +1,10 @@
+Use jawbreaker call jaw;
+run{
+    var data call d;
+    jaw.openExFile("exout/in.zip", "zip") as ("d");
+    jaw.saveExFile(d, "exout/ok.docx");
+    print("dx zip ok");
+    jaw.saveExFile(d, "docx|xlsx");
+    print("dx pick " + jaw.exFile);
+    jaw.saveExFile("plain", "exout/bad.docx");
+}

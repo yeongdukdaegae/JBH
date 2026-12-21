@@ -221,7 +221,7 @@
 //   jaw.overWriteFile(値, "パス"); 値のバイトでファイルを上書き · 書く場所は genJson と同じ
 //   jaw.openExFile("png|jpg") as ("変数"); 選択ウィンドウで外部ファイルを開き data · string 変数に入れる (キャンセルならそのまま)
 //   jaw.openExFile("C:/フォルダ/a.png", ("png")) as ("変数"); そのパスの外部ファイルを開く · EXE のみ (HTML · APK は選択ウィンドウのみ)
-//     種類の検査: 選べる種類でない、または拡張子と内容が違うとエラー (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip)
+//     種類の検査: 選べる種類でない、または拡張子と内容が違うとエラー (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip · docx · xlsx · pptx · odt · ods · odp · epub (中身は zip))
 //   jaw.updateExFile(値); openExFile · saveExFile で開いたファイルにもう一度書く (HTML は対応ブラウザ · それ以外は同じ名前でダウンロード)
 //   jaw.saveExFile(値, "png|jpg"); 保存ウィンドウで新しいファイルを作って書く · jaw.saveExFile(値, "C:/フォルダ/a.png"); そのパスに新しく書く (EXE のみ) · その後 updateExFile で書ける
 //   jaw.exFile  今開いている外部ファイル (EXE = フルパス · HTML = 名前 · なければ "")

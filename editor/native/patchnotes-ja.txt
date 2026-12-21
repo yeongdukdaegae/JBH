@@ -1,3 +1,11 @@
+0.10.6
+追加
+- jdh build apk --html ファイル [--editor] — HTML ファイル 1 つを Android アプリにまとめる · --editor はエディタ用 (画面キーボードに合わせて大きさ調整 · ファイル選択 · ダウンロードは保存ダイアログ · 外部リンクはブラウザ) — JawBreaker Lite を Android アプリとして使うため
+- 新しいファイルアイコン: .js · .mjs (紫の Js) · .json · .yml · .yaml (マゼンタの波かっこ) · .txt · .md · .log · .csv · .ini · .cfg · .xml (同じ枠の空アイコン) — 他のプログラムが既定になっていないときだけ既定に
+修正
+- jaw.saveExFile が HTML · APK で docx · xlsx の保存を拒否していた問題 (中身が zip の文書を 'docx ではない' と判定) · EXE は中身を検査していなかった問題 — docx · xlsx · pptx · odt · ods · odp · epub は中身が zip のときだけ通る
+- ファイルごとのアイコン (.jb · .jbl · .jbs · .c · .cpp) がエクスプローラーに出なかった問題 — インストール後 .jb · .jbl · .jbs はすぐ JawBreaker のアイコン · C · C++ は他のプログラムが既定になっていないときだけ · 「プログラムから開く」の JawBreaker 項目 2 つを 1 つに
+- Terra: 高さを変える命令 (setHeight · raise · flatten · smooth) が裏の地形テクスチャ焼き込みの終わりを待ち、他の run まで 0.2〜0.9 秒止まっていた問題 · 地形を作り直す命令も焼き込みをすぐ中断するので待ちが短く · ユーザーミップマップ (setPoliageMipmap) の転送で GPU ドライバーが落ちることがあった問題 · ウィンドウ作成前に setFullscreen を呼ぶと全画面が切り替わり続けた問題 · tra.setHeight 1 回が約 4.5 倍速く (チャンクの高さ範囲を毎回走査しない) · GL: 編集中の地形チャンクのメッシュ再転送は 80 ms に 1 回まで・テクスチャ転送量は平均フレーム基準に (1 回止まったフレームの後に数 MB 送って再び止まっていた問題)
 0.10.5
 追加
 - Canvas 入力欄: can.setInputBox([x, y], [w, h], "id", "案内文", 色) — 画面に文字入力欄 (押すと選択 · 点滅カーソル · 範囲選択 · コピー · 貼り付け · IME · Tab で次の欄 · Enter = can.input.id.done) · 内容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 選択中 isKeyInput は文字キーに 0 · HTML は端末の IME · 画面キーボード

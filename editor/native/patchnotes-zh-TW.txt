@@ -1,3 +1,11 @@
+0.10.6
+新增
+- jdh build apk --html 檔案 [--editor] — 把一個 HTML 檔案打包成 Android 應用程式 · --editor 用於編輯器 (隨螢幕鍵盤調整大小 · 選擇檔案 · 下載時開啟儲存對話框 · 外部連結用瀏覽器開啟) — 用於把 JawBreaker Lite 當作 Android 應用程式使用
+- 新檔案圖示: .js · .mjs (紫色 Js) · .json · .yml · .yaml (洋紅大括號) · .txt · .md · .log · .csv · .ini · .cfg · .xml (同樣邊框的空圖示) — 僅當沒有其他程式作為預設時才設為預設
+修復
+- jaw.saveExFile 在 HTML · APK 中拒絕儲存 docx · xlsx 的問題 (把內部為 zip 的文件判斷為「不是 docx」) · EXE 不檢查內容的問題 — 現在 docx · xlsx · pptx · odt · ods · odp · epub 只有內容為 zip 時才通過
+- 檔案圖示 (.jb · .jbl · .jbs · .c · .cpp) 在檔案總管中不顯示的問題 — 安裝後 .jb · .jbl · .jbs 立即顯示 JawBreaker 圖示 · C · C++ 僅在沒有其他程式作為預設時 · 「開啟檔案」中的兩個 JawBreaker 項目合併為一個
+- Terra：改變高度的命令 (setHeight · raise · flatten · smooth) 會等待背景地形烘焙完成，使其他 run 也停頓 0.2–0.9 秒 · 重建地形的命令現在會立即中止正在進行的烘焙 · 上傳使用者 mipmap (setPoliageMipmap) 時 GPU 驅動可能當機 · 在視窗建立前呼叫 setFullscreen 會使視窗反覆切換全螢幕 · tra.setHeight 單次約快 4.5 倍 (不再每次重新掃描區塊高度範圍) · GL：正在雕刻的地形塊網格最多每 80 ms 重新上傳一次，紋理上傳量按平均幀計算（一次卡頓後下一幀上傳數 MB 又卡住的問題）
 0.10.5
 新增
 - Canvas 輸入框: can.setInputBox([x, y], [w, h], "id", "提示文字", 顏色) — 螢幕上的文字輸入框 (點擊選取 · 閃爍游標 · 選取 · 複製 · 貼上 · 輸入法 · Tab 到下一個 · Enter = can.input.id.done) · 內容 can.input.id.text · can.setInputMode (text · number · password · multi) · setInputMax · setInputText · focusInput · can.FocusedInput · 選取期間 isKeyInput 對輸入鍵回傳 0 · HTML 使用裝置輸入法 · 螢幕鍵盤

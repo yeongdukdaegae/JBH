@@ -51,6 +51,13 @@ void ter_dirty(Terra *T, int i0, int j0, int i1, int j1) {
     }
     int c0 = (i0 > 0 ? i0 - 2 : 0) / TER_CH, c1 = (i1 + 1) / TER_CH, r0 = (j0 > 0 ? j0 - 2 : 0) / TER_CH, r1 = (j1 + 1) / TER_CH;
     if (c1 >= T->cnx) c1 = T->cnx - 1; if (r1 >= T->cnz) r1 = T->cnz - 1;
+    static int full = -1; if (full < 0) full = getenv("JDH_TDFULL") != NULL;
+    if (i0 == i1 && j0 == j1 && !full) {   /* 꼭짓점 하나 (setHeight): 높이 범위는 넓히기만 (다시 훑지 않음 · 범위는 가림 · 자르기에만 쓰여 넉넉해도 됨) */
+        float y = T->h[(size_t)j0 * T->nx + i0];
+        for (int r = r0; r <= r1; r++) for (int c = c0; c <= c1; c++) { TerChunk *C = &T->ch[r * T->cnx + c]; C->ver++; TER_SHAPE_GEN++;
+            if (i0 >= c * TER_CH && i0 <= c * TER_CH + TER_CH && j0 >= r * TER_CH && j0 <= r * TER_CH + TER_CH) { if (y < C->ymin) C->ymin = y; if (y > C->ymax) C->ymax = y; } }
+        return;
+    }
     for (int r = r0; r <= r1; r++) for (int c = c0; c <= c1; c++) {
         TerChunk *C = &T->ch[r * T->cnx + c]; C->ver++; TER_SHAPE_GEN++;
         float lo = 1e30f, hi = -1e30f; int ia = c * TER_CH, ib = ia + TER_CH, ja = r * TER_CH, jb = ja + TER_CH; if (ib > T->nx - 1) ib = T->nx - 1; if (jb > T->nz - 1) jb = T->nz - 1;
@@ -281,11 +288,12 @@ void ter_grass_far(Terra *T, int cx, int cz, unsigned char *out) {
         for (int e = 0; e < 3; e++) o[e] = (unsigned char)fmin(255, c[e] / cov * 1.05 + 0.5); o[3] = (unsigned char)(a * 255 + 0.5);
     }
 }
+static void *volatile TB_JOBX; static volatile int TB_ABT;   /* 뒤 스레드가 굽는 중인 일 · 1 = 그만 (지형을 바꾸는 명령이 끝까지 기다리지 않게) */
 typedef struct { double tw, lodK[8]; const float *NZ; Terra *T; int ia, ja, cw, chh, res, r0, g0, b0, anyImg; unsigned char *out; const float *W; double gt[8][4]; int perTx, sg; const float *Wf; double avgL[8], hbD; } BkX;
 int TER_SQUARE;   /* tra.setSquareMode — 겹 그림 경계를 칸 단위로 (칸마다 몫이 가장 큰 겹 하나 · 섞지 않음) */
 static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 (일꾼 스레드에서 나눠 · 읽기만) */
     BkX *X = cx_; Terra *T = X->T; int ia = X->ia, ja = X->ja, cw = X->cw, chh = X->chh, res = X->res, r0 = X->r0, g0 = X->g0, b0 = X->b0; unsigned char *out = X->out; const float *W = X->W; double (*gt)[4] = X->gt;
-    for (int ty = y0; ty < y1; ty++) for (int tx = 0; tx < res; tx++) {
+    for (int ty = y0; ty < y1; ty++) { if (TB_ABT && X == TB_JOBX) return; for (int tx = 0; tx < res; tx++) {
         double fi = (tx + 0.5) / res * cw, fj = (ty + 0.5) / res * chh; int i = (int)fi, j = (int)fj; if (i > cw - 1) i = cw - 1; if (j > chh - 1) j = chh - 1;
         double u = fi - i, v = fj - j; const float *a = W + (j * (cw + 1) + i) * 8, *b = a + 8, *c = a + (cw + 1) * 8, *d = c + 8;
         double wx = T->lo[0] + (ia + fi) * T->dx, wz = T->lo[2] + (ja + fj) * T->dz, col[3] = {0, 0, 0};
@@ -332,6 +340,7 @@ static void bkRows(void *cx_, int y0, int y1) {   /* 굽기: 텍셀 줄 y0 ~ y1 
         if (!X->anyImg) { col[0] = r0; col[1] = g0; col[2] = b0; }
         unsigned char *o = out + ((size_t)ty * res + tx) * 4;
         for (int q = 0; q < 3; q++) o[q] = (unsigned char)(col[q] < 0 ? 0 : col[q] > 255 ? 255 : col[q] + 0.5); o[3] = 255;
+    }
     }
 }
 static void bkSetup(Terra *T, int cx, int cz, int res, unsigned char *out, BkX *Xp) {   /* 굽기 준비 (무게 · 잡음 표) — 줄 굽기는 bkRows */
@@ -385,7 +394,7 @@ static void bkRun(int res, void *X) {
         else if (y1 < res) { jb_pfor(res - y1, bkRowsOff, &(BkOff){X, y1}, 63); break; }   /* 밀림이 풀리면 나머지는 다시 나눠서 */
     }
 }
-void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); bkRun(res, &X); free((void *)X.W); free((void *)X.NZ); free((void *)X.Wf);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
+void ter_bake(Terra *T, int cx, int cz, int res, unsigned char *out) { static int bb = -1; static double bt; static long bn, bc; if (bb < 0) bb = getenv("JDH_BAKEBENCH") != NULL; double b0_ = bb ? bkNowMs() : 0; BkX X; bkSetup(T, cx, cz, res, out, &X); if (TB_SELF) TB_JOBX = &X; bkRun(res, &X); if (TB_SELF) TB_JOBX = NULL; free((void *)X.W); free((void *)X.NZ); free((void *)X.Wf);  if (bb) { bt += bkNowMs() - b0_; bn += (long)res * res; if (++bc % 100 == 0) fprintf(stderr, "[bake] %ld 번 · %.1f ns/텍셀\n", bc, bt * 1e6 / bn); } }
 void ter_bake_prep(Terra *T) {   /* 굽기 전에 본 스레드에서: 겹 그림 · 풀잎 그림 읽기 (뒤 스레드가 늦게 읽다 겹치지 않게) */
     for (int k = 0; k < 8; k++) layLoad(&T->L[k]);
     for (int g = 0; g < 8; g++) if (T->G[g].dens > 0) { int w, h; ter_grass_px(&T->G[g], &w, &h); }
@@ -412,11 +421,11 @@ static void *tbWork(void *a) {
         for (;;) { b = -1; if (!TB_PAUSE) for (int i = 0; i < TBQ; i++) if (TBJ[i].st == 1 && (b < 0 || TBJ[i].res > TBJ[b].res)) b = i; if (b >= 0) break; pthread_cond_wait(&TB_C, &TB_M); }   /* 큰 (가까운) 것 먼저 */
         TBJob J = TBJ[b]; TBJ[b].st = 2; TB_BUSY = 1; pthread_mutex_unlock(&TB_M);
         unsigned char *px = jb_alloc((size_t)J.res * J.res * 4); ter_bake(J.T, J.k % J.T->cnx, J.k / J.T->cnx, J.res, px);
-        pthread_mutex_lock(&TB_M); TB_BUSY = 0; if (TBJ[b].st == 2 && TBJ[b].T) { TBJ[b].px = px; TBJ[b].st = 3; } else { free(px); TBJ[b].st = 0; } pthread_cond_broadcast(&TB_D); pthread_mutex_unlock(&TB_M);
+        pthread_mutex_lock(&TB_M); TB_BUSY = 0; int ab = TB_ABT; TB_ABT = 0; if (TBJ[b].st == 2 && TBJ[b].T && ab) { free(px); TBJ[b].st = 1; } else if (TBJ[b].st == 2 && TBJ[b].T) { TBJ[b].px = px; TBJ[b].st = 3; } else { free(px); TBJ[b].st = 0; } pthread_cond_broadcast(&TB_D); pthread_mutex_unlock(&TB_M);
     }
     return NULL;
 }
-void ter_bake_pause(void) { if (!TB_ON) return; pthread_mutex_lock(&TB_M); TB_PAUSE = 1; while (TB_BUSY) pthread_cond_wait(&TB_D, &TB_M); pthread_mutex_unlock(&TB_M); }
+void ter_bake_pause(void) { if (!TB_ON) return; pthread_mutex_lock(&TB_M); TB_PAUSE = 1; if (TB_BUSY && !getenv("JDH_BAKEWAIT")) TB_ABT = 1; while (TB_BUSY) pthread_cond_wait(&TB_D, &TB_M); pthread_mutex_unlock(&TB_M); }   /* 굽는 중이면 줄 사이에서 그만두게 하고 (일은 다시 기다림으로) 그것만 기다림 · JDH_BAKEWAIT=1 = 예전 (끝까지 기다림) */
 void ter_bake_resume(void) { if (!TB_ON || !TB_PAUSE) return; pthread_mutex_lock(&TB_M); TB_PAUSE = 0; pthread_cond_signal(&TB_C); pthread_mutex_unlock(&TB_M); }
 int ter_bake_poll(Terra *T, int k, int res, int ver, unsigned char **px, int *rres, int *rver) {   /* 1 = 다 된 그림 (px 넘겨받음) · 0 = 아직 (요청해 둠) · -1 = 뒤 스레드 없음 */
     if (!TB_ON) { const char *e = getenv("JDH_SYNCBAKE"); if (e && *e == '1') return -1; pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED); if (pthread_create(&t, &at, tbWork, NULL)) return -1; TB_ON = 1; }
