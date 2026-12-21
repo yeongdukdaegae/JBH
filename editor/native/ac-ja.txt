@@ -297,6 +297,8 @@ advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	adv
 advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · 格子の横のマス数
 advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · 格子の縦のマス数
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多項式の根 (係数は高い次数から · comp のリスト)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 留数 (小さな円の積分 / 2πi · 極の位数を問わず · 真性特異点も)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 閉じた経路) 内側の (零点 − 極) の数 (偏角の原理 · circle · 360° arc · 始点 = 終点の折れ線)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共役複素数
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 偏角 (度)
 advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 複素指数 e^z

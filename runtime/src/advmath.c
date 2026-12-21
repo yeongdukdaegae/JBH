@@ -814,8 +814,12 @@ int avm_stmt(Node *c, Env *env, int *st) {
     }
     return 0;
 }
+static Value residueQuery(Node *e, Env *env);
+static Value countZerosQuery(Node *e, Env *env);
 static int contSym(Node *e, Env *env, double x0, int *ok);
 Value avm_query(Node *e, Env *env) {
+    if (!strcmp(e->name, "residue")) return residueQuery(e, env);
+    if (!strcmp(e->name, "countZeros")) return countZerosQuery(e, env);
     if (!strcmp(e->name, "formula")) return sym_formula(e->args.v[0], env);
     if (!strcmp(e->name, "coefs")) return sym_coefs(e->args.v[0], env);
     if (!strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → 1 = x0 에서 연속 */
@@ -3153,10 +3157,10 @@ static Sym *syNest(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, in
  *   닫힌 매끈한 경로 (원 · 한 바퀴 원호) = 사다리꼴 (주기 함수라 지수적으로 수렴 · 점을 두 배씩)
  *   열린 조각 (직선 · 원호) = tanh-sinh (t ∈ [0, 1] · 끝점까지의 거리를 따로 · 끝에서 무한대인 1/√z 도)
  *   f 는 z (comp) 칸 하나짜리 환경에서 ev · JB_NANOK (경로 위 정의 안 됨 → NaN → 오류) */
-typedef struct { Node *fe; Env *xe; Slot *zs; Node *at; int nanOld; } Pf;
+typedef struct { Node *fe; Env *xe; Slot *zs; Node *at; int nanOld, soft, bad; } Pf;   /* soft = 원 위에서 정의 안 되면 오류 대신 bad (residue) */
 static void pfOpen(Pf *F, Node *fe, Env *env, Node *at) {
     F->fe = fe; F->at = at; F->xe = env_new(env); F->zs = env_def(F->xe, jb_in("z"), TY_COMP, NULL, v_cpx(0, 0));
-    F->nanOld = JB_NANOK; JB_NANOK = 1;
+    F->nanOld = JB_NANOK; JB_NANOK = 1; F->soft = F->bad = 0;
 }
 static void pfClose(Pf *F) { JB_NANOK = F->nanOld; for (int i = 0; i < F->xe->n; i++) { v_free(&F->xe->s[i]->v); free(F->xe->s[i]); } free(F->xe->s); free(F->xe); }
 static Cx pfD(Pf *F, Cx z) {
@@ -3177,12 +3181,13 @@ static int cxFin(Cx z) { return isfinite(z.r) && isfinite(z.i); }
 static int cqFin(CQ z) { return z.r.c <= 1 && z.i.c <= 1; }
 static void pathBad(Pf *F, double zr, double zi, const char *why) {
     char *a = fmt_float(zr), *b = fmt_float(fabs(zi)); char m[96]; snprintf(m, sizeof m, "%s %s %si", a, zi < 0 ? "-" : "+", b); free(a); free(b);
-    pfClose(F); RT(F->at, "itg: 경로 위 z ≈ %s %s", m, why);
+    const char *nm = F->at->k == N_CALL && F->at->name ? F->at->name : "itg";
+    pfClose(F); RT(F->at, "%s: 경로 위 z ≈ %s %s", nm, m, why);
 }
 static void circSlow(Pf *F, double cr, double ci, double r) {
     char *a = fmt_float(cr), *b = fmt_float(fabs(ci)), *c = fmt_float(r);
     char m[160]; snprintf(m, sizeof m, "중심 %s %s %si · 반지름 %s", a, ci < 0 ? "-" : "+", b, c); free(a); free(b); free(c);
-    pfClose(F); RT(F->at, "itg: 원 (%s) 위에서 적분이 수렴하지 않습니다 — 원이 가지 자름선 (log · √ · ** 의 음의 실수축) 을 지나거나 원 위 · 아주 가까이에 특이점이 있습니다 (반지름을 바꾸거나 arc 로 나눕니다)", m);
+    pfClose(F); RT(F->at, "%s: 원 (%s) 위에서 적분이 수렴하지 않습니다 — 원이 가지 자름선 (log · √ · ** 의 음의 실수축) 을 지나거나 원 위 · 아주 가까이에 특이점이 있습니다 (반지름을 바꾸거나 arc 로 나눕니다)", F->at->k == N_CALL && F->at->name ? F->at->name : "itg", m);
 }
 /* 조각: 직선 (a → b) 또는 원호 (c + r e^{iθ} · θ0 → θ1 · 라디안) */
 typedef struct { int arc; Cx a, b, c; double r, t0, t1; CQ aq, bq, cq; Q256 rq, t0q, t1q; } Pc;
@@ -3251,27 +3256,33 @@ static CQ pcTSQ(Pf *F, Pc *P) {
     return prev;
 }
 /* 닫힌 원 (한 바퀴 · dir = ±1): 사다리꼴 Σ f(z_k) · i (z_k − c) · dir · 2π/N */
-static Cx circTrap(Pf *F, Cx c, double r, double t0, int dir) {
-    int N = 8; Cx S = CX(0, 0); double Sa = 0, prevOk = 0; Cx prev = CX(0, 0);
-    for (int k = 0; k < N; k++) { double th = t0 + dir * 2 * M_PI * k / N; Cx z = cAdd(c, CX(r * cos(th), r * sin(th))), g = cMul(pfD(F, z), CX(-(z.i - c.i) * dir, (z.r - c.r) * dir)); if (!cxFin(g)) pathBad(F, z.r, z.i, "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); S = cAdd(S, g); Sa += cAbs(g); }
+static Cx circTrap(Pf *F, Cx c, double r, double t0, int dir, double *sa) {
+    int N = 8; Cx S = CX(0, 0); double Sa = 0, prevOk = 0, pdd = INFINITY; Cx prev = CX(0, 0);
+    for (int k = 0; k < N; k++) { double th = t0 + dir * 2 * M_PI * k / N; Cx z = cAdd(c, CX(r * cos(th), r * sin(th))), g = cMul(pfD(F, z), CX(-(z.i - c.i) * dir, (z.r - c.r) * dir)); if (!cxFin(g)) { if (F->soft) { F->bad = 1; return CX(NAN, NAN); } pathBad(F, z.r, z.i, "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); } S = cAdd(S, g); Sa += cAbs(g); }
     for (;;) {
         Cx I = cMul(S, CX(2 * M_PI / N, 0));
-        if (prevOk && N >= 32 && cAbs(cSub(I, prev)) <= 1e-14 * (Sa * 2 * M_PI / N) + 1e-300) return I;
-        if (N >= (1 << 20)) circSlow(F, c.r, c.i, r);
+        double dd = cAbs(cSub(I, prev));
+        if (prevOk && N >= 32 && dd <= 1e-14 * (Sa * 2 * M_PI / N) + 1e-300) { if (sa) *sa = Sa * 2 * M_PI / N; return I; }
+        if (prevOk && N >= 64 && dd >= 0.5 * pdd && dd <= 1e-11 * (Sa * 2 * M_PI / N)) { if (sa) *sa = Sa * 2 * M_PI / N; return I; }   /* 반올림 바닥 */
+        pdd = dd;
+        if (N >= (1 << 20)) { if (F->soft) { F->bad = 1; return CX(NAN, NAN); } circSlow(F, c.r, c.i, r); }
         prev = I; prevOk = 1;
-        for (int k = 0; k < N; k++) { double th = t0 + dir * 2 * M_PI * (k + 0.5) / N; Cx z = cAdd(c, CX(r * cos(th), r * sin(th))), g = cMul(pfD(F, z), CX(-(z.i - c.i) * dir, (z.r - c.r) * dir)); if (!cxFin(g)) pathBad(F, z.r, z.i, "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); S = cAdd(S, g); Sa += cAbs(g); }
+        for (int k = 0; k < N; k++) { double th = t0 + dir * 2 * M_PI * (k + 0.5) / N; Cx z = cAdd(c, CX(r * cos(th), r * sin(th))), g = cMul(pfD(F, z), CX(-(z.i - c.i) * dir, (z.r - c.r) * dir)); if (!cxFin(g)) { if (F->soft) { F->bad = 1; return CX(NAN, NAN); } pathBad(F, z.r, z.i, "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); } S = cAdd(S, g); Sa += cAbs(g); }
         N *= 2;
     }
 }
-static CQ circTrapQ(Pf *F, CQ c, Q256 r, Q256 t0, int dir) {
-    Q256 tp = q_mul(q_d(2 * dir), q_pi()), tol = q_pow(q_d(10), q_d(-68)); int N = 8; CQ S = cqD(0, 0), prev = cqD(0, 0); Q256 Sa = q_d(0); int prevOk = 0;
+static CQ circTrapQ(Pf *F, CQ c, Q256 r, Q256 t0, int dir, Q256 *sa) {
+    Q256 tp = q_mul(q_d(2 * dir), q_pi()), tol = q_pow(q_d(10), q_d(-68)), pdq = q_d(INFINITY); int N = 8; CQ S = cqD(0, 0), prev = cqD(0, 0); Q256 Sa = q_d(0); int prevOk = 0;
     #define CTQ_ADD(frac) { Q256 th = q_add(t0, q_mul(tp, frac)); CQ z = cqAdd(c, CQv(q_mul(r, q_cos(th, 0)), q_mul(r, q_sin(th, 0)))), u = cqSub(z, c), g = cqMul(pfQ(F, z), dir > 0 ? CQv(q_neg(u.i), u.r) : CQv(u.i, q_neg(u.r))); \
-        if (!cqFin(g)) pathBad(F, q_tod(z.r), q_tod(z.i), "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); S = cqAdd(S, g); Sa = q_add(Sa, cqAbs(g)); }
+        if (!cqFin(g)) { if (F->soft) { F->bad = 1; return CQv(q_nan(), q_nan()); } pathBad(F, q_tod(z.r), q_tod(z.i), "에서 식이 정의되지 않습니다 (원 위의 극 — 반지름을 바꿉니다)"); } S = cqAdd(S, g); Sa = q_add(Sa, cqAbs(g)); }
     for (int k = 0; k < N; k++) CTQ_ADD(q_div(q_d(k), q_d(N)))
     for (;;) {
         Q256 hq = q_div(q_mul(q_d(2), q_pi()), q_d(N)); CQ I = cqSc(S, hq);
-        if (prevOk && N >= 32 && q_cmp(cqAbs(cqSub(I, prev)), q_mul(tol, q_mul(Sa, hq))) <= 0) return I;
-        if (N >= (1 << 16)) circSlow(F, q_tod(c.r), q_tod(c.i), q_tod(r));
+        Q256 dq = cqAbs(cqSub(I, prev));
+        if (prevOk && N >= 32 && q_cmp(dq, q_mul(tol, q_mul(Sa, hq))) <= 0) { if (sa) *sa = q_mul(Sa, hq); return I; }
+        if (prevOk && N >= 64 && q_cmp(dq, q_mul(q_d(0.5), pdq)) >= 0 && q_cmp(dq, q_mul(q_pow(q_d(10), q_d(-55)), q_mul(Sa, hq))) <= 0) { if (sa) *sa = q_mul(Sa, hq); return I; }   /* 반올림 바닥 (작은 원 · 지움) — 더 줄지 않음 */
+        pdq = dq;
+        if (N >= (1 << 16)) { if (F->soft) { F->bad = 1; return CQv(q_nan(), q_nan()); } circSlow(F, q_tod(c.r), q_tod(c.i), q_tod(r)); }
         prev = I; prevOk = 1;
         for (int k = 0; k < N; k++) CTQ_ADD(q_div(q_add(q_d(k), q_d(0.5)), q_d(N)))
         N *= 2;
@@ -3319,7 +3330,7 @@ static Value pathQuery(Node *e, Env *env) {
         int dir = 1;
         if (p->args.n > 2) { double dv = evn(A[2], env); if (dv != 1 && dv != -1) RT(A[2], "circle 의 셋째 값은 방향 — 1 (반시계 · 기본) 또는 -1 (시계) 입니다 (받은 값: %g)", dv); dir = (int)dv; }
         pfOpen(&F, fe, env, e);
-        if (Q) SQ = circTrapQ(&F, cq, rq, q_d(0), dir); else S = circTrap(&F, c, r, 0, dir);
+        if (Q) SQ = circTrapQ(&F, cq, rq, q_d(0), dir, NULL); else S = circTrap(&F, c, r, 0, dir, NULL);
         pfClose(&F); return Q ? cqVal(SQ) : cxVal(S);
     }
     Q256 a0 = Q ? evQ(A[2], env) : q_d(0), a1 = Q ? evQ(A[3], env) : q_d(0); double d0 = Q ? q_tod(a0) : evn(A[2], env), d1 = Q ? q_tod(a1) : evn(A[3], env);
@@ -3329,7 +3340,7 @@ static Value pathQuery(Node *e, Env *env) {
     pfOpen(&F, fe, env, e);
     if (fabs(d1 - d0) == 360 && (!Q || q_cmp(q_abs(q_sub(a1, a0)), q_d(360)) == 0)) {   /* 한 바퀴 = 닫힌 원 (사다리꼴) */
         int dir = d1 > d0 ? 1 : -1;
-        if (Q) SQ = circTrapQ(&F, cq, rq, q_mul(a0, k), dir); else S = circTrap(&F, c, r, d0 * M_PI / 180, dir);
+        if (Q) SQ = circTrapQ(&F, cq, rq, q_mul(a0, k), dir, NULL); else S = circTrap(&F, c, r, d0 * M_PI / 180, dir, NULL);
     } else {
         int pieces = (int)ceil(fabs(d1 - d0) / 90); if (pieces < 1) pieces = 1; if (pieces > 4000) { pfClose(&F); RT(p, "arc 는 1000 바퀴까지입니다"); }   /* 90° 마다 나눔 (tanh-sinh 가 고르게) */
         for (int i = 0; i < pieces; i++) {
@@ -3343,6 +3354,88 @@ static Value pathQuery(Node *e, Env *env) {
         }
     }
     pfClose(&F); return Q ? cqVal(SQ) : cxVal(S);
+}
+/* avM.residue(f(z), z = p) — p 를 도는 원 위 적분 / 2πi (사다리꼴)
+ *   반지름을 ρ0 = 0.1037·max(1, |p|) 에서 4 배씩 1e-5·max(1, |p|) 까지 줄이며 (크기 ∮|f||dz| 가 1e7 배 넘게 커지거나 f 가 넘치면 멈춤)
+ *   이웃한 두 반지름의 값이 크기에 견주어 1e-9 (quatro 1e-60) 안이면 같은 무리 — 가장 작은 반지름 쪽 무리 (다른 특이점이 빠진 뒤) 에서
+ *   반지름이 가장 큰 값을 돌려줌 (반올림 오차가 가장 작음) · 마지막 무리가 값 하나뿐이면 다른 특이점이 아주 가까이 → 오류 */
+static Value residueQuery(Node *e, Env *env) {
+    Node *fe = e->args.v[0], *pn = e->args.v[1]; int Q = JB_QMODE; Pf F;
+    CQ pq = Q ? ptQ(pn, env) : cqD(0, 0); Cx p = Q ? CX(q_tod(pq.r), q_tod(pq.i)) : ptD(pn, env);
+    double rho = 0.1037 * fmax(1, cAbs(p)), sd[13], smin = INFINITY; Cx rd[13]; CQ rq[13]; Q256 sq[13]; int n = 0;
+    pfOpen(&F, fe, env, e); F.soft = 1;
+    for (int k = 0; k < 13 && rho >= 1e-5 * fmax(1, cAbs(p)); k++, rho /= 4) {   /* 1e-5 아래는 z − p 의 지움으로 자릿수를 잃음 */
+        F.bad = 0;
+        if (Q) { rq[n] = circTrapQ(&F, pq, q_mul(q_d(0.1037 * fmax(1, cAbs(p))), q_pow(q_d(0.25), q_d(k))), q_d(0), 1, &sq[n]); sd[n] = q_tod(sq[n]); }
+        else rd[n] = circTrap(&F, p, rho, 0, 1, &sd[n]);
+        if (F.bad) break;
+        n++; if (sd[n - 1] < smin) smin = sd[n - 1];
+        if (sd[n - 1] > 1e7 * smin) break;
+    }
+    pfClose(&F);
+    char *a = fmt_float(p.r), *b = fmt_float(fabs(p.i)); char m[96]; snprintf(m, sizeof m, "%s %s %si", a, p.i < 0 ? "-" : "+", b); free(a); free(b);
+    if (n < 2) RT(e, "residue: z = %s 둘레에서 f 를 계산할 수 없습니다 (원 위에 극이 있거나 f 가 너무 빨리 커짐)", m);
+    #define RAGREE(i, j) (Q ? q_cmp(cqAbs(cqSub(rq[i], rq[j])), q_mul(q_pow(q_d(10), q_d(-60)), q_cmp(sq[i], sq[j]) > 0 ? sq[i] : sq[j])) <= 0 : cAbs(cSub(rd[i], rd[j])) <= 1e-9 * fmax(sd[i], sd[j]) + 1e-300)
+    int j = n - 1; while (j > 0 && RAGREE(j - 1, j)) j--;
+    #undef RAGREE
+    if (j == n - 1) RT(e, "residue: z = %s 의 아주 가까이에 다른 특이점이 있어 유수를 가려낼 수 없습니다 (원을 줄여도 값이 바뀜)", m);
+    if (Q) { Q256 tp = q_mul(q_d(2), q_pi()); return cqVal(CQv(q_div(rq[j].i, tp), q_neg(q_div(rq[j].r, tp)))); }
+    return cxVal(CX(rd[j].i / (2 * M_PI), -rd[j].r / (2 * M_PI)));
+}
+/* avM.countZeros(f(z), z = 닫힌 경로) — 편각 원리: 경로를 따라 f(z) 가 0 을 몇 번 도는지 (= 안쪽 영점 수 − 극 수 · 겹친 근은 겹친 수만큼)
+ *   f' 없이 arg f 의 변화를 더함 (한 걸음에 0.6 라디안 아래가 되도록 반씩 나눔) · 그래서 반복문이 있는 함수도 · 결과는 정수 */
+static double windSeg(Pf *F, Pc *P, double ta, double tb, Cx fa, Cx fb, int dep) {
+    double tm = (ta + tb) / 2; Cx zm = pcZ(P, tm, 0), fm = pfD(F, zm);
+    if (!cxFin(fm) || (fm.r == 0 && fm.i == 0)) pathBad(F, zm.r, zm.i, "에서 f 가 0 이거나 정의되지 않습니다 (경로 위의 영점 · 극 — 경로를 옮깁니다)");
+    double d1 = atan2(fm.i * fa.r - fm.r * fa.i, fm.r * fa.r + fm.i * fa.i), d2 = atan2(fb.i * fm.r - fb.r * fm.i, fb.r * fm.r + fb.i * fm.i), df = atan2(fb.i * fa.r - fb.r * fa.i, fb.r * fa.r + fb.i * fa.i);
+    if (fabs(d1) < 0.6 && fabs(d2) < 0.6 && fabs(d1 + d2 - df) < 1e-9) return d1 + d2;
+    if (dep >= 45) pathBad(F, zm.r, zm.i, "근처에서 f 의 영점이나 극이 경로에 너무 가깝습니다 (경로를 옮깁니다)");
+    return windSeg(F, P, ta, tm, fa, fm, dep + 1) + windSeg(F, P, tm, tb, fm, fb, dep + 1);
+}
+static double windPiece(Pf *F, Pc *P, int n0) {
+    double tot = 0; Cx z0 = pcZ(P, 0, 0), f0 = pfD(F, z0);
+    if (!cxFin(f0) || (f0.r == 0 && f0.i == 0)) pathBad(F, z0.r, z0.i, "에서 f 가 0 이거나 정의되지 않습니다 (경로 위의 영점 · 극 — 경로를 옮깁니다)");
+    for (int k = 1; k <= n0; k++) {
+        double t = (double)k / n0; Cx z1 = pcZ(P, t, 0), f1 = pfD(F, z1);
+        if (!cxFin(f1) || (f1.r == 0 && f1.i == 0)) pathBad(F, z1.r, z1.i, "에서 f 가 0 이거나 정의되지 않습니다 (경로 위의 영점 · 극 — 경로를 옮깁니다)");
+        tot += windSeg(F, P, (double)(k - 1) / n0, t, f0, f1, 0); f0 = f1;
+    }
+    return tot;
+}
+static Value countZerosQuery(Node *e, Env *env) {
+    Node *fe = e->args.v[0], *p = e->args.v[1]; Pf F; Pc P; double tot = 0;
+    int cz = p->k == N_CALL && !p->lib && !strcmp(p->name, "circle"), ar = p->k == N_CALL && !p->lib && !strcmp(p->name, "arc");
+    int q0 = JB_QMODE; JB_QMODE = 0;   /* 정수를 세므로 double 로 충분 */
+    if (cz || ar) {
+        Node **A = p->args.v; Cx c = ptD(A[0], env); double r = evn(A[1], env);
+        if (!(r > 0) || !isfinite(r)) { JB_QMODE = q0; RT(A[1], "%s 의 반지름은 0 보다 큰 수입니다 (받은 값: %g)", p->name, r); }
+        double t0 = 0, t1 = 2 * M_PI;
+        if (cz && p->args.n > 2) { double dv = evn(A[2], env); if (dv != 1 && dv != -1) { JB_QMODE = q0; RT(A[2], "circle 의 셋째 값은 방향 — 1 (반시계 · 기본) 또는 -1 (시계) 입니다 (받은 값: %g)", dv); } t1 = 2 * M_PI * dv; }
+        if (ar) {
+            double d0 = evn(A[2], env), d1 = evn(A[3], env), tw = (d1 - d0) / 360;
+            if (!isfinite(tw) || tw == 0 || tw != floor(tw) || fabs(tw) > 1000) { JB_QMODE = q0; RT(p, "countZeros 의 arc 는 닫힌 경로 — 끝각 − 시작각 이 360° 의 배수 (0 이 아님) 여야 합니다 (받은 값: %g° → %g°)", d0, d1); }
+            t0 = d0 * M_PI / 180; t1 = d1 * M_PI / 180;
+        }
+        memset(&P, 0, sizeof P); P.arc = 1; P.c = c; P.r = r; P.t0 = t0; P.t1 = t1;
+        pfOpen(&F, fe, env, e); tot = windPiece(&F, &P, (int)fmin(256 * fabs(t1 - t0) / (2 * M_PI), 256000)); pfClose(&F);
+    } else {
+        int n = 0, cap = 0; Cx *zs = NULL;
+        if (p->k == N_MAT) { for (int i = 0; i < p->args.n; i++) { if (n == cap) { cap = cap ? 2 * cap : 16; zs = jb_realloc(zs, sizeof(Cx) * (size_t)cap); } zs[n++] = ptD(p->args.v[i], env); } }
+        else {
+            Value L = ev(p, env);
+            if (L.k != V_LIST) { v_free(&L); JB_QMODE = q0; RT(p, "countZeros 의 경로는 닫힌 경로입니다 — z = circle(중심, 반지름) · z = [처음, …, 처음]"); }
+            for (int i = 0; i < L.u.l->n; i++) { if (n == cap) { cap = cap ? 2 * cap : 16; zs = jb_realloc(zs, sizeof(Cx) * (size_t)cap); } zs[n] = cxOf(L.u.l->items[i], p, "꺾은선의 점"); if (!cxFin(zs[n])) { v_free(&L); free(zs); JB_QMODE = q0; RT(p, "꺾은선의 점은 유한한 수입니다"); } n++; }
+            v_free(&L);
+        }
+        if (n < 3 || zs[0].r != zs[n - 1].r || zs[0].i != zs[n - 1].i) { free(zs); JB_QMODE = q0; RT(p, "countZeros 의 꺾은선은 닫힌 경로 — 점이 3 개 이상이고 마지막 점이 처음 점과 같아야 합니다 (z = [1, 1i, -1, -1i, 1])"); }
+        pfOpen(&F, fe, env, e);
+        for (int i = 0; i + 1 < n; i++) { if (zs[i].r == zs[i + 1].r && zs[i].i == zs[i + 1].i) continue; memset(&P, 0, sizeof P); P.a = zs[i]; P.b = zs[i + 1]; tot += windPiece(&F, &P, 64); }
+        pfClose(&F); free(zs);
+    }
+    JB_QMODE = q0;
+    double w = tot / (2 * M_PI), k = round(w);
+    if (fabs(w - k) > 0.01) RT(e, "countZeros: 도는 수가 정수가 아닙니다 (%.4f) — 경로가 닫혀 있지 않거나 f 가 해석적이 아닙니다 (conj · abs)", w);
+    return v_num(k);
 }
 Value sym_query(Node *e, Env *env) {
     if (e->symQ == 13) return pathQuery(e, env);   /* 복소 경로 적분 */   /* dfc(식, 차수?) · lim(식, x = c, c2?) · solve(식, x = x0[, b]) → float */

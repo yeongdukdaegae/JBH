@@ -297,6 +297,8 @@ advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	adv
 advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · 격자 가로 칸 수
 advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · 격자 세로 칸 수
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 다항식의 근 (계수는 높은 차수부터 · comp 리스트)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 유수 (작은 원 위 적분 / 2πi · 극의 차수 상관없이 · 진성 특이점도)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 닫힌 경로) 안쪽의 (영점 − 극) 수 (편각 원리 · circle · 360° arc · 처음 = 끝인 꺾은선)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 켤레 복소수
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 편각 (도)
 advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 복소 지수 e^z

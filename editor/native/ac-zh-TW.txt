@@ -297,6 +297,8 @@ advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	adv
 advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · 網格欄數
 advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · 網格列數
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多項式的根 (係數從高次開始 · comp 清單)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 留數 (小圓積分 / 2πi · 不論極點階數 · 本性奇點也可)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 閉合路徑) 內部 (零點 − 極點) 數 (輻角原理 · circle · 360° arc · 起點 = 終點的折線)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共軛複數
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · 輻角 (度)
 advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 複指數 e^z

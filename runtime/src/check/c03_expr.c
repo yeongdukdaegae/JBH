@@ -12,6 +12,31 @@ static int exZ(Node *a, InfoMap **sc, int ns) {   /* 도메인 컬러링의 z = 
     Info *zi = info_new(jb_in("z"), TY_COMP, NULL); zi->kind = VK_LOCAL; zi->mod = M->name; zi->file = M->file; zi->line = a->line; zi->used = 1; zi->capd = 1; im_set(s2[ns], zi);
     int t = ex(a, s2, ns + 1); free(s2); return t;
 }
+static void chkZPath(Node *e, InfoMap **sc, int ns, const char *pu) {   /* z = 경로 (itg · avM.countZeros) — 직선 (셋째 값) · [점] · circle · arc · 리스트 */
+    Node *p = e->args.v[1];
+    int isC = p->k == N_CALL && !p->lib && !strcmp(p->name, "circle"), isA = p->k == N_CALL && !p->lib && !strcmp(p->name, "arc");
+    if (e->args.n == 3) {
+        if (isC || isA) E(p, "%s(…) 는 그것만으로 경로입니다 — itg(f(z), z = %s(…)) (셋째 값 없이)", p->name, p->name);
+        for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "직선 경로의 끝은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+    } else if (isC || isA) {
+        int lo = isC ? 2 : 4, hi = isC ? 3 : 4;
+        if (p->args.n < lo || p->args.n > hi) E(p, "%s", isC ? "circle 은 (중심, 반지름) 또는 (중심, 반지름, 방향) 입니다 — 방향 1 = 반시계 (기본) · -1 = 시계" : "arc 는 (중심, 반지름, 시작각, 끝각) 입니다 — 각도는 도 · 끝각 < 시작각 이면 시계 방향");
+        for (int i = 0; i < p->args.n; i++) {
+            Node *a = p->args.v[i]; if (a->argKey) E(a, "%s 의 값에는 이름을 붙이지 않습니다", p->name);
+            int ta = ex(a, sc, ns);
+            if (i == 0 ? (ta != TY_COMP && !isNumA(a, ta, 0)) : !isNumA(a, ta, 0)) E(a, "%s 의 %d번째 값은 %s입니다 (받은 형식: %s)", p->name, i + 1, i == 0 ? "중심 (숫자나 복소수) " : i == 1 ? "반지름 (숫자) " : isC ? "방향 (1 · -1) " : "각도 (도 · 숫자) ", tyTxt(ta, a));
+        }
+        p->ty = TY_ANY;
+    } else if (p->k == N_MAT) {
+        p->asList = 1;
+        if (p->args.n < 2) E(p, "꺾은선은 점이 2 개 이상입니다 — z = [0, 1, 1 + 1i]");
+        for (int i = 0; i < p->args.n; i++) { Node *a = p->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "꺾은선의 점은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+    } else {
+        int tp = ex(p, sc, ns);
+        if (tp != TY_LIST) E(p, "경로는 %s 입니다 — 점 하나만 주면 직선의 끝 (셋째 값) 이 필요합니다 (받은 형식: %s)", pu, tyTxt(tp, p));
+    }
+
+}
 static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns) {   /* 그 식만의 float 변수들 (ode 의 t · y · 상태 변수) */
     InfoMap **s2 = jb_alloc(sizeof(InfoMap *) * (size_t)(ns + 1)); memcpy(s2, sc, sizeof(InfoMap *) * (size_t)ns); s2[ns] = im_new();
     for (int i = 0; i < n; i++) { Info *xi = info_new(jb_in(nm[i]), TY_FLOAT, NULL); xi->kind = VK_LOCAL; xi->mod = M->name; xi->file = M->file; xi->line = a->line; xi->used = 1; xi->capd = 1; xi->symX = 1; im_set(s2[ns], xi); }
@@ -315,6 +340,20 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int t0 = exX(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t0, 0)) E(e->args.v[0], "%s 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t0, e->args.v[0]));
             e->avmQ = 1; return e->ty = e->name[0] == 'f' ? TY_STRING : TY_LIST;
         }
+        if (advv && (!strcmp(e->name, "residue") || !strcmp(e->name, "countZeros"))) {   /* avM.residue(f(z), z = p) → comp · avM.countZeros(f(z), z = 닫힌 경로) → int */
+            int rs = e->name[0] == 'r';
+            const char *u = rs ? "avM.residue(1 / (z * z + 1), z = 1i)" : "avM.countZeros(z ** 5 - z - 1, z = circle(0, 1))";
+            if (e->args.n != 2) E(e, "%s 은(는) 값 2개입니다 — %s (받은 값: %d개)", e->name, u, e->args.n);
+            if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) 둘째 값 (z = …) 에만 씁니다 — %s", e->args.v[0]->argKey, u);
+            if (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "z")) E(e->args.v[1], "%s 의 둘째 값은 z = %s 입니다 — %s", e->name, rs ? "점" : "닫힌 경로", u);
+            int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "%s 에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, e->args.v[0]));
+            Node *p = e->args.v[1];
+            if (rs && p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) E(p, "residue 의 z = 에는 점 하나를 넣습니다 (유수를 구할 극) — 경로를 따라 적분하려면 itg(f(z), z = %s(…))", p->name);
+            if (rs) { int tp = ex(p, sc, ns); if (tp != TY_COMP && !isNumA(p, tp, 0)) E(p, "residue 의 z = 에는 점 (숫자나 복소수) 을 넣습니다 (받은 형식: %s)", tyTxt(tp, p)); e->avmQ = 1; return e->ty = TY_COMP; }
+            if (!(p->k == N_CALL && !p->lib && (!strcmp(p->name, "circle") || !strcmp(p->name, "arc"))) && p->k != N_MAT) { int tp = ex(p, sc, ns); if (tp != TY_LIST) E(p, "countZeros 의 경로는 닫힌 경로입니다 — z = circle(중심, 반지름) · z = arc(중심, 반지름, 0, 360) · z = [처음, …, 처음] (받은 형식: %s)", tyTxt(tp, p)); }
+            else chkZPath(e, sc, ns, "z = circle(중심, 반지름) · z = arc(중심, 반지름, 0, 360) · z = [처음, …, 처음]");
+            e->avmQ = 1; return e->ty = TY_INT;
+        }
         if (advv && !strcmp(e->name, "isContinuous")) {   /* avM.isContinuous(axisY=f(x, a), x0) → bit */
             if (e->args.n != 2) E(e, "isContinuous 는 값 2개입니다 — avM.isContinuous(axisY=f(x, a), 0) (식 안의 x 를 x0 로 가까이 보냄 · 받은 값: %d개)", e->args.n);
             Node *a0 = e->args.v[0];
@@ -542,28 +581,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 if (e->args.n > 3) E(e, "경로 적분은 %s 꼴입니다 (받은 값: %d개)", pu, e->args.n);
                 if (e->args.n == 3 && e->args.v[2]->argKey) E(e->args.v[2], "경로 적분의 셋째 값 (직선의 끝) 에는 이름을 붙이지 않습니다 — itg(f(z), z = 0, 1 + 1i)");
                 int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "경로 적분에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
-                Node *p = e->args.v[1];
-                int isC = p->k == N_CALL && !p->lib && !strcmp(p->name, "circle"), isA = p->k == N_CALL && !p->lib && !strcmp(p->name, "arc");
-                if (e->args.n == 3) {
-                    if (isC || isA) E(p, "%s(…) 는 그것만으로 경로입니다 — itg(f(z), z = %s(…)) (셋째 값 없이)", p->name, p->name);
-                    for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "직선 경로의 끝은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
-                } else if (isC || isA) {
-                    int lo = isC ? 2 : 4, hi = isC ? 3 : 4;
-                    if (p->args.n < lo || p->args.n > hi) E(p, "%s", isC ? "circle 은 (중심, 반지름) 또는 (중심, 반지름, 방향) 입니다 — 방향 1 = 반시계 (기본) · -1 = 시계" : "arc 는 (중심, 반지름, 시작각, 끝각) 입니다 — 각도는 도 · 끝각 < 시작각 이면 시계 방향");
-                    for (int i = 0; i < p->args.n; i++) {
-                        Node *a = p->args.v[i]; if (a->argKey) E(a, "%s 의 값에는 이름을 붙이지 않습니다", p->name);
-                        int ta = ex(a, sc, ns);
-                        if (i == 0 ? (ta != TY_COMP && !isNumA(a, ta, 0)) : !isNumA(a, ta, 0)) E(a, "%s 의 %d번째 값은 %s입니다 (받은 형식: %s)", p->name, i + 1, i == 0 ? "중심 (숫자나 복소수) " : i == 1 ? "반지름 (숫자) " : isC ? "방향 (1 · -1) " : "각도 (도 · 숫자) ", tyTxt(ta, a));
-                    }
-                    p->ty = TY_ANY;
-                } else if (p->k == N_MAT) {
-                    p->asList = 1;
-                    if (p->args.n < 2) E(p, "꺾은선은 점이 2 개 이상입니다 — z = [0, 1, 1 + 1i]");
-                    for (int i = 0; i < p->args.n; i++) { Node *a = p->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "꺾은선의 점은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
-                } else {
-                    int tp = ex(p, sc, ns);
-                    if (tp != TY_LIST) E(p, "경로는 %s 입니다 — 점 하나만 주면 직선의 끝 (셋째 값) 이 필요합니다 (받은 형식: %s)", pu, tyTxt(tp, p));
-                }
+                chkZPath(e, sc, ns, pu);
                 e->symQ = 13; return e->ty = TY_COMP;
             }
             if (e->args.n <= 2) {   /* 부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) = ∫[a, x] — 값은 지금 x 에서 (dfc 처럼) */

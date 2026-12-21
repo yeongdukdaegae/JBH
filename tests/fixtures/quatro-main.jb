@@ -109,4 +109,7 @@ run{
     var comp call qp2 = itg(1 / avM.sqrt(z), z = 0, 1i);                      // 2√i (끝에서 무한대)
     var quatro call qp2r = qp2.rl;
     print("qpaths " + qp2r);
+    var comp call qrs = avM.residue(avM.exp(1 / z), z = 0);   // 유수도 256 비트 — 1
+    var quatro call qrsr = qrs.rl;
+    print("qresid " + qrsr + " " + avM.countZeros(z ** 5 - z - 1, z = circle(0, 2)));
 }

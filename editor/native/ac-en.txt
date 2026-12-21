@@ -297,6 +297,8 @@ advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	adv
 advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · grid columns
 advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · grid rows
 advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · polynomial roots (coefficients highest degree first · list of comp)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) residue (small circle integral / 2πi · any pole order · essential singularities too)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = closed path) number of (zeros − poles) inside (argument principle · circle · 360° arc · polyline ending at its start)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · complex conjugate
 advMath	arg	func	(comp.z) → float	arg($0)	advMath · argument (degrees)
 advMath	exp	func	(comp.z) → comp	exp($0)	advMath · complex exponential e^z
