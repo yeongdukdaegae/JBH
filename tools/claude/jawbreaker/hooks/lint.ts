@@ -278,7 +278,7 @@ export function lint(source: string, options: LintOptions = {}): Finding[] {
           line: i + 1,
           rule: 'unknown-command',
           severity: 'error',
-          message: `${lib} 에 ${name} 이(가) 없음${near.length ? ` — 비슷한 것: ${near.join(' · ')}` : ''} (/jb-docs ${lib} 로 확인)`,
+          message: `${lib} 에 ${name} 이(가) 없음${near.length ? ` — 비슷한 것: ${near.join(' · ')}` : ''} (설명서 editor/native/docs/<언어>/${lib}.jbl 로 확인)`,
         })
       }
     })
