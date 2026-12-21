@@ -190,6 +190,13 @@
 //   area(f(x), x = 0, 3)                area ∫[a, b] |f(x)| dx — parts below the axis count as + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg gives 0)
 //   area(f(x), g(x), x = -1, 2)         area between two curves ∫ |f − g|
 //   area(f(x), g(x))                    area enclosed by two curves — first to last intersection (searched in [-1000, 1000] · fewer than 2 intersections is an error)
+//   itg(f(z), z = 0, 1 + 1i)            complex path integral ∫_C f(z) dz → comp — straight line (start → end · number or complex)
+//   itg(f(z), z = [1, 1i, -1, -1i, 1])  polyline (list of points · a list variable too) — ending at the start makes a closed path
+//   itg(f(z), z = circle(0, 1))         circle (center, radius) · counterclockwise — circle(0, 1, -1) is clockwise · ∮ e^z / z dz = 2πi
+//   itg(f(z), z = arc(0, 2, 0, 180))    arc (center, radius, start angle, end angle · degrees) — end < start goes clockwise · 360° is the same as a circle
+//   · z is a comp variable local to this expression · the expression is a number or comp (avM.exp · avM.log · avM.sqrt · avM.conj · func functions too)
+//   · circle = trapezoid (points doubled · converges exponentially) · line · arc = tanh-sinh (1/√z infinite at an end too) — double about 1e-16 · setQuatroMode about 1e-70
+//   · a pole on the path (no principal values) · a circle crossing a branch cut (log · √) · radius 0 are errors
 //   · split where f (or f − g) is 0 (roots) and at breaks, integrate each piece and add the absolute values · roots by bisection to the last digit
 //   · the final pick evaluates f in double-double — of neighbouring doubles, the one truly closest to the root (solve(x * x - 2, x = 1) is the same double as sqrt(2))
 //   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")

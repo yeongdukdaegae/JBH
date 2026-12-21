@@ -536,6 +536,36 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!e->lib && !uf && !strcmp(e->name, "itg")) {   /* itg(f(x), x = a, b) 정적분 (0.11.1 · advmath.c) */
             const char *use = "itg(x * x, x = 0, 3)";
+            if (e->args.n >= 2 && e->args.v[1]->argKey && !strcmp(e->args.v[1]->argKey, "z")) {   /* 복소 경로 적분 itg(f(z), z = 경로) → comp */
+                const char *pu = "itg(f(z), z = 0, 1 + 1i) (직선) · z = [점, …] (꺾은선) · z = circle(중심, 반지름) · z = arc(중심, 반지름, 시작각, 끝각)";
+                if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — %s", e->args.v[0]->argKey, pu);
+                if (e->args.n > 3) E(e, "경로 적분은 %s 꼴입니다 (받은 값: %d개)", pu, e->args.n);
+                if (e->args.n == 3 && e->args.v[2]->argKey) E(e->args.v[2], "경로 적분의 셋째 값 (직선의 끝) 에는 이름을 붙이지 않습니다 — itg(f(z), z = 0, 1 + 1i)");
+                int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "경로 적분에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                Node *p = e->args.v[1];
+                int isC = p->k == N_CALL && !p->lib && !strcmp(p->name, "circle"), isA = p->k == N_CALL && !p->lib && !strcmp(p->name, "arc");
+                if (e->args.n == 3) {
+                    if (isC || isA) E(p, "%s(…) 는 그것만으로 경로입니다 — itg(f(z), z = %s(…)) (셋째 값 없이)", p->name, p->name);
+                    for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "직선 경로의 끝은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+                } else if (isC || isA) {
+                    int lo = isC ? 2 : 4, hi = isC ? 3 : 4;
+                    if (p->args.n < lo || p->args.n > hi) E(p, "%s", isC ? "circle 은 (중심, 반지름) 또는 (중심, 반지름, 방향) 입니다 — 방향 1 = 반시계 (기본) · -1 = 시계" : "arc 는 (중심, 반지름, 시작각, 끝각) 입니다 — 각도는 도 · 끝각 < 시작각 이면 시계 방향");
+                    for (int i = 0; i < p->args.n; i++) {
+                        Node *a = p->args.v[i]; if (a->argKey) E(a, "%s 의 값에는 이름을 붙이지 않습니다", p->name);
+                        int ta = ex(a, sc, ns);
+                        if (i == 0 ? (ta != TY_COMP && !isNumA(a, ta, 0)) : !isNumA(a, ta, 0)) E(a, "%s 의 %d번째 값은 %s입니다 (받은 형식: %s)", p->name, i + 1, i == 0 ? "중심 (숫자나 복소수) " : i == 1 ? "반지름 (숫자) " : isC ? "방향 (1 · -1) " : "각도 (도 · 숫자) ", tyTxt(ta, a));
+                    }
+                    p->ty = TY_ANY;
+                } else if (p->k == N_MAT) {
+                    p->asList = 1;
+                    if (p->args.n < 2) E(p, "꺾은선은 점이 2 개 이상입니다 — z = [0, 1, 1 + 1i]");
+                    for (int i = 0; i < p->args.n; i++) { Node *a = p->args.v[i]; int ta = ex(a, sc, ns); if (ta != TY_COMP && !isNumA(a, ta, 0)) E(a, "꺾은선의 점은 숫자나 복소수입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+                } else {
+                    int tp = ex(p, sc, ns);
+                    if (tp != TY_LIST) E(p, "경로는 %s 입니다 — 점 하나만 주면 직선의 끝 (셋째 값) 이 필요합니다 (받은 형식: %s)", pu, tyTxt(tp, p));
+                }
+                e->symQ = 13; return e->ty = TY_COMP;
+            }
             if (e->args.n <= 2) {   /* 부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) = ∫[a, x] — 값은 지금 x 에서 (dfc 처럼) */
                 if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — itg(f(x)) · itg(f(x), x = 0)", e->args.v[0]->argKey);
                 if (e->args.n == 2 && (!e->args.v[1]->argKey || strcmp(e->args.v[1]->argKey, "x"))) E(e->args.v[1], "itg 의 둘째 값은 x = 아래 끝 입니다 — itg(f(x), x = 0) (받은 것: %s)", e->args.v[1]->argKey ? e->args.v[1]->argKey : "이름 없음");

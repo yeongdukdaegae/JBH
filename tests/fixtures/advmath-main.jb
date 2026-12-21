@@ -167,4 +167,14 @@ run{
     print("dgraph " + gph.funcCount("p"));
     gph.setFuncDisplayed("p", axisY=ode(t * t + y * y, t = 0, x, y = 0));   // x ≈ ±2.003 에서 터짐 → 그래프 안에서는 끊김 (오류 아님)
     print("odegraph " + gph.funcCount("p"));
+    // 복소 경로 적분 — 원 · 직선 · 꺾은선 · 원호 · 시계 방향 · 끝에서 무한대 (1/√z) · 리스트 경로
+    var comp call pa1 = itg(2.718281828459045 ** z / z, z = circle(0, 1));   // 2πi
+    var comp call pa2 = itg(z * z, z = 0, 1 + 1i);                            // (1+i)³/3
+    var comp call pa3 = itg(1 / z, z = [1, 1i, -1, -1i, 1]);                  // 2πi
+    var comp call pa4 = itg(1 / z, z = arc(0, 2, 0, 180));                    // πi
+    var comp call pa5 = itg(1 / avM.sqrt(z), z = 0, 1i);                      // 2√i
+    var comp call pa6 = itg(1 / z, z = circle(0, 1, -1));                     // -2πi
+    var list call pl = [0, 2, 2 + 2i];
+    var comp call pa7 = itg(avM.conj(z), z = pl);                             // 4 + 4i
+    print("path " + pa1.im + " " + pa2.rl + " " + pa2.im + " " + pa3.im + " " + pa4.im + " " + pa5.rl + " " + pa5.im + " " + pa6.im + " " + pa7.rl + " " + pa7.im);
 }

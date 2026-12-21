@@ -103,4 +103,10 @@ run{
     var comp call cpi = 2 * pi() * 1i / (1 + sqrt(3) * 1i);   // 복소수 계산 안의 실수 식 (pi() · sqrt(3)) 도 256 비트
     var quatro call cpr = cpi.rl;
     print("qcpi " + cpr);
+    var comp call qp1 = itg(2.718281828459045 ** z / z, z = circle(0, 1));   // 복소 경로 적분도 256 비트 — 2πi
+    var quatro call qp1i = qp1.im;
+    print("qpath " + qp1i);
+    var comp call qp2 = itg(1 / avM.sqrt(z), z = 0, 1i);                      // 2√i (끝에서 무한대)
+    var quatro call qp2r = qp2.rl;
+    print("qpaths " + qp2r);
 }
