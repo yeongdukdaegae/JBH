@@ -6,6 +6,7 @@
 #   editor/native/docs/en/*.jbl → site/docs/reference/<이름>.html  (라이브러리 레퍼런스 · Dev. 내장 설명서와 같은 글)
 #   docs/ai/head-en.md + 영어 레퍼런스 → site/docs/jawbreaker-ai-guide.md   (AI 에 붙여 넣는 파일 · 영어)
 #   docs/ai/jawbreaker-guide.md (genguide.py)  → site/docs/jawbreaker-ai-guide-ko.md
+#   site/**/*.html 모두 → canonical · og:url 태그 + site/sitemap.xml (검색 엔진용 · 손으로 쓴 쪽도 포함)
 # 글은 docs/site/*.md 를 고치고 이 스크립트를 다시 돌리면 됨 (Markdown: ## 제목 · 문단 · - 목록 · 1. 목록 · 표 · ``` 코드 · `code` · **굵게** · [글](주소) · < 로 시작하는 줄은 HTML 그대로)
 import html, os, re, subprocess, sys
 
@@ -27,6 +28,37 @@ def write(p, s):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     with open(p, 'w', encoding='utf-8', newline='\n') as f:
         f.write(s)
+
+
+SITE_URL = 'https://yeongdukdaegae.github.io/JBH/'
+
+
+def seo():
+    """site/ 의 모든 .html 에 canonical · og:url (주소 = index.html 이면 폴더) + sitemap.xml — 여러 번 돌려도 같음"""
+    base = os.path.join(ROOT, 'site')
+    urls = []
+    for d, _, fs in os.walk(base):
+        for f in sorted(fs):
+            if not f.endswith('.html'):
+                continue
+            path = os.path.join(d, f)
+            rel = os.path.relpath(path, base).replace(os.sep, '/')
+            url = SITE_URL + (rel[:-len('index.html')] if rel.endswith('index.html') else rel)
+            s = read(path)
+            if '<head>' not in s:
+                continue
+            s = re.sub(r'\n<link rel="canonical" href="[^"]*">', '', s)
+            s = re.sub(r'\n<meta property="og:url" content="[^"]*">', '', s)
+            tag = '\n<link rel="canonical" href="%s">\n<meta property="og:url" content="%s">' % (url, url)
+            m = re.search(r'<meta property="og:site_name"[^>]*>', s) or re.search(r'<meta name="viewport"[^>]*>', s)
+            s = s[:m.end()] + tag + s[m.end():]
+            write(path, s)
+            urls.append(url)
+    order = lambda u: (u.count('/'), u != SITE_URL, u)
+    xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    xml += ['  <url><loc>%s</loc></url>' % u for u in sorted(urls, key=order)]
+    write(os.path.join(base, 'sitemap.xml'), '\n'.join(xml + ['</urlset>', '']))
+    return len(urls)
 
 
 def libs():
@@ -468,4 +500,5 @@ if __name__ == '__main__':
     n = build_ref()
     build_ref_index()
     build_ai()
+    print('sitemap.xml: %d pages' % seo())
     print('site/docs: index.html · vibe-coding.html · reference/ %d · AI guides (JDH %s)' % (len(n), VERSION))
