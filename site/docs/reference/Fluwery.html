@@ -32,16 +32,16 @@
     </nav>
   </div>
 </header>
-<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.4</span></div></nav>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.6</span></div></nav>
 <div class="page">
   <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#liquid">Liquid</a><a href="#modes-0-9-6">Modes (0.9.6)</a><a href="#materials">Materials</a><a href="#notes">Notes</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html" aria-current="page">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
   <main>
     <div class="top">
-      <div class="kicker">Library reference · JawBreaker 0.10.4</div>
+      <div class="kicker">Library reference · JawBreaker 0.10.6</div>
       <h1><code>Fluwery</code></h1>
       <p class="lede">liquids for obJector (read-only manual · 0.9.3c · 0.9.6)</p>
     </div>
-<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.4. <a href="./">All libraries</a></p>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.6. <a href="./">All libraries</a></p>
 <div class="tbl reft"><table><tbody><tr><td class="cc"><code>The default (<span class="n">0.9</span>.<span class="n">6</span>) is a light height field (waves · buoyancy);</code></td><td><code class="cmd"><span class="a">fl</span>.<span class="f">setMode</span></code> switches to particles (PBF = position-based fluids · splashes · spilling)</td></tr><tr class="txt"><td colspan="2">or to a liquid that only looks good. The surface is drawn as a smooth 3D model.</td></tr><tr class="txt"><td colspan="2">A sub-library of jook (obJector → jook → Fluwery · 3D only) — the same file needs Use obJector and Use jook. Walls · floors · objects are jook bodies and push against the liquid.</td></tr></tbody></table></div>
 <h2 id="use">Use</h2>
 <pre class="code"><code>  <span class="k">Use</span> obJector <span class="k">call</span> oje;

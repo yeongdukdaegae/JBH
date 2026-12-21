@@ -1,5 +1,5 @@
 // 공유 미리보기 그림 (Open Graph · 1200×630) 만들기 — site/img/og-snacks.png · og-jawbreaker.png
-//   node tools/genog.js site/img 0.10.4   (Playwright 가 필요 · 판 번호는 win/version.h 와 맞출 것)
+//   node tools/genog.js site/img 0.10.6   (Playwright 가 필요 · 판 번호는 win/version.h 와 맞출 것)
 const { chromium } = require('playwright');
 const FOUND = '<svg viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#111" stroke="#303237" stroke-width="1.5"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg>';
 const JAW = '<svg viewBox="0 0 256 256"><rect width="256" height="256" rx="56" fill="#000" stroke="#303237" stroke-width="6"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg>';

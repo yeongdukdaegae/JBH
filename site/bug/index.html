@@ -225,7 +225,7 @@ a.out{display:block;text-decoration:none}a.out:hover{border-color:var(--jaw)}
             </select>
           </label>
           <label><span data-t="bug.form.version">Version</span>
-            <input name="version" value="0.10.4" autocomplete="off">
+            <input name="version" value="0.10.6" autocomplete="off">
           </label>
         </div>
         <div class="row2">
@@ -301,7 +301,7 @@ a.out{display:block;text-decoration:none}a.out:hover{border-color:var(--jaw)}
   /* 판 번호 칸 = 파일이 붙은 가장 최근 릴리스 (못 읽으면 그대로) */
   fetch('https://api.github.com/repos/yeongdukdaegae/JBH/releases?per_page=10').then(r => r.ok ? r.json() : []).then(list => {
     const r = list.find(x => !x.draft && !/^lite/i.test(x.tag_name) && x.assets && x.assets.length);
-    if (r && f.version.value === '0.10.4') f.version.value = r.tag_name.replace(/^v/, '');
+    if (r && f.version.value === '0.10.6') f.version.value = r.tag_name.replace(/^v/, '');
   }).catch(() => {});
   /* 이슈 글은 영어로 (보이는 글이 다른 언어여도 option 의 value 를 씀) */
   const sec = (h, v, lang) => v.trim() ? `### ${h}\n\n${lang != null ? '```' + lang + '\n' + v.trim() + '\n```' : v.trim()}\n\n` : '';
