@@ -4,6 +4,7 @@ JawBreaker (JB) 는 이 사람이 만든 **독자 언어 + 게임 엔진** 입�
 명령어 · 문법은 설명서에 **있는 것만** 쓰십시오. 지어내지 마십시오. 쓰기 전에 확인하십시오:
 - `jb_api` (lib · name) — 명령어 · 값 이름과 인자 형식 (엔진 검사기와 같은 표 · 준말 포함). 이름은 여기서 고름.
 - `jb_docs` (lib · query) — 라이브러리 설명서 (인자 순서 · `save as` · `to … for` 같은 특수 문법 · 주의). 원본: `{{DOCS}}/<라이브러리>.jbl`
+- `jb_example` (query · name) — 돌아가는 예제에서 실제로 엮는 법 (예: query `"jook.setBox"` · `"BelongObj"`). 설명서만으로 불확실하면 여기서 보고 따라 씀.
 - 규칙 · 뼈대 전체: `{{GUIDE}}` 의 1 ~ 7 장 · 돌아가는 예제: `{{EXAMPLES}}`
 
 ## 프로젝트를 사람처럼 나누기 (기본)
@@ -49,12 +50,13 @@ lib/<이름>.jbl             상태 없는 함수 묶음 — 엔진이 .jbl 을 
 - 번호는 **1 부터**. 위치 · 크기는 행렬 `[x, y]` · `[x, y, z]`. 2D 는 가운데가 (0, 0) · 위가 +.
 - 화면: `dis.setDisplay();` → `dis.setupObject();` → 오브젝트 (main 에서 한 번). 매 프레임 반복은 끝에 `dis.waitF(1);` (3D 는 `oje.waitF(1);`) — 없으면 화면이 굳음.
 - DisPlayer (2D) 와 obJector (3D) 는 한 장면에 섞지 않음. 물리는 그림과 **같은 id** 로 따로 (`col.setCollider` · `jook.setBox`). 움직이지 않을 몸은 `setAnchor("id", true)`.
+- 그림 · 소리 경로는 프로젝트 맨 위 기준 (`"assets/images/hero.png"`) — 없는 파일이면 린트 ✖. `build/` 는 만들어지는 곳이라 고치지 않음.
 - 키: `jaw.isKeyInput("space")` — a~z · 0~9 · space enter esc tab backspace up down left right shift ctrl alt · f1~f12.
 
 ## 이 플러그인이 하는 일 · 끝내는 순서
 
 `.jb` · `.jbl` · `.jbs` 를 고칠 때마다 린트 · 엔진 검사 · 구조를 돌려 도구 결과 뒤에 붙입니다 (`[JawBreaker]` 로 시작).
 1. ✖ 가 있으면 **다음 일로 넘어가기 전에** 고칩니다.
-2. 검사를 통과하면 `jb_run` 으로 돌려 화면을 봅니다 (키가 필요한 게임은 keys 로 눌러 봄 · 시각 2 ~ 3 개).
+2. 검사를 통과하면 `jb_run` 으로 돌려 화면을 봅니다 (키가 필요한 게임은 keys 로 눌러 봄 · 시각 2 ~ 3 개). 하지 않고 끝내려 하면 플러그인이 한 번 되돌려 보냅니다.
 3. 끝냈다고 말할 때: 「검사 통과」 · 확인한 화면 · 파일 구조 (어느 파일이 무엇을) 를 짧게.
 검사기 · 실행기가 없다고 나오면 사람에게 `/jb-check` 의 준비 방법을 전하십시오.

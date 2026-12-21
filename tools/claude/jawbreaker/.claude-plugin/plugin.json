@@ -1,9 +1,29 @@
 {
   "name": "jawbreaker",
-  "version": "0.2.1",
-  "description": "JawBreaker 게임 프로젝트 작성 도우미: 규칙 · 고칠 때마다 린트 + 엔진 검사 + 구조 · 설명서 · 명령어 표 · 실행해서 찍기 · 여러 파일로 나눈 뼈대",
+  "version": "0.3.0",
+  "description": "JawBreaker 게임 프로젝트 작성 도우미: 규칙 · 고칠 때마다 린트 + 엔진 검사 + 구조 · 설명서 · 명령어 표 · 예제 찾기 · 실행해서 찍기 · 대상 (EXE · HTML · APK · Lite) 규칙 · 끝내기 전 확인 · assets/ · codes/ 뼈대",
   "author": {
     "name": "JawBreaker"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "userConfig": {
+    "target": {
+      "type": "string",
+      "title": "내보낼 대상",
+      "description": "린트가 이 대상에서 안 되는 기능을 잡음 (lite = 웹 판 JawBreaker Lite)",
+      "options": [
+        "exe",
+        "html",
+        "apk",
+        "lite"
+      ],
+      "default": "exe"
+    },
+    "finishGate": {
+      "type": "boolean",
+      "title": "끝내기 전 확인",
+      "description": "JB 코드를 고친 턴을 끝내려 할 때 검사 ✖ 가 남았거나 jb_run 으로 화면을 보지 않았으면 한 번 더 일하게 함",
+      "default": true
+    }
+  }
 }

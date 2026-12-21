@@ -1,6 +1,6 @@
 # jawbreaker — Claude Code 플러그인 (JawBreaker 게임 프로젝트 작성)
 
-Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.2.1)
+Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.3.0)
 
 ## 하는 일
 
@@ -11,10 +11,15 @@ Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를
 | `jb_api` | Claude | 명령어 · 값 이름 · 인자 형식 · 준말 (자동완성 표 = 엔진 검사기와 맞춰진 표) |
 | `jb_docs` | Claude | 라이브러리 설명서 한 권 · 또는 찾는 낱말 둘레의 줄만 |
 | `jb_outline` | Claude | 프로젝트 구조도 (파일마다 맨 위 설명 · setup / sendto / extends · Use 한 Lib · public · func · 오브젝트) + 나누기 조언 |
+| `jb_example` | Claude | 돌아가는 예제 (`examples/`) — 목록 · 낱말이 든 줄 (예: `jook.setBox`) · 한 예제의 구조도와 코드 |
 | `jb_run` | Claude | 화면 없이 실행해 정한 시각의 화면을 PNG 로 (최대 4 장) + print 로그 · 키 입력 흉내 (`"ms:키:d\|u,…"`) · 같은 씨 |
 | `/jb-new 이름 [2d\|3d] [폴더] [--single]` | 사람 | **여러 파일로 나눈 뼈대** (`templates/2d` · `templates/3d` — 검사 통과 · 실행해 화면 확인함) · `--single` 은 한 파일 (`docs/ai/sample-*.jb`) |
 | `/jb-check [폴더]` · `/jb-outline [폴더]` · `/jb-docs 라이브러리 [낱말]` · `/jb-run [폴더] [ms …]` | 사람 | 위 도구의 사람용 (찍은 그림은 `build/claude-shots/`) |
-| `.jbx` 막기 | Edit / Write | 이진 라이브러리 묶음은 고치지 않음 (`jdh lib build` 로 다시 굽기) |
+| `/jb-target [exe\|html\|apk\|lite]` | 사람 | 내보낼 대상 (설정 「내보낼 대상」 과 같음) — 린트가 그 대상에서 안 되는 것을 ✖: 서버 열기 · `spawn` · `Use cs` · `Use js` (EXE 만) · Lite 는 Locmitt · 하위 언어 · 사용자 라이브러리 (`.jbx`) 도 |
+| `/jb-build [exe\|html\|apk] [폴더]` | 사람 | `jdh build` (jdh 가 있을 때 · Windows) |
+| 그림 경로 | 고친 뒤 | `mag.importFile` · `importFolder` 의 경로가 없으면 ✖ (`terra/` 내장 그림은 뺌) · `codes/` 꼴에서 `assets/` 밖의 그림 · 소리는 ⚠ |
+| 끝내기 전 확인 | 턴을 끝낼 때 (`classic.Stop`) | JB 코드를 고친 프로젝트에 ✖ 가 남았거나 `jb_run` 으로 화면을 보지 않았으면 **한 번** 되돌려 보냄 (설정 「끝내기 전 확인」 으로 끔) |
+| 막기 | Edit / Write | `.jbx` (이진 라이브러리 묶음 → `jdh lib build`) · 프로젝트의 `build/` (만들어지는 곳) · `project.jbs` 에서 `main =` 이 빠지면 ⚠ |
 
 ### 뼈대 (2d) — 기본 폴더는 `assets/` · `codes/`
 
