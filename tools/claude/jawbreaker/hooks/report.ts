@@ -49,7 +49,7 @@ export async function report($: $T, project: string, files: readonly string[], f
   const l = await lintFiles($, project, files)
   const c = await runCheck($, project)
   const s = await structureOf($, project)
-  const sf = structureFindings(s.files, s.main).filter(f => !focus || f.path === focus || f.rule === 'orphan' || f.rule === 'lib-id')
+  const sf = structureFindings(s.files, s.main).filter(f => !focus || f.path === focus || f.rule === 'orphan' || f.rule === 'lib-id' || f.rule === 'lib-place' || f.rule === 'codes-place')
   const checkLine = c.ran ? c.summary : `검사 건너뜀 (${c.why})`
   const clean = c.ran && c.ok && l.errors === 0
   $.ui.status(c.ran ? `JB ${c.ok && !l.errors ? '✔' : '✖'} ${name}` : `JB ? ${name}`)

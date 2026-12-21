@@ -8,31 +8,35 @@ JawBreaker (JB) 는 이 사람이 만든 **독자 언어 + 게임 엔진** 입�
 
 ## 프로젝트를 사람처럼 나누기 (기본)
 
-한 파일에 다 넣지 마십시오. 사람이 만드는 프로젝트처럼 **하는 일마다 파일 하나** 로 나누고, `main.jb` 는 시작점만 둡니다.
-새 프로젝트는 `/jb-new 이름 2d|3d` (사람이 부름) 의 뼈대와 같은 꼴로:
+한 파일에 다 넣지 마십시오. 사람이 만드는 프로젝트처럼 **하는 일마다 파일 하나** 로 나누고, `codes/main.jb` 는 시작점만 둡니다.
+기본 폴더는 **`assets/` (그림 · 소리) 와 `codes/` (코드)** 입니다. 새 프로젝트는 `/jb-new 이름 2d|3d` (사람이 부름) 의 뼈대와 같은 꼴로:
 
 ```
-project.jbs         jbs 1 · name = 이름 · main = main.jb
-main.jb             시작점 — 화면 켜기 (setDisplay · setResol · setupObject) · 공용 값 · jaw.setup("…") 으로 나머지를 같이 돌림
-objects/<이름>.jb   오브젝트 하나 (만들기 + 그 오브젝트의 반복) — pad.jb · ball.jb · enemy.jb …
-ui/<이름>.jb        글자 · 점수판 · 버튼
-scenes/<이름>.jb    장면 (메뉴 · 게임 · 끝) — jaw.sendto("scenes/game.jb"); 로 넘어감 (돌아오지 않음)
-world/<이름>.jb     바닥 · 벽 · 배경처럼 처음에 한 번 만드는 것
-lib/<이름>.jbl      상태 없는 함수 묶음 — 맨 위 `Lib id 이름;` · var / func 만 · 다른 파일에서 `Use 이름 call 별칭;`
+project.jbs                jbs 1 · name = 이름 · main = codes/main.jb
+assets/images/ · sounds/ · fonts/ · models/ (3D)
+                           그림 · 소리 · 글꼴 · 모델 — 파일을 넣은 뒤 main 에서 한 번 Use Magellan call mag; · mag.importFolder("assets");
+                           (이름 = 확장자 뺀 파일 이름 · 빈 assets 를 import 하면 검사 오류이니 파일이 생긴 뒤에)
+codes/main.jb              시작점 — 화면 켜기 (setDisplay · setResol · setupObject) · 공용 값 · jaw.setup("codes/…") 으로 나머지를 같이 돌림
+codes/objects/<이름>.jb    오브젝트 하나 (만들기 + 그 오브젝트의 반복) — pad.jb · ball.jb · enemy.jb …
+codes/ui/<이름>.jb         글자 · 점수판 · 버튼
+codes/scenes/<이름>.jb     장면 (메뉴 · 게임 · 끝) — jaw.sendto("codes/scenes/game.jb"); 로 넘어감 (돌아오지 않음)
+codes/world/<이름>.jb      바닥 · 벽 · 배경처럼 처음에 한 번 만드는 것
+lib/<이름>.jbl             상태 없는 함수 묶음 — 엔진이 .jbl 을 **맨 위 lib/ 에서만** 찾으므로 codes/ 밖 · 맨 위 `Lib id 이름;` · var / func 만 · `Use 이름 call 별칭;`
 ```
 
 파일을 잇는 방법 (모두 엔진에 있는 것만):
 | 하고 싶은 것 | 쓰는 것 |
 |---|---|
-| 파일을 같이 돌림 (기다리지 않음) | `jaw.setup("objects/ball.jb");` — 경로는 프로젝트 기준 (`./` `../` 는 이 파일 기준) |
-| 다른 장면으로 넘어감 | `jaw.sendto("scenes/game.jb");` |
+| 파일을 같이 돌림 (기다리지 않음) | `jaw.setup("codes/objects/ball.jb");` — 경로는 프로젝트 맨 위 기준 (`./` `../` 는 이 파일 기준) |
+| 다른 장면으로 넘어감 | `jaw.sendto("codes/scenes/game.jb");` |
 | 여러 파일이 함께 쓰는 값 | 쓰는 파일마다 같은 선언 `var public int call score;` (값은 run 안에서 한 곳만 `score = 0;`) — 형식이 다르면 검사 오류 |
 | 함수 묶음 | `lib/rules.jbl` 의 `Lib id rules;` → `Use rules call rl;` 뒤 `rl.caught(…)` (값을 돌려주면 `returnVal(값);`) |
-| 오브젝트마다 도는 코드 | 그 파일에 `dis.BelongObj("id");` — 누가 setup 하지 않아도 그 오브젝트가 생기면 엔진이 돌림 · 공통 부분은 `jaw.extends("enemy.jb");` |
+| 오브젝트마다 도는 코드 | 그 파일에 `dis.BelongObj("id");` — 누가 setup 하지 않아도 그 오브젝트가 생기면 엔진이 돌림 · 공통 부분은 `jaw.extends("./enemy.jb");` |
+| 그림 · 소리 | `assets/` 에 두고 이름으로 (`mag.importFolder("assets");` 뒤 `"hero"`) — 코드 폴더에 섞지 않음 |
 
 - 각 파일 **맨 위 주석 한 줄** 에 `// 파일 이름 — 하는 일` 을 쓰십시오 (`jb_outline` 이 구조도에 보여 줌). main 의 주석에는 나머지 파일 목록.
 - 다른 파일의 오브젝트는 `obj.id.Xpos` 로 바로 읽음 (id 는 프로젝트 전체에서 하나). 오브젝트는 그 오브젝트의 파일에서 만들고, 다른 파일은 읽기만.
-- 새 기능을 넣기 전에 `jb_outline` 으로 지금 구조를 보고 넣을 파일을 정하십시오. 새 오브젝트 · 장면이면 새 파일 + main 의 setup 한 줄.
+- 새 기능을 넣기 전에 `jb_outline` 으로 지금 구조를 보고 넣을 파일을 정하십시오. 새 오브젝트 · 장면이면 `codes/` 아래 새 파일 + main 의 setup 한 줄.
 - 파일이 200 줄을 넘거나 main 이 혼자 다 하면 고친 뒤 결과에 「구조 ⚠」 가 나옵니다 — 나누십시오.
 
 ## 꼭 지킬 문법

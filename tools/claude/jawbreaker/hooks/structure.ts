@@ -114,11 +114,19 @@ export function reachable(files: readonly FileInfo[], main: string): Set<string>
 export const LIMITS = { bigFile: 200, bigMain: 80 }
 
 /** 검사기가 말하지 않는 구조 문제와 나누기 조언 */
+const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+
 export function structureFindings(files: readonly FileInfo[], main: string): StructureFinding[] {
   const out: StructureFinding[] = []
   const reach = reachable(files, main)
+  // 기본 폴더 꼴 — 코드는 codes/ · 그림 · 소리는 assets/ · .jbl 은 맨 위 lib/ (엔진이 그곳에서만 찾음)
+  const codesLayout = files.some(f => f.path.startsWith('codes/'))
   for (const f of files) {
     if (!SRC_EXT.test(f.path)) continue
+    if (/\.jbl$/i.test(f.path) && !f.path.startsWith('lib/'))
+      out.push({ path: f.path, line: 1, rule: 'lib-place', severity: 'warn', message: '.jbl 은 프로젝트 맨 위 lib/ 에 두어야 엔진이 찾음 (codes/ 아래 X) — lib/' + baseName(f.path) })
+    if (codesLayout && /\.jb$/i.test(f.path) && !f.path.startsWith('codes/'))
+      out.push({ path: f.path, line: 1, rule: 'codes-place', severity: 'warn', message: '이 프로젝트의 코드는 codes/ 아래 — codes/' + f.path + ' 로 옮기고 setup 경로도 같이 고치십시오' })
     if (/\.jb$/i.test(f.path) && !reach.has(f.path))
       out.push({
         path: f.path,
@@ -137,7 +145,7 @@ export function structureFindings(files: readonly FileInfo[], main: string): Str
         line: 1,
         rule: 'main-does-all',
         severity: 'warn',
-        message: `main 이 혼자 다 함 (코드 ${f.codeLines} 줄 · setup 없음${f.objects.length ? ` · 오브젝트 ${f.objects.length} 개` : ''}) — main 은 시작점만 (화면 켜기 · 공용 public 값 · jaw.setup 으로 objects/ · ui/ · scenes/ 의 파일을 돌림)`,
+        message: `main 이 혼자 다 함 (코드 ${f.codeLines} 줄 · setup 없음${f.objects.length ? ` · 오브젝트 ${f.objects.length} 개` : ''}) — main 은 시작점만 (화면 켜기 · 공용 public 값 · jaw.setup 으로 codes/objects/ · codes/ui/ · codes/scenes/ 의 파일을 돌림)`,
       })
     else if (f.codeLines > LIMITS.bigFile)
       out.push({
@@ -145,7 +153,7 @@ export function structureFindings(files: readonly FileInfo[], main: string): Str
         line: 1,
         rule: 'big-file',
         severity: 'warn',
-        message: `코드 ${f.codeLines} 줄 — 사람이라면 나눌 크기 (${LIMITS.bigFile} 줄 넘음): 오브젝트마다 objects/이름.jb · 장면마다 scenes/이름.jb · 상태 없는 함수는 lib/이름.jbl`,
+        message: `코드 ${f.codeLines} 줄 — 사람이라면 나눌 크기 (${LIMITS.bigFile} 줄 넘음): 오브젝트마다 codes/objects/이름.jb · 장면마다 codes/scenes/이름.jb · 상태 없는 함수는 lib/이름.jbl`,
       })
     else if (f.objects.length >= 6 && f.funcs.length + f.runs >= 4 && f.codeLines > LIMITS.bigFile / 2)
       out.push({

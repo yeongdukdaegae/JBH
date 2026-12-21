@@ -1,6 +1,6 @@
 {
   "name": "jawbreaker",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "JawBreaker 게임 프로젝트 작성 도우미: 규칙 · 고칠 때마다 린트 + 엔진 검사 + 구조 · 설명서 · 명령어 표 · 실행해서 찍기 · 여러 파일로 나눈 뼈대",
   "author": {
     "name": "JawBreaker"

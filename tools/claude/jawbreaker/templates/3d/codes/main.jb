@@ -1,0 +1,21 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+// main.jb — 시작점: 3D 화면 · 빛 · 카메라를 켜고 나머지 파일을 setup 으로 같이 돌림
+//   codes/world/floor.jb   바닥 (고정된 물리 몸)
+//   codes/objects/tower.jb 쌓인 상자들
+//   codes/objects/ball.jb  Space 로 던지는 공
+//   lib/build.jbl          상자 하나 (그림 + 물리) 를 만드는 함수 (Lib id build · .jbl 은 엔진이 맨 위 lib/ 에서만 찾음)
+//   assets/                그림 images · 소리 sounds · 글꼴 fonts · 3D 모델 models — 넣으면 Use Magellan call mag; 뒤 mag.importFolder("assets");
+run{
+    glm.setGL();
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setDisplayColor("#20242c");
+    oje.setLight([-0.5, 1, 0.4], 1);
+    oje.setCamera([0, 5, 14], [0, 1, 0]);
+    jaw.setup("codes/world/floor.jb");
+    jaw.setup("codes/objects/tower.jb");
+    jaw.setup("codes/objects/ball.jb");
+}

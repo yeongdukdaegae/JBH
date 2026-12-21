@@ -152,6 +152,9 @@ async function copyTree($: $T, from: string, to: string, name: string, out: stri
   }
 }
 
+const ASSET_DIRS = ['images', 'sounds', 'fonts']
+const ASSET_DIRS_3D = [...ASSET_DIRS, 'models']
+
 export async function newProject($: $T, args: string): Promise<string> {
   const words = args.trim().split(/\s+/).filter(Boolean)
   const single = words.includes('--single')
@@ -170,10 +173,13 @@ export async function newProject($: $T, args: string): Promise<string> {
     const sample = home ? await readText($, join(home, `docs/ai/sample-${kind}.jb`)) : undefined
     if (!sample) return '한 파일 뼈대 (docs/ai/sample-*.jb) 를 읽지 못했습니다 — JB_HOME 을 저장소 폴더로 정하거나 --single 없이'
     if (!(await mkdirs($, dir))) return `폴더를 만들지 못했습니다: ${dir}`
-    await $.fs.write(join(dir, 'project.jbs'), `jbs 1\nname = ${name}\nmain = main.jb\n`)
-    await $.fs.write(join(dir, 'main.jb'), sample)
-    made.push(join(dir, 'project.jbs'), join(dir, 'main.jb'))
+    if (!(await mkdirs($, join(dir, 'codes')))) return `폴더를 만들지 못했습니다: ${join(dir, 'codes')}`
+    await $.fs.write(join(dir, 'project.jbs'), `jbs 1\nname = ${name}\nmain = codes/main.jb\n`)
+    await $.fs.write(join(dir, 'codes/main.jb'), sample)
+    made.push(join(dir, 'project.jbs'), join(dir, 'codes/main.jb'))
   } else await copyTree($, join($.plugin.root, `templates/${kind}`), dir, name, made)
+  // 기본 폴더 — 코드는 codes/ · 그림 · 소리 · 글꼴 (· 3D 모델) 은 assets/ 아래 (빈 폴더로 만들어 둠)
+  for (const sub of kind === '3d' ? ASSET_DIRS_3D : ASSET_DIRS) if (await mkdirs($, join(dir, `assets/${sub}`))) made.push(join(dir, `assets/${sub}/`))
   const code = made.filter(p => /\.jbl?$/i.test(p))
   const r = await report($, dir, code)
 

@@ -75,3 +75,14 @@ test('구조도', () => {
   expect(text).toContain('pad.jb — 판')
   expect(text).toContain('old.jb  (1 줄 · ⚠ 아무도 안 돌림)')
 })
+
+describe('기본 폴더 꼴 (assets/ · codes/ · 맨 위 lib/)', () => {
+  const CMAIN = 'Use rules call rl;\nrun{\n  jaw.setup("codes/objects/pad.jb");\n}\n'
+  test('codes/ 꼴은 조언 없음', () =>
+    expect(rules({ 'codes/main.jb': CMAIN, 'codes/objects/pad.jb': 'run{ }\n', 'lib/rules.jbl': 'Lib id rules;\n' }, 'codes/main.jb')).toEqual([]))
+  test('codes/ 아래 .jbl 은 엔진이 못 찾음', () =>
+    expect(rules({ 'codes/main.jb': 'run{ }\n', 'codes/lib/x.jbl': 'Lib id x;\n' }, 'codes/main.jb')).toEqual(['codes/lib/x.jbl:lib-place']))
+  test('codes/ 꼴인데 밖에 둔 .jb', () =>
+    expect(rules({ 'codes/main.jb': 'run{\n  jaw.setup("enemy.jb");\n}\n', 'enemy.jb': 'run{ }\n' }, 'codes/main.jb')).toEqual(['enemy.jb:codes-place']))
+  test('codes/ 가 없는 옛 꼴은 그대로 둠', () => expect(rules({ 'main.jb': 'run{ }\n' })).toEqual([]))
+})

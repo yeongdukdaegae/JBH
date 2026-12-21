@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+// main.jb — 시작점: 화면을 켜고, 함께 쓰는 값을 정하고, 나머지 파일을 setup 으로 같이 돌림
+//   codes/objects/pad.jb   판 (← → 로 움직임)
+//   codes/objects/ball.jb  공 (떨어지고 · 받았는지 셈)
+//   codes/ui/hud.jb        점수 글자
+//   lib/rules.jbl          규칙 함수 (Lib id rules · .jbl 은 엔진이 맨 위 lib/ 에서만 찾음)
+//   assets/                그림 images · 소리 sounds · 글꼴 fonts — 넣으면 Use Magellan call mag; 뒤 mag.importFolder("assets");
+var public int call score;
+run{
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1d2230");
+    dis.disableScreenScale();
+    score = 0;
+    jaw.setup("codes/objects/pad.jb");
+    jaw.setup("codes/objects/ball.jb");
+    jaw.setup("codes/ui/hud.jb");
+}

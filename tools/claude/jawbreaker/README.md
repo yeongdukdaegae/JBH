@@ -1,12 +1,12 @@
 # jawbreaker — Claude Code 플러그인 (JawBreaker 게임 프로젝트 작성)
 
-Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.2.0)
+Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.2.1)
 
 ## 하는 일
 
 | | 누가 · 언제 | 무엇 |
 |---|---|---|
-| 규칙 | JB 프로젝트에서 일할 때 (`.jbs` 가 있는 폴더 · 그 아래 · 바로 아래 · JawBreaker 저장소 안) | 시스템 프롬프트에 규칙 (`rules/ko.md`): 문법 · **사람처럼 나누기** (main 은 시작점 · objects/ ui/ scenes/ world/ lib/ · setup · sendto · public · Lib · BelongObj) · 끝내는 순서 |
+| 규칙 | JB 프로젝트에서 일할 때 (`.jbs` 가 있는 폴더 · 그 아래 · 바로 아래 · JawBreaker 저장소 안) | 시스템 프롬프트에 규칙 (`rules/ko.md`): 문법 · **사람처럼 나누기** (기본 폴더 assets/ · codes/ · main 은 시작점 · codes/objects/ ui/ scenes/ world/ · 맨 위 lib/ · setup · sendto · public · Lib · BelongObj) · 끝내는 순서 |
 | 고친 뒤 검사 | Claude 가 `.jb` · `.jbl` · `.jbs` 를 Edit / Write 한 뒤 | 그 파일 린트 + 프로젝트 엔진 검사 (`jawbreaker --check`) + 구조 (아무도 돌리지 않는 파일 · 큰 파일 · 혼자 다 하는 main) → 도구 결과 뒤에 · 상태 줄 `JB ✔` / `JB ✖` |
 | `jb_api` | Claude | 명령어 · 값 이름 · 인자 형식 · 준말 (자동완성 표 = 엔진 검사기와 맞춰진 표) |
 | `jb_docs` | Claude | 라이브러리 설명서 한 권 · 또는 찾는 낱말 둘레의 줄만 |
@@ -16,23 +16,24 @@ Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를
 | `/jb-check [폴더]` · `/jb-outline [폴더]` · `/jb-docs 라이브러리 [낱말]` · `/jb-run [폴더] [ms …]` | 사람 | 위 도구의 사람용 (찍은 그림은 `build/claude-shots/`) |
 | `.jbx` 막기 | Edit / Write | 이진 라이브러리 묶음은 고치지 않음 (`jdh lib build` 로 다시 굽기) |
 
-### 뼈대 (2d)
+### 뼈대 (2d) — 기본 폴더는 `assets/` · `codes/`
 
 ```
-project.jbs
-main.jb          시작점: 화면 켜기 · public score · jaw.setup 으로 아래 셋
-objects/pad.jb   판 (← →)
-objects/ball.jb  공 (떨어지고 · 받았는지)
-ui/hud.jb        점수 글자 (score 가 바뀌면)
-lib/rules.jbl    Lib id rules — caught · clampX
+project.jbs                main = codes/main.jb
+assets/images · sounds · fonts   그림 · 소리 · 글꼴 (빈 폴더로 만들어 둠 · 3d 는 models 도)
+codes/main.jb              시작점: 화면 켜기 · public score · jaw.setup 으로 아래 셋
+codes/objects/pad.jb       판 (← →)
+codes/objects/ball.jb      공 (떨어지고 · 받았는지)
+codes/ui/hud.jb            점수 글자 (score 가 바뀌면)
+lib/rules.jbl              Lib id rules — caught · clampX  (엔진이 .jbl 을 맨 위 lib/ 에서만 찾음)
 ```
 
-3d: `main.jb` (화면 · 빛 · 카메라) · `world/floor.jb` · `objects/tower.jb` · `objects/ball.jb` · `lib/build.jbl` (그림 + 물리를 같은 id 로).
+3d: `codes/main.jb` (화면 · 빛 · 카메라) · `codes/world/floor.jb` · `codes/objects/tower.jb` · `codes/objects/ball.jb` · `lib/build.jbl` (그림 + 물리를 같은 id 로).
 
 ### 린트 · 구조가 잡는 것
 
 엔진 검사기가 잡는 실수에는 **고칠 방법** 을, 검사기는 통과하지만 실행 때 틀리는 것은 따로:
-f-string · 엔진이 모르는 키 이름 · `[not [x]]` · 하위 라이브러리만 `Use` · 2D 와 3D 섞기 · 화면 무한 반복에 `waitF` 없음 · 없는 명령어 (비슷한 이름 · 준말) · 아무도 돌리지 않는 `.jb` · `Lib id` 없는 `.jbl`.
+f-string · 엔진이 모르는 키 이름 · `[not [x]]` · 하위 라이브러리만 `Use` · 2D 와 3D 섞기 · 화면 무한 반복에 `waitF` 없음 · 없는 명령어 (비슷한 이름 · 준말) · 아무도 돌리지 않는 `.jb` · `Lib id` 없는 `.jbl` · `lib/` 밖의 `.jbl` · `codes/` 꼴인데 밖에 둔 `.jb`.
 규칙은 엔진 0.10.2 의 실제 동작에 맞췄습니다 (`int n = 0;` · `if (…)` · `+=` · `double` 은 맞는 코드). `examples/` 전체에서 린트 오탐 0 · 구조 오탐 0 (나누기 조언만).
 
 ## 준비
