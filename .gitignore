@@ -24,3 +24,4 @@ tools/book_pdf.mjs
 tools/bookrun.py
 tools/genbook.py
 tools/genmanual.py
+editor/textmate/
