@@ -28,6 +28,7 @@
 |---|---|---|
 | `advmath-intersect/` | 두 그래프의 교점 — 부호가 바뀌는 곳을 반씩 좁혀 찾고 평면에 점으로 찍음 · 줌을 바꾸면 그래프가 다시 계산됨 | `jdh run examples/advmath-intersect` · `▶` |
 | `advmath-riccati/` | 미분방정식 y' = x² + y² (리카티) — `ode` 로 y(1) · 변수를 바꿔 (x 를 w = 1/y 의 함수로) 답이 터지는 x* 를 한 번에 · quatro (`avM.setQuatroMode`) 로 다시 풀어 double 의 오차를 잼 (정확한 해와 약 68 자리) · 풀이 곡선 · 급수 · 점근선을 검은 바탕 창에 | `jdh run examples/advmath-riccati` · `▶` (창을 닫으면 끝) |
+| `advmath-residue/` | 복소평면으로 실수 적분 — ∫ 1/(x⁴ + x² + 1) dx 를 유수 정리로 (`avM.roots` 로 극 · 위쪽 반평면 극의 유수 1/g'(p) 합 × 2πi) · `itg` 수치 적분과 π/√3 비교 · quatro 로 다시 계산 (약 71 자리) · 도메인 컬러링 위에 반원 경로 (노란 화살표) 와 극을 검은 바탕 창에 | `jdh run examples/advmath-residue` · `▶` (창을 닫으면 끝) |
 
 ## 3D 정팔면체 (다각형 오브젝트로 그리는 3D)
 | 폴더 | 무엇 | 켜는 법 |

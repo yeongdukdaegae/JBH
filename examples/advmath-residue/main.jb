@@ -1,0 +1,54 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+Use Graphite call gph;
+// 문제: I = ∫(−∞ → ∞) 1 / (x⁴ + x² + 1) dx  를 복소평면 (유수 정리) 로 정확히 구하기
+//   위쪽 반원 경로 (실수축 −R → R + 반지름 R 반원) 를 돌면 R → ∞ 에서 반원 쪽 적분은 0
+//   → I = 2πi · (위쪽 반평면 안의 극에서의 유수 합) · 단순극 p 의 유수 = 1 / g'(p) = 1 / (4p³ + 2p)
+func comp resSum(list P){
+    var comp call s = 0;
+    var int call k = 1;
+    loop [k <= P.length]{
+        var comp call p = P[k];
+        if [p.im > 0]{ s = s + 1 / (4 * p * p * p + 2 * p); }
+        k += 1;
+    }
+    returnVal(s);
+}
+run{
+    // ── 1. 극 = z⁴ + z² + 1 = 0 의 근 ──
+    var list call P = avM.roots([1, 0, 1, 0, 1]);
+    print("극: " + P);
+    var comp call I = 2 * pi() * 1i * resSum(P);
+    print("유수로   I = " + I.rl + "   (허수부 " + I.im + ")");
+    print("수치 적분 I = " + itg(1 / (x ** 4 + x ** 2 + 1), x = -inf, inf));
+    print("π/√3      = " + pi() / sqrt(3));
+
+    // ── 2. quatro (256 비트) 로 같은 풀이 ──
+    avM.setQuatroMode();
+    var list call PQ = avM.roots([1, 0, 1, 0, 1]);
+    var comp call IQ = 2 * pi() * 1i * resSum(PQ);
+    var quatro call iq = IQ.rl;
+    var quatro call nq = itg(1 / (x ** 4 + x ** 2 + 1), x = -inf, inf);
+    var quatro call ex = pi() / sqrt(3);
+    print("quatro 유수    I = " + iq);
+    print("quatro 수치적분 I = " + nq);
+    print("π/√3            = " + ex);
+    print("차이: 유수 " + (iq - ex) + "   수치 적분 " + (nq - ex));
+    // ── 3. 복소평면 그림: 도메인 컬러링 + 경로 + 극 ──
+    avM.setCompCoord("p");
+    gph.setGrid("p", 0.5);
+    gph.setDomainColor("p", axisZ=1 / (z * z * z * z + z * z + 1));   // 극 = 색이 반대로 도는 점
+    var float call R = 1.4;
+    gph.setVector([-R, 0], [R, 0], "c0", "p", "#ffe066");            // 실수축 위 −R → R
+    var int call n = 24;
+    var int call k = 0;
+    loop [k < n]{                                                     // 반원 R e^{iθ} (θ = 0 → π · 반시계)
+        var float call a = pi() * k / n;
+        var float call b = pi() * (k + 1) / n;
+        gph.setVector([R * cosRad(a), R * sinRad(a)], [R * cosRad(b), R * sinRad(b)], "c" + (k + 1), "p", "#ffe066");
+        k += 1;
+    }
+    k = 1;
+    loop [k <= P.length]{ avM.setPoint("p", "p" + k, P[k]); k += 1; }
+    gph.showCompCoord("p");   // 창을 닫으면 끝
+}
