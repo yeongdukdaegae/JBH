@@ -99,6 +99,8 @@ nup.lang("The movie was great")                  // 식 → string "en"
 
 라틴 글자 언어의 낱말 가리기 (음식 · 영상 · 사람 …) 는 서브설계 `NeuronPlus-latin.md`.
 
+**문장은 JSON 으로 받음** (사용자 결정 · 모든 언어 공통): 낱말 하나를 가리키는 명령은 글이 아니라 문장 → 어절로 나눈 JSON (`jbsent`) 을 받음. 글 → JSON 은 `nup.sentences(글)` — 추출기는 `tools/sentjson` 에 이미 있고 나중에 `runtime/src/text/sent.c` 로 옮김. 한국어의 조사 떼기 · 자모 나누기는 이 JSON 의 `word` 를 받은 `text/ko.c` 가 함. 글 전체를 다루는 명령 (`addText` · `classify` · `loadTextCsv`) 은 글 그대로 받음 (JSON 은 글의 13 ~ 22 배). 꼴과 규칙: `NeuronPlus-latin.md` 4 절.
+
 **띄어 쓰는 언어** — 낱말이 이미 나뉘어 있어 글자로 쪼개면 오히려 손해. 영어 비교 (로지스틱 · 시험 1 만 줄):
 
 | 조각내는 법 | 가게 후기 2 천 | 가게 후기 1 만 | 뉴스 주제 2 천 | 뉴스 주제 2 만 |
@@ -233,7 +235,7 @@ nup.nearWords("w", "배우", 5) as ("n");        // [["연기", 0.7], …]
 
 ## 6. 구현 차례 (제안)
 
-1. 글의 공통 코드 + **서구어** (2B · 라틴 글자 · 영어부터 · 사용자 결정): 글 도구 · 낱말 → 숫자 줄 · 낱말 가리기 · 글 분류 — 자세한 차례는 `NeuronPlus-latin.md` 7 절
+1. 글의 공통 코드 + **서구어** (2B · 라틴 글자 · 영어부터 · 사용자 결정): 글 도구 · 낱말 → 숫자 줄 · 낱말 가리기 · 글 분류 — 자세한 차례는 `NeuronPlus-latin.md` 8 절
 2. **한국어** (2A) · 붙여 쓰는 언어 · `setLang` · 섞인 글
 3. 로지스틱 회귀 · 통계 검정 · p 값 보정 — 연구용 빈칸
 4. 글 모음 (`search` · `topWords` · `clusterText`) · 묶기 · PCA — 묶기를 같이 씀
