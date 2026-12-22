@@ -32,6 +32,9 @@ jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	特徵值 (�
 jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	對 x 微分的值 (目前 x · 符號微分 · 結果可當函數用)
 jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	極限 (x = c · inf · -inf · 兩個方向須相同)
 jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 區間 · 到最後一位)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	使 f(x) 最小的 x (x = 初值往下走 · x = a, b 區間內最低處)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	使 f(x) 最大的 x (x = 初值往上走 · x = a, b 區間內最高處)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	區間內的極值點 [[x, f(x), 類型], …] (-1 最小 · 1 最大 · 0 平坦反曲點)
 jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定積分 ∫[a, b] f(x) dx (可用 inf · -inf · 端點無窮大也可 · 在斷點處分開) · itg(f) 不定積分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 路徑) 複路徑積分 (直線 · [點] · circle(c, r) · arc(c, r, 起始角, 終止角)) · z = g(t), t = 起點, 終點 任意曲線
 jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面積 ∫|f| (下方也算 +) · area(f, g, x = a, b) 兩曲線之間 · area(f, g) 圍成的面積
 jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	泰勒多項式 (在 c · 次數 n · 式子用 avM.formula)

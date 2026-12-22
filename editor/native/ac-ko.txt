@@ -32,6 +32,9 @@ jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	고윳값 (�
 jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	x 로 미분한 값 (지금 x · 식 그대로 미분 · 결과는 함수로 쓸 수 있음)
 jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	극한 (x = c · inf · -inf · 두 방향은 같을 때만)
 jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 인 x (x = 시작값 · x = a, b 구간 · 끝자리까지)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	f(x) 가 가장 작은 x (x = 시작값에서 내려감 · x = a, b 구간에서 가장 낮은 곳)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	f(x) 가 가장 큰 x (x = 시작값에서 올라감 · x = a, b 구간에서 가장 높은 곳)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	구간의 극점 [[x, f(x), 종류], …] (-1 최소 · 1 최대 · 0 평평한 변곡점)
 jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	정적분 ∫[a, b] f(x) dx (inf · -inf 도 · 끝에서 무한대여도 · 끊긴 점에서 나눔) · itg(f) 부정적분 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 경로) 복소 경로 적분 (직선 · [점] · circle(c, r) · arc(c, r, 시작각, 끝각)) · z = g(t), t = 시작, 끝 아무 곡선
 jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	넓이 ∫|f| (아래쪽도 +) · area(f, g, x = a, b) 두 곡선 사이 · area(f, g) 둘러싼 넓이
 jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	테일러 다항식 (c 에서 · 차수 n · 식은 avM.formula)

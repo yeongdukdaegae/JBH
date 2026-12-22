@@ -30,6 +30,7 @@ func float cub(float x, float p, float q){
 var float call pa = 3;
 var float call pb = -2;
 var dynFunc call dcub(float x) = dfc(cub(x, pa, pb));
+func float mzg(float x){ var float call s = 0; var int call i = 1; loop [i <= 3]{ s += (x - i) ** 2; i += 1; } returnVal(s); }
 run{
     print("rot " + compEigenValues(rot) + " v1 " + compEigenVector(rot, 1) + " v2 " + compEigenVector(rot, 2));
     print("a " + compEigenValues(a));
@@ -216,4 +217,7 @@ run{
     print("sums " + sum(k * k, k = 1, 10) + " " + sum(1 / k ** 2, k = 1, inf) + " " + sum((-1) ** k / k, k = 1, inf) + " " + sum(ln(k) / k ** 2, k = 1, inf) + " " + sum(1i ** k / k, k = 1, inf) + " " + prod(1 + 1 / k ** 2, k = 1, inf) + " " + prod(k, k = 1, 5) + " " + dfc(sum(x ** k, k = 0, 3)));
     print("special " + gamma(0.5) + " " + lnGamma(100) + " " + digamma(1) + " " + polygamma(1, 1) + " " + erf(0.5) + " " + erfc(3) + " " + sinh(1) + " " + acosh(2) + " " + avM.formula(itg(2.718281828459045 ** (-x * x))) + " " + avM.formula(dfc(gamma(x))) + " " + lim(tanh(x), x = inf));
     print("ctrig " + sinRad(1 + 1i) + " " + cos(60 + 0i) + " " + tanRad(1 + 1i) + " " + cosh(1i * pi()) + " " + ln(-1 + 0i) + " " + sqrt(-4 + 0i));
+    // 최솟값 · 최댓값 · 극점
+    print("minv " + (minimize(k ** 4 - 3 * k ** 3 + 2 * k + 1, k = 0, 4) - 2.1409132888084215) + " " + minimize(k ** 4 - 3 * k ** 3 + 2 * k + 1, k = -1) + " " + maximize(sinRad(x), x = 0, 7) + " " + minimize(abs(x - 0.3), x = 5) + " " + minimize((x - 1) ** 4, x = 3) + " " + minimize(sqrt(x), x = 1) + " " + minimize(x * ln(x), x = 0, 3) + " " + maximize(x, x = 2, 5) + " " + minimize(mzg(x), x = -5, 9) + " " + minimize(mzg(k), k = -50));
+    print("crit " + critPoints(x ** 3 - 3 * x, x = -3, 3) + " " + critPoints(x ** 3, x = -1, 1.1) + " " + critPoints(abs(x), x = -1, 2) + " " + critPoints(1 / x ** 2, x = -1, 1.3));
 }

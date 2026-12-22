@@ -12,6 +12,7 @@
  *    점 (이름 → 복소수) 을 놓고 사상 (z → z + w · z·w · zⁿ · 1/z · eᶻ · 뫼비우스 · 회전) 으로 옮기고 거리 · 각도를 읽음
  *    격자: 평면을 nx × ny 칸으로 나눠 칸마다 f(z) (다항식 · 거듭제곱 · 지수 · 뫼비우스 · 만델브로 · 쥘리아 · 뉴턴) 를 계산해 둠
  *    → avM.fieldAt · fieldCount 로 읽거나 avM.exportField 로 CSV — 그리기는 원할 때 따로 (렌더와 계산을 나눔) */
+#include <float.h>
 #include "rt.h"
 #include <math.h>
 #include <stdio.h>
@@ -4175,7 +4176,283 @@ static Sym *sumSym(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, in
     Sym *r = NULL; for (double k = a; k <= b; k++) { nb[n].s = syN(k); Sym *t = syOf(e->args.v[0], env, nb, n + 1, cn, dyn, depth + 1); r = r ? syB(e->symQ == 17 ? SY_MUL : SY_ADD, r, t) : t; if (!((int)(k - a) & 31)) r = sySimp(r); }
     return r ? r : syN(e->symQ == 17 ? 1 : 0);
 }
+/* ───────── 최솟값 · 최댓값 · 극점: minimize · maximize · critPoints (변수 하나 · 0.11.1 · docs/design/minimize.md) ─────────
+ *   함수값을 견주지 않고 f' (기호 미분) 의 부호가 바뀌는 곳을 끝자리까지 · 마지막은 256 비트로 다듬음 → 가장 가까운 double (setQuatroMode 면 quatro 그대로)
+ *   구간: 1024 칸을 훑어 칸마다 (부호 바뀜 · f'' 로 숨은 쌍 · 끊긴 곳 · 정의역의 끝) + 두 끝 → 가장 낮은 곳
+ *   시작값: 내리막 쪽으로 걸음을 2 배씩 → 부호가 바뀌는 칸
+ *   식으로 펼칠 수 없는 함수 (반복문): 황금 분할 + 다섯 점 기울기로 한 번 더 */
+#define MZN 1024
+typedef struct { double x, F, lo, hi, w; int kind, how; } MzC;   /* kind -1 최소 · 1 최대 · 0 평평한 변곡점 · how 0 = 끝점 a · 1 = b · 2 = f' 의 근 · 3 = 정의역 끝 · 끊긴 곳 */
+typedef struct { Node *e; Env *env; Smp S; Sym *f, *d, *d2; int sg, val, down; double dx; MzC *c; int n, cap; } Mz;
+static void mzOpen(Mz *M, Node *e, Env *env, int sg) {
+    memset(M, 0, sizeof *M); M->e = e; M->env = env; M->sg = sg; const char *vn = e->args.v[1]->argKey; Node *fe = e->args.v[0];
+    SyBind bd[2]; int nb = 0; Node *xn = strcmp(vn, "x") ? nodeFindId(fe, "x") : NULL;
+    if (xn) { Sym *v = sy(SY_V); v->n = xn; v->dyn = -1; bd[nb].nm = "x"; bd[nb++].s = v; } bd[nb].nm = vn; bd[nb++].s = sy(SY_X);
+    int so = SY_SOFT, fa = SY_FAILED; SY_SOFT = 1; SY_FAILED = 0;
+    M->f = sySimp(syOf(fe, env, bd, nb, NULL, -1, 0));
+    if (!SY_FAILED) { M->d = sySimp(syD(M->f, e)); if (!SY_FAILED) M->d2 = sySimp(syD(M->d, e)); }
+    M->val = SY_FAILED; SY_SOFT = so; SY_FAILED = fa;
+    M->S.e = fe; M->S.xe = env_new(env); M->S.xs = env_def(M->S.xe, jb_in(vn), TY_FLOAT, NULL, v_num(0)); M->S.nanOld = JB_NANOK; JB_NANOK = 1;
+}
+static void mzClose(Mz *M) { smpClose(&M->S); free(M->c); M->c = NULL; syFreeAll(); }
+#define MZERR(M, ...) do { Node *at_ = (M)->e; mzClose(M); RT(at_, __VA_ARGS__); } while (0)
+static double mzF(Mz *M, double x) { double r = M->val ? fAt(&M->S, x) : syEv(M->f, x, M->env, M->e); return isfinite(r) ? M->sg * r : NAN; }
+static double mzD(Mz *M, double x) { return M->sg * syEv(M->d, x, M->env, M->e); }
+static double mzD2(Mz *M, double x) { return M->sg * syEv(M->d2, x, M->env, M->e); }
+static Q256 mzQ(Mz *M, Sym *s, Q256 x) { Q256 r = syEvQ(s, x, M->env, M->e); return M->sg < 0 ? q_neg(r) : r; }
+static int sg0(double v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }   /* NaN 도 0 */
+static double mid2(double a, double b) { double m = a + (b - a) / 2; return isfinite(m) ? m : a / 2 + b / 2; }
+static void mzAdd(Mz *M, double x, double lo, double hi, double w, int kind, int how) {
+    double F = mzF(M, x); if (!isfinite(F)) return;
+    if (M->n == M->cap) { M->cap = M->cap ? 2 * M->cap : 16; M->c = jb_realloc(M->c, sizeof(MzC) * (size_t)M->cap); }
+    M->c[M->n++] = (MzC){x, F, lo, hi, w, kind, how};
+}
+static double mzEdge(Mz *M, double in, double out) {   /* in 은 정의됨 · out 은 아님 → 정의된 마지막 점 */
+    for (int i = 0; i < 2200; i++) { double m = mid2(in, out); if (m == in || m == out) break; if (isfinite(mzF(M, m))) in = m; else out = m; }
+    return in;
+}
+static int mzBlow(Mz *M, double p, int dir, double span) {   /* p 로 다가갈 때 (p + dir · s · s → 0) 끝없이 커지면 1 · 작아지면 -1 · 아니면 0 — 반씩 다가갈 때의 바뀜이 줄지 않음 */
+    double u = 4096 * (nextafter(fabs(p), INFINITY) - fabs(p)), s1 = fmax(span * 1e-3, 1e3 * u), s2 = fmax(span * 1e-6, u);
+    if (s1 > span) return 0;
+    double q1 = mzF(M, p + dir * s1 / 2) - mzF(M, p + dir * s1), q2 = mzF(M, p + dir * s2 / 2) - mzF(M, p + dir * s2);
+    if (sg0(q1) == 0 || sg0(q1) != sg0(q2)) return 0;
+    return fabs(q2) >= 0.8 * fabs(q1) ? sg0(q1) : 0;
+}
+static void mzSide(Mz *M, double p, int dir, double span) {   /* 끊긴 곳 · 정의역 끝의 한쪽 */
+    if (mzBlow(M, p, dir, span) < 0) { M->down = 1; M->dx = p; }
+    mzAdd(M, p, p, p, span, 9, 3);
+}
+static void mzCell(Mz *M, double l, double r, int sl, int sr, int dep) {   /* l · r 은 정의됨 · sl · sr = 그 근처의 f' 부호 (0 아님) */
+    if (dep > 40 || !(l < r)) return;
+    double lo = l, hi = r, w = r - l;
+    if (sl != sr) {
+        for (int i = 0; i < 2200; i++) {
+            double m = mid2(lo, hi); if (m == lo || m == hi) break;
+            double D = mzD(M, m); int s = sg0(D);
+            if (!isfinite(mzF(M, m))) {   /* 사이에 정의 안 된 곳 */
+                double a = mzEdge(M, lo, m), b = mzEdge(M, hi, m); mzSide(M, a, -1, a - l > 0 ? a - l : w); mzSide(M, b, 1, r - b > 0 ? r - b : w); return;
+            }
+            if (s == 0) { lo = hi = m; break; }
+            if (s == sl) lo = m; else hi = m;
+        }
+        if (lo != hi) {
+            int bl = mzBlow(M, lo, -1, lo - l), br = mzBlow(M, hi, 1, r - hi);
+            if (bl || br) { if (bl < 0 || br < 0) { M->down = 1; M->dx = lo; } return; }
+        }
+        double Fl = mzF(M, lo), Fh = mzF(M, hi); int kind = sl < 0 ? -1 : 1;
+        mzAdd(M, (kind < 0 ? Fl <= Fh : Fl >= Fh) ? lo : hi, l, r, w, kind, 2); return;
+    }
+    double Fl = mzF(M, l), Fr = mzF(M, r);
+    if (sl * (Fr - Fl) < -1e-13 * fmax(fabs(Fl), fabs(Fr))) {   /* f' 은 내리막인데 값은 올라감 → 사이에서 끊겼거나 숨은 골짜기 */
+        for (int i = 0; i < 2200; i++) {
+            double m = mid2(lo, hi); if (m == lo || m == hi) break;
+            double Fm = mzF(M, m); int s = sg0(mzD(M, m));
+            if (!isfinite(Fm)) { double a = mzEdge(M, lo, m), b = mzEdge(M, hi, m); mzSide(M, a, -1, w); mzSide(M, b, 1, w); return; }
+            if (s == -sl) { mzCell(M, l, m, sl, s, dep + 1); mzCell(M, m, r, s, sr, dep + 1); return; }
+            if (sl * (Fm - Fl) < 0) { hi = m; Fr = Fm; } else { lo = m; Fl = Fm; }
+        }
+        mzSide(M, lo, -1, fmax(lo - l, w * 1e-3)); mzSide(M, hi, 1, fmax(r - hi, w * 1e-3)); return;
+    }
+    if (sl * mzD2(M, l) < 0 && sl * mzD2(M, r) > 0) {   /* |f'| 이 칸 안에서 가장 작아졌다 커짐 → 숨은 쌍 · 변곡점 */
+        for (int i = 0; i < 2200; i++) { double m = mid2(lo, hi); if (m == lo || m == hi) break; if (sl * mzD2(M, m) <= 0) lo = m; else hi = m; }
+        double Da = mzD(M, lo), Db = mzD(M, hi), Dm = fabs(Da) <= fabs(Db) ? Da : Db, x = fabs(Da) <= fabs(Db) ? lo : hi;
+        if (fabs(Dm) <= 1e-11 * fmax(fabs(mzD(M, l)), fabs(mzD(M, r)))) mzAdd(M, x, l, r, w, 0, 2);
+        else if (sg0(Dm) == -sl) { mzCell(M, l, x, sl, -sl, dep + 1); mzCell(M, x, r, -sl, sr, dep + 1); }
+    }
+}
+static void mzScan(Mz *M, double a, double b) {
+    double h = (b - a) / MZN, *X = jb_alloc(sizeof(double) * (MZN + 1)), *F = jb_alloc(sizeof(double) * (MZN + 1)); int *S = jb_alloc(sizeof(int) * (MZN + 1));
+    for (int i = 0; i <= MZN; i++) { X[i] = i == MZN ? b : a + (b - a) * i / MZN; F[i] = mzF(M, X[i]); S[i] = isfinite(F[i]) ? sg0(mzD(M, X[i])) : 0; }
+    mzAdd(M, a, a, a, h, 9, 0);
+    for (int i = 0; i < MZN; i++) {
+        double l = X[i], r = X[i + 1]; int sl = S[i], sr = S[i + 1], dl = isfinite(F[i]), dr = isfinite(F[i + 1]);
+        if (!(l < r)) continue;
+        if (dl != dr) {   /* 정의역의 끝이 칸 안에 */
+            double p = dl ? mzEdge(M, l, r) : mzEdge(M, r, l); mzSide(M, p, dl ? -1 : 1, h);
+            if (dl) { r = p; sr = 0; } else { l = p; sl = 0; }
+        } else if (!dl) continue;
+        double e = (r - l) * 1e-7;
+        if (!sl) { double t = l + e; if (t > l && t < r) { sl = sg0(mzD(M, t)); if (sl) l = t; } if (!sl) sl = sr; }
+        if (!sr) { double t = r - e; if (t > l && t < r) { sr = sg0(mzD(M, t)); if (sr) r = t; } if (!sr) sr = sl; }
+        if (sl && sr) mzCell(M, l, r, sl, sr, 0);
+        if (dr && dl && i + 1 < MZN && !S[i + 1]) {   /* 훑는 점이 바로 f' = 0 (또는 뾰족한 곳): 양옆 부호로 */
+            double m = X[i + 1]; int pl = sg0(mzD(M, m - h * 1e-7)), pr = sg0(mzD(M, m + h * 1e-7));
+            if (!pl) pl = S[i]; if (!pr) pr = S[i + 2];
+            if (pl && pr && (pl != pr || mzD(M, m) == 0)) mzAdd(M, m, X[i], X[i + 2], h, pl == pr ? 0 : pl < 0 ? -1 : 1, 2);
+            else if (pl != pr) mzAdd(M, m, m, m, h, 9, 3);
+        }
+    }
+    mzAdd(M, b, b, b, h, 9, 1); free(X); free(F); free(S);
+}
+static Q256 mzPol(Mz *M, const MzC *c) {   /* f' = 0 을 256 비트로 — 뉴턴 · 안 되면 (뾰족 · x⁴) 반씩 */
+    Q256 x = q_d(c->x), q = x, tol = JB_QMODE ? q_pow(q_d(2), q_d(-228)) : q_d(1e-24); Sym *g = c->kind ? M->d : M->d2; int ok = 0;
+    if (c->kind) for (int i = 0; i < 12; i++) {
+        Q256 d = mzQ(M, M->d, q), d2 = mzQ(M, M->d2, q); if (!qFin(d) || !qFin(d2)) break; if (qZero(d)) { ok = 1; break; } if (qZero(d2)) break;
+        Q256 st = q_div(d, d2); q = q_sub(q, st); if (q_cmp(q_abs(q_sub(q, x)), q_d(1e-4 * c->w)) > 0) break;
+        Q256 sc = q_abs(q); if (q_cmp(sc, q_d(1e-3 * c->w)) < 0) sc = q_d(1e-3 * c->w);
+        if (q_cmp(q_abs(st), q_mul(sc, tol)) <= 0) { ok = 1; break; }
+    }
+    if (ok && c->kind) { Q256 d2 = mzQ(M, M->d2, q); if (!qFin(d2) || (qZero(d2) ? 0 : (d2.s ? -1 : 1) != -c->kind)) ok = 0; }
+    if (!ok) {
+        double w = fmax(4 * (nextafter(fabs(c->x), INFINITY) - fabs(c->x)), c->w * 1e-18); Q256 lo = x, hi = x; int found = 0, s = 0;
+        for (; c->x - w >= c->lo && c->x + w <= c->hi; w *= 4) {
+            lo = q_sub(x, q_d(w)); hi = q_add(x, q_d(w)); Q256 a = mzQ(M, g, lo), b = mzQ(M, g, hi);
+            if (qFin(a) && qFin(b) && !qZero(a) && !qZero(b) && a.s != b.s) { found = 1; s = a.s; break; }
+        }
+        if (!found) return x;
+        q = x;
+        for (int i = 0; i < 900; i++) {
+            q = q_div(q_add(lo, hi), q_d(2)); if (q_cmp(q, lo) <= 0 || q_cmp(q, hi) >= 0) break;
+            Q256 v = mzQ(M, g, q); if (!qFin(v) || qZero(v)) break; if (v.s == s) lo = q; else hi = q;
+            Q256 sc = q_abs(q); if (q_cmp(sc, q_d(1e-3 * c->w)) < 0) sc = q_d(1e-3 * c->w);
+            if (q_cmp(q_sub(hi, lo), JB_QMODE ? q_mul(sc, q_d(1e-75)) : q_mul(sc, tol)) <= 0) break;
+        }
+        if (c->kind) { Q256 fl = mzQ(M, M->f, lo), fh = mzQ(M, M->f, hi), fq = mzQ(M, M->f, q); int k = c->kind; if (qFin(fl) && (!qFin(fq) || q_cmp(fl, fq) == k)) { q = lo; fq = fl; } if (qFin(fh) && (!qFin(fq) || q_cmp(fh, fq) == k)) q = hi; }
+        /* 뾰족한 곳이 double 로 딱 떨어지면 (|x - 1|) 그 값 */
+        if (q_cmp(q_abs(q_sub(q, x)), q_mul(q_abs(x), q_d(1e-17))) < 0 && !qFin(mzQ(M, g, x))) q = x;
+    }
+    if (q_cmp(q_abs(q), q_d(c->w * 1e-20)) < 0 && c->lo < 0 && c->hi > 0) { double z = mzF(M, 0); if (isfinite(z) && !(c->kind < 0 ? z > c->F : c->kind > 0 ? z < c->F : 0)) q = q_d(0); }   /* 0 이 답일 때 1e-40 같은 찌꺼기 */
+    return q;
+}
+/* 식으로 못 펼치는 함수 */
+static Q256 mzGold(Mz *M, double a, double b) {
+    int qv = 0; if (JB_QMODE) for (int i = 1; i < 4 && !qv; i++) { Q256 y = smpQ(&M->S, q_add(q_d(a), q_div(q_mul(q_sub(q_d(b), q_d(a)), q_d(i)), q_d(7)))); qv = qFin(y) && q_cmp(y, q_d(q_tod(y))) != 0; }   /* 함수 속이 double (float 변수) 이면 256 비트로 견줘도 소용없음 */
+    if (qv) {
+        Q256 A = q_d(a), B = q_d(b), g = q_div(q_sub(q_sqrt(q_d(5)), q_d(1)), q_d(2)), C = q_sub(B, q_mul(g, q_sub(B, A))), D = q_add(A, q_mul(g, q_sub(B, A)));
+        Q256 fc = smpQ(&M->S, C), fd = smpQ(&M->S, D), tol = q_d((b - a) * 1e-35); if (M->sg < 0) { fc = q_neg(fc); fd = q_neg(fd); }
+        for (int i = 0; i < 400 && q_cmp(q_sub(B, A), tol) > 0; i++) {
+            if (!qFin(fd) || q_cmp(fc, fd) <= 0) { B = D; D = C; fd = fc; C = q_sub(B, q_mul(g, q_sub(B, A))); fc = smpQ(&M->S, C); if (M->sg < 0) fc = q_neg(fc); }
+            else { A = C; C = D; fc = fd; D = q_add(A, q_mul(g, q_sub(B, A))); fd = smpQ(&M->S, D); if (M->sg < 0) fd = q_neg(fd); }
+        }
+        return q_div(q_add(A, B), q_d(2));
+    }
+    double g = 0.6180339887498949, a0 = a, b0 = b, c = b - g * (b - a), d = a + g * (b - a), fc = mzF(M, c), fd = mzF(M, d);
+    for (int i = 0; i < 200 && b - a > 1e-9 * fmax(fabs(a) + fabs(b), 1e-6 * (b0 - a0)); i++) {
+        if (!isfinite(fd) || fc <= fd) { b = d; d = c; fd = fc; c = b - g * (b - a); fc = mzF(M, c); } else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = mzF(M, d); }
+    }
+    double x = fc <= fd ? c : d, fx = fmin(fc, fd);
+    for (int k = 0; k < 3; k++) {   /* 다섯 점으로 기울기 0 */
+        double h = 1e-3 * fmax(fabs(x), 0.1 * (b0 - a0)); if (x - 2 * h < a0 || x + 2 * h > b0) h = fmin(x - a0, b0 - x) / 2; if (!(h > 0)) break;
+        double p1 = mzF(M, x + h), m1 = mzF(M, x - h), p2 = mzF(M, x + 2 * h), m2 = mzF(M, x - 2 * h), d1 = (8 * (p1 - m1) - (p2 - m2)) / (12 * h), dd = (16 * (p1 + m1) - (p2 + m2) - 30 * fx) / (12 * h * h);
+        double xn = x - d1 / dd, fn; if (!(dd > 0) || !isfinite(xn) || fabs(xn - x) > h) break;
+        fn = mzF(M, xn); if (!(fn <= fx + 1e-13 * fmax(fmax(fabs(fx), fabs(p1)), fabs(p2)))) break;   /* 함수 속의 반올림 잡음은 봐줌 · 뾰족한 곳이면 훨씬 커서 물리침 */ x = xn; fx = fn;
+    }
+    return q_d(x);
+}
+static void mzScanV(Mz *M, double a, double b) {
+    double h = (b - a) / MZN, *X = jb_alloc(sizeof(double) * (MZN + 1)), *F = jb_alloc(sizeof(double) * (MZN + 1));
+    for (int i = 0; i <= MZN; i++) { X[i] = i == MZN ? b : a + (b - a) * i / MZN; F[i] = mzF(M, X[i]); }
+    mzAdd(M, a, a, a, h, 9, 0);
+    for (int i = 0; i < MZN; i++) {
+        if (isfinite(F[i]) != isfinite(F[i + 1])) { int dl = isfinite(F[i]) != 0; mzSide(M, dl ? mzEdge(M, X[i], X[i + 1]) : mzEdge(M, X[i + 1], X[i]), dl ? -1 : 1, h); }
+        if (i && isfinite(F[i - 1]) && isfinite(F[i]) && isfinite(F[i + 1])) {
+            for (int k = -1; k <= 1; k += 2) {
+                if (!(k * (F[i] - F[i - 1]) > 0 && k * (F[i] - F[i + 1]) >= 0)) continue;
+                if (k < 0) mzAdd(M, q_tod(mzGold(M, X[i - 1], X[i + 1])), X[i - 1], X[i + 1], h, -1, 4);
+                else if (M->e->symQ == 20) { M->sg = -M->sg; double x = q_tod(mzGold(M, X[i - 1], X[i + 1])); M->sg = -M->sg; mzAdd(M, x, X[i - 1], X[i + 1], h, 1, 4); }
+            }
+        }
+    }
+    mzAdd(M, b, b, b, h, 9, 1); free(X); free(F);
+}
+static void mzFall(Mz *M, double x) { char *t = fmt_float(fabs(x) < 1e-100 ? 0 : x); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); const char *nm = M->e->name; int mx = M->sg < 0;
+    MZERR(M, "%s: x = %s 근처에서 값이 끝없이 %s집니다 (1/x 의 0 · ln 의 0 같은 곳) — %s이 없습니다 · 그 점을 뺀 구간을 넣습니다", nm, m, mx ? "커" : "작아", mx ? "최댓값" : "최솟값"); }
+static void mzNone(Mz *M, int dir) { const char *nm = M->e->name, *v = M->e->args.v[1]->argKey; int mx = M->sg < 0;
+    MZERR(M, "%s: %s 이(가) 끝없이 %s져도 값이 계속 %s — %s이 없거나 끝없는 쪽에 있습니다 · 구간을 넣습니다: %s(식, %s = 0, 10)", nm, v, dir > 0 ? "커" : "작아", mx ? "커집니다" : "작아집니다", mx ? "최댓값" : "최솟값", nm, v); }
+static Q256 mzStart(Mz *M, double x0) {   /* 시작값에서 내리막으로 */
+    double Fx = mzF(M, x0), x = x0; const char *nm = M->e->name;
+    if (!isfinite(Fx)) { char *t = fmt_float(x0); char m[48]; snprintf(m, sizeof m, "%s", t); free(t); MZERR(M, "%s: 시작값 %s 에서 식이 정의되지 않습니다 — 다른 시작값을 넣습니다", nm, m); }
+    double sc = fmax(fabs(x0), 1), h = 0.01 * sc; int dir = M->val ? 0 : -sg0(mzD(M, x0));
+    if (!M->val && M->d->k == SY_N && M->d->v == 0) MZERR(M, "%s: 값이 어디서나 같습니다 (%s 에 따라 바뀌지 않는 식)", nm, M->e->args.v[1]->argKey);
+    if (!dir) {   /* 기울기 0 · 뾰족 · 식이 아님: 양옆을 멀리까지 살핌 */
+        for (double s = M->val ? 1e-6 * sc : 1e-9 * sc; s <= h && !dir; s *= 4) {
+            double R = mzF(M, x0 + s), L = mzF(M, x0 - s), lv = Fx - 4 * DBL_EPSILON * fabs(Fx);
+            if (R < lv && (!(L < lv) || R <= L)) dir = 1; else if (L < lv) dir = -1;
+            if (dir) { if (!M->val) { x = x0 + dir * s; Fx = mzF(M, x); } }
+        }
+        if (!dir && M->val) { Q256 r = mzGold(M, x0 - h, x0 + h); return r; }
+        if (!dir) {   /* 이미 최소 */
+            int sl = sg0(mzD(M, x0 - h * 1e-3)), sr = sg0(mzD(M, x0 + h * 1e-3));
+            if (sl < 0 && sr > 0) { MzC c = {x0, Fx, x0 - h * 1e-3, x0 + h * 1e-3, h * 2e-3, -1, 2}; return mzPol(M, &c); }
+            if (!sl && !sr) MZERR(M, "%s: 시작값 근처가 평평해서 어느 쪽이 내리막인지 알 수 없습니다 — 다른 시작값이나 구간을 넣습니다", nm);
+            return q_d(x0);
+        }
+    }
+    double prev = x, Fp = Fx, back = x - dir * h;
+    for (int i = 0; i < 1100; i++) {
+        double nx = prev + dir * h, Fn, w = fabs(nx - prev); h *= 2;
+        if (!isfinite(nx)) mzNone(M, dir);
+        Fn = mzF(M, nx);
+        double l = fmin(prev, nx), r = fmax(prev, nx);
+        if (!isfinite(Fn)) {   /* 정의역의 끝 · 넘침 */
+            double p = mzEdge(M, prev, nx); if (fabs(p) > 1e100 * sc) mzNone(M, dir);
+            if (mzBlow(M, p, -dir, w) < 0) { if (fabs(p) > 1e4 * sc) mzNone(M, dir); mzFall(M, p); }
+            nx = p; Fn = mzF(M, p); l = fmin(prev, nx); r = fmax(prev, nx);
+            if (M->val) { double t = mid2(prev, p); if (Fn < Fp && !(mzF(M, t) < Fn)) return q_d(p); return mzGold(M, fmin(back, p), fmax(back, p)); }
+            int s = sg0(mzD(M, p)); if (!s) s = sg0(mzD(M, p - dir * w * 1e-7));
+            if (s != dir && s) return q_d(p);
+        }
+        if (M->val) {
+            if (Fn == Fp && w > 1e3 * sc) mzNone(M, dir);
+            if (Fn >= Fp) return mzGold(M, fmin(back, nx), fmax(back, nx));
+            back = prev; prev = nx; Fp = Fn; continue;
+        }
+        int s = sg0(mzD(M, nx));
+        if (!s) {   /* 딱 0 이거나 (x⁴ · 뾰족) 아래로 넘쳐 평평 */
+            double e = w * 1e-6; if (mzF(M, nx + dir * e) > Fn || sg0(mzD(M, nx + dir * e)) == dir) s = dir;
+            else if (mzD(M, nx + dir * e) == 0 && w > 16 * sc) mzNone(M, dir);
+            else s = -dir;
+            if (s == dir) { nx += dir * e; l = fmin(prev, nx); r = fmax(prev, nx); }
+        }
+        if (s == dir || Fn > Fp + 1e-13 * fabs(Fp)) {
+            M->n = 0; mzCell(M, l, r, dir > 0 ? -1 : s, dir > 0 ? s : 1, 0);
+            if (M->down) mzFall(M, M->dx);
+            int b = -1; for (int k = 0; k < M->n; k++) if (M->c[k].kind != 0 && M->c[k].kind != 1 && (b < 0 || (dir > 0 ? M->c[k].x < M->c[b].x : M->c[k].x > M->c[b].x))) b = k;   /* 먼저 만나는 것 */
+            if (b >= 0) return M->c[b].how == 2 ? mzPol(M, &M->c[b]) : q_d(M->c[b].x);
+        }
+        back = prev; prev = nx; Fp = Fn;
+    }
+    mzNone(M, dir); return q_d(0);
+}
+static Q256 mzEnd(Mz *M, const MzC *c, Env *env) {   /* 후보 → 끝자리까지 */
+    if (c->how == 0 || c->how == 1) return evQ(M->e->args.v[1 + (evn(M->e->args.v[1], env) == c->x ? 0 : 1)], env);
+    if (c->how == 4) { if (!JB_QMODE) return q_d(c->x); if (c->kind > 0) M->sg = -M->sg; Q256 r = mzGold(M, c->lo, c->hi); if (c->kind > 0) M->sg = -M->sg; return r; }
+    if (c->how == 2) return mzPol(M, c);
+    return q_d(fabs(c->x) < 1e-300 ? 0 : c->x);
+}
+static Value minQuery(Node *e, Env *env) {
+    int crit = e->symQ == 20, two = e->args.n > 2; double a = evn(e->args.v[1], env), b = two ? evn(e->args.v[2], env) : 0;
+    if (!isfinite(a) || !isfinite(b)) RT(e->args.v[1], "%s 의 시작값 · 구간은 유한한 수입니다", e->name);
+    if (two && a == b) RT(e->args.v[2], "%s: 구간의 두 끝이 같습니다", e->name);
+    Mz M; mzOpen(&M, e, env, e->symQ == 19 ? -1 : 1); Q256 r;
+    if (!two) { r = mzStart(&M, a); mzClose(&M); }
+    else {
+        if (a > b) { double t = a; a = b; b = t; }
+        if (crit && !M.val && M.d->k == SY_N && M.d->v == 0) MZERR(&M, "critPoints: 값이 어디서나 같습니다 (%s 에 따라 바뀌지 않는 식)", e->args.v[1]->argKey);
+        if (M.val) mzScanV(&M, a, b); else mzScan(&M, a, b);
+        if (crit) {
+            Value L = v_list(0); double last = -INFINITY;
+            for (int i = 1; i < M.n; i++) for (int k = i; k > 0 && M.c[k].x < M.c[k - 1].x; k--) { MzC t = M.c[k]; M.c[k] = M.c[k - 1]; M.c[k - 1] = t; }
+            for (int i = 0; i < M.n; i++) {
+                if (M.c[i].kind == 9) continue;
+                Q256 q = mzEnd(&M, &M.c[i], env); double x = q_tod(q); if (x - last <= 1e-7 * M.c[i].w) continue; last = x;
+                Value P = v_list(0); if (x == 0) x = 0;
+                if (JB_QMODE) { list_push(P.u.l, v_qd(q)); list_push(P.u.l, v_qd(M.val ? smpQ(&M.S, q) : syEvQ(M.f, q, env, e))); }
+                else { list_push(P.u.l, v_num(x)); list_push(P.u.l, v_num(mzF(&M, x))); }
+                list_push(P.u.l, v_num(M.c[i].kind)); list_push(L.u.l, P);
+            }
+            mzClose(&M); return L;
+        }
+        if (M.down) mzFall(&M, M.dx);
+        if (!M.n) MZERR(&M, "%s: 구간 안에서 식이 정의되는 곳을 찾지 못했습니다", e->name);
+        int k = 0; for (int i = 1; i < M.n; i++) { double d = M.c[k].F - M.c[i].F, t = 2 * DBL_EPSILON * fabs(M.c[k].F); if (d > t || (d >= -t && M.c[i].how == 2 && M.c[k].how == 3)) k = i; }   /* 같으면 앞 (작은 x) */
+        MzC c = M.c[k]; r = mzEnd(&M, &c, env); mzClose(&M);
+    }
+    if (JB_QMODE) return v_qd(qZero(r) ? q_d(0) : r);
+    double x = q_tod(r); return v_num(x == 0 ? 0 : x);
+}
 Value sym_query(Node *e, Env *env) {
+    if (e->symQ >= 18 && e->symQ <= 20) return minQuery(e, env);   /* minimize · maximize · critPoints */
     if (e->symQ == 14) return gradQuery(e, env);
     if (e->symQ == 15) return multiQuery(e, env);
     if (e->symQ == 16 || e->symQ == 17) return sumQuery(e, env);

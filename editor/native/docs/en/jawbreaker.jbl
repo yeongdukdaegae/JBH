@@ -180,6 +180,11 @@
 //   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
 //   solve(f(x), x = 1)                  x where f(x) = 0 — Newton from the start value (slope by symbolic derivative) · error if no root is found (x² + 1)
 //   solve(f(x), x = 0, 2)               root inside [a, b] (f(a) and f(b) must differ in sign) — bisection to the last digit · a break (1/x at 0) is an error
+//   minimize(f(x), x = 1)               where f is lowest, going downhill from x = 1 (put that x into f for the value) · maximize(…) highest
+//   minimize(f(x), x = 0, 4)            lowest place on [0, 4] (both ends count · several valleys are fine) — any variable name (t = 0, 4)
+//   critPoints(f(x), x = -3, 3)         all extrema on the interval → [[x, f(x), kind], …] (kind -1 minimum · 1 maximum · 0 flat inflection)
+//   · solves slope = 0 instead of comparing values, so x is right to the last digit · kinks (abs) too · functions with loops are compared by value (about 12 digits)
+//   · the interval is scanned in 1024 cells, so a valley narrower than a cell can be missed · falling without end (x³ · 1/x) is an error
 //   itg(f(x), x = 0, 3)                 definite integral ∫[a, b] f(x) dx (signed area · a > b flips the sign) — inf · -inf allowed as ends (itg(…, x = 0, inf))
 //   · tanh-sinh double-exponential quadrature: points crowd toward the ends, so functions infinite at an end work too (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · infinite ranges use exp-sinh
 //   · breaks inside the range (jumps floor · kinks |x| · 0/0 sin x / x) are found and split there — close to the last double digit (about 1e-15)

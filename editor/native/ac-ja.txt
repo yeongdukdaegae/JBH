@@ -32,6 +32,9 @@ jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	固有値 (�
 jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	x で微分した値 (今の x · 式のまま微分 · 結果は関数として使える)
 jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	極限 (x = c · inf · -inf · 2 方向は同じときだけ)
 jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 となる x (x = 開始値 · x = a, b 区間 · 最後の桁まで)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	f(x) が最小になる x (x = 開始値から下る · x = a, b 区間で一番低い所)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	f(x) が最大になる x (x = 開始値から上る · x = a, b 区間で一番高い所)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	区間の極値 [[x, f(x), 種類], …] (-1 最小 · 1 最大 · 0 平らな変曲点)
 jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定積分 ∫[a, b] f(x) dx (inf · -inf も · 端で無限大でも · 途切れで分ける) · itg(f) 不定積分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 経路) 複素経路積分 (直線 · [点] · circle(c, r) · arc(c, r, 開始角, 終了角)) · z = g(t), t = 開始, 終了 任意の曲線
 jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面積 ∫|f| (下側も +) · area(f, g, x = a, b) 2 曲線の間 · area(f, g) 囲む面積
 jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	テイラー多項式 (c で · 次数 n · 式は avM.formula)

@@ -32,6 +32,9 @@ jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	eigenvalues 
 jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	derivative with respect to x (at the current x · symbolic · usable as a function)
 jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	limit (x = c · inf · -inf · two directions only if equal)
 jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	x where f(x) = 0 (x = start value · x = a, b interval · to the last digit)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	x where f(x) is lowest (x = start, goes downhill · x = a, b lowest on the interval)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	x where f(x) is highest (x = start, goes uphill · x = a, b highest on the interval)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	extrema on the interval [[x, f(x), kind], …] (-1 minimum · 1 maximum · 0 flat inflection)
 jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	definite integral ∫[a, b] f(x) dx (inf · -inf allowed · infinite at an end is fine · splits at breaks) · itg(f) indefinite · itg(f, x = a) = ∫[a, x] · itg(f(z), z = path) complex path integral (line · [points] · circle(c, r) · arc(c, r, start, end)) · z = g(t), t = start, end any curve
 jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	area ∫|f| (below the axis counts as +) · area(f, g, x = a, b) between two curves · area(f, g) enclosed area
 jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	Taylor polynomial (at c · degree n · expression via avM.formula)

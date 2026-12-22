@@ -654,6 +654,18 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             e->symQ = 9; return e->ty = TY_FLOAT;
         }
+        if (!e->lib && !uf && (!strcmp(e->name, "minimize") || !strcmp(e->name, "maximize") || !strcmp(e->name, "critPoints"))) {   /* minimize(f(x), x = 시작값) · minimize(f(x), x = a, b) → 그 x · critPoints(f(x), x = a, b) → [[x, f, 종류], …] (0.11.1) */
+            int cr = e->name[0] == 'c'; char use[128]; if (cr) snprintf(use, sizeof use, "critPoints(f(x), x = -3, 3)"); else snprintf(use, sizeof use, "%s(f(x), x = 1) · %s(f(x), x = 0, 4)", e->name, e->name);
+            int nk = 0; for (int i = 0; i < e->args.n; i++) nk += e->args.v[i]->argKey != NULL;
+            if (nk > 1) E(e, "%s 은(는) 아직 변수 하나만 받습니다 — %s", e->name, use);
+            if (e->args.n < 2 + cr || e->args.n > 3) E(e, "%s 은(는) 식과 변수의 %s 을(를) 넣습니다 — %s (받은 값: %d개)", e->name, cr ? "구간" : "시작값 (또는 구간)", use, e->args.n);
+            for (int i = 0; i < e->args.n; i++) if (!!e->args.v[i]->argKey != (i == 1)) E(e->args.v[i], "%s 의 %d번째 값은 %s 입니다 — %s", e->name, i + 1, i == 0 ? "식 (이름 없이)" : i == 1 ? "변수 = 값" : "구간의 끝 (이름 없이)", use);
+            for (int i = 1; i < e->args.n; i++) { Node *a = e->args.v[i]; if (isInfN(a) && !look(jb_in("inf"), sc, ns)) E(a, "%s 의 구간에는 inf 를 쓰지 않습니다 — 시작값 하나로 내려가거나 (x = 1) 넓은 구간을 넣습니다", e->name);
+                int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "%s 의 시작값 · 구간은 숫자입니다 (받은 형식: %s)", e->name, tyTxt(ta, a)); }
+            const char *nm[1] = {e->args.v[1]->argKey}; int t = exVars(e->args.v[0], nm, 1, sc, ns);
+            if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "%s 에는 %s 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", e->name, nm[0], tyTxt(t, e->args.v[0]));
+            promoteF(e->args.v[0]); e->symQ = cr ? 20 : e->name[1] == 'i' ? 18 : 19; return e->ty = cr ? TY_LIST : TY_FLOAT;
+        }
         if (!e->lib && !uf && !strcmp(e->name, "solve")) {   /* solve(f(x), x = 시작값) · solve(f(x), x = a, b) → f(x) = 0 인 x (0.11.1 · advmath.c) */
             if (e->args.n < 2 || e->args.n > 3) E(e, "solve 는 식과 x 의 시작값 (또는 구간) 을 넣습니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2) (받은 값: %d개)", e->args.n);
             for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && i != 1) E(e->args.v[i], "'%s=' 은(는) solve 의 둘째 값에만 씁니다 — solve(f(x), x = 1) · solve(f(x), x = 0, 2)", e->args.v[i]->argKey);

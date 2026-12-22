@@ -130,4 +130,7 @@ run{
     var comp call qct = sinRad(1 + 1i);
     var quatro call qctr = qct.rl;
     print("qctrig " + qctr);
+    var quatro call qmn = minimize(x * ln(x), x = 2);
+    var quatro call qmk = minimize(abs(x - 0.3), x = 5);
+    print("qmin " + qmn + " " + qmk);
 }

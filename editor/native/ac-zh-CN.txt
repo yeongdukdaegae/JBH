@@ -32,6 +32,9 @@ jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	特征值 (�
 jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
 jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
 jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 区间 · 到最后一位)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	使 f(x) 最小的 x (x = 初值往下走 · x = a, b 区间内最低处)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	使 f(x) 最大的 x (x = 初值往上走 · x = a, b 区间内最高处)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	区间内的极值点 [[x, f(x), 类型], …] (-1 最小 · 1 最大 · 0 平坦拐点)
 jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定积分 ∫[a, b] f(x) dx (可用 inf · -inf · 端点无穷大也可 · 在断点处分开) · itg(f) 不定积分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 路径) 复路径积分 (直线 · [点] · circle(c, r) · arc(c, r, 起始角, 终止角)) · z = g(t), t = 起点, 终点 任意曲线
 jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面积 ∫|f| (下方也算 +) · area(f, g, x = a, b) 两曲线之间 · area(f, g) 围成的面积
 jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	泰勒多项式 (在 c · 次数 n · 式子用 avM.formula)
