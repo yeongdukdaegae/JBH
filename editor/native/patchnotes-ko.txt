@@ -1,3 +1,24 @@
+0.10.7
+추가
+- 고퀄리티 3D 1단계: opx.setQuality(0 ~ 3) 한 줄로 HDR · 톤매핑 · 화소마다 빛 · 해 그림자 · 둘레 가림 · 블룸 · 하나씩은 opx.setHDR · setExposure (0 = 자동) · setToneMap
+- 현실적인 재질: opx.setMaterial("id", 금속, 거칠기) · opx.setMaterialMap (노말 · 거칠기 · 금속 · 가림 · 발광 그림) · glTF 모델은 재질과 법선을 파일에서 읽음 · 예제 materials
+- 환경 반사: opx.setEnvMap("sky.hdr") (.hdr · png · jpg · "" = 지금 하늘 · 배경색) · 방 안은 opx.setReflectZone([중심], [크기], "id") · 지우기 opx.offReflectZone · setQuality(2) 부터 하늘이 자동으로 비침
+- 3D 구름: tra.setUltCloud(1) — 햇빛이 스며드는 부피 있는 안개 구름 · tra.setCloud 의 그림 자리에 3D 모델 (.glb · .obj …) 을 주면 그 모양의 구름 (EXE · HTML · GPU 없이도)
+개선
+- HTML · APK 게임의 오류 창: 파일과 줄 · 까닭을 창으로 보여 주고 복사 · 닫기 · 다시 시작 단추를 둠
+- 자동완성: 모든 매개변수에 예시 값이 보임 (float.posX=0 · string.id="id" …) · 넣을 때도 모든 매개변수에 예시가 채워짐
+- 장면 칸 (PIP) 명령이 Canvas 로 옮겨짐: can.setPIPScene / can.offPIPScene — dis. 로 쓰면 옮겼다는 오류
+- 3D 그리기 최적화: 새 재질을 쓴 물체 · 단색 상자를 한 번에 묶어 그림 · 그림자 지도는 가벼운 셰이더로 · 먼 그림자는 한 프레임 걸러 다시 그림 — 물체가 많은 장면에서 그리기 호출이 수십 분의 1 (EXE · HTML)
+- 내장 나무 (realoak · realbirch · realpine · realbush): 잎이 낱낱이 보이는 그림 · 수관이 둥글게 음영짐 · 잎이 빛을 조금 통과시킴 · 색을 실제 잎에 가깝게
+- 예제 station: 객실 안 · 운전실 · 역 앞 거리 · 마을 · 터널 추가 · 파일을 lib · images · models 로 나눔
+- 해 그림자: 가까운 곳은 더 촘촘한 지도를 따로 써서 또렷함 · 물체 면의 얼룩 없음 · 둘레 가림 (setAO) 의 점무늬 없음 (EXE · HTML)
+- 설명서: 나머지 연산자 % 설명 추가
+고침
+- 재질 그림이 17 장을 넘는 장면에서 그림을 프레임마다 다시 풀어 메모리가 끝없이 늘고 느려지던 문제
+- 장면 칸 (PIP) 안의 장면에서 부른 카메라 (cam.default 확대 · 위치) · 색 보정 (setBright 등) · setResol 이 바깥 장면까지 바꾸던 문제 — 이제 장면 칸마다 따로 · setFullscreen · setVsync 는 장면 칸 안에서 부르면 알림을 남기고 무시
+- 자동완성 서명이 틀리던 것: oje.rotateObj 벡터 꼴 · kef.setPointMovement · setObjPlg 세 점 꼴
+- 그림자 방향이 빛과 반대로 셈되어 땅에 그림자가 안 보이던 문제 — oje.setLight 는 빛이 오는 쪽 · 예제 6 개의 빛도 위에서 비추게 고침
+- HTML 에서 그림자를 처음 켠 프레임 뒤로 opx.setAO 가 꺼질 수 있던 문제
 0.10.6
 추가
 - jdh build apk --html 파일 [--editor] — HTML 파일 하나를 안드로이드 앱으로 묶음 · --editor 는 편집기용 (화면 키보드에 맞춰 크기 조절 · 파일 고르기 · 내려받기는 저장 창 · 바깥 링크는 브라우저) — JawBreaker Lite 를 안드로이드 앱으로 쓰는 데 씀

@@ -363,9 +363,9 @@ static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY; static unsigned
 static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && OPX_SHADER && GLON && !OPX_RT && !off
 ; }
 #define OLVX (nOLV && !PXON())
-static int RT_MTL; static float LOU[16 * 4], LOUC[16 * 4]; static int nLOU;   /* 광원 오브젝트 (oje.setObjLight · 예전 빛) → 셰이더 (자리 · 세기 | 색) */   /* 이번 그림에 GPU 금속 (붙박이) 이 있음 → 빛 목록을 셰이더에 */
+static int RT_MTL, RT_PB; static float LOU[16 * 4], LOUC[16 * 4]; static int nLOU;   /* 광원 오브젝트 (oje.setObjLight · 예전 빛) → 셰이더 (자리 · 세기 | 색) */   /* 이번 그림에 GPU 금속 (붙박이) 이 있음 → 빛 목록을 셰이더에 */
 static int pxLights(float *lp, float *lc, float *ld) {   /* 눈에서 가까운 빛 PXN 개 → 셰이더 (자리 · 닿는 거리² | 색 · 세기 | 방향 · 원뿔 cos (-2 = 점광)) */
-    if ((!PXON() && !RT_MTL) || !nOLV) return 0; int id[OPX_MAX], n = 0; double dk[OPX_MAX];
+    if ((!PXON() && !RT_MTL && !RT_PB) || !nOLV) return 0; int id[OPX_MAX], n = 0; double dk[OPX_MAX];
     for (int L = 0; L < nOLV; L++) { double d[3] = {OLV[L].p[0] - C3E[0], OLV[L].p[1] - C3E[1], OLV[L].p[2] - C3E[2]}; dk[L] = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - sqrt(OLV[L].r2); id[n++] = L; }
     for (int i = 1; i < n; i++) { int x = id[i], j = i; while (j > 0 && dk[id[j - 1]] > dk[x]) { id[j] = id[j - 1]; j--; } id[j] = x; }
     if (n > PXN) n = PXN;

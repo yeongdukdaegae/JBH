@@ -1,0 +1,54 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+// 고퀄리티 3D 1단계: 품질 묶음 · HDR · 노출 · 톤매핑 · 재질 · 재질 그림 (내장 terra 그림) · 잘못된 값 = 오류
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setupObject();
+    oje.setCamera([0, 1, 6], [0, 0, 0]);
+    oje.setCube([0, -1.2, 0], [8, 0.4, 8], "floor", "#808890");
+    oje.setSphere([-1, 0, 0], [1.6, 1.6, 1.6], "gold", "#ffc850");
+    oje.setSphere([1, 0, 0], [1.6, 1.6, 1.6], "stone", "#c0c0c0");
+    opx.setMaterial("floor", 0, 0.4);
+    opx.setMaterial("gold", 1, 0.2);
+    opx.setMaterialMap("stone", "normal", "terra/rock.png");
+    opx.setMaterialMap("stone", "rough", "terra/rock.png");
+    opx.setMaterialMap("stone", "ao", "terra/rock.png");
+    opx.setMaterialMap("stone", "glow", "terra/rock.png");
+    opx.setMaterialMap("stone", "glow", "");
+    int k = 0;
+    loop [for (4)]{
+        opx.setQuality(k);
+        wait(150);
+        k += 1;
+    }
+    print("hq quality ok");
+    opx.setExposure(0);
+    wait(200);
+    opx.setExposure(2);
+    opx.setToneMap(1);
+    opx.setHDR(false);
+    wait(100);
+    opx.setHDR(true);
+    opx.setObjMetal("gold", 0.8, "#ffd060");
+    wait(100);
+    opx.setM("gold", 0, 1);
+    opx.setEnvMap("terra/snow.png");
+    opx.setReflectZone([0, 0, 0], [6, 4, 6], "room");
+    wait(400);
+    opx.setRZ([0, 1, 0], [6, 4, 6], "room");
+    opx.setEnvMap("");
+    wait(200);
+    opx.offReflectZone("room");
+    opx.setEnvMap();
+    jaw.deBug("hq-bad1.jb") save as ("e1");
+    jaw.deBug("hq-bad2.jb") save as ("e2");
+    jaw.deBug("hq-bad3.jb") save as ("e3");
+    wait(300);
+    print("hq env bad " + e1.bugOn + " " + e2.bugOn + " " + e3.bugOn);
+    print("hq env ok");
+    print("hq ok");
+    jaw.terminateThis();
+}

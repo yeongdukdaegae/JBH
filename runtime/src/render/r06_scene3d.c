@@ -16,7 +16,7 @@ typedef struct { const Model3 *md; XF3 xf; } SwOff; static SwOff *SWOFF; static 
 static int swShOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, double frNW, double frNH) {
     if (!OPX_SHADOW || GLON || MIRP || (o->alpha >= 0 && o->alpha < 255) || o->kind != OK_M3D) return 0;
     if (!shReachView(P_, R, frNW, frNH)) return 0;
-    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
     static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
     double c[3], d[3]; for (int q = 0; q < 3; q++) { c[q] = C3E[q] + C3F[q] * rad * 0.7; d[q] = P_[q] - c[q]; }
     double a = dot3(d, L), p2 = dot3(d, d) - a * a; if (p2 > (rad + R) * (rad + R) || a < -R) return 0;
@@ -28,7 +28,7 @@ static int swShOff(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
 static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const double *P_, double R, int nLO, double frNW, double frNH) {
     if (!OPX_SHADOW || !GLON || MIRP || !rtOK() || (o->alpha >= 0 && o->alpha < 255)) return 0;
     if (!shReachView(P_, R, frNW, frNH)) return 0;
-    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return 0; for (int q = 0; q < 3; q++) L[q] /= ll;
     static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
     double c[3], d[3]; for (int q = 0; q < 3; q++) { c[q] = C3E[q] + C3F[q] * rad * 0.7; d[q] = P_[q] - c[q]; }
     double a = dot3(d, L), p2 = dot3(d, d) - a * a; if (p2 > (rad + R) * (rad + R) || a < -R) return 0;   /* 원기둥 밖 · 그림자 범위보다 빛 반대쪽 */
@@ -40,7 +40,7 @@ static int shCastOff(Obj *o, const Model3 *md, M3 *m, const double *s, const dou
     nRHO = z0; RZMAX = zmax; RZMIN = zmin; RT_NM = nm; return 1;
 }
 static void render3dIn(DrawList *dl) {
-    RT_MTL = 0; RO_N = 0;
+    RT_MTL = RT_PB = 0; RO_N = 0;
     if (!gfx_oje()) return;
     if (!MIRP) { if (LODB < 0) { const char *e = getenv("JDH_LODBUD"); LODB = e ? atol(e) : -2; } long bud = LODB == -2 ? (GLON ? 600000 : 150000) : LODB;   /* 개체 한도 (꼭짓점 · 지난 프레임) */
       LODCp = LODC; LODC = 0; if (bud <= 0) LODK = 1; else if (LODCp > bud) LODK = fmin(8, LODK * (1 + 0.15 * fmin(1, LODCp / bud - 1) + 0.02)); else if (LODCp < 0.7 * bud) LODK = fmax(1, LODK / 1.03); }
@@ -147,6 +147,7 @@ static void render3dIn(DrawList *dl) {
         if (o->ter && !terVis) continue;
         if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* 바위 뒤 동굴 조각 */
         if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); DYNON = 1; terDraw(o->ter, o, nLO, LO); T3_GRS = 0; T3_SM = 0; R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* Terra */
+        if (ENV_CAP && o->m3 && o->m3->pb && o->m3->pbR >= 0 && (o->m3->pbM >= 0.5f || o->m3->pbR < 0.15f) && fmax(o->scale[0], fmax(o->scale[1], o->m3->sz)) < 0.5 * fmax(ENV_CAP->hi[0] - ENV_CAP->lo[0], ENV_CAP->hi[2] - ENV_CAP->lo[2])) continue;   /* 반사 구역 찍기: 구역 안의 거울 같은 물체는 뺌 (제 모습이 엉뚱한 자리에 비치지 않게) */
         if (o->gas) { if (o->gas->dim == 3 && !o->off) nGasQ++; continue; }   /* SteamFunk 기체 — 물체를 다 넣은 뒤 (아래) */
         Model3 *md = o->m3->model; M3 *m = o->m3; const Soft *sf = o->soft && o->soft->dim == 3 && (!o->soft->idle || o->soft->shaped) && o->soft->model == md ? o->soft : NULL;
         if (sf) md = softMesh(md, sf);
@@ -227,11 +228,11 @@ static void render3dIn(DrawList *dl) {
         }
         if (!imp) { static int skyEnv0 = -1; if (skyEnv0 < 0) skyEnv0 = getenv("JDH_CAVESKY") != NULL;
             static int noRC = -1; if (noRC < 0) noRC = getenv("JDH_NORICACHE") != NULL;
-            int rc = !noRC && sgOn && !dq && T3_DF == 0 && i < SGcap && SGin[i] && !SGdyn[i] && rtOK() && !nLO && !OLVX;
+            int rc = !noRC && sgOn && !dq && T3_DF == 0 && i < SGcap && SGin[i] && !SGdyn[i] && rtOK() && !nLO && (!OLVX || m->pb);
             if (rc && i < SGriCap) { SGRi *C = &SGri[i];
                 if (C->n && C->md == md && C->bg == RT_BGEN && TER_FRAME - C->f < 8 && ((TER_FRAME + i) & 7)) {   /* 기억한 항목 그대로 */
                     if (nRIT + C->n > capRIT) { while (nRIT + C->n > capRIT) capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
-                    memcpy(RIT + nRIT, C->r, sizeof(RItem) * C->n); nRIT += C->n;
+                    memcpy(RIT + nRIT, C->r, sizeof(RItem) * C->n); nRIT += C->n; for (int q = 0; q < C->n; q++) if (C->r[q].pb[0]) RT_PB = 1;
                     double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))), d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, zf = dot3(d, C3F) + R; if (zf > RZMAX) RZMAX = zf;
                     { double dn = sqrt(dot3(d, d)) - R; if (dn < RZMIN) RZMIN = dn; }
                     if (nRHO >= capRHO) { capRHO = capRHO ? capRHO * 2 : 256; RHO = jb_realloc(RHO, sizeof(RHOe) * capRHO); } RHO[nRHO].o = o; RHO[nRHO].md = md; nRHO++; RT_NM++;
@@ -274,7 +275,7 @@ static void render3dIn(DrawList *dl) {
 #else
         T3_RTR = (m->rtr || m->metal > 0) && GLON && !MIRP && OPX_SHADER;   /* HTML: WebGL2 (jbw.mjs rt) */
 #endif
-        T3_BL = M3BM(m); if (T3_BL) T3_RTR = 0;
+        int pbo_ = pbAny(m, md); T3_BL = M3BM(m); if (T3_BL) T3_RTR = 0;
         { T3_RO = T3_RTR ? (++RO_N & 0xffff) : 0; if (!T3_RO && T3_RTR) T3_RO = ++RO_N; }   /* 투명체 번호 (겹친 유리 두 겹 나누기) */   /* opx.setObjBlend = 색 더해 섞기 (발광처럼 · 뒤가 비침) */
         static int skyEnv = -1; if (skyEnv < 0) skyEnv = getenv("JDH_CAVESKY") != NULL;   /* 동굴 하늘빛 어둠 = optix 빛을 쓸 때만 (opx.setLight) · JDH_CAVESKY=1 = 개발용으로 늘 켬 */
         int skyOn = skyEnv || nOPX > SPK_NL || skyOnNow();   /* 해 · 달이 있으면 동굴 안은 어두움 */
@@ -384,7 +385,8 @@ static void render3dIn(DrawList *dl) {
                 double li = CAM3.amb + (1 - CAM3.amb) * 0.65; T3_BC[0] = (unsigned char)fmin(255, r * li); T3_BC[1] = (unsigned char)fmin(255, g * li); T3_BC[2] = (unsigned char)fmin(255, b * li); }   /* 산란 색 = 몸 색 × 고른 빛 (면 방향과 상관없이) */
             double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm);
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */
-            int smP = m->smo > 0 && pt->nrm && !sf;   /* 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
+            int pbS = pbo_ && (m->pb || pt->pm); const float (*NRM)[9] = (const float (*)[9])(pt->nrm ? pt->nrm : pbS ? pt->fnrm : NULL);
+            int smP = ((m->smo > 0 && pt->nrm) || pbS) && !sf;   /* 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
             double pc[3] = {0, 0, 0};   /* 광원은 면 (부분) 가운데에서 잼 — 삼각형마다 재면 같은 면에 금이 보임 */
             if ((nLO || nOLV) && pt->ntri) { for (int ti = 0; ti < pt->ntri; ti++) for (int q = 0; q < 3; q++) for (int a = 0; a < 3; a++) pc[a] += W[pt->t[ti][q]][a]; for (int a = 0; a < 3; a++) pc[a] /= 3.0 * pt->ntri; }
             for (int ti = 0; ti < pt->ntri; ti++) {
@@ -409,9 +411,9 @@ static void render3dIn(DrawList *dl) {
                         CV A, B, Cv; memset(&A, 0, sizeof A); memset(&B, 0, sizeof B); memset(&Cv, 0, sizeof Cv); memcpy(A.c, Cm[ia], sizeof A.c); memcpy(B.c, Cm[ib], sizeof B.c); memcpy(Cv.c, Cm[ic], sizeof Cv.c);
                         int vn0 = T3_VN; T3_VN = 0;
                         static int flatB = -1; if (flatB < 0) flatB = getenv("JDH_FLATBACK") != NULL;
-                        if (smP && !flatB) {   /* 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
+                        if (smP && NRM && !flatB) {   /* 뒷면도 매끈한 법선 (나가는 빛이 삼각형마다 꺾여 렌즈 속에 톱니 · 칸이 생김) */
                             CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {0, mirror ? 2 : 1, mirror ? 1 : 2};
-                            for (int q = 0; q < 3; q++) { const float *N = pt->nrm[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
+                            for (int q = 0; q < 3; q++) { const float *N = NRM[ti] + kk[q] * 3; double x = N[0] / (fabs(s[0]) > 1e-12 ? s[0] : 1e-12), y = N[1] / (fabs(s[1]) > 1e-12 ? s[1] : 1e-12), z = N[2] / (fabs(s[2]) > 1e-12 ? s[2] : 1e-12), t;
                                 t = x * xf.cz - y * xf.sz; y = x * xf.sz + y * xf.cz; x = t; t = y * xf.cx - z * xf.sx; z = y * xf.sx + z * xf.cx; y = t; t = x * xf.cy + z * xf.sy; z = -x * xf.sy + z * xf.cy; x = t;
                                 double vn[3] = {x, y, z}; norm3(vn); if (dot3(vn, nn) < 0) { vn[0] = -vn[0]; vn[1] = -vn[1]; vn[2] = -vn[2]; }
                                 for (int qq = 0; qq < 3; qq++) cvp[q]->wn[qq] = (float)vn[qq]; }
@@ -448,6 +450,7 @@ static void render3dIn(DrawList *dl) {
                 if (m->fluo > 0) for (int q = 0; q < 3; q++) lc[q] = lc[q] * (1 - m->fluo) + m->fluo;   /* 형광: 빛 · 그늘 없이 제 색 그대로 */
                 double cr = r * lc[0] + 255 * gk * gc[0], cg = g * lc[1] + 255 * gk * gc[1], cb = b * lc[2] + 255 * gk * gc[2];
                 if (m->metal > 0 && !T3_RTR) { double P3[3] = {(W[ia][0] + W[ib][0] + W[ic][0]) / 3, (W[ia][1] + W[ib][1] + W[ic][1]) / 3, (W[ia][2] + W[ib][2] + W[ic][2]) / 3}, bs[3] = {cr, cg, cb}, mo[3]; metalCol(m, P3, nn, bs, mo); cr = mo[0]; cg = mo[1]; cb = mo[2]; }
+                if (pbS) { double P3[3] = {(W[ia][0] + W[ib][0] + W[ic][0]) / 3, (W[ia][1] + W[ib][1] + W[ic][1]) / 3, (W[ia][2] + W[ib][2] + W[ic][2]) / 3}, bs[3] = {r, g, b}, gg[3] = {gk * gc[0], gk * gc[1], gk * gc[2]}, mo[3]; pbrCol(m, pt, P3, nn, bs, gg, skyO, mo); cr = mo[0]; cg = mo[1]; cb = mo[2]; }
                 int alT = al;
                 if (md->wat && WATSH && al < 255) {   /* 물: 비스듬히 볼수록 덜 비침 (프레넬 · 슐리크) · 거품은 안 비침 */
                     double vv[3] = {C3E[0] - (W[ia][0] + W[ib][0] + W[ic][0]) / 3, C3E[1] - (W[ia][1] + W[ib][1] + W[ic][1]) / 3, C3E[2] - (W[ia][2] + W[ib][2] + W[ic][2]) / 3}; norm3(vv);
@@ -466,6 +469,8 @@ static void render3dIn(DrawList *dl) {
                 int ka = mirror ? 0 : 0, kb = mirror ? 2 : 1, kc = mirror ? 1 : 2;
                 if (smP) {   /* 모서리 법선 → 세계 (크기로 나눈 뒤 모델과 같은 차례로 돌림) → 빛 */
                     CV *cvp[3] = {&A, &B, &Cv}; int kk[3] = {ka, kb, kc}, wi[3] = {ia, ib, ic};
+                    float fN[9]; int useF = !NRM || (m->smo <= 0 && NRM == (const float (*)[9])pt->nrm);   /* 재질을 준 평평한 면 = 면 법선으로 꼭짓점마다 (큰 바닥이 삼각형 경계로 갈리지 않게) */
+                    if (useF) { const double *p0 = md->v[pt->t[ti][0]], *p1 = md->v[pt->t[ti][1]], *p2 = md->v[pt->t[ti][2]]; double e1[3], e2[3], c3[3]; for (int q = 0; q < 3; q++) { e1[q] = p1[q] - p0[q]; e2[q] = p2[q] - p0[q]; } cross3(e1, e2, c3); norm3(c3); for (int q = 0; q < 9; q++) fN[q] = (float)c3[q % 3]; }
                     /* (최적화) 같은 꼭짓점 · 같은 모서리 법선이면 이 물체 안에서 빛을 한 번만 셈 (매끈한 공 = 꼭짓점마다 삼각형 6 개가 나눔) · JDH_NOVLC=1 = 모서리마다 */
                     static int vlcOff = -1; if (vlcOff < 0) vlcOff = getenv("JDH_NOVLC") != NULL;
                     static float *VLN, *VLL; static unsigned *VLS; static unsigned VLG; static int VLcap;
@@ -473,7 +478,7 @@ static void render3dIn(DrawList *dl) {
                     if (vlc) { if (md->nv > VLcap) { VLcap = md->nv; VLN = jb_realloc(VLN, sizeof(float) * 3 * VLcap); VLL = jb_realloc(VLL, sizeof(float) * 6 * VLcap); VLS = jb_realloc(VLS, sizeof(unsigned) * VLcap); memset(VLS, 0, sizeof(unsigned) * VLcap); VLG = 0; }
                         static const void *VLo; static int VLti = -1, VLp = -1; if (VLo != (const void *)o || ti <= VLti || pi != VLp) { if (++VLG == 0) { memset(VLS, 0, sizeof(unsigned) * VLcap); VLG = 1; } VLo = o; VLp = pi; } VLti = ti; }
                     for (int q = 0; q < 3; q++) {
-                        const float *N = pt->nrm[ti] + kk[q] * 3;
+                        const float *N = useF ? fN + kk[q] * 3 : NRM[ti] + kk[q] * 3;
                         if (vlc) { int vi = wi[q]; float sg = 0;
                             if (VLS[vi] == VLG && VLN[vi * 3] == N[0] && VLN[vi * 3 + 1] == N[1] && VLN[vi * 3 + 2] == N[2]) { const float *c = VLL + vi * 6;
                                 double vn[3] = {c[3], c[4], c[5]}; sg = dot3(vn, nn) < 0 ? -1.f : 1.f;
@@ -494,6 +499,7 @@ static void render3dIn(DrawList *dl) {
                         else if (nOLV) { if (svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(svm, wi[q], L, W[wi[q]]); opxAdd(W[wi[q]], vn, ovp, l3); }
                         if (md->wat && WATSH) { double fo = pt->fm ? pt->fm[ti][kk[q]] : 0; watShade(md, W[wi[q]], vn, r, g, b, li, fo, l3); cvp[q]->fo = (float)fo; }   /* 물: 하늘 반사 (프레넬) + 햇빛 반짝임 */
                         if (m->metal > 0 && !T3_RTR) { double bs[3] = {r * l3[0], g * l3[1], b * l3[2]}, mo[3]; metalCol(m, W[wi[q]], vn, bs, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }   /* 금속 = 꼭짓점마다 */
+                        if (pbS) { double bs[3] = {r, g, b}, gg[3] = {0, 0, 0}, mo[3]; pbrCol(m, pt, W[wi[q]], vn, bs, gg, skyO, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }
                         if (m->fluo > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - m->fluo) + m->fluo;   /* 형광 */
                         for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = (float)l3[qq]; cvp[q]->wn[qq] = (float)vn[qq]; }
                         if (vlc) { int vi = wi[q]; VLS[vi] = VLG; memcpy(VLN + vi * 3, N, sizeof(float) * 3); for (int qq = 0; qq < 3; qq++) { VLL[vi * 6 + qq] = (float)l3[qq]; VLL[vi * 6 + 3 + qq] = (float)vn[qq]; } }
@@ -517,7 +523,7 @@ static void render3dIn(DrawList *dl) {
         T3_FR = 0;
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
-    OLM = OPM = ~0ull; sparkEmit(); ptcEmit3(); fogEmit3(); vlineEmit3();
+    OLM = OPM = ~0ull; sparkEmit(); ptcEmit3(); fogEmit3(); ultCloudEmit(); vlineEmit3();
     T3_DF = 0; T3_RTR = 0; T3_BL = 0; R3P[2] = perf_now() - r3p0; r3p0 = perf_now();
     if (!nT3B && !nRIT) { if (nGasQ && !MIRP) gasPass(dl); return; }
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */

@@ -83,7 +83,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 5. **`Use` of a sub-library alone.** A sub-library needs its parent in the same file:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
    `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` and `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` or `obJector` / `KefRame` → `wakppuBall`.
-6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `dis.setPIPScene` (0.10.4).
+6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `can.setPIPScene` (0.10.4).
 7. **3D sizes given as radius.** `oje.setSphere([x, y, z], [diameter x, diameter y, diameter z], "id", colour)` takes a **diameter matrix**, `jook.setBall([x, y, z], radius, "id", bounce, gravity)` takes a **radius number**. Follow the argument order in the appendix for every command.
 8. **Expecting physics from a drawing.** Physics is separate: 2D `col.setCollider(…)`, 3D `jook.setBox(…)` / `jook.setBall(…)` with the **same id**.
 9. **The floor falls.** Pin bodies that shouldn't move with `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (gravity off alone still lets them be pushed).
@@ -327,6 +327,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
+//   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
@@ -450,6 +451,12 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · data connected to the camera · microphone is disconnected first (the bytes of that moment are changed)
 //   jaw.copyFileData("path") as ("var"); put a project file's bytes into a data variable (files written this run too)
 //   jaw.overWriteFile(v, "path");  overwrite a file with the bytes of v · written to the same place as genJson
+//   jaw.openExFile("png|jpg") as ("v"); open an outside file with a picker into a data · string variable (cancel = unchanged)
+//   jaw.openExFile("C:/dir/a.png", ("png")) as ("v"); open the outside file at that path · EXE only (HTML · APK: picker only)
+//     type check: error if the type is not in the list, or the extension and the content differ (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip · docx · xlsx · pptx · odt · ods · odp · epub (zip inside))
+//   jaw.updateExFile(v); write again to the file opened with openExFile · saveExFile (HTML: supported browsers · otherwise downloaded with the same name)
+//   jaw.saveExFile(v, "png|jpg"); make a new file with a save dialog · jaw.saveExFile(v, "C:/dir/a.png"); write a new file at that path (EXE only) · updateExFile writes to it afterwards
+//   jaw.exFile  the outside file open now (EXE = full path · HTML = name · none = "")
 //                                · cannot write code (.jb · .jbl) · project.jbs · libraries (.jbx)
 //
 // ── Math functions (in expressions · jaw.sin(30) works too) ──
@@ -647,6 +654,16 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   dis.setObjCyl([x, y], "id", radius, color);
 //                                circle object — the position is the center · Scale = [diameter, diameter]
 //                                (different Scale width/height makes an ellipse) · collisions still use its box
+//   dis.setObjFan([x, y], "id", radius, spread, pivot, color);
+//                                sector (fan) object — [x, y] = tip (circle center) · spread 0 ~ 360 (360 = circle) · pivot = the direction it faces (0 = right · 90 = up · counter-clockwise)
+//                                Scale = [diameter, diameter] · rotateObj also turns around the tip
+//   dis.setFanAngle("id", degrees);   change only the spread (short setFA) · dis.setFanPivot("id", degrees);   change only the direction (short setFP · turns around the tip) · both change slowly with for ms — a third value = ease type (0 ~ 6 like moveEase · leave it out for an even speed) · e.g. dis.setFanAngle("id", 240, 3) for 500;
+//   dis.setGraph([x, y], [width, height], "id", [cols, rows], [column width ratio], line width, [highlight x, highlight y], line color, cell color, highlight color);   table (1 ~ 256 cells per side · cells count from 1 at the top left) — later values can be left out: 4 values ([x, y], [width, height], "id", [cols, rows]) · 5 (+ column width ratio) · 9 (+ line width ~ highlight color, no ratio) · 10 (all)
+//     column width ratio: [1, 2, 2, 1] = the middle two columns are twice as wide (one value per column · rows share the height) · highlight [x, y] = one cell · [x, 0] = column x · [0, y] = row y · [0, 0] = none · defaults: line 2 · line #8a8a8a · cell #1e1e1e · highlight #3a7bd5
+//   dis.setGraphText("id", [col, row], "text");   cell text ("" = clear · text color follows the cell color · long text shrinks to fit) · dis.setGraphGrid("id", [cols, rows]);   cell count (texts in remaining cells stay) · dis.setGraphRatio("id", [ratio, …]);   column widths ([] = equal)
+//   dis.setGphCont("id", matrix, ([start col, start row]));   fills the table from a matrix (or a list of rows [["name", "score"], ["a", 30]]) — the cell count stays · matrix [1, 1] goes to the start cell (omitted = [1, 1] = top left) · error if it does not fit · numbers shown like print · missing cells of short rows are empty
+//   dis.setGraphLine("id", width);   line width (0 = no lines) · dis.setGraphHighlight("id", [x, y]);   highlighted cell · dis.setGraphColor("id", line color, cell color, highlight color);   — a table is a rectangle object, so setObjPos · setObjScale · setObjAlpha · setParent etc. work as usual
+//   dis.saveAsSvg("id", "path.svg");   save the object and its children (setParent · belong) as an SVG vector image in the project folder — rects · circles · polygons · sectors · text only (mag image textures · 3D are left out with a log note · hidden or alpha 0 too) · drawing order = layer · the font becomes sans-serif
 //   dis.setObjPlg([x1, y1], [x2, y2], [x3, y3], [x4, y4], "id", color);
 //                                polygon object — 3 corners (a triangle) or 4 (corners in screen coordinates · in order around the edge)
 //                                · dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");   ← 3 corners
@@ -749,8 +766,6 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   dis.setTxtContent("id", "content");  change the text of a text object (made with dis.setText) — same as obj.id.Text = "content";
 //                                · numbers as "" + value · "<tag>" · "" (itself) work · an error on non-text objects
 //   dis.setObjLayer("id", n);    drawing order (layer) — higher draws on top · default 0 · same layer: created first is below
-//   dis.setPIPScene("scene", [x, y], [w, h]);   scene box (PIP) — draws another scene made with can.setScene (a 3D obJector scene too) inside a box at that place · size on the current 2D screen · the box scene's runs · physics · animation keep running and clicks · drags inside the box go to that scene (oje.orbitDrag etc.) · box background = that scene's background colour · calling again only moves · resizes · several boxes (one per scene · up to 8) · 2D scenes only · not drawn in HTML yet
-//   dis.offPIPScene("scene");   turn the scene box off (its runs stop too) · layer = dis.setObjLayer("scene", n)
 //   dis.ascendObjLayer("id", n); raise the layer of the object and all its children (and theirs) by n · negative lowers
 //                                · added to each one's own layer, so the order between parent and children stays · "<tag>" works
 //   dis.tagObj("id", "tag");     add a tag to an object (several allowed · kept when re-created)
@@ -1153,6 +1168,23 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   can.TouchedObj               id of the object under the mouse (touch) now (string · "" if none) — UI first · then 3D models (the model id, not the face) · then 2D objects
 //                                · Canvas (buttons · setUi · scenes · isMouseTouched) works in 3D scenes too
 //
+// ── Input boxes (receiving typed text) ─────────────
+//   can.setInputBox([x, y], [w, h], "id", "placeholder", #color);   a text input box on the screen (UI) — centre [x, y] · size [w, h] · box background colour
+//                                · click the box to focus it (blinking caret) · click an empty spot or Esc = unfocus · Tab = next box (creation order · Shift+Tab previous)
+//                                · ← → Home End · click places the caret · Shift+arrows / drag = select · Ctrl+A · C · X · V · IME input (composing text is underlined)
+//                                · "placeholder" is shown faintly while empty and not focused · long text scrolls toward the caret
+//                                · while a box is focused jaw.isKeyInput returns 0 for letter · arrow · Enter · Tab · Esc keys (so the game does not move along)
+//                                · text size · colour = dis.setText([x, y], "", "id", size, outline, color); (default: fits the box height · black/white by background)
+//                                · alpha · colour · layer · removal like any object (setObjAlpha · setObjColor · setObjLayer · removeObj)
+//   can.setInputMode("id", "text");   "text" (default) · "number" (digits · - · . only) · "password" (shown as ● · cannot be copied) · "multi" (several lines · Enter = new line · Ctrl+Enter = done)
+//   can.setInputMax("id", n);    maximum number of characters (one Korean syllable = 1 · 0 = none)
+//   can.setInputText("id", "text"); replaces the content ("" = clear)
+//   can.focusInput("id");        focuses that box (caret at the end) · can.focusInput(""); = unfocus
+//   can.input.id.text            the box's text (string · characters still being composed are left out)
+//   can.input.id.done            1 after Enter (bit) — back to 0 once read · e.g. if [can.input.name.done]{ print(can.input.name.text); }
+//   can.FocusedInput             id of the focused box (string · "" if none)
+//                                · HTML · APK: a hidden input is moved over the box so the device IME · on-screen keyboard is used (number = numeric keyboard)
+//
 // ── Scenes ─────────────────────────────
 //   can.setUpScene();            enable scenes (before any scene command!) — the current screen is the first scene (no name)
 //                                · objects that already exist belong to the first scene
@@ -1169,6 +1201,8 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · the popup's scene code (BelongScene) starts fresh each time · popups can stack
 //                                · sendtoScene while a popup is open discards the popups and frozen scenes · not in the C conversion yet
 //   can.closeScene();            close the popup scene → the frozen scene resumes exactly where it stopped (camera too)
+//   can.setPIPScene("scene", [x, y], [w, h]);   scene box (PIP) — draws another scene made with can.setScene (a 3D obJector scene too) inside a box at that place · size on the current 2D screen · the box scene's runs · physics · animation keep running and clicks · drags inside the box go to that scene (oje.orbitDrag etc.) · box background = that scene's background colour · calling again only moves · resizes · several boxes (one per scene · up to 8) · 2D scenes only · not drawn in HTML yet
+//   can.offPIPScene("scene");   turn the scene box off (its runs stop too) · layer = dis.setObjLayer("scene", n)
 //   can.obj.setExistableScene("scene", "id");
 //                                add a scene the object can exist in (call again for more · "*" = every scene)
 //                                · a new object exists only in the scene it was created in · the id can be "<tag>" or "" (itself)
@@ -1611,6 +1645,9 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   tra.setMoon(250, 1.5, 0.3, "");   moon — same values as the sun · weak light from the moon at night + stars · tra.setMoon(); = no moon
 //   tra.setCloud("terra/cloud.png", 260, 30, 12);   cloud layer — image · height (y) · drift direction (angle · 0 = +x · 90 = +z · or [x, z]) · speed (units/s) · one image = 3 × the height above the camera
 //                                sky clouds seen from below · thinner toward the horizon · follow day · sunset · night when a sun or moon is set · built-in image "terra/cloud.png" · tra.setCloud(); or image "" = no clouds · with a sun, clouds cast shadows on the ground (fading with distance)
+//   tra.setUltCloud(bit);          (short setUC)   1 = clouds become 3D fog volumes · 0 = flat cloud image (default)
+//                                sunlight soaks in and sunset colours them · you can fly above and look down · ground shadows follow the clouds · without tra.setCloud: default clouds at height 260
+//       tra.setCloud("cloud.glb", 260, 30, 6);  tra.setUltCloud(1);   give a 3D model (.glb · .gltf · .obj · .stl · .ply) instead of an image and clouds take its shape — sized to the cloud height · closed models work best
 //   tra.setTerrainWater(1, 0.6);     terrain water — force that fl.setMode "visual" liquids (lakes · seas) put on jook bodies · buoyancy share · drag share (0 – 1 · default 0 0 = no force)
 //   tra.setSea("sea", 0, "#2a6a80", 12);     large water — endless sea (id · surface height · colour · clarity m (0 = opaque)) · grid follows the camera · shore foam · underwater fog
 //   tra.setLake("lake", [x, z], height, "#2a6a80", 12);     lake — fills only terrain below the surface around that point (as far as it connects)
@@ -1752,7 +1789,19 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
-//   opx.setShadow(true);           sun shadows — a shadow map in the light direction casts object · tree · terrain shadows on the ground (GPU drawing EXE · default 0 · about 90 m ahead)
+//   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
+//
+// High-quality 3D (HDR · realistic materials) — nothing changes unless you call these · GPU drawing (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             everything at once — 0 off · 1 HDR + soft tone · 2 = 1 + per-pixel light · sun shadow · ambient occlusion · 3 = 2 + bloom + film tone · tweak afterwards with the commands below
+//   opx.setHDR(true);              draws 3D in 16 bits so brightness can exceed 1, then converts to screen colours at the end
+//   opx.setExposure(1);            exposure (0 ~ 32) — 1 = as is · 0 = automatic (slowly adapts to the screen brightness like an eye) · HDR only
+//   opx.setToneMap(1);             tone mapping — 0 none · 1 soft (only compresses highlights) · 2 film (more contrast and colour) · HDR only
+//   opx.setMaterial("id", 1, 0.3); realistic material — metal 0 ~ 1 · roughness 0 ~ 1 (0 = polished · 1 = matte) · with setObjMetal the last call wins
+//   opx.setMaterialMap("id", "normal", "n.png");   material image — "normal" bumps · "rough" roughness · "metal" · "ao" occlusion · "glow" emission · "" = remove (uses the model uv · default drawing uses the average value)
+//   opx.setEnvMap("sky.hdr");      environment reflection — materials (setMaterial) mirror the surroundings · .hdr (real brightness) · png · jpg panorama (width : height = 2 : 1) · "" = current sky · background (automatic from setQuality(2)) · opx.setEnvMap(); = off
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   reflection zone — captures the surroundings once from its centre for materials inside this box (rooms · up to 8 · call again to recapture)
+//   opx.offReflectZone("room");    remove a reflection zone
+//   glTF (.gltf · .glb) reads metal · roughness · normal · occlusion · emission from the file (when HDR is on · the commands above win)
 //   opx.setShader(false);           realistic light on / off (default 1 = on · off draws realistic transparency, refraction, metal reflections, mirrors and per-pixel light as plain alpha and plain colour · lights and sparks stay)
 //   opx.isShader                    1 while realistic light is on (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   metal — reflects the surroundings (sky · ground) tinted by the metal colour + sun glint (reflect rate 0 ~ 1 · 0 = off · colour = gold · copper · silver …)

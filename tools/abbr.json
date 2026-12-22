@@ -221,7 +221,8 @@
 "AutoMipMap": "AutoMM",
 "setLakeLevel": "setLL",
 "setLakeAuto": "setLA",
-"refillLake": "refillL"
+"refillLake": "refillL",
+"setUltCloud": "setUC"
 },
 "optix": {
 "clearLights": "clearL",
@@ -234,6 +235,13 @@
 "setObjMetal": "setOM",
 "setObjBlend": "setOB",
 "setBlendMode": "setBM",
-"setObjGlow": "setOG"
+"setObjGlow": "setOG",
+"setQuality": "setQ",
+"setExposure": "setE",
+"setToneMap": "setTM",
+"setMaterial": "setM",
+"setMaterialMap": "setMM",
+"setReflectZone": "setRZ",
+"offReflectZone": "offRZ"
 }
 }

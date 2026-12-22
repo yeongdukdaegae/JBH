@@ -8,14 +8,32 @@
 <style>
 html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh;outline:none}
-#err{position:fixed;left:0;right:0;bottom:0;max-height:45%;overflow:auto;margin:0;padding:10px 14px;background:rgba(20,10,14,.92);color:#ff6b6b;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;display:none;z-index:2}
+#err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(8,9,12,.62);z-index:2;touch-action:auto;-webkit-user-select:text;user-select:text}
+#err.on{display:flex}
+#card{width:min(520px,100%);max-height:min(78vh,560px);display:flex;flex-direction:column;box-sizing:border-box;background:#1e2024;color:#dfe1e5;border:1px solid #393b40;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);font:14px/1.55 system-ui,"Malgun Gothic",sans-serif}
+#card h1{margin:0;padding:16px 18px 4px;font-size:16px;font-weight:600;display:flex;gap:10px;align-items:center}
+#card h1 svg{flex:none}
+#card .s{padding:0 18px 12px 48px;color:#9da0a8;font-size:13px}
+#card ul{list-style:none;margin:0 18px;padding:0;overflow:auto;border:1px solid #393b40;border-radius:8px;background:#17181b}
+#card li{padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere}
+#card li+li{border-top:1px solid #2b2d30}
+#card li b{display:inline-block;margin-right:8px;padding:0 7px;border-radius:5px;background:#2b3a5c;color:#9dbcff;font:12px/20px ui-monospace,Consolas,monospace}
+#card li.w{color:#c9b27a}
+#card .b{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px 16px}
+#card button{min-width:76px;height:34px;padding:0 14px;border-radius:7px;border:1px solid #4e5157;background:none;color:#dfe1e5;font:inherit;cursor:pointer}
+#card button:hover{background:#2b2d30}
+#card button.p{background:#3574f0;border-color:#3574f0;color:#fff}
+#card button.p:hover{background:#4682fa}
+#card button:focus-visible{outline:2px solid #9dbcff;outline-offset:2px}
 #load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#6f6a8a;font:14px system-ui,sans-serif}
 </style>
 </head>
 <body>
 <canvas id="cv" tabindex="0" hidden></canvas>
 <div id="load">…</div>
-<pre id="err"></pre>
+<div id="err" role="alertdialog" aria-modal="true" aria-labelledby="et"><div id="card">
+<h1><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="#db5c5c"/><path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg><span id="et"></span></h1>
+<div class="s" id="es"></div><ul id="el"></ul><div class="b"><button id="ec"></button><button id="ex"></button><button id="er" class="p"></button></div></div></div>
 <script>
 const PROJECT = /*__JB_PROJECT__*/;
 const JBMEM = { mb: 0, set(v) { this.mb = v === 'auto' ? 0 : +v || 0; } };
@@ -25,7 +43,14 @@ const JBW_WASM = "/*__JBW_WASM__*/";
 /*__JB_PY__*/
 (async () => {
   const errBox = document.getElementById('err'), cv = document.getElementById('cv'), loadBox = document.getElementById('load');
-  const showErr = s => { errBox.style.display = 'block'; errBox.textContent += s; };
+  // 오류 창: 프로그램이 멈추면 뜸 · 줄마다 「파일:줄」 과 까닭 · ⚠ (계속 도는 알림) 은 모아 두었다가 멈출 때 함께 보임
+  const L = navigator.language || 'ko', T = /^ko/.test(L) ? ['오류로 멈췄습니다', '아래 내용을 고치고 다시 실행합니다.', '복사', '복사됨', '닫기', '다시 시작'] : /^ja/.test(L) ? ['エラーで停止しました', '以下を直してもう一度実行します。', 'コピー', 'コピー済み', '閉じる', '再起動'] : /^zh-(TW|HK|Hant)/i.test(L) ? ['發生錯誤，已停止', '修正以下內容後再執行。', '複製', '已複製', '關閉', '重新開始'] : /^zh/.test(L) ? ['发生错误，已停止', '修正以下内容后再运行。', '复制', '已复制', '关闭', '重新开始'] : ['Stopped by an error', 'Fix the lines below and run again.', 'Copy', 'Copied', 'Close', 'Restart'];
+  const $e = i => document.getElementById(i), msgs = []; $e('et').textContent = T[0]; $e('es').textContent = T[1]; $e('ec').textContent = T[2]; $e('ex').textContent = T[4]; $e('er').textContent = T[5];
+  $e('ex').onclick = () => { errBox.classList.remove('on'); cv.focus(); }; $e('er').onclick = () => location.reload();
+  $e('ec').onclick = async () => { const t = msgs.join('\n'); try { await navigator.clipboard.writeText(t); } catch (e) { const a = document.createElement('textarea'); a.value = t; $e('card').append(a); a.select(); document.execCommand('copy'); a.remove(); } $e('ec').textContent = T[3]; setTimeout(() => $e('ec').textContent = T[2], 1200); };
+  const addErr = s => { for (let t of String(s).split('\n')) { t = t.replace(/^\s*(error: )?✖?\s*/, '').trimEnd(); if (!t || msgs.includes(t) || (/^exit \d+$/.test(t) && msgs.length)) continue; if (msgs.length >= 60) { msgs.shift(); $e('el').firstChild.remove(); } msgs.push(t);
+    const li = document.createElement('li'), m = /^([^\s:]+\.\w+:\d+)\s+([^]*)$/.exec(t); if (t[0] === '⚠') li.className = 'w'; if (m) { const b = document.createElement('b'); b.textContent = m[1]; li.append(b, m[2]); } else li.textContent = t; $e('el').append(li); } };
+  const showErr = s => { addErr(s); if (msgs.length && !errBox.classList.contains('on')) { errBox.classList.add('on'); $e('er').focus(); } };
   try {
     const bin = atob(JBW_WASM), bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => localStorage.setItem(k, v), del: k => { try { localStorage.removeItem(k); } catch (e) {} } };
@@ -33,14 +58,14 @@ const JBW_WASM = "/*__JBW_WASM__*/";
     if (typeof JBPY !== 'undefined') { loadBox.textContent = 'Python …'; py = await JBPY.load(); loadBox.textContent = '…'; }   // Use python (Pyodide · jdh build html 이 넣음)
     const e = await JBW.load(bytes, {
       out: s => { line += s; let i; while ((i = line.indexOf('\n')) >= 0) { console.log(line.slice(0, i)); line = line.slice(i + 1); } },
-      err: s => { console.error(s); showErr(s); },
+      err: s => { console.error(s); if (s.includes('✖')) showErr(s); else addErr(s); },
       canvas: cv, project: PROJECT.name || '', store, py,
       onOpen: () => { loadBox.remove(); cv.focus(); },
       onMessage: (t, m) => {},   // 오류 상자: 아래쪽 칸에 이미 나옴
     });
     const dec = d => { const b = atob(d.slice(d.indexOf(',') + 1)), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
     for (const [p, v] of Object.entries(PROJECT.files || {})) e.file(p, typeof v === 'string' && /^data:[^,]*;base64,/.test(v) ? dec(v) : v);
-    if (!e.build()) { loadBox.remove(); return; }
+    if (!e.build()) { loadBox.remove(); showErr(''); return; }
     await e.run({ frame: () => new Promise(r => requestAnimationFrame(r)), memLimitMB: JBMEM.mb });
     if (loadBox.isConnected) loadBox.remove();
   } catch (x) { loadBox.remove(); showErr('✖ ' + (x && x.message || x) + '\n'); }

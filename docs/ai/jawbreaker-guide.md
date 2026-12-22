@@ -335,6 +335,7 @@ run{
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
+//   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
@@ -458,6 +459,12 @@ run{
 //                                · 카메라 · 마이크에 연결된 data 는 먼저 연결을 풂 (그 순간의 바이트를 고침)
 //   jaw.copyFileData("경로") as ("변수"); 프로젝트 파일의 바이트를 data 변수에 넣음 (이번 실행에서 쓴 파일도)
 //   jaw.overWriteFile(값, "경로"); 값의 바이트로 파일을 덮어씀 · 쓰는 곳은 genJson 과 같음
+//   jaw.openExFile("png|jpg") as ("변수"); 고르는 창으로 바깥 파일을 열어 data · string 변수에 넣음 (취소하면 그대로)
+//   jaw.openExFile("C:/폴더/a.png", ("png")) as ("변수"); 그 경로의 바깥 파일을 염 · EXE 만 (HTML · APK 는 고르는 창만)
+//     종류 검사: 고를 수 있는 종류가 아니거나, 확장자와 내용이 다르면 (png · jpg · gif · bmp · webp · wav · mp3 · ogg · json · pdf · zip · docx · xlsx · pptx · odt · ods · odp · epub (속이 zip)) 오류
+//   jaw.updateExFile(값); openExFile · saveExFile 로 연 그 파일에 다시 씀 (HTML 은 지원하는 브라우저 · 아니면 같은 이름으로 내려받기)
+//   jaw.saveExFile(값, "png|jpg"); 저장 창으로 새 파일을 만들어 씀 · jaw.saveExFile(값, "C:/폴더/a.png"); 그 경로에 새로 씀 (EXE 만) · 그 뒤 updateExFile 로 다시 쓸 수 있음
+//   jaw.exFile  지금 연 바깥 파일 (EXE = 전체 경로 · HTML = 이름 · 없으면 "")
 //                                · 코드 (.jb · .jbl) · project.jbs · 라이브러리 (.jbx) 에는 못 씀
 //
 // ── 수학 함수 (식 안에서 · jaw.sin(30) 도 가능) ──
@@ -830,6 +837,16 @@ run{
 //   dis.setObjCyl([x, y], "id", 반지름, 색);
 //                                원 오브젝트 — 위치는 원의 가운데 · Scale = [지름, 지름]
 //                                (Scale 의 가로·세로를 다르게 바꾸면 타원) · 충돌 판정은 아직 사각형 기준
+//   dis.setObjFan([x, y], "id", 반지름, 벌어진 각, 가운데 방향, 색);
+//                                부채꼴 오브젝트 — [x, y] = 꼭짓점 (원의 가운데) · 벌어진 각 0 ~ 360 (360 = 원) · 가운데 방향 = 각도 (0 = 오른쪽 · 90 = 위 · 반시계)
+//                                Scale = [지름, 지름] · rotateObj 도 꼭짓점을 축으로 돎
+//   dis.setFanAngle("id", 각도);   벌어진 각만 바꿈 (준말 setFA) · dis.setFanPivot("id", 각도);   가운데 방향만 바꿈 (준말 setFP · 꼭짓점을 축으로 돎) · 둘 다 for ms 로 천천히 바뀜 — 세 번째 값 = 이징 종류 (moveEase 와 같은 0 ~ 6 · 빼면 고른 빠르기) · 예: dis.setFanAngle("id", 240, 3) for 500;
+//   dis.setGraph([x, y], [가로, 세로], "id", [칸 x, 칸 y], [칸 너비 비율], 선 굵기, [강조 x, 강조 y], 선 색, 칸 색, 강조 색);   표 (칸 1 ~ 256개 · 칸 번호는 왼쪽 위부터 1) — 뒤쪽 값은 뺄 수 있음: 값 4개 ([x, y], [가로, 세로], "id", [칸 x, 칸 y]) · 5개 (+ 칸 너비 비율) · 9개 (+ 선 굵기 ~ 강조 색, 비율 없이) · 10개 (전부)
+//     칸 너비 비율: [1, 2, 2, 1] = 가운데 두 칸이 두 배 넓음 (가로 칸 수만큼 · 세로 칸은 높이가 같음) · 강조 [x, y] = 한 칸 · [x, 0] = x 번째 열 · [0, y] = y 번째 행 · [0, 0] = 없음 · 기본: 선 2 · 선 #8a8a8a · 칸 #1e1e1e · 강조 #3a7bd5
+//   dis.setGraphText("id", [칸 x, 칸 y], "글");   칸 글 ("" = 지움 · 글 색은 칸 색에 맞춰 자동 · 긴 글은 칸에 맞춰 줄어듦) · dis.setGraphGrid("id", [칸 x, 칸 y]);   칸 수 (남는 칸 글은 그대로) · dis.setGraphRatio("id", [비율, …]);   칸 너비 비율 ([] = 같은 너비)
+//   dis.setGphCont("id", 행렬, ([시작 칸 x, 칸 y]));   행렬 (또는 줄 목록 [["이름", "점수"], ["가", 30]]) 을 표에 채움 — 칸 수는 그대로 · 행렬 [1, 1] 이 시작 칸에 (빼면 [1, 1] = 왼쪽 위) · 표보다 크면 오류 · 숫자는 print 처럼 글로 · 짧은 줄의 남는 칸은 비움
+//   dis.setGraphLine("id", 굵기);   선 굵기 (0 = 선 없음) · dis.setGraphHighlight("id", [x, y]);   강조 칸 · dis.setGraphColor("id", 선 색, 칸 색, 강조 색);   — 표는 사각형 오브젝트라 setObjPos · setObjScale · setObjAlpha · setParent 등도 그대로 씀
+//   dis.saveAsSvg("id", "경로.svg");   그 오브젝트와 자식 (setParent · 귀속) 을 SVG 벡터 그림으로 프로젝트 폴더에 저장 — 사각형 · 원 · 다각형 · 부채꼴 · 글자만 (mag 그림 텍스쳐 · 3D 는 빼고 로그에 알림 · 꺼진 · 투명 0 도 뺌) · 그리는 차례 = 층 · 글꼴은 sans-serif 로 바뀜
 //   dis.setObjPlg([x1, y1], [x2, y2], [x3, y3], [x4, y4], "id", 색);
 //                                다각형 오브젝트 — 꼭짓점 3개(삼각형) 또는 4개 (꼭짓점은 화면 좌표 · 둘레를 따라 차례로)
 //                                · dis.setObjPlg([0, 0], [100, 0], [50, 80], "tri", "#ffffff");   ← 꼭짓점 3개
@@ -932,8 +949,6 @@ run{
 //   dis.setTxtContent("id", "내용");  글자 오브젝트(dis.setText 로 만든 것)의 내용을 바꿈 — obj.id.Text = "내용"; 과 같음
 //                                · 숫자는 "" + 값 으로 · "<태그>" · "" (자기 자신) 가능 · 글자가 아닌 오브젝트면 오류
 //   dis.setObjLayer("id", n);    그리는 순서 (레이어) — 클수록 위에 그림 · 기본 0 · 같으면 먼저 만든 것이 아래
-//   dis.setPIPScene("장면", [x, y], [w, h]);   장면 칸 (PIP) — can.setScene 으로 만든 다른 장면 (3D obJector 장면도) 을 지금 2D 화면의 그 자리 · 크기 칸 안에 그림 · 칸 장면의 run · 물리 · 애니메이션은 계속 돌고 칸 안 누르기 · 끌기는 그 장면이 받음 (oje.orbitDrag 등) · 칸 배경 = 그 장면 배경색 · 다시 부르면 자리 · 크기만 바꿈 · 칸 여러 개 (장면마다 하나 · 최대 8) · 2D 장면에서만 · HTML 에서는 아직 그리지 않음
-//   dis.offPIPScene("장면");    장면 칸 끄기 (그 장면의 run 도 멈춤) · 레이어 = dis.setObjLayer("장면", n)
 //   dis.ascendObjLayer("id", n); 오브젝트와 그 자식(과 그 아래 자식) 모두의 레이어를 n 만큼 올림 · 음수면 내림
 //                                · 각자의 레이어에 더하므로 부모 · 자식 사이의 순서는 그대로 · "<태그>" 가능
 //   dis.tagObj("id", "태그");     오브젝트에 태그 붙이기 (여러 개 가능 · 다시 만들어도 유지)
@@ -1336,6 +1351,23 @@ run{
 //   can.TouchedObj               지금 마우스 (터치) 아래 오브젝트 id (string · 없으면 "") — UI 먼저 · 다음 3D 모델 (면이 아니라 모델 id) · 다음 2D 오브젝트
 //                                · Canvas (버튼 · setUi · 장면 · isMouseTouched) 는 3D 장면에서도 그대로 씀
 //
+// ── 입력칸 (글자 입력 받기) ─────────────
+//   can.setInputBox([x, y], [w, h], "id", "안내 글", #색);   화면 (UI) 에 글자 입력칸을 만듦 — 가운데 [x, y] · 크기 [w, h] · 칸 배경색
+//                                · 칸을 누르면 고름 (깜박이는 커서) · 빈 곳을 누르거나 Esc = 풂 · Tab = 다음 칸 (만든 순서 · Shift+Tab 앞 칸)
+//                                · ← → Home End · 누른 곳에 커서 · Shift+화살표 / 끌기 = 고르기 · Ctrl+A · C · X · V · 한글 입력기 (조합 중 글자는 밑줄)
+//                                · 비어 있고 고르지 않았을 때 "안내 글" 을 흐리게 · 길면 커서 쪽으로 밀림
+//                                · 고른 동안 jaw.isKeyInput 은 글자 · 화살표 · Enter · Tab · Esc 키에 0 (게임이 같이 움직이지 않게)
+//                                · 글자 크기 · 색 = dis.setText([x, y], "", "id", 크기, 테두리, 색); (안 정하면 칸 높이에 맞춤 · 배경에 맞춰 검정/흰색)
+//                                · 투명도 · 색 · 레이어 · 지우기 = 다른 오브젝트처럼 (setObjAlpha · setObjColor · setObjLayer · removeObj)
+//   can.setInputMode("id", "text");   "text" (기본) · "number" (숫자 · - · . 만) · "password" (● 로 보임 · 복사 안 됨) · "multi" (여러 줄 · Enter = 줄바꿈 · Ctrl+Enter = 끝)
+//   can.setInputMax("id", n);    글자 수 최대 (한글 한 글자 = 1 · 0 = 없음)
+//   can.setInputText("id", "글"); 내용을 바꿈 ("" = 비움)
+//   can.focusInput("id");        그 칸을 고름 (커서는 끝) · can.focusInput(""); = 풂
+//   can.input.id.text            칸의 글자 (string · 조합 중인 글자는 빠짐)
+//   can.input.id.done            Enter 를 누르면 1 (bit) — 읽으면 0 으로 돌아감 · 예: if [can.input.name.done]{ print(can.input.name.text); }
+//   can.FocusedInput             지금 고른 칸 id (string · 없으면 "")
+//                                · HTML · APK: 숨은 입력칸을 그 자리에 옮겨 기기 입력기 · 화면 키보드를 씀 (number = 숫자 키보드)
+//
 // ── 장면 (scene) ───────────────────────
 //   can.setUpScene();            장면 기능을 켬 (장면 명령보다 먼저!) — 지금 화면이 첫 장면 (이름 없음)
 //                                · 이미 있는 오브젝트는 모두 첫 장면에 속함
@@ -1352,6 +1384,8 @@ run{
 //                                · 팝업 장면의 코드(BelongScene)는 열 때마다 처음부터 · 팝업 위에 또 팝업도 됨
 //                                · 팝업이 열린 채 sendtoScene 하면 팝업과 멈춘 장면은 버림 · C 변환은 아직 지원하지 않음
 //   can.closeScene();            팝업 장면을 닫음 → 멈춰 둔 장면이 멈춘 그 상태에서 다시 시작 (카메라도 그대로)
+//   can.setPIPScene("장면", [x, y], [w, h]);   장면 칸 (PIP) — can.setScene 으로 만든 다른 장면 (3D obJector 장면도) 을 지금 2D 화면의 그 자리 · 크기 칸 안에 그림 · 칸 장면의 run · 물리 · 애니메이션은 계속 돌고 칸 안 누르기 · 끌기는 그 장면이 받음 (oje.orbitDrag 등) · 칸 배경 = 그 장면 배경색 · 다시 부르면 자리 · 크기만 바꿈 · 칸 여러 개 (장면마다 하나 · 최대 8) · 2D 장면에서만 · HTML 에서는 아직 그리지 않음
+//   can.offPIPScene("장면");    장면 칸 끄기 (그 장면의 run 도 멈춤) · 레이어 = dis.setObjLayer("장면", n)
 //   can.obj.setExistableScene("장면", "id");
 //                                오브젝트가 있을 수 있는 장면 추가 (여러 번 쓰면 여러 장면 · "*" = 모든 장면)
 //                                · 새로 만든 오브젝트는 기본으로 만든 장면에만 있음 · id 에 "<태그>" · "" (자기 자신) 가능
@@ -2207,6 +2241,9 @@ run{
 //   tra.setMoon(250, 1.5, 0.3, "");   달 — 해와 같은 값 · 밤에 달 쪽 약한 빛 + 별 · tra.setMoon(); = 달 없앰
 //   tra.setCloud("terra/cloud.png", 260, 30, 12);   구름층 — 그림 · 높이 (y) · 흐르는 방향 (각도 · 0 = +x · 90 = +z · 또는 [x, z]) · 빠르기 (단위/초) · 그림 한 장 = 카메라 위 높이의 3 배
 //                                아래에서 보는 하늘 구름 · 지평선 쪽은 옅어짐 · 해 · 달이 있으면 낮 · 노을 · 밤을 따름 · 내장 그림 "terra/cloud.png" · tra.setCloud(); 또는 그림 "" = 구름 없앰 · 해가 있으면 구름 그림자가 땅에 드리움 (멀수록 옅어짐)
+//   tra.setUltCloud(bit);          (준말 setUC)   1 = 구름을 부피가 있는 3D 안개 구름으로 · 0 = 납작한 구름 그림 (처음)
+//                                햇빛이 속으로 스며들고 노을에 물듦 · 구름 위로 올라가 내려다볼 수도 있음 · 땅 그림자도 구름 모양 · tra.setCloud 를 안 했으면 높이 260 의 기본 구름
+//       tra.setCloud("cloud.glb", 260, 30, 6);  tra.setUltCloud(1);   그림 자리에 3D 모델 (.glb · .gltf · .obj · .stl · .ply) 을 주면 그 모양의 구름 — 크기는 구름 높이에 맞춰짐 · 속이 닫힌 모델이 좋음
 //   tra.setTerrainWater(1, 0.6);     지형 물 — fl.setMode "visual" 액체 (호수 · 바다) 가 jook 몸에 주는 힘 · 부력 몫 · 끌림 몫 (0 ~ 1 · 기본 0 0 = 힘 없음)
 //   tra.setSea("sea", 0, "#2a6a80", 12);     큰 물 — 끝없는 바다 (id · 수면 높이 · 색 · 맑기 m (0 = 안 비침)) · 카메라를 따라가는 격자 · 물가 거품 · 물속 안개
 //   tra.setLake("lake", [x, z], 높이, "#2a6a80", 12);     호수 — 그 점 아래 지형에서 수면보다 낮은 곳만 채움 (이어진 곳까지)
@@ -2348,7 +2385,19 @@ run{
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
-//   opx.setShadow(true);           해 그림자 — 빛 방향 그림자 지도로 물체 · 나무 · 지형 그림자가 땅에 드리움 (GPU 그리기 EXE · 기본 0 · 화면 앞 약 90 m)
+//   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
+//
+// 고퀄리티 3D (HDR · 현실적인 재질) — 부르지 않으면 화면은 예전 그대로 · GPU 그리기 (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             묶음 한 번에 — 0 끔 · 1 HDR + 부드러운 톤 · 2 = 1 + 화소마다 빛 · 해 그림자 · 둘레 가림 · 3 = 2 + 블룸 + 영화 톤 · 뒤에 아래 명령으로 하나씩 바꿀 수 있음
+//   opx.setHDR(true);              3D 를 16 비트로 그려 1 을 넘는 밝기까지 셈한 뒤 끝에서 화면 색으로
+//   opx.setExposure(1);            노출 (0 ~ 32) — 1 = 그대로 · 0 = 자동 (화면 밝기를 보고 눈처럼 천천히 맞춤) · HDR 일 때만
+//   opx.setToneMap(1);             톤매핑 — 0 없음 · 1 부드럽게 (밝은 곳만 눌러 담음) · 2 영화 (대비 · 색이 진해짐) · HDR 일 때만
+//   opx.setMaterial("id", 1, 0.3); 현실적인 재질 — 금속 0 ~ 1 · 거칠기 0 ~ 1 (0 = 매끈 · 1 = 무광) · setObjMetal 과 함께 부르면 마지막 것만
+//   opx.setMaterialMap("id", "normal", "n.png");   재질 그림 — "normal" 요철 · "rough" 거칠기 · "metal" 금속 · "ao" 가림 · "glow" 발광 · "" = 뺌 (모델의 uv 에 맞춤 · 기본 그리기는 평균값으로)
+//   opx.setEnvMap("sky.hdr");      환경 반사 — 재질 (setMaterial) 에 둘레 그림이 비침 · .hdr (실제 밝기) · png · jpg 파노라마 (가로 : 세로 = 2 : 1) · "" = 지금 하늘 · 배경색 (setQuality(2) 부터 자동) · opx.setEnvMap(); = 끔
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   반사 구역 — 가운데에서 둘레를 한 번 찍어 이 상자 안의 재질에 비춤 (방 안 · 8 개까지 · 다시 부르면 다시 찍음)
+//   opx.offReflectZone("room");    반사 구역 지움
+//   glTF (.gltf · .glb) 는 금속 · 거칠기 · 노말 · 가림 · 발광 재질을 파일에서 읽음 (HDR 을 켰을 때 · 위 명령이 이김)
 //   opx.setShader(false);           사실적 빛 켜기 · 끄기 (기본 1 = 켬 · 끄면 사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛 없이 보통 반투명 · 보통 색으로 · 빛과 불꽃은 그대로)
 //   opx.isShader                    사실적 빛이 켜져 있으면 1 (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   금속 — 주변 (하늘 · 땅) 을 비추고 금속 색으로 물듦 + 해 반짝임 (반사율 0 ~ 1 · 0 = 끔 · 색 = 금 · 구리 · 은 …)

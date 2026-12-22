@@ -127,7 +127,7 @@ static void swShBuild(void) { swShBuild0(); nSWOFF = 0; }
 static void swShBuild0(void) {
     SWSON = 0;
     { static int off = -1; if (off < 0) off = getenv("JDH_NOSWSHADOW") != NULL || getenv("JDH_NOSHADOW") != NULL; if (off || !OPX_SHADOW || GLON || MIRP || nT3B <= 0) return; }
-    double L[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, ll = sqrt(dot3(L, L)); if (ll < 1e-6) return; for (int q = 0; q < 3; q++) L[q] /= ll;
     { const char *e = getenv("JDH_SWSHS"); int S = e ? atoi(e) : 2048; if (S < 128) S = 128; if (S > 4096) S = 4096; if (S != SWSS) { SWSS = S; SWSM = jb_realloc(SWSM, sizeof(float) * (size_t)S * S); } }
     { const char *e = getenv("JDH_SHR"); swRad = e ? atof(e) : 90; if (swRad < 2) swRad = 2; }
     int S = SWSS; const double D = 2000; double up[3] = {0, 1, 0};
@@ -200,7 +200,7 @@ static void swShRows(int ya, int yb) {
         if (ha && hb) { if (fabs(A[2] - P[2]) < fabs(P[2] - B[2])) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q]; }
         else if (ha) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else if (hb) for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q];
         else { if (y + 1 < DBH && swShVP(x, y + 1, sx, A)) for (int q = 0; q < 3; q++) a2[q] = P[q] - A[q]; else if (y > 0 && swShVP(x, y - 1, sx, B)) for (int q = 0; q < 3; q++) a2[q] = B[q] - P[q]; else continue; }
-        cross3(a1, a2, n); double nl_ = sqrt(dot3(n, n)); if (nl_ < 1e-12) continue; for (int q = 0; q < 3; q++) n[q] /= nl_; if (n[2] > 0) for (int q = 0; q < 3; q++) n[q] = -n[q];
+        cross3(a1, a2, n); double nl_ = sqrt(dot3(n, n)); if (nl_ < 1e-12) continue; for (int q = 0; q < 3; q++) n[q] /= nl_; if (dot3(n, P) > 0) for (int q = 0; q < 3; q++) n[q] = -n[q];
         double W[3], N[3]; for (int q = 0; q < 3; q++) { W[q] = C3E[q] + C3R[q] * P[0] + C3U[q] * P[1] + C3F[q] * P[2]; N[q] = C3R[q] * n[0] + C3U[q] * n[1] + C3F[q] * n[2]; }
         double nl = dot3(N, swLd); if (nl <= 0) continue;
         double hd[3]; for (int q = 0; q < 3; q++) hd[q] = W[q] - swCc[q]; double hl = dot3(hd, swLd), h2[3]; for (int q = 0; q < 3; q++) h2[q] = hd[q] - swLd[q] * hl;

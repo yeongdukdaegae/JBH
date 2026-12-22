@@ -468,11 +468,12 @@ void rd_set_vsync(int on) {
 static struct { int on, x, y, w, h; } PGV;
 static int pgCvOn(void) { int a, b; return pg_canvas(&a, &b); }   /* (0.10.0a PageJaw) 게임 화면 칸: 그리는 동안 · 마우스 셈은 화면 크기 = 칸 크기 · x y = 창 안 자리 (픽셀) */
 static int AAOV[2];   /* oje.setAntiAliasing: 2 배 판에 그리는 동안 화면 크기는 원래대로 */
-static struct { int on, w, h; } PIPV;   /* dis.setPIPScene: 장면 칸에 그리는 동안 · 칸 장면의 명령이 도는 동안 화면 크기 = 칸 크기 */
+static struct { int on, w, h; } PIPV;   /* can.setPIPScene: 장면 칸에 그리는 동안 · 칸 장면의 명령이 도는 동안 화면 크기 = 칸 크기 */
 static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1]; return; } if (PIPV.on) { *w = PIPV.w; *h = PIPV.h; return; } if (PGV.on || (PGV.w && pgCvOn())) { *w = PGV.w; *h = PGV.h; return; } if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
 /* 화면 단위: 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
 static int resol;
 void rd_set_resol(int n) { resol = n; }
+int rd_get_resol(void) { return resol; }
 static double dpiScale(void) {
     static double s = 0; static Uint32 at = 0; static int key[6]; Uint32 now = SDL_GetTicks();
     int k[6] = {0, 0, 0, 0, 0, 0}; k[5] = (win ? 1 : 0) | (ren ? 2 : 0);   /* 창 · 그리기 크기 · 모니터가 바뀌면 바로 다시 잼 — 예전: 창이 열리기 전 · Emulator 탭에 끼우기 전에 잰 값을 1초 동안 써서 오브젝트 크기가 1초 뒤 갑자기 바뀜 */

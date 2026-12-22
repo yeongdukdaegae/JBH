@@ -1,0 +1,101 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Magellan call mag;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use platforms call pf;
+Use railway call rw;
+Use trains call tn;
+Use around call ar;
+Use stage call st;
+// 하늘역 — 현실적인 재질 · 하늘 반사 · 해 그림자로 만든 기차역 · 1 단위 = 1 m · x = 선로 방향
+//   1 승강장 · 2 역 전체 · 3 건너편 · 4 선로 옆 · 5 객실 안 · 6 운전실 · 7 역 앞 거리 · N = 해 질 녘 / 낮 · 끌기 = 돌려 보기 · 휠 = 확대
+//   lib/ parts 조각 · platforms 승강장 · railway 선로 · trains 전동차 · around 둘레 · stage 빛과 시점   images/ 그림 · models/ 모델 · terrain/ 땅 높이
+
+float clock = 24;                     // 전동차 시간표 (초 · 73 초마다 되풀이)
+float tx = 0;                         // 우리 쪽 전동차 가운데 x
+float ox = 400;                       // 건너편 전동차 가운데 x
+
+func images(){
+    mag.importFile("images/paving.jpg") save as ("paving.jpg");
+    mag.importFile("images/tactile.jpg") save as ("tactile.jpg");
+    mag.importFile("images/concrete.jpg") save as ("concrete.jpg");
+    mag.importFile("images/brick.jpg") save as ("brick.jpg");
+    mag.importFile("images/ballast.jpg") save as ("ballast.jpg");
+    mag.importFile("images/track_far.jpg") save as ("track_far.jpg");
+    mag.importFile("images/window.jpg") save as ("window.jpg");
+}
+// 우리 쪽: 시간표대로 들어와 서고 문을 여닫고 떠남 · 건너편: 지나감 (터널 속에서 돌아감)
+func moveTrains(float dt){
+    float k = 0;
+    clock += dt;
+    if [clock > 73]{ clock -= 73; }
+    tx = tn.trainAt(clock);
+    oje.setModelPos("A", [tx, 0.9, 1.85]);
+    if [clock > 30.8]{
+        if [clock < 43]{
+            k = min(1, (clock - 31) / 1.4);
+            if [clock > 41]{ k = 1 - (clock - 41) / 1.4; }
+            k = max(0, k);
+            tn.doors("A", tx, 3.325, k * k * (3 - 2 * k));
+        }
+    }
+    ox -= 19 * dt;
+    if [ox < -400]{ ox = 760; }
+    oje.setModelPos("Z", [min(ox, 400), 0.9, -1.85]);
+}
+func keys(){
+    int i = 1;
+    loop [for (7)]{
+        if [jaw.isKeyInput("" + i)]{ st.go(i, tx); }
+        i += 1;
+    }
+    if [jaw.isKeyInput("n")]{ st.toggle(); wait(250); }
+}
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    oje.setFov(55);
+    oje.setDisplayColor("#b9cfe0");
+    oje.setExRender(300);
+    jaw.setFps(240);
+
+    images();
+    ar.land();
+    rw.build();
+    pf.build();
+    ar.build();
+    tn.train("A", 1.85, "#1f5fa8", "nosehead", "nosetail", true);
+    tn.train("Z", -1.85, "#2e8b57", "nosetail", "nosehead", false);
+
+    st.light();
+    opx.setQuality(3);
+    oje.setSaturation(0.78);                 // 필름 톤이 색을 진하게 하므로 조금 뺌
+    oje.setWarmth(0.12);
+    tx = tn.trainAt(clock);
+    oje.orbitDrag(2);
+    st.go(1, tx);
+    oje.setText([0, -330], "1 승강장 · 2 전체 · 3 건너편 · 4 선로 · 5 객실 · 6 운전실 · 7 역 앞 · N 해 질 녘 · 끌기 = 돌려 보기 · 휠 = 확대", "help", 18, true, "#ffffff");
+
+    float last = jaw.nowTime;
+    float dt = 0;
+    int sec = -1;
+    loop{
+        dt = min(0.1, jaw.nowTime - last);
+        last = jaw.nowTime;
+        moveTrains(dt);
+        ar.traffic(dt);
+        st.follow(tx, clock, dt);
+        if [jaw.nowSecond != sec]{
+            sec = jaw.nowSecond;
+            pf.tick();
+        }
+        keys();
+        oje.waitF(1);
+    }
+}

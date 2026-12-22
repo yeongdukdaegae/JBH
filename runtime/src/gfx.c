@@ -5,7 +5,7 @@
 #include "gfx/g01_core.c"   /* 오브젝트 저장 · 상태 · 카메라 · 그리기 목록 · 부모/자식 · moveObj · 텍스쳐 · 애니메이션 */
 #include "gfx/g02_physics2d.c"   /* 콜라이더 · 트리거 · 2D 물리 · 틱 */
 #include "gfx/g03_objects.c"   /* 다시 만들기 · 귀속 · 장면 · 메서드 · 팝업 · 키 · 마우스 · 값 (gfx_value) · 타일맵 · 스피커 · id 인자 */
-#include "gfx/g03b_pip.c"   /* 장면 칸 (dis.setPIPScene) · 칸 장면 run 의 명령 · 값 · 차례 */
+#include "gfx/g03b_pip.c"   /* 장면 칸 (can.setPIPScene) · 칸 장면 run 의 명령 · 값 · 차례 */
 #include "gfx/g03c_input.c"   /* Canvas 입력칸 (can.setInputBox) */
 #include "gfx/g04_objector.c"   /* obJector 3D · optix 명령 (opxCall) · jook 머리 */
 #include "gfx/g05_wak.c"   /* wakppuBall 1 · 2 단계 (말랑함 · 격자 용수철) */

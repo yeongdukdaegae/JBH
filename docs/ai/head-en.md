@@ -83,7 +83,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 5. **`Use` of a sub-library alone.** A sub-library needs its parent in the same file:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
    `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` and `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` or `obJector` / `KefRame` → `wakppuBall`.
-6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `dis.setPIPScene` (0.10.4).
+6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `can.setPIPScene` (0.10.4).
 7. **3D sizes given as radius.** `oje.setSphere([x, y, z], [diameter x, diameter y, diameter z], "id", colour)` takes a **diameter matrix**, `jook.setBall([x, y, z], radius, "id", bounce, gravity)` takes a **radius number**. Follow the argument order in the appendix for every command.
 8. **Expecting physics from a drawing.** Physics is separate: 2D `col.setCollider(…)`, 3D `jook.setBox(…)` / `jook.setBall(…)` with the **same id**.
 9. **The floor falls.** Pin bodies that shouldn't move with `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (gravity off alone still lets them be pushed).

@@ -1,0 +1,91 @@
+Lib id trains;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use parts call pt;
+// 전동차 — 객차 · 유리 · 문 · 앞머리 (운전실) · 시간표 (models/)
+//    객차는 창이 뚫린 빈 몸통 + 좌석 · 손잡이 · 조명 · 광고 (car.glb) · 문은 한 짝씩 여닫음
+
+//    객차는 창이 뚫린 빈 몸통 + 좌석 · 손잡이 · 조명 · 광고 (models/car.glb) · 앞머리 안은 운전실
+func part(string p, string id, string file, float x, float z, float turn){
+    oje.setModel([x, 0, z], [1, 1, 1], id, "models/" + file + ".glb");
+    if [turn > 0]{ oje.setRotation(id, [0, turn, 0]); }
+    oje.setChildOf(id) as (p);
+}
+func glass(string p, string id, string file, float x, float z, float turn){
+    part(p, id, file, x, z, turn);
+    oje.setObjAlpha(id, 46);
+}
+func train(string p, float z, string c, string head, string tail, bit live){
+    int n = 0;
+    int i = 0;
+    float cx = 0;
+    string q = "";
+    oje.setCube([0, 0.9, z], [0.2, 0.2, 0.2], p, "#202020");
+    loop [for (4)]{
+        cx = n * 19.6 - 29.4;
+        q = p + n;
+        part(p, q + "car", "car", cx, z, 0);
+        oje.setObjColor(q + "car_1", c);
+        glass(p, q + "cg", "carglass", cx, z, 0);
+        part(p, q + "dr", "doors", cx, z, 180);           // 늘 닫힌 쪽 문
+        glass(p, q + "dg", "doorsglass", cx, z, 180);
+        if [live]{                                         // 승강장 쪽 문 — 한 짝씩 (여닫음)
+            i = 0;
+            loop [for (3)]{
+                part(p, q + "da" + i, "door", cx + i * 6 - 6.385, z + 1.475, 0);
+                part(p, q + "db" + i, "door", cx + i * 6 - 5.615, z + 1.475, 0);
+                glass(p, q + "da" + i + "g", "doorglass", cx + i * 6 - 6.385, z + 1.475, 0);
+                glass(p, q + "db" + i + "g", "doorglass", cx + i * 6 - 5.615, z + 1.475, 0);
+                i += 1;
+            }
+        }
+        if [live == false]{
+            part(p, q + "ds", "doors", cx, z, 0);
+            glass(p, q + "dh", "doorsglass", cx, z, 0);
+        }
+        if [n > 0]{ part(p, q + "ga", "gang", cx - 9.8, z, 0); }
+        n += 1;
+    }
+    part(p, p + "F", head, 38.9, z, 0);
+    glass(p, p + "Fg", "noseglass", 38.9, z, 0);
+    part(p, p + "B", tail, -38.9, z, 180);
+    glass(p, p + "Bg", "noseglass", -38.9, z, 180);
+    // 팬터그래프
+    oje.setCube([-9.8, 4.55, z], [1.5, 0.04, 0.05], p + "p1", "#3c4246");
+    oje.setRotation(p + "p1", [0, 0, 38]);
+    oje.setChildOf(p + "p1") as (p);
+    oje.setCube([-9.8, 5.4, z], [1.5, 0.04, 0.05], p + "p2", "#3c4246");
+    oje.setRotation(p + "p2", [0, 0, -38]);
+    oje.setChildOf(p + "p2") as (p);
+    pt.box(p + "p3", -10.35, 5.86, z, 0.26, 0.05, 1.7, "#3c4246", 0.6, 0.4);
+    oje.setChildOf(p + "p3") as (p);
+}
+// 승강장 쪽 문 (k = 0 닫힘 · 1 열림)
+func doors(string p, float x, float z, float k){
+    int n = 0;
+    int i = 0;
+    float cx = 0;
+    loop [for (4)]{
+        i = 0;
+        loop [for (3)]{
+            cx = x + n * 19.6 - 29.4 + i * 6 - 6;
+            leaf(p + n + "da" + i, cx - 0.385 - k * 0.72, z);
+            leaf(p + n + "db" + i, cx + 0.385 + k * 0.72, z);
+            i += 1;
+        }
+        n += 1;
+    }
+}
+func leaf(string id, float x, float z){
+    oje.setModelPos(id, [x, 0, z]);
+    oje.setModelPos(id + "g", [x, 0, z]);
+}
+// 시간표 (73 초마다): 터널에서 들어와 29.8 초에 멈춤 · 31 문 열림 · 41 닫힘 · 43.8 떠남 · 터널 속에서 처음으로 이어짐
+func float trainAt(float t){
+    if [t < 6.6]{ returnVal(-400 + 22 * t); }
+    if [t < 29.8]{ returnVal(0 - 0.475 * (29.76 - t) * (29.76 - t)); }
+    if [t < 43.8]{ returnVal(0); }
+    if [t < 65.8]{ returnVal(0.5 * (t - 43.8) * (t - 43.8)); }
+    returnVal(242 + 22 * (t - 65.8));
+}

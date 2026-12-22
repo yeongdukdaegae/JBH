@@ -1,3 +1,24 @@
+0.10.7
+追加
+- 高品質 3D 第 1 段階: opx.setQuality(0 ~ 3) の一行で HDR · トーンマッピング · 画素ごとの光 · 太陽の影 · アンビエントオクルージョン · ブルーム · 個別には opx.setHDR · setExposure (0 = 自動) · setToneMap
+- 現実的な材質: opx.setMaterial("id", 金属, 粗さ) · opx.setMaterialMap (ノーマル · 粗さ · 金属 · 遮蔽 · 発光の画像) · glTF モデルは材質と法線をファイルから読む · 例 materials
+- 環境反射: opx.setEnvMap("sky.hdr") (.hdr · png · jpg · "" = 今の空 · 背景色) · 部屋の中は opx.setReflectZone([中心], [大きさ], "id") · 消すのは opx.offReflectZone · setQuality(2) から空が自動で映る
+- 3D の雲: tra.setUltCloud(1) — 日光がしみこむ体積のある霧の雲 · tra.setCloud の画像の代わりに 3D モデル (.glb · .obj …) を渡すとその形の雲 (EXE · HTML · GPU なしでも)
+改善
+- HTML · APK ゲームのエラー画面: ファイル · 行 · 理由をウィンドウで表示し、コピー · 閉じる · 再起動ボタンを用意
+- 自動補完: すべての引数に例の値を表示 (float.posX=0 · string.id="id" …) · 挿入時もすべての引数に例が入る
+- シーン枠 (PIP) の命令を Canvas へ移動: can.setPIPScene / can.offPIPScene — dis. で書くと移動したというエラー
+- 3D 描画の最適化: 新しい材質の物体 · 単色の箱をまとめて描画 · 影のマップは軽いシェーダーで · 遠い影は 1 フレームおきに更新 — 物体の多い場面で描画呼び出しが数十分の 1 (EXE · HTML)
+- 内蔵の木 (realoak · realbirch · realpine · realbush): 葉が一枚ずつ見える絵 · 樹冠が丸く陰影 · 葉が光を少し通す · 実際の葉に近い色
+- 例 station: 客室 · 運転室 · 駅前の通り · 町 · トンネルを追加 · lib · images · models に分割
+- 太陽の影: 近くはより細かいマップを別に使いくっきり · 面のまだらなし · setAO の点模様なし (EXE · HTML)
+- マニュアル: 余り演算子 % の説明を追加
+修正
+- 材質の画像が 17 枚を超える場面で毎フレーム画像を読み直し、メモリが増え続けて遅くなる問題
+- シーン枠 (PIP) 内のシーンで呼んだカメラ (cam.default の拡大 · 位置) · 色補正 (setBright など) · setResol が外側のシーンまで変えていた問題 — シーン枠ごとに別に · シーン枠内の setFullscreen · setVsync は通知を残して無視
+- 自動補完のシグネチャの誤り: oje.rotateObj のベクトル形 · kef.setPointMovement · setObjPlg の三点形
+- 影の方向が光と逆に計算され地面に影が出なかった問題 — oje.setLight は光が来る側 · 例 6 個の光も上から当たるように修正
+- HTML で影を初めてオンにしたフレームの後 opx.setAO が切れることがあった問題
 0.10.6
 追加
 - jdh build apk --html ファイル [--editor] — HTML ファイル 1 つを Android アプリにまとめる · --editor はエディタ用 (画面キーボードに合わせて大きさ調整 · ファイル選択 · ダウンロードは保存ダイアログ · 外部リンクはブラウザ) — JawBreaker Lite を Android アプリとして使うため

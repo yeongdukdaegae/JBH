@@ -338,7 +338,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [Store](reference/Store.html) | `Use Store call db;` | key and value storage that survives restarts | |
 | [Locmitt](reference/Locmitt.html) | `Use Locmitt call lm;` | play together over LAN or a short code, no server | |
 
-2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).
+2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `can.setPIPScene` (0.10.4).
 
 The full command list of every library is in the [library reference](reference/).
 
@@ -400,7 +400,7 @@ A `lore.md` in the library folder becomes its manual. Dev. shows it when you ope
 ## What's new in 0.10.4
 
 - **Classes.** `jaw.setClass`, `run belongClass(…)`, `jaw.hookClass(…) to (…)` and `jaw.runClass`. See [Classes](#classes-new-in-0-10-4).
-- **Scene box.** `dis.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
+- **Scene box.** `can.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
 - **Graphics.** Clouds from `tra.setCloud` cast shadows. Point fog fades where it meets the ground. 2D fog flows along colliders. Software sun shadows include objects off screen.
 - **Faster compiled code.** Reading `obj.id.Xpos`, `Ypos`, `Xscale`, `Yscale`, `Xvel` and `Yvel` is about 5 times faster. Run in Dev. uses compiled code on Windows and Linux.
 - **Dev.** JSON files are coloured. Typing repaints only the changed lines, so text doesn't flicker. On Linux: the same JSON colours, compiled Run and HiDPI scaling (`JBDEV_SCALE`).

@@ -11,7 +11,7 @@ run{
     oje.setupObject();
     glm.setGL();
     oje.setDisplayColor("#b9cfe0");
-    oje.setLight([-0.5, -1, 0.3], 0.95);
+    oje.setLight([-0.5, 1, 0.3], 0.95);
     oje.setAmbient(0.4);
 
     // 언덕: 잡음 땅 + 가운데를 크게 올림
