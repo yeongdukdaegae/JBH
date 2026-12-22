@@ -15,16 +15,16 @@ TP = Line(P)
 ST = json.load(open(os.path.join(PRJ, 'data', 'stations.json'))); NM = ST[0::3]; GP = ST[1::3]; WT = ST[2::3]
 gnd = lambda p: nd.map_coordinates(H, [(np.asarray(p)[..., 1] - GZ0) / CELL, (np.asarray(p)[..., 0] - GX0) / CELL], order=1)
 left = lambda i: np.array([np.cos(np.radians(hdg[i])), -np.sin(np.radians(hdg[i]))])          # 노선 왼쪽
-KIND = ['siding', 'platform', 'board', 'st_big', 'st_mid', 'st_small', 'st_halt', 'st_yang', 'st_seung', 'st_wood', 'poem', 'canopy', 'lamp', 'bench', 'signal', 'footbridge', 'switch', 'ribbon', 'town', 'coal', 'cement', 'build', 'plat', 'gate', 'gatearm', 'fence', 'buffer', 'portal', 'plug']      # 종류 번호 1 부터
+KIND = ['siding', 'platform', 'board', 'st_big', 'st_mid', 'st_small', 'st_halt', 'st_yang', 'st_seung', 'st_wood', 'poem', 'canopy', 'lamp', 'bench', 'signal', 'footbridge', 'switch', 'ribbon', 'town', 'coal', 'cement', 'build', 'plat', 'gate', 'gatearm', 'fence', 'buffer', 'portal', 'plug', 'deck']      # 종류 번호 1 부터
 KN = {k: i + 1 for i, k in enumerate(KIND)}; out = []
 slope = np.gradient(nd.gaussian_filter1d(Z, 1)) / 10; brk = np.nonzero(np.hypot(*np.diff(P, axis=0).T) > 15)[0]
 for q in brk: slope[max(q - 4, 0):q + 6] = 0                    # 구간이 바뀌는 자리
 def put(kind, p, y, yaw, sx=1., sz=1., st=0, g=None):
-    i = int(TP.query(p)[1] if g is None else g); pt = -np.degrees(np.arctan(slope[i] * np.cos(np.radians(yaw - hdg[i])))) if kind in ('siding', 'platform', 'canopy') else 0      # 선로와 같은 기울기 → 이음매에 턱이 없음
+    i = int(TP.query(p)[1] if g is None else g); pt = -np.degrees(np.arctan(slope[i] * np.cos(np.radians(yaw - hdg[i])))) if kind in ('siding', 'platform', 'canopy', 'deck') else 0      # 선로와 같은 기울기 → 이음매에 턱이 없음
     out.append([i // 100, KN[kind], p[0], y, p[1], yaw, sx, sz, st, pt])
 sid = []
 for s, t, x, y, z, a in J['yard']:
-    if t == 1: put('siding', (x, z), y, a, st=int(s)); sid.append((x, z))
+    if t == 1: put('siding', (x, z), y, a, st=int(s)); sid.append((x, z)); y - gnd(np.array([[x, z]]))[0] > 1.6 and put('deck', (x, z), y, a, st=int(s))
 SID = cKDTree(sid)
 # ── 분기기 ──
 adj = collections.defaultdict(set); mv = np.load(os.path.join(OUT, 'move.npz')); MOVE.append((mv['q'], mv['v']))
@@ -178,6 +178,12 @@ def fit(rows):                                            # 승강장 폭을 선
     for r in np.split(np.arange(len(o)), np.nonzero(np.diff([q[0] for q in o]) != 1)[0] + 1) if o else []:
         if len(r) < 4: continue
         q = [o[j] for j in r]; w = np.array([[x[1], x[2]] for x in q]); 
+        for k_, e_ in ((0, 3), (1, 4)):                     # 비탈 땅이 승강장 위로 올라오는 데까지는 좁힘 (3 m 는 남김)
+            if np.mean([x[e_] for x in q]) > .5: continue
+            wd_ = []
+            for x, (a, b_) in zip(q, w):
+                c_ = (a, b_)[1 - k_]; g_ = 1 if k_ else -1; t_ = np.arange(3., b_ - a + .01, .5) if b_ - a > 3 else np.array([b_ - a]); hi_ = gnd(P[x[0]] + left(x[0]) * (c_ + g_ * t_)[:, None]) > Z[x[0]] + .3; wd_.append(t_[max(int(hi_.argmax()) - 1, 0)] if hi_.any() else t_[-1])
+            w[:, k_] = w[:, 1 - k_] + (1 if k_ else -1) * np.minimum(np.abs(w[:, k_] - w[:, 1 - k_]), np.percentile(wd_, 15))
         for k_, e_ in ((0, 3), (1, 4)):                     # 선로에 붙지 않은 가장자리는 곧게 (자료의 윤곽을 10 m 마다 재면 톱니가 됨)
             if not np.mean([x[e_] for x in q]) > .5: v_ = nd.gaussian_filter1d(nd.median_filter(w[:, k_] - w[:, 1 - k_], 9, mode='nearest'), 2, mode='nearest'); w[:, k_] = w[:, 1 - k_] + v_
         w = nd.gaussian_filter1d(w, 1, axis=0, mode='nearest'); out_.append([(x[0], a, b_, x[3], x[4]) for x, (a, b_) in zip(q, w)])

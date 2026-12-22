@@ -15,7 +15,7 @@ km = np.arange(len(P)) * STEP / 1000
 seaz = ZZ < P[NA + NB + 4400][1]; zi = np.nonzero(seaz)[0]; zs = slice(zi[0], zi[-1] + 1); h_ = H[zs]; ld, k_ = nd.label(h_ > SEA + 1.6); big = np.bincount(ld.ravel()) > 1500; big[0] = False; hard = big[ld]
 dl = nd.distance_transform_edt(~hard) * CELL; gy, gx = np.gradient(nd.gaussian_filter(h_, 2), CELL); st_ = nd.maximum_filter(np.hypot(gx, gy), 9); wb = nd.gaussian_filter(np.where(st_ > .3, 10., 48.), 6)
 wet = nd.label(~hard & (h_ < SEA + .25)); sz = np.bincount(wet[0].ravel()); sz[0] = 0; near = nd.distance_transform_edt(wet[0] != sz.argmax()) * CELL < 420      # 큰 바다와 이어진 물가만 (안쪽 낮은 논은 그대로)
-sh = ~hard & near; h_[sh] = np.where(dl < wb, SEA + 1.5 - 1.9 * dl / wb, SEA - .5 - np.minimum((dl - wb) * .06, 6.5))[sh]; print('다시 만든 해안 칸', int(sh.sum()))
+sh = ~hard & near; h_[sh] = np.where(dl < wb, SEA + 1.5 - 1.9 * dl / wb, SEA - .5 - np.minimum((dl - wb) * .06, 6.5))[sh]; SHO = np.zeros(H.shape, bool); SHO[zs] = nd.binary_dilation(sh, iterations=2); print('다시 만든 해안 칸', int(sh.sum()))
 # 백사장 옆 선로: 자료 (30 m 간격) 가 남긴 넓은 둔덕을 깎아 선로에서 12 m 밖부터 3 할 비탈로 백사장까지 내림 — 객차에서 모래가 보이게
 be_ = sh & (dl < wb) & (wb > 30); db = nd.distance_transform_edt(~be_) * CELL; ds_ = nd.distance_transform_edt(~(sh & (dl > wb))) * CELL; ce = np.argwhere((db < 95) & (h_ > SEA + 1.6)); xy = np.c_[ce[:, 1] * CELL + GX0, (ce[:, 0] + zi[0]) * CELL + GZ0]; d_, i_ = cKDTree(P).query(xy)
 pr_ = np.clip(((P[i_][:, 1] - GZ0) / CELL).astype(int) - zi[0], 0, h_.shape[0] - 1), np.clip(((P[i_][:, 0] - GX0) / CELL).astype(int), 0, h_.shape[1] - 1); k = (d_ < 130) & (d_ > 11) & (ds_[ce[:, 0], ce[:, 1]] < ds_[pr_] - 9) & (K[i_] != 'tunnel') & (K[i_] != 'bridge')
@@ -114,6 +114,7 @@ for f in feats('p_water.geojson'):
 wm = np.array(im); del im
 raw = np.where(wm, np.minimum(DEM + SEA, up - 3), 0).astype(np.float32); s1, s2 = nd.gaussian_filter(raw, 7), nd.gaussian_filter(wm.astype(np.float32), 7)
 wm &= ~(nd.binary_dilation(H < SEA - .5, iterations=2) & seaz[:, None])      # 바다는 tra.setSea 가 그림
+wm &= ~SHO                                                       # 강물이 백사장을 덮지 않음
 ext = nd.binary_dilation(wm, iterations=2); LV = np.where(ext, s1 / np.maximum(s2, 1e-6), 0) - 1.2; LV = np.minimum(LV, up - 2.2)
 rg = nd.binary_dilation(wm, iterations=3) & ~wm; lowb = nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 13); ok_ = lowb < 9e3; w_ = nd.gaussian_filter(ok_.astype(np.float32), 3); lowb = np.where(ok_, nd.gaussian_filter(np.where(ok_, lowb, 0), 3) / np.maximum(w_, 1e-6), 1e4)      # 물가 (24 m 안) 의 가장 낮은 땅보다 수면을 낮게 → 물이 들로 번지지 않음
 LV = np.where(ext, np.minimum(LV, np.minimum(lowb, nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 5)) - .3), LV)

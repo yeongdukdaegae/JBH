@@ -49,6 +49,10 @@ for i in range(5): m.cyl('walk', (2.38, -.32, -4 + i * 2), (2.38, .78, -4 + i * 
 for y in (.3, .78): m.cyl('walk', (2.38, y, -5), (2.38, y, 5), .02, 5, cap=False)
 for i in range(4): m.box('dark', (0, -1.1, -4.4 + i * 2.93), (1.9, .1, .08))
 save(m, 'bridge')
+m = Mesh(); rmat(m); m.mat_('girder', '#6d7a72', .4, .6); m.mat_('dark', '#4f5a55', .4, .7)      # 측선 밑 다리 상판 (자갈 띠 · 레일은 7_yards 가 이음)
+m.box('girder', (0, -.78, 0), (3.6, .12, 10.06), '')
+for s in (-1, 1): m.box('girder', (s * .95, -1.42, 0), (.05, 1.16, 10.04), 'tbfk'); m.box('girder', (s * .95, -1.98, 0), (.36, .04, 10.04)); [m.box('dark', (s * .95, -1.4, -4.4 + i * 1.257), (.26, 1.1, .025), 'tb') for i in range(8)]
+save(m, 'deck')
 m = Mesh(); m.mat_('conc', '#a09b90', 0, .92, img('concrete.jpg', 256)); n = 20; a = np.linspace(0, 2 * np.pi, n + 1)     # 다릿기둥: 높이 1 → 크기 y 로 늘림
 q = np.stack([np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .5 * 1.9, np.zeros(n + 1), np.sin(a) * .85], 1)
 for i in range(n): A, B = q[i], q[i + 1]; k = np.array([1.18, 1, 1.18]); m.quad('conc', B * k + [0, -1, 0], A * k + [0, -1, 0], A, B, uv=((i / 5, 3), ((i + 1) / 5, 3), ((i + 1) / 5, 0), (i / 5, 0)))

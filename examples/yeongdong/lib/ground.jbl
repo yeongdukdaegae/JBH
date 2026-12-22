@@ -81,7 +81,7 @@ func water(float x, float z){
 // 바다: 동해 → 강릉 (해발 + 20 이 수면) — 산속에서는 끔
 func sea(int g){
     if [g > 14600] and [seaOn == 0]{                          // 도경리 지나 동해항 언저리
-        tra.setSea("sea", 20, "#2c5560", 9);
+        tra.setSea("sea", 20, "#2c5560", 2.5);                // 맑기 2.5 m — 7 m 밑바닥이 비치지 않게
         tra.setWave("sea", 0.5, 200, 7, 0.4);                 // 가을 동해 잔물결 0.5 m
         seaOn = 1;
     }
