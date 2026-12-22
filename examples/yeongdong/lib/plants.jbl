@@ -89,16 +89,21 @@ func side(int i, float s){
         if [k > 0.95]{ put(x + ux * 27, z + uz * 27, "noak", 0.6, 9); }
     }
 }
+int p0 = 0;                           // 지금까지 심은 범위 [p0, p1]
 func plantTo(int a, int b){
-    int i = max(a, p1 + 1);
-    i = floor((i + 1) / 2) * 2;
-    loop [i <= min(b, rt.n - 1)]{                                              // 20 m 마다
+    if [p1 < 0]{ p0 = a; }
+    row(max(a, p1 + 1), min(b, rt.n - 1));
+    p1 = max(p1, b);
+    if [a < p0]{ row(a, p0 - 1); p0 = a; }                                     // 번호가 줄어드는 쪽으로 달릴 때
+}
+func row(int from_, int upto){
+    int i = floor((from_ + 1) / 2) * 2;
+    loop [i <= upto]{                                              // 20 m 마다
         if [rt.kind(i) < 2] and [rt.dup(i) == 0]{
             side(i, 1);
             side(i, -1);
         }
         i += 2;
     }
-    p1 = max(p1, b);
 }
 func resetPlants(){ p1 = -1; }

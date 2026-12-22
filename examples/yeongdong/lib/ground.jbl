@@ -103,6 +103,8 @@ func houses(int a, int b){
     }
     loop [h1 <= hn] and [HS[min(h1, hn) * 9 - 8] <= b]{ house(h1); h1 += 1; }
     loop [h0 < h1] and [HS[h0 * 9 - 8] < a]{ oje.removeObj("hs" + h0); h0 += 1; }
+    loop [h0 > 1] and [HS[max(1, h0 - 1) * 9 - 8] >= a]{ h0 -= 1; house(h0); }              // 번호가 줄어드는 쪽으로 달릴 때
+    loop [h1 > h0] and [HS[max(1, h1 - 1) * 9 - 8] > b]{ h1 -= 1; oje.removeObj("hs" + h1); }
 }
 func noHouses(){
     loop [h0 < h1]{ oje.removeObj("hs" + h0); h0 += 1; }

@@ -129,9 +129,9 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
     float g = tn.rear();
     float w = 1;
     if [abs(g - fg) > 26]{
-        fg = g + 20;
+        fg = g + 20 * tn.way;
         int i = 0;
-        loop [i < 40] and [rt.kind(max(0, min(rt.n - 1, floor(fg)))) > 0]{ fg += 2; i += 1; }
+        loop [i < 40] and [rt.kind(max(0, min(rt.n - 1, floor(fg)))) > 0]{ fg += 2 * tn.way; i += 1; }
         rt.at(fg);
         fx = rt.x - cos(rt.yaw) * 6.5;
         fz = rt.z + sin(rt.yaw) * 6.5;

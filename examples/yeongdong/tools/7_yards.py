@@ -180,6 +180,8 @@ def fit(rows):                                            # 승강장 폭을 선
         q = [o[j] for j in r]; w = np.array([[x[1], x[2]] for x in q]); w = nd.gaussian_filter1d(w, 1, axis=0, mode='nearest'); out_.append([(x[0], a, b_, x[3], x[4]) for x, (a, b_) in zip(q, w)])
     return out_
 def plat(rows, st):                                       # 이어진 승강장 입체: 콘크리트 · 흰 가장자리 · 노란 안전선
+    if st == len(NM): rows = [q for q in rows if q[0] > GP[-1] - 6]      # 강릉: 승강장 끝을 지나는 큰길 앞까지만
+    if len(rows) < 2: return
     for r, n_ in zip(rows, rows[1:]):
         i, a0, b0, ea, eb = r; j, a1, b1 = n_[:3]; cg = i // 100
         if cg not in PLM: M = PLM[cg] = Mesh(); M.mat_('conc', '#88847b', 0, .95); M.mat_('side', '#76726a', 0, .95); M.mat_('edge', '#aaa69b', 0, .9); M.mat_('yel', '#a58a38', 0, .8); PLO[cg] = np.array([P[i][0], Z[i], P[i][1]])
@@ -280,6 +282,27 @@ def bump(p, r): return any(np.hypot(*(HX[j, :2] - p)) < HX[j, 2] + r for j in HT
 # 실제 도로 (build/p_road.geojson) 를 땅에 입힘 · 다리는 곧게 띄움 · 선로와 만나면 건널목
 RW = {'motorway': 11, 'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'service': 3.6}; rk = 0; rpts = []; rinf = []; under = 0
 RD = []; cand = []; BRK = np.r_[0, brk, len(P)]
+LFT = np.array([left(i) for i in range(len(P))]); why = collections.Counter(); bad_ = []
+def push(f_, w, ks):                                      # 선로에 바짝 붙은 나란한 길은 바깥으로 비켜 줌 (건너는 자리 둘레 16 m 는 그대로)
+    d_, j = rail_.query(f_); need = w / 2 + 3.5 - d_; idx = np.arange(len(f_)); m = need > 0
+    for k in ks: m &= np.abs(idx - k) > 16
+    if not m.any() or len(f_) < 8: return f_
+    v = f_ - rail_.data[j]; mv_ = np.where(m[:, None], v / np.maximum(d_, .3)[:, None] * need[:, None], 0.); g_ = f_ + mv_; e = nd.gaussian_filter1d(g_, 3, axis=0, mode='nearest'); e[0], e[-1] = g_[0], g_[-1]; return e
+def road_(f_, w, k):
+    RD.append([f_, w, False, None, None, None])
+    if k is None or len(f_) < 9: return
+    i = int(TP.query(f_[k])[1]); no = lambda t: (why.update([t]), bad_.append((i, t)))
+    if K[i]: return
+    if min(abs(BRK - i)) < 3: return no('구간 끝')
+    a, b_ = max(k - 6, 0), min(k + 6, len(f_) - 1); u = f_[b_] - f_[a]; u /= np.hypot(*u); tk_ = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))]); h = np.concatenate([gnd(f_[max(k - 26, 0):max(k - 13, 1)]), gnd(f_[min(k + 13, len(f_) - 1):k + 26])]) - Z[i]
+    hm = float(np.median(h)) if len(h) else 0.
+    if hm > 2.6:                    # 깎은 땅 위를 건너는 길 = 자료에 표시가 없는 고가 → 가운데 44 m 를 다리로
+        a, b_ = max(k - 22, 0), min(k + 22, len(f_) - 1); a = 0 if a < 7 else a; b_ = len(f_) - 1 if len(f_) - 1 - b_ < 7 else b_; RD.pop(); over_.append(i)
+        RD.extend([f_[u0:u1 + 1], w, b0, None, None, None] for u0, u1, b0 in ((0, a, False), (a, b_, True), (b_, len(f_) - 1, False)) if u1 - u0 > 5); return
+    if abs(hm) > 2.6: return no('높이 %.1f' % hm)
+    if abs(u @ tk_) > .95: return no('비스듬함')
+    if PI_[max(i - 2, 0):i + 3].any(): return no('승강장')
+    w_ = f_[k] - P[i]; o_ = P[i] + tk_ * (w_ @ tk_ - (w_ @ left(i)) / (u @ left(i)) * (u @ tk_)); cand.append((-w + abs(hm), i, len(RD) - 1, o_, u))
 over_ = []; KB = nd.maximum_filter1d((K == 1).astype(np.uint8), 5) > 0
 for f in feats('p_road.geojson'):
     pr = f['properties']; g = f['geometry']
@@ -287,28 +310,23 @@ for f in feats('p_road.geojson'):
     for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
         q = warp(xz(c)); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
         if d[-1] < 6: continue
-        br = 'bridge' in pr['flag']; t = np.linspace(0, d[-1], max(2, int(d[-1]) + 1)); f_ = np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1); RD.append([f_, RW[pr['cls']], br, None, None, None])
-        if br or pr['cls'] == 'motorway': continue
-        dd, ii = TP.query(f_); k = int(dd.argmin()); i = int(ii[k])
-        if dd[k] < 1.2 and K[i] == 0 and 5 < k < len(f_) - 6 and len(f_) > 30:        # 깎은 땅 위를 건너는 길 = 자료에 표시가 없는 고가 → 가운데 44 m 를 다리로
-            h = np.concatenate([gnd(f_[max(k - 26, 0):max(k - 13, 1)]), gnd(f_[min(k + 13, len(f_) - 1):k + 26])]) - Z[i]
-            if np.median(h) > 2.6:
-                a, b_ = max(k - 22, 0), min(k + 22, len(f_) - 1); a = 0 if a < 7 else a; b_ = len(f_) - 1 if len(f_) - 1 - b_ < 7 else b_; w_ = RD.pop()[1]; over_.append(i)
-                RD += [[f_[u0:u1 + 1], w_, b0, None, None, None] for u0, u1, b0 in ((0, a, False), (a, b_, True), (b_, len(f_) - 1, False)) if u1 - u0 > 5]; continue
-        if dd[k] > 5.3 or K[i] or min(abs(BRK - i)) < 3 or len(f_) < 9: continue
-        a, b_ = max(k - 6, 0), min(k + 6, len(f_) - 1); u = f_[b_] - f_[a]; u /= np.hypot(*u); tk_ = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))]); h = np.concatenate([gnd(f_[max(k - 26, 0):max(k - 13, 1)]), gnd(f_[min(k + 13, len(f_) - 1):k + 26])]) - Z[i]
-        if abs(u @ tk_) > .87 or not len(h) or np.abs(h).max() > 2.6 or PI_[max(i - 2, 0):i + 3].any(): continue
-        w_ = f_[k] - P[i]; o_ = P[i] + tk_ * (w_ @ tk_ - (w_ @ left(i)) / (u @ left(i)) * (u @ tk_)); cand.append((-RW[pr['cls']] + np.abs(h).max(), i, len(RD) - 1, o_, u))
-# 건널목 고르기: 넓은 길 먼저 · 80 m 안에 하나만 (겹친 차로 · 나란한 골목은 선로 앞에서 끊음) · 선로가 많은 구내에는 두지 않음
+        br = 'bridge' in pr['flag']; t = np.linspace(0, d[-1], max(2, int(d[-1]) + 1)); f_ = np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1); w_ = RW[pr['cls']]
+        if br or pr['cls'] == 'motorway': RD.append([f_, w_, br, None, None, None]); continue
+        dd, ii = TP.query(f_); sg = np.sign(np.einsum('ij,ij->i', f_ - P[ii], LFT[ii])); ks = [int(k) for k in np.nonzero((sg[1:] * sg[:-1] <= 0) & (np.minimum(dd[1:], dd[:-1]) < 1.2))[0]]; ks = [k for n_, k in enumerate(ks) if n_ == 0 or k - ks[n_ - 1] > 8]
+        f_ = push(f_, w_, ks); cuts = [0] + [(u0 + u1) // 2 for u0, u1 in zip(ks, ks[1:])] + [len(f_) - 1]        # 선로를 두 번 넘게 건너는 길 (회전교차로) 은 건널 때마다 한 토막
+        for n_, (u0, u1) in enumerate(zip(cuts, cuts[1:])):
+            if u1 - u0 > 2: road_(f_[u0:u1 + 1], w_, ks[n_] - u0 if ks else None)
+# 건널목 고르기: 넓은 길 먼저 · 판끼리 겹치지 않으면 모두 둠 (나뉜 차로 · 시내의 촘촘한 길) · 선로가 많은 구내에는 두지 않음
 XS = []; up_ = np.array([0, 1, 0])
 for _, i, r, o_, u in sorted(cand, key=lambda q: q[:3]):
-    if any(abs(i - x[0]) < 8 for x in XS) or any(np.hypot(*(o_ - x[2])) < 60 for x in XS): continue
+    wn_ = lambda r, u: RD[r][1] / 2 / max(abs(u @ left(i)), .3)
+    if any(np.hypot(*(o_ - x[2])) < (wn_(r, u) + wn_(x[1], x[3])) * (.35 if abs(u @ x[3]) > .9 else 1) - .5 for x in XS): why.update(['겹침']); bad_.append((i, '겹침')); continue
     s_ = np.arange(-40, 40.1, .25); on = rail_.query(o_ + u * s_[:, None])[0] < .3; e = s_[on]
     if not len(e): continue
     a = b_ = float(e[np.abs(e).argmin()])                 # 이어진 선로 묶음 (사이 9 m 안)
     for v_ in e[e > b_]: b_ = v_ if v_ - b_ < 9 else b_
     for v_ in e[e < a][::-1]: a = v_ if a - v_ < 9 else a
-    if b_ - a > 16: continue
+    if b_ - a > 24: why.update(['선로 많음']); bad_.append((i, '선로 많음')); continue
     sn_ = abs(u @ left(i)); XS.append((i, r, o_, u, a - 2.3 / sn_, b_ + 2.3 / sn_)); RD[r][3] = XS[-1]
 def skew(i, u):                                           # 비스듬한 건널목: 옆으로 1 m 갈 때 판 가장자리가 길을 따라 밀리는 거리
     k = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))]); a = abs(k @ [u[1], -u[0]]); return abs(k @ u) / a if a > .3 else 0.
@@ -405,7 +423,7 @@ for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마�
         for a in range(len(q) - 1):
             m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 3.6
             if dc[a] > (330 if big else 230): continue
-            if hit_ and not br and not (end and min(abs(a - (len(q) - 2 if end > 0 else 0)), 9) < 3):
+            if hit_ and not br and min(y[a], y[a + 1]) - Z[ii[a]] < 6 and not (end and min(abs(a - (len(q) - 2 if end > 0 else 0)), 9) < 3):
                 if not (KB[ii[a]] and low_): continue      # 건널목이 아닌 길은 선로 앞에서 끊음 · 철교 밑으로 지나는 길은 이어짐
                 under += 1
             rk += np.hypot(*(q[a + 1] - q[a])); cg = int(ii[a]) // 100; M, O = tw(cg, q[a]); f3 = lambda j, x, h=0.: np.array([q[j, 0] + nn[j, 0] * x - O[0], y[j] + h - O[1], q[j, 1] + nn[j, 1] * x - O[2]])
@@ -430,7 +448,7 @@ for n_, q in inc.items():
     if dc_ > 230 or rail_.query(p)[0] < 6: continue
     q = sorted(q, key=lambda v: -v[2]); r_ = q[min(1, len(q) - 1)][2] / 2 if len(q) > 2 else q[0][2] / 2; y = max(v[4] for v in q) + .012; M, O = tw(int(i_) // 100, p); g = np.linspace(0, 2 * np.pi, 13); c_ = np.array([p[0], y, p[1]]) - O
     M.tri('road' if q[0][2] >= 7 else 'lane', np.array([[c_, c_ + [r_ * np.sin(a), 0, r_ * np.cos(a)], c_ + [r_ * np.sin(b), 0, r_ * np.cos(b)]] for a, b in zip(g, g[1:])]).reshape(-1, 3), np.tile([0, 1, 0], (36, 1))); caps += 1
-print('모퉁이', caps, '· 고가로 바꾼 길', sorted(over_))
+print('건널목을 못 둔 곳', dict(why), sorted(bad_)); print('모퉁이', caps, '· 고가로 바꾼 길', sorted(over_))
 rinf = np.array(rinf)
 print('실제 도로 %.0f km · 건널목 %d · 철교 밑 %d 조각 · 자리' % (rk / 1000, len(XS), under), sorted((int(x[0]), RD[x[1]][1]) for x in XS))
 RT = cKDTree(rpts)

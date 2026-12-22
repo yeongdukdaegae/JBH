@@ -4,7 +4,11 @@ Use obJector call oje;
 Use optix call opx;
 Use route call rt;
 // 열차 — 7400호대 + 발전차 (앞쪽) + 클래식 무궁화 객차 2 량 · 운전 (제한 속도 · 역 정차 · 흥전 ↔ 나한정 역전)
-//   s = 나아가는 쪽 끝의 자리 (m) · back = 1 이면 뒤쪽 객차가 앞장섬 (구간 B)
+//   s = 편성에서 번호가 큰 쪽 끝의 자리 (m) · 편성은 [s - LEN, s] · back = 1 이면 기관차가 번호 작은 쪽 끝에 있음
+//   way = 1 영주 → 강릉 · -1 강릉 → 영주 (번호가 줄어드는 쪽으로 달림 · 구간 C → B → A · 역전 역에는 앞 구간에서 들어섬)
+int way = 1;
+list endS = [0, 0, 0];                // 구간마다 번호 큰 쪽 끝에 설 때의 s
+list turnS = [0, 0, 0];               // 강릉 → 영주 때 구간 2 · 3 의 끝 (역전 역에 선 자리)
 float LEN = 93.4;                     // 20.8 + 0.6 + 3 × (23.5 + 0.5)
 float s = 0;
 float v = 0;                          // m/s
@@ -52,59 +56,97 @@ func float nose(){                    // 기관차 앞머리의 노선 번호 (�
     if [back == 0]{ returnVal(s / 10); }
     returnVal((s - LEN) / 10);
 }
-func float legEnd(){                  // 구간의 끝 — 흥전 · 나한정은 승강장에 서서 방향을 바꿈 (선로 끝까지 가지 않음)
-    float e = rt.LG[lg + 1] * 10 - 25;
+func float legEnd(int l){             // 번호 큰 쪽 끝 — 흥전 · 나한정은 승강장에 서서 방향을 바꿈 (선로 끝까지 가지 않음)
+    float e = rt.LG[l + 1] * 10 - 25;
     int k = 1;
     int m = rt.stN;
-    if [lg == 3]{ returnVal(e); }
-    loop [k < m] and [rt.ST[k * 3 + 2] < rt.LG[lg + 1]]{ k += 1; }          // 이 구간의 마지막 역
-    int o = rt.LG[lg + 1];
+    if [l == 3]{ returnVal(e); }
+    loop [k < m] and [rt.ST[k * 3 + 2] < rt.LG[l + 1]]{ k += 1; }          // 이 구간의 마지막 역
+    int o = rt.LG[l + 1];
     loop [rt.dup(o) == 1]{ o += 1; }  // 다음 구간과 겹치는 길이 → 편성 뒤끝까지 분기기를 지나야 함
-    returnVal(min(e, max(rt.ST[k * 3 - 1] * 10 + LEN / 2, (2 * rt.LG[lg + 1] - o) * 10 + LEN + 20)));
+    returnVal(min(e, max(rt.ST[k * 3 - 1] * 10 + LEN / 2, (2 * rt.LG[l + 1] - o) * 10 + LEN + 20)));
 }
-func flip(){                          // 역전: 편성은 그 자리 · 반대쪽 끝이 앞장섬 → 다음 구간에서 같은 자리를 찾음
-    rt.at((s - LEN) / 10);
+func float across(int l, float e){    // 구간 l - 1 의 끝에 e 로 선 편성이 구간 l 에서는 어느 s 인지 (겹치는 인상선은 1 km 안)
+    rt.at((e - LEN) / 10);
     float px = rt.x;
     float pz = rt.z;
     float best = 1000000000;
     float d = 0;
-    start(lg + 1);
-    float q = rt.LG[lg] * 10 + 1;
+    float q = rt.LG[l] * 10 + 1;
     float w = q;
-    loop [w < q + 1100]{              // 겹치는 인상선은 1 km 안
+    float r = w;
+    loop [w < q + 1100]{
         rt.at(w / 10);
         d = (rt.x - px) * (rt.x - px) + (rt.z - pz) * (rt.z - pz);
-        if [d < best]{ best = d; s = w; }
+        if [d < best]{ best = d; r = w; }
         w += 1;
     }
-    s = max(s, rt.LG[lg] * 10 + LEN + 1);
+    returnVal(max(r, rt.LG[l] * 10 + LEN + 1));
 }
-func float stopAt(int k){             // 역 k 에 설 때의 s
-    if [rt.fixed(k) == 1] and [k > 1] and [k < rt.stN]{ returnVal(legEnd()); }
-    float g = rt.ST[k * 3 - 1] * 10 + LEN / 2;
-    returnVal(min(g, legEnd()));
+func ready(){                         // 구간의 끝과 역전 자리를 한 번만 셈
+    endS[1] = legEnd(1);
+    endS[2] = legEnd(2);
+    endS[3] = legEnd(3);
+    turnS[2] = across(2, endS[1]);
+    turnS[3] = across(3, endS[2]);
 }
-func seek(){                          // 다음에 설 역 (정차 0 초 = 통과)
-    next = 1;
-    int m = rt.stN;
-    loop [next < m]{
-        if [rt.SW[next] > 0] and [rt.ST[next * 3 - 1] < rt.LG[lg + 1]] and [stopAt(next) > s + 3] and [rt.ST[next * 3 - 1] >= rt.LG[lg]]{ break(); }
-        if [rt.SW[next] > 0] and [rt.ST[next * 3 - 1] >= rt.LG[lg + 1]]{ break(); }
-        next += 1;
-    }
+func float goalEnd(){                 // 나아가는 쪽 구간의 끝에 설 때의 s
+    if [way == 1]{ returnVal(endS[lg]); }
+    if [lg > 1]{ returnVal(turnS[lg]); }
+    returnVal(stopAt(1));
+}
+func int last(){ if [way == 1]{ returnVal(rt.stN); } returnVal(1); }        // 종착역
+func int legOf(int k){                // 역 k 에 들어서는 구간
+    int l = rt.leg(rt.ST[k * 3 - 1]);
+    if [way == -1] and [rt.fixed(k) == 1] and [k > 1] and [k < rt.stN]{ l += 1; }
+    returnVal(l);
 }
 func start(int l){
     lg = l;
     back = 0;
     if [l == 2]{ back = 1; }
+    if [way == -1]{ back = 1 - back; }
     s = rt.LG[l] * 10 + LEN + 25;
     v = 0;
 }
+func flip(){                          // 역전: 편성은 그 자리 · 반대쪽 끝이 앞장섬 → 다음 구간에서 같은 자리
+    float to_ = 0;
+    if [way == 1]{ to_ = across(lg + 1, s); start(lg + 1); } else{ to_ = endS[lg - 1]; start(lg - 1); }
+    s = to_;
+}
+func float stopAt(int k){             // 역 k 에 설 때의 s
+    int l = legOf(k);
+    if [rt.fixed(k) == 1] and [k > 1] and [k < rt.stN]{
+        if [way == 1]{ returnVal(endS[l]); }
+        returnVal(turnS[l]);
+    }
+    returnVal(max(rt.LG[l] * 10 + LEN + 5, min(rt.ST[k * 3 - 1] * 10 + LEN / 2, endS[l])));
+}
+func seek(){                          // 다음에 설 역 (정차 0 초 = 통과)
+    int e = last();
+    next = 1;
+    if [way == -1]{ next = rt.stN; }
+    loop [next != e]{
+        if [rt.SW[next] > 0] and [legOf(next) == lg] and [(stopAt(next) - s) * way > 3]{ break(); }
+        if [rt.SW[next] > 0] and [(legOf(next) - lg) * way > 0]{ break(); }
+        next += way;
+    }
+}
 func jump(int k){                     // 역 k 에 세움
-    int g = rt.ST[k * 3 - 1];
-    start(rt.leg(g));
-    s = max(s, stopAt(k));
+    if [turnS[2] == 0]{ ready(); }
+    start(legOf(k));
+    s = stopAt(k);
     hold = 6;
+    look = 0;
+    seek();
+}
+func dir(int w){ way = w; }
+func turnBack(){                      // 그 자리에서 나아가는 쪽을 바꿈 (기관차를 반대쪽 끝에 다시 붙인 셈)
+    way = 0 - way;
+    back = 1 - back;
+    v = 0;
+    hold = 4;
+    look = 0;
     seek();
 }
 func run_(float dt){
@@ -113,12 +155,13 @@ func run_(float dt){
         v = 0;
         if [hold <= 0]{
             hold = 0;
-            if [s >= legEnd() - 4] and [lg < 3]{ flip(); seek(); }     // 역전: 기관차는 그대로 · 나아가는 쪽만 바뀜
+            if [(goalEnd() - s) * way <= 4] and [lg + way > 0] and [lg + way < 4]{ flip(); seek(); }     // 역전: 기관차는 그대로 · 나아가는 쪽만 바뀜
         }
         returnVal();
     }
     look -= dt;
-    int g = floor(s / 10);
+    int g = floor(s / 10);            // 앞장선 끝
+    if [way == -1]{ g = floor((s - LEN) / 10); }
     int i = 0;
     float d = 0;
     float w = 0;
@@ -127,25 +170,27 @@ func run_(float dt){
         vmax = 100;
         i = 0 - 9;
         loop [i <= 70]{
-            w = rt.limit(max(0, min(rt.n - 1, g + i))) / 3.6;
+            w = rt.limit(max(0, min(rt.n - 1, g + i * way))) / 3.6;
             d = max(0, i * 10);
             vmax = min(vmax, sqrt(w * w + 0.9 * d));
             i += 3;
         }
     }
-    float goal = legEnd();
-    if [rt.ST[next * 3 - 1] < rt.LG[lg + 1]] and [stopAt(next) > s - 2]{ goal = min(goal, stopAt(next)); }
-    float r = goal - s;
+    float goal = goalEnd();
+    int here = 0;                     // 다음 역이 이 구간의 앞쪽에 있음
+    if [legOf(next) == lg] and [(stopAt(next) - s) * way > -2]{ here = 1; goal = stopAt(next); }
+    float r = (goal - s) * way;
     float t = min(vmax, sqrt(max(0, 0.8 * r)) + 0.15);
-    // 실제 주행: 견인력 = 출력 / 속도 (3000 마력의 80 % ÷ 편성 약 250 t = 7.2 W/kg · 출발은 0.3 m/s² 까지) - 기울기 - 구름 · 공기 저항
+    // 실제 주행: 견인력 = 출력 / 속도 (3000 마력의 80 % ÷ 편성 약 250 t = 7.2 W/kg · 당기는 힘은 0.85 m/s² 어치까지 · 빨라지기는 0.3 까지) - 기울기 - 구름 · 공기 저항
     rt.at((s - LEN / 2) / 10);
-    float acc = min(0.3, 7.2 / max(v, 1)) - 9.81 * sin(rt.pitch) - 0.015 - 0.0001 * v - 0.00003 * v * v;
+    float acc = min(0.85, 7.2 / max(v, 1)) - 9.81 * sin(rt.pitch) * way - 0.015 - 0.0001 * v - 0.00003 * v * v;
     if [t > v]{ v = max(0.5, min(t, v + min(0.3, acc) * dt)); } else{ v = max(t, v - 0.8 * dt); }      // 내리막은 제동으로 제한 속도를 지킴
-    s = min(goal, s + v * dt);
+    s += way * min(max(0, r), v * dt);
     if [r < 0.3]{
         v = 0;
         hold = 12;                                            // 선로 끝에서 나아가는 쪽을 바꾸는 동안
-        if [rt.ST[next * 3 - 1] < rt.LG[lg + 1]] and [abs(stopAt(next) - s) < 2]{ hold = rt.SW[next]; }
+        if [here == 1]{ hold = rt.SW[next]; }
+        if [here == 1] and [next == last()]{ hold = 999; }
         seek();
     }
 }
