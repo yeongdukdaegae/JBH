@@ -28,12 +28,10 @@ for s, t, x, y, z, a in J['yard']:
 SID = cKDTree(sid)
 # ── 분기기 ──
 adj = collections.defaultdict(set); mv = np.load(os.path.join(OUT, 'move.npz')); MOVE.append((mv['q'], mv['v']))
-for f in feats('p_rail.geojson'):
-    g = f['geometry']
-    for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
-        q = [tuple(p) for p in warp(xz(c)).round(1)]
-        for u, v in zip(q, q[1:]):
-            if u != v: adj[u].add(v); adj[v].add(u)
+for q_, _ in rails(P):
+    q = [tuple(p) for p in q_]
+    for u, v in zip(q, q[1:]):
+        if u != v: adj[u].add(v); adj[v].add(u)
 V = lambda a, b_: (np.array(b_) - a) / np.hypot(*(np.array(b_) - a))
 def trace(n, v, L=95):                                    # n 에서 v 쪽으로 가장 곧은 길을 따라 L m
     o = [n, v]; d = np.hypot(*(np.array(v) - n))
@@ -288,7 +286,14 @@ def push(f_, w, ks):                                      # 선로에 바짝 붙
     for k in ks: m &= np.abs(idx - k) > 16
     if not m.any() or len(f_) < 8: return f_
     v = f_ - rail_.data[j]; mv_ = np.where(m[:, None], v / np.maximum(d_, .3)[:, None] * need[:, None], 0.); g_ = f_ + mv_; e = nd.gaussian_filter1d(g_, 3, axis=0, mode='nearest'); e[0], e[-1] = g_[0], g_[-1]; return e
+def bend(f_, k):                                          # 선로와 너무 비스듬히 만나는 길: 건너는 자리에서 50 도로 꺾음
+    i = int(TP.query(f_[k])[1]); a, b_ = max(k - 6, 0), min(k + 6, len(f_) - 1); u = f_[b_] - f_[a]; u /= np.hypot(*u); t = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))])
+    if abs(u @ t) <= .95 or k < 34 or len(f_) - k < 35: return f_, k
+    n = left(i); v = t * np.sign(u @ t) * .64 + n * np.sign((f_[k + 24] - f_[k - 24]) @ n) * .77; c = f_[k]; p = np.array([f_[k - 33], f_[k - 26], c - v * 7, c, c + v * 7, f_[k + 26], f_[k + 33]]); s = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    from scipy.interpolate import PchipInterpolator
+    q = PchipInterpolator(s, p)(np.arange(0, s[-1], 1.)); q = nd.gaussian_filter1d(q, 2, axis=0, mode='nearest'); return np.vstack([f_[:k - 33], q, f_[k + 33:]]), k - 33 + int(np.hypot(*(q - c).T).argmin())
 def road_(f_, w, k):
+    if k is not None and len(f_) > 9: f_, k = bend(f_, k)
     RD.append([f_, w, False, None, None, None])
     if k is None or len(f_) < 9: return
     i = int(TP.query(f_[k])[1]); no = lambda t: (why.update([t]), bad_.append((i, t)))
@@ -317,16 +322,17 @@ for f in feats('p_road.geojson'):
         for n_, (u0, u1) in enumerate(zip(cuts, cuts[1:])):
             if u1 - u0 > 2: road_(f_[u0:u1 + 1], w_, ks[n_] - u0 if ks else None)
 # 건널목 고르기: 넓은 길 먼저 · 판끼리 겹치지 않으면 모두 둠 (나뉜 차로 · 시내의 촘촘한 길) · 선로가 많은 구내에는 두지 않음
-XS = []; up_ = np.array([0, 1, 0])
+XS = []; NOG = set(); up_ = np.array([0, 1, 0])
 for _, i, r, o_, u in sorted(cand, key=lambda q: q[:3]):
     wn_ = lambda r, u: RD[r][1] / 2 / max(abs(u @ left(i)), .3)
-    if any(np.hypot(*(o_ - x[2])) < (wn_(r, u) + wn_(x[1], x[3])) * (.35 if abs(u @ x[3]) > .9 else 1) - .5 for x in XS): why.update(['겹침']); bad_.append((i, '겹침')); continue
+    if any(np.hypot(*(o_ - x[2])) < (wn_(r, u) + wn_(x[1], x[3])) * (0 if abs(u @ x[3]) > .8 else 1) - .5 for x in XS): why.update(['겹침']); bad_.append((i, '겹침')); continue
     s_ = np.arange(-40, 40.1, .25); on = rail_.query(o_ + u * s_[:, None])[0] < .3; e = s_[on]
     if not len(e): continue
     a = b_ = float(e[np.abs(e).argmin()])                 # 이어진 선로 묶음 (사이 9 m 안)
     for v_ in e[e > b_]: b_ = v_ if v_ - b_ < 9 else b_
     for v_ in e[e < a][::-1]: a = v_ if a - v_ < 9 else a
     if b_ - a > 24: why.update(['선로 많음']); bad_.append((i, '선로 많음')); continue
+    if any(np.hypot(*(o_ - x[2])) < (wn_(r, u) + wn_(x[1], x[3])) * .8 for x in XS): NOG.add(r)      # 나란한 차로가 판을 나눠 쓰는 곳은 차단기를 겹쳐 세우지 않음
     sn_ = abs(u @ left(i)); XS.append((i, r, o_, u, a - 2.3 / sn_, b_ + 2.3 / sn_)); RD[r][3] = XS[-1]
 def skew(i, u):                                           # 비스듬한 건널목: 옆으로 1 m 갈 때 판 가장자리가 길을 따라 밀리는 거리
     k = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))]); a = abs(k @ [u[1], -u[0]]); return abs(k @ u) / a if a > .3 else 0.
@@ -343,7 +349,7 @@ for i, r, o_, u, s0, s1 in XS:                           # 선로 위: 레일 �
         for x in (-1, 1): e = w * (1 - .12 / hw) * x; slab(M, O, 'edge', v3(o_ + u * a, y_(a) + .006) + e, v3(o_ + u * b_, y_(b_) + .006) + e, w * (.09 / hw))
     for sg, e in ((-1, s0), (1, s1)):
         n_ = np.array([u[1], -u[0]]) * -sg; yw = np.degrees(np.arctan2(u[0] * sg, u[1] * sg)); p = o_ + u * (e + sg * (1.5 + skew(i, u) * wd / 2)); y = y_(e) + .02      # 차는 바깥에서 옴 → 기둥은 오는 차의 오른쪽
-        for k_ in ((1, -1) if wd >= 7 else (1,)):
+        for k_ in (() if r in NOG else (1, -1) if wd >= 7 else (1,)):
             b_ = p + n_ * k_ * (wd / 2 + .75); put('gate', b_, y, yw, st=0, g=i); L_ = wd / 2 + .5 if wd >= 7 else wd + .9; dv = -n_ * k_; put('gatearm', b_, y, np.degrees(np.arctan2(-dv[1], dv[0])), L_, 1., g=i)
         ex_ = skew(i, u) * wd / 2; E_ = v3(o_ + u * e, y_(e)); F_ = v3(o_ + u * (e + sg * ex_), y_(e)); m_ = v3([u[1], -u[0]], 0) * wd / 2; q4 = [E_ + w, E_ - w, F_ - m_, F_ + m_]      # 판과 길 사이의 세모 틈
         if ex_ > .15:

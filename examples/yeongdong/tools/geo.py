@@ -81,3 +81,45 @@ def real_station(nme, p, r=900):              # 이름이 맞는 (없으면 역�
         if d < (r if w == 0 else 160): o.append((w + d - ar * .3, len(o), q))
     return min(o)[2] if o else None
 def real_platforms(): return [ring(f) for f in feats('p_platform.geojson')]
+def main_curve(P):                                        # 본선의 실제 곡선 0.5 m 마다 (구간 사이는 잇지 않음)
+    br = np.nonzero(np.hypot(*np.diff(P, axis=0).T) > 15)[0] + 1; C = []
+    for a, e in zip(np.r_[0, br], np.r_[br, len(P)]): C.append(curve(P[a:e], np.arange(0, e - a - 1, .05)))
+    return np.concatenate(C)
+def rails(P, GAP=4.0):
+    """선로 자료를 분기점 사이의 가닥으로 나눔 → [(점들, 본선인가)] · 본선에 너무 붙은 측선은 GAP m 까지 비켜 놓음 (본선에서 갈라지는 40 m 는 서서히)
+       거리는 10 m 점이 아니라 실제 곡선에서 잼 — 점에서 재면 본선이 측선으로 잡혀 침목이 겹침"""
+    import collections
+    C = main_curve(P); T = cKDTree(C); tg = np.gradient(C, axis=0); tg /= np.hypot(*tg.T)[:, None]; nr = np.c_[tg[:, 1], -tg[:, 0]]; adj = collections.defaultdict(set)
+    for f in feats('p_rail.geojson'):
+        g = f['geometry']
+        for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
+            q = [tuple(p) for p in warp(xz(c)).round(1)]
+            for u, v in zip(q, q[1:]):
+                if u != v: adj[u].add(v); adj[v].add(u)
+    seen = set(); ch = []; keys = [n for n in adj if len(adj[n]) != 2]
+    for n in keys + list(adj):                            # 뒤쪽은 끝이 없는 고리
+        for v in list(adj[n]):
+            if (n, v) in seen or (n not in keys and (v, n) in seen): continue
+            c = [n, v]; seen |= {(n, v), (v, n)}
+            while len(adj[c[-1]]) == 2 and c[-1] != n:
+                x = [x for x in adj[c[-1]] if x != c[-2]][0]; seen |= {(c[-1], x), (x, c[-1])}; c.append(x)
+            ch.append(np.array(c))
+    def off(q): d, j = T.query(q); return d, j, np.einsum('ij,ij->i', q - C[j], nr[j])
+    node = {}
+    def end(p):                                           # 가닥의 끝: 본선 위는 그대로 · 본선에 붙은 측선 위의 분기점은 비켜 놓음
+        k = tuple(p)
+        if k not in node:
+            d, j, o = off(p[None]); node[k] = p if d[0] < 2.4 or d[0] >= GAP else (C[j[0]] + nr[j[0]] * np.sign(o[0]) * GAP).round(1)
+        return node[k]
+    res = []; moved = 0
+    for c in ch:
+        L = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; t = np.linspace(0, L[-1], max(2, int(L[-1] / 5) + 1)); q = np.stack([np.interp(t, L, c[:, k]) for k in (0, 1)], 1); d, j, o = off(q)
+        if d.max() < 2.6 or np.median(d) < 1.0: res.append((c, True)); continue
+        if L[-1] > 60 and len(c) > 2:                     # 꺾인 측선을 12 m 폭으로 부드럽게 (양 끝은 그대로)
+            b_ = q[0] + (q[-1] - q[0]) * (t / L[-1])[:, None]; v = q - b_; n = len(v); v = nd.gaussian_filter1d(np.r_[-v[:0:-1], v, -v[-2::-1]], 2.5, axis=0)[n - 1:2 * n - 1]; q = b_ + v; q[0], q[-1] = c[0], c[-1]; d, j, o = off(q)
+        a, e = end(c[0]), end(c[-1]); sm = lambda x: (lambda x: x * x * (3 - 2 * x))(np.clip(x / 40, 0, 1))
+        w = np.minimum(sm(t) if d[0] < 2.4 else 1, sm(L[-1] - t) if d[-1] < 2.4 else 1) * GAP; s = np.sign(nd.gaussian_filter1d(o, 2)); push = np.where((d < GAP) & (d < w), w - np.abs(o), 0)
+        if (L[-1] <= 60 or len(c) == 2) and push.max() < .3 and (a == c[0]).all() and (e == c[-1]).all(): res.append((c, False)); continue
+        q = q + nr[j] * (s * nd.gaussian_filter1d(push, 1))[:, None]; q[0], q[-1] = a, e; moved += (push > .3).sum() * 5; res.append((q.round(1), False))
+    print('선로 가닥 %d · 본선 %d · 본선에서 비켜 놓은 측선 %d m' % (len(res), sum(m for _, m in res), moved))
+    return res

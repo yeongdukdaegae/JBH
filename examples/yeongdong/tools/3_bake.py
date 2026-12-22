@@ -40,6 +40,7 @@ def roads(skip):
 for q in roads(('bridge', 'tunnel')):
     dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k]); w = np.r_[q[max(k - 13, 0):max(k - 6, 0)], q[k + 7:k + 14]]
     if dd[k] < 1.6 and 0 < k < len(q) - 1 and K[i] == '' and len(w) and np.median(dem(w)) - Z[i] < -2.6 and 3 < i < len(P) - 4 and np.hypot(*np.diff(P[i - 3:i + 4], axis=0).T).max() < 15: gul.append(i)
+gul += [i for i in (11533, 17761) if K[i] == '']           # 철교 바로 옆에서 5 m 낮게 지나는 길 (도계 · 정동진 앞): 철교를 그만큼 늘임
 for i in gul: K[i - 1:i + 2] = np.where(K[i - 1:i + 2] == '', 'B', K[i - 1:i + 2])
 print('굴다리', sorted(gul))
 # ── 역 마당: 측선 (QGIS 60 m 버퍼 안의 선로) · 승강장 · 역사 자리 — 땅도 함께 평평하게 ──
@@ -47,7 +48,7 @@ ST = [('영주', 'A', .62, 0), ('문단', 'A', 9.7, 0), ('봉화', 'A', 15.4, 40
       ('석포', 'A', 77.45, 40), ('동점', 'A', 83.5, 0), ('철암', 'A', 87.6, 60), ('백산', 'A', 92.15, 0), ('동백산', 'A', 93.95, 0), ('통리', 'A', 96.3, 60), ('심포리', 'A', 103.55, 0), ('흥전', 'A', NA * STEP / 1000 - .13, 45), ('나한정', 'B', NB * STEP / 1000 - .13, 45), ('도계', 'C', 3.87, 50),
       ('고사리', 'C', 8.6, 0), ('마차리', 'C', 13.8, 0), ('신기', 'C', 19.29, 30), ('미로', 'C', 29.0, 0), ('도경리', 'C', 32.8, 0), ('동해', 'C', 40.25, 60), ('묵호', 'C', 46.24, 45), ('옥계', 'C', 58.8, 0), ('정동진', 'C', 68.92, 60), ('안인', 'C', 76.3, 0), ('강릉', 'C', NC * STEP / 1000 - .25, 999)]
 JX = [170, 9310, 11370, 16874, 18088, 18985, 19234]        # 역에서 700 m 밖의 분기 · 합류부 (노선 번호) — 역 번호 0 으로 같은 일을 함
-tP = cKDTree(P); raw_ = [warp(xz(c)) for f in feats('p_rail.geojson') for c in (f['geometry']['coordinates'] if f['geometry']['type'].startswith('Multi') else [f['geometry']['coordinates']])]
+tP = cKDTree(P); raw_ = [q for q, m in rails(P) if not m]; tC = cKDTree(main_curve(P))
 hdg = np.concatenate([np.degrees(np.arctan2(*np.gradient(R[k][0], axis=0).T)) for k in 'ABC']); yard, YP, YZ = [], [], []
 # 역의 자리: 실제 승강장의 가운데 → 없으면 실제 역 건물 → 없으면 위의 어림 거리
 PL_ = real_platforms()
@@ -66,7 +67,7 @@ for si, (nme, l, k_, w_) in list(enumerate(ST)) + [(-1, ('', 'A' if g < NA else 
         if len(q) < 2 or np.hypot(*(q - P[g0]).T).min() > 700: continue
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
         for t in np.arange(5, d[-1] - 4, 10.0):
-            p, p2 = [np.array([np.interp(t + e, d, q[:, j]) for j in (0, 1)]) for e in (-1, 1)]; m = (p + p2) / 2; i0, i1 = max(o0, g0 - 60), min(o1, g0 + 60); i = i0 + int(np.argmin(np.hypot(*(P[i0:i1] - m).T))); di = tP.query(m)[0]
+            p, p2 = [np.array([np.interp(t + e, d, q[:, j]) for j in (0, 1)]) for e in (-1, 1)]; m = (p + p2) / 2; i0, i1 = max(o0, g0 - 60), min(o1, g0 + 60); i = i0 + int(np.argmin(np.hypot(*(P[i0:i1] - m).T))); di = tC.query(m)[0]
             off = float((m - P[i]) @ u(i))
             if i in (i0, i1 - 1) or di < 2.4 or abs(off) > 48 or K[i] in 'BT' and K[i] or (done and np.hypot(*(np.array(done) - m).T).min() < 2.2): continue
             done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]) if tY(m) else None; YP.append(m); YZ.append(Z[i])

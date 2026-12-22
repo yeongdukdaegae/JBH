@@ -35,6 +35,9 @@ func around(int g){
         if [g - rt.LG[tn.lg] < 140] and [tn.lg > 1]{ a = rt.LG[tn.lg] - 100; }      // 구간이 시작하는 곳: 겹치는 인상선은 앞 구간의 선로
         if [st.view == 6]{ a = min(a, g - 114); b = g + 30; }
     }
+    if [g > rt.LG[2] - 160] and [g < rt.LG[2]]{ b = floor(max(b, rt.LG[2] + 120)); }           // 흥전 · 나한정: 산비탈에 나란한 위아래 선로도 함께
+    if [g >= rt.LG[2]] and [g < rt.LG[3]]{ a = floor(min(a, rt.LG[2] - 140)); if [g > rt.LG[3] - 130]{ b = floor(max(b, rt.LG[3] + 100)); } }
+    if [g >= rt.LG[3]] and [g < rt.LG[3] + 130]{ a = floor(min(a, rt.LG[3] - 110)); }
     if [abs(g - far) >= 5]{
         far = g;
         gd.water(rt.x, rt.z);
