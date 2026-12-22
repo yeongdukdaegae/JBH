@@ -227,3 +227,8 @@ def maple(name, seed, H, cols):                                       # 단풍�
     save(m, name)
 maple('maple', 8, 6.5, ['#8a4a34', '#9a6238', '#7d6a3c', '#6f3b2e'])
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cars.py'), encoding='utf-8').read())
+# 차막이: 측선 끝 (레일로 만든 버팀대 · 붉고 흰 가로대)
+m = Mesh(); m.mat_('rust', '#5b4030', .1, .85); m.mat_('red', '#b3322b', 0, .6); m.mat_('white', '#e6e3da', 0, .6)
+for x in (-.75, .75): m.box('rust', (x, .5, .1), (.14, 1.1, .14)); m.box('rust', (x, .3, .55), (.1, .1, 1.1), R=[[1, 0, 0], [0, .87, -.5], [0, .5, .87]])
+for i in range(6): m.box('red' if i % 2 else 'white', (-1.0 + i * .4, .98, -.02), (.4, .34, .16))
+save(m, 'buffer')

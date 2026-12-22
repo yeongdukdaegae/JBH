@@ -12,6 +12,7 @@ Use track call tk;
 Use train call tn;
 Use stage call st;
 Use menu call mn;
+// Use DisPlayer call dis;            // 코레일체를 쓸 때
 // 영동선 — 구 황지본선 (통리 · 심포리 · 흥전 · 나한정) 을 지나 영주에서 강릉까지 · 후부 객차 시점 · 1 단위 = 1 m
 //   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실 · N / P = 다음 / 앞 역으로 · ↑ ↓ = 배속 1 ~ 16 · F = 전체 화면 ↔ 창 · H = 글자 숨김
 //   처음에 종이 시각표에서 설 역을 고르고 출발 · 시간은 실제와 같이 흐름 (제한 속도 · 견인력 · 기울기 = lib/train.jbl)
@@ -93,6 +94,7 @@ run{
     oje.setResol(720);
     oje.setFullscreen(true);          // 처음부터 전체 화면
     oje.setupObject();
+    // dis.setFont("fonts/korail.ttf");       // 코레일체: 글꼴 파일을 fonts/ 에 넣고 이 줄과 맨 위의 Use DisPlayer 를 켬 (배포 제한이 있어 저장소에는 없음)
     jaw.setFps(60);
     rt.load();
     gd.load();

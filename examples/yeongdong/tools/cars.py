@@ -62,6 +62,10 @@ for z, s in ((-CL / 2, -1), (CL / 2, 1)):                 # 통로문: 위쪽이
     m.box('steel', (0, FL + .38, z), (.84, .76, .05)); m.box('steel', (0, FL + 1.94, z), (.84, .12, .05)); [m.box('steel', (a * .385, FL + 1.32, z), (.07, 1.12, .05)) for a in (-1, 1)]
     for a in (-1, 1): m.box('inw', (a * .95, FL + 1.1, z - s * .06), (1.0, 2.2, .04))
     m.box('inw', (0, FL + 2.12, z - s * .06), (.84, .24, .04))
+m.mat_('dest', '#ffffff', 0, .5, img('dest.png'))            # 행선판 (창 아래 · 차체 가운데 · 양쪽)
+for s in (-1, 1):
+    x = s * (CW + .03); y = SI - .36; m.box('steel', (s * (CW + .012), y, 0), (.03, .31, 1.18))
+    q = [(x, y - .14, s * .56), (x, y - .14, -s * .56), (x, y + .14, -s * .56), (x, y + .14, s * .56)]; m.quad('dest', *q, uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
 save(m, 'coach')
 m = Mesh(); m.mat_('glass', '#26343a', 0, .06, double=True)
 for a, b, c, d in WIN + [(q[0] + .1, q[1] - .1, 2.05, 2.92) for q in DOOR]:

@@ -376,6 +376,7 @@ func int piece(int i){                // 조각 하나를 올림 → 무게 (구
     if [f == "switch"]{ f = "sw/sw_" + YD[p + 1]; cost = 30; }
     if [f == "town"]{ f = "sw/tw_" + YD[p + 1]; cost = 30; }     // 마을 길 · 논밭
     if [f == "build"]{ f = "sw/bd_" + YD[p + 1]; cost = 30; }    // 실제 윤곽의 건물
+    if [f == "fence"]{ f = "sw/fn_" + YD[p + 1]; cost = 30; }   // 선로 옆 녹색 울타리
     if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; cost = 30; }
     if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; cost = 30; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
     oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");

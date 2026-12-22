@@ -28,6 +28,20 @@ def runs(kind):
     e = np.flatnonzero(np.diff(np.r_[0, (K == kind).astype(int), 0])); return [(a, b - 1) for a, b in zip(e[::2], e[1::2])]
 for a, b in runs('T'):
     if b - a < 3: K[a:b + 1] = ''
+# 굴다리: 길이 선로를 건너는데 둘레 땅이 레일보다 2.6 m 넘게 낮은 곳 = 둑 밑으로 지나감 → 30 m 철교를 놓음 (철도 자료에는 빠져 있는 짧은 다리)
+_u = np.arange(0, len(P) - 1, .1); PF = curve(P, _u); FT = cKDTree(PF); near_i = lambda q: (lambda d, j: (d, np.clip(np.round(_u[j]).astype(int), 0, len(P) - 1)))(*FT.query(q)); gul = []
+def roads(skip):
+    for f in feats('p_road.geojson'):
+        if any(w in f['properties']['flag'] for w in skip): continue
+        g = f['geometry']
+        for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
+            q = warp(xz(c)); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+            if d[-1] >= 12: t = np.arange(0, d[-1], 2.); yield np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1)
+for q in roads(('bridge', 'tunnel')):
+    dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k]); w = np.r_[q[max(k - 13, 0):max(k - 6, 0)], q[k + 7:k + 14]]
+    if dd[k] < 1.6 and 0 < k < len(q) - 1 and K[i] == '' and len(w) and np.median(dem(w)) - Z[i] < -2.6 and 3 < i < len(P) - 4 and np.hypot(*np.diff(P[i - 3:i + 4], axis=0).T).max() < 15: gul.append(i)
+for i in gul: K[i - 1:i + 2] = np.where(K[i - 1:i + 2] == '', 'B', K[i - 1:i + 2])
+print('굴다리', sorted(gul))
 # ── 역 마당: 측선 (QGIS 60 m 버퍼 안의 선로) · 승강장 · 역사 자리 — 땅도 함께 평평하게 ──
 ST = [('영주', 'A', .62, 0), ('문단', 'A', 9.7, 0), ('봉화', 'A', 15.4, 40), ('봉성', 'A', 26.4, 0), ('법전', 'A', 32.9, 0), ('춘양', 'A', 38.55, 40), ('녹동', 'A', 43.4, 0), ('임기', 'A', 48.25, 0), ('현동', 'A', 53.4, 30), ('분천', 'A', 59.98, 30), ('양원', 'A', 66.1, 0), ('승부', 'A', 69.83, 30),
       ('석포', 'A', 77.45, 40), ('동점', 'A', 83.5, 0), ('철암', 'A', 87.6, 60), ('백산', 'A', 92.15, 0), ('동백산', 'A', 93.95, 0), ('통리', 'A', 96.3, 60), ('심포리', 'A', 103.55, 0), ('흥전', 'A', NA * STEP / 1000 - .13, 45), ('나한정', 'B', NB * STEP / 1000 - .13, 45), ('도계', 'C', 3.87, 50),
@@ -94,15 +108,30 @@ wm = np.array(im); del im
 raw = np.where(wm, np.minimum(DEM + SEA, up - 3), 0).astype(np.float32); s1, s2 = nd.gaussian_filter(raw, 7), nd.gaussian_filter(wm.astype(np.float32), 7)
 wm &= ~(nd.binary_dilation(H < SEA - .5, iterations=2) & seaz[:, None])      # 바다는 tra.setSea 가 그림
 ext = nd.binary_dilation(wm, iterations=2); LV = np.where(ext, s1 / np.maximum(s2, 1e-6), 0) - 1.2; LV = np.minimum(LV, up - 2.2)
+rg = nd.binary_dilation(wm, iterations=3) & ~wm; lowb = nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 13); ok_ = lowb < 9e3; w_ = nd.gaussian_filter(ok_.astype(np.float32), 3); lowb = np.where(ok_, nd.gaussian_filter(np.where(ok_, lowb, 0), 3) / np.maximum(w_, 1e-6), 1e4)      # 물가 (24 m 안) 의 가장 낮은 땅보다 수면을 낮게 → 물이 들로 번지지 않음
+LV = np.where(ext, np.minimum(LV, np.minimum(lowb, nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 5)) - .3), LV)
 H = np.where(wm & (H < bed.max() + 1e3), np.minimum(H, np.maximum(LV - 1.6, 0)), H)
 tr = cKDTree(P[K == '']); ii = np.argwhere(ext & band)                 # 선로 둑이 물에 잠기지 않게
 if len(ii):
     d, j = tr.query(np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]); q = d < 11; H[ii[q, 0], ii[q, 1]] = bed[:len(P)][K == ''][j[q]]
+# ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
+nk = cKDTree(P[K == '']); cut_ = 0
+for q in roads(('bridge', 'tunnel')):
+    dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k])
+    if dd[k] > 2 or not (K[max(i - 1, 0):i + 2] == 'B').any(): continue
+    for a in range(max(k - 40, 0), min(k + 41, len(q))):
+        lim = Z[i] - 5.1 + .08 * max(abs(a - k) * 2 - 14, 0); c0, r0 = int((q[a, 0] - GX0) / CELL), int((q[a, 1] - GZ0) / CELL)
+        for r in range(r0 - 1, r0 + 3):
+            for c_ in range(c0 - 1, c0 + 3):
+                xy = np.array([c_ * CELL + GX0, r * CELL + GZ0]); e = np.hypot(*(xy - q[a]))
+                if e < 11 and H[r, c_] > lim + max(e - 6, 0) * .5 and nk.query(xy)[0] > 6.5: H[r, c_] = lim + max(e - 6, 0) * .5; cut_ += 1
+print('철교 밑 길을 판 칸', cut_)
 H = np.clip(H, 0, HMAX - 1); 
 wnear = np.zeros(H.shape, bool)                                         # 물은 선로에서 700 m 까지만
 for i in range(0, len(P), 10):
     c, r = int((P[i, 0] - GX0) / CELL), int((P[i, 1] - GZ0) / CELL); wnear[max(r - 88, 0):r + 89, max(c - 88, 0):c + 89] = True
 LVx = np.where(ext, LV, 0); q = nd.grey_dilation(np.where(ext, LV, -1e3), 5); LVx = np.where(ext, LV, np.maximum(q, 0)).astype(np.float32)   # 칸 모서리가 물 밖이면 이웃 수면
+np.save(os.path.join(OUT, 'level.npy'), np.where(wm, LV, -99).astype(np.float32))      # 수면 (7_yards 의 다리 높이)
 # ── 타일 (선로가 지나는 곳 = 8 m · 먼 곳 = 16 m) ──
 def png16(a):
     a = a.astype('>u2'); h, w = a.shape; b = a.view(np.uint8).reshape(h, -1).astype(np.int16); up_ = np.r_[np.zeros((1, b.shape[1]), np.int16), b[:-1]]; lf = np.c_[np.zeros((h, 2), np.int16), b[:, :-2]]; ul = np.r_[np.zeros((1, b.shape[1]), np.int16), lf[:-1]]

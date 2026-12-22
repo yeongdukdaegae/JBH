@@ -112,4 +112,9 @@ def livery():
         while b[2] - b[0] < size[0] * .86 and b[3] - b[1] < size[1] * .72 or k == 10: k += 2; b = d.textbbox((0, 0), t, font=ImageFont.truetype(font, k))
         d.text(((size[0] - b[2] - b[0]) / 2, (size[1] - b[3] - b[1]) / 2), t, font=ImageFont.truetype(font, k), fill=fg); im.save(os.path.join(out, n))
     card('korail.png', 'KORAIL', (512, 128), '#e0ded6', '#1f4f9c', F % 'Italic'); card('num7421.png', '7421', (128, 52), '#141517', '#ecebe4', F % '')
+    # 행선판: 흰 판 · 파란 테두리 · 영주 ↔ 강릉 (fonts/korail_b.ttf 가 있으면 코레일체 · 없으면 시스템 한글 글꼴)
+    kf = os.path.join(out, '..', 'fonts', 'korail_b.ttf'); kf = kf if os.path.exists(kf) else '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc'
+    im = Image.new('RGB', (640, 160), '#f1efe7'); d = ImageDraw.Draw(im); d.rectangle((5, 5, 634, 154), outline='#1f4f9c', width=7); f = ImageFont.truetype(kf, 104)
+    for t, x in (('영주', 155), ('강릉', 485)): b = d.textbbox((0, 0), t, font=f); d.text((x - (b[0] + b[2]) / 2, 80 - (b[1] + b[3]) / 2), t, font=f, fill='#16181b')
+    d.line((285, 80, 355, 80), fill='#c8202e', width=11); d.polygon([(268, 80), (298, 58), (298, 102)], fill='#c8202e'); d.polygon([(372, 80), (342, 58), (342, 102)], fill='#c8202e'); im.save(os.path.join(out, 'dest.png'))
 livery()
