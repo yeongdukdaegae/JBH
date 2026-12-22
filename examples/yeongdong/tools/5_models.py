@@ -26,13 +26,17 @@ def rails(m, L):
 def rmat(m): m.mat_('head', '#b9bdc0', .9, .28); m.mat_('rust', '#5b4030', .1, .85)
 def track(L, name, tie=True):
     m = Mesh(); m.mat_('ballast', '#d8d0c6', 0, .95, img('ballast.jpg', 512)); rmat(m); m.mat_('tie', '#a29c90', 0, .9)
-    e = L / 2 + .04; strip(m, 'ballast', [(2.75, -.97), (1.75, -.27), (-1.75, -.27), (-2.75, -.97)], -e, e, 1 / 4., 1 / 4., True); rails(m, 2 * e)
+    e = L / 2 + .12;      # 이웃 조각과 24 cm 겹쳐 굽은 곳에서도 틈이 없음
+    strip(m, 'ballast', [(2.75, -.97), (1.75, -.27), (-1.75, -.27), (-2.75, -.97)], -e, e, 1 / 4., 1 / 4., True); rails(m, 2 * e)
     for i in range(round(L / .625)):
         z = -L / 2 + .3125 + i * .625
         if tie: m.box('tie', (0, -.215, z), (2.4, .13, .25), 'b'); [m.box('rust', (s * G, -.145, z), (.30, .022, .13), 'b') for s in (-1, 1)]
         else: m.box('tie', (0, -.215, z), (2.4, .13, .25), 'blr')
     save(m, name)
-track(5, 'track'); track(10, 'siding', False)
+track(5, 'track')
+m = Mesh(); m.mat_('tie', '#a29c90', 0, .9)                          # 측선 침목 10 m (자갈 · 레일은 7 단계의 이어진 띠)
+for i in range(16): m.box('tie', (0, -.215, -5 + .3125 + i * .625), (2.4, .13, .25), 'b')
+save(m, 'siding')
 # 다리 위 선로 (나무 침목 · 자갈 없음) + 강판형 10 m
 m = Mesh(); rmat(m); m.mat_('wood', '#4c4036', 0, .95); m.mat_('girder', '#6d7a72', .4, .6); m.mat_('dark', '#4f5a55', .4, .7); m.mat_('walk', '#7c807e', .5, .6); rails(m, 10.06)
 for i in range(20): m.box('wood', (0, -.25, -4.75 + i * .5), (2.5, .2, .24), '')
@@ -83,17 +87,20 @@ m.cyl('mast', (X, -1.6, 0), (X, 8.2, 0), .17, 10, .115)
 for y in (5.05, 6.55): m.cyl('ins', (X - .15, y, 0), (X - .62, y + .02, 0), .06, 7)
 m.cyl('steel', (X - .6, 6.57, 0), (-.05, 6.62, 0), .028, 6); m.cyl('steel', (X - .6, 5.07, 0), (.25, 6.6, 0), .028, 6); m.cyl('steel', (1.6, 5.85, 0), (-.25, 5.45, 0), .02, 5); m.cyl('steel', (-.02, 5.42, 0), (.75, 5.62, 0), .015, 5)
 m.box('steel', (X, 7.6, 0), (.9, .08, .08)); [m.cyl('ins', (X + s * .4, 7.64, 0), (X + s * .4, 7.95, 0), .05, 6) for s in (-1, 1)]; save(m, 'pole')
+m = Mesh(); m.mat_('mast', '#99958b', 0, .85); m.mat_('steel', '#7e8586', .6, .5); m.mat_('ins', '#6d3b2a', 0, .35); m.cyl('mast', (0, -1.6, 0), (0, 8.2, 0), .17, 10, .13); m.box('steel', (0, 7.75, 0), (.9, .08, .08)); [m.cyl('ins', (s * .4, 7.64, 0), (s * .4, 7.95, 0), .05, 6) for s in (-1, 1)]; save(m, 'leg')      # 문형 전주의 다리
+m = Mesh(); m.mat_('steel', '#7e8586', .6, .5); [m.box('steel', (0, y, 0), (1, .1, .12)) for y in (7.0, 7.5)]; [m.cyl('steel', (-.5 + k / 12, 7.0 + .5 * (k % 2), 0), (-.5 + (k + 1) / 12, 7.5 - .5 * (k % 2), 0), .025, 4, cap=False) for k in range(12)]; save(m, 'beam')      # 폭 1 m → 문형 폭만큼 늘림
+m = Mesh(); m.mat_('steel', '#7e8586', .6, .5); m.mat_('ins', '#6d3b2a', 0, .35); m.cyl('steel', (.9, 7.0, 0), (.9, 5.5, 0), .04, 6); m.cyl('ins', (.86, 6.6, 0), (.5, 6.6, 0), .05, 6); m.cyl('steel', (.5, 6.6, 0), (-.05, 6.6, 0), .025, 5); m.cyl('ins', (.86, 5.6, 0), (.5, 5.55, 0), .05, 6); m.cyl('steel', (.5, 5.55, 0), (-.2, 5.42, 0), .018, 5); save(m, 'arm')      # 들보에서 내린 팔
 m = Mesh(); m.mat_('wire', '#4a3c33', .6, .5)
 def wire(p, r): [m.cyl('wire', a, b, r, 4, cap=False) for a, b in zip(p, p[1:])]
 Y = lambda z: 5.55 + 1.05 * (z / 20) ** 2; T = np.linspace(-20, 20, 9)
 wire([(0, 5.4, -20), (0, 5.4, 20)], .011); wire([(0, Y(z), z) for z in T], .009); [wire([(0, 5.4, z), (0, Y(z), z)], .005) for z in np.linspace(-16, 16, 7)]
-for s in (-1, 1): wire([(3.15 + s * .4, 7.95 - .5 * (1 - (z / 20) ** 2), z) for z in T], .010)
 save(m, 'wire')
+m = Mesh(); m.mat_('wire', '#4a3c33', .6, .5); [wire([(s * .4, 7.95 - .5 * (1 - (z / 20) ** 2), z) for z in T], .010) for s in (-1, 1)]; save(m, 'feed')      # 급전선: 전주 머리끼리 이음
 # ── 집: 크기 1 의 상자 → [가로, 높이, 깊이] 로 늘림 ──
 def house(name, wall, roof, eave, over=.06, flat=False, tex='wall.jpg', rep=(1, 1)):
-    m = Mesh(); m.mat_('wall', wall, 0, .92, img(tex)); m.mat_('side', wall, 0, .92); m.mat_('roof', roof, 0, .8, None if flat else img('roof.jpg')); h = eave; U = ((0, rep[1]), (rep[0], rep[1]), (rep[0], 0), (0, 0))
-    m.quad('wall', (-.5, 0, .5), (.5, 0, .5), (.5, h, .5), (-.5, h, .5), uv=U); m.quad('wall', (.5, 0, -.5), (-.5, 0, -.5), (-.5, h, -.5), (.5, h, -.5), uv=U)
-    for s in (-1, 1): q = [(s * .5, 0, .5 * s), (s * .5, 0, -.5 * s), (s * .5, h, -.5 * s), (s * .5, h, .5 * s)]; m.quad('side', *q)
+    m = Mesh(); m.mat_('wall', wall, 0, .92, img(tex)); m.mat_('side', wall, 0, .92); m.mat_('roof', roof, 0, .8, None if flat else img('roof.jpg')); h = eave; U = ((0, rep[1] * 1.45), (rep[0], rep[1] * 1.45), (rep[0], 0), (0, 0)); b = -.45 * h      # 비탈에서 뜨지 않게 벽을 땅속까지
+    m.quad('wall', (-.5, b, .5), (.5, b, .5), (.5, h, .5), (-.5, h, .5), uv=U); m.quad('wall', (.5, b, -.5), (-.5, b, -.5), (-.5, h, -.5), (.5, h, -.5), uv=U)
+    for s in (-1, 1): q = [(s * .5, b, .5 * s), (s * .5, b, -.5 * s), (s * .5, h, -.5 * s), (s * .5, h, .5 * s)]; m.quad('side', *q)
     if flat:
         m.box('side', (0, h + .02, 0), (1.05, .05, 1.05)); m.quad('roof', (-.5, h + .046, .5), (.5, h + .046, .5), (.5, h + .046, -.5), (-.5, h + .046, -.5)); m.box('side', (.24, h + .14, -.2), (.28, .19, .32)); m.cyl('tank', (-.3, h + .05, -.2), (-.3, h + .2, -.2), .07, 10) if m.mat_('tank', '#5b7f93', 0, .5) else 0
     else:
@@ -101,18 +108,87 @@ def house(name, wall, roof, eave, over=.06, flat=False, tex='wall.jpg', rep=(1, 
         a, z = .5 + over, .5 + over * 1.6; y = h - (1 - h) * (z - .5) / .5
         for s in (-1, 1): q = [(-a * s, y, z * s), (a * s, y, z * s), (a * s, 1.02, 0), (-a * s, 1.02, 0)]; m.quad('roof', *q, uv=((0, 1.5), (3, 1.5), (3, 0), (0, 0))); m.quad('side', *[(x, yy - .03, zz) for x, yy, zz in q[::-1]])
     save(m, name)
-house('h1', '#cfc7b6', '#5f7d92', .66); house('h2', '#c4b7a2', '#9a5f47', .64); house('h3', '#b98f76', '#6c8a72', .84, flat=True, rep=(2, 2)); house('h4', '#a9b1b0', '#7f93a0', .8, .02, tex='roof.jpg', rep=(4, 1)); house('h5', '#d6d2c8', '#8b8f8c', .95, flat=True, rep=(6, 9))
+house('h6', '#b7aa98', '#8b8f8c', .93, flat=True, rep=(3, 2)); house('h1', '#cfc7b6', '#5f7d92', .66); house('h2', '#c4b7a2', '#9a5f47', .64); house('h3', '#b98f76', '#6c8a72', .84, flat=True, rep=(2, 2)); house('h4', '#a9b1b0', '#7f93a0', .8, .02, tex='roof.jpg', rep=(4, 1)); house('h5', '#d6d2c8', '#8b8f8c', .95, flat=True, rep=(6, 9))
 # ── 역: 승강장 10 m (레일 위 0.5 m) · 역사 · 역명판 ──
 m = Mesh(); m.mat_('conc', '#b3ada2', 0, .92, img('concrete.jpg', 256)); m.mat_('edge', '#c9c4b8', 0, .85); m.mat_('yel', '#b99a3e', 0, .8)
-m.box('conc', (0, -.35, 0), (4.4, 1.7, 10.05), 'b'); m.box('edge', (-2.05, .505, 0), (.5, .03, 10.05), 'b'); m.box('yel', (-1.45, .505, 0), (.3, .03, 10.05), 'b'); save(m, 'platform')
-m = Mesh(); m.mat_('brick', '#8a5b45', 0, .9); m.mat_('wall', '#cdc6b5', 0, .9); m.mat_('roof', '#4f6272', 0, .75, img('roof.jpg')); m.mat_('glass', '#39464c', .1, .15); m.mat_('frame', '#e0ddd3', 0, .6); m.mat_('sign', '#24508a', 0, .5)
-m.box('wall', (0, 2.0, 0), (18, 4, 8), 'b'); m.box('brick', (0, .55, 0), (18.1, 1.1, 8.1), 'b'); m.box('wall', (0, 2.6, 0), (6, 5.2, 9), 'b')
+m.box('conc', (0, -.35, 0), (4.4, 1.7, 10.35), 'b'); m.box('edge', (-2.05, .505, 0), (.5, .03, 10.35), 'b'); m.box('yel', (-1.45, .505, 0), (.3, .03, 10.35), 'b'); save(m, 'platform')
+# 역사 (정면 = +z · 밑동은 땅속 1.5 m 까지) — 유형별 어림 모양 · 창과 문은 정면 · 뒷면에 같이
+def smat(m, wall='#cdc6b5', roof='#4f6272', base='#8a5b45', flat=False):
+    m.mat_('wall', wall, 0, .9); m.mat_('base', base, 0, .9); m.mat_('roof', roof, 0, .75, None if flat else img('roof.jpg')); m.mat_('glass', '#39464c', .1, .15); m.mat_('frame', '#dcd8cc', 0, .6); m.mat_('sign', '#24508a', 0, .5); m.mat_('dark', '#4a4038', 0, .85)
+def gable(m, w, d, h, r, ov=.7, x0=0., z0=0., mt='wall', turn=False):      # 몸통 + 맞배지붕 (turn = 용마루가 z 쪽)
+    m.box(mt, (x0, h / 2 - .75, z0), (w, h + 1.5, d), 'b'); W, D = (d, w) if turn else (w, d); T = (lambda x, y, z: (x0 + z, y, z0 - x)) if turn else (lambda x, y, z: (x0 + x, y, z0 + z)); a, e = W / 2 + ov, D / 2 + ov; y = h - (r - 0) * ov / (D / 2)
+    for s in (-1, 1):
+        q = [T(-a * s, y, e * s), T(a * s, y, e * s), T(a * s, h + r, 0), T(-a * s, h + r, 0)]; m.quad('roof', *q, uv=((0, 2), (W / 2.4, 2), (W / 2.4, 0), (0, 0))); m.quad('dark', *[(p[0], p[1] - .12, p[2]) for p in q[::-1]]); m.quad('dark', *[(p[0], p[1] - o, p[2]) for p, o in ((q[0], .12), (q[1], .12), (q[1], 0), (q[0], 0))]); m.tri(mt, [T(s * W / 2, h, D / 2 * s), T(s * W / 2, h, -D / 2 * s), T(s * W / 2, h + r, 0)])
+def win(m, x, y, z, w, h, s=1): m.box('frame', (x, y, z), (w + .16, h + .16, .1)); m.box('glass', (x, y, z + .03 * s), (w, h, .1)); m.box('frame', (x, y, z + .05 * s), (.06, h, .1))
+# 큰 역 (영주 · 동해 · 강릉): 2 층 유리 전면 + 처마 판
+m = Mesh(); smat(m, '#c3c4c0', '#7c878d', '#8d8f8d', True); m.box('wall', (0, 4.2, 0), (42, 11.4, 14), 'b'); m.box('roof', (0, 10.2, .6), (44, .6, 17)); m.box('base', (0, -0.260, 0), (42.2, 2.720, 14.2), 'b'); m.box('wall', (0, 11.6, -1), (16, 2.6, 8), 'b'); m.box('roof', (0, 13.0, -1), (17, .3, 9))
 for s in (-1, 1):
-    q = [(-9.7 * s, 3.8, 4.9 * s), (9.7 * s, 3.8, 4.9 * s), (9.7 * s, 6.3, 0), (-9.7 * s, 6.3, 0)]; m.quad('roof', *q, uv=((0, 2), (8, 2), (8, 0), (0, 0))); m.tri('wall', [(s * 9, 4, 4 * s), (s * 9, 4, -4 * s), (s * 9, 6.1, 0)])
-    q = [(3.6 * s, 5.0, -5.4 * s), (3.6 * s, 5.0, 5.4 * s), (0, 7.3, 5.4 * s), (0, 7.3, -5.4 * s)]; m.quad('roof', *q, uv=((0, 2), (4, 2), (4, 0), (0, 0))); m.tri('wall', [(-3 * s, 5.2, 4.5 * s), (3 * s, 5.2, 4.5 * s), (0, 7.2, 4.5 * s)])
-    m.box('glass', (0, 1.6, 4.52 * s), (3.2, 2.7, .06)); m.box('sign', (0, 4.2, 4.56 * s), (4.6, .9, .12))
-    for x in (-7.4, -4.8, 4.8, 7.4): m.box('frame', (x, 2.2, 4.03 * s), (1.7, 1.5, .08)); m.box('glass', (x, 2.2, 4.06 * s), (1.5, 1.3, .08))
-save(m, 'station')
+    for i in range(8): x = -14 + i * 4; m.box('glass', (x, 5.6, 7.02 * s), (3.7, 7.2, .1)); m.box('frame', (x + 2, 5.6, 7.05 * s), (.16, 7.4, .2))
+    for y in (2.0, 4.4, 6.8, 9.2): m.box('frame', (0, y, 7.06 * s), (32.2, .1, .16))
+    for x in (-18.6, 18.6): [win(m, x, y, 7.02 * s, 2.6, 1.6, s) for y in (2.6, 6.6)]
+    m.box('roof', (0, 3.5, 9.0 * s), (20, .3, 4)); [m.cyl('frame', (x, -1, 10.4 * s), (x, 3.4, 10.4 * s), .14, 8) for x in (-9, -3, 3, 9)]; m.box('sign', (0, 9.75, 9.0 * s), (12, 1.3, .2)) if s > 0 else None
+save(m, 'st_big')
+# 보통 역 (봉화 · 춘양 · 철암 …): 벽돌 띠 + 맞배지붕 + 가운데 박공 현관
+m = Mesh(); smat(m); gable(m, 24, 9, 4.2, 2.3); gable(m, 7, 11.4, 5.2, 2.0, turn=True, ov=.5); m.box('base', (0, -0.260, 0), (24.1, 2.720, 9.1), 'b')
+for s in (-1, 1):
+    m.box('glass', (0, 1.5, 5.73 * s), (4.0, 2.8, .08)); [m.box('frame', (x, 1.5, 5.76 * s), (.1, 2.8, .1)) for x in (-2, -.7, .7, 2)]; m.box('sign', (0, 4.2, 5.8 * s), (5.2, 1.0, .14)); [win(m, x, 2.3, 4.5 * s, 1.8, 1.4, s) for x in (-10.2, -7.6, -5.0, 5.0, 7.6, 10.2)]
+save(m, 'st_mid')
+# 작은 역: 한 칸 역사
+m = Mesh(); smat(m, '#d3ccba', '#5b6f63', '#9a8f7e'); gable(m, 15, 8, 3.6, 2.1); gable(m, 4.4, 9.6, 3.5, 1.4, x0=-2, turn=True, ov=.4); m.box('base', (0, -0.435, 0), (15.1, 2.370, 8.1), 'b')
+for s in (-1, 1): m.box('dark', (-2, 1.2, 4.82 * s), (1.9, 2.3, .08)); m.box('glass', (-2, 1.5, 4.85 * s), (1.6, 1.3, .08)); m.box('sign', (-2, 3.0, 4.86 * s), (3.0, .7, .12)); [win(m, x, 2.0, 4.0 * s, 1.5, 1.3, s) for x in (-6, 1.8, 4.0, 6.2)]
+save(m, 'st_small')
+# 간이역: 벽 세 면 · 앞이 트인 대합실
+m = Mesh(); smat(m, '#c9c5b8', '#667a86', '#9a958a'); m.box('wall', (0, .6, -1.5), (6, 4.2, .16), 'b'); [m.box('wall', (s * 2.92, .6, 0), (.16, 4.2, 3.0), 'b') for s in (-1, 1)]; m.box('base', (0, -0.760, 0), (6.6, 1.720, 3.8), 'b'); m.box('roof', (0, 2.85, .2), (7, .16, 4.4)); m.box('dark', (0, .55, -1.1), (5.2, .08, .5)); m.box('sign', (0, 2.5, 1.52), (3.4, .6, .08)); [m.cyl('frame', (s * 2.9, 0, 1.45), (s * 2.9, 2.8, 1.45), .06, 6) for s in (-1, 1)]
+save(m, 'st_halt')
+# 양원역: 마을에서 손수 지은 아주 작은 대합실 (4.6 × 2.8 m) + 옆의 뒷간 + 긴 의자
+m = Mesh(); smat(m, '#dad5c6', '#5a6266', '#a39c8d'); gable(m, 4.6, 2.8, 2.5, .8, ov=.45); m.box('base', (0, -0.772, .3), (5.6, 1.695, 4.4), 'b'); m.box('dark', (.7, 1.05, 1.42), (.95, 2.0, .06)); m.box('glass', (.7, 1.45, 1.44), (.6, .8, .06)); win(m, -1.1, 1.5, 1.4, 1.1, .9); m.box('frame', (0, 2.32, 1.62), (2.2, .42, .05)); m.box('dark', (-1.1, .45, 1.95), (1.8, .07, .4)); [m.box('dark', (-1.1 + s * .8, .25, 1.95), (.08, .4, .36)) for s in (-1, 1)]
+gable(m, 1.6, 1.5, 2.1, .5, x0=5.6, z0=-.4, ov=.25); m.box('dark', (5.6, .95, .37), (.75, 1.8, .06)); save(m, 'st_yang')
+# 승부역: 골짜기 벽에 붙은 작은 역사
+m = Mesh(); smat(m, '#e0dbcd', '#8a4f3c', '#8f8a7e'); gable(m, 11, 6, 3.2, 1.7); m.box('base', (0, -0.485, 0), (11.1, 2.270, 6.1), 'b'); m.box('roof', (-1.5, 2.75, 3.9), (4.2, .12, 1.9)); [m.cyl('dark', (x, -1, 4.7), (x, 2.7, 4.7), .07, 6) for x in (-3.4, .4)]
+for s in (-1, 1): m.box('dark', (-1.5, 1.1, 3.02 * s), (1.7, 2.2, .06)); m.box('glass', (-1.5, 1.4, 3.05 * s), (1.4, 1.2, .06)); [win(m, x, 1.8, 3.0 * s, 1.4, 1.2, s) for x in (-4.3, 1.4, 3.9)]
+m.box('sign', (-1.5, 3.0, 4.86), (2.8, .5, .06)); save(m, 'st_seung')
+# 도경리역: 일제강점기 목조 역사 (비늘판벽 · 가운데 박공 · 앞 차양)
+m = Mesh(); smat(m, '#b9b09b', '#4d5257', '#6b6156'); gable(m, 16, 7, 3.4, 2.5, ov=.8); gable(m, 5, 8.6, 3.5, 2.1, x0=2.2, turn=True, ov=.5); m.box('roof', (-3.6, 2.75, 4.5), (7.6, .12, 2.2)); [m.box('dark', (x, .4, 5.4), (.13, 4.6, .13)) for x in (-7.2, -4.8, -2.4, -.3)]
+for s in (-1, 1):
+    [m.box('dark', (0, .35 + k * .3, 3.51 * s), (16, .03, .03)) for k in range(10)]; [win(m, x, 1.8, 3.52 * s, 1.6, 1.3, s) for x in (-6.4, -4.0, 6.4)]; m.box('dark', (2.2, 1.15, 4.32 * s), (1.9, 2.3, .06)); m.box('glass', (2.2, 1.5, 4.35 * s), (1.6, 1.2, .06)); m.box('frame', (2.2, 3.0, 4.36 * s), (2.6, .55, .06)); win(m, 2.2, 4.5, 4.3 * s, .7, .6, s)
+save(m, 'st_wood')
+# 시비 (승부): 넓적한 바위
+m = Mesh(); m.mat_('stone', '#8d8b84', 0, .9); r = np.random.default_rng(4); n = 14; ang = np.linspace(0, 2 * np.pi, n + 1)[:-1]; rad = 1 + r.normal(0, .06, n); pr = [(1.7 * c * abs(c) ** -.35 * q, 1.35 + 1.55 * s_ * abs(s_) ** -.35 * q) for c, s_, q in zip(np.cos(ang) + 1e-6, np.sin(ang) + 1e-6, rad)]
+for i in range(n): a_, b_ = pr[i], pr[(i + 1) % n]; m.quad('stone', (*a_, .28), (*a_, -.35), (*b_, -.35), (*b_, .28)); m.tri('stone', [(0, 1.35, .32), (*a_, .28), (*b_, .28), (0, 1.35, -.4), (*b_, -.35), (*a_, -.35)])
+save(m, 'poem')
+# 승강장 설비 (원점 = 승강장 가운데 · 레일 높이 · 승강장 윗면 0.5 m): 지붕 10 m · 등 · 의자
+m = Mesh(); m.mat_('st', '#7f8a8f', .5, .5); m.mat_('rf', '#8fa0a6', .2, .55); m.mat_('un', '#c9ccc9', 0, .8); [m.cyl('st', (.5, .4, z), (.5, 3.7, z), .11, 8) for z in (-2.5, 2.5)]
+for s in (-1, 1): m.quad('rf', *([(.5, 3.7, -5.03), (.5, 3.7, 5.03), (.5 + s * 2.6, 4.1, 5.03), (.5 + s * 2.6, 4.1, -5.03)][::-1 if s < 0 else 1])); m.quad('un', *([(.5, 3.62, -5.03), (.5, 3.62, 5.03), (.5 + s * 2.6, 4.02, 5.03), (.5 + s * 2.6, 4.02, -5.03)][::1 if s < 0 else -1])); m.box('st', (.5 + s * 2.6, 4.06, 0), (.08, .2, 10.06)); [m.cyl('st', (.5, 3.2, z), (.5 + s * 1.9, 3.9, z), .05, 5) for z in (-2.5, 2.5)]
+save(m, 'canopy')
+m = Mesh(); m.mat_('st', '#8b9092', .5, .5); m.mat_('lamp', '#efe9d6', 0, .5); m.cyl('st', (0, .4, 0), (0, 5.0, 0), .06, 8, .045); m.cyl('st', (0, 4.95, 0), (-.9, 5.15, 0), .035, 6); m.box('lamp', (-1.05, 5.13, 0), (.55, .09, .22)); save(m, 'lamp')
+m = Mesh(); m.mat_('w', '#7d6a4c', 0, .8); m.mat_('st', '#4c5154', .4, .6); m.box('w', (0, .95, 0), (.45, .06, 2.2)); m.box('w', (.24, 1.25, 0), (.05, .36, 2.2)); [m.box('st', (.05, .72, z), (.4, .44, .06)) for z in (-.9, 0, .9)]; save(m, 'bench')
+# 철암 선탄장 (어림): 비탈을 따라 층층이 오르는 골함석 건물 + 경사 벨트 통로 + 저탄 더미 · 길이 110 (x = 선로 방향) · 깊이 44
+m = Mesh(); m.mat_('sheet', '#7f8784', .1, .8, img('roof.jpg')); m.mat_('dark', '#4b504f', .1, .8, img('roof.jpg')); m.mat_('conc', '#8d8a82', 0, .92, img('concrete.jpg', 256)); m.mat_('glass', '#2c3436', .1, .3); m.mat_('coal', '#1b1b1c', 0, .95); m.mat_('rust', '#6b4a38', .2, .8)
+def shed(x, z, w, d, y0, h, r, mt='sheet'):                        # 골함석 창고 (앞이 낮은 한쪽 지붕)
+    U = lambda a, b: ((0, b / 4), (a / 4, b / 4), (a / 4, 0), (0, 0)); x0, x1, z0, z1 = x - w / 2, x + w / 2, z - d / 2, z + d / 2; b = -3
+    m.quad(mt, (x0, b, z1), (x1, b, z1), (x1, y0 + h, z1), (x0, y0 + h, z1), uv=U(w, y0 + h - b)); m.quad(mt, (x1, b, z0), (x0, b, z0), (x0, y0 + h + r, z0), (x1, y0 + h + r, z0), uv=U(w, y0 + h + r - b))
+    m.quad(mt, (x1, b, z1), (x1, b, z0), (x1, y0 + h + r, z0), (x1, y0 + h, z1), uv=U(d, y0 + h)); m.quad(mt, (x0, b, z0), (x0, b, z1), (x0, y0 + h, z1), (x0, y0 + h + r, z0), uv=U(d, y0 + h)); m.quad('dark', (x0 - .4, y0 + h - .05, z1 + .5), (x1 + .4, y0 + h - .05, z1 + .5), (x1 + .4, y0 + h + r + .1, z0 - .3), (x0 - .4, y0 + h + r + .1, z0 - .3), uv=U(w, d))
+    for k in range(int(w // 5)): X = x0 + 2.5 + k * 5; m.box('glass', (X, y0 + h - 2.2, z1 + .04), (3.2, 1.3, .08))
+shed(-8, 13, 62, 12, 0, 9, 2.5); shed(-4, 2, 50, 11, 0, 17, 3); shed(4, -9, 34, 12, 0, 25, 3.5); shed(-36, 0, 14, 16, 0, 12, 2, 'dark')
+for k in range(6): m.box('conc', (-34 + k * 10.4, 2, 19.6), (1.2, 10, 1.2), 'b')
+m.box('conc', (-8, 6.6, 19.6), (60, .7, 2.6))
+def gallery(a, b, w=3.2, h=3.0):                                    # 벨트 통로 (비스듬한 상자 + 다리)
+    a, b = np.array(a, float), np.array(b, float); t = (b - a) / np.linalg.norm(b - a); sd = np.cross([0, 1, 0], t); sd /= np.linalg.norm(sd); up = np.cross(t, sd); m.box('dark', (a + b) / 2, (w, h, np.linalg.norm(b - a)), '', np.stack([sd, up, t], 1))
+    for f in (.2, .5, .8): c = a + (b - a) * f; [m.box('rust', (c[0], (c[1] - 4) / 2, c[2] + s * 1.2), (.35, c[1] + 2, .35), 'b') for s in (-1, 1)]
+gallery((52, 3, 14), (19, 26, -8)); gallery((-52, 2.5, 6), (-29, 17, 0)); r = np.random.default_rng(6)
+for x, z, R_, h in ((50, 6, 11, 7), (38, 14, 8, 5), (-50, 12, 9, 5.5)):
+    a = np.linspace(0, 2 * np.pi, 15); q = [(x + R_ * np.cos(t) * k, -1, z + R_ * np.sin(t) * k) for t, k in zip(a, np.r_[r.uniform(.85, 1.15, 14), 0])]; q[-1] = q[0]; [m.tri('coal', [q[i + 1], q[i], (x, h, z)]) for i in range(14)]
+save(m, 'coal')
+# 시멘트 공장 (옥계 · 어림): 사일로 · 예열탑 · 창고
+m = Mesh(); m.mat_('conc', '#b1ada3', 0, .9); m.mat_('st', '#8f979a', .3, .6); m.mat_('sheet', '#a3a9a8', .1, .8, img('roof.jpg'))
+for k in range(5): m.cyl('conc', (-30 + k * 13, -2, 0), (-30 + k * 13, 30, 0), 6, 20)
+m.box('conc', (-4, 31.6, 0), (66, 3, 7), 'b'); m.box('conc', (44, 27, -4), (13, 58, 13), 'b'); [m.box('st', (44, y, -4), (15, .5, 15)) for y in range(10, 58, 9)]; [m.cyl('st', (41 + 6 * (k % 2), 20 + k * 8, 4.5), (41 + 6 * (k % 2), 27 + k * 8, 4.5), 1.8, 12) for k in range(4)]; m.cyl('st', (54, -2, 6), (54, 66, 6), 1.7, 14, 1.2)
+m.box('sheet', (0, 5, 22), (74, 14, 18), 'b'); save(m, 'cement')
+# 신호기 (5 현시 등렬식) · 육교 20 m
+m = Mesh(); m.mat_('st', '#8b9092', .5, .5); m.mat_('bk', '#15171a', 0, .8); m.mat_('off', '#24272a', .1, .3); m.mat_('gr', '#2f9e6a', 0, .4); m.cyl('st', (0, -1, 0), (0, 4.9, 0), .075, 8); m.box('bk', (0, 4.1, .16), (.44, 1.75, .12)); [m.cyl('gr' if k == 1 else 'off', (0, 3.42 + k * .34, .2), (0, 3.42 + k * .34, .25), .105, 12) for k in range(5)]; [m.box('bk', (0, 3.56 + k * .34, .31), (.24, .02, .2)) for k in range(5)]; m.box('st', (0, 2.2, .1), (.3, .4, .03)); [m.box('st', (.22, .2 + k * .35, -.12), (.36, .03, .03)) for k in range(12)]; save(m, 'signal')
+m = Mesh(); m.mat_('st', '#7d8a90', .3, .6); m.mat_('dk', '#a9a79e', 0, .9); m.mat_('gl', '#51626a', .1, .3); m.box('dk', (0, 9.0, 0), (24, .3, 3)); m.box('st', (0, 11.8, 0), (24.4, .2, 3.4)); [m.box('gl', (0, 10.5, s * 1.45), (24, 1.9, .06)) for s in (-1, 1)]; [m.box('st', (0, 9.4, s * 1.48), (24, .5, .08)) for s in (-1, 1)]; [m.box('st', (x, 10.4, s * 1.48), (.14, 2.8, .14)) for x in np.linspace(-12, 12, 9) for s in (-1, 1)]
+for s in (-1, 1): [m.box('dk', (s * 11.6, 3.9, z), (.5, 10, .5)) for z in (-1.2, 1.2)]; [m.box('dk', (s * 11.6, .5 + k * .29, 1.6 + (29 - k) * .42), (2.0, .3, .44)) for k in range(30)]; [m.quad('st', (s * 11.6 + e, .6, 14), (s * 11.6 + e, 1.7, 14), (s * 11.6 + e, 10.2, 1.6), (s * 11.6 + e, 9.1, 1.6)) for e in (-1, 1)]; [m.quad('st', (s * 11.6 + e, 9.1, 1.6), (s * 11.6 + e, 10.2, 1.6), (s * 11.6 + e, 1.7, 14), (s * 11.6 + e, .6, 14)) for e in (-1, 1)]
+save(m, 'footbridge')
 m = Mesh(); m.mat_('w', '#e6e4dc', 0, .5); m.mat_('b', '#1f4b8f', 0, .5); m.mat_('p', '#8b9092', .6, .5); m.box('w', (0, 2.0, 0), (2.6, 1.0, .08)); m.box('b', (0, 1.62, 0), (2.62, .22, .1)); [m.cyl('p', (x, 0, 0), (x, 2.5, 0), .045, 8) for x in (-1.36, 1.36)]; save(m, 'board')
 
 # ── 식물 (내장에 없는 것만): 억새 · 단풍나무 ──

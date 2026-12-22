@@ -1,6 +1,8 @@
 """3 단계가 함께 쓰는 것 — 노선 (평면 · 종단) 계산"""
 import os, json, numpy as np, scipy.sparse as sp, scipy.ndimage as nd, osqp
 from scipy.spatial import cKDTree
+from scipy.sparse.linalg import spsolve
+from scipy.interpolate import CubicSpline
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'build'); PRJ = os.path.join(HERE, '..')
 G = json.load(open(os.path.join(OUT, 'grid.json'))); E0, N0, CELL, TILE = G['E0'], G['N0'], G['cell'], G['tile']
 SEA = 20.0                                   # 게임 높이 = 해발 + 20 (바다 밑바닥이 0 아래로 안 가게)
@@ -10,14 +12,29 @@ DEM = nd.gaussian_filter(np.load(os.path.join(OUT, 'dem8.npy')), 1.6)      # SRT
 xz = lambda c: np.array([[p[0] - E0, N0 - p[1]] for p in c])
 def dem(p): p = np.asarray(p); return nd.map_coordinates(DEM, [(p[..., 1] - GZ0) / CELL, (p[..., 0] - GX0) / CELL], order=1, mode='nearest') + SEA
 def feats(n): return json.load(open(os.path.join(OUT, n)))['features']
-def resample(P, K, step=STEP):               # 고른 간격 · 꼭짓점의 꺾임을 약 20 m 로 둥글림 (반지름 250 m 곡선이 0.8 m 만 안쪽으로)
+def resample(P, K, step=STEP):               # 고른 간격 · 꼭짓점의 꺾임만 8 m 로 둥글림 (곡선은 align 이 다시 맞춤)
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; s = np.arange(0, d[-1], 1.0)
     Q = np.stack([np.interp(s, d, P[:, i]) for i in (0, 1)], 1); R = Q.copy(); w = 60
     ext = np.r_[2 * Q[0] - Q[w:0:-1], Q, 2 * Q[-1] - Q[-2:-w - 2:-1]]
-    R = nd.gaussian_filter1d(ext, 20, axis=0)[w:-w]
+    R = nd.gaussian_filter1d(ext, 8, axis=0)[w:-w]
     d2 = np.r_[0, np.cumsum(np.hypot(*np.diff(R, axis=0).T))]; n = int(d2[-1] // step); t = np.arange(n + 1) * step
     k = np.array(K)[np.clip(np.searchsorted(d, np.interp(t, d2, s), 'right') - 1, 0, len(K) - 1)]
     return np.stack([np.interp(t, d2, R[:, i]) for i in (0, 1)], 1), k
+def align(Q, w=None, lam=90., tol=2.0):       # 평면 선형: 지도 점의 흔들림을 걷어 내고 직선 · 일정 반경 원곡선 · 완화곡선으로
+    n = len(Q); w = np.ones(n) if w is None else w; D = sp.diags([-1., 3., -3., 1.], [0, 1, 2, 3], (n - 3, n), 'csc'); om = np.ones(n - 3) * 20; r = w.copy(); X = Q.copy()
+    for it in range(40):                       # 곡률 변화 (3 차 차분) 의 L1 → 곡률이 계단 = 직선과 원곡선 · 2 m 넘게 벗어나면 지도 쪽으로 당김
+        A = (sp.diags(r) + lam * D.T @ sp.diags(om) @ D).tocsc(); X = spsolve(A, r[:, None] * Q); d3 = np.hypot(*(D @ X).T); om = 1 / np.maximum(d3, 2e-3); e = np.hypot(*(X - Q).T); r = .5 * r + .5 * w * np.maximum(1, (e / tol) ** 3)
+    g = lambda v: nd.gaussian_filter1d(np.r_[2 * v[0] - v[12:0:-1], v, 2 * v[-1] - v[-2:-14:-1]], 2.2, axis=0)[12:-12]; X = 2 * g(X) - g(g(X))      # 곡률 계단을 60 ~ 80 m 로 풂 = 완화곡선
+    return X
+def even(X, K):                               # 다시 고른 10 m 간격 (3 차 곡선을 따라)
+    c = CubicSpline(np.arange(len(X)), X); u = np.arange(0, len(X) - 1 + 1e-9, .02); q = c(u); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; t = np.arange(int(d[-1] // STEP) + 1) * STEP; v = np.interp(t, d, u); return c(v), np.asarray(K)[np.clip(v.round().astype(int), 0, len(K) - 1)]
+def curve(P, g):                              # 노선 점 사이를 지나는 매끈한 곡선 (Catmull-Rom) — lib/route.jbl 의 at() 과 같은 식
+    g = np.asarray(g, float); i = np.clip(np.floor(g).astype(int), 0, len(P) - 2); f = (g - i)[..., None]; a, b, c, d = P[np.maximum(i - 1, 0)], P[i], P[i + 1], P[np.minimum(i + 2, len(P) - 1)]
+    a = np.where((np.hypot(*(b - a).T).T > 15)[..., None] | (i == 0)[..., None], 2 * b - c, a); d = np.where((np.hypot(*(d - c).T).T > 15)[..., None] | (i >= len(P) - 2)[..., None], 2 * c - b, d)
+    return b + .5 * f * (c - a + f * (2 * a - 5 * b + 4 * c - d + f * (3 * (b - c) + d - a)))
+MOVE = []                                     # (지도의 본선 점, 옮긴 양) — 측선도 같이 옮김
+def warp(q):                                  # 본선에서 40 m 안은 그대로 따라 옮기고 80 m 에서 0
+    q = np.asarray(q, float); a = np.concatenate([m[0] for m in MOVE]); v = np.concatenate([m[1] for m in MOVE]); d, i = cKDTree(a).query(q, k=6); return q + v[i].mean(-2) * np.clip((80 - d[..., :1]) / 40, 0, 1)
 def load_legs():
     L = {}
     for f in feats('p_legs.geojson'):
@@ -41,10 +58,26 @@ def profile(P, K, gmax, fix=None):           # 종단: 땅 높이에 가깝게 �
     return z
 def route():
     L = load_legs(); out = {}
-    A, KA = resample(*L['A']); g = np.full(len(A), .0255); d = np.hypot(*(A - A[-1]).T); g[-1700:] = .0305     # 본선 25 ‰ · 황지본선 30 ‰
+    q, KA = resample(*L['A']); X = align(q); MOVE.append((q, X - q)); A, KA = even(X, KA); g = np.full(len(A), .0255); d = np.hypot(*(A - A[-1]).T); g[-1700:] = .0305     # 본선 25 ‰ · 황지본선 30 ‰
     zA = profile(A, KA, g); out['A'] = (A, zA, KA)
     prev, zp = A, zA
     for k in 'BC':
-        P, K = resample(*L[k]); t = cKDTree(prev[-90:]); d, i = t.query(P[:90]); dup = np.zeros(len(P), bool); m = int(np.argmax(d > 5.2)); dup[:m] = True   # 앞 구간의 인상선과 겹치는 부분
+        q, K = resample(*L[k]); w = np.ones(len(q)); tr = cKDTree(MOVE[-1][0][-90:]); d, i = tr.query(q[:90]); same = d < .9; same[int(np.argmin(same)) if not same.all() else 90:] = False; tq = q.copy(); m = np.nonzero(same)[0]
+        if len(m): c = curve(prev, np.linspace(len(prev) - 91, len(prev) - 1, 1801)); tq[m] = c[cKDTree(c).query(q[m] + MOVE[-1][1][-90:][i[m]])[1]]; w[m] = 60      # 겹치는 인상선은 앞 구간과 같은 자리
+        X = align(tq, w); MOVE.append((q, X - q)); P, K = even(X, K); t = cKDTree(prev[-90:]); d, i = t.query(P[:90]); d[:3] = 0; dup = np.zeros(len(P), bool); m = int(np.argmax(d > 5.2)); dup[:m] = True   # 앞 구간의 인상선과 겹치는 부분
         z = profile(P, K, .0305, (np.arange(m), zp[-90:][i[:m]])); out[k] = (P, z, K, dup); prev, zp = P, z
-    return out
+    np.savez(os.path.join(OUT, 'move.npz'), q=np.concatenate([m[0] for m in MOVE]), v=np.concatenate([m[1] for m in MOVE])); return out
+
+def ring(f):                                  # 바깥 테두리 (게임 좌표 · 본선 따라 옮김)
+    g = f['geometry']; c = g['coordinates']; return warp(xz(c[0][0] if g['type'] == 'MultiPolygon' else c[0] if g['type'] in ('Polygon', 'MultiLineString') else c))
+def real_station(nme, p, r=900):              # 이름이 맞는 (없으면 역이라고 적힌 가장 가까운) 실제 역 건물의 테두리
+    o = []
+    for f in feats('p_foot.geojson'):
+        a = f['properties']; q = None
+        if a['name'].rstrip('역') == nme and (a['name'].endswith('역') or a['cls'] == 'train_station'): q = ring(f); w = 0
+        elif a['cls'] == 'train_station' and not a['name']: q = ring(f); w = 1e4; 
+        if q is None: continue
+        d = np.hypot(*(q.mean(0) - p)); ar = np.ptp(q[:, 0]) * np.ptp(q[:, 1])
+        if d < (r if w == 0 else 160): o.append((w + d - ar * .3, len(o), q))
+    return min(o)[2] if o else None
+def real_platforms(): return [ring(f) for f in feats('p_platform.geojson')]

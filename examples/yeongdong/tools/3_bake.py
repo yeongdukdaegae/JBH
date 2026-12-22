@@ -10,8 +10,16 @@ DUP = np.concatenate([np.zeros(len(R['A'][0]), bool), R['B'][3], R['C'][3]]); NA
 # ── 땅 ──
 H = DEM + SEA; nz, nx = H.shape; X = GX0 + np.arange(nx) * CELL; ZZ = GZ0 + np.arange(nz) * CELL
 km = np.arange(len(P)) * STEP / 1000
-# 바다: 해안 가까이 해발 0.6 m 아래를 바닥으로 내림
-seaz = ZZ < P[NA + NB + 4400][1]; m = (H < SEA + .6) & seaz[:, None]; H[m] = SEA + .6 - np.minimum((SEA + .6 - H[m]) * 9, 7)
+# 바다: 높이 자료가 0.25 m 아래인 곳만 바닥으로 내림 · 그 위 (백사장 · 해발 0.3 ~ 1 m) 는 물 위로 남김
+# 자료의 해안은 백사장이 물 아래로 꺼지고 300 m 앞에 가짜 둔덕이 있음 → 해발 1.6 m 선에서의 거리로 백사장 (완만한 곳 48 m · 가파른 곳 10 m) 을 다시 만듦
+seaz = ZZ < P[NA + NB + 4400][1]; zi = np.nonzero(seaz)[0]; zs = slice(zi[0], zi[-1] + 1); h_ = H[zs]; ld, k_ = nd.label(h_ > SEA + 1.6); big = np.bincount(ld.ravel()) > 1500; big[0] = False; hard = big[ld]
+dl = nd.distance_transform_edt(~hard) * CELL; gy, gx = np.gradient(nd.gaussian_filter(h_, 2), CELL); st_ = nd.maximum_filter(np.hypot(gx, gy), 9); wb = nd.gaussian_filter(np.where(st_ > .3, 10., 48.), 6)
+wet = nd.label(~hard & (h_ < SEA + .25)); sz = np.bincount(wet[0].ravel()); sz[0] = 0; near = nd.distance_transform_edt(wet[0] != sz.argmax()) * CELL < 420      # 큰 바다와 이어진 물가만 (안쪽 낮은 논은 그대로)
+sh = ~hard & near; h_[sh] = np.where(dl < wb, SEA + 1.5 - 1.9 * dl / wb, SEA - .5 - np.minimum((dl - wb) * .06, 6.5))[sh]; print('다시 만든 해안 칸', int(sh.sum()))
+# 백사장 옆 선로: 자료 (30 m 간격) 가 남긴 넓은 둔덕을 깎아 선로에서 12 m 밖부터 3 할 비탈로 백사장까지 내림 — 객차에서 모래가 보이게
+be_ = sh & (dl < wb) & (wb > 30); db = nd.distance_transform_edt(~be_) * CELL; ds_ = nd.distance_transform_edt(~(sh & (dl > wb))) * CELL; ce = np.argwhere((db < 95) & (h_ > SEA + 1.6)); xy = np.c_[ce[:, 1] * CELL + GX0, (ce[:, 0] + zi[0]) * CELL + GZ0]; d_, i_ = cKDTree(P).query(xy)
+pr_ = np.clip(((P[i_][:, 1] - GZ0) / CELL).astype(int) - zi[0], 0, h_.shape[0] - 1), np.clip(((P[i_][:, 0] - GX0) / CELL).astype(int), 0, h_.shape[1] - 1); k = (d_ < 130) & (d_ > 11) & (ds_[ce[:, 0], ce[:, 1]] < ds_[pr_] - 9) & (K[i_] != 'tunnel') & (K[i_] != 'bridge')
+ce, tg = ce[k], np.maximum(SEA + 1.6, Z[i_[k]] - 1 - (d_[k] - 12) * .3); h_[ce[:, 0], ce[:, 1]] = np.minimum(h_[ce[:, 0], ce[:, 1]], tg); print('백사장 쪽으로 깎은 칸', int(k.sum()))
 # 굴: OSM 의 굴 구간 + 땅이 선로보다 15 m 넘게 높은 곳은 굴로 이어 붙임 (짧은 틈 메움)
 over = dem(P) - Z; K[(K == '') & (nd.minimum_filter1d(over, 5) > 15)] = 'T'
 for a in range(1, len(K) - 4):                       # 40 m 보다 짧은 틈은 굴로 이음
@@ -24,10 +32,21 @@ for a, b in runs('T'):
 ST = [('영주', 'A', .62, 0), ('문단', 'A', 9.7, 0), ('봉화', 'A', 15.4, 40), ('봉성', 'A', 26.4, 0), ('법전', 'A', 32.9, 0), ('춘양', 'A', 38.55, 40), ('녹동', 'A', 43.4, 0), ('임기', 'A', 48.25, 0), ('현동', 'A', 53.4, 30), ('분천', 'A', 59.98, 30), ('양원', 'A', 66.1, 0), ('승부', 'A', 69.83, 30),
       ('석포', 'A', 77.45, 40), ('동점', 'A', 83.5, 0), ('철암', 'A', 87.6, 60), ('백산', 'A', 92.15, 0), ('동백산', 'A', 93.95, 0), ('통리', 'A', 96.3, 60), ('심포리', 'A', 103.55, 0), ('흥전', 'A', NA * STEP / 1000 - .13, 45), ('나한정', 'B', NB * STEP / 1000 - .13, 45), ('도계', 'C', 3.87, 50),
       ('고사리', 'C', 8.6, 0), ('마차리', 'C', 13.8, 0), ('신기', 'C', 19.29, 30), ('미로', 'C', 29.0, 0), ('도경리', 'C', 32.8, 0), ('동해', 'C', 40.25, 60), ('묵호', 'C', 46.24, 45), ('옥계', 'C', 58.8, 0), ('정동진', 'C', 68.92, 60), ('안인', 'C', 76.3, 0), ('강릉', 'C', NC * STEP / 1000 - .25, 999)]
-tP = cKDTree(P); raw_ = [xz(c) for f in feats('p_rail.geojson') for c in (f['geometry']['coordinates'] if f['geometry']['type'].startswith('Multi') else [f['geometry']['coordinates']])]
+JX = [170, 9310, 11370, 16874, 18088, 18985, 19234]        # 역에서 700 m 밖의 분기 · 합류부 (노선 번호) — 역 번호 0 으로 같은 일을 함
+tP = cKDTree(P); raw_ = [warp(xz(c)) for f in feats('p_rail.geojson') for c in (f['geometry']['coordinates'] if f['geometry']['type'].startswith('Multi') else [f['geometry']['coordinates']])]
 hdg = np.concatenate([np.degrees(np.arctan2(*np.gradient(R[k][0], axis=0).T)) for k in 'ABC']); yard, YP, YZ = [], [], []
-for si, (nme, l, k_, w_) in enumerate(ST):
-    g0 = OFF[l] + int(k_ * 100); o0 = OFF[l]; o1 = o0 + {'A': NA, 'B': NB, 'C': NC}[l]; near_ = []; done = []
+# 역의 자리: 실제 승강장의 가운데 → 없으면 실제 역 건물 → 없으면 위의 어림 거리
+PL_ = real_platforms()
+for j, (nme, l, k_, w_) in enumerate(ST):
+    if nme == '강릉': continue
+    o0 = OFF[l]; n_ = {'A': NA, 'B': NB, 'C': NC}[l]; g = o0 + int(k_ * 100); q = [p for p in PL_ if np.hypot(*(p.mean(0) - P[g])) < 420]; b_ = real_station(nme, P[g]); c = np.concatenate(q).mean(0) if q else b_.mean(0) if b_ is not None else None
+    if c is not None: i = int(np.argmin(np.hypot(*(P[o0:o0 + n_] - c).T))); print(nme, '역 자리 %+d m' % ((o0 + i - g) * 10), end=' · '); ST[j] = (nme, l, min(max(i, 12), n_ - 13) / 100 + 1e-6, w_)
+base_ = []; allm = []
+def tY(m):                                             # 이웃 역 범위와 겹쳐 두 번 놓지 않게
+    if allm and np.hypot(*(np.array(allm) - m).T).min() < 1.5: return False
+    allm.append(m); return True
+for si, (nme, l, k_, w_) in list(enumerate(ST)) + [(-1, ('', 'A' if g < NA else 'C', (g - OFF['A' if g < NA else 'C']) / 100, -1)) for g in JX]:
+    g0 = OFF[l] + int(round(k_ * 100)) if si < 0 else OFF[l] + int(k_ * 100); o0 = OFF[l]; o1 = o0 + {'A': NA, 'B': NB, 'C': NC}[l]; near_ = []; done = []
     u = lambda i: np.array([np.cos(np.radians(hdg[i])), -np.sin(np.radians(hdg[i]))])
     for q in raw_:
         if len(q) < 2 or np.hypot(*(q - P[g0]).T).min() > 700: continue
@@ -36,15 +55,19 @@ for si, (nme, l, k_, w_) in enumerate(ST):
             p, p2 = [np.array([np.interp(t + e, d, q[:, j]) for j in (0, 1)]) for e in (-1, 1)]; m = (p + p2) / 2; i0, i1 = max(o0, g0 - 60), min(o1, g0 + 60); i = i0 + int(np.argmin(np.hypot(*(P[i0:i1] - m).T))); di = tP.query(m)[0]
             off = float((m - P[i]) @ u(i))
             if i in (i0, i1 - 1) or di < 2.4 or abs(off) > 48 or K[i] in 'BT' and K[i] or (done and np.hypot(*(np.array(done) - m).T).min() < 2.2): continue
-            done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]); YP.append(m); YZ.append(Z[i])
+            done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]) if tY(m) else None; YP.append(m); YZ.append(Z[i])
     c = [o for i, o in near_ if abs(i - g0) < 9]; s1 = [o for o in c if o > 0]; s2 = [-o for o in c if o < 0]
     sd, base = (1, 0) if not [o for o in s1 if o < 9] else (-1, 0) if not [o for o in s2 if o < 9] else (1, max(s1)) if len(s1) <= len(s2) else (-1, max(s2))
+    if si < 0: continue
+    base_.append([si + 1, g0, sd, float(base)])            # 승강장 쪽 (1 왼쪽 · -1 오른쪽) 과 그쪽 측선의 끝
     n_ = 6 if w_ == 0 else 10
     for i in range(max(o0 + 1, g0 - n_), min(o1 - 1, g0 + n_)):
         if K[i]: continue
         m = P[i] + u(i) * sd * (base + 3.75); yard.append([si + 1, 2, m[0], Z[i], m[1], hdg[i] + (0 if sd > 0 else 180)])
         for e in (3, 10, 17): YP.append(P[i] + u(i) * sd * (base + e)); YZ.append(Z[i])
-    for ty, e, i, yw in ((3, 13.5, g0, 90), (4, 5.2, g0 + 3, 90)): i = min(max(i, o0), o1 - 1); m = P[i] + u(i) * sd * (base + e); yard.append([si + 1, ty, m[0], Z[i], m[1], hdg[i] + yw])
+    for q in [p for p in PL_ if np.hypot(*(p.mean(0) - P[g0])) < 420] + [q for q in [real_station(nme, P[g0])] if q is not None]:
+        for p in np.vstack([q, q.mean(0)]): i = int(tP.query(p)[1]); YP.append(p); YZ.append(Z[i])
+    i = min(max(g0 + 3, o0), o1 - 1); m = P[i] + u(i) * sd * (base + 5.2); yard.append([si + 1, 4, m[0], Z[i], m[1], hdg[i] + 90])      # 역명판 (역사는 7 단계)
 up = np.full(H.shape, 1e9, np.float32); lo = np.full(H.shape, -1e9, np.float32); band = np.zeros(H.shape, bool); W = 15; ox, oz = np.meshgrid(np.arange(-W, W + 1), np.arange(-W, W + 1))
 deep = np.zeros(len(K), bool)
 for a, b in runs('T'): deep[a + 2:b - 1] = True      # 갱문에서 20 m 안쪽부터 산을 덮음 (갱문 앞이 흙에 막히지 않게)
@@ -69,6 +92,7 @@ for f in feats('p_water.geojson'):
         for h in pol[1:]: dr.polygon(px([q[:2] for q in h]), fill=0)
 wm = np.array(im); del im
 raw = np.where(wm, np.minimum(DEM + SEA, up - 3), 0).astype(np.float32); s1, s2 = nd.gaussian_filter(raw, 7), nd.gaussian_filter(wm.astype(np.float32), 7)
+wm &= ~(nd.binary_dilation(H < SEA - .5, iterations=2) & seaz[:, None])      # 바다는 tra.setSea 가 그림
 ext = nd.binary_dilation(wm, iterations=2); LV = np.where(ext, s1 / np.maximum(s2, 1e-6), 0) - 1.2; LV = np.minimum(LV, up - 2.2)
 H = np.where(wm & (H < bed.max() + 1e3), np.minimum(H, np.maximum(LV - 1.6, 0)), H)
 tr = cKDTree(P[K == '']); ii = np.argwhere(ext & band)                 # 선로 둑이 물에 잠기지 않게
@@ -86,6 +110,29 @@ def png16(a):
     ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d)); return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 16, 0, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 9)) + ch(b'IEND', b'')
 for q in glob.glob(os.path.join(PRJ, 'terrain', 'w_*.png')) + glob.glob(os.path.join(PRJ, 'models', 'water', '*.glb')): os.remove(q)
 os.makedirs(os.path.join(PRJ, 'models', 'water'), exist_ok=True); os.makedirs(os.path.join(PRJ, 'data'), exist_ok=True)
+# 물이 실제로 보이는 칸 (수면이 땅보다 높음) → 나무를 심지 않을 자리
+wet = nd.maximum_filter(ext & wnear, 3) & (LVx > H - .15); LF = np.zeros((len(P), 2), int); ci = lambda q: (np.clip(((q[..., 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[..., 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1))
+for k in 'ABC':
+    a = {'A': 0, 'B': NA, 'C': NA + NB}[k]; e = {'A': NA, 'B': NA + NB, 'C': len(P)}[k]; t = np.gradient(P[a:e], axis=0); t /= np.hypot(*t.T)[:, None]; nl = np.c_[t[:, 1], -t[:, 0]]
+    for j, sg in enumerate((1, -1)):                    # 선로에서 옆으로 물까지의 거리 (m · 99 = 없음) — 앞뒤 10 m 도 봄
+        o = np.arange(8, 99, 4); w = wet[ci(P[a:e, None] + nl[:, None] * sg * o[None, :, None])]; w = nd.maximum_filter1d(w.astype(np.uint8), 5, axis=0) > 0; LF[a:e, j] = np.where(w.any(1), o[w.argmax(1)], 99)
+def pair(j): return [v for q in rle_(LF[:, j]) for v in q]
+def rle_(v): return [(i, int(x)) for i, x in enumerate(v) if not i or x != v[i - 1]]
+gy, gx = np.gradient(H, CELL); st = nd.maximum_filter(np.hypot(gx, gy) > .14, 3); r, c = np.nonzero((wet & st)[::3, ::3]); q = np.c_[c * 3 * CELL + GX0, r * 3 * CELL + GZ0]; dw, iw = cKDTree(P).query(q); o = np.argsort(iw); o = o[dw[o] < 320]      # 비탈진 강둑의 물 (먼 숲이 걸리는 곳)
+[json.dump(v, open(os.path.join(PRJ, 'data', n), 'w'), separators=(',', ':')) for n, v in (('wet_l.json', pair(0)), ('wet_r.json', pair(1)), ('wet_c.json', [int(v) for i in o for v in (iw[i], q[i, 0], q[i, 1])]))]; print('물가 칸', len(o), 'CELL', CELL, '물가 노선 점', (LF < 99).any(1).sum())
+# 바다가 보이는 자리: 동쪽 700 m 안이 바다이고 사이의 땅이 눈 (레일 위 2.8 m) 보다 낮음 → 1 왼쪽 · -1 오른쪽 (나아가는 쪽 기준)
+SV = np.zeros(len(P), int)
+for i in range(NA + NB, len(P)):
+    if K[i] == 'T': continue
+    o = np.arange(8, 700, 8); a = min(max(i, NA + NB + 1), len(P) - 2); t = P[a + 1] - P[a - 1]; t = t / np.hypot(*t); nl = np.array([t[1], -t[0]])
+    for sg in (1, -1):
+        h = H[ci(P[i] + nl * sg * o[:, None])]; w = np.nonzero(h < SEA - .3)[0]
+        if len(w) and (w[0] == 0 or h[:w[0]].max() < Z[i] + 1.2): SV[i] = sg
+SV = np.where(nd.uniform_filter1d((SV != 0).astype(float), 15) > .4, np.sign(nd.uniform_filter1d(SV.astype(float), 15)), 0).astype(int); print('바다가 보이는 길 %.1f km' % ((SV != 0).sum() / 100))
+json.dump([v for q in rle_(SV) for v in q], open(os.path.join(PRJ, 'data', 'seaview.json'), 'w'), separators=(',', ':'))
+# 모래사장: 바다에서 90 m 안 · 해발 4 m 아래 · 완만한 물가 → tra.paint 로 칠할 자리 (24 m 마다)
+sea_ = (H < SEA - .5) & seaz[:, None] & (nd.distance_transform_edt(~((H < SEA - 4) & seaz[:, None])) < 25); gy, gx = np.gradient(H, CELL); be = (nd.distance_transform_edt(~sea_) * CELL < 90) & (H > SEA - 2.5) & (H < SEA + 4) & (np.hypot(gx, gy) < .2) & seaz[:, None]; r, c = np.nonzero(be[::3, ::3]); q = np.c_[c * 3 * CELL + GX0, r * 3 * CELL + GZ0]; dw, iw = cKDTree(P).query(q); o = np.argsort(iw); o = o[(dw[o] < 700) & (dw[o] > 14)]
+json.dump([int(v) for i in o for v in (iw[i], q[i, 0], q[i, 1])], open(os.path.join(PRJ, 'data', 'sand.json'), 'w'), separators=(',', ':')); print('모래 칠할 자리', len(o))
 N = TILE // CELL; tot = 0; top = 0; tiles = []; water = []; Q = np.round(H / HMAX * 65535 / 4) * 4       # 8.5 cm 단위 (파일이 작아짐)
 for f in feats('p_tiles.geojson'):
     c = np.array(f['geometry']['coordinates'][0]); ix, iz = int(round((c[:, 0].min() - E0) / TILE)), int(round((N0 - c[:, 1].max()) / TILE)); c0, r0 = int((ix * TILE - GX0) // CELL), int((iz * TILE - GZ0) // CELL); s = np.s_[r0:r0 + N + 1, c0:c0 + N + 1]
@@ -109,7 +156,7 @@ hd = np.concatenate([np.unwrap(np.arctan2(*np.gradient(R[k][0], axis=0).T)) for 
 v = np.minimum(3.9 * np.sqrt(1 / np.maximum(cv, 1e-5)), 90); v[NA - 1270:NA] = np.minimum(v[NA - 1270:NA], 45); v[NA - 90:NA + NB] = 25; v[NA + NB:NA + NB + 330] = np.minimum(v[NA + NB:NA + NB + 330], 40); v = nd.minimum_filter1d(np.maximum(v, 25), 9)
 dump('kinds.json', rle(code)); dump('dup.json', rle(DUP)); dump('speed.json', rle(np.floor(v / 5) * 5)); dump('water.json', water); dump('legs.json', [0, NA, NA + NB, NA + NB + NC])
 # ── 역 (이름 · 구간 · km · 정차 초 · 0 = 통과) — 없어진 역은 교행선 (측선) 자리와 옛 역 순서로 ──
-dump('yards.json', [round(float(v), 2) for q in yard for v in q]); print('역 마당 조각', len(yard))
+json.dump({'yard': [[float(v) for v in q] for q in yard], 'base': [[int(a), int(b), int(c), d] for a, b, c, d in base_], 'hdg': [float(v) for v in hdg]}, open(os.path.join(OUT, 'yard.json'), 'w')); print('역 마당 조각', len(yard))
 dump('stations.json', [x for n, l, k, w in ST for x in (n, OFF[l] + int(k * 100), w)])
 # ── 집: 가까운 노선 점 순서로 (번호 x y z 방위 가로 깊이 높이 종류) ──
 o = []; rng = np.random.default_rng(7); tP = cKDTree(P); stx = np.array([P[OFF[l] + int(k * 100)] for _, l, k, _ in ST]); tS = cKDTree(stx); seen = []
@@ -126,6 +173,6 @@ for f in feats('p_bld.geojson'):
     h = f['properties'].get('h') or 0; A_ = a * b
     kd = 5 if h > 14 or (A_ > 500 and a / b > 3.2 and h > 9) else 4 if A_ > 420 else 3 if A_ > 170 or (A_ > 90 and rng.random() < .3) else 1 + int(rng.random() < .42)
     h = max(h, {1: 3.4, 2: 3.6, 3: 6.4, 4: 6.5, 5: 24}[kd]); o.append([int(i), round(m[0], 1), round(float(y) - .3, 1), round(m[1], 1), round(float(np.degrees(np.arctan2(-u[1], u[0]))) % 180, 1), round(a, 1), round(b, 1), round(h * rng.uniform(.92, 1.1), 1), kd])
-o.sort(); dump('houses.json', [x for q in o for x in q]); import collections; print('집', len(o), collections.Counter(q[8] for q in o))
+o.sort(); json.dump([x for q in o for x in q], open(os.path.join(OUT, 'houses_raw.json'), 'w')); import collections; print('집', len(o), collections.Counter(q[8] for q in o))
 print('굴', len(runs('T')), '%.1f km' % ((K == 'T').sum() / 100), '다리', len(runs('B')), '점', len(P))
 np.savez(os.path.join(OUT, 'baked.npz'), P=P, Z=Z, K=code, H=H.astype(np.float32), NA=NA, NB=NB)

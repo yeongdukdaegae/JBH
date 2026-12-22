@@ -98,6 +98,15 @@ def path(s, g):
             if w < D.get((v, u), 1e18): k += 1; D[(v, u)] = w; pv[(v, u)] = (u, p); heapq.heappush(q, (w, k, v, u))
     raise SystemExit(f'길이 끊김: {s} → {g}')
 
+def houses(rel):                                       # 건물: 실제 윤곽 · 높이 · 종류 · 이름 · (있으면) 벽과 지붕 색
+    b = fetch(rel, 'theme=buildings/type=building', ['geometry', 'height', 'num_floors', 'subtype', 'class', 'names', 'facade_color', 'roof_color', 'roof_shape'])
+    save('bld.geojson', [({'h': r['height'] or (r['num_floors'] or 0) * 3.0, 'sub': r['subtype'] or '', 'cls': r['class'] or '', 'name': nm(r) or '', 'wall': r['facade_color'] or '', 'roof': r['roof_color'] or '', 'shape': r['roof_shape'] or ''}, shapely.from_wkb(r['geometry'])) for r in b])
+def roads(rel):                                        # 도로: 실제 중심선 · 등급 (다리 · 굴 구간 표시)
+    ok = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service')
+    r = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'names', 'subtype', 'class', 'subclass', 'road_flags'], lambda r: r['subtype'] == 'road' and r['class'] in ok and r['subclass'] not in ('driveway', 'parking_aisle'))
+    save('road.geojson', [({'cls': x['class'], 'name': nm(x) or '', 'flag': ' '.join(sorted({v for q in (x['road_flags'] or []) for v in (q['values'] or [])}))}, shapely.from_wkb(x['geometry'])) for x in r])
+def platforms(rel):                                    # 실제 승강장
+    r = fetch(rel, 'theme=base/type=infrastructure', ['geometry', 'subtype', 'class', 'names'], lambda r: r['class'] == 'platform'); save('platform.geojson', [({'name': nm(x) or ''}, shapely.from_wkb(x['geometry'])) for x in r])
 def main():
     rel = sorted(ls('release/', '/'))[-1]; print('Overture', rel)
     rail = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'names', 'subtype', 'class', 'rail_flags'], lambda r: r['subtype'] == 'rail')
@@ -119,10 +128,13 @@ def main():
     save('rail.geojson', [({'name': nm(r)}, shapely.from_wkb(r['geometry'])) for r in rail if r['class'] in ('standard_gauge', 'unknown')])
     w = fetch(rel, 'theme=base/type=water', ['geometry', 'subtype', 'class'])
     save('water.geojson', [({'sub': r['subtype'], 'cls': r['class']}, g) for r in w for g in [shapely.from_wkb(r['geometry'])] if g.geom_type in ('Polygon', 'MultiPolygon') and r['subtype'] != 'ocean'])
-    b = fetch(rel, 'theme=buildings/type=building', ['geometry', 'height', 'num_floors'])
-    save('bld.geojson', [({'h': r['height'] or (r['num_floors'] or 0) * 3.0}, shapely.from_wkb(r['geometry'])) for r in b])
+    houses(rel); roads(rel); platforms(rel)
     inf = fetch(rel, 'theme=base/type=infrastructure', ['geometry', 'subtype', 'class', 'names'], lambda r: 'station' in (r['class'] or '') or 'halt' in (r['class'] or ''))
     save('station.geojson', [({'name': nm(r), 'cls': r['class']}, shapely.from_wkb(r['geometry']).centroid) for r in inf if nm(r)])
+    # 행정구역: 시 · 군 · 읍 · 면 · 동 = 면 · 리 = 마을 점 (리 경계선은 이 자료에 없음)
+    kr = lambda r: r['country'] == 'KR'
+    save('adm.geojson', [({'name': nm(r), 'sub': r['subtype']}, shapely.from_wkb(r['geometry'])) for r in fetch(rel, 'theme=divisions/type=division_area', ['geometry', 'names', 'subtype', 'class', 'country'], kr) if r['class'] == 'land' and r['subtype'] in ('region', 'county', 'locality')])
+    save('ri.geojson', [({'name': nm(r)}, shapely.from_wkb(r['geometry'])) for r in fetch(rel, 'theme=divisions/type=division', ['geometry', 'names', 'country'], kr) if nm(r).endswith('리')])
     # 높이: 확대 13 (한 점 약 15 m)
     Z = 13; tx = lambda lo: (lo + 180) / 360 * 2 ** Z; ty = lambda la: (1 - math.asinh(math.tan(math.radians(la))) / math.pi) / 2 * 2 ** Z
     x0, x1, y0, y1 = int(tx(BB[0])), int(tx(BB[2])), int(ty(BB[3])), int(ty(BB[1]))

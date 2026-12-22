@@ -9,6 +9,7 @@ Use train call tn;
 // 빛 · 시점 — 초가을 오후 4 시 (해 각도 140) · 굴속 어둠 · 후부 객차 시점
 int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆
 float dark = 0;                       // 굴속 어둠 0 ~ 1
+float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
 float shown = -1;
 float t = 0;
 float fx = 0;                         // 선로 옆 시점의 자리
@@ -16,6 +17,8 @@ float fy = 0;
 float fz = 0;
 float fg = -999;
 int lit = 0;
+float turn = 0;                       // 바다 쪽으로 고개를 돌린 정도 -1 ~ 1
+float seat = 1;                       // 창가 시점의 자리: 1 왼쪽 · -1 오른쪽
 func look(int k){ view = k; fg = -999; }
 func sky(){
     oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
@@ -32,18 +35,22 @@ func light(){
     oje.setAmbient(0.44 - 0.33 * dark);
     shown = dark;
 }
-func float deep(float g){             // 가까운 갱문까지의 거리 (칸 = 10 m · 8 까지)
+func float deep(float g){             // 가까운 갱문까지의 거리 (칸 = 10 m · 8 까지 · 굴 밖 0)
     int k = 0;
     int i = floor(g);
+    if [rt.kind(max(0, min(rt.n - 1, i))) < 2]{ returnVal(0); }
     loop [k < 8]{
-        if [rt.kind(max(0, i - k)) < 2] or [rt.kind(min(rt.n - 1, i + k)) < 2]{ break(); }
+        if [rt.kind(max(0, i - k - 1)) < 2]{ returnVal(k + g - i); }
+        if [rt.kind(min(rt.n - 1, i + k + 1)) < 2]{ returnVal(k + 1 - g + i); }
         k += 1;
     }
-    returnVal(k);
+    returnVal(8);
 }
-func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 80 m 안쪽에서 캄캄함
-    float want = max(0, min(1, (deep(g) - 1) / 7));
+func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 50 m 안쪽에서 캄캄함
+    depth = deep(g);
+    float want = max(0, min(1, (depth - 1) / 4));
     dark += max(0 - dt * 0.9, min(dt * 0.9, want - dark));
+    if [abs(want - dark) < 0.01]{ dark = want; }              // 끝값을 꼭 맞춤 (0.9999 로 남지 않게)
     if [abs(dark - shown) > 0.02] or [dark != shown] and [dark == want]{ light(); }
     if [lit == 1]{ opx.clearLights(); lit = 0; }
     if [dark > 0.05]{                 // 객실등 불빛이 뒤 창으로 새어 나와 굴 벽을 비춤 · 붉은 후미등
@@ -67,9 +74,14 @@ func eye(float dt){
     float q = min(1, tn.v / 18);      // 흔들림: 빠를수록 (좌우 9 mm · 위아래 5 mm)
     float a = (sin(t * 212) + 0.6 * sin(t * 131)) * 0.009 * q;
     float b = sin(t * 640) * 0.003 * q + sin(t * 97) * 0.005 * q;
+    float way = rt.seaSide(floor(tn.rear()));                  // 바다가 보이면 그쪽으로 고개를 돌림 (뒤창 약 16 도 · 창가는 자리를 옮김)
+    if [tn.back == 1]{ way = 0 - way; }
+    turn += max(0 - dt * 0.35, min(dt * 0.35, way - turn));
+    if [way != 0] and [way != seat]{ seat = way; }
+    if [way == 0] and [tn.v > 0] and [rt.leg(tn.rear()) < 3]{ seat = 1; }
     tn.carAt(4);
-    if [view == 1]{ oje.setFov(58); aim(a, 2.84 + b, -11.60, a * 0.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
-    if [view == 2]{ oje.setFov(56); aim(1.12 + a, 2.6 + b, -3.75, 2.6, 2.44 + b, -4.75); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
+    if [view == 1]{ oje.setFov(58); aim(a - turn * 0.18, 2.84 + b, -11.60, a * 0.4 + turn * 2.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
+    if [view == 2]{ oje.setFov(56); aim(1.12 * seat + a, 2.6 + b, -3.75, 2.6 * seat, 2.44 + b, -4.75); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
     if [view == 3]{ oje.setFov(60); aim(a, 2.74 + b, 4.5, a * 0.5, 2.36, -8); }               // 통로에 서서 뒤를 봄
     if [view == 4]{ oje.setFov(50); aim(5.5, 6.5, -38, 0, 2.2, 6); }
     if [view == 5]{ side(); }
@@ -90,3 +102,4 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
     oje.setFov(46);
     oje.setCamera([fx, fy, fz], [rt.x, rt.y + 2, rt.z]);
 }
+func snap(float g){ dark = max(0, min(1, (deep(g) - 1) / 4)); }      // 역으로 건너뛰면 어둠을 바로 맞춤

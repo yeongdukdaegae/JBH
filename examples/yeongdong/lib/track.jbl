@@ -10,22 +10,27 @@ int BACK = 90;                        // 900 m 뒤까지 (안개가 950 m 에서
 int AHEAD = 30;                       // 300 m 앞까지 — 뒤로 달리는 구간에서는 서로 바꿈
 int a0 = 0;                           // 지금 놓인 범위 [a0, a1)
 int a1 = 0;
+int under = 0;                        // 1 = 눈이 굴속 깊은 곳
 float shine = 0;                      // 갱문 밖 빛이 하얗게 넘치는 정도 0 ~ 1
-var compound call YD;                 // 역 마당 [역 번호, 종류, x, y, z, 방위, …]
-list yFrom = [];                      // 역마다 마당 조각의 시작
+var compound call YD;                 // 역 마당 [구역, 종류, x, y, z, 방위, 가로 배율, 깊이 배율, 역 번호, 기울기, …] (구역 = 노선 1 km)
+var compound call YK;                 // 종류 이름 = 모델 파일 이름
+var compound call MS;                 // 전주 자리
+list yFrom = [];                      // 구역마다 마당 조각의 시작
 list yTo = [];
 list yOn = [];
 func load(){
     jaw.loadJson("data/yards.json", "YD");
-    int i = 1;
-    loop [i <= rt.stN]{ yFrom.add(0); yTo.add(-1); yOn.add(0); i += 1; }
-    int m = YD.length / 6;
-    int s = 0;
+    jaw.loadJson("data/yardkind.json", "YK");
+    jaw.loadJson("data/mast.json", "MS");
+    int i = 0;
+    loop [i <= rt.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); i += 1; }
+    int m = YD.length / 10;
+    int c = 0;
     i = 1;
     loop [i <= m]{
-        s = YD[i * 6 - 5];
-        if [yFrom[s] == 0]{ yFrom[s] = i; }
-        yTo[s] = i;
+        c = YD[i * 10 - 9] + 1;
+        if [yFrom[c] == 0]{ yFrom[c] = i; }
+        yTo[c] = i;
         i += 1;
     }
 }
@@ -45,6 +50,35 @@ func int hasWire(int i){
     if [i % 4 != 0] or [i + 4 >= rt.n] or [rt.dup(i) == 1]{ returnVal(0); }
     if [rt.leg(i) != rt.leg(i + 4)]{ returnVal(0); }
     returnVal(1);
+}
+func int hasFeed(int i){              // 굴속에는 급전선이 없음
+    if [rt.kind(i) == 2] or [rt.kind(i + 4) == 2]{ returnVal(0); }
+    returnVal(1);
+}
+func part(string id, string f, float x, float wide, float turn){           // 노선에서 옆으로 x (왼쪽 +)
+    oje.setModel([rt.x + x * cos(rt.yaw), rt.y, rt.z - x * sin(rt.yaw)], [wide, 1, 1], id, "models/" + f + ".glb");
+    oje.setRotation(id, [0, rt.yaw + turn, 0]);
+}
+func pole(int i){                     // data/mast.json: 전주 하나에 [모양, 옆 거리, 옆 거리, 급전선 자리] · 모양 1 외기둥 · 2 문형 (선로가 여럿인 역)
+    int m = i + 1;
+    float a = MS[m + 1];
+    float b = MS[m + 2];
+    float turn = 0;
+    if [MS[m] == 1]{
+        if [a < 0]{ turn = 180; }
+        part("po" + i, "pole", 0, abs(a) / 3.15, turn);
+    }
+    if [MS[m] == 2]{
+        part("po" + i, "leg", a, 1, 0);
+        part("pq" + i, "leg", b, 1, 0);
+        part("pb" + i, "beam", (a + b) / 2, b - a, 0);
+        part("pa" + i, "arm", 0, 1, 0);
+    }
+}
+func unpole(int i){
+    int m = i + 1;
+    if [MS[m] > 0]{ del("po" + i); }
+    if [MS[m] == 2]{ del("pq" + i); del("pb" + i); del("pa" + i); }
 }
 func int hasCover(int i){             // 갱문 안쪽 30 m
     if [rt.kind(max(0, i - 3)) < 2] or [rt.kind(min(rt.n - 1, i + 3)) < 2]{ returnVal(1); }
@@ -81,8 +115,7 @@ func add(int i){
     }
     if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{        // 전주 40 m 마다 (R 300 m 곡선에서 전차선 치우침 0.7 m)
         rt.at(i);
-        oje.setModel([rt.x, rt.y, rt.z], [1, 1, 1], "po" + i, "models/pole.glb");
-        oje.setRotation("po" + i, [0, rt.yaw, 0]);
+        pole(i);
     }
     if [hasWire(i) == 1]{
         rt.at(i);
@@ -95,6 +128,19 @@ func add(int i){
         float d = sqrt(dx * dx + dz * dz);
         oje.setModel([(rt.x + x) / 2, (rt.y + y) / 2, (rt.z + z) / 2], [1, 1, d / 40], "wi" + i, "models/wire.glb");
         oje.setRotation("wi" + i, [0 - atan2(rt.y - y, d), atan2(dx, dz), 0]);
+        if [hasFeed(i) == 1]{                                 // 급전선: 전주 머리에서 다음 전주 머리로
+            float f1 = MS[i + 4];
+            float f2 = MS[i + 8];
+            float hx = rt.x + f2 * cos(rt.yaw);
+            float hz = rt.z - f2 * sin(rt.yaw);
+            float hy = rt.y;
+            rt.at(i);
+            x = rt.x + f1 * cos(rt.yaw);
+            z = rt.z - f1 * sin(rt.yaw);
+            d = sqrt((hx - x) * (hx - x) + (hz - z) * (hz - z));
+            oje.setModel([(hx + x) / 2, (hy + y) / 2, (hz + z) / 2], [1, 1, d / 40], "fd" + i, "models/feed.glb");
+            oje.setRotation("fd" + i, [0 - atan2(hy - y, d), atan2(hx - x, hz - z), 0]);
+        }
     }
     if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{            // 역전 자리의 선로 끝 = 차막이
         rt.at(i + 0.9);
@@ -108,13 +154,50 @@ func mouth(int i, float turn){
     model("pw" + i, "exit", 2.5, 1, turn + 0.0001);             // 깊은 굴 안에서 볼 때 하얗게 넘치는 바깥 빛
     opx.setObjGlow("pw" + i, 0, true);
     oje.setObjAlpha("pw" + i, round(shine * 255));
-    float d = 1;
-    if [turn > 0]{ d = -1; }
-    bore(i, d);
+    if [under == 0]{ bore(i); } else{ ground(i, 0); }
 }
-// 갱문 안쪽 6 ~ 50 m 의 땅을 파냄 — 높이 그림이 선로 아래에서 굴 위로 올라서는 자리 (20 ~ 30 m) 가 굴을 막지 않게
+func string tile(float g){ rt.at(g); returnVal("land_" + floor(rt.x / 1024) + "_" + floor(rt.z / 1024)); }
+func float inward(int i){             // 갱문 i 에서 굴 안쪽 = 1 앞 · -1 뒤
+    if [rt.kind(i - 1) < 2]{ returnVal(1); }
+    returnVal(-1);
+}
+func ground(int i, int on){           // 갱문 i 의 땅 타일을 보이거나 숨김
+    float d = inward(i);
+    string t1 = tile(i + 0.6 * d);
+    string t2 = tile(i + 6 * d);
+    if [on == 1]{ oje.enableObj(t1); oje.enableObj(t2); } else{ oje.disableObj(t1); oje.disableObj(t2); }
+}
+// 눈이 굴속 깊이 (55 m) 들어가면 파낸 자리를 메우고 그 땅을 숨김 (바깥은 하얀 빛뿐이라 티가 나지 않음)
+//   파낸 자리를 두면 엔진이 굽은 굴의 벽 조각을 「바위 뒤」 로 보고 빼서 구멍이 남
+func sink(int want){
+    int i = a0;
+    int old = under;
+    under = want;
+    loop [i < a1]{
+        if [rt.kind(i) == 2]{
+            if [rt.kind(i - 1) < 2]{ sinkAt(i, old); }
+            if [rt.kind(i + 1) < 2]{ sinkAt(i + 1, old); }
+        }
+        i += 1;
+    }
+}
+func sinkAt(int i, int old){
+    if [under == 1]{
+        if [old == 0]{ fill(i); }
+        ground(i, 0);
+    } else{
+        ground(i, 1);
+        if [old == 1]{ bore(i); }
+    }
+}
+func fill(int i){                     // 같은 id 로 비움 — 타일이 내려가기 전에 땅에서 떼어 냄
+    tra.addRockCave("cu" + i, [0, -900, 0], [1, 1, 1], 1);
+    tra.addRockCave("cw" + i, [0, -900, 0], [1, 1, 1], 1);
+}
+// 갱문 안쪽 6 ~ 60 m 의 땅을 파냄 — 높이 그림이 선로 아래에서 굴 위로 올라서는 자리 (20 ~ 30 m) 가 굴을 막지 않게
 //   반지름 5 · 가운데 1.6 m = 앞 굴 바깥 (반폭 3.3 · 높이 6.7) 과 자갈 바닥 (-0.95) 까지 감쌈 → 파낸 벽은 굴 벽 뒤에 숨음
-func bore(int i, float d){
+func bore(int i){
+    float d = inward(i);
     rt.at(i + 0.6 * d);
     float ax = rt.x;
     float ay = rt.y + 1.6;
@@ -123,9 +206,8 @@ func bore(int i, float d){
     float bx = rt.x;
     float by = rt.y + 1.6;
     float bz = rt.z;
-    rt.at(i + 5 * d);
-    string t1 = "land_" + floor(ax / 1024) + "_" + floor(az / 1024);
-    string t2 = "land_" + floor(rt.x / 1024) + "_" + floor(rt.z / 1024);
+    string t1 = tile(i + 0.6 * d);
+    string t2 = tile(i + 6 * d);
     tra.addCave(t1, "cu" + i, 1);
     tra.caveTunnel("cu" + i, [[ax, ay, az], [bx, by, bz], [rt.x, rt.y + 1.6, rt.z]], 5, 0);
     if [t1 != t2]{                                            // 타일 경계에 걸치면 두 타일 모두
@@ -137,8 +219,7 @@ func unmouth(int i){
     del("gt" + i);
     del("pg" + i);
     del("pw" + i);
-    tra.addRockCave("cu" + i, [0, -900, 0], [1, 1, 1], 1);    // 같은 id 로 비움 — 타일이 내려가기 전에 땅에서 떼어 냄
-    tra.addRockCave("cw" + i, [0, -900, 0], [1, 1, 1], 1);
+    if [under == 0]{ fill(i); } else{ ground(i, 1); }
 }
 func glow(float k){                                           // 굴속 어둠만큼 갱문이 하얘짐
     int i = a0;
@@ -154,6 +235,7 @@ func glow(float k){                                           // 굴속 어둠�
     }
 }
 func clear(){                         // 모두 치움 (땅을 새로 부르기 전)
+    if [under == 1]{ sink(0); }
     loop [a0 < a1]{ drop(a0); a0 += 1; }
 }
 func drop(int i){                     // add 와 같은 조건으로 치움
@@ -171,8 +253,11 @@ func drop(int i){                     // add 와 같은 조건으로 치움
         if [rt.kind(i - 1) < 2]{ unmouth(i); }
         if [rt.kind(i + 1) < 2]{ unmouth(i + 1); }
     }
-    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{ del("po" + i); }
-    if [hasWire(i) == 1]{ del("wi" + i); }
+    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{ unpole(i); }
+    if [hasWire(i) == 1]{
+        del("wi" + i);
+        if [hasFeed(i) == 1]{ del("fd" + i); }
+    }
     if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{ del("sp" + i); }
 }
 func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조각은 그대로 둠
@@ -203,55 +288,103 @@ func plugs(int g){
 func plug(string id, int inside){
     if [inside == 1]{ oje.disableObj(id); } else{ oje.enableObj(id); }
 }
-// 역 마당: 측선 · 승강장 · 역사 · 역명판 — 1 km 안의 역만
+// 역 마당: 측선 · 분기기 · 승강장 · 역사 · 신호기 — 노선 1 km 구역마다 · 1.4 km 안의 구역만
 func yards(int g){
-    int s = 1;
+    int c = 1;
     int want = 0;
-    loop [s <= yOn.length]{
+    loop [c <= yOn.length]{
         want = 0;
-        if [abs(rt.ST[s * 3 - 1] - g) < 140]{ want = 1; }
-        if [want != yOn[s]]{ yard(s, want); yOn[s] = want; }
-        s += 1;
+        if [abs(c * 100 - 50 - g) < 145]{ want = 1; }
+        if [want != yOn[c]]{ yard(c, want); yOn[c] = want; }
+        c += 1;
     }
 }
-func yard(int s, int on){
-    int i = yFrom[s];
+func yard(int c, int on){
+    int i = yFrom[c];
     int p = 0;
-    int t = 0;
-    string id = "";
     string f = "";
+    string id = "";
+    float dy = 0;
     if [i == 0]{ returnVal(); }
-    loop [i <= yTo[s]]{
+    loop [i <= yTo[c]]{
         id = "yd" + i;
-        if [on == 0]{ oje.removeObj(id); }
-        if [on == 1]{
-            p = i * 6 - 6;
-            t = YD[p + 2];
-            f = "siding";
-            if [t == 2]{ f = "platform"; }
-            if [t == 3]{ f = "station"; }
-            if [t == 4]{ f = "board"; }
-            float dy = 0;
-            if [t == 1]{ dy = -0.03; }                        // 본선과 겹치는 분기 자리에서 깜박이지 않게 3 cm 낮춤
-            if [t == 3]{ dy = -0.6; }
-            if [t == 4]{ dy = 0.5; }
-            oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [1, 1, 1], id, "models/" + f + ".glb");
-            oje.setRotation(id, [0, YD[p + 6], 0]);
-            if [t == 1]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 7); }
-            if [t == 2]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 11); }
-            if [t == 3]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 25); }      // 역 앞마당 반지름 25 m
-            if [t == 4]{ name(s, p); }
+        p = i * 10 - 10;
+        f = YK[YD[p + 2]];
+        if [on == 0]{
+            oje.removeObj(id);
+            if [f == "board"]{ oje.removeObj("nm" + YD[p + 9]); oje.removeObj("nn" + YD[p + 9]); }
+            if [signH(f) > 0]{ oje.removeObj("sg" + YD[p + 9]); }
+            if [f == "poem"]{ oje.removeObj("pm1"); oje.removeObj("pm2"); }
+        } else{
+            dy = 0;
+            if [f == "siding"]{ dy = -0.03; }                 // 본선과 겹치는 분기 자리에서 깜박이지 않게 3 cm 낮춤
+            if [f == "board"]{ dy = 0.5; }                    // 승강장 윗면
+            if [f == "switch"]{ f = "sw/sw_" + YD[p + 1]; }
+            if [f == "town"]{ f = "sw/tw_" + YD[p + 1]; }     // 마을 길 · 논밭
+            if [f == "build"]{ f = "sw/bd_" + YD[p + 1]; }    // 실제 윤곽의 건물
+            if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; }
+            if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
+            oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");
+            oje.setRotation(id, [YD[p + 10], YD[p + 6], 0]);
+            if [f == "siding"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 7); }
+            if [f == "platform"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 11); }
+            if [signH(f) > 0]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], max(12, 25 * min(1, signZ(f) / 4))); sign(f, p); }      // 역 앞마당 (작은 역은 12 m)
+            if [f == "coal"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 62); }
+            if [f == "board"]{ name(p); }
+            if [f == "poem"]{ poem(p); }
         }
         i += 1;
     }
-    if [on == 0]{ oje.removeObj("nm" + s); oje.removeObj("nn" + s); }
 }
-func name(int s, int p){              // 역명판 글자 (앞뒤)
+// 역사 간판의 자리: 높이 · 앞으로 나온 거리 · 왼쪽 치우침 (tools/5_models.py 의 간판 상자에 맞춤)
+func float signH(string f){
+    if [f == "st_big"]{ returnVal(9.75); }
+    if [f == "st_mid"]{ returnVal(4.2); }
+    if [f == "st_small"] or [f == "st_seung"] or [f == "st_wood"]{ returnVal(3.0); }
+    if [f == "st_halt"]{ returnVal(2.5); }
+    if [f == "st_yang"]{ returnVal(2.32); }
+    returnVal(0);
+}
+func float signZ(string f){
+    if [f == "st_big"]{ returnVal(9.13); }
+    if [f == "st_mid"]{ returnVal(5.9); }
+    if [f == "st_small"] or [f == "st_seung"]{ returnVal(4.94); }
+    if [f == "st_wood"]{ returnVal(4.42); }
+    returnVal(1.67);
+}
+func float signX(string f){
+    if [f == "st_small"]{ returnVal(-2); }
+    if [f == "st_seung"]{ returnVal(-1.5); }
+    if [f == "st_wood"]{ returnVal(2.2); }
+    returnVal(0);
+}
+func paint(int p, float u, float h, float w, string t, string id, float size, string col){      // 모델 p 의 앞면에 글자
+    float a = YD[p + 6];
+    float x = u * YD[p + 7];
+    float z = w * YD[p + 8] + 0.03;
+    oje.setText([YD[p + 3] + cos(a) * x + sin(a) * z, YD[p + 4] + h, YD[p + 5] - sin(a) * x + cos(a) * z], t, id, size, 0.02, col);
+    oje.setRotation(id, [0, a, 0]);
+}
+func sign(string f, int p){
+    int k = YD[p + 9];
+    string col = "#f1efe6";
+    float size = 0.42;
+    if [f == "st_big"]{ size = 1.0; }
+    if [f == "st_mid"]{ size = 0.7; }
+    if [f == "st_yang"] or [f == "st_wood"]{ col = "#23282c"; size = 0.3; }
+    paint(p, signX(f), signH(f), signZ(f), rt.ST[k * 3 - 2] + "역", "sg" + k, size, col);
+}
+func poem(int p){                     // 승부역 바위의 글귀
+    paint(p, 0, 1.75, 0.34, "하늘도 세 평", "pm1", 0.34, "#2c2f2d");
+    paint(p, 0, 1.15, 0.34, "꽃밭도 세 평", "pm2", 0.34, "#2c2f2d");
+}
+func name(int p){                     // 역명판 글자 (앞뒤)
+    int k = YD[p + 9];
     float a = YD[p + 6];
     float x = YD[p + 3];
     float z = YD[p + 5];
-    oje.setText([x + 0.07 * sin(a), YD[p + 4] + 2.62, z + 0.07 * cos(a)], rt.ST[s * 3 - 2], "nm" + s, 0.55, 0.02, "#20252a");
-    oje.setRotation("nm" + s, [0, a, 0]);
-    oje.setText([x - 0.07 * sin(a), YD[p + 4] + 2.62, z - 0.07 * cos(a)], rt.ST[s * 3 - 2], "nn" + s, 0.55, 0.02, "#20252a");
-    oje.setRotation("nn" + s, [0, a + 180, 0]);
+    oje.setText([x + 0.07 * sin(a), YD[p + 4] + 2.62, z + 0.07 * cos(a)], rt.ST[k * 3 - 2], "nm" + k, 0.55, 0.02, "#20252a");
+    oje.setRotation("nm" + k, [0, a, 0]);
+    oje.setText([x - 0.07 * sin(a), YD[p + 4] + 2.62, z - 0.07 * cos(a)], rt.ST[k * 3 - 2], "nn" + k, 0.55, 0.02, "#20252a");
+    oje.setRotation("nn" + k, [0, a + 180, 0]);
 }

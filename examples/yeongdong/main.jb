@@ -11,10 +11,12 @@ Use plants call pl;
 Use track call tk;
 Use train call tn;
 Use stage call st;
+Use menu call mn;
 // 영동선 — 구 황지본선 (통리 · 심포리 · 흥전 · 나한정) 을 지나 영주에서 강릉까지 · 후부 객차 시점 · 1 단위 = 1 m
-//   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · N / P = 다음 / 앞 역으로 · ↑ ↓ = 시간 빠르기 · H = 글자 숨김
+//   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · N / P = 다음 / 앞 역으로 · ↑ ↓ = 배속 1 ~ 16 · H = 글자 숨김
+//   처음에 종이 시각표에서 설 역을 고르고 출발 · 시간은 실제와 같이 흐름 (제한 속도 · 견인력 · 기울기 = lib/train.jbl)
 //   x = 동쪽 · z = 남쪽 · y = 해발 + 20 · data/ terrain/ models/ 는 tools/ 의 1 ~ 5 단계가 만듦
-int fast = 1;                         // 시간 빠르기 1 · 2 · 4 · 8
+int fast = 1;                         // 배속 1 · 2 · 4 · 8 · 16 (1 = 실제 시간)
 int hud = 1;
 int cell = -999;                      // 마지막으로 둘레를 손본 노선 번호
 int far = -999;
@@ -25,7 +27,7 @@ int now = 1;                          // 지금 · 바로 앞에 지난 역
 func around(int g){
     int a = g - tk.BACK;
     int b = g + tk.AHEAD;
-    if [tn.back == 1]{ a = g - 30; b = g + 90; }              // 뒤로 달릴 때는 뒤창이 앞을 봄
+    if [tn.back == 1]{ b = g + 90; }                       // 뒤로 달릴 때는 뒤창이 앞을 봄 (뒤 90 은 겹치는 구간 A 의 선로까지)
     gd.clearTo(max(0, a - 10), g + 330);
     if [abs(g - far) >= 5]{
         far = g;
@@ -35,6 +37,7 @@ func around(int g){
         gd.houses(a - 5, b + 40);
     }
     tk.span(max(0, a), min(rt.n, b));
+    if [tk.under == 1]{ tk.sink(1); }
     pl.plantTo(max(0, a), b + 25);
     tk.plugs(g);
 }
@@ -47,6 +50,7 @@ func go(int k){                       // 역 k 로 바로
     gd.world();                       // 그 자리의 타일을 바로 불러옴 (겹 · 식생 명령은 월드가 기억함)
     gd.resetClear();
     pl.resetPlants();
+    st.snap(tn.rear());
     now = k;
     cell = -999;
     far = -999;
@@ -61,13 +65,13 @@ func keys(){
     }
     if [jaw.isKeyInput("n")]{ any = 1; if [press == 0] and [now < m]{ go(now + 1); } }
     if [jaw.isKeyInput("p")]{ any = 1; if [press == 0] and [now > 1]{ go(now - 1); } }
-    if [jaw.isKeyInput("up")]{ any = 1; if [press == 0]{ fast = min(8, fast * 2); } }
-    if [jaw.isKeyInput("down")]{ any = 1; if [press == 0]{ fast = max(1, fast / 2); } }
+    if [jaw.isKeyInput("up")]{ any = 1; if [press == 0]{ fast = min(16, fast * 2); } }
+    if [jaw.isKeyInput("down")]{ any = 1; if [press == 0]{ fast = max(1, floor(fast / 2)); } }
     if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; } }
     press = any;
 }
 func label(){
-    if [hud == 0]{ obj.info.Text = " "; obj.help.Text = " "; returnVal(); }
+    if [hud == 0]{ obj.info.Text = " "; obj.ri.Text = " "; obj.help.Text = " "; returnVal(); }
     float g = tn.rear();
     int m = rt.stN;
     loop [now < m] and [rt.ST[min(m, now + 1) * 3 - 1] <= g + 6]{ now += 1; }
@@ -76,7 +80,8 @@ func label(){
     if [now == m]{ a = "종착"; }
     rt.at(g);
     obj.info.Text = rt.ST[now * 3 - 2] + "  ·  " + a + "  ·  " + round(tn.v * 3.6) + " km/h  ·  해발 " + round(rt.y - 20) + " m  ·  " + round(g / 10) / 10 + " km  ·  ×" + fast;
-    obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · N P 역 · ↑ ↓ 빠르기 · H 숨김";
+    obj.ri.Text = rt.ri(max(0, floor(g)));                    // 지금 지나는 리 (data/ri.json)
+    obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · N P 역 · 위 아래 화살표 배속 · H 숨김";
 }
 
 run{
@@ -87,16 +92,20 @@ run{
     jaw.setFps(60);
     rt.load();
     gd.load();
+    pl.load();
     tk.load();
     tn.build();
     st.sky();
+    gd.world();
+    gd.land();                        // 겹을 먼저 (모래를 칠하는 명령이 겹 4 를 씀)
     go(1);
-    gd.land();
     pl.far();
     pl.kinds();
     pl.grass();
     oje.setText([0, 330], " ", "info", 22, true, "#ffffff");
+    oje.setText([0, 300], " ", "ri", 20, true, "#ffffff");
     oje.setText([0, -336], " ", "help", 16, true, "#ffffff");
+    mn.open();
     float last = jaw.nowTime;
     float dt = 0;
     float lt = 0;
@@ -106,16 +115,19 @@ run{
         dt = min(0.1, jaw.nowTime - last);
         last = jaw.nowTime;
         i = 0;
-        loop [i < fast]{ tn.run_(dt); i += 1; }
+        if [mn.on == 1]{ if [mn.step() == 1]{ tn.jump(1); } }      // 고른 역으로 다음 정차를 다시 찾음
+        if [mn.on == 0]{ loop [i < fast]{ tn.run_(dt); i += 1; } }
         g = floor(tn.rear());
         if [g != cell]{ cell = g; around(g); }
         tn.place();
         st.tunnel(tn.rear(), dt * fast);
         tk.glow(st.dark);
+        if [tk.under == 0] and [st.depth > 5.5] and [st.dark == 1]{ tk.sink(1); }
+        if [tk.under == 1] and [st.depth < 5.2]{ tk.sink(0); }
         st.eye(dt);
-        keys();
+        if [mn.on == 0]{ keys(); }
         lt -= dt;
-        if [lt <= 0]{ lt = 0.25; label(); }
+        if [lt <= 0] and [mn.on == 0]{ lt = 0.25; label(); }
         oje.waitF(1);
     }
 }

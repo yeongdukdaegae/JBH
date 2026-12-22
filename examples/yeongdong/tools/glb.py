@@ -29,7 +29,7 @@ class Mesh:
             if m not in s.mat: s.mat[m] = o.mat[m]; s.m[m] = [[], [], []]
             for v, n, t in zip(*q): s.m[m][0].append((v @ R.T + np.array(off)).astype(np.float32)); s.m[m][1].append((n @ R.T).astype(np.float32)); s.m[m][2].append(t)
     def save(s, path):
-        J = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': []}], 'materials': [], 'accessors': [], 'bufferViews': [], 'buffers': []}; B = bytearray(); T = 0
+        J = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': [0]}], 'nodes': [{'mesh': 0}], 'meshes': [{'primitives': []}], 'materials': [], 'accessors': [], 'bufferViews': [], 'buffers': []}; B = bytearray(); T = 0; seen = {}
         def view(b, tgt=None):
             while len(B) % 4: B.append(0)
             J['bufferViews'].append({'buffer': 0, 'byteOffset': len(B), 'byteLength': len(b), **({'target': tgt} if tgt else {})}); B.extend(b); return len(J['bufferViews']) - 1
@@ -44,7 +44,9 @@ class Mesh:
             M = {'name': m, 'pbrMetallicRoughness': {'baseColorFactor': lin + [1 if al is None else al], 'metallicFactor': me, 'roughnessFactor': ro}, 'doubleSided': dbl}
             if al is not None: M['alphaMode'] = 'BLEND'
             if tex:
-                J.setdefault('images', []).append({'bufferView': view(tex), 'mimeType': 'image/png' if tex[:4] == b'\x89PNG' else 'image/jpeg'}); J.setdefault('textures', []).append({'source': len(J['images']) - 1}); M['pbrMetallicRoughness']['baseColorTexture'] = {'index': len(J['textures']) - 1}
+                if tex not in seen:                          # 같은 그림은 한 번만 담음
+                    J.setdefault('images', []).append({'bufferView': view(tex), 'mimeType': 'image/png' if tex[:4] == b'\x89PNG' else 'image/jpeg'}); J.setdefault('textures', []).append({'source': len(J['images']) - 1}); seen[tex] = len(J['textures']) - 1
+                M['pbrMetallicRoughness']['baseColorTexture'] = {'index': seen[tex]}
             J['materials'].append(M); J['meshes'][0]['primitives'].append({'attributes': acc, 'indices': len(J['accessors']) - 1, 'material': len(J['materials']) - 1})
         while len(B) % 4: B.append(0)
         J['buffers'] = [{'byteLength': len(B)}]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)

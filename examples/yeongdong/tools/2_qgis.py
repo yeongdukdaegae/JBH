@@ -38,8 +38,12 @@ corridor = buf(RAD + 40)
 write(near('rail.geojson', 60), 'p_rail.geojson')
 write(near('water.geojson', 1500), 'p_water.geojson')
 write(near('station.geojson', 400), 'p_station.geojson')
+write(near('adm.geojson', 50), 'p_adm.geojson'); write(near('ri.geojson', 3000), 'p_ri.geojson')      # 행정구역 (6 단계)
 h = near('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
 write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
+write(h, 'p_foot.geojson')                                              # 실제 윤곽 그대로
+write(near('road.geojson', 330), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
+write(near('platform.geojson', 150), 'p_platform.geojson')                 # 실제 승강장
 # 타일: 원점에 맞춘 격자에서 버퍼에 걸친 칸만
 r = corridor.extent(); a = lambda v, o, up: o + (int((v - o) // TILE) + up) * TILE
 box = (a(r.xMinimum(), E0, 0), a(r.xMaximum(), E0, 1), a(r.yMinimum(), N0, 0), a(r.yMaximum(), N0, 1))

@@ -38,12 +38,21 @@ func grass(){
     tra.setGrassColor("land", 2, "#b4ae96");
     tra.setGrassWind("land", [1, 0.4], 0.22);
 }
+var compound call WETL;               // 왼쪽 물까지의 옆 거리 [시작 번호, m, …] · 99 = 없음
+var compound call WETR;               // 오른쪽
+int reach = 99;                       // 지금 심는 쪽에서 물까지의 거리
+func load(){ jaw.loadJson("data/wet_l.json", "WETL"); jaw.loadJson("data/wet_r.json", "WETR"); }
 func put(float x, float z, string id, float n, float r){
+    float dx = x - rt.x;
+    float dz = z - rt.z;
+    if [sqrt(dx * dx + dz * dz) + r > reach]{ returnVal(); }                   // 물 위에는 심지 않음
     tra.setPoliagePoint([x, z], n, r, id);
 }
 // 노선 번호 i 의 한쪽 (s = 1 왼쪽 · -1 오른쪽) 에 층을 지어 심음: 12 m 덤불 · 억새 → 19 m 어린나무 · 단풍 → 34 m · 62 m 숲
 func side(int i, float s){
+    if [rt.seaSide(i) == s]{ returnVal(); }                                    // 바다가 보이는 쪽은 비워 둠
     rt.at(i);
+    if [s > 0]{ reach = rt.find(WETL, i); } else{ reach = rt.find(WETR, i); }
     float ux = cos(rt.yaw) * s;
     float uz = 0 - sin(rt.yaw) * s;
     float x = rt.x;

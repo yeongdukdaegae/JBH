@@ -14,9 +14,19 @@ int h1 = 1;
 int c1 = -1;                          // 비워 둔 데까지의 노선 번호
 int seaOn = 0;
 list wOn = [];                        // 켜 둔 강 (0 · 1)
+var compound call WCELL;              // 강둑의 물 칸 = [노선 번호, x, z, …]
+var compound call SAND;               // 모래 자리 [노선 번호, x, z, …]
+int sn = 0;
+int s1 = 0;
+int wn = 0;
+int w1 = 0;                           // 다음에 치울 칸
 func load(){
     jaw.loadJson("data/water.json", "WT");
     jaw.loadJson("data/houses.json", "HS");
+    jaw.loadJson("data/clear.json", "WCELL");
+    jaw.loadJson("data/sand.json", "SAND");
+    sn = SAND.length / 3;
+    wn = WCELL.length / 4;
     hn = HS.length / 9;
     int i = 1;
     loop [i <= WT.length / 2]{ wOn.add(0); i += 1; }
@@ -31,6 +41,7 @@ func land(){
     tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
     tra.addLayer("land", 3, "terra/rock.png", 11);
     tra.setLayerRule("land", 3, [21, 1400], [43, 90]);        // 43 도부터 바위 — 깎기 비탈 (44 도) 이 걸림
+    tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clearTo)
     tra.setCliffTexture("land", "terra/rock.png", 52);
 }
 // 선로 둘레 9 m 는 나무를 심지 않음 (차량 한계 1.8 m + 수관) — 앞쪽 b 번까지 미리 등록
@@ -42,12 +53,35 @@ func clearTo(int a, int b){
         if [rt.kind(i) < 2]{
             p = i * 3;
             tra.clearArea("land", [rt.R[p + 1], rt.R[p + 3]], 9);
+            if [i % 3 == 0] and [rt.seaSide(i) != 0]{         // 바다 전망: 선로와 바다 사이의 나무를 치움 (150 m 까지)
+                rt.at(i);
+                float u = rt.seaSide(i);
+                tra.clearArea("land", [rt.x + cos(rt.yaw) * u * 35, rt.z - sin(rt.yaw) * u * 35], 30);
+                tra.clearArea("land", [rt.x + cos(rt.yaw) * u * 95, rt.z - sin(rt.yaw) * u * 95], 40);
+            }
         }
         i += 1;
     }
+    if [w1 == 0] or [a > c1 + 1]{                             // 건너뛴 뒤: a 부터 다시 찾음
+        w1 = 1;
+        loop [w1 <= wn] and [WCELL[min(w1, wn) * 4 - 3] < a]{ w1 += 1; }
+    }
+    loop [w1 <= wn] and [WCELL[min(w1, wn) * 4 - 3] <= b]{     // 강둑의 물 위 나무를 치움
+        tra.clearArea("land", [WCELL[w1 * 4 - 2], WCELL[w1 * 4 - 1]], WCELL[w1 * 4]);
+        w1 += 1;
+    }
+    if [s1 == 0] or [a > c1 + 1]{                             // 모래사장
+        s1 = 1;
+        loop [s1 <= sn] and [SAND[min(s1, sn) * 3 - 2] < a]{ s1 += 1; }
+    }
+    loop [s1 <= sn] and [SAND[min(s1, sn) * 3 - 2] <= b]{
+        tra.paint("land", 4, [SAND[s1 * 3 - 1], SAND[s1 * 3]], 22, 0.9);
+        tra.clearArea("land", [SAND[s1 * 3 - 1], SAND[s1 * 3]], 18);
+        s1 += 1;
+    }
     c1 = max(c1, b);
 }
-func resetClear(){ c1 = -1; }
+func resetClear(){ c1 = -1; w1 = 0; s1 = 0; }
 // 강: 카메라 1.5 km 안의 타일만
 func water(float x, float z){
     int i = 1;
@@ -73,7 +107,7 @@ func water(float x, float z){
 }
 // 바다: 동해 → 강릉 (해발 + 20 이 수면) — 산속에서는 끔
 func sea(int g){
-    if [g > 23400] and [seaOn == 0]{                          // 구간 C 의 43 km = 동해항 언저리
+    if [g > 14600] and [seaOn == 0]{                          // 도경리 지나 동해항 언저리
         tra.setSea("sea", 20, "#2c5560", 9);
         tra.setWave("sea", 0.5, 200, 7, 0.4);                 // 가을 동해 잔물결 0.5 m
         seaOn = 1;

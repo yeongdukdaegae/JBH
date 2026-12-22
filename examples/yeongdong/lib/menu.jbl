@@ -1,0 +1,114 @@
+Lib id menu;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+Use Canvas call can;
+Use route call rt;
+// 출발 전 메뉴 — 종이 시각표에서 설 역을 켜고 끔 (칸을 누름) · 4 줄 × 8 칸 = 영주를 뺀 32 역
+//   그림은 images/ (tools/4_textures.py) · 종이 1200 × 660 · 칸 283.75 × 57 · 첫 칸의 왼쪽 위 (32, 105)
+int on = 0;
+int held = 0;
+list btn = ["mbase", "mall", "mnone"];
+list btnT = ["처음대로", "모두 섬", "모두 통과"];
+func pic(string id, float x, float y, float w, float h, string f, float pw, float ph){
+    oje.setObject([x, y], id, [w, h], "#ffffff");
+    mag.setObjTexture(id, f, [0, 0], [pw, ph]);
+}
+func float cx(int k){ returnVal(-568 + 283.75 * (floor((k - 2) / 8) + 0.5)); }
+func float cy(int k){ returnVal(225 - 57 * ((k - 2) % 8 + 0.5)); }
+func open(){
+    int k = 2;
+    int m = rt.stN;
+    on = 1;
+    mag.importFile("images/paper.png") save as ("paper.png");
+    mag.importFile("images/pick.png") save as ("pick.png");
+    mag.importFile("images/tog_on.png") save as ("tog_on.png");
+    mag.importFile("images/tog_off.png") save as ("tog_off.png");
+    mag.importFile("images/btn.png") save as ("btn.png");
+    mag.importFile("images/go.png") save as ("go.png");
+    pic("mpaper", 0, 0, 1200, 660, "paper.png", 1200, 660);
+    oje.setText([0, 278], "영동선  영주 → 강릉   ·   설 역을 고르세요", "mtitle", 30, false, "#4a3626");
+    oje.setText([0, 244], "흥전 · 나한정은 앞뒤를 바꾸는 역이라 늘 섭니다", "msub", 16, false, "#7a6248");
+    loop [k <= m]{
+        pic("mp" + k, cx(k), cy(k), 276, 52, "pick.png", 276, 52);
+        oje.setText([cx(k) - 62, cy(k)], rt.ST[k * 3 - 2], "mn" + k, 23, false, "#3b2c20");
+        pic("mt" + k, cx(k) + 84, cy(k), 72, 34, "tog_off.png", 72, 34);
+        show(k);
+        k += 1;
+    }
+    k = 1;
+    loop [k <= 3]{
+        pic(btn[k], -470 + (k - 1) * 206, -268, 190, 52, "btn.png", 190, 52);
+        can.setasButton(btn[k]);
+        oje.setText([-472 + (k - 1) * 206, -267], btnT[k], btn[k] + "t", 20, false, "#4a3626");
+        k += 1;
+    }
+    pic("mgo", 440, -268, 230, 60, "go.png", 230, 60);
+    can.setasButton("mgo");
+    oje.setText([437, -266], "출발  (Enter)", "mgot", 24, true, "#f6ecd8");
+    oje.setText([165, -267], " ", "mcnt", 20, false, "#4a3626");
+    count();
+}
+func show(int k){                     // 켜진 칸은 붉은 연필로 칠한 듯 · 토글 종이를 뒤집음
+    if [rt.SW[k] > 0]{
+        mag.setObjTexture("mt" + k, "tog_on.png", [0, 0], [72, 34]);
+        oje.setObjAlpha("mp" + k, 255);
+    } else{
+        mag.setObjTexture("mt" + k, "tog_off.png", [0, 0], [72, 34]);
+        oje.setObjAlpha("mp" + k, 0);
+    }
+    if [rt.fixed(k) == 1]{ oje.setObjAlpha("mt" + k, 130); }
+}
+func count(){
+    int k = 2;
+    int c = 0;
+    int m = rt.stN;
+    loop [k <= m]{ if [rt.SW[k] > 0]{ c += 1; } k += 1; }
+    obj.mcnt.Text = "서는 역 " + c + " 곳";
+}
+func all(int want){                   // 1 모두 · 0 통과 · 2 처음대로
+    int k = 2;
+    int m = rt.stN;
+    int w = 0;
+    loop [k <= m]{
+        w = want;
+        if [want == 2]{ w = 0; if [rt.ST[k * 3] > 0]{ w = 1; } }
+        rt.setStop(k, w);
+        show(k);
+        k += 1;
+    }
+    count();
+}
+func toggle(int k){
+    if [rt.SW[k] > 0]{ rt.setStop(k, 0); } else{ rt.setStop(k, 1); }
+    show(k);
+    count();
+}
+func int step(){                      // 출발을 누르면 1
+    int down = can.ScreenClicked;
+    if [down == 1] and [held == 0]{   // 누른 순간 · 누른 자리의 칸
+        int c = floor((can.MouseX + 568) / 283.75);
+        int r = floor((225 - can.MouseY) / 57);
+        if [c >= 0] and [c < 4] and [r >= 0] and [r < 8]{ if [c * 8 + r + 2 <= rt.stN]{ toggle(c * 8 + r + 2); } }
+    }
+    held = down;
+    if [can.obj.mbase.IsButtonClicked]{ all(2); }
+    if [can.obj.mall.IsButtonClicked]{ all(1); }
+    if [can.obj.mnone.IsButtonClicked]{ all(0); }
+    if [can.obj.mgo.IsButtonClicked] or [jaw.isKeyInput("enter")]{ close(); returnVal(1); }
+    returnVal(0);
+}
+func close(){
+    int k = 2;
+    int m = rt.stN;
+    on = 0;
+    loop [k <= m]{ oje.removeObj("mp" + k); oje.removeObj("mn" + k); oje.removeObj("mt" + k); k += 1; }
+    k = 1;
+    loop [k <= 3]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    oje.removeObj("mpaper");
+    oje.removeObj("mtitle");
+    oje.removeObj("msub");
+    oje.removeObj("mgo");
+    oje.removeObj("mgot");
+    oje.removeObj("mcnt");
+}

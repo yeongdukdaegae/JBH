@@ -63,6 +63,42 @@ def wall():                                   # 집 벽: 창 둘 · 문 하나 (
         d.rectangle((x0 - 4, y0 - 4, x1 + 4, y1 + 4), fill=(150, 146, 138)); d.rectangle((x0, y0, x1, y1), fill=(62, 70, 74)); d.line(((x0 + x1) / 2, y0, (x0 + x1) / 2, y1), fill=(150, 146, 138), width=4)
     d.rectangle((0, 238, 255, 255), fill=(120, 114, 106)); jpg(np.asarray(im), 'wall.jpg')
 wall()
+def facades():                                 # 건물 벽: 가로 4 칸 (3.2 m) × 세로 4 층 (3 m) · 이음매 없이 되풀이 · 밝은 회색으로 그려 벽 색을 곱함
+    S = 64; W = 4 * S
+    for n, sd in (('apt', 1), ('flat', 2), ('office', 3), ('shed', 4)):
+        r = np.random.default_rng(sd); a = np.full((W, W, 3), 226.) + (noise(W, 9, sd)[..., None] - .5) * 26 + r.normal(0, 3, (W, W, 1))
+        def box(x0, y0, x1, y1, c): a[y0:y1, x0:x1] = np.array(c) + r.normal(0, 3, (y1 - y0, x1 - x0, 1))
+        if n == 'shed':                        # 골판 벽 + 높은 띠창
+            a *= (.9 + .1 * np.sign(np.sin(np.arange(W) * 2 * np.pi / 16)))[None, :, None]; box(0, 14, W, 30, (74, 82, 86)); [box(x, 14, x + 3, 30, (170, 170, 166)) for x in range(0, W, 32)]
+        else:
+            for f in range(4):
+                y = f * S; box(0, y, W, y + 4, (176, 174, 168))                                   # 층 사이 띠
+                for b in range(4):
+                    x = b * S; k = r.random(); g = np.array((58, 66, 72)) * (.8 + .5 * r.random()); g = np.array((196, 178, 132)) if k < .07 else np.array((128, 144, 154)) if k < .24 else g      # 불 켠 창 조금 · 하늘 비친 창
+                    if n == 'apt': box(x + 3, y + 12, x + 61, y + 40, g); box(x + 31, y + 12, x + 33, y + 40, (190, 190, 186)); box(x + 1, y + 40, x + 63, y + 56, (206, 204, 198)); [box(x + q, y + 42, x + q + 1, y + 55, (150, 150, 146)) for q in range(5, 62, 6)]; box(x, y + 4, x + 3, y + 64, (188, 186, 180)); box(x + 3, y + 8, x + 61, y + 12, (120, 119, 115))
+                    elif n == 'flat': box(x + 12, y + 16, x + 52, y + 44, (196, 194, 188)); box(x + 14, y + 18, x + 50, y + 42, g); box(x + 31, y + 18, x + 33, y + 42, (190, 190, 186)); box(x + 10, y + 44, x + 54, y + 47, (150, 148, 142))
+                    else: box(x, y + 14, x + 64, y + 46, g); [box(x + q, y + 14, x + q + 2, y + 46, (168, 170, 170)) for q in (0, 21, 42)]
+        jpg(a, f'fc_{n}.jpg', 80)
+def road():                                    # 찻길 한 장: 가로 = 길 폭 · 세로 = 8 m (노란 가운뎃줄 · 흰 가장자리 줄)
+    a = np.full((128, 128, 3), 96.) + (noise(128, 5, 9)[..., None] - .5) * 22 + np.random.default_rng(9).normal(0, 6, (128, 128, 1)); a[:, 62:65] = (176, 150, 72); a[:, 5:7] = a[:, 121:123] = (186, 184, 178); jpg(a, 'road.jpg', 85)
 def roof():                                   # 골 슬레이트 · 기와: 세로 골 + 가로 이음
     x = np.arange(256); g = (.86 + .14 * np.sin(x * 2 * np.pi / 16))[None, :] * np.where((np.arange(256) % 64) < 3, .72, 1)[:, None] * (1 + .22 * (noise(256, 9, 51) - .5)); jpg(np.repeat((g * 205)[..., None], 3, 2), 'roof.jpg')
-roof(); print(sorted(os.listdir(os.path.join(P, 'terra'))))
+roof()
+def paper():                                  # 출발 전 메뉴: 바랜 시각표 종이 · 종이 토글 (켬 / 끔) · 도장 단추
+    r = np.random.default_rng(61); w, h = 1200, 660; f = nd.gaussian_filter(r.random((h, w)), 1.1); f = (f - f.mean()) / f.std(); c = nd.gaussian_filter(r.random((h, w)), 90); c = (c - c.min()) / (c.max() - c.min()); y, x = np.mgrid[:h, :w]
+    a = np.array(hexs('#e4d9bd')[0])[None, None] * (1 + .012 * f + .06 * (c - .5))[..., None]; edge = np.minimum.reduce([x, y, w - 1 - x, h - 1 - y]) + 7 * nd.gaussian_filter(r.random((h, w)), 6) / .5; a *= (1 - .16 * np.exp(-edge / 26))[..., None]
+    for k in (w // 3, 2 * w // 3): a *= (1 - .09 * np.exp(-np.abs(x - k) / 2.2) + .035 * np.exp(-np.abs(x - k - 5) / 4))[..., None]       # 접은 자국
+    a *= (1 - .08 * np.exp(-np.abs(y - h // 2) / 2.2) + .03 * np.exp(-np.abs(y - h // 2 - 5) / 4))[..., None]; o = np.dstack([a, np.where(edge > 6.5, 255, 0)]); im = Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); ink = (92, 74, 58, 255)
+    d.rectangle((26, 24, w - 27, h - 25), outline=ink, width=2); d.rectangle((31, 29, w - 32, h - 30), outline=ink, width=1); d.line((32, 104, w - 33, 104), fill=ink, width=2); d.line((32, 560, w - 33, 560), fill=ink, width=2)
+    for k in range(1, 4): d.line((32 + k * (w - 65) / 4, 105, 32 + k * (w - 65) / 4, 559), fill=(150, 132, 108, 255), width=1)
+    for k in range(1, 8): d.line((33, 105 + k * 57, w - 34, 105 + k * 57), fill=(188, 172, 145, 255), width=1)
+    im.save(os.path.join(P, 'images', 'paper.png'))
+    def card(n, W, H, base, draw):                                 # 오려 붙인 종이 조각 + 그림자
+        q = Image.new('RGBA', (W * 3, H * 3), (0, 0, 0, 0)); e = ImageDraw.Draw(q); e.rounded_rectangle((9, 12, W * 3 - 4, H * 3 - 2), 14, fill=(60, 45, 30, 70)); e.rounded_rectangle((4, 4, W * 3 - 10, H * 3 - 10), 14, fill=base); draw(e, W * 3 - 6, H * 3 - 6); q.resize((W, H), Image.LANCZOS).save(os.path.join(P, 'images', n))
+    card('tog_on.png', 72, 34, (178, 72, 58, 255), lambda e, W, H: (e.rounded_rectangle((W // 2 + 4, 14, W - 14, H - 14), 10, fill=(244, 236, 215, 255)), e.line((38, H // 2, 56, H - 30, 88, 26), fill=(244, 236, 215, 255), width=9)))
+    card('tog_off.png', 72, 34, (196, 184, 158, 255), lambda e, W, H: (e.rounded_rectangle((14, 14, W // 2 - 4, H - 14), 10, fill=(238, 229, 207, 255)), e.line((W - 80, H // 2, W - 36, H // 2), fill=(140, 126, 102, 255), width=7)))
+    card('btn.png', 190, 52, (236, 226, 201, 255), lambda e, W, H: e.rounded_rectangle((14, 14, W - 20, H - 20), 10, outline=(120, 100, 78, 255), width=4))
+    card('go.png', 230, 60, (166, 52, 44, 255), lambda e, W, H: e.rounded_rectangle((14, 14, W - 20, H - 20), 10, outline=(240, 226, 204, 255), width=5))
+    card('pick.png', 276, 52, (0, 0, 0, 0), lambda e, W, H: None); q = Image.new('RGBA', (276, 52), (178, 72, 58, 34)); q.save(os.path.join(P, 'images', 'pick.png'))
+paper(); print(sorted(os.listdir(os.path.join(P, 'terra'))))
+facades(); road()
