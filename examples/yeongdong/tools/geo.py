@@ -1,4 +1,5 @@
 """3 단계가 함께 쓰는 것 — 노선 (평면 · 종단) 계산"""
+import shapely, shapely.geometry
 import os, json, numpy as np, scipy.sparse as sp, scipy.ndimage as nd, osqp
 from scipy.spatial import cKDTree
 from scipy.sparse.linalg import spsolve
@@ -85,17 +86,23 @@ def main_curve(P):                                        # 본선의 실제 곡
     br = np.nonzero(np.hypot(*np.diff(P, axis=0).T) > 15)[0] + 1; C = []
     for a, e in zip(np.r_[0, br], np.r_[br, len(P)]): C.append(curve(P[a:e], np.arange(0, e - a - 1, .05)))
     return np.concatenate(C)
+MOUTH = []
 def rails(P, GAP=4.0):
     """선로 자료를 분기점 사이의 가닥으로 나눔 → [(점들, 본선인가)] · 본선에 너무 붙은 측선은 GAP m 까지 비켜 놓음 (본선에서 갈라지는 40 m 는 서서히)
        거리는 10 m 점이 아니라 실제 곡선에서 잼 — 점에서 재면 본선이 측선으로 잡혀 침목이 겹침"""
     import collections
     C = main_curve(P); T = cKDTree(C); tg = np.gradient(C, axis=0); tg /= np.hypot(*tg.T)[:, None]; nr = np.c_[tg[:, 1], -tg[:, 0]]; adj = collections.defaultdict(set)
+    U = np.concatenate([warp(xz(shapely.get_coordinates(shapely.segmentize(shapely.geometry.shape(f['geometry']), 2)))) for f in feats('p_tunnel.geojson')]); U = U[T.query(U)[0] > 2.6]; U = cKDTree(U); MOUTH.clear()      # 본선이 아닌 굴 (솔안터널 등) = 땅 위에 놓지 않음
     for f in feats('p_rail.geojson'):
         g = f['geometry']
         for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
             q = [tuple(p) for p in warp(xz(c)).round(1)]
             for u, v in zip(q, q[1:]):
-                if u != v: adj[u].add(v); adj[v].add(u)
+                if u == v: continue
+                n = max(2, int(np.hypot(v[0] - u[0], v[1] - u[1]) / 2)); s = np.stack([np.linspace(u[k], v[k], n) for k in (0, 1)], 1); w = U.query(s)[0] < 1.6
+                if w[1:-1].mean() > .5 if n > 2 else w.all(): MOUTH.append((u, v)); MOUTH.append((v, u)); continue
+                adj[u].add(v); adj[v].add(u)
+    MOUTH[:] = [(u, v) for u, v in MOUTH if u in adj]      # (땅 위의 끝, 굴 안쪽 점)
     seen = set(); ch = []; keys = [n for n in adj if len(adj[n]) != 2]
     for n in keys + list(adj):                            # 뒤쪽은 끝이 없는 고리
         for v in list(adj[n]):

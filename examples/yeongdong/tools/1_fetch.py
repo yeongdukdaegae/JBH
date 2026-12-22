@@ -4,7 +4,7 @@
   선로 · 건물 · 하천 : Overture Maps (OpenStreetMap 기여자 · ODbL)   높이 : AWS Terrain Tiles (terrarium · SRTM 등)
   결과: build/ 아래 legs.geojson rail.geojson water.geojson bld.geojson station.json dem.npy dem.json"""
 import os, re, io, sys, json, math, heapq, collections, threading, concurrent.futures as cf
-import numpy as np, requests, shapely, pyarrow as pa, pyarrow.compute as pc, pyarrow.parquet as pq
+import numpy as np, requests, shapely, shapely.ops, pyarrow as pa, pyarrow.compute as pc, pyarrow.parquet as pq
 from PIL import Image
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build'); os.makedirs(OUT, exist_ok=True)
 BB = (128.55, 36.75, 129.20, 37.85)                       # 영주 ~ 강릉
@@ -107,10 +107,17 @@ def roads(rel):                                        # 도로: 실제 중심�
     save('road.geojson', [({'cls': x['class'], 'name': nm(x) or '', 'flag': ' '.join(sorted({v for q in (x['road_flags'] or []) for v in (q['values'] or [])}))}, shapely.from_wkb(x['geometry'])) for x in r])
 def platforms(rel):                                    # 실제 승강장
     r = fetch(rel, 'theme=base/type=infrastructure', ['geometry', 'subtype', 'class', 'names'], lambda r: r['class'] == 'platform'); save('platform.geojson', [({'name': nm(x) or ''}, shapely.from_wkb(x['geometry'])) for x in r])
+def tunnels(rail):                                     # 선로의 굴 구간만 (본선 말고도 솔안터널처럼 땅 밑으로 지나는 선로를 땅 위에 놓지 않게)
+    o = []
+    for r in rail:
+        g = shapely.from_wkb(r['geometry'])
+        for x in r['rail_flags'] or []:
+            if 'is_tunnel' in (x['values'] or []): a, b = x['between'] or (0, 1); o.append(({'name': nm(r) or ''}, shapely.ops.substring(g, a, b, normalized=True)))
+    save('tunnel.geojson', o)
 def main():
     rel = sorted(ls('release/', '/'))[-1]; print('Overture', rel)
     rail = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'names', 'subtype', 'class', 'rail_flags'], lambda r: r['subtype'] == 'rail')
-    build_graph(rail)
+    build_graph(rail); tunnels(rail)
     # A 영주 → 통리 → 심포리 → 흥전 인상선 끝 · B 흥전 → 나한정 인상선 끝 (뒤로) · C 나한정 → 도계 → 동해 → 강릉
     way = [[(128.6285, 36.8055), (129.0363, 37.2165)], [(129.0363, 37.2165), (129.0328, 37.1970)], [(129.0328, 37.1970), (129.0414, 37.2210), (128.8970, 37.7625)]]
     legs, used = [], set()

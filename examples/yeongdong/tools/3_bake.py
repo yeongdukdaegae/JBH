@@ -69,8 +69,9 @@ for si, (nme, l, k_, w_) in list(enumerate(ST)) + [(-1, ('', 'A' if g < NA else 
         for t in np.arange(5, d[-1] - 4, 10.0):
             p, p2 = [np.array([np.interp(t + e, d, q[:, j]) for j in (0, 1)]) for e in (-1, 1)]; m = (p + p2) / 2; i0, i1 = max(o0, g0 - 60), min(o1, g0 + 60); i = i0 + int(np.argmin(np.hypot(*(P[i0:i1] - m).T))); di = tC.query(m)[0]
             off = float((m - P[i]) @ u(i))
-            if i in (i0, i1 - 1) or di < 2.4 or abs(off) > 48 or K[i] in 'BT' and K[i] or (done and np.hypot(*(np.array(done) - m).T).min() < 2.2): continue
-            done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]) if tY(m) else None; YP.append(m); YZ.append(Z[i])
+            if i in (i0, i1 - 1) or di < 2.4 or abs(off) > 75 or K[i] == 'T' or (done and np.hypot(*(np.array(done) - m).T).min() < 2.2): continue
+            done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]) if tY(m) else None
+            if K[i] != 'B': YP.append(m); YZ.append(Z[i])        # 작은 다리 위의 측선 밑은 메우지 않음
     c = [o for i, o in near_ if abs(i - g0) < 9]; s1 = [o for o in c if o > 0]; s2 = [-o for o in c if o < 0]
     sd, base = (1, 0) if not [o for o in s1 if o < 9] else (-1, 0) if not [o for o in s2 if o < 9] else (1, max(s1)) if len(s1) <= len(s2) else (-1, max(s2))
     if si < 0: continue
@@ -83,6 +84,11 @@ for si, (nme, l, k_, w_) in list(enumerate(ST)) + [(-1, ('', 'A' if g < NA else 
     for q in [p for p in PL_ if np.hypot(*(p.mean(0) - P[g0])) < 420] + [q for q in [real_station(nme, P[g0])] if q is not None]:
         for p in np.vstack([q, q.mean(0)]): i = int(tP.query(p)[1]); YP.append(p); YZ.append(Z[i])
     i = min(max(g0 + 3, o0), o1 - 1); m = P[i] + u(i) * sd * (base + 5.2); yard.append([si + 1, 4, m[0], Z[i], m[1], hdg[i] + 90])      # 역명판 (역사는 7 단계)
+s_ = np.array([q[2:5:2] for q in yard if q[1] == 1]); pr_ = cKDTree(s_).query_pairs(13, output_type='ndarray')            # 본선과 이어지지 않은 짧은 측선 조각은 버림
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+lb_ = connected_components(coo_matrix((np.ones(len(pr_)), (pr_[:, 0], pr_[:, 1])), shape=(len(s_),) * 2))[1]; dm_ = tC.query(s_)[0]; bad = {k for k in set(lb_) if dm_[lb_ == k].min() > 8 and (lb_ == k).sum() < 30}; it_ = iter(lb_)
+n_ = len(yard); yard = [q for q in yard if q[1] != 1 or next(it_) not in bad]; print('외딴 측선 침목 버림', n_ - len(yard))
 up = np.full(H.shape, 1e9, np.float32); lo = np.full(H.shape, -1e9, np.float32); band = np.zeros(H.shape, bool); W = 15; ox, oz = np.meshgrid(np.arange(-W, W + 1), np.arange(-W, W + 1))
 deep = np.zeros(len(K), bool)
 for a, b in runs('T'): deep[a + 2:b - 1] = True      # 갱문에서 20 m 안쪽부터 산을 덮음 (갱문 앞이 흙에 막히지 않게)

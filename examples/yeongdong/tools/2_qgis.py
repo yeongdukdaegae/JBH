@@ -36,6 +36,7 @@ buf = lambda d: run('native:buffer', INPUT=legs, DISTANCE=d, SEGMENTS=8, END_CAP
 near = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=buf(d), OUTPUT='memory:')
 corridor = buf(RAD + 40)
 write(near('rail.geojson', 60), 'p_rail.geojson')
+write(near('tunnel.geojson', 60), 'p_tunnel.geojson')
 write(near('water.geojson', 1500), 'p_water.geojson')
 write(near('station.geojson', 400), 'p_station.geojson')
 write(near('adm.geojson', 50), 'p_adm.geojson'); write(near('ri.geojson', 3000), 'p_ri.geojson')      # 행정구역 (6 단계)
