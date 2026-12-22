@@ -48,6 +48,21 @@ jawbreaker	ceil	func	(float.x=0)	ceil($00)	round up → int
 jawbreaker	round	func	(float.x=0)	round($00)	round → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	digit count (integer part) → int
 jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n-th root (odd roots of negatives are real · also in dfc · lim)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	gradient → [∂f/∂x, ∂f/∂y, …] (a single partial is dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	sum Σ (inf as end · slow series accelerated · divergence is an error · complex terms too)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	product Π (inf as end too)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	gamma function (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	digamma ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	polygamma (n-th derivative of ψ)
+jawbreaker	erf	func	(float.x=0)	erf($0)	error function
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (accurate for large x)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	hyperbolic function (complex too)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	hyperbolic function (complex too)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	hyperbolic function (complex too)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	inverse hyperbolic function
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	inverse hyperbolic function
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	inverse hyperbolic function
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	the smaller of two
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	the larger of two
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = random number from a up to (not including) b

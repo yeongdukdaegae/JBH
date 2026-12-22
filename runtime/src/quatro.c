@@ -158,15 +158,25 @@ static Q qdivp(Q a, Q b, int P) {
     if (b.c == QI) return qz(s);
     if (b.c == QZ) return a.c == QZ ? qnan() : qinf(s);
     if (a.c == QZ) return qz(s);
-    /* 몫 = (Ma · 2^288) / Mb — 위에서부터 한 비트씩 (Ma 아래 288 비트는 0) */
-    uint32_t R[9] = {0}, B[9] = {0}, Qt[17] = {0};
-    for (int i = 0; i < 8; i++) B[i] = b.w[i];
-    for (long i = 543; i >= 0; i--) {
-        int bit = i >= 288 ? (int)(a.w[(i - 288) / 32] >> ((i - 288) % 32) & 1) : 0;
-        shl1(R, 9, bit);
-        if (ge9(R, B, 9)) { sub9(R, B, 9); Qt[i / 32] |= 1u << (i % 32); }
+    /* 몫 = (Ma · 2^288) / Mb — 32 비트 자리씩 (크누스 D) · 나누는 수의 맨 위 비트는 언제나 1 */
+    uint32_t U[18] = {0}, Qt[17] = {0}; const uint32_t *B = b.w; int st = 0, lo = 0;
+    for (int i = 0; i < 8; i++) U[i + 9] = a.w[i];
+    while (lo < 7 && !B[lo]) lo++;
+    if (lo == 7) {   /* 짧은 수 (작은 정수 등) 로 나누기 */
+        uint64_t r = 0; for (int i = 16; i >= 7; i--) { uint64_t t = r << 32 | U[i]; Qt[i - 7] = (uint32_t)(t / B[7]); r = t % B[7]; }
+        st = r != 0;
+    } else {
+        for (int j = 9; j >= 0; j--) {
+            uint64_t t = (uint64_t)U[j + 8] << 32 | U[j + 7], q = t / B[7], r = t % B[7];
+            while (q >> 32 || q * B[6] > (r << 32 | U[j + 6])) { q--; r += B[7]; if (r >> 32) break; }
+            uint64_t c = 0; int64_t br = 0;
+            for (int i = 0; i < 8; i++) { uint64_t m = q * B[i] + c; c = m >> 32; int64_t d = (int64_t)U[i + j] - (int64_t)(uint32_t)m + br; U[i + j] = (uint32_t)d; br = d >> 32; }
+            int64_t d = (int64_t)U[j + 8] - (int64_t)c + br; U[j + 8] = (uint32_t)d;
+            if (d < 0) { q--; uint64_t k = 0; for (int i = 0; i < 8; i++) { k += (uint64_t)U[i + j] + B[i]; U[i + j] = (uint32_t)k; k >>= 32; } U[j + 8] += (uint32_t)k; }
+            Qt[j] = (uint32_t)q;
+        }
+        for (int i = 0; i < 8; i++) if (U[i]) st = 1;
     }
-    int st = topbit(R, 9) >= 0;
     return qmake(s, Qt, 17, (long)a.e - b.e - 288, st, P);
 }
 static Q qsqrtp(Q a, int P) {
@@ -460,6 +470,132 @@ Q q_rt(Q x, Q n) {   /* n 제곱근 · 음수의 홀수 제곱근은 실수 */
         y = qdivp(qaddp(qmulp(q_d((double)(k - 1)), y, QW), qdivp(x, p, QW), 0, QW), n, QW);
     }
     return qround(y, QP);
+}
+
+/* ---------- 쌍곡선 · 감마 · 오차 함수 (0.11.1) ---------- */
+static Q qsinhS(Q x) {   /* 테일러 (|x| ≤ ½) */
+    Q x2 = qmulp(x, x, QW), t = x, s = x;
+    for (int n = 2; n < 200; n += 2) { t = qdivp(qmulp(t, x2, QW), q_d((double)n * (n + 1)), QW); if (t.c == QZ || (long)t.e < (long)s.e - 270) break; s = qaddp(s, t, 0, QW); }
+    return s;
+}
+static int qsmall(Q x, int e) { return x.c == QZ || (x.c == QF && x.e <= e); }   /* |x| < 2^e */
+Q q_sinh(Q x) {
+    if (x.c == QN || x.c == QI || x.c == QZ) return x;
+    if (qsmall(x, -1)) return qround(qsinhS(x), QP);
+    Q e = qexpW(x); return qround(qsc(qaddp(e, qdivp(q_d(1), e, QW), 1, QW), -1), QP);
+}
+Q q_cosh(Q x) { if (x.c == QN) return x; if (x.c == QI) return q_abs(x); Q e = qexpW(q_abs(x)); if (e.c == QI) return e; return qround(qsc(qaddp(e, qdivp(q_d(1), e, QW), 0, QW), -1), QP); }
+Q q_tanh(Q x) {
+    if (x.c == QN || x.c == QZ) return x;
+    if (qsmall(x, -1)) { Q s = qsinhS(x); return qround(qdivp(s, qsqrtp(qaddp(q_d(1), qmulp(s, s, QW), 0, QW), QW), QW), QP); }
+    int neg = x.s; x.s = 0; Q r = q_d(1);
+    if (x.c == QF && q_tod(x) < 200) r = qaddp(r, qdivp(q_d(2), qaddp(qexpW(qsc(x, 1)), r, 0, QW), QW), 1, QW);
+    r.s = (uint8_t)neg; return qround(r, QP);
+}
+static Q qatanhW(Q x) {   /* |x| < 1 */
+    if (x.c == QZ) return x;
+    if (qsmall(x, -2)) { Q x2 = qmulp(x, x, QW), p = x, s = x; for (int n = 3; n < 400; n += 2) { p = qmulp(p, x2, QW); Q t = qdivp(p, q_d(n), QW); if (t.c == QZ || (long)t.e < (long)s.e - 270) break; s = qaddp(s, t, 0, QW); } return s; }
+    Q one = q_d(1); return qsc(qlnW(qdivp(qaddp(one, x, 0, QW), qaddp(one, x, 1, QW), QW)), -1);
+}
+Q q_atanh(Q x) { if (x.c == QN) return x; int c = q_cmp(q_abs(x), q_d(1)); if (c > 0) return qnan(); if (c == 0) return qinf(x.s); return qround(qatanhW(x), QP); }
+static Q qasinhW(Q x) {
+    if (x.c != QF) return x;
+    int neg = x.s; x.s = 0; Q h = qsqrtp(qaddp(q_d(1), qmulp(x, x, QW), 0, QW), QW);
+    Q r = qsmall(x, -2) ? qatanhW(qdivp(x, h, QW)) : qlnW(qaddp(x, h, 0, QW)); r.s = (uint8_t)neg; return r;
+}
+Q q_asinh(Q x) { return qround(qasinhW(x), QP); }
+Q q_acosh(Q x) { if (x.c == QN || q_cmp(x, q_d(1)) < 0) return qnan(); if (x.c == QI) return x; return qround(qsc(qasinhW(qsqrtp(qsc(qaddp(x, q_d(1), 1, QW), -1), QW)), 1), QP); }
+Q q_ln1p(Q x) {   /* ln(1 + x) — x 가 작아도 자릿수를 잃지 않음 */
+    if (x.c == QN || x.c == QZ) return x; Q one = q_d(1);
+    if (qsmall(x, -2)) return qround(qsc(qatanhW(qdivp(x, qaddp(q_d(2), x, 0, QW), QW)), 1), QP);
+    return qround(qlnW(qaddp(one, x, 0, QW)), QP);
+}
+/* 베르누이 수 B2 … B80 — 탄젠트 수 (Brent · Harvey: 더하기와 작은 곱만 → 자릿수를 잃지 않음) */
+#define NBER 40
+static Q BERN[NBER + 1]; static int BERN_OK;
+static void qbern(void) {
+    if (BERN_OK) return;
+    Q T[NBER + 1]; T[1] = q_d(1);
+    for (int k = 2; k <= NBER; k++) T[k] = qmulp(q_d(k - 1), T[k - 1], QW);
+    for (int k = 2; k <= NBER; k++) for (int j = k; j <= NBER; j++) T[j] = qaddp(qmulp(q_d(j - k), T[j - 1], QW), qmulp(q_d(j - k + 2), T[j], QW), 0, QW);
+    for (int n = 1; n <= NBER; n++) { Q p = qsc(q_d(1), 2 * n); BERN[n] = qdivp(qmulp(q_d(2 * n), T[n], QW), qmulp(p, qaddp(p, q_d(1), 1, QW), QW), QW); if (!(n & 1)) BERN[n].s ^= 1; }
+    BERN_OK = 1;
+}
+Q q_bern(int k) { qbern(); return k >= 1 && k <= NBER ? qround(BERN[k], QP) : qnan(); }   /* B_{2k} */
+static Q qlgamS(Q x) {   /* 스털링 (x ≥ 60) */
+    qbern(); Q pi2 = qsc(CPIO2.full, 2), lx = qlnW(x);
+    Q s = qaddp(qmulp(qaddp(x, q_d(0.5), 1, QW), lx, QW), x, 1, QW); s = qaddp(s, qsc(qlnW(pi2), -1), 0, QW);
+    Q x2 = qmulp(x, x, QW), p = x;
+    for (int n = 1; n <= NBER; n++) { Q t = qdivp(BERN[n], qmulp(q_d((double)(2 * n) * (2 * n - 1)), p, QW), QW); if (t.c == QZ || (long)t.e < (long)s.e - 275) break; s = qaddp(s, t, 0, QW); p = qmulp(p, x2, QW); }
+    return s;
+}
+static Q qsinpi(Q x) {   /* sin(πx) — 가까운 정수를 정확히 뺀 뒤 */
+    Q k = q_round(x), f = qaddp(x, k, 1, QW), s, c; qsincosW(qmulp(f, qsc(CPIO2.full, 1), QW), 0, &s, &c);
+    if (q_fmod(k, q_d(2)).c != QZ) s.s ^= 1; return s;
+}
+static Q qlgamW(Q x, Q *P) {   /* x > 0: lnΓ(x + N) · *P = x(x+1)…(x+N−1) */
+    *P = q_d(1); qcon(); while (q_cmp(x, q_d(60)) < 0) { *P = qmulp(*P, x, QW); x = qaddp(x, q_d(1), 0, QW); }
+    return qlgamS(x);
+}
+Q q_gamma(Q x) {
+    if (x.c == QN) return x; if (x.c == QI) return x.s ? qnan() : x; if (x.c == QZ) return qnan();
+    qcon();
+    if (q_isint(x)) { if (x.s) return qnan(); double d = q_tod(x); if (d <= 1000) { Q r = q_d(1); for (int i = 2; i < (int)d; i++) r = qmulp(r, q_d(i), QW); return qround(r, QP); } }
+    if (q_cmp(x, q_d(0.5)) < 0) {
+        if (x.s && q_tod(x) < -30000) return qz(0);
+        Q P, l = qlgamW(qaddp(q_d(1), x, 1, QW), &P), g = qdivp(qexpW(l), P, QW);
+        return qround(qdivp(qsc(CPIO2.full, 1), qmulp(qsinpi(x), g, QW), QW), QP);
+    }
+    if (q_tod(x) > 30000) return qinf(0);
+    Q P, l = qlgamW(x, &P); return qround(qdivp(qexpW(l), P, QW), QP);
+}
+Q q_lgamma(Q x) {   /* ln|Γ(x)| */
+    if (x.c == QN) return x; if (x.c == QI) return x.s ? qnan() : x; if (x.c == QZ || (x.s && q_isint(x))) return qnan();
+    qcon(); Q P;
+    if (q_cmp(x, q_d(0.5)) < 0) { Q l = qlgamW(qaddp(q_d(1), x, 1, QW), &P); l = qaddp(l, qlnW(P), 1, QW); Q sp = qsinpi(x); sp.s = 0; return qround(qaddp(qlnW(qdivp(qsc(CPIO2.full, 1), sp, QW)), l, 1, QW), QP); }
+    if (q_isint(x) && q_tod(x) <= 2) return qz(0);
+    Q l = qlgamW(x, &P); return qround(qaddp(l, qlnW(P), 1, QW), QP);
+}
+Q q_polygamma(int m, Q x) {   /* ψ⁽ᵐ⁾(x) (m = 0 디감마) — 60 이상으로 옮긴 뒤 점근 급수 */
+    if (x.c != QF || m < 0 || m > 20 || (x.s && (q_isint(x) || q_tod(x) < -20000))) return qnan();
+    qcon(); qbern(); Q one = q_d(1), s = qz(0), mf = one; for (int i = 2; i <= m; i++) mf = qmulp(mf, q_d(i), QW);
+    double lim = 60 + 2 * m;
+    while (q_tod(x) < lim) { Q p = x; for (int i = 0; i < m; i++) p = qmulp(p, x, QW); s = qaddp(s, qdivp(one, p, QW), 0, QW); x = qaddp(x, one, 0, QW); }
+    s = qmulp(s, mf, QW);   /* m! Σ 1/(x+i)^(m+1) */
+    Q x2 = qmulp(x, x, QW), a;
+    if (m == 0) {
+        a = qaddp(qlnW(x), qdivp(q_d(0.5), x, QW), 1, QW); Q p = x2;
+        for (int k = 1; k <= NBER; k++) { a = qaddp(a, qdivp(BERN[k], qmulp(q_d(2 * k), p, QW), QW), 1, QW); p = qmulp(p, x2, QW); }
+        return qround(qaddp(a, s, 1, QW), QP);
+    }
+    Q xm = one; for (int i = 0; i < m; i++) xm = qmulp(xm, x, QW);
+    a = qaddp(qdivp(qdivp(mf, q_d(m), QW), xm, QW), qdivp(mf, qmulp(q_d(2), qmulp(xm, x, QW), QW), QW), 0, QW);
+    Q c = one, p = qmulp(xm, x2, QW); for (int i = 3; i <= m + 1; i++) c = qmulp(c, q_d(i), QW);   /* (2k+m−1)!/(2k)! · k = 1: (m+1)!/2 */
+    for (int k = 1; k <= NBER; k++) { a = qaddp(a, qdivp(qmulp(BERN[k], c, QW), p, QW), 0, QW); c = qdivp(qmulp(c, q_d((double)(2 * k + m) * (2 * k + m + 1)), QW), q_d((double)(2 * k + 1) * (2 * k + 2)), QW); p = qmulp(p, x2, QW); }
+    a = qaddp(a, s, 0, QW); if (!(m & 1)) a.s ^= 1; return qround(a, QP);
+}
+static Q qrtpi(void) { qcon(); return qsqrtp(qsc(CPIO2.full, 1), QW); }
+static Q qerfS(Q x) {   /* 2/√π · e^(−x²) Σ 2ⁿ x^(2n+1) / (2n+1)!! — 모두 같은 부호 */
+    Q x2 = qmulp(x, x, QW), t = x, s = x;
+    for (int n = 1; n < 3000; n++) { t = qdivp(qmulp(t, qsc(x2, 1), QW), q_d(2 * n + 1), QW); if (t.c == QZ || (long)t.e < (long)s.e - 270) break; s = qaddp(s, t, 0, QW); }
+    Q m = x2; m.s ^= 1; return qdivp(qsc(qmulp(s, qexpW(m), QW), 1), qrtpi(), QW);
+}
+static Q qerfcF(Q x) {   /* 연분수 (x ≥ 2) */
+    double xd = q_tod(x); if (xd > 430) return qz(0);
+    int n = (int)(3800 / (xd * xd) + 1600 / xd) + 30; Q t = x;
+    for (int k = n; k >= 1; k--) t = qaddp(x, qdivp(q_d(k * 0.5), t, QW), 0, QW);
+    Q m = qmulp(x, x, QW); m.s ^= 1; return qdivp(qexpW(m), qmulp(t, qrtpi(), QW), QW);
+}
+Q q_erf(Q x) {
+    if (x.c == QN || x.c == QZ) return x; int neg = x.s; x.s = 0; Q r;
+    if (x.c == QI) r = q_d(1); else if (q_tod(x) < 3) r = qerfS(x); else r = qaddp(q_d(1), qerfcF(x), 1, QW);
+    r.s = (uint8_t)neg; return qround(r, QP);
+}
+Q q_erfc(Q x) {
+    if (x.c == QN) return x; if (x.c == QI) return x.s ? q_d(2) : qz(0);
+    if (!x.s && q_tod(x) >= 2) return qround(qerfcF(x), QP);
+    if (x.s && q_tod(x) < -3) { x.s = 0; return qround(qaddp(q_d(2), qerfcF(x), 1, QW), QP); }
+    return qround(x.c == QZ ? q_d(1) : qaddp(q_d(1), qerfS(x), 1, QW), QP);
 }
 
 /* ---------- 10 진 글자 ---------- */

@@ -173,6 +173,8 @@
 //     functions whose body is a single returnVal(expr); · dynFunc (its current body) — loops, several statements, floor, round, random cannot be differentiated (error)
 //   · other variables (a, b) stay symbolic and use their values when computed · an error if the derivative is undefined at that x (abs at 0 · sqrt at 0)
 //   · formula and coefficients in advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → polynomial coefficients (highest first)
+//   dfc(f(x, y), y)                     partial derivative ∂f/∂y — when the 2nd value is the name of a float · double · quatro variable (the others keep their current values) · 3rd = order dfc(f, y, 2) · mixed dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] gradient (list · up to 8 variables)
 //   lim(f(x), x = 0)                    limit — left and right of 0 must agree (otherwise an error) · works where f is undefined (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
 //   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
@@ -185,9 +187,14 @@
 //   · functions made with func (even with loops) work — called at each x
 //   itg(f(x))                           indefinite integral F (constant 0) — the value is at the current x · var dynFunc call F(float x) = itg(x * x); makes it a function
 //                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
-//   itg(f(x), x = 1)                    ∫[1, x] f — F(x) − F(1) when there is an antiderivative · otherwise (e^(−x²) · functions with loops) numerically at each x
+//   itg(f(x), x = 1)                    ∫[1, x] f — F(x) − F(1) when there is an antiderivative · otherwise (sin x / x · functions with loops) numerically at each x
 //   · rules: sums · constants · basic functions (linear inside) · rational functions (partial fractions) · substitution · by parts (polynomial × eˣ · sin · ln …) — checked by differentiating back
-//   · no elementary antiderivative (e^(−x²) · sin x / x) is an error — give bounds for a number · dfc(itg(f)) = f
+//   · no antiderivative as a formula (sin x / x · e^x / x) is an error — give bounds for a number · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                integrate over another variable (y is local to the expression) · nested itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          double integral (outer variable first · inner ends may use outer variables) · triple …, z = a, b · inf as an end · area of a disc itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · smooth = Gauss quadrature · infinite at an end or endless = tanh-sinh · kinks are halved — writing the kink as an end of the range is much faster (with setQuatroMode a kink inside is an error)
+//   sum(1 / n ** 2, n = 1, 10)          sum Σ (n is local to the expression · start and end are integers) · prod(…) product Π · complex terms too
+//   sum(1 / n ** 2, n = 1, inf)         infinite sum = π²/6 — slow series are accelerated to the last digit · divergent (1/n) or not verifiable (sin n / n) is an error
 //   area(f(x), x = 0, 3)                area ∫[a, b] |f(x)| dx — parts below the axis count as + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg gives 0)
 //   area(f(x), g(x), x = -1, 2)         area between two curves ∫ |f − g|
 //   area(f(x), g(x))                    area enclosed by two curves — first to last intersection (searched in [-1000, 1000] · fewer than 2 intersections is an error)
@@ -363,6 +370,10 @@
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   rt(x, n)                           → float · n-th root (rt(8, 3) = 2 · rt(-8, 3) = -2 · even root of a negative is an error · also in dfc · lim)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   hyperbolic functions
+//   gamma(x) lnGamma(x)                gamma function (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = n-th derivative of ψ
+//   erf(x) erfc(x)                     error function · 1 − erf   — the antiderivative of e^(−x²) comes out as erf
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt with a complex value → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
 //   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above

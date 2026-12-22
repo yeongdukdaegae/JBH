@@ -172,6 +172,8 @@
 //     本体が returnVal(式); 1 行の関数 · dynFunc (今の本体) — ループ · 複数の文 · floor · round · random は微分できずエラー
 //   · ほかの変数 (a, b) は記号のまま残り計算時にその値 · 微分した式がその x で定義されなければ (abs の 0 · sqrt の 0) エラー
 //   · 式の表示 · 係数は advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多項式の係数 (高い次数から)
+//   dfc(f(x, y), y)                     偏微分 ∂f/∂y — 2 番目の値が float · double · quatro 変数の名前ならその変数で微分 (ほかは今の値) · 3 番目 = 階数 dfc(f, y, 2) · 混合 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 勾配 (リスト · 変数 8 個まで)
 //   lim(f(x), x = 0)                    極限 — x = 0 の左右が一致すること (違えばエラー) · 定義されない所も可 (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   限りなく大きくなるとき · 結果が inf · -inf になることも
 //   lim(f(x), x = inf, -inf)            両方向が同じときだけ値 1 つ (違えばエラー)
@@ -184,9 +186,14 @@
 //   · func で作った関数 (ループがあっても) も可 — x を変えて呼ぶ
 //   itg(f(x))                           不定積分 F (積分定数 0) — 値は今の x で · var dynFunc call F(float x) = itg(x * x); で関数になる
 //                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
-//   itg(f(x), x = 1)                    ∫[1, x] f — 不定積分があれば F(x) − F(1) · なければ (e^(−x²) · ループのある関数) x ごとに数値で
+//   itg(f(x), x = 1)                    ∫[1, x] f — 不定積分があれば F(x) − F(1) · なければ (sin x / x · ループのある関数) x ごとに数値で
 //   · 規則: 和 · 定数 · 基本関数 (内側が一次式) · 有理式 (部分分数) · 置換 · 部分積分 (多項式 × eˣ · sin · ln …) — 微分し直して確かめる
-//   · 不定積分が初等関数でない (e^(−x²) · sin x / x) とエラー — 区間を与えれば数値で · dfc(itg(f)) = f
+//   · 不定積分が初等関数でない (sin x / x · e^x / x) とエラー — 区間を与えれば数値で · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                ほかの変数で積分 (y はこの式だけの変数) · 入れ子 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          二重積分 (外側の変数から · 内側の端に外側の変数を使える) · 三重 …, z = a, b · 端に inf · 円の面積 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · なめらかならガウス求積 · 端で無限大か無限区間なら tanh-sinh · 折れ目は半分ずつ分割 — 折れ目を区間の端に書くとずっと速い (setQuatroMode では区間内の折れ目はエラー)
+//   sum(1 / n ** 2, n = 1, 10)          和 Σ (n はこの式だけの変数 · 始めと終わりは整数) · prod(…) 積 Π · 複素数の項も
+//   sum(1 / n ** 2, n = 1, inf)         無限和 = π²/6 — ゆっくり減る級数も加速して最後の桁まで · 発散 (1/n) や確認できないもの (sin n / n) はエラー
 //   area(f(x), x = 0, 3)                面積 ∫[a, b] |f(x)| dx — 下側も + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg は 0)
 //   area(f(x), g(x), x = -1, 2)         2 つの曲線の間の面積 ∫ |f − g|
 //   area(f(x), g(x))                    2 つの曲線が囲む面積 — 最初の交点 ~ 最後の交点 ([-1000, 1000] で探す · 交点が 2 個未満ならエラー)
@@ -362,6 +369,10 @@
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 整数部分の桁数 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   rt(x, n)                           → float · n 乗根 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 負の数の偶数乗根はエラー · dfc · lim でも)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   双曲線関数
+//   gamma(x) lnGamma(x)                ガンマ関数 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ の n 階導関数
+//   erf(x) erfc(x)                     誤差関数 · 1 − erf   — e^(−x²) の不定積分が erf で出る
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt に複素数を入れると → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 以上 b 未満のランダムな浮動小数点数
 //   計算できない値 (sqrt(-1), asin(2) …) は実行時エラー
 //   行列の計算 (+ - * ** @* ^ · revMatrix · determinant) は上の行列の節

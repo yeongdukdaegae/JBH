@@ -33,6 +33,7 @@ static void chkPathNode(Node *p, InfoMap **sc, int ns, const char *pu) {   /* z 
     }
 }
 static int exVars(Node *a, const char **nm, int n, InfoMap **sc, int ns);
+static int isInfN(Node *a) { return (a->k == N_ID && !strcmp(a->name, "inf")) || (a->k == N_UN && a->op == '-' && a->a->k == N_ID && !strcmp(a->a->name, "inf")); }
 static int chkCurve(NodeList *A, int iz, InfoMap **sc, int ns, const char *who) {   /* z = g(t), t = t0, t1 (A->v[iz] · iz+1 · iz+2) — 곡선이면 1 */
     if (A->n < iz + 3 || !A->v[iz + 1]->argKey) return 0;
     Node *g = A->v[iz], *tA = A->v[iz + 1], *tB = A->v[iz + 2];
@@ -590,6 +591,22 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             }
             e->symQ = 10; return e->ty = TY_FLOAT;
         }
+        if (!e->lib && !uf && (!strcmp(e->name, "sum") || !strcmp(e->name, "prod"))) {   /* sum(f, n = a, b) · prod(f, n = a, b) (b 에 inf · 복소수 항도 · 0.11.1) */
+            char use[96]; snprintf(use, sizeof use, "%s(1 / n ** 2, n = 1, 10) · %s(…, n = 1, inf)", e->name, e->name);
+            if (e->args.n != 3) E(e, "%s 은(는) 식 · 번호 = 처음 · 끝 을 넣습니다 — %s (받은 값: %d개)", e->name, use, e->args.n);
+            for (int i = 0; i < 3; i++) if (!!e->args.v[i]->argKey != (i == 1)) E(e->args.v[i], "%s 의 %d번째 값은 %s 입니다 — %s", e->name, i + 1, i == 0 ? "식" : i == 1 ? "번호 = 처음" : "끝 (이름 없이)", use);
+            for (int i = 1; i < 3; i++) { Node *a = e->args.v[i]; if (i == 2 && isInfN(a) && a->k == N_ID && !look(jb_in("inf"), sc, ns)) continue; int ta = ex(a, sc, ns); if (!isNumA(a, ta, 0)) E(a, "%s 의 처음 · 끝은 정수입니다 (끝에는 inf 도 · 받은 형식: %s)", e->name, tyTxt(ta, a)); }
+            const char *nm[1] = {e->args.v[1]->argKey}; int t = exVars(e->args.v[0], nm, 1, sc, ns);
+            if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "%s 에는 숫자 (또는 복소수) 식을 넣습니다 (받은 형식: %s)", e->name, tyTxt(t, e->args.v[0]));
+            promoteF(e->args.v[0]); e->symQ = e->name[0] == 's' ? 16 : 17; return e->ty = t == TY_COMP ? TY_COMP : TY_FLOAT;
+        }
+        if (!e->lib && !uf && !strcmp(e->name, "grad")) {   /* grad(f, x, y, …) → [∂f/∂x, ∂f/∂y, …] (0.11.1) */
+            if (e->args.n < 2 || e->args.n > 9) E(e, "grad 는 식과 변수들을 넣습니다 — grad(x * x * y, x, y) (받은 값: %d개)", e->args.n);
+            for (int i = 0; i < e->args.n; i++) { Node *a = e->args.v[i]; if (a->argKey) E(a, "'%s=' 은(는) grad 에서 쓰지 않습니다 — grad(x * x * y, x, y)", a->argKey); int t = ex(a, sc, ns);
+                if (i && (a->k != N_ID || (t != TY_FLOAT && t != TY_QUATRO))) E(a, "grad 의 %d번째 값은 미분할 변수 이름 (float · double · quatro) 입니다 (받은 형식: %s)", i + 1, tyTxt(t, a));
+                if (!i && !isNumA(a, t, 0)) E(a, "grad 에는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, a)); }
+            e->symQ = 14; return e->ty = TY_LIST;
+        }
         if (!e->lib && !uf && !strcmp(e->name, "itg")) {   /* itg(f(x), x = a, b) 정적분 (0.11.1 · advmath.c) */
             const char *use = "itg(x * x, x = 0, 3)";
             if (e->args.n >= 2 && e->args.v[1]->argKey && !strcmp(e->args.v[1]->argKey, "z")) {   /* 복소 경로 적분 itg(f(z), z = 경로) → comp */
@@ -605,6 +622,17 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 int t = exZ(e->args.v[0], sc, ns); if (t != TY_COMP && !isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "경로 적분에는 z (복소수) 로 계산하는 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
                 chkZPath(e, sc, ns, pu);
                 e->symQ = 13; return e->ty = TY_COMP;
+            }
+            int multi = e->args.n == 5 || e->args.n == 7 || (e->args.n == 3 && e->args.v[1]->argKey && strcmp(e->args.v[1]->argKey, "x"));
+            if (multi) {   /* 다중 적분 itg(f, x = a, b, y = c, d[, z = …]) · 다른 이름의 변수 하나 itg(f, y = a, b) */
+                const char *mu = "itg(x * y, x = 0, 1, y = 0, x) (바깥 변수부터 · 안쪽 끝에는 바깥 변수를 써도 됨)"; const char *nm[3]; int nd = (e->args.n - 1) / 2;
+                for (int i = 0; i < e->args.n; i++) { Node *a = e->args.v[i]; int want = i & 1; if (!!a->argKey != want) E(a, "다중 적분의 %d번째 값은 %s 입니다 — %s", i + 1, i == 0 ? "식" : want ? "변수 = 아래 끝" : "위 끝 (이름 없이)", mu); }
+                for (int k = 0; k < nd; k++) {
+                    nm[k] = e->args.v[1 + 2 * k]->argKey; for (int j = 0; j < k; j++) if (!strcmp(nm[j], nm[k])) E(e->args.v[1 + 2 * k], "변수 '%s' 이(가) 두 번 나옵니다 — %s", nm[k], mu);
+                    for (int i = 1 + 2 * k; i <= 2 + 2 * k; i++) { Node *a = e->args.v[i]; if (isInfN(a) && !look(jb_in("inf"), sc, ns)) continue; int ta = exVars(a, nm, k, sc, ns); if (!isNumA(a, ta, 0)) E(a, "itg 의 구간 끝은 숫자 · inf · -inf 입니다 (받은 형식: %s)", tyTxt(ta, a)); }
+                }
+                int t = exVars(e->args.v[0], nm, nd, sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "다중 적분에는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                promoteF(e->args.v[0]); e->symQ = 15; return e->ty = TY_FLOAT;
             }
             if (e->args.n <= 2) {   /* 부정적분 itg(f(x)) · 아래 끝만 itg(f(x), x = a) = ∫[a, x] — 값은 지금 x 에서 (dfc 처럼) */
                 if (e->args.v[0]->argKey) E(e->args.v[0], "'%s=' 은(는) itg 의 둘째 값에만 씁니다 — itg(f(x)) · itg(f(x), x = 0)", e->args.v[0]->argKey);
@@ -638,7 +666,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int isD = e->name[0] == 'd';
             for (int i = 0; i < e->args.n; i++) if (e->args.v[i]->argKey && !(!isD && i == 1)) E(e->args.v[i], "'%s=' 은(는) %s", e->args.v[i]->argKey, isD ? "dfc 에서 쓰지 않습니다 — dfc(f(x)) · dfc(f(x), 2)" : "lim 의 둘째 값에만 씁니다 — lim(f(x), x = 0) · lim(f(x), x = inf, -inf)");
             if (isD) {
-                if (e->args.n < 1 || e->args.n > 2) E(e, "dfc 는 식 하나 (와 차수) 를 넣습니다 — dfc(f(x)) · dfc(f(x, a), 2) (받은 값: %d개)", e->args.n);
+                if (e->args.n >= 2 && e->args.n <= 3 && e->args.v[1]->k == N_ID) {   /* 편미분 dfc(f, y[, 차수]) — 둘째 값이 float 변수 이름 */
+                    int tv = ex(e->args.v[1], sc, ns);
+                    if (tv == TY_FLOAT || tv == TY_QUATRO) {
+                        int t = ex(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "dfc 에는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
+                        if (e->args.n > 2) { int t2 = ex(e->args.v[2], sc, ns); if (t2 != TY_INT && t2 != TY_ANY) E(e->args.v[2], "dfc(f, %s, 차수) 의 차수는 int (1 ~ 10) 입니다 (받은 형식: %s)", e->args.v[1]->name, tyTxt(t2, e->args.v[2])); }
+                        e->symQ = 1; e->symV = 1; return e->ty = TY_FLOAT;
+                    }
+                }
+                if (e->args.n < 1 || e->args.n > 2) E(e, "dfc 는 식 하나 (와 차수) 를 넣습니다 — dfc(f(x)) · dfc(f(x, a), 2) · 편미분 dfc(f(x, y), y) (받은 값: %d개)", e->args.n);
                 Info *xi = look(jb_in("x"), sc, ns);
                 if (!xi) E(e, "dfc 는 x 에 대해 미분한 값을 지금 x 에서 계산합니다 — x 가 있는 곳 (gph.setFuncDisplayed 의 axisY= · var dynFunc call d(float x) = dfc(…) · 매개변수 x · var float call x) 에서 씁니다 (식으로 보려면 avM.formula(dfc(…)))");
                 int t = ex(e->args.v[0], sc, ns); if (!isNumA(e->args.v[0], t, 0)) E(e->args.v[0], "dfc 에는 x 로 계산하는 숫자 식을 넣습니다 (받은 형식: %s)", tyTxt(t, e->args.v[0]));
@@ -679,9 +715,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) && !(!e->lib && uf)) {
             if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
             int anyF = 0, t0 = TY_INT, anyQ = 0;
-            if (!strcmp(e->name, "abs") && e->args.n == 1 && ex(e->args.v[0], sc, ns) == TY_COMP) { e->cpx = 1; return e->ty = TY_FLOAT; }   /* abs(z) = 복소수의 크기 */
+            int t1 = e->args.n == 1 ? ex(e->args.v[0], sc, ns) : 0;   /* 한 번만 검사 (겹친 식에서 두 배씩 늘지 않게) */
+            if (!strcmp(e->name, "abs") && t1 == TY_COMP) { e->cpx = 1; return e->ty = TY_FLOAT; }   /* abs(z) = 복소수의 크기 */
+            if (e->args.n == 1) {   /* sin(z) … — 복소수를 받는 함수 (0.11.1) */
+                static const char *CF[] = {"sin","cos","tan","sinRad","cosRad","tanRad","sinh","cosh","tanh","ln","sqrt",NULL}; int cf = 0; for (int i = 0; CF[i]; i++) if (!strcmp(CF[i], e->name)) cf = 1;
+                if (t1 == TY_COMP) { if (cf) { e->cpx = 1; return e->ty = TY_COMP; } E(e->args.v[0], "'%s' 은(는) 복소수를 받지 않습니다 — 복소수를 받는 것: sin · cos · tan · sinRad · cosRad · tanRad · sinh · cosh · tanh · ln · sqrt · abs", e->name); }
+            }
             for (int i = 0; i < e->args.n; i++) {
-                Node *a = e->args.v[i]; int t = ex(a, sc, ns);
+                Node *a = e->args.v[i]; int t = e->args.n == 1 ? t1 : ex(a, sc, ns);
                 if (t == TY_QUATRO) { anyQ = 1; anyF = 1; if (!i) t0 = TY_FLOAT; continue; }
                 if (!isNumA(a, t, 0)) E(a, "'%s' 에는 숫자만 넣을 수 있습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
                 if (t == TY_ANY) t = TY_FLOAT;

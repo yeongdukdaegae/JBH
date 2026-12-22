@@ -48,6 +48,21 @@ jawbreaker	ceil	func	(float.x=0)	ceil($00)	向上取整 → int
 jawbreaker	round	func	(float.x=0)	round($00)	四舍五入 → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	位数 (整数部分) → int
 jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n 次方根 (负数的奇次方根为实数 · dfc · lim 中也可用)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	梯度 → [∂f/∂x, ∂f/∂y, …] (单个偏导数用 dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	求和 Σ (终点可为 inf · 慢级数会加速 · 发散报错 · 复数项也可)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	连乘 Π (终点也可为 inf)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	伽马函数 (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	双伽马 ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	多伽马 (ψ 的 n 阶导数)
+jawbreaker	erf	func	(float.x=0)	erf($0)	误差函数
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (x 很大时也准确)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	双曲函数 (复数也可)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	双曲函数 (复数也可)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	双曲函数 (复数也可)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	反双曲函数
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	反双曲函数
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	反双曲函数
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	两者中较小的值
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	两者中较大的值
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = a 以上、b 以下 (不含 b) 的随机浮点数

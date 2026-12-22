@@ -49,6 +49,8 @@ Q256 q_trunc(Q256 a); Q256 q_floor(Q256 a); Q256 q_ceil(Q256 a); Q256 q_round(Q2
 Q256 q_exp(Q256 x); Q256 q_ln(Q256 x); Q256 q_log10(Q256 x); Q256 q_pow(Q256 x, Q256 y); Q256 q_rt(Q256 x, Q256 n);
 Q256 q_sin(Q256 x, int deg); Q256 q_cos(Q256 x, int deg); Q256 q_tan(Q256 x, int deg);
 Q256 q_asin(Q256 x, int deg); Q256 q_acos(Q256 x, int deg); Q256 q_atan(Q256 x, int deg); Q256 q_atan2(Q256 y, Q256 x, int deg);
+Q256 q_sinh(Q256 x); Q256 q_cosh(Q256 x); Q256 q_tanh(Q256 x); Q256 q_asinh(Q256 x); Q256 q_acosh(Q256 x); Q256 q_atanh(Q256 x); Q256 q_ln1p(Q256 x);
+Q256 q_gamma(Q256 x); Q256 q_lgamma(Q256 x); Q256 q_polygamma(int m, Q256 x); Q256 q_erf(Q256 x); Q256 q_erfc(Q256 x); Q256 q_bern(int k);
 Q256 q_parse(const char *s, int *ok); char *q_fmt(Q256 a, int digits);
 void q_to256(Q256 a, unsigned char *b); Q256 q_from256(const unsigned char *b);
 Value v_num(double n);
@@ -195,7 +197,7 @@ struct Node {
     const char *argKey;   /* 이름 붙은 값 (gph.setFuncDisplayed("p", axisY=식) 의 "axisY") · NULL = 보통 값 */
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, avm, avmQ, symQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, avm, avmQ, symQ, symV, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
       /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) · nn = Use Neuron 의 명령 · nnQ = 그 값 (loss · accuracy · classify …) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */

@@ -161,6 +161,51 @@ static Value cpxBinQ(Node *e, Env *env) {
     }
     return v_cpxq(r[0], r[1]);
 }
+/* 복소수를 받는 수학 함수 (0.11.1): sin · cos · tan (도 · Rad) · sinh · cosh · tanh · ln · sqrt — 주된 가지 */
+static Value cpxFn(Node *e, Env *env) {
+    const char *f = e->name; Node *an = e->args.v[0]; size_t L = strlen(f);
+    int hyp = !strcmp(f, "sinh") || !strcmp(f, "cosh") || !strcmp(f, "tanh"), rad = L > 3 && !strcmp(f + L - 3, "Rad"), trig = f[0] == 's' && f[1] == 'i' ? 1 : f[0] == 'c' ? 2 : f[0] == 't' ? 3 : 0;
+    Value v = ev(an, env);
+    if (JB_QMODE) {
+        Q256 z[2], r[2]; cQv(an, v, z, an); v_free(&v);
+        if (trig) {
+            if (hyp) { Q256 t = z[0]; z[0] = q_neg(z[1]); z[1] = t; }   /* sinh z = −i sin(iz) · cosh z = cos(iz) · tanh z = −i tan(iz) */
+            else if (!rad) { Q256 k = q_div(q_pi(), q_d(180)); z[1] = q_mul(z[1], k); }
+            int deg = !hyp && !rad; Q256 s = q_sin(z[0], deg), c = q_cos(z[0], deg), sh = q_sinh(z[1]), ch = q_cosh(z[1]);
+            Q256 S[2] = {q_mul(s, ch), q_mul(c, sh)}, C[2] = {q_mul(c, ch), q_neg(q_mul(s, sh))};
+            if (trig == 1) { r[0] = S[0]; r[1] = S[1]; } else if (trig == 2) { r[0] = C[0]; r[1] = C[1]; }
+            else if (fabs(q_tod(z[1])) > 1000) { r[0] = q_d(0); r[1] = q_d(z[1].s ? -1 : 1); }
+            else cqDiv(S, C, r, e);
+            if (hyp && trig != 2) { Q256 t = r[0]; r[0] = r[1]; r[1] = q_neg(t); }
+        } else {
+            Q256 m = q_sqrt(q_add(q_mul(z[0], z[0]), q_mul(z[1], z[1])));
+            if (f[0] == 'l') { if (m.c == 0) { if (JB_NANOK) return v_cpx(NAN, NAN); RT(e, "ln(0) 은(는) 계산할 수 없습니다 (복소수)"); } r[0] = q_ln(m); r[1] = q_atan2(z[1], z[0], 0); }
+            else if (m.c == 0) r[0] = r[1] = q_d(0);
+            else if (!z[0].s) { r[0] = q_sqrt(q_div(q_add(m, z[0]), q_d(2))); r[1] = q_div(z[1], q_mul(q_d(2), r[0])); }
+            else { r[1] = q_sqrt(q_div(q_sub(m, z[0]), q_d(2))); r[0] = q_div(q_abs(z[1]), q_mul(q_d(2), r[1])); if (z[1].s && z[1].c) r[1] = q_neg(r[1]); }
+        }
+        if ((r[0].c > 1 || r[1].c > 1) && !JB_NANOK) RT(e, "%s: 결과가 너무 크거나 정의되지 않습니다 (복소수)", f);
+        for (int i = 0; i < 2; i++) if (r[i].c == 0) r[i].s = 0;
+        return v_cpxq(r[0], r[1]);
+    }
+    double z[2], r[2]; cOf(v, z, an); v_free(&v);
+    if (trig) {
+        if (hyp) { double t = z[0]; z[0] = -z[1]; z[1] = t; } else if (!rad) { z[0] *= M_PI / 180; z[1] *= M_PI / 180; }
+        double s = sin(z[0]), c = cos(z[0]), sh = sinh(z[1]), ch = cosh(z[1]);
+        if (trig == 1) { r[0] = s * ch; r[1] = c * sh; } else if (trig == 2) { r[0] = c * ch; r[1] = -s * sh; }
+        else if (fabs(z[1]) > 20) { double t = exp(-2 * fabs(z[1])); r[0] = 4 * s * c * t; r[1] = z[1] > 0 ? 1 : -1; }
+        else { double d = c * c + sh * sh; if (d == 0) { if (JB_NANOK) return v_cpx(NAN, NAN); RT(e, "%s: 이 점에서 정의되지 않습니다 (극)", f); } r[0] = s * c / d; r[1] = sh * ch / d; }
+        if (hyp && trig != 2) { double t = r[0]; r[0] = r[1]; r[1] = -t; }
+    } else {
+        double m = hypot(z[0], z[1]);
+        if (f[0] == 'l') { if (m == 0) { if (JB_NANOK) return v_cpx(NAN, NAN); RT(e, "ln(0) 은(는) 계산할 수 없습니다 (복소수)"); } r[0] = log(m); r[1] = atan2(z[1], z[0]); }
+        else if (m == 0) r[0] = r[1] = 0;
+        else if (z[0] >= 0) { r[0] = sqrt((m + z[0]) / 2); r[1] = z[1] / (2 * r[0]); }
+        else { r[1] = sqrt((m - z[0]) / 2); r[0] = fabs(z[1]) / (2 * r[1]); if (signbit(z[1])) r[1] = -r[1]; }
+    }
+    if ((!isfinite(r[0]) || !isfinite(r[1])) && !JB_NANOK) RT(e, "%s: 결과가 너무 크거나 정의되지 않습니다 (복소수)", f);
+    return v_cpx(r[0] == 0 ? 0 : r[0], r[1] == 0 ? 0 : r[1]);
+}
 static Value cpxUn(Node *e, Env *env) { if (JB_QMODE) { Value v = ev(e->a, env); Q256 z[2]; cQv(e->a, v, z, e->a); v_free(&v); return v_cpxq(q_neg(z[0]), q_neg(z[1])); }
     Value v = ev(e->a, env); double z[2]; cOf(v, z, e->a); v_free(&v); return v_cpx(-z[0], -z[1]); }
 static Value cpxBin(Node *e, Env *env) {
@@ -214,7 +259,12 @@ static Value qdMath(Node *e, Env *env) {
     Q256 x[2]; int n = e->args.n; for (int i = 0; i < n && i < 2; i++) x[i] = qdEv(e->args.v[i], env);
     const char *f = e->name; Q256 r = q_nan();
     int rad = strlen(f) > 3 && !strcmp(f + strlen(f) - 3, "Rad"), deg = !rad;
-    if (!strncmp(f, "sin", 3) && strncmp(f, "sinh", 4)) r = q_sin(x[0], deg);
+    if (!strcmp(f, "sinh")) r = q_sinh(x[0]); else if (!strcmp(f, "cosh")) r = q_cosh(x[0]); else if (!strcmp(f, "tanh")) r = q_tanh(x[0]);
+    else if (!strcmp(f, "asinh")) r = q_asinh(x[0]); else if (!strcmp(f, "acosh")) r = q_acosh(x[0]); else if (!strcmp(f, "atanh")) r = q_atanh(x[0]);
+    else if (!strcmp(f, "gamma")) r = q_gamma(x[0]); else if (!strcmp(f, "lnGamma")) r = q_lgamma(x[0]); else if (!strcmp(f, "digamma")) r = q_polygamma(0, x[0]);
+    else if (!strcmp(f, "polygamma")) { double m = q_tod(x[0]); r = m == floor(m) && m >= 0 && m <= 20 ? q_polygamma((int)m, x[1]) : q_nan(); }
+    else if (!strcmp(f, "erf")) r = q_erf(x[0]); else if (!strcmp(f, "erfc")) r = q_erfc(x[0]);
+    else if (!strncmp(f, "sin", 3)) r = q_sin(x[0], deg);
     else if (!strncmp(f, "cos", 3)) r = q_cos(x[0], deg);
     else if (!strncmp(f, "tan", 3)) r = q_tan(x[0], deg);
     else if (!strncmp(f, "asin", 4)) r = q_asin(x[0], deg);

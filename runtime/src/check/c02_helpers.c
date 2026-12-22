@@ -87,7 +87,7 @@ static void promoteF(Node *e) {
 }
 /* quatro 자리에 들어가는 숫자 글자 · 계산은 256 비트로 — var quatro call q = 1 / 3; 이 0.333…(71 자리) · 0.1 은 글자에서 바로 (double 을 거치지 않음) */
 static int qMathOk(const char *n) {
-    static const char *L[] = {"sin","cos","tan","asin","acos","atan","atan2","sinRad","cosRad","tanRad","asinRad","acosRad","atanRad","atan2Rad","sqrt","pow","ln","log10","abs","floor","ceil","round","min","max","rt","pi",NULL};
+    static const char *L[] = {"sin","cos","tan","asin","acos","atan","atan2","sinRad","cosRad","tanRad","asinRad","acosRad","atanRad","atan2Rad","sqrt","pow","ln","log10","abs","floor","ceil","round","min","max","rt","pi","sinh","cosh","tanh","asinh","acosh","atanh","gamma","lnGamma","digamma","polygamma","erf","erfc",NULL};
     for (int i = 0; L[i]; i++) if (!strcmp(L[i], n)) return 1;
     return 0;
 }

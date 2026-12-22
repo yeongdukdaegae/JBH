@@ -118,4 +118,16 @@ run{
     var comp call qex = itg(z * z * avM.exp(z), z = arc(0, 1, 0, 90));   // 식으로 바로 — e^z (z² − 2z + 2) 의 끝 − 처음
     var quatro call qexr = qex.rl;
     print("qexact " + qexr);
+    // 합 · 곱 · 특수함수 · 이중 적분도 256 비트
+    print("qsum " + sum(1 / k ** 2, k = 1, inf));
+    print("qprod " + prod(1 + 1 / k ** 2, k = 1, inf));
+    print("qmulti " + itg(1, x = -1, 1, v = -sqrt(1 - x * x), sqrt(1 - x * x)));
+    var quatro call qg = 1;
+    qg = gamma(qg / 3);
+    var quatro call qe = 1;
+    qe = erf(qe / 2);
+    print("qspec " + qg + " " + qe);
+    var comp call qct = sinRad(1 + 1i);
+    var quatro call qctr = qct.rl;
+    print("qctrig " + qctr);
 }

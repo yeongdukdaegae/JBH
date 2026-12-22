@@ -42,7 +42,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     int libJaw = !c->lib || (mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker"));
     if (libJaw && c->name && (!strcmp(c->name, "revMatrix") || !strcmp(c->name, "determinant") || !strcmp(c->name, "eigenValues") || !strcmp(c->name, "eigenVector") || !strcmp(c->name, "isSymmetric") || !strcmp(c->name, "compEigenValues") || !strcmp(c->name, "compEigenVector")) && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: %s)", c->name, !strcmp(c->name, "revMatrix") ? "var matrix[0, 0] call r = revMatrix(m);" : !strcmp(c->name, "determinant") ? "var float call d = determinant(m);" : !strcmp(c->name, "eigenValues") ? "var matrix[0, 0] call L = eigenValues(m);" : !strcmp(c->name, "eigenVector") ? "var matrix[0, 0] call V = eigenVector(m);" : !strcmp(c->name, "isSymmetric") ? "if [isSymmetric(m)]{ … }" : !strcmp(c->name, "compEigenValues") ? "var list call L = compEigenValues(m);" : "var list call v = compEigenVector(m, 1);");
-    if (ismath && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
+    if (ismath && libJaw && !(!c->lib && (M->isLib ? resolveFunc(M->name, c->name, &dd) : taskFunc(M, c->name, &dd))))   /* 같은 이름의 사용자 함수가 있으면 그것 */
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var float call y = %s(%s);)", c->name, c->name, math_n(c->name) ? "30" : "");
     if (isstrf && libJaw && !(!c->lib && M->isLib && resolveFunc(M->name, c->name, &dd)))
         E(c, "'%s' 은(는) 값을 돌려주는 함수라 식 안에서 씁니다 (예: var int call n = strLen(\"abc\");)", c->name);

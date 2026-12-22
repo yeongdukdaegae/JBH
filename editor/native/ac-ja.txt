@@ -48,6 +48,21 @@ jawbreaker	ceil	func	(float.x=0)	ceil($00)	切り上げ → int
 jawbreaker	round	func	(float.x=0)	round($00)	四捨五入 → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	桁数 (整数部分) → int
 jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n 乗根 (負の数の奇数乗根は実数 · dfc · lim でも)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	勾配 → [∂f/∂x, ∂f/∂y, …] (偏微分 1 つは dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	和 Σ (端に inf · ゆっくり減っても加速 · 発散はエラー · 複素数の項も)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	積 Π (端に inf も)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	ガンマ関数 (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	ディガンマ ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	ポリガンマ (ψ の n 階導関数)
+jawbreaker	erf	func	(float.x=0)	erf($0)	誤差関数
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (大きい x でも正確)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	双曲線関数 (複素数も)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	双曲線関数 (複素数も)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	双曲線関数 (複素数も)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	逆双曲線関数
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	逆双曲線関数
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	逆双曲線関数
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	2 つのうち小さい値
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	2 つのうち大きい値
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = a 以上 b 未満のランダムな浮動小数点数

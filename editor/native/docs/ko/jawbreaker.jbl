@@ -173,6 +173,8 @@
 //     몸통이 returnVal(식); 한 줄인 함수 · dynFunc (지금 몸통) — 반복문 · 여러 문장 · floor · round · random 은 미분할 수 없어 오류
 //   · 다른 변수 (a, b) 는 기호로 남고 계산할 때 그 값 · 미분한 식이 그 x 에서 정의되지 않으면 (abs 의 0 · sqrt 의 0) 오류
 //   · 식 보기 · 계수는 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 다항식의 계수 (높은 차수부터)
+//   dfc(f(x, y), y)                     편미분 ∂f/∂y — 둘째 값이 float · double · quatro 변수 이름이면 그 변수로 미분 (나머지는 지금 값) · 셋째 = 차수 dfc(f, y, 2) · 섞어서 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 기울기 (리스트 · 변수 8 개까지)
 //   lim(f(x), x = 0)                    극한 — x = 0 의 왼쪽 · 오른쪽이 같아야 (다르면 오류) · 정의되지 않는 곳도 됨 (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   끝없이 커질 때 · 결과도 inf · -inf 가 될 수 있음
 //   lim(f(x), x = inf, -inf)            두 방향이 같을 때만 값 하나 (다르면 오류)
@@ -185,9 +187,14 @@
 //   · func 로 만든 함수 (반복문이 있어도) 도 됨 — x 를 바꿔 가며 부름
 //   itg(f(x))                           부정적분 F (적분상수 0) — 값은 지금 x 에서 · var dynFunc call F(float x) = itg(x * x); 로 함수가 됨
 //                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
-//   itg(f(x), x = 1)                    ∫[1, x] f — 부정적분이 있으면 F(x) − F(1) · 없으면 (e^(−x²) · 반복문 함수) x 마다 숫자로
+//   itg(f(x), x = 1)                    ∫[1, x] f — 부정적분이 있으면 F(x) − F(1) · 없으면 (sin x / x · 반복문 함수) x 마다 숫자로
 //   · 규칙: 합 · 상수 · 기본 함수 (안쪽이 일차식) · 유리식 (부분분수) · 치환 · 부분적분 (다항식 × eˣ · sin · ln …) — 다시 미분해 맞춰 봄
-//   · 부정적분이 초등함수가 아니면 (e^(−x²) · sin x / x) 오류 — 구간을 주면 숫자로 · dfc(itg(f)) = f
+//   · 식으로 된 부정적분이 없으면 (sin x / x · e^x / x) 오류 — 구간을 주면 숫자로 · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                다른 변수로 적분 (y 는 이 식만의 변수) · 겹쳐 쓰기 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          이중 적분 (바깥 변수부터 · 안쪽 끝에는 바깥 변수를 써도 됨) · 삼중 …, z = a, b · 끝에 inf · 원의 넓이 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · 매끈하면 가우스 구적 · 끝에서 무한대거나 끝없으면 tanh-sinh · 꺾이면 반씩 나눔 — 꺾임은 경계를 구간 끝으로 적으면 훨씬 빠름 (setQuatroMode 에서는 꺾임이 있으면 오류)
+//   sum(1 / n ** 2, n = 1, 10)          합 Σ (n 은 이 식만의 변수 · 처음과 끝은 정수) · prod(…) 곱 Π · 복소수 항도
+//   sum(1 / n ** 2, n = 1, inf)         끝없는 합 = π²/6 — 천천히 줄어도 가속해서 끝자리까지 · 발산 (1/n) 하거나 확인할 수 없으면 (sin n / n) 오류
 //   area(f(x), x = 0, 3)                넓이 ∫[a, b] |f(x)| dx — 아래쪽도 + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg 는 0)
 //   area(f(x), g(x), x = -1, 2)         두 곡선 사이의 넓이 ∫ |f − g|
 //   area(f(x), g(x))                    두 곡선이 둘러싼 넓이 — 첫 교점 ~ 마지막 교점 ([-1000, 1000] 에서 찾음 · 교점이 2개 미만이면 오류)
@@ -363,6 +370,10 @@
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   rt(x, n)                           → float · n 제곱근 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 음수의 짝수 제곱근은 오류 · dfc · lim 에서도)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   쌍곡선 함수
+//   gamma(x) lnGamma(x)                감마 함수 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ 의 n 번째 도함수
+//   erf(x) erfc(x)                     오차 함수 · 1 − erf   — e^(−x²) 의 부정적분이 erf 로 나옴
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt 에 복소수를 넣으면 → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
 //   행렬 계산 (+ - * ** @* ^ · revMatrix · determinant) 은 위 행렬 절

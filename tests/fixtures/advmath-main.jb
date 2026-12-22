@@ -208,4 +208,12 @@ run{
     var comp call ex3 = itg(z * z * avM.exp(z), z = arc(0, 1, 0, 90));
     var comp call ex4 = itg(z ** 4, z = t + 1i * t * t, t = 0, 1);
     print("exact " + ex1 + " " + ex2 + " " + ex3 + " " + ex4 + " " + itg(1 / (z * z), z = circle(0, 1)));
+    // 편미분 · 기울기 · 다중 적분 · 합 · 곱 · 특수함수 · 복소수 sin (Use 없이)
+    x = 1.5;
+    var float call pyv = 2;
+    print("partial " + dfc(x * x * pyv, pyv) + " " + dfc(x ** 3 * pyv ** 2, pyv, 2) + " " + dfc(dfc(x ** 2 * pyv ** 3, x), pyv) + " " + grad(x * x * pyv, x, pyv) + " " + avM.formula(dfc(x ** pyv, pyv)));
+    print("multi " + itg(x * v, v = 0, 1) + " " + itg(itg(x * v, v = 0, 1), x = 0, 1) + " " + itg(x * v, x = 0, 1, v = 0, x) + " " + itg(1, x = -1, 1, v = -sqrt(1 - x * x), sqrt(1 - x * x)) + " " + itg(2.718281828459045 ** (-x * x - v * v), x = -inf, inf, v = -inf, inf) + " " + itg(x + v + w, x = 0, 1, v = 0, 1, w = 0, 1) + " " + itg(1 / sqrt(x * v), x = 0, 1, v = 0, 1));
+    print("sums " + sum(k * k, k = 1, 10) + " " + sum(1 / k ** 2, k = 1, inf) + " " + sum((-1) ** k / k, k = 1, inf) + " " + sum(ln(k) / k ** 2, k = 1, inf) + " " + sum(1i ** k / k, k = 1, inf) + " " + prod(1 + 1 / k ** 2, k = 1, inf) + " " + prod(k, k = 1, 5) + " " + dfc(sum(x ** k, k = 0, 3)));
+    print("special " + gamma(0.5) + " " + lnGamma(100) + " " + digamma(1) + " " + polygamma(1, 1) + " " + erf(0.5) + " " + erfc(3) + " " + sinh(1) + " " + acosh(2) + " " + avM.formula(itg(2.718281828459045 ** (-x * x))) + " " + avM.formula(dfc(gamma(x))) + " " + lim(tanh(x), x = inf));
+    print("ctrig " + sinRad(1 + 1i) + " " + cos(60 + 0i) + " " + tanRad(1 + 1i) + " " + cosh(1i * pi()) + " " + ln(-1 + 0i) + " " + sqrt(-4 + 0i));
 }

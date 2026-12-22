@@ -172,6 +172,8 @@
 //     函数体只有一行 returnVal(式); 的函数 · dynFunc (当前函数体) — 循环 · 多条语句 · floor · round · random 无法求导, 报错
 //   · 其他变量 (a, b) 保持符号, 计算时取其值 · 导数在该 x 无定义时 (abs 的 0 · sqrt 的 0) 报错
 //   · 查看式子 · 系数用 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多项式系数 (从高次开始)
+//   dfc(f(x, y), y)                     偏导数 ∂f/∂y — 第 2 个值是 float · double · quatro 变量名时对该变量求导 (其余取当前值) · 第 3 个 = 阶数 dfc(f, y, 2) · 混合 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 梯度 (列表 · 最多 8 个变量)
 //   lim(f(x), x = 0)                    极限 — x = 0 左右须一致 (否则报错) · 无定义的点也可以 (sin(x)/x → 1)
 //   lim(f(x), x = inf)  lim(f(x), x = -inf)   x 无限增大时 · 结果也可能是 inf · -inf
 //   lim(f(x), x = inf, -inf)            两个方向相同时才返回一个值 (否则报错)
@@ -184,9 +186,14 @@
 //   · 用 func 写的函数 (即使有循环) 也可以 — 在每个 x 调用
 //   itg(f(x))                           不定积分 F (积分常数 0) — 值在当前 x · var dynFunc call F(float x) = itg(x * x); 变成函数
 //                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
-//   itg(f(x), x = 1)                    ∫[1, x] f — 有原函数则 F(x) − F(1) · 没有 (e^(−x²) · 有循环的函数) 则每个 x 用数值
+//   itg(f(x), x = 1)                    ∫[1, x] f — 有原函数则 F(x) − F(1) · 没有 (sin x / x · 有循环的函数) 则每个 x 用数值
 //   · 规则: 和 · 常数 · 基本函数 (内部为一次式) · 有理式 (部分分式) · 换元 · 分部积分 (多项式 × eˣ · sin · ln …) — 求导回去核对
-//   · 原函数不是初等函数 (e^(−x²) · sin x / x) 时报错 — 给区间则用数值 · dfc(itg(f)) = f
+//   · 原函数不是初等函数 (sin x / x · e^x / x) 时报错 — 给区间则用数值 · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                对其他变量积分 (y 只属于这个式子) · 嵌套 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          二重积分 (先写外层变量 · 内层端点可用外层变量) · 三重 …, z = a, b · 端点可为 inf · 圆面积 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · 光滑 = 高斯求积 · 端点无穷大或无穷区间 = tanh-sinh · 折点处对半分 — 把折点写成区间端点会快得多 (setQuatroMode 下区间内有折点则报错)
+//   sum(1 / n ** 2, n = 1, 10)          求和 Σ (n 只属于这个式子 · 起止为整数) · prod(…) 连乘 Π · 复数项也可
+//   sum(1 / n ** 2, n = 1, inf)         无穷和 = π²/6 — 收敛慢的级数也会加速到最后一位 · 发散 (1/n) 或无法确认 (sin n / n) 则报错
 //   area(f(x), x = 0, 3)                面积 ∫[a, b] |f(x)| dx — 下方也算 + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg 为 0)
 //   area(f(x), g(x), x = -1, 2)         两条曲线之间的面积 ∫ |f − g|
 //   area(f(x), g(x))                    两条曲线围成的面积 — 第一个交点 ~ 最后一个交点 (在 [-1000, 1000] 中找 · 交点少于 2 个则报错)
@@ -362,6 +369,10 @@
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 整数部分的位数 (12345 → 5 · -987.6 → 3 · 0 → 1)
 //   rt(x, n)                           → float · n 次方根 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 负数的偶次方根报错 · dfc · lim 中也可用)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   双曲函数
+//   gamma(x) lnGamma(x)                伽马函数 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ 的 n 阶导数
+//   erf(x) erfc(x)                     误差函数 · 1 − erf   — e^(−x²) 的不定积分以 erf 给出
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt 传入复数 → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的随机浮点数
 //   无法计算的值 (sqrt(-1), asin(2) …) 会产生运行时错误
 //   矩阵运算 (+ - * ** @* ^ · revMatrix · determinant) 见上面的矩阵一节

@@ -295,6 +295,7 @@ Value ev(Node *e, Env *env) {
             return r;
         }
         if (e->target == M_FNV) { Value out; fnvRun(e, env, &out); return out; }
+        if (!e->isMath && e->cpx && e->ty == TY_COMP) return cpxFn(e, env);   /* sinRad(z) · ln(z) … */
         if (!e->isMath && e->cpx && JB_QMODE) { Value t = ev(e->args.v[0], env); Q256 z[2]; cQv(e->args.v[0], t, z, e->args.v[0]); v_free(&t); return v_qd(q_sqrt(q_add(q_mul(z[0], z[0]), q_mul(z[1], z[1])))); }
         if (!e->isMath && e->cpx) { Value t = ev(e->args.v[0], env); double z[2]; cOf(t, z, e->args.v[0]); v_free(&t); return v_num(hypot(z[0], z[1])); }   /* abs(z) */
         if (!e->isMath) return callValue(e, env);
