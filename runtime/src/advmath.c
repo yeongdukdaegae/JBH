@@ -951,7 +951,6 @@ static Sym *syOf(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int 
 static Sym *syNest(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth);
 static Sym *sumSym(Node *e, Env *env, SyBind *bd, int nbd, Node *cn, int dyn, int depth);
 static Sym *syPart(Node *e, Env *env);
-void jbc_slice(void);
 static Sym *sySimp(Sym *s); static double syEv(Sym *s, double x, Env *env, Node *at);
 static Q256 qFnOf(int f, Q256 u, double nv);
 static Sym *syInline(Node *c, Env *env, Node *body, const char **pn, int np, Node *bcn, int bdyn, SyBind *bd, int nbd, Node *cn, int dyn, int depth) {
@@ -3905,7 +3904,7 @@ static void glInit(void) {
 typedef struct { Node *e; Env *xe, *env; Slot *s[3]; int nd, nanOld, xk; long cnt; Sym *f, *lo[3], *hi[3]; int done; } Nd;
 static void ndClose(Nd *D) { if (D->done) return; D->done = 1; JB_NANOK = D->nanOld; for (int i = 0; i < D->xe->n; i++) { v_free(&D->xe->s[i]->v); free(D->xe->s[i]); } free(D->xe->s); free(D->xe); }
 #define NDFAIL(D, ...) do { Node *at_ = (D)->e; ndClose(D); syFreeAll(); RT(at_, __VA_ARGS__); } while (0)
-static void ndTick(Nd *D, long lim) { if (++D->cnt > lim) NDFAIL(D, "itg: 다중 적분이 너무 오래 걸립니다 (%ld 만 번 계산해도 수렴하지 않음) — 꺾임 · 점프가 있는 곳에서 구간을 나누거나 안쪽 끝을 영역의 경계로 적습니다%s", lim / 10000, JB_QMODE ? " (setQuatroMode 의 끝없는 구간 · 끝에서 무한대인 다중 적분은 아주 느림)" : ""); if (!(D->cnt & 1023)) jbc_slice(); }
+static void ndTick(Nd *D, long lim) { if (++D->cnt > lim) NDFAIL(D, "itg: 다중 적분이 너무 오래 걸립니다 (%ld 만 번 계산해도 수렴하지 않음) — 꺾임 · 점프가 있는 곳에서 구간을 나누거나 안쪽 끝을 영역의 경계로 적습니다%s", lim / 10000, JB_QMODE ? " (setQuatroMode 의 끝없는 구간 · 끝에서 무한대인 다중 적분은 아주 느림)" : ""); }
 static double ndI(Nd *D, int k);
 static double ndF(Nd *D, int k, double x) {
     v_free(&D->s[k]->v); D->s[k]->v = v_num(x);
@@ -4037,6 +4036,7 @@ static Value multiQuery(Node *e, Env *env) {
  *   유한: 차례로 (보정 합) · 끝없는 합은 안에서 언제나 256 비트:
  *   ① 항이 빨리 줄면 그대로 더함 ② 부호가 번갈아 = 체비쇼프 가속 (Cohen–Villegas–Zagier) ③ 부호가 같음 = 반 바인하르던으로 번갈아 꼴로 바꾼 뒤 ②
  *   ④ 그 밖 (복소수 · 불규칙) = 레빈 u 변환 — 두 차수의 값이 맞을 때만 돌려줌 · 항이 0 으로 안 가거나 n 배에 견줘 천천히 줄면 발산 */
+/* 계산하는 동안 다른 run 으로 차례를 넘기지 않음 (JB_QMODE · JB_NANOK 이 섞이지 않게 · wasm 은 식 안에서 멈출 수 없음) → 항 · 표본 수에 한도 */
 typedef struct { Node *e, *fe; Env *env, *xe; Slot *ns; Sym *f; int ln, qOld, nanOld, open; } Sm;
 static void smClose(Sm *S) { if (!S->open) return; S->open = 0; JB_QMODE = S->qOld; JB_NANOK = S->nanOld; for (int i = 0; i < S->xe->n; i++) { v_free(&S->xe->s[i]->v); free(S->xe->s[i]); } free(S->xe->s); free(S->xe); syFreeAll(); }
 #define SMFAIL(S, ...) do { Node *at_ = (S)->e; smClose(S); RT(at_, __VA_ARGS__); } while (0)
@@ -4089,7 +4089,6 @@ static CQ smInf(Sm *S, double a) {
             for (int i = 0; i < 8; i++) mag[i] = q_d(0);
         }
         mag[(long)k & 7] = m; if (k > 8000) { fast = 0; break; }
-        if (!((long)k & 255)) jbc_slice();
     }
     Q256 as = cqAbs(s);
     if (fast) {
@@ -4110,7 +4109,7 @@ static CQ smInf(Sm *S, double a) {
             for (; i < 3000; i++) { Q256 p = q_pow(q_d(2), q_d(i)), t = q_mul(p, smT(S, q_add(q_d(K), q_mul(p, q_d(kk + 1)))).r); if (t.c > 1) { ok = 0; break; } v = q_add(v, t); Q256 at = q_abs(t);
                 if (q_cmp(at, q_mul(eps, q_abs(v))) <= 0) break;
                 if (i >= 40 && q_cmp(at, q_mul(prev, q_d(0.985))) > 0) SMFAIL(S, "%s: %s", nm, "발산하거나 너무 천천히 줄어듭니다 (1/n 처럼 줄어드는 항의 합은 끝없이 커집니다)"); prev = at; }
-            if (i >= 3000) ok = 0; b[kk] = CQv(v, q_d(0)); if (!(kk & 7)) jbc_slice();
+            if (i >= 3000) ok = 0; b[kk] = CQv(v, q_d(0));
         }
         if (ok) { tail = cvz(b, 95); if (cqNear(tail, cvz(b, 72), tol)) return cqAdd(s, tail); }
     }
@@ -4137,17 +4136,16 @@ static Value sumQuery(Node *e, Env *env) {
     int isP = e->symQ == 17, cx = e->ty == TY_COMP, inf; const char *vn = e->args.v[1]->argKey;
     double a = limTarget(e->args.v[1], env), b = limTarget(e->args.v[2], env); inf = isinf(b) && b > 0;
     if (!isfinite(a) || a != floor(a) || (!inf && (!isfinite(b) || b != floor(b)))) RT(e, "%s 의 처음 · 끝은 정수입니다 (끝에는 inf 도) — %s(1 / %s ** 2, %s = 1, inf)", e->name, e->name, vn, vn);
-    if (!inf && b - a > 2e9) RT(e, "%s: 항이 20 억 개보다 많습니다 (끝에 inf 를 쓰면 가속해서 계산합니다)", e->name);
+    if (!inf && b - a > (JB_QMODE ? 5e6 : 1e8)) RT(e, "%s: 항이 너무 많습니다 (끝에 inf 를 쓰면 가속해서 계산합니다)", e->name);
     Sm S; memset(&S, 0, sizeof S); S.e = e; S.fe = e->args.v[0]; S.env = env; S.xe = env_new(env); S.ns = env_def(S.xe, jb_in(vn), TY_FLOAT, NULL, v_num(0)); S.qOld = JB_QMODE; S.nanOld = JB_NANOK; S.open = 1; JB_NANOK = 1;
     if (!inf && !JB_QMODE) {   /* 유한: double · 노이마이어 보정 합 */
-        double s[2] = {isP ? 1 : 0, 0}, c[2] = {0, 0}; long i = 0;
+        double s[2] = {isP ? 1 : 0, 0}, c[2] = {0, 0};
         for (double n = a; n <= b; n++) {
             S.ns->v = v_num(n); Value r = ev(S.fe, S.xe); double y[2] = {NAN, 0};
             if (r.k == V_NUM) y[0] = r.u.n; else if (r.k == V_CPX) { y[0] = r.u.cx[0]; y[1] = r.u.cx[1]; } else if (r.k == V_QD) y[0] = q_tod(qd_of(r)); else if (r.k == V_BIG) y[0] = q_tod(qd_of(r)); v_free(&r);
             if (!isfinite(y[0]) || !isfinite(y[1])) smBad(&S, n);
             if (isP) { double t = s[0] * y[0] - s[1] * y[1]; s[1] = s[0] * y[1] + s[1] * y[0]; s[0] = t; }
             else for (int q = 0; q < 1 + cx; q++) { double t = s[q] + y[q]; c[q] += fabs(s[q]) >= fabs(y[q]) ? (s[q] - t) + y[q] : (y[q] - t) + s[q]; s[q] = t; }
-            if (!(++i & 1023)) jbc_slice();
         }
         smClose(&S); if (!isfinite(s[0] + c[0]) || !isfinite(s[1] + c[1])) RT(e, "%s: 결과가 너무 큽니다", e->name);
         return cx ? v_cpx(s[0] + c[0], s[1] + c[1]) : v_num(s[0] + c[0]);
@@ -4159,7 +4157,7 @@ static Value sumQuery(Node *e, Env *env) {
         int so = SY_SOFT, fa = SY_FAILED; SY_SOFT = 1; SY_FAILED = 0; Sym *f = sySimp(syOf(S.fe, env, bd, nb, NULL, -1, 0)); if (!SY_FAILED) S.f = f; SY_SOFT = so; SY_FAILED = fa;
     }
     CQ r;
-    if (!inf) { r = cqD(isP ? 1 : 0, 0); long i = 0; for (double n = a; n <= b; n++) { CQ t = smT(&S, q_d(n)); if (!cqOk(t)) smBad(&S, n); r = isP ? cqMul(r, t) : cqAdd(r, t); if (!(++i & 255)) jbc_slice(); } }
+    if (!inf) { r = cqD(isP ? 1 : 0, 0); for (double n = a; n <= b; n++) { CQ t = smT(&S, q_d(n)); if (!cqOk(t)) smBad(&S, n); r = isP ? cqMul(r, t) : cqAdd(r, t); } }
     else r = isP ? smProd(&S, a, NULL) : smInf(&S, a);
     int user = S.qOld; smClose(&S);
     if (!cqOk(r)) RT(e, "%s: 결과가 정의되지 않습니다", e->name);
