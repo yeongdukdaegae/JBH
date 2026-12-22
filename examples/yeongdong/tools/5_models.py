@@ -70,9 +70,11 @@ m.box('cap', (0, HH + .2, 0), (2 * W + .5, .4, 1.1)); strip(m, 'cap', [(x * 1.13
 B2 = [(x * 1.13, 3.55 + (y - 3.55) * 1.13 if y > 3.55 else y) for x, y in A]
 for (a0, a1), (b0, b1) in zip(zip(A, A[1:]), zip(B2, B2[1:])): m.quad('cap', *[(q[0], q[1], fz - .14) for q in (a0, a1, b1, b0)])
 strip(m, 'cap', A, fz - .14, .8, 1, 1)
-for s in (-1, 1):                                                    # 날개벽: 앞으로 벌어지며 낮아짐
-    p = [(s * W, -1.4, fz), (s * (W + 2.6), -1.4, -7), (s * (W + 2.6), .4, -7), (s * W, HH - .6, fz)]; q = [(x + s * .5, y, z) for x, y, z in p]
-    m.quad('conc', *(p if s > 0 else p[::-1])); m.quad('conc', *(q[::-1] if s > 0 else q)); m.quad('cap', *((p[3], p[2], q[2], q[3]) if s > 0 else (q[3], q[2], p[2], p[3]))); m.quad('conc', *((p[2], p[1], q[1], q[2]) if s > 0 else (q[2], q[1], p[1], p[2])))
+def out(mt, q, n, uv=True):                               # n 쪽을 보는 네모 (감는 방향을 스스로 맞춤 → 뒤집혀 사라지는 면이 없음)
+    q = [np.array(v, float) for v in q]; q = q if np.cross(q[1] - q[0], q[2] - q[0]) @ np.array(n, float) > 0 else q[::-1]; m.quad(mt, *q, uv=[(v[2] / 4, -v[1] / 4) for v in q])
+for s in (-1, 1):                                                    # 날개벽: 갱문 모서리에 붙어 앞으로 벌어지며 낮아짐 · 땅속 3 m 까지
+    p = [(s * (W - .02), -3, fz + .3), (s * (W + 2.6), -3, -7), (s * (W + 2.6), .4, -7), (s * (W - .02), HH - .6, fz + .3)]; q = [(x + s * .5, y, z) for x, y, z in p]
+    out('conc', p, (-s, 0, -.4)); out('conc', q, (s, 0, .4)); out('cap', (p[3], p[2], q[2], q[3]), (0, 1, 0)); out('conc', (p[2], p[1], q[1], q[2]), (0, 0, -1))
 save(m, 'portal')
 m = Mesh(); m.mat_('conc', '#9a958a', 0, .95, img('concrete.jpg', 256)); strip(m, 'conc', [(3.3, -1.4), (3.3, 4.6), (2.2, 6.7), (-2.2, 6.7), (-3.3, 4.6), (-3.3, -1.4)], -5.1, 5.1, .25, .25, True); save(m, 'cover')
 m = Mesh(); m.mat_('black', '#050505', 0, 1, double=True); A = arch(2.54); c = (0, 2.5, 0); m.tri('black', np.array([[c, (a[0], a[1], 0), (b[0], b[1], 0)] for a, b in zip(A, A[1:] + A[:1])]).reshape(-1, 3)); save(m, 'plug')
@@ -190,6 +192,15 @@ m = Mesh(); m.mat_('st', '#7d8a90', .3, .6); m.mat_('dk', '#a9a79e', 0, .9); m.m
 for s in (-1, 1): [m.box('dk', (s * 11.6, 3.9, z), (.5, 10, .5)) for z in (-1.2, 1.2)]; [m.box('dk', (s * 11.6, .5 + k * .29, 1.6 + (29 - k) * .42), (2.0, .3, .44)) for k in range(30)]; [m.quad('st', (s * 11.6 + e, .6, 14), (s * 11.6 + e, 1.7, 14), (s * 11.6 + e, 10.2, 1.6), (s * 11.6 + e, 9.1, 1.6)) for e in (-1, 1)]; [m.quad('st', (s * 11.6 + e, 9.1, 1.6), (s * 11.6 + e, 10.2, 1.6), (s * 11.6 + e, 1.7, 14), (s * 11.6 + e, .6, 14)) for e in (-1, 1)]
 save(m, 'footbridge')
 m = Mesh(); m.mat_('w', '#e6e4dc', 0, .5); m.mat_('b', '#1f4b8f', 0, .5); m.mat_('p', '#8b9092', .6, .5); m.box('w', (0, 2.0, 0), (2.6, 1.0, .08)); m.box('b', (0, 1.62, 0), (2.62, .22, .1)); [m.cyl('p', (x, 0, 0), (x, 2.5, 0), .045, 8) for x in (-1.36, 1.36)]; save(m, 'board')
+
+# ── 건널목: 경보기 + 차단기 기둥 (차가 오는 쪽 = +Z 를 봄) · 내려온 차단봉 (길이 1 m → 길 폭만큼 늘림 · +X 로 뻗음)
+m = Mesh(); m.mat_('st', '#8b9092', .5, .5); m.mat_('y', '#c9a227', 0, .6); m.mat_('k', '#1d1e20', 0, .7); m.mat_('w', '#dedbd2', 0, .6); m.mat_('r', '#b3392e', 0, .4); m.mat_('box', '#a8a79f', .2, .6)
+for k in range(8): m.cyl('y' if k % 2 else 'k', (0, -.6 + k * .5, 0), (0, -.1 + k * .5, 0), .06, 8, cap=False)
+for s_ in (-1, 1):                                      # 가위표 · 번갈아 켜지는 빨간 등
+    R_ = np.array([[np.cos(s_ * .72), -np.sin(s_ * .72), 0], [np.sin(s_ * .72), np.cos(s_ * .72), 0], [0, 0, 1]]); m.box('w', (0, 3.25, .1 + s_ * .012), (1.25, .17, .02), R=R_)
+    m.cyl('k', (s_ * .36, 2.45, .04), (s_ * .36, 2.45, .12), .2, 14); m.cyl('r', (s_ * .36, 2.45, .12), (s_ * .36, 2.45, .15), .115, 12)
+m.box('k', (0, 2.45, .05), (.8, .07, .05)); m.box('box', (0, .55, -.32), (.42, 1.3, .42)); save(m, 'gate')
+m = Mesh(); m.mat_('y', '#c9a227', 0, .6); m.mat_('k', '#1d1e20', 0, .7); [m.box('y' if k % 2 else 'k', ((k + .5) / 8, .95, -.3), (1 / 8, .1, .06), 'lr') for k in range(8)]; save(m, 'gatearm')
 
 # ── 식물 (내장에 없는 것만): 억새 · 단풍나무 ──
 def reed(name, seed):                                                # 억새: 잎 9 + 꽃대 7 · 삼각형 60 개 아래 · 높이 약 1.7 m

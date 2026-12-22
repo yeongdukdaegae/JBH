@@ -48,6 +48,10 @@ func float rear(){                    // 맨 뒤 객차 뒤끝의 노선 번호
     if [back == 0]{ returnVal((s - LEN) / 10); }
     returnVal(s / 10);
 }
+func float nose(){                    // 기관차 앞머리의 노선 번호 (역전 구간에서는 편성 뒤쪽에 있음)
+    if [back == 0]{ returnVal(s / 10); }
+    returnVal((s - LEN) / 10);
+}
 func float legEnd(){                  // 구간의 끝 — 흥전 · 나한정은 승강장에 서서 방향을 바꿈 (선로 끝까지 가지 않음)
     float e = rt.LG[lg + 1] * 10 - 25;
     int k = 1;

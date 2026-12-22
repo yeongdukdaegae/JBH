@@ -9,12 +9,16 @@ Use route call rt;
 int p1 = -1;                          // 무리를 심어 둔 데까지의 노선 번호
 func far(){
     // 먼 숲: 타일 (1.05 km²) 마다 — 숲 바탕 그림 위에 수관 윤곽만 보태면 되므로 종류마다 500 ~ 1600 그루 (한도 5000)
-    tra.addScatter("land", "oak", "realoak", 1600, 31);
+    //   개수 0 → 규칙 → 개수 순서로 적어 타일마다 한 번만 심음 (심은 뒤 규칙을 주면 처음부터 다시 심음)
+    tra.addScatter("land", "oak", "realoak", 0, 31);
     tra.setScatterRule("land", "oak", [24, 720], [10, 46], [1.1, 1.9]);        // 신갈 · 굴참나무 10 ~ 17 m · 해발 700 m 까지
-    tra.addScatter("land", "pine", "realpine", 1300, 57);
+    tra.addScatter("land", "oak", "realoak", 1600, 31);
+    tra.addScatter("land", "pine", "realpine", 0, 57);
     tra.setScatterRule("land", "pine", [21, 1000], [12, 55], [1.2, 2.0]);      // 소나무 12 ~ 20 m · 마르고 가파른 비탈까지
-    tra.addScatter("land", "birch", "realbirch", 500, 83);
+    tra.addScatter("land", "pine", "realpine", 1300, 57);
+    tra.addScatter("land", "birch", "realbirch", 0, 83);
     tra.setScatterRule("land", "birch", [420, 1400], [8, 42], [0.9, 1.5]);     // 자작 · 사시나무는 해발 400 m 위
+    tra.addScatter("land", "birch", "realbirch", 500, 83);
     tra.setScatterCollider("land", "oak", 0);
     tra.setScatterCollider("land", "pine", 0);
     tra.setScatterCollider("land", "birch", 0);
@@ -28,6 +32,11 @@ func kinds(){
     tra.setPoliage("nbush", "realbush", [0.7, 1.6], 0, 60);                    // 싸리 · 진달래 0.9 ~ 2 m
     tra.setPoliage("maple", "models/maple.glb", [0.7, 1.4], 0, 50);            // 당단풍 5 ~ 9 m
     tra.setPoliage("reed", "models/reed.glb", [0.7, 1.4], 0, 60);              // 억새 1.2 ~ 2.4 m
+}
+list KINDS = ["noak", "npine", "nbirch", "young", "nbush", "maple", "reed"];
+func warm(float x, float z){          // 종류마다 한 무리를 출발 전에 심어 둠 — 모델을 처음 읽는 0.6 초를 메뉴가 떠 있을 때 치름 (달리는 중의 멈춤 방지)
+    int i = 1;
+    loop [i <= 7]{ tra.setPoliagePoint([x + i * 9 - 36, z], 3, 9, KINDS[i]); i += 1; }
 }
 func grass(){
     // 풀 그림을 직접 적음 — "" 로 두면 엔진의 초록 풀잎이 쓰여 먼 들까지 형광 초록이 됨

@@ -13,7 +13,7 @@ Use train call tn;
 Use stage call st;
 Use menu call mn;
 // 영동선 — 구 황지본선 (통리 · 심포리 · 흥전 · 나한정) 을 지나 영주에서 강릉까지 · 후부 객차 시점 · 1 단위 = 1 m
-//   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · N / P = 다음 / 앞 역으로 · ↑ ↓ = 배속 1 ~ 16 · H = 글자 숨김
+//   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실 · N / P = 다음 / 앞 역으로 · ↑ ↓ = 배속 1 ~ 16 · F = 전체 화면 ↔ 창 · H = 글자 숨김
 //   처음에 종이 시각표에서 설 역을 고르고 출발 · 시간은 실제와 같이 흐름 (제한 속도 · 견인력 · 기울기 = lib/train.jbl)
 //   x = 동쪽 · z = 남쪽 · y = 해발 + 20 · data/ terrain/ models/ 는 tools/ 의 1 ~ 5 단계가 만듦
 int fast = 1;                         // 배속 1 · 2 · 4 · 8 · 16 (1 = 실제 시간)
@@ -28,7 +28,7 @@ func around(int g){
     int a = g - tk.BACK;
     int b = g + tk.AHEAD;
     if [tn.back == 1]{ b = g + 90; }                       // 뒤로 달릴 때는 뒤창이 앞을 봄 (뒤 90 은 겹치는 구간 A 의 선로까지)
-    gd.clearTo(max(0, a - 10), g + 330);
+    if [st.view == 6] and [tn.back == 0]{ a = g - 30; b = g + 105; }      // 운전실: 기관차 (뒤끝에서 9 칸 앞) 에서 앞으로 950 m
     if [abs(g - far) >= 5]{
         far = g;
         gd.water(rt.x, rt.z);
@@ -39,8 +39,10 @@ func around(int g){
     tk.span(max(0, a), min(rt.n, b));
     if [tk.under == 1]{ tk.sink(1); }
     pl.plantTo(max(0, a), b + 25);
-    tk.plugs(g);
+    tk.plugs(floor(st.spot()));
 }
+int wide = 1;                         // 전체 화면
+int full = 0;                         // 1 = 역으로 바로 옮긴 첫 프레임
 func go(int k){                       // 역 k 로 바로
     int g = rt.ST[k * 3 - 1];
     tn.jump(k);
@@ -48,25 +50,26 @@ func go(int k){                       // 역 k 로 바로
     oje.setCamera([rt.x, rt.y + 3, rt.z], [rt.x + 1, rt.y + 3, rt.z]);
     tk.clear();
     gd.world();                       // 그 자리의 타일을 바로 불러옴 (겹 · 식생 명령은 월드가 기억함)
-    gd.resetClear();
     pl.resetPlants();
-    st.snap(tn.rear());
+    st.snap(st.spot());
     now = k;
     cell = -999;
     far = -999;
+    full = 1;
 }
 func keys(){
     int i = 1;
     int any = 0;
     int m = rt.stN;
-    loop [i < 6]{
-        if [jaw.isKeyInput("" + i)]{ st.look(i); }
+    loop [i < 7]{
+        if [jaw.isKeyInput("" + i)] and [st.view != i]{ st.look(i); st.snap(st.spot()); cell = -999; }      // 둘레를 보는 쪽에 맞춰 다시 놓음
         i += 1;
     }
     if [jaw.isKeyInput("n")]{ any = 1; if [press == 0] and [now < m]{ go(now + 1); } }
     if [jaw.isKeyInput("p")]{ any = 1; if [press == 0] and [now > 1]{ go(now - 1); } }
     if [jaw.isKeyInput("up")]{ any = 1; if [press == 0]{ fast = min(16, fast * 2); } }
     if [jaw.isKeyInput("down")]{ any = 1; if [press == 0]{ fast = max(1, floor(fast / 2)); } }
+    if [jaw.isKeyInput("f")]{ any = 1; if [press == 0]{ wide = 1 - wide; oje.setFullscreen(wide); } }      // 전체 화면 ↔ 창
     if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; } }
     press = any;
 }
@@ -81,13 +84,14 @@ func label(){
     rt.at(g);
     obj.info.Text = rt.ST[now * 3 - 2] + "  ·  " + a + "  ·  " + round(tn.v * 3.6) + " km/h  ·  해발 " + round(rt.y - 20) + " m  ·  " + round(g / 10) / 10 + " km  ·  ×" + fast;
     obj.ri.Text = rt.ri(max(0, floor(g)));                    // 지금 지나는 리 (data/ri.json)
-    obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · N P 역 · 위 아래 화살표 배속 · H 숨김";
+    obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · 6 운전실 · N P 역 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 
 run{
     oje.setDisplay();
     glm.setGL();
     oje.setResol(720);
+    oje.setFullscreen(true);          // 처음부터 전체 화면
     oje.setupObject();
     jaw.setFps(60);
     rt.load();
@@ -97,14 +101,17 @@ run{
     tn.build();
     st.sky();
     gd.world();
-    gd.land();                        // 겹을 먼저 (모래를 칠하는 명령이 겹 4 를 씀)
-    go(1);
+    gd.land();
+    gd.clears();                      // 겹 → 치울 자리 → 나무 순서 (새 땅이 뜰 때도 이 순서로 되풀이됨)
     pl.far();
+    go(1);
     pl.kinds();
     pl.grass();
     oje.setText([0, 330], " ", "info", 22, true, "#ffffff");
     oje.setText([0, 300], " ", "ri", 20, true, "#ffffff");
     oje.setText([0, -336], " ", "help", 16, true, "#ffffff");
+    rt.at(tn.rear());
+    pl.warm(rt.x - sin(rt.yaw) * 260 + cos(rt.yaw) * 40, rt.z - cos(rt.yaw) * 260 - sin(rt.yaw) * 40);          // 영주역 뒤쪽 = 뒤창에서 보이는 자리
     mn.open();
     float last = jaw.nowTime;
     float dt = 0;
@@ -119,8 +126,10 @@ run{
         if [mn.on == 0]{ loop [i < fast]{ tn.run_(dt); i += 1; } }
         g = floor(tn.rear());
         if [g != cell]{ cell = g; around(g); }
+        tk.pump(g, 8 + fast + full * 100000);              // 역으로 바로 갈 때는 한꺼번에
+        full = 0;
         tn.place();
-        st.tunnel(tn.rear(), dt * fast);
+        st.tunnel(st.spot(), dt * fast);
         tk.glow(st.dark);
         if [tk.under == 0] and [st.depth > 5.5] and [st.dark == 1]{ tk.sink(1); }
         if [tk.under == 1] and [st.depth < 5.2]{ tk.sink(0); }

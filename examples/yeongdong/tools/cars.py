@@ -76,10 +76,31 @@ save(m, 'gencar')
 m = Mesh(); paint(m); L, W = 20.787, 3.127 / 2; m.mat_('glass', '#1d282d', .1, .08); f = L / 2
 m.box('under', (0, 1.32, 0), (2 * W, .32, L - 1.3)); m.box('loco', (0, 1.50, 0), (2 * W + .01, .10, L - 1.3)); m.box('under', (0, .72, 0), (2.5, .8, 5.2)); [bogie(m, z, 1.7, 3, .508) for z in (-6.5, 6.5)]
 hood = lambda z0, z1, w, y1, mt: (m.box(mt, (0, (1.5 + y1 - .25) / 2 + .0, (z0 + z1) / 2), (2 * w, y1 - .25 - 1.5, z1 - z0), 'b'), strip(m, 'loco2', [(w, y1 - .25), (w - .28, y1), (-w + .28, y1), (-w, y1 - .25)], z0, z1, 1, 1, True), [m.tri('loco2', np.array([[(w, y1 - .25, z), (w - .28, y1, z), (-w + .28, y1, z)], [(w, y1 - .25, z), (-w + .28, y1, z), (-w, y1 - .25, z)]]).reshape(-1, 3)[::s]) for z, s in ((z1, 1), (z0, -1))])
-hood(-f + 1.1, 4.7, .92, 4.05, 'loco'); hood(7.0, f - .9, .92, 2.95, 'loco'); m.box('loco', (0, 2.45, 5.85), (2 * W - .06, 1.9, 2.3), 'b'); m.box('white', (0, 3.45, 5.85), (2 * W - .05, .12, 2.31)); m.box('loco2', (0, 3.6, 5.85), (2 * W - .06, .5, 2.3), 'b'); strip(m, 'loco2', [(W - .03, 3.85), (W - .4, 4.2), (-W + .4, 4.2), (-W + .03, 3.85)], 4.65, 7.05, 1, 1, True)
-for z, s in ((7.02, 1), (4.68, -1)): [m.box('glass', (x, 3.45, z), (.95 if abs(x) > .2 else .1, .62, .05)) for x in (-.95, .95)]
+m.mat_('cabw', '#a9b3a4', 0, .8); m.mat_('desk', '#4b5350', .1, .7); m.mat_('dial', '#e9e6da', 0, .5); m.mat_('floor', '#4a4742', 0, .9); m.mat_('seat', '#2f3338', 0, .9)
+def face(mt, q, n):                                       # 네모 하나 · n 쪽을 봄 (뒤에서는 안 보임 → 유리는 밖에서만 보임)
+    q = [np.array(v, float) for v in q]; m.quad(mt, *(q if np.cross(q[1] - q[0], q[2] - q[0]) @ np.array(n, float) > 0 else q[::-1]))
+def cab():                                                # 운전실: 앞 · 뒤 · 옆이 창으로 뚫린 벽 (겉 = 도색 · 속 = 회녹색) · 왼쪽이 운전석
+    CX, Z0, Z1, YF, YT = W - .03, 4.7, 7.0, 1.95, 3.85
+    def wall(P, us, holes, n):
+        us = sorted(set(us) | {h[k] for h in holes for k in (0, 1)}); ys = [1.5, YF, 3.12, 3.18, 3.78, YT]
+        for a, b in zip(us, us[1:]):
+            for c, d in zip(ys, ys[1:]):
+                g = any(h[0] <= (a + b) / 2 <= h[1] and 3.1 < (c + d) / 2 < 3.78 for h in holes); q = lambda o: [np.add(P(u, y), np.multiply(n, o)) for u, y in ((a, c), (b, c), (b, d), (a, d))]
+                face('glass' if g else 'loco' if d < 3.15 else 'loco2', q(0), n)
+                if not g and c >= YF: face('cabw', q(-.05), [-v for v in n])
+    for z, k in ((Z1, 1), (Z0, -1)): wall(lambda x, y: (x, y, z), [-CX, CX], [(-1.4, -.14), (.14, 1.4)] if k > 0 else [(-1.44, -1.0), (1.0, 1.44)], (0, 0, k))
+    for k in (-1, 1): wall(lambda z, y: (k * CX, y, z), [Z0, Z1], [(5.0, 5.82), (5.9, 6.75)], (k, 0, 0))
+    face('floor', [(-CX, YF, Z0), (CX, YF, Z0), (CX, YF, Z1), (-CX, YF, Z1)], (0, 1, 0)); face('cabw', [(-CX, YT - .04, Z0), (CX, YT - .04, Z0), (CX, YT - .04, Z1), (-CX, YT - .04, Z1)], (0, -1, 0))
+    m.box('desk', (.8, 2.42, 6.72), (1.2, .94, .42)); m.box('desk', (.8, 2.93, 6.8), (1.2, .22, .26)); m.box('desk', (1.28, 2.5, 6.1), (.3, 1.0, .55))      # 운전대 · 제어대
+    for x in (.42, .62, .82, 1.02):                       # 계기: 검은 테 · 흰 눈금판 · 바늘 (운전석을 봄)
+        for r, z, mt in ((.06, 6.66, 'dark'), (.05, 6.655, 'dial')): ring = [(x + r * np.cos(t), 2.965 + r * np.sin(t), z) for t in np.linspace(0, 2 * np.pi, 17)]; m.tri(mt, np.array([[(x, 2.965, z), b, a] for a, b in zip(ring, ring[1:])]).reshape(-1, 3), np.tile([0, 0, -1.], (48, 1)))
+        m.box('dark', (x + .01, 2.977, 6.65), (.006, .042, .003))
+    m.cyl('steel', (1.22, 3.0, 6.0), (1.12, 3.1, 5.98), .014, 6); m.cyl('red', (1.12, 3.1, 5.98), (1.08, 3.12, 5.98), .026, 8); m.cyl('steel', (1.3, 3.0, 6.2), (1.16, 3.08, 6.2), .012, 6)
+    for x in (.75, -.85): m.box('seat', (x, 2.45, 5.3), (.5, .12, .48)); m.box('seat', (x, 2.8, 5.06), (.5, .6, .1)); m.box('desk', (x, 2.18, 5.3), (.12, .46, .12))
+    for x in (.55, -.75): m.cyl('dark', (x, 3.17, 7.03), (x + .34, 3.62, 7.03), .012, 5)      # 창닦이
+hood(-f + 1.1, 4.7, .92, 4.05, 'loco'); hood(7.0, f - .9, .92, 2.95, 'loco'); cab(); strip(m, 'loco2', [(W - .03, 3.85), (W - .4, 4.2), (-W + .4, 4.2), (-W + .03, 3.85)], 4.65, 7.05, 1, 1, True)
 for s in (-1, 1):
-    m.box('glass', (s * (W - .02), 3.4, 5.85), (.05, .66, 1.5)); m.box('white', (s * .925, 2.55, -2.4), (.02, .16, 13.6)); m.box('white', (s * .925, 2.2, 8.2), (.02, .16, 2.4))
+    m.box('white', (s * .925, 2.55, -2.4), (.02, .16, 13.6)); m.box('white', (s * .925, 2.2, 8.2), (.02, .16, 2.4))
     for z in np.arange(-8.6, 4, 1.05): m.box('loco2' if z < -5.6 else 'loco', (s * .935, 2.05, z), (.03, .75, .92)); 
     for z in (-8.2, -7.0, -5.8): m.box('dark', (s * .93, 3.25, z), (.04, .75, 1.05)); [m.box('steel', (s * .95, 2.95 + k * .12, z), (.02, .03, 1.05)) for k in range(6)]
     for y in (2.1, 2.62): m.cyl('white', (s * 1.5, y, -f + .9), (s * 1.5, y, 4.5), .02, 5, cap=False); m.cyl('white', (s * 1.5, y, 7.3), (s * 1.5, y, f - .8), .02, 5, cap=False)

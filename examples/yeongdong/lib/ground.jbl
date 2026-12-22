@@ -11,15 +11,12 @@ var compound call HS;                 // 집 [노선 번호, x, y, z, 방위, �
 int hn = 0;                           // 집 수
 int h0 = 1;                           // 지금 세워 둔 집의 범위 [h0, h1)
 int h1 = 1;
-int c1 = -1;                          // 비워 둔 데까지의 노선 번호
 int seaOn = 0;
 list wOn = [];                        // 켜 둔 강 (0 · 1)
-var compound call WCELL;              // 강둑의 물 칸 = [노선 번호, x, z, …]
+var compound call WCELL;              // 나무를 치울 원 = [노선 번호, x, z, 반지름, …]
 var compound call SAND;               // 모래 자리 [노선 번호, x, z, …]
 int sn = 0;
-int s1 = 0;
 int wn = 0;
-int w1 = 0;                           // 다음에 치울 칸
 func load(){
     jaw.loadJson("data/water.json", "WT");
     jaw.loadJson("data/houses.json", "HS");
@@ -41,47 +38,23 @@ func land(){
     tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
     tra.addLayer("land", 3, "terra/rock.png", 11);
     tra.setLayerRule("land", 3, [21, 1400], [43, 90]);        // 43 도부터 바위 — 깎기 비탈 (44 도) 이 걸림
-    tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clearTo)
+    tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clears)
     tra.setCliffTexture("land", "terra/rock.png", 52);
 }
-// 선로 둘레 9 m 는 나무를 심지 않음 (차량 한계 1.8 m + 수관) — 앞쪽 b 번까지 미리 등록
-func clearTo(int a, int b){
-    int i = max(a, c1 + 1);
-    int p = 0;
-    if [a > c1 + 1]{ i = a; }
-    loop [i <= min(b, rt.n - 1)]{
-        if [rt.kind(i) < 2]{
-            p = i * 3;
-            tra.clearArea("land", [rt.R[p + 1], rt.R[p + 3]], 9);
-            if [i % 3 == 0] and [rt.seaSide(i) != 0]{         // 바다 전망: 선로와 바다 사이의 나무를 치움 (150 m 까지)
-                rt.at(i);
-                float u = rt.seaSide(i);
-                tra.clearArea("land", [rt.x + cos(rt.yaw) * u * 35, rt.z - sin(rt.yaw) * u * 35], 30);
-                tra.clearArea("land", [rt.x + cos(rt.yaw) * u * 95, rt.z - sin(rt.yaw) * u * 95], 40);
-            }
-        }
+// 나무를 치울 자리 (선로 · 측선 · 길 · 물가 · 건물 · 바다 전망) 를 나무를 심기 전에 한 번만 등록함
+//   심은 뒤에 치우면 엔진이 원마다 모든 나무를 다시 견주어 새 땅이 뜰 때마다 1 초씩 멈춤
+func clears(){
+    int i = 1;
+    loop [i <= wn]{
+        tra.clearArea("land", [WCELL[i * 4 - 2], WCELL[i * 4 - 1]], WCELL[i * 4]);
         i += 1;
     }
-    if [w1 == 0] or [a > c1 + 1]{                             // 건너뛴 뒤: a 부터 다시 찾음
-        w1 = 1;
-        loop [w1 <= wn] and [WCELL[min(w1, wn) * 4 - 3] < a]{ w1 += 1; }
+    i = 1;
+    loop [i <= sn]{                                           // 모래사장
+        tra.paint("land", 4, [SAND[i * 3 - 1], SAND[i * 3]], 22, 0.9);
+        i += 1;
     }
-    loop [w1 <= wn] and [WCELL[min(w1, wn) * 4 - 3] <= b]{     // 강둑의 물 위 나무를 치움
-        tra.clearArea("land", [WCELL[w1 * 4 - 2], WCELL[w1 * 4 - 1]], WCELL[w1 * 4]);
-        w1 += 1;
-    }
-    if [s1 == 0] or [a > c1 + 1]{                             // 모래사장
-        s1 = 1;
-        loop [s1 <= sn] and [SAND[min(s1, sn) * 3 - 2] < a]{ s1 += 1; }
-    }
-    loop [s1 <= sn] and [SAND[min(s1, sn) * 3 - 2] <= b]{
-        tra.paint("land", 4, [SAND[s1 * 3 - 1], SAND[s1 * 3]], 22, 0.9);
-        tra.clearArea("land", [SAND[s1 * 3 - 1], SAND[s1 * 3]], 18);
-        s1 += 1;
-    }
-    c1 = max(c1, b);
 }
-func resetClear(){ c1 = -1; w1 = 0; s1 = 0; }
 // 강: 카메라 1.5 km 안의 타일만
 func water(float x, float z){
     int i = 1;
@@ -118,7 +91,6 @@ func house(int h){
     string id = "hs" + h;
     oje.setModel([HS[p + 2], HS[p + 3], HS[p + 4]], [HS[p + 6], HS[p + 8], HS[p + 7]], id, "models/h" + HS[p + 9] + ".glb");
     oje.setRotation(id, [0, HS[p + 5], 0]);
-    tra.clearArea("land", [HS[p + 2], HS[p + 4]], HS[p + 6] * 0.55 + 3);
 }
 // 집: 노선 번호 a ~ b 의 집만 세워 둠
 func houses(int a, int b){

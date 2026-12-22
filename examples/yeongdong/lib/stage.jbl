@@ -7,7 +7,7 @@ Use optix call opx;
 Use route call rt;
 Use train call tn;
 // 빛 · 시점 — 초가을 오후 4 시 (해 각도 140) · 굴속 어둠 · 후부 객차 시점
-int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆
+int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실
 float dark = 0;                       // 굴속 어둠 0 ~ 1
 float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
 float shown = -1;
@@ -19,6 +19,10 @@ float fg = -999;
 int lit = 0;
 float turn = 0;                       // 바다 쪽으로 고개를 돌린 정도 -1 ~ 1
 float seat = 1;                       // 창가 시점의 자리: 1 왼쪽 · -1 오른쪽
+func float spot(){                    // 보는 사람의 노선 번호
+    if [view == 6]{ returnVal(tn.nose()); }
+    returnVal(tn.rear());
+}
 func look(int k){ view = k; fg = -999; }
 func sky(){
     oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
@@ -59,6 +63,12 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
         opx.setLight([rt.x - sin(a) * 13.2, rt.y + 2.6, rt.z - cos(a) * 13.2], 0.5 * dark, "#ffe9c4");
         opx.setLight([rt.x - sin(a) * 12.6, rt.y + 1.6, rt.z - cos(a) * 12.6], 0.16 * dark, "#ff3a28");
         opx.setLight([rt.x + sin(a) * 1, rt.y + 3.2, rt.z + cos(a) * 1], 0.6 * dark, "#ffefd2");
+        if [view == 6]{               // 전조등
+            tn.carAt(1);
+            a = rt.yaw;
+            opx.setLight([rt.x + sin(a) * 16, rt.y + 3.0, rt.z + cos(a) * 16], 0.9 * dark, "#fff0cc");
+            opx.setLight([rt.x + sin(a) * 34, rt.y + 3.0, rt.z + cos(a) * 34], 0.7 * dark, "#fff0cc");
+        }
         lit = 1;
     }
 }
@@ -85,6 +95,11 @@ func eye(float dt){
     if [view == 3]{ oje.setFov(60); aim(a, 2.74 + b, 4.5, a * 0.5, 2.36, -8); }               // 통로에 서서 뒤를 봄
     if [view == 4]{ oje.setFov(50); aim(5.5, 6.5, -38, 0, 2.2, 6); }
     if [view == 5]{ side(); }
+    if [view == 6]{                   // 왼쪽 운전석에 앉아 앞을 봄 · 바닥 1.95 + 앉은 눈높이 1.45 · 기관차가 보는 쪽 그대로 (역전 구간에서는 멀어지는 선로)
+        tn.carAt(1);
+        oje.setFov(62);
+        aim(0.72 + a * 1.2, 3.42 + b * 1.4, 5.62, 0.45, 2.72, 20);
+    }
 }
 func side(){                          // 선로 옆에 서서 지나가는 열차를 봄 · 멀어지면 앞쪽으로 옮겨 섬
     float g = tn.rear();

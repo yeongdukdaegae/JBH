@@ -18,12 +18,14 @@ var compound call MS;                 // 전주 자리
 list yFrom = [];                      // 구역마다 마당 조각의 시작
 list yTo = [];
 list yOn = [];
+list yAt = [];                        // 구역마다 다음에 올릴 조각
+int busy = 0;                         // 올리는 중인 구역이 있음
 func load(){
     jaw.loadJson("data/yards.json", "YD");
     jaw.loadJson("data/yardkind.json", "YK");
     jaw.loadJson("data/mast.json", "MS");
     int i = 0;
-    loop [i <= rt.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); i += 1; }
+    loop [i <= rt.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); yAt.add(0); i += 1; }
     int m = YD.length / 10;
     int c = 0;
     i = 1;
@@ -289,52 +291,81 @@ func plug(string id, int inside){
     if [inside == 1]{ oje.disableObj(id); } else{ oje.enableObj(id); }
 }
 // 역 마당: 측선 · 분기기 · 승강장 · 역사 · 신호기 — 노선 1 km 구역마다 · 1.4 km 안의 구역만
+//   한꺼번에 올리지 않고 pump 가 프레임마다 조금씩 올림 (끊김 없게)
 func yards(int g){
     int c = 1;
     int want = 0;
     loop [c <= yOn.length]{
         want = 0;
-        if [abs(c * 100 - 50 - g) < 145]{ want = 1; }
-        if [want != yOn[c]]{ yard(c, want); yOn[c] = want; }
+        if [abs(c * 100 - 50 - g) < 150]{ want = 1; }
+        if [want != yOn[c]]{
+            if [want == 1]{ yAt[c] = yFrom[c]; busy = 1; } else{ yardOff(c); }
+            yOn[c] = want;
+        }
         c += 1;
     }
 }
-func yard(int c, int on){
+func pump(int g, int n){              // n = 이번에 올릴 조각 수 (구역 모델은 한 프레임에 하나) · 가까운 구역부터
+    int c = 0;
+    int best = 0;
+    int k = 0;
+    float d = 0;
+    float bd = 0;
+    loop [n > 0] and [busy == 1]{
+        best = 0;
+        bd = 100000;
+        k = max(1, floor(g / 100) - 2);
+        c = min(yOn.length, floor(g / 100) + 4);
+        loop [k <= c]{
+            if [yOn[k] == 1] and [yFrom[k] > 0] and [yAt[k] <= yTo[k]]{
+                d = abs(k * 100 - 50 - g);
+                if [d < bd]{ bd = d; best = k; }
+            }
+            k += 1;
+        }
+        if [best == 0]{ busy = 0; } else{
+            loop [n > 0] and [yAt[best] <= yTo[best]]{
+                n -= piece(yAt[best]);
+                yAt[best] = yAt[best] + 1;
+            }
+        }
+    }
+}
+func yardOff(int c){
     int i = yFrom[c];
     int p = 0;
     string f = "";
-    string id = "";
-    float dy = 0;
     if [i == 0]{ returnVal(); }
-    loop [i <= yTo[c]]{
-        id = "yd" + i;
+    loop [i < yAt[c]]{
         p = i * 10 - 10;
         f = YK[YD[p + 2]];
-        if [on == 0]{
-            oje.removeObj(id);
-            if [f == "board"]{ oje.removeObj("nm" + YD[p + 9]); oje.removeObj("nn" + YD[p + 9]); }
-            if [signH(f) > 0]{ oje.removeObj("sg" + YD[p + 9]); }
-            if [f == "poem"]{ oje.removeObj("pm1"); oje.removeObj("pm2"); }
-        } else{
-            dy = 0;
-            if [f == "siding"]{ dy = -0.03; }                 // 본선과 겹치는 분기 자리에서 깜박이지 않게 3 cm 낮춤
-            if [f == "board"]{ dy = 0.5; }                    // 승강장 윗면
-            if [f == "switch"]{ f = "sw/sw_" + YD[p + 1]; }
-            if [f == "town"]{ f = "sw/tw_" + YD[p + 1]; }     // 마을 길 · 논밭
-            if [f == "build"]{ f = "sw/bd_" + YD[p + 1]; }    // 실제 윤곽의 건물
-            if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; }
-            if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
-            oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");
-            oje.setRotation(id, [YD[p + 10], YD[p + 6], 0]);
-            if [f == "siding"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 7); }
-            if [f == "platform"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 11); }
-            if [signH(f) > 0]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], max(12, 25 * min(1, signZ(f) / 4))); sign(f, p); }      // 역 앞마당 (작은 역은 12 m)
-            if [f == "coal"]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 62); }
-            if [f == "board"]{ name(p); }
-            if [f == "poem"]{ poem(p); }
-        }
+        oje.removeObj("yd" + i);
+        if [f == "board"]{ oje.removeObj("nm" + YD[p + 9]); oje.removeObj("nn" + YD[p + 9]); }
+        if [signH(f) > 0]{ oje.removeObj("sg" + YD[p + 9]); }
+        if [f == "poem"]{ oje.removeObj("pm1"); oje.removeObj("pm2"); }
         i += 1;
     }
+    yAt[c] = yFrom[c];
+}
+func int piece(int i){                // 조각 하나를 올림 → 무게 (구역 모델 30 = 한 프레임에 하나 · 나머지 1)
+    string id = "yd" + i;
+    int p = i * 10 - 10;
+    string f = YK[YD[p + 2]];
+    int cost = 1;
+    float dy = 0;
+    if [f == "siding"]{ dy = -0.03; }                 // 본선과 겹치는 분기 자리에서 깜박이지 않게 3 cm 낮춤
+    if [f == "board"]{ dy = 0.5; }                    // 승강장 윗면
+    if [f == "switch"]{ f = "sw/sw_" + YD[p + 1]; cost = 30; }
+    if [f == "town"]{ f = "sw/tw_" + YD[p + 1]; cost = 30; }     // 마을 길 · 논밭
+    if [f == "build"]{ f = "sw/bd_" + YD[p + 1]; cost = 30; }    // 실제 윤곽의 건물
+    if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; cost = 30; }
+    if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; cost = 30; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
+    oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");
+    oje.setRotation(id, [YD[p + 10], YD[p + 6], 0]);
+    if [signH(f) > 0]{ sign(f, p); }
+    if [f == "board"]{ name(p); }
+    if [f == "poem"]{ poem(p); }
+    returnVal(cost);
 }
 // 역사 간판의 자리: 높이 · 앞으로 나온 거리 · 왼쪽 치우침 (tools/5_models.py 의 간판 상자에 맞춤)
 func float signH(string f){
