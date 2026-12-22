@@ -1,0 +1,92 @@
+Lib id stage;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use optix call opx;
+Use route call rt;
+Use train call tn;
+// 빛 · 시점 — 초가을 오후 4 시 (해 각도 140) · 굴속 어둠 · 후부 객차 시점
+int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆
+float dark = 0;                       // 굴속 어둠 0 ~ 1
+float shown = -1;
+float t = 0;
+float fx = 0;                         // 선로 옆 시점의 자리
+float fy = 0;
+float fz = 0;
+float fg = -999;
+int lit = 0;
+func look(int k){ view = k; fg = -999; }
+func sky(){
+    oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
+    oje.setExRender(950);             // 950 m 부터 흐려져 1900 m 에서 사라짐
+    tra.setCloud("terra/cloud.png", 1500, 25, 5);              // 가장 높은 산 (해발 1230 + 20) 보다 위
+    tra.setUltCloud(1);
+    opx.setQuality(3);
+    oje.setSaturation(0.8);           // 영화 톤이 색을 진하게 하므로 조금 뺌
+    oje.setWarmth(0.14);              // 오후 햇빛
+    light();
+}
+func light(){
+    tra.setSun(140, 2, 1 - 0.96 * dark, "");
+    oje.setAmbient(0.44 - 0.33 * dark);
+    shown = dark;
+}
+func float deep(float g){             // 가까운 갱문까지의 거리 (칸 = 10 m · 8 까지)
+    int k = 0;
+    int i = floor(g);
+    loop [k < 8]{
+        if [rt.kind(max(0, i - k)) < 2] or [rt.kind(min(rt.n - 1, i + k)) < 2]{ break(); }
+        k += 1;
+    }
+    returnVal(k);
+}
+func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 80 m 안쪽에서 캄캄함
+    float want = max(0, min(1, (deep(g) - 1) / 7));
+    dark += max(0 - dt * 0.9, min(dt * 0.9, want - dark));
+    if [abs(dark - shown) > 0.02] or [dark != shown] and [dark == want]{ light(); }
+    if [lit == 1]{ opx.clearLights(); lit = 0; }
+    if [dark > 0.05]{                 // 객실등 불빛이 뒤 창으로 새어 나와 굴 벽을 비춤 · 붉은 후미등
+        tn.carAt(4);
+        float a = rt.yaw;
+        opx.setLight([rt.x - sin(a) * 13.2, rt.y + 2.6, rt.z - cos(a) * 13.2], 0.5 * dark, "#ffe9c4");
+        opx.setLight([rt.x - sin(a) * 12.6, rt.y + 1.6, rt.z - cos(a) * 12.6], 0.16 * dark, "#ff3a28");
+        opx.setLight([rt.x + sin(a) * 1, rt.y + 3.2, rt.z + cos(a) * 1], 0.6 * dark, "#ffefd2");
+        lit = 1;
+    }
+}
+// 객차 좌표 (왼쪽 u · 위 h · 앞 f) 의 눈과 보는 곳
+func aim(float u, float h, float f, float u2, float h2, float f2){
+    float sn = sin(rt.yaw);
+    float cs = cos(rt.yaw);
+    float k = tan(rt.pitch);
+    oje.setCamera([rt.x + cs * u + sn * f, rt.y + h + k * f, rt.z - sn * u + cs * f], [rt.x + cs * u2 + sn * f2, rt.y + h2 + k * f2, rt.z - sn * u2 + cs * f2]);
+}
+func eye(float dt){
+    t += dt;
+    float q = min(1, tn.v / 18);      // 흔들림: 빠를수록 (좌우 9 mm · 위아래 5 mm)
+    float a = (sin(t * 212) + 0.6 * sin(t * 131)) * 0.009 * q;
+    float b = sin(t * 640) * 0.003 * q + sin(t * 97) * 0.005 * q;
+    tn.carAt(4);
+    if [view == 1]{ oje.setFov(58); aim(a, 2.84 + b, -11.60, a * 0.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
+    if [view == 2]{ oje.setFov(56); aim(1.12 + a, 2.6 + b, -3.75, 2.6, 2.44 + b, -4.75); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
+    if [view == 3]{ oje.setFov(60); aim(a, 2.74 + b, 4.5, a * 0.5, 2.36, -8); }               // 통로에 서서 뒤를 봄
+    if [view == 4]{ oje.setFov(50); aim(5.5, 6.5, -38, 0, 2.2, 6); }
+    if [view == 5]{ side(); }
+}
+func side(){                          // 선로 옆에 서서 지나가는 열차를 봄 · 멀어지면 앞쪽으로 옮겨 섬
+    float g = tn.rear();
+    float w = 1;
+    if [abs(g - fg) > 26]{
+        fg = g + 20;
+        int i = 0;
+        loop [i < 40] and [rt.kind(max(0, min(rt.n - 1, floor(fg)))) > 0]{ fg += 2; i += 1; }
+        rt.at(fg);
+        fx = rt.x - cos(rt.yaw) * 6.5;
+        fz = rt.z + sin(rt.yaw) * 6.5;
+        fy = max(rt.y + 1.0, tra.heightAt("land", [fx, fz]) + 1.6);
+    }
+    tn.carAt(3);
+    oje.setFov(46);
+    oje.setCamera([fx, fy, fz], [rt.x, rt.y + 2, rt.z]);
+}

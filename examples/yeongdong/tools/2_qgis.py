@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""2 단계 — QGIS 버퍼 · 좌표계 · 자르기   (QGIS 의 파이썬으로: python3.12 tools/2_qgis.py · 또는 QGIS 안의 파이썬 콘솔에서 실행)
+  · 모두 EPSG:5187 (한국 동부원점 · m) 로 바꿈 → 게임 좌표 x = 동쪽 - E0 · z = N0 - 북쪽 (영주역 둘레가 원점)
+  · 노선 버퍼: 2200 m = 지형 타일 · 350 m = 집 · 1500 m = 물 · 60 m = 측선
+  결과: build/*.geojson · build/dem8.npy (8 m 격자) · build/yeongdong.qgz (QGIS 에서 열어 확인)"""
+import os, sys, json
+os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+from qgis.core import (QgsApplication, QgsVectorLayer, QgsCoordinateReferenceSystem, QgsProject, QgsRasterLayer, QgsVectorFileWriter, QgsCoordinateTransformContext)
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'build')
+ALONE = QgsApplication.instance() is None
+if ALONE: app = QgsApplication([], False); app.initQgis()
+for p in ('/usr/share/qgis/python/plugins', os.path.join(QgsApplication.pkgDataPath(), 'python', 'plugins')):
+    if p not in sys.path: sys.path.append(p)
+import processing
+from processing.core.Processing import Processing
+Processing.initialize()
+import numpy as np
+from osgeo import gdal, osr
+gdal.UseExceptions()
+CRS = QgsCoordinateReferenceSystem('EPSG:5187')
+E0, N0, TILE = 167000, 466000, 1024                        # 원점 (영주역 남서쪽) · 타일 한 변 m
+RAD = 2200                                                 # 지형을 불러오는 반경 (main.jb 의 VIEW 와 같은 값)
+f = lambda n: os.path.join(OUT, n)
+run = lambda alg, **k: processing.run(alg, k)['OUTPUT']
+def load(n): 
+    l = QgsVectorLayer(f(n), n.split('.')[0], 'ogr'); assert l.isValid(), n
+    l = run('native:reprojectlayer', INPUT=l, TARGET_CRS=CRS, OUTPUT='memory:')
+    return run('native:fixgeometries', INPUT=l, METHOD=1, OUTPUT='memory:')
+def write(l, n):
+    o = QgsVectorFileWriter.SaveVectorOptions(); o.driverName = 'GeoJSON'; o.layerOptions = ['COORDINATE_PRECISION=3', 'RFC7946=NO']
+    e = QgsVectorFileWriter.writeAsVectorFormatV3(l, f(n), QgsCoordinateTransformContext(), o); assert e[0] == 0, e
+    print(n, l.featureCount())
+
+legs = load('legs.geojson'); write(legs, 'p_legs.geojson')
+buf = lambda d: run('native:buffer', INPUT=legs, DISTANCE=d, SEGMENTS=8, END_CAP_STYLE=0, JOIN_STYLE=0, MITER_LIMIT=2, DISSOLVE=True, OUTPUT='memory:')
+near = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=buf(d), OUTPUT='memory:')
+corridor = buf(RAD + 40)
+write(near('rail.geojson', 60), 'p_rail.geojson')
+write(near('water.geojson', 1500), 'p_water.geojson')
+write(near('station.geojson', 400), 'p_station.geojson')
+h = near('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
+write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
+# 타일: 원점에 맞춘 격자에서 버퍼에 걸친 칸만
+r = corridor.extent(); a = lambda v, o, up: o + (int((v - o) // TILE) + up) * TILE
+box = (a(r.xMinimum(), E0, 0), a(r.xMaximum(), E0, 1), a(r.yMinimum(), N0, 0), a(r.yMaximum(), N0, 1))
+grid = run('native:creategrid', TYPE=2, EXTENT='%f,%f,%f,%f [EPSG:5187]' % box, HSPACING=TILE, VSPACING=TILE, HOVERLAY=0, VOVERLAY=0, CRS=CRS, OUTPUT='memory:')
+tiles = run('native:extractbylocation', INPUT=grid, PREDICATE=[0], INTERSECT=corridor, OUTPUT='memory:'); write(tiles, 'p_tiles.geojson')
+# 높이: 웹 메르카토르 → EPSG:5187 · 8 m (꼭짓점이 타일 모서리에 오도록 반 칸 밀어 둠)
+D = np.load(f('dem.npy')); m = json.load(open(f('dem.json')))
+src = gdal.GetDriverByName('MEM').Create('', D.shape[1], D.shape[0], 1, gdal.GDT_Float32); sr = osr.SpatialReference(); sr.ImportFromEPSG(3857)
+src.SetProjection(sr.ExportToWkt()); src.SetGeoTransform((m['x0'], m['px'], 0, m['y0'], 0, -m['px'])); src.GetRasterBand(1).WriteArray(D)
+gdal.Warp(f('dem8.tif'), src, dstSRS='EPSG:5187', xRes=8, yRes=8, outputBounds=(box[0] - 4, box[2] - 4, box[1] + 4, box[3] + 4), resampleAlg='cubicspline', multithread=True)
+A = gdal.Open(f('dem8.tif')).ReadAsArray(); np.save(f('dem8.npy'), A)
+json.dump({'E0': E0, 'N0': N0, 'tile': TILE, 'cell': 8, 'west': box[0], 'north': box[3], 'rad': RAD}, open(f('grid.json'), 'w')); print('dem8', A.shape)
+# 눈으로 확인할 QGIS 프로젝트
+prj = QgsProject.instance(); prj.clear(); prj.setCrs(CRS); prj.addMapLayer(QgsRasterLayer(f('dem8.tif'), '높이 8 m'))
+for n in ('p_tiles', 'p_water', 'p_bld', 'p_rail', 'p_legs', 'p_station'): prj.addMapLayer(QgsVectorLayer(f(n + '.geojson'), n, 'ogr'))
+prj.write(f('yeongdong.qgz'))
+if ALONE: sys.stdout.flush(); os._exit(0)

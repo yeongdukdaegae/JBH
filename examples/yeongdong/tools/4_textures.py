@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""4 단계 — 초가을 그림 만들기   (python3 tools/4_textures.py · 필요: numpy scipy pillow)
+  terra/*.png 은 엔진 내장 그림과 같은 경로 = 내장 나무 · 풀이 이 그림을 대신 씀 (잎 = 올리브 · 황록 · 회녹)
+  images/canopy.jpg 숲 비탈 · field.jpg 들 · soot.jpg 굴 벽 · steel.jpg · wall.jpg roof.jpg 집"""
+import os, numpy as np, scipy.ndimage as nd
+from PIL import Image, ImageDraw
+P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); rng = np.random.default_rng(11); SS = 3
+hexs = lambda *q: np.array([[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in q], float)
+def noise(n, sig, seed=0):                    # 이음매 없는 잡음 0 ~ 1
+    a = nd.gaussian_filter(np.random.default_rng(seed).random((n, n)), sig, mode='wrap'); return (a - a.min()) / (a.max() - a.min())
+def leaf(d, x, y, l, w, a, c):
+    t = np.linspace(0, np.pi, 7); u = np.r_[np.cos(t), np.cos(t[::-1])] * l; v = np.r_[np.sin(t), -np.sin(t[::-1])] * w
+    d.polygon([(x + p * np.cos(a) - q * np.sin(a), y + p * np.sin(a) + q * np.cos(a)) for p, q in zip(u, v)], fill=tuple(int(k) for k in c) + (255,))
+def cutout(im, avg):                          # 알파 0 / 1 · 투명한 곳도 잎 색 (번짐 없게)
+    a = np.asarray(im.resize((256, 256), Image.LANCZOS)).astype(float); big = np.asarray(im).astype(float); m = big[..., 3:] / 255
+    f = np.stack([nd.uniform_filter((big[..., i] * m[..., 0]), SS)[SS // 2::SS, SS // 2::SS] for i in range(3)], -1) / np.maximum(nd.uniform_filter(m[..., 0], SS)[SS // 2::SS, SS // 2::SS][..., None], 1e-3)
+    k = a[..., 3] >= 110; o = np.zeros((256, 256, 4), np.uint8); o[..., :3] = np.where(k[..., None], np.clip(f, 0, 255), avg); o[..., 3] = k * 255; return Image.fromarray(o)
+def cluster(name, pal, n, size, ratio, seed, twig):
+    r = np.random.default_rng(seed); S = 256 * SS; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); C = hexs(*pal)
+    for b in range(n):
+        a = -np.pi / 2 + (b - (n - 1) / 2) * .37 + r.normal(0, .12); L = S * r.uniform(.42, .9); x0, y0 = S / 2, S - 4; x1, y1 = x0 + np.cos(a) * L, y0 + np.sin(a) * L; d.line([(x0, y0), (x1, y1)], fill=twig + (255,), width=6)
+        for k in range(int(L / (7 * SS))):
+            t = .16 + .84 * (k + r.random() * .5) / (L / (7 * SS)); s = 1 if k & 1 else -1; an = a + s * r.uniform(.4, 1.4); z = size * SS * r.uniform(.65, 1.25); of = z * .9 + r.random() ** 2 * 24 * SS
+            c = C[r.integers(len(C))] * r.uniform(.72, 1.15); leaf(d, x0 + (x1 - x0) * t + np.cos(an) * of, y0 + (y1 - y0) * t + np.sin(an) * of, z, z * ratio, an + r.normal(0, .5), np.clip(c, 0, 255))
+    cutout(im, C.mean(0)).save(os.path.join(P, 'terra', name))
+# 참나무 · 덤불: 올리브 + 황록 + 회녹 + 드문 갈색 (초가을 — 물들기 시작)
+cluster('leaves.png', ['#55603a', '#626b40', '#6e7345', '#4b5638', '#7a7a48', '#5d6a4a', '#857a45', '#8a6f3f'], 8, 11.5, .5, 121, (74, 58, 42))
+cluster('birchleaves.png', ['#7b8048', '#8d8a4c', '#a0934e', '#6d7446', '#b09a52', '#757d50'], 8, 8, .62, 138, (84, 72, 58))
+def needles():
+    r = np.random.default_rng(155); S = 256 * SS; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); C = hexs('#34412f', '#3f4c35', '#4a563b', '#566044', '#5f6442')
+    for b in range(7):
+        a = -np.pi / 2 + (b - 3) * .32 + r.normal(0, .06); L = S * r.uniform(.62, .92); x0, y0 = S / 2, S - 4; dx, dy = np.cos(a), np.sin(a); d.line([(x0, y0), (x0 + dx * L, y0 + dy * L)], fill=(80, 62, 44, 255), width=6)
+        for k in range(120):
+            t = .14 + .86 * k / 120; s = 1 if k & 1 else -1; an = a + s * r.uniform(.5, 1.0); l = r.uniform(15, 28) * SS; x, y = x0 + dx * L * t, y0 + dy * L * t; c = C[r.integers(5)] * r.uniform(.8, 1.15); d.line([(x, y), (x + np.cos(an) * l, y + np.sin(an) * l)], fill=tuple(int(q) for q in c) + (255,), width=5)
+    cutout(im, C.mean(0)).save(os.path.join(P, 'terra', 'needles.png'))
+needles()
+def blade():
+    r = np.random.default_rng(131); S = 256 * SS; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); lo, hi = hexs('#4d5230')[0], hexs('#8a8650', '#9c8f5a', '#76794a', '#a89a68')
+    for k in range(34):
+        bx = r.uniform(18, 238) * SS; lean = r.normal(0, 34) * SS; top = r.uniform(12, 130) * SS; w = r.uniform(5, 9) * SS; h = hi[r.integers(4)]; q = (bx, S)
+        for s in range(1, 17):
+            t = s / 16; p = (bx + lean * t * t, S - (S - top) * t); c = lo + (h - lo) * t; d.line([q, p], fill=tuple(int(v) for v in c) + (255,), width=max(2, int(w * (1 - t) + 2))); q = p
+    cutout(im, hexs('#6c6c44')[0]).save(os.path.join(P, 'terra', 'blade.png'))
+blade()
+def jpg(a, n, q=88): Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(P, 'images', n), quality=q)
+def canopy():                                 # 숲 비탈을 위에서 본 그림: 수관 (지름 4 ~ 9 m) 이 겹친 모양 · 한 장 = 90 m
+    n = 1024; px = n / 90; r = np.random.default_rng(3); H = np.zeros((n, n)); C = np.zeros((n, n, 3)) + hexs('#33352a')[0]
+    pal = hexs('#4c5536', '#5a6040', '#636540', '#434d36', '#38452f', '#38452f', '#6f6b42', '#7a6b40', '#505c42', '#806642')
+    for i in range(1500):
+        x, y, R, z, c = r.uniform(0, n), r.uniform(0, n), r.uniform(2, 4.6) * px, r.uniform(0, .5), pal[r.integers(10)] * r.uniform(.8, 1.12); k = int(R) + 2; g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); rr = np.hypot(gx, gy) / R
+        rr = rr * (1 + .16 * np.sin(np.arctan2(gy, gx) * r.integers(4, 8) + r.uniform(0, 6))); h = z + np.sqrt(np.clip(1 - rr ** 2, 0, 1)); Y, X = np.ix_((int(y) + g) % n, (int(x) + g) % n); m = (rr < 1) & (h > H[Y, X])
+        sh = .62 + .5 * np.clip(h - z, 0, 1) + .16 * (-gx - gy) / R; H[Y, X] = np.where(m, h, H[Y, X]); C[Y, X] = np.where(m[..., None], c * sh[..., None], C[Y, X])
+    f = nd.gaussian_filter(np.random.default_rng(4).random((n, n)), .9, mode='wrap'); f = (f - f.mean()) / f.std(); jpg(C * (1 + .13 * f)[..., None], 'canopy.jpg', 85)
+canopy()
+def ground(n, name, pal, seed, fine=.16):
+    a, b = noise(n, n / 14, seed), noise(n, n / 60, seed + 1); C = hexs(*pal); t = (a * .6 + b * .4); t = (t - t.min()) / (t.max() - t.min()) * (len(C) - 1); i = np.clip(t.astype(int), 0, len(C) - 2); f = (t - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
+    s = nd.gaussian_filter(np.random.default_rng(seed + 2).random((n, n)), (1.6, .7), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + fine * s)[..., None], name)
+ground(512, 'field.jpg', ['#5c5b3a', '#6d6a42', '#7b744a', '#878050', '#6a6440'], 21)                  # 들 · 길가: 마르기 시작한 풀
+ground(512, 'soot.jpg', ['#3b3a37', '#4a4845', '#55524d', '#413f3b'], 31, .06)                          # 굴 벽: 그을음 앉은 콘크리트
+def wall():                                   # 집 벽: 창 둘 · 문 하나 (가로 한 장 = 벽 한 면)
+    im = Image.fromarray((np.array(hexs('#d2ccbe')[0])[None, None] * (1 + .05 * (noise(256, 5, 41) - .5) - .10 * np.linspace(0, 1, 256)[:, None] ** 3)[..., None]).astype(np.uint8)); d = ImageDraw.Draw(im)
+    for x0, x1, y0, y1 in ((26, 84, 78, 158), (172, 230, 78, 158), (108, 146, 76, 250)):
+        d.rectangle((x0 - 4, y0 - 4, x1 + 4, y1 + 4), fill=(150, 146, 138)); d.rectangle((x0, y0, x1, y1), fill=(62, 70, 74)); d.line(((x0 + x1) / 2, y0, (x0 + x1) / 2, y1), fill=(150, 146, 138), width=4)
+    d.rectangle((0, 238, 255, 255), fill=(120, 114, 106)); jpg(np.asarray(im), 'wall.jpg')
+wall()
+def roof():                                   # 골 슬레이트 · 기와: 세로 골 + 가로 이음
+    x = np.arange(256); g = (.86 + .14 * np.sin(x * 2 * np.pi / 16))[None, :] * np.where((np.arange(256) % 64) < 3, .72, 1)[:, None] * (1 + .22 * (noise(256, 9, 51) - .5)); jpg(np.repeat((g * 205)[..., None], 3, 2), 'roof.jpg')
+roof(); print(sorted(os.listdir(os.path.join(P, 'terra'))))

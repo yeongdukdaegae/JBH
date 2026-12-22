@@ -1,0 +1,86 @@
+Lib id plants;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use route call rt;
+// 식생 — 먼 비탈은 성기게 흩뿌림 · 선로 둘레는 층을 지어 무리로 심음 · 풀
+//   내장 나무의 키 (배율 1): realoak 약 9 m · realpine 9.8 m · realbirch 9.5 m · realbush 1.3 m
+int p1 = -1;                          // 무리를 심어 둔 데까지의 노선 번호
+func far(){
+    // 먼 숲: 타일 (1.05 km²) 마다 — 숲 바탕 그림 위에 수관 윤곽만 보태면 되므로 종류마다 500 ~ 1600 그루 (한도 5000)
+    tra.addScatter("land", "oak", "realoak", 1600, 31);
+    tra.setScatterRule("land", "oak", [24, 720], [10, 46], [1.1, 1.9]);        // 신갈 · 굴참나무 10 ~ 17 m · 해발 700 m 까지
+    tra.addScatter("land", "pine", "realpine", 1300, 57);
+    tra.setScatterRule("land", "pine", [21, 1000], [12, 55], [1.2, 2.0]);      // 소나무 12 ~ 20 m · 마르고 가파른 비탈까지
+    tra.addScatter("land", "birch", "realbirch", 500, 83);
+    tra.setScatterRule("land", "birch", [420, 1400], [8, 42], [0.9, 1.5]);     // 자작 · 사시나무는 해발 400 m 위
+    tra.setScatterCollider("land", "oak", 0);
+    tra.setScatterCollider("land", "pine", 0);
+    tra.setScatterCollider("land", "birch", 0);
+}
+func kinds(){
+    // 무리 심기 종류 — 크기 폭 0.7 ~ 1.6 배 · 부딪힐 일이 없어 콜라이더 0
+    tra.setPoliage("noak", "realoak", [1.0, 1.7], 0, 50);
+    tra.setPoliage("npine", "realpine", [1.1, 1.9], 0, 58);
+    tra.setPoliage("nbirch", "realbirch", [0.8, 1.5], 0, 45);
+    tra.setPoliage("young", "realbirch", [0.3, 0.6], 0, 50);                   // 숲 가장자리 어린나무 3 ~ 5 m
+    tra.setPoliage("nbush", "realbush", [0.7, 1.6], 0, 60);                    // 싸리 · 진달래 0.9 ~ 2 m
+    tra.setPoliage("maple", "models/maple.glb", [0.7, 1.4], 0, 50);            // 당단풍 5 ~ 9 m
+    tra.setPoliage("reed", "models/reed.glb", [0.7, 1.4], 0, 60);              // 억새 1.2 ~ 2.4 m
+}
+func grass(){
+    // 풀 그림을 직접 적음 — "" 로 두면 엔진의 초록 풀잎이 쓰여 먼 들까지 형광 초록이 됨
+    tra.addGrass("land", 1, "terra/blade.png", 5, [0.15, 0.4]);                // 들 · 길가의 짧은 풀
+    tra.addGrass("land", 2, "terra/blade.png", 0.5, [0.25, 0.7]);              // 숲 바닥 · 가장자리 풀 — 성기게 (촘촘하면 먼 숲의 수관 그림이 풀색에 묻힘)
+    tra.setGrassRange("land", 45);
+    tra.setGrassColor("land", 1, "#f4e6d0");                                   // 바닥 (field.jpg) 의 마른 올리브와 이어지게 초록을 조금 누름
+    tra.setGrassColor("land", 2, "#b4ae96");
+    tra.setGrassWind("land", [1, 0.4], 0.22);
+}
+func put(float x, float z, string id, float n, float r){
+    tra.setPoliagePoint([x, z], n, r, id);
+}
+// 노선 번호 i 의 한쪽 (s = 1 왼쪽 · -1 오른쪽) 에 층을 지어 심음: 12 m 덤불 · 억새 → 19 m 어린나무 · 단풍 → 34 m · 62 m 숲
+func side(int i, float s){
+    rt.at(i);
+    float ux = cos(rt.yaw) * s;
+    float uz = 0 - sin(rt.yaw) * s;
+    float x = rt.x;
+    float z = rt.z;
+    float y = rt.y;
+    float sl = tra.slopeAt("land", [x + ux * 32, z + uz * 32]);
+    float k = 0.7 + 0.3 * sin(i * 23 + s * 70) + 0.25 * sin(i * 7.3);          // 빽빽함이 자리마다 달라짐 (고르게 뿌리지 않음)
+    k = max(0.15, k);
+    put(x + ux * 13, z + uz * 13, "reed", 5 * (1.2 - k), 5);
+    if [sl > 8]{
+        put(x + ux * 14, z + uz * 14, "nbush", 6 * k, 6);
+        put(x + ux * 20, z + uz * 20, "young", 1.6 * k, 6);
+        put(x + ux * 21, z + uz * 21, "maple", 0.45 * k, 7);
+        if [y > 660]{
+            put(x + ux * 33, z + uz * 33, "nbirch", 3.2 * k, 14);
+            put(x + ux * 60, z + uz * 60, "npine", 3 * k, 18);
+        } else{
+            put(x + ux * 33, z + uz * 33, "noak", 2.6 * k, 14);
+            put(x + ux * 60, z + uz * 60, "noak", 2.4 * k, 20);
+        }
+        if [sl > 24]{ put(x + ux * 34, z + uz * 34, "npine", 3.4 * k, 15); }   // 가파른 바위 비탈 = 소나무
+        if [sl <= 24]{ put(x + ux * 46, z + uz * 46, "npine", 1.3 * k, 18); }
+    } else{
+        put(x + ux * 15, z + uz * 15, "nbush", 1.4 * k, 6);                    // 들판 구간: 덤불 조금 · 외딴 나무
+        if [k > 0.95]{ put(x + ux * 27, z + uz * 27, "noak", 0.6, 9); }
+    }
+}
+func plantTo(int a, int b){
+    int i = max(a, p1 + 1);
+    i = floor((i + 1) / 2) * 2;
+    loop [i <= min(b, rt.n - 1)]{                                              // 20 m 마다
+        if [rt.kind(i) < 2] and [rt.dup(i) == 0]{
+            side(i, 1);
+            side(i, -1);
+        }
+        i += 2;
+    }
+    p1 = max(p1, b);
+}
+func resetPlants(){ p1 = -1; }

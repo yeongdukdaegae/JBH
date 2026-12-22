@@ -1,0 +1,69 @@
+Lib id route;
+Use jawbreaker call jaw;
+// 노선 — 10 m 마다 찍은 점 (data/ · tools/3_bake.py 가 만듦) · 번호 g 는 0 부터 · 소수 = 점 사이
+//   구간 A 영주 → 흥전 · B 흥전 → 나한정 (뒤로 달림) · C 나한정 → 강릉 — 한 줄로 이어 붙임
+var compound call R;                  // x y z x y z …
+var compound call KD;                 // 땅 0 · 다리 1 · 굴 2 — [시작 번호, 값, …]
+var compound call DP;                 // 인상선과 겹치는 부분 (선로를 두 번 그리지 않게)
+var compound call SP;                 // 제한 속도 km/h
+var compound call LG;                 // 구간이 시작하는 번호
+var compound call ST;                 // 역 — 이름 · 번호 · 정차 초 (0 = 통과)
+int n = 0;                            // 점 수
+int stN = 0;                          // 역 수
+float x = 0;                          // at() 이 돌려주는 자리 · 방위 · 기울기
+float y = 0;
+float z = 0;
+float yaw = 0;
+float pitch = 0;
+func load(){
+    jaw.loadJson("data/route.json", "R");
+    jaw.loadJson("data/kinds.json", "KD");
+    jaw.loadJson("data/dup.json", "DP");
+    jaw.loadJson("data/speed.json", "SP");
+    jaw.loadJson("data/legs.json", "LG");
+    jaw.loadJson("data/stations.json", "ST");
+    n = LG[4];
+    stN = ST.length / 3;
+}
+func turn(){ yaw += 180; pitch = 0 - pitch; }        // 반대쪽을 봄 (뒤로 달리는 구간의 차)
+func int leg(float g){                // 1 A · 2 B · 3 C
+    if [g < LG[2]]{ returnVal(1); }
+    if [g < LG[3]]{ returnVal(2); }
+    returnVal(3);
+}
+func at(float g){                     // 자리 (레일 위) · 방위 · 기울기
+    int l = leg(max(0, g));
+    int a = LG[l];
+    int b = LG[l + 1] - 1;
+    float h = min(max(g, a), b - 0.001);
+    int i = floor(h);
+    float f = h - i;
+    int p = i * 3;
+    x = R[p + 1] + (R[p + 4] - R[p + 1]) * f;
+    y = R[p + 2] + (R[p + 5] - R[p + 2]) * f;
+    z = R[p + 3] + (R[p + 6] - R[p + 3]) * f;
+    float c = max(a, h - 0.5);        // 방위는 앞뒤 5 m 의 두 점으로 — 점마다 꺾여 보이지 않게
+    float d = min(b - 0.001, h + 0.5);
+    int j = floor(c);
+    int k = floor(d);
+    float u = c - j;
+    float v = d - k;
+    float dx = R[k * 3 + 1] + (R[k * 3 + 4] - R[k * 3 + 1]) * v - R[j * 3 + 1] - (R[j * 3 + 4] - R[j * 3 + 1]) * u;
+    float dz = R[k * 3 + 3] + (R[k * 3 + 6] - R[k * 3 + 3]) * v - R[j * 3 + 3] - (R[j * 3 + 6] - R[j * 3 + 3]) * u;
+    float dy = R[k * 3 + 2] + (R[k * 3 + 5] - R[k * 3 + 2]) * v - R[j * 3 + 2] - (R[j * 3 + 5] - R[j * 3 + 2]) * u;
+    yaw = atan2(dx, dz);
+    pitch = atan2(dy, sqrt(dx * dx + dz * dz));
+}
+func int find(compound t, int g){     // [시작, 값, …] 에서 g 의 값 (이분 찾기)
+    int lo = 1;
+    int hi = t.length / 2;
+    int m = 0;
+    loop [lo < hi]{
+        m = floor((lo + hi + 1) / 2);
+        if [t[m * 2 - 1] <= g]{ lo = m; } else{ hi = m - 1; }
+    }
+    returnVal(t[lo * 2]);
+}
+func int kind(int g){ returnVal(find(KD, g)); }
+func int dup(int g){ returnVal(find(DP, g)); }
+func int limit(int g){ returnVal(find(SP, g)); }

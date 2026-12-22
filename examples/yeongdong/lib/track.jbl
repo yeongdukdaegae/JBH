@@ -1,0 +1,257 @@
+Lib id track;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use optix call opx;
+Use route call rt;
+// 선로 · 다리 · 굴 · 전차선 · 역 마당 — 조각을 돌려 씀 (뒤 BACK · 앞 AHEAD 안에만 있음 · 길이가 있는 만큼 메모리를 쓰지 않음)
+int BACK = 90;                        // 900 m 뒤까지 (안개가 950 m 에서 시작)
+int AHEAD = 30;                       // 300 m 앞까지 — 뒤로 달리는 구간에서는 서로 바꿈
+int a0 = 0;                           // 지금 놓인 범위 [a0, a1)
+int a1 = 0;
+float shine = 0;                      // 갱문 밖 빛이 하얗게 넘치는 정도 0 ~ 1
+var compound call YD;                 // 역 마당 [역 번호, 종류, x, y, z, 방위, …]
+list yFrom = [];                      // 역마다 마당 조각의 시작
+list yTo = [];
+list yOn = [];
+func load(){
+    jaw.loadJson("data/yards.json", "YD");
+    int i = 1;
+    loop [i <= rt.stN]{ yFrom.add(0); yTo.add(-1); yOn.add(0); i += 1; }
+    int m = YD.length / 6;
+    int s = 0;
+    i = 1;
+    loop [i <= m]{
+        s = YD[i * 6 - 5];
+        if [yFrom[s] == 0]{ yFrom[s] = i; }
+        yTo[s] = i;
+        i += 1;
+    }
+}
+func model(string id, string f, float dy, float sy, float turn){
+    oje.setModel([rt.x, rt.y + dy, rt.z], [1, sy, 1], id, "models/" + f + ".glb");
+    if [turn == 0]{ oje.setRotation(id, [0 - rt.pitch, rt.yaw, 0]); }
+    if [turn > 0]{ oje.setRotation(id, [rt.pitch, rt.yaw + turn, 0]); }
+}
+func del(string id){ oje.removeObj(id); }
+// 10 m 조각 하나를 놓음 (i ~ i + 1)
+func int has(int i){                  // 조각이 있는 자리 (구간의 마지막 점은 다음 구간과 잇지 않음)
+    if [i < 0] or [i >= rt.n - 1]{ returnVal(0); }
+    if [rt.leg(i) != rt.leg(i + 1)]{ returnVal(0); }
+    returnVal(1);
+}
+func int hasWire(int i){
+    if [i % 4 != 0] or [i + 4 >= rt.n] or [rt.dup(i) == 1]{ returnVal(0); }
+    if [rt.leg(i) != rt.leg(i + 4)]{ returnVal(0); }
+    returnVal(1);
+}
+func int hasCover(int i){             // 갱문 안쪽 30 m
+    if [rt.kind(max(0, i - 3)) < 2] or [rt.kind(min(rt.n - 1, i + 3)) < 2]{ returnVal(1); }
+    returnVal(0);
+}
+func add(int i){
+    if [has(i) == 0]{ returnVal(); }
+    int k = rt.kind(i);
+    if [rt.dup(i) == 0]{
+        if [k == 1]{
+            rt.at(i + 0.5);
+            model("br" + i, "bridge", 0, 1, 0);
+            if [i % 2 == 0]{                                  // 다릿기둥 20 m 마다 · 땅까지
+                float h = max(0.3, rt.y - 1.86 - tra.heightAt("land", [rt.x, rt.z]));
+                oje.setModel([rt.x, rt.y - 1.86, rt.z], [1, h + 1.5, 1], "pr" + i, "models/pier.glb");
+                oje.setRotation("pr" + i, [0, rt.yaw, 0]);
+            }
+        } else{
+            rt.at(i + 0.25);
+            model("ta" + i, "track", 0, 1, 0);
+            rt.at(i + 0.75);
+            model("tb" + i, "track", 0, 1, 0);
+        }
+    }
+    if [k == 2]{
+        rt.at(i + 0.5);
+        model("tn" + i, "tunnel", 0, 1, 0);
+        if [rt.kind(i - 1) < 2]{ mouth(i, 0); }
+        if [rt.kind(i + 1) < 2]{ mouth(i + 1, 180); }
+        if [hasCover(i) == 1]{     // 갱문 안쪽 30 m = 콘크리트로 덮은 앞 굴 (땅이 덮기 전)
+            rt.at(i + 0.5);
+            model("cv" + i, "cover", 0, 1, 0);
+        }
+    }
+    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{        // 전주 40 m 마다 (R 300 m 곡선에서 전차선 치우침 0.7 m)
+        rt.at(i);
+        oje.setModel([rt.x, rt.y, rt.z], [1, 1, 1], "po" + i, "models/pole.glb");
+        oje.setRotation("po" + i, [0, rt.yaw, 0]);
+    }
+    if [hasWire(i) == 1]{
+        rt.at(i);
+        float x = rt.x;
+        float y = rt.y;
+        float z = rt.z;
+        rt.at(i + 4);
+        float dx = rt.x - x;
+        float dz = rt.z - z;
+        float d = sqrt(dx * dx + dz * dz);
+        oje.setModel([(rt.x + x) / 2, (rt.y + y) / 2, (rt.z + z) / 2], [1, 1, d / 40], "wi" + i, "models/wire.glb");
+        oje.setRotation("wi" + i, [0 - atan2(rt.y - y, d), atan2(dx, dz), 0]);
+    }
+    if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{            // 역전 자리의 선로 끝 = 차막이
+        rt.at(i + 0.9);
+        model("sp" + i, "stop", 0, 1, 0);
+    }
+}
+func mouth(int i, float turn){
+    rt.at(i);
+    model("gt" + i, "portal", 0, 1, turn + 0.0001);
+    model("pg" + i, "plug", 0, 1, turn + 0.0001);             // 밖에서 볼 때 굴속의 어둠 (안에 있으면 끔)
+    model("pw" + i, "exit", 2.5, 1, turn + 0.0001);             // 깊은 굴 안에서 볼 때 하얗게 넘치는 바깥 빛
+    opx.setObjGlow("pw" + i, 0, true);
+    oje.setObjAlpha("pw" + i, round(shine * 255));
+    float d = 1;
+    if [turn > 0]{ d = -1; }
+    bore(i, d);
+}
+// 갱문 안쪽 6 ~ 50 m 의 땅을 파냄 — 높이 그림이 선로 아래에서 굴 위로 올라서는 자리 (20 ~ 30 m) 가 굴을 막지 않게
+//   반지름 5 · 가운데 1.6 m = 앞 굴 바깥 (반폭 3.3 · 높이 6.7) 과 자갈 바닥 (-0.95) 까지 감쌈 → 파낸 벽은 굴 벽 뒤에 숨음
+func bore(int i, float d){
+    rt.at(i + 0.6 * d);
+    float ax = rt.x;
+    float ay = rt.y + 1.6;
+    float az = rt.z;
+    rt.at(i + 2.6 * d);
+    float bx = rt.x;
+    float by = rt.y + 1.6;
+    float bz = rt.z;
+    rt.at(i + 5 * d);
+    string t1 = "land_" + floor(ax / 1024) + "_" + floor(az / 1024);
+    string t2 = "land_" + floor(rt.x / 1024) + "_" + floor(rt.z / 1024);
+    tra.addCave(t1, "cu" + i, 1);
+    tra.caveTunnel("cu" + i, [[ax, ay, az], [bx, by, bz], [rt.x, rt.y + 1.6, rt.z]], 5, 0);
+    if [t1 != t2]{                                            // 타일 경계에 걸치면 두 타일 모두
+        tra.addCave(t2, "cw" + i, 1);
+        tra.caveTunnel("cw" + i, [[ax, ay, az], [bx, by, bz], [rt.x, rt.y + 1.6, rt.z]], 5, 0);
+    }
+}
+func unmouth(int i){
+    del("gt" + i);
+    del("pg" + i);
+    del("pw" + i);
+    tra.addRockCave("cu" + i, [0, -900, 0], [1, 1, 1], 1);    // 같은 id 로 비움 — 타일이 내려가기 전에 땅에서 떼어 냄
+    tra.addRockCave("cw" + i, [0, -900, 0], [1, 1, 1], 1);
+}
+func glow(float k){                                           // 굴속 어둠만큼 갱문이 하얘짐
+    int i = a0;
+    if [k == shine]{ returnVal(); }
+    if [abs(k - shine) < 0.02] and [k > 0] and [k < 1]{ returnVal(); }      // 끝값 0 · 1 은 꼭 맞춤 (1 = 불투명 → 뒤 나무를 가림)
+    shine = k;
+    loop [i < a1]{
+        if [rt.kind(i) == 2]{
+            if [rt.kind(i - 1) < 2]{ oje.setObjAlpha("pw" + i, round(k * 255)); }
+            if [rt.kind(i + 1) < 2]{ oje.setObjAlpha("pw" + (i + 1), round(k * 255)); }
+        }
+        i += 1;
+    }
+}
+func clear(){                         // 모두 치움 (땅을 새로 부르기 전)
+    loop [a0 < a1]{ drop(a0); a0 += 1; }
+}
+func drop(int i){                     // add 와 같은 조건으로 치움
+    if [has(i) == 0]{ returnVal(); }
+    int k = rt.kind(i);
+    if [rt.dup(i) == 0]{
+        if [k == 1]{
+            del("br" + i);
+            if [i % 2 == 0]{ del("pr" + i); }
+        } else{ del("ta" + i); del("tb" + i); }
+    }
+    if [k == 2]{
+        del("tn" + i);
+        if [hasCover(i) == 1]{ del("cv" + i); }
+        if [rt.kind(i - 1) < 2]{ unmouth(i); }
+        if [rt.kind(i + 1) < 2]{ unmouth(i + 1); }
+    }
+    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{ del("po" + i); }
+    if [hasWire(i) == 1]{ del("wi" + i); }
+    if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{ del("sp" + i); }
+}
+func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조각은 그대로 둠
+    int i = 0;
+    if [a >= a1] or [b <= a0]{
+        loop [a0 < a1]{ drop(a0); a0 += 1; }
+        a0 = a;
+        a1 = a;
+    }
+    loop [a0 < a]{ drop(a0); a0 += 1; }
+    loop [a1 > b]{ a1 -= 1; drop(a1); }
+    loop [a0 > a]{ a0 -= 1; add(a0); }
+    loop [a1 < b]{ add(a1); a1 += 1; }
+}
+// 굴 안이면 가까운 갱문의 검은 막을 끔
+func plugs(int g){
+    int i = g - 100;
+    int inside = 0;
+    if [rt.kind(max(0, g)) == 2]{ inside = 1; }
+    loop [i < g + 100]{
+        if [i > 0] and [i >= a0] and [i < a1] and [rt.kind(i) == 2]{
+            if [rt.kind(i - 1) < 2]{ plug("pg" + i, inside); }
+            if [rt.kind(i + 1) < 2]{ plug("pg" + (i + 1), inside); }
+        }
+        i += 1;
+    }
+}
+func plug(string id, int inside){
+    if [inside == 1]{ oje.disableObj(id); } else{ oje.enableObj(id); }
+}
+// 역 마당: 측선 · 승강장 · 역사 · 역명판 — 1 km 안의 역만
+func yards(int g){
+    int s = 1;
+    int want = 0;
+    loop [s <= yOn.length]{
+        want = 0;
+        if [abs(rt.ST[s * 3 - 1] - g) < 140]{ want = 1; }
+        if [want != yOn[s]]{ yard(s, want); yOn[s] = want; }
+        s += 1;
+    }
+}
+func yard(int s, int on){
+    int i = yFrom[s];
+    int p = 0;
+    int t = 0;
+    string id = "";
+    string f = "";
+    if [i == 0]{ returnVal(); }
+    loop [i <= yTo[s]]{
+        id = "yd" + i;
+        if [on == 0]{ oje.removeObj(id); }
+        if [on == 1]{
+            p = i * 6 - 6;
+            t = YD[p + 2];
+            f = "siding";
+            if [t == 2]{ f = "platform"; }
+            if [t == 3]{ f = "station"; }
+            if [t == 4]{ f = "board"; }
+            float dy = 0;
+            if [t == 1]{ dy = -0.03; }                        // 본선과 겹치는 분기 자리에서 깜박이지 않게 3 cm 낮춤
+            if [t == 3]{ dy = -0.6; }
+            if [t == 4]{ dy = 0.5; }
+            oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [1, 1, 1], id, "models/" + f + ".glb");
+            oje.setRotation(id, [0, YD[p + 6], 0]);
+            if [t == 1]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 7); }
+            if [t == 2]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 11); }
+            if [t == 3]{ tra.clearArea("land", [YD[p + 3], YD[p + 5]], 25); }      // 역 앞마당 반지름 25 m
+            if [t == 4]{ name(s, p); }
+        }
+        i += 1;
+    }
+    if [on == 0]{ oje.removeObj("nm" + s); oje.removeObj("nn" + s); }
+}
+func name(int s, int p){              // 역명판 글자 (앞뒤)
+    float a = YD[p + 6];
+    float x = YD[p + 3];
+    float z = YD[p + 5];
+    oje.setText([x + 0.07 * sin(a), YD[p + 4] + 2.62, z + 0.07 * cos(a)], rt.ST[s * 3 - 2], "nm" + s, 0.55, 0.02, "#20252a");
+    oje.setRotation("nm" + s, [0, a, 0]);
+    oje.setText([x - 0.07 * sin(a), YD[p + 4] + 2.62, z - 0.07 * cos(a)], rt.ST[s * 3 - 2], "nn" + s, 0.55, 0.02, "#20252a");
+    oje.setRotation("nn" + s, [0, a + 180, 0]);
+}

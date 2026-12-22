@@ -1,0 +1,118 @@
+Lib id train;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use route call rt;
+// 열차 — 7400호대 + 발전차 (앞쪽) + 클래식 무궁화 객차 2 량 · 운전 (제한 속도 · 역 정차 · 흥전 ↔ 나한정 역전)
+//   s = 나아가는 쪽 끝의 자리 (m) · back = 1 이면 뒤쪽 객차가 앞장섬 (구간 B)
+float LEN = 93.4;                     // 20.8 + 0.6 + 3 × (23.5 + 0.5)
+float s = 0;
+float v = 0;                          // m/s
+int lg = 1;                           // 구간 1 A · 2 B · 3 C
+int back = 0;
+float hold = 0;                       // 서 있을 남은 시간 (초)
+int next = 1;                         // 다음에 설 역 번호
+float vmax = 10;
+float look = 0;
+list off = [10.4, 33.15, 57.15, 81.15];           // 앞머리에서 차 가운데까지
+list ids = ["loco", "gen", "ca", "cb"];
+func build(){
+    oje.setModel([0, 0, 0], [1, 1, 1], "loco", "models/loco.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "gen", "models/gencar.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "ca", "models/coach.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "cb", "models/coach.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "cag", "models/coachglass.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "cbg", "models/coachglass.glb");
+    oje.setObjAlpha("cag", 70);
+    oje.setObjAlpha("cbg", 46);
+}
+// 차 k 의 가운데 자리 (노선 번호) → rt.x y z yaw pitch (yaw = 차 앞이 보는 쪽)
+func carAt(int k){
+    if [back == 0]{ rt.at((s - off[k]) / 10); }
+    if [back == 1]{ rt.at((s - LEN + off[k]) / 10); rt.turn(); }
+}
+func place(){
+    int k = 1;
+    loop [k <= 4]{
+        carAt(k);
+        oje.setModelPos(ids[k], [rt.x, rt.y, rt.z]);
+        oje.setRotation(ids[k], [0 - rt.pitch, rt.yaw, 0]);
+        if [k > 2]{
+            oje.setModelPos(ids[k] + "g", [rt.x, rt.y, rt.z]);
+            oje.setRotation(ids[k] + "g", [0 - rt.pitch, rt.yaw, 0]);
+        }
+        k += 1;
+    }
+}
+func float rear(){                    // 맨 뒤 객차 뒤끝의 노선 번호
+    if [back == 0]{ returnVal((s - LEN) / 10); }
+    returnVal(s / 10);
+}
+func float legEnd(){ returnVal(rt.LG[lg + 1] * 10 - 25); }
+func float stopAt(int k){             // 역 k 에 설 때의 s
+    float g = rt.ST[k * 3 - 1] * 10 + LEN / 2;
+    if [legEnd() - g < 120]{ returnVal(legEnd()); }           // 역전 역은 구간 끝에 한 번만 섬
+    returnVal(g);
+}
+func seek(){                          // 다음에 설 역 (정차 0 초 = 통과)
+    next = 1;
+    int m = rt.stN;
+    loop [next < m]{
+        if [rt.ST[next * 3] > 0] and [rt.ST[next * 3 - 1] < rt.LG[lg + 1]] and [stopAt(next) > s + 3] and [rt.ST[next * 3 - 1] >= rt.LG[lg]]{ break(); }
+        if [rt.ST[next * 3] > 0] and [rt.ST[next * 3 - 1] >= rt.LG[lg + 1]]{ break(); }
+        next += 1;
+    }
+}
+func start(int l){
+    lg = l;
+    back = 0;
+    if [l == 2]{ back = 1; }
+    s = rt.LG[l] * 10 + LEN + 25;
+    v = 0;
+}
+func jump(int k){                     // 역 k 에 세움
+    int g = rt.ST[k * 3 - 1];
+    start(rt.leg(g));
+    s = max(s, stopAt(k));
+    hold = 6;
+    seek();
+}
+func run_(float dt){
+    if [hold > 0]{
+        hold -= dt;
+        v = 0;
+        if [hold <= 0]{
+            hold = 0;
+            if [s >= legEnd() - 4] and [lg < 3]{ start(lg + 1); seek(); }     // 역전: 기관차는 그대로 · 나아가는 쪽만 바뀜
+        }
+        returnVal();
+    }
+    look -= dt;
+    int g = floor(s / 10);
+    int i = 0;
+    float d = 0;
+    float w = 0;
+    if [look <= 0]{                   // 0.4 초마다: 앞 700 m 의 제한 속도에 맞춰 미리 줄임 (감속 0.45 m/s²)
+        look = 0.4;
+        vmax = 100;
+        i = 0 - 9;
+        loop [i <= 70]{
+            w = rt.limit(max(0, min(rt.n - 1, g + i))) / 3.6;
+            d = max(0, i * 10);
+            vmax = min(vmax, sqrt(w * w + 0.9 * d));
+            i += 3;
+        }
+    }
+    float goal = legEnd();
+    if [rt.ST[next * 3 - 1] < rt.LG[lg + 1]] and [stopAt(next) > s - 2]{ goal = min(goal, stopAt(next)); }
+    float r = goal - s;
+    float t = min(vmax, sqrt(max(0, 0.8 * r)) + 0.15);
+    if [t > v]{ v = min(t, v + 0.32 * dt); } else{ v = max(t, v - 0.8 * dt); }
+    s = min(goal, s + v * dt);
+    if [r < 0.3]{
+        v = 0;
+        hold = 45;
+        if [rt.ST[next * 3 - 1] < rt.LG[lg + 1]]{ hold = rt.ST[next * 3]; }
+        seek();
+    }
+}

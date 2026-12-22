@@ -1,0 +1,103 @@
+Lib id ground;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use optix call opx;
+Use route call rt;
+// 땅 — 실제 높이 타일 (terrain/) · 겹 · 강 · 바다 · 집 · 비울 곳
+var compound call WT;                 // 강이 있는 타일 [x, z, …]
+var compound call HS;                 // 집 [노선 번호, x, y, z, 방위, 가로, 깊이, 높이, 종류, …]
+int hn = 0;                           // 집 수
+int h0 = 1;                           // 지금 세워 둔 집의 범위 [h0, h1)
+int h1 = 1;
+int c1 = -1;                          // 비워 둔 데까지의 노선 번호
+int seaOn = 0;
+list wOn = [];                        // 켜 둔 강 (0 · 1)
+func load(){
+    jaw.loadJson("data/water.json", "WT");
+    jaw.loadJson("data/houses.json", "HS");
+    hn = HS.length / 9;
+    int i = 1;
+    loop [i <= WT.length / 2]{ wOn.add(0); i += 1; }
+}
+func world(){
+    // 타일 1024 m · 반경 1900 m = 안개 끝 (950 × 2) 보다 조금 넓게 · 높이 1400 = 굽는 도구의 HMAX
+    tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1900);
+}
+func land(){
+    tra.addLayer("land", 1, "images/field.jpg", 9);           // 들 · 길가 풀 — 9 m 마다 되풀이
+    tra.addLayer("land", 2, "images/canopy.jpg", 90);         // 숲 — 그림 한 장이 90 m (수관 4 ~ 9 m)
+    tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
+    tra.addLayer("land", 3, "terra/rock.png", 11);
+    tra.setLayerRule("land", 3, [21, 1400], [43, 90]);        // 43 도부터 바위 — 깎기 비탈 (44 도) 이 걸림
+    tra.setCliffTexture("land", "terra/rock.png", 52);
+}
+// 선로 둘레 9 m 는 나무를 심지 않음 (차량 한계 1.8 m + 수관) — 앞쪽 b 번까지 미리 등록
+func clearTo(int a, int b){
+    int i = max(a, c1 + 1);
+    int p = 0;
+    if [a > c1 + 1]{ i = a; }
+    loop [i <= min(b, rt.n - 1)]{
+        if [rt.kind(i) < 2]{
+            p = i * 3;
+            tra.clearArea("land", [rt.R[p + 1], rt.R[p + 3]], 9);
+        }
+        i += 1;
+    }
+    c1 = max(c1, b);
+}
+func resetClear(){ c1 = -1; }
+// 강: 카메라 1.5 km 안의 타일만
+func water(float x, float z){
+    int i = 1;
+    float dx = 0;
+    float dz = 0;
+    int want = 0;
+    string id = "";
+    loop [i <= wOn.length]{
+        dx = WT[i * 2 - 1] * 1024 + 512 - x;
+        dz = WT[i * 2] * 1024 + 512 - z;
+        want = 0;
+        if [dx * dx + dz * dz < 2400000]{ want = 1; }
+        if [want != wOn[i]]{
+            id = "wa" + i;
+            if [want == 1]{
+                oje.setModel([WT[i * 2 - 1] * 1024, 0, WT[i * 2] * 1024], [1, 1, 1], id, "models/water/wa_" + WT[i * 2 - 1] + "_" + WT[i * 2] + ".glb");
+                opx.setMaterial(id, 0, 0.1);                  // 물 = 매끈 (거칠기 0.1) · 하늘이 비침
+            } else{ oje.removeObj(id); }
+            wOn[i] = want;
+        }
+        i += 1;
+    }
+}
+// 바다: 동해 → 강릉 (해발 + 20 이 수면) — 산속에서는 끔
+func sea(int g){
+    if [g > 23400] and [seaOn == 0]{                          // 구간 C 의 43 km = 동해항 언저리
+        tra.setSea("sea", 20, "#2c5560", 9);
+        tra.setWave("sea", 0.5, 200, 7, 0.4);                 // 가을 동해 잔물결 0.5 m
+        seaOn = 1;
+    }
+}
+func house(int h){
+    int p = h * 9 - 9;
+    string id = "hs" + h;
+    oje.setModel([HS[p + 2], HS[p + 3], HS[p + 4]], [HS[p + 6], HS[p + 8], HS[p + 7]], id, "models/h" + HS[p + 9] + ".glb");
+    oje.setRotation(id, [0, HS[p + 5], 0]);
+    tra.clearArea("land", [HS[p + 2], HS[p + 4]], HS[p + 6] * 0.55 + 3);
+}
+// 집: 노선 번호 a ~ b 의 집만 세워 둠
+func houses(int a, int b){
+    if [h1 < h0]{ h1 = h0; }
+    if [h1 <= hn] and [h1 > h0] and [HS[h1 * 9 - 8] < a - 40]{ noHouses(); }
+    if [h0 == h1]{
+        h0 = 1;
+        loop [h0 <= hn] and [HS[min(h0, hn) * 9 - 8] < a]{ h0 += 1; }
+        h1 = h0;
+    }
+    loop [h1 <= hn] and [HS[min(h1, hn) * 9 - 8] <= b]{ house(h1); h1 += 1; }
+    loop [h0 < h1] and [HS[h0 * 9 - 8] < a]{ oje.removeObj("hs" + h0); h0 += 1; }
+}
+func noHouses(){
+    loop [h0 < h1]{ oje.removeObj("hs" + h0); h0 += 1; }
+}
