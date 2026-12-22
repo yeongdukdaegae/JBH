@@ -230,8 +230,8 @@ func glow(float k){                                           // 굴속 어둠�
     shine = k;
     loop [i < a1]{
         if [rt.kind(i) == 2]{
-            if [rt.kind(i - 1) < 2]{ oje.setObjAlpha("pw" + i, round(k * 255)); }
-            if [rt.kind(i + 1) < 2]{ oje.setObjAlpha("pw" + (i + 1), round(k * 255)); }
+            if [rt.kind(i - 1) < 2]{ pane(i); }
+            if [rt.kind(i + 1) < 2]{ pane(i + 1); }
         }
         i += 1;
     }
@@ -275,17 +275,35 @@ func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조�
     loop [a1 < b]{ add(a1); a1 += 1; }
 }
 // 굴 안이면 가까운 갱문의 검은 막을 끔
-func plugs(int g){
+int here = 0;                         // 보는 사람의 노선 번호
+int bright = 5;                       // 제 굴의 갱문이 하얗게 넘치는 거리 (칸)
+int bore0 = 1;                        // 지금 들어와 있는 굴 [bore0, bore1) · 굴 밖이면 비어 있음
+int bore1 = 0;
+func plugs(int g, int lim){                    // 지금 있는 굴의 갱문만 막을 끔 (앞의 다음 굴은 검은 입구 그대로)
     int i = g - 100;
-    int inside = 0;
-    if [rt.kind(max(0, g)) == 2]{ inside = 1; }
-    loop [i < g + 100]{
+    here = g;
+    bright = lim;
+    bore0 = 1;
+    bore1 = 0;
+    if [rt.kind(max(0, g)) == 2]{
+        bore0 = g;
+        bore1 = g + 1;
+        loop [bore0 > g - 110] and [rt.kind(max(0, bore0 - 1)) == 2]{ bore0 -= 1; }
+        loop [bore1 < g + 110] and [rt.kind(bore1) == 2]{ bore1 += 1; }
+    }
+    loop [i < g + 110]{
         if [i > 0] and [i >= a0] and [i < a1] and [rt.kind(i) == 2]{
-            if [rt.kind(i - 1) < 2]{ plug("pg" + i, inside); }
-            if [rt.kind(i + 1) < 2]{ plug("pg" + (i + 1), inside); }
+            if [rt.kind(i - 1) < 2]{ plug("pg" + i, own(i)); pane(i); }
+            if [rt.kind(i + 1) < 2]{ plug("pg" + (i + 1), own(i + 1)); pane(i + 1); }
         }
         i += 1;
     }
+}
+func int own(int i){ if [i == bore0] or [i == bore1]{ returnVal(1); } returnVal(0); }
+func pane(int i){                     // 갱문의 하얀 빛: 굴속 어둠만큼 · bright 칸 넘게 떨어진 제 굴의 갱문은 처음부터 하얗게
+    float k = shine;
+    if [own(i) == 1] and [abs(i - here) > bright]{ k = 1; }
+    oje.setObjAlpha("pw" + i, round(k * 255));
 }
 func plug(string id, int inside){
     if [inside == 1]{ oje.disableObj(id); } else{ oje.enableObj(id); }

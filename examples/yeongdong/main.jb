@@ -39,7 +39,7 @@ func around(int g){
     tk.span(max(0, a), min(rt.n, b));
     if [tk.under == 1]{ tk.sink(1); }
     pl.plantTo(max(0, a), b + 25);
-    tk.plugs(floor(st.spot()));
+    tk.plugs(floor(st.spot()), st.far());
 }
 int wide = 1;                         // 전체 화면
 int full = 0;                         // 1 = 역으로 바로 옮긴 첫 프레임
@@ -131,8 +131,10 @@ run{
         tn.place();
         st.tunnel(st.spot(), dt * fast);
         tk.glow(st.dark);
-        if [tk.under == 0] and [st.depth > 5.5] and [st.dark == 1]{ tk.sink(1); }
-        if [tk.under == 1] and [st.depth < 5.2]{ tk.sink(0); }
+        i = st.hide(st.spot(), tk.under);
+        if [i != tk.under]{ tk.sink(i); }
+        if [tk.under != st.roofed]{ st.roof(tk.under); }
+        if [floor(st.spot()) != tk.here]{ tk.plugs(floor(st.spot()), st.far()); }
         st.eye(dt);
         if [mn.on == 0]{ keys(); }
         lt -= dt;

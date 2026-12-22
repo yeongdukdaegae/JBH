@@ -34,10 +34,16 @@ func sky(){
     oje.setWarmth(0.14);              // 오후 햇빛
     light();
 }
+int roofed = 0;                       // 1 = 굴 둘레의 땅을 숨긴 동안 → 햇살이 굴 벽에 새지 않게 해를 끔
+func roof(int k){ roofed = k; light(); }
 func light(){
-    tra.setSun(140, 2, 1 - 0.96 * dark, "");
+    tra.setSun(140, 2, (1 - 0.96 * dark) * (1 - roofed) + 0.02 * roofed, "");
     oje.setAmbient(0.44 - 0.33 * dark);
     shown = dark;
+}
+func float gloom(){                   // 갱문까지의 거리 → 어둠 (운전실은 앞이 곧 굴속이라 15 m 안에 캄캄해짐)
+    if [view == 6]{ returnVal(max(0, min(1, (depth - 0.3) / 1.2))); }
+    returnVal(max(0, min(1, (depth - 1) / 4)));
 }
 func float deep(float g){             // 가까운 갱문까지의 거리 (칸 = 10 m · 8 까지 · 굴 밖 0)
     int k = 0;
@@ -50,9 +56,27 @@ func float deep(float g){             // 가까운 갱문까지의 거리 (칸 =
     }
     returnVal(8);
 }
+func int hide(float g, int now){      // 갱문 둘레의 땅을 숨길 때 = 1 (tk.sink)
+    if [view == 4] or [view == 5]{    // 바깥 시점: 55 m 넘게 들어와 캄캄할 때
+        if [depth > 5.5] and [dark == 1]{ returnVal(1); }
+        if [depth < 5.2]{ returnVal(0); }
+        returnVal(now);
+    }
+    int k = 0;                        // 보는 쪽 갱문이 far 칸 넘게 떨어졌을 때 (등 뒤의 갱문은 안 보임)
+    int d = -1;
+    if [view == 6]{ d = 1; }
+    if [tn.back == 1]{ d = 0 - d; }
+    if [depth < 1.2] or [dark < 0.8]{ returnVal(0); }
+    loop [k < far()]{
+        if [rt.kind(max(0, min(rt.n - 1, floor(g) + d * k))) < 2]{ returnVal(0); }
+        k += 1;
+    }
+    returnVal(1);
+}
+func int far(){ if [view == 6]{ returnVal(3); } returnVal(5); }              // 갱문이 하얗게 넘치기 시작하는 거리 (칸)
 func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 50 m 안쪽에서 캄캄함
     depth = deep(g);
-    float want = max(0, min(1, (depth - 1) / 4));
+    float want = gloom();
     dark += max(0 - dt * 0.9, min(dt * 0.9, want - dark));
     if [abs(want - dark) < 0.01]{ dark = want; }              // 끝값을 꼭 맞춤 (0.9999 로 남지 않게)
     if [abs(dark - shown) > 0.02] or [dark != shown] and [dark == want]{ light(); }
@@ -98,7 +122,7 @@ func eye(float dt){
     if [view == 6]{                   // 왼쪽 운전석에 앉아 앞을 봄 · 바닥 1.95 + 앉은 눈높이 1.45 · 기관차가 보는 쪽 그대로 (역전 구간에서는 멀어지는 선로)
         tn.carAt(1);
         oje.setFov(62);
-        aim(0.72 + a * 1.2, 3.42 + b * 1.4, 5.62, 0.45, 2.72, 20);
+        aim(0.72 + a * 1.2, 3.42 + b * 1.4, 7.76, 0.45, 2.72, 22);
     }
 }
 func side(){                          // 선로 옆에 서서 지나가는 열차를 봄 · 멀어지면 앞쪽으로 옮겨 섬
@@ -117,4 +141,4 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
     oje.setFov(46);
     oje.setCamera([fx, fy, fz], [rt.x, rt.y + 2, rt.z]);
 }
-func snap(float g){ dark = max(0, min(1, (deep(g) - 1) / 4)); }      // 역으로 건너뛰면 어둠을 바로 맞춤
+func snap(float g){ depth = deep(g); dark = gloom(); }      // 역으로 건너뛰면 어둠을 바로 맞춤

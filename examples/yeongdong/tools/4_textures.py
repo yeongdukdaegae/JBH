@@ -102,3 +102,14 @@ def paper():                                  # 출발 전 메뉴: 바랜 시각
     card('pick.png', 276, 52, (0, 0, 0, 0), lambda e, W, H: None); q = Image.new('RGBA', (276, 52), (178, 72, 58, 34)); q.save(os.path.join(P, 'images', 'pick.png'))
 paper(); print(sorted(os.listdir(os.path.join(P, 'terra'))))
 facades(); road()
+
+# ── 기관차 글자판: 흰 바탕에 파란 KORAIL · 검은 바탕에 흰 차 번호
+def livery():
+    from PIL import Image, ImageDraw, ImageFont
+    out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'images'); F = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold%s.ttf'
+    def card(n, t, size, bg, fg, font, frame=None):
+        im = Image.new('RGB', size, bg); d = ImageDraw.Draw(im); k = 10; b = (0, 0, 9e9, 9e9)
+        while b[2] - b[0] < size[0] * .86 and b[3] - b[1] < size[1] * .72 or k == 10: k += 2; b = d.textbbox((0, 0), t, font=ImageFont.truetype(font, k))
+        d.text(((size[0] - b[2] - b[0]) / 2, (size[1] - b[3] - b[1]) / 2), t, font=ImageFont.truetype(font, k), fill=fg); im.save(os.path.join(out, n))
+    card('korail.png', 'KORAIL', (512, 128), '#e0ded6', '#1f4f9c', F % 'Italic'); card('num7421.png', '7421', (128, 52), '#141517', '#ecebe4', F % '')
+livery()
