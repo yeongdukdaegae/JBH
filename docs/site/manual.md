@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.4
+kicker: Manual · JawBreaker 0.10.7
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,9 +10,9 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.4.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.7.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.4_amd64.deb` · `jdh_0.10.4_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.7_amd64.deb` · `jdh_0.10.7_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
@@ -22,7 +22,7 @@ Dev. looks for a new version when it opens and asks before updating. Only the ch
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
 - If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.3 → 0.10.4) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To skip small patches (0.10.6 → 0.10.7) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
@@ -43,7 +43,7 @@ The **Snacks Found.** link on the start window brings you to this site.
 
 ### The window
 
-- **Project panel** on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path.
+- **Project panel** on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path (without quotes). Files changed by other programs show up on their own, see "Folder refresh" in Settings.
 - **Code** in the middle, in tabs. Images and sounds open in a preview instead.
 - **Debug log** at the bottom: everything `print()` writes, plus errors with file and line.
 - **Toolbar**: Save, Check, Run (▶) and Stop (■).
@@ -72,6 +72,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 - **Language**: English, 한국어, 日本語, 简体中文, 繁體中文.
 - **Theme**: Default, Dark or Light. **Editor font**: import a .ttf, .otf or .ttc.
 - **Autosave**: off, or every 1, 2, 5 or 10 minutes.
+- **Folder refresh**: how often the project panel looks for files changed outside Dev.: off, 1, 3 (default), 10 or 30 seconds. It only re-reads when something changed.
 - **RAM limit** for games you run (see below).
 - **Important**: plugins, experimental features and Repair install.
 - **Sound**: ambient music while you work, and the volume of games run from Dev.
@@ -83,7 +84,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 
 ### Plugins
 
-Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros and a recorder), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
 
 Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
 
@@ -320,7 +321,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [DisPlayer](reference/DisPlayer.html) | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
 | [obJector](reference/obJector.html) | `Use obJector call oje;` | 3D screen, shapes, models, light, camera | |
 | [colliders](reference/colliders.html) | `Use colliders call col;` | 2D physics and collisions | DisPlayer |
-| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, scenes | DisPlayer or obJector |
+| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, input boxes, scenes | DisPlayer or obJector |
 | [Magellan](reference/Magellan.html) | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer or obJector |
 | [soundMaster](reference/soundMaster.html) | `Use soundMaster call sou;` | speakers, sound effects, 3D sound | Magellan |
 | [SeongBin](reference/SeongBin.html) | `Use SeongBin call seo;` | 2D camera | Canvas |
@@ -358,6 +359,8 @@ The same project builds three ways. In Dev. they are in the project menu.
 
 "Convert to APK" asks for the app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing it have to allow apps from unknown sources.
 
+`jdh build apk --html page.html` packs a finished HTML page (for example a Lite file) into an app instead of a project. Add `--editor` for editor-like pages: the page resizes with the on-screen keyboard, file pickers and downloads work, and outside links open in the browser.
+
 To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.
 
 ## Command line (jdh)
@@ -370,7 +373,7 @@ jdh run [project] [--main file.jb] [--debug]
 jdh check [project] [file]
 jdh build exe  [project] [-o file] [--console]
 jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
-jdh build apk  [project] [-o file] [--label name] [--pkg com.example.game]
+jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pkg com.example.game]
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
 jdh apk-key [path | export <file> | import <file>]
@@ -396,6 +399,34 @@ jdh lib add Hello-0.1.0.jbx <project>
 ```
 
 A `lore.md` in the library folder becomes its manual. Dev. shows it when you open the `.jbx`.
+
+Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
+
+## What's new in 0.10.7
+
+- **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings.
+- **3D clouds.** `tra.setUltCloud(1);` turns the clouds of `tra.setCloud` into volumes lit by the sun. Give `tra.setCloud` a model such as `"cloud.glb"` instead of an image and the clouds take its shape.
+- **Faster 3D.** Crowded scenes need far fewer draw calls, and scenes with many material images no longer leak memory.
+- **Scene boxes moved to Canvas.** Use `can.setPIPScene` and `can.offPIPScene`; the `dis.` form is an error now. Commands inside a box no longer change the scene around it.
+- **Sun direction.** `oje.setLight` is where the light comes from. If your shadows used to be missing, use a positive y.
+- **Dev.** Autocomplete shows an example value for every parameter. HTML and APK games show errors in a proper dialog.
+
+## What's new in 0.10.6
+
+- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [APK](#apk-android).
+- **File icons (Windows).** `.jb`, `.jbl` and `.jbs` show the JawBreaker icons in Explorer right after installing. `.js`, `.json`, `.yml`, `.txt`, `.md`, `.csv` and similar files get matching icons too, but only when no other program owns that type. "Open with" lists JawBreaker once instead of twice.
+- **Terra runs smoother.** Height commands (`tra.setHeight`, `raise`, `flatten`, `smooth`) no longer wait for the background terrain bake, so other runs don't freeze. `tra.setHeight` is about 4.5 times faster.
+- **Fixes.** `jaw.saveExFile` accepts docx and xlsx in HTML and APK, and checks the content in the EXE. `tra.setPoliageMipmap` no longer crashes some GPU drivers. Calling `setFullscreen` before the window exists no longer makes it flicker.
+
+## What's new in 0.10.5
+
+- **Input boxes.** `can.setInputBox([x, y], [w, h], "id", "placeholder", color)` puts a text box on the screen, with a caret, selection, copy and paste, IME and Tab to the next box. Read it with `can.input.id.text`, and `can.input.id.done` turns 1 after Enter. `can.setInputMode` switches between text, number, password and multi-line.
+- **Outside files.** `jaw.openExFile("png|jpg") as ("v")` lets the player pick a file, `jaw.saveExFile(v, "png")` saves a new one and `jaw.updateExFile(v)` writes it again. The type is checked against the content.
+- **Tables and fans.** `dis.setGraph` draws a table (`dis.setGphCont` fills it from a matrix). `dis.setObjFan` draws a sector whose angle and direction can be animated.
+- **SVG.** `dis.saveAsSvg("id", "out.svg")` saves an object and its children as a vector image.
+- **Libraries in C** can ask for `files.write` and `store`.
+- **Dev.** Folder refresh setting, Emulator macros in a side panel, recording keys, and a new app icon that matches this site.
+- **Fix.** `isCollided`, `collidedObjId` and `collidedPointX/Y` now see the whole last frame. Before, a short touch such as a bounce often read 0.
 
 ## What's new in 0.10.4
 
