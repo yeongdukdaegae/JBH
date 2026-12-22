@@ -24,7 +24,19 @@
 //                                   透明物体的透明度 (oje.setObjAlpha) = 雾化程度: 越低越清晰 · 越高越模糊发雾 (透镜例: 12 = 清晰 · 70 = 略模糊)
 //   opx.setBloom(true);            泛光 — 明亮处向四周晕开发光 (GPU 绘制 · EXE · HTML · 默认 0)
 //   opx.setAO(true);               环境光遮蔽 — 角落 · 缝隙 · 接触处变暗 (屏幕空间 AO · GPU 绘制 EXE · 默认 0)
-//   opx.setShadow(true);           太阳阴影 — 光线方向的阴影贴图把物体 · 树 · 地形的影子投到地面 (GPU 绘制 EXE · 默认 0 · 画面前方约 90 m)
+//   opx.setShadow(true);           太阳阴影 — 沿 oje.setLight 方向 (光来自的一侧) 的阴影贴图投下物体 · 树 · 地形的影子 (GPU 绘制 EXE · HTML · 默认 0 · 画面前方约 90 m · 近处用更细的贴图)
+//
+// 高质量 3D (HDR · 真实材质) — 不调用则画面与以前相同 · GPU 绘制 (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             一次全部设置 — 0 关 · 1 HDR + 柔和色调 · 2 = 1 + 逐像素光照 · 太阳阴影 · 环境光遮蔽 · 3 = 2 + 泛光 + 电影色调 · 之后可用下面的命令逐个修改
+//   opx.setHDR(true);              用 16 位绘制 3D，亮度可超过 1，最后再转换为屏幕颜色
+//   opx.setExposure(1);            曝光 (0 ~ 32) — 1 = 原样 · 0 = 自动 (像眼睛一样慢慢适应画面亮度) · 仅 HDR 时
+//   opx.setToneMap(1);             色调映射 — 0 无 · 1 柔和 (只压缩高光) · 2 电影 (对比度 · 颜色更浓) · 仅 HDR 时
+//   opx.setMaterial("id", 1, 0.3); 真实材质 — 金属 0 ~ 1 · 粗糙度 0 ~ 1 (0 = 光滑 · 1 = 哑光) · 与 setObjMetal 同时使用时以最后一次为准
+//   opx.setMaterialMap("id", "normal", "n.png");   材质图片 — "normal" 凹凸 · "rough" 粗糙度 · "metal" 金属 · "ao" 遮蔽 · "glow" 发光 · "" = 去掉 (按模型 uv · 基本绘制用平均值)
+//   opx.setEnvMap("sky.hdr");      环境反射 — 材质 (setMaterial) 映出周围画面 · .hdr (真实亮度) · png · jpg 全景图 (宽 : 高 = 2 : 1) · "" = 当前天空 · 背景色 (setQuality(2) 起自动) · opx.setEnvMap(); = 关
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   反射区域 — 从中心拍一次周围，映在此盒子内的材质上 (室内 · 最多 8 个 · 再次调用会重拍)
+//   opx.offReflectZone("room");    删除反射区域
+//   glTF (.gltf · .glb) 从文件读取金属 · 粗糙度 · 法线 · 遮蔽 · 发光材质 (开启 HDR 时 · 上面的命令优先)
 //   opx.setShader(false);           真实光照开 · 关 (默认 1 = 开 · 关闭后真实透明 · 折射 · 金属反射 · 镜子 · 逐像素光照改为普通半透明 · 普通颜色 · 光源和火花不变)
 //   opx.isShader                    真实光照开启时为 1 (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   金属 — 映出周围 (天空 · 地面) 并染上金属颜色 + 阳光闪光 (反射率 0 ~ 1 · 0 = 关 · 颜色 = 金 · 铜 · 银 …)

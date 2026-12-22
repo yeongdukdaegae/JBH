@@ -297,6 +297,7 @@ static void render3dB(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가
     static int st = -1; static double tS, t0; static long nTri, nTer, nOb, nObD, nBat; static double mS[3]; static int nS; if (st < 0) st = getenv("JDH_R3_STATS") != NULL;   /* JDH_R3_STATS=1: 3D 그리기 평균 ms · 삼각형 (2 초마다) */
     if (FL_ON < 0) { const char *e = getenv("JDH_FRAMELOG"); FL_ON = e && *e ? 1 : 0; }
     double a0 = st || FL_ON > 0 ? perf_now() : 0;
+    envFrame(); envCapture(dl);
     memset(FBR, 0, sizeof FBR); R3_FB = 0; R3_BK[0] = R3_BK[1] = R3_BK[2] = R3_BK[3] = 0; R3_TERT = R3_OBJ = R3_OBJD = R3_BAT = 0; R3_MS[0] = R3_MS[1] = R3_MS[2] = 0;
     for (int q = 0; q < 4; q++) { SPK[q] = 0; SPKN[q] = 0; }
     mirPass(dl);

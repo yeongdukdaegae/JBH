@@ -1,13 +1,14 @@
-/* gfx/g03b_pip.c — 장면 칸 (dis.setPIPScene): 지금 2D 장면의 칸 안에 다른 장면 (보통 3D) 을 그림
+/* gfx/g03b_pip.c — 장면 칸 (can.setPIPScene): 지금 2D 장면의 칸 안에 다른 장면 (보통 3D) 을 그림
  *   칸 장면의 run · 물리 · 애니메이션은 계속 돎 (살아 있음) · 그 run 의 명령 · 값은 칸 장면 안에서 (curScene 을 잠시 바꿔 끼움)
  *   차례 (GIL) 를 내줄 때는 원래대로 돌려 두고 다시 받을 때 다시 끼움 · 칸 안을 누른 것만 그 장면의 누름 (좌표 = 칸 안) */
 #ifndef JB_WASM
 #include <setjmp.h>
 #endif
-typedef struct { int sc, owner, layer; double p[2], s[2]; float r[4]; int rok; Tk **tk; int ntk; } Pip;
+typedef struct { int has; double pos[2], zoom; const char *follow; ColGrade cg[2]; int resol; } PipSt;   /* 장면마다 따로인 화면 상태: 기본 카메라 · 색 보정 · 해상도 */
+typedef struct { int sc, owner, layer; double p[2], s[2]; float r[4]; int rok; Tk **tk; int ntk; PipSt st; } Pip;
 #define PIP_MAX 8
 static Pip PIPS[PIP_MAX]; static int nPIP;
-typedef struct { int cs, pi; char bg[8]; } PipSv;
+typedef struct { int cs, pi; char bg[8]; PipSt st; } PipSv;
 static PipSv PIPK[16]; static int nPIPK;
 static int PIP_IN = -1;   /* 지금 끼워 둔 칸 (없으면 -1) */
 static JB_TLS int PIPT_i = -1, PIPT_on;   /* 이 스레드가 칸 장면 명령을 도는 중 (차례를 내줄 때 풀었다가 다시) */
@@ -17,13 +18,32 @@ static void pipCtx(void) {
     if (PIP_IN < 0) { rd_pip_ctx(0, NULL, 0, 0); return; }
     Pip *P_ = &PIPS[PIP_IN]; if (P_->rok) rd_pip_ctx(1, P_->r, (int)lrintf(P_->r[2]), (int)lrintf(P_->r[3])); else rd_pip_ctx(0, NULL, 0, 0);
 }
+/* 칸 장면의 명령이 바깥 장면을 바꾸지 않게: 끼울 때 바깥 것을 맡겨 두고 칸 것을 꺼냄 · 풀 때 칸 것을 칸에 두고 바깥 것을 되돌림 */
+extern int rd_get_resol(void);
+static void stGet(PipSt *t) {
+    Obj *o = ID_CAM_DEFAULT ? obj_get(ID_CAM_DEFAULT) : NULL; t->has = o != NULL;
+    if (o) { t->pos[0] = o->pos[0]; t->pos[1] = o->pos[1]; t->zoom = o->zoom; t->follow = o->follow; }
+    memcpy(t->cg, CGR, sizeof t->cg); t->resol = rd_get_resol();
+}
+static void stPut(const PipSt *t) {
+    Obj *o = ID_CAM_DEFAULT ? obj_get(ID_CAM_DEFAULT) : NULL;
+    if (o && t->has) { if (o->pos[0] != t->pos[0] || o->pos[1] != t->pos[1]) movePos(o, t->pos[0], t->pos[1]); o->zoom = t->zoom; o->follow = t->follow; }
+    memcpy(CGR, t->cg, sizeof t->cg); rd_set_resol(t->resol);
+}
+static void stFresh(PipSt *t, const PipSt *outer) {   /* 칸 장면의 처음 상태: 카메라 가운데 · 배율 1 · 색 보정 없음 · 해상도는 바깥과 같게 */
+    t->has = outer->has; t->pos[0] = t->pos[1] = 0; t->zoom = 1; t->follow = NULL;
+    for (int k = 0; k < 2; k++) { ColGrade g = {0, 1, 1, 1, 0, 1, {1, 1, 1}, 0, 0, 0.75f}; t->cg[k] = g; }
+    t->resol = outer->resol;
+}
 static void pipEnterI(int i, PipSv *sv) {
-    sv->cs = curScene; sv->pi = PIP_IN; memcpy(sv->bg, bgColor, 8);
-    curScene = PIPS[i].sc; PIP_IN = i; skf(SCN); snprintf(bgColor, sizeof bgColor, "%s", BGS[SCN][0] ? BGS[SCN] : "#000"); rd_set_bg(bgColor); pipCtx();
+    sv->cs = curScene; sv->pi = PIP_IN; memcpy(sv->bg, bgColor, 8); stGet(&sv->st);
+    if (sv->pi >= 0 && sv->pi < nPIP) PIPS[sv->pi].st = sv->st;   /* 칸 안에서 다른 칸을 끼우면 바깥 칸 것도 그 칸에 */
+    if (!PIPS[i].st.has && !PIPS[i].st.zoom) stFresh(&PIPS[i].st, &sv->st);
+    curScene = PIPS[i].sc; PIP_IN = i; skf(SCN); snprintf(bgColor, sizeof bgColor, "%s", BGS[SCN][0] ? BGS[SCN] : "#000"); rd_set_bg(bgColor); stPut(&PIPS[i].st); pipCtx();
 }
 static void pipLeaveI(const PipSv *sv) {
-    if (PIP_IN >= 0 && PIP_IN < nPIP && PIPS[PIP_IN].sc == curScene) { skf(SCN); memcpy(BGS[SCN], bgColor, 8); }   /* 칸 장면에서 바꾼 배경색은 그 장면 것 */
-    curScene = sv->cs; PIP_IN = sv->pi; memcpy(bgColor, sv->bg, 8); rd_set_bg(bgColor); pipCtx();
+    if (PIP_IN >= 0 && PIP_IN < nPIP && PIPS[PIP_IN].sc == curScene) { skf(SCN); memcpy(BGS[SCN], bgColor, 8); stGet(&PIPS[PIP_IN].st); }   /* 칸 장면에서 바꾼 배경색 · 카메라 · 색 보정 · 해상도는 그 장면 것 */
+    curScene = sv->cs; PIP_IN = sv->pi; memcpy(bgColor, sv->bg, 8); rd_set_bg(bgColor); stPut(&sv->st); pipCtx();
 }
 static void pipSort(void) { for (int i = 1; i < nPIP; i++) for (int j = i; j > 0 && PIPS[j - 1].layer > PIPS[j].layer; j--) { Pip t = PIPS[j]; PIPS[j] = PIPS[j - 1]; PIPS[j - 1] = t; } }
 static void pipStop(int i) {

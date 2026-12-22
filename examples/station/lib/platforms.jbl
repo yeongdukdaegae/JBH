@@ -1,0 +1,174 @@
+Lib id platforms;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use Magellan call mag;
+Use parts call pt;
+// 승강장 · 역사 · 의자 · 이름판 · 시계 (images/)
+
+func platform(string p, float s){
+    int i = 0;
+    float x = 0;
+    loop [for (20)]{
+        x = i * 6 - 57;
+        pt.box(p + "top" + i, x, 1.08, s * 7.35, 6, 0.24, 7, "#ffffff", 0, 0.5);
+        pt.skin(p + "top" + i, 1, "paving.jpg", 1024, 1024);
+        opx.setMaterialMap(p + "top" + i, "normal", "images/paving_n.jpg");
+        opx.setMaterialMap(p + "top" + i, "rough", "images/paving_r.jpg");
+        pt.box(p + "wall" + i, x, 0.42, s * 7.35, 6, 1.1, 6.6, "#8f8c86", 0, 0.9);
+        pt.skin(p + "wall" + i, 3, "concrete.jpg", 1024, 190);
+        pt.skin(p + "wall" + i, 5, "concrete.jpg", 1024, 190);
+        pt.box(p + "edge" + i, x, 1.205, s * 4.0, 5.99, 0.02, 0.28, "#dcdad4", 0, 0.7);
+        pt.box(p + "tacA" + i, x - 1.5, 1.21, s * 4.75, 3, 0.025, 0.3, "#ffffff", 0, 0.6);
+        pt.skin(p + "tacA" + i, 1, "tactile.jpg", 2000, 200);
+        opx.setMaterialMap(p + "tacA" + i, "normal", "images/tactile_n.jpg");
+        pt.box(p + "tacB" + i, x + 1.5, 1.21, s * 4.75, 3, 0.025, 0.3, "#ffffff", 0, 0.6);
+        pt.skin(p + "tacB" + i, 1, "tactile.jpg", 2000, 200);
+        opx.setMaterialMap(p + "tacB" + i, "normal", "images/tactile_n.jpg");
+        i += 1;
+    }
+    // 지붕: 강철 기둥 · 가로 보 · 골 지붕 두 쪽 · 가운데 채광창 · 형광등
+    i = 0;
+    loop [for (10)]{
+        x = i * 10 - 45;
+        pt.pipe(p + "col" + i, x, 3.2, s * 8.2, 0.14, 4.0, "#4c5a60", 0.6, 0.45);
+        pt.pipe(p + "foot" + i, x, 1.3, s * 8.2, 0.24, 0.2, "#33393c", 0.5, 0.6);
+        pt.box(p + "beam" + i, x, 5.12, s * 7.2, 0.16, 0.26, 6.6, "#4c5a60", 0.6, 0.45);
+        oje.setCube([x, 4.72, s * 7.45], [0.09, 0.09, 1.7], p + "br" + i, "#4c5a60");
+        oje.setRotation(p + "br" + i, [s * 32, 0, 0]);
+        opx.setMaterial(p + "br" + i, 0.6, 0.45);
+        pt.box(p + "rfA" + i, x, 5.36, s * 5.45, 10, 0.1, 3.2, "#d5d9da", 0.1, 0.5);
+        pt.box(p + "rfB" + i, x, 5.36, s * 9.35, 10, 0.1, 2.5, "#d5d9da", 0.1, 0.5);
+        oje.setCube([x, 5.4, s * 7.55], [9.9, 0.04, 1.1], p + "sky" + i, "#bfe0e8");
+        oje.setObjAlpha(p + "sky" + i, 90);
+        opx.setMaterial(p + "sky" + i, 0, 0.05);
+        pt.box(p + "fas" + i, x, 5.3, s * 3.86, 10, 0.34, 0.06, "#2c5a86", 0.2, 0.35);
+        oje.setCube([x + 5, 5.24, s * 5.6], [2.4, 0.06, 0.16], p + "lamp" + i, "#fff6e2");
+        opx.setObjGlow(p + "lamp" + i, 0, true);
+        i += 1;
+    }
+    pt.box(p + "gir1", 0, 5.2, s * 6.2, 100, 0.2, 0.12, "#4c5a60", 0.6, 0.45);
+    pt.box(p + "gir2", 0, 5.2, s * 8.9, 100, 0.2, 0.12, "#4c5a60", 0.6, 0.45);
+}
+// 긴 의자 (스테인리스 다리 + 나무 널)
+func bench(string id, float x, float z, float s){
+    int i = 0;
+    loop [for (4)]{
+        pt.box(id + "s" + i, x, 1.66, z + s * (i * 0.12 - 0.18), 2.2, 0.045, 0.1, "#a06a3c", 0, 0.45);
+        i += 1;
+    }
+    i = 0;
+    loop [for (3)]{
+        pt.box(id + "b" + i, x, 1.84 + i * 0.13, z + s * (0.27 + i * 0.03), 2.2, 0.1, 0.035, "#a06a3c", 0, 0.45);
+        i += 1;
+    }
+    pt.box(id + "l1", x - 0.8, 1.43, z, 0.06, 0.44, 0.44, "#c8ccd0", 1, 0.3);
+    pt.box(id + "l2", x + 0.8, 1.43, z, 0.06, 0.44, 0.44, "#c8ccd0", 1, 0.3);
+}
+// 역 이름판 (매단 판 + 파란 띠 + 글자 양면)
+func sign(string id, float x, float z){
+    pt.box(id, x, 4.1, z, 3.4, 0.86, 0.1, "#f2f4f3", 0, 0.35);
+    pt.box(id + "b", x, 3.78, z, 3.41, 0.16, 0.11, "#1f5fa8", 0, 0.35);
+    pt.box(id + "h1", x - 1.4, 4.85, z, 0.04, 0.66, 0.04, "#4c5a60", 0.6, 0.4);
+    pt.box(id + "h2", x + 1.4, 4.85, z, 0.04, 0.66, 0.04, "#4c5a60", 0.6, 0.4);
+    oje.setText([x, 4.2, z + 0.055], "하늘역", id + "t1", 0.46, 0.02, "#1a1e22");
+    oje.setText([x, 4.2, z - 0.055], "하늘역", id + "t2", 0.46, 0.02, "#1a1e22");
+    oje.setRotation(id + "t2", [0, 180, 0]);
+}
+// 매단 시계 (진짜 시각)
+func hands(string id, float x, float z){
+    float mn = jaw.nowMinute + jaw.nowSecond / 60.0;
+    float hr = (jaw.nowHour % 12) + mn / 60;
+    float a = hr * 30;
+    float b = mn * 6;
+    oje.setModelPos(id + "hh", [x + sin(a) * 0.1, 3.95 + cos(a) * 0.1, z + 0.085]);
+    oje.setRotation(id + "hh", [0, 0, 0 - a]);
+    oje.setModelPos(id + "mh", [x + sin(b) * 0.15, 3.95 + cos(b) * 0.15, z + 0.095]);
+    oje.setRotation(id + "mh", [0, 0, 0 - b]);
+}
+func clockAt(string id, float x, float z){
+    pt.pipe(id + "rim", x, 3.95, z, 0.42, 0.14, "#20262a", 0.6, 0.35);
+    oje.setRotation(id + "rim", [90, 0, 0]);
+    pt.pipe(id + "face", x, 3.95, z, 0.37, 0.155, "#f8f8f4", 0, 0.3);
+    oje.setRotation(id + "face", [90, 0, 0]);
+    pt.box(id + "hang", x, 4.8, z, 0.05, 0.9, 0.05, "#20262a", 0.6, 0.4);
+    int i = 0;
+    loop [for (12)]{
+        pt.box(id + "k" + i, x + sin(i * 30) * 0.31, 3.95 + cos(i * 30) * 0.31, z + 0.08, 0.02, 0.07, 0.01, "#20262a", 0, 0.5);
+        oje.setRotation(id + "k" + i, [0, 0, 0 - i * 30]);
+        i += 1;
+    }
+    pt.box(id + "hh", x, 3.95, z + 0.085, 0.035, 0.22, 0.01, "#101214", 0, 0.5);
+    pt.box(id + "mh", x, 3.95, z + 0.095, 0.022, 0.32, 0.01, "#101214", 0, 0.5);
+}
+func building(){
+    int i = 0;
+    float x = 0;
+    loop [for (12)]{
+        x = i * 6 - 33;
+        pt.box("bw" + i, x, 1.9, 13.2, 6, 1.4, 0.4, "#ffffff", 0, 0.85);
+        pt.skin("bw" + i, 3, "brick.jpg", 1024, 477);
+        pt.box("bu" + i, x, 5.5, 13.2, 6, 1.6, 0.4, "#ffffff", 0, 0.85);
+        pt.skin("bu" + i, 3, "brick.jpg", 1024, 546);
+        pt.box("bp" + i, x - 3, 3.7, 13.1, 0.7, 5.2, 0.62, "#ffffff", 0, 0.85);
+        pt.skin("bp" + i, 3, "brick.jpg", 239, 1024);
+        pt.box("bg" + i, x, 3.65, 13.3, 5.3, 2.1, 0.06, "#ffffff", 0, 0.04);
+        pt.skin("bg" + i, 3, "window.jpg", 640, 300);
+        pt.box("bs" + i, x, 2.62, 13.0, 5.4, 0.1, 0.5, "#c9c4ba", 0, 0.7);
+        pt.box("m1" + i, x - 0.9, 3.65, 13.24, 0.07, 2.1, 0.1, "#2b3236", 0.6, 0.4);
+        pt.box("m2" + i, x + 0.9, 3.65, 13.24, 0.07, 2.1, 0.1, "#2b3236", 0.6, 0.4);
+        opx.setMaterialMap("bw" + i, "normal", "images/brick_n.jpg");
+        opx.setMaterialMap("bu" + i, "normal", "images/brick_n.jpg");
+        i += 1;
+    }
+    pt.box("bcor", 0, 6.45, 13.1, 73, 0.3, 0.8, "#c9c4ba", 0, 0.7);
+    pt.box("broof", 0, 7.2, 18.2, 73, 0.2, 10.6, "#4a4e52", 0.2, 0.6);
+    oje.setRotation("broof", [-9, 0, 0]);
+    pt.box("bback", 0, 3.2, 22.5, 72, 6.6, 0.4, "#8a4c3c", 0, 0.9);
+    pt.box("bL", -36, 3.6, 17.8, 0.4, 6.2, 9.5, "#7c4436", 0, 0.9);
+    pt.box("bR", 36, 3.6, 17.8, 0.4, 6.2, 9.5, "#7c4436", 0, 0.9);
+    pt.box("walk", 0, 1.08, 12.0, 120, 0.235, 2.4, "#a9a69e", 0, 0.75);
+}
+// 승강장 두 개 + 역사 + 놓인 것 모두
+func build(){
+    platform("pa", 1);
+    platform("pb", -1);
+    building();
+    int i = 0;
+    loop [for (6)]{
+        bench("be" + i, i * 16 - 40, 8.9, 1);
+        bench("bf" + i, i * 16 - 40, -8.9, -1);
+        i += 1;
+    }
+    sign("sa", -5, 6.2);
+    sign("sb", 25, 6.2);
+    sign("sc", -35, 6.2);
+    sign("sd", -8, -6.2);
+    sign("se", 22, -6.2);
+    clockAt("ck", 4, 6.2);
+    // 자동판매기 · 쓰레기통 · 건너편 울타리
+    i = 0;
+    loop [for (2)]{
+        pt.box("vm" + i, 14 + i * 1.25, 2.12, 10.4, 1.15, 1.84, 0.76, "#b5282c", 0.1, 0.3);
+        pt.box("vg" + i, 14 + i * 1.25, 2.4, 10.01, 0.98, 1.05, 0.03, "#dfeaf0", 0, 0.05);
+        i += 1;
+    }
+    oje.setObjColor("vm1", "#22508c");
+    pt.pipe("bin1", -7.5, 1.62, 9.4, 0.26, 0.82, "#c4c9cd", 1, 0.3);
+    pt.pipe("bin2", -6.8, 1.62, 9.4, 0.26, 0.82, "#c4c9cd", 1, 0.3);
+    int fi = 0;
+    loop [for (5)]{
+        pt.box("fenA" + fi, fi * 24 - 48, 2.3, -10.7, 24, 0.06, 0.06, "#c4c9cd", 1, 0.3);
+        pt.box("fenB" + fi, fi * 24 - 48, 1.8, -10.7, 24, 0.04, 0.04, "#c4c9cd", 1, 0.3);
+        fi += 1;
+    }
+    i = 0;
+    loop [for (41)]{
+        pt.box("fp" + i, i * 3 - 60, 1.75, -10.7, 0.05, 1.1, 0.05, "#c4c9cd", 1, 0.3);
+        i += 1;
+    }
+}
+// 매단 시계의 바늘 (1 초에 한 번)
+func tick(){
+    hands("ck", 4, 6.2);
+}

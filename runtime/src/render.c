@@ -8,6 +8,8 @@
 #include "render/r04_terrain.c"   /* 텍스쳐 풀 · Terra 지형 (청크 · 굽기 올리기 · 풀) · 먼 나무 그림 (임포스터) */
 #include "render/r05_retained.c"   /* GPU 에 올려 둔 모델 (mcGet · rtModel) · 붙박이 격자 (sgFrame) */
 #include "render/r05b_sky.c"   /* 하늘 · 시간대 (tra.setSun · setMoon · 해 · 달 · 별 · 빛 · 안개색) */
+#include "render/r05c_env.c"   /* 환경 반사 (opx.setEnvMap · setReflectZone) */
+#include "render/r05d_cloud.c"   /* 3D 구름 (tra.setUltCloud) — 안개 부피를 구운 판 */
 #include "render/r06_scene3d.c"   /* 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영) */
 #include "render/r07_swdepth.c"   /* 기본 그리기 깊이 버퍼 (dbDraw) · 사실적 투명 · 굴절 · 금속 합성 (dbComp · dbTrace) */
 #include "render/r08_frame3d.c"   /* 계단 없애기 · 평면 거울 · render3d · 편집 손잡이 · 오버레이 */

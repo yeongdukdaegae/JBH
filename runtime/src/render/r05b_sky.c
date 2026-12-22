@@ -27,10 +27,10 @@ static void skyCol(const double *d, double *c) {   /* 보는 방향 d (단위) �
 }
 static void skyScreenDir(double x, double y, double *d) { for (int q = 0; q < 3; q++) d[q] = C3F[q] + (x - C3W / 2) / C3f * C3R[q] + (C3H / 2 - y) / C3f * C3U[q]; norm3(d); }
 static Img *skyImg(const char *path) {   /* 해 · 달 그림 (프로젝트 파일 · terra/ 내장) */
-    static char *P[8]; static Img *I[8]; static int n;
+    static char **P; static Img **I; static int n, cap;
     for (int i = 0; i < n; i++) if (!strcmp(P[i], path)) return I[i];
     int w, h, f = 0; Img *im = rd_image(path, &w, &h, &f); if (f || !imgLoad(im)) im = NULL;
-    if (n < 8) { P[n] = jb_strdup(path); I[n] = im; n++; } return im;
+    if (n == cap) { cap = cap ? cap * 2 : 8; P = jb_realloc(P, sizeof *P * cap); I = jb_realloc(I, sizeof *I * cap); } P[n] = jb_strdup(path); I[n] = im; n++; return im;
 }
 static void skyBodyDraw(const SkyBody *b, const double *dir, const double *col, double alpha) {   /* 원반: 화면에 붙인 원 (반지름 = 보이는 각) · 그림 없으면 가장자리가 부드러운 원 */
     double cz = dot3(dir, C3F); if (cz <= 0.02 || alpha <= 0.01) return;
@@ -111,8 +111,8 @@ static void cloudRows(void *cx, int y0, int y1) {
             o[3] = (unsigned char)fmin(255, al * 255 + 0.5); } }
 }
 static void cloudDraw(void) {
-    if (!SKY_CLOUD.on || getenv("JDH_NOCLOUD")) return;
-    Img *im = skyImg(SKY_CLOUD.tex); if (!im || !imgLoad(im) || !im->px || im->w < 2 || im->h < 2) return;
+    if (!SKY_CLOUD.on || SKY_CLOUD.ult || getenv("JDH_NOCLOUD")) return;
+    Img *im = skyImg(cloudFlat()); if (!im || !imgLoad(im) || !im->px || im->w < 2 || im->h < 2) return;
     double dh = SKY_CLOUD.h - C3E[1]; if (dh <= 0.5) return;   /* 구름 위에서는 그리지 않음 */
     int W = C3W / 3, H = C3H / 3; if (W > 480) { H = H * 480 / W; W = 480; } if (W < 32 || H < 18) return;
     if (!CLT || W != CLW || H != CLH) { if (CLT) SDL_DestroyTexture(CLT); CLT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H); CLW = W; CLH = H; free(CLB); CLB = jb_alloc((size_t)W * H * 4);

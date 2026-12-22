@@ -362,7 +362,7 @@ int in_key(const char *canon) {
     for (int i = 0; i < nTaps; i++) if (!strcmp(taps[i].name, canon) && RT_FRAME <= taps[i].f + 1) return 1;
     return 0;
 }
-/* 장면 칸 (dis.setPIPScene): 칸 장면의 명령 · 틱이 도는 동안 입력을 칸 안 좌표로 (칸 안에서 누른 것만 그 장면의 누름) */
+/* 장면 칸 (can.setPIPScene): 칸 장면의 명령 · 틱이 도는 동안 입력을 칸 안 좌표로 (칸 안에서 누른 것만 그 장면의 누름) */
 static struct { int on; double u0, w0, h0, rx, ry, rw, rh, u1, w1, h1; } IMAP; static double pSX, pSY;
 static void imPx(double x, double y, double *X, double *Y) { *X = x * IMAP.u0 + IMAP.w0 / 2; *Y = IMAP.h0 / 2 - y * IMAP.u0; }
 static int imIn(double x, double y) { if (!IMAP.on) return 1; double X, Y; imPx(x, y, &X, &Y); return X >= IMAP.rx && X < IMAP.rx + IMAP.rw && Y >= IMAP.ry && Y < IMAP.ry + IMAP.rh; }

@@ -252,10 +252,10 @@ static void impBasis(const double *e, double *ux, double *uy) {   /* 보는 방�
     cross3(up, e, ux); norm3(ux); cross3(e, ux, uy); norm3(uy); }
 static Imp IMPS[24]; static int nIMP; static Imp *impBake(Imp *I, const Model3 *md);
 static Img *impTexImg(const char *path) {
-    static const char *P[16]; static Img *I[16]; static int n;
+    static char **P; static Img **I; static int n, cap;   /* 풀어 둔 그림 (칸 수 제한 없음 — 넘친 것을 매번 다시 풀면 프레임마다 새어 나감) */
     for (int i = 0; i < n; i++) if (!strcmp(P[i], path)) return I[i];
     int w, h, f = 0; Img *im = rd_image(path, &w, &h, &f); if (f || !imgLoad(im)) im = NULL;
-    if (n < 16) { P[n] = path; I[n] = im; n++; } return im;
+    if (n == cap) { cap = cap ? cap * 2 : 32; P = jb_realloc(P, sizeof *P * cap); I = jb_realloc(I, sizeof *I * cap); } P[n] = jb_strdup(path); I[n] = im; n++; return im;
 }
 static SDL_Texture *impMakeTex(const unsigned char *px, int w, int h) {
     unsigned char *bl = rgbBleed(px, w, h); SDL_Texture *t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
@@ -317,7 +317,10 @@ static Imp *impBake(Imp *I, const Model3 *md) {
                 for (int q = 0; q < 3; q++) { double r[3] = {P[q][0] - c0[0], P[q][1] - c0[1], P[q][2] - c0[2]}; X[q] = (dot3(r, ux) + half) / (2 * half) * S; Y[q] = (1 - (dot3(r, uy) + half) / (2 * half)) * S; D[q] = dot3(r, e); }
                 double e1[3] = {P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]}, e2[3] = {P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]}, n[3]; cross3(e1, e2, n); norm3(n);
                 if (dot3(n, e) < 0) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
-                double sh = 0.7 + 0.4 * fmax(0, dot3(n, L));
+                double sh = 0.7 + 0.4 * fmax(0, dot3(n, L)), shv[3] = {sh, sh, sh};
+                if (md->leafy && pt->nrm) for (int q = 0; q < 3; q++) {   /* 수관: 둥근 법선 + 안쪽 · 아래쪽은 어둡게 (잎이 하늘을 가림) */
+                    double nn[3] = {pt->nrm[ti][q * 3], pt->nrm[ti][q * 3 + 1], pt->nrm[ti][q * 3 + 2]}, dx = P[q][0] / rxz, dz = P[q][2] / rxz, dy = (P[q][1] - y0) / (y1 - y0), in = fmin(1, sqrt(dx * dx + dz * dz) * 0.9 + fmax(0, dy - 0.45) * 1.1);
+                    shv[q] = (0.62 + 0.5 * fmax(0, dot3(nn, L))) * (0.62 + 0.38 * in) * 0.95; }
                 double ar = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (fabs(ar) < 1e-12) continue;
                 int xa = (int)fmax(0, floor(fmin(X[0], fmin(X[1], X[2])))), xb = (int)fmin(S - 1, ceil(fmax(X[0], fmax(X[1], X[2])))), ya = (int)fmax(0, floor(fmin(Y[0], fmin(Y[1], Y[2])))), yb = (int)fmin(S - 1, ceil(fmax(Y[0], fmax(Y[1], Y[2]))));
                 const float *uv = pt->uv ? pt->uv[ti] : NULL;
@@ -328,7 +331,7 @@ static Imp *impBake(Imp *I, const Model3 *md) {
                     double c[3] = {cr, cg, cb};
                     if (im && uv) { double u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5]; int tx = ((int)floor((u - floor(u)) * im->w)) % im->w, ty = ((int)floor((v - floor(v)) * im->h)) % im->h;
                         const unsigned char *tp = im->px + ((size_t)ty * im->w + tx) * 4; if (tp[3] < 128) continue; for (int q = 0; q < 3; q++) c[q] *= tp[q] / 255.0; }
-                    Z[y * S + x] = z; unsigned char *o = B + ((size_t)y * S + x) * 4; for (int q = 0; q < 3; q++) o[q] = (unsigned char)fmin(255, c[q] * sh); o[3] = 255;
+                    Z[y * S + x] = z; sh = w0 * shv[0] + w1 * shv[1] + w2 * shv[2]; unsigned char *o = B + ((size_t)y * S + x) * 4; for (int q = 0; q < 3; q++) o[q] = (unsigned char)fmin(255, c[q] * sh); o[3] = 255;
                 }
             }
         }
@@ -873,7 +876,7 @@ static int caveVis(Model3 *md) {   /* 동굴 조각이 눈에서 보이는지 �
 /* ---- 붙박이 모델 (GL · Sodium 식 2 단계): 모델 (부분) 꼭짓점은 모델 공간으로 GPU 에 한 번 · 매 프레임은 자리 · 회전 · 크기 · 색만 넘김
  *   CPU 가 나무 꼭짓점을 매 프레임 돌리고 · 투영하고 · 삼각형마다 빛을 재던 것을 없앰 — 빛 (해 · 둘레) · 부드러운 음영 · 안개 · 물 흐림은 셰이더가 같은 식으로
  *   원래 길: 빛 오브젝트 · optix 빛 · 반투명 · 소프트바디 · 동굴 조각 · 바닥 판 · 수면 · setBlob · 그리기 범위 (setRenderMode) · JDH_NORETAIN=1 */
-typedef struct { const Model3 *md; long fr; unsigned key; int np, thin; unsigned *buf; int *n; unsigned long long fp; int stab; int cv; } MCe;   /* fp = 배열 자리 · 개수 지문 · stab = 내용이 안 바뀐 프레임 수 */
+typedef struct { const Model3 *md; long fr; unsigned key; int np, thin; unsigned *buf; int *n; unsigned long long fp; int stab; int cv; unsigned ab; int an; } MCe;   /* ab · an = 부분을 모두 이은 버퍼 (부분 색이 다 같을 때 한 번에) */   /* fp = 배열 자리 · 개수 지문 · stab = 내용이 안 바뀐 프레임 수 */
 enum { MCN = 4096 }; static MCe MC[MCN];
 typedef struct { Obj *o; const Model3 *md; } RHOe; static RHOe *RHO; static int capRHO; static long RT_NM;
 /* 64 비트 낱말 단위 (바이트마다 하던 것보다 약 8 배 빠름) */

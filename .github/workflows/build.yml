@@ -558,7 +558,7 @@ jobs:
           jdh build exe ClsGame -o clsx 2>&1 | tail -1
           ./clsx --no-box < /dev/null > cls-c.txt 2>&1 || true
           for e in 'ai part hp 3' 'tool hp 13' 'second ai part' 'make dog' 'pet amp y 5' 'pet alive x 70 n 2' 'main end'; do grep -qxF "$e" cls-c.txt || { echo "✖ 클래스: 컴파일한 EXE 에 없음: $e"; exit 1; }; done
-      - name: 장면 칸 — dis.setPIPScene · 칸 장면 run 이 돎 · 옮기기 · 끄기 · 다시 켜면 run 새로 시작
+      - name: 장면 칸 — can.setPIPScene · 칸 장면 run 이 돎 · 옮기기 · 끄기 · 다시 켜면 run 새로 시작
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PipGame && cp tests/fixtures/pip-main.jb PipGame/main.jb && cp tests/fixtures/pip-three.jb PipGame/three.jb
@@ -756,6 +756,20 @@ jobs:
           jdh new project SkyGame && cp tests/fixtures/sky-main.jb SkyGame/main.jb
           (cd SkyGame && timeout 120 jawbreaker . | tee ../sky-out.txt)
           grep -qxF 'sky day' sky-out.txt && grep -qxF 'sky night' sky-out.txt && grep -qxF 'sky ok' sky-out.txt
+      - name: 3D 구름 (tra.setUltCloud)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project UCloudGame && cp tests/fixtures/ucloud-main.jb UCloudGame/main.jb && cp tests/fixtures/ucloud-bad.jb tests/fixtures/ucloud-heart.obj UCloudGame/
+          (cd UCloudGame && timeout 120 jawbreaker . | tee ../ucloud-out.txt)
+          grep -qxF 'ucloud model' ucloud-out.txt && grep -qxF 'ucloud bad 1' ucloud-out.txt && grep -qxF 'ucloud ok' ucloud-out.txt
+      - name: 고퀄리티 3D (opx.setQuality · setHDR · setMaterial · setMaterialMap)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project HqGame && cp tests/fixtures/hq-main.jb HqGame/main.jb && cp tests/fixtures/hq-bad*.jb HqGame/
+          tests/rununtil.sh HqGame hq-out.txt 'hq ok'
+          grep -qxF 'hq quality ok' hq-out.txt
+          grep -qxF 'hq env ok' hq-out.txt
+          grep -qxF 'hq env bad 1 1 1' hq-out.txt
       - name: 지형 물 (tra.setTerrainWater · visual 액체의 부력 · 감속)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

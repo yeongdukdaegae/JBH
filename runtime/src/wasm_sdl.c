@@ -90,7 +90,8 @@ int SDL_RenderCopyF(SDL_Renderer *r, SDL_Texture *t, const SDL_Rect *src, const 
     return 0;
 }
 void SDL_RenderPresent(SDL_Renderer *r) { (void)r; jbwg_present(); }
-int SDL_RenderReadPixels(SDL_Renderer *r, const SDL_Rect *rc, Uint32 f, void *px, int pitch) { (void)r; (void)rc; (void)f; (void)px; (void)pitch; return -1; }
+__attribute__((import_module("jbwg"), import_name("readpx"))) int jbwg_readpx(int x, int y, int w, int h, void *p);
+int SDL_RenderReadPixels(SDL_Renderer *r, const SDL_Rect *rc, Uint32 f, void *px, int pitch) { (void)r; (void)f; if (!rc || pitch != rc->w * 4) return -1; return jbwg_readpx(rc->x, rc->y, rc->w, rc->h, px) ? 0 : -1; }   /* 반사 구역 찍기 (WebGL2) */
 int SDL_ShowSimpleMessageBox(Uint32 f, const char *title, const char *msg, SDL_Window *w) { (void)f; (void)w; jbwg_msg(title, msg); return 0; }
 
 /* ---------- 입력: JS 가 넣고 SDL_PollEvent 가 꺼냄 ---------- */

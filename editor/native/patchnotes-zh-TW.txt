@@ -1,3 +1,24 @@
+0.10.7
+新增
+- 高品質 3D 第 1 階段: opx.setQuality(0 ~ 3) 一行開啟 HDR · 色調映射 · 逐像素光照 · 太陽陰影 · 環境光遮蔽 · 泛光 · 也可單獨使用 opx.setHDR · setExposure (0 = 自動) · setToneMap
+- 真實材質: opx.setMaterial("id", 金屬, 粗糙度) · opx.setMaterialMap (法線 · 粗糙度 · 金屬 · 遮蔽 · 發光圖片) · glTF 模型從檔案讀取材質和法線 · 範例 materials
+- 環境反射: opx.setEnvMap("sky.hdr") (.hdr · png · jpg · "" = 目前天空 · 背景色) · 室內用 opx.setReflectZone([中心], [大小], "id") · 刪除用 opx.offReflectZone · setQuality(2) 起自動映出天空
+- 3D 雲: tra.setUltCloud(1) — 陽光滲入的有體積的霧雲 · 在 tra.setCloud 的圖片位置給 3D 模型 (.glb · .obj …)，雲就成為那個形狀 (EXE · HTML · 沒有 GPU 也可以)
+改進
+- HTML · APK 遊戲的錯誤視窗: 以對話框顯示檔案 · 行 · 原因，並提供複製 · 關閉 · 重新開始按鈕
+- 自動完成: 每個參數都顯示範例值 (float.posX=0 · string.id="id" …) · 插入時也為每個參數填入範例
+- 場景框 (PIP) 命令移到 Canvas: can.setPIPScene / can.offPIPScene — 用 dis. 寫會提示已移走的錯誤
+- 3D 繪製最佳化: 使用新材質的物體和單色方塊合批繪製 · 陰影圖改用輕量著色器 · 遠處陰影隔幀更新 — 物體多的場景繪製呼叫減少到幾十分之一 (EXE · HTML)
+- 內建樹木 (realoak · realbirch · realpine · realbush): 能看清單片葉子 · 樹冠圓潤的明暗 · 葉子略微透光 · 顏色更接近真實
+- 範例 station: 新增車廂內部 · 駕駛室 · 站前街道 · 小鎮 · 隧道 · 拆分為 lib · images · models
+- 太陽陰影: 近處另用更細的貼圖，更清晰 · 表面沒有斑塊 · 環境光遮蔽 (setAO) 沒有點狀花紋 (EXE · HTML)
+- 說明書: 新增餘數運算子 % 的說明
+修復
+- 材質圖片超過 17 張的場景每幀重新解碼圖片，導致記憶體不斷增長並變慢的問題
+- 在場景框 (PIP) 內的場景中呼叫的相機 (cam.default 縮放 · 位置) · 調色 (setBright 等) · setResol 會改變外部場景的問題 — 現在每個場景框各自獨立 · 場景框內的 setFullscreen · setVsync 會留下提示並忽略
+- 自動完成簽名錯誤: oje.rotateObj 向量形式 · kef.setPointMovement · setObjPlg 三點形式
+- 陰影方向與光線相反，地面看不到影子的問題 — oje.setLight 是光來自的一側 · 6 個範例的光也改為從上方照射
+- HTML 中首次開啟陰影的影格之後 opx.setAO 可能失效的問題
 0.10.6
 新增
 - jdh build apk --html 檔案 [--editor] — 把一個 HTML 檔案打包成 Android 應用程式 · --editor 用於編輯器 (隨螢幕鍵盤調整大小 · 選擇檔案 · 下載時開啟儲存對話框 · 外部連結用瀏覽器開啟) — 用於把 JawBreaker Lite 當作 Android 應用程式使用

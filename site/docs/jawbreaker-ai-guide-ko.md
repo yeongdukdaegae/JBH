@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.6 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.7 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.6 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.7 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -100,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.6 으로 검사함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.7 으로 검사함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -211,11 +211,12 @@ run{
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.6 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.7 · 전부는 패치노트)
 
+- **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
 - **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
 - **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
-- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
+- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `can.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
 - **0.10.1**: `Terra` (지형) · `optix` (빛) · 사용자 형식 (`Type`) · 함수 값 · 익명 함수 · `returnVal(값)` · 이름 있는 run (`run call 이름{ }` · `jaw.breakRun` …) · `jaw.setFps`.
@@ -337,6 +338,7 @@ run{
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
+//   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
@@ -950,8 +952,6 @@ run{
 //   dis.setTxtContent("id", "내용");  글자 오브젝트(dis.setText 로 만든 것)의 내용을 바꿈 — obj.id.Text = "내용"; 과 같음
 //                                · 숫자는 "" + 값 으로 · "<태그>" · "" (자기 자신) 가능 · 글자가 아닌 오브젝트면 오류
 //   dis.setObjLayer("id", n);    그리는 순서 (레이어) — 클수록 위에 그림 · 기본 0 · 같으면 먼저 만든 것이 아래
-//   dis.setPIPScene("장면", [x, y], [w, h]);   장면 칸 (PIP) — can.setScene 으로 만든 다른 장면 (3D obJector 장면도) 을 지금 2D 화면의 그 자리 · 크기 칸 안에 그림 · 칸 장면의 run · 물리 · 애니메이션은 계속 돌고 칸 안 누르기 · 끌기는 그 장면이 받음 (oje.orbitDrag 등) · 칸 배경 = 그 장면 배경색 · 다시 부르면 자리 · 크기만 바꿈 · 칸 여러 개 (장면마다 하나 · 최대 8) · 2D 장면에서만 · HTML 에서는 아직 그리지 않음
-//   dis.offPIPScene("장면");    장면 칸 끄기 (그 장면의 run 도 멈춤) · 레이어 = dis.setObjLayer("장면", n)
 //   dis.ascendObjLayer("id", n); 오브젝트와 그 자식(과 그 아래 자식) 모두의 레이어를 n 만큼 올림 · 음수면 내림
 //                                · 각자의 레이어에 더하므로 부모 · 자식 사이의 순서는 그대로 · "<태그>" 가능
 //   dis.tagObj("id", "태그");     오브젝트에 태그 붙이기 (여러 개 가능 · 다시 만들어도 유지)
@@ -1387,6 +1387,8 @@ run{
 //                                · 팝업 장면의 코드(BelongScene)는 열 때마다 처음부터 · 팝업 위에 또 팝업도 됨
 //                                · 팝업이 열린 채 sendtoScene 하면 팝업과 멈춘 장면은 버림 · C 변환은 아직 지원하지 않음
 //   can.closeScene();            팝업 장면을 닫음 → 멈춰 둔 장면이 멈춘 그 상태에서 다시 시작 (카메라도 그대로)
+//   can.setPIPScene("장면", [x, y], [w, h]);   장면 칸 (PIP) — can.setScene 으로 만든 다른 장면 (3D obJector 장면도) 을 지금 2D 화면의 그 자리 · 크기 칸 안에 그림 · 칸 장면의 run · 물리 · 애니메이션은 계속 돌고 칸 안 누르기 · 끌기는 그 장면이 받음 (oje.orbitDrag 등) · 칸 배경 = 그 장면 배경색 · 다시 부르면 자리 · 크기만 바꿈 · 칸 여러 개 (장면마다 하나 · 최대 8) · 2D 장면에서만 · HTML 에서는 아직 그리지 않음
+//   can.offPIPScene("장면");    장면 칸 끄기 (그 장면의 run 도 멈춤) · 레이어 = dis.setObjLayer("장면", n)
 //   can.obj.setExistableScene("장면", "id");
 //                                오브젝트가 있을 수 있는 장면 추가 (여러 번 쓰면 여러 장면 · "*" = 모든 장면)
 //                                · 새로 만든 오브젝트는 기본으로 만든 장면에만 있음 · id 에 "<태그>" · "" (자기 자신) 가능
@@ -2242,6 +2244,9 @@ run{
 //   tra.setMoon(250, 1.5, 0.3, "");   달 — 해와 같은 값 · 밤에 달 쪽 약한 빛 + 별 · tra.setMoon(); = 달 없앰
 //   tra.setCloud("terra/cloud.png", 260, 30, 12);   구름층 — 그림 · 높이 (y) · 흐르는 방향 (각도 · 0 = +x · 90 = +z · 또는 [x, z]) · 빠르기 (단위/초) · 그림 한 장 = 카메라 위 높이의 3 배
 //                                아래에서 보는 하늘 구름 · 지평선 쪽은 옅어짐 · 해 · 달이 있으면 낮 · 노을 · 밤을 따름 · 내장 그림 "terra/cloud.png" · tra.setCloud(); 또는 그림 "" = 구름 없앰 · 해가 있으면 구름 그림자가 땅에 드리움 (멀수록 옅어짐)
+//   tra.setUltCloud(bit);          (준말 setUC)   1 = 구름을 부피가 있는 3D 안개 구름으로 · 0 = 납작한 구름 그림 (처음)
+//                                햇빛이 속으로 스며들고 노을에 물듦 · 구름 위로 올라가 내려다볼 수도 있음 · 땅 그림자도 구름 모양 · tra.setCloud 를 안 했으면 높이 260 의 기본 구름
+//       tra.setCloud("cloud.glb", 260, 30, 6);  tra.setUltCloud(1);   그림 자리에 3D 모델 (.glb · .gltf · .obj · .stl · .ply) 을 주면 그 모양의 구름 — 크기는 구름 높이에 맞춰짐 · 속이 닫힌 모델이 좋음
 //   tra.setTerrainWater(1, 0.6);     지형 물 — fl.setMode "visual" 액체 (호수 · 바다) 가 jook 몸에 주는 힘 · 부력 몫 · 끌림 몫 (0 ~ 1 · 기본 0 0 = 힘 없음)
 //   tra.setSea("sea", 0, "#2a6a80", 12);     큰 물 — 끝없는 바다 (id · 수면 높이 · 색 · 맑기 m (0 = 안 비침)) · 카메라를 따라가는 격자 · 물가 거품 · 물속 안개
 //   tra.setLake("lake", [x, z], 높이, "#2a6a80", 12);     호수 — 그 점 아래 지형에서 수면보다 낮은 곳만 채움 (이어진 곳까지)
@@ -2383,7 +2388,19 @@ run{
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
-//   opx.setShadow(true);           해 그림자 — 빛 방향 그림자 지도로 물체 · 나무 · 지형 그림자가 땅에 드리움 (GPU 그리기 EXE · 기본 0 · 화면 앞 약 90 m)
+//   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
+//
+// 고퀄리티 3D (HDR · 현실적인 재질) — 부르지 않으면 화면은 예전 그대로 · GPU 그리기 (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             묶음 한 번에 — 0 끔 · 1 HDR + 부드러운 톤 · 2 = 1 + 화소마다 빛 · 해 그림자 · 둘레 가림 · 3 = 2 + 블룸 + 영화 톤 · 뒤에 아래 명령으로 하나씩 바꿀 수 있음
+//   opx.setHDR(true);              3D 를 16 비트로 그려 1 을 넘는 밝기까지 셈한 뒤 끝에서 화면 색으로
+//   opx.setExposure(1);            노출 (0 ~ 32) — 1 = 그대로 · 0 = 자동 (화면 밝기를 보고 눈처럼 천천히 맞춤) · HDR 일 때만
+//   opx.setToneMap(1);             톤매핑 — 0 없음 · 1 부드럽게 (밝은 곳만 눌러 담음) · 2 영화 (대비 · 색이 진해짐) · HDR 일 때만
+//   opx.setMaterial("id", 1, 0.3); 현실적인 재질 — 금속 0 ~ 1 · 거칠기 0 ~ 1 (0 = 매끈 · 1 = 무광) · setObjMetal 과 함께 부르면 마지막 것만
+//   opx.setMaterialMap("id", "normal", "n.png");   재질 그림 — "normal" 요철 · "rough" 거칠기 · "metal" 금속 · "ao" 가림 · "glow" 발광 · "" = 뺌 (모델의 uv 에 맞춤 · 기본 그리기는 평균값으로)
+//   opx.setEnvMap("sky.hdr");      환경 반사 — 재질 (setMaterial) 에 둘레 그림이 비침 · .hdr (실제 밝기) · png · jpg 파노라마 (가로 : 세로 = 2 : 1) · "" = 지금 하늘 · 배경색 (setQuality(2) 부터 자동) · opx.setEnvMap(); = 끔
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   반사 구역 — 가운데에서 둘레를 한 번 찍어 이 상자 안의 재질에 비춤 (방 안 · 8 개까지 · 다시 부르면 다시 찍음)
+//   opx.offReflectZone("room");    반사 구역 지움
+//   glTF (.gltf · .glb) 는 금속 · 거칠기 · 노말 · 가림 · 발광 재질을 파일에서 읽음 (HDR 을 켰을 때 · 위 명령이 이김)
 //   opx.setShader(false);           사실적 빛 켜기 · 끄기 (기본 1 = 켬 · 끄면 사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛 없이 보통 반투명 · 보통 색으로 · 빛과 불꽃은 그대로)
 //   opx.isShader                    사실적 빛이 켜져 있으면 1 (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   금속 — 주변 (하늘 · 땅) 을 비추고 금속 색으로 물듦 + 해 반짝임 (반사율 0 ~ 1 · 0 = 끔 · 색 = 금 · 구리 · 은 …)

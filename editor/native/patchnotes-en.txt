@@ -1,3 +1,24 @@
+0.10.7
+Added
+- High-quality 3D, step 1: opx.setQuality(0 ~ 3) turns on HDR · tone mapping · per-pixel light · sun shadow · ambient occlusion · bloom in one line · individually with opx.setHDR · setExposure (0 = automatic) · setToneMap
+- Realistic materials: opx.setMaterial("id", metal, roughness) · opx.setMaterialMap (normal · rough · metal · ao · glow images) · glTF models read materials and normals from the file · example materials
+- Environment reflection: opx.setEnvMap("sky.hdr") (.hdr · png · jpg · "" = current sky · background) · rooms with opx.setReflectZone([centre], [size], "id") · remove with opx.offReflectZone · the sky is reflected automatically from setQuality(2)
+- 3D clouds: tra.setUltCloud(1) — fog volumes with sunlight soaking in · give tra.setCloud a 3D model (.glb · .obj …) instead of an image and clouds take its shape (EXE · HTML · also without a GPU)
+Improved
+- Error window of HTML · APK games: shows file, line and reason in a dialog with Copy · Close · Restart
+- Autocomplete: every parameter shows an example value (float.posX=0 · string.id="id" …) · inserted text fills every parameter with its example
+- Scene box (PIP) commands moved to Canvas: can.setPIPScene / can.offPIPScene — the dis. form gives a "moved" error
+- 3D drawing optimised: objects with the new materials and single-colour boxes are drawn in batches · shadow maps use a light shader · the far shadow map is redrawn every other frame — draw calls drop by dozens of times in crowded scenes (EXE · HTML)
+- Built-in trees (realoak · realbirch · realpine · realbush): separate leaves visible · rounded crown shading · leaves let some light through · more natural leaf colours
+- Example station: train interior · cab · street · town · tunnels added · split into lib · images · models
+- Sun shadows: a separate finer map up close keeps them sharp · no blotches on surfaces · no dot pattern in ambient occlusion (setAO) (EXE · HTML)
+- Manual: remainder operator % added
+Fixed
+- Scenes with more than 17 material images decoded them again every frame, so memory grew without end and drawing slowed down
+- Camera (cam.default zoom · position) · colour grading (setBright etc.) · setResol called in a scene shown in a scene box (PIP) changed the outer scene too — now kept per scene box · setFullscreen · setVsync inside a scene box are ignored with a notice
+- Wrong autocomplete signatures: oje.rotateObj vector form · kef.setPointMovement · setObjPlg three-point form
+- Shadows were computed opposite to the light, so none appeared on the ground — oje.setLight is where the light comes from · the light in 6 examples now comes from above
+- HTML: opx.setAO could switch off after the first frame with shadows
 0.10.6
 Added
 - jdh build apk --html file [--editor] — packs one HTML file into an Android app · --editor for editors (resizes with the on-screen keyboard · file picking · downloads open a save dialog · outside links open in the browser) — used to run JawBreaker Lite as an Android app

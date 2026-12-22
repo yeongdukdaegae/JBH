@@ -31,9 +31,15 @@ static int terCall(Node *c, Env *env, const char *n) {
         if (c->args.n >= 4) { char *p = strArg(c->args.v[3], env); snprintf(b->tex, sizeof b->tex, "%s", p); free(p); }
         b->on = 1; redraw(); return S_OK;
     }
+    if (IS("setUltCloud")) {   /* tra.setUltCloud(bit) — 구름을 부피 있는 3D 안개 구름으로 · setCloud 를 안 했으면 기본 구름 (높이 260) */
+        int on = numArg(c->args.v[0], env) != 0; SKY_CLOUD.ult = on;
+        if (on && !SKY_CLOUD.on) { snprintf(SKY_CLOUD.tex, sizeof SKY_CLOUD.tex, "terra/cloud.png"); SKY_CLOUD.h = 260; SKY_CLOUD.dir[0] = 0.94; SKY_CLOUD.dir[1] = 0.34; SKY_CLOUD.rate = 4; SKY_CLOUD.on = 1; }
+        redraw(); return S_OK;
+    }
     if (IS("setCloud")) {   /* tra.setCloud("그림", 높이, 방향, 빠르기) — 하늘 구름층 (높이 y 의 평면 · 아래에서 봄) · 방향 = 각도 (0 = +x · 90 = +z) 또는 [x, z] · 빠르기 = 단위/초 · 그림 "" 또는 값 없음 = 없앰 */
         if (c->args.n == 0) { SKY_CLOUD.on = 0; redraw(); return S_OK; }
         char *p = strArg(c->args.v[0], env); if (!p[0]) { free(p); SKY_CLOUD.on = 0; redraw(); return S_OK; }
+        { const char *x = strrchr(p, '.'); static const char *X[] = {".glb", ".gltf", ".obj", ".stl", ".ply"}; for (int i = 0; x && i < 5; i++) if (!strcasecmp(x, X[i]) && !proj_file(p)) { char b[256]; snprintf(b, sizeof b, "%s", p); free(p); RT(c->args.v[0], "구름 모델 '%s' 이(가) 프로젝트에 없습니다", b); } }   /* 3D 구름 모양 (setUltCloud) */
         double h = numArg(c->args.v[1], env), rt = numArg(c->args.v[3], env), d[2] = {1, 0};
         if (!(isfinite(h))) { free(p); RT(c->args.v[1], "구름 높이가 숫자가 아닙니다"); }
         if (!(isfinite(rt) && fabs(rt) <= 1e5)) { free(p); RT(c->args.v[3], "빠르기는 -100000 ~ 100000 입니다 (단위/초 · 받은 값: %g)", rt); }

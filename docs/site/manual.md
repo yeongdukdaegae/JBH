@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.6
+kicker: Manual · JawBreaker 0.10.7
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,9 +10,9 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.6.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.7.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.6_amd64.deb` · `jdh_0.10.6_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.7_amd64.deb` · `jdh_0.10.7_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
@@ -22,7 +22,7 @@ Dev. looks for a new version when it opens and asks before updating. Only the ch
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
 - If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.5 → 0.10.6) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To skip small patches (0.10.6 → 0.10.7) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
@@ -339,7 +339,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [Store](reference/Store.html) | `Use Store call db;` | key and value storage that survives restarts | |
 | [Locmitt](reference/Locmitt.html) | `Use Locmitt call lm;` | play together over LAN or a short code, no server | |
 
-2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).
+2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `can.setPIPScene` (0.10.4).
 
 The full command list of every library is in the [library reference](reference/).
 
@@ -402,6 +402,15 @@ A `lore.md` in the library folder becomes its manual. Dev. shows it when you ope
 
 Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
 
+## What's new in 0.10.7
+
+- **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings.
+- **3D clouds.** `tra.setUltCloud(1);` turns the clouds of `tra.setCloud` into volumes lit by the sun. Give `tra.setCloud` a model such as `"cloud.glb"` instead of an image and the clouds take its shape.
+- **Faster 3D.** Crowded scenes need far fewer draw calls, and scenes with many material images no longer leak memory.
+- **Scene boxes moved to Canvas.** Use `can.setPIPScene` and `can.offPIPScene`; the `dis.` form is an error now. Commands inside a box no longer change the scene around it.
+- **Sun direction.** `oje.setLight` is where the light comes from. If your shadows used to be missing, use a positive y.
+- **Dev.** Autocomplete shows an example value for every parameter. HTML and APK games show errors in a proper dialog.
+
 ## What's new in 0.10.6
 
 - **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [APK](#apk-android).
@@ -422,7 +431,7 @@ Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `object
 ## What's new in 0.10.4
 
 - **Classes.** `jaw.setClass`, `run belongClass(…)`, `jaw.hookClass(…) to (…)` and `jaw.runClass`. See [Classes](#classes-new-in-0-10-4).
-- **Scene box.** `dis.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
+- **Scene box.** `can.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
 - **Graphics.** Clouds from `tra.setCloud` cast shadows. Point fog fades where it meets the ground. 2D fog flows along colliders. Software sun shadows include objects off screen.
 - **Faster compiled code.** Reading `obj.id.Xpos`, `Ypos`, `Xscale`, `Yscale`, `Xvel` and `Yvel` is about 5 times faster. Run in Dev. uses compiled code on Windows and Linux.
 - **Dev.** JSON files are coloured. Typing repaints only the changed lines, so text doesn't flicker. On Linux: the same JSON colours, compiled Run and HiDPI scaling (`JBDEV_SCALE`).

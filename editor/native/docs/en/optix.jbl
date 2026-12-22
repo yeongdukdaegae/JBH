@@ -24,7 +24,19 @@
 //                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
-//   opx.setShadow(true);           sun shadows — a shadow map in the light direction casts object · tree · terrain shadows on the ground (GPU drawing EXE · default 0 · about 90 m ahead)
+//   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
+//
+// High-quality 3D (HDR · realistic materials) — nothing changes unless you call these · GPU drawing (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             everything at once — 0 off · 1 HDR + soft tone · 2 = 1 + per-pixel light · sun shadow · ambient occlusion · 3 = 2 + bloom + film tone · tweak afterwards with the commands below
+//   opx.setHDR(true);              draws 3D in 16 bits so brightness can exceed 1, then converts to screen colours at the end
+//   opx.setExposure(1);            exposure (0 ~ 32) — 1 = as is · 0 = automatic (slowly adapts to the screen brightness like an eye) · HDR only
+//   opx.setToneMap(1);             tone mapping — 0 none · 1 soft (only compresses highlights) · 2 film (more contrast and colour) · HDR only
+//   opx.setMaterial("id", 1, 0.3); realistic material — metal 0 ~ 1 · roughness 0 ~ 1 (0 = polished · 1 = matte) · with setObjMetal the last call wins
+//   opx.setMaterialMap("id", "normal", "n.png");   material image — "normal" bumps · "rough" roughness · "metal" · "ao" occlusion · "glow" emission · "" = remove (uses the model uv · default drawing uses the average value)
+//   opx.setEnvMap("sky.hdr");      environment reflection — materials (setMaterial) mirror the surroundings · .hdr (real brightness) · png · jpg panorama (width : height = 2 : 1) · "" = current sky · background (automatic from setQuality(2)) · opx.setEnvMap(); = off
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   reflection zone — captures the surroundings once from its centre for materials inside this box (rooms · up to 8 · call again to recapture)
+//   opx.offReflectZone("room");    remove a reflection zone
+//   glTF (.gltf · .glb) reads metal · roughness · normal · occlusion · emission from the file (when HDR is on · the commands above win)
 //   opx.setShader(false);           realistic light on / off (default 1 = on · off draws realistic transparency, refraction, metal reflections, mirrors and per-pixel light as plain alpha and plain colour · lights and sparks stay)
 //   opx.isShader                    1 while realistic light is on (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   metal — reflects the surroundings (sky · ground) tinted by the metal colour + sun glint (reflect rate 0 ~ 1 · 0 = off · colour = gold · copper · silver …)

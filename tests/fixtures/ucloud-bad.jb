@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+// 3D 구름: 일부러 낸 오류 (없는 모델)
+run{
+    tra.setCloud("none.glb", 90, 30, 8);
+}

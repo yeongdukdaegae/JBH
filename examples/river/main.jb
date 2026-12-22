@@ -9,7 +9,7 @@ run{
     oje.setupObject();
     glm.setGL();
     oje.setDisplayColor("#9cc8ec");
-    oje.setLight([-0.5, -1, -0.3], 0.9);
+    oje.setLight([-0.5, 1, -0.3], 0.9);
     oje.setAmbient(0.45);
     oje.orbitCamera(35, 20, 70);
     oje.orbitDrag(true);

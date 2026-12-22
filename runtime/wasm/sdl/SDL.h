@@ -83,6 +83,8 @@ int SDL_RenderGeometry(SDL_Renderer *r, SDL_Texture *t, const SDL_Vertex *v, int
 int SDL_RenderCopyF(SDL_Renderer *r, SDL_Texture *t, const SDL_Rect *src, const SDL_FRect *dst);
 void SDL_RenderPresent(SDL_Renderer *r);
 int SDL_RenderReadPixels(SDL_Renderer *r, const SDL_Rect *rect, Uint32 format, void *pixels, int pitch);
+static inline void *SDL_GetRenderTarget(SDL_Renderer *r) { (void)r; return 0; }   /* 그리기 판은 언제나 화면 */
+static inline int SDL_RenderFlush(SDL_Renderer *r) { (void)r; return 0; }   /* readpx 가 스스로 비움 */
 int SDL_PollEvent(SDL_Event *e);
 int SDL_ShowSimpleMessageBox(Uint32 flags, const char *title, const char *msg, SDL_Window *w);
 /* 소리 (audio.c) — 장치는 JS 의 WebAudio · 섞기 (callback) 는 JS 가 jbw_au_mix 로 부름 · 잠금 · 신호는 스레드가 없어 아무것도 안 함 */

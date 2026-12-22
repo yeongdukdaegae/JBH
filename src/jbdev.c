@@ -2163,7 +2163,7 @@ static void acFill(const wchar_t *prefix) {
         }
         qsort(acShown + from, nAcShown - from, sizeof(int), acRowCmp);
     }
-    for (int k = 0; k < nAcShown; k++) { AcItem *a = acAt(acShown[k]); wchar_t row[300]; _snwprintf(row, 300, L"%ls\t%ls", a->label, a->detail); row[299] = 0; SendMessageW(hAc, LB_ADDSTRING, 0, (LPARAM)row); }
+    for (int k = 0; k < nAcShown; k++) { AcItem *a = acAt(acShown[k]); wchar_t row[700]; _snwprintf(row, 700, L"%ls\t%ls", a->label, a->detail); row[699] = 0; SendMessageW(hAc, LB_ADDSTRING, 0, (LPARAM)row); }
     if (!nAcShown) { acClose(); return; }
     SendMessageW(hAc, LB_SETCURSEL, 0, 0);
     AcItem *a = acAt(acShown[0]); status(L"%ls %ls — %ls", a->label, a->detail, a->doc);
