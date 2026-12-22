@@ -107,6 +107,7 @@ H = np.maximum(np.minimum(H, up), np.where(lo > -1e8, lo, H)); H = np.minimum(H,
 from PIL import Image, ImageDraw
 im = Image.new('1', (nx, nz)); dr = ImageDraw.Draw(im); px = lambda c: [((a - E0 - GX0) / CELL, (N0 - b - GZ0) / CELL) for a, b in c]
 for f in feats('p_water.geojson'):
+    if f['properties'].get('cls') == 'sea': continue            # 바다 다각형을 강으로 파면 백사장 안쪽에 물길이 생김
     g = f['geometry']
     for pol in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]):
         dr.polygon(px([q[:2] for q in pol[0]]), fill=1)
