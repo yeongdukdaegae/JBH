@@ -431,6 +431,7 @@ static int gfxCallInner(Node *c, Env *env) {
         int o0 = c->oje; c->target = M_DIS; c->oje = (*skf(SCN) & 12) == 8; int r = gfxCallInner(c, env); c->target = M_CAN; c->oje = o0; return r;
     }
     if (T_ == M_CAN) {
+        if (IS("setPIPScene") || IS("offPIPScene")) return pipCmd(c, env, n);   /* 장면 칸 */
         if (IS("bindInput")) {
             Obj *o = objOf(idArg(c, 0, env), c); char *k0 = strArg(c->toExpr, env); char kb[64]; key_canon(k0, kb, sizeof kb); free(k0);
             if (!o->btn) { o->btn = 1; o->btnSeen = o->relSeen = perf_now(); }
@@ -897,7 +898,6 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!path || !jb_is_tl(path)) RT(c->args.v[1], "'%s' 은(는) 타일맵(.tl)이 아닙니다 (mag.importFile(\"경로.tl\") save as (\"%s\"); 로 이름을 붙이거나 .tl 경로를 쓰세요)", raw, raw);
         int r = tilemapPlace(raw, path, pos[0], pos[1], c); free(raw); return r;
     }
-    if (IS("setPIPScene") || IS("offPIPScene")) return pipCmd(c, env, n);
     if (IS("setObjLayer")) {
         if (nPIP && pipLayer(idArg(c, 0, env), i32(numArg(c->args.v[1], env)))) return S_OK;   /* 장면 칸의 레이어 (id = 장면 이름) */
         Obj *o = objOf(idArg(c, 0, env), c); int k = i32(numArg(c->args.v[1], env));
@@ -1011,6 +1011,7 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!rd_set_font(path)) RT(c->args.v[0], "글꼴 '%s' 을(를) 읽지 못했습니다 (손상되었거나 .ttf 가 아님)", path);
         gfx_font_changed(); redraw(); free(v); return S_OK;
     }
+    if ((IS("setVsync") || IS("setFullscreen")) && PIP_IN >= 0) { static int warned; if (!warned) { warned = 1; rt_sys("⚠ 장면 칸 안의 장면에서는 %s 을(를) 쓰지 않습니다 — 창 전체에 걸리는 명령이라 바깥 장면에서 부르세요", n); } return S_OK; }   /* 칸 장면이 창을 바꾸지 않게 */
     if (IS("setVsync")) { rd_set_vsync(evn(c->args.v[0], env) != 0); return S_OK; }
     if (IS("setFullscreen")) { rd_set_fullscreen(evn(c->args.v[0], env) != 0); return S_OK; }   /* dis · oje.setFullscreen(bit) */   /* dis · oje.setVsync(bit) */
     if (IS("setDisplayColor")) {

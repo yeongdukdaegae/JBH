@@ -96,6 +96,7 @@
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
+//   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works

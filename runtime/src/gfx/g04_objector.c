@@ -183,7 +183,8 @@ Ptc PTCL[PTC_MAX]; int nPTCL;
 VLine VLN[VLN_MAX]; int nVLN;
 int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
-OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND; double OPX_TR = 1;
+static const char *imgPathOf(const char *s);
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND, OPX_HDR, OPX_TONE; double OPX_TR = 1, OPX_EXPO = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
@@ -270,11 +271,42 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
         double k = numArg(c->args.v[1], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[1], "반사율은 0 ~ 1 입니다 (받은 값: %g)", k);
         char cc[8]; colorArg(c->args.v[2], env, cc); double q[3]; hexRgb(cc, q);
-        o->m3->metal = k; for (int i = 0; i < 3; i++) o->m3->metalC[i] = q[i] / 255.0; redraw(); return S_OK;
+        o->m3->metal = k; if (k > 0 && o->m3->pb) { o->m3->pb = 0; rd_mat_changed(); } for (int i = 0; i < 3; i++) o->m3->metalC[i] = q[i] / 255.0; redraw(); return S_OK;
     }
     if (IS("setRealTransRate")) {   /* 사실적 투명의 투명한 정도: 1 = 유리처럼 (기본) · 0 = 불투명 (두께만큼 흡수 · 산란이 세짐) */
         double r = numArg(c->args.v[0], env); if (!(r >= 0 && r <= 1)) RT(c->args.v[0], "투명 비율은 0 ~ 1 입니다 (받은 값: %g)", r);
         OPX_TR = r; redraw(); return S_OK;
+    }
+    /* opx.setMaterial("id", 금속 0 ~ 1, 거칠기 0 ~ 1) — 현실적인 재질 (빛 · 하늘 · 땅 반사를 화소마다) · 마지막에 부른 쪽이 이김 (setObjMetal 과) */
+    if (IS("setMaterial") || IS("setMaterialMap")) {
+        Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
+        if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
+        M3 *m = o->m3;
+        if (IS("setMaterial")) { double k = numArg(c->args.v[1], env), r = numArg(c->args.v[2], env);
+            if (!(k >= 0 && k <= 1)) RT(c->args.v[1], "금속 정도는 0 ~ 1 입니다 (받은 값: %g)", k); if (!(r >= 0 && r <= 1)) RT(c->args.v[2], "거칠기는 0 ~ 1 입니다 (받은 값: %g)", r);
+            if (!m->pb) { m->pb = 1; } m->pbM = (float)k; m->pbR = (float)r; m->metal = 0; rd_mat_changed(); redraw(); return S_OK; }
+        static const char *KN[5] = {"normal", "rough", "metal", "ao", "glow"}; char *kn = strArg(c->args.v[1], env); int k = 0; while (k < 5 && strcmp(kn, KN[k])) k++;
+        if (k == 5) RT(c->args.v[1], "그림 종류는 \"normal\" · \"rough\" · \"metal\" · \"ao\" · \"glow\" 입니다 (받은 값: '%s')", kn);
+        free(kn); char *f = strArg(c->args.v[2], env); void *im = NULL;
+        if (*f) { const char *ip = imgPathOf(f); if (!ip || !proj_file(ip)) RT(c->args.v[2], "그림 '%s' 이(가) 프로젝트에 없습니다", f); im = imgOf(ip, c->args.v[2])->img; }
+        free(f); if (!m->pb) { m->pb = 1; m->pbM = m->pbR = -1; } m->pbt[k] = im; m->metal = 0; rd_mat_changed(); redraw(); return S_OK;
+    }
+    if (IS("setHDR")) { OPX_HDR = numArg(c->args.v[0], env) != 0; rd_mat_changed(); redraw(); return S_OK; }   /* opx.setHDR(bit) — 3D 를 16 비트로 그린 뒤 끝에서 화면 색으로 */
+    if (IS("setExposure")) { double x = numArg(c->args.v[0], env); if (!(x >= 0 && x <= 32)) RT(c->args.v[0], "노출은 0 ~ 32 입니다 (0 = 자동 · 받은 값: %g)", x); OPX_EXPO = x; redraw(); return S_OK; }
+    if (IS("setToneMap")) { int k = (int)numArg(c->args.v[0], env); if (k < 0 || k > 2) RT(c->args.v[0], "톤매핑은 0 (없음) · 1 (부드럽게) · 2 (영화) 입니다 (받은 값: %d)", k); OPX_TONE = k; redraw(); return S_OK; }
+    if (IS("setEnvMap")) {   /* opx.setEnvMap("sky.hdr") — 재질에 비치는 둘레 · "" = 지금 하늘 · 비우면 끔 */
+        if (c->args.n == 0) { rd_env_map(NULL, 0); redraw(); return S_OK; }
+        char *f = strArg(c->args.v[0], env); if (!*f) { free(f); rd_env_map((const unsigned char *)"", 0); redraw(); return S_OK; }
+        extern const unsigned char *proj_bytes(const char *path, size_t *len); size_t len = 0; const unsigned char *b = proj_bytes(f, &len); if (!b) RT(c->args.v[0], "환경 그림 '%s' 이(가) 프로젝트에 없습니다", f);
+        if (!len || !rd_env_map(b, (int)len)) RT(c->args.v[0], "환경 그림 '%s' 을(를) 읽지 못했습니다 (.hdr · png · jpg 를 씁니다)", f);
+        free(f); redraw(); return S_OK;
+    }
+    if (IS("setReflectZone")) { double p[3], s[3]; mat13(c->args.v[0], env, p); mat13(c->args.v[1], env, s); for (int q = 0; q < 3; q++) if (!(s[q] > 0)) RT(c->args.v[1], "반사 구역의 크기는 0 보다 커야 합니다 (받은 값: %g)", s[q]);
+        char *id = strArg(c->args.v[2], env); if (!*id) RT(c->args.v[2], "반사 구역의 이름이 비어 있습니다"); if (!rd_env_zone(id, p, s)) RT(c, "반사 구역은 8 개까지입니다"); free(id); redraw(); return S_OK; }
+    if (IS("offReflectZone")) { char *id = strArg(c->args.v[0], env); if (!rd_env_zone_off(id)) RT(c->args.v[0], "반사 구역 '%s' 이(가) 없습니다", id); free(id); redraw(); return S_OK; }
+    if (IS("setQuality")) {   /* opx.setQuality(0 ~ 3) — 고퀄리티 기능 묶음 · 뒤에 하나씩 따로 켜고 끌 수 있음 */
+        int k = (int)numArg(c->args.v[0], env); if (k < 0 || k > 3) RT(c->args.v[0], "품질은 0 ~ 3 입니다 (받은 값: %d)", k);
+        OPX_HDR = k >= 1; OPX_TONE = k >= 3 ? 2 : k >= 1 ? 1 : 0; OPX_PX = OPX_SHADOW = OPX_AO = k >= 2; OPX_BLOOM = k >= 3; if (OPX_ENV != 2 && (k >= 2) != (OPX_ENV == 1)) rd_env_map(k >= 2 ? (const unsigned char *)"" : NULL, 0); OPX_VER++; rd_mat_changed(); redraw(); return S_OK;
     }
     if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
     if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */
@@ -382,7 +414,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     camName(id, c);
     Obj *old = obj_get(id);
     if (old && old->kind != OK_M3D) RT(c, "'%s' 은(는) 이미 3D 모델이 아닌 오브젝트입니다", id);
-    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md;
+    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md; if (md->leafy) no->m3->smo = 1;   /* 현실적인 나무: 둥근 수관 음영 */
     no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->m3->z = pos[2]; no->scale[0] = size[0]; no->scale[1] = size[1]; no->m3->sz = size[2];
     strcpy(no->color, color);
     if (old && old->m3) {   /* 같은 id 로 다시 만들어도 돌림 · jook 몸은 그대로 */

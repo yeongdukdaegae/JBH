@@ -10,7 +10,7 @@ run{
     oje.setupObject();
     glm.setGL();
     oje.setDisplayColor("#a8c8e8");
-    oje.setLight([-0.6, -1, -0.2], 0.95);
+    oje.setLight([-0.6, 1, -0.2], 0.95);
     oje.setAmbient(0.42);
 
     // 땅: 가운데 [0, 0, 0] · 3000 × 700 × 3000 (세계 높이 -350 ~ 350)

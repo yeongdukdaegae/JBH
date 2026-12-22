@@ -12,7 +12,7 @@ run{
     oje.setupObject();
     glm.setGL();
     oje.setDisplayColor("#b7c4cb");                                  // 배경 = 안개 색
-    oje.setLight([-0.4, -1, 0.5], 0.85);
+    oje.setLight([-0.4, 1, 0.5], 0.85);
     oje.setAmbient(0.48);
     oje.setExRender(320);                                            // 320 밖부터 안개 · 640 밖은 안 보임
 

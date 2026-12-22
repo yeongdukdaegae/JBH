@@ -11,17 +11,17 @@ run {
     can.setScene("model");
     dis.setObject([0, 230], "title", [700, 60], "#2c3e66");
     dis.setObject([-150, -40], "under", [260, 260], "#e06c3c");
-    dis.setPIPScene("model", [80, -20], [420, 320]);
+    can.setPIPScene("model", [80, -20], [420, 320]);
     dis.setObject([260, -150], "over", [160, 80], "#3c8ce0");
     dis.setObjLayer("over", 2);
     jaw.wait(800);
-    dis.setPIPScene("model", [-200, -60], [300, 220]);
+    can.setPIPScene("model", [-200, -60], [300, 220]);
     jaw.wait(800);
     print("pip moved");
     jaw.wait(800);
-    dis.offPIPScene("model");
+    can.offPIPScene("model");
     print("pip off");
-    dis.setPIPScene("model", [200, 0], [240, 240]);
+    can.setPIPScene("model", [200, 0], [240, 240]);
     print("pip again");
     print("pip main " + can.SceneName + " " + obj.under.Xpos);
 }

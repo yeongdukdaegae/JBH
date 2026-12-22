@@ -19,6 +19,27 @@ Added
 - 256-bit real: var quatro call q = 1 / 3; — upward-compatible with double (IEEE binary256 · about 71 digits) · + - * / % ** comparisons · sqrt · ln · sin · cos · tan · atan · pow · rt to the last digit · var data call d = q; = 32 bytes (lossless storage · back to quatro) · after avM.setQuatroMode(); solve · lim · dfc · taylor · ode · A \ b · matrices (+ - * ** inverse · determinant · symmetric eigenvalues · LU · QR · SVD · rank · cond · pinv) · comp · non-symmetric eigenvalues (compEigen*) · advMath complex functions (exp · log · sqrt · polar · roots) · lim's numeric estimate · taylor power series · coefs are 256-bit too (cannot be undone · for momentary extreme precision) · sin · cos · tan of huge angles (10²⁰ and up) are reduced exactly with a 2/π table, correct to the last digit
 - Domain coloring: gph.setDomainColor("p", axisZ=f(z)) — shows a complex function as colors over the whole plane (hue = argument · brightness bands = each doubling of |w| · colors meet at zeros) · on the black window under translucent grid lines · white axes · graphs · vectors · third = cell size · repaints when zoom or grid changes · gph.clearDomainColor · gph.domainColorAt("p", z) (color at a point) · lim now accepts functions with loops (numeric, from both sides) · taylor falls back to power series when derivatives grow too large or at a 0/0 point (Bernoulli numbers of x/(e^x − 1) up to order 20) · ode inside a graph breaks the line instead of stopping with an error when the solution blows up · under setQuatroMode, real expressions inside complex arithmetic (2 * pi() · sqrt(3)) are also 256-bit · function graphs are computed in double even under setQuatroMode since they are only for drawing
 
+0.10.7
+Added
+- High-quality 3D, step 1: opx.setQuality(0 ~ 3) turns on HDR · tone mapping · per-pixel light · sun shadow · ambient occlusion · bloom in one line · individually with opx.setHDR · setExposure (0 = automatic) · setToneMap
+- Realistic materials: opx.setMaterial("id", metal, roughness) · opx.setMaterialMap (normal · rough · metal · ao · glow images) · glTF models read materials and normals from the file · example materials
+- Environment reflection: opx.setEnvMap("sky.hdr") (.hdr · png · jpg · "" = current sky · background) · rooms with opx.setReflectZone([centre], [size], "id") · remove with opx.offReflectZone · the sky is reflected automatically from setQuality(2)
+- 3D clouds: tra.setUltCloud(1) — fog volumes with sunlight soaking in · give tra.setCloud a 3D model (.glb · .obj …) instead of an image and clouds take its shape (EXE · HTML · also without a GPU)
+Improved
+- Error window of HTML · APK games: shows file, line and reason in a dialog with Copy · Close · Restart
+- Autocomplete: every parameter shows an example value (float.posX=0 · string.id="id" …) · inserted text fills every parameter with its example
+- Scene box (PIP) commands moved to Canvas: can.setPIPScene / can.offPIPScene — the dis. form gives a "moved" error
+- 3D drawing optimised: objects with the new materials and single-colour boxes are drawn in batches · shadow maps use a light shader · the far shadow map is redrawn every other frame — draw calls drop by dozens of times in crowded scenes (EXE · HTML)
+- Built-in trees (realoak · realbirch · realpine · realbush): separate leaves visible · rounded crown shading · leaves let some light through · more natural leaf colours
+- Example station: train interior · cab · street · town · tunnels added · split into lib · images · models
+- Sun shadows: a separate finer map up close keeps them sharp · no blotches on surfaces · no dot pattern in ambient occlusion (setAO) (EXE · HTML)
+- Manual: remainder operator % added
+Fixed
+- Scenes with more than 17 material images decoded them again every frame, so memory grew without end and drawing slowed down
+- Camera (cam.default zoom · position) · colour grading (setBright etc.) · setResol called in a scene shown in a scene box (PIP) changed the outer scene too — now kept per scene box · setFullscreen · setVsync inside a scene box are ignored with a notice
+- Wrong autocomplete signatures: oje.rotateObj vector form · kef.setPointMovement · setObjPlg three-point form
+- Shadows were computed opposite to the light, so none appeared on the ground — oje.setLight is where the light comes from · the light in 6 examples now comes from above
+- HTML: opx.setAO could switch off after the first frame with shadows
 0.10.6
 Added
 - jdh build apk --html file [--editor] — packs one HTML file into an Android app · --editor for editors (resizes with the on-screen keyboard · file picking · downloads open a save dialog · outside links open in the browser) — used to run JawBreaker Lite as an Android app

@@ -421,6 +421,15 @@ static int gMatPart(GL *g, MB *b, long mi, int *tc) {
     char hx[8]; hex3(lin2s(jnum(ji(fac, 0), 1)), lin2s(jnum(ji(fac, 1), 1)), lin2s(jnum(ji(fac, 2), 1)), hx);
     int P = mbPart(b, hx); *tc = 0;
     if (tex) { *tc = (int)jint(jg(tex, "texCoord"), 0); if (*tc > 7) *tc = 0; const char *tp = gImage(g, jint(jg(tex, "index"), -1)); if (tp) b->m->p[P].texPath = tp; }
+    {   /* 재질 값 · 그림 (opx.setHDR · setQuality 가 켜졌거나 opx.setMaterialMap 을 부르면 씀) */
+        JN *mr = jg(pbr, "metallicRoughnessTexture"), *nt = jg(mat, "normalTexture"), *ot = jg(mat, "occlusionTexture"), *et = jg(mat, "emissiveTexture"), *ef = jg(mat, "emissiveFactor");
+        if (pbr || nt || ot || et || ef) {
+            PbMat *q = jb_calloc(sizeof *q); q->m = (float)jnum(jg(pbr, "metallicFactor"), pbr ? 1 : 0); q->r = (float)jnum(jg(pbr, "roughnessFactor"), 1); q->ns = (float)jnum(jg(nt, "scale"), 1);
+            double es = jnum(jg(jg(jg(mat, "extensions"), "KHR_materials_emissive_strength"), "emissiveStrength"), 1); for (int k = 0; k < 3; k++) q->em[k] = (float)(jnum(ji(ef, k), 0) * es);
+            #define GMT(n) ((n) && jint(jg((n), "texCoord"), 0) == *tc ? gImage(g, jint(jg((n), "index"), -1)) : NULL)   /* 바탕 그림과 다른 uv 를 쓰는 그림은 건너뜀 */
+            q->mr = GMT(mr); q->nor = GMT(nt); q->ao = GMT(ot); q->emt = GMT(et);
+            #undef GMT
+            b->m->p[P].pm = q; } }
     return P;
 }
 typedef struct { int *part, *tc, nmat, defPart; } GMat;
@@ -436,13 +445,15 @@ static int gPrim(GL *g, MB *b, JN *pr, const double *M, GMat *mt) {
     if (b->m->nv + nv > M3_MAXV) { free(P); return gErr(g, "꼭짓점이 너무 많습니다 (한도 %d)", M3_MAXV); }
     char tn[24]; snprintf(tn, sizeof tn, "TEXCOORD_%ld", tc); JN *tj = jg(at, tn);
     if (tj) { T = gAcc(g, jint(tj, -1), 2, &nt); if (!T) { free(P); return 0; } if (nt < nv) { free(T); T = NULL; } else for (long i = 0; i < nv * 2; i++) if (!isfinite(T[i])) T[i] = 0; }
+    double *NR = NULL; if (jg(at, "NORMAL")) { long nn; NR = gAcc(g, jint(jg(at, "NORMAL"), -1), 3, &nn); if (!NR) { free(P); free(T); return 0; } if (nn < nv) { free(NR); NR = NULL; } }
+    double NM[9] = {M[5] * M[10] - M[6] * M[9], M[6] * M[8] - M[4] * M[10], M[4] * M[9] - M[5] * M[8], M[2] * M[9] - M[1] * M[10], M[0] * M[10] - M[2] * M[8], M[1] * M[8] - M[0] * M[9], M[1] * M[6] - M[2] * M[5], M[2] * M[4] - M[0] * M[6], M[0] * M[5] - M[1] * M[4]};   /* 법선 = 역전치 (여인수) */
     JN *ij = jg(pr, "indices");
     if (ij) {
-        I = gAcc(g, jint(ij, -1), 1, &ni); if (!I) { free(P); free(T); return 0; }
-        for (long k = 0; k < ni; k++) if (!(I[k] >= 0 && I[k] < nv && I[k] == floor(I[k]))) { double bad = I[k]; free(P); free(T); free(I); return gErr(g, "면의 꼭짓점 번호 %.0f 이(가) 범위 밖입니다 (꼭짓점 %ld 개)", bad, nv); }
+        I = gAcc(g, jint(ij, -1), 1, &ni); if (!I) { free(P); free(T); free(NR); return 0; }
+        for (long k = 0; k < ni; k++) if (!(I[k] >= 0 && I[k] < nv && I[k] == floor(I[k]))) { double bad = I[k]; free(P); free(T); free(I); free(NR); return gErr(g, "면의 꼭짓점 번호 %.0f 이(가) 범위 밖입니다 (꼭짓점 %ld 개)", bad, nv); }
     } else ni = nv;
     long ntri = mode == 4 ? ni / 3 : ni >= 3 ? ni - 2 : 0;
-    if (mbTris(b) + ntri > M3_MAXT) { free(P); free(T); free(I); return gErr(g, "삼각형이 너무 많습니다 (한도 %d)", M3_MAXT); }
+    if (mbTris(b) + ntri > M3_MAXT) { free(P); free(T); free(I); free(NR); return gErr(g, "삼각형이 너무 많습니다 (한도 %d)", M3_MAXT); }
     int base = b->m->nv;
     for (long i = 0; i < nv; i++) { const double *p = P + i * 3; mbV(b, M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]); }
     double det = M[0] * (M[5] * M[10] - M[9] * M[6]) - M[4] * (M[1] * M[10] - M[9] * M[2]) + M[8] * (M[1] * M[6] - M[5] * M[2]);
@@ -456,8 +467,10 @@ static int gPrim(GL *g, MB *b, JN *pr, const double *M, GMat *mt) {
         if (det < 0) { long s = v[1]; v[1] = v[2]; v[2] = s; }   /* 거울 변환이면 감는 방향을 되돌림 */
         float uv[6]; if (T) for (int z = 0; z < 3; z++) { uv[z * 2] = (float)T[v[z] * 2]; uv[z * 2 + 1] = (float)T[v[z] * 2 + 1]; }   /* glTF 의 UV 는 왼쪽 위가 0 (뒤집지 않음) */
         mbTri(b, (int)part, base + (int)v[0], base + (int)v[1], base + (int)v[2], T ? uv : NULL);
+        if (NR || b->m->p[part].fnrm) { Part3 *pt = &b->m->p[part]; int n = pt->ntri; if (!pt->fnrm || (n & (n - 1)) == 0) { int z = 16; while (z < n + 1) z *= 2; float (*f)[9] = jb_calloc(sizeof(float) * 9 * z); if (pt->fnrm) memcpy(f, pt->fnrm, sizeof(float) * 9 * (n - 1)); free(pt->fnrm); pt->fnrm = f; }
+            float *o = pt->fnrm[n - 1]; double sg = det < 0 ? -1 : 1; for (int z = 0; z < 3; z++) { static const double Z0[3]; const double *e = NR ? NR + v[z] * 3 : Z0; for (int c = 0; c < 3; c++) o[z * 3 + c] = (float)(sg * (NM[c] * e[0] + NM[3 + c] * e[1] + NM[6 + c] * e[2])); } }
     }
-    free(P); free(T); free(I); return 1;
+    free(P); free(T); free(I); free(NR); return 1;
 }
 static void mat4mul(const double *A, const double *B, double *O) { for (int c = 0; c < 4; c++) for (int r = 0; r < 4; r++) { double s = 0; for (int k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k]; O[c * 4 + r] = s; } }
 static int gNode(GL *g, MB *b, long ni, const double *PM, unsigned char *seen, int depth, GMat *mt) {
@@ -928,7 +941,7 @@ Model3 *m3_smooth(Model3 *base, int level) {
     for (int l = 0; l < level; l++) { if (pm.nc > 400000) break; ShPM o; shSubdiv(&pm, &o); shFree(&pm); pm = o; }   /* 너무 크면 거기서 멈춤 */
     Model3 *m = m3FromPM(&pm, base->name);
     m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
-    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; m->p[k].pm = base->p[k].pm; }
     SMC = jb_realloc(SMC, sizeof(SmC) * (nSMC + 1)); SMC[nSMC].base = base; SMC[nSMC].level = level; SMC[nSMC].out = m; nSMC++;
     return m;
 }
@@ -940,7 +953,7 @@ Model3 *m3_bulges(Model3 *base, const float *cv, int n, int coarse, int *nfaces)
     for (int k = 0; k < n; k++) { ShPM o; shBulge(&pm, &o, (int)cv[k * 3], cv[k * 3 + 1], (int)cv[k * 3 + 2], coarse ? 2 : 6, coarse ? 1 : 4); shFree(&pm); pm = o; }
     Model3 *m = m3FromPM(&pm, base->name);
     m->shape = base->shape; memcpy(m->prm, base->prm, sizeof m->prm);
-    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; }
+    for (int k = 0; k < m->np && k < base->np; k++) { memcpy(m->p[k].color, base->p[k].color, sizeof m->p[k].color); m->p[k].texPath = base->p[k].texPath; m->p[k].pm = base->p[k].pm; }
     return m;
 }
 static void m3ToPM(Model3 *base, ShPM *out) {
@@ -1049,7 +1062,7 @@ static void branch(TreeB *t, const double *P0, const double *D0, double len, dou
         mbTri(b, t->PB, a0, a1, t0, A1); mbTri(b, t->PB, t0, a1, t1, A2);
     }
     if (depth >= t->maxD) {   /* 끝가지: 잎 묶음 */
-        int nl = lo ? (t->kind == 2 ? 2 : 1) : 3;
+        int nl = lo ? (t->kind == 2 ? 2 : 1) : t->kind == 0 ? 4 : 3;
         for (int k = 0; k < nl; k++) { double f = 0.35 + 0.65 * (k + 1) / nl; int i = (int)(f * nseg); if (i > nseg) i = nseg; double A[3]; for (int q = 0; q < 3; q++) A[q] = P[0][q] + (P[nseg][q] - P[0][q]) * f; leafTuft(t, A, D[i], t->card); }
         return;
     }
@@ -1085,17 +1098,29 @@ static void pineTree(TreeB *t) {   /* 침엽수: 곧은 줄기 + 층층이 수�
 }
 static Model3 *farTree(int kind) {   /* 아주 멀리 (화면 30 픽셀 아래): 줄기 기둥 + 수관 덩어리 (색만 · 삼각형 수십 개) */
     MB b; Model3 *m = mbNew(kind == 0 ? "realoak" : kind == 1 ? "realbirch" : kind == 2 ? "realpine" : "realbush", &b);
-    int T = mbPart(&b, kind == 1 ? "#cfc8b8" : "#5a4632"), L = mbPart(&b, kind == 0 ? "#3f6a2c" : kind == 1 ? "#6b9440" : kind == 2 ? "#2e4f2c" : "#41692f");
+    int T = mbPart(&b, kind == 1 ? "#cfc8b8" : "#5a4632"), L = mbPart(&b, kind == 0 ? "#465c30" : kind == 1 ? "#66793f" : kind == 2 ? "#33482f" : "#4a5f34");
     if (kind == 2) { bCyl(&b, T, -0.15, 2.0, 0.26, 0.2, 5); bCyl(&b, L, 1.4, 6.6, 3.3, 0, 7); bCyl(&b, L, 5.0, 9.9, 1.9, 0, 6); }
     else if (kind == 3) { double c[3] = {0, 0.75, 0}; bIcoN(&b, L, c, 0.95, 0.75, 0.12, 31, 0); }
     else {   /* 활엽수: 수관 = 작은 덩어리 일곱 (가운데 + 둘레 여섯 · 짙은 색 / 옅은 색) — 덩어리 하나면 막대사탕처럼 보임 */
-        int L2 = mbPart(&b, kind == 0 ? "#557f36" : "#85aa52");
+        int L2 = mbPart(&b, kind == 0 ? "#58703c" : "#788c4e");
         double cy = kind == 0 ? 5.6 : 6.4, R = kind == 0 ? 3.6 : 2.3, sy = kind == 0 ? 0.75 : 1.25;
         if (kind == 0) bCyl(&b, T, -0.15, 3.4, 0.34, 0.24, 5); else bCyl(&b, T, -0.15, 4.5, 0.16, 0.1, 5);
         double c0[3] = {0, cy + 0.15 * R * sy, 0}; bIcoN(&b, L, c0, 0.62 * R, sy, 0.2, 11 + kind, 0);
         for (int k = 0; k < 6; k++) { double a = k * 1.0472 + 0.4 * kind, c[3] = {cos(a) * 0.55 * R, cy + ((k & 1) ? 0.25 : -0.2) * R * sy, sin(a) * 0.55 * R}; bIcoN(&b, (k & 1) ? L2 : L, c, (0.5 + 0.06 * (k % 3)) * R, sy, 0.25, 21 + k * 7 + kind, 0); }
     }
     free(b.capt); m->own = 1; return m;
+}
+/* 나무 음영: 잎 카드의 법선 = 수관 가운데에서 바깥쪽 (카드마다 제멋대로인 명암 대신 덩어리로 둥글게) · 줄기 = 이웃 면의 평균 */
+static void crownNormals(Model3 *m, int PB, int PL) {
+    double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30}; Part3 *L = &m->p[PL], *W = &m->p[PB];
+    for (int t = 0; t < L->ntri; t++) for (int k = 0; k < 3; k++) for (int q = 0; q < 3; q++) { double v = m->v[L->t[t][k]][q]; lo[q] = fmin(lo[q], v); hi[q] = fmax(hi[q], v); }
+    double c[3], r[3]; for (int q = 0; q < 3; q++) { c[q] = (lo[q] + hi[q]) / 2; r[q] = fmax((hi[q] - lo[q]) / 2, 1e-3); } c[1] -= r[1] * 0.35;
+    L->nrm = jb_alloc(sizeof(float) * 9 * (L->ntri + 1));
+    for (int t = 0; t < L->ntri; t++) for (int k = 0; k < 3; k++) { const double *v = m->v[L->t[t][k]]; double n[3]; for (int q = 0; q < 3; q++) n[q] = (v[q] - c[q]) / (r[q] * r[q]) * r[1]; v3n(n); n[1] += 0.25; v3n(n); for (int q = 0; q < 3; q++) L->nrm[t][k * 3 + q] = (float)n[q]; }
+    double (*S)[3] = jb_calloc(sizeof(double) * 3 * (m->nv + 1)); W->nrm = jb_alloc(sizeof(float) * 9 * (W->ntri + 1));
+    for (int t = 0; t < W->ntri; t++) { const double *A = m->v[W->t[t][0]], *B = m->v[W->t[t][1]], *C = m->v[W->t[t][2]]; double a[3] = {B[0] - A[0], B[1] - A[1], B[2] - A[2]}, b[3] = {C[0] - A[0], C[1] - A[1], C[2] - A[2]}, n[3]; v3x(a, b, n); for (int k = 0; k < 3; k++) for (int q = 0; q < 3; q++) S[W->t[t][k]][q] += n[q]; }
+    for (int t = 0; t < W->ntri; t++) for (int k = 0; k < 3; k++) { double n[3]; memcpy(n, S[W->t[t][k]], sizeof n); v3n(n); for (int q = 0; q < 3; q++) W->nrm[t][k * 3 + q] = (float)n[q]; }
+    free(S); m->leafy = 1;
 }
 static Model3 *realTree(int kind, int lo) {
     MB b; Model3 *m = mbNew(kind == 0 ? "realoak" : kind == 1 ? "realbirch" : kind == 2 ? "realpine" : "realbush", &b);
@@ -1108,7 +1133,7 @@ static Model3 *realTree(int kind, int lo) {
         for (int k = 0; k < ns; k++) { double a = 0.35 + 0.55 * trR(&t), P0[3] = {0, -0.1, 0}, D0[3] = {sin(a) * sin(phi), cos(a), sin(a) * cos(phi)}; branch(&t, P0, D0, 1.0 + 0.5 * trR(&t), 0.04, 1); phi += 2.39996; }
     }
     else { double P0[3] = {0, -0.15, 0}, D0[3] = {0, 1, 0}; if (kind == 0) branch(&t, P0, D0, 3.6, 0.34, 0); else branch(&t, P0, D0, 7.5, 0.16, 0); }
-    free(b.capt);
+    free(b.capt); crownNormals(m, t.PB, t.PL);
     if (!lo) {   /* 부딪힘 모양 = 줄기 고리만 (잎 · 곁가지 없음) */
         MB c; Model3 *cm = mbNew(m->name, &c); int P = mbPart(&c, "#ffffff"), *map = jb_alloc(sizeof(int) * (m->nv ? m->nv : 1));
         for (int i = 0; i < m->nv; i++) map[i] = -1;

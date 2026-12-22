@@ -1,6 +1,6 @@
 ---
 title: Vibe coding with JawBreaker
-kicker: AI guide · JawBreaker 0.10.4
+kicker: AI guide · JawBreaker 0.10.7
 lede: Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.
 ---
 
@@ -118,7 +118,7 @@ If a chat gets long and the AI starts slipping back to C-like syntax, start a ne
 
 - **Lite** (the browser version) has no `Zerver`, `Locmitt`, `.jbx` libraries, Python or C. Tell the AI if you're targeting Lite.
 - **Experimental features** (marked in the patch notes) only pass the check when experimental features are on in Settings.
-- The guide covers 0.10.4. Commands added later won't be in it. Download the guide again after you update.
+- The guide covers 0.10.7. Commands added later won't be in it. Download the guide again after you update.
 
 ## Everything else
 

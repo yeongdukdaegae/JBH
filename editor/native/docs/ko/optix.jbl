@@ -24,7 +24,19 @@
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
-//   opx.setShadow(true);           해 그림자 — 빛 방향 그림자 지도로 물체 · 나무 · 지형 그림자가 땅에 드리움 (GPU 그리기 EXE · 기본 0 · 화면 앞 약 90 m)
+//   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
+//
+// 고퀄리티 3D (HDR · 현실적인 재질) — 부르지 않으면 화면은 예전 그대로 · GPU 그리기 (glm.setGL) EXE · HTML
+//   opx.setQuality(2);             묶음 한 번에 — 0 끔 · 1 HDR + 부드러운 톤 · 2 = 1 + 화소마다 빛 · 해 그림자 · 둘레 가림 · 3 = 2 + 블룸 + 영화 톤 · 뒤에 아래 명령으로 하나씩 바꿀 수 있음
+//   opx.setHDR(true);              3D 를 16 비트로 그려 1 을 넘는 밝기까지 셈한 뒤 끝에서 화면 색으로
+//   opx.setExposure(1);            노출 (0 ~ 32) — 1 = 그대로 · 0 = 자동 (화면 밝기를 보고 눈처럼 천천히 맞춤) · HDR 일 때만
+//   opx.setToneMap(1);             톤매핑 — 0 없음 · 1 부드럽게 (밝은 곳만 눌러 담음) · 2 영화 (대비 · 색이 진해짐) · HDR 일 때만
+//   opx.setMaterial("id", 1, 0.3); 현실적인 재질 — 금속 0 ~ 1 · 거칠기 0 ~ 1 (0 = 매끈 · 1 = 무광) · setObjMetal 과 함께 부르면 마지막 것만
+//   opx.setMaterialMap("id", "normal", "n.png");   재질 그림 — "normal" 요철 · "rough" 거칠기 · "metal" 금속 · "ao" 가림 · "glow" 발광 · "" = 뺌 (모델의 uv 에 맞춤 · 기본 그리기는 평균값으로)
+//   opx.setEnvMap("sky.hdr");      환경 반사 — 재질 (setMaterial) 에 둘레 그림이 비침 · .hdr (실제 밝기) · png · jpg 파노라마 (가로 : 세로 = 2 : 1) · "" = 지금 하늘 · 배경색 (setQuality(2) 부터 자동) · opx.setEnvMap(); = 끔
+//   opx.setReflectZone([0, 1, 0], [8, 3, 6], "room");   반사 구역 — 가운데에서 둘레를 한 번 찍어 이 상자 안의 재질에 비춤 (방 안 · 8 개까지 · 다시 부르면 다시 찍음)
+//   opx.offReflectZone("room");    반사 구역 지움
+//   glTF (.gltf · .glb) 는 금속 · 거칠기 · 노말 · 가림 · 발광 재질을 파일에서 읽음 (HDR 을 켰을 때 · 위 명령이 이김)
 //   opx.setShader(false);           사실적 빛 켜기 · 끄기 (기본 1 = 켬 · 끄면 사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛 없이 보통 반투명 · 보통 색으로 · 빛과 불꽃은 그대로)
 //   opx.isShader                    사실적 빛이 켜져 있으면 1 (bit)
 //   opx.setObjMetal("ball", 0.9, "#e8b860");   금속 — 주변 (하늘 · 땅) 을 비추고 금속 색으로 물듦 + 해 반짝임 (반사율 0 ~ 1 · 0 = 끔 · 색 = 금 · 구리 · 은 …)

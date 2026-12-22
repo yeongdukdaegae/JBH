@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.4
+kicker: Manual · JawBreaker 0.10.7
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,9 +10,9 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.4.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.7.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.4_amd64.deb` · `jdh_0.10.4_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.7_amd64.deb` · `jdh_0.10.7_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
@@ -22,7 +22,7 @@ Dev. looks for a new version when it opens and asks before updating. Only the ch
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
 - If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.3 → 0.10.4) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To skip small patches (0.10.6 → 0.10.7) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
@@ -43,7 +43,7 @@ The **Snacks Found.** link on the start window brings you to this site.
 
 ### The window
 
-- **Project panel** on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path.
+- **Project panel** on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path (without quotes). Files changed by other programs show up on their own, see "Folder refresh" in Settings.
 - **Code** in the middle, in tabs. Images and sounds open in a preview instead.
 - **Debug log** at the bottom: everything `print()` writes, plus errors with file and line.
 - **Toolbar**: Save, Check, Run (▶) and Stop (■).
@@ -72,6 +72,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 - **Language**: English, 한국어, 日本語, 简体中文, 繁體中文.
 - **Theme**: Default, Dark or Light. **Editor font**: import a .ttf, .otf or .ttc.
 - **Autosave**: off, or every 1, 2, 5 or 10 minutes.
+- **Folder refresh**: how often the project panel looks for files changed outside Dev.: off, 1, 3 (default), 10 or 30 seconds. It only re-reads when something changed.
 - **RAM limit** for games you run (see below).
 - **Important**: plugins, experimental features and Repair install.
 - **Sound**: ambient music while you work, and the volume of games run from Dev.
@@ -83,7 +84,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 
 ### Plugins
 
-Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros and a recorder), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
 
 Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
 
@@ -192,6 +193,14 @@ label += "!";       // appends to a string
 ```
 
 There is no `++`.
+
+`%` gives the remainder: `7 % 3` is 1. It works on floats too (`7.5 % 2` is 1.5), and dividing by 0 is a run error. It's handy for doing something every so often, for example every 3 seconds at 60 frames per second:
+
+```jb
+if [tick % 180 == 0]{
+    print("3 seconds");
+}
+```
 
 ### Text
 
@@ -320,7 +329,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [DisPlayer](reference/DisPlayer.html) | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
 | [obJector](reference/obJector.html) | `Use obJector call oje;` | 3D screen, shapes, models, light, camera | |
 | [colliders](reference/colliders.html) | `Use colliders call col;` | 2D physics and collisions | DisPlayer |
-| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, scenes | DisPlayer or obJector |
+| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, input boxes, scenes | DisPlayer or obJector |
 | [Magellan](reference/Magellan.html) | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer or obJector |
 | [soundMaster](reference/soundMaster.html) | `Use soundMaster call sou;` | speakers, sound effects, 3D sound | Magellan |
 | [SeongBin](reference/SeongBin.html) | `Use SeongBin call seo;` | 2D camera | Canvas |
@@ -339,9 +348,61 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [Neuron](reference/Neuron.html) | `Use Neuron call nn;` | machine learning: CSV data, training, validation metrics, prediction (0.11.1) | |
 | [Locmitt](reference/Locmitt.html) | `Use Locmitt call lm;` | play together over LAN or a short code, no server | |
 
-2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `dis.setPIPScene` (0.10.4).
+2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `can.setPIPScene` (0.10.4).
 
 The full command list of every library is in the [library reference](reference/).
+
+### High-quality 3D (new in 0.10.7)
+
+`optix` can draw 3D with realistic light and materials. It needs GPU drawing, so call `glm.setGL();` first. It works in EXE and HTML, not in Lite. Nothing changes until you call one of these commands.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setupObject();
+    oje.setDisplayColor("#3a4656");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);     // where the light comes from
+    oje.setCamera([0, 1.5, 6], [0, 0, 0]);
+
+    oje.setCube([0, -1, 0], [10, 0.4, 10], "floor", "#6b6f76");
+    oje.setSphere([-1, 0, 0], [1.5, 1.5, 1.5], "gold", "#e0a040");
+    oje.setSphere([1, 0, 0], [1.5, 1.5, 1.5], "clay", "#b5654a");
+
+    opx.setMaterial("floor", 0, 0.5);        // metal, roughness (0 to 1)
+    opx.setMaterial("gold", 1, 0.2);
+    opx.setMaterial("clay", 0, 0.9);
+    opx.setQuality(3);
+
+    loop{
+        oje.waitF(1);
+    }
+}
+```
+
+`opx.setQuality` switches a whole set of effects at once:
+
+| Level | What you get |
+|---|---|
+| 0 | off |
+| 1 | HDR and soft tone mapping |
+| 2 | level 1, plus per-pixel light, sun shadows, ambient occlusion and reflections of the sky |
+| 3 | level 2, plus bloom and film tone mapping |
+
+Start at 2 and go up or down depending on how it runs. You can change single effects after `setQuality`:
+
+- `opx.setExposure(1)` is the brightness of the picture. 0 adjusts it automatically.
+- `opx.setToneMap(1)` is 0 for none, 1 for soft, 2 for film.
+- `opx.setMaterialMap("id", "normal", "n.png")` adds an image to a material. The kinds are `normal`, `rough`, `metal`, `ao` and `glow`. glTF models bring their own.
+- `opx.setEnvMap("sky.hdr")` makes materials mirror a panorama (`.hdr`, `.png` or `.jpg`, twice as wide as high).
+- `opx.setReflectZone([0, 1, 0], [8, 3, 6], "room")` captures the surroundings for materials inside that box. Use it for rooms, where the sky would look wrong. A scene can have up to 8.
+
+The `materials` example shows every mix of metal and roughness, with keys 0 to 3 for the quality levels. All commands are on the [optix](reference/optix.html) page.
 
 ## Shipping
 
@@ -359,6 +420,8 @@ The same project builds three ways. In Dev. they are in the project menu.
 
 "Convert to APK" asks for the app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing it have to allow apps from unknown sources.
 
+`jdh build apk --html page.html` packs a finished HTML page (for example a Lite file) into an app instead of a project. Add `--editor` for editor-like pages: the page resizes with the on-screen keyboard, file pickers and downloads work, and outside links open in the browser.
+
 To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.
 
 ## Command line (jdh)
@@ -371,7 +434,7 @@ jdh run [project] [--main file.jb] [--debug]
 jdh check [project] [file]
 jdh build exe  [project] [-o file] [--console]
 jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
-jdh build apk  [project] [-o file] [--label name] [--pkg com.example.game]
+jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pkg com.example.game]
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
 jdh apk-key [path | export <file> | import <file>]
@@ -398,10 +461,39 @@ jdh lib add Hello-0.1.0.jbx <project>
 
 A `lore.md` in the library folder becomes its manual. Dev. shows it when you open the `.jbx`.
 
+Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
+
+## What's new in 0.10.7
+
+- **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings. See [High-quality 3D](#high-quality-3d-new-in-0-10-7).
+- **3D clouds.** `tra.setUltCloud(1);` turns the clouds of `tra.setCloud` into volumes lit by the sun. Give `tra.setCloud` a model such as `"cloud.glb"` instead of an image and the clouds take its shape.
+- **Faster 3D.** Crowded scenes need far fewer draw calls, and scenes with many material images no longer leak memory. Sun shadows are sharper up close.
+- **Trees.** `realoak`, `realbirch`, `realpine` and `realbush` have separate leaves that let some light through.
+- **Scene boxes moved to Canvas.** Use `can.setPIPScene` and `can.offPIPScene`; the `dis.` form is an error now. Commands inside a box no longer change the scene around it.
+- **Sun direction.** `oje.setLight` is where the light comes from. If your shadows used to be missing, use a positive y.
+- **Dev.** Autocomplete shows an example value for every parameter. HTML and APK games show errors in a dialog with the file, line and reason, and buttons to copy, close or restart.
+
+## What's new in 0.10.6
+
+- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [APK](#apk-android).
+- **File icons (Windows).** `.jb`, `.jbl` and `.jbs` show the JawBreaker icons in Explorer right after installing. `.js`, `.json`, `.yml`, `.txt`, `.md`, `.csv` and similar files get matching icons too, but only when no other program owns that type. "Open with" lists JawBreaker once instead of twice.
+- **Terra runs smoother.** Height commands (`tra.setHeight`, `raise`, `flatten`, `smooth`) no longer wait for the background terrain bake, so other runs don't freeze. `tra.setHeight` is about 4.5 times faster.
+- **Fixes.** `jaw.saveExFile` accepts docx and xlsx in HTML and APK, and checks the content in the EXE. `tra.setPoliageMipmap` no longer crashes some GPU drivers. Calling `setFullscreen` before the window exists no longer makes it flicker.
+
+## What's new in 0.10.5
+
+- **Input boxes.** `can.setInputBox([x, y], [w, h], "id", "placeholder", color)` puts a text box on the screen, with a caret, selection, copy and paste, IME and Tab to the next box. Read it with `can.input.id.text`, and `can.input.id.done` turns 1 after Enter. `can.setInputMode` switches between text, number, password and multi-line.
+- **Outside files.** `jaw.openExFile("png|jpg") as ("v")` lets the player pick a file, `jaw.saveExFile(v, "png")` saves a new one and `jaw.updateExFile(v)` writes it again. The type is checked against the content.
+- **Tables and fans.** `dis.setGraph` draws a table (`dis.setGphCont` fills it from a matrix). `dis.setObjFan` draws a sector whose angle and direction can be animated.
+- **SVG.** `dis.saveAsSvg("id", "out.svg")` saves an object and its children as a vector image.
+- **Libraries in C** can ask for `files.write` and `store`.
+- **Dev.** Folder refresh setting, Emulator macros in a side panel, recording keys, and a new app icon that matches this site.
+- **Fix.** `isCollided`, `collidedObjId` and `collidedPointX/Y` now see the whole last frame. Before, a short touch such as a bounce often read 0.
+
 ## What's new in 0.10.4
 
 - **Classes.** `jaw.setClass`, `run belongClass(…)`, `jaw.hookClass(…) to (…)` and `jaw.runClass`. See [Classes](#classes-new-in-0-10-4).
-- **Scene box.** `dis.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
+- **Scene box.** `can.setPIPScene("scene", [x, y], [w, h])` draws another scene, even a 3D one, inside a box on the 2D screen. The scene keeps running and takes clicks. Not in HTML yet.
 - **Graphics.** Clouds from `tra.setCloud` cast shadows. Point fog fades where it meets the ground. 2D fog flows along colliders. Software sun shadows include objects off screen.
 - **Faster compiled code.** Reading `obj.id.Xpos`, `Ypos`, `Xscale`, `Yscale`, `Xvel` and `Yvel` is about 5 times faster. Run in Dev. uses compiled code on Windows and Linux.
 - **Dev.** JSON files are coloured. Typing repaints only the changed lines, so text doesn't flicker. On Linux: the same JSON colours, compiled Run and HiDPI scaling (`JBDEV_SCALE`).
@@ -415,6 +507,12 @@ The full list for every version is under Patch notes in Dev.
 **"Not found" for a command of a sub-library.** Add the parent's `Use` line. `colliders` needs `DisPlayer`, `jook` needs `obJector`, and so on. See the table in [Libraries](#libraries).
 
 **An object falls through the floor.** Drawing and physics are separate. Give the floor a collider with the same id (`col.setCollider` in 2D, `jook.setBox` in 3D), and pin it with `setAnchor("floor", true)`.
+
+**There are no shadows on the ground.** `oje.setLight` takes the direction the light comes from, so y has to be positive for light from above. Up to 0.10.6 shadows were computed the other way round, so old projects may need the sign flipped.
+
+**`dis.setPIPScene` gives a "moved" error.** Since 0.10.7 it belongs to Canvas: `can.setPIPScene` and `can.offPIPScene`.
+
+**`opx.setQuality` or `opx.setMaterial` changes nothing.** They need GPU drawing. Call `glm.setGL();` after `oje.setDisplay();`.
 
 **`if (x > 0)` is an error.** Conditions use square brackets: `if [x > 0]`.
 

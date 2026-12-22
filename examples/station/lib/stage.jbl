@@ -1,0 +1,68 @@
+Lib id stage;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use optix call opx;
+// 빛 · 시점 — 낮 / 해 질 녘 · 터널 속 어둠과 객실등 · 시점 1 ~ 7 · 타고 있을 때 따라가기
+int dusk = 0;                         // 1 = 해 질 녘
+int ride = 0;                         // 0 밖 · 1 객실 · 2 운전실
+float dark = 0;                       // 터널 속 어둠 (0 ~ 1)
+float lastX = 0;
+int lampsOn = 0;
+func light(){
+    if [dusk == 0]{
+        tra.setSun(128, 1, 1 - 0.95 * dark);
+        oje.setAmbient(0.42 - 0.3 * dark);
+    }
+    if [dusk == 1]{
+        tra.setSun(171, 1.6, 1 - 0.95 * dark);
+        oje.setAmbient(0.3 - 0.2 * dark);
+    }
+}
+func lampRow(float s, float tx){
+    int i = 0;
+    if [lampsOn > 0]{ opx.clearLights(); lampsOn = 0; }
+    if [s > 0.02]{
+        loop [for (6)]{
+            opx.setLight([tx - 24 + i * 5.5, 3.1, 1.85], s * 0.55, "#fff1da");
+            i += 1;
+        }
+        lampsOn = 6;
+    }
+}
+func go(int k, float tx){
+    ride = 0;
+    if [k == 5]{ ride = 1; }
+    if [k == 6]{ ride = 2; }
+    if [ride == 0]{ oje.orbitLimit(2, 160, -4, 80); }
+    if [ride > 0]{ oje.orbitLimit(0.1, 1.1, -50, 60); }
+    if [k == 5]{ oje.setCamera([tx - 18.2, 2.72, 1.95], [tx - 17.4, 2.62, 1.88]); }
+    if [k == 6]{ oje.setCamera([tx + 39.3, 2.8, 1.85], [tx + 40.0, 2.6, 1.85]); }
+    if [k == 1]{ oje.setCamera([-19.5, 2.85, 6.9], [2, 2.45, 2.6]); }
+    if [k == 2]{ oje.setCamera([-78, 26, -52], [10, 3, 16]); }
+    if [k == 3]{ oje.setCamera([15, 3.0, -8.6], [-4, 2.6, 4]); }
+    if [k == 7]{ oje.setCamera([-17, 3.2, 53.4], [5, 4.6, 24]); }
+    if [k == 4]{ oje.setCamera([47, 1.7, 0.1], [20, 2.2, 1.6]); }
+}
+// 매 프레임: 타고 있으면 열차를 따라감 (달리면 조금 흔들림) · 터널에서는 어두워짐
+func follow(float tx, float clock, float dt){
+    float sway = 0;
+    float want = 0;
+    if [ride > 0]{
+        sway = min(1, abs(tx - lastX) / max(dt, 0.001) / 22);
+        if [ride == 1]{ oje.orbitTarget([tx - 17.4, 2.62 + sin(clock * 610) * 0.006 * sway, 1.88 + sin(clock * 170) * 0.012 * sway]); }
+        if [ride == 2]{ oje.orbitTarget([tx + 40.0, 2.6 + sin(clock * 610) * 0.004 * sway, 1.85]); }
+    }
+    lastX = tx;
+    if [abs(oje.CamX) > 318]{ want = 1; }
+    if [abs(want - dark) > 0.001]{
+        dark += max(0 - dt * 1.4, min(dt * 1.4, want - dark));
+        light();
+    }
+    lampRow(max(dark, 0.4) * (ride == 1), tx);     // 낮에도 객실등은 켜져 있음
+}
+func toggle(){
+    dusk = 1 - dusk;
+    light();
+}

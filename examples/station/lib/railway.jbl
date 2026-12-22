@@ -1,0 +1,75 @@
+Lib id railway;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use Magellan call mag;
+Use parts call pt;
+// 선로 · 전차선 · 터널 벽 (models/tunnel.glb)
+
+func track(string p, float z){
+    int i = 0;
+    loop [for (15)]{
+        pt.box(p + "bal" + i, i * 8 - 56, 0.12, z, 8, 0.24, 3.98, "#ffffff", 0, 0.95);
+        pt.skin(p + "bal" + i, 1, "ballast.jpg", 2048, 1024);
+        opx.setMaterialMap(p + "bal" + i, "normal", "images/ballast_n.jpg");
+        i += 1;
+    }
+    i = 0;
+    loop [for (180)]{
+        pt.box(p + "tie" + i, i * 0.667 - 59.7, 0.25, z, 0.26, 0.14, 2.5, "#a39e95", 0, 0.9);
+        i += 1;
+    }
+    i = 0;
+    loop [for (49)]{
+        pt.box(p + "farL" + i, -64 - i * 8, 0.12, z, 8, 0.24, 3.98, "#ffffff", 0, 0.95);
+        pt.skin(p + "farL" + i, 1, "track_far.jpg", 2048, 1024);
+        pt.box(p + "farR" + i, 64 + i * 8, 0.12, z, 8, 0.24, 3.98, "#ffffff", 0, 0.95);
+        pt.skin(p + "farR" + i, 1, "track_far.jpg", 2048, 1024);
+        i += 1;
+    }
+    // 레일 · 전선: 25 m 씩 이어 붙임 (아주 길고 가는 상자 하나는 깊이가 어긋나 열차 앞으로 비침)
+    float r = -0.7525;
+    i = 0;
+    loop [for (72)]{
+        if [i == 36]{
+            r = 0.7525;
+        }
+        float x = i % 36 * 25 - 437.5;
+        pt.box(p + "base" + i, x, 0.335, z + r, 25, 0.03, 0.14, "#5a3a28", 0.3, 0.8);
+        pt.box(p + "web" + i, x, 0.395, z + r, 25, 0.1, 0.02, "#5a3a28", 0.3, 0.8);
+        pt.box(p + "head" + i, x, 0.465, z + r, 25, 0.045, 0.07, "#d6dade", 1, 0.18);
+        i += 1;
+    }
+    i = 0;
+    loop [for (36)]{
+        pt.box(p + "wire" + i, i * 25 - 437.5, 5.9, z, 25, 0.018, 0.018, "#6b4a34", 0.8, 0.4);
+        i += 1;
+    }
+    i = 0;
+    loop [for (25)]{
+        pt.box(p + "mess" + i, i * 25 - 300, 6.9, z, 25, 0.022, 0.022, "#4a4a4a", 0.8, 0.4);
+        i += 1;
+    }
+}
+// 전차선 기둥 (문 모양)
+func gantry(string id, float x){
+    pt.box(id + "a", x, 4.1, 11.3, 0.24, 8.2, 0.24, "#7d868a", 0.7, 0.5);
+    pt.box(id + "b", x, 4.1, -11.6, 0.24, 8.2, 0.24, "#7d868a", 0.7, 0.5);
+    pt.box(id + "c", x, 7.7, -0.15, 0.2, 0.3, 22.9, "#7d868a", 0.7, 0.5);
+    pt.box(id + "d", x, 7.2, 1.85, 0.05, 0.9, 0.05, "#7d868a", 0.7, 0.5);
+    pt.box(id + "e", x, 7.2, -1.85, 0.05, 0.9, 0.05, "#7d868a", 0.7, 0.5);
+    pt.box(id + "f", x, 6.4, 1.85, 0.04, 1.0, 0.04, "#6a3a2c", 0, 0.3);
+    pt.box(id + "g", x, 6.4, -1.85, 0.04, 1.0, 0.04, "#6a3a2c", 0, 0.3);
+}
+func build(){
+    track("ta", 1.85);
+    track("tb", -1.85);
+    int i = 0;
+    loop [for (13)]{
+        gantry("ga" + i, i * 50 - 300);
+        i += 1;
+    }
+    oje.setModel([314, 0, 0], [1, 1, 1], "tunR", "models/tunnel.glb");
+    oje.setModel([-314, 0, 0], [1, 1, 1], "tunL", "models/tunnel.glb");
+    oje.setRotation("tunL", [0, 180, 0]);
+}

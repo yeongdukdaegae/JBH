@@ -96,6 +96,7 @@
 //   var 型 call 名前;            型: int float string bit  (matrix · list は下) · double = float と同じ
 //   型 名前; · 型 名前 = 値;          短い書き方 (var · call 省略) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type で作った型は var … call)
 //   名前 = 値;
+//   a % b                        余り — 7 % 3 → 1 · 小数も可 (7.5 % 2 → 1.5) · 0 で割ると実行エラー · 例: if [tick % 180 == 0]{ }   (60 fps で 3 秒ごと)
 //   名前 += 値;                  複合代入 (0.10.0b) — 名前 = 名前 + 値; と同じ · -= *= /= も
 //                                リストの項目 · 行列の成分 · obj.id.Xpos も: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                文字列は += でつなぐ: s += "!"; · 元の形 (k = k + 1;) もそのまま

@@ -1,0 +1,18 @@
+Lib id parts;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+Use optix call opx;
+// 조각 만들기 — 상자 · 그림 입히기 · 기둥 (재질 = 금속 · 거칠기)
+
+func box(string id, float x, float y, float z, float w, float h, float d, string c, float me, float ro){
+    oje.setCube([x, y, z], [w, h, d], id, c);
+    opx.setMaterial(id, me, ro);
+}
+func skin(string id, int face, string f, float w, float h){
+    mag.setObjTexture(id + "_" + face, f, [0, 0], [w, h]);
+}
+func pipe(string id, float x, float y, float z, float r, float h, string c, float me, float ro){
+    oje.setShape([x, y, z], [r * 2, h, r * 2], id, "cylinder", 20, c);
+    opx.setMaterial(id, me, ro);
+}

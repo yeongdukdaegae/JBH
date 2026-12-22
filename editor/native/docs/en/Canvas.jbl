@@ -84,6 +84,8 @@
 //                                · the popup's scene code (BelongScene) starts fresh each time · popups can stack
 //                                · sendtoScene while a popup is open discards the popups and frozen scenes · not in the C conversion yet
 //   can.closeScene();            close the popup scene → the frozen scene resumes exactly where it stopped (camera too)
+//   can.setPIPScene("scene", [x, y], [w, h]);   scene box (PIP) — draws another scene made with can.setScene (a 3D obJector scene too) inside a box at that place · size on the current 2D screen · the box scene's runs · physics · animation keep running and clicks · drags inside the box go to that scene (oje.orbitDrag etc.) · box background = that scene's background colour · calling again only moves · resizes · several boxes (one per scene · up to 8) · 2D scenes only · not drawn in HTML yet
+//   can.offPIPScene("scene");   turn the scene box off (its runs stop too) · layer = dis.setObjLayer("scene", n)
 //   can.obj.setExistableScene("scene", "id");
 //                                add a scene the object can exist in (call again for more · "*" = every scene)
 //                                · a new object exists only in the scene it was created in · the id can be "<tag>" or "" (itself)

@@ -1,90 +1,90 @@
-jawbreaker	sin	func	(float.x)	sin($0)	正弦 (角度: 度)
-jawbreaker	cos	func	(float.x)	cos($0)	余弦 (角度: 度)
-jawbreaker	tan	func	(float.x)	tan($0)	正切 (角度: 度)
-jawbreaker	asin	func	(float.x)	asin($0)	反正弦 → 度 (值为 -1 ~ 1)
-jawbreaker	acos	func	(float.x)	acos($0)	反余弦 → 度 (值为 -1 ~ 1)
-jawbreaker	atan	func	(float.x)	atan($0)	反正切 → 度
-jawbreaker	atan2	func	(float.a, float.b)	atan2($0)	atan2(y, x) → 度 (方向角)
-jawbreaker	sinRad	func	(float.x)	sinRad($0)	正弦 (角度: 弧度)
-jawbreaker	cosRad	func	(float.x)	cosRad($0)	余弦 (角度: 弧度)
-jawbreaker	tanRad	func	(float.x)	tanRad($0)	正切 (角度: 弧度)
-jawbreaker	asinRad	func	(float.x)	asinRad($0)	反正弦 → 弧度
-jawbreaker	acosRad	func	(float.x)	acosRad($0)	反余弦 → 弧度
-jawbreaker	atanRad	func	(float.x)	atanRad($0)	反正切 → 弧度
-jawbreaker	atan2Rad	func	(float.a, float.b)	atan2Rad($0)	atan2(y, x) → 弧度
-jawbreaker	sqrt	func	(float.x)	sqrt($0)	平方根 (0 以上)
-jawbreaker	pow	func	(float.a, float.b)	pow($0)	pow(a, b) = a 的 b 次方
-jawbreaker	ln	func	(float.x)	ln($0)	自然对数 (大于 0 的值)
-jawbreaker	log10	func	(float.x)	log10($0)	常用对数 (大于 0 的值)
-jawbreaker	abs	func	(float.x)	abs($0)	绝对值
-jawbreaker	revMatrix	func	(matrix.m)	revMatrix($0)	逆矩阵 (方阵)
-jawbreaker	luOf	func	(matrix.m)	luOf($0)	LU 分解 → ["L", "U", "P"] (P a = L U)
-jawbreaker	qrOf	func	(matrix.m)	qrOf($0)	QR 分解 → ["Q", "R"] (行 ≥ 列)
-jawbreaker	svdOf	func	(matrix.m)	svdOf($0)	奇异值分解 → ["U", "S", "V"]
-jawbreaker	rank	func	(matrix.m)	rank($0)	秩 (线性无关的行数)
-jawbreaker	cond	func	(matrix.m)	cond($0)	条件数 (σ最大/σ最小 · 越大越敏感)
-jawbreaker	pinv	func	(matrix.m)	pinv($0)	伪逆 (任意形状)
-jawbreaker	determinant	func	(matrix.m)	determinant($0)	行列式 (方阵)
-jawbreaker	eigenValues	func	(matrix.m)	eigenValues($0)	特征值 (实对称矩阵 · 从小到大 · matrix[1, n])
-jawbreaker	eigenVector	func	(matrix.m)	eigenVector($0)	特征向量 (第 k 列 = 第 k 个特征值 · 长度 1)
-jawbreaker	isSymmetric	func	(matrix.m)	isSymmetric($0)	是否对称矩阵 (bit)
-jawbreaker	compEigenValues	func	(matrix.m)	compEigenValues($0)	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
-jawbreaker	dfc	func	(float.expr, int.order)	dfc($0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
-jawbreaker	lim	func	(float.expr, float.x)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
-jawbreaker	solve	func	(float.expr, float.x)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 区间 · 到最后一位)
-jawbreaker	itg	func	(float.expr, float.x, float)	itg($0, x = 0, 1)	定积分 ∫[a, b] f(x) dx (可用 inf · -inf · 端点无穷大也可 · 在断点处分开) · itg(f) 不定积分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 路径) 复路径积分 (直线 · [点] · circle(c, r) · arc(c, r, 起始角, 终止角)) · z = g(t), t = 起点, 终点 任意曲线
-jawbreaker	area	func	(float.expr, float.x, float)	area($0, x = 0, 1)	面积 ∫|f| (下方也算 +) · area(f, g, x = a, b) 两曲线之间 · area(f, g) 围成的面积
-jawbreaker	taylor	func	(float.expr, float.x, int.n)	taylor($0, x = 0, 5)	泰勒多项式 (在 c · 次数 n · 式子用 avM.formula)
-jawbreaker	tagn	func	(float.expr, float.x)	tagn($0, x = 1)	切线 (该点的一次式 · 式子用 avM.formula)
-jawbreaker	tagnVal	func	(float.expr, float.x)	tagnVal($0, x = 1)	切线斜率 (省略 x = c 则在当前 x)
-jawbreaker	ode	func	(float.expr, float.t, float.t1, float.y)	ode($0, t = 0, 1, y = 1)	微分方程 dy/dt = f(t, y) 的 y(终点) (自适应步长 · 约 1e-13)
-jawbreaker	odeSystem	func	(list.exprs, float.vars, float.t, float.t1, int.steps)	odeSystem([$0], y = 0, t = 0, 1, 10)	微分方程组 → [[t, y1, …], …] (变量 = 初值 · 格数)
-jawbreaker	compEigenVector	func	(matrix.m, int.k)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
-jawbreaker	setMatrixRow	func	(int.rows, string.name)	setMatrixRow($0);	运行时设定矩阵行数 (声明的行为 0 时)
-jawbreaker	setMatrixColumn	func	(int.cols, string.name)	setMatrixColumn($0);	运行时设定矩阵列数 (声明的列为 0 时)
-jawbreaker	setInfinite	func	(string.name)	setInfinite($0);	把 int 变量变成没有位数限制的整数 (普通 int 是 32 位)
-jawbreaker	floor	func	(float.x)	floor($0)	向下取整 → int
-jawbreaker	ceil	func	(float.x)	ceil($0)	向上取整 → int
-jawbreaker	round	func	(float.x)	round($0)	四舍五入 → int
-jawbreaker	digits	func	(float.x)	digits($0)	位数 (整数部分) → int
-jawbreaker	rt	func	(float.x, float.n)	rt($0, 3)	n 次方根 (负数的奇次方根为实数 · dfc · lim 中也可用)
-jawbreaker	min	func	(float.a, float.b)	min($0)	两者中较小的值
-jawbreaker	max	func	(float.a, float.b)	max($0)	两者中较大的值
-jawbreaker	random	func	(float.a, float.b)	random($0)	random(a, b) = a 以上、b 以下 (不含 b) 的随机浮点数
+jawbreaker	sin	func	(float.x=0)	sin($00)	正弦 (角度: 度)
+jawbreaker	cos	func	(float.x=0)	cos($00)	余弦 (角度: 度)
+jawbreaker	tan	func	(float.x=0)	tan($00)	正切 (角度: 度)
+jawbreaker	asin	func	(float.x=0)	asin($00)	反正弦 → 度 (值为 -1 ~ 1)
+jawbreaker	acos	func	(float.x=0)	acos($00)	反余弦 → 度 (值为 -1 ~ 1)
+jawbreaker	atan	func	(float.x=0)	atan($00)	反正切 → 度
+jawbreaker	atan2	func	(float.a=0, float.b=0)	atan2($00, 0)	atan2(y, x) → 度 (方向角)
+jawbreaker	sinRad	func	(float.x=0)	sinRad($00)	正弦 (角度: 弧度)
+jawbreaker	cosRad	func	(float.x=0)	cosRad($00)	余弦 (角度: 弧度)
+jawbreaker	tanRad	func	(float.x=0)	tanRad($00)	正切 (角度: 弧度)
+jawbreaker	asinRad	func	(float.x=0)	asinRad($00)	反正弦 → 弧度
+jawbreaker	acosRad	func	(float.x=0)	acosRad($00)	反余弦 → 弧度
+jawbreaker	atanRad	func	(float.x=0)	atanRad($00)	反正切 → 弧度
+jawbreaker	atan2Rad	func	(float.a=0, float.b=0)	atan2Rad($00, 0)	atan2(y, x) → 弧度
+jawbreaker	sqrt	func	(float.x=0)	sqrt($00)	平方根 (0 以上)
+jawbreaker	pow	func	(float.a=0, float.b=0)	pow($00, 0)	pow(a, b) = a 的 b 次方
+jawbreaker	ln	func	(float.x=0)	ln($00)	自然对数 (大于 0 的值)
+jawbreaker	log10	func	(float.x=0)	log10($00)	常用对数 (大于 0 的值)
+jawbreaker	abs	func	(float.x=0)	abs($00)	绝对值
+jawbreaker	revMatrix	func	(matrix.m=[])	revMatrix([$0])	逆矩阵 (方阵)
+jawbreaker	luOf	func	(matrix.m=[])	luOf([$0])	LU 分解 → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m=[])	qrOf([$0])	QR 分解 → ["Q", "R"] (行 ≥ 列)
+jawbreaker	svdOf	func	(matrix.m=[])	svdOf([$0])	奇异值分解 → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m=[])	rank([$0])	秩 (线性无关的行数)
+jawbreaker	cond	func	(matrix.m=[])	cond([$0])	条件数 (σ最大/σ最小 · 越大越敏感)
+jawbreaker	pinv	func	(matrix.m=[])	pinv([$0])	伪逆 (任意形状)
+jawbreaker	determinant	func	(matrix.m=[])	determinant([$0])	行列式 (方阵)
+jawbreaker	eigenValues	func	(matrix.m=[])	eigenValues([$0])	特征值 (实对称矩阵 · 从小到大 · matrix[1, n])
+jawbreaker	eigenVector	func	(matrix.m=[])	eigenVector([$0])	特征向量 (第 k 列 = 第 k 个特征值 · 长度 1)
+jawbreaker	isSymmetric	func	(matrix.m=[])	isSymmetric([$0])	是否对称矩阵 (bit)
+jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
+jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
+jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
+jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 区间 · 到最后一位)
+jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定积分 ∫[a, b] f(x) dx (可用 inf · -inf · 端点无穷大也可 · 在断点处分开) · itg(f) 不定积分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 路径) 复路径积分 (直线 · [点] · circle(c, r) · arc(c, r, 起始角, 终止角)) · z = g(t), t = 起点, 终点 任意曲线
+jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面积 ∫|f| (下方也算 +) · area(f, g, x = a, b) 两曲线之间 · area(f, g) 围成的面积
+jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	泰勒多项式 (在 c · 次数 n · 式子用 avM.formula)
+jawbreaker	tagn	func	(float.expr=0, float.x=0)	tagn($0, x = 1)	切线 (该点的一次式 · 式子用 avM.formula)
+jawbreaker	tagnVal	func	(float.expr=0, float.x=0)	tagnVal($0, x = 1)	切线斜率 (省略 x = c 则在当前 x)
+jawbreaker	ode	func	(float.expr=0, float.t=0, float.t1=0, float.y=0)	ode($0, t = 0, 1, y = 1)	微分方程 dy/dt = f(t, y) 的 y(终点) (自适应步长 · 约 1e-13)
+jawbreaker	odeSystem	func	(list.exprs=[], float.vars=0, float.t=0, float.t1=0, int.steps=0)	odeSystem([$0], y = 0, t = 0, 1, 10)	微分方程组 → [[t, y1, …], …] (变量 = 初值 · 格数)
+jawbreaker	compEigenVector	func	(matrix.m=[], int.k=1)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
+jawbreaker	setMatrixRow	func	(int.rows=0, string.name="name")	setMatrixRow($00, "name");	运行时设定矩阵行数 (声明的行为 0 时)
+jawbreaker	setMatrixColumn	func	(int.cols=0, string.name="name")	setMatrixColumn($00, "name");	运行时设定矩阵列数 (声明的列为 0 时)
+jawbreaker	setInfinite	func	(string.name="name")	setInfinite("$0name");	把 int 变量变成没有位数限制的整数 (普通 int 是 32 位)
+jawbreaker	floor	func	(float.x=0)	floor($00)	向下取整 → int
+jawbreaker	ceil	func	(float.x=0)	ceil($00)	向上取整 → int
+jawbreaker	round	func	(float.x=0)	round($00)	四舍五入 → int
+jawbreaker	digits	func	(float.x=0)	digits($00)	位数 (整数部分) → int
+jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n 次方根 (负数的奇次方根为实数 · dfc · lim 中也可用)
+jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	两者中较小的值
+jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	两者中较大的值
+jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = a 以上、b 以下 (不含 b) 的随机浮点数
 jawbreaker	pi	func	()	pi($0)	圆周率 3.14159…
-jawbreaker	strLen	func	(string.text) → int	strLen($0)	字符数
-jawbreaker	subStr	func	(string.text, int.from, int.n) → string	subStr($0)	从第 from 个字符开始的 n 个字符
-jawbreaker	charAt	func	(string.text, int.n) → string	charAt($0)	第 n 个字符 (没有则为 "")
-jawbreaker	findStr	func	(string.text, string.text2) → int	findStr($0)	t 第一次出现的字符索引 (没有则为 0)
-jawbreaker	replaceStr	func	(string.text, string.old, string.new) → string	replaceStr($0)	把所有 old 替换为 new
-jawbreaker	upperStr	func	(string.text) → string	upperStr($0)	英文转大写
-jawbreaker	lowerStr	func	(string.text) → string	lowerStr($0)	英文转小写
-jawbreaker	trimStr	func	(string.text) → string	trimStr($0)	去掉首尾的空格 · 换行
-jawbreaker	startsWith	func	(string.text, string.text2) → bit	startsWith($0)	s 以 t 开头时为 1
-jawbreaker	endsWith	func	(string.text, string.text2) → bit	endsWith($0)	s 以 t 结尾时为 1
-jawbreaker	toInt	func	(string.text) → int	toInt($0)	字符串 → int (不是数字则为 0)
-jawbreaker	toFloat	func	(string.text) → float	toFloat($0)	字符串 → float (不是数字则为 0)
-jawbreaker	splitStr	func	(string.text, string.sep) → list	splitStr($0)	按分隔符拆分成的 list — 只能直接放入列表变量
-jawbreaker	joinStr	func	(list.items, string.sep) → string	joinStr($0)	用 sep 连接列表 · compound 的项
-jawbreaker	toJson	func	(any.value) → string	toJson($0)	把值变成 JSON 文本 (与 genJson 相同)
-jawbreaker	fromJson	func	(string.text) → compound	fromJson($0)	JSON 文本 → compound ({ } → [["名称", 值], …] · 最外层不是数组则 [值])
-jawbreaker	urlEncode	func	(string.text) → string	urlEncode($0)	变成可放入网址的形式 (%XX)
-jawbreaker	urlDecode	func	(string.text) → string	urlDecode($0)	解码 %XX · + (错误处保持原样)
-jawbreaker	base64	func	(string.text) → string	base64($0)	UTF-8 → base64
-jawbreaker	fromBase64	func	(string.text) → string	fromBase64($0)	base64 → 文本 (错误或不是文本则 "")
-jawbreaker	sha256Str	func	(string.text) → string	sha256Str($0)	SHA-256 (64 个十六进制字符)
-jawbreaker	randomToken	func	(int.n) → string	randomToken($0)	用安全随机数生成 n 个十六进制字符 (1 ~ 1024)
+jawbreaker	strLen	func	(string.text="text") → int	strLen("$0text")	字符数
+jawbreaker	subStr	func	(string.text="text", int.from=0, int.n=0) → string	subStr("$0text", 0, 0)	从第 from 个字符开始的 n 个字符
+jawbreaker	charAt	func	(string.text="text", int.n=0) → string	charAt("$0text", 0)	第 n 个字符 (没有则为 "")
+jawbreaker	findStr	func	(string.text="text", string.text2="text2") → int	findStr("$0text", "text2")	t 第一次出现的字符索引 (没有则为 0)
+jawbreaker	replaceStr	func	(string.text="text", string.old="old", string.new="new") → string	replaceStr("$0text", "old", "new")	把所有 old 替换为 new
+jawbreaker	upperStr	func	(string.text="text") → string	upperStr("$0text")	英文转大写
+jawbreaker	lowerStr	func	(string.text="text") → string	lowerStr("$0text")	英文转小写
+jawbreaker	trimStr	func	(string.text="text") → string	trimStr("$0text")	去掉首尾的空格 · 换行
+jawbreaker	startsWith	func	(string.text="text", string.text2="text2") → bit	startsWith("$0text", "text2")	s 以 t 开头时为 1
+jawbreaker	endsWith	func	(string.text="text", string.text2="text2") → bit	endsWith("$0text", "text2")	s 以 t 结尾时为 1
+jawbreaker	toInt	func	(string.text="text") → int	toInt("$0text")	字符串 → int (不是数字则为 0)
+jawbreaker	toFloat	func	(string.text="text") → float	toFloat("$0text")	字符串 → float (不是数字则为 0)
+jawbreaker	splitStr	func	(string.text="text", string.sep="sep") → list	splitStr("$0text", "sep")	按分隔符拆分成的 list — 只能直接放入列表变量
+jawbreaker	joinStr	func	(list.items=[], string.sep="sep") → string	joinStr([$0], "sep")	用 sep 连接列表 · compound 的项
+jawbreaker	toJson	func	(any.value=0) → string	toJson($00)	把值变成 JSON 文本 (与 genJson 相同)
+jawbreaker	fromJson	func	(string.text="text") → compound	fromJson("$0text")	JSON 文本 → compound ({ } → [["名称", 值], …] · 最外层不是数组则 [值])
+jawbreaker	urlEncode	func	(string.text="text") → string	urlEncode("$0text")	变成可放入网址的形式 (%XX)
+jawbreaker	urlDecode	func	(string.text="text") → string	urlDecode("$0text")	解码 %XX · + (错误处保持原样)
+jawbreaker	base64	func	(string.text="text") → string	base64("$0text")	UTF-8 → base64
+jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	base64 → 文本 (错误或不是文本则 "")
+jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (64 个十六进制字符)
+jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	用安全随机数生成 n 个十六进制字符 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	当前 run 的 id (run call 名称 · 否则为固定十六进制 xxxx-xxxx-xxxx-xxxx)
-jawbreaker	runState	func	(string.id) → int	runState("$0")	run 的状态: 0 运行中 · 1 冻结 · 2 结束 ("id.对象" = 该对象的 run)
-jawbreaker	setVarHouse	builtin	(any.sharedBuffer)	setVarHouse($0);	jawbreaker · 把共享缓冲区 (jaw.share) 设为变量之家 — var house 变量 · C · Python · JS 使用同一块内存 (只一次)
-jawbreaker	share	func	(any.bytes) → data	share($0)	共享缓冲区 (填 0 · 大小固定 · 与 C jb_buf · Python memoryview · JS ArrayBuffer 无复制共用内存)
-jawbreaker	transmittToOther	builtin	(string.id, any.value, any.type)	transmittToOther("$0", , string);	jawbreaker · 传送 — 值 = 变量 · 表达式 · 省略类型则为 string · 其他文件 · C · Python · JS 用 isTmed · TmCn 接收 (每个 id 最新)
-jawbreaker	setClass	builtin	(string.id)	setClass("$0");	jawbreaker · 载入类 — 部件 run 启动 · 每个名称一个
-jawbreaker	hookClass	builtin	(string.id)	hookClass("$0") to ("");	jawbreaker · 把类挂到对象 — 仅在该对象存在时
-jawbreaker	runClass	builtin	(string.id)	runClass("$0");	jawbreaker · 像函数一样立即把部件 run 各运行一次
-jawbreaker	belongToClass	builtin	(string.id)	belongToClass("$0");	jawbreaker · 把 run 设为类的部件 (run 内顶部)
-jawbreaker	isTmed	func	(string.id) → bit	isTmed("$0")	接收: 有未读则为 1
-jawbreaker	TmCn	func	(string.id, any.type) → 该类型	TmCn("$0", string)	接收: 最新的值 (标为已读 · 类型不同则报错 · 省略类型则为 string)
+jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 的状态: 0 运行中 · 1 冻结 · 2 结束 ("id.对象" = 该对象的 run)
+jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 把共享缓冲区 (jaw.share) 设为变量之家 — var house 变量 · C · Python · JS 使用同一块内存 (只一次)
+jawbreaker	share	func	(any.bytes=0) → data	share($00)	共享缓冲区 (填 0 · 大小固定 · 与 C jb_buf · Python memoryview · JS ArrayBuffer 无复制共用内存)
+jawbreaker	transmittToOther	builtin	(string.id="id", any.value=0, any.type=string)	transmittToOther("$0", , string);	jawbreaker · 传送 — 值 = 变量 · 表达式 · 省略类型则为 string · 其他文件 · C · Python · JS 用 isTmed · TmCn 接收 (每个 id 最新)
+jawbreaker	setClass	builtin	(string.id="id")	setClass("$0");	jawbreaker · 载入类 — 部件 run 启动 · 每个名称一个
+jawbreaker	hookClass	builtin	(string.id="id")	hookClass("$0") to ("");	jawbreaker · 把类挂到对象 — 仅在该对象存在时
+jawbreaker	runClass	builtin	(string.id="id")	runClass("$0");	jawbreaker · 像函数一样立即把部件 run 各运行一次
+jawbreaker	belongToClass	builtin	(string.id="id")	belongToClass("$0");	jawbreaker · 把 run 设为类的部件 (run 内顶部)
+jawbreaker	isTmed	func	(string.id="id") → bit	isTmed("$0")	接收: 有未读则为 1
+jawbreaker	TmCn	func	(string.id="id", any.type=string) → 该类型	TmCn("$0", string)	接收: 最新的值 (标为已读 · 类型不同则报错 · 省略类型则为 string)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 当前年份 (如 2026)
 jawbreaker	nowYear	var	int	nowYear	jawbreaker · 当前年份 (如 2026)
 jawbreaker	nowMonth	var	int	nowMonth	jawbreaker · 当前月份 (1 ~ 12)
@@ -105,36 +105,36 @@ jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒�
 jawbreaker	nowTime	var	float	nowTime	jawbreaker · 自 1970-01-01 UTC 起的秒数 (小数 = 毫秒)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 当前时差 (小时 · 起初为本机时区)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 当前时差 (小时 · 起初为本机时区)
-jawbreaker	isKeyInput	func	(string.key) → bit	isKeyInput("$0")	jawbreaker · 按住该键时为 1 ("a", "space", "up" …)
-jawbreaker	fileExists	func	(string.path) → bit	fileExists("$0")	jawbreaker · 项目中有该文件 (文件夹) 时为 1
-jawbreaker	log	builtin	(any.value)	log($0);	jawbreaker · 输出到调试日志
-jawbreaker	print	builtin	(any.value)	print($0);	jawbreaker · 输出到调试日志
-jawbreaker	wait	builtin	(int.ms)	wait($0);	jawbreaker · 等待 ms 毫秒
+jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 按住该键时为 1 ("a", "space", "up" …)
+jawbreaker	fileExists	func	(string.path="path") → bit	fileExists("$0")	jawbreaker · 项目中有该文件 (文件夹) 时为 1
+jawbreaker	log	builtin	(any.value=0)	log($00);	jawbreaker · 输出到调试日志
+jawbreaker	print	builtin	(any.value=0)	print($00);	jawbreaker · 输出到调试日志
+jawbreaker	wait	builtin	(int.ms=0)	wait($00);	jawbreaker · 等待 ms 毫秒
 jawbreaker	terminate	builtin	()	terminate();$0	jawbreaker · 结束所有正在进行的任务
 jawbreaker	terminateThis	builtin	()	terminateThis();$0	jawbreaker · 只结束这个 run{ }
 jawbreaker	collectGarbage	builtin	()	collectGarbage();$0	jawbreaker · 立即清理内存 (释放缓存)
-jawbreaker	sendto	builtin	(string.path)	sendto("$0");	jawbreaker · 转到该 .jb 文件 — 当前 run 结束 (不再返回)
+jawbreaker	sendto	builtin	(string.path="path")	sendto("$0");	jawbreaker · 转到该 .jb 文件 — 当前 run 结束 (不再返回)
 jawbreaker	break	builtin	()	break();$0	jawbreaker · 跳出最内层 loop (在 loop 外则跳出 if)
 jawbreaker	return	builtin	()	return();$0	jawbreaker · 回到最内层 loop 的开头 (条件检查)
-jawbreaker	returnVal	builtin	(any.value)	returnVal($0);	jawbreaker · 在有返回值的函数中返回该值并退出 (旧的 return(值) 仍可用)
-jawbreaker	goTo	builtin	(int.line)	goTo($0);	jawbreaker · 跳到该行的语句 (当前块或外层块 · 例如返回菜单)
-jawbreaker	label	builtin	(string.name)	label("$0");	jawbreaker · 给这一行起名 (goTo("名称") 跳到这里)
-jawbreaker	setup	builtin	(string.path)	setup("$0");	jawbreaker · 同时运行 .jb 文件 (不等待，直接到下一行)
-jawbreaker	extends	builtin	(string.parent)	extends("$0");	jawbreaker · 写在 run{ } 最上面 (第一行) · 继承父文件的变量 · 函数 · run{ } (同名 func 用自己的)
-jawbreaker	deBug	builtin	(string.path) save as ("id")	deBug("$0");	jawbreaker · 同时运行 .jb 文件 · 出错也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
-jawbreaker	termDebug	builtin	(string.id)	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
-jawbreaker	breakRun	builtin	(string.id)	breakRun("$0");	jawbreaker · 停止该 id 的 run (不再运行 · "id.对象" = 该对象的 run)
-jawbreaker	freezeRun	builtin	(string.id)	freezeRun("$0");	jawbreaker · 冻结该 id 的 run (原地停止 · wait 时间也停止 · 用 reviveRun 继续)
-jawbreaker	reviveRun	builtin	(string.id)	reviveRun("$0");	jawbreaker · 恢复冻结的 run (从冻结处继续)
-jawbreaker	throw	builtin	(string.message)	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
-jawbreaker	timeSetUtc	builtin	(float.hours)	timeSetUtc($0);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
-jawbreaker	setFps	builtin	(float.n)	setFps($0);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
-jawbreaker	setMaxCore	builtin	(int.n)	setMaxCore($0);	jawbreaker · 最大核心数 (仅限 Use 与 run 之间 · 0 = 自动 · 超过电脑核心数则为电脑核心数)
-jawbreaker	setCoreShare	builtin	([int.share, …])	setCoreShare([$0]);	jawbreaker · 核心份额 (仅限 Use 与 run 之间 · run setVirtualCore(k) 的份额 · [] = 自动)
-jawbreaker	copyText	builtin	(string.text)	copyText($0);	jawbreaker · 把文字放到剪贴板
+jawbreaker	returnVal	builtin	(any.value=0)	returnVal($00);	jawbreaker · 在有返回值的函数中返回该值并退出 (旧的 return(值) 仍可用)
+jawbreaker	goTo	builtin	(int.line=0)	goTo($00);	jawbreaker · 跳到该行的语句 (当前块或外层块 · 例如返回菜单)
+jawbreaker	label	builtin	(string.name="name")	label("$0");	jawbreaker · 给这一行起名 (goTo("名称") 跳到这里)
+jawbreaker	setup	builtin	(string.path="path")	setup("$0");	jawbreaker · 同时运行 .jb 文件 (不等待，直接到下一行)
+jawbreaker	extends	builtin	(string.parent="parent")	extends("$0");	jawbreaker · 写在 run{ } 最上面 (第一行) · 继承父文件的变量 · 函数 · run{ } (同名 func 用自己的)
+jawbreaker	deBug	builtin	(string.path="path") save as ("id")	deBug("$0");	jawbreaker · 同时运行 .jb 文件 · 出错也不停止, 留在 id.bugOn · bugMsg · bugLine · bugFile
+jawbreaker	termDebug	builtin	(string.id="id")	termDebug("$0");	jawbreaker · 停止用 deBug 启动的文件并删除该项
+jawbreaker	breakRun	builtin	(string.id="id")	breakRun("$0");	jawbreaker · 停止该 id 的 run (不再运行 · "id.对象" = 该对象的 run)
+jawbreaker	freezeRun	builtin	(string.id="id")	freezeRun("$0");	jawbreaker · 冻结该 id 的 run (原地停止 · wait 时间也停止 · 用 reviveRun 继续)
+jawbreaker	reviveRun	builtin	(string.id="id")	reviveRun("$0");	jawbreaker · 恢复冻结的 run (从冻结处继续)
+jawbreaker	throw	builtin	(string.message="message")	throw("$0");	jawbreaker · 故意产生错误 (在 deBug 启动的文件中则留在该 id)
+jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw.now… 改为 UTC+小时 (-14 ~ 14 · 9 = 韩国)
+jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
+jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 最大核心数 (仅限 Use 与 run 之间 · 0 = 自动 · 超过电脑核心数则为电脑核心数)
+jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · 核心份额 (仅限 Use 与 run 之间 · run setVirtualCore(k) 的份额 · [] = 自动)
+jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
-jawbreaker	textInput	builtin	(bit.on)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
-jawbreaker	setInput	builtin	(string.text)	setInput("$0");	jawbreaker · 替换输入行 · inputDone 归 0
+jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
+jawbreaker	setInput	builtin	(string.text="text")	setInput("$0");	jawbreaker · 替换输入行 · inputDone 归 0
 jawbreaker	inputText	var	string	inputText	jawbreaker · 输入的文字 (含组合中)
 jawbreaker	inputText	var	string	inputText	jawbreaker · 输入的文字 (含组合中)
 jawbreaker	Lang	var	string	Lang	jawbreaker · 启动游戏的人的语言 (ko · en · ja · zh-CN · zh-TW …)
@@ -143,164 +143,164 @@ jawbreaker	maxCore	var	int	maxCore	jawbreaker · 当前使用的核心数
 jawbreaker	maxCore	var	int	maxCore	jawbreaker · 当前使用的核心数
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 后为 1
 jawbreaker	inputDone	var	bit	inputDone	jawbreaker · 按 Enter 后为 1
-jawbreaker	keyClick	builtin	(string.key)	keyClick("$0");	jawbreaker · 如同轻按了一下该键 (1 帧)
-jawbreaker	keyPush	builtin	(string.key)	keyPush("$0");	jawbreaker · 如同一直按住该键 (直到 keyRlse)
-jawbreaker	keyRlse	builtin	(string.key)	keyRlse("$0");	jawbreaker · 松开用 keyPush · keyClick 按下的键
-jawbreaker	setJson	builtin	(string.id, json.value)	setJson($0);	jawbreaker · 把值以 JSON 形式存起来 (compound 等任何值 · 当时的副本)
-jawbreaker	genJson	builtin	(string.path, string.id)	genJson($0);	jawbreaker · 把存起来的 JSON 保存为文件
-jawbreaker	loadJson	builtin	(string.path, string.variable)	loadJson($0);	jawbreaker · 把 JSON 文件读入 compound 变量
-jawbreaker	copyFileData	builtin	(string.path) as ("data 变量")	copyFileData("$0");	jawbreaker · 把项目文件的字节放进 data 变量
-jawbreaker	overWriteFile	builtin	(any.value, string.path)	overWriteFile($0);	jawbreaker · 用值的字节覆盖文件 (与 genJson 相同的位置)
-jawbreaker	openExFile	builtin	(string.types) as ("data 变量")	openExFile("$0") as ("");	jawbreaker · 打开外部文件 (选择窗口 · "png|jpg" · 路径仅 EXE · 类型检查)
-jawbreaker	updateExFile	builtin	(any.value)	updateExFile($0);	jawbreaker · 再次保存到打开的外部文件
-jawbreaker	saveExFile	builtin	(any.value, string.types)	saveExFile($0, "");	jawbreaker · 另存为新的外部文件 (保存窗口 · 路径仅 EXE)
+jawbreaker	keyClick	builtin	(string.key="key")	keyClick("$0");	jawbreaker · 如同轻按了一下该键 (1 帧)
+jawbreaker	keyPush	builtin	(string.key="key")	keyPush("$0");	jawbreaker · 如同一直按住该键 (直到 keyRlse)
+jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · 松开用 keyPush · keyClick 按下的键
+jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 把值以 JSON 形式存起来 (compound 等任何值 · 当时的副本)
+jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 把存起来的 JSON 保存为文件
+jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · 把 JSON 文件读入 compound 变量
+jawbreaker	copyFileData	builtin	(string.path="path") as ("data 变量")	copyFileData("$0");	jawbreaker · 把项目文件的字节放进 data 变量
+jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 用值的字节覆盖文件 (与 genJson 相同的位置)
+jawbreaker	openExFile	builtin	(string.types="types") as ("data 变量")	openExFile("$0") as ("");	jawbreaker · 打开外部文件 (选择窗口 · "png|jpg" · 路径仅 EXE · 类型检查)
+jawbreaker	updateExFile	builtin	(any.value=0)	updateExFile($00);	jawbreaker · 再次保存到打开的外部文件
+jawbreaker	saveExFile	builtin	(any.value=0, string.types="types")	saveExFile($0, "");	jawbreaker · 另存为新的外部文件 (保存窗口 · 路径仅 EXE)
 jawbreaker	exFile	var	string	exFile	jawbreaker · 当前打开的外部文件 (没有则 "")
-jawbreaker	exportFile	builtin	(string.path, string.fileName)	exportFile($0);	jawbreaker · 把该文件混淆后下载到设备
-jawbreaker	openFile	builtin	(string.path)	openFile("$0");	jawbreaker · 选择设备上的文件并导入到该路径 (等待选择)
-Zerver	peerOn	func	(string.name) → bit	peerOn("$0")	Zerver · 连接后端时为 1
-Zerver	peerMsgs	func	(string.name) → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知数
-Zerver	clients	func	(string.name) → int	clients("$0")	Zerver · 服务器: 当前连接数
-Zerver	ping	func	(string.name[, int.conn]) → int	ping("$0")	Zerver · 服务器: 延迟 ms (平均 · 该连接 · -1 = 未知)
-Zerver	stats	func	(string.name) → compound	stats("$0")	Zerver · 服务器数据 [["名称", 值], …] (用 dis 监控)
-Zerver	getHeader	func	(compound.headers, string.name) → string	getHeader($0)	Zerver · 从收到的 HTTP 头 (m[4][3]) 取该值 (没有则 "")
-Zerver	getCookie	func	(compound.headers, string.name) → string	getCookie($0)	Zerver · 收到的 HTTP 头 (m[4][3]) 中的 Cookie 值 (没有则 "")
-Zerver	conns	func	(string.name) → compound	conns("$0")	Zerver · 服务器: [[连接号, "来源", 延迟], …]
-Zerver	connect	builtin	(string.name, string.ws)	connect($0);	Zerver · 通过 WebSocket 连接外部程序 (后端)
-Zerver	spawn	builtin	(string.name, string.command, json.arg)	spawn($0);	Zerver · 启动外部程序并通过标准输入输出连接 (仅 EXE)
-Zerver	emit	builtin	(string.name, string.event, any.value)	emit($0);	Zerver · 向后端发送通知
-Zerver	ask	builtin	(string.name, string.func, json.arg) as ("변수")	ask($0);	Zerver · 调用后端函数并等待回答 (最多 10 秒)
-Zerver	receive	builtin	(string.name) as ("compound 변수")	receive("$0");	Zerver · 等待后端发来的下一个通知 → [名称, 值]
-Zerver	disconnect	builtin	(string.name)	disconnect("$0");	Zerver · 关闭后端连接
-Zerver	reconnect	builtin	(string.name)	reconnect("$0");	Zerver · 以相同地址重新连接 (断开后 · disconnect 后也可)
-Zerver	receiveFor	builtin	(string.name, string.keyOrList) as ("compound 변수")	receiveFor($0);	Zerver · 只等待该键 (通知名 · 服务器上为类型 · 函数 · HTTP 路径) 的内容 — 多个文件分担
-Zerver	handle	builtin	(string.name, string.keyOrList, string.func)	handle($0);	Zerver · 每次收到该键的内容时调用函数(m) — func(compound) string 则用返回的文字回答
-Zerver	host	builtin	(string.name, int.port)	host($0);	Zerver · 打开服务器，接受客户端的 connect (仅 EXE · 所有地址)
-Zerver	start	builtin	(string.name)	start("$0");	Zerver · 按 serverSettings.json 打开服务器 (端口 · 仅本机 · 证书 · 最大数据包 · 每秒 · 同时连接 · 仅 EXE)
-Zerver	hostTls	builtin	(string.name, int.port, string.certPfx, string.password)	hostTls($0);	Zerver · 打开安全服务器 (https · wss · 证书 .pfx 或 PEM (fullchain.pem, privkey.pem) · 仅 EXE)
-Zerver	limit	builtin	(string.name, int.maxBytes, int.perSec)	limit($0);	Zerver · 保护服务器: 正文 · 消息最大字节 · 每秒连接 · 消息 (0 = 默认 · 不限)
-Zerver	route	builtin	(string.name, string.gETPath)	route($0);	Zerver · 服务器: 设定要接收的 HTTP 路径 (其他 404 · "/api/*" = 其下全部)
-Zerver	serve	builtin	(string.name, string.text, string.folder)	serve($0);	Zerver · 服务器: 以该路径发送文件夹的文件 (index.html · 304 · 仅 EXE)
-Zerver	cors	builtin	(string.name, string.https)	cors($0);	Zerver · 服务器: 允许读取的网页地址 (CORS · "*" = 任何人 · "" = 关闭)
-Zerver	every	builtin	(string.name, string.timer, int.ms)	every($0);	Zerver · 服务器定时器: 每 ms 在 receive 中放入 ["timer", 0, 定时器, 0, 0] (仅 EXE)
-Zerver	after	builtin	(string.name, string.timer, int.ms)	after($0);	Zerver · 服务器定时器: ms 后一次 (仅 EXE)
-Zerver	stopTimer	builtin	(string.name, string.timer)	stopTimer($0);	Zerver · 停止服务器定时器
-Zerver	reply	builtin	(string.name, int.request, any.value)	reply($0);	Zerver · 服务器: 回答收到的 ask
-Zerver	replyErr	builtin	(string.name, int.request, string.message)	replyErr($0);	Zerver · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
-Zerver	respond	builtin	(string.name, int.request, int.status, any.value)	respond($0);	Zerver · 服务器: 以该状态回答 HTTP 请求 (字符串 = text · 其他 = JSON)
-Zerver	setHeader	builtin	(string.name, int.request, string.headerName, string.value)	setHeader($0);	Zerver · 服务器: 给 HTTP 应答加头 (Set-Cookie · Location 等 · 多次 = 多行)
-Zerver	emitTo	builtin	(string.name, int.conn, string.event, any.value)	emitTo($0);	Zerver · 服务器: 只向一个客户端发送通知
-Zerver	setId	builtin	(string.name, int.conn, string.id)	setId($0);	Zerver · 服务器: 给连接加 id (/list · /kick · /banid · 已封则断开)
-Zerver	kick	builtin	(string.name, int.conn)	kick($0);	Zerver · 服务器: 踢出
-Zerver	banIp	builtin	(string.name, string.ipOrConn)	banIp($0);	Zerver · 服务器: 封禁 IP (data/bans.json)
-Zerver	banId	builtin	(string.name, string.idOrConn)	banId($0);	Zerver · 服务器: 封禁 id (data/bans.json)
-Zerver	unban	builtin	(string.name, string.iPOrId)	unban($0);	Zerver · 服务器: 解除封禁
-Zerver	idOf	func	(string.name, int.conn) → string	idOf($0)	Zerver · 服务器: setId 设置的 id
-Zerver	bans	func	(string.name) → compound	bans("$0")	Zerver · 服务器: 封禁列表 [["ip" 或 "id", 值], …]
-Zerver	get	builtin	(string.address) as ("변수")	get("$0");	Zerver · 以 GET 调用 Web API → string = 正文 · int = 状态 · compound = [状态, 正文]
-Zerver	request	builtin	(string.method, string.address, any.body, string.headers) as ("변수")	request($0);	Zerver · 调用 Web API (方法 · 地址 · 正文 · 头) → string = 正文 · int = 状态 · compound = [状态, 正文]
-Store	has	func	(string.collection, string.key) → bit	has("$0", "")	Store · 有该键则为 1
-Store	count	func	(string.collection) → int	count("$0")	Store · 键数
-Store	length	func	(string.collection) → int	length("$0")	Store · 追加数
-Store	set	builtin	(string.collection, string.key, any.value)	set($0);	Store · 把值放入键 (已有则替换)
-Store	get	builtin	(string.collection, string.key) as ("변수")	get($0);	Store · 取出 (没有则为默认值)
-Store	remove	builtin	(string.collection, string.key)	remove($0);	Store · 删除键
-Store	keys	builtin	(string.collection) as ("compound 변수")	keys("$0");	Store · 键列表
-Store	append	builtin	(string.collection, any.value)	append($0);	Store · 追加到末尾
-Store	items	builtin	(string.collection) as ("compound 변수")	items("$0");	Store · 所有追加的内容
-Store	clear	builtin	(string.collection)	clear("$0");	Store · 清空集合
-Store	itemsRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加内容的一部分 (从 1 开始 · 负数 = 从末尾)
-Store	keysRange	builtin	(string.collection, int.start, int.count) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 键列表的一部分 (从 1 开始 · 负数 = 从末尾)
-Store	itemAt	builtin	(string.collection, int.number) as ("변수")	itemAt("$0", -1);	Store · 一条追加内容 (-1 = 最后 · 没有则为默认值)
-Store	update	builtin	(string.collection, string.key, string.name, any.value)	update($0);	Store · 只改 [[名称, 值], …] 值中的一项
-Store	flush	builtin	(string.collection)	flush("$0");	Store · 确实写到磁盘 (EXE)
-Neuron	loss	func	(string.model) → float	loss("$0")	Neuron · 平均损失 (最后一轮 · 越小越准)
-Neuron	accuracy	func	(string.model) → float	accuracy("$0")	Neuron · 数据中预测正确的比例 (0 ~ 1 · linear 为 0)
-Neuron	classify	func	(string.model, any.input) → int	classify("$0", [])	Neuron · 预测的类别 (softmax = 从 1 开始 · 单个 sigmoid = 0 · 1)
-Neuron	dataCount	func	(string.model) → int	dataCount("$0")	Neuron · 已加入的数据数
-Neuron	epochCount	func	(string.model) → int	epochCount("$0")	Neuron · 已训练的轮数
-Neuron	setModel	builtin	(string.model, list.sizes, string.hidden, string.output)	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · 创建模型 (层大小 · 隐藏层激活 relu · tanh · sigmoid · 输出 sigmoid · softmax · linear)
-Neuron	addData	builtin	(string.model, any.input, any.answer)	addData("$0", [], 0);	Neuron · 加入数据 (输入 · 答案)
-Neuron	clearData	builtin	(string.model)	clearData("$0");	Neuron · 清除全部数据
-Neuron	setLearnRate	builtin	(string.model, float.rate)	setLearnRate("$0", 0.01);	Neuron · 学习率 (默认 0.01)
-Neuron	setBatch	builtin	(string.model, int.size)	setBatch("$0", 32);	Neuron · 小批量大小 (默认 32)
-Neuron	setSeed	builtin	(int.seed)	setSeed($0);	Neuron · 随机种子 (相同则结果相同)
-Neuron	train	builtin	(string.model, int.epochs)	train("$0", 100);	Neuron · 用已加入的数据训练那么多轮
-Neuron	predict	builtin	(string.model, any.input) as ("变量")	predict("$0", []) as ("out");	Neuron · 预测 (list · compound = 全部输出 · float = 第一个输出)
-Neuron	exportModel	builtin	(string.model) as ("变量")	exportModel("$0") as ("s");	Neuron · 模型 → JSON 文本
-Neuron	importModel	builtin	(string.model, string.text)	importModel("$0", s);	Neuron · JSON 文本 → 模型
-Neuron	removeModel	builtin	(string.model)	removeModel("$0");	Neuron · 删除模型
-Neuron	valLoss	func	(string.model) → float	valLoss("$0")	Neuron · 验证数据的平均损失 (最后一轮 · 没有则 -1)
-Neuron	metric	func	(string.model, string.name, string.set) → float	metric("$0", "r2", "val")	Neuron · 指标 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区间) / train · val · all (原始单位)
-Neuron	coef	func	(string.model, string.term, string.what) → float	coef("$0", "x1", "p")	Neuron · 回归某一项的值 — coef · se · t · p · lo · hi
-Neuron	isStopped	func	(string.model) → bit	isStopped("$0")	Neuron · 因提前停止而停下则为 1
-Neuron	loadCsv	builtin	(string.model, string.path, any.inputCols, any.answerCols)	loadCsv("$0", "data.csv", "x1,x2", "y");	Neuron · 读取 CSV (列 = "名称,名称" · [编号, …] · 自动识别表头 · 跳过空格 · NA 行)
-Neuron	predictCsv	builtin	(string.model, string.path, any.inputCols, string.outPath)	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐行预测 CSV 并加上 pred 列写出 · 集成时另加 pred_lo · pred_hi
-Neuron	setNormalize	builtin	(string.model, bit.on)	setNormalize("$0", true);	Neuron · 归一化 开 / 关 (默认开 · 输入和 linear 答案)
-Neuron	setValidation	builtin	(string.model, float.ratio)	setValidation("$0", 0.2);	Neuron · 验证比例 (0 ~ 0.9 · 打乱后划分)
-Neuron	setL2	builtin	(string.model, float.strength)	setL2("$0", 0.0001);	Neuron · L2 正则化强度 (让权重变小 · 0 = 关)
-Neuron	setEarlyStop	builtin	(string.model, int.patience)	setEarlyStop("$0", 20);	Neuron · 验证损失在那么多轮内没有改善就停止并回到最好的权重
-Neuron	history	builtin	(string.model) as ("compound 变量")	history("$0") as ("h");	Neuron · 训练记录 [[轮, 损失, 验证损失], …]
-Neuron	setEnsemble	builtin	(string.model, int.members)	setEnsemble("$0", 5);	Neuron · 成员数 (2 ~ 50 · 0 = 关闭) · 自助法集成 → 预测区间
-Neuron	setInterval	builtin	(string.model, float.level)	setInterval("$0", 0.95);	Neuron · 预测区间水平 (默认 0.95)
-Neuron	crossValidate	builtin	(string.model, int.folds, int.epochs) as ("compound 变量")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 折交叉验证 → [["r2", 平均], ["r2Sd", 标准差], …] (原模型不变)
-Neuron	predictInterval	builtin	(string.model, any.input) as ("list 变量")	predictInterval("$0", []) as ("pi");	Neuron · 预测区间 [平均, 下限, 上限] (linear + 集成)
-Neuron	setRegression	builtin	(string.model, int.inputs, int.degree)	setRegression("$0", 1, 2);	Neuron · 回归 (最小二乘) · 输入数 · 次数 (1 直线 · 2 曲线 · ~5) · 用 nn.train("m", 1) 拟合
-Neuron	setInteraction	builtin	(string.model, bit.on)	setInteraction("$0", 1);	Neuron · 回归加入交互项 x_i*x_j (1 = 开)
-Neuron	setRobust	builtin	(string.model, bit.on)	setRobust("$0", 1);	Neuron · 回归的稳健标准误 HC3 (1 = 开)
-Neuron	summary	builtin	(string.model) as ("compound 变量")	summary("$0") as ("s");	Neuron · 回归结果 → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
-Neuron	optimum	builtin	(string.model, string.input) as ("list 变量")	optimum("$0", "x1") as ("o");	Neuron · 二次回归的顶点 [x*, 下, 上, 标准误, 1 最大 · -1 最小]
-Neuron	meanInterval	builtin	(string.model, any.input) as ("list 变量")	meanInterval("$0", []) as ("ci");	Neuron · 均值的置信区间 [均值, 下, 上] (回归 · 集成)
-Neuron	setSplit	builtin	(string.model, string.mode)	setSplit("$0", "group");	Neuron · 划分 — random · group (按整组) · time (按顺序) · auto
-Neuron	setGroup	builtin	(string.model, any.group)	setGroup("$0", "A");	Neuron · 之后 addData 的分组 ("" = 无)
-Neuron	setGroupColumn	builtin	(string.model, any.column)	setGroupColumn("$0", "group");	Neuron · loadCsv 把这一列读作分组
-Neuron	importance	builtin	(string.model, string.set, int.repeats) as ("compound 变量")	importance("$0", "val", 10) as ("imp");	Neuron · 置换重要性 → [["names", …], ["increase", …], ["sd", …]] (数据 · 次数)
+jawbreaker	exportFile	builtin	(string.path="path", string.fileName="fileName")	exportFile("$0path", "fileName");	jawbreaker · 把该文件混淆后下载到设备
+jawbreaker	openFile	builtin	(string.path="path")	openFile("$0");	jawbreaker · 选择设备上的文件并导入到该路径 (等待选择)
+Zerver	peerOn	func	(string.name="name") → bit	peerOn("$0")	Zerver · 连接后端时为 1
+Zerver	peerMsgs	func	(string.name="name") → int	peerMsgs("$0")	Zerver · 尚未 receive 的通知数
+Zerver	clients	func	(string.name="name") → int	clients("$0")	Zerver · 服务器: 当前连接数
+Zerver	ping	func	(string.name="name"[, int.conn=0]) → int	ping("$0")	Zerver · 服务器: 延迟 ms (平均 · 该连接 · -1 = 未知)
+Zerver	stats	func	(string.name="name") → compound	stats("$0")	Zerver · 服务器数据 [["名称", 值], …] (用 dis 监控)
+Zerver	getHeader	func	(compound.headers=0, string.name="name") → string	getHeader($00, "name")	Zerver · 从收到的 HTTP 头 (m[4][3]) 取该值 (没有则 "")
+Zerver	getCookie	func	(compound.headers=0, string.name="name") → string	getCookie($00, "name")	Zerver · 收到的 HTTP 头 (m[4][3]) 中的 Cookie 值 (没有则 "")
+Zerver	conns	func	(string.name="name") → compound	conns("$0")	Zerver · 服务器: [[连接号, "来源", 延迟], …]
+Zerver	connect	builtin	(string.name="name", string.ws="ws")	connect("$0name", "ws");	Zerver · 通过 WebSocket 连接外部程序 (后端)
+Zerver	spawn	builtin	(string.name="name", string.command="command", json.arg={})	spawn("$0name", "command", {});	Zerver · 启动外部程序并通过标准输入输出连接 (仅 EXE)
+Zerver	emit	builtin	(string.name="name", string.event="event", any.value=0)	emit("$0name", "event", 0);	Zerver · 向后端发送通知
+Zerver	ask	builtin	(string.name="name", string.func="func", json.arg={}) as ("변수")	ask("$0name", "func", {});	Zerver · 调用后端函数并等待回答 (最多 10 秒)
+Zerver	receive	builtin	(string.name="name") as ("compound 변수")	receive("$0");	Zerver · 等待后端发来的下一个通知 → [名称, 值]
+Zerver	disconnect	builtin	(string.name="name")	disconnect("$0");	Zerver · 关闭后端连接
+Zerver	reconnect	builtin	(string.name="name")	reconnect("$0");	Zerver · 以相同地址重新连接 (断开后 · disconnect 后也可)
+Zerver	receiveFor	builtin	(string.name="name", string.keyOrList="keyOrList") as ("compound 변수")	receiveFor("$0name", "keyOrList");	Zerver · 只等待该键 (通知名 · 服务器上为类型 · 函数 · HTTP 路径) 的内容 — 多个文件分担
+Zerver	handle	builtin	(string.name="name", string.keyOrList="keyOrList", string.func="func")	handle("$0name", "keyOrList", "func");	Zerver · 每次收到该键的内容时调用函数(m) — func(compound) string 则用返回的文字回答
+Zerver	host	builtin	(string.name="name", int.port=0)	host("$0name", 0);	Zerver · 打开服务器，接受客户端的 connect (仅 EXE · 所有地址)
+Zerver	start	builtin	(string.name="name")	start("$0");	Zerver · 按 serverSettings.json 打开服务器 (端口 · 仅本机 · 证书 · 最大数据包 · 每秒 · 同时连接 · 仅 EXE)
+Zerver	hostTls	builtin	(string.name="name", int.port=0, string.certPfx="certPfx", string.password="password")	hostTls("$0name", 0, "certPfx", "password");	Zerver · 打开安全服务器 (https · wss · 证书 .pfx 或 PEM (fullchain.pem, privkey.pem) · 仅 EXE)
+Zerver	limit	builtin	(string.name="name", int.maxBytes=0, int.perSec=0)	limit("$0name", 0, 0);	Zerver · 保护服务器: 正文 · 消息最大字节 · 每秒连接 · 消息 (0 = 默认 · 不限)
+Zerver	route	builtin	(string.name="name", string.gETPath="gETPath")	route("$0name", "gETPath");	Zerver · 服务器: 设定要接收的 HTTP 路径 (其他 404 · "/api/*" = 其下全部)
+Zerver	serve	builtin	(string.name="name", string.text="text", string.folder="folder")	serve("$0name", "text", "folder");	Zerver · 服务器: 以该路径发送文件夹的文件 (index.html · 304 · 仅 EXE)
+Zerver	cors	builtin	(string.name="name", string.https="https")	cors("$0name", "https");	Zerver · 服务器: 允许读取的网页地址 (CORS · "*" = 任何人 · "" = 关闭)
+Zerver	every	builtin	(string.name="name", string.timer="timer", int.ms=0)	every("$0name", "timer", 0);	Zerver · 服务器定时器: 每 ms 在 receive 中放入 ["timer", 0, 定时器, 0, 0] (仅 EXE)
+Zerver	after	builtin	(string.name="name", string.timer="timer", int.ms=0)	after("$0name", "timer", 0);	Zerver · 服务器定时器: ms 后一次 (仅 EXE)
+Zerver	stopTimer	builtin	(string.name="name", string.timer="timer")	stopTimer("$0name", "timer");	Zerver · 停止服务器定时器
+Zerver	reply	builtin	(string.name="name", int.request=0, any.value=0)	reply("$0name", 0, 0);	Zerver · 服务器: 回答收到的 ask
+Zerver	replyErr	builtin	(string.name="name", int.request=0, string.message="message")	replyErr("$0name", 0, "message");	Zerver · 服务器: 以错误回答收到的 ask (该客户端的那一行出错)
+Zerver	respond	builtin	(string.name="name", int.request=0, int.status=0, any.value=0)	respond("$0name", 0, 0, 0);	Zerver · 服务器: 以该状态回答 HTTP 请求 (字符串 = text · 其他 = JSON)
+Zerver	setHeader	builtin	(string.name="name", int.request=0, string.headerName="headerName", string.value="value")	setHeader("$0name", 0, "headerName", "value");	Zerver · 服务器: 给 HTTP 应答加头 (Set-Cookie · Location 等 · 多次 = 多行)
+Zerver	emitTo	builtin	(string.name="name", int.conn=0, string.event="event", any.value=0)	emitTo("$0name", 0, "event", 0);	Zerver · 服务器: 只向一个客户端发送通知
+Zerver	setId	builtin	(string.name="name", int.conn=0, string.id="id")	setId("$0name", 0, "id");	Zerver · 服务器: 给连接加 id (/list · /kick · /banid · 已封则断开)
+Zerver	kick	builtin	(string.name="name", int.conn=0)	kick("$0name", 0);	Zerver · 服务器: 踢出
+Zerver	banIp	builtin	(string.name="name", string.ipOrConn="ipOrConn")	banIp("$0name", "ipOrConn");	Zerver · 服务器: 封禁 IP (data/bans.json)
+Zerver	banId	builtin	(string.name="name", string.idOrConn="idOrConn")	banId("$0name", "idOrConn");	Zerver · 服务器: 封禁 id (data/bans.json)
+Zerver	unban	builtin	(string.name="name", string.iPOrId="iPOrId")	unban("$0name", "iPOrId");	Zerver · 服务器: 解除封禁
+Zerver	idOf	func	(string.name="name", int.conn=0) → string	idOf("$0name", 0)	Zerver · 服务器: setId 设置的 id
+Zerver	bans	func	(string.name="name") → compound	bans("$0")	Zerver · 服务器: 封禁列表 [["ip" 或 "id", 值], …]
+Zerver	get	builtin	(string.address="address") as ("변수")	get("$0");	Zerver · 以 GET 调用 Web API → string = 正文 · int = 状态 · compound = [状态, 正文]
+Zerver	request	builtin	(string.method="method", string.address="address", any.body=0, string.headers="headers") as ("변수")	request("$0method", "address", 0, "headers");	Zerver · 调用 Web API (方法 · 地址 · 正文 · 头) → string = 正文 · int = 状态 · compound = [状态, 正文]
+Store	has	func	(string.collection="collection", string.key="key") → bit	has("$0", "")	Store · 有该键则为 1
+Store	count	func	(string.collection="collection") → int	count("$0")	Store · 键数
+Store	length	func	(string.collection="collection") → int	length("$0")	Store · 追加数
+Store	set	builtin	(string.collection="collection", string.key="key", any.value=0)	set("$0collection", "key", 0);	Store · 把值放入键 (已有则替换)
+Store	get	builtin	(string.collection="collection", string.key="key") as ("변수")	get("$0collection", "key");	Store · 取出 (没有则为默认值)
+Store	remove	builtin	(string.collection="collection", string.key="key")	remove("$0collection", "key");	Store · 删除键
+Store	keys	builtin	(string.collection="collection") as ("compound 변수")	keys("$0");	Store · 键列表
+Store	append	builtin	(string.collection="collection", any.value=0)	append("$0collection", 0);	Store · 追加到末尾
+Store	items	builtin	(string.collection="collection") as ("compound 변수")	items("$0");	Store · 所有追加的内容
+Store	clear	builtin	(string.collection="collection")	clear("$0");	Store · 清空集合
+Store	itemsRange	builtin	(string.collection="collection", int.start=1, int.count=20) as ("compound 변수")	itemsRange("$0", 1, 20);	Store · 追加内容的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	keysRange	builtin	(string.collection="collection", int.start=1, int.count=20) as ("compound 변수")	keysRange("$0", 1, 20);	Store · 键列表的一部分 (从 1 开始 · 负数 = 从末尾)
+Store	itemAt	builtin	(string.collection="collection", int.number=-1) as ("변수")	itemAt("$0", -1);	Store · 一条追加内容 (-1 = 最后 · 没有则为默认值)
+Store	update	builtin	(string.collection="collection", string.key="key", string.name="name", any.value=0)	update("$0collection", "key", "name", 0);	Store · 只改 [[名称, 值], …] 值中的一项
+Store	flush	builtin	(string.collection="collection")	flush("$0");	Store · 确实写到磁盘 (EXE)
+Neuron	loss	func	(string.model="model") → float	loss("$0")	Neuron · 平均损失 (最后一轮 · 越小越准)
+Neuron	accuracy	func	(string.model="model") → float	accuracy("$0")	Neuron · 数据中预测正确的比例 (0 ~ 1 · linear 为 0)
+Neuron	classify	func	(string.model="model", any.input=[]) → int	classify("$0", [])	Neuron · 预测的类别 (softmax = 从 1 开始 · 单个 sigmoid = 0 · 1)
+Neuron	dataCount	func	(string.model="model") → int	dataCount("$0")	Neuron · 已加入的数据数
+Neuron	epochCount	func	(string.model="model") → int	epochCount("$0")	Neuron · 已训练的轮数
+Neuron	setModel	builtin	(string.model="model", list.sizes=[2, 8, 1], string.hidden="tanh", string.output="sigmoid")	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · 创建模型 (层大小 · 隐藏层激活 relu · tanh · sigmoid · 输出 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model="model", any.input=[], any.answer=0)	addData("$0", [], 0);	Neuron · 加入数据 (输入 · 答案)
+Neuron	clearData	builtin	(string.model="model")	clearData("$0");	Neuron · 清除全部数据
+Neuron	setLearnRate	builtin	(string.model="model", float.rate=0.01)	setLearnRate("$0", 0.01);	Neuron · 学习率 (默认 0.01)
+Neuron	setBatch	builtin	(string.model="model", int.size=32)	setBatch("$0", 32);	Neuron · 小批量大小 (默认 32)
+Neuron	setSeed	builtin	(int.seed=0)	setSeed($00);	Neuron · 随机种子 (相同则结果相同)
+Neuron	train	builtin	(string.model="model", int.epochs=100)	train("$0", 100);	Neuron · 用已加入的数据训练那么多轮
+Neuron	predict	builtin	(string.model="model", any.input=[]) as ("变量")	predict("$0", []) as ("out");	Neuron · 预测 (list · compound = 全部输出 · float = 第一个输出)
+Neuron	exportModel	builtin	(string.model="model") as ("变量")	exportModel("$0") as ("s");	Neuron · 模型 → JSON 文本
+Neuron	importModel	builtin	(string.model="model", string.text=s)	importModel("$0", s);	Neuron · JSON 文本 → 模型
+Neuron	removeModel	builtin	(string.model="model")	removeModel("$0");	Neuron · 删除模型
+Neuron	valLoss	func	(string.model="model") → float	valLoss("$0")	Neuron · 验证数据的平均损失 (最后一轮 · 没有则 -1)
+Neuron	metric	func	(string.model="model", string.name="r2", string.set="val") → float	metric("$0", "r2", "val")	Neuron · 指标 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区间) / train · val · all (原始单位)
+Neuron	coef	func	(string.model="model", string.term="x1", string.what="p") → float	coef("$0", "x1", "p")	Neuron · 回归某一项的值 — coef · se · t · p · lo · hi
+Neuron	isStopped	func	(string.model="model") → bit	isStopped("$0")	Neuron · 因提前停止而停下则为 1
+Neuron	loadCsv	builtin	(string.model="model", string.path="data.csv", any.inputCols="x1, any.answerCols=x2")	loadCsv("$0", "data.csv", "x1, x2");	Neuron · 读取 CSV (列 = "名称,名称" · [编号, …] · 自动识别表头 · 跳过空格 · NA 行)
+Neuron	predictCsv	builtin	(string.model="model", string.path="path", any.inputCols=0, string.outPath="outPath")	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐行预测 CSV 并加上 pred 列写出 · 集成时另加 pred_lo · pred_hi
+Neuron	setNormalize	builtin	(string.model="model", bit.on=true)	setNormalize("$0", true);	Neuron · 归一化 开 / 关 (默认开 · 输入和 linear 答案)
+Neuron	setValidation	builtin	(string.model="model", float.ratio=0.2)	setValidation("$0", 0.2);	Neuron · 验证比例 (0 ~ 0.9 · 打乱后划分)
+Neuron	setL2	builtin	(string.model="model", float.strength=0.0001)	setL2("$0", 0.0001);	Neuron · L2 正则化强度 (让权重变小 · 0 = 关)
+Neuron	setEarlyStop	builtin	(string.model="model", int.patience=20)	setEarlyStop("$0", 20);	Neuron · 验证损失在那么多轮内没有改善就停止并回到最好的权重
+Neuron	history	builtin	(string.model="model") as ("compound 变量")	history("$0") as ("h");	Neuron · 训练记录 [[轮, 损失, 验证损失], …]
+Neuron	setEnsemble	builtin	(string.model="model", int.members=5)	setEnsemble("$0", 5);	Neuron · 成员数 (2 ~ 50 · 0 = 关闭) · 自助法集成 → 预测区间
+Neuron	setInterval	builtin	(string.model="model", float.level=0.95)	setInterval("$0", 0.95);	Neuron · 预测区间水平 (默认 0.95)
+Neuron	crossValidate	builtin	(string.model="model", int.folds=5, int.epochs=300) as ("compound 变量")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 折交叉验证 → [["r2", 平均], ["r2Sd", 标准差], …] (原模型不变)
+Neuron	predictInterval	builtin	(string.model="model", any.input=[]) as ("list 变量")	predictInterval("$0", []) as ("pi");	Neuron · 预测区间 [平均, 下限, 上限] (linear + 集成)
+Neuron	setRegression	builtin	(string.model="model", int.inputs=1, int.degree=2)	setRegression("$0", 1, 2);	Neuron · 回归 (最小二乘) · 输入数 · 次数 (1 直线 · 2 曲线 · ~5) · 用 nn.train("m", 1) 拟合
+Neuron	setInteraction	builtin	(string.model="model", bit.on=1)	setInteraction("$0", 1);	Neuron · 回归加入交互项 x_i*x_j (1 = 开)
+Neuron	setRobust	builtin	(string.model="model", bit.on=1)	setRobust("$0", 1);	Neuron · 回归的稳健标准误 HC3 (1 = 开)
+Neuron	summary	builtin	(string.model="model") as ("compound 变量")	summary("$0") as ("s");	Neuron · 回归结果 → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model="model", string.input="x1") as ("list 变量")	optimum("$0", "x1") as ("o");	Neuron · 二次回归的顶点 [x*, 下, 上, 标准误, 1 最大 · -1 最小]
+Neuron	meanInterval	builtin	(string.model="model", any.input=[]) as ("list 变量")	meanInterval("$0", []) as ("ci");	Neuron · 均值的置信区间 [均值, 下, 上] (回归 · 集成)
+Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0", "group");	Neuron · 划分 — random · group (按整组) · time (按顺序) · auto
+Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 之后 addData 的分组 ("" = 无)
+Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv 把这一列读作分组
+Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 变量")	importance("$0", "val", 10) as ("imp");	Neuron · 置换重要性 → [["names", …], ["increase", …], ["sd", …]] (数据 · 次数)
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 从这一行起数学功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位 · 约 71 位) — 不可撤销
-advMath	setCompCoord	builtin	(string.plane)	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
-advMath	removeCompCoord	builtin	(string.plane)	removeCompCoord("$0");	advMath · 删除复平面
-Graphite	setGrid	builtin	(string.plane, float.step)	setGrid("$0", 1);	Graphite · 刻度间隔 (100 像素 = 一个间隔 · 每 5 个间隔粗线)
-Graphite	setGridAxis	builtin	(string.plane, float.re, float.im)	setGridAxis("$0", 1, 1);	Graphite · 每轴刻度间隔 (横 = 实轴 · 纵 = 虚轴)
-Graphite	setZoom	builtin	(string.plane, float.zoom)	setZoom("$0", 1);	Graphite · 窗口缩放 (2 = 两倍 · 缩小时刻度变疏)
-Graphite	setVector	builtin	(list.from, list.to, string.id, string.plane, color.color)	setVector([0, 0], [1, 1], "$0", "p");	Graphite · 向量 (箭头) · 颜色可省略
-Graphite	removeVector	builtin	(string.plane, string.id)	removeVector("$0", "v");	Graphite · 删除向量
-Graphite	clearVectors	builtin	(string.plane)	clearVectors("$0");	Graphite · 删除全部向量
-Graphite	setPath	builtin	(string.plane, string.id, path.z, color.color)	setPath("p", "$0", z = circle(0, 1));	Graphite · 路径 (箭头 = 方向 · 与 itg 相同的 z = circle · arc · [点]) · 颜色可省略
-Graphite	removePath	builtin	(string.plane, string.id)	removePath("p", "$0");	Graphite · 删除一条路径
-Graphite	clearPaths	builtin	(string.plane)	clearPaths("$0");	Graphite · 删除全部路径
-Graphite	hasVector	builtin	(string.plane, string.id)	hasVector("$0", "v")	Graphite · 向量存在则为 1 (bit)
-Graphite	vectorCount	builtin	(string.plane)	vectorCount("$0")	Graphite · 向量数量 (int)
-Graphite	pathCount	builtin	(string.plane) → int	pathCount("$0")	Graphite · 路径数
-Graphite	zoom	builtin	(string.plane)	zoom("$0")	Graphite · 当前缩放 (float)
-Graphite	setFuncDisplayed	builtin	(string.plane, float.axisY)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 函数图像 (axisY=f(x, a) · x 为横轴 · 不连续处断开)
-Graphite	clearFuncs	builtin	(string.plane)	clearFuncs("$0");	Graphite · 删除全部图像
-advMath	isContinuous	builtin	(float.axisY, float.x0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 处连续则为 1 (bit)
-Graphite	funcCount	builtin	(string.plane)	funcCount("$0")	Graphite · 图像数量 (int)
-Graphite	setDomainColor	builtin	(string.plane, comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · 域着色 (色相 = 辐角 · 亮度 = |w| · 第三个 = 格子像素)
-Graphite	clearDomainColor	builtin	(string.plane)	clearDomainColor("$0");	Graphite · 清除域着色
-Graphite	domainColorAt	builtin	(string.plane, comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · 该点的颜色 "#rrggbb" (string)
-advMath	formula	builtin	(float.expr)	formula($0)	advMath · 式子的文字 (dfc · lim 也可)
-advMath	coefs	builtin	(float.expr)	coefs($0)	advMath · 多项式系数列表 (从高次开始)
-Graphite	showCompCoord	builtin	(string.plane)	showCompCoord("$0");	Graphite · 在专用窗口显示平面 (不用 DisPlayer · 只在变化时重画)
-Graphite	hideCompCoord	builtin	(string.plane)	hideCompCoord("$0");	Graphite · 关闭平面窗口
-advMath	setPoint	builtin	(string.plane, string.name, comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置点 (同名则移动)
-advMath	removePoint	builtin	(string.plane, string.name)	removePoint("$0", "A");	advMath · 删除点
-advMath	clearPoints	builtin	(string.plane)	clearPoints("$0");	advMath · 删除所有点
-advMath	mapPoints	builtin	(string.plane, string.op, comp.w)	mapPoints("$0", "mul", 2);	advMath · 映射所有点 — add · mul · pow · inv · conj · exp · log · sqrt
-advMath	rotatePoints	builtin	(string.plane, float.degrees, comp.center)	rotatePoints("$0", 90, 0);	advMath · 绕中心旋转所有点 (度)
-advMath	mobiusPoints	builtin	(string.plane, comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · 莫比乌斯变换 (az + b) / (cz + d)
-advMath	setField	builtin	(string.plane, list.reRange, list.imRange, list.cells)	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 网格 [实部范围] [虚部范围] [列, 行]
-advMath	fillField	builtin	(string.plane, string.kind, any.param)	fillField("$0", "mandelbrot", 100);	advMath · 计算每个格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
-advMath	exportField	builtin	(string.plane, string.path)	exportField("$0", "out/grid.csv");	advMath · 网格写成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
-advMath	point	func	(string.plane, string.name) → comp	point("$0", "A")	advMath · 点的位置 (comp)
-advMath	pointCount	func	(string.plane) → int	pointCount("$0")	advMath · 点数
-advMath	hasPoint	func	(string.plane, string.name) → bit	hasPoint("$0", "A")	advMath · 该点是否存在
-advMath	dist	func	(string.plane, string.a, string.b) → float	dist("$0", "A", "B")	advMath · 两点距离 |a − b|
-advMath	angle	func	(string.plane, string.name) → float	angle("$0", "A")	advMath · 点的辐角 (度 · −180 ~ 180)
-advMath	fieldAt	func	(string.plane, int.x, int.y) → comp	fieldAt("$0", 0, 0)	advMath · 格子的计算值 f(z)
-advMath	fieldCount	func	(string.plane, int.x, int.y) → int	fieldCount("$0", 0, 0)	advMath · 格子的迭代次数 (mandelbrot · julia · newton)
-advMath	fieldZ	func	(string.plane, int.x, int.y) → comp	fieldZ("$0", 0, 0)	advMath · 格子的位置 z
-advMath	fieldWidth	func	(string.plane) → int	fieldWidth("$0")	advMath · 网格列数
-advMath	fieldHeight	func	(string.plane) → int	fieldHeight("$0")	advMath · 网格行数
-advMath	roots	func	(list.coefficients) → list	roots([1, 0, $0])	advMath · 多项式的根 (系数从高次开始 · comp 列表)
+advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
+advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 删除复平面
+Graphite	setGrid	builtin	(string.plane="plane", float.step=1)	setGrid("$0", 1);	Graphite · 刻度间隔 (100 像素 = 一个间隔 · 每 5 个间隔粗线)
+Graphite	setGridAxis	builtin	(string.plane="plane", float.re=1, float.im=1)	setGridAxis("$0", 1, 1);	Graphite · 每轴刻度间隔 (横 = 实轴 · 纵 = 虚轴)
+Graphite	setZoom	builtin	(string.plane="plane", float.zoom=1)	setZoom("$0", 1);	Graphite · 窗口缩放 (2 = 两倍 · 缩小时刻度变疏)
+Graphite	setVector	builtin	(list.from=[0, 0], list.to=[1, 1], string.id="id", string.plane="p", color.color="#ffffff")	setVector([0, 0], [1, 1], "$0", "p", "#ffffff");	Graphite · 向量 (箭头) · 颜色可省略
+Graphite	removeVector	builtin	(string.plane="plane", string.id="v")	removeVector("$0", "v");	Graphite · 删除向量
+Graphite	clearVectors	builtin	(string.plane="plane")	clearVectors("$0");	Graphite · 删除全部向量
+Graphite	setPath	builtin	(string.plane="p", string.id="id", path.z, color.color="#ffffff")	setPath("p", "$0", z = circle(0, 1), "#ffffff");	Graphite · 路径 (箭头 = 方向 · 与 itg 相同的 z = circle · arc · [点]) · 颜色可省略
+Graphite	removePath	builtin	(string.plane="p", string.id="id")	removePath("p", "$0");	Graphite · 删除一条路径
+Graphite	clearPaths	builtin	(string.plane="plane")	clearPaths("$0");	Graphite · 删除全部路径
+Graphite	hasVector	builtin	(string.plane="plane", string.id="v")	hasVector("$0", "v")	Graphite · 向量存在则为 1 (bit)
+Graphite	vectorCount	builtin	(string.plane="plane")	vectorCount("$0")	Graphite · 向量数量 (int)
+Graphite	pathCount	builtin	(string.plane="plane") → int	pathCount("$0")	Graphite · 路径数
+Graphite	zoom	builtin	(string.plane="plane")	zoom("$0")	Graphite · 当前缩放 (float)
+Graphite	setFuncDisplayed	builtin	(string.plane="plane", float.axisY=0)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 函数图像 (axisY=f(x, a) · x 为横轴 · 不连续处断开)
+Graphite	clearFuncs	builtin	(string.plane="plane")	clearFuncs("$0");	Graphite · 删除全部图像
+advMath	isContinuous	builtin	(float.axisY=0, float.x0=0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 处连续则为 1 (bit)
+Graphite	funcCount	builtin	(string.plane="plane")	funcCount("$0")	Graphite · 图像数量 (int)
+Graphite	setDomainColor	builtin	(string.plane="plane", comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · 域着色 (色相 = 辐角 · 亮度 = |w| · 第三个 = 格子像素)
+Graphite	clearDomainColor	builtin	(string.plane="plane")	clearDomainColor("$0");	Graphite · 清除域着色
+Graphite	domainColorAt	builtin	(string.plane="plane", comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · 该点的颜色 "#rrggbb" (string)
+advMath	formula	builtin	(float.expr=0)	formula($00)	advMath · 式子的文字 (dfc · lim 也可)
+advMath	coefs	builtin	(float.expr=0)	coefs($00)	advMath · 多项式系数列表 (从高次开始)
+Graphite	showCompCoord	builtin	(string.plane="plane")	showCompCoord("$0");	Graphite · 在专用窗口显示平面 (不用 DisPlayer · 只在变化时重画)
+Graphite	hideCompCoord	builtin	(string.plane="plane")	hideCompCoord("$0");	Graphite · 关闭平面窗口
+advMath	setPoint	builtin	(string.plane="plane", string.name="A", comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置点 (同名则移动)
+advMath	removePoint	builtin	(string.plane="plane", string.name="A")	removePoint("$0", "A");	advMath · 删除点
+advMath	clearPoints	builtin	(string.plane="plane")	clearPoints("$0");	advMath · 删除所有点
+advMath	mapPoints	builtin	(string.plane="plane", string.op="mul", comp.w)	mapPoints("$0", "mul", 2);	advMath · 映射所有点 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane="plane", float.degrees=90, comp.center)	rotatePoints("$0", 90, 0);	advMath · 绕中心旋转所有点 (度)
+advMath	mobiusPoints	builtin	(string.plane="plane", comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · 莫比乌斯变换 (az + b) / (cz + d)
+advMath	setField	builtin	(string.plane="plane", list.reRange=[-2, 1], list.imRange=[-1.5, 1.5], list.cells=[300, 200])	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 网格 [实部范围] [虚部范围] [列, 行]
+advMath	fillField	builtin	(string.plane="plane", string.kind="mandelbrot", any.param=100)	fillField("$0", "mandelbrot", 100);	advMath · 计算每个格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportField	builtin	(string.plane="plane", string.path="out/grid.csv")	exportField("$0", "out/grid.csv");	advMath · 网格写成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane="plane", string.name="A") → comp	point("$0", "A")	advMath · 点的位置 (comp)
+advMath	pointCount	func	(string.plane="plane") → int	pointCount("$0")	advMath · 点数
+advMath	hasPoint	func	(string.plane="plane", string.name="A") → bit	hasPoint("$0", "A")	advMath · 该点是否存在
+advMath	dist	func	(string.plane="plane", string.a="A", string.b="B") → float	dist("$0", "A", "B")	advMath · 两点距离 |a − b|
+advMath	angle	func	(string.plane="plane", string.name="A") → float	angle("$0", "A")	advMath · 点的辐角 (度 · −180 ~ 180)
+advMath	fieldAt	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldAt("$0", 0, 0)	advMath · 格子的计算值 f(z)
+advMath	fieldCount	func	(string.plane="plane", int.x=0, int.y=0) → int	fieldCount("$0", 0, 0)	advMath · 格子的迭代次数 (mandelbrot · julia · newton)
+advMath	fieldZ	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldZ("$0", 0, 0)	advMath · 格子的位置 z
+advMath	fieldWidth	func	(string.plane="plane") → int	fieldWidth("$0")	advMath · 网格列数
+advMath	fieldHeight	func	(string.plane="plane") → int	fieldHeight("$0")	advMath · 网格行数
+advMath	roots	func	(list.coefficients=[1, 0, ]) → list	roots([1, 0, $0])	advMath · 多项式的根 (系数从高次开始 · comp 列表)
 advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 留数 (小圆积分 / 2πi · 不论极点阶数 · 本性奇点也可)
 advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 闭合路径) 内部 (零点 − 极点) 数 (辐角原理 · circle · 360° arc · 起点 = 终点的折线)
 advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共轭复数
@@ -308,17 +308,17 @@ advMath	arg	func	(comp.z) → float	arg($0)	advMath · 辐角 (度)
 advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 复指数 e^z
 advMath	log	func	(comp.z) → comp	log($0)	advMath · 复对数 (主值)
 advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 复平方根 (主值)
-advMath	polar	func	(float.r, float.degrees) → comp	polar($0, 90)	advMath · 极坐标 → 复数 r·e^{iθ}
-Locmitt	host	builtin	(int.maxPlayers)	host($0);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
-Locmitt	join	builtin	(string.serial)	join("$0");	Locmitt · 用序列号加入
+advMath	polar	func	(float.r=0, float.degrees=90) → comp	polar($0, 90)	advMath · 极坐标 → 复数 r·e^{iθ}
+Locmitt	host	builtin	(int.maxPlayers=0)	host($00);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
+Locmitt	join	builtin	(string.serial="serial")	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)
-Locmitt	answer	builtin	(string.code) as ("string 변수")	answer($0);	Locmitt · 参加者 · 用代码申请 → 回复代码
-Locmitt	accept	builtin	(string.replyCode)	accept($0);	Locmitt · 房主 · 让回复代码的人加入
-Locmitt	send	builtin	(any.value)	send($0);	Locmitt · 发给所有人
-Locmitt	sendTo	builtin	(int.number, any.value)	sendTo($0);	Locmitt · 发给一个人
+Locmitt	answer	builtin	(string.code="code") as ("string 변수")	answer("$0code");	Locmitt · 参加者 · 用代码申请 → 回复代码
+Locmitt	accept	builtin	(string.replyCode="replyCode")	accept("$0replyCode");	Locmitt · 房主 · 让回复代码的人加入
+Locmitt	send	builtin	(any.value=0)	send($00);	Locmitt · 发给所有人
+Locmitt	sendTo	builtin	(int.number=0, any.value=0)	sendTo($00, 0);	Locmitt · 发给一个人
 Locmitt	receive	builtin	() as ("compound 변수")	receive() as ("$0");	Locmitt · 接收 → [种类, 编号, 值]
 Locmitt	leave	builtin	()	leave();	Locmitt · 离开 (房主 = 关闭房间)
-Locmitt	kick	builtin	(int.number)	kick($0);	Locmitt · 房主 · 踢出
+Locmitt	kick	builtin	(int.number=0)	kick($00);	Locmitt · 房主 · 踢出
 Locmitt	on	var	bit	on	Locmitt · 在房间中为 1
 Locmitt	on	var	bit	on	Locmitt · 在房间中为 1
 Locmitt	isHost	var	bit	isHost	Locmitt · 是房主为 1
@@ -339,217 +339,215 @@ Locmitt	peers	var	compound	peers	Locmitt · 房间中的编号
 Locmitt	peers	var	compound	peers	Locmitt · 房间中的编号
 Locmitt	direct	var	int	direct	Locmitt · 参加者之间直接连接数
 Locmitt	direct	var	int	direct	Locmitt · 参加者之间直接连接数
-DisPlayer	BelongObj	func	(string.id)	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
-DisPlayer	waitF	func	(int.frames)	waitF($0);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
+DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
+DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下
-DisPlayer	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
-DisPlayer	setVsync	func	(bit.on)	setVsync($0);	DisPlayer · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
-DisPlayer	setBright	func	(float.bright)	setBright($0);	DisPlayer · 颜色校正 · 亮度 (1 = 不变)
-DisPlayer	setContrast	func	(float.contrast)	setContrast($0);	DisPlayer · 颜色校正 · 对比度 (1 = 不变)
-DisPlayer	setSaturation	func	(float.saturation)	setSaturation($0);	DisPlayer · 颜色校正 · 饱和度 (1 = 不变 · 0 = 黑白)
-DisPlayer	setWarmth	func	(float.warmth)	setWarmth($0);	DisPlayer · 颜色校正 · 色温 (−1 ~ 1)
-DisPlayer	setGamma	func	(float.gamma)	setGamma($0);	DisPlayer · 颜色校正 · 伽马 (1 = 不变)
-DisPlayer	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	DisPlayer · 颜色校正 · 叠加颜色 (颜色 · 强度)
-DisPlayer	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	DisPlayer · 颜色校正 · 边缘变暗 (强度 · 起始距离)
+DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
+DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
+DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · 颜色校正 · 亮度 (1 = 不变)
+DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · 颜色校正 · 对比度 (1 = 不变)
+DisPlayer	setSaturation	func	(float.saturation=0)	setSaturation($00);	DisPlayer · 颜色校正 · 饱和度 (1 = 不变 · 0 = 黑白)
+DisPlayer	setWarmth	func	(float.warmth=0)	setWarmth($00);	DisPlayer · 颜色校正 · 色温 (−1 ~ 1)
+DisPlayer	setGamma	func	(float.gamma=0)	setGamma($00);	DisPlayer · 颜色校正 · 伽马 (1 = 不变)
+DisPlayer	setTint	func	(color.tint="#ffffff", float.amount=0.3)	setTint("$0", 0.3);	DisPlayer · 颜色校正 · 叠加颜色 (颜色 · 强度)
+DisPlayer	setVignette	func	(float.amount=0, float.start=0.5)	setVignette($0, 0.5);	DisPlayer · 颜色校正 · 边缘变暗 (强度 · 起始距离)
 DisPlayer	resetColor	func	()	resetColor();$0	DisPlayer · 颜色校正 · 关闭全部颜色校正
-DisPlayer	setParticle	func	([float.posX, float.posY], string.id, [float.sx, float.sy], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰尘) — 重力 · 数量 · 力 · 颜色
-DisPlayer	setFog	func	([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · 点雾 (喷出位置 · 方向 · 扩散 · 颜色 · 大小 · 浓度 · 间隔 · 寿命)
-DisPlayer	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	DisPlayer · 雾团图片
-DisPlayer	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	DisPlayer · 雾上浮 (+ 上浮 · − 下沉)
-DisPlayer	setFogWind	func	([float.posX, float.posY])	setFogWind([$0]);	DisPlayer · 推动所有雾的风
-DisPlayer	offFog	func	(string.id)	offFog("$0");	DisPlayer · 停止喷雾
+DisPlayer	setParticle	func	([float.posX=0, float.posY=0], string.id="id", [float.sx=0.1, float.sy=0.1], bit.gravity=true, bit.collider=false, int.count=20, float.force=1, color.colour="#ffb040")	setParticle([$00, 0], "", [0.1, 0.1], true, false, 20, 1, "#ffb040");	DisPlayer · 撒出粒子 (火花 · 灰尘) — 重力 · 数量 · 力 · 颜色
+DisPlayer	setFog	func	([float.posX=0, float.posY=0] | string.followId="followId", [float.dirX=0, float.dirY=40], float.angle=40, color.colour="#dddddd", float.radius=30, float.density=0.6, int.intervalMs=60, int.lifeMs=3000, string.id="id")	setFog([0, 0], [0, 40], 40, "#dddddd", 30, 0.6, 60, 3000, "$0");	DisPlayer · 点雾 (喷出位置 · 方向 · 扩散 · 颜色 · 大小 · 浓度 · 间隔 · 寿命)
+DisPlayer	setFogTexture	func	(string.id="id", string.texture="texture")	setFogTexture("$0", "");	DisPlayer · 雾团图片
+DisPlayer	setFogRise	func	(string.id="id", float.rise=1)	setFogRise("$0", 1);	DisPlayer · 雾上浮 (+ 上浮 · − 下沉)
+DisPlayer	setFogWind	func	([float.windX=0, float.windY=0])	setFogWind([$00, 0]);	DisPlayer · 推动所有雾的风
+DisPlayer	offFog	func	(string.id="id")	offFog("$0");	DisPlayer · 停止喷雾
 DisPlayer	clearFog	func	()	clearFog();	DisPlayer · 清除所有雾
-DisPlayer	setFullscreen	func	(bit.on)	setFullscreen($0);	DisPlayer · 全屏开 · 关（窗口模式在高刷新率下可能略低）
-DisPlayer	setFont	func	(string.path)	setFont("$0");	DisPlayer · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
+DisPlayer	setFullscreen	func	(bit.on=1)	setFullscreen($01);	DisPlayer · 全屏开 · 关（窗口模式在高刷新率下可能略低）
+DisPlayer	setFont	func	(string.path="path")	setFont("$0");	DisPlayer · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此项目中启用对象功能
-DisPlayer	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
-DisPlayer	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改变大小 · obj.Xscale / obj.Yscale = 当前值
-DisPlayer	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-DisPlayer	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[0, 1]" 读到变量中
-DisPlayer	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
-DisPlayer	moveEase	func	(string.id, [float.posX, float.posY], int.type) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 选择曲线移动到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
-DisPlayer	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
-DisPlayer	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
-DisPlayer	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	DisPlayer · 文字位置的锚点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-DisPlayer	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	DisPlayer · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
+DisPlayer	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
+DisPlayer	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改变大小 · obj.Xscale / obj.Yscale = 当前值
+DisPlayer	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改变位置 · obj.Xpos / obj.Ypos = 当前值
+DisPlayer	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[0, 1]" 读到变量中
+DisPlayer	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
+DisPlayer	moveEase	func	(string.id="id", [float.posX=0, float.posY=0], int.type=1) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 选择曲线移动到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
+DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
+DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
+DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 文字位置的锚点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 显示角落的 [screenX, screenY] (默认)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隐藏角落的 [screenX, screenY]
-DisPlayer	setResol	func	(int.shortSide)	setResol($0);	DisPlayer · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
+DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父对象移动时子对象一起移动 (子对象也可以单独移动)
-DisPlayer	setLink	func	(string.id1, string.id2)	setLink("$0", "");	DisPlayer · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
-DisPlayer	removeObj	func	(string.id)	removeObj("$0");	DisPlayer · 删除对象 (子对象保留)
-DisPlayer	cloneObj	func	(string.source, string.newId)	cloneObj($0);	DisPlayer · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
-DisPlayer	escParent	func	(string.id)	escParent("$0");	DisPlayer · 解除父级继承 — 脱离父对象
-DisPlayer	splitParent	func	(string.id)	splitParent("$0");	DisPlayer · 解散父对象的家庭 — 分离所有子对象
-DisPlayer	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	DisPlayer · 绘制顺序 — 越大越靠上 (默认 0)
-DisPlayer	setPIPScene	func	(string.scene, matrix.pos, matrix.size)	setPIPScene($0);	DisPlayer · 场景框 (PIP) — 在 2D 画面的框里画另一个场景 (继续运行 · 接收输入)
-DisPlayer	offPIPScene	func	(string.scene)	offPIPScene($0);	DisPlayer · 关闭场景框
-DisPlayer	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	DisPlayer · 把对象及其子对象的图层上移 n (负数 = 下移)
-DisPlayer	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	DisPlayer · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
-DisPlayer	tagObj	func	(string.id, string.tag)	tagObj($0);	DisPlayer · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
-DisPlayer	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 创建或覆盖圆形对象 · 位置为中心
-DisPlayer	setObjFan	func	([float.posX, float.posY], string.id, float.radius, float.angle, float.pivot, color.color)	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 扇形对象 · 顶点 · 张角 · 朝向
-DisPlayer	setFanAngle	func	(string.id, float.angle)	setFanAngle("$0", 90);	DisPlayer · 只改扇形的张角
-DisPlayer	setFanPivot	func	(string.id, float.pivot)	setFanPivot("$0", 90);	DisPlayer · 只改扇形的朝向
-DisPlayer	setGraph	func	([float.posX, float.posY], [float.width, float.height], string.id, [float.cols, float.rows], list.ratio, float.line, [float.hlX, float.hlY], color.grid, color.cell, color.highlight)	setGraph([0, 0], [400, 200], "$0", [3, 2]);	DisPlayer · 表格 (格子 · 列宽比例 · 高亮)
-DisPlayer	setGraphText	func	(string.id, [float.col, float.row], string.text)	setGraphText("$0", [1, 1], "");	DisPlayer · 表格格子文字
-DisPlayer	setGphCont	func	(string.id, any.content, [float.startCol, float.startRow])	setGphCont("$0", );	DisPlayer · 用矩阵填充表格
-DisPlayer	setGraphGrid	func	(string.id, [float.cols, float.rows])	setGraphGrid("$0", [3, 2]);	DisPlayer · 表格格子数
-DisPlayer	setGraphRatio	func	(string.id, list.ratio)	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 表格列宽比例
-DisPlayer	setGraphLine	func	(string.id, float.line)	setGraphLine("$0", 2);	DisPlayer · 表格线宽
-DisPlayer	setGraphHighlight	func	(string.id, [float.hlX, float.hlY])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 表格高亮格子
-DisPlayer	setGraphColor	func	(string.id, color.grid, color.cell, color.highlight)	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 表格线 · 格子 · 高亮颜色
-DisPlayer	saveAsSvg	func	(string.id, string.path)	saveAsSvg("$0", "image.svg");	DisPlayer · 把对象和子对象存为 SVG
-DisPlayer	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
-DisPlayer	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可见 · 255 不透明
-DisPlayer	setObjRenderable	func	(string.id)	setObjRenderable("$0");	DisPlayer · 随处绘制 (2倍范围外也准备)
-DisPlayer	setObjRenderableOut	func	(string.id)	setObjRenderableOut("$0");	DisPlayer · 取消 setObjRenderable
-DisPlayer	disableObj	func	(string.id)	disableObj("$0");	DisPlayer · 停用 — 不绘制 · 不移动 (子对象也是)
-DisPlayer	enableObj	func	(string.id)	enableObj("$0");	DisPlayer · 重新启用
-DisPlayer	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	DisPlayer · 改变颜色 · 加 for ms 则逐渐变化
-DisPlayer	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-DisPlayer	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	DisPlayer · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
-DisPlayer	rotateObj	func	(string.id, float.angle, int.ms)	rotateObj("$0", 90, 500);	DisPlayer · 在当前角度基础上再旋转指定角度 (度) — 逆时针为 + · 用 ms 毫秒逐渐旋转 (0 = 立即)
-DisPlayer	setRenderLimit	func	(int.radius)	setRenderLimit($0);	DisPlayer · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
-DisPlayer	setTilemap	func	([float.posX, float.posY], string.tilemap)	setTilemap($0);	DisPlayer · 铺设瓦片地图 (.tl) — 地图的 [0, 0] 点 (⌖) 放在 [x, y] · 碰撞体自动生成 (需要 colliders)
+DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
+DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · 删除对象 (子对象保留)
+DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
+DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · 解除父级继承 — 脱离父对象
+DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · 解散父对象的家庭 — 分离所有子对象
+DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · 绘制顺序 — 越大越靠上 (默认 0)
+DisPlayer	ascendObjLayer	func	(string.id="id", int.n=1)	ascendObjLayer("$0", 1);	DisPlayer · 把对象及其子对象的图层上移 n (负数 = 下移)
+DisPlayer	setTxtContent	func	(string.id="id", string.content="content")	setTxtContent("$0", "");	DisPlayer · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
+DisPlayer	tagObj	func	(string.id="id", string.tag="tag")	tagObj("$0id", "tag");	DisPlayer · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
+DisPlayer	setObjCyl	func	([float.posX=0, float.posY=0], string.id="id", float.radius=50, color.color="#ffffff")	setObjCyl([$0, 0], "id", 50, "#ffffff");	DisPlayer · 创建或覆盖圆形对象 · 位置为中心
+DisPlayer	setObjFan	func	([float.posX=0, float.posY=0], string.id="id", float.radius=50, float.angle=90, float.pivot=90, color.color="#ffffff")	setObjFan([$0, 0], "id", 50, 90, 90, "#ffffff");	DisPlayer · 扇形对象 · 顶点 · 张角 · 朝向
+DisPlayer	setFanAngle	func	(string.id="id", float.angle=90)	setFanAngle("$0", 90);	DisPlayer · 只改扇形的张角
+DisPlayer	setFanPivot	func	(string.id="id", float.pivot=90)	setFanPivot("$0", 90);	DisPlayer · 只改扇形的朝向
+DisPlayer	setGraph	func	([float.posX=0, float.posY=0], [float.width=400, float.height=200], string.id="id", [float.cols=3, float.rows=2], list.ratio=[], float.line=0, [float.hlX=0, float.hlY=0], color.grid="#ffffff", color.cell="#ffffff", color.highlight="#ffffff")	setGraph([0, 0], [400, 200], "$0", [3, 2], [], 0, [0, 0], "#ffffff", "#ffffff", "#ffffff");	DisPlayer · 表格 (格子 · 列宽比例 · 高亮)
+DisPlayer	setGraphText	func	(string.id="id", [float.col=1, float.row=1], string.text="text")	setGraphText("$0", [1, 1], "");	DisPlayer · 表格格子文字
+DisPlayer	setGphCont	func	(string.id="id", any.content=0, [float.startCol=0, float.startRow=0])	setGphCont("$0", 0, [0, 0]);	DisPlayer · 用矩阵填充表格
+DisPlayer	setGraphGrid	func	(string.id="id", [float.cols=3, float.rows=2])	setGraphGrid("$0", [3, 2]);	DisPlayer · 表格格子数
+DisPlayer	setGraphRatio	func	(string.id="id", list.ratio=[1, 2, 1])	setGraphRatio("$0", [1, 2, 1]);	DisPlayer · 表格列宽比例
+DisPlayer	setGraphLine	func	(string.id="id", float.line=2)	setGraphLine("$0", 2);	DisPlayer · 表格线宽
+DisPlayer	setGraphHighlight	func	(string.id="id", [float.hlX=1, float.hlY=0])	setGraphHighlight("$0", [1, 0]);	DisPlayer · 表格高亮格子
+DisPlayer	setGraphColor	func	(string.id="id", color.grid="#8a8a8a", color.cell="#1e1e1e", color.highlight="#3a7bd5")	setGraphColor("$0", "#8a8a8a", "#1e1e1e", "#3a7bd5");	DisPlayer · 表格线 · 格子 · 高亮颜色
+DisPlayer	saveAsSvg	func	(string.id="id", string.path="image.svg")	saveAsSvg("$0", "image.svg");	DisPlayer · 把对象和子对象存为 SVG
+DisPlayer	setObjPlg	func	([float.x1=0, float.y1=0], [float.x2=100, float.y2=0], [float.x3=50, float.y3=80], string.id="id", color.color="#ffffff")	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	DisPlayer · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
+DisPlayer	setObjAlpha	func	(string.id="id", int.alpha=128)	setObjAlpha("$0", 128);	DisPlayer · 不透明度 — 0 不可见 · 255 不透明
+DisPlayer	setObjRenderable	func	(string.id="id")	setObjRenderable("$0");	DisPlayer · 随处绘制 (2倍范围外也准备)
+DisPlayer	setObjRenderableOut	func	(string.id="id")	setObjRenderableOut("$0");	DisPlayer · 取消 setObjRenderable
+DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 停用 — 不绘制 · 不移动 (子对象也是)
+DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 重新启用
+DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 改变颜色 · 加 for ms 则逐渐变化
+DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
+DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 在当前角度基础上再旋转指定角度 (度) — 逆时针为 + · 用 ms 毫秒逐渐旋转 (0 = 立即)
+DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
+DisPlayer	setTilemap	func	([float.posX=0, float.posY=0], string.tilemap="tilemap")	setTilemap([$00, 0], "tilemap");	DisPlayer · 铺设瓦片地图 (.tl) — 地图的 [0, 0] 点 (⌖) 放在 [x, y] · 碰撞体自动生成 (需要 colliders)
 DisPlayer	displayX	var	int	displayX	DisPlayer · 显示画面宽度 (屏幕单位)
 DisPlayer	displayX	var	int	displayX	DisPlayer · 显示画面宽度 (屏幕单位)
 DisPlayer	displayY	var	int	displayY	DisPlayer · 显示画面高度 (屏幕单位)
 DisPlayer	displayY	var	int	displayY	DisPlayer · 显示画面高度 (屏幕单位)
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
 DisPlayer	idWidthmode	var	bit	idWidthmode	DisPlayer · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
-obJector	setCube	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱子 (面 id_1 ~ 6 · 1 = 顶 · 2 = x+ · 侧面逆时针 · 6 = 底)
-obJector	setSphere	func	([float.posX, float.posY, float.posZ], [float.diameterX, float.diameterY, float.diameterZ], string.id, color.color)	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
-obJector	setPlane	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, color.color)	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 地板 (朝上 · 面 id_1)
-obJector	setPanel	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], string.id, color.color)	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相对两角 · 正面 id_1 = 第 1 点左下 · 第 2 点右上的一侧 · 背面 id_2)
-obJector	setPolyPanel	func	([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 个顶点的竖立板 (同 dis.setObjPlg)
-obJector	setMesh	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 创建的形状 (每面 id_k)
-obJector	setShape	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.shape, list.values, color.color)	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 形状 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 平滑着色)
-obJector	setLathe	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.radiusHeight, int.sides, color.color)	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 轮廓绕 y 轴旋转生成 (花瓶 · 瓶子)
-obJector	setBlob	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.xYZRadius, int.resolution, color.color)	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 负半径 = 挖去 · 同一 id 再调用 = 动画)
-obJector	setSurface	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.vertices, compound.faces, color.color)	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自定义多边形 (每面 3 个以上顶点 · 平滑着色)
-obJector	setSmooth	func	(string.id, int.level)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑着色 · 1 ~ 4 细分
-obJector	setFaceCurve	func	(string.id, int.face, float.height, int.ease)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 负高度 = 凹陷 · 缓动 = moveEase 编号 0 ~ 6)
-obJector	setModel	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.model)	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每种材质一个面 id_k)
-obJector	setModelPos	func	(string.id, [float.posX, float.posY, float.posZ])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
-obJector	moveModel	func	(string.id, [float.posX, float.posY, float.posZ], int.ms)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
-obJector	moveEase	func	(string.id, [float.posX, float.posY, float.posZ], int.type) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 选择曲线移动 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
-obJector	setRotation	func	(string.id, [float.posX, float.posY, float.posZ])	setRotation("$0", [0, 0, 0]);	obJector · 旋转角度 (度 · Z → X → Y)
-obJector	rotateModel	func	(string.id, [float.rotX, float.rotY, float.rotZ], int.ms)	rotateModel("$0", [0, 90, 0], 500);	obJector · 从当前角度再旋转
-obJector	setModelScale	func	(string.id, [float.posX, float.posY, float.posZ])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸
-obJector	orbitCamera	func	(float.azimuth, float.elevation, float.distance)	orbitCamera(35, 25, $0);	obJector · 围绕注视点的相机
-obJector	orbitDrag	func	(bit.on)	orbitDrag(1);$0	obJector · 拖动旋转相机 (Blender 式)
-obJector	setCamera	func	([float.posX, float.posY, float.posZ], [float.lookX, float.lookY, float.lookZ])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 相机位置 · 注视点
-obJector	setFov	func	(float.deg)	setFov($0);	obJector · 垂直视场角 (默认 50)
-obJector	setLight	func	([float.posX, float.posY, float.posZ], float.strength)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
-obJector	setAmbient	func	(float.ambient)	setAmbient($0);	obJector · 环境光
-obJector	setLight	func	(string.id, float.strength, color.color)	setLight("$0", 1, "#ffd166");	obJector · 对象自身发光
-obJector	setObjLight	func	(string.id, float.strength, color.color)	setObjLight("$0", 1, "#ffffff");	obJector · 对象成为光源
-obJector	setPoint	func	(string.id, [float.posX, float.posY, float.posZ])	setPoint("$0", [0, 0, 0]);	obJector · 点标记
-obJector	setRenderMode	func	(string.allRangeWatchable)	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
-obJector	setRenderDistance	func	(int.n)	setRenderDistance($0);	obJector · 绘制距离 (0 = 无限)
-obJector	setExRender	func	(int.n)	setExRender($0);	obJector · 模糊绘制 — 距离外为雾 · 模糊纹理
-obJector	setAntiAliasing	func	(bit.on)	setAntiAliasing($0);	obJector · 抗锯齿 (3D 边缘)
-obJector	BelongObj	func	(string.id)	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
-obJector	waitF	func	(int.frames)	waitF($0);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
+obJector	setCube	func	([float.posX=0, float.posY=0, float.posZ=0], [float.width=1, float.height=1, float.depth=1], string.id="id", color.color="#ffffff")	setCube([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 箱子 (面 id_1 ~ 6 · 1 = 顶 · 2 = x+ · 侧面逆时针 · 6 = 底)
+obJector	setSphere	func	([float.posX=0, float.posY=0, float.posZ=0], [float.diameterX=1, float.diameterY=1, float.diameterZ=1], string.id="id", color.color="#ffffff")	setSphere([0, 0, 0], [1, 1, 1], "$0", "#ffffff");	obJector · 球 (面 id_1)
+obJector	setPlane	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=4, float.sizeY=0, float.sizeZ=4], string.id="id", color.color="#808080")	setPlane([0, 0, 0], [4, 0, 4], "$0", "#808080");	obJector · 地板 (朝上 · 面 id_1)
+obJector	setPanel	func	([float.x1=0, float.y1=0, float.z1=0], [float.x2=2, float.y2=2, float.z2=0], string.id="id", color.color="#ffffff")	setPanel([0, 0, 0], [2, 2, 0], "$0", "#ffffff");	obJector · 板 (相对两角 · 正面 id_1 = 第 1 点左下 · 第 2 点右上的一侧 · 背面 id_2)
+obJector	setPolyPanel	func	([float.x1=0, float.y1=0], [float.x2=2, float.y2=0], [float.x3=1, float.y3=2], string.id="id", color.color="#ffffff")	setPolyPanel([0, 0], [2, 0], [1, 2], "$0", "#ffffff");	obJector · 3 · 4 个顶点的竖立板 (同 dis.setObjPlg)
+obJector	setMesh	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", compound.vertices=v, compound.faces=f, color.color="#ffffff")	setMesh([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 用 compound 创建的形状 (每面 id_k)
+obJector	setShape	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.shape="cylinder", any.values=24, color.color="#ffffff")	setShape([0, 0, 0], [1, 1, 1], "$0", "cylinder", 24, "#ffffff");	obJector · 形状 (cylinder · cone · pyramid · capsule · torus · hemisphere · wedge · icosphere · stairs · tube · arch · roundbox · 平滑着色)
+obJector	setLathe	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", compound.radiusHeight=[[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], int.sides=24, color.color="#ffffff")	setLathe([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [0.4, 0.1], [0.3, 0.8], [0, 1]], 24, "#ffffff");	obJector · 轮廓绕 y 轴旋转生成 (花瓶 · 瓶子)
+obJector	setBlob	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", compound.xYZRadius=[[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], int.resolution=32, color.color="#ffffff")	setBlob([0, 0, 0], [1, 1, 1], "$0", [[-0.3, 0, 0, 0.4], [0.3, 0, 0, 0.4]], 32, "#ffffff");	obJector · 元球 (球彼此融合 · 负半径 = 挖去 · 同一 id 再调用 = 动画)
+obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", compound.vertices=v, compound.faces=f, color.color="#ffffff")	setSurface([0, 0, 0], [1, 1, 1], "$0", v, f, "#ffffff");	obJector · 自定义多边形 (每面 3 个以上顶点 · 平滑着色)
+obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑着色 · 1 ~ 4 细分
+obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 负高度 = 凹陷 · 缓动 = moveEase 编号 0 ~ 6)
+obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每种材质一个面 id_k)
+obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
+obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
+obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 选择曲线移动 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
+obJector	setRotation	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setRotation("$0", [0, 0, 0]);	obJector · 旋转角度 (度 · Z → X → Y)
+obJector	rotateModel	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateModel("$0", [0, 90, 0], 500);	obJector · 从当前角度再旋转
+obJector	setModelScale	func	(string.id="id", [float.posX=1, float.posY=1, float.posZ=1])	setModelScale("$0", [1, 1, 1]);	obJector · 模型尺寸
+obJector	orbitCamera	func	(float.azimuth=35, float.elevation=25, float.distance=0)	orbitCamera(35, 25, $0);	obJector · 围绕注视点的相机
+obJector	orbitDrag	func	(bit.on=1)	orbitDrag(1);$0	obJector · 拖动旋转相机 (Blender 式)
+obJector	setCamera	func	([float.posX=0, float.posY=2, float.posZ=6], [float.lookX=0, float.lookY=0, float.lookZ=0])	setCamera([0, 2, 6], [0, 0, 0]);$0	obJector · 相机位置 · 注视点
+obJector	setFov	func	(float.deg=0)	setFov($00);	obJector · 垂直视场角 (默认 50)
+obJector	setLight	func	([float.posX=-0.4, float.posY=1, float.posZ=0.6], float.strength=1)	setLight([-0.4, 1, 0.6], 1);$0	obJector · 光照方向
+obJector	setAmbient	func	(float.ambient=0)	setAmbient($00);	obJector · 环境光
+obJector	setLight	func	(string.id="id", float.strength=1, color.color="#ffd166")	setLight("$0", 1, "#ffd166");	obJector · 对象自身发光
+obJector	setObjLight	func	(string.id="id", float.strength=1, color.color="#ffffff")	setObjLight("$0", 1, "#ffffff");	obJector · 对象成为光源
+obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setPoint("$0", [0, 0, 0]);	obJector · 点标记
+obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
+obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 绘制距离 (0 = 无限)
+obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 模糊绘制 — 距离外为雾 · 模糊纹理
+obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 抗锯齿 (3D 边缘)
+obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
+obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下
-obJector	setDisplayColor	func	(string.hex)	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
-obJector	setVsync	func	(bit.on)	setVsync($0);	obJector · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
-obJector	setBright	func	(float.bright)	setBright($0);	obJector · 颜色校正 · 亮度 (1 = 不变)
-obJector	setContrast	func	(float.contrast)	setContrast($0);	obJector · 颜色校正 · 对比度 (1 = 不变)
-obJector	setSaturation	func	(float.saturation)	setSaturation($0);	obJector · 颜色校正 · 饱和度 (1 = 不变 · 0 = 黑白)
-obJector	setWarmth	func	(float.warmth)	setWarmth($0);	obJector · 颜色校正 · 色温 (−1 ~ 1)
-obJector	setGamma	func	(float.gamma)	setGamma($0);	obJector · 颜色校正 · 伽马 (1 = 不变)
-obJector	setTint	func	(color.tint, float.amount)	setTint("$0", 0.3);	obJector · 颜色校正 · 叠加颜色 (颜色 · 强度)
-obJector	setVignette	func	(float.amount, float.start)	setVignette($0, 0.5);	obJector · 颜色校正 · 边缘变暗 (强度 · 起始距离)
+obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
+obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
+obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · 颜色校正 · 亮度 (1 = 不变)
+obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · 颜色校正 · 对比度 (1 = 不变)
+obJector	setSaturation	func	(float.saturation=0)	setSaturation($00);	obJector · 颜色校正 · 饱和度 (1 = 不变 · 0 = 黑白)
+obJector	setWarmth	func	(float.warmth=0)	setWarmth($00);	obJector · 颜色校正 · 色温 (−1 ~ 1)
+obJector	setGamma	func	(float.gamma=0)	setGamma($00);	obJector · 颜色校正 · 伽马 (1 = 不变)
+obJector	setTint	func	(color.tint="#ffffff", float.amount=0.3)	setTint("$0", 0.3);	obJector · 颜色校正 · 叠加颜色 (颜色 · 强度)
+obJector	setVignette	func	(float.amount=0, float.start=0.5)	setVignette($0, 0.5);	obJector · 颜色校正 · 边缘变暗 (强度 · 起始距离)
 obJector	resetColor	func	()	resetColor();$0	obJector · 颜色校正 · 关闭全部颜色校正
-obJector	setParticle	func	([float.posX, float.posY, float.posZ], string.id, [float.sx, float.sy, float.sz], bit.gravity, bit.collider, int.count, float.force, color.colour)	setParticle([$0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰尘) — 重力 · 数量 · 力 · 颜色
-obJector	setFog	func	([float.posX, float.posY, float.posZ] | string.followId, [float.dirX, float.dirY, float.dirZ], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · 点雾 (喷出位置 · 方向 · 扩散 · 颜色 · 大小 · 浓度 · 间隔 · 寿命)
-obJector	setFogTexture	func	(string.id, string.texture)	setFogTexture("$0", "");	obJector · 雾团图片
-obJector	setFogRise	func	(string.id, float.rise)	setFogRise("$0", 1);	obJector · 雾上浮 (+ 上浮 · − 下沉)
-obJector	setFogWind	func	([float.posX, float.posY, float.posZ])	setFogWind([$0]);	obJector · 推动所有雾的风
-obJector	offFog	func	(string.id)	offFog("$0");	obJector · 停止喷雾
+obJector	setParticle	func	([float.posX=0, float.posY=0, float.posZ=0], string.id="id", [float.sx=0.1, float.sy=0.1, float.sz=0.1], bit.gravity=true, bit.collider=false, int.count=20, float.force=1, color.colour="#ffb040")	setParticle([$00, 0, 0], "", [0.1, 0.1, 0.1], true, false, 20, 1, "#ffb040");	obJector · 撒出粒子 (火花 · 灰尘) — 重力 · 数量 · 力 · 颜色
+obJector	setFog	func	([float.posX=0, float.posY=0, float.posZ=0] | string.followId="followId", [float.dirX=0, float.dirY=1, float.dirZ=0], float.angle=40, color.colour="#dddddd", float.radius=1, float.density=0.6, int.intervalMs=60, int.lifeMs=3000, string.id="id")	setFog([0, 0, 0], [0, 1, 0], 40, "#dddddd", 1, 0.6, 60, 3000, "$0");	obJector · 点雾 (喷出位置 · 方向 · 扩散 · 颜色 · 大小 · 浓度 · 间隔 · 寿命)
+obJector	setFogTexture	func	(string.id="id", string.texture="texture")	setFogTexture("$0", "");	obJector · 雾团图片
+obJector	setFogRise	func	(string.id="id", float.rise=1)	setFogRise("$0", 1);	obJector · 雾上浮 (+ 上浮 · − 下沉)
+obJector	setFogWind	func	([float.windX=0, float.windY=0, float.windZ=0])	setFogWind([$00, 0, 0]);	obJector · 推动所有雾的风
+obJector	offFog	func	(string.id="id")	offFog("$0");	obJector · 停止喷雾
 obJector	clearFog	func	()	clearFog();	obJector · 清除所有雾
-obJector	setFullscreen	func	(bit.on)	setFullscreen($0);	obJector · 全屏开 · 关（与 dis.setFullscreen 相同）
-obJector	setFont	func	(string.path)	setFont("$0");	obJector · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
+obJector	setFullscreen	func	(bit.on=1)	setFullscreen($01);	obJector · 全屏开 · 关（与 dis.setFullscreen 相同）
+obJector	setFont	func	(string.path="path")	setFont("$0");	obJector · 文本对象的字体 (.ttf · 有 Magellan 时也可以写文件名称)
 obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用对象功能
-obJector	setObject	func	([float.posX, float.posY], string.id, [float.width, float.height], color.color)	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
-obJector	setObjScale	func	(string.id, [float.width, float.height])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改变大小 · obj.Xscale / obj.Yscale = 当前值
-obJector	setObjPos	func	(string.id, [float.posX, float.posY])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-obJector	getVar	func	(string.id, string.name) as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[0, 1]" 读到变量中
-obJector	moveObj	func	(string.id) to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
-obJector	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
-obJector	nudgeObj	func	(string.id, [float.left, float.up], float.xGap, float.yGap)	nudgeObj("$0", [true, true], 16, 16);	obJector · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
-obJector	setTextNudge	func	(string.id, string.anchor)	setTextNudge("$0", "left");	obJector · 文字位置的锚点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
-obJector	setObjNudge	func	(string.id, string.anchor)	setObjNudge("$0", "left");	obJector · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
+obJector	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
+obJector	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改变大小 · obj.Xscale / obj.Yscale = 当前值
+obJector	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改变位置 · obj.Xpos / obj.Ypos = 当前值
+obJector	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[0, 1]" 读到变量中
+obJector	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
+obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
+obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
+obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 文字位置的锚点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
+obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · 对象位置的锚点 (轴心) · 设为 "left" 时改变大小也固定左端 (血条等)
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 显示角落的 [screenX, screenY] (默认)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隐藏角落的 [screenX, screenY]
-obJector	setResol	func	(int.shortSide)	setResol($0);	obJector · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
+obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 分辨率 — 把屏幕短边设为该单位数 · 0 = 适应屏幕 (默认)
 obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父对象移动时子对象一起移动 (子对象也可以单独移动)
-obJector	setLink	func	(string.id1, string.id2)	setLink("$0", "");	obJector · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
-obJector	removeObj	func	(string.id)	removeObj("$0");	obJector · 删除对象 (子对象保留)
-obJector	cloneObj	func	(string.source, string.newId)	cloneObj($0);	obJector · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
-obJector	escParent	func	(string.id)	escParent("$0");	obJector · 解除父级继承 — 脱离父对象
-obJector	splitParent	func	(string.id)	splitParent("$0");	obJector · 解散父对象的家庭 — 分离所有子对象
-obJector	setObjLayer	func	(string.id, int.layer)	setObjLayer($0);	obJector · 绘制顺序 — 越大越靠上 (默认 0)
-obJector	ascendObjLayer	func	(string.id, int.n)	ascendObjLayer("$0", 1);	obJector · 把对象及其子对象的图层上移 n (负数 = 下移)
-obJector	setTxtContent	func	(string.id, string.content)	setTxtContent("$0", "");	obJector · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
-obJector	tagObj	func	(string.id, string.tag)	tagObj($0);	obJector · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
-obJector	setObjCyl	func	([float.posX, float.posY], string.id, float.radius, color.color)	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 创建或覆盖圆形对象 · 位置为中心
-obJector	setObjPlg	func	([float.posX, float.posY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], [float.sizeX, float.sizeY], string.id, color.color)	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
-obJector	setObjAlpha	func	(string.id, int.alpha)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可见 · 255 不透明
-obJector	disableObj	func	(string.id)	disableObj("$0");	obJector · 停用 — 不绘制 · 不移动 (子对象也是)
-obJector	setStream	func	(string.id, bit.on)	setStream("$0", 1);	obJector · 远时休眠 (不绘制 · 不移动)
-obJector	enableObj	func	(string.id)	enableObj("$0");	obJector · 重新启用
-obJector	setObjColor	func	(string.id, color.color)	setObjColor("$0", "#ffffff");	obJector · 改变颜色 · 加 for ms 则逐渐变化
-obJector	setObjOverlay	func	(string.id, color.color, int.n)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
-obJector	setGlow	func	(string.id, color.color, float.strength)	setGlow($0);	obJector · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
-obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 轴再旋转 3D 模型 (与 rotateModel 相同) · UI 取一个角度
-obJector	rotateObj	func	(string.id, string.axis, float.angle, int.ease) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 绕一个轴 (x · y · z) 缓动 (0 ~ 6) 旋转 3D 模型 · 不等待
-obJector	setRenderLimit	func	(int.radius)	setRenderLimit($0);	obJector · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
+obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
+obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · 删除对象 (子对象保留)
+obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
+obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · 解除父级继承 — 脱离父对象
+obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · 解散父对象的家庭 — 分离所有子对象
+obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · 绘制顺序 — 越大越靠上 (默认 0)
+obJector	ascendObjLayer	func	(string.id="id", int.n=1)	ascendObjLayer("$0", 1);	obJector · 把对象及其子对象的图层上移 n (负数 = 下移)
+obJector	setTxtContent	func	(string.id="id", string.content="content")	setTxtContent("$0", "");	obJector · 更改文本对象的内容 (与 obj.id.Text = "内容"; 相同)
+obJector	tagObj	func	(string.id="id", string.tag="tag")	tagObj("$0id", "tag");	obJector · 添加标签 → 在 id 栏写 "<标签>" 即可全部调用
+obJector	setObjCyl	func	([float.posX=0, float.posY=0], string.id="id", float.radius=50, color.color="#ffffff")	setObjCyl([$0, 0], "id", 50, "#ffffff");	obJector · 创建或覆盖圆形对象 · 位置为中心
+obJector	setObjPlg	func	([float.x1=0, float.y1=0], [float.x2=100, float.y2=0], [float.x3=50, float.y3=80], string.id="id", color.color="#ffffff")	setObjPlg([$0, 0], [100, 0], [50, 80], "id", "#ffffff");	obJector · 用 3 · 4 个顶点创建多边形对象 (3 个时省略第 4 个)
+obJector	setObjAlpha	func	(string.id="id", int.alpha=128)	setObjAlpha("$0", 128);	obJector · 不透明度 — 0 不可见 · 255 不透明
+obJector	disableObj	func	(string.id="id")	disableObj("$0");	obJector · 停用 — 不绘制 · 不移动 (子对象也是)
+obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector · 远时休眠 (不绘制 · 不移动)
+obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 重新启用
+obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 改变颜色 · 加 for ms 则逐渐变化
+obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 光晕 — 该颜色在形状周围扩散 (强度 = 扩散距离 · 0 = 关闭)
+obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 轴再旋转 3D 模型 (与 rotateModel 相同) · UI 取一个角度
+obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 绕一个轴 (x · y · z) 缓动 (0 ~ 6) 旋转 3D 模型 · 不等待
+obJector	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	obJector · 只绘制主摄像机中心半径 (屏幕像素) 以内的内容 · 0 = 无限制
 obJector	displayX	var	int	displayX	obJector · 显示画面宽度 (屏幕单位)
 obJector	displayX	var	int	displayX	obJector · 显示画面宽度 (屏幕单位)
 obJector	displayY	var	int	displayY	obJector · 显示画面高度 (屏幕单位)
 obJector	displayY	var	int	displayY	obJector · 显示画面高度 (屏幕单位)
 obJector	idWidthmode	var	bit	idWidthmode	obJector · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
 obJector	idWidthmode	var	bit	idWidthmode	obJector · 横屏 (宽 ≥ 高) 时为 1 · 竖屏时为 0
-colliders	setVelocity	func	(string.id, [float.velX, float.velY])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上为 +) · [0, 0] 则停止
-colliders	setVelocityX	func	(string.id, float.speed)	setVelocityX("$0", 0);	colliders · 仅水平速度 (垂直不变)
-colliders	setVelocityY	func	(string.id, float.speed)	setVelocityY("$0", 0);	colliders · 仅垂直速度 (水平不变 · 向上为 +)
-colliders	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	colliders · 固定 (true) / 解除 (false)
-colliders	setCollider	func	([float.posX, float.posY], [float.width, float.height], string.id, float.bounce, bit.gravity)	setCollider([0, 0], [$0, ], "id", 0.5, true);	colliders · 创建碰撞体 (若存在该 id 的对象则附着其上)
-colliders	setTrigger	func	([float.posX, float.posY], [float.width, float.height], string.id, bit.hold)	setTrigger([0, 0], [$0, ], "id", false);	colliders · 无碰撞的判定区域 → obj.id.IsTrigged · TriggedId
-colliders	setGravity	func	(float.gravity)	setGravity($0);	colliders · 重力倍率 (1 = 980 px/秒²，0 = 无重力，负数 = 向上)
-colliders	setColliderVisible	func	(bit.on)	setColliderVisible(true$0);	colliders · 显示碰撞体边框 (默认: 不显示)
-colliders	setLink	func	(string.id1, string.id2)	setLink("$0", "");	colliders · 把两个对象绑在一起 (与 dis.setLink 相同) — 一起移动
-colliders	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材质 (摩擦 · 密度 · 恢复系数)
-colliders	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	colliders · 套用材质 (id 是变量时用这种写法)
-colliders	setCenter	func	(string.id, [float.posX, float.posY])	setCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
-colliders	setMassCenter	func	(string.id, [float.posX, float.posY])	setMassCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
-colliders	setSpin	func	(string.id, float.deg)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
-colliders	setMass	func	(string.id, float.mass)	setMass("$0", 1);	colliders · 质量 (默认 = 密度 × 面积 ÷ 10000)
-colliders	push	func	(string.id, [float.forceX, float.forceY])	push("$0", [0, 0]);	colliders · 冲量 (速度 += 冲量 / 质量)
+colliders	setVelocity	func	(string.id="id", [float.velX=0, float.velY=0])	setVelocity("$0", [0, 0]);	colliders · 速度向量 (px/秒，向上为 +) · [0, 0] 则停止
+colliders	setVelocityX	func	(string.id="id", float.speed=0)	setVelocityX("$0", 0);	colliders · 仅水平速度 (垂直不变)
+colliders	setVelocityY	func	(string.id="id", float.speed=0)	setVelocityY("$0", 0);	colliders · 仅垂直速度 (水平不变 · 向上为 +)
+colliders	setAnchor	func	(string.id="id", bit.on=true)	setAnchor("$0", true);	colliders · 固定 (true) / 解除 (false)
+colliders	setCollider	func	([float.posX=0, float.posY=0], [float.width=0, float.height=0], string.id="id", float.bounce=0.5, bit.gravity=true)	setCollider([0, 0], [$00, 0], "id", 0.5, true);	colliders · 创建碰撞体 (若存在该 id 的对象则附着其上)
+colliders	setTrigger	func	([float.posX=0, float.posY=0], [float.width=0, float.height=0], string.id="id", bit.hold=false)	setTrigger([0, 0], [$00, 0], "id", false);	colliders · 无碰撞的判定区域 → obj.id.IsTrigged · TriggedId
+colliders	setGravity	func	(float.gravity=0)	setGravity($00);	colliders · 重力倍率 (1 = 980 px/秒²，0 = 无重力，负数 = 向上)
+colliders	setColliderVisible	func	(bit.on=true)	setColliderVisible(true$0);	colliders · 显示碰撞体边框 (默认: 不显示)
+colliders	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	colliders · 把两个对象绑在一起 (与 dis.setLink 相同) — 一起移动
+colliders	setMaterial	func	(string.material="material", float.friction=0.5, float.density=1, float.bounce=0.2)	setMaterial("$0", 0.5, 1, 0.2);	colliders · 材质 (摩擦 · 密度 · 恢复系数)
+colliders	setObjMaterialAs	func	(string.id="id", string.material="material")	setObjMaterialAs("$0", "");	colliders · 套用材质 (id 是变量时用这种写法)
+colliders	setCenter	func	(string.id="id", [float.posX=0, float.posY=0])	setCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
+colliders	setMassCenter	func	(string.id="id", [float.posX=0, float.posY=0])	setMassCenter("$0", [0, 0]);	colliders · 重心 (设置后开启旋转物理)
+colliders	setSpin	func	(string.id="id", float.deg=0)	setSpin("$0", 0);	colliders · 角速度 (度/秒)
+colliders	setMass	func	(string.id="id", float.mass=1)	setMass("$0", 1);	colliders · 质量 (默认 = 密度 × 面积 ÷ 10000)
+colliders	push	func	(string.id="id", [float.forceX=0, float.forceY=0])	push("$0", [0, 0]);	colliders · 冲量 (速度 += 冲量 / 质量)
 colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序号) · collidedPointX/Y(.序号) — 碰撞通知
 colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序号) · collidedPointX/Y(.序号) — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
-Canvas	setUi	func	(string.id)	setUi("$0");	Canvas · 把对象固定在摄像机上 (UI · 位置 = 屏幕坐标)
-Canvas	setInputBox	func	([float.posX, float.posY], [float.sizeX, float.sizeY], string.id, string.placeholder, color.color)	setInputBox([$0], [300, 40], "id", "", "#ffffff");	Canvas · 在屏幕上创建文字输入框
-Canvas	setInputMode	func	(string.id, string.mode)	setInputMode("$0", "text");	Canvas · 输入框类型 (text · number · password · multi)
-Canvas	setInputMax	func	(string.id, int.max)	setInputMax("$0", 10);	Canvas · 输入框最多字数 (0 = 不限)
-Canvas	setInputText	func	(string.id, string.text)	setInputText("$0", "");	Canvas · 替换输入框内容
-Canvas	focusInput	func	(string.id)	focusInput("$0");	Canvas · 选中输入框 ("" = 取消)
-Canvas	bindInput	func	(string.buttonId) to ("按键")	bindInput("$0") to ("");	Canvas · 按住按钮期间视为按住该键 (jaw.isKeyInput)
-Canvas	setasButton	func	(string.id)	setasButton("$0");	Canvas · 把对象设为按钮 (can.obj.id.IsButtonClicked)
+Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · 把对象固定在摄像机上 (UI · 位置 = 屏幕坐标)
+Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 在屏幕上创建文字输入框
+Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 输入框类型 (text · number · password · multi)
+Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 输入框最多字数 (0 = 不限)
+Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 替换输入框内容
+Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 选中输入框 ("" = 取消)
+Canvas	bindInput	func	(string.buttonId="buttonId") to ("按键")	bindInput("$0") to ("");	Canvas · 按住按钮期间视为按住该键 (jaw.isKeyInput)
+Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · 把对象设为按钮 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 开启场景功能
-Canvas	nameScene	func	(string.name)	nameScene("$0");	Canvas · 给当前场景命名
-Canvas	setScene	func	(string.name)	setScene("$0");	Canvas · 创建新场景
-Canvas	popupScene	func	(string.name)	popupScene("$0");	Canvas · 暂停当前场景并打开该场景 (用 closeScene 关闭)
+Canvas	nameScene	func	(string.name="name")	nameScene("$0");	Canvas · 给当前场景命名
+Canvas	setScene	func	(string.name="name")	setScene("$0");	Canvas · 创建新场景
+Canvas	popupScene	func	(string.name="name")	popupScene("$0");	Canvas · 暂停当前场景并打开该场景 (用 closeScene 关闭)
 Canvas	closeScene	func	()	closeScene();$0	Canvas · 关闭弹出场景 → 被暂停的场景继续
-Canvas	sendtoScene	func	(string.name)	sendtoScene("$0");	Canvas · 切换到该场景
+Canvas	sendtoScene	func	(string.name="name")	sendtoScene("$0");	Canvas · 切换到该场景
 Canvas	SceneName	var	string	SceneName	Canvas · 当前场景名
 Canvas	SceneName	var	string	SceneName	Canvas · 当前场景名
-Canvas	BelongScene	func	(string.scene)	BelongScene("$0");	Canvas · run{ } 内 · 把整个文件绑定到场景 (进入该场景时运行)
+Canvas	BelongScene	func	(string.scene="scene")	BelongScene("$0");	Canvas · run{ } 内 · 把整个文件绑定到场景 (进入该场景时运行)
 Canvas	obj	keyword	对象	obj.	can.obj.id.isMouseTouched — 鼠标在对象上时为 1
 Canvas	obj	keyword	对象	obj.	can.obj.id.isMouseTouched — 鼠标在对象上时为 1
 Canvas	MouseX	var	float	MouseX	Canvas · 鼠标 (触摸) 的 x 位置 — 中央 0，向右为 +
@@ -568,109 +566,109 @@ Canvas	Touch2X	var	float	Touch2X	Canvas · 第二根手指 x
 Canvas	Touch2X	var	float	Touch2X	Canvas · 第二根手指 x
 Canvas	Touch2Y	var	float	Touch2Y	Canvas · 第二根手指 y
 Canvas	Touch2Y	var	float	Touch2Y	Canvas · 第二根手指 y
-Magellan	importFolder	func	(string.path)	importFolder("$0");	Magellan · 给文件夹内所有文件命名 (名称 = 去掉扩展名的文件名)
-Magellan	importFile	func	(string.path) save as ("id")	importFile("$0") save as ("");	Magellan · 给路径起一个短名称 (整个程序共享 · 不复制文件)
-Magellan	setasTexture	func	(string.imageName, [float.x1, float.y1], [float.x2, float.y2]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把图片的那一部分做成纹理 (纹理 id)
-Magellan	wearTexture	func	(string.objectId, string.textureId)	wearTexture("$0", "");	Magellan · 给对象贴纹理 ("" = 取下)
-Magellan	rotateTexture	func	(string.objectId, float.angle)	rotateTexture("$0", 90);	Magellan · 只把纹理再转该角度 (逆时针 +)
-Magellan	setasAnime	func	(list.texture, int.ms, string.id)	setasAnime(["$0"], 100, "");	Magellan · 把多个纹理按 ms 间隔连成动画
+Magellan	importFolder	func	(string.path="path")	importFolder("$0");	Magellan · 给文件夹内所有文件命名 (名称 = 去掉扩展名的文件名)
+Magellan	importFile	func	(string.path="path") save as ("id")	importFile("$0") save as ("");	Magellan · 给路径起一个短名称 (整个程序共享 · 不复制文件)
+Magellan	setasTexture	func	(string.imageName="imageName", [float.x1=0, float.y1=0], [float.x2=32, float.y2=32]) save as ("id")	setasTexture("$0", [0, 0], [32, 32]) save as ("");	Magellan · 把图片的那一部分做成纹理 (纹理 id)
+Magellan	wearTexture	func	(string.objectId="objectId", string.textureId="textureId")	wearTexture("$0", "");	Magellan · 给对象贴纹理 ("" = 取下)
+Magellan	rotateTexture	func	(string.objectId="objectId", float.angle=90)	rotateTexture("$0", 90);	Magellan · 只把纹理再转该角度 (逆时针 +)
+Magellan	setasAnime	func	(list.texture=[""], int.ms=100, string.id="id")	setasAnime(["$0"], 100, "");	Magellan · 把多个纹理按 ms 间隔连成动画
 Magellan	obj	keyword	对象	obj.	mag.obj.id.runAnime("动画", 倍速) · applyAnime · breakAnime · animeFrame
 Magellan	obj	keyword	对象	obj.	mag.obj.id.runAnime("动画", 倍速) · applyAnime · breakAnime · animeFrame
-Magellan	setObjTexture	func	(string.id, string.imageName, [float.x1, float.y1], [float.x2, float.y2])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 把图片的那一部分直接贴到对象上 (旧方式)
-soundMaster	setSpeaker	func	(string.id)	setSpeaker("$0");	soundMaster · 创建扬声器
-soundMaster	playSfx	func	(string.speaker, string.sound, int.ms)	playSfx("$0", "", 0);	soundMaster · 播放一次 (最多 ms · 0 = 播到结束)
-soundMaster	repeatPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	repeatPart("$0", "", 0, -1);	soundMaster · 无限重复起点 ~ 终点这一段 (终点为负 = 到声音结束)
-soundMaster	introPart	func	(string.speaker, string.sound, int.startMs, int.endMs)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
-soundMaster	repeatingPlay	func	(string.speaker, string.sound, int.count)	repeatingPlay("$0", "", 0);	soundMaster · 重复播放 (0 = 无限)
-soundMaster	setVol	func	(string.speaker, int.n)	setVol("$0", 255);	soundMaster · 音量
-soundMaster	break	func	(string.speaker, bit.now)	break("$0");	soundMaster · 停止扬声器的声音 (淡出)
-soundMaster	break	func	(string.speaker, bit.now)	break($0);	soundMaster · 立即停止扬声器的声音 (忽略淡出)
-soundMaster	setFadein	func	(string.speaker, int.ms)	setFadein("$0", 300);	soundMaster · 开始时淡入
-soundMaster	setFadeout	func	(string.speaker, int.ms)	setFadeout("$0", 300);	soundMaster · 停止时淡出
+Magellan	setObjTexture	func	(string.id="id", string.imageName="imageName", [float.x1=0, float.y1=0], [float.x2=32, float.y2=32])	setObjTexture("$0", "", [0, 0], [32, 32]);	Magellan · 把图片的那一部分直接贴到对象上 (旧方式)
+soundMaster	setSpeaker	func	(string.id="id")	setSpeaker("$0");	soundMaster · 创建扬声器
+soundMaster	playSfx	func	(string.speaker="speaker", string.sound="sound", int.ms=0)	playSfx("$0", "", 0);	soundMaster · 播放一次 (最多 ms · 0 = 播到结束)
+soundMaster	repeatPart	func	(string.speaker="speaker", string.sound="sound", int.startMs=0, int.endMs=-1)	repeatPart("$0", "", 0, -1);	soundMaster · 无限重复起点 ~ 终点这一段 (终点为负 = 到声音结束)
+soundMaster	introPart	func	(string.speaker="speaker", string.sound="sound", int.startMs=0, int.endMs=-1)	introPart("$0", "", 0, -1);	soundMaster · 처음부터 재생한 뒤 시작 ~ 끝 구간 무한 반복
+soundMaster	repeatingPlay	func	(string.speaker="speaker", string.sound="sound", int.count=0)	repeatingPlay("$0", "", 0);	soundMaster · 重复播放 (0 = 无限)
+soundMaster	setVol	func	(string.speaker="speaker", int.n=255)	setVol("$0", 255);	soundMaster · 音量
+soundMaster	break	func	(string.speaker="speaker", bit.now=1)	break("$0", 1);	soundMaster · 停止扬声器的声音 (淡出)
+soundMaster	break	func	(string.speaker="speaker", bit.now=1)	break("$0speaker", 1);	soundMaster · 立即停止扬声器的声音 (忽略淡出)
+soundMaster	setFadein	func	(string.speaker="speaker", int.ms=300)	setFadein("$0", 300);	soundMaster · 开始时淡入
+soundMaster	setFadeout	func	(string.speaker="speaker", int.ms=300)	setFadeout("$0", 300);	soundMaster · 停止时淡出
 soundMaster	spk	keyword	扬声器	spk.	sou.spk.扬声器.belongto("对象") — 空间音效
 soundMaster	spk	keyword	扬声器	spk.	sou.spk.扬声器.belongto("对象") — 空间音效
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · 开启摄像机功能
-SeongBin	setCam	func	(string.name)	setCam("$0");	SeongBin · 创建摄像机 (id "cam.名称")
-SeongBin	setMainCamas	func	(string.name)	setMainCamas("$0");	SeongBin · 当前场景的主摄像机
+SeongBin	setCam	func	(string.name="name")	setCam("$0");	SeongBin · 创建摄像机 (id "cam.名称")
+SeongBin	setMainCamas	func	(string.name="name")	setMainCamas("$0");	SeongBin · 当前场景的主摄像机
 SeongBin	cam	keyword	摄像机	cam.	seo.cam.名称.setZoom / moveCamto / follow / followOut
 SeongBin	cam	keyword	摄像机	cam.	seo.cam.名称.setZoom / moveCamto / follow / followOut
 YunMint	setUpCam	func	()	setUpCam();$0	YunMint · 开启 3D 相机功能
-YunMint	setCam	func	(string.name)	setCam("$0");	YunMint · 创建 3D 相机
-YunMint	setMainCamas	func	(string.name)	setMainCamas("$0");	YunMint · 主相机
-YunMint	followObj	func	(string.id)	followObj("$0");	YunMint · 主相机一直看着该对象的轴心 · 点
+YunMint	setCam	func	(string.name="name")	setCam("$0");	YunMint · 创建 3D 相机
+YunMint	setMainCamas	func	(string.name="name")	setMainCamas("$0");	YunMint · 主相机
+YunMint	followObj	func	(string.id="id")	followObj("$0");	YunMint · 主相机一直看着该对象的轴心 · 点
 YunMint	followOut	func	()	followOut();$0	YunMint · 解除 followObj · follow
 YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
 YunMint	cam	keyword	相机	cam.	yun.cam.名称.setZoom / moveCamto / rotateCam / lookAt / follow / followOut / followObj / setFov / orbit
-jook	setBox	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, float.bounce, bit.on)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物体 (附加 · 否则为墙)
-jook	setBall	func	([float.posX, float.posY, float.posZ], float.radius, string.id, float.bounce, bit.on)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物体
-jook	setTrigger	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, bit.on)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 触发器 (不碰撞)
-jook	setPolygon	func	(string.id, string.hullMesh)	setPolygon("$0", "hull");	jook · 与模型形状相同的不动物体 (hull · mesh)
-jook	setFloat	func	(string.id, float.ratio)	setFloat("$0", 0.5);	jook · 浮在海 · 湖上 (相对水的重量比)
-jook	setPolyTrigger	func	(string.id, string.hullMesh, bit.on)	setPolyTrigger("$0", "hull", false);	jook · 模型形状的触发器 (hull · mesh)
-jook	setVelocity	func	(string.id, [float.velX, float.velY, float.velZ])	setVelocity("$0", [0, 0, 0]);	jook · 速度
-jook	setVelocityX	func	(string.id, float.value)	setVelocityX("$0", 0);	jook · x 速度
-jook	setVelocityY	func	(string.id, float.value)	setVelocityY("$0", 0);	jook · y 速度
-jook	setVelocityZ	func	(string.id, float.value)	setVelocityZ("$0", 0);	jook · z 速度
-jook	push	func	(string.id, [float.forceX, float.forceY, float.forceZ])	push("$0", [0, 0, 0]);	jook · 冲量 (速度 += 冲量 / 质量)
-jook	setMass	func	(string.id, float.mass)	setMass("$0", 1);	jook · 质量
-jook	setFriction	func	(string.id, float.friction)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
-jook	setAnchor	func	(string.id, bit.on)	setAnchor("$0", true);	jook · 固定
-jook	setAnchorObj	func	(string.id, bit.on)	setAnchorObj("$0", true);	jook · 只由代码移动的身体 (推动其他)
-jook	setGravity	func	(float.gravity)	setGravity($0);	jook · 重力倍率
-jook	setOccludedStatic	func	(bit.on)	setOccludedStatic(true);	jook · 被挡物体只与静态碰撞
-jook	setBoxVisible	func	(bit.on)	setBoxVisible($0);	jook · 显示物体边框
-jook	setMaterial	func	(string.material, float.friction, float.density, float.bounce)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
-jook	setObjMaterialAs	func	(string.id, string.material)	setObjMaterialAs("$0", "");	jook · 套用材质 (id 是变量时用这种写法)
-jook	setCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setCenter("$0", [0, 0, 0]);	jook · 重心
-jook	setMassCenter	func	(string.id, [float.posX, float.posY, float.posZ])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
-jook	enableColRot	func	(bit.on)	enableColRot(true$0);	jook · 开启 · 关闭旋转物理 (所有物体 · 默认关闭)
+jook	setBox	func	([float.posX=0, float.posY=0, float.posZ=0], [float.width=1, float.height=1, float.depth=1], string.id="id", float.bounce=0.5, bit.on=true)	setBox([$0, 0, 0], [1, 1, 1], "", 0.5, true);	jook · 3D 盒子物体 (附加 · 否则为墙)
+jook	setBall	func	([float.posX=0, float.posY=0, float.posZ=0], float.radius=0.5, string.id="id", float.bounce=0.5, bit.on=true)	setBall([$0, 0, 0], 0.5, "", 0.5, true);	jook · 球物体
+jook	setTrigger	func	([float.posX=0, float.posY=0, float.posZ=0], [float.width=1, float.height=1, float.depth=1], string.id="id", bit.on=false)	setTrigger([$0, 0, 0], [1, 1, 1], "", false);	jook · 触发器 (不碰撞)
+jook	setPolygon	func	(string.id="id", string.hullMesh="hull")	setPolygon("$0", "hull");	jook · 与模型形状相同的不动物体 (hull · mesh)
+jook	setFloat	func	(string.id="id", float.ratio=0.5)	setFloat("$0", 0.5);	jook · 浮在海 · 湖上 (相对水的重量比)
+jook	setPolyTrigger	func	(string.id="id", string.hullMesh="hull", bit.on=false)	setPolyTrigger("$0", "hull", false);	jook · 模型形状的触发器 (hull · mesh)
+jook	setVelocity	func	(string.id="id", [float.velX=0, float.velY=0, float.velZ=0])	setVelocity("$0", [0, 0, 0]);	jook · 速度
+jook	setVelocityX	func	(string.id="id", float.value=0)	setVelocityX("$0", 0);	jook · x 速度
+jook	setVelocityY	func	(string.id="id", float.value=0)	setVelocityY("$0", 0);	jook · y 速度
+jook	setVelocityZ	func	(string.id="id", float.value=0)	setVelocityZ("$0", 0);	jook · z 速度
+jook	push	func	(string.id="id", [float.forceX=0, float.forceY=0, float.forceZ=0])	push("$0", [0, 0, 0]);	jook · 冲量 (速度 += 冲量 / 质量)
+jook	setMass	func	(string.id="id", float.mass=1)	setMass("$0", 1);	jook · 质量
+jook	setFriction	func	(string.id="id", float.friction=0.5)	setFriction("$0", 0.5);	jook · 摩擦 (0.5 · 0 = 滑)
+jook	setAnchor	func	(string.id="id", bit.on=true)	setAnchor("$0", true);	jook · 固定
+jook	setAnchorObj	func	(string.id="id", bit.on=true)	setAnchorObj("$0", true);	jook · 只由代码移动的身体 (推动其他)
+jook	setGravity	func	(float.gravity=0)	setGravity($00);	jook · 重力倍率
+jook	setOccludedStatic	func	(bit.on=true)	setOccludedStatic(true);	jook · 被挡物体只与静态碰撞
+jook	setBoxVisible	func	(bit.on=1)	setBoxVisible($01);	jook · 显示物体边框
+jook	setMaterial	func	(string.material="material", float.friction=0.5, float.density=1, float.bounce=0.2)	setMaterial("$0", 0.5, 1, 0.2);	jook · 材质 (摩擦 · 密度 · 恢复系数)
+jook	setObjMaterialAs	func	(string.id="id", string.material="material")	setObjMaterialAs("$0", "");	jook · 套用材质 (id 是变量时用这种写法)
+jook	setCenter	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setCenter("$0", [0, 0, 0]);	jook · 重心
+jook	setMassCenter	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setMassCenter("$0", [0, 0, 0]);	jook · 重心
+jook	enableColRot	func	(bit.on=true)	enableColRot(true$0);	jook · 开启 · 关闭旋转物理 (所有物体 · 默认关闭)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋转物理是否开启 (bit)
 jook	isColRotEnabled	var	bit	isColRotEnabled	jook · 旋转物理是否开启 (bit)
 jook	setArcadePhysics	func	()	setArcadePhysics();$0	jook · 街机物理 (关闭液体 · 体积 · 风 · 破裂对物体的力 · 整个程序)
 jook	obj	keyword	对象	obj.	jook.obj.id.collidedObjId(.序号) · collidedPointX/Y/Z(.序号) · angle.X/Y/Z · isTouched (鼠标悬停) — 接触的对象 · 接触点
 jook	obj	keyword	对象	obj.	jook.obj.id.collidedObjId(.序号) · collidedPointX/Y/Z(.序号) · angle.X/Y/Z · isTouched (鼠标悬停) — 接触的对象 · 接触点
-jook	setSpin	func	(string.id, [float.spinX, float.spinY, float.spinZ])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
-jook	groupizeObj	func	(string.id, string.id2, …) as ("组合")	groupizeObj("$0", "") as ("");	jook · 把多个物体合成一个 (复合刚体 · 实验性功能)
-jook	separateObj	func	(string.group)	separateObj("$0");	jook · 解除组合 (一层 · 实验性功能)
-wakppuBall	poke	func	(string.id, [float.posX, float.posY, float.posZ], float.force)	poke("$0", [0, 0], 400);	wakppuBall · 按压该点 (柔软对象)
-wakppuBall	setSoftBody	func	(string.id, bit.on)	setSoftBody("$0", true);	wakppuBall · 变成真正的软体 (3D · 碰撞形状也变形) · 0 = 恢复刚体
-wakppuBall	setSquashable	func	(string.id, bit.on)	setSquashable("$0", true);	wakppuBall · 压出凹坑后保持 (躲避球) · 0 = 弹回
-wakppuBall	setDeformable	func	(string.id, bit.on)	setDeformable("$0", true);	wakppuBall · 变成可变体 (骨骼 · 碰撞为刚体 · 凹陷保留) · 0 = 原形
-wakppuBall	addBone	func	(string.id, [float.posX, float.posY, float.posZ], float.radius)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半径内顶点跟随)
-wakppuBall	moveBone	func	(string.id, int.n, [float.dx, float.dy, float.dz])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移动该骨骼 (弹簧跟随)
-wakppuBall	clearBones	func	(string.id)	clearBones("$0");	wakppuBall · 删除所有加入的骨骼
-wakppuBall	setAdvMate	func	(string.material, bit.on, list.limitDensityConn)	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超过张力极限即断开 [极限, 密度, 连接数]
-wakppuBall	setVunerable	func	([float.posX, float.posY, float.posZ], float.force, string.id)	setVunerable([$0], 1.0, "");	wakppuBall · 弱点: 该点的 Force 极限
-wakppuBall	getVunerable	func	([float.posX, float.posY, float.posZ], string.id) → float	getVunerable([$0], "")	wakppuBall · 格点的 Force 极限 (float)
+jook	setSpin	func	(string.id="id", [float.spinX=0, float.spinY=0, float.spinZ=0])	setSpin("$0", [0, 0, 0]);	jook · 角速度 (度/秒)
+jook	groupizeObj	func	(string.id="id", string.id2="id2", …) as ("组合")	groupizeObj("$0", "") as ("");	jook · 把多个物体合成一个 (复合刚体 · 实验性功能)
+jook	separateObj	func	(string.group="group")	separateObj("$0");	jook · 解除组合 (一层 · 实验性功能)
+wakppuBall	poke	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], float.force=400)	poke("$0", [0, 0, 0], 400);	wakppuBall · 按压该点 (柔软对象)
+wakppuBall	setSoftBody	func	(string.id="id", bit.on=true)	setSoftBody("$0", true);	wakppuBall · 变成真正的软体 (3D · 碰撞形状也变形) · 0 = 恢复刚体
+wakppuBall	setSquashable	func	(string.id="id", bit.on=true)	setSquashable("$0", true);	wakppuBall · 压出凹坑后保持 (躲避球) · 0 = 弹回
+wakppuBall	setDeformable	func	(string.id="id", bit.on=true)	setDeformable("$0", true);	wakppuBall · 变成可变体 (骨骼 · 碰撞为刚体 · 凹陷保留) · 0 = 原形
+wakppuBall	addBone	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], float.radius=0.5)	addBone("$0", [0, 0, 0], 0.5);	wakppuBall · 加一根骨骼 (半径内顶点跟随)
+wakppuBall	moveBone	func	(string.id="id", int.n=1, [float.dx=0, float.dy=0, float.dz=0])	moveBone("$0", 1, [0, 0, 0]);	wakppuBall · 移动该骨骼 (弹簧跟随)
+wakppuBall	clearBones	func	(string.id="id")	clearBones("$0");	wakppuBall · 删除所有加入的骨骼
+wakppuBall	setAdvMate	func	(string.material="material", bit.on=true, list.limitDensityConn=[1.1, 0, 8])	setAdvMate("$0", true, [1.1, 0, 8]);	wakppuBall · 超过张力极限即断开 [极限, 密度, 连接数]
+wakppuBall	setVunerable	func	([float.posX=0, float.posY=0, float.posZ=0], float.force=1.0, string.id="id")	setVunerable([$00, 0, 0], 1.0, "");	wakppuBall · 弱点: 该点的 Force 极限
+wakppuBall	getVunerable	func	([float.posX=0, float.posY=0, float.posZ=0], string.id="id") → float	getVunerable([$00, 0, 0], "")	wakppuBall · 格点的 Force 极限 (float)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 软体裂成的碎片数 (只读)
 wakppuBall	pieces	var	int	obj.$0.pieces	wakppuBall · 软体裂成的碎片数 (只读)
-wakppuBall	setSelfResist	func	(string.id, float.force)	setSelfResist("$0", 1.0);	wakppuBall · 整个物体的 Force 极限 (太小会被自重撕裂)
-wakppuBall	setDebrisLife	func	(string.id, float.ms)	setDebrisLife("$0", 2000);	wakppuBall · 脱落碎块消失前的时间 (0 = 不消失)
-wakppuBall	setDebrisCollide	func	(string.id, bit.on)	setDebrisCollide("$0", false);	wakppuBall · 脱落碎块是否碰撞 (默认 1)
-wakppuBall	setMembrane	func	([float.posX, float.posY, float.posZ], [float.width, float.depth], string.id, float.amount, color.color)	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四边固定的橡胶膜 (3D · 把落下的球弹回)
-Fluwery	setLiquid	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 填满盒子的液体 (3D 粒子 · 同一 id = 重新填满)
-Fluwery	pour	func	(string.id, [float.posX, float.posY, float.posZ], [float.vx, float.vy, float.vz], float.n)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 水龙头 — 每秒倒入粒子
-Fluwery	stopPour	func	(string.id)	stopPour("$0");	Fluwery · 停止倒入
-Fluwery	setFluidMate	func	(string.material, float.visc, float.tension)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 给材质加上液体性质 (粘性 · 表面张力 0 ~ 1)
-Fluwery	setSpacing	func	(float.spacing)	setSpacing($0);	Fluwery · 之后液体的粒子间距 (默认 0.12)
-Fluwery	count	func	(string.id) → int	count("$0")	Fluwery · 粒子数 (height · visual = 体积 ÷ 间距³)
-Fluwery	setMode	func	(string.id, string.mode)	setMode("$0", "height");	Fluwery · 液体方式 ("height" 默认 · "particle" · "visual")
-Fluwery	setAutoSimplify	func	(float.idDistance)	setAutoSimplify($0);	Fluwery · 按距离简化 (远时用轻的方式 · 默认 25 · 0 = 关闭)
-Fluwery	setClarity	func	(string.id, float.distance)	setClarity($0);	Fluwery · 流体透明度 (按在液体中穿过的长度淡入液体颜色 · 可见距离 · 0 = 关闭) + 水下雾
-Fluwery	mode	func	(string.id) → string	mode("$0")	Fluwery · 当前使用的方式
-SteamFunk	setGas	func	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, color.color)	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 烟所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
-SteamFunk	setCell	func	(float.size)	setCell($0);	SteamFunk · 之后气体的格子大小 (2D 默认 8 像素 · 3D 0.25)
-SteamFunk	emit	func	(string.id, [float.posX, float.posY, float.posZ], [float.velX, float.velY, float.velZ], float.amount, float.heat)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 烟囱 — 持续喷出 (量 0 ~ 100 · 热 0 ~ 1)
-SteamFunk	stopEmit	func	(string.id)	stopEmit("$0");	SteamFunk · 停止喷出
-SteamFunk	puff	func	(string.id, [float.posX, float.posY, float.posZ], float.amount, float.power)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆开 — 散开并推开周围身体 (量 · 力)
-SteamFunk	setGasFlow	func	(string.id, float.buoy, float.fade, float.swirl)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 涡旋
-SteamFunk	setWind	func	(string.id, [float.vx, float.vy, float.vz])	setWind("$0", [1, 0, 0]);	SteamFunk · 风
-SteamFunk	setWind	func	([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], [float.dirX, float.dirY, float.dirZ], float.strength, int.ms, bit.pass)	setWind([$0], [], [1, 0, 0], 10, 0, true);	SteamFunk · 区域风 (点1, 点2, 方向, 强度, ms, 穿过)
-SteamFunk	setHotColor	func	(string.id, color.color)	setHotColor("$0", "#ff9a3d");	SteamFunk · 热烟的颜色
-SteamFunk	setPush	func	(string.id, float.strength)	setPush("$0", 1);	SteamFunk · 烟推动身体的强度 (0 ~ 10)
-SteamFunk	setOpacity	func	(string.id, float.thickness)	setOpacity("$0", 1.5);	SteamFunk · 可见浓度 (0 ~ 10)
-SteamFunk	density	func	(string.id, [float.posX, float.posY, float.posZ]) → float	density("$0", [0, 0, 0])	SteamFunk · 该位置的烟浓度
-SteamFunk	total	func	(string.id) → float	total("$0")	SteamFunk · 烟的总量
+wakppuBall	setSelfResist	func	(string.id="id", float.force=1.0)	setSelfResist("$0", 1.0);	wakppuBall · 整个物体的 Force 极限 (太小会被自重撕裂)
+wakppuBall	setDebrisLife	func	(string.id="id", float.ms=2000)	setDebrisLife("$0", 2000);	wakppuBall · 脱落碎块消失前的时间 (0 = 不消失)
+wakppuBall	setDebrisCollide	func	(string.id="id", bit.on=false)	setDebrisCollide("$0", false);	wakppuBall · 脱落碎块是否碰撞 (默认 1)
+wakppuBall	setMembrane	func	([float.posX=0, float.posY=2, float.posZ=0], [float.width=6, float.depth=6], string.id="id", float.amount=0.45, color.color="#f4f1ea")	setMembrane([0, 2, 0], [6, 6], "$0", 0.45, "#f4f1ea");	wakppuBall · 四边固定的橡胶膜 (3D · 把落下的球弹回)
+Fluwery	setLiquid	func	([float.posX=0, float.posY=0.5, float.posZ=0], [float.width=2, float.height=1, float.depth=2], string.id="id", color.color="#3a8cff")	setLiquid([0, 0.5, 0], [2, 1, 2], "$0", "#3a8cff");	Fluwery · 填满盒子的液体 (3D 粒子 · 同一 id = 重新填满)
+Fluwery	pour	func	(string.id="id", [float.posX=0, float.posY=2, float.posZ=0], [float.vx=0, float.vy=-1, float.vz=0], float.n=150)	pour("$0", [0, 2, 0], [0, -1, 0], 150);	Fluwery · 水龙头 — 每秒倒入粒子
+Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 停止倒入
+Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 给材质加上液体性质 (粘性 · 表面张力 0 ~ 1)
+Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 之后液体的粒子间距 (默认 0.12)
+Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体积 ÷ 间距³)
+Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 液体方式 ("height" 默认 · "particle" · "visual")
+Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 按距离简化 (远时用轻的方式 · 默认 25 · 0 = 关闭)
+Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 流体透明度 (按在液体中穿过的长度淡入液体颜色 · 可见距离 · 0 = 关闭) + 水下雾
+Fluwery	mode	func	(string.id="id") → string	mode("$0")	Fluwery · 当前使用的方式
+SteamFunk	setGas	func	([float.posX=0, float.posY=0, float.posZ=0], [float.width=4, float.height=3, float.depth=3], string.id="id", color.color="#9aa0a8")	setGas([0, 0, 0], [4, 3, 3], "$0", "#9aa0a8");	SteamFunk · 烟所在的盒子 (2D [x, y] · 3D [x, y, z] · 同一 id = 重建)
+SteamFunk	setCell	func	(float.size=0)	setCell($00);	SteamFunk · 之后气体的格子大小 (2D 默认 8 像素 · 3D 0.25)
+SteamFunk	emit	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], [float.velX=0, float.velY=1.5, float.velZ=0], float.amount=8, float.heat=0.8)	emit("$0", [0, 0, 0], [0, 1.5, 0], 8, 0.8);	SteamFunk · 烟囱 — 持续喷出 (量 0 ~ 100 · 热 0 ~ 1)
+SteamFunk	stopEmit	func	(string.id="id")	stopEmit("$0");	SteamFunk · 停止喷出
+SteamFunk	puff	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], float.amount=5, float.power=4)	puff("$0", [0, 0, 0], 5, 4);	SteamFunk · 一次爆开 — 散开并推开周围身体 (量 · 力)
+SteamFunk	setGasFlow	func	(string.id="id", float.buoy=0.3, float.fade=0.15, float.swirl=0.4)	setGasFlow("$0", 0.3, 0.15, 0.4);	SteamFunk · 浮力 · 消散 · 涡旋
+SteamFunk	setWind	func	(string.id="id", [float.vx=1, float.vy=0, float.vz=0])	setWind("$0", [1, 0, 0]);	SteamFunk · 风
+SteamFunk	setWind	func	([float.x1=0, float.y1=0, float.z1=0], [float.x2=0, float.y2=0, float.z2=0], [float.dirX=1, float.dirY=0, float.dirZ=0], float.strength=10, int.ms=0, bit.pass=true)	setWind([$00, 0, 0], [0, 0, 0], [1, 0, 0], 10, 0, true);	SteamFunk · 区域风 (点1, 点2, 方向, 强度, ms, 穿过)
+SteamFunk	setHotColor	func	(string.id="id", color.color="#ff9a3d")	setHotColor("$0", "#ff9a3d");	SteamFunk · 热烟的颜色
+SteamFunk	setPush	func	(string.id="id", float.strength=1)	setPush("$0", 1);	SteamFunk · 烟推动身体的强度 (0 ~ 10)
+SteamFunk	setOpacity	func	(string.id="id", float.thickness=1.5)	setOpacity("$0", 1.5);	SteamFunk · 可见浓度 (0 ~ 10)
+SteamFunk	density	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → float	density("$0", [0, 0, 0])	SteamFunk · 该位置的烟浓度
+SteamFunk	total	func	(string.id="id") → float	total("$0")	SteamFunk · 烟的总量
 GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项目的 3D (不支持则用原绘制)
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句
 @stmt	if	snippet		if [$0]{\n    \n}	条件语句
@@ -738,58 +736,58 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	Terra	lib			
 @lib	optix	lib			
 @lib	optix	lib			
-python	exec	func	(string.code)	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
-python	eval	func	(string.expr)	eval("$0")	python · Python 表达式的值
-python	set	func	(string.name, any.value)	set("$0", 0);	python · 设置 Python 变量
-python	get	func	(string.name)	get("$0")	python · Python 变量的值
-KefRame	setKeyFrame	func	(string.id)	setKeyFrame("$0");	KefRame · 把点设为关键帧
-KefRame	setObjKef	func	(list.k1, string.obj, string.route)	setObjKef(["$0"], "obj", "route");	KefRame · 把对象绑定到关键帧路径
-KefRame	outObjKef	func	(string.route)	outObjKef("$0");	KefRame · 解除路径
-KefRame	setObjAnchored	func	(string.id)	setObjAnchored("$0");	KefRame · 固定 — 不受物理影响
-KefRame	outObjAnchored	func	(string.id)	outObjAnchored("$0");	KefRame · 解除固定
-KefRame	setMiddlePoint	func	(list.aB, [float.posX, float.posY, float.posZ], string.id)	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在两个关键帧之间插入
-KefRame	setCurve	func	(list.aBC, float.n)	setCurve(["$0", "b", "c"], 1);	KefRame · 经过三个关键帧的曲线 (1 圆)
-KefRame	telePortObj	func	(string.obj, string.kf)	telePortObj("$0", "kf");	KefRame · 瞬移到该关键帧
-KefRame	moveasKef	func	(string.obj, string.route, float.speed, int.easeDest)	moveasKef("$0", "route", 2, 0);	KefRame · 沿路径移动
-KefRame	setAnim	func	(string.obj, string.anim)	setAnim("$0", "anim");	KefRame · 对象的动画
-KefRame	setPoint	func	(string.point, string.anim, int.ms)	setPoint("$0", "anim", 0);	KefRame · 动画的时间点 (ms)
-KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (绝对值)
-KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋转 (轴 · 角度)
-KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 缩放 (绝对值)
-KefRame	setPointMovement	func	(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 枢轴 (旋转中心)
-KefRame	playAnim	func	(string.obj, string.anim)	playAnim("$0", "anim");	KefRame · 播放动画
-KefRame	stopAnim	func	(string.objAnim)	stopAnim("$0");	KefRame · 停止
-KefRame	setSpeed	func	(float.speed, string.animPart)	setSpeed(1, "$0");	KefRame · 速度 (负数 = 倒放)
-KefRame	copyAnimTo	func	(string.anim, string.obj)	copyAnimTo("$0", "obj");	KefRame · 复制到其他对象 (需匹配部件 id)
-KefRame	setPose	func	(string.obj, string.anim, int.ms) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 保存该时刻的姿势
-KefRame	loadPose	func	(string.obj, string.pose) for ms	loadPose("$0", "pose") for 300;	KefRame · 过渡到姿势 (for ms)
-KefRame	setAnimAnchor	func	(string.obj, string.anim, string.part)	setAnimAnchor("$0", "anim", "part");	KefRame · 动画中该部件不受软体晃动
-KefRame	setClearMotion	func	(string.anim)	setClearMotion("$0");	KefRame · (0.9.10) 动作清理 — 让关键帧转折 · 抖动变平滑 (开头 · 结尾不变)
-KefRame	offClearMotion	func	(string.anim)	offClearMotion("$0");	KefRame · 关闭动作清理
-KefRame	setBone	func	(string.parent, string.child[, float.strength])	setBone("$0", "child", 1);	KefRame · 两个枢轴之间为骨骼
-KefRame	setVector	func	([float.posX, float.posY, float.posZ], string.vid)	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋转轴)
-KefRame	setVectorBy	func	(list.p1P2, string.vid)	setVectorBy(["$0", "p2"], "vid");	KefRame · 由两点得向量
-KefRame	setVectorOf	func	(string.part, string.upFrontRight, string.vid)	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
-KefRame	outVector	func	(string.vid)	outVector("$0");	KefRame · 删除向量
-KefRame	event	func	(string.obj) → string	event("$0")	KefRame · 经过的点 id
+python	exec	func	(string.code="code")	exec("$0");	python · 运行 Python 代码 (变量用 py.get 读)
+python	eval	func	(string.expr="expr")	eval("$0")	python · Python 表达式的值
+python	set	func	(string.name="name", any.value=0)	set("$0", 0);	python · 设置 Python 变量
+python	get	func	(string.name="name")	get("$0")	python · Python 变量的值
+KefRame	setKeyFrame	func	(string.id="id")	setKeyFrame("$0");	KefRame · 把点设为关键帧
+KefRame	setObjKef	func	(list.k1=[""], string.obj="obj", string.route="route")	setObjKef(["$0"], "obj", "route");	KefRame · 把对象绑定到关键帧路径
+KefRame	outObjKef	func	(string.route="route")	outObjKef("$0");	KefRame · 解除路径
+KefRame	setObjAnchored	func	(string.id="id")	setObjAnchored("$0");	KefRame · 固定 — 不受物理影响
+KefRame	outObjAnchored	func	(string.id="id")	outObjAnchored("$0");	KefRame · 解除固定
+KefRame	setMiddlePoint	func	(list.aB=["", "b"], [float.posX=0, float.posY=0, float.posZ=0], string.id="id")	setMiddlePoint(["$0", "b"], [0, 0, 0], "id");	KefRame · 在两个关键帧之间插入
+KefRame	setCurve	func	(list.aBC=["", "b", "c"], float.n=1)	setCurve(["$0", "b", "c"], 1);	KefRame · 经过三个关键帧的曲线 (1 圆)
+KefRame	telePortObj	func	(string.obj="obj", string.kf="kf")	telePortObj("$0", "kf");	KefRame · 瞬移到该关键帧
+KefRame	moveasKef	func	(string.obj="obj", string.route="route", float.speed=2, int.easeDest=0)	moveasKef("$0", "route", 2, 0);	KefRame · 沿路径移动
+KefRame	setAnim	func	(string.obj="obj", string.anim="anim")	setAnim("$0", "anim");	KefRame · 对象的动画
+KefRame	setPoint	func	(string.point="point", string.anim="anim", int.ms=0)	setPoint("$0", "anim", 0);	KefRame · 动画的时间点 (ms)
+KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=1, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 1, [0, 0, 0], [0, 0, 0], 1);	KefRame · 1 位置 (绝对值)
+KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋转 (轴 · 角度)
+KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 缩放 (绝对值)
+KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 枢轴 (旋转中心)
+KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · 播放动画
+KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · 停止
+KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · 速度 (负数 = 倒放)
+KefRame	copyAnimTo	func	(string.anim="anim", string.obj="obj")	copyAnimTo("$0", "obj");	KefRame · 复制到其他对象 (需匹配部件 id)
+KefRame	setPose	func	(string.obj="obj", string.anim="anim", int.ms=0) as ("pose")	setPose("$0", "anim", 0) as ("pose");	KefRame · 保存该时刻的姿势
+KefRame	loadPose	func	(string.obj="obj", string.pose="pose") for ms	loadPose("$0", "pose") for 300;	KefRame · 过渡到姿势 (for ms)
+KefRame	setAnimAnchor	func	(string.obj="obj", string.anim="anim", string.part="part")	setAnimAnchor("$0", "anim", "part");	KefRame · 动画中该部件不受软体晃动
+KefRame	setClearMotion	func	(string.anim="anim")	setClearMotion("$0");	KefRame · (0.9.10) 动作清理 — 让关键帧转折 · 抖动变平滑 (开头 · 结尾不变)
+KefRame	offClearMotion	func	(string.anim="anim")	offClearMotion("$0");	KefRame · 关闭动作清理
+KefRame	setBone	func	(string.parent="parent", string.child="child"[, float.strength=1])	setBone("$0", "child", 1);	KefRame · 两个枢轴之间为骨骼
+KefRame	setVector	func	([float.posX=0, float.posY=1, float.posZ=0], string.vid="vid")	setVector([0, 1, 0], "$0");	KefRame · 向量 (旋转轴)
+KefRame	setVectorBy	func	(list.p1P2=["", "p2"], string.vid="vid")	setVectorBy(["$0", "p2"], "vid");	KefRame · 由两点得向量
+KefRame	setVectorOf	func	(string.part="part", string.upFrontRight="up", string.vid="vid")	setVectorOf("$0", "up", "vid");	KefRame · 部件的上 · 前 · 右
+KefRame	outVector	func	(string.vid="vid")	outVector("$0");	KefRame · 删除向量
+KefRame	event	func	(string.obj="obj") → string	event("$0")	KefRame · 经过的点 id
 KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (只读)
 KefRame	vec	var	float	vec.$0.X	KefRame · 向量的分量 X · Y · Z (只读)
-DisPlayer	setPoint	func	([float.posX, float.posY], string.id)	setPoint([0, 0], "$0");	DisPlayer · 2D 点 (KefRame)
-PageJaw	addTitle	builtin	(string.id, string.title)	addTitle("$0", "");	PageJaw · 大标题块
-PageJaw	addText	builtin	(string.id, string.text)	addText("$0", "");	PageJaw · 段落块
-PageJaw	addImage	builtin	(string.id, string.image, int.width)	addImage("$0", ".png", 0);	PageJaw · 图片块 (宽度 px · 0 = 原始大小)
-PageJaw	addLink	builtin	(string.id, string.text, string.address)	addLink("$0", "", "https://");	PageJaw · 链接块 (点击打开浏览器)
-PageJaw	addButton	builtin	(string.id, string.text)	addButton("$0", "");	PageJaw · 按钮块 (用 pj.isClicked 检查)
-PageJaw	addSpace	builtin	(int.height)	addSpace($0);	PageJaw · 空白 (px)
-PageJaw	addCanvas	builtin	(string.id, [float.width, float.height])	addCanvas("$0", [480, 270]);	PageJaw · 游戏画面框 (每页一个)
-PageJaw	setText	builtin	(string.id, string.text)	setText("$0", "");	PageJaw · 修改块的文字
-PageJaw	setColor	builtin	(string.id, color.color)	setColor("$0", "#");	PageJaw · 文字颜色 (按钮为背景色)
-PageJaw	removeItem	builtin	(string.id)	removeItem("$0");	PageJaw · 移除块
+DisPlayer	setPoint	func	([float.posX=0, float.posY=0], string.id="id")	setPoint([0, 0], "$0");	DisPlayer · 2D 点 (KefRame)
+PageJaw	addTitle	builtin	(string.id="id", string.title="title")	addTitle("$0", "");	PageJaw · 大标题块
+PageJaw	addText	builtin	(string.id="id", string.text="text")	addText("$0", "");	PageJaw · 段落块
+PageJaw	addImage	builtin	(string.id="id", string.image=".png", int.width=0)	addImage("$0", ".png", 0);	PageJaw · 图片块 (宽度 px · 0 = 原始大小)
+PageJaw	addLink	builtin	(string.id="id", string.text="text", string.address="https://")	addLink("$0", "", "https://");	PageJaw · 链接块 (点击打开浏览器)
+PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "");	PageJaw · 按钮块 (用 pj.isClicked 检查)
+PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · 空白 (px)
+PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · 游戏画面框 (每页一个)
+PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · 修改块的文字
+PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · 文字颜色 (按钮为背景色)
+PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · 移除块
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 全部清除
-PageJaw	setPageTitle	builtin	(string.tabTitle)	setPageTitle("$0");	PageJaw · 窗口 · 标签标题
-PageJaw	setPageColor	builtin	(color.background, color.text)	setPageColor("$0", "#");	PageJaw · 页面背景 · 文字颜色
-PageJaw	scrollTo	builtin	(string.id)	scrollTo("$0");	PageJaw · 滚动到该块
-PageJaw	isClicked	func	(string.id) → bit	isClicked("$0")	PageJaw · 按钮被点击则为 1
+PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · 窗口 · 标签标题
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · 页面背景 · 文字颜色
+PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · 滚动到该块
+PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · 按钮被点击则为 1
 PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
 PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
 PageJaw	viewingY	var	float	viewingY	PageJaw · 当前查看位置 Y (一屏 = 1)
@@ -798,88 +796,98 @@ PageJaw	pcdX	var	int	pcdX	PageJaw · 页面坐标 X (px)
 PageJaw	pcdX	var	int	pcdX	PageJaw · 页面坐标 X (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · 页面坐标 Y (px)
 PageJaw	pcdY	var	int	pcdY	PageJaw · 页面坐标 Y (px)
-Terra	setTerrain	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, string.height)	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度图创建地形 (中心 · 尺寸)
-Terra	setTerrainNoise	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz], int.seed, float.roughness)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 噪声山丘地形 (格 · 种子 · 粗糙度 0 ~ 1)
-Terra	setTerrainFlat	builtin	([float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], string.id, [float.nx, float.nz])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
-Terra	setTerrainLimit	builtin	(int.n)	setTerrainLimit(1025);	Terra · 地形上限 (每边顶点数 17 ~ 4097 · 默认 1025)
-Terra	setWorld	builtin	(string.id, [float.x0, float.z0], float.tileSize, float.height, string.file, float.radius)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · 瓦片世界 (文件 · 只加载半径内)
-Terra	setWorldNoise	builtin	(string.id, float.tileSize, float.height, int.seed, float.roughness, float.radius)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · 噪声世界 (无尽 · 种子)
-Terra	setSquareMode	builtin	(bit.on)	setSquareMode(1);	Terra · 图层边界按格子 (方形瓷砖 · 默认 0)
-Terra	raise	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半径内 (负数 = 降低)
-Terra	flatten	builtin	(string.id, [float.posX, float.posZ], float.radius, float.y)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 压平
-Terra	smooth	builtin	(string.id, [float.posX, float.posZ], float.radius, float.amount)	smooth("$0", [0, 0], 5, 0.5);	Terra · 与周围取平均 (强度 0 ~ 1)
-Terra	setHeight	builtin	(string.id, [float.posX, float.posZ], float.y)	setHeight("$0", [0, 0], 0);	Terra · 最近顶点的高度
-Terra	addLayer	builtin	(string.id, int.n, string.image, float.tile)	addLayer("$0", 1, ".png", 4);	Terra · 纹理图层 (1 ~ 8 · 重复 = 世界单位)
-Terra	setLayerRule	builtin	(string.id, int.n, [float.y0, float.y1], [float.s0, float.s1])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 按高度 · 坡度 (度) 规则覆盖
-Terra	setCliffTexture	builtin	(string.id, string.image, float.slope)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 用图片覆盖陡峭处 (悬崖 · 墙)
-Terra	setSplatMap	builtin	(string.id, string.splat)	setSplatMap("$0", ".png");	Terra · splat 图片 (R G B A = 图层 1 ~ 4)
-Terra	paint	builtin	(string.id, int.n, [float.posX, float.posZ], float.radius, float.amount)	paint("$0", 1, [0, 0], 5, 1);	Terra · 涂抹图层 (强度 0 ~ 1)
-Terra	setTerrainColor	builtin	(string.id, color.rrggbb)	setTerrainColor("$0", "#7a6a50");	Terra · 没有图层时的颜色
-Terra	heightAt	func	(string.id, [float.posX, float.posZ]) → float	heightAt("$0", [0, 0])	Terra · 该位置的地面高度 (世界 y)
-Terra	slopeAt	func	(string.id, [float.posX, float.posZ]) → float	slopeAt("$0", [0, 0])	Terra · 该位置的坡度 (度)
-Terra	addScatter	builtin	(string.id, string.kind, string.model, int.n, int.seed)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布种植 (内置 pine · oak · bush · rock · 模型 id · 文件)
-Terra	setPoliageMipmap	builtin	(string.kind, int.level, string.image)	setPoliageMipmap("$0", 3, "far.png");	Terra · 远处 mipmap 级别改用自定义图片 (setPMM)
-Terra	setPoliage	builtin	(string.id, string.model, [float.minScale, float.maxScale], int.collider, float.maxSlope)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · 植物种类 (模型 · 缩放 · 碰撞体 · 最大坡度)
-Terra	setPoliagePoint	builtin	([float.posX, float.posZ], float.average, float.radius, string.id)	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · 在该点周围种植物 (平均数量 · 半径)
-Terra	setScatterRule	builtin	(string.id, string.kind, [float.y0, float.y1], [float.s0, float.s1], [float.k0, float.k1])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 种植规则 (高度 · 坡度 · 倍率) → 重新种植
-Terra	setScatterCollider	builtin	(string.id, string.kind, int.n)	setScatterCollider("$0", "tree", 1);	Terra · 种植物的碰撞体 (0 无 · 1 简化 · 2 轻度简化 · 3 写实 · 4 超写实)
-Terra	plant	builtin	(string.id, string.kind, [float.posX, float.posZ])	plant("$0", "tree", [0, 0]);	Terra · 在该位置再种一个
-Terra	clearScatter	builtin	(string.id, string.kind)	clearScatter("$0", "tree");	Terra · 删除该种类的全部
-Terra	clearArea	builtin	(string.id, [float.posX, float.posZ], float.radius)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除树 · 草)
-Terra	setSun	builtin	(float.angle, float.radius, float.strength, string.texture)	setSun(60, 2, 1, "");	Terra · 太阳 (角度 · 半径 · 强度 · 图片)
-Terra	setMoon	builtin	(float.angle, float.radius, float.strength, string.texture)	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半径 · 强度 · 图片)
-Terra	setCloud	builtin	(string.texture, float.height, any.direction, float.speed)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · 云 (图片 · 高度 · 方向 · 速度)
-Terra	setTerrainWater	builtin	(float.buoyancy, float.drag)	setTerrainWater(1, 0.6);	Terra · 地形水 (浮力 · 阻力 0 ~ 1)
-Terra	setSea	builtin	(string.id, float.level, color.color, float.clarity)	setSea("$0", 0, "#2a6a80", 12);	Terra · 大片水 · 海
-Terra	setLake	builtin	(string.id, [float.posX, float.posZ], float.level, color.color, float.clarity)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · 大片水 · 湖 (仅低处地形)
-Terra	setLakeLevel	builtin	(string.id, float.level)	setLakeLevel("$0", 0);	Terra · 大水 · 改变湖面高度
-Terra	refillLake	builtin	(string.id)	refillLake("$0");	Terra · 大水 · 重新填充湖
-Terra	setLakeAuto	builtin	(bit.on)	setLakeAuto(true);	Terra · 大水 · 地形改变时自动重新填充湖
-Terra	setWave	builtin	(string.id, float.height, float.direction, float.speed, float.roughness)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波浪 (波高 · 方向 · 速度 · 粗糙度)
-Terra	waveAt	builtin	(string.id, [float.posX, float.posZ])	waveAt("$0", [0, 0])	Terra · 该点水面高度
-Terra	setSplash	builtin	(bit.on)	setSplash($0);	Terra · 海 · 湖水花
-Terra	AutoMipMap	builtin	(bit.on)	AutoMipMap($0);	Terra · 水的自动 mipmap (远处波浪变模糊)
-Terra	polyBrush	builtin	(string.id, string.text, string.seat, [float.width, float.v], float.soft, string.smooth)	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp · set)
-Terra	addGrass	builtin	(string.id, int.layer, string.image, float.density, [float.h0, float.h1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
-Terra	setGrassWind	builtin	(string.id, [float.dx, float.dz], float.amount)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的风 (方向 · 强度 0 ~ 1)
-Terra	setGrassRange	builtin	(string.id, float.distance)	setGrassRange("$0", 60);	Terra · 茂密草的距离 (之外稀疏宽大直到远处)
-Terra	setGrassColor	builtin	(string.id, int.layer, color.color)	setGrassColor("$0", 1, "#8fbf5a");	Terra · 图层全部草的颜色
-Terra	setGrassHeight	builtin	(string.id, int.layer, [float.h0, float.h1])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 图层草的高度 (世界单位)
-Terra	tintGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, color.color, float.amount)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 该处草的颜色
-Terra	scaleGrass	builtin	(string.id, [float.posX, float.posZ], float.radius, float.scale)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 该处草的高度倍率
-Terra	scatterCount	func	(string.id, string.kind) → int	scatterCount("$0", "tree")	Terra · 种植数量
-Terra	addCave	builtin	(string.terrain, string.id, float.cell)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形内 · "" = 岩石世界)
-Terra	addRockCave	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.cell)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩块洞穴 (仅盒内为岩石)
-Terra	caveTunnel	builtin	(string.id, [[float.x, float.y, float.z], …], float.radius, float.roughness)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 连接各点的隧道
-Terra	caveRoom	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.rx, float.ry, float.rz], float.roughness)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房间
-Terra	cavePiece	builtin	(string.id, string.kind, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], float.rotY)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
-Terra	caveCarve	builtin	(string.id, string.obj, string.cut, float.soft)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物体形状挖 / 填
-Terra	caveSystem	builtin	(string.id, [float.posX, float.posY, float.posZ], [float.width, float.height, float.depth], int.seed, [float.rooms, float.branches], [float.rmin, float.rmax])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞厅 + 蜿蜒隧道)
-Terra	caveSpikes	builtin	(string.id, int.seed, int.count, [float.min, float.max])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 钟乳石 · 石笋
-Terra	setCaveTexture	builtin	(string.id, string.wall, string.image, float.repeat)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面纹理 (wall floor ceiling)
-Terra	saveCave	builtin	(string.id, string.file, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 保存盒子区域
-Terra	dropCave	builtin	(string.id, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸载盒子区域
-Terra	loadCave	builtin	(string.id, string.fileCave)	loadCave("$0", "terrain/$0.cave");	Terra · 载入保存的洞穴
-Terra	caveAt	func	(string.id, [float.posX, float.posY, float.posZ]) → int	caveAt("$0", [0, 0, 0])	Terra · 该点为挖空的空气时为 1
-optix	setLight	builtin	([float.posX, float.posY, float.posZ], float.strength, color.color[, [float.dirX, float.dirY, float.dirZ] or string.id, float.angle])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = 聚光)
+Terra	setTerrain	builtin	([float.posX=0, float.posY=0, float.posZ=0], [float.width=80, float.height=20, float.depth=80], string.id="id", string.height=".png")	setTerrain([0, 0, 0], [80, 20, 80], "$0", ".png");	Terra · 用高度图创建地形 (中心 · 尺寸)
+Terra	setTerrainNoise	builtin	([float.posX=0, float.posY=0, float.posZ=0], [float.width=80, float.height=20, float.depth=80], string.id="id", [float.nx=128, float.nz=128], int.seed=1, float.roughness=0.5)	setTerrainNoise([0, 0, 0], [80, 20, 80], "$0", [128, 128], 1, 0.5);	Terra · 噪声山丘地形 (格 · 种子 · 粗糙度 0 ~ 1)
+Terra	setTerrainFlat	builtin	([float.posX=0, float.posY=0, float.posZ=0], [float.width=80, float.height=20, float.depth=80], string.id="id", [float.nx=128, float.nz=128])	setTerrainFlat([0, 0, 0], [80, 20, 80], "$0", [128, 128]);	Terra · 平坦地形 (格)
+Terra	setTerrainLimit	builtin	(int.n=1025)	setTerrainLimit(1025);	Terra · 地形上限 (每边顶点数 17 ~ 4097 · 默认 1025)
+Terra	setWorld	builtin	(string.id="id", [float.x0=0, float.z0=0], float.tileSize=256, float.height=100, string.file="terrain/w_{x}_{z}.png", float.radius=700)	setWorld("$0", [0, 0], 256, 100, "terrain/w_{x}_{z}.png", 700);	Terra · 瓦片世界 (文件 · 只加载半径内)
+Terra	setWorldNoise	builtin	(string.id="id", float.tileSize=256, float.height=100, int.seed=1, float.roughness=0.5, float.radius=700)	setWorldNoise("$0", 256, 100, 1, 0.5, 700);	Terra · 噪声世界 (无尽 · 种子)
+Terra	setSquareMode	builtin	(bit.on=1)	setSquareMode(1);	Terra · 图层边界按格子 (方形瓷砖 · 默认 0)
+Terra	raise	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=5, float.amount=1)	raise("$0", [0, 0], 5, 1);	Terra · 抬高半径内 (负数 = 降低)
+Terra	flatten	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=5, float.y=0)	flatten("$0", [0, 0], 5, 0);	Terra · 向世界高度 y 压平
+Terra	smooth	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=5, float.amount=0.5)	smooth("$0", [0, 0], 5, 0.5);	Terra · 与周围取平均 (强度 0 ~ 1)
+Terra	setHeight	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.y=0)	setHeight("$0", [0, 0], 0);	Terra · 最近顶点的高度
+Terra	addLayer	builtin	(string.id="id", int.n=1, string.image=".png", float.tile=4)	addLayer("$0", 1, ".png", 4);	Terra · 纹理图层 (1 ~ 8 · 重复 = 世界单位)
+Terra	setLayerRule	builtin	(string.id="id", int.n=2, [float.y0=-100, float.y1=100], [float.s0=30, float.s1=90])	setLayerRule("$0", 2, [-100, 100], [30, 90]);	Terra · 按高度 · 坡度 (度) 规则覆盖
+Terra	setCliffTexture	builtin	(string.id="id", string.image="terra/rock.png", float.slope=40)	setCliffTexture("$0", "terra/rock.png", 40);	Terra · 用图片覆盖陡峭处 (悬崖 · 墙)
+Terra	setSplatMap	builtin	(string.id="id", string.splat=".png")	setSplatMap("$0", ".png");	Terra · splat 图片 (R G B A = 图层 1 ~ 4)
+Terra	paint	builtin	(string.id="id", int.n=1, [float.posX=0, float.posZ=0], float.radius=5, float.amount=1)	paint("$0", 1, [0, 0], 5, 1);	Terra · 涂抹图层 (强度 0 ~ 1)
+Terra	setTerrainColor	builtin	(string.id="id", color.rrggbb="#7a6a50")	setTerrainColor("$0", "#7a6a50");	Terra · 没有图层时的颜色
+Terra	heightAt	func	(string.id="id", [float.posX=0, float.posZ=0]) → float	heightAt("$0", [0, 0])	Terra · 该位置的地面高度 (世界 y)
+Terra	slopeAt	func	(string.id="id", [float.posX=0, float.posZ=0]) → float	slopeAt("$0", [0, 0])	Terra · 该位置的坡度 (度)
+Terra	addScatter	builtin	(string.id="id", string.kind="tree", string.model="realpine", int.n=50, int.seed=1)	addScatter("$0", "tree", "realpine", 50, 1);	Terra · 散布种植 (内置 pine · oak · bush · rock · 模型 id · 文件)
+Terra	setPoliageMipmap	builtin	(string.kind="kind", int.level=3, string.image="far.png")	setPoliageMipmap("$0", 3, "far.png");	Terra · 远处 mipmap 级别改用自定义图片 (setPMM)
+Terra	setPoliage	builtin	(string.id="id", string.model="pine", [float.minScale=0.8, float.maxScale=1.2], int.collider=1, float.maxSlope=30)	setPoliage("$0", "pine", [0.8, 1.2], 1, 30);	Terra · 植物种类 (模型 · 缩放 · 碰撞体 · 最大坡度)
+Terra	setPoliagePoint	builtin	([float.posX=0, float.posZ=0], float.average=10, float.radius=8, string.id="pine")	setPoliagePoint([$0, 0], 10, 8, "pine");	Terra · 在该点周围种植物 (平均数量 · 半径)
+Terra	setScatterRule	builtin	(string.id="id", string.kind="tree", [float.y0=-100, float.y1=100], [float.s0=0, float.s1=30], [float.k0=0.8, float.k1=1.2])	setScatterRule("$0", "tree", [-100, 100], [0, 30], [0.8, 1.2]);	Terra · 种植规则 (高度 · 坡度 · 倍率) → 重新种植
+Terra	setScatterCollider	builtin	(string.id="id", string.kind="tree", int.n=1)	setScatterCollider("$0", "tree", 1);	Terra · 种植物的碰撞体 (0 无 · 1 简化 · 2 轻度简化 · 3 写实 · 4 超写实)
+Terra	plant	builtin	(string.id="id", string.kind="tree", [float.posX=0, float.posZ=0])	plant("$0", "tree", [0, 0]);	Terra · 在该位置再种一个
+Terra	clearScatter	builtin	(string.id="id", string.kind="tree")	clearScatter("$0", "tree");	Terra · 删除该种类的全部
+Terra	clearArea	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=10)	clearArea("$0", [0, 0], 10);	Terra · 空地 (清除树 · 草)
+Terra	setSun	builtin	(float.angle=60, float.radius=2, float.strength=1, string.texture="texture")	setSun(60, 2, 1, "");	Terra · 太阳 (角度 · 半径 · 强度 · 图片)
+Terra	setMoon	builtin	(float.angle=250, float.radius=1.5, float.strength=0.3, string.texture="texture")	setMoon(250, 1.5, 0.3, "");	Terra · 月亮 (角度 · 半径 · 强度 · 图片)
+Terra	setCloud	builtin	(string.texture="terra/cloud.png", float.height=260, any.direction=30, float.speed=12)	setCloud("terra/cloud.png", 260, 30, 12);	Terra · 云 (图片 · 高度 · 方向 · 速度)
+Terra	setUltCloud	builtin	(bit.on=1)	setUltCloud(1);	Terra · 有体积的 3D 云 (1 = 开)
+Terra	setTerrainWater	builtin	(float.buoyancy=1, float.drag=0.6)	setTerrainWater(1, 0.6);	Terra · 地形水 (浮力 · 阻力 0 ~ 1)
+Terra	setSea	builtin	(string.id="id", float.level=0, color.color="#2a6a80", float.clarity=12)	setSea("$0", 0, "#2a6a80", 12);	Terra · 大片水 · 海
+Terra	setLake	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.level=0, color.color="#2a6a80", float.clarity=12)	setLake("$0", [0, 0], 0, "#2a6a80", 12);	Terra · 大片水 · 湖 (仅低处地形)
+Terra	setLakeLevel	builtin	(string.id="id", float.level=0)	setLakeLevel("$0", 0);	Terra · 大水 · 改变湖面高度
+Terra	refillLake	builtin	(string.id="id")	refillLake("$0");	Terra · 大水 · 重新填充湖
+Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 大水 · 地形改变时自动重新填充湖
+Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波浪 (波高 · 方向 · 速度 · 粗糙度)
+Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · 该点水面高度
+Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 海 · 湖水花
+Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 水的自动 mipmap (远处波浪变模糊)
+Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp · set)
+Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
+Terra	setGrassWind	builtin	(string.id="id", [float.dx=1, float.dz=0], float.amount=0.3)	setGrassWind("$0", [1, 0], 0.3);	Terra · 草的风 (方向 · 强度 0 ~ 1)
+Terra	setGrassRange	builtin	(string.id="id", float.distance=60)	setGrassRange("$0", 60);	Terra · 茂密草的距离 (之外稀疏宽大直到远处)
+Terra	setGrassColor	builtin	(string.id="id", int.layer=1, color.color="#8fbf5a")	setGrassColor("$0", 1, "#8fbf5a");	Terra · 图层全部草的颜色
+Terra	setGrassHeight	builtin	(string.id="id", int.layer=1, [float.h0=0.3, float.h1=0.6])	setGrassHeight("$0", 1, [0.3, 0.6]);	Terra · 图层草的高度 (世界单位)
+Terra	tintGrass	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=10, color.color="#c8b060", float.amount=1)	tintGrass("$0", [0, 0], 10, "#c8b060", 1);	Terra · 该处草的颜色
+Terra	scaleGrass	builtin	(string.id="id", [float.posX=0, float.posZ=0], float.radius=10, float.scale=2)	scaleGrass("$0", [0, 0], 10, 2);	Terra · 该处草的高度倍率
+Terra	scatterCount	func	(string.id="id", string.kind="tree") → int	scatterCount("$0", "tree")	Terra · 种植数量
+Terra	addCave	builtin	(string.terrain="terrain", string.id="id", float.cell=0.5)	addCave("", "$0", 0.5);	Terra · 洞穴 (地形内 · "" = 岩石世界)
+Terra	addRockCave	builtin	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], [float.width=40, float.height=20, float.depth=40], float.cell=0.5)	addRockCave("$0", [0, 0, 0], [40, 20, 40], 0.5);	Terra · 岩块洞穴 (仅盒内为岩石)
+Terra	caveTunnel	builtin	(string.id="id", [[float.x=0, float.y=0, float.z=0], …], float.radius=1.5, float.roughness=0.4)	caveTunnel("$0", [[0, 0, 0], [10, -2, 0]], 1.5, 0.4);	Terra · 连接各点的隧道
+Terra	caveRoom	builtin	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], [float.rx=6, float.ry=3, float.rz=6], float.roughness=0.4)	caveRoom("$0", [0, 0, 0], [6, 3, 6], 0.4);	Terra · 地面平坦的房间
+Terra	cavePiece	builtin	(string.id="id", string.kind="hall", [float.posX=0, float.posY=0, float.posZ=0], [float.width=4, float.height=3, float.depth=12], float.rotY=0)	cavePiece("$0", "hall", [0, 0, 0], [4, 3, 12], 0);	Terra · 洞穴部件 (room hall tunnel shaft ramp dome box pillar)
+Terra	caveCarve	builtin	(string.id="id", string.obj="obj", string.cut="cut", float.soft=0.5)	caveCarve("$0", "obj", "cut", 0.5);	Terra · 按物体形状挖 / 填
+Terra	caveSystem	builtin	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], [float.width=90, float.height=24, float.depth=90], int.seed=1, [float.rooms=8, float.branches=10], [float.rmin=1.6, float.rmax=2.8])	caveSystem("$0", [0, 0, 0], [90, 24, 90], 1, [8, 10], [1.6, 2.8]);	Terra · 巨型洞穴 (大洞厅 + 蜿蜒隧道)
+Terra	caveSpikes	builtin	(string.id="id", int.seed=1, int.count=100, [float.min=0.8, float.max=3])	caveSpikes("$0", 1, 100, [0.8, 3]);	Terra · 钟乳石 · 石笋
+Terra	setCaveTexture	builtin	(string.id="id", string.wall="wall", string.image="terra/rock.png", float.repeat=4)	setCaveTexture("$0", "wall", "terra/rock.png", 4);	Terra · 洞穴表面纹理 (wall floor ceiling)
+Terra	saveCave	builtin	(string.id="id", string.file="terrain/.cave", [float.loX=-50, float.loY=-50, float.loZ=-50], [float.hiX=50, float.hiY=50, float.hiZ=50])	saveCave("$0", "terrain/$0.cave", [-50, -50, -50], [50, 50, 50]);	Terra · 保存盒子区域
+Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ=-50], [float.hiX=50, float.hiY=50, float.hiZ=50])	dropCave("$0", [-50, -50, -50], [50, 50, 50]);	Terra · 卸载盒子区域
+Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 载入保存的洞穴
+Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · 该点为挖空的空气时为 1
+optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = 聚光)
 optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
-optix	setRayTrace	builtin	(bit.on)	setRayTrace(true);	optix · 阴影光线 开 / 关
-optix	setPixeLight	builtin	(bit.on)	setPixeLight(true);	optix · 逐像素光照 开 / 关
-optix	setRealTransp	builtin	(string.id, bit.on)	setRealTransp("id", true);	opx · 真实透明 (吸收 · 折射 · 散射) 开 / 关
-optix	setRealTransRate	builtin	(float.rate)	setRealTransRate(0.3);	opx · 真实透明透光程度 (0 ~ 1)
-optix	setObjRefract	builtin	(string.id, float.ior)	setObjRefract("id", 1.5);	opx · 真实透明折射率 (1 ~ 3 · 玻璃 1.5)
-optix	setRefraction	builtin	(bit.on, string.id)	setRefraction(false, "id");	opx · 折射开关 ("" = 全部)
-optix	setShader	builtin	(bit.on)	setShader(false);	opx · 真实光照开 · 关 (默认 1)
-optix	setBloom	builtin	(bit.on)	setBloom(true);	opx · 泛光 (亮处晕开)
-optix	setAO	builtin	(bit.on)	setAO(true);	opx · 环境光遮蔽
-optix	setShadow	builtin	(bit.on)	setShadow(true);	opx · 太阳阴影
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 阴影光线 开 / 关
+optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 逐像素光照 开 / 关
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 真实透明 (吸收 · 折射 · 散射) 开 / 关
+optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · 真实透明透光程度 (0 ~ 1)
+optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · 真实透明折射率 (1 ~ 3 · 玻璃 1.5)
+optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 折射开关 ("" = 全部)
+optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 真实光照开 · 关 (默认 1)
+optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 泛光 (亮处晕开)
+optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · 环境光遮蔽
+optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 高质量组合 0 ~ 3 (HDR · 阴影 · 泛光)
+optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 位 HDR 绘制
+optix	setExposure	builtin	(float.exposure=1)	setExposure(1);	opx · 曝光 (0 = 自动)
+optix	setToneMap	builtin	(int.kind=1)	setToneMap(1);	opx · 色调映射 0 无 · 1 柔和 · 2 电影
+optix	setMaterial	builtin	(string.id="id", float.metal=1, float.roughness=0.3)	setMaterial("id", 1, 0.3);	opx · 真实材质 (金属 · 粗糙度)
+optix	setMaterialMap	builtin	(string.id="id", string.kind="normal", string.image="n.png")	setMaterialMap("id", "normal", "n.png");	opx · 材质图片 (normal · rough · metal · ao · glow)
+optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · 环境反射图片 (.hdr · "" = 当前天空)
+optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 创建反射区域 (室内)
+optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 删除反射区域
+optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 太阳阴影
 optix	isShader	var	bit	isShader	opx · 真实光照已开启 (bit)
 optix	isShader	var	bit	isShader	opx · 真实光照已开启 (bit)
-optix	setObjMetal	builtin	(string.id, float.rate, color.color)	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 颜色)
-optix	setSpark	builtin	([float.posX, float.posY, float.posZ][, [float.dirX, float.dirY, float.dirZ], float.angle], color.color, float.radius, float.strength, int.inMs, int.outMs)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周围)
-optix	setObjBlend	builtin	(string.id, bit.on)	setObjBlend("id", true);	opx · 颜色叠加混合
-optix	setBlendMode	builtin	(int.mode[, string.id])	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
-optix	setObjGlow	builtin	(string.id, float.strength, bit.on)	setObjGlow("id", 0.6, true);	opx · 把对象变成光源 (-1 ~ 0 = 荧光)
+optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 颜色)
+optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周围)
+optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 颜色叠加混合
+optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
+optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · 把对象变成光源 (-1 ~ 0 = 荧光)
 obJector	CamYaw	var	float	CamYaw	obJector · 方位角 (度) · 含拖动
 obJector	CamPitch	var	float	CamPitch	obJector · 仰角 (度)
 obJector	CamDist	var	float	CamDist	obJector · 相机距离
@@ -890,17 +898,19 @@ obJector	CamAtX	var	float	CamAtX	obJector · 注视点 X
 obJector	CamAtY	var	float	CamAtY	obJector · 注视点 Y
 obJector	CamAtZ	var	float	CamAtZ	obJector · 注视点 Z
 obJector	CamZoom	var	float	CamZoom	obJector · 主相机倍率
-obJector	orbitTarget	func	([float.posX, float.posY, float.posZ])	orbitTarget([$0, 0, 0]);	obJector · 只移动注视点 (… for ms)
-obJector	orbitLimit	func	(float.minDist, float.maxDist, float.minPitch, float.maxPitch)	orbitLimit($0, 0, -89, 89);	obJector · 拖动 · 滚轮范围 (距离 · 仰角)
-obJector	setExtrude	func	([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, compound.outline, compound.holes, float.thickness, color.color)	setExtrude([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [1, 0], [0, 1]], [], 0.2, "#ffffff");	obJector · 按厚度挤出 2D 轮廓 · 孔
-obJector	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	obJector · 父 · 子 — setParentOf("父") as ("子")
-obJector	setChildOf	func	(string.child)	setChildOf("$0") as ("");	obJector · 子 · 父 — setChildOf("子") as ("父")
-obJector	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	obJector · 连接两个对象的线
-obJector	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 0.05, "#ffffff");	obJector · 画线 (粗细 · 颜色)
-DisPlayer	setParentOf	func	(string.parent)	setParentOf("$0") as ("");	DisPlayer · 父 · 子 — setParentOf("父") as ("子")
-DisPlayer	setChildOf	func	(string.child)	setChildOf("$0") as ("");	DisPlayer · 子 · 父 — setChildOf("子") as ("父")
-DisPlayer	setVector	func	(string.vid, string.id1, string.id2)	setVector("$0", "", "");	DisPlayer · 连接两个对象的线
-DisPlayer	setLine	func	(string.vid, float.thickness, color.color)	setLine("$0", 2, "#ffffff");	DisPlayer · 画线 (粗细 · 颜色)
-Canvas	setText	func	([float.posX, float.posY], string.text, string.id, float.size, bit.outline, color.color)	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 屏幕 2D 文字
+obJector	orbitTarget	func	([float.posX=0, float.posY=0, float.posZ=0])	orbitTarget([$0, 0, 0]);	obJector · 只移动注视点 (… for ms)
+obJector	orbitLimit	func	(float.minDist=0, float.maxDist=0, float.minPitch=-89, float.maxPitch=89)	orbitLimit($0, 0, -89, 89);	obJector · 拖动 · 滚轮范围 (距离 · 仰角)
+obJector	setExtrude	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", compound.outline=[[0, 0], [1, 0], [0, 1]], compound.holes=[], float.thickness=0.2, color.color="#ffffff")	setExtrude([0, 0, 0], [1, 1, 1], "$0", [[0, 0], [1, 0], [0, 1]], [], 0.2, "#ffffff");	obJector · 按厚度挤出 2D 轮廓 · 孔
+obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	obJector · 父 · 子 — setParentOf("父") as ("子")
+obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 子 · 父 — setChildOf("子") as ("父")
+obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 连接两个对象的线
+obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 画线 (粗细 · 颜色)
+DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 父 · 子 — setParentOf("父") as ("子")
+DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 子 · 父 — setChildOf("子") as ("父")
+DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 连接两个对象的线
+DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 画线 (粗细 · 颜色)
+Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 屏幕 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 鼠标 (触摸) 下方对象的 id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 当前选中的输入框 id
+Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · 场景框 (PIP) — 在 2D 画面的框里画另一个场景 (继续运行 · 接收输入)
+Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · 关闭场景框

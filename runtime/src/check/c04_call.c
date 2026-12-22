@@ -145,6 +145,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!mod_uses_lib(M, OJE_ID)) E(c, "optix 는 obJector (3D) 의 빛이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
             sp = spec(OPX_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
+            if (!strcmp(c->name, "setEnvMap") && c->args.n == 0) sp = &OPX_ENV0;
             if (!strcmp(c->name, "setLight") && c->args.n == 5) sp = &OPX_SPOT;
             if (!strcmp(c->name, "setSpark") && c->args.n == 8) sp = &OPX_SPARK8;
             if ((!strcmp(c->name, "setBlendMode") || !strcmp(c->name, "setBlentMode")) && c->args.n == 1) sp = &OPX_BM1[0];
@@ -259,6 +260,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             static const Spec DIS_PT = {"setPoint",2,{S_,M12}};   /* (KefRame) dis.setPoint([x, y], "id") = 보이지 않는 2D 포인트 (("id", [x, y]) 도 됨) */
             sp = spec(DIS_FUNCS, c->name);
             if (!sp && !strcmp(c->name, "setPoint")) { sp = &DIS_PT; if (c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; } }
+            if (!sp && (!strcmp(c->name, "setPIPScene") || !strcmp(c->name, "offPIPScene"))) E(c, "%s 은(는) Canvas 로 옮겼습니다 — can.%s(…) 로 쓰십시오 (Use Canvas call can;)", c->name, c->name);
             if (!sp) E(c, "DisPlayer 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(DIS_FUNCS, "", 0));
             SETSPEC(sp, M_DIS);
         } else if (!strcmp(al, COL_ID)) {

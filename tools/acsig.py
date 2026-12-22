@@ -111,11 +111,9 @@ def spec(lib,name,cnt):
         if len(c)==cnt: return c
     return None
 OVR={('Zerver','ping'):'(string.name[, int.conn])',('soundMaster','break'):'(string.speaker, bit.now)',('jook','groupizeObj'):'(string.id, string.id2, …)',
- ('KefRame','setPointMovement'):'(string.part, [string.p1, string.p2], int.count, string.axis, float.angle, bit.isRadian, string.ease)',
  ('KefRame','setBone'):'(string.parent, string.child[, float.strength])',
  ('optix','setSpark'):'([float.posX, float.posY, float.posZ][, [float.dirX, float.dirY, float.dirZ], float.angle], color.color, float.radius, float.strength, int.inMs, int.outMs)',
  ('jawbreaker','setCoreShare'):'([int.share, …])',
- ('obJector','rotateObj'):'(string.id, string.axis, float.angle, int.ease)',
  ('SteamFunk','density'):'(string.id, [float.posX, float.posY, float.posZ])',
  ('obJector','setPolyPanel'):'([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)'}
 OVR.update({('DisPlayer','setFog'):'([float.posX, float.posY] | string.followId, [float.dirX, float.dirY], float.angle, color.colour, float.radius, float.density, int.intervalMs, int.lifeMs, string.id)',
@@ -149,13 +147,22 @@ OVR.update({('DisPlayer','setBright'):'(float.bright)',
 OVR.update({('optix','setLight'):'([float.posX, float.posY, float.posZ], float.strength, color.color[, [float.dirX, float.dirY, float.dirZ] or string.id, float.angle])',
  ('optix','setRefraction'):'(bit.on, string.id)',('optix','setBlendMode'):'(int.mode[, string.id])',('Terra','caveTunnel'):'(string.id, [[float.x, float.y, float.z], …], float.radius, float.roughness)',
  ('Terra','saveCave'):'(string.id, string.file, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])',('Terra','dropCave'):'(string.id, [float.loX, float.loY, float.loZ], [float.hiX, float.hiY, float.hiZ])'})
+OVR.update({('DisPlayer','nudgeObj'):'(string.id, [bit.left, bit.up], float.xGap, float.yGap)',('obJector','nudgeObj'):'(string.id, [bit.left, bit.up], float.xGap, float.yGap)',
+ ('DisPlayer','setFogWind'):'([float.windX, float.windY])',('obJector','setFogWind'):'([float.windX, float.windY, float.windZ])'})
 for lib in ('colliders','jook'): OVR[(lib,'setMaterial')]='(string.material, float.friction, float.density, float.bounce)'
 OVR[('obJector','setCamera')]='([float.posX, float.posY, float.posZ], [float.lookX, float.lookY, float.lookZ])'
 OVR_SIG={('KefRame','setPointMovement',6):'(string.part, [string.p1, string.p2], int.mode, [float.startX, float.startY, float.startZ], [float.endX, float.endY, float.endZ], int.ease)',
- ('KefRame','setPointMovement',7):'(string.part, [string.p1, string.p2], int.mode, string.axis, float.angle, bit.isRadian, int.ease)',('obJector','setLight',2):'([float.posX, float.posY, float.posZ], float.strength)',('obJector','setShape',6):'([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.shape, list.values, color.color)',('SteamFunk','setWind',6):'([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], [float.dirX, float.dirY, float.dirZ], float.strength, int.ms, bit.pass)'}
-def conv(lib,label,en_detail,detail):
+ ('KefRame','setPointMovement',7):'(string.part, [string.p1, string.p2], int.mode, string.axis, float.angle, bit.isRadian, int.ease)',('obJector','setLight',2):'([float.posX, float.posY, float.posZ], float.strength)',('obJector','setShape',6):'([float.posX, float.posY, float.posZ], [float.sizeX, float.sizeY, float.sizeZ], string.id, string.shape, any.values, color.color)',('SteamFunk','setWind',6):'([float.x1, float.y1, float.z1], [float.x2, float.y2, float.z2], [float.dirX, float.dirY, float.dirZ], float.strength, int.ms, bit.pass)'}
+OVR_SN={('KefRame','setPointMovement',6):OVR_SIG[('KefRame','setPointMovement',6)],('KefRame','setPointMovement',7):OVR_SIG[('KefRame','setPointMovement',7)],
+ ('obJector','rotateObj',3):'(string.id, [float.rotX, float.rotY, float.rotZ], int.ms)',('obJector','rotateObj',4):'(string.id, string.axis, float.angle, int.ease)',
+ ('DisPlayer','setObjPlg',5):'([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)',('obJector','setObjPlg',5):'([float.x1, float.y1], [float.x2, float.y2], [float.x3, float.y3], string.id, color.color)'}
+def snargs(sn):
+    m=re.match(r'^[^(]*\((.*)\)',sn or '',re.S)
+    return len(split_top(m.group(1))) if m and m.group(1).strip() else 0
+def conv(lib,label,en_detail,detail,sn=''):
     CUR[0]=label
     p=first_paren(en_detail); q=first_paren(detail)
+    if (lib,label,snargs(sn)) in OVR_SN and q: return OVR_SN[(lib,label,snargs(sn))]+q[1],'spec'
     if (lib,label) in OVR and q: return OVR[(lib,label)]+q[1],'spec'
     if not p or not q: return detail,None
     inner,_=p
@@ -175,9 +182,9 @@ def lite_json():
         if p: out.setdefault(f[0],{}).setdefault(f[1],[]).append('('+p[0]+')')
     return out
 if __name__=='__main__':
-    """ (0.10.2) 자동완성 서명을 '형식.이름' 꼴로: python3 tools/acsig.py [write]
+    """ 자동완성 서명을 '형식.이름' 꼴로: python3 tools/acsig.py [write]
         새 명령 줄 (ac-*.txt) 을 넣은 뒤 다시 돌리면 그 줄만 바뀜 (이미 형식.이름 인 줄은 그대로)
-        write 와 함께 Lite (lite/src/jb.html) 의 AC_TSIG 도 다시 씀 """
+        write 와 함께 Lite (lite/src/jb.html) 의 AC_TSIG 도 다시 씀 · 그 뒤 tools/acex.py write 로 예시 값을 다시 붙임 """
     L={k:open(ROOT+f'/editor/native/ac-{k}.txt',encoding='utf-8').read().split('\n') for k in ['ko','en','ja','zh-CN','zh-TW']}
     en=L['en']; st={'spec':0,'guess':0}; out={k:[] for k in L}
     for i,l in enumerate(en):
@@ -188,7 +195,7 @@ if __name__=='__main__':
         for k in L:
             g=L[k][i].split('\t')
             if len(g)<4: out[k].append(L[k][i]); continue
-            nd,how=conv(f[0],f[1],f[3],g[3])
+            nd,how=conv(f[0],f[1],f[3],g[3],f[4])
             if how and k=='en': st[how]+=1; print(how, f[0], f[1], nd)
             g[3]=nd; out[k].append('\t'.join(g))
     if len(sys.argv)>1:

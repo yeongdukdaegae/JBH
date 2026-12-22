@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.4 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.7 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.4 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.7 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -100,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.4 실행기로 확인함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.7 으로 검사함).
 
 ```jb
 @@A@@
@@ -155,7 +155,10 @@ main = main.jb
 - **0.11.1 수학 (Use 없이)**: `rt(x, n)` n 제곱근 (음수의 홀수 제곱근은 실수 · dfc · lim 에서도) · `solve(f(x), x = 1)` (뉴턴) · `solve(f(x), x = a, b)` (구간 · 부호가 달라야) → f(x) = 0 인 x (끝자리까지 · 근이 없으면 오류) · 행렬 `A \ b` 연립방정식 (b 는 matrix[n, k] · 정사각 = 정확히 · 행이 더 많으면 최소제곱 · 특이하면 오류) — 숫자끼리 `\` 는 오류. · `taylor(f(x), x = c, n)` 테일러 다항식 (값은 지금 x · 식은 `avM.formula`) · `tagn(f(x), x = c)` 접선 · `tagnVal(f(x), x = c)` 접선 기울기 (c 를 빼면 지금 x) · `ode(f(t, y), t = t0, t1, y = y0)` 미분방정식의 y(끝) · `odeSystem([식…], 변수 = 처음 값 …, t = t0, t1, 칸)` 연립 → `[[t, y1, …], …]` (Dormand–Prince 적응 걸음 · 약 1e-13 · 숫자에 1e-12 같은 지수 표기는 못 씀) · 행렬 분해 `luOf(a)` → `d["L"]` `d["U"]` `d["P"]` (P a = L U) · `qrOf(a)` → Q · R · `svdOf(a)` → U · S · V · `rank(a)` · `cond(a)` · `pinv(a)` · `itg(f(x), x = a, b)` 정적분 (끝에 inf · -inf · 끝에서 무한대여도 · 구간 안의 점프 · 꺾임 · 0/0 에서 나눔 · 발산은 오류) · 부정적분 `itg(f(x))` (식 · `var dynFunc call F(float x) = itg(…)` · `avM.formula` · 초등함수가 아니면 오류) · `itg(f(x), x = a)` = ∫[a, x] (없으면 숫자로) · 복소 경로 적분 `itg(f(z), z = 0, 1 + 1i)` · `z = [점, …]` · `z = circle(중심, 반지름[, -1])` · `z = arc(중심, 반지름, 시작각, 끝각)` · `z = g(t), t = 시작, 끝` (아무 곡선) → comp (다항식 · 1/z² · avM.exp(일차식) 처럼 한 값 부정적분이 있으면 식으로 정확히) (z 는 그 식의 comp 변수 · 경로 위의 극은 오류) · `avM.residue(f(z), z = p)` 유수 → comp · `avM.countZeros(f(z), z = circle(0, 2))` 닫힌 경로 안의 (영점 − 극) 수 → int · `gph.setPath("p", "id", z = 경로, 색)` 경로 그림 (화살표 = 방향 · 직선은 `z = [시작, 끝]`) · `area(f(x), x = a, b)` 넓이 (아래쪽도 +) · `area(f(x), g(x), x = a, b)` 두 곡선 사이 · `area(f(x), g(x))` 둘러싼 넓이 (교점 자동)
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.11.1 256비트 실수 quatro**: `var quatro call q = 1 / 3;` → 71자리 (IEEE binary256 · double 의 위 호환). q 가 든 식은 숫자까지 256비트로 읽음. `+ - * / % **` · 비교 · `sqrt ln log sin cos tan asin acos atan pow rt abs` (정확히 반올림 / 마지막 자리까지). `floor ceil round` → int. `var data call d = q;` = 32바이트 (큰 끝부터), `var quatro call r = d;` 로 되돌림. float 에 넣으면 double 로 반올림, int 에는 직접 못 넣음. `&&` `||` `!` 안 됨. quatro 를 쓰는 함수는 컴파일되지 않음. `avM.setQuatroMode();` (advMath · 되돌릴 수 없음) 이후 `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` 가 256비트로 계산하고 quatro 를 돌려줌. 행렬 · comp 도 256비트 그림자를 들고 다님 (+ - * / ** @* ^ revMatrix · determinant → quatro · 대칭 eigenValues · eigenVector · A \ b · comp 사칙 · ** · abs) — 성분은 `var quatro call v = m[0, 0];` · `z.rl` 로 꺼냄 (출력은 6자리 그대로 · luOf · qrOf · svdOf · rank · cond (→ quatro) · pinv 도 256비트 · 비대칭 compEigen* · advMath 복소 함수 (conj exp log sqrt arg polar roots) · lim 의 숫자 어림 · taylor 멱급수 · avM.coefs 도 256비트). 순간의 극정밀용 (느림).
-- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `dis.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
+- **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
+- **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
+- **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
+- **0.10.4**: 클래스 (`jaw.setClass("ai");` · `run belongClass("ai"){ }` · `jaw.hookClass("ai") to ("enemy");` 오브젝트마다 하나 · `jaw.runClass("ai");` 부분 run 을 한 번씩) · `can.setPIPScene("장면", [x, y], [w, h])` 2D 화면의 상자 안에 다른 장면 (3D 도) · 컴파일된 코드에서 `obj.id.Xpos` 등 읽기가 빨라짐.
 - **0.10.3**: 오픈 월드 (`tra.setWorld` · `tra.setWorldNoise`) · 바다 · 호수 (`tra.setSea` · `tra.setLake`) · `jook.setFloat` · 구름 (`tra.setCloud`) · 점 안개 (`dis.setFog` · `oje.setFog`) · `jaw.transmittToOther`.
 - **0.10.2**: 카메라 값 (`oje.CamYaw` …) · `oje.setExtrude` · 3D 글자 · 부모 · 자식 (`oje.setParentOf`) · 짧은 선언 (`int a = 5;`) · `ref(…)` 클로저 · `run belongObj("id"){ }` · `var private` · 줄임 명령 (`oje.setOC` = `oje.setObjColor`) · optix 빛 효과.
 - **0.10.1**: `Terra` (지형) · `optix` (빛) · 사용자 형식 (`Type`) · 함수 값 · 익명 함수 · `returnVal(값)` · 이름 있는 run (`run call 이름{ }` · `jaw.breakRun` …) · `jaw.setFps`.

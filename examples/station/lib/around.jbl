@@ -1,0 +1,125 @@
+Lib id around;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use parts call pt;
+// 역 둘레 — 땅 · 숲 · 구름 · 마을 · 광장 · 논 · 달리는 차 (terrain/ · models/)
+list paint = ["#e9ebec", "#22262a", "#8d9499", "#7a1f22", "#23436e", "#c9ccce", "#3c4a42"];   // 차 색
+float road = 0;                       // 달리는 차의 시계
+// 땅과 숲 (맨 먼저)
+func land(){
+    // 땅: 골짜기 — 가운데는 평평 · 북쪽 마을 · 남쪽 논 · 둘레는 숲 언덕 · 양 끝은 산 (터널)
+    tra.setTerrain([0, 44.95, 0], [900, 90, 900], "land", "terrain/height.png");
+    tra.addLayer("land", 1, "images/meadow.jpg", 7);
+    tra.addLayer("land", 2, "images/litter.jpg", 6);                          // 숲 바닥 — 낙엽과 흙
+    tra.setLayerRule("land", 2, [3, 100], [9, 90]);
+    // 숲: 참나무 · 소나무가 섞이고 자작은 드문드문 · 크기와 잎 색은 나무마다 다름
+    tra.addScatter("land", "oak", "realoak", 2600, 3);
+    tra.setScatterRule("land", "oak", [1.2, 80], [0, 42], [0.7, 1.7]);
+    tra.addScatter("land", "pine", "realpine", 1900, 21);
+    tra.setScatterRule("land", "pine", [4, 90], [0, 48], [0.8, 1.5]);
+    tra.addScatter("land", "birch", "realbirch", 420, 5);
+    tra.setScatterRule("land", "birch", [1, 40], [0, 42], [0.7, 1.3]);
+    tra.addScatter("land", "bush", "realbush", 1600, 9);
+    tra.setScatterRule("land", "bush", [0.6, 50], [0, 46], [0.6, 1.9]);
+    tra.addGrass("land", 1, "", 9, [0.14, 0.4]);
+    tra.setGrassRange("land", 60);
+    tra.setGrassColor("land", 1, "#e6a8d8");
+    clearGround();
+    // 터널: 산에 굴을 뚫고 콘크리트 벽을 두름
+    tra.addCave("land", "cave", 1);
+    tra.caveTunnel("cave", [[312, 3.4, 0], [448, 3.4, 0]], 6.2, 0);
+    tra.caveTunnel("cave", [[-312, 3.4, 0], [-448, 3.4, 0]], 6.2, 0);
+    tra.setCloud("terra/cloud.png", 260, 20, 3);
+    tra.setUltCloud(1);                      // 부피 있는 3D 구름
+}
+func clearGround(){
+    int i = 0;
+    int k = 0;
+    loop [for (24)]{                       // 마을 · 선로 · 논 자리의 풀을 없앰
+        k = 0;
+        loop [for (6)]{
+            tra.scaleGrass("land", [i * 20 - 230, k * 20 + 24], 17, 0);
+            k += 1;
+        }
+        tra.scaleGrass("land", [i * 24 - 276, -46], 20, 0);
+        tra.scaleGrass("land", [i * 24 - 276, -72], 20, 0);
+        i += 1;
+    }
+    i = 0;
+    loop [for (64)]{
+        tra.scaleGrass("land", [i * 10 - 315, 0], 11, 0);
+        tra.scaleGrass("land", [i * 10 - 315, -17.5], 6, 0);
+        tra.scaleGrass("land", [i * 10 - 315, 45], 12, 0);
+        i += 1;
+    }
+}
+func build(){
+    int i = 0;
+    oje.setModel([0, 0, 0], [1, 1, 1], "townL", "models/townL.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "townR", "models/townR.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "plaza", "models/plaza.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "village", "models/village.glb");
+    // 가로수 (화단 + 길가) — 흩뿌리는 수 0 · 자리를 정해 심음
+    tra.addScatter("land", "yard", "realoak", 0, 21);
+    tra.setScatterRule("land", "yard", [-1, 80], [0, 90], [0.5, 0.6]);
+    tra.addScatter("land", "street", "realbirch", 0, 22);
+    tra.setScatterRule("land", "street", [-1, 80], [0, 90], [0.5, 0.65]);
+    loop [for (6)]{
+        tra.plant("land", "yard", [i * 10 - 40 + (i > 2) * 10, 31]);
+        i += 1;
+    }
+    i = 0;
+    loop [for (28)]{
+        if [abs(i * 15 - 203) > 12]{ tra.plant("land", "street", [i * 15 - 203, 53.7]); }
+        if [abs(i * 15 - 203) > 60]{ tra.plant("land", "street", [i * 15 - 203, 36.2]); }
+        i += 1;
+    }
+    // 찻길 굴
+    i = 0;
+    loop [for (2)]{
+        pt.box("rt" + i, 625 * i - 312.5, 4, 45, 15, 9, 22, "#a19e96", 0, 0.9);
+        pt.box("rh" + i, 610 * i - 305, 2.9, 45, 0.2, 5.8, 14, "#050607", 0, 1);
+        i += 1;
+    }
+    // 서 있는 차: 버스 · 택시 셋 · 골목의 차
+    oje.setModel([18.5, 0.06, 36.9], [1, 1, 1], "bus", "models/bus.glb");
+    oje.setRotation("bus", [0, 180, 0]);
+    i = 0;
+    loop [for (3)]{
+        oje.setModel([i * 5.6 - 33, 0.06, 39.3], [1, 1, 1], "cab" + i, "models/taxi.glb");
+        oje.setRotation("cab" + i, [0, 180, 0]);
+        i += 1;
+    }
+    i = 0;
+    loop [for (14)]{
+        car("pk" + i, i % 3, i, i * 13 - 88, 77.8);
+        i += 1;
+    }
+    i = 0;
+    loop [for (12)]{                       // 달리는 차 — 앞 여섯은 동쪽 · 뒤 여섯은 서쪽으로
+        car("mv" + i, i % 4, i * 3 + 1, 0, 43.2);
+        if [i > 5]{ oje.setRotation("mv" + i, [0, 180, 0]); }
+        i += 1;
+    }
+    traffic(0);
+}
+func car(string id, int kind, int c, float x, float z){
+    string f = "sedan";
+    if [kind == 1]{ f = "suv"; }
+    oje.setModel([x, 0.06, z], [1, 1, 1], id, "models/" + f + ".glb");
+    oje.setObjColor(id + "_1", paint[c % 7 + 1]);
+}
+func traffic(float dt){
+    int i = 0;
+    float x = 0;
+    road += dt;
+    loop [for (12)]{
+        x = (road * (12 + i % 3) + i * 107) % 618 - 309;
+        if [i < 6]{ oje.setModelPos("mv" + i, [x, 0.06, 46.9 + (i % 2) * 3.2]); }
+        if [i > 5]{ oje.setModelPos("mv" + i, [0 - x, 0.06, 43.2]); }
+        i += 1;
+    }
+}

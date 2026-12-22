@@ -1,0 +1,33 @@
+// 3D 구름 (tra.setUltCloud) — 켜고 끄기 · 그림 · 3D 모델 모양 · 준말 · 없는 모델은 오류
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCube([0, 8, 0], [2, 2, 2], "box", "#cc8844");
+    oje.setCamera([0, 15, -30], [0, 25, 0]);
+    tra.setUltCloud(1);
+    jaw.wait(400);
+    print("ucloud default");
+    tra.setSun(60, 2, 1);
+    tra.setCloud("terra/cloud.png", 120, [1, 0.5], 8);
+    jaw.wait(400);
+    print("ucloud sun");
+    tra.setCloud("ucloud-heart.obj", 90, 30, 8);
+    jaw.wait(400);
+    print("ucloud model");
+    tra.setUC(0);
+    jaw.wait(200);
+    tra.setUC(1);
+    tra.setSun(8, 2, 1);
+    jaw.wait(300);
+    tra.setCloud();
+    jaw.wait(200);
+    jaw.deBug("ucloud-bad.jb") save as ("e1");
+    jaw.wait(300);
+    print("ucloud bad " + e1.bugOn);
+    print("ucloud ok");
+    jaw.terminate();
+}

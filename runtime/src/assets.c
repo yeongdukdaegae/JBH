@@ -207,26 +207,26 @@ static void bark(int birch) {   /* 세로 결 (가로로 이음매 없음 · 세
 /* 잎 묶음 (투명 바탕): 아래 가운데에서 나온 잔가지에 잎이 달림 · 종류 0 = 활엽 · 1 = 자작 (작고 밝음) · 2 = 바늘잎 */
 static void leaves(int kind) {
     memset(IMG, 0, sizeof(float) * N * N * 4); WRAPX = WRAPY = 0; RS = 121 + kind * 17;
-    C3 dark = kind == 1 ? rgb(70, 110, 40) : kind == 2 ? rgb(24, 54, 30) : rgb(38, 78, 30), lite = kind == 1 ? rgb(150, 190, 80) : kind == 2 ? rgb(60, 104, 56) : rgb(96, 150, 60);
-    int nb = kind == 2 ? 7 : 6;
+    C3 dark = kind == 1 ? rgb(84, 104, 50) : kind == 2 ? rgb(46, 62, 34) : rgb(58, 80, 40), lite = kind == 1 ? rgb(160, 176, 98) : kind == 2 ? rgb(108, 126, 72) : rgb(134, 154, 80);   /* 실제 잎의 반사색 (채도 낮음) */
+    int nb = kind == 2 ? 7 : 8;
     for (int b = 0; b < nb; b++) {
-        double a0 = -M_PI / 2 + (b - (nb - 1) / 2.0) * (kind == 2 ? 0.32 : 0.36) + (rnd() - 0.5) * 0.15, L = N * (0.62 + rnd() * 0.3);
+        double a0 = -M_PI / 2 + (b - (nb - 1) / 2.0) * (kind == 2 ? 0.32 : 0.37) + (rnd() - 0.5) * (kind == 2 ? 0.15 : 0.4), L = N * (kind == 2 ? 0.62 + rnd() * 0.3 : 0.4 + rnd() * 0.5);
         double x0 = N / 2.0, y0 = N - 2, x1 = x0 + cos(a0) * L, y1 = y0 + sin(a0) * L;
         line(x0, y0, x1, y1, kind == 2 ? 2.2 : 2.5, rgb(78, 58, 38), 1);
-        int nl = kind == 2 ? 70 : kind == 1 ? 18 : 16;
+        int nl = kind == 2 ? 54 : (int)(L / (kind == 1 ? 7.5 : 7));
         for (int k = 0; k < nl; k++) {
             double t = 0.18 + 0.82 * (k + rnd() * 0.5) / nl, px = x0 + (x1 - x0) * t, py = y0 + (y1 - y0) * t, side = (k & 1) ? 1 : -1;
             C3 c = mix(dark, lite, rnd() * 0.85); c = mul(c, 0.85 + 0.3 * t);
             if (kind == 2) {   /* 바늘: 가는 선 두 개 */
                 double an = a0 + side * (0.75 + rnd() * 0.35), l = 14 + rnd() * 12;
-                line(px, py, px + cos(an) * l, py + sin(an) * l, 2.6, c, 1);
+                line(px, py, px + cos(an) * l, py + sin(an) * l, 2.0, mul(c, 0.75 + 0.5 * rnd()), 1);
             } else {
-                double an = a0 + side * (0.6 + rnd() * 0.5), sz = (kind == 1 ? 11 : 17) * (0.75 + rnd() * 0.5), cx = px + cos(an) * sz * 0.9, cy = py + sin(an) * sz * 0.9;
+                double an = a0 + side * (0.5 + rnd() * 0.9), sz = (kind == 1 ? 8 : 9.5) * (0.65 + rnd() * 0.6), of = sz * 0.9 + rnd() * rnd() * 24, cx = px + cos(an) * of, cy = py + sin(an) * of; an += (rnd() - 0.5) * 1.4; c = mul(c, 0.72 + 0.56 * rnd());   /* 잎은 가지에서 조금 떨어져 제각각 — 사이로 하늘이 보임 */
                 ellipse(cx, cy, sz, sz * (kind == 1 ? 0.62 : 0.5), an, c, 1);
                 line(px, py, cx + cos(an) * sz * 0.8, cy + sin(an) * sz * 0.8, 0.8, mul(c, 0.72), 0.8);   /* 잎맥 */
             }
         }
-        if (kind != 2) for (int k = 0; k < 3; k++) { double sz = (kind == 1 ? 10 : 15) * (0.8 + rnd() * 0.4); ellipse(x1 + (rnd() - 0.5) * 10, y1 + (rnd() - 0.5) * 10, sz, sz * 0.55, a0, mix(dark, lite, rnd()), 1); }
+        if (kind != 2) for (int k = 0; k < 3; k++) { double sz = (kind == 1 ? 9 : 10) * (0.8 + rnd() * 0.4); ellipse(x1 + (rnd() - 0.5) * 10, y1 + (rnd() - 0.5) * 10, sz, sz * 0.55, a0, mix(dark, lite, rnd()), 1); }
     }
     /* 알파는 0 / 1 로 (GL 깊이에서 테두리가 비치지 않게) · 투명한 곳의 색 = 잎 색 (번짐 없게) */
     C3 avg = mix(dark, lite, 0.5);

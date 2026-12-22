@@ -118,7 +118,7 @@ static void cgApply(const ColGrade *C) {
     cgCpu(C);
 #endif
 }
-/* ---------- 장면 칸 (dis.setPIPScene) — 칸마다 그 장면을 판에 그려 두고 (rd_paint 앞) 2D 를 그릴 때 레이어 차례에 붙임 ----------
+/* ---------- 장면 칸 (can.setPIPScene) — 칸마다 그 장면을 판에 그려 두고 (rd_paint 앞) 2D 를 그릴 때 레이어 차례에 붙임 ----------
  *   GL: 창의 뒤 화면 왼쪽 아래에 칸 크기로 그린 뒤 판으로 베낌 (SDL 판에 직접 그리면 GL 3D 가 위아래 뒤집힘 · 깊이 버퍼도 없음) → 붙일 때 위아래 뒤집기
  *   기본 그리기: SDL 판에 바로 · HTML (wasm) 은 아직 없음 */
 extern int gfx_pip_n(void); extern int gfx_pip_layer(int i); extern int gfx_pip_info(int i, int *sc, float *r); extern void gfx_pip_rect(int i, const float *r); extern int gfx_pip_enter(int i); extern void gfx_pip_leave(int t);
