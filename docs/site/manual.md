@@ -194,6 +194,14 @@ label += "!";       // appends to a string
 
 There is no `++`.
 
+`%` gives the remainder: `7 % 3` is 1. It works on floats too (`7.5 % 2` is 1.5), and dividing by 0 is a run error. It's handy for doing something every so often, for example every 3 seconds at 60 frames per second:
+
+```jb
+if [tick % 180 == 0]{
+    print("3 seconds");
+}
+```
+
 ### Text
 
 ```jb
@@ -343,6 +351,58 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 
 The full command list of every library is in the [library reference](reference/).
 
+### High-quality 3D (new in 0.10.7)
+
+`optix` can draw 3D with realistic light and materials. It needs GPU drawing, so call `glm.setGL();` first. It works in EXE and HTML, not in Lite. Nothing changes until you call one of these commands.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setupObject();
+    oje.setDisplayColor("#3a4656");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);     // where the light comes from
+    oje.setCamera([0, 1.5, 6], [0, 0, 0]);
+
+    oje.setCube([0, -1, 0], [10, 0.4, 10], "floor", "#6b6f76");
+    oje.setSphere([-1, 0, 0], [1.5, 1.5, 1.5], "gold", "#e0a040");
+    oje.setSphere([1, 0, 0], [1.5, 1.5, 1.5], "clay", "#b5654a");
+
+    opx.setMaterial("floor", 0, 0.5);        // metal, roughness (0 to 1)
+    opx.setMaterial("gold", 1, 0.2);
+    opx.setMaterial("clay", 0, 0.9);
+    opx.setQuality(3);
+
+    loop{
+        oje.waitF(1);
+    }
+}
+```
+
+`opx.setQuality` switches a whole set of effects at once:
+
+| Level | What you get |
+|---|---|
+| 0 | off |
+| 1 | HDR and soft tone mapping |
+| 2 | level 1, plus per-pixel light, sun shadows, ambient occlusion and reflections of the sky |
+| 3 | level 2, plus bloom and film tone mapping |
+
+Start at 2 and go up or down depending on how it runs. You can change single effects after `setQuality`:
+
+- `opx.setExposure(1)` is the brightness of the picture. 0 adjusts it automatically.
+- `opx.setToneMap(1)` is 0 for none, 1 for soft, 2 for film.
+- `opx.setMaterialMap("id", "normal", "n.png")` adds an image to a material. The kinds are `normal`, `rough`, `metal`, `ao` and `glow`. glTF models bring their own.
+- `opx.setEnvMap("sky.hdr")` makes materials mirror a panorama (`.hdr`, `.png` or `.jpg`, twice as wide as high).
+- `opx.setReflectZone([0, 1, 0], [8, 3, 6], "room")` captures the surroundings for materials inside that box. Use it for rooms, where the sky would look wrong. A scene can have up to 8.
+
+The `materials` example shows every mix of metal and roughness, with keys 0 to 3 for the quality levels. All commands are on the [optix](reference/optix.html) page.
+
 ## Shipping
 
 The same project builds three ways. In Dev. they are in the project menu.
@@ -404,12 +464,13 @@ Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `object
 
 ## What's new in 0.10.7
 
-- **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings.
+- **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings. See [High-quality 3D](#high-quality-3d-new-in-0-10-7).
 - **3D clouds.** `tra.setUltCloud(1);` turns the clouds of `tra.setCloud` into volumes lit by the sun. Give `tra.setCloud` a model such as `"cloud.glb"` instead of an image and the clouds take its shape.
-- **Faster 3D.** Crowded scenes need far fewer draw calls, and scenes with many material images no longer leak memory.
+- **Faster 3D.** Crowded scenes need far fewer draw calls, and scenes with many material images no longer leak memory. Sun shadows are sharper up close.
+- **Trees.** `realoak`, `realbirch`, `realpine` and `realbush` have separate leaves that let some light through.
 - **Scene boxes moved to Canvas.** Use `can.setPIPScene` and `can.offPIPScene`; the `dis.` form is an error now. Commands inside a box no longer change the scene around it.
 - **Sun direction.** `oje.setLight` is where the light comes from. If your shadows used to be missing, use a positive y.
-- **Dev.** Autocomplete shows an example value for every parameter. HTML and APK games show errors in a proper dialog.
+- **Dev.** Autocomplete shows an example value for every parameter. HTML and APK games show errors in a dialog with the file, line and reason, and buttons to copy, close or restart.
 
 ## What's new in 0.10.6
 
@@ -445,6 +506,12 @@ The full list for every version is under Patch notes in Dev.
 **"Not found" for a command of a sub-library.** Add the parent's `Use` line. `colliders` needs `DisPlayer`, `jook` needs `obJector`, and so on. See the table in [Libraries](#libraries).
 
 **An object falls through the floor.** Drawing and physics are separate. Give the floor a collider with the same id (`col.setCollider` in 2D, `jook.setBox` in 3D), and pin it with `setAnchor("floor", true)`.
+
+**There are no shadows on the ground.** `oje.setLight` takes the direction the light comes from, so y has to be positive for light from above. Up to 0.10.6 shadows were computed the other way round, so old projects may need the sign flipped.
+
+**`dis.setPIPScene` gives a "moved" error.** Since 0.10.7 it belongs to Canvas: `can.setPIPScene` and `can.offPIPScene`.
+
+**`opx.setQuality` or `opx.setMaterial` changes nothing.** They need GPU drawing. Call `glm.setGL();` after `oje.setDisplay();`.
 
 **`if (x > 0)` is an error.** Conditions use square brackets: `if [x > 0]`.
 
