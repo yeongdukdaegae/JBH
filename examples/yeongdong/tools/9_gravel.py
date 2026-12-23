@@ -62,6 +62,28 @@ for p in getattr(R.buffer(4.6), 'geoms', [R.buffer(4.6)]):
         gz = np.ptp(ht(c + np.array([[-3, 0], [3, 0], [0, -3], [0, 3]])))
         if gz > 5: continue
         row.append((*c, 15 if rg.random() < .3 else 14 if np.sin(s / 90 + i) > .35 else 13))
+# ── 보도블록 위의 나무: 흙을 채운 네모 화분 자리에만 — 길가의 가로수 (15 ~ 19 m 간격) 와 위의 나무 줄
+TW = shapely.from_wkt(open(os.path.join(OUT, 'town.wkt')).read()); shapely.prepare(TW); RD_ = shapely.from_wkt(open(os.path.join(OUT, 'roads.wkt')).read()); shapely.prepare(RD_); n1 = len(row); row = [tuple(np.round(r[:2])) + (r[2],) for r in row]; have = []
+NRW = unary_union([p for p in getattr(TW, 'geoms', [TW])]).intersection(shapely.LineString(P[::6]).buffer(240)); E_ = shapely.intersection(RD_, NRW.envelope).buffer(1.5, join_style='mitre')
+for p in getattr(E_, 'geoms', [E_]):
+    if p.geom_type != 'Polygon': continue
+    for L in (p.exterior, *p.interiors):
+        s = rg.uniform(0, 12)
+        while s < L.length:
+            c = np.round(np.array(L.interpolate(s).coords[0])); s += rg.uniform(15, 19); d_, i = T.query(c); m = np.mod(c, 1024)
+            if d_ > 230 or K[i] == 2 or rail.query(c)[0] < 8 or (m < 2.6).any() or (m > 1021.4).any() or hs.query(c)[0] < 7 or st.query(c)[0] < 9: continue
+            q_ = Point(c)
+            if not TW.contains(q_) or RD_.distance(q_) < .95 or len(bt.query(q_, predicate='intersects')) or (have and min(np.hypot(c[0] - a, c[1] - b_) for a, b_ in have[-60:]) < 9): continue
+            have.append(tuple(c)); row.append((*c, 13))
+pit = collections.defaultdict(list); [pit[int(T.query(r[:2])[1]) // 100].append(r[:2]) for r in row if TW.contains(Point(r[:2]))]; 'pit' in kind or kind.append('pit'); kp = kind.index('pit') + 1; y = y[y[:, 1] != kp]; out = []; [os.remove(f) for f in glob.glob(os.path.join(PRJ, 'models', 'sw', 'pt_*.glb'))]
+for k in sorted(pit):
+    q = np.array(pit[k], float); h = np.max([ht(q + [a, b_]) for a in (-.8, .8) for b_ in (-.8, .8)], 0) + .06; o = np.array([q[0, 0], h.min(), q[0, 1]]); M = Mesh(); M.mat_('kerb', '#b7b3a9', 0, .9); M.mat_('soil', '#5b4a37', 0, 1.)
+    for (x, z), v in zip(q, h):
+        c = np.array([x, v, z]) - o
+        for dx, dz, w_, l_ in ((-.8, 0, .16, 1.76), (.8, 0, .16, 1.76), (0, -.8, 1.44, .16), (0, .8, 1.44, .16)): M.box('kerb', c + [dx, -.05, dz], (w_, .3, l_), 'b')
+        M.quad('soil', c + [-.72, .04, .72], c + [.72, .04, .72], c + [.72, .04, -.72], c + [-.72, .04, -.72])
+    M.save(os.path.join(PRJ, 'models', 'sw', f'pt_{k}.glb')); out.append([k, kp, *o, 0, 1, 1, 0, 0])
+y = np.concatenate([y, np.array(out, float)]); y = y[np.argsort(y[:, 0], kind='stable')]; json.dump([round(float(v), 2) for v in y.ravel()], open(J('yards.json'), 'w'), separators=(',', ':')); json.dump(kind, open(J('yardkind.json'), 'w')); print('가로수', len(row) - n1, '· 화분 자리', sum(len(v) for v in pit.values()))
 f = J('gravel.json'); g = np.array(json.load(open(f))).reshape(-1, 3); g = g[(g[:, 2] != 5) & ((g[:, 2] < 13) | (g[:, 2] == 16))]; g = np.unique(np.concatenate([g, np.round(np.array(add + row)).astype(int)]), axis=0); cx = np.floor(g[:, :2] / 512).astype(int); g, cx = [v[np.lexsort((g[:, 1], g[:, 0], -g[:, 2], cx[:, 1], cx[:, 0]))] for v in (g, cx)]; u, s_ = np.unique(cx, axis=0, return_index=True); en = np.r_[s_[1:], len(g)]
 json.dump(g.ravel().tolist(), open(f, 'w'), separators=(',', ':')); json.dump([int(v) for a, b0, e in zip(u, s_, en) for v in (a[0] * 512 + 256, a[1] * 512 + 256, b0 + 1, e + 1)], open(J('gravel_c.json'), 'w'), separators=(',', ':'))
 print('칠', len(add), '· 나무 줄', len(row), dict(collections.Counter(r[2] for r in row)))

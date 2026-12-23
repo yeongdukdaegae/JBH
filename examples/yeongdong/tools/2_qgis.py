@@ -45,8 +45,10 @@ write(near('adm.geojson', 50), 'p_adm.geojson'); write(near('ri.geojson', 3000),
 h = town('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
 write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
 write(h, 'p_foot.geojson')                                              # 실제 윤곽 그대로
+ROADGN = [[191071.776, 573886.569], [191098, 573900], [191136, 573927], [191189, 573983], [191204, 573990], [191222, 573984], [191312.914, 573930.406]]      # 옛 강릉역 앞길: 잘린 용지로에서 앞마당을 지나 강릉대로313번길로 (어림)
 YARD = "geom_from_wkt('POLYGON((191017 573910, 191043 573968, 191168 574112, 191361 574316, 191429 574252, 191213 574056, 191213 573939, 191129 573888, 191049 573886, 191017 573910))')"      # 옛 강릉역 구내: 철도가 땅속으로 들어간 뒤 (2017) 생긴 길은 뺌
 write(run('native:multiparttosingleparts', INPUT=run('native:geometrybyexpression', INPUT=town('road.geojson', 330), OUTPUT_GEOMETRY=1, EXPRESSION=f'if(intersects(@geometry, {YARD}), difference(@geometry, {YARD}), @geometry)', OUTPUT='memory:'), OUTPUT='memory:'), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
+rj = json.load(open(f('p_road.geojson'))); rj['features'].append({'type': 'Feature', 'properties': {'cls': 'tertiary', 'name': '역앞길', 'flag': ''}, 'geometry': {'type': 'LineString', 'coordinates': ROADGN}}); json.dump(rj, open(f('p_road.geojson'), 'w'), ensure_ascii=False)
 write(town('lane.geojson', 420), 'p_lane.geojson')                         # 농로
 write(near('farm.geojson', 420), 'p_farm.geojson')                         # 논밭 구역
 write(near('cover.geojson', 2600), 'p_cover.geojson')                       # 실제 숲 (위성 토지피복)

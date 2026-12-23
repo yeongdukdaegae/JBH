@@ -32,7 +32,7 @@ inn = np.zeros(len(ij), bool); inn[st.query(shapely.points(cg), 'intersects')[0]
 gul = K[iq] == (2 if K.dtype.kind in 'iu' else 'T'); sel = (dq < 230) & ~gul; ij, bx, X, Z_, iq = ij[sel], bx[sel], X[sel], Z_[sel], iq[sel]; whole = np.zeros(len(ij), bool); whole[st.query(bx, 'within')[0]] = True; tri = collections.defaultdict(list)
 C4 = [np.c_[X + a * CELL, Z_ + e * CELL] for a, e in ((0, 0), (1, 0), (0, 1), (1, 1))]; hh = [H[ij[:, 0] + e, ij[:, 1] + a] for a, e in ((0, 0), (1, 0), (0, 1), (1, 1))]; seg = iq // 100
 def emit(t, cell, up):                                                # t (n, 3, 2) · 칸 번호 · 위쪽 삼각형인가 → 높이 · 그림 자리
-    u, v = (t[..., 0] - X[cell, None]) / CELL, (t[..., 1] - Z_[cell, None]) / CELL; a, b1, c1, d1 = [w[cell, None] for w in hh]; y_ = np.where(up[:, None], a + u * (b1 - a) + v * (c1 - a), d1 + (1 - u) * (c1 - d1) + (1 - v) * (b1 - d1)) + .05
+    u, v = (t[..., 0] - X[cell, None]) / CELL, (t[..., 1] - Z_[cell, None]) / CELL; a, b1, c1, d1 = [w[cell, None] for w in hh]; y_ = np.where(up[:, None], a + u * (b1 - a) + v * (c1 - a), d1 + (1 - u) * (c1 - d1) + (1 - v) * (b1 - d1)) + .1
     for s_ in np.unique(seg[cell]): m = seg[cell] == s_; tri[s_].append(np.dstack([t[m, :, 0], y_[m], t[m, :, 1], u[m].clip(0, 1), v[m].clip(0, 1)]))
 w = np.flatnonzero(whole); A, B_, C_, D_ = [v[w] for v in C4]
 emit(np.stack([A, C_, B_], 1), w, np.ones(len(w), bool)); emit(np.stack([B_, C_, D_], 1), w, np.zeros(len(w), bool))

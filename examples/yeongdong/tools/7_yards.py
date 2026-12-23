@@ -774,6 +774,7 @@ for f in area:
                         k_ = (j + 1) % len(ring_); v = [A[j], A[k_], B[k_], B[j]]; ou = (A[j] + A[k_]) / 2 - mid; n__ = np.cross(v[1] - v[0], v[2] - v[0]); M.quad(m2, *(v if n__ @ np.array([ou[0], 0, ou[2]]) > 0 else v[::-1]))
                 for v_ in grid_(u, 14) if u.area > 300 else [p]: pcl.append([int(i), int(v_[0]), int(v_[1])])
 print('샛길로 둘러싸인 들', nb[0], '· 자료의 논밭 구역', nb[1], '· 논배미', npd, '· 넓이 %.0f ha' % (sum(u.area for u in PDY) / 1e4)); PT_ = shapely.STRtree(PDY)
+twn_ = shapely.from_wkt(open(os.path.join(OUT, 'town.wkt')).read()) if os.path.exists(os.path.join(OUT, 'town.wkt')) else Polygon(); shapely.prepare(twn_)      # 앞서 구운 시가지 (보도블록) 에는 밭을 놓지 않음
 WC = cKDTree(np.array(clear[:]).reshape(-1, 3)[:, 1:]); taken = cKDTree([(0, 0)]); cen = []
 for i in range(4, len(P) - 4, 3):
     if K[i]: continue
@@ -783,7 +784,7 @@ for i in range(4, len(P) - 4, 3):
         lush = .5 + .5 * np.sin(i * .031 + s_) * np.sin(i * .0113 + 2 * s_)      # 들마다 논밭의 빽빽함이 다름
         for r_ in range(5):
             e = 40 + r_ * 23.5; p = P[i] + left(i) * s_ * e
-            if rng.random() > .45 + .5 * lush: continue
+            if rng.random() > .45 + .5 * lush or np.hypot(*(p - P[-1])) < 1300 or shapely.intersects(twn_, shapely.box(*(p - 17), *(p + 17))): continue
             c = [[p + t * a + left(i) * s_ * b_ for b_ in (-11, 0, 11)] for a in (-14, 0, 14)]; q = np.array(c); y = gnd(q); fl = q.reshape(-1, 2)
             if y.max() - y.min() > 1.5 or allr.query(fl)[0].min() < 15 or WC.query(fl)[0].min() < 13 or WT_.query(fl)[0].min() < 9 or bump(p, 15) or wetp(p) or len(PT_.query(Polygon(fl[[0, 2, 8, 6]]).buffer(3), 'intersects')): continue
             if cen and min(np.hypot(a_ - p[0], b_ - p[1]) for a_, b_ in cen[-40:]) < 22: continue
