@@ -2,6 +2,7 @@
 """5 단계 — 모델 만들기 (models/*.glb)   (python3 tools/5_models.py · 필요: numpy pillow)
   좌표: 앞 = +Z · 위 = +Y · 선로와 차량의 y = 0 은 레일 위 · 집과 식물의 y = 0 은 땅"""
 import os, sys, io, numpy as np
+from scipy import ndimage as nd
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from glb import Mesh
@@ -27,10 +28,17 @@ def rails(m, L):
     for s in (-1, 1):
         x = s * G; m.box('head', (x, -.0225, 0), (.066, .045, L), 'bfk'); m.box('rust', (x, -.085, 0), (.02, .08, L), 'tbfk'); m.box('rust', (x, -.138, 0), (.13, .026, L), 'bfk')
 def rmat(m): m.mat_('head', '#b4b8ba', .95, .24); pm(m, 'rust', '#6b4a38', .1, .85, 'rust', .6)
+BED = [(3.2, -.97), (2.6, -.68), (2.12, -.42), (1.74, -.3), (1.3, -.27), (-1.3, -.27), (-1.74, -.3), (-2.12, -.42), (-2.6, -.68), (-3.2, -.97)]      # 자갈 어깨는 둥글게 굴리고 발끝을 흘려 땅에 이어지게
+def bed(m, L, e, n=8):                                       # 자갈 노반: 어깨와 발끝이 0.6 m 마다 조금씩 들쭉날쭉 (L 마다 되풀이되어 이웃 조각과 이어짐) · 둥근 법선
+    r = np.random.default_rng(77); B = np.array(BED); k = len(B); w = np.array([1., .8, .55, .2, 0, 0, .2, .55, .8, 1.]); dx = r.uniform(-.24, .24, (n, 2)); dy = r.uniform(-.05, .05, (n, k)) * np.minimum(w * 2, 1) * (w < 1); zs = np.r_[-e, -L / 2 + np.arange(1, n) * L / n, e]; g = np.zeros((n + 1, k, 3)); s = np.r_[0, np.cumsum(np.hypot(*np.diff(B, axis=0).T))]
+    for a in range(n + 1): q = a % n; g[a, :, 0] = B[:, 0] + np.sign(B[:, 0]) * w * np.where(B[:, 0] > 0, dx[q, 0], dx[q, 1]); g[a, :, 1] = B[:, 1] + dy[q]; g[a, :, 2] = zs[a]
+    tx, tz = np.gradient(g, axis=1), np.gradient(g, axis=0); N = np.cross(tx, tz); N *= np.sign(N[..., 1:2]); N /= np.linalg.norm(N, axis=2, keepdims=True); U = np.dstack([np.repeat(s[None] / 3.5, n + 1, 0), np.repeat(zs[:, None] / 3.5, k, 1)])
+    for a in range(n):
+        for b in range(k - 1): i = [(a, b), (a, b + 1), (a + 1, b + 1), (a, b), (a + 1, b + 1), (a + 1, b)]; m.tri('ballast', np.array([g[j] for j in i]), np.array([N[j] for j in i]), np.array([U[j] for j in i]))
 def track(L, name, tie=True):
     m = Mesh(); m.mat_('ballast', '#cfc6ba', 0, .95, pbr('ballast'), nrm=pbr('ballast_n')); rmat(m); pm(m, 'tie', '#b3ada1', 0, .9, 'conc', 1.3); pm(m, 'stone', '#8f8a82', 0, .92, 'conc', .5); m.mat_('pad', '#26272a', 0, .8); rg = np.random.default_rng(5)
     e = L / 2 + .12;      # 이웃 조각과 24 cm 겹쳐 굽은 곳에서도 틈이 없음
-    strip(m, 'ballast', [(2.75, -.97), (1.75, -.27), (-1.75, -.27), (-2.75, -.97)], -e, e, 1 / 3.5, 1 / 3.5, True); rails(m, 2 * e)
+    bed(m, L, e); rails(m, 2 * e)
     for i in range(round(L / .625)):
         z = -L / 2 + .3125 + i * .625
         if tie:                                           # 침목: 위가 좁고 가운데가 낮은 PC 침목 · 패드 · 팬드롤 클립 넷
@@ -253,28 +261,24 @@ m = Mesh(); m.mat_('rust', '#5b4030', .1, .85); m.mat_('red', '#b3322b', 0, .6);
 for x in (-.75, .75): m.box('rust', (x, .5, .1), (.14, 1.1, .14)); m.box('rust', (x, .3, .55), (.1, .1, 1.1), R=[[1, 0, 0], [0, .87, -.5], [0, .5, .87]])
 for i in range(6): m.box('red' if i % 2 else 'white', (-1.0 + i * .4, .98, -.02), (.4, .34, .16))
 save(m, 'buffer')
-# 3D 구름 (tra.setCloud 의 모양 · 엔진이 96 × 48 × 96 칸의 안개로 바꿈): 평평한 바닥에 높이가 다른 봉우리 → 덩이를 되풀이 · 둘레는 아주 작은 조각을 성기게 뿌려 옅은 안개로 풀어짐
-def cloud(seed=11):
-    r = np.random.default_rng(seed); B = []
-    def grow(c, R, lv):
-        B.append((c, R))
-        if lv == 0: return
-        for _ in range(6 if lv > 1 else 4):
-            a = r.uniform(0, 2 * np.pi); e = r.uniform(-.2, 1.3); d = np.array([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)]); grow(c + d * R * r.uniform(.75, 1.05), R * r.uniform(.34, .6), lv - 1)
-    for x, z, R in ((-.10, .02, .098), (-.02, -.06, .075), (.10, .03, .082), (-.24, -.02, .058), (.22, -.04, .050), (.33, .03, .034), (-.36, .03, .030), (.04, .15, .048), (-.16, .13, .040), (-.05, -.18, .036), (.19, .14, .030)): grow(np.array([x, R * .55, z]), R * 1.25, 2)
-    n, k = 7, 4; th = np.linspace(0, 2 * np.pi, n + 1); ph = np.linspace(-np.pi / 2, np.pi / 2, k + 1); T = []
-    P = lambda i, j: np.array([np.cos(ph[j]) * np.cos(th[i]), np.sin(ph[j]), np.cos(ph[j]) * np.sin(th[i])])
-    for j in range(k):
-        for i in range(n):
-            a, b, c, d = P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)
-            if j > 0: T += [a, c, b]
-            if j < k - 1: T += [a, d, c]
-    T = np.array(T); V = [T * [R * 1.1, R * .95, R * 1.1] + c for c, R in B]
-    X = np.eye(3); O = np.array([p for sx in (1, -1) for sy in (1, -1) for sz in (1, -1) for p in ([X[0] * sx, X[1] * sy, X[2] * sz] if sx * sy * sz < 0 else [X[0] * sx, X[2] * sz, X[1] * sy])])      # 여덟 면 조각
-    w = np.array([R for _, R in B]); w /= w.sum(); pt = []
-    for q in r.choice(len(B), 2600, p=w): d = r.normal(size=3) * [1, .55, 1]; d /= np.linalg.norm(d); c, R = B[q]; pt.append(c + d * (R * 1.02 + r.exponential(.013)))      # 겉을 두른 옅은 안개
-    for _ in range(16):                                    # 떨어져 나가 스러지는 자락
-        a = r.uniform(0, 2 * np.pi); q = r.uniform(.24, .40); c = np.array([np.cos(a) * q * 1.1, r.uniform(.02, .09), np.sin(a) * q * .6]); L = r.uniform(.025, .06); pt += list(c + r.normal(size=(110, 3)) * [L, .011, L * .55])
-    V += [O * .0042 + c for c in pt]; V = np.concatenate(V); V[:, 1] = np.where(V[:, 1] < 0, V[:, 1] * .15, V[:, 1])      # 바닥 (물방울이 맺히는 높이) 은 평평하게
-    m = Mesh(); m.mat_('cloud', '#ffffff', 0, 1.); m.tri('cloud', V); save(m, 'cloud')
-cloud()
+# 3D 구름 (tra.setCloud 의 모양 · 엔진이 96 × 48 × 96 칸의 안개로 바꾸고 네 방향으로 돌려 씀): 큰 덩이 · 작은 덩이 · 찢긴 조각을 한 벌에 치우치게 섞어 어느 방향도 닮지 않게 함
+def cloud(name, seed, parts):                                        # parts: x z 긴 반지름 짧은 반지름 높이 도는 각 (도) 찢긴 정도
+    r = np.random.default_rng(seed); n, h = 77, 34; g = (np.arange(n) + .5) / n - .5; X, Y, Z_ = np.meshgrid(g, (np.arange(h) + .5) / n, g, indexing='ij')
+    def fbm(s0, o=4, g_=.55):
+        a = np.zeros(X.shape); w = 1.
+        for k in range(o): q = nd.gaussian_filter(r.normal(size=X.shape), s0 / 1.9 ** k); a += q / q.std() * w; w *= g_
+        return a / a.std()
+    wx, wy, wz, tex, low = fbm(9), fbm(9), fbm(9), fbm(5), fbm(13, 2); F = np.full(X.shape, -9.)
+    for x, z, a, b, t, rot, tear in parts:
+        c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot)); u, v = X - x + wx * .028, Z_ - z + wz * .028; p, q = (u * c + v * s) / a, (-u * s + v * c) / b
+        top = t * (.62 + .5 * np.clip(low, -1, 1.6)); y = Y - .012 - .02 * r.random(); d = 1 - p ** 2 - q ** 2 - np.where(y > 0, (y + wy * .012) / np.maximum(top, .015), -y / .012) ** 2      # 아래는 평평 · 위는 자리마다 높이가 다름
+        F = np.maximum(F, d + tex * (.20 + .42 * tear) - .25 * tear)
+    S = r.random(F.shape) < np.clip((F + .55) / 1.15, 0, 1) ** 1.7;                  # 가장자리로 갈수록 성긴 알갱이 → 엔진이 칸을 번지게 하므로 옅은 안개로 풀어짐
+    S[[0, -1]] = 0; S[:, :, [0, -1]] = 0; S[:, [0, -1]] = 0; m = Mesh(); m.mat_('cloud', '#ffffff', 0, 1.); E = np.eye(3)
+    for ax in range(3):                                              # 채운 칸의 겉면만
+        for e in (-1, 1):
+            I = np.argwhere(S & ~np.roll(S, -e, ax)); o = I + .5 + E[ax] * e / 2; a, b = E[(ax + 1) % 3] / 2, E[(ax + 2) % 3] / 2; a, b = (a, b) if e > 0 else (b, a); m.tri('cloud', (np.stack([o - a - b, o + a - b, o + a + b, o - a - b, o + a + b, o - a + b], 1).reshape(-1, 3) / n - [.5, 0, .5]))
+    save(m, name)
+cloud('cloud1', 21, [(-.12, .08, .32, .22, .24, 25, .2), (.10, .20, .20, .15, .15, -20, .4), (.28, -.18, .20, .12, .12, 60, .6), (-.28, -.26, .16, .09, .07, 10, 1.), (.36, .18, .12, .07, .05, 80, 1.)])      # 큰 덩이 하나와 딸린 조각
+cloud('cloud2', 37, [(.10, -.08, .38, .17, .11, -35, .6), (-.20, .14, .27, .14, .09, -25, .7), (.28, .26, .18, .11, .08, 40, .9), (-.32, -.22, .16, .08, .05, -50, 1.1)])      # 납작하게 찢어진 층
+cloud('cloud3', 53, [(-.18, -.14, .22, .18, .27, 0, .2), (.02, -.06, .20, .14, .17, 30, .4), (.24, .18, .24, .14, .12, 70, .5), (-.28, .28, .16, .07, .04, 30, 1.1)])      # 솟은 봉우리와 흩어진 조각

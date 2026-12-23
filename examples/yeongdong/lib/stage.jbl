@@ -26,10 +26,17 @@ func float spot(){                    // 보는 사람의 노선 번호
     returnVal(tn.rear());
 }
 func look(int k){ view = k; fg = -999; }
+int cl = 0;
+func clouds(int k){                   // 구름 모양 세 벌 — 역으로 바로 옮길 때마다 바뀜 (달리는 중에는 끊기지 않게 그대로)
+    int m = k - floor(k / 3) * 3 + 1;
+    if [m == cl]{ returnVal(); }
+    cl = m;
+    tra.setCloud("models/cloud" + m + ".glb", 1200, 25, 5);
+}
 func sky(){
     oje.setDisplayColor("#b8c6cb");   // 지평선 하늘색 = 안개색 (습한 여름 하늘)
     oje.setExRender(980);             // 980 m 부터 하늘빛을 받아 옅어짐 (공기 원근: 먼 산줄기가 겹겹이 하늘색에 가까워짐)
-    tra.setCloud("models/cloud.glb", 1200, 25, 5);             // 해발 1180 m — 가장 높은 봉우리에 걸릴 만큼 낮게 (크게 보임) · 구름 하나의 폭 0.6 ~ 1.1 km
+    clouds(1);             // 해발 1180 m — 가장 높은 봉우리에 걸릴 만큼 낮게 (크게 보임) · 구름 하나의 폭 0.6 ~ 1.1 km
     tra.setUltCloud(1);               // 모델 모양대로 부피가 있는 3D 구름 (땅 그림자도 같은 모양)
     opx.setQuality(3);
     opx.setExposure(1.12);            // 햇빛 든 곳을 더 눈부시게

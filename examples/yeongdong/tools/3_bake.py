@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """3 단계 — 땅 · 노선 · 집 · 강 굽기   (python3 tools/3_bake.py · 필요: numpy scipy pillow osqp shapely)
   terrain/w_<x>_<z>.png 높이 타일 (16 비트) · data/route.json 노선 · data/stations.json 역 · data/houses.json 집 · models/water/*.glb 강"""
+import collections
 import glob, shapely, zlib, struct
 from geo import *
 from glb import Mesh
@@ -178,7 +179,7 @@ for n, (p, js) in enumerate(zip(fine, nb)):
     q = TKD[js][m & (o_ > a - .5) & (o_ < c + .5)]
     if np.ptp(q) > .5: continue                                                                      # 높이가 다른 선로 (고가 · 역전 비탈) 사이는 비탈 그대로
     r, c_ = gd_[cell_[n]]; r0, c0 = r - (p[1] < ZZ[r]), c_ - (p[0] < X[c_]); s = np.s_[r0:r0 + 2, c0:c0 + 2]; goal[s] = np.minimum(goal[s], q.min()); flat[s] = True
-ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .36; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
+ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .32; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
 # ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
 nk = cKDTree(tq); cut_ = 0
 for x, need, h_, q, k in crs:                             # 교차 자리마다 (한 길이 여러 번 지나도, 농로도) · 강 수면 0.4 m 위까지만
@@ -227,15 +228,34 @@ json.dump([v for q in rle_(SV) for v in q], open(os.path.join(PRJ, 'data', 'seav
 # 모래사장: 바다에서 90 m 안 · 해발 4 m 아래 · 완만한 물가 → tra.paint 로 칠할 자리 (24 m 마다)
 sea_ = (H < SEA - .5) & seaz[:, None] & (nd.distance_transform_edt(~((H < SEA - 4) & seaz[:, None])) < 25); gy, gx = np.gradient(H, CELL); be = (nd.distance_transform_edt(~sea_) * CELL < 90) & (H > SEA - 2.5) & (H < SEA + 4) & (np.hypot(gx, gy) < .2) & seaz[:, None]; r, c = np.nonzero(be[::3, ::3]); q = np.c_[c * 3 * CELL + GX0, r * 3 * CELL + GZ0]; dw, iw = cKDTree(P).query(q); o = np.argsort(iw); o = o[(dw[o] < 700) & (dw[o] > 14)]
 json.dump([int(v) for i in o for v in (iw[i], q[i, 0], q[i, 1])], open(os.path.join(PRJ, 'data', 'sand.json'), 'w'), separators=(',', ':')); print('모래 칠할 자리', len(o))
+# 물빛: 깊이 (산속 = 물길 자료 · 아래쪽 강 = 물가에서 멀수록 깊음 + 얼룩) 를 열한 단계로 잘라 얕은 곳은 자갈이 비친 황록, 깊은 곳은 짙은 녹 · 잔물결은 요철 그림 (한 장 32 m · 뒤집어 이어 붙임)
+WCOL = ['#8b8566', '#858262', '#7f7f5d', '#787c59', '#707855', '#687454', '#617052', '#5b6a4e', '#55654a', '#506046', '#4b5b43']; WLEV = [.12, .28, .45, .63, .82, 1.02, 1.24, 1.48, 1.75, 2.05]; WN = os.path.join(PRJ, 'images', 'pbr', 'water_n.jpg'); WR = os.path.join(PRJ, 'images', 'pbr', 'water_r.png')
+wn_ = nd.gaussian_filter(np.random.default_rng(29).normal(size=H.shape).astype(np.float32), 3); wn_ /= wn_.std(); WD = np.where(hi_, -dep * 1.9 + .1, np.minimum(nd.distance_transform_edt(wm) * CELL * .055, 2.3) + .3 * wn_).astype(np.float32); WD = np.where(wm, WD, 0); WD = nd.gaussian_filter(WD, .8)
+def cut(p, lo, hi):                                     # 삼각형 p (x y z u v 깊이) 에서 깊이 lo ~ hi 인 부분
+    for s_, l_ in ((1, lo), (-1, -hi)):
+        o = []
+        for a, b in zip(p, p[1:] + p[:1]):
+            da, db = a[5] * s_ - l_, b[5] * s_ - l_
+            if da >= 0: o.append(a)
+            if (da >= 0) != (db >= 0): o.append(a + (b - a) * (da / (da - db)))
+        p = o
+        if len(p) < 3: return []
+    return p
 N = TILE // CELL; tot = 0; top = 0; tiles = []; water = []; Q = np.round(H / HMAX * 65535 / 4) * 4       # 8.5 cm 단위 (파일이 작아짐)
 for f in feats('p_tiles.geojson'):
     c = np.array(f['geometry']['coordinates'][0]); ix, iz = int(round((c[:, 0].min() - E0) / TILE)), int(round((N0 - c[:, 1].max()) / TILE)); c0, r0 = int((ix * TILE - GX0) // CELL), int((iz * TILE - GZ0) // CELL); s = np.s_[r0:r0 + N + 1, c0:c0 + N + 1]
     a = Q[s]; a = a if band[s].any() or wm[s].mean() > .02 else a[::2, ::2]; top = max(top, a.max()); b = png16(a); tot += len(b); open(os.path.join(PRJ, 'terrain', f'w_{ix}_{iz}.png'), 'wb').write(b); tiles.append((ix, iz))
     # 강물: 물 칸 + 둘레 두 칸 (땅 속으로 들어가 물가선이 저절로 생김)
-    e = (ext & wnear)[s]; q = nd.maximum_filter(e, 2, origin=-1)[:-1, :-1][::2, ::2]; rr, cc = np.nonzero(q); rr, cc = rr * 2, cc * 2                    # 16 m 칸 (파일 크기)
+    e = (ext & wnear)[s]; rr, cc = np.nonzero(nd.maximum_filter(e, 2, origin=-1)[:-1, :-1])                    # 8 m 칸
     if len(rr) > 3:
-        y = LVx[s].round(1); v = lambda i, j: np.stack([(cc + i) * CELL, y[rr + j, cc + i], (rr + j) * CELL], 1); M = Mesh(); M.mat_('water', '#43594d', 0, .12)
-        M.tri('water', np.stack([v(0, 0), v(0, 2), v(2, 2), v(0, 0), v(2, 2), v(2, 0)], 1).reshape(-1, 3), np.tile([0, 1, 0], (len(rr) * 6, 1))); M.save(os.path.join(PRJ, 'models', 'water', f'wa_{ix}_{iz}.glb')); water += [ix, iz]
+        y = LVx[s].round(1); d_ = np.clip(WD[s], 0, 3); w_ = lambda k: 1 - np.abs(k % 8 / 4. - 1); v = lambda i, j: np.stack([(cc + i) * CELL, y[rr + j, cc + i], (rr + j) * CELL, w_(cc + i), w_(rr + j), d_[rr + j, cc + i]], 1).astype(float); M = Mesh(); [M.mat_('w%d' % k, c_, 0, .1, nrm=WN, rtex=WR, ns=.5) for k, c_ in enumerate(WCOL)]
+        TR = np.stack([v(0, 0), v(0, 1), v(1, 1), v(0, 0), v(1, 1), v(1, 0)], 1).reshape(-1, 3, 6); bk = np.digitize(TR[:, :, 5], WLEV); sm = bk.min(1) == bk.max(1); BU = collections.defaultdict(list)
+        for k in range(11): BU[k] += list(TR[sm & (bk[:, 0] == k)])
+        for t_, a_, b_ in zip(TR[~sm], bk[~sm].min(1), bk[~sm].max(1)):
+            for k in range(a_, b_ + 1): p_ = cut(list(t_), -9 if k == 0 else WLEV[k - 1], 99 if k == 10 else WLEV[k]); BU[k] += [np.array([p_[0], p_[n_], p_[n_ + 1]]) for n_ in range(1, len(p_) - 1)]
+        for k, t_ in BU.items():
+            if t_: t_ = np.array(t_).reshape(-1, 6); M.tri('w%d' % k, t_[:, :3], np.tile([0, 1, 0], (len(t_), 1)), t_[:, 3:5])
+        M.save(os.path.join(PRJ, 'models', 'water', f'wa_{ix}_{iz}.glb')); water += [ix, iz]
 print('타일', len(tiles), '가장 높은 곳 %.0f' % (top / 65535 * HMAX), '%.1f MB' % (tot / 1e6), '강', len(water) // 2, '%.1f MB' % (sum(os.path.getsize(q) for q in glob.glob(os.path.join(PRJ, 'models', 'water', '*.glb'))) / 1e6))
 # ── 노선 ──
 dump = lambda n, o: json.dump(o, open(os.path.join(PRJ, 'data', n), 'w'), ensure_ascii=False, separators=(',', ':'))

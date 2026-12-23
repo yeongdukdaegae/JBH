@@ -62,6 +62,7 @@ func go(int k){                       // 역 k 로 바로
     oje.setCamera([tn.x, tn.y + 3, tn.z], [tn.x + 1, tn.y + 3, tn.z]);
     gd.world();                       // 그 자리의 타일을 바로 불러옴 (겹 · 식생 명령은 월드가 기억함)
     pl.resetPlants();
+    st.clouds(k);
     st.snap(st.spot());
     now = k;
     cell = -999;
@@ -152,7 +153,7 @@ run{
         if [st.on == 1]{ menu(); }
         if [st.on == 0]{ loop [i < fast]{ tn.run_(dt); i += 1; } }
         g = floor(tn.rear());
-        if [g != cell]{ cell = g; around(g); gd.gravel(tn.x, tn.z, 4600, 25); }      // 앞쪽 땅의 잔자갈은 10 m 마다 조금씩
+        if [g != cell]{ cell = g; around(g); gd.gravel(tn.x, tn.z, 4600, 34); pl.woods(tn.x, tn.z, 8 + full * 100000); }      // 앞쪽 땅의 잔자갈은 10 m 마다 조금씩
         tk.pump(g, 8 + fast + full * 100000);              // 역으로 바로 갈 때는 한꺼번에
         full = 0;
         tn.place();

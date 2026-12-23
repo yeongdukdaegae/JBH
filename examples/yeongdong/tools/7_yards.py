@@ -101,7 +101,7 @@ print('분기기 본선 %d · 측선 %d · 짧아서 뺌 %d · 구역 %d · %.1f
 import io
 from PIL import Image
 pbr = lambda n: os.path.join(PRJ, 'images', 'pbr', n + '.jpg')      # 모든 구역이 한 장을 함께 씀 (구역마다 다시 올리지 않음)
-pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(pbr(t + '_r')) else None, scale=sc); PROF = [('ballast', 2.75, -.97, 1.75, -.27), ('ballast', 1.75, -.27, -1.75, -.27), ('ballast', -1.75, -.27, -2.75, -.97)]
+pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(pbr(t + '_r')) else None, scale=sc); BED = [(3.2, -.97), (2.6, -.68), (2.12, -.42), (1.74, -.3), (1.3, -.27), (-1.3, -.27), (-1.74, -.3), (-2.12, -.42), (-2.6, -.68), (-3.2, -.97)]; PROF = [('ballast', *a_, *c_) for a_, c_ in zip(BED, BED[1:])]
 for z in (-G, G): PROF += [('rust', z + .033, -.15, z + .033, 0), ('head', z + .033, 0, z - .033, 0), ('rust', z - .033, 0, z - .033, -.15)]
 def chains():                                             # 분기점 사이의 가닥
     seen = set()
@@ -140,7 +140,6 @@ for c in chains():
             for mt, x0, h0, x1, h1 in PROF:
                 nx, ny = h1 - h0, x0 - x1; w = np.hypot(nx, ny); N_ = lambda e: [nn[e, 0] * nx / w, ny / w, nn[e, 1] * nx / w]; ln = np.hypot(x1 - x0, h1 - h0)
                 if mt == 'rust': N_ = lambda e, g_=(1 if h1 > h0 else -1): [nn[e, 0] * g_, 0, nn[e, 1] * g_]
-                elif mt == 'ballast' and h0 != h1: g_ = 1 if x0 > 0 else -1; N_ = lambda e, g_=g_: [nn[e, 0] * g_ * .573, .82, nn[e, 1] * g_ * .573]
                 A, B_, C, D = f(a, x0, h0), f(b_, x0, h0), f(b_, x1, h1), f(a, x1, h1); ua, ub, v0 = t[a] / 3.5, t[b_] / 3.5, 0.
                 RB[cg].tri(mt, [A, D, C, A, C, B_], [N_(a), N_(a), N_(b_), N_(a), N_(b_), N_(b_)], [(v0, ua), (v0 + ln / 3.5, ua), (v0 + ln / 3.5, ub), (v0, ua), (v0 + ln / 3.5, ub), (v0, ub)])
 np_ = 0

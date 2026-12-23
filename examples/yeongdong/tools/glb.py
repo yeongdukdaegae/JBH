@@ -93,6 +93,7 @@ class Mesh:
             if tex: M['pbrMetallicRoughness']['baseColorTexture'] = {'index': tx(tex)}
             if nrm: M['normalTexture'] = {'index': tx(nrm), 'scale': ns}
             if rtex: M['pbrMetallicRoughness']['metallicRoughnessTexture'] = {'index': tx(rtex)}
+            if rtex and str(rtex).endswith('water_r.png'): M['occlusionTexture'] = {'index': tx(rtex)}      # 물: 하늘이 비치는 몫을 줄임
             if glow:
                 M['emissiveFactor'] = lin; M['extensions'] = {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}; J['extensionsUsed'] = ['KHR_materials_emissive_strength']
                 if tex: M['emissiveTexture'] = {'index': tx(tex)}

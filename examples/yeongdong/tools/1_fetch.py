@@ -110,6 +110,9 @@ def roads(rel):                                        # 도로: 실제 중심�
         for a, b in zip(c, c[1:]):
             if b - a > 1e-6: o.append(({'cls': x['class'], 'name': nm(x) or '', 'flag': ' '.join(sorted({v for p, q, v in fl if p <= (a + b) / 2 <= q}))}, g if len(c) == 2 else shapely.ops.substring(g, a, b, normalized=True)))
     save('road.geojson', o)
+def cover(rel):                                            # 위성 토지피복 (ESA WorldCover 10 m) 의 숲 · 농경지
+    r = fetch(rel, 'theme=base/type=land_cover', ['geometry', 'subtype', 'cartography'], lambda r: r['subtype'] in ('forest', 'crop') and (r['cartography'] or {}).get('max_zoom', 15) >= 13)
+    save('cover.geojson', [({'cls': c}, g) for c, g in ((x['subtype'], shapely.intersection(shapely.make_valid(shapely.from_wkb(x['geometry'])), shapely.box(*BB))) for x in r) if not g.is_empty])
 def farm(rel):                                         # 농로 (샛길) 와 논밭 구역
     r = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'subtype', 'class'], lambda r: r['subtype'] == 'road' and r['class'] == 'track'); save('lane.geojson', [({}, shapely.from_wkb(x['geometry'])) for x in r])
     r = fetch(rel, 'theme=base/type=land_use', ['geometry', 'subtype', 'class'], lambda r: r['subtype'] in ('agriculture', 'horticulture')); save('farm.geojson', [({'cls': x['class']}, shapely.from_wkb(x['geometry'])) for x in r])
@@ -143,7 +146,7 @@ def main():
     save('rail.geojson', [({'name': nm(r)}, shapely.from_wkb(r['geometry'])) for r in rail if r['class'] in ('standard_gauge', 'unknown')])
     w = fetch(rel, 'theme=base/type=water', ['geometry', 'subtype', 'class'])
     save('water.geojson', [({'sub': r['subtype'], 'cls': r['class']}, g) for r in w for g in [shapely.from_wkb(r['geometry'])] if g.geom_type in ('Polygon', 'MultiPolygon') and r['subtype'] != 'ocean'])
-    houses(rel); roads(rel); farm(rel); platforms(rel)
+    houses(rel); roads(rel); farm(rel); cover(rel); platforms(rel)
     inf = fetch(rel, 'theme=base/type=infrastructure', ['geometry', 'subtype', 'class', 'names'], lambda r: 'station' in (r['class'] or '') or 'halt' in (r['class'] or ''))
     save('station.geojson', [({'name': nm(r), 'cls': r['class']}, shapely.from_wkb(r['geometry']).centroid) for r in inf if nm(r)])
     # 행정구역: 시 · 군 · 읍 · 면 · 동 = 면 · 리 = 마을 점 (리 경계선은 이 자료에 없음)

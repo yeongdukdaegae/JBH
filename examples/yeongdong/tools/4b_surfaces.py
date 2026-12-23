@@ -42,6 +42,7 @@ for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.
 # 선로 사이의 잔자갈 (4 m · 돌 2 ~ 4 cm): 땅의 겹으로 칠하므로 그림 한 장 (images/gravel.jpg) · 밟혀 다져진 흙빛이 섞임
 r = np.random.default_rng(61); S = r.random((15000, 2)) * M; e, jj = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); sh = r.normal(0, 1, len(S)); hue = r.random(len(S)); C = np.array([186, 183, 177]) + sh[:, None] * 30 + np.where(hue[:, None] < .22, [14, 3, -9], np.where(hue[:, None] > .85, [-9, -4, 3], 0))
 a = C[jj[:, 0]].reshape(M, M, 3) * (.3 + .7 * np.clip(e / 3.2, 0, 1))[..., None] * (1 + .012 * nz(M, 70, seed=62) + .04 * nz(M, 1, seed=63))[..., None]; du = np.clip(nz(M, 9, seed=64) * .04 + .07, 0, .2)[..., None]; a = a * (1 - du) + np.array([150, 147, 140]) * du
+b_ = np.asarray(Image.open(f'{O}/ballast.jpg').convert('RGB')).reshape(-1, 3).mean(0) * (.95, .955, .97) * 1.03; a = (a - a.reshape(-1, 3).mean(0)) * .9 + b_      # 노반 자갈과 같은 빛깔로
 Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{P}/images/gravel.jpg', quality=88)
 # 강가 자갈 (7 m · 둥근 돌 8 ~ 40 cm 사이를 잔돌이 메움) → images/cobble.jpg · 숲 바닥 (5 m · 여름: 묵은 낙엽 위의 풀과 어린잎) → images/litter.jpg
 def stones(n, seed, col, sd, k, gap):
@@ -82,3 +83,23 @@ im = Image.new('RGB', (360, 512), '#f6f3e8'); d = ImageDraw.Draw(im); mid(d, 180
 for i_ in range(15): d.line((20, 68 + i_ * 29, 340, 68 + i_ * 29), fill='#8a877c', width=1)
 for i_, t in enumerate(('영주', '봉화', '춘양', '분천', '승부', '석포', '철암', '백산', '통리', '도계', '신기', '동해', '정동진', '강릉')): d.text((34, 72 + i_ * 29), t, font=kf(0, 20), fill='#22262a'); d.line((210, 84 + i_ * 29, 300, 84 + i_ * 29), fill='#6d6a62', width=2)
 put('sheet', np.asarray(im)); print('재질 그림', len(os.listdir(O)), '장 · %.1f MB' % (sum(os.path.getsize(f'{O}/{f}') for f in os.listdir(O)) / 1e6))
+# 잔물결 (32 m · 바람결 쪽으로 조금 긴 물결 세 겹) → images/pbr/water_n.jpg · 비침을 누르는 그림 → water_r.png (빨강 = 하늘이 비치는 몫)
+def ripple(n=1024):
+    r = np.random.default_rng(91); fx, fy = np.fft.fftfreq(n, 1 / n), np.fft.fftfreq(n, 1 / n)[:, None]; k = np.hypot(fx, fy); a = np.arctan2(fy, fx); h = np.zeros((n, n))
+    for k0, am, dr in ((14, 1., .5), (38, .55, .9), (95, .3, .2)): f = np.exp(-(np.log(np.maximum(k, .5) / k0) / .42) ** 2) * (.25 + np.cos(a - dr) ** 2) * np.exp(2j * np.pi * r.random((n, n))); f[0, 0] = 0; g = np.fft.ifft2(f).real; h += g / g.std() * am / k0
+    f = np.exp(-(k / 3.2) ** 2) * np.exp(2j * np.pi * r.random((n, n))); c = np.fft.ifft2(f).real; h *= .25 + .75 * np.clip(.5 + .55 * c / c.std(), 0, 1.5); gx, gy = np.gradient(h, axis=1), np.gradient(h, axis=0); s = np.hypot(gx, gy).std() / .16; v = np.dstack([-gx / s, gy / s, np.ones((n, n))]); v /= np.linalg.norm(v, axis=2, keepdims=True); Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(f'{P}/images/pbr/water_n.jpg', quality=88)
+    Image.fromarray(np.full((8, 8, 3), (104, 255, 0), np.uint8)).save(f'{P}/images/pbr/water_r.png')
+ripple()
+def paddy(n=1536, w=300.):                                   # 먼 논: 한 장 300 m · 논배미 100 × 25 m 남짓 · 농로와 논둑 · 배미마다 벼 빛깔이 다르고 몇 곳은 물이 비침
+    from PIL import ImageDraw
+    r = np.random.default_rng(12); m = n / w; im = Image.new('RGB', (n, n), (116, 124, 78)); d = ImageDraw.Draw(im); C = ((72, 98, 48), (80, 106, 52), (66, 90, 46), (88, 110, 58), (78, 100, 56), (96, 112, 64), (112, 116, 74), (104, 124, 128))
+    for i in range(3):
+        y = 0.
+        while y < w - 8:
+            h = min(r.uniform(17, 36), w - y); h = w - y if w - y - h < 12 else h; x1 = i * 100 + 100; cut = i * 100 + r.choice([100, 100, 45, 60])
+            for a, b in ((i * 100, cut), (cut, x1)):
+                if b - a > 5: d.rectangle([(a + (2.6 if a == i * 100 else .7)) * m, (y + .8) * m, (b - .7) * m, (y + h - .8) * m], fill=C[r.choice(8, p=[.2, .2, .17, .14, .12, .08, .05, .04])])
+            y += h
+        d.rectangle([(i * 100) * m, 0, (i * 100 + 2) * m, n], fill=(150, 146, 128))
+    d.rectangle([0, 0, n, 3 * m], fill=(150, 146, 128)); a = np.asarray(im).astype(float) * (1 + .05 * r.normal(size=(n, n, 1))); Image.fromarray(a.clip(0, 255).astype(np.uint8)).save(f'{P}/images/paddy.jpg', quality=88)
+paddy()

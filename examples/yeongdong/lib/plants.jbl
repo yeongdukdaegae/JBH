@@ -52,7 +52,39 @@ func grass(){
 var compound call WETL;               // 왼쪽 물까지의 옆 거리 [시작 번호, m, …] · 99 = 없음
 var compound call WETR;               // 오른쪽
 int reach = 99;                       // 지금 심는 쪽에서 물까지의 거리
-func load(){ jaw.loadJson("data/wet_l.json", "WETL"); jaw.loadJson("data/wet_r.json", "WETR"); }
+var compound call WOOD;               // 나무 무리 [x, z, 9 참나무 · 10 소나무, …] · 실제 숲 자리 (낮은 산 · 선로 300 m 안)
+var compound call WOODC;              // 256 m 칸 [가운데 x, z, 첫 번호, 끝 번호 + 1, …]
+list wd = [];                         // 칸마다 다음에 심을 번호
+int wm = 0;
+// 가까운 칸 (1.5 km) 의 무리를 most 개까지 심음 — 떠 있는 땅에만 심을 수 있어 가까워질 때 · 3.7 km 를 벗어나면 땅과 함께 사라졌으니 처음부터
+func woods(float x, float z, int most){
+    int i = 1;
+    int k = 0;
+    int left = most;
+    float d = 0;
+    loop [i <= wm]{
+        d = max(abs(WOODC[i * 4 - 3] - x), abs(WOODC[i * 4 - 2] - z));
+        if [d > 3700]{ wd[i] = WOODC[i * 4 - 1]; }
+        if [d < 1300] and [left > 0]{
+            k = wd[i];
+            loop [k < WOODC[i * 4]] and [left > 0]{
+                if [WOOD[k * 3] == 9]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "noak"); }
+                if [WOOD[k * 3] == 10]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "npine"); }
+                k += 1;
+                left -= 1;
+            }
+            wd[i] = k;
+        }
+        i += 1;
+    }
+}
+func load(){
+    jaw.loadJson("data/wood.json", "WOOD");
+    jaw.loadJson("data/wood_c.json", "WOODC");
+    wm = WOODC.length / 4;
+    int i = 1;
+    loop [i <= wm]{ wd.add(WOODC[i * 4 - 1]); i += 1; }
+    jaw.loadJson("data/wet_l.json", "WETL"); jaw.loadJson("data/wet_r.json", "WETR"); }
 func put(float x, float z, string id, float n, float r){
     float dx = x - tn.x;
     float dz = z - tn.z;
@@ -108,7 +140,11 @@ func row(int from_, int upto){
         i += 2;
     }
 }
-func resetPlants(){ p1 = -1; }
+func resetPlants(){                   // 역으로 바로 옮김: 새 땅에 처음부터
+    p1 = -1;
+    int i = 1;
+    loop [i <= wm]{ wd[i] = WOODC[i * 4 - 1]; i += 1; }
+}
 // 강 안개: 노선 140 m 마다 한 자리씩, 앞뒤 420 m — 선로에서 70 m 안에 강이 있는 곳의 물 위에만 얇게 피어오름
 compound MS = [0,0,0,0,0,0,0];        // 일곱 자리가 지금 맡은 구간 번호 (0 = 없음)
 func mist(int g){

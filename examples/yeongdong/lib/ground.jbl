@@ -56,13 +56,12 @@ func land(){
     tra.addLayer("land", 1, "images/field.jpg", 9);           // 들 · 길가 풀 — 9 m 마다 되풀이
     tra.addLayer("land", 2, "images/canopy.jpg", 90);         // 숲 — 그림 한 장이 90 m (수관 4 ~ 9 m)
     tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
-    tra.addLayer("land", 3, "terra/rock.png", 11);
-    tra.setLayerRule("land", 3, [21, 1400], [43, 90]);        // 43 도부터 바위 — 깎기 비탈 (44 도) 이 걸림
     tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clears)
     tra.addLayer("land", 5, "images/gravel.jpg", 4);          // 선로와 선로 사이의 잔자갈 — 붓으로만 칠함 (풀도 함께 빠짐)
     tra.addLayer("land", 6, "images/cobble.jpg", 7);          // 산속 강의 자갈밭 — 붓으로만
+    tra.addLayer("land", 3, "images/paddy.jpg", 300);        // 먼 들의 논배미 — 위성 토지피복이 농경지인 곳에 붓으로만
     tra.addLayer("land", 7, "images/litter.jpg", 5);          // 선로 옆 숲 비탈의 숲 바닥 (숲 그림은 가까이에서 뭉개짐) — 붓으로만
-    tra.setCliffTexture("land", "terra/rock.png", 52);
+    tra.setCliffTexture("land", "terra/rock.png", 53);
 }
 // 나무를 치울 자리 (선로 · 측선 · 길 · 물가 · 건물 · 바다 전망) 를 나무를 심기 전에 한 번만 등록함
 //   심은 뒤에 치우면 엔진이 원마다 모든 나무를 다시 견주어 새 땅이 뜰 때마다 1 초씩 멈춤
@@ -94,7 +93,10 @@ func gravel(float x, float z, float r, int most){
                 k = gOn[i];
                 loop [k < GCELL[i * 4]] and [left > 0]{   // 땅 격자가 8 m → 반지름 9 m 면 그 점만 칠해지고 이웃과 섞임
                     lay = GRAV[k * 3];
-                    tra.paint("land", lay, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], PR[lay - 4], 1);
+                    if [lay < 8]{ tra.paint("land", lay, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], PR[lay - 4], 1); }
+                    if [lay == 8]{ tra.paint("land", 2, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 38, 1); }        // 낮은 산의 숲 바닥 (48 m 칸)
+                    if [lay == 12]{ tra.paint("land", 5, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 11, 0.6); }     // 노반 발끝에서 풀밭으로 번지는 잔자갈
+                    if [lay == 11]{ tra.paint("land", 3, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 50, 1); }
                     k += 1;
                     left -= 1;
                 }
@@ -120,7 +122,6 @@ func water(float x, float z){
             id = "wa" + i;
             if [want == 1]{
                 oje.setModel([WT[i * 2 - 1] * 1024, 0, WT[i * 2] * 1024], [1, 1, 1], id, "models/water/wa_" + WT[i * 2 - 1] + "_" + WT[i * 2] + ".glb");
-                opx.setMaterial(id, 0.3, 0.06);               // 물 = 아주 매끈 · 하늘과 해가 비쳐 반짝임
             } else{ oje.removeObj(id); }
             wOn[i] = want;
         }
@@ -130,8 +131,8 @@ func water(float x, float z){
 // 바다: 동해 → 강릉 (해발 + 20 이 수면) — 산속에서는 끔
 func sea(int g){
     if [g > 14600] and [seaOn == 0]{                          // 도경리 지나 동해항 언저리
-        tra.setSea("sea", 20, "#2c5560", 2.5);                // 맑기 2.5 m — 7 m 밑바닥이 비치지 않게
-        tra.setWave("sea", 0.5, 200, 7, 0.4);                 // 여름 동해 잔물결 0.5 m
+        tra.setSea("sea", 20, "#284a4c", 3.2);                // 여름 동해: 채도를 낮춘 청록 · 맑기 3.2 m — 물가 모래만 비침
+        tra.setWave("sea", 0.6, 200, 7, 0.65);                // 여름 동해 잔물결 0.6 m · 결을 거칠게
         seaOn = 1;
     }
 }
