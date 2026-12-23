@@ -2251,7 +2251,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "neuron", "advmath", "quatro", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "neuron", "advmath", "quatro", "jwst", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();

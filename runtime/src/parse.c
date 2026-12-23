@@ -226,6 +226,17 @@ static NodeList argsList(void) {
         if (isOp(",")) { S->p++; continue; } break; } }
     opx(")"); return a;
 }
+/* setJWST · addJWST 에 바로 쓴 글: "…%변수%…" 는 글을 더하는 식 (strNode) → 변수 자리에 \1번호\2 를 두고 값은 셋째부터 붙임 (특수 글자는 실행할 때 jwst.c 가 싸 줌) */
+static char *jwParts(Node *c, Node *e) {
+    if (e->k == N_STR) return jb_strdup(e->str);
+    if (e->k != N_BIN || e->op != '+') { nl_push(&c->args, e); return jb_fmt("\1%d\2", c->jw++ - 1); }
+    char *a = jwParts(c, e->a), *b = jwParts(c, e->b), *r = jb_fmt("%s%s", a, b); free(a); free(b); return r;
+}
+static void jwVars(Node *c) {
+    if ((strcmp(c->name, "setJWST") && strcmp(c->name, "addJWST")) || c->args.n != 2) return;
+    Node *t = c->args.v[1]; if (!t->lit || (t->k != N_STR && t->k != N_BIN)) return;
+    c->jw = 1; char *s = jwParts(c, t); c->args.v[1] = strN(s, t->line, 1); free(s);
+}
 static Node *callN(int line, const char *lib, const char *name) { Node *c = N(N_CALL, line); c->lib = lib; c->name = name; return c; }
 /* returnVal(값) = 값을 돌려주는 return(값) 의 새 이름 (return(값) 도 그대로) · 반복 처음으로 가는 return 은 이름 그대로 */
 static Node *retVal(Node *c) {
@@ -336,7 +347,7 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, "vec."); nl_push(&c->args, strN(a->v, a->line, 0)); nl_push(&c->args, strN(strieq(w->v, "x") ? "X" : strieq(w->v, "y") ? "Y" : "Z", w->line, 0)); return c;
             }
             Tok *m = ident("명령어/변수 이름");
-            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); argsFor = m->v; c->args = argsList(); return withIdx(retVal(c)); }
+            if (isOp("(")) { Node *c = callN(t->line, t->v, m->v); argsFor = m->v; c->args = argsList(); jwVars(c); return withIdx(retVal(c)); }
             Node *x = N(N_MEMBER, t->line); x->lib = t->v; x->name = m->v; return fieldChain(withIdx(x));
         }
         if (isOp("(")) { Node *c = callN(t->line, NULL, t->v); argsFor = t->v; c->args = argsList(); return fieldChain(withIdx(retVal(c))); }   /* revMatrix(m)[0, 1] */

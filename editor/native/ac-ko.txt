@@ -93,6 +93,9 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (16진수 64글자)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	안전한 난수로 만든 16진수 n 글자 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	지금 run 의 id (run call 이름 · 없으면 고정 16진수 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 항목 수 (id/항목 = 자료 수)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 에 그 자리가 있으면 1
+jawbreaker	textJWST	func	(string.id="id") → string	textJWST("$0id")	담아 둔 것을 JWST 글로
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 의 상태: 0 돎 · 1 얼림 · 2 끝남 ("id.오브젝트" = 그 오브젝트 코드의 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 공유 버퍼 (jaw.share) 를 변수 집으로 — var house 변수 · C · 파이썬 · JS 가 같은 메모리 (한 번만)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	공유 버퍼 (0 으로 채움 · 크기 고정 · C jb_buf · 파이썬 memoryview · JS ArrayBuffer 와 복사 없이 같은 메모리)
@@ -167,6 +170,11 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · keyPu
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 값을 JSON 으로 담아 둠 (compound 등 무엇이든 · 그때의 복사본)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 담아 둔 JSON 을 파일로 저장
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · JSON 파일을 compound 변수로 읽어 옴
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · JWST 자동 작성 — 항목을 뒤에 붙임 (%변수% 의 특수 글자는 저절로 싸 줌)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · JWST 글을 id 로 담음
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · JWST 파일을 id 로 읽어 옴
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id")	genJWST("$0path.jwst", "id");	jawbreaker · 담아 둔 JWST 를 파일로 저장
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · JWST 값 읽기 (형식을 빼면 받는 변수의 형식)
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 변수")	copyFileData("$0");	jawbreaker · 프로젝트 파일의 바이트를 data 변수에 넣음
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 값의 바이트로 파일을 덮어씀 (genJson 과 같은 곳)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 변수")	openExFile("$0") as ("");	jawbreaker · 바깥 파일 열기 (고르는 창 · "png|jpg" · 경로는 EXE 만 · 종류 검사)

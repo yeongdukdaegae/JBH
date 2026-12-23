@@ -109,6 +109,7 @@ static const Out *outOf(const char *path) { for (int i = 0; i < nouts; i++) if (
 /* 다른 파일 (neuron.c 의 CSV) 에서 쓰는 출입구 — 이번 실행에서 쓴 것 → 프로젝트 파일 차례로 읽음 · 쓰기는 overWriteFile 과 같은 규칙 */
 const char *rt_read_text(const char *path) { const char *t = outText(path); return t ? t : proj_text(path); }
 int rt_write_text(const char *path, const char *text) { if (noWritePath(path)) return 0; writeOut(path, text); return 1; }
+const unsigned char *rt_read_bytes(const char *path, size_t *len) { const Out *o = outOf(path); if (o) { *len = o->len; return (const unsigned char *)o->text; } return jbxPath(path) ? NULL : proj_bytes(path, len); }
 const unsigned char *jb_out_bytes(const char *path, size_t *len) { const Out *o = outOf(path); if (!o) return NULL; *len = o->len; return (const unsigned char *)o->text; }
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
 static void keyStream(unsigned char *k, size_t n) { uint32_t x = 0x6A62786Bu; for (size_t i = 0; i < n; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; k[i] = (unsigned char)((x ^ (uint32_t)(i * 131)) & 255); } }
@@ -262,6 +263,7 @@ int jaw_call(Node *c, Env *env) {
         in_virtual_key(kb, !strcmp(n, "keyClick") ? 0 : !strcmp(n, "keyPush") ? 1 : 2);
         return S_OK;
     }
+    if (c->target == M_JAW && strlen(n) > 4 && !strcmp(n + strlen(n) - 4, "JWST")) return jwst_stmt(c, env);   /* jwst.c */
     if (!strcmp(n, "setJson")) {
         char *id = evs(c->args.v[0], env);
         if (!*id) RT(c->args.v[0], "JSON id 가 비어 있습니다");

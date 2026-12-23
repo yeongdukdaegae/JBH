@@ -6,6 +6,21 @@ EXE = sys.argv[1]
 def run(b, *o): 
     p = subprocess.run([EXE, *o], input=b, capture_output=True, timeout=60)
     assert p.returncode == 0 and not p.stderr, (b[:80], p.stderr[:300]); return p.stdout
+def jwst(t):   # JWST → [[(낱말, 앞, 뒤), …], …] (docs/design/JWST.md)
+    assert t.startswith('data{') and t.endswith('}\n'); t = t[5:-2]; items = [[]]; key = ''; cur = ''; i = 0
+    def put():
+        if key == 'w': items[-1].append([cur, '', ''])
+        elif key: items[-1][-1][{'p': 1, 'e': 2}[key]] = cur
+    while i < len(t):
+        c = t[i]
+        if c == '<': j = t.index(')', i); cur += t[i + 1:j]; i = j + 1; continue
+        assert c not in '{}%'
+        if c == ':': key, cur = cur.strip('\n'), ''
+        elif c in '/;': put(); key = cur = ''; items += [[]] if c == ';' else []
+        else: cur += c
+        i += 1
+    put(); return [[tuple(w) for w in x] for x in items if x]
+def same(d, b): assert jwst(run(b, '-j').decode('utf-8')) == [[(w['word'], w['pre'], w['post']) for w in s['words']] for s in d['sentences']], ('jwst', b[:80])
 def check(d, src):
     t = d['text']; assert d['type'] == 'jbsent' and d['v'] == 1 and t == src, 'text'
     at = 0
@@ -46,17 +61,17 @@ bad = 0
 for src, want in CASES:
     d = json.loads(run(src.encode(), '-c')); check(d, src); got = [' '.join(w['word'] for w in s['words']) for s in d['sentences']]
     if got != want: bad += 1; print('✖', repr(src), '\n   바람', want, '\n   나옴', got)
-    assert json.loads(run(src.encode())) == d
+    assert json.loads(run(src.encode())) == d; same(d, src.encode())
 A = {w['word']: (w['script'], w['case']) for s in json.loads(run('Ramen NASA iPhone \u00c9t\u00e9 I 3.5 \ub77c\uba74 iPhone\uc774 3\uac1c \u041c\u043e\u0441\u043a\u0432\u0430 \u30e9\u30fc\u30e1\u30f3 \u62c9\u9762 \U0001F35C \u2014 B2B'.encode(), '-c'))['sentences'] for w in s['words']}
 W = {'Ramen': ('latin', 'title'), 'NASA': ('latin', 'upper'), 'iPhone': ('latin', 'mixed'), '\u00c9t\u00e9': ('latin', 'title'), 'I': ('latin', 'title'), '3.5': ('number', 'none'), '\ub77c\uba74': ('hangul', 'none'), 'iPhone\uc774': ('mixed', 'mixed'),
      '3\uac1c': ('hangul', 'none'), '\u041c\u043e\u0441\u043a\u0432\u0430': ('cyrillic', 'title'), '\u30e9\u30fc\u30e1\u30f3': ('kana', 'none'), '\u62c9\u9762': ('han', 'none'), '\U0001F35C': ('emoji', 'none'), '': ('symbol', 'none'), 'B2B': ('latin', 'upper')}
 for k in W:
     if A.get(k) != W[k]: bad += 1; print('✖ 꼴', repr(k), W[k], A.get(k))
-random.seed(1); P = list('ab AZ.,!?"\'()-\n\r\t 019\\/+#') + ['\u2014', '\u2026', '\u3002', '\uac00', '\u62c9', '\u00e9', '\U0001F35C', '\u200d', '\u0301', '...', '\u00a0', 'Mr.', 'U.S.', '\x01', '\ufeff', '\u3000', '\u0085']
+random.seed(1); P = list('ab AZ.,!?"\'()-\n\r\t 019\\/+#:;{}<%') + ['\u2014', '\u2026', '\u3002', '\uac00', '\u62c9', '\u00e9', '\U0001F35C', '\u200d', '\u0301', '...', '\u00a0', 'Mr.', 'U.S.', '\x01', '\ufeff', '\u3000', '\u0085']
 L = [''.join(random.choice(P) for _ in range(random.randrange(60))) for _ in range(300)]
-for x in L: check(json.loads(run(x.encode(), '-c')), x)
+for x in L: d = json.loads(run(x.encode(), '-c')); check(d, x); same(d, x.encode())
 for _ in range(300):
-    b = bytes(random.randrange(1, 256) for _ in range(random.randrange(40))); json.loads(run(b, '-c'))
+    b = bytes(random.randrange(1, 256) for _ in range(random.randrange(40))); same(json.loads(run(b, '-c')), b)
 ls = ['A b. C d!', '', '\ub77c\uba74 \uc88b\ub2e4'] ; o = run('\n'.join(ls).encode(), '-l').decode().split('\n')[:-1]; assert [json.loads(x)['text'] for x in o] == [x for x in ls if x]
 for f in sys.argv[2:]:
     b = open(f, 'rb').read(); d = json.loads(run(b, '-c')); check(d, d['text']); print(f, '문장', len(d['sentences']), '어절', sum(len(s['words']) for s in d['sentences']))

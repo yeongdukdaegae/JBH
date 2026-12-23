@@ -93,6 +93,9 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (64 個十六進位字元)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	用安全亂數產生 n 個十六進位字元 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	目前 run 的 id (run call 名稱 · 否則為固定十六進位 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 的項數 (id/項 = 資料數)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 中有該位置則為 1
+jawbreaker	textJWST	func	(string.id="id") → string	textJWST("$0id")	把存放的內容變成 JWST 文字
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 把共享緩衝區 (jaw.share) 設為變數之家 — var house 變數 · C · Python · JS 使用同一塊記憶體 (只一次)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	共享緩衝區 (填 0 · 大小固定 · 與 C jb_buf · Python memoryview · JS ArrayBuffer 無複製共用記憶體)
@@ -167,6 +170,11 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · 鬆�
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 把值以 JSON 形式存起來 (compound 等任何值 · 當時的副本)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 把存起來的 JSON 儲存為檔案
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · 把 JSON 檔案讀入 compound 變數
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · 自動書寫 JWST — 在後面加一項 (%變數% 中的特殊字元自動包好)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · 把 JWST 文字存為 id
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · 把 JWST 檔案讀入 id
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id")	genJWST("$0path.jwst", "id");	jawbreaker · 把存放的 JWST 存成檔案
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · 讀取 JWST 的值 (不寫型別 = 變數的型別)
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 變數")	copyFileData("$0");	jawbreaker · 把專案檔案的位元組放進 data 變數
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 用值的位元組覆寫檔案 (與 genJson 相同的位置)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 變數")	openExFile("$0") as ("");	jawbreaker · 開啟外部檔案 (選擇視窗 · "png|jpg" · 路徑僅 EXE · 類型檢查)

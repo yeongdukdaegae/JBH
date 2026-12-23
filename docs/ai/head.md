@@ -120,7 +120,7 @@ main = main.jb
 
 | 라이브러리 | Use 줄 (별칭은 자유) | 하는 일 | 부모 |
 |---|---|---|---|
-| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · 시간 · 키 입력 | — |
+| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · JWST · 시간 · 키 입력 | — |
 | DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
 | obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
 | colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |

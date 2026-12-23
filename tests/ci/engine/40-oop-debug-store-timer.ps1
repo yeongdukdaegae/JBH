@@ -103,6 +103,12 @@ dist\bin\jdh.exe new project CxGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\comp-main.jb CxGame\main.jb -Force
 $cx = cmd /c "dist\bin\jdh.exe run CxGame < NUL 2>&1"; $cx
 foreach ($e in @('zero 0+0i 2+0i', 'parts 3+4i 3 4 abs 5', 'ops 4+2i 2+6i 11-2i -1+2i', 'pow -7+24i -1+0i 2+1i -3-4i', 'cmp 1 1 1', 'assign 2.5+2.5i', 'copy 3+4i 100+4i', 'func 0+2i -7', 'list [3+4i, 0+2i]', 'big 265252859812191058636308480000000', 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280', 'bigsign -37893265687455865519472640000000 0 1 1', 'wrap 1312754386 float 2.65253e+32', 'pow2 340282366920938463463374607431768211456', 'fact 25 = 15511210043330985984000000', 'normal 2076180480', 'cdiv 3.5+0i 3.5+1i 3')) { if ($cx -notcontains $e) { Write-Host "✖ 없음 (복소수 · 무한 int): $e"; $bad++ } }
+# JWST 저장 형식 (0.11.1)
+dist\bin\jdh.exe new project JwGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\jwst-main.jb JwGame\main.jb -Force
+Copy-Item tests\fixtures\jwst-user.jwst,tests\fixtures\jwst-var.jwst JwGame\ -Force
+$jw = cmd /c "dist\bin\jdh.exe run JwGame < NUL 2>&1"; $jw
+foreach ($e in @('user 1 ramen jp', 'one 1 2 1 0.25', 'space 1 2', 'item [[["w","I"]],[["w","ate"]],[["w","ramen"],["k","food"]],[["w","today"]]]', 'counts 2 4 food 001', 'escape 1', 'lit 1', 'esctext data{x:http<://)a.b</)c?x=<{)1<};)y<:)2 <<)3 <%)n% <n)끝< )/y:AC</)DC <n)<<)}~', 'vars [1, 2, 3] [1, 2 | 3, 4] 3-4i 1 hi [[1, "a"], 2] 2', 'typed 7 1 0.5 7', 'filevar 42 A;B 100% %hp%', 'many 50', 'file 1', '값 "0.1" 은(는) int 이(가) 아닙니다')) { if (-not ($jw | Select-String -SimpleMatch $e -Quiet)) { Write-Host "JWST: '$e' 줄이 없음"; exit 1 } }
 # quatro (256비트 실수) · avM.setQuatroMode (0.11.1)
 dist\bin\jdh.exe new project QdGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\quatro-main.jb QdGame\main.jb -Force

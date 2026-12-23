@@ -1,7 +1,7 @@
 /* 문장 JSON 추출기 (0.11.1) — 글 → 문장 → 어절 → JSON · 나중에 NeuronPlus 에 넣을 것
  *   이 파일 하나로 두 가지로 씀 (바깥 라이브러리 없음):
  *     JawBreaker:  Use c "lib/sentjson.c" call sj;   var string call j = sj.extract(글);
- *     명령줄:      cc -O2 -DSENTJSON_CLI -o sentjson sentjson.c   ·   sentjson [-c | -l] [파일]
+ *     명령줄:      cc -O2 -DSENTJSON_CLI -o sentjson sentjson.c   ·   sentjson [-c | -l | -j] [파일]
  *   꼴 (판 1):
  *     {"type":"jbsent","v":1,"text":원래 글,"sentences":[{"text":문장,"start":n,"len":n,"words":[
  *        {"i":1,"raw":"Amodei,","pre":"","word":"Amodei","post":",","start":n,"len":n,"script":"latin","case":"title"}, …]}, …]}
@@ -37,6 +37,12 @@ static int sjDec(const unsigned char *p, U *o) {
     if (!n || (n == 3 && (c < 0x800 || (c >= 0xD800 && c < 0xE000))) || (n == 4 && (c < 0x10000 || c > 0x10FFFF))) { *o = 0xFFFD; return 1; }
     *o = c; return n;
 }
+static int sjEnc(U c, char *e) {   /* 코드 포인트 → UTF-8 */
+    if (c < 0x80) { e[0] = (char)c; return 1; }
+    if (c < 0x800) { e[0] = (char)(0xC0 | c >> 6); e[1] = (char)(0x80 | (c & 63)); return 2; }
+    if (c < 0x10000) { e[0] = (char)(0xE0 | c >> 12); e[1] = (char)(0x80 | (c >> 6 & 63)); e[2] = (char)(0x80 | (c & 63)); return 3; }
+    e[0] = (char)(0xF0 | c >> 18); e[1] = (char)(0x80 | (c >> 12 & 63)); e[2] = (char)(0x80 | (c >> 6 & 63)); e[3] = (char)(0x80 | (c & 63)); return 4;
+}
 static void sjQ(SjBuf *b, const U *t, int n) {   /* "…" JSON 글자 */
     sjS(b, "\"");
     for (int i = 0; i < n; i++) {
@@ -44,10 +50,7 @@ static void sjQ(SjBuf *b, const U *t, int n) {   /* "…" JSON 글자 */
         if (c == '"' || c == '\\') { e[0] = '\\'; e[1] = (char)c; k = 2; }
         else if (c == '\n') { memcpy(e, "\\n", 2); k = 2; } else if (c == '\t') { memcpy(e, "\\t", 2); k = 2; } else if (c == '\r') { memcpy(e, "\\r", 2); k = 2; }
         else if (c < 0x20) k = snprintf(e, sizeof e, "\\u%04x", c);
-        else if (c < 0x80) { e[0] = (char)c; k = 1; }
-        else if (c < 0x800) { e[0] = (char)(0xC0 | c >> 6); e[1] = (char)(0x80 | (c & 63)); k = 2; }
-        else if (c < 0x10000) { e[0] = (char)(0xE0 | c >> 12); e[1] = (char)(0x80 | (c >> 6 & 63)); e[2] = (char)(0x80 | (c & 63)); k = 3; }
-        else { e[0] = (char)(0xF0 | c >> 18); e[1] = (char)(0x80 | (c >> 12 & 63)); e[2] = (char)(0x80 | (c >> 6 & 63)); e[3] = (char)(0x80 | (c & 63)); k = 4; }
+        else k = sjEnc(c, e);
         sjPut(b, e, (size_t)k);
     }
     sjS(b, "\"");
@@ -144,7 +147,16 @@ static int sjEnd(const U *t, const SjW *w, const SjW *nx, int first) {
     return 1;   /* 뒤가 작은 글자로 시작해도 끝 (편하게 쓴 글: "it was good. my wife …") */
 }
 
-static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NULL = 메모리 부족 */
+#define SJ_SP(c) ((c) == '/' || (c) == ':' || (c) == ';' || (c) == '{' || (c) == '}' || (c) == '<')
+static void sjJ(SjBuf *b, const char *key, const U *t, int n) {   /* JWST 칸 (docs/design/JWST.md): 특수 글자를 < ) 로 쌈 — 낱말에는 빈칸 · 줄바꿈이 없음 */
+    char e[8]; sjS(b, key);
+    for (int i = 0; i < n; ) {
+        if (t[i] == '%') { sjS(b, "<%)"); i++; continue; }
+        if (!SJ_SP(t[i])) { sjPut(b, e, (size_t)sjEnc(t[i++], e)); continue; }
+        sjS(b, "<"); while (i < n && SJ_SP(t[i])) { e[0] = (char)t[i++]; sjPut(b, e, 1); } sjS(b, ")");
+    }
+}
+static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NULL = 메모리 부족 · pretty: 0 한 줄 JSON · 1 보기 좋은 JSON · 2 JWST */
     size_t L = strlen(src); U *t = (U *)malloc(sizeof(U) * (L + 1)); SjW *W = (SjW *)malloc(sizeof(SjW) * (L + 1)); SjBuf b = {0};
     if (!t || !W) { free(t); free(W); return NULL; }
     int n = 0, nw = 0; for (const unsigned char *p = (const unsigned char *)src; *p; ) p += sjDec(p, &t[n++]);
@@ -169,12 +181,18 @@ static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NUL
     const char *n1 = pretty ? "\n  " : "", *n2 = pretty ? "\n    " : "", *n3 = pretty ? "\n      " : "", *sp = pretty ? " " : "";
 #define KEY(k) do { sjS(&b, "\"" k "\":"); sjS(&b, sp); } while (0)
 #define SEP() do { sjS(&b, ","); sjS(&b, sp); } while (0)
-    sjS(&b, "{"); sjS(&b, n1); KEY("type"); sjS(&b, "\"jbsent\""); SEP(); KEY("v"); sjS(&b, "1,"); sjS(&b, n1); KEY("text"); sjQ(&b, t, n); sjS(&b, ","); sjS(&b, n1); KEY("sentences"); sjS(&b, "[");
+    if (pretty == 2) sjS(&b, "data{");
+    else { sjS(&b, "{"); sjS(&b, n1); KEY("type"); sjS(&b, "\"jbsent\""); SEP(); KEY("v"); sjS(&b, "1,"); sjS(&b, n1); KEY("text"); sjQ(&b, t, n); sjS(&b, ","); sjS(&b, n1); KEY("sentences"); sjS(&b, "["); }
     for (int k = 0, ns = 0; k < nw; ns++) {
         int e = k;
         for (; e < nw - 1; e++) {
             int nl = 0; for (int i = W[e].z; i < W[e + 1].a; i++) if (t[i] == '\n' || (t[i] == '\r' && t[i + 1] != '\n') || t[i] == 0x2029) nl += t[i] == 0x2029 ? 2 : 1;
             if (nl >= 2 || sjEnd(t, &W[e], &W[e + 1], e == k)) break;   /* 빈 줄 = 문장 끝 */
+        }
+        if (pretty == 2) {   /* 항목 = 문장 · 자료 = 어절: w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) */
+            if (ns) sjS(&b, ";\n");
+            for (int q = k; q <= e; q++) { SjW *w = &W[q]; sjJ(&b, q > k ? "/w:" : "w:", t + w->ws, w->we - w->ws); if (w->ws > w->a) sjJ(&b, "/p:", t + w->a, w->ws - w->a); if (w->z > w->we) sjJ(&b, "/e:", t + w->we, w->z - w->we); }
+            k = e + 1; continue;
         }
         int s0 = W[k].a, s1 = W[e].z;
         if (ns) sjS(&b, ","); sjS(&b, n2); sjS(&b, "{"); KEY("text"); sjQ(&b, t + s0, s1 - s0); SEP(); KEY("start"); sjI(&b, s0 + 1); SEP(); KEY("len"); sjI(&b, s1 - s0); SEP(); KEY("words"); sjS(&b, "[");
@@ -186,22 +204,23 @@ static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NUL
         }
         sjS(&b, n2); sjS(&b, "]}"); k = e + 1;
     }
-    if (nw) sjS(&b, n1); sjS(&b, "]"); if (pretty) sjS(&b, "\n"); sjS(&b, "}");
+    if (pretty == 2) sjS(&b, "}"); else { if (nw) sjS(&b, n1); sjS(&b, "]"); if (pretty) sjS(&b, "\n"); sjS(&b, "}"); }
     free(t); free(W); if (b.bad) { free(b.s); return NULL; }
     return b.s;
 }
 
 #ifndef SENTJSON_CLI
 static char *SJ_OUT;   /* 다음 부르기까지 남음 */
-static const char *sjKeep(const char *text, int pretty) { free(SJ_OUT); SJ_OUT = sjRun(text ? text : "", pretty); return SJ_OUT ? SJ_OUT : "{\"type\":\"jbsent\",\"v\":1,\"text\":\"\",\"sentences\":[]}"; }
+static const char *sjKeep(const char *text, int pretty) { free(SJ_OUT); SJ_OUT = sjRun(text ? text : "", pretty); return SJ_OUT ? SJ_OUT : pretty == 2 ? "data{}" : "{\"type\":\"jbsent\",\"v\":1,\"text\":\"\",\"sentences\":[]}"; }
 JB_EXPORT const char *extract(const char *text) { return sjKeep(text, 0); }          /* 한 줄 JSON */
 JB_EXPORT const char *extractPretty(const char *text) { return sjKeep(text, 1); }    /* 사람이 읽기 좋게 줄을 바꾼 JSON */
+JB_EXPORT const char *extractJwst(const char *text) { return sjKeep(text, 2); }      /* JWST: 항목 = 문장 · 자료 = 어절 (w 낱말 · p 앞 부호 · e 뒤 부호) */
 #else
 int main(int ac, char **av) {
-    int mode = 1; const char *path = NULL;   /* 1 = 보기 좋게 · 0 = 한 줄 (-c) · 2 = 입력 한 줄마다 JSON 한 줄 (-l · .jsonl) */
+    int mode = 1; const char *path = NULL;   /* 1 = 보기 좋게 · 0 = 한 줄 (-c) · 2 = 입력 한 줄마다 JSON 한 줄 (-l · .jsonl) · 3 = JWST (-j) */
     for (int i = 1; i < ac; i++) {
-        if (!strcmp(av[i], "-c")) mode = 0; else if (!strcmp(av[i], "-l")) mode = 2;
-        else if (av[i][0] == '-' && av[i][1]) { fprintf(stderr, "쓰는 법: sentjson [-c | -l] [파일]\n  (없음) 보기 좋은 JSON · -c 한 줄 JSON · -l 입력 한 줄마다 JSON 한 줄 (.jsonl)\n  파일이 없으면 표준 입력에서 읽음\n"); return 2; }
+        if (!strcmp(av[i], "-c")) mode = 0; else if (!strcmp(av[i], "-l")) mode = 2; else if (!strcmp(av[i], "-j")) mode = 3;
+        else if (av[i][0] == '-' && av[i][1]) { fprintf(stderr, "쓰는 법: sentjson [-c | -l | -j] [파일]\n  (없음) 보기 좋은 JSON · -c 한 줄 JSON · -l 입력 한 줄마다 JSON 한 줄 (.jsonl) · -j JWST\n  파일이 없으면 표준 입력에서 읽음\n"); return 2; }
         else path = av[i];
     }
     FILE *f = path && strcmp(path, "-") ? fopen(path, "rb") : stdin; if (!f) { fprintf(stderr, "'%s' 을(를) 열 수 없습니다\n", path); return 1; }
@@ -211,7 +230,7 @@ int main(int ac, char **av) {
     char *p = in.s ? in.s : tmp; if (!in.s) tmp[0] = 0;
     while (1) {
         char *nl = mode == 2 ? strchr(p, '\n') : NULL; if (nl) *nl = 0;
-        if (mode != 2 || p[strspn(p, " \t\r")]) { char *o = sjRun(p, mode == 1); if (!o) { fprintf(stderr, "메모리가 모자랍니다\n"); return 1; } puts(o); free(o); }
+        if (mode != 2 || p[strspn(p, " \t\r")]) { char *o = sjRun(p, mode == 3 ? 2 : mode == 1); if (!o) { fprintf(stderr, "메모리가 모자랍니다\n"); return 1; } puts(o); free(o); }
         if (!nl) break; p = nl + 1;
     }
     free(in.s); return 0;

@@ -17,6 +17,7 @@
 - 多變數微積分 (無需 Use): 偏導數 dfc(f(x, y), y) · dfc(f, y, 2) · 梯度 grad(f, x, y) → 列表 · 二重 · 三重積分 itg(f, x = 0, 1, y = 0, x) (內層端點可用外層變數 · 也可用 inf) · 對其他變數 itg(x * y, y = 0, 1)
 - 求和與連乘: sum(1 / n ** 2, n = 1, inf) = π²/6 · prod(…) — 無窮和會加速到最後一位 (交錯 · 同號 · 複數) · 发散報錯
 - 求最小值: minimize(f(x), x = 1) 從初值往下走 · minimize(f(x), x = 0, 4) 區間內最低處 · maximize(…) · critPoints(f(x), x = -3, 3) 所有極值點 — 精確到最後一位 · 無限下降報錯
+- JWST 儲存格式: 存放文字的小型格式 data{ w:ramen/n:3; w:trailer/n:1 } — 空格 = 換行 · 一項可放多個資料 · <n) 換行 · 自動書寫 jaw.addJWST("id", "w:%word%/n:%n%") · jaw.setJWST · loadJWST · genJWST · readJWST("id/1/w", int) as v (不寫型別 = 變數的型別 → 同一個 1 可當 int · bit · string) · countJWST · hasJWST · textJWST
 - 特殊函數: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 位 · dfc · lim · taylor 中也可用) · e^(−x²) 的不定積分以 erf 給出
 - 接受複數的 sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 位計算快了數倍 (除法约 15 倍 · 結果到最後一位都相同)

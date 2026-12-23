@@ -605,6 +605,15 @@ jobs:
           jdh build exe CxGame -o cxx 2>&1 | tail -1
           ./cxx --no-box < /dev/null > cx-c.txt 2>&1 || true
           diff cx.txt cx-c.txt || { echo "✖ 복소수 · 무한 int: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) JWST 저장 형식 — 읽기 · 쓰기 · 형식 · 변수 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project JwGame && cp tests/fixtures/jwst-main.jb JwGame/main.jb && cp tests/fixtures/jwst-user.jwst tests/fixtures/jwst-var.jwst JwGame/
+          (cd JwGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee jw.txt
+          for e in 'user 1 ramen jp' 'one 1 2 1 0.25' 'space 1 2' 'item [[["w","I"]],[["w","ate"]],[["w","ramen"],["k","food"]],[["w","today"]]]' 'counts 2 4 food 001' 'escape 1' 'lit 1' 'esctext data{x:http<://)a.b</)c?x=<{)1<};)y<:)2 <<)3 <%)n% <n)끝< )/y:AC</)DC <n)<<)}~' 'vars [1, 2, 3] [1, 2 | 3, 4] 3-4i 1 hi [[1, "a"], 2] 2' 'typed 7 1 0.5 7' 'filevar 42 A;B 100% %hp%' 'many 50' 'file 1' '값 "0.1" 은(는) int 이(가) 아닙니다'; do grep -qF -- "$e" jw.txt || { echo "✖ JWST: '$e' 줄이 없음"; exit 1; }; done
+          jdh build exe JwGame -o jwx 2>&1 | tail -1
+          cp JwGame/*.jwst . && ./jwx --no-box < /dev/null > jw-c.txt 2>&1 || true
+          grep -v '^📂\|^💾' jw.txt > jw-a.txt; grep -v '^📂\|^💾' jw-c.txt > jw-b.txt; diff jw-a.txt jw-b.txt || { echo "✖ JWST: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) quatro (256비트 실수) · avM.setQuatroMode — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

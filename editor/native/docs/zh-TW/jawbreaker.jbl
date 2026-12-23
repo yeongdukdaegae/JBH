@@ -487,6 +487,20 @@
 //                                    · 最外層不是 [ ] 時變成 [值] · 不讀取 { } (物件) (報錯)
 //                                    · 本次執行中用 genJson 寫的檔案也能立即讀取 · C 可執行檔案以執行所在的資料夾為準
 //
+// ── JWST (0.11.1) — 存放文字的小型儲存格式 ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 項 · / 欄 · : 名稱與值 · // 註解
+//   · 空格與換行相同 (寫一行或多行都是同樣的資料) · typeSet (短名 · <型別) 固定) 可以沒有
+//   · 一項裡可放多個資料: 同名再次出現就是下一個資料   data{ w:I/w:ate/w:ramen/k:food }
+//   · 字元 / ; : { } < 寫在 < ) 裡, 如 <;) (多個也行 <AC/DC)) · 換行 = <n) · 首尾要保留的空格 = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   自動書寫: 在後面加一項 (沒有就新建) · 以 "/" 開頭 = 接到最後一項
+//                                    · %變數% 中的特殊字元會自動包好 · 列表 · 矩陣 · compound · comp · quatro · data 也行 · 字元 % 寫 %%
+//   jaw.setJWST("id", "data{…}");          存放整段文字 · 計算得到的文字 (收到的文字等) 中的 %名稱% 不取代, 會報錯
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      檔案 → id (檔案中的 %變數% 也取代) · id → 檔案
+//   jaw.readJWST("id/項/名稱"[, 型別]) as 變數;    也可 "id/項/資料/名稱" (編號從 1 起) · 不寫欄則讀成 compound
+//                                    · 型別 = 寫明的型別 → typeSet 的型別 → 接收變數的型別: 同一個 1 可當 int · bit · string … 用
+//                                    · 不符就報錯 (要 int 卻是 0.1)
+//   jaw.countJWST("id") · ("id/項") 項數 · 資料數   jaw.hasJWST("位置") → 1/0   jaw.textJWST("id") → JWST 文字
+//
 // ── 函式庫 (.jbl，lib/ 資料夾) ─────────
 //   Lib id greet parent base;    用 id 區分，parent 可選
 //   只能定義 var / func — 原樣繼承父函式庫的函式·變數

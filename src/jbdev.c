@@ -468,7 +468,7 @@ static int writeFileA(const wchar_t *p, const char *b, DWORD n) {
 }
 static int isTextName(const wchar_t *p) {
     const wchar_t *x = wcsrchr(p, L'.'); if (!x) return 0;
-    static const wchar_t *E[] = {L".jb", L".jbl", L".jbx", L".jbs", L".json", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
+    static const wchar_t *E[] = {L".jb", L".jbl", L".jbx", L".jbs", L".json", L".jwst", L".txt", L".md", L".bat", L".cmd", L".tl", L".csv",
         L".js", L".mjs", L".cjs", L".ts", L".c", L".h", L".cpp", L".hpp", L".cc", L".cxx", L".hh", L".cs", L".py", L".php", L".html", L".css", L".xml", L".csproj", L".yml", L".yaml", L".ini", L".cfg", NULL};
     for (int i = 0; E[i]; i++) if (!_wcsicmp(x, E[i])) return 1;
     return 0;

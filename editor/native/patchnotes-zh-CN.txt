@@ -17,6 +17,7 @@
 - 多变量微积分 (无需 Use): 偏导数 dfc(f(x, y), y) · dfc(f, y, 2) · 梯度 grad(f, x, y) → 列表 · 二重 · 三重积分 itg(f, x = 0, 1, y = 0, x) (内层端点可用外层变量 · 也可用 inf) · 对其他变量 itg(x * y, y = 0, 1)
 - 求和与连乘: sum(1 / n ** 2, n = 1, inf) = π²/6 · prod(…) — 无穷和会加速到最后一位 (交错 · 同号 · 复数) · 发散报错
 - 求最小值: minimize(f(x), x = 1) 从初值往下走 · minimize(f(x), x = 0, 4) 区间内最低处 · maximize(…) · critPoints(f(x), x = -3, 3) 所有极值点 — 精确到最后一位 · 无限下降报错
+- JWST 保存格式: 存放文字的小型格式 data{ w:ramen/n:3; w:trailer/n:1 } — 空格 = 换行 · 一项可放多个数据 · <n) 换行 · 自动书写 jaw.addJWST("id", "w:%word%/n:%n%") · jaw.setJWST · loadJWST · genJWST · readJWST("id/1/w", int) as v (不写类型 = 变量的类型 → 同一个 1 可当 int · bit · string) · countJWST · hasJWST · textJWST
 - 特殊函数: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 位 · dfc · lim · taylor 中也可用) · e^(−x²) 的不定积分以 erf 给出
 - 接受复数的 sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 位计算快了数倍 (除法约 15 倍 · 结果到最后一位都相同)

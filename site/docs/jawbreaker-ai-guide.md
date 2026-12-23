@@ -187,7 +187,7 @@ run{
 
 | Library | Use line (any alias) | What it does | Parent |
 |---|---|---|---|
-| jawbreaker | `Use jawbreaker call jaw;` | grammar, maths, strings, JSON, time, keys | |
+| jawbreaker | `Use jawbreaker call jaw;` | grammar, maths, strings, JSON, JWST, time, keys | |
 | DisPlayer | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
 | obJector | `Use obJector call oje;` | 3D screen, cubes, spheres, models (.obj · glTF · STL · PLY), light, camera | |
 | colliders | `Use colliders call col;` | 2D physics, collisions, velocity, gravity | DisPlayer |
@@ -731,6 +731,20 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                    · a matrix saved as [x, y] comes back as a compound (take items like sav[3][1])
 //                                    · a non-[ ] top level becomes [value] · { } (objects) aren't read (error)
 //                                    · files written by genJson in this run are read right away · a C program reads relative to its folder
+//
+// ── JWST (0.11.1) — a small format for saving text ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; item · / field · : name and value · // comment
+//   · spaces and line breaks are the same (one line or many = same data) · typeSet (short names · <type) lock) is optional
+//   · several data in one item: a repeated name starts the next datum   data{ w:I/w:ate/w:ramen/k:food }
+//   · the characters / ; : { } < go inside < ) like <;) (several too: <AC/DC)) · line break = <n) · space to keep at either end = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   auto-write: append an item (created if missing) · starting with "/" continues the last item
+//                                    · special characters in %variable% are wrapped for you · lists, matrices, compound, comp, quatro, data too · a plain % is %%
+//   jaw.setJWST("id", "data{…}");          store a whole text · %name% inside computed text (received text …) is not replaced, it is an error
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      file → id (%variable% in the file is replaced too) · id → file
+//   jaw.readJWST("id/item/name"[, type]) as variable;    also "id/item/datum/name" (numbers start at 1) · without a field: compound
+//                                    · type = the one you write → the typeSet type → the variable's type: the same 1 can be read as int, bit, string …
+//                                    · a mismatch is an error (int but 0.1)
+//   jaw.countJWST("id") · ("id/item") items · data   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text
 //
 // ── Libraries (.jbl, lib/ folder) ──────
 //   Lib id greet parent base;    identified by id; parent is optional

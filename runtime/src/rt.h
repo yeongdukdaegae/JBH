@@ -95,6 +95,9 @@ int rt_run_ctl(const char *id, int op);
 int runDisOk(const char *file);   /* 그 파일이 DisPlayer · obJector 를 씀 ("run.오브젝트" 꼴) */   /* 0 break · 1 freeze · 2 revive · 3 상태 (0 돎 · 1 얼림 · 2 끝남) → 0 ~ 2 이 바꾼 run 수 · (-1 = 그런 run 이 없음) · id = "run" (일반 코드의 run) · "run.오브젝트" (그 오브젝트에 귀속된 run · 첫 점에서 나눔) */
 const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" = run 밖) */
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
+extern Env *PUB;   /* public 변수 */
+int jwst_stmt(Node *c, Env *env); Value jwst_val(Node *e, Env *env);   /* jaw.setJWST … (jwst.c) */
+const unsigned char *rt_read_bytes(const char *path, size_t *len);
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */

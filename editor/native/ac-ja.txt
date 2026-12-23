@@ -93,6 +93,9 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (16 進数 64 文字)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名前 · なければ固定の16進数 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST の項目数 (id/項目 = データ数)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	その場所が JWST にあれば 1
+jawbreaker	textJWST	func	(string.id="id") → string	textJWST("$0id")	入れてあるものを JWST の文で
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
@@ -167,6 +170,11 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · keyPu
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 値を JSON として保持 (compound など何でも · その時点のコピー)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 保持した JSON をファイルに保存
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · JSON ファイルを compound 変数に読み込む
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · JWST 自動作成 — 項目を後ろに足す (%変数% の特殊文字は自動で包む)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · JWST の文を id で入れる
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · JWST ファイルを id に読み込む
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id")	genJWST("$0path.jwst", "id");	jawbreaker · 入れてある JWST をファイルに保存
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · JWST の値を読む (型を省くと変数の型)
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 変数")	copyFileData("$0");	jawbreaker · プロジェクトのファイルのバイトを data 変数に入れる
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 変数")	openExFile("$0") as ("");	jawbreaker · 外部ファイルを開く (選択ウィンドウ · "png|jpg" · パスは EXE のみ · 種類の検査)

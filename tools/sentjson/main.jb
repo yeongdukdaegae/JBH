@@ -29,4 +29,12 @@ run{
 
     // 3. 파일로 저장
     jaw.overWriteFile(j, "out/sentence.json");
+
+    // 4. 같은 글을 JWST 로 (항목 = 문장 · 자료 = 어절) — JSON 보다 훨씬 작음
+    jaw.setJWST("sent", sj.extractJwst(text));
+    var string call word;
+    jaw.readJWST("sent/1/4/w") as word;
+    print("JWST: 문장 " + jaw.countJWST("sent") + "개 · 첫 문장의 넷째 낱말 = " + word);
+    print(jaw.textJWST("sent"));
+    jaw.genJWST("out/sentence.jwst", "sent");
 }

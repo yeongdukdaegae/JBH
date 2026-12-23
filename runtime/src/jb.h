@@ -202,6 +202,7 @@ struct Node {
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
     int asQ;      /* as ("이름") — jaw.copyFileData */
+    int jw;       /* setJWST · addJWST 의 둘째 값이 바로 쓴 글: 1 + 글 안의 %변수% 수 (값은 셋째부터 붙임 · jwst.c) */
     Node *lnode;                      /* 리스트 명령 · .length · .find 의 리스트 변수 */
     int ret, retTy, retDims[2];       /* return(값) */
     Node *jump; int jumpIsBreak;      /* break() · return() 대상 */
@@ -282,6 +283,8 @@ SrcFile *proj_file(const char *path);
 void proj_put(const char *path, const unsigned char *data, size_t len);   /* 메모리 안의 파일 (모델 안에 든 그림) */
 const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
+int jwst_type(const char *s, int *dims);   /* 형식 낱말 → TY_ (jwst.c · 없으면 0) */
+int jwst_pct(const char *p);               /* p = '%' → %이름% 의 이름 길이 (아니면 0) */
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
 Module *jb_snippet(const char *src);   /* JawHelper 의 jawCall */

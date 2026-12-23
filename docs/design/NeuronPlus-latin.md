@@ -126,6 +126,16 @@ Trailer 가 갈리는 까닭: 자신의 숫자 줄은 두 뜻의 가운데에 �
 - 그래서 손으로 쓰는 가장 짧은 꼴은 `{"type":"jbsent","v":1,"sentences":[{"words":[{"word":"I"},{"word":"ate"},{"word":"ramen"}]}]}`.
 - 모르는 칸은 그대로 남겨 돌려줌 → 다른 도구가 적은 것을 지우지 않음.
 
+**JWST 로도 받습니다.** 항목 = 문장, 자료 = 어절 (`w` 낱말 · `p` 앞 부호 · `e` 뒤 부호 · 답은 `k`):
+
+```
+data{ w:Dario/k:person/w:Amodei/k:person/w:ordered/w:ramen/k:food/e:. }
+```
+
+- `nup.wordKind("kind", j, 1, 4)` 의 문장 · 어절 번호는 JWST 의 항목 · 자료 번호와 같습니다 (`jaw.readJWST("id/1/4/w")`).
+- 자리 (`start` · `len`) 와 `script` · `case` 는 넣지 않고 읽을 때 다시 셉니다. JSON 의 약 1/16 크기라서, 앞에서 "배울 글은 JSON 으로 두지 않는다" 고 한 큰 글도 JWST 로는 나눈 채 둘 수 있습니다 (8.4 MB 글 → 12.2 MB).
+- 형식 규칙: `JWST.md`. 추출기: `sj.extractJwst(글)` · 명령줄 `sentjson -j`.
+
 ### 4.2 추출기 (`tools/sentjson` · 구현함)
 
 C 파일 하나 (`lib/sentjson.c`) · 바깥 라이브러리 없음. 지금은 `Use c "lib/sentjson.c" call sj;` 나 명령줄로 쓰고, 나중에 엔진의 `runtime/src/text/sent.c` 로 옮겨 `nup.sentences(글)` 이 됨.

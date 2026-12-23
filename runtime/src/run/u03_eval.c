@@ -261,6 +261,7 @@ Value ev(Node *e, Env *env) {
             if (v.k != V_LIST) { Value l = v_list(1); list_push(l.u.l, v); v = l; }
             l_mut(&v); v.u.l->comp = 1; return v;
         }
+        if (e->isStrf && strlen(e->name) > 4 && !strcmp(e->name + strlen(e->name) - 4, "JWST")) return jwst_val(e, env);   /* jwst.c */
         if (e->isStrf && !strcmp(e->name, "share")) {   /* 공유 버퍼 — 0 으로 채운 고정 크기 · 16바이트 맞춤 */
             double n = evn(e->args.v[0], env); if (!(n >= 1 && n <= 1073741824)) RT(e, "share 의 크기는 1 ~ 1073741824 바이트 (1GB) 입니다 (받은 값: %.0f)", n);
             Value v = v_data_own(jb_calloc((size_t)n), (size_t)n); v.u.dt->shared = 1; return v;

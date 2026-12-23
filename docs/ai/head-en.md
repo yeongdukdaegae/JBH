@@ -120,7 +120,7 @@ Put this in `main.jb` as it is and it runs.
 
 | Library | Use line (any alias) | What it does | Parent |
 |---|---|---|---|
-| jawbreaker | `Use jawbreaker call jaw;` | grammar, maths, strings, JSON, time, keys | |
+| jawbreaker | `Use jawbreaker call jaw;` | grammar, maths, strings, JSON, JWST, time, keys | |
 | DisPlayer | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
 | obJector | `Use obJector call oje;` | 3D screen, cubes, spheres, models (.obj · glTF · STL · PLY), light, camera | |
 | colliders | `Use colliders call col;` | 2D physics, collisions, velocity, gravity | DisPlayer |

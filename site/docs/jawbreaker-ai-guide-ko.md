@@ -187,7 +187,7 @@ run{
 
 | 라이브러리 | Use 줄 (별칭은 자유) | 하는 일 | 부모 |
 |---|---|---|---|
-| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · 시간 · 키 입력 | — |
+| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · JWST · 시간 · 키 입력 | — |
 | DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
 | obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
 | colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |
@@ -739,6 +739,20 @@ run{
 //                                    · 행렬로 저장했던 [x, y] 도 compound 로 읽힘 (sav[3][1] 처럼 꺼냄)
 //                                    · 맨 바깥이 [ ] 가 아니면 [값] 으로 · { } (객체)는 읽지 않음 (오류)
 //                                    · 이번 실행에서 genJson 으로 쓴 파일도 바로 읽음 · C 실행 파일은 실행한 폴더 기준
+//
+// ── JWST (자우스트 · 0.11.1) — 글을 담는 작은 저장 형식 ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 항목 · / 칸 · : 이름과 값 · // 주석
+//   · 빈칸과 엔터는 같음 (이어 쓰나 줄을 나누나 같은 자료) · typeSet (줄임말 · <형식) 고정) 은 없어도 됨
+//   · 한 항목에 자료 여럿: 같은 이름이 다시 나오면 다음 자료   data{ w:I/w:ate/w:ramen/k:food }
+//   · 글자 / ; : { } < 는 <;) 처럼 < ) 안에 (여러 글자도 <AC/DC)) · 줄바꿈 = <n) · 앞뒤에 남길 빈칸 = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   자동 작성: 항목을 뒤에 붙임 (없으면 만듦) · "/" 로 시작 = 마지막 항목에 이어 붙임
+//                                    · %변수% 의 특수 글자는 저절로 싸 줌 · 리스트 · 행렬 · compound · comp · quatro · data 도 · 글자 % 는 %%
+//   jaw.setJWST("id", "data{…}");          글 전체를 담음 · 계산해서 만든 글 (받은 글 등) 속의 %이름% 은 바꾸지 않고 오류
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      파일 → id (파일 속 %변수% 도 바뀜) · id → 파일
+//   jaw.readJWST("id/항목/이름"[, 형식]) as 변수;    "id/항목/자료/이름" 도 (번호는 1 부터) · 칸을 빼면 compound 로
+//                                    · 형식 = 적은 형식 → typeSet 의 형식 → 받는 변수의 형식: 같은 1 을 int · bit · string … 으로 돌려씀
+//                                    · 맞지 않으면 오류 (int 인데 0.1)
+//   jaw.countJWST("id") · ("id/항목") 항목 수 · 자료 수   jaw.hasJWST("자리") → 1/0   jaw.textJWST("id") → JWST 글
 //
 // ── 라이브러리 (.jbl, lib/ 폴더) ───────
 //   Lib id greet parent base;    id 로 구분, parent 는 선택

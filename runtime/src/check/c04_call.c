@@ -436,11 +436,19 @@ argCheck:;
         else if (n == 9) { np = 9; params[4] = TY_FLOAT; params[5] = TY_MAT12; params[6] = params[7] = params[8] = TY_COLOR; }
         else if (n != 10) E(c, "setGraph 는 ([x, y], [가로, 세로], \"id\", [칸 x, 칸 y]) · + [칸 너비 비율] · + 선 굵기, [강조 x, y], #선, #칸, #강조 를 씁니다 (값 4 · 5 · 9 · 10개 · 받은 값: %d개)", n);
     }
+    int isJwR = IS(M_JAW, "readJWST"); if (isJwR && c->args.n == 1) np = 1;
+    if (T_ == M_JAW && c->jw) np = c->args.n;   /* setJWST · addJWST: 글 안의 %변수% 가 뒤에 붙음 (parse.c) */
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
         !strcmp(c->name,"setText")||!strcmp(c->name,"setVelocity")||!strcmp(c->name,"setVelocityX")||!strcmp(c->name,"setVelocityY")||!strcmp(c->name,"setObjCyl")||!strcmp(c->name,"setObjFan")||!strcmp(c->name,"setObjPlg"));
     int zh = zerH; zerH = 0;   /* 안쪽 (익명 함수 몸통) 의 명령이 덮어쓰지 않게 */
     for (int i = 0; i < c->args.n; i++) {
+        if (T_ == M_JAW && c->jw && i >= 2) {   /* %변수% */
+            Node *a = c->args.v[i]; int t = ex(a, sc, ns);
+            if (isRec(t) || isFn(t) || t == TY_DYN) E(a, "%s 은(는) JWST 에 담을 수 없습니다", tyTxt(t, a));
+            continue;
+        }
+        if (isJwR && i == 1 && c->args.v[1]->k == N_STR) c->args.v[1]->tyOk = 1;
         Node *a = c->args.v[i]; int pt = params[i];
         objCtx = isObjSet;
         if (pt == TY_JSON && a->k == N_MAT) { a->asList = 1; a->comp = 1; }
@@ -625,6 +633,19 @@ argCheck:;
         if (i->ty != TY_STRING) EL(c->asLine, "pasteText 는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     }
+    if (isJwR) {   /* jaw.readJWST("id/항목/자료/이름"[, 형식]) as 변수; */
+        if (!c->asName) E(c, "readJWST 는 받을 변수를 as 로 정합니다 (예: jaw.readJWST(\"words/1/n\", int) as n;)");
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (isRec(i->ty) || isFn(i->ty)) EL(c->asLine, "readJWST 는 int · float · string · bit · list · compound · matrix · comp · quatro · data 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (c->args.n == 2) {
+            Node *a = c->args.v[1]; int d[2] = {0, 0}, w = a->k == N_STR ? jwst_type(a->str, d) : 0;
+            if (!w) E(a, "readJWST 의 둘째 값은 읽을 형식입니다 (int · float · string · bit · list · compound · matrix[행, 열] · comp · quatro · data)");
+            if (w != i->ty && !(w == TY_INT && i->ty == TY_FLOAT)) E(a, "readJWST 로 %s 을(를) 읽어 %s 변수 '%s' 에 넣을 수 없습니다", ty_name(w), ty_name(i->ty), c->asName);
+            if (w == TY_MATRIX && i->hasDims) for (int k = 0; k < 2; k++) if (d[k] && i->dims[k] && d[k] != i->dims[k]) E(a, "matrix[%d, %d] 을(를) matrix[%d, %d] 변수 '%s' 에 넣을 수 없습니다", d[0], d[1], i->dims[0], i->dims[1], c->asName);
+        }
+        c->asInfo = i;
+    }
     int isExOpen = IS(M_JAW, "openExFile");
     int isCopy = IS(M_JAW, "copyFileData") || isExOpen, isPeer = !c->store && !c->lm && (IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor")), isWeb = !c->store && !c->lm && (IS(M_JAW, "get") || IS(M_JAW, "request"));
     if (isStore) {   /* db.get("모음", "키") as ("v") · db.keys("모음") as ("k") · db.list("모음") as ("c") */
@@ -650,7 +671,7 @@ argCheck:;
         if (!pr && !hi && !cv && !pv && !op && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · meanInterval · crossValidate · summary · optimum · importance · exportModel · history 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !isJwR && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
