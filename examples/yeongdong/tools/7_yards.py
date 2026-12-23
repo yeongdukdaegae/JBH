@@ -387,6 +387,15 @@ for i, r, o_, u, s0, s1 in XS:                           # 선로 위: 레일 �
             for a, b_ in ((E_ + w, F_ + m_), (E_ - w, F_ - m_)): a, b_ = a - O, b_ - O; dn_ = np.array([0, 1.3, 0]); M.quad('bank', a, b_, b_ - dn_, a - dn_); M.quad('bank', b_, a, a - dn_, b_ - dn_)
         c_ = o_ + u * (e + sg * (3.2 + ex_)); slab(M, O, 'edge', v3(c_ - u * .22, y + .05), v3(c_ + u * .22, y + .05), v3([u[1], -u[0]], 0) * (wd / 2 - .3))
 # 길의 높이: 만나는 점마다 높이를 하나로 정함 (땅 위의 길 기준) · 다리는 그 사이를 잇고 물 위 2.5 m · 선로 위 7.6 m 넘게 띄움 · 다리로 오르는 길은 비탈로 이음
+def gtri(p):                                             # 그려지는 땅 (칸을 세모 둘로 나눔 · 어느 대각선이든 높은 쪽)
+    u, v = (p[..., 0] - GX0) / CELL, (p[..., 1] - GZ0) / CELL; i, j = np.floor(u).astype(int), np.floor(v).astype(int); u, v = u - i, v - j; a, b, c, d = H[j, i], H[j, i + 1], H[j + 1, i], H[j + 1, i + 1]
+    return np.maximum(np.where(u + v < 1, a + u * (b - a) + v * (c - a), d + (1 - u) * (c - d) + (1 - v) * (b - d)), np.where(u > v, a + u * (b - a) + v * (d - b), a + v * (c - a) + u * (d - c)))
+def lift(q, nn, hw, y, w=None, br=False):                 # 마디 사이에서 땅이 길 위로 볼록하면 양 끝을 그만큼 올림 (w = 올려도 되는 몫)
+    if br or len(q) < 2: return y
+    y = y.copy(); t = np.linspace(0, 1, 9)[None, :, None, None]; x = np.linspace(-1, 1, 7)[None, None, :, None] * hw; A, B = (q[:, None, None] + 0 * t[:1])[:-1], (q[:, None, None] + 0 * t[:1])[1:]; g = gtri(A * (1 - t) + B * t + x * (nn[:-1, None, None] * (1 - t) + nn[1:, None, None] * t)).max(2) + .05; t = t[0, :, 0, 0]
+    for _ in range(3):
+        e = np.maximum((g - y[:-1, None] * (1 - t) - y[1:, None] * t).max(1), 0); u = np.zeros(len(y)); u[:-1] = e; u[1:] = np.maximum(u[1:], e); y += u * (1 if w is None else w)
+    return y
 LEV = np.load(os.path.join(OUT, 'level.npy')); lev = lambda q: LEV[np.clip(((q[:, 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[:, 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1)]
 def rows_(q): tt = np.gradient(q, axis=0); tt /= np.maximum(np.hypot(*tt.T), 1e-6)[:, None]; return np.c_[tt[:, 1], -tt[:, 0]]
 ends = np.array([e for r in RD for e in (r[0][0], r[0][-1])]); nid = np.full(len(ends), -1); et = cKDTree(ends); nn_ = 0
@@ -460,13 +469,14 @@ for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마�
     for fq, end in parts:
         d = np.r_[0, np.cumsum(np.hypot(*np.diff(fq, axis=0).T))]
         if d[-1] < 3: continue
-        t = np.linspace(0, d[-1], max(2, int(d[-1] / 8) + 1))
+        t = np.linspace(0, d[-1], max(2, int(np.ceil(d[-1] / 8)) + 1))
         if end: e = d[-1] if end > 0 else 0.; t = np.unique(np.r_[t[np.abs(t - e) > 33], np.clip(np.abs(e - np.arange(0, 33, 3)), 0, d[-1]), e][np.r_[t[np.abs(t - e) > 33], np.clip(np.abs(e - np.arange(0, 33, 3)), 0, d[-1]), e] >= 0].round(2))
         q = np.stack([np.interp(t, d, fq[:, j]) for j in (0, 1)], 1)
         if not end and len(q) > 2: e = q.copy(); e[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4; q = e
         dc, ii = TP.query(q); dr = rail_.query(q)[0]; tt = np.gradient(q, axis=0); tt /= np.maximum(np.hypot(*tt.T), 1e-6)[:, None]; nn = np.c_[tt[:, 1], -tt[:, 0]]; gh = (gnd(q - nn * hw), gnd(q + nn * hw)); y0 = np.maximum.reduce([gh[0], gnd(q), gh[1]])
         y = np.maximum(Y_[cKDTree(f_).query(q)[1]], -99 if br else y0 + .08)
         if end: x_ = np.abs(t - (t[-1] if end > 0 else t[0])); k_ = np.clip((x_ - 4) / 26, 0, 1); k_ = k_ * k_ * (3 - 2 * k_); y = (Z[X_[0]] - .012) * (1 - k_) + np.maximum(y, Z[X_[0]] - 3) * k_; y = np.maximum(y, np.where(x_ > 6, y0 + .06, -99))
+        y = lift(q, nn, hw, y, np.clip((np.abs(t - (t[-1] if end > 0 else t[0])) - 5) / 6, 0, 1) if end else None, br)
         for a in range(len(q) - 1):
             m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 3.6
             if dc[a] > (330 if big else 230): continue
@@ -653,6 +663,19 @@ clear = cover(clear); ex = [[i, P[i][0], P[i][1], 13] for i in range(0, len(P), 
 for i in range(0, len(P), 3):                             # 바다 전망: 선로와 바다 사이 150 m
     if SV[i] and K[i] < 2: ex += [[i, *(P[i] + left(i) * SV[i] * e), r] for e, r in ((35, 30), (95, 40))]
 clear = sorted(clear + [[int(v) for v in q] for q in ex]); print('나무 치울 원 모두', len(clear))
+# 선로와 선로 사이 (26 m 까지) 의 땅 = 잔자갈: 선로를 2 m 칸에 찍고 13 m 부풀렸다 되돌려 사이를 메움 → 땅 격자점마다 칠할 자리
+gv = []; rp_ = np.concatenate([P[K < 2], np.array(sid)]); tl_ = collections.defaultdict(list); [tl_[(int(x // 1024), int(z // 1024))].append((x, z)) for x, z in rp_]; RT_ = cKDTree(np.concatenate([curve(P, np.arange(0, len(P) - 1, .1)), np.array(sid)])); GT_ = cKDTree(P)
+yy, xx = np.mgrid[-32:544, -32:544]
+for tx_, tz_ in tl_:
+    c_ = np.stack([tx_ * 1024 + xx * 2 + 1, tz_ * 1024 + yy * 2 + 1], -1).astype(float); d_ = RT_.query(c_, distance_upper_bound=16)[0]; fill = (nd.distance_transform_edt(d_ < 13) * 2 > 11.2) & (d_ > 2.6)      # 되돌리면 외길은 선만 남음 → 노반 (반폭 2.75 m) 밖에 남은 곳 = 두 선로 사이
+    gx_ = np.arange(np.ceil((tx_ * 1024 - GX0) / CELL), np.ceil(((tx_ + 1) * 1024 - GX0) / CELL)) * CELL + GX0; gz_ = np.arange(np.ceil((tz_ * 1024 - GZ0) / CELL), np.ceil(((tz_ + 1) * 1024 - GZ0) / CELL)) * CELL + GZ0; X_, Y_ = np.meshgrid(gx_, gz_)
+    near_ = nd.uniform_filter(fill.astype(float), 5)[((Y_ - tz_ * 1024) // 2).astype(int) + 32, ((X_ - tx_ * 1024) // 2).astype(int) + 32] > .16; q = np.c_[X_[near_], Y_[near_]]
+    if len(q): dn_, i_ = GT_.query(q); gv += [(int(i), int(round(a)), int(round(b))) for i, a, b in zip(i_, *q.T) if K[i] < 2 or RT_.query((a, b))[0] < 12]
+gv = sorted({(a // 512, b // 512, a, b) for _, a, b in gv}); gc_ = []      # 512 m 칸마다 묶음 [칸 가운데 x, z, 첫 번호, 다음 칸의 첫 번호] → 땅이 뜨기 전에 가까운 칸만 등록
+for n_, q in enumerate(gv):
+    if not gc_ or gc_[-1][:2] != [q[0] * 512 + 256, q[1] * 512 + 256]: gc_.append([q[0] * 512 + 256, q[1] * 512 + 256, n_ + 1, 0])
+    gc_[-1][3] = n_ + 2
+[json.dump([v for q in l for v in q], open(os.path.join(PRJ, 'data', f), 'w'), separators=(',', ':')) for f, l in (('gravel.json', [q[2:] for q in gv]), ('gravel_c.json', gc_))]; print('잔자갈 칠할 자리', len(gv), '칸', len(gc_), '가장 많은 칸', max(q[3] - q[2] for q in gc_))
 json.dump([v for q in clear for v in q], open(os.path.join(PRJ, 'data', 'clear.json'), 'w'), separators=(',', ':'))
 for h in hs:                                          # 바닥 = 네 귀퉁이 땅의 75 % 높이 (벽은 땅속까지 이어짐 · 큰 건물은 비탈 위쪽이 조금 묻힘)
     a = np.radians(h[4]); q = np.array([[h[1] + np.cos(a) * u * h[5] / 2 + np.sin(a) * w * h[6] / 2, h[3] - np.sin(a) * u * h[5] / 2 + np.cos(a) * w * h[6] / 2] for u in (-1, 0, 1) for w in (-1, 0, 1)]); y = gnd(q); h[2] = round(float(min(np.percentile(y, 75), y.min() + .4 * h[7])), 1)

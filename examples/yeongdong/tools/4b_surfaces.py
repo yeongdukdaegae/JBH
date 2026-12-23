@@ -39,6 +39,10 @@ r = np.random.default_rng(39); M = 1024; S = r.random((3300, 2)) * M; T = cKDTre
 sh = r.normal(0, 1, len(S)); ti = r.normal(0, .55, (len(S), 2)); of = (q % M - S[jj[:, 0]] + M / 2) % M - M / 2; tilt = (of * ti[jj[:, 0]]).sum(1).reshape(M, M); dome = np.clip(e / 6.5, 0, 1) ** .55; hue = r.random(len(S)); C = np.array([[176, 172, 165], [188, 178, 162], [158, 160, 163], [170, 152, 134]])[np.searchsorted([.45, .7, .92], hue)] * (1 + .15 * sh[:, None])
 a = C[j] * (.16 + .84 * np.clip(e / 4.2, 0, 1))[..., None] * (1 + .055 * nz(M, 1.2, seed=42) + .05 * nz(M, 90, seed=43))[..., None]; put('ballast', a, dome * 7.5 + tilt * dome * .55 + .5 * nz(M, 1.3, seed=44), .5, q=84)
 for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS).save(f'{O}/ballast5{x}.jpg', quality=78)
+# 선로 사이의 잔자갈 (4 m · 돌 2 ~ 4 cm): 땅의 겹으로 칠하므로 그림 한 장 (images/gravel.jpg) · 밟혀 다져진 흙빛이 섞임
+r = np.random.default_rng(61); S = r.random((15000, 2)) * M; e, jj = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); sh = r.normal(0, 1, len(S)); hue = r.random(len(S)); C = np.array([186, 183, 177]) + sh[:, None] * 30 + np.where(hue[:, None] < .22, [14, 3, -9], np.where(hue[:, None] > .85, [-9, -4, 3], 0))
+a = C[jj[:, 0]].reshape(M, M, 3) * (.3 + .7 * np.clip(e / 3.2, 0, 1))[..., None] * (1 + .012 * nz(M, 70, seed=62) + .04 * nz(M, 1, seed=63))[..., None]; du = np.clip(nz(M, 9, seed=64) * .04 + .07, 0, .2)[..., None]; a = a * (1 - du) + np.array([150, 147, 140]) * du
+Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{P}/images/gravel.jpg', quality=88)
 # 보도블록 (2.4 m = 30 cm 여덟 장): 장마다 밝기가 조금씩 · 줄눈 · 물때
 n = 1024; y, x = np.mgrid[0:n, 0:n]; c = n / 8; gx, gy = x % c, y % c; ed = np.minimum(np.minimum(gx, c - 1 - gx), np.minimum(gy, c - 1 - gy)); tone = np.random.default_rng(45).normal(0, 9, (8, 8))[(y // c).astype(int), (x // c).astype(int)]; j_ = np.clip(1 - ed / 2.6, 0, 1)
 g = nz(n, .8, seed=47); chip = np.clip(nz(n, 2.2, seed=54) - 2.1, 0, 1)      # 굵은 모래알 · 패인 자국 (가까이서 또렷하게)
