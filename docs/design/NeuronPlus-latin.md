@@ -1,6 +1,6 @@
 # NeuronPlus 서브설계 — 서구어 (라틴 글자) 낱말 가리기
 
-상태: **설계만** (문장 JSON 추출기는 `tools/sentjson` 에 구현 · 나머지는 코드 없음) · `NeuronPlus.md` 2.4 절 (띄어 쓰는 언어) 의 아래 설계 · 먼저 구현할 차례. 측정값은 Python 시제품 · 글 = Yelp 후기 + AG News 기사 (영어 · 답이 붙지 않은 글로만 씀).
+상태: **설계만** · 자료의 꼴과 명령은 2판 `NeuronPlus-lang.md` 가 기준 (문장 JSON 추출기는 `tools/sentjson` 에 구현 · 나머지는 코드 없음) · `NeuronPlus.md` 2.4 절 (띄어 쓰는 언어) 의 아래 설계 · 먼저 구현할 차례. 측정값은 Python 시제품 · 글 = Yelp 후기 + AG News 기사 (영어 · 답이 붙지 않은 글로만 씀).
 
 ## 1. 목표
 
@@ -98,47 +98,11 @@
 
 Trailer 가 갈리는 까닭: 자신의 숫자 줄은 두 뜻의 가운데에 있고, 둘레 (movie · film / truck · parked) 가 어느 쪽인지 정함.
 
-## 4. 문장은 JSON 으로 받음
+## 4. 추출기 (`tools/sentjson` · 구현함)
 
-글을 바로 넣지 않고, **문장 → 어절로 나눈 JSON** 을 거침. 낱말을 "몇 번째 문장의 몇 번째" 로 가리킬 수 있어 같은 낱말이 두 번 나와도 헷갈리지 않고, 나눈 결과를 눈으로 보고 고칠 수 있고, 답과 결과도 같은 JSON 에 적힘.
+문장을 담는 꼴은 JWST 소켓으로 바뀜 (`NeuronPlus-lang.md` 2 절). 추출기는 JSON (`jbsent`) 과 JWST (`sj.extractJwst` · 명령줄 `sentjson -j`) 를 모두 냄 — JSON 은 다른 프로그램에 넘길 때.
 
-### 4.1 꼴 (`jbsent` 판 1)
-
-```json
-{"type":"jbsent","v":1,"text":"Dario Amodei ordered ramen.","sentences":[
-  {"text":"Dario Amodei ordered ramen.","start":1,"len":27,"words":[
-    {"i":2,"raw":"Amodei","pre":"","word":"Amodei","post":"","start":7,"len":6,"script":"latin","case":"title"},
-    {"i":4,"raw":"ramen.","pre":"","word":"ramen","post":".","start":22,"len":6,"script":"latin","case":"lower"}]}]}
-```
-
-(보기라서 어절 둘만 적음)
-
-| 칸 | 뜻 | 읽을 때 |
-|---|---|---|
-| `type` · `v` | `jbsent` · 1 | 꼭 있어야 함 · 다르면 오류 |
-| `sentences[].words[].word` | 부호를 뗀 낱말 (부호뿐이면 "") | `word` 나 `raw` 가운데 하나는 꼭 |
-| `raw` `pre` `post` | 어절 그대로 = pre + word + post | 없으면 word 로 채움 · 있는데 안 맞으면 오류 |
-| `start` `len` | 원래 글에서의 자리 (글자 수 · 1 부터) | 없어도 됨 (가리는 데 안 씀) |
-| `script` `case` | 글자 종류 · 대문자 꼴 | 없으면 word 에서 다시 셈 |
-| `kind` | 사람이 단 답, 또는 `tagKinds` 가 단 결과 | 없어도 됨 |
-| `p` | 결과의 확률 | 읽을 때는 안 봄 |
-
-- 그래서 손으로 쓰는 가장 짧은 꼴은 `{"type":"jbsent","v":1,"sentences":[{"words":[{"word":"I"},{"word":"ate"},{"word":"ramen"}]}]}`.
-- 모르는 칸은 그대로 남겨 돌려줌 → 다른 도구가 적은 것을 지우지 않음.
-
-**JWST 로도 받습니다.** 문장 소켓 안에 어절 소켓 하나씩 (`w` 낱말 · `p` 앞 부호 · `e` 뒤 부호 · 답은 `k`):
-
-```
-data{ {{w:Dario/k:person}{w:Amodei/k:person}{w:ordered}{w:ramen/k:food/e:.}} }
-```
-
-- `nup.wordKind("kind", j, 1, 4)` 의 문장 · 어절 번호는 JWST 의 소켓 번호와 같습니다 (`jaw.readJWST("id/1/4/w")`).
-- 자리 (`start` · `len`) 와 `script` · `case` 는 넣지 않고 읽을 때 다시 셉니다. JSON 의 약 1/14 크기라서, 앞에서 "배울 글은 JSON 으로 두지 않는다" 고 한 큰 글도 JWST 로는 나눈 채 둘 수 있습니다 (8.4 MB 글 → 14.1 MB).
-- 형식 규칙: `JWST.md`. 추출기: `sj.extractJwst(글)` · 명령줄 `sentjson -j`.
-
-### 4.2 추출기 (`tools/sentjson` · 구현함)
-
-C 파일 하나 (`lib/sentjson.c`) · 바깥 라이브러리 없음. 지금은 `Use c "lib/sentjson.c" call sj;` 나 명령줄로 쓰고, 나중에 엔진의 `runtime/src/text/sent.c` 로 옮겨 `nup.sentences(글)` 이 됨.
+C 파일 하나 (`lib/sentjson.c`) · 바깥 라이브러리 없음. 지금은 `Use c "lib/sentjson.c" call sj;` 나 명령줄로 쓰고, 나중에 엔진의 `runtime/src/text/sent.c` 로 옮겨 `nup.sentences(글)` 이 됨 → 2판에서는 `nup.split`.
 
 - **어절** = 빈칸 사이. 빈칸이 없어도 끊는 곳은 둘뿐: `。！？` 뒤 · 낱말 사이의 `—` `--`.
 - **문장 끝** = `. ! ?` · 빈 줄. 끝이 아닌 것: Mr. · Dr. · J. Smith · No. 5 · Aug. 17 · 3.14 · U.S. troops · "Stop!" he said. 규칙과 줄임말 목록이라 틀릴 수 있음 (Inc. · etc. 뒤, 빈칸 없이 붙은 "end.Next").
@@ -152,40 +116,9 @@ C 파일 하나 (`lib/sentjson.c`) · 바깥 라이브러리 없음. 지금은 `
 | 정규식 | 91.9 % | 77.0 % | 19 |
 | **추출기** | 92.3 % | 77.6 % | 19 |
 
-### 4.3 모은 글은 JSON 으로 두지 않음
+## 5. 명령
 
-JSON 은 원래 글의 **13 ~ 22 배** (영어 후기 8.4 MB → 189 MB · 한국어 영화평 0.26 → 3.4 MB). 배우는 데 쓰는 답 없는 글 (수 MB) 은 CSV · 글 그대로 읽고, 엔진이 안에서 같은 추출기로 나눔 (JSON 글자는 만들지 않음). JSON 은 물어볼 문장 · 답을 단 예시 · 결과에만 씀.
-
-## 5. API
-
-```jb
-nup.setWordModel("kind", "음식, 영상, 탈것, 사람, 곳", "en");
-nup.loadTexts("kind", "reviews.csv", "text");          // 답이 없는 글 (열 이름) — 글 그대로
-nup.addSeed("kind", "음식", "noodles, sushi, pizza, soup, rice");
-nup.addSeed("kind", "사람", "Bush, Kerry, Williams, Johnson");   // … 종류마다
-nup.addSentences("kind", labeled);                     // 선택: "kind" 를 단 문장 JSON 을 예시로 더함
-nup.train("kind");
-
-var string call j = nup.sentences("Dario Amodei ordered ramen.");   // 글 → 문장 JSON
-nup.wordKind("kind", j, 1, 4)                           // 1 번째 문장의 4 번째 어절 → "음식"
-nup.wordKind("kind", j, 1, 2)                           // "사람"
-nup.findWord(j, "ramen")                                // 자리 [1, 4] · 없으면 [0, 0]
-nup.wordKindOf("kind", j, 1, 4) as ("p");               // compound [["음식", 1.0], ["사람", 0.0], …]
-nup.tagKinds("kind", j, "ramen, Amodei") as ("out");    // 그 낱말마다 "kind" · "p" 를 적은 JSON
-nup.usualKind("kind", "trailer")                        // 문장 없이 = 흔한 뜻 "탈것"
-nup.setSure("kind", 0.6);                               // 이보다 자신 없으면 "" (모름)
-nup.nearWords("kind", "ramen", 5) as ("n");             // 배운 것을 눈으로 확인
-nup.metric("kind", "accuracy", "known")                 // 씨앗을 빼고 시험 · "new" = 처음 보는 낱말로 쳐서
-nup.exportModel("kind") as ("s");
-```
-
-- 종류의 이름과 수는 사용자가 정함. 엔진에 들어 있는 답은 없음.
-- `wordKind` 에 JSON 이 아닌 글을 넣으면 오류에 `nup.sentences(…)` 로 바꾸라고 알림. 문장 · 어절 번호가 넘으면 몇 개까지 있는지 알림.
-- `script` 가 number · emoji · symbol 인 어절은 언제나 "" (모름).
-- `tagKinds` 는 **고른 낱말에만** 답을 적음. 모든 낱말에 달면 종류가 아닌 낱말 (the · quickly) 에도 답이 붙음 (7 절).
-- `addSentences` 의 `kind` 가 종류 목록에 없으면 오류. 답을 단 문장은 씨앗에서 나온 문장과 같은 무게.
-- 씨앗이 글에 5 번도 안 나오면 어느 씨앗인지 알리고 뺌 · 종류마다 5 개보다 적으면 오류.
-- 내보내기: 숫자 줄을 32 칸 · 8 비트로 줄임 → 낱말 2 만 개에 0.65 MB. 줄인 것으로도 아는 낱말 93.9 % · 처음 보는 낱말 76.5 % · 20 문장 중 18. 모델을 한 번 만들어 게임에 파일로 넣으면 글은 필요 없음.
+`NeuronPlus-lang.md` 3 절. 내보내기: 숫자 줄을 32 칸 · 8 비트로 줄임 → 낱말 2 만 개에 0.65 MB (아는 낱말 93.9 % · 처음 보는 낱말 76.5 % · 20 문장 중 18). 씨앗이 글에 5 번도 안 나오면 알리고 뺌 · 종류마다 5 개보다 적으면 오류.
 
 ## 6. 라틴 글자 언어마다 다른 것
 
@@ -209,13 +142,4 @@ nup.exportModel("kind") as ("s");
 
 ## 8. 구현 차례와 시험
 
-0. ~~문장 JSON 추출기~~ — `tools/sentjson` 에 구현 (시험: `python3 tools/sentjson/test.py <실행 파일>`)
-1. 추출기를 엔진으로 옮김 (`nup.sentences` · `findWord`) + JSON 읽기 + 글 도구 (`tokens` · `wordCount`)
-2. 낱말 → 숫자 줄 (`nearWords`) — SVD 는 무작위 사영 + 엔진의 QR · 씨앗 난수 고정
-3. `setWordModel` · `addSeed` · `addSentences` · `wordKind` · `tagKinds` · `setSure` · `metric` · 내보내기
-4. 글 분류 (`setTextModel` · 낱말 + 이어진 두 낱말)
-5. 이탈리아 · 스페인 · 프랑스어 → 독일어
-
-합격선 (글 1.8 만 개): 20 문장 중 18 이상 · 아는 낱말 91 % 이상 · 처음 보는 낱말 76 % 이상 · 목표 넷이 저마다 한 문장 넘게 맞음. 글은 저장소에 넣지 않고 `tools/` 의 벤치마크가 내려받음. CI 는 직접 쓴 작은 글로 결과가 늘 같은지만 봄.
-
-아직 재지 않은 것: 영어 말고 다른 언어 모두 · C 로 옮겼을 때의 속도와 메모리 · "그 밖" 종류를 넣었을 때 · 종류가 5 개보다 많을 때 · `addSentences` 로 답을 단 문장이 정확도를 얼마나 올리는지.
+`NeuronPlus-lang.md` 8 절.
