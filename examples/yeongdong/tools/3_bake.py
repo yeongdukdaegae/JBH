@@ -192,6 +192,8 @@ for x, need, h_, q, k in crs:                             # 교차 자리마다 
                 xy = np.array([c_ * CELL + GX0, r * CELL + GZ0]); e = np.hypot(*(xy - q[a])); l_ = max(lim + max(e - 6, 0) * .5, LV[r, c_] + .4 if ext[r, c_] else -99)
                 if e < 11 and H[r, c_] > l_ and nk.query(xy)[0] > 4.5: H[r, c_] = l_; cut_ += 1
 print('철교 밑 길을 판 칸', cut_)
+g_ = len(P) - 9; t_ = P[g_ + 2] - P[g_ - 2]; t_ /= np.hypot(*t_); XX_, ZZ_ = np.meshgrid(X, ZZ[:int((P[g_][1] + 260 - GZ0) / CELL)]); e_ = (XX_ - P[g_][0]) * t_[0] + (ZZ_ - P[g_][1]) * t_[1]; o_ = -(XX_ - P[g_][0]) * t_[1] + (ZZ_ - P[g_][1]) * t_[0]      # 강릉역 앞마당: 평평하게 · 둘레 40 m 는 완만하게 이음
+w_ = np.clip(1 - np.hypot(np.maximum(np.abs(e_) - 48, 0), np.maximum(o_ - 88, 0)) / 40, 0, 1) * np.clip((o_ - 15) / 5, 0, 1); w_ = w_ * w_ * (3 - 2 * w_); n_ = len(XX_); print('강릉역 앞마당을 고름 %.1f m 까지' % np.abs((H[:n_] - Z[g_] + .6)[w_ > .5]).max()); H[:n_] = H[:n_] * (1 - w_) + (Z[g_] - .6) * w_; del XX_, ZZ_, e_, o_, w_
 H = np.clip(H, 0, HMAX - 1); 
 wnear = np.zeros(H.shape, bool)                                         # 물은 선로에서 700 m 까지만
 for i in range(0, len(P), 10):

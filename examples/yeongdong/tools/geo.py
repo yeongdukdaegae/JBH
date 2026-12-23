@@ -12,6 +12,7 @@ STEP = 10.0                                  # 노선 점 간격 m
 DEM = nd.gaussian_filter(np.load(os.path.join(OUT, 'dem8.npy')), 1.6)      # SRTM 계단 · 잡음을 눌러 줌 (약 13 m)
 xz = lambda c: np.array([[p[0] - E0, N0 - p[1]] for p in c])
 def dem(p): p = np.asarray(p); return nd.map_coordinates(DEM, [(p[..., 1] - GZ0) / CELL, (p[..., 0] - GX0) / CELL], order=1, mode='nearest') + SEA
+GN_TOWN = shapely.geometry.Polygon([[23955, -107666], [24036, -107863], [24100, -107939], [24213, -108056], [24429, -108252], [24494, -108218], [24335, -108014], [24213, -107807], [24081, -107723], [23969, -107591]])      # 강릉역 앞: 땅속 고속철도 (2017) 의 시설을 뺀 자리 = 논이 아니라 시가지 바닥
 def feats(n): return [f for f in json.load(open(os.path.join(OUT, n)))['features'] if f['geometry'] and f['geometry']['coordinates']]
 def resample(P, K, step=STEP):               # 고른 간격 · 꼭짓점의 꺾임만 8 m 로 둥글림 (곡선은 align 이 다시 맞춤)
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; s = np.arange(0, d[-1], 1.0)

@@ -735,7 +735,7 @@ def grid_(f, d): a, b_, c, e = f.bounds; q = np.stack(np.meshgrid(np.arange(a + 
 area = []; nb = [0, 0]
 for f in BLK:
     c = np.array(f.centroid.coords[0]); q = grid_(f, 12)
-    if len(q) < 4 or TP.query(c)[0] > 420 or np.median(cl(q)) > .07: continue
+    if len(q) < 4 or np.hypot(*(c - P[-1])) < 1300 or TP.query(c)[0] > 420 or np.median(cl(q)) > .07: continue
     ho = sum(shapely.contains_xy(f, *HX[j, :2]) for j in HT.query_ball_point(c, np.sqrt(f.area) * 1.5)); ha = f.area / 1e4; e = f.exterior; sm_ = sum(l.intersection(e.buffer(.5)).length for l in (sml[k] for k in stree.query(f.buffer(1)))) / e.length
     if ho / ha > 2.5 or sm_ < .4 or f.area / f.minimum_rotated_rectangle.area < .5: continue      # 집이 드물고 둘레의 40 % 넘게 샛길
     area.append(f); nb[0] += 1

@@ -14,7 +14,7 @@ MS = {}; img = lambda n: os.path.join(PRJ, 'images', n); O = {}
 def mesh(p):                                              # 구역의 묶음 (원점 = 처음 온 점)
     c = int(T.query(p)[1]) // 100
     if c not in MS:
-        m = MS[c] = Mesh(); O[c] = np.array([p[0], Z[c * 100 + 50], p[1]])
+        m = MS[c] = Mesh(); O[c] = np.array([p[0], Z[min(c * 100 + 50, len(Z) - 1)], p[1]])
         for n_, c_, k_, r_, t_ in (('white', '#d9d7cd', .05, .6, None), ('rib', '#b9b8b0', .1, .6, None), ('glass', '#4b5a60', .1, .2, None), ('deck', '#8f8c84', 0, .9, None), ('truss', '#cfc7b4', .1, .65, None), ('blue', '#2f4b86', .1, .55, None), ('under', '#b9bdbb', 0, .8, None), ('post', '#8a9296', .3, .55, None), ('teal', '#5f9c9c', .1, .65, 'roof.jpg'), ('grey', '#8f9a92', .1, .7, 'roof.jpg'), ('solar', '#3d5a74', .2, .3, None), ('green', '#5d8a55', 0, .85, None), ('wall', '#b5b3a8', 0, .85, 'wall.jpg'), ('dark', '#26282a', 0, .9, None), ('tank', '#dcdad2', .05, .5, None), ('hopper', '#2c5f7c', .1, .65, None), ('red', '#9c4238', .1, .65, None), ('cream', '#c9b98d', .1, .65, None), ('coal', '#1f1f20', 0, .95, None), ('bogie', '#33302c', .2, .8, None)): m.mat_(n_, c_, k_, r_, img(t_) if t_ else None)
     return MS[c], O[c]
 def seg(p, q):                                            # p → q 의 가로 축들 (열 = 옆 · 위 · 앞)
