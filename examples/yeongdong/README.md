@@ -2,9 +2,9 @@
 
 7400호대 + 발전차 + 클래식 무궁화 객차 2량, 맨 뒤 객차에서 보는 주행. 실행: `jaw .`
 
-굽는 순서 (자료를 바꿀 때만): `1_fetch.py` → `2_qgis.py` (QGIS 파이썬 · 여기서는 python3.12) → `3_bake.py` → `7_yards.py` → `6_ri.py` → `8_woods.py` (낮은 산의 숲 · 선로 둘레 나무 · 먼 논 · 노반 가장자리) → `9_gravel.py` (구내 자갈 면). 그림은 `4_textures.py`, 모델은 `4b_surfaces.py` (재질 그림: 요철 · 거칠기) → `5_models.py` → `7_yards.py`.
+굽는 순서 (자료를 바꿀 때만): `1_fetch.py` → `2_qgis.py` (QGIS 파이썬 · 여기서는 python3.12) → `3_bake.py` → `7_yards.py` → `6_ri.py` → `8_woods.py` (낮은 산의 숲 · 선로 둘레 나무 · 먼 논 · 노반 가장자리) → `9_gravel.py` (구내 자갈 면 · 바깥 나무 줄) → `10_landmarks.py` (영주역 통로 · 구름다리 · 차량기지). 그림은 `4_textures.py`, 모델은 `4b_surfaces.py` (재질 그림: 요철 · 거칠기) → `5_models.py` → `7_yards.py`.
 
-- 자료: 노선 · 건물 · 도로 · 승강장 = Overture Maps / © OpenStreetMap contributors (ODbL) · 높이 = AWS Terrain Tiles · 숲 자리 = ESA WorldCover 2021 (CC BY 4.0, Overture land_cover)
+- 자료: 노선 · 건물 · 도로 · 승강장 = Overture Maps / © OpenStreetMap contributors (ODbL) · 높이 = AWS Terrain Tiles · 숲 자리 = ESA WorldCover 2021 (CC BY 4.0, Overture land_cover) · 영주 · 강릉의 지붕색과 자료에 빠진 건물 윤곽 = 항공사진에서 읽은 자리와 색만 `tools/roofs.json` 에 둠 (사진은 넣지 않음)
 - 어림: 길가를 채운 건물 3500 채와 민가 471 채, 건물 높이와 색 대부분, 논밭의 배미 모양과 작물 (자리는 샛길로 둘러싸인 들과 자료의 농경지), 선탄장 · 시멘트 공장 자리, 역사 생김새, 제한 속도와 정차 시간
 - 산속 강 (해발 250 m 위): 강폭과 수면은 자료, 여울 · 자갈밭 · 바위의 자리는 어림. `tra.paint` 자리는 `data/gravel.json` (잔자갈 · 강가 자갈 · 숲 바닥) 에서 가까운 칸만 읽음
 - 도색: 2010 년 무렵의 KORAIL 도색 (빨강 · 흰색 · 파랑). 2009-03 에 찍힌 7401 호와 무궁화 객차, 2015 · 2021 년 사진을 보고 띠의 자리를 맞춤 (사진은 담지 않음). 색의 정확한 값, 발전차의 띠, 운전실 안은 어림
@@ -25,4 +25,7 @@
 - 흩뿌리기는 개수 0 → 규칙 → 개수 순서로 적어 한 번만 심음
 - 구역 모델은 한 프레임에 하나씩 올리고, 나무 종류는 메뉴 화면에서 미리 그려 둠
 - 물: 깊이 열한 단계의 색 (`3_bake.py` 의 `WCOL`) + 잔물결 (`4b_surfaces.py` 의 `ripple`). 하늘이 비치는 몫은 `water_r.png` 의 빨강
-- 구름: `models/cloud1~3.glb` 세 벌을 역으로 옮길 때마다 바꿔 씀 (`5_models.py` 의 `cloud`)
+- 구름: `models/cloud1~3.glb` 세 벌을 역으로 옮길 때마다 바꿔 씀 (`5_models.py` 의 `cumulus`)
+- 강릉역: 2014 년에 헐린 옛 역사를 사진을 보고 만듦 (크기 · 뒷면 · 구내 선로는 어림). 지금의 KTX 역과 옛 노반 위 공원은 넣지 않음
+- 건물: 선로에서 보아 앞 건물에 완전히 가리는 집은 만들지 않음
+- 나무: 논밭도 건물도 길도 아닌 평지에는 작은 숲을 심음. 바닷가는 바다가 보이게 비워 둠

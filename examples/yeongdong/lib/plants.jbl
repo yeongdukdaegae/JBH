@@ -62,7 +62,7 @@ func grass(){
 var compound call WETL;               // 왼쪽 물까지의 옆 거리 [시작 번호, m, …] · 99 = 없음
 var compound call WETR;               // 오른쪽
 int reach = 99;                       // 지금 심는 쪽에서 물까지의 거리
-var compound call WOOD;               // 나무 무리 [x, z, 9 참나무 · 10 소나무, …] · 실제 숲 자리 (낮은 산 · 선로 300 m 안)
+var compound call WOOD;               // 나무 무리 [x, z, 9 참나무 · 10 소나무 · 11 어린나무, …] · 실제 숲 자리 · 선로 둘레 비탈 · 논밭도 건물도 아닌 평지
 var compound call WOODC;              // 256 m 칸 [가운데 x, z, 첫 번호, 끝 번호 + 1, …]
 list wd = [];                         // 칸마다 다음에 심을 번호
 int wm = 0;
@@ -79,6 +79,7 @@ func woods(float x, float z, int most){
             k = wd[i];
             loop [k < WOODC[i * 4]] and [left > 0]{
                 if [WOOD[k * 3] == 9]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "noak"); }
+                if [WOOD[k * 3] == 11]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 4, 12, "young"); }        // 들 가장자리의 어린나무
                 if [WOOD[k * 3] == 10]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "npine"); }
                 k += 1;
                 left -= 1;

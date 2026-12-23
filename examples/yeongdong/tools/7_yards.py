@@ -736,6 +736,7 @@ for f in BLK:
     area.append(f); nb[0] += 1
 if area: FM = FM.difference(unary_union(area).buffer(.1))
 road_u = unary_union([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL if TP.query(np.array(l.centroid.coords[0]))[0] < 1500])
+open(os.path.join(OUT, 'fields.wkt'), 'w').write(FM.wkt)      # 논밭 자리 → 8 단계가 피해서 나무를 심음
 for f in getattr(FM.difference(road_u), 'geoms', [FM]):
     if f.geom_type == 'Polygon' and f.area > 500 and TP.query(np.array(f.centroid.coords[0]))[0] < 700: area.append(f); nb[1] += 1
 stop = [shapely.box(x - w, z - w, x + w, z + w) for x, z, w in HX.tolist()] + [Polygon(q).buffer(5) for q in wat if len(q) > 3 and TP.query(q[0])[0] < 1500]; stop_t = shapely.STRtree(stop); PDY = []; npd = 0; pr2 = np.random.default_rng(71); road_t = shapely.STRtree([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL]); pcl = []
