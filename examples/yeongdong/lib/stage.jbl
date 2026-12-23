@@ -7,7 +7,7 @@ Use optix call opx;
 Use train call tn;
 Use Magellan call mag;
 Use Canvas call can;
-// 빛 · 시점 — 초가을 오후 4 시 (해 각도 140) · 굴속 어둠 · 후부 객차 시점
+// 빛 · 시점 — 초 ~ 중여름 늦은 오후 (해 각도 152) · 굴속 어둠 · 후부 객차 시점
 int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실
 float dark = 0;                       // 굴속 어둠 0 ~ 1
 float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
@@ -27,13 +27,14 @@ func float spot(){                    // 보는 사람의 노선 번호
 }
 func look(int k){ view = k; fg = -999; }
 func sky(){
-    oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
-    oje.setExRender(950);             // 950 m 부터 흐려져 1900 m 에서 사라짐
+    oje.setDisplayColor("#b8c6cb");   // 지평선 하늘색 = 안개색 (습한 여름 하늘)
+    oje.setExRender(980);             // 980 m 부터 하늘빛을 받아 옅어짐 (공기 원근: 먼 산줄기가 겹겹이 하늘색에 가까워짐)
     tra.setCloud("models/cloud.glb", 1200, 25, 5);             // 해발 1180 m — 가장 높은 봉우리에 걸릴 만큼 낮게 (크게 보임) · 구름 하나의 폭 0.6 ~ 1.1 km
     tra.setUltCloud(1);               // 모델 모양대로 부피가 있는 3D 구름 (땅 그림자도 같은 모양)
     opx.setQuality(3);
-    oje.setSaturation(0.8);           // 영화 톤이 색을 진하게 하므로 조금 뺌
-    oje.setWarmth(0.14);              // 오후 햇빛
+    opx.setExposure(1.12);            // 햇빛 든 곳을 더 눈부시게
+    oje.setSaturation(0.78);           // 영화 톤이 색을 진하게 하므로 조금 뺌
+    oje.setWarmth(0.12);              // 늦은 오후의 따뜻한 햇빛
     light();
 }
 int roofed = 0;                       // 1 = 굴 둘레의 땅을 숨긴 동안 → 햇살이 굴 벽에 새지 않게 해를 끔
@@ -44,7 +45,7 @@ func light(){                         // 굴속 어둠 → 해의 세기와 주�
     shown = dark;
     if [d == amb]{ returnVal(); }
     amb = d;
-    tra.setSun(140, 2, (1 - 0.96 * d) * (1 - roofed) + 0.02 * roofed, "");
+    tra.setSun(152, 22, (1.46 - 1.42 * d) * (1 - roofed) + 0.02 * roofed, "images/sun.png");     // 28 도 높이의 늦은 오후 해 · 빛무리까지 지름 44 도
     oje.setAmbient(0.44 - 0.33 * d);
 }
 func float gloom(){                   // 갱문까지의 거리 → 어둠 (운전실은 앞이 곧 굴속이라 15 m 안에 캄캄해짐)

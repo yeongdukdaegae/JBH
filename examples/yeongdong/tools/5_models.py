@@ -26,7 +26,7 @@ G = .7525
 def rails(m, L):
     for s in (-1, 1):
         x = s * G; m.box('head', (x, -.0225, 0), (.066, .045, L), 'bfk'); m.box('rust', (x, -.085, 0), (.02, .08, L), 'tbfk'); m.box('rust', (x, -.138, 0), (.13, .026, L), 'bfk')
-def rmat(m): m.mat_('head', '#a9adb0', .9, .4); pm(m, 'rust', '#6b4a38', .1, .85, 'rust', .6)
+def rmat(m): m.mat_('head', '#b4b8ba', .95, .24); pm(m, 'rust', '#6b4a38', .1, .85, 'rust', .6)
 def track(L, name, tie=True):
     m = Mesh(); m.mat_('ballast', '#cfc6ba', 0, .95, pbr('ballast'), nrm=pbr('ballast_n')); rmat(m); pm(m, 'tie', '#b3ada1', 0, .9, 'conc', 1.3); pm(m, 'stone', '#8f8a82', 0, .92, 'conc', .5); m.mat_('pad', '#26272a', 0, .8); rg = np.random.default_rng(5)
     e = L / 2 + .12;      # 이웃 조각과 24 cm 겹쳐 굽은 곳에서도 틈이 없음
@@ -72,6 +72,7 @@ m = Mesh(); m.mat_('conc', '#a09b90', 0, .92, img('concrete.jpg', 256)); n = 20;
 q = np.stack([np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .5 * 1.9, np.zeros(n + 1), np.sin(a) * .85], 1)
 for i in range(n): A, B = q[i], q[i + 1]; k = np.array([1.18, 1, 1.18]); m.quad('conc', B * k + [0, -1, 0], A * k + [0, -1, 0], A, B, uv=((i / 5, 3), ((i + 1) / 5, 3), ((i + 1) / 5, 0), (i / 5, 0)))
 m.box('conc', (0, .0, 0), (4.4, .04, 1.9)); save(m, 'pier')
+m = Mesh(); m.mat_('conc', '#a09b90', 0, .92, img('concrete.jpg', 256)); m.box('conc', (0, -5.4, -.55), (5.4, 7.1, 2.0)); m.box('conc', (0, -1.1, -.9), (5.4, 1.54, 1.3)); save(m, 'abut')      # 교대: 받침 자리와 흙막이 벽 (원점 = 다리 끝의 레일 높이 · 다리는 +z)
 # ── 굴: 말굽 단면 (폭 5 m · 레일 위 6.1 m) 10 m · 갱문 · 앞 굴 (개착) ──
 def arch(r=2.55, h=3.55, k=14, base=-1.0): t = np.linspace(0, np.pi, k + 1); return [(r, base)] + [(r * np.cos(x), h + r * np.sin(x)) for x in t] + [(-r, base)]
 m = Mesh(); m.mat_('soot', '#ffffff', 0, .95, img('soot.jpg'), double=True); strip(m, 'soot', arch(), -5.15, 5.15, 1 / 5., 1 / 5., False)
@@ -225,14 +226,11 @@ for s_ in (-1, 1):                                      # 가위표 · 번갈아
 m.box('k', (0, 2.45, .05), (.8, .07, .05)); m.box('box', (0, .55, -.32), (.42, 1.3, .42)); save(m, 'gate')
 m = Mesh(); m.mat_('y', '#c9a227', 0, .6); m.mat_('k', '#1d1e20', 0, .7); [m.box('y' if k % 2 else 'k', ((k + .5) / 8, .95, -.3), (1 / 8, .1, .06), 'lr') for k in range(8)]; save(m, 'gatearm')
 
-# ── 식물 (내장에 없는 것만): 억새 · 단풍나무 ──
-def reed(name, seed):                                                # 억새: 잎 9 + 꽃대 7 · 삼각형 60 개 아래 · 높이 약 1.7 m
-    r = np.random.default_rng(seed); m = Mesh(); m.mat_('leaf', '#7f7c4c', 0, .6, double=True); m.mat_('plume', '#c4b79f', 0, .75, double=True)
-    for i in range(9):
+# ── 식물 (내장에 없는 것만): 억새 (여름: 꽃대 없는 푸른 포기) · 단풍나무 (푸른 잎) ──
+def reed(name, seed):                                                # 억새: 잎 19 · 삼각형 60 개 아래 · 높이 약 1.2 m
+    r = np.random.default_rng(seed); m = Mesh(); m.mat_('leaf', '#5d7440', 0, .6, double=True)
+    for i in range(19):
         a, l, o = r.uniform(0, 6.28), r.uniform(.8, 1.25), r.uniform(.25, .7); d = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-d[2], 0, d[0]]) * .016; b = d * r.uniform(0, .16); k = b + d * o * .3 + [0, l * .72, 0]; t = b + d * o + [0, l * .78, 0]; m.tri('leaf', [b - s, b + s, k + s, b - s, k + s, k - s, k - s, k + s, t], np.tile(d * .5 + [0, .8, 0], (9, 1)))
-    for i in range(7):
-        a, l, o = r.uniform(0, 6.28), r.uniform(1.35, 1.8), r.uniform(.05, .3); d = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-d[2], 0, d[0]]); b = d * r.uniform(0, .12); k = b + d * o * .6 + [0, l - .32, 0]; t = b + d * (o + .16) + [0, l, 0]; mid = (k + t) / 2 + d * .02; n = np.tile(d * .4 + [0, .9, 0], (6, 1))
-        m.tri('leaf', [b - s * .006, b + s * .006, k], n[:3]); m.tri('plume', [k, mid - s * .045, t, k, t, mid + s * .045], n)
     save(m, name)
 reed('reed', 5)
 def maple(name, seed, H, cols):                                       # 단풍나무 (당단풍): 낮고 넓은 수관 · 삼각형 3000 개 아래
@@ -248,7 +246,7 @@ def maple(name, seed, H, cols):                                       # 단풍�
         for k in range(max(1, 2350 // len(T) // 2)):
             p = t + r.normal(0, H * .055, 3); n = p - c; n /= np.linalg.norm(n); a = r.normal(size=3); a /= np.linalg.norm(a); b = np.cross(a, n + r.normal(0, .5, 3)); b /= np.linalg.norm(b); z = r.uniform(.10, .19); m.tri('leaf%d' % r.integers(len(cols)), [p - a * z, p + b * z * .7, p + a * z, p - a * z, p + a * z, p - b * z * .7], np.tile(n, (6, 1)))
     save(m, name)
-maple('maple', 8, 6.5, ['#8a4a34', '#9a6238', '#7d6a3c', '#6f3b2e'])
+maple('maple', 8, 6.5, ['#4f6a38', '#5c763e', '#465f34', '#687f46'])
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cars.py'), encoding='utf-8').read())
 # 차막이: 측선 끝 (레일로 만든 버팀대 · 붉고 흰 가로대)
 m = Mesh(); m.mat_('rust', '#5b4030', .1, .85); m.mat_('red', '#b3322b', 0, .6); m.mat_('white', '#e6e3da', 0, .6)

@@ -32,8 +32,8 @@ func kinds(){
     tra.setPoliage("nbirch", "realbirch", [0.8, 1.5], 0, 45);
     tra.setPoliage("young", "realbirch", [0.3, 0.6], 0, 50);                   // 숲 가장자리 어린나무 3 ~ 5 m
     tra.setPoliage("nbush", "realbush", [0.7, 1.6], 0, 60);                    // 싸리 · 진달래 0.9 ~ 2 m
-    tra.setPoliage("maple", "models/maple.glb", [0.7, 1.4], 0, 50);            // 당단풍 5 ~ 9 m
-    tra.setPoliage("reed", "models/reed.glb", [0.7, 1.4], 0, 60);              // 억새 1.2 ~ 2.4 m
+    tra.setPoliage("maple", "models/maple.glb", [0.7, 1.4], 0, 50);            // 당단풍 5 ~ 9 m (여름이라 푸른 잎)
+    tra.setPoliage("reed", "models/reed.glb", [0.7, 1.4], 0, 60);              // 억새 0.9 ~ 1.7 m (꽃대 나오기 전)
 }
 list KINDS = ["noak", "npine", "nbirch", "young", "nbush", "maple", "reed"];
 func warm(float x, float z){          // 종류마다 한 무리를 출발 전에 심어 둠 — 모델을 처음 읽는 0.6 초를 메뉴가 떠 있을 때 치름 (달리는 중의 멈춤 방지)
@@ -42,11 +42,11 @@ func warm(float x, float z){          // 종류마다 한 무리를 출발 전�
 }
 func grass(){
     // 풀 그림을 직접 적음 — "" 로 두면 엔진의 초록 풀잎이 쓰여 먼 들까지 형광 초록이 됨
-    tra.addGrass("land", 1, "terra/blade.png", 5, [0.15, 0.4]);                // 들 · 길가의 짧은 풀
-    tra.addGrass("land", 2, "terra/blade.png", 0.5, [0.25, 0.7]);              // 숲 바닥 · 가장자리 풀 — 성기게 (촘촘하면 먼 숲의 수관 그림이 풀색에 묻힘)
+    tra.addGrass("land", 1, "terra/blade.png", 5, [0.2, 0.5]);                 // 들 · 길가의 짧은 풀
+    tra.addGrass("land", 2, "terra/blade.png", 0.5, [0.3, 0.9]);              // 숲 바닥 · 가장자리 풀 — 성기게 (촘촘하면 먼 숲의 수관 그림이 풀색에 묻힘)
     tra.setGrassRange("land", 45);
-    tra.setGrassColor("land", 1, "#f4e6d0");                                   // 바닥 (field.jpg) 의 마른 올리브와 이어지게 초록을 조금 누름
-    tra.setGrassColor("land", 2, "#b4ae96");
+    tra.setGrassColor("land", 1, "#efe6d2");                                   // 바닥 (field.jpg) 의 풀색과 이어지게 초록을 조금 누름
+    tra.setGrassColor("land", 2, "#aeb098");
     tra.setGrassWind("land", [1, 0.4], 0.22);
 }
 var compound call WETL;               // 왼쪽 물까지의 옆 거리 [시작 번호, m, …] · 99 = 없음
@@ -109,3 +109,32 @@ func row(int from_, int upto){
     }
 }
 func resetPlants(){ p1 = -1; }
+// 강 안개: 노선 140 m 마다 한 자리씩, 앞뒤 420 m — 선로에서 70 m 안에 강이 있는 곳의 물 위에만 얇게 피어오름
+compound MS = [0,0,0,0,0,0,0];        // 일곱 자리가 지금 맡은 구간 번호 (0 = 없음)
+func mist(int g){
+    int c = floor(g / 14);
+    int k = -3;
+    int m = 0;
+    int i = 0;
+    float s = 1;
+    float x = 0;
+    float z = 0;
+    loop [k < 4]{
+        m = max(1, c + k);
+        i = m - floor(m / 7) * 7 + 1;
+        if [MS[i] != m]{
+            if [MS[i] != 0]{ oje.offFog("ms" + i); }
+            MS[i] = m;
+            s = 1;
+            reach = tn.find(WETL, m * 14);
+            if [tn.find(WETR, m * 14) < reach]{ s = -1; reach = tn.find(WETR, m * 14); }
+            if [reach < 70] and [tn.kind(m * 14) != 2]{
+                tn.at(m * 14);
+                x = tn.x + cos(tn.yaw) * s * (reach + 26);
+                z = tn.z - sin(tn.yaw) * s * (reach + 26);
+                oje.setFog([x, tra.heightAt("land", [x, z]) + 7, z], [1.2, 0.1, 0.8], 70, "#dfe6e6", 18, 0.18, 1800, 14000, "ms" + i);
+            }
+        }
+        k += 1;
+    }
+}

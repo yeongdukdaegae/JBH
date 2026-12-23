@@ -17,7 +17,7 @@ def bogie(m, z, wb, n=2, r=.43):
             w = z + (i - (n - 1) / 2) * wb; m.cyl('wheel', (s * .70, r, w), (s * .82, r, w), r, 18); m.cyl('under', (s * .82, r, w), (s * 1.12, r, w), .14, 8); m.box('under', (s * 1.0, .43, w), (.22, .34, .36))
     for i in range(n): m.cyl('wheel', (-.7, r, z + (i - (n - 1) / 2) * wb), (.7, r, z + (i - (n - 1) / 2) * wb), .07, 6, cap=False)
 def paint(m):
-    for k in ('body', 'band', 'trim', 'roof', 'under', 'white', 'loco'): pm(m, k, COL[k], 0, .45 if k != 'under' else .9, 'paint', 1.6)
+    for k in ('body', 'band', 'trim', 'roof', 'under', 'white', 'loco'): pm(m, k, COL[k], 0, .3 if k != 'under' else .9, 'paint', 1.6)
     m.mat_('wheel', '#5c5753', .7, .45); m.mat_('rub', '#17181a', 0, .9); m.mat_('dark', '#1c1f22', 0, .7); m.mat_('red', COL['red'], .05, .42); m.mat_('lampw', '#f2ead2', 0, .4); m.mat_('steel', '#8f9496', .8, .4)
 ROOF = [(CW, EV), (1.44, 3.46), (1.2, 3.62), (.7, 3.74), (0, 3.78), (-.7, 3.74), (-1.2, 3.62), (-1.44, 3.46), (-CW, EV)]
 def shell(m, wins, doors, end_windows=True):

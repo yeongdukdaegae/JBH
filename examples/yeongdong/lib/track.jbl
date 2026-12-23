@@ -15,6 +15,7 @@ float shine = 0;                      // 갱문 밖 빛이 하얗게 넘치는 �
 var compound call YD;                 // 역 마당 [구역, 종류, x, y, z, 방위, 가로 배율, 깊이 배율, 역 번호, 기울기, …] (구역 = 노선 1 km)
 var compound call YK;                 // 종류 이름 = 모델 파일 이름
 var compound call MS;                 // 전주 자리
+var compound call PS;                 // 다릿기둥 자리
 list yFrom = [];                      // 구역마다 마당 조각의 시작
 list yTo = [];
 list yOn = [];
@@ -24,6 +25,7 @@ func load(){
     jaw.loadJson("data/yards.json", "YD");
     jaw.loadJson("data/yardkind.json", "YK");
     jaw.loadJson("data/mast.json", "MS");
+    jaw.loadJson("data/pier.json", "PS");
     int i = 0;
     loop [i <= tn.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); yAt.add(0); i += 1; }
     int m = YD.length / 10;
@@ -93,7 +95,10 @@ func add(int i){
         if [k == 1]{
             tn.at(i + 0.5);
             model("br" + i, "bridge", 0, 1, 0);
-            if [i % 2 == 0]{                                  // 다릿기둥 20 m 마다 · 땅까지
+            if [tn.kind(i - 1) != 1]{ tn.at(i); model("aa" + i, "abut", 0, 1, 0); }            // 양 끝의 교대
+            if [tn.kind(i + 1) != 1]{ tn.at(i + 1); model("ab" + i, "abut", 0, 1, 180); }
+            if [PS[i + 1] > 0]{                               // 다릿기둥: data/pier.json 의 자리 (밑의 길을 피함) · 땅까지
+                tn.at(i + PS[i + 1] - 1);
                 float h = max(0.3, tn.y - 1.86 - tra.heightAt("land", [tn.x, tn.z]));
                 oje.setModel([tn.x, tn.y - 1.86, tn.z], [1, h + 1.5, 1], "pr" + i, "models/pier.glb");
                 oje.setRotation("pr" + i, [0, tn.yaw, 0]);
@@ -246,7 +251,9 @@ func drop(int i){                     // add 와 같은 조건으로 치움
     if [tn.dup(i) == 0]{
         if [k == 1]{
             del("br" + i);
-            if [i % 2 == 0]{ del("pr" + i); }
+            if [PS[i + 1] > 0]{ del("pr" + i); }
+            if [tn.kind(i - 1) != 1]{ del("aa" + i); }
+            if [tn.kind(i + 1) != 1]{ del("ab" + i); }
         } else{ del("ta" + i); del("tb" + i); }
     }
     if [k == 2]{

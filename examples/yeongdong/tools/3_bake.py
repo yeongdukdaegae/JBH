@@ -43,13 +43,31 @@ for q in roads(('bridge', 'tunnel')):
 gul += [i for i in (2795, 5508, 11533, 17761) if K[i] == '']           # 철교 바로 옆이나 골짜기에서 4 ~ 5 m 낮게 지나는 짧은 길 (봉성 · 현동 · 도계 · 정동진 앞): 철교를 놓거나 그만큼 늘임
 for i in gul: K[i - 1:i + 2] = np.where(K[i - 1:i + 2] == '', 'B', K[i - 1:i + 2])
 print('굴다리', sorted(gul))
+# 다리 끝에 바짝 붙어 밑으로 지나는 길: 교대가 길을 막지 않게 다리를 그쪽으로 늘임
+_w = {'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'service': 3.6}; _t = np.gradient(PF, axis=0); _t /= np.maximum(np.hypot(*_t.T), 1e-6)[:, None]; crs = []
+for f in feats('p_road.geojson') + feats('p_lane.geojson'):
+    fl = f['properties'].get('flag') or ''; g = f['geometry']
+    if 'bridge' in fl or 'tunnel' in fl: continue
+    for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
+        q = warp(xz(c)); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+        if d[-1] < 3: continue
+        t = np.arange(0, d[-1], 1.); q = np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1); dd, j = FT.query(q); v = q - PF[j]; sg = np.sign(v[:, 0] * _t[j, 1] - v[:, 1] * _t[j, 0])
+        for k in np.nonzero((sg[1:] != sg[:-1]) & (dd[1:] < 1.6))[0]: w_ = q[k + 1] - q[k]; co = abs(w_ @ _t[j[k]]) / np.hypot(*w_); h_ = float(np.median(dem(np.r_[q[max(k - 26, 0):max(k - 12, 0)], q[k + 13:k + 27], q[k:k + 1]]))) - Z[int(_u[j[k]])]; crs.append((_u[j[k]], (_w.get(f['properties'].get('cls'), 5 if 'cls' in f['properties'] else 2.8) / 2 + 2.9 * co) / max((1 - co * co) ** .5, .25) + 1.0, h_, q, k))
+ext_ = []
+for _ in range(4):
+    for a, b in runs('B'):
+        for x, need, h_, *_q in crs:
+            if not (a <= x <= b + 1 or a - .6 <= x <= b + 1.6): continue
+            for e_, s_ in ((a - 1, x - a), (b + 1, b + 1 - x)):
+                if s_ * 10 < need and 3 < e_ < len(P) - 4 and K[e_] == '' and np.hypot(*np.diff(P[e_ - 1:e_ + 3], axis=0).T).max() < 15: K[e_] = 'B'; ext_.append(e_)
+print('길을 피해 늘인 다리', len(ext_), sorted(map(int, ext_)))
 # ── 역 마당: 측선 (QGIS 60 m 버퍼 안의 선로) · 승강장 · 역사 자리 — 땅도 함께 평평하게 ──
 ST = [('영주', 'A', .62, 0), ('문단', 'A', 9.7, 0), ('봉화', 'A', 15.4, 40), ('봉성', 'A', 26.4, 0), ('법전', 'A', 32.9, 0), ('춘양', 'A', 38.55, 40), ('녹동', 'A', 43.4, 0), ('임기', 'A', 48.25, 0), ('현동', 'A', 53.4, 30), ('분천', 'A', 59.98, 30), ('양원', 'A', 66.1, 0), ('승부', 'A', 69.83, 30),
       ('석포', 'A', 77.45, 40), ('동점', 'A', 83.5, 0), ('철암', 'A', 87.6, 60), ('백산', 'A', 92.15, 0), ('동백산', 'A', 93.95, 0), ('통리', 'A', 96.3, 60), ('심포리', 'A', 103.55, 0), ('흥전', 'A', NA * STEP / 1000 - .13, 45), ('나한정', 'B', NB * STEP / 1000 - .13, 45), ('도계', 'C', 3.87, 50),
       ('고사리', 'C', 8.6, 0), ('마차리', 'C', 13.8, 0), ('신기', 'C', 19.29, 30), ('미로', 'C', 29.0, 0), ('도경리', 'C', 32.8, 0), ('동해', 'C', 40.25, 60), ('묵호', 'C', 46.24, 45), ('옥계', 'C', 58.8, 0), ('정동진', 'C', 68.92, 60), ('안인', 'C', 76.3, 0), ('강릉', 'C', NC * STEP / 1000 - .25, 999)]
 JX = [170, 9310, 11370, 16874, 18088, 18985, 19234]        # 역에서 700 m 밖의 분기 · 합류부 (노선 번호) — 역 번호 0 으로 같은 일을 함
 tP = cKDTree(P); raw_ = [q for q, m in rails(P) if not m]; tC = cKDTree(main_curve(P))
-hdg = np.concatenate([np.degrees(np.arctan2(*np.gradient(R[k][0], axis=0).T)) for k in 'ABC']); yard, YP, YZ = [], [], []
+hdg = np.concatenate([np.degrees(np.arctan2(*np.gradient(R[k][0], axis=0).T)) for k in 'ABC']); yard, YP, YZ, CUTY = [], [], [], []
 # 역의 자리: 실제 승강장의 가운데 → 없으면 실제 역 건물 → 없으면 위의 어림 거리
 PL_ = real_platforms()
 for j, (nme, l, k_, w_) in enumerate(ST):
@@ -91,7 +109,8 @@ for si, (nme, l, k_, w_) in list(enumerate(ST)) + [(-1, ('', 'A' if g < NA else 
             if i in (i0, i1 - 1) or di < 2.4 or abs(off) > 75 or K[i] == 'T' or (done and np.hypot(*(np.array(done) - m).T).min() < 2.2): continue
             if di > 50 and isb(m, 0): continue             # 분기 노선은 아래에서 제 높이로 놓음
             done.append(m); near_.append((i, off)); yard.append([si + 1, 1, m[0], Z[i], m[1], np.degrees(np.arctan2(*(p2 - p)))]) if tY(m) else None
-            if K[i] != 'B': YP.append(m); YZ.append(Z[i])        # 작은 다리 위의 측선 밑은 메우지 않음
+            YP.append(m); YZ.append(Z[i])
+            if K[i] == 'B': CUTY.append(len(YP) - 1)              # 작은 다리 옆의 측선: 밑은 메우지 않고 솟은 땅만 깎음
     c = [o for i, o in near_ if abs(i - g0) < 9]; s1 = [o for o in c if o > 0]; s2 = [-o for o in c if o < 0]
     sd, base = (1, 0) if not [o for o in s1 if o < 9] else (-1, 0) if not [o for o in s2 if o < 9] else (1, max(s1)) if len(s1) <= len(s2) else (-1, max(s2))
     if si < 0: continue
@@ -118,7 +137,7 @@ n_ = len(yard); yard = [q for q in yard if q[1] != 1 or next(it_) not in bad or 
 up = np.full(H.shape, 1e9, np.float32); lo = np.full(H.shape, -1e9, np.float32); band = np.zeros(H.shape, bool); W = 15; ox, oz = np.meshgrid(np.arange(-W, W + 1), np.arange(-W, W + 1))
 deep = np.zeros(len(K), bool)
 for a, b in runs('T'): deep[a + 2:b - 1] = True      # 갱문에서 20 m 안쪽부터 산을 덮음 (갱문 앞이 흙에 막히지 않게)
-PQ = np.concatenate([P, YP, BP[:, :2]]); ZQ = np.r_[Z, YZ, BP[:, 2]]; KQ = np.r_[K, [''] * len(YP), np.where(BP[:, 3] > 0, 'B', '')]; dq = np.r_[deep, np.zeros(len(YP) + len(BP), bool)]
+PQ = np.concatenate([P, YP, BP[:, :2]]); ZQ = np.r_[Z, YZ, BP[:, 2]]; KQ = np.r_[K, np.where(np.isin(np.arange(len(YP)), CUTY), 'T', ''), np.where(BP[:, 3] > 0, 'B', '')]; dq = np.r_[deep, np.zeros(len(YP) + len(BP), bool)]
 bed = ZQ - .95                                        # 레일 위에서 자갈 바닥까지 0.95 m
 for i in range(len(PQ)):
     c, r = int(round((PQ[i, 0] - GX0) / CELL)), int(round((PQ[i, 1] - GZ0) / CELL)); s = np.s_[r - W:r + W + 1, c - W:c + W + 1]
@@ -161,16 +180,16 @@ for n, (p, js) in enumerate(zip(fine, nb)):
     r, c_ = gd_[cell_[n]]; r0, c0 = r - (p[1] < ZZ[r]), c_ - (p[0] < X[c_]); s = np.s_[r0:r0 + 2, c0:c0 + 2]; goal[s] = np.minimum(goal[s], q.min()); flat[s] = True
 ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .36; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
 # ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
-nk = cKDTree(P[K == '']); cut_ = 0
-for q in roads(('bridge', 'tunnel')):
-    dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k])
-    if dd[k] > 2 or not (K[max(i - 1, 0):i + 2] == 'B').any(): continue
-    for a in range(max(k - 40, 0), min(k + 41, len(q))):
-        lim = Z[i] - 5.1 + .08 * max(abs(a - k) * 2 - 14, 0); c0, r0 = int((q[a, 0] - GX0) / CELL), int((q[a, 1] - GZ0) / CELL)
+nk = cKDTree(tq); cut_ = 0
+for x, need, h_, q, k in crs:                             # 교차 자리마다 (한 길이 여러 번 지나도, 농로도) · 강 수면 0.4 m 위까지만
+    i = int(np.clip(round(x), 0, len(P) - 1))
+    if not (K[max(i - 1, 0):i + 2] == 'B').any() or (K[min(int(x), len(P) - 1)] != 'B' and h_ > -1.5): continue
+    for a in range(max(k - 90, 0), min(k + 91, len(q)), 2):
+        lim = Z[i] - 5.1 + .08 * max(abs(a - k) - 14, 0); c0, r0 = int((q[a, 0] - GX0) / CELL), int((q[a, 1] - GZ0) / CELL)
         for r in range(r0 - 1, r0 + 3):
             for c_ in range(c0 - 1, c0 + 3):
-                xy = np.array([c_ * CELL + GX0, r * CELL + GZ0]); e = np.hypot(*(xy - q[a]))
-                if e < 11 and H[r, c_] > lim + max(e - 6, 0) * .5 and nk.query(xy)[0] > 6.5: H[r, c_] = lim + max(e - 6, 0) * .5; cut_ += 1
+                xy = np.array([c_ * CELL + GX0, r * CELL + GZ0]); e = np.hypot(*(xy - q[a])); l_ = max(lim + max(e - 6, 0) * .5, LV[r, c_] + .4 if ext[r, c_] else -99)
+                if e < 11 and H[r, c_] > l_ and nk.query(xy)[0] > 4.5: H[r, c_] = l_; cut_ += 1
 print('철교 밑 길을 판 칸', cut_)
 H = np.clip(H, 0, HMAX - 1); 
 wnear = np.zeros(H.shape, bool)                                         # 물은 선로에서 700 m 까지만

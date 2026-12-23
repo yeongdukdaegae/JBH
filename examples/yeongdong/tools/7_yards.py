@@ -299,11 +299,12 @@ TW = {}; TO = {}
 PI_ = np.zeros(len(P) + 9, bool)      # 승강장이 있는 노선 점
 for _, rows in PLS:
     for r in rows: PI_[r[0]] = True
-ROADTEX = os.path.join(PRJ, 'images', 'road.jpg')
+ROADTEX = os.path.join(PRJ, 'images', 'road.jpg'); CROPTEX = os.path.join(PRJ, 'images', 'crop.jpg')
+CROPS = ('rice', 'rice2', 'rice3', 'stub', 'leaf'); CUP = [.445, .89, -.089]      # 작물 윗면의 법선: 해를 비스듬히 등져 역광에서 판처럼 하얗게 번쩍이지 않음 (잎은 거울이 아님)
 def tw(cg, p):
     if cg not in TW:
         M = TW[cg] = Mesh(); TO[cg] = np.array([p[0], Z[cg * 100 + 50 if cg * 100 + 50 < len(Z) else -1], p[1]])
-        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#6d6540', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#a99650', .9), ('rice2', '#8f8b48', .9), ('rice3', '#9d9a55', .9), ('stub', '#8f7e59', .95), ('leaf', '#626b41', .9), ('soil', '#77634a', .95), ('stem', '#7d7540', .95), ('rk1', '#a8a399', .92), ('rk2', '#8d8981', .92), ('rk3', '#bcb6aa', .92)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else None)
+        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#586a38', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#7d9a52', 1.), ('rice2', '#71904c', 1.), ('rice3', '#8da65d', 1.), ('stub', '#6c8451', 1.), ('leaf', '#5d7a45', 1.), ('soil', '#77634a', .95), ('pool', '#46544a', .05), ('stem', '#566d36', .95), ('rk1', '#a8a399', .92), ('rk2', '#8d8981', .92), ('rk3', '#bcb6aa', .92)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else CROPTEX if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None, scale=24. if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None)
     return TW[cg], TO[cg]
 HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [list(q) for q in site]); HT = cKDTree(HX[:, :2]); PV = curve(P, np.arange(0, len(P) - 1, .25))
 def bump(p, r): return any(np.hypot(*(HX[j, :2] - p)) < HX[j, 2] + r for j in HT.query_ball_point(p, 60))
@@ -334,12 +335,15 @@ def road_(f_, w, k):
     if hm > 2.6:                    # 깎은 땅 위를 건너는 길 = 자료에 표시가 없는 고가 → 가운데 44 m 를 다리로
         a, b_ = max(k - 22, 0), min(k + 22, len(f_) - 1); a = 0 if a < 7 else a; b_ = len(f_) - 1 if len(f_) - 1 - b_ < 7 else b_; RD.pop(); over_.append(i)
         RD.extend([f_[u0:u1 + 1], w, b0, None, None, None] for u0, u1, b0 in ((0, a, False), (a, b_, True), (b_, len(f_) - 1, False)) if u1 - u0 > 5); return
-    if abs(hm) > 2.6: return no('높이 %.1f' % hm)
+    if hm < -4.6: return no('높이 %.1f' % hm)
     if abs(u @ tk_) > .95: return no('비스듬함')
     if PI_[max(i - 2, 0):i + 3].any(): return no('승강장')
     w_ = f_[k] - P[i]; o_ = P[i] + tk_ * (w_ @ tk_ - (w_ @ left(i)) / (u @ left(i)) * (u @ tk_)); cand.append((-w + abs(hm), i, len(RD) - 1, o_, u))
 over_ = []; KB = nd.maximum_filter1d((K == 1).astype(np.uint8), 5) > 0
 WAY = feats('p_road.geojson') + [{'properties': {'cls': 'track', 'flag': ''}, 'geometry': f['geometry']} for f in feats('p_lane.geojson')]      # 도로 + 농로
+import shapely, shapely.ops, shapely.geometry             # 자료가 잘게 끊어 놓은 같은 길은 한 줄로 이음 → 이음새에 턱이 생기지 않음
+grp_ = collections.defaultdict(list); [grp_[(f['properties']['cls'], f['properties']['flag'])].append(shapely.geometry.shape(f['geometry'])) for f in WAY]; n_ = len(WAY)
+WAY = [{'properties': {'cls': c, 'flag': fl}, 'geometry': shapely.geometry.mapping(g)} for (c, fl), gs in grp_.items() for g in shapely.get_parts(shapely.ops.linemerge(shapely.MultiLineString([l for x in gs for l in shapely.get_parts(x)])))]; print('길 조각', n_, '→', len(WAY))
 for f in WAY:
     pr = f['properties']; g = f['geometry']
     if 'tunnel' in pr['flag']: continue
@@ -469,8 +473,16 @@ for w_, (f_, wd, br, X_, _, _) in enumerate(RD):
     RD[w_][4] = base[w_] + c_; RD[w_][5] = c_
 print('길이 만나는 점', nn_, '· 다리', len(br_), '· 물이나 선로 때문에 올린 끝', int((lowN > -900).sum()), '· 가장 높이 올린 길 %.1f m' % max(r[5].max() for r in RD if r[5] is not None))
 BXT = cKDTree(np.array(BX or [[1e9, 1e9]])); print('분기 노선과 만나는 길', dict(nbx))
-for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마디 (건널목 둘레 2 m) · 건널목에서는 판 높이에서 땅까지 30 m 에 걸쳐 완만하게
-    big = wd >= 7; hw = wd / 2; parts = []; n1 = len(f_)
+NY = np.full(nn_, -1e3); YF = {}                              # 첫 바퀴: 만나는 점에서 가장 높이 올라간 끝을 찾음 · 둘째 바퀴: 모두 그 높이로 맞춰 그림
+NW = collections.defaultdict(list)                        # 폭이 다른 두 길이 이어지는 점: 좁은 쪽 폭에 12 m 에 걸쳐 맞춤
+for w_, r__ in enumerate(RD):
+    for e_ in (0, 1): NW[nid[2 * w_ + e_]].append((r__[1], r__[2]))
+NW = {n_: min(v)[0] / 2 for n_, v in NW.items() if len(v) == 2 and n_ not in thru and v[0][0] != v[1][0] and not v[0][1] and not v[1][1]}
+DROP = []; thr_ = {n_: [k for k in ks] for n_, ks in thru.items()}
+for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마디 (건널목 둘레 2 m) · 건널목에서는 판 높이에서 땅까지 30 m 에 걸쳐 완만하게
+    f_, wd, br, X_, Y_, _ = RD[wk]; big = wd >= 7; hw = wd / 2; parts = []; n1 = len(f_)
+    if pas and wk == 0:
+        for n_, ks in thr_.items(): NY[n_] = max([NY[n_]] + [float(np.interp(k - st_[own_[k]], *YF[own_[k]])) for k in ks if own_[k] in YF and not isbr[own_[k]]])
     if X_:
         i, r, o_, u, s0, s1 = X_; ex_ = skew(i, u) * hw; s0 -= ex_; s1 += ex_; al = (f_ - o_) @ u; k = int(np.hypot(*(f_ - o_).T).argmin())
         A = f_[:k][al[:k] < s0 - 3]; B = f_[k:][al[k:] > s1 + 3]
@@ -484,41 +496,58 @@ for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마�
         if end: e = d[-1] if end > 0 else 0.; t = np.unique(np.r_[t[np.abs(t - e) > 33], np.clip(np.abs(e - np.arange(0, 33, 3)), 0, d[-1]), e][np.r_[t[np.abs(t - e) > 33], np.clip(np.abs(e - np.arange(0, 33, 3)), 0, d[-1]), e] >= 0].round(2))
         q = np.stack([np.interp(t, d, fq[:, j]) for j in (0, 1)], 1)
         if not end and len(q) > 2: e = q.copy(); e[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4; q = e
-        dc, ii = TP.query(q); dr = rail_.query(q)[0]; tt = np.gradient(q, axis=0); tt /= np.maximum(np.hypot(*tt.T), 1e-6)[:, None]; nn = np.c_[tt[:, 1], -tt[:, 0]]; gh = (gnd(q - nn * hw), gnd(q + nn * hw)); y0 = np.maximum.reduce([gh[0], gnd(q), gh[1]])
+        dc, ii = TP.query(q); dr = rail_.query(q)[0]; tt = np.gradient(q, axis=0); tt /= np.maximum(np.hypot(*tt.T), 1e-6)[:, None]; nn = np.c_[tt[:, 1], -tt[:, 0]]; HV = np.full(len(q), hw)
+        for on, n_, x_ in ((end >= 0, nid[2 * wk], t - t[0]), (end <= 0, nid[2 * wk + 1], t[-1] - t)):
+            if on and n_ in NW: HV = np.minimum(HV, NW[n_] + (hw - NW[n_]) * np.clip(x_ / 12, 0, 1))
+        gh = (gnd(q - nn * HV[:, None]), gnd(q + nn * HV[:, None])); y0 = np.maximum.reduce([gh[0], gnd(q), gh[1]])
         y = np.maximum(Y_[cKDTree(f_).query(q)[1]], -99 if br else y0 + .08)
         if end: x_ = np.abs(t - (t[-1] if end > 0 else t[0])); k_ = np.clip((x_ - 4) / 26, 0, 1); k_ = k_ * k_ * (3 - 2 * k_); y = (Z[X_[0]] - .012) * (1 - k_) + np.maximum(y, Z[X_[0]] - 3) * k_; y = np.maximum(y, np.where(x_ > 6, y0 + .06, -99))
         y = lift(q, nn, hw, y, np.clip((np.abs(t - (t[-1] if end > 0 else t[0])) - 5) / 6, 0, 1) if end else None, br)
-        full_ = (q, ii, tt); id_ = thin(q, y, t, (dr < 26) | (np.abs(np.gradient((dc > (330 if big else 230)).astype(float))) > 0), gh[0], gh[1]); q, y, t, dc, ii, dr, nn, tt, gh = q[id_], y[id_], t[id_], dc[id_], ii[id_], dr[id_], nn[id_], tt[id_], (gh[0][id_], gh[1][id_])
+        for on, n_, x_ in ((end >= 0, nid[2 * wk], t - t[0]), (end <= 0, nid[2 * wk + 1], t[-1] - t)):
+            if on:
+                e_ = float(y[0] if x_[0] == 0 else y[-1])
+                if not pas: NY[n_] = max(NY[n_], e_)
+                elif NY[n_] - e_ > .005: k_ = np.clip(1 - x_ / min(max(12, (NY[n_] - e_) * 14), max(t[-1] - (8 if end else 0), 4)), 0, 1); y = y + (NY[n_] - e_) * k_ * k_ * (3 - 2 * k_)
+        if not br and not X_: cap_ = np.where((K[ii] == 1) & (dc < 40), Z[ii] - 4.1 + .1 * np.maximum(dc - 6, 0), 1e4); y = np.minimum(y, np.maximum(cap_, np.where((dc > 5) & ((dc.min() > 4) | (dc > 16)), lift(q, nn, hw, np.minimum(y, np.maximum(cap_, y0 + .05)), None, br), y0 + .05)))      # 철교 밑: 이음새를 맞추느라 올라간 만큼 되돌림 (마디 사이에 솟은 땅보다는 위로)
+        if not pas:
+            if not end: YF[wk] = (t * (n1 - 1) / t[-1], y)
+            continue
+        full_ = (q, ii, tt); id_ = thin(q, y, t, (dr < 26) | (np.abs(np.gradient(HV)) > 0) | (np.abs(np.gradient((dc > (330 if big else 230)).astype(float))) > 0), gh[0], gh[1]); HV = HV[id_]; q, y, t, dc, ii, dr, nn, tt, gh = q[id_], y[id_], t[id_], dc[id_], ii[id_], dr[id_], nn[id_], tt[id_], (gh[0][id_], gh[1][id_])
         for a in range(len(q) - 1):
-            m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 3.6
+            m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 2.7
             if dc[a] > (330 if big else 230): continue
             if hit_ and not br and BXT.query(q[a])[0] > 22 and BXT.query(q[a + 1])[0] > 22 and min(y[a], y[a + 1]) - Z[ii[a]] < 6 and not (end and min(abs(a - (len(q) - 2 if end > 0 else 0)), 9) < 3):
-                if not (KB[ii[a]] and low_): continue      # 건널목이 아닌 길은 선로 앞에서 끊음 · 철교 밑으로 지나는 길은 이어짐
+                if not (KB[ii[a]] and low_):
+                    if K[ii[a]] == 1: DROP.append((int(ii[a]), round(float(Z[ii[a]] - max(y[a], y[a + 1])), 1)))
+                    continue      # 건널목이 아닌 길은 선로 앞에서 끊음 · 철교 밑으로 지나는 길은 이어짐
                 under += 1
             rk += np.hypot(*(q[a + 1] - q[a])); cg = int(ii[a]) // 100; M, O = tw(cg, q[a]); f3 = lambda j, x, h=0.: np.array([q[j, 0] + nn[j, 0] * x - O[0], y[j] + h - O[1], q[j, 1] + nn[j, 1] * x - O[2]])
-            v0, v1 = t[a] / 8, t[a + 1] / 8; tx_ = [(1, v0), (0, v0), (0, v1), (1, v0), (0, v1), (1, v1)] if big else None; M.tri('mark' if big else 'lane', [f3(a, hw), f3(a, -hw), f3(a + 1, -hw), f3(a, hw), f3(a + 1, -hw), f3(a + 1, hw)], np.tile([0, 1, 0], (6, 1)), tx_)
-            for x in (-hw, hw):                           # 옆면은 땅에서 뜬 쪽만 · 땅속까지
-                g0, g1 = gh[x > 0][a], gh[x > 0][a + 1]
-                if br or max(y[a] - g0, y[a + 1] - g1) > .22:
-                    h0, h1 = (-1., -1.) if br else (min(g0 - y[a], 0) - .5, min(g1 - y[a + 1], 0) - .5); wl = not br and min(h0, h1) < -1.7; fl = lambda h: x * (1 if br or wl else 1 - h * .5 / hw)      # 1.2 m 가 넘게 뜨면 콘크리트 옹벽 · 낮으면 흙 비탈
-                    v = [f3(a, x), f3(a + 1, x), f3(a + 1, fl(h1), h1), f3(a, fl(h0), h0)]; M.quad('edge' if br else 'wall' if wl else 'bank', *(v if x > 0 else v[::-1]), uv=[(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if x > 0 else [(v0 * 2, -h0 / 4), (v1 * 2, -h1 / 4), (v1 * 2, 0), (v0 * 2, 0)])
+            v0, v1 = t[a] / 8, t[a + 1] / 8; tx_ = [(1, v0), (0, v0), (0, v1), (1, v0), (0, v1), (1, v1)] if big else None; M.tri('mark' if big else 'lane', [f3(a, HV[a]), f3(a, -HV[a]), f3(a + 1, -HV[a + 1]), f3(a, HV[a]), f3(a + 1, -HV[a + 1]), f3(a + 1, HV[a + 1])], np.tile([0, 1, 0], (6, 1)), tx_)
+            for sg in (-1, 1):                            # 옆면은 땅에서 뜬 쪽만 · 땅속까지
+                x, xb = sg * HV[a], sg * HV[a + 1]; g0, g1 = gh[sg > 0][a], gh[sg > 0][a + 1]; w_ = np.linspace(0, 1, 7)[1:-1, None]; gm_ = 0. if br else min(float((gnd((q[a] + nn[a] * x) * (1 - w_) + (q[a + 1] + nn[a + 1] * xb) * w_) - y[a] * (1 - w_[:, 0]) - y[a + 1] * w_[:, 0]).min()), 0.)      # 마디 사이의 가장 낮은 땅
+                if br or max(y[a] - g0, y[a + 1] - g1, -gm_) > .22:
+                    h0, h1 = (-1., -1.) if br else (min(g0 - y[a], gm_, 0) - .5, min(g1 - y[a + 1], gm_, 0) - .5); wl = not br and min(h0, h1) < -1.7; fl = lambda h, x=x: x * (1 if br or wl else 1 - h * .5 / hw)      # 1.2 m 가 넘게 뜨면 콘크리트 옹벽 · 낮으면 흙 비탈
+                    v = [f3(a, x), f3(a + 1, xb), f3(a + 1, fl(h1, xb), h1), f3(a, fl(h0), h0)]; M.quad('edge' if br else 'wall' if wl else 'bank', *(v if x > 0 else v[::-1]), uv=[(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if x > 0 else [(v0 * 2, -h0 / 4), (v1 * 2, -h1 / 4), (v1 * 2, 0), (v0 * 2, 0)])
             if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); [M.box('edge', (f3(a, x, .45) + f3(a + 1, x, .45)) / 2, (.2, .9, t[a + 1] - t[a] + .2), 'b', Rm) for x in (-hw, hw)]
             for e in (np.arange(np.ceil(t[a] / 24), np.ceil(t[a + 1] / 24)) * 24 if br else ()):      # 다릿발은 24 m 마다
                 k_ = (e - t[a]) / (t[a + 1] - t[a]); p_ = q[a] * (1 - k_) + q[a + 1] * k_; h = y[a] * (1 - k_) + y[a + 1] * k_ - gnd(p_[None])[0]
-                if h > 2 and rail_.query(p_)[0] > 6: M.box('edge', f3(a, 0, -1 - h / 2) * (1 - k_) + f3(a + 1, 0, -1 - h / 2) * k_, (wd * .5, h + 1, 1.2), 'b', Rm)
+                if h > 2 and rail_.query(p_)[0] > 6 and not any(own_[k] != wk and not isbr[own_[k]] and np.hypot(*(flat[k] - p_)) < RD[own_[k]][1] / 2 + wd * .25 + .6 for k in ft.query_ball_point(p_, 9)): M.box(      # 밑의 길 위에는 세우지 않음
+                    'edge', f3(a, 0, -1 - h / 2) * (1 - k_) + f3(a + 1, 0, -1 - h / 2) * k_, (wd * .5, h + 1, 1.2), 'b', Rm)
             for k_ in range(id_[a], id_[a + 1]): rpts.append(full_[0][k_]); rinf.append((full_[1][k_], *full_[2][k_], wd)); clear += [int(full_[1][k_]), int(full_[0][k_][0]), int(full_[0][k_][1])]
 for q_ in BRN: clear.append([int(q_[7]), int(q_[0]), int(q_[1])]) if clear and isinstance(clear[0], list) else clear.extend([int(q_[7]), int(q_[0]), int(q_[1])])      # 분기 노선에는 나무를 심지 않음
 inc = collections.defaultdict(list); caps = 0             # 길이 꺾이거나 만나는 점: 둥근 판으로 모퉁이를 메움
 for w_, (f_, wd, br, X_, Y_, _) in enumerate(RD):
-    n2 = min(len(f_) - 1, 6); inc[nid[2 * w_]].append((f_[0], f_[n2] - f_[0], wd, br, Y_[0])); inc[nid[2 * w_ + 1]].append((f_[-1], f_[-1 - n2] - f_[-1], wd, br, Y_[-1]))
+    n2 = min(len(f_) - 1, 2); inc[nid[2 * w_]].append((f_[0], f_[n2] - f_[0], wd, br, Y_[0])); inc[nid[2 * w_ + 1]].append((f_[-1], f_[-1 - n2] - f_[-1], wd, br, Y_[-1]))
 for n_, q in inc.items():
     if n_ in thru: q = q + [(q[0][0], v, RD[own_[k]][1], RD[own_[k]][2], RD[own_[k]][4][k - st_[own_[k]]]) for k in thru[n_][:1] for v in (flat[k + 1] - flat[k], flat[k] - flat[k + 1])]
-    if len(q) < 2 or (len(q) == 2 and np.dot(q[0][1], q[1][1]) < -.94 * np.hypot(*q[0][1]) * np.hypot(*q[1][1])): continue
+    if len(q) < 2 or (len(q) == 2 and np.dot(q[0][1], q[1][1]) < -.995 * np.hypot(*q[0][1]) * np.hypot(*q[1][1])): continue
     p = q[0][0]; dc_, i_ = TP.query(p)
-    if dc_ > 230 or rail_.query(p)[0] < 6: continue
-    q = sorted(q, key=lambda v: -v[2]); r_ = q[min(1, len(q) - 1)][2] / 2 if len(q) > 2 else q[0][2] / 2; y = max(v[4] for v in q) + .012; M, O = tw(int(i_) // 100, p); g = np.linspace(0, 2 * np.pi, 13); c_ = np.array([p[0], y, p[1]]) - O
+    if dc_ > 230 or rail_.query(p)[0] < 4: continue
+    q = sorted(q, key=lambda v: -v[2]); r_ = q[min(1, len(q) - 1)][2] / 2 if len(q) > 2 else q[0][2] / 2; y = max(max(v[4] for v in q), NY[n_]) + .012; g_ = float(gnd(p[None])[0]); y = min(y, max(float(Z[i_]) - 4.088 + .1 * max(dc_ - 6, 0), g_ + .06)) if K[i_] == 1 and dc_ < 40 and not q[0][3] else y; M, O = tw(int(i_) // 100, p); g = np.linspace(0, 2 * np.pi, 13); c_ = np.array([p[0], y, p[1]]) - O
     M.tri('road' if q[0][2] >= 7 else 'lane', np.array([[c_, c_ + [r_ * np.sin(a), 0, r_ * np.cos(a)], c_ + [r_ * np.sin(b), 0, r_ * np.cos(b)]] for a, b in zip(g, g[1:])]).reshape(-1, 3), np.tile([0, 1, 0], (36, 1))); caps += 1
-print('건널목을 못 둔 곳', dict(why), sorted(bad_)); print('모퉁이', caps, '· 고가로 바꾼 길', sorted(over_))
+    if not q[0][3] and y - g_ > .22:                      # 땅에서 뜬 모퉁이는 옆면도 땅속까지
+        for a, b in zip(g, g[1:]): s_ = [c_ + [r_ * np.sin(v), h_, r_ * np.cos(v)] for v, h_ in ((a, 0), (b, 0), (b, g_ - y - .5), (a, g_ - y - .5))]; M.quad('wall' if y - g_ > 1.2 else 'bank', *(s_ if np.cross(s_[1] - s_[0], s_[2] - s_[0]) @ [np.sin(a), 0, np.cos(a)] > 0 else s_[::-1]))
+print('철교 밑에서 끊긴 길', sorted(set(DROP))); print('건널목을 못 둔 곳', dict(why), sorted(bad_)); print('모퉁이', caps, '· 고가로 바꾼 길', sorted(over_))
 rinf = np.array(rinf)
 print('실제 도로 %.0f km · 건널목 %d · 철교 밑 %d 조각 · 자리' % (rk / 1000, len(XS), under), sorted((int(x[0]), RD[x[1]][1]) for x in XS))
 RT = cKDTree(rpts)
@@ -684,13 +713,13 @@ for f in area:
                 if dt > 330 or K[i] or allr.query(np.vstack([q, p]))[0].min() < 9.5 or RT0.query(np.vstack([q, p]))[0].min() < 9.5 or any(wetp(v_) for v_ in q): continue
                 gs = grid_(u, 4); gs = np.vstack([gs, q]); y = gtri(gs)
                 if np.ptp(y) > 1.8: continue
-                mt = ('rice', 'rice2', 'rice3', 'stub', 'leaf')[main_ if pr2.random() < .38 else pr2.choice(5, p=[.3, .26, .2, .14, .1])]; h = {'stub': .14, 'leaf': .4}.get(mt, .62); lv_ = float(y.max()) + .1; cg = int(i) // 100; M, O = tw(cg, p); npd += 1; PDY.append(u)
+                mt = ('rice', 'rice2', 'rice3', 'stub', 'leaf')[main_ if pr2.random() < .38 else pr2.choice(5, p=[.3, .26, .2, .14, .1])]; mt = 'pool' if mt == 'stub' else mt; h = {'pool': .04, 'leaf': .45}.get(mt, .42); lv_ = float(y.max()) + .1; cg = int(i) // 100; M, O = tw(cg, p); npd += 1; PDY.append(u)
                 q = q if Polygon(q).exterior.is_ccw else q[::-1]; up3 = lambda q, y: np.c_[q[:, 0] - O[0], np.full(len(q), y - O[1]), q[:, 1] - O[2]]
                 for ring_, top_, bot, m1, m2 in ((q, lv_ + .22, None, 'bank', 'bank'), (np.array(u.buffer(-.6, join_style='mitre').exterior.coords)[:-1] if u.buffer(-.6, join_style='mitre').geom_type == 'Polygon' else None, lv_ + .22 + h, lv_ + .2, mt, 'stem' if h > .3 else mt)):
                     if ring_ is None or len(ring_) < 3: continue
                     ring_ = ring_ if Polygon(ring_).exterior.is_ccw else ring_[::-1]; pg = Polygon(ring_)
                     tr_ = [np.array(t_.exterior.coords)[:3] for t_ in shapely.constrained_delaunay_triangles(pg).geoms]
-                    for t_ in tr_: v = up3(t_, top_); v = v if np.cross(v[1] - v[0], v[2] - v[0])[1] > 0 else v[::-1]; M.tri(m1, list(v), np.tile([0, 1, 0], (3, 1)))
+                    for t_ in tr_: v = up3(t_, top_); v = v if np.cross(v[1] - v[0], v[2] - v[0])[1] > 0 else v[::-1]; M.tri(m1, list(v), np.tile(CUP if m1 in CROPS else [0, 1, 0], (3, 1)))
                     A = up3(ring_, top_); B = up3(ring_, 0.); B[:, 1] = (gtri(ring_) - .4 - O[1]) if bot is None else bot - O[1]; mid = up3(ring_.mean(0)[None], top_)[0]
                     for j in range(len(ring_)):
                         k_ = (j + 1) % len(ring_); v = [A[j], A[k_], B[k_], B[j]]; ou = (A[j] + A[k_]) / 2 - mid; n__ = np.cross(v[1] - v[0], v[2] - v[0]); M.quad(m2, *(v if n__ @ np.array([ou[0], 0, ou[2]]) > 0 else v[::-1]))
@@ -710,9 +739,9 @@ for i in range(4, len(P) - 4, 3):
             if y.max() - y.min() > 1.5 or allr.query(fl)[0].min() < 15 or WC.query(fl)[0].min() < 13 or WT_.query(fl)[0].min() < 9 or bump(p, 15) or wetp(p) or len(PT_.query(Polygon(fl[[0, 2, 8, 6]]).buffer(3), 'intersects')): continue
             if cen and min(np.hypot(a_ - p[0], b_ - p[1]) for a_, b_ in cen[-40:]) < 22: continue
             if TP.query(p)[0] < e - 6: continue                # 굽은 선로 안쪽에서 겹치지 않게
-            cen.append(tuple(p)); cg = i // 100; M, O = tw(cg, p); hi = Z[i] - SEA > 450; mt = rng.choice(['rice', 'rice2', 'stub', 'leaf', 'soil'], p=[.08, .12, .2, .4, .2] if hi else [.42, .24, .14, .12, .08]); h = {'rice': .75, 'rice2': .75, 'stub': .22, 'leaf': .4, 'soil': .22}[mt]; v = np.dstack([q[..., 0] - O[0], y + h - O[1], q[..., 1] - O[2]]); nf += 1
+            cen.append(tuple(p)); cg = i // 100; M, O = tw(cg, p); hi = Z[i] - SEA > 450; mt = rng.choice(['rice', 'rice2', 'stub', 'leaf', 'soil'], p=[.08, .12, .2, .4, .2] if hi else [.42, .24, .14, .12, .08]); h = {'rice': .5, 'rice2': .5, 'stub': .3, 'leaf': .45, 'soil': .22}[mt]; v = np.dstack([q[..., 0] - O[0], y + h - O[1], q[..., 1] - O[2]]); nf += 1
             for a in (0, 1):
-                for b_ in (0, 1): f = [v[a, b_], v[a + 1, b_], v[a + 1, b_ + 1], v[a, b_ + 1]]; f = f if np.cross(f[1] - f[0], f[2] - f[0])[1] > 0 else f[::-1]; M.tri(mt, [f[0], f[1], f[2], f[0], f[2], f[3]], np.tile([0, 1, 0], (6, 1)))
+                for b_ in (0, 1): f = [v[a, b_], v[a + 1, b_], v[a + 1, b_ + 1], v[a, b_ + 1]]; f = f if np.cross(f[1] - f[0], f[2] - f[0])[1] > 0 else f[::-1]; M.tri(mt, [f[0], f[1], f[2], f[0], f[2], f[3]], np.tile(CUP if mt in CROPS else [0, 1, 0], (6, 1)))
             ring = [v[0, 0], v[0, 1], v[0, 2], v[1, 2], v[2, 2], v[2, 1], v[2, 0], v[1, 0]]; mid = v[1, 1]
             for a, b_ in zip(ring, ring[1:] + ring[:1]):
                 f = [a, b_, b_ - [0, h + .5, 0], a - [0, h + .5, 0]]; f = f if np.cross(f[1] - f[0], f[2] - f[0]) @ (a - mid) > 0 else f[::-1]; M.quad('stem' if h > .3 else mt, *f)
@@ -779,6 +808,21 @@ for i in range(0, len(P), 4):
     a, b_ = (next((v_ for v_ in (spot(i, tr, s_, 24, False), spot(i, tr, s_, 40, True)) if v_ is not None), None) for s_ in (-1, 1))
     if a is None or b_ is None: mast += [0, 0, 0, last * 3.15]; cnt['없음'] += 1; continue
     mast += [2, a, b_, a if last < 0 else b_]; cnt['문형'] += 1
+# 철교 기둥: 30 m 까지는 양 끝 교대만 (track.jbl) · 더 길면 20 m 안팎마다 세우되 밑의 길 · 다른 선로를 피해 앞뒤로 옮김 (칸 번호마다 1 + 칸 안의 자리 · 0 = 없음)
+pier = np.zeros(len(P)); e_ = np.flatnonzero(np.diff(np.r_[0, (K == 1).astype(int), 0])); up_ = lambda x: (P[min(int(x), len(P) - 2)] * (1 - x % 1) + P[min(int(x), len(P) - 2) + 1] * (x % 1)); np_, mv_, no_ = 0, 0, []; wm_ = rinf[:, 3] / 2; BRY = cKDTree(BRN[:, :2])
+def blocked(x, i0):
+    p = up_(x); l_ = left(min(int(x), len(P) - 1)); a = np.array([p + l_ * o for o in np.linspace(-2.3, 2.3, 7)]); d_, j_ = RPT.query(a, k=12)
+    if (d_ < wm_[np.minimum(j_, len(wm_) - 1)] + 1.3).any(): return True
+    if any((abs(j - x) > 20) and np.hypot(*(P[j] - p)) < 5.5 for j in GT_.query_ball_point(p, 5.5)): return True
+    return bool(BRY.query(p)[0] < 4.5 and zt(p, -99., 1e3)[0] < Z[int(x)] - 3)
+for a, b_ in zip(e_[::2], e_[1::2]):
+    if b_ - a <= 3: continue
+    n_ = int(np.ceil((b_ - a) / 2.2))
+    for m_ in range(1, n_):
+        x0 = a + (b_ - a) * m_ / n_; c_ = [x0 + s * o for o in np.arange(0, .95, .1) for s in (1, -1)]; c_ = [x for x in c_ if a + .6 < x < b_ - .6 and pier[int(x)] == 0 and not blocked(x, a)]
+        if not c_: no_.append((int(x0), b_ - a)); continue
+        pier[int(c_[0])] = round(1 + c_[0] % 1, 2); np_ += 1; mv_ += abs(c_[0] - x0) > .05
+json.dump([int(v) if v == int(v) else float(v) for v in pier], open(os.path.join(PRJ, 'data', 'pier.json'), 'w'), separators=(',', ':')); print('철교', len(e_) // 2, '기둥', np_, '옮긴 것', mv_, '세울 자리가 없어 건너뛴 것', no_)
 json.dump(mast, open(os.path.join(PRJ, 'data', 'mast.json'), 'w'), separators=(',', ':')); print('전주', dict(cnt), '가장 넓은 문형 %.0f m' % max([mast[k + 2] - mast[k + 1] for k in range(0, len(mast), 4) if mast[k] == 2] + [0]))
 # ── 굴로 들어가는 측선 (솔안터널 · 태백선) = 갱문 · 노선에서 멀어져 자른 측선 = 차막이 ──
 nm_ = 0; mouth_ = set()

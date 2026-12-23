@@ -46,6 +46,7 @@ func around(int g){
     tk.span(max(0, a), min(tn.n, b));
     if [tk.under == 1]{ tk.sink(1); }
     if [tn.way == 1]{ pl.plantTo(max(0, a), b + 25); } else{ pl.plantTo(max(0, a - 25), b); }
+    pl.mist(g);
     tk.plugs(floor(st.spot()), st.far());
 }
 int wide = 1;                         // 전체 화면
