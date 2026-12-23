@@ -94,6 +94,7 @@ def rails(P, GAP=4.0):
     C = main_curve(P); T = cKDTree(C); tg = np.gradient(C, axis=0); tg /= np.hypot(*tg.T)[:, None]; nr = np.c_[tg[:, 1], -tg[:, 0]]; adj = collections.defaultdict(set)
     U = np.concatenate([warp(xz(shapely.get_coordinates(shapely.segmentize(shapely.geometry.shape(f['geometry']), 2)))) for f in feats('p_tunnel.geojson')]); U = U[T.query(U)[0] > 2.6]; U = cKDTree(U); MOUTH.clear()      # 본선이 아닌 굴 (솔안터널 등) = 땅 위에 놓지 않음
     for f in feats('p_rail.geojson'):
+        if '강삭' in (f['properties'].get('name') or ''): continue      # 관광용 강삭철도 (뒷날 생김)
         g = f['geometry']
         for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
             q = [tuple(p) for p in warp(xz(c)).round(1)]
@@ -130,3 +131,54 @@ def rails(P, GAP=4.0):
         q = q + nr[j] * (s * nd.gaussian_filter1d(push, 1))[:, None]; q[0], q[-1] = a, e; moved += (push > .3).sum() * 5; res.append((q.round(1), False))
     print('선로 가닥 %d · 본선 %d · 본선에서 비켜 놓은 측선 %d m' % (len(res), sum(m for _, m in res), moved))
     return res
+LIM = 900.                                                # 본선에서 갈라져 나가는 노선을 이만큼까지 이음 (흐림이 950 m 부터라 그 뒤는 안 보임)
+def branches(P, Z, K, rs, wet):
+    """본선에서 60 m 넘게 멀어지는 가닥 (중앙선 · 경북선 · 태백선 · 삼척선 …) 을 10 m 점으로 나누고 제 높이를 셈 → [x, z, y, 기울기, 방위, 다리, 본선 거리, 번호]
+       본선 60 m 안은 본선 높이 · 그 밖은 땅을 따라 완만하게 (30 ‰ 안쪽으로 당김) · 나란한 선로는 같은 높이 · 땅이 14 m 넘게 높으면 굴 = 거기서 끝"""
+    C = main_curve(P); T = cKDTree(C); tp = cKDTree(P); hd = np.gradient(P, axis=0); br = np.nonzero(np.hypot(*np.diff(P, axis=0).T) > 15)[0]; sl = np.gradient(nd.gaussian_filter1d(Z, 1)) / STEP
+    for b in br: hd[b] = P[b] - P[b - 1]; hd[b + 1] = P[b + 2] - P[b + 1]; sl[max(b - 4, 0):b + 6] = 0
+    hd /= np.hypot(*hd.T)[:, None]; pts, key, E, ln = [], {}, [], []
+    def node(p, share):
+        k = tuple(np.round(p, 1))
+        if share and k in key: return key[k]
+        pts.append(p); n = len(pts) - 1
+        if share: key[k] = n
+        return n
+    for li, (c, m) in enumerate(rs):
+        if m: continue
+        c = np.asarray(c, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]; t = np.linspace(0, d[-1], max(2, int(round(d[-1] / STEP)) + 1)); q = np.stack([np.interp(t, d, c[:, j]) for j in (0, 1)], 1); dm = T.query(q)[0]
+        prev = None; low = dm.max() < 60; it_ = tp.query(q)[1]      # 역 구내의 짧은 측선도 함께 (이미 놓인 침목은 3 단계에서 거름)
+        for k, p in enumerate(q):
+            if dm[k] > LIM or low and K[it_[k]] == 'T': prev = None; continue
+            n = node(p, k in (0, len(q) - 1))
+            if prev is not None and prev != n: E.append((prev, n)); ln.append(li)
+            prev = n
+    X = np.array(pts); E = np.array(E); n = len(X); L = np.maximum(np.hypot(*(X[E[:, 1]] - X[E[:, 0]]).T), 1.); dm = T.query(X)[0]; i = tp.query(X)[1]; h = dem(X); w8 = wet(X)
+    near = (dm < 60) & ((K[i] != 'T') | (dm < 20)); y0 = Z[i] + sl[i] * np.clip(np.einsum('ij,ij->i', X - P[i], hd[i]), -6, 6)
+    A = sp.csr_matrix((np.r_[-1 / L, 1 / L], (np.r_[np.arange(len(E))] .tolist() * 2, np.r_[E[:, 0], E[:, 1]])), (len(E), n))      # 마디의 기울기
+    nb = [[] for _ in range(n)]
+    for e, (a, b) in enumerate(E): nb[a].append(e); nb[b].append(e)
+    r, c, v = [], [], []; k = 0
+    for a in range(n):                                    # 이어지는 두 마디의 기울기 차 = 굽이 (분기점은 가장 곧은 쌍)
+        for x in range(len(nb[a])):
+            for y in range(x):
+                u = [X[E[e][0] + 0] + X[E[e][1]] - 2 * X[a] for e in (nb[a][x], nb[a][y])]
+                if u[0] @ u[1] > -.8 * np.hypot(*u[0]) * np.hypot(*u[1]): continue
+                sg = [1 if E[e][0] == a else -1 for e in (nb[a][x], nb[a][y])]; r += [k, k]; c += [nb[a][x], nb[a][y]]; v += [sg[0], sg[1]]; k += 1
+    B = sp.csr_matrix((v, (r, c)), (k, len(E))) @ A; pr = cKDTree(X).query_pairs(8., output_type='ndarray'); es = {tuple(sorted(e)) for e in E.tolist()}; pr = np.array([q for q in pr.tolist() if tuple(sorted(q)) not in es]).reshape(-1, 2)
+    Q = sp.csr_matrix((np.r_[np.ones(len(pr)), -np.ones(len(pr))], (np.r_[np.arange(len(pr)), np.arange(len(pr))], pr.T.ravel())), (len(pr), n)); wd = np.where(w8, .05, 1.); wf = np.where(near, 1e4, 0); gs = np.zeros(len(E)); ge = np.full(len(E), 1.); wh = wd.copy()
+    for it in range(30):
+        M = sp.diags(wh + wf) + 4e5 * B.T @ B + A.T @ sp.diags(ge) @ A + 3 * Q.T @ Q; z = spsolve(M.tocsc(), wh * h + wf * y0 + A.T @ (ge * gs)); g = A @ z; gs = np.clip(g, -.028, .028); ge = np.where(np.abs(g) > .028, np.minimum(ge * 2, 1e7), ge); wh = wd / np.maximum(1, np.abs(z - h) / 5)
+    tun = (h - z > 14) & (dm > 60); ok = ~tun; G = sp.coo_matrix((ok[E[:, 0]] & ok[E[:, 1]], (E[:, 0], E[:, 1])), (n, n))
+    from scipy.sparse.csgraph import connected_components
+    lb = connected_components(G, directed=False)[1]; good = {l for l in lb[near & ok]}; keep = ok & np.isin(lb, list(good))
+    rd = [cKDTree(X[keep])] if keep.any() else []; out = []
+    for a in np.nonzero(keep)[0]:
+        es_ = nb[a]; e = max(es_, key=lambda e: L[e]) if es_ else None
+        if e is None: continue
+        v = X[E[es_[0]][1]] - X[E[es_[0]][0]]
+        if len(es_) == 2: u = [X[E[e][1]] - X[E[e][0]] for e in es_]; v = u[0] / np.hypot(*u[0]) + np.sign(u[0] @ u[1]) * u[1] / np.hypot(*u[1])
+        v = v / np.hypot(*v); gr = float(np.mean([g[e] * np.sign((X[E[e][1]] - X[E[e][0]]) @ v) for e in es_])); out.append([X[a, 0], X[a, 1], z[a], gr, np.degrees(np.arctan2(*v)), float(w8[a] or z[a] - h[a] > 7), dm[a], i[a]])
+    mo = [(X[a].tolist(), X[b].tolist()) for e in E for a, b in (e, e[::-1]) if keep[a] and tun[b]]
+    print('분기 노선 점 %d · 가장 가파름 %.1f ‰ · 95%% %.1f ‰ · 땅과의 차 %.1f ~ %.1f · 다리 점 %d · 굴 %d' % (len(out), np.abs(g).max() * 1e3, np.percentile(np.abs(g), 95) * 1e3, (z - h)[keep].min(), (z - h)[keep].max(), sum(o[5] for o in out), len(mo)))
+    return np.array(out), mo
