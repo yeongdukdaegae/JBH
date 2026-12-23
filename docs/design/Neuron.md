@@ -324,7 +324,7 @@ scikit-learn 에 들어 있는 공개 데이터 (내려받기 없음) 로 Neuron
 
 | 비교 | 데이터 | 결과 |
 |---|---|---|
-| 최소 제곱 (10열 · 11항) 계수 · 표준오차 · p · R² · F · AIC · BIC | diabetes 442줄 | statsmodels 와 최대 상대 오차 3.4e-6 (print 의 유효 숫자 6자리 한계) |
+| 최소 제곱 (10열 · 11항) 계수 · 표준오차 · p · R² · F · AIC · BIC | diabetes 442줄 | statsmodels 와 최대 상대 오차 3.4e-6 (그때 print 가 유효 숫자 6자리였음 · 지금은 12자리) |
 | 같은 모델의 HC3 표준오차 · Wald F | diabetes | 최대 3.0e-6 |
 | 2차 + 교호작용 (9열 · 55항) | diabetes (sex 제외) | 최대 4.6e-6 |
 | 최소 제곱 5겹 CV R² | diabetes | Neuron 0.472 ± 0.074 · scikit-learn 0.489 ± 0.100 |
@@ -345,7 +345,7 @@ scikit-learn 에 들어 있는 공개 데이터 (내려받기 없음) 로 Neuron
 - **결측값 채우기 없음**: 빈칸 · NA 줄은 버림.
 - **해석**: 순열 중요도만 (부분 의존 · SHAP 없음).
 - **최적화 설정**: Adam 고정 · 배우는 속도 일정 없음 · 드롭아웃 없음. **한 스레드 · CPU 만**.
-- **출력 정밀도**: `print` 는 유효 숫자 6자리. 더 많은 자리는 `exportModel` (17자리) 로.
+- **출력 정밀도**: `print` 는 유효 숫자 12자리. 더 많은 자리는 `exportModel` (17자리) 로.
 - **JawBreaker Lite (웹 에디터)**: 아직 없음 → Lite 에서 `Use Neuron` 은 오류.
 
 다음 후보 (연구용 우선 차례):

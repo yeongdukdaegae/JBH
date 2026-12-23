@@ -94,6 +94,7 @@
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
+//                                a float prints 12 significant digits (0.1 + 0.2 → 0.3 · computed with about 16) · for fewer: round(x * 100) / 100
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)

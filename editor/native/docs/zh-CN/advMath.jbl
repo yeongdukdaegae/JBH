@@ -51,7 +51,7 @@
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 精确到 71 位
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 相对误差约 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 用 256 位计算 · 结果为 quatro (放进 float 变量则舍入为 double)
-//   · 矩阵 · comp 也用 256 位: 每个成分 · 部分都带一个 256 位影子 (double 为舍入值 · 输出仍为 6 位)
+//   · 矩阵 · comp 也用 256 位: 每个成分 · 部分都带一个 256 位影子 (double 为舍入值 · 输出为 12 位)
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (对称) · A \ b · 矩阵字面量 [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 字面量
 //       取出: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (放进 float 变量则为 double)

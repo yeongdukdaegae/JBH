@@ -263,15 +263,16 @@ static void strip0(char *s) {
     size_t L = strlen(s); while (L && s[L-1] == '0') s[--L] = 0;
     if (L && s[L-1] == '.') s[--L] = 0;
 }
+#define FDIG 12   /* 출력의 유효 숫자 (0.11.1 · 전에는 6): 적은 값은 그대로 보이고 0.1 + 0.2 의 계산 찌꺼기는 보이지 않을 만큼 · 저장 (JSON · JWST) 은 num_str 이라 끝자리까지 정확 */
 char *fmt_float(double x) {
     if (isnan(x)) return jb_strdup("nan");
     if (isinf(x)) return jb_strdup(x < 0 ? "-inf" : "inf");
     if (x == 0) return jb_strdup(signbit(x) ? "-0" : "0");
-    char e[64]; snprintf(e, sizeof e, "%.5e", x);
+    char e[64]; snprintf(e, sizeof e, "%.*e", FDIG - 1, x);
     char *ep = strchr(e, 'e'); int X = atoi(ep + 1); *ep = 0;
     char buf[400];
-    if (X < -4 || X >= 6) { strip0(e); int a = abs(X); snprintf(buf, sizeof buf, "%se%c%s%d", e, X < 0 ? '-' : '+', a < 10 ? "0" : "", a); return jb_strdup(buf); }
-    int dig = 5 - X; if (dig > 100) dig = 100; if (dig < 0) dig = 0;
+    if (X < -4 || X >= 15) { strip0(e); int a = abs(X); snprintf(buf, sizeof buf, "%se%c%s%d", e, X < 0 ? '-' : '+', a < 10 ? "0" : "", a); return jb_strdup(buf); }
+    int dig = FDIG - 1 - X; if (dig < 0) dig = 0;
     snprintf(buf, sizeof buf, "%.*f", dig, x); strip0(buf);
     return jb_strdup(buf);
 }

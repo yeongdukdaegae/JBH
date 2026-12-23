@@ -3362,13 +3362,13 @@ function buildProgram(files,mainPath){
 }
 
 /* ---------- runtime ---------- */
-function fmtFloat(x){
+function fmtFloat(x){   // 유효 숫자 12자리 (0.11.1 · 전에는 6) — 엔진의 fmt_float (runtime/src/value.c) 와 같은 규칙
   if(!isFinite(x))return isNaN(x)?'nan':x<0?'-inf':'inf';
   if(x===0)return Object.is(x,-0)?'-0':'0';
-  const [m,ex]=x.toExponential(5).split('e');const X=parseInt(ex,10);
+  const [m,ex]=x.toExponential(11).split('e');const X=parseInt(ex,10);
   const strip=s=>s.includes('.')?s.replace(/0+$/,'').replace(/\.$/,''):s;
-  if(X<-4||X>=6){const a=Math.abs(X);return strip(m)+'e'+(X<0?'-':'+')+(a<10?'0'+a:a);}
-  return strip(x.toFixed(5-X));
+  if(X<-4||X>=15){const a=Math.abs(X);return strip(m)+'e'+(X<0?'-':'+')+(a<10?'0'+a:a);}
+  return strip(x.toFixed(Math.max(0,11-X)));
 }
 function fmtMat(m){
   const rows=[];

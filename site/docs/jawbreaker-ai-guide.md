@@ -338,6 +338,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
+//                                a float prints 12 significant digits (0.1 + 0.2 → 0.3 · computed with about 16) · for fewer: round(x * 100) / 100
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)
@@ -2779,7 +2780,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e to 71 digits
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · relative error about 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b compute at 256 bits · the result is a quatro (into a float variable it rounds to double)
-//   · matrices and comp are 256-bit too: each element and part carries a 256-bit shadow (the double is rounded · printing stays 6 digits)
+//   · matrices and comp are 256-bit too: each element and part carries a 256-bit shadow (the double is rounded · printing shows 12 digits)
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (symmetric) · A \ b · matrix literals [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · literals 0.1 + 0.2i
 //       to read: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (into a float variable it is a double)

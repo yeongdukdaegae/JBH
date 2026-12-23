@@ -346,6 +346,7 @@ run{
 //
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
+//                                float 출력은 유효 숫자 12자리 (0.1 + 0.2 → 0.3 · 계산은 약 16자리) · 줄이려면 round(x * 100) / 100
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
 //   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
@@ -1149,7 +1150,7 @@ run{
 //   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 를 71자리까지
 //   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 상대 오차 약 1e-68)
 //   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 가 256비트로 계산 · 결과는 quatro (float 변수에 넣으면 double 로 반올림)
-//   · 행렬 · comp 도 256비트: 성분 · 부분마다 256비트 그림자를 같이 들고 다님 (double 은 반올림 · 출력은 그대로 6자리)
+//   · 행렬 · comp 도 256비트: 성분 · 부분마다 256비트 그림자를 같이 들고 다님 (double 은 반올림 · 출력은 12자리)
 //       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (대칭) · A \ b · 행렬 글자 [0.1, … ] · m[i, j] = q;
 //       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 글자
 //       꺼내기: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 변수에 넣으면 double)

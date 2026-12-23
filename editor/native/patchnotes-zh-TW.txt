@@ -20,6 +20,7 @@
 - JWST 儲存格式: 存放文字的小型格式 data{ w:ramen/n:3; w:trailer/n:1 } — 空格 = 換行 · 一項可放多個資料 · <n) 換行 · 自動書寫 jaw.addJWST("id", "w:%word%/n:%n%") · jaw.setJWST · loadJWST · genJWST · readJWST("id/1/w", int) as v (不寫型別 = 變數的型別 → 同一個 1 可當 int · bit · string) · countJWST · hasJWST · textJWST
 - JWST 插槽: { } 可巢狀 data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen} } · 刪除後編號不變 (留空號) · 用 #名稱 直接取 readJWST("id/#ramen/w") as v · setJWST("id/1/3/k", 值) 修改一個欄 · 新命令 jaw.removeJWST · packJWST · nextJWST · placeJWST · 帶縮排儲存 genJWST("a.jwst", "id", 4) · textJWST("id", 4)
 - JawDev: 輸入 .jwst 時自動縮排 — { 連同右括號一起展開, ; 換到下一行, } 跳過右括號 · 新檔案類型 .jwst
+- float 輸出改為 12 位有效數字 (以前為 6): 114514.191919 曾顯示為 114514, 1234567 曾顯示為 1.23457e+06 · 要更短用 round(x * 100) / 100
 - 特殊函數: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 位 · dfc · lim · taylor 中也可用) · e^(−x²) 的不定積分以 erf 給出
 - 接受複數的 sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 位計算快了數倍 (除法约 15 倍 · 結果到最後一位都相同)

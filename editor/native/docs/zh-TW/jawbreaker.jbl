@@ -94,6 +94,7 @@
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
+//                                float 輸出 12 位有效數字 (0.1 + 0.2 → 0.3 · 計算約 16 位) · 要更短: round(x * 100) / 100
 //   型別 名稱; · 型別 名稱 = 值;      簡寫 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定義的型別用 var … call)
 //   名稱 = 值;
 //   a % b                        餘數 — 7 % 3 → 1 · 小數也可以 (7.5 % 2 → 1.5) · 除以 0 是執行錯誤 · 例: if [tick % 180 == 0]{ }   (60 fps 時每 3 秒)
