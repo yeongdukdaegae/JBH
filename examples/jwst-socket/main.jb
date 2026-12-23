@@ -46,4 +46,9 @@ run{
     jaw.genJWST("out/text-indent.jwst", "t", 4);
     print("7. " + jaw.textJWST("t"));
     print(jaw.textJWST("t", 4));
+
+    // 8. 큰 파일은 담지 않고 열어 필요한 항목만 읽기 (읽는 명령은 그대로 · 고치려면 loadJWST)
+    jaw.openJWST("out/text.jwst", "big");
+    print("8. 항목 " + jaw.countJWST("big") + "개 · 1번만 보기 " + jaw.textJWST("big/1"));
+    jaw.closeJWST("big");
 }

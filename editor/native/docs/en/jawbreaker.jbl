@@ -503,10 +503,13 @@
 //   jaw.setJWST("id/1/3/k", "food");       add or change one field (the value as is) · on a socket: rewrite its contents
 //   jaw.removeJWST("id/1/3");              remove a socket or field (leaves a gap)   jaw.packJWST("id") renumber from 1
 //   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      file → id (%variable% in the file is replaced too) · id → file · a last number indents: genJWST("a.jwst", "id", 4) (without it: compact)
+//   jaw.openJWST("big.jwst", "id");   jaw.closeJWST("id");      open a big file without storing it: only the position of each outermost item is noted, and an item is read when you ask for it (128 MB file = 12 MB of memory)
+//                                    · the reading commands stay the same: readJWST("id/5000/1/w") · countJWST · nextJWST · hasJWST · placeJWST · textJWST("id/5000", 4) · "id/#name" finds names of outermost items only
+//                                    · read only (use loadJWST to change) · %variables% in the file keep the value from when it was opened · a mistake inside an item is an error when that item is read
 //   jaw.readJWST("id/1/3/w"[, type]) as variable;    place = document / socket numbers / field · "id/#name/w" · without a field: compound
 //                                    · type = the one you write → the typeSet type → the variable's type: the same 1 can be read as int, bit, string …
 //                                    · a mismatch is an error (int but 0.1)
-//   jaw.countJWST("id") · ("id/1") sockets inside   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text · textJWST("id", 4) indented
+//   jaw.countJWST("id") · ("id/1") sockets inside   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text · textJWST("id", 4) indented · textJWST("id/1", 4) one socket
 //   jaw.nextJWST("id/1", n) → the next existing number after n (0 = none · loops over gaps)   jaw.placeJWST("id/#name") → "id/1/3"
 //
 // ── Libraries (.jbl, lib/ folder) ──────

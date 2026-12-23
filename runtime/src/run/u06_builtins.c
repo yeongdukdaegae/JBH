@@ -92,6 +92,7 @@ static int noWritePath(const char *p) {
     return !strcasecmp(x, ".jb") || !strcasecmp(x, ".jbl") || !strcasecmp(x, ".jbs") || !strcasecmp(x, ".jbx");
 }
 static int writeOutB(const char *path, const unsigned char *b, size_t n) {   /* 1 = 파일에 씀 */
+    jwst_touched(path);
     int k = -1; for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, path)) k = i;
     if (k < 0) { outs = jb_realloc(outs, sizeof(Out) * (nouts + 1)); k = nouts++; outs[k].path = jb_strdup(path); outs[k].text = NULL; }
     free(outs[k].text); outs[k].text = jb_alloc(n + 1); if (n) memcpy(outs[k].text, b, n); outs[k].text[n] = 0; outs[k].len = n;

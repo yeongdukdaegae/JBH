@@ -21,6 +21,7 @@
 - JWST 소켓: { } 를 겹쳐 담음 data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen} } · 지워도 바뀌지 않는 번호 (결번) · #이름 으로 바로 가기 readJWST("id/#ramen/w") as v · setJWST("id/1/3/k", 값) 칸 하나 바꾸기 · 새 명령 jaw.removeJWST · packJWST · nextJWST · placeJWST · 저장할 때 들여쓰기 genJWST("a.jwst", "id", 4) · textJWST("id", 4)
 - JawDev: .jwst 를 치는 대로 들여 씀 — { 를 치면 닫는 괄호까지 펼쳐지고 ; 는 다음 줄로, } 는 닫는 괄호로 넘어감 · 새 파일 유형 .jwst
 - float 출력이 유효 숫자 12자리 (전에는 6): 114514.191919 가 114514 로 · 1234567 이 1.23457e+06 으로 보이던 것 · 짧게 보이려면 round(x * 100) / 100
+- 큰 JWST 를 부분만 읽기: jaw.openJWST("a.jwst", "id") 는 파일을 담지 않고 항목의 자리만 적어 둠 → 읽는 명령은 그대로, 가리킨 항목만 읽음 (128 MB 파일: 메모리 922 MB → 12 MB · 여는 데 0.5 초) · jaw.closeJWST("id") · 소켓 하나만 보기 jaw.textJWST("id/5000", 4)
 - 특수함수: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 비트 · dfc · lim · taylor 에서도) · e^(−x²) 의 부정적분이 erf 로 나옴
 - 복소수를 받는 sin · cos · tan (도 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256비트 계산이 몇 배 빨라짐 (나눗셈 약 15 배 · 결과는 마지막 비트까지 같음)

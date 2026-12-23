@@ -573,7 +573,7 @@ static int refs(Node *n, Info *v) {
     if (!n) return 0;
     if (refsD > 400) return 1;   /* 너무 깊음 = 건드린다고 봄 */
     if (n->info == v || n->asInfo == v || n->jinfo == v) return 1;
-    if (n->k == N_CALL && n->name && !strcmp(n->name, "loadJWST")) return 1;   /* 파일 속 %이름% 이 어느 변수든 읽을 수 있음 */
+    if (n->k == N_CALL && n->name && (!strcmp(n->name, "loadJWST") || !strcmp(n->name, "openJWST"))) return 1;   /* 파일 속 %이름% 이 어느 변수든 읽을 수 있음 */
     if (n->k != N_CALL && n->name && !strcmp(n->name, v->name)) return 1;
     if ((n->asName && !strcmp(n->asName, v->name)) || (n->jname && !strcmp(n->jname, v->name))) return 1;
     refsD++; int r = 0;

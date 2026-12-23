@@ -21,6 +21,7 @@ Added
 - JWST sockets: nested { } data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen} } · numbers that stay the same after a removal · direct access by #name: readJWST("id/#ramen/w") as v · setJWST("id/1/3/k", value) changes one field · new commands jaw.removeJWST · packJWST · nextJWST · placeJWST · indented output genJWST("a.jwst", "id", 4) · textJWST("id", 4)
 - JawDev: .jwst files indent as you type — { opens out with its closing brace, ; goes to the next line, } moves past the closing brace · new file type .jwst
 - floats print 12 significant digits (was 6): 114514.191919 no longer shows as 114514, nor 1234567 as 1.23457e+06 · for fewer digits use round(x * 100) / 100
+- Read big JWST files in parts: jaw.openJWST("a.jwst", "id") notes only where each item is instead of storing the file → the same reading commands read just the item you name (128 MB file: 922 MB → 12 MB of memory · opens in 0.5 s) · jaw.closeJWST("id") · view one socket with jaw.textJWST("id/5000", 4)
 - Special functions: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256-bit · also in dfc · lim · taylor) · the antiderivative of e^(−x²) comes out as erf
 - sin · cos · tan (degrees · Rad) · sinh · cosh · tanh · ln · sqrt accept complex values → comp
 - 256-bit math is several times faster (division about 15× · results identical to the last bit)

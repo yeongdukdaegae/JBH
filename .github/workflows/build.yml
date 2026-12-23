@@ -621,6 +621,13 @@ jobs:
           jdh build exe JkGame -o jkx 2>&1 | tail -1
           ./jkx --no-box < /dev/null > jk-c.txt 2>&1 || true
           grep -v '^📂\|^💾' jk.txt > jk-a.txt; grep -v '^📂\|^💾' jk-c.txt > jk-b.txt; diff jk-a.txt jk-b.txt || { echo "✖ JWST 소켓: 컴파일한 EXE 결과가 다름"; exit 1; }
+          jdh new project JoGame && cp tests/fixtures/jwst-open.jb JoGame/main.jb && cp tests/fixtures/jwst-open.jwst JoGame/ && cp tests/fixtures/jwst-open.jwst .
+          (cd JoGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee jo.txt
+          for e in 'open 5 1 1{l:en/{w:We/s:1}{w:ate/s:1}#ramen{w:ramen/s:0.61}}~2#pop{w:popcorn/l:en}~3{{w:I/s:1}{w:it/s:0.5}}~9#x</)y{w:<{)가나<n)z}~10#last{w:끝}~' 'read ramen 0.5 o/10/word' 'sock [["id","pop"],["word","popcorn"],["lang","en"]] 390' 'has 1100010' 'indent {~  l:en/~  {w:We/s:1}~  {w:ate/s:1}~  #ramen{w:ramen/s:0.61}~} #ramen{w:ramen/s:0.61} 1' 'big 2999 4501498 b2999 b/2999 00' 'close 01' 'over {w:new}' 'stale'; do grep -qxF -- "$e" jo.txt || { echo "✖ JWST 부분 읽기: $e"; exit 1; }; done
+          grep -qF "openJWST 로 다시 여십시오" jo.txt || { echo "✖ 바뀐 파일을 알리지 않음"; exit 1; }
+          rm -rf JoGame/out; jdh build exe JoGame -o jox 2>&1 | tail -1
+          ./jox --no-box < /dev/null > jo-c.txt 2>&1 || true
+          grep -v '^📂\|^💾\|^📖' jo.txt > jo-a.txt; grep -v '^📂\|^💾\|^📖' jo-c.txt > jo-b.txt; diff jo-a.txt jo-b.txt || { echo "✖ JWST 부분 읽기: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) quatro (256비트 실수) · avM.setQuatroMode — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

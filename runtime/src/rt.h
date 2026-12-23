@@ -97,6 +97,7 @@ const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" =
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 extern Env *PUB;   /* public 변수 */
 int jwst_stmt(Node *c, Env *env); Value jwst_val(Node *e, Env *env);   /* jaw.setJWST … (jwst.c) */
+void jwst_touched(const char *path);   /* 이 실행이 파일을 새로 씀 → 그 파일을 연 openJWST 문서는 다시 열어야 함 */
 const unsigned char *rt_read_bytes(const char *path, size_t *len);
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);

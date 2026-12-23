@@ -95,7 +95,7 @@ jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	안전한 난�
 jawbreaker	runId	func	() → string	runId()	지금 run 의 id (run call 이름 · 없으면 고정 16진수 xxxx-xxxx-xxxx-xxxx)
 jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 소켓 수 (id/1 = 그 안의 수)
 jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 에 그 자리가 있으면 1
-jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	담아 둔 것을 JWST 글로 (indent = 들여 쓸 칸 수 · 빼면 붙여 씀)
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	담아 둔 것이나 소켓 하나 ("id/1") 를 JWST 글로 (indent = 들여 쓸 칸 수 · 빼면 붙여 씀)
 jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	다음에 있는 소켓의 번호 (없으면 0 · 결번을 건너뜀)
 jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	#id 를 번호로 된 자리로 ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 의 상태: 0 돎 · 1 얼림 · 2 끝남 ("id.오브젝트" = 그 오브젝트 코드의 run)
@@ -175,6 +175,8 @@ jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loa
 jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · JWST 자동 작성 — 항목을 뒤에 붙임 (%변수% 의 특수 글자는 저절로 싸 줌)
 jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · JWST 글을 id 로 담음
 jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · JWST 파일을 id 로 읽어 옴
+jawbreaker	openJWST	builtin	(string.path="path", string.id="id")	openJWST("$0path.jwst", "id");	jawbreaker · JWST 파일을 담지 않고 열어 항목 하나씩 읽음 (큰 파일용 · 읽기만)
+jawbreaker	closeJWST	builtin	(string.id="id")	closeJWST("$0id");	jawbreaker · openJWST 로 연 JWST 파일을 닫음
 jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · 담아 둔 JWST 를 파일로 저장 (indent = 들여 쓸 칸 수 · 빼면 붙여 씀)
 jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · JWST 값 읽기 (형식을 빼면 받는 변수의 형식)
 jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · JWST 소켓이나 칸을 지움 (나머지 번호는 그대로)

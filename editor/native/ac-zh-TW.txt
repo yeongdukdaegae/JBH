@@ -95,7 +95,7 @@ jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	用安全亂�
 jawbreaker	runId	func	() → string	runId()	目前 run 的 id (run call 名稱 · 否則為固定十六進位 xxxx-xxxx-xxxx-xxxx)
 jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 的插槽數 (id/1 = 其中的數量)
 jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 中有該位置則為 1
-jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	把存放的內容變成 JWST 文字 (indent = 每層縮排的空格數 · 不寫則緊湊)
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	把存放的內容或一個插槽 ("id/1") 變成 JWST 文字 (indent = 每層縮排的空格數 · 不寫則緊湊)
 jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	下一個存在的插槽編號 (沒有則 0 · 跳過空號)
 jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	把 #id 變成編號位置 ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 的狀態: 0 執行中 · 1 凍結 · 2 結束 ("id.物件" = 該物件的 run)
@@ -175,6 +175,8 @@ jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loa
 jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · 自動書寫 JWST — 在後面加一項 (%變數% 中的特殊字元自動包好)
 jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · 把 JWST 文字存為 id
 jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · 把 JWST 檔案讀入 id
+jawbreaker	openJWST	builtin	(string.path="path", string.id="id")	openJWST("$0path.jwst", "id");	jawbreaker · 開啟 JWST 檔案而不存入, 逐項讀取 (用於大檔案 · 唯讀)
+jawbreaker	closeJWST	builtin	(string.id="id")	closeJWST("$0id");	jawbreaker · 關閉用 openJWST 開啟的 JWST 檔案
 jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · 把存放的 JWST 存成檔案 (indent = 每層縮排的空格數 · 不寫則緊湊)
 jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · 讀取 JWST 的值 (不寫型別 = 變數的型別)
 jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · 刪除 JWST 插槽或欄 (其他編號不變)

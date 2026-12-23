@@ -21,6 +21,7 @@
 - JWST ソケット: { } を重ねて入れる data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen} } · 消しても変わらない番号 (欠番) · #名前 ですぐ readJWST("id/#ramen/w") as v · setJWST("id/1/3/k", 値) で欄を一つ変更 · 新命令 jaw.removeJWST · packJWST · nextJWST · placeJWST · 字下げして保存 genJWST("a.jwst", "id", 4) · textJWST("id", 4)
 - JawDev: .jwst を打つとそのまま字下げ — { で閉じ括弧まで展開、; で次の行へ、} で閉じ括弧の後ろへ · 新しいファイルの種類 .jwst
 - float の表示が有効数字 12 桁に (以前は 6): 114514.191919 が 114514、1234567 が 1.23457e+06 と表示されていた · 短くするには round(x * 100) / 100
+- 大きな JWST を部分だけ読む: jaw.openJWST("a.jwst", "id") はファイルを入れず項目の位置だけを控える → 読む命令はそのままで、指した項目だけを読む (128 MB のファイル: メモリ 922 MB → 12 MB · 開くのに 0.5 秒) · jaw.closeJWST("id") · ソケット一つを見る jaw.textJWST("id/5000", 4)
 - 特殊関数: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 ビット · dfc · lim · taylor でも) · e^(−x²) の不定積分が erf で出る
 - 複素数を受け取る sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 ビット計算が数倍速く (割り算 約 15 倍 · 結果は最後のビットまで同じ)
