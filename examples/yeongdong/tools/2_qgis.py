@@ -44,6 +44,8 @@ h = near('bld.geojson', 350)                               # 집 = 발자국을 
 write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
 write(h, 'p_foot.geojson')                                              # 실제 윤곽 그대로
 write(near('road.geojson', 330), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
+write(near('lane.geojson', 420), 'p_lane.geojson')                         # 농로
+write(near('farm.geojson', 420), 'p_farm.geojson')                         # 논밭 구역
 write(near('platform.geojson', 150), 'p_platform.geojson')                 # 실제 승강장
 # 타일: 원점에 맞춘 격자에서 버퍼에 걸친 칸만
 r = corridor.extent(); a = lambda v, o, up: o + (int((v - o) // TILE) + up) * TILE

@@ -303,12 +303,12 @@ ROADTEX = os.path.join(PRJ, 'images', 'road.jpg')
 def tw(cg, p):
     if cg not in TW:
         M = TW[cg] = Mesh(); TO[cg] = np.array([p[0], Z[cg * 100 + 50 if cg * 100 + 50 < len(Z) else -1], p[1]])
-        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#6d6540', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#a99650', .9), ('rice2', '#8f8b48', .9), ('stub', '#8f7e59', .95), ('leaf', '#626b41', .9), ('soil', '#77634a', .95), ('stem', '#7d7540', .95)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else None)
+        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#6d6540', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#a99650', .9), ('rice2', '#8f8b48', .9), ('rice3', '#9d9a55', .9), ('stub', '#8f7e59', .95), ('leaf', '#626b41', .9), ('soil', '#77634a', .95), ('stem', '#7d7540', .95)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else None)
     return TW[cg], TO[cg]
 HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [list(q) for q in site]); HT = cKDTree(HX[:, :2]); PV = curve(P, np.arange(0, len(P) - 1, .25))
 def bump(p, r): return any(np.hypot(*(HX[j, :2] - p)) < HX[j, 2] + r for j in HT.query_ball_point(p, 60))
 # 실제 도로 (build/p_road.geojson) 를 땅에 입힘 · 다리는 곧게 띄움 · 선로와 만나면 건널목
-RW = {'motorway': 11, 'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'service': 3.6}; rk = 0; rpts = []; rinf = []; under = 0
+RW = {'motorway': 11, 'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'residential': 5, 'unclassified': 5, 'living_street': 5, 'service': 3.6, 'track': 2.8}; rk = 0; rpts = []; rinf = []; under = 0
 RD = []; cand = []; BRK = np.r_[0, brk, len(P)]
 LFT = np.array([left(i) for i in range(len(P))]); why = collections.Counter(); bad_ = []
 def push(f_, w, ks):                                      # 선로에 바짝 붙은 나란한 길은 바깥으로 비켜 줌 (건너는 자리 둘레 16 m 는 그대로)
@@ -339,7 +339,8 @@ def road_(f_, w, k):
     if PI_[max(i - 2, 0):i + 3].any(): return no('승강장')
     w_ = f_[k] - P[i]; o_ = P[i] + tk_ * (w_ @ tk_ - (w_ @ left(i)) / (u @ left(i)) * (u @ tk_)); cand.append((-w + abs(hm), i, len(RD) - 1, o_, u))
 over_ = []; KB = nd.maximum_filter1d((K == 1).astype(np.uint8), 5) > 0
-for f in feats('p_road.geojson'):
+WAY = feats('p_road.geojson') + [{'properties': {'cls': 'track', 'flag': ''}, 'geometry': f['geometry']} for f in feats('p_lane.geojson')]      # 도로 + 농로
+for f in WAY:
     pr = f['properties']; g = f['geometry']
     if 'tunnel' in pr['flag']: continue
     for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]):
@@ -396,6 +397,16 @@ def lift(q, nn, hw, y, w=None, br=False):                 # 마디 사이에서 
     for _ in range(3):
         e = np.maximum((g - y[:-1, None] * (1 - t) - y[1:, None] * t).max(1), 0); u = np.zeros(len(y)); u[:-1] = e; u[1:] = np.maximum(u[1:], e); y += u * (1 if w is None else w)
     return y
+def thin(q, y, t, keep, gl, gr):                          # 곧고 고른 길은 마디를 합침: 옆 8 cm · 높이 4 cm · 옆 땅 35 cm 안에서 · 한 마디 48 m 까지
+    n = len(q); out = [0]; a = 0; V = np.c_[q / .08, y / .04, gl / .35, gr / .35]
+    while a < n - 1:
+        b = a + 1
+        while b + 1 < n and not keep[b] and t[b + 1] - t[a] <= 48:
+            k = np.arange(a + 1, b + 1); u = ((t[k] - t[a]) / (t[b + 1] - t[a]))[:, None]
+            if (np.abs(V[a] * (1 - u) + V[b + 1] * u - V[k]) > 1).any(): break
+            b += 1
+        out.append(b); a = b
+    return np.array(out)
 LEV = np.load(os.path.join(OUT, 'level.npy')); lev = lambda q: LEV[np.clip(((q[:, 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[:, 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1)]
 def rows_(q): tt = np.gradient(q, axis=0); tt /= np.maximum(np.hypot(*tt.T), 1e-6)[:, None]; return np.c_[tt[:, 1], -tt[:, 0]]
 ends = np.array([e for r in RD for e in (r[0][0], r[0][-1])]); nid = np.full(len(ends), -1); et = cKDTree(ends); nn_ = 0
@@ -477,6 +488,7 @@ for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마�
         y = np.maximum(Y_[cKDTree(f_).query(q)[1]], -99 if br else y0 + .08)
         if end: x_ = np.abs(t - (t[-1] if end > 0 else t[0])); k_ = np.clip((x_ - 4) / 26, 0, 1); k_ = k_ * k_ * (3 - 2 * k_); y = (Z[X_[0]] - .012) * (1 - k_) + np.maximum(y, Z[X_[0]] - 3) * k_; y = np.maximum(y, np.where(x_ > 6, y0 + .06, -99))
         y = lift(q, nn, hw, y, np.clip((np.abs(t - (t[-1] if end > 0 else t[0])) - 5) / 6, 0, 1) if end else None, br)
+        full_ = (q, ii, tt); id_ = thin(q, y, t, (dr < 26) | (np.abs(np.gradient((dc > (330 if big else 230)).astype(float))) > 0), gh[0], gh[1]); q, y, t, dc, ii, dr, nn, tt, gh = q[id_], y[id_], t[id_], dc[id_], ii[id_], dr[id_], nn[id_], tt[id_], (gh[0][id_], gh[1][id_])
         for a in range(len(q) - 1):
             m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 3.6
             if dc[a] > (330 if big else 230): continue
@@ -490,11 +502,11 @@ for f_, wd, br, X_, Y_, _ in RD:                                 # 길: 8 m 마�
                 if br or max(y[a] - g0, y[a + 1] - g1) > .22:
                     h0, h1 = (-1., -1.) if br else (min(g0 - y[a], 0) - .5, min(g1 - y[a + 1], 0) - .5); wl = not br and min(h0, h1) < -1.7; fl = lambda h: x * (1 if br or wl else 1 - h * .5 / hw)      # 1.2 m 가 넘게 뜨면 콘크리트 옹벽 · 낮으면 흙 비탈
                     v = [f3(a, x), f3(a + 1, x), f3(a + 1, fl(h1), h1), f3(a, fl(h0), h0)]; M.quad('edge' if br else 'wall' if wl else 'bank', *(v if x > 0 else v[::-1]), uv=[(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if x > 0 else [(v0 * 2, -h0 / 4), (v1 * 2, -h1 / 4), (v1 * 2, 0), (v0 * 2, 0)])
-            if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); [M.box('edge', f3(a, x, .45), (.2, .9, 8.2), 'b', Rm) for x in (-hw, hw)]
-            if br and a % 3 == 0 and dr[a] > 6:
-                h = y[a] - gnd(q[a:a + 1])[0]
-                if h > 2: M.box('edge', f3(a, 0, -1 - h / 2), (wd * .5, h + 1, 1.2), 'b', Rm)
-            rpts.append(q[a]); rinf.append((ii[a], tt[a, 0], tt[a, 1], wd)); clear += [int(ii[a]), int(q[a, 0]), int(q[a, 1])]
+            if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); [M.box('edge', (f3(a, x, .45) + f3(a + 1, x, .45)) / 2, (.2, .9, t[a + 1] - t[a] + .2), 'b', Rm) for x in (-hw, hw)]
+            for e in (np.arange(np.ceil(t[a] / 24), np.ceil(t[a + 1] / 24)) * 24 if br else ()):      # 다릿발은 24 m 마다
+                k_ = (e - t[a]) / (t[a + 1] - t[a]); p_ = q[a] * (1 - k_) + q[a + 1] * k_; h = y[a] * (1 - k_) + y[a + 1] * k_ - gnd(p_[None])[0]
+                if h > 2 and rail_.query(p_)[0] > 6: M.box('edge', f3(a, 0, -1 - h / 2) * (1 - k_) + f3(a + 1, 0, -1 - h / 2) * k_, (wd * .5, h + 1, 1.2), 'b', Rm)
+            for k_ in range(id_[a], id_[a + 1]): rpts.append(full_[0][k_]); rinf.append((full_[1][k_], *full_[2][k_], wd)); clear += [int(full_[1][k_]), int(full_[0][k_][0]), int(full_[0][k_][1])]
 for q_ in BRN: clear.append([int(q_[7]), int(q_[0]), int(q_[1])]) if clear and isinstance(clear[0], list) else clear.extend([int(q_[7]), int(q_[0]), int(q_[1])])      # 분기 노선에는 나무를 심지 않음
 inc = collections.defaultdict(list); caps = 0             # 길이 꺾이거나 만나는 점: 둥근 판으로 모퉁이를 메움
 for w_, (f_, wd, br, X_, Y_, _) in enumerate(RD):
@@ -631,8 +643,59 @@ def cover(c):                                              # 반지름 11 m 원 
     k = (up > .085) | (d_ < 50); o, xy, i = o[k], xy[k], i[k]      # 나무는 8 도 넘는 비탈에만 심으므로 평지는 풀이 보이는 선로 둘레 50 m 만
     print('나무 치울 원', len(q), '→', len(o)); return sorted([int(a), int(x), int(z), int(r * 4)] for a, (x, z), r in zip(i, xy, o[:, 2]))
 # ── 논밭: 선로 둘레의 평평한 빈 땅 (초가을: 누런 벼 · 덜 익은 벼 · 벤 자리 · 채소밭 · 흙) ──
-HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [[q[0], q[1], q[2] / 2] for q in site] + [list(q) for q in bx]); HT = cKDTree(HX[:, :2]); nf = 0; sv = json.load(open(os.path.join(PRJ, 'data', 'seaview.json'))); SV = np.zeros(len(P), int)
+HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [[q[0], q[1], q[2] / 2] for q in site] + [list(q) for q in bx]); HT = cKDTree(HX[:, :2]); nf = 0; RT0 = cKDTree(curve(P, np.arange(0, len(P) - 1, .2))); sv = json.load(open(os.path.join(PRJ, 'data', 'seaview.json'))); SV = np.zeros(len(P), int)
 for a, v in zip(sv[::2], sv[1::2]): SV[a:] = v
+# 샛길이 격자로 난 들 = 논: 길 · 선로 · 물로 둘러싸인 평평한 구역 (집이 드문 곳) 과 자료의 논밭 구역을 논배미로 잘게 나눔 · 배미마다 논둑과 높이가 다름
+import shapely; from shapely.geometry import Polygon, LineString, Point, box; from shapely.ops import polygonize, unary_union; from shapely import affinity
+ln = lambda g: [warp(xz(c)) for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']])]
+WL = [(LineString(q), RW[f['properties']['cls']]) for f in WAY if 'tunnel' not in f['properties']['flag'] for q in ln(f['geometry']) if len(q) > 1]; sml = [l for l, w in WL if w <= 5]
+rl_ = [LineString(P[a:b_]) for a, b_ in zip(BRK, BRK[1:]) if b_ - a > 1]; BLK = [f for f in polygonize(unary_union([l for l, _ in WL] + rl_)) if 700 < f.area < 90000]; stree = shapely.STRtree(sml)
+FM = []
+for f in (f for f in feats('p_farm.geojson') if f['properties']['cls'] == 'farmland'):
+    g = f['geometry']; FM += [Polygon(warp(xz(c[0]))).buffer(0) for c in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]) if len(c[0]) > 3]
+FM = unary_union(FM) if FM else Polygon(); gz_, gx_ = np.gradient(nd.gaussian_filter(H, 1), CELL); SL = np.hypot(gx_, gz_); del gz_, gx_; cl = lambda q: SL[np.clip(((q[:, 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[:, 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1)]
+def grid_(f, d): a, b_, c, e = f.bounds; q = np.stack(np.meshgrid(np.arange(a + d / 2, c, d), np.arange(b_ + d / 2, e, d)), -1).reshape(-1, 2); return q[shapely.contains_xy(f, q)] if len(q) else q
+area = []; nb = [0, 0]
+for f in BLK:
+    c = np.array(f.centroid.coords[0]); q = grid_(f, 12)
+    if len(q) < 4 or TP.query(c)[0] > 420 or np.median(cl(q)) > .07: continue
+    ho = sum(shapely.contains_xy(f, *HX[j, :2]) for j in HT.query_ball_point(c, np.sqrt(f.area) * 1.5)); ha = f.area / 1e4; e = f.exterior; sm_ = sum(l.intersection(e.buffer(.5)).length for l in (sml[k] for k in stree.query(f.buffer(1)))) / e.length
+    if ho / ha > 2.5 or sm_ < .4 or f.area / f.minimum_rotated_rectangle.area < .5: continue      # 집이 드물고 둘레의 40 % 넘게 샛길
+    area.append(f); nb[0] += 1
+if area: FM = FM.difference(unary_union(area).buffer(.1))
+road_u = unary_union([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL if TP.query(np.array(l.centroid.coords[0]))[0] < 1500])
+for f in getattr(FM.difference(road_u), 'geoms', [FM]):
+    if f.geom_type == 'Polygon' and f.area > 500 and TP.query(np.array(f.centroid.coords[0]))[0] < 700: area.append(f); nb[1] += 1
+stop = [shapely.box(x - w, z - w, x + w, z + w) for x, z, w in HX.tolist()] + [Polygon(q).buffer(5) for q in wat if len(q) > 3 and TP.query(q[0])[0] < 1500]; stop_t = shapely.STRtree(stop); PDY = []; npd = 0; pr2 = np.random.default_rng(71); road_t = shapely.STRtree([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL]); pcl = []
+for f in area:
+    f = f.buffer(0); near_ = [road_t.geometries[k] for k in road_t.query(f)] + [stop[k].buffer(2) for k in stop_t.query(f)]; f = f.difference(unary_union(near_)) if near_ else f; r_ = np.array(f.minimum_rotated_rectangle.exterior.coords) if f.area > 200 else None
+    if r_ is None: continue
+    e0, e1 = r_[1] - r_[0], r_[2] - r_[1]; e0, e1 = (e0, e1) if np.hypot(*e0) > np.hypot(*e1) else (e1, e0); ang = np.degrees(np.arctan2(e0[1], e0[0])); c = f.centroid; g = affinity.rotate(f, -ang, origin=c); a, b_, c1, d1 = g.bounds      # 구역의 긴 쪽에 맞춤
+    main_ = pr2.choice(5, p=[.34, .28, .2, .12, .06]); nw = max(1, round((d1 - b_) / pr2.uniform(14, 20))); ys = np.linspace(b_, d1, nw + 1)
+    for y0, y1 in zip(ys, ys[1:]):
+        x = a - pr2.uniform(0, 20)
+        while x < c1:
+            L_ = pr2.uniform(26, 48); pc = g.intersection(box(x, y0, x + L_, y1)); x += L_
+            for u in getattr(pc, 'geoms', [pc]):
+                if u.geom_type != 'Polygon' or u.area < 70: continue
+                u = affinity.rotate(u, ang, origin=c).simplify(1.2).buffer(-1.2).buffer(1.2, join_style='mitre').simplify(1.2)
+                if u.geom_type != 'Polygon' or u.area < 60 or u.interiors or len(u.exterior.coords) > 9: continue
+                q = np.array(u.exterior.coords)[:-1]; p = q.mean(0); dt, i = TP.query(p)
+                if dt > 330 or K[i] or allr.query(np.vstack([q, p]))[0].min() < 9.5 or RT0.query(np.vstack([q, p]))[0].min() < 9.5 or any(wetp(v_) for v_ in q): continue
+                gs = grid_(u, 4); gs = np.vstack([gs, q]); y = gtri(gs)
+                if np.ptp(y) > 1.8: continue
+                mt = ('rice', 'rice2', 'rice3', 'stub', 'leaf')[main_ if pr2.random() < .38 else pr2.choice(5, p=[.3, .26, .2, .14, .1])]; h = {'stub': .14, 'leaf': .4}.get(mt, .62); lv_ = float(y.max()) + .1; cg = int(i) // 100; M, O = tw(cg, p); npd += 1; PDY.append(u)
+                q = q if Polygon(q).exterior.is_ccw else q[::-1]; up3 = lambda q, y: np.c_[q[:, 0] - O[0], np.full(len(q), y - O[1]), q[:, 1] - O[2]]
+                for ring_, top_, bot, m1, m2 in ((q, lv_ + .22, None, 'bank', 'bank'), (np.array(u.buffer(-.6, join_style='mitre').exterior.coords)[:-1] if u.buffer(-.6, join_style='mitre').geom_type == 'Polygon' else None, lv_ + .22 + h, lv_ + .2, mt, 'stem' if h > .3 else mt)):
+                    if ring_ is None or len(ring_) < 3: continue
+                    ring_ = ring_ if Polygon(ring_).exterior.is_ccw else ring_[::-1]; pg = Polygon(ring_)
+                    tr_ = [np.array(t_.exterior.coords)[:3] for t_ in shapely.constrained_delaunay_triangles(pg).geoms]
+                    for t_ in tr_: v = up3(t_, top_); v = v if np.cross(v[1] - v[0], v[2] - v[0])[1] > 0 else v[::-1]; M.tri(m1, list(v), np.tile([0, 1, 0], (3, 1)))
+                    A = up3(ring_, top_); B = up3(ring_, 0.); B[:, 1] = (gtri(ring_) - .4 - O[1]) if bot is None else bot - O[1]; mid = up3(ring_.mean(0)[None], top_)[0]
+                    for j in range(len(ring_)):
+                        k_ = (j + 1) % len(ring_); v = [A[j], A[k_], B[k_], B[j]]; ou = (A[j] + A[k_]) / 2 - mid; n__ = np.cross(v[1] - v[0], v[2] - v[0]); M.quad(m2, *(v if n__ @ np.array([ou[0], 0, ou[2]]) > 0 else v[::-1]))
+                for v_ in grid_(u, 14) if u.area > 300 else [p]: pcl.append([int(i), int(v_[0]), int(v_[1])])
+print('샛길로 둘러싸인 들', nb[0], '· 자료의 논밭 구역', nb[1], '· 논배미', npd, '· 넓이 %.0f ha' % (sum(u.area for u in PDY) / 1e4)); PT_ = shapely.STRtree(PDY)
 WC = cKDTree(np.array(clear[:]).reshape(-1, 3)[:, 1:]); taken = cKDTree([(0, 0)]); cen = []
 for i in range(4, len(P) - 4, 3):
     if K[i]: continue
@@ -644,7 +707,7 @@ for i in range(4, len(P) - 4, 3):
             e = 40 + r_ * 23.5; p = P[i] + left(i) * s_ * e
             if rng.random() > .45 + .5 * lush: continue
             c = [[p + t * a + left(i) * s_ * b_ for b_ in (-11, 0, 11)] for a in (-14, 0, 14)]; q = np.array(c); y = gnd(q); fl = q.reshape(-1, 2)
-            if y.max() - y.min() > 1.5 or allr.query(fl)[0].min() < 15 or WC.query(fl)[0].min() < 13 or WT_.query(fl)[0].min() < 9 or bump(p, 15) or wetp(p): continue
+            if y.max() - y.min() > 1.5 or allr.query(fl)[0].min() < 15 or WC.query(fl)[0].min() < 13 or WT_.query(fl)[0].min() < 9 or bump(p, 15) or wetp(p) or len(PT_.query(Polygon(fl[[0, 2, 8, 6]]).buffer(3), 'intersects')): continue
             if cen and min(np.hypot(a_ - p[0], b_ - p[1]) for a_, b_ in cen[-40:]) < 22: continue
             if TP.query(p)[0] < e - 6: continue                # 굽은 선로 안쪽에서 겹치지 않게
             cen.append(tuple(p)); cg = i // 100; M, O = tw(cg, p); hi = Z[i] - SEA > 450; mt = rng.choice(['rice', 'rice2', 'stub', 'leaf', 'soil'], p=[.08, .12, .2, .4, .2] if hi else [.42, .24, .14, .12, .08]); h = {'rice': .75, 'rice2': .75, 'stub': .22, 'leaf': .4, 'soil': .22}[mt]; v = np.dstack([q[..., 0] - O[0], y + h - O[1], q[..., 1] - O[2]]); nf += 1
@@ -654,6 +717,7 @@ for i in range(4, len(P) - 4, 3):
             for a, b_ in zip(ring, ring[1:] + ring[:1]):
                 f = [a, b_, b_ - [0, h + .5, 0], a - [0, h + .5, 0]]; f = f if np.cross(f[1] - f[0], f[2] - f[0]) @ (a - mid) > 0 else f[::-1]; M.quad('stem' if h > .3 else mt, *f)
             clear += [i, int(p[0]), int(p[1])]
+for q in pcl: clear += q
 size = 0
 for c, M in TW.items(): f = os.path.join(PRJ, 'models', 'sw', f'tw_{c}.glb'); M.save(f); size += os.path.getsize(f); out.append([c, KN['town'], TO[c][0], TO[c][1], TO[c][2], 0., 1., 1., 0, 0])
 print('논밭 %d · 도로와 논밭 %.1f MB' % (nf, size / 1e6))
