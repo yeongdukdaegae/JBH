@@ -1,4 +1,4 @@
-// jawbreaker — Claude 가 JawBreaker 게임 프로젝트를 쓸 때 (3 단계 · 0.3.0) — 이 파일은 잇기만 함
+// jawbreaker — Claude 가 JawBreaker 프로젝트를 쓸 때 (3 단계 · 0.3.0) — 이 파일은 잇기만 함
 //   env.ts       바깥 (저장소 · 검사기 · 프로젝트 찾기)   config.ts  설정 (대상 · 끝내기 전 확인) · 이 세션의 작업 상태
 //   lint.ts      한 파일 린트 (순수)          structure.ts  파일 사이의 구조 · 나누기 조언 (순수)
 //   target.ts    대상별 제한 · 그림 경로 (순수)  examples.ts   jb_example · /jb-target · /jb-build

@@ -45,7 +45,7 @@ export function targetLint(source: string, target: Target, jbxIds: ReadonlySet<s
       if (new RegExp(`\\b${a}\\.host\\s*\\(`).test(c)) err(i + 1, 'target', `${a}.host (jb 서버 열기) 는 EXE 에서만 — ${t} 는 zer.connect 로 접속하는 쪽만`)
       if (new RegExp(`\\b${a}\\.spawn\\s*\\(`).test(c)) err(i + 1, 'target', `${a}.spawn (프로그램 띄우기) 은 EXE 에서만 — ${t} 는 따로 띄운 백엔드에 zer.connect`)
     }
-    if (target === 'lite' && /\b\w+\.setGL\s*\(/.test(c)) warn(i + 1, 'target', 'glm.setGL 은 Lite 에서 무시됨 (원래 그리기로 · 빼도 같은 게임)')
+    if (target === 'lite' && /\b\w+\.setGL\s*\(/.test(c)) warn(i + 1, 'target', 'glm.setGL 은 Lite 에서 무시됨 (원래 그리기로 · 빼도 같은 결과)')
   })
 
   return out.sort((a, b) => a.line - b.line)

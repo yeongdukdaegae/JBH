@@ -1,6 +1,14 @@
-# jawbreaker — Claude Code 플러그인 (JawBreaker 게임 프로젝트 작성)
+# jawbreaker — Claude Code 플러그인 (JawBreaker 프로젝트 작성)
 
-Claude 가 JawBreaker (JB) 게임 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.3.0)
+Claude 가 JawBreaker (JB) 프로젝트를 쓸 때 문법 · 명령어를 지어내지 않고, 사람처럼 여러 파일로 나눠 쓰고, 고칠 때마다 스스로 검사하고, 끝내기 전에 실제 화면을 보고 확인하게 하는 플러그인입니다. (0.3.0)
+
+## 설치
+
+```
+/plugin install jawbreaker --marketplace yeongdukdaegae/JBH
+```
+
+`y` (마켓플레이스 추가) → 범위 고르기. 검사기 준비 · 클라우드 세션 · 설정은 [INSTALL.md](INSTALL.md).
 
 ## 하는 일
 

@@ -1,0 +1,14 @@
+{
+  "name": "jbh",
+  "description": "JawBreaker (독자 언어 + 엔진) 용 Claude Code 플러그인",
+  "owner": {
+    "name": "JawBreaker"
+  },
+  "plugins": [
+    {
+      "name": "jawbreaker",
+      "source": "./tools/claude/jawbreaker",
+      "description": "JawBreaker 프로젝트 작성 도우미 — 규칙 · 고칠 때마다 린트 + 엔진 검사 + 구조 · 설명서 · 예제 · 실행해서 찍기"
+    }
+  ]
+}

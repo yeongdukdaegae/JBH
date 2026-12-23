@@ -1,6 +1,6 @@
 Lib id rules;
 Use jawbreaker call jaw;
-// rules — 게임 규칙 (상태 없는 함수만)
+// rules — 규칙 함수 (상태 없는 함수만)
 func bit caught(float ballX, float padX){ returnVal(jaw.abs(ballX - padX) < 100); }
 func float clampX(float x){
     if [x < -560]{ returnVal(-560); }

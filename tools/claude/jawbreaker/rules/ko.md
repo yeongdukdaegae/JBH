@@ -1,6 +1,6 @@
 # JawBreaker 프로젝트 작성 (jawbreaker 플러그인)
 
-JawBreaker (JB) 는 이 사람이 만든 **독자 언어 + 게임 엔진** 입니다. C · JS · Python 과 비슷해 보이지만 문법이 다르고, 학습 데이터에 없습니다.
+JawBreaker (JB) 는 이 사람이 만든 **독자 언어 + 엔진** 입니다. C · JS · Python 과 비슷해 보이지만 문법이 다르고, 학습 데이터에 없습니다.
 명령어 · 문법은 설명서에 **있는 것만** 쓰십시오. 지어내지 마십시오. 쓰기 전에 확인하십시오:
 - `jb_api` (lib · name) — 명령어 · 값 이름과 인자 형식 (엔진 검사기와 같은 표 · 준말 포함). 이름은 여기서 고름.
 - `jb_docs` (lib · query) — 라이브러리 설명서 (인자 순서 · `save as` · `to … for` 같은 특수 문법 · 주의). 원본: `{{DOCS}}/<라이브러리>.jbl`
@@ -20,7 +20,7 @@ assets/images/ · sounds/ · fonts/ · models/ (3D)
 codes/main.jb              시작점 — 화면 켜기 (setDisplay · setResol · setupObject) · 공용 값 · jaw.setup("codes/…") 으로 나머지를 같이 돌림
 codes/objects/<이름>.jb    오브젝트 하나 (만들기 + 그 오브젝트의 반복) — pad.jb · ball.jb · enemy.jb …
 codes/ui/<이름>.jb         글자 · 점수판 · 버튼
-codes/scenes/<이름>.jb     장면 (메뉴 · 게임 · 끝) — jaw.sendto("codes/scenes/game.jb"); 로 넘어감 (돌아오지 않음)
+codes/scenes/<이름>.jb     장면 (메뉴 · 본편 · 끝) — jaw.sendto("codes/scenes/game.jb"); 로 넘어감 (돌아오지 않음)
 codes/world/<이름>.jb      바닥 · 벽 · 배경처럼 처음에 한 번 만드는 것
 lib/<이름>.jbl             상태 없는 함수 묶음 — 엔진이 .jbl 을 **맨 위 lib/ 에서만** 찾으므로 codes/ 밖 · 맨 위 `Lib id 이름;` · var / func 만 · `Use 이름 call 별칭;`
 ```
@@ -57,6 +57,6 @@ lib/<이름>.jbl             상태 없는 함수 묶음 — 엔진이 .jbl 을 
 
 `.jb` · `.jbl` · `.jbs` 를 고칠 때마다 린트 · 엔진 검사 · 구조를 돌려 도구 결과 뒤에 붙입니다 (`[JawBreaker]` 로 시작).
 1. ✖ 가 있으면 **다음 일로 넘어가기 전에** 고칩니다.
-2. 검사를 통과하면 `jb_run` 으로 돌려 화면을 봅니다 (키가 필요한 게임은 keys 로 눌러 봄 · 시각 2 ~ 3 개). 하지 않고 끝내려 하면 플러그인이 한 번 되돌려 보냅니다.
+2. 검사를 통과하면 `jb_run` 으로 돌려 화면을 봅니다 (키 입력이 필요하면 keys 로 눌러 봄 · 시각 2 ~ 3 개). 하지 않고 끝내려 하면 플러그인이 한 번 되돌려 보냅니다.
 3. 끝냈다고 말할 때: 「검사 통과」 · 확인한 화면 · 파일 구조 (어느 파일이 무엇을) 를 짧게.
 검사기 · 실행기가 없다고 나오면 사람에게 `/jb-check` 의 준비 방법을 전하십시오.
