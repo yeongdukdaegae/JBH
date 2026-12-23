@@ -8,7 +8,7 @@ Use train call tn;
 Use Magellan call mag;
 Use Canvas call can;
 // 빛 · 시점 — 초 ~ 중여름 늦은 오후 (해 각도 152) · 굴속 어둠 · 후부 객차 시점
-int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실
+int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 5 선로 옆 · 6 기관차 운전실
 float dark = 0;                       // 굴속 어둠 0 ~ 1
 float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
 float shown = -1;
@@ -71,7 +71,7 @@ func float deep(float g){             // 가까운 갱문까지의 거리 (칸 =
     returnVal(8);
 }
 func int hide(float g, int now){      // 갱문 둘레의 땅을 숨길 때 = 1 (tk.sink)
-    if [view == 4] or [view == 5]{    // 바깥 시점: 55 m 넘게 들어와 캄캄할 때
+    if [view == 5]{                   // 선로 옆: 55 m 넘게 들어와 캄캄할 때
         if [depth > 5.5] and [dark == 1]{ returnVal(1); }
         if [depth < 5.2]{ returnVal(0); }
         returnVal(now);
@@ -148,7 +148,6 @@ func eye(float dt){
     if [view == 1]{ oje.setFov(58); aim(a - turn * 0.18, 2.84 + b, -11.42, a * 0.4 + turn * 2.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
     if [view == 2]{ oje.setFov(62); aim(0.72 * seat + a, 2.64 + b, -3.2, 2.6 * seat, 2.32 + b, -5.0); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
     if [view == 3]{ oje.setFov(60); aim(a, 2.74 + b, 4.5, a * 0.5, 2.36, -8); }               // 통로에 서서 뒤를 봄
-    if [view == 4]{ oje.setFov(50); aim(5.5, 6.5, -38, 0, 2.2, 6); }
     if [view == 5]{ side(); }
     if [view == 6]{                   // 왼쪽 운전석에 앉아 앞을 봄 · 바닥 1.95 + 앉은 눈높이 1.45 · 기관차가 보는 쪽 그대로 (역전 구간에서는 멀어지는 선로)
         tn.carAt(1);
@@ -173,26 +172,44 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
     oje.setCamera([fx, fy, fz], [tn.x, tn.y + 2, tn.z]);
 }
 func snap(float g){ depth = deep(g); dark = gloom(); }      // 역으로 건너뛰면 어둠을 바로 맞춤
-// 출발 전 메뉴 — 종이 시각표에서 설 역을 켜고 끔 (칸을 누름) · 4 줄 × 8 칸 = 영주를 뺀 32 역
-//   달리는 중에는 M 으로 역 이동 종이를 엶 (칸을 누르면 그 역으로 · 왼쪽 아래 영주) · 두 종이 모두 방향 단추가 있음
-//   그림은 images/ (tools/4_textures.py) · 종이 1200 × 660 · 칸 283.75 × 57 · 첫 칸의 왼쪽 위 (32, 105)
+// 출발 전 메뉴 — 종이 노선도의 역을 눌러 설 역을 켜고 끔 · 달리는 중에는 M 으로 같은 노선도를 열어 누른 역으로 옮김
+//   그림은 images/ (tools/4_textures.py 의 routemap — 아래 sx · sy 와 같은 자리) · 종이 1200 × 660 · 한 줄 11 역 세 줄 (ㄹ 자) · 흥전 · 나한정은 갈지자
 int on = 0;
 int held = 0;
 int kind = 1;                         // 1 출발 전 · 2 역 이동
 int way = 1;                          // 고른 방향 1 영주 → 강릉 · -1 강릉 → 영주
 int pick = 1;                         // 고른 역
-int here = 0;                         // 지금 역 (역 이동에서 칠해 둠)
+int here = 0;                         // 지금 역 (역 이동에서 표시)
 int keyM = 0;
 int seen = 0;                         // 그림을 읽었음
 list btn = ["mbase", "mall", "mnone"];
 list btnT = ["처음대로", "모두 섬", "모두 통과"];
+list mark = ["중앙선", "태백선", "삼척선", "옛 황지본선", "동   해"];
+list markX = [-528, 98, 52, -343, 392];
+list markY = [196, 52, -196, 74, -212];
 
-func pic(string id, float x, float y, float w, float h, string f, float pw, float ph){
+func pic(string id, float x, float y, float w, float h, string f){         // 그림은 두 배 크기로 그려 둠
     oje.setObject([x, y], id, [w, h], "#ffffff");
-    mag.setObjTexture(id, f, [0, 0], [pw, ph]);
+    mag.setObjTexture(id, f, [0, 0], [w * 2, h * 2]);
 }
-func float cx(int k){ returnVal(-568 + 283.75 * (floor((k - 2) / 8) + 0.5)); }
-func float cy(int k){ returnVal(225 - 57 * ((k - 2) % 8 + 0.5)); }
+func float sx(int k){                 // 역 k 의 자리
+    if [k < 12]{ returnVal(-490 + 98 * (k - 1)); }
+    if [k > 22]{ returnVal(-490 + 98 * (k - 23)); }
+    if [k == 20]{ returnVal(-392); }
+    if [k == 21]{ returnVal(-294); }
+    returnVal(490 - 98 * (k - 12));
+}
+func float sy(int k){
+    if [k < 12]{ returnVal(158); }
+    if [k > 22]{ returnVal(-142); }
+    if [k == 20]{ returnVal(38); }
+    if [k == 21] or [k == 22]{ returnVal(-22); }
+    returnVal(8);
+}
+func float ny(int k){                 // 역 이름의 높이
+    if [k == 20]{ returnVal(sy(k) + 25); }
+    returnVal(sy(k) - 27);
+}
 func string course(){
     if [way == 1]{ returnVal("영주 → 강릉"); }
     returnVal("강릉 → 영주");
@@ -207,73 +224,67 @@ func words(){                         // 방향에 따라 바뀌는 글자
 func pics(){
     if [seen == 1]{ returnVal(); }
     seen = 1;
-    mag.importFile("images/paper.png") save as ("paper.png");
-    mag.importFile("images/pick.png") save as ("pick.png");
-    mag.importFile("images/tog_on.png") save as ("tog_on.png");
-    mag.importFile("images/tog_off.png") save as ("tog_off.png");
+    mag.importFile("images/routemap.png") save as ("routemap.png");
+    mag.importFile("images/dot_on.png") save as ("dot_on.png");
+    mag.importFile("images/dot_off.png") save as ("dot_off.png");
+    mag.importFile("images/dot_end.png") save as ("dot_end.png");
+    mag.importFile("images/dot_here.png") save as ("dot_here.png");
     mag.importFile("images/btn.png") save as ("btn.png");
     mag.importFile("images/go.png") save as ("go.png");
 }
 func lay(){
-    int k = 2;
+    int k = 1;
     int m = tn.stN;
     on = 1;
     pics();
-    pic("mpaper", 0, 0, 1200, 660, "paper.png", 1200, 660);
+    pic("mpaper", 0, 0, 1200, 660, "routemap.png");
     oje.setText([0, 278], " ", "mtitle", 30, false, "#4a3626");
     oje.setText([0, 244], "누른 역에 바로 세웁니다 · 고른 정차역은 그대로입니다", "msub", 16, false, "#7a6248");
+    loop [k <= 5]{ oje.setText([markX[k], markY[k]], mark[k], "mk" + k, 14, false, "#7a6a58"); k += 1; }
+    k = 1;
     loop [k <= m]{
-        pic("mp" + k, cx(k), cy(k), 276, 52, "pick.png", 276, 52);
-        oje.setText([cx(k) - 62, cy(k)], tn.ST[k * 3 - 2], "mn" + k, 23, false, "#3b2c20");
-        if [kind == 1]{ pic("mt" + k, cx(k) + 84, cy(k), 72, 34, "tog_off.png", 72, 34); show(k); }
-        if [kind == 2]{ oje.setObjAlpha("mp" + k, 0); if [k == here]{ oje.setObjAlpha("mp" + k, 255); } }
+        pic("mp" + k, sx(k), sy(k), 34, 34, "dot_off.png");
+        oje.setText([sx(k), ny(k)], tn.ST[k * 3 - 2], "mn" + k, 19, false, "#3b2c20");
+        show(k);
         k += 1;
     }
     k = 1;
-    loop [k <= 3]{
-        pic(btn[k], -470 + (k - 1) * 206, -268, 190, 52, "btn.png", 190, 52);
+    loop [k <= 3] and [kind == 1]{
+        pic(btn[k], -470 + (k - 1) * 206, -268, 190, 52, "btn.png");
         can.setasButton(btn[k]);
         oje.setText([-472 + (k - 1) * 206, -267], btnT[k], btn[k] + "t", 20, false, "#4a3626");
-        if [kind == 2]{ relabel(k); }
         k += 1;
     }
-    pic("mdir", 166, -268, 230, 52, "btn.png", 190, 52);
+    pic("mdir", 166, -268, 230, 52, "btn.png");
+    mag.setObjTexture("mdir", "btn.png", [0, 0], [380, 104]);
     can.setasButton("mdir");
     oje.setText([164, -267], " ", "mdirt", 20, false, "#4a3626");
-    pic("mgo", 440, -268, 230, 60, "go.png", 230, 60);
+    pic("mgo", 440, -268, 230, 60, "go.png");
     can.setasButton("mgo");
     oje.setText([437, -266], "출발  (Enter)", "mgot", 24, true, "#f6ecd8");
     if [kind == 2]{ obj.mgot.Text = "닫기  (M)"; }
     words();
     if [kind == 1]{ count(); }
 }
-func relabel(int k){                  // 역 이동: 첫 단추만 "영주로" · 나머지 둘은 치움
-    if [k == 1]{ obj.mbaset.Text = "영주로"; }
-    if [k == 2]{ oje.removeObj("mall"); oje.removeObj("mallt"); }
-    if [k == 3]{ oje.removeObj("mnone"); oje.removeObj("mnonet"); }
-}
-func show(int k){                     // 켜진 칸은 붉은 연필로 칠한 듯 · 토글 종이를 뒤집음
-    if [tn.SW[k] > 0]{
-        mag.setObjTexture("mt" + k, "tog_on.png", [0, 0], [72, 34]);
-        oje.setObjAlpha("mp" + k, 255);
-    } else{
-        mag.setObjTexture("mt" + k, "tog_off.png", [0, 0], [72, 34]);
-        oje.setObjAlpha("mp" + k, 0);
-    }
-    if [tn.fixed(k) == 1]{ oje.setObjAlpha("mt" + k, 130); }
+func show(int k){                     // 서는 역 = 붉은 점 · 지나는 역 = 작은 빈 점 · 두 끝 = 겹동그라미 · 지금 역 = 노란 테
+    string f = "dot_off.png";
+    if [kind == 1] and [tn.SW[k] > 0]{ f = "dot_on.png"; }
+    if [k == 1] or [k == tn.stN]{ f = "dot_end.png"; }
+    if [kind == 2] and [k == here]{ f = "dot_here.png"; }
+    mag.setObjTexture("mp" + k, f, [0, 0], [68, 68]);
 }
 func count(){
     int k = 2;
     int c = 0;
     int m = tn.stN;
-    loop [k <= m]{ if [tn.SW[k] > 0]{ c += 1; } k += 1; }
-    obj.msub.Text = "서는 역 " + c + " 곳   ·   흥전 · 나한정은 앞뒤를 바꾸는 역이라 늘 섭니다";
+    loop [k < m]{ if [tn.SW[k] > 0]{ c += 1; } k += 1; }
+    obj.msub.Text = "사이에 서는 역 " + c + " 곳 (붉은 점)   ·   흥전 · 나한정은 앞뒤를 바꾸는 역이라 늘 섭니다";
 }
-func all(int want){                   // 1 모두 · 0 통과 · 2 처음대로
+func all(int want){                   // 1 모두 · 0 통과 · 2 처음대로 (두 끝 역은 그대로)
     int k = 2;
     int m = tn.stN;
     int w = 0;
-    loop [k <= m]{
+    loop [k < m]{
         w = want;
         if [want == 2]{ w = 0; if [tn.ST[k * 3] > 0]{ w = 1; } }
         tn.setStop(k, w);
@@ -283,26 +294,33 @@ func all(int want){                   // 1 모두 · 0 통과 · 2 처음대로
     count();
 }
 func toggle(int k){
+    if [k == 1] or [k == tn.stN]{ returnVal(); }
     if [tn.SW[k] > 0]{ tn.setStop(k, 0); } else{ tn.setStop(k, 1); }
     show(k);
     count();
 }
+func int hit(float x, float y){       // 누른 자리의 역 (점과 이름) · 없으면 0
+    int k = 1;
+    int m = tn.stN;
+    loop [k <= m]{
+        if [abs(x - sx(k)) < 44] and [abs(y - (sy(k) + ny(k)) / 2) < 29]{ returnVal(k); }
+        k += 1;
+    }
+    returnVal(0);
+}
 func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 3 고른 역 (pick) 으로
     int down = can.ScreenClicked;
-    if [down == 1] and [held == 0]{   // 누른 순간 · 누른 자리의 칸
-        int c = floor((can.MouseX + 568) / 283.75);
-        int r = floor((225 - can.MouseY) / 57);
-        if [c >= 0] and [c < 4] and [r >= 0] and [r < 8]{
-            if [c * 8 + r + 2 <= tn.stN]{
-                if [kind == 2]{ pick = c * 8 + r + 2; close(); returnVal(3); }
-                toggle(c * 8 + r + 2);
-            }
+    int k = 0;
+    if [down == 1] and [held == 0]{   // 누른 순간
+        k = hit(can.MouseX, can.MouseY);
+        if [k > 0]{
+            if [kind == 2]{ pick = k; close(); returnVal(3); }
+            toggle(k);
         }
     }
     held = down;
     if [can.obj.mdir.IsButtonClicked]{ way = 0 - way; words(); }
     if [kind == 2]{
-        if [can.obj.mbase.IsButtonClicked]{ pick = 1; close(); returnVal(3); }
         if [can.obj.mgo.IsButtonClicked]{ close(); returnVal(2); }
         if [jaw.isKeyInput("m")]{ if [keyM == 0]{ close(); returnVal(2); } } else{ keyM = 0; }
         returnVal(0);
@@ -314,12 +332,14 @@ func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 
     returnVal(0);
 }
 func close(){
-    int k = 2;
+    int k = 1;
     int m = tn.stN;
     on = 0;
-    loop [k <= m]{ oje.removeObj("mp" + k); oje.removeObj("mn" + k); if [kind == 1]{ oje.removeObj("mt" + k); } k += 1; }
+    loop [k <= m]{ oje.removeObj("mp" + k); oje.removeObj("mn" + k); k += 1; }
     k = 1;
-    loop [k <= 3] and [kind * k != 4] and [kind * k != 6]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    loop [k <= 5]{ oje.removeObj("mk" + k); k += 1; }
+    k = 1;
+    loop [k <= 3] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
     oje.removeObj("mpaper");
     oje.removeObj("mtitle");
     oje.removeObj("msub");

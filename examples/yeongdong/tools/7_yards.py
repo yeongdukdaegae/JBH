@@ -684,6 +684,7 @@ for g in range(0, len(P), 3):
         b_ = np.arange(int(np.ceil(an.min() * 2)), int(np.floor(an.max() * 2))) % 720
         if len(b_): hz[b_] = np.maximum(hz[b_], up / (df_ if up > 0 else dn_))
 print('건물', len(QB), '가운데 가려져서 뺀 것', int((~seen_).sum()))
+np.savez(os.path.join(OUT, 'built.npz'), c=BC, r=np.array([max(np.hypot(*(v[0] - v[2]).T)) for v in QB]))      # 건물 자리 → 7b 단계의 보도블록
 for k in np.flatnonzero(seen_): raise_(*QB[k][:7], dry=False)
 clear += [int(v) for k in np.flatnonzero(~seen_) for v in (QB[k][1], *QB[k][2])]
 print('실제 윤곽', real_n, '· 길가에 어림으로 채움', nb_ - real_n, '· 삼각형', sum(len(x) for M in BD.values() for q in M.m.values() for x in q[0]) // 3)
@@ -736,7 +737,7 @@ for f in BLK:
     area.append(f); nb[0] += 1
 if area: FM = FM.difference(unary_union(area).buffer(.1))
 road_u = unary_union([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL if TP.query(np.array(l.centroid.coords[0]))[0] < 1500])
-open(os.path.join(OUT, 'fields.wkt'), 'w').write(FM.wkt)      # 논밭 자리 → 8 단계가 피해서 나무를 심음
+open(os.path.join(OUT, 'fields.wkt'), 'w').write(FM.wkt); open(os.path.join(OUT, 'roads.wkt'), 'w').write(unary_union([l.buffer(w / 2 + .1, cap_style='flat', join_style='mitre') for l, w in WL]).wkt)      # 논밭 자리 → 8 단계가 피해서 나무를 심음
 for f in getattr(FM.difference(road_u), 'geoms', [FM]):
     if f.geom_type == 'Polygon' and f.area > 500 and TP.query(np.array(f.centroid.coords[0]))[0] < 700: area.append(f); nb[1] += 1
 stop = [shapely.box(x - w, z - w, x + w, z + w) for x, z, w in HX.tolist()] + [Polygon(q).buffer(5) for q in wat if len(q) > 3 and TP.query(q[0])[0] < 1500]; stop_t = shapely.STRtree(stop); PDY = []; npd = 0; pr2 = np.random.default_rng(71); road_t = shapely.STRtree([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL]); pcl = []

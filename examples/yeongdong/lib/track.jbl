@@ -387,6 +387,7 @@ func int piece(int i){                // 조각 하나를 올림 → 무게 (구
     if [f == "fence"]{ f = "sw/fn_" + YD[p + 1]; cost = 30; }   // 선로 옆 녹색 울타리
     if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; cost = 30; }
     if [f == "gravel"]{ f = "sw/gv_" + YD[p + 1]; cost = 30; }   // 구내 자갈 바닥
+    if [f == "pave"]{ f = "sw/pv_" + YD[p + 1]; cost = 30; }     // 시가지 보도블록
     if [f == "land"]{ f = "sw/lm_" + YD[p + 1]; cost = 30; }     // 영주역 통로 · 구름다리 · 차량기지
     if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; cost = 30; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
     oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");

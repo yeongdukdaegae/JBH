@@ -62,6 +62,6 @@ for p in getattr(R.buffer(4.6), 'geoms', [R.buffer(4.6)]):
         gz = np.ptp(ht(c + np.array([[-3, 0], [3, 0], [0, -3], [0, 3]])))
         if gz > 5: continue
         row.append((*c, 15 if rg.random() < .3 else 14 if np.sin(s / 90 + i) > .35 else 13))
-f = J('gravel.json'); g = np.array(json.load(open(f))).reshape(-1, 3); g = g[(g[:, 2] != 5) & (g[:, 2] < 13)]; g = np.unique(np.concatenate([g, np.round(np.array(add + row)).astype(int)]), axis=0); cx = np.floor(g[:, :2] / 512).astype(int); g, cx = [v[np.lexsort((g[:, 1], g[:, 0], -g[:, 2], cx[:, 1], cx[:, 0]))] for v in (g, cx)]; u, s_ = np.unique(cx, axis=0, return_index=True); en = np.r_[s_[1:], len(g)]
+f = J('gravel.json'); g = np.array(json.load(open(f))).reshape(-1, 3); g = g[(g[:, 2] != 5) & ((g[:, 2] < 13) | (g[:, 2] == 16))]; g = np.unique(np.concatenate([g, np.round(np.array(add + row)).astype(int)]), axis=0); cx = np.floor(g[:, :2] / 512).astype(int); g, cx = [v[np.lexsort((g[:, 1], g[:, 0], -g[:, 2], cx[:, 1], cx[:, 0]))] for v in (g, cx)]; u, s_ = np.unique(cx, axis=0, return_index=True); en = np.r_[s_[1:], len(g)]
 json.dump(g.ravel().tolist(), open(f, 'w'), separators=(',', ':')); json.dump([int(v) for a, b0, e in zip(u, s_, en) for v in (a[0] * 512 + 256, a[1] * 512 + 256, b0 + 1, e + 1)], open(J('gravel_c.json'), 'w'), separators=(',', ':'))
 print('칠', len(add), '· 나무 줄', len(row), dict(collections.Counter(r[2] for r in row)))

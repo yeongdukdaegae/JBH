@@ -12,7 +12,7 @@ Use train call tn;
 Use stage call st;
 // Use DisPlayer call dis;            // 코레일체를 쓸 때
 // 영동선 — 구 황지본선 (통리 · 심포리 · 흥전 · 나한정) 을 지나 영주에서 강릉까지 · 후부 객차 시점 · 1 단위 = 1 m
-//   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실 · N / P = 다음 / 앞 역으로 · M = 역 이동 메뉴 · R = 그 자리에서 방향 바꿈 · ↑ ↓ = 배속 1 ~ 16 · F = 전체 화면 ↔ 창 · H = 글자 숨김
+//   1 후부 문 창 · 2 기관차 운전실 · 3 객실 창가 · 4 객실 통로 · 5 선로 옆 · N / P = 다음 / 앞 역으로 · M = 역 이동 메뉴 · R = 그 자리에서 방향 바꿈 · ↑ ↓ = 배속 1 ~ 16 · F = 전체 화면 ↔ 창 · H = 글자 숨김
 //   처음에 종이 시각표에서 설 역을 고르고 출발 · 시간은 실제와 같이 흐름 (제한 속도 · 견인력 · 기울기 = lib/train.jbl)
 //   x = 동쪽 · z = 남쪽 · y = 해발 + 20 · data/ terrain/ models/ 는 tools/ 의 1 ~ 5 단계가 만듦
 int fast = 1;                         // 배속 1 · 2 · 4 · 8 · 16 (1 = 실제 시간)
@@ -20,6 +20,7 @@ int hud = 1;
 int cell = -999;                      // 마지막으로 둘레를 손본 노선 번호
 int far = -999;
 int press = 0;
+list VK = [1, 6, 2, 3, 5];            // 키 1 ~ 5 → st.view (1 후부 창 · 6 운전실 · 2 창가 · 3 통로 · 5 선로 옆)
 int now = 1;                          // 지금 · 바로 앞에 지난 역
 
 // 뒤끝 g 둘레의 것들을 놓고 치움
@@ -91,8 +92,8 @@ func keys(){
     int i = 1;
     int any = 0;
     int m = tn.stN;
-    loop [i < 7]{
-        if [jaw.isKeyInput("" + i)] and [st.view != i]{ st.look(i); st.snap(st.spot()); cell = -999; }      // 둘레를 보는 쪽에 맞춰 다시 놓음
+    loop [i < 6]{
+        if [jaw.isKeyInput("" + i)] and [st.view != VK[i]]{ st.look(VK[i]); st.snap(st.spot()); cell = -999; }      // 둘레를 보는 쪽에 맞춰 다시 놓음
         i += 1;
     }
     if [jaw.isKeyInput("n")]{ any = 1; if [press == 0] and [now + tn.way >= 1] and [now + tn.way <= m]{ go(now + tn.way); } }
@@ -117,7 +118,7 @@ func label(){
     tn.at(g);
     obj.info.Text = tn.ST[now * 3 - 2] + "  ·  " + a + "  ·  " + round(tn.v * 3.6) + " km/h  ·  해발 " + round(tn.y - 20) + " m  ·  " + round(g / 10) / 10 + " km  ·  ×" + fast;
     obj.ri.Text = tn.ri(max(0, floor(g)));                    // 지금 지나는 리 (data/ri.json)
-    obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · 6 운전실 · N P 다음 앞 역 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
+    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N P 다음 앞 역 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 
 run{

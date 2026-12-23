@@ -84,22 +84,32 @@ def road():                                    # 찻길 한 장: 가로 = 길 �
 def roof():                                   # 골 슬레이트 · 기와: 세로 골 + 가로 이음
     x = np.arange(256); g = (.86 + .14 * np.sin(x * 2 * np.pi / 16))[None, :] * np.where((np.arange(256) % 64) < 3, .72, 1)[:, None] * (1 + .22 * (noise(256, 9, 51) - .5)); jpg(np.repeat((g * 205)[..., None], 3, 2), 'roof.jpg')
 roof()
-def paper():                                  # 출발 전 메뉴: 바랜 시각표 종이 · 종이 토글 (켬 / 끔) · 도장 단추
+def paper():                                  # 출발 전 메뉴: 바랜 종이에 그린 노선도 · 역 점 · 도장 단추
     r = np.random.default_rng(61); w, h = 1200, 660; f = nd.gaussian_filter(r.random((h, w)), 1.1); f = (f - f.mean()) / f.std(); c = nd.gaussian_filter(r.random((h, w)), 90); c = (c - c.min()) / (c.max() - c.min()); y, x = np.mgrid[:h, :w]
     a = np.array(hexs('#e4d9bd')[0])[None, None] * (1 + .012 * f + .06 * (c - .5))[..., None]; edge = np.minimum.reduce([x, y, w - 1 - x, h - 1 - y]) + 7 * nd.gaussian_filter(r.random((h, w)), 6) / .5; a *= (1 - .16 * np.exp(-edge / 26))[..., None]
     for k in (w // 3, 2 * w // 3): a *= (1 - .09 * np.exp(-np.abs(x - k) / 2.2) + .035 * np.exp(-np.abs(x - k - 5) / 4))[..., None]       # 접은 자국
     a *= (1 - .08 * np.exp(-np.abs(y - h // 2) / 2.2) + .03 * np.exp(-np.abs(y - h // 2 - 5) / 4))[..., None]; o = np.dstack([a, np.where(edge > 6.5, 255, 0)]); im = Image.fromarray(np.clip(o, 0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); ink = (92, 74, 58, 255)
     d.rectangle((26, 24, w - 27, h - 25), outline=ink, width=2); d.rectangle((31, 29, w - 32, h - 30), outline=ink, width=1); d.line((32, 104, w - 33, 104), fill=ink, width=2); d.line((32, 560, w - 33, 560), fill=ink, width=2)
-    for k in range(1, 4): d.line((32 + k * (w - 65) / 4, 105, 32 + k * (w - 65) / 4, 559), fill=(150, 132, 108, 255), width=1)
-    for k in range(1, 8): d.line((33, 105 + k * 57, w - 34, 105 + k * 57), fill=(188, 172, 145, 255), width=1)
-    im.save(os.path.join(P, 'images', 'paper.png'))
+    im = im.resize((w * 2, h * 2), Image.LANCZOS); d = ImageDraw.Draw(im); X = lambda x, y: (1200 + x * 2, 660 - y * 2)
+    # 노선도 (lib/stage.jbl 의 sx · sy 와 같은 자리): ㄹ 자 세 줄 · 통리 ~ 도계는 옛 황지본선의 갈지자
+    def line(p, c, w_):
+        q = [X(*v) for v in p]; d.line(q, fill=c, width=w_, joint='curve'); [d.ellipse((x - w_ / 2, y - w_ / 2, x + w_ / 2, y + w_ / 2), fill=c) for x, y in q]
+    arc = lambda x, y0, y1, s: [(x + s * 46 * np.sin(t), y0 + (y1 - y0) * (1 - np.cos(t)) / 2) for t in np.linspace(0, np.pi, 40)]
+    for k_ in range(5):                        # 정동진 앞바다의 물결
+        for x0 in range(250 + k_ % 2 * 22, 540, 44): t = np.linspace(0, 1, 12); line([(x0 + 30 * v, -188 - k_ * 9 + 2.6 * np.sin(v * 2 * np.pi)) for v in t], (126, 158, 166, 255), 3)
+    for r_ in ([(-70, 8), (0, 8)],): pass
+    g_ = (158, 146, 126, 255); [line(p, g_, 7) for p in ([(-490, 158), (-528, 184)], [(98, 8), (98, 40)], [(0, -142), (30, -186)])]
+    A = [(-490, 158), (490, 158)] + arc(490, 158, 8, 1) + [(-98, 8)]; B = [(-98, 8), (-196, 8), (-250, 8), (-296, 38), (-424, 38)]; B2 = [(-350, 38), (-332, 34), (-312, -18), (-296, -22), (-262, -22)]; B3 = [(-262, -22), (-490, -22)]; C = arc(-490, -22, -142, -1) + [(490, -142)]
+    for w_, ca, cb in ((22, (240, 230, 206, 255), (240, 230, 206, 255)), (13, (45, 84, 134, 255), (158, 62, 48, 255))): line(A, ca, w_); line(C, ca, w_); [line(p, cb, w_) for p in (B, B2, B3)]
+    im.save(os.path.join(P, 'images', 'routemap.png'))
+    def dot(n, f):
+        q = Image.new('RGBA', (272, 272), (0, 0, 0, 0)); e = ImageDraw.Draw(q); c = lambda r, k: e.ellipse((136 - r, 136 - r, 136 + r, 136 + r), fill=k); f(c); q.resize((68, 68), Image.LANCZOS).save(os.path.join(P, 'images', n))
+    cr, ik = (247, 241, 224, 255), (58, 46, 36, 255)
+    dot('dot_on.png', lambda c: (c(92, ik), c(80, cr), c(62, (190, 52, 40, 255)))); dot('dot_off.png', lambda c: (c(56, ik), c(42, cr))); dot('dot_end.png', lambda c: (c(112, ik), c(98, cr), c(76, ik), c(60, (190, 52, 40, 255)))); dot('dot_here.png', lambda c: (c(130, (226, 164, 40, 255)), c(100, ik), c(86, cr), c(60, (45, 84, 134, 255))))
     def card(n, W, H, base, draw):                                 # 오려 붙인 종이 조각 + 그림자
-        q = Image.new('RGBA', (W * 3, H * 3), (0, 0, 0, 0)); e = ImageDraw.Draw(q); e.rounded_rectangle((9, 12, W * 3 - 4, H * 3 - 2), 14, fill=(60, 45, 30, 70)); e.rounded_rectangle((4, 4, W * 3 - 10, H * 3 - 10), 14, fill=base); draw(e, W * 3 - 6, H * 3 - 6); q.resize((W, H), Image.LANCZOS).save(os.path.join(P, 'images', n))
-    card('tog_on.png', 72, 34, (178, 72, 58, 255), lambda e, W, H: (e.rounded_rectangle((W // 2 + 4, 14, W - 14, H - 14), 10, fill=(244, 236, 215, 255)), e.line((38, H // 2, 56, H - 30, 88, 26), fill=(244, 236, 215, 255), width=9)))
-    card('tog_off.png', 72, 34, (196, 184, 158, 255), lambda e, W, H: (e.rounded_rectangle((14, 14, W // 2 - 4, H - 14), 10, fill=(238, 229, 207, 255)), e.line((W - 80, H // 2, W - 36, H // 2), fill=(140, 126, 102, 255), width=7)))
+        q = Image.new('RGBA', (W * 3, H * 3), (0, 0, 0, 0)); e = ImageDraw.Draw(q); e.rounded_rectangle((9, 12, W * 3 - 4, H * 3 - 2), 14, fill=(60, 45, 30, 70)); e.rounded_rectangle((4, 4, W * 3 - 10, H * 3 - 10), 14, fill=base); draw(e, W * 3 - 6, H * 3 - 6); q.resize((W * 2, H * 2), Image.LANCZOS).save(os.path.join(P, 'images', n))
     card('btn.png', 190, 52, (236, 226, 201, 255), lambda e, W, H: e.rounded_rectangle((14, 14, W - 20, H - 20), 10, outline=(120, 100, 78, 255), width=4))
     card('go.png', 230, 60, (166, 52, 44, 255), lambda e, W, H: e.rounded_rectangle((14, 14, W - 20, H - 20), 10, outline=(240, 226, 204, 255), width=5))
-    card('pick.png', 276, 52, (0, 0, 0, 0), lambda e, W, H: None); q = Image.new('RGBA', (276, 52), (178, 72, 58, 34)); q.save(os.path.join(P, 'images', 'pick.png'))
 paper(); print(sorted(os.listdir(os.path.join(P, 'terra'))))
 facades(); road()
 

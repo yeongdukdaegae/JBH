@@ -96,6 +96,7 @@ func gravel(float x, float z, float r, int most){
                     if [lay < 8]{ tra.paint("land", lay, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], PR[lay - 4], 1); }
                     if [lay == 8]{ tra.paint("land", 2, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 38, 1); }        // 낮은 산의 숲 바닥 (48 m 칸)
                     if [lay == 12]{ tra.paint("land", 5, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 11, 0.6); }     // 노반 발끝에서 풀밭으로 번지는 잔자갈
+                    if [lay == 16]{ tra.paint("land", 5, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], 11, 1); }        // 시가지의 보도블록 밑 (풀을 빼고 먼 곳은 회색 바닥으로)
                     if [lay == 13]{ tra.plant("land", "rowoak", [GRAV[k * 3 - 2], GRAV[k * 3 - 1]]); }        // 구내 자갈 끝을 따라 선 나무 줄
                     if [lay == 14]{ tra.plant("land", "rowpine", [GRAV[k * 3 - 2], GRAV[k * 3 - 1]]); }
                     if [lay == 15]{ tra.plant("land", "rowbush", [GRAV[k * 3 - 2], GRAV[k * 3 - 1]]); }
