@@ -10,17 +10,17 @@ int p1 = -1;                          // 무리를 심어 둔 데까지의 노�
 func setup(){ load(); far(); }        // 먼 숲 (타일마다)
 func near(){ kinds(); grass(); }      // 선로 둘레의 무리 · 풀
 func far(){
-    // 먼 숲: 타일 (1.05 km²) 마다 — 숲 바탕 그림 위에 수관 윤곽만 보태면 되므로 종류마다 500 ~ 1600 그루 (한도 5000)
+    // 먼 숲: 타일 (1.05 km²) 마다 — 숲 바탕 그림 위에 수관 윤곽만 보태면 되므로 종류마다 900 ~ 2700 그루 (한도 5000)
     //   개수 0 → 규칙 → 개수 순서로 적어 타일마다 한 번만 심음 (심은 뒤 규칙을 주면 처음부터 다시 심음)
     tra.addScatter("land", "oak", "realoak", 0, 31);
     tra.setScatterRule("land", "oak", [24, 720], [10, 46], [1.1, 1.9]);        // 신갈 · 굴참나무 10 ~ 17 m · 해발 700 m 까지
-    tra.addScatter("land", "oak", "realoak", 1600, 31);
+    tra.addScatter("land", "oak", "realoak", 2700, 31);
     tra.addScatter("land", "pine", "realpine", 0, 57);
     tra.setScatterRule("land", "pine", [21, 1000], [12, 55], [1.2, 2.0]);      // 소나무 12 ~ 20 m · 마르고 가파른 비탈까지
-    tra.addScatter("land", "pine", "realpine", 1300, 57);
+    tra.addScatter("land", "pine", "realpine", 2300, 57);
     tra.addScatter("land", "birch", "realbirch", 0, 83);
     tra.setScatterRule("land", "birch", [420, 1400], [8, 42], [0.9, 1.5]);     // 자작 · 사시나무는 해발 400 m 위
-    tra.addScatter("land", "birch", "realbirch", 500, 83);
+    tra.addScatter("land", "birch", "realbirch", 900, 83);
     // 역 구내의 자갈 끝에 줄지어 심은 나무 5 ~ 9 m · 관목 (자리는 9 단계가 정함 · 개수 0)
     tra.addScatter("land", "rowoak", "realoak", 0, 91);
     tra.setScatterRule("land", "rowoak", [21, 1400], [0, 60], [0.5, 0.95]);
@@ -78,9 +78,9 @@ func woods(float x, float z, int most){
         if [d < 1300] and [left > 0]{
             k = wd[i];
             loop [k < WOODC[i * 4]] and [left > 0]{
-                if [WOOD[k * 3] == 9]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "noak"); }
-                if [WOOD[k * 3] == 11]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 4, 12, "young"); }        // 들 가장자리의 어린나무
-                if [WOOD[k * 3] == 10]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 24, "npine"); }
+                if [WOOD[k * 3] == 9]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 7, 24, "noak"); }
+                if [WOOD[k * 3] == 11]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 5, 12, "young"); }        // 들 가장자리의 어린나무
+                if [WOOD[k * 3] == 10]{ tra.setPoliagePoint([WOOD[k * 3 - 2], WOOD[k * 3 - 1]], 7, 24, "npine"); }
                 k += 1;
                 left -= 1;
             }
@@ -117,20 +117,20 @@ func side(int i, float s){
     k = max(0.15, k);
     put(x + ux * 13, z + uz * 13, "reed", 5 * (1.2 - k), 5);
     if [sl > 8]{
-        put(x + ux * 14, z + uz * 14, "nbush", 6 * k, 6);
-        put(x + ux * 20, z + uz * 20, "young", 1.6 * k, 6);
+        put(x + ux * 14, z + uz * 14, "nbush", 8 * k, 6);
+        put(x + ux * 20, z + uz * 20, "young", 2.6 * k, 7);
         put(x + ux * 21, z + uz * 21, "maple", 0.45 * k, 7);
         if [y > 660]{
-            put(x + ux * 33, z + uz * 33, "nbirch", 3.2 * k, 14);
-            put(x + ux * 60, z + uz * 60, "npine", 3 * k, 18);
+            put(x + ux * 33, z + uz * 33, "nbirch", 4.6 * k, 14);
+            put(x + ux * 60, z + uz * 60, "npine", 4.4 * k, 18);
         } else{
-            put(x + ux * 33, z + uz * 33, "noak", 2.6 * k, 14);
-            put(x + ux * 60, z + uz * 60, "noak", 2.4 * k, 20);
+            put(x + ux * 33, z + uz * 33, "noak", 4 * k, 14);
+            put(x + ux * 60, z + uz * 60, "noak", 4 * k, 20);
         }
         if [sl > 24]{ put(x + ux * 34, z + uz * 34, "npine", 3.4 * k, 15); }   // 가파른 바위 비탈 = 소나무
-        if [sl <= 24]{ put(x + ux * 46, z + uz * 46, "npine", 1.3 * k, 18); }
+        if [sl <= 24]{ put(x + ux * 46, z + uz * 46, "npine", 2.6 * k, 18); }
     } else{
-        put(x + ux * 15, z + uz * 15, "nbush", 1.4 * k, 6);                    // 들판 구간: 덤불 조금 · 외딴 나무
+        put(x + ux * 15, z + uz * 15, "nbush", 2.4 * k, 6);                    // 들판 구간: 덤불 조금 · 외딴 나무
         if [k > 0.95]{ put(x + ux * 27, z + uz * 27, "noak", 0.6, 9); }
     }
 }

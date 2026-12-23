@@ -48,7 +48,26 @@ write(h, 'p_foot.geojson')                                              # 실제
 ROADGN = [[np.float64(191111.1), np.float64(573811.0)], [np.float64(191077.7), np.float64(573792.0)], [np.float64(191049.1), np.float64(573757.1)], [np.float64(191026.9), np.float64(573722.1)], [np.float64(191033.3), np.float64(573677.7)], [np.float64(191062.8), np.float64(573637.0)]]      # 옛 강릉역 앞길: 용지로에서 앞마당을 돌아 시내 길로 (어림)
 YARD = "geom_from_wkt('MULTIPOLYGON(((190884.0 573630.0, 191007.8 573842.8, 191012.6 573890.4, 191033.3 573893.6, 191096.8 573807.9, 190947.5 573611.0, 190893.5 573598.3, 190884.0 573630.0)), ((191065.5 573901.0, 191091.8 573869.1, 191175.3 573863.4, 191175.3 573976.1, 191128.4 573976.1, 191065.5 573901.0)))')"      # 옛 강릉역 구내: 철도가 땅속으로 들어간 뒤 (2017) 생긴 길은 뺌
 write(run('native:multiparttosingleparts', INPUT=run('native:geometrybyexpression', INPUT=town('road.geojson', 330), OUTPUT_GEOMETRY=1, EXPRESSION=f'if(intersects(@geometry, {YARD}), difference(@geometry, {YARD}), @geometry)', OUTPUT='memory:'), OUTPUT='memory:'), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
-rj = json.load(open(f('p_road.geojson'))); rj['features'].append({'type': 'Feature', 'properties': {'cls': 'tertiary', 'name': '역앞길', 'flag': ''}, 'geometry': {'type': 'LineString', 'coordinates': ROADGN}}); json.dump(rj, open(f('p_road.geojson'), 'w'), ensure_ascii=False)
+def under(F):                                             # (넓은 구내 밑은 그대로 굴) 선로 밑을 지나는 짧은 '굴' 길 (굴다리) → 앞뒤 길과 한 줄로 이어 보통 길로 바꿈 · 자리는 under.json (3 단계가 짧은 철교를 놓음)
+    import numpy as np
+    from qgis.core import QgsGeometry, QgsPointXY
+    leg = [x.geometry() for x in QgsVectorLayer(f('p_legs.geojson'), 'l', 'ogr').getFeatures()]; rl = [x.geometry() for x in QgsVectorLayer(f('p_rail.geojson'), 'r', 'ogr').getFeatures()]; o = []; ln = lambda c: QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in c]); L1 = lambda x: (lambda g: g['coordinates'][0] if g['type'].startswith('Multi') else g['coordinates'])(x['geometry']); K_ = lambda p: (round(p[0], 1), round(p[1], 1))
+    for x in list(F):
+        fl = x['properties'].get('flag') or ''; c = [list(p[:2]) for p in L1(x)]
+        if 'tunnel' not in fl or len(c) < 2 or ln(c).length() > 45 or not any(g.intersects(ln(c)) for g in leg) or sum(g.intersects(ln(c)) for g in rl) > 4: continue
+        o.append(list(c)); F.remove(x)
+        for e in (0, -1):                                 # 끝마다 가장 곧은 이웃을 하나 이음
+            q = c if e == -1 else c[::-1]; d = np.subtract(q[-1], q[-2]); d = d / max(np.hypot(*d), 1e-9); w = []
+            for y in F:
+                r = L1(y)
+                if ('bridge' in (y['properties'].get('flag') or '')) or ('tunnel' in (y['properties'].get('flag') or '')) or len(r) < 2: continue
+                for g in (0, -1):
+                    if K_(r[g]) == K_(q[-1]): t = [list(p[:2]) for p in (r if g == 0 else r[::-1])]; v = np.subtract(t[1], t[0]); w.append((float(d @ v) / max(np.hypot(*v), 1e-9), len(w), y, t))
+            if w and max(w)[0] > .3: _, _, y, t = max(w); F.remove(y); q = q + t[1:]
+            c = q if e == -1 else q[::-1]
+        x['properties'] = dict(x['properties'], flag=''); x['geometry'] = {'type': 'LineString', 'coordinates': c}; F.append(x)
+    json.dump(o, open(f('under.json'), 'w')); print('굴다리로 바꾼 길', len(o))
+rj = json.load(open(f('p_road.geojson'))); rj['features'].append({'type': 'Feature', 'properties': {'cls': 'tertiary', 'name': '역앞길', 'flag': ''}, 'geometry': {'type': 'LineString', 'coordinates': ROADGN}}); under(rj['features']); json.dump(rj, open(f('p_road.geojson'), 'w'), ensure_ascii=False)
 write(town('lane.geojson', 420), 'p_lane.geojson')                         # 농로
 write(near('farm.geojson', 420), 'p_farm.geojson')                         # 논밭 구역
 write(near('cover.geojson', 2600), 'p_cover.geojson')                       # 실제 숲 (위성 토지피복)

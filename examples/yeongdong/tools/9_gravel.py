@@ -9,7 +9,7 @@ from glb import Mesh
 import shapely
 from shapely.geometry import LineString, Polygon, Point, box
 from shapely.ops import unary_union
-mv = np.load(os.path.join(OUT, 'move.npz')); MOVE.append((mv['q'], mv['v'])); b = np.load(os.path.join(OUT, 'baked.npz')); H, P, K = b['H'], b['P'], b['K']; J = lambda n: os.path.join(PRJ, 'data', n); T = cKDTree(P); W0 = 3.9
+mv = np.load(os.path.join(OUT, 'move.npz')); MOVE.append((mv['q'], mv['v'])); b = np.load(os.path.join(OUT, 'baked.npz')); H, P, K, Z = b['H'], b['P'], b['K'], b['Z']; J = lambda n: os.path.join(PRJ, 'data', n); T = cKDTree(P); W0 = 3.9
 def ht(q):                                                # 땅 높이 — 엔진과 같은 대각선으로 나눈 두 삼각형
     x, z = (q[:, 0] - GX0) / CELL, (q[:, 1] - GZ0) / CELL; j, i = np.floor(x + 1e-9).astype(int), np.floor(z + 1e-9).astype(int); u, v = x - j, z - i; a, b1, c1, d = H[i, j], H[i, j + 1], H[i + 1, j], H[i + 1, j + 1]
     return np.where(u + v <= 1, a + u * (b1 - a) + v * (c1 - a), d + (1 - u) * (c1 - d) + (1 - v) * (b1 - d))
@@ -22,9 +22,11 @@ for q, m in rails(P):
 SL = unary_union([LineString(q) for q in ln]); tr = cKDTree(np.concatenate(ln)); km = K[np.round(np.clip(T.query(MC)[1], 0, len(K) - 1)).astype(int)]; mr = runs(MC, (tr.query(MC)[0] < 14) & (km == 0)); ML = unary_union([LineString(q) for q in mr])
 G5 = np.load(os.path.join(OUT, 'gravel5.npy')); core = unary_union([SL.buffer(W0, cap_style='flat'), ML.buffer(W0, cap_style='flat')]); fill = core.buffer(9.2, join_style='mitre').buffer(-9.2, join_style='mitre').intersection(unary_union(shapely.points(G5).tolist()).buffer(9, 8)); R = core.union(fill).buffer(2.5).buffer(-5).buffer(2.5).union(core)
 RW = {'motorway': 8, 'trunk': 7, 'primary': 6}; rl = [LineString(xz(l)) for n in ('p_road.geojson', 'p_lane.geojson') for f in feats(n) for l in (f['geometry']['coordinates'] if 'Multi' in f['geometry']['type'] else [f['geometry']['coordinates']]) if len(l) > 1]; rt = shapely.STRtree(rl); RU = unary_union([rl[k] for k in np.unique(rt.query(R.buffer(12)))]) ; R = R.difference(RU.buffer(2.6, cap_style='flat')).simplify(.06)
-R = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 260]) for p in getattr(R, 'geoms', [R]) if p.area > 60]); parts = list(getattr(R, 'geoms', [R]))
+R = unary_union([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 260]) for p in getattr(R, 'geoms', [R]) if p.area > 60]); 
+R = R.difference(unary_union([LineString(q) for q in (*ln, *mr) if len(q) > 1]).buffer(1.45, cap_style='flat')); R = unary_union([p for p in getattr(R, 'geoms', [R]) if p.area > 12]); parts = list(getattr(R, 'geoms', [R]))      # 선로 자리는 도려냄 (노반이 덮는 폭 안) → 자갈 면이 레일 · 침목을 덮을 수 없음
+sd_ = y[y[:, 1] == json.load(open(J('yardkind.json'))).index('siding') + 1]; a_ = np.radians(sd_[:, 5]); tz_ = [np.c_[sd_[:, 2] + np.sin(a_) * f, sd_[:, 4] + np.cos(a_) * f, sd_[:, 3] - .03] for f in (-4., 0., 4.)]; u_ = np.clip(T.query(MC)[1], 1, len(P) - 2); tz_.append(np.c_[MC, Z[u_]][K[u_] != 2]); tz_ = np.concatenate(tz_); TZ_ = cKDTree(tz_[:, :2])      # 선로의 레일 높이
 # ── 땅 삼각형마다 잘라 낸 자갈 면
-ptree = shapely.STRtree(parts); [shapely.prepare(p) for p in parts]
+RB_ = cKDTree(shapely.get_coordinates(shapely.segmentize(shapely.boundary(R), .7))); ptree = shapely.STRtree(parts); [shapely.prepare(p) for p in parts]
 import collections; tri_ = collections.defaultdict(list)
 for pi, p in enumerate(parts):
     x0, z0, x1, z1 = p.bounds; J0, J1, I0, I1 = int((x0 - GX0) // CELL), int((x1 - GX0) // CELL), int((z0 - GZ0) // CELL), int((z1 - GZ0) // CELL)
@@ -40,7 +42,8 @@ for pi, p in enumerate(parts):
                 e1, e2 = t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]; w = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]; t[w > 0] = t[w > 0][:, ::-1]; tri_[int(T.query(t[0].mean(0))[1]) // 100].append(t)
 kind = json.load(open(J('yardkind.json'))); 'gravel' in kind or kind.append('gravel'); kn = kind.index('gravel') + 1; y = y[y[:, 1] != kn]; out = []; big_ = nt = 0; img = lambda n: os.path.join(PRJ, 'images', n); import glob; [os.remove(f) for f in glob.glob(os.path.join(PRJ, 'models', 'sw', 'gv_*.glb'))]
 for k in sorted(tri_):
-    t = np.concatenate(tri_[k]); c = t.mean(1, keepdims=True); fl = t.reshape(-1, 2); h = ht((t * .9999 + c * .0001).reshape(-1, 2)) + .045; t = np.c_[fl[:, 0], h, fl[:, 1]]; o = np.array([t[0, 0], h.min(), t[0, 2]]); uv = t[:, [0, 2]] / 10.5; uv -= np.floor(uv.min(0)); t = t - o
+    t = np.concatenate(tri_[k]); c = t.mean(1, keepdims=True); fl = t.reshape(-1, 2); h = ht((t * .9999 + c * .0001).reshape(-1, 2)) + .045 + .09 * np.clip(RB_.query(fl)[0] / 2.5, 0, 1);      # 안쪽은 노반 윗면 5 cm 밑까지 · 가장자리는 땅에 붙임
+    dz_, jz_ = TZ_.query(fl, distance_upper_bound=6); m_ = np.isfinite(dz_); h[m_] = np.minimum(h[m_], tz_[jz_[m_], 2] - .27 + np.maximum(dz_[m_] - 3.2, 0) * .5); t = np.c_[fl[:, 0], h, fl[:, 1]]; o = np.array([t[0, 0], h.min(), t[0, 2]]); uv = t[:, [0, 2]] / 10.5; uv -= np.floor(uv.min(0)); t = t - o
     n = np.cross(t[1::3] - t[0::3], t[2::3] - t[0::3]); l_ = np.linalg.norm(n, axis=1); ok = l_ > 1e-4; n = n[ok] / l_[ok, None]; assert n[:, 1].min() > 0, n[:, 1].min(); t, uv = t[np.repeat(ok, 3)], uv[np.repeat(ok, 3)]; nt += len(n)
     M = Mesh(); M.mat_('gravel', '#a39c92', 0, 1., img('pbr/gravel_c.jpg'), nrm=img('pbr/gravel_n.jpg')); M.tri('gravel', t, np.tile([0., 1., 0.], (len(t), 1)), uv); f = os.path.join(PRJ, 'models', 'sw', f'gv_{k}.glb'); M.save(f); big_ += os.path.getsize(f); out.append([k, kn, *o, 0, 1, 1, 0, 0])
 y = np.concatenate([y, np.array(out, float)]); y = y[np.argsort(y[:, 0], kind='stable')]; json.dump([round(float(v), 2) for v in y.ravel()], open(J('yards.json'), 'w'), separators=(',', ':')); json.dump(kind, open(J('yardkind.json'), 'w'))

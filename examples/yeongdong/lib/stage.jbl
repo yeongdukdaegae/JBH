@@ -12,7 +12,8 @@ int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 
 float dark = 0;                       // 굴속 어둠 0 ~ 1
 float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
 float shown = -1;
-float amb = -1;                       // 지금 빛의 계단
+float amb = -1;                       // 1 = 해와 주변광을 정했음
+float lamp = 1;                       // 노출이 준 만큼 등을 세게
 float t = 0;
 float fx = 0;                         // 선로 옆 시점의 자리
 float fy = 0;
@@ -44,16 +45,16 @@ func sky(){
     oje.setWarmth(0.12);              // 늦은 오후의 따뜻한 햇빛
     light();
 }
-int roofed = 0;                       // 1 = 굴 둘레의 땅을 숨긴 동안 → 햇살이 굴 벽에 새지 않게 해를 끔
-func roof(int k){ roofed = k; amb = -1; light(); }
-func light(){                         // 굴속 어둠 → 해의 세기와 주변광 (여섯 계단)
-    // 해나 주변광이 바뀔 때마다 엔진이 풀과 땅 조각 40 여 개를 새로 만들어 올림 (7 MB) — 매 프레임 바꾸면 갱문에서 끊김
-    float d = ceil(dark * 6 - 0.01) / 6;
+func light(){                         // 굴속 어둠 → 노출만 줄임
+    // 해나 주변광을 바꾸면 엔진이 보이는 풀과 땅 조각을 모두 새로 만들어 올려 갱문에서 끊김 → 해와 주변광은 처음 한 번만 정하고, 굴속의 등은 노출이 준 만큼 세게 켬 (lamp)
     shown = dark;
-    if [d == amb]{ returnVal(); }
-    amb = d;
-    tra.setSun(152, 22, (1.46 - 1.42 * d) * (1 - roofed) + 0.02 * roofed, "images/sun.png");     // 28 도 높이의 늦은 오후 해 · 빛무리까지 지름 44 도
-    oje.setAmbient(0.44 - 0.33 * d);
+    float ex = 1 - 0.8 * dark;
+    lamp = 1 / ex;
+    opx.setExposure(1.12 * ex);
+    if [amb == 1]{ returnVal(); }
+    amb = 1;
+    tra.setSun(152, 22, 1.46, "images/sun.png");     // 28 도 높이의 늦은 오후 해 · 빛무리까지 지름 44 도
+    oje.setAmbient(0.44);
 }
 func float gloom(){                   // 갱문까지의 거리 → 어둠 (운전실은 앞이 곧 굴속이라 15 m 안에 캄캄해짐)
     if [view == 6]{ returnVal(max(0, min(1, (depth - 0.3) / 1.2))); }
@@ -93,7 +94,7 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
     float want = gloom();
     dark += max(0 - dt * 0.9, min(dt * 0.9, want - dark));
     if [abs(want - dark) < 0.01]{ dark = want; }              // 끝값을 꼭 맞춤 (0.9999 로 남지 않게)
-    if [abs(dark - shown) > 0.02] or [dark != shown] and [dark == want]{ light(); }
+    if [dark != shown]{ light(); }
     if [lit == 1]{ opx.clearLights(); lit = 0; }
     if [view == 2] or [view == 3]{ lamps(); }                  // 객실등은 낮에도 켜 둠
     if [view == 6] and [dark < 0.3]{  // 운전실: 창으로 든 빛이 안에서 한 번 되비친 만큼
@@ -104,14 +105,14 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
     if [dark > 0.05]{                 // 객실등 불빛이 뒤 창으로 새어 나와 굴 벽을 비춤 · 붉은 후미등
         tn.carAt(4);
         float a = tn.yaw;
-        opx.setLight([tn.x - sin(a) * 13.2, tn.y + 2.6, tn.z - cos(a) * 13.2], 0.5 * dark, "#ffe9c4");
-        opx.setLight([tn.x - sin(a) * 12.6, tn.y + 1.6, tn.z - cos(a) * 12.6], 0.16 * dark, "#ff3a28");
-        opx.setLight([tn.x + sin(a) * 1, tn.y + 3.2, tn.z + cos(a) * 1], 0.6 * dark, "#ffefd2");
+        opx.setLight([tn.x - sin(a) * 13.2, tn.y + 2.6, tn.z - cos(a) * 13.2], 0.5 * dark * lamp, "#ffe9c4");
+        opx.setLight([tn.x - sin(a) * 12.6, tn.y + 1.6, tn.z - cos(a) * 12.6], 0.16 * dark * lamp, "#ff3a28");
+        opx.setLight([tn.x + sin(a) * 1, tn.y + 3.2, tn.z + cos(a) * 1], 0.6 * dark * lamp, "#ffefd2");
         if [view == 6]{               // 전조등
             tn.carAt(1);
             a = tn.yaw;
-            opx.setLight([tn.x + sin(a) * 16, tn.y + 3.0, tn.z + cos(a) * 16], 0.9 * dark, "#fff0cc");
-            opx.setLight([tn.x + sin(a) * 34, tn.y + 3.0, tn.z + cos(a) * 34], 0.7 * dark, "#fff0cc");
+            opx.setLight([tn.x + sin(a) * 16, tn.y + 3.0, tn.z + cos(a) * 16], 0.9 * dark * lamp, "#fff0cc");
+            opx.setLight([tn.x + sin(a) * 34, tn.y + 3.0, tn.z + cos(a) * 34], 0.7 * dark * lamp, "#fff0cc");
         }
         lit = 1;
     }
@@ -122,7 +123,7 @@ func lamps(){                         // 천장 등 두 줄의 불빛 — 객차
     tn.carAt(4);
     loop [i < 5]{
         f = i * 4.4 - 8.8;
-        opx.setLight([tn.x + sin(tn.yaw) * f, tn.y + 3.1 + tan(tn.pitch) * f, tn.z + cos(tn.yaw) * f], 0.3, "#fff1d6");
+        opx.setLight([tn.x + sin(tn.yaw) * f, tn.y + 3.1 + tan(tn.pitch) * f, tn.z + cos(tn.yaw) * f], 0.3 * lamp, "#fff1d6");
         i += 1;
     }
     lit = 1;

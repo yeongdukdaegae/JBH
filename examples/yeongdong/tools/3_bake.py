@@ -41,7 +41,10 @@ def roads(skip):
 for q in roads(('bridge', 'tunnel')):
     dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k]); w = np.r_[q[max(k - 13, 0):max(k - 6, 0)], q[k + 7:k + 14]]
     if dd[k] < 1.6 and 0 < k < len(q) - 1 and K[i] == '' and len(w) and np.median(dem(w)) - Z[i] < -2.6 and 3 < i < len(P) - 4 and np.hypot(*np.diff(P[i - 3:i + 4], axis=0).T).max() < 15: gul.append(i)
-gul += [i for i in (2795, 5508, 11533, 17761) if K[i] == '']           # 철교 바로 옆이나 골짜기에서 4 ~ 5 m 낮게 지나는 짧은 길 (봉성 · 현동 · 도계 · 정동진 앞): 철교를 놓거나 그만큼 늘임
+for c in json.load(open(os.path.join(OUT, 'under.json'))):          # 자료에 '굴' 로 적힌 짧은 길 = 선로 밑의 굴다리
+    q = warp(xz(c)); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; q = np.stack([np.interp(np.arange(0, d[-1], 1.), d, q[:, j]) for j in (0, 1)], 1); dd, ii = near_i(q); i = int(ii[dd.argmin()])
+    if dd.min() < 1.6 and K[i] == '' and 3 < i < len(P) - 4 and all(abs(i - g) > 4 for g in gul): gul.append(i)
+gul += [i for i in (2795, 5508, 11533, 17761, 19240, 19432) if K[i] == '']           # 철교 바로 옆이나 골짜기에서 4 ~ 5 m 낮게 지나는 짧은 길 (봉성 · 현동 · 도계 · 정동진 앞 · 강릉 앞 두 곳): 철교를 놓거나 그만큼 늘임
 for i in gul: K[i - 1:i + 2] = np.where(K[i - 1:i + 2] == '', 'B', K[i - 1:i + 2])
 print('굴다리', sorted(gul))
 # 다리 끝에 바짝 붙어 밑으로 지나는 길: 교대가 길을 막지 않게 다리를 그쪽으로 늘임
@@ -179,7 +182,37 @@ for n, (p, js) in enumerate(zip(fine, nb)):
     q = TKD[js][m & (o_ > a - .5) & (o_ < c + .5)]
     if np.ptp(q) > .5: continue                                                                      # 높이가 다른 선로 (고가 · 역전 비탈) 사이는 비탈 그대로
     r, c_ = gd_[cell_[n]]; r0, c0 = r - (p[1] < ZZ[r]), c_ - (p[0] < X[c_]); s = np.s_[r0:r0 + 2, c0:c0 + 2]; goal[s] = np.minimum(goal[s], q.min()); flat[s] = True
-ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .32; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
+ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .42; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
+tk_ = cKDTree(sd_[:, :2]); ii = np.argwhere(nd.binary_dilation(np.isin(np.arange(H.size).reshape(H.shape), np.unique(np.ravel_multi_index(at_(sd_[:, :2]), H.shape))), iterations=2)); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; nb = tk_.query_ball_point(q, 11.5); m_ = np.array([sd_[n, 2].min() - .42 if n else 1e9 for n in nb]); o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.minimum(o_, m_); print('측선 침목을 덮던 땅 점', int((o_ > m_ + .02).sum()), '깎은 깊이 최대 %.2f' % np.maximum(o_ - m_, 0).max())
+# ── 길을 따라 땅을 고름: 땅 자료의 울퉁불퉁함을 그대로 타면 큰길이 계단처럼 꺾임 → 등급마다 정한 기울기 안에서 깎고 돋움 (건널목 = 레일 높이 · 철교 밑 = 레일 5.1 m 아래 · 큰길 먼저, 작은 길은 만나는 곳에서 큰길 높이로)
+_g = {'motorway': .05, 'trunk': .07, 'primary': .07, 'secondary': .09, 'tertiary': .1, 'residential': .14, 'unclassified': .14}; _o = ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential']; ln_ = collections.defaultdict(list)
+for f in feats('p_road.geojson'):
+    a = f['properties']; g = f['geometry']; c0 = a.get('cls') or 'service'
+    if c0 == 'motorway' or any(w in (a.get('flag') or '') for w in ('bridge', 'tunnel')): continue
+    ln_[c0 if c0 in _o else 'service'] += [shapely.LineString(warp(xz(c)).round(1)) for c in (g['coordinates'] if g['type'].startswith('Multi') else [g['coordinates']]) if len(c) > 1]
+have = {}; RQ, RY, RWd = [], [], []; tp_ = cKDTree(P); key = lambda p: (int(p[0] // 2), int(p[1] // 2)); hb = lambda q: nd.map_coordinates(H, [(q[:, 1] - GZ0) / CELL, (q[:, 0] - GX0) / CELL], order=1, mode='nearest')
+def lip(h, g): f = lambda v: np.maximum.accumulate(v + g * np.arange(len(v))) - g * np.arange(len(v)); up = np.maximum(f(h), f(h[::-1])[::-1]); lo = -np.maximum(f(-h), f(-h[::-1])[::-1]); return (up + lo) / 2
+for c0 in _o + ['service']:
+    for l in shapely.get_parts(shapely.ops.linemerge(shapely.union_all(ln_[c0]) if ln_[c0] else shapely.MultiLineString())):
+        q = np.array(l.coords); d = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+        if d[-1] < 4: continue
+        t = np.linspace(0, d[-1], max(3, int(d[-1] / 2) + 1)); q = np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1); dr = tp_.query(q)[0]
+        if dr.min() > 620: continue
+        st = t[1]; g = _g.get(c0, .18) * st; r, c = at_(q); y = np.maximum(nd.gaussian_filter1d(hb(q), 4, mode='nearest'), np.where(ext[r, c], LV[r, c] + 1.4, 0)); y = nd.gaussian_filter1d(lip(y, g), 4, mode='nearest'); n = np.arange(len(q)); hard = []
+        for e in (0, len(q) - 1):
+            k = key(q[e]); w = [have[(k[0] + a, k[1] + b)] for a in (-1, 0, 1) for b in (-1, 0, 1) if (k[0] + a, k[1] + b) in have]
+            if w: hard.append((e, float(np.mean(w)), 0))
+        dd, j = FT.query(q)
+        for k in np.nonzero((dd < 1.6) & (dd <= nd.minimum_filter1d(dd, 9)))[0]:
+            i = int(np.clip(round(_u[j[k]]), 0, len(P) - 1)); cap = (K[max(i - 1, 0):i + 2] == 'B').any()
+            if K[i] != 'T': hard.append((k, float(np.interp(_u[j[k]], np.arange(len(P)), Z)) - (5.2 if cap else .15), 1 if cap else 0))
+        for k, v, cap in hard: a = np.maximum(np.abs(n - k) - (5 if cap or k not in (0, len(q) - 1) else 0), 0) * g; y = np.minimum(y, v + a) if cap else np.clip(y, v - a, v + a)
+        h_ = hb(q); y = np.clip(y, h_ - 7, h_ + 5)      # 산비탈을 터무니없이 깎거나 돋우지 않음
+        for a, b in zip(q[::1], y): have.setdefault(key(a), b)
+        m = dr < 640; RQ.append(q[m]); RY.append(y[m]); RWd.append(np.full(m.sum(), {'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7, 'service': 3.6}.get(c0, 5) / 2))
+RQ, RY, RWd = np.concatenate(RQ), np.concatenate(RY), np.concatenate(RWd); rm = np.zeros(H.shape, bool); rm[at_(RQ)] = True; ii = np.argwhere(nd.binary_dilation(rm, iterations=4) & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; rt_ = cKDTree(RQ); d_, j_ = rt_.query(q, k=6); w_ = 1 / (d_ - d_[:, :1] + 2.) ** 2; yr = (RY[j_] * w_).sum(1) / w_.sum(1); e_ = np.maximum(d_[:, 0] - RWd[j_[:, 0]] - 5.7, 0)
+h0 = H[ii[:, 0], ii[:, 1]]; nw = np.clip(h0, yr - e_ * .65, yr + e_ * .75); ok = (cKDTree(tq).query(q)[0] > 9.5) & (tk_.query(q)[0] > 8) & ~ext[ii[:, 0], ii[:, 1]]; nw = np.where(ok, nw, h0); H[ii[:, 0], ii[:, 1]] = nw; print('길을 따라 고른 칸 %d · 깎음 최대 %.1f · 돋움 최대 %.1f · 0.5 m 넘게 바뀐 칸 %d' % (ok.sum(), (h0 - nw).max(), (nw - h0).max(), (np.abs(nw - h0) > .5).sum()))
+del RQ, RY, RWd, have, ln_, rm, rt_, d_, j_, w_, yr, e_, h0, nw, ok, ii, q
 # ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
 nk = cKDTree(tq); cut_ = 0
 for x, need, h_, q, k in crs:                             # 교차 자리마다 (한 길이 여러 번 지나도, 농로도) · 강 수면 0.4 m 위까지만
@@ -228,7 +261,7 @@ for i in range(NA + NB, len(P)):
 SV = np.where(nd.uniform_filter1d((SV != 0).astype(float), 15) > .4, np.sign(nd.uniform_filter1d(SV.astype(float), 15)), 0).astype(int); print('바다가 보이는 길 %.1f km' % ((SV != 0).sum() / 100))
 json.dump([v for q in rle_(SV) for v in q], open(os.path.join(PRJ, 'data', 'seaview.json'), 'w'), separators=(',', ':'))
 # 모래사장: 바다에서 90 m 안 · 해발 4 m 아래 · 완만한 물가 → tra.paint 로 칠할 자리 (24 m 마다)
-sea_ = (H < SEA - .5) & seaz[:, None] & (nd.distance_transform_edt(~((H < SEA - 4) & seaz[:, None])) < 25); gy, gx = np.gradient(H, CELL); be = (nd.distance_transform_edt(~sea_) * CELL < 90) & (H > SEA - 2.5) & (H < SEA + 4) & (np.hypot(gx, gy) < .2) & seaz[:, None]; r, c = np.nonzero(be[::3, ::3]); q = np.c_[c * 3 * CELL + GX0, r * 3 * CELL + GZ0]; dw, iw = cKDTree(P).query(q); o = np.argsort(iw); o = o[(dw[o] < 700) & (dw[o] > 14)]
+sea_ = (H < SEA - .5) & seaz[:, None] & (nd.distance_transform_edt(~((H < SEA - 4) & seaz[:, None])) < 25); gy, gx = np.gradient(H, CELL); be = (nd.distance_transform_edt(~sea_) * CELL < 90) & (H > SEA - 5.5) & (H < SEA + 4) & (np.hypot(gx, gy) < .2) & seaz[:, None]; r, c = np.nonzero(be[::3, ::3]); q = np.c_[c * 3 * CELL + GX0, r * 3 * CELL + GZ0]; dw, iw = cKDTree(P).query(q); o = np.argsort(iw); o = o[(dw[o] < 700) & (dw[o] > 14)]
 json.dump([int(v) for i in o for v in (iw[i], q[i, 0], q[i, 1])], open(os.path.join(PRJ, 'data', 'sand.json'), 'w'), separators=(',', ':')); print('모래 칠할 자리', len(o))
 # 물빛: 깊이 (산속 = 물길 자료 · 아래쪽 강 = 물가에서 멀수록 깊음 + 얼룩) 를 열한 단계로 잘라 얕은 곳은 자갈이 비친 황록, 깊은 곳은 짙은 녹 · 잔물결은 요철 그림 (한 장 32 m · 뒤집어 이어 붙임)
 WCOL = ['#8b8566', '#858262', '#7f7f5d', '#787c59', '#707855', '#687454', '#617052', '#5b6a4e', '#55654a', '#506046', '#4b5b43']; WLEV = [.12, .28, .45, .63, .82, 1.02, 1.24, 1.48, 1.75, 2.05]; WN = os.path.join(PRJ, 'images', 'pbr', 'water_n.jpg'); WR = os.path.join(PRJ, 'images', 'pbr', 'water_r.png')

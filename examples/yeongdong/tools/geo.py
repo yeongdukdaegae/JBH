@@ -1,5 +1,5 @@
 """3 단계가 함께 쓰는 것 — 노선 (평면 · 종단) 계산"""
-import shapely, shapely.geometry
+import shapely, shapely.geometry, shapely.ops
 import os, json, numpy as np, scipy.sparse as sp, scipy.ndimage as nd, osqp
 from scipy.spatial import cKDTree
 from scipy.sparse.linalg import spsolve
@@ -48,13 +48,13 @@ def load_legs():
         P, K = L.setdefault(f['properties']['leg'], ([], [])); q = xz(c).tolist(); kd = f['properties']['kind'] or ''
         P += q if not P else q[1:]; K += [kd] * (len(q) - 1)
     return {k: (np.array(P), K) for k, (P, K) in L.items()}
-def profile(P, K, gmax, fix=None):           # 종단: 땅 높이에 가깝게 · 매끈하게 · 기울기 ≤ gmax · 굴과 다리에서는 땅을 보지 않음
+def profile(P, K, gmax, fix=None, up=None, dn=None):           # 종단: 땅 높이에 가깝게 · 매끈하게 · 기울기 ≤ gmax · 굴과 다리에서는 땅을 보지 않음
     n = len(P); h = dem(P); w = np.where(K == '', 1.0, 0.0)
     for k in range(1, 4):                    # 굴 · 다리 입구 가까이는 약하게
         w[k:] = np.minimum(w[k:], np.where(K[:-k] == '', 1, .25)); w[:-k] = np.minimum(w[:-k], np.where(K[k:] == '', 1, .25))
     w = np.maximum(w, 1e-4)
     D1 = sp.diags([-1., 1.], [0, 1], (n - 1, n)) / STEP; D2 = sp.diags([1., -2., 1.], [0, 1, 2], (n - 2, n)) / STEP ** 2
-    A = [D1]; lo = [-np.broadcast_to(gmax, n)[:-1]]; hi = [np.broadcast_to(gmax, n)[:-1]]
+    A = [D1]; lo = [-np.broadcast_to(gmax if dn is None else dn, n)[:-1]]; hi = [np.broadcast_to(gmax if up is None else up, n)[:-1]]      # up · dn = 오르막 · 내리막의 한도를 따로 둘 때
     if fix is not None: S = sp.identity(n, format='csr')[fix[0]]; A.append(S); lo.append(fix[1] - .02); hi.append(fix[1] + .02)
     A = sp.vstack(A, 'csc'); z = h.copy(); r = w
     for it in range(4):                      # 튀는 높이 (SRTM 잡음 · 옆 산비탈) 는 다음 번에 덜 믿음
@@ -65,13 +65,16 @@ def profile(P, K, gmax, fix=None):           # 종단: 땅 높이에 가깝게 �
 def route():
     L = load_legs(); out = {}
     q, KA = resample(*L['A']); X = align(q); MOVE.append((q, X - q)); A, KA = even(X, KA); g = np.full(len(A), .0255); d = np.hypot(*(A - A[-1]).T); g[-1700:] = .0305     # 본선 25 ‰ · 황지본선 30 ‰
-    zA = profile(A, KA, g); out['A'] = (A, zA, KA)
+    up, dn = g.copy(), g.copy(); up[9720:] = .0005; dn[-42:] = .006      # 통리 → 흥전은 내려가기만 함 (땅 자료의 둔덕을 타고 솟지 않게) · 흥전 인상선은 거의 평평하게
+    zA = profile(A, KA, g, None, up, dn); out['A'] = (A, zA, KA)
     prev, zp = A, zA
     for k in 'BC':
         q, K = resample(*L[k]); w = np.ones(len(q)); tr = cKDTree(MOVE[-1][0][-90:]); d, i = tr.query(q[:90]); same = d < .9; same[int(np.argmin(same)) if not same.all() else 90:] = False; tq = q.copy(); m = np.nonzero(same)[0]
         if len(m): c = curve(prev, np.linspace(len(prev) - 91, len(prev) - 1, 1801)); tq[m] = c[cKDTree(c).query(q[m] + MOVE[-1][1][-90:][i[m]])[1]]; w[m] = 60      # 겹치는 인상선은 앞 구간과 같은 자리
         X = align(tq, w); MOVE.append((q, X - q)); P, K = even(X, K); t = cKDTree(prev[-90:]); d, i = t.query(P[:90]); d[:3] = 0; dup = np.zeros(len(P), bool); m = int(np.argmax(d > 5.2)); dup[:m] = True   # 앞 구간의 인상선과 겹치는 부분
-        z = profile(P, K, .0305, (np.arange(m), zp[-90:][i[:m]])); out[k] = (P, z, K, dup); prev, zp = P, z
+        g = np.full(len(P), .0305); g[-6500:] = .0125 if k == 'C' else .0305; up, dn = g.copy(), g.copy(); e_ = len(P) - 60 if k == 'B' else 1930; up[m:e_] = .0005; up[e_:] = .015 if k == 'B' else g[e_:]; dn[e_:] = .003 if k == 'B' else g[e_:]; z = profile(P, K, g, (np.arange(m), zp[-90:][i[:m]]), up, dn)      # 흥전 → 나한정 → 신기도 내려가기만 함 · 나한정 인상선은 15 ‰ 까지
+        #     # 신기부터는 냇가와 해안의 평지 = 12.5 ‰ 까지
+        out[k] = (P, z, K, dup); prev, zp = P, z
     np.savez(os.path.join(OUT, 'move.npz'), q=np.concatenate([m[0] for m in MOVE]), v=np.concatenate([m[1] for m in MOVE])); return out
 
 def ring(f):                                  # 바깥 테두리 (게임 좌표 · 본선 따라 옮김)
@@ -92,6 +95,110 @@ def main_curve(P):                                        # 본선의 실제 곡
     for a, e in zip(np.r_[0, br], np.r_[br, len(P)]): C.append(curve(P[a:e], np.arange(0, e - a - 1, .05)))
     return np.concatenate(C)
 MOUTH = []
+# ── 분기 다듬기: 자료의 분기 각은 0 ~ 20° 로 제각각 → 분기마다 46 m 에 걸쳐 4 m 벌어지는 곡선 (8 ~ 10 번 분기기) 으로 · 두 선로를 잇는 건넘선은 S 자로 · 끝이 떨어진 가닥은 이웃 선로에 붙임
+_k = lambda p: (round(float(p[0]), 1), round(float(p[1]), 1))
+def _len(q): return np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]
+def _fine(q, st=1.): d = _len(q); t = np.linspace(0, d[-1], max(2, int(round(d[-1] / st)) + 1)); return np.stack([np.interp(t, d, q[:, j]) for j in (0, 1)], 1)
+def _cut(R, s, p):                            # 가닥 s 를 p 에서 가장 가까운 곳에서 둘로 나눔 → 새 마디 (끝에서 3 m 안이면 그 끝)
+    q = s[0]; d = _len(q); a, b = q[:-1], q[1:] - q[:-1]; t = np.clip(((p - a) * b).sum(1) / np.maximum((b * b).sum(1), 1e-9), 0, 1); c = a + b * t[:, None]; i = int(np.hypot(*(c - p).T).argmin()); x = d[i] + t[i] * (d[i + 1] - d[i])
+    if x < 3: return _k(q[0])
+    if x > d[-1] - 3: return _k(q[-1])
+    n = np.array(_k(c[i])); far = lambda v: v[np.hypot(*(v - n).T) > .4]; del R[next(i for i, x in enumerate(R) if x is s)]; R += [[np.vstack([far(q[:i + 1]), n]), s[1]], [np.vstack([n, far(q[i + 1:])]), s[1]]]; return tuple(n)
+def _at(R, n): return [(s, e) for s in R for e in (0, -1) if _k(s[0][e]) == n]
+def _dir(s, e): q = s[0] if e == 0 else s[0][::-1]; d = _len(q); x = min(d[-1], 12.); v = np.array([np.interp(x, d, q[:, j]) for j in (0, 1)]) - q[0]; return v / max(np.hypot(*v), 1e-9)
+def _walk(R, n, s, e, L, ban):                # n 에서 가닥 s 쪽으로 가장 곧게 L m
+    o = s[0] if e == 0 else s[0][::-1]; used = {id(s), id(ban)}
+    while _len(o)[-1] < L:
+        d = o[-1] - o[max(len(o) - 3, 0)]; d = d / max(np.hypot(*d), 1e-9); w = [(d @ _dir(x, g), x, g) for x, g in _at(R, _k(o[-1])) if id(x) not in used]
+        if not w: break
+        c, x, g = max(w, key=lambda r: r[0])
+        if c < .9: break
+        used.add(id(x)); o = np.vstack([o, (x[0] if g == 0 else x[0][::-1])[1:]])
+    return _fine(o)[:int(L) + 1]
+def _base(R, n, ban, v):                      # 분기점 n 을 곧게 지나는 선로 = (점들, n 의 번호, 뒤쪽 여유, 앞쪽 여유) — v 쪽이 앞
+    w = [(s, e, _dir(s, e)) for s, e in _at(R, n) if s is not ban]
+    if len(w) < 2: return None
+    a, c = min(((x, y) for i, x in enumerate(w) for y in w[:i]), key=lambda r: r[0][2] @ r[1][2] - (2 if r[0][0][1] and r[1][0][1] else 0))
+    if a[2] @ c[2] > -.8: return None
+    if a[2] @ v < c[2] @ v: a, c = c, a
+    f, b = _walk(R, n, a[0], a[1], 170, ban), _walk(R, n, c[0], c[1], 110, ban); return np.vstack([b[:0:-1], f]), len(b) - 1, _len(c[0][0])[-1] - 4, _len(a[0][0])[-1] - 4
+def _side(B): t = np.gradient(nd.gaussian_filter1d(B, 4, axis=0, mode='nearest'), axis=0); t /= np.maximum(np.hypot(*t.T), 1e-9)[:, None]; return np.c_[t[:, 1], -t[:, 0]]
+def _node(R, p, ban):                         # p 에서 가장 가까운 (ban 이 아닌) 가닥을 나눔
+    s = min((s for s in R if s is not ban), key=lambda s: np.hypot(*(_fine(s[0]) - p).T).min() if np.hypot(*(s[0] - p).T).min() < 200 else 1e9); return _cut(R, s, np.asarray(p))
+def ease(res, C):
+    T = cKDTree(C); R = []; cnt = [0, 0, 0, 0]; cut = []
+    for q, m in res:                          # 뾰족하게 되돌아오는 곳 (자료가 잘린 분기) 은 두 가닥으로 나누고 한쪽을 7 m 줄임
+        q = np.asarray(q, float); v = np.diff(q, axis=0); a = np.abs((np.diff(np.arctan2(*v.T)) + np.pi) % (2 * np.pi) - np.pi); b = np.nonzero(a > 1.8)[0]; L = _len(q)
+        if m or not len(b) or min(L[b[0] + 1], L[-1] - L[b[0] + 1]) < 20: cut.append((q, m)); continue
+        x = _fine(q[b[0] + 1:]); cut += [(q[:b[0] + 2], m), (np.vstack([x[7::4], q[-1]]), m)]
+    for q, m in cut:
+        q = np.asarray(q, float)
+        if m: x = _fine(q, 5.); d, j = T.query(x); x = np.where(d[:, None] < 2.6, C[j], x); x[0], x[-1] = [C[j[i]] if d[i] < 2.4 else q[i] for i in (0, -1)]; q = x
+        else:                                 # 되짚어 돌아오는 점을 뺌
+            for _ in range(8):
+                v = np.diff(q, axis=0); a = np.abs((np.diff(np.arctan2(*v.T)) + np.pi) % (2 * np.pi) - np.pi); bad = np.nonzero(a > .9)[0]
+                if not len(bad) or len(q) < 4: break
+                q = np.delete(q, bad[0] + 1, 0)
+            d, j = T.query(q[[0, -1]]); q = q.copy()
+            for i in (0, 1):
+                if d[i] < 2.4: q[-i] = C[j[i]]
+        q = q.round(1); q = q[np.r_[True, np.hypot(*np.diff(q, axis=0).T) > .05]]
+        if len(q) > 1: R.append([q, m])
+    deg = lambda s, e: len(_at(R, _k(s[0][e])))
+    for s in list(R):                         # 1.4 m 안에서 끊긴 끝 → 이웃 가닥에 붙임
+        if s[1] or not any(x is s for x in R): continue
+        for e in (0, -1):
+            p = s[0][e]
+            if deg(s, e) > 1: continue
+            near = [np.hypot(*(_fine(x[0]) - p).T).min() if x is not s and np.hypot(*(x[0] - p).T).min() < 200 else 9 for x in R]
+            if min(near) < 1.4: s[0] = s[0].copy(); s[0][e] = _node(R, p, s); cnt[0] += 1
+    for s in list(R):                         # 양 끝이 본선 곁에서 끊긴 교행선 → 두 끝을 본선에 이음
+        L = _len(s[0])[-1]
+        if s[1] or L < 200 or deg(s, 0) > 1 or deg(s, -1) > 1 or max(T.query(s[0][[0, -1]])[0]) > 13: continue
+        q = _fine(s[0])
+        for e in (0, -1):
+            x = q[::-1] if e else q; x = x[66:]; d, j = T.query(x[0]); d2, j2 = T.query(x[8]); g = 1 if j < j2 else -1; W = max(46, 10.5 * d); u = np.arange(0, W + 1, 3.); h = u / W; h = h * h * (3 - 2 * h); jj = np.clip(j - (g * (W - u) / .5).round().astype(int), 0, len(C) - 1)
+            o = _side(C[::2]); v = x[0] - C[j]; sg = np.sign(v @ o[j // 2]); a = C[jj] + o[np.minimum(jj // 2, len(o) - 1)] * (sg * d * h)[:, None]; q = np.vstack([a, x]); q = q[::-1] if e else q
+        s[0] = q.round(1); cnt[1] += 1
+        for e in (0, -1): s[0][e] = _node(R, s[0][e], s)
+    R = [s for s in R if s[1] or deg(s, 0) > 1 or deg(s, -1) > 1 or _len(s[0])[-1] > 300 or T.query(s[0])[0].min() < 20]      # 아무 데도 닿지 않는 짧은 조각은 버림
+    done = set()                              # 가닥을 나누면 이웃 분기의 가닥도 바뀌므로 세 번 되풀이
+    for _ in range(3):
+        jobs = [(n, s) for n in {_k(s[0][e]) for s in R for e in (0, -1)} for s, e in _at(R, n) if not s[1] and len(_at(R, n)) > 2]
+        for n, s in sorted(jobs, key=lambda r: r[0]):
+            if not any(x is s for x in R): continue
+            w = [e for e in (0, -1) if _k(s[0][e]) == n]
+            if len(w) != 1 or n in done: continue
+            e = w[0]; D = _fine(s[0] if e == 0 else s[0][::-1]); v = _dir(s, e); others = [(x, g) for x, g in _at(R, n) if x is not s]
+            B = _base(R, n, s, v)
+            if B is None: continue
+            c = min(((_dir(x, g) @ _dir(y, h), id(x), id(y)) for i, (x, g) in enumerate(others) for y, h in others[:i]), default=None); mine = min(v @ _dir(x, g) for x, g in others)
+            if not s[1] and c and mine < c[0] - .002 and len(others) == 2: continue      # 이 가닥이 곧게 지나는 쪽 = 분기하는 것은 다른 가닥
+            B, i0, bk, fw = B; nr = _side(B); d, j = cKDTree(B).query(D); of = np.einsum('ij,ij->i', D - B[j], nr[j]); z_ = np.nonzero(j >= len(B) - 3)[0]; of[z_[0] if len(z_) else len(of):] = 0; of[160:] = 0; sg = np.sign(of[np.abs(of).argmax()]) or 1; of = of * sg; far = _k(D[-1])
+            B2 = _base(R, far, s, v) if len(D) < 95 and len(_at(R, far)) > 2 and 2.5 < of[-1] < 9.5 else None
+            if B2 is not None:                    # 건넘선
+                B2, i2, bk2, fw2 = B2; W = np.clip(11 * of[-1], 42, 80); um = (i0 + j[-1]) / 2; u0 = int(np.clip(um - W / 2, i0 - max(bk, 0), i0 + max(fw, 0))); u1 = int(np.clip(um + W / 2, max(u0 + 26, 0), len(B) - 1)); t2 = cKDTree(B2); j1 = int(np.clip(t2.query(B[u1])[1], i2 - max(bk2, 0), i2 + max(fw2, 0))); u1 = int(cKDTree(B).query(B2[j1])[1])
+                if u1 - u0 < 20: continue
+                u = np.unique(np.r_[np.arange(u0, u1, 3), u1]); h = (u - u0) / (u1 - u0); h = (h * h * (3 - 2 * h))[:, None]; q = B[u] * (1 - h) + B2[t2.query(B[u])[1]] * h; cnt[3] += 1; two = True
+            else:
+                hit = np.nonzero(of > 3.7)[0]
+                if not len(hit) or hit[0] > 150: continue
+                t4 = int(hit[0]); u4 = int(j[t4]); o4 = float(of[t4]); t5 = min(t4 + 5, len(D) - 1); m4 = float(np.clip((of[t5] - of[max(t4 - 5, 0)]) / max(j[t5] - j[max(t4 - 5, 0)], 1), 0, .17)); u0 = int(np.clip(u4 - 46, i0 - max(bk, 0), i0 + max(fw, 0))); W = u4 - u0
+                if W < 16: continue
+                u = np.unique(np.r_[np.arange(u0, u4, 3), u4]); h = (u - u0) / W; y = o4 * h * h * (3 - 2 * h) + m4 * W * (h ** 3 - h * h); y = np.maximum(y, 0); q = np.vstack([B[u] + nr[u] * (sg * y)[:, None], D[t4 + 3:-3:4], D[-1:]]); cnt[2] += 1; two = False
+            q[-1] = D[-1] if not two else q[-1]; s[0] = q
+            a = _node(R, q[0], s); q[0] = a; done.add(a)
+            if two: b = _node(R, q[-1], s); q[-1] = b; done.add(b)
+            q = np.r_[q[:1], q[1:-1].round(1), q[-1:]]; k = np.hypot(*(q[1:-1] - q[0]).T) > 1.2; k &= np.hypot(*(q[1:-1] - q[-1]).T) > 1.2; q = np.vstack([q[:1], q[1:-1][k], q[-1:]]); s[0] = q if e == 0 else q[::-1]
+    for s in R:                               # 남은 꺾임은 그 둘레만 폄 (양 끝은 그대로)
+        q = s[0]
+        if s[1] or len(q) < 6: continue
+        for _ in range(12):
+            v = np.diff(q, axis=0); a = np.abs((np.diff(np.arctan2(*v.T)) + np.pi) % (2 * np.pi) - np.pi); k = nd.binary_dilation(a > .07, iterations=3)
+            if a.max() < .07: break
+            w = np.zeros(len(q)); w[1:-1] = k * .5; q = q + w[:, None] * (np.r_[q[:1], (q[:-2] + q[2:]) / 2, q[-1:]] - q)
+        s[0] = np.r_[q[:1], q[1:-1].round(2), q[-1:]]
+    print('분기 다듬음: 붙인 끝 %d · 이은 교행선 %d · 분기 %d · 건넘선 %d' % tuple(cnt)); return [(np.asarray(s[0]), s[1]) for s in R]
 def rails(P, GAP=4.0):
     """선로 자료를 분기점 사이의 가닥으로 나눔 → [(점들, 본선인가)] · 본선에 너무 붙은 측선은 GAP m 까지 비켜 놓음 (본선에서 갈라지는 40 m 는 서서히)
        거리는 10 m 점이 아니라 실제 곡선에서 잼 — 점에서 재면 본선이 측선으로 잡혀 침목이 겹침"""
@@ -145,7 +252,7 @@ def rails(P, GAP=4.0):
                 else: a = prev[pe + 1]; g0 = pg + pe + 1
                 g = np.arange(g0 + 1, n + end_); q = np.vstack([a, at(g, sd * (o0 + (o1 - o0) * ez((g - g0) / m_)))]).round(1); res.append((q, False)); prev, pg, pe, o0 = q, g0, m_, o1
     print('선로 가닥 %d · 본선 %d · 본선에서 비켜 놓은 측선 %d m' % (len(res), sum(m for _, m in res), moved))
-    return res
+    return ease(res, C)
 LIM = 900.                                                # 본선에서 갈라져 나가는 노선을 이만큼까지 이음 (흐림이 950 m 부터라 그 뒤는 안 보임)
 def branches(P, Z, K, rs, wet):
     """본선에서 60 m 넘게 멀어지는 가닥 (중앙선 · 경북선 · 태백선 · 삼척선 …) 을 10 m 점으로 나누고 제 높이를 셈 → [x, z, y, 기울기, 방위, 다리, 본선 거리, 번호]

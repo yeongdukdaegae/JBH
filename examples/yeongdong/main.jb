@@ -45,7 +45,6 @@ func around(int g){
         if [tn.way == 1]{ gd.houses(a - 5, b + 40); } else{ gd.houses(a - 40, b + 5); }
     }
     tk.span(max(0, a), min(tn.n, b));
-    if [tk.under == 1]{ tk.sink(1); }
     if [tn.way == 1]{ pl.plantTo(max(0, a), b + 25); } else{ pl.plantTo(max(0, a - 25), b); }
     pl.mist(g);
     tk.plugs(floor(st.spot()), st.far());
@@ -162,7 +161,6 @@ run{
         tk.glow(st.dark);
         i = st.hide(st.spot(), tk.under);
         if [i != tk.under]{ tk.sink(i); }
-        if [tk.under != st.roofed]{ st.roof(tk.under); }
         if [floor(st.spot()) != tk.here]{ tk.plugs(floor(st.spot()), st.far()); }
         st.eye(dt);
         if [st.on == 0]{ keys(); }

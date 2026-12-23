@@ -30,7 +30,7 @@ def rails(m, L):
 def rmat(m): m.mat_('head', '#b4b8ba', .95, .24); pm(m, 'rust', '#6b4a38', .1, .85, 'rust', .6)
 BED = [(3.2, -.97), (2.6, -.68), (2.12, -.42), (1.74, -.3), (1.3, -.27), (-1.3, -.27), (-1.74, -.3), (-2.12, -.42), (-2.6, -.68), (-3.2, -.97)]      # 자갈 어깨는 둥글게 굴리고 발끝을 흘려 땅에 이어지게
 def bed(m, L, e, n=8):                                       # 자갈 노반: 어깨와 발끝이 0.6 m 마다 조금씩 들쭉날쭉 (L 마다 되풀이되어 이웃 조각과 이어짐) · 둥근 법선
-    r = np.random.default_rng(77); B = np.array(BED); k = len(B); w = np.array([1., .8, .55, .2, 0, 0, .2, .55, .8, 1.]); dx = r.uniform(-.24, .24, (n, 2)); dy = r.uniform(-.05, .05, (n, k)) * np.minimum(w * 2, 1) * (w < 1); zs = np.r_[-e, -L / 2 + np.arange(1, n) * L / n, e]; g = np.zeros((n + 1, k, 3)); s = np.r_[0, np.cumsum(np.hypot(*np.diff(B, axis=0).T))]
+    r = np.random.default_rng(77); B = np.array(BED); k = len(B); w = np.array([1., .8, .55, .2, 0, 0, .2, .55, .8, 1.]); dx = r.uniform(-.09, .09, (n, 2)); dy = r.uniform(-.025, .025, (n, k)) * np.minimum(w * 2, 1) * (w < 1); zs = np.r_[-e, -L / 2 + np.arange(1, n) * L / n, e]; g = np.zeros((n + 1, k, 3)); s = np.r_[0, np.cumsum(np.hypot(*np.diff(B, axis=0).T))]
     for a in range(n + 1): q = a % n; g[a, :, 0] = B[:, 0] + np.sign(B[:, 0]) * w * np.where(B[:, 0] > 0, dx[q, 0], dx[q, 1]); g[a, :, 1] = B[:, 1] + dy[q]; g[a, :, 2] = zs[a]
     tx, tz = np.gradient(g, axis=1), np.gradient(g, axis=0); N = np.cross(tx, tz); N *= np.sign(N[..., 1:2]); N /= np.linalg.norm(N, axis=2, keepdims=True); U = np.dstack([np.repeat(s[None] / 3.5, n + 1, 0), np.repeat(zs[:, None] / 3.5, k, 1)])
     for a in range(n):
@@ -85,6 +85,7 @@ m = Mesh(); m.mat_('conc', '#a09b90', 0, .92, img('concrete.jpg', 256)); m.box('
 def arch(r=2.55, h=3.55, k=14, base=-1.0): t = np.linspace(0, np.pi, k + 1); return [(r, base)] + [(r * np.cos(x), h + r * np.sin(x)) for x in t] + [(-r, base)]
 m = Mesh(); m.mat_('soot', '#ffffff', 0, .95, img('soot.jpg'), double=True); strip(m, 'soot', arch(), -5.15, 5.15, 1 / 5., 1 / 5., False)
 for z in (-5.1, 0): strip(m, 'soot', [(x * .985, y - .04 * (y > 3)) for x, y in arch()], z, z + .12, 1, .2)
+m.mat_('shell', '#1c1b1a', 0, 1, double=True); X_ = 3.15; [m.quad('shell', (a[0], a[1], -5.2), (b[0], b[1], -5.2), (b[0], b[1], 5.2), (a[0], a[1], 5.2)) for a, b in (((X_, -1), (X_, 6.55)), ((X_, 6.55), (-X_, 6.55)), ((-X_, 6.55), (-X_, -1)))]      # 겉껍데기: 땅을 숨겨도 햇살이 굴 벽에 새지 않게 그림자만 드리움
 save(m, 'tunnel')
 m = Mesh(); m.mat_('conc', '#a7a297', 0, .93, img('concrete.jpg', 512)); m.mat_('cap', '#8d897f', 0, .92); W, HH = 6.6, 8.3; A = arch(); top = [(W, -1.4)] + [(W, HH) if x > .9 else (x * W, HH) for x in np.cos(np.linspace(0, np.pi, 15))]; top = [(W, -1.4)]
 for x, y in A[1:-1]:

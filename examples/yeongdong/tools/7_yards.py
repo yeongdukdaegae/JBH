@@ -49,7 +49,7 @@ class Bag(dict):
 SW = Bag(); G = .7525; nsw = [0, 0]; org = {}; sigs = []; miss = 0
 for n in [n for n in adj if len(adj[n]) >= 3]:
     dm, i = TP.query(n)
-    if dm > LIM or K[i] and dm < 58 or min(SID.query(n)[0], 99) > 14: continue
+    if dm > LIM or K[i] and dm < 58 or min(SID.query(n)[0], 99) > 48: continue
     nb = sorted(adj[n]); a, c = min(((u, v) for u in nb for v in nb if u < v), key=lambda q: V(n, q[0]) @ V(n, q[1]))       # 가장 곧게 지나는 두 가닥 = 기준선
     if dm < 3:                                            # 본선 위라면 본선이 기준선
         t = V(P[max(i - 1, 0)], P[min(i + 1, len(P) - 1)]); q = sorted(nb, key=lambda v: abs(V(n, v) @ t))[-3:]
@@ -85,8 +85,10 @@ for n in [n for n in adj if len(adj[n]) >= 3]:
             for f in (lambda r: -G + .075, lambda r: o[r] + G - .075): rail([max(fr - 3, 0), fr, min(fr + 3, k1 - 1)], f, lift + .012, .05, 'rust')      # 가드레일
             for z in (-1, 1): rail([max(fr - 3, 0), fr, min(fr + 3, k1 - 1)], lambda r: G + (z * .11 if z > 0 else 0) + (o[r] - 2 * G) * (z < 0) - (.11 if z < 0 else 0), lift, .05, 'rust')
         for r in np.arange(k0, k1 - 1, .625 if main else 1.25):      # 긴 침목 (갈라지는 쪽으로 늘어남)
-            q0 = int(r); u = r - q0; oo = o[q0] * (1 - u) + o[min(q0 + 1, len(o) - 1)] * u; c0 = W(q0, 0, 0) * (1 - u) + W(min(q0 + 1, len(o) - 1), 0, 0) * u
-            v = np.array([nr[q0, 0] * s, 0, nr[q0, 1] * s]); w = np.array([tg[q0, 0], 0, tg[q0, 1]]) * .125; x0, x1 = .9 if oo < 2.7 else oo - 1.2, oo + 1.2; y = np.array([0, -.146, 0]); q = [c0 + v * x0 - w + y, c0 + v * x0 + w + y, c0 + v * x1 + w + y, c0 + v * x1 - w + y]; M.quad('tie', *(q if s > 0 else q[::-1]))
+            q0 = int(r); u = r - q0; oo = o[q0] * (1 - u) + o[min(q0 + 1, len(o) - 1)] * u
+            if oo > (3. if main else 2.5): break          # 그 너머는 측선의 제 침목
+            c0 = W(q0, 0, 0) * (1 - u) + W(min(q0 + 1, len(o) - 1), 0, 0) * u
+            v = np.array([nr[q0, 0] * s, 0, nr[q0, 1] * s]); w = np.array([tg[q0, 0], 0, tg[q0, 1]]) * .125; x0, x1 = (.9 if main else 1.12) if oo < 2.7 else oo - 1.2, oo + 1.2; y = np.array([0, -.146, 0]); q = [c0 + v * x0 - w + y, c0 + v * x0 + w + y, c0 + v * x1 + w + y, c0 + v * x1 - w + y]; M.quad('tie', *(q if s > 0 else q[::-1]))
             if main:
                 for a0, b0 in ((0, 3), (2, 1)): z = [q[a0], q[b0], q[b0] - [0, .13, 0], q[a0] - [0, .13, 0]]; M.quad('tie', *(z if s < 0 else z[::-1]))
         kb = min(k0 + 2, k1 - 1); R3 = np.stack([np.r_[nr[kb, 0], 0, nr[kb, 1]], [0, 1, 0], np.r_[tg[kb, 0], 0, tg[kb, 1]]], 1)                       # 전철기: 상자 · 연결봉
@@ -200,10 +202,11 @@ def fit(rows):                                            # 승강장 폭을 선
 def plat(rows, st):                                       # 이어진 승강장 입체: 콘크리트 · 흰 가장자리 · 노란 안전선
     if st == len(NM): rows = [q for q in rows if q[0] > GP[-1] - 14]
     if len(rows) < 2: return
+    dn_ = {rows[0][0]: .72, rows[-1][0]: .72} if len(rows) >= 7 else {}      # 양 끝 10 m 는 경사로로 내려옴 (칼로 자른 듯 끝나지 않게)
     for r, n_ in zip(rows, rows[1:]):
         i, a0, b0, ea, eb = r; j, a1, b1 = n_[:3]; cg = i // 100
         if cg not in PLM: M = PLM[cg] = Mesh(); pm(M, 'conc', '#918c83', 0, .9, 'pave', 2.4); pm(M, 'side', '#8d8980', 0, .95, 'conc', 2.); pm(M, 'edge', '#a5a196', 0, .9, 'conc', 1.4); pm(M, 'yel', '#c39a32', 0, .75, 'dots', .3); PLO[cg] = np.array([P[i][0], Z[i], P[i][1]])
-        M, O = PLM[cg], PLO[cg]; f = lambda k, x, h: np.array([P[k][0] + left(k)[0] * x - O[0], Z[k] + h - O[1], P[k][1] + left(k)[1] * x - O[2]])
+        M, O = PLM[cg], PLO[cg]; f = lambda k, x, h: np.array([P[k][0] + left(k)[0] * x - O[0], Z[k] + h - (dn_.get(k, 0) if h > 0 else 0) - O[1], P[k][1] + left(k)[1] * x - O[2]])
         def top(mt, x0, x1, u0, u1, h):                   # x0 < x1 (왼쪽이 큼)
             sc_ = M.ext[mt][3]; b0 = 0 if mt != 'yel' else x0; b1 = 0 if mt != 'yel' else u0; uv = [((x - (b0 if k == i else b1)) / sc_, k * STEP / (1.2 if mt == 'yel' else sc_)) for k, x in ((i, x1), (i, x0), (j, u0), (i, x1), (j, u0), (j, u1))]      # 줄눈이 선로와 나란하게
             M.tri(mt, [f(i, x1, h), f(i, x0, h), f(j, u0, h), f(i, x1, h), f(j, u0, h), f(j, u1, h)], np.tile([0, 1, 0], (6, 1)), uv)
@@ -211,11 +214,12 @@ def plat(rows, st):                                       # 이어진 승강장 
         for e, x0, x1, s_ in ((ea, a0, a1, 1), (eb, b0, b1, -1)):
             if e: top('edge', min(x0, x0 + s_ * .45), max(x0, x0 + s_ * .45), min(x1, x1 + s_ * .45), max(x1, x1 + s_ * .45), .515); top('yel', min(x0 + s_ * .8, x0 + s_ * 1.1), max(x0 + s_ * .8, x0 + s_ * 1.1), min(x1 + s_ * .8, x1 + s_ * 1.1), max(x1 + s_ * .8, x1 + s_ * 1.1), .515)
             q = [f(i, x0, .515), f(j, x1, .515), f(j, x1, -1.8), f(i, x0, -1.8)]; M.quad('side', *(q if s_ < 0 else q[::-1]))
-    for k, s_ in ((rows[0], 1), (rows[-1], -1)): q = [f_ for f_ in (lambda i, a, b_: [np.array([P[i][0] + left(i)[0] * x - PLO[rows[0][0] // 100][0], Z[i] + h - PLO[rows[0][0] // 100][1], P[i][1] + left(i)[1] * x - PLO[rows[0][0] // 100][2]]) for x, h in ((a, .5), (b_, .5), (b_, -1.8), (a, -1.8))])(*k[:3])]; PLM[rows[0][0] // 100].quad('side', *(q if s_ < 0 else q[::-1])); PLM[rows[0][0] // 100].quad('side', *(q if s_ > 0 else q[::-1]))
+    for k, s_ in ((rows[0], 1), (rows[-1], -1)): q = [f_ for f_ in (lambda i, a, b_: [np.array([P[i][0] + left(i)[0] * x - PLO[rows[0][0] // 100][0], Z[i] + h - (dn_.get(i, 0) if h > 0 else 0) - PLO[rows[0][0] // 100][1], P[i][1] + left(i)[1] * x - PLO[rows[0][0] // 100][2]]) for x, h in ((a, .5), (b_, .5), (b_, -1.8), (a, -1.8))])(*k[:3])]; PLM[rows[0][0] // 100].quad('side', *(q if s_ < 0 else q[::-1])); PLM[rows[0][0] // 100].quad('side', *(q if s_ > 0 else q[::-1]))
     for i, a, b_, *_ in rows: clear.extend([i] + [int(v) for v in P[i] + left(i) * (a + b_) / 2])
     PLS.append((st, rows))
 clear = json.load(open(os.path.join(PRJ, 'data', 'wet_c.json'))); GA = np.array([g for _, g, _, _ in J['base']]); BASE = {}
 # 1) 자료에 있는 승강장
+ALLR = []
 for q in real_platforms():
     q = np.concatenate([np.linspace(a, b_, max(2, int(np.hypot(*(b_ - a)) / 2))) for a, b_ in zip(q, q[1:])]); d, i = TP.query(q); k = int(np.argmin(np.hypot(*(P[GA] - q.mean(0)).T))); st = k + 1 if np.hypot(*(P[GA[k]] - q.mean(0))) < 420 else 0
     if st and NM[st - 1] == '강릉': continue
@@ -223,6 +227,10 @@ for q in real_platforms():
     for j in range(i.min(), i.max() + 1):
         x = [lat(p, j) for p in q[np.abs(i - j) <= 1]]
         if x: a, b_ = min(x), max(x); m = (a + b_) / 2; rows.append((j, min(a, m - 2), max(b_, m + 2)))
+    ALLR.append((st, rows))
+for st, rows in ALLR:                                     # 나란한 승강장은 끝을 맞춤 (60 m 안의 차이만 · 선로 사이가 비는 데까지)
+    ot = [q[1] for q in ALLR if q[0] == st] if st else [rows]; hi_ = max(o[-1][0] for o in ot if abs(o[-1][0] - rows[-1][0]) <= 6); lo_ = min(o[0][0] for o in ot if abs(o[0][0] - rows[0][0]) <= 6)
+    rows = [(j, *rows[0][1:]) for j in range(lo_, rows[0][0])] + rows + [(j, *rows[-1][1:]) for j in range(rows[-1][0] + 1, hi_ + 1)]
     for r in fit(rows):
         m = np.mean([(a + b_) / 2 for _, a, b_, *_ in r])
         if any(s_ == st and abs(np.mean([(a + b_) / 2 for _, a, b_, *_ in t_]) - m) < 3 and abs(t_[0][0] - r[0][0]) < 12 for s_, t_ in PLS): continue      # 같은 승강장의 두 가장자리 선
@@ -866,7 +874,7 @@ def spot(i, tr, s_, far, soft):                            # s_ 쪽으로 처음
     for x in np.arange(2.7, far, .15):
         v_ = x * s_
         if min(abs(v_ - t_) for t_ in tr) < 2.2 or rail_.query(P[i] + left(i) * v_)[0] < 2.15: continue
-        if any(a - .4 < v_ < b_ + .4 and not (soft and a + 1.3 < v_ < b_ - 1.3) for a, b_ in PI[i]): continue
+        if any(a - .4 < v_ < b_ + .4 and not (soft and abs(v_ - (a + b_) / 2) < .5) for a, b_ in PI[i]): continue
         d_, j = RPT.query(P[i] + left(i) * v_)
         if d_ < rinf[j][3] / 2 + 1: continue
         return round(float(v_), 2)

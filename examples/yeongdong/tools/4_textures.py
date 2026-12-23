@@ -43,11 +43,12 @@ def blade():
     cutout(im, hexs('#5c6f3b')[0]).save(os.path.join(P, 'terra', 'blade.png'))
 blade()
 def jpg(a, n, q=88): Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(P, 'images', n), quality=q)
-def canopy():                                 # 숲 비탈을 위에서 본 그림: 수관 (지름 4 ~ 9 m) 이 겹친 모양 · 한 장 = 90 m
-    n = 1024; px = n / 90; r = np.random.default_rng(3); H = np.zeros((n, n)); C = np.zeros((n, n, 3)) + hexs('#2b3626')[0]
+def canopy():                                 # 숲 비탈을 위에서 본 그림: 수관 (지름 4 ~ 9 m) 이 겹친 모양 · 한 장 = 180 m · 소나무 떼 · 참나무 떼가 20 ~ 60 m 얼룩으로 섞여 멀리서도 단색이 되지 않음
+    n = 2048; px = n / 180; big = noise(n, n / 5, 71) * .6 + noise(n, n / 13, 72) * .4; big = (big - big.mean()) / big.std(); r = np.random.default_rng(3); H = np.zeros((n, n)); C = np.zeros((n, n, 3)) + hexs('#2b3626')[0]
     pal = hexs('#435834', '#4d633a', '#587040', '#3b4f31', '#31452c', '#334630', '#5f7544', '#526a3a', '#486041', '#667a4a')
-    for i in range(1500):
-        x, y, R, z, c = r.uniform(0, n), r.uniform(0, n), r.uniform(2, 4.6) * px, r.uniform(0, .5), pal[r.integers(10)] * r.uniform(.8, 1.12); k = int(R) + 2; g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); rr = np.hypot(gx, gy) / R
+    pal = pal[np.argsort(pal.sum(1))]
+    for i in range(6200):
+        x, y, R, z = r.uniform(0, n), r.uniform(0, n), r.uniform(2, 4.6) * px, r.uniform(0, .5); t = big[int(y) % n, int(x) % n]; c = pal[int(np.clip(4.3 + 1.8 * t + r.normal(0, 1.6), 0, 9))] * r.uniform(.78, 1.14) * (1 + .05 * np.clip(t, -1.5, 1.5)); k = int(R) + 2; g = np.arange(-k, k + 1); gx, gy = np.meshgrid(g, g); rr = np.hypot(gx, gy) / R
         rr = rr * (1 + .16 * np.sin(np.arctan2(gy, gx) * r.integers(4, 8) + r.uniform(0, 6))); h = z + np.sqrt(np.clip(1 - rr ** 2, 0, 1)); Y, X = np.ix_((int(y) + g) % n, (int(x) + g) % n); m = (rr < 1) & (h > H[Y, X])
         sh = .62 + .5 * np.clip(h - z, 0, 1) + .16 * (-gx - gy) / R; H[Y, X] = np.where(m, h, H[Y, X]); C[Y, X] = np.where(m[..., None], c * sh[..., None], C[Y, X])
     f = nd.gaussian_filter(np.random.default_rng(4).random((n, n)), .9, mode='wrap'); f = (f - f.mean()) / f.std(); jpg(C * (1 + .13 * f)[..., None], 'canopy.jpg', 85)
@@ -55,7 +56,11 @@ canopy()
 def ground(n, name, pal, seed, fine=.16):
     a, b = noise(n, n / 14, seed), noise(n, n / 60, seed + 1); C = hexs(*pal); t = (a * .6 + b * .4); t = (t - t.min()) / (t.max() - t.min()) * (len(C) - 1); i = np.clip(t.astype(int), 0, len(C) - 2); f = (t - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
     s = nd.gaussian_filter(np.random.default_rng(seed + 2).random((n, n)), (1.6, .7), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + fine * s)[..., None], name)
-ground(512, 'field.jpg', ['#4b5a33', '#58693a', '#667642', '#74814b', '#5a673a'], 21)                  # 들 · 길가: 한창 자란 풀
+def field():                                  # 들 · 길가: 한창 자란 풀 — 한 장 = 72 m · 풀결 (4 cm) 에서 풀밭 얼룩 (20 m) 까지 여러 크기를 겹쳐 밉맵으로 줄어도 얼룩이 남음
+    n = 2048; m = n / 72; t = sum(w * (lambda a: (a - a.mean()) / a.std())(noise(n, L * m, 40 + i)) for i, (L, w) in enumerate(((22, .55), (9, .5), (3.6, .45), (1.4, .35), (.5, .3)))); t = (t - t.mean()) / t.std(); C = hexs('#3f4d2c', '#4b5a33', '#58693a', '#64733f', '#707c49', '#7e8553'); u = np.clip(2.4 + 1.05 * t, 0, 4.999); i = u.astype(int); f = (u - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
+    r = np.random.default_rng(46); b = nd.gaussian_filter((r.random((n, n)) > .99965).astype(float), .32 * m, mode='wrap'); b = np.clip(b / np.percentile(b, 99.6), 0, 1); c = c * (1 - .42 * b[..., None])      # 쑥 · 싸리 포기 (지름 1 m 안팎)
+    s = nd.gaussian_filter(r.random((n, n)), (1.4, .6), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + .17 * s)[..., None], 'field.jpg', 84)
+field()
 ground(512, 'soot.jpg', ['#3b3a37', '#4a4845', '#55524d', '#413f3b'], 31, .06)                          # 굴 벽: 그을음 앉은 콘크리트
 def wall():                                   # 집 벽: 창 둘 · 문 하나 (가로 한 장 = 벽 한 면)
     im = Image.fromarray((np.array(hexs('#d2ccbe')[0])[None, None] * (1 + .05 * (noise(256, 5, 41) - .5) - .10 * np.linspace(0, 1, 256)[:, None] ** 3)[..., None]).astype(np.uint8)); d = ImageDraw.Draw(im)

@@ -11,6 +11,12 @@ int AHEAD = 30;                       // 300 m 앞까지 — 뒤로 달리는 �
 int a0 = 0;                           // 지금 놓인 범위 [a0, a1)
 int a1 = 0;
 int under = 0;                        // 1 = 눈이 굴속 깊은 곳
+int f0 = 0;                           // 메워 둔 갱문 (0 = 없음)
+int f1 = 0;
+int here = 0;                         // 보는 사람의 노선 번호
+int bright = 5;                       // 제 굴의 갱문이 하얗게 넘치는 거리 (칸)
+int bore0 = 1;                        // 지금 들어와 있는 굴 [bore0, bore1) · 굴 밖이면 비어 있음
+int bore1 = 0;
 float shine = 0;                      // 갱문 밖 빛이 하얗게 넘치는 정도 0 ~ 1
 var compound call YD;                 // 역 마당 [구역, 종류, x, y, z, 방위, 가로 배율, 깊이 배율, 역 번호, 기울기, …] (구역 = 노선 1 km)
 var compound call YK;                 // 종류 이름 = 모델 파일 이름
@@ -159,9 +165,11 @@ func mouth(int i, float turn){
     model("gt" + i, "portal", 0, 1, turn + 0.0001);
     model("pg" + i, "plug", 0, 1, turn + 0.0001);             // 밖에서 볼 때 굴속의 어둠 (안에 있으면 끔)
     model("pw" + i, "exit", 2.5, 1, turn + 0.0001);             // 깊은 굴 안에서 볼 때 하얗게 넘치는 바깥 빛
-    opx.setObjGlow("pw" + i, 0, true);
+    oje.setLight("pw" + i, 5, "#e9eef0");                     // 굴속에서는 노출이 1/5 이라 그만큼 밝게
     oje.setObjAlpha("pw" + i, round(shine * 255));
-    if [under == 0]{ bore(i); } else{ ground(i, 0); }
+    if [under == 1] and [i == bore0]{ f0 = i; ground(i, 0); returnVal(); }          // 깊은 굴 안에서 제 굴의 먼 갱문이 놓임: 나올 때 팜
+    if [under == 1] and [i == bore1]{ f1 = i; ground(i, 0); returnVal(); }
+    bore(i);
 }
 func string tile(float g){ tn.at(g); returnVal("land_" + floor(tn.x / 1024) + "_" + floor(tn.z / 1024)); }
 func float inward(int i){             // 갱문 i 에서 굴 안쪽 = 1 앞 · -1 뒤
@@ -176,26 +184,23 @@ func ground(int i, int on){           // 갱문 i 의 땅 타일을 보이거나
 }
 // 눈이 굴속 깊이 (55 m) 들어가면 파낸 자리를 메우고 그 땅을 숨김 (바깥은 하얀 빛뿐이라 티가 나지 않음)
 //   파낸 자리를 두면 엔진이 굽은 굴의 벽 조각을 「바위 뒤」 로 보고 빼서 구멍이 남
-func sink(int want){
-    int i = a0;
-    int old = under;
+func sink(int want){                   // 지금 지나는 굴의 두 갱문만 (다른 굴까지 메우고 다시 파면 한꺼번에 몰려 끊김)
     under = want;
-    loop [i < a1]{
-        if [tn.kind(i) == 2]{
-            if [tn.kind(i - 1) < 2]{ sinkAt(i, old); }
-            if [tn.kind(i + 1) < 2]{ sinkAt(i + 1, old); }
-        }
-        i += 1;
+    if [want == 1]{
+        if [isMouth(bore0) == 1]{ f0 = bore0; fill(f0); ground(f0, 0); }
+        if [isMouth(bore1) == 1]{ f1 = bore1; fill(f1); ground(f1, 0); }
+        returnVal();
     }
+    if [f0 > 0]{ ground(f0, 1); if [isMouth(f0) == 1]{ bore(f0); } }
+    if [f1 > 0]{ ground(f1, 1); if [isMouth(f1) == 1]{ bore(f1); } }
+    f0 = 0;
+    f1 = 0;
 }
-func sinkAt(int i, int old){
-    if [under == 1]{
-        if [old == 0]{ fill(i); }
-        ground(i, 0);
-    } else{
-        ground(i, 1);
-        if [old == 1]{ bore(i); }
-    }
+func int isMouth(int i){              // 놓인 범위 안의 갱문
+    if [i < a0] or [i > a1] or [i < 1]{ returnVal(0); }
+    if [tn.kind(i - 1) == 2] and [tn.kind(i) < 2]{ returnVal(1); }
+    if [tn.kind(i) == 2] and [tn.kind(i - 1) < 2]{ returnVal(1); }
+    returnVal(0);
 }
 func fill(int i){                     // 같은 id 로 비움 — 타일이 내려가기 전에 땅에서 떼어 냄
     tra.addRockCave("cu" + i, [0, -900, 0], [1, 1, 1], 1);
@@ -226,7 +231,9 @@ func unmouth(int i){
     del("gt" + i);
     del("pg" + i);
     del("pw" + i);
-    if [under == 0]{ fill(i); } else{ ground(i, 1); }
+    if [i == f0]{ ground(i, 1); f0 = 0; returnVal(); }
+    if [i == f1]{ ground(i, 1); f1 = 0; returnVal(); }
+    fill(i);
 }
 func glow(float k){                                           // 굴속 어둠만큼 갱문이 하얘짐
     int i = a0;
@@ -282,10 +289,6 @@ func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조�
     loop [a1 < b]{ add(a1); a1 += 1; }
 }
 // 굴 안이면 가까운 갱문의 검은 막을 끔
-int here = 0;                         // 보는 사람의 노선 번호
-int bright = 5;                       // 제 굴의 갱문이 하얗게 넘치는 거리 (칸)
-int bore0 = 1;                        // 지금 들어와 있는 굴 [bore0, bore1) · 굴 밖이면 비어 있음
-int bore1 = 0;
 func plugs(int g, int lim){                    // 지금 있는 굴의 갱문만 막을 끔 (앞의 다음 굴은 검은 입구 그대로)
     int i = g - 100;
     here = g;

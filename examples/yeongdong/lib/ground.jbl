@@ -53,8 +53,8 @@ func world(){
     tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1900);
 }
 func land(){
-    tra.addLayer("land", 1, "images/field.jpg", 9);           // 들 · 길가 풀 — 9 m 마다 되풀이
-    tra.addLayer("land", 2, "images/canopy.jpg", 90);         // 숲 — 그림 한 장이 90 m (수관 4 ~ 9 m)
+    tra.addLayer("land", 1, "images/field.jpg", 72);          // 들 · 길가 풀 — 한 장이 72 m (큰 얼룩이 있어 멀리서도 단색이 되지 않음)
+    tra.addLayer("land", 2, "images/canopy.jpg", 180);        // 숲 — 그림 한 장이 180 m (수관 4 ~ 9 m)
     tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
     tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clears)
     tra.addLayer("land", 5, "images/gravel.jpg", 10.5);          // 선로와 선로 사이의 잔자갈 — 붓으로만 칠함 (풀도 함께 빠짐)
@@ -73,7 +73,7 @@ func clears(){
     }
     i = 1;
     loop [i <= sn]{                                           // 모래사장
-        tra.paint("land", 4, [SAND[i * 3 - 1], SAND[i * 3]], 22, 0.9);
+        tra.paint("land", 4, [SAND[i * 3 - 1], SAND[i * 3]], 36, 0.9);
         i += 1;
     }
 }
