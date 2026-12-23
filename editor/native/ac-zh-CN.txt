@@ -93,9 +93,11 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (64 个十六进制字符)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	用安全随机数生成 n 个十六进制字符 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	当前 run 的 id (run call 名称 · 否则为固定十六进制 xxxx-xxxx-xxxx-xxxx)
-jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 的项数 (id/项 = 数据数)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 的插槽数 (id/1 = 其中的数量)
 jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 中有该位置则为 1
-jawbreaker	textJWST	func	(string.id="id") → string	textJWST("$0id")	把存放的内容变成 JWST 文字
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	把存放的内容变成 JWST 文字 (indent = 每层缩进的空格数 · 不写则紧凑)
+jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	下一个存在的插槽编号 (没有则 0 · 跳过空号)
+jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	把 #id 变成编号位置 ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 的状态: 0 运行中 · 1 冻结 · 2 结束 ("id.对象" = 该对象的 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 把共享缓冲区 (jaw.share) 设为变量之家 — var house 变量 · C · Python · JS 使用同一块内存 (只一次)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	共享缓冲区 (填 0 · 大小固定 · 与 C jb_buf · Python memoryview · JS ArrayBuffer 无复制共用内存)
@@ -173,8 +175,10 @@ jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loa
 jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · 自动书写 JWST — 在后面加一项 (%变量% 中的特殊字符自动包好)
 jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · 把 JWST 文字存为 id
 jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · 把 JWST 文件读入 id
-jawbreaker	genJWST	builtin	(string.path="path", string.id="id")	genJWST("$0path.jwst", "id");	jawbreaker · 把存放的 JWST 保存为文件
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · 把存放的 JWST 保存为文件 (indent = 每层缩进的空格数 · 不写则紧凑)
 jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · 读取 JWST 的值 (不写类型 = 变量的类型)
+jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · 删除 JWST 插槽或栏 (其他编号不变)
+jawbreaker	packJWST	builtin	(string.place="id")	packJWST("$0id");	jawbreaker · JWST 插槽从 1 起重新编号
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 变量")	copyFileData("$0");	jawbreaker · 把项目文件的字节放进 data 变量
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 用值的字节覆盖文件 (与 genJson 相同的位置)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 变量")	openExFile("$0") as ("");	jawbreaker · 打开外部文件 (选择窗口 · "png|jpg" · 路径仅 EXE · 类型检查)

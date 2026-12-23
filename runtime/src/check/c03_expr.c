@@ -518,6 +518,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         const char *sig; int sr; int sn = strf_n(e->name, &sig, &sr);
         if (sn >= 0 && jaw) {
+            if (e->args.n == 1 && !strcmp(e->name, "textJWST")) sn = 1;   /* 들여 쓸 칸 수는 빼도 됨 */
             if (e->args.n != sn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, sn, e->args.n);
             for (int i = 0; i < e->args.n; i++) {
                 Node *a = e->args.v[i]; int t = ex(a, sc, ns);

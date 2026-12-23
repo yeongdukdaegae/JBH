@@ -436,7 +436,7 @@ argCheck:;
         else if (n == 9) { np = 9; params[4] = TY_FLOAT; params[5] = TY_MAT12; params[6] = params[7] = params[8] = TY_COLOR; }
         else if (n != 10) E(c, "setGraph 는 ([x, y], [가로, 세로], \"id\", [칸 x, 칸 y]) · + [칸 너비 비율] · + 선 굵기, [강조 x, y], #선, #칸, #강조 를 씁니다 (값 4 · 5 · 9 · 10개 · 받은 값: %d개)", n);
     }
-    int isJwR = IS(M_JAW, "readJWST"); if (isJwR && c->args.n == 1) np = 1;
+    int isJwR = IS(M_JAW, "readJWST"); if (isJwR && c->args.n == 1) np = 1; if (IS(M_JAW, "genJWST") && c->args.n == 2) np = 2;   /* 들여 쓸 칸 수는 빼도 됨 */
     if (T_ == M_JAW && c->jw) np = c->args.n;   /* setJWST · addJWST: 글 안의 %변수% 가 뒤에 붙음 (parse.c) */
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
@@ -646,6 +646,13 @@ argCheck:;
         }
         c->asInfo = i;
     }
+    int isJwA = IS(M_JAW, "addJWST");
+    if (isJwA && c->asName) {   /* jaw.addJWST("문서/1", "w:a") as n; — 더한 소켓의 번호 */
+        c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
+        if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
+        if (i->ty != TY_INT) EL(c->asLine, "addJWST 의 as 는 더한 소켓의 번호를 int 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        c->asInfo = i;
+    }
     int isExOpen = IS(M_JAW, "openExFile");
     int isCopy = IS(M_JAW, "copyFileData") || isExOpen, isPeer = !c->store && !c->lm && (IS(M_JAW, "ask") || IS(M_JAW, "receive") || IS(M_JAW, "receiveFor")), isWeb = !c->store && !c->lm && (IS(M_JAW, "get") || IS(M_JAW, "request"));
     if (isStore) {   /* db.get("모음", "키") as ("v") · db.keys("모음") as ("k") · db.list("모음") as ("c") */
@@ -671,7 +678,7 @@ argCheck:;
         if (!pr && !hi && !cv && !pv && !op && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · meanInterval · crossValidate · summary · optimum · importance · exportModel · history 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !isJwR && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !isJwR && !isJwA && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

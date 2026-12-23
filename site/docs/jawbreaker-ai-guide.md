@@ -736,15 +736,21 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; item · / field · : name and value · // comment
 //   · spaces and line breaks are the same (one line or many = same data) · typeSet (short names · <type) lock) is optional
 //   · several data in one item: a repeated name starts the next datum   data{ w:I/w:ate/w:ramen/k:food }
+//   · socket { }: holds fields and more sockets (up to 64 deep)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · sockets are numbered from 1 and keep their number when others are removed — written only after a gap: 7{…} · 7#name{…} · a final 9/ = used up to 9
+//   · #name{…} = id → reach it anywhere with "id/#name/field" (a field id:name means the same)
 //   · the characters / ; : { } < go inside < ) like <;) (several too: <AC/DC)) · line break = <n) · space to keep at either end = < )
-//   jaw.addJWST("id", "w:%word%/n:%n%");   auto-write: append an item (created if missing) · starting with "/" continues the last item
+//   jaw.addJWST("id", "w:%word%/n:%n%");   auto-write: append an item (created if missing) · starting with "/" continues the last item · "id/2" adds inside that socket · as n = the new number
 //                                    · special characters in %variable% are wrapped for you · lists, matrices, compound, comp, quatro, data too · a plain % is %%
 //   jaw.setJWST("id", "data{…}");          store a whole text · %name% inside computed text (received text …) is not replaced, it is an error
-//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      file → id (%variable% in the file is replaced too) · id → file
-//   jaw.readJWST("id/item/name"[, type]) as variable;    also "id/item/datum/name" (numbers start at 1) · without a field: compound
+//   jaw.setJWST("id/1/3/k", "food");       add or change one field (the value as is) · on a socket: rewrite its contents
+//   jaw.removeJWST("id/1/3");              remove a socket or field (leaves a gap)   jaw.packJWST("id") renumber from 1
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      file → id (%variable% in the file is replaced too) · id → file · a last number indents: genJWST("a.jwst", "id", 4) (without it: compact)
+//   jaw.readJWST("id/1/3/w"[, type]) as variable;    place = document / socket numbers / field · "id/#name/w" · without a field: compound
 //                                    · type = the one you write → the typeSet type → the variable's type: the same 1 can be read as int, bit, string …
 //                                    · a mismatch is an error (int but 0.1)
-//   jaw.countJWST("id") · ("id/item") items · data   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text
+//   jaw.countJWST("id") · ("id/1") sockets inside   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text · textJWST("id", 4) indented
+//   jaw.nextJWST("id/1", n) → the next existing number after n (0 = none · loops over gaps)   jaw.placeJWST("id/#name") → "id/1/3"
 //
 // ── Libraries (.jbl, lib/ folder) ──────
 //   Lib id greet parent base;    identified by id; parent is optional

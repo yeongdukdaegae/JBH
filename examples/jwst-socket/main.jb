@@ -1,0 +1,49 @@
+Use jawbreaker call jaw;
+// JWST 소켓 쓰는 법 — 읽기 · 찾기 · 겹치기 · 분석 결과 붙이기 · 지우기 (결번) · 저장
+
+run{
+    var string call word; var float call score; var int call n;
+
+    // 1. 파일을 읽고 이름이나 번호로 꺼내기
+    jaw.loadJWST("words.jwst", "u");
+    jaw.readJWST("u/#ramen/w") as word;             // 이름으로
+    jaw.readJWST("u/3/w") as word;                  // 번호로 (1 부터)
+    jaw.readJWST("u/#ramen/s") as score;            // 형식은 받는 변수를 따름
+    print("1. " + word + " · ramen 점수 " + score + " · 자리 " + jaw.placeJWST("u/#ramen"));
+
+    // 2. 더하기 — 없으면 새로 만듦
+    word = "pop/corn";                              // 특수 글자는 저절로 싸 줌
+    jaw.addJWST("u", "#pop{w:%word%/l:en}") as n;   // n = 더한 번호
+    print("2. " + n + "번에 더함 · 모두 " + jaw.countJWST("u") + "개");
+
+    // 3. 겹치기: 글 { 문장 { 어절 } }
+    jaw.setJWST("t", "data{ {l:en/ {{w:We}{w:ate}{w:ramen}} {{w:Good}} } }");
+    jaw.addJWST("t/1/2", "w:trailer");              // 1번 글의 2번 문장에 어절을 더함
+    jaw.readJWST("t/1/1/3/w") as word;              // 1번 글 · 1번 문장 · 3번 어절
+    print("3. " + word + " · 문장 " + jaw.countJWST("t/1") + "개 · 첫 문장의 어절 " + jaw.countJWST("t/1/1") + "개");
+
+    // 4. 분석 결과를 어절에 붙이기 (칸 하나를 더하거나 바꿈)
+    jaw.setJWST("t/1/1/3/k", "음식");
+    jaw.setJWST("t/1/1/3/id", "first");             // 나중에 이름을 붙여도 됨
+    jaw.readJWST("t/#first/k") as word;
+    print("4. " + word);
+
+    // 5. 지우기: 나머지 번호는 바뀌지 않음 (결번)
+    jaw.removeJWST("t/1/1/2");
+    jaw.readJWST("t/1/1/3/w") as word;
+    print("5. 2번을 지워도 3번은 " + word + " · 2번이 있나 " + jaw.hasJWST("t/1/1/2"));
+
+    // 6. 결번을 건너뛰며 모두 읽기
+    n = jaw.nextJWST("t/1/1", 0);
+    loop [n > 0]{
+        jaw.readJWST("t/1/1/" + n + "/w") as word;
+        print("6. " + n + "번 " + word);
+        n = jaw.nextJWST("t/1/1", n);
+    }
+
+    // 7. 저장 — 기본은 작게 붙여 씀, 끝에 칸 수를 적으면 보기 좋게 들여 씀
+    jaw.genJWST("out/text.jwst", "t");
+    jaw.genJWST("out/text-indent.jwst", "t", 4);
+    print("7. " + jaw.textJWST("t"));
+    print(jaw.textJWST("t", 4));
+}

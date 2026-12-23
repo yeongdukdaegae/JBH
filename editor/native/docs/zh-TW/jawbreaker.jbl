@@ -491,15 +491,21 @@
 //   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 項 · / 欄 · : 名稱與值 · // 註解
 //   · 空格與換行相同 (寫一行或多行都是同樣的資料) · typeSet (短名 · <型別) 固定) 可以沒有
 //   · 一項裡可放多個資料: 同名再次出現就是下一個資料   data{ w:I/w:ate/w:ramen/k:food }
+//   · 插槽 { }: 可放欄和別的插槽 (最多 64 層)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · 插槽編號從 1 起, 刪除後其他編號不變 (留空號) — 只在跳號時寫 7{…} · 7#名稱{…} · 末尾的 9/ = 已用到 9
+//   · #名稱{…} = id → 不論在哪都可用 "id/#名稱/欄" 直接取 (寫成欄 id:名稱 也一樣)
 //   · 字元 / ; : { } < 寫在 < ) 裡, 如 <;) (多個也行 <AC/DC)) · 換行 = <n) · 首尾要保留的空格 = < )
-//   jaw.addJWST("id", "w:%word%/n:%n%");   自動書寫: 在後面加一項 (沒有就新建) · 以 "/" 開頭 = 接到最後一項
+//   jaw.addJWST("id", "w:%word%/n:%n%");   自動書寫: 在後面加一項 (沒有就新建) · 以 "/" 開頭 = 接到最後一項 · 寫 "id/2" 這樣的插槽則加到其中 · as n = 新編號
 //                                    · %變數% 中的特殊字元會自動包好 · 列表 · 矩陣 · compound · comp · quatro · data 也行 · 字元 % 寫 %%
 //   jaw.setJWST("id", "data{…}");          存放整段文字 · 計算得到的文字 (收到的文字等) 中的 %名稱% 不取代, 會報錯
-//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      檔案 → id (檔案中的 %變數% 也取代) · id → 檔案
-//   jaw.readJWST("id/項/名稱"[, 型別]) as 變數;    也可 "id/項/資料/名稱" (編號從 1 起) · 不寫欄則讀成 compound
+//   jaw.setJWST("id/1/3/k", "食物");       新增或修改一個欄 (值照原樣) · 位置是插槽時重寫其內容
+//   jaw.removeJWST("id/1/3");              刪除插槽或欄 → 留空號   jaw.packJWST("id") 從 1 起重新編號
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      檔案 → id (檔案中的 %變數% 也取代) · id → 檔案 · 末尾寫數字則縮排 genJWST("a.jwst", "id", 4) (不寫則緊湊)
+//   jaw.readJWST("id/1/3/w"[, 型別]) as 變數;    位置 = 文件 / 插槽編號 / 欄 · "id/#名稱/w" · 不寫欄則讀成 compound
 //                                    · 型別 = 寫明的型別 → typeSet 的型別 → 接收變數的型別: 同一個 1 可當 int · bit · string … 用
 //                                    · 不符就報錯 (要 int 卻是 0.1)
-//   jaw.countJWST("id") · ("id/項") 項數 · 資料數   jaw.hasJWST("位置") → 1/0   jaw.textJWST("id") → JWST 文字
+//   jaw.countJWST("id") · ("id/1") 其中的插槽數   jaw.hasJWST("位置") → 1/0   jaw.textJWST("id") → JWST 文字 · textJWST("id", 4) 帶縮排
+//   jaw.nextJWST("id/1", n) → n 之後存在的編號 (沒有則 0 · 迴圈時跳過空號)   jaw.placeJWST("id/#名稱") → "id/1/3"
 //
 // ── 函式庫 (.jbl，lib/ 資料夾) ─────────
 //   Lib id greet parent base;    用 id 區分，parent 可選

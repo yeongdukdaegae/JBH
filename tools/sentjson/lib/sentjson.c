@@ -189,9 +189,10 @@ static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NUL
             int nl = 0; for (int i = W[e].z; i < W[e + 1].a; i++) if (t[i] == '\n' || (t[i] == '\r' && t[i + 1] != '\n') || t[i] == 0x2029) nl += t[i] == 0x2029 ? 2 : 1;
             if (nl >= 2 || sjEnd(t, &W[e], &W[e + 1], e == k)) break;   /* 빈 줄 = 문장 끝 */
         }
-        if (pretty == 2) {   /* 항목 = 문장 · 자료 = 어절: w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) */
-            if (ns) sjS(&b, ";\n");
-            for (int q = k; q <= e; q++) { SjW *w = &W[q]; sjJ(&b, q > k ? "/w:" : "w:", t + w->ws, w->we - w->ws); if (w->ws > w->a) sjJ(&b, "/p:", t + w->a, w->ws - w->a); if (w->z > w->we) sjJ(&b, "/e:", t + w->we, w->z - w->we); }
+        if (pretty == 2) {   /* 문장 소켓 { 어절 소켓 { }}: w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) */
+            int one = k == e; if (ns) sjS(&b, ";\n");   /* 어절이 하나뿐인 문장은 { } 없이 (jaw.textJWST 와 같은 꼴) */
+            for (int q = k; q <= e; q++) { SjW *w = &W[q]; sjJ(&b, q > k ? "}{w:" : one ? "w:" : "{{w:", t + w->ws, w->we - w->ws); if (w->ws > w->a) sjJ(&b, "/p:", t + w->a, w->ws - w->a); if (w->z > w->we) sjJ(&b, "/e:", t + w->we, w->z - w->we); }
+            if (!one) sjS(&b, "}}");
             k = e + 1; continue;
         }
         int s0 = W[k].a, s1 = W[e].z;
@@ -214,7 +215,7 @@ static char *SJ_OUT;   /* 다음 부르기까지 남음 */
 static const char *sjKeep(const char *text, int pretty) { free(SJ_OUT); SJ_OUT = sjRun(text ? text : "", pretty); return SJ_OUT ? SJ_OUT : pretty == 2 ? "data{}" : "{\"type\":\"jbsent\",\"v\":1,\"text\":\"\",\"sentences\":[]}"; }
 JB_EXPORT const char *extract(const char *text) { return sjKeep(text, 0); }          /* 한 줄 JSON */
 JB_EXPORT const char *extractPretty(const char *text) { return sjKeep(text, 1); }    /* 사람이 읽기 좋게 줄을 바꾼 JSON */
-JB_EXPORT const char *extractJwst(const char *text) { return sjKeep(text, 2); }      /* JWST: 항목 = 문장 · 자료 = 어절 (w 낱말 · p 앞 부호 · e 뒤 부호) */
+JB_EXPORT const char *extractJwst(const char *text) { return sjKeep(text, 2); }      /* JWST: 문장 소켓 안에 어절 소켓 하나씩 (w 낱말 · p 앞 부호 · e 뒤 부호) */
 #else
 int main(int ac, char **av) {
     int mode = 1; const char *path = NULL;   /* 1 = 보기 좋게 · 0 = 한 줄 (-c) · 2 = 입력 한 줄마다 JSON 한 줄 (-l · .jsonl) · 3 = JWST (-j) */

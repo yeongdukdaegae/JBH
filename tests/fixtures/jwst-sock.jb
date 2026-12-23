@@ -1,0 +1,37 @@
+Use jawbreaker call jaw;
+// JWST 소켓 (0.11.1): 겹친 { } · 번호와 결번 · id — jwst-sock.jwst 와 함께
+func string one(string id){ returnVal(jaw.replaceStr(jaw.textJWST(id), "\n", "~")); }
+run{
+    var string call s; var float call g; var int call n; var compound call c; var int call i;
+    jaw.loadJWST("jwst-sock.jwst", "u");
+    jaw.readJWST("u/#anthrophic/w") as s; jaw.readJWST("u/#anthrophic/g") as g; print("id " + s + " " + g + " " + jaw.placeJWST("u/#anthrophic"));
+    jaw.readJWST("u/#a/word") as s; jaw.readJWST("u/3/g") as g; print("sockid " + s + " " + g + " " + jaw.placeJWST("u/#a/w") + " " + jaw.countJWST("u"));
+    print("text " + one("u"));
+    jaw.setJWST("pic", "data{w:ramen/l:jp/g:1; w:amodei/l:it/g:0.001/id:anthrophic; {w:johnson/l:en/g:114514.191919; id:a;}}"); jaw.loadJWST("jwst-sock.jwst", "u2"); jaw.setJWST("u2", "data" + jaw.replaceStr(jaw.replaceStr(jaw.subStr(jaw.textJWST("u"), jaw.findStr(jaw.textJWST("u"), "data{") + 4, 200), "~", ""), "\n", " ")); print("pic " + (jaw.textJWST("pic") == jaw.textJWST("u2")));
+    jaw.genJWST("ind.jwst", "u", 4); jaw.loadJWST("ind.jwst", "u3"); print("indent " + (jaw.textJWST("u3") == jaw.textJWST("u")) + " " + jaw.replaceStr(jaw.textJWST("u", 2), "\n", "~"));
+    jaw.setJWST("i", "data{ {l:en/ #s{ {w:We} 7#x{w:ra men} 9/ }} w:x; {}; 5/ }"); print("tree " + jaw.replaceStr(jaw.textJWST("i", 1), "\n", "~")); jaw.setJWST("i2", jaw.textJWST("i", 3)); print("same " + (jaw.textJWST("i2") == jaw.textJWST("i")));
+    s = "b c"; jaw.addJWST("nm", "#%s%{w:1}7#x</)y{w:2}") as n; jaw.setJWST("nm/7", "w:3/k:4"); print("name " + n + " " + jaw.hasJWST("nm/#b c/w") + " " + one("nm"));
+
+    jaw.setJWST("r", "data{ { l:en/ { {w:We/s:1}{w:ate/s:1}{w:ramen/s:0.61/id:ra} } { {w:Good/s:1} } }  { { {w:라면/s:0} } } }");
+    jaw.readJWST("r/1/1/3/w") as s; print("deep " + s + " " + jaw.countJWST("r/1") + jaw.countJWST("r/1/1") + jaw.countJWST("r/2/1") + " " + jaw.placeJWST("r/#ra/s"));
+    jaw.readJWST("r/1/l") as s; jaw.readJWST("r/2") as c; print("own " + s + " " + jaw.toJson(c));
+
+    jaw.removeJWST("r/1/1/2"); jaw.readJWST("r/1/1/3/w") as s; print("gap " + s + " " + jaw.countJWST("r/1/1") + " " + jaw.hasJWST("r/1/1/2") + jaw.hasJWST("r/1/1/3") + " " + one("r"));
+    n = jaw.nextJWST("r/1/1", 0); s = ""; loop [n > 0]{ s = s + n + ","; n = jaw.nextJWST("r/1/1", n); } print("next " + s);
+    jaw.removeJWST("r/1/1/3"); print("tail " + one("r") + " " + jaw.hasJWST("r/#ra"));
+    jaw.addJWST("r/1/1", "w:%s%;w:pork/id:p") as n; print("add " + n + " " + one("r"));
+    jaw.setJWST("t", jaw.textJWST("r")); print("same " + (jaw.textJWST("t") == jaw.textJWST("r")) + " " + jaw.placeJWST("t/#p"));
+
+    s = "a/b;{c}"; jaw.setJWST("r/#p/k", "x:%s%"); jaw.readJWST("r/#p/k") as s; jaw.setJWST("r/#p/w", "PORK"); print("cell " + s + " " + one("r"));
+    jaw.setJWST("r/#p/id", "q"); print("reid " + jaw.hasJWST("r/#p") + jaw.hasJWST("r/#q/k")); jaw.removeJWST("r/#q/id"); print("noid " + jaw.hasJWST("r/#q"));
+    jaw.setJWST("r/2/1", "{w:a}{w:b}"); jaw.packJWST("r"); print("pack " + one("r"));
+
+    jaw.setJWST("e1", "data{ w:I/s:1/w:ate/s:1; w:Good }"); jaw.setJWST("e2", "data{ {{w:I/s:1}{w:ate/s:1}} {w:Good} }"); print("form " + (jaw.textJWST("e1") == jaw.textJWST("e2")) + " " + one("e1"));
+    jaw.addJWST("q", "n:1"); jaw.addJWST("q", "n:2"); jaw.removeJWST("q/2"); jaw.addJWST("q", "n:3") as n; print("queue " + n + " " + one("q"));
+    jaw.addJWST("q", "/m:4/n:5"); print("cont " + one("q"));
+    jaw.removeJWST("q"); print("drop " + jaw.hasJWST("q"));
+
+    i = 0; loop [i < 5000]{ jaw.addJWST("big", "{v:%i%/id:k%i%}") as n; if [i % 3 != 0]{ jaw.removeJWST("big/" + n); } i = i + 1; }
+    jaw.genJWST("out/big.jwst", "big"); jaw.loadJWST("out/big.jwst", "bk"); jaw.readJWST("bk/#k4998/v") as n; print("big " + jaw.countJWST("bk") + " " + n + " " + jaw.placeJWST("bk/#k4998") + " " + jaw.nextJWST("bk", 1) + " " + jaw.hasJWST("bk/#k4999") + " " + (jaw.textJWST("big") == jaw.textJWST("bk")));
+    jaw.setJWST("d", "data{ id:x/w:1; id:x/w:2 }"); jaw.readJWST("d/2/w") as s; print("dup " + s); jaw.readJWST("d/#x/w") as s;
+}

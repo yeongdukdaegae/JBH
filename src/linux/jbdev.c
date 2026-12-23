@@ -33,6 +33,9 @@
 #include "../../sdk/jdh_plugin.h"   /* 플러그인 (4단계 · jbdev_plug.c) — API II + cv* */
 #include "../jbp.h"
 #include "../../win/version.h"
+#define JWCH char
+#define JWNL '\n'
+#include "../jwsttype.h"
 /* Wayland (wl.inc · 아래에서 include) */
 static int WL, WLQUIT; static void wlPresent(void); static void wlFbMake(int w, int h); static void wlTitle(const char *t); static void wlClipOwn(void); static char *wlClipRead(size_t *n); static void wlPaintButtons(int *bx, int by, int bh); static int wlCsd(void); static int WLBTNW;
 #define XSYNC() do { if (!WL) XSync(dpy, False); } while (0)
@@ -1349,6 +1352,7 @@ static void inConfirm(void) {
     if (access(path, F_OK) == 0) { snprintf(INHINT, sizeof INHINT, "이미 있는 이름입니다: %s", t); inPaint(); return; }
     if (INCMD == C_NEWDIR) { if (mkdir(path, 0755)) { snprintf(INHINT, sizeof INHINT, "%s", strerror(errno)); inPaint(); return; } INON = 0; treeReload(); paintAll(); return; }
     FILE *f = fopen(path, "wb"); if (!f) { snprintf(INHINT, sizeof INHINT, "%s", strerror(errno)); inPaint(); return; }
+    if (strlen(t) > 5 && !strcmp(t + strlen(t) - 5, ".jwst")) fputs("data{\n    \n}\n", f);
     if (strlen(t) > 3 && !strcmp(t + strlen(t) - 3, ".jb")) fputs("Use jawbreaker call jaw;\n\nrun{\n    \n}\n", f);   /* .jb 는 뼈대 */
     fclose(f); INON = 0; treeReload(); openDoc(path);
 }
@@ -1531,6 +1535,17 @@ static void typeText(const char *s, size_t n) {
     delSel(); edIns(CUR, s, n, CUR); CUR += n; WANTCOL = -1;
     if (had || B.nl != nl0 || ensureVisible()) redrawEdit(wm); else { BLINK = 1; blinkAt = nowMs(); redrawLines(l, l); if (wm != MODIFIED) title(); }
 }
+static size_t jwSkip = (size_t)-1;   /* 방금 저절로 만든 빈 줄 — 습관대로 친 Enter 한 번은 넘김 */
+static int jwstDoc(void) { size_t n = PATH ? strlen(PATH) : 0; return !RO && n > 5 && !strcmp(PATH + n - 5, ".jwst"); }
+static int jwstKey(int ch) {   /* .jwst: 치는 대로 들여쓰기 (jwsttype.h · Windows 판과 같은 규칙) */
+    size_t sk = jwSkip; jwSkip = (size_t)-1; if (!jwstDoc() || hasSel()) return 0;
+    size_t s0 = B.ls[lineOf(CUR)], n = CUR - s0; if (n > 4000) return 0;
+    char bef[4001], aft[JWT_MAX], ins[2 * JWT_MAX]; size_t k = 0; for (size_t i = 0; i < n; i++) bef[i] = bat(s0 + i);
+    bef[n] = 0; while (k < JWT_MAX - 1 && CUR + k < blen()) { aft[k] = bat(CUR + k); k++; } aft[k] = 0;
+    if (ch == '\n') return sk == CUR && strspn(bef, " \t") == n;
+    int c, db, da; if (!jwType(ch, bef, aft, ins, &c, &db, &da)) return 0;
+    size_t a = CUR - (size_t)db; replaceRange(a, CUR + (size_t)da, ins, strlen(ins), a + (size_t)c); if (ch == '{' || ch == ';') jwSkip = CUR; return 1;
+}
 static void undoRedo(int redo) {
     if (RO) return;
     if (redo ? UNPOS >= NUN : UNPOS <= 0) return;
@@ -1585,7 +1600,7 @@ static void key(KeySym ks, unsigned st, const char *txt, int tn) {
     if (ACON && (ks == XK_Left || ks == XK_Right || ks == XK_Home || ks == XK_End || ctrl)) acClose();
     if (ACON && ks == XK_BackSpace) { key2(ks, st, txt, tn); if (CUR < ACSTART || (CUR == ACSTART && !(ACSTART > 0 && bat(ACSTART - 1) == '.'))) acClose(); else acRefresh(); return; }
     key2(ks, st, txt, tn);
-    if (!ctrl && tn > 0 && (unsigned char)txt[0] >= 0x20) {   /* 친 뒤: 낱말 글자 · 점이면 목록 · 아니면 닫음 */
+    if (!ctrl && tn > 0 && (unsigned char)txt[0] >= 0x20 && !jwstDoc()) {   /* 친 뒤: 낱말 글자 · 점이면 목록 · 아니면 닫음 */
         int idc = isId((unsigned char)txt[0]);
         if (ACON && idc) acRefresh(); else if (ACON) { acClose(); if (txt[0] == '.') acOpen(0); }
         else if (idc || txt[0] == '.') acOpen(0);
@@ -1650,6 +1665,7 @@ static void key2(KeySym ks, unsigned st, const char *txt, int tn) {
     case XK_Delete: { int wm = MODIFIED; UNGROUP++; if (hasSel()) delSel(); else if (CUR < blen()) edDel(CUR, nextChar(CUR) - CUR, CUR); else return; redrawEdit(wm); return; }
     case XK_Escape: if (SEL != (size_t)-1) { SEL = (size_t)-1; redrawAll(); } return;
     case XK_Return: case XK_KP_Enter: {   /* 들여쓰기를 이어 감 · { 뒤면 한 단계 더 */
+        if (jwstKey('\n')) return;
         char ind[256]; int n = 0; ind[n++] = '\n'; size_t s0 = B.ls[l];
         while (n < 200 && s0 + (size_t)n - 1 < lineEnd(l) && (bat(s0 + n - 1) == ' ' || bat(s0 + n - 1) == '\t')) { ind[n] = bat(s0 + n - 1); n++; }
         if (CUR > 0 && bat(CUR - 1) == '{') for (int q = 0; q < 4; q++) ind[n++] = ' ';
@@ -1658,6 +1674,7 @@ static void key2(KeySym ks, unsigned st, const char *txt, int tn) {
     }
     if (ctrl || tn <= 0) return;
     if ((unsigned char)txt[0] < 0x20 || txt[0] == 0x7f) return;
+    if (tn == 1 && txt[0] != ' ' && jwstKey(txt[0])) return;
     typeText(txt, (size_t)tn);
 }
 static size_t posAtXY(int px, int py) {
@@ -1853,6 +1870,11 @@ int main(int argc, char **argv) {
         a = nowMs(); for (int k = 0; k < 100; k++) { key(k < 50 ? XK_Page_Down : XK_Page_Up, 0, NULL, 0); flush(); } XSYNC(); printf("[time] 한 화면 넘기기: 한 번에 %.3f ms\n", (nowMs() - a) / 100);
         a = nowMs(); for (int k = 0; k < 50; k++) { paintAll(); flush(); } XSYNC(); printf("[time] 창 전체 다시 그리기: 한 번에 %.3f ms\n", (nowMs() - a) / 50);
         printf("[info] 줄 %d · 글자 그림 캐시 %d 개 · 트리 %d 개 · 칸 %d px · 줄 높이 %d px\n", B.nl, GCN, NTN, CW, LH);
+        {   /* .jwst 자동 들여쓰기: 글쇠를 그대로 침 (이름만 잠깐 .jwst 로 · 저장하지 않음) */
+            char *op = PATH; PATH = "st.jwst"; const char *K[] = { "data{\n#a{w:a;}#b{l:en/{w:<{)x/n:1}}}", "typeSet{word = w;}data{{l:en/{{w:We}{w:ate;}}}}", "data{// {\n{w:a;x:b}\nq;", getenv("JBDEV_TYPE") };
+            for (int q = 0; q < 4 && K[q]; q++) { CUR = blen(); SEL = 0; if (hasSel()) delSel(); CUR = 0; SEL = (size_t)-1; for (const char *k = K[q]; *k; k++) { char c1[2] = { *k, 0 }; if (*k == '\n') key(XK_Return, 0, NULL, 0); else key(0, 0, c1, 1); }
+                printf("[jwst] "); for (size_t i = 0; i < blen(); i++) putchar(bat(i) == '\n' ? '|' : bat(i)); if (!q) { undoRedo(0); printf(" · undo %zu", blen()); } putchar('\n'); }
+            PATH = op; }
         memReport("시험 끝");
         return 0;
     }

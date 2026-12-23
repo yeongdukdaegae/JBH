@@ -18,6 +18,8 @@
 - 和と積: sum(1 / n ** 2, n = 1, inf) = π²/6 · prod(…) — 無限和は加速して最後の桁まで (交代 · 同符号 · 複素数) · 発散はエラー
 - 最小値探し: minimize(f(x), x = 1) 開始値から下る · minimize(f(x), x = 0, 4) 区間で一番低い所 · maximize(…) · critPoints(f(x), x = -3, 3) 極値すべて — 最後の桁まで · 限りなく下がるとエラー
 - JWST 保存形式: 文章を入れる小さな形式 data{ w:ramen/n:3; w:trailer/n:1 } — 空白 = 改行 · 一項目にデータを複数 · <n) 改行 · 自動作成 jaw.addJWST("id", "w:%word%/n:%n%") · jaw.setJWST · loadJWST · genJWST · readJWST("id/1/w", int) as v (型を省くと変数の型 → 同じ 1 を int · bit · string で) · countJWST · hasJWST · textJWST
+- JWST ソケット: { } を重ねて入れる data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen} } · 消しても変わらない番号 (欠番) · #名前 ですぐ readJWST("id/#ramen/w") as v · setJWST("id/1/3/k", 値) で欄を一つ変更 · 新命令 jaw.removeJWST · packJWST · nextJWST · placeJWST · 字下げして保存 genJWST("a.jwst", "id", 4) · textJWST("id", 4)
+- JawDev: .jwst を打つとそのまま字下げ — { で閉じ括弧まで展開、; で次の行へ、} で閉じ括弧の後ろへ · 新しいファイルの種類 .jwst
 - 特殊関数: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 ビット · dfc · lim · taylor でも) · e^(−x²) の不定積分が erf で出る
 - 複素数を受け取る sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 ビット計算が数倍速く (割り算 約 15 倍 · 結果は最後のビットまで同じ)

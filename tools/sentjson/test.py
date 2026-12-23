@@ -6,20 +6,30 @@ EXE = sys.argv[1]
 def run(b, *o): 
     p = subprocess.run([EXE, *o], input=b, capture_output=True, timeout=60)
     assert p.returncode == 0 and not p.stderr, (b[:80], p.stderr[:300]); return p.stdout
-def jwst(t):   # JWST → [[(낱말, 앞, 뒤), …], …] (docs/design/JWST.md)
-    assert t.startswith('data{') and t.endswith('}\n'); t = t[5:-2]; items = [[]]; key = ''; cur = ''; i = 0
-    def put():
-        if key == 'w': items[-1].append([cur, '', ''])
-        elif key: items[-1][-1][{'p': 1, 'e': 2}[key]] = cur
-    while i < len(t):
-        c = t[i]
-        if c == '<': j = t.index(')', i); cur += t[i + 1:j]; i = j + 1; continue
-        assert c not in '{}%'
-        if c == ':': key, cur = cur.strip('\n'), ''
-        elif c in '/;': put(); key = cur = ''; items += [[]] if c == ';' else []
-        else: cur += c
-        i += 1
-    put(); return [[tuple(w) for w in x] for x in items if x]
+def jwst(t):   # JWST → [[(낱말, 앞, 뒤), …], …] (docs/design/JWST-socket.md) — 문장 하나가 한 줄: {{w:We}{w:ate/e:.}} · 어절이 하나면 w:We
+    assert t.startswith('data{') and t.endswith('}\n'); r = []
+    for s in t[5:-2].split(';\n') if len(t) > 7 else []:
+        if s[:1] == '{': assert s[:2] == '{{' and s[-2:] == '}}', s; W = split(s[2:-2], '}{'); assert len(W) > 1
+        else: W = [s]
+        for i, w in enumerate(W):
+            d = {'w': '', 'p': '', 'e': ''}
+            for c in split(w, '/'): k, v = split(c, ':'); d[k] = plain(v)
+            W[i] = (d['w'], d['p'], d['e'])
+        r.append(W)
+    return r
+def split(s, by):   # < ) 밖의 by 로 나눔
+    r = ['']; i = 0
+    while i < len(s):
+        j = s.index(')', i) + 1 if s[i] == '<' else i + 1
+        if s.startswith(by, i): r.append(''); i += len(by)
+        else: r[-1] += s[i:j]; i = j
+    return r
+def plain(s):
+    r = ''; i = 0
+    while i < len(s):
+        if s[i] == '<': j = s.index(')', i); r += s[i + 1:j]; i = j + 1
+        else: assert s[i] not in '{}%/;:'; r += s[i]; i += 1
+    return r
 def same(d, b): assert jwst(run(b, '-j').decode('utf-8')) == [[(w['word'], w['pre'], w['post']) for w in s['words']] for s in d['sentences']], ('jwst', b[:80])
 def check(d, src):
     t = d['text']; assert d['type'] == 'jbsent' and d['v'] == 1 and t == src, 'text'

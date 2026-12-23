@@ -1679,7 +1679,7 @@ static int inputBox(const wchar_t *title, const wchar_t *init, wchar_t *out) {
 /* ----- 새 파일 (이름 + 유형) — 유형을 고르면 이름 칸의 확장자가 바뀜 · 확장자 없이 쓰면 고른 유형의 확장자 (웹 판 #extype 과 같은 목록) ----- */
 static const struct { const wchar_t *ext; int tr; const wchar_t *name; } FTYPE[] = {
     {L".jb", -1, L"JawBreaker"}, {L".jbl", S_FT_LIB, NULL}, {L".c", -1, L"C"}, {L".cpp", -1, L"C++"}, {L".h", S_FT_HDR, NULL}, {L".cs", -1, L"C#"},
-    {L".js", -1, L"JavaScript"}, {L".ts", -1, L"TypeScript"}, {L".py", -1, L"Python"}, {L".php", -1, L"PHP"}, {L".json", -1, L"JSON"}, {L".txt", S_FT_TXT, NULL}, {L".md", -1, L"Markdown"}, {L".bat", S_FT_BAT, NULL}};
+    {L".js", -1, L"JavaScript"}, {L".ts", -1, L"TypeScript"}, {L".py", -1, L"Python"}, {L".php", -1, L"PHP"}, {L".json", -1, L"JSON"}, {L".jwst", -1, L"JWST"}, {L".txt", S_FT_TXT, NULL}, {L".md", -1, L"Markdown"}, {L".bat", S_FT_BAT, NULL}};
 #define NFTYPE ((int)(sizeof FTYPE / sizeof *FTYPE))
 static int nfType;
 static void nfSetExt(HWND d) {
@@ -1741,6 +1741,7 @@ static void cmdNewFile(int folder) {
     else { const char *t = ""; const wchar_t *x = wcsrchr(name, L'.');
         char lt[300] = "";
         if (x && !_wcsicmp(x, L".jb")) t = "Use jawbreaker call jaw;\n\nrun{\n    \n}\n";
+        else if (x && !_wcsicmp(x, L".jwst")) t = "data{\n    \n}\n";
         else if (x && !_wcsicmp(x, L".jbl")) { char b8[200]; int n8 = WideCharToMultiByte(CP_UTF8, 0, name, (int)(x - name), b8, sizeof b8 - 1, NULL, NULL); b8[n8 > 0 ? n8 : 0] = 0; _snprintf(lt, sizeof lt, "Lib id %s;\nUse jawbreaker call jaw;\n\n", b8); t = lt; }   /* 웹 판 templateFor 와 같음 */
         ok = writeFileA(full, t, (DWORD)strlen(t)); }
     if (!ok) { msgf(MB_ICONERROR, T(S_FAILFILE), full); return; }
@@ -5292,6 +5293,11 @@ static void selftestNext(void) {
           acClose(); PostMessageW(hEdit, WM_KEYDOWN, VK_LEFT, 1); stPump(30); PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); stPump(30); PostMessageW(hEdit, WM_CHAR, L'x', 1); stPump(60); acClose();
           int L2; wchar_t *w = editTextRE(&L2); for (wchar_t *q = w; *q; q++) if (*q == L'\r') *q = L'|';
           logLine(L"[selftest] indent %ls", w); free(w); }
+        if (CURD >= 0) {   /* .jwst 자동 들여쓰기: data{#a{w:a;}} 를 그대로 침 (이름만 잠깐 .jwst 로) */
+          wchar_t op[MAX_PATH]; wcscpy(op, DOCS[CURD].path); wcscpy(DOCS[CURD].path, L"st.jwst"); SetWindowTextW(hEdit, L""); stPump(50);
+          for (const wchar_t *k = L"data{\r#a{w:a;}#b{l:en/{w:<{)x/n:1}}}"; *k; k++) { if (*k == L'\r') PostMessageW(hEdit, WM_KEYDOWN, VK_RETURN, 1); else PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(30); }
+          int L2; wchar_t *w = editTextRE(&L2); for (wchar_t *q = w; *q; q++) if (*q == L'\r') *q = L'|';
+          logLine(L"[selftest] jwst %ls", w); free(w); wcscpy(DOCS[CURD].path, op); SetWindowTextW(hEdit, L""); stPump(30); }
         {   /* 편집 메뉴: 줄 복제 → 아래로 → 주석 → 들여쓰기 → 줄 삭제 · 글자 크기 */
           SetWindowTextW(hEdit, L"a\rb\rc"); CHARRANGE z = {0, 0}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&z);
           edDup(); edMove(1); edComment(); edEachLine(1, NULL);
@@ -6310,6 +6316,25 @@ static int autoDedent(void) {
     CHARRANGE r = {pos - cut, pos}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&r); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"}");
     acClose(); return 1;
 }
+/* .jwst: 치는 대로 들여쓰기 (jwsttype.h · Linux 판과 같은 규칙) */
+#define JWCH wchar_t
+#define JWNL L'\r'
+#include "jwsttype.h"
+static int jwSkip = -1;   /* 방금 저절로 만든 빈 줄 — 습관대로 친 Enter 한 번은 넘김 */
+static int jwstDoc(void) { return CURD >= 0 && !DOCS[CURD].ro && !DOCS[CURD].kind && extIs(DOCS[CURD].path, L".jwst"); }
+static int jwstKey(int ch) {
+    int sk = jwSkip; jwSkip = -1; if (!jwstDoc()) return 0;
+    int ls, pos; wchar_t *t = lineBefore(&ls, &pos); if (!t) return 0;
+    wchar_t aft[JWT_MAX], ins[2 * JWT_MAX]; TEXTRANGEW tr = {{pos, pos + JWT_MAX - 1}, aft}; int g = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); aft[g > 0 ? g : 0] = 0;
+    int c, db, da, r = 0;
+    if (ch == '\r') r = sk == pos && wcsspn(t, L" \t") == wcslen(t);
+    else if (jwType(ch, t, aft, ins, &c, &db, &da)) {
+        c += pos - db; CHARRANGE x = {pos - db, pos + da}; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&x); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)ins);
+        x.cpMin = x.cpMax = c; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&x); SendMessageW(hEdit, EM_SCROLLCARET, 0, 0);
+        if (ch == '{' || ch == ';') jwSkip = c; acClose(); r = 1;
+    }
+    free(t); return r;
+}
 /* 메시지 하나 처리 (메인 루프 · 시험의 키 입력이 같은 길을 탐) */
 static void handleMsg(MSG *m) {
     if (hFind && IsDialogMessageW(hFind, m)) return;
@@ -6358,7 +6383,7 @@ static void handleMsg(MSG *m) {
         if (m->wParam == VK_F3 && frWhat[0]) { findNext(GetKeyState(VK_SHIFT) < 0 ? 0 : FR_DOWN); return; }
         if (ctrl && m->wParam == VK_TAB && NDOCS > 1) { int nx = (CURD + (GetKeyState(VK_SHIFT) < 0 ? NDOCS - 1 : 1)) % NDOCS; docStash(); docShow(nx); return; }
         if (m->wParam == VK_TAB && m->hwnd == hEdit && !ctrl) { SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"    "); return; }   /* 탭 = 빈칸 4개 */
-        if (m->wParam == VK_RETURN && m->hwnd == hEdit && !ctrl && GetKeyState(VK_SHIFT) >= 0 && autoIndentEnter()) return;   /* 자동 들여쓰기 */
+        if (m->wParam == VK_RETURN && m->hwnd == hEdit && !ctrl && GetKeyState(VK_SHIFT) >= 0 && (jwstKey('\r') || autoIndentEnter())) return;   /* 자동 들여쓰기 */
     }
     if (m->message == WM_SYSKEYDOWN && !(m->lParam & (1 << 30))) {   /* Alt+F · E · V = 메뉴 · Alt+↑↓ = 줄 옮기기 · Alt+1 · 4 = 프로젝트 창 · 로그 */
         WPARAM k = m->wParam;
@@ -6373,6 +6398,7 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_CHAR && m->hwnd == hEdit && TDOC) {   /* 어떤 길로든 덮어쓰기 모드가 켜져 있으면 끔 (끼워 넣기만) */
         ITextSelection *ts = NULL; if (TDOC->lpVtbl->GetSelection(TDOC, &ts) == S_OK && ts) { long fl = 0; if (ts->lpVtbl->GetFlags(ts, &fl) == S_OK && (fl & tomSelOvertype)) ts->lpVtbl->SetFlags(ts, fl & ~tomSelOvertype); ts->lpVtbl->Release(ts); } }
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L' ' && GetKeyState(VK_CONTROL) < 0) return;
+    if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam > L' ' && jwstKey((int)m->wParam)) return;   /* .jwst 의 { } ; */
     if (m->message == WM_CHAR && m->hwnd == hEdit && m->wParam == L'}' && autoDedent()) return;   /* 줄 첫머리의 '}' 는 한 단계 내어씀 */   /* Ctrl+Space 의 빈칸은 넣지 않음 */
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && ((GetKeyState(VK_CONTROL) < 0 && m->wParam == 'V') || (GetKeyState(VK_SHIFT) < 0 && m->wParam == VK_INSERT))) { SendMessageW(hEdit, EM_PASTESPECIAL, CF_UNICODETEXT, 0); return; }   /* 붙여 넣기는 글자만 */
     if ((m->message == WM_LBUTTONDOWN || m->message == WM_MOUSEWHEEL) && m->hwnd != hAc) acClose();
@@ -6382,7 +6408,7 @@ static void handleMsg(MSG *m) {
         return;
     }
     TranslateMessage(m); DispatchMessageW(m);
-    if (m->message == WM_CHAR && m->hwnd == hEdit) acAfterChar((wchar_t)m->wParam);
+    if (m->message == WM_CHAR && m->hwnd == hEdit && !jwstDoc()) acAfterChar((wchar_t)m->wParam);
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && (m->wParam == VK_BACK || m->wParam == VK_DELETE)) acRefilter();
     if (m->message == WM_LBUTTONDBLCLK && m->hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }
 }
