@@ -109,6 +109,31 @@ for k, ln in (('hopper', ((400, 20), (545, 330))), ('hopper', ((448, 90), (630, 
         t = c[min(j + 10, len(c) - 1)] - c[max(j - 10, 0)]; t /= np.hypot(*t); r_ = ST.query(c[j])[1]
         if all(np.hypot(*(c[j] - v)) > 4 for v in MSC): car(c[j], t, float(sd[r_, 3]), k); MSC.append(c[j]); cars += 1
         j += 28
+# ── 강릉역 앞마당: 역사 둘레를 보도블록으로 (땅 삼각형마다 잘라 얹음 · 집 · 길 · 선로는 뺌)
+import shapely; from shapely.geometry import Polygon, LineString
+s_ = y[y[:, 1] == kind.index('st_gn') + 1][0]; g_ = np.array([s_[2], s_[4]]); a_ = np.radians(s_[5]); fw, sd_ = np.array([np.sin(a_), np.cos(a_)]), np.array([np.cos(a_), -np.sin(a_)]); r_ = rails(P); near = lambda q: np.hypot(*(q - g_).T).min() < 90
+pg = Polygon([g_ + sd_ * u + fw * v for u, v in ((-34, -13), (34, -13), (34, 34), (-34, 34))]); print('강릉역 정면 쪽 선로 거리', round(float(T.query(g_ + fw * 20)[0])), '뒤쪽', round(float(T.query(g_ - fw * 20)[0])))
+cut = [LineString(q).buffer(4.6) for q in [q for q, m in r_] + [main_curve(P)] if len(q) > 1 and near(q)]
+for n_, w_ in (('p_road.geojson', 3.4), ('p_lane.geojson', 2.4)):
+    for f in feats(n_):
+        for l in (f['geometry']['coordinates'] if 'Multi' in f['geometry']['type'] else [f['geometry']['coordinates']]):
+            if near(xz(l)): cut.append(LineString(xz(l)).buffer(w_))
+hs_ = np.array(json.load(open(J('houses.json'))), dtype=object).reshape(-1, 9); cut += [shapely.Point(float(h[1]), float(h[3])).buffer(6) for h in hs_ if abs(float(h[1]) - g_[0]) < 60 and abs(float(h[3]) - g_[1]) < 60]
+for f in feats('p_foot.geojson'):
+    q = xz(shapely.get_coordinates(shapely.geometry.shape(f['geometry']).envelope.exterior if False else shapely.geometry.shape(f['geometry'])))
+    if len(q) > 2 and near(q) and np.hypot(*(q.mean(0) - g_)) > 32: cut.append(Polygon(q).buffer(.3))
+pg = pg.difference(shapely.unary_union(cut)); pg = max(getattr(pg, 'geoms', [pg]), key=lambda v: v.area); M, o = mesh(g_); M.mat_('pave', '#a7a299', 0, .9, img('pbr/pave.jpg'), 2.4); np_ = 0
+j0, i0, j1, i1 = [int(v) for v in ((np.array(pg.bounds) - [GX0, GZ0, GX0, GZ0]) // CELL)]
+for i in range(i0, i1 + 1):
+    for j in range(j0, j1 + 1):
+        X, Q = j * CELL + GX0, i * CELL + GZ0
+        for c3, hh in ((((X, Q), (X, Q + CELL), (X + CELL, Q)), (H[i, j], H[i + 1, j], H[i, j + 1])), (((X + CELL, Q), (X, Q + CELL), (X + CELL, Q + CELL)), (H[i, j + 1], H[i + 1, j], H[i + 1, j + 1]))):
+            ab = np.linalg.solve(np.c_[np.array(c3), np.ones(3)], np.array(hh, float))
+            for u in shapely.get_parts(shapely.intersection(pg, Polygon(c3))):
+                if u.geom_type != 'Polygon' or u.area < .05: continue
+                for v in shapely.constrained_delaunay_triangles(u).geoms:
+                    q = np.array(v.exterior.coords)[:3]; e1, e2 = q[1] - q[0], q[2] - q[0]; q = q[::-1] if e1[0] * e2[1] - e1[1] * e2[0] > 0 else q; w0 = np.floor(q[0] / 2.4); M.tri('pave', [(p[0] - o[0], ab @ [p[0], p[1], 1] + .07 - o[1], p[1] - o[2]) for p in q], None, [tuple(p / 2.4 - w0) for p in q]); np_ += 1
+print('강릉역 앞마당 %d m² · 조각 %d' % (pg.area, np_))
 [os.remove(f) for f in glob.glob(os.path.join(PRJ, 'models', 'sw', 'lm_*.glb'))]; nt = 0
 for c, M in MS.items(): M.save(os.path.join(PRJ, 'models', 'sw', f'lm_{c}.glb')); nt += sum(len(x) for q in M.m.values() for x in q[0]) // 3; y = np.concatenate([y, [[c, kn, *O[c], 0, 1, 1, 0, 0]]])
 y = y[np.argsort(y[:, 0], kind='stable')]; json.dump([round(float(v), 2) for v in y.ravel()], open(J('yards.json'), 'w'), separators=(',', ':')); json.dump(kind, open(J('yardkind.json'), 'w'))

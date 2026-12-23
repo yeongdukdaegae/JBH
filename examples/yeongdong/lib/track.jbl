@@ -367,6 +367,7 @@ func yardOff(int c){
         oje.removeObj("yd" + i);
         if [f == "board"]{ oje.removeObj("nm" + YD[p + 9]); oje.removeObj("nn" + YD[p + 9]); }
         if [signH(f) > 0]{ oje.removeObj("sg" + YD[p + 9]); }
+        if [f == "st_gn"]{ oje.removeObj("sgb"); }
         if [f == "poem"]{ oje.removeObj("pm1"); oje.removeObj("pm2"); }
         i += 1;
     }
@@ -436,6 +437,10 @@ func sign(string f, int p){
     if [f == "st_mid"]{ size = 0.7; }
     if [f == "st_yang"] or [f == "st_wood"]{ col = "#23282c"; size = 0.3; }
     paint(p, signX(f), signH(f), signZ(f), tn.ST[k * 3 - 2] + "역", "sg" + k, size, col);
+    if [f == "st_gn"]{                // 지붕 위 간판의 뒷면 (열차에서 보이는 쪽)
+        paint(p, signX(f), signH(f), 3.2, tn.ST[k * 3 - 2] + "역", "sgb", size, col);
+        oje.setRotation("sgb", [0, YD[p + 6] + 180, 0]);
+    }
 }
 func poem(int p){                     // 승부역 바위의 글귀
     paint(p, 0, 1.75, 0.34, "하늘도 세 평", "pm1", 0.34, "#2c2f2d");

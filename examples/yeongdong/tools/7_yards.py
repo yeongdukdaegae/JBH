@@ -272,7 +272,7 @@ for si, (g, sd, bs, foot) in BASE.items():
         return False
     while mv_ < 14 and hit(): p = p + away * .5; q = [v_ + away * .5 for v_ in q]; mv_ += .5
     if mv_: print('역사를 비킴', nme, mv_)
-    y = float(np.percentile(gnd(q), 70)); put(kd, p, y, yw, sx, sz, si); site.append((*p, max(w * sx, d * sz))); mine = [r for s_, r in PLS if s_ == si]; big = kd in ('st_big', 'st_mid', 'st_gn'); GN = p if kd == 'st_gn' else np.array([1e9, 0.])
+    y = float(np.percentile(gnd(q), 70)); put(kd, p, y, yw + (180 if kd == 'st_gn' else 0), sx, sz, si); site.append((*p, max(w * sx, d * sz))); mine = [r for s_, r in PLS if s_ == si]; big = kd in ('st_big', 'st_mid', 'st_gn'); GN = p if kd == 'st_gn' else np.array([1e9, 0.])
     for n_, r in enumerate(mine):
         c = min(range(len(r)), key=lambda k: abs(r[k][0] - g)); m = lambda k: P[r[k][0]] + left(r[k][0]) * (r[k][1] + r[k][2]) / 2
         for k in range(1, len(r) - 1):
@@ -542,7 +542,7 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
                 if br: v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb, -1.), f3(a, x, -1.)]; M.quad('edge', *(v if x > 0 else v[::-1])); continue
                 us_, r2_, hh_ = SKT[k_]
                 if us_[a] and us_[a + 1]:
-                    for m_ in range(4): c_ = lambda j, n_: f3(j, sg * (HV[j] + r2_[j] * n_ / 4), hh_[j, n_] - y[j]); v = [c_(a, m_), c_(a + 1, m_), c_(a + 1, m_ + 1), c_(a, m_ + 1)]; uv = [((p_[0] + O[0]) / 9 % 512, (p_[2] + O[2]) / 9 % 512) for p_ in v]; M.quad('bank', *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
+                    for m_ in range(4): c_ = lambda j, n_: f3(j, sg * (HV[j] + r2_[j] * n_ / 4), hh_[j, n_] - y[j]); v = [c_(a, m_), c_(a + 1, m_), c_(a + 1, m_ + 1), c_(a, m_ + 1)]; u0, w0 = np.floor((v[0][0] + O[0]) / 9), np.floor((v[0][2] + O[2]) / 9); uv = [((p_[0] + O[0]) / 9 - u0, (p_[2] + O[2]) / 9 - w0) for p_ in v]; M.quad('bank', *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
                     continue
                 h0, h1 = SD[k_][a], SD[k_][a + 1]
                 if min(h0, h1) > -.2 or h0 == h1 == 0: continue
