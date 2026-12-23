@@ -40,7 +40,7 @@ def roads(skip):
 for q in roads(('bridge', 'tunnel')):
     dd, ii = near_i(q); k = int(dd.argmin()); i = int(ii[k]); w = np.r_[q[max(k - 13, 0):max(k - 6, 0)], q[k + 7:k + 14]]
     if dd[k] < 1.6 and 0 < k < len(q) - 1 and K[i] == '' and len(w) and np.median(dem(w)) - Z[i] < -2.6 and 3 < i < len(P) - 4 and np.hypot(*np.diff(P[i - 3:i + 4], axis=0).T).max() < 15: gul.append(i)
-gul += [i for i in (11533, 17761) if K[i] == '']           # 철교 바로 옆에서 5 m 낮게 지나는 길 (도계 · 정동진 앞): 철교를 그만큼 늘임
+gul += [i for i in (2795, 5508, 11533, 17761) if K[i] == '']           # 철교 바로 옆이나 골짜기에서 4 ~ 5 m 낮게 지나는 짧은 길 (봉성 · 현동 · 도계 · 정동진 앞): 철교를 놓거나 그만큼 늘임
 for i in gul: K[i - 1:i + 2] = np.where(K[i - 1:i + 2] == '', 'B', K[i - 1:i + 2])
 print('굴다리', sorted(gul))
 # ── 역 마당: 측선 (QGIS 60 m 버퍼 안의 선로) · 승강장 · 역사 자리 — 땅도 함께 평평하게 ──
@@ -144,6 +144,22 @@ H = np.where(wm & (H < bed.max() + 1e3), np.minimum(H, np.maximum(LV + dep, 0)),
 ko_ = np.nonzero((K[:-1] == '') & (K[1:] == '') & (np.hypot(*np.diff(P, axis=0).T) < 15))[0]; u_ = np.linspace(0, 1, 5, endpoint=False); tq = (P[ko_][:, None] + (P[ko_ + 1] - P[ko_])[:, None] * u_[None, :, None]).reshape(-1, 2); tb = (bed[ko_][:, None] + (bed[ko_ + 1] - bed[ko_])[:, None] * u_[None]).ravel(); tr = cKDTree(tq); ii = np.argwhere(ext & band)                 # 선로 둑이 물에 잠기지 않게
 if len(ii):
     d, j = tr.query(np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]); q = d < 26; h_ = tb[j[q]] - np.maximum(d[q] - 8, 0) * .8; H[ii[q, 0], ii[q, 1]] = np.where(d[q] < 9, tb[j[q]], np.maximum(H[ii[q, 0], ii[q, 1]], h_))      # 둑은 39 도로 물속까지 이어짐 → 물가가 선로와 나란함
+# ── 구내의 자갈 평지: 두 선로 사이 (26 m 까지) 의 땅을 노반 윗면 (레일 - 0.27) 바로 아래까지 올림. 땅 칸이 8 m 라 사이에 걸린 칸의 네 모서리를 모두 올려야 고름
+sd_ = np.array([[q[2], q[4], q[3]] for q in yard if q[1] == 1 and q[0] > 0]); Zf = np.interp(_u, np.arange(len(P)), Z); kf = np.nonzero(nd.maximum_filter1d((K != '').astype(int), 5)[np.round(_u).astype(int)] == 0)[0][::2]
+d_, j_ = FT.query(sd_[:, :2]); TKP = np.concatenate([PF[kf], sd_[:, :2]]); TKD = np.r_[np.zeros(len(kf)), sd_[:, 2] - Zf[j_]]; kt = cKDTree(TKP); flat = np.zeros(H.shape, bool)
+gd_ = np.argwhere(nd.binary_dilation(np.isin(np.arange(H.size).reshape(H.shape), np.unique(np.ravel_multi_index(at_(sd_[:, :2]), H.shape))), iterations=4)); xy = np.c_[X[gd_[:, 1]], ZZ[gd_[:, 0]]]; fine = np.concatenate([xy + [a, c] for a in (-2, 2) for c in (-2, 2)]); cell_ = np.tile(np.arange(len(xy)), 4); dm_, jm_ = FT.query(fine)
+tn_ = np.radians(hdg[np.round(_u[jm_]).astype(int)]); al = np.c_[np.sin(tn_), np.cos(tn_)]; nb = kt.query_ball_point(fine, 22); goal = np.full(H.shape, 1e9)
+for n, (p, js) in enumerate(zip(fine, nb)):
+    if dm_[n] > 75 or len(js) < 2: continue
+    js = np.array(js); v = TKP[js] - p; l_ = v @ al[n]; o_ = v[:, 0] * al[n, 1] - v[:, 1] * al[n, 0]; m = np.abs(l_) < 5.5; L_, R_ = m & (o_ <= .3), m & (o_ >= -.3)
+    if not L_.any() or not R_.any(): continue
+    a, c = o_[L_].max(), o_[R_].min()
+    if a > -.3 and c < .3: a, c = (lambda s0: (min(s0), max(s0)))(o_[m][np.abs(o_[m]) < 8])                # 선로 바로 위: 옆 선로가 8 m 안에 있을 때만
+    if not 3 < c - a < 26: continue
+    q = TKD[js][m & (o_ > a - .5) & (o_ < c + .5)]
+    if np.ptp(q) > .5: continue                                                                      # 높이가 다른 선로 (고가 · 역전 비탈) 사이는 비탈 그대로
+    r, c_ = gd_[cell_[n]]; r0, c0 = r - (p[1] < ZZ[r]), c_ - (p[0] < X[c_]); s = np.s_[r0:r0 + 2, c0:c0 + 2]; goal[s] = np.minimum(goal[s], q.min()); flat[s] = True
+ii = np.argwhere(flat & ~wm); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = FT.query(q); hm_ = Zf[j_] + goal[ii[:, 0], ii[:, 1]] - .36; o_ = H[ii[:, 0], ii[:, 1]]; H[ii[:, 0], ii[:, 1]] = np.maximum(o_, hm_); print('자갈 평지로 올린 땅 점', len(ii), '올린 높이 중앙 %.2f 최대 %.2f' % (np.median(hm_ - o_), (hm_ - o_).max()))
 # ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
 nk = cKDTree(P[K == '']); cut_ = 0
 for q in roads(('bridge', 'tunnel')):

@@ -312,10 +312,10 @@ RW = {'motorway': 11, 'trunk': 10, 'primary': 10, 'secondary': 8, 'tertiary': 7,
 RD = []; cand = []; BRK = np.r_[0, brk, len(P)]
 LFT = np.array([left(i) for i in range(len(P))]); why = collections.Counter(); bad_ = []
 def push(f_, w, ks):                                      # 선로에 바짝 붙은 나란한 길은 바깥으로 비켜 줌 (건너는 자리 둘레 16 m 는 그대로)
-    d_, j = rail_.query(f_); need = w / 2 + 3.5 - d_; idx = np.arange(len(f_)); m = need > 0
+    d_, j = rail_.query(f_); need = max(w, 5) / 2 + 3.5 - d_; idx = np.arange(len(f_)); m = need > 0
     for k in ks: m &= np.abs(idx - k) > 16
     if not m.any() or len(f_) < 8: return f_
-    v = f_ - rail_.data[j]; mv_ = np.where(m[:, None], v / np.maximum(d_, .3)[:, None] * need[:, None], 0.); g_ = f_ + mv_; e = nd.gaussian_filter1d(g_, 3, axis=0, mode='nearest'); e[0], e[-1] = g_[0], g_[-1]; return e
+    v = f_ - rail_.data[j]; mv_ = np.where(m[:, None], v / np.maximum(d_, .3)[:, None] * need[:, None], 0.); g_ = f_ + mv_; e = nd.gaussian_filter1d(g_, 3, axis=0, mode='nearest'); k_ = np.clip(np.minimum(idx, idx[::-1]) / 9, 0, 1)[:, None]; return g_ * (1 - k_) + e * k_      # 끝은 그대로 두고 9 m 에 걸쳐 섞음 → 다음 길과 꺾이지 않게 이어짐
 def bend(f_, k):                                          # 선로와 너무 비스듬히 만나는 길: 건너는 자리에서 50 도로 꺾음
     i = int(TP.query(f_[k])[1]); a, b_ = max(k - 6, 0), min(k + 6, len(f_) - 1); u = f_[b_] - f_[a]; u /= np.hypot(*u); t = np.array([np.sin(np.radians(hdg[i])), np.cos(np.radians(hdg[i]))])
     if abs(u @ t) <= .95 or k < 34 or len(f_) - k < 35: return f_, k
