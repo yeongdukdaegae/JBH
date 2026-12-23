@@ -125,6 +125,10 @@ def tunnels(rail):                                     # 선로의 굴 구간만
         for x in r['rail_flags'] or []:
             if 'is_tunnel' in (x['values'] or []): a, b = x['between'] or (0, 1); o.append(({'name': nm(r) or ''}, shapely.ops.substring(g, a, b, normalized=True)))
     save('tunnel.geojson', o)
+# 옛 강릉역 (2014 년에 걷힘): 땅속 고속철도에서 갈라져 율곡로 옆을 지나 역 북쪽 빈터로 (사용자가 항공사진에 그어 준 선 · 그 너머 구내는 빈터의 축을 따라 어림)
+OLDGN = [(128.8960165, 37.7616863), (128.8962399, 37.7619402), (128.8964738, 37.7622111), (128.8966971, 37.7625242), (128.8969204, 37.7628458), (128.8971648, 37.7632350), (128.8973987, 37.7635904), (128.8976538, 37.7640220), (128.8978982, 37.7644282), (128.8981640, 37.7647921), (128.8984831, 37.7651306), (128.8988875, 37.7654862), (128.8993131, 37.7658333), (128.8997174, 37.7661720), (128.9001111, 37.7665022)]
+def old_gn(c):                                             # 고속철도의 북쪽 끝을 옛 선로로 바꿈 (점 목록 · 어느 쪽에서 시작하든)
+    c = [tuple(p) for p in c]; rev = c[0][1] > c[-1][1]; c = c[::-1] if rev else c; c = [p for p in c if not (p[1] > OLDGN[0][1] - 5e-5 and abs(p[0] - 128.897) < .006)] + OLDGN; return c[::-1] if rev else c
 def main():
     rel = sorted(ls('release/', '/'))[-1]; print('Overture', rel)
     rail = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'names', 'subtype', 'class', 'rail_flags'], lambda r: r['subtype'] == 'rail')
@@ -142,8 +146,10 @@ def main():
             if fl is not None and f != fl: legs.append(({'leg': 'ABC'[li], 'kind': fl}, shapely.LineString(run))); run = [u]
             run.append(v); fl = f
         legs.append(({'leg': 'ABC'[li], 'kind': fl}, shapely.LineString(run)))
-    save('legs.geojson', legs)
-    save('rail.geojson', [({'name': nm(r)}, shapely.from_wkb(r['geometry'])) for r in rail if r['class'] in ('standard_gauge', 'unknown')])
+    legs[-1] = (legs[-1][0], shapely.LineString(old_gn(legs[-1][1].coords))); save('legs.geojson', legs)
+    rl = [({'name': nm(r)}, shapely.from_wkb(r['geometry'])) for r in rail if r['class'] in ('standard_gauge', 'unknown')]
+    north = lambda g: g.bounds[1] > OLDGN[0][1] and g.bounds[0] > 128.89 and g.bounds[2] < 128.91      # 땅속 고속철도 강릉역 둘레의 선로는 뺌
+    save('rail.geojson', [(p, shapely.LineString(old_gn(g.coords)) if p['name'] == '경강선' and g.bounds[1] < OLDGN[0][1] < g.bounds[3] and abs(g.bounds[0] - 128.895) < .02 else g) for p, g in rl if not north(g)])
     w = fetch(rel, 'theme=base/type=water', ['geometry', 'subtype', 'class'])
     save('water.geojson', [({'sub': r['subtype'], 'cls': r['class']}, g) for r in w for g in [shapely.from_wkb(r['geometry'])] if g.geom_type in ('Polygon', 'MultiPolygon') and r['subtype'] != 'ocean'])
     houses(rel); roads(rel); farm(rel); cover(rel); platforms(rel)

@@ -12,7 +12,7 @@ STEP = 10.0                                  # 노선 점 간격 m
 DEM = nd.gaussian_filter(np.load(os.path.join(OUT, 'dem8.npy')), 1.6)      # SRTM 계단 · 잡음을 눌러 줌 (약 13 m)
 xz = lambda c: np.array([[p[0] - E0, N0 - p[1]] for p in c])
 def dem(p): p = np.asarray(p); return nd.map_coordinates(DEM, [(p[..., 1] - GZ0) / CELL, (p[..., 0] - GX0) / CELL], order=1, mode='nearest') + SEA
-def feats(n): return json.load(open(os.path.join(OUT, n)))['features']
+def feats(n): return [f for f in json.load(open(os.path.join(OUT, n)))['features'] if f['geometry'] and f['geometry']['coordinates']]
 def resample(P, K, step=STEP):               # 고른 간격 · 꼭짓점의 꺾임만 8 m 로 둥글림 (곡선은 align 이 다시 맞춤)
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; s = np.arange(0, d[-1], 1.0)
     Q = np.stack([np.interp(s, d, P[:, i]) for i in (0, 1)], 1); R = Q.copy(); w = 60
@@ -93,6 +93,7 @@ def rails(P, GAP=4.0):
     import collections
     C = main_curve(P); T = cKDTree(C); tg = np.gradient(C, axis=0); tg /= np.hypot(*tg.T)[:, None]; nr = np.c_[tg[:, 1], -tg[:, 0]]; adj = collections.defaultdict(set)
     U = np.concatenate([warp(xz(shapely.get_coordinates(shapely.segmentize(shapely.geometry.shape(f['geometry']), 2)))) for f in feats('p_tunnel.geojson')]); U = U[T.query(U)[0] > 2.6]; U = cKDTree(U); MOUTH.clear()      # 본선이 아닌 굴 (솔안터널 등) = 땅 위에 놓지 않음
+    gn = np.hypot(*(P[-1] - [24199., -108088.])) < 80      # 옛 강릉역
     for f in feats('p_rail.geojson'):
         if '강삭' in (f['properties'].get('name') or ''): continue      # 관광용 강삭철도 (뒷날 생김)
         g = f['geometry']
@@ -129,8 +130,15 @@ def rails(P, GAP=4.0):
         w = np.minimum(sm(t) if d[0] < 2.4 else 1, sm(L[-1] - t) if d[-1] < 2.4 else 1) * GAP; s = np.sign(nd.gaussian_filter1d(o, 2)); push = np.where((d < GAP) & (d < w), w - np.abs(o), 0)
         if (L[-1] <= 60 or len(c) == 2) and push.max() < .3 and (a == c[0]).all() and (e == c[-1]).all(): res.append((c, False)); continue
         q = q + nr[j] * (s * nd.gaussian_filter1d(push, 1))[:, None]; q[0], q[-1] = a, e; moved += (push > .3).sum() * 5; res.append((q.round(1), False))
-    if np.hypot(*(P[-1] - [23922.4, -107639.])) < 60:      # 옛 강릉역 구내 (2014 년에 걷혀 지도에 없음): 시내 쪽으로 두 가닥 · 본선과의 사이가 섬식 승강장
-        n = len(P); tn_ = np.gradient(P, axis=0); tn_ /= np.hypot(*tn_.T)[:, None]; ln = np.c_[tn_[:, 1], -tn_[:, 0]]; ez = lambda x: (lambda x: x * x * (3 - 2 * x))(np.clip(x, 0, 1)); v = np.concatenate([c for c, m in res if m]); a = v[np.hypot(*(v - P[n - 42]).T).argmin()]; g = np.arange(n - 41, n - 1); q = np.vstack([a, P[g] - ln[g] * 8.4 * ez((g - n + 42) / 9)[:, None]]).round(1); res.append((q, False)); g2 = np.arange(n - 33, n - 5); res.append((np.vstack([q[8], P[g2] - ln[g2] * (8.4 + 4.6 * ez((g2 - n + 34) / 6))[:, None]]).round(1), False))
+    if gn:                                                # 옛 강릉역 구내 (2014 년에 걷혀 지도에 없음): 시내 쪽 두 가닥 (본선과의 사이가 섬식 승강장) · 산 쪽 화물 네 가닥
+        n = len(P); tn_ = np.gradient(P, axis=0); tn_ /= np.hypot(*tn_.T)[:, None]; ez = lambda x: (lambda x: x * x * (3 - 2 * x))(np.clip(x, 0, 1)); v = np.concatenate([c for c, m in res if m])
+        def at(g, o): g = np.asarray(g); k = np.minimum(g, n - 1); return P[k] + tn_[k] * (STEP * (g - k))[:, None] + np.c_[tn_[k][:, 1], -tn_[k][:, 0]] * np.asarray(o)[:, None]      # 노선 끝 너머는 곧게
+        for sd, rows in ((-1, ((22, 8.4, 9, -2), (0, 13., 7, -4))), (1, ((24, 4.6, 7, 25), (0, 9.2, 6, 24), (0, 13.8, 6, 22), (0, 18.4, 6, 20)))):
+            prev, o0 = None, 0.
+            for back, o1, m_, end_ in rows:
+                if prev is None: a = v[np.hypot(*(v - P[n - back]).T).argmin()]; g0 = int(np.hypot(*(P - a).T).argmin())
+                else: a = prev[pe + 1]; g0 = pg + pe + 1
+                g = np.arange(g0 + 1, n + end_); q = np.vstack([a, at(g, sd * (o0 + (o1 - o0) * ez((g - g0) / m_)))]).round(1); res.append((q, False)); prev, pg, pe, o0 = q, g0, m_, o1
     print('선로 가닥 %d · 본선 %d · 본선에서 비켜 놓은 측선 %d m' % (len(res), sum(m for _, m in res), moved))
     return res
 LIM = 900.                                                # 본선에서 갈라져 나가는 노선을 이만큼까지 이음 (흐림이 950 m 부터라 그 뒤는 안 보임)

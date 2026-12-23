@@ -198,7 +198,7 @@ def fit(rows):                                            # 승강장 폭을 선
         w = nd.gaussian_filter1d(w, 1, axis=0, mode='nearest'); out_.append([(x[0], a, b_, x[3], x[4]) for x, (a, b_) in zip(q, w)])
     return out_
 def plat(rows, st):                                       # 이어진 승강장 입체: 콘크리트 · 흰 가장자리 · 노란 안전선
-    if st == len(NM): rows = [q for q in rows if q[0] > GP[-1] - 6]      # 강릉: 승강장 끝을 지나는 큰길 앞까지만
+    if st == len(NM): rows = [q for q in rows if q[0] > GP[-1] - 14]
     if len(rows) < 2: return
     for r, n_ in zip(rows, rows[1:]):
         i, a0, b0, ea, eb = r; j, a1, b1 = n_[:3]; cg = i // 100
@@ -644,9 +644,10 @@ def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시
             for o_ in ((0,) if L_[j] < 34 else (-.28, .28)): M.box('cap', (c0[0] + t_[0] * o_ * L_[j] - O[0], y0 + h + 1.3 - O[1], c0[1] + t_[1] * o_ * L_[j] - O[2]), (4.2, 2.6, min(4., L_[(j + 1) % 4] * .5)), 'b', R)
     clear += [int(i), int(c0[0]), int(c0[1])]
     if ar > 350: clear += [x for t_ in e[::3] for x in (int(i), int(t_[0]), int(t_[1]))]
+KTX_ = shapely.geometry.LineString([(23908, -107626), (24481, -108210)])      # 땅속 고속철도 (2017) 의 지붕 · 승강장
 for f in feats('p_foot.geojson'):
     g = f['geometry']; pr = f['properties']; q = xz(g['coordinates'][0][0] if g['type'] == 'MultiPolygon' else g['coordinates'][0])[:-1]
-    if len(q) < 3 or pr['cls'] in ('roof', 'shelter', 'carport') or (pr['name'] or '').startswith('강릉역') or np.hypot(*(q.mean(0) - GN)) < 40: continue      # 지금의 강릉역 (2017) 은 뺌
+    if len(q) < 3 or pr['cls'] in ('roof', 'shelter', 'carport') or (pr['name'] or '').startswith('강릉역') or np.hypot(*(q.mean(0) - GN)) < 40 or KTX_.distance(shapely.geometry.Point(q.mean(0))) < 16: continue      # 지금의 강릉역 (2017) 은 뺌
     c0 = q.mean(0); dc, i = TP.query(c0); A2 = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) / 2; ar = abs(A2)
     e = np.concatenate([np.linspace(a, b_, max(2, int(np.hypot(*(b_ - a)) // 6))) for a, b_ in zip(q, np.roll(q, -1, 0))])
     if ar < 12 or allr.query(e)[0].min() < 3.6 or UT.query(c0)[0] < 2.5 or any(np.hypot(c0[0] - t_[0], c0[1] - t_[1]) < t_[2] / 2 for t_ in site if t_[2] > 100): continue
@@ -671,16 +672,19 @@ for j in rng.permutation(np.nonzero((dn > 25) & (rinf[:, 3] >= 3.6))[0]):
         if hit(p, np.hypot(w, d) * .43) or RT.query(p)[0] < d / 2 + 1.5 or allr.query(p)[0] < 13 or wetp(p) or WT_.query(p)[0] < 9 or np.ptp(gnd(q)) > 2.6: continue
         if np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) < 0: q = q[::-1]
         raise_(q, int(TP.query(p)[1]), p, w * d, 'commercial' if mid and wd >= 7 else '', 0, q); put_.setdefault((int(p[0] // 16), int(p[1] // 16)), []).append((*p, np.hypot(w, d) * .43))
-# 안 보이는 건물은 만들지 않음: 선로 30 m 마다 둘레를 0.5 도로 나누어 가까운 건물부터 지붕선을 쌓고, 그 위로 한 칸도 못 내미는 건물은 뺌 (눈높이 = 레일 위 5 m · 더 높아서 위층이 보이면 남김)
+# 안 보이는 건물은 만들지 않음: 선로 30 m 마다 둘레를 0.5 도로 나누어 가까운 건물부터 지붕선을 쌓고, 그 위로 두 칸 (1 도) 도 못 내미는 건물은 뺌 — 언덕 뒤도 뺌 (눈높이 = 레일 위 5 m · 더 높아서 위층이 보이면 남김)
 seen_ = np.zeros(len(QB), bool); BC = np.array([v[2] for v in QB]); BT_ = np.array([v[7] for v in QB]); BCT = cKDTree(BC); full_ = [np.concatenate([v[0] + (np.roll(v[0], -1, 0) - v[0]) * k for k in (0, .5)]) for v in QB]
+RR_ = np.arange(24., 700, 16)[None]; AZ_ = [f_(np.radians(np.arange(720) / 2 + .25))[:, None] * RR_ for f_ in (np.cos, np.sin)]
 for g in range(0, len(P), 3):
     if K[g] == 2: continue
     ids = np.array(BCT.query_ball_point(P[g], 680 if g > len(P) - 60 else 430), int)
     if not len(ids): continue
     ids = ids[np.argsort(np.hypot(*(BC[ids] - P[g]).T))]; hz = np.full(720, -9.); ey = Z[g] + 5
+    gx = P[g][0] + AZ_[0]; gz = P[g][1] + AZ_[1]; TH = np.maximum.accumulate((H[np.clip(np.rint((gz - GZ0) / CELL).astype(int), 0, H.shape[0] - 1), np.clip(np.rint((gx - GX0) / CELL).astype(int), 0, H.shape[1] - 1)] - ey) / RR_, 1)      # 땅의 지평선: 방위 × 거리
     for j in ids:
         v = full_[j] - P[g]; d_ = np.hypot(*v.T); an = np.degrees(np.arctan2(v[:, 1], v[:, 0])); a0 = an[0]; an = (an - a0 + 180) % 360 - 180 + a0; lo, hi = int(np.floor(an.min() * 2)), int(np.ceil(an.max() * 2)); up = BT_[j] - ey; dn_, df_ = max(d_.min(), 1), d_.max(); b_ = np.arange(lo, hi) % 720
-        if not seen_[j] and (hz[b_] < up / (dn_ if up > 0 else df_) + .002).any(): seen_[j] = True
+        tk = up / (dn_ if up > 0 else df_)
+        if not seen_[j] and (np.maximum(hz[b_], TH[b_, min(max(int((dn_ - 24) // 16) - 1, 0), TH.shape[1] - 1)] if dn_ > 45 else -9.) < tk - (.004 if dn_ > 120 else -.002)).sum() >= min(2, len(b_)): seen_[j] = True
         b_ = np.arange(int(np.ceil(an.min() * 2)), int(np.floor(an.max() * 2))) % 720
         if len(b_): hz[b_] = np.maximum(hz[b_], up / (df_ if up > 0 else dn_))
 print('건물', len(QB), '가운데 가려져서 뺀 것', int((~seen_).sum()))

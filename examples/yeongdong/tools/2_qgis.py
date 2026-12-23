@@ -34,7 +34,7 @@ def write(l, n):
 legs = load('legs.geojson'); write(legs, 'p_legs.geojson')
 buf = lambda d: run('native:buffer', INPUT=legs, DISTANCE=d, SEGMENTS=8, END_CAP_STYLE=0, JOIN_STYLE=0, MITER_LIMIT=2, DISSOLVE=True, OUTPUT='memory:')
 near = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=buf(d), OUTPUT='memory:')
-END = 'POINT(190922.4 573639.0)'                       # 노선 끝 (강릉): 역 앞 시가지는 끝에서 620 m 까지
+END = 'POINT(191198.8 574087.8)'                       # 노선 끝 (강릉): 역 앞 시가지는 끝에서 620 m 까지
 town = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=run('native:geometrybyexpression', INPUT=buf(d), OUTPUT_GEOMETRY=0, EXPRESSION=f"combine(@geometry, buffer(geom_from_wkt('{END}'), 620))", OUTPUT='memory:'), OUTPUT='memory:')
 corridor = buf(RAD + 40)
 write(near('rail.geojson', 60), 'p_rail.geojson')
@@ -45,7 +45,8 @@ write(near('adm.geojson', 50), 'p_adm.geojson'); write(near('ri.geojson', 3000),
 h = town('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
 write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
 write(h, 'p_foot.geojson')                                              # 실제 윤곽 그대로
-write(town('road.geojson', 330), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
+YARD = "geom_from_wkt('POLYGON((191017 573910, 191043 573968, 191168 574112, 191361 574316, 191429 574252, 191213 574056, 191213 573939, 191129 573888, 191049 573886, 191017 573910))')"      # 옛 강릉역 구내: 철도가 땅속으로 들어간 뒤 (2017) 생긴 길은 뺌
+write(run('native:multiparttosingleparts', INPUT=run('native:geometrybyexpression', INPUT=town('road.geojson', 330), OUTPUT_GEOMETRY=1, EXPRESSION=f'if(intersects(@geometry, {YARD}), difference(@geometry, {YARD}), @geometry)', OUTPUT='memory:'), OUTPUT='memory:'), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
 write(town('lane.geojson', 420), 'p_lane.geojson')                         # 농로
 write(near('farm.geojson', 420), 'p_farm.geojson')                         # 논밭 구역
 write(near('cover.geojson', 2600), 'p_cover.geojson')                       # 실제 숲 (위성 토지피복)
