@@ -14,6 +14,8 @@ data{ w:ramen/l:ja/c:3; w:amodei/l:it/c:1 }
 
 엔진: `runtime/src/jwst.c` · 시험: `tests/fixtures/jwst-main.jb` · 예제: `examples/jwst-bulk`
 
+다단계 `{ }` · 번호 · id 의 설계: `JWST-socket.md`.
+
 ## 1. 규칙
 
 | 표시 | 뜻 |
