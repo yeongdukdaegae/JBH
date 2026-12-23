@@ -158,6 +158,13 @@ for s in (-1, 1):
     for x in (-18.6, 18.6): [win(m, x, y, 7.02 * s, 2.6, 1.6, s) for y in (2.6, 6.6)]
     m.box('roof', (0, 3.5, 9.0 * s), (20, .3, 4)); [m.cyl('frame', (x, -1, 10.4 * s), (x, 3.4, 10.4 * s), .14, 8) for x in (-9, -3, 3, 9)]; m.box('sign', (0, 9.75, 9.0 * s), (12, 1.3, .2)) if s > 0 else None
 save(m, 'st_big')
+# 옛 강릉역 (1962 ~ 2014 · 모양은 어림): 낮고 긴 콘크리트 1 층 날개 + 2 층 가운데 · 평지붕 처마 띠 · 넓은 차양
+m = Mesh(); smat(m, '#d3cbb8', '#8c9196', '#8f8a80', True); m.mat_('band', '#3f6c93', .05, .6); m.box('wall', (0, 1.75, 0), (38, 4.5, 11), 'b'); m.box('base', (0, -.4, 0), (38.2, 1.6, 11.2), 'b'); m.box('roof', (0, 4.1, 0), (39.2, .35, 12.2)); m.box('wall', (0, 3.6, 0), (15, 7.2, 11.6), 'b'); m.box('roof', (0, 7.35, 0), (16.4, .4, 13)); m.box('wall', (0, 8.1, -1.5), (5, 1.3, 4), 'b')
+for s in (-1, 1):
+    [win(m, x, 2.1, 5.52 * s, 2.3, 1.5, s) for x in (-17, -13.9, -10.8, 10.8, 13.9, 17)]; [win(m, x, 5.0, 5.82 * s, 2.2, 1.3, s) for x in (-5.6, -2.8, 0, 2.8, 5.6)]; m.box('band', (0, 6.55, 6.1 * s), (11, 1.1, .3)); m.box('band', (0, 3.86, 6.12 * s), (39.2, .16, .06))
+    for x in (-5, -2.5, 0, 2.5, 5): m.box('glass', (x, 1.7, 5.84 * s), (2.3, 2.7, .1)); m.box('frame', (x + 1.25, 1.7, 5.88 * s), (.14, 2.9, .14))
+    m.box('roof', (0, 3.35, 7.9 * s), (17, .28, 4.2)); [m.cyl('frame', (x, -1, 9.6 * s), (x, 3.25, 9.6 * s), .13, 8) for x in (-7.6, -2.6, 2.6, 7.6)]
+save(m, 'st_gn')
 # 보통 역 (봉화 · 춘양 · 철암 …): 벽돌 띠 + 맞배지붕 + 가운데 박공 현관
 m = Mesh(); smat(m); gable(m, 24, 9, 4.2, 2.3); gable(m, 7, 11.4, 5.2, 2.0, turn=True, ov=.5); m.box('base', (0, -0.260, 0), (24.1, 2.720, 9.1), 'b')
 for s in (-1, 1):
@@ -262,23 +269,21 @@ for x in (-.75, .75): m.box('rust', (x, .5, .1), (.14, 1.1, .14)); m.box('rust',
 for i in range(6): m.box('red' if i % 2 else 'white', (-1.0 + i * .4, .98, -.02), (.4, .34, .16))
 save(m, 'buffer')
 # 3D 구름 (tra.setCloud 의 모양 · 엔진이 96 × 48 × 96 칸의 안개로 바꾸고 네 방향으로 돌려 씀): 큰 덩이 · 작은 덩이 · 찢긴 조각을 한 벌에 치우치게 섞어 어느 방향도 닮지 않게 함
-def cloud(name, seed, parts):                                        # parts: x z 긴 반지름 짧은 반지름 높이 도는 각 (도) 찢긴 정도
-    r = np.random.default_rng(seed); n, h = 77, 34; g = (np.arange(n) + .5) / n - .5; X, Y, Z_ = np.meshgrid(g, (np.arange(h) + .5) / n, g, indexing='ij')
-    def fbm(s0, o=4, g_=.55):
-        a = np.zeros(X.shape); w = 1.
-        for k in range(o): q = nd.gaussian_filter(r.normal(size=X.shape), s0 / 1.9 ** k); a += q / q.std() * w; w *= g_
-        return a / a.std()
-    wx, wy, wz, tex, low = fbm(9), fbm(9), fbm(9), fbm(5), fbm(13, 2); F = np.full(X.shape, -9.)
-    for x, z, a, b, t, rot, tear in parts:
-        c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot)); u, v = X - x + wx * .028, Z_ - z + wz * .028; p, q = (u * c + v * s) / a, (-u * s + v * c) / b
-        top = t * (.62 + .5 * np.clip(low, -1, 1.6)); y = Y - .012 - .02 * r.random(); d = 1 - p ** 2 - q ** 2 - np.where(y > 0, (y + wy * .012) / np.maximum(top, .015), -y / .012) ** 2      # 아래는 평평 · 위는 자리마다 높이가 다름
-        F = np.maximum(F, d + tex * (.20 + .42 * tear) - .25 * tear)
-    S = r.random(F.shape) < np.clip((F + .55) / 1.15, 0, 1) ** 1.7;                  # 가장자리로 갈수록 성긴 알갱이 → 엔진이 칸을 번지게 하므로 옅은 안개로 풀어짐
-    S[[0, -1]] = 0; S[:, :, [0, -1]] = 0; S[:, [0, -1]] = 0; m = Mesh(); m.mat_('cloud', '#ffffff', 0, 1.); E = np.eye(3)
-    for ax in range(3):                                              # 채운 칸의 겉면만
+def cumulus(name, seed, parts):                                      # 여름 뭉게구름: 바닥은 한 높이로 평평 · 위로 둥근 덩이가 겹겹이 솟음   parts: x z 반지름 높이 (모두 폭 1 기준)
+    r = np.random.default_rng(seed); n, h = 84, 46; g = (np.arange(n) + .5) / n - .5; X, Y, Z_ = np.meshgrid(g, (np.arange(h) + .5) / n, g, indexing='ij'); F = np.full(X.shape, -9.)
+    def noise(s0): q = nd.gaussian_filter(r.normal(size=X.shape), s0); return q / q.std()
+    wx, wz, tex = noise(7), noise(7), noise(1.7) * .6 + noise(3.4)
+    for x, z, a, t in parts:
+        B = []; m = int(26 + 120 * a)
+        for _ in range(m):                                           # 덩이: 아래는 넓고 크게 · 위로 갈수록 좁고 작게 · 꼭대기는 자리마다 다름
+            k = r.random() ** 1.15; w = a * (1 - k ** 1.6 * .82); an = r.uniform(0, 2 * np.pi); d = w * r.random() ** .5; rad = a * r.uniform(.24, .42) * (1 - .45 * k); B.append((x + d * np.cos(an) * 1.12, .03 + k * max(t - rad, .02), z + d * np.sin(an) * .86, rad))
+        for bx, by, bz, rad in B: F = np.maximum(F, 1 - ((X + wx * .008 - bx) ** 2 + ((Y - by) * 1.12) ** 2 + (Z_ + wz * .008 - bz) ** 2) / rad ** 2)
+    base = .03 + .006 * noise(9)[:, :1]; F = np.minimum(F, (Y - base) / .016) + tex * .10
+    S = r.random(F.shape) < np.clip((F + .10) / .34, 0, 1) ** 1.3; S[[0, -1]] = 0; S[:, :, [0, -1]] = 0; S[:, [0, -1]] = 0; m = Mesh(); m.mat_('cloud', '#ffffff', 0, 1.); E = np.eye(3)
+    for ax in range(3):
         for e in (-1, 1):
             I = np.argwhere(S & ~np.roll(S, -e, ax)); o = I + .5 + E[ax] * e / 2; a, b = E[(ax + 1) % 3] / 2, E[(ax + 2) % 3] / 2; a, b = (a, b) if e > 0 else (b, a); m.tri('cloud', (np.stack([o - a - b, o + a - b, o + a + b, o - a - b, o + a + b, o - a + b], 1).reshape(-1, 3) / n - [.5, 0, .5]))
     save(m, name)
-cloud('cloud1', 21, [(-.12, .08, .32, .22, .24, 25, .2), (.10, .20, .20, .15, .15, -20, .4), (.28, -.18, .20, .12, .12, 60, .6), (-.28, -.26, .16, .09, .07, 10, 1.), (.36, .18, .12, .07, .05, 80, 1.)])      # 큰 덩이 하나와 딸린 조각
-cloud('cloud2', 37, [(.10, -.08, .38, .17, .11, -35, .6), (-.20, .14, .27, .14, .09, -25, .7), (.28, .26, .18, .11, .08, 40, .9), (-.32, -.22, .16, .08, .05, -50, 1.1)])      # 납작하게 찢어진 층
-cloud('cloud3', 53, [(-.18, -.14, .22, .18, .27, 0, .2), (.02, -.06, .20, .14, .17, 30, .4), (.24, .18, .24, .14, .12, 70, .5), (-.28, .28, .16, .07, .04, 30, 1.1)])      # 솟은 봉우리와 흩어진 조각
+cumulus('cloud1', 21, [(-.10, .05, .24, .48), (.12, .12, .19, .33), (.02, -.14, .17, .26), (-.30, -.02, .12, .17), (.32, -.20, .10, .12), (.36, .24, .07, .07)])      # 크게 솟은 덩이와 어깨
+cumulus('cloud2', 37, [(.14, -.10, .20, .34), (-.06, -.02, .17, .24), (-.24, .20, .13, .19), (.30, .22, .10, .12), (-.34, -.24, .09, .10), (.02, .36, .06, .06)])      # 가운데 크기 여럿
+cumulus('cloud3', 53, [(-.18, -.12, .19, .42), (-.02, -.18, .15, .29), (.24, .14, .16, .25), (.10, .30, .10, .14), (-.30, .24, .10, .12), (.38, -.26, .06, .06)])      # 봉우리 둘

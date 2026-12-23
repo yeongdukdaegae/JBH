@@ -21,6 +21,16 @@ func far(){
     tra.addScatter("land", "birch", "realbirch", 0, 83);
     tra.setScatterRule("land", "birch", [420, 1400], [8, 42], [0.9, 1.5]);     // 자작 · 사시나무는 해발 400 m 위
     tra.addScatter("land", "birch", "realbirch", 500, 83);
+    // 역 구내의 자갈 끝에 줄지어 심은 나무 5 ~ 9 m · 관목 (자리는 9 단계가 정함 · 개수 0)
+    tra.addScatter("land", "rowoak", "realoak", 0, 91);
+    tra.setScatterRule("land", "rowoak", [21, 1400], [0, 60], [0.5, 0.95]);
+    tra.setScatterCollider("land", "rowoak", 0);
+    tra.addScatter("land", "rowpine", "realpine", 0, 92);
+    tra.setScatterRule("land", "rowpine", [21, 1400], [0, 60], [0.5, 0.9]);
+    tra.setScatterCollider("land", "rowpine", 0);
+    tra.addScatter("land", "rowbush", "realbush", 0, 93);
+    tra.setScatterRule("land", "rowbush", [21, 1400], [0, 60], [1.0, 1.9]);
+    tra.setScatterCollider("land", "rowbush", 0);
     tra.setScatterCollider("land", "oak", 0);
     tra.setScatterCollider("land", "pine", 0);
     tra.setScatterCollider("land", "birch", 0);

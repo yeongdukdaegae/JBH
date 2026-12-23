@@ -35,7 +35,7 @@ func clouds(int k){                   // 구름 모양 세 벌 — 역으로 바
 }
 func sky(){
     oje.setDisplayColor("#b8c6cb");   // 지평선 하늘색 = 안개색 (습한 여름 하늘)
-    oje.setExRender(980);             // 980 m 부터 하늘빛을 받아 옅어짐 (공기 원근: 먼 산줄기가 겹겹이 하늘색에 가까워짐)
+    oje.setExRender(750);             // 750 m 부터 (끝은 1500 m) 하늘빛을 받아 옅어짐 (공기 원근: 먼 산줄기가 겹겹이 하늘색에 가까워짐)
     clouds(1);             // 해발 1180 m — 가장 높은 봉우리에 걸릴 만큼 낮게 (크게 보임) · 구름 하나의 폭 0.6 ~ 1.1 km
     tra.setUltCloud(1);               // 모델 모양대로 부피가 있는 3D 구름 (땅 그림자도 같은 모양)
     opx.setQuality(3);

@@ -34,17 +34,19 @@ def write(l, n):
 legs = load('legs.geojson'); write(legs, 'p_legs.geojson')
 buf = lambda d: run('native:buffer', INPUT=legs, DISTANCE=d, SEGMENTS=8, END_CAP_STYLE=0, JOIN_STYLE=0, MITER_LIMIT=2, DISSOLVE=True, OUTPUT='memory:')
 near = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=buf(d), OUTPUT='memory:')
+END = 'POINT(190922.4 573639.0)'                       # 노선 끝 (강릉): 역 앞 시가지는 끝에서 620 m 까지
+town = lambda n, d: run('native:extractbylocation', INPUT=load(n), PREDICATE=[0], INTERSECT=run('native:geometrybyexpression', INPUT=buf(d), OUTPUT_GEOMETRY=0, EXPRESSION=f"combine(@geometry, buffer(geom_from_wkt('{END}'), 620))", OUTPUT='memory:'), OUTPUT='memory:')
 corridor = buf(RAD + 40)
 write(near('rail.geojson', 60), 'p_rail.geojson')
 write(near('tunnel.geojson', 60), 'p_tunnel.geojson')
 write(near('water.geojson', 1500), 'p_water.geojson')
 write(near('station.geojson', 400), 'p_station.geojson')
 write(near('adm.geojson', 50), 'p_adm.geojson'); write(near('ri.geojson', 3000), 'p_ri.geojson')      # 행정구역 (6 단계)
-h = near('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
+h = town('bld.geojson', 350)                               # 집 = 발자국을 감싸는 가장 작은 네모 (가로 · 깊이 · 방위)
 write(run('native:orientedminimumboundingbox', INPUT=h, OUTPUT='memory:'), 'p_bld.geojson')
 write(h, 'p_foot.geojson')                                              # 실제 윤곽 그대로
-write(near('road.geojson', 330), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
-write(near('lane.geojson', 420), 'p_lane.geojson')                         # 농로
+write(town('road.geojson', 330), 'p_road.geojson')                         # 도로 (등급 · 다리 · 굴)
+write(town('lane.geojson', 420), 'p_lane.geojson')                         # 농로
 write(near('farm.geojson', 420), 'p_farm.geojson')                         # 논밭 구역
 write(near('cover.geojson', 2600), 'p_cover.geojson')                       # 실제 숲 (위성 토지피복)
 write(near('platform.geojson', 150), 'p_platform.geojson')                 # 실제 승강장

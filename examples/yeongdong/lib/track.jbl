@@ -386,6 +386,7 @@ func int piece(int i){                // 조각 하나를 올림 → 무게 (구
     if [f == "fence"]{ f = "sw/fn_" + YD[p + 1]; cost = 30; }   // 선로 옆 녹색 울타리
     if [f == "plat"]{ f = "sw/pf_" + YD[p + 1]; cost = 30; }
     if [f == "gravel"]{ f = "sw/gv_" + YD[p + 1]; cost = 30; }   // 구내 자갈 바닥
+    if [f == "land"]{ f = "sw/lm_" + YD[p + 1]; cost = 30; }     // 영주역 통로 · 구름다리 · 차량기지
     if [f == "ribbon"]{ f = "sw/rb_" + YD[p + 1]; cost = 30; }   // 측선의 자갈 · 레일 = 끊김 없는 띠
     oje.setModel([YD[p + 3], YD[p + 4] + dy, YD[p + 5]], [YD[p + 7], 1, YD[p + 8]], id, "models/" + f + ".glb");
     oje.setRotation(id, [YD[p + 10], YD[p + 6], 0]);
@@ -396,6 +397,7 @@ func int piece(int i){                // 조각 하나를 올림 → 무게 (구
 }
 // 역사 간판의 자리: 높이 · 앞으로 나온 거리 · 왼쪽 치우침 (tools/5_models.py 의 간판 상자에 맞춤)
 func float signH(string f){
+    if [f == "st_gn"]{ returnVal(6.55); }
     if [f == "st_big"]{ returnVal(9.75); }
     if [f == "st_mid"]{ returnVal(4.2); }
     if [f == "st_small"] or [f == "st_seung"] or [f == "st_wood"]{ returnVal(3.0); }
@@ -404,6 +406,7 @@ func float signH(string f){
     returnVal(0);
 }
 func float signZ(string f){
+    if [f == "st_gn"]{ returnVal(6.33); }
     if [f == "st_big"]{ returnVal(9.13); }
     if [f == "st_mid"]{ returnVal(5.9); }
     if [f == "st_small"] or [f == "st_seung"]{ returnVal(4.94); }
@@ -427,6 +430,7 @@ func sign(string f, int p){
     int k = YD[p + 9];
     string col = "#f1efe6";
     float size = 0.42;
+    if [f == "st_gn"]{ size = 0.8; }
     if [f == "st_big"]{ size = 1.0; }
     if [f == "st_mid"]{ size = 0.7; }
     if [f == "st_yang"] or [f == "st_wood"]{ col = "#23282c"; size = 0.3; }

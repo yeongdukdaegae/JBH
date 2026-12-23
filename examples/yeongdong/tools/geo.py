@@ -129,6 +129,8 @@ def rails(P, GAP=4.0):
         w = np.minimum(sm(t) if d[0] < 2.4 else 1, sm(L[-1] - t) if d[-1] < 2.4 else 1) * GAP; s = np.sign(nd.gaussian_filter1d(o, 2)); push = np.where((d < GAP) & (d < w), w - np.abs(o), 0)
         if (L[-1] <= 60 or len(c) == 2) and push.max() < .3 and (a == c[0]).all() and (e == c[-1]).all(): res.append((c, False)); continue
         q = q + nr[j] * (s * nd.gaussian_filter1d(push, 1))[:, None]; q[0], q[-1] = a, e; moved += (push > .3).sum() * 5; res.append((q.round(1), False))
+    if np.hypot(*(P[-1] - [23922.4, -107639.])) < 60:      # 옛 강릉역 구내 (2014 년에 걷혀 지도에 없음): 시내 쪽으로 두 가닥 · 본선과의 사이가 섬식 승강장
+        n = len(P); tn_ = np.gradient(P, axis=0); tn_ /= np.hypot(*tn_.T)[:, None]; ln = np.c_[tn_[:, 1], -tn_[:, 0]]; ez = lambda x: (lambda x: x * x * (3 - 2 * x))(np.clip(x, 0, 1)); v = np.concatenate([c for c, m in res if m]); a = v[np.hypot(*(v - P[n - 42]).T).argmin()]; g = np.arange(n - 41, n - 1); q = np.vstack([a, P[g] - ln[g] * 8.4 * ez((g - n + 42) / 9)[:, None]]).round(1); res.append((q, False)); g2 = np.arange(n - 33, n - 5); res.append((np.vstack([q[8], P[g2] - ln[g2] * (8.4 + 4.6 * ez((g2 - n + 34) / 6))[:, None]]).round(1), False))
     print('선로 가닥 %d · 본선 %d · 본선에서 비켜 놓은 측선 %d m' % (len(res), sum(m for _, m in res), moved))
     return res
 LIM = 900.                                                # 본선에서 갈라져 나가는 노선을 이만큼까지 이음 (흐림이 950 m 부터라 그 뒤는 안 보임)

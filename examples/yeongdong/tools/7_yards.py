@@ -15,7 +15,7 @@ TP = Line(P)
 ST = json.load(open(os.path.join(PRJ, 'data', 'stations.json'))); NM = ST[0::3]; GP = ST[1::3]; WT = ST[2::3]
 gnd = lambda p: nd.map_coordinates(H, [(np.asarray(p)[..., 1] - GZ0) / CELL, (np.asarray(p)[..., 0] - GX0) / CELL], order=1)
 left = lambda i: np.array([np.cos(np.radians(hdg[i])), -np.sin(np.radians(hdg[i]))])          # 노선 왼쪽
-KIND = ['siding', 'platform', 'board', 'st_big', 'st_mid', 'st_small', 'st_halt', 'st_yang', 'st_seung', 'st_wood', 'poem', 'canopy', 'lamp', 'bench', 'signal', 'footbridge', 'switch', 'ribbon', 'town', 'coal', 'cement', 'build', 'plat', 'gate', 'gatearm', 'fence', 'buffer', 'portal', 'plug', 'deck']      # 종류 번호 1 부터
+KIND = ['siding', 'platform', 'board', 'st_big', 'st_mid', 'st_small', 'st_halt', 'st_yang', 'st_seung', 'st_wood', 'poem', 'canopy', 'lamp', 'bench', 'signal', 'footbridge', 'switch', 'ribbon', 'town', 'coal', 'cement', 'build', 'plat', 'gate', 'gatearm', 'fence', 'buffer', 'portal', 'plug', 'deck', 'st_gn']      # 종류 번호 1 부터
 KN = {k: i + 1 for i, k in enumerate(KIND)}; out = []
 slope = np.gradient(nd.gaussian_filter1d(Z, 1)) / 10; brk = np.nonzero(np.hypot(*np.diff(P, axis=0).T) > 15)[0]
 for q in brk: slope[max(q - 4, 0):q + 6] = 0                    # 구간이 바뀌는 자리
@@ -162,8 +162,8 @@ for g in GP:
             p = P[i] + left(i) * s * d * 2.75
             if SID.query(p)[0] > 5.6: put('signal', p, Z[i], hdg[i] + (180 if d > 0 else 0)); break
 # ── 역사 ──
-BIG = {'영주', '동해', '강릉'}; OWN = {'양원': 'st_yang', '승부': 'st_seung', '도경리': 'st_wood'}; HALT = {'문단', '봉성', '녹동', '흥전', '나한정', '안인', '마차리'}; MID = {'봉화', '춘양', '석포', '철암', '통리', '도계', '묵호', '신기', '옥계', '정동진'}
-SIZE = {'st_big': (42, 14), 'st_mid': (24, 9), 'st_small': (15, 8), 'st_halt': (6, 3.2), 'st_yang': (4.6, 2.8), 'st_seung': (11, 6), 'st_wood': (16, 7)}
+BIG = {'영주', '동해'}; OWN = {'강릉': 'st_gn', '양원': 'st_yang', '승부': 'st_seung', '도경리': 'st_wood'}; HALT = {'문단', '봉성', '녹동', '흥전', '나한정', '안인', '마차리'}; MID = {'봉화', '춘양', '석포', '철암', '통리', '도계', '묵호', '신기', '옥계', '정동진'}
+SIZE = {'st_big': (42, 14), 'st_mid': (24, 9), 'st_small': (15, 8), 'st_halt': (6, 3.2), 'st_yang': (4.6, 2.8), 'st_seung': (11, 6), 'st_wood': (16, 7), 'st_gn': (38, 11)}
 # 선로가 노선에서 옆으로 떨어진 거리 (왼쪽 +) — 1 m 마다 찍은 모든 선로
 RP = [curve(P, np.arange(0, len(P) - 1, .1))]
 for n in list(adj):
@@ -230,8 +230,9 @@ for q in real_platforms():
 print('자료의 승강장', len(PLS), end=' · ')
 # 2) 자료가 없는 역: 본선과 이웃 선로 사이가 7 m 넘게 벌어진 곳 = 섬식 승강장 자리 · 없으면 역사 쪽 바깥
 for si, g, sd, bs in J['base']:
-    nme = NM[si - 1]; b_ = real_station(nme, P[g], 500); t = tracks(g); L_ = [x for x in t if x > 1.5]; R_ = [x for x in t if x < -1.5]
+    nme = NM[si - 1]; b_ = None if nme == '강릉' else real_station(nme, P[g], 500); t = tracks(g); L_ = [x for x in t if x > 1.5]; R_ = [x for x in t if x < -1.5]
     if b_ is not None: sd = 1 if lat(b_.mean(0), g) > 0 else -1
+    elif nme == '강릉': sd = -1                           # 옛 역사는 시내 쪽
     elif not L_ or not R_: sd = 1 if len(L_) <= len(R_) else -1
     if not any(s_ == si for s_, _ in PLS):
         n_ = 6 if WT[si - 1] == 0 else 10; c = [(h - l, l, h) for l, h in zip(t, t[1:]) if 7 < h - l < 16 and l > -14 and h < 14]; c.sort(key=lambda q: abs(q[1] + q[2]))
@@ -247,6 +248,7 @@ print('승강장', len(PLS), '없는 역', [NM[q[0] - 1] for q in J['base'] if n
 # 3) 역사 · 설비
 for si, (g, sd, bs, foot) in BASE.items():
     nme = NM[si - 1]; kd = OWN[nme] if nme in OWN else 'st_big' if nme in BIG else 'st_halt' if nme in HALT else 'st_mid' if nme in MID else 'st_small'; w, d = SIZE[kd]
+    if nme == '영주': used.append(tuple(foot[:-1].mean(0))); foot = np.array([[-459.2, -2137.5], [-427., -2051.8], [-456.8, -2040.2], [-486., -2123.5], [-459.2, -2137.5]])      # 항공사진의 자리 (건물 자료는 옛 윤곽)
     if foot is not None:                                  # 실제 건물의 자리 · 크기 · 방향 (가장 작은 네모)
         best = None
         for a in range(0, 90, 2):
@@ -270,20 +272,21 @@ for si, (g, sd, bs, foot) in BASE.items():
         return False
     while mv_ < 14 and hit(): p = p + away * .5; q = [v_ + away * .5 for v_ in q]; mv_ += .5
     if mv_: print('역사를 비킴', nme, mv_)
-    y = float(np.percentile(gnd(q), 70)); put(kd, p, y, yw, sx, sz, si); site.append((*p, max(w * sx, d * sz))); mine = [r for s_, r in PLS if s_ == si]; big = kd in ('st_big', 'st_mid')
+    y = float(np.percentile(gnd(q), 70)); put(kd, p, y, yw, sx, sz, si); site.append((*p, max(w * sx, d * sz))); mine = [r for s_, r in PLS if s_ == si]; big = kd in ('st_big', 'st_mid', 'st_gn'); GN = p if kd == 'st_gn' else np.array([1e9, 0.])
     for n_, r in enumerate(mine):
         c = min(range(len(r)), key=lambda k: abs(r[k][0] - g)); m = lambda k: P[r[k][0]] + left(r[k][0]) * (r[k][1] + r[k][2]) / 2
         for k in range(1, len(r) - 1):
-            i = r[k][0]; wd = r[k][2] - r[k][1]; e = k - c; roof = big and wd > 3.6 and abs(e + .5) < (6 if kd == 'st_big' else 3)
+            i = r[k][0]; wd = r[k][2] - r[k][1]; e = k - c; roof = big and nme != '영주' and wd > 3.6 and abs(e + .5) < (6 if kd == 'st_big' else 3)
             if roof: put('canopy', m(k) - left(i) * .5, Z[i], hdg[i], st=si, g=i)
             elif k % 2 == 0: put('lamp', m(k), Z[i], hdg[i], g=i)
             if e in (-3, 2) and kd not in ('st_halt', 'st_yang'): put('bench', m(k), Z[i], hdg[i], g=i)
         if n_ == 0: k = min(max(c + (7 if big else 4), 1), len(r) - 2); put('board', m(k), Z[r[k][0]], hdg[r[k][0]] + 90, st=si, g=r[k][0])
     if nme == '승부': i = g - 4; put('poem', P[i] + left(i) * sd * (bs + 5), Z[i], hdg[i] + 90 + (0 if sd < 0 else 180), st=si)      # 시비 (바위)
-    if nme in ('영주', '동해') and mine:                   # 승강장과 역사를 잇는 육교: 가장 먼 승강장 ~ 역사 앞
+    if nme == '동해' and mine:                   # 승강장과 역사를 잇는 육교: 가장 먼 승강장 ~ 역사 앞
         i = int(TP.query(p)[1]); i = min(max(i, max(r[0][0] for r in mine) + 2), min(r[-1][0] for r in mine) - 2); far_ = min((q[1] + q[2]) / 2 * sd for r in mine for q in r if q[0] == i); to_ = lat(p, i) * sd - d * sz / 2 - 3; put('footbridge', P[i] + left(i) * sd * (far_ + to_) / 2, Z[i], hdg[i], (to_ - far_) / 23.2, 1.)
 size = 0
 for c, M in PLM.items(): f = os.path.join(PRJ, 'models', 'sw', f'pf_{c}.glb'); M.save(f); size += os.path.getsize(f); out.append([c, KN['plat'], PLO[c][0], PLO[c][1], PLO[c][2], 0., 1., 1., 0, 0])
+json.dump([[int(s_), [[int(v[0]), float(v[1]), float(v[2])] for v in rr]] for s_, rr in PLS], open(os.path.join(OUT, 'plats.json'), 'w'))
 J['base'] = [[si, g, sd, bs] for si, (g, sd, bs, _) in BASE.items()]
 # ── 민가: 실제 건물 (역사와 겹치면 뺌) + 건물 자료가 거의 없는 역 둘레의 단순한 마을 ──
 hs = json.load(open(os.path.join(OUT, 'houses_raw.json'))); hs = [hs[i:i + 9] for i in range(0, len(hs), 9)]; S_ = np.array(site); n0 = len(hs)
@@ -303,7 +306,7 @@ CROPS = ('rice', 'rice2', 'rice3', 'stub', 'leaf'); CUP = [.445, .89, -.089]    
 def tw(cg, p):
     if cg not in TW:
         M = TW[cg] = Mesh(); TO[cg] = np.array([p[0], Z[cg * 100 + 50 if cg * 100 + 50 < len(Z) else -1], p[1]])
-        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#586a38', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#7d9a52', 1.), ('rice2', '#71904c', 1.), ('rice3', '#8da65d', 1.), ('stub', '#6c8451', 1.), ('leaf', '#5d7a45', 1.), ('soil', '#77634a', .95), ('pool', '#46544a', .05), ('stem', '#566d36', .95), ('rk1', '#a8a399', .92), ('rk2', '#8d8981', .92), ('rk3', '#bcb6aa', .92)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else CROPTEX if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None, scale=24. if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None)
+        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#cfc8b4', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#7d9a52', 1.), ('rice2', '#71904c', 1.), ('rice3', '#8da65d', 1.), ('stub', '#6c8451', 1.), ('leaf', '#5d7a45', 1.), ('soil', '#77634a', .95), ('pool', '#46544a', .05), ('stem', '#566d36', .95), ('rk1', '#a8a399', .92), ('rk2', '#8d8981', .92), ('rk3', '#bcb6aa', .92)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else os.path.join(PRJ, 'images', 'field.jpg') if n_ == 'bank' else CROPTEX if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None, scale=9. if n_ == 'bank' else 24. if n_ in ('rice', 'rice2', 'rice3', 'stub', 'leaf') else None)
     return TW[cg], TO[cg]
 HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [list(q) for q in site]); HT = cKDTree(HX[:, :2]); PV = curve(P, np.arange(0, len(P) - 1, .25))
 def bump(p, r): return any(np.hypot(*(HX[j, :2] - p)) < HX[j, 2] + r for j in HT.query_ball_point(p, 60))
@@ -511,10 +514,22 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
         if not pas:
             if not end: YF[wk] = (t * (n1 - 1) / t[-1], y)
             continue
-        full_ = (q, ii, tt); id_ = thin(q, y, t, (dr < 26) | (np.abs(np.gradient(HV)) > 0) | (np.abs(np.gradient((dc > (330 if big else 230)).astype(float))) > 0), gh[0], gh[1]); HV = HV[id_]; q, y, t, dc, ii, dr, nn, tt, gh = q[id_], y[id_], t[id_], dc[id_], ii[id_], dr[id_], nn[id_], tt[id_], (gh[0][id_], gh[1][id_])
+        full_ = (q, ii, tt); id_ = thin(q, y, t, (dr < 26) | (np.abs(np.gradient(HV)) > 0) | (np.abs(np.gradient((dc > np.where(ii < len(P) - 3, 330 if big else 230, 640)).astype(float))) > 0), gh[0], gh[1]); HV = HV[id_]; q, y, t, dc, ii, dr, nn, tt, gh = q[id_], y[id_], t[id_], dc[id_], ii[id_], dr[id_], nn[id_], tt[id_], (gh[0][id_], gh[1][id_])
+        SD, SX, WLL, SKT = [], [], [], []                          # 옆 비탈: 길을 따라 고르게 — 땅까지의 깊이를 이웃 마디와 함께 재고, 자리가 있으면 1 : 1.2 풀 비탈 · 없으면 (선로가 바로 옆) 그 구간 전체를 옹벽으로
+        for sg in (-1, 1):
+            w_ = np.linspace(0, 1, 9)[None, :, None]; e_ = q + nn * (sg * HV)[:, None]; dp = np.zeros(len(q)); L_ = (gnd(e_[:-1, None] * (1 - w_) + e_[1:, None] * w_) - y[:-1, None] * (1 - w_[..., 0]) - y[1:, None] * w_[..., 0]).min(1); dp[:-1] = L_; dp[1:] = np.minimum(dp[1:], L_)
+            for _ in range(2): f_o = q + nn * (sg * (HV + np.clip(-dp * 1.2, 0, 7)))[:, None]; dp = np.minimum(dp, gnd(f_o) - y)      # 비탈 발끝의 땅까지
+            dp = np.minimum(dp, 0); dp = nd.gaussian_filter1d(nd.minimum_filter1d(dp, 3), .8, mode='nearest') if len(dp) > 2 else dp; dr2 = rail_.query(q + nn * (sg * HV)[:, None])[0] - 3.1; ne_ = -dp * 1.2 + .6; sx = np.minimum(ne_, np.maximum(dr2, 0)); bad = (sx < ne_ * .45) & (dp < -1.2)
+            bad = nd.binary_opening(nd.binary_closing(np.pad(bad, 4), iterations=3), iterations=1)[4:-4]; SD.append(dp); SX.append(sx); WLL.append(bad[:-1] | bad[1:])
+            # 선로와 나란히 바로 위에 있는 길: 길 가장자리에서 노반 발끝까지 고른 비탈 한 장으로 덮음 (8 m 땅 격자의 톱니가 드러나지 않게)
+            e0 = q + nn * (sg * HV)[:, None]; r2 = np.clip(dr2 - .2, .3, None); toe = e0 + nn * (sg * r2)[:, None]; k3 = np.abs(rail_.query(toe)[0] - 3.3) < 1.3; use = (dr2 > .8) & (dr2 < 15) & k3 & (y - Z[ii] > -.4) & (dc < 40) & (K[ii] == 0) & (dp < -.12)
+            use = nd.binary_closing(np.pad(use, 4), iterations=2)[4:-4] & (dr2 > .8) & (dr2 < 17); C_ = np.linspace(0, 1, 5); hh = np.zeros((len(q), 5)); hh[:, 0] = y
+            for m_ in range(1, 5):
+                c_ = e0 + nn * (sg * r2 * C_[m_])[:, None]; gg = gnd(c_[:-1, None] * (1 - w_) + c_[1:, None] * w_).max(1); gm = gnd(c_); gm[:-1] = np.maximum(gm[:-1], gg); gm[1:] = np.maximum(gm[1:], gg); hh[:, m_] = gm + .07
+            ln_ = y[:, None] * (1 - C_) + (Z[ii] - 1.02)[:, None] * C_; hh[:, 1:4] = np.maximum(hh[:, 1:4], ln_[:, 1:4]); hh[:, 4] = np.minimum(hh[:, 4], Z[ii] - .9) - .12; hh = nd.gaussian_filter1d(hh, .8, axis=0, mode='nearest') if len(q) > 2 else hh; hh[:, 0] = y; SKT.append((use, r2, hh))
         for a in range(len(q) - 1):
             m_ = rail_.query((q[a] + q[a + 1]) / 2)[0]; hit_ = min(dr[a], dr[a + 1], m_) < hw * .5 + 4.2; low_ = Z[ii[a]] - max(y[a], y[a + 1]) > 2.7
-            if dc[a] > (330 if big else 230): continue
+            if dc[a] > ((330 if big else 230) if ii[a] < len(P) - 3 else 640): continue
             if hit_ and not br and BXT.query(q[a])[0] > 22 and BXT.query(q[a + 1])[0] > 22 and min(y[a], y[a + 1]) - Z[ii[a]] < 6 and not (end and min(abs(a - (len(q) - 2 if end > 0 else 0)), 9) < 3):
                 if not (KB[ii[a]] and low_):
                     if K[ii[a]] == 1: DROP.append((int(ii[a]), round(float(Z[ii[a]] - max(y[a], y[a + 1])), 1)))
@@ -523,10 +538,15 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
             rk += np.hypot(*(q[a + 1] - q[a])); cg = int(ii[a]) // 100; M, O = tw(cg, q[a]); f3 = lambda j, x, h=0.: np.array([q[j, 0] + nn[j, 0] * x - O[0], y[j] + h - O[1], q[j, 1] + nn[j, 1] * x - O[2]])
             v0, v1 = t[a] / 8, t[a + 1] / 8; tx_ = [(1, v0), (0, v0), (0, v1), (1, v0), (0, v1), (1, v1)] if big else None; M.tri('mark' if big else 'lane', [f3(a, HV[a]), f3(a, -HV[a]), f3(a + 1, -HV[a + 1]), f3(a, HV[a]), f3(a + 1, -HV[a + 1]), f3(a + 1, HV[a + 1])], np.tile([0, 1, 0], (6, 1)), tx_)
             for sg in (-1, 1):                            # 옆면은 땅에서 뜬 쪽만 · 땅속까지
-                x, xb = sg * HV[a], sg * HV[a + 1]; g0, g1 = gh[sg > 0][a], gh[sg > 0][a + 1]; w_ = np.linspace(0, 1, 7)[1:-1, None]; gm_ = 0. if br else min(float((gnd((q[a] + nn[a] * x) * (1 - w_) + (q[a + 1] + nn[a + 1] * xb) * w_) - y[a] * (1 - w_[:, 0]) - y[a + 1] * w_[:, 0]).min()), 0.)      # 마디 사이의 가장 낮은 땅
-                if br or max(y[a] - g0, y[a + 1] - g1, -gm_) > .22:
-                    h0, h1 = (-1., -1.) if br else (min(g0 - y[a], gm_, 0) - .5, min(g1 - y[a + 1], gm_, 0) - .5); wl = not br and min(h0, h1) < -1.7; fl = lambda h, x=x: x * (1 if br or wl else 1 - h * .5 / hw)      # 1.2 m 가 넘게 뜨면 콘크리트 옹벽 · 낮으면 흙 비탈
-                    v = [f3(a, x), f3(a + 1, xb), f3(a + 1, fl(h1, xb), h1), f3(a, fl(h0), h0)]; M.quad('edge' if br else 'wall' if wl else 'bank', *(v if x > 0 else v[::-1]), uv=[(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if x > 0 else [(v0 * 2, -h0 / 4), (v1 * 2, -h1 / 4), (v1 * 2, 0), (v0 * 2, 0)])
+                x, xb = sg * HV[a], sg * HV[a + 1]; k_ = int(sg > 0)
+                if br: v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb, -1.), f3(a, x, -1.)]; M.quad('edge', *(v if x > 0 else v[::-1])); continue
+                us_, r2_, hh_ = SKT[k_]
+                if us_[a] and us_[a + 1]:
+                    for m_ in range(4): c_ = lambda j, n_: f3(j, sg * (HV[j] + r2_[j] * n_ / 4), hh_[j, n_] - y[j]); v = [c_(a, m_), c_(a + 1, m_), c_(a + 1, m_ + 1), c_(a, m_ + 1)]; uv = [((p_[0] + O[0]) / 9 % 512, (p_[2] + O[2]) / 9 % 512) for p_ in v]; M.quad('bank', *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
+                    continue
+                h0, h1 = SD[k_][a], SD[k_][a + 1]
+                if min(h0, h1) > -.2 or h0 == h1 == 0: continue
+                wl = WLL[k_][a]; r_ = 0. if wl else 1.; v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb + sg * r_ * SX[k_][a + 1], h1 - .5), f3(a, x + sg * r_ * SX[k_][a], h0 - .5)]; bt_ = [(p_[0] / 9, p_[2] / 9) for p_ in v]; uv = [(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if wl else bt_; M.quad('wall' if wl else 'bank', *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
             if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); [M.box('edge', (f3(a, x, .45) + f3(a + 1, x, .45)) / 2, (.2, .9, t[a + 1] - t[a] + .2), 'b', Rm) for x in (-hw, hw)]
             for e in (np.arange(np.ceil(t[a] / 24), np.ceil(t[a + 1] / 24)) * 24 if br else ()):      # 다릿발은 24 m 마다
                 k_ = (e - t[a]) / (t[a + 1] - t[a]); p_ = q[a] * (1 - k_) + q[a + 1] * k_; h = y[a] * (1 - k_) + y[a + 1] * k_ - gnd(p_[None])[0]
@@ -541,7 +561,7 @@ for n_, q in inc.items():
     if n_ in thru: q = q + [(q[0][0], v, RD[own_[k]][1], RD[own_[k]][2], RD[own_[k]][4][k - st_[own_[k]]]) for k in thru[n_][:1] for v in (flat[k + 1] - flat[k], flat[k] - flat[k + 1])]
     if len(q) < 2 or (len(q) == 2 and np.dot(q[0][1], q[1][1]) < -.995 * np.hypot(*q[0][1]) * np.hypot(*q[1][1])): continue
     p = q[0][0]; dc_, i_ = TP.query(p)
-    if dc_ > 230 or rail_.query(p)[0] < 4: continue
+    if dc_ > (230 if i_ < len(P) - 3 else 640) or rail_.query(p)[0] < 4: continue
     q = sorted(q, key=lambda v: -v[2]); r_ = q[min(1, len(q) - 1)][2] / 2 if len(q) > 2 else q[0][2] / 2; y = max(max(v[4] for v in q), NY[n_]) + .012; g_ = float(gnd(p[None])[0]); y = min(y, max(float(Z[i_]) - 4.088 + .1 * max(dc_ - 6, 0), g_ + .06)) if K[i_] == 1 and dc_ < 40 and not q[0][3] else y; M, O = tw(int(i_) // 100, p); g = np.linspace(0, 2 * np.pi, 13); c_ = np.array([p[0], y, p[1]]) - O
     M.tri('road' if q[0][2] >= 7 else 'lane', np.array([[c_, c_ + [r_ * np.sin(a), 0, r_ * np.cos(a)], c_ + [r_ * np.sin(b), 0, r_ * np.cos(b)]] for a, b in zip(g, g[1:])]).reshape(-1, 3), np.tile([0, 1, 0], (36, 1))); caps += 1
     if not q[0][3] and y - g_ > .22:                      # 땅에서 뜬 모퉁이는 옆면도 땅속까지
@@ -587,21 +607,26 @@ def ears(q):                                              # 다각형 → 삼각
         else: t += 1
     return o + [tuple(ix[:3])]
 WALL = ['#d6d0c2', '#c8b89f', '#b58d74', '#cbcbc5', '#bcc0bd']; ROOF = ['#5f7f93', '#97644c', '#64806d', '#8a8a86', '#5b6166']; SPEC = {'apartments': (15, '#d3cfc4'), 'dormitory': (15, '#d3cfc4'), 'school': (11, '#cdb9a0'), 'commercial': (7.5, '#bfb6a8'), 'warehouse': (9, '#8fa0a8'), 'industrial': (9, '#9aa3a4'), 'greenhouse': (3, '#dfe3e0'), 'church': (9, '#c3a48e'), 'train_station': (5, '#d0c8b6'), 'public': (8, '#c9c3b6'), 'supermarket': (6, '#c9c3b6')}
+used += [(-296.1, -2211.9), (-277.9, -2249.), (-184.6, -1943.9), (-181.7, -1847.8), (-264., -2170.3)]      # 영주 차량기지 = 10 단계
+RF = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'roofs.json'))); RFX = np.array(RF['roof']); RFT = cKDTree(RFX[:, :2])      # 영주 · 강릉: 항공사진에서 잰 지붕색 [x, z, 색 번호]
 BD = {}; BO = {}; nb_ = 0; UT = cKDTree(used); bx = []
 def rnd(p): return int(abs(p[0]) * 7 + abs(p[1]) * 13)
 FAC = {k: os.path.join(PRJ, 'images', f'fc_{k}.jpg') for k in ('apt', 'flat', 'office', 'shed')}
 TINT = ['#cfc6b4', '#b9a48c', '#a88772', '#b7b7b1']; TOP = ['#80503c', '#8f5a42', '#6f6a64', '#54707f', '#58705f']      # 벽 · 지붕 (적갈색이 많음)
-def raise_(q, i, c0, ar, cls, hh, e):                     # q = 반시계 윤곽 → 벽 그림을 칸 · 층에 맞춰 입힌 건물 (창은 입체로 만들지 않음 = 벽 한 면에 삼각형 2 개)
+QB = []                                                   # 세울 건물 (보이는지 가린 뒤 한꺼번에 만듦)
+def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시계 윤곽 → 벽 그림을 칸 · 층에 맞춰 입힌 건물 (창은 입체로 만들지 않음 = 벽 한 면에 삼각형 2 개)
     global clear, nb_
     r_ = rnd(c0); z_ = rnd(np.floor(c0 / 160) * 37); cg = int(i) // 100; low = cls in ('', 'house', 'residential', 'terrace')
     fl = {'apartments': [5, 5, 12, 15][z_ % 4], 'dormitory': 5, 'school': 4, 'commercial': 2 + r_ % 4, 'public': 3, 'supermarket': 2}.get(cls, 1 if ar < 110 else 1 + r_ % 2 if ar < 200 else 2 + r_ % 3 if ar < 900 else 2)
     h = hh or (SPEC[cls][0] if cls in ('warehouse', 'industrial', 'greenhouse', 'church', 'train_station') else fl * 3. + .3); fl = max(1, int(round((h - .3) / 3)))
+    if dry: y = gnd(q); QB.append((q, i, c0, ar, cls, hh, e, float(np.percentile(y, 60)) + h + (.9 if ar >= 60 else 0))); nb_ += 1; bx.append((*c0, max(np.hypot(*(q - c0).T)))); return
     st = 'shed' if cls in ('warehouse', 'industrial') or ar > 1600 and low else 'apt' if cls in ('apartments', 'dormitory') else 'office' if cls in ('commercial', 'public', 'supermarket') and r_ % 3 else 'flat'
     wt = TINT[r_ % 4] if st != 'apt' else TINT[[0, 3][z_ % 2]]; wc = st + wt; gab = len(q) == 4 and ar < 260 and low and fl < 3; rc = TOP[r_ // 5 % 5] if gab else '#8a9091' if st == 'shed' else TOP[r_ // 5 % 3]
+    rd_, rj_ = RFT.query(c0); rk_ = int(RFX[rj_, 2]) if rd_ < 6 else int(RFX[r_ % len(RFX), 2]) if rd_ < 260 else -1; rc = RF['pal'][rk_] if rk_ >= 0 else rc      # 자리가 맞으면 그 색 · 둘레의 새 건물은 같은 비율로 섞음
     if cg not in BD: BD[cg] = Mesh(); BO[cg] = np.array([c0[0], Z[i], c0[1]])
     M, O = BD[cg], BO[cg]; y = gnd(q); yb, y0 = y.min() - 1, float(np.percentile(y, 60)); v = lambda j, t_, k=0.: np.array([q[j % len(q), 0] + (c0[0] - q[j % len(q), 0]) * k - O[0], t_ - O[1], q[j % len(q), 1] + (c0[1] - q[j % len(q), 1]) * k - O[2]])
     M.mat_(wc, wt, 0, .85, FAC[st]); M.mat_('r' + rc, rc, 0, .88); M.mat_('base', '#8d877c', 0, .95); M.mat_('cap', '#a39d91', 0, .9)
-    nb_ += 1; bx.append((*c0, max(np.hypot(*(q - c0).T)))); L_ = np.hypot(*(np.roll(q, -1, 0) - q).T); par = 0. if gab or ar < 60 else .9
+    L_ = np.hypot(*(np.roll(q, -1, 0) - q).T); par = 0. if gab or ar < 60 else .9
     for j in range(len(q)):
         n_ = max(1, round(L_[j] / 3.2)); u0 = (r_ + j) % 4 / 4; u1 = u0 + n_ / 4; vt = -fl / 4 + (r_ % 4) / 4; vb = (r_ % 4) / 4
         if L_[j] < 1.6: M.quad('base', v(j, yb), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, yb))
@@ -621,13 +646,17 @@ def raise_(q, i, c0, ar, cls, hh, e):                     # q = 반시계 윤곽
     if ar > 350: clear += [x for t_ in e[::3] for x in (int(i), int(t_[0]), int(t_[1]))]
 for f in feats('p_foot.geojson'):
     g = f['geometry']; pr = f['properties']; q = xz(g['coordinates'][0][0] if g['type'] == 'MultiPolygon' else g['coordinates'][0])[:-1]
-    if len(q) < 3 or pr['cls'] in ('roof', 'shelter', 'carport'): continue
+    if len(q) < 3 or pr['cls'] in ('roof', 'shelter', 'carport') or (pr['name'] or '').startswith('강릉역') or np.hypot(*(q.mean(0) - GN)) < 32: continue      # 지금의 강릉역 (2017) 은 뺌
     c0 = q.mean(0); dc, i = TP.query(c0); A2 = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) / 2; ar = abs(A2)
     e = np.concatenate([np.linspace(a, b_, max(2, int(np.hypot(*(b_ - a)) // 6))) for a, b_ in zip(q, np.roll(q, -1, 0))])
     if ar < 12 or allr.query(e)[0].min() < 3.6 or UT.query(c0)[0] < 2.5 or any(np.hypot(c0[0] - t_[0], c0[1] - t_[1]) < t_[2] / 2 for t_ in site if t_[2] > 100): continue
     if A2 < 0: q = q[::-1]
     cg = int(i) // 100; r_ = rnd(c0); nme = pr['name'] or ''; cls = pr['cls'] or ('apartments' if nme.isdigit() or '아파트' in nme or '맨션' in nme else 'warehouse' if '창고' in nme else '')
     raise_(q, i, c0, ar, cls, pr['h'], e)
+for w_ in RF['extra']:                                    # 건물 자료에 빠진 집: 항공사진을 확대해 읽은 네모 윤곽 (영주 · 강릉)
+    q = np.array(w_).reshape(-1, 2); c0 = q.mean(0); i = TP.query(c0)[1]; A2 = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) / 2; e = np.concatenate([np.linspace(a, b_, 4) for a, b_ in zip(q, np.roll(q, -1, 0))])
+    if allr.query(e)[0].min() < 6 or UT.query(c0)[0] < 25 or np.ptp(gnd(q)) > 4 or np.hypot(*(c0 - GN)) < 32: continue
+    raise_(q[::-1] if A2 < 0 else q, i, c0, abs(A2), 'commercial' if abs(A2) > 330 else '', 0, e)
 # 읍내의 빈 길가: 실제 건물이 모인 곳 (반경 170 m 안 25 채 넘음) 의 실제 도로를 따라 어림으로 채움
 real_n = nb_; RB_ = np.array(bx); RC = cKDTree(RB_[:, :2]); put_ = {}
 def hit(p, r):                                            # 이미 선 건물과 겹치는가 (16 m 칸으로 찾음)
@@ -642,6 +671,21 @@ for j in rng.permutation(np.nonzero((dn > 25) & (rinf[:, 3] >= 3.6))[0]):
         if hit(p, np.hypot(w, d) * .43) or RT.query(p)[0] < d / 2 + 1.5 or allr.query(p)[0] < 13 or wetp(p) or WT_.query(p)[0] < 9 or np.ptp(gnd(q)) > 2.6: continue
         if np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) < 0: q = q[::-1]
         raise_(q, int(TP.query(p)[1]), p, w * d, 'commercial' if mid and wd >= 7 else '', 0, q); put_.setdefault((int(p[0] // 16), int(p[1] // 16)), []).append((*p, np.hypot(w, d) * .43))
+# 안 보이는 건물은 만들지 않음: 선로 30 m 마다 둘레를 0.5 도로 나누어 가까운 건물부터 지붕선을 쌓고, 그 위로 한 칸도 못 내미는 건물은 뺌 (눈높이 = 레일 위 5 m · 더 높아서 위층이 보이면 남김)
+seen_ = np.zeros(len(QB), bool); BC = np.array([v[2] for v in QB]); BT_ = np.array([v[7] for v in QB]); BCT = cKDTree(BC); full_ = [np.concatenate([v[0] + (np.roll(v[0], -1, 0) - v[0]) * k for k in (0, .5)]) for v in QB]
+for g in range(0, len(P), 3):
+    if K[g] == 2: continue
+    ids = np.array(BCT.query_ball_point(P[g], 680 if g > len(P) - 60 else 430), int)
+    if not len(ids): continue
+    ids = ids[np.argsort(np.hypot(*(BC[ids] - P[g]).T))]; hz = np.full(720, -9.); ey = Z[g] + 5
+    for j in ids:
+        v = full_[j] - P[g]; d_ = np.hypot(*v.T); an = np.degrees(np.arctan2(v[:, 1], v[:, 0])); a0 = an[0]; an = (an - a0 + 180) % 360 - 180 + a0; lo, hi = int(np.floor(an.min() * 2)), int(np.ceil(an.max() * 2)); up = BT_[j] - ey; dn_, df_ = max(d_.min(), 1), d_.max(); b_ = np.arange(lo, hi) % 720
+        if not seen_[j] and (hz[b_] < up / (dn_ if up > 0 else df_) + .002).any(): seen_[j] = True
+        b_ = np.arange(int(np.ceil(an.min() * 2)), int(np.floor(an.max() * 2))) % 720
+        if len(b_): hz[b_] = np.maximum(hz[b_], up / (df_ if up > 0 else dn_))
+print('건물', len(QB), '가운데 가려져서 뺀 것', int((~seen_).sum()))
+for k in np.flatnonzero(seen_): raise_(*QB[k][:7], dry=False)
+clear += [int(v) for k in np.flatnonzero(~seen_) for v in (QB[k][1], *QB[k][2])]
 print('실제 윤곽', real_n, '· 길가에 어림으로 채움', nb_ - real_n, '· 삼각형', sum(len(x) for M in BD.values() for q in M.m.values() for x in q[0]) // 3)
 size = 0
 for c, M in BD.items(): f = os.path.join(PRJ, 'models', 'sw', f'bd_{c}.glb'); M.save(f); size += os.path.getsize(f); out.append([c, KN['build'], BO[c][0], BO[c][1], BO[c][2], 0., 1., 1., 0, 0])
@@ -786,7 +830,7 @@ print('강가 자갈', n6, '낙엽 바닥', n7); gv = sorted(gv, key=lambda q: (
 for n_, q in enumerate(gv):
     if not gc_ or gc_[-1][:2] != [q[0] * 512 + 256, q[1] * 512 + 256]: gc_.append([q[0] * 512 + 256, q[1] * 512 + 256, n_ + 1, 0])
     gc_[-1][3] = n_ + 2
-[json.dump([v for q in l for v in q], open(os.path.join(PRJ, 'data', f), 'w'), separators=(',', ':')) for f, l in (('gravel.json', [q[2:] for q in gv]), ('gravel_c.json', gc_))]; print('잔자갈 칠할 자리', len(gv), '칸', len(gc_), '가장 많은 칸', max(q[3] - q[2] for q in gc_))
+[json.dump([v for q in l for v in q], open(os.path.join(PRJ, 'data', f), 'w'), separators=(',', ':')) for f, l in (('gravel.json', [q[2:] for q in gv]), ('gravel_c.json', gc_))]; np.save(os.path.join(OUT, 'gravel5.npy'), np.array([q[2:4] for q in gv if q[4] == 5], float)); print('잔자갈 칠할 자리', len(gv), '칸', len(gc_), '가장 많은 칸', max(q[3] - q[2] for q in gc_))
 json.dump([v for q in clear for v in q], open(os.path.join(PRJ, 'data', 'clear.json'), 'w'), separators=(',', ':'))
 for h in hs:                                          # 바닥 = 네 귀퉁이 땅의 75 % 높이 (벽은 땅속까지 이어짐 · 큰 건물은 비탈 위쪽이 조금 묻힘)
     a = np.radians(h[4]); q = np.array([[h[1] + np.cos(a) * u * h[5] / 2 + np.sin(a) * w * h[6] / 2, h[3] - np.sin(a) * u * h[5] / 2 + np.cos(a) * w * h[6] / 2] for u in (-1, 0, 1) for w in (-1, 0, 1)]); y = gnd(q); h[2] = round(float(min(np.percentile(y, 75), y.min() + .4 * h[7])), 1)
