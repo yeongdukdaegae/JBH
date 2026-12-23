@@ -394,16 +394,19 @@ flat = np.concatenate([r[0] for r in RD]); own_ = np.repeat(np.arange(len(RD)), 
 base = []; req = []; BX = []; nbx = collections.Counter()
 for f_, wd, br, X_, _, _ in RD:
     nn = rows_(f_); y0 = np.maximum.reduce([gnd(f_ - nn * wd / 2), gnd(f_), gnd(f_ + nn * wd / 2)]); base.append(np.maximum(nd.gaussian_filter1d(y0, 10, mode='nearest'), y0) + .14)
-    if not br:                                            # 분기 노선을 건너는 길: 레일 높이로 완만하게 (깊은 깎기 위는 그대로 이어 고가로)
-        d_, j_ = BT.query(f_); v_ = f_ - BRN[j_, :2]; on_ = np.nonzero((np.abs(v_[:, 0] * bu_[j_, 1] - v_[:, 1] * bu_[j_, 0]) < 1.2) & (d_ < 6) & (BRN[j_, 6] > 60) & (BRN[j_, 5] == 0))[0]; y1 = base[-1].copy(); s_ = np.arange(len(f_))
+    if not br and X_ is None:                             # 분기 노선을 건너는 길: 레일 높이로 완만하게 (깊은 깎기 위는 그대로 이어 고가로)
+        d_, j_ = BT.query(f_); v_ = f_ - BRN[j_, :2]; on_ = np.nonzero((np.abs(v_[:, 0] * bu_[j_, 1] - v_[:, 1] * bu_[j_, 0]) < 1.2) & (d_ < 6) & (BRN[j_, 6] > 12))[0]; y1 = base[-1].copy(); s_ = np.arange(len(f_))
         for g_ in np.split(on_, np.nonzero(np.diff(on_) > 14)[0] + 1) if len(on_) else []:
-            zb = float(zt(f_[g_], 0, 99).mean()); fa = np.r_[y1[max(g_[0] - 30, 0):max(g_[0] - 16, 0)], y1[g_[-1] + 16:g_[-1] + 30]]; hm = float(np.median(fa)) - zb if len(fa) else 0.; x_ = np.maximum(np.maximum(g_[0] - s_, s_ - g_[-1]), 0); BX.append(f_[g_].mean(0)); nbx['고가' if hm > 5 else '건널목'] += 1
+            km_ = g_[len(g_) // 2]; zb = float(zt(f_[km_], Z[TP.query(f_[km_])[1]], BRN[j_[km_], 6])[0]); fa = np.r_[y1[max(g_[0] - 30, 0):max(g_[0] - 16, 0)], y1[g_[-1] + 16:g_[-1] + 30]]; hm = float(np.median(fa)) - zb if len(fa) else 0.; x_ = np.maximum(np.maximum(g_[0] - s_, s_ - g_[-1]), 0); BX.append(f_[g_].mean(0)); nbx['고가' if hm > 5 else '건널목'] += 1
+            if BRN[j_[km_], 5] and gnd(f_[km_:km_ + 1])[0] < zb - 4.6: nbx['철도 다리 밑'] += 1; nbx['건널목'] -= 1; continue
             if hm > 5: a, b_ = max(g_[0] - 22, 0), min(g_[-1] + 22, len(f_) - 1); y1[a:b_ + 1] = np.maximum(y1[a:b_ + 1], np.linspace(y1[a], y1[b_], b_ - a + 1))
-            else: k_ = np.clip((x_ - 4) / 28, 0, 1); k_ = k_ * k_ * (3 - 2 * k_); y1 = (zb - .02) * (1 - k_) + y1 * k_
+            else: k_ = np.clip((x_ - 4) / max(28, abs(hm) * 14), 0, 1); k_ = k_ * k_ * (3 - 2 * k_); y1 = (zb - .02) * (1 - k_) + y1 * k_
         base[-1] = y1
     if br:
         d_, i_ = TP.query(f_); r_ = np.where(lev(f_) > -90, lev(f_) + 2.5, -99.); over = d_ < 9
-        if over.any() and max(y0[0], y0[-1]) > Z[i_[d_.argmin()]] - 1: r_ = np.where(over, np.maximum(r_, Z[i_] + 7.6), r_)
+        if over.any() and (max(y0[0], y0[-1]) > Z[i_[d_.argmin()]] - 1 or y0[d_.argmin()] > Z[i_[d_.argmin()]] - 3.6):      # 밑으로 지날 틈이 없으면 위로
+            r_ = np.where(over, np.maximum(r_, Z[i_] + 7.6), r_)
+        d_, j_ = BT.query(f_); zb = zt(f_, Z[i_], BRN[j_, 6]); over = (d_ < 8) & (BRN[j_, 6] > 12) & (y0 > zb - 4.2); r_ = np.where(over, np.maximum(r_, zb + 7.2), r_)      # 분기 노선 위로
         req.append(r_)
     else: req.append(None)
 thru = collections.defaultdict(list)                      # 끝이 다른 길의 가운데에 닿는 곳
