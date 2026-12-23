@@ -1,0 +1,88 @@
+{
+  "name": "jawbreaker",
+  "displayName": "JawBreaker for VS Code",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "jawbreaker",
+  "license": "Apache-2.0",
+  "icon": "media/icon.png",
+  "repository": { "type": "git", "url": "https://github.com/yeongdukdaegae/JBH" },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Snippets", "Linters"],
+  "keywords": ["JawBreaker", "jb", "jbl", "game engine"],
+  "main": "./out/extension.js",
+  "activationEvents": ["workspaceContains:**/*.jbs"],
+  "contributes": {
+    "languages": [
+      {
+        "id": "jawbreaker",
+        "aliases": ["JawBreaker", "jb"],
+        "extensions": [".jb", ".jbl"],
+        "configuration": "./language-configuration.json",
+        "icon": { "light": "./media/file.svg", "dark": "./media/file.svg" }
+      },
+      {
+        "id": "jbs",
+        "aliases": ["JawBreaker Project", "jbs"],
+        "extensions": [".jbs"],
+        "configuration": "./language-configuration-jbs.json",
+        "icon": { "light": "./media/file.svg", "dark": "./media/file.svg" }
+      }
+    ],
+    "grammars": [
+      { "language": "jawbreaker", "scopeName": "source.jawbreaker", "path": "./syntaxes/jawbreaker.tmLanguage.json" },
+      { "language": "jbs", "scopeName": "source.jbs", "path": "./syntaxes/jbs.tmLanguage.json" }
+    ],
+    "snippets": [{ "language": "jawbreaker", "path": "./snippets/jawbreaker.json" }],
+    "commands": [
+      { "command": "jawbreaker.run", "title": "%cmd.run%", "category": "JawBreaker", "icon": "$(play)" },
+      { "command": "jawbreaker.check", "title": "%cmd.check%", "category": "JawBreaker", "icon": "$(check)" },
+      { "command": "jawbreaker.newProject", "title": "%cmd.newProject%", "category": "JawBreaker" },
+      { "command": "jawbreaker.openDocs", "title": "%cmd.openDocs%", "category": "JawBreaker", "icon": "$(book)" },
+      { "command": "jawbreaker.outline", "title": "%cmd.outline%", "category": "JawBreaker" },
+      { "command": "jawbreaker.setTarget", "title": "%cmd.setTarget%", "category": "JawBreaker" },
+      { "command": "jawbreaker.build", "title": "%cmd.build%", "category": "JawBreaker" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "jawbreaker.run", "when": "editorLangId == jawbreaker || editorLangId == jbs", "group": "navigation@1" },
+        { "command": "jawbreaker.check", "when": "editorLangId == jawbreaker || editorLangId == jbs", "group": "navigation@2" }
+      ],
+      "commandPalette": [
+        { "command": "jawbreaker.run", "when": "jawbreaker.inProject" },
+        { "command": "jawbreaker.check", "when": "jawbreaker.inProject" },
+        { "command": "jawbreaker.outline", "when": "jawbreaker.inProject" },
+        { "command": "jawbreaker.build", "when": "jawbreaker.inProject" }
+      ]
+    },
+    "keybindings": [
+      { "command": "jawbreaker.run", "key": "f5", "when": "editorLangId == jawbreaker && !inDebugMode" },
+      { "command": "jawbreaker.check", "key": "ctrl+shift+b", "mac": "cmd+shift+b", "when": "editorLangId == jawbreaker" }
+    ],
+    "configuration": {
+      "title": "JawBreaker",
+      "properties": {
+        "jawbreaker.home": { "type": "string", "default": "", "markdownDescription": "%cfg.home%" },
+        "jawbreaker.checkerPath": { "type": "string", "default": "", "markdownDescription": "%cfg.checkerPath%" },
+        "jawbreaker.docLanguage": { "type": "string", "enum": ["auto", "ko", "en", "ja", "zh-CN", "zh-TW"], "default": "auto", "markdownDescription": "%cfg.docLanguage%" },
+        "jawbreaker.target": { "type": "string", "enum": ["exe", "html", "apk", "lite"], "default": "exe", "markdownDescription": "%cfg.target%" },
+        "jawbreaker.checkOnSave": { "type": "boolean", "default": true, "markdownDescription": "%cfg.checkOnSave%" },
+        "jawbreaker.lintOnType": { "type": "boolean", "default": true, "markdownDescription": "%cfg.lintOnType%" },
+        "jawbreaker.structureHints": { "type": "boolean", "default": true, "markdownDescription": "%cfg.structureHints%" }
+      }
+    }
+  },
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "compile": "tsc -p .",
+    "test": "npm run compile && node --test test/*.test.mjs",
+    "vscode:prepublish": "npm run sync && npm run compile",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.6.0"
+  }
+}

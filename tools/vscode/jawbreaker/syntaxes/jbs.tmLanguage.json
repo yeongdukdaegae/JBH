@@ -1,0 +1,39 @@
+{
+  "name": "JawBreaker Project",
+  "scopeName": "source.jbs",
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.jbs",
+      "match": "(^|\\s)//.*$"
+    },
+    {
+      "match": "^\\s*(jbs)\\s+(\\d+)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.jbs"
+        },
+        "2": {
+          "name": "constant.numeric.jbs"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(name|main|id|icon)\\s*(=)\\s*(.*?)\\s*$",
+      "captures": {
+        "1": {
+          "name": "variable.other.key.jbs"
+        },
+        "2": {
+          "name": "keyword.operator.jbs"
+        },
+        "3": {
+          "name": "string.unquoted.jbs"
+        }
+      }
+    },
+    {
+      "name": "invalid.illegal.jbs",
+      "match": "^\\s*[A-Za-z_]+\\s*=.*$"
+    }
+  ]
+}

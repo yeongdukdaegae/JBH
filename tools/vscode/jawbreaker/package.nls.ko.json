@@ -1,0 +1,17 @@
+{
+  "description": "JawBreaker 언어 지원: 색칠 · 엔진 명령어 표로 자동완성과 설명 · 치는 동안 린트 · 저장할 때 엔진 검사 · 개요 · 실행",
+  "cmd.run": "프로젝트 실행",
+  "cmd.check": "프로젝트 검사",
+  "cmd.newProject": "새 프로젝트…",
+  "cmd.openDocs": "라이브러리 설명서 열기…",
+  "cmd.outline": "프로젝트 구조 보기",
+  "cmd.setTarget": "내보낼 대상 정하기…",
+  "cmd.build": "만들기 (jdh build)…",
+  "cfg.home": "JawBreaker 저장소나 JDH 설치 폴더 (설명서 · 명령어 표 · 검사기). 비우면 `editor/native/docs` 가 있는 작업 폴더 → `JB_HOME` → 확장에 들어 있는 사본 순서로 찾음.",
+  "cfg.checkerPath": "엔진 검사기: `jawbreaker` 실행기 (`--check`) 또는 `jdh`. 비우면 `<home>/runtime/jawbreaker` → PATH 의 `jawbreaker` · `jdh`.",
+  "cfg.docLanguage": "설명서 · 명령어 설명의 언어 (`auto` = VS Code 표시 언어).",
+  "cfg.target": "내보낼 대상. 그 대상에서 안 되는 기능을 린트가 표시 (서버 · `spawn` · `Use cs` · `Use js` 는 EXE 만 · Lite 는 Locmitt · 하위 언어 · `.jbx` 라이브러리도 안 됨).",
+  "cfg.checkOnSave": "`.jb` · `.jbl` · `.jbs` 를 저장할 때 프로젝트에 엔진 검사를 돌림.",
+  "cfg.lintOnType": "치는 동안 린트 (다른 언어 문법 · 없는 명령어 · 키 이름 · 부모 `Use` 빠짐 …).",
+  "cfg.structureHints": "프로젝트 구조 알림: 아무도 돌리지 않는 파일 · `lib/` 밖의 `.jbl` · 너무 큰 파일 · 혼자 다 하는 `main`."
+}

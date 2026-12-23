@@ -1,0 +1,17 @@
+{
+  "description": "JawBreaker language support: highlighting, completion and hover from the engine's command table, live lint, engine check on save, outline, run and screenshots of the docs",
+  "cmd.run": "Run project",
+  "cmd.check": "Check project",
+  "cmd.newProject": "New project…",
+  "cmd.openDocs": "Open library docs…",
+  "cmd.outline": "Show project structure",
+  "cmd.setTarget": "Set export target…",
+  "cmd.build": "Build (jdh build)…",
+  "cfg.home": "Path of the JawBreaker repository or JDH install (docs, command table, checker). Empty = the workspace folder that holds `editor/native/docs`, then `JB_HOME`, then the copy bundled in this extension.",
+  "cfg.checkerPath": "Engine checker: the `jawbreaker` runtime (`--check`) or `jdh`. Empty = `<home>/runtime/jawbreaker`, then `jawbreaker` / `jdh` on PATH.",
+  "cfg.docLanguage": "Language of the library docs and command descriptions (`auto` = VS Code's display language).",
+  "cfg.target": "Export target. Lint marks features that do not work there (server, `spawn`, `Use cs`, `Use js` are EXE only; Lite also lacks Locmitt, sub-languages and `.jbx` libraries).",
+  "cfg.checkOnSave": "Run the engine checker on the project when a `.jb` / `.jbl` / `.jbs` file is saved.",
+  "cfg.lintOnType": "Lint while typing (other-language syntax, unknown commands and key names, missing parent `Use`, …).",
+  "cfg.structureHints": "Project structure hints: files nobody runs, `.jbl` outside `lib/`, very large files, a `main` that does everything."
+}

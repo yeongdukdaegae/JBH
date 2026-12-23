@@ -1,0 +1,24 @@
+{
+  "run": { "prefix": "run", "body": ["run{", "\t$0", "}"], "description": "run{ } — 실행 문장의 자리" },
+  "if": { "prefix": "if", "body": ["if [${1:x > 0}]{", "\t$0", "}"], "description": "조건 (대괄호)" },
+  "if not": { "prefix": "ifnot", "body": ["if not [${1:x}]{", "\t$0", "}"], "description": "부정 조건 — [not [x]] 가 아님" },
+  "else": { "prefix": "else", "body": ["else{", "\t$0", "}"], "description": "그 밖의 경우" },
+  "loop": { "prefix": "loop", "body": ["loop [${1:조건}]{", "\t$0", "}"], "description": "조건이 참인 동안" },
+  "loop forever": { "prefix": "loopf", "body": ["loop{", "\t$0", "\t${2:dis}.waitF(1);", "}"], "description": "무한 반복 — 화면을 쓰면 끝에 waitF(1)" },
+  "loop for": { "prefix": "loopn", "body": ["loop [for (${1:10})]{", "\t$0", "}"], "description": "횟수 반복" },
+  "func": { "prefix": "func", "body": ["func ${1:int} ${2:name}(${3:int a}){", "\t$0", "}"], "description": "함수 (값은 return(값);)" },
+  "Use": { "prefix": "use", "body": ["Use ${1|jawbreaker,DisPlayer,obJector,colliders,jook,Canvas,Magellan,soundMaster|} call ${2:alias};"], "description": "라이브러리 쓰기" },
+  "var public": { "prefix": "varp", "body": ["var public ${1:int} call ${2:score};"], "description": "여러 파일이 같이 쓰는 값 (쓰는 파일마다 같은 선언)" },
+  "Lib": { "prefix": "lib", "body": ["Lib id ${1:rules};", "Use jawbreaker call jaw;", "// ${1:rules} — ${2:하는 일}", "func ${3:int} ${4:name}(${5:int a}){ returnVal($0); }"], "description": ".jbl 라이브러리 머리 (lib/ 아래)" },
+  "main 2d": {
+    "prefix": "main2d",
+    "body": ["Use jawbreaker call jaw;", "Use DisPlayer call dis;", "// main.jb — 시작점: 화면을 켜고 나머지 파일을 setup 으로 같이 돌림", "run{", "\tdis.setDisplay();", "\tdis.setResol(720);", "\tdis.setupObject();", "\tdis.setDisplayColor(\"${1:#1d2230}\");", "\tjaw.setup(\"${2:codes/objects/player.jb}\");$0", "}"],
+    "description": "2D 시작점"
+  },
+  "main 3d": {
+    "prefix": "main3d",
+    "body": ["Use jawbreaker call jaw;", "Use obJector call oje;", "Use GLManager call glm;", "// main.jb — 시작점: 3D 화면 · 빛 · 카메라", "run{", "\tglm.setGL();", "\toje.setDisplay();", "\toje.setResol(720);", "\toje.setupObject();", "\toje.setLight([-0.5, 1, 0.4], 1);", "\toje.setCamera([0, 5, 14], [0, 1, 0]);", "\tjaw.setup(\"${1:codes/world/floor.jb}\");$0", "}"],
+    "description": "3D 시작점"
+  },
+  "setup": { "prefix": "setup", "body": ["jaw.setup(\"codes/${1:objects/name}.jb\");"], "description": "파일을 같이 돌림 (경로는 프로젝트 맨 위 기준)" }
+}

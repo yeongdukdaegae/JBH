@@ -1,0 +1,203 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "JawBreaker",
+  "scopeName": "source.jawbreaker",
+  "patterns": [
+    {
+      "include": "#comments"
+    },
+    {
+      "include": "#use"
+    },
+    {
+      "include": "#lib"
+    },
+    {
+      "include": "#func"
+    },
+    {
+      "include": "#strings"
+    },
+    {
+      "include": "#numbers"
+    },
+    {
+      "include": "#obj"
+    },
+    {
+      "include": "#calls"
+    },
+    {
+      "include": "#keywords"
+    },
+    {
+      "include": "#operators"
+    }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.block.jawbreaker",
+          "begin": "/\\*",
+          "end": "\\*/"
+        },
+        {
+          "name": "comment.line.double-slash.jawbreaker",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "use": {
+      "match": "^\\s*([Uu]se)\\s+([A-Za-z_]\\w*)(?:\\s+(\"[^\"]*\"))?(?:\\s+(call)\\s+([A-Za-z_]\\w*))?",
+      "captures": {
+        "1": {
+          "name": "keyword.control.import.jawbreaker"
+        },
+        "2": {
+          "name": "entity.name.namespace.jawbreaker"
+        },
+        "3": {
+          "name": "string.quoted.double.jawbreaker"
+        },
+        "4": {
+          "name": "keyword.other.jawbreaker"
+        },
+        "5": {
+          "name": "variable.other.alias.jawbreaker"
+        }
+      }
+    },
+    "lib": {
+      "match": "^\\s*(Lib)\\s+(id)\\s+([A-Za-z_]\\w*)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.jawbreaker"
+        },
+        "2": {
+          "name": "keyword.other.jawbreaker"
+        },
+        "3": {
+          "name": "entity.name.namespace.jawbreaker"
+        }
+      }
+    },
+    "func": {
+      "match": "\\b(func)\\s+(?:(int|float|double|string|bit|matrix|list|compound|data|json|any)(?:\\[[^\\]]*\\])?\\s+)?([A-Za-z_]\\w*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.jawbreaker"
+        },
+        "2": {
+          "name": "storage.type.jawbreaker"
+        },
+        "3": {
+          "name": "entity.name.function.jawbreaker"
+        }
+      }
+    },
+    "strings": {
+      "name": "string.quoted.double.jawbreaker",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.jawbreaker",
+          "match": "\\\\."
+        },
+        {
+          "name": "variable.other.interpolated.jawbreaker",
+          "match": "%[A-Za-z_][\\w.\\[\\]]*%"
+        }
+      ]
+    },
+    "numbers": {
+      "name": "constant.numeric.jawbreaker",
+      "match": "\\b\\d+(?:\\.\\d+)?\\b|#[0-9A-Fa-f]{6}\\b"
+    },
+    "obj": {
+      "match": "\\b(obj|cam|spk)\\.([A-Za-z_]\\w*)(?:\\.([A-Za-z_]\\w*))?",
+      "captures": {
+        "1": {
+          "name": "variable.language.jawbreaker"
+        },
+        "2": {
+          "name": "variable.other.object.jawbreaker"
+        },
+        "3": {
+          "name": "variable.other.property.jawbreaker"
+        }
+      }
+    },
+    "calls": {
+      "patterns": [
+        {
+          "match": "\\b([A-Za-z_]\\w*)\\.([A-Za-z_]\\w*)\\s*(?=\\()",
+          "captures": {
+            "1": {
+              "name": "variable.other.alias.jawbreaker"
+            },
+            "2": {
+              "name": "entity.name.function.jawbreaker"
+            }
+          }
+        },
+        {
+          "match": "\\b([A-Za-z_]\\w*)\\.([A-Za-z_]\\w*)\\b",
+          "captures": {
+            "1": {
+              "name": "variable.other.alias.jawbreaker"
+            },
+            "2": {
+              "name": "variable.other.property.jawbreaker"
+            }
+          }
+        },
+        {
+          "match": "\\b(returnVal|return|break|print|log|wait)\\s*(?=\\()",
+          "captures": {
+            "1": {
+              "name": "keyword.control.flow.jawbreaker"
+            }
+          }
+        },
+        {
+          "match": "\\b(?!(?:if|else|loop|while|for|run|func|not|and|or)\\b)([A-Za-z_]\\w*)\\s*(?=\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.call.jawbreaker"
+            }
+          }
+        }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.jawbreaker",
+          "match": "\\b(for)\\b"
+        },
+        {
+          "name": "keyword.control.jawbreaker",
+          "match": "\\b(if|else|loop|while)\\b"
+        },
+        {
+          "name": "constant.language.boolean.jawbreaker",
+          "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "storage.type.jawbreaker",
+          "match": "\\b(int|float|double|string|bit|matrix|list|compound|data|json|any)\\b"
+        },
+        {
+          "name": "keyword.other.jawbreaker",
+          "match": "\\b(Use|use|Lib|call|var|public|private|run|func|as|to|for|parent|id|Type|save|not)\\b"
+        }
+      ]
+    },
+    "operators": {
+      "name": "keyword.operator.jawbreaker",
+      "match": "\\+=|-=|\\*=|/=|==|!=|<=|>=|&&|\\|\\||[-+*/%<>=!]"
+    }
+  }
+}
