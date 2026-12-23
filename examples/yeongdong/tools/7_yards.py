@@ -527,7 +527,7 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
         for sg in (-1, 1):
             w_ = np.linspace(0, 1, 9)[None, :, None]; e_ = q + nn * (sg * HV)[:, None]; dp = np.zeros(len(q)); L_ = (gnd(e_[:-1, None] * (1 - w_) + e_[1:, None] * w_) - y[:-1, None] * (1 - w_[..., 0]) - y[1:, None] * w_[..., 0]).min(1); dp[:-1] = L_; dp[1:] = np.minimum(dp[1:], L_)
             for _ in range(2): f_o = q + nn * (sg * (HV + np.clip(-dp * 1.2, 0, 7)))[:, None]; dp = np.minimum(dp, gnd(f_o) - y)      # 비탈 발끝의 땅까지
-            dp = np.minimum(dp, 0); dp = nd.gaussian_filter1d(nd.minimum_filter1d(dp, 3), .8, mode='nearest') if len(dp) > 2 else dp; dr2 = rail_.query(q + nn * (sg * HV)[:, None])[0] - 3.1; ne_ = -dp * 1.2 + .6; sx = np.minimum(ne_, np.maximum(dr2, 0)); bad = (sx < ne_ * .45) & (dp < -1.2)
+            dp = np.minimum(dp, 0); dp = nd.gaussian_filter1d(nd.minimum_filter1d(dp, 3), .8, mode='nearest') if len(dp) > 2 else dp; dr2 = rail_.query(q + nn * (sg * HV)[:, None])[0] - 3.1; ne_ = np.minimum(-dp * 1.2 + .6, 6.); sx = np.minimum(ne_, np.maximum(dr2, 0)); bad = (sx < ne_ * .45) & (dp < -1.2)
             bad = nd.binary_opening(nd.binary_closing(np.pad(bad, 4), iterations=3), iterations=1)[4:-4]; SD.append(dp); SX.append(sx); WLL.append(bad[:-1] | bad[1:])
             # 선로와 나란히 바로 위에 있는 길: 길 가장자리에서 노반 발끝까지 고른 비탈 한 장으로 덮음 (8 m 땅 격자의 톱니가 드러나지 않게)
             e0 = q + nn * (sg * HV)[:, None]; r2 = np.clip(dr2 - .2, .3, None); toe = e0 + nn * (sg * r2)[:, None]; k3 = np.abs(rail_.query(toe)[0] - 3.3) < 1.3; use = (dr2 > .8) & (dr2 < 15) & k3 & (y - Z[ii] > -.4) & (dc < 40) & (K[ii] == 0) & (dp < -.12)
@@ -548,14 +548,14 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
             for sg in (-1, 1):                            # 옆면은 땅에서 뜬 쪽만 · 땅속까지
                 x, xb = sg * HV[a], sg * HV[a + 1]; k_ = int(sg > 0)
                 if br: v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb, -1.), f3(a, x, -1.)]; M.quad('edge', *(v if x > 0 else v[::-1])); continue
-                us_, r2_, hh_ = SKT[k_]; bk_ = 'bank' if dc[a] < 70 else 'far'      # 먼 비탈은 그림 없이 한 면 (그림이 있으면 9 m 마다 쪼개짐)
+                us_, r2_, hh_ = SKT[k_]; bk_ = 'bank' if dc[a] < 130 else 'far'      # 먼 비탈은 그림 없이 한 면 (그림이 있으면 9 m 마다 쪼개짐)
                 if us_[a] and us_[a + 1]:
                     for m_ in range(4): c_ = lambda j, n_: f3(j, sg * (HV[j] + r2_[j] * n_ / 4), hh_[j, n_] - y[j]); v = [c_(a, m_), c_(a + 1, m_), c_(a + 1, m_ + 1), c_(a, m_ + 1)]; u0, w0 = np.floor((v[0][0] + O[0]) / 9), np.floor((v[0][2] + O[2]) / 9); uv = [((p_[0] + O[0]) / 9 - u0, (p_[2] + O[2]) / 9 - w0) for p_ in v]; M.quad(bk_, *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
                     continue
                 h0, h1 = SD[k_][a], SD[k_][a + 1]
                 if min(h0, h1) > -.2 or h0 == h1 == 0: continue
                 wl = WLL[k_][a]; r_ = 0. if wl else 1.; v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb + sg * r_ * SX[k_][a + 1], h1 - .5), f3(a, x + sg * r_ * SX[k_][a], h0 - .5)]; bt_ = [(p_[0] / 9, p_[2] / 9) for p_ in v]; uv = [(v0 * 2, 0), (v1 * 2, 0), (v1 * 2, -h1 / 4), (v0 * 2, -h0 / 4)] if wl else bt_; M.quad('wall' if wl else bk_, *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
-            if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); [M.box('edge', (f3(a, x, .45) + f3(a + 1, x, .45)) / 2, (.2, .9, t[a + 1] - t[a] + .2), 'b', Rm) for x in (-hw, hw)]
+            if br: Rm = np.stack([np.r_[nn[a, 0], 0, nn[a, 1]], [0, 1, 0], np.r_[tt[a, 0], 0, tt[a, 1]]], 1); v = [f3(a, -hw, -1), f3(a, hw, -1), f3(a + 1, hw, -1), f3(a + 1, -hw, -1)]; M.quad('soil', *(v if np.cross(v[1] - v[0], v[2] - v[0])[1] < 0 else v[::-1])); f_ = f3(a + 1, 0) - f3(a, 0); Lf = np.linalg.norm(f_); f_ = f_ / max(Lf, 1e-6); n3 = Rm[:, 0]; Rr = np.stack([n3, np.cross(f_, n3) * np.sign(np.cross(f_, n3)[1]), f_], 1); [M.box('edge', (f3(a, x, .45) + f3(a + 1, x, .45)) / 2, (.2, .9, Lf + .1), 'b', Rr) for x in (-hw, hw)]
             for e in (np.arange(np.ceil(t[a] / 24), np.ceil(t[a + 1] / 24)) * 24 if br else ()):      # 다릿발은 24 m 마다
                 k_ = (e - t[a]) / (t[a + 1] - t[a]); p_ = q[a] * (1 - k_) + q[a + 1] * k_; h = y[a] * (1 - k_) + y[a + 1] * k_ - gnd(p_[None])[0]
                 if h > 2 and rail_.query(p_)[0] > 6 and not any(own_[k] != wk and not isbr[own_[k]] and np.hypot(*(flat[k] - p_)) < RD[own_[k]][1] / 2 + wd * .25 + .6 for k in ft.query_ball_point(p_, 9)): M.box(      # 밑의 길 위에는 세우지 않음
@@ -627,6 +627,8 @@ def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시
     r_ = rnd(c0); z_ = rnd(np.floor(c0 / 160) * 37); cg = int(i) // 100; low = cls in ('', 'house', 'residential', 'terrace')
     fl = {'apartments': [5, 5, 12, 15][z_ % 4], 'dormitory': 5, 'school': 4, 'commercial': 2 + r_ % 4, 'public': 3, 'supermarket': 2}.get(cls, 1 if ar < 110 else 1 + r_ % 2 if ar < 200 else 2 + r_ % 3 if ar < 900 else 2)
     h = hh or (SPEC[cls][0] if cls in ('warehouse', 'industrial', 'greenhouse', 'church', 'train_station') else fl * 3. + .3); fl = max(1, int(round((h - .3) / 3)))
+    pe_ = np.hypot(*(np.roll(q, -1, 0) - q).T).sum(); tank = len(q) >= 8 and 4 * np.pi * ar / pe_ ** 2 > .94 and np.ptp(np.hypot(*(q - c0).T)) < .12 * pe_ / 6.28 and cls not in ('church', 'public', 'school', 'commercial')      # 동그란 윤곽 = 저장 탱크
+    if tank: h = hh or float(np.clip(pe_ / 3.14 * .5, 4, 15)); cls = 'industrial'
     if dry: y = gnd(q); QB.append((q, i, c0, ar, cls, hh, e, float(np.percentile(y, 60)) + h + (.9 if ar >= 60 else 0))); nb_ += 1; bx.append((*c0, max(np.hypot(*(q - c0).T)))); return
     st = 'shed' if cls in ('warehouse', 'industrial') or ar > 1600 and low else 'apt' if cls in ('apartments', 'dormitory') else 'office' if cls in ('commercial', 'public', 'supermarket') and r_ % 3 else 'flat'
     wt = TINT[r_ % 4] if st != 'apt' else TINT[[0, 3][z_ % 2]]; wc = st + wt; gab = len(q) == 4 and ar < 260 and low and fl < 3; rc = TOP[r_ // 5 % 5] if gab else '#8a9091' if st == 'shed' else TOP[r_ // 5 % 3]
@@ -634,9 +636,11 @@ def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시
     if cg not in BD: BD[cg] = Mesh(); BO[cg] = np.array([c0[0], Z[i], c0[1]])
     M, O = BD[cg], BO[cg]; y = gnd(q); yb, y0 = y.min() - 1, float(np.percentile(y, 60)); v = lambda j, t_, k=0.: np.array([q[j % len(q), 0] + (c0[0] - q[j % len(q), 0]) * k - O[0], t_ - O[1], q[j % len(q), 1] + (c0[1] - q[j % len(q), 1]) * k - O[2]])
     M.mat_(wc, wt, 0, .85, FAC[st]); M.mat_('r' + rc, rc, 0, .88); M.mat_('base', '#8d877c', 0, .95); M.mat_('cap', '#a39d91', 0, .9)
-    L_ = np.hypot(*(np.roll(q, -1, 0) - q).T); par = 0. if gab or ar < 60 else .9
+    L_ = np.hypot(*(np.roll(q, -1, 0) - q).T); par = 0. if gab or tank or ar < 60 else .9
+    if tank: M.mat_('tank', '#b9b8b0', 0, .6); M.mat_('dome', '#a9aaa5', 0, .6)
     for j in range(len(q)):
         n_ = max(1, round(L_[j] / 3.2)); u0 = (r_ + j) % 4 / 4; u1 = u0 + n_ / 4; vt = -fl / 4 + (r_ % 4) / 4; vb = (r_ % 4) / 4
+        if tank: M.quad('tank', v(j, yb), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, yb)); M.tri('dome', [v(j, y0 + h), v(0, y0 + h + pe_ * .025, 1.), v(j + 1, y0 + h)]); continue
         if L_[j] < 1.6: M.quad('base', v(j, yb), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, yb))
         else: M.quad('base', v(j, yb), v(j, y0), v(j + 1, y0), v(j + 1, yb)); M.quad(wc, v(j, y0), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, y0), uv=((u1, vb), (u1, vt), (u0, vt), (u0, vb)))
         if par: M.quad('cap', v(j, y0 + h), v(j, y0 + h + par), v(j + 1, y0 + h + par), v(j + 1, y0 + h)); M.quad('cap', v(j + 1, y0 + h), v(j + 1, y0 + h + par), v(j, y0 + h + par), v(j, y0 + h))      # 옥상 난간 벽 (안팎)
@@ -645,11 +649,18 @@ def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시
         ax = (m2 - m1) / np.linalg.norm(m2 - m1) * .5; m1o, m2o = m1 - ax, m2 + ax; M.tri('cap', [v(j, y0 + h), m1, v(j + 1, y0 + h)]); M.tri('cap', [v(j + 2, y0 + h), m2, v(j + 3, y0 + h)])
         for a, b_, e0, e1 in ((v(j + 1, y0 + h), v(j + 2, y0 + h), m2o, m1o), (v(j + 3, y0 + h), v(j, y0 + h), m1o, m2o)):
             mid = (m1 + m2) / 2; o_ = ((a + b_) / 2 - mid) * .14; s_ = ax if e0 is m2o else -ax; f_ = [a + o_ - s_, b_ + o_ + s_, e0, e1]; f_ = f_ if np.cross(f_[1] - f_[0], f_[2] - f_[0])[1] > 0 else f_[::-1]; M.quad('r' + rc, *f_)
-    else:
+    elif not tank:
         for a, b_, c in ears(q): M.tri('r' + rc, [v(a, y0 + h), v(c, y0 + h), v(b_, y0 + h)], np.tile([0, 1, 0], (3, 1)))
         if fl >= 3 and len(q) == 4 and st != 'shed':      # 옥탑 (계단실 · 물탱크): 긴 변과 나란히
             j = int(np.argmax(L_)); t_ = (q[(j + 1) % 4] - q[j]) / L_[j]; R = np.stack([[t_[0], 0, t_[1]], [0, 1, 0], [-t_[1], 0, t_[0]]], 1)
             for o_ in ((0,) if L_[j] < 34 else (-.28, .28)): M.box('cap', (c0[0] + t_[0] * o_ * L_[j] - O[0], y0 + h + 1.3 - O[1], c0[1] + t_[1] * o_ * L_[j] - O[2]), (4.2, 2.6, min(4., L_[(j + 1) % 4] * .5)), 'b', R)
+        if st == 'shed' and ar > 900:                     # 큰 공장 지붕: 긴 쪽으로 이은 환기 용마루와 채광 띠 (밋밋한 판으로 보이지 않게)
+            j = int(np.argmax(L_)); t_ = (q[(j + 1) % len(q)] - q[j]) / L_[j]; n_ = np.array([-t_[1], t_[0]]); pg_ = Polygon(q).buffer(-2.5); w_ = (q - c0) @ n_; R = np.stack([[t_[0], 0, t_[1]], [0, 1, 0], [-t_[1], 0, t_[0]]], 1); M.mat_('vent', '#7b8183', 0, .85); M.mat_('sky', '#c3cbc9', 0, .5)
+            for k_, u_ in enumerate(np.arange(w_.min() + 7, w_.max() - 4, 7.5 if ar < 12000 else 11.)):
+                g_ = pg_.intersection(shapely.geometry.LineString([c0 + n_ * u_ - t_ * 900, c0 + n_ * u_ + t_ * 900]))
+                for l_ in getattr(g_, 'geoms', [g_]):
+                    if l_.length < 8: continue
+                    m_ = np.array(l_.interpolate(.5, True).coords[0]); hv = 1.3 if k_ % 2 == 0 else .12; M.box('vent' if k_ % 2 == 0 else 'sky', (m_[0] - O[0], y0 + h + hv / 2 - O[1], m_[1] - O[2]), (l_.length, hv, 2.2 if k_ % 2 == 0 else 1.6), 'b', R)
     clear += [int(i), int(c0[0]), int(c0[1])]
     if ar > 350: clear += [x for t_ in e[::3] for x in (int(i), int(t_[0]), int(t_[1]))]
 KTX_ = shapely.geometry.LineString([(23908, -107626), (24481, -108210)])      # 땅속 고속철도 (2017) 의 지붕 · 승강장

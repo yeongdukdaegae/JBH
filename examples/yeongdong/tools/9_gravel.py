@@ -45,7 +45,7 @@ for k in sorted(tri_):
     t = np.concatenate(tri_[k]); c = t.mean(1, keepdims=True); fl = t.reshape(-1, 2); h = ht((t * .9999 + c * .0001).reshape(-1, 2)) + .045 + .09 * np.clip(RB_.query(fl)[0] / 2.5, 0, 1);      # 안쪽은 노반 윗면 5 cm 밑까지 · 가장자리는 땅에 붙임
     dz_, jz_ = TZ_.query(fl, distance_upper_bound=6); m_ = np.isfinite(dz_); h[m_] = np.minimum(h[m_], tz_[jz_[m_], 2] - .27 + np.maximum(dz_[m_] - 3.2, 0) * .5); t = np.c_[fl[:, 0], h, fl[:, 1]]; o = np.array([t[0, 0], h.min(), t[0, 2]]); uv = t[:, [0, 2]] / 10.5; uv -= np.floor(uv.min(0)); t = t - o
     n = np.cross(t[1::3] - t[0::3], t[2::3] - t[0::3]); l_ = np.linalg.norm(n, axis=1); ok = l_ > 1e-4; n = n[ok] / l_[ok, None]; assert n[:, 1].min() > 0, n[:, 1].min(); t, uv = t[np.repeat(ok, 3)], uv[np.repeat(ok, 3)]; nt += len(n)
-    M = Mesh(); M.mat_('gravel', '#a39c92', 0, 1., img('pbr/gravel_c.jpg'), nrm=img('pbr/gravel_n.jpg')); M.tri('gravel', t, np.tile([0., 1., 0.], (len(t), 1)), uv); f = os.path.join(PRJ, 'models', 'sw', f'gv_{k}.glb'); M.save(f); big_ += os.path.getsize(f); out.append([k, kn, *o, 0, 1, 1, 0, 0])
+    M = Mesh(); M.mat_('gravel', '#cfc7bb', 0, 1., img('pbr/gravel_c.jpg'), nrm=img('pbr/gravel_n.jpg')); M.tri('gravel', t, np.tile([0., 1., 0.], (len(t), 1)), uv); f = os.path.join(PRJ, 'models', 'sw', f'gv_{k}.glb'); M.save(f); big_ += os.path.getsize(f); out.append([k, kn, *o, 0, 1, 1, 0, 0])
 y = np.concatenate([y, np.array(out, float)]); y = y[np.argsort(y[:, 0], kind='stable')]; json.dump([round(float(v), 2) for v in y.ravel()], open(J('yards.json'), 'w'), separators=(',', ':')); json.dump(kind, open(J('yardkind.json'), 'w'))
 print('자갈 면', len(out), '구역 ·', nt, '삼각형 · %.1f ha · %.1f MB' % (R.area / 1e4, big_ / 1e6))
 # ── 땅 칠: 안쪽에만 (붓 반지름 9 m 가 자갈 면 밖으로 번지지 않게)

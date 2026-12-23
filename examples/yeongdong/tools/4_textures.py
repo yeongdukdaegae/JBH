@@ -57,9 +57,9 @@ def ground(n, name, pal, seed, fine=.16):
     a, b = noise(n, n / 14, seed), noise(n, n / 60, seed + 1); C = hexs(*pal); t = (a * .6 + b * .4); t = (t - t.min()) / (t.max() - t.min()) * (len(C) - 1); i = np.clip(t.astype(int), 0, len(C) - 2); f = (t - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
     s = nd.gaussian_filter(np.random.default_rng(seed + 2).random((n, n)), (1.6, .7), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + fine * s)[..., None], name)
 def field():                                  # 들 · 길가: 한창 자란 풀 — 한 장 = 72 m · 풀결 (4 cm) 에서 풀밭 얼룩 (20 m) 까지 여러 크기를 겹쳐 밉맵으로 줄어도 얼룩이 남음
-    n = 2048; m = n / 72; t = sum(w * (lambda a: (a - a.mean()) / a.std())(noise(n, L * m, 40 + i)) for i, (L, w) in enumerate(((22, .55), (9, .5), (3.6, .45), (1.4, .35), (.5, .3)))); t = (t - t.mean()) / t.std(); C = hexs('#3f4d2c', '#4b5a33', '#58693a', '#64733f', '#707c49', '#7e8553'); u = np.clip(2.4 + 1.05 * t, 0, 4.999); i = u.astype(int); f = (u - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
+    n = 2048; m = n / 72; t = sum(w * (lambda a: (a - a.mean()) / a.std())(noise(n, L * m, 40 + i)) for i, (L, w) in enumerate(((22, .5), (9, .45), (3.6, .5), (1.4, .55), (.5, .5), (.2, .35)))); t = (t - t.mean()) / t.std(); C = hexs('#3f4d2c', '#4b5a33', '#58693a', '#64733f', '#707c49', '#7e8553'); u = np.clip(2.4 + 1.25 * t, 0, 4.999); i = u.astype(int); f = (u - i)[..., None]; c = C[i] * (1 - f) + C[i + 1] * f
     r = np.random.default_rng(46); b = nd.gaussian_filter((r.random((n, n)) > .99965).astype(float), .32 * m, mode='wrap'); b = np.clip(b / np.percentile(b, 99.6), 0, 1); c = c * (1 - .42 * b[..., None])      # 쑥 · 싸리 포기 (지름 1 m 안팎)
-    s = nd.gaussian_filter(r.random((n, n)), (1.4, .6), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + .17 * s)[..., None], 'field.jpg', 84)
+    s = nd.gaussian_filter(r.random((n, n)), (1.8, .8), mode='wrap'); s = (s - s.mean()) / s.std(); jpg(c * (1 + .24 * s)[..., None], 'field.jpg', 84)
 field()
 ground(512, 'soot.jpg', ['#3b3a37', '#4a4845', '#55524d', '#413f3b'], 31, .06)                          # 굴 벽: 그을음 앉은 콘크리트
 def wall():                                   # 집 벽: 창 둘 · 문 하나 (가로 한 장 = 벽 한 면)

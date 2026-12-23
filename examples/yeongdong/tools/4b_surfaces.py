@@ -48,7 +48,7 @@ GT = (.87, .885, .92); G = 2049; q = G // 3; im_ = lambda n: np.tile(np.asarray(
 m1, m2, m3 = nz(G, 95, seed=64), nz(G, 38, seed=65), nz(G, 14, seed=66)
 a = a * (1 + .1 * m1 + .1 * m2 + .08 * m3)[..., None]; du = np.clip(.22 * m1 + .16 * nz(G, 30, seed=67) - .1, 0, .5)[..., None]; a = a * (1 - du) + np.array([140, 126, 106]) * (.75 + .25 * a / 119) * du; oil = np.clip(nz(G, 45, seed=68) * .3 + .12 * m3 - .38, 0, .5)[..., None]; a = a * (1 - oil) + np.array([62, 58, 55]) * oil
 a = a / a.mean() * 119; o_ = lambda v, n: Image.fromarray(np.clip(v, 0, 255).astype(np.uint8)).resize((2048, 2048), Image.LANCZOS).save(n, quality=84)
-o_(a, f'{O}/gravel_c.jpg'); o_((n_ + 1) * 127.5, f'{O}/gravel_n.jpg')      # 자갈 면 (9 단계) 이 쓰는 그림 · 요철
+_b = nd.gaussian_filter(a.mean(2), 55, mode='wrap'); a = a * ((_b.mean() / _b) ** .65)[..., None]; o_(a, f'{O}/gravel_c.jpg'); o_((n_ + 1) * 127.5, f'{O}/gravel_n.jpg')      # 자갈 면 (9 단계) 이 쓰는 그림 · 요철
 o_(a * np.clip(1 + .9 * (n_[..., 0] * -.6 + n_[..., 1] * .6), .4, 1.6)[..., None] * GT, f'{P}/images/gravel.jpg')
 # 강가 자갈 (7 m · 둥근 돌 8 ~ 40 cm 사이를 잔돌이 메움) → images/cobble.jpg · 숲 바닥 (5 m · 여름: 묵은 낙엽 위의 풀과 어린잎) → images/litter.jpg
 def stones(n, seed, col, sd, k, gap):
