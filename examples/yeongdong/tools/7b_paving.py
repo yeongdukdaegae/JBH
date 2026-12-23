@@ -21,8 +21,8 @@ q = np.load(os.path.join(OUT, 'built.npz')); c, rr = q['c'], q['r']; k = T.query
 U = shapely.simplify(unary_union(shapely.buffer(shapely.points(c), np.minimum(rr, 22) + 9, quad_segs=2)), 1.5); parts = np.array(list(getattr(U, 'geoms', [U]))); tr = shapely.STRtree(shapely.points(c)); num = np.array([len(tr.query(p, 'contains')) for p in parts]); TW = unary_union(parts[num > 45]).buffer(7).buffer(-7).simplify(1)
 wkt = lambda n: shapely.from_wkt(open(os.path.join(OUT, n)).read()); rl = unary_union([LineString(v) for v, m in rails(P) if len(v) > 1] + [LineString(main_curve(P))]).buffer(4.6, quad_segs=2)
 g5 = unary_union(shapely.buffer(shapely.points(np.load(os.path.join(OUT, 'gravel5.npy'))), 6, quad_segs=1)); wt = unary_union([shapely.make_valid(Polygon(xz(r_))).buffer(5) for f in feats('p_water.geojson') for r_ in ([f['geometry']['coordinates'][0]] if f['geometry']['type'] == 'Polygon' else [v[0] for v in f['geometry']['coordinates']]) if len(r_) > 3])
-TW = TW.union(GN_TOWN).difference(wt); open(os.path.join(OUT, 'town.wkt'), 'w').write(TW.wkt)
-R = TW.difference(wkt('fields.wkt').buffer(1.5)).difference(unary_union([rl, g5])).difference(wkt('roads.wkt')); R = [p.simplify(.25) for p in getattr(R, 'geoms', [R]) if p.geom_type == 'Polygon' and p.area > 14]; print('시가지 덩어리', int((num > 45).sum()), '%.1f ha · 보도블록 %.1f ha' % (TW.area / 1e4, sum(p.area for p in R) / 1e4), flush=True)
+TW = TW.union(unary_union([GN_TOWN, GN_LAWN, *PARK, *GN_FILL])).difference(wt); open(os.path.join(OUT, 'town.wkt'), 'w').write(TW.wkt)
+R = TW.difference(wkt('fields.wkt').buffer(1.5)).difference(unary_union([rl, g5])).difference(wkt('roads.wkt')).difference(unary_union([GN_LAWN, *PARK])); R = [p.simplify(.25) for p in getattr(R, 'geoms', [R]) if p.geom_type == 'Polygon' and p.area > 14]; print('시가지 덩어리', int((num > 45).sum()), '%.1f ha · 보도블록 %.1f ha' % (TW.area / 1e4, sum(p.area for p in R) / 1e4), flush=True)
 # ── 땅 칸마다
 R = np.array(R); shapely.prepare(R); st = shapely.STRtree(R); ij = []
 for p in R:

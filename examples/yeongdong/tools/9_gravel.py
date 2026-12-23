@@ -62,6 +62,7 @@ for p in getattr(R.buffer(4.6), 'geoms', [R.buffer(4.6)]):
         gz = np.ptp(ht(c + np.array([[-3, 0], [3, 0], [0, -3], [0, 3]])))
         if gz > 5: continue
         row.append((*c, 15 if rg.random() < .3 else 14 if np.sin(s / 90 + i) > .35 else 13))
+PK_ = unary_union(PARK); shapely.prepare(PK_); row = [r for r in row if not PK_.contains(Point(r[:2]))]; gt_ = np.load(os.path.join(OUT, 'gntree.npy')); row += [(*v, 13 if rg.random() < .8 else 14) for v in gt_ if hs.query(v)[0] > 6 and rail.query(v)[0] > 7 and not len(bt.query(Point(v), predicate='intersects'))]      # 강릉역 둘레
 # ── 보도블록 위의 나무: 흙을 채운 네모 화분 자리에만 — 길가의 가로수 (15 ~ 19 m 간격) 와 위의 나무 줄
 TW = shapely.from_wkt(open(os.path.join(OUT, 'town.wkt')).read()); shapely.prepare(TW); RD_ = shapely.from_wkt(open(os.path.join(OUT, 'roads.wkt')).read()); shapely.prepare(RD_); n1 = len(row); row = [tuple(np.round(r[:2])) + (r[2],) for r in row]; have = []
 NRW = unary_union([p for p in getattr(TW, 'geoms', [TW])]).intersection(shapely.LineString(P[::6]).buffer(240)); E_ = shapely.intersection(RD_, NRW.envelope).buffer(1.5, join_style='mitre')
@@ -73,9 +74,9 @@ for p in getattr(E_, 'geoms', [E_]):
             c = np.round(np.array(L.interpolate(s).coords[0])); s += rg.uniform(15, 19); d_, i = T.query(c); m = np.mod(c, 1024)
             if d_ > 230 or K[i] == 2 or rail.query(c)[0] < 8 or (m < 2.6).any() or (m > 1021.4).any() or hs.query(c)[0] < 7 or st.query(c)[0] < 9: continue
             q_ = Point(c)
-            if not TW.contains(q_) or RD_.distance(q_) < .95 or len(bt.query(q_, predicate='intersects')) or (have and min(np.hypot(c[0] - a, c[1] - b_) for a, b_ in have[-60:]) < 9): continue
+            if not TW.contains(q_) or PK_.contains(q_) or RD_.distance(q_) < .95 or len(bt.query(q_, predicate='intersects')) or (have and min(np.hypot(c[0] - a, c[1] - b_) for a, b_ in have[-60:]) < 9): continue
             have.append(tuple(c)); row.append((*c, 13))
-pit = collections.defaultdict(list); [pit[int(T.query(r[:2])[1]) // 100].append(r[:2]) for r in row if TW.contains(Point(r[:2]))]; 'pit' in kind or kind.append('pit'); kp = kind.index('pit') + 1; y = y[y[:, 1] != kp]; out = []; [os.remove(f) for f in glob.glob(os.path.join(PRJ, 'models', 'sw', 'pt_*.glb'))]
+pit = collections.defaultdict(list); [pit[int(T.query(r[:2])[1]) // 100].append(r[:2]) for r in row if TW.contains(Point(r[:2])) and not GN_LAWN.contains(Point(r[:2]))]; 'pit' in kind or kind.append('pit'); kp = kind.index('pit') + 1; y = y[y[:, 1] != kp]; out = []; [os.remove(f) for f in glob.glob(os.path.join(PRJ, 'models', 'sw', 'pt_*.glb'))]
 for k in sorted(pit):
     q = np.array(pit[k], float); h = np.max([ht(q + [a, b_]) for a in (-.8, .8) for b_ in (-.8, .8)], 0) + .06; o = np.array([q[0, 0], h.min(), q[0, 1]]); M = Mesh(); M.mat_('kerb', '#b7b3a9', 0, .9); M.mat_('soil', '#5b4a37', 0, 1.)
     for (x, z), v in zip(q, h):

@@ -658,6 +658,24 @@ for w_ in RF['extra']:                                    # 건물 자료에 빠
     q = np.array(w_).reshape(-1, 2); c0 = q.mean(0); i = TP.query(c0)[1]; A2 = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) / 2; e = np.concatenate([np.linspace(a, b_, 4) for a, b_ in zip(q, np.roll(q, -1, 0))])
     if allr.query(e)[0].min() < 6 or UT.query(c0)[0] < 25 or np.ptp(gnd(q)) > 4 or np.hypot(*(c0 - GN)) < 40: continue
     raise_(q[::-1] if A2 < 0 else q, i, c0, abs(A2), 'commercial' if abs(A2) > 330 else '', 0, e)
+# 강릉역 앞 용지로 건너편: 길과 나란한 칸 (21 × 18 m) 에 건물과 나무를 번갈아 · 주차장 둘레와 나무 섬에도 나무 → build/gntree.npy (9 단계가 심음)
+gr = np.random.default_rng(2010); pu = shapely.unary_union(PARK); gt = []; fd = np.array([.62, .785]); fd /= np.hypot(*fd); fs = np.array([-fd[1], fd[0]]); FB = []; nf_ = 0
+okp = lambda p, m: RT.query(p)[0] > m and allr.query(p)[0] > 9 and np.hypot(*(p - GN)) > 45
+for F in GN_FILL:
+    c_ = np.array(F.centroid.coords[0])
+    for a in range(-14, 15):
+        for e_ in range(-14, 15):
+            p = c_ + fd * a * 21 + fs * e_ * 18
+            if not F.contains(shapely.geometry.Point(p)): continue
+            w, d = gr.uniform(11, 17), gr.uniform(9, 13); q = np.array([p + fd * u * w / 2 + fs * v * d / 2 for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+            if gr.random() < .68 and F.buffer(2).contains(Polygon(q)) and okp(p, d / 2 + 3) and np.ptp(gnd(q)) < 3.5:
+                A2 = np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) / 2; e = np.concatenate([np.linspace(x, y_, 4) for x, y_ in zip(q, np.roll(q, -1, 0))]); raise_(q[::-1] if A2 < 0 else q, TP.query(p)[1], p, abs(A2), 'commercial' if gr.random() < .35 else '', 0, e); FB.append(Polygon(q)); nf_ += 1
+            gt += [p + fd * gr.uniform(-9, 9) + fs * v for v in (-9, 9)]; gt += [p + fd * 10.5 + fs * gr.uniform(-5, 5)]
+gt += [np.array(L.interpolate(s_).coords[0]) for q in PARK for L in [q.buffer(1.8).exterior] for s_ in np.arange(5, L.length, 11.5)]; bx0, bz0, bx1, bz1 = GN_LAWN.bounds
+gt += [v for v in np.stack([gr.uniform(bx0, bx1, 60), gr.uniform(bz0, bz1, 60)], 1) if GN_LAWN.contains(shapely.geometry.Point(v))]; fb_ = shapely.unary_union(FB).buffer(2.6) if FB else Polygon(); keep_ = []
+for v in gt:
+    if okp(v, 5) and not fb_.contains(shapely.geometry.Point(v)) and not pu.contains(shapely.geometry.Point(v)) and all(np.hypot(*(v - k_)) > 5.5 for k_ in keep_): keep_.append(v)
+np.save(os.path.join(OUT, 'gntree.npy'), np.array(keep_)); print('용지로 건너편 건물', nf_, '· 둘레 나무', len(keep_))
 # 읍내의 빈 길가: 실제 건물이 모인 곳 (반경 170 m 안 25 채 넘음) 의 실제 도로를 따라 어림으로 채움
 real_n = nb_; RB_ = np.array(bx); RC = cKDTree(RB_[:, :2]); put_ = {}
 def hit(p, r):                                            # 이미 선 건물과 겹치는가 (16 m 칸으로 찾음)
@@ -669,7 +687,7 @@ for j in rng.permutation(np.nonzero((dn > 25) & (rinf[:, 3] >= 3.6))[0]):
     i, tx, tz, wd = rinf[j]; t = np.array([tx, tz]); n_ = np.array([tz, -tx]); mid = dn[j] > 70
     for s_ in (-1, 1):
         w, d = (rng.uniform(10, 17), rng.uniform(9, 13)) if mid and wd >= 5 else (rng.uniform(8, 12), rng.uniform(7, 9)); p = RP_[j] + n_ * s_ * (wd / 2 + 1.8 + d / 2); q = np.array([p + t * a * w / 2 + n_ * b_ * d / 2 for a, b_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-        if hit(p, np.hypot(w, d) * .43) or RT.query(p)[0] < d / 2 + 1.5 or allr.query(p)[0] < 13 or wetp(p) or WT_.query(p)[0] < 9 or np.ptp(gnd(q)) > 2.6: continue
+        if pu.distance(shapely.geometry.Point(p)) < 8 or GN_LAWN.contains(shapely.geometry.Point(p)) or hit(p, np.hypot(w, d) * .43) or RT.query(p)[0] < d / 2 + 1.5 or allr.query(p)[0] < 13 or wetp(p) or WT_.query(p)[0] < 9 or np.ptp(gnd(q)) > 2.6: continue
         if np.sum(q[:, 0] * np.roll(q[:, 1], -1) - np.roll(q[:, 0], -1) * q[:, 1]) < 0: q = q[::-1]
         raise_(q, int(TP.query(p)[1]), p, w * d, 'commercial' if mid and wd >= 7 else '', 0, q); put_.setdefault((int(p[0] // 16), int(p[1] // 16)), []).append((*p, np.hypot(w, d) * .43))
 # 안 보이는 건물은 만들지 않음: 선로 30 m 마다 둘레를 0.5 도로 나누어 가까운 건물부터 지붕선을 쌓고, 그 위로 두 칸 (1 도) 도 못 내미는 건물은 뺌 — 언덕 뒤도 뺌 (눈높이 = 레일 위 5 m · 더 높아서 위층이 보이면 남김)
