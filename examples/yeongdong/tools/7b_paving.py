@@ -28,7 +28,7 @@ R = np.array(R); shapely.prepare(R); st = shapely.STRtree(R); ij = []
 for p in R:
     x0, z0, x1, z1 = p.bounds; jj, ii = [v.ravel() for v in np.meshgrid(np.arange(int((x0 - GX0) // CELL), int((x1 - GX0) // CELL) + 1), np.arange(int((z0 - GZ0) // CELL), int((z1 - GZ0) // CELL) + 1))]; ij.append(np.c_[ii, jj])
 ij = np.unique(np.concatenate(ij), axis=0); X, Z_ = ij[:, 1] * CELL + GX0, ij[:, 0] * CELL + GZ0; cg = np.c_[X + CELL / 2, Z_ + CELL / 2]; dq, iq = T.query(cg); bx = shapely.box(X, Z_, X + CELL, Z_ + CELL)
-inn = np.zeros(len(ij), bool); inn[st.query(shapely.points(cg), 'intersects')[0]] = True; pts = cg[inn & (dq < 1900)]                       # 칠할 자리
+inn = np.zeros(len(ij), bool); inn[st.query(shapely.points(cg), 'intersects')[0]] = True; b2 = ij // 2; ub, iv, nb = np.unique(b2[inn & (dq < 1900)], axis=0, return_inverse=True, return_counts=True); ub = ub[nb >= 3]; pts = np.c_[(ub[:, 1] * 2 + 1) * CELL + GX0, (ub[:, 0] * 2 + 1) * CELL + GZ0]      # 칠할 자리 (16 m 칸의 4 분의 3 이상이 보도블록)
 gul = K[iq] == (2 if K.dtype.kind in 'iu' else 'T'); sel = (dq < 230) & ~gul; ij, bx, X, Z_, iq = ij[sel], bx[sel], X[sel], Z_[sel], iq[sel]; whole = np.zeros(len(ij), bool); whole[st.query(bx, 'within')[0]] = True; tri = collections.defaultdict(list)
 C4 = [np.c_[X + a * CELL, Z_ + e * CELL] for a, e in ((0, 0), (1, 0), (0, 1), (1, 1))]; hh = [H[ij[:, 0] + e, ij[:, 1] + a] for a, e in ((0, 0), (1, 0), (0, 1), (1, 1))]; seg = iq // 100
 def emit(t, cell, up):                                                # t (n, 3, 2) · 칸 번호 · 위쪽 삼각형인가 → 높이 · 그림 자리

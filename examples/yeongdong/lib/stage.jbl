@@ -185,8 +185,8 @@ int seen = 0;                         // 그림을 읽었음
 list btn = ["mbase", "mall", "mnone"];
 list btnT = ["처음대로", "모두 섬", "모두 통과"];
 list mark = ["중앙선", "태백선", "삼척선", "옛 황지본선", "동   해"];
-list markX = [-528, 98, 52, -343, 392];
-list markY = [196, 52, -196, 74, -212];
+list markX = [-528, 98, 56, -206, 215];
+list markY = [196, 52, -96, 40, -206];
 
 func pic(string id, float x, float y, float w, float h, string f){         // 그림은 두 배 크기로 그려 둠
     oje.setObject([x, y], id, [w, h], "#ffffff");
@@ -255,7 +255,7 @@ func lay(){
         oje.setText([-472 + (k - 1) * 206, -267], btnT[k], btn[k] + "t", 20, false, "#4a3626");
         k += 1;
     }
-    pic("mdir", 166, -268, 230, 52, "btn.png");
+    oje.setObject([166, -268], "mdir", [230, 52], "#ffffff");
     mag.setObjTexture("mdir", "btn.png", [0, 0], [380, 104]);
     can.setasButton("mdir");
     oje.setText([164, -267], " ", "mdirt", 20, false, "#4a3626");
