@@ -228,17 +228,19 @@ print('철교 밑 길을 판 칸', cut_)
 g_ = len(P) - 6; t_ = P[g_ + 2] - P[g_ - 2]; t_ /= np.hypot(*t_); XX_, ZZ_ = np.meshgrid(X, ZZ[:int((P[g_][1] + 260 - GZ0) / CELL)]); e_ = (XX_ - P[g_][0]) * t_[0] + (ZZ_ - P[g_][1]) * t_[1]; o_ = -(XX_ - P[g_][0]) * t_[1] + (ZZ_ - P[g_][1]) * t_[0]      # 강릉역 앞마당: 평평하게 · 둘레 40 m 는 완만하게 이음
 w_ = np.clip(1 - np.hypot(np.maximum(np.abs(e_) - 48, 0), np.maximum(o_ - 88, 0)) / 40, 0, 1) * np.clip((o_ - 15) / 5, 0, 1); w_ = w_ * w_ * (3 - 2 * w_); n_ = len(XX_); print('강릉역 앞마당을 고름 %.1f m 까지' % np.abs((H[:n_] - Z[g_] + .6)[w_ > .5]).max()); H[:n_] = H[:n_] * (1 - w_) + (Z[g_] - .6) * w_; del XX_, ZZ_, e_, o_, w_
 # ── 마무리: 고른 길과 선로 사이의 비탈은 이웃과 섞어 톱니를 없애고, 선로가 지나는 칸의 네 모서리는 레일보다 낮게 (땅이 침목 위로 솟지 않게)
-ii = np.argwhere(nd.binary_dilation(RM, iterations=2)); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_ = cKDTree(P).query(q, distance_upper_bound=55)[0]; ii = ii[(d_ < 55) & (d_ > 5)]; del RM
+ii = np.argwhere(nd.binary_dilation(RM, iterations=2)); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = cKDTree(P).query(q, distance_upper_bound=55); kb_ = np.r_[nd.binary_dilation(K == 'B', iterations=5), False]; ii = ii[(d_ < 55) & (d_ > 5) & ~kb_[j_]]; del RM
 for _ in range(3):
     a, b_ = ii[:, 0], ii[:, 1]; H[a, b_] = H[a, b_] * .34 + (H[a - 1, b_] + H[a + 1, b_] + H[a, b_ - 1] + H[a, b_ + 1]) * .165
 C_ = main_curve(P); f_ = np.arange(len(C_)) * (len(P) - 1) / (len(C_) - 1); bore = nd.binary_dilation(K == 'T', iterations=2); on = (K[np.clip(np.round(f_).astype(int), 0, len(P) - 1)] == '') & ~bore[np.clip(np.round(f_).astype(int), 0, len(P) - 1)]
 t_ = np.gradient(C_, axis=0); t_ /= np.hypot(*t_.T)[:, None]; n_ = np.c_[t_[:, 1], -t_[:, 0]]; z_ = np.interp(f_, np.arange(len(P)), Z)
+f_y = os.path.join(PRJ, 'data', 'yards.json')                   # 측선은 7 단계에서 조금 옮겨지므로, 지난번에 놓은 마지막 자리도 함께 (처음 구울 때는 없음 → 한 번 더 구우면 맞음)
+if os.path.exists(f_y): y_ = np.array(json.load(open(f_y)), float).reshape(-1, 10); y_ = y_[y_[:, 1] == json.load(open(os.path.join(PRJ, 'data', 'yardkind.json'))).index('siding') + 1]; a_ = np.radians(y_[:, 5]); sd_ = np.concatenate([sd_] + [np.c_[y_[:, 2] + np.sin(a_) * f, y_[:, 4] + np.cos(a_) * f, y_[:, 3]] for f in (-3.6, 0, 3.6)])
 sb = ~bore[cKDTree(P).query(sd_[:, :2])[1]]; pts = [np.c_[(C_ + n_ * x)[on], z_[on]] for x in (-2.2, -1.1, 0, 1.1, 2.2)] + [np.c_[sd_[sb, 0] + dx, sd_[sb, 1] + dz, sd_[sb, 2]] for dx in (-1.6, 0, 1.6) for dz in (-1.6, 0, 1.6)]
 pts = np.concatenate(pts); h0 = H.copy()
 for _ in range(4):                                        # 땅 면이 실제로 노반 윗면보다 높은 자리의 칸만
     x_, y_ = (pts[:, 0] - GX0) / CELL, (pts[:, 1] - GZ0) / CELL; c_, r_ = x_.astype(int), y_.astype(int); u, v = x_ - c_, y_ - r_; A_, B_, C1, D_ = H[r_, c_], H[r_, c_ + 1], H[r_ + 1, c_], H[r_ + 1, c_ + 1]
     b_ = np.where(u + v <= 1, A_ + u * (B_ - A_) + v * (C1 - A_), D_ + (1 - u) * (C1 - D_) + (1 - v) * (B_ - D_)) > pts[:, 2] - .3
-    for a, e_, w_ in ((0, 0, (1 - u) * (1 - v)), (0, 1, u * (1 - v)), (1, 0, (1 - u) * v), (1, 1, u * v)): m_ = b_ & (w_ > .02); np.minimum.at(H, (r_[m_] + a, c_[m_] + e_), (pts[m_, 2] - .42).astype(H.dtype))
+    for a, e_, w_ in ((0, 0, (1 - u) * (1 - v)), (0, 1, u * (1 - v)), (1, 0, (1 - u) * v), (1, 1, u * v)): m_ = b_ & (w_ > .02); np.minimum.at(H, (r_[m_] + a, c_[m_] + e_), (pts[m_, 2] - .45).astype(H.dtype))
 print('선로 위로 솟은 땅 점을 누름', int((h0 > H + .02).sum()), '최대 %.2f' % (h0 - H).max()); del h0, pts
 H = np.clip(H, 0, HMAX - 1); 
 wnear = np.zeros(H.shape, bool)                                         # 물은 선로에서 700 m 까지만
