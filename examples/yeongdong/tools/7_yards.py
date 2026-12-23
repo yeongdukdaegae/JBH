@@ -730,7 +730,7 @@ rl_ = [LineString(P[a:b_]) for a, b_ in zip(BRK, BRK[1:]) if b_ - a > 1]; BLK = 
 FM = []
 for f in (f for f in feats('p_farm.geojson') if f['properties']['cls'] == 'farmland'):
     g = f['geometry']; FM += [Polygon(warp(xz(c[0]))).buffer(0) for c in (g['coordinates'] if g['type'] == 'MultiPolygon' else [g['coordinates']]) if len(c[0]) > 3]
-FM = unary_union(FM) if FM else Polygon(); gz_, gx_ = np.gradient(nd.gaussian_filter(H, 1), CELL); SL = np.hypot(gx_, gz_); del gz_, gx_; cl = lambda q: SL[np.clip(((q[:, 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[:, 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1)]
+FM = (unary_union(FM) if FM else Polygon()).difference(shapely.geometry.Point(P[-1]).buffer(1300)); gz_, gx_ = np.gradient(nd.gaussian_filter(H, 1), CELL); SL = np.hypot(gx_, gz_); del gz_, gx_; cl = lambda q: SL[np.clip(((q[:, 1] - GZ0) / CELL).round().astype(int), 0, H.shape[0] - 1), np.clip(((q[:, 0] - GX0) / CELL).round().astype(int), 0, H.shape[1] - 1)]
 def grid_(f, d): a, b_, c, e = f.bounds; q = np.stack(np.meshgrid(np.arange(a + d / 2, c, d), np.arange(b_ + d / 2, e, d)), -1).reshape(-1, 2); return q[shapely.contains_xy(f, q)] if len(q) else q
 area = []; nb = [0, 0]
 for f in BLK:
@@ -743,7 +743,7 @@ if area: FM = FM.difference(unary_union(area).buffer(.1))
 road_u = unary_union([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL if TP.query(np.array(l.centroid.coords[0]))[0] < 1500])
 open(os.path.join(OUT, 'fields.wkt'), 'w').write(FM.wkt); open(os.path.join(OUT, 'roads.wkt'), 'w').write(unary_union([l.buffer(w / 2 + .1, cap_style='flat', join_style='mitre') for l, w in WL]).wkt)      # 논밭 자리 → 8 단계가 피해서 나무를 심음
 for f in getattr(FM.difference(road_u), 'geoms', [FM]):
-    if f.geom_type == 'Polygon' and f.area > 500 and TP.query(np.array(f.centroid.coords[0]))[0] < 700: area.append(f); nb[1] += 1
+    if f.geom_type == 'Polygon' and f.area > 500 and np.hypot(*(np.array(f.centroid.coords[0]) - P[-1])) > 1300 and TP.query(np.array(f.centroid.coords[0]))[0] < 700: area.append(f); nb[1] += 1
 stop = [shapely.box(x - w, z - w, x + w, z + w) for x, z, w in HX.tolist()] + [Polygon(q).buffer(5) for q in wat if len(q) > 3 and TP.query(q[0])[0] < 1500]; stop_t = shapely.STRtree(stop); PDY = []; npd = 0; pr2 = np.random.default_rng(71); road_t = shapely.STRtree([l.buffer(w / 2 + .9, cap_style='flat', join_style='mitre') for l, w in WL]); pcl = []
 for f in area:
     f = f.buffer(0); near_ = [road_t.geometries[k] for k in road_t.query(f)] + [stop[k].buffer(2) for k in stop_t.query(f)]; f = f.difference(unary_union(near_)) if near_ else f; r_ = np.array(f.minimum_rotated_rectangle.exterior.coords) if f.area > 200 else None
