@@ -42,8 +42,9 @@ for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.
 # 선로 사이의 잔자갈 (4 m · 돌 2 ~ 4 cm): 땅의 겹으로 칠하므로 그림 한 장 (images/gravel.jpg) · 밟혀 다져진 흙빛이 섞임
 r = np.random.default_rng(61); S = r.random((15000, 2)) * M; e, jj = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); sh = r.normal(0, 1, len(S)); hue = r.random(len(S)); C = np.array([186, 183, 177]) + sh[:, None] * 30 + np.where(hue[:, None] < .22, [14, 3, -9], np.where(hue[:, None] > .85, [-9, -4, 3], 0))
 a = C[jj[:, 0]].reshape(M, M, 3) * (.3 + .7 * np.clip(e / 3.2, 0, 1))[..., None] * (1 + .012 * nz(M, 70, seed=62) + .04 * nz(M, 1, seed=63))[..., None]; du = np.clip(nz(M, 9, seed=64) * .04 + .07, 0, .2)[..., None]; a = a * (1 - du) + np.array([150, 147, 140]) * du
-b_ = np.asarray(Image.open(f'{O}/ballast.jpg').convert('RGB')).reshape(-1, 3).mean(0) * (.95, .955, .97) * 1.03; a = (a - a.reshape(-1, 3).mean(0)) * .9 + b_      # 노반 자갈과 같은 빛깔로
-Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{P}/images/gravel.jpg', quality=88)
+# 노반과 같은 자갈 그림 · 같은 배율 (3.5 m). 땅의 겹에는 요철 그림이 없어 왼쪽 위 빛의 음영을 그림에 옅게 얹음 · GT = 화면에서 잰 노반 빛깔에 맞춘 배율
+GT = (.87, .885, .92); a = np.asarray(Image.open(f'{O}/ballast.jpg').convert('RGB')).astype(float); n_ = np.asarray(Image.open(f'{O}/ballast_n.jpg').convert('RGB').resize(a.shape[1::-1])).astype(float) / 127.5 - 1
+a = a * np.clip(1 + .55 * (n_[..., 0] * -.6 + n_[..., 1] * .6), .45, 1.5)[..., None] * GT; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{P}/images/gravel.jpg', quality=88)
 # 강가 자갈 (7 m · 둥근 돌 8 ~ 40 cm 사이를 잔돌이 메움) → images/cobble.jpg · 숲 바닥 (5 m · 여름: 묵은 낙엽 위의 풀과 어린잎) → images/litter.jpg
 def stones(n, seed, col, sd, k, gap):
     r = np.random.default_rng(seed); S = r.random((n, 2)) * M; e, j = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); C = np.array(col) + r.normal(0, sd, n)[:, None] + r.normal(0, sd * .18, (n, 3)); return C[j[:, 0]].reshape(M, M, 3) * (gap + (1 - gap) * np.clip(e / k, 0, 1) ** .6)[..., None], e, r.random(n)[j[:, 0]].reshape(M, M)
