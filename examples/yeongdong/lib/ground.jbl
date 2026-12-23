@@ -57,7 +57,7 @@ func land(){
     tra.addLayer("land", 2, "images/canopy.jpg", 90);         // 숲 — 그림 한 장이 90 m (수관 4 ~ 9 m)
     tra.setLayerRule("land", 2, [21, 1400], [9, 90]);         // 9 도보다 가파르면 숲 (골짜기 바닥은 들)
     tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clears)
-    tra.addLayer("land", 5, "images/gravel.jpg", 3.5);          // 선로와 선로 사이의 잔자갈 — 붓으로만 칠함 (풀도 함께 빠짐)
+    tra.addLayer("land", 5, "images/gravel.jpg", 10.5);          // 선로와 선로 사이의 잔자갈 — 붓으로만 칠함 (풀도 함께 빠짐)
     tra.addLayer("land", 6, "images/cobble.jpg", 7);          // 산속 강의 자갈밭 — 붓으로만
     tra.addLayer("land", 3, "images/paddy.jpg", 300);        // 먼 들의 논배미 — 위성 토지피복이 농경지인 곳에 붓으로만
     tra.addLayer("land", 7, "images/litter.jpg", 5);          // 선로 옆 숲 비탈의 숲 바닥 (숲 그림은 가까이에서 뭉개짐) — 붓으로만

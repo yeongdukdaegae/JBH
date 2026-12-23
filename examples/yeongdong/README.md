@@ -2,7 +2,7 @@
 
 7400호대 + 발전차 + 클래식 무궁화 객차 2량, 맨 뒤 객차에서 보는 주행. 실행: `jaw .`
 
-굽는 순서 (자료를 바꿀 때만): `1_fetch.py` → `2_qgis.py` (QGIS 파이썬 · 여기서는 python3.12) → `3_bake.py` → `7_yards.py` → `6_ri.py` → `8_woods.py` (낮은 산의 숲 · 선로 둘레 나무 · 먼 논 · 노반 가장자리). 그림은 `4_textures.py`, 모델은 `4b_surfaces.py` (재질 그림: 요철 · 거칠기) → `5_models.py` → `7_yards.py`.
+굽는 순서 (자료를 바꿀 때만): `1_fetch.py` → `2_qgis.py` (QGIS 파이썬 · 여기서는 python3.12) → `3_bake.py` → `7_yards.py` → `6_ri.py` → `8_woods.py` (낮은 산의 숲 · 선로 둘레 나무 · 먼 논 · 노반 가장자리) → `9_gravel.py` (구내 자갈 면). 그림은 `4_textures.py`, 모델은 `4b_surfaces.py` (재질 그림: 요철 · 거칠기) → `5_models.py` → `7_yards.py`.
 
 - 자료: 노선 · 건물 · 도로 · 승강장 = Overture Maps / © OpenStreetMap contributors (ODbL) · 높이 = AWS Terrain Tiles · 숲 자리 = ESA WorldCover 2021 (CC BY 4.0, Overture land_cover)
 - 어림: 길가를 채운 건물 3500 채와 민가 471 채, 건물 높이와 색 대부분, 논밭의 배미 모양과 작물 (자리는 샛길로 둘러싸인 들과 자료의 농경지), 선탄장 · 시멘트 공장 자리, 역사 생김새, 제한 속도와 정차 시간

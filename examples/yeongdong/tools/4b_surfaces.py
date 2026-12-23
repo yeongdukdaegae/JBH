@@ -34,17 +34,22 @@ g = nd.gaussian_filter(np.abs(nz(N, 4, seed=27)), 1, mode='wrap'); put('skin', 2
 t = nz(N, 5, 160, 28) + .5 * nz(N, 1.2, 60, 29); put('wood', 214 + 13 * t + 4 * nz(N, 60, seed=30), t, .1, .42 + .04 * t)
 # 콘크리트 (2 m): 얼룩 · 기포 구멍 · 물 흐른 자국
 p = nz(N, 1.5, seed=31); hole = np.clip(p - 2.5, 0, 1.2); m = 214 + 11 * nz(N, 55, seed=32) + 6 * nz(N, 8, seed=33) + 5 * nz(N, .8, seed=34) + 7 * nz(N, 7, 130, 35) - 62 * hole; put('conc', m, .7 * nz(N, 1.2, seed=36) + .8 * nz(N, 6, seed=37) - 5 * hole, .45, .9 + .04 * nz(N, 20, seed=38))
-# 자갈 (3.5 m · 돌 4 ~ 7 cm): 돌마다 색 · 기울기 · 둥근 어깨 · 사이는 어두운 틈
-r = np.random.default_rng(39); M = 1024; S = r.random((3300, 2)) * M; T = cKDTree(S, boxsize=M); yy, xx = np.mgrid[0:M, 0:M]; q = np.c_[xx.ravel(), yy.ravel()] + np.c_[(1.1 * nz(M, 4, seed=40)).ravel(), (1.1 * nz(M, 4, seed=41)).ravel()]; dd, jj = T.query(q % M, k=2); e = (dd[:, 1] - dd[:, 0]).reshape(M, M); j = jj[:, 0].reshape(M, M)
-sh = r.normal(0, 1, len(S)); ti = r.normal(0, .55, (len(S), 2)); of = (q % M - S[jj[:, 0]] + M / 2) % M - M / 2; tilt = (of * ti[jj[:, 0]]).sum(1).reshape(M, M); dome = np.clip(e / 6.5, 0, 1) ** .55; hue = r.random(len(S)); C = np.array([[176, 172, 165], [188, 178, 162], [158, 160, 163], [170, 152, 134]])[np.searchsorted([.45, .7, .92], hue)] * (1 + .15 * sh[:, None])
-a = C[j] * (.16 + .84 * np.clip(e / 4.2, 0, 1))[..., None] * (1 + .055 * nz(M, 1.2, seed=42) + .05 * nz(M, 90, seed=43))[..., None]; put('ballast', a, dome * 7.5 + tilt * dome * .55 + .5 * nz(M, 1.3, seed=44), .5, q=84)
+# 자갈 (3.5 m · 돌 3 ~ 8 cm): 각진 돌 (면 열 개로 깎은 볼록한 덩이) 을 실제로 겹겹이 쌓아 가장 위의 돌만 남김 → 높이 · 틈의 그늘 · 돌마다 다른 색
+r = np.random.default_rng(39); M = 1024; hz = np.full((M, M), -30.); sid = np.zeros((M, M), int); nS = 19000; yy, xx = np.mgrid[0:M, 0:M]; hue = r.random(nS); sh = r.normal(0, 1, nS)
+C = np.array([[166, 163, 158], [178, 173, 163], [150, 151, 153], [156, 144, 131], [124, 122, 121]])[np.searchsorted([.42, .66, .86, .95], hue)] * (1 + .1 * sh[:, None])
+for k in range(nS):
+    R = r.uniform(5, 11.5) if k % 5 else r.uniform(3, 5); cx, cy = r.random(2) * M; w = int(R * 1.5) + 1; ix, iy = np.arange(int(cx) - w, int(cx) + w + 1), np.arange(int(cy) - w, int(cy) + w + 1); u, v = np.meshgrid(ix - cx, iy - cy); an = np.arange(9) * 2 * np.pi / 9 + r.uniform(-.3, .3, 9); el = r.uniform(.12, .75, 9)
+    d_ = R * r.uniform(.72, 1.05, 9); pl = np.min([(d_[m] - u * np.cos(an[m]) - v * np.sin(an[m])) / np.tan(el[m] + .12) for m in range(9)], 0); tx, ty = r.normal(0, .28, 2); h_ = np.minimum(pl, R * r.uniform(.35, .7) + tx * u + ty * v) + r.uniform(-4, 4) - 9 * (k < nS * .5); t_ = np.ix_(iy % M, ix % M); ok = (pl > 0) & (h_ > hz[t_]); hz[t_] = np.where(ok, h_, hz[t_]); sid[t_] = np.where(ok, k, sid[t_])
+hz = np.maximum(hz, -12); ao = np.clip(.70 + .05 * (hz - nd.gaussian_filter(hz, 7, mode='wrap')), .3, 1.1) * np.clip(.8 + .05 * (hz - nd.gaussian_filter(hz, 2.5, mode='wrap')) * 2, .5, 1.12)
+a = C[sid] * ao[..., None] * (1 + .06 * nz(M, 1, seed=42) + .04 * nz(M, 5, seed=43))[..., None]; a *= 119 / a.mean(); put('ballast', a, nd.gaussian_filter(hz, .6, mode='wrap') * 1.0, .5, q=86)
 for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS).save(f'{O}/ballast5{x}.jpg', quality=78)
-# 선로 사이의 잔자갈 (4 m · 돌 2 ~ 4 cm): 땅의 겹으로 칠하므로 그림 한 장 (images/gravel.jpg) · 밟혀 다져진 흙빛이 섞임
-r = np.random.default_rng(61); S = r.random((15000, 2)) * M; e, jj = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); sh = r.normal(0, 1, len(S)); hue = r.random(len(S)); C = np.array([186, 183, 177]) + sh[:, None] * 30 + np.where(hue[:, None] < .22, [14, 3, -9], np.where(hue[:, None] > .85, [-9, -4, 3], 0))
-a = C[jj[:, 0]].reshape(M, M, 3) * (.3 + .7 * np.clip(e / 3.2, 0, 1))[..., None] * (1 + .012 * nz(M, 70, seed=62) + .04 * nz(M, 1, seed=63))[..., None]; du = np.clip(nz(M, 9, seed=64) * .04 + .07, 0, .2)[..., None]; a = a * (1 - du) + np.array([150, 147, 140]) * du
-# 노반과 같은 자갈 그림 · 같은 배율 (3.5 m). 땅의 겹에는 요철 그림이 없어 왼쪽 위 빛의 음영을 그림에 옅게 얹음 · GT = 화면에서 잰 노반 빛깔에 맞춘 배율
-GT = (.87, .885, .92); a = np.asarray(Image.open(f'{O}/ballast.jpg').convert('RGB')).astype(float); n_ = np.asarray(Image.open(f'{O}/ballast_n.jpg').convert('RGB').resize(a.shape[1::-1])).astype(float) / 127.5 - 1
-a = a * np.clip(1 + .55 * (n_[..., 0] * -.6 + n_[..., 1] * .6), .45, 1.5)[..., None] * GT; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{P}/images/gravel.jpg', quality=88)
+# 선로 사이의 자갈 바닥 (10.5 m): 노반과 같은 자갈을 3 x 3 으로 깔고, 멀리서도 매끈해 보이지 않게 흙먼지 · 기름때 · 밟힌 자리의 큰 얼룩을 얹음. 땅의 겹에는 요철 그림이 없어 햇빛 음영을 그림에 넣음 · GT = 화면에서 잰 노반 빛깔에 맞춘 배율
+GT = (.87, .885, .92); G = 2049; q = G // 3; im_ = lambda n: np.tile(np.asarray(Image.open(f'{O}/{n}.jpg').convert('RGB').resize((q, q), Image.LANCZOS)).astype(float), (3, 3, 1)); a, n_ = im_('ballast'), im_('ballast_n') / 127.5 - 1
+m1, m2, m3 = nz(G, 95, seed=64), nz(G, 38, seed=65), nz(G, 14, seed=66)
+a = a * (1 + .1 * m1 + .1 * m2 + .08 * m3)[..., None]; du = np.clip(.22 * m1 + .16 * nz(G, 30, seed=67) - .1, 0, .5)[..., None]; a = a * (1 - du) + np.array([140, 126, 106]) * (.75 + .25 * a / 119) * du; oil = np.clip(nz(G, 45, seed=68) * .3 + .12 * m3 - .38, 0, .5)[..., None]; a = a * (1 - oil) + np.array([62, 58, 55]) * oil
+a = a / a.mean() * 119; o_ = lambda v, n: Image.fromarray(np.clip(v, 0, 255).astype(np.uint8)).resize((2048, 2048), Image.LANCZOS).save(n, quality=84)
+o_(a, f'{O}/gravel_c.jpg'); o_((n_ + 1) * 127.5, f'{O}/gravel_n.jpg')      # 자갈 면 (9 단계) 이 쓰는 그림 · 요철
+o_(a * np.clip(1 + .9 * (n_[..., 0] * -.6 + n_[..., 1] * .6), .4, 1.6)[..., None] * GT, f'{P}/images/gravel.jpg')
 # 강가 자갈 (7 m · 둥근 돌 8 ~ 40 cm 사이를 잔돌이 메움) → images/cobble.jpg · 숲 바닥 (5 m · 여름: 묵은 낙엽 위의 풀과 어린잎) → images/litter.jpg
 def stones(n, seed, col, sd, k, gap):
     r = np.random.default_rng(seed); S = r.random((n, 2)) * M; e, j = cKDTree(S, boxsize=M).query(np.c_[xx.ravel(), yy.ravel()], k=2); e = (e[:, 1] - e[:, 0]).reshape(M, M); C = np.array(col) + r.normal(0, sd, n)[:, None] + r.normal(0, sd * .18, (n, 3)); return C[j[:, 0]].reshape(M, M, 3) * (gap + (1 - gap) * np.clip(e / k, 0, 1) ** .6)[..., None], e, r.random(n)[j[:, 0]].reshape(M, M)
