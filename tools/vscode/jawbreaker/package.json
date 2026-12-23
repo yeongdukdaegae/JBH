@@ -2,75 +2,421 @@
   "name": "jawbreaker",
   "displayName": "JawBreaker for VS Code",
   "description": "%description%",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "jawbreaker",
   "license": "Apache-2.0",
   "icon": "media/icon.png",
-  "repository": { "type": "git", "url": "https://github.com/yeongdukdaegae/JBH" },
-  "engines": { "vscode": "^1.85.0" },
-  "categories": ["Programming Languages", "Snippets", "Linters"],
-  "keywords": ["JawBreaker", "jb", "jbl", "game engine"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yeongdukdaegae/JBH"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Linters",
+    "Themes"
+  ],
+  "keywords": [
+    "JawBreaker",
+    "jb",
+    "jbl",
+    "game engine"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["workspaceContains:**/*.jbs"],
+  "activationEvents": [
+    "workspaceContains:**/*.jbs"
+  ],
   "contributes": {
     "languages": [
       {
         "id": "jawbreaker",
-        "aliases": ["JawBreaker", "jb"],
-        "extensions": [".jb", ".jbl"],
+        "aliases": [
+          "JawBreaker",
+          "jb"
+        ],
+        "extensions": [
+          ".jb",
+          ".jbl"
+        ],
         "configuration": "./language-configuration.json",
-        "icon": { "light": "./media/file.svg", "dark": "./media/file.svg" }
+        "icon": {
+          "light": "./media/file.svg",
+          "dark": "./media/file.svg"
+        }
       },
       {
         "id": "jbs",
-        "aliases": ["JawBreaker Project", "jbs"],
-        "extensions": [".jbs"],
+        "aliases": [
+          "JawBreaker Project",
+          "jbs"
+        ],
+        "extensions": [
+          ".jbs"
+        ],
         "configuration": "./language-configuration-jbs.json",
-        "icon": { "light": "./media/file.svg", "dark": "./media/file.svg" }
+        "icon": {
+          "light": "./media/file.svg",
+          "dark": "./media/file.svg"
+        }
       }
     ],
     "grammars": [
-      { "language": "jawbreaker", "scopeName": "source.jawbreaker", "path": "./syntaxes/jawbreaker.tmLanguage.json" },
-      { "language": "jbs", "scopeName": "source.jbs", "path": "./syntaxes/jbs.tmLanguage.json" }
+      {
+        "language": "jawbreaker",
+        "scopeName": "source.jawbreaker",
+        "path": "./syntaxes/jawbreaker.tmLanguage.json"
+      },
+      {
+        "language": "jbs",
+        "scopeName": "source.jbs",
+        "path": "./syntaxes/jbs.tmLanguage.json"
+      }
     ],
-    "snippets": [{ "language": "jawbreaker", "path": "./snippets/jawbreaker.json" }],
+    "snippets": [
+      {
+        "language": "jawbreaker",
+        "path": "./snippets/jawbreaker.json"
+      }
+    ],
     "commands": [
-      { "command": "jawbreaker.run", "title": "%cmd.run%", "category": "JawBreaker", "icon": "$(play)" },
-      { "command": "jawbreaker.check", "title": "%cmd.check%", "category": "JawBreaker", "icon": "$(check)" },
-      { "command": "jawbreaker.newProject", "title": "%cmd.newProject%", "category": "JawBreaker" },
-      { "command": "jawbreaker.openDocs", "title": "%cmd.openDocs%", "category": "JawBreaker", "icon": "$(book)" },
-      { "command": "jawbreaker.outline", "title": "%cmd.outline%", "category": "JawBreaker" },
-      { "command": "jawbreaker.setTarget", "title": "%cmd.setTarget%", "category": "JawBreaker" },
-      { "command": "jawbreaker.build", "title": "%cmd.build%", "category": "JawBreaker" }
+      {
+        "command": "jawbreaker.run",
+        "title": "%cmd.run%",
+        "category": "JawBreaker",
+        "icon": "$(play)"
+      },
+      {
+        "command": "jawbreaker.check",
+        "title": "%cmd.check%",
+        "category": "JawBreaker",
+        "icon": "$(check)"
+      },
+      {
+        "command": "jawbreaker.newProject",
+        "title": "%cmd.newProject%",
+        "category": "JawBreaker"
+      },
+      {
+        "command": "jawbreaker.openDocs",
+        "title": "%cmd.openDocs%",
+        "category": "JawBreaker",
+        "icon": "$(book)"
+      },
+      {
+        "command": "jawbreaker.outline",
+        "title": "%cmd.outline%",
+        "category": "JawBreaker"
+      },
+      {
+        "command": "jawbreaker.setTarget",
+        "title": "%cmd.setTarget%",
+        "category": "JawBreaker"
+      },
+      {
+        "command": "jawbreaker.build",
+        "title": "%cmd.build%",
+        "category": "JawBreaker"
+      }
     ],
     "menus": {
       "editor/title": [
-        { "command": "jawbreaker.run", "when": "editorLangId == jawbreaker || editorLangId == jbs", "group": "navigation@1" },
-        { "command": "jawbreaker.check", "when": "editorLangId == jawbreaker || editorLangId == jbs", "group": "navigation@2" }
+        {
+          "command": "jawbreaker.run",
+          "when": "editorLangId == jawbreaker || editorLangId == jbs",
+          "group": "navigation@1"
+        },
+        {
+          "command": "jawbreaker.check",
+          "when": "editorLangId == jawbreaker || editorLangId == jbs",
+          "group": "navigation@2"
+        }
       ],
       "commandPalette": [
-        { "command": "jawbreaker.run", "when": "jawbreaker.inProject" },
-        { "command": "jawbreaker.check", "when": "jawbreaker.inProject" },
-        { "command": "jawbreaker.outline", "when": "jawbreaker.inProject" },
-        { "command": "jawbreaker.build", "when": "jawbreaker.inProject" }
+        {
+          "command": "jawbreaker.run",
+          "when": "jawbreaker.inProject"
+        },
+        {
+          "command": "jawbreaker.check",
+          "when": "jawbreaker.inProject"
+        },
+        {
+          "command": "jawbreaker.outline",
+          "when": "jawbreaker.inProject"
+        },
+        {
+          "command": "jawbreaker.build",
+          "when": "jawbreaker.inProject"
+        }
       ]
     },
     "keybindings": [
-      { "command": "jawbreaker.run", "key": "f5", "when": "editorLangId == jawbreaker && !inDebugMode" },
-      { "command": "jawbreaker.check", "key": "ctrl+shift+b", "mac": "cmd+shift+b", "when": "editorLangId == jawbreaker" }
+      {
+        "command": "jawbreaker.run",
+        "key": "f5",
+        "when": "editorLangId == jawbreaker && !inDebugMode"
+      },
+      {
+        "command": "jawbreaker.check",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "editorLangId == jawbreaker"
+      }
     ],
     "configuration": {
       "title": "JawBreaker",
       "properties": {
-        "jawbreaker.home": { "type": "string", "default": "", "markdownDescription": "%cfg.home%" },
-        "jawbreaker.checkerPath": { "type": "string", "default": "", "markdownDescription": "%cfg.checkerPath%" },
-        "jawbreaker.docLanguage": { "type": "string", "enum": ["auto", "ko", "en", "ja", "zh-CN", "zh-TW"], "default": "auto", "markdownDescription": "%cfg.docLanguage%" },
-        "jawbreaker.target": { "type": "string", "enum": ["exe", "html", "apk", "lite"], "default": "exe", "markdownDescription": "%cfg.target%" },
-        "jawbreaker.checkOnSave": { "type": "boolean", "default": true, "markdownDescription": "%cfg.checkOnSave%" },
-        "jawbreaker.lintOnType": { "type": "boolean", "default": true, "markdownDescription": "%cfg.lintOnType%" },
-        "jawbreaker.structureHints": { "type": "boolean", "default": true, "markdownDescription": "%cfg.structureHints%" }
+        "jawbreaker.home": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.home%"
+        },
+        "jawbreaker.checkerPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "%cfg.checkerPath%"
+        },
+        "jawbreaker.docLanguage": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "ko",
+            "en",
+            "ja",
+            "zh-CN",
+            "zh-TW"
+          ],
+          "default": "auto",
+          "markdownDescription": "%cfg.docLanguage%"
+        },
+        "jawbreaker.target": {
+          "type": "string",
+          "enum": [
+            "exe",
+            "html",
+            "apk",
+            "lite"
+          ],
+          "default": "exe",
+          "markdownDescription": "%cfg.target%"
+        },
+        "jawbreaker.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.checkOnSave%"
+        },
+        "jawbreaker.lintOnType": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.lintOnType%"
+        },
+        "jawbreaker.structureHints": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "%cfg.structureHints%"
+        }
       }
-    }
+    },
+    "configurationDefaults": {
+      "editor.tokenColorCustomizations": {
+        "[*Dark*]": {
+          "textMateRules": [
+            {
+              "scope": [
+                "comment.block.jawbreaker",
+                "comment.line.double-slash.jawbreaker",
+                "comment.line.double-slash.jbs"
+              ],
+              "settings": {
+                "foreground": "#6f6a8a"
+              }
+            },
+            {
+              "scope": [
+                "constant.character.escape.jawbreaker",
+                "variable.other.interpolated.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#ffa66b"
+              }
+            },
+            {
+              "scope": [
+                "constant.language.boolean.jawbreaker",
+                "keyword.control.flow.jawbreaker",
+                "keyword.control.import.jawbreaker",
+                "keyword.control.jawbreaker",
+                "keyword.other.jawbreaker",
+                "keyword.other.jbs",
+                "storage.type.function.jawbreaker",
+                "variable.language.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#ff5d8f"
+              }
+            },
+            {
+              "scope": [
+                "constant.numeric.jawbreaker",
+                "constant.numeric.jbs"
+              ],
+              "settings": {
+                "foreground": "#b69cff"
+              }
+            },
+            {
+              "scope": [
+                "entity.name.function.call.jawbreaker",
+                "entity.name.function.jawbreaker",
+                "entity.name.namespace.jawbreaker",
+                "keyword.operator.jawbreaker",
+                "keyword.operator.jbs",
+                "variable.other.alias.jawbreaker",
+                "variable.other.key.jbs",
+                "variable.other.object.jawbreaker",
+                "variable.other.property.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#e9e6f5"
+              }
+            },
+            {
+              "scope": [
+                "invalid.illegal.jbs"
+              ],
+              "settings": {
+                "foreground": "#ff6b6b"
+              }
+            },
+            {
+              "scope": [
+                "storage.type.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#4de2b4"
+              }
+            },
+            {
+              "scope": [
+                "string.quoted.double.jawbreaker",
+                "string.unquoted.jbs"
+              ],
+              "settings": {
+                "foreground": "#ffd166"
+              }
+            }
+          ]
+        },
+        "[*Light*]": {
+          "textMateRules": [
+            {
+              "scope": [
+                "comment.block.jawbreaker",
+                "comment.line.double-slash.jawbreaker",
+                "comment.line.double-slash.jbs"
+              ],
+              "settings": {
+                "foreground": "#808096"
+              }
+            },
+            {
+              "scope": [
+                "constant.character.escape.jawbreaker",
+                "variable.other.interpolated.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#c46014"
+              }
+            },
+            {
+              "scope": [
+                "constant.language.boolean.jawbreaker",
+                "keyword.control.flow.jawbreaker",
+                "keyword.control.import.jawbreaker",
+                "keyword.control.jawbreaker",
+                "keyword.other.jawbreaker",
+                "keyword.other.jbs",
+                "storage.type.function.jawbreaker",
+                "variable.language.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#d02464"
+              }
+            },
+            {
+              "scope": [
+                "constant.numeric.jawbreaker",
+                "constant.numeric.jbs"
+              ],
+              "settings": {
+                "foreground": "#6840d6"
+              }
+            },
+            {
+              "scope": [
+                "entity.name.function.call.jawbreaker",
+                "entity.name.function.jawbreaker",
+                "entity.name.namespace.jawbreaker",
+                "keyword.operator.jawbreaker",
+                "keyword.operator.jbs",
+                "variable.other.alias.jawbreaker",
+                "variable.other.key.jbs",
+                "variable.other.object.jawbreaker",
+                "variable.other.property.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#1c1d21"
+              }
+            },
+            {
+              "scope": [
+                "invalid.illegal.jbs"
+              ],
+              "settings": {
+                "foreground": "#d62828"
+              }
+            },
+            {
+              "scope": [
+                "storage.type.jawbreaker"
+              ],
+              "settings": {
+                "foreground": "#0a8764"
+              }
+            },
+            {
+              "scope": [
+                "string.quoted.double.jawbreaker",
+                "string.unquoted.jbs"
+              ],
+              "settings": {
+                "foreground": "#a86800"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "themes": [
+      {
+        "label": "JawBreaker Dev",
+        "uiTheme": "vs-dark",
+        "path": "./themes/jawbreaker-mono.json"
+      },
+      {
+        "label": "JawBreaker Dev Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/jawbreaker-dark.json"
+      },
+      {
+        "label": "JawBreaker Dev Light",
+        "uiTheme": "vs",
+        "path": "./themes/jawbreaker-light.json"
+      }
+    ]
   },
   "scripts": {
     "sync": "node scripts/sync.mjs",

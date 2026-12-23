@@ -5,7 +5,7 @@ VS Code 에서 JawBreaker (`.jb` · `.jbl` · `.jbs`) 를 쓰게 해 주는 확�
 
 | 파일 | 뜻 |
 |---|---|
-| `jawbreaker-0.1.0.vsix` | 확장 설치 파일 |
+| `jawbreaker-0.1.1.vsix` | 확장 설치 파일 |
 | `INSTALL.md` | 이 안내 |
 
 VS Code **1.85 이상** 이 필요합니다 (도움말 → 정보 에서 판 확인).
@@ -20,13 +20,13 @@ VS Code **1.85 이상** 이 필요합니다 (도움말 → 정보 에서 판 확
 2. VS Code 를 엽니다.
 3. 왼쪽 막대의 **확장** (네모 넷 아이콘 · `Ctrl+Shift+X` · 맥 `Cmd+Shift+X`) 을 누릅니다.
 4. 확장 창 위쪽 오른편의 **`⋯`** (더 보기) → **VSIX 에서 설치…** (Install from VSIX…)
-5. 푼 폴더의 `jawbreaker-0.1.0.vsix` 를 고릅니다.
+5. 푼 폴더의 `jawbreaker-0.1.1.vsix` 를 고릅니다.
 6. 오른쪽 아래에 「설치를 마쳤습니다」 가 뜨면 끝. (「다시 로드」 를 물으면 누릅니다.)
 
 ### 방법 B — 터미널에서
 
 ```
-code --install-extension jawbreaker-0.1.0.vsix
+code --install-extension jawbreaker-0.1.1.vsix
 ```
 
 (`code` 명령이 없으면: VS Code 에서 `Ctrl+Shift+P` → 「셸 명령: PATH 에 'code' 명령 설치」 · Windows 는 설치할 때 보통 이미 들어 있음)
@@ -34,7 +34,9 @@ code --install-extension jawbreaker-0.1.0.vsix
 ### 잘 깔렸는지
 
 1. 확장 목록에 **JawBreaker for VS Code** 가 보이면 됩니다.
-2. `.jb` 파일을 열면 오른쪽 아래 언어 표시가 **JawBreaker** 이고 글자에 색이 칠해집니다.
+2. `.jb` 파일을 열면 오른쪽 아래 언어 표시가 **JawBreaker** 이고 글자에 **Dev. 와 같은 색** 이 칠해집니다 (키워드 분홍 · 형식 민트 · 문자열 노랑 · 숫자 보라 · 주석 회색).
+   - 설치 전에 열어 둔 파일은 탭을 닫고 다시 여십시오.
+   - 화면 전체도 Dev. 처럼: `Ctrl+K` `Ctrl+T` (색 테마) → **JawBreaker Dev** (또는 Dev Dark · Dev Light)
 3. `dis.` 를 쳐 보면 DisPlayer 의 명령어 목록이 뜹니다 (위에 `Use DisPlayer call dis;` 가 있어야 함).
 
 ---
@@ -124,7 +126,8 @@ make -C JBH/runtime
 |---|---|
 | 「VSIX 에서 설치」 가 안 보임 | 확장 창 위 `⋯` 안에 있습니다 · 또는 `Ctrl+Shift+P` → 「Extensions: Install from VSIX…」 |
 | 「호환되지 않는 판」 | VS Code 를 1.85 이상으로 업데이트 |
-| `.jb` 에 색이 안 칠해짐 | 오른쪽 아래 언어 표시를 눌러 **JawBreaker** 로 |
+| `.jb` 에 색이 안 칠해짐 | ① 오른쪽 아래 언어 표시가 **JawBreaker** 인지 — 아니면 눌러서 JawBreaker 로 (다른 확장이나 `files.associations` 설정이 `.jb` 를 가져간 경우) ② 설치 전에 열어 둔 탭은 닫고 다시 열기 · 또는 `Ctrl+Shift+P` → 「창 다시 로드」 ③ 확장 목록에서 JawBreaker for VS Code 가 **사용** 상태인지 |
+| 색이 Dev. 와 다름 | 설정의 `editor.tokenColorCustomizations` 를 직접 쓰고 있으면 그것이 이깁니다 — 지우거나 색 테마를 **JawBreaker Dev** 로 · 고대비 테마는 테마 색 그대로 |
 | 자동완성이 안 뜸 | 파일 위쪽에 `Use 라이브러리 call 별칭;` 이 있는지 · `Ctrl+Space` 로 직접 띄우기 |
 | 상태 줄에 `? JB` | 검사기를 못 찾음 → 2 장 |
 | F5 가 디버거를 띄움 | `.jb` 편집기에 커서를 두고 누르기 · 또는 오른쪽 위 ▶ |
