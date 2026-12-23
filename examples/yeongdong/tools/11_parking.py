@@ -34,7 +34,7 @@ def ht(q):
 MS, O = {}, {}; COL = [('w', '#dfe0de', 30), ('s', '#a9adb0', 28), ('k', '#23262a', 20), ('g', '#5c6268', 10), ('b', '#2f4668', 6), ('r', '#7d2a28', 6)]
 def mesh(p):
     c = int(T.query(p)[1]) // 100
-    if c not in MS: M = MS[c] = Mesh(); O[c] = np.array([p[0], float(ht(np.asarray(p, float))), p[1]]); M.mat_('lot', '#a9a8a4', 0, .95, os.path.join(PRJ, 'images', 'pbr', 'lot.jpg')); [M.mat_(n, c_, .3, .35) for n, c_, _ in COL]; M.mat_('glass', '#1c252b', .1, .15); M.mat_('tyre', '#17181a', 0, .9)
+    if c not in MS: M = MS[c] = Mesh(); O[c] = np.array([p[0], float(ht(np.asarray(p, float))), p[1]]); M.mat_('lot', '#6f6f6d', 0, 1., os.path.join(PRJ, 'images', 'pbr', 'lot.jpg')); [M.mat_(n, c_, .3, .35) for n, c_, _ in COL]; M.mat_('glass', '#1c252b', .1, .15); M.mat_('tyre', '#17181a', 0, .9)
     return MS[c], O[c]
 nt = nc = 0; area = 0.; pc = np.array([v[2] for v in COL]) / sum(v[2] for v in COL)
 for p in lots:
@@ -60,8 +60,8 @@ for p in lots:
                 c = o0 + v * (a * 16 + off + rg.uniform(-.2, .2)) + u * (k * 2.5 + 1.25 + rg.uniform(-.1, .1)); bx = Polygon([c + v * i * 2.5 + u * j * 1.1 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
                 if not p.contains(bx): continue
                 M, o = mesh(c); f = v * (1 if rg.random() < .5 else -1); sx = np.array([f[1], -f[0]]); hh = ht(np.array([c + f * 1.4, c - f * 1.4, c + sx * .8, c - sx * .8])); F = np.array([f[0] * 2.8, hh[0] - hh[1], f[1] * 2.8]); F /= np.linalg.norm(F); X_ = np.array([sx[0] * 1.6, hh[2] - hh[3], sx[1] * 1.6]); X_ -= F * (X_ @ F); X_ /= np.linalg.norm(X_); U = np.cross(F, X_); B = np.stack([X_, U, F], 1); c0 = np.array([c[0], hh.mean() + .1, c[1]]) - o; fp = lambda x, h_, z: c0 + B @ np.array([x, h_, z]); mt = COL[rg.choice(len(COL), p=pc)][0]; suv = rg.random() < .28; top = 1.72 if suv else 1.44; L = 2.2
-                M.box(mt, fp(0, .62, 0), (1.76, .62, 2 * L), 'b', B); [M.box('tyre', fp(0, .3, z), (1.72, .6, .6), 't', B) for z in (-1.35, 1.35)]
-                lo = [fp(x, .93, z) for x, z in ((-.84, -1.95 if suv else -1.6), (.84, -1.95 if suv else -1.6), (.84, 1.0), (-.84, 1.0))]; hi = [fp(x, top, z) for x, z in ((-.66, -1.6 if suv else -.95), (.66, -1.6 if suv else -.95), (.66, .25), (-.66, .25))]; mid = np.mean(lo + hi, 0)
+                M.box(mt, fp(0, .64, 0), (1.76, .7, 2 * L), 'b', B); [M.box('tyre', fp(0, .3, z), (1.72, .6, .6), 't', B) for z in (-1.35, 1.35)]
+                lo = [fp(x, .98, z) for x, z in ((-.84, -1.95 if suv else -1.6), (.84, -1.95 if suv else -1.6), (.84, 1.0), (-.84, 1.0))]; hi = [fp(x, top, z) for x, z in ((-.66, -1.6 if suv else -.95), (.66, -1.6 if suv else -.95), (.66, .25), (-.66, .25))]; mid = np.mean(lo + hi, 0)
                 for i in range(4):
                     q = [lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]]; M.quad('glass', *(q if np.cross(q[1] - q[0], q[2] - q[0]) @ (np.mean(q, 0) - mid) > 0 else q[::-1]))
                 q = hi if np.cross(hi[1] - hi[0], hi[2] - hi[0]) @ U > 0 else hi[::-1]; M.quad(mt, *q); nc += 1
