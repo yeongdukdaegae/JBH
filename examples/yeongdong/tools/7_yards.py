@@ -303,7 +303,7 @@ ROADTEX = os.path.join(PRJ, 'images', 'road.jpg')
 def tw(cg, p):
     if cg not in TW:
         M = TW[cg] = Mesh(); TO[cg] = np.array([p[0], Z[cg * 100 + 50 if cg * 100 + 50 < len(Z) else -1], p[1]])
-        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#6d6540', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#a99650', .9), ('rice2', '#8f8b48', .9), ('rice3', '#9d9a55', .9), ('stub', '#8f7e59', .95), ('leaf', '#626b41', .9), ('soil', '#77634a', .95), ('stem', '#7d7540', .95)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else None)
+        for n_, c_, r_ in (('road', '#5c5b58', .9), ('mark', '#ffffff', .9), ('lane', '#85817a', .92), ('pad', '#3c3b39', .9), ('bank', '#6d6540', .95), ('wall', '#9a968b', .95), ('line', '#b9a04c', .8), ('edge', '#c4c2ba', .8), ('rice', '#a99650', .9), ('rice2', '#8f8b48', .9), ('rice3', '#9d9a55', .9), ('stub', '#8f7e59', .95), ('leaf', '#626b41', .9), ('soil', '#77634a', .95), ('stem', '#7d7540', .95), ('rk1', '#a8a399', .92), ('rk2', '#8d8981', .92), ('rk3', '#bcb6aa', .92)): M.mat_(n_, c_, 0, r_, ROADTEX if n_ == 'mark' else None)
     return TW[cg], TO[cg]
 HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [list(q) for q in site]); HT = cKDTree(HX[:, :2]); PV = curve(P, np.arange(0, len(P) - 1, .25))
 def bump(p, r): return any(np.hypot(*(HX[j, :2] - p)) < HX[j, 2] + r for j in HT.query_ball_point(p, 60))
@@ -643,7 +643,7 @@ def cover(c):                                              # 반지름 11 m 원 
     k = (up > .085) | (d_ < 50); o, xy, i = o[k], xy[k], i[k]      # 나무는 8 도 넘는 비탈에만 심으므로 평지는 풀이 보이는 선로 둘레 50 m 만
     print('나무 치울 원', len(q), '→', len(o)); return sorted([int(a), int(x), int(z), int(r * 4)] for a, (x, z), r in zip(i, xy, o[:, 2]))
 # ── 논밭: 선로 둘레의 평평한 빈 땅 (초가을: 누런 벼 · 덜 익은 벼 · 벤 자리 · 채소밭 · 흙) ──
-HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [[q[0], q[1], q[2] / 2] for q in site] + [list(q) for q in bx]); HT = cKDTree(HX[:, :2]); nf = 0; RT0 = cKDTree(curve(P, np.arange(0, len(P) - 1, .2))); sv = json.load(open(os.path.join(PRJ, 'data', 'seaview.json'))); SV = np.zeros(len(P), int)
+HX = np.array([[h[1], h[3], max(h[5], h[6]) / 2] for h in hs] + [[q[0], q[1], q[2] / 2] for q in site] + [list(q) for q in bx]); HT = cKDTree(HX[:, :2]); nf = 0; RPT0 = cKDTree(rpts); RT0 = cKDTree(curve(P, np.arange(0, len(P) - 1, .2))); sv = json.load(open(os.path.join(PRJ, 'data', 'seaview.json'))); SV = np.zeros(len(P), int)
 for a, v in zip(sv[::2], sv[1::2]): SV[a:] = v
 # 샛길이 격자로 난 들 = 논: 길 · 선로 · 물로 둘러싸인 평평한 구역 (집이 드문 곳) 과 자료의 논밭 구역을 논배미로 잘게 나눔 · 배미마다 논둑과 높이가 다름
 import shapely; from shapely.geometry import Polygon, LineString, Point, box; from shapely.ops import polygonize, unary_union; from shapely import affinity
@@ -718,6 +718,17 @@ for i in range(4, len(P) - 4, 3):
                 f = [a, b_, b_ - [0, h + .5, 0], a - [0, h + .5, 0]]; f = f if np.cross(f[1] - f[0], f[2] - f[0]) @ (a - mid) > 0 else f[::-1]; M.quad('stem' if h > .3 else mt, *f)
             clear += [i, int(p[0]), int(p[1])]
 for q in pcl: clear += q
+# 산속 강의 바위: 물가와 여울에 많고 큰 것은 드묾 · 작은 것은 면 20 개, 큰 것은 80 개
+RIV = np.load(os.path.join(OUT, 'river.npy')); rr = np.random.default_rng(83); gr_ = (1 + 5 ** .5) / 2; IV = np.array([[-1, gr_, 0], [1, gr_, 0], [-1, -gr_, 0], [1, -gr_, 0], [0, -1, gr_], [0, 1, gr_], [0, -1, -gr_], [0, 1, -gr_], [gr_, 0, -1], [gr_, 0, 1], [-gr_, 0, -1], [-gr_, 0, 1]]) / np.hypot(1, gr_)
+IF = np.array([[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]); T1 = IV[IF]; m01, m12, m20 = [(T1[:, a] + T1[:, b]) for a, b in ((0, 1), (1, 2), (2, 0))]; m01, m12, m20 = [m / np.linalg.norm(m, axis=1, keepdims=True) for m in (m01, m12, m20)]
+T2 = np.concatenate([np.stack(q, 1) for q in ((T1[:, 0], m01, m20), (T1[:, 1], m12, m01), (T1[:, 2], m20, m12), (m01, m12, m20))]); rz, rx = np.nonzero((RIV < 8)); rq = np.c_[rx * CELL + GX0, rz * CELL + GZ0]; dt_, it_ = TP.query(rq); kk = dt_ < 260; rq, it_, dv = rq[kk], it_[kk], RIV[rz[kk], rx[kk]]; nrk = 0
+for p0, i, dp in zip(rq, it_, dv):
+    for _ in range(rr.poisson(.27 if abs(dp) < .7 else .07)):
+        p = p0 + rr.uniform(-4, 4, 2); r_ = float(np.clip(.42 * np.exp(rr.normal(0, .62)), .25, 2.3))
+        if RT0.query(p)[0] < 9 or (rpts and RPT0.query(p)[0] < 5): continue
+        M, O = tw(int(i) // 100, p); T = T2 if r_ > .95 else T1; w_ = rr.normal(size=(3, 3)); f_ = 1 + .16 * np.sin(T @ w_[0] * 2.3 + w_[1, 0]) + .1 * np.sin(T @ w_[1] * 4.1); a = rr.uniform(0, 2 * np.pi); bv_ = T * f_[..., None] * [r_ * rr.uniform(1., 1.5), r_ * rr.uniform(.6, .9), r_]; bv_ = np.stack([bv_[..., 0] * np.cos(a) + bv_[..., 2] * np.sin(a), bv_[..., 1], bv_[..., 2] * np.cos(a) - bv_[..., 0] * np.sin(a)], -1) + [p[0] - O[0], gnd(p[None])[0] + r_ * .22 - O[1], p[1] - O[2]]
+        N_ = np.cross(bv_[:, 1] - bv_[:, 0], bv_[:, 2] - bv_[:, 0]); ok = N_[:, 1] > -.3 * np.linalg.norm(N_, axis=1); bv_, N_ = bv_[ok], N_[ok]; M.tri('rk' + str(rr.integers(1, 4)), bv_.reshape(-1, 3), np.repeat(N_ / np.linalg.norm(N_, axis=1, keepdims=True), 3, 0)); nrk += 1
+print('강바위', nrk)
 size = 0
 for c, M in TW.items(): f = os.path.join(PRJ, 'models', 'sw', f'tw_{c}.glb'); M.save(f); size += os.path.getsize(f); out.append([c, KN['town'], TO[c][0], TO[c][1], TO[c][2], 0., 1., 1., 0, 0])
 print('논밭 %d · 도로와 논밭 %.1f MB' % (nf, size / 1e6))
@@ -735,7 +746,15 @@ for tx_, tz_ in tl_:
     gx_ = np.arange(np.ceil((tx_ * 1024 - GX0) / CELL), np.ceil(((tx_ + 1) * 1024 - GX0) / CELL)) * CELL + GX0; gz_ = np.arange(np.ceil((tz_ * 1024 - GZ0) / CELL), np.ceil(((tz_ + 1) * 1024 - GZ0) / CELL)) * CELL + GZ0; X_, Y_ = np.meshgrid(gx_, gz_)
     near_ = nd.uniform_filter(fill.astype(float), 5)[((Y_ - tz_ * 1024) // 2).astype(int) + 32, ((X_ - tx_ * 1024) // 2).astype(int) + 32] > .16; q = np.c_[X_[near_], Y_[near_]]
     if len(q): dn_, i_ = GT_.query(q); gv += [(int(i), int(round(a)), int(round(b))) for i, a, b in zip(i_, *q.T) if K[i] < 2 or RT_.query((a, b))[0] < 12]
-gv = sorted({(a // 512, b // 512, a, b) for _, a, b in gv}); gc_ = []      # 512 m 칸마다 묶음 [칸 가운데 x, z, 첫 번호, 다음 칸의 첫 번호] → 땅이 뜨기 전에 가까운 칸만 등록
+gv = {(a // 512, b // 512, a, b, 5) for _, a, b in gv}
+# 산속 강의 자갈밭 (6 = 물자갈 · 반지름 13 m · 한 칸 걸러) 과 선로 옆 숲 비탈의 낙엽 바닥 (7 · 반지름 18 m · 두 줄)
+rz, rx = np.nonzero(RIV < 8); k_ = (rz + rx) % 2 == 0; rq = np.c_[rx[k_] * CELL + GX0, rz[k_] * CELL + GZ0]; rq = rq[GT_.query(rq)[0] < 420]; gv |= {(int(a // 512), int(b // 512), int(round(a)), int(round(b)), 6) for a, b in rq}; n6 = len(rq); n7 = 0
+for i in range(0, len(P), 2):
+    for s_ in ((1, -1) if K[i] < 2 else ()):
+        for e_ in (15, 35):
+            p = P[i] + left(i) * s_ * e_; v_ = float(cl(p[None])[0])
+            if .13 < v_ < .85 and RT_.query(p)[0] > 11 and not wetp(p): gv.add((int(p[0] // 512), int(p[1] // 512), int(round(p[0])), int(round(p[1])), 7)); n7 += 1
+print('강가 자갈', n6, '낙엽 바닥', n7); gv = sorted(gv, key=lambda q: (q[0], q[1], -q[4], q[2], q[3])); gc_ = []      # 512 m 칸마다 묶음 [칸 가운데 x, z, 첫 번호, 다음 칸의 첫 번호] → 땅이 뜨기 전에 가까운 칸만 등록
 for n_, q in enumerate(gv):
     if not gc_ or gc_[-1][:2] != [q[0] * 512 + 256, q[1] * 512 + 256]: gc_.append([q[0] * 512 + 256, q[1] * 512 + 256, n_ + 1, 0])
     gc_[-1][3] = n_ + 2

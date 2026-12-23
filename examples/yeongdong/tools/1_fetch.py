@@ -104,7 +104,12 @@ def houses(rel):                                       # 건물: 실제 윤곽 �
 def roads(rel):                                        # 도로: 실제 중심선 · 등급 (다리 · 굴 구간 표시)
     ok = ('motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service')
     r = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'names', 'subtype', 'class', 'subclass', 'road_flags'], lambda r: r['subtype'] == 'road' and r['class'] in ok and r['subclass'] not in ('driveway', 'parking_aisle'))
-    save('road.geojson', [({'cls': x['class'], 'name': nm(x) or '', 'flag': ' '.join(sorted({v for q in (x['road_flags'] or []) for v in (q['values'] or [])}))}, shapely.from_wkb(x['geometry'])) for x in r])
+    o = []
+    for x in r:                                        # 다리 · 굴 표시는 길의 일부 구간에만 걸림 (between) → 그 자리에서 나눔
+        g = shapely.from_wkb(x['geometry']); fl = [(*(q['between'] or (0., 1.)), v) for q in (x['road_flags'] or []) for v in (q['values'] or [])]; c = sorted({0., 1.} | {t for q in fl for t in q[:2]})
+        for a, b in zip(c, c[1:]):
+            if b - a > 1e-6: o.append(({'cls': x['class'], 'name': nm(x) or '', 'flag': ' '.join(sorted({v for p, q, v in fl if p <= (a + b) / 2 <= q}))}, g if len(c) == 2 else shapely.ops.substring(g, a, b, normalized=True)))
+    save('road.geojson', o)
 def farm(rel):                                         # 농로 (샛길) 와 논밭 구역
     r = fetch(rel, 'theme=transportation/type=segment', ['geometry', 'subtype', 'class'], lambda r: r['subtype'] == 'road' and r['class'] == 'track'); save('lane.geojson', [({}, shapely.from_wkb(x['geometry'])) for x in r])
     r = fetch(rel, 'theme=base/type=land_use', ['geometry', 'subtype', 'class'], lambda r: r['subtype'] in ('agriculture', 'horticulture')); save('farm.geojson', [({'cls': x['class']}, shapely.from_wkb(x['geometry'])) for x in r])

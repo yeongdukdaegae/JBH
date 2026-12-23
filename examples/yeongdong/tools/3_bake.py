@@ -136,10 +136,14 @@ wm &= ~SHO                                                       # 강물이 백
 ext = nd.binary_dilation(wm, iterations=2); LV = np.where(ext, s1 / np.maximum(s2, 1e-6), 0) - 1.2; LV = np.minimum(LV, up - 2.2)
 rg = nd.binary_dilation(wm, iterations=3) & ~wm; lowb = nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 13); ok_ = lowb < 9e3; w_ = nd.gaussian_filter(ok_.astype(np.float32), 3); lowb = np.where(ok_, nd.gaussian_filter(np.where(ok_, lowb, 0), 3) / np.maximum(w_, 1e-6), 1e4)      # 물가 (24 m 안) 의 가장 낮은 땅보다 수면을 낮게 → 물이 들로 번지지 않음
 LV = np.where(ext, np.minimum(LV, np.minimum(lowb, nd.minimum_filter(np.where(rg, H, 1e4).astype(np.float32), 5)) - .3), LV)
-H = np.where(wm & (H < bed.max() + 1e3), np.minimum(H, np.maximum(LV - 1.6, 0)), H)
-tr = cKDTree(P[K == '']); ii = np.argwhere(ext & band)                 # 선로 둑이 물에 잠기지 않게
+# 산속 (해발 250 m 위) 의 강: 자갈밭 사이로 얕은 물이 좌우로 굽이침 — 강폭 안의 자리 (0 물가 ~ 1 가운데) 에 큰 얼룩 잡음을 더해 물길을 정함 · 바닥 = 수면 + 0.8 (자갈밭) ~ - 0.9 m (여울 · 소)
+hi_ = wm & (LV > SEA + 250); dep = np.full(H.shape, -1.6, np.float32); rz, rx = np.nonzero(hi_); zs = np.s_[max(rz.min() - 60, 0):rz.max() + 60, max(rx.min() - 60, 0):rx.max() + 60]
+e_ = nd.distance_transform_edt(wm[zs]) * CELL; hw_ = nd.gaussian_filter(nd.maximum_filter(e_, 9), 3); n_ = nd.gaussian_filter(np.random.default_rng(17).normal(size=e_.shape), 5).astype(np.float32); n_ /= n_.std(); t_ = np.clip((np.clip(e_ / np.maximum(hw_, 12), 0, 1) + .42 * n_ - .4) / .45, 0, 1); t_ = t_ * t_ * (3 - 2 * t_)
+dep[zs] = np.where(hi_[zs], .85 - 1.75 * t_, dep[zs]); np.save(os.path.join(OUT, 'river.npy'), np.where(hi_, dep, 9).astype(np.float32))      # 7_yards 가 자갈 · 바위를 놓음
+H = np.where(wm & (H < bed.max() + 1e3), np.minimum(H, np.maximum(LV + dep, 0)), H)
+ko_ = np.nonzero((K[:-1] == '') & (K[1:] == '') & (np.hypot(*np.diff(P, axis=0).T) < 15))[0]; u_ = np.linspace(0, 1, 5, endpoint=False); tq = (P[ko_][:, None] + (P[ko_ + 1] - P[ko_])[:, None] * u_[None, :, None]).reshape(-1, 2); tb = (bed[ko_][:, None] + (bed[ko_ + 1] - bed[ko_])[:, None] * u_[None]).ravel(); tr = cKDTree(tq); ii = np.argwhere(ext & band)                 # 선로 둑이 물에 잠기지 않게
 if len(ii):
-    d, j = tr.query(np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]); q = d < 11; H[ii[q, 0], ii[q, 1]] = bed[:len(P)][K == ''][j[q]]
+    d, j = tr.query(np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]); q = d < 26; h_ = tb[j[q]] - np.maximum(d[q] - 8, 0) * .8; H[ii[q, 0], ii[q, 1]] = np.where(d[q] < 9, tb[j[q]], np.maximum(H[ii[q, 0], ii[q, 1]], h_))      # 둑은 39 도로 물속까지 이어짐 → 물가가 선로와 나란함
 # ── 철교 밑으로 지나는 길: 레일에서 5.1 m 아래로 길 폭만큼 땅을 팜 (길을 따라 8 % 로 올라옴)
 nk = cKDTree(P[K == '']); cut_ = 0
 for q in roads(('bridge', 'tunnel')):
@@ -195,7 +199,7 @@ for f in feats('p_tiles.geojson'):
     # 강물: 물 칸 + 둘레 두 칸 (땅 속으로 들어가 물가선이 저절로 생김)
     e = (ext & wnear)[s]; q = nd.maximum_filter(e, 2, origin=-1)[:-1, :-1][::2, ::2]; rr, cc = np.nonzero(q); rr, cc = rr * 2, cc * 2                    # 16 m 칸 (파일 크기)
     if len(rr) > 3:
-        y = LVx[s].round(1); v = lambda i, j: np.stack([(cc + i) * CELL, y[rr + j, cc + i], (rr + j) * CELL], 1); M = Mesh(); M.mat_('water', '#3b4f4a', 0, .12)
+        y = LVx[s].round(1); v = lambda i, j: np.stack([(cc + i) * CELL, y[rr + j, cc + i], (rr + j) * CELL], 1); M = Mesh(); M.mat_('water', '#43594d', 0, .12)
         M.tri('water', np.stack([v(0, 0), v(0, 2), v(2, 2), v(0, 0), v(2, 2), v(2, 0)], 1).reshape(-1, 3), np.tile([0, 1, 0], (len(rr) * 6, 1))); M.save(os.path.join(PRJ, 'models', 'water', f'wa_{ix}_{iz}.glb')); water += [ix, iz]
 print('타일', len(tiles), '가장 높은 곳 %.0f' % (top / 65535 * HMAX), '%.1f MB' % (tot / 1e6), '강', len(water) // 2, '%.1f MB' % (sum(os.path.getsize(q) for q in glob.glob(os.path.join(PRJ, 'models', 'water', '*.glb'))) / 1e6))
 # ── 노선 ──

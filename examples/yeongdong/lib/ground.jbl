@@ -15,8 +15,9 @@ int seaOn = 0;
 list wOn = [];                        // 켜 둔 강 (0 · 1)
 var compound call WCELL;              // 나무를 치울 원 = [노선 번호, x, z, 반지름, …]
 var compound call SAND;               // 모래 자리 [노선 번호, x, z, …]
-var compound call GRAV;               // 선로 사이의 잔자갈 자리 [x, z, …]
+var compound call GRAV;               // 가까이에서 칠할 자리 [x, z, 겹, …] (5 = 선로 사이의 잔자갈 · 6 = 강가 자갈 · 7 = 낙엽 바닥)
 var compound call GCELL;              // 512 m 칸 [가운데 x, z, 첫 번호, 끝 번호 + 1, …]
+list PR = [9, 13, 18];                // 겹 5 · 6 · 7 의 붓 반지름
 list gOn = [];                        // 칸마다 다음에 칠할 번호
 int gn = 0;
 int sn = 0;
@@ -59,6 +60,8 @@ func land(){
     tra.setLayerRule("land", 3, [21, 1400], [43, 90]);        // 43 도부터 바위 — 깎기 비탈 (44 도) 이 걸림
     tra.addLayer("land", 4, "terra/sand.png", 5);             // 모래사장 — 규칙 없이 해안 자리에만 붓으로 칠함 (clears)
     tra.addLayer("land", 5, "images/gravel.jpg", 4);          // 선로와 선로 사이의 잔자갈 — 붓으로만 칠함 (풀도 함께 빠짐)
+    tra.addLayer("land", 6, "images/cobble.jpg", 7);          // 산속 강의 자갈밭 — 붓으로만
+    tra.addLayer("land", 7, "images/litter.jpg", 5);          // 선로 옆 숲 비탈의 낙엽 바닥 (숲 그림은 가까이에서 뭉개짐) — 붓으로만
     tra.setCliffTexture("land", "terra/rock.png", 52);
 }
 // 나무를 치울 자리 (선로 · 측선 · 길 · 물가 · 건물 · 바다 전망) 를 나무를 심기 전에 한 번만 등록함
@@ -75,10 +78,11 @@ func clears(){
         i += 1;
     }
 }
-// 선로 사이의 잔자갈: 가운데가 r m 안인 칸을 most 자리까지 등록 — 땅은 1.9 km 에서 뜨므로 그 전에 (한꺼번에 등록하면 시작이 십여 초 늦어짐)
+// 붓으로 칠하는 바닥 (잔자갈 · 강가 자갈 · 낙엽): 가운데가 r m 안인 칸을 most 자리까지 등록 — 땅은 1.9 km 에서 뜨므로 그 전에 (한꺼번에 등록하면 시작이 십여 초 늦어짐)
 func gravel(float x, float z, float r, int most){
     int i = 1;
     int k = 0;
+    int lay = 5;
     int left = most;
     float dx = 0;
     float dz = 0;
@@ -89,7 +93,8 @@ func gravel(float x, float z, float r, int most){
             if [dx * dx + dz * dz < r * r]{
                 k = gOn[i];
                 loop [k < GCELL[i * 4]] and [left > 0]{   // 땅 격자가 8 m → 반지름 9 m 면 그 점만 칠해지고 이웃과 섞임
-                    tra.paint("land", 5, [GRAV[k * 2 - 1], GRAV[k * 2]], 9, 1);
+                    lay = GRAV[k * 3];
+                    tra.paint("land", lay, [GRAV[k * 3 - 2], GRAV[k * 3 - 1]], PR[lay - 4], 1);
                     k += 1;
                     left -= 1;
                 }
