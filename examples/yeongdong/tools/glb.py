@@ -1,5 +1,5 @@
 """작은 .glb 쓰기 — 재질마다 삼각형 묶음 하나 (꼭짓점 · 법선 · 그림 좌표) · 단위 m · 위 = +Y"""
-import json, struct, numpy as np
+import os, json, struct, numpy as np
 def cells(V, N, U):
     """그림 한 장 (uv 0 ~ 1 칸) 의 경계에서 삼각형을 자름 — 엔진은 그림을 되풀이하지 않고 넘친 곳을 끝 색으로 늘림"""
     A = np.concatenate([V, N, U], 1).astype(float).reshape(-1, 3, 8); E = 1e-4
@@ -15,7 +15,7 @@ def cells(V, N, U):
     A[:, :, 6:] -= np.floor(A[:, :, 6:].min(1, keepdims=True) + E); A = A.reshape(-1, 8); return A[:, :3], A[:, 3:6], np.clip(A[:, 6:], 0, 1)
 class Mesh:
     def __init__(s): s.m = {}; s.mat = {}; s.ext = {}
-    def mat_(s, name, color, metal=0., rough=.9, tex=None, double=False, alpha=None, nrm=None, rtex=None, glow=0., scale=None, ns=1.):      # tex · nrm · rtex = 바탕 · 요철 · 거칠기 그림 (png · jpg 바이트) · alpha = 비침 · glow = 스스로 빛남 · scale = 그림 한 장의 크기 m (자리에서 uv 를 저절로 셈)
+    def mat_(s, name, color, metal=0., rough=.9, tex=None, double=False, alpha=None, nrm=None, rtex=None, glow=0., scale=None, ns=1.):      # tex · nrm · rtex = 바탕 · 요철 · 거칠기 그림 (png · jpg 바이트 = 모델 안에 담음 · 파일 이름 = 여러 모델이 한 장을 함께 씀) · alpha = 비침 · glow = 스스로 빛남 · scale = 그림 한 장의 크기 m (자리에서 uv 를 저절로 셈)
         s.ext[name] = (nrm, rtex, glow, scale, ns)
         s.mat[name] = (color, metal, rough, tex, double, alpha); s.m.setdefault(name, [[], [], []]); return name
     def tri(s, mat, v, n=None, uv=None):                 # v: (k*3, 3) 삼각형 목록 · 법선이 없으면 면 법선
@@ -88,7 +88,7 @@ class Mesh:
             nrm, rtex, glow, _, ns = s.ext[m]
             def tx(tex):
                 if tex not in seen:                          # 같은 그림은 한 번만 담음
-                    J.setdefault('images', []).append({'bufferView': view(tex), 'mimeType': 'image/png' if tex[:4] == b'\x89PNG' else 'image/jpeg'}); J.setdefault('textures', []).append({'source': len(J['images']) - 1}); seen[tex] = len(J['textures']) - 1
+                    J.setdefault('images', []).append({'uri': os.path.relpath(tex, os.path.dirname(path)).replace(os.sep, '/')} if isinstance(tex, str) else {'bufferView': view(tex), 'mimeType': 'image/png' if tex[:4] == b'\x89PNG' else 'image/jpeg'}); J.setdefault('textures', []).append({'source': len(J['images']) - 1}); seen[tex] = len(J['textures']) - 1
                 return seen[tex]
             if tex: M['pbrMetallicRoughness']['baseColorTexture'] = {'index': tx(tex)}
             if nrm: M['normalTexture'] = {'index': tx(nrm), 'scale': ns}

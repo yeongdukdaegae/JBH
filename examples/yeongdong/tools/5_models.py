@@ -11,7 +11,7 @@ def img(n, w=None):
     if w: im = im.resize((w, w * im.height // im.width), Image.LANCZOS)
     b = io.BytesIO(); im.save(b, 'JPEG', quality=84); return b.getvalue()
 def pbr(n):                                                # 4b 단계의 재질 그림 (없으면 None)
-    f = os.path.join(P, 'build', 'pbr', n + '.jpg'); return open(f, 'rb').read() if os.path.exists(f) else None
+    f = os.path.join(P, 'images', 'pbr', n + '.jpg'); return f if os.path.exists(f) else None
 def pm(m, name, color, metal, rough, tx, scale, ns=1., **k): return m.mat_(name, color, metal, rough, pbr(tx), nrm=pbr(tx + '_n'), rtex=pbr(tx + '_r') if metal == 0 else None, scale=scale, ns=ns, **k)      # 재질 그림을 입힌 재질
 def save(m, n): t = m.save(os.path.join(P, 'models', n + '.glb')); print(f'{n:10s} 삼각형 {t:6d}  {os.path.getsize(os.path.join(P, "models", n + ".glb")) / 1e3:7.0f} KB')
 def strip(m, mat, prof, z0, z1, uz=1., uu=1., flip=False):      # 옆모양 (x, y) 을 z 로 뽑음 — 점 차례의 왼쪽이 밖

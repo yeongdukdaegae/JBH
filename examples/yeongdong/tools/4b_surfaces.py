@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """4b 단계 — 눈 가까이 보이는 재질 그림 (바탕 · 요철 · 거칠기)   (python3 tools/4b_surfaces.py · 필요: numpy scipy pillow)
-  build/pbr/*.jpg 로 쓰고 5 · 7 단계가 모델 안에 담음 · 바탕은 거의 흰 회색 = 모델의 색을 곱해 씀 · 모두 이음매 없음"""
+  images/pbr/*.jpg 로 쓰고 모델들이 한 장을 함께 씀 · 바탕은 거의 흰 회색 = 모델의 색을 곱해 씀 · 모두 이음매 없음"""
 import os, numpy as np, scipy.ndimage as nd
 from scipy.spatial import cKDTree
 from PIL import Image, ImageDraw, ImageFont
-P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); O = os.path.join(P, 'build', 'pbr'); os.makedirs(O, exist_ok=True)
+P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); O = os.path.join(P, 'images', 'pbr'); os.makedirs(O, exist_ok=True)
 def nz(n, sx, sy=None, seed=0):
     a = nd.gaussian_filter(np.random.default_rng(seed).normal(size=(n, n)), (sy or sx, sx), mode='wrap'); return a / a.std()
 def put(name, a, h=None, k=1., rough=None, q=86):          # a = 바탕 · h = 높이 (픽셀) → 요철 · rough = 거칠기 0 ~ 1
@@ -40,8 +40,9 @@ sh = r.normal(0, 1, len(S)); ti = r.normal(0, .55, (len(S), 2)); of = (q % M - S
 a = C[j] * (.16 + .84 * np.clip(e / 4.2, 0, 1))[..., None] * (1 + .055 * nz(M, 1.2, seed=42) + .05 * nz(M, 90, seed=43))[..., None]; put('ballast', a, dome * 7.5 + tilt * dome * .55 + .5 * nz(M, 1.3, seed=44), .5, q=84)
 for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS).save(f'{O}/ballast5{x}.jpg', quality=78)
 # 보도블록 (2.4 m = 30 cm 여덟 장): 장마다 밝기가 조금씩 · 줄눈 · 물때
-c = N / 8; gx, gy = X % c, Y % c; ed = np.minimum(np.minimum(gx, c - 1 - gx), np.minimum(gy, c - 1 - gy)); tone = np.random.default_rng(45).normal(0, 9, (8, 8))[(Y // c).astype(int), (X // c).astype(int)]; j_ = np.clip(1 - ed / 1.6, 0, 1)
-put('pave', 206 + tone + 7 * nz(N, 36, seed=46) + 6 * nz(N, .9, seed=47) - 78 * j_ - 14 * np.clip(nz(N, 16, seed=48) - 1.2, 0, 1.4), np.clip(ed / 2.4, 0, 1) * 3 + .35 * nz(N, 1, seed=49) + tone / 40, .5, .84 + .06 * nz(N, 30, seed=50))
+n = 1024; y, x = np.mgrid[0:n, 0:n]; c = n / 8; gx, gy = x % c, y % c; ed = np.minimum(np.minimum(gx, c - 1 - gx), np.minimum(gy, c - 1 - gy)); tone = np.random.default_rng(45).normal(0, 9, (8, 8))[(y // c).astype(int), (x // c).astype(int)]; j_ = np.clip(1 - ed / 2.6, 0, 1)
+g = nz(n, .8, seed=47); chip = np.clip(nz(n, 2.2, seed=54) - 2.1, 0, 1)      # 굵은 모래알 · 패인 자국 (가까이서 또렷하게)
+put('pave', 204 + tone + 7 * nz(n, 72, seed=46) + 13 * g + 6 * nz(n, 3, seed=55) - 95 * j_ - 60 * chip - 14 * np.clip(nz(n, 32, seed=48) - 1.2, 0, 1.4), np.clip(ed / 4, 0, 1) * 6 + .9 * g + .8 * nz(n, 3, seed=49) - 4 * chip + tone / 20, .5, .84 + .06 * nz(n, 60, seed=50))
 # 점자블록 (30 cm 한 장 · 돌기 6 × 6)
 n = 256; y, x = np.mgrid[0:n, 0:n]; k = n / 6; rr = np.hypot(x % k - k / 2, y % k - k / 2); h = np.clip((k * .34 - rr) / 5, 0, 1); ed = np.minimum(np.minimum(x, n - 1 - x), np.minimum(y, n - 1 - y)); put('dots', 218 + 20 * h + 5 * nz(n, 1, seed=51) + 6 * nz(n, 30, seed=52) - 90 * np.clip(1 - ed / 3, 0, 1) - 22 * (np.abs(rr - k * .37) < 2), h * 7, .5)
 for f in ('dots', 'dots_n'): q = np.asarray(Image.open(f'{O}/{f}.jpg').resize((128, 128), Image.LANCZOS)); Image.fromarray(np.tile(q, (4, 1, 1))).save(f'{O}/{f}.jpg', quality=88)      # 세로로 네 장 (1.2 m)
@@ -71,4 +72,13 @@ g = np.asarray(im, float) + 5 * np.random.default_rng(58).normal(size=(H, W, 1))
 im = Image.new('RGB', (360, 512), '#f6f3e8'); d = ImageDraw.Draw(im); mid(d, 180, 34, '운전 시각표', kf(1, 32), '#22262a')      # 운전대의 시각표
 for i_ in range(15): d.line((20, 68 + i_ * 29, 340, 68 + i_ * 29), fill='#8a877c', width=1)
 for i_, t in enumerate(('영주', '봉화', '춘양', '분천', '승부', '석포', '철암', '백산', '통리', '도계', '신기', '동해', '정동진', '강릉')): d.text((34, 72 + i_ * 29), t, font=kf(0, 20), fill='#22262a'); d.line((210, 84 + i_ * 29, 300, 84 + i_ * 29), fill='#6d6a62', width=2)
+# 하늘의 구름층 (한 장 = 4.5 km · 이음매 없음 · 알파 = 짙기): 뭉게구름 조각 + 높은 새털구름
+def fbm(n, beta, seed, ax=1., ay=1.):
+    k = np.fft.fftfreq(n) * n; ky, kx = np.meshgrid(k, k, indexing='ij'); r = np.hypot(kx * ax, ky * ay); r[0, 0] = 1; F = np.fft.fft2(np.random.default_rng(seed).normal(size=(n, n))) * r ** (-beta / 2); F[0, 0] = 0; a = np.fft.ifft2(F).real; return a / a.std()
+n = 1536; w1, w2 = fbm(n, 3.6, 60) * 16, fbm(n, 3.6, 61) * 16; yy, xx = np.mgrid[0:n, 0:n]; warp = lambda a, k: nd.map_coordinates(a, [yy + w1 * k, xx + w2 * k], order=1, mode='grid-wrap')
+band = np.fft.ifft2(np.fft.fft2(np.random.default_rng(62).normal(size=(n, n))) * np.exp(-((np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)) - 9) / 5) ** 2)).real; band /= band.std()
+d = warp(.75 * band + .55 * fbm(n, 2.9, 63), 1.); body = np.clip((d - .62) / 1.15, 0, 1); al = body ** .95 * np.clip(1.05 + .22 * warp(fbm(n, 2.2, 64), 1.5), .4, 1.25)
+ci = np.clip((warp(fbm(n, 3.0, 65, 1., 3.2), 3.) - .35) / 2.6, 0, 1) * .42      # 새털구름: 한쪽으로 길게
+thick = nd.gaussian_filter(body, 10, mode='wrap'); side = np.roll(thick, (14, 14), (0, 1)) - np.roll(thick, (-14, -14), (0, 1)); sh = np.clip(252 - 80 * thick + 45 * side + 5 * warp(fbm(n, 2., 66), 1.), 158, 255); A = np.clip(1 - (1 - np.clip(al, 0, .97)) * (1 - ci), 0, 1); m = np.clip(al / np.maximum(A, 1e-3), 0, 1); sh = sh * m + 250 * (1 - m)
+Image.fromarray(np.stack([sh, np.clip(sh + 1, 0, 255), np.clip(sh + 5, 0, 255), A * 255], 2).round().astype(np.uint8)).save(os.path.join(P, 'images', 'cloud.png'))
 put('sheet', np.asarray(im)); print('재질 그림', len(os.listdir(O)), '장 · %.1f MB' % (sum(os.path.getsize(f'{O}/{f}') for f in os.listdir(O)) / 1e6))

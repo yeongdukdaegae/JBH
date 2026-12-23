@@ -4,13 +4,15 @@ Use obJector call oje;
 Use jook call jook;
 Use Terra call tra;
 Use optix call opx;
-Use route call rt;
 Use train call tn;
+Use Magellan call mag;
+Use Canvas call can;
 // 빛 · 시점 — 초가을 오후 4 시 (해 각도 140) · 굴속 어둠 · 후부 객차 시점
 int view = 1;                         // 1 후부 문 창 · 2 객실 창가 · 3 객실 가운데 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실
 float dark = 0;                       // 굴속 어둠 0 ~ 1
 float depth = 0;                      // 갱문까지의 거리 (칸 = 10 m)
 float shown = -1;
+float amb = -1;                       // 지금 빛의 계단
 float t = 0;
 float fx = 0;                         // 선로 옆 시점의 자리
 float fy = 0;
@@ -27,19 +29,22 @@ func look(int k){ view = k; fg = -999; }
 func sky(){
     oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
     oje.setExRender(950);             // 950 m 부터 흐려져 1900 m 에서 사라짐
-    tra.setCloud("terra/cloud.png", 1500, 25, 5);              // 가장 높은 산 (해발 1230 + 20) 보다 위
-    tra.setUltCloud(1);
+    tra.setCloud("images/cloud.png", 1500, 25, 5);             // 가장 높은 산 (해발 1230 + 20) 보다 위 · 뭉게구름과 새털구름 그림 (3D 솜뭉치 구름은 풍경과 어울리지 않아 씀을 그만둠)
     opx.setQuality(3);
     oje.setSaturation(0.8);           // 영화 톤이 색을 진하게 하므로 조금 뺌
     oje.setWarmth(0.14);              // 오후 햇빛
     light();
 }
 int roofed = 0;                       // 1 = 굴 둘레의 땅을 숨긴 동안 → 햇살이 굴 벽에 새지 않게 해를 끔
-func roof(int k){ roofed = k; light(); }
-func light(){
-    tra.setSun(140, 2, (1 - 0.96 * dark) * (1 - roofed) + 0.02 * roofed, "");
-    oje.setAmbient(0.44 - 0.33 * dark);
+func roof(int k){ roofed = k; amb = -1; light(); }
+func light(){                         // 굴속 어둠 → 해의 세기와 주변광 (여섯 계단)
+    // 해나 주변광이 바뀔 때마다 엔진이 풀과 땅 조각 40 여 개를 새로 만들어 올림 (7 MB) — 매 프레임 바꾸면 갱문에서 끊김
+    float d = ceil(dark * 6 - 0.01) / 6;
     shown = dark;
+    if [d == amb]{ returnVal(); }
+    amb = d;
+    tra.setSun(140, 2, (1 - 0.96 * d) * (1 - roofed) + 0.02 * roofed, "");
+    oje.setAmbient(0.44 - 0.33 * d);
 }
 func float gloom(){                   // 갱문까지의 거리 → 어둠 (운전실은 앞이 곧 굴속이라 15 m 안에 캄캄해짐)
     if [view == 6]{ returnVal(max(0, min(1, (depth - 0.3) / 1.2))); }
@@ -48,10 +53,10 @@ func float gloom(){                   // 갱문까지의 거리 → 어둠 (운�
 func float deep(float g){             // 가까운 갱문까지의 거리 (칸 = 10 m · 8 까지 · 굴 밖 0)
     int k = 0;
     int i = floor(g);
-    if [rt.kind(max(0, min(rt.n - 1, i))) < 2]{ returnVal(0); }
+    if [tn.kind(max(0, min(tn.n - 1, i))) < 2]{ returnVal(0); }
     loop [k < 8]{
-        if [rt.kind(max(0, i - k - 1)) < 2]{ returnVal(k + g - i); }
-        if [rt.kind(min(rt.n - 1, i + k + 1)) < 2]{ returnVal(k + 1 - g + i); }
+        if [tn.kind(max(0, i - k - 1)) < 2]{ returnVal(k + g - i); }
+        if [tn.kind(min(tn.n - 1, i + k + 1)) < 2]{ returnVal(k + 1 - g + i); }
         k += 1;
     }
     returnVal(8);
@@ -68,7 +73,7 @@ func int hide(float g, int now){      // 갱문 둘레의 땅을 숨길 때 = 1 
     if [tn.back == 1]{ d = 0 - d; }
     if [depth < 1.2] or [dark < 0.8]{ returnVal(0); }
     loop [k < far()]{
-        if [rt.kind(max(0, min(rt.n - 1, floor(g) + d * k))) < 2]{ returnVal(0); }
+        if [tn.kind(max(0, min(tn.n - 1, floor(g) + d * k))) < 2]{ returnVal(0); }
         k += 1;
     }
     returnVal(1);
@@ -84,20 +89,20 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
     if [view == 2] or [view == 3]{ lamps(); }                  // 객실등은 낮에도 켜 둠
     if [view == 6] and [dark < 0.3]{  // 운전실: 창으로 든 빛이 안에서 한 번 되비친 만큼
         tn.carAt(1);
-        opx.setLight([rt.x + sin(rt.yaw) * 7.9 + cos(rt.yaw) * 0.2, rt.y + 3.6, rt.z + cos(rt.yaw) * 7.9 - sin(rt.yaw) * 0.2], 0.3, "#f2f4ea");
+        opx.setLight([tn.x + sin(tn.yaw) * 7.9 + cos(tn.yaw) * 0.2, tn.y + 3.6, tn.z + cos(tn.yaw) * 7.9 - sin(tn.yaw) * 0.2], 0.3, "#f2f4ea");
         lit = 1;
     }
     if [dark > 0.05]{                 // 객실등 불빛이 뒤 창으로 새어 나와 굴 벽을 비춤 · 붉은 후미등
         tn.carAt(4);
-        float a = rt.yaw;
-        opx.setLight([rt.x - sin(a) * 13.2, rt.y + 2.6, rt.z - cos(a) * 13.2], 0.5 * dark, "#ffe9c4");
-        opx.setLight([rt.x - sin(a) * 12.6, rt.y + 1.6, rt.z - cos(a) * 12.6], 0.16 * dark, "#ff3a28");
-        opx.setLight([rt.x + sin(a) * 1, rt.y + 3.2, rt.z + cos(a) * 1], 0.6 * dark, "#ffefd2");
+        float a = tn.yaw;
+        opx.setLight([tn.x - sin(a) * 13.2, tn.y + 2.6, tn.z - cos(a) * 13.2], 0.5 * dark, "#ffe9c4");
+        opx.setLight([tn.x - sin(a) * 12.6, tn.y + 1.6, tn.z - cos(a) * 12.6], 0.16 * dark, "#ff3a28");
+        opx.setLight([tn.x + sin(a) * 1, tn.y + 3.2, tn.z + cos(a) * 1], 0.6 * dark, "#ffefd2");
         if [view == 6]{               // 전조등
             tn.carAt(1);
-            a = rt.yaw;
-            opx.setLight([rt.x + sin(a) * 16, rt.y + 3.0, rt.z + cos(a) * 16], 0.9 * dark, "#fff0cc");
-            opx.setLight([rt.x + sin(a) * 34, rt.y + 3.0, rt.z + cos(a) * 34], 0.7 * dark, "#fff0cc");
+            a = tn.yaw;
+            opx.setLight([tn.x + sin(a) * 16, tn.y + 3.0, tn.z + cos(a) * 16], 0.9 * dark, "#fff0cc");
+            opx.setLight([tn.x + sin(a) * 34, tn.y + 3.0, tn.z + cos(a) * 34], 0.7 * dark, "#fff0cc");
         }
         lit = 1;
     }
@@ -108,28 +113,28 @@ func lamps(){                         // 천장 등 두 줄의 불빛 — 객차
     tn.carAt(4);
     loop [i < 5]{
         f = i * 4.4 - 8.8;
-        opx.setLight([rt.x + sin(rt.yaw) * f, rt.y + 3.1 + tan(rt.pitch) * f, rt.z + cos(rt.yaw) * f], 0.3, "#fff1d6");
+        opx.setLight([tn.x + sin(tn.yaw) * f, tn.y + 3.1 + tan(tn.pitch) * f, tn.z + cos(tn.yaw) * f], 0.3, "#fff1d6");
         i += 1;
     }
     lit = 1;
 }
 // 객차 좌표 (왼쪽 u · 위 h · 앞 f) 의 눈과 보는 곳
 func aim(float u, float h, float f, float u2, float h2, float f2){
-    float sn = sin(rt.yaw);
-    float cs = cos(rt.yaw);
-    float k = tan(rt.pitch);
-    oje.setCamera([rt.x + cs * u + sn * f, rt.y + h + k * f, rt.z - sn * u + cs * f], [rt.x + cs * u2 + sn * f2, rt.y + h2 + k * f2, rt.z - sn * u2 + cs * f2]);
+    float sn = sin(tn.yaw);
+    float cs = cos(tn.yaw);
+    float k = tan(tn.pitch);
+    oje.setCamera([tn.x + cs * u + sn * f, tn.y + h + k * f, tn.z - sn * u + cs * f], [tn.x + cs * u2 + sn * f2, tn.y + h2 + k * f2, tn.z - sn * u2 + cs * f2]);
 }
 func eye(float dt){
     t += dt;
     float q = min(1, tn.v / 18);      // 흔들림: 빠를수록 (좌우 9 mm · 위아래 5 mm)
     float a = (sin(t * 212) + 0.6 * sin(t * 131)) * 0.009 * q;
     float b = sin(t * 640) * 0.003 * q + sin(t * 97) * 0.005 * q;
-    float way = rt.seaSide(floor(tn.rear()));                  // 바다가 보이면 그쪽으로 고개를 돌림 (뒤창 약 16 도 · 창가는 자리를 옮김)
-    if [tn.back == 1]{ way = 0 - way; }
-    turn += max(0 - dt * 0.35, min(dt * 0.35, way - turn));
-    if [way != 0] and [way != seat]{ seat = way; }
-    if [way == 0] and [tn.v > 0] and [rt.leg(tn.rear()) < 3]{ seat = 1; }
+    float sd = tn.seaSide(floor(tn.rear()));                  // 바다가 보이면 그쪽으로 고개를 돌림 (뒤창 약 16 도 · 창가는 자리를 옮김)
+    if [tn.back == 1]{ sd = 0 - sd; }
+    turn += max(0 - dt * 0.35, min(dt * 0.35, sd - turn));
+    if [sd != 0] and [sd != seat]{ seat = sd; }
+    if [sd == 0] and [tn.v > 0] and [tn.leg(tn.rear()) < 3]{ seat = 1; }
     tn.carAt(4);
     if [view == 1]{ oje.setFov(58); aim(a - turn * 0.18, 2.84 + b, -11.42, a * 0.4 + turn * 2.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
     if [view == 2]{ oje.setFov(62); aim(0.72 * seat + a, 2.64 + b, -3.2, 2.6 * seat, 2.32 + b, -5.0); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
@@ -148,14 +153,169 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
     if [abs(g - fg) > 26]{
         fg = g + 20 * tn.way;
         int i = 0;
-        loop [i < 40] and [rt.kind(max(0, min(rt.n - 1, floor(fg)))) > 0]{ fg += 2 * tn.way; i += 1; }
-        rt.at(fg);
-        fx = rt.x - cos(rt.yaw) * 6.5;
-        fz = rt.z + sin(rt.yaw) * 6.5;
-        fy = max(rt.y + 1.0, tra.heightAt("land", [fx, fz]) + 1.6);
+        loop [i < 40] and [tn.kind(max(0, min(tn.n - 1, floor(fg)))) > 0]{ fg += 2 * tn.way; i += 1; }
+        tn.at(fg);
+        fx = tn.x - cos(tn.yaw) * 6.5;
+        fz = tn.z + sin(tn.yaw) * 6.5;
+        fy = max(tn.y + 1.0, tra.heightAt("land", [fx, fz]) + 1.6);
     }
     tn.carAt(3);
     oje.setFov(46);
-    oje.setCamera([fx, fy, fz], [rt.x, rt.y + 2, rt.z]);
+    oje.setCamera([fx, fy, fz], [tn.x, tn.y + 2, tn.z]);
 }
 func snap(float g){ depth = deep(g); dark = gloom(); }      // 역으로 건너뛰면 어둠을 바로 맞춤
+// 출발 전 메뉴 — 종이 시각표에서 설 역을 켜고 끔 (칸을 누름) · 4 줄 × 8 칸 = 영주를 뺀 32 역
+//   달리는 중에는 M 으로 역 이동 종이를 엶 (칸을 누르면 그 역으로 · 왼쪽 아래 영주) · 두 종이 모두 방향 단추가 있음
+//   그림은 images/ (tools/4_textures.py) · 종이 1200 × 660 · 칸 283.75 × 57 · 첫 칸의 왼쪽 위 (32, 105)
+int on = 0;
+int held = 0;
+int kind = 1;                         // 1 출발 전 · 2 역 이동
+int way = 1;                          // 고른 방향 1 영주 → 강릉 · -1 강릉 → 영주
+int pick = 1;                         // 고른 역
+int here = 0;                         // 지금 역 (역 이동에서 칠해 둠)
+int keyM = 0;
+int seen = 0;                         // 그림을 읽었음
+list btn = ["mbase", "mall", "mnone"];
+list btnT = ["처음대로", "모두 섬", "모두 통과"];
+
+func pic(string id, float x, float y, float w, float h, string f, float pw, float ph){
+    oje.setObject([x, y], id, [w, h], "#ffffff");
+    mag.setObjTexture(id, f, [0, 0], [pw, ph]);
+}
+func float cx(int k){ returnVal(-568 + 283.75 * (floor((k - 2) / 8) + 0.5)); }
+func float cy(int k){ returnVal(225 - 57 * ((k - 2) % 8 + 0.5)); }
+func string course(){
+    if [way == 1]{ returnVal("영주 → 강릉"); }
+    returnVal("강릉 → 영주");
+}
+func open(){ kind = 1; here = 0; lay(); }
+func move(int k, int w){ kind = 2; here = k; way = w; keyM = 1; held = 1; lay(); }
+func words(){                         // 방향에 따라 바뀌는 글자
+    if [kind == 1]{ obj.mtitle.Text = "영동선  " + course() + "   ·   설 역을 고르세요"; }
+    if [kind == 2]{ obj.mtitle.Text = "어느 역으로 갈까요   ·   " + course(); }
+    obj.mdirt.Text = "방향  " + course();
+}
+func pics(){
+    if [seen == 1]{ returnVal(); }
+    seen = 1;
+    mag.importFile("images/paper.png") save as ("paper.png");
+    mag.importFile("images/pick.png") save as ("pick.png");
+    mag.importFile("images/tog_on.png") save as ("tog_on.png");
+    mag.importFile("images/tog_off.png") save as ("tog_off.png");
+    mag.importFile("images/btn.png") save as ("btn.png");
+    mag.importFile("images/go.png") save as ("go.png");
+}
+func lay(){
+    int k = 2;
+    int m = tn.stN;
+    on = 1;
+    pics();
+    pic("mpaper", 0, 0, 1200, 660, "paper.png", 1200, 660);
+    oje.setText([0, 278], " ", "mtitle", 30, false, "#4a3626");
+    oje.setText([0, 244], "누른 역에 바로 세웁니다 · 고른 정차역은 그대로입니다", "msub", 16, false, "#7a6248");
+    loop [k <= m]{
+        pic("mp" + k, cx(k), cy(k), 276, 52, "pick.png", 276, 52);
+        oje.setText([cx(k) - 62, cy(k)], tn.ST[k * 3 - 2], "mn" + k, 23, false, "#3b2c20");
+        if [kind == 1]{ pic("mt" + k, cx(k) + 84, cy(k), 72, 34, "tog_off.png", 72, 34); show(k); }
+        if [kind == 2]{ oje.setObjAlpha("mp" + k, 0); if [k == here]{ oje.setObjAlpha("mp" + k, 255); } }
+        k += 1;
+    }
+    k = 1;
+    loop [k <= 3]{
+        pic(btn[k], -470 + (k - 1) * 206, -268, 190, 52, "btn.png", 190, 52);
+        can.setasButton(btn[k]);
+        oje.setText([-472 + (k - 1) * 206, -267], btnT[k], btn[k] + "t", 20, false, "#4a3626");
+        if [kind == 2]{ relabel(k); }
+        k += 1;
+    }
+    pic("mdir", 166, -268, 230, 52, "btn.png", 190, 52);
+    can.setasButton("mdir");
+    oje.setText([164, -267], " ", "mdirt", 20, false, "#4a3626");
+    pic("mgo", 440, -268, 230, 60, "go.png", 230, 60);
+    can.setasButton("mgo");
+    oje.setText([437, -266], "출발  (Enter)", "mgot", 24, true, "#f6ecd8");
+    if [kind == 2]{ obj.mgot.Text = "닫기  (M)"; }
+    words();
+    if [kind == 1]{ count(); }
+}
+func relabel(int k){                  // 역 이동: 첫 단추만 "영주로" · 나머지 둘은 치움
+    if [k == 1]{ obj.mbaset.Text = "영주로"; }
+    if [k == 2]{ oje.removeObj("mall"); oje.removeObj("mallt"); }
+    if [k == 3]{ oje.removeObj("mnone"); oje.removeObj("mnonet"); }
+}
+func show(int k){                     // 켜진 칸은 붉은 연필로 칠한 듯 · 토글 종이를 뒤집음
+    if [tn.SW[k] > 0]{
+        mag.setObjTexture("mt" + k, "tog_on.png", [0, 0], [72, 34]);
+        oje.setObjAlpha("mp" + k, 255);
+    } else{
+        mag.setObjTexture("mt" + k, "tog_off.png", [0, 0], [72, 34]);
+        oje.setObjAlpha("mp" + k, 0);
+    }
+    if [tn.fixed(k) == 1]{ oje.setObjAlpha("mt" + k, 130); }
+}
+func count(){
+    int k = 2;
+    int c = 0;
+    int m = tn.stN;
+    loop [k <= m]{ if [tn.SW[k] > 0]{ c += 1; } k += 1; }
+    obj.msub.Text = "서는 역 " + c + " 곳   ·   흥전 · 나한정은 앞뒤를 바꾸는 역이라 늘 섭니다";
+}
+func all(int want){                   // 1 모두 · 0 통과 · 2 처음대로
+    int k = 2;
+    int m = tn.stN;
+    int w = 0;
+    loop [k <= m]{
+        w = want;
+        if [want == 2]{ w = 0; if [tn.ST[k * 3] > 0]{ w = 1; } }
+        tn.setStop(k, w);
+        show(k);
+        k += 1;
+    }
+    count();
+}
+func toggle(int k){
+    if [tn.SW[k] > 0]{ tn.setStop(k, 0); } else{ tn.setStop(k, 1); }
+    show(k);
+    count();
+}
+func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 3 고른 역 (pick) 으로
+    int down = can.ScreenClicked;
+    if [down == 1] and [held == 0]{   // 누른 순간 · 누른 자리의 칸
+        int c = floor((can.MouseX + 568) / 283.75);
+        int r = floor((225 - can.MouseY) / 57);
+        if [c >= 0] and [c < 4] and [r >= 0] and [r < 8]{
+            if [c * 8 + r + 2 <= tn.stN]{
+                if [kind == 2]{ pick = c * 8 + r + 2; close(); returnVal(3); }
+                toggle(c * 8 + r + 2);
+            }
+        }
+    }
+    held = down;
+    if [can.obj.mdir.IsButtonClicked]{ way = 0 - way; words(); }
+    if [kind == 2]{
+        if [can.obj.mbase.IsButtonClicked]{ pick = 1; close(); returnVal(3); }
+        if [can.obj.mgo.IsButtonClicked]{ close(); returnVal(2); }
+        if [jaw.isKeyInput("m")]{ if [keyM == 0]{ close(); returnVal(2); } } else{ keyM = 0; }
+        returnVal(0);
+    }
+    if [can.obj.mbase.IsButtonClicked]{ all(2); }
+    if [can.obj.mall.IsButtonClicked]{ all(1); }
+    if [can.obj.mnone.IsButtonClicked]{ all(0); }
+    if [can.obj.mgo.IsButtonClicked] or [jaw.isKeyInput("enter")]{ close(); returnVal(1); }
+    returnVal(0);
+}
+func close(){
+    int k = 2;
+    int m = tn.stN;
+    on = 0;
+    loop [k <= m]{ oje.removeObj("mp" + k); oje.removeObj("mn" + k); if [kind == 1]{ oje.removeObj("mt" + k); } k += 1; }
+    k = 1;
+    loop [k <= 3] and [kind * k != 4] and [kind * k != 6]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    oje.removeObj("mpaper");
+    oje.removeObj("mtitle");
+    oje.removeObj("msub");
+    oje.removeObj("mgo");
+    oje.removeObj("mgot");
+    oje.removeObj("mdir");
+    oje.removeObj("mdirt");
+}

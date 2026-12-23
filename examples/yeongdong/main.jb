@@ -5,13 +5,11 @@ Use Magellan call mag;
 Use optix call opx;
 Use jook call jook;
 Use Terra call tra;
-Use route call rt;
 Use ground call gd;
 Use plants call pl;
 Use track call tk;
 Use train call tn;
 Use stage call st;
-Use menu call mn;
 // Use DisPlayer call dis;            // 코레일체를 쓸 때
 // 영동선 — 구 황지본선 (통리 · 심포리 · 흥전 · 나한정) 을 지나 영주에서 강릉까지 · 후부 객차 시점 · 1 단위 = 1 m
 //   1 후부 문 창 · 2 객실 창가 · 3 객실 통로 · 4 열차 뒤 바깥 · 5 선로 옆 · 6 기관차 운전실 · N / P = 다음 / 앞 역으로 · M = 역 이동 메뉴 · R = 그 자리에서 방향 바꿈 · ↑ ↓ = 배속 1 ~ 16 · F = 전체 화면 ↔ 창 · H = 글자 숨김
@@ -32,20 +30,20 @@ func around(int g){
     if [st.view == 6] and [tn.back == 0]{ a = g - 30; b = g + 105; }      // 운전실: 기관차 (뒤끝에서 9 칸 앞) 에서 앞으로 950 m
     if [tn.way == -1] and [tn.back == 1]{                  // 강릉 → 영주: 번호가 줄어드는 쪽이 앞
         a = g - 40;
-        if [g - rt.LG[tn.lg] < 140] and [tn.lg > 1]{ a = rt.LG[tn.lg] - 100; }      // 구간이 시작하는 곳: 겹치는 인상선은 앞 구간의 선로
+        if [g - tn.LG[tn.lg] < 140] and [tn.lg > 1]{ a = tn.LG[tn.lg] - 100; }      // 구간이 시작하는 곳: 겹치는 인상선은 앞 구간의 선로
         if [st.view == 6]{ a = min(a, g - 114); b = g + 30; }
     }
-    if [g > rt.LG[2] - 160] and [g < rt.LG[2]]{ b = floor(max(b, rt.LG[2] + 120)); }           // 흥전 · 나한정: 산비탈에 나란한 위아래 선로도 함께
-    if [g >= rt.LG[2]] and [g < rt.LG[3]]{ a = floor(min(a, rt.LG[2] - 140)); if [g > rt.LG[3] - 130]{ b = floor(max(b, rt.LG[3] + 100)); } }
-    if [g >= rt.LG[3]] and [g < rt.LG[3] + 130]{ a = floor(min(a, rt.LG[3] - 110)); }
+    if [g > tn.LG[2] - 160] and [g < tn.LG[2]]{ b = floor(max(b, tn.LG[2] + 120)); }           // 흥전 · 나한정: 산비탈에 나란한 위아래 선로도 함께
+    if [g >= tn.LG[2]] and [g < tn.LG[3]]{ a = floor(min(a, tn.LG[2] - 140)); if [g > tn.LG[3] - 130]{ b = floor(max(b, tn.LG[3] + 100)); } }
+    if [g >= tn.LG[3]] and [g < tn.LG[3] + 130]{ a = floor(min(a, tn.LG[3] - 110)); }
     if [abs(g - far) >= 5]{
         far = g;
-        gd.water(rt.x, rt.z);
+        gd.water(tn.x, tn.z);
         gd.sea(g);
         tk.yards(g);
         if [tn.way == 1]{ gd.houses(a - 5, b + 40); } else{ gd.houses(a - 40, b + 5); }
     }
-    tk.span(max(0, a), min(rt.n, b));
+    tk.span(max(0, a), min(tn.n, b));
     if [tk.under == 1]{ tk.sink(1); }
     if [tn.way == 1]{ pl.plantTo(max(0, a), b + 25); } else{ pl.plantTo(max(0, a - 25), b); }
     tk.plugs(floor(st.spot()), st.far());
@@ -53,10 +51,10 @@ func around(int g){
 int wide = 1;                         // 전체 화면
 int full = 0;                         // 1 = 역으로 바로 옮긴 첫 프레임
 func go(int k){                       // 역 k 로 바로
-    int g = rt.ST[k * 3 - 1];
+    int g = tn.ST[k * 3 - 1];
     tn.jump(k);
     tn.carAt(4);
-    oje.setCamera([rt.x, rt.y + 3, rt.z], [rt.x + 1, rt.y + 3, rt.z]);
+    oje.setCamera([tn.x, tn.y + 3, tn.z], [tn.x + 1, tn.y + 3, tn.z]);
     tk.clear();
     gd.noHouses();
     gd.world();                       // 그 자리의 타일을 바로 불러옴 (겹 · 식생 명령은 월드가 기억함)
@@ -75,20 +73,20 @@ func swing(){                         // 그 자리에서 방향을 바꿈
 }
 func blank(){ obj.info.Text = " "; obj.ri.Text = " "; obj.help.Text = " "; }
 func menu(){                          // 1 출발 · 2 닫음 · 3 고른 역으로
-    int r = mn.step();
+    int r = st.step();
     if [r == 0]{ returnVal(); }
     press = 1;
     if [r == 1]{
-        tn.dir(mn.way);
-        if [mn.way == 1]{ tn.jump(1); } else{ go(rt.stN); }
+        tn.dir(st.way);
+        if [st.way == 1]{ tn.jump(1); } else{ go(tn.stN); }
     }
-    if [r == 2] and [mn.way != tn.way]{ swing(); }
-    if [r == 3]{ tn.dir(mn.way); go(mn.pick); }
+    if [r == 2] and [st.way != tn.way]{ swing(); }
+    if [r == 3]{ tn.dir(st.way); go(st.pick); }
 }
 func keys(){
     int i = 1;
     int any = 0;
-    int m = rt.stN;
+    int m = tn.stN;
     loop [i < 7]{
         if [jaw.isKeyInput("" + i)] and [st.view != i]{ st.look(i); st.snap(st.spot()); cell = -999; }      // 둘레를 보는 쪽에 맞춰 다시 놓음
         i += 1;
@@ -100,21 +98,21 @@ func keys(){
     if [jaw.isKeyInput("f")]{ any = 1; if [press == 0]{ wide = 1 - wide; oje.setFullscreen(wide); } }      // 전체 화면 ↔ 창
     if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; } }
     if [jaw.isKeyInput("r")]{ any = 1; if [press == 0]{ swing(); } }
-    if [jaw.isKeyInput("m")]{ any = 1; if [press == 0]{ blank(); mn.move(now, tn.way); } }
+    if [jaw.isKeyInput("m")]{ any = 1; if [press == 0]{ blank(); st.move(now, tn.way); } }
     press = any;
 }
 func label(){
     if [hud == 0]{ blank(); returnVal(); }
     float g = tn.rear();
-    int m = rt.stN;
-    if [tn.way == -1]{ loop [now > 1] and [rt.ST[max(1, now - 1) * 3 - 1] >= g - 6]{ now -= 1; } }
-    loop [tn.way == 1] and [now < m] and [rt.ST[min(m, now + 1) * 3 - 1] <= g + 6]{ now += 1; }
-    string a = "다음 정차 " + rt.ST[tn.next * 3 - 2];
+    int m = tn.stN;
+    if [tn.way == -1]{ loop [now > 1] and [tn.ST[max(1, now - 1) * 3 - 1] >= g - 6]{ now -= 1; } }
+    loop [tn.way == 1] and [now < m] and [tn.ST[min(m, now + 1) * 3 - 1] <= g + 6]{ now += 1; }
+    string a = "다음 정차 " + tn.ST[tn.next * 3 - 2];
     if [tn.hold > 0]{ a = "정차 중"; }
     if [now == tn.last()] and [tn.hold > 0]{ a = "종착"; }
-    rt.at(g);
-    obj.info.Text = rt.ST[now * 3 - 2] + "  ·  " + a + "  ·  " + round(tn.v * 3.6) + " km/h  ·  해발 " + round(rt.y - 20) + " m  ·  " + round(g / 10) / 10 + " km  ·  ×" + fast;
-    obj.ri.Text = rt.ri(max(0, floor(g)));                    // 지금 지나는 리 (data/ri.json)
+    tn.at(g);
+    obj.info.Text = tn.ST[now * 3 - 2] + "  ·  " + a + "  ·  " + round(tn.v * 3.6) + " km/h  ·  해발 " + round(tn.y - 20) + " m  ·  " + round(g / 10) / 10 + " km  ·  ×" + fast;
+    obj.ri.Text = tn.ri(max(0, floor(g)));                    // 지금 지나는 리 (data/ri.json)
     obj.help.Text = "1 후부 창 · 2 창가 · 3 통로 · 4 바깥 · 5 선로 옆 · 6 운전실 · N P 다음 앞 역 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 
@@ -126,25 +124,19 @@ run{
     oje.setupObject();
     // dis.setFont("fonts/korail.ttf");       // 코레일체: 글꼴 파일을 fonts/ 에 넣고 이 줄과 맨 위의 Use DisPlayer 를 켬 (배포 제한이 있어 저장소에는 없음)
     jaw.setFps(60);
-    rt.load();
-    gd.load();
-    pl.load();
+    tn.setup();
     tk.load();
-    tn.build();
     st.sky();
-    gd.world();
-    gd.land();
-    gd.clears();                      // 겹 → 치울 자리 → 나무 순서 (새 땅이 뜰 때도 이 순서로 되풀이됨)
-    pl.far();
+    gd.setup();                       // 겹 → 치울 자리 → 나무 순서 (새 땅이 뜰 때도 이 순서로 되풀이됨)
+    pl.setup();
     go(1);
-    pl.kinds();
-    pl.grass();
+    pl.near();
     oje.setText([0, 330], " ", "info", 22, true, "#ffffff");
     oje.setText([0, 300], " ", "ri", 20, true, "#ffffff");
     oje.setText([0, -336], " ", "help", 16, true, "#ffffff");
-    rt.at(tn.rear());
-    pl.warm(rt.x - sin(rt.yaw) * 260 + cos(rt.yaw) * 40, rt.z - cos(rt.yaw) * 260 - sin(rt.yaw) * 40);          // 영주역 뒤쪽 = 뒤창에서 보이는 자리
-    mn.open();
+    tn.at(tn.rear());
+    pl.warm(tn.x - sin(tn.yaw) * 260 + cos(tn.yaw) * 40, tn.z - cos(tn.yaw) * 260 - sin(tn.yaw) * 40);          // 영주역 뒤쪽 = 뒤창에서 보이는 자리
+    st.open();
     float last = jaw.nowTime;
     float dt = 0;
     float lt = 0;
@@ -154,8 +146,8 @@ run{
         dt = min(0.1, jaw.nowTime - last);
         last = jaw.nowTime;
         i = 0;
-        if [mn.on == 1]{ menu(); }
-        if [mn.on == 0]{ loop [i < fast]{ tn.run_(dt); i += 1; } }
+        if [st.on == 1]{ menu(); }
+        if [st.on == 0]{ loop [i < fast]{ tn.run_(dt); i += 1; } }
         g = floor(tn.rear());
         if [g != cell]{ cell = g; around(g); }
         tk.pump(g, 8 + fast + full * 100000);              // 역으로 바로 갈 때는 한꺼번에
@@ -168,9 +160,9 @@ run{
         if [tk.under != st.roofed]{ st.roof(tk.under); }
         if [floor(st.spot()) != tk.here]{ tk.plugs(floor(st.spot()), st.far()); }
         st.eye(dt);
-        if [mn.on == 0]{ keys(); }
+        if [st.on == 0]{ keys(); }
         lt -= dt;
-        if [lt <= 0] and [mn.on == 0]{ lt = 0.25; label(); }
+        if [lt <= 0] and [st.on == 0]{ lt = 0.25; label(); }
         oje.waitF(1);
     }
 }

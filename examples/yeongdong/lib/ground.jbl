@@ -4,7 +4,7 @@ Use obJector call oje;
 Use jook call jook;
 Use Terra call tra;
 Use optix call opx;
-Use route call rt;
+Use train call tn;
 // 땅 — 실제 높이 타일 (terrain/) · 겹 · 강 · 바다 · 집 · 비울 곳
 var compound call WT;                 // 강이 있는 타일 [x, z, …]
 var compound call HS;                 // 집 [노선 번호, x, y, z, 방위, 가로, 깊이, 높이, 종류, …]
@@ -27,6 +27,12 @@ func load(){
     hn = HS.length / 9;
     int i = 1;
     loop [i <= WT.length / 2]{ wOn.add(0); i += 1; }
+}
+func setup(){                          // 자료 → 월드 → 겹 → 치울 자리
+    load();
+    world();
+    land();
+    clears();
 }
 func world(){
     // 타일 1024 m · 반경 1900 m = 안개 끝 (950 × 2) 보다 조금 넓게 · 높이 1400 = 굽는 도구의 HMAX

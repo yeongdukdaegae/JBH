@@ -100,11 +100,8 @@ print('분기기 본선 %d · 측선 %d · 짧아서 뺌 %d · 구역 %d · %.1f
 # ── 측선 띠: 자갈과 레일을 곡선 · 기울기대로 끊김 없이 이음 → models/sw/rb_<구역>.glb ──
 import io
 from PIL import Image
-PB_ = {}
-def pbr(n):                                               # 구역마다 담기므로 작게 눌러 씀
-    if n not in PB_: b = io.BytesIO(); im = Image.open(os.path.join(OUT, 'pbr', n + '.jpg')); im.resize((min(im.width, 384), min(im.height, 512 if im.height > im.width else 384)), Image.LANCZOS).save(b, 'JPEG', quality=62); PB_[n] = b.getvalue()
-    return PB_[n]
-pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(os.path.join(OUT, 'pbr', t + '_r.jpg')) else None, scale=sc); PROF = [('ballast', 2.75, -.97, 1.75, -.27), ('ballast', 1.75, -.27, -1.75, -.27), ('ballast', -1.75, -.27, -2.75, -.97)]
+pbr = lambda n: os.path.join(PRJ, 'images', 'pbr', n + '.jpg')      # 모든 구역이 한 장을 함께 씀 (구역마다 다시 올리지 않음)
+pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(pbr(t + '_r')) else None, scale=sc); PROF = [('ballast', 2.75, -.97, 1.75, -.27), ('ballast', 1.75, -.27, -1.75, -.27), ('ballast', -1.75, -.27, -2.75, -.97)]
 for z in (-G, G): PROF += [('rust', z + .033, -.15, z + .033, 0), ('head', z + .033, 0, z - .033, 0), ('rust', z - .033, 0, z - .033, -.15)]
 def chains():                                             # 분기점 사이의 가닥
     seen = set()
@@ -302,7 +299,7 @@ TW = {}; TO = {}
 PI_ = np.zeros(len(P) + 9, bool)      # 승강장이 있는 노선 점
 for _, rows in PLS:
     for r in rows: PI_[r[0]] = True
-ROADTEX = open(os.path.join(PRJ, 'images', 'road.jpg'), 'rb').read()
+ROADTEX = os.path.join(PRJ, 'images', 'road.jpg')
 def tw(cg, p):
     if cg not in TW:
         M = TW[cg] = Mesh(); TO[cg] = np.array([p[0], Z[cg * 100 + 50 if cg * 100 + 50 < len(Z) else -1], p[1]])
@@ -542,7 +539,7 @@ def ears(q):                                              # 다각형 → 삼각
 WALL = ['#d6d0c2', '#c8b89f', '#b58d74', '#cbcbc5', '#bcc0bd']; ROOF = ['#5f7f93', '#97644c', '#64806d', '#8a8a86', '#5b6166']; SPEC = {'apartments': (15, '#d3cfc4'), 'dormitory': (15, '#d3cfc4'), 'school': (11, '#cdb9a0'), 'commercial': (7.5, '#bfb6a8'), 'warehouse': (9, '#8fa0a8'), 'industrial': (9, '#9aa3a4'), 'greenhouse': (3, '#dfe3e0'), 'church': (9, '#c3a48e'), 'train_station': (5, '#d0c8b6'), 'public': (8, '#c9c3b6'), 'supermarket': (6, '#c9c3b6')}
 BD = {}; BO = {}; nb_ = 0; UT = cKDTree(used); bx = []
 def rnd(p): return int(abs(p[0]) * 7 + abs(p[1]) * 13)
-FAC = {k: open(os.path.join(PRJ, 'images', f'fc_{k}.jpg'), 'rb').read() for k in ('apt', 'flat', 'office', 'shed')}
+FAC = {k: os.path.join(PRJ, 'images', f'fc_{k}.jpg') for k in ('apt', 'flat', 'office', 'shed')}
 TINT = ['#cfc6b4', '#b9a48c', '#a88772', '#b7b7b1']; TOP = ['#80503c', '#8f5a42', '#6f6a64', '#54707f', '#58705f']      # 벽 · 지붕 (적갈색이 많음)
 def raise_(q, i, c0, ar, cls, hh, e):                     # q = 반시계 윤곽 → 벽 그림을 칸 · 층에 맞춰 입힌 건물 (창은 입체로 만들지 않음 = 벽 한 면에 삼각형 2 개)
     global clear, nb_

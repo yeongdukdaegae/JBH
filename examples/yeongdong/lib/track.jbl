@@ -4,7 +4,7 @@ Use obJector call oje;
 Use jook call jook;
 Use Terra call tra;
 Use optix call opx;
-Use route call rt;
+Use train call tn;
 // 선로 · 다리 · 굴 · 전차선 · 역 마당 — 조각을 돌려 씀 (뒤 BACK · 앞 AHEAD 안에만 있음 · 길이가 있는 만큼 메모리를 쓰지 않음)
 int BACK = 90;                        // 900 m 뒤까지 (안개가 950 m 에서 시작)
 int AHEAD = 30;                       // 300 m 앞까지 — 뒤로 달리는 구간에서는 서로 바꿈
@@ -25,7 +25,7 @@ func load(){
     jaw.loadJson("data/yardkind.json", "YK");
     jaw.loadJson("data/mast.json", "MS");
     int i = 0;
-    loop [i <= rt.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); yAt.add(0); i += 1; }
+    loop [i <= tn.n / 100]{ yFrom.add(0); yTo.add(-1); yOn.add(0); yAt.add(0); i += 1; }
     int m = YD.length / 10;
     int c = 0;
     i = 1;
@@ -37,29 +37,29 @@ func load(){
     }
 }
 func model(string id, string f, float dy, float sy, float turn){
-    oje.setModel([rt.x, rt.y + dy, rt.z], [1, sy, 1], id, "models/" + f + ".glb");
-    if [turn == 0]{ oje.setRotation(id, [0 - rt.pitch, rt.yaw, 0]); }
-    if [turn > 0]{ oje.setRotation(id, [rt.pitch, rt.yaw + turn, 0]); }
+    oje.setModel([tn.x, tn.y + dy, tn.z], [1, sy, 1], id, "models/" + f + ".glb");
+    if [turn == 0]{ oje.setRotation(id, [0 - tn.pitch, tn.yaw, 0]); }
+    if [turn > 0]{ oje.setRotation(id, [tn.pitch, tn.yaw + turn, 0]); }
 }
 func del(string id){ oje.removeObj(id); }
 // 10 m 조각 하나를 놓음 (i ~ i + 1)
 func int has(int i){                  // 조각이 있는 자리 (구간의 마지막 점은 다음 구간과 잇지 않음)
-    if [i < 0] or [i >= rt.n - 1]{ returnVal(0); }
-    if [rt.leg(i) != rt.leg(i + 1)]{ returnVal(0); }
+    if [i < 0] or [i >= tn.n - 1]{ returnVal(0); }
+    if [tn.leg(i) != tn.leg(i + 1)]{ returnVal(0); }
     returnVal(1);
 }
 func int hasWire(int i){
-    if [i % 4 != 0] or [i + 4 >= rt.n] or [rt.dup(i) == 1]{ returnVal(0); }
-    if [rt.leg(i) != rt.leg(i + 4)]{ returnVal(0); }
+    if [i % 4 != 0] or [i + 4 >= tn.n] or [tn.dup(i) == 1]{ returnVal(0); }
+    if [tn.leg(i) != tn.leg(i + 4)]{ returnVal(0); }
     returnVal(1);
 }
 func int hasFeed(int i){              // 굴속에는 급전선이 없음
-    if [rt.kind(i) == 2] or [rt.kind(i + 4) == 2]{ returnVal(0); }
+    if [tn.kind(i) == 2] or [tn.kind(i + 4) == 2]{ returnVal(0); }
     returnVal(1);
 }
 func part(string id, string f, float x, float wide, float turn){           // 노선에서 옆으로 x (왼쪽 +)
-    oje.setModel([rt.x + x * cos(rt.yaw), rt.y, rt.z - x * sin(rt.yaw)], [wide, 1, 1], id, "models/" + f + ".glb");
-    oje.setRotation(id, [0, rt.yaw + turn, 0]);
+    oje.setModel([tn.x + x * cos(tn.yaw), tn.y, tn.z - x * sin(tn.yaw)], [wide, 1, 1], id, "models/" + f + ".glb");
+    oje.setRotation(id, [0, tn.yaw + turn, 0]);
 }
 func pole(int i){                     // data/mast.json: 전주 하나에 [모양, 옆 거리, 옆 거리, 급전선 자리] · 모양 1 외기둥 · 2 문형 (선로가 여럿인 역)
     int m = i + 1;
@@ -83,74 +83,74 @@ func unpole(int i){
     if [MS[m] == 2]{ del("pq" + i); del("pb" + i); del("pa" + i); }
 }
 func int hasCover(int i){             // 갱문 안쪽 30 m
-    if [rt.kind(max(0, i - 3)) < 2] or [rt.kind(min(rt.n - 1, i + 3)) < 2]{ returnVal(1); }
+    if [tn.kind(max(0, i - 3)) < 2] or [tn.kind(min(tn.n - 1, i + 3)) < 2]{ returnVal(1); }
     returnVal(0);
 }
 func add(int i){
     if [has(i) == 0]{ returnVal(); }
-    int k = rt.kind(i);
-    if [rt.dup(i) == 0]{
+    int k = tn.kind(i);
+    if [tn.dup(i) == 0]{
         if [k == 1]{
-            rt.at(i + 0.5);
+            tn.at(i + 0.5);
             model("br" + i, "bridge", 0, 1, 0);
             if [i % 2 == 0]{                                  // 다릿기둥 20 m 마다 · 땅까지
-                float h = max(0.3, rt.y - 1.86 - tra.heightAt("land", [rt.x, rt.z]));
-                oje.setModel([rt.x, rt.y - 1.86, rt.z], [1, h + 1.5, 1], "pr" + i, "models/pier.glb");
-                oje.setRotation("pr" + i, [0, rt.yaw, 0]);
+                float h = max(0.3, tn.y - 1.86 - tra.heightAt("land", [tn.x, tn.z]));
+                oje.setModel([tn.x, tn.y - 1.86, tn.z], [1, h + 1.5, 1], "pr" + i, "models/pier.glb");
+                oje.setRotation("pr" + i, [0, tn.yaw, 0]);
             }
         } else{
-            rt.at(i + 0.25);
+            tn.at(i + 0.25);
             model("ta" + i, "track", 0, 1, 0);
-            rt.at(i + 0.75);
+            tn.at(i + 0.75);
             model("tb" + i, "track", 0, 1, 0);
         }
     }
     if [k == 2]{
-        rt.at(i + 0.5);
+        tn.at(i + 0.5);
         model("tn" + i, "tunnel", 0, 1, 0);
-        if [rt.kind(i - 1) < 2]{ mouth(i, 0); }
-        if [rt.kind(i + 1) < 2]{ mouth(i + 1, 180); }
+        if [tn.kind(i - 1) < 2]{ mouth(i, 0); }
+        if [tn.kind(i + 1) < 2]{ mouth(i + 1, 180); }
         if [hasCover(i) == 1]{     // 갱문 안쪽 30 m = 콘크리트로 덮은 앞 굴 (땅이 덮기 전)
-            rt.at(i + 0.5);
+            tn.at(i + 0.5);
             model("cv" + i, "cover", 0, 1, 0);
         }
     }
-    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{        // 전주 40 m 마다 (R 300 m 곡선에서 전차선 치우침 0.7 m)
-        rt.at(i);
+    if [i % 4 == 0] and [k == 0] and [tn.dup(i) == 0]{        // 전주 40 m 마다 (R 300 m 곡선에서 전차선 치우침 0.7 m)
+        tn.at(i);
         pole(i);
     }
     if [hasWire(i) == 1]{
-        rt.at(i);
-        float x = rt.x;
-        float y = rt.y;
-        float z = rt.z;
-        rt.at(i + 4);
-        float dx = rt.x - x;
-        float dz = rt.z - z;
+        tn.at(i);
+        float x = tn.x;
+        float y = tn.y;
+        float z = tn.z;
+        tn.at(i + 4);
+        float dx = tn.x - x;
+        float dz = tn.z - z;
         float d = sqrt(dx * dx + dz * dz);
-        oje.setModel([(rt.x + x) / 2, (rt.y + y) / 2, (rt.z + z) / 2], [1, 1, d / 40], "wi" + i, "models/wire.glb");
-        oje.setRotation("wi" + i, [0 - atan2(rt.y - y, d), atan2(dx, dz), 0]);
+        oje.setModel([(tn.x + x) / 2, (tn.y + y) / 2, (tn.z + z) / 2], [1, 1, d / 40], "wi" + i, "models/wire.glb");
+        oje.setRotation("wi" + i, [0 - atan2(tn.y - y, d), atan2(dx, dz), 0]);
         if [hasFeed(i) == 1]{                                 // 급전선: 전주 머리에서 다음 전주 머리로
             float f1 = MS[i + 4];
             float f2 = MS[i + 8];
-            float hx = rt.x + f2 * cos(rt.yaw);
-            float hz = rt.z - f2 * sin(rt.yaw);
-            float hy = rt.y;
-            rt.at(i);
-            x = rt.x + f1 * cos(rt.yaw);
-            z = rt.z - f1 * sin(rt.yaw);
+            float hx = tn.x + f2 * cos(tn.yaw);
+            float hz = tn.z - f2 * sin(tn.yaw);
+            float hy = tn.y;
+            tn.at(i);
+            x = tn.x + f1 * cos(tn.yaw);
+            z = tn.z - f1 * sin(tn.yaw);
             d = sqrt((hx - x) * (hx - x) + (hz - z) * (hz - z));
             oje.setModel([(hx + x) / 2, (hy + y) / 2, (hz + z) / 2], [1, 1, d / 40], "fd" + i, "models/feed.glb");
             oje.setRotation("fd" + i, [0 - atan2(hy - y, d), atan2(hx - x, hz - z), 0]);
         }
     }
-    if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{            // 역전 자리의 선로 끝 = 차막이
-        rt.at(i + 0.9);
+    if [i == tn.LG[2] - 2] or [i == tn.LG[3] - 2]{            // 역전 자리의 선로 끝 = 차막이
+        tn.at(i + 0.9);
         model("sp" + i, "stop", 0, 1, 0);
     }
 }
 func mouth(int i, float turn){
-    rt.at(i);
+    tn.at(i);
     model("gt" + i, "portal", 0, 1, turn + 0.0001);
     model("pg" + i, "plug", 0, 1, turn + 0.0001);             // 밖에서 볼 때 굴속의 어둠 (안에 있으면 끔)
     model("pw" + i, "exit", 2.5, 1, turn + 0.0001);             // 깊은 굴 안에서 볼 때 하얗게 넘치는 바깥 빛
@@ -158,9 +158,9 @@ func mouth(int i, float turn){
     oje.setObjAlpha("pw" + i, round(shine * 255));
     if [under == 0]{ bore(i); } else{ ground(i, 0); }
 }
-func string tile(float g){ rt.at(g); returnVal("land_" + floor(rt.x / 1024) + "_" + floor(rt.z / 1024)); }
+func string tile(float g){ tn.at(g); returnVal("land_" + floor(tn.x / 1024) + "_" + floor(tn.z / 1024)); }
 func float inward(int i){             // 갱문 i 에서 굴 안쪽 = 1 앞 · -1 뒤
-    if [rt.kind(i - 1) < 2]{ returnVal(1); }
+    if [tn.kind(i - 1) < 2]{ returnVal(1); }
     returnVal(-1);
 }
 func ground(int i, int on){           // 갱문 i 의 땅 타일을 보이거나 숨김
@@ -176,9 +176,9 @@ func sink(int want){
     int old = under;
     under = want;
     loop [i < a1]{
-        if [rt.kind(i) == 2]{
-            if [rt.kind(i - 1) < 2]{ sinkAt(i, old); }
-            if [rt.kind(i + 1) < 2]{ sinkAt(i + 1, old); }
+        if [tn.kind(i) == 2]{
+            if [tn.kind(i - 1) < 2]{ sinkAt(i, old); }
+            if [tn.kind(i + 1) < 2]{ sinkAt(i + 1, old); }
         }
         i += 1;
     }
@@ -200,21 +200,21 @@ func fill(int i){                     // 같은 id 로 비움 — 타일이 내�
 //   반지름 5 · 가운데 1.6 m = 앞 굴 바깥 (반폭 3.3 · 높이 6.7) 과 자갈 바닥 (-0.95) 까지 감쌈 → 파낸 벽은 굴 벽 뒤에 숨음
 func bore(int i){
     float d = inward(i);
-    rt.at(i + 0.6 * d);
-    float ax = rt.x;
-    float ay = rt.y + 1.6;
-    float az = rt.z;
-    rt.at(i + 2.6 * d);
-    float bx = rt.x;
-    float by = rt.y + 1.6;
-    float bz = rt.z;
+    tn.at(i + 0.6 * d);
+    float ax = tn.x;
+    float ay = tn.y + 1.6;
+    float az = tn.z;
+    tn.at(i + 2.6 * d);
+    float bx = tn.x;
+    float by = tn.y + 1.6;
+    float bz = tn.z;
     string t1 = tile(i + 0.6 * d);
     string t2 = tile(i + 6 * d);
     tra.addCave(t1, "cu" + i, 1);
-    tra.caveTunnel("cu" + i, [[ax, ay, az], [bx, by, bz], [rt.x, rt.y + 1.6, rt.z]], 5, 0);
+    tra.caveTunnel("cu" + i, [[ax, ay, az], [bx, by, bz], [tn.x, tn.y + 1.6, tn.z]], 5, 0);
     if [t1 != t2]{                                            // 타일 경계에 걸치면 두 타일 모두
         tra.addCave(t2, "cw" + i, 1);
-        tra.caveTunnel("cw" + i, [[ax, ay, az], [bx, by, bz], [rt.x, rt.y + 1.6, rt.z]], 5, 0);
+        tra.caveTunnel("cw" + i, [[ax, ay, az], [bx, by, bz], [tn.x, tn.y + 1.6, tn.z]], 5, 0);
     }
 }
 func unmouth(int i){
@@ -229,9 +229,9 @@ func glow(float k){                                           // 굴속 어둠�
     if [abs(k - shine) < 0.02] and [k > 0] and [k < 1]{ returnVal(); }      // 끝값 0 · 1 은 꼭 맞춤 (1 = 불투명 → 뒤 나무를 가림)
     shine = k;
     loop [i < a1]{
-        if [rt.kind(i) == 2]{
-            if [rt.kind(i - 1) < 2]{ pane(i); }
-            if [rt.kind(i + 1) < 2]{ pane(i + 1); }
+        if [tn.kind(i) == 2]{
+            if [tn.kind(i - 1) < 2]{ pane(i); }
+            if [tn.kind(i + 1) < 2]{ pane(i + 1); }
         }
         i += 1;
     }
@@ -242,8 +242,8 @@ func clear(){                         // 모두 치움 (땅을 새로 부르기 
 }
 func drop(int i){                     // add 와 같은 조건으로 치움
     if [has(i) == 0]{ returnVal(); }
-    int k = rt.kind(i);
-    if [rt.dup(i) == 0]{
+    int k = tn.kind(i);
+    if [tn.dup(i) == 0]{
         if [k == 1]{
             del("br" + i);
             if [i % 2 == 0]{ del("pr" + i); }
@@ -252,15 +252,15 @@ func drop(int i){                     // add 와 같은 조건으로 치움
     if [k == 2]{
         del("tn" + i);
         if [hasCover(i) == 1]{ del("cv" + i); }
-        if [rt.kind(i - 1) < 2]{ unmouth(i); }
-        if [rt.kind(i + 1) < 2]{ unmouth(i + 1); }
+        if [tn.kind(i - 1) < 2]{ unmouth(i); }
+        if [tn.kind(i + 1) < 2]{ unmouth(i + 1); }
     }
-    if [i % 4 == 0] and [k == 0] and [rt.dup(i) == 0]{ unpole(i); }
+    if [i % 4 == 0] and [k == 0] and [tn.dup(i) == 0]{ unpole(i); }
     if [hasWire(i) == 1]{
         del("wi" + i);
         if [hasFeed(i) == 1]{ del("fd" + i); }
     }
-    if [i == rt.LG[2] - 2] or [i == rt.LG[3] - 2]{ del("sp" + i); }
+    if [i == tn.LG[2] - 2] or [i == tn.LG[3] - 2]{ del("sp" + i); }
 }
 func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조각은 그대로 둠
     int i = 0;
@@ -285,16 +285,16 @@ func plugs(int g, int lim){                    // 지금 있는 굴의 갱문만
     bright = lim;
     bore0 = 1;
     bore1 = 0;
-    if [rt.kind(max(0, g)) == 2]{
+    if [tn.kind(max(0, g)) == 2]{
         bore0 = g;
         bore1 = g + 1;
-        loop [bore0 > g - 110] and [rt.kind(max(0, bore0 - 1)) == 2]{ bore0 -= 1; }
-        loop [bore1 < g + 110] and [rt.kind(bore1) == 2]{ bore1 += 1; }
+        loop [bore0 > g - 110] and [tn.kind(max(0, bore0 - 1)) == 2]{ bore0 -= 1; }
+        loop [bore1 < g + 110] and [tn.kind(bore1) == 2]{ bore1 += 1; }
     }
     loop [i < g + 110]{
-        if [i > 0] and [i >= a0] and [i < a1] and [rt.kind(i) == 2]{
-            if [rt.kind(i - 1) < 2]{ plug("pg" + i, own(i)); pane(i); }
-            if [rt.kind(i + 1) < 2]{ plug("pg" + (i + 1), own(i + 1)); pane(i + 1); }
+        if [i > 0] and [i >= a0] and [i < a1] and [tn.kind(i) == 2]{
+            if [tn.kind(i - 1) < 2]{ plug("pg" + i, own(i)); pane(i); }
+            if [tn.kind(i + 1) < 2]{ plug("pg" + (i + 1), own(i + 1)); pane(i + 1); }
         }
         i += 1;
     }
@@ -422,7 +422,7 @@ func sign(string f, int p){
     if [f == "st_big"]{ size = 1.0; }
     if [f == "st_mid"]{ size = 0.7; }
     if [f == "st_yang"] or [f == "st_wood"]{ col = "#23282c"; size = 0.3; }
-    paint(p, signX(f), signH(f), signZ(f), rt.ST[k * 3 - 2] + "역", "sg" + k, size, col);
+    paint(p, signX(f), signH(f), signZ(f), tn.ST[k * 3 - 2] + "역", "sg" + k, size, col);
 }
 func poem(int p){                     // 승부역 바위의 글귀
     paint(p, 0, 1.75, 0.34, "하늘도 세 평", "pm1", 0.34, "#2c2f2d");
@@ -433,8 +433,8 @@ func name(int p){                     // 역명판 글자 (앞뒤)
     float a = YD[p + 6];
     float x = YD[p + 3];
     float z = YD[p + 5];
-    oje.setText([x + 0.07 * sin(a), YD[p + 4] + 2.62, z + 0.07 * cos(a)], rt.ST[k * 3 - 2], "nm" + k, 0.55, 0.02, "#20252a");
+    oje.setText([x + 0.07 * sin(a), YD[p + 4] + 2.62, z + 0.07 * cos(a)], tn.ST[k * 3 - 2], "nm" + k, 0.55, 0.02, "#20252a");
     oje.setRotation("nm" + k, [0, a, 0]);
-    oje.setText([x - 0.07 * sin(a), YD[p + 4] + 2.62, z - 0.07 * cos(a)], rt.ST[k * 3 - 2], "nn" + k, 0.55, 0.02, "#20252a");
+    oje.setText([x - 0.07 * sin(a), YD[p + 4] + 2.62, z - 0.07 * cos(a)], tn.ST[k * 3 - 2], "nn" + k, 0.55, 0.02, "#20252a");
     oje.setRotation("nn" + k, [0, a + 180, 0]);
 }
