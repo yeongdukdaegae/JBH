@@ -457,7 +457,11 @@ static void opDrop(Jw *w) {
     for (int i = 0; i < o->nv; i++) { free(o->vn[i]); free(o->vt[i]); } free(o->vn); free(o->vt); free(o->at); free(o->L); free(o->num); free(o->ids.s); free(o->id); free(o->hb); free(o->path); free(o);
 }
 void jwst_touched(const char *path) { for (int i = 0; i < NJW; i++) if (JW[i]->op && !strcmp(JW[i]->op->path, path)) JW[i]->op->stale = 1; }   /* 이 실행이 그 파일을 새로 씀 (u06_builtins.c) */
+#ifdef JB_WASM
+static long long mtimeOf(FILE *f) { (void)f; return 0; }   /* 웹: 파일은 모두 메모리에 있음 (fstat 은 wasm 판에 없는 기능을 부름) */
+#else
 static long long mtimeOf(FILE *f) { struct stat st; return fstat(fileno(f), &st) ? 0 : (long long)st.st_mtime * 4099 + (long long)st.st_size; }
+#endif
 
 typedef struct { JwO *o; long long off; size_t i, n; int line; unsigned char b[RDN]; } Rd;
 static int rdFill(Rd *r) { r->off += r->n; r->i = 0; r->n = srcRead(r->o, r->off, r->b, sizeof r->b); return r->n > 0; }
