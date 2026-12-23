@@ -255,3 +255,28 @@ m = Mesh(); m.mat_('rust', '#5b4030', .1, .85); m.mat_('red', '#b3322b', 0, .6);
 for x in (-.75, .75): m.box('rust', (x, .5, .1), (.14, 1.1, .14)); m.box('rust', (x, .3, .55), (.1, .1, 1.1), R=[[1, 0, 0], [0, .87, -.5], [0, .5, .87]])
 for i in range(6): m.box('red' if i % 2 else 'white', (-1.0 + i * .4, .98, -.02), (.4, .34, .16))
 save(m, 'buffer')
+# 3D 구름 (tra.setCloud 의 모양 · 엔진이 96 × 48 × 96 칸의 안개로 바꿈): 평평한 바닥에 높이가 다른 봉우리 → 덩이를 되풀이 · 둘레는 아주 작은 조각을 성기게 뿌려 옅은 안개로 풀어짐
+def cloud(seed=11):
+    r = np.random.default_rng(seed); B = []
+    def grow(c, R, lv):
+        B.append((c, R))
+        if lv == 0: return
+        for _ in range(6 if lv > 1 else 4):
+            a = r.uniform(0, 2 * np.pi); e = r.uniform(-.2, 1.3); d = np.array([np.cos(a) * np.cos(e), np.sin(e), np.sin(a) * np.cos(e)]); grow(c + d * R * r.uniform(.75, 1.05), R * r.uniform(.34, .6), lv - 1)
+    for x, z, R in ((-.10, .02, .098), (-.02, -.06, .075), (.10, .03, .082), (-.24, -.02, .058), (.22, -.04, .050), (.33, .03, .034), (-.36, .03, .030), (.04, .15, .048), (-.16, .13, .040), (-.05, -.18, .036), (.19, .14, .030)): grow(np.array([x, R * .55, z]), R * 1.25, 2)
+    n, k = 7, 4; th = np.linspace(0, 2 * np.pi, n + 1); ph = np.linspace(-np.pi / 2, np.pi / 2, k + 1); T = []
+    P = lambda i, j: np.array([np.cos(ph[j]) * np.cos(th[i]), np.sin(ph[j]), np.cos(ph[j]) * np.sin(th[i])])
+    for j in range(k):
+        for i in range(n):
+            a, b, c, d = P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)
+            if j > 0: T += [a, c, b]
+            if j < k - 1: T += [a, d, c]
+    T = np.array(T); V = [T * [R * 1.1, R * .95, R * 1.1] + c for c, R in B]
+    X = np.eye(3); O = np.array([p for sx in (1, -1) for sy in (1, -1) for sz in (1, -1) for p in ([X[0] * sx, X[1] * sy, X[2] * sz] if sx * sy * sz < 0 else [X[0] * sx, X[2] * sz, X[1] * sy])])      # 여덟 면 조각
+    w = np.array([R for _, R in B]); w /= w.sum(); pt = []
+    for q in r.choice(len(B), 2600, p=w): d = r.normal(size=3) * [1, .55, 1]; d /= np.linalg.norm(d); c, R = B[q]; pt.append(c + d * (R * 1.02 + r.exponential(.013)))      # 겉을 두른 옅은 안개
+    for _ in range(16):                                    # 떨어져 나가 스러지는 자락
+        a = r.uniform(0, 2 * np.pi); q = r.uniform(.24, .40); c = np.array([np.cos(a) * q * 1.1, r.uniform(.02, .09), np.sin(a) * q * .6]); L = r.uniform(.025, .06); pt += list(c + r.normal(size=(110, 3)) * [L, .011, L * .55])
+    V += [O * .0042 + c for c in pt]; V = np.concatenate(V); V[:, 1] = np.where(V[:, 1] < 0, V[:, 1] * .15, V[:, 1])      # 바닥 (물방울이 맺히는 높이) 은 평평하게
+    m = Mesh(); m.mat_('cloud', '#ffffff', 0, 1.); m.tri('cloud', V); save(m, 'cloud')
+cloud()

@@ -29,7 +29,8 @@ func look(int k){ view = k; fg = -999; }
 func sky(){
     oje.setDisplayColor("#bcc6c9");   // 지평선 하늘색 = 안개색
     oje.setExRender(950);             // 950 m 부터 흐려져 1900 m 에서 사라짐
-    tra.setCloud("images/cloud.png", 1500, 25, 5);             // 가장 높은 산 (해발 1230 + 20) 보다 위 · 뭉게구름과 새털구름 그림 (3D 솜뭉치 구름은 풍경과 어울리지 않아 씀을 그만둠)
+    tra.setCloud("models/cloud.glb", 1200, 25, 5);             // 해발 1180 m — 가장 높은 봉우리에 걸릴 만큼 낮게 (크게 보임) · 구름 하나의 폭 0.6 ~ 1.1 km
+    tra.setUltCloud(1);               // 모델 모양대로 부피가 있는 3D 구름 (땅 그림자도 같은 모양)
     opx.setQuality(3);
     oje.setSaturation(0.8);           // 영화 톤이 색을 진하게 하므로 조금 뺌
     oje.setWarmth(0.14);              // 오후 햇빛

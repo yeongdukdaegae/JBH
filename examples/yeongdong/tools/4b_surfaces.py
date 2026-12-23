@@ -72,13 +72,4 @@ g = np.asarray(im, float) + 5 * np.random.default_rng(58).normal(size=(H, W, 1))
 im = Image.new('RGB', (360, 512), '#f6f3e8'); d = ImageDraw.Draw(im); mid(d, 180, 34, '운전 시각표', kf(1, 32), '#22262a')      # 운전대의 시각표
 for i_ in range(15): d.line((20, 68 + i_ * 29, 340, 68 + i_ * 29), fill='#8a877c', width=1)
 for i_, t in enumerate(('영주', '봉화', '춘양', '분천', '승부', '석포', '철암', '백산', '통리', '도계', '신기', '동해', '정동진', '강릉')): d.text((34, 72 + i_ * 29), t, font=kf(0, 20), fill='#22262a'); d.line((210, 84 + i_ * 29, 300, 84 + i_ * 29), fill='#6d6a62', width=2)
-# 하늘의 구름층 (한 장 = 4.5 km · 이음매 없음 · 알파 = 짙기): 뭉게구름 조각 + 높은 새털구름
-def fbm(n, beta, seed, ax=1., ay=1.):
-    k = np.fft.fftfreq(n) * n; ky, kx = np.meshgrid(k, k, indexing='ij'); r = np.hypot(kx * ax, ky * ay); r[0, 0] = 1; F = np.fft.fft2(np.random.default_rng(seed).normal(size=(n, n))) * r ** (-beta / 2); F[0, 0] = 0; a = np.fft.ifft2(F).real; return a / a.std()
-n = 1536; w1, w2 = fbm(n, 3.6, 60) * 16, fbm(n, 3.6, 61) * 16; yy, xx = np.mgrid[0:n, 0:n]; warp = lambda a, k: nd.map_coordinates(a, [yy + w1 * k, xx + w2 * k], order=1, mode='grid-wrap')
-band = np.fft.ifft2(np.fft.fft2(np.random.default_rng(62).normal(size=(n, n))) * np.exp(-((np.hypot(*np.meshgrid(np.fft.fftfreq(n) * n, np.fft.fftfreq(n) * n)) - 9) / 5) ** 2)).real; band /= band.std()
-d = warp(.75 * band + .55 * fbm(n, 2.9, 63), 1.); body = np.clip((d - .62) / 1.15, 0, 1); al = body ** .95 * np.clip(1.05 + .22 * warp(fbm(n, 2.2, 64), 1.5), .4, 1.25)
-ci = np.clip((warp(fbm(n, 3.0, 65, 1., 3.2), 3.) - .35) / 2.6, 0, 1) * .42      # 새털구름: 한쪽으로 길게
-thick = nd.gaussian_filter(body, 10, mode='wrap'); side = np.roll(thick, (14, 14), (0, 1)) - np.roll(thick, (-14, -14), (0, 1)); sh = np.clip(252 - 80 * thick + 45 * side + 5 * warp(fbm(n, 2., 66), 1.), 158, 255); A = np.clip(1 - (1 - np.clip(al, 0, .97)) * (1 - ci), 0, 1); m = np.clip(al / np.maximum(A, 1e-3), 0, 1); sh = sh * m + 250 * (1 - m)
-Image.fromarray(np.stack([sh, np.clip(sh + 1, 0, 255), np.clip(sh + 5, 0, 255), A * 255], 2).round().astype(np.uint8)).save(os.path.join(P, 'images', 'cloud.png'))
 put('sheet', np.asarray(im)); print('재질 그림', len(os.listdir(O)), '장 · %.1f MB' % (sum(os.path.getsize(f'{O}/{f}') for f in os.listdir(O)) / 1e6))
