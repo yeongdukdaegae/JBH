@@ -659,6 +659,7 @@ for w_ in RF['extra']:                                    # 건물 자료에 빠
     if allr.query(e)[0].min() < 6 or UT.query(c0)[0] < 25 or np.ptp(gnd(q)) > 4 or np.hypot(*(c0 - GN)) < 40: continue
     raise_(q[::-1] if A2 < 0 else q, i, c0, abs(A2), 'commercial' if abs(A2) > 330 else '', 0, e)
 # 강릉역 앞 용지로 건너편: 길과 나란한 칸 (21 × 18 m) 에 건물과 나무를 번갈아 · 주차장 둘레와 나무 섬에도 나무 → build/gntree.npy (9 단계가 심음)
+from shapely.geometry import Polygon
 gr = np.random.default_rng(2010); pu = shapely.unary_union(PARK); gt = []; fd = np.array([.62, .785]); fd /= np.hypot(*fd); fs = np.array([-fd[1], fd[0]]); FB = []; nf_ = 0
 okp = lambda p, m: RT.query(p)[0] > m and allr.query(p)[0] > 9 and np.hypot(*(p - GN)) > 45
 for F in GN_FILL:
