@@ -166,7 +166,8 @@ func mouth(int i, float turn){
     model("pg" + i, "plug", 0, 1, turn + 0.0001);             // 밖에서 볼 때 굴속의 어둠 (안에 있으면 끔)
     model("pw" + i, "exit", 2.5, 1, turn + 0.0001);             // 깊은 굴 안에서 볼 때 하얗게 넘치는 바깥 빛
     oje.setLight("pw" + i, 5, "#e9eef0");                     // 굴속에서는 노출이 1/5 이라 그만큼 밝게
-    oje.setObjAlpha("pw" + i, round(shine * 255));
+    pane(i);
+    plug("pg" + i, own(i));                                    // 역을 건너뛰어 굴 안에서 시작해도 막이 남지 않게
     if [under == 1] and [i == bore0]{ f0 = i; ground(i, 0); returnVal(); }          // 깊은 굴 안에서 제 굴의 먼 갱문이 놓임: 나올 때 팜
     if [under == 1] and [i == bore1]{ f1 = i; ground(i, 0); returnVal(); }
     bore(i);

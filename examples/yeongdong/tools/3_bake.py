@@ -231,7 +231,8 @@ w_ = np.clip(1 - np.hypot(np.maximum(np.abs(e_) - 48, 0), np.maximum(o_ - 88, 0)
 ii = np.argwhere(nd.binary_dilation(RM, iterations=2)); q = np.c_[X[ii[:, 1]], ZZ[ii[:, 0]]]; d_, j_ = cKDTree(P).query(q, distance_upper_bound=55); kb_ = np.r_[nd.binary_dilation(K == 'B', iterations=5), False]; ii = ii[(d_ < 55) & (d_ > 5) & ~kb_[j_]]; del RM
 for _ in range(3):
     a, b_ = ii[:, 0], ii[:, 1]; H[a, b_] = H[a, b_] * .34 + (H[a - 1, b_] + H[a + 1, b_] + H[a, b_ - 1] + H[a, b_ + 1]) * .165
-C_ = main_curve(P); f_ = np.arange(len(C_)) * (len(P) - 1) / (len(C_) - 1); bore = nd.binary_dilation(K == 'T', iterations=2); on = (K[np.clip(np.round(f_).astype(int), 0, len(P) - 1)] == '') & ~bore[np.clip(np.round(f_).astype(int), 0, len(P) - 1)]
+C_ = main_curve(P); f_ = np.arange(len(C_)) * (len(P) - 1) / (len(C_) - 1); bore = K == 'T'                                   # 갱문 바로 앞까지 누름 (굴 안쪽은 track.jbl 이 파냄)
+on = (K[np.clip(np.round(f_).astype(int), 0, len(P) - 1)] == '') & ~bore[np.clip(np.round(f_).astype(int), 0, len(P) - 1)]
 t_ = np.gradient(C_, axis=0); t_ /= np.hypot(*t_.T)[:, None]; n_ = np.c_[t_[:, 1], -t_[:, 0]]; z_ = np.interp(f_, np.arange(len(P)), Z)
 f_y = os.path.join(PRJ, 'data', 'yards.json')                   # 측선은 7 단계에서 조금 옮겨지므로, 지난번에 놓은 마지막 자리도 함께 (처음 구울 때는 없음 → 한 번 더 구우면 맞음)
 if os.path.exists(f_y): y_ = np.array(json.load(open(f_y)), float).reshape(-1, 10); y_ = y_[y_[:, 1] == json.load(open(os.path.join(PRJ, 'data', 'yardkind.json'))).index('siding') + 1]; a_ = np.radians(y_[:, 5]); sd_ = np.concatenate([sd_] + [np.c_[y_[:, 2] + np.sin(a_) * f, y_[:, 4] + np.cos(a_) * f, y_[:, 3]] for f in (-3.6, 0, 3.6)])
