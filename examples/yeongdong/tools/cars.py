@@ -17,7 +17,7 @@ def bogie(m, z, wb, n=2, r=.43):
             w = z + (i - (n - 1) / 2) * wb; m.cyl('wheel', (s * .70, r, w), (s * .82, r, w), r, 18); m.cyl('under', (s * .82, r, w), (s * 1.12, r, w), .14, 8); m.box('under', (s * 1.0, .43, w), (.22, .34, .36))
     for i in range(n): m.cyl('wheel', (-.7, r, z + (i - (n - 1) / 2) * wb), (.7, r, z + (i - (n - 1) / 2) * wb), .07, 6, cap=False)
 def paint(m):
-    for k in ('body', 'band', 'trim', 'roof', 'under', 'white', 'loco'): m.mat_(k, COL[k], .05, .45 if k != 'under' else .9)
+    for k in ('body', 'band', 'trim', 'roof', 'under', 'white', 'loco'): pm(m, k, COL[k], 0, .45 if k != 'under' else .9, 'paint', 1.6)
     m.mat_('wheel', '#5c5753', .7, .45); m.mat_('rub', '#17181a', 0, .9); m.mat_('dark', '#1c1f22', 0, .7); m.mat_('red', COL['red'], .05, .42); m.mat_('lampw', '#f2ead2', 0, .4); m.mat_('steel', '#8f9496', .8, .4)
 ROOF = [(CW, EV), (1.44, 3.46), (1.2, 3.62), (.7, 3.74), (0, 3.78), (-.7, 3.74), (-1.2, 3.62), (-1.44, 3.46), (-CW, EV)]
 def shell(m, wins, doors, end_windows=True):
@@ -41,32 +41,92 @@ DOOR = [(-CL / 2 + .35, -CL / 2 + 1.15, FL, 3.12), (CL / 2 - 1.15, CL / 2 - .35,
 def leafdoor(m, solid=True):                              # 옆문 (접이문): 위쪽 창
     for a, b, c, d in DOOR:
         for s in (-1, 1): m.box('body', (s * (CW - .05), (c + 2.05) / 2, (a + b) / 2), (.04, 2.05 - c, b - a)); m.box('body', (s * (CW - .05), 3.02, (a + b) / 2), (.04, .2, b - a)); [m.box('body', (s * (CW - .05), 2.48, z), (.05, .9, .13)) for z in (a + .06, b - .06)]; m.cyl('steel', (s * (CW + .04), 1.35, b + .08), (s * (CW + .04), 2.7, b + .08), .016, 5)
-m = Mesh(); paint(m); shell(m, WIN, DOOR); leafdoor(m)
-for a, b, c, d in WIN:
+# ── 속 (눈 가까이): 재질 그림을 입힌 벽 · 바닥 · 좌석 · 선반 · 커튼 · 등 · 창틀 ──
+I = CW - .09; HB = CL / 2 - 1.55
+def innards(m):
+    pm(m, 'inw', '#e6e0d0', 0, .6, 'wall', 1.6); pm(m, 'dado', '#a89a84', 0, .6, 'wall', 1.6); pm(m, 'ceil', '#f0ede3', 0, .7, 'wall', 1.6); pm(m, 'floor', '#948b7d', 0, .55, 'floor', 1.2); pm(m, 'seat', '#a84a45', 0, .95, 'cloth', .62); pm(m, 'seatb', '#5d2f30', 0, .8, 'skin', 1.2)
+    pm(m, 'head', '#efece2', 0, .95, 'linen', .6); pm(m, 'curt', '#b79a6c', 0, .95, 'linen', .6); pm(m, 'arm', '#46474a', 0, .6, 'skin', 1.2, ns=.35); pm(m, 'alu', '#c4c7c8', .85, .36, 'metal', 3.); pm(m, 'wood', '#a97f54', 0, .45, 'wood', 1.2); m.mat_('gask', '#232427', 0, .7)
+    pm(m, 'grille', '#c9c8c0', .1, .6, 'grille', .4); m.mat_('lamp', '#fff4dc', 0, .5, glow=2.6); m.mat_('rod', '#c4c7c8', .85, .3); m.mat_('led', '#ffffff', 0, .4, pbr('led'), glow=1.6); m.mat_('sign', '#ffffff', 0, .5, pbr('sign')); m.mat_('map', '#ffffff', 0, .35, pbr('map')); m.mat_('bagA', '#2f3b4c', 0, .9); m.mat_('bagB', '#6a4a33', 0, .7); m.mat_('bagC', '#54584a', 0, .9); m.mat_('ext', '#c0261f', 0, .35); m.mat_('gap', '#2a2a2a', 0, .9)
+def board(m, mt, c, w, h, n):                             # 글씨가 바로 읽히는 판
+    n = np.array(n, float); r = np.cross([0, 1, 0], n); u = np.array([0, 1., 0]); c = np.array(c, float); m.quad(mt, c - r * w / 2 - u * h / 2, c + r * w / 2 - u * h / 2, c + r * w / 2 + u * h / 2, c - r * w / 2 + u * h / 2, uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+def window(m, s, a, b, c, d):                             # 창 하나: 둥근 모서리의 고무 · 알루미늄 안틀 · 창턱 · 묶은 커튼
+    x0, x1 = s * (CW - .012), s * (I - .012); w = .045; R_ = .11
+    for z0, z1 in ((a, a + w), (b - w, b)): m.box('gask', ((x0 + x1) / 2, (c + d) / 2, (z0 + z1) / 2), (abs(x1 - x0), d - c, w))
+    for y0 in (c, d - w): m.box('gask', ((x0 + x1) / 2, y0 + w / 2, (a + b) / 2), (abs(x1 - x0), w, b - a))
+    for z, sz in ((a + w, 1), (b - w, -1)):               # 모서리 둥글림 (밖 · 안 두 면)
+        for y, sy in ((c + w, 1), (d - w, -1)):
+            t = np.linspace(0, np.pi / 2, 6); arc = [(y + sy * R_ * (1 - np.sin(q)), z + sz * R_ * (1 - np.cos(q))) for q in t]
+            for x, nx in ((x0 - s * .01, s), (x1 + s * .01, -s)):
+                T_ = []
+                for p, q in zip(arc, arc[1:]): v = [np.array([x, y, z]), np.array([x, *p]), np.array([x, *q])]; T_ += v if np.cross(v[1] - v[0], v[2] - v[0])[0] * nx > 0 else [v[0], v[2], v[1]]
+                m.tri('gask', T_)
+            for p, q in zip(arc, arc[1:]):
+                v = [(x0, *p), (x1, *p), (x1, *q), (x0, *q)]; n = np.cross(np.subtract(v[1], v[0]), np.subtract(v[2], v[0])); m.quad('gask', *(v if n[1] * sy + n[2] * sz > 0 else v[::-1]))
+    f = .05; x = s * (I - .008)                           # 안쪽 알루미늄 테
+    for z0 in (a - f / 2, b + f / 2): m.rbox('alu', (x, (c + d) / 2, z0), (.03, d - c + 2 * f, f), .01)
+    m.rbox('alu', (x, d + f / 2, (a + b) / 2), (.03, f, b - a), .01); m.rbox('alu', (s * (I - .045), c - .018, (a + b) / 2), (.12, .035, b - a + .16), .012)      # 위 테 · 창턱
+    m.cyl('alu', (s * (I - .05), d + .10, a - .12), (s * (I - .05), d + .10, b + .12), .011, 6)      # 커튼 봉 · 한쪽으로 묶은 커튼 (주름)
+    for z0, sg in ((a - .13, 1), (b + .13, -1)):
+        n = 15; t = np.linspace(0, 1, n); ys = np.array([d + .095, d - .2, c + .42, c + .3, c - .02]); wd = np.array([.25, .24, .15, .10, .17]); V = np.array([[(s * (I - .055 - .022 * np.sin(k * 2.4) * (1 if q != 3 else .4)), ys[q], z0 + sg * t[k] * wd[q]) for k in range(n)] for q in range(5)])
+        for q in range(4):
+            for k in range(n - 1): m.quad('curt', V[q, k], V[q, k + 1], V[q + 1, k + 1], V[q + 1, k]); m.quad('curt', V[q + 1, k], V[q + 1, k + 1], V[q, k + 1], V[q, k])      # 앞뒤 면
+        m.rbox('curt', (s * (I - .055), c + .3, z0 + sg * .05), (.07, .035, .115), .012)
+def seatlite(m, s, z):                                     # 안을 들여다볼 일이 없는 앞쪽 객차의 자리
+    for x in (.615, 1.095): m.box('seat', (s * x, FL + .43, z), (.455, .15, .48)); m.box('seat', (s * x, FL + .84, z - .33), (.455, .80, .12), 'b'); m.box('head', (s * x, FL + 1.12, z - .33), (.375, .24, .14), 'b')
+def seat(m, s, z, row):                                   # 두 사람 자리: 둥글린 방석 · 날개 달린 등받이 · 흰 덮개 · 팔걸이 · 뒤 주머니와 받침대
+    y = FL; tilt = 13.
+    for x in (.615, 1.095):
+        X = s * x; m.rbox('seat', (X, y + .43, z + .02), (.462, .15, .50), .05, rot=5.); m.rbox('seat', (X, y + .445, z + .235), (.455, .12, .10), .045)
+        B = lambda h, f: (X, y + .44 + h * np.cos(np.radians(tilt)) + f * np.sin(np.radians(tilt)), z - .235 - h * np.sin(np.radians(tilt)) + f * np.cos(np.radians(tilt)))
+        m.rbox('seat', B(.30, .0), (.455, .56, .12), .045, rot=-tilt); m.rbox('seat', B(.20, .045), (.36, .20, .07), .03, rot=-tilt); m.rbox('seat', B(.69, .0), (.455, .27, .125), .05, rot=-tilt)
+        for e in (-1, 1): q = B(.40, .05); m.rbox('seat', (q[0] + e * .20, q[1], q[2]), (.055, .56, .09), .026, rot=-tilt)
+        m.rbox('head', B(.715, .004), (.375, .235, .142), .05, rot=-tilt)
+        m.rbox('seatb', B(.36, -.068), (.42, .84, .03), .012, rot=-tilt); m.rbox('arm', B(.24, -.09), (.34, .24, .025), .01, rot=-tilt); m.rbox('alu', B(.62, -.088), (.30, .03, .02), .008, rot=-tilt)
+    for x in (.365, .855, 1.345): m.rbox('arm', (s * x, y + .635, z - .02), (.05, .045, .44), .02); m.rbox('alu', (s * x, y + .52, z - .19), (.03, .22, .04), .01)
+    m.rbox('alu', (s * .365, y + .43, z), (.03, .16, .42), .014); m.box('gap', (s * .86, y + .19, z), (.62, .30, .20), 'b'); m.rbox('alu', (s * .86, y + .035, z), (.80, .05, .30), .02)
+    m.cyl('alu', (s * .42, y + .16, z - .40), (s * 1.30, y + .16, z - .40), .016, 6); [m.cyl('alu', (s * x, y + .16, z - .40), (s * x, y + .26, z - .16), .012, 5) for x in (.5, 1.22)]      # 발걸이
+def interior(m, lite=False):
+    innards(m); H = CL / 2; L = 2 * HB; DY = SI - .20
+    for a, b, c, d in WIN:
+        for s in (-1, 1): window(m, s, a, b, c, d)
     for s in (-1, 1):
-        for q in ((a, a + .05), (b - .05, b)): m.box('rub', (s * (CW - .02), (c + d) / 2, (q[0] + q[1]) / 2), (.06, d - c, .05))
-        for y in (c + .02, d - .02): m.box('rub', (s * (CW - .02), y, (a + b) / 2), (.06, .05, b - a))
-# 속: 벽 · 천장 · 바닥 · 좌석 (2 + 2 · 한쪽 18 줄) · 선반 · 직접 조명 (형광등 두 줄)
-m.mat_('inw', '#cfc9b8', 0, .8); m.mat_('floor', '#6e675c', 0, .8); m.mat_('seat', '#7b3b38', 0, .9); m.mat_('head', '#dedbd0', 0, .9); m.mat_('arm', '#3a3b3d', 0, .6); m.mat_('lamp', '#fff6df', 0, .5); m.mat_('wood', '#8b6a48', 0, .6); I = CW - .09; HB = CL / 2 - 1.55
-for s in (-1, 1): grid(m, s * I, s, [-CL / 2, CL / 2], [FL, EV], WIN + DOOR, lambda y, z: 'inw', False); m.box('steel', (s * 1.17, 3.0, 0), (.5, .035, 2 * HB - .4)); m.box('lamp', (s * .55, 3.40, 0), (.14, .03, 2 * HB - 1.2), 't')
-m.quad('floor', (-I, FL, CL / 2), (I, FL, CL / 2), (I, FL, -CL / 2), (-I, FL, -CL / 2)); m.quad('inw', (-I, EV, -CL / 2), (-.95, 3.44, -CL / 2), (-.95, 3.44, CL / 2), (-I, EV, CL / 2)); m.quad('inw', (-.95, 3.44, -CL / 2), (.95, 3.44, -CL / 2), (.95, 3.44, CL / 2), (-.95, 3.44, CL / 2)); m.quad('inw', (.95, 3.44, -CL / 2), (I, EV, -CL / 2), (I, EV, CL / 2), (.95, 3.44, CL / 2))
-for z in (-HB, HB):                                       # 객실 끝 칸막이 (가운데는 열린 문)
-    for s in (-1, 1): m.box('wood', (s * .955, FL + 1.12, z), (.95, 2.24, .05))
-    m.box('wood', (0, FL + 2.12, z), (.98, .24, .05))
-for s in (-1, 1):
-    for i in range(18):
-        z = -HB + .75 + i * (2 * HB - 1.4) / 17
-        for x in (.62, 1.10): m.box('seat', (s * x, FL + .42, z), (.45, .15, .46)); m.box('seat', (s * x, FL + .82, z - .24), (.45, .74, .11)); m.box('head', (s * x, FL + 1.10, z - .24), (.36, .2, .125), 'b')
-        m.box('arm', (s * .37, FL + .6, z), (.05, .05, .42)); m.box('arm', (s * .86, FL + .2, z), (.5, .3, .1), 'tb')
-for z, s in ((-CL / 2, -1), (CL / 2, 1)):                 # 통로문: 위쪽이 창 (뒤쪽 전망)
-    m.box('steel', (0, FL + .38, z), (.84, .76, .05)); m.box('steel', (0, FL + 1.94, z), (.84, .12, .05)); [m.box('steel', (a * .385, FL + 1.32, z), (.07, 1.12, .05)) for a in (-1, 1)]
-    for a in (-1, 1): m.box('inw', (a * .95, FL + 1.1, z - s * .06), (1.0, 2.2, .04))
-    m.box('inw', (0, FL + 2.12, z - s * .06), (.84, .24, .04))
-m.mat_('dest', '#ffffff', 0, .5, img('dest.png'))            # 행선판 (창 아래 · 차체 가운데 · 양쪽)
-for s in (-1, 1):
-    x = s * (CW + .03); y = SI - .36; m.box('steel', (s * (CW + .012), y, 0), (.03, .31, 1.18))
-    q = [(x, y - .14, s * .56), (x, y - .14, -s * .56), (x, y + .14, -s * .56), (x, y + .14, s * .56)]; m.quad('dest', *q, uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
-save(m, 'coach')
+        grid(m, s * I, s, [-H, H], [FL, DY, EV], WIN + DOOR, lambda y, z: 'dado' if y < DY else 'inw', False)
+        m.rbox('alu', (s * (I - .012), DY, 0), (.025, .03, L), .008); m.rbox('arm', (s * (I - .015), FL + .06, 0), (.03, .12, L), .01)      # 허리띠 · 걸레받이
+        m.rbox('dado', (s * (I - .06), FL + .16, 0), (.11, .16, L), .02); q = [(s * (I - .118), FL + .11, L / 2 - .1), (s * (I - .118), FL + .11, .1 - L / 2), (s * (I - .118), FL + .21, .1 - L / 2), (s * (I - .118), FL + .21, L / 2 - .1)]; m.quad('grille', *(q[::-1] if s > 0 else q), uv=(lambda u: u[::-1] if s > 0 else u)([(0, 0), (L / 1.2, 0), (L / 1.2, .25), (0, .25)]))      # 바닥 난방 덮개
+        for z in np.linspace(-8.55, 8.55, 9)[:-1] + 1.069: m.box('gap', (s * (I - .002), 2.36, z), (.006, 1.42, .008)); m.box('gap', (s * (I - .002), 1.5, z), (.006, .55, .008)); m.cyl('alu', (s * (I - .005), 2.42, z), (s * (I - .07), 2.42, z), .008, 5); m.cyl('alu', (s * (I - .07), 2.42, z), (s * (I - .075), 2.46, z), .012, 5)      # 판 이음 · 옷걸이
+        R0, R1 = I - .02, .97                              # 선반: 가로대 다섯 · 앞 테 · 받침쇠
+        for k in range(6): x = R0 - .05 - (R0 - R1 - .06) * k / 5; m.cyl('rod', (s * x, 2.985 + .004 * k, -L / 2 + .15), (s * x, 2.985 + .004 * k, L / 2 - .15), .009, 6, cap=False)
+        m.rbox('alu', (s * R1, 3.0, 0), (.035, .06, L - .3), .014); m.box('sign', (s * (R1 - .0185), 3.0, 0), (.001, .03, .001))
+        for z in np.linspace(-L / 2 + .3, L / 2 - .3, 12): m.rbox('alu', (s * (R0 + R1) / 2, 2.965, z), (R0 - R1, .028, .026), .008); m.cyl('alu', (s * (R0 - .005), 2.84, z), (s * (R1 + .1), 2.965, z), .010, 5, cap=False)
+        # 천장: 옆 곡면 · 등 (빛나는 덮개 + 알루미늄 테) · 가운데 판
+        pr = [(I, EV - .02), (I - .05, EV + .05), (1.28, 3.37), (1.12, 3.425), (.80, 3.45)]
+        for (xa, ya), (xb, yb) in zip(pr, pr[1:]): q = [(s * xa, ya, -H), (s * xa, ya, H), (s * xb, yb, H), (s * xb, yb, -H)]; m.quad('ceil', *(q if s > 0 else q[::-1]))
+        m.rbox('lamp', (s * .69, 3.428, 0), (.17, .06, L - .5), .028)
+        for x in (.80, .58): m.rbox('alu', (s * x, 3.44, 0), (.022, .05, L - .4), .008)
+        q = [(s * .80, 3.45, -H), (s * .80, 3.45, H), (s * .20, 3.462, H), (s * .20, 3.462, -H)]; m.quad('ceil', *(q if s > 0 else q[::-1])); m.rbox('alu', (s * .205, 3.455, 0), (.02, .025, L - .4), .006)
+        for z in np.arange(-9, 9.1, 2.25): m.box('gap', (s * .39, 3.4575, z), (.36, .003, .008)); m.box('gap', (s * 1.0, 3.436, z), (.34, .003, .008)); m.cyl('alu', (s * .39, 3.452, z + 1.1), (s * .39, 3.462, z + 1.1), .07, 14)      # 판 이음 · 스피커
+    q = [(.20, 3.452, -H), (.20, 3.452, H), (-.20, 3.452, H), (-.20, 3.452, -H)]; m.quad('grille', *q, uv=[(1, -H / .4), (1, H / .4), (0, H / .4), (0, -H / .4)])      # 가운데 냉난방 창살
+    m.quad('floor', (-I, FL, H), (I, FL, H), (I, FL, -H), (-I, FL, -H)); [m.box('alu', (s * .33, FL + .002, 0), (.03, .004, L)) for s in (-1, 1)]
+    for z, f in ((-HB, 1), (HB, -1)):                     # 객실 끝 칸막이: 나뭇결 판 · 문틀 · 전광판 · 안내판 · 소화기
+        for s in (-1, 1): m.box('wood', (s * .955, FL + 1.12, z), (.95, 2.24, .05)); m.rbox('alu', (s * .485, FL + 1.02, z), (.04, 2.04, .075), .012); m.box('arm', (s * .955, FL + .06, z), (.93, .12, .058)); board(m, 'map' if s < 0 else 'sign', (s * .95, FL + 1.42, z + f * .0265), .50 if s < 0 else .52, .70 if s < 0 else .17, (0, 0, f))
+        m.box('wood', (0, FL + 2.14, z), (.98, .20, .05)); m.rbox('alu', (0, FL + 2.035, z), (.98, .03, .075), .01); m.rbox('gask', (0, FL + 2.15, z + f * .035), (.80, .13, .05), .015); board(m, 'led', (0, FL + 2.15, z + f * .061), .76, .095, (0, 0, f))
+        m.cyl('ext', (1.32, FL + .12, z + f * .11), (1.32, FL + .52, z + f * .11), .07, 14); m.cyl('gask', (1.32, FL + .52, z + f * .11), (1.32, FL + .60, z + f * .11), .025, 8)
+    for s in (-1, 1): [seatlite(m, s, -HB + .75 + i * (2 * HB - 1.4) / 17) if lite else seat(m, s, -HB + .75 + i * (2 * HB - 1.4) / 17, i) for i in range(18)]
+    rg = np.random.default_rng(3)                          # 선반 위의 짐 (드문드문)
+    for s, z, k in ((1, -6.6, 0), (1, -3.2, 1), (-1, -7.6, 2), (-1, -2.4, 0), (1, 1.8, 2), (-1, 2.6, 1), (1, 6.4, 0), (-1, 7.0, 1)): w = rg.uniform(.36, .58); h = rg.uniform(.19, .25); mt = 'bag' + 'ABC'[k]; m.rbox(mt, (s * 1.20, 3.0 + h / 2, z), (.32, h, w), .05); m.rbox(mt, (s * 1.02, 3.0 + h * .45, z), (.05, h * .5, w * .6), .02); m.rbox('gask', (s * 1.03, 3.0 + h * .8, z), (.03, .02, .14), .008)
+    for z, s in ((-H, -1), (H, 1)):                       # 통로문: 고무 테의 창 (뒤쪽 전망) · 손잡이 · 끝벽
+        m.box('alu', (0, FL + .38, z), (.84, .76, .05)); m.box('alu', (0, FL + 1.94, z), (.84, .12, .05)); [m.box('alu', (a * .385, FL + 1.32, z), (.07, 1.12, .05)) for a in (-1, 1)]
+        for a in (-1, 1): m.rbox('gask', (a * .345, FL + 1.32, z), (.026, 1.14, .07), .01); m.box('inw', (a * .95, FL + 1.1, z - s * .06), (1.0, 2.2, .04)); m.rbox('alu', (a * .46, FL + 1.0, z - s * .085), (.045, 2.0, .03), .01); m.cyl('alu', (a * .56, FL + .7, z - s * .12), (a * .56, FL + 1.6, z - s * .12), .016, 8)
+        for y in (FL + .765, FL + 1.875): m.rbox('gask', (0, y, z), (.70, .026, .07), .01)
+        m.rbox('alu', (.30, FL + .72, z - s * .05), (.03, .03, .10), .01); m.box('inw', (0, FL + 2.12, z - s * .06), (.84, .24, .04))
+for nme_, lite_ in (('coach', False), ('coachb', True)):
+    m = Mesh(); paint(m); shell(m, WIN, DOOR); leafdoor(m)
+    interior(m, lite_)
+    m.mat_('dest', '#ffffff', 0, .5, img('dest.png'))            # 행선판 (창 아래 · 차체 가운데 · 양쪽)
+    for s in (-1, 1):
+        x = s * (CW + .03); y = SI - .36; m.box('steel', (s * (CW + .012), y, 0), (.03, .31, 1.18))
+        q = [(x, y - .14, s * .56), (x, y - .14, -s * .56), (x, y + .14, -s * .56), (x, y + .14, s * .56)]; m.quad('dest', *q, uv=[(0, 1), (1, 1), (1, 0), (0, 0)])
+    save(m, nme_)
 m = Mesh(); m.mat_('glass', '#26343a', 0, .06, double=True)
 for a, b, c, d in WIN + [(q[0] + .1, q[1] - .1, 2.05, 2.92) for q in DOOR]:
     for s in (-1, 1): q = [(s * (CW - .03), c, a), (s * (CW - .03), c, b), (s * (CW - .03), d, b), (s * (CW - .03), d, a)]; m.quad('glass', *(q if s < 0 else q[::-1]))
@@ -82,7 +142,7 @@ save(m, 'gencar')
 m = Mesh(); paint(m); L, W = 20.787, 3.127 / 2; m.mat_('glass', '#1d282d', .1, .08); f = L / 2
 m.mat_('logo', '#ffffff', .05, .42, img('korail.png')); m.mat_('num', '#ffffff', 0, .5, img('num7421.png')); m.mat_('warn', '#c9a227', 0, .6)
 m.box('under', (0, 1.32, 0), (2.7, .32, L - 1.3)); m.box('loco', (0, 1.42, 0), (2 * W, .16, L - .7)); m.box('under', (0, .78, 0), (2.6, .85, 5.2)); [bogie(m, z, 1.7, 3, .508) for z in (-6.5, 6.5)]
-m.mat_('cabw', '#a9b3a4', 0, .8); m.mat_('desk', '#4b5350', .1, .7); m.mat_('dial', '#e9e6da', 0, .5); m.mat_('floor', '#4a4742', 0, .9); m.mat_('seat', '#2f3338', 0, .9)
+pm(m, 'cabw', '#b4bfae', 0, .6, 'paint', 1.6); pm(m, 'desk', '#7d8a80', 0, .55, 'paint', .8); pm(m, 'pad', '#4a4d50', 0, .8, 'skin', 1.2, ns=.35); pm(m, 'floor', '#5b5750', 0, .8, 'floor', 1.2); pm(m, 'seat', '#3a4048', 0, .9, 'cloth', .62); pm(m, 'alu', '#c4c7c8', .85, .36, 'metal', 3.); pm(m, 'padc', '#d6d4c6', 0, .85, 'skin', 1.2, ns=.3); m.mat_('panel', '#ffffff', 0, .5, pbr('panel'), nrm=pbr('panel_n'), glow=.35); m.mat_('sheet', '#ffffff', 0, .9, pbr('sheet')); m.mat_('amber', '#ffb45a', 0, .4, glow=1.2)
 def face(mt, q, n):                                       # 네모 하나 · n 쪽을 봄 (뒤에서는 안 보임 → 유리는 밖에서만 보임)
     q = [np.array(v, float) for v in q]; m.quad(mt, *(q if np.cross(q[1] - q[0], q[2] - q[0]) @ np.array(n, float) > 0 else q[::-1]))
 def cab():                                                # 운전실: 앞 · 뒤 · 옆이 창으로 뚫린 벽 (겉 = 도색 · 속 = 회녹색) · 왼쪽이 운전석
@@ -97,12 +157,27 @@ def cab():                                                # 운전실: 앞 · �
     for z, k in ((Z1, 1), (Z0, -1)): wall(lambda x, y: (x, y, z), [-CX, CX], [(-1.4, -.14), (.14, 1.4)] if k > 0 else [(-1.44, -1.0), (1.0, 1.44)], (0, 0, k))
     for k in (-1, 1): wall(lambda z, y: (k * CX, y, z), [Z0, Z1], [(7.14, 7.96), (8.04, 8.89)], (k, 0, 0))
     face('floor', [(-CX, YF, Z0), (CX, YF, Z0), (CX, YF, Z1), (-CX, YF, Z1)], (0, 1, 0)); face('cabw', [(-CX, YT - .04, Z0), (CX, YT - .04, Z0), (CX, YT - .04, Z1), (-CX, YT - .04, Z1)], (0, -1, 0))
-    m.box('desk', (.8, 2.42, 8.860), (1.2, .94, .42)); m.box('desk', (.8, 2.93, 8.940), (1.2, .22, .26)); m.box('desk', (1.28, 2.5, 8.240), (.3, 1.0, .55))      # 운전대 · 제어대
-    for x in (.42, .62, .82, 1.02):                       # 계기: 검은 테 · 흰 눈금판 · 바늘 (운전석을 봄)
-        for r, z, mt in ((.06, 8.800, 'dark'), (.05, 8.795, 'dial')): ring = [(x + r * np.cos(t), 2.965 + r * np.sin(t), z) for t in np.linspace(0, 2 * np.pi, 17)]; m.tri(mt, np.array([[(x, 2.965, z), b, a] for a, b in zip(ring, ring[1:])]).reshape(-1, 3), np.tile([0, 0, -1.], (48, 1)))
-        m.box('dark', (x + .01, 2.977, 8.790), (.006, .042, .003))
-    m.cyl('steel', (1.22, 3.0, 8.140), (1.12, 3.1, 8.120), .014, 6); m.cyl('red', (1.12, 3.1, 8.120), (1.08, 3.12, 8.120), .026, 8); m.cyl('steel', (1.3, 3.0, 8.340), (1.16, 3.08, 8.340), .012, 6)
-    for x in (.75, -.85): m.box('seat', (x, 2.45, 7.440), (.5, .12, .48)); m.box('seat', (x, 2.8, 7.200), (.5, .6, .1)); m.box('desk', (x, 2.18, 7.440), (.12, .46, .12))
+    face('padc', [(-CX, YT - .045, Z0), (CX, YT - .045, Z0), (CX, YT - .045, Z1), (-CX, YT - .045, Z1)], (0, -1, 0)); [m.box('dark', (0, YT - .048, z), (2 * CX, .004, .012)) for z in (7.3, 7.9, 8.5)]
+    m.rbox('desk', (.72, 2.42, 8.90), (1.5, .94, .40), .03); m.rbox('pad', (.72, 2.905, 8.86), (1.54, .05, .50), .022)      # 운전대 · 윗판
+    n = np.array([0, .34, -.94]); n /= np.linalg.norm(n); up_ = np.array([0, n[1] * 0 + .94, .34]); up_ /= np.linalg.norm(up_); c = np.array([.72, 3.02, 8.955]); r_ = np.array([-1., 0, 0])      # 비스듬한 계기판 (운전석을 봄) · 차양
+    m.quad('panel', *[c + r_ * a * .63 + up_ * b * .105 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], uv=[(0, 1), (1, 1), (1, 0), (0, 0)]); m.box('desk', (.72, 3.0, 9.03), (1.34, .2, .09)); m.rbox('pad', (.72, 3.125, 8.975), (1.38, .028, .20), .013); [m.rbox('pad', (.72 + e * .665, 3.02, 8.965), (.035, .22, .18), .014) for e in (-1, 1)]
+    q = [np.array([.30 + a * .10, 2.934 + (b + 1) * .003, 8.76 + b * .135]) for a, b in ((1, -1), (-1, -1), (-1, 1), (1, 1))]; m.quad('sheet', *q, uv=[(0, 1), (1, 1), (1, 0), (0, 0)]); m.rbox('alu', (.30, 2.944, 8.90), (.10, .012, .03), .005)      # 시각표와 집게
+    m.rbox('desk', (1.27, 2.46, 8.33), (.34, .98, .62), .03); m.rbox('pad', (1.27, 2.965, 8.33), (.36, .03, .64), .013)      # 제어대: 가감간 · 역전기 · 제동 변
+    for z, h, mt in ((8.12, .15, 'red'), (8.30, .11, 'dark')): m.box('dark', (1.24, 2.983, z), (.16, .008, .035)); m.cyl('alu', (1.24, 2.97, z), (1.19, 2.97 + h, z - .02), .011, 8); m.cyl(mt, (1.19, 2.965 + h, z - .055), (1.19, 2.965 + h, z + .03), .021, 10)
+    m.cyl('alu', (1.27, 2.97, 8.52), (1.27, 3.05, 8.52), .035, 12); m.cyl('alu', (1.27, 3.05, 8.52), (1.09, 3.075, 8.47), .012, 8); m.cyl('dark', (1.11, 3.06, 8.475), (1.05, 3.085, 8.458), .02, 8)
+    m.rbox('pad', (.02, 3.0, 8.86), (.17, .15, .14), .015); m.rbox('dark', (.02, 3.02, 8.775), (.055, .2, .05), .02); m.cyl('amber', (.07, 3.05, 8.789), (.07, 3.05, 8.782), .012, 10)      # 무전기 · 수화기
+    for k in range(9): a, b = [(.02 + .025 * np.cos(q * 5), 2.93 - .02 * q, 8.76 + .025 * np.sin(q * 5)) for q in (k * .5, k * .5 + .5)]; m.cyl('dark', a, b, .006, 5, cap=False)
+    for a0, a1 in ((-1.4, -.14), (.14, 1.4)):             # 앞창: 두꺼운 고무 테 · 햇빛 가리개
+        for x in (a0, a1): m.rbox('pad', (x, 3.44, Z1 - .05), (.05, .72, .06), .018)
+        for y in (3.12, 3.77): m.rbox('pad', ((a0 + a1) / 2, y, Z1 - .05), (a1 - a0 + .05, .05, .06), .018)
+        m.rbox('padc', ((a0 + a1) / 2, 3.70, Z1 - .12), (.62, .16, .014), .006, rot=16.); [m.cyl('alu', ((a0 + a1) / 2 + e * .2, 3.79, Z1 - .09), ((a0 + a1) / 2 + e * .2, 3.76, Z1 - .11), .007, 5) for e in (-1, 1)]
+    for k in (-1, 1):                                     # 옆창 테 · 팔걸이
+        for z0, z1 in ((7.14, 7.96), (8.04, 8.89)):
+            for z in (z0, z1): m.rbox('pad', (k * (CX - .05), 3.44, z), (.05, .72, .045), .016)
+            for y in (3.12, 3.77): m.rbox('pad', (k * (CX - .05), y, (z0 + z1) / 2), (.05, .045, z1 - z0), .016)
+        m.rbox('pad', (k * (CX - .09), 3.07, 8.0), (.12, .05, 1.4), .02)
+    m.cyl('dark', (0, 3.70, 9.0), (0, 3.70, 8.93), .085, 14); [m.cyl('alu', (.085 * np.cos(q), 3.70 + .085 * np.sin(q), 8.93), (-.085 * np.cos(q), 3.70 - .085 * np.sin(q), 8.93), .003, 4) for q in np.linspace(0, np.pi, 7)[:-1]]      # 선풍기
+    for x in (.75, -.85): m.rbox('seat', (x, 2.45, 7.44), (.5, .13, .48), .05); m.rbox('seat', (x, 2.80, 7.19), (.48, .6, .12), .05, rot=-8.); m.rbox('pad', (x, 2.18, 7.44), (.14, .46, .14), .03); [m.rbox('pad', (x + e * .28, 2.68, 7.42), (.05, .05, .34), .02) for e in (-1, 1)]
     for x in (.55, -.75): m.cyl('dark', (x, 3.17, 9.170), (x + .34, 3.62, 9.170), .012, 5)      # 창닦이
 def band(x, z0, z1, ys, mts):                              # 옆 몸통: 아래에서 위로 띠마다 한 색
     for s in (-1, 1): [face(mt, [(s * x, a, z0), (s * x, b, z0), (s * x, b, z1), (s * x, a, z1)], (s, 0, 0)) for a, b, mt in zip(ys, ys[1:], mts)]

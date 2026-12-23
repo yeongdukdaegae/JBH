@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""4b 단계 — 눈 가까이 보이는 재질 그림 (바탕 · 요철 · 거칠기)   (python3 tools/4b_surfaces.py · 필요: numpy scipy pillow)
+  build/pbr/*.jpg 로 쓰고 5 · 7 단계가 모델 안에 담음 · 바탕은 거의 흰 회색 = 모델의 색을 곱해 씀 · 모두 이음매 없음"""
+import os, numpy as np, scipy.ndimage as nd
+from scipy.spatial import cKDTree
+from PIL import Image, ImageDraw, ImageFont
+P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); O = os.path.join(P, 'build', 'pbr'); os.makedirs(O, exist_ok=True)
+def nz(n, sx, sy=None, seed=0):
+    a = nd.gaussian_filter(np.random.default_rng(seed).normal(size=(n, n)), (sy or sx, sx), mode='wrap'); return a / a.std()
+def put(name, a, h=None, k=1., rough=None, q=86):          # a = 바탕 · h = 높이 (픽셀) → 요철 · rough = 거칠기 0 ~ 1
+    a = np.asarray(a, float); a = np.repeat(a[..., None], 3, 2) if a.ndim == 2 else a; Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(f'{O}/{name}.jpg', quality=q, subsampling=0)
+    if h is not None:
+        gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k / 2; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k / 2; v = np.stack([-gx, gy, np.ones_like(h)], 2); v /= np.linalg.norm(v, axis=2, keepdims=True); Image.fromarray(((v * .5 + .5) * 255).round().astype(np.uint8)).save(f'{O}/{name}_n.jpg', quality=90, subsampling=0)
+    if rough is not None: r = np.clip(rough, .04, 1) * 255; z = np.zeros_like(r); Image.fromarray(np.stack([z + 255, r, z], 2).astype(np.uint8)).save(f'{O}/{name}_r.jpg', quality=82)
+N = 512; Y, X = np.mgrid[0:N, 0:N]; tint = lambda g, c: g[..., None] * np.array(c)
+# 벽 · 천장 판 (1.6 m): 엷은 얼룩 + 세로로 흐른 때
+m = 236 + 5 * nz(N, 60, seed=1) + 3 * nz(N, 3, 120, 2) + 1.6 * nz(N, 1, seed=3) - 14 * np.clip(nz(N, 9, 60, 4) - 1.6, 0, 1); put('wall', m, nz(N, 2.2, seed=5) * .5, .25, .52 + .06 * nz(N, 30, seed=6))
+# 도장한 철판 (1.6 m): 잔물결 + 튄 자국
+m = 240 + 4 * nz(N, 50, seed=7) + 4 * nz(N, 2, 90, 8) - 26 * np.clip(nz(N, 1.4, seed=9) - 2.9, 0, 1); put('paint', m, nz(N, 26, seed=10) * 3, .22, .4 + .07 * nz(N, 24, seed=11) + .1 * np.clip(nz(N, 2, 70, 12) - 1, 0, 1))
+# 바닥재 (1.2 m): 알갱이 무늬 + 신발 자국
+s = nz(N, .9, seed=13); m = 214 + 5 * nz(N, 46, seed=14) + 16 * (s > 1.5) - 26 * (s < -1.45); im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im); r = np.random.default_rng(15)
+for _ in range(90): x, y, a, l = r.integers(0, N), r.integers(0, N), r.normal(np.pi / 2, .5), r.uniform(10, 60); d.line((x, y, x + l * np.cos(a), y + l * np.sin(a)), fill=int(r.integers(30, 90)), width=1)
+sc = nd.gaussian_filter(np.asarray(im, float), .7); put('floor', m - sc * .32, nz(N, 1.1, seed=16), .16, .46 + .1 * nz(N, 34, seed=17) + sc / 500)
+# 좌석 천 (0.5 m): 짠 올 + 작은 마름모 무늬
+w = np.sin(X * np.pi / 2) * np.sin(Y * np.pi / 2 + (X // 2 % 2) * np.pi); c = 32; u, v = (X % c) - c / 2, (Y % c) - c / 2; di = np.abs(u) + np.abs(v); pat = 34 * (np.abs(di - 9) < 1.6) + 48 * (di < 3) - 20 * (np.abs(di - 15) < 1)
+put('cloth', 200 + pat + 9 * nz(N, 1, seed=18) + 7 * nz(N, 40, seed=19) + 5 * w, w + .5 * nz(N, 1, seed=20) + .5 * (di < 3), .5)
+# 무늬 없는 천 (0.4 m): 머리 덮개 · 커튼
+put('linen', 232 + 6 * nz(N, 1.1, seed=21) + 5 * nz(N, 50, seed=22) + 4 * w, w + .4 * nz(N, 1, seed=23), .4)
+# 결 있는 금속 (0.5 m)
+b = nz(N, 60, .7, 24); put('metal', 226 + 8 * b + 5 * nz(N, 40, seed=25), b, .07, .34 + .05 * b + .05 * nz(N, 26, seed=26))
+# 가죽 · 고무 결 (0.3 m)
+g = nd.gaussian_filter(np.abs(nz(N, 4, seed=27)), 1, mode='wrap'); put('skin', 216 + 18 * np.clip(g, 0, 1.2), np.clip(g, 0, .8) * 3, .6)
+# 나뭇결 판 (1.2 m)
+t = nz(N, 5, 160, 28) + .5 * nz(N, 1.2, 60, 29); put('wood', 214 + 13 * t + 4 * nz(N, 60, seed=30), t, .1, .42 + .04 * t)
+# 콘크리트 (2 m): 얼룩 · 기포 구멍 · 물 흐른 자국
+p = nz(N, 1.5, seed=31); hole = np.clip(p - 2.5, 0, 1.2); m = 214 + 11 * nz(N, 55, seed=32) + 6 * nz(N, 8, seed=33) + 5 * nz(N, .8, seed=34) + 7 * nz(N, 7, 130, 35) - 62 * hole; put('conc', m, .7 * nz(N, 1.2, seed=36) + .8 * nz(N, 6, seed=37) - 5 * hole, .45, .9 + .04 * nz(N, 20, seed=38))
+# 자갈 (3.5 m · 돌 4 ~ 7 cm): 돌마다 색 · 기울기 · 둥근 어깨 · 사이는 어두운 틈
+r = np.random.default_rng(39); M = 1024; S = r.random((3300, 2)) * M; T = cKDTree(S, boxsize=M); yy, xx = np.mgrid[0:M, 0:M]; q = np.c_[xx.ravel(), yy.ravel()] + np.c_[(1.1 * nz(M, 4, seed=40)).ravel(), (1.1 * nz(M, 4, seed=41)).ravel()]; dd, jj = T.query(q % M, k=2); e = (dd[:, 1] - dd[:, 0]).reshape(M, M); j = jj[:, 0].reshape(M, M)
+sh = r.normal(0, 1, len(S)); ti = r.normal(0, .55, (len(S), 2)); of = (q % M - S[jj[:, 0]] + M / 2) % M - M / 2; tilt = (of * ti[jj[:, 0]]).sum(1).reshape(M, M); dome = np.clip(e / 6.5, 0, 1) ** .55; hue = r.random(len(S)); C = np.array([[176, 172, 165], [188, 178, 162], [158, 160, 163], [170, 152, 134]])[np.searchsorted([.45, .7, .92], hue)] * (1 + .15 * sh[:, None])
+a = C[j] * (.16 + .84 * np.clip(e / 4.2, 0, 1))[..., None] * (1 + .055 * nz(M, 1.2, seed=42) + .05 * nz(M, 90, seed=43))[..., None]; put('ballast', a, dome * 7.5 + tilt * dome * .55 + .5 * nz(M, 1.3, seed=44), .5, q=84)
+for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS).save(f'{O}/ballast5{x}.jpg', quality=78)
+# 보도블록 (2.4 m = 30 cm 여덟 장): 장마다 밝기가 조금씩 · 줄눈 · 물때
+c = N / 8; gx, gy = X % c, Y % c; ed = np.minimum(np.minimum(gx, c - 1 - gx), np.minimum(gy, c - 1 - gy)); tone = np.random.default_rng(45).normal(0, 9, (8, 8))[(Y // c).astype(int), (X // c).astype(int)]; j_ = np.clip(1 - ed / 1.6, 0, 1)
+put('pave', 206 + tone + 7 * nz(N, 36, seed=46) + 6 * nz(N, .9, seed=47) - 78 * j_ - 14 * np.clip(nz(N, 16, seed=48) - 1.2, 0, 1.4), np.clip(ed / 2.4, 0, 1) * 3 + .35 * nz(N, 1, seed=49) + tone / 40, .5, .84 + .06 * nz(N, 30, seed=50))
+# 점자블록 (30 cm 한 장 · 돌기 6 × 6)
+n = 256; y, x = np.mgrid[0:n, 0:n]; k = n / 6; rr = np.hypot(x % k - k / 2, y % k - k / 2); h = np.clip((k * .34 - rr) / 5, 0, 1); ed = np.minimum(np.minimum(x, n - 1 - x), np.minimum(y, n - 1 - y)); put('dots', 218 + 20 * h + 5 * nz(n, 1, seed=51) + 6 * nz(n, 30, seed=52) - 90 * np.clip(1 - ed / 3, 0, 1) - 22 * (np.abs(rr - k * .37) < 2), h * 7, .5)
+for f in ('dots', 'dots_n'): q = np.asarray(Image.open(f'{O}/{f}.jpg').resize((128, 128), Image.LANCZOS)); Image.fromarray(np.tile(q, (4, 1, 1))).save(f'{O}/{f}.jpg', quality=88)      # 세로로 네 장 (1.2 m)
+# 냉난방 창살 (0.4 m · 가로 살 20 줄)
+s = (Y % 25.6) / 25.6; f = np.clip(np.minimum(s, 1 - s) * 9 - 1.6, 0, 1); rib = np.clip(1 - np.abs((X % 128) - 64) / 5, 0, 1); f = np.maximum(f, rib); put('grille', 40 + 190 * f + 4 * nz(N, 2, seed=53), f * 9, .5)
+# 녹슨 레일 옆면 (0.6 m)
+put('rust', 196 + 20 * nz(N, 5, seed=54) + 12 * nz(N, 1, seed=55), nz(N, 1.4, seed=56) + nz(N, 6, seed=57), .4)
+# ── 글씨와 그림이 있는 판 ──
+kf = lambda b, s: ImageFont.truetype(next(f for f in (f'{P}/fonts/korail{"_b" if b else ""}.ttf', '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc') if os.path.exists(f)), s)
+def mid(d, x, y, t, f, c): d.text((x, y), t, font=f, fill=c, anchor='mm')
+im = Image.new('RGB', (1024, 128), '#0b0a09'); d = ImageDraw.Draw(im); mid(d, 512, 62, '무궁화호   영주 ↔ 강릉'.replace('↔', '-'), kf(1, 78), '#ff8a2a'); a = np.asarray(im, float); yy, xx = np.mgrid[0:128, 0:1024]; a *= (((xx % 4) > 0) & ((yy % 4) > 0))[..., None]; put('led', a + 6)      # 끝벽 전광판 (점으로 찍힌 글씨)
+im = Image.new('RGB', (512, 160), '#e9e6da'); d = ImageDraw.Draw(im); d.rectangle((0, 0, 511, 44), fill='#2a5aa0'); mid(d, 256, 23, '비상용 망치 · 소화기', kf(1, 30), '#ffffff'); mid(d, 256, 78, '비상시 유리창을 깨고 탈출하십시오', kf(0, 27), '#22262a'); mid(d, 256, 124, '금연  NO SMOKING', kf(1, 32), '#b3262b'); put('sign', np.asarray(im))
+im = Image.new('RGB', (512, 724), '#f2efe4'); d = ImageDraw.Draw(im); d.rectangle((0, 0, 511, 120), fill='#1f4f9c'); mid(d, 256, 62, '영동선 노선 안내', kf(1, 52), '#ffffff')
+for n_, t in enumerate(('영주', '봉화', '춘양', '분천', '승부', '석포', '철암', '통리', '도계', '신기', '동해', '묵호', '옥계', '정동진', '강릉')): y = 158 + n_ * 37; d.line((150, 158, 150, 676), fill='#c8202e', width=7); d.ellipse((140, y - 10, 160, y + 10), fill='#ffffff', outline='#22262a', width=3); d.text((186, y), t, font=kf(0, 27), fill='#22262a', anchor='lm')
+put('map', np.asarray(im))
+# 운전대 계기판 (1.2 × 0.36 m): 압력계 둘 · 속도계 · 전류계 · 표시등 · 스위치 줄
+W, H = 1280, 384; im = Image.new('RGB', (W, H), '#3f4744'); d = ImageDraw.Draw(im); hh = Image.new('L', (W, H), 90); e_ = ImageDraw.Draw(hh)
+for x, R, nm, top, val, red in ((150, 104, 'BP kg/cm²', 12, 5, 10), (390, 104, 'MR kg/cm²', 12, 9, 10), (650, 124, 'km/h', 180, 60, 150), (900, 96, 'A ×100', 18, 6, 15)):
+    y = 160; d.ellipse((x - R - 12, y - R - 12, x + R + 12, y + R + 12), fill='#17191a'); d.ellipse((x - R, y - R, x + R, y + R), fill='#ece8da'); e_.ellipse((x - R - 12, y - R - 12, x + R + 12, y + R + 12), fill=190); e_.ellipse((x - R, y - R, x + R, y + R), fill=120)
+    for i_ in range(31):
+        a = np.radians(225 - 270 * i_ / 30); r0 = R * (.78 if i_ % 5 else .68); red_ = i_ / 30 >= red / top; d.line((x + r0 * np.cos(a), y - r0 * np.sin(a), x + R * .92 * np.cos(a), y - R * .92 * np.sin(a)), fill='#c02a22' if red_ else '#1c1d1e', width=5 if i_ % 5 == 0 else 2)
+        if i_ % 5 == 0: mid(d, x + R * .5 * np.cos(a), y - R * .5 * np.sin(a), '%g' % (top * i_ / 30), kf(0, 19), '#1c1d1e')
+    mid(d, x, y + R * .62, nm, kf(0, 17), '#1c1d1e'); a = np.radians(225 - 270 * val / top); d.line((x - 14 * np.cos(a), y + 14 * np.sin(a), x + R * .8 * np.cos(a), y - R * .8 * np.sin(a)), fill='#c02a22', width=6); d.ellipse((x - 9, y - 9, x + 9, y + 9), fill='#17191a')
+for k_, (c_, t) in enumerate((('#38c06a', 'ATS'), ('#e6b53a', '공전'), ('#d63a30', '기관'), ('#38c06a', '충전'), ('#e6b53a', '제동'), ('#d63a30', '화재'))): x = 1050 + k_ % 3 * 78; y = 70 + k_ // 3 * 96; d.ellipse((x - 25, y - 25, x + 25, y + 25), fill='#17191a'); d.ellipse((x - 18, y - 18, x + 18, y + 18), fill=c_); e_.ellipse((x - 25, y - 25, x + 25, y + 25), fill=200); mid(d, x, y + 40, t, kf(0, 18), '#e8e6dc')
+for k_ in range(13): x = 70 + k_ * 94; d.rounded_rectangle((x - 20, 306, x + 20, 366), 6, fill='#15171a'); d.rectangle((x - 9, 314, x + 9, 338), fill='#c9c6bb'); e_.rounded_rectangle((x - 20, 306, x + 20, 366), 6, fill=150); e_.rectangle((x - 9, 314, x + 9, 338), fill=235)
+g = np.asarray(im, float) + 5 * np.random.default_rng(58).normal(size=(H, W, 1)); put('panel', g, nd.gaussian_filter(np.asarray(hh, float), 1.5) / 12, .5)
+im = Image.new('RGB', (360, 512), '#f6f3e8'); d = ImageDraw.Draw(im); mid(d, 180, 34, '운전 시각표', kf(1, 32), '#22262a')      # 운전대의 시각표
+for i_ in range(15): d.line((20, 68 + i_ * 29, 340, 68 + i_ * 29), fill='#8a877c', width=1)
+for i_, t in enumerate(('영주', '봉화', '춘양', '분천', '승부', '석포', '철암', '백산', '통리', '도계', '신기', '동해', '정동진', '강릉')): d.text((34, 72 + i_ * 29), t, font=kf(0, 20), fill='#22262a'); d.line((210, 84 + i_ * 29, 300, 84 + i_ * 29), fill='#6d6a62', width=2)
+put('sheet', np.asarray(im)); print('재질 그림', len(os.listdir(O)), '장 · %.1f MB' % (sum(os.path.getsize(f'{O}/{f}') for f in os.listdir(O)) / 1e6))

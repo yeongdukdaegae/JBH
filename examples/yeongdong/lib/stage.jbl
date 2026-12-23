@@ -81,6 +81,12 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
     if [abs(want - dark) < 0.01]{ dark = want; }              // 끝값을 꼭 맞춤 (0.9999 로 남지 않게)
     if [abs(dark - shown) > 0.02] or [dark != shown] and [dark == want]{ light(); }
     if [lit == 1]{ opx.clearLights(); lit = 0; }
+    if [view == 2] or [view == 3]{ lamps(); }                  // 객실등은 낮에도 켜 둠
+    if [view == 6] and [dark < 0.3]{  // 운전실: 창으로 든 빛이 안에서 한 번 되비친 만큼
+        tn.carAt(1);
+        opx.setLight([rt.x + sin(rt.yaw) * 7.9 + cos(rt.yaw) * 0.2, rt.y + 3.6, rt.z + cos(rt.yaw) * 7.9 - sin(rt.yaw) * 0.2], 0.3, "#f2f4ea");
+        lit = 1;
+    }
     if [dark > 0.05]{                 // 객실등 불빛이 뒤 창으로 새어 나와 굴 벽을 비춤 · 붉은 후미등
         tn.carAt(4);
         float a = rt.yaw;
@@ -95,6 +101,17 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
         }
         lit = 1;
     }
+}
+func lamps(){                         // 천장 등 두 줄의 불빛 — 객차를 따라 다섯 자리
+    int i = 0;
+    float f = 0;
+    tn.carAt(4);
+    loop [i < 5]{
+        f = i * 4.4 - 8.8;
+        opx.setLight([rt.x + sin(rt.yaw) * f, rt.y + 3.1 + tan(rt.pitch) * f, rt.z + cos(rt.yaw) * f], 0.3, "#fff1d6");
+        i += 1;
+    }
+    lit = 1;
 }
 // 객차 좌표 (왼쪽 u · 위 h · 앞 f) 의 눈과 보는 곳
 func aim(float u, float h, float f, float u2, float h2, float f2){
@@ -114,8 +131,8 @@ func eye(float dt){
     if [way != 0] and [way != seat]{ seat = way; }
     if [way == 0] and [tn.v > 0] and [rt.leg(tn.rear()) < 3]{ seat = 1; }
     tn.carAt(4);
-    if [view == 1]{ oje.setFov(58); aim(a - turn * 0.18, 2.84 + b, -11.60, a * 0.4 + turn * 2.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
-    if [view == 2]{ oje.setFov(56); aim(1.12 * seat + a, 2.6 + b, -3.75, 2.6 * seat, 2.44 + b, -4.75); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
+    if [view == 1]{ oje.setFov(58); aim(a - turn * 0.18, 2.84 + b, -11.42, a * 0.4 + turn * 2.4, 2.52, -20); }           // 문 창에 바짝 붙어 섬 · 눈높이 = 바닥 1.18 + 1.66
+    if [view == 2]{ oje.setFov(62); aim(0.72 * seat + a, 2.64 + b, -3.2, 2.6 * seat, 2.32 + b, -5.0); }    // 창가에 서서 뒤쪽 비스듬히 (머리받이 위 2.6 m)
     if [view == 3]{ oje.setFov(60); aim(a, 2.74 + b, 4.5, a * 0.5, 2.36, -8); }               // 통로에 서서 뒤를 봄
     if [view == 4]{ oje.setFov(50); aim(5.5, 6.5, -38, 0, 2.2, 6); }
     if [view == 5]{ side(); }

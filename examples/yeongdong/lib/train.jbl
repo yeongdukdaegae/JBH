@@ -23,7 +23,7 @@ list ids = ["loco", "gen", "ca", "cb"];
 func build(){
     oje.setModel([0, 0, 0], [1, 1, 1], "loco", "models/loco.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "gen", "models/gencar.glb");
-    oje.setModel([0, 0, 0], [1, 1, 1], "ca", "models/coach.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "ca", "models/coachb.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "cb", "models/coach.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "cag", "models/coachglass.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "cbg", "models/coachglass.glb");

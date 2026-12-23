@@ -100,7 +100,11 @@ print('분기기 본선 %d · 측선 %d · 짧아서 뺌 %d · 구역 %d · %.1f
 # ── 측선 띠: 자갈과 레일을 곡선 · 기울기대로 끊김 없이 이음 → models/sw/rb_<구역>.glb ──
 import io
 from PIL import Image
-_b = io.BytesIO(); Image.open(os.path.join(PRJ, 'images', 'ballast.jpg')).convert('RGB').resize((256, 256), Image.LANCZOS).save(_b, 'JPEG', quality=82); BAL = _b.getvalue(); PROF = [('ballast', 2.75, -.97, 1.75, -.27), ('ballast', 1.75, -.27, -1.75, -.27), ('ballast', -1.75, -.27, -2.75, -.97)]
+PB_ = {}
+def pbr(n):                                               # 구역마다 담기므로 작게 눌러 씀
+    if n not in PB_: b = io.BytesIO(); im = Image.open(os.path.join(OUT, 'pbr', n + '.jpg')); im.resize((min(im.width, 384), min(im.height, 512 if im.height > im.width else 384)), Image.LANCZOS).save(b, 'JPEG', quality=62); PB_[n] = b.getvalue()
+    return PB_[n]
+pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(os.path.join(OUT, 'pbr', t + '_r.jpg')) else None, scale=sc); PROF = [('ballast', 2.75, -.97, 1.75, -.27), ('ballast', 1.75, -.27, -1.75, -.27), ('ballast', -1.75, -.27, -2.75, -.97)]
 for z in (-G, G): PROF += [('rust', z + .033, -.15, z + .033, 0), ('head', z + .033, 0, z - .033, 0), ('rust', z - .033, 0, z - .033, -.15)]
 def chains():                                             # 분기점 사이의 가닥
     seen = set()
@@ -133,15 +137,15 @@ for c in chains():
             if turn[pick[-1]:a + 1].sum() > .012 and a - pick[-1] >= 3 or a - pick[-1] >= 20 or a == r[-1] or i[a] // 100 != i[pick[-1]] // 100: pick.append(a)
         for a, b_ in zip(pick, pick[1:]):
             cg = int(i[a]) // 100
-            if cg not in RB: M = RB[cg] = Mesh(); M.mat_('ballast', '#d8d0c6', 0, .95, BAL); M.mat_('head', '#b9bdc0', .9, .28); M.mat_('rust', '#5b4030', .1, .85); RO[cg] = np.array([q[a, 0], y[a], q[a, 1]])
+            if cg not in RB: M = RB[cg] = Mesh(); M.mat_('ballast', '#cfc6ba', 0, .95, pbr('ballast5'), nrm=pbr('ballast5_n')); M.mat_('head', '#a9adb0', .9, .4); M.mat_('rust', '#5b4030', .1, .85); RO[cg] = np.array([q[a, 0], y[a], q[a, 1]])
             O = RO[cg]; sec += 1
             f = lambda e, x, h: np.array([q[e, 0] + nn[e, 0] * x - O[0], y[e] + h - O[1], q[e, 1] + nn[e, 1] * x - O[2]])
             for mt, x0, h0, x1, h1 in PROF:
                 nx, ny = h1 - h0, x0 - x1; w = np.hypot(nx, ny); N_ = lambda e: [nn[e, 0] * nx / w, ny / w, nn[e, 1] * nx / w]; ln = np.hypot(x1 - x0, h1 - h0)
                 if mt == 'rust': N_ = lambda e, g_=(1 if h1 > h0 else -1): [nn[e, 0] * g_, 0, nn[e, 1] * g_]
                 elif mt == 'ballast' and h0 != h1: g_ = 1 if x0 > 0 else -1; N_ = lambda e, g_=g_: [nn[e, 0] * g_ * .573, .82, nn[e, 1] * g_ * .573]
-                A, B_, C, D = f(a, x0, h0), f(b_, x0, h0), f(b_, x1, h1), f(a, x1, h1); ua, ub, v0 = t[a] / 4, t[b_] / 4, (0 if x0 > 2 else .3 if x0 > 0 else 1.2)
-                RB[cg].tri(mt, [A, D, C, A, C, B_], [N_(a), N_(a), N_(b_), N_(a), N_(b_), N_(b_)], [(v0, ua), (v0 + ln / 4, ua), (v0 + ln / 4, ub), (v0, ua), (v0 + ln / 4, ub), (v0, ub)])
+                A, B_, C, D = f(a, x0, h0), f(b_, x0, h0), f(b_, x1, h1), f(a, x1, h1); ua, ub, v0 = t[a] / 3.5, t[b_] / 3.5, 0.
+                RB[cg].tri(mt, [A, D, C, A, C, B_], [N_(a), N_(a), N_(b_), N_(a), N_(b_), N_(b_)], [(v0, ua), (v0 + ln / 3.5, ua), (v0 + ln / 3.5, ub), (v0, ua), (v0 + ln / 3.5, ub), (v0, ub)])
 np_ = 0
 for n in range(0, len(BRN), 1):                           # 분기 노선 다리의 기둥 (20 m 마다)
     x, z, y, gr, hh, fl, dm, i = BRN[n]; cg = int(i) // 100; h = y - gnd(np.array([[x, z]]))[0]
@@ -202,10 +206,11 @@ def plat(rows, st):                                       # 이어진 승강장 
     if len(rows) < 2: return
     for r, n_ in zip(rows, rows[1:]):
         i, a0, b0, ea, eb = r; j, a1, b1 = n_[:3]; cg = i // 100
-        if cg not in PLM: M = PLM[cg] = Mesh(); M.mat_('conc', '#88847b', 0, .95); M.mat_('side', '#76726a', 0, .95); M.mat_('edge', '#aaa69b', 0, .9); M.mat_('yel', '#a58a38', 0, .8); PLO[cg] = np.array([P[i][0], Z[i], P[i][1]])
+        if cg not in PLM: M = PLM[cg] = Mesh(); pm(M, 'conc', '#918c83', 0, .9, 'pave', 2.4); pm(M, 'side', '#8d8980', 0, .95, 'conc', 2.); pm(M, 'edge', '#a5a196', 0, .9, 'conc', 1.4); pm(M, 'yel', '#c39a32', 0, .75, 'dots', .3); PLO[cg] = np.array([P[i][0], Z[i], P[i][1]])
         M, O = PLM[cg], PLO[cg]; f = lambda k, x, h: np.array([P[k][0] + left(k)[0] * x - O[0], Z[k] + h - O[1], P[k][1] + left(k)[1] * x - O[2]])
         def top(mt, x0, x1, u0, u1, h):                   # x0 < x1 (왼쪽이 큼)
-            M.tri(mt, [f(i, x1, h), f(i, x0, h), f(j, u0, h), f(i, x1, h), f(j, u0, h), f(j, u1, h)], np.tile([0, 1, 0], (6, 1)))
+            sc_ = M.ext[mt][3]; b0 = 0 if mt != 'yel' else x0; b1 = 0 if mt != 'yel' else u0; uv = [((x - (b0 if k == i else b1)) / sc_, k * STEP / (1.2 if mt == 'yel' else sc_)) for k, x in ((i, x1), (i, x0), (j, u0), (i, x1), (j, u0), (j, u1))]      # 줄눈이 선로와 나란하게
+            M.tri(mt, [f(i, x1, h), f(i, x0, h), f(j, u0, h), f(i, x1, h), f(j, u0, h), f(j, u1, h)], np.tile([0, 1, 0], (6, 1)), uv)
         top('conc', a0, b0, a1, b1, .5)
         for e, x0, x1, s_ in ((ea, a0, a1, 1), (eb, b0, b1, -1)):
             if e: top('edge', min(x0, x0 + s_ * .45), max(x0, x0 + s_ * .45), min(x1, x1 + s_ * .45), max(x1, x1 + s_ * .45), .515); top('yel', min(x0 + s_ * .8, x0 + s_ * 1.1), max(x0 + s_ * .8, x0 + s_ * 1.1), min(x1 + s_ * .8, x1 + s_ * 1.1), max(x1 + s_ * .8, x1 + s_ * 1.1), .515)
