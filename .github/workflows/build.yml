@@ -463,6 +463,8 @@ jobs:
           python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
           python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
+      - name: 문장 JSON 추출기 (tools/sentjson)
+        run: cc -O1 -g -fsanitize=address,undefined -Wall -DSENTJSON_CLI -o sentjson-test tools/sentjson/lib/sentjson.c && python3 tools/sentjson/test.py ./sentjson-test
       - name: 묶기 (tools/linux/build.sh x64 arm64)
         run: ZIG="$PWD/zig-x64/ziglang/zig" ZIGPKG_x64="$PWD/zig-x64/ziglang" ZIGPKG_arm64="$PWD/zig-arm64/ziglang" tools/linux/build.sh x64 arm64
       - name: 설치 · 새 프로젝트 · 실행 · arm64 대상 · 지우기
@@ -484,6 +486,7 @@ jobs:
           Xvfb :91 -screen 0 1400x900x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:91; sleep 1
           jdh new project DevT
           jbdev --selftest DevT/main.jb 2>&1 | tee devt.txt
+          grep -qF '[jwst] data{|    #a{|        w:a;|    }|    #b{|        l:en/|        {|            w:<{)x/n:1|        }|    }|} ·' devt.txt || { echo "✖ .jwst 자동 들여쓰기"; exit 1; }
           grep -q '^\[mem\] 시험 끝' devt.txt && grep -q '^\[time\] 창 전체 다시 그리기' devt.txt
           jdh open DevT; sleep 2; xwininfo -root -tree | grep -q 'JawBreaker Dev' || { echo "✖ jdh open 으로 Dev. 창이 열리지 않았습니다"; exit 1; }
           pkill -x jbdev || true
@@ -543,6 +546,106 @@ jobs:
           jdh new project RunX && cp tests/fixtures/runx-main.jb RunX/main.jb
           (cd RunX && timeout 120 jawbreaker . < /dev/null 2>&1) | tee rx.txt
           for e in 'main dbl 6' '[hero x 10 life 10 hits 1]' 'state 0' '[hero x 40 life 10 hits 1]' 'main hits 0 life 10'; do grep -qxF "$e" rx.txt || { echo "✖ run 확장: $e"; exit 1; }; done
+      - name: (0.11.1) 머신러닝 (Neuron) — XOR · softmax · linear · 내보내기 → 불러오기 · CSV · 교차 검증 · 예측 구간
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NnGame && cp tests/fixtures/neuron-main.jb NnGame/main.jb
+          (cd NnGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nn.txt
+          for e in 'xor data=4 epochs=1500 acc=1' 'xor classes=0110' 'xor p10>0.9=[1] loss<0.05=[1]' 'zone acc>0.9=[1] c=123 n=3' 'line ok=[1]' 'import classes=0110 epochs=1500'; do grep -qxF "$e" nn.txt || { echo "✖ Neuron: $e"; exit 1; }; done
+          jawbreaker --check examples/neuron
+          cp tests/fixtures/neuron-csv.jb NnGame/main.jb && cp tests/fixtures/neuron-data.csv tests/fixtures/neuron-query.csv NnGame/
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee nc.txt
+          for e in 'rows=400' 'stopped=1 hist=[1] early=[1]' 'val r2>0.98=[1] rmse<2=[1] mae<rmse=[1]' 'p(50,3000) near 59.8=[1]' 'import same=[1]' 'raw worse=[1]'; do grep -qxF "$e" nc.txt || { echo "✖ Neuron CSV: $e"; exit 1; }; done
+          grep -q "nn.loadCsv: 400줄 넣음 · 2줄은" nc.txt || { echo "✖ Neuron CSV: 건너뛴 줄 알림"; exit 1; }
+          [ "$(head -1 NnGame/out/pred.csv)" = "temp,pressure,pred" ] && [ "$(wc -l < NnGame/out/pred.csv)" = 4 ] || { echo "✖ Neuron CSV: predictCsv 결과"; exit 1; }
+          cp tests/fixtures/neuron-cv.jb NnGame/main.jb
+          (cd NnGame && timeout 120 jawbreaker . < /dev/null 2>&1) | tee ncv.txt
+          for e in 'cv folds=4 per=4 r2>0.95=[1] sd ok=[1] rmse<3=[1]' 'cv untouched epochs=0' 'ens val r2>0.95=[1] cov 0.8~1=[1][1] width>0=[1]' 'pi lo<mean<hi=[1][1] near=[1]' 'predict=mean [1]' 'import same=[1][1][1]'; do grep -qxF "$e" ncv.txt || { echo "✖ Neuron CV · 구간: $e"; exit 1; }; done
+          [ "$(head -1 NnGame/out/pi.csv)" = "temp,pressure,pred,pred_lo,pred_hi" ] && [ "$(wc -l < NnGame/out/pi.csv)" = 4 ] || { echo "✖ Neuron: predictCsv 구간 열"; exit 1; }
+      - name: (0.11.1) 회귀 · 추론 통계 (Neuron) — statsmodels 와 같은 값 · 묶음 · 시간 교차 검증 · 중요도
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RegGame && cp tests/fixtures/neuron-reg.jb RegGame/main.jb
+          (cd RegGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee reg.txt
+          for e in 'coef [2.95769230769, 2.13005361305, -0.166305361305]' 'se [0.203379753274, 0.0946242445362, 0.00911366466458]' 'p [4.89765545033e-07, 1.60553438212e-08, 8.3634793223e-08]' 'r2 0.98819391256 adj 0.985242390699 F 334.808264819 pF 1.94278160074e-08 aic 4.65873341687 df 8' 'optimum [6.40404373117, 6.1537995086, 6.65428795373, 0.108518548924, 1]' 'pred [9.17525, 8.49978023385, 9.85071976615]' 'mean [9.17525, 8.89722256002, 9.45327743998]' 'hc3 se [0.160951046577, 0.0925879735044, 0.00837066434553] F 354.794053335' 'import 2.13005361305 0.0925879735044' 'group cv folds 4 r2>0.5 1 rmse 2.05591988405' 'time cv folds 3 rmse 2.25641218471' 'importance ["x1", "x2"] fert>junk 1'; do grep -qxF "$e" reg.txt || { echo "✖ 회귀: $e"; exit 1; }; done
+          pip install -q statsmodels scikit-learn && python3 -W ignore tools/nnbench.py "$(command -v jawbreaker)" nnbench
+      - name: (0.11.1) 행렬 — 번호 0 부터 · 계산 · 거듭제곱 · 역행렬 · 행렬식 · 실행 중 크기 · 동적 함수
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project MxGame && cp tests/fixtures/matrix-main.jb MxGame/main.jb
+          (cd MxGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee mx.txt
+          for e in 'idx 1 2 3 4' 'mul [19, 22 | 43, 50]' 'pow [37, 54 | 81, 118] [1, 0 | 0, 1]' 'num pow 512 -4' 'det -2' 'inv*a [1, 0 | 0, 1]' 'elem 43' 'empty []' 'sized [0, 0, 0 | 0, 0, 9]' 'rows [0, 0 | 0, 0 | 0, 5]' 'cut [0, 0]' 'dyn 7 7 x=2 k=3' 'dyn2 15' 'lsolve [2 | 3 | -1] [1.1 | 1.96] [-3, -4 | 4, 5]' 'decomp [0, 1, 0 | 0, 0, 1 | 1, 0, 0] 1000 [5, 4 | 0, 3] [4, 3] 1 3 4 inf [1, 0, 0 | 0, 0.5, 0]'; do grep -qxF "$e" mx.txt || { echo "✖ 행렬: $e"; exit 1; }; done
+          jdh build exe MxGame -o mxx 2>&1 | tail -1
+          ./mxx --no-box < /dev/null > mx-c.txt 2>&1 || true
+          diff mx.txt mx-c.txt || { echo "✖ 행렬: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 고윳값 — eigenValues · eigenVector · isSymmetric (야코비 · 컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project EgGame && cp tests/fixtures/matrix-eigen.jb EgGame/main.jb
+          (cd EgGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee eg.txt
+          for e in 'vals [1, 3]' 'vecs [0.707106781187, 0.707106781187 | -0.707106781187, 0.707106781187]' 'diag [1, 2, 3] [0, 0, 1 | 1, 0, 0 | 0, 1, 0]' 'sym 1 0 1' 'one [5] [1]' 'laplace err<1e-12 1 resid<1e-12 1' 'spring [0.585786437627, 2, 3.41421356237] [0.5, 0.707106781187, -0.5 | 0.707106781187, -1.29289381474e-16, 0.707106781187 | 0.5, -0.707106781187, -0.5]' 'random sorted 1 resid<1e-12 1' 'random vals [-2.89118871613, -2.11403138975, -1.51550776194, -0.95957485638, -0.90396916624, 0.272911675004, 1.00262055101, 1.48742203853, 1.84295846663, 2.48775921553]' 'repeated [2, 2, 5] [1, 0, 0 | 0, 1, 0 | 0, 0, 1]' 'symmetrized [-0.415475947423, 5.41547594742]'; do grep -qxF "$e" eg.txt || { echo "✖ 고윳값: $e"; exit 1; }; done
+          jdh build exe EgGame -o egx 2>&1 | tail -1
+          ./egx --no-box < /dev/null > eg-c.txt 2>&1 || true
+          diff eg.txt eg-c.txt || { echo "✖ 고윳값: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 비대칭 고윳값 (comp) · advMath 렌더리스 복소좌표계 — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project AvGame && cp tests/fixtures/advmath-main.jb AvGame/main.jb
+          (cd AvGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee av.txt
+          for e in 'rot [0-1i, 0+1i] v1 [0.707106781187+0i, 0+0.707106781187i] v2 [0.707106781187+0i, 0-0.707106781187i]' 'a [-0.905740179522+0i, 0.198246863397+0i, 16.7074933161+0i]' 'a v3 [0.223513357728+0i, 0.503945627526+0i, 0.834314439174+0i]' 'b [2-1i, 2+1i, 3+0i] v1 [0.707106781187+0i, 0+0.707106781187i, 0+0i]' 'sym [1+0i, 3+0i] [0.707106781187+0i, 0.707106781187+0i]' 'jordan [1+0i, 1+0i] [1+0i, 0+0i]' 'c4 [-0.707106781187-0.707106781187i, -0.707106781187+0.707106781187i, 0.707106781187-0.707106781187i, 0.707106781187+0.707106781187i]' 'random20 resid<1e-12 1 first -1.83883050735+0i' 'pts 3 A=1+1i |AB|=2.2360679775 angA=45' 'rot90 A=-1+1i B=0+3i' 'mul add A=-1+1i C=-3-1i' 'sq B=-24+10i' '1/z B=-0.0355029585799-0.0147928994083i' 'after remove 2' 'roots z^2+1 [0-1i, 0+1i] z^3-1 [-0.5-0.866025403784i, -0.5+0.866025403784i, 1+0i]' 'roots cpx [0+1i, 0+2i]' '1 1 2 2 2 ' '1 3 3 6 34 ' '50 50 50 50 50 ' '1 3 3 6 34 ' '1 1 2 2 2 ' 'z(0,0)=-2-1.5i z(6,4)=1+1.5i' 'newton (4,2) -> 1+0i in 6 · (0,0) -> -0.5-0.866025403784i' 'poly at (2,4)=-1.25+0i z=0+1.5i' 'julia center 100' 'planes p.A=0+0.5i q.A=0+5i q.has B 0 p.has B 1 q grid 0' 'reset p 0 q 1' 'grid ok 0' 'vec 2 1 0 1' 'vec 1 0' 'vec 0' 'zoom 0.25 1' 'funcs 4 kk 0.5 c0 -1' 'cont 101011001' 'funcs 0' 'dfc 3 * pa * x ** 2 + pb | 6 * pa * x | 34 | [9, 0, -2]' 'dfc2 2 * x / (x ** 2 + 1) | pi() * cos(x) / 180 | 1 / (x - 1) - (x + 1) / (x - 1) ** 2 | x ** x * (ln(x) + 1)' 'lim 1 0.5 2.71828182846 2 -inf pa / 2 2 * pa + pb' 'limprec 0 cont 010' 'liminf 0' 'rt 2 -2 2 0.5 0.0833333333333 -inf' 'solve 0 -8' 'taylor x - x ** 3 / 6 + x ** 5 / 120 - x ** 7 / 5040 | -x ** 2 / 6 + x ** 4 / 120 + 1 | (x + 8) / 12 + (x + 8) ** 2 / 288 - 2 | 12 * (x - 2) + 8 | 12 0' 'ode 1 5 496448 182405' 'dgraph 1' 'itg 1 -2 2' 'area 1 2.5' 'itgF ln(x) * x ** 2 / 2 - x ** 2 / 4 | atanRad((x + 1) / 2) / 2 | x * cosRad(x) | 0.746824132812 1.07061470372' 'dom #68cf00 #00cfcf [] 7 []' 'bern 1 21 limloop 1 inf' 'odegraph 2' 'path 6.28318530718 -0.666666666667 0.666666666667 6.28318530718 3.14159265359 1.41421356237 1.41421356237 -6.28318530718 4 4' 'resid -0.25 -0.144337567297 1 -1000 3' 'zeros 2 5 -2 3 -1 1 3 2' 'paths 3 2 0' 'curve 6.28318530718 12.5663706144 -0.666666666667 0.666666666667 3.53909924615 5.83049981277 3 1' 'exact 17.5+5i 1+1i -0.495037552975-0.239133626928i -0.8-0.8i 0+0i' 'partial 2.25 6.75 36 [6, 2.25] x ** pyv * ln(x)' 'multi 0.75 0.25 0.125 3.14159265359 3.14159265359 1.5 4' 'sums 385 1.64493406685 -0.69314718056 0.937548254316 -0.34657359028+0.785398163397i 3.67607791037 120 10.75' 'special 1.77245385091 359.13420537 -0.577215664902 1.64493406685 0.520499877813 2.20904969986e-05 1.17520119364 1.31695789692 sqrt(pi()) * erf(x) / 2 gamma(x) * digamma(x) 1' 'ctrig 1.29845758142+0.634963914785i 0.5+0i 0.27175258532+1.08392332734i -1+0i 0+3.14159265359i 0+2i' 'minv 0 -0.431790035466 1.57079632679 0.3 1 0 0.367879441171 5 2 2' 'crit [[-1, 2, 1], [1, -2, -1]] [[0, 0, 0]] [[0, 0, -1]] []'; do grep -qxF "$e" av.txt || { echo "✖ advMath: $e"; exit 1; }; done
+          [ "$(head -1 AvGame/out/grid.csv)" = "ix,iy,re,im,f_re,f_im,abs,arg,count" ] && [ "$(wc -l < AvGame/out/grid.csv)" = 26 ] || { echo "✖ advMath: exportField"; exit 1; }
+          jdh build exe AvGame -o avx 2>&1 | tail -1
+          ./avx --no-box < /dev/null > av-c.txt 2>&1 || true
+          diff av.txt av-c.txt || { echo "✖ advMath: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) 복소수 comp · 무한 자릿수 int (jaw.setInfinite) — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CxGame && cp tests/fixtures/comp-main.jb CxGame/main.jb
+          (cd CxGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cx.txt
+          for e in 'zero 0+0i 2+0i' 'parts 3+4i 3 4 abs 5' 'ops 4+2i 2+6i 11-2i -1+2i' 'pow -7+24i -1+0i 2+1i -3-4i' 'cmp 1 1 1' 'assign 2.5+2.5i' 'copy 3+4i 100+4i' 'func 0+2i -7' 'list [3+4i, 0+2i]' 'big 265252859812191058636308480000000' 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280' 'bigsign -37893265687455865519472640000000 0 1 1' 'wrap 1312754386 float 2.65252859812e+32' 'pow2 340282366920938463463374607431768211456' 'fact 25 = 15511210043330985984000000' 'normal 2076180480' 'cdiv 3.5+0i 3.5+1i 3'; do grep -qxF "$e" cx.txt || { echo "✖ 복소수 · 무한 int: $e"; exit 1; }; done
+          jdh build exe CxGame -o cxx 2>&1 | tail -1
+          ./cxx --no-box < /dev/null > cx-c.txt 2>&1 || true
+          diff cx.txt cx-c.txt || { echo "✖ 복소수 · 무한 int: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) JWST 저장 형식 — 읽기 · 쓰기 · 형식 · 변수 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project JwGame && cp tests/fixtures/jwst-main.jb JwGame/main.jb && cp tests/fixtures/jwst-user.jwst tests/fixtures/jwst-var.jwst JwGame/
+          (cd JwGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee jw.txt
+          for e in 'user 1 ramen jp' 'one 1 2 1 0.25' 'space 1 2' 'item [[["w","I"]],[["w","ate"]],[["w","ramen"],["k","food"]],[["w","today"]]]' 'counts 2 4 food 001' 'escape 1' 'lit 1' 'esctext data{x:http<://)a.b</)c?x=<{)1<};)y<:)2 <<)3 <%)n% <n)끝< )/y:AC</)DC <n)<<)}~' 'vars [1, 2, 3] [1, 2 | 3, 4] 3-4i 1 hi [[1, "a"], 2] 2' 'typed 7 1 0.5 7' 'filevar 42 A;B 100% %hp%' 'many 50' 'file 1' '값 "0.1" 은(는) int 이(가) 아닙니다'; do grep -qF -- "$e" jw.txt || { echo "✖ JWST: '$e' 줄이 없음"; exit 1; }; done
+          jdh build exe JwGame -o jwx 2>&1 | tail -1
+          cp JwGame/*.jwst . && ./jwx --no-box < /dev/null > jw-c.txt 2>&1 || true
+          grep -v '^📂\|^💾' jw.txt > jw-a.txt; grep -v '^📂\|^💾' jw-c.txt > jw-b.txt; diff jw-a.txt jw-b.txt || { echo "✖ JWST: 컴파일한 EXE 결과가 다름"; exit 1; }
+          jdh new project JkGame && cp tests/fixtures/jwst-sock.jb JkGame/main.jb && cp tests/fixtures/jwst-sock.jwst JkGame/ && cp tests/fixtures/jwst-sock.jwst .
+          (cd JkGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee jk.txt
+          for e in 'id amodei 0.001 u/2' 'sockid johnson 114514.191919 u/3/word 3' 'text typeSet{word=w=wd;lang=l;}~data{w:ramen/l:jp/g:1;~#anthrophic{w:amodei/l:it/g:0.001};~#a{w:johnson/l:en/g:114514.191919}}~' 'pic 1' 'indent 1 typeSet{~  word = w = wd;~  lang = l;~}~data{~  w:ramen/l:jp/g:1;~  #anthrophic{w:amodei/l:it/g:0.001}~  #a{w:johnson/l:en/g:114514.191919}~}~' 'tree data{~ {~  l:en/~  #s{~   {w:We}~   7#x{w:ra men}~   9/~  }~ }~ w:x;~ {}~ 5/~}~' 'same 1' 'name 7 1 data{#b c{w:1};~7#x</)y{w:3/k:4}}~' 'deep ramen 231 r/1/1/3/s' 'own en [[[["w","라면"],["s","0"]]]]' 'gap ramen 2 01 data{{l:en/{{w:We/s:1}3#ra{w:ramen/s:0.61}}{{w:Good/s:1}}};~{{{w:라면/s:0}}}}~' 'next 1,3,' 'tail data{{l:en/{{w:We/s:1}3/}{{w:Good/s:1}}};~{{{w:라면/s:0}}}}~ 0' 'add 5 data{{l:en/{{w:We/s:1}4{w:1,3,}#p{w:pork}}{{w:Good/s:1}}};~{{{w:라면/s:0}}}}~' 'same 1 t/1/1/5' 'cell x:a/b;{c} data{{l:en/{{w:We/s:1}4{w:1,3,}#p{w:PORK/k:x<:)a</)b<;{)c<})}}{{w:Good/s:1}}};~{{{w:라면/s:0}}}}~' 'reid 01' 'noid 0' 'pack data{{l:en/{{w:We/s:1}{w:1,3,}{w:PORK/k:x<:)a</)b<;{)c<})}}{{w:Good/s:1}}};~{{{w:a}{w:b}}}}~' 'form 1 data{{{w:I/s:1}{w:ate/s:1}};~w:Good}~' 'queue 3 data{n:1;~3{n:3}}~' 'cont data{n:1;~3{{n:3/m:4}{n:5}}}~' 'drop 0' 'big 1667 4998 bk/4999 4 0 1' 'dup 2' "id 'x' 인 소켓이 둘 이상입니다"; do grep -qF -- "$e" jk.txt || { echo "✖ JWST 소켓: '$e' 줄이 없음"; exit 1; }; done
+          jdh build exe JkGame -o jkx 2>&1 | tail -1
+          ./jkx --no-box < /dev/null > jk-c.txt 2>&1 || true
+          grep -v '^📂\|^💾' jk.txt > jk-a.txt; grep -v '^📂\|^💾' jk-c.txt > jk-b.txt; diff jk-a.txt jk-b.txt || { echo "✖ JWST 소켓: 컴파일한 EXE 결과가 다름"; exit 1; }
+          jdh new project JoGame && cp tests/fixtures/jwst-open.jb JoGame/main.jb && cp tests/fixtures/jwst-open.jwst JoGame/ && cp tests/fixtures/jwst-open.jwst .
+          (cd JoGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee jo.txt
+          for e in 'open 5 1 1{l:en/{w:We/s:1}{w:ate/s:1}#ramen{w:ramen/s:0.61}}~2#pop{w:popcorn/l:en}~3{{w:I/s:1}{w:it/s:0.5}}~9#x</)y{w:<{)가나<n)z}~10#last{w:끝}~' 'read ramen 0.5 o/10/word' 'sock [["id","pop"],["word","popcorn"],["lang","en"]] 390' 'has 1100010' 'indent {~  l:en/~  {w:We/s:1}~  {w:ate/s:1}~  #ramen{w:ramen/s:0.61}~} #ramen{w:ramen/s:0.61} 1' 'big 2999 4501498 b2999 b/2999 00' 'close 01' 'over {w:new}' 'stale'; do grep -qxF -- "$e" jo.txt || { echo "✖ JWST 부분 읽기: $e"; exit 1; }; done
+          grep -qF "openJWST 로 다시 여십시오" jo.txt || { echo "✖ 바뀐 파일을 알리지 않음"; exit 1; }
+          rm -rf JoGame/out; jdh build exe JoGame -o jox 2>&1 | tail -1
+          ./jox --no-box < /dev/null > jo-c.txt 2>&1 || true
+          grep -v '^📂\|^💾\|^📖' jo.txt > jo-a.txt; grep -v '^📂\|^💾\|^📖' jo-c.txt > jo-b.txt; diff jo-a.txt jo-b.txt || { echo "✖ JWST 부분 읽기: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) NeuronPlus 언어 분석 — 나누기 · 말 · 바탕꼴 · 파일 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NpGame && cp tests/fixtures/nup-main.jb NpGame/main.jb && cp tests/fixtures/nup-main.csv NpGame/ && cp tests/fixtures/nup-main.csv .
+          (cd NpGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee np.txt
+          for e in 'split {{w:Bravo/e:!}} 4' 'ko {l:ko/{w:나는/b:나}{w:어제}{w:친구가/b:친구}{w:준}{w:라면을/b:라면}{w:먹었어요/e:.}}' 'en {l:en/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife'\''s/b:wife}{w:friends/e:.}}' 'short {l:en/{w:Bravo/e:!}}' 'mix {l:ko/{w:고양이가/b:고양이}{w:iPhone을/b:iPhone}{w:봤다/e:?}}' 'keep {l:de/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife'\''s/b:wife}{w:friends/e:.}}' 'again {l:en/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife'\''s/b:wife}{w:friends/e:.}}' 'add 3 {} {{l:uk/{w:Привіт}{w:світ/e:,}{w:你好/l:zh}{w:friend}}}' 'lang de pt es ja []' '{{l:fr/{w:L'\''acteur/b:acteur}{w:principal}{w:est}{w:très}{w:bon}{w:dans}{w:ce}{w:film/e:.}}{l:fr/{w:Bravo}{w:/e:!}}};' 'same 1' 'open {l:en/{w:The}{w:trailer}{w:was}{w:great/p:"/e:".}}' 'twice 1' 'word data{{{{w:먹방이}{w:좋은}{w:영화는/b:영화}{w:결과를/b:결과}{w:많이}{w:사랑을/b:사랑}{w:어린이의/b:어린이}{w:초반에는}}}}' 'ap data{{{l:fr/{w:L'\''acteur/b:acteur}{w:est}{w:très}{w:bon}{w:dans}{w:ce}{w:film/e:.}}{l:it/{w:C'\''è/b:è}{w:un'\''altra/b:altra}{w:storia}{w:dell'\''anno/e:,/b:anno}{w:molto}{w:bella/e:.}}}}' 'file 6 data{{{l:ko/{w:라면을/b:라면}' '{l:en/{w:Hello}{w:my}{w:old}{w:friend/x:1}};' '{{l:ko/a:1/{w:집에서/b:집}}}}' '1줄은 그 열이 없어 빈 항목으로 둠' 'openJWST 로 연 문서라 읽기만 합니다'; do grep -qF -- "$e" np.txt || { echo "✖ NeuronPlus: $e"; exit 1; }; done
+          rm -rf NpGame/out; jdh build exe NpGame -o npx 2>&1 | tail -1
+          ./npx --no-box < /dev/null > np-c.txt 2>&1 || true
+          grep -v '^📂\|^💾\|^📖' np.txt > np-a.txt; grep -v '^📂\|^💾\|^📖' np-c.txt > np-b.txt; diff np-a.txt np-b.txt || { echo "✖ NeuronPlus: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) quatro (256비트 실수) · avM.setQuatroMode — 컴파일 = 실행기
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project QdGame && cp tests/fixtures/quatro-main.jb QdGame/main.jb
+          (cd QdGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee qd.txt
+          for e in 'q 0.33333333333333333333333333333333333333333333333333333333333333333333333' 'qd 32 1' 'qf 0.333333333333' 'qs2 1.4142135623730950488016887242096980785696718753769480731766797379907325' 'qh 5.1873775176396202608051176756582531579089721267084516531765339565872196' 'qz 2.2639197697066780918772798227219479451706327995347845473956537224838753e-72 5.55111512313e-17' 'qm 1' 'ql 2.7182818284590452353602874713526624977572470936999595749669676277240766' 'qo 1.3533528323661269189399949497248440340763154590957588146815887265406502' 'qmat 0.00046296296296296296296296296296296296296296296296296296296296296296296293' 'qinv 9.0000000000000000000000000000000000000000000000000000000000000000000009' 'qeig 0.0026873403557735292310430212761820164245421338630986921559379681902783689' 'qcx 0.0050000000000000000000000000000000000000000000000000000000000000000000001 0.005+0.035i' 'qabs 0.22360679774997896964091736687312762354406183596115257242708972454105209' 'qcond 524.05677758606081787078284592778263892820272105373707002238188579837331' 'qsvd 0.0026873403557735292310430212761820164245421338630986921559379681902783691' 'qpinv 9.0000000000000000000000000000000000000000000000000000000000000000000012 3 2' 'qceig 2.0071793587867266611255561633834084177564847951033606140349879218677077 3' 'qroots 1.4142135623730950488016887242096980785696718753769480731766797379907325' 'qcexp 1.468693939915885157138967597326604261326956736629008722797675676310937' 'qlimn 0.3333333333333333333333333333333333333333333333333333333333333331281826' 'qtay -0.00019841269841269841269841269841269841269841269841269841269841269841269841' 'qtagn 0.015114994701951815421617318813684631102367218734106171463082374461567693' 'qitg 1.5707963267948966192313216916397514420985846996875529104874722961539082' 'qarea 0.94280904158206336586779248280646538571311458358463204878445315866048835' 'qbigsin -0.090116901912138058030386428952987330274396332993043449885460666579773983' 'qhil13 1' 'qitgF 1.0706147037154097140015078794440264037568892471829028998773689142046052' 'qcpi 2.7206990463513267758911173864632335984260993721391108633548274030821848' 'qpath 6.2831853071795864769252867665590057683943387987502116419498891846156327' 'qpaths 1.4142135623730950488016887242096980785696718753769480731766797379907325' 'qresid 0.99999999999999999999999999999999999999999999999999999999999999999999558 5' 'qcurve 6.2831853071795864769252867665590057683943387987502116419498891846156329' 'qexact -0.49503755297511250465434622064908789477981055148529521595136695235915544' 'qsum 1.6449340668482264364724151666460251892189499012067984377355582293700075' 'qprod 3.6760779103749777206956974920282606665071563468276302774780035935574472' 'qmulti 3.1415926535897932384626433832795028841971693993751058209749445923078163' 'qspec 2.6789385347077476336556929409746776441286893779573011009504283275904176 0.52049987781304653768274665389196452873645157575796370005880572564719352' 'qctrig 1.2984575814159772948260423658078156203134365616352080734018421036739117' 'qmin 0.3678794411714423215955237701614608674458111310317678345078368016974615 0.3'; do grep -qxF "$e" qd.txt || { echo "✖ quatro: $e"; exit 1; }; done
+          jdh build exe QdGame -o qdx 2>&1 | tail -1
+          ./qdx --no-box < /dev/null > qd-c.txt 2>&1 || true
+          diff qd.txt qd-c.txt || { echo "✖ quatro: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: 클래스 (실행자) — setClass · belongClass · belongToClass · runClass · hookClass
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -635,7 +738,7 @@ jobs:
           ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-c.txt || true
           JDH_INTERP=1 ./cg4 --no-box < /dev/null 2>&1 | grep '^ok' > cg4-i.txt || true
           cat cg4-c.txt; diff cg4-i.txt cg4-c.txt || { echo '✖ obj 직접 읽기: 컴파일한 것과 실행기의 결과가 다름'; exit 1; }
-          for e in 'ok a=500' 'ok b=515' 'ok c=150' 'ok big=3e+06'; do grep -qxF "$e" cg4-c.txt || { echo "✖ obj 직접 읽기: $e"; exit 1; }; done
+          for e in 'ok a=500' 'ok b=515' 'ok c=150' 'ok big=3000000'; do grep -qxF "$e" cg4-c.txt || { echo "✖ obj 직접 읽기: $e"; exit 1; }; done
       - name: (0.10.1) 상호 운용 — Use c · Use cpp · Use python (리눅스 · Windows 시험과 같은 줄)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

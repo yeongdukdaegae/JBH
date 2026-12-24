@@ -53,7 +53,7 @@ main = main.jb
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
 | 숫자 → 문자열 | `"" + n` | `str(n)` · `toString()` |
 | 문자열 → 숫자 | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
-| 번호 | **1 부터** (리스트 · 행렬 · 글자) | 0 부터 |
+| 번호 | **리스트 · 글자는 1 부터 · 행렬은 0 부터** (`m[0, 0]` 이 첫 성분 · 0.11.1) | 리스트도 0 부터 |
 | 위치 · 크기 | 행렬 `[x, y]` · `[x, y, z]` | 객체 `{x:…}` |
 | 행렬 여러 줄 | `[1, 2 \| 3, 4]` (`,` = 다음 열 · `\|` = 다음 줄) | `[[1,2],[3,4]]` (이것은 compound) |
 | 주석 | `// …` | |
@@ -187,7 +187,7 @@ run{
 
 | 라이브러리 | Use 줄 (별칭은 자유) | 하는 일 | 부모 |
 |---|---|---|---|
-| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · 시간 · 키 입력 | — |
+| jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · JWST · 시간 · 키 입력 | — |
 | DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
 | obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
 | colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |
@@ -205,14 +205,26 @@ run{
 | GLManager | `Use GLManager call glm;` | GPU 3D 그리기 (0.9.7) | — |
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
+| Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
+| NeuronPlus | `Use NeuronPlus call nup;` | 언어 분석 · 글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고 말 · 바탕꼴 칸을 더함 (0.11.1) | — |
+| advMath | `Use advMath call avM;` | 렌더리스 복소좌표계: 점 · 사상 · 격자 (프랙털) · 다항식의 근 · 복소 함수 (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
 | PageJaw | `Use PageJaw call pj;` | 스크롤 웹페이지 (0.10.0a) | — |
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.7 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.11.1 · 전부는 패치노트)
 
+- **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
+- **0.11.1**: `NeuronPlus` — 언어 분석 (`nup.split("t", 글)` · `addSplit` · `splitFile(csv, 열, 새 파일)` · `mark("t", "lang, base"[, "again"])` · `markFile(파일, 새 파일, 단계)` · `addWord("낱말, …")` · 식 `nup.lang(글)` → `"en"` · 모르면 `""`). 어절마다 칸: `w` 낱말 · `p`/`e` 앞/뒤 부호 · `l` 말 (문장에) · `b` 바탕꼴 (`w` 와 다를 때만) → `jaw.readJWST("t/1/2/3/w") as w;` 로 읽음 · `b` 는 없을 수 있으니 `jaw.hasJWST` 로 먼저 봄 · 어절을 도는 것은 `jaw.nextJWST`
+- **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
+- **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
+- **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · **그래프 시각화는 하위 기능 Graphite** (`Use Graphite call gph;` · advMath 와 같은 파일에 같이 Use · 아래 명령은 `gph.` 로): 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 도메인 컬러링 `gph.setDomainColor("p", axisZ=f(z))` (z = 평면의 comp · 색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 셋째 = 칸 픽셀 1 ~ 16 · 줌 · 눈금이 바뀌면 다시) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" · (여기까지 gph) · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
+- **0.11.1 수학 (Use 없이)**: `rt(x, n)` n 제곱근 (음수의 홀수 제곱근은 실수 · dfc · lim 에서도) · `solve(f(x), x = 1)` (뉴턴) · `solve(f(x), x = a, b)` (구간 · 부호가 달라야) → f(x) = 0 인 x (끝자리까지 · 근이 없으면 오류) · 행렬 `A \ b` 연립방정식 (b 는 matrix[n, k] · 정사각 = 정확히 · 행이 더 많으면 최소제곱 · 특이하면 오류) — 숫자끼리 `\` 는 오류. · `taylor(f(x), x = c, n)` 테일러 다항식 (값은 지금 x · 식은 `avM.formula`) · `tagn(f(x), x = c)` 접선 · `tagnVal(f(x), x = c)` 접선 기울기 (c 를 빼면 지금 x) · `ode(f(t, y), t = t0, t1, y = y0)` 미분방정식의 y(끝) · `odeSystem([식…], 변수 = 처음 값 …, t = t0, t1, 칸)` 연립 → `[[t, y1, …], …]` (Dormand–Prince 적응 걸음 · 약 1e-13 · 숫자에 1e-12 같은 지수 표기는 못 씀) · 행렬 분해 `luOf(a)` → `d["L"]` `d["U"]` `d["P"]` (P a = L U) · `qrOf(a)` → Q · R · `svdOf(a)` → U · S · V · `rank(a)` · `cond(a)` · `pinv(a)` · `itg(f(x), x = a, b)` 정적분 (끝에 inf · -inf · 끝에서 무한대여도 · 구간 안의 점프 · 꺾임 · 0/0 에서 나눔 · 발산은 오류) · 부정적분 `itg(f(x))` (식 · `var dynFunc call F(float x) = itg(…)` · `avM.formula` · 식으로 된 부정적분이 없으면 오류) · `itg(f(x), x = a)` = ∫[a, x] (없으면 숫자로) · 복소 경로 적분 `itg(f(z), z = 0, 1 + 1i)` · `z = [점, …]` · `z = circle(중심, 반지름[, -1])` · `z = arc(중심, 반지름, 시작각, 끝각)` · `z = g(t), t = 시작, 끝` (아무 곡선) → comp (다항식 · 1/z² · avM.exp(일차식) 처럼 한 값 부정적분이 있으면 식으로 정확히) (z 는 그 식의 comp 변수 · 경로 위의 극은 오류) · `avM.residue(f(z), z = p)` 유수 → comp · `avM.countZeros(f(z), z = circle(0, 2))` 닫힌 경로 안의 (영점 − 극) 수 → int · `gph.setPath("p", "id", z = 경로, 색)` 경로 그림 (화살표 = 방향 · 직선은 `z = [시작, 끝]`) · `area(f(x), x = a, b)` 넓이 (아래쪽도 +) · `area(f(x), g(x), x = a, b)` 두 곡선 사이 · `area(f(x), g(x))` 둘러싼 넓이 (교점 자동)
+- **0.11.1 여러 변수 · 합 · 특수함수 (Use 없이)**: 편미분 `dfc(f(x, y), y)` · `dfc(f, y, 2)` (둘째 값 = float 변수 이름) · `grad(f, x, y)` → `[∂f/∂x, ∂f/∂y]` · 다중 적분 `itg(f, x = 0, 1, y = 0, x)` (바깥 변수부터 · 안쪽 끝에 바깥 변수 · 삼중까지 · inf 도) · `itg(x * y, y = 0, 1)` · `minimize(f(x), x = 1)` (시작값에서 내려감) · `minimize(f(x), x = 0, 4)` (구간에서 가장 낮은 곳) · `maximize(…)` → 그 x (float · 값은 f 에 넣어 구함) · `critPoints(f(x), x = -3, 3)` → `[[x, f(x), 종류], …]` (-1 최소 · 1 최대 · 0 변곡점) — 변수 하나만 · `sum(1 / n ** 2, n = 1, inf)` · `prod(…, n = 1, 10)` (끝에 inf · 발산은 오류 · 복소수 항이면 comp) · `sinh cosh tanh asinh acosh atanh gamma lnGamma digamma polygamma(n, x) erf erfc` (계승 n! = `gamma(n + 1)`) · `sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt` 는 comp 를 받으면 comp
+- **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
+- **0.11.1 256비트 실수 quatro**: `var quatro call q = 1 / 3;` → 71자리 (IEEE binary256 · double 의 위 호환). q 가 든 식은 숫자까지 256비트로 읽음. `+ - * / % **` · 비교 · `sqrt ln log sin cos tan asin acos atan pow rt abs` (정확히 반올림 / 마지막 자리까지). `floor ceil round` → int. `var data call d = q;` = 32바이트 (큰 끝부터), `var quatro call r = d;` 로 되돌림. float 에 넣으면 double 로 반올림, int 에는 직접 못 넣음. `&&` `||` `!` 안 됨. quatro 를 쓰는 함수는 컴파일되지 않음. `avM.setQuatroMode();` (advMath · 되돌릴 수 없음) 이후 `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` 가 256비트로 계산하고 quatro 를 돌려줌. 행렬 · comp 도 256비트 그림자를 들고 다님 (+ - * / ** @* ^ revMatrix · determinant → quatro · 대칭 eigenValues · eigenVector · A \ b · comp 사칙 · ** · abs) — 성분은 `var quatro call v = m[0, 0];` · `z.rl` 로 꺼냄 (출력은 6자리 그대로 · luOf · qrOf · svdOf · rank · cond (→ quatro) · pinv 도 256비트 · 비대칭 compEigen* · advMath 복소 함수 (conj exp log sqrt arg polar roots) · lim 의 숫자 어림 · taylor 멱급수 · avM.coefs 도 256비트). 순간의 극정밀용 (느림).
 - **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
 - **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
 - **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
@@ -235,7 +247,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Neuron · NeuronPlus · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -336,11 +348,12 @@ run{
 //
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
+//                                float 출력은 유효 숫자 12자리 (0.1 + 0.2 → 0.3 · 계산은 약 16자리) · 줄이려면 round(x * 100) / 100
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
 //   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
-//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
@@ -363,12 +376,150 @@ run{
 //                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
-//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
+//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 0 부터 · 0.11.1 — 리스트 · 글자는 1 부터)
 //   var public matrix[1, 4] call coord; public 도 가능
 //   m = [1, 1, 4 | 5, 1, 4];            , = 다음 열 · | = 다음 행 (크기가 같아야 함)
-//   m[1, 4] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
+//   var float call x = m[1, 0];
 //   print(m);  "값 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 행렬 번호는 0 부터 (0.11.1 · data 와 같음) — 리스트 · compound · 글자는 그대로 1 부터
+//   ── 크기를 실행 중에 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 실행 중에 정함 (처음은 빈 행렬 []) · 값을 넣으면 그 크기
+//   var matrix[0, 3] call p;            열 3 고정 · 행 수만 실행 중에 (점 N 개의 x y z 처럼)
+//   jaw.setMatrixRow(5, "p");           행 수를 바꿈 · jaw.setMatrixColumn(4, "d"); 열 수 (줄이면 잘린 칸은 사라짐 · 늘리면 새 칸은 0)
+//                                       · 선언에서 0 으로 둔 쪽만 바꿈 · 크기를 정하기 전에 계산에 쓰면 필요한 크기의 0 행렬로 보고 한 번 알림
+//   ── 행렬 계산 (0.11.1) ──
+//   a + b   a - b                       같은 크기끼리
+//   a * b                               행렬 곱 (a 의 열 수 = b 의 행 수)
+//   a * 2   2 * a   a / 2               숫자 곱 · 나눗셈
+//   a ** 3                              거듭제곱 (정사각 · int · ** 0 = 단위 행렬 · ** -1 = 역행렬) · 숫자도 2 ** 10 = 1024
+//   a @* b                              성분끼리 곱 (같은 크기)
+//   a \ b                               연립방정식 A x = b 의 x (정사각 = 정확히 · 행이 더 많으면 최소제곱 · b 는 matrix[n, k])
+//   luOf(a)                             LU 분해 → ["L", "U", "P"] (P a = L U · 부분 피벗 · L 대각 1)
+//   qrOf(a)                             QR 분해 → ["Q", "R"] (얇은 Q · R 대각 ≥ 0 · 행 ≥ 열)
+//   svdOf(a)                            특잇값 분해 → ["U", "S", "V"] (a = U · diag(S) · ^V · S 큰 것부터)
+//   rank(a) · cond(a) · pinv(a)         계수 (특잇값으로) · 조건수 (σ최대/σ최소 · 특이면 inf) · 유사 역행렬
+//     var compound call d = luOf(a);  var matrix[0, 0] call L = d["L"];
+//   · 역행렬을 곱하는 것보다 정확함 (LU · QR + 잔차로 두 번 다듬음 · 끝자리까지) · 답이 하나가 아니면 (특이 · 계수 부족) 실행 오류
+//   ^a                                  전치 (^ 는 거듭제곱이 아님)
+//   -a   a == b   a != b                부호 · 같은지
+//   revMatrix(a)   determinant(a)       역행렬 · 행렬식 (정사각 · 역행렬이 없으면 실행 오류)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  계산 결과의 성분을 바로
+//   a *= 2;   a += b;                   복합 대입도 그대로
+//   ── 고윳값 (0.11.1 · 실수 대칭 행렬) ──
+//   eigenValues(m)                      matrix[1, n] — 고윳값 (작은 것부터)
+//   eigenVector(m)                      matrix[n, n] — k 열 = eigenValues(m)[0, k] 의 고유벡터 (길이 1 · 가장 큰 성분이 양수)
+//   isSymmetric(m)                      bit — m 과 ^m 이 같은지 (작은 계산 잡음은 허용)
+//   · m * v = λ v 를 만족하는 방향 v 와 배율 λ · 계산은 야코비 회전 (n = 100 이면 수십 ms · 316 이면 약 1 초)
+//   · 대칭이 아닌 행렬은 실행 오류 — (m + ^m) / 2 로 대칭으로 · 겹친 고윳값의 고유벡터는 하나로 정해지지 않음
+//   · 예) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (열마다 평균을 뺀 데이터 X)
+//              var matrix[0, 0] call V = eigenVector(C);       마지막 열 = 분산이 가장 큰 방향
+//   ── 비대칭 행렬의 고윳값 (0.11.1 · 복소수) ──
+//   compEigenValues(m)                  comp 리스트 — 아무 실수 정사각 행렬 (실수부 작은 것부터 · 같으면 허수부) · 예) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               k 번째 (1 부터 · compEigenValues(m)[k] 와 짝) 고유벡터 — comp 리스트 (길이 1 · 크기가 가장 큰 성분을 양의 실수로)
+//   · 실수 행렬의 복소 고윳값은 켤레 짝 (a ± bi) 으로 나옴 · 원리: 헤센베르크 꼴 → 이동 QR 반복 → 역반복으로 벡터 (advMath 설명서)
+//   · 결함 행렬 (예: [1, 1 | 0, 1]) 은 겹친 고윳값의 고유벡터가 같게 나옴 · 대칭이면 eigenValues 가 더 빠르고 정확
+//   · [1, 2i, 3] 처럼 복소수가 든 한 줄은 행렬이 아니라 리스트
+//
+// ── 미분 · 극한 (0.11.1 · 식 그대로 · Use 없이) ──
+//   dfc(f(x, a))                        f 를 x 로 미분한 식의 값 (지금 x 에서) — 결과가 그 자체로 함수: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        2 계 도함수 (차수 1 ~ 10)
+//   · 펼칠 수 있는 것: 사칙연산 · ** · sin cos tan asin acos atan (도) · …Rad (라디안) · sqrt · ln · log10 · abs · pow · pi()
+//     몸통이 returnVal(식); 한 줄인 함수 · dynFunc (지금 몸통) — 반복문 · 여러 문장 · floor · round · random 은 미분할 수 없어 오류
+//   · 다른 변수 (a, b) 는 기호로 남고 계산할 때 그 값 · 미분한 식이 그 x 에서 정의되지 않으면 (abs 의 0 · sqrt 의 0) 오류
+//   · 식 보기 · 계수는 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 다항식의 계수 (높은 차수부터)
+//   dfc(f(x, y), y)                     편미분 ∂f/∂y — 둘째 값이 float · double · quatro 변수 이름이면 그 변수로 미분 (나머지는 지금 값) · 셋째 = 차수 dfc(f, y, 2) · 섞어서 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 기울기 (리스트 · 변수 8 개까지)
+//   lim(f(x), x = 0)                    극한 — x = 0 의 왼쪽 · 오른쪽이 같아야 (다르면 오류) · 정의되지 않는 곳도 됨 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   끝없이 커질 때 · 결과도 inf · -inf 가 될 수 있음
+//   lim(f(x), x = inf, -inf)            두 방향이 같을 때만 값 하나 (다르면 오류)
+//   solve(f(x), x = 1)                  f(x) = 0 인 x — 시작값에서 뉴턴 (기울기는 기호 미분) · 근을 못 찾으면 오류 (x² + 1)
+//   solve(f(x), x = 0, 2)               구간 [a, b] 안의 근 (f(a) · f(b) 부호가 달라야) — 반씩 나눠 끝자리까지 · 끊긴 곳 (1/x 의 0) 은 오류
+//   minimize(f(x), x = 1)               x = 1 에서 내려가 만나는 최솟값의 위치 (값은 그 x 를 함수에 넣음) · maximize(…) 최댓값
+//   minimize(f(x), x = 0, 4)            구간 [0, 4] 에서 가장 낮은 곳 (두 끝도 봄 · 골짜기가 여럿이어도) — 변수 이름은 아무것이나 (t = 0, 4)
+//   critPoints(f(x), x = -3, 3)         구간 안의 극점 모두 → [[x, f(x), 종류], …] (종류 -1 최소 · 1 최대 · 0 평평한 변곡점)
+//   · 함수값이 아니라 기울기 0 을 풀어 끝자리까지 · 뾰족한 곳 (abs) 도 · 반복문이 있는 함수는 값으로 견줘 약 12 자리
+//   · 구간은 1024 칸으로 훑음 → 칸보다 좁은 골짜기는 놓칠 수 있음 · 끝없이 내려가면 (x³ · 1/x) 오류
+//   itg(f(x), x = 0, 3)                 정적분 ∫[a, b] f(x) dx (부호 붙은 넓이 · a > b 면 부호가 바뀜) — 끝에 inf · -inf 도 됨 (itg(…, x = 0, inf))
+//   · tanh-sinh 이중지수 구적법: 점을 끝으로 아주 빽빽하게 몰아 끝에서 무한대인 함수도 됨 (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · 끝없는 구간은 exp-sinh
+//   · 구간 안의 끊긴 점 (점프 floor · 꺾임 |x| · 0/0 sin x / x) 은 찾아서 거기서 나눔 — double 끝자리 근처까지 (약 1e-15)
+//   · 발산 (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · 정의역 밖 (sqrt 의 음수) · 끝없는 구간에서 흔들림 (sin x) 은 오류
+//   · func 로 만든 함수 (반복문이 있어도) 도 됨 — x 를 바꿔 가며 부름
+//   itg(f(x))                           부정적분 F (적분상수 0) — 값은 지금 x 에서 · var dynFunc call F(float x) = itg(x * x); 로 함수가 됨
+//                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
+//   itg(f(x), x = 1)                    ∫[1, x] f — 부정적분이 있으면 F(x) − F(1) · 없으면 (sin x / x · 반복문 함수) x 마다 숫자로
+//   · 규칙: 합 · 상수 · 기본 함수 (안쪽이 일차식) · 유리식 (부분분수) · 치환 · 부분적분 (다항식 × eˣ · sin · ln …) — 다시 미분해 맞춰 봄
+//   · 식으로 된 부정적분이 없으면 (sin x / x · e^x / x) 오류 — 구간을 주면 숫자로 · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                다른 변수로 적분 (y 는 이 식만의 변수) · 겹쳐 쓰기 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          이중 적분 (바깥 변수부터 · 안쪽 끝에는 바깥 변수를 써도 됨) · 삼중 …, z = a, b · 끝에 inf · 원의 넓이 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · 매끈하면 가우스 구적 · 끝에서 무한대거나 끝없으면 tanh-sinh · 꺾이면 반씩 나눔 — 꺾임은 경계를 구간 끝으로 적으면 훨씬 빠름 (setQuatroMode 에서는 꺾임이 있으면 오류)
+//   sum(1 / n ** 2, n = 1, 10)          합 Σ (n 은 이 식만의 변수 · 처음과 끝은 정수) · prod(…) 곱 Π · 복소수 항도
+//   sum(1 / n ** 2, n = 1, inf)         끝없는 합 = π²/6 — 천천히 줄어도 가속해서 끝자리까지 · 발산 (1/n) 하거나 확인할 수 없으면 (sin n / n) 오류
+//   area(f(x), x = 0, 3)                넓이 ∫[a, b] |f(x)| dx — 아래쪽도 + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg 는 0)
+//   area(f(x), g(x), x = -1, 2)         두 곡선 사이의 넓이 ∫ |f − g|
+//   area(f(x), g(x))                    두 곡선이 둘러싼 넓이 — 첫 교점 ~ 마지막 교점 ([-1000, 1000] 에서 찾음 · 교점이 2개 미만이면 오류)
+//   itg(f(z), z = 0, 1 + 1i)            복소 경로 적분 ∫_C f(z) dz → comp — 직선 (시작 → 끝 · 숫자나 복소수)
+//   itg(f(z), z = [1, 1i, -1, -1i, 1])  꺾은선 (점 리스트 · 리스트 변수도) — 끝이 처음과 같으면 닫힌 경로
+//   itg(f(z), z = circle(0, 1))         원 (중심, 반지름) · 반시계 — circle(0, 1, -1) 은 시계 · ∮ e^z / z dz = 2πi
+//   itg(f(z), z = arc(0, 2, 0, 180))    원호 (중심, 반지름, 시작각, 끝각 · 도) — 끝각 < 시작각 이면 시계 · 360° 면 원과 같음
+//   itg(f(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi())   아무 곡선 z = g(t) (t 는 이 식만의 실수 변수 · 이름은 아무것) — 닫힌 매끈한 곡선은 스펙트럼 사다리꼴 (z' 는 FFT 로 · 약 1e-16 · quatro 1e-70) · 열린 곡선은 tanh-sinh (z' 는 수치 미분 · 약 1e-14 · quatro 1e-60) · 꺾인 곳에서는 itg 를 나눠 더함
+//   · 한 값 부정적분이 있으면 숫자 적분 없이 식으로 바로 F(끝) − F(시작) — f 를 c · zⁿ · e^(az+b) 의 합으로 펼칠 수 있을 때 (다항식 · 1/z² · avM.exp(일차식) · 다항식 × exp · 정수 거듭제곱) · 닫힌 원은 0 · 1/z (log) · e^z / z 처럼 안 되면 숫자로
+//   · z 는 이 식에서만 쓰는 comp 변수 · 식은 숫자나 comp (avM.exp · avM.log · avM.sqrt · avM.conj · func 함수도)
+//   · 원 = 사다리꼴 (점을 두 배씩 · 지수적으로 수렴) · 직선 · 원호 = tanh-sinh (끝에서 무한대인 1/√z 도) — double 은 약 1e-16 · setQuatroMode 는 약 1e-70
+//   · 경로 위의 극 (주값 적분은 하지 않음) · 원이 가지 자름선 (log · √) 을 지남 · 반지름 0 은 오류
+//   · f (또는 f − g) 가 0 이 되는 곳 (근) 과 끊긴 점에서 나눠 조각마다 정적분 · 절댓값을 더함 · 근은 반씩 나눠 끝자리까지
+//   · 고를 때 두 배 정밀도로 f 를 계산 — 이웃한 double 중 진짜 근에 가까운 것 (solve(x * x - 2, x = 1) = sqrt(2) 와 같은 double)
+//   · 다항식 · 유리식은 차수로 정확히 (a 가 남으면 avM.formula 로 식: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 나머지도 먼저 식으로: 넣어 보기 · 0/0 · ∞/∞ 는 로피탈 (분자 · 분모를 미분) · 0·∞ · 1^∞ · 0^0 은 바꿔서 · x → ±∞ 는 x = 1/t — double 끝자리까지 정확
+//   · ∞ − ∞ 도 식으로 (로그는 하나로 · √ 는 켤레 · 분수는 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 수치: 리처드슨 외삽 (약 10^-10 ~ 10^-12) · 흔들리는 함수 (sin(x), x → inf) 는 극한이 없어 오류
+//   · lim 의 x 는 이 식만의 변수 (바깥 x 와 상관없음) · dfc 의 x 는 지금 있는 x
+//   · 결과가 다른 변수에 기대면 함수로 쓸 수 있음: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
+//   taylor(f(x), x = 0, 5)              c 에서의 테일러 다항식 (차수 0 ~ 20) — 값은 지금 x 에서 · avM.formula 로 식 ("x - x ** 3 / 6 + …") · avM.coefs 로 계수
+//   · 도함수를 기호로 구해 계수가 정확 · c 에서 식이 정의되지 않아도 메울 수 있으면 멱급수로 (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 에서의 접선 (1 차 테일러 · y = f(c) + f'(c)(x − c)) — avM.formula 로 "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   접선 기울기 f'(c) · c 를 빼면 지금 x 에서 · 뾰족한 곳 (|x| 의 0) 은 오류
+//   ode(-0.5 * y, t = 0, 4, y = 10)     미분방정식 dy/dt = f(t, y) 의 y(끝) — t = 시작 · 끝 · y = 처음 값 (이 식만의 변수 t · y)
+//   odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)   여러 변수 (연립) — 식은 변수마다 d변수/dt (같은 차례로) · 결과 = [[t, th, w], …] (칸 수 + 1 줄)
+//   · Dormand–Prince 5(4) 적응 걸음 (SciPy RK45 와 같은 방법 · 빠른 곳은 촘촘히) · 허용치 상대 1e-13 · 정확한 답과 약 1e-13
+//   · 굳은 (stiff) 방정식 · 답이 끝없이 커지는 것 (y' = y² 의 t = 1) 은 오류
+//
+// ── 복소수 (comp · 0.11.1) ──────────────
+//   var comp call a;                    0+0i 로 시작 · 실수부 a.rl · 허수부 a.im (둘 다 double)
+//   a = 3;                              숫자를 넣으면 허수부 0 (= 3+0i)
+//   a = 3 + 4i;                         4i · 1.5i 처럼 숫자 뒤에 i = 허수
+//   a.rl = 2;   a.im = 5;               한 부분만 바꿈 (a.im = b 이면 허수부가 b)
+//   var float call r = a.rl;            부분은 float 처럼 읽음
+//   a + b  a - b  a * b  a / b  -a      숫자와 섞어도 됨 (결과는 comp)
+//   a ** 2   a ** 0.5                   거듭제곱 (정수 = 곱셈 · 그 밖 = 주값)
+//   a == b   a != b                     같은지 (< > 는 없음 · 크기는 abs(a))
+//   abs(a)                              크기 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 를 int · float 변수에 그냥 넣을 수는 없음 (a.rl · abs(a) 로 꺼냄)
+//
+// ── 256비트 실수 (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           double 의 위 호환 · 256비트 부동소수점 (유효 숫자 약 71자리)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   q 가 들어간 식은 전부 quatro 로 계산 (1 / 3 · 0.1 같은 숫자도 71자리로 읽음)
+//   + - * / % **  == != < > <= >=  -q    int · float 와 섞어도 됨 (결과는 quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   quatro 를 넣으면 256비트로
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32바이트 (IEEE binary256 · 큰 끝부터) — 파일 · 네트워크 · Store 에 손실 없이
+//   var quatro call r = d;               32바이트 data 를 다시 quatro 로 (8바이트 data 는 double 로 읽음)
+//   var float call f = q;                double 로 반올림 · comp 에도 넣을 수 있음
+//   · quatro 를 int 에 그냥 넣을 수는 없음 (floor(q) · round(q))
+//   · 덧셈 · 곱셈 · 나눗셈 · sqrt 는 정확히 반올림 · 초월함수는 마지막 자리까지 (mpmath 와 비교)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 은 5.55e-17) — 2진수라 0 은 아니지만 오차가 10⁵⁵ 배 작음
+//   · 아주 작은 수 (2^-262142 아래) 는 0 · 아주 큰 수는 inf · quatro 가 든 함수는 컴파일하지 않고 실행기가 돌림
+//   · 수학 기능 (solve · lim · dfc · taylor · ode · A \ b · 행렬 · comp) 도 256비트로: avM.setQuatroMode(); (advMath)
+//// ── 끝없는 int (jaw.setInfinite · 0.11.1) ──
+//   보통 int 는 32비트 (−2147483648 ~ 2147483647 · 넘치면 감음)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 은 자릿수 제한 없는 정수 (같은 범위 어디에 써도 선언부터)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  비교  print · 글자 잇기 그대로 (/ 는 몫 · 0 쪽으로 버림 · % 는 나뉘는 수의 부호)
+//   var int call k = n;                 보통 int 에 넣으면 32비트로 감음 · float 에 넣으면 가장 가까운 소수
+//   · ** 는 float 이라 큰 거듭제곱은 * 를 되풀이 · 매개변수 · public · 익명 함수에 갇힌 변수에는 못 씀
 //
 // ── 리스트 (list) ──────────────────────
 //   var list call myList;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)
@@ -392,7 +543,7 @@ run{
 //   리스트와 같지만 항목에 무엇이든 넣을 수 있음 — 숫자 · 문자열 · 행렬 · 리스트 · compound
 //   var compound call c = [1, "이름", [1, 2 | 3, 4], b];   (b 는 리스트 변수)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(값)   리스트와 같음
-//   c[3][1, 2]                          항목이 행렬이면 그 성분 (바꾸기: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          항목이 행렬이면 그 성분 (바꾸기: c[3][0, 1] = 5;)
 //   c[4][2]                             항목이 리스트 · compound 이면 그 항목 (바꾸기: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    항목을 꺼낼 때는 쓰는 곳의 형식을 실행할 때 확인
 //   var list call l2 = c[4];            (행렬은 크기까지 · 리스트 · compound · 숫자 · 문자열)
@@ -478,9 +629,14 @@ run{
 //   abs(x) min(a, b) max(a, b)         int 끼리면 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 제곱근 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 음수의 짝수 제곱근은 오류 · dfc · lim 에서도)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   쌍곡선 함수
+//   gamma(x) lnGamma(x)                감마 함수 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ 의 n 번째 도함수
+//   erf(x) erfc(x)                     오차 함수 · 1 − erf   — e^(−x²) 의 부정적분이 erf 로 나옴
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt 에 복소수를 넣으면 → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
-//   행렬끼리 + - 같은 계산은 아직 없음 (성분끼리는 가능)
+//   행렬 계산 (+ - * ** @* ^ · revMatrix · determinant) 은 위 행렬 절
 //
 // ── 문자열 함수 (식 안에서 · jaw.strLen(s) 도 가능) ──
 //   글자 번호는 1 부터 · 한글 · 이모지도 한 글자
@@ -587,6 +743,29 @@ run{
 //                                    · 맨 바깥이 [ ] 가 아니면 [값] 으로 · { } (객체)는 읽지 않음 (오류)
 //                                    · 이번 실행에서 genJson 으로 쓴 파일도 바로 읽음 · C 실행 파일은 실행한 폴더 기준
 //
+// ── JWST (자우스트 · 0.11.1) — 글을 담는 작은 저장 형식 ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 항목 · / 칸 · : 이름과 값 · // 주석
+//   · 빈칸과 엔터는 같음 (이어 쓰나 줄을 나누나 같은 자료) · typeSet (줄임말 · <형식) 고정) 은 없어도 됨
+//   · 한 항목에 자료 여럿: 같은 이름이 다시 나오면 다음 자료   data{ w:I/w:ate/w:ramen/k:food }
+//   · 소켓 { }: 칸과 다른 소켓을 담음 (64겹까지)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · 소켓의 번호는 1 부터이고 지워도 바뀌지 않음 (결번) — 건너뛸 때만 7{…} · 7#이름{…} · 끝의 9/ = 9 번까지 썼음
+//   · #이름{…} = id → 어디에 있든 "id/#이름/칸" 으로 바로 (칸으로 적은 id:이름 도 같음)
+//   · 글자 / ; : { } < 는 <;) 처럼 < ) 안에 (여러 글자도 <AC/DC)) · 줄바꿈 = <n) · 앞뒤에 남길 빈칸 = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   자동 작성: 항목을 뒤에 붙임 (없으면 만듦) · "/" 로 시작 = 마지막 항목에 이어 붙임 · "id/2" 처럼 소켓을 적으면 그 안에 · as n = 더한 번호
+//                                    · %변수% 의 특수 글자는 저절로 싸 줌 · 리스트 · 행렬 · compound · comp · quatro · data 도 · 글자 % 는 %%
+//   jaw.setJWST("id", "data{…}");          글 전체를 담음 · 계산해서 만든 글 (받은 글 등) 속의 %이름% 은 바꾸지 않고 오류
+//   jaw.setJWST("id/1/3/k", "음식");       칸 하나를 더하거나 바꿈 (값 그대로) · 자리가 소켓이면 그 안쪽을 새로 씀
+//   jaw.removeJWST("id/1/3");              소켓이나 칸을 지움 → 결번   jaw.packJWST("id") 번호를 1 부터 다시 매김
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      파일 → id (파일 속 %변수% 도 바뀜) · id → 파일 · 끝에 칸 수를 적으면 들여 씀 genJWST("a.jwst", "id", 4) (빼면 작게 붙여 씀)
+//   jaw.openJWST("big.jwst", "id");   jaw.closeJWST("id");      큰 파일을 담지 않고 엶: 맨 바깥 항목의 자리만 적어 두고, 읽을 때 그 항목만 읽음 (128 MB 파일 = 메모리 12 MB)
+//                                    · 읽는 명령은 그대로 readJWST("id/5000/1/w") · countJWST · nextJWST · hasJWST · placeJWST · textJWST("id/5000", 4) · "id/#이름" 은 맨 바깥 항목의 이름만
+//                                    · 읽기만 함 (고치려면 loadJWST) · 파일 속 %변수% 는 연 때의 값 · 항목 안의 잘못은 그 항목을 읽을 때 오류
+//   jaw.readJWST("id/1/3/w"[, 형식]) as 변수;    자리 = 문서 / 소켓 번호들 / 칸 · "id/#이름/w" · 칸을 빼면 compound 로
+//                                    · 형식 = 적은 형식 → typeSet 의 형식 → 받는 변수의 형식: 같은 1 을 int · bit · string … 으로 돌려씀
+//                                    · 맞지 않으면 오류 (int 인데 0.1)
+//   jaw.countJWST("id") · ("id/1") 안의 소켓 수   jaw.hasJWST("자리") → 1/0   jaw.textJWST("id") → JWST 글 · textJWST("id", 4) 들여 쓴 글 · textJWST("id/1", 4) 소켓 하나만
+//   jaw.nextJWST("id/1", n) → n 다음에 있는 번호 (없으면 0 · 결번을 건너뛰는 반복)   jaw.placeJWST("id/#이름") → "id/1/3"
+//
 // ── 라이브러리 (.jbl, lib/ 폴더) ───────
 //   Lib id greet parent base;    id 로 구분, parent 는 선택
 //   var / func 만 정의 — 부모의 함수·변수를 그대로 물려받음
@@ -598,7 +777,7 @@ run{
 //   · returnVal(값) 없이 끝나면 0 / "" / 빈 리스트 / 0 행렬 · 문장으로 g.add(1, 2); 처럼 불러도 됨 (값은 버림)
 //   · 매개변수 · 돌려주는 값에 list · compound · matrix[행, 열] 도 됨 — 넘기고 받을 때 복사 (함수 안에서 바꿔도 넘긴 변수는 그대로)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["피카츄", 35]; p = g.hit(p, 10);   g.hit(["꼬부기", 44], 3); 처럼 [ … ] 를 바로 넘겨도 됨
 //     · 돌려받은 리스트 · compound 는 변수에 넣거나 print · 다른 함수에 넘겨 씀 (g.f()[1] 처럼 바로 꺼내기는 아직 안 됨)
 //   · 식 안에서 부른 함수는 기다리지 않고 끝까지 한 번에 실행
@@ -735,6 +914,395 @@ run{
 //   웹 · HTML · APK: 그 기기의 브라우저 저장 공간 (프로젝트 이름마다 따로 · 지우면 사라짐)
 //   · 모음 이름은 글자 · 숫자 · _ · - (64자까지) · 값은 JSON 으로 한 번 돌려 넣음 (행렬 → 목록 · data → 16진수 글자)
 //   · 비밀번호는 그대로 넣지 말고 sha256Str(randomToken(16) + 비밀번호) 처럼 섞어서
+```
+
+## 부록 · Neuron
+
+```jb
+// Neuron — 머신러닝 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 예시를 보여 주면 규칙을 스스로 찾는 신경망
+//   Use Neuron call nn;
+//
+// ── 머신러닝은 어떻게 작동하나 ──
+//   보통 프로그램: 사람이 규칙을 씀 (if [x > 0]{ … }) → 컴퓨터가 따름
+//   머신러닝: 사람은 예시 (입력 → 정답) 만 줌 → 컴퓨터가 규칙 (숫자 = 가중치) 을 맞춰 감
+//
+//   1. 뉴런 하나:  출력 = 활성화(w1·x1 + w2·x2 + … + b)
+//      입력마다 곱하는 수 w (가중치) 와 더하는 수 b (편향) 가 "배우는 것" 의 전부
+//      활성화 = 직선을 굽히는 함수 (relu · tanh · sigmoid) — 없으면 층을 몇 개 쌓아도 직선 하나와 같음
+//   2. 층: 뉴런 여럿이 같은 입력을 봄 · 층을 쌓으면 앞 층의 출력이 다음 층의 입력
+//      [2, 8, 1] = 입력 2개 → 숨은 뉴런 8개 → 출력 1개 (가중치 2×8 + 8 + 8×1 + 1 = 33개)
+//   3. 예측 (앞으로): 입력을 층마다 통과시켜 출력을 얻음
+//   4. 손실: 예측이 정답과 얼마나 다른지를 숫자 하나로 (nn.loss) — 0 에 가까울수록 잘 맞음
+//   5. 역전파 (뒤로): 손실을 줄이려면 가중치마다 어느 쪽으로 얼마나 움직여야 하는지 (기울기) 를
+//      출력에서 입력 쪽으로 거꾸로 계산 (미분의 연쇄 법칙)
+//   6. 경사 하강: 가중치를 기울기 반대쪽으로 조금 (배우는 속도 만큼) 옮김 → 손실이 줄어듦
+//      Neuron 은 Adam (기울기의 평균 · 크기를 기억해 가중치마다 걸음을 맞추는 방법) 을 씀
+//   7. 3 ~ 6 을 데이터 전체에 한 번 = 1 세대 (epoch) · 수백 ~ 수천 세대를 되풀이하면 규칙이 가중치에 남음
+//      한 번에 몇 개씩 묶어 기울기를 평균 (미니 배치 · nn.setBatch) · 세대마다 순서를 섞음
+//
+//   주의 — 과적합: 데이터를 외워 버려 처음 보는 입력에 틀림 (데이터를 늘리거나 모델을 작게)
+//          입력 크기: 입력은 대략 -1 ~ 1 일 때 잘 배움 — Neuron 은 정규화로 저절로 맞춤 (nn.setNormalize · 기본 켬)
+//          배우는 속도: 너무 크면 손실이 튀거나 오류 · 너무 작으면 느림 (0.001 ~ 0.1 에서 고름)
+//
+// ── 모델 만들기 ──
+//   nn.setModel("m", [2, 8, 1], "tanh", "sigmoid");
+//       층 크기 (list · 첫째 = 입력 수 · 마지막 = 출력 수 · 가운데 = 숨은 층 · 층 16개 · 한 층 4096 까지)
+//       숨은 층 활성화: "relu" (빠름 · 깊은 모델) · "tanh" (부드러움 · 작은 모델) · "sigmoid"
+//       출력 활성화 (무엇을 맞히나에 따라 고름 · 손실도 함께 정해짐):
+//         "sigmoid"  예 / 아니오 — 출력마다 0 ~ 1 (확률) · 이진 교차 엔트로피
+//         "softmax"  여럿 중 하나 — 출력 합이 1 (종류마다 확률) · 교차 엔트로피 · 출력 2개 이상
+//         "linear"   숫자 맞히기 (회귀) — 범위 없음 · 평균 제곱 오차
+//       같은 이름이면 새 모델로 바뀜 (데이터도 비움) · 가중치는 무작위로 시작 (nn.setSeed)
+//   nn.setLearnRate("m", 0.01);    배우는 속도 (기본 0.01)
+//   nn.setBatch("m", 32);          미니 배치 크기 (기본 32 · 데이터 수보다 크면 한 번에 전부)
+//   nn.setSeed(1);                 난수 씨앗 — 그 뒤에 만드는 모델의 처음 가중치와 섞는 순서가 정해짐
+//                                  · 같은 씨앗 · 같은 데이터면 EXE · 웹 · HTML · APK 어디서나 같은 결과 (기본 1)
+//   nn.removeModel("m");           모델을 지움
+//
+// ── 데이터 · 배우기 ──
+//   nn.addData("m", 입력, 정답);   예시 하나 — 입력 = 숫자 · list · 행렬 (수가 입력 층과 같아야 함)
+//                                  · 정답 = 출력 층과 같은 수의 숫자 · softmax 는 번호 하나 (1 부터) 로도 됨 → 그 칸만 1
+//   nn.clearData("m");             모은 데이터를 모두 지움 (가중치는 그대로)
+//   nn.train("m", 세대 수);        모은 데이터로 그만큼 배움 — 끝날 때까지 다음 줄로 가지 않음
+//                                  · 게임 안에서는 프레임마다 조금씩: loop{ nn.train("m", 5); dis.waitF(1); } → 화면이 멈추지 않음
+//
+// ── 쓰기 (예측) ──
+//   nn.predict("m", 입력) as ("out");   out 이 list · compound 면 출력 전부 · float 면 첫 출력
+//   식: nn.classify("m", 입력)         예측한 번호 (int) — softmax = 가장 큰 칸의 번호 (1 부터) · 출력 하나인 sigmoid = 0 · 1 · linear = 반올림
+//
+// ── 값 (식) ──
+//   nn.loss("m")          마지막 세대의 평균 손실 (float)
+//   nn.accuracy("m")      모은 데이터에서 맞힌 비율 0 ~ 1 (float · sigmoid = 0.5 를 기준으로 · softmax = 가장 큰 칸 · linear 는 0)
+//   nn.dataCount("m")     모은 데이터 수 (int)
+//   nn.epochCount("m")    지금까지 배운 세대 수 (int)
+//
+// ── 저장 · 불러오기 ──
+//   nn.exportModel("m") as ("s");    모델 (층 · 활성화 · 가중치 · 배운 세대) → JSON 글자 (string 변수)
+//   nn.importModel("m2", s);         그 글자로 모델을 만듦 (데이터 · Adam 기억은 없음 · 다시 배우면 이어서)
+//   · Store 와 함께: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
+//
+// ── 연구용 데이터 추정 (표 데이터 · 회귀 · 분류) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   CSV 를 데이터로 (프로젝트 안의 경로)
+//       열 = "이름,이름" (머리줄의 열 이름) · "1,2" · [1, 2] (번호는 1 부터) · 구분자 , ; 탭 · "…" 따옴표 · UTF-8 BOM 자동
+//       머리줄은 저절로 알아봄 · 빈칸 · NA · 숫자가 아닌 칸이 있는 줄은 건너뛰고 몇 줄인지 알림 · softmax 정답은 번호 열 하나도 됨
+//   nn.setNormalize("m", true);      정규화 (기본 켬) — 입력마다 (x - 평균) / 표준편차 · linear 출력은 정답도
+//                                    · 통계는 처음 배울 때 배우는 줄로만 정하고 고정 (검증 줄이 새지 않음 · 내보내기에 들어감)
+//                                    · 예측 · 지표 · predictCsv 는 원래 단위 · 끄려면 nn.setModel 바로 뒤에 false
+//   nn.setValidation("m", 0.2);      데이터의 20 % 를 검증으로 (씨앗으로 섞어 나눔 · 배우기에는 안 씀)
+//   nn.setL2("m", 0.0001);           L2 규제 — 가중치를 작게 (과적합을 줄임 · 0 = 끔)
+//   nn.setEarlyStop("m", 20);        검증 손실이 20 세대 동안 좋아지지 않으면 멈추고 가장 좋던 가중치로 되돌림 (검증 필요)
+//                                    · 멈춘 뒤 nn.train 은 아무것도 안 함 (데이터 · 설정을 바꾸면 다시) · 식 nn.isStopped("m")
+//   nn.history("m") as ("h");        [[세대, 손실, 검증 손실 (없으면 -1)], …] → compound (학습 곡선 그리기 · 파일로)
+//   식: nn.metric("m", 지표, 데이터) (float)
+//       지표 = "loss" · "mse" · "rmse" · "mae" · "r2" (결정 계수) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
+//       데이터 = "train" (배우는 줄) · "val" (검증 줄) · "all" · 회귀 지표는 원래 단위 · 출력이 여럿이면 출력마다 계산해 평균
+//       nn.valLoss("m") = 마지막 세대의 검증 손실 (없으면 -1)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   줄마다 예측해 원래 칸 + pred (출력이 여럿이면 pred1 …) 로 씀
+//                                    · 쓰는 곳은 jaw.overWriteFile 과 같음 · 입력이 빈 줄은 pred 칸이 빔
+//   · 보고: 결과는 검증 (val) 지표로 — train 지표는 외운 정도까지 섞임 · 같은 씨앗 (nn.setSeed) 이면 다시 돌려도 같은 수
+//   · 모든 계산은 double (64비트) · 데이터 모델마다 4M 줄까지
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("세대 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
+// ── 교차 검증 · 예측 구간 ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k 겹 교차 검증 — 데이터를 5 조각으로 나눠 조각마다 나머지로 배우고 그 조각으로 잼
+//       · 겹마다 같은 구조 · 설정의 새 모델 (정규화 · 안쪽 검증 · 조기 멈춤 · 앙상블도 겹 안에서) · 원래 모델은 그대로
+//       · cv = [["folds", 5], ["r2", 평균], ["r2Sd", 표준편차], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [겹마다 지표]]]
+//       · softmax · sigmoid 는 accuracy · loss · 앙상블이면 coverage · width 도 · 겹마다 2줄 이상 필요
+//   nn.setEnsemble("m", 5);          부트스트랩 앙상블 — 구성원 5개가 데이터를 복원 추출해 따로 배움 · 예측은 평균 (0 · 1 = 끔)
+//                                    · nn.setModel 뒤 · nn.train 앞에 (배운 것이 지워짐)
+//   nn.setInterval("m", 0.95);       예측 구간 수준 (기본 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", 입력) as ("pi");   linear + 앙상블 → [평균, 아래, 위] (출력이 여럿이면 compound)
+//       · 폭 = 구성원 사이 분산 (모델이 모르는 정도) + 잡음 분산 (뽑히지 않은 줄 (OOB) 의 잔차에서 모델 몫을 뺌) · 정규 분포로 가정
+//       · nn.predict 는 같은 평균 · predictCsv 는 pred_lo · pred_hi 열도 씀 · 내보내기에 들어감
+//   nn.metric("m", "coverage", "val") = 실제 값이 구간 안에 든 비율 (수준과 비슷해야 맞음) · "width" = 평균 구간 폭 (원래 단위)
+//   · 검사 데이터 (2000줄 · 잡음 표준편차 1 · 95 %) 에서 실제로 든 비율 0.98 — 구간은 조금 넓게 (보수적으로) 나옴
+//   · 구간은 데이터가 있던 범위 안에서만 믿을 것 — 범위 밖 (외삽) 은 구성원이 비슷하게 틀릴 수 있음
+//
+// ── 회귀 · 추론 통계 (0.11.1) — "이 변수가 영향을 주는가 · 그 크기와 오차는" ──
+//   nn.setRegression("m", 입력 수, 차수);   최소 제곱 회귀 — 1 = 직선 · 2 = 2차 곡선 (꼭짓점) · 3 ~ 5 · 출력 하나
+//       · 항: intercept · x · x^2 … (입력 이름은 CSV 머리줄 · 없으면 x1 x2 …) · 데이터는 addData · loadCsv 그대로
+//       · nn.train("m", 1); 로 한 번에 맞춤 (세대 없음 · 숫자는 무시) · 검증 줄 (setValidation) 은 빼고 맞춤
+//       · 정규화 · 앙상블 · 속도 · L2 · 조기 멈춤은 쓰지 않음 (오류)
+//   nn.setInteraction("m", 1);       교호작용 항 x_i*x_j 도 (두 입력이 함께 작용하는가)
+//   nn.setRobust("m", 1);            이분산 강건 표준오차 (HC3) — 오차 크기가 곳마다 다를 때 · F 는 Wald 로
+//   nn.summary("m") as ("s");        s = [["n", 줄], ["nTerms", 항 수], ["df", n - 항], ["r2", …], ["adjR2", …], ["sigma", 잔차 표준편차],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [항 이름]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      식: 항 하나의 coef · se · t · p · lo · hi (lo · hi = 계수의 신뢰구간 · 수준 = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   2차 회귀의 꼭짓점 → [x*, 아래, 위, 표준오차, 1 = 최대 · -1 = 최소] (델타 방법)
+//   nn.predictInterval("m", 입력) as ("pi");   새 관측의 예측 구간 (t 분포) · nn.meanInterval = 평균의 신뢰구간 (잡음 빼고 · 더 좁음)
+//   · p 는 t 분포 (자유도 n - 항) · 계산은 QR 분해 · statsmodels OLS 와 유효 숫자 6자리까지 같음 (tools/nnbench.py)
+//   · 공선성 (값이 모두 같은 열 · 다른 열의 배수 · 두 값뿐인 열의 제곱) 은 그 항 이름과 함께 오류
+//   · p 가 작다 = "효과가 0 이라면 이런 데이터가 나오기 어렵다" — 인과는 아님 · 여러 항을 보면 우연히 작은 p 도 나옴
+//
+// ── 묶음 · 시간 나누기 · 변수 중요도 (0.11.1) ──
+//   nn.setGroup("m", "밭A");          뒤따르는 addData 의 묶음 (같은 밭 · 환자 · 학교) · "" = 없음
+//   nn.setGroupColumn("m", "field");  loadCsv 가 이 열을 묶음으로 읽음 (빈칸이면 그 줄을 건너뜀)
+//   nn.setSplit("m", "group");        검증 · 교차 검증을 묶음째로 — 같은 묶음이 배우는 쪽과 재는 쪽에 함께 있으면 성능이 부풀려짐
+//       · "time" = 넣은 순서가 시간: 검증은 마지막 줄들 · 교차 검증은 앞 구간으로 배우고 바로 뒤 구간을 잼 (k + 1 구간)
+//       · "random" · "auto" (기본: 묶음이 있으면 group)
+//   nn.importance("m", "val", 10) as ("imp");   순열 중요도 — 입력 열 하나만 섞었을 때 오차 (MSE · 분류는 손실) 가 늘어난 양 · 10번 평균
+//       · imp = [["base", 섞기 전], ["names", [입력]], ["increase", [늘어난 양]], ["sd", [반복 표준편차]]] · 0 근처 = 그 열을 안 씀
+//       · 서로 닮은 열은 몫을 나눠 가져 둘 다 작게 나올 수 있음 · 신경망 · 회귀 모두
+//
+// ── 예) XOR — 직선 하나로는 못 가르는 문제 ──
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+//       nn.setLearnRate("xor", 0.05);
+//       nn.addData("xor", [0, 0], 0);
+//       nn.addData("xor", [0, 1], 1);
+//       nn.addData("xor", [1, 0], 1);
+//       nn.addData("xor", [1, 1], 0);
+//       nn.train("xor", 1500);
+//       print("손실 " + nn.loss("xor") + " · 정확도 " + nn.accuracy("xor"));
+//       print(nn.classify("xor", [1, 0]));    // 1
+//   }
+//
+// ── 예) 세 가지 중 하나 (softmax · 정답은 번호) ──
+//   nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+//   nn.addData("zone", -0.8, 1);  nn.addData("zone", 0, 2);  nn.addData("zone", 0.8, 3);  …
+//   nn.train("zone", 400);
+//   var list call p = [];
+//   nn.predict("zone", 0.9) as ("p");      // [0.01, 0.03, 0.96] 처럼 종류마다 확률
+//
+// ── 예) 숫자 맞히기 (linear) ──
+//   nn.setModel("price", [3, 16, 1], "relu", "linear");   // 입력 3개 → 숫자 하나
+//
+//   · 계산은 모두 엔진 안 (C) — 바깥 라이브러리 · 인터넷 · GPU 가 필요 없음 · 웹 · HTML · APK 도 같음
+//   · 모델은 실행하는 동안만 메모리에 있음 — 남기려면 exportModel 로 글자를 만들어 Store · 파일에
+//   · 예제: examples/neuron (점 두 종류를 가르는 경계를 배우는 모습 · 누르면 점 추가) · examples/neuron-csv (CSV 회귀 · 검증 지표 보고 · 예측 · 학습 곡선 파일)
+```
+
+## 부록 · NeuronPlus
+
+```jb
+// NeuronPlus — 언어 분석 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 글을 JWST 소켓으로 나누고 어절마다 칸을 더함
+//   Use NeuronPlus call nup;
+//
+// ── 원리 ──
+//   글 → 항목 → 문장 → 어절 (언제나 세 겹). 분석은 어절 소켓에 칸을 하나씩 더하는 일이고, 어절의 자리는 바뀌지 않음
+//   결과는 JWST 문서에 남으므로 읽을 때는 jaw.readJWST("t/1/2/3/w") 처럼 이미 아는 명령을 씀
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   칸      자리    뜻
+//   w       어절    낱말 (부호를 뗀 것)
+//   p · e   어절    앞 부호 · 뒤 부호 (있을 때만)
+//   l       문장    어느 말 ("en" · "ko" …) · 모르면 적지 않음 · 문장과 다른 말의 어절에는 어절에도
+//   b       어절    바탕꼴 (라면을 → 라면) · w 와 다를 때만 (없으면 w 가 바탕꼴)
+//
+// ── 글 나누기 ──
+//   nup.split("t", 글);                          글을 나눠 문서 t 로 (항목 하나 · t 가 있으면 바꿈)
+//   nup.addSplit("t", 글);                       항목 하나를 더함 (빈 글 = 빈 항목 {} — 번호가 줄 번호와 맞게)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 의 text 열 → 한 줄이 항목 하나 · 열은 머리줄의 이름이나 번호 (2 = 둘째 열 · 머리줄이 없는 파일)
+//                                                구분은 , ; 탭 가운데 저절로 · 따옴표 안의 줄 바꿈도 됨 · UTF-8
+//       약자 (Dr. · U.S.) 와 소수점 (3.14) 에서는 문장을 끊지 않음 · 띄어쓰기가 없는 중국어 · 일본어는 문장이 한 소켓
+//
+// ── 칸 더하기 ──
+//   nup.mark("t", "lang, base");                 고른 단계만 · 적은 차례와 관계없이 lang → base
+//   nup.mark("t", "lang, base", "again");        l · b 를 지우고 다시 (빼면 이미 있는 칸은 그대로 — 손으로 고친 것도 남음)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     큰 파일: 항목 하나씩 읽어 새 파일로 (128 MB 파일에 메모리 13 MB)
+//       다 쓰고 나서 이름을 바꾸므로 멈춰도 반쪽 파일이 남지 않음 · openJWST 로 연 문서는 읽기만 되므로 markFile 을 씀
+//       문장 = 어절 (w 칸이 있는 소켓) 을 담은 소켓 — 직접 만든 JWST 도 됨 · 모르는 칸은 건드리지 않음
+//
+// ── lang: 어느 말인가 ──
+//   nup.lang("글")                                식 → "en" · 모르면 ""
+//   ko 한국어 · ja 일본어 · zh 중국어 · ru uk 러시아 · 우크라이나어 · el 그리스 · ar fa 아랍 · 페르시아 · he 히브리 · th 타이 · hi 힌디 = 글자로 앎
+//   en 영 · fr 프 · es 스 · it 이 · de 독 · pt 포 = 문장째로 가림 (흔한 낱말과 글자 조각)
+//       4 ~ 7 낱말: 맞음 91 % · 모름 6 % · 틀림 3 %      8 낱말부터: 맞음 99 %      3 낱말: 맞음 76 % · 모름 21 % · 틀림 3 %
+//       세 낱말보다 짧거나 애매하면 같은 항목의 다른 라틴 글자 문장이 모두 한 말일 때 그 말 · 아니면 적지 않음
+//       여섯 말 밖의 라틴 글자 말 (네덜란드 · 터키 · 폴란드 …) 은 모름이 되어야 하지만 셋에 하나쯤은 여섯 말 가운데 하나로 적힘
+//   틀린 것은 jaw.setJWST("t/1/2/l", "de"); 로 고침 — 그 뒤의 mark 가 덮어쓰지 않음
+//
+// ── base: 바탕꼴 ──
+//   한국어: 조사를 뗌 (받침에 맞는 것만 · 초반에는 → 초반) — 영화평에서 뽑은 어절 300 개에서 290 개 맞음
+//       좋은 · 하는 같은 꾸미는 꼴과 고양이 · 결과처럼 조사로 끝나는 낱말은 둠 · 동사는 원래 꼴로 바꾸지 않음 (먹었어요 는 그대로)
+//   nup.addWord("먹방이, 완득이");                 여기 적은 낱말은 떼지 않음 (먹방이 는 그대로 · 먹방이가 → 먹방이) · mark 보다 먼저
+//   영어: 소유격만 (wife's → wife · it's 는 그대로)      프랑스 · 이탈리아어: l'acteur → acteur   (문장의 l 이 있어야 하므로 lang 과 같이)
+//
+// ── 반복해서 읽기 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// 말을 가리는 글자 조각 표는 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 의 자료로 만듦 — 자세한 출처는 NOTICE 와 runtime/src/text/lang_table.h
+```
+
+## 부록 · advMath
+
+```jb
+// advMath — 고급 수학 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 렌더리스 복소좌표계
+//   Use advMath call avM;
+//
+// ── 렌더리스 (renderless) 란 ──
+//   화면 · 창 · GPU 없이 계산만 하는 공간 — 그리기와 계산을 나눔
+//   · 서버 (Zerver) · --no-box · 웹 · APK 어디서나 같은 값 (같은 C 코드 · 같은 차례)
+//   · 그림이 필요하면 계산이 끝난 값 (fieldCount · fieldAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportField 로 CSV
+//
+// ── 복소평면 준비 (아이디로 부름) ──
+//   avM.setCompCoord("p");              아이디 "p" 인 상상 속의 복소평면을 만듦 (가로 = 실수부 · 세로 = 허수부) · 같은 아이디로 다시 쓰면 점 · 격자를 비움
+//   avM.removeCompCoord("p");           평면을 지움 · 평면은 아이디마다 따로 (점 · 격자를 서로 나누지 않음 · 1000 개까지)
+//   · 평면을 다루는 명령 · 값은 모두 첫 값이 평면 아이디: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar 는 평면 없이 씀
+//
+// ── 점 ──
+//   avM.setPoint("p", "A", 1 + 2i);          이름 붙인 점 (같은 이름이면 옮김 · 숫자를 넣으면 허수부 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (자리)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (그 점이 있는지)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  편각 (도 · −180 ~ 180)
+//
+// ── 사상 (모든 점을 한꺼번에) ──
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (평행 이동)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (|w| 배로 늘리고 arg(w) 만큼 돌림 — 복소수 곱 = 회전 + 확대)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (각도가 w 배 · 크기가 w 제곱)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (원 안 ↔ 밖을 뒤집음) · "conj" · "exp" · "log" · "sqrt" (두 번째 값은 무시)
+//   avM.rotatePoints("p", 90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
+//
+// ── 연속 판별 · 식 ──
+//   avM.isContinuous(axisY=f(x, a), 1)  x = 1 에서 연속이면 1 (bit) — f(1) 이 정의되고, 양쪽에서 다가갈 때 (h = 10^-2 … 10^-12) 차이가 0 으로 줄어듦
+//                                       · 정의역의 끝 (sqrt 의 0) 은 한쪽이 없어 0 · 식으로 펼칠 수 있으면 기호 극한으로 정확히 (왼쪽 · 오른쪽 극한 = f(x0)) · 아니면 수치 (아주 작은 뜀은 못 봄)
+//   avM.formula(dfc(f(x, a)))           식을 글자로 — dfc · lim · 그냥 식 (예: "3 * a * x ** 2 + b") · x 는 이 식만의 변수
+//   avM.coefs(dfc(f(x)))                x 의 다항식이면 계수 리스트 (높은 차수부터 · 그때의 a, b 값) — avM.roots(avM.coefs(dfc(f(x)))) = 극값 후보
+//   그래프 시각화 (창 · 눈금 · 줌 · 벡터 · 함수 그래프) 는 Graphite — Use Graphite call gph; (Graphite.jbl)
+//
+// ── 계산 격자 (field · 평면을 칸으로 나눠 칸마다 계산) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
+//                                        칸 (x, y) 의 자리: x = 0 이 실수 시작 · y = 0 이 허수 시작 (아래쪽)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → fieldCount (100 = 집합 안)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = 닿은 근 · fieldCount = 걸린 반복 (뉴턴 프랙털)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (칸 자리) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
+//
+// ── 복소 함수 (복소좌표계 없이도 됨) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  다항식의 근 (계수는 높은 차수부터 · 실수 계수 = 동반 행렬의 고윳값 · 복소 계수 = 뒤랑-케르너)
+//   avM.residue(f(z), z = 1i)           → comp  z = p 에서의 유수 (p 를 도는 작은 원 위 적분 / 2πi) — 극의 차수와 상관없이 · 진성 특이점도 (avM.residue(avM.exp(1 / z), z = 0) = 1) · 정칙이면 0
+//                                       · 반지름을 0.1·max(1, |p|) 에서 4 배씩 줄여 값이 더 바뀌지 않는 곳 — 가까이 다른 극이 있어도 (1/(z (z − 0.001)) 의 0 → −1000) · 1e-5·max(1, |p|) 보다 가까우면 둘의 합
+//   avM.countZeros(f(z), z = circle(0, 2))  → int  닫힌 경로 안의 (영점 수 − 극 수) · 겹친 근은 겹친 수만큼 — 편각 원리 (경로를 따라 f 가 0 을 몇 번 도는지 · f' 가 필요 없음 · 반복문 함수도)
+//                                       · 경로: circle (시계면 음수) · arc (360° 의 배수) · 처음 = 끝인 꺾은선 [1, 1i, -1, -1i, 1] · 경로 위의 영점 · 극은 오류 · f 는 해석적 (conj · abs 는 뜻이 없음)
+//                                       · 닫힌 곡선도: avM.countZeros(f(z), z = g(t), t = 0, 2 * pi()) (g(t0) = g(t1))
+//   avM.conj(z) · avM.arg(z) (도) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (주값) · avM.polar(r, 도) → comp
+//
+// ── 256비트 수학 (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                이 줄부터 수학 기능을 quatro (256비트 · 약 71자리) 로 계산 — 되돌릴 수 없음 (프로그램이 끝날 때까지)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 를 71자리까지 (뉴턴 · 이분법 모두 256비트)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 를 71자리까지
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 상대 오차 약 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 가 256비트로 계산 · 결과는 quatro (float 변수에 넣으면 double 로 반올림)
+//   · 행렬 · comp 도 256비트: 성분 · 부분마다 256비트 그림자를 같이 들고 다님 (double 은 반올림 · 출력은 12자리)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (대칭) · A \ b · 행렬 글자 [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 글자
+//       꺼내기: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 변수에 넣으면 double)
+//   · 분해도 256비트: luOf · qrOf · svdOf (결과 행렬에 그림자) · cond → quatro · pinv · rank (문턱 = max(m, n) · σ_max · 2^-230 — double 반올림 정도로만 특이인 행렬도 꽉 찬 계수로 셈)
+//   · 비대칭 고윳값도 256비트: compEigenValues · compEigenVector (comp 리스트 · 꺼내기 var quatro call r = z.rl;)
+//   · advMath 의 복소 함수도: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 도) · roots (동반 행렬 + 뉴턴 다듬기 · 복소 계수는 Durand–Kerner)
+//   · 쓰는 곳: 순간의 극정밀 — 조건이 나쁜 행렬 (Hilbert) · 검산 · 짧은 계산 (느림: 3×3 행렬 곱 한 번 수십 µs)
+//   · lim 이 숫자로 어림하는 경우 (리처드슨 외삽 · Aitken) · taylor 의 멱급수 산술 · avM.coefs 도 256비트 (계수 1/5040 이 71자리)
+//   · 켜면 느려짐 (ode 한 번 약 0.2초) — 오차가 문제일 때만
+//
+// ── 작동 원리 ──
+//   · 복소수 z = x + yi 는 평면의 한 점 (x, y) — 덧셈 = 화살표 잇기 · 곱셈 = 크기는 곱하고 각도는 더함
+//     그래서 i 를 곱하면 90° 회전 · e^{iθ} 를 곱하면 θ 회전 (rotatePoints 는 (z − o)·e^{iθ} + o)
+//   · 만델브로: 칸마다 0 에서 시작해 z² + c 를 되풀이 — 크기가 2 를 넘으면 무한히 커지므로 거기서 멈추고 센 수를 적음
+//   · 뉴턴: 접선이 0 과 만나는 곳으로 한 걸음씩 — 어느 근으로 가는지가 칸마다 달라 경계가 프랙털이 됨
+//   · 이 모든 계산은 화면과 상관없이 메모리의 표에만 적힘 (렌더리스) — 같은 입력이면 어디서나 같은 표
+//
+// ── 예: 만델브로 집합을 글자로 ──
+//   avM.setCompCoord("p");
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · 비대칭 행렬의 고윳값은 jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) (comp 리스트)
+//   · 복소수 형식 comp 는 jawbreaker 설명서의 "복소수" 절
+```
+
+## 부록 · Graphite
+
+```jb
+// Graphite — advMath 의 하위 기능 · 그래프 시각화 (0.11.1) (읽기 전용 설명서)
+//   Use advMath call avM;   Use Graphite call gph;   (advMath 와 같이 씀 · 평면은 avM.setCompCoord("p"); 로 만듦)
+//   · 계산 (점 · 사상 · 격자 · isContinuous · formula) 은 advMath · 보여 주기 (창 · 눈금 · 축 · 줌 · 벡터 · 함수 그래프) 는 Graphite
+//
+// ── 그래프 시각화 (창 · 눈금 · 축 · 줌 · 벡터) ──
+//   gph.setGrid("p", 0.5);              눈금 간격 — 100 픽셀이 간격 하나 (0.5 면 100 px = 0.5) · 5 간격마다 굵은 선 · 검은 바탕 · 실수축 · 허수축은 흰색 · 기본 1
+//   gph.setGridAxis("p", 1, 0.25);      축마다 눈금 간격 — 값1 = 가로 (실수축) · 값2 = 세로 (허수축) · 100 픽셀이 간격 하나 (setGrid 는 둘을 같게)
+//   gph.setZoom("p", 2);                창 확대 배율 — 2 = 두 배 크게 · 0.5 = 절반 · 가운데 (0) 는 그대로 · 기본 1 · 계산 값은 바뀌지 않음 (그림만)
+//                                       · 줄이면 선 사이가 20 픽셀보다 좁아지지 않게 5 간격씩 묶어 성기게 그림  · gph.zoom("p") = 지금 배율
+//   gph.setVector([0, 0], [2, 1], "v", "p");             벡터 (화살표) [x1, y1] → [x2, y2] · 셋째 = 벡터 id · 넷째 = 평면 id · 같은 id 면 바꿔 놓음
+//   gph.setVector(1 - 1i, [3, 0.5], "w", "p", "#33ccff"); 자리는 [x, y] 나 복소수 · 다섯째 색 (헥스코드 · 생략하면 노랑)
+//   gph.removeVector("p", "v");  gph.clearVectors("p");  gph.hasVector("p", "v")  gph.vectorCount("p")
+//   gph.setPath("p", "C", z = arc(0, 1.4, 0, 180), "#ffe066");   경로 (itg 와 같은 꼴 · 화살표 = 방향 · 닫힌 경로 4 개 · 열린 경로 1/4 · 3/4 · 끝) — 색은 생략 가능 · 같은 id 면 바꿔 놓음
+//                                        z = circle(중심, 반지름[, -1]) · arc(중심, 반지름, 시작각, 끝각) (한 바퀴 512 조각) · [점, …] (직선은 [시작, 끝]) · 리스트 변수
+//   gph.setPath("p", "F", z = (1 + 0.5 * cosRad(5 * t)) * avM.exp(1i * t), t = 0, 2 * pi(), "#ffe066");   아무 곡선 (2048 조각 · 정의 안 되는 t 는 끊김)
+//   gph.removePath("p", "C");  gph.clearPaths("p");  gph.pathCount("p")
+//
+// ── 함수 그래프 ──
+//   gph.setFuncDisplayed("p", axisY=f(x, a, b));   세로축 = 식 · x 는 가로축을 따라 바뀜 (이 식만의 변수) · a, b 는 지금 변수 값
+//                                       · func (값을 돌려주는 함수) · dynFunc · 그냥 식 (axisY=x * x + 1) 모두 됨 · axisY= 는 생략 가능
+//                                       · 부를 때마다 그래프가 늘어남 (색은 차례로) · 같은 줄에서 다시 부르면 바꿔 놓음 · gph.clearFuncs("p"); 로 모두 지움
+//                                       · 지금 배율로 창 2 배 넓이를 계산해 둠 · setZoom · setGrid · setGridAxis 를 부르면 그 배율로 다시 계산 (a, b 도 그때 값)
+//                                       · 다만 이미 끝난 함수 · 블록 안에서 만든 그래프는 그 변수가 없어 다시 계산하지 않고 예전 점을 늘이거나 줄여 그림
+//                                       · 불연속 (1/x · floor · tanRad) 과 정의 안 되는 곳 (sqrt 의 음수 · 0 으로 나눔) 은 선을 끊음 — 오류로 멈추지 않음
+//                                       · 이웃 점의 높이 차가 1.5 픽셀 이하가 될 때까지 구간을 반씩 나눔 · 끝까지 줄지 않으면 뜀 = 불연속
+//                                       · int 를 돌려주는 함수는 정의 안 되는 값이 0 이 됨 (int 에는 '없음' 이 없음) — 그래프에는 float 함수를 씀
+//   gph.funcCount("p")                  그래프 수 (int)
+//
+// ── 도메인 컬러링 (복소함수 보기) ──
+//   gph.setDomainColor("p", axisZ=f(z));     평면 전체를 w = f(z) 의 색으로 칠함 — z 는 평면의 복소수 (comp · 이 식만의 변수) · 함수 · dynFunc · 식 모두 됨
+//   gph.setDomainColor("p", axisZ=z * z * z - 1, 4);   셋째 = 칸 크기 (1 ~ 16 픽셀 · 생략 = 2) — 클수록 빠르고 거침
+//                                       · 색 = 편각 arg w (빨강 = 양의 실수 → 노랑 → 초록 → 청록 = 음의 실수 → 파랑 → 자홍) · 밝기 띠 = |w| 가 2 배 될 때마다
+//                                       · 영점 = 모든 색이 한 점에 모임 (어두움) · 극 = 같은 모양으로 색이 반대로 돎 · 정의 안 됨 = 검정 · 무한대 = 흰색
+//                                       · 창은 검은 바탕 그대로 그 위에 색 → 반투명 눈금선 · 흰 축 · 그래프 · 벡터 · 점은 위에
+//                                       · 1600 × 1000 픽셀 (원점 가운데) 을 지금 배율로 계산해 둠 · setZoom · setGrid · setGridAxis 를 부르면 다시 칠함
+//                                       · 그리는 용도라 setQuatroMode 에서도 double 로 계산 · 화면이 없어도 계산은 함 (domainColorAt 으로 읽음)
+//   gph.clearDomainColor("p");          도메인 컬러링을 지움 (검은 바탕으로)
+//   gph.domainColorAt("p", 1 + 2i)      그 점의 색 "#rrggbb" (칠하지 않았거나 범위 밖이면 "")
+//   gph.showCompCoord("p");             평면 "p" 를 전용 창 (800 × 600 · 크기 조절 가능) 에 보여 줌 — 가운데가 0 · 오른쪽 = 실수 + · 위 = 허수 +
+//   gph.hideCompCoord("p");             창을 닫음 (창의 × 를 눌러도 됨) · 창이 열려 있으면 run 이 끝나도 닫을 때까지 프로그램이 기다림
+//   · DisPlayer 를 쓰지 않고 SDL 렌더러로 바로: 오브젝트 · 장면 · 물리를 거치지 않음 · 눈금선은 창 크기가 바뀔 때만 다시 그림 · 점은 묶음 한 번
+//   · 평면이 바뀔 때만 다시 그림 — 가만히 있으면 그리지 않음 (DisPlayer 는 매 프레임 다시 그림)
+//   · 화면이 없는 곳 (서버 · CI · 웹) 에서는 한 번 알리고 창 없이 계산만 (렌더리스)
+//
 ```
 
 ## 부록 · Locmitt
@@ -963,13 +1531,13 @@ run{
 //                                · getVar 처럼 값 하나를 읽는 명령에는 못 씀
 //   dis.getVar("id", "이름") as 변수;
 //                                이름: coord(= position) · scale · color · text
-//                                      · 성분은 "scale[1, 2]" 처럼
+//                                      · 성분은 "scale[0, 1]" 처럼
 //                                받는 변수 형식이 같아야 함:
 //                                coord/scale → matrix[1, 2] · 성분 → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float 성분)
 //                                변수처럼 읽고 바꿈 (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── 파일 귀속 (귀속시킬 파일의 run{ } 바로 안에 씀) ──
 //   dis.BelongObj("id");         이 파일 전체를 오브젝트에 귀속 — 그 id 오브젝트가 만들어지는 순간
@@ -1035,9 +1603,9 @@ run{
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // 왼쪽 위에 붙임

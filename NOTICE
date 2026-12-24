@@ -7,6 +7,7 @@ This product includes or uses third-party software under its own license:
 - stb_image, stb_image_write, stb_truetype, stb_vorbis (runtime/vendor) — public domain or MIT, by Sean Barrett
 - dr_wav, dr_mp3 (runtime/vendor) — public domain or MIT No Attribution, by David Reid
 - QuickJS 2021-03-27 (runtime/vendor/quickjs · JS 하위 언어를 쓰는 게임에만 들어감) — MIT License, by Fabrice Bellard and Charlie Gordon (runtime/vendor/quickjs/LICENSE)
+- wordfreq 3.1.1 word frequency data (runtime/src/text/lang_table.h · NeuronPlus 가 말을 가리는 데 쓰는 글자 조각 표 · 게임 실행 파일에 들어감) — Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/), by Robyn Speer; changed: the 1,000 most common words of six languages were reduced to character n-gram scores (tools/gengrams.py). Its sources are listed in that file
 - SDL2 — zlib License
 - Zig (C compiler used by jdh) — MIT License
 - llvm-mingw toolchain — the licenses of its components (LLVM: Apache License 2.0 with LLVM Exceptions; mingw-w64: see its own notices)

@@ -94,11 +94,12 @@
 //
 // ── 문법 ───────────────────────────────
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
+//                                float 출력은 유효 숫자 12자리 (0.1 + 0.2 → 0.3 · 계산은 약 16자리) · 줄이려면 round(x * 100) / 100
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
 //   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
-//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
@@ -121,12 +122,150 @@
 //                                break() · return() 도 그대로 (return() 도 한 번으로 셈) · 다른 조건과는 잇지 않음 · loop for ms 와 같이 써도 됨
 //
 // ── 행렬 (matrix) ──────────────────────
-//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 1 부터)
+//   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 0 부터 · 0.11.1 — 리스트 · 글자는 1 부터)
 //   var public matrix[1, 4] call coord; public 도 가능
 //   m = [1, 1, 4 | 5, 1, 4];            , = 다음 열 · | = 다음 행 (크기가 같아야 함)
-//   m[1, 4] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
+//   var float call x = m[1, 0];
 //   print(m);  "값 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 행렬 번호는 0 부터 (0.11.1 · data 와 같음) — 리스트 · compound · 글자는 그대로 1 부터
+//   ── 크기를 실행 중에 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 실행 중에 정함 (처음은 빈 행렬 []) · 값을 넣으면 그 크기
+//   var matrix[0, 3] call p;            열 3 고정 · 행 수만 실행 중에 (점 N 개의 x y z 처럼)
+//   jaw.setMatrixRow(5, "p");           행 수를 바꿈 · jaw.setMatrixColumn(4, "d"); 열 수 (줄이면 잘린 칸은 사라짐 · 늘리면 새 칸은 0)
+//                                       · 선언에서 0 으로 둔 쪽만 바꿈 · 크기를 정하기 전에 계산에 쓰면 필요한 크기의 0 행렬로 보고 한 번 알림
+//   ── 행렬 계산 (0.11.1) ──
+//   a + b   a - b                       같은 크기끼리
+//   a * b                               행렬 곱 (a 의 열 수 = b 의 행 수)
+//   a * 2   2 * a   a / 2               숫자 곱 · 나눗셈
+//   a ** 3                              거듭제곱 (정사각 · int · ** 0 = 단위 행렬 · ** -1 = 역행렬) · 숫자도 2 ** 10 = 1024
+//   a @* b                              성분끼리 곱 (같은 크기)
+//   a \ b                               연립방정식 A x = b 의 x (정사각 = 정확히 · 행이 더 많으면 최소제곱 · b 는 matrix[n, k])
+//   luOf(a)                             LU 분해 → ["L", "U", "P"] (P a = L U · 부분 피벗 · L 대각 1)
+//   qrOf(a)                             QR 분해 → ["Q", "R"] (얇은 Q · R 대각 ≥ 0 · 행 ≥ 열)
+//   svdOf(a)                            특잇값 분해 → ["U", "S", "V"] (a = U · diag(S) · ^V · S 큰 것부터)
+//   rank(a) · cond(a) · pinv(a)         계수 (특잇값으로) · 조건수 (σ최대/σ최소 · 특이면 inf) · 유사 역행렬
+//     var compound call d = luOf(a);  var matrix[0, 0] call L = d["L"];
+//   · 역행렬을 곱하는 것보다 정확함 (LU · QR + 잔차로 두 번 다듬음 · 끝자리까지) · 답이 하나가 아니면 (특이 · 계수 부족) 실행 오류
+//   ^a                                  전치 (^ 는 거듭제곱이 아님)
+//   -a   a == b   a != b                부호 · 같은지
+//   revMatrix(a)   determinant(a)       역행렬 · 행렬식 (정사각 · 역행렬이 없으면 실행 오류)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  계산 결과의 성분을 바로
+//   a *= 2;   a += b;                   복합 대입도 그대로
+//   ── 고윳값 (0.11.1 · 실수 대칭 행렬) ──
+//   eigenValues(m)                      matrix[1, n] — 고윳값 (작은 것부터)
+//   eigenVector(m)                      matrix[n, n] — k 열 = eigenValues(m)[0, k] 의 고유벡터 (길이 1 · 가장 큰 성분이 양수)
+//   isSymmetric(m)                      bit — m 과 ^m 이 같은지 (작은 계산 잡음은 허용)
+//   · m * v = λ v 를 만족하는 방향 v 와 배율 λ · 계산은 야코비 회전 (n = 100 이면 수십 ms · 316 이면 약 1 초)
+//   · 대칭이 아닌 행렬은 실행 오류 — (m + ^m) / 2 로 대칭으로 · 겹친 고윳값의 고유벡터는 하나로 정해지지 않음
+//   · 예) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (열마다 평균을 뺀 데이터 X)
+//              var matrix[0, 0] call V = eigenVector(C);       마지막 열 = 분산이 가장 큰 방향
+//   ── 비대칭 행렬의 고윳값 (0.11.1 · 복소수) ──
+//   compEigenValues(m)                  comp 리스트 — 아무 실수 정사각 행렬 (실수부 작은 것부터 · 같으면 허수부) · 예) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               k 번째 (1 부터 · compEigenValues(m)[k] 와 짝) 고유벡터 — comp 리스트 (길이 1 · 크기가 가장 큰 성분을 양의 실수로)
+//   · 실수 행렬의 복소 고윳값은 켤레 짝 (a ± bi) 으로 나옴 · 원리: 헤센베르크 꼴 → 이동 QR 반복 → 역반복으로 벡터 (advMath 설명서)
+//   · 결함 행렬 (예: [1, 1 | 0, 1]) 은 겹친 고윳값의 고유벡터가 같게 나옴 · 대칭이면 eigenValues 가 더 빠르고 정확
+//   · [1, 2i, 3] 처럼 복소수가 든 한 줄은 행렬이 아니라 리스트
+//
+// ── 미분 · 극한 (0.11.1 · 식 그대로 · Use 없이) ──
+//   dfc(f(x, a))                        f 를 x 로 미분한 식의 값 (지금 x 에서) — 결과가 그 자체로 함수: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        2 계 도함수 (차수 1 ~ 10)
+//   · 펼칠 수 있는 것: 사칙연산 · ** · sin cos tan asin acos atan (도) · …Rad (라디안) · sqrt · ln · log10 · abs · pow · pi()
+//     몸통이 returnVal(식); 한 줄인 함수 · dynFunc (지금 몸통) — 반복문 · 여러 문장 · floor · round · random 은 미분할 수 없어 오류
+//   · 다른 변수 (a, b) 는 기호로 남고 계산할 때 그 값 · 미분한 식이 그 x 에서 정의되지 않으면 (abs 의 0 · sqrt 의 0) 오류
+//   · 식 보기 · 계수는 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 다항식의 계수 (높은 차수부터)
+//   dfc(f(x, y), y)                     편미분 ∂f/∂y — 둘째 값이 float · double · quatro 변수 이름이면 그 변수로 미분 (나머지는 지금 값) · 셋째 = 차수 dfc(f, y, 2) · 섞어서 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 기울기 (리스트 · 변수 8 개까지)
+//   lim(f(x), x = 0)                    극한 — x = 0 의 왼쪽 · 오른쪽이 같아야 (다르면 오류) · 정의되지 않는 곳도 됨 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   끝없이 커질 때 · 결과도 inf · -inf 가 될 수 있음
+//   lim(f(x), x = inf, -inf)            두 방향이 같을 때만 값 하나 (다르면 오류)
+//   solve(f(x), x = 1)                  f(x) = 0 인 x — 시작값에서 뉴턴 (기울기는 기호 미분) · 근을 못 찾으면 오류 (x² + 1)
+//   solve(f(x), x = 0, 2)               구간 [a, b] 안의 근 (f(a) · f(b) 부호가 달라야) — 반씩 나눠 끝자리까지 · 끊긴 곳 (1/x 의 0) 은 오류
+//   minimize(f(x), x = 1)               x = 1 에서 내려가 만나는 최솟값의 위치 (값은 그 x 를 함수에 넣음) · maximize(…) 최댓값
+//   minimize(f(x), x = 0, 4)            구간 [0, 4] 에서 가장 낮은 곳 (두 끝도 봄 · 골짜기가 여럿이어도) — 변수 이름은 아무것이나 (t = 0, 4)
+//   critPoints(f(x), x = -3, 3)         구간 안의 극점 모두 → [[x, f(x), 종류], …] (종류 -1 최소 · 1 최대 · 0 평평한 변곡점)
+//   · 함수값이 아니라 기울기 0 을 풀어 끝자리까지 · 뾰족한 곳 (abs) 도 · 반복문이 있는 함수는 값으로 견줘 약 12 자리
+//   · 구간은 1024 칸으로 훑음 → 칸보다 좁은 골짜기는 놓칠 수 있음 · 끝없이 내려가면 (x³ · 1/x) 오류
+//   itg(f(x), x = 0, 3)                 정적분 ∫[a, b] f(x) dx (부호 붙은 넓이 · a > b 면 부호가 바뀜) — 끝에 inf · -inf 도 됨 (itg(…, x = 0, inf))
+//   · tanh-sinh 이중지수 구적법: 점을 끝으로 아주 빽빽하게 몰아 끝에서 무한대인 함수도 됨 (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · 끝없는 구간은 exp-sinh
+//   · 구간 안의 끊긴 점 (점프 floor · 꺾임 |x| · 0/0 sin x / x) 은 찾아서 거기서 나눔 — double 끝자리 근처까지 (약 1e-15)
+//   · 발산 (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · 정의역 밖 (sqrt 의 음수) · 끝없는 구간에서 흔들림 (sin x) 은 오류
+//   · func 로 만든 함수 (반복문이 있어도) 도 됨 — x 를 바꿔 가며 부름
+//   itg(f(x))                           부정적분 F (적분상수 0) — 값은 지금 x 에서 · var dynFunc call F(float x) = itg(x * x); 로 함수가 됨
+//                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
+//   itg(f(x), x = 1)                    ∫[1, x] f — 부정적분이 있으면 F(x) − F(1) · 없으면 (sin x / x · 반복문 함수) x 마다 숫자로
+//   · 규칙: 합 · 상수 · 기본 함수 (안쪽이 일차식) · 유리식 (부분분수) · 치환 · 부분적분 (다항식 × eˣ · sin · ln …) — 다시 미분해 맞춰 봄
+//   · 식으로 된 부정적분이 없으면 (sin x / x · e^x / x) 오류 — 구간을 주면 숫자로 · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                다른 변수로 적분 (y 는 이 식만의 변수) · 겹쳐 쓰기 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          이중 적분 (바깥 변수부터 · 안쪽 끝에는 바깥 변수를 써도 됨) · 삼중 …, z = a, b · 끝에 inf · 원의 넓이 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · 매끈하면 가우스 구적 · 끝에서 무한대거나 끝없으면 tanh-sinh · 꺾이면 반씩 나눔 — 꺾임은 경계를 구간 끝으로 적으면 훨씬 빠름 (setQuatroMode 에서는 꺾임이 있으면 오류)
+//   sum(1 / n ** 2, n = 1, 10)          합 Σ (n 은 이 식만의 변수 · 처음과 끝은 정수) · prod(…) 곱 Π · 복소수 항도
+//   sum(1 / n ** 2, n = 1, inf)         끝없는 합 = π²/6 — 천천히 줄어도 가속해서 끝자리까지 · 발산 (1/n) 하거나 확인할 수 없으면 (sin n / n) 오류
+//   area(f(x), x = 0, 3)                넓이 ∫[a, b] |f(x)| dx — 아래쪽도 + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg 는 0)
+//   area(f(x), g(x), x = -1, 2)         두 곡선 사이의 넓이 ∫ |f − g|
+//   area(f(x), g(x))                    두 곡선이 둘러싼 넓이 — 첫 교점 ~ 마지막 교점 ([-1000, 1000] 에서 찾음 · 교점이 2개 미만이면 오류)
+//   itg(f(z), z = 0, 1 + 1i)            복소 경로 적분 ∫_C f(z) dz → comp — 직선 (시작 → 끝 · 숫자나 복소수)
+//   itg(f(z), z = [1, 1i, -1, -1i, 1])  꺾은선 (점 리스트 · 리스트 변수도) — 끝이 처음과 같으면 닫힌 경로
+//   itg(f(z), z = circle(0, 1))         원 (중심, 반지름) · 반시계 — circle(0, 1, -1) 은 시계 · ∮ e^z / z dz = 2πi
+//   itg(f(z), z = arc(0, 2, 0, 180))    원호 (중심, 반지름, 시작각, 끝각 · 도) — 끝각 < 시작각 이면 시계 · 360° 면 원과 같음
+//   itg(f(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi())   아무 곡선 z = g(t) (t 는 이 식만의 실수 변수 · 이름은 아무것) — 닫힌 매끈한 곡선은 스펙트럼 사다리꼴 (z' 는 FFT 로 · 약 1e-16 · quatro 1e-70) · 열린 곡선은 tanh-sinh (z' 는 수치 미분 · 약 1e-14 · quatro 1e-60) · 꺾인 곳에서는 itg 를 나눠 더함
+//   · 한 값 부정적분이 있으면 숫자 적분 없이 식으로 바로 F(끝) − F(시작) — f 를 c · zⁿ · e^(az+b) 의 합으로 펼칠 수 있을 때 (다항식 · 1/z² · avM.exp(일차식) · 다항식 × exp · 정수 거듭제곱) · 닫힌 원은 0 · 1/z (log) · e^z / z 처럼 안 되면 숫자로
+//   · z 는 이 식에서만 쓰는 comp 변수 · 식은 숫자나 comp (avM.exp · avM.log · avM.sqrt · avM.conj · func 함수도)
+//   · 원 = 사다리꼴 (점을 두 배씩 · 지수적으로 수렴) · 직선 · 원호 = tanh-sinh (끝에서 무한대인 1/√z 도) — double 은 약 1e-16 · setQuatroMode 는 약 1e-70
+//   · 경로 위의 극 (주값 적분은 하지 않음) · 원이 가지 자름선 (log · √) 을 지남 · 반지름 0 은 오류
+//   · f (또는 f − g) 가 0 이 되는 곳 (근) 과 끊긴 점에서 나눠 조각마다 정적분 · 절댓값을 더함 · 근은 반씩 나눠 끝자리까지
+//   · 고를 때 두 배 정밀도로 f 를 계산 — 이웃한 double 중 진짜 근에 가까운 것 (solve(x * x - 2, x = 1) = sqrt(2) 와 같은 double)
+//   · 다항식 · 유리식은 차수로 정확히 (a 가 남으면 avM.formula 로 식: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 나머지도 먼저 식으로: 넣어 보기 · 0/0 · ∞/∞ 는 로피탈 (분자 · 분모를 미분) · 0·∞ · 1^∞ · 0^0 은 바꿔서 · x → ±∞ 는 x = 1/t — double 끝자리까지 정확
+//   · ∞ − ∞ 도 식으로 (로그는 하나로 · √ 는 켤레 · 분수는 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 수치: 리처드슨 외삽 (약 10^-10 ~ 10^-12) · 흔들리는 함수 (sin(x), x → inf) 는 극한이 없어 오류
+//   · lim 의 x 는 이 식만의 변수 (바깥 x 와 상관없음) · dfc 의 x 는 지금 있는 x
+//   · 결과가 다른 변수에 기대면 함수로 쓸 수 있음: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · NumPy 에서 오셨다면: * = 행렬 곱 (NumPy 의 @) · @* = 성분 곱 (NumPy 의 *) · ^a = a.T · a ** k = matrix_power · 첫 성분 a[0, 0] 은 같음
+//   taylor(f(x), x = 0, 5)              c 에서의 테일러 다항식 (차수 0 ~ 20) — 값은 지금 x 에서 · avM.formula 로 식 ("x - x ** 3 / 6 + …") · avM.coefs 로 계수
+//   · 도함수를 기호로 구해 계수가 정확 · c 에서 식이 정의되지 않아도 메울 수 있으면 멱급수로 (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 에서의 접선 (1 차 테일러 · y = f(c) + f'(c)(x − c)) — avM.formula 로 "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   접선 기울기 f'(c) · c 를 빼면 지금 x 에서 · 뾰족한 곳 (|x| 의 0) 은 오류
+//   ode(-0.5 * y, t = 0, 4, y = 10)     미분방정식 dy/dt = f(t, y) 의 y(끝) — t = 시작 · 끝 · y = 처음 값 (이 식만의 변수 t · y)
+//   odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)   여러 변수 (연립) — 식은 변수마다 d변수/dt (같은 차례로) · 결과 = [[t, th, w], …] (칸 수 + 1 줄)
+//   · Dormand–Prince 5(4) 적응 걸음 (SciPy RK45 와 같은 방법 · 빠른 곳은 촘촘히) · 허용치 상대 1e-13 · 정확한 답과 약 1e-13
+//   · 굳은 (stiff) 방정식 · 답이 끝없이 커지는 것 (y' = y² 의 t = 1) 은 오류
+//
+// ── 복소수 (comp · 0.11.1) ──────────────
+//   var comp call a;                    0+0i 로 시작 · 실수부 a.rl · 허수부 a.im (둘 다 double)
+//   a = 3;                              숫자를 넣으면 허수부 0 (= 3+0i)
+//   a = 3 + 4i;                         4i · 1.5i 처럼 숫자 뒤에 i = 허수
+//   a.rl = 2;   a.im = 5;               한 부분만 바꿈 (a.im = b 이면 허수부가 b)
+//   var float call r = a.rl;            부분은 float 처럼 읽음
+//   a + b  a - b  a * b  a / b  -a      숫자와 섞어도 됨 (결과는 comp)
+//   a ** 2   a ** 0.5                   거듭제곱 (정수 = 곱셈 · 그 밖 = 주값)
+//   a == b   a != b                     같은지 (< > 는 없음 · 크기는 abs(a))
+//   abs(a)                              크기 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 를 int · float 변수에 그냥 넣을 수는 없음 (a.rl · abs(a) 로 꺼냄)
+//
+// ── 256비트 실수 (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           double 의 위 호환 · 256비트 부동소수점 (유효 숫자 약 71자리)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   q 가 들어간 식은 전부 quatro 로 계산 (1 / 3 · 0.1 같은 숫자도 71자리로 읽음)
+//   + - * / % **  == != < > <= >=  -q    int · float 와 섞어도 됨 (결과는 quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   quatro 를 넣으면 256비트로
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32바이트 (IEEE binary256 · 큰 끝부터) — 파일 · 네트워크 · Store 에 손실 없이
+//   var quatro call r = d;               32바이트 data 를 다시 quatro 로 (8바이트 data 는 double 로 읽음)
+//   var float call f = q;                double 로 반올림 · comp 에도 넣을 수 있음
+//   · quatro 를 int 에 그냥 넣을 수는 없음 (floor(q) · round(q))
+//   · 덧셈 · 곱셈 · 나눗셈 · sqrt 는 정확히 반올림 · 초월함수는 마지막 자리까지 (mpmath 와 비교)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 은 5.55e-17) — 2진수라 0 은 아니지만 오차가 10⁵⁵ 배 작음
+//   · 아주 작은 수 (2^-262142 아래) 는 0 · 아주 큰 수는 inf · quatro 가 든 함수는 컴파일하지 않고 실행기가 돌림
+//   · 수학 기능 (solve · lim · dfc · taylor · ode · A \ b · 행렬 · comp) 도 256비트로: avM.setQuatroMode(); (advMath)
+//// ── 끝없는 int (jaw.setInfinite · 0.11.1) ──
+//   보통 int 는 32비트 (−2147483648 ~ 2147483647 · 넘치면 감음)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 은 자릿수 제한 없는 정수 (같은 범위 어디에 써도 선언부터)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  비교  print · 글자 잇기 그대로 (/ 는 몫 · 0 쪽으로 버림 · % 는 나뉘는 수의 부호)
+//   var int call k = n;                 보통 int 에 넣으면 32비트로 감음 · float 에 넣으면 가장 가까운 소수
+//   · ** 는 float 이라 큰 거듭제곱은 * 를 되풀이 · 매개변수 · public · 익명 함수에 갇힌 변수에는 못 씀
 //
 // ── 리스트 (list) ──────────────────────
 //   var list call myList;            빈 리스트 (항목은 숫자나 문자열 · 섞어도 됨)
@@ -150,7 +289,7 @@
 //   리스트와 같지만 항목에 무엇이든 넣을 수 있음 — 숫자 · 문자열 · 행렬 · 리스트 · compound
 //   var compound call c = [1, "이름", [1, 2 | 3, 4], b];   (b 는 리스트 변수)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(값)   리스트와 같음
-//   c[3][1, 2]                          항목이 행렬이면 그 성분 (바꾸기: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          항목이 행렬이면 그 성분 (바꾸기: c[3][0, 1] = 5;)
 //   c[4][2]                             항목이 리스트 · compound 이면 그 항목 (바꾸기: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    항목을 꺼낼 때는 쓰는 곳의 형식을 실행할 때 확인
 //   var list call l2 = c[4];            (행렬은 크기까지 · 리스트 · compound · 숫자 · 문자열)
@@ -236,9 +375,14 @@
 //   abs(x) min(a, b) max(a, b)         int 끼리면 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 정수 부분의 자릿수 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 제곱근 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 음수의 짝수 제곱근은 오류 · dfc · lim 에서도)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   쌍곡선 함수
+//   gamma(x) lnGamma(x)                감마 함수 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ 의 n 번째 도함수
+//   erf(x) erfc(x)                     오차 함수 · 1 − erf   — e^(−x²) 의 부정적분이 erf 로 나옴
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt 에 복소수를 넣으면 → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 이상 b 미만의 무작위 실수
 //   계산할 수 없는 값(sqrt(-1), asin(2) …)은 실행 오류
-//   행렬끼리 + - 같은 계산은 아직 없음 (성분끼리는 가능)
+//   행렬 계산 (+ - * ** @* ^ · revMatrix · determinant) 은 위 행렬 절
 //
 // ── 문자열 함수 (식 안에서 · jaw.strLen(s) 도 가능) ──
 //   글자 번호는 1 부터 · 한글 · 이모지도 한 글자
@@ -345,6 +489,29 @@
 //                                    · 맨 바깥이 [ ] 가 아니면 [값] 으로 · { } (객체)는 읽지 않음 (오류)
 //                                    · 이번 실행에서 genJson 으로 쓴 파일도 바로 읽음 · C 실행 파일은 실행한 폴더 기준
 //
+// ── JWST (자우스트 · 0.11.1) — 글을 담는 작은 저장 형식 ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 항목 · / 칸 · : 이름과 값 · // 주석
+//   · 빈칸과 엔터는 같음 (이어 쓰나 줄을 나누나 같은 자료) · typeSet (줄임말 · <형식) 고정) 은 없어도 됨
+//   · 한 항목에 자료 여럿: 같은 이름이 다시 나오면 다음 자료   data{ w:I/w:ate/w:ramen/k:food }
+//   · 소켓 { }: 칸과 다른 소켓을 담음 (64겹까지)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · 소켓의 번호는 1 부터이고 지워도 바뀌지 않음 (결번) — 건너뛸 때만 7{…} · 7#이름{…} · 끝의 9/ = 9 번까지 썼음
+//   · #이름{…} = id → 어디에 있든 "id/#이름/칸" 으로 바로 (칸으로 적은 id:이름 도 같음)
+//   · 글자 / ; : { } < 는 <;) 처럼 < ) 안에 (여러 글자도 <AC/DC)) · 줄바꿈 = <n) · 앞뒤에 남길 빈칸 = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   자동 작성: 항목을 뒤에 붙임 (없으면 만듦) · "/" 로 시작 = 마지막 항목에 이어 붙임 · "id/2" 처럼 소켓을 적으면 그 안에 · as n = 더한 번호
+//                                    · %변수% 의 특수 글자는 저절로 싸 줌 · 리스트 · 행렬 · compound · comp · quatro · data 도 · 글자 % 는 %%
+//   jaw.setJWST("id", "data{…}");          글 전체를 담음 · 계산해서 만든 글 (받은 글 등) 속의 %이름% 은 바꾸지 않고 오류
+//   jaw.setJWST("id/1/3/k", "음식");       칸 하나를 더하거나 바꿈 (값 그대로) · 자리가 소켓이면 그 안쪽을 새로 씀
+//   jaw.removeJWST("id/1/3");              소켓이나 칸을 지움 → 결번   jaw.packJWST("id") 번호를 1 부터 다시 매김
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      파일 → id (파일 속 %변수% 도 바뀜) · id → 파일 · 끝에 칸 수를 적으면 들여 씀 genJWST("a.jwst", "id", 4) (빼면 작게 붙여 씀)
+//   jaw.openJWST("big.jwst", "id");   jaw.closeJWST("id");      큰 파일을 담지 않고 엶: 맨 바깥 항목의 자리만 적어 두고, 읽을 때 그 항목만 읽음 (128 MB 파일 = 메모리 12 MB)
+//                                    · 읽는 명령은 그대로 readJWST("id/5000/1/w") · countJWST · nextJWST · hasJWST · placeJWST · textJWST("id/5000", 4) · "id/#이름" 은 맨 바깥 항목의 이름만
+//                                    · 읽기만 함 (고치려면 loadJWST) · 파일 속 %변수% 는 연 때의 값 · 항목 안의 잘못은 그 항목을 읽을 때 오류
+//   jaw.readJWST("id/1/3/w"[, 형식]) as 변수;    자리 = 문서 / 소켓 번호들 / 칸 · "id/#이름/w" · 칸을 빼면 compound 로
+//                                    · 형식 = 적은 형식 → typeSet 의 형식 → 받는 변수의 형식: 같은 1 을 int · bit · string … 으로 돌려씀
+//                                    · 맞지 않으면 오류 (int 인데 0.1)
+//   jaw.countJWST("id") · ("id/1") 안의 소켓 수   jaw.hasJWST("자리") → 1/0   jaw.textJWST("id") → JWST 글 · textJWST("id", 4) 들여 쓴 글 · textJWST("id/1", 4) 소켓 하나만
+//   jaw.nextJWST("id/1", n) → n 다음에 있는 번호 (없으면 0 · 결번을 건너뛰는 반복)   jaw.placeJWST("id/#이름") → "id/1/3"
+//
 // ── 라이브러리 (.jbl, lib/ 폴더) ───────
 //   Lib id greet parent base;    id 로 구분, parent 는 선택
 //   var / func 만 정의 — 부모의 함수·변수를 그대로 물려받음
@@ -356,7 +523,7 @@
 //   · returnVal(값) 없이 끝나면 0 / "" / 빈 리스트 / 0 행렬 · 문장으로 g.add(1, 2); 처럼 불러도 됨 (값은 버림)
 //   · 매개변수 · 돌려주는 값에 list · compound · matrix[행, 열] 도 됨 — 넘기고 받을 때 복사 (함수 안에서 바꿔도 넘긴 변수는 그대로)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["피카츄", 35]; p = g.hit(p, 10);   g.hit(["꼬부기", 44], 3); 처럼 [ … ] 를 바로 넘겨도 됨
 //     · 돌려받은 리스트 · compound 는 변수에 넣거나 print · 다른 함수에 넘겨 씀 (g.f()[1] 처럼 바로 꺼내기는 아직 안 됨)
 //   · 식 안에서 부른 함수는 기다리지 않고 끝까지 한 번에 실행

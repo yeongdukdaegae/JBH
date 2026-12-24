@@ -23,8 +23,8 @@ run {
     // ── 자료 ──
     int i = 1;
     loop [i <= 6]{
-        m[i, 3] = m[i, 1] - m[i, 2];
-        if [m[i, 1] > m[best, 1]]{ best = i; }
+        m[i - 1, 2] = m[i - 1, 0] - m[i - 1, 1];
+        if [m[i - 1, 0] > m[best - 1, 0]]{ best = i; }
         i += 1;
     }
 
@@ -39,10 +39,10 @@ run {
     dis.setObject([340, 38], "axis", [500, 2], "#5a6170");
     i = 1;
     loop [i <= 6]{
-        float h = m[i, 1] / 1800 * 180;
+        float h = m[i - 1, 0] / 1800 * 180;
         float x = 140 + (i - 1) * 80;
         dis.setObject([x, 40 + h / 2], "bar" + i, [44, h], "#5b8def");
-        dis.setText([x, 52 + h], "" + m[i, 1], "barV" + i, 14, 0, "#d7dbe3");
+        dis.setText([x, 52 + h], "" + m[i - 1, 0], "barV" + i, 14, 0, "#d7dbe3");
         dis.setText([x, 22], month[i], "barM" + i, 14, 0, "#8a93a3");
         i += 1;
     }
@@ -113,7 +113,7 @@ func showMonth(int n){
     i = 1;
     loop [i <= 4]{
         float p = share[i];
-        if [n > 0]{ p = ms[n, i]; }
+        if [n > 0]{ p = ms[n - 1, i - 1]; }
         float s = p * 3.6;
         dis.setObjPos("pie" + i, [230, -200]) for 200;
         dis.setFanAngle("pie" + i, s, 3) for 400;
@@ -138,10 +138,10 @@ func showMonth(int n){
         wkOn = 1;
         i = 1;
         loop [i <= 4]{
-            float h = wk[n, i] / 500 * 90;
+            float h = wk[n - 1, i - 1] / 500 * 90;
             float x = -480 + (i - 1) * 100;
             dis.setObject([x, -322 + h / 2], "wk" + i, [60, h], "#f2b84b");
-            dis.setText([x, -312 + h], "" + wk[n, i], "wkV" + i, 13, 0, "#d7dbe3");
+            dis.setText([x, -312 + h], "" + wk[n - 1, i - 1], "wkV" + i, 13, 0, "#d7dbe3");
             dis.setText([x, -340], i + "주", "wkL" + i, 12, 0, "#8a93a3");
             i += 1;
         }
@@ -154,15 +154,15 @@ func showSlice(int k){
     int i = 1;
     loop [i <= 4]{
         float p = share[i];
-        if [sel > 0]{ p = ms[sel, i]; }
+        if [sel > 0]{ p = ms[sel - 1, i - 1]; }
         float s = p * 3.6;
         float mid = a - s / 2;
         if [i == k]{
             dis.setObjPos("pie" + i, [230 + cos(mid) * 18, -200 + sin(mid) * 18]) for 200;
             float cost = 0;
-            if [sel > 0]{ cost = m[sel, 2] * p / 100; } else {
+            if [sel > 0]{ cost = m[sel - 1, 1] * p / 100; } else {
                 int j = 1;
-                loop [j <= 6]{ cost += m[j, 2]; j += 1; }
+                loop [j <= 6]{ cost += m[j - 1, 1]; j += 1; }
                 cost = cost * p / 100;
             }
             obj.info.Text = dept[i] + " 비용 " + round(cost) + " 만 원";

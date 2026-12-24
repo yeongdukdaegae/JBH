@@ -169,13 +169,13 @@
 //                                · getVar のように値を 1 つ読むコマンドには使えない
 //   dis.getVar("id", "名前") as 変数;
 //                                名前: coord(= position) · scale · color · text
-//                                      · 要素は "scale[1, 2]" のように
+//                                      · 要素は "scale[0, 1]" のように
 //                                受け取る変数の型が同じであること:
 //                                coord/scale → matrix[1, 2] · 要素 → float · color → string
 //   obj.id.Position / obj.id.Scale / obj.id.Color / obj.id.Text
 //   obj.id.Xpos / obj.id.Ypos / obj.id.Xscale / obj.id.Yscale   (float の要素)
 //                                変数のように読み書きする (var float call x = obj.yaju.Xpos;  obj.yaju.Ypos = 300;)
-//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[1, 1] = 50;)
+//                                (obj.yaju.Position = [100, 200];  obj.yaju.Scale[0, 0] = 50;)
 //
 // ── ファイルのバインド (バインドするファイルの run{ } の直下に書く) ──
 //   dis.BelongObj("id");         このファイル全体をオブジェクトにバインド — その id のオブジェクトが作られた瞬間に
@@ -241,9 +241,9 @@
 //       dis.setupObject();
 //       dis.setObject([500, 500], "yaju", [200, 200], 114514);
 //       var float call w = 0;
-//       dis.getVar("yaju", "scale[1, 1]") as w;
+//       dis.getVar("yaju", "scale[0, 0]") as w;
 //       dis.setObjScale("yaju", [obj.Xscale * 2, obj.Yscale]);
-//       obj.yaju.Position[1, 2] = 300;
+//       obj.yaju.Position[0, 1] = 300;
 //       dis.moveObj("yaju") to [obj.Xpos + 200, obj.Ypos] for 1000;
 //       dis.setText([0, 0], "SCORE 0", "score", 28, true, "#ffd166");
 //       dis.nudgeObj("score", [true, true], 16, 12);   // 左上に寄せる

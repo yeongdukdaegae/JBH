@@ -1,0 +1,95 @@
+// advMath — advanced math built-in library (0.11.1) (read-only manual) · renderless complex plane
+//   Use advMath call avM;
+//
+// ── What renderless means ──
+//   a space that only computes, with no screen, window or GPU — drawing and computing are kept apart
+//   · same values on a server (Zerver), with --no-box, on the web and on APK (same C code, same order)
+//   · to show it, read the finished values (fieldCount · fieldAt) and draw them with DisPlayer · Canvas, or write a CSV with exportField
+//
+// ── Preparing a complex plane (called by id) ──
+//   avM.setCompCoord("p");              create the imaginary complex plane with id "p" (across = real part · up = imaginary part) · the same id again clears its points and grid
+//   avM.removeCompCoord("p");           remove the plane · each id is its own plane (points and grids are not shared · up to 1000)
+//   · every plane command and value takes the plane id first: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar need no plane
+//
+// ── Points ──
+//   avM.setPoint("p", "A", 1 + 2i);          a named point (same name moves it · a number has imaginary part 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (position)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (whether the point exists)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  argument (degrees · −180 to 180)
+//
+// ── Maps (all points at once) ──
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (shift)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (scale by |w| and turn by arg(w) — complex multiply = rotate + scale)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (angle times w · size to the power w)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (turns inside of the unit circle out) · "conj" · "exp" · "log" · "sqrt" (second value ignored)
+//   avM.rotatePoints("p", 90, 0);            rotate by degrees around a center (comp) (multiples of 90 are exact)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (circles and lines go to circles and lines · ad − bc ≠ 0)
+//
+// ── Continuity · formulas ──
+//   avM.isContinuous(axisY=f(x, a), 1)  1 (bit) if continuous at x = 1 — f(1) is defined and the difference shrinks to 0 from both sides (h = 10^-2 … 10^-12)
+//                                       · the edge of a domain (sqrt at 0) gives 0, since one side is missing · exact via symbolic limits when the expression can be expanded (left and right limits = f(x0)) · otherwise numeric (a tiny jump may go unnoticed)
+//   avM.formula(dfc(f(x, a)))           the expression as text — dfc, lim or a plain expression (e.g. "3 * a * x ** 2 + b") · x belongs to this expression only
+//   avM.coefs(dfc(f(x)))                coefficient list if it is a polynomial in x (highest first · a, b at their values) — avM.roots(avM.coefs(dfc(f(x)))) = candidate extrema
+//   graph visualization (window · grid · zoom · vectors · function graphs) is in Graphite — Use Graphite call gph; (Graphite.jbl)
+//
+// ── Computation grid (field · split the plane into cells and compute each) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   real range · imaginary range · [columns, rows] (ends included · up to 4000000 cells)
+//                                        cell (x, y) position: x = 0 is the real start · y = 0 is the imaginary start (bottom)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = cell position) · steps until |z| > 2 → fieldCount (100 = inside the set)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = cell position · c fixed)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = root reached · fieldCount = steps taken (Newton fractal)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (coefficients highest degree first) · "pow" exponent · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (cell position) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 digits · reads back to the same value)
+//
+// ── Complex functions (no plane needed) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  polynomial roots (highest degree first · real coefficients = eigenvalues of the companion matrix · complex = Durand-Kerner)
+//   avM.residue(f(z), z = 1i)           → comp  residue at z = p (integral over a small circle around p / 2πi) — any pole order · essential singularities too (avM.residue(avM.exp(1 / z), z = 0) = 1) · 0 if regular
+//                                       · the radius shrinks from 0.1·max(1, |p|) by 4 until the value stops changing — works with another pole nearby (1/(z (z − 0.001)) at 0 → −1000) · closer than 1e-5·max(1, |p|) gives their sum
+//   avM.countZeros(f(z), z = circle(0, 2))  → int  (zeros − poles) inside a closed path · repeated roots counted with multiplicity — argument principle (how many times f winds around 0 along the path · no f' needed · loop functions too)
+//                                       · paths: circle (clockwise gives a negative count) · arc (a multiple of 360°) · polyline ending at its start [1, 1i, -1, -1i, 1] · a zero or pole on the path is an error · f must be analytic (conj · abs make no sense)
+//                                       · closed curves too: avM.countZeros(f(z), z = g(t), t = 0, 2 * pi()) (g(t0) = g(t1))
+//   avM.conj(z) · avM.arg(z) (degrees) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (principal value) · avM.polar(r, degrees) → comp
+//
+// ── 256-bit math (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                from this line the math features compute in quatro (256 bits · about 71 digits) — cannot be undone (until the program ends)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 to 71 digits (Newton · bisection both at 256 bits)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e to 71 digits
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · relative error about 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b compute at 256 bits · the result is a quatro (into a float variable it rounds to double)
+//   · matrices and comp are 256-bit too: each element and part carries a 256-bit shadow (the double is rounded · printing shows 12 digits)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (symmetric) · A \ b · matrix literals [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · literals 0.1 + 0.2i
+//       to read: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (into a float variable it is a double)
+//   · decompositions are 256-bit too: luOf · qrOf · svdOf (shadows in the result matrices) · cond → quatro · pinv · rank (threshold = max(m, n) · σ_max · 2^-230 — a matrix singular only up to double rounding counts as full rank)
+//   · non-symmetric eigenvalues are 256-bit too: compEigenValues · compEigenVector (comp lists · read with var quatro call r = z.rl;)
+//   · advMath's complex functions too: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · degrees) · roots (companion matrix + Newton polish · complex coefficients use Durand–Kerner)
+//   · use it for momentary extreme precision — ill-conditioned matrices (Hilbert) · checking · short calculations (slow: one 3×3 product tens of µs)
+//   · lim's numeric estimate (Richardson · Aitken) · taylor's power-series arithmetic · avM.coefs are 256-bit too (the coefficient 1/5040 to 71 digits)
+//   · slower when on (one ode about 0.2 s) — only when error matters
+//
+// ── How it works ──
+//   · a complex number z = x + yi is the point (x, y) — adding = joining arrows · multiplying = sizes multiply, angles add
+//     so multiplying by i turns 90° · multiplying by e^{iθ} turns θ (rotatePoints is (z − o)·e^{iθ} + o)
+//   · Mandelbrot: each cell starts at 0 and repeats z² + c — once the size passes 2 it grows forever, so it stops and records the count
+//   · Newton: step to where the tangent meets 0 — which root a cell ends at changes from cell to cell, so the borders are fractal
+//   · all of this is written only to a table in memory, nothing on screen (renderless) — same input, same table everywhere
+//
+// ── Example: the Mandelbrot set in text ──
+//   avM.setCompCoord("p");
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · eigenvalues of non-symmetric matrices: jawbreaker's compEigenValues(m) · compEigenVector(m, k) (lists of comp)
+//   · the complex type comp: the "Complex numbers" section of the jawbreaker manual

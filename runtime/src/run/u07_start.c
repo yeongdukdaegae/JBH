@@ -40,6 +40,7 @@ void jb_run(void) {
             double p0 = fst ? perf_now() : 0;
             if (flr) fq = perf_now();
             ext_frame_all(now);
+            avm_frame();   /* advMath 복소평면 창 — 평면이 바뀐 때만 그림 */
             if (RT_GC_REQ) { RT_GC_REQ = 0; gfx_gc(); } else gfx_reap();   /* 죽은 오브젝트를 놓음 (그리기 직전 · GIL 안) · jaw.collectGarbage 면 캐시까지 */
             int fast = RT_FAST;   /* 빨리 감는 동안은 그리지 않음 (도착하면 그 다음 프레임부터) */
             if (flr) { RT_FLR[6] += perf_now() - fq; fq = perf_now(); }
@@ -79,7 +80,7 @@ void jb_run(void) {
         }
         if (RT_REC && rec_step()) break;   /* Recorder: 프레임 시각이면 그려서 영상에 · 중지 · 길이 끝 = 실행 끝 */
         int done = rt_alive() == 0;
-        if (done && !rd_is_open()) break;
+        if (done && !rd_is_open() && !avm_open()) break;   /* 복소평면 창이 열려 있으면 닫을 때까지 */
         gil_unlock();
         int fastNow = RT_FAST && !RT_PAUSE;
         if (fastNow) rt_fast_settle();   /* 빨리 감기: 실제로 기다리지 않음 — 깨운 run 들이 돈 뒤 바로 다음 걸음 */

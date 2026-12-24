@@ -34,7 +34,7 @@ run{
     var compound call c = [1, "x", [2, 3]];
     c[2] = c[2] + "y"; print("c=%c%");
     var matrix[2, 2] call m = [1, 2 | 3, 4];
-    m[2, 1] = m[1, 2] * 5; print("m=%m%");
+    m[1, 0] = m[0, 1] * 5; print("m=%m%");
     print("cmp " (3 < 4) " " (3.5 == 3.5) " " ("a" == "a") " " (5 % 3) " " (-5 % 3));
     var string call t = "x";
     t = t + t; t = t + t; print("t=%t%");

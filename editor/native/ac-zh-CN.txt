@@ -17,10 +17,55 @@ jawbreaker	pow	func	(float.a=0, float.b=0)	pow($00, 0)	pow(a, b) = a 的 b 次�
 jawbreaker	ln	func	(float.x=0)	ln($00)	自然对数 (大于 0 的值)
 jawbreaker	log10	func	(float.x=0)	log10($00)	常用对数 (大于 0 的值)
 jawbreaker	abs	func	(float.x=0)	abs($00)	绝对值
+jawbreaker	revMatrix	func	(matrix.m=[])	revMatrix([$0])	逆矩阵 (方阵)
+jawbreaker	luOf	func	(matrix.m=[])	luOf([$0])	LU 分解 → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m=[])	qrOf([$0])	QR 分解 → ["Q", "R"] (行 ≥ 列)
+jawbreaker	svdOf	func	(matrix.m=[])	svdOf([$0])	奇异值分解 → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m=[])	rank([$0])	秩 (线性无关的行数)
+jawbreaker	cond	func	(matrix.m=[])	cond([$0])	条件数 (σ最大/σ最小 · 越大越敏感)
+jawbreaker	pinv	func	(matrix.m=[])	pinv([$0])	伪逆 (任意形状)
+jawbreaker	determinant	func	(matrix.m=[])	determinant([$0])	行列式 (方阵)
+jawbreaker	eigenValues	func	(matrix.m=[])	eigenValues([$0])	特征值 (实对称矩阵 · 从小到大 · matrix[1, n])
+jawbreaker	eigenVector	func	(matrix.m=[])	eigenVector([$0])	特征向量 (第 k 列 = 第 k 个特征值 · 长度 1)
+jawbreaker	isSymmetric	func	(matrix.m=[])	isSymmetric([$0])	是否对称矩阵 (bit)
+jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	特征值 (任意实方阵 · comp 列表 · 实部从小到大)
+jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	对 x 求导的值 (当前 x · 符号求导 · 结果可当函数用)
+jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	极限 (x = c · inf · -inf · 两个方向须相同)
+jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 的 x (x = 初值 · x = a, b 区间 · 到最后一位)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	使 f(x) 最小的 x (x = 初值往下走 · x = a, b 区间内最低处)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	使 f(x) 最大的 x (x = 初值往上走 · x = a, b 区间内最高处)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	区间内的极值点 [[x, f(x), 类型], …] (-1 最小 · 1 最大 · 0 平坦拐点)
+jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定积分 ∫[a, b] f(x) dx (可用 inf · -inf · 端点无穷大也可 · 在断点处分开) · itg(f) 不定积分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 路径) 复路径积分 (直线 · [点] · circle(c, r) · arc(c, r, 起始角, 终止角)) · z = g(t), t = 起点, 终点 任意曲线
+jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面积 ∫|f| (下方也算 +) · area(f, g, x = a, b) 两曲线之间 · area(f, g) 围成的面积
+jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	泰勒多项式 (在 c · 次数 n · 式子用 avM.formula)
+jawbreaker	tagn	func	(float.expr=0, float.x=0)	tagn($0, x = 1)	切线 (该点的一次式 · 式子用 avM.formula)
+jawbreaker	tagnVal	func	(float.expr=0, float.x=0)	tagnVal($0, x = 1)	切线斜率 (省略 x = c 则在当前 x)
+jawbreaker	ode	func	(float.expr=0, float.t=0, float.t1=0, float.y=0)	ode($0, t = 0, 1, y = 1)	微分方程 dy/dt = f(t, y) 的 y(终点) (自适应步长 · 约 1e-13)
+jawbreaker	odeSystem	func	(list.exprs=[], float.vars=0, float.t=0, float.t1=0, int.steps=0)	odeSystem([$0], y = 0, t = 0, 1, 10)	微分方程组 → [[t, y1, …], …] (变量 = 初值 · 格数)
+jawbreaker	compEigenVector	func	(matrix.m=[], int.k=1)	compEigenVector($0, 1)	第 k 个特征值的特征向量 (comp 列表 · 长度 1)
+jawbreaker	setMatrixRow	func	(int.rows=0, string.name="name")	setMatrixRow($00, "name");	运行时设定矩阵行数 (声明的行为 0 时)
+jawbreaker	setMatrixColumn	func	(int.cols=0, string.name="name")	setMatrixColumn($00, "name");	运行时设定矩阵列数 (声明的列为 0 时)
+jawbreaker	setInfinite	func	(string.name="name")	setInfinite("$0name");	把 int 变量变成没有位数限制的整数 (普通 int 是 32 位)
 jawbreaker	floor	func	(float.x=0)	floor($00)	向下取整 → int
 jawbreaker	ceil	func	(float.x=0)	ceil($00)	向上取整 → int
 jawbreaker	round	func	(float.x=0)	round($00)	四舍五入 → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	位数 (整数部分) → int
+jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n 次方根 (负数的奇次方根为实数 · dfc · lim 中也可用)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	梯度 → [∂f/∂x, ∂f/∂y, …] (单个偏导数用 dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	求和 Σ (终点可为 inf · 慢级数会加速 · 发散报错 · 复数项也可)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	连乘 Π (终点也可为 inf)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	伽马函数 (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	双伽马 ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	多伽马 (ψ 的 n 阶导数)
+jawbreaker	erf	func	(float.x=0)	erf($0)	误差函数
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (x 很大时也准确)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	双曲函数 (复数也可)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	双曲函数 (复数也可)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	双曲函数 (复数也可)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	反双曲函数
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	反双曲函数
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	反双曲函数
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	两者中较小的值
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	两者中较大的值
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = a 以上、b 以下 (不含 b) 的随机浮点数
@@ -48,6 +93,11 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (64 个十六进制字符)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	用安全随机数生成 n 个十六进制字符 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	当前 run 的 id (run call 名称 · 否则为固定十六进制 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST 的插槽数 (id/1 = 其中的数量)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	JWST 中有该位置则为 1
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	把存放的内容或一个插槽 ("id/1") 变成 JWST 文字 (indent = 每层缩进的空格数 · 不写则紧凑)
+jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	下一个存在的插槽编号 (没有则 0 · 跳过空号)
+jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	把 #id 变成编号位置 ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run 的状态: 0 运行中 · 1 冻结 · 2 结束 ("id.对象" = 该对象的 run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 把共享缓冲区 (jaw.share) 设为变量之家 — var house 变量 · C · Python · JS 使用同一块内存 (只一次)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	共享缓冲区 (填 0 · 大小固定 · 与 C jb_buf · Python memoryview · JS ArrayBuffer 无复制共用内存)
@@ -122,6 +172,15 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · 松�
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 把值以 JSON 形式存起来 (compound 等任何值 · 当时的副本)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 把存起来的 JSON 保存为文件
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · 把 JSON 文件读入 compound 变量
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · 自动书写 JWST — 在后面加一项 (%变量% 中的特殊字符自动包好)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · 把 JWST 文字存为 id
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · 把 JWST 文件读入 id
+jawbreaker	openJWST	builtin	(string.path="path", string.id="id")	openJWST("$0path.jwst", "id");	jawbreaker · 打开 JWST 文件而不存入, 逐项读取 (用于大文件 · 只读)
+jawbreaker	closeJWST	builtin	(string.id="id")	closeJWST("$0id");	jawbreaker · 关闭用 openJWST 打开的 JWST 文件
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · 把存放的 JWST 保存为文件 (indent = 每层缩进的空格数 · 不写则紧凑)
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · 读取 JWST 的值 (不写类型 = 变量的类型)
+jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · 删除 JWST 插槽或栏 (其他编号不变)
+jawbreaker	packJWST	builtin	(string.place="id")	packJWST("$0id");	jawbreaker · JWST 插槽从 1 起重新编号
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 变量")	copyFileData("$0");	jawbreaker · 把项目文件的字节放进 data 变量
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 用值的字节覆盖文件 (与 genJson 相同的位置)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 变量")	openExFile("$0") as ("");	jawbreaker · 打开外部文件 (选择窗口 · "png|jpg" · 路径仅 EXE · 类型检查)
@@ -186,6 +245,109 @@ Store	keysRange	builtin	(string.collection="collection", int.start=1, int.count=
 Store	itemAt	builtin	(string.collection="collection", int.number=-1) as ("변수")	itemAt("$0", -1);	Store · 一条追加内容 (-1 = 最后 · 没有则为默认值)
 Store	update	builtin	(string.collection="collection", string.key="key", string.name="name", any.value=0)	update("$0collection", "key", "name", 0);	Store · 只改 [[名称, 值], …] 值中的一项
 Store	flush	builtin	(string.collection="collection")	flush("$0");	Store · 确实写到磁盘 (EXE)
+Neuron	loss	func	(string.model="model") → float	loss("$0")	Neuron · 平均损失 (最后一轮 · 越小越准)
+Neuron	accuracy	func	(string.model="model") → float	accuracy("$0")	Neuron · 数据中预测正确的比例 (0 ~ 1 · linear 为 0)
+Neuron	classify	func	(string.model="model", any.input=[]) → int	classify("$0", [])	Neuron · 预测的类别 (softmax = 从 1 开始 · 单个 sigmoid = 0 · 1)
+Neuron	dataCount	func	(string.model="model") → int	dataCount("$0")	Neuron · 已加入的数据数
+Neuron	epochCount	func	(string.model="model") → int	epochCount("$0")	Neuron · 已训练的轮数
+Neuron	setModel	builtin	(string.model="model", list.sizes=[2, 8, 1], string.hidden="tanh", string.output="sigmoid")	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · 创建模型 (层大小 · 隐藏层激活 relu · tanh · sigmoid · 输出 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model="model", any.input=[], any.answer=0)	addData("$0", [], 0);	Neuron · 加入数据 (输入 · 答案)
+Neuron	clearData	builtin	(string.model="model")	clearData("$0");	Neuron · 清除全部数据
+Neuron	setLearnRate	builtin	(string.model="model", float.rate=0.01)	setLearnRate("$0", 0.01);	Neuron · 学习率 (默认 0.01)
+Neuron	setBatch	builtin	(string.model="model", int.size=32)	setBatch("$0", 32);	Neuron · 小批量大小 (默认 32)
+Neuron	setSeed	builtin	(int.seed=0)	setSeed($00);	Neuron · 随机种子 (相同则结果相同)
+Neuron	train	builtin	(string.model="model", int.epochs=100)	train("$0", 100);	Neuron · 用已加入的数据训练那么多轮
+Neuron	predict	builtin	(string.model="model", any.input=[]) as ("变量")	predict("$0", []) as ("out");	Neuron · 预测 (list · compound = 全部输出 · float = 第一个输出)
+Neuron	exportModel	builtin	(string.model="model") as ("变量")	exportModel("$0") as ("s");	Neuron · 模型 → JSON 文本
+Neuron	importModel	builtin	(string.model="model", string.text=s)	importModel("$0", s);	Neuron · JSON 文本 → 模型
+Neuron	removeModel	builtin	(string.model="model")	removeModel("$0");	Neuron · 删除模型
+Neuron	valLoss	func	(string.model="model") → float	valLoss("$0")	Neuron · 验证数据的平均损失 (最后一轮 · 没有则 -1)
+Neuron	metric	func	(string.model="model", string.name="r2", string.set="val") → float	metric("$0", "r2", "val")	Neuron · 指标 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区间) / train · val · all (原始单位)
+Neuron	coef	func	(string.model="model", string.term="x1", string.what="p") → float	coef("$0", "x1", "p")	Neuron · 回归某一项的值 — coef · se · t · p · lo · hi
+Neuron	isStopped	func	(string.model="model") → bit	isStopped("$0")	Neuron · 因提前停止而停下则为 1
+Neuron	loadCsv	builtin	(string.model="model", string.path="data.csv", any.inputCols="x1, any.answerCols=x2")	loadCsv("$0", "data.csv", "x1, x2");	Neuron · 读取 CSV (列 = "名称,名称" · [编号, …] · 自动识别表头 · 跳过空格 · NA 行)
+Neuron	predictCsv	builtin	(string.model="model", string.path="path", any.inputCols=0, string.outPath="outPath")	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · 逐行预测 CSV 并加上 pred 列写出 · 集成时另加 pred_lo · pred_hi
+Neuron	setNormalize	builtin	(string.model="model", bit.on=true)	setNormalize("$0", true);	Neuron · 归一化 开 / 关 (默认开 · 输入和 linear 答案)
+Neuron	setValidation	builtin	(string.model="model", float.ratio=0.2)	setValidation("$0", 0.2);	Neuron · 验证比例 (0 ~ 0.9 · 打乱后划分)
+Neuron	setL2	builtin	(string.model="model", float.strength=0.0001)	setL2("$0", 0.0001);	Neuron · L2 正则化强度 (让权重变小 · 0 = 关)
+Neuron	setEarlyStop	builtin	(string.model="model", int.patience=20)	setEarlyStop("$0", 20);	Neuron · 验证损失在那么多轮内没有改善就停止并回到最好的权重
+Neuron	history	builtin	(string.model="model") as ("compound 变量")	history("$0") as ("h");	Neuron · 训练记录 [[轮, 损失, 验证损失], …]
+Neuron	setEnsemble	builtin	(string.model="model", int.members=5)	setEnsemble("$0", 5);	Neuron · 成员数 (2 ~ 50 · 0 = 关闭) · 自助法集成 → 预测区间
+Neuron	setInterval	builtin	(string.model="model", float.level=0.95)	setInterval("$0", 0.95);	Neuron · 预测区间水平 (默认 0.95)
+Neuron	crossValidate	builtin	(string.model="model", int.folds=5, int.epochs=300) as ("compound 变量")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 折交叉验证 → [["r2", 平均], ["r2Sd", 标准差], …] (原模型不变)
+Neuron	predictInterval	builtin	(string.model="model", any.input=[]) as ("list 变量")	predictInterval("$0", []) as ("pi");	Neuron · 预测区间 [平均, 下限, 上限] (linear + 集成)
+Neuron	setRegression	builtin	(string.model="model", int.inputs=1, int.degree=2)	setRegression("$0", 1, 2);	Neuron · 回归 (最小二乘) · 输入数 · 次数 (1 直线 · 2 曲线 · ~5) · 用 nn.train("m", 1) 拟合
+Neuron	setInteraction	builtin	(string.model="model", bit.on=1)	setInteraction("$0", 1);	Neuron · 回归加入交互项 x_i*x_j (1 = 开)
+Neuron	setRobust	builtin	(string.model="model", bit.on=1)	setRobust("$0", 1);	Neuron · 回归的稳健标准误 HC3 (1 = 开)
+Neuron	summary	builtin	(string.model="model") as ("compound 变量")	summary("$0") as ("s");	Neuron · 回归结果 → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model="model", string.input="x1") as ("list 变量")	optimum("$0", "x1") as ("o");	Neuron · 二次回归的顶点 [x*, 下, 上, 标准误, 1 最大 · -1 最小]
+Neuron	meanInterval	builtin	(string.model="model", any.input=[]) as ("list 变量")	meanInterval("$0", []) as ("ci");	Neuron · 均值的置信区间 [均值, 下, 上] (回归 · 集成)
+Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0", "group");	Neuron · 划分 — random · group (按整组) · time (按顺序) · auto
+Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 之后 addData 的分组 ("" = 无)
+Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv 把这一列读作分组
+Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 变量")	importance("$0", "val", 10) as ("imp");	Neuron · 置换重要性 → [["names", …], ["increase", …], ["sd", …]] (数据 · 次数)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · 语言分析 · 哪种语言 ("en" · "ko" … · 不知道是 "")
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · 把文字分成句子和词, 存为 JWST 文档 (一项 · 已有就替换)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · 把一段文字分好, 作为一项加进文档
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · 把 CSV 的一列分好写成 JWST 文件 (一行 = 一项 · 列名或编号)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 给每个词加栏位 ("lang" 语言 · "base" 基本形 · 末尾 "again" = 重做)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 给大的 JWST 文件加栏位, 写成新文件 (一项一项 · 末尾 "again" = 重做)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 加上不去助词的词 ("고양이, 떡볶이")
+advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 从这一行起数学功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位 · 约 71 位) — 不可撤销
+advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
+advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 删除复平面
+Graphite	setGrid	builtin	(string.plane="plane", float.step=1)	setGrid("$0", 1);	Graphite · 刻度间隔 (100 像素 = 一个间隔 · 每 5 个间隔粗线)
+Graphite	setGridAxis	builtin	(string.plane="plane", float.re=1, float.im=1)	setGridAxis("$0", 1, 1);	Graphite · 每轴刻度间隔 (横 = 实轴 · 纵 = 虚轴)
+Graphite	setZoom	builtin	(string.plane="plane", float.zoom=1)	setZoom("$0", 1);	Graphite · 窗口缩放 (2 = 两倍 · 缩小时刻度变疏)
+Graphite	setVector	builtin	(list.from=[0, 0], list.to=[1, 1], string.id="id", string.plane="p", color.color="#ffffff")	setVector([0, 0], [1, 1], "$0", "p", "#ffffff");	Graphite · 向量 (箭头) · 颜色可省略
+Graphite	removeVector	builtin	(string.plane="plane", string.id="v")	removeVector("$0", "v");	Graphite · 删除向量
+Graphite	clearVectors	builtin	(string.plane="plane")	clearVectors("$0");	Graphite · 删除全部向量
+Graphite	setPath	builtin	(string.plane="p", string.id="id", path.z, color.color="#ffffff")	setPath("p", "$0", z = circle(0, 1), "#ffffff");	Graphite · 路径 (箭头 = 方向 · 与 itg 相同的 z = circle · arc · [点]) · 颜色可省略
+Graphite	removePath	builtin	(string.plane="p", string.id="id")	removePath("p", "$0");	Graphite · 删除一条路径
+Graphite	clearPaths	builtin	(string.plane="plane")	clearPaths("$0");	Graphite · 删除全部路径
+Graphite	hasVector	builtin	(string.plane="plane", string.id="v")	hasVector("$0", "v")	Graphite · 向量存在则为 1 (bit)
+Graphite	vectorCount	builtin	(string.plane="plane")	vectorCount("$0")	Graphite · 向量数量 (int)
+Graphite	pathCount	builtin	(string.plane="plane") → int	pathCount("$0")	Graphite · 路径数
+Graphite	zoom	builtin	(string.plane="plane")	zoom("$0")	Graphite · 当前缩放 (float)
+Graphite	setFuncDisplayed	builtin	(string.plane="plane", float.axisY=0)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 函数图像 (axisY=f(x, a) · x 为横轴 · 不连续处断开)
+Graphite	clearFuncs	builtin	(string.plane="plane")	clearFuncs("$0");	Graphite · 删除全部图像
+advMath	isContinuous	builtin	(float.axisY=0, float.x0=0)	isContinuous(axisY=$0, 0)	advMath · 在 x0 处连续则为 1 (bit)
+Graphite	funcCount	builtin	(string.plane="plane")	funcCount("$0")	Graphite · 图像数量 (int)
+Graphite	setDomainColor	builtin	(string.plane="plane", comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · 域着色 (色相 = 辐角 · 亮度 = |w| · 第三个 = 格子像素)
+Graphite	clearDomainColor	builtin	(string.plane="plane")	clearDomainColor("$0");	Graphite · 清除域着色
+Graphite	domainColorAt	builtin	(string.plane="plane", comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · 该点的颜色 "#rrggbb" (string)
+advMath	formula	builtin	(float.expr=0)	formula($00)	advMath · 式子的文字 (dfc · lim 也可)
+advMath	coefs	builtin	(float.expr=0)	coefs($00)	advMath · 多项式系数列表 (从高次开始)
+Graphite	showCompCoord	builtin	(string.plane="plane")	showCompCoord("$0");	Graphite · 在专用窗口显示平面 (不用 DisPlayer · 只在变化时重画)
+Graphite	hideCompCoord	builtin	(string.plane="plane")	hideCompCoord("$0");	Graphite · 关闭平面窗口
+advMath	setPoint	builtin	(string.plane="plane", string.name="A", comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 放置点 (同名则移动)
+advMath	removePoint	builtin	(string.plane="plane", string.name="A")	removePoint("$0", "A");	advMath · 删除点
+advMath	clearPoints	builtin	(string.plane="plane")	clearPoints("$0");	advMath · 删除所有点
+advMath	mapPoints	builtin	(string.plane="plane", string.op="mul", comp.w)	mapPoints("$0", "mul", 2);	advMath · 映射所有点 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane="plane", float.degrees=90, comp.center)	rotatePoints("$0", 90, 0);	advMath · 绕中心旋转所有点 (度)
+advMath	mobiusPoints	builtin	(string.plane="plane", comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · 莫比乌斯变换 (az + b) / (cz + d)
+advMath	setField	builtin	(string.plane="plane", list.reRange=[-2, 1], list.imRange=[-1.5, 1.5], list.cells=[300, 200])	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 网格 [实部范围] [虚部范围] [列, 行]
+advMath	fillField	builtin	(string.plane="plane", string.kind="mandelbrot", any.param=100)	fillField("$0", "mandelbrot", 100);	advMath · 计算每个格子 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportField	builtin	(string.plane="plane", string.path="out/grid.csv")	exportField("$0", "out/grid.csv");	advMath · 网格写成 CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane="plane", string.name="A") → comp	point("$0", "A")	advMath · 点的位置 (comp)
+advMath	pointCount	func	(string.plane="plane") → int	pointCount("$0")	advMath · 点数
+advMath	hasPoint	func	(string.plane="plane", string.name="A") → bit	hasPoint("$0", "A")	advMath · 该点是否存在
+advMath	dist	func	(string.plane="plane", string.a="A", string.b="B") → float	dist("$0", "A", "B")	advMath · 两点距离 |a − b|
+advMath	angle	func	(string.plane="plane", string.name="A") → float	angle("$0", "A")	advMath · 点的辐角 (度 · −180 ~ 180)
+advMath	fieldAt	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldAt("$0", 0, 0)	advMath · 格子的计算值 f(z)
+advMath	fieldCount	func	(string.plane="plane", int.x=0, int.y=0) → int	fieldCount("$0", 0, 0)	advMath · 格子的迭代次数 (mandelbrot · julia · newton)
+advMath	fieldZ	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldZ("$0", 0, 0)	advMath · 格子的位置 z
+advMath	fieldWidth	func	(string.plane="plane") → int	fieldWidth("$0")	advMath · 网格列数
+advMath	fieldHeight	func	(string.plane="plane") → int	fieldHeight("$0")	advMath · 网格行数
+advMath	roots	func	(list.coefficients=[1, 0, ]) → list	roots([1, 0, $0])	advMath · 多项式的根 (系数从高次开始 · comp 列表)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 留数 (小圆积分 / 2πi · 不论极点阶数 · 本性奇点也可)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 闭合路径) 内部 (零点 − 极点) 数 (辐角原理 · circle · 360° arc · 起点 = 终点的折线)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共轭复数
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · 辐角 (度)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 复指数 e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · 复对数 (主值)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 复平方根 (主值)
+advMath	polar	func	(float.r=0, float.degrees=90) → comp	polar($0, 90)	advMath · 极坐标 → 复数 r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers=0)	host($00);	Locmitt · 房主 · 开序列号房间 (EXE · APK)
 Locmitt	join	builtin	(string.serial="serial")	join("$0");	Locmitt · 用序列号加入
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · 房主 · 房间代码 (10 个字符)
@@ -242,7 +404,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · 在此项目中启�
 DisPlayer	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · 创建或覆盖对象 · 位置为中心
 DisPlayer	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · 改变大小 · obj.Xscale / obj.Yscale = 当前值
 DisPlayer	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-DisPlayer	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[1, 2]" 读到变量中
+DisPlayer	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	DisPlayer · 把 coord · scale · color · "scale[0, 1]" 读到变量中
 DisPlayer	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
 DisPlayer	moveEase	func	(string.id="id", [float.posX=0, float.posY=0], int.type=1) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 选择曲线移动到 [x, y] (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 等待)
 DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
@@ -351,7 +513,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · 在此项目中启用�
 obJector	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · 创建或覆盖对象 · 位置为中心
 obJector	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · 改变大小 · obj.Xscale / obj.Yscale = 当前值
 obJector	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 改变位置 · obj.Xpos / obj.Ypos = 当前值
-obJector	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[1, 2]" 读到变量中
+obJector	getVar	func	(string.id="id", string.name="coord") as 变量	getVar("$0", "coord") as ;	obJector · 把 coord · scale · color · "scale[0, 1]" 读到变量中
 obJector	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · 用 ms 毫秒移动到 [x, y] (等到结束 · 去掉 for 则立即到位)
 obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文本对象 · 内容用 obj.id.Text 修改 · 描边为 true/false
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 贴到屏幕边缘 · [true, true] = 左上，[false, false] = 右下
@@ -569,6 +731,13 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
+@lib	NeuronPlus	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

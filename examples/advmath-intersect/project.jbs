@@ -1,0 +1,3 @@
+jbs 1
+name = AdvMathIntersect
+main = main.jb

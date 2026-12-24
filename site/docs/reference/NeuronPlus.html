@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuronPlus reference · JawBreaker</title>
+<meta name="description" content="language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<link rel="canonical" href="https://yeongdukdaegae.github.io/JBH/docs/reference/NeuronPlus.html">
+<meta property="og:url" content="https://yeongdukdaegae.github.io/JBH/docs/reference/NeuronPlus.html">
+<meta property="og:title" content="NeuronPlus reference · JawBreaker">
+<meta property="og:description" content="language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.11.1</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#how-it-works">How it works</a><a href="#splitting-text">Splitting text</a><a href="#adding-fields">Adding fields</a><a href="#lang-which-language">lang: which language</a><a href="#base-base-form">base: base form</a><a href="#reading-in-a-loop">Reading in a loop</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Neuron.html">Neuron</a><a href="NeuronPlus.html" aria-current="page">NeuronPlus</a><a href="advMath.html">advMath</a><a href="Graphite.html">Graphite</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.11.1</div>
+      <h1><code>NeuronPlus</code></h1>
+      <p class="lede">language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.11.1. <a href="./">All libraries</a></p>
+<pre class="code"><code>  <span class="k">Use</span> NeuronPlus <span class="k">call</span> nup;</code></pre>
+<h2 id="how-it-works">How it works</h2>
+<pre class="code"><code>  text → item → sentence → word (always three levels). Analysis only adds fields <span class="k">to</span> the word sockets, so a word&#x27;s place never changes
+  The result stays in a JWST document, so you read it with commands you already know: <span class="a">jaw</span>.<span class="f">readJWST</span>(<span class="s">&quot;t/1/2/3/w&quot;</span>)
+
+  <span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+  <span class="k">Use</span> NeuronPlus <span class="k">call</span> nup;
+  <span class="k">run</span>{
+      <span class="a">nup</span>.<span class="f">split</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;We watched the trailer. 친구가 라면을 먹었다.&quot;</span>);
+      <span class="a">nup</span>.<span class="f">mark</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;lang, base&quot;</span>);
+      print(<span class="a">jaw</span>.<span class="f">textJWST</span>(<span class="s">&quot;t&quot;</span>, <span class="n">4</span>));
+  }
+  →  <span class="t">data</span>{{
+         {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+         {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+     }}
+
+  field   where      meaning
+  w       word       the word without punctuation
+  p · e   word       punctuation before · after (only <span class="k">if</span> there is any)
+  l       sentence   which language (<span class="s">&quot;en&quot;</span> · <span class="s">&quot;ko&quot;</span> …) · left out when unknown · also on a word whose language differs from its sentence
+  b       word       base form (라면을 → 라면) · only when it differs from w (no b = w is the base form)</code></pre>
+<h2 id="splitting-text">Splitting text</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">split</span>(<span class="s">&quot;t&quot;</span>, text);</code></td><td>split text into document t (one item · replaces t if it exists)</td></tr><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">addSplit</span>(<span class="s">&quot;t&quot;</span>, text);</code></td><td>add one item (empty text = empty item {} — item numbers keep matching row numbers)</td></tr><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">splitFile</span>(<span class="s">&quot;a.csv&quot;</span>, <span class="s">&quot;text&quot;</span>, <span class="s">&quot;a.jwst&quot;</span>);</code></td><td>the text column of a CSV → one item per row · name from the header row, or a number (2 = second column, for files without a header)<br>the separator (, ; tab) is found by itself · line breaks inside quotes are fine · UTF-8<br>abbreviations (Dr. · <code class="cmd"><span class="a">U</span>.<span class="f">S</span></code>.) and decimals (3.14) do not end a sentence · Chinese and Japanese have no spaces, so a sentence is one socket</td></tr></tbody></table></div>
+<h2 id="adding-fields">Adding fields</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">mark</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;lang, base&quot;</span>);</code></td><td>only the steps you name · always lang → base, whatever order you write</td></tr><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">mark</span>(<span class="s">&quot;t&quot;</span>, <span class="s">&quot;lang, base&quot;</span>, <span class="s">&quot;again&quot;</span>);</code></td><td>remove l · b and redo them (without it, existing fields stay — so do your corrections)</td></tr><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">markFile</span>(<span class="s">&quot;a.jwst&quot;</span>, <span class="s">&quot;b.jwst&quot;</span>, <span class="s">&quot;lang, base&quot;</span>);</code></td><td>big files: reads one item at a time into a new file (13 MB of memory for a 128 MB file)<br>the file gets its name only when finished, so stopping never leaves half a file · documents opened with openJWST are read only: use markFile<br>a sentence = a socket that holds words (sockets with a w field), so JWST you wrote yourself works too · unknown fields are left alone</td></tr></tbody></table></div>
+<h2 id="lang-which-language">lang: which language</h2>
+<pre class="code"><code>  <span class="a">nup</span>.<span class="f">lang</span>(<span class="s">&quot;text&quot;</span>)                              expression → <span class="s">&quot;en&quot;</span> · <span class="s">&quot;&quot;</span> when unknown
+  ko Korean · ja Japanese · zh Chinese · ru uk Russian, Ukrainian · el Greek · ar fa Arabic, Persian · he Hebrew · th Thai · hi Hindi: known from the letters
+  en English · fr French · es Spanish · it Italian · de German · pt Portuguese: judged per sentence (common words <span class="k">and</span> letter groups)
+      <span class="n">4</span> <span class="k">to</span> <span class="n">7</span> words: <span class="n">91</span> % right · <span class="n">6</span> % unknown · <span class="n">3</span> % wrong      <span class="n">8</span> words <span class="k">and</span> up: <span class="n">99</span> % right      <span class="n">3</span> words: <span class="n">76</span> % right · <span class="n">21</span> % unknown · <span class="n">3</span> % wrong
+      shorter than three words <span class="k">or</span> unclear: takes the language of the item&#x27;s other Latin-letter sentences <span class="k">if</span> they all agree, otherwise left out
+      other Latin-letter languages (Dutch, Turkish, Polish …) should come out unknown, but about one in three is written <span class="k">as</span> one of the six
+  Fix a wrong one with <span class="a">jaw</span>.<span class="f">setJWST</span>(<span class="s">&quot;t/1/2/l&quot;</span>, <span class="s">&quot;de&quot;</span>); — a later mark does <span class="k">not</span> overwrite it</code></pre>
+<h2 id="base-base-form">base: base form</h2>
+<div class="tbl reft"><table><tbody><tr class="txt"><td colspan="2">Korean: removes particles (only where the final consonant fits · 초반에는 → 초반) — 290 of 300 words sampled from movie reviews were right</td></tr><tr class="txt"><td colspan="2">modifier forms (좋은 · 하는) and words that merely end like a particle (고양이 · 결과) stay · verbs are not turned into their dictionary form</td></tr><tr><td class="cc"><code><span class="a">nup</span>.<span class="f">addWord</span>(<span class="s">&quot;먹방이, 완득이&quot;</span>);</code></td><td>words listed here are never cut (먹방이 stays · 먹방이가 → 먹방이) · call it before mark</td></tr><tr class="txt"><td colspan="2">English: only the possessive (wife&#x27;s → wife · it&#x27;s stays)      French, Italian: l&#x27;acteur → acteur   (needs the sentence&#x27;s l, so use it with lang)</td></tr></tbody></table></div>
+<h2 id="reading-in-a-loop">Reading in a loop</h2>
+<pre class="code"><code>  n = <span class="a">jaw</span>.<span class="f">nextJWST</span>(<span class="s">&quot;t/1/1&quot;</span>, <span class="n">0</span>);
+  <span class="k">loop</span> [n &gt; <span class="n">0</span>]{
+      <span class="a">jaw</span>.<span class="f">readJWST</span>(<span class="s">&quot;t/1/1/&quot;</span> + n + <span class="s">&quot;/w&quot;</span>) <span class="k">as</span> w;
+      <span class="k">if</span> [<span class="a">jaw</span>.<span class="f">hasJWST</span>(<span class="s">&quot;t/1/1/&quot;</span> + n + <span class="s">&quot;/b&quot;</span>)]{ <span class="a">jaw</span>.<span class="f">readJWST</span>(<span class="s">&quot;t/1/1/&quot;</span> + n + <span class="s">&quot;/b&quot;</span>) <span class="k">as</span> w; }
+      print(w);  n = <span class="a">jaw</span>.<span class="f">nextJWST</span>(<span class="s">&quot;t/1/1&quot;</span>, n);
+  }
+
+The letter-group table used <span class="k">to</span> tell languages apart is made from wordfreq <span class="n">3.1</span>.<span class="n">1</span> <span class="t">data</span> (Robyn Speer · CC BY-SA <span class="n">4.0</span>) — full sources in NOTICE <span class="k">and</span> runtime/src/text/<span class="a">lang_table</span>.<span class="f">h</span></code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

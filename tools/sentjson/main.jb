@@ -1,0 +1,40 @@
+// 문장 JSON 추출기 — 글을 문장 · 어절로 나눠 JSON 으로 (나중에 NeuronPlus 에 들어갈 기능)
+Use jawbreaker call jaw;
+Use c "lib/sentjson.c" call sj;
+
+run{
+    var string call text = "Dario Amodei ordered ramen and popcorn. The new trailer came out today!";
+
+    // 1. 글 → JSON 글자
+    var string call j = sj.extract(text);
+    print(sj.extractPretty(text));
+
+    // 2. JSON → 값으로 꺼내 쓰기
+    var compound call d = fromJson(j);
+    var compound call ss = d["sentences"];
+    var int call s = 1;
+    var int call i = 1;
+    loop [s <= ss.length]{
+        var compound call one = ss[s];
+        var compound call ws = one["words"];
+        print("문장 " + s + ": " + one["text"]);
+        i = 1;
+        loop [i <= ws.length]{
+            var compound call w = ws[i];
+            print("  " + w["i"] + "  " + w["word"] + "  (" + w["script"] + " · " + w["case"] + ")");
+            i = i + 1;
+        }
+        s = s + 1;
+    }
+
+    // 3. 파일로 저장
+    jaw.overWriteFile(j, "out/sentence.json");
+
+    // 4. 같은 글을 JWST 로 (문장 소켓 { 어절 소켓 { } }) — JSON 보다 훨씬 작음
+    jaw.setJWST("sent", sj.extractJwst(text));
+    var string call word;
+    jaw.readJWST("sent/1/4/w") as word;
+    print("JWST: 문장 " + jaw.countJWST("sent") + "개 · 첫 문장의 넷째 낱말 = " + word);
+    print(jaw.textJWST("sent"));
+    jaw.genJWST("out/sentence.jwst", "sent");
+}

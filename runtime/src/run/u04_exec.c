@@ -1,15 +1,18 @@
 /* run/u04_exec.c — 문장 실행 · 디버거 · 함수 부르기 (exec · seq · jdh_call)
  * run.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
 /* ---------- 문장 ---------- */
-static void slice(void) {
-    if ((++C.ops & 127) != 0) return;
+/* 빠른 길 (카운터 · 인라인) 과 느린 길 (시간 보기 · noinline) 을 나눔 — 느린 길은 128 번에 한 번 (docs/design/cgen-speed.md) */
+static void slice_slow(void) __attribute__((noinline));
+static inline void slice(void) { if (__builtin_expect((++C.ops & 127) != 0, 1)) return; slice_slow(); }
+static void slice_slow(void) {
     if (C.sync > 0) {
         if (perf_now() - C.syncStart > 8000) RT(C.syncNode, "값을 돌려주는 함수가 8초 넘게 끝나지 않습니다 (무한 반복?)");
         return;
     }
     if (rt_mono() - C.sliceT > 4) gil_yield();
 }
-void jbc_slice(void) { slice(); }   /* 컴파일된 함수 (cgen.c) 의 반복 — 8초 감시 */
+void jbc_slice(void) { slice(); }   /* 예전 cfn.c 용 (새로 만드는 C 는 jbc_tick) */
+void jbc_tick(void) { slice_slow(); }   /* 컴파일된 반복이 128 바퀴마다 (생성된 C 의 지역 카운터 · JBC_TICK) — 8초 감시 · 차례 넘기기 */
 int rt_frozen_env(Tk *tk, Env *env);
 /* ---- 디버거 (--debug · JawBreaker Dev.) — 웹 판의 makeDbg 와 같은 규칙
  *   표준 입력: 시작 전에 "bp <파일> <줄>" … 다음 "go" · 멈춘 뒤 "run" · "over" · "into" · "out" · "stop" · 언제든 "bp" · "unbp" · "clear"
@@ -127,8 +130,8 @@ int jbc_lset(int i, void *env, double ix, double x) {
 }
 static double *jbcMat(Node *a, void *env, double r, double c) {   /* 행렬 칸 (범위 밖 · 행렬 아님 = NULL) */
     Value *m = ev_ref(a, env); if (!m || m->k != V_MAT) return NULL;
-    if (!(r >= 1 && r <= m->u.m->r && c >= 1 && c <= m->u.m->c)) return NULL;
-    return &m->u.m->d[((int)r - 1) * m->u.m->c + (int)c - 1];
+    if (!(r >= 0 && r < m->u.m->r && c >= 0 && c < m->u.m->c)) return NULL;   /* 0 부터 */
+    return &m->u.m->d[(int)r * m->u.m->c + (int)c];
 }
 double jbc_mget(int i, void *env, double r, double c, int *ok) {
     if (!*ok) return 0;
@@ -205,6 +208,19 @@ int exec(Node *s, Env *env) {
     switch (s->k) {
     case N_USE: case N_LIB: case N_FUNC: case N_TYPE: return S_OK;
     case N_FASSIGN: {   /* 값.필드 = 식; — 식을 먼저 (식이 변수를 바꿀 수 있음) 그다음 자리를 찾음 */
+        if (s->a->cpx && JB_QMODE) {   /* 256 비트로 한쪽만 */
+            Value ve = ev(s->expr, env); if (ve.k != V_NUM && ve.k != V_QD && ve.k != V_BIG) { char *k = kind_txt(ve); RT(s->expr, "복소수의 부분에는 숫자를 넣습니다 (값: %s)", k); }
+            Q256 q = nQ(s->expr, ve); v_free(&ve); Value *p = ev_refw(s->a->a, env);
+            if (!p) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
+            if (p->k != V_CPX) { Q256 z[2]; cQv(NULL, *p, z, s->a->a); v_free(p); *p = v_cpxq(z[0], z[1]); }
+            cx_setq(p->u.cx, s->a->cpx - 1, q); return S_OK;
+        }
+        if (s->a->cpx) {   /* z.rl = 식; · z.im = 식; (복소수의 한쪽만 바꿈) */
+            double x = evn(s->expr, env); Value *p = ev_refw(s->a->a, env);
+            if (!p) RT(s, "값을 넣을 수 있는 변수가 아닙니다");
+            if (p->k != V_CPX) { double z[2]; cOf(*p, z, s->a->a); v_free(p); *p = v_cpx(z[0], z[1]); }
+            p->u.cx[s->a->cpx - 1] = x; return S_OK;
+        }
         Value v = dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->a->hasDims ? s->a->dims : NULL);
         Value *p = ev_refw(s->a, env);
         if (!p) { v_free(&v); RT(s, "값을 넣을 수 있는 변수가 아닙니다"); }
@@ -212,6 +228,13 @@ int exec(Node *s, Env *env) {
     }
     case N_VAR:
         if (s->pub) return S_OK;
+        if (s->dyn) {   /* var dynFunc call f(…): 새 매개변수 변수 (이미 있던 것은 그대로) · f 칸 = 동적 함수 표의 번호 */
+            for (int i = 0; i < s->nparams; i++) if (!s->dynOld[i]) env_def(env, s->params[i].name, s->params[i].ty, NULL, v_num(0));
+            if (NDYN == CAPDYN) { CAPDYN = CAPDYN ? CAPDYN * 2 : 16; DYN = jb_realloc(DYN, sizeof(DynFn) * CAPDYN); }
+            DYN[NDYN] = (DynFn){s, s->expr, env};
+            env_def(env, s->name, TY_DYN, NULL, v_num(NDYN++));
+            return S_OK;
+        }
         if (s->house) {   /* var house: 같은 이름 · 같은 형식이면 같은 자리를 다시 씀 (값 그대로 · 초기값은 처음 한 번) */
             if (!HOUSE) RT(s, "house 변수 '%s' 을(를) 만들기 전에 jaw.setVarHouse(공유 버퍼); 가 필요합니다", s->name);
             int r = s->ty == TY_MATRIX ? s->dims[0] : 1, c = s->ty == TY_MATRIX ? s->dims[1] : 1, hi = -1;
@@ -242,6 +265,10 @@ int exec(Node *s, Env *env) {
             sl->priv = 1; return S_OK;
         }
         if (isRec(s->ty)) { Value v = s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, NULL) : dflt(s->ty, s->dims); fnBind(&v, env); env_def(env, s->name, s->ty, NULL, v); return S_OK; }
+        if (s->info && s->info->inf) {   /* jaw.setInfinite 가 고른 int: 선언부터 무한 자릿수 */
+            Value v = s->expr ? chkd(ev(s->expr, env), s->expr) : v_num(0); Big *b = bOf(v, s->expr ? s->expr : s); v_free(&v);
+            Slot *sl = env_def(env, s->name, s->ty, NULL, bVal(b)); sl->inf = 1; return S_OK;
+        }
         env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
         return S_OK;
     case N_DSET: {   /* data.이름.setPart(시작, 끝, 값); — 장치에 귀속돼 있으면 먼저 풂 (그 순간의 바이트를 고침) */
@@ -284,6 +311,7 @@ int exec(Node *s, Env *env) {
     }
     case N_ASSIGN: {
         Slot *sl = slot_of(s->info, s->name, env, s);
+        if (s->ty == TY_DYN) { dynOf(sl, s)->body = s->expr; return S_OK; }   /* f = 식; — 식을 기억 (계산하지 않음) */
         {   /* s = s + "글자" (· 숫자 · 다른 변수): 그 자리에 이어 붙임 (매번 통째로 복사하지 않음) — 오른쪽이 부작용 없는 것일 때만 */
             Node *x = s->expr;
             if (x->k == N_BIN && x->op == '+' && x->ty == TY_STRING && !x->chk && x->a->k == N_ID && x->a->name == s->name && x->a->info == s->info && !x->a->chk
@@ -302,7 +330,11 @@ int exec(Node *s, Env *env) {
                 return S_OK;
             }
         }
-        if (numTy(sl->ty) && numTy(s->expr->ty) && !s->expr->chk && sl->v.k == V_NUM) {   /* 숫자 → 숫자 변수: 값을 만들지 않고 (dco · co 와 같은 변환) */
+        if (sl->inf) {   /* jaw.setInfinite 변수: 무한 자릿수로 받음 (float 은 소수점 아래 버림) */
+            Value v = chkd(ev(s->expr, env), s->expr); Big *b = bOf(v, s->expr); v_free(&v);
+            sl = slot_of(s->info, s->name, env, s); v_free(&sl->v); sl->v = bVal(b); return S_OK;
+        }
+        if (numTy(sl->ty) && numTy(s->expr->ty) && !s->expr->chk && !s->expr->big && sl->v.k == V_NUM) {   /* 숫자 → 숫자 변수: 값을 만들지 않고 (dco · co 와 같은 변환) */
             double x = evn(s->expr, env);
             sl = slot_of(s->info, s->name, env, s);
             sl->v.u.n = sl->ty == TY_INT ? i32(x) : sl->ty == TY_BIT ? (x != 0) : x; return S_OK;
@@ -350,9 +382,11 @@ int exec(Node *s, Env *env) {
             d = m->u.m->d; r = m->u.m->r; cc = m->u.m->c;
         }
         double vi = evn(s->b, env), vj = evn(s->c, env);
-        double v = chkd(ev(s->expr, env), s->expr).u.n;
+        Value ve = chkd(ev(s->expr, env), s->expr); double v = ve.k == V_QD ? q_tod(qd_of(ve)) : ve.u.n;
         if (s->a->k == N_OBJPROP) d = gfx_objmat(s->a, env, &r, &cc); else { m = ev_refw(s->a, env); d = m->u.m->d; }
         int k = ix(vi, r, "행", s) * cc + ix(vj, cc, "열", s);
+        if (JB_QMODE && s->a->k != N_OBJPROP && (ve.k == V_QD || (s->expr->k == N_NUM && !s->expr->cpx))) { Q256 q = nQ(s->expr, ve); v_free(&ve); m_setq(m->u.m, k, q); return S_OK; }   /* 256 비트 그림자 */
+        v_free(&ve);
         if (d[k] == v) return S_OK;
         double old = d[k]; d[k] = v;
         if (s->a->k == N_OBJPROP) gfx_eassign_obj(s->a, env, k, v, old);
@@ -380,6 +414,7 @@ int exec(Node *s, Env *env) {
         }
         else if (s->target == M_METH) r = methCall(s, env, NULL);
         else if (s->target == M_FNV) r = fnvRun(s, env, NULL);
+        else if (s->target == M_DYN) { Value v = dynCall(s, env); v_free(&v); r = S_OK; }
         else if (s->target == M_BELONG) r = gfx_belong(s, env);
         else if (s->target == M_GLM) r = S_OK;   /* glm.setGL(); 은 검사 때 정함 (P.gl) */
         else r = gfx_call(s, env);
@@ -417,6 +452,33 @@ static int methCall(Node *c, Env *env, Value *out) {
     for (int i = 0; i < np; i++) v_free(&av[i]);
     free(av); free(ids);
     return r;
+}
+/* dynFunc — f(값, …): 값을 모두 먼저 계산 → 매개변수 변수 (선언한 자리의 칸 · 이미 있던 변수면 그 변수) 에 넣음 → 몸통을 선언한 자리의 환경에서 계산
+ *   f() = 지금 매개변수 값 그대로 · 몸통은 선언한 곳에서 보이는 변수만 (검사기) 이라 그 환경에서 늘 찾음 */
+static DynFn *dynOf(Slot *sl, Node *at) {
+    int k = sl->v.k == V_NUM ? (int)sl->v.u.n : -1;
+    if (sl->ty != TY_DYN || k < 0 || k >= NDYN) RT(at, "'%s' 은(는) dynFunc 가 아닙니다", sl->name);
+    return &DYN[k];
+}
+/* advMath 기호 계산 (dfc · lim) 이 함수를 식으로 펼칠 때: 사용자 함수의 바탕 환경 · dynFunc 의 선언 · 지금 몸통 · 환경 */
+Env *rt_fn_base(Node *c, Env *env) { return c->tmod && c->tmod->isLib ? lib_env(c->tmod->name) : envRoot(env); }
+int rt_dyn_parts(Node *c, Env *env, Node **decl, Node **body, Env **denv) { DynFn *d = dynOf(slot_of(c->info, c->name, env, c), c); *decl = d->decl; *body = d->body; *denv = d->env; return d->body != NULL; }
+static __thread int dynDepth;
+static Value dynCall(Node *c, Env *env) {
+    DynFn *d = dynOf(slot_of(c->info, c->name, env, c), c);
+    Node *decl = d->decl; Env *de = d->env;
+    if (!d->body) RT(c, "dynFunc '%s' 에 아직 식이 없습니다 — %s = 식; 으로 넣습니다 (예: %s = %s * 2;)", c->name, c->name, c->name, decl->nparams ? decl->params[0].name : "1");
+    int np = c->args.n; Value av[32];
+    for (int i = 0; i < np; i++) av[i] = chkd(ev(c->args.v[i], env), c->args.v[i]);
+    for (int i = 0; i < np; i++) {
+        Param *p = &decl->params[i]; Slot *ps = slot_of_slow(p->info, p->name, de, NULL);
+        Value v = co(av[i], ps->ty); v_free(&av[i]); v_free(&ps->v); ps->v = v;
+    }
+    if (++dynDepth > 200) { dynDepth = 0; RT(c, "dynFunc '%s' 가 너무 깊게 서로 부릅니다 (200 단계) — 몸통이 자기 자신을 다시 부르는지 봅니다", c->name); }
+    Node *b = d->body;
+    Value r = chkd(ev(b, de), b); dynDepth--;
+    double x = r.k == V_NUM ? r.u.n : 0; v_free(&r);
+    return v_num(x);
 }
 /* 함수 형식 변수로 부르기 — 문장 (out = NULL · 기다리는 명령 가능) · 식 (out · 값 함수처럼 기다리지 못함) */
 static int fnvRun(Node *c, Env *env, Value *out) {

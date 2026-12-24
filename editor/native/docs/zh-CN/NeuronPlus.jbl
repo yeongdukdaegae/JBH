@@ -1,0 +1,63 @@
+// NeuronPlus — 语言分析内置库 (0.11.1) (只读说明书) · 把文字分成 JWST 插槽, 并给每个词加上栏位
+//   Use NeuronPlus call nup;
+//
+// ── 原理 ──
+//   文字 → 项 → 句子 → 词 (总是三层)。分析只是给词的插槽一个一个加栏位, 词的位置不会变
+//   结果留在 JWST 文档里, 所以用已经会的命令读: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   栏位    位置    意思
+//   w       词      单词 (去掉标点)
+//   p · e   词      前面的标点 · 后面的标点 (有才写)
+//   l       句子    哪种语言 ("en" · "ko" …) · 不知道就不写 · 与句子不同语言的词, 词上也写
+//   b       词      基本形 (라면을 → 라면) · 与 w 不同才写 (没有 b 就是 w)
+//
+// ── 分文字 ──
+//   nup.split("t", 文字);                        把文字分成文档 t (一项 · 已有 t 就替换)
+//   nup.addSplit("t", 文字);                     加一项 (空文字 = 空项 {} — 让编号与行号一致)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 的 text 列 → 一行一项 · 列用表头的名字或编号 (2 = 第二列 · 用于没有表头的文件)
+//                                                分隔符 (, ; 制表符) 自动判断 · 引号里可以换行 · UTF-8
+//       缩写 (Dr. · U.S.) 和小数点 (3.14) 不断句 · 中文 · 日文没有空格, 一句是一个插槽
+//
+// ── 加栏位 ──
+//   nup.mark("t", "lang, base");                 只做选的步骤 · 不管写的顺序, 总是 lang → base
+//   nup.mark("t", "lang, base", "again");        删掉 l · b 重做 (不写则已有的栏位不动 — 手工改的也保留)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     大文件: 一项一项读, 写成新文件 (128 MB 的文件只用 13 MB 内存)
+//       写完才改成正式名字, 中途停下也不会留下半个文件 · openJWST 打开的文档只能读, 请用 markFile
+//       句子 = 装着词 (有 w 栏的插槽) 的插槽 — 自己写的 JWST 也行 · 不认识的栏位不动
+//
+// ── lang: 哪种语言 ──
+//   nup.lang("文字")                              表达式 → "en" · 不知道是 ""
+//   ko 韩语 · ja 日语 · zh 中文 · ru uk 俄语 · 乌克兰语 · el 希腊语 · ar fa 阿拉伯语 · 波斯语 · he 希伯来语 · th 泰语 · hi 印地语 = 看字母就知道
+//   en 英 · fr 法 · es 西 · it 意 · de 德 · pt 葡 = 按整句判断 (常用词和字母片段)
+//       4 ~ 7 个词: 对 91 % · 不知道 6 % · 错 3 %      8 个词以上: 对 99 %      3 个词: 对 76 % · 不知道 21 % · 错 3 %
+//       少于三个词或不明确时, 同一项里其他拉丁字母的句子都是同一种语言就用它 · 否则不写
+//       六种以外的拉丁字母语言 (荷兰 · 土耳其 · 波兰 …) 本该是不知道, 但约三分之一会写成六种之一
+//   错了用 jaw.setJWST("t/1/2/l", "de"); 改 — 之后的 mark 不会覆盖
+//
+// ── base: 基本形 ──
+//   韩语: 去掉助词 (只去与收音相配的 · 초반에는 → 초반) — 从影评抽的 300 个词中 290 个正确
+//       좋은 · 하는 这类修饰形, 以及 고양이 · 결과 这类结尾像助词的词保持不动 · 动词不还原成原形
+//   nup.addWord("먹방이, 완득이");                 写在这里的词不会被切 (먹방이 不动 · 먹방이가 → 먹방이) · 要在 mark 之前
+//   英语: 只去所有格 (wife's → wife · it's 不动)      法 · 意: l'acteur → acteur   (需要句子的 l, 请和 lang 一起用)
+//
+// ── 循环读取 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// 判断语言用的字母片段表由 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 的资料制成 — 详细出处见 NOTICE 和 runtime/src/text/lang_table.h

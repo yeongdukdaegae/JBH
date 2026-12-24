@@ -17,10 +17,55 @@ jawbreaker	pow	func	(float.a=0, float.b=0)	pow($00, 0)	pow(a, b) = a の b 乗
 jawbreaker	ln	func	(float.x=0)	ln($00)	自然対数 (0 より大きい値)
 jawbreaker	log10	func	(float.x=0)	log10($00)	常用対数 (0 より大きい値)
 jawbreaker	abs	func	(float.x=0)	abs($00)	絶対値
+jawbreaker	revMatrix	func	(matrix.m=[])	revMatrix([$0])	逆行列 (正方行列)
+jawbreaker	luOf	func	(matrix.m=[])	luOf([$0])	LU 分解 → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m=[])	qrOf([$0])	QR 分解 → ["Q", "R"] (行 ≥ 列)
+jawbreaker	svdOf	func	(matrix.m=[])	svdOf([$0])	特異値分解 → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m=[])	rank([$0])	階数 (独立な行の数)
+jawbreaker	cond	func	(matrix.m=[])	cond([$0])	条件数 (σ最大/σ最小 · 大きいほど誤差に敏感)
+jawbreaker	pinv	func	(matrix.m=[])	pinv([$0])	擬似逆行列 (正方でなくてもよい)
+jawbreaker	determinant	func	(matrix.m=[])	determinant([$0])	行列式 (正方行列)
+jawbreaker	eigenValues	func	(matrix.m=[])	eigenValues([$0])	固有値 (実対称行列 · 小さい順 · matrix[1, n])
+jawbreaker	eigenVector	func	(matrix.m=[])	eigenVector([$0])	固有ベクトル (k 列 = k 番目の固有値 · 長さ 1)
+jawbreaker	isSymmetric	func	(matrix.m=[])	isSymmetric([$0])	対称行列か (bit)
+jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	固有値 (任意の実正方行列 · comp のリスト · 実部の小さい順)
+jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	x で微分した値 (今の x · 式のまま微分 · 結果は関数として使える)
+jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	極限 (x = c · inf · -inf · 2 方向は同じときだけ)
+jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	f(x) = 0 となる x (x = 開始値 · x = a, b 区間 · 最後の桁まで)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	f(x) が最小になる x (x = 開始値から下る · x = a, b 区間で一番低い所)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	f(x) が最大になる x (x = 開始値から上る · x = a, b 区間で一番高い所)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	区間の極値 [[x, f(x), 種類], …] (-1 最小 · 1 最大 · 0 平らな変曲点)
+jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	定積分 ∫[a, b] f(x) dx (inf · -inf も · 端で無限大でも · 途切れで分ける) · itg(f) 不定積分 · itg(f, x = a) = ∫[a, x] · itg(f(z), z = 経路) 複素経路積分 (直線 · [点] · circle(c, r) · arc(c, r, 開始角, 終了角)) · z = g(t), t = 開始, 終了 任意の曲線
+jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	面積 ∫|f| (下側も +) · area(f, g, x = a, b) 2 曲線の間 · area(f, g) 囲む面積
+jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	テイラー多項式 (c で · 次数 n · 式は avM.formula)
+jawbreaker	tagn	func	(float.expr=0, float.x=0)	tagn($0, x = 1)	接線 (その点での 1 次式 · 式は avM.formula)
+jawbreaker	tagnVal	func	(float.expr=0, float.x=0)	tagnVal($0, x = 1)	接線の傾き (x = c を省くと今の x で)
+jawbreaker	ode	func	(float.expr=0, float.t=0, float.t1=0, float.y=0)	ode($0, t = 0, 1, y = 1)	微分方程式 dy/dt = f(t, y) の y(終わり) (適応刻み · 約 1e-13)
+jawbreaker	odeSystem	func	(list.exprs=[], float.vars=0, float.t=0, float.t1=0, int.steps=0)	odeSystem([$0], y = 0, t = 0, 1, 10)	連立微分方程式 → [[t, y1, …], …] (変数 = 初期値 · 刻み数)
+jawbreaker	compEigenVector	func	(matrix.m=[], int.k=1)	compEigenVector($0, 1)	k 番目の固有値の固有ベクトル (comp のリスト · 長さ 1)
+jawbreaker	setMatrixRow	func	(int.rows=0, string.name="name")	setMatrixRow($00, "name");	行列の行数を実行中に決める (宣言した行が 0 のとき)
+jawbreaker	setMatrixColumn	func	(int.cols=0, string.name="name")	setMatrixColumn($00, "name");	行列の列数を実行中に決める (宣言した列が 0 のとき)
+jawbreaker	setInfinite	func	(string.name="name")	setInfinite("$0name");	int 変数を桁数制限のない整数に (普通の int は 32 ビット)
 jawbreaker	floor	func	(float.x=0)	floor($00)	切り捨て → int
 jawbreaker	ceil	func	(float.x=0)	ceil($00)	切り上げ → int
 jawbreaker	round	func	(float.x=0)	round($00)	四捨五入 → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	桁数 (整数部分) → int
+jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n 乗根 (負の数の奇数乗根は実数 · dfc · lim でも)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	勾配 → [∂f/∂x, ∂f/∂y, …] (偏微分 1 つは dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	和 Σ (端に inf · ゆっくり減っても加速 · 発散はエラー · 複素数の項も)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	積 Π (端に inf も)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	ガンマ関数 (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	ディガンマ ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	ポリガンマ (ψ の n 階導関数)
+jawbreaker	erf	func	(float.x=0)	erf($0)	誤差関数
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (大きい x でも正確)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	双曲線関数 (複素数も)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	双曲線関数 (複素数も)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	双曲線関数 (複素数も)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	逆双曲線関数
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	逆双曲線関数
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	逆双曲線関数
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	2 つのうち小さい値
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	2 つのうち大きい値
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = a 以上 b 未満のランダムな浮動小数点数
@@ -48,6 +93,11 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (16 進数 64 文字)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	安全な乱数で作る 16 進数 n 文字 (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	今の run の id (run call の名前 · なければ固定の16進数 xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	JWST のソケット数 (id/1 = その中の数)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	その場所が JWST にあれば 1
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	入れてあるものやソケット一つ ("id/1") を JWST の文で (indent = 字下げの幅 · 省くと詰めて書く)
+jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	次にあるソケットの番号 (なければ 0 · 欠番を飛ばす)
+jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	#id を番号の場所に ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	run の状態: 0 実行中 · 1 凍結 · 2 終了 ("id.オブジェクト" = そのオブジェクトの run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · 共有バッファ (jaw.share) を変数の家に — var house 変数 · C · Python · JS が同じメモリ (一度だけ)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	共有バッファ (0 で埋める · サイズ固定 · C jb_buf · Python memoryview · JS ArrayBuffer とコピーなしで同じメモリ)
@@ -122,6 +172,15 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · keyPu
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · 値を JSON として保持 (compound など何でも · その時点のコピー)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · 保持した JSON をファイルに保存
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · JSON ファイルを compound 変数に読み込む
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · JWST 自動作成 — 項目を後ろに足す (%変数% の特殊文字は自動で包む)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · JWST の文を id で入れる
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · JWST ファイルを id に読み込む
+jawbreaker	openJWST	builtin	(string.path="path", string.id="id")	openJWST("$0path.jwst", "id");	jawbreaker · JWST ファイルを入れずに開き、項目を一つずつ読む (大きなファイル用 · 読むだけ)
+jawbreaker	closeJWST	builtin	(string.id="id")	closeJWST("$0id");	jawbreaker · openJWST で開いた JWST ファイルを閉じる
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · 入れてある JWST をファイルに保存 (indent = 字下げの幅 · 省くと詰めて書く)
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · JWST の値を読む (型を省くと変数の型)
+jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · JWST のソケットや欄を消す (ほかの番号はそのまま)
+jawbreaker	packJWST	builtin	(string.place="id")	packJWST("$0id");	jawbreaker · JWST のソケット番号を 1 から振り直す
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data 変数")	copyFileData("$0");	jawbreaker · プロジェクトのファイルのバイトを data 変数に入れる
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · 値のバイトでファイルを上書き (genJson と同じ場所)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data 変数")	openExFile("$0") as ("");	jawbreaker · 外部ファイルを開く (選択ウィンドウ · "png|jpg" · パスは EXE のみ · 種類の検査)
@@ -186,6 +245,109 @@ Store	keysRange	builtin	(string.collection="collection", int.start=1, int.count=
 Store	itemAt	builtin	(string.collection="collection", int.number=-1) as ("변수")	itemAt("$0", -1);	Store · 積んだもの 1 つ (-1 = 最後 · なければ既定値)
 Store	update	builtin	(string.collection="collection", string.key="key", string.name="name", any.value=0)	update("$0collection", "key", "name", 0);	Store · [[名前, 値], …] の値の 1 項目だけ変更
 Store	flush	builtin	(string.collection="collection")	flush("$0");	Store · 確実にディスクへ (EXE)
+Neuron	loss	func	(string.model="model") → float	loss("$0")	Neuron · 平均損失 (最後の世代 · 小さいほどよく合う)
+Neuron	accuracy	func	(string.model="model") → float	accuracy("$0")	Neuron · データで当たった割合 (0 〜 1 · linear は 0)
+Neuron	classify	func	(string.model="model", any.input=[]) → int	classify("$0", [])	Neuron · 予測した番号 (softmax = 1 から · sigmoid 1 つ = 0 · 1)
+Neuron	dataCount	func	(string.model="model") → int	dataCount("$0")	Neuron · 集めたデータ数
+Neuron	epochCount	func	(string.model="model") → int	epochCount("$0")	Neuron · これまでに学んだ世代数
+Neuron	setModel	builtin	(string.model="model", list.sizes=[2, 8, 1], string.hidden="tanh", string.output="sigmoid")	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · モデルを作る (層の大きさ · 隠れ層の活性化 relu · tanh · sigmoid · 出力 sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model="model", any.input=[], any.answer=0)	addData("$0", [], 0);	Neuron · データを入れる (入力 · 正解)
+Neuron	clearData	builtin	(string.model="model")	clearData("$0");	Neuron · データをすべて消す
+Neuron	setLearnRate	builtin	(string.model="model", float.rate=0.01)	setLearnRate("$0", 0.01);	Neuron · 学習率 (既定 0.01)
+Neuron	setBatch	builtin	(string.model="model", int.size=32)	setBatch("$0", 32);	Neuron · ミニバッチの大きさ (既定 32)
+Neuron	setSeed	builtin	(int.seed=0)	setSeed($00);	Neuron · 乱数の種 (同じなら同じ結果)
+Neuron	train	builtin	(string.model="model", int.epochs=100)	train("$0", 100);	Neuron · 集めたデータでその世代数だけ学ぶ
+Neuron	predict	builtin	(string.model="model", any.input=[]) as ("変数")	predict("$0", []) as ("out");	Neuron · 予測 (list · compound = 出力すべて · float = 最初の出力)
+Neuron	exportModel	builtin	(string.model="model") as ("変数")	exportModel("$0") as ("s");	Neuron · モデル → JSON 文字列
+Neuron	importModel	builtin	(string.model="model", string.text=s)	importModel("$0", s);	Neuron · JSON 文字列 → モデル
+Neuron	removeModel	builtin	(string.model="model")	removeModel("$0");	Neuron · モデルを消す
+Neuron	valLoss	func	(string.model="model") → float	valLoss("$0")	Neuron · 検証データの平均損失 (最後の世代 · なければ -1)
+Neuron	metric	func	(string.model="model", string.name="r2", string.set="val") → float	metric("$0", "r2", "val")	Neuron · 指標 — loss · mse · rmse · mae · r2 · accuracy · coverage · width (区間) / train · val · all (元の単位)
+Neuron	coef	func	(string.model="model", string.term="x1", string.what="p") → float	coef("$0", "x1", "p")	Neuron · 回帰の項 1 つの値 — coef · se · t · p · lo · hi
+Neuron	isStopped	func	(string.model="model") → bit	isStopped("$0")	Neuron · 早期終了で止まっていれば 1
+Neuron	loadCsv	builtin	(string.model="model", string.path="data.csv", any.inputCols="x1, any.answerCols=x2")	loadCsv("$0", "data.csv", "x1, x2");	Neuron · CSV を読み込む (列 = "名前,名前" · [番号, …] · ヘッダー自動 · 空欄 · NA の行は飛ばす)
+Neuron	predictCsv	builtin	(string.model="model", string.path="path", any.inputCols=0, string.outPath="outPath")	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · CSV の各行を予測して pred 列を付けて書く · アンサンブルなら pred_lo · pred_hi も
+Neuron	setNormalize	builtin	(string.model="model", bit.on=true)	setNormalize("$0", true);	Neuron · 正規化のオン / オフ (既定オン · 入力と linear の正解)
+Neuron	setValidation	builtin	(string.model="model", float.ratio=0.2)	setValidation("$0", 0.2);	Neuron · 検証の割合 (0 〜 0.9 · 混ぜて分ける)
+Neuron	setL2	builtin	(string.model="model", float.strength=0.0001)	setL2("$0", 0.0001);	Neuron · L2 正則化の強さ (重みを小さく · 0 = オフ)
+Neuron	setEarlyStop	builtin	(string.model="model", int.patience=20)	setEarlyStop("$0", 20);	Neuron · 検証損失がその世代数よくならなければ止めて最良の重みに戻す
+Neuron	history	builtin	(string.model="model") as ("compound 変数")	history("$0") as ("h");	Neuron · 学習の記録 [[世代, 損失, 検証損失], …]
+Neuron	setEnsemble	builtin	(string.model="model", int.members=5)	setEnsemble("$0", 5);	Neuron · メンバー数 (2 ~ 50 · 0 = オフ) · ブートストラップアンサンブル → 予測区間
+Neuron	setInterval	builtin	(string.model="model", float.level=0.95)	setInterval("$0", 0.95);	Neuron · 予測区間の水準 (既定 0.95)
+Neuron	crossValidate	builtin	(string.model="model", int.folds=5, int.epochs=300) as ("compound 変数")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k 分割交差検証 → [["r2", 平均], ["r2Sd", 標準偏差], …] (元のモデルはそのまま)
+Neuron	predictInterval	builtin	(string.model="model", any.input=[]) as ("list 変数")	predictInterval("$0", []) as ("pi");	Neuron · 予測区間 [平均, 下, 上] (linear + アンサンブル)
+Neuron	setRegression	builtin	(string.model="model", int.inputs=1, int.degree=2)	setRegression("$0", 1, 2);	Neuron · 回帰 (最小二乗) · 入力数 · 次数 (1 直線 · 2 曲線 · ~5) · nn.train("m", 1) で当てはめ
+Neuron	setInteraction	builtin	(string.model="model", bit.on=1)	setInteraction("$0", 1);	Neuron · 回帰に交互作用項 x_i*x_j (1 = オン)
+Neuron	setRobust	builtin	(string.model="model", bit.on=1)	setRobust("$0", 1);	Neuron · 回帰の頑健標準誤差 HC3 (1 = オン)
+Neuron	summary	builtin	(string.model="model") as ("compound 変数")	summary("$0") as ("s");	Neuron · 回帰の結果 → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model="model", string.input="x1") as ("list 変数")	optimum("$0", "x1") as ("o");	Neuron · 2次回帰の頂点 [x*, 下, 上, 標準誤差, 1 最大 · -1 最小]
+Neuron	meanInterval	builtin	(string.model="model", any.input=[]) as ("list 変数")	meanInterval("$0", []) as ("ci");	Neuron · 平均の信頼区間 [平均, 下, 上] (回帰 · アンサンブル)
+Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0", "group");	Neuron · 分割 — random · group (グループごと) · time (順番に) · auto
+Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 続く addData のグループ ("" = なし)
+Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv がこの列をグループとして読む
+Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 変数")	importance("$0", "val", 10) as ("imp");	Neuron · 順列重要度 → [["names", …], ["increase", …], ["sd", …]] (データ · 回数)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · 言語分析 · どの言語か ("en" · "ko" … · 不明なら "")
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · 文章を文 · 語に分けて JWST 文書に (項目一つ · あれば置き換え)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · 文章を一つ分けて文書に項目として足す
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · CSV の一列を分けて JWST ファイルに (一行 = 項目一つ · 列の名前か番号)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 語ごとに欄を足す ("lang" 言語 · "base" 基本形 · 最後に "again" = やり直し)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 大きな JWST ファイルに欄を足して新しいファイルに (項目一つずつ · 最後に "again" = やり直し)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 助詞を取らない単語を足す ("고양이, 떡볶이")
+advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · この行から数学機能 (solve · lim · dfc · taylor · ode · A \ b) を quatro (256 ビット · 約 71 桁) で — 元に戻せない
+advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
+advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 複素平面を消す
+Graphite	setGrid	builtin	(string.plane="plane", float.step=1)	setGrid("$0", 1);	Graphite · 目盛り間隔 (100 ピクセル = 1 間隔 · 5 間隔ごとに太線)
+Graphite	setGridAxis	builtin	(string.plane="plane", float.re=1, float.im=1)	setGridAxis("$0", 1, 1);	Graphite · 軸ごとの目盛り間隔 (横 = 実軸 · 縦 = 虚軸)
+Graphite	setZoom	builtin	(string.plane="plane", float.zoom=1)	setZoom("$0", 1);	Graphite · ウィンドウの拡大率 (2 = 2 倍 · 縮小で目盛りが粗く)
+Graphite	setVector	builtin	(list.from=[0, 0], list.to=[1, 1], string.id="id", string.plane="p", color.color="#ffffff")	setVector([0, 0], [1, 1], "$0", "p", "#ffffff");	Graphite · ベクトル (矢印) · 色は省略可
+Graphite	removeVector	builtin	(string.plane="plane", string.id="v")	removeVector("$0", "v");	Graphite · ベクトルを消す
+Graphite	clearVectors	builtin	(string.plane="plane")	clearVectors("$0");	Graphite · ベクトルをすべて消す
+Graphite	setPath	builtin	(string.plane="p", string.id="id", path.z, color.color="#ffffff")	setPath("p", "$0", z = circle(0, 1), "#ffffff");	Graphite · 経路 (矢印 = 向き · itg と同じ z = circle · arc · [点]) · 色は省略可
+Graphite	removePath	builtin	(string.plane="p", string.id="id")	removePath("p", "$0");	Graphite · 経路を 1 つ消す
+Graphite	clearPaths	builtin	(string.plane="plane")	clearPaths("$0");	Graphite · 経路をすべて消す
+Graphite	hasVector	builtin	(string.plane="plane", string.id="v")	hasVector("$0", "v")	Graphite · ベクトルがあれば 1 (bit)
+Graphite	vectorCount	builtin	(string.plane="plane")	vectorCount("$0")	Graphite · ベクトルの数 (int)
+Graphite	pathCount	builtin	(string.plane="plane") → int	pathCount("$0")	Graphite · 経路の数
+Graphite	zoom	builtin	(string.plane="plane")	zoom("$0")	Graphite · 今の拡大率 (float)
+Graphite	setFuncDisplayed	builtin	(string.plane="plane", float.axisY=0)	setFuncDisplayed("$0", axisY=x * x);	Graphite · 関数のグラフ (axisY=f(x, a) · x は横軸 · 不連続で切る)
+Graphite	clearFuncs	builtin	(string.plane="plane")	clearFuncs("$0");	Graphite · グラフをすべて消す
+advMath	isContinuous	builtin	(float.axisY=0, float.x0=0)	isContinuous(axisY=$0, 0)	advMath · x0 で連続なら 1 (bit)
+Graphite	funcCount	builtin	(string.plane="plane")	funcCount("$0")	Graphite · グラフの数 (int)
+Graphite	setDomainColor	builtin	(string.plane="plane", comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · ドメインカラーリング (色相 = 偏角 · 明るさ = |w| · 3 番目 = セル px)
+Graphite	clearDomainColor	builtin	(string.plane="plane")	clearDomainColor("$0");	Graphite · ドメインカラーリングを消す
+Graphite	domainColorAt	builtin	(string.plane="plane", comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · その点の色 "#rrggbb" (string)
+advMath	formula	builtin	(float.expr=0)	formula($00)	advMath · 式を文字で (dfc · lim も)
+advMath	coefs	builtin	(float.expr=0)	coefs($00)	advMath · 多項式の係数リスト (高い次数から)
+Graphite	showCompCoord	builtin	(string.plane="plane")	showCompCoord("$0");	Graphite · 平面を専用ウィンドウに表示 (DisPlayer なし · 変化時のみ再描画)
+Graphite	hideCompCoord	builtin	(string.plane="plane")	hideCompCoord("$0");	Graphite · 平面のウィンドウを閉じる
+advMath	setPoint	builtin	(string.plane="plane", string.name="A", comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · 点を置く (同じ名前なら移動)
+advMath	removePoint	builtin	(string.plane="plane", string.name="A")	removePoint("$0", "A");	advMath · 点を消す
+advMath	clearPoints	builtin	(string.plane="plane")	clearPoints("$0");	advMath · 点をすべて消す
+advMath	mapPoints	builtin	(string.plane="plane", string.op="mul", comp.w)	mapPoints("$0", "mul", 2);	advMath · すべての点を写像 — add · mul · pow · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane="plane", float.degrees=90, comp.center)	rotatePoints("$0", 90, 0);	advMath · すべての点を中心のまわりに回転 (度)
+advMath	mobiusPoints	builtin	(string.plane="plane", comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · メビウス変換 (az + b) / (cz + d)
+advMath	setField	builtin	(string.plane="plane", list.reRange=[-2, 1], list.imRange=[-1.5, 1.5], list.cells=[300, 200])	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · 格子 [実部範囲] [虚部範囲] [横, 縦のマス]
+advMath	fillField	builtin	(string.plane="plane", string.kind="mandelbrot", any.param=100)	fillField("$0", "mandelbrot", 100);	advMath · マスごとに計算 — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportField	builtin	(string.plane="plane", string.path="out/grid.csv")	exportField("$0", "out/grid.csv");	advMath · 格子を CSV に (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane="plane", string.name="A") → comp	point("$0", "A")	advMath · 点の位置 (comp)
+advMath	pointCount	func	(string.plane="plane") → int	pointCount("$0")	advMath · 点の数
+advMath	hasPoint	func	(string.plane="plane", string.name="A") → bit	hasPoint("$0", "A")	advMath · その点があるか
+advMath	dist	func	(string.plane="plane", string.a="A", string.b="B") → float	dist("$0", "A", "B")	advMath · 2 点間の距離 |a − b|
+advMath	angle	func	(string.plane="plane", string.name="A") → float	angle("$0", "A")	advMath · 点の偏角 (度 · −180 ~ 180)
+advMath	fieldAt	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldAt("$0", 0, 0)	advMath · マスの計算値 f(z)
+advMath	fieldCount	func	(string.plane="plane", int.x=0, int.y=0) → int	fieldCount("$0", 0, 0)	advMath · マスの反復回数 (mandelbrot · julia · newton)
+advMath	fieldZ	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldZ("$0", 0, 0)	advMath · マスの位置 z
+advMath	fieldWidth	func	(string.plane="plane") → int	fieldWidth("$0")	advMath · 格子の横のマス数
+advMath	fieldHeight	func	(string.plane="plane") → int	fieldHeight("$0")	advMath · 格子の縦のマス数
+advMath	roots	func	(list.coefficients=[1, 0, ]) → list	roots([1, 0, $0])	advMath · 多項式の根 (係数は高い次数から · comp のリスト)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) 留数 (小さな円の積分 / 2πi · 極の位数を問わず · 真性特異点も)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = 閉じた経路) 内側の (零点 − 極) の数 (偏角の原理 · circle · 360° arc · 始点 = 終点の折れ線)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · 共役複素数
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · 偏角 (度)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · 複素指数 e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · 複素対数 (主値)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · 複素平方根 (主値)
+advMath	polar	func	(float.r=0, float.degrees=90) → comp	polar($0, 90)	advMath · 極形式 → 複素数 r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers=0)	host($00);	Locmitt · ホスト · シリアル番号の部屋を開く (EXE · APK)
 Locmitt	join	builtin	(string.serial="serial")	join("$0");	Locmitt · シリアル番号で入る
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · ホスト · 部屋コード (10 文字)
@@ -242,7 +404,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · このプロジェ�
 DisPlayer	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · オブジェクトを作成または上書き · 位置は中心
 DisPlayer	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · サイズ変更 · obj.Xscale / obj.Yscale = 現在の値
 DisPlayer	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · 位置変更 · obj.Xpos / obj.Ypos = 現在の値
-DisPlayer	getVar	func	(string.id="id", string.name="coord") as 変数	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[1, 2]" を変数に取り出す
+DisPlayer	getVar	func	(string.id="id", string.name="coord") as 変数	getVar("$0", "coord") as ;	DisPlayer · coord · scale · color · "scale[0, 1]" を変数に取り出す
 DisPlayer	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · ms かけて [x, y] へ移動 (終わるまで待つ · for を省くと即座に)
 DisPlayer	moveEase	func	(string.id="id", [float.posX=0, float.posY=0], int.type=1) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · 曲線を選んで [x, y] へ移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · 待つ)
 DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · 文字オブジェクト · 内容は obj.id.Text で変更 · 縁取りは true/false
@@ -351,7 +513,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · このプロジェク�
 obJector	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · オブジェクトを作成または上書き · 位置は中心
 obJector	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · サイズ変更 · obj.Xscale / obj.Yscale = 現在の値
 obJector	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · 位置変更 · obj.Xpos / obj.Ypos = 現在の値
-obJector	getVar	func	(string.id="id", string.name="coord") as 変数	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[1, 2]" を変数に取り出す
+obJector	getVar	func	(string.id="id", string.name="coord") as 変数	getVar("$0", "coord") as ;	obJector · coord · scale · color · "scale[0, 1]" を変数に取り出す
 obJector	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · ms かけて [x, y] へ移動 (終わるまで待つ · for を省くと即座に)
 obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · 文字オブジェクト · 内容は obj.id.Text で変更 · 縁取りは true/false
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下
@@ -569,6 +731,13 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
+@lib	NeuronPlus	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

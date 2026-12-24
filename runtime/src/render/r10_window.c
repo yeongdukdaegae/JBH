@@ -511,6 +511,7 @@ void rd_poll(void) {
         int got = SDL_PollEvent(&e);
         if (FL_ON > 0) { hs = perf_now(); RD_PIN[1] += hs - t0; }
         if (!got) break;
+        if (avm_event(&e)) continue;   /* advMath 복소평면 창의 입력 (advmath.c) */
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */

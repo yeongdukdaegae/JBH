@@ -17,10 +17,55 @@ jawbreaker	pow	func	(float.a=0, float.b=0)	pow($00, 0)	pow(a, b) = a to the powe
 jawbreaker	ln	func	(float.x=0)	ln($00)	natural log (value above 0)
 jawbreaker	log10	func	(float.x=0)	log10($00)	base-10 log (value above 0)
 jawbreaker	abs	func	(float.x=0)	abs($00)	absolute value
+jawbreaker	revMatrix	func	(matrix.m=[])	revMatrix([$0])	inverse matrix (square)
+jawbreaker	luOf	func	(matrix.m=[])	luOf([$0])	LU decomposition → ["L", "U", "P"] (P a = L U)
+jawbreaker	qrOf	func	(matrix.m=[])	qrOf([$0])	QR decomposition → ["Q", "R"] (rows ≥ columns)
+jawbreaker	svdOf	func	(matrix.m=[])	svdOf([$0])	singular value decomposition → ["U", "S", "V"]
+jawbreaker	rank	func	(matrix.m=[])	rank([$0])	rank (number of independent rows)
+jawbreaker	cond	func	(matrix.m=[])	cond([$0])	condition number (σmax/σmin · larger = more sensitive to error)
+jawbreaker	pinv	func	(matrix.m=[])	pinv([$0])	pseudo-inverse (any shape)
+jawbreaker	determinant	func	(matrix.m=[])	determinant([$0])	determinant (square matrix)
+jawbreaker	eigenValues	func	(matrix.m=[])	eigenValues([$0])	eigenvalues (real symmetric matrix · smallest first · matrix[1, n])
+jawbreaker	eigenVector	func	(matrix.m=[])	eigenVector([$0])	eigenvectors (column k = k-th eigenvalue · length 1)
+jawbreaker	isSymmetric	func	(matrix.m=[])	isSymmetric([$0])	whether the matrix is symmetric (bit)
+jawbreaker	compEigenValues	func	(matrix.m=[])	compEigenValues([$0])	eigenvalues (any real square matrix · list of comp · smallest real part first)
+jawbreaker	dfc	func	(float.expr=0, int.order=0)	dfc($00, 0)	derivative with respect to x (at the current x · symbolic · usable as a function)
+jawbreaker	lim	func	(float.expr=0, float.x=0)	lim($0, x = inf)	limit (x = c · inf · -inf · two directions only if equal)
+jawbreaker	solve	func	(float.expr=0, float.x=0)	solve($0, x = 1)	x where f(x) = 0 (x = start value · x = a, b interval · to the last digit)
+jawbreaker	minimize	func	(float.expr=0, float.x=0)	minimize($0, x = 0, 1)	x where f(x) is lowest (x = start, goes downhill · x = a, b lowest on the interval)
+jawbreaker	maximize	func	(float.expr=0, float.x=0)	maximize($0, x = 0, 1)	x where f(x) is highest (x = start, goes uphill · x = a, b highest on the interval)
+jawbreaker	critPoints	func	(float.expr=0, float.a=0, float.b=1)	critPoints($0, x = 0, 1)	extrema on the interval [[x, f(x), kind], …] (-1 minimum · 1 maximum · 0 flat inflection)
+jawbreaker	itg	func	(float.expr=0, float.x=0, float)	itg($0, x = 0, 1)	definite integral ∫[a, b] f(x) dx (inf · -inf allowed · infinite at an end is fine · splits at breaks) · itg(f) indefinite · itg(f, x = a) = ∫[a, x] · itg(f(z), z = path) complex path integral (line · [points] · circle(c, r) · arc(c, r, start, end)) · z = g(t), t = start, end any curve
+jawbreaker	area	func	(float.expr=0, float.x=0, float)	area($0, x = 0, 1)	area ∫|f| (below the axis counts as +) · area(f, g, x = a, b) between two curves · area(f, g) enclosed area
+jawbreaker	taylor	func	(float.expr=0, float.x=0, int.n=0)	taylor($0, x = 0, 5)	Taylor polynomial (at c · degree n · expression via avM.formula)
+jawbreaker	tagn	func	(float.expr=0, float.x=0)	tagn($0, x = 1)	tangent line (first-degree at that point · expression via avM.formula)
+jawbreaker	tagnVal	func	(float.expr=0, float.x=0)	tagnVal($0, x = 1)	tangent slope (without x = c, at the current x)
+jawbreaker	ode	func	(float.expr=0, float.t=0, float.t1=0, float.y=0)	ode($0, t = 0, 1, y = 1)	y(end) of the ODE dy/dt = f(t, y) (adaptive steps · about 1e-13)
+jawbreaker	odeSystem	func	(list.exprs=[], float.vars=0, float.t=0, float.t1=0, int.steps=0)	odeSystem([$0], y = 0, t = 0, 1, 10)	system of ODEs → [[t, y1, …], …] (var = initial value · steps)
+jawbreaker	compEigenVector	func	(matrix.m=[], int.k=1)	compEigenVector($0, 1)	eigenvector of the k-th eigenvalue (list of comp · length 1)
+jawbreaker	setMatrixRow	func	(int.rows=0, string.name="name")	setMatrixRow($00, "name");	set a matrix row count at run time (declared rows 0)
+jawbreaker	setMatrixColumn	func	(int.cols=0, string.name="name")	setMatrixColumn($00, "name");	set a matrix column count at run time (declared columns 0)
+jawbreaker	setInfinite	func	(string.name="name")	setInfinite("$0name");	make an int variable an integer with no digit limit (normal int is 32-bit)
 jawbreaker	floor	func	(float.x=0)	floor($00)	round down → int
 jawbreaker	ceil	func	(float.x=0)	ceil($00)	round up → int
 jawbreaker	round	func	(float.x=0)	round($00)	round → int
 jawbreaker	digits	func	(float.x=0)	digits($00)	digit count (integer part) → int
+jawbreaker	rt	func	(float.x=0, float.n=3)	rt($0, 3)	n-th root (odd roots of negatives are real · also in dfc · lim)
+jawbreaker	grad	func	(float.expr=0, float.x=0)	grad($0, x, y)	gradient → [∂f/∂x, ∂f/∂y, …] (a single partial is dfc(f, y))
+jawbreaker	sum	func	(float.expr=0, int.n=1, int)	sum($0, n = 1, inf)	sum Σ (inf as end · slow series accelerated · divergence is an error · complex terms too)
+jawbreaker	prod	func	(float.expr=0, int.n=1, int)	prod($0, n = 1, inf)	product Π (inf as end too)
+jawbreaker	gamma	func	(float.x=5)	gamma($0)	gamma function (gamma(n + 1) = n!)
+jawbreaker	lnGamma	func	(float.x=5)	lnGamma($0)	ln|Γ(x)|
+jawbreaker	digamma	func	(float.x=1)	digamma($0)	digamma ψ = Γ′/Γ
+jawbreaker	polygamma	func	(int.n=1, float.x=1)	polygamma(1, $0)	polygamma (n-th derivative of ψ)
+jawbreaker	erf	func	(float.x=0)	erf($0)	error function
+jawbreaker	erfc	func	(float.x=0)	erfc($0)	1 − erf(x) (accurate for large x)
+jawbreaker	sinh	func	(float.x=1)	sinh($0)	hyperbolic function (complex too)
+jawbreaker	cosh	func	(float.x=1)	cosh($0)	hyperbolic function (complex too)
+jawbreaker	tanh	func	(float.x=1)	tanh($0)	hyperbolic function (complex too)
+jawbreaker	asinh	func	(float.x=1)	asinh($0)	inverse hyperbolic function
+jawbreaker	acosh	func	(float.x=1)	acosh($0)	inverse hyperbolic function
+jawbreaker	atanh	func	(float.x=1)	atanh($0)	inverse hyperbolic function
 jawbreaker	min	func	(float.a=0, float.b=0)	min($00, 0)	the smaller of two
 jawbreaker	max	func	(float.a=0, float.b=0)	max($00, 0)	the larger of two
 jawbreaker	random	func	(float.a=0, float.b=0)	random($00, 0)	random(a, b) = random number from a up to (not including) b
@@ -48,6 +93,11 @@ jawbreaker	fromBase64	func	(string.text="text") → string	fromBase64("$0text")	
 jawbreaker	sha256Str	func	(string.text="text") → string	sha256Str("$0text")	SHA-256 (64 hex characters)
 jawbreaker	randomToken	func	(int.n=0) → string	randomToken($00)	n hex characters from a secure random source (1 ~ 1024)
 jawbreaker	runId	func	() → string	runId()	id of the current run (run call name · otherwise a fixed hex id xxxx-xxxx-xxxx-xxxx)
+jawbreaker	countJWST	func	(string.place="id") → int	countJWST("$0id")	number of JWST sockets (id/1 = inside it)
+jawbreaker	hasJWST	func	(string.place="id/1/w") → bit	hasJWST("$0id/1/w")	1 if that place exists in the JWST
+jawbreaker	textJWST	func	(string.id="id", int.indent=0) → string	textJWST("$0id")	stored JWST, or one socket ("id/1"), as text (indent = spaces per level · leave out for compact)
+jawbreaker	nextJWST	func	(string.place="id", int.n=0) → int	nextJWST("$0id", 0)	next existing socket number (0 = none, skips gaps)
+jawbreaker	placeJWST	func	(string.place="id/#a") → string	placeJWST("$0id/#a")	#id as a numbered place ("id/1/3")
 jawbreaker	runState	func	(string.id="id") → int	runState("$0")	state of a run: 0 running · 1 frozen · 2 ended ("id.object" = that object's run)
 jawbreaker	setVarHouse	builtin	(any.sharedBuffer=0)	setVarHouse($00);	jawbreaker · make the shared buffer (jaw.share) the variable house — var house variables · C · Python · JS use the same memory (once)
 jawbreaker	share	func	(any.bytes=0) → data	share($00)	shared buffer (zero-filled · fixed size · same memory as C jb_buf · Python memoryview · JS ArrayBuffer, no copy)
@@ -122,6 +172,15 @@ jawbreaker	keyRlse	builtin	(string.key="key")	keyRlse("$0");	jawbreaker · relea
 jawbreaker	setJson	builtin	(string.id="id", json.value={})	setJson("$0id", {});	jawbreaker · keep a value as JSON (anything, e.g. a compound · copied at that moment)
 jawbreaker	genJson	builtin	(string.path="path", string.id="id")	genJson("$0path", "id");	jawbreaker · save the kept JSON to a file
 jawbreaker	loadJson	builtin	(string.path="path", string.variable="variable")	loadJson("$0path", "variable");	jawbreaker · read a JSON file into a compound variable
+jawbreaker	addJWST	builtin	(string.id="id", string.text="text")	addJWST("$0id", "w:%word%/n:%n%");	jawbreaker · auto-write JWST: append an item (special characters in %variable% are wrapped)
+jawbreaker	setJWST	builtin	(string.id="id", string.text="text")	setJWST("$0id", "data{ w:1 }");	jawbreaker · store JWST text under an id
+jawbreaker	loadJWST	builtin	(string.path="path", string.id="id")	loadJWST("$0path.jwst", "id");	jawbreaker · read a JWST file into an id
+jawbreaker	openJWST	builtin	(string.path="path", string.id="id")	openJWST("$0path.jwst", "id");	jawbreaker · open a JWST file without storing it and read item by item (for big files · read only)
+jawbreaker	closeJWST	builtin	(string.id="id")	closeJWST("$0id");	jawbreaker · close a JWST file opened with openJWST
+jawbreaker	genJWST	builtin	(string.path="path", string.id="id", int.indent=0)	genJWST("$0path.jwst", "id");	jawbreaker · save stored JWST to a file (indent = spaces per level · leave out for compact)
+jawbreaker	readJWST	builtin	(string.place="id/1/w") as 변수	readJWST("$0id/1/w") as v;	jawbreaker · read a JWST value (no type = type of the variable)
+jawbreaker	removeJWST	builtin	(string.place="id/1")	removeJWST("$0id/1");	jawbreaker · remove a JWST socket or field (other numbers stay)
+jawbreaker	packJWST	builtin	(string.place="id")	packJWST("$0id");	jawbreaker · renumber JWST sockets from 1
 jawbreaker	copyFileData	builtin	(string.path="path") as ("data var")	copyFileData("$0");	jawbreaker · put a project file's bytes into a data variable
 jawbreaker	overWriteFile	builtin	(any.value=0, string.path="path")	overWriteFile($00, "path");	jawbreaker · overwrite a file with the bytes of the value (same place as genJson)
 jawbreaker	openExFile	builtin	(string.types="types") as ("data var")	openExFile("$0") as ("");	jawbreaker · open an outside file (picker · "png|jpg" · path EXE only · type check)
@@ -186,6 +245,109 @@ Store	keysRange	builtin	(string.collection="collection", int.start=1, int.count=
 Store	itemAt	builtin	(string.collection="collection", int.number=-1) as ("변수")	itemAt("$0", -1);	Store · one appended item (-1 = last · default if missing)
 Store	update	builtin	(string.collection="collection", string.key="key", string.name="name", any.value=0)	update("$0collection", "key", "name", 0);	Store · change one field of a [[name, value], …] value
 Store	flush	builtin	(string.collection="collection")	flush("$0");	Store · make sure it is on disk (EXE)
+Neuron	loss	func	(string.model="model") → float	loss("$0")	Neuron · average loss (last epoch · lower = better fit)
+Neuron	accuracy	func	(string.model="model") → float	accuracy("$0")	Neuron · share of the data it gets right (0 to 1 · 0 for linear)
+Neuron	classify	func	(string.model="model", any.input=[]) → int	classify("$0", [])	Neuron · predicted class (softmax = from 1 · single sigmoid = 0 or 1)
+Neuron	dataCount	func	(string.model="model") → int	dataCount("$0")	Neuron · number of samples added
+Neuron	epochCount	func	(string.model="model") → int	epochCount("$0")	Neuron · epochs trained so far
+Neuron	setModel	builtin	(string.model="model", list.sizes=[2, 8, 1], string.hidden="tanh", string.output="sigmoid")	setModel("$0", [2, 8, 1], "tanh", "sigmoid");	Neuron · make a model (layer sizes · hidden activation relu · tanh · sigmoid · output sigmoid · softmax · linear)
+Neuron	addData	builtin	(string.model="model", any.input=[], any.answer=0)	addData("$0", [], 0);	Neuron · add a sample (input · answer)
+Neuron	clearData	builtin	(string.model="model")	clearData("$0");	Neuron · remove all samples
+Neuron	setLearnRate	builtin	(string.model="model", float.rate=0.01)	setLearnRate("$0", 0.01);	Neuron · learning rate (default 0.01)
+Neuron	setBatch	builtin	(string.model="model", int.size=32)	setBatch("$0", 32);	Neuron · mini-batch size (default 32)
+Neuron	setSeed	builtin	(int.seed=0)	setSeed($00);	Neuron · random seed (same seed = same result)
+Neuron	train	builtin	(string.model="model", int.epochs=100)	train("$0", 100);	Neuron · learn from the samples for that many epochs
+Neuron	predict	builtin	(string.model="model", any.input=[]) as ("variable")	predict("$0", []) as ("out");	Neuron · predict (list · compound = all outputs · float = first output)
+Neuron	exportModel	builtin	(string.model="model") as ("variable")	exportModel("$0") as ("s");	Neuron · model → JSON text
+Neuron	importModel	builtin	(string.model="model", string.text=s)	importModel("$0", s);	Neuron · JSON text → model
+Neuron	removeModel	builtin	(string.model="model")	removeModel("$0");	Neuron · remove the model
+Neuron	valLoss	func	(string.model="model") → float	valLoss("$0")	Neuron · average validation loss (last epoch · -1 if none)
+Neuron	metric	func	(string.model="model", string.name="r2", string.set="val") → float	metric("$0", "r2", "val")	Neuron · metric — loss · mse · rmse · mae · r2 · accuracy · coverage · width (intervals) / train · val · all (original units)
+Neuron	coef	func	(string.model="model", string.term="x1", string.what="p") → float	coef("$0", "x1", "p")	Neuron · one regression term — coef · se · t · p · lo · hi
+Neuron	isStopped	func	(string.model="model") → bit	isStopped("$0")	Neuron · 1 if early stopping stopped training
+Neuron	loadCsv	builtin	(string.model="model", string.path="data.csv", any.inputCols="x1, any.answerCols=x2")	loadCsv("$0", "data.csv", "x1, x2");	Neuron · load a CSV (columns = "name,name" · [number, …] · header auto · rows with blanks · NA skipped)
+Neuron	predictCsv	builtin	(string.model="model", string.path="path", any.inputCols=0, string.outPath="outPath")	predictCsv("$0", "new.csv", "x1,x2", "out/pred.csv");	Neuron · predict every CSV row and write it with pred columns added · plus pred_lo · pred_hi with an ensemble
+Neuron	setNormalize	builtin	(string.model="model", bit.on=true)	setNormalize("$0", true);	Neuron · normalization on / off (default on · inputs and linear answers)
+Neuron	setValidation	builtin	(string.model="model", float.ratio=0.2)	setValidation("$0", 0.2);	Neuron · validation ratio (0 to 0.9 · shuffled split)
+Neuron	setL2	builtin	(string.model="model", float.strength=0.0001)	setL2("$0", 0.0001);	Neuron · L2 regularization strength (shrinks weights · 0 = off)
+Neuron	setEarlyStop	builtin	(string.model="model", int.patience=20)	setEarlyStop("$0", 20);	Neuron · stop when validation loss does not improve for that many epochs and go back to the best weights
+Neuron	history	builtin	(string.model="model") as ("compound variable")	history("$0") as ("h");	Neuron · training history [[epoch, loss, validation loss], …]
+Neuron	setEnsemble	builtin	(string.model="model", int.members=5)	setEnsemble("$0", 5);	Neuron · number of members (2 ~ 50 · 0 = off) · bootstrap ensemble → prediction intervals
+Neuron	setInterval	builtin	(string.model="model", float.level=0.95)	setInterval("$0", 0.95);	Neuron · prediction interval level (default 0.95)
+Neuron	crossValidate	builtin	(string.model="model", int.folds=5, int.epochs=300) as ("compound variable")	crossValidate("$0", 5, 300) as ("cv");	Neuron · k-fold cross-validation → [["r2", mean], ["r2Sd", std], …] (the model itself is untouched)
+Neuron	predictInterval	builtin	(string.model="model", any.input=[]) as ("list variable")	predictInterval("$0", []) as ("pi");	Neuron · prediction interval [mean, low, high] (linear + ensemble)
+Neuron	setRegression	builtin	(string.model="model", int.inputs=1, int.degree=2)	setRegression("$0", 1, 2);	Neuron · regression (least squares) · inputs · degree (1 line · 2 curve · up to 5) · fit with nn.train("m", 1)
+Neuron	setInteraction	builtin	(string.model="model", bit.on=1)	setInteraction("$0", 1);	Neuron · interaction terms x_i*x_j for a regression (1 = on)
+Neuron	setRobust	builtin	(string.model="model", bit.on=1)	setRobust("$0", 1);	Neuron · robust HC3 standard errors for a regression (1 = on)
+Neuron	summary	builtin	(string.model="model") as ("compound variable")	summary("$0") as ("s");	Neuron · regression results → [["n", …], ["r2", …], ["coef", […]], ["se", …], ["p", …], …]
+Neuron	optimum	builtin	(string.model="model", string.input="x1") as ("list variable")	optimum("$0", "x1") as ("o");	Neuron · peak of a quadratic [x*, low, high, standard error, 1 max · -1 min]
+Neuron	meanInterval	builtin	(string.model="model", any.input=[]) as ("list variable")	meanInterval("$0", []) as ("ci");	Neuron · confidence interval of the mean [mean, low, high] (regression · ensemble)
+Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0", "group");	Neuron · split — random · group (keeps groups whole) · time (in order) · auto
+Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
+Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
+Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · language analysis · which language ("en" · "ko" … · "" when unknown)
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · split text into sentences and words as a JWST document (one item · replaces it if it exists)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · split a text and add it to the document as one item
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · split one CSV column into a JWST file (one row = one item · column name or number)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · add fields to each word ("lang" language · "base" base form · "again" at the end = redo)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · add fields to a big JWST file, writing a new file (one item at a time · "again" at the end = redo)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · add words whose ending is never cut as a particle ("고양이, 떡볶이")
+advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · from this line the math features (solve · lim · dfc · taylor · ode · A \ b) compute in quatro (256 bits · about 71 digits) — cannot be undone
+advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
+advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · remove a complex plane
+Graphite	setGrid	builtin	(string.plane="plane", float.step=1)	setGrid("$0", 1);	Graphite · grid step (100 pixels per step · thick line every 5 steps)
+Graphite	setGridAxis	builtin	(string.plane="plane", float.re=1, float.im=1)	setGridAxis("$0", 1, 1);	Graphite · per-axis grid step (horizontal = real axis · vertical = imaginary axis)
+Graphite	setZoom	builtin	(string.plane="plane", float.zoom=1)	setZoom("$0", 1);	Graphite · window zoom (2 = twice · zooming out thins the grid)
+Graphite	setVector	builtin	(list.from=[0, 0], list.to=[1, 1], string.id="id", string.plane="p", color.color="#ffffff")	setVector([0, 0], [1, 1], "$0", "p", "#ffffff");	Graphite · vector (arrow) · colour optional
+Graphite	removeVector	builtin	(string.plane="plane", string.id="v")	removeVector("$0", "v");	Graphite · remove a vector
+Graphite	clearVectors	builtin	(string.plane="plane")	clearVectors("$0");	Graphite · remove all vectors
+Graphite	setPath	builtin	(string.plane="p", string.id="id", path.z, color.color="#ffffff")	setPath("p", "$0", z = circle(0, 1), "#ffffff");	Graphite · path (arrows = direction · same z = circle · arc · [points] as itg) · colour optional
+Graphite	removePath	builtin	(string.plane="p", string.id="id")	removePath("p", "$0");	Graphite · remove one path
+Graphite	clearPaths	builtin	(string.plane="plane")	clearPaths("$0");	Graphite · remove all paths
+Graphite	hasVector	builtin	(string.plane="plane", string.id="v")	hasVector("$0", "v")	Graphite · 1 if the vector exists (bit)
+Graphite	vectorCount	builtin	(string.plane="plane")	vectorCount("$0")	Graphite · number of vectors (int)
+Graphite	pathCount	builtin	(string.plane="plane") → int	pathCount("$0")	Graphite · number of paths
+Graphite	zoom	builtin	(string.plane="plane")	zoom("$0")	Graphite · current zoom (float)
+Graphite	setFuncDisplayed	builtin	(string.plane="plane", float.axisY=0)	setFuncDisplayed("$0", axisY=x * x);	Graphite · function graph (axisY=f(x, a) · x runs along the horizontal axis · breaks at discontinuities)
+Graphite	clearFuncs	builtin	(string.plane="plane")	clearFuncs("$0");	Graphite · remove all graphs
+advMath	isContinuous	builtin	(float.axisY=0, float.x0=0)	isContinuous(axisY=$0, 0)	advMath · 1 if continuous at x0 (bit)
+Graphite	funcCount	builtin	(string.plane="plane")	funcCount("$0")	Graphite · number of graphs (int)
+Graphite	setDomainColor	builtin	(string.plane="plane", comp.axisZ)	setDomainColor("$0", axisZ=z * z - 1);	Graphite · domain coloring (hue = argument · brightness = |w| · third = cell px)
+Graphite	clearDomainColor	builtin	(string.plane="plane")	clearDomainColor("$0");	Graphite · removes the domain coloring
+Graphite	domainColorAt	builtin	(string.plane="plane", comp.z)	domainColorAt("$0", 1 + 1i)	Graphite · color at that point "#rrggbb" (string)
+advMath	formula	builtin	(float.expr=0)	formula($00)	advMath · the expression as text (dfc · lim too)
+advMath	coefs	builtin	(float.expr=0)	coefs($00)	advMath · polynomial coefficients (highest first)
+Graphite	showCompCoord	builtin	(string.plane="plane")	showCompCoord("$0");	Graphite · show the plane in its own window (no DisPlayer · redrawn only on change)
+Graphite	hideCompCoord	builtin	(string.plane="plane")	hideCompCoord("$0");	Graphite · close the plane window
+advMath	setPoint	builtin	(string.plane="plane", string.name="A", comp.z)	setPoint("$0", "A", 1 + 2i);	advMath · place a point (same name moves it)
+advMath	removePoint	builtin	(string.plane="plane", string.name="A")	removePoint("$0", "A");	advMath · remove a point
+advMath	clearPoints	builtin	(string.plane="plane")	clearPoints("$0");	advMath · remove all points
+advMath	mapPoints	builtin	(string.plane="plane", string.op="mul", comp.w)	mapPoints("$0", "mul", 2);	advMath · map every point — add (z+w) · mul (z·w) · pow (z^w) · inv · conj · exp · log · sqrt
+advMath	rotatePoints	builtin	(string.plane="plane", float.degrees=90, comp.center)	rotatePoints("$0", 90, 0);	advMath · rotate every point around a center (degrees)
+advMath	mobiusPoints	builtin	(string.plane="plane", comp.a, comp.b, comp.c, comp.d)	mobiusPoints("$0", 0, 1, 1, 0);	advMath · Möbius transform (az + b) / (cz + d)
+advMath	setField	builtin	(string.plane="plane", list.reRange=[-2, 1], list.imRange=[-1.5, 1.5], list.cells=[300, 200])	setField("$0", [-2, 1], [-1.5, 1.5], [300, 200]);	advMath · grid [real range] [imaginary range] [columns, rows]
+advMath	fillField	builtin	(string.plane="plane", string.kind="mandelbrot", any.param=100)	fillField("$0", "mandelbrot", 100);	advMath · compute every cell — z · poly · pow · exp · log · sqrt · inv · mobius · mandelbrot · julia · newton
+advMath	exportField	builtin	(string.plane="plane", string.path="out/grid.csv")	exportField("$0", "out/grid.csv");	advMath · write the grid as CSV (ix · iy · re · im · f_re · f_im · abs · arg · count)
+advMath	point	func	(string.plane="plane", string.name="A") → comp	point("$0", "A")	advMath · position of a point (comp)
+advMath	pointCount	func	(string.plane="plane") → int	pointCount("$0")	advMath · number of points
+advMath	hasPoint	func	(string.plane="plane", string.name="A") → bit	hasPoint("$0", "A")	advMath · whether the point exists
+advMath	dist	func	(string.plane="plane", string.a="A", string.b="B") → float	dist("$0", "A", "B")	advMath · distance between two points |a − b|
+advMath	angle	func	(string.plane="plane", string.name="A") → float	angle("$0", "A")	advMath · argument of a point (degrees · −180 to 180)
+advMath	fieldAt	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldAt("$0", 0, 0)	advMath · computed value f(z) of a cell
+advMath	fieldCount	func	(string.plane="plane", int.x=0, int.y=0) → int	fieldCount("$0", 0, 0)	advMath · iteration count of a cell (mandelbrot · julia · newton)
+advMath	fieldZ	func	(string.plane="plane", int.x=0, int.y=0) → comp	fieldZ("$0", 0, 0)	advMath · position z of a cell
+advMath	fieldWidth	func	(string.plane="plane") → int	fieldWidth("$0")	advMath · grid columns
+advMath	fieldHeight	func	(string.plane="plane") → int	fieldHeight("$0")	advMath · grid rows
+advMath	roots	func	(list.coefficients=[1, 0, ]) → list	roots([1, 0, $0])	advMath · polynomial roots (coefficients highest degree first · list of comp)
+advMath	residue	func	(f.expr, comp.p) → comp	residue($0, z = 1i)	advMath · avM.residue(f(z), z = p) residue (small circle integral / 2πi · any pole order · essential singularities too)
+advMath	countZeros	func	(f.expr, path) → int	countZeros($0, z = circle(0, 1))	advMath · avM.countZeros(f(z), z = closed path) number of (zeros − poles) inside (argument principle · circle · 360° arc · polyline ending at its start)
+advMath	conj	func	(comp.z) → comp	conj($0)	advMath · complex conjugate
+advMath	arg	func	(comp.z) → float	arg($0)	advMath · argument (degrees)
+advMath	exp	func	(comp.z) → comp	exp($0)	advMath · complex exponential e^z
+advMath	log	func	(comp.z) → comp	log($0)	advMath · complex logarithm (principal value)
+advMath	sqrt	func	(comp.z) → comp	sqrt($0)	advMath · complex square root (principal value)
+advMath	polar	func	(float.r=0, float.degrees=90) → comp	polar($0, 90)	advMath · polar form → complex r·e^{iθ}
 Locmitt	host	builtin	(int.maxPlayers=0)	host($00);	Locmitt · host · open a serial room (EXE · APK)
 Locmitt	join	builtin	(string.serial="serial")	join("$0");	Locmitt · join with a serial
 Locmitt	offer	builtin	() as ("string 변수")	offer() as ("$0");	Locmitt · host · a room code (10 chars)
@@ -242,7 +404,7 @@ DisPlayer	setupObject	func	()	setupObject();$0	DisPlayer · enable objects in th
 DisPlayer	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	DisPlayer · create or replace an object · position is its center
 DisPlayer	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	DisPlayer · resize · obj.Xscale / obj.Yscale = current values
 DisPlayer	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	DisPlayer · move · obj.Xpos / obj.Ypos = current values
-DisPlayer	getVar	func	(string.id="id", string.name="coord") as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[1, 2]" into a variable
+DisPlayer	getVar	func	(string.id="id", string.name="coord") as variable	getVar("$0", "coord") as ;	DisPlayer · read coord · scale · color · "scale[0, 1]" into a variable
 DisPlayer	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	DisPlayer · move to [x, y] over ms (waits until done · without for it jumps)
 DisPlayer	moveEase	func	(string.id="id", [float.posX=0, float.posY=0], int.type=1) for ms	moveEase("$0", [0, 0], 1) for 500;	DisPlayer · move to [x, y] with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out · waits)
 DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	DisPlayer · text object · change the text with obj.id.Text · outline is true/false
@@ -351,7 +513,7 @@ obJector	setupObject	func	()	setupObject();$0	obJector · enable objects in this
 obJector	setObject	func	([float.posX=0, float.posY=0], string.id="id", [float.width=100, float.height=100], color.color="#ffffff")	setObject([$0, 0], "id", [100, 100], "#ffffff");	obJector · create or replace an object · position is its center
 obJector	setObjScale	func	(string.id="id", [float.width=obj.Xscale, float.height=obj.Yscale])	setObjScale("$0", [obj.Xscale, obj.Yscale]);	obJector · resize · obj.Xscale / obj.Yscale = current values
 obJector	setObjPos	func	(string.id="id", [float.posX=obj.Xpos, float.posY=obj.Ypos])	setObjPos("$0", [obj.Xpos, obj.Ypos]);	obJector · move · obj.Xpos / obj.Ypos = current values
-obJector	getVar	func	(string.id="id", string.name="coord") as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[1, 2]" into a variable
+obJector	getVar	func	(string.id="id", string.name="coord") as variable	getVar("$0", "coord") as ;	obJector · read coord · scale · color · "scale[0, 1]" into a variable
 obJector	moveObj	func	(string.id="id") to [x, y] for ms	moveObj("$0") to [obj.Xpos, obj.Ypos] for 500;	obJector · move to [x, y] over ms (waits until done · without for it jumps)
 obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", string.id="id", float.size=32, bit.outline=true, color.color="#ffffff")	setText([$0, 0], "글자", "id", 32, true, "#ffffff");	obJector · text object · change the text with obj.id.Text · outline is true/false
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
@@ -569,6 +731,13 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	Zerver	lib			
 @lib	Store	lib			
 @lib	Store	lib			
+@lib	Neuron	lib			
+@lib	Neuron	lib			
+@lib	NeuronPlus	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
+@lib	advMath	lib			
+@lib	Graphite	lib			
 @lib	Locmitt	lib			
 @lib	Locmitt	lib			
 @lib	python	lib			

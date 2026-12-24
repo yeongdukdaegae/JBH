@@ -1,0 +1,167 @@
+// Neuron — machine learning built-in library (0.11.1) (read-only manual) · a neural network that finds the rule from examples you show it
+//   Use Neuron call nn;
+//
+// ── How machine learning works ──
+//   Normal program: a person writes the rule (if [x > 0]{ … }) → the computer follows it
+//   Machine learning: a person only gives examples (input → answer) → the computer tunes the rule (numbers = weights)
+//
+//   1. One neuron:  output = activation(w1·x1 + w2·x2 + … + b)
+//      the multipliers w (weights) and the added number b (bias) are everything that is "learned"
+//      activation = a function that bends the straight line (relu · tanh · sigmoid) — without it, any stack of layers is still one straight line
+//   2. Layers: many neurons look at the same input · stacked, one layer's outputs are the next layer's inputs
+//      [2, 8, 1] = 2 inputs → 8 hidden neurons → 1 output (weights 2×8 + 8 + 8×1 + 1 = 33)
+//   3. Predict (forward): pass the input through each layer to get the output
+//   4. Loss: one number for how far the prediction is from the answer (nn.loss) — closer to 0 = better
+//   5. Backpropagation (backward): for every weight, work out which way and how much it should move to lower the loss (the gradient),
+//      from the output back toward the input (the chain rule)
+//   6. Gradient descent: move each weight a little (by the learning rate) against its gradient → the loss goes down
+//      Neuron uses Adam (remembers the average and size of each gradient to pick a step per weight)
+//   7. Doing 3 to 6 once over all the data = 1 epoch · after hundreds to thousands of epochs the rule lives in the weights
+//      gradients are averaged over a few samples at a time (mini-batch · nn.setBatch) · the order is shuffled every epoch
+//
+//   Watch out — overfitting: it memorizes the data and gets new inputs wrong (add data or make the model smaller)
+//               input size: it learns best with inputs roughly -1 to 1 — Neuron scales them for you (nn.setNormalize · on by default)
+//               learning rate: too big and the loss jumps or fails · too small and it is slow (pick from 0.001 to 0.1)
+//
+// ── Make a model ──
+//   nn.setModel("m", [2, 8, 1], "tanh", "sigmoid");
+//       layer sizes (list · first = inputs · last = outputs · middle = hidden layers · up to 16 layers · 4096 per layer)
+//       hidden activation: "relu" (fast · deep models) · "tanh" (smooth · small models) · "sigmoid"
+//       output activation (pick by what you predict · it also picks the loss):
+//         "sigmoid"  yes / no — each output 0 to 1 (a probability) · binary cross-entropy
+//         "softmax"  one of several — outputs add up to 1 (a probability per kind) · cross-entropy · 2 or more outputs
+//         "linear"   a number (regression) — no range · mean squared error
+//       the same name replaces the model (and empties its data) · weights start random (nn.setSeed)
+//   nn.setLearnRate("m", 0.01);    learning rate (default 0.01)
+//   nn.setBatch("m", 32);          mini-batch size (default 32 · bigger than the data = all at once)
+//   nn.setSeed(1);                 random seed — fixes the starting weights and the shuffle order of models made after it
+//                                  · same seed + same data = same result in EXE · web · HTML · APK (default 1)
+//   nn.removeModel("m");           remove the model
+//
+// ── Data · learning ──
+//   nn.addData("m", input, answer);   one example — input = a number · list · matrix (as many numbers as the input layer)
+//                                     · answer = as many numbers as the output layer · softmax also takes one class number (from 1) → that slot is 1
+//   nn.clearData("m");                remove all samples (weights stay)
+//   nn.train("m", epochs);            learn from the samples for that many epochs — the next line waits until it is done
+//                                     · in a game, a little each frame: loop{ nn.train("m", 5); dis.waitF(1); } → the screen does not freeze
+//
+// ── Use it (predict) ──
+//   nn.predict("m", input) as ("out");   out = list · compound → every output · float → the first output
+//   expression: nn.classify("m", input)  predicted class (int) — softmax = number of the biggest slot (from 1) · single-output sigmoid = 0 or 1 · linear = rounded
+//
+// ── Values (expressions) ──
+//   nn.loss("m")          average loss of the last epoch (float)
+//   nn.accuracy("m")      share of the samples it gets right, 0 to 1 (float · sigmoid = split at 0.5 · softmax = biggest slot · 0 for linear)
+//   nn.dataCount("m")     number of samples (int)
+//   nn.epochCount("m")    epochs trained so far (int)
+//
+// ── Save · load ──
+//   nn.exportModel("m") as ("s");    model (layers · activations · weights · epochs) → JSON text (string variable)
+//   nn.importModel("m2", s);         make a model from that text (no data · no Adam memory · training again continues from it)
+//   · with Store: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
+//
+// ── Research data estimation (tabular data · regression · classification) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   use a CSV as data (a path in the project)
+//       columns = "name,name" (header names) · "1,2" · [1, 2] (numbers from 1) · separator , ; tab · "…" quotes · UTF-8 BOM handled
+//       the header is detected · rows with blanks · NA · non-numbers are skipped and counted · softmax answers may be one class-number column
+//   nn.setNormalize("m", true);      normalization (default on) — each input (x - mean) / std · linear answers too
+//                                    · the stats come from the training rows the first time it learns and then stay fixed (no validation leak · saved in exports)
+//                                    · predictions · metrics · predictCsv are in original units · to turn it off use false right after nn.setModel
+//   nn.setValidation("m", 0.2);      keep 20 % of the data for validation (shuffled with the seed · not learned from)
+//   nn.setL2("m", 0.0001);           L2 regularization — keeps weights small (less overfitting · 0 = off)
+//   nn.setEarlyStop("m", 20);        stop when validation loss has not improved for 20 epochs and go back to the best weights (needs validation)
+//                                    · after it stops nn.train does nothing (until data · settings change) · expression nn.isStopped("m")
+//   nn.history("m") as ("h");        [[epoch, loss, validation loss (-1 if none)], …] → compound (plot learning curves · save to a file)
+//   expression: nn.metric("m", metric, set) (float)
+//       metric = "loss" · "mse" · "rmse" · "mae" · "r2" (coefficient of determination) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
+//       set = "train" (training rows) · "val" (validation rows) · "all" · regression metrics in original units · several outputs = averaged per output
+//       nn.valLoss("m") = validation loss of the last epoch (-1 if none)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   predict every row and write the original cells + pred (pred1 … for several outputs)
+//                                    · written where jaw.overWriteFile writes · rows with blank inputs get an empty pred
+//   · reporting: report validation (val) metrics — train metrics include memorization · the same seed (nn.setSeed) gives the same numbers again
+//   · all math is double (64-bit) · up to 4M rows per model
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("epochs " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
+// ── Cross-validation · prediction intervals ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k-fold cross-validation — split the data in 5, learn from the rest and measure on each piece
+//       · each fold gets a new model with the same layers · settings (normalization · inner validation · early stop · ensemble all inside the fold) · the model itself is untouched
+//       · cv = [["folds", 5], ["r2", mean], ["r2Sd", std], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [metrics per fold]]]
+//       · softmax · sigmoid give accuracy · loss · with an ensemble also coverage · width · needs 2+ rows per fold
+//   nn.setEnsemble("m", 5);          bootstrap ensemble — 5 members each learn from a resample of the data · predictions are the mean (0 · 1 = off)
+//                                    · after nn.setModel · before nn.train (clears what was learned)
+//   nn.setInterval("m", 0.95);       prediction interval level (default 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", input) as ("pi");   linear + ensemble → [mean, low, high] (compound for several outputs)
+//       · width = variance between members (what the model does not know) + noise variance (out-of-bag residuals minus the model's share) · assumes a normal distribution
+//       · nn.predict gives the same mean · predictCsv also writes pred_lo · pred_hi · saved in exports
+//   nn.metric("m", "coverage", "val") = share of true values inside the interval (should be near the level) · "width" = mean interval width (original units)
+//   · on test data (2000 rows · noise std 1 · 95 %) the real coverage was 0.98 — intervals come out a little wide (conservative)
+//   · trust intervals only inside the range the data covered — outside it (extrapolation) members can be wrong together
+//
+// ── Regression and inference (0.11.1): "does this variable matter, how much, with what error" ──
+//   nn.setRegression("m", inputs, degree);   least-squares regression: 1 = line · 2 = quadratic (has a peak) · 3 to 5 · one output
+//       · terms: intercept · x · x^2 … (input names from the CSV header, otherwise x1 x2 …) · data via addData · loadCsv as usual
+//       · nn.train("m", 1); fits in one go (no epochs, the number is ignored) · validation rows (setValidation) are left out of the fit
+//       · normalization, ensembles, learning rate, L2 and early stopping are not used (error)
+//   nn.setInteraction("m", 1);       also interaction terms x_i*x_j (do two inputs act together)
+//   nn.setRobust("m", 1);            heteroscedasticity-robust standard errors (HC3), for error size that changes from place to place · F becomes Wald
+//   nn.summary("m") as ("s");        s = [["n", rows], ["nTerms", terms], ["df", n - terms], ["r2", …], ["adjR2", …], ["sigma", residual SD],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [names]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      expression: one term's coef · se · t · p · lo · hi (lo · hi = confidence interval of the coefficient; level = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   peak of a quadratic → [x*, low, high, standard error, 1 = maximum · -1 = minimum] (delta method)
+//   nn.predictInterval("m", input) as ("pi");   prediction interval for a new observation (t distribution) · nn.meanInterval = confidence interval of the mean (no noise, narrower)
+//   · p from the t distribution (df = n - terms) · computed by QR decomposition · same as statsmodels OLS to 6 significant digits (tools/nnbench.py)
+//   · collinearity (a constant column, a multiple of another column, the square of a two-valued column) is an error naming the term
+//   · a small p means "if the effect were 0, data like this would be unlikely"; it is not causation, and with many terms some small p values appear by chance
+//
+// ── Group and time splits, variable importance (0.11.1) ──
+//   nn.setGroup("m", "fieldA");      group of the following addData rows (same field · patient · school) · "" = none
+//   nn.setGroupColumn("m", "field"); loadCsv reads this column as the group (rows with an empty cell are skipped)
+//   nn.setSplit("m", "group");       validation and cross-validation keep groups whole; the same group on both sides inflates the score
+//       · "time" = the order rows were added is time: validation is the last rows · cross-validation trains on earlier blocks and scores the next one (k + 1 blocks)
+//       · "random" · "auto" (default: group when there are groups)
+//   nn.importance("m", "val", 10) as ("imp");   permutation importance: how much the error (MSE · loss for classifiers) grows when one input column is shuffled · 10 repeats
+//       · imp = [["base", before], ["names", [inputs]], ["increase", [growth]], ["sd", [repeat SD]]] · near 0 = the column is not used
+//       · similar columns share credit and can both come out small · works for networks and regression
+//
+// ── e.g. XOR — a problem one straight line cannot split ──
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+//       nn.setLearnRate("xor", 0.05);
+//       nn.addData("xor", [0, 0], 0);
+//       nn.addData("xor", [0, 1], 1);
+//       nn.addData("xor", [1, 0], 1);
+//       nn.addData("xor", [1, 1], 0);
+//       nn.train("xor", 1500);
+//       print("loss " + nn.loss("xor") + " · accuracy " + nn.accuracy("xor"));
+//       print(nn.classify("xor", [1, 0]));    // 1
+//   }
+//
+// ── e.g. one of three (softmax · the answer is a class number) ──
+//   nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+//   nn.addData("zone", -0.8, 1);  nn.addData("zone", 0, 2);  nn.addData("zone", 0.8, 3);  …
+//   nn.train("zone", 400);
+//   var list call p = [];
+//   nn.predict("zone", 0.9) as ("p");      // like [0.01, 0.03, 0.96] — a probability per kind
+//
+// ── e.g. predict a number (linear) ──
+//   nn.setModel("price", [3, 16, 1], "relu", "linear");   // 3 inputs → one number
+//
+//   · all the math runs inside the engine (C) — no outside library · internet · GPU needed · web · HTML · APK work the same
+//   · models live in memory only while running — to keep one, make text with exportModel and put it in Store · a file
+//   · examples: examples/neuron (watch it learn the border between two kinds of points · click to add points) · examples/neuron-csv (CSV regression · validation report · prediction · learning-curve files)

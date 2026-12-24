@@ -1,0 +1,53 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+Use Graphite call gph;
+// 문제: I = ∫(−∞ → ∞) 1 / (x⁴ + x² + 1) dx  를 복소평면 (유수 정리) 로 정확히 구하기
+//   위쪽 반원 경로 C (실수축 −R → R + 반지름 R 반원) 를 돌면 ∮_C f dz = 2πi · (C 안의 극에서의 유수 합)
+//   R → ∞ 에서 반원 쪽 적분은 0 → I = 2πi · (위쪽 반평면 안의 극의 유수 합)
+func comp resSum(list P){   // 위쪽 반평면 (허수부 > 0) 의 극에서 유수를 더함
+    var comp call s = 0;
+    var int call k = 1;
+    loop [k <= P.length]{
+        var comp call p = P[k];
+        if [p.im > 0]{ s = s + avM.residue(1 / (z ** 4 + z ** 2 + 1), z = p); }
+        k += 1;
+    }
+    returnVal(s);
+}
+run{
+    // ── 1. 극 = z⁴ + z² + 1 = 0 의 근 ──
+    var list call P = avM.roots([1, 0, 1, 0, 1]);
+    print("극: " + P);
+    print("|z| < 2 안의 극 수: " + avM.countZeros(z ** 4 + z ** 2 + 1, z = circle(0, 2)));   // 편각 원리 → 4
+
+    // ── 2. 유수 정리 ──
+    var comp call I = 2 * pi() * 1i * resSum(P);
+    print("유수로   I = " + I.rl + "   (허수부 " + I.im + ")");
+    var float call R = 1.4;   // 반지름 R 의 닫힌 경로 C (극 두 개를 품음) 를 직접 적분 → 같은 2πi · Σ유수
+    var comp call C = itg(1 / (z ** 4 + z ** 2 + 1), z = -R, R) + itg(1 / (z ** 4 + z ** 2 + 1), z = arc(0, R, 0, 180));
+    print("∮_C f dz = " + C + "   (2πi · Σ유수 = " + 2 * pi() * 1i * resSum(P) + ")");
+    print("수치 적분 I = " + itg(1 / (x ** 4 + x ** 2 + 1), x = -inf, inf));
+    print("π/√3      = " + pi() / sqrt(3));
+
+    // ── 3. quatro (256 비트) 로 같은 풀이 ──
+    avM.setQuatroMode();
+    var list call PQ = avM.roots([1, 0, 1, 0, 1]);
+    var comp call IQ = 2 * pi() * 1i * resSum(PQ);
+    var quatro call iq = IQ.rl;
+    var quatro call nq = itg(1 / (x ** 4 + x ** 2 + 1), x = -inf, inf);
+    var quatro call ex = pi() / sqrt(3);
+    print("quatro 유수    I = " + iq);
+    print("quatro 수치적분 I = " + nq);
+    print("π/√3            = " + ex);
+    print("차이: 유수 " + (iq - ex) + "   수치 적분 " + (nq - ex));
+
+    // ── 4. 복소평면 그림: 도메인 컬러링 + 경로 C (화살표 = 방향) + 극 ──
+    avM.setCompCoord("p");
+    gph.setGrid("p", 0.5);
+    gph.setDomainColor("p", axisZ=1 / (z * z * z * z + z * z + 1));   // 극 = 색이 반대로 도는 점
+    gph.setPath("p", "line", z = [-R, R], "#ffe066");                // 실수축 위 −R → R
+    gph.setPath("p", "arc", z = arc(0, R, 0, 180), "#ffe066");       // 반원 R e^{iθ} (θ = 0° → 180° · 반시계)
+    var int call k = 1;
+    loop [k <= P.length]{ avM.setPoint("p", "p" + k, P[k]); k += 1; }
+    gph.showCompCoord("p");   // 창을 닫으면 끝
+}

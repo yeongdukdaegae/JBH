@@ -1,0 +1,33 @@
+// NeuronPlus 언어 분석 1단계 — 나누기 · 말 가리기 · 바탕꼴 · 파일 (컴파일한 EXE · 웹이 실행기와 같은지 CI 가 견줌)
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+run{
+    nup.split("t", "나는 어제 친구가 준 라면을 먹었어요. We watched the trailer with my wife's friends. Bravo! 고양이가 iPhone을 봤다?");
+    print("split " + jaw.textJWST("t/1/3") + " " + jaw.countJWST("t/1"));
+    nup.mark("t", "base, lang");                                   // 적은 차례와 관계없이 lang → base
+    print("ko " + jaw.textJWST("t/1/1"));
+    print("en " + jaw.textJWST("t/1/2"));
+    print("short " + jaw.textJWST("t/1/3"));                       // 짧은 문장 = 같은 항목의 다른 라틴 글자 문장
+    print("mix " + jaw.textJWST("t/1/4"));
+    jaw.setJWST("t/1/2/l", "de"); nup.mark("t", "lang"); print("keep " + jaw.textJWST("t/1/2"));
+    nup.mark("t", "lang, base", "again"); print("again " + jaw.textJWST("t/1/2"));
+    nup.addSplit("t", ""); nup.addSplit("t", "Привіт світ, 你好 friend");
+    nup.mark("t", "lang"); print("add " + jaw.countJWST("t") + " " + jaw.textJWST("t/2") + " " + jaw.textJWST("t/3"));
+    print("lang " + nup.lang("Der Film war wirklich sehr gut") + " " + nup.lang("O filme foi muito bom, eu gostei") + " " + nup.lang("La película es muy buena") + " " + nup.lang("映画はとても良かった") + " [" + nup.lang("Bu film çok güzeldi ve herkes beğendi") + nup.lang("Bravo") + nup.lang("") + nup.lang("123 ...") + "]");
+    // 파일: 항목 하나씩 읽고 씀
+    nup.splitFile("nup-main.csv", "text", "out/s.jwst");
+    nup.markFile("out/s.jwst", "out/m.jwst", "lang, base");
+    jaw.loadJWST("out/m.jwst", "m"); print("file " + jaw.countJWST("m") + " " + jaw.textJWST("m"));
+    jaw.loadJWST("out/s.jwst", "s"); nup.mark("s", "lang, base");
+    print("same " + (jaw.textJWST("s") == jaw.textJWST("m")));
+    jaw.openJWST("out/m.jwst", "o"); print("open " + jaw.textJWST("o/2/1"));
+    nup.markFile("out/m.jwst", "out/m2.jwst", "base lang", "again"); jaw.loadJWST("out/m2.jwst", "m2"); print("twice " + (jaw.textJWST("m2") == jaw.textJWST("m")));
+    nup.splitFile("nup-main.csv", 2, "out/n.jwst"); jaw.loadJWST("out/n.jwst", "n"); print("col " + jaw.countJWST("n") + " " + jaw.textJWST("n/1"));
+    // 세 겹이 아닌 문서도 됨 · 있던 칸은 남음
+    jaw.setJWST("d", "data{ #z{w:We/s:1}{w:ate/s:1}{w:ramen/s:0.6}; {{w:Hello}{w:my}{w:old}{w:friend/x:1}}; {{a:1/{w:집에서}}} }");
+    nup.mark("d", "lang, base"); print("other " + jaw.textJWST("d"));
+    nup.split("w", "먹방이 좋은 영화는 결과를 많이 사랑을 어린이의 초반에는"); nup.mark("w", "base"); print("josa " + jaw.textJWST("w"));
+    nup.addWord("먹방이, 초반에는"); nup.mark("w", "base", "again"); print("word " + jaw.textJWST("w"));
+    nup.split("f", "L'acteur est très bon dans ce film. C'è un'altra storia dell'anno, molto bella."); nup.mark("f", "lang, base"); print("ap " + jaw.textJWST("f"));
+    nup.mark("o", "lang");
+}

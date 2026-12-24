@@ -1106,13 +1106,13 @@ static int gfxCallInner(Node *c, Env *env) {
         if (!jb_parse_objvar(nm, &key, idx)) RT(c, "getVar 이름은 coord(position) · scale · color · text 중 하나입니다 — 받은 값: \"%s\"", nm);
         Value val; int ty;
         if (o->kind == OK_TEXT) fitText(o);
-        if (idx[0]) {
+        if (idx[0] >= 0) {
             if (key == K_COLOR || key == K_TEXT || key == K_TRIGID) RT(c, "%s 에는 [행, 열] 성분이 없습니다", key == K_COLOR ? "color" : key == K_TEXT ? "text" : "trigid");
             if (key == K_ISTRIG) RT(c, "istrig 에는 [행, 열] 성분이 없습니다");
             double *m = propMat(o, key);
-            if (idx[0] != 1) RT(c, "행렬의 행 번호 %d 이(가) 범위(1~1)를 벗어났습니다", idx[0]);
-            if (idx[1] < 1 || idx[1] > 2) RT(c, "행렬의 열 번호 %d 이(가) 범위(1~2)를 벗어났습니다", idx[1]);
-            val = v_num(m[idx[1] - 1]); ty = TY_FLOAT;
+            if (idx[0] != 0) RT(c, "행렬의 행 번호 %d 이(가) 범위(0~0)를 벗어났습니다", idx[0]);
+            if (idx[1] < 0 || idx[1] > 1) RT(c, "행렬의 열 번호 %d 이(가) 범위(0~1)를 벗어났습니다", idx[1]);
+            val = v_num(m[idx[1]]); ty = TY_FLOAT;
         } else if (key == K_COLOR) { val = v_str(o->color); ty = TY_STRING; }
         else if (key == K_ISTRIG) { val = v_num(trigOf(o, c)->isTrig); ty = TY_BIT; }
         else if (key == K_TRIGID) { val = v_str(trigOf(o, c)->trigId ? o->trigId : ""); ty = TY_STRING; }

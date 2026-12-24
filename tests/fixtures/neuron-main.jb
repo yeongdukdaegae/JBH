@@ -1,0 +1,55 @@
+Use jawbreaker call jaw;
+Use Neuron call nn;
+// 머신러닝 (Neuron) — XOR (sigmoid) · 세 가지 중 하나 (softmax) · 숫자 맞히기 (linear) · 내보내기 / 불러오기
+// nn.setSeed 로 난수를 정하므로 몇 번을 돌려도 같은 결과
+run{
+    nn.setSeed(7);
+    nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+    nn.setLearnRate("xor", 0.05);
+    nn.addData("xor", [0, 0], 0);
+    nn.addData("xor", [0, 1], 1);
+    nn.addData("xor", [1, 0], 1);
+    nn.addData("xor", [1, 1], 0);
+    nn.train("xor", 1500);
+    print("xor data=" + nn.dataCount("xor") + " epochs=" + nn.epochCount("xor") + " acc=" + nn.accuracy("xor"));
+    print("xor classes=" + nn.classify("xor", [0, 0]) + nn.classify("xor", [0, 1]) + nn.classify("xor", [1, 0]) + nn.classify("xor", [1, 1]));
+    var float call p = 0;
+    nn.predict("xor", [1, 0]) as ("p");
+    print("xor p10>0.9=" + [p > 0.9] + " loss<0.05=" + [nn.loss("xor") < 0.05]);
+
+    // 세 가지 중 하나: x 가 어느 구간인지 (1: < -0.33 · 2: 가운데 · 3: > 0.33) — 정답은 번호로
+    nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+    var int call i = 0;
+    loop [i < 60]{
+        var float call x = i / 30.0 - 1;
+        var int call z = 2;
+        if [x < -0.33]{ z = 1; } else if [x > 0.33]{ z = 3; }
+        nn.addData("zone", x, z);
+        i += 1;
+    }
+    nn.train("zone", 400);
+    var list call pr = [];
+    nn.predict("zone", 0.9) as ("pr");
+    print("zone acc>0.9=" + [nn.accuracy("zone") > 0.9] + " c=" + nn.classify("zone", -0.9) + nn.classify("zone", 0) + nn.classify("zone", 0.9) + " n=" + pr.length);
+
+    // 숫자 맞히기: y = 2x + 1
+    nn.setModel("line", [1, 1], "relu", "linear");
+    nn.setLearnRate("line", 0.1);
+    i = 0;
+    loop [i < 21]{
+        var float call x = i / 10.0 - 1;
+        nn.addData("line", x, 2 * x + 1);
+        i += 1;
+    }
+    nn.train("line", 300);
+    var float call y = 0;
+    nn.predict("line", 0.5) as ("y");
+    print("line ok=" + [abs(y - 2) < 0.05]);
+
+    // 내보내기 → 불러오기 (같은 답)
+    var string call s = "";
+    nn.exportModel("xor") as ("s");
+    nn.removeModel("xor");
+    nn.importModel("xor2", s);
+    print("import classes=" + nn.classify("xor2", [0, 0]) + nn.classify("xor2", [0, 1]) + nn.classify("xor2", [1, 0]) + nn.classify("xor2", [1, 1]) + " epochs=" + nn.epochCount("xor2"));
+}

@@ -33,7 +33,7 @@ extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
-typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
+typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house, inf; } Slot;   /* inf = jaw.setInfinite 가 고른 int (값 = V_BIG) */   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
@@ -95,8 +95,35 @@ int rt_run_ctl(const char *id, int op);
 int runDisOk(const char *file);   /* 그 파일이 DisPlayer · obJector 를 씀 ("run.오브젝트" 꼴) */   /* 0 break · 1 freeze · 2 revive · 3 상태 (0 돎 · 1 얼림 · 2 끝남) → 0 ~ 2 이 바꾼 run 수 · (-1 = 그런 run 이 없음) · id = "run" (일반 코드의 run) · "run.오브젝트" (그 오브젝트에 귀속된 run · 첫 점에서 나눔) */
 const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" = run 밖) */
 void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
+extern Env *PUB;   /* public 변수 */
+int jwst_stmt(Node *c, Env *env); Value jwst_val(Node *e, Env *env);   /* jaw.setJWST … (jwst.c) */
+void jwst_touched(const char *path);   /* 이 실행이 파일을 새로 씀 → 그 파일을 연 openJWST 문서는 다시 열어야 함 */
+const unsigned char *rt_read_bytes(const char *path, size_t *len);
+typedef struct OutF OutF; typedef struct JwDoc JwDoc; typedef struct JwOut JwOut;
+OutF *rt_out_open(const char *path); void rt_out_put(OutF *o, const char *b, size_t n); int rt_out_done(OutF *o);   /* 큰 파일을 조금씩 쓰기 (u06_builtins.c) */
+/* JWST 를 엔진 안에서 (jwst.c · nplus.c 가 씀) */
+JwDoc *jwx_doc(Node *a, Env *env, char kind, const char *fn); JwDoc *jwx_tmp(void); void jwx_reset(JwDoc *d, int last); int jwx_nkids(JwDoc *d, int k); int jwx_kid(JwDoc *d, int k, int i); int jwx_add(JwDoc *d, int k);
+const char *jwx_get(JwDoc *d, int k, const char *name); void jwx_put(JwDoc *d, int k, const char *name, const char *v, int front, Node *c); void jwx_cut(JwDoc *d, int k, const char *name); void jwx_done(JwDoc *d);
+JwDoc *jwx_open(const char *path, Node *c, Env *env); int jwx_count(JwDoc *d); int jwx_last(JwDoc *d); JwDoc *jwx_item(JwDoc *d, int i, Node *c); void jwx_free(JwDoc *d);
+void *jwx_src(const char *path, Node *c); int jwx_getc(void *r); int jwx_peek(void *r); int jwx_line(void *r); void jwx_rewind(void *r); void jwx_srcEnd(void *r);
+JwOut *jwx_wopen(const char *path, JwDoc *like, Node *a); void jwx_wput(JwOut *o, JwDoc *d); int jwx_wend(JwOut *o, int last);
+int nup_stmt(Node *c, Env *env, int *st);   /* Use NeuronPlus call nup; (nplus.c) */
+Value nup_query(Node *e, Env *env);
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
+int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */
+Value nn_query(Node *e, Env *env);
+extern _Thread_local int JB_NANOK;   /* 1 = 수학 함수의 범위 밖 · 0 으로 나눔을 오류 대신 NaN (advMath 그래프를 계산하는 동안만) */
+Value sym_query(Node *e, Env *env);   /* dfc · lim (advmath.c) */
+Value sym_formula(Node *e, Env *env); Value sym_coefs(Node *e, Env *env);
+int avm_stmt(Node *c, Env *env, int *st);   /* Use advMath call avM; (advmath.c) */
+Value avm_query(Node *e, Env *env);
+void avm_frame(void); int avm_open(void); int avm_event(void *sdlEvent);   /* 복소평면 창 (주 스레드 · 화면 차례마다 · advmath.c) */
+Q256 avm_evq(Node *a, Env *env);   /* setQuatroMode: 실수 식 (2 * pi() · sqrt(3)) 을 256 비트로 (advmath.c) */
+Value adv_eigen(const double *a, int n, int vecK, Node *e);
+Value adv_eigenQ(const Mat *a, int n, int vecK, Node *e);   /* setQuatroMode: 256 비트 (그림자 comp) */   /* compEigenValues (vecK 0) · compEigenVector (vecK = 1 부터) */
+const char *rt_read_text(const char *path);              /* 이번 실행에서 쓴 파일 → 프로젝트 파일 (없으면 NULL) */
+int rt_write_text(const char *path, const char *text);   /* overWriteFile 과 같은 곳 · 쓸 수 없는 경로면 0 */
 /* PageJaw (page.c · 0.10.0a) — 웹페이지 블록 */
 enum { PG_TITLE, PG_TEXT, PG_IMAGE, PG_LINK, PG_BUTTON, PG_SPACE, PG_CANVAS };
 typedef struct { int k; char *id, *text, *url, *color; int w, h, clicks; } PgItem;

@@ -94,11 +94,12 @@
 //
 // ── Syntax ─────────────────────────────
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
+//                                a float prints 12 significant digits (0.1 + 0.2 → 0.3 · computed with about 16) · for fewer: round(x * 100) / 100
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
 //   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
-//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
@@ -121,12 +122,150 @@
 //                                break() · return() work as usual (return() counts as a pass) · not chained with other conditions · works with loop for ms
 //
 // ── Matrices ───────────────────────────
-//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 1)
+//   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 0 · 0.11.1 — lists · strings start at 1)
 //   var public matrix[1, 4] call coord; public works too
 //   m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
-//   m[1, 4] = 4;                        one element reads and writes like a float variable
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        one element reads and writes like a float variable
+//   var float call x = m[1, 0];
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
+//   · matrix indexes start at 0 (0.11.1 · like data) — lists · compounds · strings still start at 1
+//   ── size decided at run time (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = decided at run time (starts as the empty matrix []) · takes the size of the value put in
+//   var matrix[0, 3] call p;            3 columns fixed · only the row count is decided at run time (like x y z of N points)
+//   jaw.setMatrixRow(5, "p");           change the row count · jaw.setMatrixColumn(4, "d"); the column count (shrinking drops cells · new cells are 0)
+//                                       · only a side declared as 0 · used in math before it has a size, it acts as a zero matrix of the needed size (noted once)
+//   ── matrix math (0.11.1) ──
+//   a + b   a - b                       same size
+//   a * b                               matrix product (columns of a = rows of b)
+//   a * 2   2 * a   a / 2               multiply · divide by a number
+//   a ** 3                              power (square · int · ** 0 = identity · ** -1 = inverse) · numbers too: 2 ** 10 = 1024
+//   a @* b                              element-wise product (same size)
+//   a \ b                               solves A x = b for x (square = exact · more rows = least squares · b is matrix[n, k])
+//   luOf(a)                             LU decomposition → ["L", "U", "P"] (P a = L U · partial pivoting · unit diagonal L)
+//   qrOf(a)                             QR decomposition → ["Q", "R"] (thin Q · R diagonal ≥ 0 · rows ≥ columns)
+//   svdOf(a)                            singular value decomposition → ["U", "S", "V"] (a = U · diag(S) · ^V · S largest first)
+//   rank(a) · cond(a) · pinv(a)         rank (from singular values) · condition number (σmax/σmin · inf if singular) · pseudo-inverse
+//     var compound call d = luOf(a);  var matrix[0, 0] call L = d["L"];
+//   · more accurate than multiplying by the inverse (LU · QR refined twice with the residual · to the last digit) · no unique answer (singular · rank-deficient) = run-time error
+//   ^a                                  transpose (^ is not power)
+//   -a   a == b   a != b                negate · equal
+//   revMatrix(a)   determinant(a)       inverse · determinant (square · no inverse = run-time error)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  an element of a result directly
+//   a *= 2;   a += b;                   compound assignment works too
+//   ── Eigenvalues (0.11.1 · real symmetric matrices) ──
+//   eigenValues(m)                      matrix[1, n] — eigenvalues (smallest first)
+//   eigenVector(m)                      matrix[n, n] — column k = eigenvector of eigenValues(m)[0, k] (length 1 · largest element positive)
+//   isSymmetric(m)                      bit — whether m equals ^m (small rounding noise allowed)
+//   · the directions v and factors λ with m * v = λ v · computed with Jacobi rotations (tens of ms at n = 100 · about 1 s at 316)
+//   · a non-symmetric matrix is a run-time error — make it symmetric with (m + ^m) / 2 · eigenvectors of repeated eigenvalues are not unique
+//   · e.g. PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (data X with each column's mean removed)
+//               var matrix[0, 0] call V = eigenVector(C);       last column = direction of largest variance
+//   ── Eigenvalues of non-symmetric matrices (0.11.1 · complex) ──
+//   compEigenValues(m)                  list of comp — any real square matrix (smallest real part first · then imaginary part) · e.g. [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               eigenvector k (from 1 · pairs with compEigenValues(m)[k]) — list of comp (length 1 · largest element made positive real)
+//   · complex eigenvalues of a real matrix come in conjugate pairs (a ± bi) · how: Hessenberg form → shifted QR → inverse iteration for vectors (advMath manual)
+//   · a defective matrix (e.g. [1, 1 | 0, 1]) gives the same vector for a repeated eigenvalue · for symmetric matrices eigenValues is faster and more exact
+//   · a single row holding a complex number, like [1, 2i, 3], is a list, not a matrix
+//
+// ── Derivatives · limits (0.11.1 · symbolic · no Use needed) ──
+//   dfc(f(x, a))                        value of the derivative of f with respect to x (at the current x) — the result is itself a function: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        second derivative (order 1 to 10)
+//   · what can be expanded: + − × ÷ · ** · sin cos tan asin acos atan (degrees) · …Rad (radians) · sqrt · ln · log10 · abs · pow · pi()
+//     functions whose body is a single returnVal(expr); · dynFunc (its current body) — loops, several statements, floor, round, random cannot be differentiated (error)
+//   · other variables (a, b) stay symbolic and use their values when computed · an error if the derivative is undefined at that x (abs at 0 · sqrt at 0)
+//   · formula and coefficients in advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → polynomial coefficients (highest first)
+//   dfc(f(x, y), y)                     partial derivative ∂f/∂y — when the 2nd value is the name of a float · double · quatro variable (the others keep their current values) · 3rd = order dfc(f, y, 2) · mixed dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] gradient (list · up to 8 variables)
+//   lim(f(x), x = 0)                    limit — left and right of 0 must agree (otherwise an error) · works where f is undefined (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   as x grows without bound · the result can be inf or -inf
+//   lim(f(x), x = inf, -inf)            one value only when both directions agree (otherwise an error)
+//   solve(f(x), x = 1)                  x where f(x) = 0 — Newton from the start value (slope by symbolic derivative) · error if no root is found (x² + 1)
+//   solve(f(x), x = 0, 2)               root inside [a, b] (f(a) and f(b) must differ in sign) — bisection to the last digit · a break (1/x at 0) is an error
+//   minimize(f(x), x = 1)               where f is lowest, going downhill from x = 1 (put that x into f for the value) · maximize(…) highest
+//   minimize(f(x), x = 0, 4)            lowest place on [0, 4] (both ends count · several valleys are fine) — any variable name (t = 0, 4)
+//   critPoints(f(x), x = -3, 3)         all extrema on the interval → [[x, f(x), kind], …] (kind -1 minimum · 1 maximum · 0 flat inflection)
+//   · solves slope = 0 instead of comparing values, so x is right to the last digit · kinks (abs) too · functions with loops are compared by value (about 12 digits)
+//   · the interval is scanned in 1024 cells, so a valley narrower than a cell can be missed · falling without end (x³ · 1/x) is an error
+//   itg(f(x), x = 0, 3)                 definite integral ∫[a, b] f(x) dx (signed area · a > b flips the sign) — inf · -inf allowed as ends (itg(…, x = 0, inf))
+//   · tanh-sinh double-exponential quadrature: points crowd toward the ends, so functions infinite at an end work too (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · infinite ranges use exp-sinh
+//   · breaks inside the range (jumps floor · kinks |x| · 0/0 sin x / x) are found and split there — close to the last double digit (about 1e-15)
+//   · divergence (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · outside the domain (sqrt of a negative) · oscillation on an infinite range (sin x) are errors
+//   · functions made with func (even with loops) work — called at each x
+//   itg(f(x))                           indefinite integral F (constant 0) — the value is at the current x · var dynFunc call F(float x) = itg(x * x); makes it a function
+//                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
+//   itg(f(x), x = 1)                    ∫[1, x] f — F(x) − F(1) when there is an antiderivative · otherwise (sin x / x · functions with loops) numerically at each x
+//   · rules: sums · constants · basic functions (linear inside) · rational functions (partial fractions) · substitution · by parts (polynomial × eˣ · sin · ln …) — checked by differentiating back
+//   · no antiderivative as a formula (sin x / x · e^x / x) is an error — give bounds for a number · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                integrate over another variable (y is local to the expression) · nested itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          double integral (outer variable first · inner ends may use outer variables) · triple …, z = a, b · inf as an end · area of a disc itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · smooth = Gauss quadrature · infinite at an end or endless = tanh-sinh · kinks are halved — writing the kink as an end of the range is much faster (with setQuatroMode a kink inside is an error)
+//   sum(1 / n ** 2, n = 1, 10)          sum Σ (n is local to the expression · start and end are integers) · prod(…) product Π · complex terms too
+//   sum(1 / n ** 2, n = 1, inf)         infinite sum = π²/6 — slow series are accelerated to the last digit · divergent (1/n) or not verifiable (sin n / n) is an error
+//   area(f(x), x = 0, 3)                area ∫[a, b] |f(x)| dx — parts below the axis count as + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg gives 0)
+//   area(f(x), g(x), x = -1, 2)         area between two curves ∫ |f − g|
+//   area(f(x), g(x))                    area enclosed by two curves — first to last intersection (searched in [-1000, 1000] · fewer than 2 intersections is an error)
+//   itg(f(z), z = 0, 1 + 1i)            complex path integral ∫_C f(z) dz → comp — straight line (start → end · number or complex)
+//   itg(f(z), z = [1, 1i, -1, -1i, 1])  polyline (list of points · a list variable too) — ending at the start makes a closed path
+//   itg(f(z), z = circle(0, 1))         circle (center, radius) · counterclockwise — circle(0, 1, -1) is clockwise · ∮ e^z / z dz = 2πi
+//   itg(f(z), z = arc(0, 2, 0, 180))    arc (center, radius, start angle, end angle · degrees) — end < start goes clockwise · 360° is the same as a circle
+//   itg(f(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi())   any curve z = g(t) (t is a real variable local to it · any name) — closed smooth curves use a spectral trapezoid (z' by FFT · about 1e-16 · quatro 1e-70) · open curves tanh-sinh (z' numerically · about 1e-14 · quatro 1e-60) · split itg at corners
+//   · with a single-valued antiderivative the result is exact F(end) − F(start), no quadrature — when f expands into terms c · zⁿ · e^(az+b) (polynomials · 1/z² · avM.exp(linear) · polynomial × exp · integer powers) · a closed circle gives 0 · 1/z (log) · e^z / z fall back to numbers
+//   · z is a comp variable local to this expression · the expression is a number or comp (avM.exp · avM.log · avM.sqrt · avM.conj · func functions too)
+//   · circle = trapezoid (points doubled · converges exponentially) · line · arc = tanh-sinh (1/√z infinite at an end too) — double about 1e-16 · setQuatroMode about 1e-70
+//   · a pole on the path (no principal values) · a circle crossing a branch cut (log · √) · radius 0 are errors
+//   · split where f (or f − g) is 0 (roots) and at breaks, integrate each piece and add the absolute values · roots by bisection to the last digit
+//   · the final pick evaluates f in double-double — of neighbouring doubles, the one truly closest to the root (solve(x * x - 2, x = 1) is the same double as sqrt(2))
+//   · polynomials and rational functions are exact by degree (if a remains, avM.formula shows it: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · everything else is tried symbolically first: substitution · 0/0 and ∞/∞ by L'Hôpital (differentiate top and bottom) · 0·∞, 1^∞, 0^0 rewritten · x → ±∞ via x = 1/t — exact to the last digit of a double
+//   · ∞ − ∞ is solved symbolically too (logs combined · √ by conjugate · fractions over a common denominator · factoring out the largest term) · only what that cannot do is numeric: Richardson extrapolation (about 10^-10 to 10^-12) · oscillating functions (sin(x), x → inf) have no limit (error)
+//   · the x of lim belongs to that expression only (unrelated to an outer x) · the x of dfc is the x in scope
+//   · a result that depends on other variables can be used as a function: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · coming from NumPy: * = matrix product (NumPy @) · @* = element-wise (NumPy *) · ^a = a.T · a ** k = matrix_power · first element a[0, 0] is the same
+//   taylor(f(x), x = 0, 5)              Taylor polynomial at c (degree 0 – 20) — value at the current x · avM.formula for the expression ("x - x ** 3 / 6 + …") · avM.coefs for coefficients
+//   · derivatives are symbolic, so coefficients are exact · if the expression is undefined at c but removable, a power series is used (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   tangent line at x = 2 (degree-1 Taylor · y = f(c) + f'(c)(x − c)) — avM.formula gives "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   slope of the tangent f'(c) · without c, at the current x · a sharp point (|x| at 0) is an error
+//   ode(-0.5 * y, t = 0, 4, y = 10)     y(end) of the ODE dy/dt = f(t, y) — t = start · end · y = initial value (t and y are local to the expression)
+//   odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)   several variables (a system) — one d(var)/dt expression per variable, same order · result = [[t, th, w], …] (steps + 1 rows)
+//   · Dormand–Prince 5(4) adaptive steps (same method as SciPy RK45 · denser where it changes fast) · tolerance rel 1e-13 · about 1e-13 from the exact answer
+//   · stiff equations and blow-ups (y' = y² at t = 1) are errors
+//
+// ── Complex numbers (comp · 0.11.1) ──────
+//   var comp call a;                    starts at 0+0i · real part a.rl · imaginary part a.im (both double)
+//   a = 3;                              a number gives imaginary part 0 (= 3+0i)
+//   a = 3 + 4i;                         i after a number = imaginary (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               change one part (a.im = b sets the imaginary part to b)
+//   var float call r = a.rl;            parts read like float
+//   a + b  a - b  a * b  a / b  -a      numbers can be mixed in (result is comp)
+//   a ** 2   a ** 0.5                   power (integer = repeated multiply · otherwise principal value)
+//   a == b   a != b                     equality (no < > · use abs(a) for size)
+//   abs(a)                              magnitude √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · a comp cannot go straight into an int or float variable (take a.rl or abs(a))
+//
+// ── 256-bit real (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           upward-compatible with double · 256-bit floating point (about 71 significant digits)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   any expression with q is computed in quatro (numbers such as 1 / 3 · 0.1 are read to 71 digits too)
+//   + - * / % **  == != < > <= >=  -q    mixes with int · float (result is quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   256-bit when given a quatro
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 bytes (IEEE binary256 · big-endian) — lossless for files · network · Store
+//   var quatro call r = d;               32-byte data back to quatro (8-byte data is read as a double)
+//   var float call f = q;                rounds to double · can also go into a comp
+//   · a quatro cannot go straight into an int (floor(q) · round(q))
+//   · + − × ÷ and sqrt are correctly rounded · transcendental functions to the last digit (checked against mpmath)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double gives 5.55e-17) — binary, so not 0, but 10⁵⁵ times smaller
+//   · very small numbers (below 2^-262142) become 0 · very large become inf · functions using quatro are not compiled, the runner runs them
+//   · the math features (solve · lim · dfc · taylor · ode · A \ b · matrices · comp) at 256 bits too: avM.setQuatroMode(); (advMath)
+//// ── Unlimited int (jaw.setInfinite · 0.11.1) ──
+//   a normal int is 32-bit (−2147483648 to 2147483647 · wraps on overflow)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n becomes an integer with no digit limit (from its declaration, wherever in scope this is written)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  comparisons  print · string joining as usual (/ truncates toward 0 · % takes the dividend's sign)
+//   var int call k = n;                 into a normal int it wraps to 32 bits · into a float it becomes the nearest float
+//   · ** is float, so repeat * for big powers · not for parameters, public variables or variables captured by lambdas
 //
 // ── Lists ──────────────────────────────
 //   var list call myList;            an empty list (items are numbers or strings · mixing is fine)
@@ -150,7 +289,7 @@
 //   like a list, but an item can be anything: number · string · matrix · list · compound
 //   var compound call c = [1, "name", [1, 2 | 3, 4], b];   (b is a list variable)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(value)   same as lists
-//   c[3][1, 2]                          an element of a matrix item (change it: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          an element of a matrix item (change it: c[3][0, 1] = 5;)
 //   c[4][2]                             an item of a list · compound item (change it: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    taking an item out checks the expected type when it runs
 //   var list call l2 = c[4];            (matrices including size · list · compound · number · string)
@@ -236,9 +375,14 @@
 //   abs(x) min(a, b) max(a, b)         int when all values are ints
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · digits in the integer part (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n-th root (rt(8, 3) = 2 · rt(-8, 3) = -2 · even root of a negative is an error · also in dfc · lim)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   hyperbolic functions
+//   gamma(x) lnGamma(x)                gamma function (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = n-th derivative of ψ
+//   erf(x) erfc(x)                     error function · 1 − erf   — the antiderivative of e^(−x²) comes out as erf
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt with a complex value → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       random number from a up to (not including) b
 //   values that can't be calculated (sqrt(-1), asin(2) …) are run errors
-//   no matrix-to-matrix + - yet (elements can be calculated)
+//   matrix math (+ - * ** @* ^ · revMatrix · determinant) is in the matrix section above
 //
 // ── String functions (in expressions · jaw.strLen(s) works too) ──
 //   characters are numbered from 1 · a Hangul syllable or an emoji is one character
@@ -345,6 +489,29 @@
 //                                    · a non-[ ] top level becomes [value] · { } (objects) aren't read (error)
 //                                    · files written by genJson in this run are read right away · a C program reads relative to its folder
 //
+// ── JWST (0.11.1) — a small format for saving text ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; item · / field · : name and value · // comment
+//   · spaces and line breaks are the same (one line or many = same data) · typeSet (short names · <type) lock) is optional
+//   · several data in one item: a repeated name starts the next datum   data{ w:I/w:ate/w:ramen/k:food }
+//   · socket { }: holds fields and more sockets (up to 64 deep)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · sockets are numbered from 1 and keep their number when others are removed — written only after a gap: 7{…} · 7#name{…} · a final 9/ = used up to 9
+//   · #name{…} = id → reach it anywhere with "id/#name/field" (a field id:name means the same)
+//   · the characters / ; : { } < go inside < ) like <;) (several too: <AC/DC)) · line break = <n) · space to keep at either end = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   auto-write: append an item (created if missing) · starting with "/" continues the last item · "id/2" adds inside that socket · as n = the new number
+//                                    · special characters in %variable% are wrapped for you · lists, matrices, compound, comp, quatro, data too · a plain % is %%
+//   jaw.setJWST("id", "data{…}");          store a whole text · %name% inside computed text (received text …) is not replaced, it is an error
+//   jaw.setJWST("id/1/3/k", "food");       add or change one field (the value as is) · on a socket: rewrite its contents
+//   jaw.removeJWST("id/1/3");              remove a socket or field (leaves a gap)   jaw.packJWST("id") renumber from 1
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      file → id (%variable% in the file is replaced too) · id → file · a last number indents: genJWST("a.jwst", "id", 4) (without it: compact)
+//   jaw.openJWST("big.jwst", "id");   jaw.closeJWST("id");      open a big file without storing it: only the position of each outermost item is noted, and an item is read when you ask for it (128 MB file = 12 MB of memory)
+//                                    · the reading commands stay the same: readJWST("id/5000/1/w") · countJWST · nextJWST · hasJWST · placeJWST · textJWST("id/5000", 4) · "id/#name" finds names of outermost items only
+//                                    · read only (use loadJWST to change) · %variables% in the file keep the value from when it was opened · a mistake inside an item is an error when that item is read
+//   jaw.readJWST("id/1/3/w"[, type]) as variable;    place = document / socket numbers / field · "id/#name/w" · without a field: compound
+//                                    · type = the one you write → the typeSet type → the variable's type: the same 1 can be read as int, bit, string …
+//                                    · a mismatch is an error (int but 0.1)
+//   jaw.countJWST("id") · ("id/1") sockets inside   jaw.hasJWST("place") → 1/0   jaw.textJWST("id") → JWST text · textJWST("id", 4) indented · textJWST("id/1", 4) one socket
+//   jaw.nextJWST("id/1", n) → the next existing number after n (0 = none · loops over gaps)   jaw.placeJWST("id/#name") → "id/1/3"
+//
 // ── Libraries (.jbl, lib/ folder) ──────
 //   Lib id greet parent base;    identified by id; parent is optional
 //   define only var / func — inherits the parent's functions and variables
@@ -356,7 +523,7 @@
 //   · ending without returnVal(value) gives 0 / "" / an empty list / a zero matrix · calling it as a statement g.add(1, 2); is fine (value dropped)
 //   · parameters and return values can be list · compound · matrix[rows, cols] — copied when passed and returned (changing it inside leaves the caller's variable alone)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["Pikachu", 35]; p = g.hit(p, 10);   a bare [ … ] works too: g.hit(["Squirtle", 44], 3);
 //     · a returned list · compound goes into a variable, print or another function (taking an item right away like g.f()[1] isn't supported yet)
 //   · a function called inside an expression runs to the end at once, without waiting

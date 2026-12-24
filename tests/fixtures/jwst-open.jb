@@ -1,0 +1,25 @@
+Use jawbreaker call jaw;
+// JWST 부분 읽기 (0.11.1): openJWST · closeJWST · 소켓 하나의 textJWST — jwst-open.jwst 와 함께
+var string call who = "가나";
+func string all(string id){
+    var string call r = ""; var int call n = jaw.nextJWST(id, 0);
+    loop [n > 0]{ r = r + n + jaw.textJWST(id + "/" + n) + "~"; n = jaw.nextJWST(id, n); }
+    returnVal(r);
+}
+run{
+    var string call s; var float call g; var int call n; var int call i; var int call v; var compound call c;
+    jaw.loadJWST("jwst-open.jwst", "l"); jaw.openJWST("jwst-open.jwst", "o"); who = "바뀜";   // %who% 는 연 때의 값
+    print("open " + jaw.countJWST("o") + " " + (all("o") == all("l")) + " " + all("o"));
+    jaw.readJWST("o/1/3/w") as s; jaw.readJWST("o/3/2/s") as g; print("read " + s + " " + g + " " + jaw.placeJWST("o/#last/word"));
+    jaw.readJWST("o/#pop") as c; print("sock " + jaw.toJson(c) + " " + jaw.countJWST("o/1") + jaw.nextJWST("o", 3) + jaw.nextJWST("o", 10));
+    print("has " + jaw.hasJWST("o") + jaw.hasJWST("o/2/w") + jaw.hasJWST("o/4") + jaw.hasJWST("o/20") + jaw.hasJWST("o/#ramen") + jaw.hasJWST("l/#ramen") + jaw.hasJWST("o/2/zz"));
+    print("indent " + jaw.replaceStr(jaw.textJWST("o/1", 2), "\n", "~") + " " + jaw.textJWST("l/1/3") + " " + (jaw.textJWST("o/1", 4) == jaw.textJWST("l/1", 4)));
+
+    i = 1; loop [i <= 3000]{ jaw.addJWST("big", "#k%i%{v:%i%/{w:a}{w:b%i%}}"); i = i + 1; } jaw.removeJWST("big/2"); jaw.genJWST("out/big.jwst", "big");
+    jaw.openJWST("out/big.jwst", "b"); n = 0; i = jaw.nextJWST("b", 0); loop [i > 0]{ jaw.readJWST("b/" + i + "/v") as v; n = n + v; i = jaw.nextJWST("b", i); }
+    jaw.readJWST("b/#k2999/2/w") as s; print("big " + jaw.countJWST("b") + " " + n + " " + s + " " + jaw.placeJWST("b/#k2999") + " " + jaw.hasJWST("b/2") + jaw.hasJWST("b/#k2"));
+    jaw.closeJWST("b"); print("close " + jaw.hasJWST("b") + jaw.hasJWST("o"));
+    jaw.setJWST("o", "data{ w:new }"); print("over " + jaw.textJWST("o/1"));   // 같은 id 에 새로 담으면 연 것은 닫힘
+
+    jaw.openJWST("out/big.jwst", "b"); jaw.readJWST("b/1/v") as n; jaw.genJWST("out/big.jwst", "o"); print("stale"); jaw.readJWST("b/3/v") as n;
+}

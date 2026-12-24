@@ -1,0 +1,95 @@
+// advMath — 고급 수학 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 렌더리스 복소좌표계
+//   Use advMath call avM;
+//
+// ── 렌더리스 (renderless) 란 ──
+//   화면 · 창 · GPU 없이 계산만 하는 공간 — 그리기와 계산을 나눔
+//   · 서버 (Zerver) · --no-box · 웹 · APK 어디서나 같은 값 (같은 C 코드 · 같은 차례)
+//   · 그림이 필요하면 계산이 끝난 값 (fieldCount · fieldAt) 을 읽어 DisPlayer · Canvas 로 따로 그리거나 exportField 로 CSV
+//
+// ── 복소평면 준비 (아이디로 부름) ──
+//   avM.setCompCoord("p");              아이디 "p" 인 상상 속의 복소평면을 만듦 (가로 = 실수부 · 세로 = 허수부) · 같은 아이디로 다시 쓰면 점 · 격자를 비움
+//   avM.removeCompCoord("p");           평면을 지움 · 평면은 아이디마다 따로 (점 · 격자를 서로 나누지 않음 · 1000 개까지)
+//   · 평면을 다루는 명령 · 값은 모두 첫 값이 평면 아이디: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar 는 평면 없이 씀
+//
+// ── 점 ──
+//   avM.setPoint("p", "A", 1 + 2i);          이름 붙인 점 (같은 이름이면 옮김 · 숫자를 넣으면 허수부 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A")                      → comp (자리)
+//   avM.pointCount("p")                    → int
+//   avM.hasPoint("p", "A")              → bit (그 점이 있는지)
+//   avM.dist("p", "A", "B")                  → float  |A − B|
+//   avM.angle("p", "A")                      → float  편각 (도 · −180 ~ 180)
+//
+// ── 사상 (모든 점을 한꺼번에) ──
+//   avM.mapPoints("p", "add", 1 - 1i);       z → z + w   (평행 이동)
+//   avM.mapPoints("p", "mul", 2i);           z → z · w   (|w| 배로 늘리고 arg(w) 만큼 돌림 — 복소수 곱 = 회전 + 확대)
+//   avM.mapPoints("p", "pow", 2);            z → z^w     (각도가 w 배 · 크기가 w 제곱)
+//   avM.mapPoints("p", "inv", 0);            z → 1/z     (원 안 ↔ 밖을 뒤집음) · "conj" · "exp" · "log" · "sqrt" (두 번째 값은 무시)
+//   avM.rotatePoints("p", 90, 0);            가운데 (comp) 를 축으로 도 단위 회전 (90 의 배수는 정확히)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d)   (원 · 직선을 원 · 직선으로 · ad − bc ≠ 0)
+//
+// ── 연속 판별 · 식 ──
+//   avM.isContinuous(axisY=f(x, a), 1)  x = 1 에서 연속이면 1 (bit) — f(1) 이 정의되고, 양쪽에서 다가갈 때 (h = 10^-2 … 10^-12) 차이가 0 으로 줄어듦
+//                                       · 정의역의 끝 (sqrt 의 0) 은 한쪽이 없어 0 · 식으로 펼칠 수 있으면 기호 극한으로 정확히 (왼쪽 · 오른쪽 극한 = f(x0)) · 아니면 수치 (아주 작은 뜀은 못 봄)
+//   avM.formula(dfc(f(x, a)))           식을 글자로 — dfc · lim · 그냥 식 (예: "3 * a * x ** 2 + b") · x 는 이 식만의 변수
+//   avM.coefs(dfc(f(x)))                x 의 다항식이면 계수 리스트 (높은 차수부터 · 그때의 a, b 값) — avM.roots(avM.coefs(dfc(f(x)))) = 극값 후보
+//   그래프 시각화 (창 · 눈금 · 줌 · 벡터 · 함수 그래프) 는 Graphite — Use Graphite call gph; (Graphite.jbl)
+//
+// ── 계산 격자 (field · 평면을 칸으로 나눠 칸마다 계산) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   실수 범위 · 허수 범위 · [가로, 세로 칸] (끝점 포함 · 4000000 칸까지)
+//                                        칸 (x, y) 의 자리: x = 0 이 실수 시작 · y = 0 이 허수 시작 (아래쪽)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c (c = 칸 자리) · |z| > 2 가 될 때까지 센 수 → fieldCount (100 = 집합 안)
+//   avM.fillField("p", "julia", [-0.8 + 0.156i, 200]);     z ← z² + c (z = 칸 자리 · c 고정)
+//   avM.fillField("p", "newton", [1, 0, 0, -1]);           z ← z − p(z)/p'(z) · fieldAt = 닿은 근 · fieldCount = 걸린 반복 (뉴턴 프랙털)
+//   avM.fillField("p", "poly", [1, 0, 1]);    f(z) = z² + 1 (계수는 높은 차수부터) · "pow" 지수 · "exp" · "log" · "sqrt" · "inv" · "z"
+//   avM.fillField("p", "mobius", [a, b, c, d]);
+//   avM.fieldAt("p", x, y) → comp f(z) · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp (칸 자리) · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count (17 자리 · 다시 읽으면 같은 값)
+//
+// ── 복소 함수 (복소좌표계 없이도 됨) ──
+//   avM.roots([1, 0, 1])                → [0-1i, 0+1i]  다항식의 근 (계수는 높은 차수부터 · 실수 계수 = 동반 행렬의 고윳값 · 복소 계수 = 뒤랑-케르너)
+//   avM.residue(f(z), z = 1i)           → comp  z = p 에서의 유수 (p 를 도는 작은 원 위 적분 / 2πi) — 극의 차수와 상관없이 · 진성 특이점도 (avM.residue(avM.exp(1 / z), z = 0) = 1) · 정칙이면 0
+//                                       · 반지름을 0.1·max(1, |p|) 에서 4 배씩 줄여 값이 더 바뀌지 않는 곳 — 가까이 다른 극이 있어도 (1/(z (z − 0.001)) 의 0 → −1000) · 1e-5·max(1, |p|) 보다 가까우면 둘의 합
+//   avM.countZeros(f(z), z = circle(0, 2))  → int  닫힌 경로 안의 (영점 수 − 극 수) · 겹친 근은 겹친 수만큼 — 편각 원리 (경로를 따라 f 가 0 을 몇 번 도는지 · f' 가 필요 없음 · 반복문 함수도)
+//                                       · 경로: circle (시계면 음수) · arc (360° 의 배수) · 처음 = 끝인 꺾은선 [1, 1i, -1, -1i, 1] · 경로 위의 영점 · 극은 오류 · f 는 해석적 (conj · abs 는 뜻이 없음)
+//                                       · 닫힌 곡선도: avM.countZeros(f(z), z = g(t), t = 0, 2 * pi()) (g(t0) = g(t1))
+//   avM.conj(z) · avM.arg(z) (도) · avM.exp(z) · avM.log(z) · avM.sqrt(z) (주값) · avM.polar(r, 도) → comp
+//
+// ── 256비트 수학 (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                이 줄부터 수학 기능을 quatro (256비트 · 약 71자리) 로 계산 — 되돌릴 수 없음 (프로그램이 끝날 때까지)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 를 71자리까지 (뉴턴 · 이분법 모두 256비트)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 를 71자리까지
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 상대 오차 약 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 가 256비트로 계산 · 결과는 quatro (float 변수에 넣으면 double 로 반올림)
+//   · 행렬 · comp 도 256비트: 성분 · 부분마다 256비트 그림자를 같이 들고 다님 (double 은 반올림 · 출력은 12자리)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (대칭) · A \ b · 행렬 글자 [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 글자
+//       꺼내기: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (float 변수에 넣으면 double)
+//   · 분해도 256비트: luOf · qrOf · svdOf (결과 행렬에 그림자) · cond → quatro · pinv · rank (문턱 = max(m, n) · σ_max · 2^-230 — double 반올림 정도로만 특이인 행렬도 꽉 찬 계수로 셈)
+//   · 비대칭 고윳값도 256비트: compEigenValues · compEigenVector (comp 리스트 · 꺼내기 var quatro call r = z.rl;)
+//   · advMath 의 복소 함수도: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 도) · roots (동반 행렬 + 뉴턴 다듬기 · 복소 계수는 Durand–Kerner)
+//   · 쓰는 곳: 순간의 극정밀 — 조건이 나쁜 행렬 (Hilbert) · 검산 · 짧은 계산 (느림: 3×3 행렬 곱 한 번 수십 µs)
+//   · lim 이 숫자로 어림하는 경우 (리처드슨 외삽 · Aitken) · taylor 의 멱급수 산술 · avM.coefs 도 256비트 (계수 1/5040 이 71자리)
+//   · 켜면 느려짐 (ode 한 번 약 0.2초) — 오차가 문제일 때만
+//
+// ── 작동 원리 ──
+//   · 복소수 z = x + yi 는 평면의 한 점 (x, y) — 덧셈 = 화살표 잇기 · 곱셈 = 크기는 곱하고 각도는 더함
+//     그래서 i 를 곱하면 90° 회전 · e^{iθ} 를 곱하면 θ 회전 (rotatePoints 는 (z − o)·e^{iθ} + o)
+//   · 만델브로: 칸마다 0 에서 시작해 z² + c 를 되풀이 — 크기가 2 를 넘으면 무한히 커지므로 거기서 멈추고 센 수를 적음
+//   · 뉴턴: 접선이 0 과 만나는 곳으로 한 걸음씩 — 어느 근으로 가는지가 칸마다 달라 경계가 프랙털이 됨
+//   · 이 모든 계산은 화면과 상관없이 메모리의 표에만 적힘 (렌더리스) — 같은 입력이면 어디서나 같은 표
+//
+// ── 예: 만델브로 집합을 글자로 ──
+//   avM.setCompCoord("p");
+//   avM.setField("p", [-2, 1], [-1.2, 1.2], [60, 24]);
+//   avM.fillField("p", "mandelbrot", 50);
+//   var int call y = avM.fieldHeight("p") - 1;
+//   loop [y >= 0]{
+//       var string call row = ""; var int call x = 0;
+//       loop [x < avM.fieldWidth("p")]{ if [avM.fieldCount("p", x, y) == 50]{ row += "#"; } else { row += "."; } x += 1; }
+//       print(row); y -= 1;
+//   }
+//
+//   · 비대칭 행렬의 고윳값은 jawbreaker 의 compEigenValues(m) · compEigenVector(m, k) (comp 리스트)
+//   · 복소수 형식 comp 는 jawbreaker 설명서의 "복소수" 절

@@ -94,11 +94,12 @@
 //
 // ── 語法 ───────────────────────────────
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
+//                                float 輸出 12 位有效數字 (0.1 + 0.2 → 0.3 · 計算約 16 位) · 要更短: round(x * 100) / 100
 //   型別 名稱; · 型別 名稱 = 值;      簡寫 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定義的型別用 var … call)
 //   名稱 = 值;
 //   a % b                        餘數 — 7 % 3 → 1 · 小數也可以 (7.5 % 2 → 1.5) · 除以 0 是執行錯誤 · 例: if [tick % 180 == 0]{ }   (60 fps 時每 3 秒)
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
-//                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
+//                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                字串用 += 串接: s += "!"; · 原來的寫法 (k = k + 1;) 照樣可用
 //   "句子 %名稱% 句子"           %變數名% → 變數的值 (也可以寫 %別名.變數%，%% = % 字元)
 //   "Wild %dex[n]% appeared!"   也可以寫 %串列[索引]% · %矩陣[列, 欄]% · %c[1][2]% (方括號內是運算式)
@@ -121,12 +122,149 @@
 //                                break() · return() 照常可用 (return() 也算一次) · 不與其他條件連接 · 可以和 loop for ms 一起用
 //
 // ── 矩陣 (matrix) ──────────────────────
-//   var matrix[列, 欄] call m;          只能放 float 的矩陣 (索引從 1 開始)
+//   var matrix[列, 欄] call m;          只能放 float 的矩陣 (索引從 0 開始 · 0.11.1 — 清單 · 字串從 1 開始)
 //   var public matrix[1, 4] call coord; 也可以是 public
 //   m = [1, 1, 4 | 5, 1, 4];            , = 下一欄 · | = 下一列 (大小必須一致)
-//   m[1, 4] = 4;                        單個元素像 float 變數一樣讀取和修改
-//   var float call x = m[2, 1];
+//   m[0, 3] = 4;                        單個元素像 float 變數一樣讀取和修改
+//   var float call x = m[1, 0];
 //   print(m);  "值 %m%"                 → [1, 1, 4 | 5, 1, 4]
+//   · 矩陣索引從 0 開始 (0.11.1 · 與 data 相同) — 清單 · compound · 字串仍從 1 開始
+//   ── 執行時決定大小 (0.11.1) ──
+//   var matrix[0, 0] call d;            0 = 執行時決定 (開始是空矩陣 []) · 放入值後就是那個大小
+//   var matrix[0, 3] call p;            固定 3 欄 · 只有列數在執行時決定 (像 N 個點的 x y z)
+//   jaw.setMatrixRow(5, "p");           改變列數 · jaw.setMatrixColumn(4, "d"); 欄數 (縮小則截掉的格子消失 · 擴大則新格子為 0)
+//                                       · 只能改宣告時設為 0 的一側 · 未定大小就參與運算時視為所需大小的 0 矩陣並提示一次
+//   ── 矩陣運算 (0.11.1) ──
+//   a + b   a - b                       相同大小
+//   a * b                               矩陣乘法 (a 的欄數 = b 的列數)
+//   a * 2   2 * a   a / 2               數乘 · 除以數
+//   a ** 3                              冪 (方陣 · int · ** 0 = 單位矩陣 · ** -1 = 反矩陣) · 數也可以 2 ** 10 = 1024
+//   a @* b                              逐元素乘 (相同大小)
+//   a \ b                               解線性方程組 A x = b 的 x (方陣 = 精確 · 列更多 = 最小平方 · b 為 matrix[n, k])
+//   luOf(a)                             LU 分解 → ["L", "U", "P"] (P a = L U · 部分樞軸 · L 對角為 1)
+//   qrOf(a)                             QR 分解 → ["Q", "R"] (薄 Q · R 對角 ≥ 0 · 列 ≥ 行)
+//   svdOf(a)                            奇異值分解 → ["U", "S", "V"] (a = U · diag(S) · ^V · S 由大到小)
+//   rank(a) · cond(a) · pinv(a)         秩 (由奇異值) · 條件數 (σ最大/σ最小 · 奇異則 inf) · 偽逆
+//     var compound call d = luOf(a);  var matrix[0, 0] call L = d["L"];
+//   · 比乘反矩陣更精確 (LU · QR + 殘差修正兩次 · 到最後一位) · 解不唯一 (奇異 · 秩虧) 則執行錯誤
+//   ^a                                  轉置 (^ 不是冪)
+//   -a   a == b   a != b                取負 · 是否相等
+//   revMatrix(a)   determinant(a)       反矩陣 · 行列式 (方陣 · 沒有反矩陣則執行錯誤)
+//   (a + b)[0, 1]   revMatrix(a)[0, 0]  直接取運算結果的元素
+//   a *= 2;   a += b;                   複合指定同樣可用
+//   ── 特徵值 (0.11.1 · 實對稱矩陣) ──
+//   eigenValues(m)                      matrix[1, n] — 特徵值 (從小到大)
+//   eigenVector(m)                      matrix[n, n] — 第 k 列 = eigenValues(m)[0, k] 的特徵向量 (長度 1 · 絕對值最大的分量為正)
+//   isSymmetric(m)                      bit — m 是否等於 ^m (允許微小計算誤差)
+//   · 滿足 m * v = λ v 的方向 v 和倍數 λ · 用雅可比旋轉計算 (n = 100 約幾十 ms · 316 約 1 秒)
+//   · 非對稱矩陣是執行錯誤 — 用 (m + ^m) / 2 變成對稱 · 重複特徵值的特徵向量不唯一
+//   · 例) PCA: var matrix[0, 0] call C = ^X * X / (n - 1);   (每欄減去平均的資料 X)
+//              var matrix[0, 0] call V = eigenVector(C);       最後一欄 = 變異數最大的方向
+//   ── 非對稱矩陣的特徵值 (0.11.1 · 複數) ──
+//   compEigenValues(m)                  comp 清單 — 任意實方陣 (實部從小到大 · 相同則按虛部) · 例) [0, -1 | 1, 0] → [0-1i, 0+1i]
+//   compEigenVector(m, k)               第 k 個 (從 1 開始 · 與 compEigenValues(m)[k] 對應) 特徵向量 — comp 清單 (長度 1)
+//   · 實矩陣的複特徵值成共軛對 (a ± bi) · 原理: 海森伯格形 → 帶位移 QR → 反迭代求向量
+//   · 像 [1, 2i, 3] 這樣含複數的一列是清單而不是矩陣
+//
+// ── 導數 · 極限 (0.11.1 · 符號運算 · 不需 Use) ──
+//   dfc(f(x, a))                        f 對 x 微分後在目前 x 的值 — 結果本身就是函數: var dynFunc call d(float x) = dfc(f(x, a)); → d(2)
+//   dfc(f(x), 2)                        二階導數 (階數 1 ~ 10)
+//   · 可展開: 四則運算 · ** · sin cos tan asin acos atan (角度) · …Rad (弧度) · sqrt · ln · log10 · abs · pow · pi()
+//     函數本體只有一行 returnVal(式); 的函數 · dynFunc (目前本體) — 迴圈 · 多個敘述 · floor · round · random 無法微分, 報錯
+//   · 其他變數 (a, b) 保持符號, 計算時取其值 · 導數在該 x 無定義時 (abs 的 0 · sqrt 的 0) 報錯
+//   · 查看式子 · 係數用 advMath: avM.formula(dfc(f(x, a))) → "2 * a * x" · avM.coefs(dfc(f(x))) → 多項式係數 (從高次開始)
+//   dfc(f(x, y), y)                     偏導數 ∂f/∂y — 第 2 個值是 float · double · quatro 變數名時對該變數求導 (其餘取當前值) · 第 3 個 = 階數 dfc(f, y, 2) · 混合 dfc(dfc(f, x), y)
+//   grad(f(x, y), x, y)                 → [∂f/∂x, ∂f/∂y] 梯度 (列表 · 最多 8 個變數)
+//   lim(f(x), x = 0)                    極限 — x = 0 左右須一致 (否則報錯) · 無定義的點也可以 (sin(x)/x → 1)
+//   lim(f(x), x = inf)  lim(f(x), x = -inf)   x 無限增大時 · 結果也可能是 inf · -inf
+//   lim(f(x), x = inf, -inf)            兩個方向相同時才回傳一個值 (否則報錯)
+//   solve(f(x), x = 1)                  f(x) = 0 的 x — 從初值用牛頓法 (斜率用符號微分) · 找不到根則報錯 (x² + 1)
+//   solve(f(x), x = 0, 2)               區間 [a, b] 內的根 (f(a) 與 f(b) 須異號) — 二分到最後一位 · 斷點 (1/x 的 0) 報錯
+//   minimize(f(x), x = 1)               從 x = 1 往下走遇到的最小值位置 (把該 x 代入函數得到值) · maximize(…) 最大值
+//   minimize(f(x), x = 0, 4)            區間 [0, 4] 內最低處 (兩端也算 · 有多個谷也可以) — 變數名任意 (t = 0, 4)
+//   critPoints(f(x), x = -3, 3)         區間內所有極值點 → [[x, f(x), 類型], …] (類型 -1 最小 · 1 最大 · 0 平坦反曲點)
+//   · 不比較函數值而是解斜率 = 0, 所以精確到最後一位 · 尖點 (abs) 也可以 · 含迴圈的函數按值比較, 約 12 位
+//   · 區間分 1024 格掃描, 比格子窄的谷可能漏掉 · 無限下降 (x³ · 1/x) 報錯
+//   itg(f(x), x = 0, 3)                 定積分 ∫[a, b] f(x) dx (帶符號的面積 · a > b 則變號) — 端點可為 inf · -inf (itg(…, x = 0, inf))
+//   · tanh-sinh 雙指數求積: 把點非常密地集中到端點, 端點處為無窮大的函數也可以 (∫[0, 1] 1/√x = 2 · ∫[0, 1] ln x = −1) · 無窮區間用 exp-sinh
+//   · 找出區間內的斷點 (跳躍 floor · 折點 |x| · 0/0 sin x / x) 並在那裡分開 — 接近 double 的最後一位 (約 1e-15)
+//   · 發散 (∫[0, 1] 1/x · ∫[-1, 1] 1/x² · ∫[1, inf) 1/x) · 定義域外 (sqrt 負數) · 無窮區間上振盪 (sin x) 報錯
+//   · 用 func 寫的函數 (即使有迴圈) 也可以 — 在每個 x 呼叫
+//   itg(f(x))                           不定積分 F (積分常數 0) — 值在目前的 x · var dynFunc call F(float x) = itg(x * x); 變成函數
+//                                       avM.formula(itg(x * ln(x))) = "ln(x) * x ** 2 / 2 - x ** 2 / 4"
+//   itg(f(x), x = 1)                    ∫[1, x] f — 有原函數則 F(x) − F(1) · 沒有 (sin x / x · 有迴圈的函數) 則每個 x 用數值
+//   · 規則: 和 · 常數 · 基本函數 (內部為一次式) · 有理式 (部分分式) · 換元 · 分部積分 (多項式 × eˣ · sin · ln …) — 求導回去核對
+//   · 原函數不是初等函數 (sin x / x · e^x / x) 時報錯 — 給區間則用數值 · dfc(itg(f)) = f
+//   itg(x * y, y = 0, 1)                對其他變數積分 (y 只屬于這個式子) · 嵌套 itg(itg(x * y, y = 0, 1), x = 0, 1)
+//   itg(f, x = 0, 1, y = 0, x)          二重積分 (先寫外層變數 · 內層端點可用外層變數) · 三重 …, z = a, b · 端點可為 inf · 圓面積 itg(1, x = -1, 1, y = -sqrt(1 - x * x), sqrt(1 - x * x))
+//   · 光滑 = 高斯求積 · 端點無窮大或無窮區間 = tanh-sinh · 折點處對半分 — 把折點寫成區間端點會快得多 (setQuatroMode 下區間內有折點則報錯)
+//   sum(1 / n ** 2, n = 1, 10)          求和 Σ (n 只屬于這個式子 · 起止為整數) · prod(…) 連乘 Π · 複數項也可
+//   sum(1 / n ** 2, n = 1, inf)         無窮和 = π²/6 — 收斂慢的級數也會加速到最後一位 · 发散 (1/n) 或無法確認 (sin n / n) 則報錯
+//   area(f(x), x = 0, 3)                面積 ∫[a, b] |f(x)| dx — 下方也算 + (area(sinRad(x), x = 0, 2 * pi()) = 4 · itg 為 0)
+//   area(f(x), g(x), x = -1, 2)         兩條曲線之間的面積 ∫ |f − g|
+//   area(f(x), g(x))                    兩條曲線圍成的面積 — 第一個交點 ~ 最後一個交點 (在 [-1000, 1000] 中找 · 交點少於 2 個則報錯)
+//   itg(f(z), z = 0, 1 + 1i)            複路徑積分 ∫_C f(z) dz → comp — 直線 (起點 → 終點 · 數或複數)
+//   itg(f(z), z = [1, 1i, -1, -1i, 1])  折線 (點的列表 · 列表變數也可) — 終點等於起點則為閉合路徑
+//   itg(f(z), z = circle(0, 1))         圓 (圓心, 半徑) · 逆時針 — circle(0, 1, -1) 為順時針 · ∮ e^z / z dz = 2πi
+//   itg(f(z), z = arc(0, 2, 0, 180))    圓弧 (圓心, 半徑, 起始角, 終止角 · 度) — 終止角 < 起始角 則順時針 · 360° 與圓相同
+//   itg(f(z), z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi())   任意曲線 z = g(t) (t 是只在此式中的實數變數 · 名稱任意) — 閉合平滑曲線用譜梯形法 (z' 由 FFT · 約 1e-16 · quatro 1e-70) · 開放曲線用 tanh-sinh (z' 數值微分 · 約 1e-14 · quatro 1e-60) · 有尖角時分段 itg 相加
+//   · 有單值原函數時不做數值積分, 直接 F(終點) − F(起點) — f 能展開為 c · zⁿ · e^(az+b) 之和時 (多項式 · 1/z² · avM.exp(一次式) · 多項式 × exp · 整數冪) · 閉合圓為 0 · 1/z (log) · e^z / z 用數值
+//   · z 是只在此運算式中使用的 comp 變數 · 運算式為數或 comp (avM.exp · avM.log · avM.sqrt · avM.conj · func 函式也可)
+//   · 圓 = 梯形法 (點數逐次加倍 · 指數收斂) · 直線 · 圓弧 = tanh-sinh (端點處無窮大的 1/√z 也可) — double 約 1e-16 · setQuatroMode 約 1e-70
+//   · 路徑上有極點 (不做主值積分) · 圓穿過分支切割 (log · √) · 半徑 0 皆報錯
+//   · 在 f (或 f − g) 為 0 處 (根) 和斷點處分開, 每段求定積分再加絕對值 · 根用二分到最後一位
+//   · 最後用雙倍精度 (double-double) 計算 f — 在相鄰 double 中選真正最接近根的 (solve(x * x - 2, x = 1) 與 sqrt(2) 是同一個 double)
+//   · 多項式 · 有理式依次數精確求 (若剩下 a, 用 avM.formula 看式子: lim((a x² + 1) / (2x² − x), x = inf) → "a / 2")
+//   · 其餘也先用符號: 代入 · 0/0 · ∞/∞ 用羅必達 (分子分母分別微分) · 0·∞ · 1^∞ · 0^0 先變形 · x → ±∞ 用 x = 1/t — 精確到 double 最後一位
+//   · ∞ − ∞ 也用符號 (對數合併 · √ 用共軛 · 分式通分 · 提出最大項) · 符號做不到的才用數值: 理查森外插 (約 10^-10 ~ 10^-12) · 振盪函數 (sin(x), x → inf) 無極限, 報錯
+//   · lim 的 x 是該式專用變數 (與外部 x 無關) · dfc 的 x 是目前作用域中的 x
+//   · 結果依賴其他變數時可當函數用: var dynFunc call L(float a) = lim(a * x / (x + 1), x = inf);
+//   · 從 NumPy 來的話: * = 矩陣乘法 (NumPy 的 @) · @* = 逐元素乘 (NumPy 的 *) · ^a = a.T · a ** k = matrix_power · 第一個元素 a[0, 0] 相同
+//   taylor(f(x), x = 0, 5)              在 c 處的泰勒多項式 (次數 0 ~ 20) — 值在目前 x 處 · avM.formula 看式子 ("x - x ** 3 / 6 + …") · avM.coefs 看係數
+//   · 導數用符號求, 係數精確 · c 處式子無定義但可補時用冪級數 (taylor(sinRad(x) / x, x = 0, 4) → 1 − x²/6 + x⁴/120)
+//   tagn(f(x), x = 2)                   x = 2 處的切線 (1 次泰勒 · y = f(c) + f'(c)(x − c)) — avM.formula 得 "12 * (x - 2) + 8"
+//   tagnVal(f(x), x = 2)  tagnVal(f(x))   切線斜率 f'(c) · 省略 c 則在目前 x · 尖點 (|x| 的 0) 報錯
+//   ode(-0.5 * y, t = 0, 4, y = 10)     微分方程 dy/dt = f(t, y) 的 y(終點) — t = 起點 · 終點 · y = 初值 (t · y 僅在此式中)
+//   odeSystem([w, -9.8 * sinRad(th)], th = 0.5, w = 0, t = 0, 10, 200)   多變數 (方程組) — 每個變數一個 d變數/dt 式 (同順序) · 結果 = [[t, th, w], …] (格數 + 1 列)
+//   · Dormand–Prince 5(4) 自適應步長 (與 SciPy RK45 相同 · 變化快處更密) · 容差 相對 1e-13 · 與精確解約差 1e-13
+//   · 剛性 (stiff) 方程 · 解趨於無窮 (y' = y² 在 t = 1) 報錯
+//
+// ── 複數 (comp · 0.11.1) ──────────────
+//   var comp call a;                    從 0+0i 開始 · 實部 a.rl · 虛部 a.im (都是 double)
+//   a = 3;                              放入數字則虛部為 0 (= 3+0i)
+//   a = 3 + 4i;                         數字後面的 i = 虛數 (4i · 1.5i)
+//   a.rl = 2;   a.im = 5;               只改一部分 (a.im = b 則虛部為 b)
+//   var float call r = a.rl;            部分按 float 讀取
+//   a + b  a - b  a * b  a / b  -a      可以和數字混用 (結果是 comp)
+//   a ** 2   a ** 0.5                   冪 (整數 = 連乘 · 其他 = 主值)
+//   a == b   a != b                     是否相等 (沒有 < > · 大小用 abs(a))
+//   abs(a)                              模 √(rl² + im²)
+//   print(a);  "z=" + a                 → 3+4i · 3-4i
+//   · comp 不能直接放進 int · float 變數 (用 a.rl · abs(a) 取出)
+//
+// ── 256 位元實數 (quatro · 0.11.1) ──────
+//   var quatro call q = 1 / 3;           double 的向上相容 · 256 位元浮點 (約 71 位有效數字)
+//                                        → 0.33333333333333333333333333333333333333333333333333333333333333333333333
+//   含 q 的運算式全部用 quatro 計算 (1 / 3 · 0.1 這樣的數也按 71 位讀取)
+//   + - * / % **  == != < > <= >=  -q    可與 int · float 混用 (結果為 quatro)
+//   sqrt · ln · log · sin · cos · tan · asin · acos · atan · pow · rt · abs · pi()   傳入 quatro 時按 256 位元計算
+//   floor · ceil · round                 → int
+//   var data call d = q;                 32 位元組 (IEEE binary256 · 大端) — 無損存入檔案 · 網路 · Store
+//   var quatro call r = d;               32 位元組 data 轉回 quatro (8 位元組 data 按 double 讀取)
+//   var float call f = q;                捨入為 double · 也可放進 comp
+//   · quatro 不能直接放進 int (floor(q) · round(q))
+//   · 加減乘除與 sqrt 正確捨入 · 超越函數精確到最後一位 (與 mpmath 比對)
+//   · 0.1 + 0.2 - 0.3 → 2.26e-72 (double 為 5.55e-17) — 二進位所以不為 0, 但誤差小 10⁵⁵ 倍
+//   · 極小的數 (小於 2^-262142) 為 0 · 極大的數為 inf · 用到 quatro 的函式不編譯, 由執行器執行
+//   · 數學功能 (solve · lim · dfc · taylor · ode · A \ b · 矩陣 · comp) 也用 256 位元: avM.setQuatroMode(); (advMath)
+//// ── 無限位數 int (jaw.setInfinite · 0.11.1) ──
+//   普通 int 是 32 位元 (−2147483648 ~ 2147483647 · 溢位則回繞)
+//   var int call n = 1;
+//   jaw.setInfinite("n");               n 成為沒有位數限制的整數 (寫在同一範圍任何位置都從宣告起生效)
+//   n = n * i;   n = 123456789012345678901234567890;
+//   + - * / %  比較  print · 字串串接照常 (/ 向 0 截斷 · % 取被除數的符號)
+//   var int call k = n;                 放進普通 int 則回繞為 32 位元 · 放進 float 則為最接近的值
+//   · ** 是 float, 大的冪請重複 * · 不能用於參數 · public · 被匿名函式捕獲的變數
 //
 // ── 串列 (list) ────────────────────────
 //   var list call myList;            空串列 (串列元素為數字或字串 · 可以混用)
@@ -150,7 +288,7 @@
 //   與串列相同，但串列元素可以放任何東西 — 數字 · 字串 · 矩陣 · 串列 · compound
 //   var compound call c = [1, "名稱", [1, 2 | 3, 4], b];   (b 是串列變數)
 //   c.add(m);  c.insert(1, b);  c.remove(2);  c.clear();  c.length  c.find(值)   與串列相同
-//   c[3][1, 2]                          該元素是矩陣時取它的元素 (修改: c[3][1, 2] = 5;)
+//   c[3][0, 1]                          該元素是矩陣時取它的元素 (修改: c[3][0, 1] = 5;)
 //   c[4][2]                             該元素是串列 · compound 時取它的元素 (修改: c[4][2] = "x";)
 //   var matrix[2, 2] call m2 = c[3];    取出某個元素時，會在執行時檢查使用處的型別
 //   var list call l2 = c[4];            (矩陣連大小也檢查 · 串列 · compound · 數字 · 字串)
@@ -236,9 +374,14 @@
 //   abs(x) min(a, b) max(a, b)         都是 int 則結果為 int
 //   floor(x) ceil(x) round(x)          → int
 //   digits(x)                          → int · 整數部分的位數 (12345 → 5 · -987.6 → 3 · 0 → 1)
+//   rt(x, n)                           → float · n 次方根 (rt(8, 3) = 2 · rt(-8, 3) = -2 · 負數的偶次方根報錯 · dfc · lim 中也可用)
+//   sinh(x) cosh(x) tanh(x) asinh(x) acosh(x) atanh(x)   雙曲函數
+//   gamma(x) lnGamma(x)                伽馬函數 (gamma(n + 1) = n!) · ln|Γ|   · digamma(x) = ψ = Γ′/Γ · polygamma(n, x) = ψ 的 n 階導數
+//   erf(x) erfc(x)                     誤差函數 · 1 − erf   — e^(−x²) 的不定積分以 erf 給出
+//   sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt 傳入複數 → comp   sqrt(-4 + 0i) → 0+2i
 //   random(a, b)                       a 以上、b 以下 (不含 b) 的隨機浮點數
 //   無法計算的值 (sqrt(-1), asin(2) …) 會產生執行階段錯誤
-//   矩陣之間的 + - 等運算目前還沒有 (元素之間可以)
+//   矩陣運算 (+ - * ** @* ^ · revMatrix · determinant) 見上面的矩陣一節
 //
 // ── 字串函式 (用在運算式中 · 也可以寫 jaw.strLen(s)) ──
 //   字元索引從 1 開始 · 漢字 · 表情符號也算一個字元
@@ -345,6 +488,29 @@
 //                                    · 最外層不是 [ ] 時變成 [值] · 不讀取 { } (物件) (報錯)
 //                                    · 本次執行中用 genJson 寫的檔案也能立即讀取 · C 可執行檔案以執行所在的資料夾為準
 //
+// ── JWST (0.11.1) — 存放文字的小型儲存格式 ──────────────────────────
+//   typeSet{ word = w; n <int); }   data{ w:ramen/n:3; w:trailer/n:1 }     ; 項 · / 欄 · : 名稱與值 · // 註解
+//   · 空格與換行相同 (寫一行或多行都是同樣的資料) · typeSet (短名 · <型別) 固定) 可以沒有
+//   · 一項裡可放多個資料: 同名再次出現就是下一個資料   data{ w:I/w:ate/w:ramen/k:food }
+//   · 插槽 { }: 可放欄和別的插槽 (最多 64 層)   data{ {l:en/{w:We}{w:ate}} #ramen{w:ramen/n:3} }
+//   · 插槽編號從 1 起, 刪除後其他編號不變 (留空號) — 只在跳號時寫 7{…} · 7#名稱{…} · 末尾的 9/ = 已用到 9
+//   · #名稱{…} = id → 不論在哪都可用 "id/#名稱/欄" 直接取 (寫成欄 id:名稱 也一樣)
+//   · 字元 / ; : { } < 寫在 < ) 裡, 如 <;) (多個也行 <AC/DC)) · 換行 = <n) · 首尾要保留的空格 = < )
+//   jaw.addJWST("id", "w:%word%/n:%n%");   自動書寫: 在後面加一項 (沒有就新建) · 以 "/" 開頭 = 接到最後一項 · 寫 "id/2" 這樣的插槽則加到其中 · as n = 新編號
+//                                    · %變數% 中的特殊字元會自動包好 · 列表 · 矩陣 · compound · comp · quatro · data 也行 · 字元 % 寫 %%
+//   jaw.setJWST("id", "data{…}");          存放整段文字 · 計算得到的文字 (收到的文字等) 中的 %名稱% 不取代, 會報錯
+//   jaw.setJWST("id/1/3/k", "食物");       新增或修改一個欄 (值照原樣) · 位置是插槽時重寫其內容
+//   jaw.removeJWST("id/1/3");              刪除插槽或欄 → 留空號   jaw.packJWST("id") 從 1 起重新編號
+//   jaw.loadJWST("a.jwst", "id");   jaw.genJWST("a.jwst", "id");      檔案 → id (檔案中的 %變數% 也取代) · id → 檔案 · 末尾寫數字則縮排 genJWST("a.jwst", "id", 4) (不寫則緊湊)
+//   jaw.openJWST("big.jwst", "id");   jaw.closeJWST("id");      開啟大檔案而不存入: 只記下最外層各項的位置, 讀取時才讀那一項 (128 MB 檔案 = 12 MB 記憶體)
+//                                    · 讀取命令不變 readJWST("id/5000/1/w") · countJWST · nextJWST · hasJWST · placeJWST · textJWST("id/5000", 4) · "id/#名稱" 只找最外層各項的名稱
+//                                    · 唯讀 (要修改請用 loadJWST) · 檔案中的 %變數% 為開啟時的值 · 項內的錯誤在讀取該項時回報
+//   jaw.readJWST("id/1/3/w"[, 型別]) as 變數;    位置 = 文件 / 插槽編號 / 欄 · "id/#名稱/w" · 不寫欄則讀成 compound
+//                                    · 型別 = 寫明的型別 → typeSet 的型別 → 接收變數的型別: 同一個 1 可當 int · bit · string … 用
+//                                    · 不符就報錯 (要 int 卻是 0.1)
+//   jaw.countJWST("id") · ("id/1") 其中的插槽數   jaw.hasJWST("位置") → 1/0   jaw.textJWST("id") → JWST 文字 · textJWST("id", 4) 帶縮排 · textJWST("id/1", 4) 只看一個插槽
+//   jaw.nextJWST("id/1", n) → n 之後存在的編號 (沒有則 0 · 迴圈時跳過空號)   jaw.placeJWST("id/#名稱") → "id/1/3"
+//
 // ── 函式庫 (.jbl，lib/ 資料夾) ─────────
 //   Lib id greet parent base;    用 id 區分，parent 可選
 //   只能定義 var / func — 原樣繼承父函式庫的函式·變數
@@ -356,7 +522,7 @@
 //   · 沒有 returnVal(值) 就結束時回傳 0 / "" / 空串列 / 全 0 矩陣 · 也可以像 g.add(1, 2); 這樣作為陳述式呼叫 (值被丟棄)
 //   · 參數 · 回傳值也可以是 list · compound · matrix[列, 欄] — 傳入和回傳時都會複製 (在函式內修改不影響傳入的變數)
 //       func compound hit(compound mon, int dmg){ mon[2] = mon[2] - dmg; returnVal(mon); }
-//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[1, 1] + b[1, 1]) / 2, (a[1, 2] + b[1, 2]) / 2]); }
+//       func matrix[1, 2] mid(matrix[1, 2] a, matrix[1, 2] b){ returnVal([(a[0, 0] + b[0, 0]) / 2, (a[0, 1] + b[0, 1]) / 2]); }
 //       var compound call p = ["皮卡丘", 35]; p = g.hit(p, 10);   也可以像 g.hit(["傑尼龜", 44], 3); 這樣直接傳 [ … ]
 //     · 回傳的串列 · compound 要放入變數，或交給 print · 其他函式使用 (暫時還不能像 g.f()[1] 這樣直接取出)
 //   · 在運算式中呼叫的函式不會等待，會一次執行到底

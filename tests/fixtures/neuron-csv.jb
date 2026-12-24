@@ -1,0 +1,40 @@
+Use jawbreaker call jaw;
+Use Neuron call nn;
+// 연구용 흐름 (Neuron 0.11.1): CSV (원래 단위가 큰 열 · 빈칸 · NA) → 검증 20 % → L2 · 조기 멈춤 → 지표 (원래 단위) → 예측 CSV → 내보내기 / 불러오기
+//   정답 y = 50·sin(temp / 20) + 0.01·pressure + 잡음 (표준편차 1) — 잡음 때문에 val rmse 는 1 근처가 한계
+run{
+    nn.setSeed(3);
+    nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+    nn.setLearnRate("y", 0.005);
+    nn.setValidation("y", 0.2);
+    nn.setL2("y", 0.0001);
+    nn.setEarlyStop("y", 40);
+    nn.loadCsv("y", "neuron-data.csv", "temp,pressure", "yield");
+    print("rows=" + nn.dataCount("y"));
+    nn.train("y", 3000);
+    var compound call h = [];
+    nn.history("y") as ("h");
+    print("stopped=" + nn.isStopped("y") + " hist=" + [h.length == nn.epochCount("y")] + " early=" + [nn.epochCount("y") < 3000]);
+    var float call r2 = nn.metric("y", "r2", "val");
+    var float call rmse = nn.metric("y", "rmse", "val");
+    print("val r2>0.98=" + [r2 > 0.98] + " rmse<2=" + [rmse < 2] + " mae<rmse=" + [nn.metric("y", "mae", "val") <= rmse]);
+    var float call p = 0;
+    nn.predict("y", [50, 3000]) as ("p");
+    print("p(50,3000) near 59.8=" + [abs(p - 59.85) < 3]);
+    nn.predictCsv("y", "neuron-query.csv", [1, 2], "out/pred.csv");
+    var string call s = "";
+    nn.exportModel("y") as ("s");
+    nn.importModel("y2", s);
+    var float call p2 = 0;
+    nn.predict("y2", [50, 3000]) as ("p2");
+    print("import same=" + [p2 == p]);
+    // 정규화를 끄면 원래 단위 (pressure 1000 ~ 5000) 그대로라 잘 못 배움
+    nn.setSeed(3);
+    nn.setModel("raw", [2, 32, 32, 1], "tanh", "linear");
+    nn.setNormalize("raw", false);
+    nn.setLearnRate("raw", 0.005);
+    nn.setValidation("raw", 0.2);
+    nn.loadCsv("raw", "neuron-data.csv", [1, 2], [4]);
+    nn.train("raw", 200);
+    print("raw worse=" + [nn.metric("raw", "r2", "val") < r2]);
+}

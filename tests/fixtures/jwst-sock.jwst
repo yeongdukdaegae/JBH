@@ -1,0 +1,5 @@
+typeSet{
+    word = w = wd;      // 줄임말 (없어도 됨)
+    lang = l;
+}
+data{w:ramen/l:jp/g:1; w:amodei/l:it/g:0.001/id:anthrophic; #a{w:johnson/l:en/g:114514.191919}}

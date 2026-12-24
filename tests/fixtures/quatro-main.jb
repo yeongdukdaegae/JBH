@@ -1,0 +1,136 @@
+Use jawbreaker call jaw;
+Use advMath call avM;
+func quatro harm(int n){
+    var quatro call s = 0;
+    var int call k = 1;
+    loop [k <= n]{ s += 1 / k; k += 1; }
+    return(s);
+}
+func quatro qitgF(quatro x){
+    returnVal(itg(x * x * ln(x), x = 1));   // ∫[1, x] x² ln x = (8/3) ln 2 − 7/9 (x = 2)
+}
+run{
+    var quatro call q = 1 / 3;
+    print("q " + q);
+    var quatro call p = pi();
+    var data call d = p;
+    var quatro call r = d;
+    print("qd " + data.d.size() + " " + (r == p));
+    var float call f = q;
+    print("qf " + f);
+    var quatro call s2 = sqrt(2);
+    print("qs2 " + s2);
+    print("qh " + harm(100));
+    var quatro call z = 0.1;
+    var float call w = 0.1;
+    print("qz " + (z + 0.2 - 0.3) + " " + (w + 0.2 - 0.3));
+    avM.setQuatroMode();
+    var quatro call a = solve(x * x - 2, x = 1);
+    print("qm " + (a == s2));
+    var quatro call l = lim((1 + 1 / x) ** x, x = inf);
+    print("ql " + l);
+    var quatro call o = ode(-0.5 * y, t = 0, 4, y = 10);
+    print("qo " + o);
+    var matrix[3, 3] call h = [1, 0, 0 | 0, 1, 0 | 0, 0, 1];
+    var int call i = 0;
+    loop [i < 3]{ var int call j = 0; loop [j < 3]{ var quatro call one = 1; h[i, j] = one / (i + j + 1); j += 1; } i += 1; }
+    var quatro call hd = determinant(h);
+    var matrix[3, 3] call hi = revMatrix(h);
+    var quatro call h00 = hi[0, 0];
+    var matrix[1, 3] call ev = eigenValues(h);
+    var quatro call e0 = ev[0, 0];
+    print("qmat " + hd);
+    print("qinv " + h00);
+    print("qeig " + e0);
+    var comp call cz = 0.1 + 0.2i;
+    var comp call cw = cz * cz / (1 + 1i);
+    var quatro call cwr = cw.rl;
+    var quatro call caz = abs(cz);
+    print("qcx " + cwr + " " + cw);
+    print("qabs " + caz);
+    var quatro call hc = cond(h);
+    var compound call hs = svdOf(h);
+    var matrix[0, 0] call hsv = hs["S"];
+    var quatro call smin = hsv[0, 2];
+    var matrix[0, 0] call hp = pinv(h);
+    var quatro call hp00 = hp[0, 0];
+    var matrix[3, 3] call sg = [1, 2, 3 | 4, 5, 6 | 7, 8, 9];
+    print("qcond " + hc);
+    print("qsvd " + smin);
+    print("qpinv " + hp00 + " " + rank(h) + " " + rank(sg));
+    var matrix[3, 3] call na = [1, 2, 0 | -3, 1, 0.1 | 0, 0.5, 2];
+    var list call nl = compEigenValues(na);
+    var comp call ne = nl[3];
+    var quatro call ner = ne.rl;
+    print("qceig " + ner + " " + nl.length);
+    var list call nr = avM.roots([1, 0, -2]);
+    ne = nr[2];
+    ner = ne.rl;
+    print("qroots " + ner);
+    var comp call nx = avM.exp(1 + 1i);
+    ner = nx.rl;
+    print("qcexp " + ner);
+    var quatro call nlm = lim((x + 1) ** (1 / 3) * x ** (2 / 3) - x, x = inf);
+    print("qlimn " + nlm);
+    var list call ncf = avM.coefs(taylor(sinRad(x) / x, x = 0, 6));
+    var quatro call nc6 = ncf[1];
+    print("qtay " + nc6);
+    var quatro call ntg = tagnVal(sin(x), x = 30);
+    print("qtagn " + ntg);
+    var quatro call nig = itg(sqrt(1 - x * x), x = -1, 1);
+    print("qitg " + nig);
+    var quatro call nar = area(x * x, 1 - x * x);
+    print("qarea " + nar);
+    var quatro call bigx = 10;
+    bigx = bigx ** 30;
+    var quatro call bsin = sinRad(bigx);
+    print("qbigsin " + bsin);
+    var matrix[13, 13] call hb;
+    var matrix[13, 1] call hone;
+    var int call hrow = 0;
+    loop [hrow < 13]{
+        var int call hj = 0;
+        loop [hj < 13]{ var quatro call hv = 1; hv = hv / (hrow + hj + 1); hb[hrow, hj] = hv; hj += 1; }
+        hone[hrow, 0] = 1;
+        hrow += 1;
+    }
+    var matrix[13, 1] call hx = hb \ (hb * hone);
+    var quatro call herr = 0;
+    hrow = 0;
+    loop [hrow < 13]{ var quatro call hdiff = hx[hrow, 0]; hdiff = abs(hdiff - 1); if [hdiff > herr]{ herr = hdiff; } hrow += 1; }
+    print("qhil13 " + (herr < 0.000000000000000000000000000000000000000000000001));
+    print("qitgF " + qitgF(2));
+    var comp call cpi = 2 * pi() * 1i / (1 + sqrt(3) * 1i);   // 복소수 계산 안의 실수 식 (pi() · sqrt(3)) 도 256 비트
+    var quatro call cpr = cpi.rl;
+    print("qcpi " + cpr);
+    var comp call qp1 = itg(2.718281828459045 ** z / z, z = circle(0, 1));   // 복소 경로 적분도 256 비트 — 2πi
+    var quatro call qp1i = qp1.im;
+    print("qpath " + qp1i);
+    var comp call qp2 = itg(1 / avM.sqrt(z), z = 0, 1i);                      // 2√i (끝에서 무한대)
+    var quatro call qp2r = qp2.rl;
+    print("qpaths " + qp2r);
+    var comp call qrs = avM.residue(avM.exp(1 / z), z = 0);   // 유수도 256 비트 — 1
+    var quatro call qrsr = qrs.rl;
+    print("qresid " + qrsr + " " + avM.countZeros(z ** 5 - z - 1, z = circle(0, 2)));
+    var comp call qcv = itg(1 / z, z = 2 * cosRad(t) + 1i * sinRad(t), t = 0, 2 * pi());   // 곡선 경로도 256 비트 (닫힌 곡선 = 스펙트럼 사다리꼴)
+    var quatro call qcvi = qcv.im;
+    print("qcurve " + qcvi);
+    var comp call qex = itg(z * z * avM.exp(z), z = arc(0, 1, 0, 90));   // 식으로 바로 — e^z (z² − 2z + 2) 의 끝 − 처음
+    var quatro call qexr = qex.rl;
+    print("qexact " + qexr);
+    // 합 · 곱 · 특수함수 · 이중 적분도 256 비트
+    print("qsum " + sum(1 / k ** 2, k = 1, inf));
+    print("qprod " + prod(1 + 1 / k ** 2, k = 1, inf));
+    print("qmulti " + itg(1, x = -1, 1, v = -sqrt(1 - x * x), sqrt(1 - x * x)));
+    var quatro call qg = 1;
+    qg = gamma(qg / 3);
+    var quatro call qe = 1;
+    qe = erf(qe / 2);
+    print("qspec " + qg + " " + qe);
+    var comp call qct = sinRad(1 + 1i);
+    var quatro call qctr = qct.rl;
+    print("qctrig " + qctr);
+    var quatro call qmn = minimize(x * ln(x), x = 2);
+    var quatro call qmk = minimize(abs(x - 0.3), x = 5);
+    print("qmin " + qmn + " " + qmk);
+}

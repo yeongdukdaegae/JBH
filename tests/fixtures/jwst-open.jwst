@@ -1,0 +1,9 @@
+data{   // 주석 { ; }
+    {l:en/ {w:We/s:1}{w:ate/s:1}#ramen{w:ramen/s:0.61}}
+    #pop{w:popcorn/l:en; }
+    w:I/s:1/w:it/s:0.5;
+    9#x</)y{w:<{)%who%<n)z}   // }
+    word:끝/id:last;
+    20/
+}
+typeSet{ word = w; lang = l; s <float); }

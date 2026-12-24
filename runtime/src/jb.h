@@ -24,25 +24,56 @@ const char *jb_intern(const char *s, size_t n);
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */
 
 /* ---------- 토큰 ---------- */
-enum { T_INT, T_FLOAT, T_STR, T_ID, T_KW, T_TYPE, T_OP, T_EOF };
+enum { T_INT, T_FLOAT, T_STR, T_ID, T_KW, T_TYPE, T_OP, T_EOF, T_IMAG };   /* T_IMAG = 허수 글자 3i · 2.5i (0.11.1) */
 typedef struct { int t, line; const char *v; double num; char raw[32]; } Tok;
 Tok *jb_lex(const char *src, const char *file, int *count);
 
 /* ---------- 값 (숫자는 JS 처럼 모두 double · 형식은 검사기가 정함) ---------- */
-enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN };   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
+enum { V_NUM, V_STR, V_MAT, V_LIST, V_DATA, V_FN, V_CPX, V_BIG, V_QD };   /* V_QD: quatro (u.qd → Q256) */   /* V_CPX: 복소수 (u.cx = [실수부, 허수부]) · V_BIG: 무한 자릿수 정수 (jaw.setInfinite) */   /* V_FN: 함수 값 — u.n = JB_FNS 의 번호 (-1 = 빈 함수) */
 typedef struct List List;
 typedef struct Mat Mat;
 typedef struct Data Data;
-typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; } u; } Value;
+typedef struct Big Big;
+typedef struct { int k; union { double n; char *s; Mat *m; List *l; Data *dt; double *cx; Big *bg; void *qd; } u; } Value;
 struct Data { unsigned char *b; size_t n; int rc; int shared; };   /* shared: jaw.share 로 만든 공유 버퍼 — 크기 고정 · 자리가 안 바뀜 · 프로그램이 끝날 때까지 안 지움 · 복사본도 같은 바이트 */   /* rc: 같이 쓰는 값의 수 (복사 없이 나눠 씀 · 고칠 때 rc > 1 이면 새로 만듦) */
-struct Mat { int r, c; double *d; };
+struct Big { int neg, n; uint32_t *d; };   /* 무한 자릿수 정수: 10⁹ 진법 · d[0] = 가장 낮은 자리 · n = 0 이면 0 */
 struct List { int n, cap; Value *items; int comp; int rec; int rc; };   /* rc: 이 리스트를 나눠 쓰는 다른 값의 수 (복사 지연 · 바꾸기 전에 l_mut) */   /* rec: 사용자 정의 타입 (TY_REC + 번호 · 0 = 아님) — items = 필드 (선언한 차례) */
 
+/* quatro (0.11.1): 256비트 부동소수점 (binary256) — quatro.c · 값 = V_QD (u.qd) */
+typedef struct { uint32_t w[8]; int32_t e; uint8_t s, c; } Q256;   /* 가수 256 비트 (w[7] 맨 위 = 1) × 2^(e − 256) · s 부호 · c: 0 영 · 1 유한 · 2 inf · 3 nan */
+struct Mat { int r, c; double *d; Q256 *q; };   /* q: setQuatroMode 의 256비트 그림자 (NULL = 없음 · 성분마다 q_tod(q[i]) == d[i] 일 때만 씀) */
+Q256 q_d(double x); double q_tod(Q256 a); Q256 q_nan(void); Q256 q_pi(void);
+Q256 q_add(Q256 a, Q256 b); Q256 q_sub(Q256 a, Q256 b); Q256 q_mul(Q256 a, Q256 b); Q256 q_div(Q256 a, Q256 b); Q256 q_fmod(Q256 a, Q256 b);
+Q256 q_neg(Q256 a); Q256 q_abs(Q256 a); Q256 q_sqrt(Q256 a); int q_cmp(Q256 a, Q256 b); int q_isint(Q256 a);
+Q256 q_trunc(Q256 a); Q256 q_floor(Q256 a); Q256 q_ceil(Q256 a); Q256 q_round(Q256 a);
+Q256 q_exp(Q256 x); Q256 q_ln(Q256 x); Q256 q_log10(Q256 x); Q256 q_pow(Q256 x, Q256 y); Q256 q_rt(Q256 x, Q256 n);
+Q256 q_sin(Q256 x, int deg); Q256 q_cos(Q256 x, int deg); Q256 q_tan(Q256 x, int deg);
+Q256 q_asin(Q256 x, int deg); Q256 q_acos(Q256 x, int deg); Q256 q_atan(Q256 x, int deg); Q256 q_atan2(Q256 y, Q256 x, int deg);
+Q256 q_sinh(Q256 x); Q256 q_cosh(Q256 x); Q256 q_tanh(Q256 x); Q256 q_asinh(Q256 x); Q256 q_acosh(Q256 x); Q256 q_atanh(Q256 x); Q256 q_ln1p(Q256 x);
+Q256 q_gamma(Q256 x); Q256 q_lgamma(Q256 x); Q256 q_polygamma(int m, Q256 x); Q256 q_erf(Q256 x); Q256 q_erfc(Q256 x); Q256 q_bern(int k);
+Q256 q_parse(const char *s, int *ok); char *q_fmt(Q256 a, int digits);
+void q_to256(Q256 a, unsigned char *b); Q256 q_from256(const unsigned char *b);
 Value v_num(double n);
+Value v_qd(Q256 q);
+extern int JB_QMODE;   /* avM.setQuatroMode() (advmath.c) */
+/* setQuatroMode 의 행렬 · comp 그림자 (value.c) — 그림자는 double 과 맞을 때만 (다른 곳에서 double 을 바꾸면 저절로 버려짐) */
+Value v_cpxq(Q256 re, Q256 im);            /* double 은 반올림 · 그림자 = re, im */
+void cx_q(const double *cx, Q256 *z);      /* comp → Q (그림자가 맞으면 그것 · 아니면 double 을 넓힘) */
+void cx_setq(double *cx, int part, Q256 v); /* 한쪽만 (0 = 실수부 · 1 = 허수부) */
+Q256 m_q(const Mat *m, int i);             /* 성분 i → Q */
+void m_setq(Mat *m, int i, Q256 v);        /* 성분 i = v (double 은 반올림 · 그림자 만듦) */
+int m_hasq(const Mat *m, int i);           /* 성분 i 에 맞는 그림자가 있나 */
+Q256 qd_of(Value v);   /* 숫자 · quatro · 무한 자릿수 → Q256 (아니면 nan) */
 Value v_str(const char *s);
 Value v_strown(char *s);
 Value v_list(int comp);
 Value v_mat(int r, int c);
+Value v_cpx(double re, double im);
+Value v_bigd(double x);          /* 정수 부분 (소수점 아래 버림) → 무한 자릿수 */
+Value v_bigs(const char *s, int *ok);   /* "−123…" → 무한 자릿수 (ok = 0 이면 숫자가 아님) */
+char *big_str(const Big *b);
+double big_i32(const Big *b);
+double big_dbl(const Big *b);
 Value v_copy(Value v);          /* 안쪽까지 복사 (JS deepCopy) */
 List *l_mut(Value *v);         /* 바꾸기 전에: 나눠 쓰는 리스트면 이 값만 따로 복사 (복사 지연) */
 Value v_own(Value v);           /* 리스트에 넣을 때: ev 가 만든 값을 그대로 가짐 (복사 없음) */
@@ -66,7 +97,7 @@ unsigned char *data_bytes(Value v, size_t *n, int *own);
 
 /* ---------- 형식 ---------- */
 enum { TY_NONE, TY_INT, TY_FLOAT, TY_STRING, TY_BIT, TY_MATRIX, TY_LIST, TY_COMPOUND, TY_ANY,
-       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13 };   /* 뒤의 셋은 명령 매개변수 전용 */
+       TY_MAT12, TY_COLOR, TY_JSON, TY_DATA, TY_MAT13, TY_DYN, TY_COMP, TY_QUATRO };   /* TY_QUATRO = var quatro call q (256비트 부동소수점 · 0.11.1) */   /* TY_COMP = var comp call z (복소수 · 0.11.1) */   /* 뒤의 셋은 명령 매개변수 전용 · TY_DYN = var dynFunc call f(…) (동적 함수 · 값이 아님) */
 const char *ty_name(int ty);
 static inline int isL(int t) { return t == TY_LIST || t == TY_COMPOUND; }
 /* 사용자 정의 타입: Type 이름{ var 형식 call 필드 (= 기본값); … } — 형식 번호 = TY_REC + 번호 (값은 rec 가 붙은 V_LIST) */
@@ -115,10 +146,13 @@ typedef struct Info {
     const char *file, *clash; int line; int used;
     int inh;   /* jaw.extends 로 물려받은 파일 변수 (같은 형식으로 다시 선언 가능) */
     int cap;   /* 익명 함수가 붙잡은 바깥 변수: 1 = 값 복사 (읽기만) · 2 = ref (함께 씀) */
+    int symX;  /* lim · solve · taylor … 의 x (그 식만의 변수 · exX) — dynFunc 몸통 검사에서 바깥 변수로 보지 않음 */
     int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
+    int inf;   /* jaw.setInfinite("이름") — 무한 자릿수 int */
+    struct Node *dynDecl; int dynNs;   /* dynFunc 변수: 선언 (매개변수) · 선언한 범위 깊이 (몸통은 이 깊이까지 보이는 변수만) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV, M_DYN };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
 int jb_core_count(void); void jb_pin_thread(const int *core, int n); void jb_thread_prio(int lv);   /* affin.c run setCore · setMultiCore */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime, nowUtc"
@@ -160,13 +194,15 @@ struct Node {
     const char *sub; int canObj, objId;
     Node *relChild, *relParent, *saveAs, *toExpr, *forExpr, *easeExpr;
     const char *asName; int asLine; Info *asInfo;
+    const char *argKey;   /* 이름 붙은 값 (gph.setFuncDisplayed("p", axisY=식) 의 "axisY") · NULL = 보통 값 */
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
-      /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
+    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, nup, nupQ, avm, avmQ, symQ, symV, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
+      /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) · nn = Use Neuron 의 명령 · nnQ = 그 값 (loss · accuracy · classify …) · nup = Use NeuronPlus 의 명령 · nupQ = nup.lang(글) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
     int asQ;      /* as ("이름") — jaw.copyFileData */
+    int jw;       /* setJWST · addJWST 의 둘째 값이 바로 쓴 글: 1 + 글 안의 %변수% 수 (값은 셋째부터 붙임 · jwst.c) */
     Node *lnode;                      /* 리스트 명령 · .length · .find 의 리스트 변수 */
     int ret, retTy, retDims[2];       /* return(값) */
     Node *jump; int jumpIsBreak;      /* break() · return() 대상 */
@@ -186,6 +222,12 @@ struct Node {
     int elseIf;
     int pub;
     int tyLit, tyOk;  /* 형식 낱말을 값 자리에 (jaw.transmittToOther · jaw.TmCn 의 마지막 값) — str = "int" · "matrix[2, 3]" … */
+    int matF;   /* 행렬 함수: 1 revMatrix · 2 determinant (0.11.1) */
+    int cpx;    /* N_FIELD: 복소수의 1 = .rl · 2 = .im · N_NUM: 1 = 허수 글자 (3i) · N_CALL abs: 1 = 복소수의 크기 */
+    void *qc;   /* quatro 글자를 읽어 둔 것 (Q256 · 처음 쓸 때) */
+    int qd;     /* quatro (256 비트) 로 계산: N_NUM = 글자에서 바로 읽음 · N_BIN · N_UN · N_CALL (수학 함수) */
+    int big;    /* 이 식이 jaw.setInfinite 변수를 씀 → 무한 자릿수로 계산 (검사가 끝난 뒤 정함 · 컴파일러는 이 몸통을 해석기에 맡김) */
+    int dyn; unsigned char *dynOld;   /* var dynFunc call f(형식 a, …) — 매개변수마다 1 = 이미 있던 변수를 씀 (검사기가 정함) */
     int house;  /* var house — 변수 집 (jaw.setVarHouse 의 공유 버퍼) 안에 사는 변수 */
     int priv;   /* var private — run 안에서만 · obj.id 로 못 읽음 · 같은 run 에서 다시 실행되면 오류 */
     Param *params; int nparams;
@@ -241,6 +283,8 @@ SrcFile *proj_file(const char *path);
 void proj_put(const char *path, const unsigned char *data, size_t len);   /* 메모리 안의 파일 (모델 안에 든 그림) */
 const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
+int jwst_type(const char *s, int *dims);   /* 형식 낱말 → TY_ (jwst.c · 없으면 0) */
+int jwst_pct(const char *p);               /* p = '%' → %이름% 의 이름 길이 (아니면 0) */
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
 Module *jb_snippet(const char *src);   /* JawHelper 의 jawCall */
@@ -258,6 +302,7 @@ extern const char *JB_EXE_DIR;
 int math_n(const char *name);             /* 매개변수 개수 (-1 = 없음) */
 const char *math_r(const char *name);     /* "float" "int" "same" "num" */
 double math_call(const char *name, double *x);
+double jb_rt(double x, double n);   /* rt(x, n) — n 제곱근 (builtins.c) */
 int strf_n(const char *name, const char **sig, int *rty);
 Value strf_call(const char *name, Value *a);
 
