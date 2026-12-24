@@ -107,7 +107,7 @@ func tunnel(float g, float dt){       // 갱문에서 10 m 부터 어두워져 5
         float a = tn.yaw;
         opx.setLight([tn.x - sin(a) * 13.2, tn.y + 2.6, tn.z - cos(a) * 13.2], 0.5 * dark * lamp, "#ffe9c4");
         opx.setLight([tn.x - sin(a) * 12.6, tn.y + 1.6, tn.z - cos(a) * 12.6], 0.16 * dark * lamp, "#ff3a28");
-        opx.setLight([tn.x + sin(a) * 1, tn.y + 3.2, tn.z + cos(a) * 1], 0.6 * dark * lamp, "#ffefd2");
+        if [view != 2] and [view != 3]{ opx.setLight([tn.x + sin(a) * 1, tn.y + 3.2, tn.z + cos(a) * 1], 0.6 * dark * lamp, "#ffefd2"); }      // 객실 안에서는 천장 등이 대신함
         if [view == 6]{               // 전조등
             tn.carAt(1);
             a = tn.yaw;
@@ -123,7 +123,7 @@ func lamps(){                         // 천장 등 두 줄의 불빛 — 객차
     tn.carAt(4);
     loop [i < 5]{
         f = i * 4.4 - 8.8;
-        opx.setLight([tn.x + sin(tn.yaw) * f, tn.y + 3.1 + tan(tn.pitch) * f, tn.z + cos(tn.yaw) * f], 0.3 * lamp, "#fff1d6");
+        opx.setLight([tn.x + sin(tn.yaw) * f, tn.y + 3.1 + tan(tn.pitch) * f, tn.z + cos(tn.yaw) * f], 0.3 * (0.55 + 0.45 * lamp), "#fff1d6");
         i += 1;
     }
     lit = 1;
