@@ -42,7 +42,7 @@ for k in range(nS):
     d_ = R * r.uniform(.72, 1.05, 9); pl = np.min([(d_[m] - u * np.cos(an[m]) - v * np.sin(an[m])) / np.tan(el[m] + .12) for m in range(9)], 0); tx, ty = r.normal(0, .28, 2); h_ = np.minimum(pl, R * r.uniform(.35, .7) + tx * u + ty * v) + r.uniform(-4, 4) - 9 * (k < nS * .5); t_ = np.ix_(iy % M, ix % M); ok = (pl > 0) & (h_ > hz[t_]); hz[t_] = np.where(ok, h_, hz[t_]); sid[t_] = np.where(ok, k, sid[t_])
 hz = np.maximum(hz, -12); ao = np.clip(.70 + .05 * (hz - nd.gaussian_filter(hz, 7, mode='wrap')), .3, 1.1) * np.clip(.8 + .05 * (hz - nd.gaussian_filter(hz, 2.5, mode='wrap')) * 2, .5, 1.12)
 a = C[sid] * ao[..., None] * (1 + .06 * nz(M, 1, seed=42) + .04 * nz(M, 5, seed=43))[..., None]; a *= 119 / a.mean(); put('ballast', a, nd.gaussian_filter(hz, .6, mode='wrap') * 1.0, .5, q=86)
-for x in ('', '_n'): Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS).save(f'{O}/ballast5{x}.jpg', quality=78)
+for x in ('', '_n'): a_ = np.asarray(Image.open(f'{O}/ballast{x}.jpg').resize((512, 512), Image.LANCZOS)); Image.fromarray(np.tile(a_, (4, 1, 1) if a_.ndim == 3 else (4, 1))).save(f'{O}/ballast5{x}.jpg', quality=78)      # 측선 띠: 길이로 네 장 = 14 m (그림 경계마다 쪼개지는 삼각형을 줄임)
 # 선로 사이의 자갈 바닥 (10.5 m): 노반과 같은 자갈을 3 x 3 으로 깔고, 멀리서도 매끈해 보이지 않게 흙먼지 · 기름때 · 밟힌 자리의 큰 얼룩을 얹음. 땅의 겹에는 요철 그림이 없어 햇빛 음영을 그림에 넣음 · GT = 화면에서 잰 노반 빛깔에 맞춘 배율
 GT = (.87, .885, .92); G = 2049; q = G // 3; im_ = lambda n: np.tile(np.asarray(Image.open(f'{O}/{n}.jpg').convert('RGB').resize((q, q), Image.LANCZOS)).astype(float), (3, 3, 1)); a, n_ = im_('ballast'), im_('ballast_n') / 127.5 - 1
 m1, m2, m3 = nz(G, 95, seed=64), nz(G, 38, seed=65), nz(G, 14, seed=66)

@@ -105,6 +105,7 @@ from PIL import Image
 pbr = lambda n: os.path.join(PRJ, 'images', 'pbr', n + '.jpg')      # 모든 구역이 한 장을 함께 씀 (구역마다 다시 올리지 않음)
 pm = lambda M, n, c, me, ro, t, sc: M.mat_(n, c, me, ro, pbr(t), nrm=pbr(t + '_n'), rtex=pbr(t + '_r') if me == 0 and os.path.exists(pbr(t + '_r')) else None, scale=sc); BED = [(3.2, -.97), (2.6, -.68), (2.12, -.42), (1.74, -.3), (1.3, -.27), (-1.3, -.27), (-1.74, -.3), (-2.12, -.42), (-2.6, -.68), (-3.2, -.97)]; PROF = [('ballast', *a_, *c_) for a_, c_ in zip(BED, BED[1:])]
 for z in (-G, G): PROF += [('rust', z + .033, -.15, z + .033, 0), ('head', z + .033, 0, z - .033, 0), ('rust', z - .033, 0, z - .033, -.15)]
+PF_ = [BED[k] for k in (0, 3, 6, 9)]; PROFF = [('ballast', *a_, *c_) for a_, c_ in zip(PF_, PF_[1:])] + PROF[len(BED) - 1:]
 def chains():                                             # 분기점 사이의 가닥
     seen = set()
     for n in adj:
@@ -139,10 +140,10 @@ for c in chains():
             if cg not in RB: M = RB[cg] = Mesh(); M.mat_('ballast', '#cfc6ba', 0, .95, pbr('ballast5'), nrm=pbr('ballast5_n')); M.mat_('head', '#a9adb0', .9, .4); M.mat_('rust', '#5b4030', .1, .85); RO[cg] = np.array([q[a, 0], y[a], q[a, 1]])
             O = RO[cg]; sec += 1
             f = lambda e, x, h: np.array([q[e, 0] + nn[e, 0] * x - O[0], y[e] + h - O[1], q[e, 1] + nn[e, 1] * x - O[2]])
-            for mt, x0, h0, x1, h1 in PROF:
+            for mt, x0, h0, x1, h1 in (PROF if min(ds[a], ds[b_]) < 40 else PROFF):      # 본선에서 40 m 밖의 노반은 세 면
                 nx, ny = h1 - h0, x0 - x1; w = np.hypot(nx, ny); N_ = lambda e: [nn[e, 0] * nx / w, ny / w, nn[e, 1] * nx / w]; ln = np.hypot(x1 - x0, h1 - h0)
                 if mt == 'rust': N_ = lambda e, g_=(1 if h1 > h0 else -1): [nn[e, 0] * g_, 0, nn[e, 1] * g_]
-                A, B_, C, D = f(a, x0, h0), f(b_, x0, h0), f(b_, x1, h1), f(a, x1, h1); ua, ub, v0 = t[a] / 3.5, t[b_] / 3.5, 0.
+                A, B_, C, D = f(a, x0, h0), f(b_, x0, h0), f(b_, x1, h1), f(a, x1, h1); ua, ub, v0 = t[a] / 14, t[b_] / 14, 0.
                 RB[cg].tri(mt, [A, D, C, A, C, B_], [N_(a), N_(a), N_(b_), N_(a), N_(b_), N_(b_)], [(v0, ua), (v0 + ln / 3.5, ua), (v0 + ln / 3.5, ub), (v0, ua), (v0 + ln / 3.5, ub), (v0, ub)])
 np_ = 0
 for n in range(0, len(BRN), 1):                           # 분기 노선 다리의 기둥 (20 m 마다)
@@ -548,7 +549,7 @@ for pas, wk in [(p, k) for p in (0, 1) for k in range(len(RD))]:  # 길: 8 m 마
             for sg in (-1, 1):                            # 옆면은 땅에서 뜬 쪽만 · 땅속까지
                 x, xb = sg * HV[a], sg * HV[a + 1]; k_ = int(sg > 0)
                 if br: v = [f3(a, x), f3(a + 1, xb), f3(a + 1, xb, -1.), f3(a, x, -1.)]; M.quad('edge', *(v if x > 0 else v[::-1])); continue
-                us_, r2_, hh_ = SKT[k_]; bk_ = 'bank' if dc[a] < 130 else 'far'      # 먼 비탈은 그림 없이 한 면 (그림이 있으면 9 m 마다 쪼개짐)
+                us_, r2_, hh_ = SKT[k_]; bk_ = 'bank' if dc[a] < 75 else 'far'      # 먼 비탈은 그림 없이 한 면 (그림이 있으면 9 m 마다 쪼개짐)
                 if us_[a] and us_[a + 1]:
                     for m_ in range(4): c_ = lambda j, n_: f3(j, sg * (HV[j] + r2_[j] * n_ / 4), hh_[j, n_] - y[j]); v = [c_(a, m_), c_(a + 1, m_), c_(a + 1, m_ + 1), c_(a, m_ + 1)]; u0, w0 = np.floor((v[0][0] + O[0]) / 9), np.floor((v[0][2] + O[2]) / 9); uv = [((p_[0] + O[0]) / 9 - u0, (p_[2] + O[2]) / 9 - w0) for p_ in v]; M.quad(bk_, *(v if x > 0 else v[::-1]), uv=uv if x > 0 else uv[::-1])
                     continue
@@ -643,7 +644,7 @@ def raise_(q, i, c0, ar, cls, hh, e, dry=True):                     # q = 반시
         if tank: M.quad('tank', v(j, yb), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, yb)); M.tri('dome', [v(j, y0 + h), v(0, y0 + h + pe_ * .025, 1.), v(j + 1, y0 + h)]); continue
         if L_[j] < 1.6: M.quad('base', v(j, yb), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, yb))
         else: M.quad('base', v(j, yb), v(j, y0), v(j + 1, y0), v(j + 1, yb)); M.quad(wc, v(j, y0), v(j, y0 + h), v(j + 1, y0 + h), v(j + 1, y0), uv=((u1, vb), (u1, vt), (u0, vt), (u0, vb)))
-        if par: M.quad('cap', v(j, y0 + h), v(j, y0 + h + par), v(j + 1, y0 + h + par), v(j + 1, y0 + h)); M.quad('cap', v(j + 1, y0 + h), v(j + 1, y0 + h + par), v(j, y0 + h + par), v(j, y0 + h))      # 옥상 난간 벽 (안팎)
+        if par: M.quad('cap', v(j, y0 + h), v(j, y0 + h + par), v(j + 1, y0 + h + par), v(j + 1, y0 + h)); np.hypot(*(P[i] - c0)) < 120 and M.quad('cap', v(j + 1, y0 + h), v(j + 1, y0 + h + par), v(j, y0 + h + par), v(j, y0 + h))      # 옥상 난간 벽 (안팎)
     if gab:                                               # 맞배지붕: 용마루는 긴 쪽
         j = 0 if L_[0] + L_[2] < L_[1] + L_[3] else 1; rh = min(L_[j], L_[(j + 2) % 4]) * .24; m1 = (v(j, y0 + h) + v(j + 1, y0 + h)) / 2 + [0, rh, 0]; m2 = (v(j + 2, y0 + h) + v(j + 3, y0 + h)) / 2 + [0, rh, 0]
         ax = (m2 - m1) / np.linalg.norm(m2 - m1) * .5; m1o, m2o = m1 - ax, m2 + ax; M.tri('cap', [v(j, y0 + h), m1, v(j + 1, y0 + h)]); M.tri('cap', [v(j + 2, y0 + h), m2, v(j + 3, y0 + h)])
@@ -800,7 +801,7 @@ for f in area:
                 if dt > 330 or K[i] or allr.query(np.vstack([q, p]))[0].min() < 9.5 or RT0.query(np.vstack([q, p]))[0].min() < 9.5 or any(wetp(v_) for v_ in q): continue
                 gs = grid_(u, 4); gs = np.vstack([gs, q]); y = gtri(gs)
                 if np.ptp(y) > 1.8: continue
-                mt = ('rice', 'rice2', 'rice3', 'stub', 'leaf')[main_ if pr2.random() < .38 else pr2.choice(5, p=[.3, .26, .2, .14, .1])]; mt = 'pool' if mt == 'stub' else mt; h = {'pool': .04, 'leaf': .45}.get(mt, .42); lv_ = float(y.max()) + .1; cg = int(i) // 100; M, O = tw(cg, p); npd += 1; PDY.append(u)
+                mt = ('rice', 'rice2', 'rice3', 'stub', 'leaf')[main_ if pr2.random() < .38 else pr2.choice(5, p=[.3, .26, .2, .14, .1])]; mt = 'pool' if mt == 'stub' else mt; h = {'pool': .04, 'leaf': .45}.get(mt, .42) if dt < 150 else .04; lv_ = float(y.max()) + .1; cg = int(i) // 100; M, O = tw(cg, p); npd += 1; PDY.append(u)
                 q = q if Polygon(q).exterior.is_ccw else q[::-1]; up3 = lambda q, y: np.c_[q[:, 0] - O[0], np.full(len(q), y - O[1]), q[:, 1] - O[2]]
                 for ring_, top_, bot, m1, m2 in ((q, lv_ + .22, None, 'far', 'far'), (np.array(u.buffer(-.6, join_style='mitre').exterior.coords)[:-1] if u.buffer(-.6, join_style='mitre').geom_type == 'Polygon' else None, lv_ + .22 + h, lv_ + .2, mt, 'stem' if h > .3 else mt)):
                     if ring_ is None or len(ring_) < 3: continue
@@ -955,14 +956,21 @@ for a, e, s in span_:
         r = np.nonzero(lab == z)[0]
         if len(r) < 8: continue
         fkm += len(r) * 2.5
+        nx_ = -1
         for j in r:
             cg = int(ii[j]) // 100
             if cg not in FE: M = FE[cg] = Mesh(); M.mat_('net', '#2f6a48', 0, .7, double=True); M.mat_('post', '#2c5a40', .1, .6); FO[cg] = np.array([f[j, 0], y[j], f[j, 1]])
             M, O = FE[cg], FO[cg]; W = lambda j, h: np.array([f[j, 0], y[j] + h, f[j, 1]]) - O; M.box('post', W(j, .85), (.06, 1.9, .06), 'b')
             if j == r[-1]: continue
-            for h, w_ in ((.08, .025), (.4, .008), (.72, .008), (1.04, .008), (1.36, .008), (1.72, .025)): M.quad('net', W(j, h - w_), W(j + 1, h - w_), W(j + 1, h + w_), W(j, h + w_))      # 철망의 가로 · 세로 살 (양면)
+            if j >= nx_:                                  # 가로 살: 곧은 동안 한 장으로 (3 cm 안)
+                nx_ = j + 1
+                while nx_ < r[-1] and nx_ - j < 12 and int(ii[nx_ + 1]) // 100 == cg:
+                    A_, B_ = np.r_[f[j], y[j]], np.r_[f[nx_ + 1], y[nx_ + 1]]; s_ = np.arange(j + 1, nx_ + 1); w_ = ((s_ - j) / (nx_ + 1 - j))[:, None]
+                    if np.abs(np.c_[f[s_], y[s_]] - A_ * (1 - w_) - B_ * w_).max() > .03: break
+                    nx_ += 1
+                for h, w_ in ((.08, .025), (.4, .008), (.72, .008), (1.04, .008), (1.36, .008), (1.72, .025)): M.quad('net', W(j, h - w_), W(nx_, h - w_), W(nx_, h + w_), W(j, h + w_))      # 철망의 가로 · 세로 살 (양면)
             tv = np.array([f[j + 1, 0] - f[j, 0], y[j + 1] - y[j], f[j + 1, 1] - f[j, 1]])
-            for k_ in range(1, 8): c_ = W(j, 0) + tv * k_ / 8; e_ = tv * .0026; M.quad('net', c_ - e_ + [0, .08, 0], c_ + e_ + [0, .08, 0], c_ + e_ + [0, 1.72, 0], c_ - e_ + [0, 1.72, 0])
+            for k_ in range(1, 6): c_ = W(j, 0) + tv * k_ / 6; e_ = tv * .0026; M.quad('net', c_ - e_ + [0, .08, 0], c_ + e_ + [0, .08, 0], c_ + e_ + [0, 1.72, 0], c_ - e_ + [0, 1.72, 0])
 size = 0
 for c, M in FE.items(): p_ = os.path.join(PRJ, 'models', 'sw', f'fn_{c}.glb'); M.save(p_); size += os.path.getsize(p_); out.append([c, KN['fence'], *FO[c], 0., 1., 1., 0, 0])
 print('녹색 울타리 %.1f km · 동해~옥계 %d 곳 · %.1f MB' % (fkm / 1000, len(run), size / 1e6), '· 차막이', sum(q[1] == KN['buffer'] for q in out))

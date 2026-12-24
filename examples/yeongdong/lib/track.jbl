@@ -13,6 +13,8 @@ int a1 = 0;
 int under = 0;                        // 1 = 눈이 굴속 깊은 곳
 int f0 = 0;                           // 메워 둔 갱문 (0 = 없음)
 int f1 = 0;
+int n0 = 0;                           // 자세한 선로 [n0, n1) — 보는 사람 둘레 100 m · 그 밖은 단순한 조각
+int n1 = 0;
 int here = 0;                         // 보는 사람의 노선 번호
 int bright = 5;                       // 제 굴의 갱문이 하얗게 넘치는 거리 (칸)
 int bore0 = 1;                        // 지금 들어와 있는 굴 [bore0, bore1) · 굴 밖이면 비어 있음
@@ -94,13 +96,55 @@ func int hasCover(int i){             // 갱문 안쪽 30 m
     if [tn.kind(max(0, i - 3)) < 2] or [tn.kind(min(tn.n - 1, i + 3)) < 2]{ returnVal(1); }
     returnVal(0);
 }
+func lay(int i){                      // 선로 한 칸 (10 m)
+    if [tn.kind(i) == 1]{
+        tn.at(i + 0.5);
+        if [i >= n0] and [i < n1]{ model("br" + i, "bridge", 0, 1, 0); } else{ model("br" + i, "bridgef", 0, 1, 0); }
+        returnVal();
+    }
+    if [i >= n0] and [i < n1]{
+        tn.at(i + 0.25);
+        model("ta" + i, "track", 0, 1, 0);
+        tn.at(i + 0.75);
+        model("tb" + i, "track", 0, 1, 0);
+        returnVal();
+    }
+    tn.at(i + 0.5);
+    model("ta" + i, "trackf", 0, 1, 0);
+}
+func lift(int i){
+    if [tn.kind(i) == 1]{ del("br" + i); returnVal(); }
+    del("ta" + i);
+    if [i >= n0] and [i < n1]{ del("tb" + i); }
+}
+func int laid(int i){
+    if [i < a0] or [i >= a1]{ returnVal(0); }
+    if [has(i) == 0] or [tn.dup(i) == 1]{ returnVal(0); }
+    returnVal(1);
+}
+func detail(int g){                   // 자세한 범위를 g 둘레로 옮김 (들고 나는 칸만 바꿔 놓음)
+    int m0 = max(0, g - 10);
+    int m1 = g + 11;
+    int o0 = n0;
+    int o1 = n1;
+    int i = o0;
+    if [m0 == o0] and [m1 == o1]{ returnVal(); }
+    loop [i < o1]{ if [laid(i) == 1]{ if [i < m0] or [i >= m1]{ lift(i); } } i += 1; }
+    i = m0;
+    loop [i < m1]{ if [laid(i) == 1]{ if [i < o0] or [i >= o1]{ lift(i); } } i += 1; }
+    n0 = m0;
+    n1 = m1;
+    i = o0;
+    loop [i < o1]{ if [laid(i) == 1]{ if [i < m0] or [i >= m1]{ lay(i); } } i += 1; }
+    i = m0;
+    loop [i < m1]{ if [laid(i) == 1]{ if [i < o0] or [i >= o1]{ lay(i); } } i += 1; }
+}
 func add(int i){
     if [has(i) == 0]{ returnVal(); }
     int k = tn.kind(i);
     if [tn.dup(i) == 0]{
         if [k == 1]{
-            tn.at(i + 0.5);
-            model("br" + i, "bridge", 0, 1, 0);
+            lay(i);
             if [tn.kind(i - 1) != 1]{ tn.at(i); model("aa" + i, "abut", 0, 1, 0); }            // 양 끝의 교대
             if [tn.kind(i + 1) != 1]{ tn.at(i + 1); model("ab" + i, "abut", 0, 1, 180); }
             if [PS[i + 1] > 0]{                               // 다릿기둥: data/pier.json 의 자리 (밑의 길을 피함) · 땅까지
@@ -110,10 +154,7 @@ func add(int i){
                 oje.setRotation("pr" + i, [0, tn.yaw, 0]);
             }
         } else{
-            tn.at(i + 0.25);
-            model("ta" + i, "track", 0, 1, 0);
-            tn.at(i + 0.75);
-            model("tb" + i, "track", 0, 1, 0);
+            lay(i);
         }
     }
     if [k == 2]{
@@ -258,11 +299,11 @@ func drop(int i){                     // add 와 같은 조건으로 치움
     int k = tn.kind(i);
     if [tn.dup(i) == 0]{
         if [k == 1]{
-            del("br" + i);
+            lift(i);
             if [PS[i + 1] > 0]{ del("pr" + i); }
             if [tn.kind(i - 1) != 1]{ del("aa" + i); }
             if [tn.kind(i + 1) != 1]{ del("ab" + i); }
-        } else{ del("ta" + i); del("tb" + i); }
+        } else{ lift(i); }
     }
     if [k == 2]{
         del("tn" + i);
@@ -293,6 +334,7 @@ func span(int a, int b){              // 범위를 [a, b) 로 — 겹치는 조�
 func plugs(int g, int lim){                    // 지금 있는 굴의 갱문만 막을 끔 (앞의 다음 굴은 검은 입구 그대로)
     int i = g - 100;
     here = g;
+    detail(g);
     bright = lim;
     bore0 = 1;
     bore1 = 0;

@@ -67,7 +67,7 @@ def window(m, s, a, b, c, d):                             # 창 하나: 둥근 �
     m.rbox('alu', (x, d + f / 2, (a + b) / 2), (.03, f, b - a), .01); m.rbox('alu', (s * (I - .045), c - .018, (a + b) / 2), (.12, .035, b - a + .16), .012)      # 위 테 · 창턱
     m.cyl('alu', (s * (I - .05), d + .10, a - .12), (s * (I - .05), d + .10, b + .12), .011, 6)      # 커튼 봉 · 한쪽으로 묶은 커튼 (주름)
     for z0, sg in ((a - .13, 1), (b + .13, -1)):
-        n = 15; t = np.linspace(0, 1, n); ys = np.array([d + .095, d - .2, c + .42, c + .3, c - .02]); wd = np.array([.25, .24, .15, .10, .17]); V = np.array([[(s * (I - .055 - .022 * np.sin(k * 2.4) * (1 if q != 3 else .4)), ys[q], z0 + sg * t[k] * wd[q]) for k in range(n)] for q in range(5)])
+        n = 15 if type(m).rbox is getattr(m.rbox, '__func__', None) else 6; t = np.linspace(0, 1, n); ys = np.array([d + .095, d - .2, c + .42, c + .3, c - .02]); wd = np.array([.25, .24, .15, .10, .17]); V = np.array([[(s * (I - .055 - .022 * np.sin(k * 2.4) * (1 if q != 3 else .4)), ys[q], z0 + sg * t[k] * wd[q]) for k in range(n)] for q in range(5)])
         for q in range(4):
             for k in range(n - 1): m.quad('curt', V[q, k], V[q, k + 1], V[q + 1, k + 1], V[q + 1, k]); m.quad('curt', V[q + 1, k], V[q + 1, k + 1], V[q, k + 1], V[q, k])      # 앞뒤 면
         m.rbox('curt', (s * (I - .055), c + .3, z0 + sg * .05), (.07, .035, .115), .012)
@@ -86,6 +86,7 @@ def seat(m, s, z, row):                                   # 두 사람 자리: �
     m.rbox('alu', (s * .365, y + .43, z), (.03, .16, .42), .014); m.box('gap', (s * .86, y + .19, z), (.62, .30, .20), 'b'); m.rbox('alu', (s * .86, y + .035, z), (.80, .05, .30), .02)
     m.cyl('alu', (s * .42, y + .16, z - .40), (s * 1.30, y + .16, z - .40), .016, 6); [m.cyl('alu', (s * x, y + .16, z - .40), (s * x, y + .26, z - .16), .012, 5) for x in (.5, 1.22)]      # 발걸이
 def interior(m, lite=False):
+    if lite: m.rbox = lambda mat, c, sz, r=.02, R=None, rot=0.: m.box(mat, c, sz, '', R)      # 들어가지 않는 앞 객차: 모서리를 둥글리지 않음
     innards(m); H = CL / 2; L = 2 * HB; DY = SI - .20
     for a, b, c, d in WIN:
         for s in (-1, 1): window(m, s, a, b, c, d)

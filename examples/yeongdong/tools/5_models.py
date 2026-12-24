@@ -57,6 +57,19 @@ def track(L, name, tie=True):
         m.tri('stone', np.array([v[list(t)] for t in ((0, 1, 5), (5, 1, 3), (3, 1, 2), (2, 1, 0))]).reshape(-1, 3))
     save(m, name)
 track(5, 'track')
+def far_(name, bridge):                                   # 100 m 밖에서 쓰는 10 m 조각: 고정쇠 · 자갈돌 · 난간처럼 한 점도 안 되는 것은 뺌
+    m = Mesh(); m.mat_('head', '#b4b8ba', .95, .24); m.mat_('rust', '#5b4236', .1, .85); rails(m, 10.24)
+    if bridge:
+        m.mat_('wood', '#4c4036', 0, .95); m.mat_('girder', '#6d7a72', .4, .6); m.mat_('walk', '#7c807e', .5, .6)
+        for i in range(20): m.box('wood', (0, -.25, -4.75 + i * .5), (2.5, .2, .24), 'b')
+        for s in (-1, 1): m.box('girder', (s * .95, -1.1, 0), (.12, 1.5, 10.02), 'fk')
+        m.box('walk', (2.0, -.32, 0), (.8, .05, 10.02), 'fk')
+    else:
+        m.mat_('ballast', '#cfc6ba', 0, .95, pbr('ballast'), nrm=pbr('ballast_n')); m.mat_('tie', '#a29c90', 0, .9); q = [BED[k] for k in (0, 2, 3, 6, 7, 9)]
+        for (x0, y0), (x1, y1) in zip(q, q[1:]): w = np.hypot(x1 - x0, y1 - y0) / 3.5; m.quad('ballast', (x0, y0, 5.12), (x0, y0, -5.12), (x1, y1, -5.12), (x1, y1, 5.12), uv=((0, 0), (0, 10.24 / 3.5), (w, 10.24 / 3.5), (w, 0)))
+        for i in range(16): m.box('tie', (0, -.215, -5 + .3125 + i * .625), (2.4, .13, .25), 'blr')
+    save(m, name)
+far_('trackf', False); far_('bridgef', True)
 m = Mesh(); pm(m, 'tie', '#a29c90', 0, .9, 'conc', 1.3)                          # 측선 침목 10 m (자갈 · 레일은 7 단계의 이어진 띠)
 for i in range(16): m.box('tie', (0, -.215, -5 + .3125 + i * .625), (2.4, .13, .25), 'b')
 save(m, 'siding')
