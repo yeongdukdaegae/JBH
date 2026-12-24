@@ -1,6 +1,6 @@
 # NeuronPlus 언어 분석 — JWST 소켓 위에서 (설계 2판)
 
-상태: **1단계 구현됨** (0.11.1 · `split` · `addSplit` · `splitFile` · `mark` / `markFile` 의 `lang` · `base` · `nup.lang` · `addWord` — 잰 값은 9 절). 2 ~ 5 단계는 설계만. 자료의 흐름 · 명령 · 구현 차례는 **이 문서가 기준**. 조각내기 비교 (한 · 영 · 중) 는 `NeuronPlus.md` 2 절, 낱말 가리기의 원리는 `NeuronPlus-latin.md` 2 · 3 절. 1 ~ 8 절의 측정값은 Python 시제품.
+상태: **1단계 구현됨** (0.11.1 · `split` · `addSplit` · `splitFile` · `mark` / `markFile` 의 `lang` · `base` · `nup.lang` · `addWord` — 잰 값은 9 절). 2 ~ 5 단계는 설계만. **사용자가 가르치는 구조와 전체 명령 목록은 10 절.** 자료의 흐름 · 명령 · 구현 차례는 **이 문서가 기준**. 조각내기 비교 (한 · 영 · 중) 는 `NeuronPlus.md` 2 절, 낱말 가리기의 원리는 `NeuronPlus-latin.md` 2 · 3 절. 1 ~ 8 절의 측정값은 Python 시제품.
 
 ## 1. 1판에서 바뀐 것
 
@@ -73,28 +73,9 @@ run{
 | `nup.lang(글)` · `nup.englishness("ramen")` | 문서 없이 하나만 (식) |
 | `nup.addLangWords("en", "popcorn, trailer");` | 그 말의 낱말로 침 (`score` · `lang`) |
 
-`jaw.openJWST` 로 연 문서는 읽기만 되므로 `mark` 는 오류이고 `markFile` 을 쓰라고 알림. 읽기만 하는 `wordKind` 는 연 문서에도 됨. `markFile` 은 다른 이름으로 쓰고 끝나야 자리를 바꿈 → 멈춰도 반쪽 파일이 남지 않음.
+`jaw.openJWST` 로 연 문서는 읽기만 되므로 `mark` 는 오류이고 `markFile` 을 쓰라고 알림. 읽기만 하는 `kind` 는 연 문서에도 됨. `markFile` 은 다른 이름으로 쓰고 끝나야 자리를 바꿈 → 멈춰도 반쪽 파일이 남지 않음.
 
-낱말 가리기와 글 분류:
-
-```jb
-nup.setWordModel("kind", "음식, 영상, 탈것, 사람, 곳", "en");
-nup.addTexts("kind", "r2.jwst");                    // 문서 이름 · .jwst · .csv (열 이름) — l 이 en 인 문장만 씀
-nup.addTexts("kind", "news.csv", "text");           // 여러 번 · 종류가 다른 글을 섞음 (5.1)
-nup.addSeed("kind", "음식", "noodles, sushi, pizza, soup, rice");   // … 종류마다
-nup.train("kind");
-
-nup.wordKind("kind", "t/1/1/4")                     // 식 → "음식" · 자신 없으면 ""
-nup.markKind("kind", "t", "ramen, amodei");         // 고른 낱말에 k · kp (대소문자 안 가림 · b 가 있으면 b 로)
-nup.contextOnly("kind", "trailer");                 // 뜻이 둘인 낱말: 둘레만 봄 (5.2)
-
-nup.setTextModel("mood", "부정, 긍정", "ko");
-nup.addTexts("mood", "labeled.jwst");               // 항목의 y 가 답
-nup.train("mood");
-nup.markText("mood", "r");                          // 항목마다 y · yp
-```
-
-`setSure` · `metric` · `nearWords` · `explain` · `exportModel` 은 1판 그대로. 1판의 `nup.sentences` · `findWord` · `wordKindOf` · `tagKinds` · `addSentences` 는 **없앰** — `split` 과 이미 있는 `jaw.readJWST` · `nextJWST` 로 됨.
+낱말 가리기 · 글 분류 · 새 말 가르치기의 명령은 **10 절이 기준** (사용자가 목록을 JWST 로 주고 이름을 정하는 구조). 1판의 `nup.sentences` · `findWord` · `wordKindOf` · `tagKinds` · `addSentences` 는 **없앰** — `split` 과 이미 있는 `jaw.readJWST` · `nextJWST` 로 됨.
 
 ## 4. 단계마다 하는 일
 
@@ -157,7 +138,7 @@ nup.markText("mood", "r");                          // 항목마다 y · yp
 | 1.6 만 줄 | 93.3 % |
 
 - 답 없이는 셋에 하나가 틀림 → 기본으로 쓰지 않음. 보기가 없으면 문장을 한 소켓에 두고, 배울 때만 글자 1 ~ 3 개 조각을 씀 (지금처럼).
-- 보기를 주면: `nup.trainSplit("zh", "seg.jwst");` (어절 소켓으로 나눠 둔 문서) → 그 뒤의 `split` 이 어절로 나눔. 글자 사이마다 "끊나" 를 둘레 글자로 배우는 로지스틱.
+- 보기를 주면: `nup.loadSplit("zh", "seg.jwst");` (어절 소켓으로 나눠 둔 문서) → 그 뒤의 `split` 이 어절로 나눔. 글자 사이마다 "끊나" 를 둘레 글자로 배우는 로지스틱.
 - 낱말 목록에서 가장 긴 것을 고르는 방법은 보기가 적을 때 뒤짐 (200 줄 63.1 % · 5,000 줄 87.6 %).
 - 신문으로 배워 신문으로 시험한 값이라 후기 · 대화에서는 더 낮을 것. 일본어는 재지 않음.
 
@@ -176,7 +157,7 @@ nup.markText("mood", "r");                          // 항목마다 y · yp
 → 영화 리뷰에는 "said · chief" 둘레의 사람도, 끌차도 거의 없음. 글이 두 배여도 나오지 않는 것은 못 배움. 그래서:
 
 - `addTexts` 를 여러 번 불러 **서로 다른 글을 섞는 것** 이 기본 사용법. 설명서의 첫 예도 그렇게.
-- `train` 이 종류마다 씨앗이 나온 문장 수를 알리고, 한 종류가 가장 많은 종류의 1/5 보다 적으면 "이 종류가 나오는 글을 더 넣으십시오" 라고 경고.
+- `train` 이 종류마다 보기 낱말이 나온 문장 수를 알리고, 한 종류가 가장 많은 종류의 1/5 보다 적으면 "이 종류가 나오는 글을 더 넣으십시오" 라고 경고.
 
 ### 5.2 뜻이 둘인 낱말
 
@@ -209,9 +190,9 @@ gem 이 무엇인지는 정하지 않았으므로, 넘기는 꼴만 정함: **�
 |---|---|---|
 | 1 | `split` · `addSplit` · `splitFile` (추출기를 엔진으로) · `mark` / `markFile` 의 `lang` · `base` | 문장 8 낱말 넘으면 98 % · 4 ~ 7 낱말 90 % · `markFile` 이 128 MB 를 메모리 50 MB 안에서 |
 | 2 | `score` · `englishness` · `addLangWords` | 앞서 매긴 점수와 평균 0.05 안 |
-| 3 | 낱말 → 숫자 줄 · `addTexts` · `addSeed` · `wordKind` · `markKind` · `contextOnly` | 섞은 글에서 아는 낱말 93 % · 처음 보는 낱말 75 % · 20 문장 중 16 |
+| 3 | 이름 정하기 (`setNames`) · 낱말 → 숫자 줄 · `loadWords` · `addTexts` · `train` · `kind` · `markKind` · `askWords` · `contextOnly` · `exportModel` | 섞은 글에서 아는 낱말 93 % · 처음 보는 낱말 75 % · 20 문장 중 16 |
 | 4 | 글 분류 (`setTextModel` · `markText`) | 영어 91 % ± 0.5 · 한국어 84 % ± 0.5 |
-| 5 | `trainSplit` (중국어) | 보기 5,000 줄에서 90 % |
+| 5 | `loadLang` (새 말) · `loadRules` · `loadSplit` (중국어) | 새 말: 흔한 낱말 300 개에서 85 % · 1,000 개에서 95 %, 여섯 말은 1 %p 넘게 떨어지지 않음 · 중국어: 보기 5,000 줄에서 90 % |
 
 자료는 저장소에 넣지 않음. CI 는 직접 쓴 작은 글로 결과가 늘 같은지만 봄.
 
@@ -243,3 +224,171 @@ gem 이 무엇인지는 정하지 않았으므로, 넘기는 꼴만 정함: **�
 | `splitFile` 59 MB CSV + 그 결과의 `markFile` | 9 초 | 13 MB |
 
 설계와 달라진 것: 표의 출처는 wordfreq 를 그대로 쓰고 (CC BY-SA 4.0) 파일 머리와 `NOTICE` 에 적음 · `nup.addWord` 는 뗄 때 이 낱말 앞에서 멈추는 일도 함 (먹방이가 → 먹방이) · `splitFile` 의 열은 번호도 됨 (머리줄이 없는 파일).
+
+## 10. 사용자가 가르치는 구조 (설계 · 코드 없음)
+
+엔진은 **무엇을 가릴지 정하지 않음**. 종류도, 보기 낱말도, 칸의 이름도 사용자가 정하고, 엔진은 배우고 물어보고 적는 일만 함.
+
+### 10.1 낱말 목록 = JWST 파일
+
+`#이름` 이 곧 종류. 따로 종류를 선언하지 않음 — 파일에 `#악기{ … }` 를 더하면 종류가 하나 늘어남.
+
+```
+data{
+    #음식{
+        {w:noodles}
+        {w:sushi}
+        {w:pizza}
+    }
+    #사람{
+        {w:johnson}
+        {w:maria/n:2}        // n = 무게 (빼면 1 · 두 번 본 것처럼 침)
+    }
+}
+```
+
+종류를 칸으로 적은 납작한 꼴 `{w:noodles/k:음식}` 도 읽음 (분석 결과를 고쳐 그대로 다시 가르칠 수 있게). 두 꼴 모두 지금의 `jaw.loadJWST` 로 읽히는 것을 확인함 (한글 `#이름` · 한글 칸 이름 포함).
+
+같은 낱말이 두 종류에 있으면 뜻이 둘인 낱말로 보고 두 쪽의 보기로 다 쓰되, 어느 낱말인지 알림. 글에 한 번도 안 나온 낱말도 알림 (배우지 못하므로).
+
+**목록만으로는 배울 수 없음.** 목록은 "답", 읽힐 글은 "문제". 목록에 있는 낱말은 글이 없어도 답하지만, 목록에 **없는** 낱말은 글에서 쓰인 자리를 봐야 앎 (철자만으로는 안 됨 — `NeuronPlus-latin.md` 2.1). `addTexts` 없이 `train` 하면 오류로 그렇게 알림.
+
+### 10.2 이름 정하기
+
+```jb
+nup.setNames("word=단어, lang=말, base=바탕, score=점수");    // 그 뒤의 split · mark · 파일 읽기 / 쓰기에 모두
+nup.setWordModel("장르", "en");  nup.setCell("장르", "종류");   // 모델마다 결과를 적을 칸
+```
+
+- 기본: `w` `p` `e` `l` `b` `s` · 모델의 결과는 `k` (낱말) · `y` (글).
+- 확률은 그 이름에 `p` 를 붙인 칸 (`종류p`). `p` 칸이 없으면 사람이 단 답 — 2 절의 규칙 그대로.
+- 모델이 둘이면 칸 이름이 달라야 함: 같은 칸에 쓰려 하면 실행 전에 오류.
+- 이름에 `/ ; : { } #` 와 빈칸은 못 씀 · 한 이름을 두 뜻에 못 씀.
+- 다른 이름으로 만든 파일은 이름이 안 맞아 어절이 없는 것처럼 보임 → `mark` 가 어절 칸을 하나도 못 찾으면 "setNames 로 이름을 맞추십시오" 오류.
+
+### 10.3 가르치는 순서 — 목록 → 배우기 → 엔진이 되묻기 → 답 → 다시 배우기
+
+```jb
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+run{
+    nup.setWordModel("장르", "en");              // 영어 문장만 씀 ("" = 가리지 않음)
+    nup.setCell("장르", "종류");
+    nup.loadWords("장르", "words.jwst");          // 낱말 목록
+    nup.addTexts("장르", "reviews.jwst");         // 읽힐 글 (여러 번 · 서로 다른 글을 섞음)
+    nup.addTexts("장르", "news.csv", "text");
+    nup.train("장르");
+    print(nup.metric("장르", "accuracy"));       // 목록의 낱말을 가려 놓고 맞혀 본 값
+
+    nup.askWords("장르", "ask.jwst", 30);        // 가장 헷갈리는 낱말 30 개를 파일로
+}
+```
+
+`ask.jwst` 는 `{w:trailer/종류:/보기:The trailer looks great}` 꼴. 사용자가 `종류:` 뒤를 채워 `nup.loadWords("장르", "ask.jwst")` 로 다시 줌 (빈 것은 건너뜀).
+
+잰 값 (가게 후기 + 뉴스 1.8 만 개로 만든 100 칸 숫자 줄 · 종류 다섯 · 글에 나온 낱말):
+
+| 종류마다 준 낱말 | 주지 않은 낱말을 맞힘 |
+|---|---|
+| 2 | 65.0 % |
+| 3 | 69.1 % |
+| 5 | 74.1 % |
+| 8 | 78.9 % |
+| 10 | 80.5 % |
+| 14 | 84.8 % |
+
+(목록 89 개를 200 번 다르게 나눔 · 종류의 평균 · 14 개 줄은 시험 낱말이 적어 흔들림이 큼 ±8)
+
+15 개쯤에서 시작해 20 개를 더 답할 때 (60 번 평균): 시작 69.9 % → 아무 낱말이나 답함 74.0 % · **헷갈리는 것을 답함 78.9 %** (평균의 오차 1.0 ~ 1.3). 후보가 목록 안의 낱말뿐인 흉내라, 글의 아무 낱말이나 물을 때는 "어느 종류도 아님" 이 많이 섞임 → 답으로 `종류:-` (어느 것도 아님) 를 받고 다시 묻지 않음.
+
+### 10.4 새 말 가르치기
+
+여섯 말 밖의 라틴 글자 말도 낱말 목록으로 더함. 흔한 낱말부터 적은 목록 `data{ {w:de} {w:het} {w:een} … }`:
+
+```jb
+nup.loadLang("nl", "dutch.jwst");      // 그 뒤의 nup.lang · mark "lang" 이 nl 도 앎
+```
+
+| 흔한 낱말 수 | 네덜란드어를 맞힘 | 스웨덴어를 맞힘 | 원래 여섯 말 |
+|---|---|---|---|
+| 0 | 0 % | 0 % | 95.5 % |
+| 30 | 7.5 % | 9.9 % | 95.5 % |
+| 100 | 48.7 % | 57.6 % | 95.5 % |
+| **300** | **85.8 %** | **94.7 %** | 95.5 % |
+| 1,000 | 97.4 % | 97.3 % | 95.3 % · 95.6 % |
+
+(Django 번역문 · 네 낱말 이상 · 글자 조각만 쓰고 "모름" 없이 잼 · 목록은 wordfreq 의 흔한 차례)
+
+→ 300 개보다 적으면 경고. 여섯 말의 정확도는 거의 그대로. 닮은 말 (노르웨이 · 덴마크) 을 함께 넣을 때는 재지 않음.
+
+한국어 조사 · 떼지 않을 낱말도 목록으로: `nup.loadRules("ko", "rules.jwst")` — `#조사{ {w:이라도/받침:1} {w:라도/받침:0} }` · `#그대로{ {w:고양이} }`. 기본 규칙에 더함.
+
+### 10.5 배우는 방법 정하기
+
+모두 빼도 됨 (기본값이 있음). `train` 앞에 부름.
+
+| 명령 | 뜻 | 기본 |
+|---|---|---|
+| `nup.setContext("장르", 4)` | 둘레 낱말을 몇 개까지 볼지 | 4 |
+| `nup.setSize("장르", 32)` | 낱말 하나를 나타내는 숫자의 수 (크면 정확 · 파일도 커짐) | 32 |
+| `nup.setMinCount("장르", 5)` | 글에 이보다 적게 나온 낱말은 버림 | 5 |
+| `nup.setSure("장르", 0.6)` | 이보다 자신 없으면 답하지 않음 | 0.6 |
+| `nup.setSeed("장르", 1)` | 배울 때마다 같은 결과 | 1 |
+
+### 10.6 전체 명령 목록
+
+`모델` = 사용자가 지은 이름. 상태: ○ 지금 됨 · 숫자 = 8 절의 단계 (설계만).
+
+| 명령 | 하는 일 | 상태 |
+|---|---|---|
+| **글 준비** | | |
+| `nup.split("t", 글);` | 글 → 문장 → 어절 소켓 | ○ |
+| `nup.addSplit("t", 글);` | 항목 하나 더하기 | ○ |
+| `nup.splitFile("a.csv", "열", "a.jwst");` | CSV 를 통째로 | ○ |
+| `nup.mark("t", "lang, base", "again");` | 칸 더하기 (`"again"` 은 빼도 됨) | ○ (`score` 는 2) |
+| `nup.markFile("a.jwst", "b.jwst", "lang, base");` | 큰 파일에 칸 더하기 | ○ |
+| `nup.lang(글)` | 어느 말인지 (식) | ○ |
+| `nup.englishness(낱말)` | 영어에 가까운 정도 0 ~ 1 (식) | 2 |
+| **이름** | | |
+| `nup.setNames("word=단어, …");` | 칸 이름 바꾸기 | 3 |
+| `nup.setCell("모델", "종류");` | 모델의 결과를 적을 칸 | 3 |
+| **말 가르치기** | | |
+| `nup.addWord("먹방이, …");` | 조사를 떼지 않을 낱말 | ○ |
+| `nup.addLangWords("en", "popcorn, …");` | 그 말의 낱말로 침 | 2 |
+| `nup.loadLang("nl", "dutch.jwst");` | 새 말 | 5 |
+| `nup.loadRules("ko", "rules.jwst");` | 조사 · 그대로 둘 낱말 | 5 |
+| `nup.loadSplit("zh", "보기.jwst");` | 띄어쓰기 없는 말의 나눈 보기 (1판의 `trainSplit`) | 5 |
+| **낱말 가르치기** | | |
+| `nup.setWordModel("모델", "en");` | 낱말 모델 만들기 | 3 |
+| `nup.loadWords("모델", "words.jwst");` | 낱말 목록 (JWST 파일 또는 담긴 문서의 이름) | 3 |
+| `nup.addWords("모델", "음식", "ramen, udon");` | 코드에서 바로 더하기 (1판의 `addSeed`) | 3 |
+| `nup.dropWords("모델", "ramen");` | 목록에서 빼기 | 3 |
+| `nup.saveWords("모델", "words.jwst");` | 지금의 목록을 파일로 | 3 |
+| `nup.contextOnly("모델", "trailer");` | 뜻이 둘인 낱말은 둘레만 봄 | 3 |
+| **글 가르치기** | | |
+| `nup.setTextModel("모델", "ko");` | 글 분류 모델 만들기 (답은 항목의 칸 — 기본 `y`) | 4 |
+| `nup.addText("모델", "긍정", 글);` | 글 하나와 답 | 4 |
+| **배우기 (둘 다)** | | |
+| `nup.addTexts("모델", "a.jwst");` · `("모델", "a.csv", "열")` | 읽힐 글 (여러 번) | 3 |
+| `setContext` · `setSize` · `setMinCount` · `setSure` · `setSeed` | 10.5 | 3 |
+| `nup.train("모델");` | 배우기 | 3 |
+| `nup.askWords("모델", "ask.jwst", 30);` | 헷갈리는 낱말을 파일로 되물음 | 3 |
+| `nup.metric("모델", "accuracy")` | 가려 놓고 맞혀 본 값 (식 · `"split"` = 뜻이 갈리는 낱말) | 3 |
+| **물어보기** | | |
+| `nup.kind("모델", "t/1/1/4")` | 그 자리의 낱말 (식 · 모르면 `""`) | 3 |
+| `nup.kindOf("모델", "ramen")` | 문장 없이 낱말만 (식 · 배운 글에 나온 낱말) | 3 |
+| `nup.textKind("모델", 글)` | 글의 답 (식) | 4 |
+| `nup.markKind("모델", "t");` · `("모델", "t", "ramen, amodei")` | 어절에 답을 칸으로 (낱말을 고르거나 모두) | 3 |
+| `nup.markText("모델", "t");` | 항목에 답을 칸으로 | 4 |
+| `nup.nearWords("모델", "ramen", 5)` | 비슷하게 쓰이는 낱말 (식) | 3 |
+| `nup.explain("모델", "t/1/1/4")` | 어느 둘레 낱말 때문인지 (식) | 3 |
+| **옮기기** | | |
+| `nup.exportModel("모델", "a.jbnup");` · `nup.importModel("a.jbnup", "모델");` | 게임에는 이것만 넣음 | 3 |
+
+2판의 `wordKind` 는 `kind`, `addSeed` 는 `addWords`, `trainSplit` 은 `loadSplit` 으로 이름을 바꿈. `addWord` (조사를 떼지 않을 낱말) 와 `addWords` 는 한 글자 차이라 헷갈리지만 `addWord` 는 값이 하나, `addWords` 는 셋이라 잘못 쓰면 실행 전에 오류로 알림.
+
+### 10.7 정한 것과 재지 않은 것
+
+- `markKind` 에 낱말을 안 고르면 모든 어절을 봄. 종류에 들지 않는 낱말 (happy · quickly) 도 많으므로 `종류:-` 로 답한 낱말이 하나도 없으면 경고.
+- 목록과 글은 게임에 넣지 않음. `exportModel` 의 파일에는 사용자가 지은 종류와 칸 이름도 들어감.
+- 재지 않은 것: 한국어 낱말 목록의 정확도 · 종류가 다섯보다 많을 때 · 무게 `n` 과 `종류:-` 의 효과.
