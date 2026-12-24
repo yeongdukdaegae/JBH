@@ -208,6 +208,7 @@ run{
 | Zerver | `Use Zerver call zer;` | networking, servers, web APIs | |
 | Store | `Use Store call db;` | key and value storage | |
 | Neuron | `Use Neuron call nn;` | machine learning, data estimation, regression with inference (CSV, validation, cross-validation, prediction intervals, metrics, coefficients and p values, group and time splits, importance; 0.11.1) | |
+| NeuronPlus | `Use NeuronPlus call nup;` | language analysis: splits text into JWST sockets (item, sentence, word) and adds language and base-form fields (0.11.1) | |
 | advMath | `Use advMath call avM;` | renderless complex plane: points, maps, grids (fractals), polynomial roots, complex functions (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
@@ -216,6 +217,7 @@ run{
 ## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
+- **0.11.1**: `NeuronPlus`: language analysis (`nup.split("t", text)` · `addSplit` · `splitFile(csv, column, new file)` · `mark("t", "lang, base"[, "again"])` · `markFile(file, new file, steps)` · `addWord("word, …")` · expression `nup.lang(text)` → `"en"`, `""` when unknown). Fields per word: `w` word · `p`/`e` punctuation before/after · `l` language (on the sentence) · `b` base form (only when it differs from `w`). Read with `jaw.readJWST("t/1/2/3/w") as w;`; `b` may be missing, so check `jaw.hasJWST` first; loop over words with `jaw.nextJWST`
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
 - **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; **graph visualization is the sub-library Graphite** (`Use Graphite call gph;`, used in the same file as advMath, the following commands are `gph.`): window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount` · domain coloring `gph.setDomainColor("p", axisZ=f(z))` (z = the plane's comp · hue = argument · brightness bands = each doubling of |w| · third = cell px 1 ~ 16 · repainted on zoom or grid change) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" (end of gph), continuity test `avM.isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
@@ -237,7 +239,7 @@ Example projects are in the repository's `examples/` folder (arcade · jook · s
 
 # Appendix: full built-in reference (English, same as JawBreaker Dev.)
 
-Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · advMath · Graphite · Locmitt
+Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · NeuronPlus · advMath · Graphite · Locmitt
 
 ## Appendix · jawbreaker
 
@@ -2714,6 +2716,74 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · all the math runs inside the engine (C) — no outside library · internet · GPU needed · web · HTML · APK work the same
 //   · models live in memory only while running — to keep one, make text with exportModel and put it in Store · a file
 //   · examples: examples/neuron (watch it learn the border between two kinds of points · click to add points) · examples/neuron-csv (CSV regression · validation report · prediction · learning-curve files)
+```
+
+## Appendix · NeuronPlus
+
+```jb
+// NeuronPlus — language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word
+//   Use NeuronPlus call nup;
+//
+// ── How it works ──
+//   text → item → sentence → word (always three levels). Analysis only adds fields to the word sockets, so a word's place never changes
+//   The result stays in a JWST document, so you read it with commands you already know: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   field   where      meaning
+//   w       word       the word without punctuation
+//   p · e   word       punctuation before · after (only if there is any)
+//   l       sentence   which language ("en" · "ko" …) · left out when unknown · also on a word whose language differs from its sentence
+//   b       word       base form (라면을 → 라면) · only when it differs from w (no b = w is the base form)
+//
+// ── Splitting text ──
+//   nup.split("t", text);                        split text into document t (one item · replaces t if it exists)
+//   nup.addSplit("t", text);                     add one item (empty text = empty item {} — item numbers keep matching row numbers)
+//   nup.splitFile("a.csv", "text", "a.jwst");    the text column of a CSV → one item per row · name from the header row, or a number (2 = second column, for files without a header)
+//                                                the separator (, ; tab) is found by itself · line breaks inside quotes are fine · UTF-8
+//       abbreviations (Dr. · U.S.) and decimals (3.14) do not end a sentence · Chinese and Japanese have no spaces, so a sentence is one socket
+//
+// ── Adding fields ──
+//   nup.mark("t", "lang, base");                 only the steps you name · always lang → base, whatever order you write
+//   nup.mark("t", "lang, base", "again");        remove l · b and redo them (without it, existing fields stay — so do your corrections)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     big files: reads one item at a time into a new file (13 MB of memory for a 128 MB file)
+//       the file gets its name only when finished, so stopping never leaves half a file · documents opened with openJWST are read only: use markFile
+//       a sentence = a socket that holds words (sockets with a w field), so JWST you wrote yourself works too · unknown fields are left alone
+//
+// ── lang: which language ──
+//   nup.lang("text")                              expression → "en" · "" when unknown
+//   ko Korean · ja Japanese · zh Chinese · ru uk Russian, Ukrainian · el Greek · ar fa Arabic, Persian · he Hebrew · th Thai · hi Hindi: known from the letters
+//   en English · fr French · es Spanish · it Italian · de German · pt Portuguese: judged per sentence (common words and letter groups)
+//       4 to 7 words: 91 % right · 6 % unknown · 3 % wrong      8 words and up: 99 % right      3 words: 76 % right · 21 % unknown · 3 % wrong
+//       shorter than three words or unclear: takes the language of the item's other Latin-letter sentences if they all agree, otherwise left out
+//       other Latin-letter languages (Dutch, Turkish, Polish …) should come out unknown, but about one in three is written as one of the six
+//   Fix a wrong one with jaw.setJWST("t/1/2/l", "de"); — a later mark does not overwrite it
+//
+// ── base: base form ──
+//   Korean: removes particles (only where the final consonant fits · 초반에는 → 초반) — 290 of 300 words sampled from movie reviews were right
+//       modifier forms (좋은 · 하는) and words that merely end like a particle (고양이 · 결과) stay · verbs are not turned into their dictionary form
+//   nup.addWord("먹방이, 완득이");                 words listed here are never cut (먹방이 stays · 먹방이가 → 먹방이) · call it before mark
+//   English: only the possessive (wife's → wife · it's stays)      French, Italian: l'acteur → acteur   (needs the sentence's l, so use it with lang)
+//
+// ── Reading in a loop ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h
 ```
 
 ## Appendix · advMath

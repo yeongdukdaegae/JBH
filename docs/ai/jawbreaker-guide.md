@@ -206,6 +206,7 @@ run{
 | Zerver | `Use Zerver call zer;` | 네트워크 · 서버 · 웹 API | — |
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
+| NeuronPlus | `Use NeuronPlus call nup;` | 언어 분석 · 글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고 말 · 바탕꼴 칸을 더함 (0.11.1) | — |
 | advMath | `Use advMath call avM;` | 렌더리스 복소좌표계: 점 · 사상 · 격자 (프랙털) · 다항식의 근 · 복소 함수 (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
@@ -216,6 +217,7 @@ run{
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.11.1 · 전부는 패치노트)
 
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
+- **0.11.1**: `NeuronPlus` — 언어 분석 (`nup.split("t", 글)` · `addSplit` · `splitFile(csv, 열, 새 파일)` · `mark("t", "lang, base"[, "again"])` · `markFile(파일, 새 파일, 단계)` · `addWord("낱말, …")` · 식 `nup.lang(글)` → `"en"` · 모르면 `""`). 어절마다 칸: `w` 낱말 · `p`/`e` 앞/뒤 부호 · `l` 말 (문장에) · `b` 바탕꼴 (`w` 와 다를 때만) → `jaw.readJWST("t/1/2/3/w") as w;` 로 읽음 · `b` 는 없을 수 있으니 `jaw.hasJWST` 로 먼저 봄 · 어절을 도는 것은 `jaw.nextJWST`
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
 - **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · **그래프 시각화는 하위 기능 Graphite** (`Use Graphite call gph;` · advMath 와 같은 파일에 같이 Use · 아래 명령은 `gph.` 로): 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 도메인 컬러링 `gph.setDomainColor("p", axisZ=f(z))` (z = 평면의 comp · 색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 셋째 = 칸 픽셀 1 ~ 16 · 줌 · 눈금이 바뀌면 다시) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" · (여기까지 gph) · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
@@ -245,7 +247,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Neuron · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Neuron · NeuronPlus · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -1084,6 +1086,74 @@ run{
 //   · 계산은 모두 엔진 안 (C) — 바깥 라이브러리 · 인터넷 · GPU 가 필요 없음 · 웹 · HTML · APK 도 같음
 //   · 모델은 실행하는 동안만 메모리에 있음 — 남기려면 exportModel 로 글자를 만들어 Store · 파일에
 //   · 예제: examples/neuron (점 두 종류를 가르는 경계를 배우는 모습 · 누르면 점 추가) · examples/neuron-csv (CSV 회귀 · 검증 지표 보고 · 예측 · 학습 곡선 파일)
+```
+
+## 부록 · NeuronPlus
+
+```jb
+// NeuronPlus — 언어 분석 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 글을 JWST 소켓으로 나누고 어절마다 칸을 더함
+//   Use NeuronPlus call nup;
+//
+// ── 원리 ──
+//   글 → 항목 → 문장 → 어절 (언제나 세 겹). 분석은 어절 소켓에 칸을 하나씩 더하는 일이고, 어절의 자리는 바뀌지 않음
+//   결과는 JWST 문서에 남으므로 읽을 때는 jaw.readJWST("t/1/2/3/w") 처럼 이미 아는 명령을 씀
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   칸      자리    뜻
+//   w       어절    낱말 (부호를 뗀 것)
+//   p · e   어절    앞 부호 · 뒤 부호 (있을 때만)
+//   l       문장    어느 말 ("en" · "ko" …) · 모르면 적지 않음 · 문장과 다른 말의 어절에는 어절에도
+//   b       어절    바탕꼴 (라면을 → 라면) · w 와 다를 때만 (없으면 w 가 바탕꼴)
+//
+// ── 글 나누기 ──
+//   nup.split("t", 글);                          글을 나눠 문서 t 로 (항목 하나 · t 가 있으면 바꿈)
+//   nup.addSplit("t", 글);                       항목 하나를 더함 (빈 글 = 빈 항목 {} — 번호가 줄 번호와 맞게)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 의 text 열 → 한 줄이 항목 하나 · 열은 머리줄의 이름이나 번호 (2 = 둘째 열 · 머리줄이 없는 파일)
+//                                                구분은 , ; 탭 가운데 저절로 · 따옴표 안의 줄 바꿈도 됨 · UTF-8
+//       약자 (Dr. · U.S.) 와 소수점 (3.14) 에서는 문장을 끊지 않음 · 띄어쓰기가 없는 중국어 · 일본어는 문장이 한 소켓
+//
+// ── 칸 더하기 ──
+//   nup.mark("t", "lang, base");                 고른 단계만 · 적은 차례와 관계없이 lang → base
+//   nup.mark("t", "lang, base", "again");        l · b 를 지우고 다시 (빼면 이미 있는 칸은 그대로 — 손으로 고친 것도 남음)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     큰 파일: 항목 하나씩 읽어 새 파일로 (128 MB 파일에 메모리 13 MB)
+//       다 쓰고 나서 이름을 바꾸므로 멈춰도 반쪽 파일이 남지 않음 · openJWST 로 연 문서는 읽기만 되므로 markFile 을 씀
+//       문장 = 어절 (w 칸이 있는 소켓) 을 담은 소켓 — 직접 만든 JWST 도 됨 · 모르는 칸은 건드리지 않음
+//
+// ── lang: 어느 말인가 ──
+//   nup.lang("글")                                식 → "en" · 모르면 ""
+//   ko 한국어 · ja 일본어 · zh 중국어 · ru uk 러시아 · 우크라이나어 · el 그리스 · ar fa 아랍 · 페르시아 · he 히브리 · th 타이 · hi 힌디 = 글자로 앎
+//   en 영 · fr 프 · es 스 · it 이 · de 독 · pt 포 = 문장째로 가림 (흔한 낱말과 글자 조각)
+//       4 ~ 7 낱말: 맞음 91 % · 모름 6 % · 틀림 3 %      8 낱말부터: 맞음 99 %      3 낱말: 맞음 76 % · 모름 21 % · 틀림 3 %
+//       세 낱말보다 짧거나 애매하면 같은 항목의 다른 라틴 글자 문장이 모두 한 말일 때 그 말 · 아니면 적지 않음
+//       여섯 말 밖의 라틴 글자 말 (네덜란드 · 터키 · 폴란드 …) 은 모름이 되어야 하지만 셋에 하나쯤은 여섯 말 가운데 하나로 적힘
+//   틀린 것은 jaw.setJWST("t/1/2/l", "de"); 로 고침 — 그 뒤의 mark 가 덮어쓰지 않음
+//
+// ── base: 바탕꼴 ──
+//   한국어: 조사를 뗌 (받침에 맞는 것만 · 초반에는 → 초반) — 영화평에서 뽑은 어절 300 개에서 290 개 맞음
+//       좋은 · 하는 같은 꾸미는 꼴과 고양이 · 결과처럼 조사로 끝나는 낱말은 둠 · 동사는 원래 꼴로 바꾸지 않음 (먹었어요 는 그대로)
+//   nup.addWord("먹방이, 완득이");                 여기 적은 낱말은 떼지 않음 (먹방이 는 그대로 · 먹방이가 → 먹방이) · mark 보다 먼저
+//   영어: 소유격만 (wife's → wife · it's 는 그대로)      프랑스 · 이탈리아어: l'acteur → acteur   (문장의 l 이 있어야 하므로 lang 과 같이)
+//
+// ── 반복해서 읽기 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// 말을 가리는 글자 조각 표는 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 의 자료로 만듦 — 자세한 출처는 NOTICE 와 runtime/src/text/lang_table.h
 ```
 
 ## 부록 · advMath

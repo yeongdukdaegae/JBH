@@ -22,6 +22,7 @@ Added
 - JawDev: .jwst files indent as you type — { opens out with its closing brace, ; goes to the next line, } moves past the closing brace · new file type .jwst
 - floats print 12 significant digits (was 6): 114514.191919 no longer shows as 114514, nor 1234567 as 1.23457e+06 · for fewer digits use round(x * 100) / 100
 - Read big JWST files in parts: jaw.openJWST("a.jwst", "id") notes only where each item is instead of storing the file → the same reading commands read just the item you name (128 MB file: 922 MB → 12 MB of memory · opens in 0.5 s) · jaw.closeJWST("id") · view one socket with jaw.textJWST("id/5000", 4)
+- Language analysis: NeuronPlus built-in library (Use NeuronPlus call nup;) — nup.split("t", text) splits text into JWST sockets (item → sentence → word) and nup.mark("t", "lang, base") adds fields: l the language (Korean, Japanese, Chinese, English, French, Spanish, Italian, German, Portuguese … · left out when unclear) · b the base form (라면을 → 라면) · nup.addSplit · nup.splitFile(csv, column, new file) · nup.markFile(file, new file, steps) work one item at a time (13 MB of memory for a 128 MB file) · nup.addWord("고양이") · expression nup.lang(text)
 - Special functions: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256-bit · also in dfc · lim · taylor) · the antiderivative of e^(−x²) comes out as erf
 - sin · cos · tan (degrees · Rad) · sinh · cosh · tanh · ln · sqrt accept complex values → comp
 - 256-bit math is several times faster (division about 15× · results identical to the last bit)

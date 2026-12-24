@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 # 문장 JSON 추출기 시험 — python3 tools/sentjson/test.py <sentjson 실행 파일> [글 파일 …]
 #   1. 문장 · 어절이 바라는 대로 나뉘나  2. raw = pre + word + post · start · len 으로 원래 글이 그대로 되나 (무작위 · 틀린 UTF-8 도)
-import json, random, subprocess, sys
+import json, os, random, subprocess, sys
 EXE = sys.argv[1]
+def common(p):   # 나누는 규칙은 엔진 (NeuronPlus 의 nup.split) 과 이 도구가 글자까지 같아야 함
+    t = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), p), encoding='utf-8').read().replace('\r', ''); a = t.index('/* ==== 공통'); return t[t.index('\n', a):t.index('/* ==== 공통 끝')]
+assert common('lib/sentjson.c') == common('../../runtime/src/text/sent.c'), 'sentjson.c 와 runtime/src/text/sent.c 의 공통 부분이 다릅니다'
 def run(b, *o): 
     p = subprocess.run([EXE, *o], input=b, capture_output=True, timeout=60)
     assert p.returncode == 0 and not p.stderr, (b[:80], p.stderr[:300]); return p.stdout

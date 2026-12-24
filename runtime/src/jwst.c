@@ -385,17 +385,17 @@ static void esc(JB_ *b, const char *s, int set) {
 }
 static const char *shortOf(JwF *f) { const char *r = f->name; for (int i = 0; i < f->nal; i++) if (strlen(f->al[i]) < strlen(r)) r = f->al[i]; return r; }
 static void nl(JB_ *b, int n) { bs(b, "\n"); while (n-- > 0) bp(b, " ", 1); }
+static void wrSock(JB_ *b, Jw *w, int k, JB_ *nm, int ind, int dep);
+static void wrKid(JB_ *b, Jw *w, int c, JB_ *nm, int ind, int dep, int ex, int top) {   /* 소켓 하나 (번호 · #이름 · { }) · ex = 앞 소켓의 번호 · top = 맨 바깥 항목 */
+    int num = w->n[c].num, id = cellOf(w, c, w->idf); char t[24]; if (id >= 0 && !*SV(w, id)) id = -1;   /* 빈 id 는 # 로 쓸 수 없어 칸으로 */
+    if (top && num == ex + 1 && id < 0 && leaf(w, c)) { wrSock(b, w, c, nm, ind, dep + 1); if (ind) bp(b, ";", 1); return; }
+    if (num != ex + 1) { snprintf(t, sizeof t, "%d", num); bs(b, t); } if (id >= 0) { bp(b, "#", 1); esc(b, SV(w, id), 0); } bp(b, "{", 1); wrSock(b, w, c, nm, ind, dep + 1); bp(b, "}", 1);
+}
 static void wrSock(JB_ *b, Jw *w, int k, JB_ *nm, int ind, int dep) {   /* 소켓의 안쪽: 칸 → 소켓들 → 끝 번호/ · 문서 바로 아래는 항목마다 한 줄 · ind = 들여 쓸 칸 수 (0 = 붙여 씀): 소켓마다 한 줄, 안에 소켓이 있으면 펼침 */
     JwN *n = &w->n[k]; int ex = 0, cs = 0, in = ind && (!k || n->nch) ? ind * dep : -1; char t[24];
     for (int i = n->v0; i >= 0; i = w->v[i].nx) { if (w->v[i].f == w->idf && *SV(w, i)) continue; if (cs++) bp(b, "/", 1); else if (in >= 0) nl(b, in); bp(b, nm[w->v[i].f].s, nm[w->v[i].f].n); esc(b, SV(w, i), 0); }
     if (cs && n->last) bp(b, "/", 1);
-    for (int i = 0; i < n->nch; i++) {
-        int c = n->ch[i], num = w->n[c].num; if (in >= 0) nl(b, in); else if (!k && i) bs(b, ";\n");
-        int id = cellOf(w, c, w->idf); if (id >= 0 && !*SV(w, id)) id = -1;   /* 빈 id 는 # 로 쓸 수 없어 칸으로 */
-        if (!k && num == ex + 1 && id < 0 && leaf(w, c)) { wrSock(b, w, c, nm, ind, dep + 1); if (in >= 0) bp(b, ";", 1); }
-        else { if (num != ex + 1) { snprintf(t, sizeof t, "%d", num); bs(b, t); } if (id >= 0) { bp(b, "#", 1); esc(b, SV(w, id), 0); } bp(b, "{", 1); wrSock(b, w, c, nm, ind, dep + 1); bp(b, "}", 1); }
-        ex = num;
-    }
+    for (int i = 0; i < n->nch; i++) { int c = n->ch[i]; if (in >= 0) nl(b, in); else if (!k && i) bs(b, ";\n"); wrKid(b, w, c, nm, ind, dep, ex, !k); ex = w->n[c].num; }
     if (n->last > ex) { if (in >= 0) nl(b, in); snprintf(t, sizeof t, "%s%d/", !k && n->nch && in < 0 ? ";\n" : "", n->last); bs(b, t); }
     if (in >= 0) nl(b, in - ind);
 }
@@ -404,12 +404,15 @@ static char *sockTxt(Jw *w, int k, int ind) {   /* 소켓 하나 → "#이름{�
     JB_ b = {0}, *nm = names(w); int id = cellOf(w, k, w->idf); bs(&b, ""); if (id >= 0 && *SV(w, id)) { bs(&b, "#"); esc(&b, SV(w, id), 0); }
     bs(&b, "{"); wrSock(&b, w, k, nm, ind, 1); bs(&b, "}"); for (int i = 0; i < w->nf; i++) free(nm[i].s); free(nm); return b.s;
 }
-static char *write_(Jw *w, int ind) {
-    JB_ b = {0}; int set = 0; bs(&b, "");
+static void wrHead(JB_ *b, Jw *w, int ind) {   /* typeSet{ … } */
+    int set = 0;
     for (int i = 0; i < w->nf; i++) { JwF *f = &w->f[i]; if (!f->nal && (!f->ty || f->ty == TY_STRING)) continue;
-        if (!set++) bs(&b, "typeSet{"); if (ind) nl(&b, ind); esc(&b, f->name, 1); for (int k = 0; k < f->nal; k++) { bs(&b, ind ? " = " : "="); esc(&b, f->al[k], 1); }
-        if (f->ty) { bs(&b, "<"); bs(&b, ty_name(f->ty)); bs(&b, ")"); } bs(&b, ";"); }
-    if (set) bs(&b, ind ? "\n}\n" : "}\n");
+        if (!set++) bs(b, "typeSet{"); if (ind) nl(b, ind); esc(b, f->name, 1); for (int k = 0; k < f->nal; k++) { bs(b, ind ? " = " : "="); esc(b, f->al[k], 1); }
+        if (f->ty) { bs(b, "<"); bs(b, ty_name(f->ty)); bs(b, ")"); } bs(b, ";"); }
+    if (set) bs(b, ind ? "\n}\n" : "}\n");
+}
+static char *write_(Jw *w, int ind) {
+    JB_ b = {0}; bs(&b, ""); wrHead(&b, w, ind);
     JB_ *nm = names(w); bs(&b, "data{"); wrSock(&b, w, 0, nm, ind, 1); bs(&b, "}\n"); for (int i = 0; i < w->nf; i++) free(nm[i].s); free(nm); return b.s;
 }
 
@@ -456,7 +459,7 @@ static void opDrop(Jw *w) {
     JwO *o = w->op; w->op = NULL; for (int i = 0; i < OPN; i++) miniWipe(&o->c[i].w, 1); if (o->f) fclose(o->f);
     for (int i = 0; i < o->nv; i++) { free(o->vn[i]); free(o->vt[i]); } free(o->vn); free(o->vt); free(o->at); free(o->L); free(o->num); free(o->ids.s); free(o->id); free(o->hb); free(o->path); free(o);
 }
-void jwst_touched(const char *path) { for (int i = 0; i < NJW; i++) if (JW[i]->op && !strcmp(JW[i]->op->path, path)) JW[i]->op->stale = 1; }   /* 이 실행이 그 파일을 새로 씀 (u06_builtins.c) */
+void jwst_touched(const char *path) { for (int i = 0; i < NJW; i++) if (JW[i]->op && !strcmp(JW[i]->op->path, path)) { JwO *o = JW[i]->op; o->stale = 1; if (o->f) { fclose(o->f); o->f = NULL; } } }   /* 이 실행이 그 파일을 새로 씀 (u06_builtins.c) — Windows 는 열린 파일을 바꿀 수 없으므로 닫음 */
 #ifdef JB_WASM
 static long long mtimeOf(FILE *f) { (void)f; return 0; }   /* 웹: 파일은 모두 메모리에 있음 (fstat 은 wasm 판에 없는 기능을 부름) */
 #else
@@ -540,11 +543,15 @@ static Jw *item(Jw *w, int it, Node *c) {   /* 항목 하나를 읽음 (최근 �
     body(&P, 0, 1, 1, 0, 0); free(P.b.s); free(P.t); free(b); o->c[k].it = it; o->c[k].tick = ++o->tick; return m;
 }
 extern const unsigned char *jb_out_bytes(const char *path, size_t *len);
-static void open_(const char *path, const char *id, Node *c, Env *env) {
-    Jw nw; jwInit(&nw); JwO *o = nw.op = jb_calloc(sizeof(JwO)); o->path = jb_strdup(path); for (int i = 0; i < OPN; i++) o->c[i].it = -1;
+static JwO *srcOpen(const char *path, Node *c) {   /* 디스크의 파일은 FILE 로 (담지 않음) · 이미 메모리에 있으면 그것으로 */
+    JwO *o = jb_calloc(sizeof(JwO)); o->path = jb_strdup(path); for (int i = 0; i < OPN; i++) o->c[i].it = -1;
     size_t bn; const unsigned char *b = jb_out_bytes(path, &bn); SrcFile *sf = b ? NULL : proj_file(path);
     if (sf && !sf->text) { char *full = jb_fmt("%s/%s", P.root, sf->path); o->f = fopen(full, "rb"); free(full); if (o->f) { SEEK64(o->f, 0, SEEK_END); o->len = TELL64(o->f); o->mt = mtimeOf(o->f); } }
     if (!o->f) { if (!b) b = rt_read_bytes(path, &bn); if (!b) RT(c->args.v[0], "프로젝트에 '%s' 파일이 없습니다", path); o->m = b; o->len = (long long)bn; }
+    return o;
+}
+static Jw scanOpen(const char *path, const char *id, Node *c, Env *env) {   /* 파일을 훑어 항목의 자리만 적은 문서 (JW 에는 넣지 않음) */
+    Jw nw; jwInit(&nw); JwO *o = nw.op = srcOpen(path, c); nw.id = id;
     JwP Q = {0}; Q.w = &nw; Q.c = c; Q.env = env; Q.vars = 2; Q.src = path; Rd *r = jb_alloc(sizeof(Rd)); int *fl = NULL, nfl = 0, cfl = 0;
     for (int pass = 0, again = 0; pass < 1 + again; pass++) {   /* typeSet 이 data 뒤에 있으면 (드묾) 이름을 안 뒤에 한 번 더 */
         r->o = o; r->off = 0; r->i = r->n = 0; r->line = 1; o->n = o->last = o->nid = nfl = 0; o->ids.n = 0; free(o->num); o->num = NULL; for (int i = 0; i < o->hm; i++) o->hb[i] = -1; int had = 0;
@@ -561,9 +568,11 @@ static void open_(const char *path, const char *id, Node *c, Env *env) {
             if (!pass) { Q.p = t.s; Q.line = l0; typeSet(&Q); again |= had; } free(t.s);
         }
     }
-    free(r); free(Q.b.s); free(Q.t); const char *k = slotFor(id)->id; nw.id = k; swapIn(id, &nw); Jw *w = find(id);
+    free(r); free(Q.b.s); free(Q.t); Jw *w = &nw;
     for (int i = 0; i < nfl; i++) { Jw *m = item(w, fl[i], c); int x = cellOf(m, m->n[0].ch[0], m->idf); if (x >= 0) idAdd(o, SV(m, x), fl[i]); } free(fl);
+    return nw;
 }
+static void open_(const char *path, const char *id, Node *c, Env *env) { Jw nw = scanOpen(path, id, c, env); swapIn(id, &nw); Jw *w = find(id); for (int i = 0; i < OPN; i++) w->op->c[i].w.id = w->id; }
 static void noEdit(Node *a, Jw *w, const char *fn) { if (w && (w->op || w->ro)) RT(a, "%s: '%s' 은(는) openJWST 로 연 문서라 읽기만 합니다 — 고치려면 jaw.loadJWST 로 읽으십시오", fn, w->id); }
 typedef struct { Jw *w; int n, cell, sock; const char *name; char *miss; } At;   /* n = 소켓 (0 = 문서) · cell = 칸 (-1 = 소켓) · sock = 마지막이 번호나 #id · name = 없는 칸의 이름 · miss = 없는 까닭 */
 static At at(const char *path, Node *a) {
@@ -698,4 +707,60 @@ Value jwst_val(Node *e, Env *env) {   /* countJWST(자리) · hasJWST(자리) ·
         else { double x = evn(e->args.v[1], env); if (lf) v = v_num(x < 1); else { int i = x < 0 ? 0 : x >= N->last ? N->nch : kidAt(r.w, r.n, (int)x + 1); v = v_num(i < N->nch ? r.w->n[N->ch[i]].num : 0); } }
     }
     free(path); return v;
+}
+
+/* ---------- NeuronPlus (nplus.c) 가 쓰는 것 — JwDoc = Jw · 칸의 이름은 jb_in 으로 만든 것 ---------- */
+#define W_(d) ((Jw *)(d))
+JwDoc *jwx_doc(Node *a, Env *env, char kind, const char *fn) {   /* 문서의 id → 문서 · kind: n 새로 (있으면 비움) · a 더하기 (없으면 만듦) · m 있어야 함 */
+    char *id = idArg(a, env); Jw *w = find(id);
+    if (kind == 'n') { Jw nw; jwInit(&nw); swapIn(id, &nw); w = find(id); }
+    else if (w && w->op) RT(a, "%s: '%s' 은(는) openJWST 로 연 문서라 읽기만 합니다 — 큰 파일은 nup.markFile(\"파일.jwst\", \"새 파일.jwst\", \"lang, base\") 로 새 파일에 적습니다", fn, id);
+    else if (!w && kind == 'm') RT(a, "%s: JWST '%s' 이(가) 없습니다 (먼저 nup.split 이나 jaw.loadJWST)", fn, id);
+    else if (!w) w = slotFor(id);
+    free(id); return (JwDoc *)w;
+}
+JwDoc *jwx_tmp(void) { Jw *w = jb_alloc(sizeof(Jw)); jwInit(w); w->id = "nup"; return (JwDoc *)w; }   /* 이름 없는 문서 (항목 하나를 만들어 쓰는 데) */
+void jwx_reset(JwDoc *d, int last) { wipe(W_(d), 0); W_(d)->an = W_(d)->dead = 0; W_(d)->n[0].last = last; }
+int jwx_nkids(JwDoc *d, int k) { return W_(d)->n[k].nch; }
+int jwx_kid(JwDoc *d, int k, int i) { return W_(d)->n[k].ch[i]; }
+int jwx_add(JwDoc *d, int k) { return newKid(W_(d), k, W_(d)->n[k].last + 1); }
+const char *jwx_get(JwDoc *d, int k, const char *name) { Jw *w = W_(d); int c = cellOf(w, k, fieldOf(w, name)); return c < 0 ? NULL : SV(w, c); }   /* 다음 jwx_put 까지만 쓸 수 있음 */
+void jwx_put(JwDoc *d, int k, const char *name, const char *v, int front, Node *c) {   /* front = 소켓의 첫 칸으로 (문장의 l) */
+    Jw *w = W_(d); int f = fieldOf(w, name), x = cellOf(w, k, f); if (f < 0) f = newField(w, name);
+    if (w->f[f].ty && w->f[f].ty != TY_STRING) RT(c, "JWST '%s' 의 '%s' 칸은 typeSet 에서 %s 로 고정되어 있어 글자 (\"%s\") 를 적을 수 없습니다", w->id, w->f[f].name, ty_name(w->f[f].ty), v);
+    if (w->an + strlen(v) > 4000000000u) RT(c, "JWST 하나에 담는 글은 4 GB 까지입니다 — 나눠 담으십시오");
+    w->f[f].used = 1; unsigned s = putS(w, v, strlen(v)); if (x >= 0) { w->dead += strlen(SV(w, x)) + 1; w->v[x].s = s; return; }
+    putCell(w, k, f, s); JwN *n = &w->n[k];
+    if (front && n->v0 != n->v1) { int e = n->v1, p = n->v0; if (w->v[p].f == w->idf) { if (w->v[p].nx == e) return; } while (w->v[p].nx != e) p = w->v[p].nx; w->v[p].nx = -1; n->v1 = p; if (w->v[n->v0].f == w->idf) { w->v[e].nx = w->v[n->v0].nx; w->v[n->v0].nx = e; } else { w->v[e].nx = n->v0; n->v0 = e; } }
+}
+void jwx_cut(JwDoc *d, int k, const char *name) { Jw *w = W_(d); int c = cellOf(w, k, fieldOf(w, name)); if (c >= 0) cutCell(w, k, c); }
+void jwx_done(JwDoc *d) { squeeze(W_(d)); }
+/* 파일을 항목 하나씩 읽기 */
+JwDoc *jwx_open(const char *path, Node *c, Env *env) { Jw *w = jb_alloc(sizeof(Jw)); *w = scanOpen(path, path, c, env); return (JwDoc *)w; }
+int jwx_count(JwDoc *d) { return W_(d)->op->n; }
+int jwx_last(JwDoc *d) { return W_(d)->op->last; }
+JwDoc *jwx_item(JwDoc *d, int i, Node *c) { return (JwDoc *)item(W_(d), i, c); }
+void jwx_free(JwDoc *d) { drop(W_(d)); free(d); }
+/* 글자로 읽기 (CSV) */
+void *jwx_src(const char *path, Node *c) { Rd *r = jb_calloc(sizeof(Rd)); r->o = srcOpen(path, c); r->line = 1; char b[3]; if (srcRead(r->o, 0, b, 3) == 3 && !memcmp(b, "\xEF\xBB\xBF", 3)) r->off = 3; return r; }
+int jwx_getc(void *r) { return nx((Rd *)r); }
+int jwx_line(void *r) { return ((Rd *)r)->line; }
+int jwx_peek(void *r) { return pk((Rd *)r); }
+void jwx_rewind(void *q) { Rd *r = q; char b[3]; r->i = r->n = 0; r->line = 1; r->off = srcRead(r->o, 0, b, 3) == 3 && !memcmp(b, "\xEF\xBB\xBF", 3) ? 3 : 0; }
+void jwx_srcEnd(void *q) { Rd *r = q; Jw w; jwInit(&w); w.op = r->o; drop(&w); free(r); }
+/* 항목 하나씩 쓰기: 디스크에 바로 (다 쓰면 이름을 바꿈) · 디스크에 쓸 수 없으면 (웹) 메모리에 모음 */
+struct JwOut { OutF *f; JB_ b; int ex, any; };
+#define FLUSH(o) do { if ((o)->f && (o)->b.n > 1 << 16) { rt_out_put((o)->f, (o)->b.s, (o)->b.n); (o)->b.n = 0; } } while (0)
+JwOut *jwx_wopen(const char *path, JwDoc *like, Node *a) {
+    JwOut *o = jb_calloc(sizeof *o); o->f = rt_out_open(path); if (!o->f) RT(a, "'%s' 에는 쓸 수 없습니다", path);
+    bs(&o->b, ""); if (like) wrHead(&o->b, W_(like), 0); bs(&o->b, "data{"); return o;
+}
+void jwx_wput(JwOut *o, JwDoc *d) {   /* 문서의 맨 바깥 소켓들을 */
+    Jw *w = W_(d); JB_ *nm = names(w);
+    for (int i = 0; i < w->n[0].nch; i++) { int c = w->n[0].ch[i]; if (o->any++) bs(&o->b, ";\n"); wrKid(&o->b, w, c, nm, 0, 1, o->ex, 1); o->ex = w->n[c].num; }
+    for (int i = 0; i < w->nf; i++) free(nm[i].s); free(nm); FLUSH(o);
+}
+int jwx_wend(JwOut *o, int last) {   /* 1 = 됨 · 0 = 끝까지 못 씀 (디스크가 가득 …) */
+    char t[24]; if (last > o->ex) { snprintf(t, sizeof t, "%s%d/", o->any ? ";\n" : "", last); bs(&o->b, t); } bs(&o->b, "}\n");
+    rt_out_put(o->f, o->b.s, o->b.n); int ok = rt_out_done(o->f); free(o->b.s); free(o); return ok;
 }

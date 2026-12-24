@@ -22,6 +22,7 @@
 - JawDev: .jwst 를 치는 대로 들여 씀 — { 를 치면 닫는 괄호까지 펼쳐지고 ; 는 다음 줄로, } 는 닫는 괄호로 넘어감 · 새 파일 유형 .jwst
 - float 출력이 유효 숫자 12자리 (전에는 6): 114514.191919 가 114514 로 · 1234567 이 1.23457e+06 으로 보이던 것 · 짧게 보이려면 round(x * 100) / 100
 - 큰 JWST 를 부분만 읽기: jaw.openJWST("a.jwst", "id") 는 파일을 담지 않고 항목의 자리만 적어 둠 → 읽는 명령은 그대로, 가리킨 항목만 읽음 (128 MB 파일: 메모리 922 MB → 12 MB · 여는 데 0.5 초) · jaw.closeJWST("id") · 소켓 하나만 보기 jaw.textJWST("id/5000", 4)
+- 언어 분석: NeuronPlus 내장 라이브러리 (Use NeuronPlus call nup;) — nup.split("t", 글) 이 글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고 nup.mark("t", "lang, base") 가 칸을 더함: l 어느 말 (한 · 일 · 중 · 영 · 프 · 스 · 이 · 독 · 포 … · 애매하면 비움) · b 바탕꼴 (라면을 → 라면) · nup.addSplit · nup.splitFile(csv, 열, 새 파일) · nup.markFile(파일, 새 파일, 단계) 은 항목 하나씩 (128 MB 파일에 메모리 13 MB) · nup.addWord("고양이") · 식 nup.lang(글)
 - 특수함수: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 비트 · dfc · lim · taylor 에서도) · e^(−x²) 의 부정적분이 erf 로 나옴
 - 복소수를 받는 sin · cos · tan (도 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256비트 계산이 몇 배 빨라짐 (나눗셈 약 15 배 · 결과는 마지막 비트까지 같음)

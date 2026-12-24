@@ -286,6 +286,13 @@ Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0
 Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 뒤따르는 addData 의 묶음 ("" = 없음)
 Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv 가 이 열을 묶음으로 읽음
 Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 변수")	importance("$0", "val", 10) as ("imp");	Neuron · 순열 중요도 → [["names", …], ["increase", …], ["sd", …]] (데이터 · 반복 수)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · 언어 분석 · 어느 말인지 ("en" · "ko" … · 모르면 "")
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · 글을 문장 · 어절로 나눠 JWST 문서로 (항목 하나 · 있으면 바꿈)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · 글 하나를 나눠 문서에 항목으로 더함
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · CSV 의 한 열을 나눠 JWST 파일로 (한 줄 = 항목 하나 · 열 이름이나 번호)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 어절마다 칸을 더함 ("lang" 말 · "base" 바탕꼴 · 끝에 "again" = 다시)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 큰 JWST 파일에 칸을 더해 새 파일로 (항목 하나씩 · 끝에 "again" = 다시)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 조사를 떼지 않을 낱말을 더함 ("고양이, 떡볶이")
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 이 줄부터 수학 기능 (solve · lim · dfc · taylor · ode · A \ b) 을 quatro (256비트 · 약 71자리) 로 — 되돌릴 수 없음
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 복소평면을 지움
@@ -726,6 +733,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	NeuronPlus	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

@@ -286,6 +286,13 @@ Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0
 Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 続く addData のグループ ("" = なし)
 Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv がこの列をグループとして読む
 Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 変数")	importance("$0", "val", 10) as ("imp");	Neuron · 順列重要度 → [["names", …], ["increase", …], ["sd", …]] (データ · 回数)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · 言語分析 · どの言語か ("en" · "ko" … · 不明なら "")
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · 文章を文 · 語に分けて JWST 文書に (項目一つ · あれば置き換え)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · 文章を一つ分けて文書に項目として足す
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · CSV の一列を分けて JWST ファイルに (一行 = 項目一つ · 列の名前か番号)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 語ごとに欄を足す ("lang" 言語 · "base" 基本形 · 最後に "again" = やり直し)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 大きな JWST ファイルに欄を足して新しいファイルに (項目一つずつ · 最後に "again" = やり直し)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 助詞を取らない単語を足す ("고양이, 떡볶이")
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · この行から数学機能 (solve · lim · dfc · taylor · ode · A \ b) を quatro (256 ビット · 約 71 桁) で — 元に戻せない
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 複素平面を消す
@@ -726,6 +733,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	NeuronPlus	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

@@ -351,6 +351,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
+        if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NUP_ID)) {   /* nup.lang("글") → string */
+            if (strcmp(e->name, "lang")) E(e, "NeuronPlus 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NUP_VAL_LIST, specList(NUP_FUNCS, "nup.", 0));
+            if (e->args.n != 1) E(e, "'lang' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->args.n);
+            int pt = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "nup.lang 에는 글 (string) 을 넣습니다 (받은 형식: %s)", tyTxt(pt, e->args.v[0]));
+            e->nupQ = 1; return e->ty = TY_STRING;
+        }
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
         if (advv && (!strcmp(e->name, "formula") || !strcmp(e->name, "coefs"))) {   /* avM.formula(식) → string · avM.coefs(식) → list (x 의 다항식) */
             if (e->args.n != 1) E(e, "%s 는 식 하나를 넣습니다 — avM.%s(dfc(f(x))) (받은 값: %d개)", e->name, e->name, e->args.n);

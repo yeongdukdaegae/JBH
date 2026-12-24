@@ -22,6 +22,7 @@
 - JawDev: 输入 .jwst 时自动缩进 — { 连同右括号一起展开, ; 换到下一行, } 跳过右括号 · 新文件类型 .jwst
 - float 输出改为 12 位有效数字 (以前为 6): 114514.191919 曾显示为 114514, 1234567 曾显示为 1.23457e+06 · 要更短用 round(x * 100) / 100
 - 只读取大 JWST 的一部分: jaw.openJWST("a.jwst", "id") 不存入文件, 只记下各项的位置 → 读取命令不变, 只读所指的那一项 (128 MB 文件: 内存 922 MB → 12 MB · 打开 0.5 秒) · jaw.closeJWST("id") · 只看一个插槽 jaw.textJWST("id/5000", 4)
+- 语言分析: NeuronPlus 内置库 (Use NeuronPlus call nup;) — nup.split("t", 文字) 把文字分成 JWST 插槽 (项 → 句子 → 词), nup.mark("t", "lang, base") 加上栏位: l 哪种语言 (韩 · 日 · 中 · 英 · 法 · 西 · 意 · 德 · 葡 … · 不明确就不写) · b 基本形 (라면을 → 라면) · nup.addSplit · nup.splitFile(csv, 列, 新文件) · nup.markFile(文件, 新文件, 步骤) 一项一项处理 (128 MB 的文件只用 13 MB 内存) · nup.addWord("고양이") · 表达式 nup.lang(文字)
 - 特殊函数: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 位 · dfc · lim · taylor 中也可用) · e^(−x²) 的不定积分以 erf 给出
 - 接受复数的 sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 位计算快了数倍 (除法约 15 倍 · 结果到最后一位都相同)

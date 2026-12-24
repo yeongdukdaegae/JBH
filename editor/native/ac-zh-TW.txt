@@ -286,6 +286,13 @@ Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0
 Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · 之後 addData 的分組 ("" = 無)
 Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv 把這一欄讀作分組
 Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound 變數")	importance("$0", "val", 10) as ("imp");	Neuron · 置換重要性 → [["names", …], ["increase", …], ["sd", …]] (資料 · 次數)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · 語言分析 · 哪種語言 ("en" · "ko" … · 不知道是 "")
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · 把文字分成句子和詞, 存為 JWST 文件 (一項 · 已有就取代)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · 把一段文字分好, 作為一項加進文件
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · 把 CSV 的一欄分好寫成 JWST 檔案 (一列 = 一項 · 欄名或編號)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 給每個詞加欄位 ("lang" 語言 · "base" 基本形 · 末尾 "again" = 重做)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 給大的 JWST 檔案加欄位, 寫成新檔案 (一項一項 · 末尾 "again" = 重做)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 加上不去助詞的詞 ("고양이, 떡볶이")
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 從這一行起數學功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位元 · 約 71 位) — 不可撤銷
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 建立無渲染複數座標系 (只計算不顯示 · 再次呼叫會清空)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 刪除複平面
@@ -726,6 +733,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	NeuronPlus	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

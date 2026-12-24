@@ -22,6 +22,7 @@
 - JawDev: .jwst を打つとそのまま字下げ — { で閉じ括弧まで展開、; で次の行へ、} で閉じ括弧の後ろへ · 新しいファイルの種類 .jwst
 - float の表示が有効数字 12 桁に (以前は 6): 114514.191919 が 114514、1234567 が 1.23457e+06 と表示されていた · 短くするには round(x * 100) / 100
 - 大きな JWST を部分だけ読む: jaw.openJWST("a.jwst", "id") はファイルを入れず項目の位置だけを控える → 読む命令はそのままで、指した項目だけを読む (128 MB のファイル: メモリ 922 MB → 12 MB · 開くのに 0.5 秒) · jaw.closeJWST("id") · ソケット一つを見る jaw.textJWST("id/5000", 4)
+- 言語分析: NeuronPlus 内蔵ライブラリ (Use NeuronPlus call nup;) — nup.split("t", 文章) が文章を JWST ソケット (項目 → 文 → 語) に分け、nup.mark("t", "lang, base") が欄を足す: l どの言語か (韓 · 日 · 中 · 英 · 仏 · 西 · 伊 · 独 · 葡 … · 曖昧なら空ける) · b 基本形 (라면을 → 라면) · nup.addSplit · nup.splitFile(csv, 列, 新しいファイル) · nup.markFile(ファイル, 新しいファイル, 段階) は項目一つずつ (128 MB のファイルでメモリ 13 MB) · nup.addWord("고양이") · 式 nup.lang(文章)
 - 特殊関数: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 ビット · dfc · lim · taylor でも) · e^(−x²) の不定積分が erf で出る
 - 複素数を受け取る sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 ビット計算が数倍速く (割り算 約 15 倍 · 結果は最後のビットまで同じ)

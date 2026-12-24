@@ -1,4 +1,4 @@
-/* 문장 JSON 추출기 (0.11.1) — 글 → 문장 → 어절 → JSON · 나중에 NeuronPlus 에 넣을 것
+/* 문장 JSON 추출기 (0.11.1) — 글 → 문장 → 어절 → JSON · 어절 · 문장을 나누는 규칙은 엔진의 NeuronPlus (nup.split) 와 같음
  *   이 파일 하나로 두 가지로 씀 (바깥 라이브러리 없음):
  *     JawBreaker:  Use c "lib/sentjson.c" call sj;   var string call j = sj.extract(글);
  *     명령줄:      cc -O2 -DSENTJSON_CLI -o sentjson sentjson.c   ·   sentjson [-c | -l | -j] [파일]
@@ -18,16 +18,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* ==== 공통: runtime/src/text/sent.c 와 글자까지 같아야 함 (tools/sentjson/test.py 가 봄) ==== */
 typedef unsigned int U;
-typedef struct { char *s; size_t n, cap; int bad; } SjBuf;
-static void sjPut(SjBuf *b, const char *t, size_t n) {
-    if (b->bad) return;
-    if (b->n + n + 1 > b->cap) { size_t c = (b->n + n + 1) * 2; char *q = (char *)realloc(b->s, c); if (!q) { b->bad = 1; return; } b->s = q; b->cap = c; }
-    memcpy(b->s + b->n, t, n); b->n += n; b->s[b->n] = 0;
-}
-static void sjS(SjBuf *b, const char *t) { sjPut(b, t, strlen(t)); }
-static void sjI(SjBuf *b, long long v) { char t[32]; snprintf(t, sizeof t, "%lld", v); sjS(b, t); }
-
 /* ---- UTF-8 → 코드 포인트 (틀린 바이트는 하나씩 U+FFFD) ---- */
 static int sjDec(const unsigned char *p, U *o) {
     if (p[0] < 0x80) { *o = p[0]; return 1; }
@@ -43,19 +35,6 @@ static int sjEnc(U c, char *e) {   /* 코드 포인트 → UTF-8 */
     if (c < 0x10000) { e[0] = (char)(0xE0 | c >> 12); e[1] = (char)(0x80 | (c >> 6 & 63)); e[2] = (char)(0x80 | (c & 63)); return 3; }
     e[0] = (char)(0xF0 | c >> 18); e[1] = (char)(0x80 | (c >> 12 & 63)); e[2] = (char)(0x80 | (c >> 6 & 63)); e[3] = (char)(0x80 | (c & 63)); return 4;
 }
-static void sjQ(SjBuf *b, const U *t, int n) {   /* "…" JSON 글자 */
-    sjS(b, "\"");
-    for (int i = 0; i < n; i++) {
-        U c = t[i]; char e[12]; int k;
-        if (c == '"' || c == '\\') { e[0] = '\\'; e[1] = (char)c; k = 2; }
-        else if (c == '\n') { memcpy(e, "\\n", 2); k = 2; } else if (c == '\t') { memcpy(e, "\\t", 2); k = 2; } else if (c == '\r') { memcpy(e, "\\r", 2); k = 2; }
-        else if (c < 0x20) k = snprintf(e, sizeof e, "\\u%04x", c);
-        else k = sjEnc(c, e);
-        sjPut(b, e, (size_t)k);
-    }
-    sjS(b, "\"");
-}
-
 /* ---- 글자의 종류 ---- */
 #define IN(a, z) (c >= (a) && c <= (z))
 static int sjSp(U c) { return c == ' ' || IN(9, 13) || c == 0x85 || c == 0xA0 || c == 0x1680 || IN(0x2000, 0x200A) || c == 0x2028 || c == 0x2029 || c == 0x202F || c == 0x205F || c == 0x3000 || c == 0xFEFF || c == 0x200B; }
@@ -147,20 +126,9 @@ static int sjEnd(const U *t, const SjW *w, const SjW *nx, int first) {
     return 1;   /* 뒤가 작은 글자로 시작해도 끝 (편하게 쓴 글: "it was good. my wife …") */
 }
 
-#define SJ_SP(c) ((c) == '/' || (c) == ':' || (c) == ';' || (c) == '{' || (c) == '}' || (c) == '<')
-static void sjJ(SjBuf *b, const char *key, const U *t, int n) {   /* JWST 칸 (docs/design/JWST.md): 특수 글자를 < ) 로 쌈 — 낱말에는 빈칸 · 줄바꿈이 없음 */
-    char e[8]; sjS(b, key);
-    for (int i = 0; i < n; ) {
-        if (t[i] == '%') { sjS(b, "<%)"); i++; continue; }
-        if (!SJ_SP(t[i])) { sjPut(b, e, (size_t)sjEnc(t[i++], e)); continue; }
-        sjS(b, "<"); while (i < n && SJ_SP(t[i])) { e[0] = (char)t[i++]; sjPut(b, e, 1); } sjS(b, ")");
-    }
-}
-static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NULL = 메모리 부족 · pretty: 0 한 줄 JSON · 1 보기 좋은 JSON · 2 JWST */
-    size_t L = strlen(src); U *t = (U *)malloc(sizeof(U) * (L + 1)); SjW *W = (SjW *)malloc(sizeof(SjW) * (L + 1)); SjBuf b = {0};
-    if (!t || !W) { free(t); free(W); return NULL; }
-    int n = 0, nw = 0; for (const unsigned char *p = (const unsigned char *)src; *p; ) p += sjDec(p, &t[n++]);
-    /* 어절 나누기 */
+/* ---- 글 → 어절 · 문장 ---- */
+static int sjWords(const U *t, int n, SjW *W) {   /* W 에는 n 칸이 있어야 함 → 어절 수 */
+    int nw = 0;
     for (int i = 0; i < n; ) {
         if (sjSp(t[i])) { i++; continue; }
         int a = i; while (i < n && !sjSp(t[i])) i++;
@@ -178,17 +146,61 @@ static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NUL
             W[nw++] = sjWord(t, s, e); s = e;
         }
     }
+    return nw;
+}
+static int sjLast(const U *t, const SjW *W, int k, int nw) {   /* 어절 k 에서 시작하는 문장의 마지막 어절 */
+    int e = k;
+    for (; e < nw - 1; e++) {
+        int nl = 0; for (int i = W[e].z; i < W[e + 1].a; i++) if (t[i] == '\n' || (t[i] == '\r' && t[i + 1] != '\n') || t[i] == 0x2029) nl += t[i] == 0x2029 ? 2 : 1;
+        if (nl >= 2 || sjEnd(t, &W[e], &W[e + 1], e == k)) break;   /* 빈 줄 = 문장 끝 */
+    }
+    return e;
+}
+/* ==== 공통 끝 ==== */
+
+typedef struct { char *s; size_t n, cap; int bad; } SjBuf;
+static void sjPut(SjBuf *b, const char *t, size_t n) {
+    if (b->bad) return;
+    if (b->n + n + 1 > b->cap) { size_t c = (b->n + n + 1) * 2; char *q = (char *)realloc(b->s, c); if (!q) { b->bad = 1; return; } b->s = q; b->cap = c; }
+    memcpy(b->s + b->n, t, n); b->n += n; b->s[b->n] = 0;
+}
+static void sjS(SjBuf *b, const char *t) { sjPut(b, t, strlen(t)); }
+static void sjI(SjBuf *b, long long v) { char t[32]; snprintf(t, sizeof t, "%lld", v); sjS(b, t); }
+
+static void sjQ(SjBuf *b, const U *t, int n) {   /* "…" JSON 글자 */
+    sjS(b, "\"");
+    for (int i = 0; i < n; i++) {
+        U c = t[i]; char e[12]; int k;
+        if (c == '"' || c == '\\') { e[0] = '\\'; e[1] = (char)c; k = 2; }
+        else if (c == '\n') { memcpy(e, "\\n", 2); k = 2; } else if (c == '\t') { memcpy(e, "\\t", 2); k = 2; } else if (c == '\r') { memcpy(e, "\\r", 2); k = 2; }
+        else if (c < 0x20) k = snprintf(e, sizeof e, "\\u%04x", c);
+        else k = sjEnc(c, e);
+        sjPut(b, e, (size_t)k);
+    }
+    sjS(b, "\"");
+}
+
+#define SJ_SP(c) ((c) == '/' || (c) == ':' || (c) == ';' || (c) == '{' || (c) == '}' || (c) == '<')
+static void sjJ(SjBuf *b, const char *key, const U *t, int n) {   /* JWST 칸 (docs/design/JWST.md): 특수 글자를 < ) 로 쌈 — 낱말에는 빈칸 · 줄바꿈이 없음 */
+    char e[8]; sjS(b, key);
+    for (int i = 0; i < n; ) {
+        if (t[i] == '%') { sjS(b, "<%)"); i++; continue; }
+        if (!SJ_SP(t[i])) { sjPut(b, e, (size_t)sjEnc(t[i++], e)); continue; }
+        sjS(b, "<"); while (i < n && SJ_SP(t[i])) { e[0] = (char)t[i++]; sjPut(b, e, 1); } sjS(b, ")");
+    }
+}
+static char *sjRun(const char *src, int pretty) {   /* 부른 쪽이 free · NULL = 메모리 부족 · pretty: 0 한 줄 JSON · 1 보기 좋은 JSON · 2 JWST */
+    size_t L = strlen(src); U *t = (U *)malloc(sizeof(U) * (L + 1)); SjW *W = (SjW *)malloc(sizeof(SjW) * (L + 1)); SjBuf b = {0};
+    if (!t || !W) { free(t); free(W); return NULL; }
+    int n = 0, nw = 0; for (const unsigned char *p = (const unsigned char *)src; *p; ) p += sjDec(p, &t[n++]);
+    nw = sjWords(t, n, W);
     const char *n1 = pretty ? "\n  " : "", *n2 = pretty ? "\n    " : "", *n3 = pretty ? "\n      " : "", *sp = pretty ? " " : "";
 #define KEY(k) do { sjS(&b, "\"" k "\":"); sjS(&b, sp); } while (0)
 #define SEP() do { sjS(&b, ","); sjS(&b, sp); } while (0)
     if (pretty == 2) sjS(&b, "data{");
     else { sjS(&b, "{"); sjS(&b, n1); KEY("type"); sjS(&b, "\"jbsent\""); SEP(); KEY("v"); sjS(&b, "1,"); sjS(&b, n1); KEY("text"); sjQ(&b, t, n); sjS(&b, ","); sjS(&b, n1); KEY("sentences"); sjS(&b, "["); }
     for (int k = 0, ns = 0; k < nw; ns++) {
-        int e = k;
-        for (; e < nw - 1; e++) {
-            int nl = 0; for (int i = W[e].z; i < W[e + 1].a; i++) if (t[i] == '\n' || (t[i] == '\r' && t[i + 1] != '\n') || t[i] == 0x2029) nl += t[i] == 0x2029 ? 2 : 1;
-            if (nl >= 2 || sjEnd(t, &W[e], &W[e + 1], e == k)) break;   /* 빈 줄 = 문장 끝 */
-        }
+        int e = sjLast(t, W, k, nw);
         if (pretty == 2) {   /* 문장 소켓 { 어절 소켓 { }}: w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) */
             int one = k == e; if (ns) sjS(&b, ";\n");   /* 어절이 하나뿐인 문장은 { } 없이 (jaw.textJWST 와 같은 꼴) */
             for (int q = k; q <= e; q++) { SjW *w = &W[q]; sjJ(&b, q > k ? "}{w:" : one ? "w:" : "{{w:", t + w->ws, w->we - w->ws); if (w->ws > w->a) sjJ(&b, "/p:", t + w->a, w->ws - w->a); if (w->z > w->we) sjJ(&b, "/e:", t + w->we, w->z - w->we); }

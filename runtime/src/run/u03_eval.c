@@ -238,6 +238,7 @@ Value ev(Node *e, Env *env) {
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
         if (e->storeQ) return store_query(e, env);
         if (e->nnQ) return nn_query(e, env);
+        if (e->nupQ) return nup_query(e, env);
         if (e->avmQ) return avm_query(e, env);
         if (e->symQ) return sym_query(e, env);   /* dfc · lim (advmath.c) */
         if (e->pageQ) return page_query(e, env);

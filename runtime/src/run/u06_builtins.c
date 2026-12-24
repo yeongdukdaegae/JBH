@@ -112,6 +112,36 @@ const char *rt_read_text(const char *path) { const char *t = outText(path); retu
 int rt_write_text(const char *path, const char *text) { if (noWritePath(path)) return 0; writeOut(path, text); return 1; }
 const unsigned char *rt_read_bytes(const char *path, size_t *len) { const Out *o = outOf(path); if (o) { *len = o->len; return (const unsigned char *)o->text; } return jbxPath(path) ? NULL : proj_bytes(path, len); }
 const unsigned char *jb_out_bytes(const char *path, size_t *len) { const Out *o = outOf(path); if (!o) return NULL; *len = o->len; return (const unsigned char *)o->text; }
+/* 큰 파일을 조금씩: "이름.part" 에 쓰고 다 쓰면 이름을 바꿈 (멈춰도 반쪽 파일이 남지 않음) · 디스크에 쓸 수 없으면 메모리에 모아 writeOutB */
+struct OutF { char *path, *full, *part; FILE *f; char *b; size_t n, cap, all; int bad; };
+void proj_disk(const char *path, size_t len);
+static OutF *OUT1;   /* 쓰는 중인 것 — 오류로 멈추면 .part 를 지움 */
+static void outDrop(void) { if (OUT1 && OUT1->f) { fclose(OUT1->f); OUT1->f = NULL; remove(OUT1->part); } OUT1 = NULL; }
+OutF *rt_out_open(const char *path) {
+    if (noWritePath(path)) return NULL;
+    static int reg; if (!reg) { reg = 1; atexit(outDrop); } outDrop();
+    OutF *o = jb_calloc(sizeof *o); o->path = jb_strdup(path);
+#ifndef JB_WASM
+    o->full = jb_fmt("%s/%s", P.root, path); o->part = jb_fmt("%s.part", o->full);
+    for (char *q = o->full + strlen(P.root) + 1; *q; q++) if (*q == '/') { *q = 0; mkdir(o->full, 0755); *q = '/'; }
+    o->f = fopen(o->part, "wb");
+#endif
+    return OUT1 = o;
+}
+void rt_out_put(OutF *o, const char *b, size_t n) {
+    o->all += n; if (o->f) { if (fwrite(b, 1, n, o->f) != n) o->bad = 1; return; }
+    if (o->n + n + 1 > o->cap) { o->cap = (o->n + n + 1) * 2; o->b = jb_realloc(o->b, o->cap); } memcpy(o->b + o->n, b, n); o->n += n; o->b[o->n] = 0;
+}
+int rt_out_done(OutF *o) {   /* 1 = 됨 */
+    int ok = 1; OUT1 = NULL;
+    if (o->f) {
+        ok = fclose(o->f) == 0 && !o->bad;
+        if (ok) { jwst_touched(o->path); remove(o->full); ok = rename(o->part, o->full) == 0; }
+        if (!ok) remove(o->part);
+        else { for (int i = 0; i < nouts; i++) if (!strcmp(outs[i].path, o->path)) { free(outs[i].path); free(outs[i].text); outs[i] = outs[--nouts]; break; } proj_disk(o->path, o->all); }
+    } else writeOutB(o->path, (const unsigned char *)(o->b ? o->b : ""), o->n);
+    free(o->path); free(o->full); free(o->part); free(o->b); free(o); return ok;
+}
 /* 난독화 (jaw.exportFile · openFile): xorshift 키 · base64 · 뒤집기 · "JBX1" */
 static void keyStream(unsigned char *k, size_t n) { uint32_t x = 0x6A62786Bu; for (size_t i = 0; i < n; i++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; k[i] = (unsigned char)((x ^ (uint32_t)(i * 131)) & 255); } }
 static const char B64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -211,6 +241,7 @@ int jaw_call(Node *c, Env *env) {
     if (c->store) { int st = S_OK; if (store_stmt(c, env, &st)) return S_OK; }   /* Use Store call db; */
     if (c->avm) { int st = S_OK; if (avm_stmt(c, env, &st)) return S_OK; RT(c, "advMath 에 '%s' 명령어가 없습니다", n); }   /* Use advMath call avM; (advmath.c) */
     if (c->nn) { int st = S_OK; if (nn_stmt(c, env, &st)) return S_OK; RT(c, "Neuron 에 '%s' 명령어가 없습니다", n); }   /* Use Neuron call nn; (neuron.c) */
+    if (c->nup) { int st = S_OK; if (nup_stmt(c, env, &st)) return S_OK; RT(c, "NeuronPlus 에 '%s' 명령어가 없습니다", n); }   /* Use NeuronPlus call nup; (nplus.c) */
     if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; */
     if (c->lm) { int st = S_OK; if (lm_stmt(c, env, &st)) return st; RT(c, "Locmitt 에 '%s' 명령어가 없습니다", n); }   /* Use Locmitt call lm; (locmitt.c) */
     if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */

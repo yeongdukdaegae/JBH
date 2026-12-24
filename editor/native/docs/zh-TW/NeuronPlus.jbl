@@ -1,0 +1,63 @@
+// NeuronPlus — 語言分析內建函式庫 (0.11.1) (唯讀說明書) · 把文字分成 JWST 插槽, 並給每個詞加上欄位
+//   Use NeuronPlus call nup;
+//
+// ── 原理 ──
+//   文字 → 項 → 句子 → 詞 (總是三層)。分析只是給詞的插槽一個一個加欄位, 詞的位置不會變
+//   結果留在 JWST 文件裡, 所以用已經會的命令讀: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   欄位    位置    意思
+//   w       詞      單詞 (去掉標點)
+//   p · e   詞      前面的標點 · 後面的標點 (有才寫)
+//   l       句子    哪種語言 ("en" · "ko" …) · 不知道就不寫 · 與句子不同語言的詞, 詞上也寫
+//   b       詞      基本形 (라면을 → 라면) · 與 w 不同才寫 (沒有 b 就是 w)
+//
+// ── 分文字 ──
+//   nup.split("t", 文字);                        把文字分成文件 t (一項 · 已有 t 就取代)
+//   nup.addSplit("t", 文字);                     加一項 (空文字 = 空項 {} — 讓編號與行號一致)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 的 text 欄 → 一列一項 · 欄用表頭的名字或編號 (2 = 第二欄 · 用於沒有表頭的檔案)
+//                                                分隔符 (, ; 定位字元) 自動判斷 · 引號裡可以換行 · UTF-8
+//       縮寫 (Dr. · U.S.) 和小數點 (3.14) 不斷句 · 中文 · 日文沒有空格, 一句是一個插槽
+//
+// ── 加欄位 ──
+//   nup.mark("t", "lang, base");                 只做選的步驟 · 不管寫的順序, 總是 lang → base
+//   nup.mark("t", "lang, base", "again");        刪掉 l · b 重做 (不寫則已有的欄位不動 — 手工改的也保留)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     大檔案: 一項一項讀, 寫成新檔案 (128 MB 的檔案只用 13 MB 記憶體)
+//       寫完才改成正式名字, 中途停下也不會留下半個檔案 · openJWST 開啟的文件只能讀, 請用 markFile
+//       句子 = 裝著詞 (有 w 欄的插槽) 的插槽 — 自己寫的 JWST 也行 · 不認識的欄位不動
+//
+// ── lang: 哪種語言 ──
+//   nup.lang("文字")                              運算式 → "en" · 不知道是 ""
+//   ko 韓語 · ja 日語 · zh 中文 · ru uk 俄語 · 烏克蘭語 · el 希臘語 · ar fa 阿拉伯語 · 波斯語 · he 希伯來語 · th 泰語 · hi 印地語 = 看字母就知道
+//   en 英 · fr 法 · es 西 · it 義 · de 德 · pt 葡 = 按整句判斷 (常用詞和字母片段)
+//       4 ~ 7 個詞: 對 91 % · 不知道 6 % · 錯 3 %      8 個詞以上: 對 99 %      3 個詞: 對 76 % · 不知道 21 % · 錯 3 %
+//       少於三個詞或不明確時, 同一項裡其他拉丁字母的句子都是同一種語言就用它 · 否則不寫
+//       六種以外的拉丁字母語言 (荷蘭 · 土耳其 · 波蘭 …) 本該是不知道, 但約三分之一會寫成六種之一
+//   錯了用 jaw.setJWST("t/1/2/l", "de"); 改 — 之後的 mark 不會覆蓋
+//
+// ── base: 基本形 ──
+//   韓語: 去掉助詞 (只去與收音相配的 · 초반에는 → 초반) — 從影評抽的 300 個詞中 290 個正確
+//       좋은 · 하는 這類修飾形, 以及 고양이 · 결과 這類結尾像助詞的詞保持不動 · 動詞不還原成原形
+//   nup.addWord("먹방이, 완득이");                 寫在這裡的詞不會被切 (먹방이 不動 · 먹방이가 → 먹방이) · 要在 mark 之前
+//   英語: 只去所有格 (wife's → wife · it's 不動)      法 · 義: l'acteur → acteur   (需要句子的 l, 請和 lang 一起用)
+//
+// ── 迴圈讀取 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// 判斷語言用的字母片段表由 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 的資料製成 — 詳細出處見 NOTICE 和 runtime/src/text/lang_table.h

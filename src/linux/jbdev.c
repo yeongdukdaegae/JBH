@@ -1714,7 +1714,7 @@ static void projOpen(const char *arg) {
 }
 static void treeBuild(void) {   /* 프로젝트 + 맨 끝 「내장 설명서」 (Windows 와 같은 차례 · 프로젝트가 열려 있으면 접음) */
     NTN = 0; if (PROJDIR) treeScan(PROJDIR, 0);
-    static const char *ORDER[] = { "jawbreaker.jbl", "Zerver.jbl", "Store.jbl", "Neuron.jbl", "advMath.jbl", "Graphite.jbl", "Locmitt.jbl", "DisPlayer.jbl", "obJector.jbl", "colliders.jbl", "Canvas.jbl", "Magellan.jbl", "soundMaster.jbl", "SeongBin.jbl", "YunMint.jbl", "jook.jbl", "Terra.jbl", "wakppuBall.jbl", "Fluwery.jbl", "SteamFunk.jbl", "GLManager.jbl", "KefRame.jbl", "PageJaw.jbl", "optix.jbl", NULL };
+    static const char *ORDER[] = { "jawbreaker.jbl", "Zerver.jbl", "Store.jbl", "Neuron.jbl", "NeuronPlus.jbl", "advMath.jbl", "Graphite.jbl", "Locmitt.jbl", "DisPlayer.jbl", "obJector.jbl", "colliders.jbl", "Canvas.jbl", "Magellan.jbl", "soundMaster.jbl", "SeongBin.jbl", "YunMint.jbl", "jook.jbl", "Terra.jbl", "wakppuBall.jbl", "Fluwery.jbl", "SteamFunk.jbl", "GLManager.jbl", "KefRame.jbl", "PageJaw.jbl", "optix.jbl", NULL };
     char dir[4300]; snprintf(dir, sizeof dir, "%s/docs/%s", NATDIR, LANGC); struct stat st; if (stat(dir, &st)) snprintf(dir, sizeof dir, "%s/docs/ko", NATDIR);
     int root = -1;
     for (int i = 0; ORDER[i]; i++) {

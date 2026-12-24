@@ -286,6 +286,13 @@ Neuron	setSplit	builtin	(string.model="model", string.mode="group")	setSplit("$0
 Neuron	setGroup	builtin	(string.model="model", any.group="A")	setGroup("$0", "A");	Neuron · group of the following addData rows ("" = none)
 Neuron	setGroupColumn	builtin	(string.model="model", any.column="group")	setGroupColumn("$0", "group");	Neuron · loadCsv reads this column as the group
 Neuron	importance	builtin	(string.model="model", string.set="val", int.repeats=10) as ("compound variable")	importance("$0", "val", 10) as ("imp");	Neuron · permutation importance → [["names", …], ["increase", …], ["sd", …]] (data · repeats)
+NeuronPlus	lang	func	(string.text="text") → string	lang("$0")	NeuronPlus · language analysis · which language ("en" · "ko" … · "" when unknown)
+NeuronPlus	split	builtin	(string.id="id", string.text="text")	split("$0id", "text");	NeuronPlus · split text into sentences and words as a JWST document (one item · replaces it if it exists)
+NeuronPlus	addSplit	builtin	(string.id="id", string.text="text")	addSplit("$0id", "text");	NeuronPlus · split a text and add it to the document as one item
+NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="newFile")	splitFile("$0a.csv", "text", "a.jwst");	NeuronPlus · split one CSV column into a JWST file (one row = one item · column name or number)
+NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · add fields to each word ("lang" language · "base" base form · "again" at the end = redo)
+NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · add fields to a big JWST file, writing a new file (one item at a time · "again" at the end = redo)
+NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · add words whose ending is never cut as a particle ("고양이, 떡볶이")
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · from this line the math features (solve · lim · dfc · taylor · ode · A \ b) compute in quatro (256 bits · about 71 digits) — cannot be undone
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · remove a complex plane
@@ -726,6 +733,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	Store	lib			
 @lib	Neuron	lib			
 @lib	Neuron	lib			
+@lib	NeuronPlus	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

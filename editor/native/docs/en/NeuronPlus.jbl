@@ -1,0 +1,63 @@
+// NeuronPlus — language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word
+//   Use NeuronPlus call nup;
+//
+// ── How it works ──
+//   text → item → sentence → word (always three levels). Analysis only adds fields to the word sockets, so a word's place never changes
+//   The result stays in a JWST document, so you read it with commands you already know: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   field   where      meaning
+//   w       word       the word without punctuation
+//   p · e   word       punctuation before · after (only if there is any)
+//   l       sentence   which language ("en" · "ko" …) · left out when unknown · also on a word whose language differs from its sentence
+//   b       word       base form (라면을 → 라면) · only when it differs from w (no b = w is the base form)
+//
+// ── Splitting text ──
+//   nup.split("t", text);                        split text into document t (one item · replaces t if it exists)
+//   nup.addSplit("t", text);                     add one item (empty text = empty item {} — item numbers keep matching row numbers)
+//   nup.splitFile("a.csv", "text", "a.jwst");    the text column of a CSV → one item per row · name from the header row, or a number (2 = second column, for files without a header)
+//                                                the separator (, ; tab) is found by itself · line breaks inside quotes are fine · UTF-8
+//       abbreviations (Dr. · U.S.) and decimals (3.14) do not end a sentence · Chinese and Japanese have no spaces, so a sentence is one socket
+//
+// ── Adding fields ──
+//   nup.mark("t", "lang, base");                 only the steps you name · always lang → base, whatever order you write
+//   nup.mark("t", "lang, base", "again");        remove l · b and redo them (without it, existing fields stay — so do your corrections)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     big files: reads one item at a time into a new file (13 MB of memory for a 128 MB file)
+//       the file gets its name only when finished, so stopping never leaves half a file · documents opened with openJWST are read only: use markFile
+//       a sentence = a socket that holds words (sockets with a w field), so JWST you wrote yourself works too · unknown fields are left alone
+//
+// ── lang: which language ──
+//   nup.lang("text")                              expression → "en" · "" when unknown
+//   ko Korean · ja Japanese · zh Chinese · ru uk Russian, Ukrainian · el Greek · ar fa Arabic, Persian · he Hebrew · th Thai · hi Hindi: known from the letters
+//   en English · fr French · es Spanish · it Italian · de German · pt Portuguese: judged per sentence (common words and letter groups)
+//       4 to 7 words: 91 % right · 6 % unknown · 3 % wrong      8 words and up: 99 % right      3 words: 76 % right · 21 % unknown · 3 % wrong
+//       shorter than three words or unclear: takes the language of the item's other Latin-letter sentences if they all agree, otherwise left out
+//       other Latin-letter languages (Dutch, Turkish, Polish …) should come out unknown, but about one in three is written as one of the six
+//   Fix a wrong one with jaw.setJWST("t/1/2/l", "de"); — a later mark does not overwrite it
+//
+// ── base: base form ──
+//   Korean: removes particles (only where the final consonant fits · 초반에는 → 초반) — 290 of 300 words sampled from movie reviews were right
+//       modifier forms (좋은 · 하는) and words that merely end like a particle (고양이 · 결과) stay · verbs are not turned into their dictionary form
+//   nup.addWord("먹방이, 완득이");                 words listed here are never cut (먹방이 stays · 먹방이가 → 먹방이) · call it before mark
+//   English: only the possessive (wife's → wife · it's stays)      French, Italian: l'acteur → acteur   (needs the sentence's l, so use it with lang)
+//
+// ── Reading in a loop ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h

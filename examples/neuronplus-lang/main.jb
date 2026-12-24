@@ -1,0 +1,34 @@
+// NeuronPlus 언어 분석: 후기 (CSV) → 문장 · 어절 → 어느 말인지 · 바탕꼴 → 낱말 세기
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+
+var int call r;  var int call s;  var int call w;
+var int call music;
+var string call lg;  var string call word;
+
+run{
+    nup.splitFile("reviews.csv", "text", "out/split.jwst");              // 한 줄 = 항목 하나
+    nup.markFile("out/split.jwst", "out/marked.jwst", "lang, base");     // 어절마다 칸을 더함
+    jaw.openJWST("out/marked.jwst", "r");                                // 큰 파일도 담지 않고 읽음
+
+    r = jaw.nextJWST("r", 0);
+    loop [r > 0]{
+        s = jaw.nextJWST("r/" + r, 0);
+        loop [s > 0]{
+            lg = "?";
+            if [jaw.hasJWST("r/" + r + "/" + s + "/l")]{ jaw.readJWST("r/" + r + "/" + s + "/l") as lg; }
+            print(r + "번 후기 " + s + "번 문장 [" + lg + "] 어절 " + jaw.countJWST("r/" + r + "/" + s) + "개");
+            w = jaw.nextJWST("r/" + r + "/" + s, 0);
+            loop [w > 0]{
+                jaw.readJWST("r/" + r + "/" + s + "/" + w + "/w") as word;
+                if [jaw.hasJWST("r/" + r + "/" + s + "/" + w + "/b")]{ jaw.readJWST("r/" + r + "/" + s + "/" + w + "/b") as word; }
+                if [word == "음악"]{ music = music + 1; }               // 음악은 · 음악이 · 음악을 이 모두 음악
+                w = jaw.nextJWST("r/" + r + "/" + s, w);
+            }
+            s = jaw.nextJWST("r/" + r, s);
+        }
+        r = jaw.nextJWST("r", r);
+    }
+    print("음악 = " + music + "번");
+    print(jaw.textJWST("r/2", 4));
+}

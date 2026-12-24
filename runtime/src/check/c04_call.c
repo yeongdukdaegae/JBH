@@ -219,6 +219,10 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             sp = spec(NN_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "Neuron 에 '%s' 명령어가 없습니다 (사용 가능: %s · 값: %s)", c->name, specList(NN_FUNCS, pre, 0), NN_VAL_LIST); }
             SETSPEC(sp, M_JAW); c->nn = 1;
+        } else if (!strcmp(al, NUP_ID)) {
+            sp = spec(NUP_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "NeuronPlus 에 '%s' 명령어가 없습니다%s (사용 가능: %s · 값: %s)", c->name, spec(NN_FUNCS, c->name) ? " — 이 명령은 Neuron 에 있습니다 (Use Neuron call nn;)" : "", specList(NUP_FUNCS, pre, 0), NUP_VAL_LIST); }
+            SETSPEC(sp, M_JAW); c->nup = 1;
         } else if (!strcmp(al, ADV_ID)) {
             sp = spec(ADV_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "advMath 에 '%s' 명령어가 없습니다%s (사용 가능: %s · 값: %s)", c->name, spec(GPH_FUNCS, c->name) ? " — 그래프 시각화는 Graphite 로 옮겼습니다: 파일 위쪽에 Use Graphite call gph; 를 쓰고 gph.… 로" : "", specList(ADV_FUNCS, pre, 0), ADV_VAL_LIST); }
@@ -437,6 +441,7 @@ argCheck:;
         else if (n != 10) E(c, "setGraph 는 ([x, y], [가로, 세로], \"id\", [칸 x, 칸 y]) · + [칸 너비 비율] · + 선 굵기, [강조 x, y], #선, #칸, #강조 를 씁니다 (값 4 · 5 · 9 · 10개 · 받은 값: %d개)", n);
     }
     int isJwR = IS(M_JAW, "readJWST"); if (isJwR && c->args.n == 1) np = 1; if (IS(M_JAW, "genJWST") && c->args.n == 2) np = 2;   /* 들여 쓸 칸 수는 빼도 됨 */
+    if (c->nup && c->args.n == np - 1 && !strncmp(c->name, "mark", 4)) np--;   /* 끝의 "again" 은 빼도 됨 */
     if (T_ == M_JAW && c->jw) np = c->args.n;   /* setJWST · addJWST: 글 안의 %변수% 가 뒤에 붙음 (parse.c) */
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
@@ -646,6 +651,12 @@ argCheck:;
         }
         c->asInfo = i;
     }
+    if (c->nup && !strncmp(c->name, "mark", 4)) for (int f = c->name[4] ? 2 : 1, i = f; i < c->args.n; i++) {   /* 바로 쓴 단계 · "again" 은 실행 전에 봄 */
+        const char *nup_steps(const char *s, int *on); Node *a = c->args.v[i]; int on; if (a->k != N_STR) continue;
+        if (i > f) { if (strcmp(a->str, "again")) E(a, "'%s' 의 끝 값은 \"again\" (이미 적은 l · b 도 다시) 뿐입니다 (받은 값: \"%s\")", c->name, a->str); }
+        else { const char *bad = nup_steps(a->str, &on); if (bad) E(a, "'%s' 의 단계 \"%s\" 을(를) 모릅니다 (쓸 수 있는 단계: lang · base — 예: \"lang, base\")", c->name, bad); }
+    }
+    if (c->nup && c->asName) E(c, "NeuronPlus 의 %s 는 as 없이 씁니다 (결과는 JWST 문서의 칸에 적힘 — jaw.readJWST 로 읽음)", c->name);
     int isJwA = IS(M_JAW, "addJWST");
     if (isJwA && c->asName) {   /* jaw.addJWST("문서/1", "w:a") as n; — 더한 소켓의 번호 */
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

@@ -139,6 +139,10 @@ void proj_put(const char *path, const unsigned char *data, size_t len) {
     SrcFile *f = jb_calloc(sizeof(SrcFile)); f->path = jb_strdup(path); f->text = (char *)data; f->len = len;
     VFILE = jb_realloc(VFILE, sizeof(SrcFile *) * (nVFILE + 1)); VFILE[nVFILE++] = f;
 }
+void proj_disk(const char *path, size_t len) {   /* 디스크에 새로 쓴 파일 — 쓸 때 읽음 (앞에 읽어 둔 글은 다른 곳이 가리킬 수 있어 그대로 둠) */
+    SrcFile *f = proj_file(path); if (!f) { f = jb_calloc(sizeof(SrcFile)); f->path = jb_strdup(path); VFILE = jb_realloc(VFILE, sizeof(SrcFile *) * (nVFILE + 1)); VFILE[nVFILE++] = f; }
+    f->text = NULL; f->len = len;
+}
 const char *proj_text(const char *path) {
     SrcFile *f = proj_file(path); if (!f) return NULL;
     if (!f->text) { char full[PATH_MAX * 2]; snprintf(full, sizeof full, "%s/%s", P.root, f->path); size_t L; f->text = readAll(full, &L); if (!f->text) f->text = jb_strdup(""); else f->len = L; }

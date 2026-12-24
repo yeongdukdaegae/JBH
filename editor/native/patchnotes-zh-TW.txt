@@ -22,6 +22,7 @@
 - JawDev: 輸入 .jwst 時自動縮排 — { 連同右括號一起展開, ; 換到下一行, } 跳過右括號 · 新檔案類型 .jwst
 - float 輸出改為 12 位有效數字 (以前為 6): 114514.191919 曾顯示為 114514, 1234567 曾顯示為 1.23457e+06 · 要更短用 round(x * 100) / 100
 - 只讀取大 JWST 的一部分: jaw.openJWST("a.jwst", "id") 不存入檔案, 只記下各項的位置 → 讀取命令不變, 只讀所指的那一項 (128 MB 檔案: 記憶體 922 MB → 12 MB · 開啟 0.5 秒) · jaw.closeJWST("id") · 只看一個插槽 jaw.textJWST("id/5000", 4)
+- 語言分析: NeuronPlus 內建函式庫 (Use NeuronPlus call nup;) — nup.split("t", 文字) 把文字分成 JWST 插槽 (項 → 句子 → 詞), nup.mark("t", "lang, base") 加上欄位: l 哪種語言 (韓 · 日 · 中 · 英 · 法 · 西 · 義 · 德 · 葡 … · 不明確就不寫) · b 基本形 (라면을 → 라면) · nup.addSplit · nup.splitFile(csv, 欄, 新檔案) · nup.markFile(檔案, 新檔案, 步驟) 一項一項處理 (128 MB 的檔案只用 13 MB 記憶體) · nup.addWord("고양이") · 運算式 nup.lang(文字)
 - 特殊函數: sinh · cosh · tanh · asinh · acosh · atanh · gamma · lnGamma · digamma · polygamma · erf · erfc (256 位 · dfc · lim · taylor 中也可用) · e^(−x²) 的不定積分以 erf 給出
 - 接受複數的 sin · cos · tan (度 · Rad) · sinh · cosh · tanh · ln · sqrt → comp
 - 256 位計算快了數倍 (除法约 15 倍 · 結果到最後一位都相同)
