@@ -2,6 +2,12 @@
 
 **English** · [한국어](README.ko.md)
 
+## Design philosophy
+
+> To let everyone use the simplicity of Python and the performance of C, through high versatility.
+
+Jawbreaker's syntax, engine, libraries and interop with other languages are all decided against this one sentence.
+
 | Path | Contents |
 |---|---|
 | `src/jdh.c` | The `jdh` command (library templates · checking · building · adding) |
