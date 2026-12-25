@@ -104,6 +104,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · mak
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · frames per second (1 – 1000 · default 60 · up to the monitor refresh rate)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · maximum cores (only between Use and run · 0 = automatic · capped at the PC's core count)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · core shares (only between Use and run · shares of run setVirtualCore(k) · [] = automatic)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · shows a system notification (for ms after it = later · EXE · APK: even after the app is closed)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · cancels every scheduled notification
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · ask permission for input control
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · input control was allowed
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · press keys · mouse of the computer
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · keep pressed
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · release
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · move the cursor (screen pixels)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
@@ -306,6 +314,12 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 flat · 0 smooth shading · 1 ~ 4 subdivision
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · bulge a face into a curve (face 1 ~ · 0 = all · negative height = dent · ease = moveEase number 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · a 3D model .obj · .gltf · .glb · .stl · .ply (face id_k per material)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · play a motion (glTF · blend with for)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · stop in the current pose
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · motion speed (negative = backwards)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · another motion from that bone down ("" = off)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · attach to a bone — setBoneChild("id", "bone") as ("child")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · turn a bone toward a point
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · model position
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · move with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -324,6 +338,7 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · what to draw (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · draw distance (0 = no limit)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · fade distance — fog · blurred textures beyond it
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D picture through a shader file ("" = none)
 obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · anti-aliasing (3D edges)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · wait n display frames (60fps ≈ 16.7ms)
@@ -529,6 +544,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · stop pouring
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · liquid properties for a material (viscosity · tension 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · particle spacing for later liquids (default 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · number of particles (height · visual = volume ÷ spacing³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook body touches a liquid
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · liquid mode ("height" default · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · distance simplification (lighter mode when far · default 25 · 0 = off)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · fluid transparency (fades to the liquid colour by the length travelled in it · visible distance · 0 = off) + underwater fog
@@ -708,6 +724,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · large water 
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · waves (height · direction · speed · roughness)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · water surface height at a point
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · sea · lake splashes
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · water look level (0 ~ 3 · scattering · light net · patches)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · light net on the water (strength · size · speed)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook body touches a sea · lake
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · automatic water mipmap (far waves fade)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · shape terrain with an object (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · grass (layer · image "" = built-in · density · height)
@@ -752,6 +771,8 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · en
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · make a reflection zone (rooms)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · remove a reflection zone
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · sun shadows
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · sun shadow quality 1 to 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · point and cone light shadows (4 nearest)
 optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
 optix	isShader	var	bit	isShader	opx · realistic light is on (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · metal (reflect rate · colour)

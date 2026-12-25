@@ -455,7 +455,7 @@ int jaw_call(Node *c, Env *env) {
         rt_sys("📂 %s → %s", path, c->jname);
         free(raw); free(path); return S_OK;
     }
-    if (!strcmp(n, "terminate")) { fflush(stdout); au_stop_all(); _exit(0); }
+    if (!strcmp(n, "terminate")) { extern void comp_release_all(void); comp_release_all(); fflush(stdout); au_stop_all(); _exit(0); }
     if (!strcmp(n, "collectGarbage")) { RT_GC_REQ = 1; return S_OK; }   /* 다음 그리기 직전에 정리 (그리는 스레드에서 · 텍스쳐는 그 스레드만 지울 수 있음) */
     if (!strcmp(n, "terminateThis")) return S_DEAD;   /* 이 run{ } 하나만 끝 (함수 안이면 C.sig 로 run 까지 올라감 · 다른 run · 화면은 계속) */
     if (!strcmp(n, "sendto")) { C.send = c->taskPath; return S_SEND; }
@@ -471,6 +471,45 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "copyText")) {   /* jaw.copyText("글자"); — 클립보드에 (clip.c · 못 넣어도 멈추지 않음) */
         char *t = evs(c->args.v[0], env); extern int jb_clip_set(const char *s); jb_clip_set(t); free(t); return S_OK;
     }
+    if (!strcmp(n, "setAlert")) {   /* jaw.setAlert("글자") [for ms]; — 운영체제 알림 (alert.c · 못 띄워도 멈추지 않음) */
+        extern int jb_alert(const char *s, double ms); static double t0; static int cnt, said, over;
+        double ms = c->forExpr ? evn(c->forExpr, env) : 0; if (!(ms >= 0)) RT(c->forExpr, "알림까지의 시간은 0 이상이어야 합니다");
+        if (perf_now() - t0 > 1000) { t0 = perf_now(); cnt = 0; }
+        if (++cnt > 10) { if (!over++) printf("⚠ %s:%d  알림이 1초에 10개를 넘어 나머지는 띄우지 않습니다 (되풀이 안에서 부르고 있지 않은지 보세요)\n", c->file ? c->file : "", c->line); return S_OK; }
+        char *t = evs(c->args.v[0], env); size_t k = strlen(t); if (k > 1000) { k = 1000; while (k && ((unsigned char)t[k] & 0xC0) == 0x80) k--; t[k] = 0; }
+        int ok = jb_alert(t, ms); if (getenv("JDH_ALERTLOG")) printf("[alert] %.0f %d\n", ms, ok);   /* 시험용 */
+        if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서 운영체제 알림을 띄우지 못했습니다\n", c->file ? c->file : "", c->line);
+        free(t); return S_OK;
+    }
+    /* 컴퓨터 입력 제어 (comp.c) — 사람이 허락 창에서 허락한 뒤에만 */
+    if (!strcmp(n, "getInputPermit")) { extern int comp_ask(void); rt_need_async(c); gil_unlock(); int ok = comp_ask(); gil_lock(); if (!ok) printf("⚠ %s:%d  컴퓨터 입력 제어를 허락받지 못했습니다 (jaw.hasInputPermit = 0)\n", c->file ? c->file : "", c->line); return S_OK; }
+    if (!strcmp(n, "compClick") || !strcmp(n, "compHold") || !strcmp(n, "compReleaseKey")) {   /* ("a, ctrl, lmb, rmb, scroll …") — 쓴 차례대로 */
+        extern int comp_permit(void), comp_key(const char *n), comp_send(int k, int down), comp_is_scroll(int k); static int said;
+        char *t = evs(c->args.v[0], env); int ks[64], nk = 0; int md = !strcmp(n, "compClick") ? 0 : !strcmp(n, "compHold") ? 1 : 2;
+        for (char *p = t; ; ) {   /* 쉼표로 나눔 · 대소문자 · 빈칸은 상관없음 */
+            char *e = strchr(p, ','); size_t k = e ? (size_t)(e - p) : strlen(p); while (k && (*p == ' ' || *p == '\t')) { p++; k--; } while (k && (p[k - 1] == ' ' || p[k - 1] == '\t')) k--;
+            char b[32]; if (k >= sizeof b) k = sizeof b - 1; for (size_t i = 0; i < k; i++) b[i] = (char)(p[i] >= 'A' && p[i] <= 'Z' ? p[i] + 32 : p[i]); b[k] = 0;
+            if (k) { int id = comp_key(b); if (id < 0) RT(c->args.v[0], "'%s' 은(는) 모르는 키입니다 (a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · up · down · left · right … · lmb · rmb · mmb · scroll · scrollup)", b); if (nk < 64) ks[nk++] = id; }
+            if (!e) break; p = e + 1; }
+        free(t); if (!nk) RT(c->args.v[0], "누를 키가 비어 있습니다 (예: jaw.%s(\"a, lmb\");)", n);
+        if (!comp_permit()) RT(c, "컴퓨터 입력 제어를 허락받지 않았습니다 — 먼저 jaw.getInputPermit(); 을 부르고 jaw.hasInputPermit 이 1 인지 보십시오");
+        for (int i = 0; i < nk; i++) { int ok = 1; if (md != 2 || !comp_is_scroll(ks[i])) ok = comp_send(ks[i], md != 2);
+            if (md == 0 && ok && !comp_is_scroll(ks[i])) { int st = doSleep(12, env, c); comp_send(ks[i], 0); if (st != S_OK) return st; }   /* 한 번 누름: 12 ms 뒤 뗌 (너무 짧으면 못 알아채는 프로그램이 있음) */
+            if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 입력을 보내지 못했습니다\n", c->file ? c->file : "", c->line); }
+        return S_OK;
+    }
+    if (!strcmp(n, "moveCs")) {   /* jaw.moveCs([x, y]) [for ms] [ease 종류]; — 커서를 화면 자리 (화소) 로 · for 동안 그 run 이 기다림 */
+        extern int comp_permit(void), comp_move(double x, double y), comp_pos(double *p); extern int jb_ease_id(const char *s); extern double jb_ease(int id, double k); static int said;
+        Value v = ev(c->args.v[0], env); if (v.k != V_MAT || v.u.m->r * v.u.m->c != 2) { v_free(&v); RT(c->args.v[0], "커서 자리는 [x, y] 입니다"); } double q[2] = {v.u.m->d[0], v.u.m->d[1]}; v_free(&v); if (!isfinite(q[0]) || !isfinite(q[1]) || fabs(q[0]) > 1e6 || fabs(q[1]) > 1e6) RT(c->args.v[0], "커서 자리가 알맞지 않습니다");
+        double ms = c->forExpr ? evn(c->forExpr, env) : c->easeExpr ? 300 : 0; if (!(ms >= 0)) RT(c->forExpr, "옮기는 시간은 0 이상이어야 합니다"); int ez = 0;
+        if (c->easeExpr) { Value w = ev(c->easeExpr, env); if (w.k == V_STR) { ez = jb_ease_id(w.u.s); if (ez < 0) { v_free(&w); RT(c->easeExpr, "ease 는 \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" 나 번호 0 ~ 6 입니다"); } }
+            else if (w.k == V_NUM && w.u.n >= 0 && w.u.n <= 6 && w.u.n == (int)w.u.n) ez = w.u.n == 0 ? 0 : 10 + (int)w.u.n; else { v_free(&w); RT(c->easeExpr, "ease 는 \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" 나 번호 0 ~ 6 입니다"); } v_free(&w); }
+        if (!comp_permit()) RT(c, "컴퓨터 입력 제어를 허락받지 않았습니다 — 먼저 jaw.getInputPermit(); 을 부르고 jaw.hasInputPermit 이 1 인지 보십시오");
+        double p[2], t0 = perf_now(); if (ms > 0 && comp_pos(p)) for (;;) { double k = (perf_now() - t0) / ms; if (k >= 1) break; double e = ez > 0 && k > 0 ? jb_ease(ez, k) : k; comp_move(p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e); int st = doSleep(6, env, c); if (st != S_OK) return st; }
+        if (!comp_move(q[0], q[1]) && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 커서를 옮기지 못했습니다\n", c->file ? c->file : "", c->line);
+        return S_OK;
+    }
+    if (!strcmp(n, "clearAlert")) { extern void jb_alert_clear(void); jb_alert_clear(); return S_OK; }   /* 예약한 알림을 모두 없앰 */
     if (!strcmp(n, "pasteText")) {   /* jaw.pasteText() as ("s"); — 클립보드의 글자 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음) */
         rt_need_async(c);
         extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);

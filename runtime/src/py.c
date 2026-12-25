@@ -8,7 +8,7 @@
  *                돌려주는 값 -> int · float · str · bool · list / dict / tuple (compound) · None (값 없음) · 없음 / 그 밖 = 아무 값
  *   · 값 주고받기 = 꼬리표 붙은 글자 (i 정수 · f 실수 · s 글자 · b 0/1 · n None · j JSON · d 바이트 16진수 · e 오류)
  *   · 파이썬 찾는 곳: JDH_PYHOME (jdh run = SDK 의 python) → <EXE 이름>_data/python (EXE 안에 묶인 것을 처음 실행 때 풂) → 실행 파일 옆 python/
- *     Linux (시험용) = JDH_PYLIB 또는 libpython3.x.so
+ *     리눅스 · 맥: 같은 차례 (폴더 짜임 = tools/pybundle.py) → 없으면 그 PC 에 깔린 libpython3 · JDH_PYLIB = 직접 고른 것
  *   · JB 의 GIL 을 쥔 채로 부름 (C 하위 언어와 같음) · 파이썬 GIL 은 부를 때만 쥠 */
 #include "rt.h"
 #include "jdh_native.h"
@@ -396,6 +396,22 @@ __attribute__((export_name("jbw_py_read"))) const unsigned char *jbw_py_read(con
 #include <dirent.h>
 #define DLSYM(h, n) dlsym(h, n)
 #endif
+/* 같이 넣은 파이썬의 폴더 이름 · 파일 이름 (jdh.c 의 pyTargetDir 와 같음) */
+#if defined(__APPLE__)
+#define JB_PYSO "libpython3.13.dylib"
+#if defined(__aarch64__)
+#define JB_PYTARGET "mac-arm64"
+#else
+#define JB_PYTARGET "mac-x64"
+#endif
+#else
+#define JB_PYSO "libpython3.13.so.1.0"
+#if defined(__aarch64__)
+#define JB_PYTARGET "linux-arm64"
+#else
+#define JB_PYTARGET "linux-x64"
+#endif
+#endif
 typedef void *PyO;
 static void (*pInit)(int); static void *(*pSave)(void); static int (*pEnsure)(void); static void (*pRelease)(int);
 static PyO (*pAddMod)(const char *); static PyO (*pModDict)(PyO); static PyO (*pRun)(const char *, int, PyO, PyO, void *);
@@ -432,16 +448,26 @@ static int fileSize(const char *p, long long *sz) { wchar_t *w = W(p); WIN32_FIL
 static void mkdirs(const char *p) { char *d = jb_strdup(p); for (char *q = d + 1; *q; q++) if (*q == '/' || *q == '\\') { char c = *q; *q = 0; wchar_t *w = W(d); CreateDirectoryW(w, NULL); free(w); *q = c; } wchar_t *w = W(d); CreateDirectoryW(w, NULL); free(w); free(d); }
 static FILE *fopenU(const char *p, const char *m) { wchar_t *w = W(p), *wm = W(m); FILE *f = _wfopen(w, wm); free(w); free(wm); return f; }
 #endif
-/* 프로젝트 파일 중 pre 로 시작하는 것 → dst/ (크기가 다른 것만 다시 씀) · 하나라도 있으면 1 */
+static int sameFile(const char *p, const unsigned char *b, size_t n) {
+    long long sz = -1; if (!fileSize(p, &sz) || sz != (long long)n) return 0;
+    FILE *f = fopenU(p, "rb"); if (!f) return 0;
+    static char t[65536]; size_t at = 0, r;
+    while ((r = fread(t, 1, sizeof t, f)) > 0) { if (at + r > n || memcmp(b + at, t, r)) break; at += r; }
+    fclose(f); return at == n && !r;
+}
+/* 프로젝트 파일 중 pre 로 시작하는 것 → dst/ (내용이 다른 것만 다시 씀 — 풀어 둔 것을 누가 고쳤으면 되돌아감) · 하나라도 있으면 1 */
 static int unpackTo(const char *pre, const char *dst) {
     int any = 0; size_t pl = strlen(pre);
     for (int i = 0; i < P.nfiles; i++) {
         const char *p = P.files[i].path; if (strncmp(p, pre, pl)) continue;
         if (!any) { mkdirs(dst); any = 1; }
-        char *f = jb_fmt("%s/%s", dst, p + pl); long long sz = -1;
-        if (!fileSize(f, &sz) || sz != (long long)P.files[i].len) {
-            size_t n; const unsigned char *b = proj_bytes(p, &n);
+        char *f = jb_fmt("%s/%s", dst, p + pl);
+        size_t n = 0; const unsigned char *b = proj_bytes(p, &n);
+        if (b && !sameFile(f, b, n)) {
             char *dir = jb_strdup(f); char *sl = strrchr(dir, '/'); if (sl) { *sl = 0; mkdirs(dir); } free(dir);
+#ifndef _WIN32
+            remove(f);   /* 새 파일로 (불러온 적 있는 .dylib 를 제자리에서 고치면 맥의 서명 확인에 걸림) */
+#endif
             FILE *o = b ? fopenU(f, "wb") : NULL; if (o) { fwrite(b, 1, n, o); fclose(o); }
         }
         free(f);
@@ -450,11 +476,12 @@ static int unpackTo(const char *pre, const char *dst) {
 }
 /* EXE 안에 묶인 파이썬 ("__python/…") → <EXE 이름>_data/python/ */
 static char *unpackBundled(void) {
-#ifdef _WIN32
     char *dst = jb_fmt("%s/python", P.root);
-    if (unpackTo("__python/", dst)) return dst;
+    if (unpackTo("__python/", dst)) {
+        for (int i = 0; i < P.nfiles; i++) if (!strncmp(P.files[i].path, "__python/", 9)) { free(P.files[i].text); P.files[i].text = jb_strdup(""); P.files[i].len = 0; }   /* 풀었으니 메모리에서 뺌 (수십 MB) */
+        return dst;
+    }
     free(dst);
-#endif
     return NULL;
 }
 /* lib/site/ (pip install --target lib/site) → <EXE 이름>_data/site/ = sys.path */
@@ -543,6 +570,15 @@ static void *openLib(char **why) {
 #else
     const char *lib = getenv("JDH_PYLIB"); void *m = NULL;
     if (lib && *lib) m = dlopen(lib, RTLD_NOW | RTLD_GLOBAL);
+    if (HOME && !m) {   /* 같이 넣은 파이썬 (tools/pybundle.py): <HOME>/common = 표준 라이브러리 · <HOME>/<대상> = 이 OS · CPU 의 것 */
+        char *so = jb_fmt("%s/" JB_PYTARGET "/lib/" JB_PYSO, HOME);
+        if (fileSize(so, NULL)) {
+            m = dlopen(so, RTLD_NOW | RTLD_GLOBAL);
+            if (!m) { *why = jb_fmt("같이 넣은 파이썬을 불러오지 못했습니다 (%s)", dlerror()); return NULL; }
+            char *h2 = jb_fmt("%s/common:%s/" JB_PYTARGET, HOME, HOME); free(HOME); HOME = h2;
+        }
+        free(so);
+    }
     static const char *names[] = {"libpython3.so", "libpython3.14.so.1.0", "libpython3.13.so.1.0", "libpython3.12.so.1.0", "libpython3.11.so.1.0", "libpython3.10.so.1.0", NULL};
     for (int i = 0; !m && names[i]; i++) m = dlopen(names[i], RTLD_NOW | RTLD_GLOBAL);
 #ifdef __APPLE__
@@ -556,10 +592,19 @@ static void *openLib(char **why) {
     }
 #endif
     if (!m) { *why = jb_fmt("파이썬을 찾지 못했습니다 (libpython3 · JDH_PYLIB)"); return NULL; }
-    if (HOME) setenv("PYTHONHOME", HOME, 1);
     return m;
 #endif
 }
+#ifndef _WIN32
+/* jawbreaker --python <인자…>: 같이 넣은 파이썬을 보통의 python 처럼 (jdh run 이 파이썬 서버를 돌릴 때 · JDH_PYHOME = sdk/python-unix) */
+int py_main(int argc, char **argv) {
+    char *why = NULL; void *m = openLib(&why);
+    int (*bm)(int, char **) = m ? (int (*)(int, char **))DLSYM(m, "Py_BytesMain") : NULL;
+    if (!bm) { fprintf(stderr, "%s\n", why ? why : "파이썬을 불러오지 못했습니다"); return 96; }
+    if (HOME) { setenv("PYTHONHOME", HOME, 1); setenv("PYTHONNOUSERSITE", "1", 1); unsetenv("PYTHONPATH"); }
+    return bm(argc, argv);
+}
+#endif
 static void pyFail(const char *t) { jb_fail("", 0, "Python: %s", t); }
 static int backendBoot(char **why) {
     void *m = openLib(why);
@@ -574,7 +619,21 @@ static int backendBoot(char **why) {
 #ifndef _WIN32
     setenv("PYTHONUTF8", "1", 1); setenv("PYTHONIOENCODING", "utf-8", 1); setenv("PYTHONDONTWRITEBYTECODE", "1", 1);
 #endif
+#ifndef _WIN32
+    char *oh = getenv("PYTHONHOME"), *op = getenv("PYTHONPATH"), *on = getenv("PYTHONNOUSERSITE"); oh = oh ? jb_strdup(oh) : NULL; op = op ? jb_strdup(op) : NULL;
+    if (HOME) { setenv("PYTHONHOME", HOME, 1); unsetenv("PYTHONPATH"); setenv("PYTHONNOUSERSITE", "1", 1); }   /* 그 PC 사용자의 꾸러미 (~/.local) 가 섞이지 않게 */
     pInit(0);
+    if (HOME) {   /* 게임이 띄우는 다른 프로그램 (zer.spawn · subprocess 의 python3 등) 은 제 파이썬을 쓰게 되돌림 (os.environ 도) */
+        PyO d0 = pModDict(pAddMod("__main__")), r0 = pRun(on ? "import os\nos.environ.pop('PYTHONHOME', None)\n" : "import os\nos.environ.pop('PYTHONHOME', None)\nos.environ.pop('PYTHONNOUSERSITE', None)\n", 257, d0, d0, NULL);
+        if (r0) pDec(r0); else pErrPrint();
+        if (oh) setenv("PYTHONHOME", oh, 1); else unsetenv("PYTHONHOME");
+        if (op) setenv("PYTHONPATH", op, 1);
+        if (!on) unsetenv("PYTHONNOUSERSITE");
+    }
+    free(oh); free(op);
+#else
+    pInit(0);
+#endif
     PyO d = pModDict(pAddMod("__main__"));
     PyO r = pRun(HELPER, 257 /* Py_file_input */, d, d, NULL);
     if (!r) { pErrPrint(); pyFail("도우미 코드를 돌리지 못했습니다 (표준 라이브러리가 없을 수 있습니다)"); }

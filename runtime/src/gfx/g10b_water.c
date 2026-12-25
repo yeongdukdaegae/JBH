@@ -10,7 +10,7 @@
 #define SEA_N 129   /* 바다 격자 한 변 꼭짓점 (가운데가 촘촘) */
 typedef struct Sea { const char *id; int lake; double lv, cx, cz, clar, P[3]; char color[8];
     double wh, wd[2], ws, wr; double K[SEA_NW][2], om[SEA_NW], A[SEA_NW], ph[SEA_NW], lam[SEA_NW]; double t;
-    Model3 *md; int tcap; unsigned char *msk; int mw, mh; double mx0, mz0, mc; int bs, bw, bh; double bb[4]; } Sea;
+    Model3 *md; int tcap; unsigned char *msk; int mw, mh; double mx0, mz0, mc; int bs, bw, bh; double bb[4]; double pk, ps, pv, pt; } Sea;   /* pk ps pv = 그물 무늬 세기 · 크기 · 빠르기 · pt = 무늬의 흐른 때 */
 static Sea **SEAS; static int nSEAS; static int SEA_SPLASH = 1;   /* tra.setSplash (처음 켬) */
 static int LAKE_AUTO = 1; static unsigned long LAKE_GEN; static double LAKE_T;   /* tra.setLakeAuto (처음 켬) · 지형 모양 번호 · 마지막으로 다시 채운 때 */
 static Sea *seaOf(const char *in) { for (int i = 0; i < nSEAS; i++) if (SEAS[i]->id == in) { Obj *o = obj_get(in); if (o && !o->dead) return SEAS[i]; } return NULL; }
@@ -71,8 +71,23 @@ static void seaCap(Sea *S, int nt) {
     int c2 = S->tcap ? S->tcap : 4096; while (c2 < nt) c2 *= 2;
     md->v = jb_realloc(md->v, sizeof(double) * 3 * (c2 * 3 + 1)); pt->t = jb_realloc(pt->t, sizeof(int) * 3 * (c2 + 1)); pt->uv = jb_realloc(pt->uv, sizeof(float) * 6 * (c2 + 1));
     pt->nrm = jb_realloc(pt->nrm, sizeof(float) * 9 * (c2 + 1)); pt->fm = jb_realloc(pt->fm, sizeof(float) * 3 * (c2 + 1));
-    for (int k = S->tcap; k < c2; k++) { pt->t[k][0] = k * 3; pt->t[k][1] = k * 3 + 1; pt->t[k][2] = k * 3 + 2; for (int q = 0; q < 6; q++) pt->uv[k][q] = 0; }
+    for (int k = S->tcap; k < c2; k++) { pt->t[k][0] = k * 3; pt->t[k][1] = k * 3 + 1; pt->t[k][2] = k * 3 + 2; for (int q = 0; q < 6; q++) pt->uv[k][q] = q & 1 ? 0 : 8192; }   /* u = 8192: 셰이더가 수면임을 앎 (빛 그물) */
     S->tcap = c2;
+}
+/* ---- 물살 흔적 (tra.setSplash): 콜라이더가 수면을 휘저은 자리마다 흰 자국 하나 — 퍼지며 옅어짐
+ *   tra.setQuality 0 = 물방울만 · 1 = 옅은 거품 (수면에 눕힌 둥근 자국) · 2 = 화소마다 부서진 거품 · 3 = 거기에 뿌연 물 · 번지는 고리 (기본 그리기는 늘 1 의 거품) ---- */
+#define WK_MAX 64
+#define WK_LIFE 3.4
+typedef struct { const Sea *S; double x, z, r, a, t; } Wake; static Wake WK[WK_MAX]; static int WKi; static double WKT;   /* WKT = 물의 시계 (초) */
+static int wkNow(const Wake *w, double *r, double *a) { if (!w->S) return 0; double g = (WKT - w->t) / WK_LIFE; if (g < 0 || g >= 1) return 0; *r = w->r * (1 + 1.3 * g); *a = w->a * (1 - g) * sqrt(1 - g) * fmin(1, g * 24 + 0.25); return *a > 0.01; }
+double sea_wave_at(const Sea *S, double x, double z);
+static void wkAdd(const Sea *S, double x, double z, double r, double a) { WK[WKi] = (Wake){S, x, z, r, a, WKT}; WKi = (WKi + 1) % WK_MAX; }
+double sea_wave_any(double x, double z) { for (int i = 0; i < WK_MAX; i++) if (WK[i].S) return sea_wave_at(WK[i].S, x, z); return 0; }
+int sea_wakes(double (*w)[4], int max) {   /* 셰이더로 보낼 자국 (가깝고 짙은 것부터) */
+    int n = 0; double sc[WK_MAX]; if (!SEA_SPLASH || max > WK_MAX) return 0;
+    for (int i = 0; i < WK_MAX; i++) { double r, a; if (!wkNow(&WK[i], &r, &a)) continue; double s = a * r / (4 + hypot(WK[i].x - CAM3.eye[0], WK[i].z - CAM3.eye[2])); int k = n < max ? n : max - 1; if (n >= max && sc[k] >= s) continue;
+        while (k > 0 && sc[k - 1] < s) { sc[k] = sc[k - 1]; memcpy(w[k], w[k - 1], sizeof w[0]); k--; } sc[k] = s; w[k][0] = WK[i].x; w[k][1] = WK[i].z; w[k][2] = r; w[k][3] = a; if (n < max) n++; }
+    return n;
 }
 typedef struct { double p[3], n[3], f; } SeaV;
 static void seaVert(const Sea *S, double x, double z, const double *eye, SeaV *v) {
@@ -147,7 +162,7 @@ static void seaRefill(Sea *S) {   /* 호수를 지금 지형으로 다시 채움
 static void seaMake(Node *c, const char *in, int lake, const double *cxz, double lv, const char *color, double clar) {
     Sea *S = seaOf(in);
     if (!S) { S = jb_calloc(sizeof(Sea)); S->id = in; SEAS = jb_realloc(SEAS, sizeof(Sea *) * (nSEAS + 1)); SEAS[nSEAS++] = S;
-        S->wh = 0.15; S->wd[0] = 1; S->wd[1] = 0; S->ws = 3; S->wr = 0.5; seaWaves(S);   /* 처음 = 잔잔한 물결 (tra.setWave 로 바꿈) */
+        S->wh = 0.15; S->wd[0] = 1; S->wd[1] = 0; S->ws = 3; S->wr = 0.5; S->pk = 1; S->ps = 2; S->pv = 1; seaWaves(S);   /* 처음 = 잔잔한 물결 (tra.setWave 로 바꿈) */
         Model3 *md = jb_calloc(sizeof(Model3)); md->name = lake ? "lake" : "sea"; md->wat = 1; md->wf0 = 0.02f; md->np = 1; md->p = jb_calloc(sizeof(Part3)); S->md = md; }
     S->lake = lake; S->lv = lv; S->clar = clar; snprintf(S->color, sizeof S->color, "%s", color);
     S->P[0] = lake ? cxz[0] : 0; S->P[1] = lv; S->P[2] = lake ? cxz[1] : 0; S->cx = S->P[0]; S->cz = S->P[2];
@@ -164,9 +179,12 @@ static void seaTick(void) {   /* 프레임마다: 시간 · 격자 (보이는 �
         if (pend && LAKE_AUTO && now - LAKE_T >= 100) { pend = 0; LAKE_GEN = TER_SHAPE_GEN; LAKE_T = now;
             for (int i = 0; i < nSEAS; i++) if (SEAS[i]->lake) seaRefill(SEAS[i]); }
         if (!LAKE_AUTO) LAKE_GEN = TER_SHAPE_GEN; }
+    WKT += dt;
     for (int i = 0; i < nSEAS; i++) { Sea *S = SEAS[i]; Obj *o = obj_get(S->id); if (!o || o->dead || o->m3 == NULL || o->m3->model != S->md) continue;
-        S->t += dt; if (!o->off) { seaMesh(S); redraw(); } }
+        S->t += dt; S->pt += dt * S->pv; if (!o->off) { seaMesh(S); redraw(); } }
 }
+int sea_pattern(const Model3 *md, double *k) { for (int i = 0; i < nSEAS; i++) if (SEAS[i]->md == md) { k[0] = SEAS[i]->pk; k[1] = SEAS[i]->pt; k[2] = SEAS[i]->ps; return 1; } return 0; }
+double sea_clock(void) { return nSEAS ? SEAS[0]->t : 0; }
 int sea_waters(double (*w)[9], const Model3 **md, int max) {   /* 물 목록 (맑기 · 물속 안개 · 그림) — flu_waters 뒤에 붙음 */
     int n = 0;
     for (int q = 0; q < nSEAS && n < max; q++) {
@@ -192,18 +210,21 @@ static void seaSplash(const Sea *S, Obj *o, const double *c, const double *ah, d
     M3 *m = o->m3; double wy = sea_wave_at(S, c[0], c[2]), bot = c[1] - ah[1], top = c[1] + ah[1], *v = m->bvel;
     int in = bot < wy, was = m->bspl > 0; m->bspl = in ? 1 : 0;
     double sz = fmax(ah[0], ah[2]); if (sz > 20) sz = 20;
+    if (TRA_QLT >= 1 && in && top > wy - 0.25 - 0.5 * ah[1]) {   /* 수면 가까이에서 움직이는 몸: 간 만큼 (제자리에서 휘저으면 0.22 초마다) 자국 하나 */
+        double spin = sqrt(dot3g(m->bw, m->bw)) * sz, sp = hypot(v[0], v[2]) + 0.7 * fabs(v[1]) + 0.6 * spin, r = 0.75 * sz + 0.18, d = hypot(c[0] - m->wkx, c[2] - m->wkz);
+        if (sp > 0.35 && (d > 0.55 * r || WKT - m->wkt > 0.22 || m->wkt > WKT)) { m->wkx = c[0]; m->wkz = c[2]; m->wkt = WKT; wkAdd(S, c[0], c[2], r * (!was && v[1] < -1.5 ? 1.7 : 1), fmin(1, 0.22 + sp / 4)); } }
     if (in && !was && v[1] < -1.5) {   /* 들어감: 빠르기 · 크기만큼 */
         double spd = fmin(25, 0.45 * -v[1] + 1), p[3] = {c[0], wy, c[2]}; int n = (int)fmin(260, 18 + 9 * -v[1] * sqrt(sz + 0.2));
         seaPuff(S, p, v, spd, sz + 0.3, n, 0.55); if (ENVON("JDH_SPLDBG")) fprintf(stderr, "[splash] %s n %d v %.2f t %.0f\n", o->id, n, v[1], perf_now());
     } else if (in && top > wy - 0.05) {   /* 물 위를 지남: 옆 빠르기 3 넘으면 물살 (초당 빠르기 × 6 개) */
-        double vh = hypot(v[0], v[2]); if (vh > 3) { double want = vh * 6 * h * (0.5 + sz); int n = (int)want; if (seaRnd() < want - n) n++;
+        double vh = hypot(v[0], v[2]), v0_ = TRA_QLT >= 3 ? 0.7 : TRA_QLT == 2 ? 1.2 : 3; if (vh > v0_) { double want = (TRA_QLT >= 2 ? (vh - v0_) * 9 + 1 : vh * 6) * h * (0.5 + sz); int n = (int)want; if (seaRnd() < want - n) n++;
             if (n) { double p[3] = {c[0] - v[0] / vh * ah[0], wy, c[2] - v[2] / vh * ah[2]}, v0[3] = {0, 0, 0}; seaPuff(S, p, v0, fmin(8, 0.25 * vh + 0.8), sz * 0.6 + 0.2, n, 0.7); } }
     }
 }
 static void seaForces(Obj **B, int nb, double h) {   /* jook.setFloat: 몸 아래 3 × 3 점의 물 높이로 부력 (기울임 포함) + 물 저항 */
     if (!nSEAS) return; double g = BOX_G * boxGrav;
     for (int j = 0; j < nb; j++) {
-        Obj *o = B[j]; M3 *m = o->m3; if (m->gpar || m->btrig || bodyInvM(o) == 0) continue;
+        Obj *o = B[j]; M3 *m = o->m3; if (m->btrig) continue; int fixd = m->gpar || bodyInvM(o) == 0; if (fixd && !m->gpar && !m->bkin) continue;
         double c[3], R[9]; bodyC(o, c); bodyR(o, R); int ball = m->body == 2; double hx[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2};
         double ah[3]; for (int a = 0; a < 3; a++) ah[a] = ball ? m->brad : fabs(R[3 * a]) * hx[0] + fabs(R[3 * a + 1]) * hx[1] + fabs(R[3 * a + 2]) * hx[2];
         Sea *S = NULL; for (int i = 0; i < nSEAS && !S; i++) { Sea *T = SEAS[i]; Obj *so = obj_get(T->id); if (!so || so->dead || so->off) continue;
@@ -211,7 +232,7 @@ static void seaForces(Obj **B, int nb, double h) {   /* jook.setFloat: 몸 아�
             if (c[1] - ah[1] < T->lv + T->wh + 1) S = T; }
         if (!S) { m->bspl = 0; continue; }
         if (SEA_SPLASH) seaSplash(S, o, c, ah, h);
-        if (!(m->bflt > 0)) continue;
+        if (fixd || !(m->bflt > 0)) continue;
         int N = ball ? 1 : 3; double fr = 0, tq[3] = {0, 0, 0}, wsum = 0;
         for (int b = 0; b < N; b++) for (int a = 0; a < N; a++) {
             double l[3] = {N > 1 ? (a - 1) * hx[0] * 0.8 : 0, 0, N > 1 ? (b - 1) * hx[2] * 0.8 : 0}, r[3]; mvR(R, l, r);
@@ -243,6 +264,15 @@ static int seaCall(Node *c, Env *env, const char *n) {
         if (lake) { Sea *S = seaOf(in); if (S && !S->msk) RT(c->args.v[1], "그 자리에는 수면 (%g) 보다 낮은 지형이 없습니다 — 지형 위 낮은 곳을 가운데로 주십시오", lv); }
         return S_OK;
     }
+    if (IS("setQuality")) {   /* tra.setQuality(0 ~ 3) — 바다 · 호수의 물빛 단계 */
+        int k = (int)numArg(c->args.v[0], env); if (k < 0 || k > 3) RT(c->args.v[0], "품질은 0 ~ 3 입니다 (받은 값: %d)", k); TRA_QLT = k; redraw(); return S_OK; }
+    if (IS("setWaterPattern")) {   /* tra.setWaterPattern("id", 세기, 크기, 빠르기) — 수면의 빛 그물 (tra.setQuality 2 이상에서 보임) */
+        const char *in = jb_in(idArg(c, 0, env)); Sea *S = seaOf(in); if (!S) RT(c->args.v[0], "'%s' 은(는) 바다 · 호수가 아닙니다 (tra.setSea · tra.setLake 로 먼저 만드십시오)", in);
+        double k = numArg(c->args.v[1], env), sz = numArg(c->args.v[2], env), v = numArg(c->args.v[3], env);
+        if (!(k >= 0 && k <= 3)) RT(c->args.v[1], "무늬 세기는 0 ~ 3 입니다 (0 = 없음 · 받은 값: %g)", k);
+        if (!(sz >= 0.1 && sz <= 200)) RT(c->args.v[2], "무늬 크기는 0.1 ~ 200 입니다 (그물 한 칸의 너비 · 받은 값: %g)", sz);
+        if (!(v >= 0 && v <= 20)) RT(c->args.v[3], "무늬 빠르기는 0 ~ 20 입니다 (0 = 멈춤 · 1 = 보통 · 받은 값: %g)", v);
+        S->pk = k; S->ps = sz; S->pv = v; redraw(); return S_OK; }
     if (IS("AutoMipMap")) { SEA_AUTOMIP = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* tra.AutoMipMap(bit) — 바다 · 호수 물결: 가까운 곳은 자세히 · 먼 곳은 화면에서 너무 잘게 보이는 짧은 파부터 지움 (처음 켬) */
     if (IS("setSplash")) { SEA_SPLASH = numArg(c->args.v[0], env) != 0; return S_OK; }   /* tra.setSplash(bit) — 바다 · 호수의 물 튀김 (몸이 들어갈 때 물보라 · 빠르게 지날 때 물살 · 처음 켬) */
     if (IS("setLakeAuto")) { LAKE_AUTO = numArg(c->args.v[0], env) != 0; return S_OK; }   /* tra.setLakeAuto(bit) — 지형이 바뀌면 호수를 저절로 다시 채움 (처음 켬) */
@@ -265,6 +295,28 @@ static int seaCall(Node *c, Env *env, const char *n) {
         v_free(&v); S->wh = H; S->ws = sp; S->wr = rg; S->wd[0] = d[0]; S->wd[1] = d[1]; seaWaves(S); seaMesh(S); redraw(); return S_OK;
     }
     return -1;
+}
+static int soakSea(Obj *o) {   /* 몸이 바다 · 호수에 닿아 있음 (몸의 바닥이 그 자리 수면보다 아래) */
+    if (o->m3->body == 3 || o->m3->body == 4) { if (o->m3->body == 3) FOR_OBJ(p) if (p->kind == OK_M3D && p->m3 && p->m3->gpar == o && p->m3->body && soakSea(p)) return 1; return 0; }
+    M3 *m = o->m3; double c[3], R[9]; bodyC(o, c); bodyR(o, R); int ball = m->body == 2; double hx[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2}, ay = ball ? m->brad : fabs(R[3]) * hx[0] + fabs(R[4]) * hx[1] + fabs(R[5]) * hx[2];
+    for (int i = 0; i < nSEAS; i++) { Sea *S = SEAS[i]; Obj *so = obj_get(S->id); if (!so || so->dead || so->off || c[1] - ay > S->lv + S->wh + 0.05) continue;
+        if (S->lake) { if (!S->msk || c[0] < S->bb[0] || c[0] >= S->bb[1] || c[2] < S->bb[2] || c[2] >= S->bb[3]) continue; int a = (int)((c[0] - S->mx0) / (S->mc * S->bs)), b = (int)((c[2] - S->mz0) / (S->mc * S->bs)); if (a < 0 || b < 0 || a >= S->bw || b >= S->bh || !S->msk[a + b * S->bw]) continue; }
+        double dep; seaDepthK(S, c[0], c[2], &dep); if (dep > 0 && c[1] - ay < sea_wave_at(S, c[0], c[2])) return 1; }
+    return 0;
+}
+static int soakFlu(Obj *o) {   /* 몸이 Fluwery 액체에 닿아 있음: 입자 (간격의 0.7 배 안) · 높이장 (몸의 바닥이 수면보다 아래) */
+    if (o->m3->body == 3 || o->m3->body == 4) { if (o->m3->body == 3) FOR_OBJ(p) if (p->kind == OK_M3D && p->m3 && p->m3->gpar == o && p->m3->body && soakFlu(p)) return 1; return 0; }
+    M3 *m = o->m3; double c[3], R[9]; bodyC(o, c); bodyR(o, R); int ball = m->body == 2; double hx[3] = {m->bsize[0] / 2, m->bsize[1] / 2, m->bsize[2] / 2}, ay = ball ? m->brad : fabs(R[3]) * hx[0] + fabs(R[4]) * hx[1] + fabs(R[5]) * hx[2];
+    for (int q = 0; q < nFLS; q++) { Flu *F = FLS[q]; Obj *fo = obj_get(F->id); if (!fo || fo->dead || fo->off) continue; double g = 0.7 * F->sp;
+        for (int i = 0; i < F->n; i++) { double d[3] = {F->x[i * 3] - c[0], F->x[i * 3 + 1] - c[1], F->x[i * 3 + 2] - c[2]}, l[3];
+            if (ball) { if (dot3g(d, d) < (m->brad + g) * (m->brad + g)) return 1; continue; } mvRT(R, d, l); if (fabs(l[0]) < hx[0] + g && fabs(l[1]) < hx[1] + g && fabs(l[2]) < hx[2] + g) return 1; }
+        if (F->emode == FM_PART || F->fw <= 0 || F->fd <= 0 || F->vol <= 0 || c[0] < F->fx0 || c[0] > F->fx0 + F->fw || c[2] < F->fz0 || c[2] > F->fz0 + F->fd) continue;
+        double lv = F->emode == FM_HEIGHT && F->hh ? F->y0 + flhS(F, c[0], c[2]) + F->hg : flhLevel(F); if (lv > F->y0 + 1e-4 && c[1] - ay < lv && c[1] + ay > F->y0) return 1; }
+    return 0;
+}
+Value soak_query(Node *e, Env *env, int flu) {   /* tra.isColSoaked("id") · fl.isColSoaked("id") → bit */
+    char *id = strArg(e->args.v[0], env); Obj *o = obj_get(jb_in(id)); if (o && !o->dead && (o->kind != OK_M3D || !o->m3 || !o->m3->body)) RT(e, "'%s' 에 jook 몸이 없습니다 (jook.setBox · setBall 로 먼저 붙이십시오)", id); free(id);
+    return v_num(o && !o->dead && !o->off && (flu ? soakFlu(o) : soakSea(o)));
 }
 Value sea_query(Node *e, Env *env) {   /* tra.waveAt("id", [x, z]) */
     char *id = strArg(e->args.v[0], env); Sea *S = seaOf(jb_in(id)); free(id); double xz[2]; mat12(e->args.v[1], env, xz);

@@ -17,7 +17,7 @@ static int scatMipCmd(Node *c, Env *env);
 static int seaCall(Node *c, Env *env, const char *n);
 static int terCall(Node *c, Env *env, const char *n) {
     needObj(c);
-    if (IS("setSea") || IS("setLake") || IS("setWave") || IS("setSplash") || IS("AutoMipMap") || IS("setLakeAuto") || IS("refillLake") || IS("setLakeLevel")) return seaCall(c, env, n);
+    if (IS("setQuality") || IS("setWaterPattern") || IS("setSea") || IS("setLake") || IS("setWave") || IS("setSplash") || IS("AutoMipMap") || IS("setLakeAuto") || IS("refillLake") || IS("setLakeLevel")) return seaCall(c, env, n);
     if (IS("setPoliageMipmap")) return scatMipCmd(c, env);
     if (IS("setPoliage") || IS("setPoliagePoint")) return polCall(c, env, n);
     if (IS("setSun") || IS("setMoon")) {   /* 하늘 · 시간대: 각도 (0 = 동쪽 지평선 · 90 = 가장 높이 · 180 = 서쪽 · 그 너머 = 지평선 아래) · 원반 반지름 (각도) · 빛 세기 · 그림 (없어도 됨) · 비우면 없앰 */
@@ -275,7 +275,7 @@ static Obj *scatPut(Node *c, TerScat *S, Terra *T, double x, double z, double k,
         int b = 0; double k = 1, y = 0;
         if (S->builtin) { double u1 = scUni(rs), u2 = scUni(rs); int kb = (int)(u1 * SCB_K), yb = (int)(u2 * SCB_Y); if (kb >= SCB_K) kb = SCB_K - 1; if (yb >= SCB_Y) yb = SCB_Y - 1;
             b = kb * SCB_Y + yb; k = 0.82 + 0.36 * (kb + 0.5) / SCB_K; y = (yb + 0.5) / SCB_Y - 0.5; }
-        o->m3->vf = scatFaces(S, b, k, y, c);
+        o->m3->vf = scatFaces(S, b, k, y, c); o->m3->nvf = S->md->np;   /* 먼 모델은 부분이 더 많을 수 있어 개수를 같이 둠 */
     } else if (S->tmpl) {   /* 본뜬 모델의 면 색 · 투명도 · 텍스쳐 */
         Obj *t = obj_get(S->tmpl);
         if (t && t->m3) for (int p = 0; p < o->m3->nf && p < t->m3->nf; p++) {
@@ -755,6 +755,7 @@ Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y 
         for (int i = 0; C && i < C->nrooms; i++) { Value m = v_mat(1, 3); for (int a = 0; a < 3; a++) m.u.m->d[a] = C->rooms[i][off + a]; list_push(L.u.l, m); }
         return L;
     }
+    if (!strcmp(e->name, "isColSoaked")) { extern Value soak_query(Node *e, Env *env, int flu); return soak_query(e, env, 0); }
     if (!strcmp(e->name, "waveAt")) { extern Value sea_query(Node *e, Env *env); return sea_query(e, env); }
     if (!strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */
         char *id = strArg(e->args.v[0], env); Cave *C = cave_of(jb_in(id)); free(id); double p[3]; mat13(e->args.v[1], env, p);

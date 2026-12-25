@@ -184,7 +184,7 @@ VLine VLN[VLN_MAX]; int nVLN;
 int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
 static const char *imgPathOf(const char *s);
-OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND, OPX_HDR, OPX_TONE; double OPX_TR = 1, OPX_EXPO = 1;
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV = 1, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; double OPX_TR = 1, OPX_EXPO = 1;
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
@@ -310,6 +310,9 @@ static int opxCall(Node *c, Env *env, const char *n) {
     }
     if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
     if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */
+    if (IS("setShadowLevel")) {   /* opx.setShadowLevel(1 ~ 3) — 해 그림자 품질: 1 두 장 (기본) · 2 거리별 세 장 (멀리까지) · 3 거기에 멀어질수록 번지는 가장자리 */
+        int k = (int)numArg(c->args.v[0], env); if (k < 1 || k > 3) RT(c->args.v[0], "그림자 품질은 1 ~ 3 입니다 (받은 값: %d)", k); OPX_SHLV = k; OPX_VER++; redraw(); return S_OK; }
+    if (IS("setLightShadow")) { OPX_LSH = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setLightShadow(bit) — 카메라에 가까운 점광 · 원뿔 빛 네 개까지 그림자 (GPU 그리기 · 빛을 화소마다 셈함) */
     if (IS("setBloom")) { OPX_BLOOM = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setBloom(bit) — 밝은 곳이 둘레로 번짐 (블룸) */
     if (IS("setShader")) { OPX_SHADER = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShader(bit) — 사실적 빛 (사실적 투명 · 굴절 · 금속 반사 · 거울 · 화소 빛) 켜기 · 끄기 (기본 1) · 끄면 보통 반투명 · 보통 색 */
     if (IS("setPixeLight")) { OPX_PX = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* 1 = 해 · optix 빛을 화소마다 (GPU 그리기 · 그림자 광선을 켜면 그 빛은 꼭짓점 그대로) */
@@ -383,7 +386,8 @@ static int yunCall(Node *c, Env *env, const char *n) {
     return S_OK;
 }
 static void wlTick(void); static void seaTick(void);
-void gfx_oje_tick(void) { if (!anyOje) return; wlTick(); seaTick(); t3Step(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* 바람에 흔들리는 풀은 늘 다시 그림 */
+static void skTick(void);
+void gfx_oje_tick(void) { if (!anyOje) return; wlTick(); seaTick(); t3Step(); skTick(); ojeDrag(); yunStep(); boxStep(); for (int t = 0; t < nTERS; t++) if (TERS[t]->ng && TERS[t]->gwk > 0 && TERS[t]->o && !TERS[t]->o->dead) { redraw(); break; } }   /* 바람에 흔들리는 풀은 늘 다시 그림 */
 /* 모델 파일 읽기 (경로마다 한 번 · setModel · Terra 흩뿌리기가 같이 씀) */
 static HM ojeModels;
 static Model3 *modelFile(Node *c, Node *arg, const char *path) {
@@ -414,7 +418,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
     camName(id, c);
     Obj *old = obj_get(id);
     if (old && old->kind != OK_M3D) RT(c, "'%s' 은(는) 이미 3D 모델이 아닌 오브젝트입니다", id);
-    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md; if (md->leafy) no->m3->smo = 1;   /* 현실적인 나무: 둥근 수관 음영 */
+    Obj *no = obj_new(id, OK_M3D); no->m3 = jb_calloc(sizeof(M3)); no->m3->model = md; if (md->leafy || md->sk) no->m3->smo = 1; if (old && old->m3 && old->m3->sa && old->m3->sa->md == md) { no->m3->sa = old->m3->sa; old->m3->sa = NULL; no->m3->smo = old->m3->smo; }   /* 뼈 자세는 같은 모델이면 이어감 */   /* 현실적인 나무: 둥근 수관 음영 */
     no->pos[0] = pos[0]; no->pos[1] = pos[1]; no->m3->z = pos[2]; no->scale[0] = size[0]; no->scale[1] = size[1]; no->m3->sz = size[2];
     strcpy(no->color, color);
     if (old && old->m3) {   /* 같은 id 로 다시 만들어도 돌림 · jook 몸은 그대로 */

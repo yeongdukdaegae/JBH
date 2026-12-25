@@ -391,6 +391,7 @@ void gfx_gc(void) {
     FOR_OBJ(o) if (!o->dead && o->rc && o->frz > 0) { rd_obj_gone(o); o->frz = 0; }   /* 지난 그림에서 화면 밖이던 것 (다시 보이면 그때 만듦) */
     rd_gc_caches();
 }
+static void saFree(SkAnim *A);
 void gfx_reap(void) {
     if (!nGrave) return;
     int w_ = 0, freed = 0;
@@ -406,7 +407,7 @@ void gfx_reap(void) {
         if (o->inb) inbGone(o);
         if (o->tbl) tblFree(o);
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
-        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); saFree(m->sa); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }

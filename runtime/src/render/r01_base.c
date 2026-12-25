@@ -319,6 +319,9 @@ static void drawLineMask(float *m, int W, int H, const char *t, double px, doubl
 }
 static void hexRGB(const char *h, int *r, int *g, int *b) {
     const char *x = h[0] == '#' ? h + 1 : h; char t[7];
+    { unsigned v = 0; int k = 0; for (; k < 6; k++) { unsigned c = (unsigned char)x[k], d = c - '0'; if (d > 9) { d = (c | 32) - 'a'; if (d > 5) break; d += 10; } v = v << 4 | d; }   /* 여섯 자리 = 바로 (물은 꼭짓점마다 부름) */
+      if (k == 3 && !x[3]) { *r = (v >> 8 & 15) * 17; *g = (v >> 4 & 15) * 17; *b = (v & 15) * 17; return; }
+      if (k == 6) { *r = v >> 16 & 255; *g = v >> 8 & 255; *b = v & 255; return; } }
     if (strlen(x) == 3) { t[0] = t[1] = x[0]; t[2] = t[3] = x[1]; t[4] = t[5] = x[2]; t[6] = 0; } else snprintf(t, sizeof t, "%s", x);
     long n = strtol(t, NULL, 16); *r = n >> 16 & 255; *g = n >> 8 & 255; *b = n & 255;
 }
@@ -387,7 +390,7 @@ static void sdlStart(void) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) { fprintf(stderr, "화면을 열 수 없습니다: %s\n", SDL_GetError()); _exit(1); }
 }
 /* 창은 메인 스레드에서만 만들고 그림 (OpenGL 등은 스레드에 묶임) — rd_open 은 표시만 하고 다음 rd_poll 에서 만듦 */
-static int GLON; static int glInit(void);   /* GLManager: 이 창의 3D 를 OpenGL 로 (glInit 이 성공했을 때만) */
+static int GLON; int rd_gl_on(void) { return GLON; } static int glInit(void);   /* GLManager: 이 창의 3D 를 OpenGL 로 (glInit 이 성공했을 때만) */
 static volatile int wantOpen;
 int rd_open(void) { if (!opened) { opened = 1; wantOpen = 1; } return 1; }
 #ifndef JB_WASM
@@ -539,21 +542,26 @@ static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
     unsigned char *p = jb_alloc(n * 4), *m = jb_alloc(n), *m2 = jb_alloc(n); memcpy(p, src, n * 4);
     double av[3] = {0, 0, 0}, aw = 0;
     for (size_t i = 0; i < n; i++) { m[i] = src[i * 4 + 3] > 8; if (m[i]) { double a = src[i * 4 + 3]; for (int c = 0; c < 3; c++) av[c] += src[i * 4 + c] * a; aw += a; } }
-    for (int it = 0; it < 16; it++) {
-        int ch = 0; memcpy(m2, m, n);
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
-            size_t i = (size_t)y * w + x; if (m[i]) continue; int s3[3] = {0, 0, 0}, k = 0;
-            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { int xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; size_t j = (size_t)yy * w + xx; if (!m[j]) continue; for (int c = 0; c < 3; c++) s3[c] += p[j * 4 + c]; k++; }
-            if (k) { for (int c = 0; c < 3; c++) p[i * 4 + c] = (unsigned char)(s3[c] / k); m2[i] = 1; ch = 1; }
-        }
-        memcpy(m, m2, n); if (!ch) break;
+    /* 첫 바퀴만 그림 전체를 훑고 · 그 뒤는 방금 채운 칸의 이웃만 (m2 = 이미 후보에 넣음) — 채운 색은 전체를 훑을 때와 같음 */
+    int *F = jb_alloc(sizeof(int) * n), *F2 = jb_alloc(sizeof(int) * n), nf = 0; memset(m2, 0, n);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { size_t i = (size_t)y * w + x; if (m[i]) continue; int hit = 0;
+        for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h && !hit; yy++) for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++) if (m[(size_t)yy * w + xx]) { hit = 1; break; }
+        if (hit) { F[nf++] = (int)i; m2[i] = 1; } }
+    for (int it = 0; it < 16 && nf; it++) {
+        for (int q = 0; q < nf; q++) { int i = F[q], x = i % w, y = i / w, s3[3] = {0, 0, 0}, k = 0;
+            for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h; yy++) for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++) { size_t t = (size_t)yy * w + xx; if (!m[t]) continue; for (int c = 0; c < 3; c++) s3[c] += p[t * 4 + c]; k++; }
+            if (k) for (int c = 0; c < 3; c++) p[(size_t)i * 4 + c] = (unsigned char)(s3[c] / k); }
+        for (int q = 0; q < nf; q++) m[F[q]] = 1;
+        int nn = 0; for (int q = 0; q < nf; q++) { int i = F[q], x = i % w, y = i / w; for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h; yy++) for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++) { size_t t = (size_t)yy * w + xx; if (!m[t] && !m2[t]) { m2[t] = 1; F2[nn++] = (int)t; } } }
+        int *t = F; F = F2; F2 = t; nf = nn;
     }
+    free(F); free(F2);
     for (size_t i = 0; i < n; i++) if (!m[i]) for (int c = 0; c < 3; c++) p[i * 4 + c] = (unsigned char)(aw > 0 ? av[c] / aw : 128);
     free(m); free(m2); return p;
 }
 #ifndef JB_WASM
 /* 소프트웨어 깊이 버퍼: 3D 삼각형을 CPU 로 칠하려면 텍스쳐 픽셀이 필요 — SDL 텍스쳐는 GPU 에만 있으므로 올릴 때 사본을 둠 (GLManager 가 켜져 있으면 두지 않음) */
-typedef struct { SDL_Texture *t; int w, h; uint32_t *px; } DbMir;
+typedef struct { SDL_Texture *t; int w, h; uint32_t *px; signed char opq; } DbMir;   /* opq = 모든 화소가 불투명한지 (0 모름 · 1 불투명 · -1 비침) */
 static DbMir *DBM; static int DBMcap, DBMn;
 static int DB_ON = -1;   /* -1 = 아직 모름 · JDH_NODEPTH=1 이면 0 */
 static int dbOn(void) { if (DB_ON < 0) DB_ON = getenv("JDH_NODEPTH") ? 0 : 1; return DB_ON && !GLON; }
@@ -577,7 +585,7 @@ static int dbUpd(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) 
     if (t && px && dbOn()) {
         Uint32 f; int a, w, h;
         if (!SDL_QueryTexture(t, &f, &a, &w, &h) && f == SDL_PIXELFORMAT_ABGR8888 && w > 0 && h > 0) {
-            DbMir *m = dbSlot(t);
+            DbMir *m = dbSlot(t); m->opq = 0;
             if (!m->px || m->w != w || m->h != h) { free(m->px); m->px = jb_calloc((size_t)w * h * 4); m->w = w; m->h = h; }
             int x0 = rc ? rc->x : 0, y0 = rc ? rc->y : 0, rw = rc ? rc->w : w, rh = rc ? rc->h : h;
             if (x0 >= 0 && y0 >= 0 && x0 + rw <= w && y0 + rh <= h)
@@ -616,7 +624,7 @@ static SDL_Texture *imgTexUp(Img *im) {
     int M = im->w > im->h ? im->w : im->h, k = M > 0 ? 2048 / M : 1; if (k > 8) k = 8;
     if (k <= 1) { SDL_Texture *t = imgTex(im); if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); return t; }
     int W = im->w * k, H = im->h * k; uint32_t *p = jb_alloc((size_t)W * H * 4); unsigned char *bl = rgbBleed(im->px, im->w, im->h); const uint32_t *s0 = (const uint32_t *)(bl ? bl : im->px);
-    for (int y = 0; y < H; y++) { const uint32_t *row = s0 + (size_t)(y / k) * im->w; uint32_t *d = p + (size_t)y * W; for (int x = 0; x < W; x++) d[x] = row[x / k]; }
+    for (int y = 0; y < im->h; y++) { const uint32_t *row = s0 + (size_t)y * im->w; uint32_t *d = p + (size_t)y * k * W, *e = d; for (int x = 0; x < im->w; x++) { uint32_t c = row[x]; for (int q = 0; q < k; q++) *e++ = c; } for (int q = 1; q < k; q++) memcpy(d + (size_t)q * W, d, (size_t)W * 4); }
     im->up = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
     if (im->up) { SDL_UpdateTexture(im->up, NULL, p, W * 4); SDL_SetTextureBlendMode(im->up, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(im->up, SDL_ScaleModeLinear); }
     free(p); free(bl); return im->up;

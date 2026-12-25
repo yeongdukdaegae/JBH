@@ -140,7 +140,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         return;
     }
     case N_OASSIGN: {
-        Node *tg = s->a;
+        Node *tg = s->a; if (tg->k == N_OBJPROP && tg->key >= K_ANIM && tg->id) animVar(tg);
         if (tg->k == N_OBJVAR) {
             int i = ex(tg, sc, ns);
             if (isL(i) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = i == TY_COMPOUND; }
@@ -154,7 +154,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         ex(tg, sc, ns);
         int t = ex(s->expr, sc, ns);
         char on[160]; if (tg->id) snprintf(on, sizeof on, "obj.%s.%s", tg->id, tg->prop); else snprintf(on, sizeof on, "obj.%s", tg->prop);
-        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE || tg->key == K_WPC || (tg->key >= K_COLOID && tg->key <= K_COLPZ)) E(s, "%s 은(는) 읽기 전용입니다", on);
+        if (tg->key == K_TRIGID || tg->key == K_ISCOL || tg->key == K_COLID || tg->key == K_ANGLE || tg->key == K_WPC || tg->key == K_ANIM || tg->key == K_ANIMEND || (tg->key >= K_COLOID && tg->key <= K_COLPZ)) E(s, "%s 은(는) 읽기 전용입니다", on);
         if (tg->key == K_ZPOS || tg->key == K_ZSCALE || tg->key == K_ZVEL || (tg->key >= K_ROTX && tg->key <= K_ROTZ)) { if (!fit(s->expr, t, TY_FLOAT)) E(s->expr, "%s 에는 수를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); return; }
         if (tg->key == K_ISTRIG || tg->key == K_WSQ || tg->key == K_WSB || tg->key == K_WDF) { if (!fit(s->expr, t, TY_BIT)) E(s->expr, "%s 에는 bit(0 · 1)를 넣습니다 (받은 형식: %s)", on, tyTxt(t, s->expr)); }
         else if (tg->key == K_COLOR) colorCheck(s->expr, t, on);

@@ -967,7 +967,8 @@ typedef struct { char **path; int n; } PList;
 /* 게임에 넣지 않는 파일: 같은 프로젝트의 서버 쪽 (server.js · server.py · 도우미 · .bat) — 게임 (EXE · HTML · APK) 은 JB 만 돌림 */
 static int KEEP_SRV;   /* node · python · php 서버 EXE: 서버 쪽 파일도 넣음 (실행기가 풀어서 node · python · php 로 돌림) */
 static int KEEP_PY;    /* Use python: .py 는 게임 코드 (실행기 안의 파이썬이 돌림) */
-static char *PY_BUNDLE;   /* build exe: SDK 의 python/ 을 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
+static char *PY_BUNDLE;   /* build exe: SDK 의 python/ (Windows) · python-unix/ (리눅스 · 맥) 를 "__python/…" 로 같이 붙임 (실행기가 처음 실행 때 <EXE 이름>_data/python 에 풂) */
+static const char *PY_SUB[4];   /* 그 가운데 넣을 폴더 (python-unix: common + 대상 CPU) · 없으면 전부 */
 static int KEEP_JS; static PList JS_MODS;   /* JS 하위 언어: Use js · 흐름 .js · 그 파일들이 import 하는 .js — 이것만 게임에 들어감 */
 static int codeUsesJs(const char *pd); static void jsModules(const char *pd, PList *out);
 static int jsIsMod(const char *rel) { for (int i = 0; i < JS_MODS.n; i++) if (!strcmp(JS_MODS.path[i], rel)) return 1; return 0; }
@@ -1021,7 +1022,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && (inServeDir(r2) || !srvSide(e->d_name, r2)) && !isElf(f2)) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && (inServeDir(r2) || !srvSide(e->d_name, r2)) && !(isElf(f2) && strncmp(r2, "lib/site/", 9))) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -1049,7 +1050,7 @@ static void appendPayload(const char *exe, const char *root) {
       free(js.path); }
     projScan(root, "", &pl);
     int nproj = pl.n;
-    if (PY_BUNDLE) { PList py = { NULL, 0 }; rawScan(PY_BUNDLE, "", &py); for (int i = 0; i < py.n; i++) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = fmtdup("__python/%s", py.path[i]); free(py.path[i]); } free(py.path); }
+    if (PY_BUNDLE) { PList py = { NULL, 0 }; if (!PY_SUB[0]) rawScan(PY_BUNDLE, "", &py); for (int k = 0; k < 4 && PY_SUB[k]; k++) rawScan(PY_BUNDLE, PY_SUB[k], &py); for (int i = 0; i < py.n; i++) { pl.path = realloc(pl.path, sizeof(char*) * (pl.n + 1)); pl.path[pl.n++] = fmtdup("__python/%s", py.path[i]); free(py.path[i]); } free(py.path); }
     qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     FILE *f = fopen(exe, "ab"); if (!f) die("실행 파일에 프로젝트를 붙일 수 없습니다: %s", exe);
     fseek(f, 0, SEEK_END); long start = ftell(f);
@@ -1761,6 +1762,14 @@ static void macPackage(const char *pd, const char *rt, const char *bin, const ch
     }
     free(name); free(bd); free(app); free(mo); free(re); free(fw); free(exe); free(pl); free(sdl); free(fsdl); free(fwd); free(fpl); free(spl); free(bid); free(ver); free(ip); free(ipf);
 }
+/* 리눅스 · 맥 파이썬 묶음 (sdk/python-unix/ · tools/pybundle.py) 안의 대상 폴더 이름 — 실행기 (py.c 의 JB_PYTARGET) 와 같음 */
+static const char *pyTargetDir(int t) { return t == TG_LINUX_ARM64 ? "linux-arm64" : t == TG_LINUX_X64 ? "linux-x64" : t == TG_MAC_X64 ? "mac-x64" : "mac-arm64"; }
+static int PY_MISS;
+static void pyBundleSet(char *dir) {
+    PY_BUNDLE = dir; for (int i = 0; i < 4; i++) PY_SUB[i] = NULL;
+    if (TARGET == TG_WIN) return;
+    PY_SUB[0] = "common"; PY_SUB[1] = pyTargetDir(TARGET == TG_MAC ? TG_MAC_ARM64 : TARGET); if (TARGET == TG_MAC) PY_SUB[2] = "mac-x64";
+}
 static int hasBytes(const unsigned char *b, size_t n, const char *k) { size_t m = strlen(k); for (size_t i = 0; i + m <= n; i++) if (b[i] == (unsigned char)k[0] && !memcmp(b + i, k, m)) return 1; return 0; }
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
@@ -1773,6 +1782,11 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         MAC_SLICE = 0; TARGET = TG_MAC;
         macFat(a, x, u);
         const char *ra = getenv("JDH_RUNTIME"); char *sdk0 = sdkDir(); char *rt0 = ra && *ra ? xdup(ra) : fmtdup("%s/runtime", sdk0 ? sdk0 : ".");
+        if (codeUsesPython(pd)) {
+            char *pyd = fmtdup("%s/python-unix", sdk0 ? sdk0 : "."), *z = fmtdup("%s/common/lib/python313.zip", pyd), *t1 = fmtdup("%s/mac-arm64", pyd), *t2 = fmtdup("%s/mac-x64", pyd);
+            if (isFile(z) && isDir(t1) && isDir(t2)) { pyBundleSet(pyd); printf("  Use python — SDK 의 파이썬 (arm64 + x64) 을 앱에 같이 넣습니다\n"); }
+            free(z); free(t1); free(t2);
+        }
         char *nm = projName(pd), *o = outArg ? xdup(outArg) : fmtdup("%s/%s-mac.zip", pd, nm);
         macPackage(pd, rt0, u, o);
         free(a); free(x); free(u); free(bdm); free(nm); free(o); free(rt0); return 0;
@@ -1803,11 +1817,12 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         pyModules(pd, &PY_MODS); KEEP_PY = 1;
         printf("  Use python — 모듈 %d 개 (Use 한 .py + import 하는 프로젝트 .py) 만 넣습니다 · 그 밖의 .py (서버 쪽 등) 는 넣지 않음\n", PY_MODS.n);
         for (int i = 0; i < PY_MODS.n; i++) printf("    · %s\n", PY_MODS.path[i]);
-        char *pyd = fmtdup("%s/python", sdk);
-        if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
-        else if (IS_MAC(TARGET)) printf("  Use python — 맥 실행 파일은 그 맥의 파이썬 (libpython3 · python.org 또는 Homebrew) 을 씁니다\n");
-        else if (TARGET != TG_WIN) printf("  Use python — 리눅스 실행 파일은 그 PC 의 파이썬 (libpython3) 을 씁니다\n");
-        else if (!base) { PY_BUNDLE = pyd; printf("  Use python — SDK 의 파이썬을 EXE 에 같이 넣습니다\n"); }
+        char *pyd = fmtdup("%s/%s", sdk, TARGET == TG_WIN ? "python" : "python-unix");
+        if (TARGET != TG_WIN) { char *z = fmtdup("%s/common/lib/python313.zip", pyd), *t = fmtdup("%s/%s", pyd, pyTargetDir(TARGET)); if (!isFile(z) || !isDir(t)) { free(pyd); pyd = fmtdup("%s/python-unix/%s", sdk, pyTargetDir(TARGET)); PY_MISS = 1; } free(z); free(t); }
+        if (PY_MISS) printf("  ⚠ 같이 넣을 파이썬이 없어 (%s) 실행하는 PC 에 깔린 파이썬 (libpython3) 을 씁니다 — JDH 를 다시 설치하면 넣을 수 있습니다\n", pyd);
+        else if (!isDir(pyd)) printf("  ⚠ 파이썬이 없어 (%s) Use python 이 실행 때 「파이썬을 찾지 못했습니다」 오류가 납니다 — JDH 를 다시 설치해 주세요\n", pyd);
+        else if (MAC_SLICE) { }   /* 파이썬은 .app 을 묶을 때 (두 CPU 것 모두) */
+        else if (!base) { pyBundleSet(pyd); printf("  Use python — SDK 의 파이썬을 실행 파일에 같이 넣습니다\n"); }
         else {
 #ifdef _WIN32
             { const char *ph = getenv("JDH_PYHOME"); if (!ph || !*ph) { char *e = fmtdup("JDH_PYHOME=%s", pyd); _putenv(e); } }   /* 빈 값 = 없음 */
@@ -1944,22 +1959,82 @@ static int pyFlowFile(const char *pd, const char *rel); static int jsFlowFile(co
 /* main 이 JB 가 아닌 서버 (server.js · server.py · server.php) — jdh run 은 node · python · php 로 돌림 · jdh check 는 건너뜀 */
 static const char *nonJbMain(const char *pd, const char *mainArg) {
     const char *m = mainArg ? mainArg : projField(pd, "main");
-    if (m && (endsWith(m, ".py") || endsWith(m, ".js") || endsWith(m, ".mjs"))) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl = pyFlowFile(pd, q) || jsFlowFile(pd, q); free(r); if (fl) return NULL; }   /* JawHelper 를 쓰는 .js 도 */   /* JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
+    if (m && (endsWith(m, ".py") || endsWith(m, ".js") || endsWith(m, ".mjs"))) { char *r = xdup(m); char *q = r; while (q[0] == '.' && q[1] == '/') q += 2; int fl;
+        if (isServerProj(pd)) { char *fp = fmtdup("%s/%s", pd, q), *t = (char *)readAll(fp, NULL); fl = t && strstr(t, "JawHelper"); free(t); free(fp); }   /* 서버 프로젝트 (server.bat · server.sh) 의 .py · .js = 서버 (JawHelper 를 쓰면 게임) */
+        else fl = pyFlowFile(pd, q) || jsFlowFile(pd, q);
+        free(r); if (fl) return NULL; }   /* JawHelper 를 쓰는 .js 도 */   /* JawHelper 를 쓰는 .py = 게임의 시작 파일 (흐름) */
     return m && (endsWith(m, ".js") || endsWith(m, ".mjs") || endsWith(m, ".cjs") || endsWith(m, ".py") || endsWith(m, ".php")) ? m : NULL;
 }
+/* 파이썬 서버를 JDH 의 파이썬으로: 서버와 그것이 import 하는 프로젝트 .py 가 쓰는 모듈이 모두 있으면 그대로 돌리고, 없는 것이 있으면 97 로 끝냄 (→ 그 PC 의 파이썬) */
+static const char *PYSRV =
+"import sys, os, ast, runpy, importlib.util as iu\n"
+"f = sys.argv[1]; root = os.getcwd(); top = os.path.dirname(os.path.abspath(f))\n"
+"sys.path[:0] = [p for p in dict.fromkeys([top, root, os.path.join(root, 'lib', 'site')]) if os.path.isdir(p)]\n"
+"def lacks():\n"
+"    seen, todo = set(), [f]\n"
+"    while todo:\n"
+"        p = todo.pop()\n"
+"        if p in seen: continue\n"
+"        seen.add(p)\n"
+"        try: t = ast.parse(open(p, 'rb').read())\n"
+"        except Exception: continue\n"
+"        for n in ast.walk(t):\n"
+"            for m in ([a.name for a in n.names] if isinstance(n, ast.Import) else [n.module] if isinstance(n, ast.ImportFrom) and n.module and not n.level else []):\n"
+"                m = m.split('.')[0]\n"
+"                if m == 'multiprocessing' and os.name != 'nt': return m\n"
+"                try: s = iu.find_spec(m)\n"
+"                except Exception: s = None\n"
+"                if s is None: return m\n"
+"                o = os.path.abspath(s.origin or '')\n"
+"                if o.endswith('.py') and o.startswith(root + os.sep) and os.sep + 'site' + os.sep not in o: todo.append(o)\n"
+"if not os.environ.pop('JDH_PYSRV_FORCE', ''):\n"
+"    m = lacks()\n"
+"    if m: print('  ' + m + ' — JDH 의 파이썬으로는 쓸 수 없어 이 PC 에 깔린 파이썬으로 돌립니다', flush=True); sys.exit(97)\n"
+"sys.argv = sys.argv[1:]\n"
+"runpy.run_path(f, run_name='__main__')\n";
+static int haveCmd(const char *name);
+/* → 끝난 코드 · -2 = JDH 의 파이썬이 없거나 맞지 않음 */
+static int runPyServer(const char *pd, const char *nj, int force) {
+    char *sdk = sdkDir(); if (!sdk) return -2;
+    char *bd = fmtdup("%s/build/jdh", pd); mkdirs(bd); char *sp = fmtdup("%s/pysrv.py", bd); writeAll(sp, PYSRV, strlen(PYSRV));
+#ifdef _WIN32
+    char *ex = fmtdup("%s/python/python.exe", sdk); if (!isFile(ex)) return -2;
+    for (char *q = ex; *q; q++) if (*q == '/') *q = '\\';
+    _putenv(force ? "JDH_PYSRV_FORCE=1" : "JDH_PYSRV_FORCE="); _putenv("PYTHONUTF8=1");
+    char *cmd = fmtdup("cd /d \"%s\" && \"%s\" -X utf8 build/jdh/pysrv.py \"%s\"", pd, ex, nj);
+#else
+    char *home = homeDir(), *ex = home ? fmtdup("%s/bin/jawbreaker", home) : NULL;
+    char *z = fmtdup("%s/python-unix/common/lib/python313.zip", sdk), *py = fmtdup("%s/python-unix", sdk), ab[4096], ax[4096];
+    if (!ex || !isFile(ex) || !isFile(z) || !realpath(py, ab) || !realpath(ex, ax)) return -2;
+    setenv("JDH_PYHOME", ab, 1); if (force) setenv("JDH_PYSRV_FORCE", "1", 1); else unsetenv("JDH_PYSRV_FORCE");
+    char *cmd = fmtdup("cd \"%s\" && \"%s\" --python build/jdh/pysrv.py \"%s\"", pd, ax, nj);
+#endif
+    int r = run(cmd);
+#ifndef _WIN32
+    unsetenv("JDH_PYHOME"); unsetenv("JDH_PYSRV_FORCE");
+    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
+#endif
+    return r == 97 || r == 96 ? -2 : r;
+}
+static int LOCKED;   /* jdh.lock 이 있는 프로젝트 (lockGate) */
 static int RUN_DEBUG; static char RUN_PASS[1200]; static int RUN_PREVIEW; static int RUN_COMPILE;   /* --compile = 값 함수를 C 로 (컴파일러 1단계) */   /* 미리보기 (--shot · --hide …) = 실행기에 그대로 · 실행 파일은 <이름>-preview.exe (▶ 실행과 안 부딪침) */
 static int cmdRun(const char *projArg, const char *mainArg) {
     const char *pd = projDir(projArg);
     const char *nj = nonJbMain(pd, mainArg);
     if (nj) {   /* node · python · php 서버 프로젝트 */
         int py = endsWith(nj, ".py"), ph = endsWith(nj, ".php");
+        printf("▶ %s %s\n", py ? "python" : ph ? "php" : "node", nj); fflush(stdout);
+        if (py) {
+            int r = runPyServer(pd, nj, LOCKED); if (r != -2) return r;
+            if (LOCKED) die("잠긴 프로젝트의 서버는 JDH 에 든 파이썬으로만 돕니다 — JDH 를 다시 설치해 주세요 (sdk 의 python 이 없습니다)");
+            if (!haveCmd("python3") && !haveCmd("python") && !haveCmd("py")) { r = runPyServer(pd, nj, 1); if (r != -2) return r; }   /* 깔린 파이썬도 없음 → 없는 모듈의 오류를 그대로 보여 줌 */
+        }
 #ifdef _WIN32
         const char *pyx = py && system("where py >nul 2>nul") == 0 ? "py -3" : "python";
         char *cmd = fmtdup("cd /d \"%s\" && %s \"%s\"", pd, py ? pyx : ph ? "php" : "node", nj);
 #else
         char *cmd = fmtdup("cd \"%s\" && %s \"%s\"", pd, py ? "python3" : ph ? "php" : "node", nj);
 #endif
-        printf("▶ %s %s\n", py ? "python" : ph ? "php" : "node", nj); fflush(stdout);
         int r = run(cmd);
 #ifndef _WIN32
         if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
@@ -2251,7 +2326,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -2722,7 +2797,7 @@ static void sha256raw(const unsigned char *p, size_t n, unsigned char out[32]) {
 }
 /* ----- 바이너리 XML (AndroidManifest.xml) ----- */
 typedef struct { const char *name; uint32_t id; int ns; int type; const char *s; uint32_t v; } AxAttr;   /* type: 3 문자열 · 0x10 정수 · 0x11 16진 · 0x12 참거짓 · 1 참조 */
-typedef struct AxEl { const char *name; AxAttr at[8]; int nat; struct AxEl *kid[4]; int nkid; } AxEl;
+typedef struct AxEl { const char *name; AxAttr at[8]; int nat; struct AxEl *kid[6]; int nkid; } AxEl;
 static const char *AX_NS = "http://schemas.android.com/apk/res/android";
 static char *AXS[64]; static int AXN;
 static int axS(const char *s) { for (int i = 0; i < AXN; i++) if (!strcmp(AXS[i], s)) return i; if (AXN >= 64) die("axml: 문자열이 너무 많습니다"); AXS[AXN] = xdup(s); return AXN++; }
@@ -3003,8 +3078,17 @@ static int codeUsesWord(const char *pd, const char *w) {
     return r;
 }
 #define AA(n_, id_, t_, s_, v_) (AxAttr){ n_, id_, 1, t_, s_, v_ }
-static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net) {
-    static AxEl man, sdk, perm, app, act, filt, action, cat;
+static int codeAlerts(const char *pd) {   /* .setAlert( 를 쓰는지 — 알림 권한 · 받는 쪽 (Alert) 을 manifest 에 */
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
+    for (int i = 0; i < pl.n; i++) {
+        if (!r && (endsWith(pl.path[i], ".jb") || endsWith(pl.path[i], ".jbl"))) { char *fp = fmtdup("%s/%s", pd, pl.path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (t && strstr(t, ".setAlert")) r = 1; free(t); }
+        free(pl.path[i]);
+    }
+    free(pl.path); return r;
+}
+static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net, int alert) {
+    static AxEl man, sdk, perm, app, act, filt, action, cat, pn, pb, rcv, rf, ra;
+    memset(&pn, 0, sizeof pn); memset(&pb, 0, sizeof pb); memset(&rcv, 0, sizeof rcv); memset(&rf, 0, sizeof rf); memset(&ra, 0, sizeof ra);
     memset(&man, 0, sizeof man); memset(&sdk, 0, sizeof sdk); memset(&perm, 0, sizeof perm); memset(&app, 0, sizeof app);
     memset(&act, 0, sizeof act); memset(&filt, 0, sizeof filt); memset(&action, 0, sizeof action); memset(&cat, 0, sizeof cat);
     man.name = "manifest"; man.at[0] = AA("versionCode", 0x0101021b, 0x10, NULL, vcode); man.at[1] = AA("versionName", 0x0101021c, 3, vname, 0);
@@ -3012,6 +3096,12 @@ static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const 
     sdk.name = "uses-sdk"; sdk.at[0] = AA("minSdkVersion", 0x0101020c, 0x10, NULL, 24); sdk.at[1] = AA("targetSdkVersion", 0x01010270, 0x10, NULL, 34); sdk.nat = 2;
     man.kid[man.nkid++] = &sdk;
     if (net) { perm.name = "uses-permission"; perm.at[0] = AA("name", 0x01010003, 3, "android.permission.INTERNET", 0); perm.nat = 1; man.kid[man.nkid++] = &perm; }
+    if (alert) {   /* 알림 (Android 13+) · 휴대폰을 다시 켠 뒤 예약 되살리기 */
+        pn.name = pb.name = "uses-permission"; pn.nat = pb.nat = 1; man.kid[man.nkid++] = &pn; man.kid[man.nkid++] = &pb;
+        pn.at[0] = AA("name", 0x01010003, 3, "android.permission.POST_NOTIFICATIONS", 0); pb.at[0] = AA("name", 0x01010003, 3, "android.permission.RECEIVE_BOOT_COMPLETED", 0);
+        rcv.name = "receiver"; rcv.at[0] = AA("name", 0x01010003, 3, "com.jawbreaker.app.Alert", 0); rcv.at[1] = AA("exported", 0x01010010, 0x12, NULL, 0); rcv.nat = 2;
+        rf.name = "intent-filter"; rcv.kid[rcv.nkid++] = &rf; ra.name = "action"; ra.at[0] = AA("name", 0x01010003, 3, "android.intent.action.BOOT_COMPLETED", 0); ra.nat = 1; rf.kid[rf.nkid++] = &ra;
+    }
     app.name = "application"; app.at[0] = AA("label", 0x01010001, 3, label, 0); app.at[1] = AA("icon", 0x01010002, 1, NULL, 0x7f010000);
     app.at[2] = AA("hardwareAccelerated", 0x010102d3, 0x12, NULL, 0xffffffffu); app.at[3] = AA("allowBackup", 0x01010280, 0x12, NULL, 0xffffffffu); app.nat = 4;
     if (net) app.at[app.nat++] = AA("usesCleartextTraffic", 0x010104ec, 0x12, NULL, 0xffffffffu);   /* ws:// · http:// (같은 네트워크의 PC 서버 등) — Android 9 부터는 기본으로 막힘 */
@@ -3019,7 +3109,7 @@ static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const 
     act.name = "activity"; act.at[0] = AA("theme", 0x01010000, 1, NULL, 0x01030007); act.at[1] = AA("name", 0x01010003, 3, "com.jawbreaker.app.MainActivity", 0);
     act.at[2] = AA("exported", 0x01010010, 0x12, NULL, 0xffffffffu); act.at[3] = AA("screenOrientation", 0x0101001e, 0x10, NULL, (uint32_t)orient);
     act.at[4] = AA("configChanges", 0x0101001f, 0x11, NULL, 0x0ff0); act.at[5] = AA("launchMode", 0x0101001d, 0x10, NULL, 2); act.nat = 6;
-    app.kid[app.nkid++] = &act;
+    app.kid[app.nkid++] = &act; if (alert) app.kid[app.nkid++] = &rcv;
     filt.name = "intent-filter"; act.kid[act.nkid++] = &filt;
     action.name = "action"; action.at[0] = AA("name", 0x01010003, 3, "android.intent.action.MAIN", 0); action.nat = 1;
     cat.name = "category"; cat.at[0] = AA("name", 0x01010003, 3, "android.intent.category.LAUNCHER", 0); cat.nat = 1;
@@ -3278,7 +3368,7 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;
     }
     (void)nf; (void)grant;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
-    Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net);
+    Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net, o->html ? o->editor : codeAlerts(pd));
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
     ZEnt e[6] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
                   {"res/drawable/icon.png", icon ? icon : dicon, icon ? iconN : in}, {"assets/index.html", (unsigned char *)html.s, html.n},
@@ -4044,6 +4134,8 @@ static void usage(void) {
          "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
          "  jdh build exe [프로젝트] [-o 파일] [--console]  Windows 실행 파일 만들기 (라이브러리 포함 · --console = 디버그 창 같이)\n"
          "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
+         "  jdh lock [프로젝트]              검수가 끝난 프로젝트를 잠금 (jdh.lock: JDH 판 · 파이썬 꾸러미 · 파일마다 해시) — 하나라도 바뀌면 run · build 를 거절\n"
+         "  jdh verify [프로젝트]            잠근 뒤 바뀐 파일 보기 (그대로면 0 · 바뀌었으면 1)\n"
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
          "  jdh build apk [프로젝트 | --html 파일 [--editor]] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
@@ -4132,6 +4224,131 @@ static void expEnv(void) {
     setenv("JDH_EXPERIMENTAL", on ? "1" : "0", 1);
 #endif
 }
+/* ---------- jdh lock · jdh verify: 검수가 끝난 프로젝트를 잠금 ----------
+ *   jdh.lock = "lock 1" · "jdh <판>" · "python <판>" · "package <이름> <판> <라이선스>" (탭으로 나눔) · "file <sha256> <경로>"
+ *   글자 파일은 줄 끝 (CRLF) 을 LF 로 보고 셈 (git 이 바꿔도 같음) · 다르면 jdh run · build 를 거절 */
+static int lockCode(const char *n) {
+    static const char *E[] = {".jb", ".jbl", ".jbs", ".jbx", ".py", ".pyd", ".pth", ".js", ".mjs", ".cjs", ".ts", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".csproj", ".php", ".bat", ".cmd", ".sh", ".ps1", ".dll", ".so", ".dylib", ".exe", ".wasm", NULL};
+    for (int i = 0; E[i]; i++) if (endsWith(n, E[i])) return 1;
+    return 0;
+}
+static void lockScan(const char *root, const char *rel, const char *name, PList *pl) {
+    char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
+    struct dirent *e;
+    while ((e = readdir(d))) {
+        const char *n = e->d_name; if (n[0] == '.' || endsWith(n, ".pyc") || !strcmp(n, "__pycache__")) continue;
+        char *r2 = *rel ? fmtdup("%s/%s", rel, n) : xdup(n), *f2 = fmtdup("%s/%s", root, r2); int skip = 0;
+        if (!*rel) {   /* 만든 것: build/ · <이름>_data/ · 내보낸 게임 */
+            size_t L = strlen(name);
+            if (!strcmp(n, "build") || !strcmp(n, "jdh.lock") || (endsWith(n, "_data") && isDir(f2))) skip = 1;
+            else if (!strncmp(n, name, L)) { const char *x = n + L; skip = !strcmp(x, ".exe") || !strcmp(x, ".apk") || !strcmp(x, ".html") || !strcmp(x, "-mac.zip") || !strcmp(x, ".app") || (!*x && isElf(f2)); }
+        }
+        if (!skip && (!strncmp(r2, "emulator/", 9) || !strncmp(r2, "recordings/", 11)) && !isDir(f2) && !lockCode(n)) skip = 1;   /* 에디터가 남기는 기록 */
+        if (skip) free(r2);
+        else if (isDir(f2)) { lockScan(root, r2, name, pl); free(r2); }
+        else if (isFile(f2)) { pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2; }
+        else free(r2);
+        free(f2);
+    }
+    closedir(d); free(dir);
+}
+static void lockHash(const char *path, char out[65]) {
+    size_t n = 0; unsigned char *b = readAll(path, &n); if (!b) { strcpy(out, "-"); return; }
+    if (!memchr(b, 0, n)) { size_t o = 0; for (size_t i = 0; i < n; i++) if (!(b[i] == '\r' && i + 1 < n && b[i + 1] == '\n')) b[o++] = b[i]; n = o; }
+    shaMem(b, n, out); free(b);
+}
+static char *pyBundleVer(void) {   /* 같이 넣는 파이썬의 판 (tools/pybundle.py 의 VERSION) */
+    char *sdk = sdkDir(); if (!sdk) return NULL;
+    const char *W[] = {"python-unix/common/VERSION", "python/VERSION", NULL};
+    for (int i = 0; W[i]; i++) { char *p = fmtdup("%s/%s", sdk, W[i]); char *t = (char *)readAll(p, NULL); free(p); if (t) { t[strcspn(t, "\r\n")] = 0; return t; } }
+    return NULL;
+}
+typedef struct { char *name, *ver, *lic; } PyPkg;
+static int cmpPkg(const void *a, const void *b) { return strcmp(((const PyPkg *)a)->name, ((const PyPkg *)b)->name); }
+static PyPkg *pyPkgs(const PList *pl, const char *pd, int *cnt) {   /* lib/site 의 꾸러미 이름 · 판 · 라이선스 (dist-info/METADATA) */
+    PyPkg *v = NULL; int n = 0;
+    for (int i = 0; i < pl->n; i++) {
+        if (strncmp(pl->path[i], "lib/site/", 9) || !endsWith(pl->path[i], ".dist-info/METADATA")) continue;
+        char *fp = fmtdup("%s/%s", pd, pl->path[i]); char *t = (char *)readAll(fp, NULL); free(fp); if (!t) continue;
+        char *nm = NULL, *vr = NULL, *le = NULL, *lc = NULL, *cl = NULL;
+        for (char *q = t; *q && *q != '\n' && *q != '\r';) {
+            size_t L = strcspn(q, "\r\n"); char *ln = fmtdup("%.*s", (int)L, q);
+            for (char *z = ln; *z; z++) if (*z == '\t') *z = ' ';
+            if (!nm && !strncmp(ln, "Name: ", 6)) nm = xdup(ln + 6);
+            else if (!vr && !strncmp(ln, "Version: ", 9)) vr = xdup(ln + 9);
+            else if (!le && !strncmp(ln, "License-Expression: ", 20)) le = xdup(ln + 20);
+            else if (!lc && !strncmp(ln, "License: ", 9)) lc = xdup(ln + 9);
+            else if (!strncmp(ln, "Classifier: License :: ", 23)) { char *k = ln + 23, *z; while ((z = strstr(k, " :: "))) k = z + 4; char *c2 = cl ? fmtdup("%s, %s", cl, k) : xdup(k); free(cl); cl = c2; }
+            free(ln); q += L; if (*q == '\r') q++; if (*q == '\n') q++;
+        }
+        free(t);
+        v = realloc(v, sizeof *v * (n + 1)); v[n].name = nm ? nm : xdup("?"); v[n].ver = vr ? vr : xdup("?");
+        v[n].lic = le ? le : cl && lc && strlen(lc) > 60 ? cl : cl && lc ? fmtdup("%s (%s)", lc, cl) : cl ? cl : lc ? lc : xdup("?");
+        if (strlen(v[n].lic) > 160) v[n].lic[160] = 0;
+        n++;
+    }
+    if (n) qsort(v, n, sizeof *v, cmpPkg);
+    *cnt = n; return v;
+}
+static int isCopyleft(const char *l) { return strstr(l, "GPL") || strstr(l, "General Public License"); }
+static int cmdLock(const char *projArg) {
+    const char *pd = projDir(projArg); PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
+    Sb o = {0}; int py = 0, js = 0;
+    for (int i = 0; i < pl.n; i++) if (endsWith(pl.path[i], ".py")) py = 1; else if (endsWith(pl.path[i], ".js")) js = 1;
+    (void)js; py |= codeUsesPython(pd);
+    sbStr(&o, "# JDH 잠금 파일 — 검수가 끝난 상태의 기록 (jdh lock 으로 만듦 · 손으로 고치지 않음)\nlock 1\njdh " JDH_VERSION "\n");
+    char *pv = py ? pyBundleVer() : NULL; if (pv) { sbStr(&o, "python "); sbStr(&o, pv); sbStr(&o, "\n"); }
+    int np; PyPkg *pk = pyPkgs(&pl, pd, &np);
+    for (int i = 0; i < np; i++) { char *l = fmtdup("package\t%s\t%s\t%s\n", pk[i].name, pk[i].ver, pk[i].lic); sbStr(&o, l); free(l); }
+    for (int i = 0; i < pl.n; i++) { char *fp = fmtdup("%s/%s", pd, pl.path[i]), h[65]; lockHash(fp, h); char *l = fmtdup("file %s %s\n", h, pl.path[i]); sbStr(&o, l); free(l); free(fp); }
+    char *lp = fmtdup("%s/jdh.lock", pd); writeAll(lp, o.s, o.n);
+    char h[65]; lockHash(lp, h);
+    printf("✔ 잠갔습니다: %s — 파일 %d개 · JDH " JDH_VERSION "%s%s\n", lp, pl.n, pv ? " · 파이썬 " : "", pv ? pv : "");
+    for (int i = 0; i < np; i++) printf("  꾸러미 %s %s — %s\n", pk[i].name, pk[i].ver, pk[i].lic);
+    for (int i = 0; i < np; i++) if (isCopyleft(pk[i].lic)) printf("⚠ %s: GPL 계열 라이선스입니다 — 게임에 넣어 배포하면 코드 공개 등의 조건이 붙을 수 있으니 확인하십시오\n", pk[i].name);
+    printf("  이 잠금의 해시 (검수자가 따로 적어 둠): %s\n  바뀐 것 확인 = jdh verify · 다시 검수했으면 = jdh lock · 풀기 = jdh.lock 을 지움\n", h);
+    return 0;
+}
+/* 잠금과 다른 것의 수 (jdh.lock 이 없으면 -1) · show = 화면에 */
+static int lockDiff(const char *pd, int show) {
+    char *lp = fmtdup("%s/jdh.lock", pd); char *t = (char *)readAll(lp, NULL); free(lp); if (!t) return -1;
+    int bad = 0, note = 0, okv = 0; PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
+    char *seen = calloc(pl.n + 1, 1);
+    #define BAD(...) do { if (++bad <= (show ? 200 : 12)) { printf("  ✖ " __VA_ARGS__); printf("\n"); } } while (0)
+    for (char *ln = strtok(t, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
+        if (*ln == '#') continue;
+        if (!strcmp(ln, "lock 1")) okv = 1;
+        else if (!strncmp(ln, "jdh ", 4)) { if (strcmp(ln + 4, JDH_VERSION)) BAD("JDH 판이 다릅니다: 검수한 판 %s · 지금 " JDH_VERSION, ln + 4); }
+        else if (!strncmp(ln, "python ", 7)) { char *pv = pyBundleVer(); if (pv && strcmp(ln + 7, pv)) BAD("파이썬 판이 다릅니다: 검수한 판 %s · 지금 %s", ln + 7, pv); }
+        else if (!strncmp(ln, "file ", 5) && strlen(ln) > 70) {
+            const char *rel = ln + 70; char want[65], h[65]; memcpy(want, ln + 5, 64); want[64] = 0;
+            char **at = pl.n ? bsearch(&rel, pl.path, pl.n, sizeof(char*), cmpStr) : NULL;
+            if (!at) { BAD("없어짐: %s", rel); continue; }
+            seen[at - pl.path] = 1; char *fp = fmtdup("%s/%s", pd, rel); lockHash(fp, h); free(fp);
+            if (strcmp(h, want)) BAD("바뀜: %s", rel);
+        }
+    }
+    if (!okv) BAD("jdh.lock 을 읽을 수 없습니다 (이 JDH 가 모르는 꼴)");
+    for (int i = 0; i < pl.n; i++) if (!seen[i]) {
+        if (lockCode(pl.path[i]) || !strncmp(pl.path[i], "lib/site/", 9)) BAD("검수하지 않은 코드 파일: %s", pl.path[i]);
+        else if (show) { printf("  · 새 데이터 파일 (막지 않음): %s\n", pl.path[i]); note++; }
+    }
+    #undef BAD
+    if (bad > (show ? 200 : 12)) printf("  … 모두 %d개\n", bad);
+    (void)note; free(seen); free(t); return bad;
+}
+static int cmdVerify(const char *projArg) {
+    const char *pd = projDir(projArg); int r = lockDiff(pd, 1);
+    if (r < 0) { printf("✖ 잠그지 않은 프로젝트입니다 (jdh.lock 없음) — 검수가 끝나면 jdh lock\n"); return 1; }
+    char *lp = fmtdup("%s/jdh.lock", pd), h[65]; lockHash(lp, h); free(lp);
+    if (r) { printf("✖ 검수한 것과 다릅니다 (%d개)\n", r); return 1; }
+    printf("✔ 검수한 그대로입니다\n  이 잠금의 해시: %s\n", h); return 0;
+}
+/* jdh run · build 앞에서: 잠긴 프로젝트면 검수한 그대로일 때만 */
+static void lockGate(const char *projArg) {
+    char *lp = fmtdup("%s/jdh.lock", projArg ? projArg : "."); int on = isFile(lp); free(lp); if (!on) return;
+    LOCKED = 1; if (lockDiff(projDir(projArg), 0)) die("잠긴 프로젝트인데 검수한 것과 다릅니다 — 다시 검수했으면 jdh lock 으로 새로 잠그십시오 (자세히 = jdh verify)");
+}
 int main(int argc, char **argv) {
 #ifdef _WIN32
     SetConsoleOutputCP(65001);
@@ -4181,14 +4398,16 @@ int main(int argc, char **argv) {
             else if ((!strcmp(argv[i], "--shot") || !strcmp(argv[i], "--shot-at") || !strcmp(argv[i], "--size") || !strcmp(argv[i], "--record") || !strncmp(argv[i], "--rec-", 6)) && i + 1 < argc) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s \"%s\"", argv[i], argv[i + 1]); i++; RUN_PREVIEW = 1; }   /* 미리보기 (Emulator 플러그인) */
             else if (!strcmp(argv[i], "--hide") || !strcmp(argv[i], "--mute")) { size_t L = strlen(RUN_PASS); snprintf(RUN_PASS + L, sizeof RUN_PASS - L, " %s", argv[i]); RUN_PREVIEW = 1; }
             else if (argv[i][0] == '-') die("알 수 없는 옵션입니다: %s", argv[i]); else pj = argv[i]; }
-        return cmdRun(pj, mf);
+        lockGate(pj); return cmdRun(pj, mf);
     }
+    if (!strcmp(a, "lock")) return cmdLock(b);
+    if (!strcmp(a, "verify")) return cmdVerify(b);
     if (!strcmp(a, "check")) return cmdCheck(b, argc > 3 ? argv[3] : NULL);
     if (!strcmp(a, "build") && b && !strcmp(b, "html")) {
         const char *pj = NULL, *out = NULL, *lang = NULL;
         const char *ram = NULL;
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else pj = argv[i]; }
-        return cmdBuildHtml(pj, out, lang, ram);
+        lockGate(pj); return cmdBuildHtml(pj, out, lang, ram);
     }
     if (!strcmp(a, "build") && b && !strcmp(b, "apk")) {
         const char *pj = NULL; ApkOpt o; memset(&o, 0, sizeof o);
@@ -4205,6 +4424,7 @@ int main(int argc, char **argv) {
             if (++i >= argc) die("%s 뒤에 값이 필요합니다", x);
             *dst = argv[i];
         }
+        if (!o.html) lockGate(pj);
         return cmdBuildApk(pj, &o);
     }
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
@@ -4213,6 +4433,7 @@ int main(int argc, char **argv) {
         int con = 0;   /* --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else if (!strcmp(argv[i], "--console")) con = 1; else pj = argv[i]; }
         {   /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
+            lockGate(pj);
             const char *pd = projDir(pj); int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);
             if (nj) { KEEP_SRV = 1; srv = 1; printf("  %s 서버 — 콘솔 EXE 가 프로젝트 파일을 <이름>_data/ 에 풀고 그 PC 의 %s 로 돌립니다 (상호 운용 · %s 가 깔려 있어야 함)\n", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js", endsWith(nj, ".py") ? "python" : endsWith(nj, ".php") ? "php" : "node", endsWith(nj, ".py") ? "Python" : endsWith(nj, ".php") ? "PHP" : "Node.js"); }

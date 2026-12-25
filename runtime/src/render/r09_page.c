@@ -84,6 +84,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
 }
 #ifdef JB_WASM
 __attribute__((import_module("jbwg"), import_name("cg"))) int jbwg_cg(const float *p);
+__attribute__((import_module("jbwg"), import_name("fx"))) int jbwg_fx(int id, const char *src, int n, float t, char *err, int cap);
 #else
 static void cgCpu(const ColGrade *C) {   /* 색 보정 — GPU 가 없을 때: 화면을 읽어 CPU 로 고쳐 다시 그림 */
     int w = 0, h = 0; SDL_Texture *tg = SDL_GetRenderTarget(ren);
@@ -114,9 +115,48 @@ static void cgApply(const ColGrade *C) {
 #ifdef JB_WASM
     float p[12] = {C->b, C->c, C->s, C->w, C->g, C->tk, C->vk, C->vr, C->t[0], C->t[1], C->t[2], 0}; jbwg_cg(p);
 #else
-    if (GLON && G.UseProgram && cgGL(C)) return;
+    if (GLON && G.UseProgram && cgGL(C, 0, 0)) return;
     cgCpu(C);
 #endif
+}
+/* ---------- 사용자 셰이더 (oje.setShader("파일")) — 다 그린 3D 화면을 파일의 GLSL 함수로 한 번 고쳐 그림 (GPU 그리기만) ----------
+ *   파일 = vec3 shader(vec3 color, vec2 uv) { … }  (color = 그 화소 색 · uv = 0 ~ 1 · 왼쪽 아래가 0, 0)
+ *   쓸 수 있는 것: screen(uv) = 화면의 다른 자리 색 · size = 화면 크기 (화소) · time = 흐른 초 (쓰면 매 프레임 다시 그림) · 오류 줄 번호 = 파일의 줄 */
+static void fxApply(const char *path) {
+    static struct { const char *path; unsigned p; int bad, anim; } FX[16]; static int nFX;
+    if (!path || !*path) return;
+    size_t len = 0; int k = 0; while (k < nFX && FX[k].path != path) k++;
+    if (k == nFX) {
+        const unsigned char *b = proj_bytes(path, &len); if (!b) return;
+        if (nFX == 16) { nFX = 0; k = 0; } nFX++; FX[k].path = path; FX[k].p = 0; FX[k].bad = 0;
+        char *u = jb_alloc(len + 1), er[1200] = ""; memcpy(u, b, len); u[len] = 0; if ((unsigned char)u[0] == 0xEF && len >= 3) memset(u, ' ', 3);
+        FX[k].anim = strstr(u, "time") != NULL;
+#ifdef JB_WASM
+        if (!GLON) FX[k].bad = 2; else if (!jbwg_fx(k, u, (int)strlen(u), 0, er, sizeof er)) FX[k].bad = 1;
+#else
+        if (!GLON || !G.UseProgram || !rtGLInit()) FX[k].bad = 2;
+        else {
+            static const char *A = "#version 120\nuniform sampler2D uS; uniform vec4 uVp; uniform vec2 size; uniform float time;\nvec3 screen(vec2 uv) { return texture2D(uS, clamp(uv, 0.0, 1.0)).rgb; }\n#line 0\n";
+            static const char *Z = "\nvoid main() { vec2 uv = (gl_FragCoord.xy - uVp.xy) / uVp.zw; gl_FragColor = vec4(clamp(shader(texture2D(uS, uv).rgb, uv), 0.0, 1.0), 1.0); }\n";
+            char *f = jb_alloc(strlen(A) + strlen(u) + strlen(Z) + 1); strcpy(f, A); strcat(f, u); strcat(f, Z); const char *fs = f;
+            GLuint x = G.CreateShader(GL_FRAGMENT_SHADER); G.ShaderSource(x, 1, &fs, NULL); G.CompileShader(x); GLint ok = 0; G.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
+            if (!ok) { G.GetShaderInfoLog(x, sizeof er, NULL, er); FX[k].bad = 1; }
+            else { FX[k].p = rtProg("#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n", f, 1); if (!FX[k].p) FX[k].bad = 1; }
+            free(f);
+        }
+#endif
+        free(u);
+        if (FX[k].bad == 1) rt_sys("⚠ 셰이더 '%s' 을(를) 쓸 수 없어 셰이더 없이 그립니다\n%s", path, er);
+        if (FX[k].bad == 2) rt_sys("⚠ 셰이더 '%s' 은(는) GPU 그리기에서만 됩니다 — glm.setGL(); 을 먼저 부르십시오", path);
+    }
+    if (FX[k].bad) return;
+    float t = (float)fmod(perf_now() / 1000, 3600);
+#ifdef JB_WASM
+    jbwg_fx(k, NULL, 0, t, NULL, 0);
+#else
+    cgGL(NULL, FX[k].p, t);
+#endif
+    if (FX[k].anim) jdh__redraw();
 }
 /* ---------- 장면 칸 (can.setPIPScene) — 칸마다 그 장면을 판에 그려 두고 (rd_paint 앞) 2D 를 그릴 때 레이어 차례에 붙임 ----------
  *   GL: 창의 뒤 화면 왼쪽 아래에 칸 크기로 그린 뒤 판으로 베낌 (SDL 판에 직접 그리면 GL 3D 가 위아래 뒤집힘 · 깊이 버퍼도 없음) → 붙일 때 위아래 뒤집기
@@ -203,7 +243,7 @@ static void gamePaint(void) {
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
     if (gfx_oje()) fogCover3();
-    cgApply(&CGR[1]);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
+    cgApply(&CGR[1]); fxApply(CGR[1].fx);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     int pn = PIPDRAW ? 0 : gfx_pip_n(), pj = 0;   /* 장면 칸: 레이어 n 의 칸은 레이어 n 이하 오브젝트 뒤에 */

@@ -72,8 +72,26 @@
 //                                · .mtl の材質ごとに面 "id_1" … (Kd = 色 · map_Kd = テクスチャ · 画像もプロジェクトに入れる) · 材質がなければ "id_1" ひとつ
 //                                · v · vt · f (多角形は三角形に) · 負の番号 · vn は読まない (面ごとのフラットシェーディング) · 大きさ 1 = ファイルの大きさそのまま
 //                                · glTF 2.0 (.gltf + .bin · 画像 · data: · .glb 1 ファイル): シーンのメッシュをノード変換ごとひとつに · 材質ごとに面 (baseColorFactor = 色 · baseColorTexture = テクスチャ · 埋め込みの png · jpg も)
-//                                  三角形 · ストリップ · ファンのみ (点 · 線 · スキン · アニメーション · モーフ · Draco 圧縮は読まない)
+//                                  三角形 · ストリップ · ファンのみ (点 · 線 · モーフ · Draco 圧縮は読まない) · スキン · アニメーションは下の「ボーン · 動作」
 //                                · STL (バイナリ · テキスト) · PLY (ascii · バイナリ): 面 "id_1" ひとつ · STL = 白 · PLY の頂点色 = その平均 · 軸はファイルのまま (Z が上のファイルは setRotation で)
+//
+// ── ボーン · 動作 (glTF のスキン · アニメーション) ──────────────────────────────
+//   ボーンに沿って曲がるキャラクター — .glb · .gltf を oje.setModel で置くとボーンと動作もいっしょに読む (GL · HTML は GPU · 標準の描画は CPU で変形)
+//   oje.playModelAnim("id", "動作", 繰り返し) for 200;
+//                                その動作を再生 — 繰り返し 1 = ずっと · 0 = 一度だけで最後の姿勢 · for 200; = 前の動作から 200 ms で混ざりながら移る (省くとすぐ)
+//                                · 動作の名前はファイルのもの (名前がなければ "anim1" …) · 間違えるとエラーに全部の名前を表示
+//   oje.stopModelAnim("id");                   今の姿勢で止まる
+//   oje.setModelAnimSpeed("id", 速さ);           速さ — 1 = そのまま · 2 = 2 倍 · 0 = 停止 · 負 = 逆再生
+//   oje.setAnimLayer("id", "ボーン", "動作");
+//                                そのボーンから先だけ別の動作を繰り返す (走りながら撃つ) · 動作 "" = やめる · for 200; = 混ぜながら (1 モデルに 4 つまで)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                剣が手のボーンについていく — つける前の位置 · 回転 = ボーンからのずれ · 外す = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                ボーン (頭など) をその点へ向ける — 動作の上に重なる · 80 度まで · 呼ぶたびに新しい点 · oje.setBoneLook("id", "Head"); = やめる (4 つまで)
+//   obj.id.anim · obj.id.animEnd
+//                                今の動作の名前 (string · なければ "") · 一度だけの動作が終わったら 1 (bit)
+//   · 当たり判定の箱と opx.setRayTrace の影は最初の姿勢が基準 · モーフターゲット (表情) は読まない · cloneObj は姿勢もコピー
+//   例: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 動かす ─────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           すぐにその位置へ
@@ -110,6 +128,9 @@
 //   oje.setRenderMode("range");                描画範囲 — "all" = すべて (最初) · "range" = 目から setRenderDistance 以内のポリゴンだけ · "watchable" = 画面に見えるポリゴンだけ (距離も)
 //   oje.setRenderDistance(100);                 描画距離 (単位 · 最初は 100 · 0 = 無制限) — 広いマップ · 無限マップで遠いものを省いて速く
 //   oje.setExRender(12);                       ぼかし描画 (3D) — 12 単位より遠いものは霧 (背景色) にだんだん溶け、テクスチャはぼやける · 24 (2倍) より遠いものは描かない · 0 = オフ (最初)
+//   oje.setShader("shaders/gray.glsl");        3D 画面をプロジェクトのシェーダーファイルで描き直す ("" = なし · 2D · UI はそのまま · glm.setGL() が必要)
+//                                             · ファイル = vec3 shader(vec3 color, vec2 uv) { … }  — color = その画素の色 · uv = 0 ~ 1 (左下が 0, 0)
+//                                             · 使えるもの: screen(uv) 画面の別の場所の色 · size 画面の大きさ (画素) · time 経過秒 · 白黒の例: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
 //   oje.setAntiAliasing(true);                 アンチエイリアス (3D) — 角のギザギザをなめらかに (EXE = 2倍で描いて縮小 · HTML · APK は常にオン) · false = オフ (最初)
 //   oje.setParticle([x, y, z], "テクスチャ id", [大きさ x, 大きさ y, 大きさ z], 重力 bit, コライダー bit, 個数, 力, "#色");   3D の粒 — いつも画面を向く小さな板 (火花 · ほこり · 湯気 · 床とはぶつからない)
 //   oje.setFog([x, y, z] または "オブジェクト id", [dx, dy, dz], 広がり角, "#色", 半径, 濃さ, 噴く間隔 ms, 寿命 ms, "霧 id");   点の霧 — その場所から霧の塊を噴き続けます (煙突の煙 · 湯気 · ドライアイス · 朝霧)

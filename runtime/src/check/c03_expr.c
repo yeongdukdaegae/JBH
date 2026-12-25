@@ -65,6 +65,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         idxCheck(e, sc, ns, e->a->hasDims ? e->a->dims : NULL); return e->ty = TY_FLOAT;
     }
     case N_OBJPROP:
+        if (e->key >= K_ANIM && e->id && animVar(e)) return ex(e, sc, ns);   /* 귀속된 파일에 같은 이름의 변수가 있으면 그 변수 */
         if (e->colLib) {
             const char *al = mod_use(M, e->colLib); if (!al) aliasErr(e->colLib, e);
             if (e->key == K_ANIFR) { if (strcmp(al, MAG_ID)) E(e, "'%s.obj.….%s' 는 Magellan 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
@@ -74,7 +75,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!e->id && !M->bound) E(e, "obj.%s 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.%s)", e->prop, e->prop);
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
-        if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB || e->key == K_WDF) return e->ty = TY_BIT;
+        if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB || e->key == K_WDF || e->key == K_ANIMEND) return e->ty = TY_BIT;
         if (e->key == K_ANIFR || e->key == K_WPC) return e->ty = TY_INT;
         if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || (e->key >= K_ANGLE && e->key <= K_ROTZ) || (e->key >= K_COLPX && e->key <= K_COLPZ)) return e->ty = TY_FLOAT;   /* collidedPointX/Y/Z = 접점 (가운데 기준) */   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
@@ -141,6 +142,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
             if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
+            if (!strcmp(e->name, "hasInputPermit")) { e->target = M_JAW; e->key = 21; return e->ty = TY_BIT; }   /* jaw.getInputPermit 에서 허락받음 */
             if (!strcmp(e->name, "exFile")) { e->target = M_JAW; e->key = 20; return e->ty = TY_STRING; }   /* jaw.openExFile 로 연 파일 ("" = 없음) */
             if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* 게임을 켠 사람의 언어 (run.c jaw_lang) */
             if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore, exFile · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
@@ -326,6 +328,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->traQ = 1; return e->ty = TY_FLOAT;
         }
         int flv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID);
+        if ((flv || trv) && !strcmp(e->name, "isColSoaked")) {   /* tra. · fl.isColSoaked("id") → bit (jook 몸이 그 물에 닿아 있음) */
+            if (e->args.n != 1) E(e, "'isColSoaked' 은(는) 값 1개 (jook 몸의 \"id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "isColSoaked 의 값은 jook 몸의 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
+            if (flv) e->flQ = 1; else e->traQ = 1; return e->ty = TY_BIT;
+        }
         if (flv && (!strcmp(e->name, "count") || !strcmp(e->name, "mode"))) {   /* fl.count("id") → int (액체 입자 수) · fl.mode("id") → string (지금 쓰는 방식) */
             if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 값은 액체 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));

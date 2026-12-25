@@ -25,6 +25,8 @@
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
 //   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
+//   opx.setShadowLevel(3);          sun shadow quality — 1 two maps, close and far (default) · 2 three maps by distance (to about 360 m) · 3 also spreads the edge (sharp where it touches, softer the farther the blocker is · applies to the light shadows below too) · visible while opx.setShadow(true) · GPU drawing EXE · HTML
+//   opx.setLightShadow(true);       shadows of optix lights — of the point and cone lights that reach the screen, the 4 nearest to the camera cast shadows (lights are then computed per pixel · maps are redrawn only when something around changes · small things wrapped around the light such as a lamp shade, grass and setSpark are left out · GPU drawing EXE · HTML · not used while setRayTrace is on · default 0)
 //
 // High-quality 3D (HDR · realistic materials) — nothing changes unless you call these · GPU drawing (glm.setGL) EXE · HTML
 //   opx.setQuality(2);             everything at once — 0 off · 1 HDR + soft tone · 2 = 1 + per-pixel light · sun shadow · ambient occlusion · 3 = 2 + bloom + film tone · tweak afterwards with the commands below

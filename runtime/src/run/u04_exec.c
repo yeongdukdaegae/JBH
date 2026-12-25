@@ -33,7 +33,7 @@ static int dbgCmd(const char *ln) {   /* 0 = 계속 기다림 · 1 = 이어 감 
     if (!strcmp(ln, "into")) { DBG_MODE = 1; return 1; }
     if (!strcmp(ln, "over")) { DBG_MODE = 2; return 1; }
     if (!strcmp(ln, "out")) { DBG_MODE = 3; return 1; }
-    if (!strcmp(ln, "stop")) { fflush(stdout); _exit(0); }
+    if (!strcmp(ln, "stop")) { extern void comp_release_all(void); comp_release_all(); fflush(stdout); _exit(0); }
     return 0;
 }
 void rt_debug_start(void) {   /* 시작 전: 중단점을 받고 "go" 까지 */

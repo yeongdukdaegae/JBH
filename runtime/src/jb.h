@@ -106,7 +106,7 @@ enum {
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ, K_ANIM, K_ANIMEND };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {

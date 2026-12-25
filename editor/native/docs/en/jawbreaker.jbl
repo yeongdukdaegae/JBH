@@ -273,6 +273,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (variable position only = between Use and run) splits one core (100) among virtual cores 0, 1, 2 … — runs registered with run setVirtualCore(k) get turns by their share (runs take turns one at a time) · if the sum is below 100 the rest goes to unregistered runs (otherwise 5) · 0 = a tiny share (never stops) · [] = automatic · the engine (drawing) always goes first · automatic share: while frames are late, terrain baking does not borrow worker threads (with 2 cores or fewer it works half the time) · HTML: does nothing
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("text");          shows a system notification now (Windows bottom right · phone notification bar · browser notification · visible even when the window is covered · the game does not stop)
+//   jaw.setAlert("text") for ms;   notifies after that time — EXE · APK: even after the app is closed (e.g. for 3600000 = in one hour) · HTML: only while the page is open
+//                                  phones and browsers ask for permission once · if the browser cannot show it, a bar appears on the page for a moment · up to 10 per second · with the app closed a phone may be a few minutes late (battery saving) · on Linux · macOS logging out cancels it
+//   jaw.clearAlert();              cancels every scheduled notification (an app that schedules on every start should call this first)
+//   jaw.getInputPermit();                  asks the person for permission to control the mouse · keyboard of the computer (once per start · refusing is the default) · granted? = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         presses and releases in the written order · jaw.compHold("shift"); keeps down · jaw.compReleaseKey("shift"); lets go (everything is released when the program ends)
+//                                          · keys: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · arrows up down left right · home · end · pageup · pagedown · mouse: lmb · rmb · mmb · scroll (down) · scrollup
+//                                          · together: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   moves the cursor to a screen position (pixels · top left of the main screen is 0, 0) · this run waits during for (ms) · ease = a name ("linear" · "sin" · "sinleft" · "sinright") or a number 0 ~ 6 · both optional (moves at once)
+//                                          · EXE only (Windows · Linux X11 · Mac) · not in HTML · APK · Lite · an error without permission · on a Mac the Accessibility permission of the system is needed too
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     the clipboard text → a string variable (empty or unreadable → "" · HTML: the browser asks for permission · waits up to 10 s)
 //                                   · e.g. copy a Locmitt code to send it by messenger, then paste the code you got back
@@ -304,11 +314,16 @@
 //       parameters with defaults may be left out · *args = any number after · other .py files of the project via import
 //   Use python call py;   py.exec("code");   py.eval("expr") → value   py.set("name", v);   py.get("name") → value
 //   · a Python exception = an error on that JB line (ValueError: … (lib/calc.py:12)) · print goes to the log · CPython inside the runner (same process)
-//   · jdh run uses JDH's Python (sdk\python) · build exe puts Python into the EXE and unpacks it to <name>_data\python on first run (about +11 MB)
+//   · jdh run uses JDH's Python · build exe puts Python into the executable and unpacks it to <name>_data\python on first run (Windows about +23 MB · Linux about +23 MB · macOS about +41 MB for both CPUs) — players need no Python installed
 //   · Only modules go into the game (the Used files + project .py they import · package __init__.py) — server-side .py (server.py etc.) and unused .py stay out · names decided at run time (importlib · __import__) are not found
 //   · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(path) (project files · missing = FileNotFoundError) · jb.log(…) (log) · jb.call("alias.func", args…) (calls a func of a Used .jbl · its error = Python RuntimeError)
-//   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in EXE (Windows wheels)
+//   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in executables (wheels for the target OS · Python 3.13)
+//   Locking (only the reviewed state runs): after the review, run  jdh lock  in the project folder → creates jdh.lock (JDH version · Python version · packages and licences · a hash per file)
+//   · From then on jdh run · build · ▶ in Dev. refuse if any file, package or the JDH version differs · what changed = jdh verify · after another review = jdh lock · unlock = delete jdh.lock
+//   · A locked project cannot use py.exec · py.eval · js.exec · js.eval (code built from text cannot be reviewed) · Python servers run only on the Python inside JDH
+//   · It does not stop someone who can also edit jdh.lock → the reviewer keeps the hash shown by jdh lock and compares it with the one from jdh verify
+//   · Code files (.jb · .jbl · .py · .js …) in the <name>_data folder next to an EXE are ignored in every game (only saved data · images · settings are read)
 //
 // ── variable house · JS · running files in other languages (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])

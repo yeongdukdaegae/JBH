@@ -1,3 +1,27 @@
+0.10.8
+Added
+- Computer input control (for assistant programs): after the person allows it with jaw.getInputPermit(); use jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease type; · value jaw.hasInputPermit · EXE only
+- Water look of seas · lakes: tra.setQuality(0 ~ 3) (1 light scattering · 2 light net on the surface and patterns on the bottom · 3 dense and thin patches) · tra.setWaterPattern("id", strength, size, speed) · tra.setSplash now leaves white traces where the water is stirred · values tra.isColSoaked("id") · fl.isColSoaked("id") · example examples/shallows
+- Shader files: oje.setShader("file.glsl") — redraws the 3D picture through a function vec3 shader(vec3 color, vec2 uv) ("" = none)
+- System notifications: jaw.setAlert("text"); now · jaw.setAlert("text") for ms; later (EXE · APK: even after the app is closed · HTML: while the page is open) · jaw.clearAlert(); cancels all scheduled ones
+- High-quality 3D stage 3 — glTF characters with bones: oje.playModelAnim("id", "Run", 1) for 200; (blends over) · stopModelAnim · setModelAnimSpeed (negative = backwards) · setAnimLayer (another motion from that bone down) · setBoneChild("id", "Hand_R") as ("sword") · setBoneLook · obj.id.anim · animEnd (EXE · HTML · APK · example examples/walker)
+- High-quality 3D stage 4 — shadows: opx.setShadowLevel(1 to 3) (2 = three maps by distance, to about 360 m · 3 = edges spread the farther the blocker is) · opx.setLightShadow(1) (the 4 point or cone lights nearest to the camera cast shadows) (EXE · HTML)
+- Lock a reviewed project: jdh lock (JDH version · Python packages and licences · a hash per file in jdh.lock) → run · build refuse if anything changed · see changes = jdh verify · a locked project blocks code built from text (py.exec · js.exec …) · GPL-family packages are pointed out
+Improved
+- 3D sped up overall: the default renderer (without glm.setGL) colours only visible pixels and splits vertex and triangle work across cores · particle water and gas are faster too (1.1 to 2 times in the examples) · the first frame of scenes with many trees and textures freezes less than half as long
+- Linux and macOS games now carry Python too: a Use python game runs on a PC without Python installed (as on Windows) · C extensions in lib/site/ (numpy etc.) are packed into Linux and macOS executables as well (wheels for that OS)
+- Python servers (server.bat · server.sh · jdh run) run on the Python inside JDH: no separate Python needed · packages in lib/site/ work · a server that uses other modules still runs on the Python installed on that PC
+- glTF models with bones or motions are shaded smoothly with the normals in the file
+- HTML: objects outside the screen now cast sun shadows into it
+- Dev.: opens and edits any text file whatever its name or extension (unknown kinds without colours) · saving keeps the original encoding (UTF-8 · BOM · UTF-16 · the PC's old code page) and line endings (up to 32 MB)
+- Windows Python 3.13.1 → 3.13.18: every OS now ships the same version · the licence texts of bundled libraries (OpenSSL …) and JDH's LICENSE · NOTICE are installed too
+Fixed
+- Security: code files (.jb · .py · .js …) placed in the <name>_data folder next to an EXE ran instead of the code inside the game — now only data is read · unpacked Python and packages are restored if someone changed them
+- jdh run · server.sh: Python and Node server projects were built as games
+- Games that start from a .py or .js file (main = start.py in project.jbs) were run as servers
+- Capturing a full-screen 3D game with Win+Shift+S could show a frame from long before
+- Scattered tree models whose simple far version had more parts made the engine read the wrong memory (could crash in rare cases)
+
 0.10.7
 Added
 - High-quality 3D, step 1: opx.setQuality(0 ~ 3) turns on HDR · tone mapping · per-pixel light · sun shadow · ambient occlusion · bloom in one line · individually with opx.setHDR · setExposure (0 = automatic) · setToneMap

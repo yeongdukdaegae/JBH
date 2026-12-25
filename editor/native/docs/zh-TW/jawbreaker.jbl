@@ -273,6 +273,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (僅限變數位置 = Use 與 run 之間) 把一個核心 (100) 分給虛擬核心 0, 1, 2 … — 用 run setVirtualCore(k) 註冊的 run 按份額輪流執行 (run 之間一次只執行一個) · 合計小於 100 時剩餘 = 未註冊的 run (否則 5) · 0 = 極小份額 (不會停) · [] = 自動 · 引擎 (繪製) 總是優先 · 自動份額: 畫面延遲期間地形烘焙不借用工作執行緒 (核心 2 個以下時只工作一半) · HTML 不做任何事
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("文字");          立即顯示系統通知 (Windows 右下角 · 手機通知列 · 瀏覽器通知 · 視窗被遮住也看得到 · 遊戲不會停下)
+//   jaw.setAlert("文字") for ms;   過這段時間後通知 — EXE · APK 關閉應用程式後也會響 (例: for 3600000 = 一小時後) · HTML 只在頁面開啟期間有效
+//                                  手機 · 瀏覽器第一次會要求許可 · 瀏覽器無法顯示時在頁面上方短暫顯示 · 每秒最多 10 個 · 應用程式關閉時手機可能因省電晚幾分鐘 · Linux · Mac 登出後預約會消失
+//   jaw.clearAlert();              取消所有預約的通知 (每次啟動都預約的應用程式請先呼叫它)
+//   jaw.getInputPermit();                  向使用者請求控制電腦滑鼠 · 鍵盤的許可 (每次啟動一次 · 預設為拒絕) · 是否獲准 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         依書寫順序按下並放開 · jaw.compHold("shift"); 按住 · jaw.compReleaseKey("shift"); 放開 (程式結束時自動全部放開)
+//                                          · 按鍵: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 方向鍵 up down left right · home · end · pageup · pagedown · 滑鼠: lmb · rmb · mmb · scroll (向下) · scrollup
+//                                          · 組合鍵: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   把游標移到螢幕位置 (像素 · 主螢幕左上為 0, 0) · for (ms) 期間此 run 等待 · ease = 名稱 ("linear" · "sin" · "sinleft" · "sinright") 或編號 0 ~ 6 · 兩者都可省略 (立即移動)
+//                                          · 僅限 EXE (Windows · Linux X11 · Mac) · HTML · APK · Lite 不支援 · 未獲准時呼叫會出錯 · Mac 還需要系統設定的輔助使用權限
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     剪貼簿中的文字 → string 變數 (沒有或無法讀取時為 "" · HTML 由瀏覽器請求許可 · 最多等 10 秒)
 //                                   · 例) 複製 Locmitt 的代碼用通訊軟體傳送, 再貼上收到的代碼
@@ -304,11 +314,16 @@
 //       有預設值的參數可省略 · *args = 後面任意個 · 專案裡其他 .py 用 import
 //   Use python call py;   py.exec("程式碼");   py.eval("運算式") → 值   py.set("名字", 值);   py.get("名字") → 值
 //   · Python 例外 = 該 JB 行的錯誤 (ValueError: … (lib/calc.py:12)) · print 輸出到日誌 · 執行器內的 CPython (同一行程)
-//   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放進 EXE，首次執行時解壓到 <名字>_data\python (約 +11 MB)
+//   · jdh run 用 JDH 的 Python · build exe 把 Python 放進執行檔，首次執行時解壓到 <名字>_data\python (Windows 約 +23 MB · Linux 約 +23 MB · Mac 約 +41 MB，含兩種 CPU) — 對方不必安裝 Python
 //   · 放進遊戲的 .py = 只有模組 (Use 的檔案 + 它們 import 的專案 .py · 套件的 __init__.py) — 伺服器端 .py (server.py 等) · 沒用到的 .py 不放 · importlib · __import__ 這類執行時才決定的名字找不到
 //   · HTML · APK = 把 Pyodide (瀏覽器用 CPython 3.13) 直接放進遊戲 HTML (+約 7 MB · 離線 · 開頭幾秒 「Python …」) · Lite 不支援 (檢查錯誤)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路徑) (專案檔案 · 不存在 = FileNotFoundError) · jb.log(…) (日誌) · jb.call("別名.函式", 參數…) (呼叫 Use 的 .jbl 的 func · 該函式的錯誤 = Python RuntimeError)
-//   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅 EXE (Windows wheel)
+//   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅執行檔 (目標系統的 wheel · Python 3.13)
+//   鎖定 (只執行審查過的狀態): 審查結束後在專案資料夾執行  jdh lock  → 產生 jdh.lock (JDH 版本 · Python 版本 · 套件與授權 · 每個檔案的雜湊)
+//   · 之後只要有檔案 · 套件 · JDH 版本不同, jdh run · build · Dev. 的 ▶ 就會拒絕 · 查看變化 = jdh verify · 重新審查後 = jdh lock · 解鎖 = 刪除 jdh.lock
+//   · 鎖定的專案不能用 py.exec · py.eval · js.exec · js.eval (由文字產生的程式碼無法審查) · Python 伺服器只用 JDH 內建的 Python 執行
+//   · 擋不住能同時修改 jdh.lock 的人 → 審查者另外記下 jdh lock 顯示的雜湊, 與 jdh verify 的雜湊比較
+//   · EXE 旁 <名稱>_data 資料夾裡的程式碼檔 (.jb · .jbl · .py · .js …) 在所有遊戲中都不使用 (只讀取儲存的資料 · 圖片 · 設定)
 //
 // ── 變數之家 · JS · 執行其他語言的檔案 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            把共享緩衝區 b 設為變數之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[列, 行])

@@ -1,0 +1,3 @@
+jbs 1
+name = Walker
+main = main.jb

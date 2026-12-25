@@ -273,6 +273,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (변수 자리 = Use 와 run 사이에만) 코어 하나 (100) 를 가상 코어 0, 1, 2 … 에 나눔 — run setVirtualCore(k) 로 등록한 run 들이 몫대로 차례를 받음 (run 끼리는 한 번에 하나씩 돌므로) · 합이 100 보다 작으면 남는 몫 = 등록 안 한 run (없으면 5) · 0 = 아주 작은 몫 (멈추지는 않음) · [] = 자동 · 엔진 (그리기) 은 늘 먼저 · 자동 몫: 화면이 밀리는 동안 지형 굽기는 일꾼 스레드를 빌리지 않음 (코어 2 개 이하면 반만 일함) · HTML 은 아무것도 하지 않음
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("글자");          운영체제 알림을 지금 띄움 (Windows 오른쪽 아래 · 휴대폰 위쪽 · 브라우저 알림 · 창이 가려져 있어도 보임 · 게임은 멈추지 않음)
+//   jaw.setAlert("글자") for ms;   그 시간 뒤에 알림 — EXE · APK 는 앱을 꺼도 울림 (예: for 3600000 = 한 시간 뒤) · HTML 은 페이지가 열려 있는 동안만
+//                                  휴대폰 · 브라우저는 처음 한 번 허락을 물음 · 브라우저가 못 띄우면 화면 위에 잠깐 보임 · 1초에 10개까지 · 앱을 껐을 때 휴대폰은 절전 때문에 몇 분 늦을 수 있음 · 리눅스 · 맥은 로그아웃하면 예약이 사라짐
+//   jaw.clearAlert();              예약한 알림을 모두 없앰 (다시 켤 때마다 예약하는 앱은 먼저 불러서 겹치지 않게)
+//   jaw.getInputPermit();                  컴퓨터의 마우스 · 키보드를 조작할 허락을 사람에게 물음 (켤 때마다 한 번 · 거절이 기본) · 허락받았는지 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         쓴 차례대로 눌렀다 뗌 · jaw.compHold("shift"); 누르고 있기 · jaw.compReleaseKey("shift"); 떼기 (프로그램이 끝나면 저절로 모두 뗌)
+//                                          · 키: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 화살표 up down left right · home · end · pageup · pagedown · 마우스: lmb · rmb · mmb · scroll (아래로) · scrollup
+//                                          · 같이 누르기: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   커서를 화면 자리 (화소 · 주 화면 왼쪽 위가 0, 0) 로 · for (ms) 동안 이 run 이 기다림 · ease = 이름 ("linear" · "sin" · "sinleft" · "sinright") 이나 번호 0 ~ 6 · 둘 다 빼도 됨 (바로 옮김)
+//                                          · EXE (Windows · 리눅스 X11 · 맥) 만 · HTML · APK · Lite 는 안 됨 · 허락 없이 부르면 오류 · 맥은 시스템 설정의 손쉬운 사용 권한도 필요
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     클립보드의 글자 → string 변수 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음 · 10초까지 기다림)
 //                                   · 예) Locmitt 의 코드를 복사해 메신저로 보내고, 받은 코드를 붙여넣음
@@ -304,11 +314,16 @@
 //       기본값이 있는 매개변수는 빼도 됨 · *args = 뒤로 몇 개든 · 프로젝트의 다른 .py 는 import 로
 //   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
 //   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
-//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (Windows 약 +23 MB · 리눅스 약 +23 MB · 맥 약 +41 MB = 두 CPU 것) — 받는 사람은 파이썬을 깔지 않아도 됨
 //   · 게임에 들어가는 .py = 모듈만 (Use 한 파일 + 그 파일들이 import 하는 프로젝트 .py · 꾸러미 __init__.py) — 서버 쪽 .py (server.py 등) · 쓰지 않는 .py 는 넣지 않음 · importlib · __import__ 처럼 실행 때 정해지는 이름은 못 찾음
 //   · HTML · APK = Pyodide (브라우저용 CPython 3.13) 를 게임 HTML 에 그대로 넣음 (+약 7 MB · 인터넷 없이 · 처음 몇 초 「Python …」) · Lite 에서는 안 됨 (검사 오류)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(경로) (프로젝트 파일 · 없으면 FileNotFoundError) · jb.log(…) (로그) · jb.call("별칭.함수", 인자…) (Use 한 .jbl 의 func 를 부름 · 그 함수의 오류 = 파이썬 RuntimeError)
-//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 EXE (Windows 용 휠) 에서만
+//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 실행 파일에서만 (내보내는 OS 용 휠 · 파이썬 3.13)
+//   잠그기 (검수한 그대로만 돌게): 검수가 끝나면 프로젝트 폴더에서  jdh lock  → jdh.lock 이 생김 (JDH 판 · 파이썬 판 · 꾸러미와 라이선스 · 파일마다 해시)
+//   · 그 뒤로 파일 · 꾸러미 · JDH 판이 하나라도 다르면 jdh run · build · Dev. 의 ▶ 가 거절함 · 무엇이 바뀌었는지 = jdh verify · 다시 검수했으면 jdh lock · 풀기 = jdh.lock 을 지움
+//   · 잠긴 프로젝트에서는 py.exec · py.eval · js.exec · js.eval 을 쓸 수 없음 (글자로 만든 코드는 검수할 수 없음) · 파이썬 서버는 JDH 에 든 파이썬으로만 돎
+//   · jdh.lock 까지 고칠 수 있는 사람은 막지 못함 → jdh lock 이 보여 주는 해시를 검수자가 따로 적어 두고 jdh verify 의 해시와 비교
+//   · EXE 옆 <이름>_data 폴더의 코드 파일 (.jb · .jbl · .py · .js …) 은 모든 게임에서 쓰지 않음 (저장한 데이터 · 그림 · 설정만 읽음)
 //
 // ── 변수 집 · JS · 다른 언어 파일 실행 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            공유 버퍼 b 를 변수 집으로 (한 번만) — var house int call hp = 100;  (run 안 · int · float · bit · matrix[행, 열])

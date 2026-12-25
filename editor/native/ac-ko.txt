@@ -104,6 +104,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 최대 코어 수 (Use 와 run 사이에만 · 0 = 자동 · PC 코어보다 크면 PC 코어 수)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · 코어 몫 (Use 와 run 사이에만 · run setVirtualCore(k) 들의 몫 · [] = 자동)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · 운영체제 알림을 띄움 (뒤에 for ms = 그 시간 뒤 · EXE · APK 는 앱을 꺼도 울림)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · 예약한 알림을 모두 없앰
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · 컴퓨터 입력 제어 허락 묻기
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · 컴퓨터 입력 제어를 허락받음
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · 컴퓨터의 키 · 마우스 누르기
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · 누르고 있기
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · 누르던 것 떼기
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · 커서 옮기기 (화면 화소)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
@@ -306,6 +314,12 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 평평 · 0 부드러운 음영 · 1 ~ 4 세분화
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 면을 곡선으로 부풀림 (면 1 ~ · 0 = 모두 · 음수 높이 = 오목 · 이징 = moveEase 번호 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 모델 .obj · .gltf · .glb · .stl · .ply (재질마다 면 id_k)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · 동작 재생 (glTF · for 로 섞기)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · 지금 자세에서 멈춤
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · 동작 빠르기 (음수 = 거꾸로)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · 그 뼈 아래만 다른 동작 ("" = 그만)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · 뼈에 붙이기 — setBoneChild("id", "뼈") as ("자식")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · 뼈를 그 점으로 돌림
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 곡선을 골라 이동 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -324,6 +338,7 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 그리기 범위 (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 그리기 거리 (0 = 끝 없음)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 흐리게 그리기 — 거리 밖은 안개 · 흐린 텍스쳐
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D 화면을 셰이더 파일로 ("" = 없음)
 obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 안티에일리어싱 (3D 모서리)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
@@ -529,6 +544,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 붓기 멈춤
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 머티리얼에 액체 성질 (점성 · 표면장력 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 이후 액체의 입자 간격 (처음 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 입자 수 (height · visual = 부피 ÷ 간격³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook 몸이 액체에 닿아 있음
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 액체 방식 ("height" 기본 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 거리 단순화 (멀면 가벼운 방식 · 기본 25 · 0 = 끔)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 유체 투명도 (물속을 지난 길이만큼 물색으로 흐려짐 · 보이는 거리 · 0 = 끔) + 물속 안개
@@ -708,6 +724,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 큰 물 · �
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 물결 (파고 · 방향 · 빠르기 · 거칠기)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · 그 점의 수면 높이
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 바다 · 호수 물 튀김
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · 물빛 단계 (0 ~ 3 · 산란 · 빛 그물 · 얼룩)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · 수면의 빛 그물 (세기 · 크기 · 빠르기)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook 몸이 바다 · 호수에 닿아 있음
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 물 밉맵 자동 (먼 물결 흐릿하게)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 오브젝트 모양으로 깎기 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 풀 (겹 · 그림 "" = 기본 · 촘촘함 · 키)
@@ -752,6 +771,8 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · �
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 반사 구역 만들기 (방 안 반사)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 반사 구역 지우기
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 해 그림자
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · 해 그림자 품질 1 ~ 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · 점광 · 원뿔 빛 그림자 (가까운 4 개)
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)

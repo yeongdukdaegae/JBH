@@ -186,6 +186,8 @@ if __name__=='__main__':
         새 명령 줄 (ac-*.txt) 을 넣은 뒤 다시 돌리면 그 줄만 바뀜 (이미 형식.이름 인 줄은 그대로)
         write 와 함께 Lite (lite/src/jb.html) 의 AC_TSIG 도 다시 씀 · 그 뒤 tools/acex.py write 로 예시 값을 다시 붙임 """
     L={k:open(ROOT+f'/editor/native/ac-{k}.txt',encoding='utf-8').read().split('\n') for k in ['ko','en','ja','zh-CN','zh-TW']}
+    for k in L:   # 다섯 파일은 줄이 나란해야 함 (한 언어만 늘어난 채 돌리면 값이 밀림)
+        if [l.split('\t')[:3] for l in L[k]]!=[l.split('\t')[:3] for l in L['en']]: sys.exit(f'✖ ac-{k}.txt 와 ac-en.txt 의 줄 (라이브러리 · 이름 · 종류) 이 다릅니다 — 다섯 언어에 같은 줄을 넣고 다시 돌리세요')
     en=L['en']; st={'spec':0,'guess':0}; out={k:[] for k in L}
     for i,l in enumerate(en):
         f=l.split('\t')

@@ -72,8 +72,26 @@
 //                                · .mtl 的每種材質一個面 "id_1" … (Kd = 顏色 · map_Kd = 紋理 · 圖片也放進專案) · 沒有材質則只有 "id_1"
 //                                · v · vt · f (多邊形分成三角形) · 負數編號 · 不讀 vn (每個面平面著色) · 尺寸 1 = 檔案原本大小
 //                                · glTF 2.0 (.gltf + .bin · 圖片 · data: · 單一 .glb): 場景中的網格連同節點變換合成一個模型 · 每種材質一個面 (baseColorFactor = 顏色 · baseColorTexture = 紋理 · 內嵌的 png · jpg 也可以)
-//                                  只讀三角形 · 條帶 · 扇形 (不讀點 · 線 · 蒙皮 · 動畫 · 變形 · Draco 壓縮)
+//                                  只讀取三角形 · 帶 · 扇 (不讀取點 · 線 · 變形 · Draco 壓縮) · 蒙皮和動畫見下面的「骨骼 · 動作」
 //                                · STL (二進位 · 文字) · PLY (ascii · 二進位): 只有一個面 "id_1" · STL = 白色 · PLY 頂點顏色 = 其平均值 · 座標軸保持檔案原樣 (Z 向上的檔案用 setRotation 轉)
+//
+// ── 骨骼 · 動作 (glTF 的蒙皮 · 動畫) ──────────────────────────────
+//   沿骨骼彎曲的角色 — 用 oje.setModel 放置 .glb · .gltf 時會一起讀取骨骼和動作 (GL · HTML 由 GPU 變形 · 預設繪製由 CPU 變形)
+//   oje.playModelAnim("id", "動作", 重複) for 200;
+//                                播放該動作 — 重複 1 = 一直 · 0 = 播放一次並停在最後姿勢 · for 200; = 用 200 ms 從上一個動作混合過渡 (省略則立即)
+//                                · 動作名是檔案裡的名字 (沒有名字則為 "anim1" …) · 寫錯時錯誤訊息會列出全部名字
+//   oje.stopModelAnim("id");                   停在目前姿勢
+//   oje.setModelAnimSpeed("id", 速度);           速度 — 1 = 原速 · 2 = 兩倍 · 0 = 暫停 · 負數 = 倒放
+//   oje.setAnimLayer("id", "骨骼", "動作");
+//                                只有該骨骼及其下級重複播放另一個動作 (邊跑邊射) · 動作 "" = 取消 · for 200; = 混合過渡 (每個模型最多 4 個)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                劍跟隨手的骨骼 — 綁定前的位置 · 旋轉 = 與骨骼的偏移 · 解除 = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                把骨骼 (頭等) 轉向該點 — 疊加在動作之上 · 最多 80 度 · 每次呼叫給新的點 · oje.setBoneLook("id", "Head"); = 取消 (最多 4 個)
+//   obj.id.anim · obj.id.animEnd
+//                                目前動作的名字 (string · 沒有則 "") · 單次動作播放完後為 1 (bit)
+//   · 碰撞盒和 opx.setRayTrace 的陰影以初始姿勢為準 · 不讀取變形目標 (表情) · cloneObj 連姿勢一起複製
+//   例: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 移動 ───────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           立即移到該位置
@@ -110,6 +128,9 @@
 //   oje.setRenderMode("range");                繪製範圍 — "all" = 全部 (預設) · "range" = 只畫離眼睛 setRenderDistance 以內的多邊形 · "watchable" = 只畫畫面上看得到的多邊形 (也看距離)
 //   oje.setRenderDistance(100);                 繪製距離 (單位 · 初始 100 · 0 = 無限) — 大地圖 · 無限地圖中省去遠處的東西以加快速度
 //   oje.setExRender(12);                       模糊繪製 (3D) — 超過 12 單位的東西逐漸融入霧 (背景色)，紋理變模糊 · 超過 24 (2倍) 不繪製 · 0 = 關閉 (預設)
+//   oje.setShader("shaders/gray.glsl");        用專案裡的著色器檔案重新繪製 3D 畫面 ("" = 無 · 2D · UI 不變 · 需要 glm.setGL())
+//                                             · 檔案 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 該像素的顏色 · uv = 0 ~ 1 (左下為 0, 0)
+//                                             · 可用: screen(uv) 畫面其他位置的顏色 · size 畫面大小 (像素) · time 經過的秒數 · 黑白例: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
 //   oje.setAntiAliasing(true);                 抗鋸齒 (3D) — 讓邊緣的鋸齒變平滑 (EXE = 以2倍繪製後縮小 · HTML · APK 始終開啟) · false = 關閉 (預設)
 //   oje.setParticle([x, y, z], "材質 id", [大小 x, 大小 y, 大小 z], 重力 bit, 碰撞體 bit, 數量, 力, "#顏色");   3D 粒子 — 始終朝向畫面的小片 (火花 · 灰塵 · 蒸氣 · 不與地面碰撞)
 //   oje.setFog([x, y, z] 或 "物件 id", [dx, dy, dz], 擴散角, "#顏色", 半徑, 濃度, 噴出間隔 ms, 壽命 ms, "霧 id");   點霧 — 從該處持續噴出霧團 (煙囪的煙 · 蒸氣 · 乾冰 · 晨霧)

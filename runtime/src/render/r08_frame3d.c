@@ -170,6 +170,17 @@ static SDL_Texture *fogDefTex(void) {   /* 기본 안개 덩어리 64 px: 둥근
         FOGT = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, N, N); if (FOGT) { SDL_SetTextureBlendMode(FOGT, SDL_BLENDMODE_BLEND); SDL_UpdateTexture(FOGT, NULL, px, N * 4); } }
     return FOGT;
 }
+static void wkEmit3(void) {   /* 물살 흔적 (품질 1 · 기본 그리기): 수면의 높이를 따라 눕힌 부드러운 자국 — 격자 꼭짓점에 칠하면 굽은 자취가 칸을 따라 꺾임 */
+    extern int sea_wakes(double (*w)[4], int max); extern double sea_wave_any(double x, double z); if (TRA_QLT < 1 || MIRP || (GLON && TRA_QLT >= 2)) return;
+    double w[48][4]; int n = sea_wakes(w, 48); if (!n) return; SDL_Texture *t = fogDefTex(); if (!t) return;
+    int fr = T3_FR, sm = T3_SM; Img *im = T3_IMG; T3_FR = 0; T3_SM = 0; T3_IMG = NULL; T3_RTR = 0; T3_DF = 0; T3_BL = 0;
+    enum { G = 4 }; double V[G + 1][G + 1][3];
+    for (int i = 0; i < n; i++) { double r = w[i][2] * 1.5, rt = w[i][0] * 7.3 + w[i][1] * 4.1, cr = cos(rt), sr = sin(rt); int a = (int)(255 * fmin(0.55, 0.5 * w[i][3])); if (a < 2) continue; SDL_Color col = {225, 246, 244, (Uint8)a};
+        for (int j = 0; j <= G; j++) for (int k = 0; k <= G; k++) { double u = (k * 2.0 / G - 1) * r, v = (j * 2.0 / G - 1) * r; V[j][k][0] = w[i][0] + u * cr - v * sr; V[j][k][2] = w[i][1] + u * sr + v * cr; V[j][k][1] = sea_wave_any(V[j][k][0], V[j][k][2]) + 0.03; }
+        for (int j = 0; j < G; j++) for (int k = 0; k < G; k++) { double u0 = (double)k / G, u1 = (k + 1.0) / G, v0 = (double)j / G, v1 = (j + 1.0) / G; CV A = terCV(V[j][k], u0, v0), B = terCV(V[j + 1][k], u0, v1), C = terCV(V[j + 1][k + 1], u1, v1), D = terCV(V[j][k + 1], u1, v0);
+            triEmit(A, B, C, col, t, NULL); triEmit(A, C, D, col, t, NULL); } }
+    T3_FR = fr; T3_SM = sm; T3_IMG = im;
+}
 static void fogStep(int dim) { static double last[4]; double now = perf_now(), dt = last[dim] > 0 ? (now - last[dim]) / 1000.0 : 0; last[dim] = now; gfx_fog_step(dim, dt); }
 static float fogFade(const FogP *q) { float t = q->age / q->life; return t < 0.15f ? t / 0.15f : t > 0.6f ? fmaxf(0, 1 - (t - 0.6f) / 0.4f) : 1.0f; }
 static void fogLit(const FogP *q, Uint8 *o) {   /* 안개 빛: 해 쪽은 밝게 (구름처럼 고르게) + optix 점광 (가까울수록) */
@@ -258,7 +269,7 @@ static void ptcDraw2(void) {
         SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); SDL_RenderGeometry(ren, t, v, 4, idx, 6); }
 }
 static void render3d(DrawList *dl) {
-    woFrame(); double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0;
+    woFrame(); double now = perf_now(); sparkTick(now); int n0 = nOPX; SPK_NL = 0; SPK_I0 = n0;
     for (int i = 0; i < nSPKS && nOPX < OPX_MAX; i++) { const OpxSpark *S = &SPKS[i]; double e = sparkEnv(S, now); if (e <= 0.01) continue;
         OpxL L; memset(&L, 0, sizeof L); memcpy(L.p, S->p, sizeof L.p); memcpy(L.c, S->c, sizeof L.c); L.s = S->str * e * 0.5;
         if (S->dir) { L.spot = 1; L.ang = S->ang; memcpy(L.d, S->d, sizeof L.d); memcpy(L.aim, S->aim, sizeof L.aim); }   /* 방향 = 원뿔 빛 (opx.setLight 와 같음) */

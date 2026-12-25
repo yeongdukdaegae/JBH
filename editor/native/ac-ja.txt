@@ -104,6 +104,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 最大コア数 (Use と run の間のみ · 0 = 自動 · PC のコア数を超えると PC のコア数)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · コアの割合 (Use と run の間のみ · run setVirtualCore(k) の割合 · [] = 自動)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · OS の通知を出す (後ろに for ms = その時間の後 · EXE · APK はアプリを閉じても鳴る)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · 予約した通知をすべて消す
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · 入力操作の許可を求める
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · 入力操作が許可された
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · コンピューターのキー · マウスを押す
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · 押し続ける
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · 離す
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · カーソルを動かす (画面の画素)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
@@ -306,6 +314,12 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 平ら · 0 なめらかな陰影 · 1 ~ 4 細分化
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 面を曲線でふくらませる (面 1 ~ · 0 = すべて · 負の高さ = へこみ · イージング = moveEase の番号 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D モデル .obj · .gltf · .glb · .stl · .ply (材質ごとに面 id_k)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · 動作を再生 (glTF · for で混ぜる)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · 今の姿勢で止まる
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · 動作の速さ (負 = 逆再生)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · そのボーンから先だけ別の動作 ("" = やめる)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · ボーンにつける — setBoneChild("id", "ボーン") as ("子")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · ボーンをその点へ向ける
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · モデルの位置
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · ms かけて移動
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 曲線を選んで移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -324,6 +338,7 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 描画範囲 (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 描画距離 (0 = 無制限)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · ぼかし描画 — 距離の外は霧 · ぼやけたテクスチャ
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D 画面をシェーダーファイルで ("" = なし)
 obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · アンチエイリアス (3D の角)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
@@ -529,6 +544,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 注ぐのを�
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · マテリアルに液体の性質 (粘性 · 表面張力 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 以後の液体の粒子間隔 (初期 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体積 ÷ 間隔³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook の体が液体に触れている
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 液体の方式 ("height" 初期 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 距離による簡略化 (遠いと軽い方式 · 初期 25 · 0 = オフ)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 流体の透明度 (液体の中を通った長さだけ液体の色へ · 見える距離 · 0 = オフ) + 水中の霧
@@ -708,6 +724,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 大きな水
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波 (波高 · 向き · 速さ · 粗さ)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · その点の水面の高さ
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 海 · 湖の水しぶき
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · 水の見え方の段階 (0 ~ 3 · 散乱 · 光の網 · むら)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · 水面の光の網 (強さ · 大きさ · 速さ)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook の体が海 · 湖に触れている
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 水のミップマップ自動 (遠い波をぼかす)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · オブジェクトの形で地形を削る (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
@@ -752,6 +771,8 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · �
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 反射ゾーンを作る (部屋の中)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 反射ゾーンを消す
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 太陽の影
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · 太陽の影の品質 1 ~ 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · 点光 · 円錐光の影 (近い 4 つ)
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 色)

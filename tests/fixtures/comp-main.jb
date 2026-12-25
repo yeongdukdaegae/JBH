@@ -1,0 +1,19 @@
+Use jawbreaker call jaw;
+// 컴퓨터 입력 제어 (Xvfb 안에서 · 허락은 JB_INPUT_PERMIT=1)
+run{
+    print("permit " + jaw.hasInputPermit);
+    jaw.getInputPermit();
+    print("permit " + jaw.hasInputPermit);
+    jaw.moveCs([200, 150]);
+    float t = jaw.nowTime;
+    jaw.moveCs([400, 300]) for 300 ease "sin";
+    print("move for " + (jaw.nowTime - t >= 0.28));
+    jaw.moveCs([100, 120]) for 100 ease 3;
+    jaw.moveCs([410, 310]) ease "sinleft";
+    jaw.compClick("lmb, A");
+    jaw.compHold("shift, b");
+    wait(60);
+    jaw.compReleaseKey("b, shift");
+    jaw.compClick("scroll, scrollup, rmb");
+    print("comp ok");
+}

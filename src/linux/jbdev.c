@@ -246,7 +246,7 @@ static uint32_t u8next(const char *s, size_t n, size_t *i) {   /* UTF-8 한 글�
 }
 
 /* ================= 글 (gap buffer · 줄 머리 색인) ================= */
-typedef struct { char *b; size_t gs, ge, cap; size_t *ls; int nl, capl; int dirtyL; } Buf;
+typedef struct { char *b; size_t gs, ge, cap; size_t *ls; int nl, capl; int dirtyL; int crlf, bom; } Buf;   /* crlf · bom = 파일의 줄 끝 · 머리표 (저장할 때 그대로) */
 static Buf B; static char *PATH; static int MODIFIED;
 static unsigned VER; static double LINTDUE; static int RO;   /* RO = 읽기 전용 (내장 설명서) */   /* 고칠 때마다 +1 · 실시간 검사 할 때 (0 = 없음) */
 static int LINTLN; static unsigned LINTVER; static char LINTMSG[512];
@@ -292,8 +292,18 @@ static void bload(const char *path) {
     FILE *f = fopen(path, "rb"); size_t n = 0; char *d = NULL;
     if (f) { fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET); if (sz > 0) { d = xmalloc((size_t)sz); n = fread(d, 1, (size_t)sz, f); } fclose(f); }
     size_t skip = n >= 3 && (unsigned char)d[0] == 0xEF && (unsigned char)d[1] == 0xBB && (unsigned char)d[2] == 0xBF ? 3 : 0;   /* BOM */
+    B.bom = skip == 3; { char *q = d ? memchr(d, '\n', n) : NULL; B.crlf = q && q > d && q[-1] == '\r'; }
+    if (B.crlf) { size_t o = skip; for (size_t i = skip; i < n; i++) if (!(d[i] == '\r' && i + 1 < n && d[i + 1] == '\n')) d[o++] = d[i]; n = o; }
     B.cap = n - skip + 65536; B.b = xmalloc(B.cap); memcpy(B.b, d ? d + skip : "", n - skip); B.gs = n - skip; B.ge = B.cap; free(d);
     linesRebuild(); MODIFIED = 0;
+}
+static int notText(const char *path) {   /* 1 = 글자 파일이 아님 · 2 = 너무 큼 (32 MB 넘음) */
+    struct stat st; if (stat(path, &st) || !S_ISREG(st.st_mode)) return 0;
+    if (st.st_size > 32 << 20) return 2;
+    FILE *f = fopen(path, "rb"); if (!f) return 0;
+    static unsigned char t[1 << 16]; size_t n = fread(t, 1, sizeof t, f), odd = 0; fclose(f);
+    for (size_t i = 0; i < n; i++) { if (!t[i]) return 1; if (t[i] < 32 && t[i] != '\n' && t[i] != '\r' && t[i] != '\t' && t[i] != 12 && t[i] != 27) odd++; }
+    return odd > n / 20;
 }
 static void bloadMem(const char *d, size_t n) {   /* 글을 바로 (파일이 아닌 것 · .jbx 설명서) */
     B.cap = n + 65536; B.b = xmalloc(B.cap); memcpy(B.b, d, n); B.gs = n; B.ge = B.cap; linesRebuild(); MODIFIED = 0;
@@ -336,7 +346,9 @@ static int bsave(void) {
     if (!PATH || RO) return 0;
     char *tmp = xmalloc(strlen(PATH) + 8); sprintf(tmp, "%s.tmp~", PATH);
     FILE *f = fopen(tmp, "wb"); if (!f) { free(tmp); return 0; }
-    int ok = fwrite(B.b, 1, B.gs, f) == B.gs && fwrite(B.b + B.ge, 1, B.cap - B.ge, f) == B.cap - B.ge;
+    int ok = !B.bom || fwrite("\xEF\xBB\xBF", 1, 3, f) == 3;
+    if (!B.crlf) ok = ok && fwrite(B.b, 1, B.gs, f) == B.gs && fwrite(B.b + B.ge, 1, B.cap - B.ge, f) == B.cap - B.ge;
+    else for (size_t i = 0; i < B.cap && ok; i++) { if (i == B.gs) i = B.ge; if (i >= B.cap) break; if (B.b[i] == '\n') ok = putc('\r', f) != EOF; ok = ok && putc((unsigned char)B.b[i], f) != EOF; }
     ok = (fflush(f) == 0) & ok; ok = (fsync(fileno(f)) == 0) & ok; ok = (fclose(f) == 0) & ok;
     if (ok && rename(tmp, PATH) != 0) ok = 0;
     if (!ok) { unlink(tmp); }
@@ -381,6 +393,13 @@ static size_t CUR, SEL = (size_t)-1; static int WANTCOL = -1, TOP;   /* 커서 (
 static int hasSelD(void) { return SEL != (size_t)-1 && SEL != CUR; }
 static int isJson(void) { size_t n = PATH ? strlen(PATH) : 0; return n > 5 && (!strcmp(PATH + n - 5, ".json") || (n > 7 && !strcmp(PATH + n - 7, ".csproj"))); }
 static int isMd(void) { size_t n = PATH ? strlen(PATH) : 0; return n > 3 && (!strcmp(PATH + n - 3, ".md") || (n > 4 && !strcmp(PATH + n - 4, ".jbx"))); }
+static int isPlain(void) {   /* 색 없이 보여 줄 파일 */
+    if (!PATH || isJson() || isMd()) return 0;
+    const char *b = strrchr(PATH, '/'), *x = strrchr(b ? b : PATH, '.'); if (!x) return 1;
+    static const char *E[] = {".jb", ".jbl", ".jbs", ".c", ".h", ".cpp", ".hpp", ".cc", ".cxx", ".hh", ".cs", ".js", ".mjs", ".cjs", ".ts", ".php", ".py", NULL};
+    for (int i = 0; E[i]; i++) if (!strcasecmp(x, E[i])) return 0;
+    return 1;
+}
 static int hasSel(void) { return hasSelD(); }
 static int BLINK = 1; static double blinkAt;
 
@@ -476,9 +495,10 @@ static void drawLine(int l, int row, int *blockIn) {   /* Windows 처럼 줄 번
         ln[n] = 0;
         int x = EX + gw + 4, in = *blockIn, X1 = EX + EW; size_t i = 0;
         size_t sa = 0, sb = 0; if (hasSelD()) { sa = SEL < CUR ? SEL : CUR; sb = SEL < CUR ? CUR : SEL; }
-        if (isJson()) {   /* JSON — Windows jsonColor 와 같은 규칙 (키 = 같은 줄에서 뒤에 ':' 가 오는 문자열) · in = 괄호 깊이 */
+        int plain = isPlain();
+        if (plain || isJson()) {   /* JSON — Windows jsonColor 와 같은 규칙 (키 = 같은 줄에서 뒤에 ':' 가 오는 문자열) · in = 괄호 깊이 */
             static unsigned char *kk; static size_t kcap; if (n + 1 > kcap) { kcap = n + 256; kk = xrealloc(kk, kcap); } memset(kk, K_TEXT, n);
-            for (size_t j = 0; j < n;) {
+            for (size_t j = plain ? n : 0; j < n;) {
                 char c = ln[j];
                 if (c == '"') { size_t q = j + 1; while (q < n && ln[q] != '"') { if (ln[q] == '\\' && q + 1 < n) q++; q++; } if (q < n) q++; size_t k2 = q; while (k2 < n && (ln[k2] == ' ' || ln[k2] == '\t')) k2++; memset(kk + j, k2 < n && ln[k2] == ':' ? K_JKEY : K_JSTR, q - j); j = q; }
                 else if (c == '/' && j + 1 < n && ln[j + 1] == '/') { memset(kk + j, K_COM, n - j); j = n; }
@@ -823,6 +843,8 @@ static void openDoc(const char *path0) { openDocRO(path0, 0); }
 static void openDocRO(const char *path0, int ro) {
     char *rp = realpath(path0, NULL); const char *path = rp ? rp : path0;   /* 늘 절대 경로 (트리 · 검사 · 탭이 같은 글자로 비교) */
     for (int i = 0; i < NDOC; i++) if ((i == CURD ? PATH : DOCS[i].path) && !strcmp(i == CURD ? PATH : DOCS[i].path, path)) { if (i != CURD) { docOut(); docIn(i); } paintAll(); title(); free(rp); return; }
+    { size_t pl = strlen(path); int bad = pl > 4 && !strcmp(path + pl - 4, ".jbx") ? 0 : notText(path);
+      if (bad) { logf_(bad == 2 ? "✖ 너무 큰 파일이라 여기서 열 수 없습니다 (32 MB 까지): %s" : "✖ 글자 파일이 아니라 여기서 열 수 없습니다: %s", baseName(path)); paintAll(); free(rp); return; } }
     docOut(); DOCS = xrealloc(DOCS, sizeof(Doc) * (NDOC + 1)); memset(&DOCS[NDOC], 0, sizeof(Doc)); CURD = NDOC++;
     memset(&B, 0, sizeof B); PATH = strdup(path);
     { size_t pl = strlen(path); if (pl > 4 && !strcmp(path + pl - 4, ".jbx")) { size_t jn = 0; char *t = jbxDoc(path, &jn); if (t) { bloadMem(t, jn); free(t); ro = 1; } else { bloadMem("", 0); ro = 1; logf_("✖ .jbx 를 읽지 못했습니다: %s", baseName(path)); } } else bload(PATH); }
@@ -1852,6 +1874,17 @@ int main(int argc, char **argv) {
         a = nowMs(); for (int k = 0; k < 500; k++) { key(XK_BackSpace, 0, NULL, 0); flush(); } XSYNC(); printf("[time] 글자 하나 지우기: 한 번에 %.3f ms\n", (nowMs() - a) / 500);
         a = nowMs(); for (int k = 0; k < 100; k++) { key(k < 50 ? XK_Page_Down : XK_Page_Up, 0, NULL, 0); flush(); } XSYNC(); printf("[time] 한 화면 넘기기: 한 번에 %.3f ms\n", (nowMs() - a) / 100);
         a = nowMs(); for (int k = 0; k < 50; k++) { paintAll(); flush(); } XSYNC(); printf("[time] 창 전체 다시 그리기: 한 번에 %.3f ms\n", (nowMs() - a) / 50);
+        {   /* 글자 파일이면 무엇이든 열림 · 저장해도 줄 끝 · 머리표 그대로 · 글자가 아닌 것은 열지 않음 */
+            const struct { const char *nm, *b; int n, open; } F[] = { {"note.log2", "a\r\nb\r\n", 6, 1}, {"noext", "k = 1\n", 6, 1}, {"bom.conf", "\xEF\xBB\xBFx\ny", 6, 1}, {"old.nfo", "\xE9 old\r\n", 7, 1}, {"bin.dat", "\x01\0\x02\0", 4, 0} };
+            char dir[] = "/tmp/jbdev-textXXXXXX"; int ok = mkdtemp(dir) != NULL;
+            for (int q = 0; q < 5 && ok; q++) {
+                char fp[80]; snprintf(fp, sizeof fp, "%s/%s", dir, F[q].nm); FILE *f = fopen(fp, "wb"); if (!f) { ok = 0; break; } fwrite(F[q].b, 1, (size_t)F[q].n, f); fclose(f);
+                int nd = NDOC; openDoc(fp); int op = NDOC > nd; if (op != F[q].open) { ok = 0; printf("[text] %s open=%d\n", F[q].nm, op); }
+                if (op) { bsave(); char r[64]; f = fopen(fp, "rb"); size_t m = f ? fread(r, 1, sizeof r, f) : 0; if (f) fclose(f); if (m != (size_t)F[q].n || memcmp(r, F[q].b, m)) { ok = 0; printf("[text] %s save n=%zu\n", F[q].nm, m); } closeDoc(CURD); }
+                unlink(fp);
+            }
+            rmdir(dir); printf("[text] anytext ok=%d\n", ok);
+        }
         printf("[info] 줄 %d · 글자 그림 캐시 %d 개 · 트리 %d 개 · 칸 %d px · 줄 높이 %d px\n", B.nl, GCN, NTN, CW, LH);
         memReport("시험 끝");
         return 0;

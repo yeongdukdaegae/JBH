@@ -17,6 +17,7 @@
 //   fl.stopPour("id");               停止倒入
 //   fl.setSpacing(间距);             之后 setLiquid 的粒子间距 (0.01 ~ 1 · 默认 0.12) — 越小越细但越慢
 //   fl.count("id")                   值 · 粒子数 (int · 不存在为 0)
+//   fl.isColSoaked("id")             值 · 该 jook 物体接触液体时为 1 (bit)
 //   oje.removeObj("id");             删除液体
 //
 // ── 方式 (0.9.6) ───────────────────────

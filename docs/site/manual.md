@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.7
+kicker: Manual · JawBreaker 0.10.8
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,9 +10,9 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.7.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.8.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.7_amd64.deb` · `jdh_0.10.7_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.8_amd64.deb` · `jdh_0.10.8_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
@@ -22,7 +22,7 @@ Dev. looks for a new version when it opens and asks before updating. Only the ch
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
 - If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.6 → 0.10.7) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To skip small patches (0.10.7 → 0.10.8) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
@@ -431,6 +431,8 @@ jdh new project <name>
 jdh new server <name> [jb|node|python|php]
 jdh run [project] [--main file.jb] [--debug]
 jdh check [project] [file]
+jdh lock [project]
+jdh verify [project]
 jdh build exe  [project] [-o file] [--console]
 jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
 jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pkg com.example.game]
@@ -443,6 +445,7 @@ jdh port [open|close|list|firewall|router] [port]
 ```
 
 - `jdh check` doesn't run anything. It checks JB, C, C++, JS, Python, JSON and C# files and prints errors as `file:line`.
+- `jdh lock` records a reviewed project in `jdh.lock`: the JDH version, the Python version, the packages in `lib/site/` with their licences, and a hash for every file. After that `jdh run` and `jdh build` refuse to work if anything differs, and `py.exec`, `py.eval`, `js.exec` and `js.eval` are blocked. `jdh verify` lists what changed. Run `jdh lock` again after another review, or delete `jdh.lock` to unlock.
 - `jdh run --shot out.png --shot-at 2000 --size 1280x720` runs the game, saves one frame after 2 s and quits. It is handy for previews and for checking code an AI wrote.
 - `jdh port` opens a port on your router with UPnP, for servers people join from outside. The same tool ships on its own as `PortBreaker.exe`.
 
@@ -461,6 +464,13 @@ jdh lib add Hello-0.1.0.jbx <project>
 A `lore.md` in the library folder becomes its manual. Dev. shows it when you open the `.jbx`.
 
 Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
+
+## What's new in 0.10.8
+
+- **Characters with bones.** `oje.setModel` now reads the bones and motions of `.glb` and `.gltf` files. `oje.playModelAnim("id", "Run", 1) for 200;` blends into a motion, `oje.setAnimLayer("id", "Spine", "Shoot");` plays another one on part of the body, `oje.setBoneChild("id", "Hand_R") as ("sword");` puts an object in a hand, and `oje.setBoneLook("id", "Head", [x, y, z]);` turns the head. `obj.id.anim` and `obj.id.animEnd` tell which motion is playing and whether it has finished. See `examples/walker`.
+- **Better shadows.** `opx.setShadowLevel(1..3);` sets the quality of sun shadows: 2 reaches about 360 m, and 3 also softens the edge the farther the blocker is. `opx.setLightShadow(1);` lets the four nearest `opx.setLight` lights cast shadows.
+- **Locked projects.** `jdh lock` records a reviewed project and `jdh verify` shows what changed since. Code files in the `<name>_data` folder next to an EXE are no longer used.
+- **Any text file.** Dev. opens and edits every text file, whatever its extension, and keeps its encoding and line endings.
 
 ## What's new in 0.10.7
 

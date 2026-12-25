@@ -10,6 +10,7 @@
 #include "gfx/g04_objector.c"   /* obJector 3D · optix 명령 (opxCall) · jook 머리 */
 #include "gfx/g05_wak.c"   /* wakppuBall 1 · 2 단계 (말랑함 · 격자 용수철) */
 #include "gfx/g06_jook.c"   /* jook 묶음 (groupize) · 회전 물리 */
+#include "gfx/g04b_anim.c"   /* glTF 뼈 애니메이션 명령 (playModelAnim · setBoneChild …) */
 #include "gfx/g07_softbody.c"   /* wakppuBall 3 단계 (소프트바디 · 고무막) */
 #include "gfx/g08_fluwery.c"   /* Fluwery 액체 — 입자 (PBF · 스레드 · 구역 바람) */
 #include "gfx/g09_fluwery_height.c"   /* Fluwery 높이 물 (SWE) · 물줄기 · 물방울 · 거품 · 표면 메쉬 */
