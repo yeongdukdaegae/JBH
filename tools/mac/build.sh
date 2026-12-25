@@ -38,7 +38,7 @@ cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/r
 cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
 cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
 # 게임에 같이 넣을 파이썬 (Use python · --target linux · mac 모두) — 받지 못하면 빼고 묶음
-PYU=$ROOT/build/python-unix; if python3 tools/pybundle.py "$PYU"; then cp -r "$PYU" "$D/sdk/python-unix"; else echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; fi
+PYU=$ROOT/build/python-unix; if python3 tools/pybundle.py "$PYU"; then cp -r "$PYU" "$D/sdk/python-unix"; else echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; [ -z "${CI:-}" ] || exit 1; fi
 cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$MAC" "$D/sdk/runtime/mac"
 [ -d build/linux/include ] && cp -r build/linux/include "$D/sdk/runtime/linux/include"   # --target linux 용 (있으면)
 [ -d build/linux/sdl2-win ] && cp -r build/linux/sdl2-win "$D/sdk/SDL2"                  # --target windows 용 (있으면)

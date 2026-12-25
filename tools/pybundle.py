@@ -61,7 +61,7 @@ def need313():
     h = host()
     if h not in SRC or os.environ.get('JDH_PYB'):
         sys.exit(f'✖ 파이썬 3.13 으로 돌려 주세요 (지금 {platform.python_version()})')
-    d = os.path.join(CACHE, 'host')
+    d = os.path.join(CACHE, 'host-' + h)   # 캐시 폴더를 운영체제끼리 나눠 써도 섞이지 않게
     exe = os.path.join(d, 'python', 'python.exe') if h.startswith('win') else os.path.join(d, 'python', 'bin', 'python3.13')
     if not os.path.isfile(exe):
         with tarfile.open(fetch(h)) as z:

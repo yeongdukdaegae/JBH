@@ -20,7 +20,7 @@ XINC=$ROOT/build/linux/xinclude
 [ -f "$XINC/X11/Xlib.h" ] || "$ROOT/tools/linux/x11-headers.sh" "$XINC"
 # 실행 성능이 먼저 (CLAUDE.md): 배포본은 -O2 · 디버그 정보 없이 (-s) — -march=x86-64-v2 · LTO 는 재 보고 정함 (아직 안 씀)
 # 게임에 같이 넣을 파이썬 (Use python · --target linux · mac 모두) — 받지 못하면 빼고 묶음 (그때는 실행하는 PC 의 파이썬)
-PYU=$ROOT/build/python-unix; python3 tools/pybundle.py "$PYU" || { rm -rf "${PYU:?}"; echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; }
+PYU=$ROOT/build/python-unix; python3 tools/pybundle.py "$PYU" || { rm -rf "${PYU:?}"; echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; [ -z "${CI:-}" ] || exit 1; }
 for A in $ARCHES; do
   case $A in
     x64) ZT=x86_64; DEB=amd64 ;;
