@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.8 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.7 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.8 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -100,7 +100,7 @@ main = main.jb
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.7 으로 검사함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.8 으로 검사함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -211,8 +211,9 @@ run{
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.7 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.8 · 전부는 패치노트)
 
+- **0.10.8**: 뼈가 든 glTF 캐릭터 — `oje.playModelAnim("id", "Run", 1) for 200;` (섞으며 전환) · `oje.stopModelAnim("id");` · `oje.setModelAnimSpeed("id", 1.5);` · `oje.setAnimLayer("id", "Spine", "Shoot");` · `oje.setBoneChild("id", "Hand_R") as ("sword");` · `oje.setBoneLook("id", "Head", [x, y, z]);` · `obj.id.anim` · `obj.id.animEnd` (예제 `examples/walker`) · 그림자 — `opx.setShadowLevel(3);` (1 ~ 3 · 거리별 세 장 · 번짐) · `opx.setLightShadow(1);` (가까운 점광 · 원뿔 빛 4 개) · 검수한 프로젝트 잠그기 `jdh lock` · `jdh verify` (바뀌면 run · build 거절 · 잠긴 프로젝트에서는 `py.exec` · `js.exec` 금지)
 - **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
 - **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
 - **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
@@ -515,6 +516,16 @@ run{
 //   jaw.setCoreShare([70, 20, 10]);  (변수 자리 = Use 와 run 사이에만) 코어 하나 (100) 를 가상 코어 0, 1, 2 … 에 나눔 — run setVirtualCore(k) 로 등록한 run 들이 몫대로 차례를 받음 (run 끼리는 한 번에 하나씩 돌므로) · 합이 100 보다 작으면 남는 몫 = 등록 안 한 run (없으면 5) · 0 = 아주 작은 몫 (멈추지는 않음) · [] = 자동 · 엔진 (그리기) 은 늘 먼저 · 자동 몫: 화면이 밀리는 동안 지형 굽기는 일꾼 스레드를 빌리지 않음 (코어 2 개 이하면 반만 일함) · HTML 은 아무것도 하지 않음
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("글자");          운영체제 알림을 지금 띄움 (Windows 오른쪽 아래 · 휴대폰 위쪽 · 브라우저 알림 · 창이 가려져 있어도 보임 · 게임은 멈추지 않음)
+//   jaw.setAlert("글자") for ms;   그 시간 뒤에 알림 — EXE · APK 는 앱을 꺼도 울림 (예: for 3600000 = 한 시간 뒤) · HTML 은 페이지가 열려 있는 동안만
+//                                  휴대폰 · 브라우저는 처음 한 번 허락을 물음 · 브라우저가 못 띄우면 화면 위에 잠깐 보임 · 1초에 10개까지 · 앱을 껐을 때 휴대폰은 절전 때문에 몇 분 늦을 수 있음 · 리눅스 · 맥은 로그아웃하면 예약이 사라짐
+//   jaw.clearAlert();              예약한 알림을 모두 없앰 (다시 켤 때마다 예약하는 앱은 먼저 불러서 겹치지 않게)
+//   jaw.getInputPermit();                  컴퓨터의 마우스 · 키보드를 조작할 허락을 사람에게 물음 (켤 때마다 한 번 · 거절이 기본) · 허락받았는지 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         쓴 차례대로 눌렀다 뗌 · jaw.compHold("shift"); 누르고 있기 · jaw.compReleaseKey("shift"); 떼기 (프로그램이 끝나면 저절로 모두 뗌)
+//                                          · 키: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 화살표 up down left right · home · end · pageup · pagedown · 마우스: lmb · rmb · mmb · scroll (아래로) · scrollup
+//                                          · 같이 누르기: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   커서를 화면 자리 (화소 · 주 화면 왼쪽 위가 0, 0) 로 · for (ms) 동안 이 run 이 기다림 · ease = 이름 ("linear" · "sin" · "sinleft" · "sinright") 이나 번호 0 ~ 6 · 둘 다 빼도 됨 (바로 옮김)
+//                                          · EXE (Windows · 리눅스 X11 · 맥) 만 · HTML · APK · Lite 는 안 됨 · 허락 없이 부르면 오류 · 맥은 시스템 설정의 손쉬운 사용 권한도 필요
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     클립보드의 글자 → string 변수 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음 · 10초까지 기다림)
 //                                   · 예) Locmitt 의 코드를 복사해 메신저로 보내고, 받은 코드를 붙여넣음
@@ -546,11 +557,16 @@ run{
 //       기본값이 있는 매개변수는 빼도 됨 · *args = 뒤로 몇 개든 · 프로젝트의 다른 .py 는 import 로
 //   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
 //   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
-//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (Windows 약 +23 MB · 리눅스 약 +23 MB · 맥 약 +41 MB = 두 CPU 것) — 받는 사람은 파이썬을 깔지 않아도 됨
 //   · 게임에 들어가는 .py = 모듈만 (Use 한 파일 + 그 파일들이 import 하는 프로젝트 .py · 꾸러미 __init__.py) — 서버 쪽 .py (server.py 등) · 쓰지 않는 .py 는 넣지 않음 · importlib · __import__ 처럼 실행 때 정해지는 이름은 못 찾음
 //   · HTML · APK = Pyodide (브라우저용 CPython 3.13) 를 게임 HTML 에 그대로 넣음 (+약 7 MB · 인터넷 없이 · 처음 몇 초 「Python …」) · Lite 에서는 안 됨 (검사 오류)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(경로) (프로젝트 파일 · 없으면 FileNotFoundError) · jb.log(…) (로그) · jb.call("별칭.함수", 인자…) (Use 한 .jbl 의 func 를 부름 · 그 함수의 오류 = 파이썬 RuntimeError)
-//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 EXE (Windows 용 휠) 에서만
+//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 실행 파일에서만 (내보내는 OS 용 휠 · 파이썬 3.13)
+//   잠그기 (검수한 그대로만 돌게): 검수가 끝나면 프로젝트 폴더에서  jdh lock  → jdh.lock 이 생김 (JDH 판 · 파이썬 판 · 꾸러미와 라이선스 · 파일마다 해시)
+//   · 그 뒤로 파일 · 꾸러미 · JDH 판이 하나라도 다르면 jdh run · build · Dev. 의 ▶ 가 거절함 · 무엇이 바뀌었는지 = jdh verify · 다시 검수했으면 jdh lock · 풀기 = jdh.lock 을 지움
+//   · 잠긴 프로젝트에서는 py.exec · py.eval · js.exec · js.eval 을 쓸 수 없음 (글자로 만든 코드는 검수할 수 없음) · 파이썬 서버는 JDH 에 든 파이썬으로만 돎
+//   · jdh.lock 까지 고칠 수 있는 사람은 막지 못함 → jdh lock 이 보여 주는 해시를 검수자가 따로 적어 두고 jdh verify 의 해시와 비교
+//   · EXE 옆 <이름>_data 폴더의 코드 파일 (.jb · .jbl · .py · .js …) 은 모든 게임에서 쓰지 않음 (저장한 데이터 · 그림 · 설정만 읽음)
 //
 // ── 변수 집 · JS · 다른 언어 파일 실행 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            공유 버퍼 b 를 변수 집으로 (한 번만) — var house int call hp = 100;  (run 안 · int · float · bit · matrix[행, 열])
@@ -1129,8 +1145,26 @@ run{
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
 //                                · v · vt · f (다각형은 삼각형으로) · 음수 번호 · vn 은 읽지 않음 (면마다 평면 음영) · 크기 1 = 파일의 크기 그대로
 //                                · glTF 2.0 (.gltf + .bin · 그림 · data: · .glb 한 파일): 장면의 메쉬를 마디 변환째 하나로 · 재질마다 면 (baseColorFactor = 색 · baseColorTexture = 텍스쳐 · 안에 든 png · jpg 도)
-//                                  삼각형 · 띠 · 부채만 (점 · 선 · 스킨 · 애니메이션 · 모프 · Draco 압축은 읽지 않음)
+//                                  삼각형 · 띠 · 부채만 (선 · 점 · 모프 · Draco 압축은 읽지 않음) · 스킨 · 애니메이션은 아래 「뼈 · 동작」
 //                                · STL (바이너리 · 글자) · PLY (ascii · 바이너리): 면 "id_1" 하나 · STL = 흰색 · PLY 꼭짓점 색 = 그 평균 · 축은 파일 그대로 (Z 가 위인 파일은 setRotation 으로)
+//
+// ── 뼈 · 동작 (glTF 의 스킨 · 애니메이션) ──────────────────────────────
+//   어깨가 이어진 채 뼈를 따라 휘는 캐릭터 — .glb · .gltf 를 oje.setModel 로 놓으면 뼈와 동작도 함께 읽음 (GL · HTML 은 GPU 가 · 기본 그리기는 CPU 가 휨)
+//   oje.playModelAnim("id", "동작", 반복) for 200;
+//                                그 동작을 틂 — 반복 1 = 계속 · 0 = 한 번 하고 끝 자세 · for 200; = 앞 동작에서 200 ms 동안 섞이며 넘어감 (빼면 바로)
+//                                · 동작 이름은 파일에 든 것 (이름이 없으면 "anim1" …) · 틀리면 오류에 있는 이름을 모두 보여 줌
+//   oje.stopModelAnim("id");                   지금 자세에서 멈춤
+//   oje.setModelAnimSpeed("id", 빠르기);          빠르기 — 1 = 그대로 · 2 = 두 배 · 0 = 멈춤 · 음수 = 거꾸로
+//   oje.setAnimLayer("id", "뼈", "동작");
+//                                그 뼈부터 아래만 다른 동작을 되풀이 (달리면서 쏘기) · 동작 "" = 그만 · for 200; = 섞으며 (한 모델에 4 개까지)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                검이 손뼈를 따라감 — 붙이기 전의 위치 · 회전 = 뼈에서 떨어진 만큼 · 떼기 = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                뼈 (고개 등) 를 그 점으로 돌림 — 동작 위에 얹힘 · 80 도까지 · 부를 때마다 새 점 · oje.setBoneLook("id", "Head"); = 그만 (4 개까지)
+//   obj.id.anim · obj.id.animEnd
+//                                지금 동작의 이름 (string · 없으면 "") · 한 번짜리 동작이 끝났으면 1 (bit)
+//   · 충돌 상자 · opx.setRayTrace 의 그림자는 처음 자세 기준 · 모프 타깃 (표정) 은 읽지 않음 · cloneObj 는 자세까지 복사
+//   예: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 움직이기 ───────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로
@@ -1167,6 +1201,9 @@ run{
 //   oje.setRenderMode("range");                그리기 범위 — "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께)
 //   oje.setRenderDistance(100);                 그리기 거리 (단위 · 처음 100 · 0 = 끝 없음) — 넓은 맵 · 끝없는 맵에서 먼 것을 빼 빠르게
 //   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
+//   oje.setShader("shaders/gray.glsl");        3D 화면을 프로젝트의 셰이더 파일로 고쳐 그림 ("" = 없음 · 2D · UI 는 그대로 · glm.setGL() 필요)
+//                                             · 파일 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 그 화소의 색 · uv = 0 ~ 1 (왼쪽 아래가 0, 0)
+//                                             · 쓸 수 있는 것: screen(uv) 화면의 다른 자리 색 · size 화면 크기 (화소) · time 흐른 초 · 흑백 예: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
 //   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
 //   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
@@ -1886,6 +1923,7 @@ run{
 //   fl.stopPour("id");               붓기 멈춤
 //   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.01 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
 //   fl.count("id")                   값 · 입자 수 (int · 없으면 0)
+//   fl.isColSoaked("id")             값 · 그 jook 몸이 액체에 닿아 있으면 1 (bit)
 //   oje.removeObj("id");             액체 지우기
 //
 // ── 방식 (0.9.6) ───────────────────────
@@ -2255,7 +2293,11 @@ run{
 //     · 호수 가운데 땅이 수면보다 높아지면 물이 비고 로그에 알림 · Fluwery 액체가 바다 · 호수 수면 아래로 들어가면 큰 물에 섞여 사라짐 (빠르면 물보라)
 //   tra.setWave("sea", 1.2, 30, 6, 0.6);     물결 · 파고 m (0 ~ 100) · 방향 (각도 또는 [x, z]) · 파도 빠르기 m/s (0 ~ 200 · 빠를수록 파장이 긺) · 거칠기 (0 ~ 1)
 //   tra.waveAt("sea", [x, z])     그 점의 수면 높이 (float · 물결 포함)
-//   tra.setSplash(1);     바다 · 호수의 물 튀김 (몸이 들어갈 때 물보라 · 빠르게 지날 때 물살 · 기본 켬)
+//   tra.setSplash(1);     물 튀김 (기본 켬) — 몸이 들어갈 때 물보라 · jook 몸이 수면을 휘저은 자리에 흰 흔적 (tra.setQuality 0 물방울만 · 1 옅은 거품 · 2 부서진 거품 · 3 뿌연 물과 번지는 고리까지)
+//   tra.setQuality(3);     바다 · 호수의 물빛 (0 ~ 3 · 기본 0) · 1 = 빛의 산란 (붉은빛부터 흡수 → 얕으면 옥색 · 깊으면 짙은 물색) · 2 = 거기에 수면의 빛 그물과 바닥의 빛 무늬 · 3 = 거기에 짙고 옅은 얼룩
+//                         · 맑기 (setSea 마지막 값) 가 0 보다 커야 보임 · 2 · 3 의 무늬는 glm.setGL() 일 때만 (아니면 산란만) · 예: examples/shallows
+//   tra.setWaterPattern("sea", 1, 2, 1);     빛 그물 · 세기 (0 ~ 3 · 0 = 없음) · 한 칸의 크기 m (0.1 ~ 200) · 바뀌는 빠르기 (0 ~ 20 · 0 = 멈춤) — 품질 2 이상에서
+//   tra.isColSoaked("id")     (bit) 그 jook 몸이 바다 · 호수에 닿아 있으면 1 · Fluwery 물은 fl.isColSoaked("id")
 //   tra.AutoMipMap(1);   (준말 AutoMM)     물 밉맵 자동 (가까운 물결은 자세히 · 먼 곳은 화면에서 너무 잘게 보이는 짧은 파부터 지움 · 기본 켬 · 0 = 모든 파를 끝까지)
 //                                부력 1 = 잠긴 부피만큼 (가벼운 몸은 뜸) · 끌림 1 = 걸쭉하게 (나무 상자가 천천히 가라앉음) · 물결 · 튐 없이 둘만 · 모든 visual 액체에 같이
 //   tra.clearArea("id", [x, z], 반지름);   공터 — 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 (가장자리 부드럽게) · 뒤에 addScatter · setScatterRule 로 다시 심어도 비워 둠 (plant 는 그대로 심음) · 집 · 길 · 마당 자리에
@@ -2389,6 +2431,8 @@ run{
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
 //   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
+//   opx.setShadowLevel(3);          해 그림자 품질 — 1 가까운 곳 · 먼 곳 두 장 (기본) · 2 거리별 세 장 (약 360 m 까지) · 3 거기에 번짐 (닿은 곳은 또렷하고 가리는 것이 멀수록 가장자리가 부드러움 · 아래 빛 그림자에도 적용) · opx.setShadow(true) 일 때 보임 · GPU 그리기 EXE · HTML
+//   opx.setLightShadow(true);       optix 빛 그림자 — 화면에 닿는 점광 · 원뿔 빛 가운데 카메라에 가까운 4 개까지 그림자를 드리움 (빛은 화소마다 계산됨 · 둘레가 그대로면 지도를 다시 그리지 않음 · 빛을 감싼 전등 갓 같은 작은 물체 · 풀 · 불꽃 setSpark 은 빠짐 · GPU 그리기 EXE · HTML · setRayTrace 를 켜면 쓰지 않음 · 기본 0)
 //
 // 고퀄리티 3D (HDR · 현실적인 재질) — 부르지 않으면 화면은 예전 그대로 · GPU 그리기 (glm.setGL) EXE · HTML
 //   opx.setQuality(2);             묶음 한 번에 — 0 끔 · 1 HDR + 부드러운 톤 · 2 = 1 + 화소마다 빛 · 해 그림자 · 둘레 가림 · 3 = 2 + 블룸 + 영화 톤 · 뒤에 아래 명령으로 하나씩 바꿀 수 있음

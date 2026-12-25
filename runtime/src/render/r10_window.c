@@ -503,6 +503,7 @@ void rd_poll(void) {
     keyScript();
     EMU(emu_poll());
 #ifndef JB_WASM
+    emu_capture_guard(win, GLON);
     if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
     SDL_Event e; double hs = 0;   /* JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
@@ -541,7 +542,7 @@ void rd_poll(void) {
         if (pg_on() && ren && pageEvent(&e)) continue;   /* PageJaw: 스크롤 · 단추 · 링크 (게임 칸 밖) */
 #endif
         switch (e.type) {
-        case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
+        case SDL_QUIT: { extern void comp_release_all(void); comp_release_all(); } fflush(stdout); au_stop_all(); _exit(0);
         case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
 #ifndef JB_WASM   /* wasm 은 jbw.mjs 의 글자 칸이 맡음 */
             if (gfx_inb_focus()) {   /* Canvas 입력칸 (g03c) */

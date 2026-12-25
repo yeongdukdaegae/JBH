@@ -104,6 +104,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 每秒帧数 (1 ~ 1000 · 默认 60 · 上限为显示器刷新率)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 最大核心数 (仅限 Use 与 run 之间 · 0 = 自动 · 超过电脑核心数则为电脑核心数)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · 核心份额 (仅限 Use 与 run 之间 · run setVirtualCore(k) 的份额 · [] = 自动)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · 显示系统通知 (后面加 for ms = 过这段时间后 · EXE · APK 关闭应用后也会响)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · 取消所有预约的通知
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · 请求输入控制许可
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · 已获输入控制许可
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · 按电脑按键 · 鼠标
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · 按住
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · 松开
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · 移动光标 (屏幕像素)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
@@ -306,6 +314,12 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 平面 · 0 平滑着色 · 1 ~ 4 细分
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 把面鼓成曲面 (面 1 ~ · 0 = 全部 · 负高度 = 凹陷 · 缓动 = moveEase 编号 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 模型 .obj · .gltf · .glb · .stl · .ply (每种材质一个面 id_k)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · 播放动作 (glTF · 用 for 混合)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · 停在当前姿势
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · 动作速度 (负数 = 倒放)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · 只有该骨骼以下播放另一动作 ("" = 取消)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · 绑定到骨骼 — setBoneChild("id", "骨骼") as ("子")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · 把骨骼转向该点
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 选择曲线移动 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -324,6 +338,7 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 绘制范围 (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 绘制距离 (0 = 无限)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 模糊绘制 — 距离外为雾 · 模糊纹理
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 用着色器文件绘制 3D 画面 ("" = 无)
 obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 抗锯齿 (3D 边缘)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
@@ -529,6 +544,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 停止倒入
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 给材质加上液体性质 (粘性 · 表面张力 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 之后液体的粒子间距 (默认 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体积 ÷ 间距³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook 物体接触液体
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 液体方式 ("height" 默认 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 按距离简化 (远时用轻的方式 · 默认 25 · 0 = 关闭)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 流体透明度 (按在液体中穿过的长度淡入液体颜色 · 可见距离 · 0 = 关闭) + 水下雾
@@ -708,6 +724,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 大水 · �
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波浪 (波高 · 方向 · 速度 · 粗糙度)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · 该点水面高度
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 海 · 湖水花
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · 水色等级 (0 ~ 3 · 散射 · 光网 · 斑块)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · 水面光网 (强度 · 大小 · 速度)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook 物体接触海 · 湖
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 水的自动 mipmap (远处波浪变模糊)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 用物体形状塑造地形 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (图层 · 图片 "" = 内置 · 密度 · 高度)
@@ -752,6 +771,8 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · �
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 创建反射区域 (室内)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 删除反射区域
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 太阳阴影
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · 太阳阴影质量 1 ~ 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · 点光 · 锥形光阴影 (最近 4 个)
 optix	isShader	var	bit	isShader	opx · 真实光照已开启 (bit)
 optix	isShader	var	bit	isShader	opx · 真实光照已开启 (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 颜色)

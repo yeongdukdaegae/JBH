@@ -1,0 +1,163 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+// 등불 산책 — 뼈가 든 glTF 캐릭터를 조종 (동작 섞기 · 부분 재생 · 손에 든 등불 · 고개로 쫓기)
+//   W A S D 걷기 · Shift 달리기 · Space 뛰기 · E 손 흔들기 · F 등불 들기/내리기 · G 등불 그림자 · T 전체 화면 · 끌기 = 돌려 보기 · 휠 = 거리
+
+string now = "";                 // 지금 튼 동작
+float hx = 0;                    // 캐릭터 자리 · 방향
+float hz = 0;
+float hy = 0;
+float face = 160;
+float fly = 0;                   // 반딧불 시계
+bit lampUp = 1;
+bit jumping = 0;
+bit full = 0;                    // 전체 화면
+bit shade = 1;                   // 등불 그림자
+bit ready = 0;                   // 캐릭터를 다 만들었나
+
+func act(string name, bit again, int ms){          // 바뀔 때만 · ms 동안 앞 동작에서 섞음
+    if [now != name]{
+        oje.playModelAnim("hero", name, again) for ms;
+        now = name;
+    }
+}
+func garden(){
+    int i = 0;
+    tra.setTerrainNoise([0, 1.2, 0], [150, 3.4, 150], "land", [150, 150], 11, 0.35);
+    tra.smooth("land", [0, 0], 30, 1);
+    tra.addLayer("land", 1, "terra/grass.png", 6);
+    tra.addLayer("land", 2, "terra/forest.png", 5);
+    tra.addLayer("land", 3, "terra/gravel.png", 3);
+    loop [for (60)]{                                // 굽은 오솔길
+        tra.paint("land", 3, [sin(i * 11) * 5, i * 2 - 60], 2.0, 1);
+        tra.scaleGrass("land", [sin(i * 11) * 5, i * 2 - 60], 2, 0);
+        i += 1;
+    }
+    tra.addGrass("land", 1, "", 10, [0.12, 0.34]);
+    tra.setGrassWind("land", [1, 0.4], 0.2);
+    tra.addScatter("land", "oak", "realoak", 260, 4);
+    tra.setScatterRule("land", "oak", [-10, 20], [0, 40], [0.7, 1.4]);
+    tra.addScatter("land", "bush", "realbush", 320, 8);
+    tra.setScatterRule("land", "bush", [-10, 20], [0, 40], [0.5, 1.3]);
+    i = 0;
+    loop [for (60)]{
+        tra.clearArea("land", [sin(i * 11) * 5, i * 2 - 60], 3.4);
+        i += 1;
+    }
+    i = 0;
+    loop [for (60)]{
+        tra.scaleGrass("land", [sin(i * 11) * 5, i * 2 - 60], 4.5, 1);
+        tra.scaleGrass("land", [sin(i * 11) * 5, i * 2 - 60], 2.2, 0);
+        i += 1;
+    }
+}
+func hero(){
+    oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");
+    act("Idle", 1, 0);
+    // 등불: 붙이기 전의 자리 · 돌림 = 손뼈에서 떨어진 만큼
+    oje.setModel([0.038, -0.062, 0.004], [1, 1, 1], "lamp", "models/lantern.glb");
+    oje.setRotation("lamp", [42.7, 54.4, 69.6]);
+    oje.setBoneChild("hero", "Hand_L") as ("lamp");
+    oje.setAnimLayer("hero", "Clav_L", "Lamp");      // 왼팔만 등불을 든 자세
+}
+func keys(float dt){
+    float ax = jaw.isKeyInput("d") - jaw.isKeyInput("a");
+    float az = jaw.isKeyInput("w") - jaw.isKeyInput("s");
+    float yaw = oje.CamYaw;
+    float dx = 0;
+    float dz = 0;
+    float turn = 0;
+    float v = 1.45;
+    bit run_ = jaw.isKeyInput("shift");
+    dx = cos(yaw) * ax - sin(yaw) * az;
+    dz = 0 - sin(yaw) * ax - cos(yaw) * az;
+    if [run_]{ v = 4.4; }
+    if [abs(ax) + abs(az) > 0]{
+        turn = atan2(dx, dz) - face;
+        turn = turn - 360 * floor((turn + 180) / 360);
+        face += turn * min(1, dt * 9);
+        hx = max(-60, min(60, hx + sin(face) * v * dt));
+        hz = max(-60, min(60, hz + cos(face) * v * dt));
+    }
+    if [jumping]{
+        if [obj.hero.animEnd == 1]{ jumping = 0; }
+    }
+    else {
+        if [jaw.isKeyInput("space")]{ act("Jump", 0, 120); jumping = 1; }
+        else if [abs(ax) + abs(az) == 0]{ act("Idle", 1, 260); }
+        else if [run_]{ act("Run", 1, 220); }
+        else { act("Walk", 1, 220); }
+    }
+}
+run{
+    float last = 0;
+    float dt = 0;
+    float ly = 0;
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    opx.setQuality(3);
+    opx.setShadowLevel(3);                           // 가리는 것이 멀수록 번지는 그림자
+    opx.setLightShadow(1);                           // 등불도 그림자를 드리움 (G = 끄기 · 켜기)
+    oje.setExRender(46);
+    garden();
+    tra.setSun(172, 1.4, 0.6, "");
+    oje.setAmbient(0.42);
+    hero();
+    ready = 1;
+    oje.setSphere([0, 2, 2], [0.07, 0.07, 0.07], "bug", "#d8ff9a");
+    opx.setObjGlow("bug", 0.15, 1);
+    hy = tra.heightAt("land", [0, 0]);
+    oje.orbitCamera(-28, 9, 4.2);
+    oje.orbitLimit(1.4, 14, -4, 70);
+    oje.orbitDrag(2);
+    oje.setText([0, -330], "W A S D 걷기 · Shift 달리기 · Space 뛰기 · E 손 흔들기 · F 등불 · G 등불 그림자 · T 전체 화면 · 끌기 = 돌려 보기", "help", 17, 1, "#ffffff");
+    last = jaw.nowTime;
+    loop{
+        dt = min(0.05, jaw.nowTime - last);
+        last = jaw.nowTime;
+        fly += dt;
+        keys(dt);
+        hy += (tra.heightAt("land", [hx, hz]) - hy) * min(1, dt * 12);
+        oje.setModelPos("hero", [hx, hy, hz]);
+        oje.setRotation("hero", [0, face, 0]);
+        oje.orbitTarget([hx, hy + 1.2, hz]);
+        // 반딧불이 둘레를 돌고 고개가 쫓음
+        oje.setModelPos("bug", [hx + sin(face + sin(fly * 40) * 60) * 1.7, hy + 1.6 + sin(fly * 97) * 0.35, hz + cos(face + sin(fly * 40) * 60) * 1.7]);
+        oje.setBoneLook("hero", "Head", [obj.bug.Xpos, obj.bug.Ypos, obj.bug.Zpos]);
+        opx.clearLights();
+        opx.setLight([obj.lamp.Xpos, obj.lamp.Ypos - 0.17, obj.lamp.Zpos], 0.55 + sin(fly * 900) * 0.02, "#ffb566");
+        oje.waitF(1);
+    }
+}
+run{                                                  // 한 번 누르면 바뀌는 것
+    loop{
+        if [ready && jaw.isKeyInput("f")]{
+            lampUp = 1 - lampUp;
+            if [lampUp]{ oje.setAnimLayer("hero", "Clav_L", "Lamp") for 250; }
+            else { oje.setAnimLayer("hero", "Clav_L", "") for 250; }
+            wait(350);
+        }
+        if [ready && jaw.isKeyInput("t")]{
+            full = 1 - full;
+            oje.setFullscreen(full);
+            wait(400);
+        }
+        if [ready && jaw.isKeyInput("g")]{
+            shade = 1 - shade;
+            opx.setLightShadow(shade);
+            wait(300);
+        }
+        if [ready && jaw.isKeyInput("e")]{
+            oje.setAnimLayer("hero", "Clav_R", "Wave") for 200;
+            wait(1900);
+            oje.setAnimLayer("hero", "Clav_R", "") for 300;
+            wait(300);
+        }
+        wait(16);
+    }
+}

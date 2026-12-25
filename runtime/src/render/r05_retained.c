@@ -38,6 +38,12 @@ static MCe *mcGet(const Model3 *md) {
     if (an) e->ab = rtUp(e->ab, AL, an); e->an = an;
     return e;
 }
+/* 뼈 번호 · 무게를 삼각형 모서리 차례로 GPU 에 (한 번만 · RV 한 칸에 번호 4 · 무게 4) */
+static void skGpu(Skel *S, const MCe *e) {
+    const Model3 *B = S->bind; int tot = 0, at = 0; S->sb = jb_calloc(sizeof(unsigned) * (B->np ? B->np : 1)); for (int p = 0; p < B->np; p++) tot += B->p[p].ntri * 3; RV *v = jb_calloc(sizeof(RV) * (tot ? tot : 1));
+    for (int p = 0; p < B->np; p++) { int a0 = at; for (int t = 0; t < B->p[p].ntri; t++) for (int q = 0; q < 3; q++) memcpy(&v[at++], &S->sv[B->p[p].t[t][q]], sizeof(SkVtx)); if (at > a0) S->sb[p] = rtUp(0, v + a0, at - a0); }
+    if (e->an > 0) S->sab = rtUp(0, v, tot); free(v); S->gpu = 1;
+}
 static void rtXf(const M3 *m, double *Mm) {   /* 크기 → Z → X → Y 회전 (render3dIn 과 같은 차례) 의 회전 행렬 (열 = 축의 상) */
     double cx = cos(m->rot[0] * D2R), sx = sin(m->rot[0] * D2R), cy = cos(m->rot[1] * D2R), sy = sin(m->rot[1] * D2R), cz = cos(m->rot[2] * D2R), sz = sin(m->rot[2] * D2R);
     for (int k = 0; k < 3; k++) { double x = k == 0, y = k == 1, z = k == 2, t;
@@ -151,29 +157,30 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     if (skyOn && md->sky) return 0;
     if (!s[0] || !s[1] || !s[2]) return 0;
     for (int k = 0; k < nWAT; k++) if (WMD[k] == md) return 0;
-    for (int pi = 0; pi < md->np; pi++) { Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+    for (int pi = 0; pi < md->np; pi++) { Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
         int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255; if (al < 255) return 0; }
-    MCe *e = mcGet(md); if (!e || (e->thin && !pbo)) return 0;
+    SkAnim *A = SKA(m); double arad = 0; if (A && md == &A->cm) { arad = md->rad; md = A->md->sk->bind; } else A = NULL;   /* 뼈 자세: GPU 에는 묶을 때의 모양 · 셰이더가 팔레트로 옮김 */
+    MCe *e = mcGet(md); if (!e || (e->thin && !pbo && !A)) return 0; Skel *SK = A ? A->md->sk : NULL; if (SK && !SK->gpu) skGpu(SK, e); int pal = SK ? palPush((const float (*)[12])A->pal, SK->np) : 0;
     double skyO = !skyOn ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;
     /* 모든 부분이 같은 색 · 그림 없음 · 같은 재질이면 (단색 상자 등) 한 덩어리로 */
     int one = 0; { static int no1 = -1; if (no1 < 0) no1 = getenv("JDH_NOONEBUF") != NULL;
         if (!no1 && e->an > 0 && !md->cave) { one = 1; const char *h0 = NULL; const Part3 *p0 = &md->p[0];
-            for (int pi = 0; pi < md->np && one; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? faceObj(m, pi) : NULL;
+            for (int pi = 0; pi < md->np && one; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL;
                 if (fo && (fo->off || fo->alpha == 0 || (fo->m3 && fo->m3->glow > 0))) { one = 0; break; }
                 double uvm[8]; if (!md->own && pt->uv && faceTex(fo, uvm)) { one = 0; break; }
                 if (pt->pm != p0->pm || !pt->nrm != !p0->nrm || !pt->fnrm != !p0->fnrm) { one = 0; break; }
                 const char *hx = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; if (!h0) h0 = hx; else if (strcmp(h0, hx)) one = 0; }
             if (one && pbo && (m->pbt[0] || m->pbt[1] || m->pbt[2] || m->pbt[3] || m->pbt[4])) one = 0; } }
     double Mm[9]; rtXf(m, Mm); int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
-    double wr = md->rad; if (wr <= 0) { wr = 1e-9; for (int k = 0; k < md->nv; k++) wr = fmax(wr, sqrt(dot3(md->v[k], md->v[k]))); ((Model3 *)md)->rad = wr; } wr *= fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
+    double wr = A ? arad : md->rad; if (wr <= 0) { wr = 1e-9; for (int k = 0; k < md->nv; k++) wr = fmax(wr, sqrt(dot3(md->v[k], md->v[k]))); if (!A) ((Model3 *)md)->rad = wr; } wr *= fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
     for (int pi = 0; pi < (one ? 1 : md->np); pi++) {
         if (!one && (!e->n[pi] || !e->buf[pi])) continue;
-        const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+        const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
         const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; int r, g, b; hexRGB(hex, &r, &g, &b);
         double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm); if (tex && !pt->uv) tex = NULL;
         double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
         if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
-        RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = one ? e->ab : e->buf[pi]; R->n = one ? e->an : e->n[pi]; R->t = tex; R->br = (float)wr; R->md = 1; R->mir = mir; R->smo = m->smo > 0 && pt->nrm ? (md->leafy ? 2 : 1) : 0; if (pbo) { pbItem(R, m, pt, P_); R->mk = pbKey(R); }
+        RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = one ? e->ab : e->buf[pi]; R->n = one ? e->an : e->n[pi]; R->t = tex; if (SK) { R->sb = one ? SK->sab : SK->sb[pi]; R->pal = pal; } R->br = (float)wr; R->md = 1; R->mir = mir; R->smo = m->smo > 0 && pt->nrm ? (md->leafy ? 2 : 1) : 0; if (pbo) { pbItem(R, m, pt, P_); R->mk = pbKey(R); }
         R->cut = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6); R->df = T3_DF / 16.0f;
         R->col[0] = r / 255.0f; R->col[1] = g / 255.0f; R->col[2] = b / 255.0f; R->col[3] = 1; { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_RTDBG") != NULL; if (dbg) { R->col[0] = md->own ? 0 : 1; R->col[1] = md->lod ? 0 : 1; R->col[2] = md->own; R->t = NULL; } }
         for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = WOF(P_[q], q); }
@@ -184,9 +191,9 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
             if (uvm[5]) { R->uv[2] = (float)((uvm[1] + uvm[3]) / h); R->uv[3] = (float)(-uvm[3] / h); } else { R->uv[2] = (float)(uvm[1] / h); R->uv[3] = (float)(uvm[3] / h); } }
         else { R->uv[1] = R->uv[3] = 1; }
     }
-    if (md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); ((Model3 *)md)->rad = r; }   /* lod 모양은 아직 안 잼 → 먼 면 (far) 이 나무 위쪽을 자르던 것 */
-    double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, zf = dot3(d, C3F) + md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (zf > RZMAX) RZMAX = zf;
-    { double dn = sqrt(dot3(d, d)) - md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (dn < RZMIN) RZMIN = dn; }   /* 가까운 면 (구 표면까지 거리) */
+    double mrad = arad; if (!A && md->rad <= 0) { double r = 1e-9; for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k]))); ((Model3 *)md)->rad = r; } if (!A) mrad = md->rad;   /* lod 모양은 아직 안 잼 → 먼 면 (far) 이 나무 위쪽을 자르던 것 */
+    double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, zf = dot3(d, C3F) + mrad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (zf > RZMAX) RZMAX = zf;
+    { double dn = sqrt(dot3(d, d)) - mrad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))); if (dn < RZMIN) RZMIN = dn; }   /* 가까운 면 (구 표면까지 거리) */
     if (nRHO >= capRHO) { capRHO = capRHO ? capRHO * 2 : 256; RHO = jb_realloc(RHO, sizeof(RHOe) * capRHO); } RHO[nRHO].o = o; RHO[nRHO].md = md; nRHO++; RT_NM++;
     return 1;
 }
@@ -237,14 +244,14 @@ static void impFlushGpu(void) {
 }
 static int rhoPick(double px, double py, const Hit3 *best, Hit3 *out) {   /* 붙박이 모델: 누른 자리의 가장 앞 앞면 삼각형 (render3dIn 과 같은 셈) */
     int got = 0; static double (*W)[3], (*Cm)[3]; static int cap;
-    for (int i = 0; i < nRHO; i++) { Obj *o = RHO[i].o; const Model3 *md = RHO[i].md; M3 *m = o->m3; if (!m || m->model != md) continue;
+    for (int i = 0; i < nRHO; i++) { Obj *o = RHO[i].o; const Model3 *md = RHO[i].md; M3 *m = o->m3; if (!m) continue; { SkAnim *A = SKA(m); if (A && md == A->md->sk->bind) md = gfx_sk_model(A, 1); else if (m->model != md) continue; }
         if (md->nv > cap) { cap = md->nv + 256; W = jb_realloc(W, sizeof(double) * 3 * cap); Cm = jb_realloc(Cm, sizeof(double) * 3 * cap); }
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z}, Mm[9]; rtXf(m, Mm);
         for (int k = 0; k < md->nv; k++) { double x = md->v[k][0] * s[0], y = md->v[k][1] * s[1], z = md->v[k][2] * s[2];
             for (int a = 0; a < 3; a++) W[k][a] = Mm[a] * x + Mm[3 + a] * y + Mm[6 + a] * z + P_[a];
             double dd[3] = {W[k][0] - C3E[0], W[k][1] - C3E[1], W[k][2] - C3E[2]}; Cm[k][0] = dot3(dd, C3R); Cm[k][1] = dot3(dd, C3U); Cm[k][2] = dot3(dd, C3F); }
         int mirror = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
-        for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? m->vf[pi] : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
+        for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
             for (int ti = 0; ti < pt->ntri; ti++) { int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2]; if (mirror) { int q = ib; ib = ic; ic = q; }
                 double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3], toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
                 cross3(e1, e2, nn); if (dot3(nn, toE) <= 0) continue;
@@ -270,7 +277,7 @@ static int *SGcell; static const Imp **SGimp; static const Model3 **SGmod; stati
  *   8 프레임 중 7 은 그대로 붙임 (면 찾기 · 색 풀기 · 회전 행렬 · 버퍼 찾기를 건너뜀) · 8 번째에 다시 만듦 · GPU 버퍼가 바뀌면 (RT_BGEN) 바로 다시 · JDH_NORICACHE=1 = 끔 */
 typedef struct { RItem *r; int n, cap; const Model3 *md; long f; unsigned long bg; } SGRi; static SGRi *SGri; static int SGriCap;   /* 물체 → 칸 · 기억한 그림 · 모델 */
 static int sgElig(const Obj *o) {
-    if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->soft) return 0; const Model3 *md = o->m3->model; return !md->cave && md->nv >= 8;
+    if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->ter || o->gas || o->soft || SKA(o->m3)) return 0; const Model3 *md = o->m3->model; return !md->cave && md->nv >= 8;
 }
 static void sgBuild(DrawList *dl) {
     int n = dl->n; SGbuilds++;
@@ -368,13 +375,11 @@ static int NOCC_ = -1;   /* JDH_NOCAVECELL = 붙박이 물체 동굴 가림 결�
 static float (*SGce)[3]; static long *SGcf; static unsigned char *SGcb;   /* 붙박이 물체의 동굴 가림 결과 · 그때 눈 위치 · 프레임 */
 /* 해 그림자: 화면 밖 물체 (둘레 구 P · R) 의 그림자가 화면에 닿을 수 있는지 — 빛이 가는 쪽으로 구를 밀며 시야 안인지 봄 */
 static int shReachView(const double *P, double R, double frNW, double frNH) {
-#ifdef JB_WASM
-    (void)P; (void)R; (void)frNW; (void)frNH; return 0;   /* HTML: 그림자 패스가 JS 쪽이라 아직 안 함 */
-#endif
     static int off = -1; if (off < 0) off = getenv("JDH_NOSHOFF") != NULL;
+    if (!off && LSn && lsNear(P, R)) return 1;
     if (off || !OPX_SHADOW || MIRP) return 0;
     double T[3] = {-CAM3.light[0], -CAM3.light[1], -CAM3.light[2]}, ll = sqrt(dot3(T, T)); if (ll < 1e-6 || T[1] > -0.05 * ll) return 0; for (int q = 0; q < 3; q++) T[q] /= ll;
-    static double rad = -1; if (rad < 0) { const char *e = getenv("JDH_SHR"); rad = e ? atof(e) : 90; if (rad < 2) rad = 2; }
+    const double rad = shRad();
     double h = P[1] + R - (C3E[1] - rad), tmax = fmin(2 * rad, h / -T[1]); if (tmax <= 0) return 0;   /* 눈 아래 rad 까지 떨어지는 길이 */
     int ns = 2 + (int)fmin(14, tmax / fmax(R, 1)); double st = tmax / ns, rr = R + st * 0.5 + 0.5;
     for (int k = 1; k <= ns; k++) { double t = st * k, d[3]; for (int q = 0; q < 3; q++) d[q] = P[q] + T[q] * t - C3E[q];
@@ -383,10 +388,11 @@ static int shReachView(const double *P, double R, double frNW, double frNH) {
         if (!out) return 1; }
     return 0;
 }
+static int SGforce; void rd_grid_dirty(void) { SGforce = 1; }
 static int sgFrame(DrawList *dl, double frNW, double frNH) {
     { static unsigned wg; if (wg != WO_GEN) { wg = WO_GEN; for (int c = 0; c < nSGC; c++) { free(SGC[c].cf); SGC[c].cf = NULL; } for (int k = 0; k < SGriCap; k++) SGri[k].n = 0; } }   /* 원점이 옮겨짐 → 기억한 자리 값 버림 */
     static int off = -1; if (off < 0) off = getenv("JDH_NOGRID") != NULL; if (off) return 0;
-    int n = dl->n, rebuild = n != SGn; static unsigned sgG;
+    int n = dl->n, rebuild = n != SGn || SGforce; static unsigned sgG; SGforce = 0;
     if (!(dl->gen && dl->gen == sgG)) for (int i = 0; i < n && !rebuild; i++) if (dl->v[i] != SGo[i]) rebuild = 1;   /* 목록이 그대로 (dl->gen) 면 비교 생략 */
     sgG = dl->gen;
     /* 목록이 그대로면 격자 안 물체만 (자리 목록) · 3D 기록은 기억한 주소로 · 앞의 것을 미리 읽어 둠 — 나무 2 만 그루의 자리 확인이 매 프레임 1 ms 가까이 들던 것 */

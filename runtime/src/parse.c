@@ -53,7 +53,7 @@ static int strieq(const char *a, const char *b) { for (; *a && *b; a++, b++) if 
 int obj_prop_key(const char *p) {
     static const struct { const char *n; int k; } T_[] = {
         {"position",K_POS},{"pos",K_POS},{"coord",K_POS},{"scale",K_SCALE},{"color",K_COLOR},{"text",K_TEXT},{"velocity",K_VEL},{"vel",K_VEL},
-        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"collidedobjid",K_COLOID},{"collidedpointx",K_COLPX},{"collidedpointy",K_COLPY},{"collidedpointz",K_COLPZ},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{NULL,0}};
+        {"istrigged",K_ISTRIG},{"istriggered",K_ISTRIG},{"triggedid",K_TRIGID},{"triggeredid",K_TRIGID},{"iscollided",K_ISCOL},{"collidedobj",K_COLID},{"collidedobjid",K_COLOID},{"collidedpointx",K_COLPX},{"collidedpointy",K_COLPY},{"collidedpointz",K_COLPZ},{"zpos",K_ZPOS},{"zvel",K_ZVEL},{"zscale",K_ZSCALE},{"angle",K_ANGLE},{"anim",K_ANIM},{"animend",K_ANIMEND},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (strieq(T_[i].n, p)) return T_[i].k;
     return 0;
 }
@@ -637,6 +637,10 @@ static Node *stmt(void) {
                 if (!isKw("as")) E("'as' 가 필요합니다 (예: oje.setParentOf(\"부모\") as (\"자식\");)");
                 S->p++; opx("("); Node *o2 = expr(); opx(")");
                 if (c->name[3] == 'P') { c->relParent = c->args.v[0]; c->relChild = o2; } else { c->relChild = c->args.v[0]; c->relParent = o2; }
+            }
+            if (!strcmp(c->name, "setBoneChild") && c->args.n == 2) {   /* setBoneChild("id", "뼈") as ("물체") */
+                if (!isKw("as")) E("'as' 가 필요합니다 (예: oje.setBoneChild(\"hero\", \"Hand_R\") as (\"sword\");)");
+                S->p++; opx("("); Node *o2 = expr(); opx(")"); c->relParent = c->args.v[0]; c->relChild = o2;
             }
             if (LW("save")) {
                 S->p++; if (!isKw("as")) E("'save' 다음에는 'as' 가 필요합니다 (예: mag.importFile(\"img/a.png\") save as (\"hero\");)");

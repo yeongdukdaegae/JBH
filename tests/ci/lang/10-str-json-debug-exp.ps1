@@ -52,6 +52,12 @@ Copy-Item tests\fixtures\clip-main.jb ClipGame\main.jb -Force
 $co = cmd /c "dist\bin\jdh.exe run ClipGame < NUL 2>&1"; $co
 foreach ($e in @('clip same=1 len=15', 'clip ci=1')) { if ($co -notcontains $e) { Write-Host "✖ 없음 (클립보드): $e"; $bad++ } }
 $gc = Get-Clipboard; Write-Host "Get-Clipboard: $gc"; if ("$gc" -ne 'ci-clip-ok') { Write-Host '✖ Windows 클립보드에 들어가지 않았습니다'; $bad++ }
+# 운영체제 알림 (jaw.setAlert · clearAlert): 지금 · 예약 · 예약 없앰 — 알림 서비스가 없는 컴퓨터도 있어 뜨는지는 경고로만 · 멈추지 않는지는 꼭
+dist\bin\jdh.exe new project AlertGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\alert-main.jb AlertGame\main.jb -Force
+$env:JDH_ALERTLOG = '1'; $ao = cmd /c "dist\bin\jdh.exe run AlertGame < NUL 2>&1"; $ax = $LASTEXITCODE; Remove-Item Env:JDH_ALERTLOG; $ao
+if ($ax -or $ao -notcontains 'alert ok') { Write-Host "✖ 운영체제 알림 (끝 코드 $ax)"; $bad++ }
+foreach ($e in @('[alert] 1500 1', '[alert] scheduled 1', '[alert] 0 1', '[alert] 2500 1')) { if ($ao -notcontains $e) { Write-Host "::warning::Windows 알림: $e 없음" } }
 # 글자 입력 (jaw.textInput · 0.9.1a): --keys 의 text@ (입력기 대신) · Enter · setInput 으로 비움 · Enter 뒤 친 것 (late) 은 받지 않음
 dist\bin\jdh.exe new project TextIn; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\textin-main.jb TextIn\main.jb -Force

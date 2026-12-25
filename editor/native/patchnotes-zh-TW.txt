@@ -1,3 +1,27 @@
+0.10.8
+新增
+- 電腦輸入控制 (用於助理程式): 用 jaw.getInputPermit(); 獲得許可後 jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease 類型; · 值 jaw.hasInputPermit · 僅限 EXE
+- 海 · 湖的水色: tra.setQuality(0 ~ 3) (1 光的散射 · 2 水面光網與水底光紋 · 3 濃淡斑塊) · tra.setWaterPattern("id", 強度, 大小, 速度) · tra.setSplash 在攪動處留下白色痕跡 · 值 tra.isColSoaked("id") · fl.isColSoaked("id") · 範例 examples/shallows
+- 著色器檔案: oje.setShader("檔案.glsl") — 用函式 vec3 shader(vec3 color, vec2 uv) 重新繪製 3D 畫面 ("" = 無)
+- 系統通知: jaw.setAlert("文字"); 立即 · jaw.setAlert("文字") for ms; 過這段時間後 (EXE · APK 關閉應用程式後也會響 · HTML 只在開啟期間) · jaw.clearAlert(); 取消所有預約
+- 高品質 3D 第 3 階段 — 帶骨骼的 glTF 角色: oje.playModelAnim("id", "Run", 1) for 200; (混合過渡) · stopModelAnim · setModelAnimSpeed (負數 = 倒放) · setAnimLayer (只有該骨骼以下播放另一動作) · setBoneChild("id", "Hand_R") as ("sword") · setBoneLook · obj.id.anim · animEnd (EXE · HTML · APK · 範例 examples/walker)
+- 高品質 3D 第 4 階段 — 陰影: opx.setShadowLevel(1 ~ 3) (2 = 按距離分三張，約到 360 m · 3 = 遮擋物越遠邊緣越擴散) · opx.setLightShadow(1) (離相機最近的 4 個點光 · 錐形光投下陰影) (EXE · HTML)
+- 鎖定審查過的專案: jdh lock (把 JDH 版本 · Python 套件與授權 · 每個檔案的雜湊寫入 jdh.lock) → 有任何變化就拒絕 run · build · 查看變化 = jdh verify · 鎖定的專案禁止由文字產生的程式碼 (py.exec · js.exec 等) · 會提示 GPL 類的套件
+改進
+- 3D 全面最佳化: 預設繪製 (不用 glm.setGL) 只為看得見的像素上色, 頂點和三角形計算分給多個核心 · 粒子水和氣體計算也更快 (範例中 1.1 ~ 2 倍) · 樹和紋理很多的場景首幀卡住的時間不到原來的一半
+- Linux · Mac 遊戲也帶上 Python: Use python 的遊戲在沒裝 Python 的電腦上也能執行 (與 Windows 相同) · lib/site/ 裡的 C 擴充 (numpy 等) 也會放進 Linux · Mac 執行檔 (對應系統的 wheel)
+- Python 伺服器 (server.bat · server.sh · jdh run) 用 JDH 內建的 Python 執行: 不必另裝 Python · 可用 lib/site/ 裡的套件 · 用到其他模組的伺服器仍用該電腦上安裝的 Python
+- 帶骨骼或動作的 glTF 模型用檔案裡的法線平滑著色
+- HTML: 畫面外的物體也會把太陽陰影投進畫面
+- Dev.: 無論名稱和副檔名, 所有文字檔都能開啟和編輯 (未知類型不上色) · 儲存時保留原編碼 (UTF-8 · BOM · UTF-16 · 電腦的舊字碼頁) 和換行 (最大 32 MB)
+- Windows 的 Python 3.13.1 → 3.13.18: 所有系統現在使用同一版本 · 同時安裝附帶函式庫 (OpenSSL 等) 的授權原文和 JDH 的 LICENSE · NOTICE
+修復
+- 安全: 放在 EXE 旁 <名稱>_data 資料夾裡的程式碼檔 (.jb · .py · .js …) 會代替遊戲內的程式碼執行的問題 — 現在只讀取資料 · 解壓出的 Python 和套件若被修改會還原
+- jdh run · server.sh: 把 Python · Node 伺服器專案當成遊戲建置的問題
+- 從 .py · .js 檔案啟動的遊戲 (project.jbs 的 main = start.py) 被當成伺服器執行的問題
+- 全螢幕 3D 遊戲用 Win+Shift+S 截圖時可能截到很久以前的畫面
+- 撒布的樹模型在遠處簡化模型的部件更多時, 引擎會讀取錯誤的記憶體 (極少數情況下可能當機)
+
 0.10.7
 新增
 - 高品質 3D 第 1 階段: opx.setQuality(0 ~ 3) 一行開啟 HDR · 色調映射 · 逐像素光照 · 太陽陰影 · 環境光遮蔽 · 泛光 · 也可單獨使用 opx.setHDR · setExposure (0 = 自動) · setToneMap

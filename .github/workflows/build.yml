@@ -110,21 +110,16 @@ jobs:
           cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
           if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
           ls -la dist/sdk/wasm dist/sdk/html dist/toolchain/binaryen/bin
-      - name: 파이썬 캐시 (Use python — Windows embeddable CPython)
-        id: pyemb
+      - name: 파이썬 캐시 (Use python · 모든 운영체제가 같은 판 · tools/pybundle.py)
         uses: actions/cache@v4
         with:
-          path: pyembed
-          key: pyembed-3.13.1
-      - name: 파이썬 넣기 (sdk\python · Use python 이 실행기 안에서 돌리는 CPython)
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
+      - name: 파이썬 넣기 (sdk\python = Windows · sdk\python-unix = --target linux · mac 게임)
         shell: bash
         run: |
-          if [ ! -f pyembed/python313.dll ]; then
-            curl -sSL -o pyembed.zip https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip
-            mkdir -p pyembed && unzip -q -o pyembed.zip -d pyembed
-          fi
-          mkdir -p dist/sdk/python && cp -r pyembed/. dist/sdk/python/
-          ls dist/sdk/python; du -sh dist/sdk/python
+          python tools/pybundle.py --windows dist/sdk/python
+          python tools/pybundle.py dist/sdk/python-unix
       - name: 명령 시험 (틀 만들기 → C 를 컴파일해 굽기 → 프로젝트에 적용)
         shell: cmd
         run: |
@@ -463,6 +458,11 @@ jobs:
           python3 -m pip install -q ziglang==0.17.1 -t zig-x64 --no-deps
           python3 -m pip download -q ziglang==0.17.1 --no-deps --only-binary=:all: --platform manylinux_2_17_aarch64 -d whl
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
+      - name: 파이썬 캐시 (게임에 넣는 것)
+        uses: actions/cache@v4
+        with:
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
       - name: 묶기 (tools/linux/build.sh x64 arm64)
         run: ZIG="$PWD/zig-x64/ziglang/zig" ZIGPKG_x64="$PWD/zig-x64/ziglang" ZIGPKG_arm64="$PWD/zig-arm64/ziglang" tools/linux/build.sh x64 arm64
       - name: 설치 · 새 프로젝트 · 실행 · arm64 대상 · 지우기
@@ -485,6 +485,7 @@ jobs:
           jdh new project DevT
           jbdev --selftest DevT/main.jb 2>&1 | tee devt.txt
           grep -q '^\[mem\] 시험 끝' devt.txt && grep -q '^\[time\] 창 전체 다시 그리기' devt.txt
+          grep -q '^\[text\] anytext ok=1' devt.txt
           jdh open DevT; sleep 2; xwininfo -root -tree | grep -q 'JawBreaker Dev' || { echo "✖ jdh open 으로 Dev. 창이 열리지 않았습니다"; exit 1; }
           pkill -x jbdev || true
           for p in cvdemo emulator; do jdh plugin build sdk/plugins/$p --linux && jdh plugin pack sdk/plugins/$p -o $p.jbp && jdh plugin install $p.jbp --yes; done
@@ -648,6 +649,18 @@ jobs:
           timeout 600 jdh run PyGame < /dev/null 2>&1 | tee py.txt || true
           for e in 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3' 'py print 7' 'py any=7 문자 c=[1, "a", 2.5] d=030201' 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1'; do grep -qxF "$e" py.txt || { echo "✖ Use python: $e"; exit 1; }; done
           grep -qF 'main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)' py.txt
+          # 파이썬을 넣은 실행 파일: 파이썬이 없는 폴더 (chroot · 라이브러리와 게임만) 에서 같은 줄
+          sh tests/py_clean.sh PyGame pyclean.txt; diff <(grep '^py ' py.txt) <(grep '^py ' pyclean.txt)
+          sh "$GITHUB_WORKSPACE/tests/lock.sh" locktest
+          bash tests/alert.sh "$(command -v jawbreaker)"
+          bash tests/comp.sh "$(command -v jawbreaker)"
+          # 파이썬 · Node 서버 (server.sh): 파이썬은 JDH 에 든 것으로
+          for k in python node; do jdh new server "Srv_$k" $k; done; sed -i 's/7000/7001/' Srv_node/serverSettings.json
+          sed -i '1i import sys as _s; print("PYHOME", _s.prefix, flush=True)' Srv_python/server.py
+          for k in python node; do (cd "Srv_$k" && JDH_NOPAUSE=1 timeout 12 ./server.sh > "../srv-$k.txt" 2>&1 < /dev/null) & done; sleep 6
+          for q in 7000 7001; do curl -s --noproxy '*' "http://127.0.0.1:$q/api/hello?name=lee" | grep -q '"hello": *"lee"' || { echo "✖ 서버 $q"; cat srv-*.txt; exit 1; }; done; wait || true
+          grep -q '^PYHOME .*python-unix/common' srv-python.txt || { cat srv-python.txt; exit 1; }
+          jdh build exe PyGame -o pygame-arm64 --target linux-arm64 | grep -q '파이썬 (.*같이 넣었습니다'
           jdh new project HouseGame && cp tests/fixtures/house-main.jb HouseGame/main.jb
           (cd HouseGame && timeout 60 jawbreaker . | tee ../house.txt)
           for e in 'pre 41' 'hv 93 5 1 [1, 9, 3]' 'raw 93 5 1 9' 'loop 282 96' 'back 500' 'sp 0' 'cross 40'; do grep -qxF "$e" house.txt || { echo "✖ 없음 (var house): $e"; exit 1; }; done
@@ -658,7 +671,7 @@ jobs:
           jdh new project FlowPy && mkdir -p FlowPy/ai FlowPy/scenes && cp tests/fixtures/flowpy-main.jb FlowPy/main.jb && cp tests/fixtures/flowpy-brain.py FlowPy/ai/brain.py && cp tests/fixtures/flowpy-boss.jb FlowPy/scenes/boss.jb && cp tests/fixtures/flowpy-end.py FlowPy/end.py
           timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
           for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
-          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && echo 'main = start.py' >> FlowStart/project.jbs
+          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && sed -i 's/^main = .*/main = start.py/' FlowStart/project.jbs
           timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
           for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
           jdh new project JcC && cp tests/fixtures/jawcall-eff.c JcC/eff.c && cp tests/fixtures/jawcall-main.jb JcC/main.jb
@@ -750,6 +763,12 @@ jobs:
           jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
           (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
           grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: 물빛 · 잠김 · 셰이더 파일 (tra.setQuality · isColSoaked · oje.setShader)
+        shell: bash
+        run: |
+          jdh new project SoakGame && cp tests/fixtures/soak-main.jb SoakGame/main.jb && cp examples/shallows/shaders/gray.glsl SoakGame/
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 jawbreaker SoakGame > soak.txt 2>&1 || true; cat soak.txt
+          for t in 'soak dry 0 0' 'soak wet 1 0' 'soak flu 0 1' 'soak gone 0' 'soak ok'; do grep -q "^$t" soak.txt; done
       - name: (0.10.2) 하늘 · 시간대 (tra.setSun / setMoon) + 블룸 · AO · 그림자 켜기/끄기
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -770,6 +789,21 @@ jobs:
           grep -qxF 'hq quality ok' hq-out.txt
           grep -qxF 'hq env ok' hq-out.txt
           grep -qxF 'hq env bad 1 1 1' hq-out.txt
+      - name: 그림자 (opx.setShadowLevel · setLightShadow)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ShGame && cp tests/fixtures/shadow-main.jb ShGame/main.jb && cp tests/fixtures/shadow-bad*.jb ShGame/
+          tests/rununtil.sh ShGame sh-out.txt 'sh ok'
+          grep -qxF 'sh level ok' sh-out.txt
+          grep -qxF 'sh light ok' sh-out.txt
+          grep -qxF 'sh bad 1 1' sh-out.txt
+      - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SkGame && cp tests/fixtures/skel-main.jb SkGame/main.jb && cp tests/fixtures/skel-bad*.jb tests/fixtures/skel.glb SkGame/
+          tests/rununtil.sh SkGame sk-out.txt 'sk ok' 40
+          grep -q "^sk err 'Nope' 라는 동작이 없습니다" sk-out.txt
+          grep -q "^sk err 'k' 의 모델에는 뼈나 동작이 없습니다" sk-out.txt
       - name: 지형 물 (tra.setTerrainWater · visual 액체의 부력 · 감속)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -900,6 +934,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: 도구 (zig · 7z 없이 hdiutil 로 SDL2)
         run: python3 -m pip install -q --break-system-packages ziglang==0.17.1 -t zig-mac --no-deps
+      - name: 파이썬 캐시 (게임에 넣는 것)
+        uses: actions/cache@v4
+        with:
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
       - name: 묶기 (tools/mac/build.sh — universal)
         run: ZIG="$PWD/zig-mac/ziglang/zig" sh tools/mac/build.sh
       - name: 설치 · 새 프로젝트 · 실행 · .app 내보내기 · 열어 보기
@@ -917,6 +956,12 @@ jobs:
           codesign -v Hi.app/Contents/MacOS/Hi && codesign -v Hi.app/Contents/Frameworks/SDL2.framework/Versions/A/SDL2
           Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
           arch -x86_64 Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          # Use python: .app 에 넣은 파이썬으로 (arm64 · Rosetta x64) — 러너에 깔린 파이썬이 아니라 풀린 것을 쓰는지도
+          jdh new project PyGame && cp tests/fixtures/py-calc.py PyGame/lib/calc.py && cp tests/fixtures/py-helper.py PyGame/lib/helper.py && cp tests/fixtures/py-main.jb PyGame/main.jb
+          jdh build exe PyGame --target mac -o PyGame.zip && unzip -q PyGame.zip
+          PD="$HOME/Library/Application Support/PyGame"
+          for r in arm64 x86_64; do arch -$r PyGame.app/Contents/MacOS/PyGame --no-box 2>&1 | tee pymac.txt || true; grep -qxF 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' pymac.txt; grep -qxF 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1' pymac.txt; done
+          test -f "$PD/python/mac-arm64/lib/libpython3.13.dylib" && test -f "$PD/python/mac-x64/lib/libpython3.13.dylib"
           # 맥 Dev. 앱: 묶음에 있는지 · 서명 · 띄워서 5초 동안 살아 있는지
           D="$HOME/Library/Application Support/jdh/JawBreaker Dev.app"
           test -f "$D/Contents/Resources/jbdev.html" && codesign -v "$D" && file "$D/Contents/MacOS/JawBreaker Dev" | grep -q universal

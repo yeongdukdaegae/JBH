@@ -86,7 +86,7 @@ static double exFog(double dist) { double d = OJE_EXR; if (d <= 0 || dist <= d) 
 static int T3_GASV; static int T3_GC[6];   /* SteamFunk 층을 넣는 동안: 꼭짓점마다 투명도 · 색 (CV 의 u · v) */
 /* 유체 투명도 (Fluwery fl.setClarity): 물속을 지난 길이 L 만큼 물색으로 — 흐림 = 1 − e^(−흡수 · L) · 카메라가 물속이면 물색 안개 */
 static double WAT[8][9]; static const Model3 *WMD[8]; static int nWAT, WUND = -1, T3_WS, WTJ = -1;
-static void sparkEmit(void); static void ptcEmit3(void); static void fogEmit3(void); static void ptcDraw2(void); static void vlineEmit3(void); static void vlineDraw2(void); static int SPK_NL;   /* 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
+static void sparkEmit(void); static void wkEmit3(void); static void ptcEmit3(void); static void fogEmit3(void); static void ptcDraw2(void); static void vlineEmit3(void); static void vlineDraw2(void); static int SPK_NL, SPK_I0;   /* 이번 프레임에 불꽃이 잠깐 더한 optix 빛 수 (동굴 어둠은 진짜 빛만) */
 static int T3_DMAX;   /* 바다 · 호수: 큰 삼각형을 가장 먼 꼭짓점 깊이로 정렬 (물보라 등 반투명이 물에 덮이지 않게) */
 static int T3_VN;   /* 넣는 꼭짓점에 세계 법선 (CV.wn) 이 있음 → 사실적 투명 · 금속 반사가 면마다가 아니라 부드럽게 */
 static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float *nx, float *ny) {   /* 꼭짓점 법선 (카메라 공간 · 눈 쪽) — 없으면 면 법선 */
@@ -97,6 +97,20 @@ static void rtVN(const Tri3 *T, int q, const float *P, float fx, float fy, float
 static int T3_RTR, T3_RTB, T3_A0, T3_BL, T3_RO, RT_LAYERS, RT_LAYER, RO_N;   /* T3_RO = 이 프레임 투명체 번호 (겹친 유리 두 겹) · RT_LAYER 0 앞 / 1 뒤 */
 static float T3_SG, T3_IOR = 1.4f; static unsigned char T3_BC[3];   /* T3_BL = 더해 섞기 (opx.setObjBlend · 불꽃) */
 static void rtReflU(float *o); static int rtLightsU(float *o);   /* opx.setRealTransp: 이 물체 삼각형 = 사실적 투명 (1 앞면 · 2 뒷면) · SG = 흡수 계수 (1/거리) */
+/* tra.setQuality(0 ~ 3) — 바다 · 호수의 물빛: 1 산란 (물속을 지난 길이만큼 붉은빛부터 흡수 · 물색 (푸른빛) 이 산란) · 2 수면의 빛 그물 + 바닥의 빛 무늬 · 3 물속 짙고 옅은 얼룩
+   1 은 모든 그리기 · 2 · 3 은 GPU 그리기 (화소마다) */
+static int wqSea(const Model3 *md) { return md && md->name && (!strcmp(md->name, "sea") || !strcmp(md->name, "lake")); }
+#define WQ_ON(k) (TRA_QLT > 0 && wqSea(WMD[k]))
+static double WQK[8][5];   /* 물마다 그물 무늬 (tra.setWaterPattern): 세기 · 흐른 때 · 어긋남 x z (원점이 옮겨져도 무늬는 그 자리) · 배율 */
+static void wqVals(float *q) { extern double sea_clock(void); extern int sea_pattern(const Model3 *md, double *k);
+    for (int k = 0; k < nWAT && k < 8; k++) { double a[3] = {1, 0, 2}; sea_pattern(WMD[k], a); double sc = 2 / a[2]; WQK[k][0] = a[0]; WQK[k][1] = fmod(a[1], 4096); WQK[k][2] = fmod(WO[0] * sc, 2048); WQK[k][3] = fmod(WO[2] * sc, 2048); WQK[k][4] = sc; }
+    q[0] = (float)TRA_QLT; q[1] = (float)fmod(sea_clock(), 4096); q[2] = (float)fmod(WO[0], 2048); q[3] = (float)fmod(WO[2], 2048); }
+static void wqWakes(float *f) { extern int sea_wakes(double (*w)[4], int max); double w[24][4]; int n = TRA_QLT >= 2 ? sea_wakes(w, 24) : 0; memset(f, 0, sizeof(float) * 96);
+    for (int i = 0; i < n; i++) { f[i * 4] = (float)(w[i][0] - WO[0]); f[i * 4 + 1] = (float)(w[i][1] - WO[2]); f[i * 4 + 2] = (float)w[i][2]; f[i * 4 + 3] = (float)w[i][3]; } }
+static void wqT(const double *wc, double x, double *T) {   /* 길이 × 흡수 x 를 지난 뒤 남는 빛 (색마다) — 셰이더 wqT 와 같은 식 */
+    double m = fmax(wc[0], fmax(wc[1], wc[2])) / 255; for (int q = 0; q < 3; q++) { double r = fmax(0, 1 - wc[q] / 255 / fmax(m, 0.02)); T[q] = exp(-x * (0.5 + 1.7 * r * sqrt(r))); } }
+static double WTD;   /* 그 점의 물 깊이 × 흡수 */
+static void wqS(double *wc) { double T[3]; wqT(wc, 1, T); double M = fmax(T[0], fmax(T[1], T[2])), k = 0.8 * exp(-0.55 * WTD); for (int q = 0; q < 3; q++) wc[q] += (T[q] * 0.84 * 255 / M - wc[q]) * k; }   /* 얕은 바닥에서 되비친 빛이 물속에서 다시 흩어짐 (셰이더 wqS) */
 static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c → 물 흐림 (0 ~ 1) · WTC = 그 물의 색 */
     double P[3]; for (int q = 0; q < 3; q++) P[q] = C3E[q] + c[0] * C3R[q] + c[1] * C3U[q] + c[2] * C3F[q];
     int j = WUND; double L = 0;
@@ -107,16 +121,22 @@ static double watFog(const double *c, double dist) {   /* 카메라 공간 점 c
         L = P[1] < lv || dy <= 0.661 * dist ? dist : dist * (lv - C3E[1]) / dy;
     }
     if (L > dist) L = dist; if (L <= 0) return 0;
-    WTJ = j; return 1 - exp(-WAT[j][5] * L);
+    WTJ = j; WTD = WAT[j][5] * fmax(0, WAT[j][4] - P[1]); return 1 - exp(-WAT[j][5] * L);
 }
 static int T3_GRS;   /* 지형: 꼭짓점의 g (먼 풀) 를 씀 */
 static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_Texture *t, const double *uvm) {
-    const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}, gc[3][3] = {{0}}; int fog = 0;
+    const CV *s[3] = {a, b, c}; double fg[3] = {0, 0, 0}, gc[3][3] = {{0}}, wm[3][3]; int fog = 0, wqm = 0;
     if (OJE_EXR > 0 || nWAT || T3_GRS) {
         for (int i = 0; i < 3; i++) {   /* 공기 안개 f (배경색) + 물 흐림 w (물색) → 합친 흐림 a · 섞을 색 gc */
-            double d = sqrt(dot3(s[i]->c, s[i]->c)), f = OJE_EXR > 0 ? exFog(d) : 0, w = nWAT && !GLON ? (WTJ = -1, watFog(s[i]->c, d)) : 0, A = 1 - (1 - w) * (1 - f);
+            double d = sqrt(dot3(s[i]->c, s[i]->c)), f = OJE_EXR > 0 ? exFog(d) : 0, w = nWAT && !GLON ? (WTJ = -1, watFog(s[i]->c, d)) : 0, wc3[3] = {0, 0, 0};
+            if (w > 0) { for (int q = 0; q < 3; q++) wc3[q] = WAT[WTJ][6 + q]; }
+            wm[i][0] = wm[i][1] = wm[i][2] = 1;
+            if (w > 0 && WQ_ON(WTJ)) {   /* 산란: 색마다 다른 흐림 = 가장 덜 흐린 색의 흐림 + 나머지는 물체 색을 어둡게 */
+                double T[3]; wqT(wc3, -log(fmax(1e-9, 1 - w)), T); double M = fmax(T[0], fmax(T[1], T[2])), W1 = fmax(1e-6, 1 - M); wqm = 1; wqS(wc3); w = 1 - M;
+                for (int q = 0; q < 3; q++) { wm[i][q] = T[q] / M; wc3[q] = fmin(255, wc3[q] * (1 - T[q]) / W1); } }
+            double A = 1 - (1 - w) * (1 - f);
             fg[i] = A; if (A > 0) fog = 1;
-            for (int q = 0; q < 3; q++) gc[i][q] = A > 1e-6 ? (WUND >= 0 ? (w > 0 ? WAT[WTJ][6 + q] * w : 0) + EXF[q] * f * (1 - w) : (w > 0 ? WAT[WTJ][6 + q] * w * (1 - f) : 0) + EXF[q] * f) / A : EXF[q];   /* 가까운 쪽이 나중에 덮음: 물속이면 물이 · 물 밖이면 공기가 */
+            for (int q = 0; q < 3; q++) gc[i][q] = A > 1e-6 ? (WUND >= 0 ? (w > 0 ? wc3[q] * w : 0) + EXF[q] * f * (1 - w) : (w > 0 ? wc3[q] * w * (1 - f) : 0) + EXF[q] * f) / A : EXF[q];   /* 가까운 쪽이 나중에 덮음: 물속이면 물이 · 물 밖이면 공기가 */
             if (T3_GRS && s[i]->g[3] > 0.002f) {   /* 먼 풀밭: 땅 바로 위라 안개 · 물보다 먼저 — 섞을 색 = 풀색 (꼭짓점 빛) 을 안개 아래에 */
                 double g = s[i]->g[3], B = 1 - (1 - g) * (1 - A), G3[3]; for (int q = 0; q < 3; q++) G3[q] = fmin(255, s[i]->g[q] * (T3_SM ? s[i]->l[q] : 1));
                 for (int q = 0; q < 3; q++) gc[i][q] = (G3[q] * g * (1 - A) + (A > 1e-6 ? gc[i][q] * A : 0)) / B;
@@ -140,6 +160,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
         T->v[i].position.x = (float)(C3W / 2 + C3f * s[i]->c[0] / s[i]->c[2]); T->v[i].position.y = (float)(C3H / 2 - C3f * s[i]->c[1] / s[i]->c[2]);
         SDL_Color cb = col;
         if (T3_SM) { cb.r = (Uint8)fminf(255, col.r * s[i]->l[0] + T3_GLA[0]); cb.g = (Uint8)fminf(255, col.g * s[i]->l[1] + T3_GLA[1]); cb.b = (Uint8)fminf(255, col.b * s[i]->l[2] + T3_GLA[2]); }
+        if (wqm) { cb.r = (Uint8)(cb.r * wm[i][0] + 0.5); cb.g = (Uint8)(cb.g * wm[i][1] + 0.5); cb.b = (Uint8)(cb.b * wm[i][2] + 0.5); }
         SDL_Color cc = cb;
         if (fog) {   /* 색만 있으면 안개색으로 섞음 · 텍스쳐면 어둡게 한 뒤 안개색 삼각형을 덧칠 (SDL 의 곱하기만으로는 밝은 안개를 못 냄) */
             double f = fg[i];
@@ -181,16 +202,24 @@ static int watEdge(const CV *p, const CV *q) {   /* 변이 setClarity 액체 상
 }
 static double edgeNeed(const CV *p, const CV *q, int tex) {
     double px = C3f * p->c[0] / p->c[2], py = C3f * p->c[1] / p->c[2], qx = C3f * q->c[0] / q->c[2], qy = C3f * q->c[1] / q->c[2];
-    double L = hypot(qx - px, qy - py), need = L / (tex ? 240.0 : 60.0);
+    double L = sqrt((qx - px) * (qx - px) + (qy - py) * (qy - py)), need = L / (tex ? 240.0 : 60.0);
     if (nWAT && WUND < 0 && L > 24 && watEdge(p, q) && L / 24 > need) need = L / 24;
     if (tex) {
         double mz = (p->c[2] + q->c[2]) / 2, mx = C3f * (p->c[0] + q->c[0]) / 2 / mz, my = C3f * (p->c[1] + q->c[1]) / 2 / mz;
-        double err = hypot(mx - (px + qx) / 2, my - (py + qy) / 2); if (err > need) need = err;   /* 허용 1 픽셀 */
+        double ex = mx - (px + qx) / 2, ey = my - (py + qy) / 2, err = sqrt(ex * ex + ey * ey); if (err > need) need = err;   /* 허용 1 픽셀 */
     }
     return need;
 }
 static void triSub(const CV *A, const CV *B, const CV *C, SDL_Color col, SDL_Texture *t, const double *uvm, int depth) {
     if (GLON) { projPush(A, B, C, col, t, uvm); T3_BUDGET++; return; }   /* GPU: 원근 보정 · 깊이 버퍼라 잘게 나눌 필요 없음 */
+#ifndef JB_WASM
+    /* 깊이 버퍼로 칠하면 원근이 화소마다 맞으므로 나눌 까닭이 없음 — 꼭짓점마다 매기는 안개 · 물 흐림이 걸친 것과 반투명 (정렬) 만 나눔 · JDH_OLDSUB=1 = 예전대로 */
+    if (!depth && dbOn() && col.a == 255 && !T3_BL && !T3_GASV && !T3_WS && !T3_RTR) {
+        static int off = -1; if (off < 0) off = getenv("JDH_OLDSUB") != NULL;
+        double R2 = OJE_EXR > 0 ? OJE_EXR * OJE_EXR : 1e300;
+        if (!off && WUND < 0 && dot3(A->c, A->c) < R2 && dot3(B->c, B->c) < R2 && dot3(C->c, C->c) < R2 && !(nWAT && (watEdge(A, B) || watEdge(B, C) || watEdge(C, A)))) { projPush(A, B, C, col, t, uvm); T3_BUDGET++; return; }
+    }
+#endif
     double nab = edgeNeed(A, B, t != NULL), nbc = edgeNeed(B, C, t != NULL), nca = edgeNeed(C, A, t != NULL);
     double m = fmax(nab, fmax(nbc, nca));
     if (m <= 1 || depth >= 14 || T3_BUDGET > 100000) { projPush(A, B, C, col, t, uvm); T3_BUDGET++; return; }
@@ -201,6 +230,12 @@ static void triSub(const CV *A, const CV *B, const CV *C, SDL_Color col, SDL_Tex
 static inline int cvInside(const CV *p, double hw, double hh) {   /* 가까운 면 · 시야 네 면 안쪽 (자를 것 없음) */
     double z = p->c[2], x = p->c[0] * C3f, y = p->c[1] * C3f;
     return z >= NEAR3 && x + z * hw >= 0 && -x + z * hw >= 0 && y + z * hh >= 0 && -y + z * hh >= 0;
+}
+static inline int triOut(const double *a, const double *b, const double *c) {   /* 세 꼭짓점이 모두 가까운 면 뒤 · 또는 시야 한 면의 바깥 (triEmit 이 어차피 버릴 것 · 빛을 재기 전에) */
+    if (a[2] < NEAR3 && b[2] < NEAR3 && c[2] < NEAR3) return 1; if (a[2] < NEAR3 || b[2] < NEAR3 || c[2] < NEAR3) return 0;
+    double hw = C3W / 2 * 1.02 / C3f, hh = C3H / 2 * 1.02 / C3f;
+    return (a[0] < -a[2] * hw && b[0] < -b[2] * hw && c[0] < -c[2] * hw) || (a[0] > a[2] * hw && b[0] > b[2] * hw && c[0] > c[2] * hw)
+        || (a[1] < -a[2] * hh && b[1] < -b[2] * hh && c[1] < -c[2] * hh) || (a[1] > a[2] * hh && b[1] > b[2] * hh && c[1] > c[2] * hh);
 }
 static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const double *uvm) {
     { double hw = C3W / 2 * 1.02, hh = C3H / 2 * 1.02;   /* 대부분의 삼각형은 통째로 안쪽 — 자르기 (복사 · 다섯 번 돌기) 없이 바로 */
@@ -360,15 +395,16 @@ typedef struct { double p[3], c[3], s, r2, d[3], c0, c1; int spot; } OLx;
 static OLx OLV[OPX_MAX]; static int nOLV; static unsigned OLKEY; static unsigned long long OLM = ~0ull, OPM = ~0ull;   /* 이 물체 둘레에서 색 한 단계 (1/255) 도 못 바꾸는 빛은 건너뜀 */
 /* opx.setPixeLight(1): GPU 그리기에서 해 · optix 빛을 화소마다 — 빛이 있어도 붙박이 (GPU 상주) 길을 씀 · 그림자 광선 (setRayTrace) 이 켜지면 그 빛은 원래 꼭짓점 길 */
 #define PXN 16
-static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return OPX_PX && OPX_SHADER && GLON && !OPX_RT && !off
-; }
+static int PXON(void) { static int off = -1; if (off < 0) off = getenv("JDH_NOPIXEL") != NULL; return (OPX_PX || OPX_LSH) && OPX_SHADER && GLON && !OPX_RT && !off; }   /* 빛 그림자 (setLightShadow) 는 화소마다 셈하는 빛에만 걸리므로 같이 켬 */
 #define OLVX (nOLV && !PXON())
 static int RT_MTL, RT_PB; static float LOU[16 * 4], LOUC[16 * 4]; static int nLOU;   /* 광원 오브젝트 (oje.setObjLight · 예전 빛) → 셰이더 (자리 · 세기 | 색) */   /* 이번 그림에 GPU 금속 (붙박이) 이 있음 → 빛 목록을 셰이더에 */
+static int LSn, LSid[4];
 static int pxLights(float *lp, float *lc, float *ld) {   /* 눈에서 가까운 빛 PXN 개 → 셰이더 (자리 · 닿는 거리² | 색 · 세기 | 방향 · 원뿔 cos (-2 = 점광)) */
     if ((!PXON() && !RT_MTL && !RT_PB) || !nOLV) return 0; int id[OPX_MAX], n = 0; double dk[OPX_MAX];
     for (int L = 0; L < nOLV; L++) { double d[3] = {OLV[L].p[0] - C3E[0], OLV[L].p[1] - C3E[1], OLV[L].p[2] - C3E[2]}; dk[L] = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) - sqrt(OLV[L].r2); id[n++] = L; }
     for (int i = 1; i < n; i++) { int x = id[i], j = i; while (j > 0 && dk[id[j - 1]] > dk[x]) { id[j] = id[j - 1]; j--; } id[j] = x; }
     if (n > PXN) n = PXN;
+    for (int i = 0; i < LSn; i++) { int k = i; while (k < n && id[k] != LSid[i]) k++; int x = LSid[i]; if (k == n) k = n < PXN ? n++ : n - 1; while (k > i) { id[k] = id[k - 1]; k--; } id[i] = x; }   /* 그림자를 드리우는 빛이 앞 차례 (셰이더 k < uLsN) */
     for (int i = 0; i < n; i++) { const OLx *o = &OLV[id[i]];
         for (int q = 0; q < 3; q++) { lp[i * 4 + q] = WOF(o->p[q], q); lc[i * 4 + q] = (float)o->c[q]; ld[i * 4 + q] = (float)o->d[q]; }
         lp[i * 4 + 3] = (float)o->r2; lc[i * 4 + 3] = (float)o->s; ld[i * 4 + 3] = o->spot ? (float)o->c0 : -2.f; }
@@ -407,7 +443,7 @@ static void watShade(const Model3 *md, const double *w, const double *n, int r, 
     for (int q = 0; q < 3; q++) { double base = bc[q] < 8 ? 8 : bc[q], env = sk[q] * (0.55 + 0.45 * sun);
         if (md->wat == 2) l3[q] = l3[q] * 0.18 + fr * env / 255 * 1.1 + sp * 2.2 * 255 / base;   /* 금속: 반사색 = 하늘 × 바탕색 */
         else l3[q] = l3[q] * (1 - fr) + fr * env / base + sp * 255 / base;
-        if (fo > 0) { double fw = 0.5 * fo * (1 - 0.6 * fr); l3[q] = l3[q] * (1 - fw) + fw * 235 / base * (0.35 + 0.65 * li); }   /* 거품: 흰색 (빛 받은 만큼) */
+        if (fo > 0) { double fw = 0.5 * fo * (1 - 0.6 * fr); static const int FC[3] = {205, 240, 236}; l3[q] = l3[q] * (1 - fw) + (TRA_QLT ? fw * FC[q] / base * (0.6 + 0.4 * li) : fw * 235 / base * (0.35 + 0.65 * li)); }   /* 거품: 흰색 (빛 받은 만큼) */
     }
 }
 static void opxAdd(const double *w, const double *nn, const float *vis, double *lc) {

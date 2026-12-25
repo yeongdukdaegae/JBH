@@ -25,6 +25,8 @@
 //   opx.setBloom(true);            泛光 — 明亮处向四周晕开发光 (GPU 绘制 · EXE · HTML · 默认 0)
 //   opx.setAO(true);               环境光遮蔽 — 角落 · 缝隙 · 接触处变暗 (屏幕空间 AO · GPU 绘制 EXE · 默认 0)
 //   opx.setShadow(true);           太阳阴影 — 沿 oje.setLight 方向 (光来自的一侧) 的阴影贴图投下物体 · 树 · 地形的影子 (GPU 绘制 EXE · HTML · 默认 0 · 画面前方约 90 m · 近处用更细的贴图)
+//   opx.setShadowLevel(3);          太阳阴影质量 — 1 近处 · 远处两张 (默认) · 2 按距离分三张 (约 360 m) · 3 再加扩散 (接触处清晰、遮挡物越远边缘越柔和 · 也用于下面的灯光阴影) · opx.setShadow(true) 时可见 · GPU 绘制 EXE · HTML
+//   opx.setLightShadow(true);       optix 光的阴影 — 照到画面的点光 · 锥形光中离相机最近的 4 个投下阴影 (光按像素计算 · 周围不变就不重画贴图 · 不含包住光的灯罩等小物体 · 草 · 火花 setSpark · GPU 绘制 EXE · HTML · 开启 setRayTrace 时不使用 · 默认 0)
 //
 // 高质量 3D (HDR · 真实材质) — 不调用则画面与以前相同 · GPU 绘制 (glm.setGL) EXE · HTML
 //   opx.setQuality(2);             一次全部设置 — 0 关 · 1 HDR + 柔和色调 · 2 = 1 + 逐像素光照 · 太阳阴影 · 环境光遮蔽 · 3 = 2 + 泛光 + 电影色调 · 之后可用下面的命令逐个修改

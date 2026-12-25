@@ -24,6 +24,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private Locmitt lm;
     private Files files;
+    private Alert alert;
     private boolean editor;
 
     @Override
@@ -60,6 +61,8 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(editor ? 0xff1e1f22 : 0xff000000);
         lm = new Locmitt();
         web.addJavascriptInterface(lm, "JBLocmitt");
+        alert = new Alert(this);
+        web.addJavascriptInterface(alert, "JBAlert");   /* jaw.setAlert · jaw.clearAlert */
         web.addJavascriptInterface(new Clip(this), "JBClip");   /* jaw.copyText · jaw.pasteText */
         setContentView(web);
         if (!editor) immersive();
@@ -74,6 +77,12 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int code, Intent data) {
         if (files != null && files.result(req, code, data)) return;
         super.onActivityResult(req, code, data);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] names, int[] got) {
+        super.onRequestPermissionsResult(req, names, got);
+        if (alert != null) alert.permitted(req);
     }
 
     private void immersive() {

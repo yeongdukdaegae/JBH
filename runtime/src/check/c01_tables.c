@@ -65,9 +65,9 @@ static const Spec DIS_FUNCS[] = {
 static const Spec CAN_FUNCS[] = {{"setPIPScene",3,{S_,M12,M12}},{"offPIPScene",1,{S_}},{"setText",6,{M12,S_,S_,F_,B_,C_}},{"setUi",1,{S_}},{"setInputBox",5,{M12,M12,S_,S_,C_}},{"setInputMode",2,{S_,S_}},{"setInputMax",2,{S_,I_}},{"setInputText",2,{S_,S_}},{"focusInput",1,{S_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
-static const Spec OJE_FUNCS[] = {{"setStream",2,{S_,B_}},{"setFog",9,{A_,M13,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M13}},{"offFog",1,{S_}},{"clearFog",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"escParent",1,{S_}},{"splitParent",1,{S_}},{"setParticle",8,{M13,S_,M13,B_,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
+static const Spec OJE_FUNCS[] = {{"playModelAnim",3,{S_,S_,B_}},{"stopModelAnim",1,{S_}},{"setModelAnimSpeed",2,{S_,F_}},{"setAnimLayer",3,{S_,S_,S_}},{"setBoneChild",2,{S_,S_}},{"setBoneLook",3,{S_,S_,M13}},{"setStream",2,{S_,B_}},{"setFog",9,{A_,M13,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M13}},{"offFog",1,{S_}},{"clearFog",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"escParent",1,{S_}},{"splitParent",1,{S_}},{"setParticle",8,{M13,S_,M13,B_,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
     {"setLight",2,{M13,F_}},{"setAmbient",1,{F_}},{"setObjLight",3,{S_,F_,C_}},{"setPoint",2,{S_,M13}},{"setModelPos",2,{S_,M13}},{"moveModel",3,{S_,M13,I_}},{"moveEase",3,{S_,M13,I_}},{"rotateModel",3,{S_,M13,I_}},{"setRotation",2,{S_,M13}},
-    {"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setShape",6,{M13,M13,S_,S_,A_,C_}},{"setLathe",6,{M13,M13,S_,CP,I_,C_}},{"setExtrude",7,{M13,M13,S_,CP,CP,F_,C_}},{"orbitTarget",1,{M13}},{"orbitLimit",4,{F_,F_,F_,F_}},{"setBlob",6,{M13,M13,S_,CP,I_,C_}},{"setSurface",6,{M13,M13,S_,CP,CP,C_}},{"setSmooth",2,{S_,I_}},{"setFaceCurve",4,{S_,I_,F_,I_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},{"setExRender",1,{I_}},{"setAntiAliasing",1,{B_}},
+    {"setShader",1,{S_}},{"setModelScale",2,{S_,M13}},{"setModel",4,{M13,M13,S_,S_}},{"setSphere",4,{M13,M13,S_,C_}},{"setPlane",4,{M13,M13,S_,C_}},{"setMesh",6,{M13,M13,S_,CP,CP,C_}},{"setShape",6,{M13,M13,S_,S_,A_,C_}},{"setLathe",6,{M13,M13,S_,CP,I_,C_}},{"setExtrude",7,{M13,M13,S_,CP,CP,F_,C_}},{"orbitTarget",1,{M13}},{"orbitLimit",4,{F_,F_,F_,F_}},{"setBlob",6,{M13,M13,S_,CP,I_,C_}},{"setSurface",6,{M13,M13,S_,CP,CP,C_}},{"setSmooth",2,{S_,I_}},{"setFaceCurve",4,{S_,I_,F_,I_}},{"setRenderMode",1,{S_}},{"setRenderDistance",1,{I_}},{"setExRender",1,{I_}},{"setAntiAliasing",1,{B_}},
     {"setPanel",4,{A_,A_,S_,C_}},{"setPolyPanel",6,{M12,M12,M12,M12,S_,C_}},{NULL}};
 static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{"setObjTexture",4,{S_,S_,M12,M12}},
     {"setasTexture",3,{S_,M12,M12}},{"wearTexture",2,{S_,S_}},{"setasAnime",3,{L_,I_,S_}},
@@ -88,7 +88,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"setAlert",1,{S_}},{"clearAlert",0},{"getInputPermit",0},{"compClick",1,{S_}},{"compHold",1,{S_}},{"compReleaseKey",1,{S_}},{"moveCs",1,{M12}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},{"openExFile",2,{S_,S_}},{"updateExFile",1,{A_}},{"saveExFile",2,{A_,S_}},
     {NULL}};
@@ -164,6 +164,9 @@ static Info *resolveVar(const char *id, const char *n) {
 static Info *publicOf(const char *n) { for (int i = 0; i < P.npublics; i++) if (P.publics[i]->name == n) return P.publics[i]; return NULL; }
 static Info *parentVarOf(const char *n) { for (int i = 0; i < P.nparentVars; i++) if (P.parentVars[i]->name == n) return P.parentVars[i]; return NULL; }
 static Info **objVarsOf(const char *id, int *n) { for (int i = 0; i < P.nobjVars; i++) if (!strcmp(P.objVars[i].id, id)) { *n = P.objVars[i].n; return P.objVars[i].v; } *n = 0; return NULL; }
+static int animVar(Node *e) {   /* obj.id.anim · animEnd — 전부터 그 이름의 변수를 쓰던 파일은 변수로 */
+    int n; Info **v = objVarsOf(e->id, &n); const char *nm = jb_in(e->prop); for (int i = 0; i < n; i++) if (v[i]->name == nm) { e->k = N_OBJVAR; e->name = nm; return 1; } return 0;
+}
 int jb_parse_nudge(const char *v, int *nx, int *ny);
 int jb_ease_ok(const char *v);
 int obj_prop_key(const char *p);
@@ -184,8 +187,8 @@ int jb_parse_objvar(const char *v, int *key, int *idx) {
         while (*p == ' ' || *p == '\t') p++;
     }
     if (*p) return 0;
-    int k = obj_prop_key(w); if (!k || k == K_ISCOL || k == K_COLID || (k >= K_COLOID && k <= K_COLPZ)) return 0;
+    int k = obj_prop_key(w); if (!k || k == K_ANIM || k == K_ANIMEND || k == K_ISCOL || k == K_COLID || (k >= K_COLOID && k <= K_COLPZ)) return 0;
     *key = k; return 1;
 }
-static int STR_KEY(int k) { return k == K_COLOR || k == K_TEXT || k == K_TRIGID || k == K_COLID || k == K_COLOID; }
+static int STR_KEY(int k) { return k == K_COLOR || k == K_TEXT || k == K_TRIGID || k == K_COLID || k == K_COLOID || k == K_ANIM; }
 

@@ -72,8 +72,26 @@
 //                                · one face "id_1" … per material of the .mtl (Kd = color · map_Kd = texture · put the image in the project too) · no materials = one "id_1"
 //                                · v · vt · f (polygons become triangles) · negative indices · vn is not read (flat shading per face) · size 1 = the file's own size
 //                                · glTF 2.0 (.gltf + .bin · images · data: · or one .glb): the scene's meshes as one model with their node transforms · one face per material (baseColorFactor = color · baseColorTexture = texture · embedded png · jpg too)
-//                                  triangles · strips · fans only (points · lines · skins · animations · morphs · Draco compression are not read)
+//                                  triangles · strips · fans only (points · lines · morphs · Draco compression are not read) · skins and animations: see "Bones · motions" below
 //                                · STL (binary · ASCII) · PLY (ascii · binary): one face "id_1" · STL = white · PLY vertex colors = their average · axes as in the file (turn Z-up files with setRotation)
+//
+// ── Bones · motions (glTF skins and animations) ──────────────────────────────
+//   a character that bends along its bones — oje.setModel on a .glb · .gltf file also reads its bones and motions (bent by the GPU in GL and HTML · by the CPU in the default renderer)
+//   oje.playModelAnim("id", "motion", repeat) for 200;
+//                                plays that motion — repeat 1 = keeps going · 0 = once, then holds the last pose · for 200; = blends over from the previous motion in 200 ms (without it: at once)
+//                                · the names are the ones in the file ("anim1" … when it has none) · a wrong name shows every name there is in the error
+//   oje.stopModelAnim("id");                   stops in the current pose
+//   oje.setModelAnimSpeed("id", speed);        speed — 1 = as is · 2 = double · 0 = paused · negative = backwards
+//   oje.setAnimLayer("id", "bone", "motion");
+//                                only from that bone down plays another motion, repeating (shoot while running) · motion "" = off · for 200; = blended (up to 4 per model)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                the sword follows the hand bone — its position and rotation before the call = the offset from the bone · detach with oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                turns a bone (the head …) toward that point, on top of the motion · up to 80 degrees · each call gives a new point · oje.setBoneLook("id", "Head"); = off (up to 4)
+//   obj.id.anim · obj.id.animEnd
+//                                name of the current motion (string · "" if none) · 1 once a play-once motion has finished (bit)
+//   · collision boxes and the shadows of opx.setRayTrace use the first pose · morph targets (facial shapes) are not read · cloneObj copies the pose too
+//   example: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── Moving ──────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           jump there
@@ -110,6 +128,9 @@
 //   oje.setRenderMode("range");                what to draw — "all" = everything (default) · "range" = only polygons within setRenderDistance of the eye · "watchable" = only polygons on screen (distance too)
 //   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
 //   oje.setExRender(12);                       fade distance (3D) — beyond 12 units things fade into fog (background colour) and textures blur · beyond 24 (2×) nothing is drawn · 0 = off (default)
+//   oje.setShader("shaders/gray.glsl");        redraws the 3D picture through a shader file of the project ("" = none · 2D · UI untouched · needs glm.setGL())
+//                                             · the file = vec3 shader(vec3 color, vec2 uv) { … }  — color = colour of the pixel · uv = 0 ~ 1 (bottom left is 0, 0)
+//                                             · available: screen(uv) colour elsewhere on the screen · size screen size (pixels) · time seconds passed · greyscale: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
 //   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
 //   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, collider bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
 //   oje.setFog([x, y, z] or "object id", [dx, dy, dz], spread angle, "#color", radius, density, emit interval ms, life ms, "fog id");   point fog — keeps puffing fog blobs from that spot (chimney smoke · steam · dry ice · morning mist)

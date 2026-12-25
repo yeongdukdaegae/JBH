@@ -273,6 +273,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (仅限变量位置 = Use 与 run 之间) 把一个核心 (100) 分给虚拟核心 0, 1, 2 … — 用 run setVirtualCore(k) 注册的 run 按份额轮流执行 (run 之间一次只运行一个) · 合计小于 100 时剩余 = 未注册的 run (否则 5) · 0 = 极小份额 (不会停) · [] = 自动 · 引擎 (绘制) 总是优先 · 自动份额: 画面延迟期间地形烘焙不借用工作线程 (核心 2 个以下时只工作一半) · HTML 不做任何事
 //                                   · 也可把客户端的 jaw.nowUtc 发给服务器，按那个人的时间记录
 //   每次读取都是新值 · 字符串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("文字");          立即显示系统通知 (Windows 右下角 · 手机通知栏 · 浏览器通知 · 窗口被遮住也能看到 · 游戏不会停下)
+//   jaw.setAlert("文字") for ms;   过这段时间后通知 — EXE · APK 关闭应用后也会响 (例: for 3600000 = 一小时后) · HTML 只在页面打开期间有效
+//                                  手机 · 浏览器第一次会请求许可 · 浏览器无法显示时在页面上方短暂显示 · 每秒最多 10 个 · 应用关闭时手机可能因省电晚几分钟 · Linux · Mac 注销后预约会消失
+//   jaw.clearAlert();              取消所有预约的通知 (每次启动都预约的应用请先调用它)
+//   jaw.getInputPermit();                  向使用者请求控制电脑鼠标 · 键盘的许可 (每次启动一次 · 默认为拒绝) · 是否获准 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         按书写顺序按下并松开 · jaw.compHold("shift"); 按住 · jaw.compReleaseKey("shift"); 松开 (程序结束时自动全部松开)
+//                                          · 按键: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 方向键 up down left right · home · end · pageup · pagedown · 鼠标: lmb · rmb · mmb · scroll (向下) · scrollup
+//                                          · 组合键: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   把光标移到屏幕位置 (像素 · 主屏幕左上为 0, 0) · for (ms) 期间此 run 等待 · ease = 名称 ("linear" · "sin" · "sinleft" · "sinright") 或编号 0 ~ 6 · 两者都可省略 (立即移动)
+//                                          · 仅限 EXE (Windows · Linux X11 · Mac) · HTML · APK · Lite 不支持 · 未获准时调用会出错 · Mac 还需要系统设置的辅助功能权限
 //   jaw.copyText("文字");          把文字放到剪贴板 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     剪贴板中的文字 → string 变量 (没有或无法读取时为 "" · HTML 由浏览器请求许可 · 最多等 10 秒)
 //                                   · 例) 复制 Locmitt 的代码用聊天软件发送, 再粘贴收到的代码
@@ -304,11 +314,16 @@
 //       有默认值的参数可省略 · *args = 后面任意个 · 项目里其他 .py 用 import
 //   Use python call py;   py.exec("代码");   py.eval("表达式") → 值   py.set("名字", 值);   py.get("名字") → 值
 //   · Python 异常 = 该 JB 行的错误 (ValueError: … (lib/calc.py:12)) · print 输出到日志 · 运行器内的 CPython (同一进程)
-//   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放进 EXE，首次运行时解压到 <名字>_data\python (约 +11 MB)
+//   · jdh run 用 JDH 的 Python · build exe 把 Python 放进可执行文件，首次运行时解压到 <名字>_data\python (Windows 约 +23 MB · Linux 约 +23 MB · Mac 约 +41 MB，含两种 CPU) — 对方无需安装 Python
 //   · 放进游戏的 .py = 只有模块 (Use 的文件 + 它们 import 的项目 .py · 包的 __init__.py) — 服务器端 .py (server.py 等) · 没用到的 .py 不放 · importlib · __import__ 这类运行时才决定的名字找不到
 //   · HTML · APK = 把 Pyodide (浏览器用 CPython 3.13) 直接放进游戏 HTML (+约 7 MB · 离线 · 开头几秒 「Python …」) · Lite 不支持 (检查错误)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路径) (项目文件 · 不存在 = FileNotFoundError) · jb.log(…) (日志) · jb.call("别名.函数", 参数…) (调用 Use 的 .jbl 的 func · 该函数的错误 = Python RuntimeError)
-//   · pip 包 = lib/site/ 文件夹 (sys.path · pip install --target lib/site 包) — 整个放进游戏 · 纯 Python 包到处可用 · C 扩展 (numpy 等) 仅 EXE (Windows 轮子)
+//   · pip 包 = lib/site/ 文件夹 (sys.path · pip install --target lib/site 包) — 整个放进游戏 · 纯 Python 包到处可用 · C 扩展 (numpy 等) 仅可执行文件 (目标系统的 wheel · Python 3.13)
+//   锁定 (只运行审查过的状态): 审查结束后在项目文件夹运行  jdh lock  → 生成 jdh.lock (JDH 版本 · Python 版本 · 包与许可证 · 每个文件的哈希)
+//   · 之后只要有文件 · 包 · JDH 版本不同, jdh run · build · Dev. 的 ▶ 就会拒绝 · 查看变化 = jdh verify · 重新审查后 = jdh lock · 解锁 = 删除 jdh.lock
+//   · 锁定的项目不能用 py.exec · py.eval · js.exec · js.eval (由文字生成的代码无法审查) · Python 服务器只用 JDH 自带的 Python 运行
+//   · 挡不住能同时修改 jdh.lock 的人 → 审查者另外记下 jdh lock 显示的哈希, 与 jdh verify 的哈希比较
+//   · EXE 旁 <名称>_data 文件夹里的代码文件 (.jb · .jbl · .py · .js …) 在所有游戏中都不使用 (只读取保存的数据 · 图片 · 设置)
 //
 // ── 变量之家 · JS · 运行其他语言的文件 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            把共享缓冲区 b 设为变量之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[行, 列])

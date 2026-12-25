@@ -72,8 +72,26 @@
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
 //                                · v · vt · f (다각형은 삼각형으로) · 음수 번호 · vn 은 읽지 않음 (면마다 평면 음영) · 크기 1 = 파일의 크기 그대로
 //                                · glTF 2.0 (.gltf + .bin · 그림 · data: · .glb 한 파일): 장면의 메쉬를 마디 변환째 하나로 · 재질마다 면 (baseColorFactor = 색 · baseColorTexture = 텍스쳐 · 안에 든 png · jpg 도)
-//                                  삼각형 · 띠 · 부채만 (점 · 선 · 스킨 · 애니메이션 · 모프 · Draco 압축은 읽지 않음)
+//                                  삼각형 · 띠 · 부채만 (선 · 점 · 모프 · Draco 압축은 읽지 않음) · 스킨 · 애니메이션은 아래 「뼈 · 동작」
 //                                · STL (바이너리 · 글자) · PLY (ascii · 바이너리): 면 "id_1" 하나 · STL = 흰색 · PLY 꼭짓점 색 = 그 평균 · 축은 파일 그대로 (Z 가 위인 파일은 setRotation 으로)
+//
+// ── 뼈 · 동작 (glTF 의 스킨 · 애니메이션) ──────────────────────────────
+//   어깨가 이어진 채 뼈를 따라 휘는 캐릭터 — .glb · .gltf 를 oje.setModel 로 놓으면 뼈와 동작도 함께 읽음 (GL · HTML 은 GPU 가 · 기본 그리기는 CPU 가 휨)
+//   oje.playModelAnim("id", "동작", 반복) for 200;
+//                                그 동작을 틂 — 반복 1 = 계속 · 0 = 한 번 하고 끝 자세 · for 200; = 앞 동작에서 200 ms 동안 섞이며 넘어감 (빼면 바로)
+//                                · 동작 이름은 파일에 든 것 (이름이 없으면 "anim1" …) · 틀리면 오류에 있는 이름을 모두 보여 줌
+//   oje.stopModelAnim("id");                   지금 자세에서 멈춤
+//   oje.setModelAnimSpeed("id", 빠르기);          빠르기 — 1 = 그대로 · 2 = 두 배 · 0 = 멈춤 · 음수 = 거꾸로
+//   oje.setAnimLayer("id", "뼈", "동작");
+//                                그 뼈부터 아래만 다른 동작을 되풀이 (달리면서 쏘기) · 동작 "" = 그만 · for 200; = 섞으며 (한 모델에 4 개까지)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                검이 손뼈를 따라감 — 붙이기 전의 위치 · 회전 = 뼈에서 떨어진 만큼 · 떼기 = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                뼈 (고개 등) 를 그 점으로 돌림 — 동작 위에 얹힘 · 80 도까지 · 부를 때마다 새 점 · oje.setBoneLook("id", "Head"); = 그만 (4 개까지)
+//   obj.id.anim · obj.id.animEnd
+//                                지금 동작의 이름 (string · 없으면 "") · 한 번짜리 동작이 끝났으면 1 (bit)
+//   · 충돌 상자 · opx.setRayTrace 의 그림자는 처음 자세 기준 · 모프 타깃 (표정) 은 읽지 않음 · cloneObj 는 자세까지 복사
+//   예: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 움직이기 ───────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로
@@ -110,6 +128,9 @@
 //   oje.setRenderMode("range");                그리기 범위 — "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께)
 //   oje.setRenderDistance(100);                 그리기 거리 (단위 · 처음 100 · 0 = 끝 없음) — 넓은 맵 · 끝없는 맵에서 먼 것을 빼 빠르게
 //   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
+//   oje.setShader("shaders/gray.glsl");        3D 화면을 프로젝트의 셰이더 파일로 고쳐 그림 ("" = 없음 · 2D · UI 는 그대로 · glm.setGL() 필요)
+//                                             · 파일 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 그 화소의 색 · uv = 0 ~ 1 (왼쪽 아래가 0, 0)
+//                                             · 쓸 수 있는 것: screen(uv) 화면의 다른 자리 색 · size 화면 크기 (화소) · time 흐른 초 · 흑백 예: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
 //   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
 //   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)

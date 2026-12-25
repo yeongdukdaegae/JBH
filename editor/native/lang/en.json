@@ -302,5 +302,7 @@
   "S_FONT_SET": "Editor font: %ls",
   "S_DIRSYNC": "Folder refresh",
   "S_DS_SEC": "%d s",
-  "S_DS_HINT": "Re-reads the project folder at the chosen interval so files and folders changed outside show in the file list."
+  "S_DS_HINT": "Re-reads the project folder at the chosen interval so files and folders changed outside show in the file list.",
+  "S_TOOBIG": "Too large to open here (up to 32 MB): %ls",
+  "S_ENC_UTF8": "⚠ %ls: contains characters its original encoding cannot store, so it was saved as UTF-8"
 }

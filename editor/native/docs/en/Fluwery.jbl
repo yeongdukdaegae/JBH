@@ -17,6 +17,7 @@
 //   fl.stopPour("id");               stop pouring
 //   fl.setSpacing(spacing);          particle spacing for later setLiquid calls (0.01 ~ 1 · default 0.12) — smaller = finer but heavier
 //   fl.count("id")                   value · number of particles (int · 0 if none)
+//   fl.isColSoaked("id")             value · 1 while that jook body touches a liquid (bit)
 //   oje.removeObj("id");             remove the liquid
 //
 // ── Modes (0.9.6) ──────────────────────

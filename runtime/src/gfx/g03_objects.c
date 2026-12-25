@@ -329,6 +329,7 @@ void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old) {
     if (target->key == K_VEL) physKick(o);
     else { if (target->key == K_POS) shiftKids(o->id, k == 0 ? v - old : 0, k == 1 ? v - old : 0, NULL); redraw(); }
 }
+static const char *skAnimName(Obj *o); static int skAnimEnd(Obj *o);
 static Value gfxValue0(Node *e, Env *env) {
     switch (e->k) {
     case N_OBJPROP: {
@@ -342,6 +343,7 @@ static Value gfxValue0(Node *e, Env *env) {
         case K_WPC: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); Soft *sf = o->soft; int k = !sf ? 0 : sf->comp ? sf->ncomp : 1; if (sf && sf->comp && sf->cgone) for (int c = 0; c < sf->ncomp; c++) k -= sf->cgone[c]; return v_num(k); }   /* wak.obj.id.pieces — 남은 조각 수 (사라진 조각은 빼고 · 말랑하지 않으면 0 · 하나면 1) */
         case K_WDF: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->soft && o->soft->deform); }   /* wak.obj.id.deformable */
         case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL || o->soft->want); }   /* wak.obj.id.squashable · softBody */
+        case K_ANIM: case K_ANIMEND: if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return e->key == K_ANIM ? v_str(skAnimName(o)) : v_num(skAnimEnd(o));   /* 뼈 동작 이름 · 끝났는지 */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
         case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN && o->colN >= physF0 ? 1 : 0);   /* 지난 화면 프레임부터 지금까지의 걸음 어디서든 */
         case K_COLID: if (o->kind == OK_M3D && o->m3) return v_str(o->m3->body && o->m3->bcolWith ? o->m3->bcolWith : ""); return v_str(o->hasCol && o->colWith ? o->colWith : "");
@@ -461,6 +463,7 @@ int gfx_oassign(Node *s, Env *env) {
         if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 angle.X · Y · Z 가 없습니다 (oje.setCube 등으로 만든 것만)", o->id);
         double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (!isfinite(d)) RT(s, "각도가 수가 아닙니다"); o->m3->rot[tg->key - K_ROTX] = d; redraw(); return S_OK;
     }
+    if (tg->key == K_ANIM || tg->key == K_ANIMEND) { v_free(&v); RT(s, "anim · animEnd 는 읽기 전용입니다"); }
     if (tg->key == K_WPC) { v_free(&v); RT(s, "pieces 는 읽기 전용입니다"); }
     if (tg->key == K_WDF) { int on = v.k == V_NUM && v.u.n != 0; v_free(&v); wakDeform(o, on, s); return S_OK; }   /* wak.obj.id.deformable = bit; */
     if (tg->key == K_WSQ || tg->key == K_WSB) { int on = v.k == V_NUM && v.u.n != 0; v_free(&v); wakSet(o, on, tg->key == K_WSQ, s); return S_OK; }   /* wak.obj.id.squashable = bit; · softBody = bit; */

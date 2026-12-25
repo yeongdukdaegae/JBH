@@ -1,0 +1,3 @@
+jbs 1
+name = Shallows
+main = main.jb

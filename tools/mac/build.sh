@@ -20,7 +20,7 @@ SRCS=$(ls runtime/src/*.c | grep -v '/wasm')
 for A in aarch64 x86_64; do
   $ZIG cc -target $A-macos.11.0 -O2 -w -o "$B/jdh-$A" src/jdh.c runtime/src/upnp.c -lm -lpthread
   $ZIG cc -target $A-macos.11.0 -shared -fPIC -O0 -w -Wl,-install_name,@rpath/SDL2.framework/Versions/A/SDL2 -o "$STUB/sdl-$A.dylib" "$STUB/stub.c"
-  # jawbreaker: 라이브러리 없는 기본 실행기 — SDL2 = ../Frameworks · OpenSSL · 파이썬은 그 맥의 것 (있으면)
+  # jawbreaker: 라이브러리 없는 기본 실행기 — SDL2 = ../Frameworks · OpenSSL 은 그 맥의 것 (있으면)
   $ZIG cc -target $A-macos.11.0 -O2 -w -Iruntime/vendor -I"$MAC/include/SDL2" -D_REENTRANT -o "$B/jb-$A" $SRCS "$STUB/sdl-$A.dylib" -lm -lpthread \
     -Wl,-rpath,@executable_path/../Frameworks -Wl,-rpath,@executable_path
 done
@@ -37,6 +37,8 @@ find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs
 cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
 cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
 cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
+# 게임에 같이 넣을 파이썬 (Use python · --target linux · mac 모두) — 받지 못하면 빼고 묶음
+PYU=$ROOT/build/python-unix; if python3 tools/pybundle.py "$PYU"; then cp -r "$PYU" "$D/sdk/python-unix"; else echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; fi
 cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$MAC" "$D/sdk/runtime/mac"
 [ -d build/linux/include ] && cp -r build/linux/include "$D/sdk/runtime/linux/include"   # --target linux 용 (있으면)
 [ -d build/linux/sdl2-win ] && cp -r build/linux/sdl2-win "$D/sdk/SDL2"                  # --target windows 용 (있으면)

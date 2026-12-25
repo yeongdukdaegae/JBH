@@ -1,3 +1,27 @@
+0.10.8
+追加
+- コンピューターの入力操作 (秘書プログラム用): jaw.getInputPermit(); で許可を得た後 jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease 種類; · 値 jaw.hasInputPermit · EXE だけ
+- 海 · 湖の水の見え方: tra.setQuality(0 ~ 3) (1 光の散乱 · 2 水面の光の網と底の光模様 · 3 濃淡のむら) · tra.setWaterPattern("id", 強さ, 大きさ, 速さ) · tra.setSplash にかき乱した所の白い跡 · 値 tra.isColSoaked("id") · fl.isColSoaked("id") · 例 examples/shallows
+- シェーダーファイル: oje.setShader("ファイル.glsl") — 3D 画面を vec3 shader(vec3 color, vec2 uv) 関数で描き直す ("" = なし)
+- OS の通知: jaw.setAlert("文字"); 今すぐ · jaw.setAlert("文字") for ms; その時間の後 (EXE · APK はアプリを閉じても鳴る · HTML は開いている間) · jaw.clearAlert(); 予約をすべて消す
+- 高品質 3D 第 3 段階 — ボーン入りの glTF キャラクター: oje.playModelAnim("id", "Run", 1) for 200; (混ぜながら切替) · stopModelAnim · setModelAnimSpeed (負 = 逆再生) · setAnimLayer (そのボーンから先だけ別の動作) · setBoneChild("id", "Hand_R") as ("sword") · setBoneLook · obj.id.anim · animEnd (EXE · HTML · APK · 例 examples/walker)
+- 高品質 3D 第 4 段階 — 影: opx.setShadowLevel(1 ~ 3) (2 = 距離別の 3 枚で約 360 m まで · 3 = 遮る物が遠いほどにじむ縁) · opx.setLightShadow(1) (カメラに近い点光 · 円錐光 4 つまで影) (EXE · HTML)
+- 確認済みプロジェクトのロック: jdh lock (JDH の版 · Python パッケージとライセンス · ファイルごとのハッシュを jdh.lock に) → 一つでも変わると run · build を拒否 · 変更を見る = jdh verify · ロック中は py.exec · js.exec など文字列から作ったコードを禁止 · GPL 系パッケージは知らせる
+改善
+- 3D 全体を高速化: 標準の描画 (glm.setGL なし) は見える画素だけを塗り、頂点と三角形の計算を複数のコアに分担 · 粒子の水と気体の計算も高速に (サンプルで 1.1 ~ 2 倍) · 木やテクスチャの多い場面の最初の画面が止まる時間は半分以下
+- Linux · Mac のゲームにも Python を同梱: Use python のゲームが Python の入っていない PC でも動く (Windows と同じ) · lib/site/ の C 拡張 (numpy など) も Linux · Mac の実行ファイルに入る (その OS 用のホイール)
+- Python サーバー (server.bat · server.sh · jdh run) が JDH 内蔵の Python で動く: 別途 Python を入れなくてよい · lib/site/ のパッケージも使える · そこに無いモジュールを使うサーバーは従来どおりその PC の Python で
+- ボーンや動作の入った glTF モデルはファイルの法線でなめらかに描画
+- HTML: 画面の外にある物も画面の中へ太陽の影を落とす
+- Dev.: 名前や拡張子に関係なくすべてのテキストファイルを開いて編集できる (不明な種類は色なし) · 保存しても元の文字コード (UTF-8 · BOM · UTF-16 · PC の旧コードページ) と改行を保つ (32 MB まで)
+- Windows の Python 3.13.1 → 3.13.18: すべての OS が同じ版に · 同梱ライブラリ (OpenSSL など) のライセンス原文と JDH の LICENSE · NOTICE もインストール
+修正
+- セキュリティ: EXE の横の <名前>_data フォルダーに置いたコードファイル (.jb · .py · .js …) がゲーム内のコードの代わりに動いていた問題 — データだけを読む · 展開済みの Python · パッケージが書き換えられていれば元に戻す
+- jdh run · server.sh: Python · Node のサーバープロジェクトをゲームとしてビルドしていた問題
+- .py · .js ファイルから始まるゲーム (project.jbs の main = start.py) がサーバーとして実行されていた問題
+- 全画面の 3D ゲームを Win+Shift+S で撮ると、ずっと前の画面が写ることがあった問題
+- 散布した木のモデルで、遠くの単純なモデルの方が部品数が多いとエンジンが誤ったメモリを読んでいた問題 (まれに落ちる可能性があった)
+
 0.10.7
 追加
 - 高品質 3D 第 1 段階: opx.setQuality(0 ~ 3) の一行で HDR · トーンマッピング · 画素ごとの光 · 太陽の影 · アンビエントオクルージョン · ブルーム · 個別には opx.setHDR · setExposure (0 = 自動) · setToneMap

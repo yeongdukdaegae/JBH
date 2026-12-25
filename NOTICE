@@ -8,5 +8,7 @@ This product includes or uses third-party software under its own license:
 - dr_wav, dr_mp3 (runtime/vendor) — public domain or MIT No Attribution, by David Reid
 - QuickJS 2021-03-27 (runtime/vendor/quickjs · JS 하위 언어를 쓰는 게임에만 들어감) — MIT License, by Fabrice Bellard and Charlie Gordon (runtime/vendor/quickjs/LICENSE)
 - SDL2 — zlib License
+- Python 3.13 (Use python 을 쓰는 게임에만 들어감) — Python Software Foundation License; builds from python-build-standalone, including OpenSSL (Apache License 2.0), SQLite (public domain), libffi, zlib, zlib-ng, bzip2, xz, expat, mpdecimal and libuuid under their own licenses — full texts: tools/python-licenses.txt (= LICENSE.txt in sdk/python, sdk/python-unix/common and <game>_data/python)
+- Pyodide 0.29 (Use python 을 쓰는 HTML · APK 게임에만 들어감) — Mozilla Public License 2.0, unmodified; source: https://github.com/pyodide/pyodide (includes CPython under the PSF License)
 - Zig (C compiler used by jdh) — MIT License
 - llvm-mingw toolchain — the licenses of its components (LLVM: Apache License 2.0 with LLVM Exceptions; mingw-w64: see its own notices)

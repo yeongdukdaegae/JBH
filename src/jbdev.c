@@ -186,7 +186,7 @@ static int SELFTEST, SHOTSONLY, EMUSHOT, MEMTEST, SOLO, SOLOSHOT;   /* SOLO = �
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
-typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind, pv; CHARRANGE sel; POINT scroll; int ver, lintVer, lintLn; wchar_t lintMsg[160]; } Doc;   /* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) */
+typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind, pv; CHARRANGE sel; POINT scroll; int ver, lintVer, lintLn; wchar_t lintMsg[160]; char enc, crlf; } Doc;   /* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) */
 static int lintable(int i); static int lintNow(int i, DWORD waitMs); static void lintShown(int i); static void lintStart(int i); static void treeReload(void);   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) · 3 = 플러그인 탭 (API II tabView · path = 탭 이름 · pv = PLV 번호 + 1) */
 #define ISMEDIA(d) ((d).kind == 1 || (d).kind == 2)
 #define MAXDOC 48
@@ -481,6 +481,34 @@ static wchar_t *utf8ToEdit(const char *b, int n) {
     int o = 0; for (int i = 0; i < m; i++) { if (t[i] == L'\r') continue; if (t[i] == L'\n') w[o++] = L'\r'; w[o++] = t[i]; } w[o] = 0; free(t);
     return w;
 }
+/* 파일의 글자 방식: 0 UTF-8 · 1 UTF-8 (BOM) · 2 UTF-16 LE · 3 UTF-16 BE · 4 이 PC 의 옛 방식 (한국어 Windows = CP949) — 저장할 때 그대로 */
+enum { EN_U8, EN_BOM, EN_16L, EN_16B, EN_ANSI };
+static int fileEnc(const unsigned char *b, DWORD n) {   /* -1 = 글자 파일이 아님 */
+    if (n >= 2 && b[0] == 0xFF && b[1] == 0xFE) return EN_16L;
+    if (n >= 2 && b[0] == 0xFE && b[1] == 0xFF) return EN_16B;
+    DWORD m = n < 1u << 20 ? n : 1u << 20, odd = 0;
+    for (DWORD i = 0; i < m; i++) { if (!b[i]) return -1; if (b[i] < 32 && b[i] != '\n' && b[i] != '\r' && b[i] != '\t' && b[i] != 12 && b[i] != 27) odd++; }
+    if (odd > m / 20) return -1;
+    if (n >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return EN_BOM;
+    return !n || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)b, (int)n, NULL, 0) > 0 ? EN_U8 : EN_ANSI;
+}
+static wchar_t *crlfW(wchar_t *t, int m) {   /* 줄 끝을 코드 칸의 \r\n 으로 · t 는 여기서 놓음 */
+    wchar_t *w = malloc((m * 2 + 1) * sizeof(wchar_t)); int o = 0;
+    for (int i = 0; i < m; i++) { if (t[i] == L'\r') continue; if (t[i] == L'\n') w[o++] = L'\r'; w[o++] = t[i]; }
+    w[o] = 0; free(t); return w;
+}
+static wchar_t *fileToEdit(const char *b, DWORD n, int enc) {
+    if (enc == EN_U8 || enc == EN_BOM) return utf8ToEdit(b, (int)n);
+    int m; wchar_t *t;
+    if (enc == EN_ANSI) { m = MultiByteToWideChar(CP_ACP, 0, b, (int)n, NULL, 0); t = malloc((m + 1) * sizeof(wchar_t)); MultiByteToWideChar(CP_ACP, 0, b, (int)n, t, m); }
+    else { m = (int)(n / 2) - 1; if (m < 0) m = 0; t = malloc((m + 1) * sizeof(wchar_t)); for (int i = 0; i < m; i++) { unsigned char x = (unsigned char)b[2 + 2 * i], y = (unsigned char)b[3 + 2 * i]; t[i] = (wchar_t)(enc == EN_16L ? x | y << 8 : y | x << 8); } }
+    return crlfW(t, m);
+}
+static int fileCrlf(const char *b, DWORD n, int enc) {   /* 첫 줄의 끝이 \r\n 인지 */
+    int st = enc == EN_16L || enc == EN_16B ? 2 : 1, lo = enc == EN_16B ? 1 : 0;
+    for (DWORD i = lo; i < n; i += st) if (b[i] == '\n' && (st == 1 || !b[lo ? i - 1 : i + 1])) return i >= (DWORD)(st + lo) && b[i - st] == '\r';
+    return 0;
+}
 /* 글자 → UTF-8 (줄 끝 \n) */
 static char *wideToUtf8(const wchar_t *src, DWORD *n) {
     size_t L = wcslen(src); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); int o = 0;
@@ -526,8 +554,7 @@ static int langOf(const wchar_t *p) {
     if (extIs(p, L".bat.cmd")) return LG_BAT;
     if (extIs(p, L".json.csproj")) return LG_JSON;
     if (extIs(p, L".md.jbx")) return LG_MD;   /* .jbx = 사용자 라이브러리 설명서 (마크다운으로 보여 줌 · jbxDocA) */
-    if (extIs(p, L".txt.csv.tl.html.css.xml.yml.yaml.ini.cfg")) return LG_PLAIN;
-    return LG_JB;   /* 내장 설명서 등 */
+    return p[0] ? LG_PLAIN : LG_JB;   /* 그 밖 = 색 없이 */
 }
 static const wchar_t *KW_C[] = {L"if", L"else", L"for", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"goto", L"sizeof", L"typedef", L"struct", L"union", L"enum", L"static", L"extern", L"const", L"volatile", L"inline", L"register", L"restrict", L"NULL", L"true", L"false", NULL};
 static const wchar_t *KW_CPP[] = {L"class", L"namespace", L"template", L"typename", L"public", L"private", L"protected", L"virtual", L"override", L"new", L"delete", L"this", L"try", L"catch", L"throw", L"using", L"nullptr", L"operator", L"friend", L"constexpr", L"noexcept", L"explicit", L"mutable", L"static_cast", L"reinterpret_cast", L"const_cast", L"dynamic_cast", L"final", NULL};
@@ -1084,6 +1111,24 @@ static void docShow(int i) {
     lintShown(i);   /* 오류 줄 다시 칠함 · 검사 전이면 검사 */
     SetFocus(hEdit);
 }
+/* 탭의 글 → 파일의 바이트 (열 때의 글자 방식 · 줄 끝 그대로) */
+static char *docBytes(Doc *d, DWORD *n) {
+    if (d->enc == EN_U8 && !d->crlf) return wideToUtf8(d->text, n);
+    size_t L = wcslen(d->text); wchar_t *w = malloc((L * 2 + 1) * sizeof(wchar_t)); int o = 0;
+    for (size_t i = 0; i < L; i++) { wchar_t c = d->text[i]; if (c == L'\r' || c == L'\n') { if (c == L'\r' && d->text[i + 1] == L'\n') i++; if (d->crlf) w[o++] = L'\r'; w[o++] = L'\n'; } else w[o++] = c; }
+    w[o] = 0; char *b;
+    if (d->enc == EN_ANSI) {
+        BOOL lost = FALSE; int m = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w, o, NULL, 0, NULL, &lost);
+        if (!lost) { b = malloc(m + 1); WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w, o, b, m, NULL, NULL); *n = (DWORD)m; free(w); return b; }
+        d->enc = EN_U8; logLine(T(S_ENC_UTF8), baseName(d->path));   /* 옛 방식에 없는 글자가 들어옴 → UTF-8 로 */
+    }
+    if (d->enc == EN_16L || d->enc == EN_16B) {
+        b = malloc(o * 2 + 3); int k = 0; for (int i = -1; i < o; i++) { unsigned v = i < 0 ? 0xFEFF : w[i]; char x = (char)(v & 255), y = (char)(v >> 8); b[k++] = d->enc == EN_16L ? x : y; b[k++] = d->enc == EN_16L ? y : x; }
+        *n = (DWORD)k; free(w); return b;
+    }
+    int m = WideCharToMultiByte(CP_UTF8, 0, w, o, NULL, 0, NULL, NULL), h = d->enc == EN_BOM ? 3 : 0; b = malloc(m + h + 1);
+    if (h) memcpy(b, "\xEF\xBB\xBF", 3); WideCharToMultiByte(CP_UTF8, 0, w, o, b + h, m, NULL, NULL); *n = (DWORD)(m + h); free(w); return b;
+}
 static int saveDoc(int i) {
     if (i < 0 || DOCS[i].ro || !DOCS[i].dirty) return 1;
     if (i == CURD) docStash();
@@ -1092,7 +1137,7 @@ static int saveDoc(int i) {
         if (ln > 0) { logLine(T(S_LINT_BLOCK), baseName(DOCS[i].path), ln, DOCS[i].lintMsg); status(T(S_LINT_BLOCK), baseName(DOCS[i].path), ln, DOCS[i].lintMsg); MessageBeep(MB_ICONERROR); return 0; }
         if (ln < 0) logLine(T(S_LINT_SLOW), baseName(DOCS[i].path));
     }
-    DWORD n; char *b = wideToUtf8(DOCS[i].text, &n); int ok = writeFileA(DOCS[i].path, b, n); free(b);
+    DWORD n; char *b = docBytes(&DOCS[i], &n); int ok = writeFileA(DOCS[i].path, b, n); free(b);
     if (ok) { DOCS[i].dirty = 0; tabLabel(i); status(T(S_SAVED), baseName(DOCS[i].path)); plFire(JDH_EV_SAVE, DOCS[i].path); }
     if (ok && !GLNOTE && wcsstr(DOCS[i].text, L"setGL(") && wcsstr(DOCS[i].text, L"GLManager")) {   /* glm.setGL 이 든 파일을 처음 저장할 때 한 번만 안내 */
         GLNOTE = 1; cfgSave();
@@ -1145,7 +1190,7 @@ static int autosaveNow(void) {   /* 고친 글 파일만 조용히 저장 (실�
         if (i == CURD) { if (COMPOSING) continue; docStash(); }
         if (lintable(i) && DOCS[i].lintVer != DOCS[i].ver) { if (i == CURD) { ASPEND = 1; lintStart(i); } continue; }   /* 아직 검사 전 = 뒤에서 검사 → 끝나면 (lintDone) 다시 자동 저장 */
         if (lintable(i) && DOCS[i].lintLn > 0) continue;   /* 검사를 통과한 글만 (오류 · 아직 검사 전 = 건너뜀 · 멈추지 않게 기다리지 않음) */
-        DWORD len; char *b = wideToUtf8(DOCS[i].text, &len); int ok = writeFileA(DOCS[i].path, b, len); free(b);
+        DWORD len; char *b = docBytes(&DOCS[i], &len); int ok = writeFileA(DOCS[i].path, b, len); free(b);
         if (ok) { DOCS[i].dirty = 0; tabLabel(i); plFire(JDH_EV_SAVE, DOCS[i].path); n++; }
     }
     if (n) status(T(S_AUTOSAVED), n);
@@ -1329,7 +1374,12 @@ static int openFile(const wchar_t *p, int ro) { int n0 = NDOCS; int k = openFile
 static int openFile0(const wchar_t *p, int ro) {
     int k = findDoc(p); if (k >= 0) { if (k != CURD) { docStash(); docShow(k); } return k; }
     int kind = mediaKind(p);
-    if (!kind && !isTextName(p)) { wchar_t m[MAX_PATH + 64]; _snwprintf(m, MAX_PATH + 64, T(S_BINARY), baseName(p)); m[MAX_PATH + 63] = 0; status(L"%ls", m); return -1; }
+    char *b = NULL; DWORD n = 0; int enc = EN_U8;
+    if (!kind) {   /* 이름이 아니라 내용으로: 글자 파일이면 무엇이든 */
+        WIN32_FILE_ATTRIBUTE_DATA fa; int big = GetFileAttributesExW(p, GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh || fa.nFileSizeLow > 32u << 20);
+        if (!big) { b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; } if (!extIs(p, L".jbx")) enc = fileEnc((unsigned char *)b, n); }
+        if (big || enc < 0) { free(b); wchar_t m[MAX_PATH + 96]; _snwprintf(m, MAX_PATH + 96, T(big ? S_TOOBIG : S_BINARY), baseName(p)); m[MAX_PATH + 95] = 0; status(L"%ls", m); return -1; }
+    }
     if (NDOCS >= MAXDOC) closeDoc(0);
     if (kind) {   /* 그림 · 소리: 글자 없이 읽기 전용 탭 */
         docStash();
@@ -1338,11 +1388,10 @@ static int openFile0(const wchar_t *p, int ro) {
         NDOCS++; tabLabel(NDOCS - 1); docShow(NDOCS - 1);
         return NDOCS - 1;
     }
-    DWORD n; char *b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; }
     if (extIs(p, L".jbx")) { char *t = jbxDocA(p, b, n); free(b); if (!t) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; } b = t; n = (DWORD)strlen(t); ro = 1; }
     docStash();
     Doc *d = &DOCS[NDOCS]; ZeroMemory(d, sizeof *d);
-    wcsncpy(d->path, p, MAX_PATH - 1); d->text = utf8ToEdit(b, (int)n); d->ro = ro; free(b);
+    wcsncpy(d->path, p, MAX_PATH - 1); d->text = fileToEdit(b, n, enc); d->enc = (char)enc; d->crlf = (char)fileCrlf(b, n, enc); d->ro = ro; free(b);
     NDOCS++; tabLabel(NDOCS - 1); docShow(NDOCS - 1);
     return NDOCS - 1;
 }
@@ -5357,6 +5406,23 @@ static void selftestNext(void) {
               okm = dragging && fileExists(f2) && !fileExists(f1);
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          {   /* 이름이 낯선 글자 파일: 열림 · 저장해도 글자 방식 · 줄 끝 그대로 · 글자가 아닌 것은 열지 않음 */
+              const struct { const wchar_t *nm; const char *b; int n, open; } F[] = {
+                  {L"st_note.log2", "a\r\nb\r\n", 6, 1}, {L"st_noext", "k = \xEA\xB0\x80\n", 8, 1}, {L"st_bom.conf", "\xEF\xBB\xBFx\ny", 6, 1},
+                  {L"st_16.reg", "\xFF\xFE" "a\0\r\0\n\0", 8, 1}, {L"st_old.nfo", "\xE9 old\r\n", 7, 1}, {L"st_bin.dat", "\x01\0\x02\0", 4, 0} };
+              int oke = 1; wchar_t why[80] = L"";
+              for (int q = 0; q < 6; q++) {
+                  wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", PROJ, F[q].nm); fp[MAX_PATH - 1] = 0; writeFileA(fp, F[q].b, (DWORD)F[q].n);
+                  int k = openFile(fp, 0); if ((k >= 0) != F[q].open) { oke = 0; _snwprintf(why, 80, L"%ls open=%d", F[q].nm, k); }
+                  if (k >= 0) {
+                      DOCS[k].dirty = 1; saveDoc(k); DWORD m = 0; char *r = readFileA(fp, &m);
+                      if (!r || m != (DWORD)F[q].n || memcmp(r, F[q].b, m)) { oke = 0; _snwprintf(why, 80, L"%ls save n=%lu enc=%d", F[q].nm, (unsigned long)m, DOCS[k].enc); }
+                      free(r); closeDoc(k);
+                  }
+                  DeleteFileW(fp);
+              }
+              logLine(L"[selftest] anytext ok=%d %ls", oke, why);
+          }
           {   /* 다른 언어 파일: 열림 · 그 언어로 칠함 (js 키워드 · 문자열 · 주석 · C 의 여러 줄 주석 · #include) */
               const char *srcs[3] = {"const x = 'a'; // c\nfunction f() {}\n", "#include <stdio.h>\n/* a\nb */ int y;\n", "{\"a\": [1, true]}\n"};
               const wchar_t *nm[3] = {L"st_lang.js", L"st_lang.c", L"st_lang.json"}; int okc = 1; wchar_t why[160] = L"";

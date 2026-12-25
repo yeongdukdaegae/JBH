@@ -19,6 +19,8 @@ INC=$ROOT/build/linux/include
 XINC=$ROOT/build/linux/xinclude
 [ -f "$XINC/X11/Xlib.h" ] || "$ROOT/tools/linux/x11-headers.sh" "$XINC"
 # 실행 성능이 먼저 (CLAUDE.md): 배포본은 -O2 · 디버그 정보 없이 (-s) — -march=x86-64-v2 · LTO 는 재 보고 정함 (아직 안 씀)
+# 게임에 같이 넣을 파이썬 (Use python · --target linux · mac 모두) — 받지 못하면 빼고 묶음 (그때는 실행하는 PC 의 파이썬)
+PYU=$ROOT/build/python-unix; python3 tools/pybundle.py "$PYU" || { rm -rf "${PYU:?}"; echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; }
 for A in $ARCHES; do
   case $A in
     x64) ZT=x86_64; DEB=amd64 ;;
@@ -29,7 +31,7 @@ for A in $ARCHES; do
   D=$ROOT/build/linux/$A/jdh-$VER; rm -rf "${D:?}"; mkdir -p "$D/bin" "$D/sdk/runtime/linux" "$D/editor/native"
   # jdh: musl 로 정적 링크 (어느 배포판에서든 그대로 돎 · dlopen 을 쓰지 않음)
   $ZIG cc -target $ZT-linux-musl -O2 -s -static -w -o "$D/bin/jdh" src/jdh.c runtime/src/upnp.c -lm -lpthread
-  # jawbreaker: 라이브러리 없는 기본 실행기 (jawbreaker <프로젝트 폴더>) — SDL2 · OpenSSL · 파이썬은 그 PC 의 것 (glibc 2.28 부터)
+  # jawbreaker: 라이브러리 없는 기본 실행기 (jawbreaker <프로젝트 폴더>) — SDL2 · OpenSSL 은 그 PC 의 것 (glibc 2.28 부터)
   STUB=$ROOT/build/linux/$A/stub; mkdir -p "$STUB"
   { echo '/* 링크용 SDL2 (이름만) */'; sed 's/.*/void &(void) {}/' runtime/linux/sdl2.syms; } > "$STUB/stub.c"
   $ZIG cc -target $ZT-linux-gnu.2.28 -shared -fPIC -O0 -w -Wl,-soname,libSDL2-2.0.so.0 -o "$STUB/libSDL2-2.0.so.0" "$STUB/stub.c"
@@ -54,6 +56,7 @@ for A in $ARCHES; do
   mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
   [ -f runtime/mac/include/SDL2/SDL.h ] || sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못해 --target mac 의 .app 에 SDL2 가 빠집니다"
   [ -d runtime/mac ] && cp -r runtime/mac "$D/sdk/runtime/mac"   # --target mac 용
+  [ -d "$PYU" ] && cp -r "$PYU" "$D/sdk/python-unix"
   cp runtime/linux/sdl2.syms "$D/sdk/runtime/linux/"; cp -r "$INC" "$D/sdk/runtime/linux/include"
   [ -d build/linux/sdl2-win ] && cp -r build/linux/sdl2-win "$D/sdk/SDL2"   # --target windows 용 (CI 가 받아 둠)
   [ -f runtime/wasm/out/game.html ] && { mkdir -p "$D/sdk/html"; cp runtime/wasm/out/game.html "$D/sdk/html/"; }

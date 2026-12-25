@@ -235,7 +235,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
             static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
-            sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
+            static const Spec OJE_BL2 = {"setBoneLook",2,{S_,S_}};   /* 겨누기 그만 */
+            sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setBoneLook") && c->args.n == 2) sp = &OJE_BL2; if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (sp && !strcmp(c->name, "setPoint") && c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; }   /* (KefRame) oje.setPoint([x, y, z], "id") 순서도 됨 */
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
@@ -267,6 +268,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!xc && !strncmp(xl->id, "js:", 3)) E(c, "%s 에 맨 위 단계의 function %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
+            if ((!strcmp(xl->id, "python") || !strcmp(xl->id, "js")) && (!strcmp(c->name, "exec") || !strcmp(c->name, "eval")) && proj_file("jdh.lock"))
+                E(c, "잠긴 프로젝트 (jdh.lock) 에서는 '%s' 을(를) 쓸 수 없습니다 — 글자로 만든 코드는 검수할 수 없습니다. 코드를 .%s 파일로 옮기고 Use %s \"파일\" 로 부르십시오", c->name, !strcmp(xl->id, "js") ? "js" : "py", xl->id);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
             if (xc->py) {   /* 기본값이 있는 매개변수 · *args — 받은 개수만큼 (넘는 것은 아무 값) */
                 int n = c->args.n;
@@ -434,6 +437,7 @@ argCheck:;
         int t = ex(c->relChild == c->args.v[0] ? c->relParent : (c->relParent == c->args.v[0] ? c->relChild : c->relParent), sc, ns); Node *x2 = c->relChild == c->args.v[0] ? c->relParent : c->relChild;
         if (!fit(x2, t, TY_STRING)) E(x2, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, x2));
     }
+    if (IS(M_DIS, "setBoneChild")) { if (!c->relChild) E(c, "setBoneChild 는 'oje.setBoneChild(\"id\", \"뼈\") as (\"물체\");' 형태로 씁니다"); int t = ex(c->relChild, sc, ns); if (!fit(c->relChild, t, TY_STRING)) E(c->relChild, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, c->relChild)); }
     if (IS(M_DIS, "setParent")) {
         if (!c->relChild) E(c, "setParent 는 'dis.setParent() (\"자식\") as (\"부모\");' 형태로 씁니다");
         Node *xs[2] = {c->relChild, c->relParent};
@@ -461,16 +465,18 @@ argCheck:;
     } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
-        if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));
     }
     if (c->easeExpr) {
-        if (!(isMove || IS(M_DIS, "setObjPos"))) E(c->easeExpr, "'ease' 는 dis.moveObj · dis.setObjPos 뒤에서만 쓸 수 있습니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sinleft\");)");
-        if (!c->forExpr) E(c->easeExpr, "'ease' 는 'for ms' 와 함께 씁니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sin\");)");
+        int isCs = IS(M_JAW, "moveCs");
+        if (!(isMove || isCs || IS(M_DIS, "setObjPos"))) E(c->easeExpr, "'ease' 는 dis.moveObj · dis.setObjPos 뒤에서만 쓸 수 있습니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sinleft\");)");
+        if (!c->forExpr && !isCs) E(c->easeExpr, "'ease' 는 'for ms' 와 함께 씁니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sin\");)");
         int et = ex(c->easeExpr, sc, ns);
-        if (et != TY_STRING && et != TY_ANY) E(c->easeExpr, "ease 다음은 이름(문자열)입니다 — \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" (받은 형식: %s)", tyTxt(et, c->easeExpr));
+        if (isCs && (et == TY_INT || et == TY_BIT)) ;   /* moveCs 는 moveEase 의 번호 0 ~ 6 도 됨 */
+        else if (et != TY_STRING && et != TY_ANY) E(c->easeExpr, "ease 다음은 이름(문자열)입니다 — \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" (받은 형식: %s)", tyTxt(et, c->easeExpr));
         if (c->easeExpr->k == N_STR && !jb_ease_ok(c->easeExpr->str)) E(c->easeExpr, "ease 이름은 \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" 중 하나입니다 (받은 값: \"%s\")", c->easeExpr->str);
     }
     if (isMove) {

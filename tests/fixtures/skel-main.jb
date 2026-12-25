@@ -1,0 +1,81 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+// glTF 뼈 · 동작: 재생 · 섞기 · 끝 · 거꾸로 · 부분 재생 · 뼈에 붙이기 · 겨누기 · 복제
+bit good = 1;
+func near(string nm, float x, float y, float z, matrix[1, 3] p){
+    if [abs(x - p[1, 1]) + abs(y - p[1, 2]) + abs(z - p[1, 3]) < 0.03]{ jaw.log("sk " + nm + " 1"); }
+    else { good = 0; jaw.log("sk " + nm + " 0 : " + x + " " + y + " " + z); }
+}
+func ok(string nm, bit b){
+    if [b]{ jaw.log("sk " + nm + " 1"); }
+    else { good = 0; jaw.log("sk " + nm + " 0"); }
+}
+run{
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 1, 9], [0, 1, 0]);
+    oje.setModel([0, 0, 0], [1, 1, 1], "a", "skel.glb");
+    oje.setCube([0, 1, 0], [0.2, 0.2, 0.2], "k", "#ff0000");
+    oje.setBoneChild("a", "Tip") as ("k");
+    near("rest", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [0, 2, 0]);
+    oje.playModelAnim("a", "Bend", 0);
+    ok("name", obj.a.anim == "Bend");
+    ok("notend", obj.a.animEnd == 0);
+    wait(900);
+    near("bend", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [-1, 1, 0]);
+    ok("end", obj.a.animEnd == 1);
+    oje.setRotation("a", [0, 90, 0]);
+    oje.setModelPos("a", [5, 0, 0]);
+    wait(100);
+    near("moved", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [5, 1, 1]);
+    oje.setRotation("a", [0, 0, 0]);
+    oje.setModelPos("a", [0, 0, 0]);
+    oje.setModelAnimSpeed("a", -1);
+    wait(900);
+    near("back", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [0, 2, 0]);
+    oje.setModelAnimSpeed("a", 1);
+    oje.playModelAnim("a", "Lift", 0);
+    wait(800);
+    near("lift", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [0, 4, 0]);
+    oje.playModelAnim("a", "Bend", 0);
+    wait(800);
+    oje.setModelAnimSpeed("a", 0);
+    oje.setAnimLayer("a", "Tip", "Bend");
+    wait(100);
+    near("layer", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [0, 2, 0]);
+    oje.setAnimLayer("a", "Tip", "");
+    wait(100);
+    near("layeroff", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [-1, 1, 0]);
+    oje.setModelAnimSpeed("a", 1);
+    oje.playModelAnim("a", "Curve", 0) for 100;
+    wait(900);
+    near("curve", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [4, 2, 0]);
+    oje.stopModelAnim("a");
+    ok("stop", obj.a.anim == "");
+    near("hold", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [4, 2, 0]);
+    oje.cloneObj("a", "b");
+    oje.setCube([0, 0, 1], [0.2, 0.2, 0.2], "q", "#00ff00");
+    oje.setBoneChild("b", "tip") as ("q");
+    near("clone", obj.q.Xpos, obj.q.Ypos, obj.q.Zpos, [4, 1, 1]);
+    oje.setBoneLook("b", "Tip", [100, 1, 0]);
+    wait(100);
+    near("look", obj.q.Xpos, obj.q.Ypos, obj.q.Zpos, [4.985, 1, 0.174]);
+    oje.setBoneLook("b", "Tip");
+    wait(100);
+    near("lookoff", obj.q.Xpos, obj.q.Ypos, obj.q.Zpos, [4, 1, 1]);
+    oje.escParent("q");
+    oje.setModelPos("q", [9, 9, 9]);
+    wait(100);
+    near("free", obj.q.Xpos, obj.q.Ypos, obj.q.Zpos, [9, 9, 9]);
+    jaw.deBug("skel-bad1.jb") save as ("e1");
+    jaw.deBug("skel-bad2.jb") save as ("e2");
+    wait(200);
+    jaw.log("sk err " + e1.bugMsg);
+    jaw.log("sk err " + e2.bugMsg);
+    oje.removeObj("a");
+    wait(100);
+    near("orphan", obj.k.Xpos, obj.k.Ypos, obj.k.Zpos, [4, 2, 0]);
+    if [good]{ jaw.log("sk ok"); }
+}

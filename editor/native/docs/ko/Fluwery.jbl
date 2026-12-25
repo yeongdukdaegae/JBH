@@ -17,6 +17,7 @@
 //   fl.stopPour("id");               붓기 멈춤
 //   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.01 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
 //   fl.count("id")                   값 · 입자 수 (int · 없으면 0)
+//   fl.isColSoaked("id")             값 · 그 jook 몸이 액체에 닿아 있으면 1 (bit)
 //   oje.removeObj("id");             액체 지우기
 //
 // ── 방식 (0.9.6) ───────────────────────
