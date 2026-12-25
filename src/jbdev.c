@@ -481,8 +481,22 @@ static wchar_t *utf8ToEdit(const char *b, int n) {
     int o = 0; for (int i = 0; i < m; i++) { if (t[i] == L'\r') continue; if (t[i] == L'\n') w[o++] = L'\r'; w[o++] = t[i]; } w[o] = 0; free(t);
     return w;
 }
-/* 파일의 글자 방식: 0 UTF-8 · 1 UTF-8 (BOM) · 2 UTF-16 LE · 3 UTF-16 BE · 4 이 PC 의 옛 방식 (한국어 Windows = CP949) — 저장할 때 그대로 */
-enum { EN_U8, EN_BOM, EN_16L, EN_16B, EN_ANSI };
+/* 파일의 글자 방식: 0 UTF-8 · 1 UTF-8 (BOM) · 2 UTF-16 LE · 3 UTF-16 BE · 4 이 PC 의 옛 방식 (한국어 Windows = CP949) · 5 그 방식으로도 못 읽는 바이트가 있음 (바이트 하나 = 글자 하나) — 저장할 때 그대로 */
+enum { EN_U8, EN_BOM, EN_16L, EN_16B, EN_ANSI, EN_RAW };
+static UINT sysCp(void) {   /* Windows 의 옛 글자 방식 번호 (한국어 = 949) — 이 프로그램은 매니페스트로 UTF-8 이라 CP_ACP 는 늘 65001 */
+    static UINT cp; if (cp) return cp;
+    wchar_t v[16] = L""; DWORD n = sizeof v - sizeof(wchar_t); HKEY k;
+    if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage", 0, KEY_READ, &k)) { RegQueryValueExW(k, L"ACP", NULL, NULL, (BYTE *)v, &n); RegCloseKey(k); }
+    cp = (UINT)_wtoi(v);
+    if (!cp || cp == CP_UTF8) { DWORD u = 0; if (GetLocaleInfoW(GetUserDefaultLCID(), LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (wchar_t *)&u, sizeof u / sizeof(wchar_t)) && u) cp = u; }
+    if (!cp || !IsValidCodePage(cp)) cp = 1252;
+    return cp;
+}
+static int ansiExact(const char *b, int n) {   /* 옛 방식으로 읽었다가 다시 써도 같은 바이트인지 (아니면 못 읽는 바이트가 ? 로 바뀌어 저장됨) */
+    int m = MultiByteToWideChar(sysCp(), 0, b, n, NULL, 0); if (m <= 0) return 0;
+    wchar_t *w = malloc(m * sizeof(wchar_t)); char *c = malloc(n + 1); MultiByteToWideChar(sysCp(), 0, b, n, w, m);
+    int k = WideCharToMultiByte(sysCp(), 0, w, m, c, n, NULL, NULL), ok = k == n && !memcmp(b, c, n); free(w); free(c); return ok;
+}
 static int fileEnc(const unsigned char *b, DWORD n) {   /* -1 = 글자 파일이 아님 */
     if (n >= 2 && b[0] == 0xFF && b[1] == 0xFE) return EN_16L;
     if (n >= 2 && b[0] == 0xFE && b[1] == 0xFF) return EN_16B;
@@ -490,7 +504,7 @@ static int fileEnc(const unsigned char *b, DWORD n) {   /* -1 = 글자 파일이
     for (DWORD i = 0; i < m; i++) { if (!b[i]) return -1; if (b[i] < 32 && b[i] != '\n' && b[i] != '\r' && b[i] != '\t' && b[i] != 12 && b[i] != 27) odd++; }
     if (odd > m / 20) return -1;
     if (n >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return EN_BOM;
-    return !n || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)b, (int)n, NULL, 0) > 0 ? EN_U8 : EN_ANSI;
+    return !n || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)b, (int)n, NULL, 0) > 0 ? EN_U8 : ansiExact((const char *)b, (int)n) ? EN_ANSI : EN_RAW;
 }
 static wchar_t *crlfW(wchar_t *t, int m) {   /* 줄 끝을 코드 칸의 \r\n 으로 · t 는 여기서 놓음 */
     wchar_t *w = malloc((m * 2 + 1) * sizeof(wchar_t)); int o = 0;
@@ -500,7 +514,8 @@ static wchar_t *crlfW(wchar_t *t, int m) {   /* 줄 끝을 코드 칸의 \r\n �
 static wchar_t *fileToEdit(const char *b, DWORD n, int enc) {
     if (enc == EN_U8 || enc == EN_BOM) return utf8ToEdit(b, (int)n);
     int m; wchar_t *t;
-    if (enc == EN_ANSI) { m = MultiByteToWideChar(CP_ACP, 0, b, (int)n, NULL, 0); t = malloc((m + 1) * sizeof(wchar_t)); MultiByteToWideChar(CP_ACP, 0, b, (int)n, t, m); }
+    if (enc == EN_ANSI) { m = MultiByteToWideChar(sysCp(), 0, b, (int)n, NULL, 0); t = malloc((m + 1) * sizeof(wchar_t)); MultiByteToWideChar(sysCp(), 0, b, (int)n, t, m); }
+    else if (enc == EN_RAW) { m = (int)n; t = malloc((m + 1) * sizeof(wchar_t)); for (int i = 0; i < m; i++) t[i] = (unsigned char)b[i]; }
     else { m = (int)(n / 2) - 1; if (m < 0) m = 0; t = malloc((m + 1) * sizeof(wchar_t)); for (int i = 0; i < m; i++) { unsigned char x = (unsigned char)b[2 + 2 * i], y = (unsigned char)b[3 + 2 * i]; t[i] = (wchar_t)(enc == EN_16L ? x | y << 8 : y | x << 8); } }
     return crlfW(t, m);
 }
@@ -1118,9 +1133,14 @@ static char *docBytes(Doc *d, DWORD *n) {
     for (size_t i = 0; i < L; i++) { wchar_t c = d->text[i]; if (c == L'\r' || c == L'\n') { if (c == L'\r' && d->text[i + 1] == L'\n') i++; if (d->crlf) w[o++] = L'\r'; w[o++] = L'\n'; } else w[o++] = c; }
     w[o] = 0; char *b;
     if (d->enc == EN_ANSI) {
-        BOOL lost = FALSE; int m = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w, o, NULL, 0, NULL, &lost);
-        if (!lost) { b = malloc(m + 1); WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w, o, b, m, NULL, NULL); *n = (DWORD)m; free(w); return b; }
+        BOOL lost = FALSE; int m = WideCharToMultiByte(sysCp(), WC_NO_BEST_FIT_CHARS, w, o, NULL, 0, NULL, &lost);
+        if (!lost) { b = malloc(m + 1); WideCharToMultiByte(sysCp(), WC_NO_BEST_FIT_CHARS, w, o, b, m, NULL, NULL); *n = (DWORD)m; free(w); return b; }
         d->enc = EN_U8; logLine(T(S_ENC_UTF8), baseName(d->path));   /* 옛 방식에 없는 글자가 들어옴 → UTF-8 로 */
+    }
+    if (d->enc == EN_RAW) {
+        int lost = 0; for (int i = 0; i < o; i++) lost |= w[i] > 255;
+        if (!lost) { b = malloc(o + 1); for (int i = 0; i < o; i++) b[i] = (char)w[i]; *n = (DWORD)o; free(w); return b; }
+        d->enc = EN_U8; logLine(T(S_ENC_UTF8), baseName(d->path));
     }
     if (d->enc == EN_16L || d->enc == EN_16B) {
         b = malloc(o * 2 + 3); int k = 0; for (int i = -1; i < o; i++) { unsigned v = i < 0 ? 0xFEFF : w[i]; char x = (char)(v & 255), y = (char)(v >> 8); b[k++] = d->enc == EN_16L ? x : y; b[k++] = d->enc == EN_16L ? y : x; }
@@ -5409,14 +5429,14 @@ static void selftestNext(void) {
           {   /* 이름이 낯선 글자 파일: 열림 · 저장해도 글자 방식 · 줄 끝 그대로 · 글자가 아닌 것은 열지 않음 */
               const struct { const wchar_t *nm; const char *b; int n, open; } F[] = {
                   {L"st_note.log2", "a\r\nb\r\n", 6, 1}, {L"st_noext", "k = \xEA\xB0\x80\n", 8, 1}, {L"st_bom.conf", "\xEF\xBB\xBFx\ny", 6, 1},
-                  {L"st_16.reg", "\xFF\xFE" "a\0\r\0\n\0", 8, 1}, {L"st_old.nfo", "\xE9 old\r\n", 7, 1}, {L"st_bin.dat", "\x01\0\x02\0", 4, 0} };
+                  {L"st_16.reg", "\xFF\xFE" "a\0\r\0\n\0", 8, 1}, {L"st_old.nfo", "\xE9 old\r\n", 7, 1}, {L"st_949.ini", "k=\xC7\xD1\xB1\xDB\r\n", 8, 1}, {L"st_bad.cfg", "\xFF\x81\n\xE9", 4, 1}, {L"st_bin.dat", "\x01\0\x02\0", 4, 0} };
               int oke = 1; wchar_t why[80] = L"";
-              for (int q = 0; q < 6; q++) {
+              for (int q = 0; q < 8; q++) {
                   wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", PROJ, F[q].nm); fp[MAX_PATH - 1] = 0; writeFileA(fp, F[q].b, (DWORD)F[q].n);
                   int k = openFile(fp, 0); if ((k >= 0) != F[q].open) { oke = 0; _snwprintf(why, 80, L"%ls open=%d", F[q].nm, k); }
                   if (k >= 0) {
                       DOCS[k].dirty = 1; saveDoc(k); DWORD m = 0; char *r = readFileA(fp, &m);
-                      if (!r || m != (DWORD)F[q].n || memcmp(r, F[q].b, m)) { oke = 0; _snwprintf(why, 80, L"%ls save n=%lu enc=%d", F[q].nm, (unsigned long)m, DOCS[k].enc); }
+                      if (!r || m != (DWORD)F[q].n || memcmp(r, F[q].b, m)) { oke = 0; _snwprintf(why, 80, L"%ls save n=%lu enc=%d acp=%u b0=%02x", F[q].nm, (unsigned long)m, DOCS[k].enc, sysCp(), r && m ? (unsigned char)r[0] : 0); }
                       free(r); closeDoc(k);
                   }
                   DeleteFileW(fp);
