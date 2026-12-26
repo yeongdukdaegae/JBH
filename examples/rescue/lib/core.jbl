@@ -16,3 +16,4 @@ func string ivhunt(string rng, string pool, float t0, float t1){ returnVal(c.rc_
 func string ltc(string rng, string dat, string mask, string val, float t0, float t1, int threads, int files){ returnVal(c.rc_ltc(rng, dat, mask, val, t0, t1, threads, files)); }
 func string keyfind(string path, float off, float len){ returnVal(c.rc_keyfind(path, off, len)); }
 func string primefind(string path, float off, float len, string n){ returnVal(c.rc_primefind(path, off, len, n)); }
+func string hib_unpack(string path, string out, float off, float len){ returnVal(c.rc_hib_unpack(path, out, off, len)); }

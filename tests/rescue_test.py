@@ -363,19 +363,8 @@ def t_memdump():
     enc = lambda _, b: AES.new(k, AES.MODE_CBC, b'\0' * 16).encrypt(pad(b, 16))
 
     def dump(c):
-        SB = _sbox()
-        w, rc = [list(k[4 * i:4 * i + 4]) for i in range(8)], 1
-        for i in range(8, 60):
-            t = list(w[-1])
-            if i % 8 == 0:
-                t = [SB[x] for x in t[1:] + t[:1]]
-                t[0] ^= rc
-                rc = rc << 1
-            elif i % 8 == 4:
-                t = [SB[x] for x in t]
-            w.append([a ^ b for a, b in zip(w[i - 8], t)])
         m = bytearray(rb(3 << 20))
-        m[1234568:1234568 + 240] = b''.join(map(bytes, w))
+        m[1234568:1234568 + 240] = _sched(k)
         with open(c.d + '/mem.raw', 'wb') as h:
             h.write(m)
         got = []
@@ -387,6 +376,110 @@ def t_memdump():
     for x in ORIG:
         c.result(x + '.enc', 'ok', 'weak')
     return c.end()
+
+
+def _sched(k):
+    """AES-256 키를 펼친 표 240 바이트 (메모리에 남는 꼴)"""
+    SB = _sbox()
+    w, rc = [list(k[4 * i:4 * i + 4]) for i in range(8)], 1
+    for i in range(8, 60):
+        t = list(w[-1])
+        if i % 8 == 0:
+            t = [SB[x] for x in t[1:] + t[:1]]
+            t[0] ^= rc
+            rc = rc << 1
+        elif i % 8 == 4:
+            t = [SB[x] for x in t]
+        w.append([a ^ b for a, b in zip(w[i - 8], t)])
+    return b''.join(map(bytes, w))
+
+
+def _pages(n, secret):
+    """메모리 페이지 n 개 흉내 (글 · 빈 쪽 · 난수 · 되풀이) + secret 을 넣은 페이지 하나 → (페이지들, 그 페이지 차례)"""
+    txt = ORIG['메모.txt'] * 2
+    out = []
+    for i in range(n):
+        kind = i % 5
+        out.append(txt[i * 997 % 50000:][:4096] if kind == 0 else bytes(4096) if kind == 1 else rb(4096) if kind == 2
+                   else (b'PAGE%06d ' % i) * 372 + bytes(4) if kind == 3 else bytes(range(256)) * 16)
+    at = n // 2 + 3
+    p = bytearray(out[at])
+    p[1000:1000 + len(secret)] = secret
+    out[at] = bytes(p)
+    return out, at
+
+
+def hib_xp(pages):
+    """XP ~ 7 꼴 절전 파일: 머리 'hibr' · 16 페이지마다 '\\x81\\x81xpress' 블록 (LZ77 · 다 차고 안 줄면 그대로)"""
+    import xpress_enc as X
+    out = bytearray(b'hibr' + bytes(4092)) + bytes(4096)
+    for i in range(0, len(pages), 16):
+        blk = b''.join(pages[i:i + 16])
+        c = X.lz77(blk)
+        if len(blk) == 65536 and len(c) >= 65536:
+            c = blk
+        out += b'\x81\x81xpress' + bytes([len(blk) // 4096 - 1]) + ((len(c) - 1) << 2).to_bytes(3, 'little') + bytes(20) + c + bytes(-len(c) % 8)
+    return bytes(out)
+
+
+def hib_w8(pages, huff_at=None, scramble=False, wipe=False):
+    """Win8 ~ 11 꼴: 압축 묶음 (머리 4 바이트 · 페이지 표 8 바이트씩 · 자료) — 그대로 · LZ77 · Huffman 을 섞음
+       scramble: 머리 꼴을 모르는 경우를 흉내 (머리 · 표를 엉터리로) · wipe: 깨어난 뒤 첫 페이지가 0"""
+    import xpress_enc as X
+    r = random.Random(7)
+    out = bytearray((bytes(4) if wipe else b'HIBR') + bytes(4092)) + bytes(3 * 4096)
+    i, k = 0, 0
+    while i < len(pages):
+        n = r.randint(1, 16)
+        grp, how = pages[i:i + n], 'huff' if huff_at is not None and i <= huff_at < i + n else ('raw', 'lz', 'huff')[k % 3]
+        blk = b''.join(grp)
+        c = blk if how == 'raw' else X.lz77(blk) if how == 'lz' else X.huffman(blk)
+        if len(c) >= len(blk):
+            c, how = blk, 'raw'
+        cuts = sorted(r.sample(range(1, len(grp)), r.randint(0, min(3, len(grp) - 1)))) if len(grp) > 1 else []
+        runs = [b - a for a, b in zip([0] + cuts, cuts + [len(grp)])]
+        desc = b''.join(struct.pack('<Q', (r.randrange(1 << 20) << 4) | (m - 1)) for m in runs)
+        hd = len(runs) | len(c) << 8 | (how == 'huff') << 31
+        if scramble:
+            hd, desc = r.randrange(1 << 32) | 0xff, rb(len(desc))
+        out += struct.pack('<I', hd) + desc + c
+        i, k = i + n, k + 1
+    return bytes(out + bytes(-len(out) % 4096))
+
+
+def t_hiber():
+    import hiber
+    k, ok_ = rb(32), True
+    pages, at = _pages(160, _sched(k))
+    d = tempfile.mkdtemp(prefix='rescue-hib-')
+    try:
+        for name, data, want in (('XP ~ 7 꼴', hib_xp(pages), set(pages)), ('Win8 ~ 11 꼴', hib_w8(pages), set(pages)),
+                                 ('Win8 ~ 11 꼴 · 깨어난 뒤 머리 지워짐 · 묶음 머리를 모름', hib_w8(pages, huff_at=at, scramble=True, wipe=True), {pages[at]}),
+                                 ('난수만 (절전 파일 아님)', rb(1 << 20), set())):
+            src, raw, st = os.path.join(d, 'hiberfil.sys'), os.path.join(d, 'out.raw'), {}
+            for p in (src, raw):
+                if os.path.exists(p):
+                    os.remove(p)
+            with open(src, 'wb') as h:
+                h.write(data)
+            for _, st in hiber.unpack(src, raw):
+                pass
+            got = open(raw, 'rb').read()
+            have = {got[i:i + 4096] for i in range(0, len(got), 4096)}
+            miss = len(want - have)
+            junk = len(have - set(pages) - {bytes(4096)}) if want else len(have)
+            good = not miss and (junk == 0 or name.startswith('Win8 ~ 11 꼴 · 깨어난'))
+            print('%s 절전 파일 풀기 — %s: 페이지 %d 중 못 찾음 %d · 엉뚱한 페이지 %d · %s' % ('✔' if good else '✖', name, len(want), miss, junk, hiber.describe(st)))
+            ok_ &= good
+    finally:
+        shutil.rmtree(d)
+    enc = lambda _, b: AES.new(k, AES.MODE_CBC, b'\0' * 16).encrypt(pad(b, 16))
+    c = Case('절전 파일 (Win8 ~ 11 꼴 · 머리 모름) 속 AES 키로 복구', every(enc, '.enc'), extra={'hiberfil.sys': hib_w8(pages, huff_at=at, scramble=True, wipe=True)}, field='{d}/hiberfil.sys')
+    for x in ORIG:
+        c.result(x + '.enc', 'ok', 'weak')
+    c.ck(any('Huffman 덩이' in x for x in c.r.memo), '소식: %s' % c.r.memo)
+    ok_ &= c.end()
+    return ok_
 
 
 def _noise(size):

@@ -692,3 +692,152 @@ JB_EXPORT const char *rc_primefind(const char *path, double off, double len, con
     o_add("]"); free(b);
     return o_done();
 }
+
+/* ── 7. 절전 파일 (hiberfil.sys) 풀기 ── 키 찾기용: 풀린 페이지를 나온 차례로 이어 붙임 (원래 물리 주소 차례가 아님)
+ *   XP ~ 7: "\x81\x81xpress" 블록 (머리 0x20 · 압축 크기 = (9 ~ 11 째 24 비트 >> 2) + 1 · 8 바이트 맞춤 · LZ77)
+ *   8 ~ 11: 압축 묶음 (머리 4 바이트 + 페이지 표 + 자료 · LZ77 / LZ77+Huffman) — 머리 꼴은 공개 분석 기억에 따름 (확인 못 함)
+ *           그래서 머리를 몰라도 되게: Huffman 묶음 앞의 256 바이트 부호 길이 표는 꽉 찬 부호 (크래프트 합 1) → 밀며 찾아 풂 */
+static long xp_lz77(const u8 *in, long n, u8 *out, long cap, long *used) {     /* MS-XCA 평범한 LZ77 → 풀린 길이 · 틀리면 -1 */
+    long ip = 0, op = 0, half = 0; u32 flags = 0; int fc = 0;
+    for (;;) {
+        if (!fc) { if (ip + 4 > n) break; flags = le32(in + ip); ip += 4; fc = 32; }
+        fc--;
+        if (!(flags >> fc & 1)) {
+            if (ip >= n || op >= cap) break;
+            out[op++] = in[ip++];
+        } else {
+            u32 m, len, off;
+            if (ip >= n) break;
+            if (ip + 2 > n) return -1;
+            m = (u32)in[ip] | (u32)in[ip + 1] << 8; ip += 2;
+            len = m & 7; off = (m >> 3) + 1;
+            if (len == 7) {
+                if (!half) { if (ip >= n) return -1; half = ip; len = in[ip++] & 15; }
+                else { len = in[half] >> 4; half = 0; }
+                if (len == 15) {
+                    if (ip >= n) return -1;
+                    len = in[ip++];
+                    if (len == 255) {
+                        if (ip + 2 > n) return -1;
+                        len = (u32)in[ip] | (u32)in[ip + 1] << 8; ip += 2;
+                        if (!len) { if (ip + 4 > n) return -1; len = le32(in + ip); ip += 4; }
+                        if (len < 22) return -1;
+                        len -= 22;
+                    }
+                    len += 15;
+                }
+                len += 7;
+            }
+            len += 3;
+            if ((long)off > op || op + (long)len > cap) return -1;
+            while (len--) { out[op] = out[op - off]; op++; }
+        }
+    }
+    if (used) *used = ip;
+    return op;
+}
+static int HW[256];                     /* 바이트 하나 (부호 길이 둘) 의 크래프트 몫 · 2^-15 단위 */
+static void hw_init(void) { int b; if (HW[0x11]) return; for (b = 0; b < 256; b++) HW[b] = ((b & 15) ? 1 << (15 - (b & 15)) : 0) + ((b >> 4) ? 1 << (15 - (b >> 4)) : 0); }
+typedef struct { unsigned short dec[32768]; u8 len[512]; } Huff;
+static int huff_build(Huff *h, const u8 *t) {           /* 256 바이트 표 → 꽉 찬 부호면 1 */
+    int i, l, k = 0, sum = 0; u32 code = 0;
+    for (i = 0; i < 256; i++) { h->len[2 * i] = t[i] & 15; h->len[2 * i + 1] = t[i] >> 4; sum += HW[t[i]]; }
+    if (sum != 32768) return 0;
+    for (l = 1; l <= 15; l++) {                         /* 정준 부호: 길이 · 기호 차례로 번호를 매기고 길이가 늘 때마다 한 칸 밂 */
+        for (i = 0; i < 512; i++) if (h->len[i] == l) {
+            u32 a = code << (15 - l), z = a + (1u << (15 - l));
+            if (z > 32768) return 0;
+            for (; a < z; a++) h->dec[a] = (unsigned short)i;
+            code++; k++;
+        }
+        code <<= 1;
+    }
+    return k >= 2;
+}
+/* LZ77+Huffman 한 덩이 (표 + 비트) → 풀린 길이 (out[op0..]) · 틀리면 -1 (그때까지 푼 길이는 *good)
+ *   carve = 1: 머리를 몰라 끝을 모를 때 — 페이지 경계에서 끝 표시 (기호 256) 가 나오면 멈춤 */
+static long xp_huff(Huff *h, const u8 *in, long n, u8 *out, long op0, long cap, long *used, long *good, int carve) {
+    long ip = 260, op = op0; u32 nb; int bits = 32;
+    if (good) *good = 0;
+    if (n < 260 || !huff_build(h, in)) return -1;
+    nb = (u32)(in[256] | in[257] << 8) << 16 | (u32)(in[258] | in[259] << 8);
+#define SKIP(k) do { nb <<= (k); bits -= (k); if (bits < 16) { u32 w = ip + 1 < n ? (u32)(in[ip] | in[ip + 1] << 8) : 0; ip += 2; nb |= w << (16 - bits); bits += 16; } } while (0)
+    while (op < cap) {
+        int s = h->dec[nb >> 17], l = h->len[s];
+        if (good) *good = op - op0;
+        if (carve && s == 256 && op > op0 && (op - op0) % 4096 == 0) break;
+        SKIP(l);
+        if (ip > n + 4) return -1;
+        if (s < 256) { out[op++] = (u8)s; continue; }
+        {
+            int ob = (s - 256) >> 4; long len = (s - 256) & 15, off = (1L << ob) + (ob ? (long)(nb >> (32 - ob)) : 0);
+            if (len == 15) {
+                if (ip >= n) return -1;
+                len = in[ip++] + 15;
+                if (len == 270) { if (ip + 2 > n) return -1; len = in[ip] | in[ip + 1] << 8; ip += 2; }
+            }
+            if (ob) SKIP(ob);
+            len += 3;
+            if (off > op - op0 || op + len > cap + 65536) return -1;
+            if (op + len > cap) len = cap - op;
+            while (len--) { out[op] = out[op - off]; op++; }
+        }
+    }
+#undef SKIP
+    if (used) *used = ip;
+    return op - op0;
+}
+/* 덤프 [off, off + len) 에서 시작하는 블록 · 묶음을 풀어 out 에 덧붙임 → {"next":다음 자리,"xp":n,"sets":n,"huff":n,"raw":n,"bytes":n} */
+JB_EXPORT const char *rc_hib_unpack(const char *path, const char *outp, double off, double len) {
+    static TLS Huff h; static TLS u8 pg[65536 + 4096];
+    const long MARGIN = 4 + 16 * 8 + 65536 + 64;
+    FILE *f, *g; u8 *b; long n, got, pos, end, ks = 0, xp = 0, sets = 0, hu = 0, raw = 0; double bytes = 0;
+    hw_init();
+    if (len > 67108864.0) len = 67108864.0;
+    n = (long)len + MARGIN;
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = calloc((size_t)n, 1))) { fclose(f); return o_err("memory"); }
+    got = seek8(f, off) ? 0 : (long)fread(b, 1, (size_t)n, f); fclose(f);
+    if (!(g = fopen8(outp, "ab"))) { free(b); return o_err("out"); }
+    end = got < (long)len ? got : (long)len;
+    for (pos = 0; pos < end;) {
+        int done = 0;
+        if (pos + 32 <= got && b[pos] == 0x81 && !memcmp(b + pos, "\x81\x81xpress", 8)) {         /* XP ~ 7 */
+            long cs = (long)((b[pos + 9] | b[pos + 10] << 8 | (u32)b[pos + 11] << 16) >> 2) + 1, r;
+            if (pos + 32 + cs <= got) {
+                if (cs == 65536) { memcpy(pg, b + pos + 32, 65536); r = 65536; raw++; } else r = xp_lz77(b + pos + 32, cs, pg, 65536, NULL);
+                if (r >= 4096) { fwrite(pg, 1, (size_t)(r / 4096 * 4096), g); bytes += r / 4096 * 4096; xp++; pos += 32 + ((cs + 7) & ~7L); done = 1; }
+            }
+        }
+        if (!done && pos + 4 <= got) {                                                      /* 8 ~ 11 압축 묶음 */
+            u32 hd = le32(b + pos); int nd = (int)(hd & 0xff), ds; long cs = (long)(hd >> 8 & 0x3fffff);
+            if (nd >= 1 && nd <= 16 && cs >= 16 && cs <= 65536) for (ds = 8; ds >= 4 && !done; ds -= 4) {
+                long pages = 0, d0 = pos + 4 + (long)nd * ds, want, r = -1, u = 0; int i;
+                for (i = 0; i < nd; i++) pages += (long)(b[pos + 4 + i * ds] & 15) + 1;
+                want = pages * 4096;
+                if (pages > 16 || d0 + cs > got) continue;
+                if (cs == want) { memcpy(pg, b + d0, (size_t)want); r = want; u = cs; }
+                if (r != want) { r = xp_huff(&h, b + d0, cs, pg, 0, want, &u, NULL, 0); if (r != want || u > cs + 4 || u < cs - 8) r = -1; }
+                if (r != want) { r = xp_lz77(b + d0, cs, pg, want, &u); if (r != want || u < cs - 8) r = -1; }
+                if (r == want) {
+                    fwrite(pg, 1, (size_t)want, g); bytes += want; sets++; raw += cs == want;
+                    pos = d0 + cs; done = 1;
+                }
+            }
+        }
+        if (!done && pos + 260 <= got) {                                                    /* 머리를 몰라도: 꽉 찬 Huffman 표 */
+            if (pos == 0 || ks < 0) { int i; ks = 0; for (i = 0; i < 256; i++) ks += HW[b[pos + i]]; }
+            if (ks == 32768) {
+                long u = 0, ok = 0, r = xp_huff(&h, b + pos, got - pos < 65536 + 4096 ? got - pos : 65536 + 4096, pg, 0, 65536, &u, &ok, 1);
+                if (r < 0) { r = ok; u = 260 + r / 8; }          /* 뒤가 깨졌으면 그 앞까지 (자리는 넉넉히 덜 건너뜀) */
+                if (r >= 4096) { fwrite(pg, 1, (size_t)(r / 4096 * 4096), g); bytes += r / 4096 * 4096; hu++; pos += u; done = 1; }
+            }
+        }
+        if (done) { ks = -1; continue; }
+        if (pos + 256 < got && ks >= 0) ks += HW[b[pos + 256]] - HW[b[pos]];
+        pos++;
+    }
+    fclose(g); free(b);
+    o_reset(); o_add("{\"next\":%.0f,\"xp\":%ld,\"sets\":%ld,\"huff\":%ld,\"raw\":%ld,\"bytes\":%.0f}", off + (double)pos, xp, sets, hu, raw, bytes);
+    return o_done();
+}

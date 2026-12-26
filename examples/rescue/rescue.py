@@ -5,7 +5,8 @@
   python3 rescue.py analyze <폴더> [--originals 원본폴더]           암호화 양상을 파일마다 자세히
   python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프] [--pubkey 공개키] [--window 시간] [--no-seeds]
   python3 rescue.py carve   <디스크 이미지> --out <새 폴더>          지워진 원본 찾기
-  python3 rescue.py keys    <메모리 덤프> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
+  python3 rescue.py keys    <메모리 덤프 · hiberfil.sys> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
+  python3 rescue.py hiber   <hiberfil.sys> --out <새 파일>       절전 파일을 풀어 날 메모리로 (페이지 차례는 원래 주소가 아님)
 """
 import argparse
 import os
@@ -13,6 +14,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
 import engine  # noqa: E402
+import hiber  # noqa: E402
 import pattern  # noqa: E402
 import salvage  # noqa: E402
 
@@ -38,9 +40,34 @@ def _dump(path):
     return keys
 
 
+def _keys(o):
+    ks = _dump(o.path)
+    print('AES 키 %d 개' % len(ks) + ''.join('\n  ' + k for k in ks))
+    pubs = [engine.rsakey.load_public(o.pubkey)] if o.pubkey else engine.rsakey.moduli_in_dump(o.path)
+    if o.pubkey and not pubs[0]:
+        raise ValueError('공개키로 읽을 수 없습니다: ' + o.pubkey)
+    found = {}
+    for _, found in engine.rsakey.find_primes(o.path, pubs):
+        pass
+    print('RSA 공개키 %d 개로 소수를 찾음 (%s)' % (len(pubs), '준 공개키' if o.pubkey else '덤프 안의 키 묶음'))
+    for n, e in pubs:
+        if n in found:
+            k = engine.rsakey.Private(n, e, *found[n])
+            print('  RSA-%d 개인키를 되살림 — %s' % (n.bit_length(), k.where))
+            if o.out:
+                os.makedirs(o.out, exist_ok=True)
+                for name, b in (('RSA-%d_%08x.pem' % (n.bit_length(), n & 0xffffffff), k.pem()), ('00000000.dky', k.blob())):
+                    with open(os.path.join(o.out, name), 'xb') as h:
+                        h.write(b)
+                print('  저장: ' + o.out)
+    if not found:
+        print('  찾지 못함 — 재부팅했거나 메모리가 다시 쓰였으면 남아 있지 않습니다')
+    return 0
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('cmd', choices=['scan', 'analyze', 'recover', 'carve', 'keys'])
+    a.add_argument('cmd', choices=['scan', 'analyze', 'recover', 'carve', 'keys', 'hiber'])
     a.add_argument('path')
     a.add_argument('--out', default='')
     a.add_argument('--originals', default='', help='백업 · 메일 첨부 등 온전한 원본이 있는 폴더')
@@ -50,31 +77,28 @@ def main():
     a.add_argument('--window', type=float, default=36, help='시각 씨앗: 파일 시각 앞뒤 몇 시간 (기본 36)')
     a.add_argument('--no-seeds', action='store_true', help='시각 씨앗 찾기를 건너뜀')
     o = a.parse_args()
-    if o.cmd in ('recover', 'carve') and not o.out:
+    if o.cmd in ('recover', 'carve', 'hiber') and not o.out:
         a.error('--out 새 폴더 가 필요합니다')
+    if o.cmd == 'hiber':
+        st = {}
+        for p, st in hiber.unpack(o.path, o.out):
+            if sys.stderr.isatty():
+                sys.stderr.write('\r\033[K%3d%%' % (p * 100))
+        print(hiber.describe(st))
+        return 0 if st['bytes'] else 1
+    if o.cmd == 'keys' and hiber.looks(o.path):          # 절전 파일 → 잠깐 풀어 두고 찾은 뒤 지움
+        import tempfile
+        if o.out:
+            os.makedirs(o.out, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=o.out or None) as tmp:
+            raw, st = os.path.join(tmp, 'hiber.raw'), {}
+            for _, st in hiber.unpack(o.path, raw):
+                pass
+            print('절전 파일: ' + hiber.describe(st))
+            o.path = raw
+            return _keys(o)
     if o.cmd == 'keys':
-        ks = _dump(o.path)
-        print('AES 키 %d 개' % len(ks) + ''.join('\n  ' + k for k in ks))
-        pubs = [engine.rsakey.load_public(o.pubkey)] if o.pubkey else engine.rsakey.moduli_in_dump(o.path)
-        if o.pubkey and not pubs[0]:
-            raise ValueError('공개키로 읽을 수 없습니다: ' + o.pubkey)
-        found = {}
-        for _, found in engine.rsakey.find_primes(o.path, pubs):
-            pass
-        print('RSA 공개키 %d 개로 소수를 찾음 (%s)' % (len(pubs), '준 공개키' if o.pubkey else '덤프 안의 키 묶음'))
-        for n, e in pubs:
-            if n in found:
-                k = engine.rsakey.Private(n, e, *found[n])
-                print('  RSA-%d 개인키를 되살림 — %s' % (n.bit_length(), k.where))
-                if o.out:
-                    os.makedirs(o.out, exist_ok=True)
-                    for name, b in (('RSA-%d_%08x.pem' % (n.bit_length(), n & 0xffffffff), k.pem()), ('00000000.dky', k.blob())):
-                        with open(os.path.join(o.out, name), 'xb') as h:
-                            h.write(b)
-                    print('  저장: ' + o.out)
-        if not found:
-            print('  찾지 못함 — 재부팅했거나 메모리가 다시 쓰였으면 남아 있지 않습니다')
-        return 0
+        return _keys(o)
     if o.cmd == 'carve':
         if os.path.isdir(o.out) and os.listdir(o.out):
             raise ValueError('결과 폴더가 비어 있지 않습니다: ' + o.out)

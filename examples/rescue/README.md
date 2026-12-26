@@ -22,11 +22,12 @@ python3 rescue.py scan    <폴더>
 python3 rescue.py analyze <폴더>                         파일마다 암호화 양상
 python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프] [--pubkey 공개키]
 python3 rescue.py carve   <디스크 이미지> --out <새 폴더>   지워진 원본 찾기
-python3 rescue.py keys    <메모리 덤프> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
+python3 rescue.py keys    <메모리 덤프 · hiberfil.sys> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
+python3 rescue.py hiber   <hiberfil.sys> --out <새 파일>        절전 파일을 풀어 날 메모리로
 ```
 
 키 파일은 줄마다 `[알고리즘] 키 [IV]` (16진수 · `base64:…` · `text:…`, `#` 뒤는 설명).
-화면의 키 칸에는 `;` 로 여럿을 넣을 수 있고, 무엇인지는 내용으로 가립니다: 키 파일 · RSA 공개키 (PEM · DER · WannaCry 의 `00000000.pky`) · 메모리 덤프.
+화면의 키 칸에는 `;` 로 여럿을 넣을 수 있고, 무엇인지는 내용으로 가립니다: 키 파일 · RSA 공개키 (PEM · DER · WannaCry 의 `00000000.pky`) · 메모리 덤프 · 절전 파일 (`hiberfil.sys`).
 
 ## 메모리에서 RSA 소수 찾기
 
@@ -39,6 +40,28 @@ python3 rescue.py keys    <메모리 덤프> [--pubkey 공개키] [--out 새 폴
   다른 꼴은 파일 머리 · 꼬리 1 KB 안에서 PKCS#1 v1.5 블록을 찾아 키 · IV 를 꺼내 봅니다 (OAEP 는 아직 안 됨).
 - 되살린 개인키는 결과 폴더 `rsa/` 에 PEM 과 `00000000.dky` (WannaCry 자체의 Decrypt 단추가 읽는 꼴) 로 둡니다. 덤프에서 주운 다른 프로그램의 키는 내놓지 않습니다.
 - 재부팅했거나 메모리가 다시 쓰였으면 남아 있지 않습니다. 이 기능도 RSA 를 깨는 것이 아닙니다.
+
+## 절전 파일 (hiberfil.sys)
+
+최대 절전 모드로 들어가면 Windows 는 RAM 을 압축해 `hiberfil.sys` 에 씁니다. 덤프를 뜨지 못했어도 이 파일에 키가 남아 있을 수 있습니다.
+키 칸에 넣거나 `keys` · `hiber` 명령에 주면 먼저 풀고 (C) 그 결과에서 AES 키 · RSA 소수를 찾습니다.
+
+- XP ~ 7: `\x81\x81xpress` 블록 (Xpress LZ77). 머리 꼴은 Rekall 의 구현으로 확인했습니다.
+- 8 ~ 11: 압축 묶음 (Xpress LZ77 · LZ77+Huffman). **묶음 머리 꼴은 공개 분석을 기억으로 옮긴 것이라 확인하지 못했습니다.**
+  그래서 머리를 몰라도 되게, Huffman 묶음 앞의 256 바이트 부호 길이 표 (꽉 찬 부호여야 함) 를 파일 전체에서 밀며 찾아 풉니다.
+  깨어난 뒤 머리가 지워진 파일도 이 방법으로 남은 묶음을 건집니다.
+- 풀린 페이지는 나온 차례로 이어 붙입니다 (원래 물리 주소 차례가 아님) — 키 찾기용이고, Volatility 같은 분석 도구에는 맞지 않습니다.
+- 압축 풀기는 MS-XCA 규격대로 짰고, 시험용 압축기 출력을 독립 구현 (dissect.util) 과 대조했습니다. **실제 Windows 가 만든 hiberfil.sys 로는 시험하지 못했습니다.**
+
+## 실제로 당했을 때 순서
+
+1. 네트워크만 끊습니다 (랜선 · Wi-Fi). **끄거나 재부팅하지 않습니다** — 키는 RAM 에만 있습니다.
+2. 그 PC 에 이것저것 설치하지 않습니다. 설치가 디스크의 지워진 원본과 RAM 의 키를 덮어씁니다.
+3. USB 에 미리 넣어 둔 메모리 수집 도구 (WinPmem · DumpIt · Magnet RAM Capture 등) 로 덤프를 **외장 디스크에** 뜹니다.
+   도구가 없으면 최대 절전 (`shutdown /h`, 켜져 있을 때만) 으로 RAM 을 `hiberfil.sys` 에 남기는 방법도 있습니다 — 그 뒤 **그 Windows 로 다시 켜지 마세요** (랜섬웨어가 이어서 돕니다).
+4. 디스크를 떼어 다른 깨끗한 PC 에 읽기 전용으로 붙이고, 그 PC 에서 Rescue 를 돌립니다 (원본은 읽기만 함).
+
+Rescue 는 피해 PC 에 미리 깔아 둘 필요가 없고, 분석용 PC 에 깔아 두면 됩니다. 미리 준비할 것은 메모리 수집 도구를 넣은 USB 와 백업입니다.
 
 ## 키 없이 풀리는 것 · 안 풀리는 것
 

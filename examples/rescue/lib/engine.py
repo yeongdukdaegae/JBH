@@ -12,6 +12,7 @@ import time
 
 import families
 import formats
+import hiber
 import native
 import pattern
 import rsakey
@@ -570,7 +571,7 @@ class Recover:
             raise ValueError('결과 폴더가 비어 있지 않습니다: ' + out)
         keyf, self.pubs, self.dumps = split_inputs(scan.keyfile)
         self.keys = [k for p in keyf for k in read_keys(p)]
-        self.rsa, self.rsa_at, self.rsa_full, self.memo = [], [], 0, []      # 되살린 RSA 개인키 · 잠긴 파일 키가 있던 자리 · 메모리 덤프 소식
+        self.rsa, self.rsa_at, self.rsa_full, self.memo, self.key_src = [], [], 0, [], {}      # 되살린 RSA 개인키 · 잠긴 파일 키가 있던 자리 · 메모리 덤프 소식
         os.makedirs(dst, exist_ok=True)
         self.tmp = os.path.join(self.out, '.work')
         self.tried, self.seeding, self.skip = 0, False, False
@@ -708,11 +709,11 @@ class Recover:
                 cand = [('given', iv, 0)] if iv is not None and ivn else [('none', b'', 0)] if not ivn else [('zero', b'\0' * ivn, 0), ('head', H[:ivn], ivn), ('key', key[:ivn], 0), ('tail', T[-ivn:], 0)]
                 for src, v, off in cand:
                     if self._opens(real, key, fix(v), H[off:off + 64], ext):
-                        yield dict(alg=real, key=key, iv=fix(v), off=off, how='키 파일 (%s · IV %s)' % (a, src), src=src, ivn=ivn, gcm=a == 'aes-gcm', foot=ivn if src == 'tail' else None)
+                        yield dict(alg=real, key=key, iv=fix(v), off=off, how='%s (%s · IV %s)' % (self.key_src.get(key, '키 파일'), a, src), src=src, ivn=ivn, gcm=a == 'aes-gcm', foot=ivn if src == 'tail' else None)
                 if iv is None and ivn and a != 'aes-gcm':          # 꼬리 어딘가에 숨은 IV
                     for m, w in formats.magics(ext)[:2]:
                         for at in native.ivscan(real, key, T[-1024:], ivn, H[:16], m, w):
-                            yield dict(alg=real, key=key, iv=T[-1024:][at:at + ivn], off=0, how='키 파일 (%s · IV 꼬리 속)' % a, src='pool', ivn=ivn, gcm=False, foot=len(T[-1024:]) - at)
+                            yield dict(alg=real, key=key, iv=T[-1024:][at:at + ivn], off=0, how='%s (%s · IV 꼬리 속)' % (self.key_src.get(key, '키 파일'), a), src='pool', ivn=ivn, gcm=False, foot=len(T[-1024:]) - at)
 
     def _opens(self, alg, key, iv, data, ext):
         if len(data) < 16:
@@ -927,6 +928,7 @@ class Recover:
     # ── 전체 ──
     def run(self):
         need = 2.2 * sum(f['size'] for f in self.s.files if f['state'] in HURT + ('renamed',)) + (64 << 20)
+        need += 3 * max([os.path.getsize(d) for d in self.dumps if hiber.looks(d)] or [0])      # 풀린 절전 파일 (하나씩 풀고 지움)
         if shutil.disk_usage(self.out).free < need:
             raise ValueError('결과 폴더의 빈 공간이 모자랍니다 (%s 필요)' % human(need))
         os.makedirs(self.tmp, exist_ok=False)
@@ -988,32 +990,51 @@ class Recover:
 
     # 메모리 덤프 ----
     def _memory(self):
-        for d in self.dumps:
-            name = os.path.basename(d)
-            ks = []
-            for p, ks in keys_from_dump(d):
-                self.now = '메모리 덤프에서 AES 키 찾기 %d%% — %s' % (p * 100, name)
-                yield
-            for k in ks:
-                if ('', bytes.fromhex(k), None) not in self.keys:
-                    self.keys.append(('', bytes.fromhex(k), None))
-            self.memo.append('메모리 덤프 %s: AES 키 %d 개' % (name, len(ks)))
-            pubs = [x[:2] for x in self.pubs] or rsakey.moduli_in_dump(d)
-            if not pubs:
-                self.memo.append('메모리 덤프 %s: RSA 공개키를 몰라 소수를 찾지 않음 — 공개키 파일 (WannaCry 는 작업 폴더의 00000000.pky) 을 키 칸에 함께 넣으세요' % name)
-                continue
-            found = {}
-            for p, found in rsakey.find_primes(d, pubs):
-                self.now = '메모리 덤프에서 RSA 소수 찾기 %d%% — %s' % (p * 100, name)
-                yield
-            for n, e in pubs:
-                if n in found and n not in [k.n for k in self.rsa]:
-                    k = rsakey.Private(n, e, *found[n])
-                    k.given, k.used, k.wcry = bool(self.pubs), 0, 0
-                    self.rsa.append(k)
-                    self.memo.append('메모리 덤프 %s: RSA-%d 개인키를 되살림 — 소수가 %s 에 남아 있었음' % (name, n.bit_length(), k.where))
-            if not found:
-                self.memo.append('메모리 덤프 %s: RSA 소수를 찾지 못함 (공개키 %d 개로 찾음) — 재부팅했거나 메모리가 다시 쓰였거나 다른 키' % (name, len(pubs)))
+        for i, d in enumerate(self.dumps):
+            name, raw = os.path.basename(d), None
+            if hiber.looks(d):                         # 절전 파일 → 먼저 풀어 날 메모리로
+                raw, st = os.path.join(self.tmp, 'hiber-%d.raw' % i), {}
+                for p, st in hiber.unpack(d, raw):
+                    self.now = '절전 파일 풀기 %d%% — %s' % (p * 100, name)
+                    yield
+                self.memo.append('절전 파일 %s: %s' % (name, hiber.describe(st)))
+                if not st['bytes']:
+                    self.memo.append('절전 파일 %s: 압축된 메모리를 찾지 못함 — 비었거나 (깨어난 뒤 지워짐) 모르는 형식' % name)
+                    os.remove(raw)
+                    continue
+                d = raw
+            yield from self._dump(d, ('절전 파일 ' if raw else '메모리 덤프 ') + name)
+            if raw:
+                os.remove(raw)
+
+    def _dump(self, d, name):
+        """메모리 덤프 하나에서 AES 키 · RSA 소수"""
+        ks = []
+        for p, ks in keys_from_dump(d):
+            self.now = '메모리 덤프에서 AES 키 찾기 %d%% — %s' % (p * 100, name)
+            yield
+        for k in ks:
+            if ('', bytes.fromhex(k), None) not in self.keys:
+                self.keys.append(('', bytes.fromhex(k), None))
+                self.key_src[bytes.fromhex(k)] = name + '에서 찾은 AES 키'
+        self.memo.append('%s: AES 키 %d 개' % (name, len(ks)))
+        pubs = [x[:2] for x in self.pubs] or rsakey.moduli_in_dump(d)
+        if not pubs:
+            if any(f['head'][:8] == b'WANACRY!' for f in self.s.files):
+                    self.memo.append('%s: RSA 공개키를 몰라 소수를 찾지 않음 — 공개키 파일 (WannaCry 는 작업 폴더의 00000000.pky) 을 키 칸에 함께 넣으세요' % name)
+            return
+        found = {}
+        for p, found in rsakey.find_primes(d, pubs):
+            self.now = '메모리 덤프에서 RSA 소수 찾기 %d%% — %s' % (p * 100, name)
+            yield
+        for n, e in pubs:
+            if n in found and n not in [k.n for k in self.rsa]:
+                k = rsakey.Private(n, e, *found[n])
+                k.given, k.used, k.wcry = bool(self.pubs), 0, 0
+                self.rsa.append(k)
+                self.memo.append('%s: RSA-%d 개인키를 되살림 — 소수가 %s 에 남아 있었음' % (name, n.bit_length(), k.where))
+        if not found:
+            self.memo.append('%s: RSA 소수를 찾지 못함 (공개키 %d 개로 찾음) — 재부팅했거나 메모리가 다시 쓰였거나 다른 키' % (name, len(pubs)))
 
     def _keep_rsa(self):
         """되살린 개인키를 결과 폴더에 — 쓴 것 · 사람이 준 공개키와 짝인 것만 (덤프에서 주운 남의 키는 내놓지 않음)"""
