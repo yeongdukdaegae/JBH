@@ -37,6 +37,13 @@ IOC = [(re.compile(p, re.I), w) for p, w in (
 INTERP = {'python', 'python3', 'pythonw', 'node', 'perl', 'ruby', 'php', 'java', 'javaw', 'bash', 'sh', 'dash', 'zsh',
           'powershell', 'pwsh', 'wscript', 'cscript', 'mshta', 'cmd', 'rundll32', 'regsvr32'}
 SCRIPT = ('.py', '.pyw', '.js', '.jse', '.vbs', '.vbe', '.wsf', '.ps1', '.bat', '.cmd', '.hta', '.jar', '.pl', '.rb', '.php', '.sh', '.dll', '.exe', '.scr')
+# 손대지 않는 것 (HANDS_DIR · HANDS_NAME): 게임 · 안티치트 (뱅가드 · EAC · BattlEye · 게임가드 · XIGNCODE) — 남의 메모리를 읽는 것은 치트와 같은 행동이라
+#   안티치트가 Rescue 를 치트로 보거나 게임을 막을 수 있음 → 키 생성을 살피지 않고 (메모리를 읽지 않음) · 잡더라도 메모리는 뜨지 않음
+HANDS_DIR = re.compile(r'[\\/](Riot Games|Riot Vanguard|steamapps|Steam|Epic Games|Battle\.net|Blizzard|Nexon|NCSOFT|Netmarble|Kakao ?Games|Smilegate|'
+                       r'Pearl ?Abyss|NEOWIZ|Krafton|PUBG|Ubisoft|EA Games|Origin|Electronic Arts|GOG Galaxy|Hoyoverse|miHoYo|Roblox|Minecraft|'
+                       r'EasyAntiCheat|BattlEye|nProtect|GameGuard|XIGNCODE|wellbia)[\\/]', re.I)
+HANDS_NAME = re.compile(r'(^|[\\/])(vgc|vgtray|vgk|LeagueClient\w*|League of Legends|RiotClient\w*|VALORANT\w*|EasyAntiCheat\w*|BEService\w*|BEDaisy|'
+                        r'GameMon\w*|GameGuard|npggNT|xhunter1|xxd-0\.xem|xcorona\w*)(\.exe|\.des)?$', re.I)
 LAUNCHERS = {'winword', 'excel', 'powerpnt', 'outlook', 'acrord32', 'acrobat', 'hwp', 'chrome', 'msedge', 'firefox', 'whale', 'wscript',
              'cscript', 'mshta', 'powershell', 'pwsh', 'cmd', 'rundll32', 'regsvr32', 'soffice', 'thunderbird', 'evince', 'okular'}
 TOR_PORTS = {9001, 9030, 9050, 9051, 9150}
@@ -289,6 +296,15 @@ class _Linux:
             if r.returncode:
                 return False, '기계 전체 끊기 실패 (%s) — 관리자 (root) 로 실행하거나 랜선을 직접 끊으세요' % r.stderr.strip()[:80]
         return True, '기계 전체의 통신을 끊음 (lo 만 남김)' if on else '통신을 되살림'
+
+
+def _hands_off(d):
+    """게임 · 안티치트 프로세스인가 — 게임 설치 폴더 (임시 · 내려받기 자리가 아닌) 에서 돌거나, 이름이 맞고 서명도 맞을 때
+       이름만으로는 빼 주지 않음 (랜섬웨어가 vgc.exe 로 이름만 바꿀 수 있음)"""
+    paths = [x for x in (d.get('exe'), d.get('target')) if x]
+    if any(HANDS_DIR.search(x) and not _risky_place(x) for x in paths):
+        return True
+    return any(HANDS_NAME.search(x) for x in paths + [d.get('name') or '']) and bool(d.get('exe')) and os_().signed(d['exe'])
 
 
 def _addr(h):
@@ -811,6 +827,8 @@ class Guard:
         t = self._target(d)
         if t and (self._trusted(t) or self.os.signed(t)):     # 믿기로 한 것 · 서명이 맞는 것 (은행 보안 · 백신 · 정상 앱) 은 키를 만들어도 살피지 않음
             return False
+        if _hands_off(dict(d, target=t)):                      # 게임 · 안티치트 — 메모리를 읽지 않음
+            return False
         return (d['pid'] not in self.me and d['pid'] > 4 and (not t or not _under(t, _protected_dirs()))
                 and not (not t and not os.path.basename(d['exe'] or '').lower().rstrip('0123456789.').replace('.exe', '') in INTERP))
 
@@ -828,7 +846,7 @@ class Guard:
             return ''
         return d['exe']
 
-    def keys(self, pid):
+    def keys(self, pid, aes_too=True):
         """그 프로세스 메모리의 암호 키 → (AES 키 [16 진수], RSA 개인키 [{bits, kind}], 타원 곡선 키 쌍 [{curve, kind}]) · 못 읽으면 None"""
         import engine
         import rsakey
@@ -836,10 +854,13 @@ class Guard:
         tmp = os.path.join(base, '.rescue-peek-%d-%d' % (pid, time.time() * 1000))
         try:
             self.os.dump(pid, tmp, 256 << 20)            # 256 MB 넘는 큰 프로그램은 살피지 않음 (쓰기로 잡음)
+            rsa = rsakey.private_in_dump(tmp)               # 싼 것부터 (RSA 0.04 초 → 타원 곡선 → AES) · 찾으면 바로
+            ec = [] if rsa else rsakey.ec_in_dump(tmp)
             aes = []
-            for _, aes in engine.keys_from_dump(tmp):
-                pass
-            return aes, rsakey.private_in_dump(tmp), rsakey.ec_in_dump(tmp)
+            if aes_too and not rsa and not ec:
+                for _, aes in engine.keys_from_dump(tmp):
+                    pass
+            return aes, rsa, ec
         except (OSError, ValueError):
             return None
         finally:
@@ -882,9 +903,14 @@ class Guard:
             for s in self.suspects(procs):
                 if s['score'] >= 6:
                     why.setdefault(s['pid'], []).extend(s['why'])
+        for pid, ws in self.wrote.items():                      # 문서 · 사진의 원래 형식을 지우는 중 — 메모리 살핌보다 먼저 (싸고 확실함)
+            if pid not in self.caught and pid not in self.me and len(ws) >= 2 and pid not in why:
+                gone = self.destroyed(pid)
+                if len(gone) >= 2:
+                    why.setdefault(pid, []).append('지킬 폴더 파일의 형식을 지우는 중 (%d 개 · %s → 난수)' % (len(gone), '·'.join(sorted({k for _, k in gone})[:4])))
         # 새로 뜬 낯선 프로세스 · 지킬 폴더에 쓰는 프로세스의 메모리를 살핌 — 방금 만든 키
         for pid, info in list(self.seen.items()):
-            if pid in self.caught:
+            if pid in self.caught or pid in why:                # 이미 잡을 까닭이 있으면 살피지 않고 바로 멈춤
                 continue
             busy = len(self.wrote.get(pid, ())) >= 3
             due = info['done'] < len(self.AGES) and now - info['start'] >= self.AGES[info['done']]
@@ -895,7 +921,7 @@ class Guard:
             info['nd'] = nd
             info['done'] += due
             info['t'] = now
-            k = self.keys(pid)
+            k = self.keys(pid, aes_too=busy)                  # AES 키는 지킬 폴더에 쓰는 중일 때만 근거가 됨
             if k is None:
                 continue
             aes, rsa, ec = k
@@ -907,11 +933,6 @@ class Guard:
             if gone:                                            # 자기 금고 파일을 다시 쓰는 앱은 빼고 — 문서 · 사진의 형식을 지울 때만
                 why.setdefault(pid, []).append('AES 키 %d 개를 쥐고 지킬 폴더 파일 %d 개의 형식을 지움' % (len(aes), len(gone)))
             info['aes'], info['rsa'] = len(aes), rsa
-        for pid, ws in self.wrote.items():                      # 문서 · 사진의 원래 형식을 지우는 중 (키 생성을 놓쳤어도)
-            if pid not in self.caught and pid not in self.me and len(ws) >= 2 and pid not in why:
-                gone = self.destroyed(pid)
-                if len(gone) >= 2:
-                    why.setdefault(pid, []).append('지킬 폴더 파일의 형식을 지우는 중 (%d 개 · %s → 난수)' % (len(gone), '·'.join(sorted({k for _, k in gone})[:4])))
         for pid in self.wrote:                                  # 오래된 프로세스라도 지킬 폴더를 마구 쓰면 살핌 대상에 넣음
             if pid not in self.seen and pid not in self.caught and len(self.wrote[pid]) >= 3 and pid not in self.me:
                 self.seen[pid] = dict(start=0, done=len(self.AGES), aes=0)
@@ -984,14 +1005,17 @@ class Guard:
         s['state'].append(msg)
         if self.isolate_on:
             s['state'].append(self.os.isolate(True)[1])
-        try:
-            dp = os.path.join(self.out, '덤프', '%d-%s-%s.dmp' % (pid, re.sub(r'[^\w.-]', '_', s['name'])[:40], time.strftime('%H%M%S')))
-            os.makedirs(os.path.dirname(dp), exist_ok=True)
-            n = self.os.dump(pid, dp)
-            s['dump'] = dp
-            s['state'].append('메모리 뜸 (%.1f MB)' % (n / 1048576))
-        except OSError as e:
-            s['state'].append('메모리를 뜨지 못함: %s' % e)
+        if _hands_off(dict(d, target=s['target'])):
+            s['state'].append('게임 · 안티치트 프로그램이라 메모리는 뜨지 않음 (안티치트가 치트로 볼 수 있음)')
+        else:
+            try:
+                dp = os.path.join(self.out, '덤프', '%d-%s-%s.dmp' % (pid, re.sub(r'[^\w.-]', '_', s['name'])[:40], time.strftime('%H%M%S')))
+                os.makedirs(os.path.dirname(dp), exist_ok=True)
+                n = self.os.dump(pid, dp)
+                s['dump'] = dp
+                s['state'].append('메모리 뜸 (%.1f MB)' % (n / 1048576))
+            except OSError as e:
+                s['state'].append('메모리를 뜨지 못함: %s' % e)
         self.verify(s)
         self.log('잡음', **{k: v for k, v in s.items() if k != 'kids'})
         self.notify('%s — %s' % (s['verdict'], ' · '.join(s['evidence'][:4])))

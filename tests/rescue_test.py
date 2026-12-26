@@ -608,7 +608,8 @@ def t_guard():
         for _ in r.run():
             pass
         locked = [f for f in sc.files if f['rel'].endswith('.locked')]
-        bad = [f['rel'] for f in locked if not (f['result'] == 'ok' and (f['rel'][:-7] not in ORIG or open(os.path.join(d + '/복구-' + tag, f['out'][0]), 'rb').read() == ORIG[f['rel'][:-7]]))]
+        bad = [f['rel'] for f in locked if not (f['result'] in ('ok', 'weak') and (open(os.path.join(d + '/복구-' + tag, f['out'][0]), 'rb').read() == ORIG[f['rel'][:-7]]
+                                                                              if f['rel'][:-7] in ORIG else f['result'] == 'ok'))]      # 겉만 확인하는 형식 (wav · mp4 · hwp) 은 원본과 바이트로
         return bad if locked else ['잠긴 파일이 없음']
 
     # ① WannaCry 꼴: 키 쌍을 만드는 순간 — 잠그기 전에 잡아야 함
@@ -914,6 +915,28 @@ def t_guard():
                 fail.append('③ 무해한 프로그램이 끝까지 돌지 못함 (%d 번째)' % rnd)
         if not open(d + '/지킴-오탐/믿는-프로그램.txt').read().strip().endswith('sync_client.py'):
             fail.append('③ 믿는-프로그램.txt 에 적지 않음')
+        # 게임 · 안티치트 (뱅가드 등) 자리의 프로그램은 키를 만들어도 메모리를 읽지 않음 · 이름만 흉내 낸 것은 그대로 잡음
+        home = tempfile.mkdtemp(prefix='rescue-game-', dir=os.path.expanduser('~'))
+        try:
+            game = home + '/Riot Games/League of Legends/LeagueClient.py'
+            fakevgc = d + '/tmpbin/vgc.py'
+            os.makedirs(os.path.dirname(game))
+            for path in (game, fakevgc):
+                shutil.copy(sync, path)
+            for path, want in ((game, False), (fakevgc, True)):
+                gq = subprocess.Popen(py + [path], stdout=subprocess.PIPE, env=env)
+                t0, hit = time.time(), None
+                while time.time() - t0 < 6 and gq.poll() is None and not hit:
+                    g.wait(0.2)
+                    hit = next((x for x in g.tick() if x['pid'] == gq.pid), None)
+                print('    ③ %s → %s' % (path.replace(home, '~').replace(d, '…'), '멈추고 대조' if hit else '메모리를 읽지 않음 (손대지 않음)'))
+                if bool(hit) != want:
+                    fail.append('③ %s: %s' % (path, '게임 자리인데 메모리를 읽어 멈춤' if hit else '이름만 흉내 낸 것을 놓침'))
+                if hit:
+                    g.release(gq.pid)
+                gq.communicate(timeout=20)
+        finally:
+            shutil.rmtree(home)
         others = [(x['name'], x['why']) for p_, x in got.items() if p_ not in (kg.pid,)]
         if others:
             fail.append('③ 다른 것을 잡음: %s' % others)

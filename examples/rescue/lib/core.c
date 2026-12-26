@@ -1012,12 +1012,38 @@ static void k_madd(KPt *p) {                        /* p += G (G 는 아핀) */
     k_add(V, p->z, H); k_mul(V, V, V); k_sub(V, V, Z1Z1); k_sub(p->z, V, HH);
     memcpy(p->x, t, 32);
 }
-static int secp_pub(u8 out[32], const u8 dbe[32]) {   /* → 1 이면 out = 공개키 X (빅 엔디언) */
+static void k_maddq(KPt *p, const u64 qx[4], const u64 qy[4]) {      /* p += (qx, qy) 아핀 — k_madd 를 G 대신 아무 점으로 */
+    u64 Z1Z1[4], U2[4], S2[4], H[4], HH[4], I[4], J[4], R[4], V[4], t[4];
+    if (p->inf) { memcpy(p->x, qx, 32); memcpy(p->y, qy, 32); memset(p->z, 0, 32); p->z[0] = 1; p->inf = 0; return; }
+    k_mul(Z1Z1, p->z, p->z); k_mul(U2, qx, Z1Z1); k_mul(t, p->z, Z1Z1); k_mul(S2, qy, t);
+    k_sub(H, U2, p->x); k_sub(R, S2, p->y);
+    if (k_zero(H)) { if (k_zero(R)) k_dbl(p); else p->inf = 1; return; }
+    k_add(R, R, R); k_mul(HH, H, H); k_add(I, HH, HH); k_add(I, I, I); k_mul(J, H, I); k_mul(V, p->x, I);
+    k_mul(t, R, R); k_sub(t, t, J); k_sub(t, t, V); k_sub(t, t, V);
+    k_sub(V, V, t); k_mul(V, R, V); k_mul(J, p->y, J); k_add(J, J, J); k_sub(p->y, V, J);
+    k_add(V, p->z, H); k_mul(V, V, V); k_sub(V, V, Z1Z1); k_sub(p->z, V, HH);
+    memcpy(p->x, t, 32);
+}
+static void k_affine(KPt *p) { u64 zi[4], z2[4], z3[4]; k_inv(zi, p->z); k_mul(z2, zi, zi); k_mul(z3, z2, zi); k_mul(p->x, p->x, z2); k_mul(p->y, p->y, z3); memset(p->z, 0, 32); p->z[0] = 1; }
+static u64 KT[64][16][2][4]; static volatile int g_kt;          /* KT[i][j] = j · 16^i · G (아핀) — 고정된 G 의 배수표 · 처음 쓸 때 한 번 */
+static void kt_init(void) {
+    KPt b, q; int i, j;
+    if (g_kt) return;
+    memcpy(b.x, KGX, 32); memcpy(b.y, KGY, 32); memset(b.z, 0, 32); b.z[0] = 1; b.inf = 0;
+    for (i = 0; i < 64; i++) {
+        q = b; memcpy(KT[i][1][0], b.x, 32); memcpy(KT[i][1][1], b.y, 32);
+        for (j = 2; j < 16; j++) { k_maddq(&q, b.x, b.y); k_affine(&q); memcpy(KT[i][j][0], q.x, 32); memcpy(KT[i][j][1], q.y, 32); }
+        k_maddq(&q, b.x, b.y); k_affine(&q); b = q;               /* 16^(i+1) · G */
+    }
+    g_kt = 1;
+}
+static int secp_pub(u8 out[32], const u8 dbe[32]) {   /* → 1 이면 out = 공개키 X (빅 엔디언) — 배수표로 더하기 64 번 */
     u64 d[4], zi[4], z2[4], x[4]; KPt p; int i, j;
     for (i = 0; i < 4; i++) { d[i] = 0; for (j = 0; j < 8; j++) d[i] = d[i] << 8 | dbe[31 - 8 * i - 7 + j]; }
     if (k_zero(d) || k_ge(d, KN)) return 0;
+    kt_init();
     p.inf = 1;
-    for (i = 255; i >= 0; i--) { k_dbl(&p); if (d[i >> 6] >> (i & 63) & 1) k_madd(&p); }
+    for (i = 0; i < 64; i++) { int nb = (int)(d[i >> 4] >> (4 * (i & 15)) & 15); if (nb) k_maddq(&p, KT[i][nb][0], KT[i][nb][1]); }
     if (p.inf) return 0;
     k_inv(zi, p.z); k_mul(z2, zi, zi); k_mul(x, p.x, z2);
     for (i = 0; i < 4; i++) for (j = 0; j < 8; j++) out[31 - 8 * i - j] = (u8)(x[i] >> (8 * j));
