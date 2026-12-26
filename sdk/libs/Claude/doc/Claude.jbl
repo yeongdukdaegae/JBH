@@ -1,0 +1,47 @@
+// Claude — Claude API (Messages) 를 JB 에서 부르기 (C 라이브러리 · 권한 network · JDH 가 같이 줌)
+//   넣기: jdh lib add <JDH 설치 폴더>/sdk/libs/Claude.jbx   (또는 Dev. 에서 불러오기 → lib/)
+//
+//   Use Claude call cl;
+//
+// ── 키 ──
+//   cl.setKey("sk-ant-…");            API 키 (console.anthropic.com 에서 만듦) — 프로그램에 적어 두지 말고 입력칸 (password) 으로 받으세요
+//   if [cl.envKey()]{ … }             EXE: 환경 변수 ANTHROPIC_API_KEY 를 키로 (있으면 1 · 웹은 늘 0)
+//   cl.hasKey                         키가 있으면 1
+//
+// ── 설정 (선택 · ask 전에) ──
+//   cl.setModel("claude-opus-5-6");   모델 (기본 claude-opus-5-6 · 예: "claude-sonnet-5-6" · "claude-haiku-5-5")
+//   cl.setEffort("medium");           생각의 깊이 "low" · "medium" (기본) · "high" · "xhigh" · "max" — 높을수록 느리고 토큰이 많이 듦
+//   cl.setMaxTokens(16000);           답 (생각 포함) 의 최대 토큰 (256 ~ 128000 · 기본 16000)
+//   cl.setSystem("너는 …");           시스템 프롬프트 — 역할 · 문체 · 형식 ("" = 없음)
+//   cl.setBase("http://…");           다른 주소로 (사내 중계 서버 · 시험 서버 · "" = 기본) · EXE 는 환경 변수 ANTHROPIC_BASE_URL 도 읽음
+//
+// ── 묻고 받기 (기다리지 않음) ──
+//   cl.ask("질문");                   요청을 걸어 둠 — 화면은 계속 움직임
+//   cl.state                          0 = 아직 · 1 = 진행 중 · 2 = 끝남 · -1 = 실패
+//   cl.text                           답 (state 2) — 마크다운이면 ofm.addMarkdown(cl.text); 로 워드 문서에
+//   cl.error                          실패한 까닭 (state -1) — 키 오류 · 사용량 초과 · 과부하 · 접속 실패 …
+//   cl.stopReason                     "end_turn" · "max_tokens" (잘림 — setMaxTokens 를 늘리세요) …
+//   cl.model · cl.inTokens · cl.outTokens · cl.seconds   답한 모델 · 쓴 토큰 · 걸린 초
+//   cl.cancel();                      진행 중인 요청을 그만둠
+//   · 한 번에 하나 — 진행 중에 ask 를 다시 부르면 앞 요청은 버림
+//   · 대화 기록을 남기지 않음 — 앞의 답이 필요하면 다음 질문에 같이 넣음 (examples/bizplan 처럼)
+//   · 안전 분류기가 거절하면 서버가 알맞은 모델로 다시 시도 (fallbacks) · 그래도 거절이면 state -1 (refusal)
+//
+// ── 알아 둘 것 ──
+//   · API 는 쓴 만큼 돈이 듭니다 (토큰 단위) · 키는 남에게 보이지 않게
+//   · claude-opus-5-6 은 30 일 데이터 보관이 필요한 모델입니다 (데이터 보관 0 일 조직이면 "claude-opus-5-5")
+//   · 웹 (Dev. · HTML · APK): 사용자가 네트워크를 허락해야 하고, 키가 브라우저에 보이므로 혼자 쓰는 도구에만 쓰세요
+//   · 리눅스 EXE 는 응답이 30 초 넘게 조용하면 끊김 — 아주 긴 작업은 나눠서 묻거나 effort 를 낮추세요
+//
+// ── 예 ──
+//   Use Claude call cl;
+//   Use DisPlayer call dis;
+//   run{
+//       dis.setDisplay(); dis.setupObject();
+//       if [not [cl.envKey()]]{ print("ANTHROPIC_API_KEY 를 정하세요"); }
+//       cl.setSystem("짧게 한국어로 답합니다.");
+//       cl.ask("JawBreaker 로 만들 만한 퍼즐 게임 아이디어 3개");
+//       loop [cl.state == 1]{ dis.waitF(1); }
+//       if [cl.state == 2]{ print(cl.text); } else { print(cl.error); }
+//   }
+//   · 사업계획서를 장마다 써서 명조체 워드로 저장하는 예: examples/bizplan

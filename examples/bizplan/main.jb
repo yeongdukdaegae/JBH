@@ -1,0 +1,255 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use Claude call cl;
+Use OfficeMaster call ofm;
+
+// 사업계획서 자동 작성 — 회사 정보를 적으면 Claude 가 장 (章) 마다 초안을 쓰고, 명조체 워드 문서 (.docx) 로 저장
+//   ① 왼쪽 칸에 회사 · 아이템 · 고객 · 차별점 · 목표를 적음 (API 키는 칸에 적거나 환경 변수 ANTHROPIC_API_KEY)
+//   ② [사업계획서 쓰기] → 8 장을 차례로 Claude 에게 부탁 (앞에서 쓴 장을 같이 보내 내용 · 숫자가 이어지게) → 마지막에 요약
+//   ③ 다 쓰면 reports/사업계획서.docx — 글꼴은 바탕 또는 나눔명조 (명조체) · Claude 의 마크다운을 ofm.addMarkdown 으로 제목 · 목록 · 표로 바꿈
+//   · 초안입니다: 시장 규모 같은 숫자는 Claude 가 (가정) · (추정) 으로 표시하게 했습니다 — 내기 전에 사람이 확인하세요
+//   · 장마다 요청 한 번 (claude-opus-5-6 · effort medium) — API 사용료가 듭니다
+
+var list call secName = ["사업 개요", "시장 분석", "제품 및 서비스", "사업 모델", "마케팅 및 영업 전략", "운영 및 조직 계획", "재무 계획", "위험 요인과 대응 방안", "요약"];
+var list call secGuide = [
+    "회사 소개, 추진 배경과 해결하려는 문제, 사업 목표와 비전",
+    "목표 시장의 정의와 규모 (가정 · 추정 표시), 고객 세분화와 핵심 고객의 문제, 경쟁 현황과 우리의 위치 (경쟁사 비교 표 1개)",
+    "제품 · 서비스의 핵심 기능, 고객이 얻는 가치, 기술 · 운영상의 차별점, 개발 단계와 로드맵",
+    "수익 구조 (가격 정책 포함), 핵심 파트너와 자원, 단위 경제성 (고객 1명당 매출 · 획득 비용 가정)",
+    "초기 고객 확보 방법, 단계별 마케팅 채널과 예산 비중, 영업 · 제휴 전략, 연도별 목표 고객 수",
+    "조직 구성과 핵심 인력 계획, 단계별 채용 계획 (표 1개), 운영 프로세스와 일정",
+    "3 년 추정 손익 (매출 · 비용 · 영업이익 표 1개 · 단위 백만 원), 필요한 자금과 쓰임새 (표 1개), 손익분기 시점 — 모든 숫자에 (가정) 표시",
+    "시장 · 기술 · 운영 · 재무 위험을 각각 적고 대응 방안을 표 1개로 정리",
+    "앞의 8 장 전체를 바탕으로 사업계획서 맨 앞에 둘 요약 — 문제 · 해결책 · 시장 · 사업 모델 · 핵심 숫자 · 필요한 자금을 짧게"
+];
+var list call secText = ["", "", "", "", "", "", "", "", ""];
+var list call fonts = ["바탕", "나눔명조"];
+int fontI = 1;
+int sec = 0;            // 지금 쓰는 장 (0 = 쉬는 중)
+int failedAt = 0;       // 실패한 장 — 단추를 다시 누르면 그 장부터 이어서
+int busy = 0;
+int totalIn = 0;
+int totalOut = 0;
+float started = 0;
+var string call brief = "";
+
+run {
+    dis.setDisplay(); dis.setupObject();
+    dis.setDisplayColor("#15181d");
+    dis.setText([-330, 330], "사업계획서 자동 작성", "title", 28, 0, "#ffffff");
+    dis.setText([-330, 298], "회사 정보를 적으면 Claude 가 장마다 초안을 쓰고 명조체 워드 문서로 저장합니다", "sub", 14, 0, "#8a93a3");
+
+    // ── 입력칸 ──
+    field(220, "company", "회사 이름", "예: 별빛테크 (가상)");
+    field(150, "item", "사업 아이템", "예: 동네 가게용 AI 재고 · 주문 관리 앱");
+    field(80, "customer", "대상 고객", "예: 수도권 소상공인 (카페 · 식당 · 편의점)");
+    field(10, "edge", "강점 · 차별점", "예: 사진 한 장으로 재고 등록 · 월 2만 원대");
+    field(-60, "goal", "목표 (자금 · 기간)", "예: 시드 5억 원 · 3 년 안에 유료 고객 5,000곳");
+    field(-130, "key", "API 키", "비우면 환경 변수 ANTHROPIC_API_KEY");
+    can.setInputMode("key", "password");
+    can.setInputMode("item", "multi");
+
+    dis.setText([-560, -200], "글꼴", "fontL", 16, 0, "#aab2bf");
+    dis.setObject([-400, -200], "fontB", [200, 40], "#2a2f39");
+    dis.setText([-400, -200], "명조체 · 바탕", "fontT", 16, 0, "#ffffff");
+    can.setasButton("fontB");
+    dis.setText([-180, -200], "누르면 바탕 ↔ 나눔명조", "fontH", 12, 0, "#6f7785");
+
+    dis.setObject([-330, -270], "go", [520, 56], "#2f5fb8");
+    dis.setText([-330, -270], "사업계획서 쓰기", "goT", 20, 0, "#ffffff");
+    can.setasButton("go");
+
+    // ── 오른쪽: 장 목록 · 미리 보기 ──
+    dis.setText([300, 250], "진행", "progL", 18, 0, "#d7dbe3");
+    int i = 1;
+    loop [i <= 9]{
+        float y = 215 - (i - 1) * 30;
+        dis.setObject([110, y], "dot" + i, [12, 12], "#3a404b");
+        var string call label = "" + i + ". " + secName[i];
+        if [i == 9]{ label = "요약 (마지막에 써서 맨 앞에)"; }
+        dis.setText([250, y], label, "secT" + i, 15, 0, "#aab2bf");
+        dis.setText([520, y], "", "secS" + i, 13, 0, "#6f7785");
+        i += 1;
+    }
+    dis.setObject([330, -150], "pvBox", [560, 190], "#1e232b");
+    dis.setText([330, -70], "", "pvTitle", 14, 0, "#8fb4ff");
+    dis.setText([330, -155], "", "pv", 13, 0, "#c3c9d4");
+    dis.setText([0, -335], "", "status", 14, 0, "#f2b84b");
+
+    loop {
+        if [can.obj.fontB.IsButtonClicked]{
+            fontI = fontI % 2 + 1;
+            obj.fontT.Text = "명조체 · " + fonts[fontI];
+        }
+        if [can.obj.go.IsButtonClicked && not [busy]]{
+            if [failedAt > 0]{ resume(); } else { start(); }
+        }
+        if [busy]{ step(); }
+        dis.waitF(1);
+    }
+}
+
+// 이름표 + 입력칸
+func field(float y, string id, string label, string hint){
+    dis.setText([-560, y], label, id + "L", 16, 0, "#aab2bf");
+    can.setInputBox([-250, y], [420, 44], id, hint, "#2a2f39");
+    dis.setText([-250, y], "", id, 16, 0, "#ffffff");
+}
+func string orElse(string t, string dflt){
+    if [t == ""]{ returnVal(dflt); }
+    returnVal(t);
+}
+
+// ── 시작: 키 · 회사 정보 · 시스템 프롬프트 ──
+func start(){
+    var string call k = can.input.key.text;
+    if [k != ""]{ cl.setKey(k); }
+    if [k == "" && not [cl.envKey()]]{
+        obj.status.Text = "API 키를 적거나 환경 변수 ANTHROPIC_API_KEY 를 정하세요 (console.anthropic.com)";
+    } else {
+        if [can.input.company.text == "" || can.input.item.text == ""]{
+            obj.status.Text = "회사 이름과 사업 아이템은 꼭 적어 주세요";
+        } else {
+            begin();
+        }
+    }
+}
+func begin(){
+    brief = "회사 이름: " + can.input.company.text + "\n사업 아이템: " + can.input.item.text + "\n대상 고객: " + orElse(can.input.customer.text, "(적지 않음 — 아이템에 맞게 가정)") + "\n강점 · 차별점: " + orElse(can.input.edge.text, "(적지 않음 — 아이템에 맞게 가정)") + "\n목표 (자금 · 기간): " + orElse(can.input.goal.text, "(적지 않음 — 일반적인 초기 창업 기업 기준으로 가정)");
+    cl.setModel("claude-opus-5-6");
+    cl.setEffort("medium");
+    cl.setMaxTokens(16000);
+    cl.setSystem("당신은 한국의 창업 · 중소기업 지원사업과 투자 심사를 오래 해 온 사업계획서 작성 전문가입니다. 사용자가 준 회사 정보로 사업계획서의 한 장 (章) 을 씁니다.\n\n쓰는 법:\n- 한국 사업계획서에서 흔한 개조식 문체 (~함, ~임, ~예정) 로 간결하고 구체적으로 씁니다.\n- 그 장의 본문만 씁니다. 장 제목은 쓰지 않습니다 (프로그램이 붙임). 소제목은 '## ' 로 시작합니다.\n- 서식은 ## 소제목, - 점 목록, 1. 번호 목록, **굵게**, 마크다운 표 (| 칸 | 칸 |) 만 씁니다. 다른 마크다운 · 이모지 · 인사말 · 맺음말은 쓰지 않습니다.\n- 분량은 A4 한 쪽 안팎 (한글 900 ~ 1,400 자) 입니다.\n- 시장 규모 · 성장률 · 점유율 같은 숫자는 출처를 확인할 수 없으므로 숫자 뒤에 (가정) 또는 (추정) 을 붙이고, 실제 기관 · 보고서의 통계를 인용한 것처럼 쓰지 않습니다.\n- 앞에서 쓴 장이 주어지면 그 내용 · 숫자 · 용어와 어긋나지 않게 이어서 씁니다.");
+    int i = 1;
+    loop [i <= 9]{
+        secText[i] = "";
+        dis.setObjColor("dot" + i, "#3a404b");
+        dis.setTxtContent("secS" + i, "");
+        i += 1;
+    }
+    totalIn = 0; totalOut = 0;
+    busy = 1;
+    obj.goT.Text = "쓰는 중 …";
+    dis.setObjColor("go", "#3a404b");
+    ask(1);
+}
+
+// 실패한 장부터 이어서 (앞에서 쓴 장은 그대로)
+func resume(){
+    var string call k = can.input.key.text;
+    if [k != ""]{ cl.setKey(k); }
+    busy = 1;
+    obj.goT.Text = "쓰는 중 …";
+    dis.setObjColor("go", "#3a404b");
+    int f = failedAt;
+    failedAt = 0;
+    ask(f);
+}
+
+// 장 하나를 부탁: 회사 정보 + 앞에서 쓴 장 + 이 장에서 다룰 것
+func ask(int k){
+    sec = k;
+    var string call p = "[회사 정보]\n" + brief + "\n\n";
+    int i = 1;
+    var string call before = "";
+    loop [i < k && i <= 8]{
+        before = before + "### " + i + ". " + secName[i] + "\n" + secText[i] + "\n\n";
+        i += 1;
+    }
+    if [before != ""]{ p = p + "[앞에서 쓴 장]\n" + before; }
+    if [k == 9]{
+        p = p + "위 사업계획서의 「요약」 을 쓰세요.\n다룰 것: " + secGuide[k] + "\n분량은 한글 600 ~ 900 자로 합니다.";
+    } else {
+        p = p + "사업계획서의 「" + k + ". " + secName[k] + "」 장을 쓰세요.\n다룰 것: " + secGuide[k];
+    }
+    cl.ask(p);
+    started = jaw.nowTime;
+    dis.setObjColor("dot" + k, "#f2b84b");
+    dis.setTxtContent("secS" + k, "쓰는 중");
+    obj.status.Text = "Claude 가 「" + secName[k] + "」 을 쓰고 있습니다 …";
+}
+
+// 매 프레임: 답이 왔는지 확인
+func step(){
+    int st = cl.state;
+    if [st == 1]{
+        dis.setTxtContent("secS" + sec, "" + floor(jaw.nowTime - started) + "초");
+    }
+    if [st == -1]{
+        dis.setObjColor("dot" + sec, "#e0607e");
+        dis.setTxtContent("secS" + sec, "실패");
+        obj.status.Text = cl.error;
+        busy = 0;
+        failedAt = sec;
+        obj.goT.Text = "「" + secName[sec] + "」 부터 이어서 쓰기";
+        dis.setObjColor("go", "#2f5fb8");
+    }
+    if [st == 2]{
+        secText[sec] = cl.text;
+        totalIn += cl.inTokens;
+        totalOut += cl.outTokens;
+        dis.setObjColor("dot" + sec, "#4cc38a");
+        dis.setTxtContent("secS" + sec, "" + floor(jaw.nowTime - started) + "초 · 완료");
+        obj.pvTitle.Text = secName[sec] + " (미리 보기)";
+        obj.pv.Text = preview(cl.text);
+        if [sec < 9]{
+            ask(sec + 1);
+        } else {
+            saveDoc();
+        }
+    }
+}
+
+// 미리 보기: 앞쪽 몇 줄 (줄마다 40 자까지)
+func string preview(string t){
+    var list call lines = splitStr(t, "\n");
+    var string call out = "";
+    int n = 0;
+    int i = 1;
+    loop [i <= lines.length && n < 7]{
+        var string call l = replaceStr(replaceStr(lines[i], "**", ""), "## ", "");
+        if [l != "" && subStr(l, 1, 3) != "|--"]{
+            if [strLen(l) > 40]{ l = subStr(l, 1, 40) + " …"; }
+            out = out + l + "\n";
+            n += 1;
+        }
+        i += 1;
+    }
+    returnVal(out);
+}
+
+// ── 워드 문서: 표지 → 요약 → 1 ~ 8 장 (명조체) ──
+func saveDoc(){
+    var string call company = can.input.company.text;
+    ofm.setDocx("reports", "사업계획서");
+    ofm.setDocFont(fonts[fontI]);
+    ofm.setDocSize(11);
+    ofm.setAlign("center");
+    ofm.addText("\n\n\n\n");
+    ofm.addTitle(company + " 사업계획서");
+    ofm.setSize(14);
+    ofm.addText(can.input.item.text);
+    ofm.resetStyle();
+    ofm.setAlign("center");
+    ofm.setColor("#666666");
+    ofm.addText("\n\n" + jaw.nowYear + "년 " + jaw.nowMonth + "월 " + jaw.nowDate + "일");
+    ofm.addText("이 문서는 Claude (" + cl.model + ") 가 쓴 초안입니다. (가정) · (추정) 표시 숫자는 확인 후 고쳐 쓰세요.");
+    ofm.resetStyle();
+    ofm.addPageBreak();
+    ofm.addHeading("요약", 1);
+    ofm.addMarkdown(secText[9]);
+    int i = 1;
+    loop [i <= 8]{
+        ofm.addPageBreak();
+        ofm.addHeading("" + i + ". " + secName[i], 1);
+        ofm.addMarkdown(secText[i]);
+        i += 1;
+    }
+    ofm.save();
+    busy = 0;
+    sec = 0;
+    obj.goT.Text = "다시 쓰기";
+    dis.setObjColor("go", "#2f5fb8");
+    obj.status.Text = "저장했습니다: " + ofm.file + " · 토큰 입력 " + totalIn + " · 출력 " + totalOut;
+}

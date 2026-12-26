@@ -1,0 +1,3 @@
+jbs 1
+name = BizPlan
+main = main.jb

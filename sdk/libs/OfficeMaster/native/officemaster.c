@@ -51,6 +51,7 @@ static int opened, mode, count, nlists, last;   /* mode: 1 = 워드 · 2 = 엑�
 static char file[600], title[256];
 static SB body;
 static char font[128], color[8], align[8], fill[8]; static int halfpt, bold, italic, underline;
+static char docFont[128]; static int docHalfpt;   /* 문서 전체의 기본 글꼴 · 크기 (setDocFont · setDocSize) */
 static unsigned char *zip; static int zipn, dirty = 1;
 
 static void style0(void) { font[0] = color[0] = align[0] = fill[0] = 0; halfpt = bold = italic = underline = 0; }
@@ -120,7 +121,7 @@ static int openFile(const char *cmd, const char *path, const char *name, const c
     snprintf(title, sizeof title, "%.*s", (int)(hasExt ? nl - el : nl), name);
     body.n = 0; if (body.p) body.p[0] = 0;
     xReset();
-    opened = 1; count = nlists = last = 0; dirty = 1; style0();
+    opened = 1; count = nlists = last = 0; dirty = 1; style0(); docFont[0] = 0; docHalfpt = 0;
     return 1;
 }
 JDH_COMMAND(setDocx, const char *path, const char *name) { if (openFile("setDocx", path, name, ".docx")) mode = 1; }
@@ -191,6 +192,26 @@ static char *jval(const char *p, const char *e, int *kind) {
     return o.p;
 }
 static char *cellText(const char *p, const char *e) { return jval(p, e, NULL); }   /* 값 → 칸의 글 */
+/* 표 내보내기 — rows[nr] (줄마다 칸 n 개) · 칸 수 = cols · 다 쓴 칸은 풀어 줌 */
+static void tableOut(Row *rows, int nr, int cols, int header) {
+    int tw = 9026, cw = tw / cols;   /* A4 · 여백 2.54cm 의 글 너비 (twip) 를 칸 수로 나눔 */
+    sbF(&body, "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"%d\" w:type=\"dxa\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"%d\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>", tw, header ? 1 : 0);
+    for (int c = 0; c < cols; c++) sbF(&body, "<w:gridCol w:w=\"%d\"/>", cw);
+    sbS(&body, "</w:tblGrid>");
+    for (int r = 0; r < nr; r++) {
+        sbS(&body, "<w:tr>");
+        if (r == 0 && header) sbS(&body, "<w:trPr><w:tblHeader/></w:trPr>");
+        for (int c = 0; c < cols; c++) {
+            sbF(&body, "<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/>%s</w:tcPr>", cw, r == 0 && header ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"D9E2F3\"/>" : "");
+            para(&body, NULL, 0, c < rows[r].n ? rows[r].c[c] : "", r == 0 && header);
+            sbS(&body, "</w:tc>");
+        }
+        sbS(&body, "</w:tr>");
+    }
+    sbS(&body, "</w:tbl>");
+    for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); }
+    free(rows);
+}
 JDH_COMMAND(addTable, const char *json, int header) {
     if (!need("addTable", 1)) return;
     const char *p = jws(json);
@@ -215,24 +236,111 @@ JDH_COMMAND(addTable, const char *json, int header) {
         p = jws(p); if (*p == ',') p = jws(p + 1);
     }
     if (!nr || !cols) { free(rows); jdh_error("OfficeMaster: addTable 에 넣을 줄이 없습니다 (예: [[\"이름\", \"점수\"], [\"lee\", 90]])"); return; }
-    int tw = 9026, cw = tw / cols;   /* A4 · 여백 2.54cm 의 글 너비 (twip) 를 칸 수로 나눔 */
-    sbF(&body, "<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"%d\" w:type=\"dxa\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"%d\" w:lastRow=\"0\" w:firstColumn=\"0\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>", tw, header ? 1 : 0);
-    for (int c = 0; c < cols; c++) sbF(&body, "<w:gridCol w:w=\"%d\"/>", cw);
-    sbS(&body, "</w:tblGrid>");
-    for (int r = 0; r < nr; r++) {
-        sbS(&body, "<w:tr>");
-        if (r == 0 && header) sbS(&body, "<w:trPr><w:tblHeader/></w:trPr>");
-        for (int c = 0; c < cols; c++) {
-            sbF(&body, "<w:tc><w:tcPr><w:tcW w:w=\"%d\" w:type=\"dxa\"/>%s</w:tcPr>", cw, r == 0 && header ? "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"D9E2F3\"/>" : "");
-            para(&body, NULL, 0, c < rows[r].n ? rows[r].c[c] : "", r == 0 && header);
-            sbS(&body, "</w:tc>");
-        }
-        sbS(&body, "</w:tr>");
-    }
-    sbS(&body, "</w:tbl>");
-    for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); }
-    free(rows);
+    tableOut(rows, nr, cols, header);
     added(3);
+}
+
+/* ---- 마크다운 → 워드 (Claude 같은 AI 의 답을 그대로 넣기) ----
+ *   # ~ ###### 제목 (Heading1 ~ 6) · - * • 점 목록 · 1. 번호 목록 · | 칸 | 칸 | 표 (첫 줄 = 머리) · 빈 줄 = 단락 나눔
+ *   **굵게** · `코드` (따옴표만 뺌) · --- 와 ``` 줄은 건너뜀 · > 인용은 기울임 단락 */
+static void mdRuns(SB *b, const char *t, size_t n, int forceBold) {   /* ** 로 굵기를 바꾸며 run 을 냄 */
+    char *buf = (char *)malloc(n + 1); size_t k = 0; int on = 0;
+    for (size_t i = 0; i <= n; i++) {
+        int star2 = i + 1 < n && t[i] == '*' && t[i + 1] == '*';
+        if (i == n || star2) {
+            buf[k] = 0; if (k) run(b, buf, forceBold || on); k = 0;
+            if (star2) { on = !on; i++; }
+            continue;
+        }
+        if (t[i] == '`') continue;
+        buf[k++] = t[i];
+    }
+    free(buf);
+}
+static void mdPara(const char *styleId, int numId, const char *t, size_t n, int italicOn) {
+    sbS(&body, "<w:p>");
+    if (styleId || numId || align[0]) {
+        sbS(&body, "<w:pPr>");
+        if (styleId) sbF(&body, "<w:pStyle w:val=\"%s\"/>", styleId);
+        if (numId) sbF(&body, "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"%d\"/></w:numPr>", numId);
+        if (align[0]) sbF(&body, "<w:jc w:val=\"%s\"/>", align);
+        sbS(&body, "</w:pPr>");
+    }
+    int was = italic; if (italicOn) italic = 1;
+    mdRuns(&body, t, n, 0);
+    italic = was;
+    sbS(&body, "</w:p>");
+}
+static char *mdCell(const char *p, size_t n) {   /* 칸 글 — 앞뒤 빈칸 · ** · ` 를 뺌 */
+    while (n && (*p == ' ' || *p == '\t')) { p++; n--; }
+    while (n && (p[n - 1] == ' ' || p[n - 1] == '\t')) n--;
+    char *o = (char *)malloc(n + 1); size_t k = 0;
+    for (size_t i = 0; i < n; i++) { if (p[i] == '`') continue; if (p[i] == '*' && i + 1 < n && p[i + 1] == '*') { i++; continue; } o[k++] = p[i]; }
+    o[k] = 0; return o;
+}
+static int mdIsSep(const char *l, size_t n) {   /* |---|:--:| 줄 */
+    int dash = 0;
+    for (size_t i = 0; i < n; i++) { char c = l[i]; if (c == '-') dash = 1; else if (c != '|' && c != ':' && c != ' ' && c != '\t') return 0; }
+    return dash;
+}
+JDH_COMMAND(addMarkdown, const char *md) {
+    if (!need("addMarkdown", 1)) return;
+    SB para0 = {0};   /* 이어지는 글 줄을 모은 단락 */
+    Row *rows = 0; int nr = 0, cols = 0;
+    int inCode = 0;
+    const char *p = md;
+#define FLUSH_P() do { if (para0.n) { mdPara(NULL, 0, para0.p, para0.n, 0); added(0); para0.n = 0; } } while (0)
+#define FLUSH_T() do { if (nr) { tableOut(rows, nr, cols, 1); rows = 0; nr = cols = 0; added(3); } } while (0)
+    while (*p) {
+        const char *e = strchr(p, '\n'); size_t n = e ? (size_t)(e - p) : strlen(p);
+        const char *l = p; size_t ln = n;
+        if (ln && l[ln - 1] == '\r') ln--;
+        p = e ? e + 1 : p + n;
+        size_t ind = 0; while (ind < ln && (l[ind] == ' ' || l[ind] == '\t')) ind++;
+        const char *t = l + ind; size_t tn = ln - ind;
+        if (tn >= 3 && !strncmp(t, "```", 3)) { inCode = !inCode; FLUSH_P(); FLUSH_T(); continue; }
+        if (inCode) { FLUSH_T(); if (para0.n) { sbS(&para0, "\n"); } sbPut(&para0, t, tn); continue; }
+        if (!tn) { FLUSH_P(); FLUSH_T(); continue; }
+        if (t[0] == '|') {   /* 표 줄 */
+            FLUSH_P();
+            if (mdIsSep(t, tn)) continue;
+            Row r = {0, 0};
+            const char *c = t + 1, *end = t + tn;
+            if (end > c && end[-1] == '|') end--;
+            while (c <= end) {
+                const char *bar = c; while (bar < end && *bar != '|') bar++;
+                r.c = (char **)realloc(r.c, sizeof(char *) * (size_t)(r.n + 1)); r.c[r.n++] = mdCell(c, (size_t)(bar - c));
+                if (bar >= end) break;
+                c = bar + 1;
+            }
+            rows = (Row *)realloc(rows, sizeof(Row) * (size_t)(nr + 1)); rows[nr++] = r; if (r.n > cols) cols = r.n;
+            continue;
+        }
+        FLUSH_T();
+        int h = 0; while (h < (int)tn && t[h] == '#') h++;
+        if (h >= 1 && h <= 6 && h < (int)tn && t[h] == ' ') {
+            FLUSH_P();
+            const char *x = t + h; size_t xn = tn - (size_t)h; while (xn && *x == ' ') { x++; xn--; }
+            while (xn && (x[xn - 1] == '#' || x[xn - 1] == ' ')) xn--;
+            char st[16]; snprintf(st, sizeof st, "Heading%d", h); mdPara(st, 0, x, xn, 0); added(0); continue;
+        }
+        if ((tn >= 3 && (!strncmp(t, "---", 3) || !strncmp(t, "***", 3) || !strncmp(t, "___", 3))) && strspn(t, "-*_ ") == tn) { FLUSH_P(); continue; }
+        if (tn >= 2 && (t[0] == '-' || t[0] == '*' || t[0] == '+') && t[1] == ' ') { FLUSH_P(); mdPara("ListParagraph", 1, t + 2, tn - 2, 0); added(1); continue; }
+        if (tn >= 4 && !strncmp(t, "\xE2\x80\xA2", 3) && t[3] == ' ') { FLUSH_P(); mdPara("ListParagraph", 1, t + 4, tn - 4, 0); added(1); continue; }
+        size_t dg = 0; while (dg < tn && t[dg] >= '0' && t[dg] <= '9') dg++;
+        if (dg && dg < 4 && dg + 1 < tn && (t[dg] == '.' || t[dg] == ')') && t[dg + 1] == ' ') {
+            FLUSH_P();
+            if (last != 2) nlists++;
+            mdPara("ListParagraph", 1 + nlists, t + dg + 2, tn - dg - 2, 0); added(2); continue;
+        }
+        if (t[0] == '>') { FLUSH_P(); size_t s0 = tn > 1 && t[1] == ' ' ? 2 : 1; mdPara(NULL, 0, t + s0, tn - s0, 1); added(0); continue; }
+        if (para0.n) sbS(&para0, " ");
+        sbPut(&para0, t, tn);
+    }
+    FLUSH_P(); FLUSH_T();
+#undef FLUSH_P
+#undef FLUSH_T
+    sbFree(&para0);
 }
 
 /* ---- 글 모양 (그 뒤에 넣는 것부터) ---- */
@@ -261,6 +369,13 @@ JDH_COMMAND(setAlign, const char *a) {
     else { char m[200]; snprintf(m, sizeof m, "OfficeMaster: setAlign 은 \"left\" · \"center\" · \"right\" · \"justify\" 중 하나입니다 (받은 값: \"%.60s\")", a); jdh_error(m); }
 }
 JDH_COMMAND(resetStyle, void) { style0(); }
+/* 문서 전체의 기본 글꼴 · 크기 — 제목 · 표 · 목록까지 (예: 명조체 "바탕" · "나눔명조" · 고딕 "맑은 고딕") · "" = 기본 */
+JDH_COMMAND(setDocFont, const char *f) { if (!need("setDocFont", 1)) return; snprintf(docFont, sizeof docFont, "%s", f); dirty = 1; }
+JDH_COMMAND(setDocSize, double pt) {
+    if (!need("setDocSize", 1)) return;
+    if (pt < 6 || pt > 72) { jdh_error("OfficeMaster: setDocSize 는 6 ~ 72 (포인트) 입니다"); return; }
+    docHalfpt = (int)(pt * 2 + 0.5); dirty = 1;
+}
 
 /* ---- .docx 묶기 (ZIP · STORED) ---- */
 static unsigned crcT[256];
@@ -348,7 +463,20 @@ static void coreXml(SB *c) {
 }
 static void buildDocx(void) {
     Ent E[7] = {{"[Content_Types].xml"}, {"_rels/.rels"}, {"docProps/core.xml"}, {"word/_rels/document.xml.rels"}, {"word/document.xml"}, {"word/styles.xml"}, {"word/numbering.xml"}};
-    sbS(&E[0].data, CT); sbS(&E[1].data, RELS); sbS(&E[3].data, DOCRELS); sbS(&E[5].data, STYLES);
+    sbS(&E[0].data, CT); sbS(&E[1].data, RELS); sbS(&E[3].data, DOCRELS);
+    {   /* 기본 글꼴 · 크기를 바꾼 styles.xml */
+        const char *st = STYLES, *f0 = strstr(st, "<w:rFonts "), *f1 = f0 ? strstr(f0, "/>") + 2 : NULL;
+        const char *z0 = strstr(st, "<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"), *z1 = z0 ? z0 + strlen("<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>") : NULL;
+        SB *y = &E[5].data;
+        if ((docFont[0] || docHalfpt) && f0 && z0 && z0 >= f1) {
+            sbPut(y, st, (size_t)(f0 - st));
+            if (docFont[0]) { sbS(y, "<w:rFonts w:ascii=\""); sbX(y, docFont, strlen(docFont)); sbS(y, "\" w:hAnsi=\""); sbX(y, docFont, strlen(docFont)); sbS(y, "\" w:eastAsia=\""); sbX(y, docFont, strlen(docFont)); sbS(y, "\" w:cs=\""); sbX(y, docFont, strlen(docFont)); sbS(y, "\"/>"); }
+            else sbPut(y, f0, (size_t)(f1 - f0));
+            sbPut(y, f1, (size_t)(z0 - f1));
+            if (docHalfpt) sbF(y, "<w:sz w:val=\"%d\"/><w:szCs w:val=\"%d\"/>", docHalfpt, docHalfpt); else sbPut(y, z0, (size_t)(z1 - z0));
+            sbS(y, z1);
+        } else sbS(y, STYLES);
+    }
     coreXml(&E[2].data);
     SB *d = &E[4].data;
     sbS(d, "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>");

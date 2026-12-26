@@ -1,0 +1,15 @@
+{"jdl":1,"id":"Claude","version":"0.1.0","requires":{"engine":">=1.8"},
+ "permissions":["network"],
+ "commands":{
+  "setKey":{"params":["string"]},
+  "envKey":{"params":[],"returns":"int"},
+  "setModel":{"params":["string"]},
+  "setEffort":{"params":["string"]},
+  "setMaxTokens":{"params":["int"]},
+  "setSystem":{"params":["string"]},
+  "setBase":{"params":["string"]},
+  "cancel":{"params":[]},
+  "ask":{"params":["string"]}
+ },
+ "values":{"state":"int","text":"string","error":"string","stopReason":"string","model":"string","inTokens":"int","outTokens":"int","seconds":"float","hasKey":"int"},
+ "native":["native/claude.c"]}
