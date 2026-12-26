@@ -19,3 +19,4 @@ func string primefind(string path, float off, float len, string n){ returnVal(c.
 func string hib_unpack(string path, string out, float off, float len){ returnVal(c.rc_hib_unpack(path, out, off, len)); }
 func string x25519(string k, string u){ returnVal(c.rc_x25519(k, u)); }
 func string eckeyfind(string path, float off, float len, int most){ returnVal(c.rc_eckeyfind(path, off, len, most)); }
+func string ecpub(string curve, string k){ returnVal(c.rc_ecpub(curve, k)); }

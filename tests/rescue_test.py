@@ -502,6 +502,16 @@ def t_eckeys():
     b[2500016:2500048] = k2                                  # 다듬지 않은 꼴 (libsodium) · 바로 뒤에 공개키
     b[2500048:2500080] = bytes.fromhex(native.x25519(k2, nine))
     b[2600000:2600032] = rnd.randbytes(32)                   # 짝 없는 난수 32 바이트 (잡으면 안 됨)
+    k3 = rnd.randbytes(32)                                   # Ed25519: libsodium 의 64 바이트 비밀키 (씨앗 ‖ 공개키)
+    b[2700032:2700064] = k3
+    b[2700064:2700096] = bytes.fromhex(native.ecpub('ed25519', k3))
+    k4 = rnd.randbytes(32)                                   # secp256k1: 개인키 (빅 엔디언) · 압축 공개키는 멀리
+    b[2800016:2800048] = k4
+    x4 = bytes.fromhex(native.ecpub('secp256k1', k4))
+    b[2950000:2950033] = b'\x02' + x4
+    k5 = rnd.randbytes(32)                                   # secp256k1: 공개키 X 를 리틀 엔디언으로 (libsecp256k1 안쪽 꼴)
+    b[3000016:3000048] = k5
+    b[3000048:3000080] = bytes.fromhex(native.ecpub('secp256k1', k5))[::-1]
     for c, tag in (('P-256', b'ECK2'), ('P-384', b'ECS4'), ('P-521', b'ECK6')):
         k = ECC.generate(curve=c)
         n = rsakey.NIST[c][3]
@@ -513,12 +523,13 @@ def t_eckeys():
     with open(path, 'wb') as h:
         h.write(b)
     t0 = time.time()
-    got = rsakey.ec_in_dump(path, most=16)
-    want = {('X25519', 2097156), ('X25519', 2500016)}
-    have = {(x['curve'], x['at']) for x in got if x['curve'] == 'X25519'}
+    got = rsakey.ec_in_dump(path, most=20)
+    raw = ('X25519', 'Ed25519', 'secp256k1')
+    want = {('X25519', 2097156), ('X25519', 2500016), ('Ed25519', 2700032), ('secp256k1', 2800016), ('secp256k1', 3000016)}
+    have = {(x['curve'], x['at']) for x in got if x['kind'] == '개인키 · 공개키가 함께'}
     if have != want:
-        fail.append('X25519: 바란 것 %s · 찾은 것 %s' % (sorted(want), sorted(have)))
-    kinds = sorted((x['curve'], x['kind']) for x in got if x['curve'] != 'X25519')
+        fail.append('짝 맞추기: 바란 것 %s · 찾은 것 %s' % (sorted(want), sorted(have)))
+    kinds = sorted((x['curve'], x['kind']) for x in got if x['curve'] not in raw)
     if kinds != sorted((c, k) for c in ('P-256', 'P-384', 'P-521') for k in ('CNG 키 묶음', 'SEC1 DER 개인키')):
         fail.append('NIST 곡선: %s' % kinds)
     print('    합성 덤프 %.1f MB → %.2f 초 · %s' % (len(b) / 1048576, time.time() - t0, ' · '.join('%s %s' % (x['curve'], x['kind']) for x in got)))
@@ -532,7 +543,7 @@ def t_eckeys():
     fp = rsakey.ec_in_dump(d + '/plain.dmp') + rsakey.private_in_dump(d + '/plain.dmp')
     if fp:
         fail.append('평범한 프로세스에서 키 쌍을 찾음 (오탐): %s' % fp)
-    print('%s 타원 곡선 키 쌍 찾기 — X25519 2 꼴 · P-256/384/521 · 짝 없는 것 · 평범한 프로세스 오탐 없음' % ('✖' if fail else '✔'))
+    print('%s 타원 곡선 키 쌍 찾기 — X25519 2 꼴 · Ed25519 · secp256k1 2 꼴 · P-256/384/521 · 짝 없는 것 · 평범한 프로세스 오탐 없음' % ('✖' if fail else '✔'))
     for x in fail:
         print('    ' + x)
     shutil.rmtree(d)
@@ -669,31 +680,32 @@ def t_guard():
             p.kill()
         g.stop()
 
-    # ⑤ 타원 곡선 (X25519) 키 쌍을 먼저 만드는 꼴 — 잠그기 전에 잡아야 함
-    g, p, conn, caught, dt, root, said = _guard_case(d, '타원곡선', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--ecc'], env=env))
-    try:
-        if not caught or caught[0]['pid'] != p.pid:
-            fail.append('⑤ 타원 곡선 키 생성을 잡지 못함: %s' % [(x['name'], x['why']) for x in caught])
-        else:
+    # ⑤ 타원 곡선 키 쌍을 먼저 만드는 꼴 (X25519 · Ed25519 · secp256k1) — 잠그기 전에 잡아야 함
+    for curve, word in (('x25519', 'X25519'), ('ed25519', 'Ed25519'), ('secp256k1', 'secp256k1')):
+        g, p, conn, caught, dt, root, said = _guard_case(d, '곡선-' + curve, lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--ecc=' + curve], env=env))
+        try:
+            if not caught or caught[0]['pid'] != p.pid:
+                fail.append('⑤ %s 키 생성을 잡지 못함: %s' % (word, [(x['name'], x['why']) for x in caught]))
+                continue
             s = caught[0]
             plain = sum(os.path.exists(os.path.join(root, n)) for n in ORIG)
-            print('    ⑤ X25519 키 생성 → %.1f 초에 잡음 · 안 잠긴 원본 %d / %d · %s\n       판정: %s · %s' % (dt, plain, len(ORIG), ' · '.join(s['why']), s['verdict'], ' · '.join(s['evidence'])))
-            if not any('X25519' in w for w in s['why']):
-                fail.append('⑤ 키 생성이 아닌 다른 까닭으로 잡음: %s' % s['why'])
+            print('    ⑤ %s 키 생성 → %.1f 초에 잡음 · 안 잠긴 원본 %d / %d · %s · %s' % (word, dt, plain, len(ORIG), ' · '.join(s['why']), s['verdict']))
+            if not any(word in w for w in s['why']):
+                fail.append('⑤ %s: 키 생성이 아닌 다른 까닭으로 잡음: %s' % (word, s['why']))
             if plain != len(ORIG):
-                fail.append('⑤ 잠그기 전에 잡지 못함 (%d 개 잠김)' % (len(ORIG) - plain))
+                fail.append('⑤ %s: 잠그기 전에 잡지 못함 (%d 개 잠김)' % (word, len(ORIG) - plain))
             if not _closed(conn):
-                fail.append('⑤ 통신이 끊기지 않음')
+                fail.append('⑤ %s: 통신이 끊기지 않음' % word)
             g.finish(s['pid'])
             p.wait(timeout=10)
             if os.path.exists(fake) or not s['quarantine']:
-                fail.append('⑤ 격리하지 않음: %s' % s['state'])
+                fail.append('⑤ %s: 격리하지 않음: %s' % (word, s['state']))
             else:
                 G.restore(s['quarantine'])
-    finally:
-        if p.poll() is None:
-            p.kill()
-        g.stop()
+        finally:
+            if p.poll() is None:
+                p.kill()
+            g.stop()
 
     # ④ 앞 4 KB 만 제자리에서 잠그는 꼴 (LockBit 처럼) — 이름을 바꾸고 길이는 그대로
     g, p, conn, caught, dt, root, said = _guard_case(d, '앞부분', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--no-rsa', '--part'], env=env))
@@ -712,6 +724,70 @@ def t_guard():
     finally:
         if p.poll() is None:
             p.kill()
+        g.stop()
+
+    # ⑥ 구분 — 사설 · 덜 알려진 프로그램의 덮어쓰기
+    root = d + '/구분'
+    os.makedirs(root)
+    for rel, src in (('보고서.pdf', '문서/계약서.pdf'), ('사진/여행.jpg', '사진/photo.jpg'), ('메모.txt', '메모.txt'), ('표.xlsx', '문서/sales.xlsx')):
+        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+        with open(os.path.join(root, rel), 'wb') as h:
+            h.write(ORIG[src])
+    with open(root + '/금고.vault', 'wb') as h:                  # 처음부터 난수 같은 금고 파일
+        h.write(os.urandom(200000))
+    vault = d + '/tmpbin/vault_app.py'                          # 금고 앱: AES 키를 쥐고 자기 금고 파일을 계속 다시 씀 · 새 캐시 파일
+    with open(vault, 'w') as h:
+        h.write('import os,sys,time\nfrom Crypto.Cipher import AES\nk=AES.new(os.urandom(32),AES.MODE_ECB)\nr=sys.argv[1]\n'
+                'for i in range(25):\n open(r+"/금고.vault","wb").write(os.urandom(200000)); open(r+"/cache%d.bin"%(i%3),"wb").write(os.urandom(50000)); time.sleep(0.1)\nprint("done")\n')
+    tool = d + '/tmpbin/private_crypt.py'                       # 사설 암호화 도구 (사람이 고른 문서를 .enc 로 암호화)
+    with open(tool, 'w') as h:
+        h.write('import os,sys,time\nfrom Crypto.Cipher import AES\nk=os.urandom(32)\nfor p in sys.argv[1:]:\n'
+                ' b=open(p,"rb").read(); iv=os.urandom(16); open(p+".enc","wb").write(iv+AES.new(k,AES.MODE_CFB,iv).encrypt(b)); os.remove(p); time.sleep(0.15)\nprint("done")\n')
+    os.makedirs(d + '/지킴-구분', exist_ok=True)
+    with open(d + '/지킴-구분/믿는-프로그램.txt', 'w') as h:      # 미리 믿기로 함 (SHA-256 과 함께)
+        h.write('%s\t%s\n' % (G._sha256(tool), tool))
+    g = G.Guard([root], d + '/지킴-구분', auto=True)
+    g.start(low_power=False)
+    try:
+        for _ in range(5):
+            g.tick()
+        def run(args, secs=6):
+            q = subprocess.Popen(py + args, stdout=subprocess.PIPE, env=env)
+            got, t0 = [], time.time()
+            while time.time() - t0 < secs and q.poll() is None:
+                g.wait(0.2)
+                got += [x for x in g.tick() if x['pid'] == q.pid]
+            if q.poll() is None and not got:
+                q.wait(timeout=20)
+            return q, got
+        q, got = run([vault, root])
+        print('    ⑥ 금고 앱 (AES 키 · 자기 난수 파일을 다시 씀) → %s' % ('잡음 ✖ ' + str(got[0]['why']) if got else '잡지 않음'))
+        if got:
+            fail.append('⑥ 금고 앱을 잡음 (오탐): %s · %s' % (got[0]['why'], got[0]['evidence']))
+            g.release(q.pid)
+        q.wait(timeout=20)
+        docs = [os.path.join(root, x) for x in ('보고서.pdf', '사진/여행.jpg', '메모.txt')]
+        q, got = run([tool] + docs)
+        enc = sum(os.path.exists(x + '.enc') for x in docs)
+        print('    ⑥ 믿기로 한 사설 암호화 도구 → %s · 암호화한 문서 %d / 3' % ('잡음 ✖' if got else '멈추지 않음 (기록만)', enc))
+        if got or enc != 3:
+            fail.append('⑥ 믿기로 한 도구를 멈춤: %s' % [x['why'] for x in got])
+        if not any(e['what'] == '믿는 프로그램이라 멈추지 않음' for e in g.events):
+            fail.append('⑥ 믿는 프로그램이 형식을 지운 것을 기록하지 않음')
+        with open(tool, 'a') as h:                               # 같은 자리의 파일이 바뀜 (바꿔치기) → 더는 믿지 않음
+            h.write('# changed\n')
+        more = []
+        for n, src in (('새 보고서.pdf', '문서/계약서.pdf'), ('새 사진.jpg', '사진/photo.jpg')):
+            more.append(os.path.join(root, n))
+            with open(more[-1], 'wb') as h:
+                h.write(ORIG[src])
+        q, got = run([tool, os.path.join(root, '표.xlsx')] + more)
+        print('    ⑥ 바꿔치기된 도구 → %s' % ('잡음 · ' + ' · '.join(got[0]['why']) if got else '잡지 않음 ✖'))
+        if not got:
+            fail.append('⑥ 바뀐 도구를 그대로 믿음')
+        elif q.poll() is None:
+            g.finish(q.pid)
+    finally:
         g.stop()
 
     # ③ 오탐: 감시 폴더의 문서를 열어 둔 편집기 · 다른 곳에 많이 쓰는 프로그램 · 열쇠를 만드는 무해한 프로그램

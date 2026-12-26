@@ -318,7 +318,7 @@ def private_in_dump(path, most=8):
 
 
 # ── 타원 곡선 개인키 (감시) ─────────────────────────────
-# NIST 곡선 (a = -3): 이름 → (p, Gx, Gy, 바이트 길이) — 개인키 d 로 d·G 를 계산해 같이 놓인 공개키와 맞춰 봄
+# NIST 곡선 (a = -3) · secp256k1 (a = 0): 이름 → (p, Gx, Gy, 바이트 길이) — 개인키 d 로 d·G 를 계산해 같이 놓인 공개키와 맞춰 봄
 NIST = {
     'P-256': (0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff,
               0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,
@@ -329,19 +329,24 @@ NIST = {
     'P-521': (2 ** 521 - 1,
               0xc6858e06b70404e9cd9e3ecb662395b4429c648139053fb521f828af606b4d3dbaa14b5e77efe75928fe1dc127a2ffa8de3348b3c1856a429bf97e7e31c2e5bd66,
               0x11839296a789a3bc0045c8a5fb42c7d1bd998f54449579b446817afbd17273e662c97ee72995ef42640c550b9013fad0761353c7086a272c24088be94769fd16650, 66),
+    'secp256k1': (2 ** 256 - 2 ** 32 - 977,
+                  0x79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798,
+                  0x483ada7726a3c4655da4fbfc0e1108a8fd17b448a68554199c47d08ffb10d4b8, 32),
 }
+A_ZERO = {'secp256k1'}
 
 
 def _mul(curve, d):
     """d·G (야코비 좌표) → (x, y)"""
     p, gx, gy, _ = NIST[curve]
+    a = 0 if curve in A_ZERO else -3
 
     def dbl(P):
         X, Y, Z = P
         if not Y:
             return (0, 1, 0)
         d2 = Z * Z % p
-        m = 3 * (X - d2) * (X + d2) % p
+        m = (3 * X * X + a * d2 * d2) % p
         s = 4 * X * Y * Y % p
         X3 = (m * m - 2 * s) % p
         return (X3, (m * (s - X3) - 8 * pow(Y, 4, p)) % p, 2 * Y * Z % p)
@@ -379,13 +384,14 @@ def _nist_pair(curve, d, x, y):
 
 def ec_in_dump(path, most=8):
     """메모리 덤프에서 방금 만든 타원 곡선 키 쌍 → [{curve, kind, at}]
-       X25519: 후보마다 공개키를 계산해 같은 메모리에 있는지 (C) · P-256/384/521: CNG 묶음 ('ECK2' · 'ECS2' …) · SEC1 DER — d·G = 공개키"""
+       X25519 · Ed25519 · secp256k1: 후보마다 공개키를 계산해 같은 메모리에 있는지 (C)
+       P-256/384/521 · secp256k1: CNG 묶음 ('ECK2' · 'ECS2' …) · SEC1 DER — d·G = 공개키"""
     from native import eckeyfind
     out, size = [], os.path.getsize(path)
     for pos in range(0, size, 256 << 20):
         r = eckeyfind(path, pos, min(256 << 20, size - pos))
         for x in r['pairs']:
-            out.append(dict(curve='X25519', kind='개인키 · 공개키가 함께', at=x['at']))
+            out.append(dict(curve=x['curve'], kind='개인키 · 공개키가 함께', at=x['at']))
     with open(path, 'rb') as h, mmap.mmap(h.fileno(), 0, access=mmap.ACCESS_READ) as m:
         for tag in (b'ECK', b'ECS'):                    # BCRYPT_ECCKEY_BLOB: 표식 'ECK2' / 'ECS2' (P-256) · 4 (P-384) · 6 (P-521) · 바이트 수 · X · Y · d (빅 엔디언)
             i = m.find(tag)
@@ -400,7 +406,7 @@ def ec_in_dump(path, most=8):
                             if _nist_pair(curve, d, x, y):
                                 out.append(dict(curve=curve, kind='CNG 키 묶음', at=i))
                 i = m.find(tag, i + 3)
-        for curve, (p, _, _, k) in NIST.items():           # SEC1 ECPrivateKey: 02 01 01 04 <k> d … a1 … 03 <len> 00 04 X Y
+        for k in sorted({v[3] for v in NIST.values()}):     # SEC1 ECPrivateKey: 02 01 01 04 <k> d … a1 … 03 <len> 00 04 X Y (P-256 과 secp256k1 은 길이가 같아 둘 다 맞춰 봄)
             mark = b'\x02\x01\x01\x04' + bytes([k])
             i = m.find(mark)
             while i >= 0 and len(out) < most:
@@ -408,7 +414,9 @@ def ec_in_dump(path, most=8):
                 j = m.find(b'\x00\x04', i + 5 + k, i + 5 + k + 40)
                 if j > 0:
                     pt = m[j + 2:j + 2 + 2 * k]
-                    if len(pt) == 2 * k and _nist_pair(curve, d, int.from_bytes(pt[:k], 'big'), int.from_bytes(pt[k:], 'big')):
-                        out.append(dict(curve=curve, kind='SEC1 DER 개인키', at=i))
+                    for curve in (c for c, v in NIST.items() if v[3] == k):
+                        if len(pt) == 2 * k and _nist_pair(curve, d, int.from_bytes(pt[:k], 'big'), int.from_bytes(pt[k:], 'big')):
+                            out.append(dict(curve=curve, kind='SEC1 DER 개인키', at=i))
+                            break
                 i = m.find(mark, i + 1)
     return out[:most]

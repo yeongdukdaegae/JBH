@@ -927,6 +927,102 @@ static int plain16(const u8 *p) {                     /* 난수가 아닌 16 바
     for (i = 0; i < 16; i++) { if (!p[i]) z++; if (!(seen[p[i] >> 5] >> (p[i] & 31) & 1)) { seen[p[i] >> 5] |= 1u << (p[i] & 31); d++; } }
     return d < 12 || z >= 4;
 }
+/* Ed25519: 공개키 = (SHA-512(씨앗) 앞 32 바이트를 다듬은 a) · B 의 y — B 는 몽고메리 꼴에서 u = 9 이므로
+ *   u = X25519(a, 9) 를 구한 뒤 y = (u - 1) / (u + 1) (x 의 부호 비트는 모르니 맞출 때 맨 위 비트는 뺌) */
+static const u64 SK[80] = {0x428a2f98d728ae22ULL, 0x7137449123ef65cdULL, 0xb5c0fbcfec4d3b2fULL, 0xe9b5dba58189dbbcULL, 0x3956c25bf348b538ULL, 0x59f111f1b605d019ULL, 0x923f82a4af194f9bULL, 0xab1c5ed5da6d8118ULL, 0xd807aa98a3030242ULL, 0x12835b0145706fbeULL, 0x243185be4ee4b28cULL, 0x550c7dc3d5ffb4e2ULL, 0x72be5d74f27b896fULL, 0x80deb1fe3b1696b1ULL, 0x9bdc06a725c71235ULL, 0xc19bf174cf692694ULL, 0xe49b69c19ef14ad2ULL, 0xefbe4786384f25e3ULL, 0x0fc19dc68b8cd5b5ULL, 0x240ca1cc77ac9c65ULL, 0x2de92c6f592b0275ULL, 0x4a7484aa6ea6e483ULL, 0x5cb0a9dcbd41fbd4ULL, 0x76f988da831153b5ULL, 0x983e5152ee66dfabULL, 0xa831c66d2db43210ULL, 0xb00327c898fb213fULL, 0xbf597fc7beef0ee4ULL, 0xc6e00bf33da88fc2ULL, 0xd5a79147930aa725ULL, 0x06ca6351e003826fULL, 0x142929670a0e6e70ULL, 0x27b70a8546d22ffcULL, 0x2e1b21385c26c926ULL, 0x4d2c6dfc5ac42aedULL, 0x53380d139d95b3dfULL, 0x650a73548baf63deULL, 0x766a0abb3c77b2a8ULL, 0x81c2c92e47edaee6ULL, 0x92722c851482353bULL, 0xa2bfe8a14cf10364ULL, 0xa81a664bbc423001ULL, 0xc24b8b70d0f89791ULL, 0xc76c51a30654be30ULL, 0xd192e819d6ef5218ULL, 0xd69906245565a910ULL, 0xf40e35855771202aULL, 0x106aa07032bbd1b8ULL, 0x19a4c116b8d2d0c8ULL, 0x1e376c085141ab53ULL, 0x2748774cdf8eeb99ULL, 0x34b0bcb5e19b48a8ULL, 0x391c0cb3c5c95a63ULL, 0x4ed8aa4ae3418acbULL, 0x5b9cca4f7763e373ULL, 0x682e6ff3d6b2b8a3ULL, 0x748f82ee5defb2fcULL, 0x78a5636f43172f60ULL, 0x84c87814a1f0ab72ULL, 0x8cc702081a6439ecULL, 0x90befffa23631e28ULL, 0xa4506cebde82bde9ULL, 0xbef9a3f7b2c67915ULL, 0xc67178f2e372532bULL, 0xca273eceea26619cULL, 0xd186b8c721c0c207ULL, 0xeada7dd6cde0eb1eULL, 0xf57d4f7fee6ed178ULL, 0x06f067aa72176fbaULL, 0x0a637dc5a2c898a6ULL, 0x113f9804bef90daeULL, 0x1b710b35131c471bULL, 0x28db77f523047d84ULL, 0x32caab7b40c72493ULL, 0x3c9ebe0a15c9bebcULL, 0x431d67c49c100d4cULL, 0x4cc5d4becb3e42b6ULL, 0x597f299cfc657e2aULL, 0x5fcb6fab3ad6faecULL, 0x6c44198c4a475817ULL};
+static const u64 SH[8] = {0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL, 0x3c6ef372fe94f82bULL, 0xa54ff53a5f1d36f1ULL, 0x510e527fade682d1ULL, 0x9b05688c2b3e6c1fULL, 0x1f83d9abfb41bd6bULL, 0x5be0cd19137e2179ULL};
+static u64 rr64(u64 x, int n) { return x >> n | x << (64 - n); }
+static void sha512(const u8 *msg, size_t n, u8 out[64]) {     /* 짧은 입력용 (씨앗 32 바이트) */
+    u64 h[8], w[80], a, b, c, d, e, f, g, hh, t1, t2; u8 blk[256]; size_t nb, i, j, k;
+    memcpy(h, SH, sizeof h);
+    nb = (n + 17 + 127) / 128; memset(blk, 0, sizeof blk); memcpy(blk, msg, n); blk[n] = 0x80;
+    for (i = 0; i < 8; i++) blk[nb * 128 - 1 - i] = (u8)(((u64)n * 8) >> (8 * i));
+    for (k = 0; k < nb; k++) {
+        const u8 *q = blk + 128 * k;
+        for (i = 0; i < 16; i++) { w[i] = 0; for (j = 0; j < 8; j++) w[i] = w[i] << 8 | q[8 * i + j]; }
+        for (i = 16; i < 80; i++) w[i] = (rr64(w[i - 2], 19) ^ rr64(w[i - 2], 61) ^ (w[i - 2] >> 6)) + w[i - 7] + (rr64(w[i - 15], 1) ^ rr64(w[i - 15], 8) ^ (w[i - 15] >> 7)) + w[i - 16];
+        a = h[0]; b = h[1]; c = h[2]; d = h[3]; e = h[4]; f = h[5]; g = h[6]; hh = h[7];
+        for (i = 0; i < 80; i++) {
+            t1 = hh + (rr64(e, 14) ^ rr64(e, 18) ^ rr64(e, 41)) + ((e & f) ^ (~e & g)) + SK[i] + w[i];
+            t2 = (rr64(a, 28) ^ rr64(a, 34) ^ rr64(a, 39)) + ((a & b) ^ (a & c) ^ (b & c));
+            hh = g; g = f; f = e; e = d + t1; d = c; c = b; b = a; a = t1 + t2;
+        }
+        h[0] += a; h[1] += b; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += hh;
+    }
+    for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) out[8 * i + j] = (u8)(h[i] >> (56 - 8 * j));
+}
+static void ed25519_pub(u8 out[32], const u8 seed[32]) {
+    static const u8 NINE[32] = {9};
+    u8 hsh[64], uu[32]; u64 u[5], one[5] = {1}, num[5], den[5], y[5];
+    sha512(seed, 32, hsh); x25519(uu, hsh, NINE);            /* x25519 가 앞 32 바이트를 다듬음 */
+    fe_load(u, uu); fe_sub(num, u, one); fe_add(den, u, one); fe_carry(den); fe_inv(den, den); fe_mul(y, num, den); fe_store(out, y);
+}
+
+/* secp256k1 (비트코인 곡선 · a = 0 · p = 2^256 - 0x1000003d1): 개인키 d (빅 엔디언 32 바이트) → 공개키 X
+ *   네 자리 64 비트 (작은 자리 먼저) · 야코비 좌표 · 단순한 두 배 · 더하기 (찾기용이라 일정 시간일 필요 없음) */
+#define KC 0x1000003d1ULL
+static const u64 KP[4] = {0xfffffffefffffc2fULL, 0xffffffffffffffffULL, 0xffffffffffffffffULL, 0xffffffffffffffffULL};
+static const u64 KN[4] = {0xbfd25e8cd0364141ULL, 0xbaaedce6af48a03bULL, 0xfffffffffffffffeULL, 0xffffffffffffffffULL};
+static const u64 KGX[4] = {0x59f2815b16f81798ULL, 0x029bfcdb2dce28d9ULL, 0x55a06295ce870b07ULL, 0x79be667ef9dcbbacULL};
+static const u64 KGY[4] = {0x9c47d08ffb10d4b8ULL, 0xfd17b448a6855419ULL, 0x5da4fbfc0e1108a8ULL, 0x483ada7726a3c465ULL};
+static int k_ge(const u64 a[4], const u64 b[4]) { int i; for (i = 3; i >= 0; i--) if (a[i] != b[i]) return a[i] > b[i]; return 1; }
+static void k_fold(u64 r[4], u64 hi) {             /* r + hi · 2^256 = r + hi · KC (mod p) */
+    while (hi) { u128 c = (u128)hi * KC; int i; for (i = 0; i < 4; i++) { c += r[i]; r[i] = (u64)c; c >>= 64; } hi = (u64)c; }
+    if (k_ge(r, KP)) { u128 c = KC; int i; for (i = 0; i < 4; i++) { c += r[i]; r[i] = (u64)c; c >>= 64; } }
+}
+static void k_add(u64 r[4], const u64 a[4], const u64 b[4]) { u128 c = 0; int i; for (i = 0; i < 4; i++) { c += (u128)a[i] + b[i]; r[i] = (u64)c; c >>= 64; } k_fold(r, (u64)c); }
+static void k_sub(u64 r[4], const u64 a[4], const u64 b[4]) {
+    u64 br = 0; int i;
+    for (i = 0; i < 4; i++) { u64 x = a[i] - b[i] - br; br = (a[i] < b[i]) || (a[i] == b[i] && br) ? 1 : 0; r[i] = x; }
+    if (br) { u64 bb = 0; u64 x = r[0] - KC; bb = r[0] < KC; r[0] = x; for (i = 1; i < 4 && bb; i++) { bb = r[i] == 0; r[i]--; } }
+}
+static void k_mul(u64 r[4], const u64 a[4], const u64 b[4]) {
+    u64 t[8] = {0}; int i, j; u128 c;
+    for (i = 0; i < 4; i++) { c = 0; for (j = 0; j < 4; j++) { c += (u128)a[i] * b[j] + t[i + j]; t[i + j] = (u64)c; c >>= 64; } t[i + 4] = (u64)c; }
+    c = 0; for (i = 0; i < 4; i++) { c += (u128)t[4 + i] * KC + t[i]; r[i] = (u64)c; c >>= 64; }
+    k_fold(r, (u64)c);
+}
+static void k_inv(u64 r[4], const u64 a[4]) {        /* a^(p-2) */
+    u64 e[4], x[4] = {1, 0, 0, 0}; int i;
+    memcpy(e, KP, sizeof e); e[0] -= 2;
+    for (i = 255; i >= 0; i--) { k_mul(x, x, x); if (e[i >> 6] >> (i & 63) & 1) k_mul(x, x, a); }
+    memcpy(r, x, sizeof x);
+}
+static int k_zero(const u64 a[4]) { return !(a[0] | a[1] | a[2] | a[3]); }
+typedef struct { u64 x[4], y[4], z[4]; int inf; } KPt;
+static void k_dbl(KPt *p) {
+    u64 A[4], B[4], C[4], D[4], E[4], F[4], t[4];
+    if (p->inf || k_zero(p->y)) { p->inf = 1; return; }
+    k_mul(A, p->x, p->x); k_mul(B, p->y, p->y); k_mul(C, B, B);
+    k_add(t, p->x, B); k_mul(t, t, t); k_sub(t, t, A); k_sub(t, t, C); k_add(D, t, t);
+    k_add(E, A, A); k_add(E, E, A); k_mul(F, E, E);
+    k_mul(t, p->y, p->z); k_add(p->z, t, t);
+    k_sub(p->x, F, D); k_sub(p->x, p->x, D);
+    k_sub(t, D, p->x); k_mul(t, E, t); k_add(C, C, C); k_add(C, C, C); k_add(C, C, C); k_sub(p->y, t, C);
+}
+static void k_madd(KPt *p) {                        /* p += G (G 는 아핀) */
+    u64 Z1Z1[4], U2[4], S2[4], H[4], HH[4], I[4], J[4], R[4], V[4], t[4];
+    if (p->inf) { memcpy(p->x, KGX, 32); memcpy(p->y, KGY, 32); memset(p->z, 0, 32); p->z[0] = 1; p->inf = 0; return; }
+    k_mul(Z1Z1, p->z, p->z); k_mul(U2, KGX, Z1Z1); k_mul(t, p->z, Z1Z1); k_mul(S2, KGY, t);
+    k_sub(H, U2, p->x); k_sub(R, S2, p->y);
+    if (k_zero(H)) { if (k_zero(R)) k_dbl(p); else p->inf = 1; return; }
+    k_add(R, R, R); k_mul(HH, H, H); k_add(I, HH, HH); k_add(I, I, I); k_mul(J, H, I); k_mul(V, p->x, I);
+    k_mul(t, R, R); k_sub(t, t, J); k_sub(t, t, V); k_sub(t, t, V);
+    k_sub(V, V, t); k_mul(V, R, V); k_mul(J, p->y, J); k_add(J, J, J); k_sub(p->y, V, J);
+    k_add(V, p->z, H); k_mul(V, V, V); k_sub(V, V, Z1Z1); k_sub(p->z, V, HH);
+    memcpy(p->x, t, 32);
+}
+static int secp_pub(u8 out[32], const u8 dbe[32]) {   /* → 1 이면 out = 공개키 X (빅 엔디언) */
+    u64 d[4], zi[4], z2[4], x[4]; KPt p; int i, j;
+    for (i = 0; i < 4; i++) { d[i] = 0; for (j = 0; j < 8; j++) d[i] = d[i] << 8 | dbe[31 - 8 * i - 7 + j]; }
+    if (k_zero(d) || k_ge(d, KN)) return 0;
+    p.inf = 1;
+    for (i = 255; i >= 0; i--) { k_dbl(&p); if (d[i >> 6] >> (i & 63) & 1) k_madd(&p); }
+    if (p.inf) return 0;
+    k_inv(zi, p.z); k_mul(z2, zi, zi); k_mul(x, p.x, z2);
+    for (i = 0; i < 4; i++) for (j = 0; j < 8; j++) out[31 - 8 * i - j] = (u8)(x[i] >> (8 * j));
+    return 1;
+}
 #define HAVE_X25519 1
 #endif
 JB_EXPORT const char *rc_x25519(const char *scalar, const char *point) {      /* 시험 · 대조용: 16 진수 → 16 진수 */
@@ -942,41 +1038,64 @@ JB_EXPORT const char *rc_eckeyfind(const char *path, double off, double len, int
 #ifndef HAVE_X25519
     (void)path; (void)off; (void)len; (void)most; return "{\"tried\":0,\"pairs\":[]}";
 #else
+    /* 후보마다 공개키 넷을 계산해 표에 넣음: X25519 · Ed25519 (y · 맨 위 비트 뺌) · secp256k1 X (빅 엔디언 · 리틀 엔디언) */
     static const u8 NINE[32] = {9};
-    u8 *b, *pubs; u32 *at, *slot; FILE *f; size_t got, i; long n = 0, cap, j, h, nslot; int hits = 0;
+    static const char *NAME[4] = {"X25519", "Ed25519", "secp256k1", "secp256k1"};
+    u8 *b, *pubs; u32 *at, *slot; FILE *f; size_t got, i; long n = 0, cap, j, h, nslot, e; int hits = 0, z;
     if (len > 268435456.0) len = 268435456.0;
-    if (len < 64) return "[]";
-    if (most < 1) most = 60000;
+    if (len < 64) return "{\"tried\":0,\"pairs\":[]}";
+    if (most < 1) most = 20000;
     if (!(f = fopen8(path, "rb"))) return o_err("open");
     if (!(b = malloc((size_t)len))) { fclose(f); return o_err("memory"); }
     got = seek8(f, off) ? 0 : fread(b, 1, (size_t)len, f); fclose(f);
-    cap = most; at = malloc(sizeof(u32) * cap); pubs = malloc(32 * (size_t)cap);
-    for (nslot = 1; nslot < 4 * cap; nslot <<= 1) ;
+    cap = most; at = malloc(sizeof(u32) * cap); pubs = malloc(4 * 32 * (size_t)cap);
+    for (nslot = 1; nslot < 16 * cap; nslot <<= 1) ;
     slot = calloc((size_t)nslot, sizeof(u32));
     if (!at || !pubs || !slot) { free(b); free(at); free(pubs); free(slot); return o_err("memory"); }
     for (i = 0; i + 32 <= got && n < cap; i += 4) {          /* ① 다듬은 꼴 (4 바이트마다) · ② 다듬지 않은 난수 (16 바이트 맞춤) */
-        const u8 *p = b + i; int clamped = !(p[0] & 7) && (p[31] & 0xc0) == 0x40;
+        const u8 *p = b + i; int clamped = !(p[0] & 7) && (p[31] & 0xc0) == 0x40; u8 *q = pubs + 128 * n;
         if (!(clamped ? spread32(p, 22) : (((size_t)off + i) % 16 == 0 && spread32(p, 26)))) continue;
         if (!((i >= 16 && plain16(p - 16)) || (i + 48 <= got && plain16(p + 32)))) continue;     /* 난수 바다 (암호문 · 난수 풀) 가운데가 아니라 홀로 놓인 32 바이트 */
         for (j = n - 1; j >= 0 && j >= n - 64; j--) if (!memcmp(b + at[j], p, 32)) break;      /* 바로 앞에 같은 것 (되풀이 복사) */
         if (j >= 0 && j >= n - 64) continue;
-        at[n] = (u32)i; x25519(pubs + 32 * n, p, NINE);
-        h = (long)(ld64(pubs + 32 * n) & (u64)(nslot - 1));
-        while (slot[h]) h = (h + 1) & (nslot - 1);
-        slot[h] = (u32)n + 1; n++;
+        at[n] = (u32)i;
+        x25519(q, p, NINE);
+        ed25519_pub(q + 32, p);
+        if (secp_pub(q + 64, p)) { for (z = 0; z < 32; z++) q[96 + z] = q[95 - z]; }
+        else memset(q + 64, 0, 64);
+        for (e = 0; e < 4; e++) {
+            if (e >= 2 && !q[64] && !q[65] && !q[66] && !q[67] && !q[68] && !q[69] && !q[70] && !q[71]) continue;
+            h = (long)(ld64(q + 32 * e) & (u64)(nslot - 1));
+            while (slot[h]) h = (h + 1) & (nslot - 1);
+            slot[h] = (u32)(4 * n + e) + 1;
+        }
+        n++;
     }
     o_reset(); o_add("{\"tried\":%ld,\"pairs\":[", n);
     for (i = 0; i + 32 <= got && hits < 16 && n; i++) {      /* 계산한 공개키가 메모리 어디엔가 있나 (한 바이트씩) */
         u64 key = ld64(b + i);
         for (h = (long)(key & (u64)(nslot - 1)); slot[h]; h = (h + 1) & (nslot - 1)) {
-            long c = (long)slot[h] - 1;
-            if (ld64(pubs + 32 * c) != key || memcmp(pubs + 32 * c, b + i, 32) || at[c] == i) continue;
-            o_add("%s{\"at\":%.0f,\"pub_at\":%.0f,\"priv\":\"", hits++ ? "," : "", off + at[c], off + (double)i);
+            long c = ((long)slot[h] - 1) / 4, k = ((long)slot[h] - 1) % 4; const u8 *q = pubs + 128 * c + 32 * k;
+            if (ld64(q) != key || at[c] == i) continue;
+            if (k == 1 ? (memcmp(q, b + i, 31) || (q[31] & 0x7f) != (b[i + 31] & 0x7f)) : memcmp(q, b + i, 32)) continue;
+            o_add("%s{\"curve\":\"%s\",\"at\":%.0f,\"pub_at\":%.0f,\"priv\":\"", hits++ ? "," : "", NAME[k], off + at[c], off + (double)i);
             o_hex(b + at[c], 32); o_add("\",\"pub\":\""); o_hex(b + i, 32); o_add("\"}");
             break;
         }
     }
     o_add("]}"); free(b); free(at); free(pubs); free(slot);
     return o_done();
+#endif
+}
+JB_EXPORT const char *rc_ecpub(const char *curve, const char *priv) {      /* 시험 · 대조용: 개인키 16 진수 → 공개키 16 진수 */
+#ifndef HAVE_X25519
+    (void)curve; (void)priv; return o_err("no int128");
+#else
+    u8 k[32], o[32];
+    if (unhex(priv, k, 32) != 32) return o_err("hex");
+    if (!strcmp(curve, "ed25519")) ed25519_pub(o, k);
+    else if (!strcmp(curve, "secp256k1")) { if (!secp_pub(o, k)) return o_err("range"); }
+    else return o_err("curve");
+    o_reset(); o_hex(o, 32); return o_done();
 #endif
 }

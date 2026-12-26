@@ -69,6 +69,9 @@ def _risky_place(path):
 class _Linux:
     tick = os.sysconf('SC_CLK_TCK') if hasattr(os, 'sysconf') else 100
 
+    def signed(self, path):
+        return False          # 리눅스 실행 파일에는 서명이 없음 — 꾸러미 자리 (/usr · /opt …) 로 가림
+
     def procs(self):
         out = {}
         boot = time.time() - float(open('/proc/uptime').read().split()[0])
@@ -354,6 +357,36 @@ class _Windows:      # 시험하지 못함 — 관리자 권한 필요
     def files(self, pid):
         return set()          # 열린 파일 목록은 Windows 에서 얻기 어려움 — 쓰기 양 · 명령줄 · 자리로 가림
 
+    def signed(self, path, _memo={}):
+        """Authenticode 서명이 맞는 실행 파일인가 (WinVerifyTrust · 인터넷으로 폐기 확인은 하지 않음) — 은행 보안 · 백신 · 정상 앱"""
+        try:
+            key = (path, os.path.getmtime(path))
+        except OSError:
+            return False
+        if key in _memo:
+            return _memo[key]
+        c, W = self.c, self.W
+
+        class GUID(c.Structure):
+            _fields_ = [('a', W.DWORD), ('b', W.WORD), ('c', W.WORD), ('d', c.c_ubyte * 8)]
+
+        class FILEINFO(c.Structure):
+            _fields_ = [('cb', W.DWORD), ('path', W.LPCWSTR), ('h', W.HANDLE), ('known', c.POINTER(GUID))]
+
+        class DATA(c.Structure):
+            _fields_ = [('cb', W.DWORD), ('policy', c.c_void_p), ('sip', c.c_void_p), ('ui', W.DWORD), ('revoke', W.DWORD),
+                        ('union', W.DWORD), ('file', c.POINTER(FILEINFO)), ('state', W.DWORD), ('hstate', W.HANDLE),
+                        ('url', W.LPWSTR), ('prov', W.DWORD), ('ctx', W.DWORD), ('settings', c.c_void_p)]
+        act = GUID(0x00AAC56B, 0xCD44, 0x11d0, (c.c_ubyte * 8)(0x8C, 0xC2, 0x00, 0xC0, 0x4F, 0xC2, 0x95, 0xEE))     # WINTRUST_ACTION_GENERIC_VERIFY_V2
+        fi = FILEINFO(c.sizeof(FILEINFO), path, None, None)
+        d = DATA(c.sizeof(DATA), None, None, 2, 0, 1, c.pointer(fi), 1, None, None, 0x1000, 0, None)     # UI 없음 · 폐기 확인 없음 · 파일 · 검사 · 캐시만
+        wt = c.WinDLL('wintrust')
+        ok = wt.WinVerifyTrust(None, c.byref(act), c.byref(d)) == 0
+        d.state = 2                                                                    # 닫기
+        wt.WinVerifyTrust(None, c.byref(act), c.byref(d))
+        _memo[key] = ok
+        return ok
+
     def _nt(self, pid, fn):
         h = self._open(pid, 0x0800)           # PROCESS_SUSPEND_RESUME
         try:
@@ -478,6 +511,46 @@ def _bait_bytes(ext):
 
 
 
+MAGICS = (b'%PDF', b'PK\x03\x04', b'\xd0\xcf\x11\xe0', b'\x89PNG', b'\xff\xd8\xff', b'GIF8', b'RIFF', b'ID3', b'7z\xbc\xaf', b'Rar!', b'\x1f\x8b',
+          b'SQLite format 3', b'MZ', b'\x7fELF', b'%!PS', b'{\\rtf', b'<?xml', b'BM', b'OggS', b'fLaC', b'II*\x00', b'MM\x00*', b'HWP Document', b'\x00\x00\x00\x0cjP')
+DOCEXT = {'.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.hwp', '.hwpx', '.txt', '.csv', '.rtf', '.odt', '.jpg', '.jpeg', '.png', '.gif',
+          '.bmp', '.tif', '.tiff', '.heic', '.mp3', '.wav', '.mp4', '.mov', '.avi', '.mkv', '.zip', '.7z', '.rar', '.db', '.sqlite', '.psd', '.ai', '.dwg'}
+
+
+def _kind(path):
+    """파일 앞 512 바이트로 본 형식 → 'known' (알려진 머리글) · 'text' · 'random' (이미 난수 같음 — 금고 · 암호화된 저장 파일) · 'binary' · '' (못 읽음)"""
+    try:
+        with open(path, 'rb') as h:
+            b = h.read(512)
+    except OSError:
+        return ''
+    if not b:
+        return 'binary'
+    if b.startswith(MAGICS) or b[4:8] == b'ftyp':
+        return 'known'
+    try:
+        t = b.decode('utf-8')
+        if sum(c.isprintable() or c in '\r\n\t' for c in t) > 0.95 * len(t):
+            return 'text'
+    except UnicodeDecodeError:
+        pass
+    import math
+    c = [0] * 256
+    for x in b:
+        c[x] += 1
+    e = -sum(v / len(b) * math.log2(v / len(b)) for v in c if v)
+    return 'random' if len(b) >= 256 and e > 7.0 else 'binary'
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for blk in iter(lambda: f.read(1 << 20), b''):
+            h.update(blk)
+    return h.hexdigest()
+
+
 def _squeezed(path):
     """원래 압축된 형식 (zip · jpg · png · mp4 …) 이 머리글 그대로면 고엔트로피여도 잠긴 것이 아님"""
     try:
@@ -530,11 +603,17 @@ class Guard:
         self.notify = notify or (lambda msg: None)
         self.fan, self.seen, self.wrote, self.known, self.last = None, {}, {}, set(), {}
         self.t_list, self.mode, self.power, self.alarm = 0.0, '', '', ''
-        try:                                                # 잘못 잡혀 '앞으로 믿음' 을 고른 프로그램 (키를 만들어도 살피지 않음)
+        self.trust = {}                                     # 사람이 '앞으로 믿음' 을 고른 프로그램: 경로 → SHA-256 (파일이 바뀌면 더는 믿지 않음)
+        try:
             with open(os.path.join(self.out, '믿는-프로그램.txt'), encoding='utf-8') as h:
-                self.trust = {x.strip() for x in h if x.strip()}
+                for x in h:
+                    w = x.rstrip('\n').split('\t', 1)
+                    if len(w) == 2 and w[1]:
+                        self.trust[w[1]] = w[0]
         except OSError:
-            self.trust = set()
+            pass
+        self.index, self.kinds, self._walk, self._walked = {}, {}, None, 0.0    # 지킬 폴더 파일의 원래 형식 (켤 때 조금씩 훑음)
+        self.told = set()
 
     def log(self, what, **kw):
         e = dict(time=time.strftime('%H:%M:%S'), what=what, **kw)
@@ -580,6 +659,66 @@ class Guard:
             self.fan = None
         self.log('끝')
 
+    def _trusted(self, t, _memo={}):
+        if t not in self.trust:
+            return False
+        try:
+            key = (t, os.path.getmtime(t), os.path.getsize(t))
+        except OSError:
+            return False
+        if key not in _memo:
+            _memo[key] = _sha256(t)
+        return _memo[key] == self.trust[t]
+
+    def _index_step(self, budget=0.008):
+        """지킬 폴더 파일의 원래 형식을 조금씩 적어 둠 (한 번에 8 ms · 30 만 개까지 · 다 훑으면 1 분 뒤 새 파일만 다시)"""
+        if self._walk is None or (self._walk == () and time.time() - self._walked > 60):
+            def walk():
+                for f in self.folders:
+                    for d, dirs, names in os.walk(f):
+                        for n in names:
+                            yield os.path.join(d, n)
+            self._walk = walk()
+        if self._walk == ():
+            return
+        until = time.perf_counter() + budget
+        for p in self._walk:
+            if p not in self.index:
+                self.index[p] = _kind(p)
+            if len(self.index) >= 300000 or time.perf_counter() > until:
+                return
+        self._walk, self._walked = (), time.time()
+
+    def _now(self, w):
+        """쓴 뒤 이름이 바뀌었으면 (원래이름 + '.확장자') 지금 이름"""
+        if os.path.exists(w):
+            return w
+        d, n = os.path.split(w)
+        try:
+            return next((os.path.join(d, x) for x in os.listdir(d) if x.startswith(n + '.')), '')
+        except OSError:
+            return ''
+
+    def destroyed(self, pid):
+        """그 프로세스가 원래 형식을 지운 파일 → [(경로, 원래 형식)] — PDF · 문서 · 사진 · 글이 난수로 바뀜
+           원래도 난수 같던 파일 (금고 · 암호화된 저장 파일) 을 다시 쓰는 것 · 새 파일을 만드는 것은 넣지 않음"""
+        out, seen = [], set()
+        for w in dict.fromkeys(self.wrote.get(pid, [])):
+            cur = self._now(w)
+            if not cur or cur in seen:
+                continue
+            seen.add(cur)
+            base, ext = os.path.splitext(w)
+            orig = w if w in self.index else base if base in self.index else ''
+            kind = self.index.get(orig, '')
+            if not orig:                                      # 아직 훑지 못한 곳: 이름으로 짐작 (원래이름.pdf.새확장자)
+                e2 = os.path.splitext(base)[1].lower()
+                if e2 in DOCEXT and ext.lower() not in DOCEXT:
+                    orig, kind = base, 'known'
+            if kind in ('known', 'text', 'binary') and _locked(cur):
+                out.append((cur, (os.path.splitext(orig)[1].lower() or kind).lstrip('.')))
+        return out
+
     def wait(self, timeout=1.0):
         """알림이 오거나 timeout 까지 잠듦 — 일이 없으면 CPU 를 쓰지 않음"""
         if self.fan is not None:
@@ -606,7 +745,7 @@ class Guard:
     def _stranger(self, d):
         """설치된 프로그램 자리 밖에서 도는 것 (해석기면 그 스크립트 · 글로 준 코드)"""
         t = self._target(d)
-        if t and t in self.trust:
+        if t and (self._trusted(t) or self.os.signed(t)):     # 믿기로 한 것 · 서명이 맞는 것 (은행 보안 · 백신 · 정상 앱) 은 키를 만들어도 살피지 않음
             return False
         return (d['pid'] not in self.me and d['pid'] > 4 and (not t or not _under(t, _protected_dirs()))
                 and not (not t and not os.path.basename(d['exe'] or '').lower().rstrip('0123456789.').replace('.exe', '') in INTERP))
@@ -647,6 +786,7 @@ class Guard:
     def tick(self):
         """한 번 살핌 → 새로 잡은 것 [dict] (없으면 [])"""
         now, why = time.time(), {}
+        self._index_step()
         for pid, path in self.os.events(self.fan) if self.fan is not None else []:
             if pid not in self.me and self._inside(path):
                 self.wrote.setdefault(pid, []).append(path)
@@ -692,22 +832,29 @@ class Guard:
                 why.setdefault(pid, []).append('방금 RSA-%d 개인키를 만듦 (%s)' % (r['bits'], r['kind']))
             for e in ec[:2]:
                 why.setdefault(pid, []).append('방금 타원 곡선 %s 키 쌍을 만듦 (%s)' % (e['curve'], e['kind']))
-            if aes and busy:
-                why.setdefault(pid, []).append('AES 키 %d 개를 쥐고 지킬 폴더에 %d 개를 씀' % (len(aes), len(self.wrote[pid])))
+            gone = self.destroyed(pid) if aes and busy else []
+            if gone:                                            # 자기 금고 파일을 다시 쓰는 앱은 빼고 — 문서 · 사진의 형식을 지울 때만
+                why.setdefault(pid, []).append('AES 키 %d 개를 쥐고 지킬 폴더 파일 %d 개의 형식을 지움' % (len(aes), len(gone)))
             info['aes'], info['rsa'] = len(aes), rsa
-        for pid, ws in self.wrote.items():                      # 지킬 폴더의 파일을 난수처럼 바꿔 쓰는 중 (키 생성을 놓쳤어도)
-            if pid not in self.caught and pid not in self.me and len(ws) >= 3 and pid not in why:
-                fresh = list(dict.fromkeys(ws))[-6:]
-                hot = [p for p in fresh if _locked(p)]
-                if len(hot) >= 3:
-                    why.setdefault(pid, []).append('지킬 폴더의 파일을 잠그는 중 (%d 개가 난수처럼 됨: %s)' % (len(hot), os.path.basename(hot[-1])))
+        for pid, ws in self.wrote.items():                      # 문서 · 사진의 원래 형식을 지우는 중 (키 생성을 놓쳤어도)
+            if pid not in self.caught and pid not in self.me and len(ws) >= 2 and pid not in why:
+                gone = self.destroyed(pid)
+                if len(gone) >= 2:
+                    why.setdefault(pid, []).append('지킬 폴더 파일의 형식을 지우는 중 (%d 개 · %s → 난수)' % (len(gone), '·'.join(sorted({k for _, k in gone})[:4])))
         for pid in self.wrote:                                  # 오래된 프로세스라도 지킬 폴더를 마구 쓰면 살핌 대상에 넣음
             if pid not in self.seen and pid not in self.caught and len(self.wrote[pid]) >= 3 and pid not in self.me:
                 self.seen[pid] = dict(start=0, done=len(self.AGES), aes=0)
         new = []
         procs = procs or self.os.procs()
         for pid, ws in why.items():
-            if pid not in self.caught and pid in procs and pid not in self.me:
+            if pid not in self.caught and pid in procs and pid not in self.me and pid not in self.told:
+                if not procs[pid]['cmd'] and not procs[pid]['exe']:     # 이미 끝나 가는 것 (좀비)
+                    continue
+                t = self._target(procs[pid])
+                if t and self._trusted(t):                      # 사람이 믿기로 한 프로그램 — 멈추지 않고 기록만
+                    self.told.add(pid)
+                    self.log('믿는 프로그램이라 멈추지 않음', pid=pid, target=t, why=ws)
+                    continue
                 new.append(self.catch(pid, ws, procs))
         self.last = {pid: d['writes'] for pid, d in procs.items()}
         return new
@@ -791,6 +938,12 @@ class Guard:
             ev.append('미끼 %d 개를 바꿈' % len(set(baits)))
             strong = True
         ws = list(dict.fromkeys(self.wrote.get(pid, [])))
+        gone = self.destroyed(pid)
+        types = sorted({k for _, k in gone})
+        if gone:
+            ev.append('원래 형식이 지워진 파일 %d 개 (%s → 난수)' % (len(gone), '·'.join(types[:5])))
+            if len(gone) >= 5 or (len(gone) >= 3 and len(types) >= 2):
+                strong = True
         if ws:
             hot = [p for p in ws if _locked(p)]
             exts = {os.path.splitext(p)[1].lower() for p in hot}
@@ -810,8 +963,8 @@ class Guard:
                     hd = h.read(8)
                 heads.add(hd)
             ev.append('지킬 폴더에 %d 개를 씀 · 그중 난수 같은 것 %d 개%s' % (len(ws), len(hot), (' (확장자 %s)' % ', '.join(sorted(exts)[:3])) if exts else ''))
-            if len(hot) >= 3 and len(exts) <= 2:
-                strong = True
+            if hot and not gone:
+                ev.append('난수로 쓴 것은 원래도 난수 같던 자기 파일 · 새 파일뿐 — 랜섬웨어 근거가 아님')
             if notes:
                 ev.append('몸값 글을 남김 (%s)' % notes[0])
                 strong = True
@@ -865,10 +1018,10 @@ class Guard:
     def release(self, pid, trust=False):
         """잘못 잡았을 때 — 다시 돌리고 차단을 품 · trust 면 그 프로그램을 앞으로 믿음 (믿는-프로그램.txt)"""
         s = self.caught.pop(pid)
-        if trust and s['target']:
-            self.trust.add(s['target'])
+        if trust and s['target'] and os.path.isfile(s['target']):
+            self.trust[s['target']] = _sha256(s['target'])
             with open(os.path.join(self.out, '믿는-프로그램.txt'), 'a', encoding='utf-8') as h:
-                h.write(s['target'] + '\n')
+                h.write('%s\t%s\n' % (self.trust[s['target']], s['target']))
         for p in [pid] + s.get('kids', []):
             try:
                 self.os.resume(p)
