@@ -18,3 +18,5 @@ runtime/linux/include/
 docs/design/
 ROADMAP.md
 runtime/mac/
+# Rescue 의 연습 표본 · 결과
+examples/rescue/연습*/

@@ -1,0 +1,129 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use python "lib/app.py" call app;   // main.jb 와 같은 파이썬 (고른 파일을 함께 앎)
+
+// 암호화 양상 — 고른 파일 하나를 자세히: 엔트로피 곡선 · 바이트 값 분포 · 판정 표 (dis.setGraph)
+//   장면 "pattern" 에 귀속 → main.jb 가 can.sendtoScene("pattern") 하면 처음부터 돎
+int bars = 96;       // 곡선 막대 수
+int half = 64;       // 분포 막대 수 (바이트 값 4 개씩)
+int lines = 9;       // 표 줄 수 (첫 줄 = 제목)
+
+func label(string id, float x, float y, string t, int size, string color, string side){
+    dis.setText([x, y], t, id, size, false, color);
+    dis.setTextNudge(id, side);
+}
+func button(string id, float x, float w, string t, string color){
+    dis.setObject([x, 332], id, [w, 34], color);
+    dis.setText([x, 332], t, id + "T", 16, false, "#ffffff");
+    can.setasButton(id);
+}
+func show(){
+    var compound call d = app.detail(bars, half);
+    dis.setTxtContent("pName", d[1]);
+    dis.setTxtContent("pState", d[2]);
+    dis.setObjColor("pMark", d[3]);
+    dis.setTxtContent("pNo", d[4]);
+    var compound call c = d[5];
+    int i = 1;
+    loop [i <= bars]{
+        var compound call b = c[i];
+        float q = b[1];
+        dis.setObjScale("c" + i, [6.2, 2 + 148 * q]);
+        dis.setObjColor("c" + i, b[2]);
+        i += 1;
+    }
+    var compound call h = d[6];
+    i = 1;
+    loop [i <= half]{
+        float v = h[i];
+        dis.setObjScale("h" + i, [4.2, 1 + 149 * v]);
+        i += 1;
+    }
+    float even = d[7];
+    dis.setObjPos("hEven", [420, 120 + 150 * even]);
+    dis.setTxtContent("cEnd", d[8]);
+    var compound call t = app.facts(lines - 1);
+    dis.setGphCont("tbl", t, [1, 2]);
+}
+
+run {
+    can.BelongScene("pattern");
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#1b1e24");
+    label("pHead", -620, 335, "암호화 양상", 24, "#ffffff", "left");
+    dis.setObject([-462, 334], "pMark", [12, 12], "#1b1e24");
+    label("pState", -448, 334, "", 17, "#e6e9ef", "left");
+    label("pName", -300, 334, "", 17, "#e6e9ef", "left");
+    label("pNo", 255, 334, "", 14, "#8a93a3", "right");
+    button("bUp", 320, 100, "◀ 앞 파일", "#343a46");
+    button("bDown", 430, 100, "뒤 파일 ▶", "#343a46");
+    button("bBack", 560, 120, "목록으로", "#2f5fb8");
+
+    // ── 엔트로피 곡선: 막대 하나 = 파일의 한 토막 · 높이 = 난수에 견준 비율 ──
+    dis.setObject([-225, 195], "cPanel", [806, 220], "#22262e");
+    label("cT", -620, 293, "엔트로피 — 파일 처음부터 끝까지", 14, "#d7dbe3", "left");
+    label("cInfo", 170, 293, "막대를 가리키면 값이 보입니다", 13, "#8a93a3", "right");
+    dis.setObject([-206, 270], "c100", [752, 1], "#3a404c");
+    dis.setObject([-206, 195], "c50", [752, 1], "#3a404c");
+    label("c100T", -588, 270, "100%", 11, "#8a93a3", "right");
+    label("c50T", -588, 195, "50%", 11, "#8a93a3", "right");
+    label("c0T", -588, 120, "0", 11, "#8a93a3", "right");
+    int i = 1;
+    loop [i <= bars]{
+        dis.setObject([-582 + (i - 0.5) * 7.83, 120], "c" + i, [6.2, 2], "#23262e");
+        dis.setObjNudge("c" + i, "bottom");
+        i += 1;
+    }
+    label("cStart", -582, 108, "파일 처음", 11, "#8a93a3", "left");
+    label("cEnd", 170, 108, "", 11, "#8a93a3", "right");
+    // ── 바이트 값 분포: 난수면 모두 같은 높이 ──
+    dis.setObject([420, 195], "hPanel", [420, 220], "#22262e");
+    label("hT", 220, 293, "바이트 값 분포 — 난수면 고르게 가로선 높이", 14, "#d7dbe3", "left");
+    i = 1;
+    loop [i <= half]{
+        dis.setObject([228 + (i - 0.5) * 6, 120], "h" + i, [4.2, 1], "#8a93a3");
+        dis.setObjNudge("h" + i, "bottom");
+        i += 1;
+    }
+    dis.setObject([420, 120], "hEven", [392, 1], "#ffd166");
+    label("h0", 228, 108, "00", 11, "#8a93a3", "left");
+    label("hInfo", 420, 108, "", 11, "#d7dbe3", "center");
+    label("hF", 612, 108, "ff", 11, "#8a93a3", "right");
+    // ── 색 뜻 ──
+    var list call lc = ["#ff5d6c", "#5b8def", "#2fa36f", "#5a5364"];
+    var list call lt = ["난수 수준 (암호화 의심)", "눌린 자료 수준", "글 · 그 밖의 자료", "한 값으로 덮임"];
+    var list call lx = [-620, -440, -315, -180];
+    i = 1;
+    loop [i <= 4]{
+        dis.setObject([lx[i] + 6, 70], "pl" + i, [12, 12], lc[i]);
+        label("plT" + i, lx[i] + 18, 70, lt[i], 13, "#8a93a3", "left");
+        i += 1;
+    }
+    // ── 표 ──
+    dis.setGraph([0, -145], [1240, 390], "tbl", [4, lines], [1, 4, 5, 0.6], 1, [0, 1], "#343a46", "#22262e", "#343a46");
+    dis.setGphCont("tbl", [["항목", "양상", "근거", "확신"]]);
+    show();
+
+    int over = 0;
+    loop {
+        if [can.obj.bBack.IsButtonClicked] or [jaw.isKeyInput("esc")]{ can.sendtoScene("main"); }
+        if [can.obj.bUp.IsButtonClicked] and [app.move(-1) == 1]{ show(); over = 0; }
+        if [can.obj.bDown.IsButtonClicked] and [app.move(1) == 1]{ show(); over = 0; }
+        int k = 0;           // 가리킨 막대: 곡선 1 ~ 96 · 분포 101 ~ 164
+        if [can.MouseY > 100] and [can.MouseY < 285]{
+            if [can.MouseX > -582] and [can.MouseX < 170]{ k = floor((can.MouseX + 582) / 7.83) + 1; }
+            if [can.MouseX > 228] and [can.MouseX < 612]{ k = floor((can.MouseX - 228) / 6) + 101; }
+        }
+        if [k != over]{
+            over = k;
+            string a = "막대를 가리키면 값이 보입니다"; string b = "";
+            if [k > 100]{ b = app.probe2(k - 100); }
+            else{ if [k > 0]{ a = app.probe(k); } }
+            dis.setTxtContent("cInfo", a);
+            dis.setTxtContent("hInfo", b);
+        }
+        dis.waitF(1);
+    }
+}

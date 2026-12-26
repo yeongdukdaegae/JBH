@@ -1,0 +1,192 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use core call core;                 // C 엔진 (lib/core.c) 다리 — 파이썬이 jb.call("core.…") 로 부름
+Use python "lib/app.py" call app;   // 판정 · 복구 (lib/engine.py)
+
+// Rescue — 랜섬웨어 피해 폴더의 암호화 양상을 보고 · 파괴 정도를 검사하고 · 풀 수 있는 것을 새 폴더에 복구
+//   원본은 읽기만 함 · 화면은 JAW · 판정과 복구는 파이썬 · 바이트 계산은 C
+//   장면 둘: main = 이 파일 (목록 · 복구) · pattern = pattern.jb (파일 하나의 암호화 양상)
+int per = 8;          // 한 쪽에 보일 파일 수
+int page = 1;
+int busy = 0;         // 1 = 일하는 중
+var list call cellNow;  // 칸마다 지금 색 (바뀐 칸만 다시 칠함)
+
+func field(string id, float x, float w, string title, string hint){
+    dis.setText([x - w / 2, 300], title, id + "T", 14, false, "#8a93a3");
+    dis.setTextNudge(id + "T", "left");
+    can.setInputBox([x, 272], [w, 30], id, hint, "#262a33");
+    dis.setText([x, 272], "", id, 15, false, "#e6e9ef");
+}
+func button(string id, float x, float y, float w, string label, string color){
+    dis.setObject([x, y], id, [w, 34], color);
+    dis.setText([x, y], label, id + "T", 16, false, "#ffffff");
+    can.setasButton(id);
+}
+func say(string t, string color){
+    dis.setTxtContent("status", t);
+    dis.setObjColor("status", color);
+}
+func show(){          // 표 한 쪽을 다시 그림
+    var compound call rows = app.rows(page, per);
+    int i = 1;
+    loop [i <= per]{
+        string nm = ""; string st = ""; string sc = "#ffffff"; string rs = ""; string rc = "#ffffff"; string why = "";
+        var compound call cells = [];
+        if [i <= rows.length]{
+            var compound call r = rows[i];
+            nm = r[1]; st = r[2]; sc = r[3]; rs = r[4]; rc = r[5]; cells = r[6]; why = r[7];
+        }
+        dis.setTxtContent("nm" + i, nm);
+        dis.setTxtContent("st" + i, st);
+        dis.setObjColor("st" + i, sc);
+        dis.setTxtContent("rs" + i, rs);
+        dis.setObjColor("rs" + i, rc);
+        dis.setTxtContent("why" + i, why);
+        int k = 1;
+        loop [k <= 48]{
+            string c = "#23262e";
+            if [k <= cells.length]{ c = cells[k]; }
+            if [cellNow[(i - 1) * 48 + k] != c]{
+                dis.setObjColor("m" + i + "_" + k, c);
+                cellNow[(i - 1) * 48 + k] = c;
+            }
+            k += 1;
+        }
+        i += 1;
+    }
+    var compound call ls = app.lines(7);
+    i = 1;
+    loop [i <= 7]{
+        string t = ls[i];
+        dis.setTxtContent("ln" + i, t);
+        i += 1;
+    }
+    dis.setTxtContent("pg", "" + page + " / " + app.pages(per));
+}
+func open(int n){         // n 번째 파일의 암호화 양상 화면으로
+    if [app.pick(n) == 1]{ can.sendtoScene("pattern"); }
+    else{ say("먼저 폴더를 검사해 주세요", "#ff8f8f"); }
+}
+func begin(string err){   // 일을 시작함 (err 가 있으면 그것만 보임)
+    if [err == ""]{ busy = 1; page = 1; say("시작합니다 …", "#d7dbe3"); }
+    else{ say(err, "#ff8f8f"); }
+}
+
+run {
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1b1e24");
+    can.setUpScene();
+    can.nameScene("main");
+    can.setScene("pattern");
+    dis.disableScreenScale();
+    dis.setText([-620, 335], "Rescue", "title", 26, false, "#ffffff");
+    dis.setTextNudge("title", "left");
+    dis.setText([-510, 332], "랜섬웨어 피해 파일 — 암호화 양상 · 파괴 검사 · 복구  (원본은 읽기만 합니다)", "sub", 15, false, "#8a93a3");
+    dis.setTextNudge("sub", "left");
+
+    field("root", -470, 300, "검사할 폴더", "당한 파일이 있는 폴더");
+    field("orig", -155, 300, "온전한 원본 폴더 (선택)", "백업 · 메일 첨부에서 찾은 것");
+    field("keys", 145, 270, "키 파일 (선택)", "keys.txt");
+    field("out", 455, 320, "결과를 담을 새 폴더", "다른 디스크를 권함");
+    button("bScan", -565, 226, 110, "검사", "#2f5fb8");
+    button("bRec", -445, 226, 110, "복구", "#2e8b62");
+    button("bPat", -310, 226, 140, "암호화 양상", "#7a4fc0");
+    button("bDemo", -150, 226, 160, "연습 표본 만들기", "#4a5160");
+    dis.setObject([280, 236], "barBg", [680, 8], "#2b303a");
+    dis.setObject([-60, 236], "bar", [1, 8], "#5b8def");
+    dis.setObjNudge("bar", "left");
+    dis.setText([-60, 217], "폴더를 적고 「검사」 를 누르세요. 처음이면 「연습 표본 만들기」", "status", 15, false, "#d7dbe3");
+    dis.setTextNudge("status", "left");
+
+    // ── 표 (줄을 누르면 그 파일의 양상 화면) ──
+    dis.setObject([0, 17], "table", [1256, 352], "#1b1e24");
+    can.setasButton("table");
+    dis.setObject([0, 1000], "hover", [1256, 42], "#262b35");
+    int i = 1;
+    loop [i <= per]{
+        float y = 178 - (i - 1) * 44;
+        dis.setText([-620, y], "", "nm" + i, 16, false, "#e6e9ef");
+        dis.setTextNudge("nm" + i, "left");
+        dis.setText([-620, y - 18], "", "why" + i, 12, false, "#97a0b0");
+        dis.setTextNudge("why" + i, "left");
+        dis.setText([370, y], "", "st" + i, 15, false, "#ffffff");
+        dis.setTextNudge("st" + i, "left");
+        dis.setText([500, y], "", "rs" + i, 15, false, "#ffffff");
+        dis.setTextNudge("rs" + i, "left");
+        int k = 1;
+        loop [k <= 48]{
+            dis.setObject([-315 + k * 13.6, y], "m" + i + "_" + k, [12.6, 14], "#23262e");
+            cellNow.add("#23262e");
+            k += 1;
+        }
+        i += 1;
+    }
+    // ── 색 뜻 · 쪽 ──
+    var list call lc = ["#ff5d6c", "#5b8def", "#2fa36f", "#5a5364"];
+    var list call lt = ["난수 같음 (암호화 의심)", "압축 자료", "글 · 그 밖의 자료", "한 값으로 덮임"];
+    var list call lx = [-610, -420, -315, -175];
+    i = 1;
+    loop [i <= 4]{
+        dis.setObject([lx[i], -180], "lg" + i, [12, 12], lc[i]);
+        dis.setText([lx[i] + 12, -180], lt[i], "lgT" + i, 13, false, "#8a93a3");
+        dis.setTextNudge("lgT" + i, "left");
+        i += 1;
+    }
+    dis.setText([20, -180], "줄을 누르면 그 파일의 암호화 양상을 자세히 봅니다", "tip", 13, false, "#8a93a3");
+    dis.setTextNudge("tip", "left");
+    button("bPrev", 480, -180, 40, "◀", "#343a46");
+    button("bNext", 600, -180, 40, "▶", "#343a46");
+    dis.setText([540, -180], "1 / 1", "pg", 14, false, "#d7dbe3");
+    // ── 양상 ──
+    dis.setObject([0, -275], "panel", [1250, 146], "#22262e");
+    dis.setObjLayer("panel", -1);
+    i = 1;
+    loop [i <= 7]{
+        dis.setText([-610, -216 - (i - 1) * 20], "", "ln" + i, 14, false, "#d7dbe3");
+        dis.setTextNudge("ln" + i, "left");
+        i += 1;
+    }
+
+    loop {
+        if [busy == 1]{
+            var compound call s = app.step();
+            float p = s[2];
+            string now = s[3];
+            string err = s[4];
+            busy = s[1];
+            dis.setObjScale("bar", [1 + 679 * p, 8]);
+            if [err != ""]{ say(err, "#ff8f8f"); }
+            else{ say(now, "#d7dbe3"); }
+            if [can.obj.bRec.IsButtonClicked]{ app.skip(); }
+            if [busy == 0]{ show(); }
+        } else{
+            if [can.obj.bScan.IsButtonClicked]{ begin(app.scan(can.input.root.text, can.input.orig.text, can.input.keys.text)); }
+            if [can.obj.bRec.IsButtonClicked]{ begin(app.recover(can.input.out.text)); }
+            if [can.obj.bDemo.IsButtonClicked]{
+                var compound call d = app.demo();
+                string e = d[4];
+                if [e == ""]{
+                    can.setInputText("root", d[1]);
+                    can.setInputText("orig", d[2]);
+                    can.setInputText("out", d[3]);
+                    can.setInputText("keys", "");
+                    say("연습 표본을 만들었습니다 — 「검사」 다음 「복구」 를 눌러 보세요", "#ffd166");
+                } else{ say(e, "#ff8f8f"); }
+            }
+            if [can.obj.bPat.IsButtonClicked]{ open((page - 1) * per + 1); }
+            if [can.obj.table.isMouseTouched] and [app.count() > 0]{
+                int line = floor((193 - can.MouseY) / 44) + 1;
+                if [line >= 1] and [line <= per]{
+                    dis.setObjPos("hover", [0, 171 - (line - 1) * 44]);
+                    if [can.obj.table.IsButtonClicked]{ open((page - 1) * per + line); }
+                }
+            } else{ dis.setObjPos("hover", [0, 1000]); }
+            if [can.obj.bPrev.IsButtonClicked] and [page > 1]{ page -= 1; show(); }
+            if [can.obj.bNext.IsButtonClicked] and [page < app.pages(per)]{ page += 1; show(); }
+        }
+        dis.waitF(1);
+    }
+}

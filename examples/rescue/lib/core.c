@@ -1,0 +1,633 @@
+/* core.c — Rescue 의 C 엔진: 바이트 분석 · 복호화 · 약한 키 찾기
+ *   · 원본 파일은 읽기 전용으로만 엶 · 쓰는 파일은 늘 새로 만듦 (이미 있으면 실패 · "wbx")
+ *   · JB_EXPORT 함수는 글자 · 숫자만 주고받음 → JAW (lib/core.jbl) 와 명령줄 (lib/native.py 의 ctypes) 이 같은 파일을 씀
+ *   · 여기에는 "암호화" 함수가 없음 (블록 암호는 푸는 쪽만 · 흐름 암호는 원래 앞뒤가 같음)
+ */
+#include "jdh.h"
+#include <math.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#endif
+
+typedef unsigned char u8;
+typedef uint32_t u32;
+typedef uint64_t u64;
+
+/* ── 파일 (UTF-8 경로 · 2 GB 넘는 파일) ── */
+static FILE *fopen8(const char *path, const char *mode) {
+#ifdef _WIN32
+    wchar_t w[4096], m[8]; int i;
+    if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 4096)) return NULL;
+    for (i = 0; mode[i] && i < 7; i++) m[i] = (wchar_t)mode[i];
+    m[i] = 0;
+    return _wfopen(w, m);
+#else
+    return fopen(path, mode);
+#endif
+}
+static int seek8(FILE *f, double off) {
+#ifdef _WIN32
+    return _fseeki64(f, (long long)off, SEEK_SET);
+#else
+    return fseeko(f, (off_t)off, SEEK_SET);
+#endif
+}
+static void remove8(const char *path) {
+#ifdef _WIN32
+    wchar_t w[4096];
+    if (MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 4096)) _wremove(w);
+#else
+    remove(path);
+#endif
+}
+
+/* ── 돌려줄 글자 (다음 호출까지 유효 · 엔진이 바로 복사) ── */
+#if defined(_MSC_VER)
+#define TLS __declspec(thread)      /* 명령줄 판은 씨앗 찾기를 여러 스레드로 나눠 부름 → 작업 자리는 스레드마다 따로 */
+#else
+#define TLS __thread
+#endif
+static TLS char *g_out; static TLS size_t g_len, g_cap;
+static void o_reset(void) { g_len = 0; if (g_out) g_out[0] = 0; }
+static void o_add(const char *fmt, ...) {
+    va_list ap; int n;
+    va_start(ap, fmt); n = vsnprintf(NULL, 0, fmt, ap); va_end(ap);
+    if (n < 0) return;
+    if (g_len + (size_t)n + 1 > g_cap) {
+        size_t c = (g_len + (size_t)n + 1) * 2 + 256; char *p = realloc(g_out, c);
+        if (!p) return;
+        g_out = p; g_cap = c;
+    }
+    va_start(ap, fmt); vsnprintf(g_out + g_len, g_cap - g_len, fmt, ap); va_end(ap);
+    g_len += (size_t)n;
+}
+static const char *o_done(void) { return g_out ? g_out : ""; }
+static const char *o_err(const char *m) { o_reset(); o_add("{\"error\":\"%s\"}", m); return o_done(); }
+static void o_hex(const u8 *b, int n) { int i; for (i = 0; i < n; i++) o_add("%02x", b[i]); }
+static int hexv(int c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+static int unhex(const char *s, u8 *out, int max) {   /* 바이트 수 · 틀리면 -1 */
+    int n = 0;
+    while (s[0] && s[1]) {
+        int a = hexv(s[0]), b = hexv(s[1]);
+        if (a < 0 || b < 0 || n >= max) return -1;
+        out[n++] = (u8)(a << 4 | b); s += 2;
+    }
+    return *s ? -1 : n;
+}
+
+/* ── 1. 칸 분석 ──
+ *   Z 모두 0 · C 한 값으로 덮임 · T 글 · R 난수 같음 (암호화 · 난수 덮어쓰기 · 잘 눌린 압축) · H 치우친 고엔트로피 (압축) · D 구조 있는 자료 · S 너무 짧음 */
+static char classify(const u8 *b, int n, double *ent) {
+    u32 c[256]; int i, ctrl = 0; double h = 0, sq = 0, chi, x;
+    memset(c, 0, sizeof c); *ent = 0;
+    if (n <= 0) return 'S';
+    for (i = 0; i < n; i++) c[b[i]]++;
+    if (c[b[0]] == (u32)n) return b[0] ? 'C' : 'Z';
+    for (i = 0; i < 256; i++) if (c[i]) {
+        x = (double)c[i]; h -= x / n * log2(x / n); sq += x * x;
+        if ((i < 32 && i != 9 && i != 10 && i != 12 && i != 13) || i == 127) ctrl += (int)c[i];
+    }
+    *ent = h;
+    if (n < 128) return 'S';
+    if (!ctrl) return 'T';
+    chi = sq * 256.0 / n - n;                       /* 자유도 255 → 평균 255 · 표준편차 약 22.6 */
+    if (n >= 256 && chi > 153 && chi < 357) return 'R';
+    if (h > (n >= 2048 ? 7.4 : 7.1)) return 'H';
+    return 'D';
+}
+/* off 부터 len 바이트를 unit 바이트 칸으로 → {"rle":"R12Z3","ent":평균 엔트로피,"units":15} */
+JB_EXPORT const char *rc_scan(const char *path, double off, double len, int unit) {
+    FILE *f; u8 *b; double sum = 0, e; long units = 0, run = 0; char last = 0;
+    if (unit < 256 || unit > 1 << 20) return o_err("unit");
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc((size_t)unit))) { fclose(f); return o_err("memory"); }
+    o_reset(); o_add("{\"rle\":\"");
+    if (!seek8(f, off)) while (len > 0) {
+        size_t want = len < unit ? (size_t)len : (size_t)unit, got = fread(b, 1, want, f); char k;
+        if (!got) break;
+        k = classify(b, (int)got, &e); sum += e; units++; len -= (double)got;
+        if (k == last) run++;
+        else { if (last) o_add("%c%ld", last, run); last = k; run = 1; }
+        if (got < want) break;
+    }
+    if (last) o_add("%c%ld", last, run);
+    o_add("\",\"ent\":%.4f,\"units\":%ld}", units ? sum / units : 0, units);
+    free(b); fclose(f);
+    return o_done();
+}
+
+/* 바이트 값마다의 개수 → {"n":읽은 바이트,"h":[256 개]} */
+JB_EXPORT const char *rc_hist(const char *path, double off, double len) {
+    static TLS u8 b[65536]; double c[256] = {0}, n = 0; FILE *f; int i;
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!seek8(f, off)) while (len > 0) {
+        size_t want = len < sizeof b ? (size_t)len : sizeof b, got = fread(b, 1, want, f), k;
+        for (k = 0; k < got; k++) c[b[k]]++;
+        n += (double)got; len -= (double)got;
+        if (got < want) break;
+    }
+    fclose(f);
+    o_reset(); o_add("{\"n\":%.0f,\"h\":[", n);
+    for (i = 0; i < 256; i++) o_add(i ? ",%.0f" : "%.0f", c[i]);
+    o_add("]}");
+    return o_done();
+}
+
+/* 파일을 parts 칸으로 나눈 곡선 → {"n":[읽은 바이트 …],"ent":[엔트로피 …],"chi":[카이제곱 …]} · 칸마다 앞 256 KB 까지만 읽음 */
+JB_EXPORT const char *rc_curve(const char *path, double size, int parts) {
+    enum { MAXP = 256, CAP = 1 << 18 };
+    static TLS double pn[MAXP], pe[MAXP], pc[MAXP]; FILE *f; u8 *b; int i, k;
+    if (parts < 1 || parts > MAXP) return o_err("parts");
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc(CAP))) { fclose(f); return o_err("memory"); }
+    for (i = 0; i < parts; i++) {
+        double a = floor(size * i / parts), z = floor(size * (i + 1) / parts), h = 0, sq = 0; u32 c[256] = {0}; size_t n, j;
+        n = z - a > CAP ? CAP : (size_t)(z - a);
+        n = seek8(f, a) ? 0 : fread(b, 1, n, f);
+        for (j = 0; j < n; j++) c[b[j]]++;
+        for (k = 0; k < 256; k++) if (c[k]) { double x = (double)c[k]; h -= x / n * log2(x / n); sq += x * x; }
+        pn[i] = (double)n; pe[i] = h; pc[i] = n ? sq * 256.0 / n - n : 0;
+    }
+    free(b); fclose(f);
+    o_reset();
+    o_add("{\"n\":["); for (i = 0; i < parts; i++) o_add(i ? ",%.0f" : "%.0f", pn[i]);
+    o_add("],\"ent\":["); for (i = 0; i < parts; i++) o_add(i ? ",%.4f" : "%.4f", pe[i]);
+    o_add("],\"chi\":["); for (i = 0; i < parts; i++) o_add(i ? ",%.1f" : "%.1f", pc[i]);
+    o_add("]}");
+    return o_done();
+}
+
+/* 같은 16바이트 블록이 되풀이되는지 (ECB 의 흔적) → {"blocks":n,"dup":m} · 한 값으로만 된 블록은 빼고 셈 */
+static int cmp16(const void *a, const void *b) { return memcmp(a, b, 16); }
+JB_EXPORT const char *rc_dup16(const char *path, double off, double len) {
+    FILE *f; u8 *b; size_t n, i, k = 0, dup = 0;
+    if (len > 8 * 1024 * 1024) len = 8 * 1024 * 1024;
+    if (len < 32) { o_reset(); o_add("{\"blocks\":0,\"dup\":0}"); return o_done(); }
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc((size_t)len))) { fclose(f); return o_err("memory"); }
+    n = seek8(f, off) ? 0 : fread(b, 1, (size_t)len, f) / 16; fclose(f);
+    for (i = 0; i < n; i++) {
+        int j; for (j = 1; j < 16 && b[i * 16 + j] == b[i * 16]; j++) {}
+        if (j < 16) { if (k != i) memcpy(b + k * 16, b + i * 16, 16); k++; }
+    }
+    qsort(b, k, 16, cmp16);
+    for (i = 1; i < k; i++) if (!memcmp(b + i * 16, b + (i - 1) * 16, 16)) dup++;
+    free(b); o_reset(); o_add("{\"blocks\":%lu,\"dup\":%lu}", (unsigned long)k, (unsigned long)dup);
+    return o_done();
+}
+
+/* ── 2. 되풀이 XOR ──
+ *   b[i] == b[i + p] 인 비율은 p 가 열쇠 길이의 배수일 때 튐 → {"rates":[p=1 …]} */
+JB_EXPORT const char *rc_xor_period(const char *path, double off, double len, int maxp) {
+    FILE *f; u8 *b; size_t n, i; int p;
+    if (len > 65536) len = 65536;
+    if (maxp < 1 || maxp > 4096) return o_err("maxp");
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc((size_t)(len > 1 ? len : 1)))) { fclose(f); return o_err("memory"); }
+    n = seek8(f, off) || len < 1 ? 0 : fread(b, 1, (size_t)len, f); fclose(f);
+    o_reset(); o_add("{\"n\":%lu,\"rates\":[", (unsigned long)n);
+    for (p = 1; p <= maxp && (size_t)p * 4 <= n; p++) {
+        u32 hit = 0; for (i = 0; i + (size_t)p < n; i++) hit += b[i] == b[i + p];
+        o_add(p > 1 ? ",%.5f" : "%.5f", (double)hit / (double)(n - (size_t)p));
+    }
+    o_add("]}"); free(b);
+    return o_done();
+}
+/* 열쇠 자리마다 가장 많은 바이트가 원래 plain (보통 00 이나 빈칸) 이었다고 보고 열쇠를 만듦 · 자리 = 파일 위치 % period */
+JB_EXPORT const char *rc_xor_key(const char *path, double off, double len, int period, int plain) {
+    FILE *f; u32 (*h)[256]; u8 b[65536]; size_t got, i; u64 pos = (u64)off; int j, k;
+    if (period < 1 || period > 4096) return o_err("period");
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(h = calloc((size_t)period, sizeof *h))) { fclose(f); return o_err("memory"); }
+    if (!seek8(f, off)) while (len > 0 && (got = fread(b, 1, len < sizeof b ? (size_t)len : sizeof b, f)) > 0) {
+        for (i = 0; i < got; i++, pos++) h[pos % (u64)period][b[i]]++;
+        len -= (double)got;
+    }
+    fclose(f); o_reset();
+    for (j = 0; j < period; j++) {
+        int best = 0; for (k = 1; k < 256; k++) if (h[j][k] > h[j][best]) best = k;
+        o_add("%02x", (best ^ plain) & 255);
+    }
+    free(h);
+    return o_done();
+}
+
+/* period 바이트마다 앞 width 바이트만 같은 흐름과 XOR 된 꼴 (Black Basta 의 공개된 약점: 64 / 192)
+ *   잠기지 않은 자리의 바이트 분포를 본으로, 자리마다 가장 그럴듯한 열쇠를 고름 → {"key":"…","gain":[1 등과 2 등의 차 (로그 가능도) …]} */
+JB_EXPORT const char *rc_weave(const char *path, double off, double len, int width, int period) {
+    FILE *f; u32 (*h)[256]; static TLS u8 b[65536]; double lp[256], pl[256] = {0}, all = 0; size_t got, i; u64 pos = 0; int j, k, v;
+    if (width < 1 || width >= period || width > 256 || period > 4096) return o_err("args");
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(h = calloc((size_t)width, sizeof *h))) { fclose(f); return o_err("memory"); }
+    if (!seek8(f, off)) while (len > 0 && (got = fread(b, 1, len < sizeof b ? (size_t)len : sizeof b, f)) > 0) {
+        for (i = 0; i < got; i++, pos++) { int q = (int)(pos % (u64)period); if (q < width) h[q][b[i]]++; else { pl[b[i]]++; all++; } }
+        len -= (double)got;
+    }
+    fclose(f);
+    for (v = 0; v < 256; v++) lp[v] = log((pl[v] + 0.5) / (all + 128));
+    o_reset(); o_add("{\"key\":\"");
+    {   double gain[256];
+        for (j = 0; j < width; j++) {
+            double a = -1e300, z = -1e300; int best = 0;
+            for (k = 0; k < 256; k++) {
+                double s = 0; for (v = 0; v < 256; v++) if (h[j][v]) s += h[j][v] * lp[v ^ k];
+                if (s > a) { z = a; a = s; best = k; } else if (s > z) z = s;
+            }
+            gain[j] = a - z; o_add("%02x", best);
+        }
+        o_add("\",\"gain\":["); for (j = 0; j < width; j++) o_add(j ? ",%.1f" : "%.1f", gain[j]);
+    }
+    o_add("]}"); free(h);
+    return o_done();
+}
+
+/* ── 3. 암호 (AES · ChaCha20 · Salsa20 · RC4 · XOR) ── */
+static u8 SB[256], IS[256]; static u32 TE[256], TD[256]; static int g_tab;
+static u8 xt(u8 a) { return (u8)(a << 1 ^ (a & 0x80 ? 0x1b : 0)); }
+static u32 rol(u32 v, int n) { return v << n | v >> (32 - n); }
+static u32 ror(u32 v, int n) { return v >> n | v << (32 - n); }
+static u32 be32(const u8 *p) { return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]; }
+static u32 le32(const u8 *p) { return (u32)p[3] << 24 | (u32)p[2] << 16 | (u32)p[1] << 8 | p[0]; }
+static void pbe32(u8 *p, u32 v) { p[0] = (u8)(v >> 24); p[1] = (u8)(v >> 16); p[2] = (u8)(v >> 8); p[3] = (u8)v; }
+static void ple32(u8 *p, u32 v) { p[3] = (u8)(v >> 24); p[2] = (u8)(v >> 16); p[1] = (u8)(v >> 8); p[0] = (u8)v; }
+static void aes_tables(void) {
+    u8 p = 1, q = 1; int i;
+    if (g_tab) return;
+    do {   /* p 는 3 의 거듭제곱 · q 는 그 역원 */
+        u8 x;
+        p = (u8)(p ^ xt(p));
+        q ^= (u8)(q << 1); q ^= (u8)(q << 2); q ^= (u8)(q << 4); if (q & 0x80) q ^= 0x09;
+        x = (u8)(q ^ (u8)(q << 1 | q >> 7) ^ (u8)(q << 2 | q >> 6) ^ (u8)(q << 3 | q >> 5) ^ (u8)(q << 4 | q >> 4) ^ 0x63);
+        SB[p] = x; IS[x] = p;
+    } while (p != 1);
+    SB[0] = 0x63; IS[0x63] = 0;
+    for (i = 0; i < 256; i++) {
+        u8 s = SB[i], s2 = xt(s), v = IS[i], v2 = xt(v), v4 = xt(v2), v8 = xt(v4);
+        TE[i] = (u32)s2 << 24 | (u32)s << 16 | (u32)s << 8 | (u8)(s2 ^ s);
+        TD[i] = (u32)(u8)(v8 ^ v4 ^ v2) << 24 | (u32)(u8)(v8 ^ v) << 16 | (u32)(u8)(v8 ^ v4 ^ v) << 8 | (u8)(v8 ^ v2 ^ v);
+    }
+    g_tab = 1;
+}
+static u32 subw(u32 w) { return (u32)SB[w >> 24] << 24 | (u32)SB[w >> 16 & 255] << 16 | (u32)SB[w >> 8 & 255] << 8 | SB[w & 255]; }
+typedef struct { u32 e[60], d[60]; int r; } Aes;
+static void aes_key(Aes *a, const u8 *k, int kn, int dec) {
+    int nk = kn / 4, n, i; u32 rc = 1;
+    aes_tables(); a->r = nk + 6; n = 4 * (a->r + 1);
+    for (i = 0; i < nk; i++) a->e[i] = be32(k + 4 * i);
+    for (; i < n; i++) {
+        u32 t = a->e[i - 1];
+        if (i % nk == 0) { t = subw(rol(t, 8)) ^ rc << 24; rc = xt((u8)rc); }
+        else if (nk > 6 && i % nk == 4) t = subw(t);
+        a->e[i] = a->e[i - nk] ^ t;
+    }
+    if (!dec) return;
+    for (i = 0; i < n; i++) {   /* 거꾸로 푸는 열쇠 */
+        u32 w = a->e[4 * (a->r - i / 4) + i % 4];
+        if (i >= 4 && i < n - 4) w = TD[SB[w >> 24]] ^ ror(TD[SB[w >> 16 & 255]], 8) ^ ror(TD[SB[w >> 8 & 255]], 16) ^ ror(TD[SB[w & 255]], 24);
+        a->d[i] = w;
+    }
+}
+static void aes_enc(const Aes *a, const u8 *in, u8 *out) {   /* CTR · CFB · OFB 의 흐름을 만드는 데만 씀 */
+    u32 s[4], t[4]; int i, r; const u32 *k = a->e;
+    for (i = 0; i < 4; i++) s[i] = be32(in + 4 * i) ^ k[i];
+    for (r = 1; r < a->r; r++) {
+        k += 4;
+        for (i = 0; i < 4; i++) t[i] = TE[s[i] >> 24] ^ ror(TE[s[(i + 1) & 3] >> 16 & 255], 8) ^ ror(TE[s[(i + 2) & 3] >> 8 & 255], 16) ^ ror(TE[s[(i + 3) & 3] & 255], 24) ^ k[i];
+        memcpy(s, t, sizeof s);
+    }
+    k += 4;
+    for (i = 0; i < 4; i++) pbe32(out + 4 * i, ((u32)SB[s[i] >> 24] << 24 | (u32)SB[s[(i + 1) & 3] >> 16 & 255] << 16 | (u32)SB[s[(i + 2) & 3] >> 8 & 255] << 8 | SB[s[(i + 3) & 3] & 255]) ^ k[i]);
+}
+static void aes_dec(const Aes *a, const u8 *in, u8 *out) {
+    u32 s[4], t[4]; int i, r; const u32 *k = a->d;
+    for (i = 0; i < 4; i++) s[i] = be32(in + 4 * i) ^ k[i];
+    for (r = 1; r < a->r; r++) {
+        k += 4;
+        for (i = 0; i < 4; i++) t[i] = TD[s[i] >> 24] ^ ror(TD[s[(i + 3) & 3] >> 16 & 255], 8) ^ ror(TD[s[(i + 2) & 3] >> 8 & 255], 16) ^ ror(TD[s[(i + 1) & 3] & 255], 24) ^ k[i];
+        memcpy(s, t, sizeof s);
+    }
+    k += 4;
+    for (i = 0; i < 4; i++) pbe32(out + 4 * i, ((u32)IS[s[i] >> 24] << 24 | (u32)IS[s[(i + 3) & 3] >> 16 & 255] << 16 | (u32)IS[s[(i + 2) & 3] >> 8 & 255] << 8 | IS[s[(i + 1) & 3] & 255]) ^ k[i]);
+}
+/* ChaCha20 · Salsa20 (20 라운드) 한 블록 */
+#define CQ(a, b, c, d) x[a] += x[b]; x[d] = rol(x[d] ^ x[a], 16); x[c] += x[d]; x[b] = rol(x[b] ^ x[c], 12); x[a] += x[b]; x[d] = rol(x[d] ^ x[a], 8); x[c] += x[d]; x[b] = rol(x[b] ^ x[c], 7);
+#define SQ(a, b, c, d) x[b] ^= rol(x[a] + x[d], 7); x[c] ^= rol(x[b] + x[a], 9); x[d] ^= rol(x[c] + x[b], 13); x[a] ^= rol(x[d] + x[c], 18);
+static void cc_block(const u32 *s, int salsa, u8 *out) {
+    u32 x[16]; int i; memcpy(x, s, sizeof x);
+    for (i = 0; i < 10; i++) {
+        if (salsa) { SQ(0, 4, 8, 12) SQ(5, 9, 13, 1) SQ(10, 14, 2, 6) SQ(15, 3, 7, 11) SQ(0, 1, 2, 3) SQ(5, 6, 7, 4) SQ(10, 11, 8, 9) SQ(15, 12, 13, 14) }
+        else { CQ(0, 4, 8, 12) CQ(1, 5, 9, 13) CQ(2, 6, 10, 14) CQ(3, 7, 11, 15) CQ(0, 5, 10, 15) CQ(1, 6, 11, 12) CQ(2, 7, 8, 13) CQ(3, 4, 9, 14) }
+    }
+    for (i = 0; i < 16; i++) ple32(out + 4 * i, x[i] + s[i]);
+}
+
+enum { A_ECB, A_CBC, A_CFB, A_OFB, A_CTR, A_CHACHA, A_SALSA, A_RC4, A_XOR };
+typedef struct {
+    int alg; Aes a; u8 iv0[16], iv[16]; u32 st[16]; int base1, le;   /* base1: ChaCha20 의 세는 수가 1 부터 · le: CTR 의 세는 수가 앞 바이트부터 (LibTomCrypt) */
+    u8 key[4096]; int kn; u8 S[256]; u8 ri, rj; u64 pos; u8 ks[64]; u64 ksn;
+} Ctx;
+static void ctx_restart(Ctx *c) {
+    int i; u8 j = 0;
+    memcpy(c->iv, c->iv0, 16); c->pos = 0; c->ksn = ~(u64)0;
+    if (c->alg == A_RC4) {
+        for (i = 0; i < 256; i++) c->S[i] = (u8)i;
+        for (i = 0; i < 256; i++) { u8 t = c->S[i]; j = (u8)(j + t + c->key[i % c->kn]); c->S[i] = c->S[j]; c->S[j] = t; }
+        c->ri = c->rj = 0;
+    }
+}
+static int ctx_init(Ctx *c, const char *alg, const u8 *key, int kn, const u8 *iv, int ivn) {
+    static const char *N[] = {"aes-ecb", "aes-cbc", "aes-cfb", "aes-ofb", "aes-ctr", "chacha20", "salsa20", "rc4", "xor"};
+    int i; memset(c, 0, sizeof *c); c->alg = -1;
+    if (!strcmp(alg, "chacha20-1")) { alg = "chacha20"; c->base1 = 1; }
+    if (!strcmp(alg, "aes-ctr-le")) { alg = "aes-ctr"; c->le = 1; }
+    for (i = 0; i < 9; i++) if (!strcmp(alg, N[i])) c->alg = i;
+    if (c->alg < 0 || kn < 1 || kn > (int)sizeof c->key || ivn < 0 || ivn > 16) return 0;
+    memcpy(c->key, key, (size_t)kn); c->kn = kn;
+    if (c->alg <= A_CTR) {
+        if (kn != 16 && kn != 24 && kn != 32) return 0;
+        aes_key(&c->a, key, kn, c->alg == A_ECB || c->alg == A_CBC);
+        memcpy(c->iv0, iv, (size_t)ivn);
+    } else if (c->alg == A_CHACHA || c->alg == A_SALSA) {
+        const u8 *k2 = kn == 32 ? key + 16 : key; u8 nn[16] = {0};
+        const char *s = kn == 32 ? "expand 32-byte k" : "expand 16-byte k"; const u8 *sg = (const u8 *)s;
+        if (kn != 16 && kn != 32) return 0;
+        memcpy(nn, iv, (size_t)ivn);
+        if (c->alg == A_CHACHA) {
+            for (i = 0; i < 4; i++) { c->st[i] = le32(sg + 4 * i); c->st[4 + i] = le32(key + 4 * i); c->st[8 + i] = le32(k2 + 4 * i); }
+            if (ivn == 12) { c->st[13] = le32(nn); c->st[14] = le32(nn + 4); c->st[15] = le32(nn + 8); }          /* IETF */
+            else if (ivn == 16) for (i = 0; i < 4; i++) c->st[12 + i] = le32(nn + 4 * i);                         /* 세는 수까지 든 16바이트 */
+            else { c->st[14] = le32(nn); c->st[15] = le32(nn + 4); }                                              /* 처음 꼴 (8바이트) */
+        } else {
+            for (i = 0; i < 4; i++) { c->st[5 * i] = le32(sg + 4 * i); c->st[1 + i] = le32(key + 4 * i); c->st[11 + i] = le32(k2 + 4 * i); }
+            c->st[6] = le32(nn); c->st[7] = le32(nn + 4);
+            if (ivn == 16) { c->st[8] = le32(nn + 8); c->st[9] = le32(nn + 12); }
+        }
+    }
+    ctx_restart(c);
+    return 1;
+}
+/* n 바이트를 제자리에서 풂 · 블록 암호는 16 의 배수가 아닌 끝 조각을 그대로 둠 */
+static void ctx_run(Ctx *c, u8 *b, size_t n) {
+    size_t i; int j; u8 t[16], p[16];
+    if (c->alg == A_ECB || c->alg == A_CBC) {
+        for (i = 0; i + 16 <= n; i += 16) {
+            memcpy(t, b + i, 16); aes_dec(&c->a, t, p);
+            if (c->alg == A_CBC) { for (j = 0; j < 16; j++) p[j] ^= c->iv[j]; memcpy(c->iv, t, 16); }
+            memcpy(b + i, p, 16);
+        }
+    } else if (c->alg == A_CFB || c->alg == A_OFB) {
+        for (i = 0; i < n; i++, c->pos++) {
+            int k = (int)(c->pos & 15); u8 in = b[i];
+            if (!k) { aes_enc(&c->a, c->iv, c->ks); if (c->alg == A_OFB) memcpy(c->iv, c->ks, 16); }
+            b[i] = in ^ c->ks[k]; if (c->alg == A_CFB) c->iv[k] = in;
+        }
+    } else if (c->alg == A_RC4) {
+        for (i = 0; i < n; i++) { u8 a, d; a = c->S[++c->ri]; c->rj = (u8)(c->rj + a); d = c->S[c->rj]; c->S[c->ri] = d; c->S[c->rj] = a; b[i] ^= c->S[(u8)(a + d)]; }
+    } else if (c->alg == A_XOR) {
+        for (i = 0; i < n; i++, c->pos++) b[i] ^= c->key[c->pos % (u64)c->kn];
+    } else {
+        u64 bs = c->alg == A_CTR ? 16 : 64;
+        for (i = 0; i < n; i++, c->pos++) {
+            u64 q = c->pos / bs;
+            if (q != c->ksn) {
+                if (c->alg == A_CTR) {
+                    u64 add = q; memcpy(t, c->iv0, 16);
+                    for (j = 0; j < 16 && add; j++) { u8 *z = t + (c->le ? j : 15 - j); add += *z; *z = (u8)add; add >>= 8; }
+                    aes_enc(&c->a, t, c->ks);
+                } else {
+                    u32 s[16]; int lo = c->alg == A_CHACHA ? 12 : 8; u64 v; memcpy(s, c->st, sizeof s);
+                    v = (u64)s[lo] + q + (u64)c->base1; s[lo] = (u32)v;
+                    if (s[lo + 1] == 0 || c->alg == A_SALSA) s[lo + 1] += (u32)(v >> 32);
+                    cc_block(s, c->alg == A_SALSA, c->ks);
+                }
+                c->ksn = q;
+            }
+            b[i] ^= c->ks[c->pos % bs];
+        }
+    }
+}
+/* 짧은 조각 (16진수) 을 풀어 봄 — 열쇠가 맞는지 머리글로 확인할 때 */
+JB_EXPORT const char *rc_try(const char *alg, const char *key, const char *iv, const char *data) {
+    static TLS Ctx c; u8 k[4096], v[16], d[4096]; int kn = unhex(key, k, sizeof k), vn = unhex(iv, v, 16), n = unhex(data, d, sizeof d);
+    if (kn < 1 || vn < 0 || n < 0 || !ctx_init(&c, alg, k, kn, v, vn)) return "";
+    ctx_run(&c, d, (size_t)n); o_reset(); o_hex(d, n);
+    return o_done();
+}
+/* pool 의 자리마다 ivn 바이트를 IV 로 넣어 보고 머리글이 맞는 자리들 → [자리, …] (꼬리에 숨은 IV 찾기) */
+JB_EXPORT const char *rc_ivscan(const char *alg, const char *key, const char *pool, int ivn, const char *data, const char *mask, const char *val) {
+    static TLS Ctx c; u8 k[4096], p[4096], d0[64], d[64], m[64], w[64]; int i, j, hits = 0;
+    int kn = unhex(key, k, sizeof k), pn = unhex(pool, p, sizeof p), n = unhex(data, d0, 64), mn = unhex(mask, m, 64), wn = unhex(val, w, 64);
+    o_reset(); o_add("[");
+    if (kn > 0 && ivn >= 0 && ivn <= 16 && n >= mn && mn == wn && mn > 0) for (i = 0; i + ivn <= pn && hits < 16; i++) {
+        if (!ctx_init(&c, alg, k, kn, p + i, ivn)) break;
+        memcpy(d, d0, sizeof d); ctx_run(&c, d, (size_t)n);
+        for (j = 0; j < mn && !((d[j] ^ w[j]) & m[j]); j++) {}
+        if (j == mn) o_add(hits++ ? ",%d" : "%d", i);
+    }
+    o_add("]");
+    return o_done();
+}
+/* "가:나:다" → 가 · 나 를 옮기고 다 를 돌려줌 (JAW 가 부르는 C 함수는 인자 8 개까지라 묶어서 받음) · 틀리면 NULL */
+static const char *cut3(const char *s, char *a, size_t an, char *b, size_t bn) {
+    const char *p = strchr(s, ':'), *q = p ? strchr(p + 1, ':') : NULL;
+    if (!q || (size_t)(p - s) >= an || (size_t)(q - p - 1) >= bn) return NULL;
+    memcpy(a, s, (size_t)(p - s)); a[p - s] = 0;
+    memcpy(b, p + 1, (size_t)(q - p - 1)); b[q - p - 1] = 0;
+    return q + 1;
+}
+/* cipher = "알고리즘:키:IV" · in 의 [start, start + size) 를 out 으로 옮기며 ranges ("시작:길이,…" · in 기준 · 오름차순) 만 풂
+ *   cont = 1: 흐름이 구간 사이에 이어짐 · 0: 구간마다 처음부터 · 돌려주는 값 "" = 됨 · 아니면 이유 */
+JB_EXPORT const char *rc_decrypt(const char *in, const char *out, const char *cipher, const char *ranges, double start, double size, int cont) {
+    static TLS Ctx c; static TLS u8 b[1 << 20]; static TLS char key[8200]; char alg[16]; u8 k[4096], v[16]; FILE *f, *g; double pos = start, end = start + size;
+    const char *iv = cut3(cipher, alg, sizeof alg, key, sizeof key), *r = ranges, *err = "";
+    int kn = iv ? unhex(key, k, sizeof k) : -1, vn = iv ? unhex(iv, v, 16) : -1;
+    if (kn < 1 || vn < 0 || !ctx_init(&c, alg, k, kn, v, vn)) return "key";
+    if (!(f = fopen8(in, "rb"))) return "open";
+    if (!(g = fopen8(out, "wbx"))) { fclose(f); return "exists"; }
+    if (seek8(f, start)) err = "seek";
+    while (!*err && pos < end) {
+        double rs = end, re = end; int inr; char *q;
+        if (*r) { rs = strtod(r, &q); re = *q == ':' ? rs + strtod(q + 1, &q) : rs; if (re > end) re = end; if (rs > end) rs = end; }
+        if (*r && pos >= re) { r = strchr(r, ','); r = r ? r + 1 : ""; if (!cont) ctx_restart(&c); continue; }
+        inr = pos >= rs;
+        {
+            double left = (inr ? re : rs) - pos; size_t want = left < sizeof b ? (size_t)left : sizeof b, got = fread(b, 1, want, f);
+            if (got != want) { err = "read"; break; }
+            if (inr) ctx_run(&c, b, got);
+            if (fwrite(b, 1, got, g) != got) { err = "write"; break; }
+            pos += (double)got;
+        }
+    }
+    fclose(f); if (fclose(g) && !*err) err = "write";
+    if (*err) remove8(out);   /* 방금 우리가 만든 파일만 */
+    return err;
+}
+
+/* ── 4. 시각으로 만든 약한 키 ──
+ *   srand(time) 뒤 rand() 로 키를 만든 경우 시각 범위를 모두 해 봄 (Linux.Encoder.1 이 이 꼴)
+ *   gen: "glibc" · "msvc"   how: "byte" (rand() & 255) · "word" (rand() 4바이트 그대로) · 그 밖 = 글자표 (표[rand() % 길이])
+ *   rng = "gen:ivmode:how" · cipher = "알고리즘:키 길이:IV 길이"
+ *   ivmode: "after" 키 다음에 만듦 · "before" 키보다 먼저 · "given" = iv 그대로 */
+typedef struct { int ms; u32 x; u32 r[31]; int f, b; } Rng;
+static void rng_seed(Rng *g, u32 seed, int ms) {
+    int i; int64_t w;
+    g->ms = ms; g->x = seed;
+    if (ms) return;
+    w = (int32_t)(seed ? seed : 1); g->r[0] = (u32)w;
+    for (i = 1; i < 31; i++) { w = 16807 * w % 2147483647; if (w < 0) w += 2147483647; g->r[i] = (u32)w; }
+    g->f = 3; g->b = 0;
+    for (i = 0; i < 310; i++) { g->r[g->f] += g->r[g->b]; if (++g->f == 31) g->f = 0; if (++g->b == 31) g->b = 0; }
+}
+static u32 rng_next(Rng *g) {
+    u32 v;
+    if (g->ms) { g->x = g->x * 214013u + 2531011u; return g->x >> 16 & 0x7fff; }
+    v = g->r[g->f] += g->r[g->b]; if (++g->f == 31) g->f = 0; if (++g->b == 31) g->b = 0;
+    return v >> 1;
+}
+static void rng_fill(Rng *g, u8 *o, int n, const char *how, int hn) {
+    int i;
+    if (hn == -1) for (i = 0; i < n; i++) o[i] = (u8)rng_next(g);
+    else if (hn == -2) for (i = 0; i < n; i += 4) { u8 t[4]; ple32(t, rng_next(g)); memcpy(o + i, t, (size_t)(n - i < 4 ? n - i : 4)); }
+    else for (i = 0; i < n; i++) o[i] = (u8)how[rng_next(g) % (u32)hn];
+}
+JB_EXPORT const char *rc_seed(const char *rng, const char *cipher, const char *iv, const char *data, const char *mask, const char *val, double t0, double t1) {
+    static TLS Ctx c; u8 v[16] = {0}, k[32], d0[64], d[64], m[64], w[64]; char gen[8], ivmode[8], alg[16], kl[8]; Rng g; int j, hits = 0;
+    const char *how = cut3(rng, gen, sizeof gen, ivmode, sizeof ivmode), *vl = cut3(cipher, alg, sizeof alg, kl, sizeof kl);
+    int ms = how && !strcmp(gen, "msvc"), after = how && !strcmp(ivmode, "after"), before = how && !strcmp(ivmode, "before");
+    int kn = vl ? atoi(kl) : 0, ivn = vl ? atoi(vl) : -1, hn = !how ? 0 : !strcmp(how, "byte") ? -1 : !strcmp(how, "word") ? -2 : (int)strlen(how);
+    int n = unhex(data, d0, 64), mn = unhex(mask, m, 64), wn = unhex(val, w, 64); double t;
+    if (!hn || kn > 32 || kn < 1 || ivn < 0 || ivn > 16 || n < mn || mn != wn || mn < 1 || t0 < 0 || t1 > 4294967295.0) return o_err("args");
+    if (!after && !before && unhex(iv, v, 16) != ivn) return o_err("iv");
+    o_reset(); o_add("{\"hits\":[");
+    for (t = t0; t <= t1 && hits < 16; t += 1) {
+        rng_seed(&g, (u32)t, ms);
+        if (before) rng_fill(&g, v, ivn, how, hn);
+        rng_fill(&g, k, kn, how, hn);
+        if (after) rng_fill(&g, v, ivn, how, hn);
+        if (!ctx_init(&c, alg, k, kn, v, ivn)) break;
+        memcpy(d, d0, sizeof d); ctx_run(&c, d, (size_t)n);
+        for (j = 0; j < mn && !((d[j] ^ w[j]) & m[j]); j++) {}
+        if (j < mn) continue;
+        o_add("%s[%.0f,\"", hits++ ? "," : "", t); o_hex(k, kn); o_add("\",\""); o_hex(v, ivn); o_add("\"]");
+    }
+    o_add("]}");
+    return o_done();
+}
+
+/* 시각마다 만들어질 IV 가 헤더 · 꼬리 (pool) 어딘가에 그대로 적혀 있는지 → {"hits":[[시각, IV 가 난수열의 몇째 바이트, pool 의 몇째 바이트, "난수열 64 바이트"] …]}
+ *   16 바이트가 통째로 같으면 우연일 수 없음 → 원래 형식을 몰라도 됨 (Linux.Encoder 처럼 IV 를 파일에 적어 두는 것) */
+JB_EXPORT const char *rc_ivhunt(const char *rng, const char *pool, double t0, double t1) {
+    static TLS u8 p[8192], seen[8192]; u8 r[64]; Rng g; int n = unhex(pool, p, sizeof p), i, o, hits = 0, ms = !strncmp(rng, "msvc", 4), how = strstr(rng, "word") ? -2 : -1; double t;
+    if (n < 16 || t0 < 0 || t1 > 4294967295.0) return o_err("args");
+    memset(seen, 0, sizeof seen);
+    for (i = 0; i + 16 <= n; i++) { u32 k = (u32)p[i] << 8 | p[i + 1]; seen[k >> 3] |= (u8)(1 << (k & 7)); }
+    o_reset(); o_add("{\"hits\":[");
+    for (t = t0; t <= t1 && hits < 16; t += 1) {
+        rng_seed(&g, (u32)t, ms); rng_fill(&g, r, 64, "", how);
+        for (o = 0; o <= 48; o += 16) {
+            u32 k = (u32)r[o] << 8 | r[o + 1];
+            if (!(seen[k >> 3] >> (k & 7) & 1)) continue;
+            for (i = 0; i + 16 <= n; i++) if (!memcmp(p + i, r + o, 16)) {
+                o_add("%s[%.0f,%d,%d,\"", hits++ ? "," : "", t, o, i); o_hex(r, 64); o_add("\"]"); break;
+            }
+        }
+    }
+    o_add("]}");
+    return o_done();
+}
+
+/* 시각 씨앗 rand() 40 바이트 → LibTomCrypt 의 ChaCha20 난수기 (스레드마다 하나) → 파일마다 80 바이트 중 앞 48 = AES-256 키 + IV (Rhysida 의 공개된 약점)
+ *   data = 암호문 앞 64 바이트 · mask 가 비면 글인지로 가림 → {"hits":[[시각, 스레드, 몇째 파일, 세는 수 0 큰 끝 · 1 작은 끝 · -1 모름, "키", "IV"] …]} */
+static int texty(const Ctx *c0, const u8 *d0, int n) {
+    static TLS Ctx c; u8 d[64]; int i;
+    c = *c0; memcpy(d, d0, (size_t)n); ctx_run(&c, d, (size_t)n);
+    for (i = 0; i < n; i++) if ((d[i] < 32 && d[i] != 9 && d[i] != 10 && d[i] != 13) || d[i] == 127) return 0;
+    for (i = 0; i < n;) {                                            /* UTF-8 로 읽히는지 (끝에서 잘린 글자는 봐줌) */
+        int k = d[i] < 0x80 ? 0 : d[i] >= 0xc2 && d[i] < 0xe0 ? 1 : (d[i] & 0xf0) == 0xe0 ? 2 : d[i] >= 0xf0 && d[i] < 0xf5 ? 3 : -1;
+        if (k < 0) break;
+        for (i++; k > 0 && i < n && (d[i] & 0xc0) == 0x80; k--) i++;
+        if (k && i < n) { k = -1; }
+        if (k < 0) { i = -1; break; }
+    }
+    if (i >= n) return 1;
+    for (i = 0; i < n; i++) if (d[i] >= 128) { if (d[i] == 128 || d[i] == 255 || (i + 1 < n && d[i + 1] < 0x41)) return 0; i++; }      /* CP949: 두 바이트씩 */
+    return 1;
+}
+JB_EXPORT const char *rc_ltc(const char *rng, const char *data, const char *mask, const char *val, double t0, double t1, int threads, int files) {
+    static TLS Ctx c; static TLS u8 sd[40 * 256]; u8 d[64], m[64], w[64], ks[64 * 3], e[16]; Rng g; int hits = 0, th, k, j, le, ms = !strcmp(rng, "msvc");
+    int n = unhex(data, d, 64), mn = unhex(mask, m, 64), wn = unhex(val, w, 64); double t;
+    if (n < 16 || mn != wn || mn < 0 || threads < 1 || threads > 256 || files < 1 || files > 1 << 20 || t0 < 0 || t1 > 4294967295.0 || (!mn && n < 48)) return o_err("args");
+    if (mn > 16) mn = 16;
+    o_reset(); o_add("{\"hits\":[");
+    for (t = t1; t >= t0 && hits < 16; t -= 1) {                       /* 파일 시각에서 거꾸로 */
+        rng_seed(&g, (u32)t, ms); rng_fill(&g, sd, 40 * threads, "", -1);
+        for (th = 0; th < threads && hits < 16; th++) {
+            u32 st[16]; static const char sg[] = "expand 32-byte k"; u64 have = ~(u64)0; const u8 *s = sd + 40 * th;
+            for (j = 0; j < 4; j++) st[j] = le32((const u8 *)sg + 4 * j);
+            for (j = 0; j < 8; j++) st[4 + j] = le32(s + 4 * j);
+            st[13] = 0; st[14] = le32(s + 32); st[15] = le32(s + 36);
+            for (k = 0; k < files; k++) {
+                u64 at = (u64)80 * (u64)k, b = at / 64; const u8 *key; int o = (int)(at % 64), ok;
+                if (b != have) for (j = 0; j < 2; j++) { st[12] = (u32)(b + (u64)j); cc_block(st, 0, ks + 64 * j); }
+                have = b; key = ks + o;                                  /* o 는 16 의 배수 · 48 바이트가 두 블록 안에 듦 */
+                aes_key(&c.a, key, 32, 0); aes_enc(&c.a, key + 32, e);
+                if (mn) {
+                    for (j = 0; j < mn && !((d[j] ^ e[j] ^ w[j]) & m[j]); j++) {}
+                    if (j < mn) continue;
+                    o_add("%s[%.0f,%d,%d,-1,\"", hits++ ? "," : "", t, th, k); o_hex(key, 32); o_add("\",\""); o_hex(key + 32, 16); o_add("\"]");
+                } else {
+                    for (j = 0; j < 16; j++) { u8 x = d[j] ^ e[j]; if ((x < 32 && x != 9 && x != 10 && x != 13) || x == 127) break; }
+                    if (j < 16) continue;
+                    for (le = 0; le < 2; le++) {
+                        ctx_init(&c, le ? "aes-ctr-le" : "aes-ctr", key, 32, key + 32, 16); ok = texty(&c, d, n);
+                        if (!ok || hits >= 16) continue;
+                        o_add("%s[%.0f,%d,%d,%d,\"", hits++ ? "," : "", t, th, k, le); o_hex(key, 32); o_add("\",\""); o_hex(key + 32, 16); o_add("\"]");
+                    }
+                }
+            }
+        }
+    }
+    o_add("]}");
+    return o_done();
+}
+
+/* ── 5. 메모리 덤프에서 AES 키 찾기 ── 키를 펼친 표 (176 · 240 바이트) 는 규칙이 있어 난수와 구별됨 */
+static int sched_ok(const u8 *p, int kn, int bo) {   /* bo = 1: 워드가 리틀 엔디언으로 놓인 표 */
+    int nk = kn / 4, n = 4 * (nk + 7), i; u32 w[60], rc = 1;
+    for (i = 0; i < n; i++) {
+        u32 t;
+        w[i] = bo ? le32(p + 4 * i) : be32(p + 4 * i);
+        if (i < nk) continue;
+        t = w[i - 1];
+        if (i % nk == 0) { t = subw(rol(t, 8)) ^ rc << 24; rc = xt((u8)rc); } else if (nk > 6 && i % nk == 4) t = subw(t);
+        if (w[i] != (w[i - nk] ^ t)) return 0;
+    }
+    return 1;
+}
+JB_EXPORT const char *rc_keyfind(const char *path, double off, double len) {   /* len 은 64 MB 까지 · 구간이 240 바이트 겹치게 부를 것 */
+    FILE *f; u8 *b; size_t n, i; int hits = 0, bo, z, kn;
+    if (len > 67108864.0) len = 67108864.0;
+    if (len < 176) return "[]";
+    aes_tables();
+    if (!(f = fopen8(path, "rb"))) return "[]";
+    if (!(b = malloc((size_t)len))) { fclose(f); return "[]"; }
+    n = seek8(f, off) ? 0 : fread(b, 1, (size_t)len, f); fclose(f);
+    o_reset(); o_add("[");
+    for (i = 0; i + 176 <= n && hits < 64; i += 4) for (kn = 16; kn <= 32; kn += 16) {
+        if (i + (size_t)(kn == 16 ? 176 : 240) > n) continue;
+        for (bo = 0; bo < 2; bo++) {
+            if (!sched_ok(b + i, kn, bo)) continue;
+            o_add(hits++ ? ",\"" : "\"");
+            for (z = 0; z < kn; z++) o_add("%02x", b[i + (size_t)(bo ? (z & ~3) + 3 - (z & 3) : z)]);
+            o_add("\""); break;
+        }
+    }
+    o_add("]"); free(b);
+    return o_done();
+}
