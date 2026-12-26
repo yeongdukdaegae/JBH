@@ -1,0 +1,17 @@
+{
+  "TITLE": "Command Guide",
+  "MENU": "Show / hide the command guide",
+  "SEARCH": "Search name or description",
+  "USED": "Used only",
+  "HERE": "Current line",
+  "PARAM": "Parameters",
+  "EXAMPLE": "Example",
+  "MANUAL": "Manual",
+  "INSERT": "Insert into code",
+  "NO_DATA": "The command list (editor/native) was not found.",
+  "NO_JB": "Open a .jb or .jbl file to see the commands of the libraries it uses.",
+  "NO_USE": "This file does not Use any official library. Example: Use jawbreaker call jaw;",
+  "NONE": "No matching commands.",
+  "OPEN_ALL": "Expand all",
+  "FOLD_ALL": "Collapse all"
+}

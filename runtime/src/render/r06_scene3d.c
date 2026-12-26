@@ -345,6 +345,7 @@ static void render3dIn(DrawList *dl) {
         int *VC = sf && sf->comp ? VCB : NULL;   /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이 생기지 않게) */
         XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
         double Wx[3][3], Cx[3][3];
+        if (!sf && pvWant()) { double pm[9]; rtXf(m, pm); pvNote(m, md, pm, s, P_, 1); }   /* 움직임 흐림 · 시간 누적: 지난 프레임의 자세 */
         if (!sf && md->nv >= 256) { VxCx Q = {&xf, s, W, Cm, md}; jb_pfor(md->nv, vxRun, &Q, 6000); }
         else for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
             double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;

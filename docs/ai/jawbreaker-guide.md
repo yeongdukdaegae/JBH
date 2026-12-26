@@ -1151,6 +1151,7 @@ run{
 // ── 뼈 · 동작 (glTF 의 스킨 · 애니메이션) ──────────────────────────────
 //   어깨가 이어진 채 뼈를 따라 휘는 캐릭터 — .glb · .gltf 를 oje.setModel 로 놓으면 뼈와 동작도 함께 읽음 (GL · HTML 은 GPU 가 · 기본 그리기는 CPU 가 휨)
 //   oje.playModelAnim("id", "동작", 반복) for 200;
+//                                    · 동작 이름 "" = 기본 자세로 돌아감
 //                                그 동작을 틂 — 반복 1 = 계속 · 0 = 한 번 하고 끝 자세 · for 200; = 앞 동작에서 200 ms 동안 섞이며 넘어감 (빼면 바로)
 //                                · 동작 이름은 파일에 든 것 (이름이 없으면 "anim1" …) · 틀리면 오류에 있는 이름을 모두 보여 줌
 //   oje.stopModelAnim("id");                   지금 자세에서 멈춤
@@ -1161,6 +1162,16 @@ run{
 //                                검이 손뼈를 따라감 — 붙이기 전의 위치 · 회전 = 뼈에서 떨어진 만큼 · 떼기 = oje.escParent("sword")
 //   oje.setBoneLook("id", "Head", [x, y, z]);
 //                                뼈 (고개 등) 를 그 점으로 돌림 — 동작 위에 얹힘 · 80 도까지 · 부를 때마다 새 점 · oje.setBoneLook("id", "Head"); = 그만 (4 개까지)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                뼈의 끝 (손 · 발) 을 그 자리 (세계 좌표) 로 — 위쪽 뼈가 함께 굽음 (IK) · 동작 위에 얹힘 · 다시 부르면 새 목표 · 못 닿으면 그쪽으로 뻗기만 함
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                셋째 값이 "id" 면 그 3D 오브젝트를 따라감 · 넷째 = 함께 굽는 뼈 수 (빼면 2 · 1 ~ 16) · for 200; = 200 ms 동안 부드럽게
+//   oje.setBoneIK("id", "FootL");           그만 (for 도 됨) · 한 모델에 8 개까지
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                무릎 · 팔꿈치가 굽는 쪽 (모델 축) — 빼면 지금 동작에서 굽어 있는 쪽
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                발을 땅에 붙임 — Terra 땅 · 동굴 · jook 콜라이더의 높이에 맞추고 발바닥을 기울임 · 골반은 낮은 발에 맞춰 내려감 · 셋째 = 맞출 높낮이의 한도 (더 높거나 낮은 땅은 무시) · oje.setFootIK("id"); = 끔 (뛰는 동안은 끄기)
+//   oje.isIKReached("id", "FootL")         setBoneIK (또는 kef 종류 5) 가 목표에 닿으면 1 · 못 닿으면 0 (bit)
 //   obj.id.anim · obj.id.animEnd
 //                                지금 동작의 이름 (string · 없으면 "") · 한 번짜리 동작이 끝났으면 1 (bit)
 //   · 충돌 상자 · opx.setRayTrace 의 그림자는 처음 자세 기준 · 모프 타깃 (표정) 은 읽지 않음 · cloneObj 는 자세까지 복사
@@ -1204,7 +1215,11 @@ run{
 //   oje.setShader("shaders/gray.glsl");        3D 화면을 프로젝트의 셰이더 파일로 고쳐 그림 ("" = 없음 · 2D · UI 는 그대로 · glm.setGL() 필요)
 //                                             · 파일 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 그 화소의 색 · uv = 0 ~ 1 (왼쪽 아래가 0, 0)
 //                                             · 쓸 수 있는 것: screen(uv) 화면의 다른 자리 색 · size 화면 크기 (화소) · time 흐른 초 · 흑백 예: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
-//   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
+//   oje.setAntiAliasing(1);                    모서리 계단 없애기 (3D) — 0 = 끔 (처음) · 1 = 모서리만 (가벼움) · 2 = 시간 누적 (여러 장을 모아 가장 매끈함 · 가는 선의 반짝임도 줄어듦)
+//                                GPU 그리기 (glm.setGL) 에서 1 과 2 가 다름 · 기본 그리기는 0 이 아니면 2배 판에 그려 줄임 · true · false 도 그대로 됨
+//   oje.setFocus(8, 1);                        초점 — 카메라에서 8 만큼 떨어진 곳이 또렷하고 앞뒤가 흐려짐 · 뒤 = 흐림 (0 = 끔 · 1 = 보통 · 클수록 많이)
+//   oje.setFocus("hero", 1);                   그 3D 오브젝트에 초점을 맞춤 (움직이면 초점도 따라감) · GPU 그리기 · EXE · HTML
+//   oje.setMotionBlur(0.5);                    움직임 흐림 (0 ~ 1 · 0 = 끔) — 카메라와 움직이는 3D 오브젝트 (화면에서 큰 것부터 여덟 개) 가 지나간 쪽으로 번짐 · GPU 그리기 · EXE · HTML
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
 //   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
 //     · [dx, dy, dz] = 뿜는 방향 (길이 = 빠르기 단위/초 · [0, 0, 0] = 제자리) · 퍼짐 각 0 ~ 360 도 (360 = 사방) · 반지름 = 덩어리 크기 (자라면서 1.4 배까지) · 진하기 0 ~ 1
@@ -1432,6 +1447,7 @@ run{
 //   can.SceneName                지금 장면 이름 (string · 이름이 없으면 "")
 //   can.BelongScene("장면");     run{ } 바로 안 — dis.BelongObj 처럼 이 파일 전체를 그 장면에 귀속
 //                                그 장면에 들어오면 이 파일의 run{ } 실행 · 나가면 멈춤 (다시 오면 처음부터)
+//                                · 장면에 귀속된 파일은 엔진이 실행함 (장면이 열릴 때 · 칸에 넣을 때) — setup("파일.jb") 은 필요 없음 (불러도 두 번 돌지 않음)
 //   · 오브젝트에 귀속된 코드는 그 오브젝트가 지금 장면에 없거나 꺼져 있으면 쉬었다가 이어서 실행
 //   · 예)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");
@@ -2043,7 +2059,7 @@ run{
 //   · 깊이 버퍼 — 서로 파고든 물체 · 겹친 면도 화소마다 앞뒤가 맞게 그려짐 (원래 그리기는 삼각형 단위로 먼 것부터)
 //   · 원근 보정 텍스쳐 — 텍스쳐를 잘게 나누지 않아도 휘지 않음 (삼각형 수가 줄어듦)
 //   · 2D (UI · 글자) 와 SteamFunk 기체는 지금처럼 그림
-//   · oje.setAntiAliasing 은 GPU 그리기에서는 아직 쓰이지 않음
+//   · oje.setAntiAliasing(1 · 2) · setFocus · setMotionBlur · opx.setGodRay 는 GPU 그리기의 화면 효과
 //
 // ── 안 되는 PC ──────────────────────────
 //   OpenGL 3.3 이 안 되거나 GPU 창을 만들 수 없으면 원래 그리기로 그대로 실행됩니다 (오류 없음 · --log 에 이유를 남김).
@@ -2102,6 +2118,7 @@ run{
 //       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
 //       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
 //       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//       5 뼈의 자리:  kef.setPointMovement("모델.뼈", ["p1", "p2"], 5, [시작], [끝], 이징);   손 · 발 끝이 갈 자리 (모델 기준) — 위의 두 뼈가 함께 굽음 (IK) · oje.setBoneIK 가 같은 뼈에 있으면 그쪽이 먼저
 //   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
 //                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
 //   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
@@ -2113,6 +2130,8 @@ run{
 //                                    · 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 · 카메라 애니메이션 (cam.*) 에도 됨
 //   kef.offClearMotion("animid");          모션 클리닝 끔 (원래 키 그대로)
 //   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · "모델.뼈" (예: rex.Head) = oje.setModel 로 놓은 glTF 모델의 뼈 — 회전은 관절 둘레 (축 = 모델의 X · Y · Z) · 위치는 옮긴 만큼 · 크기는 배율 · 피벗은 안 씀
+//                                    · 뼈의 값은 지금 동작 (oje.playModelAnim) 위에 얹힘 · 기본 자세에서 시작하려면 oje.playModelAnim("rex", "", 0); · 같은 자리 두 번 ["p0", "p0"] = 그 축의 시작 각
 //   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
 //   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
 //
@@ -2160,7 +2179,7 @@ run{
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── 아직 ───────────────────────────────
-//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음
+//   래그돌 · 기록 · 루트 모션은 다음에 · Lite (웹 판) 에는 아직 없음
 ```
 
 ## 부록 · PageJaw
@@ -2429,6 +2448,7 @@ run{
 //   opx.setRefraction(false, "lens"); 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 처럼 곧게 지나감 · 투명 · 반사는 그대로) — id 를 "" 로 두면 전체에 적용 (물체마다 따로 정한 값도 지움) · 기본 켬
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
+//   opx.setGodRay(1);              빛줄기 — 창 · 나무 사이로 드는 햇빛이 공기 중에 보임 (0 = 끔 · 1 = 보통 · 클수록 짙게) · 해 그림자를 따라가므로 opx.setShadow 를 함께 켬 · GPU 그리기 · EXE · HTML
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
 //   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
 //   opx.setShadowLevel(3);          해 그림자 품질 — 1 가까운 곳 · 먼 곳 두 장 (기본) · 2 거리별 세 장 (약 360 m 까지) · 3 거기에 번짐 (닿은 곳은 또렷하고 가리는 것이 멀수록 가장자리가 부드러움 · 아래 빛 그림자에도 적용) · opx.setShadow(true) 일 때 보임 · GPU 그리기 EXE · HTML

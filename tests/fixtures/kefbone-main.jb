@@ -1,0 +1,51 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use wakppuBall call wak;
+Use KefRame call kef;
+Use GLManager call glm;
+// KefRame 으로 glTF 뼈 ("모델.뼈"): 회전 · 부모 뼈 · 위치 · 시작 각 (길이 0 구간) · 멈추면 원래대로 · 없는 뼈
+bit good = 1;
+func at(string nm, float x, float y, float z){
+    float d = abs(x - obj.k.Xpos) + abs(y - obj.k.Ypos) + abs(z - obj.k.Zpos);
+    if [d < 0.03]{ jaw.log("kb " + nm + " 1"); }
+    else { good = 0; jaw.log("kb " + nm + " 0 : " + obj.k.Xpos + " " + obj.k.Ypos + " " + obj.k.Zpos); }
+}
+run{
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 1, 9], [0, 1, 0]);
+    oje.setModel([0, 0, 0], [1, 1, 1], "a", "skel.glb");
+    oje.setCube([0, 1, 0], [0.2, 0.2, 0.2], "k", "#ff0000");
+    oje.setBoneChild("a", "Tip") as ("k");
+    kef.setAnim("a", "tip");
+    kef.setPoint("p0", "tip", 0);
+    kef.setPoint("p1", "tip", 200);
+    kef.setPointMovement("a.Tip", ["p0", "p1"], 2, "Z", 90, false, 0);
+    kef.playAnim("a", "tip");
+    wait(500);
+    at("tip", -1, 1, 0);
+    kef.setAnim("a", "root");
+    kef.setPoint("r0", "root", 0);
+    kef.setPoint("r1", "root", 200);
+    kef.setPointMovement("a.Root", ["r0", "r1"], 2, "Z", 90, false, 0);
+    kef.playAnim("a", "root");
+    wait(500);
+    at("both", -1, -1, 0);
+    kef.stopAnim("a");
+    wait(100);
+    at("stop", 0, 2, 0);
+    kef.setAnim("a", "move");
+    kef.setPoint("m0", "move", 0);
+    kef.setPoint("m1", "move", 60000);
+    kef.setPointMovement("a.Tip", ["m0", "m0"], 2, "X", 90, false, 0);
+    kef.setPointMovement("a.Tip", ["m0", "m1"], 2, "X", 90, false, 0);
+    kef.setPointMovement("a.Tip", ["m0", "m0"], 1, [0, 0, 0], [0, 0, 1], 0);
+    kef.playAnim("a", "move");
+    wait(200);
+    at("start", 0, 1, 2);
+    kef.stopAnim("a");
+    if [good]{ jaw.log("kb ok"); }
+    kef.setPointMovement("a.Nope", ["m0", "m1"], 2, "X", 90, false, 0);
+}

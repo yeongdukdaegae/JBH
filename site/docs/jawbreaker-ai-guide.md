@@ -968,6 +968,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 // ── Bones · motions (glTF skins and animations) ──────────────────────────────
 //   a character that bends along its bones — oje.setModel on a .glb · .gltf file also reads its bones and motions (bent by the GPU in GL and HTML · by the CPU in the default renderer)
 //   oje.playModelAnim("id", "motion", repeat) for 200;
+//                                    · motion name "" = back to the rest pose
 //                                plays that motion — repeat 1 = keeps going · 0 = once, then holds the last pose · for 200; = blends over from the previous motion in 200 ms (without it: at once)
 //                                · the names are the ones in the file ("anim1" … when it has none) · a wrong name shows every name there is in the error
 //   oje.stopModelAnim("id");                   stops in the current pose
@@ -978,6 +979,16 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                the sword follows the hand bone — its position and rotation before the call = the offset from the bone · detach with oje.escParent("sword")
 //   oje.setBoneLook("id", "Head", [x, y, z]);
 //                                turns a bone (the head …) toward that point, on top of the motion · up to 80 degrees · each call gives a new point · oje.setBoneLook("id", "Head"); = off (up to 4)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                moves the end of a bone chain (hand · foot) to that point (world) — the bones above bend with it (IK), on top of the motion · call again for a new target · out of reach = it only stretches that way
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                third value "id" = follows that 3D object · fourth = how many bones bend (2 if left out · 1 to 16) · for 200; = eases in over 200 ms
+//   oje.setBoneIK("id", "FootL");           off (for also works) · up to 8 per model
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                which way the knee · elbow bends (model axes) — left out: the way it bends in the current motion
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                keeps feet on the ground — follows Terra ground · caves · jook colliders and tilts the soles · the hips drop to the lower foot · third = height limit (ground further away is ignored) · oje.setFootIK("id"); = off (turn it off while jumping)
+//   oje.isIKReached("id", "FootL")         1 once setBoneIK (or kef type 5) reaches its target · 0 if it cannot (bit)
 //   obj.id.anim · obj.id.animEnd
 //                                name of the current motion (string · "" if none) · 1 once a play-once motion has finished (bit)
 //   · collision boxes and the shadows of opx.setRayTrace use the first pose · morph targets (facial shapes) are not read · cloneObj copies the pose too
@@ -1021,7 +1032,11 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   oje.setShader("shaders/gray.glsl");        redraws the 3D picture through a shader file of the project ("" = none · 2D · UI untouched · needs glm.setGL())
 //                                             · the file = vec3 shader(vec3 color, vec2 uv) { … }  — color = colour of the pixel · uv = 0 ~ 1 (bottom left is 0, 0)
 //                                             · available: screen(uv) colour elsewhere on the screen · size screen size (pixels) · time seconds passed · greyscale: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
-//   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
+//   oje.setAntiAliasing(1);                    anti-aliasing (3D) — 0 = off (default) · 1 = edges only (light) · 2 = over time (gathers several frames; the smoothest, and thin lines flicker less)
+//                                1 and 2 differ with GPU drawing (glm.setGL) · default drawing: anything but 0 draws at 2× and shrinks · true · false still work
+//   oje.setFocus(8, 1);                        focus — things 8 away from the camera are sharp, nearer and farther ones blur · second = blur (0 = off · 1 = normal · larger = more)
+//   oje.setFocus("hero", 1);                   focuses on that 3D object (the focus follows it when it moves) · GPU drawing · EXE · HTML
+//   oje.setMotionBlur(0.5);                    motion blur (0 to 1 · 0 = off) — the camera and moving 3D objects (the eight largest on screen) smear along their path · GPU drawing · EXE · HTML
 //   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, collider bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
 //   oje.setFog([x, y, z] or "object id", [dx, dy, dz], spread angle, "#color", radius, density, emit interval ms, life ms, "fog id");   point fog — keeps puffing fog blobs from that spot (chimney smoke · steam · dry ice · morning mist)
 //     · [dx, dy, dz] = puff direction (length = speed in units/s · [0, 0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1
@@ -1249,6 +1264,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   can.SceneName                the current scene's name (string · "" if it has no name)
 //   can.BelongScene("scene");    directly inside run{ } — like dis.BelongObj, binds this whole file to that scene
 //                                entering the scene runs this file's run{ } · leaving stops it (coming back starts over)
+//                                · a file that belongs to a scene is started by the engine (when the scene opens or goes into a box) — setup("file.jb") is not needed (calling it does not run it twice)
 //   · code bound to an object pauses while that object isn't in the current scene or is disabled, then continues
 //   · e.g. can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");
@@ -1832,6 +1848,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   opx.setRefraction(false, "lens"); turns light bending of a realistic transparent object on or off (off = passes straight like index 1 · transparency and reflection stay) — an empty id "" applies to all (also clears per-object settings) · default on
 //                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
+//   opx.setGodRay(1);              light shafts — sunlight through windows · trees becomes visible in the air (0 = off · 1 = normal · larger = denser) · it follows the sun shadows, so it also turns on opx.setShadow · GPU drawing · EXE · HTML
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
 //   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
 //   opx.setShadowLevel(3);          sun shadow quality — 1 two maps, close and far (default) · 2 three maps by distance (to about 360 m) · 3 also spreads the edge (sharp where it touches, softer the farther the blocker is · applies to the light shadows below too) · visible while opx.setShadow(true) · GPU drawing EXE · HTML
@@ -2106,7 +2123,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   · Depth buffer — objects that go into each other · overlapping faces are drawn front-to-back per pixel (the original drawing sorts whole triangles, far ones first)
 //   · Perspective-correct textures — textures do not bend even without splitting triangles (fewer triangles)
 //   · 2D (UI · text) and SteamFunk gas are drawn as before
-//   · oje.setAntiAliasing is not used with GPU drawing yet
+//   · oje.setAntiAliasing(1 · 2) · setFocus · setMotionBlur · opx.setGodRay are screen effects of GPU drawing
 //
 // ── PCs that cannot ─────────────────────
 //   If OpenGL 3.3 is not available or the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes to --log).
@@ -2165,6 +2182,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //       2 rotation: kef.setPointMovement("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease);   axis = "X" · "Y" · "Z" or a vector id
 //       3 scale:    kef.setPointMovement("part", ["p1", "p2"], 3, [start], [end], ease);
 //       4 pivot:    kef.setPointMovement("part", ["p1", "p2"], 4, [start], [end], ease);   centre of rotation (inside the part · default = jook.setCenter)
+//       5 bone point:  kef.setPointMovement("model.bone", ["p1", "p2"], 5, [start], [end], easing);   where the hand · foot goes (model space) — the two bones above bend with it (IK) · oje.setBoneIK on the same bone comes first
 //   kef.playAnim("objid", "animid");       plays (holds the last pose at the end — until stopAnim)
 //                                    · calling playAnim again after setSpeed flipped the direction reverses from the current spot (no jump) · same direction = restart
 //   kef.stopAnim("objid"(, "animid"));     stops (all when animid is omitted)
@@ -2176,6 +2194,8 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                    · the first and last poses stay as they are · the original keys are not changed · also works on camera animations (cam.*)
 //   kef.offClearMotion("animid");          turns motion cleaning off (the keys as written)
 //   · part id = "group.part" (e.g. ParkHakDong.Head · ragDoll.1) — the object is looked up by the id after '.' · a group part moves everything inside
+//   · "model.bone" (e.g. rex.Head) = a bone of a glTF model placed with oje.setModel — rotation turns about the joint (axis = the model's X · Y · Z) · position is an offset · scale is a factor · no pivot
+//                                    · bone values are added on top of the current motion (oje.playModelAnim) · to start from the rest pose use oje.playModelAnim("rex", "", 0); · the same point twice ["p0", "p0"] = the starting angle of that axis
 //   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
 //   · when two animations move the same part, the one started later wins
 //
@@ -2224,7 +2244,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── Not yet ────────────────────────────
-//   ragdoll · recording · root motion · glTF skin · IK come later · not in Lite (web edition) yet
+//   ragdoll · recording · root motion come later · not in Lite (web edition) yet
 ```
 
 ## Appendix · PageJaw

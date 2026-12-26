@@ -3,7 +3,7 @@
  *   도구 막대의 ⏺ 단추 → 녹화 메뉴: 매크로 (Emulator 매크로 1 ~ 5 · 없음) · 해상도 · 화질 · fps · 저장 위치 · ● 녹화 / ■ 중지
  *   녹화 = 화면에 보이지 않는 녹화 (렌더리스): jdh run <프로젝트> --hide --mute --record 파일 …
  *     실행기가 게임 시계를 프레임마다 정확히 넘기며 (rec.c · 걸음 시계) 그린 그림을 바로 영상 파일로 — 실제 시간보다 빠르거나 느려도 영상은 정확한 fps
- *     Windows = MP4 (H.264 · Media Foundation) · 리눅스 = AVI (MJPEG) · 소리는 녹화하지 않음
+ *     Windows = MP4 (H.264 · Media Foundation) · 리눅스 = AVI (MJPEG) · 게임 소리도 함께 담음 (MP4 = AAC · AVI = PCM)
  *   ■ 중지 = 멈춤 파일을 만듦 → 실행기가 마지막 프레임까지 써서 파일을 닫음 (10 초 안에 안 끝나면 끊음)
  *   설정은 프로젝트마다 <프로젝트>/emulator/recorder.json · 매크로는 Emulator 의 것 (emulator_macro_keys 로 받아 옴)
  *   OS 공통 칸 (u* · 0.10.1 / 0.10.2) 만 씀 → 같은 소스가 Windows (recorder.dll) · 리눅스 (recorder.so)

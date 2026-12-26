@@ -60,6 +60,7 @@
 "setRenderDistance": "setRD",
 "setExRender": "setER",
 "setAntiAliasing": "setAA",
+"setMotionBlur": "setMB",
 "setDisplay": "setD",
 "setDisplayColor": "setDC",
 "setContrast": "setC",
@@ -90,7 +91,8 @@
 "setModelAnimSpeed": "setMAS",
 "setAnimLayer": "setAL",
 "setBoneChild": "setBC",
-"setBoneLook": "setBL"
+"setBoneLook": "setBL",
+"isIKReached": "isIKR"
 },
 "colliders": {
 "setVelocity": "setV",

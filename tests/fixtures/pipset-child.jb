@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+run{
+    dis.setDisplayColor("#ff0000");
+    print("child " + can.SceneName);
+    loop{ wait(100); print("tick " + can.SceneName); }
+}

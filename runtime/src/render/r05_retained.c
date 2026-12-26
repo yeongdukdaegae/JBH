@@ -171,7 +171,7 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
                 if (pt->pm != p0->pm || !pt->nrm != !p0->nrm || !pt->fnrm != !p0->fnrm) { one = 0; break; }
                 const char *hx = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; if (!h0) h0 = hx; else if (strcmp(h0, hx)) one = 0; }
             if (one && pbo && (m->pbt[0] || m->pbt[1] || m->pbt[2] || m->pbt[3] || m->pbt[4])) one = 0; } }
-    double Mm[9]; rtXf(m, Mm); int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
+    double Mm[9]; rtXf(m, Mm); if (pvWant()) pvNote(m, md, Mm, s, P_, A ? 1.6 : 1); int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
     double wr = A ? arad : md->rad; if (wr <= 0) { wr = 1e-9; for (int k = 0; k < md->nv; k++) wr = fmax(wr, sqrt(dot3(md->v[k], md->v[k]))); if (!A) ((Model3 *)md)->rad = wr; } wr *= fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
     for (int pi = 0; pi < (one ? 1 : md->np); pi++) {
         if (!one && (!e->n[pi] || !e->buf[pi])) continue;

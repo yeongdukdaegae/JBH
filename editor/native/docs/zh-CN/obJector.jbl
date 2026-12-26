@@ -78,6 +78,7 @@
 // ── 骨骼 · 动作 (glTF 的蒙皮 · 动画) ──────────────────────────────
 //   沿骨骼弯曲的角色 — 用 oje.setModel 放置 .glb · .gltf 时会一起读取骨骼和动作 (GL · HTML 由 GPU 变形 · 默认绘制由 CPU 变形)
 //   oje.playModelAnim("id", "动作", 重复) for 200;
+//                                    · 动作名 "" = 回到基本姿势
 //                                播放该动作 — 重复 1 = 一直 · 0 = 播放一次并停在最后姿势 · for 200; = 用 200 ms 从上一个动作混合过渡 (省略则立即)
 //                                · 动作名是文件里的名字 (没有名字则为 "anim1" …) · 写错时错误信息会列出全部名字
 //   oje.stopModelAnim("id");                   停在当前姿势
@@ -88,6 +89,16 @@
 //                                剑跟随手的骨骼 — 绑定前的位置 · 旋转 = 与骨骼的偏移 · 解除 = oje.escParent("sword")
 //   oje.setBoneLook("id", "Head", [x, y, z]);
 //                                把骨骼 (头等) 转向该点 — 叠加在动作之上 · 最多 80 度 · 每次调用给新的点 · oje.setBoneLook("id", "Head"); = 取消 (最多 4 个)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                把骨骼末端 (手 · 脚) 移到该点 (世界坐标) — 上方的骨骼一起弯曲 (IK) · 叠加在动作之上 · 再次调用 = 新目标 · 够不到时只朝那边伸直
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                第三个值为 "id" 时跟随该 3D 对象 · 第四个 = 一起弯曲的骨骼数 (省略为 2 · 1 ~ 16) · for 200; = 用 200 ms 平滑过渡
+//   oje.setBoneIK("id", "FootL");           取消 (也可用 for) · 每个模型最多 8 个
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                膝盖 · 手肘弯曲的方向 (模型轴) — 省略则用当前动作弯曲的方向
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                让脚贴地 — 配合 Terra 地面 · 洞穴 · jook 碰撞体的高度并倾斜脚底 · 骨盆随较低的脚下降 · 第三个 = 可适应的高低差上限 (更远的地面忽略) · oje.setFootIK("id"); = 关闭 (跳跃时请关闭)
+//   oje.isIKReached("id", "FootL")         setBoneIK (或 kef 类型 5) 到达目标则为 1 · 够不到为 0 (bit)
 //   obj.id.anim · obj.id.animEnd
 //                                当前动作的名字 (string · 没有则 "") · 单次动作播放完后为 1 (bit)
 //   · 碰撞盒和 opx.setRayTrace 的阴影以初始姿势为准 · 不读取变形目标 (表情) · cloneObj 连姿势一起复制
@@ -131,7 +142,11 @@
 //   oje.setShader("shaders/gray.glsl");        用项目里的着色器文件重新绘制 3D 画面 ("" = 无 · 2D · UI 不变 · 需要 glm.setGL())
 //                                             · 文件 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 该像素的颜色 · uv = 0 ~ 1 (左下为 0, 0)
 //                                             · 可用: screen(uv) 画面其他位置的颜色 · size 画面大小 (像素) · time 经过的秒数 · 黑白例: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
-//   oje.setAntiAliasing(true);                 抗锯齿 (3D) — 让边缘的锯齿变平滑 (EXE = 以2倍绘制后缩小 · HTML · APK 始终开启) · false = 关闭 (默认)
+//   oje.setAntiAliasing(1);                    抗锯齿 (3D) — 0 = 关 (默认) · 1 = 只处理边缘 (轻) · 2 = 按时间累积 (收集多帧, 最平滑, 细线闪烁也减少)
+//                                1 与 2 的区别在 GPU 绘制 (glm.setGL) 时 · 默认绘制只要不是 0 就以 2 倍绘制后缩小 · true · false 仍可用
+//   oje.setFocus(8, 1);                        对焦 — 距离相机 8 的地方清晰, 前后变模糊 · 后一个 = 模糊 (0 = 关 · 1 = 普通 · 越大越强)
+//   oje.setFocus("hero", 1);                   对焦到该 3D 对象 (移动时焦点跟随) · GPU 绘制 · EXE · HTML
+//   oje.setMotionBlur(0.5);                    动态模糊 (0 ~ 1 · 0 = 关) — 相机和移动的 3D 对象 (画面中最大的八个) 沿移动方向拖影 · GPU 绘制 · EXE · HTML
 //   oje.setParticle([x, y, z], "纹理 id", [大小 x, 大小 y, 大小 z], 重力 bit, 碰撞体 bit, 数量, 力, "#颜色");   3D 粒子 — 始终朝向画面的小片 (火花 · 灰尘 · 蒸汽 · 不与地面碰撞)
 //   oje.setFog([x, y, z] 或 "对象 id", [dx, dy, dz], 扩散角, "#颜色", 半径, 浓度, 喷出间隔 ms, 寿命 ms, "雾 id");   点雾 — 从该处持续喷出雾团 (烟囱的烟 · 蒸汽 · 干冰 · 晨雾)
 //     · [dx, dy, dz] = 喷出方向 (长度 = 速度 单位/秒 · [0, 0, 0] = 原地) · 扩散角 0 ~ 360 度 (360 = 四面八方) · 半径 = 雾团大小 (长大到 1.4 倍) · 浓度 0 ~ 1

@@ -1,0 +1,17 @@
+{
+  "TITLE": "命令指南",
+  "MENU": "展开 / 收起命令指南",
+  "SEARCH": "搜索名称或说明",
+  "USED": "仅已使用",
+  "HERE": "当前行",
+  "PARAM": "参数",
+  "EXAMPLE": "示例",
+  "MANUAL": "说明书",
+  "INSERT": "插入代码",
+  "NO_DATA": "找不到命令列表 (editor/native)。",
+  "NO_JB": "打开 .jb 或 .jbl 文件后，会显示该文件 Use 的库的命令。",
+  "NO_USE": "此文件没有 Use 任何官方库。例如: Use jawbreaker call jaw;",
+  "NONE": "没有匹配的命令。",
+  "OPEN_ALL": "全部展开",
+  "FOLD_ALL": "全部收起"
+}

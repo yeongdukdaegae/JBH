@@ -150,10 +150,12 @@ static void mix(void *u, Uint8 *stream, int bytes) {
     SDL_UnlockMutex(mx);
     for (int i = 0; i < n * 2; i++) { out[i] *= masterG; if (out[i] > 1) out[i] = 1; else if (out[i] < -1) out[i] = -1; }
 }
+static int auRec;   /* 녹화 중: 장치를 열지 않고 게임 시계가 간 만큼 au_rec_pull 이 섞어 감 */
 void au_init(void) {
     if (auTried) return; auTried = 1;
     { const char *mv = getenv("JB_MASTER_VOL"); if (mv && *mv) { int v = atoi(mv); masterG = (v < 0 ? 0 : v > 100 ? 100 : v) / 100.0f; } }   /* Dev. 설정 「프로젝트 볼륨」 (Dev. 에서 띄운 게임만) */
     mx = SDL_CreateMutex(); decC = SDL_CreateCond();
+    if (RT_REC) { auRec = auOk = 1; masterG = 1; return; }   /* --mute (들리지 않게) 여도 영상에는 담음 · Dev. 의 「프로젝트 볼륨」 은 쓰지 않음 */
     if (RT_OPT.mute) return;
     if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
     SDL_AudioSpec want, have; SDL_zero(want); want.freq = DEV_RATE; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024; want.callback = mix;
@@ -251,4 +253,16 @@ void au_set_fade(Spk *k, int in, int ms) { if (in) k->fin = ms; else k->fout = m
 void au_spatial(Spk *k, double gain, double pan) { if (!k) return; if (mx) SDL_LockMutex(mx); k->space = gain; k->pan = pan; if (mx) SDL_UnlockMutex(mx); }
 void au_stop_all(void) { if (auOk) SDL_PauseAudioDevice(dev, 1); }
 void au_pause(int on) { if (auOk) SDL_PauseAudioDevice(dev, on ? 1 : 0); }   /* 일시 정지 (rt_pause) */
+/* Recorder (rec.c): 다음 n 프레임 (48 kHz · 스테레오 · 16 비트) 을 섞음 — 막 튼 소리를 아직 푸는 중이면 다 풀릴 때까지 기다림 (실제 시간과 상관없이 게임 시각에 맞게) */
+void au_rec_pull(short *o, int n) {
+    memset(o, 0, sizeof(short) * 2 * (size_t)n); if (!auRec) return;
+#ifndef JB_WASM
+    for (int w = 0; w < 20000; w++) {
+        int busy = 0; SDL_LockMutex(mx);
+        for (int i = 0; i < nspk && !busy; i++) for (Voice *v = spks[i]->voices; v; v = v->next) if (v->pending && !v->stopped && (v->b->state == 0 || v->b->state == 3)) { busy = 1; break; }
+        if (busy) SDL_CondSignal(decC); SDL_UnlockMutex(mx); if (!busy) break; SDL_Delay(1);
+    }
+#endif
+    float t[1024 * 2]; for (int at = 0; at < n; ) { int k = n - at < 1024 ? n - at : 1024; mix(NULL, (Uint8 *)t, k * 2 * (int)sizeof(float)); for (int i = 0; i < k * 2; i++) o[at * 2 + i] = (short)lrintf(t[i] * 32767); at += k; }
+}
 void au_quit(void) { if (auOk) { SDL_CloseAudioDevice(dev); auOk = 0; } }

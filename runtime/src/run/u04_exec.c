@@ -579,7 +579,7 @@ static const char *flowPath(const char *raw, const char *what) {
 void jdh_jaw_setup(const char *raw) {
     const char *p = flowPath(raw, "setUpJaw");
     if (rt_alive() >= 4096) jb_fail("", 0, "setUpJaw 으로 동시에 실행 중인 파일이 너무 많습니다");
-    rt_sys("⇉ setUpJaw %s", p); rt_setup_task(p);
+    rt_sys("⇉ setUpJaw %s", p); if (!rt_scene_only(p)) rt_setup_task(p, NULL);
 }
 void jdh_jaw_send(const char *raw) {
     const char *p = flowPath(raw, "sendJaw");

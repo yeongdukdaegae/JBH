@@ -18,6 +18,7 @@ if (Test-Path rec.mp4) {
   if ($t.Substring(4, 4) -ne 'ftyp') { Write-Host '✖ MP4 ftyp 상자 없음'; $bad++ }
   if ($t.IndexOf('moov') -lt 0) { Write-Host '✖ MP4 moov 상자 없음 (마무리 안 됨)'; $bad++ }
   if ($t.IndexOf('avc1') -lt 0) { Write-Host '✖ H.264 (avc1) 아님'; $bad++ }
+  if ($t.IndexOf('mp4a') -lt 0) { Write-Host '✖ 소리 줄 (AAC · mp4a) 없음'; $bad++ }
   if ($b.Length -lt 2000) { Write-Host '✖ MP4 가 너무 작습니다'; $bad++ }
   Write-Host '✔ MP4 (H.264) 녹화'
 } elseif (Test-Path rec.avi) {

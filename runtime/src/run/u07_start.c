@@ -64,7 +64,7 @@ void jb_run(void) {
                 else if (rms > 0 && q1 - q0 > 1 && nextFrame > q1) nextFrame = q1; }   /* vsync 가 실제로 기다렸으면 방금이 화면 갱신 — 다음 그림을 바로 시작 (다음 갱신까지 한 주기를 다 씀 · 다음 내보내기가 다시 갱신을 기다리므로 두 번 그리지 않음) */
             if (fst) { fsPaint += p1 - p0; fsPres += perf_now() - p1; fsN++; }
             if (flr) fq = perf_now();
-            rt_frame_settle(fast ? 1.5 : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
+            rt_frame_settle(fast ? (RT_REC ? 40 : 1.5) : fmax(1, 1000.0 / RT_FPS));   /* 깨운 run 이 한 바퀴 돌 때까지 (최대 한 프레임) */
             if (flr) { RT_FLR[2] += perf_now() - fq; fq = perf_now(); }
             gil_lock(); if (flr) RT_FLR[3] += perf_now() - fq;
         }

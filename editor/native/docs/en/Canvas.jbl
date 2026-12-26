@@ -92,6 +92,7 @@
 //   can.SceneName                the current scene's name (string · "" if it has no name)
 //   can.BelongScene("scene");    directly inside run{ } — like dis.BelongObj, binds this whole file to that scene
 //                                entering the scene runs this file's run{ } · leaving stops it (coming back starts over)
+//                                · a file that belongs to a scene is started by the engine (when the scene opens or goes into a box) — setup("file.jb") is not needed (calling it does not run it twice)
 //   · code bound to an object pauses while that object isn't in the current scene or is disabled, then continues
 //   · e.g. can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

@@ -32,8 +32,13 @@ if f:
     check(abs(us - 33333) < 5, 'fps 30 (%d µs)' % us); check(n >= 30, '프레임 %d' % n)
     check(b'MJPG' in d[:400], 'MJPG')
     frames = []; p = d.find(b'movi') + 4; ie = d.rfind(b'idx1')   # movi 의 덩어리를 차례로 (홀수 길이는 1 바이트 채움) · idx1 앞까지
-    while 0 < p < ie and d[p:p+4] == b'00dc':
-        L, = struct.unpack('<I', d[p+4:p+8]); frames.append(d[p+8:p+8+L]); p += 8 + L + (L & 1)
+    snd = 0
+    while 0 < p < ie and d[p:p+4] in (b'00dc', b'01wb'):
+        L, = struct.unpack('<I', d[p+4:p+8])
+        if d[p:p+4] == b'00dc': frames.append(d[p+8:p+8+L])
+        else: snd += L // 4
+        p += 8 + L + (L & 1)
+    check(abs(snd / 48000 - n / 30) < 0.05, '소리 줄 길이 %.2f 초 = 영상 %.2f 초' % (snd / 48000, n / 30))
     check(len(frames) == n, 'idx 프레임 수 %d = %d' % (len(frames), n))
     try:
         from PIL import Image

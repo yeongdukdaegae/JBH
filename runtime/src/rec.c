@@ -8,7 +8,8 @@
  *     그 밖 (리눅스 · Windows 에서 MF 가 안 될 때) = AVI (MJPEG · stb_image_write) — 파일 이름의 확장자를 .avi 로 바꿈
  *   - 끝: --rec-stop 파일이 생기면 (플러그인의 「중지」) · --rec-max 게임 시각 · 게임이 끝나면 — 파일을 마무리하고 끝냄
  *   - --rec-status 파일: 실제 0.3 초마다 "프레임 수 게임시각ms" (플러그인이 진행을 보여 줌)
- *   소리는 녹화하지 않음 (영상만) */
+ *   소리: soundMaster 가 내는 소리를 게임 시각에 맞춰 섞어 담음 (audio.c au_rec_pull · 48 kHz 스테레오) — MP4 = AAC 192 kbps · AVI = PCM 16 비트
+ *     컴퓨터의 스피커로는 나오지 않음 · 소리가 없는 게임은 조용한 소리 줄 */
 #ifndef JB_WASM
 #include "rt.h"
 #include <stdio.h>
@@ -31,6 +32,9 @@ int RT_REC;   /* 녹화 중 (u07_start · u01_core 의 jaw.nowTime) */
 static double REC_NEXT, REC_STEP, REC_T0, REC_LASTST; static long REC_N; static int REC_DONE, REC_FAIL, REC_W, REC_H;
 static char *REC_PATH;
 static unsigned char *SCALED;
+#define AR 48000
+void au_rec_pull(short *o, int n);
+static short *ABUF; static long ABN, ABC_, ADONE, ATOT;   /* 아직 안 쓴 소리 · 섞은 프레임 수 · 파일에 쓴 프레임 수 */
 #ifdef _WIN32
 static unsigned char *NV;
 #endif
@@ -55,14 +59,18 @@ static void wcc(FILE *f, const char *c) { fwrite(c, 1, 4, f); }
 static void aviHeader(FILE *f, long frames) {   /* 처음 (프레임 0) · 끝 (실제 수로 다시 씀) */
     unsigned us = (unsigned)(1e6 / RO.fps + 0.5);
     wcc(f, "RIFF"); w32(f, 0); wcc(f, "AVI ");
-    wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 4 + 8 + 56 + 8 + 40); wcc(f, "hdrl");
-    wcc(f, "avih"); w32(f, 56); w32(f, us); w32(f, (unsigned)RO.kbps * 125); w32(f, 0); w32(f, 0x10 /* HASINDEX */); w32(f, (unsigned)frames); w32(f, 0); w32(f, 1);
+    wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 4 + 8 + 56 + 8 + 40 + 8 + 4 + 8 + 56 + 8 + 16); wcc(f, "hdrl");
+    wcc(f, "avih"); w32(f, 56); w32(f, us); w32(f, (unsigned)RO.kbps * 125 + AR * 4); w32(f, 0); w32(f, 0x110 /* HASINDEX · ISINTERLEAVED */); w32(f, (unsigned)frames); w32(f, 0); w32(f, 2);
     w32(f, 1 << 20); w32(f, (unsigned)REC_W); w32(f, (unsigned)REC_H); w32(f, 0); w32(f, 0); w32(f, 0); w32(f, 0);
     wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 40); wcc(f, "strl");
     wcc(f, "strh"); w32(f, 56); wcc(f, "vids"); wcc(f, "MJPG"); w32(f, 0); w16(f, 0); w16(f, 0); w32(f, 0);
     w32(f, 1000); w32(f, (unsigned)(RO.fps * 1000 + 0.5)); w32(f, 0); w32(f, (unsigned)frames); w32(f, 1 << 20); w32(f, (unsigned)-1); w32(f, 0);
     w16(f, 0); w16(f, 0); w16(f, (unsigned)REC_W); w16(f, (unsigned)REC_H);
     wcc(f, "strf"); w32(f, 40); w32(f, 40); w32(f, (unsigned)REC_W); w32(f, (unsigned)REC_H); w16(f, 1); w16(f, 24); wcc(f, "MJPG"); w32(f, (unsigned)(REC_W * REC_H * 3)); w32(f, 0); w32(f, 0); w32(f, 0); w32(f, 0);
+    wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 16); wcc(f, "strl");   /* 소리: PCM 16 비트 스테레오 */
+    wcc(f, "strh"); w32(f, 56); wcc(f, "auds"); w32(f, 0); w32(f, 0); w16(f, 0); w16(f, 0); w32(f, 0);
+    w32(f, 4); w32(f, AR * 4); w32(f, 0); w32(f, (unsigned)ATOT); w32(f, AR); w32(f, (unsigned)-1); w32(f, 4); w16(f, 0); w16(f, 0); w16(f, 0); w16(f, 0);
+    wcc(f, "strf"); w32(f, 16); w16(f, 1); w16(f, 2); w32(f, AR); w32(f, AR * 4); w16(f, 4); w16(f, 16);
     wcc(f, "LIST"); w32(f, 0); wcc(f, "movi");
 }
 static void jpgOut(void *ctx, void *data, int size) { (void)ctx; fwrite(data, 1, (size_t)size, AF); }
@@ -71,21 +79,27 @@ static int aviOpen(const char *path) {
     AQ = RO.kbps >= 24000 ? 95 : RO.kbps >= 12000 ? 90 : RO.kbps >= 6000 ? 82 : RO.kbps >= 3000 ? 72 : 60;
     aviHeader(AF, 0); AMOVI = ftell(AF) - 4; return 1;
 }
+static void aviIdx(long at, long sz, int aud) {
+    if (AIDXN + 3 > AIDXC) { AIDXC = AIDXC ? AIDXC * 2 : 6144; AIDX = jb_realloc(AIDX, sizeof(unsigned) * AIDXC); }
+    AIDX[AIDXN++] = (unsigned)(at - AMOVI); AIDX[AIDXN++] = (unsigned)sz; AIDX[AIDXN++] = (unsigned)aud;
+}
+static int aviAudio(const short *p, long n) {
+    long at = ftell(AF); wcc(AF, "01wb"); w32(AF, (unsigned)(n * 4)); int ok = fwrite(p, 4, (size_t)n, AF) == (size_t)n; aviIdx(at, n * 4, 1); return ok;
+}
 static int aviFrame(const unsigned char *rgb) {
     long at = ftell(AF); wcc(AF, "00dc"); w32(AF, 0);
     if (!stbi_write_jpg_to_func(jpgOut, NULL, REC_W, REC_H, 3, rgb, AQ)) return 0;
     long end = ftell(AF), sz = end - at - 8; if (sz & 1) { fputc(0, AF); end++; }
     fseek(AF, at + 4, SEEK_SET); w32(AF, (unsigned)sz); fseek(AF, end, SEEK_SET);
-    if (AIDXN + 2 > AIDXC) { AIDXC = AIDXC ? AIDXC * 2 : 4096; AIDX = jb_realloc(AIDX, sizeof(unsigned) * AIDXC); }
-    AIDX[AIDXN++] = (unsigned)(at - AMOVI); AIDX[AIDXN++] = (unsigned)sz;
+    aviIdx(at, sz, 0);
     return end < 0x7F000000L;   /* 2 GB 가까이면 끝 (AVI 1.0) */
 }
 static void aviClose(void) {
     long moviEnd = ftell(AF);
-    wcc(AF, "idx1"); w32(AF, (unsigned)(AIDXN / 2 * 16));
-    for (long i = 0; i < AIDXN; i += 2) { wcc(AF, "00dc"); w32(AF, 0x10); w32(AF, AIDX[i]); w32(AF, AIDX[i + 1]); }
+    wcc(AF, "idx1"); w32(AF, (unsigned)(AIDXN / 3 * 16));
+    for (long i = 0; i < AIDXN; i += 3) { wcc(AF, AIDX[i + 2] ? "01wb" : "00dc"); w32(AF, 0x10); w32(AF, AIDX[i]); w32(AF, AIDX[i + 1]); }
     long end = ftell(AF);
-    fseek(AF, 0, SEEK_SET); aviHeader(AF, AIDXN / 2);
+    fseek(AF, 0, SEEK_SET); aviHeader(AF, REC_N);
     fseek(AF, 4, SEEK_SET); w32(AF, (unsigned)(end - 8));
     fseek(AF, AMOVI - 4, SEEK_SET); w32(AF, (unsigned)(moviEnd - AMOVI));
     fclose(AF); AF = NULL; free(AIDX); AIDX = NULL; AIDXN = AIDXC = 0;
@@ -93,7 +107,7 @@ static void aviClose(void) {
 
 /* ---- MP4 (H.264 · Media Foundation · Windows) ---- */
 #ifdef _WIN32
-static IMFSinkWriter *MW; static DWORD MS; static int MFON;
+static IMFSinkWriter *MW; static DWORD MS, MSA; static int MFON, MFA;   /* MFA = 소리 줄이 있음 */
 static HRESULT (WINAPI *pMFShutdown)(void); static HRESULT (WINAPI *pMFCreateMediaType)(IMFMediaType **); static HRESULT (WINAPI *pMFCreateSample)(IMFSample **);
 static HRESULT (WINAPI *pMFCreateMemoryBuffer)(DWORD, IMFMediaBuffer **); static HRESULT (WINAPI *pMFCreateAttributes)(IMFAttributes **, UINT32);
 static int mfOpen(const char *path) {
@@ -109,7 +123,8 @@ static int mfOpen(const char *path) {
     if (FAILED(mfStart(MF_VERSION, 0))) return 0;
     MFON = 1;
     wchar_t w[1024]; MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024); DeleteFileW(w);
-    for (int hw = 1; hw >= 0 && !MW; hw--) {   /* 그래픽 카드의 인코더 먼저 · 안 되면 소프트웨어 */
+    for (int tr = 0; tr < 4 && !MW; tr++) {   /* 그래픽 카드의 인코더 먼저 · 안 되면 소프트웨어 · 그래도 안 되면 소리 (AAC) 없이 */
+        int hw = !(tr & 1), aud = tr < 2; IMFMediaType *ao = NULL, *ai = NULL; DWORD sa = 0;
         IMFAttributes *at = NULL; pMFCreateAttributes(&at, 2);
         if (at) { IMFAttributes_SetUINT32(at, &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, (UINT32)hw); IMFAttributes_SetUINT32(at, &MF_SINK_WRITER_DISABLE_THROTTLING, 1); }
         IMFSinkWriter *sw = NULL; IMFMediaType *ot = NULL, *it = NULL; DWORD si = 0; int ok = 0;
@@ -122,23 +137,34 @@ static int mfOpen(const char *path) {
             IMFMediaType_SetGUID(it, &MF_MT_MAJOR_TYPE, &MFMediaType_Video); IMFMediaType_SetGUID(it, &MF_MT_SUBTYPE, &MFVideoFormat_NV12);
             IMFMediaType_SetUINT32(it, &MF_MT_INTERLACE_MODE, 2); IMFMediaType_SetUINT64(it, &MF_MT_FRAME_SIZE, sz); IMFMediaType_SetUINT64(it, &MF_MT_FRAME_RATE, fr); IMFMediaType_SetUINT64(it, &MF_MT_PIXEL_ASPECT_RATIO, ar);
             IMFMediaType_SetUINT32(it, &MF_MT_YUV_MATRIX, 1); IMFMediaType_SetUINT32(it, &MF_MT_VIDEO_NOMINAL_RANGE, 2);
-            ok = SUCCEEDED(IMFSinkWriter_AddStream(sw, ot, &si)) && SUCCEEDED(IMFSinkWriter_SetInputMediaType(sw, si, it, NULL)) && SUCCEEDED(IMFSinkWriter_BeginWriting(sw));
+            ok = SUCCEEDED(IMFSinkWriter_AddStream(sw, ot, &si)) && SUCCEEDED(IMFSinkWriter_SetInputMediaType(sw, si, it, NULL));
+            if (ok && aud) {
+                ok = SUCCEEDED(pMFCreateMediaType(&ao)) && SUCCEEDED(pMFCreateMediaType(&ai));
+                if (ok) for (int k = 0; k < 2; k++) { IMFMediaType *m = k ? ai : ao;
+                    IMFMediaType_SetGUID(m, &MF_MT_MAJOR_TYPE, &MFMediaType_Audio); IMFMediaType_SetGUID(m, &MF_MT_SUBTYPE, k ? &MFAudioFormat_PCM : &MFAudioFormat_AAC);
+                    IMFMediaType_SetUINT32(m, &MF_MT_AUDIO_BITS_PER_SAMPLE, 16); IMFMediaType_SetUINT32(m, &MF_MT_AUDIO_SAMPLES_PER_SECOND, AR); IMFMediaType_SetUINT32(m, &MF_MT_AUDIO_NUM_CHANNELS, 2);
+                    IMFMediaType_SetUINT32(m, &MF_MT_AUDIO_AVG_BYTES_PER_SECOND, k ? AR * 4 : 24000); if (k) IMFMediaType_SetUINT32(m, &MF_MT_AUDIO_BLOCK_ALIGNMENT, 4); }
+                ok = ok && SUCCEEDED(IMFSinkWriter_AddStream(sw, ao, &sa)) && SUCCEEDED(IMFSinkWriter_SetInputMediaType(sw, sa, ai, NULL));
+            }
+            ok = ok && SUCCEEDED(IMFSinkWriter_BeginWriting(sw));
         }
         if (ot) IMFMediaType_Release(ot); if (it) IMFMediaType_Release(it); if (at) IMFAttributes_Release(at);
-        if (ok) { MW = sw; MS = si; } else if (sw) { IMFSinkWriter_Release(sw); DeleteFileW(w); }
+        if (ao) IMFMediaType_Release(ao); if (ai) IMFMediaType_Release(ai);
+        if (ok) { MW = sw; MS = si; MSA = sa; MFA = aud; if (!aud) fprintf(stderr, "⚠ 소리 (AAC) 인코더를 쓸 수 없어 영상만 녹화합니다\n"); } else if (sw) { IMFSinkWriter_Release(sw); DeleteFileW(w); }
     }
     return MW != NULL;
 }
-static int mfFrame(const unsigned char *nv, size_t n) {
+static int mfPut(DWORD st, const void *p, size_t n, LONGLONG t0, LONGLONG t1) {
     IMFMediaBuffer *b = NULL; IMFSample *s = NULL; BYTE *d = NULL; int ok = 0;
     if (SUCCEEDED(pMFCreateMemoryBuffer((DWORD)n, &b)) && SUCCEEDED(IMFMediaBuffer_Lock(b, &d, NULL, NULL))) {
-        memcpy(d, nv, n); IMFMediaBuffer_Unlock(b); IMFMediaBuffer_SetCurrentLength(b, (DWORD)n);
-        LONGLONG t0 = (LONGLONG)llround(REC_N * 1e7 / RO.fps), t1 = (LONGLONG)llround((REC_N + 1) * 1e7 / RO.fps);
-        if (SUCCEEDED(pMFCreateSample(&s)) && SUCCEEDED(IMFSample_AddBuffer(s, b))) { IMFSample_SetSampleTime(s, t0); IMFSample_SetSampleDuration(s, t1 - t0); ok = SUCCEEDED(IMFSinkWriter_WriteSample(MW, MS, s)); }
+        memcpy(d, p, n); IMFMediaBuffer_Unlock(b); IMFMediaBuffer_SetCurrentLength(b, (DWORD)n);
+        if (SUCCEEDED(pMFCreateSample(&s)) && SUCCEEDED(IMFSample_AddBuffer(s, b))) { IMFSample_SetSampleTime(s, t0); IMFSample_SetSampleDuration(s, t1 - t0); ok = SUCCEEDED(IMFSinkWriter_WriteSample(MW, st, s)); }
     }
     if (s) IMFSample_Release(s); if (b) IMFMediaBuffer_Release(b);
     return ok;
 }
+static int mfFrame(const unsigned char *nv, size_t n) { return mfPut(MS, nv, n, (LONGLONG)llround(REC_N * 1e7 / RO.fps), (LONGLONG)llround((REC_N + 1) * 1e7 / RO.fps)); }
+static int mfAudio(const short *p, long n) { return !MFA || mfPut(MSA, p, (size_t)n * 4, (LONGLONG)llround(ATOT * 1e7 / AR), (LONGLONG)llround((ATOT + n) * 1e7 / AR)); }
 static void mfClose(void) { if (MW) { IMFSinkWriter_Finalize(MW); IMFSinkWriter_Release(MW); MW = NULL; } if (MFON) { pMFShutdown(); MFON = 0; } }
 #endif
 
@@ -175,6 +201,20 @@ static void toNV12(const unsigned char *rgb, unsigned char *o) {   /* BT.709 · 
 }
 #endif
 
+/* ---- 소리: 게임 시계가 간 만큼 섞어 모아 두었다가 (audPull · 걸음마다) 프레임을 쓸 때 함께 씀 (audFlush) ---- */
+static void audPull(double ms) {
+    long to = (long)(ms * AR / 1000), n = to - ADONE; if (n <= 0) return;
+    if (ABN + n > ABC_) { ABC_ = (ABN + n) * 2; ABUF = jb_realloc(ABUF, sizeof(short) * 2 * (size_t)ABC_); }
+    au_rec_pull(ABUF + ABN * 2, (int)n); ABN += n; ADONE = to;
+}
+static int audFlush(void) {
+    int ok = 1; if (!ABN) return 1;
+#ifdef _WIN32
+    if (MW) ok = mfAudio(ABUF, ABN); else
+#endif
+    if (AF) ok = aviAudio(ABUF, ABN);
+    ATOT += ABN; ABN = 0; return ok;
+}
 static int fexists(const char *p) { struct stat st; return p && !stat(p, &st); }
 static void status(int force) {
     if (!RO.status) return;
@@ -211,7 +251,8 @@ static void openEnc(int sw, int sh) {
     if (!aviOpen(p)) { fprintf(stderr, "✖ 녹화 파일을 만들 수 없습니다: %s\n", p); REC_FAIL = 1; }
 }
 static void finish(const char *why) {
-    if (REC_DONE) return; REC_DONE = 1;
+    if (REC_DONE) return; REC_DONE = 1; if (!REC_FAIL) { long lim = (long)llround(REC_N * REC_STEP * AR / 1000) - ATOT; if (ABN > lim) ABN = lim > 0 ? lim : 0; audFlush(); }   /* 마지막 프레임보다 긴 소리는 자름 */
+    free(ABUF); ABUF = NULL; ABC_ = 0;
 #ifdef _WIN32
     if (MW) mfClose();
 #endif
@@ -223,7 +264,7 @@ static void finish(const char *why) {
 /* 주 반복 (GIL 안): 프레임 시각이면 그리고 읽어 영상에 넣음 · 돌려줌 1 = 녹화 끝 (실행을 끝냄) */
 int rec_step(void) {
     if (!RT_REC || REC_DONE) return REC_DONE;
-    double now = perf_now();
+    double now = perf_now(); audPull(now - REC_T0);
     if (fexists(RO.stop)) { finish("중지"); return 1; }
     if (RO.maxMs > 0 && REC_N * REC_STEP >= RO.maxMs) { finish("길이"); return 1; }
     if (now < REC_T0 + REC_NEXT - 1e-6 || !rd_is_open()) { status(0); return 0; }
@@ -238,6 +279,7 @@ int rec_step(void) {
     if (MW) { toNV12(SCALED, NV); ok = mfFrame(NV, (size_t)REC_W * REC_H * 3 / 2); } else
 #endif
     ok = aviFrame(SCALED);
+    ok = audFlush() && ok;
     REC_N++; REC_NEXT = REC_N * REC_STEP;
     if (!ok) { fprintf(stderr, "✖ 녹화 파일에 쓰지 못했습니다 (디스크 · 크기 한도)\n"); finish("쓰기 실패"); return 1; }
     status(0);

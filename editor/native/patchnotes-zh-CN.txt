@@ -1,3 +1,21 @@
+0.10.9
+新增
+- 骨骼 IK — oje.setBoneIK("id", "骨骼", [x, y, z] 或 "对象"(, 骨骼数)) for ms 把手 · 脚末端移到该点 · oje.setIKBend 弯曲方向 · oje.setFootIK("id", ["脚", …], 高低差) 让脚贴地 · oje.isIKReached · kef.setPointMovement 类型 5 (骨骼位置)
+- 用关键帧移动 glTF 模型的骨骼 — kef 部件写 "模型.骨骼" (例: "rex.Head") · oje.playModelAnim("id", "", 0) = 基本姿势
+- 高质量 3D 第 5 阶段 — 画面效果: oje.setAntiAliasing(0 ~ 2) (1 边缘 · 2 时间累积) · oje.setFocus(距离或 "id", 模糊) 对焦 · oje.setMotionBlur(0 ~ 1) 相机与移动物体的动态模糊 · opx.setGodRay(强度) 从窗户 · 树间射入的光束 (GPU 绘制 · EXE · HTML)
+- 命令指南插件 — 在右侧边栏像词典一样查看当前代码所用库的命令 (库 ▸ 字母组 ▸ 命令 可展开收起 · 光标所在行的命令 · 搜索 · 只看用过的 · 插入代码 · Ctrl+Shift+U)
+改进
+- JawBreaker Dev.: Alt+S = 只保存当前文件 (Ctrl+S = 全部保存)
+- Recorder: 同时录制游戏声音 (MP4 · AVI) — 与画面的游戏时间对齐 · 录制时扬声器不会出声
+- Emulator: 无论标签页大小都保持设定的画面比例 (初始 16:9 · 在画面大小栏输入 16:9 · 1280x720 · 0 = 填满标签页)
+修复
+- Emulator: 每次保存都会在后台重新启动游戏的问题 — 现在保存不再运行, 只在打开 Emulator 标签页时重新截取一次预览
+- JawBreaker Dev. (Windows): 运行结束或停止后重建文件列表时, 旁边的文件 (如 run.bat) 会自动打开的问题
+- Recorder: 录制繁重场景时游戏时间变慢的问题 (游戏时钟会等代码跑完一轮)
+- 凹凸材质 (opx.setMaterial · glTF) 在光线掠过的边界处无视阴影而闪烁的问题
+- 场景画框 (can.setPIPScene): 归属于场景的文件若又用 setup 调用, 会在外部场景再运行一次并改变背景色等 — 现在只在画框内运行 · 画框代码用 setup · sendto · deBug 启动的文件也在画框内运行, 关闭画框时一起停止
+- HTML · APK: 首次绘制的文字可能缺少第一个字
+
 0.10.8
 新增
 - 电脑输入控制 (用于助理程序): 用 jaw.getInputPermit(); 获得许可后 jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease 类型; · 值 jaw.hasInputPermit · 仅限 EXE

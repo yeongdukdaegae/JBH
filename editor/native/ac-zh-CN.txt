@@ -227,7 +227,7 @@ Locmitt	direct	var	int	direct	Locmitt · 参加者之间直接连接数
 DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 打开铺满屏幕的显示画面 · (0, 0) = 左下
-DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
+DisPlayer	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	DisPlayer · 设置显示画面颜色 (例: "#1e90ff")
 DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · 颜色校正 · 亮度 (1 = 不变)
 DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · 颜色校正 · 对比度 (1 = 不变)
@@ -320,6 +320,11 @@ obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpee
 obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · 只有该骨骼以下播放另一动作 ("" = 取消)
 obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · 绑定到骨骼 — setBoneChild("id", "骨骼") as ("子")
 obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · 把骨骼转向该点
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1, float.posZ=1], int.bones=2) for ms	setBoneIK("$0", "", [0, 1, 1]) for 200;	obJector · 把骨骼末端移到该点 (IK)
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", string.target="target", int.bones=2) for ms	setBoneIK("$0", "", "target") for 200;	obJector · 骨骼末端跟随对象 (IK)
+obJector	setIKBend	func	(string.id="id", string.bone="bone", [float.dirX=0, float.dirY=0, float.dirZ=1])	setIKBend("$0", "", [0, 0, 1]);	obJector · 膝盖 · 手肘弯曲的方向
+obJector	setFootIK	func	(string.id="id", [string.bone1="FootL", string.bone2="FootR"], float.height=0.5)	setFootIK("$0", ["FootL", "FootR"], 0.5);	obJector · 让脚贴地
+obJector	isIKReached	builtin	(string.id="id", string.bone="bone") → bit	isIKReached("$0", "")	obJector · IK 已到达目标
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 模型位置
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · 在 ms 内移动
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 选择曲线移动 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -339,11 +344,13 @@ obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRe
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 绘制距离 (0 = 无限)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 模糊绘制 — 距离外为雾 · 模糊纹理
 obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 用着色器文件绘制 3D 画面 ("" = 无)
-obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 抗锯齿 (3D 边缘)
+obJector	setAntiAliasing	func	(int.mode=1)	setAntiAliasing($01);	obJector · 抗锯齿 (0 关 · 1 边缘 · 2 时间累积)
+obJector	setFocus	func	(any.distance=8, float.blur=1)	setFocus($08, 1);	obJector · 对焦 (距离或 "id" · 模糊)
+obJector	setMotionBlur	func	(float.amount=0.5)	setMotionBlur($00.5);	obJector · 动态模糊 (0 ~ 1)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 内 · 把整个文件绑定到对象 (该对象创建时运行)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 等待 n 个画面帧 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 打开铺满屏幕的显示画面 · (0, 0) = 左下
-obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
+obJector	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	obJector · 设置显示画面颜色 (例: "#1e90ff")
 obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · 开 · 关屏幕刷新同步 (vsync) (默认开 · 关 = 按 jaw.setFps 绘制 · HTML 由浏览器决定)
 obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · 颜色校正 · 亮度 (1 = 不变)
 obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · 颜色校正 · 对比度 (1 = 不变)
@@ -642,6 +649,7 @@ KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 旋转 (轴 · 角度)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 缩放 (绝对值)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 枢轴 (旋转中心)
+KefRame	setPointMovement	func	(string.part="model.bone", [string.p1="p1", string.p2="p2"], int.mode=5, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 5, [0, 0, 0], [0, 0, 0], 1);	KefRame · 5 骨骼位置 ("模型.骨骼" · IK)
 KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · 播放动画
 KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · 停止
 KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · 速度 (负数 = 倒放)
@@ -668,11 +676,11 @@ PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "
 PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · 空白 (px)
 PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · 游戏画面框 (每页一个)
 PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · 修改块的文字
-PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · 文字颜色 (按钮为背景色)
+PageJaw	setColor	builtin	(string.id="id", color.color="#1e90ff")	setColor("$0", "#");	PageJaw · 文字颜色 (按钮为背景色)
 PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · 移除块
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 全部清除
 PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · 窗口 · 标签标题
-PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · 页面背景 · 文字颜色
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#1e90ff")	setPageColor("$0", "#");	PageJaw · 页面背景 · 文字颜色
 PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · 滚动到该块
 PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · 按钮被点击则为 1
 PageJaw	viewingX	var	float	viewingX	PageJaw · 当前查看位置 X (一屏 = 1)
@@ -760,6 +768,7 @@ optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 折射开关 ("" = 全部)
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 真实光照开 · 关 (默认 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 泛光 (亮处晕开)
+optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光束 (0 = 关)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · 环境光遮蔽
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 高质量组合 0 ~ 3 (HDR · 阴影 · 泛光)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 位 HDR 绘制

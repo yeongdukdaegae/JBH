@@ -315,6 +315,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");
             e->traQ = 1; return e->ty = !strcmp(e->name, "cave.roomCount") ? TY_INT : TY_LIST;
         }
+        if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), OJE_ID) && !strcmp(e->name, "isIKReached")) {   /* oje.isIKReached("id", "뼈") → bit (IK 가 목표에 닿음) */
+            if (e->args.n != 2) E(e, "'isIKReached' 은(는) 값 2개 (\"id\", \"뼈\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            for (int q = 0; q < 2; q++) { int p = ex(e->args.v[q], sc, ns); if (!fit(e->args.v[q], p, TY_STRING)) E(e->args.v[q], "isIKReached 의 값은 문자열입니다 (\"id\", \"뼈\") — 받은 형식: %s", tyTxt(p, e->args.v[q])); }
+            e->traQ = 1; return e->ty = TY_BIT;
+        }
         if (trv && !strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 동굴 (파낸 공기) 안 */
             if (e->args.n != 2) E(e, "'caveAt' 은(는) 값 2개 (\"동굴\", [x, y, z]) 가 필요합니다 (받은 값: %d개)", e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "caveAt 의 첫째 값은 동굴 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));

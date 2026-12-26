@@ -299,7 +299,7 @@ jobs:
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
           # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
           New-Item -ItemType Directory -Force dist\plugins | Out-Null
-          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git', 'recorder') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
+          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git', 'recorder', 'guide') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
@@ -520,6 +520,7 @@ jobs:
           set -e; export PATH="$HOME/.local/bin:$PATH"
           bash tests/recorder.sh | tee recp.txt
           grep -qx 'recorder ok' recp.txt
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash tests/recsound.sh
       - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -566,6 +567,12 @@ jobs:
           (cd PipGame && timeout 15 jawbreaker . < /dev/null 2>&1 || true) | tee pip.txt
           for e in 'pip 3d model' 'pip rot 0' 'pip moved' 'pip off' 'pip again' 'pip main slide -150'; do grep -qxF "$e" pip.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
           [ "$(grep -cxF 'pip 3d model' pip.txt)" = 2 ] || { echo "✖ 장면 칸: 끈 뒤 다시 켜면 장면 run 이 새로 시작해야 함"; exit 1; }
+          jdh new project PipSet && for k in main pip child; do cp tests/fixtures/pipset-$k.jb PipSet/$k.jb; done
+          (cd PipSet && timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee pipset.txt
+          for e in 'belong pip' 'outer outer' 'pipset ok'; do grep -qxF "$e" pipset.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
+          [ "$(grep -cxF 'belong pip' pipset.txt)" = 1 ] || { echo "✖ 장면 칸: 장면에 귀속된 파일을 setup 해도 칸 안에서 한 번만 돌아야 함"; exit 1; }
+          [ "$(grep -cxF 'child pip' pipset.txt)" = 3 ] || { echo "✖ 장면 칸: 칸에서 띄운 파일 (setup · deBug · sendto) 도 칸 안에서 돌아야 함"; exit 1; }
+          if sed -n '/box off/,$p' pipset.txt | grep -q tick; then echo "✖ 장면 칸: 칸을 끄면 칸에서 띄운 파일도 멈춰야 함"; exit 1; fi
       - name: 부채꼴 — dis.setObjFan · setFA (준말) · setFanPivot · 부채꼴 아닌 오브젝트는 오류
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -797,6 +804,13 @@ jobs:
           grep -qxF 'sh level ok' sh-out.txt
           grep -qxF 'sh light ok' sh-out.txt
           grep -qxF 'sh bad 1 1' sh-out.txt
+      - name: 화면 후처리 (oje.setAntiAliasing · setFocus · setMotionBlur · opx.setGodRay)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PostGame && cp tests/fixtures/post-main.jb PostGame/main.jb
+          tests/rununtil.sh PostGame post-out.txt 'post ok'
+          grep -qxF 'quality 3' post-out.txt
+          i=0; for m in '계단 없애기는 0 (끔)' "3D 오브젝트 'none' 이(가) 없습니다" '움직임 흐림은 0 ~ 1 입니다'; do i=$((i+1)); cp tests/fixtures/post-bad$i.jb PostGame/main.jb; (cd PostGame && timeout 8 jawbreaker . > ../post-bad.txt 2>&1) || true; grep -qF "$m" post-bad.txt || { cat post-bad.txt; exit 1; }; done
       - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -804,6 +818,18 @@ jobs:
           tests/rununtil.sh SkGame sk-out.txt 'sk ok' 40
           grep -q "^sk err 'Nope' 라는 동작이 없습니다" sk-out.txt
           grep -q "^sk err 'k' 의 모델에는 뼈나 동작이 없습니다" sk-out.txt
+      - name: 키프레임으로 glTF 뼈 움직이기 (kef 파트 "모델.뼈")
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project KbGame && cp tests/fixtures/kefbone-main.jb KbGame/main.jb && cp tests/fixtures/skel.glb KbGame/
+          tests/rununtil.sh KbGame kb-out.txt 'kb ok' 40
+          (cd KbGame && timeout 12 jawbreaker . 2>&1 || true) | grep -q "'a' 에 'Nope' 라는 뼈가 없습니다 (있는 뼈: "
+      - name: 뼈 IK (oje.setBoneIK · setIKBend · setFootIK · isIKReached · kef 종류 5)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project IkGame && cp tests/fixtures/ik-main.jb IkGame/main.jb && cp tests/fixtures/leg.glb IkGame/
+          tests/rununtil.sh IkGame ik-out.txt 'ik ok' 40
+          (cd IkGame && timeout 15 jawbreaker . 2>&1 || true) | grep -q "뼈 'ShinL' 위에는 뼈가 2 개뿐이라"
       - name: 지형 물 (tra.setTerrainWater · visual 액체의 부력 · 감속)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

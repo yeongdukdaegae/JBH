@@ -1629,6 +1629,7 @@ static void key2(KeySym ks, unsigned st, const char *txt, int tn) {
         case XK_minus: case XK_KP_Subtract: cmdRun_(C_ZOUT); return;
         case XK_0: cmdRun_(C_ZRESET); return;
     }
+    if (alt && (ks == XK_s || ks == XK_S)) { cmdRun_(C_SAVE); return; }   /* 지금 파일만 (리눅스는 Ctrl+S 도 같음) */
     if (alt) switch (ks) { case XK_Up: cmdRun_(C_UP); return; case XK_Down: cmdRun_(C_DOWN); return; case XK_1: cmdRun_(C_VPROJ); return; case XK_4: cmdRun_(C_VLOG); return; }
     if (ks == XK_F3) { cmdRun_(C_FINDNEXT); return; }
     if (DBGPAUSE && ks == XK_F8) { dbgGo("run"); return; }

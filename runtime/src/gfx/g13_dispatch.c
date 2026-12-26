@@ -260,7 +260,13 @@ static int ojeCall(Node *c, Env *env, const char *n) {
         if (k < 0) RT(c->args.v[0], "그리기 모드는 \"all\" · \"range\" · \"watchable\" 입니다 (받은 값: \"%s\")", m);
         free(m); if (k != OJE_RMODE) { OJE_RMODE = k; redraw(); } return S_OK;
     }
-    if (IS("setAntiAliasing")) { int on = evn(c->args.v[0], env) != 0; if (on != OJE_AA) { OJE_AA = on; redraw(); } return S_OK; }
+    if (IS("setAntiAliasing")) { int k = (int)evn(c->args.v[0], env); if (k < 0 || k > 2) RT(c->args.v[0], "계단 없애기는 0 (끔) · 1 (모서리) · 2 (시간 누적) 입니다 (받은 값: %d)", k); if (k != OJE_AA) { OJE_AA = k; redraw(); } return S_OK; }
+    if (IS("setFocus")) {   /* oje.setFocus(거리 또는 "id", 흐림) */
+        Value v = ev(c->args.v[0], env); double b = numArg(c->args.v[1], env); if (!(b >= 0)) RT(c->args.v[1], "흐림은 0 보다 크거나 같아야 합니다 (받은 값: %g)", b);
+        if (v.k == V_STR) { double p[3]; if (b > 0 && !gfx_obj_pos3(v.u.s, p)) RT(c->args.v[0], "3D 오브젝트 '%s' 이(가) 없습니다", v.u.s); snprintf(OJE_FOCID, sizeof OJE_FOCID, "%s", v.u.s); }
+        else { double d = v.k == V_NUM ? v.u.n : NAN; if (!(d > 0)) RT(c->args.v[0], "초점 거리는 0 보다 커야 합니다 (받은 값: %g)", d); OJE_FOCID[0] = 0; OJE_FOCD = d; }
+        v_free(&v); OJE_FOCB = b; redraw(); return S_OK; }
+    if (IS("setMotionBlur")) { double k = numArg(c->args.v[0], env); if (!(k >= 0 && k <= 1)) RT(c->args.v[0], "움직임 흐림은 0 ~ 1 입니다 (받은 값: %g)", k); OJE_MBLUR = k; redraw(); return S_OK; }
     if (IS("setShader")) {   /* oje.setShader("파일") — 3D 화면을 프로젝트의 GLSL 파일로 고쳐 그림 ("" = 끔 · 2D · UI 는 그대로) */
         extern const unsigned char *proj_bytes(const char *path, size_t *len); size_t len = 0; char *f = strArg(c->args.v[0], env);
         if (*f && !proj_bytes(f, &len)) RT(c->args.v[0], "셰이더 파일 '%s' 이(가) 프로젝트에 없습니다", f);
@@ -340,7 +346,7 @@ static int cgCmd(Node *c, Env *env, int k) {   /* 색 보정 — dis. = 2D 판 (
 static int gfxCallInner(Node *c, Env *env) {
     const char *n = c->name; int T_ = c->target;
     if (T_ == M_DIS && cgName(n)) return cgCmd(c, env, c->oje ? 1 : 0);
-    if (!(IS("setBoneLook") || IS("setModelAnimSpeed") || IS("playModelAnim") || IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
+    if (!(IS("setBoneLook") || IS("setBoneIK") || IS("setIKBend") || IS("setFootIK") || IS("setModelAnimSpeed") || IS("playModelAnim") || IS("nudgeObj") || IS("moveObj") || IS("setModelPos") || IS("moveModel") || IS("moveEase") || IS("setObjPos") || IS("setObjScale") || IS("setRotation") || IS("rotateObj") || IS("setCamera") || IS("lookAt") || IS("setFov") || IS("setText") || IS("setTextNudge") || IS("waitF")))
         OBJ_GEN++;   /* 자리 · 각도 · 시점 · 글자만 바꾸는 명령은 목록 (그리기 · 몸 후보) 을 그대로 둠 — 새 오브젝트는 obj_set, 지우기는 bury 가 따로 올림 */
     {   /* 장면 종류 검사 (정해진 뒤에만 · 정하는 것은 setDisplay · setupObject) */
         int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA || T_ == M_OPX) ? 8 : 0;

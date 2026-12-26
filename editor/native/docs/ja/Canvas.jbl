@@ -92,6 +92,7 @@
 //   can.SceneName                現在のシーン名 (string · 名前がなければ "")
 //   can.BelongScene("シーン");   run{ } の直下 — dis.BelongObj のようにこのファイル全体をそのシーンにバインド
 //                                そのシーンに入るとこのファイルの run{ } を実行 · 出ると止まる (また来ると最初から)
+//                                · シーンに属するファイルはエンジンが実行 (シーンが開くとき · 枠に入れるとき) — setup("ファイル.jb") は不要 (呼んでも二重に動かない)
 //   · オブジェクトにバインドされたコードは、そのオブジェクトが現在のシーンにないか無効のときは休み、その後続きから実行
 //   · 例)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

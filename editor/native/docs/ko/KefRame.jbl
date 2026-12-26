@@ -37,6 +37,7 @@
 //       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
 //       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
 //       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//       5 뼈의 자리:  kef.setPointMovement("모델.뼈", ["p1", "p2"], 5, [시작], [끝], 이징);   손 · 발 끝이 갈 자리 (모델 기준) — 위의 두 뼈가 함께 굽음 (IK) · oje.setBoneIK 가 같은 뼈에 있으면 그쪽이 먼저
 //   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
 //                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
 //   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
@@ -48,6 +49,8 @@
 //                                    · 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 · 카메라 애니메이션 (cam.*) 에도 됨
 //   kef.offClearMotion("animid");          모션 클리닝 끔 (원래 키 그대로)
 //   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · "모델.뼈" (예: rex.Head) = oje.setModel 로 놓은 glTF 모델의 뼈 — 회전은 관절 둘레 (축 = 모델의 X · Y · Z) · 위치는 옮긴 만큼 · 크기는 배율 · 피벗은 안 씀
+//                                    · 뼈의 값은 지금 동작 (oje.playModelAnim) 위에 얹힘 · 기본 자세에서 시작하려면 oje.playModelAnim("rex", "", 0); · 같은 자리 두 번 ["p0", "p0"] = 그 축의 시작 각
 //   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
 //   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
 //
@@ -95,4 +98,4 @@
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── 아직 ───────────────────────────────
-//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음
+//   래그돌 · 기록 · 루트 모션은 다음에 · Lite (웹 판) 에는 아직 없음

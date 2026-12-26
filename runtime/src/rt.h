@@ -94,7 +94,7 @@ Env *rt_run_env(Env *parent, Node *run, Module *m);   /* run{ } 하나의 환경
 int rt_run_ctl(const char *id, int op);
 int runDisOk(const char *file);   /* 그 파일이 DisPlayer · obJector 를 씀 ("run.오브젝트" 꼴) */   /* 0 break · 1 freeze · 2 revive · 3 상태 (0 돎 · 1 얼림 · 2 끝남) → 0 ~ 2 이 바꾼 run 수 · (-1 = 그런 run 이 없음) · id = "run" (일반 코드의 run) · "run.오브젝트" (그 오브젝트에 귀속된 run · 첫 점에서 나눔) */
 const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" = run 밖) */
-void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
+void rt_debug_task(const char *path, const char *id, Tk *up); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 /* PageJaw (page.c · 0.10.0a) — 웹페이지 블록 */
@@ -173,7 +173,7 @@ void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCol
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
-extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; extern double OPX_EXPO; void rd_mat_changed(void); extern int OPX_ENV; int rd_env_map(const unsigned char *data, int n); int rd_env_zone(const char *id, const double *c, const double *s); int rd_env_zone_off(const char *id);   /* 재질이 바뀜 → 기억한 GPU 항목 버림 */
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; extern double OPX_EXPO, OPX_GOD; void rd_mat_changed(void); extern int OPX_ENV; int rd_env_map(const unsigned char *data, int n); int rd_env_zone(const char *id, const double *c, const double *s); int rd_env_zone_off(const char *id);   /* 재질이 바뀜 → 기억한 GPU 항목 버림 */
 typedef struct { int on; float b, c, s, w, g, t[3], tk, vk, vr; const char *fx; } ColGrade; extern ColGrade CGR[2];   /* 색 보정: [0] = dis. (2D 오브젝트 뒤 · UI 앞) · [1] = oje. (3D 뒤) */
 #define M3BM(m) ((m)->blend == 8 ? 0 : (m)->blend ? (m)->blend : OPX_BLEND)   /* 섞기 방식: blend 0 = 전체 값 따름 · 1–7 = 방식 · 8 = 따로 보통 */
 typedef struct { int on; double ang, rad, str; char tex[256]; } SkyBody; extern SkyBody SKY_SUN, SKY_MOON;
@@ -245,8 +245,8 @@ void rt_spawn(void (*fn)(void *), void *ud);   /* 새 실행 (스레드) — 차
 void rt_spawn_now(void (*fn)(void *), void *ud);   /* 새 실행을 바로 시작 (첫 기다림까지) 한 뒤 돌아옴 — 편집기의 동기 시작 */
 int rt_need_async(Node *c);
 int rt_alive(void);
-int rt_run_task_here(const char *path);   /* 이 스레드에서: 최상위 var · 첫 run · 나머지 run 은 새 실행 */
-void rt_setup_task(const char *path);
+int rt_run_task_here(const char *path); int rt_run_task_up(const char *path, Tk *up); Tk *rt_pip_tk(Env *env); int rt_scene_only(const char *path);   /* up = 부른 쪽이 장면 칸이면 그 칸의 Tk (그 파일도 칸 안에서 · 칸이 꺼지면 같이 멈춤) */   /* 이 스레드에서: 최상위 var · 첫 run · 나머지 run 은 새 실행 */
+void rt_setup_task(const char *path, Tk *up);
 int rt_run_body_thread(NodeList *body, Env *env);
 int rt_wait_until(int (*pred)(void *), void *ud, Env *env, int countFrozen);
 int rt_frozen_env(Tk *tk, Env *env);
@@ -293,7 +293,7 @@ Slot *gfx_pslot(const char *name, Env *env, Node *n);
 int gfx_oassign(Node *s, Env *env);
 void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old);
 double *gfx_objmat(Node *e, Env *env, int *r, int *c);   /* obj.id.Position 등 — 그 행렬의 자리 */
-int gfx_belong(Node *c, Env *env);
+int gfx_belong(Node *c, Env *env); int gfx_pip_scn(void); Tk *gfx_pip_child(int scn);
 int gfx_obj_live(const char *id); void rt_class_obj(const char *obj, int alive);   /* 클래스 (실행자) 후킹 */
 void rt_module_vars(Module *m, Env *env);   /* 파일 최상위 var — jaw.extends 부모부터 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids);   /* 메서드를 부를 오브젝트 (hero · <태그>) */
@@ -328,7 +328,7 @@ typedef struct Model3 { struct Skel *sk; const char *name; int nv; int bbN; cons
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; int nvf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend; double bflt; float bspl; double wkx, wkz, wkt;   /* 마지막으로 물살 흔적을 남긴 자리 · 때 */ unsigned char pb; float pbM, pbR; void *pbt[5]; struct SkAnim *sa;   /* opx.setMaterial: pb = 켬 · pbM · pbR = 금속 · 거칠기 (−1 = 정하지 않음 → 파일 값 · 기본) · pbt = 그림 (노말 · 거칠기 · 금속 · 둘레 가림 · 발광 · Img *) */   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; int nvf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend; double bflt; float bspl; double wkx, wkz, wkt;   /* 마지막으로 물살 흔적을 남긴 자리 · 때 */ unsigned char pb; float pbM, pbR; void *pbt[5]; struct SkAnim *sa; float pvM[12]; unsigned pvF;   /* pvM = 지난 프레임의 자세 (3 × 4) · pvF = 그 프레임 번호 */   /* opx.setMaterial: pb = 켬 · pbM · pbR = 금속 · 거칠기 (−1 = 정하지 않음 → 파일 값 · 기본) · pbt = 그림 (노말 · 거칠기 · 금속 · 둘레 가림 · 발광 · Img *) */   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 /* jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
  *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
 typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */
@@ -343,7 +343,7 @@ int jp_contacts(JPoly *p, int body, const double *c, const double *R, const doub
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
-extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
+extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA; extern double OJE_FOCD, OJE_FOCB, OJE_MBLUR; extern char OJE_FOCID[128]; int gfx_obj_pos3(const char *id, double *p);   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
 void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* Emulator 편집 채널 (GIL 안 · emu.c) */
 extern int EMU_CAM_ON, EMU_FREE; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;

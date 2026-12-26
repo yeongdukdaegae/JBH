@@ -227,7 +227,7 @@ Locmitt	direct	var	int	direct	Locmitt · 참가자끼리 바로 이어진 수
 DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
-DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · 디스플레이 색 설정 (예: "#1e90ff")
+DisPlayer	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	DisPlayer · 디스플레이 색 설정 (예: "#1e90ff")
 DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
 DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · 색 보정 · 밝기 (1 = 그대로)
 DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · 색 보정 · 대비 (1 = 그대로)
@@ -320,6 +320,11 @@ obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpee
 obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · 그 뼈 아래만 다른 동작 ("" = 그만)
 obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · 뼈에 붙이기 — setBoneChild("id", "뼈") as ("자식")
 obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · 뼈를 그 점으로 돌림
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1, float.posZ=1], int.bones=2) for ms	setBoneIK("$0", "", [0, 1, 1]) for 200;	obJector · 뼈의 끝을 그 자리로 (IK)
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", string.target="target", int.bones=2) for ms	setBoneIK("$0", "", "target") for 200;	obJector · 뼈의 끝이 오브젝트를 따라감 (IK)
+obJector	setIKBend	func	(string.id="id", string.bone="bone", [float.dirX=0, float.dirY=0, float.dirZ=1])	setIKBend("$0", "", [0, 0, 1]);	obJector · 무릎 · 팔꿈치가 굽는 쪽
+obJector	setFootIK	func	(string.id="id", [string.bone1="FootL", string.bone2="FootR"], float.height=0.5)	setFootIK("$0", ["FootL", "FootR"], 0.5);	obJector · 발을 땅에 붙임
+obJector	isIKReached	builtin	(string.id="id", string.bone="bone") → bit	isIKReached("$0", "")	obJector · IK 가 목표에 닿음
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 곡선을 골라 이동 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -339,11 +344,13 @@ obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRe
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 그리기 거리 (0 = 끝 없음)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 흐리게 그리기 — 거리 밖은 안개 · 흐린 텍스쳐
 obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D 화면을 셰이더 파일로 ("" = 없음)
-obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 안티에일리어싱 (3D 모서리)
+obJector	setAntiAliasing	func	(int.mode=1)	setAntiAliasing($01);	obJector · 계단 없애기 (0 끔 · 1 모서리 · 2 시간 누적)
+obJector	setFocus	func	(any.distance=8, float.blur=1)	setFocus($08, 1);	obJector · 초점 (거리 또는 "id" · 흐림)
+obJector	setMotionBlur	func	(float.amount=0.5)	setMotionBlur($00.5);	obJector · 움직임 흐림 (0 ~ 1)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
-obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
+obJector	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
 obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
 obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · 색 보정 · 밝기 (1 = 그대로)
 obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · 색 보정 · 대비 (1 = 그대로)
@@ -642,6 +649,7 @@ KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 회전 (축 X/Y/Z · 벡터 id · 끝 각)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 크기 (절대값)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 피벗 (돌리는 중심 · 파트 안 자리)
+KefRame	setPointMovement	func	(string.part="model.bone", [string.p1="p1", string.p2="p2"], int.mode=5, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 5, [0, 0, 0], [0, 0, 0], 1);	KefRame · 5 뼈의 자리 ("모델.뼈" · IK)
 KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · 애니메이션 재생 (기다리지 않음)
 KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · 멈춤 (anim 을 빼면 전부)
 KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · 빠르기 (애님 · 파트 id · 음수 = 거꾸로)
@@ -668,11 +676,11 @@ PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "
 PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · 빈 칸 (px)
 PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · 게임 화면 칸 (페이지에 하나)
 PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · 블록의 글을 바꿈
-PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · 글자색 (단추는 바탕색)
+PageJaw	setColor	builtin	(string.id="id", color.color="#1e90ff")	setColor("$0", "#");	PageJaw · 글자색 (단추는 바탕색)
 PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · 블록을 뺌
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 모두 지움
 PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · 창 · 탭 제목
-PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · 페이지 바탕 · 글자색
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#1e90ff")	setPageColor("$0", "#");	PageJaw · 페이지 바탕 · 글자색
 PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · 그 블록이 보이게 스크롤
 PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · 단추가 눌렸으면 1
 PageJaw	viewingX	var	float	viewingX	PageJaw · 지금 보는 자리 X (한 화면 = 1)
@@ -760,6 +768,7 @@ optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 빛 꺾임 켜기 · 끄기 ("" = 전체)
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 사실적 빛 켜기 · 끄기 (기본 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 블룸 (밝은 곳 번짐)
+optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 빛줄기 (0 = 끔)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · 둘레 가림 (AO)
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 고퀄리티 묶음 0 ~ 3 (HDR · 그림자 · 블룸)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 비트 HDR 그리기
