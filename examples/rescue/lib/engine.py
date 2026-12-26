@@ -14,6 +14,7 @@ import families
 import formats
 import native
 import pattern
+import rsakey
 import salvage
 
 CELLS = 48
@@ -295,8 +296,9 @@ class Scan:
             raise ValueError('폴더가 없습니다: ' + root)
         if self.originals and not os.path.isdir(self.originals):
             raise ValueError('원본 폴더가 없습니다: ' + originals)
-        if keys and not os.path.isfile(keys):
-            raise ValueError('키 파일이 없습니다: ' + keys)
+        for k in re.split(r'[;\n]', keys or ''):
+            if k.strip() and not os.path.isfile(k.strip().strip('"')):
+                raise ValueError('키 · 덤프 파일이 없습니다: ' + k.strip())
 
     def run(self):
         todo = []
@@ -519,6 +521,24 @@ def _bytes(s):
     return s[5:].encode('utf-8') if s.startswith('text:') else bytes.fromhex(s)
 
 
+def split_inputs(field):
+    """키 칸 → (키 파일들, 공개키 [(n, e, 이름)], 메모리 덤프들) — ; 로 여럿 · 무엇인지는 내용으로 가름"""
+    keyf, pubs, dumps = [], [], []
+    for p in (x.strip().strip('"') for x in re.split(r'[;\n]', field or '')):
+        if not p:
+            continue
+        if not os.path.isfile(p):
+            raise ValueError('파일이 없습니다: ' + p)
+        k = rsakey.load_public(p)
+        if k:
+            pubs.append(k + (os.path.basename(p),))
+            continue
+        with open(p, 'rb') as h:
+            b = h.read(4096)
+        (dumps if os.path.getsize(p) > 1 << 20 or b'\0' in b else keyf).append(p)
+    return keyf, pubs, dumps
+
+
 def keys_from_dump(path):
     """생성기: 메모리 덤프 (절전 파일 · 가상 머신 스냅숏) 에서 AES 키 → (진행, [키…])"""
     size, pos, out = os.path.getsize(path), 0, []
@@ -548,7 +568,9 @@ class Recover:
                 raise ValueError('결과 폴더는 검사 폴더 · 원본 폴더와 겹치지 않는 곳이어야 합니다 (증거를 건드리지 않게)')
         if os.path.isdir(dst) and os.listdir(dst):
             raise ValueError('결과 폴더가 비어 있지 않습니다: ' + out)
-        self.keys = read_keys(scan.keyfile) if scan.keyfile else []
+        keyf, self.pubs, self.dumps = split_inputs(scan.keyfile)
+        self.keys = [k for p in keyf for k in read_keys(p)]
+        self.rsa, self.rsa_at, self.rsa_full, self.memo = [], [], 0, []      # 되살린 RSA 개인키 · 잠긴 파일 키가 있던 자리 · 메모리 덤프 소식
         os.makedirs(dst, exist_ok=True)
         self.tmp = os.path.join(self.out, '.work')
         self.tried, self.seeding, self.skip = 0, False, False
@@ -696,6 +718,8 @@ class Recover:
         if len(data) < 16:
             return False
         d = native.try_key(alg, key, iv, data[:len(data) // 16 * 16])
+        if not d:                                  # 키 · IV 길이가 알고리즘과 맞지 않음
+            return False
         if formats.EXT.get(ext) == 'text':
             return len(d) >= 32 and formats.looks_text(d)
         return any(all((x ^ y) & z == 0 for x, y, z in zip(d, w, m)) for m, w in formats.magics(ext))
@@ -924,6 +948,12 @@ class Recover:
         for f in s.files:
             f['result'], f['how'], f['proof'], f['out'] = '', '', '', []
         todo = [f for f in s.files if f['state'] in HURT + ('renamed',)]
+        for f in s.files:                          # 검사 폴더에 공개키 파일 (WannaCry 의 00000000.pky) 이 있으면 씀
+            if f['size'] <= 65536 and (f['head'][:2] in (b'\x06\x02', b'\x07\x02') or f['head'][:10] == b'-----BEGIN'):
+                k = rsakey.load_public(self._src(f))
+                if k and k[0] not in [x[0] for x in self.pubs]:
+                    self.pubs.append(k + (f['rel'],))
+        yield from self._memory()
         # 내용까지 확인되는 형식 · 머리글이 뚜렷한 작은 파일부터 → 방법을 찾으면 나머지에 바로 씀
         todo.sort(key=lambda f: (f['state'] != 'renamed', formats.EXT.get(f['ext']) not in formats.SURE, not formats.magics(f['ext']), f['size']))
         steps = 2 * len(todo) + 1
@@ -954,11 +984,120 @@ class Recover:
             self.progress, self.now = (steps / 2 + i) / steps, f['rel']
             yield
             self._rest(f)
+        self._keep_rsa()
+
+    # 메모리 덤프 ----
+    def _memory(self):
+        for d in self.dumps:
+            name = os.path.basename(d)
+            ks = []
+            for p, ks in keys_from_dump(d):
+                self.now = '메모리 덤프에서 AES 키 찾기 %d%% — %s' % (p * 100, name)
+                yield
+            for k in ks:
+                if ('', bytes.fromhex(k), None) not in self.keys:
+                    self.keys.append(('', bytes.fromhex(k), None))
+            self.memo.append('메모리 덤프 %s: AES 키 %d 개' % (name, len(ks)))
+            pubs = [x[:2] for x in self.pubs] or rsakey.moduli_in_dump(d)
+            if not pubs:
+                self.memo.append('메모리 덤프 %s: RSA 공개키를 몰라 소수를 찾지 않음 — 공개키 파일 (WannaCry 는 작업 폴더의 00000000.pky) 을 키 칸에 함께 넣으세요' % name)
+                continue
+            found = {}
+            for p, found in rsakey.find_primes(d, pubs):
+                self.now = '메모리 덤프에서 RSA 소수 찾기 %d%% — %s' % (p * 100, name)
+                yield
+            for n, e in pubs:
+                if n in found and n not in [k.n for k in self.rsa]:
+                    k = rsakey.Private(n, e, *found[n])
+                    k.given, k.used, k.wcry = bool(self.pubs), 0, 0
+                    self.rsa.append(k)
+                    self.memo.append('메모리 덤프 %s: RSA-%d 개인키를 되살림 — 소수가 %s 에 남아 있었음' % (name, n.bit_length(), k.where))
+            if not found:
+                self.memo.append('메모리 덤프 %s: RSA 소수를 찾지 못함 (공개키 %d 개로 찾음) — 재부팅했거나 메모리가 다시 쓰였거나 다른 키' % (name, len(pubs)))
+
+    def _keep_rsa(self):
+        """되살린 개인키를 결과 폴더에 — 쓴 것 · 사람이 준 공개키와 짝인 것만 (덤프에서 주운 남의 키는 내놓지 않음)"""
+        for k in self.rsa:
+            if not (k.given or k.used):
+                continue
+            d = os.path.join(self.out, 'rsa')
+            os.makedirs(d, exist_ok=True)
+            name = 'RSA-%d_%08x' % (k.n.bit_length(), k.n & 0xffffffff)
+            with open(os.path.join(d, name + '.pem'), 'xb') as h:
+                h.write(k.pem())
+            out = ['rsa/%s.pem' % name]
+            if k.wcry and not os.path.exists(os.path.join(d, '00000000.dky')):
+                with open(os.path.join(d, '00000000.dky'), 'xb') as h:
+                    h.write(k.blob())
+                out.append('rsa/00000000.dky (WannaCry 자체의 Decrypt 단추가 읽는 꼴)')
+            self.memo.append('되살린 개인키: %s — 이 컴퓨터의 파일을 여는 열쇠이니 잘 보관하세요 (파일 %d 개에 씀)' % (' · '.join(out), k.used))
+
+    def _rsa(self, f):
+        """되살린 RSA 개인키로 파일에 붙은 잠긴 키를 풂 — WannaCry 꼴은 바로 · 그 밖에는 머리 · 꼬리에서 PKCS#1 블록을 찾음"""
+        src = self._src(f)
+        for k in self.rsa:
+            w = rsakey.wannacry(f['head'], k.k)
+            if w:
+                key = k.unwrap(w[0])
+                if not key or len(key) != 16:
+                    continue
+                body = (f['size'] - w[2]) // 16 * 16
+                tmp = os.path.join(self.tmp, 'try')
+                if os.path.exists(tmp):
+                    os.remove(tmp)
+                native.decrypt(src, tmp, 'aes-cbc', key, bytes(16), [(w[2], body)], w[2], body)
+                if w[1] <= body:
+                    os.truncate(tmp, w[1])
+                t = self._test(f, tmp)
+                if t:
+                    k.used, k.wcry = k.used + 1, 1
+                    self._done(f, *t, tmp, 'RSA 개인키 (메모리에 남은 소수로 되살림) → WannaCry 파일 키 → AES-128-CBC')
+                    return True
+                continue
+            if f['head'][:8] == b'WANACRY!':
+                continue
+            seen = set(self.rsa_at)
+            places = [x for x in rsakey.spots(f['head'], f['tail'], k.k) if x[:2] in seen]
+            if not places or self.rsa_full < 4:          # 자리를 아직 모르면 머리 · 꼬리를 모두 봄 (파일마다 1 초쯤)
+                places += [x for x in rsakey.spots(f['head'], f['tail'], k.k) if x[:2] not in seen]
+                self.rsa_full += bool(self.rsa_at)
+            for side, at, block in places:
+                m = k.unwrap(block)
+                for key, iv in rsakey.splits(m) if m else []:
+                    for r in self._rsa_ways(f, side, at, k.k, key, iv):
+                        t = self._try(f, r)
+                        if t:
+                            k.used += 1
+                            if (side, at) not in self.rsa_at:
+                                self.rsa_at.insert(0, (side, at))
+                            self._done(f, *t, r['how'])
+                            return True
+        return False
+
+    def _rsa_ways(self, f, side, at, k, key, iv):
+        """풀어낸 키 · IV 로 맞는 알고리즘 · 자리를 고름"""
+        off, foot = (at + k, 0) if side == 'head' else (0, at + k)
+        with open(self._src(f), 'rb') as h:
+            h.seek(off)
+            H = h.read(64 + 16)
+        ivs = [(iv, 0)] if iv else [(b'\0' * 16, 0), (H[:16], 16), (key[:16], 0)]
+        algs = [a for a in ('aes-cbc', 'aes-ctr', 'aes-cfb', 'aes-ofb') if len(key) in (16, 24, 32)] if not iv or len(iv) == 16 else ['chacha20'] if len(iv) == 12 else ['salsa20'] if len(iv) == 8 else []
+        where = '%s %d 째' % ('머리' if side == 'head' else '끝에서', at)
+        for a in algs:
+            for v, skip in ivs:
+                if len(v) == 16 or a != 'aes-cbc':
+                    if self._opens(a, key, v, H[skip:skip + 64], f['ext']):
+                        yield dict(alg=a, key=key, iv=v, off=off + skip, foot=foot, src='rsa', ivn=len(v), gcm=False,
+                                   how='RSA 개인키 (메모리에 남은 소수로 되살림) → 파일 %s 의 잠긴 키 → %s-%d' % (where, a, len(key) * 8))
+        if not iv and len(key) == 32 and self._opens('chacha20', key, b'\0' * 12, H[:64], f['ext']):
+            yield dict(alg='chacha20', key=key, iv=b'\0' * 12, off=off, foot=foot, src='rsa', ivn=12, gcm=False, how='RSA 개인키 → 파일 %s 의 잠긴 키 → chacha20' % where)
 
     def _solve(self, f, again=False):
         if not f['ext']:
             f['proof'] = '원래 형식을 몰라 확인할 수 없음'
             return False
+        if not again and self.rsa and self._rsa(f):
+            return True
         t = None if again else self._stream(f)
         if t:
             self._done(f, *t, '키 흐름 재사용 (원본 짝에서)')
@@ -1082,11 +1221,12 @@ class Recover:
                 head += ['    · %s: %s (%s)' % r[:3] for r in f['pattern'] if r[0] in ('범위', '난수성', '방식', '열쇠 쓰임')]
         head += ['', '[다음에 할 일]', '· 암호화된 원본은 지우지 말고 그대로 보관하세요.', '· 공식 복호화 도구 확인:'] + ['    ' + x for x in families.SITES]
         head += s.errors and ['', '[읽지 못한 파일]'] + s.errors
+        head += self.memo and ['', '[메모리 덤프 · RSA]'] + self.memo
         head += self.lines and ['', '[참고]'] + self.lines
         with open(os.path.join(self.out, 'report.txt'), 'x', encoding='utf-8') as h:
             h.write('\n'.join(head) + '\n')
         skip = ('head', 'tail', 'runs', 'unit', 'kind', 'weave')
-        js = dict(root=s.root, patterns=s.lines, errors=s.errors, files=[{k: v for k, v in f.items() if k not in skip} for f in s.files],
+        js = dict(root=s.root, patterns=s.lines, memory=self.memo, errors=s.errors, files=[{k: v for k, v in f.items() if k not in skip} for f in s.files],
                   recipes=[dict(alg=r['alg'], key=r['key'].hex() if r.get('kind') != 'seed' else '(파일마다 다름)', how=r['how']) for r in self.recipes])
         with open(os.path.join(self.out, 'report.json'), 'x', encoding='utf-8') as h:
             json.dump(js, h, ensure_ascii=False, indent=1)

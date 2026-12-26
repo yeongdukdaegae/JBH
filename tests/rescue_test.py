@@ -117,8 +117,11 @@ class Case:
             self._put(self.d + '/원본', rel, ORIG[rel], T0)
         if keys:
             self._put(self.d, 'keys.txt', keys.encode(), T0)
+        for rel, b in kw.get('extra', {}).items():           # 키 칸에 넣을 덤프 · 공개키 (검사 폴더 밖)
+            self._put(self.d, rel, b, T0)
+        field = kw['field'].format(d=self.d) if 'field' in kw else self.d + '/keys.txt' if keys else ''
         before = self._state()
-        self.s = engine.Scan(self.root, self.d + '/원본' if originals else '', self.d + '/keys.txt' if keys else '', kw.get('window', 36))
+        self.s = engine.Scan(self.root, self.d + '/원본' if originals else '', field, kw.get('window', 36))
         for _ in self.s.run():
             pass
         self.r = engine.Recover(self.s, self.out, kw.get('seeds', False))
@@ -384,6 +387,72 @@ def t_memdump():
     for x in ORIG:
         c.result(x + '.enc', 'ok', 'weak')
     return c.end()
+
+
+def _noise(size):
+    """메모리 덤프 흉내 — 난수 · 빈 쪽 · 글이 섞임"""
+    b = bytearray(rb(size))
+    for i in range(0, size, 1 << 20):
+        b[i:i + (256 << 10)] = bytes(256 << 10)
+        t = (ORIG['메모.txt'] * 4)[:128 << 10]
+        b[i + (512 << 10):i + (512 << 10) + len(t)] = t
+    return b
+
+
+def t_rsa():
+    from Crypto.Cipher import PKCS1_v1_5
+    from Crypto.PublicKey import RSA
+    import rsakey
+    vk, ok_ = RSA.generate(2048), True
+    pky = b'\x06\x02\x00\x00\x00\xa4\x00\x00RSA1' + struct.pack('<II', 2048, vk.e) + vk.n.to_bytes(256, 'little')
+
+    def wcry(_, b):                       # 파일마다 무작위 AES-128 · 그 키를 피해 컴퓨터의 RSA-2048 로 잠금 (CryptoAPI 는 바이트를 거꾸로 적음)
+        k = rb(16)
+        c = PKCS1_v1_5.new(vk.publickey()).encrypt(k)[::-1]
+        return b'WANACRY!' + struct.pack('<I', 256) + c + struct.pack('<IQ', 4, len(b)) + AES.new(k, AES.MODE_CBC, bytes(16)).encrypt(pad(b, 16))
+    files = every(wcry, '.WNCRY')
+    mem = _noise(6 << 20)
+    at = 4 * random.randrange(1 << 18, 1 << 19)
+    mem[at:at + 128] = vk.p.to_bytes(128, 'little')                       # 개인키를 만든 뒤 지우지 않은 소수
+    mem[5 << 20:(5 << 20) + 128] = RSA.generate(2048).p.to_bytes(128, 'little')     # 미끼: 다른 키의 소수
+    c = Case('WannaCry + 재부팅 전 메모리 덤프 + 00000000.pky', files, extra={'mem.raw': bytes(mem), 'wc/00000000.pky': pky}, field='{d}/mem.raw; {d}/wc/00000000.pky')
+    for n in ORIG:
+        c.result(n + '.WNCRY', 'ok', 'weak')
+    dky = os.path.join(c.out, 'rsa', '00000000.dky')
+    c.ck(os.path.exists(dky) and rsakey.from_blob(open(dky, 'rb').read()) == (vk.n, vk.e), 'dky 없음')
+    c.ck(any('리틀 엔디언' in x for x in c.r.memo), '어디서 찾았는지: %s' % c.r.memo)
+    ok_ &= c.end()
+
+    c = Case('WannaCry + 재부팅 뒤 덤프 (소수 없음)', files, extra={'mem.raw': bytes(_noise(4 << 20)), 'wc/00000000.pky': pky}, field='{d}/mem.raw; {d}/wc/00000000.pky')
+    for n in ORIG:
+        c.result(n + '.WNCRY', 'no')
+    c.ck(not os.path.exists(os.path.join(c.out, 'rsa')) and any('찾지 못함' in x for x in c.r.memo), '소식: %s' % c.r.memo)
+    ok_ &= c.end()
+
+    mem2 = _noise(4 << 20)                                                 # 공개키를 주지 않음 — 덤프 안의 CryptoAPI 키 묶음에서 n 을 앎
+    mem2[1 << 20:(1 << 20) + len(pky)] = pky
+    mem2[3 << 20:(3 << 20) + 128] = vk.q.to_bytes(128, 'big')
+    c = Case('WannaCry + 덤프만 (공개키 없이)', files, extra={'mem.raw': bytes(mem2)}, field='{d}/mem.raw')
+    for n in ORIG:
+        c.result(n + '.WNCRY', 'ok', 'weak')
+    ok_ &= c.end()
+
+    gk = RSA.generate(2048)                                                # 다른 꼴: 파일 끝에 RSA 로 잠근 AES-256 키 + IV (보통 바이트 차례)
+
+    def tail(_, b):
+        k, iv = rb(32), rb(16)
+        return AES.new(k, AES.MODE_CBC, iv).encrypt(pad(b, 16)) + PKCS1_v1_5.new(gk.publickey()).encrypt(k + iv)
+    der = gk.export_key('DER')
+    mem3, z = _noise(4 << 20), der.find(b'\x02\x81\x81\x00') + 4
+    at = 4 * random.randrange(1 << 17, 1 << 18) + 1 - z % 4                # p 가 4 바이트 자리에 맞지 않게 → DER 찾기로만 잡힘
+    mem3[at:at + len(der)] = der
+    c = Case('파일 끝에 RSA 로 잠근 키 · 덤프 속 DER 개인키 · 공개키 PEM', every(tail, '.locked'), extra={'mem.raw': bytes(mem3), 'pub.pem': gk.publickey().export_key()},
+             field='{d}/mem.raw;{d}/pub.pem')
+    for n in ORIG:
+        c.result(n + '.locked', 'ok', 'weak')
+    c.ck(any('DER' in x for x in c.r.memo), '어디서 찾았는지: %s' % c.r.memo)
+    ok_ &= c.end()
+    return ok_
 
 
 def _sbox():

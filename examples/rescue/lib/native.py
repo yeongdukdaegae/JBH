@@ -9,7 +9,7 @@ _ARGS = {
     'scan': (_S, _D, _D, _I), 'dup16': (_S, _D, _D), 'hist': (_S, _D, _D), 'curve': (_S, _D, _I), 'xor_period': (_S, _D, _D, _I), 'xor_key': (_S, _D, _D, _I, _I),
     'weave': (_S, _D, _D, _I, _I), 'try': (_S,) * 4, 'ivscan': (_S, _S, _S, _I, _S, _S, _S), 'decrypt': (_S,) * 4 + (_D, _D, _I),
     'ivhunt': (_S, _S, _D, _D), 'ltc': (_S,) * 4 + (_D, _D, _I, _I),
-    'seed': (_S,) * 6 + (_D, _D), 'keyfind': (_S, _D, _D),
+    'seed': (_S,) * 6 + (_D, _D), 'keyfind': (_S, _D, _D), 'primefind': (_S, _D, _D, _S),
 }
 _lib = None
 
@@ -86,6 +86,7 @@ def weave(path, off, size, width, period): return _json('weave', path, off, size
 def try_key(alg, key, iv, data): return bytes.fromhex(_call('try', alg, key.hex(), iv.hex(), data.hex()))
 def ivscan(alg, key, pool, ivn, data, mask, val): return _json('ivscan', alg, key.hex(), pool.hex(), ivn, data.hex(), mask.hex(), val.hex())
 def keyfind(path, off, size): return _json('keyfind', path, off, size)
+def primefind(path, off, size, n): return _json('primefind', path, off, size, n)
 
 
 def ivhunt(rng, pool, t0, t1): return _json('ivhunt', rng, pool.hex(), t0, t1)['hits']

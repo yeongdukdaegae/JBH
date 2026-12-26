@@ -8,7 +8,7 @@ SITES = ['No More Ransom — https://www.nomoreransom.org (Crypto Sheriff: 파�
 # (이름, 덧붙은 확장자, 노트 파일 이름, 파일 안 표식, 알려진 것)
 FAMILIES = [
     ('STOP / Djvu', r'\.(djvu|djvus|djvut|promos?|puma|stop)$', r'^_readme\.txt$', b'', 'Salsa20 — 오프라인 키로 암호화된 것은 Emsisoft 도구로 풀릴 수 있음 (온라인 키는 안 됨)'),
-    ('WannaCry', r'\.wn?cry$', r'^@please_read_me@\.txt$', b'WANACRY!', 'AES-128 + RSA-2048 — 파일 맨 앞에 WANACRY! 표식'),
+    ('WannaCry', r'\.wn?cry$', r'^@please_read_me@\.txt$', b'WANACRY!', 'AES-128 + RSA-2048 — 파일 맨 앞에 WANACRY! 표식 · 재부팅 전에 떠 둔 메모리와 00000000.pky 가 있으면 RSA 소수를 찾아 볼 수 있음 (XP · 7)'),
     ('Rhysida', r'\.rhysida$', r'^criticalbreachdetected\.pdf$', b'', '실행 시각으로 난수를 만든 약점 — KISA · 국민대 복구 도구 (Windows 판만)'),
     ('Hive', r'\.(hive|key\.[a-z0-9]+)$', r'^how_to_decrypt\.txt$', b'', 'KISA 통합 복구 도구 (v1 ~ v4)'),
     ('Akira', r'\.(akira|powerranges)$', r'^(akira_readme|powerranges)\.txt$', b'', 'Avast 복호화 도구 (2023 년 중반의 처음 Windows 판 · 그 뒤 판은 안 될 수 있음)'),

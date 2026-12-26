@@ -20,12 +20,25 @@ jdh run .
 ```
 python3 rescue.py scan    <폴더>
 python3 rescue.py analyze <폴더>                         파일마다 암호화 양상
-python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프]
+python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프] [--pubkey 공개키]
 python3 rescue.py carve   <디스크 이미지> --out <새 폴더>   지워진 원본 찾기
-python3 rescue.py keys    <메모리 덤프>                     AES 키 찾기
+python3 rescue.py keys    <메모리 덤프> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
 ```
 
 키 파일은 줄마다 `[알고리즘] 키 [IV]` (16진수 · `base64:…` · `text:…`, `#` 뒤는 설명).
+화면의 키 칸에는 `;` 로 여럿을 넣을 수 있고, 무엇인지는 내용으로 가립니다: 키 파일 · RSA 공개키 (PEM · DER · WannaCry 의 `00000000.pky`) · 메모리 덤프.
+
+## 메모리에서 RSA 소수 찾기
+
+랜섬웨어가 파일 키를 RSA 로 잠갔어도, 감염된 컴퓨터를 **재부팅하기 전에** 메모리를 떠 두었다면 개인키의 소수 p 가 남아 있을 수 있습니다
+(2017 WannaCry: Windows XP · 7 의 CryptoAPI 가 키를 만든 뒤 소수를 지우지 않음 — wanakiwi · wannakey 가 쓴 약점).
+
+- 공개키 n 을 알면 (공개키 파일 · 또는 덤프 안의 CryptoAPI 키 묶음) 덤프 전체를 4 바이트마다 n 의 절반 길이로 잘라 n 을 나눠 봅니다 (C · 리틀 · 빅 엔디언).
+  자리가 어긋난 DER · PEM 개인키도 찾습니다.
+- p 를 찾으면 q = n / p 로 개인키를 다시 만들고, WannaCry 파일은 머리의 잠긴 AES 키를 풀어 바로 복호화합니다.
+  다른 꼴은 파일 머리 · 꼬리 1 KB 안에서 PKCS#1 v1.5 블록을 찾아 키 · IV 를 꺼내 봅니다 (OAEP 는 아직 안 됨).
+- 되살린 개인키는 결과 폴더 `rsa/` 에 PEM 과 `00000000.dky` (WannaCry 자체의 Decrypt 단추가 읽는 꼴) 로 둡니다. 덤프에서 주운 다른 프로그램의 키는 내놓지 않습니다.
+- 재부팅했거나 메모리가 다시 쓰였으면 남아 있지 않습니다. 이 기능도 RSA 를 깨는 것이 아닙니다.
 
 ## 키 없이 풀리는 것 · 안 풀리는 것
 
@@ -35,7 +48,7 @@ python3 rescue.py keys    <메모리 덤프>                     AES 키 찾기
 | 시각으로 만든 키 (Linux.Encoder.1 · Rhysida 꼴 · 그 밖의 `srand(time)`) | 파일 시각 앞뒤 36 시간을 모두 대입 (`--window`) — 파일 시각이 바뀌었으면 못 찾음 |
 | 모든 파일이 같은 키 흐름 (DoNex 꼴) | 온전한 원본 하나가 있으면 그 길이까지 풂 |
 | 앞부분 · 띄엄띄엄만 암호화 | 남은 부분에서 글 · PDF 쪽 · ZIP / 오피스 항목을 건짐 |
-| 파일마다 안전한 난수 키 + RSA (WannaCry 와 요즘 대부분) | **키 없이는 못 풂** — 암호문을 보관하고 공식 도구를 확인 |
+| 파일마다 안전한 난수 키 + RSA (WannaCry 와 요즘 대부분) | **키 없이는 못 풂** — 재부팅 전 메모리 덤프가 있으면 RSA 소수 찾기 · 없으면 암호문을 보관하고 공식 도구를 확인 |
 | 0 이나 난수로 덮어쓴 것 · 빈 파일 | 바이트가 없어 못 살림 — 백업 · `carve` |
 
 - 확장자로 아는 머리글 (`%PDF`, `PK`, `SQLite format 3` …) 은 두 곳에 씁니다: 후보 열쇠가 맞는지 가려내기, XOR · 흐름 암호의 앞 몇 바이트를 거꾸로 구하기.

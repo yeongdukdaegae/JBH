@@ -89,9 +89,20 @@ def donex(files, t):
     return {n: (Salsa20.new(key=k, nonce=v).encrypt(b) + rb(512), t + S.randrange(600)) for n, b in files.items()}
 
 
+VICTIM = {}
+
+
 def wannacry(files, t):
-    """2017 · 파일마다 무작위 AES-128-CBC 열쇠 · RSA-2048 으로 잠금 — 파일만으로는 풀 수 없음"""
-    return {n: (b'WANACRY!' + struct.pack('<I', 256) + rb(256) + struct.pack('<IQ', 4, len(b)) + AES.new(rb(16), AES.MODE_CBC, bytes(16)).encrypt(pad(b, 16)), t + S.randrange(600)) for n, b in files.items()}
+    """2017 · 파일마다 무작위 AES-128-CBC 열쇠 · 피해 컴퓨터마다 만든 RSA-2048 으로 잠금 (CryptoAPI 는 바이트를 거꾸로 적음) — 파일만으로는 풀 수 없음"""
+    from Crypto.Cipher import PKCS1_v1_5
+    from Crypto.PublicKey import RSA
+    vk = VICTIM['key'] = RSA.generate(2048)
+    out = {}
+    for n, b in files.items():
+        k = rb(16)
+        c = PKCS1_v1_5.new(vk.publickey()).encrypt(k)[::-1]
+        out[n] = b'WANACRY!' + struct.pack('<I', 256) + c + struct.pack('<IQ', 4, len(b)) + AES.new(k, AES.MODE_CBC, bytes(16)).encrypt(pad(b, 16)), t + S.randrange(600)
+    return out
 
 
 def head4k(files, t):
@@ -167,6 +178,25 @@ def main():
     print('\n④ 덤 (여기서만 힌트를 줌) — DoNex 폴더에 온전한 원본 하나 (%s) 를 주고 다시' % big)
     subprocess.run([sys.executable, os.path.join(T.APP, 'rescue.py'), 'recover', d, '--out', out, '--originals', good], stdout=subprocess.DEVNULL, check=True, env=dict(os.environ, LANG='C.UTF-8'))
     bad += grade(out, 'DoNex + 원본 하나', files, ext)
+
+    vk = VICTIM['key']                                       # 재부팅 전에 떠 둔 메모리 (흉내) — 난수 · 빈 쪽 속 어딘가에 지우지 않은 소수 하나
+    d, (_, files, ext) = next(x for x in sealed.items() if x[1][0] == 'WannaCry')
+    mem = bytearray(rb(24 << 20))
+    for i in range(0, len(mem), 3 << 20):
+        mem[i:i + (1 << 20)] = bytes(1 << 20)
+    at = 8 * S.randrange(len(mem) // 8 - 32)
+    mem[at:at + 128] = (vk.p if S.random() < .5 else vk.q).to_bytes(128, 'little')
+    dump, pky, out = os.path.join(top, 'mem.raw'), os.path.join(top, '00000000.pky'), os.path.join(top, '푼_WannaCry_덤프')
+    with open(dump, 'xb') as h:
+        h.write(mem)
+    with open(pky, 'xb') as h:
+        h.write(b'\x06\x02\x00\x00\x00\xa4\x00\x00RSA1' + struct.pack('<II', 2048, vk.e) + vk.n.to_bytes(256, 'little'))
+    print('\n⑤ 덤 (여기서만 힌트를 줌) — WannaCry 폴더에 재부팅 전 메모리 덤프 (24 MB · 흉내) 와 00000000.pky 를 주고 다시')
+    subprocess.run([sys.executable, os.path.join(T.APP, 'rescue.py'), 'recover', d, '--out', out, '--memdump', dump, '--pubkey', pky], stdout=subprocess.DEVNULL, check=True, env=dict(os.environ, LANG='C.UTF-8'))
+    bad += grade(out, 'WannaCry + 메모리 덤프', files, ext)
+    with open(os.path.join(out, 'report.json'), encoding='utf-8') as h:
+        for x in json.load(h)['memory']:
+            print('   메모리: ' + x[:140])
     if not keep:
         shutil.rmtree(top)
     return 1 if bad else 0

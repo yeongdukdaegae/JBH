@@ -119,7 +119,7 @@ def rows(page: int, per: int) -> list:
 
 def lines(n: int) -> list:
     s = _S['scan']
-    r = [_fit(x, 150) for x in s.lines[:n]] if s else []
+    r = [_fit(x, 150) for x in (s.lines + (_S['rec'].memo if _S['rec'] else []))[:n]] if s else []
     return r + [''] * (n - len(r))
 
 

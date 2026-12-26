@@ -631,3 +631,64 @@ JB_EXPORT const char *rc_keyfind(const char *path, double off, double len) {   /
     o_add("]"); free(b);
     return o_done();
 }
+
+/* ── 6. 메모리 덤프에서 RSA 소수 찾기 ── 재부팅 전 메모리에 남은 개인키의 소수 p (n 의 절반 길이) 를 n 으로 나눠 봄
+ *   WannaCry 에 쓰인 Windows CryptoAPI 는 개인키를 만든 뒤 소수를 지우지 않음 (wanakiwi 가 쓴 약점) */
+static int divides(const u32 *u, int m, const u32 *v, int n) {   /* u (m 자리) 가 v (n 자리 · 맨 위 비트 1) 로 나누어떨어지는지 — Knuth 알고리즘 D */
+    u32 un[132]; int i, j;
+    memcpy(un, u, 4 * (size_t)m); un[m] = 0;
+    for (j = m - n; j >= 0; j--) {
+        u64 num = (u64)un[j + n] << 32 | un[j + n - 1], qh = num / v[n - 1], rh = num - qh * v[n - 1];
+        long long t, k = 0;
+        while (qh >> 32 || qh * v[n - 2] > (rh << 32 | un[j + n - 2])) { qh--; rh += v[n - 1]; if (rh >> 32) break; }
+        for (i = 0; i < n; i++) {
+            u64 p = qh * v[i];
+            t = (long long)un[i + j] - k - (long long)(p & 0xffffffffu); un[i + j] = (u32)t;
+            k = (long long)(p >> 32) - (t >> 32);
+        }
+        t = (long long)un[j + n] - k; un[j + n] = (u32)t;
+        if (t < 0) {        /* 한 번 더 뺀 것 → 되돌림 */
+            u64 c = 0;
+            for (i = 0; i < n; i++) { u64 s = (u64)un[i + j] + v[i] + c; un[i + j] = (u32)s; c = s >> 32; }
+            un[j + n] += (u32)c;
+        }
+    }
+    for (i = 0; i < n; i++) if (un[i]) return 0;
+    return 1;
+}
+/* n = 16 진수 (큰 자리 먼저) · 4 바이트마다 놓인 자리에서 리틀 · 빅 엔디언 둘 다 → [{"at":자리,"be":0|1,"p":"16 진수"}…] */
+JB_EXPORT const char *rc_primefind(const char *path, double off, double len, const char *nhex) {
+    static const u32 SMALL[4][10] = {{111546435u, 3, 5, 7, 11, 13, 17, 19, 23}, {58642669u, 29, 31, 37, 41, 43}, {600662303u, 47, 53, 59, 61, 67}, {33984931u, 71, 73, 79, 83}};      /* [묶음 곱, 소수…] */
+    u8 nb[512], *b; u32 nu[128], v[64]; FILE *f; size_t got, i; int nn, k, m, nl, z, be, hits = 0, s;
+    if ((nn = unhex(nhex, nb, sizeof nb)) < 64 || nn % 8) return o_err("modulus");
+    k = nn / 2; m = nn / 4; nl = k / 4;
+    for (z = 0; z < m; z++) nu[z] = be32(nb + nn - 4 - 4 * z);
+    if (len > 67108864.0) len = 67108864.0;
+    if (len < k) return "[]";
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc((size_t)len))) { fclose(f); return o_err("memory"); }
+    got = seek8(f, off) ? 0 : fread(b, 1, (size_t)len, f); fclose(f);
+    o_reset(); o_add("[");
+    for (i = 0; i + (size_t)k <= got && hits < 16; i += 4) for (be = 0; be < 2; be++) {
+        const u8 *p = b + i;
+        if (!((be ? p[0] : p[k - 1]) & 0x80) || !((be ? p[k - 1] : p[0]) & 1)) continue;      /* 소수는 홀수 · 절반 길이를 꽉 채움 */
+        for (z = nl - 1; z >= 0; z--) {          /* 짝 q 도 절반 길이이므로 p > n / 2^(8k) — n 의 위 절반보다 커야 함 (대개 맨 위 자리에서 갈림) */
+            v[z] = be ? be32(p + k - 4 - 4 * z) : le32(p + 4 * z);
+            if (v[z] != nu[nl + z]) break;
+        }
+        if (z >= 0 && v[z] < nu[nl + z]) continue;
+        for (z--; z >= 0; z--) v[z] = be ? be32(p + k - 4 - 4 * z) : le32(p + 4 * z);
+        for (s = 0; s < 4; s++) {               /* 작은 소수로 나누어떨어지면 소수가 아님 — 몇 개씩 묶어 한 번에 나머지를 구함 */
+            u64 r = 0; const u32 *q = SMALL[s];
+            for (z = nl - 1; z >= 0; z--) r = (r << 32 | v[z]) % q[0];
+            for (z = 1; q[z] && r % q[z]; z++) ;
+            if (q[z]) break;
+        }
+        if (s < 4 || !divides(nu, m, v, nl)) continue;
+        o_add("%s{\"at\":%.0f,\"be\":%d,\"p\":\"", hits++ ? "," : "", off + (double)i, be);
+        for (z = 0; z < k; z++) o_add("%02x", p[be ? z : k - 1 - z]);
+        o_add("\"}");
+    }
+    o_add("]"); free(b);
+    return o_done();
+}

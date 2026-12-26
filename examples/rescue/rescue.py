@@ -3,9 +3,9 @@
 
   python3 rescue.py scan    <폴더> [--originals 원본폴더]
   python3 rescue.py analyze <폴더> [--originals 원본폴더]           암호화 양상을 파일마다 자세히
-  python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프] [--window 시간] [--no-seeds]
+  python3 rescue.py recover <폴더> --out <새 폴더> [--originals 원본폴더] [--keys 키파일] [--memdump 덤프] [--pubkey 공개키] [--window 시간] [--no-seeds]
   python3 rescue.py carve   <디스크 이미지> --out <새 폴더>          지워진 원본 찾기
-  python3 rescue.py keys    <메모리 덤프>                            AES 키 찾기
+  python3 rescue.py keys    <메모리 덤프> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
 """
 import argparse
 import os
@@ -45,14 +45,35 @@ def main():
     a.add_argument('--out', default='')
     a.add_argument('--originals', default='', help='백업 · 메일 첨부 등 온전한 원본이 있는 폴더')
     a.add_argument('--keys', default='', help='키 파일: 줄마다 [알고리즘] 키 [IV]')
-    a.add_argument('--memdump', default='', help='감염된 채 떠 둔 메모리에서 AES 키를 찾아 써 봄')
+    a.add_argument('--memdump', default='', help='감염된 채 (재부팅 전) 떠 둔 메모리에서 AES 키 · RSA 소수를 찾아 써 봄')
+    a.add_argument('--pubkey', default='', help='RSA 공개키 (PEM · DER · WannaCry 의 00000000.pky) — 덤프에서 이 키의 소수를 찾음')
     a.add_argument('--window', type=float, default=36, help='시각 씨앗: 파일 시각 앞뒤 몇 시간 (기본 36)')
     a.add_argument('--no-seeds', action='store_true', help='시각 씨앗 찾기를 건너뜀')
     o = a.parse_args()
     if o.cmd in ('recover', 'carve') and not o.out:
         a.error('--out 새 폴더 가 필요합니다')
     if o.cmd == 'keys':
-        print('\n'.join(_dump(o.path)) or '찾지 못했습니다')
+        ks = _dump(o.path)
+        print('AES 키 %d 개' % len(ks) + ''.join('\n  ' + k for k in ks))
+        pubs = [engine.rsakey.load_public(o.pubkey)] if o.pubkey else engine.rsakey.moduli_in_dump(o.path)
+        if o.pubkey and not pubs[0]:
+            raise ValueError('공개키로 읽을 수 없습니다: ' + o.pubkey)
+        found = {}
+        for _, found in engine.rsakey.find_primes(o.path, pubs):
+            pass
+        print('RSA 공개키 %d 개로 소수를 찾음 (%s)' % (len(pubs), '준 공개키' if o.pubkey else '덤프 안의 키 묶음'))
+        for n, e in pubs:
+            if n in found:
+                k = engine.rsakey.Private(n, e, *found[n])
+                print('  RSA-%d 개인키를 되살림 — %s' % (n.bit_length(), k.where))
+                if o.out:
+                    os.makedirs(o.out, exist_ok=True)
+                    for name, b in (('RSA-%d_%08x.pem' % (n.bit_length(), n & 0xffffffff), k.pem()), ('00000000.dky', k.blob())):
+                        with open(os.path.join(o.out, name), 'xb') as h:
+                            h.write(b)
+                    print('  저장: ' + o.out)
+        if not found:
+            print('  찾지 못함 — 재부팅했거나 메모리가 다시 쓰였으면 남아 있지 않습니다')
         return 0
     if o.cmd == 'carve':
         if os.path.isdir(o.out) and os.listdir(o.out):
@@ -67,7 +88,12 @@ def main():
     _drive(s)
     if r:
         if o.memdump:
-            r.keys += [('', bytes.fromhex(k), None) for k in _dump(o.memdump)]
+            r.dumps.append(o.memdump)
+        if o.pubkey:
+            k = engine.rsakey.load_public(o.pubkey)
+            if not k:
+                raise ValueError('공개키로 읽을 수 없습니다: ' + o.pubkey)
+            r.pubs.append(k + (os.path.basename(o.pubkey),))
         _drive(r)
     print('\n'.join(s.lines) + '\n')
     if o.cmd == 'analyze':
@@ -82,6 +108,7 @@ def main():
     for e in s.errors:
         print('읽지 못함: ' + e)
     if r:
+        print(''.join('\n' + x for x in r.memo))
         print('\n복구됨 %(ok)d (+겉만 확인 %(weak)d) · 부분 %(part)d · 못 함 %(no)d · 내용이 없어짐 %(gone)d' % r.counts)
         print('보고서: ' + os.path.join(o.out, 'report.txt'))
     return 0

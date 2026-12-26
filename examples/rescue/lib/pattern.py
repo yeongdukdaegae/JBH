@@ -219,6 +219,8 @@ def _way(s, f, h, part):
     if s.shared(f):
         k = len(s.ks)
         return ('키 없이 %s — 원본 짝에서 구한 흐름으로' % ('전부' if k >= f['size'] - s.shift - 64 else '앞 %s 까지' % engine.human(k)), '흐름 %s 를 앎' % engine.human(k), '유력') if k else ('온전한 원본 하나만 있으면 키 없이', '이 파일보다 큰 원본이면 전부 풀림', '유력')
+    if f['head'][:8] == b'WANACRY!':
+        return '재부팅 전 메모리 덤프 + 00000000.pky 가 있으면 — RSA 소수 찾기', '파일 키는 RSA-2048 로 잠김 · Windows XP · 7 은 소수를 메모리에 남김', '짐작'
     if st in ('head', 'stripe'):
         return '안 잠긴 부분은 건질 수 있음 · 전부는 키가 있어야', '암호화되지 않은 자료가 남아 있음', '유력'
     return '키가 있어야 함 — 키 파일 · 메모리 덤프 · 공식 도구', '난수로 덮어쓴 파괴라면 키가 있어도 못 살림 (바이트로는 구별 불가)', '짐작'
