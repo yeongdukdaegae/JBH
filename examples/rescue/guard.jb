@@ -1,0 +1,150 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use python "lib/app.py" call app;   // main.jb 와 같은 파이썬 (감시는 main.jb 의 고리가 돌림 — 이 화면을 떠나도 계속 지킴)
+
+// 감시 — 낯선 프로세스가 갑자기 암호 키를 만들거나 지킬 폴더를 잠그기 시작하면
+//   안내 → 멈춤 → 통신 끊기 → 메모리 뜨기 → 대조 → (확실하면 · 또는 사람이 골라) 끝내고 격리
+int rows = 4;
+int lines = 8;
+
+func label(string id, float x, float y, string t, int size, string color){
+    dis.setText([x, y], t, id, size, false, color);
+    dis.setTextNudge(id, "left");
+}
+func button(string id, float x, float y, float w, string t, string color){
+    dis.setObject([x, y], id, [w, 34], color);
+    dis.setText([x, y], t, id + "T", 16, false, "#ffffff");
+    can.setasButton(id);
+}
+func field(string id, float x, float w, string title, string hint){
+    label(id + "L", x - w / 2, 300, title, 14, "#8a93a3");
+    can.setInputBox([x, 272], [w, 30], id, hint, "#262a33");
+    dis.setText([x, 272], "", id, 15, false, "#e6e9ef");
+}
+func tell(string t, string color){
+    dis.setTxtContent("gSay", t);
+    dis.setObjColor("gSay", color);
+}
+func show(){
+    var compound call v = app.g_view(rows);
+    dis.setTxtContent("gState", v[1]);
+    dis.setTxtContent("gMode", v[2]);
+    if [app.g_on() == 1]{
+        dis.setTxtContent("gGoT", "그만 지키기");
+        dis.setObjColor("gGo", "#8b3a46");
+        dis.setObjColor("gDot", "#4cc38a");
+    } else{
+        dis.setTxtContent("gGoT", "지키기 시작");
+        dis.setObjColor("gGo", "#2e8b62");
+        dis.setObjColor("gDot", "#5a5364");
+    }
+    var compound call r = v[3];
+    int sel = v[4];
+    int i = 1;
+    loop [i <= rows]{
+        var compound call x = r[i];
+        dis.setTxtContent("rN" + i, x[1]);
+        dis.setTxtContent("rV" + i, x[2]);
+        dis.setObjColor("rV" + i, x[3]);
+        dis.setTxtContent("rW" + i, x[4]);
+        dis.setTxtContent("rD" + i, x[5]);
+        if [i == sel]{ dis.setObjColor("row" + i, "#2b3342"); }
+        else{ dis.setObjColor("row" + i, "#22262e"); }
+        i += 1;
+    }
+    var compound call d = app.g_detail(lines);
+    i = 1;
+    loop [i <= lines]{
+        string t = d[i];
+        dis.setTxtContent("dl" + i, t);
+        i += 1;
+    }
+}
+
+run {
+    can.BelongScene("guard");
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#1b1e24");
+    label("gHead", -620, 335, "감시", 26, "#ffffff");
+    label("gSub", -548, 332, "키를 만들거나 폴더를 잠그기 시작한 낯선 프로세스 → 안내 · 멈춤 · 통신 끊기 · 메모리 뜨기 · 대조", 15, "#8a93a3");
+    field("gRoot", -330, 580, "지킬 폴더 (여럿이면 ; 로)", "문서 · 사진 폴더");
+    field("gOut", 290, 420, "덤프 · 격리 폴더 (지킬 폴더 밖)", "다른 디스크를 권함");
+    button("gBack", 580, 272, 100, "목록으로", "#2f5fb8");
+    button("gGo", -555, 226, 130, "지키기 시작", "#2e8b62");
+    button("gAuto", -330, 226, 290, "확실하면 바로 끝내고 격리: 켬", "#4a5160");
+    dis.setObject([-160, 226], "gDot", [12, 12], "#5a5364");
+    label("gState", -145, 232, "", 15, "#e6e9ef");
+    label("gMode", -145, 212, "", 12, "#8a93a3");
+    label("gSay", -620, 186, "", 15, "#ffd166");
+
+    // ── 잡은 것 (줄을 누르면 고름) ──
+    label("hN", -610, 160, "프로세스", 13, "#8a93a3");
+    label("hV", -400, 160, "판정", 13, "#8a93a3");
+    label("hW", -230, 160, "잡은 까닭", 13, "#8a93a3");
+    label("hD", 470, 160, "지금", 13, "#8a93a3");
+    dis.setObject([0, 60], "gTable", [1256, 182], "#1b1e24");
+    can.setasButton("gTable");
+    int i = 1;
+    loop [i <= rows]{
+        float y = 128 - (i - 1) * 46;
+        dis.setObject([0, y], "row" + i, [1256, 42], "#22262e");
+        label("rN" + i, -610, y, "", 15, "#e6e9ef");
+        label("rV" + i, -400, y, "", 15, "#ffd166");
+        label("rW" + i, -230, y, "", 13, "#c6ccd6");
+        label("rD" + i, 470, y, "", 14, "#d7dbe3");
+        i += 1;
+    }
+    button("gKill", -545, -78, 150, "끝내고 격리", "#b8423f");
+    button("gFree", -370, -78, 180, "잘못 잡음 — 다시 돌림", "#4a5160");
+    button("gUse", -165, -78, 210, "이 메모리로 복구하러 가기", "#7a4fc0");
+    // ── 근거 · 한 일 ──
+    dis.setObject([0, -205], "dPanel", [1250, 190], "#22262e");
+    dis.setObjLayer("dPanel", -1);
+    i = 1;
+    loop [i <= lines]{
+        label("dl" + i, -610, -122 - (i - 1) * 22, "", 14, "#d7dbe3");
+        i += 1;
+    }
+    var compound call fl = app.g_fields();
+    string f1 = fl[1];
+    string f2 = fl[2];
+    if [f1 != ""]{ can.setInputText("gRoot", f1); can.setInputText("gOut", f2); }
+    if [app.g_auto_now() == 0]{ dis.setTxtContent("gAutoT", "확실하면 바로 끝내고 격리: 끔"); }
+    show();
+
+    int t = 0;
+    loop {
+        t += 1;
+        string a = app.g_alert();
+        if [a != ""]{ tell(a, "#ff8f8f"); show(); }
+        if [t % 20 == 0]{ show(); }
+        if [can.obj.gBack.IsButtonClicked] or [jaw.isKeyInput("esc")]{ can.sendtoScene("main"); }
+        if [can.obj.gGo.IsButtonClicked]{
+            if [app.g_on() == 1]{ app.g_stop(); tell("그만 지킵니다 — 건드리지 않은 미끼는 치웠습니다", "#d7dbe3"); }
+            else{
+                string e = app.g_start(can.input.gRoot.text, can.input.gOut.text);
+                if [e == ""]{ tell("지키는 중 — 이 화면을 떠나도 계속 지킵니다", "#4cc38a"); }
+                else{ tell(e, "#ff8f8f"); }
+            }
+            show();
+        }
+        if [can.obj.gAuto.IsButtonClicked]{
+            if [app.g_auto() == 1]{ dis.setTxtContent("gAutoT", "확실하면 바로 끝내고 격리: 켬"); }
+            else{ dis.setTxtContent("gAutoT", "확실하면 바로 끝내고 격리: 끔"); }
+        }
+        if [can.obj.gTable.IsButtonClicked]{
+            int k = floor((149 - can.MouseY) / 46) + 1;
+            if [k >= 1] and [k <= rows]{ app.g_pick(k); show(); }
+        }
+        if [can.obj.gKill.IsButtonClicked]{ tell(app.g_finish(), "#ffd166"); show(); }
+        if [can.obj.gFree.IsButtonClicked]{ tell(app.g_release(), "#ffd166"); show(); }
+        if [can.obj.gUse.IsButtonClicked]{
+            string e2 = app.g_use();
+            if [e2 == ""]{ can.sendtoScene("main"); }
+            else{ tell(e2, "#ff8f8f"); }
+        }
+        dis.waitF(1);
+    }
+}

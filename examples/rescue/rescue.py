@@ -7,13 +7,20 @@
   python3 rescue.py carve   <디스크 이미지> --out <새 폴더>          지워진 원본 찾기
   python3 rescue.py keys    <메모리 덤프 · hiberfil.sys> [--pubkey 공개키] [--out 새 폴더]   AES 키 · RSA 소수 찾기
   python3 rescue.py hiber   <hiberfil.sys> --out <새 파일>       절전 파일을 풀어 날 메모리로 (페이지 차례는 원래 주소가 아님)
+  python3 rescue.py guard   <지킬 폴더[;폴더…]> --out <덤프 · 격리 폴더> [--yes] [--isolate]
+                            극절전으로 지킴 → 낯선 프로세스가 키를 만들거나 폴더를 잠그기 시작하면
+                            안내 · 멈춤 · 통신 끊기 · 메모리 뜨기 · 대조 → (묻고 · --yes 면 확실할 때 바로) 끝내고 격리
+  python3 rescue.py guard --scan                                 지금 도는 프로세스 중 수상한 것 (미끼 없이 · 2 초 지켜봄)
+  python3 rescue.py guard --release <pid> · --restore <격리 파일>  잘못 잡았을 때 되돌림
 """
 import argparse
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'lib'))
 import engine  # noqa: E402
+import guard  # noqa: E402
 import hiber  # noqa: E402
 import pattern  # noqa: E402
 import salvage  # noqa: E402
@@ -65,10 +72,64 @@ def _keys(o):
     return 0
 
 
+def _guard(o):
+    if o.restore:
+        print('되돌림: ' + guard.restore(o.restore))
+        return 0
+    if o.release:
+        guard.os_().resume(o.release)
+        print('다시 돌림: pid %d (Windows 방화벽 규칙 "Rescue 차단 …" 은 guard-log.txt 를 보고 지우세요)' % o.release)
+        return 0
+    out = o.out or os.path.join(os.path.expanduser('~'), 'rescue-guard')
+    if o.scan:
+        g = guard.Guard([], out)
+        g.start(low_power=False)
+        p0 = g.os.procs()
+        time.sleep(2)
+        sus = g.suspects(g.os.procs(), {p: d['writes'] for p, d in p0.items()})
+        for s in sus:
+            print('%6d  %3d 점  %s\n        %s\n        %s' % (s['pid'], s['score'], s['name'], s['target'], ' · '.join(s['why'])))
+        print('수상한 프로세스 %d 개 (점수가 높다고 랜섬웨어인 것은 아님 — 미끼를 두고 지키려면 guard <폴더> --out <폴더>)' % len(sus))
+        g.stop()
+        return 0
+    if not o.path or not o.out:
+        raise ValueError('guard <지킬 폴더> --out <덤프 · 격리 폴더> 가 필요합니다')
+    g = guard.Guard(o.path.split(';'), o.out, auto=o.yes, isolate=o.isolate, notify=lambda m: print('\n' + m, flush=True))
+    g.start()
+    print('지키는 중 (%s · %s) — 미끼 %d 개 · 그만두려면 Ctrl+C' % (g.mode, g.power, len(g.baits)))
+    try:
+        while True:
+            g.wait(o.interval)
+            for s in g.tick():
+                print('    한 일: %s' % ' · '.join(s['state']))
+                if s['dump']:
+                    print('    복구: rescue.py recover <당한 폴더> --out <새 폴더> --memdump "%s"' % s['dump'])
+                if o.yes and s['strong']:
+                    continue                                    # 이미 끝내고 격리함
+                q = input('    [k] 끝내고 격리 · [r] 잘못 잡음 — 다시 돌림 · [Enter] 멈춘 채로 둠 > ').strip().lower()
+                if q == 'k':
+                    print('    ' + ' · '.join(g.finish(s['pid'])['state'][-2:]))
+                elif q == 'r':
+                    g.release(s['pid'])
+                    print('    다시 돌림')
+    except (KeyboardInterrupt, EOFError):
+        pass
+    finally:
+        g.stop()
+        print('\n그만 지킴 — 기록: %s' % os.path.join(g.out, 'guard-log.txt'))
+    return 0
+
+
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('cmd', choices=['scan', 'analyze', 'recover', 'carve', 'keys', 'hiber'])
-    a.add_argument('path')
+    a.add_argument('cmd', choices=['scan', 'analyze', 'recover', 'carve', 'keys', 'hiber', 'guard'])
+    a.add_argument('path', nargs='?', default='')
+    a.add_argument('--yes', action='store_true', help='guard: 묻지 않고 끝내고 격리')
+    a.add_argument('--isolate', action='store_true', help='guard: 잡으면 기계 전체의 통신도 끊음')
+    a.add_argument('--scan', action='store_true', help='guard: 미끼 없이 지금 수상한 프로세스만 봄')
+    a.add_argument('--release', type=int, default=0, help='guard: 잘못 멈춘 프로세스를 다시 돌림')
+    a.add_argument('--restore', default='', help='guard: 격리 파일을 원래 자리로')
+    a.add_argument('--interval', type=float, default=1.0, help='guard: 알림이 없을 때 깨는 간격 (초)')
     a.add_argument('--out', default='')
     a.add_argument('--originals', default='', help='백업 · 메일 첨부 등 온전한 원본이 있는 폴더')
     a.add_argument('--keys', default='', help='키 파일: 줄마다 [알고리즘] 키 [IV]')
@@ -77,6 +138,10 @@ def main():
     a.add_argument('--window', type=float, default=36, help='시각 씨앗: 파일 시각 앞뒤 몇 시간 (기본 36)')
     a.add_argument('--no-seeds', action='store_true', help='시각 씨앗 찾기를 건너뜀')
     o = a.parse_args()
+    if o.cmd == 'guard':
+        return _guard(o)
+    if not o.path:
+        a.error('폴더 · 파일을 적어 주세요')
     if o.cmd in ('recover', 'carve', 'hiber') and not o.out:
         a.error('--out 새 폴더 가 필요합니다')
     if o.cmd == 'hiber':

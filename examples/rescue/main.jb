@@ -6,7 +6,8 @@ Use python "lib/app.py" call app;   // 판정 · 복구 (lib/engine.py)
 
 // Rescue — 랜섬웨어 피해 폴더의 암호화 양상을 보고 · 파괴 정도를 검사하고 · 풀 수 있는 것을 새 폴더에 복구
 //   원본은 읽기만 함 · 화면은 JAW · 판정과 복구는 파이썬 · 바이트 계산은 C
-//   장면 둘: main = 이 파일 (목록 · 복구) · pattern = pattern.jb (파일 하나의 암호화 양상)
+//   장면 셋: main = 이 파일 (목록 · 복구) · pattern = pattern.jb (파일 하나의 암호화 양상) · guard = guard.jb (감시)
+//   감시는 이 파일의 고리가 몇 프레임마다 app.g_tick() 으로 돌림 — 어느 장면에 있든 계속 지킴
 int per = 8;          // 한 쪽에 보일 파일 수
 int page = 1;
 int busy = 0;         // 1 = 일하는 중
@@ -81,6 +82,7 @@ run {
     can.setUpScene();
     can.nameScene("main");
     can.setScene("pattern");
+    can.setScene("guard");
     dis.disableScreenScale();
     dis.setText([-620, 335], "Rescue", "title", 26, false, "#ffffff");
     dis.setTextNudge("title", "left");
@@ -95,6 +97,9 @@ run {
     button("bRec", -445, 226, 110, "복구", "#2e8b62");
     button("bPat", -310, 226, 140, "암호화 양상", "#7a4fc0");
     button("bDemo", -150, 226, 160, "연습 표본 만들기", "#4a5160");
+    button("bGuard", 560, 332, 120, "감시", "#b8423f");
+    dis.setText([-60, 336], "", "alert", 15, false, "#ff8f8f");
+    dis.setTextNudge("alert", "left");
     dis.setObject([280, 236], "barBg", [680, 8], "#2b303a");
     dis.setObject([-60, 236], "bar", [1, 8], "#5b8def");
     dis.setObjNudge("bar", "left");
@@ -150,7 +155,23 @@ run {
         i += 1;
     }
 
+    int tk = 0;
     loop {
+        tk += 1;
+        if [tk % 6 == 0] and [app.g_on() == 1]{          // 감시 (0.1 초마다 · 알림이 없으면 거의 일하지 않음)
+            if [app.g_tick() > 0]{
+                dis.setTxtContent("alert", "⚠ 랜섬웨어로 의심되는 프로세스를 멈췄습니다 — 「감시」 화면에서 확인하세요");
+                if [can.SceneName == "main"]{ can.sendtoScene("guard"); }
+            }
+        }
+        if [app.handed() == 1]{                         // 감시 화면에서 「이 메모리로 복구하러 가기」
+            var compound call hd = app.handoff();
+            can.setInputText("root", hd[1]);
+            can.setInputText("keys", hd[2]);
+            can.setInputText("out", hd[3]);
+            dis.setTxtContent("alert", "");
+            say("감시가 뜬 메모리를 키 칸에 넣었습니다 — 「검사」 다음 「복구」 를 누르세요", "#ffd166");
+        }
         if [busy == 1]{
             var compound call s = app.step();
             float p = s[2];
@@ -177,6 +198,7 @@ run {
                 } else{ say(e, "#ff8f8f"); }
             }
             if [can.obj.bPat.IsButtonClicked]{ open((page - 1) * per + 1); }
+            if [can.obj.bGuard.IsButtonClicked]{ dis.setTxtContent("alert", ""); can.sendtoScene("guard"); }
             if [can.obj.table.isMouseTouched] and [app.count() > 0]{
                 int line = floor((193 - can.MouseY) / 44) + 1;
                 if [line >= 1] and [line <= per]{

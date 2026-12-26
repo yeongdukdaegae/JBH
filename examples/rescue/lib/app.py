@@ -185,3 +185,165 @@ def demo() -> list:
         return [bad, good, os.path.join(os.path.dirname(bad), '결과'), '']
     except (OSError, ValueError) as e:
         return ['', '', '', str(e)]
+
+
+# ── 감시 화면 (guard.jb) — 감시는 main.jb 의 고리가 몇 프레임마다 g_tick() 으로 돌림 (장면을 옮겨도 계속) ──
+_G = {'g': None, 'alerts': [], 'sel': 0, 'hand': None, 'auto': 1, 'fields': ['', '']}
+
+
+def g_start(folders: str, out: str) -> str:
+    """감시 시작 → 오류 글 (없으면 "")"""
+    import guard as _guard
+    try:
+        folders, out = folders.strip().strip('"'), out.strip().strip('"')
+        if not folders or not out:
+            return '지킬 폴더와 덤프 · 격리 폴더를 적어 주세요'
+        g = _guard.Guard([f.strip() for f in folders.split(';') if f.strip()], out, auto=bool(_G['auto']), notify=_G['alerts'].append)
+        g.start(low_power=False)        # 화면은 그대로 빠르게 — 극절전 상주는 명령줄 (rescue.py guard)
+        _G['g'], _G['sel'], _G['fields'] = g, 0, [folders, out]
+        import atexit
+        atexit.register(g_stop)          # 창을 닫으면 건드리지 않은 미끼를 치움
+        return ''
+    except (ValueError, OSError) as e:
+        return str(e)
+
+
+def g_fields() -> list:
+    """화면에 다시 들어올 때 칸을 채움 → [지킬 폴더, 덤프 · 격리 폴더]"""
+    return list(_G['fields'])
+
+
+def g_stop() -> None:
+    if _G['g']:
+        _G['g'].stop()
+        _G['g'] = None
+
+
+def g_on() -> int:
+    return 1 if _G['g'] else 0
+
+
+def g_auto() -> int:
+    """「확실하면 바로 끝내고 격리」 를 켜고 끔 → 지금 값"""
+    _G['auto'] = 1 - _G['auto']
+    if _G['g']:
+        _G['g'].auto = bool(_G['auto'])
+    return _G['auto']
+
+
+def g_tick() -> int:
+    """한 번 살핌 → 새로 잡은 수"""
+    g = _G['g']
+    if not g:
+        return 0
+    try:
+        new = g.tick()
+    except OSError as e:
+        _G['alerts'].append('감시 오류: %s' % e)
+        return 0
+    if new:
+        _G['sel'] = list(g.caught).index(new[-1]['pid'])
+    return len(new)
+
+
+def g_alert() -> str:
+    """아직 보이지 않은 안내 (하나씩)"""
+    return _fit(_G['alerts'].pop(0), 120) if _G['alerts'] else ''
+
+
+def _caught():
+    return list(_G['g'].caught.values()) if _G['g'] else []
+
+
+def g_view(n: int) -> list:
+    """→ [상태 글, 방식 글, [[이름, 판정, 판정 색, 까닭, 한 일] × n], 고른 줄 (1 부터 · 0 = 없음)]"""
+    g, cs = _G['g'], _caught()
+    if not g:
+        st, mode = '꺼져 있음', '지킬 폴더를 적고 「지키기 시작」'
+    else:
+        st = '지키는 중 — 폴더 %d 개 · 미끼 %d 개 · 살피는 새 프로세스 %d 개 · 잡은 것 %d 개' % (len(g.folders), len(g.baits), len(g.seen), len(cs))
+        mode = g.mode + (' · ' + g.alarm if g.alarm else '')
+    rows = []
+    for s in cs[-n:]:
+        done = '끝내고 격리함' if s['quarantine'] else '끝냄' if '끝냄' in s['state'] else '멈춘 채 기다림'
+        rows.append(['%s (pid %d)' % (_fit(s['name'], 18), s['pid']), s['verdict'] if s['strong'] else '의심 — 확인해 주세요',
+                     '#ff5d6c' if s['strong'] else '#ffd166', _fit(' · '.join(s['why']), 70), done])
+    rows += [['', '', '#1b1e24', '', '']] * (n - len(rows))
+    off = max(0, len(cs) - n)
+    return [st, _fit(mode, 120), rows, _G['sel'] - off + 1 if cs else 0]
+
+
+def g_pick(k: int) -> None:
+    cs = _caught()
+    off = max(0, len(cs) - 4)
+    if 1 <= k + off <= len(cs):
+        _G['sel'] = k + off - 1
+
+
+def g_detail(n: int) -> list:
+    """고른 것의 근거 · 한 일 → 글 n 줄"""
+    cs, out = _caught(), []
+    if cs:
+        s = cs[_G['sel']]
+        out = ['%s — %s' % (s['verdict'], s['target'] or s['exe'])]
+        out += ['  근거: ' + e for e in s['evidence']]
+        out += ['  한 일: ' + ' · '.join(s['state'])]
+        if s['dump']:
+            out += ['  메모리 덤프: ' + s['dump']]
+        if s['quarantine']:
+            out += ['  격리 파일: ' + s['quarantine']]
+    out = [_fit(x, 150) for x in out][:n]
+    return out + [''] * (n - len(out))
+
+
+def g_finish() -> str:
+    cs = _caught()
+    if not cs:
+        return '잡은 것이 없습니다'
+    s = cs[_G['sel']]
+    if '끝냄' in s['state']:
+        return '이미 끝냈습니다'
+    _G['g'].finish(s['pid'])
+    return '끝냈습니다 — ' + s['state'][-1]
+
+
+def g_release() -> str:
+    cs = _caught()
+    if not cs:
+        return '잡은 것이 없습니다'
+    s = cs[_G['sel']]
+    if '끝냄' in s['state']:
+        return '이미 끝낸 것은 다시 돌릴 수 없습니다 (격리 파일은 rescue.py guard --restore 로 되돌림)'
+    _G['g'].release(s['pid'])
+    _G['sel'] = 0
+    return '다시 돌렸습니다 — pid %d' % s['pid']
+
+
+def g_use() -> str:
+    """고른 것의 메모리 덤프로 복구하러 → 목록 화면의 칸을 채움"""
+    cs = _caught()
+    if not cs or not cs[_G['sel']]['dump']:
+        return '메모리 덤프가 없습니다'
+    _G['hand'] = [_G['g'].folders[0], cs[_G['sel']]['dump'], _fresh(os.path.join(_G['g'].out, '복구'))]
+    return ''
+
+
+def _fresh(p):
+    k, q = 1, p
+    while os.path.exists(q):
+        k += 1
+        q = '%s%d' % (p, k)
+    return q
+
+
+def g_auto_now() -> int:
+    return _G['auto']
+
+
+def handed() -> int:
+    return 1 if _G['hand'] else 0
+
+
+def handoff() -> list:
+    h, _G['hand'] = _G['hand'] or ['', '', ''], None
+    return h

@@ -16,6 +16,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 import zlib
 
@@ -480,6 +481,204 @@ def t_hiber():
     c.ck(any('Huffman 덩이' in x for x in c.r.memo), '소식: %s' % c.r.memo)
     ok_ &= c.end()
     return ok_
+
+
+def _guard_case(d, name, run, auto=True, timeout=30, link=False):
+    """지킬 폴더를 만들고 감시를 켠 채 run(root, port) 로 프로세스를 띄움 → (감시, 프로세스, 연결, 잡은 것, 걸린 초)"""
+    import socket
+    import guard as G
+    root, out = d + '/' + name, d + '/지킴-' + name
+    for rel, b in ORIG.items():
+        os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+        with open(os.path.join(root, rel), 'wb') as h:
+            h.write(b)
+    open(root + '/RESCUE-TEST-ONLY', 'w').close()
+    said = []
+    if link:                                   # 심볼릭 링크로 적은 폴더 (커널 알림은 실제 경로로 옴)
+        os.symlink(root, root + '-링크')
+    g = G.Guard([root + '-링크' if link else root], out, auto=auto, notify=said.append)
+    g.start(low_power=False)
+    lis = socket.socket()
+    lis.bind(('127.0.0.1', 0))
+    lis.listen(1)
+    lis.settimeout(15)
+    p = run(root, lis.getsockname()[1])
+    conn = lis.accept()[0]
+    caught, t0 = [], time.time()
+    while not caught and time.time() - t0 < timeout and p.poll() is None:
+        g.wait(0.2)
+        caught = g.tick()
+    return g, p, conn, caught, time.time() - t0, root, said
+
+
+def _closed(conn):
+    """상대가 끊었으면 True — 멈춘 프로세스가 연결을 쥐고 있으면 False"""
+    conn.settimeout(3)
+    try:
+        while conn.recv(4096):
+            pass
+        return True
+    except OSError as e:
+        return 'reset' in str(e).lower()
+
+
+def t_guard():
+    """감시 — 극절전으로 지키다 키 생성 · 잠그기를 발각 → 안내 · 멈춤 · 통신 끊기 · 메모리 뜨기 · 대조 → 끝내기 · 격리 · 그 메모리로 복구"""
+    import guard as G
+    d, fail = tempfile.mkdtemp(prefix='rescue-guard-'), []
+    os.makedirs(d + '/tmpbin')
+    fake = d + '/tmpbin/invoice_viewer.py'
+    shutil.copy(os.path.join(HERE, 'fake_ransom.py'), fake)
+    fake_bytes = open(fake, 'rb').read()
+    py = [sys.executable]
+    env = dict(os.environ)
+
+    def recover(root, s, tag):
+        sc = engine.Scan(root, '', s['dump'])
+        for _ in sc.run():
+            pass
+        r = engine.Recover(sc, d + '/복구-' + tag, False)
+        for _ in r.run():
+            pass
+        locked = [f for f in sc.files if f['rel'].endswith('.locked')]
+        bad = [f['rel'] for f in locked if not (f['result'] == 'ok' and (f['rel'][:-7] not in ORIG or open(os.path.join(d + '/복구-' + tag, f['out'][0]), 'rb').read() == ORIG[f['rel'][:-7]]))]
+        return bad if locked else ['잠긴 파일이 없음']
+
+    # ① WannaCry 꼴: 키 쌍을 만드는 순간 — 잠그기 전에 잡아야 함
+    g, p, conn, caught, dt, root, said = _guard_case(d, '키생성', lambda r, port: subprocess.Popen(py + [fake, r, str(port)], env=env))
+    try:
+        if not caught or caught[0]['pid'] != p.pid:
+            fail.append('① 키 생성을 잡지 못함: %s' % [(x['name'], x['why']) for x in caught])
+        else:
+            s = caught[0]
+            plain = sum(os.path.exists(os.path.join(root, n)) for n in ORIG)
+            print('    ① 키 생성 → %.1f 초에 잡음 · 안 잠긴 원본 %d / %d · %s\n       판정: %s · %s' % (dt, plain, len(ORIG), ' · '.join(s['why']), s['verdict'], ' · '.join(s['evidence'])))
+            if not any('RSA' in w for w in s['why']):
+                fail.append('① 키 생성이 아닌 다른 까닭으로 잡음: %s' % s['why'])
+            if plain != len(ORIG):
+                fail.append('① 잠그기 전에 잡지 못함 (%d 개 잠김)' % (len(ORIG) - plain))
+            if not said or '멈춥니다' not in said[0]:
+                fail.append('① 안내가 없음')
+            if not _closed(conn):
+                fail.append('① 통신이 끊기지 않음')
+            # 잠그기 전이라 근거 (미끼 · 잠긴 파일) 가 모자람 → 끝내지 않고 멈춘 채 사람에게 물음
+            if s['strong']:
+                fail.append('① 잠그기 전인데 확실하다고 판정함: %s' % s['evidence'])
+            if p.poll() is not None:
+                fail.append('① 묻기 전에 끝냄')
+            g.finish(s['pid'])                     # 사람이 '끝내고 격리' 를 고름
+            p.wait(timeout=10)
+            if p.returncode != -9:
+                fail.append('① 끝내지 못함: %s' % p.returncode)
+            if os.path.exists(fake) or not s['quarantine']:
+                fail.append('① 격리하지 않음: %s' % s['state'])
+            elif G.restore(s['quarantine']) != os.path.abspath(fake) or open(fake, 'rb').read() != fake_bytes:
+                fail.append('① 격리를 되돌리지 못함')
+            if not s['dump'] or not __import__('rsakey').private_in_dump(s['dump']):
+                fail.append('① 뜬 메모리에 RSA 개인키가 없음')
+    finally:
+        if p.poll() is None:
+            p.kill()
+        g.stop()
+
+    # ② 키 쌍 없이 바로 잠금 (AES 만): 지킬 폴더를 잠그기 시작하면 → 확실 → 바로 끝내고 격리 → 뜬 메모리로 복구
+    g, p, conn, caught, dt, root, said = _guard_case(d, '잠그기', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--no-rsa'], env=env), link=True)
+    try:
+        if not caught or caught[0]['pid'] != p.pid:
+            fail.append('② 잠그기를 잡지 못함: %s' % [(x['name'], x['why']) for x in caught])
+        else:
+            s = caught[0]
+            p.wait(timeout=10)
+            locked = sorted(f for f in ORIG if os.path.exists(os.path.join(root, f + '.locked')))
+            print('    ② 잠그기 → %.1f 초에 잡음 · 잠긴 원본 %d / %d · %s\n       판정: %s · %s' % (dt, len(locked), len(ORIG), ' · '.join(s['why']), s['verdict'], ' · '.join(s['evidence'])))
+            if not s['strong'] or p.returncode != -9:
+                fail.append('② 확실한데 끝내지 않음: %s · %s' % (s['verdict'], s['state']))
+            if not _closed(conn):
+                fail.append('② 통신이 끊기지 않음')
+            if os.path.exists(fake):
+                fail.append('② 격리하지 않음')
+            else:
+                G.restore(s['quarantine'])
+            if len(locked) == len(ORIG):
+                fail.append('② 하나도 지키지 못함')
+            if not any('미끼' in x for x in s['evidence']):
+                fail.append('② 미끼를 바꾼 것을 대조하지 못함')
+            if not s.get('aes'):
+                fail.append('② 뜬 메모리에서 AES 키를 찾지 못함')
+            bad = recover(root, s, '잠그기') if s['dump'] else ['덤프 없음']
+            if bad:
+                fail.append('② 뜬 메모리로 풀지 못함: %s' % bad)
+    finally:
+        if p.poll() is None:
+            p.kill()
+        g.stop()
+
+    # ④ 앞 4 KB 만 제자리에서 잠그는 꼴 (LockBit 처럼) — 이름을 바꾸고 길이는 그대로
+    g, p, conn, caught, dt, root, said = _guard_case(d, '앞부분', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--no-rsa', '--part'], env=env))
+    try:
+        if not caught or caught[0]['pid'] != p.pid:
+            fail.append('④ 앞부분만 잠그기를 잡지 못함: %s' % [(x['name'], x['why']) for x in caught])
+        else:
+            s = caught[0]
+            p.wait(timeout=10)
+            locked = sum(os.path.exists(os.path.join(root, f + '.locked')) for f in ORIG)
+            print('    ④ 앞부분만 잠그기 → %.1f 초에 잡음 · 잠긴 원본 %d / %d · %s' % (dt, locked, len(ORIG), ' · '.join(s['why'])))
+            if not s['strong'] or p.returncode != -9:
+                fail.append('④ 확실한데 끝내지 않음: %s' % s['evidence'])
+            if os.path.exists(s.get('quarantine') or '/'):
+                G.restore(s['quarantine'])
+    finally:
+        if p.poll() is None:
+            p.kill()
+        g.stop()
+
+    # ③ 오탐: 감시 폴더의 문서를 열어 둔 편집기 · 다른 곳에 많이 쓰는 프로그램 · 열쇠를 만드는 무해한 프로그램
+    import guard as G2
+    root = d + '/오탐'
+    os.makedirs(root)
+    with open(root + '/메모.txt', 'w') as h:
+        h.write('메모\n' * 100)
+    os.makedirs(d + '/다른')
+    g = G2.Guard([root], d + '/지킴-오탐', auto=True)
+    g.start(low_power=False)
+    ed = subprocess.Popen(py + ['-c', 'import time,sys; f=open(sys.argv[1],"rb"); time.sleep(30)', root + '/메모.txt'])
+    wr = subprocess.Popen(py + ['-c', 'import os,time,sys\nfor i in range(200):\n open(sys.argv[1]+"/big%d"%(i%4),"wb").write(os.urandom(1<<18)); time.sleep(0.01)', d + '/다른'])
+    kg = subprocess.Popen(py + ['-c', 'from Crypto.PublicKey import RSA; import time; k=RSA.generate(2048).export_key("DER"); time.sleep(6); print("done")'], stdout=subprocess.PIPE, env=env)
+    try:
+        got, t0 = {}, time.time()
+        while time.time() - t0 < 9:
+            g.wait(0.2)
+            for s in g.tick():
+                got[s['pid']] = s
+        if ed.pid in got or wr.pid in got:
+            fail.append('③ 편집기 · 쓰기 프로그램을 잡음')
+        s = got.get(kg.pid)
+        if not s:
+            fail.append('③ 무해한 키 생성은 멈추고 대조해야 함 (안 잡음)')
+        else:
+            print('    ③ 무해한 키 생성 → 멈추고 대조: %s · %s' % (s['verdict'], ' · '.join(s['evidence']) or '근거 없음'))
+            if s['strong'] or kg.poll() is not None:
+                fail.append('③ 근거 없이 확실하다고 판정 · 끝냄: %s' % s['state'])
+            g.release(kg.pid)                     # 사람이 '풀어 주기' 를 고름 → 다시 돌아 제 일을 마침
+            o, _ = kg.communicate(timeout=20)
+            if kg.returncode != 0 or b'done' not in o:
+                fail.append('③ 풀어 준 뒤 제대로 끝나지 않음: %s' % kg.returncode)
+        others = [(x['name'], x['why']) for p_, x in got.items() if p_ not in (kg.pid,)]
+        if others:
+            fail.append('③ 다른 것을 잡음: %s' % others)
+    finally:
+        for x in (ed, wr, kg):
+            if x.poll() is None:
+                x.kill()
+        g.stop()
+    left = [n for n in os.listdir(root) if '미끼' in n]
+    if left:
+        fail.append('③ 끝낸 뒤 미끼가 남음: %s' % left)
+    print('%s 감시 — 키 생성 발각 · 멈춤 · 통신 끊기 · 대조 · 격리 · 그 메모리로 복구 · 오탐 없음' % ('✖' if fail else '✔'))
+    for x in fail:
+        print('    ' + x)
+    shutil.rmtree(d)
+    return not fail
 
 
 def _noise(size):

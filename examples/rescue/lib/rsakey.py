@@ -250,3 +250,68 @@ def splits(m):
         if len(m) >= kn:
             out.append((m[:kn], None))
     return list(dict.fromkeys(out))
+
+
+# ── 방금 만든 개인키 찾기 (감시) ─────────────────────────────
+def _check(n, p, q, kind, at, out):
+    if n > 1 << 500 and p > 1 and q > 1 and p * q == n and not any(x['n'] == n for x in out):
+        out.append(dict(bits=n.bit_length(), kind=kind, at=at, n=n))
+
+
+def _der_private(b, base, out):
+    """DER RSAPrivateKey (판 0 · n · e · d · p · q) — 02 01 00 02 81|82 … 꼴에서 시작"""
+    i = b.find(b'\x02\x01\x00\x02')
+    while i >= 0 and len(out) < 8:
+        try:
+            v, j = [], i
+            for _ in range(6):
+                tag, a, z = _der(b, j)
+                if tag != 0x02 or z > len(b):
+                    break
+                v.append(int.from_bytes(b[a:z], 'big'))
+                j = z
+            if len(v) == 6:
+                _check(v[1], v[4], v[5], 'DER 개인키', base + i, out)
+        except (IndexError, ValueError):
+            pass
+        i = b.find(b'\x02\x01\x00\x02', i + 1)
+
+
+def private_in_dump(path, most=8):
+    """메모리 덤프에서 RSA 개인키 구조 → [{bits, kind, at, n}] — p × q = n 이 맞는 것만
+       CryptoAPI PRIVATEKEYBLOB ('RSA2' · 리틀 엔디언) · CNG BCRYPT_RSAKEY_BLOB ('RSA2' / 'RSA3' · 빅 엔디언) · DER · PEM"""
+    out = []
+    with open(path, 'rb') as h, mmap.mmap(h.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for mark in (b'RSA2', b'RSA3'):
+            i = m.find(mark)
+            while i >= 0 and len(out) < most:
+                hd = m[i + 4:i + 24]
+                if len(hd) == 20:
+                    bits, e = struct.unpack('<II', hd[:8])
+                    k = bits // 8
+                    if mark == b'RSA2' and bits in (1024, 2048, 3072, 4096) and e >= 3:              # CryptoAPI
+                        raw = m[i + 12:i + 12 + 2 * k]
+                        if len(raw) == 2 * k:
+                            n = int.from_bytes(raw[:k], 'little')
+                            _check(n, int.from_bytes(raw[k:k + k // 2], 'little'), int.from_bytes(raw[k + k // 2:], 'little'), 'CryptoAPI 개인키 묶음', i, out)
+                    bl, ce, cm, c1, c2 = struct.unpack('<5I', hd)
+                    if bl in (1024, 2048, 3072, 4096) and 1 <= ce <= 8 and cm == bl // 8 and c1 == c2 == cm // 2:      # CNG
+                        raw = m[i + 24:i + 24 + ce + cm + c1 + c2]
+                        if len(raw) == ce + cm + c1 + c2:
+                            n = int.from_bytes(raw[ce:ce + cm], 'big')
+                            _check(n, int.from_bytes(raw[ce + cm:ce + cm + c1], 'big'), int.from_bytes(raw[ce + cm + c1:], 'big'), 'CNG 개인키 묶음', i, out)
+                i = m.find(mark, i + 4)
+        step = 64 << 20
+        for a in range(0, len(m), step - 4096):
+            _der_private(m[a:a + step], a, out)
+        i = m.find(b'PRIVATE KEY-----')
+        while i >= 0 and len(out) < most:
+            z = m.find(b'-----END', i)
+            if z < 0:
+                break
+            try:
+                _der_private(base64.b64decode(re.sub(rb'\s', b'', m[i + 16:z])), i, out)
+            except ValueError:
+                pass
+            i = m.find(b'PRIVATE KEY-----', z + 8)
+    return out
