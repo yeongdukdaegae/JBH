@@ -1,5 +1,5 @@
-{"jdl":1,"id":"OfficeMaster","version":"0.3.0","requires":{"engine":">=1.9.3"},
- "permissions":["files.write"],
+{"jdl":1,"id":"OfficeMaster","version":"0.4.0","requires":{"engine":">=1.9.3"},
+ "permissions":["files.read","files.write"],
  "commands":{
   "setDocx":{"params":["string","string"]},
   "addTitle":{"params":["string"]},
@@ -27,7 +27,14 @@
   "setFormula":{"params":["string","string"]},
   "addRow":{"params":["compound"]},
   "setWidth":{"params":["string","float"]},
-  "setFill":{"params":["string"]}
+  "setFill":{"params":["string"]},
+  "openXlsx":{"params":["string"]},
+  "closeXlsx":{"params":[]},
+  "usedRange":{"params":["string"],"returns":"string"},
+  "readRange":{"params":["string","string"],"returns":"compound"},
+  "readList":{"params":["string","string"],"returns":"compound"},
+  "readNum":{"params":["string","string"],"returns":"float"},
+  "readText":{"params":["string","string"],"returns":"string"}
  },
- "values":{"file":"string","size":"int","count":"int","row":"int"},
- "native":["native/officemaster.c"]}
+ "values":{"file":"string","size":"int","count":"int","row":"int","sheets":"compound","source":"string"},
+ "native":["native/officemaster.c","native/om_read.c"]}

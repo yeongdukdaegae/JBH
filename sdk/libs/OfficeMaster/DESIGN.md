@@ -1,6 +1,6 @@
 # OfficeMaster — xlsx 가져오기 · 데이터 주고받기 설계
 
-상태: 설계 (구현 전) · 대상: OfficeMaster 0.4 ~ 0.6 · 기준 엔진: JDH 0.10.8 (main)
+상태: 0.4 의 읽기 일부 구현됨 (openXlsx · closeXlsx · readRange · readList · readNum · readText · usedRange · sheets · source — 13장 결정은 추천안으로) · 나머지 (readTable · 그래프 · 편집) 는 설계 · 대상: OfficeMaster 0.4 ~ 0.6 · 기준 엔진: JDH 0.10.8 (main)
 
 엑셀 파일 (.xlsx) 을 열어서 ① 칸 · 표의 값을 JB 로 가져오고 ② 그 안의 그래프 (차트) 를 게임 화면에 다시 그리고 ③ JB 에서 바꾼 값을 원본 파일에 써 넣는 (차트 · 서식은 그대로) 기능의 설계입니다.
 

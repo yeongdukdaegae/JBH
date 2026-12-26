@@ -1,0 +1,513 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use OfficeMaster call ofm;
+
+// 가상 회사 「별빛테크」 의 재무 엑셀 (data/finance.xlsx) 을 읽어 계산 · 분석 · 시각화
+//   ① 읽기: ofm.openXlsx · readRange · readText (시트 5개: 개요 · 손익계산서 · 사업부별 매출 · 재무상태표 · 현금흐름)
+//   ② 계산: 연간 합계 · 전년 대비 성장률 · 이익률 · 재무비율 (부채비율 · 유동비율 · ROE · ROA) · 잉여현금흐름 · 다음 분기 매출 예측 (추세 × 계절)
+//   ③ 시각화: 위의 단추로 4 쪽 (손익 · 사업부 · 재무비율 · 현금흐름) · 막대를 누르면 그 분기 자세히
+//   ④ 보고서 저장: 분석 결과를 워드 (.docx) · 엑셀 (.xlsx) 로 — reports/ (jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data)
+//   · 숫자는 모두 예제용 가상 회사의 것입니다 (단위: 백만 원)
+
+// ── 읽은 자료 ──
+var string call company = "";
+var string call unit = "";
+var compound call pl = [];      // 손익계산서 12 분기 (A2:J13)
+var compound call sg = [];      // 사업부별 매출 (A1:D13 · 1 행 = 사업부 이름)
+var compound call bs = [];      // 재무상태표 (A1:D8)
+var compound call cf = [];      // 현금흐름 36 개월 (A2:F37)
+
+// ── 계산한 것 ──
+var list call ql = [];          // "24Q1" …
+var list call sales = [];       // 분기 매출
+var list call opi = [];         // 분기 영업이익
+var list call net = [];         // 분기 순이익
+var list call opm = [];         // 분기 영업이익률 (%)
+var list call years = ["2024", "2025", "2026"];
+var list call ySales = [0, 0, 0];
+var list call yOp = [0, 0, 0];
+var list call yNet = [0, 0, 0];
+var list call segName = [];
+var list call segY1 = [0, 0, 0];    // 2024 사업부별 합계
+var list call segY3 = [0, 0, 0];    // 2026
+var list call debtR = [];       // 부채비율 (%)
+var list call curR = [];        // 유동비율 (%)
+var list call roe = [];
+var list call roa = [];
+var list call assets = [];
+var list call equity = [];
+var list call liab = [];
+var list call cash = [];        // 월말 현금
+var list call ncf = [];         // 월 순현금흐름
+var list call fcf = [0, 0, 0];  // 연 잉여현금흐름 (영업 + 투자)
+float forecast = 0;             // 2027 Q1 매출 예측
+float slope = 0;
+int minCash = 1;
+
+// ── 화면 ──
+var list call ids = [];         // 지금 쪽에서 만든 오브젝트 (쪽을 바꿀 때 지움)
+int page = 0;
+var list call tabNames = ["손익", "사업부", "재무비율", "현금흐름"];
+var list call segCol = ["#5b8def", "#4cc38a", "#f2b84b"];
+
+run {
+    dis.setDisplay(); dis.setupObject();
+    dis.setDisplayColor("#14171c");
+
+    load();
+    analyze();
+
+    dis.setText([-400, 330], company + "  재무 분석", "title", 26, 0, "#ffffff");
+    dis.setText([-400, 300], "data/finance.xlsx · 단위 " + unit + " · 예제용 가상 회사", "sub", 13, 0, "#7d8594");
+    int i = 1;
+    loop [i <= 4]{
+        dis.setObject([-20 + (i - 1) * 135, 318], "tab" + i, [125, 40], "#262b34");
+        dis.setText([-20 + (i - 1) * 135, 318], tabNames[i], "tabT" + i, 17, 0, "#d7dbe3");
+        can.setasButton("tab" + i);
+        i += 1;
+    }
+    dis.setObject([560, 318], "save", [150, 40], "#2e8b57");
+    dis.setText([560, 318], "보고서 저장", "saveT", 17, 0, "#ffffff");
+    can.setasButton("save");
+    dis.setText([0, -335], "", "status", 14, 0, "#f2b84b");
+
+    showPage(1);
+    int was = 0;
+    loop {
+        if [can.obj.tab1.IsButtonClicked]{ showPage(1); }
+        if [can.obj.tab2.IsButtonClicked]{ showPage(2); }
+        if [can.obj.tab3.IsButtonClicked]{ showPage(3); }
+        if [can.obj.tab4.IsButtonClicked]{ showPage(4); }
+        if [can.obj.save.IsButtonClicked]{ saveReports(); }
+        // 손익 쪽: 막대를 누르면 그 분기 자세히
+        if [page == 1 && can.ScreenClicked && not [was]]{
+            var string call t = can.TouchedObj;
+            int k = 1;
+            loop [k <= 12]{
+                if [t == "pb" + k || t == "po" + k]{ quarterInfo(k); }
+                k += 1;
+            }
+        }
+        was = can.ScreenClicked;
+        dis.waitF(1);
+    }
+}
+
+// ════════ ① 읽기 ════════
+func load(){
+    ofm.openXlsx("data/finance.xlsx");
+    company = ofm.readText("개요", "B1");
+    unit = ofm.readText("개요", "B4");
+    pl = ofm.readRange("손익계산서", "A2:J13");
+    sg = ofm.readRange("사업부별 매출", "A1:D13");
+    bs = ofm.readRange("재무상태표", "A1:D8");
+    cf = ofm.readRange("현금흐름", "A2:F37");
+}
+
+// ════════ ② 계산 · 분석 ════════
+func analyze(){
+    int i = 1;
+    loop [i <= 12]{
+        var string call lb = pl[i][1];
+        ql.add(subStr(lb, 3, 2) + subStr(lb, 6, 2));
+        float s = pl[i][3];
+        float o = pl[i][7];
+        float n = pl[i][10];
+        sales.add(s); opi.add(o); net.add(n);
+        opm.add(o / s * 100);
+        int y = floor((i - 1) / 4) + 1;
+        ySales[y] = ySales[y] + s;
+        yOp[y] = yOp[y] + o;
+        yNet[y] = yNet[y] + n;
+        i += 1;
+    }
+    // 사업부: 이름 · 2024 · 2026 합계
+    int j = 1;
+    loop [j <= 3]{
+        segName.add(sg[1][j + 1]);
+        i = 2;
+        loop [i <= 13]{
+            float v = sg[i][j + 1];
+            if [i <= 5]{ segY1[j] = segY1[j] + v; }
+            if [i >= 10]{ segY3[j] = segY3[j] + v; }
+            i += 1;
+        }
+        j += 1;
+    }
+    // 재무비율 (연말 기준) — 재무상태표 행: 2 유동자산 · 4 자산총계 · 5 유동부채 · 7 부채총계 · 8 자본총계
+    j = 1;
+    loop [j <= 3]{
+        float ca = bs[2][j + 1];
+        float ta = bs[4][j + 1];
+        float cl = bs[5][j + 1];
+        float tl = bs[7][j + 1];
+        float te = bs[8][j + 1];
+        assets.add(ta); liab.add(tl); equity.add(te);
+        debtR.add(tl / te * 100);
+        curR.add(ca / cl * 100);
+        roe.add(yNet[j] / te * 100);
+        roa.add(yNet[j] / ta * 100);
+        j += 1;
+    }
+    // 현금: 월말 현금 · 순현금흐름 · 연 잉여현금흐름 · 가장 낮은 달
+    i = 1;
+    loop [i <= 36]{
+        float c = cf[i][6];
+        float f = cf[i][5];
+        cash.add(c); ncf.add(f);
+        float op = cf[i][2];
+        float inv = cf[i][3];
+        int y = floor((i - 1) / 12) + 1;
+        fcf[y] = fcf[y] + op + inv;
+        if [c < cash[minCash]]{ minCash = i; }
+        i += 1;
+    }
+    // 예측: 12 분기 매출의 직선 추세 (최소제곱) × 1 분기 계절 지수
+    float sx = 0; float sy = 0; float sxx = 0; float sxy = 0;
+    i = 1;
+    loop [i <= 12]{
+        sx += i; sy += sales[i]; sxx += i * i; sxy += i * sales[i];
+        i += 1;
+    }
+    slope = (12 * sxy - sx * sy) / (12 * sxx - sx * sx);
+    float b0 = (sy - slope * sx) / 12;
+    float idx = 0;
+    i = 1;
+    loop [i <= 12]{
+        idx += sales[i] / (b0 + slope * i);
+        i += 4;
+    }
+    idx = idx / 3;
+    forecast = (b0 + slope * 13) * idx;
+}
+
+// ── 숫자 글 ──
+func string comma(float v){
+    int n = round(v);
+    var string call sign = "";
+    if [n < 0]{ sign = "-"; n = 0 - n; }
+    var string call s = "" + n;
+    var string call out = "";
+    int L = strLen(s);
+    int i = 1;
+    loop [i <= L]{
+        out = out + subStr(s, i, 1);
+        if [L - i > 0 && (L - i) % 3 == 0]{ out = out + ","; }
+        i += 1;
+    }
+    returnVal(sign + out);
+}
+func string pct(float v){
+    float r = round(v * 10) / 10;
+    var string call s = "" + r;
+    if [r == floor(r)]{ s = s + ".0"; }
+    returnVal(s + "%%");
+}
+func string growth(float a, float b){   // b → a 의 증감률 (+ 붙임)
+    float g = (a - b) / b * 100;
+    var string call s = pct(g);
+    if [g >= 0]{ s = "+" + s; }
+    returnVal(s);
+}
+
+// ════════ ③ 시각화 ════════
+func showPage(int p){
+    // 앞 쪽의 오브젝트를 지움
+    int i = 1;
+    loop [i <= ids.length]{
+        dis.removeObj(ids[i]);
+        i += 1;
+    }
+    ids.clear();
+    page = p;
+    i = 1;
+    loop [i <= 4]{
+        var string call c = "#262b34";
+        if [i == p]{ c = "#2f5fb8"; }
+        dis.setObjColor("tab" + i, c);
+        i += 1;
+    }
+    obj.status.Text = "";
+    if [p == 1]{ pageIncome(); }
+    if [p == 2]{ pageSegment(); }
+    if [p == 3]{ pageRatio(); }
+    if [p == 4]{ pageCash(); }
+}
+
+// 만들고 기억하는 도우미
+func box(matrix[1, 2] at, string id, matrix[1, 2] sz, string col){
+    dis.setObject(at, id, sz, col);
+    ids.add(id);
+}
+func txt(matrix[1, 2] at, string s, string id, float size, string col){
+    dis.setText(at, s, id, size, 0, col);
+    ids.add(id);
+}
+// 선분 = 가운데에 놓은 얇은 사각형을 돌림
+func seg(float x1, float y1, float x2, float y2, string id, float w, string col){
+    float dx = x2 - x1;
+    float dy = y2 - y1;
+    box([(x1 + x2) / 2, (y1 + y2) / 2], id, [sqrt(dx * dx + dy * dy) + w / 2, w], col);
+    dis.rotateObj(id, atan2(dy, dx), 0);
+}
+// 숫자 카드
+func card(float x, string id, string label, string value, string note, string noteCol){
+    box([x, 222], id, [290, 104], "#1e232b");
+    txt([x, 252], label, id + "L", 14, "#8a93a3");
+    txt([x, 220], value, id + "V", 28, "#ffffff");
+    txt([x, 188], note, id + "N", 14, noteCol);
+}
+func string upDown(float a, float b){
+    if [a >= b]{ returnVal("#4cc38a"); }
+    returnVal("#e0607e");
+}
+
+// ── 1 쪽: 손익 ──
+func pageIncome(){
+    card(-465, "k1", "2026 매출", comma(ySales[3]), "전년 대비 " + growth(ySales[3], ySales[2]), upDown(ySales[3], ySales[2]));
+    card(-155, "k2", "2026 영업이익", comma(yOp[3]), "전년 대비 " + growth(yOp[3], yOp[2]), upDown(yOp[3], yOp[2]));
+    card(155, "k3", "2026 순이익률", pct(yNet[3] / ySales[3] * 100), "2025: " + pct(yNet[2] / ySales[2] * 100), upDown(yNet[3] / ySales[3], yNet[2] / ySales[2]));
+    card(465, "k4", "2027 Q1 매출 예측", comma(forecast), "추세 분기당 +" + comma(slope) + " · 계절 반영", "#f2b84b");
+
+    // 막대: 분기 매출 (파랑) · 영업이익 (초록) — 왼쪽 축 0 ~ 16,000 · 꺾은선: 영업이익률 (주황) — 오른쪽 축 0 ~ 40%%
+    float x0 = -520; float y0 = -250; float h = 330; float top = 16000;
+    box([0, y0], "axX", [1080, 2], "#4a5160");
+    int g = 1;
+    loop [g <= 4]{
+        float gy = y0 + h * g / 4;
+        box([0, gy], "grid" + g, [1080, 1], "#262b34");
+        txt([-575, gy], comma(top * g / 4), "gl" + g, 12, "#7d8594");
+        txt([575, gy], "" + 10 * g + "%%", "gr" + g, 12, "#f2b84b");
+        g += 1;
+    }
+    int i = 1;
+    loop [i <= 12]{
+        float x = x0 + (i - 1) * 94;
+        float hs = sales[i] / top * h;
+        float ho = opi[i] / top * h;
+        box([x - 12, y0 + hs / 2], "pb" + i, [30, hs], "#5b8def");
+        box([x + 18, y0 + ho / 2], "po" + i, [22, ho], "#4cc38a");
+        txt([x + 3, y0 - 18], ql[i], "ql" + i, 12, "#8a93a3");
+        float py = y0 + opm[i] / 40 * h;
+        box([x + 3, py], "pm" + i, [9, 9], "#f2b84b");
+        if [i > 1]{
+            float px = x0 + (i - 2) * 94 + 3;
+            float pp = y0 + opm[i - 1] / 40 * h;
+            seg(px, pp, x + 3, py, "ps" + i, 3, "#f2b84b");
+        }
+        i += 1;
+    }
+    txt([-430, -298], "■ 매출   ■ 영업이익   ━ 영업이익률 (오른쪽)", "lg", 13, "#8a93a3");
+    txt([300, -298], "막대를 누르면 그 분기를 자세히 봅니다", "hint", 13, "#7d8594");
+}
+func quarterInfo(int k){
+    var string call s = pl[k][1] + "  매출 " + comma(sales[k]) + " · 영업이익 " + comma(opi[k]) + " (" + pct(opm[k]) + ") · 순이익 " + comma(net[k]);
+    if [k > 4]{ s = s + " · 전년 같은 분기 대비 매출 " + growth(sales[k], sales[k - 4]); }
+    obj.status.Text = s;
+    int i = 1;
+    loop [i <= 12]{
+        var string call c = "#5b8def";
+        if [i == k]{ c = "#8fb4ff"; }
+        dis.setObjColor("pb" + i, c);
+        i += 1;
+    }
+}
+
+// ── 2 쪽: 사업부 ──
+func pageSegment(){
+    // 원: 2026 사업부 비중
+    float tot = segY3[1] + segY3[2] + segY3[3];
+    txt([-380, 245], "2026 사업부별 매출 비중", "segT", 18, "#d7dbe3");
+    float a = 90;
+    int j = 1;
+    loop [j <= 3]{
+        float sw = segY3[j] / tot * 360;
+        dis.setObjFan([-380, 40], "pie" + j, 160, sw, a - sw / 2, segCol[j]);
+        ids.add("pie" + j);
+        float mid = a - sw / 2;
+        txt([-380 + cos(mid) * 100, 40 + sin(mid) * 100], pct(segY3[j] / tot * 100), "pieP" + j, 16, "#ffffff");
+        a -= sw;
+        // 범례 · 3 년 연평균 성장률 (CAGR)
+        float cagr = (pow(segY3[j] / segY1[j], 0.5) - 1) * 100;
+        box([-540, -180 - (j - 1) * 34], "lgB" + j, [16, 16], segCol[j]);
+        txt([-390, -180 - (j - 1) * 34], segName[j] + "  " + comma(segY3[j]) + "  ·  연평균 성장 " + pct(cagr), "lgT" + j, 14, "#d7dbe3");
+        j += 1;
+    }
+    // 누적 막대: 분기별 사업부 매출
+    txt([250, 245], "분기별 사업부 매출 (누적)", "stT", 18, "#d7dbe3");
+    float x0 = -20; float y0 = -250; float h = 440; float top = 16000;
+    box([255, y0], "stAx", [560, 2], "#4a5160");
+    int i = 1;
+    loop [i <= 12]{
+        float x = x0 + (i - 1) * 48;
+        float base = y0;
+        j = 1;
+        loop [j <= 3]{
+            float v = sg[i + 1][j + 1];
+            float hh = v / top * h;
+            box([x, base + hh / 2], "st" + i + "_" + j, [34, hh], segCol[j]);
+            base += hh;
+            j += 1;
+        }
+        txt([x, y0 - 16], ql[i], "stq" + i, 11, "#8a93a3");
+        i += 1;
+    }
+}
+
+// ── 3 쪽: 재무비율 ──
+func pageRatio(){
+    txt([-300, 250], "재무비율 (연말 기준)", "rT", 18, "#d7dbe3");
+    dis.setGraph([-300, 40], [600, 360], "rt", [4, 7], [1.6, 1, 1, 1], 2, [0, 0], "#4a5160", "#1e232b", "#2f5fb8");
+    ids.add("rt");
+    var compound call rows = [["", "2024", "2025", "2026"]];
+    rows.add(["부채비율", pct(debtR[1]), pct(debtR[2]), pct(debtR[3])]);
+    rows.add(["유동비율", pct(curR[1]), pct(curR[2]), pct(curR[3])]);
+    rows.add(["ROE", pct(roe[1]), pct(roe[2]), pct(roe[3])]);
+    rows.add(["ROA", pct(roa[1]), pct(roa[2]), pct(roa[3])]);
+    rows.add(["자산총계", comma(assets[1]), comma(assets[2]), comma(assets[3])]);
+    rows.add(["자본총계", comma(equity[1]), comma(equity[2]), comma(equity[3])]);
+    dis.setGphCont("rt", rows);
+
+    // 해석 (규칙으로)
+    var string call d1 = "부채비율 " + pct(debtR[3]) + " — ";
+    if [debtR[3] < 100]{ d1 = d1 + "부채가 자본보다 적어 안정적"; } else { d1 = d1 + "부채가 자본보다 많음 · 살펴볼 것"; }
+    var string call d2 = "유동비율 " + pct(curR[3]) + " — ";
+    if [curR[3] >= 150]{ d2 = d2 + "1 년 안에 갚을 빚을 넉넉히 감당"; } else { d2 = d2 + "단기 지급 여력이 빠듯함"; }
+    var string call d3 = "ROE " + pct(roe[1]) + " → " + pct(roe[3]) + " — ";
+    if [roe[3] > roe[1]]{ d3 = d3 + "자본 대비 이익이 좋아짐"; } else { d3 = d3 + "자본 대비 이익이 줄어듦"; }
+    txt([-300, -180], d1, "d1", 15, "#d7dbe3");
+    txt([-300, -210], d2, "d2", 15, "#d7dbe3");
+    txt([-300, -240], d3, "d3", 15, "#d7dbe3");
+
+    // 오른쪽: 자산 = 부채 + 자본 (연도별 누적 막대)
+    txt([360, 250], "자산 = 부채 + 자본", "abT", 18, "#d7dbe3");
+    float y0 = -200; float h = 380; float top = 45000;
+    int j = 1;
+    loop [j <= 3]{
+        float x = 220 + (j - 1) * 140;
+        float hl = liab[j] / top * h;
+        float he = equity[j] / top * h;
+        box([x, y0 + hl / 2], "abL" + j, [80, hl], "#e0607e");
+        box([x, y0 + hl + he / 2], "abE" + j, [80, he], "#5b8def");
+        txt([x, y0 + hl + he + 16], comma(assets[j]), "abV" + j, 13, "#d7dbe3");
+        txt([x, y0 - 18], years[j], "abY" + j, 13, "#8a93a3");
+        j += 1;
+    }
+    txt([360, -262], "■ 부채   ■ 자본", "abLg", 13, "#8a93a3");
+}
+
+// ── 4 쪽: 현금흐름 ──
+func pageCash(){
+    txt([-260, 250], "월말 현금과 월 순현금흐름 (2024 ~ 2026)", "cT", 18, "#d7dbe3");
+    float x0 = -560; float dx = 31; float y0 = -80; float h = 300; float top = 12000;
+    box([-15, y0], "cAx", [1120, 2], "#4a5160");
+    int i = 1;
+    loop [i <= 36]{
+        float x = x0 + (i - 1) * dx;
+        // 순현금흐름 막대 (0 선 아래위 · 2000 = 120)
+        float hb = ncf[i] / 2000 * 120;
+        var string call bc = "#4cc38a";
+        if [ncf[i] < 0]{ bc = "#e0607e"; hb = 0 - hb; }
+        float by = y0 + hb / 2;
+        if [ncf[i] < 0]{ by = y0 - hb / 2; }
+        box([x, by], "cb" + i, [18, hb + 1], bc);
+        // 월말 현금 꺾은선
+        float cy = y0 + 20 + cash[i] / top * h;
+        var string call pc = "#8fb4ff";
+        float ps = 7;
+        if [i == minCash]{ pc = "#f2b84b"; ps = 13; }
+        box([x, cy], "cp" + i, [ps, ps], pc);
+        if [i > 1]{
+            float py = y0 + 20 + cash[i - 1] / top * h;
+            seg(x - dx, py, x, cy, "cs" + i, 3, "#8fb4ff");
+        }
+        if [(i - 1) % 6 == 0]{ txt([x + 2, y0 - 152], cf[i][1], "cl" + i, 11, "#8a93a3"); }
+        i += 1;
+    }
+    float mx = x0 + (minCash - 1) * dx;
+    float my = y0 + 20 + cash[minCash] / top * h;
+    txt([mx, my + 22], "가장 낮음 " + comma(cash[minCash]), "cMin", 13, "#f2b84b");
+    txt([-300, -280], "잉여현금흐름 (영업 + 투자):  2024 " + comma(fcf[1]) + "  ·  2025 " + comma(fcf[2]) + "  ·  2026 " + comma(fcf[3]), "cF", 15, "#d7dbe3");
+    txt([420, -280], "━ 월말 현금   ■ 순현금 +   ■ 순현금 -", "cLg", 13, "#8a93a3");
+}
+
+// ════════ ④ 보고서 저장 ════════
+func saveReports(){
+    // 워드: 요약 · 손익 표 · 비율 · 해석
+    ofm.setDocx("reports", "finance-report");
+    ofm.addTitle(company + " 재무 분석");
+    ofm.setItalic(1); ofm.setColor("#8a93a3");
+    ofm.addText("자료: data/finance.xlsx · 단위 " + unit + " · 예제용 가상 회사 · JawBreaker OfficeMaster 로 읽고 계산함");
+    ofm.resetStyle();
+    ofm.addHeading("요약", 1);
+    ofm.addBullet("2026 매출 " + comma(ySales[3]) + " (전년 대비 " + growth(ySales[3], ySales[2]) + ") · 영업이익 " + comma(yOp[3]) + " (" + growth(yOp[3], yOp[2]) + ")");
+    ofm.addBullet("2026 순이익률 " + pct(yNet[3] / ySales[3] * 100) + " · ROE " + pct(roe[3]) + " · 부채비율 " + pct(debtR[3]));
+    ofm.addBullet("2027 Q1 매출 예측 " + comma(forecast) + " (12 분기 추세 × 1 분기 계절 지수)");
+    ofm.addBullet("월말 현금이 가장 낮았던 달: " + cf[minCash][1] + " (" + comma(cash[minCash]) + ")");
+    ofm.addHeading("연간 손익", 1);
+    var compound call t = [["연도", "매출", "영업이익", "순이익", "영업이익률", "매출 성장"]];
+    int y = 1;
+    loop [y <= 3]{
+        var compound call r = [];
+        r.add(years[y]); r.add(comma(ySales[y])); r.add(comma(yOp[y])); r.add(comma(yNet[y])); r.add(pct(yOp[y] / ySales[y] * 100));
+        if [y > 1]{ r.add(growth(ySales[y], ySales[y - 1])); } else { r.add("-"); }
+        t.add(r);
+        y += 1;
+    }
+    ofm.addTable(t, 1);
+    ofm.addHeading("재무비율", 1);
+    var compound call t2 = [["비율", "2024", "2025", "2026"]];
+    t2.add(["부채비율", pct(debtR[1]), pct(debtR[2]), pct(debtR[3])]);
+    t2.add(["유동비율", pct(curR[1]), pct(curR[2]), pct(curR[3])]);
+    t2.add(["ROE", pct(roe[1]), pct(roe[2]), pct(roe[3])]);
+    t2.add(["ROA", pct(roa[1]), pct(roa[2]), pct(roa[3])]);
+    ofm.addTable(t2, 1);
+    ofm.addHeading("사업부", 2);
+    int j = 1;
+    loop [j <= 3]{
+        ofm.addBullet(segName[j] + ": 2026 " + comma(segY3[j]) + " · 2024 대비 연평균 " + pct((pow(segY3[j] / segY1[j], 0.5) - 1) * 100));
+        j += 1;
+    }
+    ofm.save();
+    var string call f1 = ofm.file;
+
+    // 엑셀: 분석 시트 (읽은 숫자 + 수식으로 비율 — 엑셀에서 숫자를 바꾸면 비율이 따라 바뀜)
+    ofm.setXlsx("reports", "finance-analysis");
+    ofm.addSheet("연간");
+    ofm.setBold(1); ofm.setFill("#1f3864"); ofm.setColor("#ffffff"); ofm.setAlign("center");
+    ofm.addRow(["연도", "매출", "영업이익", "순이익", "영업이익률 (%%)", "매출 성장 (%%)"]);
+    ofm.resetStyle();
+    y = 1;
+    loop [y <= 3]{
+        int r = ofm.row;
+        ofm.setCell("A" + r, years[y]);
+        ofm.setNum("B" + r, ySales[y]);
+        ofm.setNum("C" + r, yOp[y]);
+        ofm.setNum("D" + r, yNet[y]);
+        ofm.setFormula("E" + r, "ROUND(C" + r + "/B" + r + "*100,1)");
+        if [y > 1]{ ofm.setFormula("F" + r, "ROUND((B" + r + "/B" + (r - 1) + "-1)*100,1)"); }
+        y += 1;
+    }
+    ofm.setWidth("A:F", 14);
+    ofm.addSheet("재무비율");
+    ofm.setBold(1); ofm.setFill("#1f3864"); ofm.setColor("#ffffff"); ofm.setAlign("center");
+    ofm.addRow(["연도", "자산총계", "부채총계", "자본총계", "순이익", "부채비율 (%%)", "ROE (%%)", "ROA (%%)"]);
+    ofm.resetStyle();
+    y = 1;
+    loop [y <= 3]{
+        int r = ofm.row;
+        ofm.setCell("A" + r, years[y]);
+        ofm.setNum("B" + r, assets[y]);
+        ofm.setNum("C" + r, liab[y]);
+        ofm.setNum("D" + r, equity[y]);
+        ofm.setNum("E" + r, yNet[y]);
+        ofm.setFormula("F" + r, "ROUND(C" + r + "/D" + r + "*100,1)");
+        ofm.setFormula("G" + r, "ROUND(E" + r + "/D" + r + "*100,1)");
+        ofm.setFormula("H" + r, "ROUND(E" + r + "/B" + r + "*100,1)");
+        y += 1;
+    }
+    ofm.setWidth("A:H", 13);
+    ofm.save();
+    obj.status.Text = "저장했습니다: " + f1 + " · " + ofm.file;
+}

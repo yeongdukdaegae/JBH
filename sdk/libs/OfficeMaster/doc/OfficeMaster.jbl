@@ -1,4 +1,4 @@
-// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) 문서 만들기 (C 라이브러리 · JDH 가 같이 줌)
+// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) 문서 만들기 · 엑셀 읽기 (C 라이브러리 · JDH 가 같이 줌)
 //   넣기: jdh lib add <JDH 설치 폴더>/sdk/libs/OfficeMaster.jbx   (또는 Dev. 에서 불러오기 → lib/)
 //
 //   Use OfficeMaster call ofm;
@@ -52,6 +52,23 @@
 //     jaw.saveExFile(b, "docx");               저장 창 (HTML 은 저장 창 · 없는 브라우저는 내려받기) · EXE 는 경로도: jaw.saveExFile(b, "C:/문서/report.docx");
 //     jaw.updateExFile(b);                     내용을 바꾼 뒤 같은 파일에 다시 (b 는 새로 share · writeTo)
 //   · 예전 방법 (overWriteFile) 도 그대로 됨: ofm.writeTo(b); jaw.overWriteFile(b, ofm.file);
+//
+// ── 엑셀 읽기 (0.4 · 만드는 문서와 따로 — 읽으면서 새 문서를 만들어도 됨) ──
+//   ofm.openXlsx("data/sales.xlsx");   원본 엑셀을 엶 (프로젝트 파일 · 이번 실행에서 쓴 파일 · 64 MB 까지 · 다시 부르면 바꿈)
+//   ofm.closeXlsx();                   원본을 닫음 (메모리 비움)
+//   var compound call t = ofm.readRange("손익", "A1:D7");   칸들 → [[행], [행], …] · 바로 dis.setGphCont 에 넣어도 됨
+//                                      · 범위 꼴: "A1:D7" · "B2" · "A:C" (열 전체) · "2:5" (행 전체) · "" (쓴 범위 전체)
+//                                      · 시트 "" = 첫 시트
+//   var compound call l = ofm.readList("손익", "B1:D1");     한 줄 (행 하나 · 열 하나) → [값, 값, …]
+//   float v = ofm.readNum("손익", "J13");                  숫자 하나 (숫자가 아니면 0)
+//   var string call s = ofm.readText("개요", "B1");        보이는 글 하나 (숫자 · 날짜도 글로)
+//   var string call r = ofm.usedRange("손익");             쓴 범위 — 예: "A1:J13" (빈 시트 = "")
+//   ofm.sheets                         시트 이름들 compound · ofm.source = 연 원본 경로
+//   · 값: 빈 칸 → ""  · 숫자 → 숫자  · 날짜 → "2026-12-31" (시각 있으면 "2026-12-31 09:30")  · 참/거짓 → 1 / 0  · 오류 → "#DIV/0!" 같은 글
+//   · 수식 칸은 엑셀이 저장해 둔 결과를 읽음 — 결과가 없는 파일 (openpyxl · OfficeMaster 로 만든 것) 은 ""
+//     (엑셀 · LibreOffice 에서 한 번 열어 저장하면 결과가 들어감)
+//   · compound 는 matrix 변수에 넣을 수 없음 — var compound call 로 받아 t[2][3] 처럼 씀
+//   · .xls (옛 형식) · 암호 건 파일 · Strict OOXML 은 오류
 //
 // ── 값 ──
 //   ofm.file     저장할 경로 ("docs/report.docx" · "docs/scores.xlsx")
