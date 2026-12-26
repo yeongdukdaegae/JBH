@@ -329,6 +329,7 @@ def t_destroyed():
     n['kept.png.locked'] = (png, png)
     n['random.docx'] = (rb(50000), b'')
     n['random2.txt.abc'] = (rb(50001), b'')
+    n['keephead.png'] = (png[:64] + rb(300000), b'')          # 머리글만 두고 암호화한 꼴 → 빨강이 남아야 함
     n['ok.txt'] = (txt, txt)
     n['tool.bin'] = (bytes(range(256)) * 40, b'')
     n['_readme.txt'] = (b'ATTENTION! All your files have been encrypted. To decrypt them buy a private key with bitcoin. Do not rename files.', b'')
@@ -341,6 +342,12 @@ def t_destroyed():
     for k, s in {'zero.docx': 'wiped', 'ff.jpg': 'wiped', 'empty.pdf': 'empty', 'cut.png': 'damaged', 'half0.pdf': 'damaged', 'kept.png.locked': 'renamed',
                  'random.docx': 'full', 'random2.txt.abc': 'full', 'ok.txt': 'ok', 'tool.bin': 'unknown', '_readme.txt': 'note', 'one.typed': 'ok', 'latin.txt': 'weak', 'mystery.qqq': 'suspect', '이야기.txt': 'ok'}.items():
         c.state(k, s)
+    import engine
+    import pattern
+    for k, want in (('cut.png', False), ('half0.pdf', False), ('keephead.png', True), ('random.docx', True)):
+        f = c.f[k]
+        red = any(x[4] == 'R' for x in pattern.curve(c.s, f))
+        c.ck(red == want and engine.squeezed(os.path.join(c.root, k), f) != want, '%s: 빨강 %s (바란 것 %s)' % (k, red, want))
     c.result('kept.png.locked', 'ok')
     c.result('random.docx', 'no')
     c.result('half0.pdf', 'part')

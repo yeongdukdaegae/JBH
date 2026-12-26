@@ -250,6 +250,16 @@ def _extent(path, size):
     return 'stripe', '난수 수준인 창 %d / %d — 띄엄띄엄 암호화된 듯' % (k, n)
 
 
+def squeezed(path, f):
+    """빨강 (난수 같음) 을 압축 자료로 봐도 되는지 — 멀쩡한 파일이거나, 깨졌어도 압축 형식의 머리글이 살아 있고 암호문 수준인 창이 없음"""
+    if f['state'] in ('ok', 'weak', 'renamed', 'note'):
+        return True
+    if f['state'] != 'damaged' or not (formats.EXT.get(f['ext']) in formats.SOLID or formats.EXT.get(f['ext']) == 'pdf') or not formats.matches(f['head'][:64], f['ext']):
+        return False
+    n = min(256, f['size'] // WIN)
+    return not n or all(x >= CHI for x in native.curve(path, f['size'], n)['chi'])
+
+
 def _step(big):
     gaps = [b[0] - a[0] for a, b in zip(big, big[1:])]
     return ' · %s 마다' % human(gaps[0]) if gaps and len(set(gaps)) == 1 else ''

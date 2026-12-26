@@ -36,7 +36,8 @@ def curve(s, f, parts=PARTS):
         q = min(1.0, e / _full(int(m))) if m else 0.0
         k = 'Z' if e == 0 else 'R' if m >= 256 and c < 357 else 'H' if q > 0.93 else 'D'
         out.append([a, b - a, e, q, k])
-    if f['state'] in ('ok', 'weak', 'renamed', 'note'):      # 구조가 맞는 파일의 고엔트로피는 압축
+    import engine
+    if engine.squeezed(os.path.join(s.root, f['rel']), f):      # 구조가 맞거나 잘리기만 한 압축 파일의 고엔트로피는 압축
         for x in out:
             x[4] = 'H' if x[4] == 'R' else x[4]
     return out

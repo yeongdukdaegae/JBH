@@ -109,7 +109,7 @@ def rows(page: int, per: int) -> list:
     out = []
     for f in _files()[(page - 1) * per:page * per]:
         label, color = _engine.STATES[f['state']]
-        fine = f['state'] in ('ok', 'weak', 'renamed', 'note')      # 멀쩡한 압축 파일의 고엔트로피는 빨갛게 칠하지 않음
+        fine = _engine.squeezed(os.path.join(_S['scan'].root, f['rel']), f)      # 압축 때문인 고엔트로피는 빨갛게 칠하지 않음
         res = f.get('result', '')
         why = (f['how'] + ' · ' + f['proof'] if f.get('how') else f['why']) if res != 'no' else f['proof']
         out.append([_fit(f['rel'], 30), label, color, _engine.RESULT.get(res, ''), {'ok': '#4cc38a', 'weak': '#8fc98f', 'part': '#ffd166'}.get(res, '#8a93a3'),
