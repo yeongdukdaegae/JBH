@@ -841,3 +841,142 @@ JB_EXPORT const char *rc_hib_unpack(const char *path, const char *outp, double o
     o_reset(); o_add("{\"next\":%.0f,\"xp\":%ld,\"sets\":%ld,\"huff\":%ld,\"raw\":%ld,\"bytes\":%.0f}", off + (double)pos, xp, sets, hu, raw, bytes);
     return o_done();
 }
+
+/* ── 8. 타원 곡선 키 쌍 찾기 (X25519) ── 개인키는 32 바이트 난수라 생김새로는 모름 → 후보마다 공개키 (k · 9) 를 계산해
+ *   그 공개키가 같은 메모리에 있으면 '방금 만든 키 쌍' (RSA 의 p × q = n 대조와 같은 생각)
+ *   후보 (앞이나 뒤 16 바이트가 난수가 아닌 곳에 홀로 놓인 32 바이트만): ① 다듬어진 꼴 (첫 바이트 & 7 = 0 · 끝 바이트 = 01xxxxxx — OpenSSL · Babuk 처럼 저장 전에 다듬음) 4 바이트마다
+ *         ② 다듬지 않은 난수 (libsodium 처럼) 16 바이트 맞춤 자리마다 — 둘 다 바이트가 고르게 퍼진 것만
+ *   체 (field) 는 2^255 - 19 · 51 비트 다섯 자리 (unsigned __int128) — RFC 7748 몽고메리 사다리 */
+#if defined(__SIZEOF_INT128__)
+typedef unsigned __int128 u128;
+#define M51 ((u64)0x7ffffffffffffULL)
+static u64 ld64(const u8 *p) { u64 v = 0; int i; for (i = 7; i >= 0; i--) v = v << 8 | p[i]; return v; }
+static void st64(u8 *p, u64 v) { int i; for (i = 0; i < 8; i++) { p[i] = (u8)v; v >>= 8; } }
+static void fe_load(u64 h[5], const u8 *s) {
+    u64 a = ld64(s), b = ld64(s + 8), c = ld64(s + 16), d = ld64(s + 24);
+    h[0] = a & M51; h[1] = (a >> 51 | b << 13) & M51; h[2] = (b >> 38 | c << 26) & M51; h[3] = (c >> 25 | d << 39) & M51; h[4] = (d >> 12) & M51;
+}
+static void fe_carry(u64 h[5]) {
+    h[1] += h[0] >> 51; h[0] &= M51; h[2] += h[1] >> 51; h[1] &= M51; h[3] += h[2] >> 51; h[2] &= M51;
+    h[4] += h[3] >> 51; h[3] &= M51; h[0] += 19 * (h[4] >> 51); h[4] &= M51;
+}
+static void fe_store(u8 *s, const u64 in[5]) {
+    u64 h[5], q; memcpy(h, in, sizeof h); fe_carry(h); fe_carry(h);
+    q = (h[0] + 19) >> 51; q = (h[1] + q) >> 51; q = (h[2] + q) >> 51; q = (h[3] + q) >> 51; q = (h[4] + q) >> 51;   /* h >= p 이면 1 */
+    h[0] += 19 * q; h[1] += h[0] >> 51; h[0] &= M51; h[2] += h[1] >> 51; h[1] &= M51; h[3] += h[2] >> 51; h[2] &= M51; h[4] += h[3] >> 51; h[3] &= M51; h[4] &= M51;
+    st64(s, h[0] | h[1] << 51); st64(s + 8, h[1] >> 13 | h[2] << 38); st64(s + 16, h[2] >> 26 | h[3] << 25); st64(s + 24, h[3] >> 39 | h[4] << 12);
+}
+static void fe_add(u64 r[5], const u64 a[5], const u64 b[5]) { int i; for (i = 0; i < 5; i++) r[i] = a[i] + b[i]; }
+static void fe_sub(u64 r[5], const u64 a[5], const u64 b[5]) {      /* a + 2p - b (자리가 음수가 되지 않게) */
+    r[0] = a[0] + 0xfffffffffffdaULL - b[0]; r[1] = a[1] + 0xffffffffffffeULL - b[1]; r[2] = a[2] + 0xffffffffffffeULL - b[2];
+    r[3] = a[3] + 0xffffffffffffeULL - b[3]; r[4] = a[4] + 0xffffffffffffeULL - b[4]; fe_carry(r);
+}
+static void fe_mul(u64 r[5], const u64 a[5], const u64 b[5]) {
+    u64 b1 = 19 * b[1], b2 = 19 * b[2], b3 = 19 * b[3], b4 = 19 * b[4], c;
+    u128 t0 = (u128)a[0] * b[0] + (u128)a[1] * b4 + (u128)a[2] * b3 + (u128)a[3] * b2 + (u128)a[4] * b1;
+    u128 t1 = (u128)a[0] * b[1] + (u128)a[1] * b[0] + (u128)a[2] * b4 + (u128)a[3] * b3 + (u128)a[4] * b2;
+    u128 t2 = (u128)a[0] * b[2] + (u128)a[1] * b[1] + (u128)a[2] * b[0] + (u128)a[3] * b4 + (u128)a[4] * b3;
+    u128 t3 = (u128)a[0] * b[3] + (u128)a[1] * b[2] + (u128)a[2] * b[1] + (u128)a[3] * b[0] + (u128)a[4] * b4;
+    u128 t4 = (u128)a[0] * b[4] + (u128)a[1] * b[3] + (u128)a[2] * b[2] + (u128)a[3] * b[1] + (u128)a[4] * b[0];
+    t1 += (u64)(t0 >> 51); r[0] = (u64)t0 & M51; t2 += (u64)(t1 >> 51); r[1] = (u64)t1 & M51;
+    t3 += (u64)(t2 >> 51); r[2] = (u64)t2 & M51; t4 += (u64)(t3 >> 51); r[3] = (u64)t3 & M51;
+    c = (u64)(t4 >> 51); r[4] = (u64)t4 & M51; r[0] += 19 * c; r[1] += r[0] >> 51; r[0] &= M51;
+}
+static void fe_sq(u64 r[5], const u64 a[5]) { fe_mul(r, a, a); }
+static void fe_sqn(u64 r[5], const u64 a[5], int n) { fe_sq(r, a); while (--n > 0) fe_sq(r, r); }
+static void fe_small(u64 r[5], const u64 a[5], u64 k) {
+    u128 t[5]; int i; u64 c = 0;
+    for (i = 0; i < 5; i++) { t[i] = (u128)a[i] * k + c; r[i] = (u64)t[i] & M51; c = (u64)(t[i] >> 51); }
+    r[0] += 19 * c; r[1] += r[0] >> 51; r[0] &= M51;
+}
+static void fe_inv(u64 o[5], const u64 z[5]) {        /* z^(p-2) — ref10 의 덧셈 사슬 */
+    u64 z2[5], z9[5], z11[5], a[5], b[5], c[5], t[5];
+    fe_sq(z2, z); fe_sqn(t, z2, 2); fe_mul(z9, t, z); fe_mul(z11, z9, z2); fe_sq(t, z11); fe_mul(a, t, z9);   /* a = z^(2^5-1) */
+    fe_sqn(t, a, 5); fe_mul(b, t, a);                 /* 2^10 - 1 */
+    fe_sqn(t, b, 10); fe_mul(c, t, b);                /* 2^20 - 1 */
+    fe_sqn(t, c, 20); fe_mul(t, t, c);                /* 2^40 - 1 */
+    fe_sqn(t, t, 10); fe_mul(a, t, b);                /* 2^50 - 1 */
+    fe_sqn(t, a, 50); fe_mul(b, t, a);                /* 2^100 - 1 */
+    fe_sqn(t, b, 100); fe_mul(t, t, b);               /* 2^200 - 1 */
+    fe_sqn(t, t, 50); fe_mul(t, t, a);                /* 2^250 - 1 */
+    fe_sqn(t, t, 5); fe_mul(o, t, z11);               /* 2^255 - 21 */
+}
+static void cswap(u64 a[5], u64 b[5], u64 bit) { u64 m = (u64)0 - bit, x; int i; for (i = 0; i < 5; i++) { x = m & (a[i] ^ b[i]); a[i] ^= x; b[i] ^= x; } }
+static void x25519(u8 out[32], const u8 scalar[32], const u8 point[32]) {
+    u8 k[32]; u64 x1[5], x2[5] = {1}, z2[5] = {0}, x3[5], z3[5] = {1}, A[5], AA[5], B[5], BB[5], E[5], C[5], D[5], DA[5], CB[5], t[5];
+    u64 swap = 0, bit; int i;
+    memcpy(k, scalar, 32); k[0] &= 248; k[31] &= 127; k[31] |= 64;
+    fe_load(x1, point); memcpy(x3, x1, sizeof x3);
+    for (i = 254; i >= 0; i--) {
+        bit = (k[i >> 3] >> (i & 7)) & 1; swap ^= bit; cswap(x2, x3, swap); cswap(z2, z3, swap); swap = bit;
+        fe_add(A, x2, z2); fe_sq(AA, A); fe_sub(B, x2, z2); fe_sq(BB, B); fe_sub(E, AA, BB);
+        fe_add(C, x3, z3); fe_sub(D, x3, z3); fe_mul(DA, D, A); fe_mul(CB, C, B);
+        fe_add(t, DA, CB); fe_sq(x3, t); fe_sub(t, DA, CB); fe_sq(t, t); fe_mul(z3, x1, t);
+        fe_mul(x2, AA, BB); fe_small(t, E, 121665); fe_add(t, AA, t); fe_mul(z2, E, t);
+    }
+    cswap(x2, x3, swap); cswap(z2, z3, swap);
+    fe_inv(t, z2); fe_mul(x2, x2, t); fe_store(out, x2);
+}
+static int spread32(const u8 *p, int need) {          /* 서로 다른 바이트가 need 개 이상 · 0 은 둘까지 (포인터 · 글이 아님) */
+    u32 seen[8] = {0}; int i, d = 0, z = 0;
+    for (i = 0; i < 32; i++) { if (!p[i]) z++; if (!(seen[p[i] >> 5] >> (p[i] & 31) & 1)) { seen[p[i] >> 5] |= 1u << (p[i] & 31); d++; } }
+    return d >= need && z <= 2;
+}
+static int plain16(const u8 *p) {                     /* 난수가 아닌 16 바이트 (포인터 · 크기 · 0 · 글) — 서로 다른 바이트 12 개 미만이거나 0 이 넷 이상 */
+    u32 seen[8] = {0}; int i, d = 0, z = 0;
+    for (i = 0; i < 16; i++) { if (!p[i]) z++; if (!(seen[p[i] >> 5] >> (p[i] & 31) & 1)) { seen[p[i] >> 5] |= 1u << (p[i] & 31); d++; } }
+    return d < 12 || z >= 4;
+}
+#define HAVE_X25519 1
+#endif
+JB_EXPORT const char *rc_x25519(const char *scalar, const char *point) {      /* 시험 · 대조용: 16 진수 → 16 진수 */
+#ifndef HAVE_X25519
+    (void)scalar; (void)point; return o_err("no int128");        /* 128 비트 곱이 없는 32 비트 대상 */
+#else
+    u8 k[32], u[32], o[32];
+    if (unhex(scalar, k, 32) != 32 || unhex(point, u, 32) != 32) return o_err("hex");
+    x25519(o, k, u); o_reset(); o_hex(o, 32); return o_done();
+#endif
+}
+JB_EXPORT const char *rc_eckeyfind(const char *path, double off, double len, int most) {
+#ifndef HAVE_X25519
+    (void)path; (void)off; (void)len; (void)most; return "{\"tried\":0,\"pairs\":[]}";
+#else
+    static const u8 NINE[32] = {9};
+    u8 *b, *pubs; u32 *at, *slot; FILE *f; size_t got, i; long n = 0, cap, j, h, nslot; int hits = 0;
+    if (len > 268435456.0) len = 268435456.0;
+    if (len < 64) return "[]";
+    if (most < 1) most = 60000;
+    if (!(f = fopen8(path, "rb"))) return o_err("open");
+    if (!(b = malloc((size_t)len))) { fclose(f); return o_err("memory"); }
+    got = seek8(f, off) ? 0 : fread(b, 1, (size_t)len, f); fclose(f);
+    cap = most; at = malloc(sizeof(u32) * cap); pubs = malloc(32 * (size_t)cap);
+    for (nslot = 1; nslot < 4 * cap; nslot <<= 1) ;
+    slot = calloc((size_t)nslot, sizeof(u32));
+    if (!at || !pubs || !slot) { free(b); free(at); free(pubs); free(slot); return o_err("memory"); }
+    for (i = 0; i + 32 <= got && n < cap; i += 4) {          /* ① 다듬은 꼴 (4 바이트마다) · ② 다듬지 않은 난수 (16 바이트 맞춤) */
+        const u8 *p = b + i; int clamped = !(p[0] & 7) && (p[31] & 0xc0) == 0x40;
+        if (!(clamped ? spread32(p, 22) : (((size_t)off + i) % 16 == 0 && spread32(p, 26)))) continue;
+        if (!((i >= 16 && plain16(p - 16)) || (i + 48 <= got && plain16(p + 32)))) continue;     /* 난수 바다 (암호문 · 난수 풀) 가운데가 아니라 홀로 놓인 32 바이트 */
+        for (j = n - 1; j >= 0 && j >= n - 64; j--) if (!memcmp(b + at[j], p, 32)) break;      /* 바로 앞에 같은 것 (되풀이 복사) */
+        if (j >= 0 && j >= n - 64) continue;
+        at[n] = (u32)i; x25519(pubs + 32 * n, p, NINE);
+        h = (long)(ld64(pubs + 32 * n) & (u64)(nslot - 1));
+        while (slot[h]) h = (h + 1) & (nslot - 1);
+        slot[h] = (u32)n + 1; n++;
+    }
+    o_reset(); o_add("{\"tried\":%ld,\"pairs\":[", n);
+    for (i = 0; i + 32 <= got && hits < 16 && n; i++) {      /* 계산한 공개키가 메모리 어디엔가 있나 (한 바이트씩) */
+        u64 key = ld64(b + i);
+        for (h = (long)(key & (u64)(nslot - 1)); slot[h]; h = (h + 1) & (nslot - 1)) {
+            long c = (long)slot[h] - 1;
+            if (ld64(pubs + 32 * c) != key || memcmp(pubs + 32 * c, b + i, 32) || at[c] == i) continue;
+            o_add("%s{\"at\":%.0f,\"pub_at\":%.0f,\"priv\":\"", hits++ ? "," : "", off + at[c], off + (double)i);
+            o_hex(b + at[c], 32); o_add("\",\"pub\":\""); o_hex(b + i, 32); o_add("\"}");
+            break;
+        }
+    }
+    o_add("]}"); free(b); free(at); free(pubs); free(slot);
+    return o_done();
+#endif
+}

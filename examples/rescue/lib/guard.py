@@ -530,6 +530,11 @@ class Guard:
         self.notify = notify or (lambda msg: None)
         self.fan, self.seen, self.wrote, self.known, self.last = None, {}, {}, set(), {}
         self.t_list, self.mode, self.power, self.alarm = 0.0, '', '', ''
+        try:                                                # 잘못 잡혀 '앞으로 믿음' 을 고른 프로그램 (키를 만들어도 살피지 않음)
+            with open(os.path.join(self.out, '믿는-프로그램.txt'), encoding='utf-8') as h:
+                self.trust = {x.strip() for x in h if x.strip()}
+        except OSError:
+            self.trust = set()
 
     def log(self, what, **kw):
         e = dict(time=time.strftime('%H:%M:%S'), what=what, **kw)
@@ -601,6 +606,8 @@ class Guard:
     def _stranger(self, d):
         """설치된 프로그램 자리 밖에서 도는 것 (해석기면 그 스크립트 · 글로 준 코드)"""
         t = self._target(d)
+        if t and t in self.trust:
+            return False
         return (d['pid'] not in self.me and d['pid'] > 4 and (not t or not _under(t, _protected_dirs()))
                 and not (not t and not os.path.basename(d['exe'] or '').lower().rstrip('0123456789.').replace('.exe', '') in INTERP))
 
@@ -619,7 +626,7 @@ class Guard:
         return d['exe']
 
     def keys(self, pid):
-        """그 프로세스 메모리의 암호 키 → (AES 키 [16 진수], RSA 개인키 [{bits, kind}]) · 못 읽으면 None"""
+        """그 프로세스 메모리의 암호 키 → (AES 키 [16 진수], RSA 개인키 [{bits, kind}], 타원 곡선 키 쌍 [{curve, kind}]) · 못 읽으면 None"""
         import engine
         import rsakey
         base = '/dev/shm' if os.path.isdir('/dev/shm') and os.access('/dev/shm', os.W_OK) else self.out
@@ -629,7 +636,7 @@ class Guard:
             aes = []
             for _, aes in engine.keys_from_dump(tmp):
                 pass
-            return aes, rsakey.private_in_dump(tmp)
+            return aes, rsakey.private_in_dump(tmp), rsakey.ec_in_dump(tmp)
         except (OSError, ValueError):
             return None
         finally:
@@ -680,9 +687,11 @@ class Guard:
             k = self.keys(pid)
             if k is None:
                 continue
-            aes, rsa = k
+            aes, rsa, ec = k
             for r in rsa:
                 why.setdefault(pid, []).append('방금 RSA-%d 개인키를 만듦 (%s)' % (r['bits'], r['kind']))
+            for e in ec[:2]:
+                why.setdefault(pid, []).append('방금 타원 곡선 %s 키 쌍을 만듦 (%s)' % (e['curve'], e['kind']))
             if aes and busy:
                 why.setdefault(pid, []).append('AES 키 %d 개를 쥐고 지킬 폴더에 %d 개를 씀' % (len(aes), len(self.wrote[pid])))
             info['aes'], info['rsa'] = len(aes), rsa
@@ -819,6 +828,9 @@ class Guard:
             rsa = rsakey.private_in_dump(s['dump'])
             if rsa:
                 ev.append('메모리에 RSA-%d 개인키' % rsa[0]['bits'])
+            ec = rsakey.ec_in_dump(s['dump'])
+            if ec:
+                ev.append('메모리에 타원 곡선 키 쌍 %s' % ', '.join(sorted({e['curve'] for e in ec})))
             if aes:
                 ev.append('메모리에 AES 키 %d 개 — 잠긴 파일 복구에 쓸 수 있음' % len(aes))
             s['aes'] = aes
@@ -850,9 +862,13 @@ class Guard:
         self.log('끝냄', pid=pid, state=s['state'][-2:], quarantine=s['quarantine'])
         return s
 
-    def release(self, pid):
-        """잘못 잡았을 때 — 다시 돌리고 차단을 품"""
+    def release(self, pid, trust=False):
+        """잘못 잡았을 때 — 다시 돌리고 차단을 품 · trust 면 그 프로그램을 앞으로 믿음 (믿는-프로그램.txt)"""
         s = self.caught.pop(pid)
+        if trust and s['target']:
+            self.trust.add(s['target'])
+            with open(os.path.join(self.out, '믿는-프로그램.txt'), 'a', encoding='utf-8') as h:
+                h.write(s['target'] + '\n')
         for p in [pid] + s.get('kids', []):
             try:
                 self.os.resume(p)

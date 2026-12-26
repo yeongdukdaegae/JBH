@@ -315,3 +315,100 @@ def private_in_dump(path, most=8):
                 pass
             i = m.find(b'PRIVATE KEY-----', z + 8)
     return out
+
+
+# ── 타원 곡선 개인키 (감시) ─────────────────────────────
+# NIST 곡선 (a = -3): 이름 → (p, Gx, Gy, 바이트 길이) — 개인키 d 로 d·G 를 계산해 같이 놓인 공개키와 맞춰 봄
+NIST = {
+    'P-256': (0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff,
+              0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,
+              0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5, 32),
+    'P-384': (2 ** 384 - 2 ** 128 - 2 ** 96 + 2 ** 32 - 1,
+              0xaa87ca22be8b05378eb1c71ef320ad746e1d3b628ba79b9859f741e082542a385502f25dbf55296c3a545e3872760ab7,
+              0x3617de4a96262c6f5d9e98bf9292dc29f8f41dbd289a147ce9da3113b5f0b8c00a60b1ce1d7e819d7a431d7c90ea0e5f, 48),
+    'P-521': (2 ** 521 - 1,
+              0xc6858e06b70404e9cd9e3ecb662395b4429c648139053fb521f828af606b4d3dbaa14b5e77efe75928fe1dc127a2ffa8de3348b3c1856a429bf97e7e31c2e5bd66,
+              0x11839296a789a3bc0045c8a5fb42c7d1bd998f54449579b446817afbd17273e662c97ee72995ef42640c550b9013fad0761353c7086a272c24088be94769fd16650, 66),
+}
+
+
+def _mul(curve, d):
+    """d·G (야코비 좌표) → (x, y)"""
+    p, gx, gy, _ = NIST[curve]
+
+    def dbl(P):
+        X, Y, Z = P
+        if not Y:
+            return (0, 1, 0)
+        d2 = Z * Z % p
+        m = 3 * (X - d2) * (X + d2) % p
+        s = 4 * X * Y * Y % p
+        X3 = (m * m - 2 * s) % p
+        return (X3, (m * (s - X3) - 8 * pow(Y, 4, p)) % p, 2 * Y * Z % p)
+
+    def add(P, Q):
+        if not P[2]:
+            return Q
+        if not Q[2]:
+            return P
+        z1, z2 = P[2] * P[2] % p, Q[2] * Q[2] % p
+        u1, u2 = P[0] * z2 % p, Q[0] * z1 % p
+        s1, s2 = P[1] * z2 * Q[2] % p, Q[1] * z1 * P[2] % p
+        if u1 == u2:
+            return dbl(P) if s1 == s2 else (0, 1, 0)
+        h, r = (u2 - u1) % p, (s2 - s1) % p
+        h2 = h * h % p
+        h3 = h * h2 % p
+        X3 = (r * r - h3 - 2 * u1 * h2) % p
+        return (X3, (r * (u1 * h2 - X3) - s1 * h3) % p, h * P[2] * Q[2] % p)
+
+    R, G = (0, 1, 0), (gx, gy, 1)
+    for bit in bin(d)[2:]:
+        R = dbl(R)
+        if bit == '1':
+            R = add(R, G)
+    if not R[2]:
+        return None
+    zi = pow(R[2], -1, p)
+    return (R[0] * zi * zi % p, R[1] * zi * zi * zi % p)
+
+
+def _nist_pair(curve, d, x, y):
+    return 1 < d and _mul(curve, d) == (x, y)
+
+
+def ec_in_dump(path, most=8):
+    """메모리 덤프에서 방금 만든 타원 곡선 키 쌍 → [{curve, kind, at}]
+       X25519: 후보마다 공개키를 계산해 같은 메모리에 있는지 (C) · P-256/384/521: CNG 묶음 ('ECK2' · 'ECS2' …) · SEC1 DER — d·G = 공개키"""
+    from native import eckeyfind
+    out, size = [], os.path.getsize(path)
+    for pos in range(0, size, 256 << 20):
+        r = eckeyfind(path, pos, min(256 << 20, size - pos))
+        for x in r['pairs']:
+            out.append(dict(curve='X25519', kind='개인키 · 공개키가 함께', at=x['at']))
+    with open(path, 'rb') as h, mmap.mmap(h.fileno(), 0, access=mmap.ACCESS_READ) as m:
+        for tag in (b'ECK', b'ECS'):                    # BCRYPT_ECCKEY_BLOB: 표식 'ECK2' / 'ECS2' (P-256) · 4 (P-384) · 6 (P-521) · 바이트 수 · X · Y · d (빅 엔디언)
+            i = m.find(tag)
+            while i >= 0 and len(out) < most:
+                curve = {b'2': 'P-256', b'4': 'P-384', b'6': 'P-521'}.get(m[i + 3:i + 4])
+                if curve:
+                    k = NIST[curve][3]
+                    if struct.unpack('<I', m[i + 4:i + 8])[0] == k:
+                        raw = m[i + 8:i + 8 + 3 * k]
+                        if len(raw) == 3 * k:
+                            x, y, d = (int.from_bytes(raw[j * k:(j + 1) * k], 'big') for j in range(3))
+                            if _nist_pair(curve, d, x, y):
+                                out.append(dict(curve=curve, kind='CNG 키 묶음', at=i))
+                i = m.find(tag, i + 3)
+        for curve, (p, _, _, k) in NIST.items():           # SEC1 ECPrivateKey: 02 01 01 04 <k> d … a1 … 03 <len> 00 04 X Y
+            mark = b'\x02\x01\x01\x04' + bytes([k])
+            i = m.find(mark)
+            while i >= 0 and len(out) < most:
+                d = int.from_bytes(m[i + 5:i + 5 + k], 'big')
+                j = m.find(b'\x00\x04', i + 5 + k, i + 5 + k + 40)
+                if j > 0:
+                    pt = m[j + 2:j + 2 + 2 * k]
+                    if len(pt) == 2 * k and _nist_pair(curve, d, int.from_bytes(pt[:k], 'big'), int.from_bytes(pt[k:], 'big')):
+                        out.append(dict(curve=curve, kind='SEC1 DER 개인키', at=i))
+                i = m.find(mark, i + 1)
+    return out[:most]

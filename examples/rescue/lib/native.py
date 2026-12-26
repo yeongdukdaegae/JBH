@@ -10,6 +10,7 @@ _ARGS = {
     'weave': (_S, _D, _D, _I, _I), 'try': (_S,) * 4, 'ivscan': (_S, _S, _S, _I, _S, _S, _S), 'decrypt': (_S,) * 4 + (_D, _D, _I),
     'ivhunt': (_S, _S, _D, _D), 'ltc': (_S,) * 4 + (_D, _D, _I, _I),
     'seed': (_S,) * 6 + (_D, _D), 'keyfind': (_S, _D, _D), 'primefind': (_S, _D, _D, _S), 'hib_unpack': (_S, _S, _D, _D),
+    'x25519': (_S, _S), 'eckeyfind': (_S, _D, _D, _I),
 }
 _lib = None
 
@@ -88,6 +89,8 @@ def ivscan(alg, key, pool, ivn, data, mask, val): return _json('ivscan', alg, ke
 def keyfind(path, off, size): return _json('keyfind', path, off, size)
 def primefind(path, off, size, n): return _json('primefind', path, off, size, n)
 def hib_unpack(path, out, off, size): return _json('hib_unpack', path, out, off, size)
+def x25519(k, u): return _call('x25519', k.hex(), u.hex())
+def eckeyfind(path, off, size, most=60000): return _json('eckeyfind', path, off, size, most)
 
 
 def ivhunt(rng, pool, t0, t1): return _json('ivhunt', rng, pool.hex(), t0, t1)['hits']

@@ -314,9 +314,9 @@ def g_release() -> str:
     s = cs[_G['sel']]
     if '끝냄' in s['state']:
         return '이미 끝낸 것은 다시 돌릴 수 없습니다 (격리 파일은 rescue.py guard --restore 로 되돌림)'
-    _G['g'].release(s['pid'])
+    _G['g'].release(s['pid'], trust=True)
     _G['sel'] = 0
-    return '다시 돌렸습니다 — pid %d' % s['pid']
+    return '다시 돌렸습니다 — pid %d · 앞으로 이 프로그램은 믿습니다 (덤프 · 격리 폴더의 믿는-프로그램.txt)' % s['pid']
 
 
 def g_use() -> str:

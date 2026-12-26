@@ -483,6 +483,62 @@ def t_hiber():
     return ok_
 
 
+def t_eckeys():
+    """메모리 덤프에서 타원 곡선 키 쌍 — X25519 (다듬은 꼴 · 다듬지 않은 꼴) · P-256/384/521 (CNG 묶음 · SEC1 DER) · 오탐 없음"""
+    import guard as G
+    import native
+    import rsakey
+    from Crypto.PublicKey import ECC
+    d, fail = tempfile.mkdtemp(prefix='rescue-ec-'), []
+    nine = bytes([9]) + bytes(31)
+    rnd = random.Random(7)
+    b = bytearray(rnd.randbytes(2 << 20)) + bytearray(1 << 20) + bytearray(('글자 text 1234 ' * 100000).encode())
+    k1 = bytearray(rnd.randbytes(32))
+    k1[0] &= 248
+    k1[31] = (k1[31] & 127) | 64
+    k2 = rnd.randbytes(32)
+    b[2097156:2097188] = k1                                  # 다듬은 꼴 · 4 바이트 자리 · 공개키는 멀리
+    b[2900000:2900032] = bytes.fromhex(native.x25519(bytes(k1), nine))
+    b[2500016:2500048] = k2                                  # 다듬지 않은 꼴 (libsodium) · 바로 뒤에 공개키
+    b[2500048:2500080] = bytes.fromhex(native.x25519(k2, nine))
+    b[2600000:2600032] = rnd.randbytes(32)                   # 짝 없는 난수 32 바이트 (잡으면 안 됨)
+    for c, tag in (('P-256', b'ECK2'), ('P-384', b'ECS4'), ('P-521', b'ECK6')):
+        k = ECC.generate(curve=c)
+        n = rsakey.NIST[c][3]
+        b += bytes(64) + k.export_key(format='DER', use_pkcs8=False) + bytes(64)
+        b += tag + struct.pack('<I', n) + int(k.pointQ.x).to_bytes(n, 'big') + int(k.pointQ.y).to_bytes(n, 'big') + int(k.d).to_bytes(n, 'big') + bytes(32)
+        bad = ECC.generate(curve=c)                          # 공개키와 짝이 안 맞는 묶음 (잡으면 안 됨)
+        b += tag + struct.pack('<I', n) + int(k.pointQ.x).to_bytes(n, 'big') + int(k.pointQ.y).to_bytes(n, 'big') + int(bad.d).to_bytes(n, 'big') + bytes(32)
+    path = d + '/mem.raw'
+    with open(path, 'wb') as h:
+        h.write(b)
+    t0 = time.time()
+    got = rsakey.ec_in_dump(path, most=16)
+    want = {('X25519', 2097156), ('X25519', 2500016)}
+    have = {(x['curve'], x['at']) for x in got if x['curve'] == 'X25519'}
+    if have != want:
+        fail.append('X25519: 바란 것 %s · 찾은 것 %s' % (sorted(want), sorted(have)))
+    kinds = sorted((x['curve'], x['kind']) for x in got if x['curve'] != 'X25519')
+    if kinds != sorted((c, k) for c in ('P-256', 'P-384', 'P-521') for k in ('CNG 키 묶음', 'SEC1 DER 개인키')):
+        fail.append('NIST 곡선: %s' % kinds)
+    print('    합성 덤프 %.1f MB → %.2f 초 · %s' % (len(b) / 1048576, time.time() - t0, ' · '.join('%s %s' % (x['curve'], x['kind']) for x in got)))
+    # 오탐: 직접 띄운 평범한 프로세스 (ssl · json · 큰 사전 · 난수 버퍼)
+    q = subprocess.Popen([sys.executable, '-c', 'import os,ssl,json,hashlib,time; c=ssl.create_default_context(); d={str(i): os.urandom(32) for i in range(20000)}; buf=os.urandom(4<<20); print("r",flush=True); time.sleep(30)'], stdout=subprocess.PIPE)
+    q.stdout.readline()
+    try:
+        G.os_().dump(q.pid, d + '/plain.dmp')
+    finally:
+        q.kill()
+    fp = rsakey.ec_in_dump(d + '/plain.dmp') + rsakey.private_in_dump(d + '/plain.dmp')
+    if fp:
+        fail.append('평범한 프로세스에서 키 쌍을 찾음 (오탐): %s' % fp)
+    print('%s 타원 곡선 키 쌍 찾기 — X25519 2 꼴 · P-256/384/521 · 짝 없는 것 · 평범한 프로세스 오탐 없음' % ('✖' if fail else '✔'))
+    for x in fail:
+        print('    ' + x)
+    shutil.rmtree(d)
+    return not fail
+
+
 def _guard_case(d, name, run, auto=True, timeout=30, link=False):
     """지킬 폴더를 만들고 감시를 켠 채 run(root, port) 로 프로세스를 띄움 → (감시, 프로세스, 연결, 잡은 것, 걸린 초)"""
     import socket
@@ -613,6 +669,32 @@ def t_guard():
             p.kill()
         g.stop()
 
+    # ⑤ 타원 곡선 (X25519) 키 쌍을 먼저 만드는 꼴 — 잠그기 전에 잡아야 함
+    g, p, conn, caught, dt, root, said = _guard_case(d, '타원곡선', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--ecc'], env=env))
+    try:
+        if not caught or caught[0]['pid'] != p.pid:
+            fail.append('⑤ 타원 곡선 키 생성을 잡지 못함: %s' % [(x['name'], x['why']) for x in caught])
+        else:
+            s = caught[0]
+            plain = sum(os.path.exists(os.path.join(root, n)) for n in ORIG)
+            print('    ⑤ X25519 키 생성 → %.1f 초에 잡음 · 안 잠긴 원본 %d / %d · %s\n       판정: %s · %s' % (dt, plain, len(ORIG), ' · '.join(s['why']), s['verdict'], ' · '.join(s['evidence'])))
+            if not any('X25519' in w for w in s['why']):
+                fail.append('⑤ 키 생성이 아닌 다른 까닭으로 잡음: %s' % s['why'])
+            if plain != len(ORIG):
+                fail.append('⑤ 잠그기 전에 잡지 못함 (%d 개 잠김)' % (len(ORIG) - plain))
+            if not _closed(conn):
+                fail.append('⑤ 통신이 끊기지 않음')
+            g.finish(s['pid'])
+            p.wait(timeout=10)
+            if os.path.exists(fake) or not s['quarantine']:
+                fail.append('⑤ 격리하지 않음: %s' % s['state'])
+            else:
+                G.restore(s['quarantine'])
+    finally:
+        if p.poll() is None:
+            p.kill()
+        g.stop()
+
     # ④ 앞 4 KB 만 제자리에서 잠그는 꼴 (LockBit 처럼) — 이름을 바꾸고 길이는 그대로
     g, p, conn, caught, dt, root, said = _guard_case(d, '앞부분', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--no-rsa', '--part'], env=env))
     try:
@@ -663,6 +745,32 @@ def t_guard():
             o, _ = kg.communicate(timeout=20)
             if kg.returncode != 0 or b'done' not in o:
                 fail.append('③ 풀어 준 뒤 제대로 끝나지 않음: %s' % kg.returncode)
+        # 무해한 X25519 키 생성 (동기화 프로그램 흉내) → 멈추고 물음 → '앞으로 믿음' → 다시 켜도 잡지 않음
+        sync = d + '/tmpbin/sync_client.py'
+        src = open(os.path.join(HERE, 'fake_ransom.py')).read()
+        with open(sync, 'w') as h:
+            h.write(src[:src.index('NINE = ')] + "NINE = bytes([9]) + bytes(31)\nsk = os.urandom(32)\npk = x25519(sk, NINE)\ntime.sleep(5)\nprint('done')\n")
+        for rnd in (1, 2):
+            sc = subprocess.Popen(py + [sync], stdout=subprocess.PIPE, env=env)
+            t0, s2 = time.time(), None
+            while time.time() - t0 < 6 and sc.poll() is None and not s2:
+                g.wait(0.2)
+                s2 = next((x for x in g.tick() if x['pid'] == sc.pid), None)
+            if rnd == 1:
+                if not s2:
+                    fail.append('③ 무해한 X25519 키 생성을 멈추지 않음')
+                else:
+                    print('    ③ 무해한 X25519 키 생성 → 멈추고 대조: %s · %s' % (s2['verdict'], ' · '.join(s2['evidence']) or '근거 없음'))
+                    if s2['strong']:
+                        fail.append('③ X25519 키 생성만으로 확실하다고 판정')
+                    g.release(sc.pid, trust=True)
+            elif s2:
+                fail.append('③ 믿기로 한 프로그램을 또 잡음')
+            o, _ = sc.communicate(timeout=20)
+            if b'done' not in o:
+                fail.append('③ 무해한 프로그램이 끝까지 돌지 못함 (%d 번째)' % rnd)
+        if not open(d + '/지킴-오탐/믿는-프로그램.txt').read().strip().endswith('sync_client.py'):
+            fail.append('③ 믿는-프로그램.txt 에 적지 않음')
         others = [(x['name'], x['why']) for p_, x in got.items() if p_ not in (kg.pid,)]
         if others:
             fail.append('③ 다른 것을 잡음: %s' % others)
