@@ -755,6 +755,7 @@ Value ter_query(Node *e, Env *env) {   /* tra.heightAt("id", [x, z]) = 세계 y 
         for (int i = 0; C && i < C->nrooms; i++) { Value m = v_mat(1, 3); for (int a = 0; a < 3; a++) m.u.m->d[a] = C->rooms[i][off + a]; list_push(L.u.l, m); }
         return L;
     }
+    if (!strcmp(e->name, "isIKReached")) return ik_query(e, env);
     if (!strcmp(e->name, "isColSoaked")) { extern Value soak_query(Node *e, Env *env, int flu); return soak_query(e, env, 0); }
     if (!strcmp(e->name, "waveAt")) { extern Value sea_query(Node *e, Env *env); return sea_query(e, env); }
     if (!strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 파낸 공기 안 */

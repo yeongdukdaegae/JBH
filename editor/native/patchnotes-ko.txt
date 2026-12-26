@@ -1,3 +1,21 @@
+0.10.9
+추가
+- 뼈 IK — oje.setBoneIK("id", "뼈", [x, y, z] 또는 "오브젝트"(, 뼈 수)) for ms 로 손 · 발 끝을 그 자리로 · oje.setIKBend 굽는 쪽 · oje.setFootIK("id", ["발", …], 높낮이) 발을 땅에 · oje.isIKReached · kef.setPointMovement 종류 5 (뼈의 자리)
+- 키프레임으로 glTF 모델의 뼈 움직이기 — kef 파트에 "모델.뼈" (예: "rex.Head") · oje.playModelAnim("id", "", 0) = 기본 자세
+- 고퀄리티 3D 5단계 — 화면 효과: oje.setAntiAliasing(0 ~ 2) (1 모서리 · 2 시간 누적) · oje.setFocus(거리 또는 "id", 흐림) 초점 · oje.setMotionBlur(0 ~ 1) 카메라와 움직이는 물체의 흐림 · opx.setGodRay(세기) 창 · 나무 사이로 드는 빛줄기 (GPU 그리기 · EXE · HTML)
+- 명령어 가이드 플러그인 — 오른쪽 사이드바에서 지금 코드가 쓰는 라이브러리의 명령을 사전처럼 찾아봄 (라이브러리 ▸ 글자 묶음 ▸ 명령을 펼치고 접기 · 커서가 있는 줄의 명령 · 검색 · 쓴 것만 · 코드에 넣기 · Ctrl+Shift+U)
+개선
+- JawBreaker Dev.: Alt+S = 지금 파일만 저장 (Ctrl+S = 모두 저장)
+- Recorder: 게임 소리도 함께 녹화 (MP4 · AVI) — 화면과 같은 게임 시각에 맞춤 · 녹화하는 동안 스피커로는 나오지 않음
+- Emulator: 탭의 크기와 상관없이 정한 화면 비율을 지킴 (처음 16:9 · 화면 크기 칸에 16:9 · 1280x720 · 0 = 탭에 꽉 채움)
+고침
+- Emulator: 저장할 때마다 게임을 뒤에서 다시 띄우던 것 — 이제 저장으로는 실행하지 않고, Emulator 탭을 볼 때 한 번만 미리보기를 새로 찍음
+- JawBreaker Dev. (Windows): 실행이 끝나거나 멈출 때 파일 목록이 다시 만들어지면서 run.bat 같은 옆 파일이 저절로 열리던 것
+- Recorder: 무거운 장면을 녹화하면 게임 시간이 느리게 흐르던 문제 (코드가 한 바퀴를 마칠 때까지 게임 시계를 세움)
+- 요철 재질 (opx.setMaterial · glTF) 이 빛이 비껴드는 경계에서 그림자를 무시하고 반짝이던 문제
+- 장면 칸 (can.setPIPScene): 장면에 귀속된 파일을 setup 으로도 부르면 바깥 장면에서 한 번 더 돌아 배경색 등을 바꾸던 것 — 이제 칸 안에서만 돎 · 칸 코드가 setup · sendto · deBug 로 띄운 파일도 칸 안에서 돌고 칸을 끄면 함께 멈춤
+- HTML · APK: 처음 그리는 글자의 첫 자가 빠질 수 있던 것
+
 0.10.8
 추가
 - 컴퓨터 입력 제어 (비서 프로그램용): jaw.getInputPermit(); 으로 사람의 허락을 받은 뒤 jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease 종류; · 값 jaw.hasInputPermit · EXE 만

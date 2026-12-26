@@ -23,6 +23,7 @@
 //   opx.setRefraction(false, "lens"); turns light bending of a realistic transparent object on or off (off = passes straight like index 1 · transparency and reflection stay) — an empty id "" applies to all (also clears per-object settings) · default on
 //                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
+//   opx.setGodRay(1);              light shafts — sunlight through windows · trees becomes visible in the air (0 = off · 1 = normal · larger = denser) · it follows the sun shadows, so it also turns on opx.setShadow · GPU drawing · EXE · HTML
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
 //   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
 //   opx.setShadowLevel(3);          sun shadow quality — 1 two maps, close and far (default) · 2 three maps by distance (to about 360 m) · 3 also spreads the edge (sharp where it touches, softer the farther the blocker is · applies to the light shadows below too) · visible while opx.setShadow(true) · GPU drawing EXE · HTML

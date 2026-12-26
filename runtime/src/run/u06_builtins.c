@@ -169,7 +169,7 @@ static int clsLive(Cls *k) { return k->tk && !tk_dead(k->tk); }
 static void clsStop(Cls *k) { if (k->tk) { k->tk->dead = 1; rt_sys(k->hook ? "⊖ 클래스 %s · %s" : "⊖ 클래스 %s", k->id, k->hook); } k->tk = NULL; }
 static void clsStart(Cls *k) {
     if (clsLive(k)) return;
-    Tk *tk = jb_calloc(sizeof(Tk)); k->tk = tk; rt_sys(k->hook ? "⊕ 클래스 %s · %s" : "⊕ 클래스 %s", k->id, k->hook);
+    Tk *tk = jb_calloc(sizeof(Tk)); if (k->hook) tk->scn = gfx_pip_scn(); k->tk = tk; rt_sys(k->hook ? "⊕ 클래스 %s · %s" : "⊕ 클래스 %s", k->id, k->hook);
     for (int i = 0; i < P.ntasks; i++) {
         Module *m = P.tasks[i]; int any = 0; for (int j = 0; j < m->ast.n; j++) if (clsHas(m->ast.v[j], k->id)) any = 1;
         if (!any) continue;
@@ -575,7 +575,7 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "deBug")) {   /* jaw.deBug("파일.jb") save as ("id"); — setup 처럼 띄우되 오류가 나도 전체를 멈추지 않고 id 에 남김 */
         if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
         rt_sys("⇉ deBug %s (%s)", c->taskPath, c->saveAs->str);
-        rt_debug_task(c->taskPath, jb_in(c->saveAs->str));
+        rt_debug_task(c->taskPath, jb_in(c->saveAs->str), rt_pip_tk(env));
         return S_OK;
     }
     if (!strcmp(n, "setClass") || !strcmp(n, "hookClass") || !strcmp(n, "runClass")) {
@@ -616,8 +616,9 @@ int jaw_call(Node *c, Env *env) {
     }
     if (!strcmp(n, "setup")) {
         if (rt_alive() >= 4096) RT(c, "setup 으로 동시에 실행 중인 파일이 너무 많습니다");
+        if (rt_scene_only(c->taskPath)) { rt_sys("⇉ setup %s — 장면에 귀속된 파일이라 그 장면이 열릴 때 (칸에 넣을 때) 만 실행됩니다", c->taskPath); return S_OK; }
         rt_sys("⇉ setup %s", c->taskPath);
-        rt_setup_task(c->taskPath);
+        rt_setup_task(c->taskPath, rt_pip_tk(env));
         return S_OK;
     }
     return S_OK;

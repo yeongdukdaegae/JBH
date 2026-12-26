@@ -1,0 +1,19 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setDisplayColor("#000000");
+    can.setUpScene();
+    can.nameScene("outer");
+    can.setScene("pip");
+    can.setPIPScene("pip", [0, 0], [100, 60]);
+    setup("pip.jb");
+    wait(400);
+    print("outer " + can.SceneName);
+    can.offPIPScene("pip");
+    print("box off");
+    wait(300);
+    print("pipset ok");
+}

@@ -328,11 +328,11 @@ static void kAxisVec(KRig *G, const char *ax, double *v) {
     else { const double *w = kVecOf(ax); if (w) memcpy(v, w, sizeof(double) * 3); }
 }
 static double kAxAng(KAnim *A, const char *part, const char *axis, double t) {   /* 그 축의 절대 각 — 시작 순으로: 각 구간의 시작각 = 같은 축의 앞 구간 끝각 (없으면 0) */
-    double ang = 0, prevEnd = 0, best = -1e300;
+    double ang = 0, prevEnd = 0, best = -1e300; int zl = 0;   /* zl = 바로 앞이 길이 0 구간 (시작 각만 정함) → 같은 때 시작하는 구간을 이어서 */
     for (int pass = 0; pass < A->ntr; pass++) {
         KTrack *nx = NULL; double nt = 1e300;
-        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || T->axis != axis) continue; double t1 = fmin(T->t1, T->t2); if (t1 > best && t1 < nt) { nt = t1; nx = T; } }
-        if (!nx) break; best = nt;
+        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || T->axis != axis) continue; double t1 = fmin(T->t1, T->t2), len = fabs(T->t2 - T->t1); if ((t1 > best || (zl && t1 == best && len > 0)) && (t1 < nt || (t1 == nt && len == 0 && nx && nx->t1 != nx->t2))) { nt = t1; nx = T; } }
+        if (!nx) break; best = nt; zl = nx->t1 == nx->t2;
         double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2);
         if (t < t1) break;
         double k = t2 > t1 ? (t - t1) / (t2 - t1) : 1; if (k > 1) k = 1; k = kEaseK(nx->ease, k);
@@ -487,10 +487,16 @@ static void kAnchorSoft(KRig *G, KAnim *A) {   /* setAnimAnchor: 그 파트는 �
     if (!A || !A->anchor) return; KPart *P = kPartOf(G, A->anchor); if (!P) return;
     for (int j = 0; j < P->nli; j++) { Obj *o = obj_get(G->L[P->li[j]].id); Soft *s = o ? o->soft : NULL; if (s && s->u && s->v) { memset(s->u, 0, sizeof(float) * 3 * s->nn); memset(s->v, 0, sizeof(float) * 3 * s->nn); } }
 }
+static void kSkelStep(KRig *G, KAnim *A, const char *part, double t) {   /* 파트가 glTF 뼈: 1 = 옮긴 만큼 · 2 = 관절 둘레로 돌린 각 · 3 = 배율 · 5 = 끝이 갈 자리 (IK) (모두 모델 축 · 지금 동작 위에 얹음) */
+    int nd = -1; Obj *o = kPartObj(part) ? NULL : skPart(part, &nd); if (!o) return;
+    if (o->id != G->id) { char b[256]; snprintf(b, sizeof b, "%s%s", G->id, strrchr(part, '.')); o = skPart(b, &nd); }   /* copyAnimTo: 같은 이름의 뼈 */
+    if (!o || nd < 0) return; double R[9], p[3] = {0, 0, 0}, s[3] = {1, 1, 1}, ik[3] = {0, 0, 0}; kRotAt(G, A, part, t, R); kTrackValC(A, part, 1, t, p, 3); kTrackValC(A, part, 3, t, s, 3); int gi = kTrackValC(A, part, 5, t, ik, 3); skKefSet(o, nd, R, p, s, gi ? ik : NULL);
+}
 static void kAnimStep(double now, double dt) {
     (void)now; if (!nKIN) return;
     for (int g = 0; g < nKRG; g++) { int on = 0; for (int i = 0; i < nKIN; i++) if (KIN[i].alive && KIN[i].rig == KRG[g]) on = 1; if (on) kRigFollow(KRG[g]); }
     nKTOUCH = 0;
+    for (int i = 0; i < nKIN; i++) if (KIN[i].alive && !KIN[i].to) skKefClear(obj_get(KIN[i].rig->id));
     for (int i = 0; i < nKIN; i++) {
         KInst *I = &KIN[i]; if (!I->alive) continue; KRig *G = I->rig;
         if (I->to) {   /* loadPose: 지금 → 포즈 */
@@ -507,6 +513,7 @@ static void kAnimStep(double now, double dt) {
         I->t += dt * sp; if (I->t < 0) I->t = 0; if (I->t > mx) I->t = mx;
         for (int j = 0; j < I->nup; j++) { I->pt[j] += dt * sp * kPartSpeed(I->up[j]); if (I->pt[j] < 0) I->pt[j] = 0; if (I->pt[j] > mx) I->pt[j] = mx; }
         for (int p = 0; p < A->np; p++) { double m = A->pms[p]; if ((I->t > t0 && m > t0 && m <= I->t) || (I->t < t0 && m < t0 && m >= I->t)) kefEmit(G->id, A->pid[p]); }
+        for (int j = 0; j < I->nup; j++) kSkelStep(G, A, I->up[j], I->pt[j]);
         kEval(G, A, I->up, I->pt, I->nup, kWriteCB, NULL); kAnchorSoft(G, A);
     }
     kRegroup();
@@ -524,11 +531,11 @@ static int kCamIx(const char *owner) {
     for (int i = 0; i < nYun; i++) if (YUN[i].name == nm) return i; return -1;
 }
 static double kAngAt(KAnim *A, const char *part, char ax, double t) {   /* kRotAt 과 같은 셈 (축 하나 · 절대 각) */
-    double ang = 0, prevEnd = 0, best = -1e300;
+    double ang = 0, prevEnd = 0, best = -1e300; int zl = 0;   /* zl = 바로 앞이 길이 0 구간 (시작 각만 정함) → 같은 때 시작하는 구간을 이어서 */
     for (int pass = 0; pass < A->ntr; pass++) {
         KTrack *nx = NULL; double nt = 1e300;
-        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || toupper((unsigned char)T->axis[0]) != ax || T->axis[1]) continue; double t1 = fmin(T->t1, T->t2); if (t1 > best && t1 < nt) { nt = t1; nx = T; } }
-        if (!nx) break; best = nt; double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2); if (t < t1) break;
+        for (int i = 0; i < A->ntr; i++) { KTrack *T = &A->tr[i]; if (T->part != part || T->ty != 2 || toupper((unsigned char)T->axis[0]) != ax || T->axis[1]) continue; double t1 = fmin(T->t1, T->t2), len = fabs(T->t2 - T->t1); if ((t1 > best || (zl && t1 == best && len > 0)) && (t1 < nt || (t1 == nt && len == 0 && nx && nx->t1 != nx->t2))) { nt = t1; nx = T; } }
+        if (!nx) break; best = nt; zl = nx->t1 == nx->t2; double t1 = fmin(nx->t1, nx->t2), t2 = fmax(nx->t1, nx->t2); if (t < t1) break;
         double k = t2 > t1 ? (t - t1) / (t2 - t1) : 1; if (k > 1) k = 1; k = kEaseK(nx->ease, k); ang = prevEnd + (nx->ang - prevEnd) * k; prevEnd = nx->ang;
     }
     return ang;
@@ -641,8 +648,15 @@ static int kefCall(Node *c, Env *env, const char *n) {
         int cam = kCamIx(A->owner) >= 0; if (cam && part != A->owner) RT(c->args.v[0], "카메라 애니메이션 '%s' 의 파트는 \"%s\" 입니다 (받은 값: %s)", A->id, A->owner, part);
         if (cam && ty == 2 && c->args.n == 7) { const char *ax = idArg(c, 3, env); if (strlen(ax) != 1 || !strchr("XYZxyz", ax[0])) RT(c->args.v[3], "카메라 회전 축은 \"X\" (위아래) · \"Y\" (좌우) · \"Z\" (기울임) 입니다 (받은 값: %s)", ax); }
         if (cam && !d3) RT(c, "카메라 애니메이션은 3D 장면 (obJector · YunMint) 에서 씁니다");
-        if (!cam && !kPartObj(part)) RT(c->args.v[0], "파트 '%s' 의 오브젝트가 없습니다 (\"묶음.부분\" 꼴이면 '.' 뒤의 id 를 찾습니다)", part);
-        if (ty < 1 || ty > 4) RT(c->args.v[2], "type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다");
+        if (!cam && !kPartObj(part)) {   /* "모델.뼈" = glTF 뼈 */
+            int nd = -1; Obj *so = d3 ? skPart(part, &nd) : NULL;
+            if (so && nd < 0) { char b[700]; skNames(so->m3->model->sk, 1, b, sizeof b); RT(c->args.v[0], "'%s' 에 '%s' 라는 뼈가 없습니다 (있는 뼈: %s)", so->id, strrchr(part, '.') + 1, b); }
+            if (so && ty == 4) RT(c->args.v[2], "뼈는 관절을 중심으로 돌아 피벗 (type 4) 을 쓰지 않습니다 (파트 '%s')", part);
+            if (so && ty == 5 && ikUp(so->m3->model->sk, nd) < 2) RT(c->args.v[0], "type 5 (뼈의 자리) 는 위에 뼈가 두 개 있어야 합니다 ('%s' 위에는 %d 개)", part, ikUp(so->m3->model->sk, nd));
+            if (so) skGet(so, c); else RT(c->args.v[0], "파트 '%s' 의 오브젝트가 없습니다 (\"묶음.부분\" 꼴이면 '.' 뒤의 id · \"모델.뼈\" 꼴이면 glTF 뼈를 찾습니다)", part);
+        }
+        if (ty < 1 || ty > 5) RT(c->args.v[2], "type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) · 5 (뼈의 자리) 입니다");
+        if (ty == 5 && (cam || kPartObj(part))) RT(c->args.v[2], "type 5 (뼈의 자리) 는 \"모델.뼈\" 파트에만 씁니다 (받은 파트: %s)", part);
         KTrack *T = KGROW(A->tr, A->ntr); T->part = part; T->p1 = L[0]; T->p2 = L[1]; T->ty = ty; T->t1 = kPointMs(A, L[0]); T->t2 = kPointMs(A, L[1]);
         if (ty == 2) {
             if (c->args.n != 7) { A->ntr--; RT(c, "type 2 (회전) 는 \"축\", 각도, 라디안 bit, 이징 을 씁니다"); }
@@ -683,7 +697,7 @@ static int kefCall(Node *c, Env *env, const char *n) {
         const char *obj = idArg(c, 0, env); const char *aid = c->args.n == 2 ? idArg(c, 1, env) : NULL;
         for (int i = 0; i < nKCI; i++) if (KCI[i].cam == obj && (!aid || KCI[i].aid == aid)) KCI[i].alive = 0;   /* .A 는 KAN 이 늘면 (realloc) 옛 주소 — id 로 */
         KRig *G = kRigOf(obj, 0, c); if (!G) return S_OK;
-        int w = 0; for (int i = 0; i < nKIN; i++) if (!(KIN[i].rig == G && (!aid || KIN[i].aid == aid))) KIN[w++] = KIN[i]; nKIN = w; return S_OK;
+        int w = 0; for (int i = 0; i < nKIN; i++) if (!(KIN[i].rig == G && (!aid || KIN[i].aid == aid))) KIN[w++] = KIN[i]; nKIN = w; skKefClear(obj_get(G->id)); return S_OK;
     }
     if (IS("setSpeed")) {
         double sp = numArg(c->args.v[0], env); const char *id = idArg(c, 1, env); KAnim *A = kAnimOf(id);

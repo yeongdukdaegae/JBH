@@ -1470,6 +1470,7 @@ static void treeReload(void) {
     SendMessageW(hTree, WM_SETREDRAW, FALSE, 0);
     TKEEP = NTP > 0 && PROJ[0] && !_wcsnicmp(TPATHS[0], PROJ, wcslen(PROJ));   /* 같은 프로젝트를 다시 읽음 */
     if (TKEEP) treeSaveOpen((HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0));
+    SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, 0);   /* 고른 줄을 먼저 풂 (지우는 동안 옆 줄로 옮겨 가지 않게) */
     SendMessageW(hTree, TVM_DELETEITEM, 0, (LPARAM)TVI_ROOT);
     for (int i = 0; i < NTP; i++) free(TPATHS[i]); free(TPATHS); TPATHS = NULL; free(TISDIR); TISDIR = NULL; NTP = 0;
     if (PROJ[0]) treeAdd(TVI_ROOT, PROJ, 0);
@@ -2520,6 +2521,10 @@ static void edDup(void); static void edMove(int dir); static void edComment(void
 static struct { int down, drag; HTREEITEM it; POINT pt; } TD;
 static int treeIsDir(int k) { return k >= 0 && k < NTP && TISDIR[k]; }
 static int treeParam(HTREEITEM it) { TVITEMW tv; tv.mask = TVIF_PARAM; tv.hItem = it; tv.lParam = 0; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv); return (int)tv.lParam; }
+static void treeOpenItem(int k) {   /* 탐색기에서 고른 줄: 파일 = 열기 · 설명서 = 읽기 전용 */
+    if (k >= 0 && k < NTP && fileExists(TPATHS[k])) openFile(TPATHS[k], 0);
+    else if (k < 0 && k != LP_DOCROOT && -k - 1 < NDOC) openFile(DOCP[-k - 1], 1);
+}
 static HTREEITEM treeAt(POINT cp) { TVHITTESTINFO ht = {cp, 0, NULL}; return (HTREEITEM)SendMessageW(hTree, TVM_HITTEST, 0, (LPARAM)&ht); }
 static HTREEITEM dropTarget(POINT cp, wchar_t *dir) {   /* 놓을 폴더 (빈 곳 = 프로젝트 최상위 · 파일 위 = 그 파일의 폴더) · NULL 이고 dir 이 "" 면 놓을 수 없음 */
     HTREEITEM it = treeAt(cp); dir[0] = 0;
@@ -2581,7 +2586,7 @@ static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR
         if (TD.down) {
             HTREEITEM it = TD.it; dragEnd();
             int k = treeParam(it);
-            SendMessageW(h, TVM_SELECTITEM, TVGN_CARET, (LPARAM)it);
+            SendMessageW(h, TVM_SELECTITEM, TVGN_CARET, (LPARAM)it); if (it) treeOpenItem(k);
             if (treeIsDir(k) || k == LP_DOCROOT) SendMessageW(h, TVM_EXPAND, TVE_TOGGLE, (LPARAM)it);
         }
         return 0;
@@ -4616,9 +4621,9 @@ static void plBundled(void) {
             CreateDirectoryW(ds.dir, NULL);
             if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
             else if (!have) { wchar_t wn[128], wv[32]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0; MultiByteToWideChar(CP_UTF8, 0, in.version, -1, wv, 32); wv[31] = 0; logLine(T(S_PL_BUNDLED), wn, wv); }
-            if (put && !have && !seen && !strcmp(in.id, "git") && dirExists(ds.dir)) {   /* Git 은 처음 넣을 때 켬 (켜진 목록에 폴더 이름) */
+            if (put && !have && !seen && (!strcmp(in.id, "git") || !strcmp(in.id, "guide")) && dirExists(ds.dir)) {   /* Git · 명령어 가이드는 처음 넣을 때 켬 (켜진 목록에 폴더 이름) */
                 wchar_t lp2[MAX_PATH]; plListPath(lp2); DWORD ln2 = 0; char *l2 = lp2[0] ? readFileA(lp2, &ln2) : NULL;
-                if (lp2[0] && !plInList(l2, L"git")) { size_t L2 = l2 ? strlen(l2) : 0; char *nb = malloc(L2 + 8); if (nb) { memcpy(nb, l2 ? l2 : "", L2); if (L2 && nb[L2 - 1] != '\n') nb[L2++] = '\n'; memcpy(nb + L2, "git\n", 4); writeFileA(lp2, nb, (DWORD)(L2 + 4)); free(nb); } }
+                if (lp2[0] && !plInList(l2, in.id[1] == 'i' ? L"git" : L"guide")) { size_t L2 = l2 ? strlen(l2) : 0; char *nb = malloc(L2 + 80); if (nb) { memcpy(nb, l2 ? l2 : "", L2); if (L2 && nb[L2 - 1] != '\n') nb[L2++] = '\n'; int nl = snprintf(nb + L2, 72, "%s\n", in.id); writeFileA(lp2, nb, (DWORD)(L2 + nl)); free(nb); } }
                 free(l2);
             }
         }
@@ -5426,6 +5431,15 @@ static void selftestNext(void) {
               okm = dragging && fileExists(f2) && !fileExists(f1);
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          {   /* 실행이 끝날 때처럼 목록을 다시 만들어도 옆 파일이 열리지 않음 · 누르면 열림 (이미 골라진 줄도) */
+              int n0 = NDOCS, c0 = CURD, okq, okk = 0; HTREEITEM hit = NULL; wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\st_side.log2", PROJ); fp[MAX_PATH - 1] = 0; writeFileA(fp, "x", 1); treeReload(); stPump(60);
+              for (int q = 0; q < 2; q++) { hit = NULL; for (HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0); it; it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it)) { int k = treeParam(it); if (k >= 0 && k < NTP && !_wcsicmp(TPATHS[k], fp)) hit = it; }
+                  SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hit); if (!q) { SetFocus(hTree); treeReload(); stPump(120); SetFocus(hEdit); SetFocus(hTree); stPump(60); } }
+              okq = hit && NDOCS == n0 && CURD == c0;
+              if (hit) { RECT rs; SendMessageW(hTree, TVM_ENSUREVISIBLE, 0, (LPARAM)hit); *(HTREEITEM *)&rs = hit; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rs); LPARAM ps = MAKELPARAM(SC(60), (rs.top + rs.bottom) / 2); PostMessageW(hTree, WM_LBUTTONDOWN, MK_LBUTTON, ps); PostMessageW(hTree, WM_LBUTTONUP, 0, ps); stPump(150);
+                  okk = CURD >= 0 && !_wcsicmp(DOCS[CURD].path, fp); if (okk) closeDoc(CURD); }
+              DeleteFileW(fp); treeReload(); logLine(L"[selftest] tree quiet ok=%d click=%d", okq, okk);
+          }
           {   /* 이름이 낯선 글자 파일: 열림 · 저장해도 글자 방식 · 줄 끝 그대로 · 글자가 아닌 것은 열지 않음 */
               const struct { const wchar_t *nm; const char *b; int n, open; } F[] = {
                   {L"st_note.log2", "a\r\nb\r\n", 6, 1}, {L"st_noext", "k = \xEA\xB0\x80\n", 8, 1}, {L"st_bom.conf", "\xEF\xBB\xBFx\ny", 6, 1},
@@ -6255,9 +6269,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (nh->idFrom == ID_EDIT && nh->code == EN_DROPFILES) { ENDROPFILES *df = (ENDROPFILES *)lp; dropFiles((HDROP)df->hDrop, 1, df->cp); return 0; }   /* 코드 칸에 놓은 파일 = 경로 (RichEdit 가 넣지 않게 0) */
         if (nh->idFrom == ID_EDIT && nh->code == EN_SELCHANGE) { InvalidateRect(hPath, NULL, FALSE); InvalidateRect(hGut, NULL, FALSE); return 0; }
         if (nh->idFrom == ID_TREE && nh->code == TVN_SELCHANGEDW) {
-            NMTREEVIEWW *tv = (NMTREEVIEWW*)lp; int k = (int)tv->itemNew.lParam;
-            if (k >= 0 && k < NTP && fileExists(TPATHS[k])) openFile(TPATHS[k], 0);
-            else if (k < 0 && k != LP_DOCROOT && -k - 1 < NDOC) openFile(DOCP[-k - 1], 1);
+            NMTREEVIEWW *tv = (NMTREEVIEWW*)lp; int k = (int)tv->itemNew.lParam; if (tv->action != TVC_BYMOUSE && tv->action != TVC_BYKEYBOARD) return 0;   /* 사람이 고른 것만 엶 — 목록을 다시 만들거나 칸이 저절로 골라질 때 옆 파일 (run.bat 등) 이 열리지 않게 */
+            treeOpenItem(k);
         } else if (nh->idFrom == ID_TREE && nh->code == NM_RCLICK) { treeMenu(); return 1; }
         else if (nh->idFrom == ID_TREE && nh->code == NM_CUSTOMDRAW) {   /* 줄을 직접 그림 (ㄴ · ▸ · 폴더 · 파일 아이콘) */
             NMTVCUSTOMDRAW *cd = (NMTVCUSTOMDRAW *)lp;
@@ -6449,6 +6462,7 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_SYSKEYDOWN && !(m->lParam & (1 << 30))) {   /* Alt+F · E · V = 메뉴 · Alt+↑↓ = 줄 옮기기 · Alt+1 · 4 = 프로젝트 창 · 로그 */
         WPARAM k = m->wParam;
         if (k == 'F' || k == 'E' || k == 'V') { if (!HIDEP[JDH_PANE_TOOLBAR] && IsWindowVisible(hBtn[B_MFILE])) mbarOpen(k == 'F' ? 0 : k == 'E' ? 1 : 2); return; }
+        if (k == 'S') { if (CURD >= 0) saveDoc(CURD); tabsChanged(); return; }   /* 지금 파일만 저장 (Ctrl+S = 모두) */
         if (k == '1') { mbarCmd(ID_V_PROJ); return; }
         if (k == '4') { mbarCmd(ID_V_LOG); return; }
     }

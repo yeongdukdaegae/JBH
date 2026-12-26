@@ -48,7 +48,13 @@ static char MSGT[2048];                /* 그림 대신 보일 글 */
 static char WHEN[160];                 /* 찍은 시각 · 실행 상태 */
 static int BUSY, AGAIN;
 static char BMP[PN], CTLF[PN], ROOT[PN], PROOT[PN];   /* ROOT = 설정 폴더/emulator/<id> (실행 기록 · 제어) · PROOT = 프로젝트/emulator (지점 · 매크로 · 0.10.2) */
-static int SPEED = 100, RUNNING, LOADPT, RESW, RESH;
+static int SPEED = 100, RUNNING, LOADPT, RESW, RESH, RATW = 16, RATH = 9;   /* RESW × RESH = 정한 픽셀 (0 = 없음) · RATW : RATH = 화면 비율 (0 = 칸을 꽉 채움) */
+static void resFit(int aw, int ah, int *w, int *h) {   /* aw × ah 칸에 놓을 게임 화면 크기: 정한 픽셀 (칸보다 크면 비율대로 줄임) · 없으면 비율을 지켜 가장 크게 */
+    int rw = RESW > 0 && RESH > 0 ? RESW : RATW, rh = RESW > 0 && RESH > 0 ? RESH : RATH; *w = aw; *h = ah; if (rw <= 0 || rh <= 0) return;
+    if ((long long)aw * rh > (long long)ah * rw) *w = (int)(((long long)ah * rw + rh / 2) / rh); else *h = (int)(((long long)aw * rh + rw / 2) / rw);
+    if (RESW > 0 && RESH > 0 && *w >= RESW) { *w = RESW; *h = RESH; }
+    if (*w < 1) *w = 1; if (*h < 1) *h = 1;
+}
 static int LASTW, LASTH;               /* 탭 크기 (마지막 그림) */
 
 /* ---- 파일 도움 (경로 = UTF-8 · Windows 는 wchar_t API) ---- */
@@ -254,7 +260,7 @@ static void capture(void) {
     ScanCtx sc = { pj, 0, 0 }; scanDir(&sc);
     if (!sc.found) { setMsg(T("NEED_DIS")); free(SHOT); SHOT = NULL; redraw(); return; }
     int w = (LASTW > 0 ? LASTW : 900) - S(24), h = (LASTH > 0 ? LASTH : 600) - HDRH() - S(12); if (w < 160) w = 160; if (h < 120) h = 120;   /* 실행 화면과 같은 크기 · 정한 해상도가 있으면 그것 */
-    if (RESW > 0 && RESH > 0) { w = RESW; h = RESH; }
+    if (RESW > 0 && RESH > 0) { w = RESW; h = RESH; } else resFit(w, h, &w, &h);
     const char *jdh = H->uJdhPath ? H->uJdhPath() : ""; if (!jdh || !*jdh) { char m[PN + 200]; snprintf(m, sizeof m, T("NO_JDH"), "jdh"); setMsg(m); redraw(); return; }
     rmFile(BMP);
     char sz[40]; snprintf(sz, sizeof sz, "%dx%d", w, h);
@@ -1183,7 +1189,7 @@ static const char *btLabel(int i, char *buf, int n) {
 static char LBL[200][64];   /* 단추 id → 보이는 글 (emulator_ui "click …" 가 글로 찾음) */
 static void tbtn(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (id > 0 && id < 200) snprintf(LBL[id], sizeof LBL[id], "%s", label); btn(cv, &HTAB, x, y, w, h, id, label, enabled, on); }
 static void btnTab(JdhCanvas *cv, int x, int y, int w, int h, int id, const char *label, int enabled, int on) { if (BT_Y0 >= 0 && (y < BT_Y0 || y + h > BT_Y1)) return; tbtn(cv, x, y, w, h, id, label, enabled, on); }
-static int WANTSHOT;   /* 시작 · 프로젝트 열 때: 탭을 실제로 볼 때 처음 찍음 (보지 않으면 게임을 띄우지도 · 그림을 들고 있지도 않음) */
+static int WANTSHOT;   /* 1 = 아직 찍은 적 없음 · 2 = 저장돼서 옛 그림 ·  시작 · 프로젝트 열 때: 탭을 실제로 볼 때 처음 찍음 (보지 않으면 게임을 띄우지도 · 그림을 들고 있지도 않음) */
 static int reshotTick(void) { if (!RUNNING && !H->running()) capture(); return 0; }
 static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 중일 때만) */
     HitTab *t = &HTAB; int x = w - S(PW) - S(8), y = HDRH(), cw = S(PW) - S(4); (void)h;
@@ -1212,11 +1218,11 @@ static void drawEdit(JdhCanvas *cv, int w, int h) {   /* 오른쪽 칸 (편집 �
 static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; HitTab *t = &HTAB; t->n = 0; LH = H->cvLineH(cv, JDH_F_UI);
     int lw = LASTW, lh = LASTH; LASTW = w; LASTH = h;
-    if (WANTSHOT) { WANTSHOT = 0; if (!SHOT && !BUSY && !RUNNING) capture(); }
+    if (WANTSHOT && !BUSY) { int old = WANTSHOT == 2; WANTSHOT = 0; if ((!SHOT || old) && !RUNNING) { if (old) tmSet(TM_RESHOT, 300, reshotTick); else capture(); } }
     H->cvFill(cv, 0, 0, w, h, C(JDH_C_BG));
     if (FULL) {   /* 전체화면: 게임 화면만 (머리 · 여백 없음) */
         H->cvFill(cv, 0, 0, w, h, 0);
-        if (RUNNING) { int nx = 0, ny = 0, nw = w, nh = h; if (RESW > 0 && RESH > 0) { nx = w > RESW ? (w - RESW) / 2 : 0; ny = h > RESH ? (h - RESH) / 2 : 0; nw = RESW; nh = RESH; }
+        if (RUNNING) { int nw, nh; resFit(w, h, &nw, &nh); int nx = (w - nw) / 2, ny = (h - nh) / 2;
             natPlace(NATSHOWN, nx, ny, nw, nh); if (!NATSHOWN) wrapText(cv, S(24), S(24), w - S(48), h, T("RUN_HINT"), C(JDH_C_DIM), JDH_F_UI); }
         else { natPlace(0, 0, 0, 0, 0);
             if (SHOT) { double k = (double)w / SW; if ((double)h / SH < k) k = (double)h / SH; int dw = (int)(SW * k), dh = (int)(SH * k); H->cvImage(cv, (w - dw) / 2, (h - dh) / 2, dw, dh, SHOT, SW, SH); }
@@ -1251,8 +1257,7 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
         hitAdd(&HTAB, gx, hy, S(12), ah, W_MSPL);
     }
     if (RUNNING) {
-        int nx = ax, ny = hy, nw = aw, nh = ah;
-        if (RESW > 0 && RESH > 0) { nx = ax + (aw > RESW ? (aw - RESW) / 2 : 0); ny = hy + (ah > RESH ? (ah - RESH) / 2 : 0); nw = RESW; nh = RESH; }   /* 정한 해상도 (가운데) */
+        int nw, nh; resFit(aw, ah, &nw, &nh); int nx = ax + (aw - nw) / 2, ny = hy + (ah - nh) / 2;   /* 정한 비율 · 해상도 (가운데 · 남는 곳은 여백) */
         natPlace(NATSHOWN, nx, ny, nw, nh);
         if (!NATSHOWN) wrapText(cv, ax, hy, aw, hy + ah, T("RUN_HINT"), C(JDH_C_DIM), JDH_F_UI);
     } else {
@@ -1262,7 +1267,7 @@ static void drawTab(JdhCanvas *cv, int w, int h, void *ud) {
             int dw = (int)(SW * k), dh = (int)(SH * k), dx = ax + (aw - dw) / 2, dy = hy + (ah - dh) / 2;
             H->cvImage(cv, dx, dy, dw, dh, SHOT, SW, SH); H->cvFrame(cv, dx - 1, dy - 1, dw + 2, dh + 2, C(JDH_C_LINE));
         } else wrapText(cv, ax, hy, aw, hy + ah, MSGT[0] ? MSGT : T("PRESS_RESHOOT"), strstr(MSGT, "\xE2\x9C\x96") ? C(JDH_C_ERROR) : C(JDH_C_DIM), JDH_F_UI);
-        if (SHOT && !BUSY && !(RESW > 0 && RESH > 0) && (w != lw || h != lh)) { int ww = w - S(24), hh = h - hy - S(12); if (ww >= 160 && hh >= 120 && (abs(ww - SW) > 40 || abs(hh - SH) > 40)) tmSet(TM_RESHOT, 700, reshotTick); }   /* 탭 크기가 바뀌면 그 크기로 다시 찍음 */
+        if (SHOT && !BUSY && !(RESW > 0 && RESH > 0) && (w != lw || h != lh)) { int ww = w - S(24), hh = h - hy - S(12); resFit(ww, hh, &ww, &hh); if (ww >= 160 && hh >= 120 && (abs(ww - SW) > 40 || abs(hh - SH) > 40)) tmSet(TM_RESHOT, 700, reshotTick); }   /* 탭 크기가 바뀌면 그 크기로 다시 찍음 */
     }
     if (mw) drawMacSide(cv, S(12), hy, mw, ah);
     if (EDIT) drawEdit(cv, w, h);
@@ -1381,18 +1386,22 @@ static void tick(void *ud) {   /* 0.2초마다: 실행 상태 → 글 · 단추 
 
 /* ---- 화면 해상도 (설정 「기능」 탭의 단추) ---- */
 static void resPath(char *o) { const char *cd = H->uConfigDir ? H->uConfigDir() : ""; if (!cd || !*cd) { o[0] = 0; return; } snprintf(o, PN, "%s/emulator/screen.txt", cd); }
-static void resLoad(void) { char p[PN]; resPath(p); if (!p[0]) return; char *b = readA(p, NULL); if (!b) return; int w = 0, h = 0; if (sscanf(b, "%d %d", &w, &h) == 2 && w >= 0 && h >= 0 && w <= 8192 && h <= 8192) { RESW = w; RESH = h; } free(b); }
-static void resSave(void) { char p[PN]; resPath(p); if (!p[0]) return; char d[PN]; snprintf(d, sizeof d, "%s", p); char *s = strrchr(d, '/'); if (s) { *s = 0; mkdirs(d); } char b[64]; int n = snprintf(b, sizeof b, "%d %d\n", RESW, RESH); writeA(p, b, (size_t)n); }
-static void resAsk(const char *txt, void *ud) {
-    (void)ud; if (!txt) return; long v[2] = { 0, 0 }; int k = 0; const char *q = txt;
-    while (*q && k < 2) { while (*q && !isdigit((unsigned char)*q)) q++; if (!*q) break; char *e; v[k++] = strtol(q, &e, 10); q = e; }
-    if (k == 1) v[1] = v[0] ? -1 : 0;
-    long x = v[0], y = v[1];
-    if (x < 0 || y < 0 || x > 8192 || y > 8192 || (!x) != (!y) || (x && (x < 64 || y < 64))) { H->uStatus(T("RES_BAD")); return; }
-    RESW = (int)x; RESH = (int)y; resSave(); redraw();
-    if (RESW) stf(T("RES_SET"), RESW, RESH); else H->uStatus(T("RES_FITSET"));
+static void resLoad(void) {   /* 「가로 세로 비율가로 비율세로」 · 앞의 둘만 있는 예전 파일은 비율 16:9 */
+    char p[PN]; resPath(p); if (!p[0]) return; char *b = readA(p, NULL); if (!b) return; int w = 0, h = 0, rw = 16, rh = 9, n = sscanf(b, "%d %d %d %d", &w, &h, &rw, &rh); free(b);
+    if (n >= 2 && w >= 0 && h >= 0 && w <= 8192 && h <= 8192) { RESW = w; RESH = h; }
+    if (n == 4 && rw >= 0 && rh >= 0 && rw <= 8192 && rh <= 8192 && !rw == !rh) { RATW = rw; RATH = rh; }
 }
-static void openRes(void *ud) { (void)ud; char init[40]; snprintf(init, sizeof init, "%dx%d", RESW, RESH); H->uAsk(T("RES_ASK"), init, resAsk, NULL); }
+static void resSave(void) { char p[PN]; resPath(p); if (!p[0]) return; char d[PN]; snprintf(d, sizeof d, "%s", p); char *s = strrchr(d, '/'); if (s) { *s = 0; mkdirs(d); } char b[64]; int n = snprintf(b, sizeof b, "%d %d %d %d\n", RESW, RESH, RATW, RATH); writeA(p, b, (size_t)n); }
+static void resAsk(const char *txt, void *ud) {   /* 16:9 = 비율 · 1280x720 = 픽셀 · 0 = 칸을 꽉 채움 */
+    (void)ud; if (!txt) return; long v[2] = { 0, 0 }; int k = 0; const char *q = txt; if (strchr(txt, '-')) { H->uStatus(T("RES_BAD")); return; }
+    while (*q && k < 2) { while (*q && !isdigit((unsigned char)*q)) q++; if (!*q) break; char *e; v[k++] = strtol(q, &e, 10); q = e; }
+    long x = v[0], y = v[1]; int ratio = strchr(txt, ':') != NULL;
+    int bad = !k || x > 8192 || y > 8192 || !x != !y || (x && (ratio ? x > y * 8 || y > x * 8 : x < 64 || y < 64)); if (bad) { H->uStatus(T("RES_BAD")); return; }
+    if (!x) RESW = RESH = RATW = RATH = 0; else if (ratio) { RESW = RESH = 0; RATW = (int)x; RATH = (int)y; } else { RESW = (int)x; RESH = (int)y; }
+    resSave(); redraw(); if (!RUNNING) tmSet(TM_RESHOT, 100, reshotTick);
+    if (!x) H->uStatus(T("RES_FITSET")); else stf(T(ratio ? "RES_RATSET" : "RES_SET"), (int)x, (int)y);
+}
+static void openRes(void *ud) { (void)ud; char init[40]; if (RESW) snprintf(init, sizeof init, "%dx%d", RESW, RESH); else if (RATW) snprintf(init, sizeof init, "%d:%d", RATW, RATH); else strcpy(init, "0"); H->uAsk(T("RES_ASK"), init, resAsk, NULL); }
 
 /* ---- 사건 · 시작 ---- */
 static void openTab(void *ud) { (void)ud; H->cvShow(TAB, 1); if (!SHOT && !BUSY && !RUNNING) capture(); }
@@ -1409,7 +1418,7 @@ static void onEvent(int ev, const char *arg, void *ud) {
     if (ev == JDH_EV_PROJECT) { ROOT[0] = 0; PROOT[0] = 0; free(SHOT); SHOT = NULL; WHEN[0] = 0; free(MTEXT); MTEXT = NULL; MERR[0] = 0; H->cvShow(TAB, 0); WANTSHOT = 1; mredraw(); }   /* 늘 있는 탭 · 찍기는 탭을 볼 때 */
     else if (ev == JDH_EV_SAVE) {
         char mp[PN]; if (ROOT[0]) { macPath(mp, MSEL); if (arg && samePath(arg, mp)) { free(MTEXT); MTEXT = macLoad(MSEL); macCheck(); mredraw(); return; } }   /* 매크로 파일 = 그 탭에 반영 */
-        if (!RUNNING) tmSet(TM_RESHOT, 1500, reshotTick);   /* 조금 뒤에 (▶ 가 저장한 바로 뒤라면 실행과 부딪치지 않게) */
+        WANTSHOT = 2;   /* 저장할 때마다 게임을 띄우지 않음 — 다음에 이 탭을 볼 때 한 번만 다시 찍음 */
     }
     else if (ev == JDH_EV_RUN) onRun();
     else if (ev == JDH_EV_RUNEND) onRunEnd();

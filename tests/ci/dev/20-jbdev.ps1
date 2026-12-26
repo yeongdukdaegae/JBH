@@ -55,6 +55,7 @@ if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결�
 if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[selftest] tree quiet ok=1 click=1' -Quiet -Encoding utf8)) { Write-Host '✖ 실행이 끝난 뒤 탐색기의 옆 파일이 저절로 열리거나, 눌러도 열리지 않습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=2 cmds=3 panels=2' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll · cvdemo.dll) 을 불러오지 못했습니다'; $bad++ }

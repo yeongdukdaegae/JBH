@@ -1,0 +1,17 @@
+{
+  "TITLE": "指令指南",
+  "MENU": "展開 / 收合指令指南",
+  "SEARCH": "搜尋名稱或說明",
+  "USED": "僅已使用",
+  "HERE": "目前行",
+  "PARAM": "參數",
+  "EXAMPLE": "範例",
+  "MANUAL": "說明書",
+  "INSERT": "插入程式碼",
+  "NO_DATA": "找不到指令清單 (editor/native)。",
+  "NO_JB": "開啟 .jb 或 .jbl 檔案後，會顯示該檔案 Use 的函式庫的指令。",
+  "NO_USE": "此檔案沒有 Use 任何官方函式庫。例如: Use jawbreaker call jaw;",
+  "NONE": "沒有符合的指令。",
+  "OPEN_ALL": "全部展開",
+  "FOLD_ALL": "全部收合"
+}

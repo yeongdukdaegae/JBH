@@ -361,7 +361,7 @@ argCheck:;
                 if (ta && ta->k == N_NUM && ty != 2) E(ta, "setPointMovement 의 값 7개 꼴은 type 2 (회전: \"축\", 각도, 라디안 bit) 입니다 (받은 type: %d)", ty); }
             else if (c->args.n == 6) {
                 if (ta && ta->k == N_NUM && ty == 2) E(ta, "type 2 (회전) 는 \"축\", 각도, 라디안 bit 를 씁니다 — %s.setPointMovement(\"파트\", [\"p1\", \"p2\"], 2, \"X\", 90, false, 이징);", c->lib);
-                if (ta && ta->k == N_NUM && (ty < 1 || ty > 4)) E(ta, "setPointMovement 의 type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다 (받은 값: %d)", ty); }
+                if (ta && ta->k == N_NUM && (ty < 1 || ty > 5)) E(ta, "setPointMovement 의 type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) · 5 (뼈의 자리) 입니다 (받은 값: %d)", ty); }
             else E(c, "setPointMovement 는 (\"파트\", [\"p1\", \"p2\"], type, 시작 %s, 끝 %s, 이징) 또는 type 2 회전 (\"파트\", [\"p1\", \"p2\"], 2, \"축\", 각도, 라디안 bit, 이징) 입니다 (받은 값: %d개)", xyz, xyz, c->args.n);
             (void)MV;
         }
@@ -381,6 +381,9 @@ argCheck:;
         if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "%s 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", c->name, e->raw);
     }
     if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setBoneIK")) { if (c->args.n == 2) np = 2; else { if (c->args.n == 4) { np = 4; params[3] = TY_INT; } Node *t = c->args.n > 2 ? c->args.v[2] : NULL; if (t && t->k == N_MAT) params[2] = TY_MAT13; else if (t && t->k == N_STR) params[2] = TY_STRING; else if (t && t->k == N_NUM) E(t, "setBoneIK 의 셋째 값은 자리 [x, y, z] 또는 따라갈 오브젝트의 \"id\" 입니다"); } }   /* 두 값 = 그만 · 넷째 = 뼈 수 */
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setIKBend") && c->args.n == 2) np = 2;
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setFootIK") && c->args.n == 1) np = 1;
     if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
         int n = c->args.n;
@@ -465,7 +468,7 @@ argCheck:;
     } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
         int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
-        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setBoneIK") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));

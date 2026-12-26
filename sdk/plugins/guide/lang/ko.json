@@ -1,0 +1,17 @@
+{
+  "TITLE": "명령어 가이드",
+  "MENU": "명령어 가이드 펼치기 / 접기",
+  "SEARCH": "이름 · 설명 검색",
+  "USED": "쓴 것만",
+  "HERE": "지금 줄",
+  "PARAM": "매개변수",
+  "EXAMPLE": "예",
+  "MANUAL": "설명서",
+  "INSERT": "코드에 넣기",
+  "NO_DATA": "자동완성 목록 (editor/native) 을 찾지 못했습니다.",
+  "NO_JB": ".jb · .jbl 파일을 열면 그 파일이 Use 한 라이브러리의 명령어를 보여 줍니다.",
+  "NO_USE": "이 파일에는 Use 한 공식 라이브러리가 없습니다. 예: Use jawbreaker call jaw;",
+  "NONE": "맞는 명령어가 없습니다.",
+  "OPEN_ALL": "모두 펼치기",
+  "FOLD_ALL": "모두 접기"
+}

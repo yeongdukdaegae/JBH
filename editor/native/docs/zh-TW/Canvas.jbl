@@ -92,6 +92,7 @@
 //   can.SceneName                目前場景名 (string · 沒有名稱則為 "")
 //   can.BelongScene("場景");     直接寫在 run{ } 內 — 和 dis.BelongObj 一樣把整個檔案綁定到該場景
 //                                進入該場景時執行此檔案的 run{ } · 離開則停止 (再次進入時從頭開始)
+//                                · 歸屬於場景的檔案由引擎執行 (場景開啟時 · 放入畫框時) — 不需要 setup("檔案.jb") (呼叫也不會執行兩次)
 //   · 綁定到物件的程式碼在該物件不在目前場景或被停用時會休眠，之後接著執行
 //   · 例)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

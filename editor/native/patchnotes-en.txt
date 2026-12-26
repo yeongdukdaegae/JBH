@@ -1,3 +1,21 @@
+0.10.9
+Added
+- Bone IK — oje.setBoneIK("id", "bone", [x, y, z] or "object"(, bones)) for ms puts a hand or foot at a point · oje.setIKBend bend direction · oje.setFootIK("id", ["foot", …], height) keeps feet on the ground · oje.isIKReached · kef.setPointMovement type 5 (bone point)
+- Move the bones of a glTF model with keyframes — "model.bone" as a kef part (e.g. "rex.Head") · oje.playModelAnim("id", "", 0) = rest pose
+- High-quality 3D stage 5 — screen effects: oje.setAntiAliasing(0 to 2) (1 edges · 2 over time) · oje.setFocus(distance or "id", blur) · oje.setMotionBlur(0 to 1) for the camera and moving objects · opx.setGodRay(strength) light shafts through windows and trees (GPU drawing · EXE · HTML)
+- Command guide plugin — the right sidebar works as a dictionary of the commands of the libraries your code uses (unfold and fold library ▸ letter group ▸ command · the command on the current line · search · used only · insert into code · Ctrl+Shift+U)
+Improved
+- JawBreaker Dev.: Alt+S saves only the current file (Ctrl+S saves all)
+- Recorder: game sound is recorded too (MP4 · AVI), aligned to the same game time as the picture · nothing plays on the speakers while recording
+- Emulator: keeps the chosen aspect ratio whatever the size of the tab (16:9 at first · type 16:9 · 1280x720 · 0 = fill the tab in the screen size box)
+Fixed
+- Emulator: every save started the game again in the background — saving no longer runs it; the preview is retaken once when you open the Emulator tab
+- JawBreaker Dev. (Windows): when a run ended or was stopped, rebuilding the file list could open a neighbouring file such as run.bat by itself
+- Recorder: game time ran slow when recording heavy scenes (the game clock now waits for the code to finish its turn)
+- Bumpy materials (opx.setMaterial · glTF) sparkled through shadows where light only grazes the surface
+- Scene box (can.setPIPScene): a scene file also started with setup ran a second time in the outer scene and changed its background and so on — now it runs only inside the box · files started from box code with setup · sendto · deBug also stay inside the box and stop with it
+- HTML · APK: the first letter of the first text drawn could be missing
+
 0.10.8
 Added
 - Computer input control (for assistant programs): after the person allows it with jaw.getInputPermit(); use jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease type; · value jaw.hasInputPermit · EXE only

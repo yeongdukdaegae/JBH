@@ -92,6 +92,7 @@
 //   can.SceneName                지금 장면 이름 (string · 이름이 없으면 "")
 //   can.BelongScene("장면");     run{ } 바로 안 — dis.BelongObj 처럼 이 파일 전체를 그 장면에 귀속
 //                                그 장면에 들어오면 이 파일의 run{ } 실행 · 나가면 멈춤 (다시 오면 처음부터)
+//                                · 장면에 귀속된 파일은 엔진이 실행함 (장면이 열릴 때 · 칸에 넣을 때) — setup("파일.jb") 은 필요 없음 (불러도 두 번 돌지 않음)
 //   · 오브젝트에 귀속된 코드는 그 오브젝트가 지금 장면에 없거나 꺼져 있으면 쉬었다가 이어서 실행
 //   · 예)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

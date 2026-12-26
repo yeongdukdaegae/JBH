@@ -37,6 +37,7 @@
 //       2 旋轉: kef.setPointMovement("部件", ["p1", "p2"], 2, "軸", 角度, 弧度bit, 緩動);   軸 = "X" · "Y" · "Z" 或向量 id
 //       3 大小: kef.setPointMovement("部件", ["p1", "p2"], 3, [起始], [結束], 緩動);
 //       4 樞軸: kef.setPointMovement("部件", ["p1", "p2"], 4, [起始], [結束], 緩動);   旋轉中心 (部件內位置 · 初始 = jook.setCenter)
+//       5 骨骼位置:  kef.setPointMovement("模型.骨骼", ["p1", "p2"], 5, [起始], [結束], 緩動);   手 · 腳末端要去的位置 (以模型為準) — 上方兩根骨骼一起彎曲 (IK) · 同一骨骼有 oje.setBoneIK 時以它為先
 //   kef.playAnim("objid", "animid");       播放 (結束後保持該姿勢 — 直到 stopAnim)
 //                                    · 播放中用 setSpeed 改變方向後再次 playAnim，會從目前位置反向 (不跳回開頭) · 同方向則從頭開始
 //   kef.stopAnim("objid"(, "animid"));     停止 (省略 animid 則全部)
@@ -48,6 +49,8 @@
 //                                    · 開頭和結尾的姿勢不變 · 原關鍵影格不會改變 · 相機動畫 (cam.*) 也可用
 //   kef.offClearMotion("animid");          關閉動作清理 (依原關鍵影格)
 //   · 部件 id = "群組.部分" (例: ParkHakDong.Head · ragDoll.1) — 用 '.' 後的 id 尋找物件 · 部件是群組時其內部一起移動
+//   · "模型.骨骼" (例: rex.Head) = 用 oje.setModel 放置的 glTF 模型的骨骼 — 旋轉繞關節 (軸 = 模型的 X · Y · Z) · 位置為移動量 · 大小為倍率 · 不使用樞軸
+//                                    · 骨骼的值疊加在目前動作 (oje.playModelAnim) 之上 · 要從基本姿勢開始請用 oje.playModelAnim("rex", "", 0); · 同一個點寫兩次 ["p0", "p0"] = 該軸的起始角度
 //   · 值的參考系 = setAnim 時的位置 — 物件被物理 · 程式碼移動時參考系隨之移動
 //   · 兩個動畫移動同一部件時，後開始的優先
 //
@@ -95,4 +98,4 @@
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── 尚未 ───────────────────────────────
-//   布娃娃 · 錄製 · 根運動 · glTF 蒙皮 · IK 以後再做 · Lite (網頁版) 中還沒有
+//   布娃娃 · 錄製 · 根運動 以後再做 · Lite (網頁版) 中還沒有

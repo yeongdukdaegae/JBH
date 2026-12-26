@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+run{
+    can.BelongScene("pip");
+    dis.setDisplayColor("#ffffff");
+    print("belong " + can.SceneName);
+    setup("child.jb");
+    jaw.deBug("child.jb") save as ("bug");
+    wait(30);
+    sendto("child.jb");
+}

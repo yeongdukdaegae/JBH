@@ -1,0 +1,7 @@
+Use obJector call oje;
+Use optix call opx;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setMotionBlur(1.5);
+}

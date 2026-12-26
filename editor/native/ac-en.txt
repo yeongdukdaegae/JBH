@@ -227,7 +227,7 @@ Locmitt	direct	var	int	direct	Locmitt · guests connected directly
 DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · inside run{ } · binds this whole file to an object (runs when the object is created)
 DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · wait n display frames (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · open the full-screen display · (0, 0) = bottom left
-DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
+DisPlayer	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	DisPlayer · set the display color (e.g. "#1e90ff")
 DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
 DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · colour grading · brightness (1 = unchanged)
 DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · colour grading · contrast (1 = unchanged)
@@ -320,6 +320,11 @@ obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpee
 obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · another motion from that bone down ("" = off)
 obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · attach to a bone — setBoneChild("id", "bone") as ("child")
 obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · turn a bone toward a point
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1, float.posZ=1], int.bones=2) for ms	setBoneIK("$0", "", [0, 1, 1]) for 200;	obJector · move a bone's end to a point (IK)
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", string.target="target", int.bones=2) for ms	setBoneIK("$0", "", "target") for 200;	obJector · a bone's end follows an object (IK)
+obJector	setIKBend	func	(string.id="id", string.bone="bone", [float.dirX=0, float.dirY=0, float.dirZ=1])	setIKBend("$0", "", [0, 0, 1]);	obJector · which way the knee · elbow bends
+obJector	setFootIK	func	(string.id="id", [string.bone1="FootL", string.bone2="FootR"], float.height=0.5)	setFootIK("$0", ["FootL", "FootR"], 0.5);	obJector · keep feet on the ground
+obJector	isIKReached	builtin	(string.id="id", string.bone="bone") → bit	isIKReached("$0", "")	obJector · IK has reached its target
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · model position
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · move over ms
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · move with a curve (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -339,11 +344,13 @@ obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRe
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · draw distance (0 = no limit)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · fade distance — fog · blurred textures beyond it
 obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D picture through a shader file ("" = none)
-obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · anti-aliasing (3D edges)
+obJector	setAntiAliasing	func	(int.mode=1)	setAntiAliasing($01);	obJector · anti-aliasing (0 off · 1 edges · 2 over time)
+obJector	setFocus	func	(any.distance=8, float.blur=1)	setFocus($08, 1);	obJector · focus (distance or "id" · blur)
+obJector	setMotionBlur	func	(float.amount=0.5)	setMotionBlur($00.5);	obJector · motion blur (0 to 1)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · inside run{ } · binds this whole file to an object (runs when the object is created)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · wait n display frames (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · open the full-screen display · (0, 0) = bottom left
-obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
+obJector	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	obJector · set the display color (e.g. "#1e90ff")
 obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · turn display-rate sync (vsync) on · off (default on · off = draws at jaw.setFps · HTML follows the browser)
 obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · colour grading · brightness (1 = unchanged)
 obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · colour grading · contrast (1 = unchanged)
@@ -642,6 +649,7 @@ KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 rotation (axis X/Y/Z · vector id · end angle)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 scale (absolute)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 pivot (centre of rotation inside the part)
+KefRame	setPointMovement	func	(string.part="model.bone", [string.p1="p1", string.p2="p2"], int.mode=5, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 5, [0, 0, 0], [0, 0, 0], 1);	KefRame · 5 bone point ("model.bone" · IK)
 KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · plays an animation (does not wait)
 KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · stops (all when anim is omitted)
 KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · speed (anim · part id · negative = reverse)
@@ -668,11 +676,11 @@ PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "
 PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · empty space (px)
 PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · game screen slot (one per page)
 PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · changes a block's text
-PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · text colour (button background)
+PageJaw	setColor	builtin	(string.id="id", color.color="#1e90ff")	setColor("$0", "#");	PageJaw · text colour (button background)
 PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · removes a block
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · removes everything
 PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · window · tab title
-PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · page background · text colour
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#1e90ff")	setPageColor("$0", "#");	PageJaw · page background · text colour
 PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · scrolls to the block
 PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · 1 if the button was clicked
 PageJaw	viewingX	var	float	viewingX	PageJaw · view position X (one screen = 1)
@@ -760,6 +768,7 @@ optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · refraction on/off ("" = all)
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · realistic light on / off (default 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · bloom (bright areas glow)
+optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · light shafts (0 = off)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · ambient occlusion
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · quality bundle 0 ~ 3 (HDR · shadow · bloom)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16-bit HDR drawing

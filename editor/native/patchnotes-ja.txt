@@ -1,3 +1,21 @@
+0.10.9
+追加
+- ボーン IK — oje.setBoneIK("id", "ボーン", [x, y, z] または "オブジェクト"(, ボーン数)) for ms で手 · 足の先をその位置へ · oje.setIKBend 曲がる向き · oje.setFootIK("id", ["足", …], 高低差) 足を地面に · oje.isIKReached · kef.setPointMovement の種類 5 (ボーンの位置)
+- キーフレームで glTF モデルのボーンを動かす — kef のパーツに "モデル.ボーン" (例: "rex.Head") · oje.playModelAnim("id", "", 0) = 基本姿勢
+- 高品質 3D 第 5 段階 — 画面効果: oje.setAntiAliasing(0 ~ 2) (1 角 · 2 時間で重ねる) · oje.setFocus(距離または "id", ぼけ) ピント · oje.setMotionBlur(0 ~ 1) カメラと動く物のぼけ · opx.setGodRay(強さ) 窓や木の間から差す光の筋 (GPU 描画 · EXE · HTML)
+- コマンドガイド プラグイン — 右サイドバーで、今のコードが使うライブラリのコマンドを辞書のように引ける (ライブラリ ▸ 文字の組 ▸ コマンドを開閉 · カーソル行のコマンド · 検索 · 使ったものだけ · コードに入れる · Ctrl+Shift+U)
+改善
+- JawBreaker Dev.: Alt+S = 今のファイルだけ保存 (Ctrl+S = すべて保存)
+- Recorder: ゲームの音も一緒に録画 (MP4 · AVI) — 画面と同じゲーム時刻に合わせます · 録画中スピーカーからは鳴りません
+- Emulator: タブの大きさに関係なく決めた画面比率を守る (初期 16:9 · 画面サイズ欄に 16:9 · 1280x720 · 0 = タブいっぱい)
+修正
+- Emulator: 保存のたびに裏でゲームを起動し直していた問題 — 保存では実行せず、Emulator タブを見たときに一度だけプレビューを撮り直します
+- JawBreaker Dev. (Windows): 実行の終了 · 停止でファイル一覧を作り直すとき、run.bat など隣のファイルが勝手に開いていた問題
+- Recorder: 重い場面を録画するとゲーム時間が遅く流れていた問題 (コードが一巡するまでゲーム時計を止めます)
+- 凹凸のある材質 (opx.setMaterial · glTF) が、光がかすめる境目で影を無視して光っていた問題
+- シーン枠 (can.setPIPScene): シーンに属するファイルを setup でも呼ぶと外側のシーンでもう一度動き背景色などを変えていた問題 — 枠の中だけで動く · 枠のコードが setup · sendto · deBug で起動したファイルも枠の中で動き、枠を消すと一緒に止まる
+- HTML · APK: 最初に描く文字の 1 文字目が抜けることがあった問題
+
 0.10.8
 追加
 - コンピューターの入力操作 (秘書プログラム用): jaw.getInputPermit(); で許可を得た後 jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease 種類; · 値 jaw.hasInputPermit · EXE だけ

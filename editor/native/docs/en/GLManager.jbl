@@ -9,7 +9,7 @@
 //   · Depth buffer — objects that go into each other · overlapping faces are drawn front-to-back per pixel (the original drawing sorts whole triangles, far ones first)
 //   · Perspective-correct textures — textures do not bend even without splitting triangles (fewer triangles)
 //   · 2D (UI · text) and SteamFunk gas are drawn as before
-//   · oje.setAntiAliasing is not used with GPU drawing yet
+//   · oje.setAntiAliasing(1 · 2) · setFocus · setMotionBlur · opx.setGodRay are screen effects of GPU drawing
 //
 // ── PCs that cannot ─────────────────────
 //   If OpenGL 3.3 is not available or the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes to --log).

@@ -5,7 +5,7 @@
  *   그리기는 render.c 의 render3d (투영 · 뒷면 감추기 · 깊이 정렬 · 빛) · 2D 는 UI 로만 (born) */
 Cam3 CAM3 = {{0, 2, 6}, {0, 0, 0}, 50, {-0.4, 1, 0.6}, 0.35, 1, 0, 30, 20, 6.5, 1};
 int gfx_oje(void) { return (*skf(SCN) & 8) != 0; }   /* 지금 장면이 3D (obJector) 장면인지 */
-int OJE_RMODE = 0; double OJE_RDIST = 100; double OJE_EXR = 0; int OJE_AA = 0;   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) · setExRender = 흐리게 시작하는 거리 (0 = 끔) */
+int OJE_RMODE = 0; double OJE_RDIST = 100; double OJE_EXR = 0; int OJE_AA = 0; double OJE_FOCD, OJE_FOCB, OJE_MBLUR; char OJE_FOCID[128];   /* 그리기 범위 (oje.setRenderMode · setRenderDistance) · setExRender = 흐리게 시작하는 거리 (0 = 끔) */
 Obj *gfx_obj(const char *id) { return obj_get(id); }
 static void mat13(Node *a, Env *env, double *out) {
     Value v = ev(a, env);
@@ -184,7 +184,8 @@ VLine VLN[VLN_MAX]; int nVLN;
 int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
 char OGLOW_ID[OGLOW_MAX][64]; double OGLOW_S[OGLOW_MAX]; int nOGLOW;
 static const char *imgPathOf(const char *s);
-OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV = 1, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; double OPX_TR = 1, OPX_EXPO = 1;
+OpxL OPX[OPX_MAX]; int nOPX; unsigned OPX_VER = 1; int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV = 1, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; double OPX_TR = 1, OPX_EXPO = 1, OPX_GOD;
+int gfx_obj_pos3(const char *id, double *p) { Obj *o = obj_get(jb_in(id)); if (!o || !o->m3) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3->z; return 1; }
 static int opxCall(Node *c, Env *env, const char *n) {
     needObj(c);
     if (IS("setLight")) {   /* opx.setLight([x, y, z], 세기, "#색"[, 방향 [dx, dy, dz] 또는 "비출 모델 id", 원뿔 각 (도)]) */
@@ -308,6 +309,7 @@ static int opxCall(Node *c, Env *env, const char *n) {
         int k = (int)numArg(c->args.v[0], env); if (k < 0 || k > 3) RT(c->args.v[0], "품질은 0 ~ 3 입니다 (받은 값: %d)", k);
         OPX_HDR = k >= 1; OPX_TONE = k >= 3 ? 2 : k >= 1 ? 1 : 0; OPX_PX = OPX_SHADOW = OPX_AO = k >= 2; OPX_BLOOM = k >= 3; if (OPX_ENV != 2 && (k >= 2) != (OPX_ENV == 1)) rd_env_map(k >= 2 ? (const unsigned char *)"" : NULL, 0); OPX_VER++; rd_mat_changed(); redraw(); return S_OK;
     }
+    if (IS("setGodRay")) { double k = numArg(c->args.v[0], env); if (!(k >= 0)) RT(c->args.v[0], "빛줄기의 세기는 0 보다 크거나 같아야 합니다 (받은 값: %g)", k); OPX_GOD = k; if (k > 0) OPX_SHADOW = 1; redraw(); return S_OK; }   /* opx.setGodRay(float) — 해 그림자 지도를 따라 비치는 빛줄기 (그림자를 함께 켬) */
     if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
     if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */
     if (IS("setShadowLevel")) {   /* opx.setShadowLevel(1 ~ 3) — 해 그림자 품질: 1 두 장 (기본) · 2 거리별 세 장 (멀리까지) · 3 거기에 멀어질수록 번지는 가장자리 */

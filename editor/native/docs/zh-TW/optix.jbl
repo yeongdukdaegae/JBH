@@ -23,6 +23,7 @@
 //   opx.setRefraction(false, "lens"); 開關真實透明物體的光線折射 (關 = 像折射率 1 一樣直線穿過 · 透明 · 反射保留) — id 為 "" 時套用於全部 (同時清除各物體單獨的設定) · 預設開
 //                                   透明物體的透明度 (oje.setObjAlpha) = 霧化程度: 越低越清晰 · 越高越模糊發霧 (透鏡例: 12 = 清晰 · 70 = 略模糊)
 //   opx.setBloom(true);            泛光 — 明亮處向四周暈開發光 (GPU 繪製 · EXE · HTML · 預設 0)
+//   opx.setGodRay(1);              光束 — 從窗戶 · 樹間射入的陽光在空氣中可見 (0 = 關 · 1 = 普通 · 越大越濃) · 跟隨太陽陰影, 因此會一併開啟 opx.setShadow · GPU 繪製 · EXE · HTML
 //   opx.setAO(true);               環境光遮蔽 — 角落 · 縫隙 · 接觸處變暗 (螢幕空間 AO · GPU 繪製 EXE · 預設 0)
 //   opx.setShadow(true);           太陽陰影 — 沿 oje.setLight 方向 (光來自的一側) 的陰影貼圖投下物體 · 樹 · 地形的影子 (GPU 繪製 EXE · HTML · 預設 0 · 畫面前方約 90 m · 近處用更細的貼圖)
 //   opx.setShadowLevel(3);          太陽陰影品質 — 1 近處 · 遠處兩張 (預設) · 2 按距離分三張 (約 360 m) · 3 再加擴散 (接觸處清晰、遮擋物越遠邊緣越柔和 · 也用於下面的燈光陰影) · opx.setShadow(true) 時可見 · GPU 繪製 EXE · HTML

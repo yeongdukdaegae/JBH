@@ -55,6 +55,11 @@ static int envPipScene(Env *env) {   /* 이 run 이 칸 장면의 것이면 그 
     for (Tk *k = env->tk; k; k = k->up) if (k->scn) return k->scn;
     return 0;
 }
+Tk *gfx_pip_child(int scn) {   /* 칸 장면 코드가 setup · sendto · deBug 로 띄우는 파일의 Tk — 그 장면 것이고 칸을 끄면 같이 멈춤 */
+    int i = pipIdx(scn - 1); if (i < 0) return NULL;
+    Tk *t = jb_calloc(sizeof(Tk)); t->scn = scn; Pip *p = &PIPS[i];
+    p->tk = jb_realloc(p->tk, sizeof(Tk *) * (p->ntk + 1)); p->tk[p->ntk++] = t; return t;
+}
 /* 차례 (GIL) — run.c gil_unlock 앞 · gil_lock 뒤 */
 void gfx_pip_unlock(void) { if (!PIPT_on || nPIPK <= 0) return; pipLeaveI(&PIPK[--nPIPK]); }
 void gfx_pip_lock(void) {
@@ -93,6 +98,7 @@ Value gfx_value(Node *e, Env *env) {
 }
 /* render.c */
 int gfx_pip_n(void) { return nPIP; }
+int gfx_pip_scn(void) { return PIP_IN >= 0 ? curScene + 1 : 0; }   /* 지금 칸 장면 안이면 그 장면 + 1 (오브젝트에 후킹된 클래스의 run 도 그 장면 것으로) */
 int gfx_pip_layer(int i) { return i >= 0 && i < nPIP ? PIPS[i].layer : 0; }
 int gfx_pip_geom(int i, int *sc, double *p, double *s) {   /* 지금 장면에 보이는 칸이면 1 */
     if (i < 0 || i >= nPIP || PIPS[i].owner != curScene || PIP_IN >= 0) return 0;
@@ -135,7 +141,7 @@ static int pipCmd(Node *c, Env *env, const char *n) {
         int pt0 = PIPT_i, po0 = PIPT_on, k0 = nPIPK; if (nPIPK < 16) { PIPT_i = sc; PIPT_on = 1; pipEnterI(i, &PIPK[nPIPK++]); }
         Tk **L = NULL; int nL = 0; runSceneCodeTo(inm, &L, &nL, sc + 1);
         while (nPIPK > k0) pipLeaveI(&PIPK[--nPIPK]); PIPT_i = pt0; PIPT_on = po0;
-        i = pipIdx(sc); if (i >= 0) { PIPS[i].tk = L; PIPS[i].ntk = nL; } else { for (int q = 0; q < nL; q++) L[q]->dead = 1; free(L); }
+        i = pipIdx(sc); if (i >= 0) { Pip *q = &PIPS[i]; if (nL) { q->tk = jb_realloc(q->tk, sizeof(Tk *) * (q->ntk + nL)); memcpy(q->tk + q->ntk, L, sizeof(Tk *) * nL); q->ntk += nL; } free(L); } else { for (int q = 0; q < nL; q++) L[q]->dead = 1; free(L); }
     }
     redraw(); physStart(); return S_OK;
 }

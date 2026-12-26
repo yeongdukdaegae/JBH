@@ -62,7 +62,7 @@ static void plBundledL(void) {
         int seen = plInListL(seenL, e->d_name), have = !stat(dst, &st);
         if (!seen) {
             if (!have) { cpTree(src, dst); logf_("[jbdev] 공식 플러그인을 넣었습니다: %s", e->d_name);
-                if (!strcmp(e->d_name, "git")) { char lp[4200]; cfgPath(lp, sizeof lp, "plugins.txt"); char *l = slurp(lp, NULL); if (!plInListL(l, "git")) { FILE *f = fopen(lp, "a"); if (f) { fputs("git\n", f); fclose(f); } } free(l); } }
+                if (!strcmp(e->d_name, "git") || !strcmp(e->d_name, "guide")) { char lp[4200]; cfgPath(lp, sizeof lp, "plugins.txt"); char *l = slurp(lp, NULL); if (!plInListL(l, e->d_name)) { FILE *f = fopen(lp, "a"); if (f) { fprintf(f, "%s\n", e->d_name); fclose(f); } } free(l); } }
             if (!rf) rf = fopen(rec, "a"); if (rf) fprintf(rf, "%s\n", e->d_name);
         } else if (have) cpTree(src, dst);   /* 새 판 */
     }

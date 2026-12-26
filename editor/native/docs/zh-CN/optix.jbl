@@ -23,6 +23,7 @@
 //   opx.setRefraction(false, "lens"); 开关真实透明物体的光线折射 (关 = 像折射率 1 一样直线穿过 · 透明 · 反射保留) — id 为 "" 时应用于全部 (同时清除各物体单独的设定) · 默认开
 //                                   透明物体的透明度 (oje.setObjAlpha) = 雾化程度: 越低越清晰 · 越高越模糊发雾 (透镜例: 12 = 清晰 · 70 = 略模糊)
 //   opx.setBloom(true);            泛光 — 明亮处向四周晕开发光 (GPU 绘制 · EXE · HTML · 默认 0)
+//   opx.setGodRay(1);              光束 — 从窗户 · 树间射入的阳光在空气中可见 (0 = 关 · 1 = 普通 · 越大越浓) · 跟随太阳阴影, 因此会一并打开 opx.setShadow · GPU 绘制 · EXE · HTML
 //   opx.setAO(true);               环境光遮蔽 — 角落 · 缝隙 · 接触处变暗 (屏幕空间 AO · GPU 绘制 EXE · 默认 0)
 //   opx.setShadow(true);           太阳阴影 — 沿 oje.setLight 方向 (光来自的一侧) 的阴影贴图投下物体 · 树 · 地形的影子 (GPU 绘制 EXE · HTML · 默认 0 · 画面前方约 90 m · 近处用更细的贴图)
 //   opx.setShadowLevel(3);          太阳阴影质量 — 1 近处 · 远处两张 (默认) · 2 按距离分三张 (约 360 m) · 3 再加扩散 (接触处清晰、遮挡物越远边缘越柔和 · 也用于下面的灯光阴影) · opx.setShadow(true) 时可见 · GPU 绘制 EXE · HTML
