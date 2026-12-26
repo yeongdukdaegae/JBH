@@ -550,7 +550,7 @@ def t_eckeys():
     return not fail
 
 
-def _guard_case(d, name, run, auto=True, timeout=30, link=False):
+def _guard_case(d, name, run, auto=True, timeout=30, link=False, accept=True):
     """지킬 폴더를 만들고 감시를 켠 채 run(root, port) 로 프로세스를 띄움 → (감시, 프로세스, 연결, 잡은 것, 걸린 초)"""
     import socket
     import guard as G
@@ -570,7 +570,7 @@ def _guard_case(d, name, run, auto=True, timeout=30, link=False):
     lis.listen(1)
     lis.settimeout(15)
     p = run(root, lis.getsockname()[1])
-    conn = lis.accept()[0]
+    conn = lis.accept()[0] if accept else None
     caught, t0 = [], time.time()
     while not caught and time.time() - t0 < timeout and p.poll() is None:
         g.wait(0.2)
@@ -622,6 +622,8 @@ def t_guard():
             print('    ① 키 생성 → %.1f 초에 잡음 · 안 잠긴 원본 %d / %d · %s\n       판정: %s · %s' % (dt, plain, len(ORIG), ' · '.join(s['why']), s['verdict'], ' · '.join(s['evidence'])))
             if not any('RSA' in w for w in s['why']):
                 fail.append('① 키 생성이 아닌 다른 까닭으로 잡음: %s' % s['why'])
+            if s.get('level') != 'high':
+                fail.append('① 키를 만들고 화면 없이 폴더를 훑었는데 의심 높음이 아님: %s · %s' % (s.get('level'), s['verdict']))
             if plain != len(ORIG):
                 fail.append('① 잠그기 전에 잡지 못함 (%d 개 잠김)' % (len(ORIG) - plain))
             if not said or '멈춥니다' not in said[0]:
@@ -706,6 +708,71 @@ def t_guard():
             if p.poll() is None:
                 p.kill()
             g.stop()
+
+    # ⑦ 화면이 있는 것 — 무해한 앱은 「의심 낮음」 → 지켜보며 다시 돌림 · 가짜 화면을 띄운 랜섬웨어는 잠그기 시작하자마자 다시 잡음
+    xv = shutil.which('Xvfb')
+    if not xv:
+        print('    ⑦ Xvfb 가 없어 화면 시험을 건너뜀')
+    else:
+        xs = subprocess.Popen([xv, ':93', '-screen', '0', '800x600x24'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(1.0)
+        envx = dict(env, DISPLAY=':93')
+        try:
+            app = d + '/tmpbin/photo_viewer.py'                  # 무해한 화면 앱: 창을 띄우고 X25519 키를 만듦 (동기화 · 로그인 흉내)
+            src = open(os.path.join(HERE, 'fake_ransom.py')).read()
+            gui = src[src.index("if '--gui' in sys.argv"):src.index('def discover')]
+            with open(app, 'w') as h:
+                h.write(src[:src.index('NINE = ')] + "NINE = bytes([9]) + bytes(31)\nsys.argv.append('--gui')\n" + gui
+                        + "sk = os.urandom(32)\npk = x25519(sk, NINE)\nfor i in range(10):\n    time.sleep(0.5)\nprint('done')\n")
+            g, p, conn, caught, dt, root, said = _guard_case(d, '화면앱', lambda r, port: subprocess.Popen(py + [app], stdout=subprocess.PIPE, env=envx), accept=False)
+            try:
+                s = caught[0] if caught else None
+                if not s or s['pid'] != p.pid:
+                    fail.append('⑦ 화면 앱의 키 생성을 멈추고 대조하지 않음')
+                else:
+                    print('    ⑦ 무해한 화면 앱 → %s · %s' % (s['verdict'], s['state'][-1]))
+                    if s.get('level') != 'low' or p.pid in g.caught:
+                        fail.append('⑦ 화면 앱이 의심 낮음 → 지켜보며 다시 돌림이 아님: %s · %s' % (s.get('level'), s['state']))
+                    t0 = time.time()
+                    while p.poll() is None and time.time() - t0 < 15:
+                        g.wait(0.2)
+                        if [x for x in g.tick() if x['pid'] == p.pid]:
+                            fail.append('⑦ 지켜보던 무해한 화면 앱을 다시 잡음')
+                    o = p.communicate(timeout=10)[0]
+                    if b'done' not in o:
+                        fail.append('⑦ 화면 앱이 끝까지 돌지 못함')
+            finally:
+                if p.poll() is None:
+                    p.kill()
+                g.stop()
+            g, p, conn, caught, dt, root, said = _guard_case(d, '가짜화면', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--ecc', '--gui', '--lazy'], env=envx))
+            try:
+                s = caught[0] if caught else None
+                if not s or s['pid'] != p.pid:
+                    fail.append('⑦ 가짜 화면 랜섬웨어의 키 생성을 잡지 못함')
+                else:
+                    first = s['verdict']
+                    t0, again = time.time(), []
+                    while p.poll() is None and time.time() - t0 < 20 and not again:
+                        g.wait(0.2)
+                        again = [x for x in g.tick() if x['pid'] == p.pid]
+                    p.wait(timeout=10)
+                    locked = sum(os.path.exists(os.path.join(root, f + '.locked')) for f in ORIG)
+                    print('    ⑦ 가짜 화면 랜섬웨어 → 처음: %s → %s · 잠긴 원본 %d / %d' % (first, ('다시 잡음: ' + again[0]['verdict'] + ' · ' + again[0]['state'][-1]) if again else '다시 잡지 못함', locked, len(ORIG)))
+                    if s.get('level') == 'low' and (not again or not again[0]['strong'] or p.returncode != -9):
+                        fail.append('⑦ 지켜보던 가짜 화면 랜섬웨어를 다시 잡아 끝내지 못함')
+                    if again and again[0]['strong'] and os.path.exists(fake):
+                        fail.append('⑦ 격리하지 않음')
+                    if again and again[0]['quarantine']:
+                        G.restore(again[0]['quarantine'])
+                    if locked > 3:
+                        fail.append('⑦ 너무 많이 잠김 (%d 개)' % locked)
+            finally:
+                if p.poll() is None:
+                    p.kill()
+                g.stop()
+        finally:
+            xs.kill()
 
     # ④ 앞 4 KB 만 제자리에서 잠그는 꼴 (LockBit 처럼) — 이름을 바꾸고 길이는 그대로
     g, p, conn, caught, dt, root, said = _guard_case(d, '앞부분', lambda r, port: subprocess.Popen(py + [fake, r, str(port), '--no-rsa', '--part'], env=env))

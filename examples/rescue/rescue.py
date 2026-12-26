@@ -104,11 +104,14 @@ def _guard(o):
                 print('    한 일: %s' % ' · '.join(s['state']))
                 if s['dump']:
                     print('    복구: rescue.py recover <당한 폴더> --out <새 폴더> --memdump "%s"' % s['dump'])
-                if o.yes and s['strong']:
-                    continue                                    # 이미 끝내고 격리함
-                q = input('    [k] 끝내고 격리 · [r] 잘못 잡음 — 다시 돌림 · [t] 다시 돌리고 앞으로 믿음 · [Enter] 멈춘 채로 둠 > ').strip().lower()
+                if o.yes and (s['strong'] or s['pid'] in g.watching):
+                    continue                                    # 이미 끝내고 격리함 · 의심 낮음이라 지켜보며 다시 돌림
+                q = input('    [k] 끝내고 격리 · [w] 지켜보며 다시 돌림 · [r] 잘못 잡음 — 다시 돌림 · [t] 다시 돌리고 앞으로 믿음 · [Enter] 멈춘 채로 둠 > ').strip().lower()
                 if q == 'k':
                     print('    ' + ' · '.join(g.finish(s['pid'])['state'][-2:]))
+                elif q == 'w':
+                    g.release(s['pid'], watch=True)
+                    print('    지켜보며 다시 돌림 — 파일 형식을 지우거나 미끼를 건드리면 바로 다시 멈춤')
                 elif q in ('r', 't'):
                     g.release(s['pid'], trust=q == 't')
                     print('    다시 돌림' + (' · 앞으로 믿음 (믿는-프로그램.txt)' if q == 't' else ''))

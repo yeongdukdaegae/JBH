@@ -265,7 +265,7 @@ def g_view(n: int) -> list:
         mode = g.mode + (' · ' + g.alarm if g.alarm else '')
     rows = []
     for s in cs[-n:]:
-        done = '끝내고 격리함' if s['quarantine'] else '끝냄' if '끝냄' in s['state'] else '멈춘 채 기다림'
+        done = '끝내고 격리함' if s['quarantine'] else '끝냄' if '끝냄' in s['state'] else '지켜보며 돌림' if s['pid'] in _G['g'].watching else '멈춘 채 기다림'
         lv = s.get('level', 'mid')
         rows.append(['%s (pid %d)' % (_fit(s['name'], 18), s['pid']), {'sure': '랜섬웨어로 보임', 'high': '의심 높음', 'low': '의심 낮음'}.get(lv, '의심 — 확인'),
                      {'sure': '#ff5d6c', 'high': '#ff9a5c', 'low': '#8fb3d9'}.get(lv, '#ffd166'), _fit(' · '.join(s['why']), 70), done])
@@ -318,6 +318,18 @@ def g_release() -> str:
     _G['g'].release(s['pid'], trust=True)
     _G['sel'] = 0
     return '다시 돌렸습니다 — pid %d · 앞으로 이 프로그램은 믿습니다 (덤프 · 격리 폴더의 믿는-프로그램.txt)' % s['pid']
+
+
+def g_watch() -> str:
+    cs = _caught()
+    if not cs:
+        return '잡은 것이 없습니다'
+    s = cs[_G['sel']]
+    if '끝냄' in s['state'] or s['pid'] not in _G['g'].caught:
+        return '이미 끝냈거나 다시 돌린 것입니다'
+    _G['g'].release(s['pid'], watch=True)
+    s['state'].append('지켜보며 다시 돌림')
+    return '지켜보며 다시 돌립니다 — 파일 형식을 지우거나 미끼를 건드리면 바로 다시 멈춥니다'
 
 
 def g_use() -> str:

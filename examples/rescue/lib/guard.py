@@ -3,7 +3,7 @@
 
   극절전: 가장 낮은 우선순위 (nice 19 · 입출력 idle / Windows 백그라운드 모드). 평소에는 잠들어 있다가
           리눅스는 커널 파일 알림 (fanotify) 이 오면 깸 — 누가 썼는지 (pid) 커널이 알려 줌. 프로세스 목록은 1 초에 한 번.
-  키 생성 발각: 새로 뜬 낯선 프로세스 (설치된 프로그램 자리 밖) 의 메모리를 처음 1 분 동안 몇 번 살펴
+  키 생성 발각: 새로 뜬 낯선 프로세스 (설치된 프로그램 자리 밖) 의 메모리를 처음 1 분 동안 몇 번 · 지킬 폴더를 훑기 시작할 때 바로 살펴
           RSA 개인키 구조 (CryptoAPI · CNG 묶음 · DER · PEM — p × q = n 까지 맞춰 봄) 나 AES 키 펼침표가 생겼는지 봄.
           AES 키만으로는 잡지 않음 (브라우저도 늘 만듦) — 지킬 폴더에 쓰기 시작했을 때만.
   대조: 미끼 · 그 프로세스가 쓴 파일 (난수처럼 바뀜 · 새 확장자 · 몸값 글) · 수상한 명령줄 · 알려진 표식 · 연결한 곳.
@@ -37,6 +37,9 @@ IOC = [(re.compile(p, re.I), w) for p, w in (
 INTERP = {'python', 'python3', 'pythonw', 'node', 'perl', 'ruby', 'php', 'java', 'javaw', 'bash', 'sh', 'dash', 'zsh',
           'powershell', 'pwsh', 'wscript', 'cscript', 'mshta', 'cmd', 'rundll32', 'regsvr32'}
 SCRIPT = ('.py', '.pyw', '.js', '.jse', '.vbs', '.vbe', '.wsf', '.ps1', '.bat', '.cmd', '.hta', '.jar', '.pl', '.rb', '.php', '.sh', '.dll', '.exe', '.scr')
+LAUNCHERS = {'winword', 'excel', 'powerpnt', 'outlook', 'acrord32', 'acrobat', 'hwp', 'chrome', 'msedge', 'firefox', 'whale', 'wscript',
+             'cscript', 'mshta', 'powershell', 'pwsh', 'cmd', 'rundll32', 'regsvr32', 'soffice', 'thunderbird', 'evince', 'okular'}
+TOR_PORTS = {9001, 9030, 9050, 9051, 9150}
 MAGIC = b'RESCUE-QUARANTINE 1\n'          # 격리 파일 머리 — 그 뒤 메타 (JSON 한 줄) · 바이트를 뒤집은 본문 (실행 안 됨)
 
 
@@ -192,7 +195,7 @@ class _Linux:
                 ln, _, _, _, mask, efd, pid = struct.unpack_from('<IBBHQii', b, i)
                 if efd >= 0:
                     try:
-                        out.append((pid, os.readlink('/proc/self/fd/%d' % efd), bool(mask & 0x40000000)))
+                        out.append((pid, os.readlink('/proc/self/fd/%d' % efd), bool(mask & 0x20)))      # '열림' 은 디렉터리에만 걸어 둠 (커널이 ONDIR 비트를 늘 붙이지는 않음)
                     except OSError:
                         pass
                     os.close(efd)
@@ -661,7 +664,7 @@ class Guard:
         except OSError:
             pass
         self.index, self.kinds, self._walk, self._walked = {}, {}, None, 0.0    # 지킬 폴더 파일의 원래 형식 (켤 때 조금씩 훑음)
-        self.told, self.listed = set(), {}
+        self.told, self.listed, self.watching = set(), {}, {}
 
     def log(self, what, **kw):
         e = dict(time=time.strftime('%H:%M:%S'), what=what, **kw)
@@ -706,6 +709,19 @@ class Guard:
             os.close(self.fan)
             self.fan = None
         self.log('끝')
+
+    def _drain(self):
+        """커널 알림을 비움 → 새로 쓴 [(pid, 경로)] · 디렉터리 열기는 훑기로 적음"""
+        out = []
+        for pid, path, isdir in self.os.events(self.fan) if self.fan is not None else []:
+            if pid in self.me or not self._inside(path):
+                continue
+            if isdir:                                          # 지킬 폴더 안 디렉터리 목록을 읽음 (훑기)
+                self.listed.setdefault(pid, set()).add(path)
+            else:
+                self.wrote.setdefault(pid, []).append(path)
+                out.append((pid, path))
+        return out
 
     def _trusted(self, t, _memo={}):
         if t not in self.trust:
@@ -835,15 +851,15 @@ class Guard:
         """한 번 살핌 → 새로 잡은 것 [dict] (없으면 [])"""
         now, why = time.time(), {}
         self._index_step()
-        for pid, path, isdir in self.os.events(self.fan) if self.fan is not None else []:
-            if pid in self.me or not self._inside(path):
-                continue
-            if isdir:                                          # 지킬 폴더 안 디렉터리 목록을 읽음 (훑기)
-                self.listed.setdefault(pid, set()).add(path)
-            else:
-                self.wrote.setdefault(pid, []).append(path)
-                if path in self.baits:
-                    why.setdefault(pid, []).append('미끼를 바꿈 (%s)' % os.path.basename(path))
+        for pid, path in self._drain():
+            if path in self.baits:
+                why.setdefault(pid, []).append('미끼를 바꿈 (%s)' % os.path.basename(path))
+        for pid in list(self.watching):                         # 의심 낮음이라 지켜보며 다시 돌린 것 — 형식을 하나라도 지우면 바로
+            if pid not in self.caught:
+                gone = self.destroyed(pid)
+                if gone:
+                    why.setdefault(pid, []).append('지켜보던 중 파일 형식을 지움 (%s)' % os.path.basename(gone[0][0]))
+                    del self.watching[pid]
         hit = self._touched()
         procs = None
         if now - self.t_list >= 1.0 or hit or why:
@@ -872,8 +888,11 @@ class Guard:
                 continue
             busy = len(self.wrote.get(pid, ())) >= 3
             due = info['done'] < len(self.AGES) and now - info['start'] >= self.AGES[info['done']]
-            if not (due or (busy and now - info.get('t', 0) > 2)):
+            nd = len(self.listed.get(pid, ()))                 # 지킬 폴더를 새로 훑기 시작함 — 잠그기 직전이므로 바로 살핌
+            scan = nd > info.get('nd', 0) and now - info.get('t', 0) > 0.5
+            if not (due or scan or (busy and now - info.get('t', 0) > 2)):
                 continue
+            info['nd'] = nd
             info['done'] += due
             info['t'] = now
             k = self.keys(pid)
@@ -948,7 +967,8 @@ class Guard:
         """안내 → 멈춤 (자식까지) → 연결 끊기 · 차단 → 메모리 뜨기 → 대조"""
         d = procs[pid]
         s = dict(pid=pid, name=d['name'], exe=d['exe'], target=self._target(d), cmd=' '.join(d['cmd'])[:300], why=list(dict.fromkeys(why)),
-                 state=[], dump='', quarantine='', verdict='', evidence=[], strong=False, kids=[])
+                 state=[], dump='', quarantine='', verdict='', evidence=[], strong=False, kids=[],
+                 parent=procs.get(d['ppid'], {}).get('name', ''), start=d['start'])
         self.caught[pid] = s
         self.notify('⚠ 랜섬웨어로 의심되는 프로세스를 멈춥니다: %s (pid %d) — %s' % (s['name'], pid, ' · '.join(s['why'])))
         s['kids'] = [p for p in procs if procs[p]['ppid'] == pid and p not in self.me]
@@ -965,7 +985,7 @@ class Guard:
         if self.isolate_on:
             s['state'].append(self.os.isolate(True)[1])
         try:
-            dp = os.path.join(self.out, '덤프', '%d-%s.dmp' % (pid, re.sub(r'[^\w.-]', '_', s['name'])[:40]))
+            dp = os.path.join(self.out, '덤프', '%d-%s-%s.dmp' % (pid, re.sub(r'[^\w.-]', '_', s['name'])[:40], time.strftime('%H%M%S')))
             os.makedirs(os.path.dirname(dp), exist_ok=True)
             n = self.os.dump(pid, dp)
             s['dump'] = dp
@@ -977,12 +997,17 @@ class Guard:
         self.notify('%s — %s' % (s['verdict'], ' · '.join(s['evidence'][:4])))
         if self.auto and s['strong']:
             self.finish(pid)
+        elif self.auto and s['level'] == 'low':                 # 의심 낮음: 메모리는 떠 두었으니 지켜보며 다시 돌림
+            self.release(pid, watch=True)
+            s['state'].append('의심 낮음 — 지켜보며 다시 돌림 (형식을 지우면 바로 다시 멈춤)')
+            self.notify('의심 낮음이라 지켜보며 다시 돌립니다: %s (pid %d)' % (s['name'], pid))
         return s
 
     def verify(self, s):
         """대조 — 멈춘 뒤 근거를 맞춰 봄 → s['verdict'] · s['evidence'] · s['strong']"""
         import families
         import rsakey
+        self._drain()                                           # 멈추기 직전까지의 알림 (훑기 · 쓰기) 도 넣음
         ev, strong, pid = [], False, s['pid']
         mine = self.wrote.get(pid, [])
         baits = [b for b in self.baits if any(w == b or w.startswith(b + '.') for w in mine)] or (self._touched() if self.fan is None else [])
@@ -1046,21 +1071,31 @@ class Guard:
         # 그 밖에 하는 일 — 키만 만들고 다른 일이 없나, 화면 · 연결이 있는 앱인가 (높낮이만 · 이것만으로 풀어 주지는 않음)
         pf = self.os.profile(pid)
         dirs = len(self.listed.get(pid, ()))
-        age = time.time() - (self.seen.get(pid, {}).get('start') or time.time())
-        s['profile'] = dict(pf, dirs=dirs, conns=len(s['conns']), age=age)
-        ev.append('하는 일: %s · 연결 %d 개 · 지킬 폴더 %d 곳을 훑음 · CPU %.1f 초%s' % (
-            '화면 있음 (%s)' % pf['window'] if pf['window'] else '화면 없음', len(s['conns']), dirs, pf['cpu'], ' · 뜬 지 %d 초' % age if age else ''))
+        age = time.time() - s['start'] if s.get('start') else 0
+        ports = {int(c.rsplit(':', 1)[1]) for c in s['conns'] if c.rsplit(':', 1)[1].isdigit()}
+        par = re.sub(r'(\.exe)?$', '', (s.get('parent') or '').lower())
+        score, up, down = 0, [], []
+        for cond, w, word in ((not pf['window'], 1, '화면 없음'), (dirs >= 2, 2, '지킬 폴더 %d 곳을 훑음' % dirs),
+                              (_risky_place(s['target']), 1, '임시 · 내려받기 폴더에서 돎'), (par in LAUNCHERS, 1, '%s 에서 실행됨' % s.get('parent')),
+                              (bool(ports & TOR_PORTS), 1, 'Tor 쪽 포트로 연결')):
+            if cond:
+                score += w
+                up.append(word)
+        for cond, w, word in ((bool(pf['window']), 2, '화면 있음 (%s)' % pf['window']), (age > 600, 1, '오래 돌던 것 (%d 분)' % (age // 60))):
+            if cond:
+                score -= w
+                down.append(word)
+        s['profile'] = dict(pf, dirs=dirs, conns=len(s['conns']), age=age, score=score)
+        ev.append('하는 일: %s · 연결 %d 개 · CPU %.1f 초%s' % (' · '.join(up + down) or '특별한 것 없음', len(s['conns']), pf['cpu'], ' · 뜬 지 %d 초' % age if age else ''))
         s['evidence'], s['strong'] = ev, strong
         if strong:
             s['level'], s['verdict'] = 'sure', '랜섬웨어로 보임'
-        elif dirs >= 2 and not pf['window']:
-            s['level'], s['verdict'] = 'high', '의심 높음 — 키를 만들고 화면 없이 폴더를 훑음'
-        elif pf['window']:
-            s['level'], s['verdict'] = 'low', '의심 낮음 — 화면이 있는 프로그램 (정상 앱일 수 있음 · 확인해 주세요)'
-        elif not s['conns'] and pf['cpu'] < 5:
-            s['level'], s['verdict'] = 'mid', '의심 — 화면도 연결도 없이 키만 만듦 (확인해 주세요)'
+        elif score >= 3:
+            s['level'], s['verdict'] = 'high', '의심 높음 — ' + ' · '.join(up)
+        elif score <= 0:
+            s['level'], s['verdict'] = 'low', '의심 낮음 — ' + (' · '.join(down) or '수상한 일이 없음') + ' (정상 앱일 수 있음)'
         else:
-            s['level'], s['verdict'] = 'mid', '의심 — 대조 근거가 모자람 (확인해 주세요)'
+            s['level'], s['verdict'] = 'mid', '의심 — ' + (' · '.join(up) or '대조 근거가 모자람') + ' (확인해 주세요)'
 
     def finish(self, pid):
         """끝내고 실행 파일 (또는 스크립트) 을 격리"""
@@ -1083,9 +1118,13 @@ class Guard:
         self.log('끝냄', pid=pid, state=s['state'][-2:], quarantine=s['quarantine'])
         return s
 
-    def release(self, pid, trust=False):
-        """잘못 잡았을 때 — 다시 돌리고 차단을 품 · trust 면 그 프로그램을 앞으로 믿음 (믿는-프로그램.txt)"""
+    def release(self, pid, trust=False, watch=False):
+        """잘못 잡았을 때 — 다시 돌리고 차단을 품 · trust 면 그 프로그램을 앞으로 믿음 (믿는-프로그램.txt)
+           watch 면 지켜보며 돌림: 파일 형식을 하나라도 지우거나 미끼를 건드리면 바로 다시 멈춤"""
         s = self.caught.pop(pid)
+        if watch:
+            self.watching[pid] = time.time()
+            self.wrote.pop(pid, None)                           # 지금부터 쓰는 것만 봄
         if trust and s['target'] and os.path.isfile(s['target']):
             self.trust[s['target']] = _sha256(s['target'])
             with open(os.path.join(self.out, '믿는-프로그램.txt'), 'a', encoding='utf-8') as h:
@@ -1098,5 +1137,5 @@ class Guard:
         self.os.unblock(s['exe'])
         self.seen.pop(pid, None)
         self.wrote.pop(pid, None)
-        self.log('풀어 줌', pid=pid)
+        self.log('지켜보며 다시 돌림' if watch else '풀어 줌', pid=pid)
         return s

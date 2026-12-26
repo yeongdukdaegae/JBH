@@ -98,7 +98,8 @@ run {
     }
     button("gKill", -545, -78, 150, "끝내고 격리", "#b8423f");
     button("gFree", -370, -78, 180, "잘못 잡음 — 다시 돌림", "#4a5160");
-    button("gUse", -165, -78, 210, "이 메모리로 복구하러 가기", "#7a4fc0");
+    button("gWatch", -150, -78, 190, "지켜보며 다시 돌림", "#3f6f8f");
+    button("gUse", 60, -78, 210, "이 메모리로 복구하러 가기", "#7a4fc0");
     // ── 근거 · 한 일 ──
     dis.setObject([0, -205], "dPanel", [1250, 190], "#22262e");
     dis.setObjLayer("dPanel", -1);
@@ -140,6 +141,7 @@ run {
         }
         if [can.obj.gKill.IsButtonClicked]{ tell(app.g_finish(), "#ffd166"); show(); }
         if [can.obj.gFree.IsButtonClicked]{ tell(app.g_release(), "#ffd166"); show(); }
+        if [can.obj.gWatch.IsButtonClicked]{ tell(app.g_watch(), "#8fb3d9"); show(); }
         if [can.obj.gUse.IsButtonClicked]{
             string e2 = app.g_use();
             if [e2 == ""]{ can.sendtoScene("main"); }
