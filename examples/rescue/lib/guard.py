@@ -171,10 +171,16 @@ class _Linux:
             if libc.fanotify_mark(fd, 0x1 | 0x10, 0x8, -100, f.encode()) < 0:                  # ADD · MOUNT · CLOSE_WRITE
                 os.close(fd)
                 return None
+        n = 0                                       # 폴더 훑기: 지킬 폴더 안 디렉터리마다 '열림' (목록 읽기) 알림 — 4000 곳까지
+        for f in folders:
+            for d, dirs, _ in os.walk(f):
+                if n >= 4000:
+                    break
+                n += libc.fanotify_mark(fd, 0x1, 0x20 | 0x40000000, -100, d.encode()) == 0     # ADD · OPEN | ONDIR
         return fd
 
     def events(self, fd):
-        """→ [(pid, 경로)]"""
+        """→ [(pid, 경로, 디렉터리를 열었나)]"""
         out = []
         while True:
             try:
@@ -183,14 +189,32 @@ class _Linux:
                 return out
             i = 0
             while i + 24 <= len(b):
-                ln, _, _, _, _, efd, pid = struct.unpack_from('<IBBHQii', b, i)
+                ln, _, _, _, mask, efd, pid = struct.unpack_from('<IBBHQii', b, i)
                 if efd >= 0:
                     try:
-                        out.append((pid, os.readlink('/proc/self/fd/%d' % efd)))
+                        out.append((pid, os.readlink('/proc/self/fd/%d' % efd), bool(mask & 0x40000000)))
                     except OSError:
                         pass
                     os.close(efd)
                 i += ln or 24
+
+    def profile(self, pid):
+        """그 프로세스가 하는 다른 일 → {window, cpu, threads} — 화면 라이브러리 (X11 · Wayland · GTK · Qt · SDL) 를 올렸나 · 쓴 CPU 초 · 스레드 수"""
+        gui = ''
+        try:
+            with open('/proc/%d/maps' % pid) as h:
+                for line in h:
+                    m = re.search(r'lib(X11|xcb|wayland-client|gtk-[34]|Qt\dGui|Qt6Gui|SDL2)[^/]*\.so', line)
+                    if m:
+                        gui = m.group(1)
+                        break
+            st = open('/proc/%d/stat' % pid).read()
+            rest = st[st.rindex(')') + 2:].split()
+            cpu = (int(rest[11]) + int(rest[12])) / self.tick
+            threads = int(rest[17])
+        except (OSError, ValueError, IndexError):
+            return dict(window='', cpu=0.0, threads=0)
+        return dict(window=gui, cpu=cpu, threads=threads)
 
     def sockets(self, pid):
         """그 프로세스의 TCP 연결 → [(내 주소, 상대 주소)]"""
@@ -342,6 +366,30 @@ class _Windows:      # 시험하지 못함 — 관리자 권한 필요
 
     def events(self, fd):
         return []
+
+    def profile(self, pid):
+        """보이는 창이 있나 (EnumWindows) · CPU 초"""
+        c, W = self.c, self.W
+        u32, found = c.WinDLL('user32'), []
+        proto = c.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+
+        def each(h, _):
+            p = W.DWORD()
+            u32.GetWindowThreadProcessId(h, c.byref(p))
+            if p.value == pid and u32.IsWindowVisible(h):
+                found.append(h)
+            return True
+        u32.EnumWindows(proto(each), 0)
+        cpu = 0.0
+        try:
+            h = self._open(pid, 0x1000)
+            t = [W.FILETIME() for _ in range(4)]
+            if self.k32.GetProcessTimes(h, *[c.byref(x) for x in t]):
+                cpu = sum((x.dwHighDateTime << 32 | x.dwLowDateTime) for x in t[2:]) / 1e7
+            self.k32.CloseHandle(h)
+        except OSError:
+            pass
+        return dict(window='창 %d 개' % len(found) if found else '', cpu=cpu, threads=0)
 
     def sockets(self, pid):
         try:
@@ -613,7 +661,7 @@ class Guard:
         except OSError:
             pass
         self.index, self.kinds, self._walk, self._walked = {}, {}, None, 0.0    # 지킬 폴더 파일의 원래 형식 (켤 때 조금씩 훑음)
-        self.told = set()
+        self.told, self.listed = set(), {}
 
     def log(self, what, **kw):
         e = dict(time=time.strftime('%H:%M:%S'), what=what, **kw)
@@ -787,8 +835,12 @@ class Guard:
         """한 번 살핌 → 새로 잡은 것 [dict] (없으면 [])"""
         now, why = time.time(), {}
         self._index_step()
-        for pid, path in self.os.events(self.fan) if self.fan is not None else []:
-            if pid not in self.me and self._inside(path):
+        for pid, path, isdir in self.os.events(self.fan) if self.fan is not None else []:
+            if pid in self.me or not self._inside(path):
+                continue
+            if isdir:                                          # 지킬 폴더 안 디렉터리 목록을 읽음 (훑기)
+                self.listed.setdefault(pid, set()).add(path)
+            else:
                 self.wrote.setdefault(pid, []).append(path)
                 if path in self.baits:
                     why.setdefault(pid, []).append('미끼를 바꿈 (%s)' % os.path.basename(path))
@@ -991,8 +1043,24 @@ class Guard:
             ev.append('연결한 곳: ' + ', '.join(c.split(' → ')[1] for c in s['conns'][:3]))
         if _risky_place(s['target']):
             ev.append('임시 · 내려받기 폴더에서 돎 (%s)' % s['target'])
+        # 그 밖에 하는 일 — 키만 만들고 다른 일이 없나, 화면 · 연결이 있는 앱인가 (높낮이만 · 이것만으로 풀어 주지는 않음)
+        pf = self.os.profile(pid)
+        dirs = len(self.listed.get(pid, ()))
+        age = time.time() - (self.seen.get(pid, {}).get('start') or time.time())
+        s['profile'] = dict(pf, dirs=dirs, conns=len(s['conns']), age=age)
+        ev.append('하는 일: %s · 연결 %d 개 · 지킬 폴더 %d 곳을 훑음 · CPU %.1f 초%s' % (
+            '화면 있음 (%s)' % pf['window'] if pf['window'] else '화면 없음', len(s['conns']), dirs, pf['cpu'], ' · 뜬 지 %d 초' % age if age else ''))
         s['evidence'], s['strong'] = ev, strong
-        s['verdict'] = '랜섬웨어로 보임' if strong else '의심 — 대조 근거가 모자람 (확인해 주세요)'
+        if strong:
+            s['level'], s['verdict'] = 'sure', '랜섬웨어로 보임'
+        elif dirs >= 2 and not pf['window']:
+            s['level'], s['verdict'] = 'high', '의심 높음 — 키를 만들고 화면 없이 폴더를 훑음'
+        elif pf['window']:
+            s['level'], s['verdict'] = 'low', '의심 낮음 — 화면이 있는 프로그램 (정상 앱일 수 있음 · 확인해 주세요)'
+        elif not s['conns'] and pf['cpu'] < 5:
+            s['level'], s['verdict'] = 'mid', '의심 — 화면도 연결도 없이 키만 만듦 (확인해 주세요)'
+        else:
+            s['level'], s['verdict'] = 'mid', '의심 — 대조 근거가 모자람 (확인해 주세요)'
 
     def finish(self, pid):
         """끝내고 실행 파일 (또는 스크립트) 을 격리"""

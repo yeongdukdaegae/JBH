@@ -266,8 +266,9 @@ def g_view(n: int) -> list:
     rows = []
     for s in cs[-n:]:
         done = '끝내고 격리함' if s['quarantine'] else '끝냄' if '끝냄' in s['state'] else '멈춘 채 기다림'
-        rows.append(['%s (pid %d)' % (_fit(s['name'], 18), s['pid']), s['verdict'] if s['strong'] else '의심 — 확인해 주세요',
-                     '#ff5d6c' if s['strong'] else '#ffd166', _fit(' · '.join(s['why']), 70), done])
+        lv = s.get('level', 'mid')
+        rows.append(['%s (pid %d)' % (_fit(s['name'], 18), s['pid']), {'sure': '랜섬웨어로 보임', 'high': '의심 높음', 'low': '의심 낮음'}.get(lv, '의심 — 확인'),
+                     {'sure': '#ff5d6c', 'high': '#ff9a5c', 'low': '#8fb3d9'}.get(lv, '#ffd166'), _fit(' · '.join(s['why']), 70), done])
     rows += [['', '', '#1b1e24', '', '']] * (n - len(rows))
     off = max(0, len(cs) - n)
     return [st, _fit(mode, 120), rows, _G['sel'] - off + 1 if cs else 0]
