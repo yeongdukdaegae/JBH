@@ -109,6 +109,8 @@ void *jwx_src(const char *path, Node *c); int jwx_getc(void *r); int jwx_peek(vo
 JwOut *jwx_wopen(const char *path, JwDoc *like, Node *a); void jwx_wput(JwOut *o, JwDoc *d); int jwx_wend(JwOut *o, int last);
 int nup_stmt(Node *c, Env *env, int *st);   /* Use NeuronPlus call nup; (nplus.c) */
 Value nup_query(Node *e, Env *env);
+int npp_stmt(Node *c, Env *env, int *st);   /* Use NeuronPP call npp; (text/write.c · nplus.c 가 포함) */
+Value npp_query(Node *e, Env *env);
 int store_stmt(Node *c, Env *env, int *st);   /* Use Store call db; (store.c) */
 Value store_query(Node *e, Env *env);
 int nn_stmt(Node *c, Env *env, int *st);   /* Use Neuron call nn; (neuron.c) */

@@ -1,0 +1,70 @@
+// NeuronPP — 造句内置库 (0.11.1) (只读说明书) · 读大量文字后写出新句子 · 目前只支持英语
+//   Use NeuronPP call npp;
+//
+// ── 原理 ──
+//   把句子切成词，统计"前两个词后面出现过什么" → 造句时按这个概率一个词一个词地接下去
+//   它不懂意思 — 只模仿读过的文字的写法 (连错字也学) · 不能对话、回答问题或写长故事
+//   不会原样输出读过的句子 (相同就重写)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  一个新句子
+//   }
+//
+// ── 教它 ──
+//   npp.setWriter("m", "en");                     新建模型 m (已有则清空) · 读的时候跳过其他语言的句子 · 目前只有 "en"
+//   npp.addTexts("m", "a.csv", "text");           CSV 的一列 (列名或序号) · npp.addTexts("m", "a.jwst"); 文件 · npp.addTexts("m", "t"); 已载入的 JWST 文档
+//   npp.addText("m", "The chef cooked the steak.");     一段文字 (可以含多句)
+//   npp.train("m");                               学习 · 加了文字后再调用一次
+//       只用 2 ~ 40 个词的句子 · 每二十句留出一句用来测量
+//       句子少于 1,000 句时会提示 (太少时只能写出和读过的几乎一样的句子)
+//
+// ── 用三个词造句: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (动词, 作主语的词, 另一个词) → "Amodei went to Assembly."
+//       动词形式 (go → went) 和中间插入的词 (to · the · my · a …) 由模型从读过的文字中选 — 词与词之间最多两个
+//       动词写原形或过去式都可以 · 文字里从没出现过该动词的形式时返回 "" 并提示 (不会编造)
+//       生词 (Amodei · glorp) 也可以: 首字母大写当作名字的位置，否则当作罕见词的位置
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      每多写三个值就多一个分句 (最多 4 组)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.setLinks("m", "because");                 连接分句的词 (默认由模型从 "and, but, so, because, when, while" 中选)
+//   npp.setTense("m", "present");                 "past" 过去 (默认) · "present" 现在 · "any" 由模型选择
+//   npp.setFill("m", 0.6);                        插入中间词的倾向: 0 = 简短 (Boy ate pizza.) ~ 3 = 多加 · 默认 0.6
+//   npp.setFree("m", 1);                          两个词的顺序也由模型决定 (默认 0 = 先写的词作主语)
+//   npp.like("m", "glorp", "pizza");              把生词当作认识的词 (glorp 用在 pizza 出现的位置)
+//
+// ── 自由造句 ──
+//   npp.write("m")                                一个新句子 (值) · 写不出时为 ""
+//   npp.writeFrom("m", "My husband")              以这段文字开头的句子
+//   npp.nextWords("m", "the food was", 5)         后面可能出现的词 → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   把 10 个句子存入 JWST 文档 d (与 nup.split 相同的结构 → 可接着用 nup.mark · markKind)
+//   npp.isCopy("m", "The food was good.")         这句话若原样出现在读过的文字中则为 1
+//   npp.setLength("m", 3, 15);                    write 的词数 (最少 · 最多)
+//   npp.setWild("m", 1.0);                        0.1 平实 ~ 3 天马行空
+//   npp.setSeed("m", 1);                          种子相同 = 句子相同
+//   npp.setBlock("m", "damn, hell");              写出的句子里不许出现的词 ("" = 取消)
+//   npp.setCopy("m", 1);                          也允许输出和读过的相同的句子 (默认 0)
+//
+// ── 带走模型 ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      只保存统计的数 (不含读过的文字) · 游戏里只放这个文件
+//       载入的模型不能接着教 (没有文字) · 也没有 metric 的 perplexity · known
+//
+// ── 学习方式 (可省略 · 在 train 之前) ──
+//   npp.setOrder("m", 2);        看前面几个词 (1 ~ 3) · 3 稍微自然一些，但文件变大
+//   npp.setVocab("m", 20000);    记住多少个词 (按常见程度) · 减少可缩小文件
+//   npp.setGlue("m", 100);       把最常见的多少个词当作中间词 (虚词) · 文字很少时调小
+//
+// ── 效果如何 ──
+//   npp.metric("m", "perplexity")     在留出的句子上猜下一个词时的困惑度 (越小越好)
+//       "known" 留出句子中认识的词的比例 · "sentences" · "tokens" 读过的量 · "vocab" 词数 · "classes" 词的分组数
+//
+//   测得的值: 2 万条英语店铺评论 (17.5 万句 · 239 万词) → 学习 3 秒 · 内存 170 MB · 模型文件 9.6 MB · 每次 write 6 ms
+//       perplexity 80 · 写 3,000 句，与读过的句子相同的 0 句 (不拦截时 27 句)
+//       compose: 手写的 (动词, 词, 词) 24 组中语法正确的 20 句 · 两个分句的 6 组中 4 句
+//           从文字中自动抽取的 100 组中 65 句 — 给了不能作主语的词 (worst · quick …) 就会写出别扭的句子
+//       也会写出没有冠词的句子 (Boy ate pizza.) — 因为读的文字 (评论) 就是这样写的 · 调高 setFill 会减少
+//       它不看意思，所以语法正确的句子也可能讲不通 (The owner talked to the problem.)

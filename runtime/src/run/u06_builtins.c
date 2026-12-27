@@ -242,6 +242,7 @@ int jaw_call(Node *c, Env *env) {
     if (c->avm) { int st = S_OK; if (avm_stmt(c, env, &st)) return S_OK; RT(c, "advMath 에 '%s' 명령어가 없습니다", n); }   /* Use advMath call avM; (advmath.c) */
     if (c->nn) { int st = S_OK; if (nn_stmt(c, env, &st)) return S_OK; RT(c, "Neuron 에 '%s' 명령어가 없습니다", n); }   /* Use Neuron call nn; (neuron.c) */
     if (c->nup) { int st = S_OK; if (nup_stmt(c, env, &st)) return S_OK; RT(c, "NeuronPlus 에 '%s' 명령어가 없습니다", n); }   /* Use NeuronPlus call nup; (nplus.c) */
+    if (c->npp) { int st = S_OK; if (npp_stmt(c, env, &st)) return S_OK; RT(c, "NeuronPP 에 '%s' 명령어가 없습니다", n); }   /* Use NeuronPP call npp; (text/write.c) */
     if (c->page) { int st = S_OK; if (page_stmt(c, env, &st)) return S_OK; }   /* Use PageJaw call pj; */
     if (c->lm) { int st = S_OK; if (lm_stmt(c, env, &st)) return st; RT(c, "Locmitt 에 '%s' 명령어가 없습니다", n); }   /* Use Locmitt call lm; (locmitt.c) */
     if (c->target == M_JAW) {   /* break() · return() 은 아래의 긴 이름 비교를 거치지 않음 (뜻은 아래와 같음) */

@@ -318,6 +318,32 @@ NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	Neu
 NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · 見る周りの語の数
 NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · 語ごとに作る数の個数
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · これより少ない語は学ばない
+NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · 学んだ書き方で新しい文を一つ (読んだ文と同じものは出さない · 作れなければ "")
+NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · この言葉で始まる新しい文
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 動詞一つと語二つから文を作る (動詞の形 · 前置詞 · 冠詞はモデルが選ぶ · 三つずつ足すと節がつながる · 4 組まで)
+NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · この言葉の次に来そうな語 (確率の高い順)
+NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 読んだ文章にそのままある文なら 1
+NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · 測った値: perplexity (取り分けた文での迷いの度合い · 小さいほど良い) · known · sentences · tokens · vocab · classes
+NeuronPP	setWriter	builtin	(string.model="m", string.lang="en")	setWriter("$0m", "en");	NeuronPP · 文を作るモデルを作る (今は "en" 英語のみ)
+NeuronPP	addTexts	builtin	(string.model="m", string.source="reviews.csv", any.column="text")	addTexts("$0m", "reviews.csv", "text");	NeuronPP · 読ませる文章を足す (CSV の列 · .jwst ファイル · 読み込んだ JWST 文書 — 後ろの二つは列を省く)
+NeuronPP	addText	builtin	(string.model="m", string.text="text")	addText("$0m", "text");	NeuronPP · 文章を一つ読ませる (複数の文でもよい)
+NeuronPP	train	builtin	(string.model="m")	train("$0m");	NeuronPP · 学ぶ (文章を足したらもう一度 · 17 万文で約 3 秒)
+NeuronPP	setOrder	builtin	(string.model="m", int.words=2)	setOrder("$0m", 2);	NeuronPP · 前の何語を見て次を選ぶか (1 ~ 3 · 既定 2 · train の前)
+NeuronPP	setVocab	builtin	(string.model="m", int.words=20000)	setVocab("$0m", 20000);	NeuronPP · 覚える語の数 (よく出る順 · 100 ~ 60000 · 既定 20000 · train の前)
+NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	NeuronPP · 機能語 (the · to · of …) とみなすよく出る語の数 (0 ~ 2000 · 既定 100 · train の前)
+NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · write が作る文の語数 (最少 · 最多 · 40 まで)
+NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · write の突飛さ (0.1 無難 ~ 3 突飛 · 既定 1)
+NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · compose が冠詞 · 前置詞を挟もうとする度合い (0 短く ~ 3 多く · 既定 0.6)
+NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · 読んだ文と同じ文も出すか (既定 0 = 出さない)
+NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · 作った文に出さない語 ("" = 解除)
+NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · 乱数の種 (同じなら同じ文)
+NeuronPP	setFree	builtin	(string.model="m", bit.free=0)	setFree("$0m", 0);	NeuronPP · compose で二つの語の順をモデルに選ばせる (既定 0 = 先に書いた語が主語)
+NeuronPP	setTense	builtin	(string.model="m", string.tense="past")	setTense("$0m", "past");	NeuronPP · compose の動詞の形: "past" 過去 (既定) · "present" 現在 · "any" モデルが選ぶ
+NeuronPP	setLinks	builtin	(string.model="m", string.words="and")	setLinks("$0m", "and, but");	NeuronPP · compose が節をつなぐときに使う語 (既定 and, but, so, because, when, while)
+NeuronPP	like	builtin	(string.model="m", string.word="glorp", string.known="pizza")	like("$0m", "glorp", "pizza");	NeuronPP · 初めての語を知っている語のように扱う (glorp を pizza の来る所に)
+NeuronPP	writeDoc	builtin	(string.model="m", string.id="id", int.count=10)	writeDoc("$0m", "id", 10);	NeuronPP · 文をいくつか作って JWST 文書に (nup.split と同じ形 · 項目一つに文一つ)
+NeuronPP	exportModel	builtin	(string.model="m", string.newFile="m.jbnpp")	exportModel("$0m", "m.jbnpp");	NeuronPP · 学んだモデルをファイルに (.jbnpp · 読んだ文章は入らない)
+NeuronPP	importModel	builtin	(string.file="m.jbnpp", string.model="m")	importModel("$0m.jbnpp", "m");	NeuronPP · モデルファイルを読み込む (学ばずにすぐ使う)
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · この行から数学機能 (solve · lim · dfc · taylor · ode · A \ b) を quatro (256 ビット · 約 71 桁) で — 元に戻せない
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 複素平面を消す
@@ -759,6 +785,7 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Neuron	lib			
 @lib	Neuron	lib			
 @lib	NeuronPlus	lib			
+@lib	NeuronPP	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

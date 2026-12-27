@@ -195,3 +195,4 @@ Value nup_query(Node *e, Env *env) {   /* nup.lang(글) → "en" · "ko" … · 
     for (int i = 0; i < nw; i++) voteAdd(&v, t + W[i].ws, W[i].we - W[i].ws);
     int b = voteBest(&v); free(W); free(t); free(s); return v_str(LNAME[b]);
 }
+#include "text/write.c"

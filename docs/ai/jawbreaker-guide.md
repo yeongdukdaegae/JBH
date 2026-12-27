@@ -207,6 +207,7 @@ run{
 | Store | `Use Store call db;` | 저장소 (키 · 값) | — |
 | Neuron | `Use Neuron call nn;` | 머신러닝 · 데이터 추정 · 회귀와 추론 통계 (CSV · 검증 · 교차 검증 · 예측 구간 · 지표 · 계수 · p · 묶음 · 시간 나누기 · 중요도 · 0.11.1) | — |
 | NeuronPlus | `Use NeuronPlus call nup;` | 언어 분석 · 글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고 말 · 바탕꼴 칸을 더함 (0.11.1) | — |
+| NeuronPP | `Use NeuronPP call npp;` | 문장 만들기 · 영어 글을 읽혀 새 문장을 만들고 동사 하나 + 낱말 둘로 문장을 엮음 (0.11.1) | — |
 | advMath | `Use advMath call avM;` | 렌더리스 복소좌표계: 점 · 사상 · 격자 (프랙털) · 다항식의 근 · 복소 함수 (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | 같이 하기 (LAN · 코드) | — |
 | KefRame | `Use KefRame call kef;` | 키프레임 · 애니메이션 · 뼈 (0.9.8) | wakppuBall |
@@ -218,6 +219,7 @@ run{
 
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
 - **0.11.1**: `NeuronPlus` — 언어 분석 (`nup.split("t", 글)` · `addSplit` · `splitFile(csv, 열, 새 파일)` · `mark("t", "lang, base"[, "again"])` · `markFile(파일, 새 파일, 단계)` · `addWord("낱말, …")` · 식 `nup.lang(글)` → `"en"` · 모르면 `""`). 어절마다 칸: `w` 낱말 · `p`/`e` 앞/뒤 부호 · `l` 말 (문장에) · `b` 바탕꼴 (`w` 와 다를 때만) → `jaw.readJWST("t/1/2/3/w") as w;` 로 읽음 · `b` 는 없을 수 있으니 `jaw.hasJWST` 로 먼저 봄 · 어절을 도는 것은 `jaw.nextJWST` · **낱말 종류 배우기**: `setWordModel("m", "en")` → `loadWords("m", "words.jwst")` (`#음식{ {w:sushi} }` — `#이름` = 종류 · `-` = 어느 것도 아님) → `addTexts("m", "글.jwst")` (또는 `("m", "a.csv", "열")`) → `train("m")` → 값 `kindOf("m", "ramen")` · `kind("m", "t/1/1/4")` (문장 속 · 뜻이 둘인 낱말) → 종류 이름, 자신이 없으면 `""` · `markKind("m", "t"[, "낱말, …"])` 은 칸 `k` · `kp` 를 적음. 낱말 목록만으로는 배울 수 없음 (`addTexts` 필수 · 낱말 20만 개 넘게 권함). `addWords` · `dropWords` · `saveWords` · `contextOnly` · `askWords("m", "ask.jwst", 30)` (되물음) · `exportModel("m", "m.jbnup")` / `importModel("m.jbnup", "m")` (`Neuron` 과 달리 파일 이름을 줌) · 값 `metric("m", "accuracy")` · `explain` · `nearWords` · `mixedWords` · `setNames("word=단어, …")` · `setCell("m", "이름")`
+- **0.11.1**: `NeuronPP` — 문장 만들기 (영어만): `npp.setWriter("m", "en")` · `npp.addTexts("m", "a.csv", "text")` (또는 `.jwst` 파일 · JWST 문서 id — 열 없이) · `npp.addText("m", 글)` · `npp.train("m")` · 식 `npp.compose("m", 동사, 주어 낱말, 낱말[, 동사, 낱말, 낱말 …])` → string (4 묶음까지 · 동사 꼴과 끼우는 말은 모델이 고름 · 그 동사가 글에 없으면 `""`) · 식 `npp.write("m")` · `npp.writeFrom("m", 글)` → string · `npp.nextWords("m", 글, n)` → list · `npp.isCopy("m", 글)` → bit · `npp.metric("m", "perplexity"｜"known"｜"sentences"｜"tokens"｜"vocab"｜"classes")` → float · 명령 `setTense("m", "past"｜"present"｜"any")` · `setLinks("m", "and, but")` · `setFill("m", 0~3)` · `setFree("m", 0｜1)` · `like("m", 새 낱말, 아는 낱말)` · `setLength("m", 최소, 최대)` · `setWild("m", 0.1~3)` · `setBlock("m", "낱말, …")` · `setCopy` · `setSeed` · `writeDoc("m", "id", n)` · `exportModel("m", "m.jbnpp")` · `importModel("m.jbnpp", "m")` · train 앞에 `setOrder(1~3)` · `setVocab` · `setGlue` · `Use NeuronPlus` 없이도 됨 · 값을 돌려주는 것은 `as` 없이 식으로 씀
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
 - **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · **그래프 시각화는 하위 기능 Graphite** (`Use Graphite call gph;` · advMath 와 같은 파일에 같이 Use · 아래 명령은 `gph.` 로): 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 도메인 컬러링 `gph.setDomainColor("p", axisZ=f(z))` (z = 평면의 comp · 색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 셋째 = 칸 픽셀 1 ~ 16 · 줌 · 눈금이 바뀌면 다시) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" · (여기까지 gph) · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
@@ -247,7 +249,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Neuron · NeuronPlus · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Neuron · NeuronPlus · NeuronPP · advMath · Graphite · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -1193,6 +1195,81 @@ run{
 //   nup.setCell("m", "종류");                           k 대신 쓸 이름 (확률은 종류p) · 두 모델은 다른 칸에 적어야 함
 //
 // 말을 가리는 글자 조각 표는 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 의 자료로 만듦 — 자세한 출처는 NOTICE 와 runtime/src/text/lang_table.h
+```
+
+## 부록 · NeuronPP
+
+```jb
+// NeuronPP — 문장 만들기 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 글을 많이 읽혀 새 문장을 만듦 · 지금은 영어
+//   Use NeuronPP call npp;
+//
+// ── 원리 ──
+//   문장을 낱말로 자르고 "앞의 두 낱말 다음에 무엇이 왔나" 를 셈 → 만들 때는 그 확률대로 하나씩 이어 감
+//   뜻은 모름 — 읽은 글의 말투 (오타까지) 를 닮음 · 대화나 질문에 답하기, 긴 이야기는 하지 못함
+//   읽은 문장을 그대로 내보내지는 않음 (같으면 다시 만듦)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  새 문장 하나
+//   }
+//
+// ── 가르치기 ──
+//   npp.setWriter("m", "en");                     모델 m 을 새로 만듦 (있으면 비움) · 다른 말의 문장은 읽을 때 건너뜀 · 지금은 "en" 만
+//   npp.addTexts("m", "a.csv", "text");           CSV 의 한 열 (이름이나 번호) · npp.addTexts("m", "a.jwst"); 파일 · npp.addTexts("m", "t"); 불러온 JWST 문서
+//   npp.addText("m", "The chef cooked the steak.");     글 하나 (여러 문장이어도 됨)
+//   npp.train("m");                               배움 · 글을 더했으면 다시 부름
+//       낱말 2 ~ 40개인 문장만 씀 · 문장 스물에 하나는 가려 두고 재는 데 씀
+//       문장이 1,000개보다 적으면 알려 줌 (적으면 읽은 문장과 거의 같은 것만 만들 수 있음)
+//
+// ── 낱말 셋으로 문장: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (동사, 주어가 될 낱말, 다른 낱말) → "Amodei went to Assembly."
+//       동사의 꼴 (go → went) 과 사이에 끼울 말 (to · the · my · a …) 은 모델이 읽은 글에서 고름 — 낱말 사이에 둘까지
+//       동사는 원래 꼴 · 과거 꼴 어느 쪽으로 적어도 됨 · 그 동사의 꼴이 글에 한 번도 없으면 "" 를 돌려주고 알려 줌 (지어내지 않음)
+//       처음 보는 낱말 (Amodei · glorp) 도 됨: 큰 글자로 시작하면 이름 자리, 아니면 드문 낱말 자리로 봄
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      세 값씩 더 적으면 절이 이어짐 (4 묶음까지)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.setLinks("m", "because");                 절을 잇는 말 (기본 "and, but, so, because, when, while" 가운데 모델이 고름)
+//   npp.setTense("m", "present");                 "past" 과거 (기본) · "present" 현재 · "any" 모델이 고름
+//   npp.setFill("m", 0.6);                        끼우는 말을 넣으려는 정도: 0 = 짧게 (Boy ate pizza.) ~ 3 = 많이 · 기본 0.6
+//   npp.setFree("m", 1);                          두 낱말의 차례도 모델이 고름 (기본 0 = 먼저 적은 낱말이 주어)
+//   npp.like("m", "glorp", "pizza");              처음 보는 낱말을 아는 낱말처럼 (glorp 을 pizza 가 오던 자리에)
+//
+// ── 그냥 만들기 ──
+//   npp.write("m")                                새 문장 하나 (값) · 못 만들면 ""
+//   npp.writeFrom("m", "My husband")              이 글로 시작하는 문장
+//   npp.nextWords("m", "the food was", 5)         다음에 올 만한 낱말 → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   문장 10개를 JWST 문서 d 로 (nup.split 과 같은 꼴 → nup.mark · markKind 로 이어 씀)
+//   npp.isCopy("m", "The food was good.")         읽은 글에 그대로 있는 문장이면 1
+//   npp.setLength("m", 3, 15);                    write 의 낱말 수 (적어도 · 많아도)
+//   npp.setWild("m", 1.0);                        0.1 뻔하게 ~ 3 엉뚱하게
+//   npp.setSeed("m", 1);                          같은 씨앗 = 같은 문장
+//   npp.setBlock("m", "damn, hell");              만든 문장에 나오지 않게 할 낱말 ("" = 풀기)
+//   npp.setCopy("m", 1);                          읽은 문장과 같은 것도 내보냄 (기본 0)
+//
+// ── 옮기기 ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      센 수만 들어감 (읽은 글은 들어가지 않음) · 게임에는 이 파일만
+//       불러온 모델은 이어서 가르칠 수 없음 (글이 없으므로) · metric 의 perplexity · known 도 없음
+//
+// ── 배우는 방법 정하기 (빼도 됨 · train 앞) ──
+//   npp.setOrder("m", 2);        앞의 낱말 몇 개를 볼지 (1 ~ 3) · 3 은 조금 더 자연스럽지만 파일이 커짐
+//   npp.setVocab("m", 20000);    기억할 낱말 수 (흔한 차례) · 줄이면 파일이 작아짐
+//   npp.setGlue("m", 100);       끼우는 말 (기능어) 로 볼 흔한 낱말 수 · 글이 아주 적으면 줄임
+//
+// ── 얼마나 맞나 ──
+//   npp.metric("m", "perplexity")     가려 둔 문장에서 다음 낱말을 맞힐 때 헤매는 정도 (작을수록 좋음)
+//       "known" 가려 둔 문장의 낱말 가운데 아는 것의 비율 · "sentences" · "tokens" 읽은 양 · "vocab" 낱말 수 · "classes" 낱말 갈래 수
+//
+//   잰 값: 영어 가게 후기 2만 개 (문장 17.5만 개 · 낱말 239만 개) → 배우기 3초 · 메모리 170 MB · 모델 파일 9.6 MB · write 하나에 6 ms
+//       perplexity 80 · 3,000문장을 만들어 읽은 문장과 같은 것 0개 (막지 않으면 27개)
+//       compose: 직접 적은 (동사, 낱말, 낱말) 24개에서 문법이 맞는 문장 20개 · 두 절 6개에서 4개
+//           글에서 저절로 뽑은 100개에서는 65개 — 주어가 될 수 없는 낱말 (worst · quick …) 을 주면 어색한 문장이 나옴
+//       관사가 빠진 문장 (Boy ate pizza.) 이 나오기도 함 — 읽은 글 (후기) 이 그렇게 쓰였기 때문 · setFill 을 올리면 줄어듦
+//       뜻은 보지 않으므로 문법이 맞아도 말이 안 되는 문장이 나옴 (The owner talked to the problem.)
 ```
 
 ## 부록 · advMath

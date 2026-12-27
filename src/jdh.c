@@ -227,7 +227,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "files.write", "store", "network", "server", NULL };
-static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Neuron", "NeuronPlus", "advMath", "Graphite", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
+static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Neuron", "NeuronPlus", "NeuronPP", "advMath", "Graphite", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
 static int okName(const char *s) {
@@ -2206,7 +2206,7 @@ static const char *mimeOf(const char *p) {
 }
 static int binExt(const char *p) {   /* 언제나 base64 로 (글자처럼 보여도 \r\n 을 바꾸면 안 됨) — 그림 · 소리 · 글꼴 · .jbx · 3D 모델의 바이너리 (.glb · glTF 의 .bin · STL · PLY) · 낱말 모델 (.jbnup) */
     const char *m = mimeOf(p); if (strcmp(m, "application/octet-stream") || endsWith(p, ".jbx")) return 1;
-    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply") || !strcasecmp(x, ".jbnup"));
+    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply") || !strcasecmp(x, ".jbnup") || !strcasecmp(x, ".jbnpp"));
 }
 static char *b64(const unsigned char *b, size_t n) {
     static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

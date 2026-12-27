@@ -318,6 +318,32 @@ NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	Neu
 NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · how many surrounding words to look at
 NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · how many numbers describe each word
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · words rarer than this are not learned
+NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · one new sentence in the learned style (never one it read · "" if it cannot)
+NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · a new sentence that starts with this text
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · a sentence from one verb and two words (the model picks the verb form, prepositions and articles · add three more values per extra clause, up to 4)
+NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · the words most likely to come next (most likely first)
+NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 1 if this sentence is in the texts it read
+NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · measured values: perplexity (on held-out sentences · lower is better) · known · sentences · tokens · vocab · classes
+NeuronPP	setWriter	builtin	(string.model="m", string.lang="en")	setWriter("$0m", "en");	NeuronPP · make a sentence-writing model ("en" English only for now)
+NeuronPP	addTexts	builtin	(string.model="m", string.source="reviews.csv", any.column="text")	addTexts("$0m", "reviews.csv", "text");	NeuronPP · add texts to read (a CSV column · a .jwst file · a loaded JWST document — leave out the column for the last two)
+NeuronPP	addText	builtin	(string.model="m", string.text="text")	addText("$0m", "text");	NeuronPP · read one text (it may hold several sentences)
+NeuronPP	train	builtin	(string.model="m")	train("$0m");	NeuronPP · learn (again after adding texts · about 3 s for 170,000 sentences)
+NeuronPP	setOrder	builtin	(string.model="m", int.words=2)	setOrder("$0m", 2);	NeuronPP · how many words back it looks to pick the next (1–3 · default 2 · before train)
+NeuronPP	setVocab	builtin	(string.model="m", int.words=20000)	setVocab("$0m", 20000);	NeuronPP · how many words to remember (most common first · 100–60000 · default 20000 · before train)
+NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	NeuronPP · how many of the most common words count as function words (the · to · of … · 0–2000 · default 100 · before train)
+NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · how many words a written sentence has (at least · at most · up to 40)
+NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · how wild write is (0.1 plain – 3 wild · default 1)
+NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · how readily compose adds articles and prepositions (0 short – 3 many · default 0.6)
+NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · whether sentences it read may come out as they are (default 0 = no)
+NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · words that must not appear in written sentences ("" = none)
+NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · random seed (same seed, same sentences)
+NeuronPP	setFree	builtin	(string.model="m", bit.free=0)	setFree("$0m", 0);	NeuronPP · let compose pick the order of the two words (default 0 = the first word is the subject)
+NeuronPP	setTense	builtin	(string.model="m", string.tense="past")	setTense("$0m", "past");	NeuronPP · verb form in compose: "past" (default) · "present" · "any" (the model picks)
+NeuronPP	setLinks	builtin	(string.model="m", string.words="and")	setLinks("$0m", "and, but");	NeuronPP · the words compose may use to join clauses (default and, but, so, because, when, while)
+NeuronPP	like	builtin	(string.model="m", string.word="glorp", string.known="pizza")	like("$0m", "glorp", "pizza");	NeuronPP · treat a new word like a known one (glorp goes where pizza would)
+NeuronPP	writeDoc	builtin	(string.model="m", string.id="id", int.count=10)	writeDoc("$0m", "id", 10);	NeuronPP · write several sentences into a JWST document (same shape as nup.split · one sentence per item)
+NeuronPP	exportModel	builtin	(string.model="m", string.newFile="m.jbnpp")	exportModel("$0m", "m.jbnpp");	NeuronPP · save the learned model to a file (.jbnpp · the texts are not stored)
+NeuronPP	importModel	builtin	(string.file="m.jbnpp", string.model="m")	importModel("$0m.jbnpp", "m");	NeuronPP · load a model file (use it without training)
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · from this line the math features (solve · lim · dfc · taylor · ode · A \ b) compute in quatro (256 bits · about 71 digits) — cannot be undone
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · create the renderless complex plane (computation only, no screen · calling again clears it)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · remove a complex plane
@@ -759,6 +785,7 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	Neuron	lib			
 @lib	Neuron	lib			
 @lib	NeuronPlus	lib			
+@lib	NeuronPP	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

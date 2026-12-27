@@ -132,6 +132,11 @@ dist\bin\jdh.exe new project NwGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\nup-words.jb NwGame\main.jb -Force
 $nw = cmd /c "dist\bin\jdh.exe run NwGame < NUL 2>&1"; $nw
 foreach ($e in @('110', '음식 탈것 [] []', '음식 탈것', '{단어:an/종류:사람이 적음}', '탈것', '3 7', '1 1')) { if (@($nw) -cnotcontains $e) { Write-Host "NeuronPlus 낱말 배우기: '$e' 줄이 없음"; exit 1 } }
+# NeuronPP 문장 만들기 (0.11.1)
+dist\bin\jdh.exe new project NpGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\npp-main.jb NpGame\main.jb -Force
+$np = cmd /c "dist\bin\jdh.exe run NpGame < NUL 2>&1"; $np
+foreach ($e in @('885 7461 52 3 1', '30 0', '1 0', 'The chef cooked the steak.', 'The waiter brought the wine.', 'The boy ate the cake while Zantar went to the kitchen.', '[]', '5 1', '1 1 1', '52 885 1')) { if (@($np) -cnotcontains $e) { Write-Host "NeuronPP 문장 만들기: '$e' 줄이 없음"; exit 1 } }
 # quatro (256비트 실수) · avM.setQuatroMode (0.11.1)
 dist\bin\jdh.exe new project QdGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\quatro-main.jb QdGame\main.jb -Force

@@ -1,0 +1,70 @@
+// NeuronPP — 文を作る内蔵ライブラリ (0.11.1) (読み取り専用の説明書) · 文章をたくさん読ませて新しい文を作る · 今は英語
+//   Use NeuronPP call npp;
+//
+// ── しくみ ──
+//   文を語に切り、「前の二語の次に何が来たか」を数える → 作るときはその確率どおりに一語ずつつなぐ
+//   意味は分からない — 読んだ文章の書き方 (誤字まで) をまねる · 会話、質問への答え、長い物語はできない
+//   読んだ文をそのまま出すことはない (同じなら作り直す)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  新しい文を一つ
+//   }
+//
+// ── 教える ──
+//   npp.setWriter("m", "en");                     モデル m を新しく作る (あれば空にする) · 他の言語の文は読むときに飛ばす · 今は "en" のみ
+//   npp.addTexts("m", "a.csv", "text");           CSV の一列 (名前か番号) · npp.addTexts("m", "a.jwst"); ファイル · npp.addTexts("m", "t"); 読み込んだ JWST 文書
+//   npp.addText("m", "The chef cooked the steak.");     文章を一つ (複数の文でもよい)
+//   npp.train("m");                               学ぶ · 文章を足したらもう一度呼ぶ
+//       2 ~ 40 語の文だけを使う · 二十文に一つは取り分けて測るのに使う
+//       文が 1,000 より少ないと知らせる (少ないと読んだ文とほぼ同じものしか作れない)
+//
+// ── 三つの語から文: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (動詞, 主語になる語, もう一つの語) → "Amodei went to Assembly."
+//       動詞の形 (go → went) と間に挟む語 (to · the · my · a …) はモデルが読んだ文章から選ぶ — 語の間に二つまで
+//       動詞は原形でも過去形でもよい · その動詞の形が文章に一度もなければ "" を返して知らせる (作り出さない)
+//       初めての語 (Amodei · glorp) も使える: 大文字で始まれば名前の位置、そうでなければ珍しい語の位置とみなす
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      三つずつ足すと節がつながる (4 組まで)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.setLinks("m", "because");                 節をつなぐ語 (既定は "and, but, so, because, when, while" からモデルが選ぶ)
+//   npp.setTense("m", "present");                 "past" 過去 (既定) · "present" 現在 · "any" モデルが選ぶ
+//   npp.setFill("m", 0.6);                        挟む語を入れようとする度合い: 0 = 短く (Boy ate pizza.) ~ 3 = 多く · 既定 0.6
+//   npp.setFree("m", 1);                          二つの語の順もモデルが選ぶ (既定 0 = 先に書いた語が主語)
+//   npp.like("m", "glorp", "pizza");              初めての語を知っている語のように (glorp を pizza の来る位置に)
+//
+// ── 自由に作る ──
+//   npp.write("m")                                新しい文を一つ (値) · 作れなければ ""
+//   npp.writeFrom("m", "My husband")              この言葉で始まる文
+//   npp.nextWords("m", "the food was", 5)         次に来そうな語 → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   文 10 個を JWST 文書 d に (nup.split と同じ形 → nup.mark · markKind に続けられる)
+//   npp.isCopy("m", "The food was good.")         読んだ文章にそのままある文なら 1
+//   npp.setLength("m", 3, 15);                    write の語数 (最少 · 最多)
+//   npp.setWild("m", 1.0);                        0.1 無難 ~ 3 突飛
+//   npp.setSeed("m", 1);                          同じ種 = 同じ文
+//   npp.setBlock("m", "damn, hell");              作った文に出さない語 ("" = 解除)
+//   npp.setCopy("m", 1);                          読んだ文と同じものも出す (既定 0)
+//
+// ── 持ち運ぶ ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      数えた数だけが入る (読んだ文章は入らない) · ゲームにはこのファイルだけ
+//       読み込んだモデルは続けて教えられない (文章がないため) · metric の perplexity · known もない
+//
+// ── 学び方を決める (省略可 · train の前) ──
+//   npp.setOrder("m", 2);        前の何語を見るか (1 ~ 3) · 3 は少し自然になるがファイルが大きくなる
+//   npp.setVocab("m", 20000);    覚える語の数 (よく出る順) · 減らすとファイルが小さくなる
+//   npp.setGlue("m", 100);       挟む語 (機能語) とみなすよく出る語の数 · 文章がとても少なければ減らす
+//
+// ── どれくらい合うか ──
+//   npp.metric("m", "perplexity")     取り分けた文で次の語を当てるときの迷いの度合い (小さいほど良い)
+//       "known" 取り分けた文の語のうち知っているものの割合 · "sentences" · "tokens" 読んだ量 · "vocab" 語数 · "classes" 語のグループ数
+//
+//   測った値: 英語の店のレビュー 2 万件 (17.5 万文 · 239 万語) → 学習 3 秒 · メモリ 170 MB · モデルファイル 9.6 MB · write 一回 6 ms
+//       perplexity 80 · 3,000 文を作って読んだ文と同じもの 0 (防がなければ 27)
+//       compose: 手で書いた (動詞, 語, 語) 24 組で文法の合う文 20 · 二節 6 組で 4
+//           文章から自動で取り出した 100 組では 65 — 主語になれない語 (worst · quick …) を渡すとおかしな文になる
+//       冠詞のない文 (Boy ate pizza.) も出る — 読んだ文章 (レビュー) がそう書かれているため · setFill を上げると減る
+//       意味は見ないので、文法が合っていても意味の通らない文が出る (The owner talked to the problem.)

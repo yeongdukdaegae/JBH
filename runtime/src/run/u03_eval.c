@@ -239,6 +239,7 @@ Value ev(Node *e, Env *env) {
         if (e->storeQ) return store_query(e, env);
         if (e->nnQ) return nn_query(e, env);
         if (e->nupQ) return nup_query(e, env);
+        if (e->nppQ) return npp_query(e, env);
         if (e->avmQ) return avm_query(e, env);
         if (e->symQ) return sym_query(e, env);   /* dfc · lim (advmath.c) */
         if (e->pageQ) return page_query(e, env);

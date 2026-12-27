@@ -318,6 +318,32 @@ NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	Neu
 NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · 看周围多少个词
 NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · 每个词用多少个数字表示
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · 比这更少见的词不学
+NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · 按学到的文风写一个新句子 (不输出读过的原句 · 写不出时为 "")
+NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · 以这段文字开头的新句子
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 用一个动词和两个词造句 (动词形式 · 介词 · 冠词由模型选择 · 每多写三个值就多一个分句 · 最多 4 组)
+NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · 这段文字后面最可能出现的词 (按概率从高到低)
+NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 这句话若原样出现在读过的文字中则为 1
+NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · 测得的值: perplexity (在留出的句子上的困惑度 · 越小越好) · known · sentences · tokens · vocab · classes
+NeuronPP	setWriter	builtin	(string.model="m", string.lang="en")	setWriter("$0m", "en");	NeuronPP · 建立写句子的模型 (目前只有 "en" 英语)
+NeuronPP	addTexts	builtin	(string.model="m", string.source="reviews.csv", any.column="text")	addTexts("$0m", "reviews.csv", "text");	NeuronPP · 添加要读的文字 (CSV 的一列 · .jwst 文件 · 已载入的 JWST 文档 — 后两种不写列)
+NeuronPP	addText	builtin	(string.model="m", string.text="text")	addText("$0m", "text");	NeuronPP · 读一段文字 (可以含多句)
+NeuronPP	train	builtin	(string.model="m")	train("$0m");	NeuronPP · 学习 (加了文字后再来一次 · 17 万句约 3 秒)
+NeuronPP	setOrder	builtin	(string.model="m", int.words=2)	setOrder("$0m", 2);	NeuronPP · 看前面几个词来选下一个 (1 ~ 3 · 默认 2 · 在 train 之前)
+NeuronPP	setVocab	builtin	(string.model="m", int.words=20000)	setVocab("$0m", 20000);	NeuronPP · 记住多少个词 (按常见程度 · 100 ~ 60000 · 默认 20000 · 在 train 之前)
+NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	NeuronPP · 把最常见的多少个词当作虚词 (the · to · of … · 0 ~ 2000 · 默认 100 · 在 train 之前)
+NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · write 写出的句子的词数 (最少 · 最多 · 上限 40)
+NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · write 的随意程度 (0.1 平实 ~ 3 天马行空 · 默认 1)
+NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · compose 添加冠词 · 介词的倾向 (0 简短 ~ 3 多加 · 默认 0.6)
+NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · 是否允许输出读过的原句 (默认 0 = 不允许)
+NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · 写出的句子里不许出现的词 ("" = 取消)
+NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · 随机种子 (相同则句子相同)
+NeuronPP	setFree	builtin	(string.model="m", bit.free=0)	setFree("$0m", 0);	NeuronPP · 让 compose 自己决定两个词的顺序 (默认 0 = 先写的词作主语)
+NeuronPP	setTense	builtin	(string.model="m", string.tense="past")	setTense("$0m", "past");	NeuronPP · compose 的动词形式: "past" 过去 (默认) · "present" 现在 · "any" 由模型选择
+NeuronPP	setLinks	builtin	(string.model="m", string.words="and")	setLinks("$0m", "and, but");	NeuronPP · compose 连接分句时可用的词 (默认 and, but, so, because, when, while)
+NeuronPP	like	builtin	(string.model="m", string.word="glorp", string.known="pizza")	like("$0m", "glorp", "pizza");	NeuronPP · 把生词当作某个认识的词来用 (glorp 用在 pizza 会出现的位置)
+NeuronPP	writeDoc	builtin	(string.model="m", string.id="id", int.count=10)	writeDoc("$0m", "id", 10);	NeuronPP · 写多个句子存入 JWST 文档 (与 nup.split 相同的结构 · 每项一句)
+NeuronPP	exportModel	builtin	(string.model="m", string.newFile="m.jbnpp")	exportModel("$0m", "m.jbnpp");	NeuronPP · 把学好的模型存成文件 (.jbnpp · 不含读过的文字)
+NeuronPP	importModel	builtin	(string.file="m.jbnpp", string.model="m")	importModel("$0m.jbnpp", "m");	NeuronPP · 载入模型文件 (不用学习直接使用)
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 从这一行起数学功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位 · 约 71 位) — 不可撤销
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 创建无渲染复数坐标系 (只计算不显示 · 再次调用会清空)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 删除复平面
@@ -759,6 +785,7 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @lib	Neuron	lib			
 @lib	Neuron	lib			
 @lib	NeuronPlus	lib			
+@lib	NeuronPP	lib			
 @lib	advMath	lib			
 @lib	Graphite	lib			
 @lib	advMath	lib			

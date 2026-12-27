@@ -646,6 +646,15 @@ jobs:
           rm -rf NwGame/out NwGame/*.jbnup NwGame/ask.jwst NwGame/words.jwst; jdh build exe NwGame -o nwx 2>&1 | tail -1
           mkdir -p nwr && cp nwx nwr/ && (cd nwr && ./nwx --no-box < /dev/null > ../nw-c.txt 2>&1) || true
           grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw.txt > nw-a.txt; grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw-c.txt > nw-b.txt; diff nw-a.txt nw-b.txt || { echo "✖ NeuronPlus 낱말: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) NeuronPP 문장 만들기 — 배우기 · write · compose · 베낌 막기 · 모델 파일 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NpGame && cp tests/fixtures/npp-main.jb NpGame/main.jb
+          (cd NpGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee npp.txt
+          for e in '885 7461 52 3 1' '30 0' '1 0' 'The chef cooked the steak.' 'The waiter brought the wine.' 'The boy ate the cake while Zantar went to the kitchen.' '[]' '5 1' '1 1 1' '52 885 1'; do grep -qxF -- "$e" npp.txt || { echo "✖ NeuronPP: $e"; exit 1; }; done
+          rm -rf NpGame/out NpGame/*.jbnpp; jdh build exe NpGame -o npx 2>&1 | tail -1
+          mkdir -p npr && cp npx npr/ && (cd npr && ./npx --no-box < /dev/null > ../npp-c.txt 2>&1) || true
+          grep -v '^📂\|^💾\|^📖\|^🧠' npp.txt > npp-a.txt; grep -v '^📂\|^💾\|^📖\|^🧠' npp-c.txt > npp-b.txt; diff npp-a.txt npp-b.txt || { echo "✖ NeuronPP: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) quatro (256비트 실수) · avM.setQuatroMode — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

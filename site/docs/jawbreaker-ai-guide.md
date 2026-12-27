@@ -209,6 +209,7 @@ run{
 | Store | `Use Store call db;` | key and value storage | |
 | Neuron | `Use Neuron call nn;` | machine learning, data estimation, regression with inference (CSV, validation, cross-validation, prediction intervals, metrics, coefficients and p values, group and time splits, importance; 0.11.1) | |
 | NeuronPlus | `Use NeuronPlus call nup;` | language analysis: splits text into JWST sockets (item, sentence, word) and adds language and base-form fields (0.11.1) | |
+| NeuronPP | `Use NeuronPP call npp;` | sentence writing: reads English texts, writes new sentences, builds one from a verb and two words (0.11.1) | |
 | advMath | `Use advMath call avM;` | renderless complex plane: points, maps, grids (fractals), polynomial roots, complex functions (0.11.1) | |
 | Locmitt | `Use Locmitt call lm;` | play together over LAN or a code, no server | |
 
@@ -218,6 +219,7 @@ run{
 
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
 - **0.11.1**: `NeuronPlus`: language analysis (`nup.split("t", text)` · `addSplit` · `splitFile(csv, column, new file)` · `mark("t", "lang, base"[, "again"])` · `markFile(file, new file, steps)` · `addWord("word, …")` · expression `nup.lang(text)` → `"en"`, `""` when unknown). Fields per word: `w` word · `p`/`e` punctuation before/after · `l` language (on the sentence) · `b` base form (only when it differs from `w`). Read with `jaw.readJWST("t/1/2/3/w") as w;`; `b` may be missing, so check `jaw.hasJWST` first; loop over words with `jaw.nextJWST` · **Learning kinds of words**: `setWordModel("m", "en")` → `loadWords("m", "words.jwst")` (`#food{ {w:sushi} }`: `#name` = kind, `-` = none of them) → `addTexts("m", "texts.jwst")` (or `("m", "a.csv", "column")`) → `train("m")` → values `kindOf("m", "ramen")` and `kind("m", "t/1/1/4")` (inside a sentence, for words with two meanings) return the kind name, `""` when not sure; `markKind("m", "t"[, "word, …"])` writes fields `k` and `kp`. A word list alone cannot teach (`addTexts` is required, more than 200,000 words recommended). Also `addWords`, `dropWords`, `saveWords`, `contextOnly`, `askWords("m", "ask.jwst", 30)` (asks back), `exportModel("m", "m.jbnup")` / `importModel("m.jbnup", "m")` (takes a file name, unlike `Neuron`), values `metric("m", "accuracy")`, `explain`, `nearWords`, `mixedWords`, and `setNames("word=term, …")`, `setCell("m", "name")`
+- **0.11.1**: `NeuronPP`: sentence writing (English only): `npp.setWriter("m", "en")` · `npp.addTexts("m", "a.csv", "text")` (or a `.jwst` file · a JWST document id, without the column) · `npp.addText("m", text)` · `npp.train("m")` · expression `npp.compose("m", verb, subject word, word[, verb, word, word …])` → string (up to 4 groups · the model picks the verb form and the in-between words · `""` when the verb is not in the texts) · expressions `npp.write("m")` · `npp.writeFrom("m", text)` → string · `npp.nextWords("m", text, n)` → list · `npp.isCopy("m", text)` → bit · `npp.metric("m", "perplexity"｜"known"｜"sentences"｜"tokens"｜"vocab"｜"classes")` → float · statements `setTense("m", "past"｜"present"｜"any")` · `setLinks("m", "and, but")` · `setFill("m", 0–3)` · `setFree("m", 0｜1)` · `like("m", new word, known word)` · `setLength("m", min, max)` · `setWild("m", 0.1–3)` · `setBlock("m", "word, …")` · `setCopy` · `setSeed` · `writeDoc("m", "id", n)` · `exportModel("m", "m.jbnpp")` · `importModel("m.jbnpp", "m")` · before train: `setOrder(1–3)` · `setVocab` · `setGlue` · works without `Use NeuronPlus` · value forms are expressions, written without `as`
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
 - **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; **graph visualization is the sub-library Graphite** (`Use Graphite call gph;`, used in the same file as advMath, the following commands are `gph.`): window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount` · domain coloring `gph.setDomainColor("p", axisZ=f(z))` (z = the plane's comp · hue = argument · brightness bands = each doubling of |w| · third = cell px 1 ~ 16 · repainted on zoom or grid change) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" (end of gph), continuity test `avM.isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
@@ -239,7 +241,7 @@ Example projects are in the repository's `examples/` folder (arcade · jook · s
 
 # Appendix: full built-in reference (English, same as JawBreaker Dev.)
 
-Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · NeuronPlus · advMath · Graphite · Locmitt
+Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Neuron · NeuronPlus · NeuronPP · advMath · Graphite · Locmitt
 
 ## Appendix · jawbreaker
 
@@ -2823,6 +2825,81 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   nup.setCell("m", "genre");                                name to use instead of k (the probability is genrep) · two models must write to different fields
 //
 // The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h
+```
+
+## Appendix · NeuronPP
+
+```jb
+// NeuronPP — sentence writing built-in library (0.11.1) (read-only manual) · reads many texts and writes new sentences · English for now
+//   Use NeuronPP call npp;
+//
+// ── How it works ──
+//   It cuts sentences into words and counts "what came after these two words" → to write, it follows those odds one word at a time
+//   It does not know meaning — it copies the style of the texts (typos too) · it cannot hold a conversation, answer questions or tell a long story
+//   It never gives back a sentence it read (if one comes out the same, it writes another)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  one new sentence
+//   }
+//
+// ── Teaching ──
+//   npp.setWriter("m", "en");                     make model m (emptied if it exists) · sentences in other languages are skipped · only "en" for now
+//   npp.addTexts("m", "a.csv", "text");           one CSV column (name or number) · npp.addTexts("m", "a.jwst"); a file · npp.addTexts("m", "t"); a loaded JWST document
+//   npp.addText("m", "The chef cooked the steak.");     one text (it may hold several sentences)
+//   npp.train("m");                               learn · call it again after adding texts
+//       only sentences of 2 to 40 words are used · one sentence in twenty is held out for measuring
+//       it tells you when there are fewer than 1,000 sentences (with few, it can only write sentences almost equal to the ones it read)
+//
+// ── A sentence from three words: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (verb, the word that is the subject, the other word) → "Amodei went to Assembly."
+//       the verb form (go → went) and the words in between (to · the · my · a …) are picked from the texts — up to two between words
+//       write the verb in its base or past form · if no form of the verb is in the texts it returns "" and says so (it does not make one up)
+//       new words (Amodei · glorp) work too: a capital first letter means a name, otherwise a rare word
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      three more values per extra clause (up to 4 groups)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.setLinks("m", "because");                 the words that join clauses (default: the model picks from "and, but, so, because, when, while")
+//   npp.setTense("m", "present");                 "past" (default) · "present" · "any" (the model picks)
+//   npp.setFill("m", 0.6);                        how readily it adds in-between words: 0 = short (Boy ate pizza.) to 3 = many · default 0.6
+//   npp.setFree("m", 1);                          let the model pick the order of the two words (default 0 = the first word is the subject)
+//   npp.like("m", "glorp", "pizza");              treat a new word like a known one (glorp goes where pizza would)
+//
+// ── Free writing ──
+//   npp.write("m")                                one new sentence (a value) · "" if it cannot
+//   npp.writeFrom("m", "My husband")              a sentence that starts with this text
+//   npp.nextWords("m", "the food was", 5)         likely next words → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   10 sentences as JWST document d (same shape as nup.split → go on with nup.mark · markKind)
+//   npp.isCopy("m", "The food was good.")         1 if the sentence is in the texts it read
+//   npp.setLength("m", 3, 15);                    words per written sentence (at least · at most)
+//   npp.setWild("m", 1.0);                        0.1 plain to 3 wild
+//   npp.setSeed("m", 1);                          same seed = same sentences
+//   npp.setBlock("m", "damn, hell");              words that must not appear ("" = none)
+//   npp.setCopy("m", 1);                          also allow sentences equal to ones it read (default 0)
+//
+// ── Moving a model ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      only the counts are stored (not the texts) · ship just this file with a game
+//       a loaded model cannot be taught further (it has no texts) and has no perplexity · known metric
+//
+// ── How it learns (optional · before train) ──
+//   npp.setOrder("m", 2);        how many words back it looks (1–3) · 3 reads a little more naturally but the file grows
+//   npp.setVocab("m", 20000);    how many words to remember (most common first) · fewer = smaller file
+//   npp.setGlue("m", 100);       how many of the most common words count as in-between (function) words · lower it for very small texts
+//
+// ── How good is it ──
+//   npp.metric("m", "perplexity")     how lost it is guessing the next word of held-out sentences (lower is better)
+//       "known" share of held-out words it knows · "sentences" · "tokens" amount read · "vocab" words · "classes" word groups
+//
+//   Measured: 20,000 English shop reviews (175,000 sentences · 2.39 million words) → 3 s to learn · 170 MB memory · 9.6 MB model file · 6 ms per write
+//       perplexity 80 · 3,000 written sentences, 0 equal to a sentence it read (27 without the guard)
+//       compose: 20 grammatical sentences from 24 hand-written (verb, word, word) inputs · 4 of 6 with two clauses
+//           65 of 100 for inputs pulled from text automatically — a word that cannot be a subject (worst · quick …) gives an odd sentence
+//       sentences without articles (Boy ate pizza.) happen — the reviews it read are written that way · a higher setFill gives fewer
+//       it does not look at meaning, so a grammatical sentence can still make no sense (The owner talked to the problem.)
 ```
 
 ## Appendix · advMath
