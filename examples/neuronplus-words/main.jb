@@ -1,0 +1,38 @@
+// 낱말의 종류를 가르치기 (0.11.1 · NeuronPlus)
+//   words.jwst = 종류마다 보기 낱말 7개 (#이름 = 종류) · texts.csv = 읽힐 글 (연습용 짧은 문장)
+//   실제로 쓸 때는 여러 가지 글을 낱말 20만 개 넘게 읽히십시오 — 이 예제의 글은 뻔한 문장뿐이라 여기 나온 꼴의 문장만 맞힙니다
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+
+var string call k;
+
+run{
+    nup.setWordModel("장르", "en");
+    nup.setSize("장르", 16);  nup.setMinCount("장르", 3);     // 글이 적을 때만 이렇게 줄임
+    nup.loadWords("장르", "words.jwst");
+    nup.addTexts("장르", "texts.csv", "text");
+    nup.train("장르");
+
+    // 1. 목록에 없는 낱말
+    print("ramen → " + nup.kindOf("장르", "ramen"));
+    print("minivan → " + nup.kindOf("장르", "minivan"));
+    print("teaser → " + nup.kindOf("장르", "teaser"));
+
+    // 2. 뜻이 둘인 낱말은 문장 속에서
+    nup.contextOnly("장르", "trailer");  nup.train("장르");
+    nup.split("t", "He parked the trailer behind the garage. I saw the trailer online and the story looks great.");
+    print("1번 문장의 trailer → " + nup.kind("장르", "t/1/1/4"));
+    print("2번 문장의 trailer → " + nup.kind("장르", "t/1/2/4"));
+    print("까닭: " + nup.explain("장르", "t/1/2/4"));
+
+    // 3. 문서에 적기 — 칸 이름은 마음대로
+    nup.setCell("장르", "종류");
+    nup.markKind("장르", "t", "trailer, garage, story");
+    print(jaw.textJWST("t", 4));
+
+    // 4. 헷갈리는 낱말을 되물음 → ask.jwst 의 "종류:" 뒤를 채우고 nup.loadWords("장르", "ask.jwst"); 다음에 train
+    nup.askWords("장르", "ask.jwst", 5);
+
+    // 5. 배운 것만 파일로 — 게임에는 이 파일만 넣고 nup.importModel("genre.jbnup", "장르");
+    nup.exportModel("장르", "genre.jbnup");
+}

@@ -2,6 +2,7 @@
  *   글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고, 단계마다 칸을 하나씩 더함:
  *     어절 w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) · b 바탕꼴 (w 와 다를 때만) · l 말 (문장과 다를 때만)      문장 l 말 (모르면 적지 않음)
  *   nup.split("t", 글) · addSplit · splitFile(csv, 열, 새 파일) · mark("t", "lang, base"[, "again"]) · markFile(파일, 새 파일, 단계[, "again"]) · addWord("고양이, …") · 식 nup.lang(글)
+ *   낱말의 종류를 배우는 명령 (setWordModel · loadWords · addTexts · train · markKind …) 은 text/kind.c
  *   이미 있는 칸은 그대로 두고 (이어서 할 수 있음) "again" 이면 l · b 를 다시 적음 · 모르는 칸은 건드리지 않음
  *   ...File 은 항목 하나씩 읽고 써서 파일의 크기와 관계없이 메모리가 일정함 */
 #include "rt.h"
@@ -12,8 +13,8 @@
 #include "text/lang.c"
 #include "text/ko.c"
 
-static const char *Fw, *Fp, *Fe, *Fl, *Fb;   /* 칸의 이름 */
-static void init(void) { if (Fw) return; langInit(); Fp = jb_in("p"); Fe = jb_in("e"); Fl = jb_in("l"); Fb = jb_in("b"); Fw = jb_in("w"); }
+static const char *Fw, *Fp, *Fe, *Fl, *Fb, *Fx;   /* 칸의 이름 (nup.setNames 로 바꿈) · x = 되묻는 파일의 보기 문장 */
+static void init(void) { if (Fw) return; langInit(); Fp = jb_in("p"); Fe = jb_in("e"); Fl = jb_in("l"); Fb = jb_in("b"); Fx = jb_in("x"); Fw = jb_in("w"); }
 static U *decode(const char *s, int *n) { U *t = jb_alloc(sizeof(U) * (strlen(s) + 1)); *n = 0; for (const unsigned char *p = (const unsigned char *)s; *p; ) p += sjDec(p, &t[(*n)++]); return t; }
 
 /* ---------- 나누기 ---------- */
@@ -127,7 +128,7 @@ static int csvRow(void *in, int sep, Csv *r, Node *c) {   /* 1 = 한 줄 읽음 
         for (csvField(r); ; ch = jwx_getc(in)) {
             if (ch == '"' && r->n == r->at[r->nf - 1]) {
                 int l0 = jwx_line(in); any = 1;
-                for (;;) { ch = jwx_getc(in); if (ch < 0) RT(c->args.v[0], "splitFile: %d번째 줄에서 연 따옴표 (\") 가 닫히지 않았습니다", l0); if (ch == '"') { if (jwx_peek(in) == '"') jwx_getc(in); else break; } csvCh(r, ch ? ch : ' '); }
+                for (;;) { ch = jwx_getc(in); if (ch < 0) RT(c->args.v[0], "%s: %d번째 줄에서 연 따옴표 (\") 가 닫히지 않았습니다", c->name, l0); if (ch == '"') { if (jwx_peek(in) == '"') jwx_getc(in); else break; } csvCh(r, ch ? ch : ' '); }
                 ch = jwx_getc(in);
             }
             if (ch < 0 || ch == '\n' || ch == '\r') { if (ch == '\r' && jwx_peek(in) == '\n') jwx_getc(in); break; }
@@ -141,16 +142,17 @@ static int csvSep(void *in) {   /* 첫 줄에서 , ; 탭 중 가장 많은 것 (
     int q = 0, c, n[3] = {0}; while ((c = jwx_getc(in)) >= 0 && (q || (c != '\n' && c != '\r'))) { if (c == '"') q = !q; else if (!q) { n[0] += c == ','; n[1] += c == ';'; n[2] += c == '\t'; } }
     jwx_rewind(in); return n[2] > n[0] && n[2] >= n[1] ? '\t' : n[1] > n[0] ? ';' : ',';
 }
+static int csvCol(void *src, int sep, Csv *r, const Value *col, const char *in, Node *c, int at) {   /* 열의 자리 (0 부터) · 이름이면 머리줄을 읽고, 번호면 첫 줄도 글 */
+    if (col->k != V_STR && !(col->k == V_NUM && col->u.n >= 1 && col->u.n == (int)col->u.n)) RT(c->args.v[at], "%s 의 열은 머리줄의 이름 (글자) 이나 열 번호 (1 부터) 입니다", c->name);
+    if (col->k == V_NUM) return (int)col->u.n - 1; int f = -1;
+    if (!csvRow(src, sep, r, c)) RT(c, "%s: '%s' 이(가) 비어 있습니다", c->name, in);
+    for (int i = 0; i < r->nf && f < 0; i++) { char *h = r->s + r->at[i]; while (*h == ' ') h++; size_t n = strlen(h); while (n && h[n - 1] == ' ') n--; if (n == strlen(col->u.s) && !strncmp(h, col->u.s, n)) f = i; }
+    if (f < 0) RT(c->args.v[at], "%s: 머리줄에 '%s' 열이 없습니다 (첫 줄의 열: %d개 — 첫 열 '%.60s')", c->name, col->u.s, r->nf, r->s + r->at[0]);
+    return f;
+}
 static void splitFile(Node *c, Env *env) {
     char *in = pathArg(c, 0, env, 0), *out = pathArg(c, 2, env, 1); if (!strcmp(in, out)) RT(c->args.v[2], "splitFile: 읽는 파일과 다른 이름으로 씁니다");
-    Value col = ev(c->args.v[1], env); if (col.k != V_STR && !(col.k == V_NUM && col.u.n >= 1 && col.u.n == (int)col.u.n)) RT(c->args.v[1], "splitFile 의 열은 머리줄의 이름 (글자) 이나 열 번호 (1 부터) 입니다");
-    void *src = jwx_src(in, c); int sep = csvSep(src), f = -1, items = 0, miss = 0; Csv r = {0};
-    if (col.k == V_NUM) f = (int)col.u.n - 1;   /* 번호 = 머리줄이 없는 파일 (첫 줄도 글) */
-    else {
-        if (!csvRow(src, sep, &r, c)) RT(c->args.v[0], "splitFile: '%s' 이(가) 비어 있습니다", in);
-        for (int i = 0; i < r.nf && f < 0; i++) { char *h = r.s + r.at[i]; while (*h == ' ') h++; size_t n = strlen(h); while (n && h[n - 1] == ' ') n--; if (n == strlen(col.u.s) && !strncmp(h, col.u.s, n)) f = i; }
-        if (f < 0) RT(c->args.v[1], "splitFile: 머리줄에 '%s' 열이 없습니다 (첫 줄의 열: %d개 — 첫 열 '%.60s')", col.u.s, r.nf, r.s + r.at[0]);
-    }
+    Value col = ev(c->args.v[1], env); void *src = jwx_src(in, c); int sep = csvSep(src), items = 0, miss = 0; Csv r = {0}; int f = csvCol(src, sep, &r, &col, in, c, 1);
     JwOut *o = jwx_wopen(out, NULL, c->args.v[2]); JwDoc *d = jwx_tmp();
     while (csvRow(src, sep, &r, c)) {
         jwx_reset(d, items++); if (f >= r.nf) miss++;
@@ -160,13 +162,17 @@ static void splitFile(Node *c, Env *env) {
     if (miss) { printf("⚠ nup.splitFile: %d줄은 그 열이 없어 빈 항목으로 둠\n", miss); fflush(stdout); }
     rt_sys("💾 %s ← %s (항목 %d개)", out, in, items); jwx_srcEnd(src); jwx_free(d); free(r.s); free(r.at); v_free(&col); free(in); free(out);
 }
+static int anyCell(JwDoc *d, int k) { if (jwx_has(d, k)) return 1; for (int i = 0; i < jwx_nkids(d, k); i++) if (anyCell(d, jwx_kid(d, k, i))) return 1; return 0; }
 static void markFile(Node *c, Env *env) {
     char *in = pathArg(c, 0, env, 1), *out = pathArg(c, 1, env, 1); int on = stepsArg(c, 2, env); if (!strcmp(in, out)) RT(c->args.v[1], "markFile: 읽는 파일과 다른 이름으로 씁니다 (쓰는 동안 읽고 있어야 함)");
-    JwDoc *d = jwx_open(in, c, env); JwOut *o = jwx_wopen(out, d, c->args.v[1]); Sents S = {0}; int n = jwx_count(d);
-    for (int i = 0; i < n; i++) { JwDoc *m = jwx_item(d, i, c); markItem(m, jwx_kid(m, 0, 0), on, &S, c); jwx_wput(o, m); }
+    JwDoc *d = jwx_open(in, c, env); JwOut *o = jwx_wopen(out, d, c->args.v[1]); Sents S = {0}; int n = jwx_count(d), any = 0, cell = 0;
+    for (int i = 0; i < n; i++) { JwDoc *m = jwx_item(d, i, c); markItem(m, jwx_kid(m, 0, 0), on, &S, c); any |= S.n; if (!any && !cell) cell = anyCell(m, 0); jwx_wput(o, m); }
+    if (!any && cell) { printf("⚠ nup.markFile: %s 에 낱말 칸 '%s' 이(가) 하나도 없어 그대로 옮겼습니다 (다른 이름으로 적었으면 nup.setNames 를 먼저)\n", in, Fw); fflush(stdout); }
     if (!jwx_wend(o, jwx_last(d))) RT(c->args.v[1], "markFile: '%s' 을(를) 끝까지 쓰지 못했습니다 (디스크의 남은 자리를 보십시오)", out);
     rt_sys("💾 %s ← %s (항목 %d개)", out, in, n); jwx_free(d); free(S.v); free(in); free(out);
 }
+
+#include "text/kind.c"
 
 int nup_stmt(Node *c, Env *env, int *st) {
     const char *n = c->name; init(); *st = S_OK;
@@ -174,17 +180,18 @@ int nup_stmt(Node *c, Env *env, int *st) {
         char *t = evs(c->args.v[1], env); JwDoc *d = jwx_doc(c->args.v[0], env, *n == 's' ? 'n' : 'a', n); splitInto(d, t, c); free(t); return 1;
     }
     if (!strcmp(n, "mark")) {
-        JwDoc *d = jwx_doc(c->args.v[0], env, 'm', n); int on = stepsArg(c, 1, env); Sents S = {0};
-        for (int i = 0; i < jwx_nkids(d, 0); i++) markItem(d, jwx_kid(d, 0, i), on, &S, c);
+        JwDoc *d = jwx_doc(c->args.v[0], env, 'm', n); int on = stepsArg(c, 1, env); Sents S = {0}; int any = 0;
+        for (int i = 0; i < jwx_nkids(d, 0); i++) { markItem(d, jwx_kid(d, 0, i), on, &S, c); any |= S.n; }
+        if (!any && anyCell(d, 0)) RT(c, "mark: 이 문서에는 낱말 칸 '%s' 이(가) 없습니다 — 다른 이름으로 적었으면 nup.setNames(\"word=이름\"); 을 먼저 부르십시오", Fw);
         jwx_done(d); free(S.v); return 1;
     }
     if (!strcmp(n, "splitFile")) { splitFile(c, env); return 1; }
     if (!strcmp(n, "markFile")) { markFile(c, env); return 1; }
     if (!strcmp(n, "addWord")) { char *s = evs(c->args.v[0], env); if (!addWords(s)) RT(c->args.v[0], "addWord 에 낱말이 없습니다 (예: \"고양이, 떡볶이\")"); free(s); return 1; }
-    return 0;
+    return kind_stmt(c, env);
 }
-Value nup_query(Node *e, Env *env) {   /* nup.lang(글) → "en" · "ko" … · 모르면 "" (글 전체를 문장 하나로 봄) */
-    init(); char *s = evs(e->args.v[0], env); int n; U *t = decode(s, &n); SjW *W = jb_alloc(sizeof(SjW) * (size_t)(n + 1)); int nw = sjWords(t, n, W); Vote v = {{0}};
+Value nup_query(Node *e, Env *env) {   /* nup.lang(글) → "en" · "ko" … · 모르면 "" (글 전체를 문장 하나로 봄) · 나머지 값은 text/kind.c */
+    init(); if (strcmp(e->name, "lang")) return kind_query(e, env); char *s = evs(e->args.v[0], env); int n; U *t = decode(s, &n); SjW *W = jb_alloc(sizeof(SjW) * (size_t)(n + 1)); int nw = sjWords(t, n, W); Vote v = {{0}};
     for (int i = 0; i < nw; i++) voteAdd(&v, t + W[i].ws, W[i].we - W[i].ws);
     int b = voteBest(&v); free(W); free(t); free(s); return v_str(LNAME[b]);
 }

@@ -60,4 +60,43 @@
 //       print(w);  n = jaw.nextJWST("t/1/1", n);
 //   }
 //
+// ── Teaching kinds of words ──
+//   Give example words for each kind (you choose the names) and let it read texts: it then tells the kind of words that are not on your list from how they are used
+//   No need to label sentences · a word list alone cannot teach anything (texts are required)
+//
+//   nup.setWordModel("m", "en");                 make model m · the language to read ("" = any) · empties it if it exists
+//   nup.loadWords("m", "words.jwst");            example words: a file or the id of a JWST document · #name = the kind · n = weight (1 if left out) · kind - = none of them
+//       data{
+//           #food{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #vehicle{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           texts to read: a .jwst file · the id of a JWST document · nup.addTexts("m", "a.csv", "text"); reads one CSV column
+//   nup.train("m");                              learn (call it again after adding texts or words)
+//   print(nup.kindOf("m", "ramen"));             from the word alone → "food" · "" when not sure
+//   print(nup.kind("m", "t/1/1/4"));             the word in that sentence → use this for words with two meanings (trailer)
+//   nup.markKind("m", "t");                      adds k (kind) and kp (probability 0 to 1) to every word of the document · end with "ramen, trailer" for those words only
+//       a k without kp counts as a person's answer and is never overwritten · the most common words (the …) are skipped
+//
+//   Edit the list   nup.addWords("m", "food", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   Be asked        nup.askWords("m", "ask.jwst", 30);   writes 30 unclear words with an example sentence → fill in after k: and give it back with loadWords (blanks are skipped)
+//   Two meanings    nup.contextOnly("m", "trailer");   answers from the surrounding words only
+//   Why             nup.explain("m", "t/1/1/4") → "food 0.99 · vehicle 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → words used alike (list)
+//   Move it         nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   only what was learned, without the texts (ship just this file with a game)
+//
+//   How good is it  nup.metric("m", "accuracy") → hides one in five example words at a time and counts how often it guesses them (0 to 1)
+//       "unseen" as if the word never appeared in the texts · "word" from the word alone · "answered" share answered · "sure" share right among those answered
+//       "found" example words found in the texts · "texts" · "sentences" · "words" amount read · "vocab" words it learned about
+//       nup.mixedWords("m", 5) → example words often used differently from the kind you gave (list) — drop them or use contextOnly
+//   Settings (optional)   setSure("m", 0.6) how sure it must be to answer · setSeed("m", 1) · setContext("m", 4) surrounding words · setSize("m", 32) numbers per word · setMinCount("m", 5) rarer words are not learned
+//
+//   Measured: 18,000 English store reviews and news texts (1.17 million words) · five kinds · 83 example words → 4 seconds · 48 MB of memory
+//       hidden example words 92 to 93 % · words never seen 76 % · 17 to 19 of 20 hand-written sentences
+//       60,000 Korean movie reviews · four kinds · 57 example words: hidden examples 90 % · words never seen 53 % — reading only one sort of text gives lower scores
+//       Use about ten example words per kind and more than 200,000 words of varied text (train warns when there is less)
+//
+// ── Renaming fields ──
+//   nup.setNames("word=term, lang=language, base=root");      names to use instead of w · l · b (before · after · example too) · applies to every later nup command · call it before split
+//   nup.setCell("m", "genre");                                name to use instead of k (the probability is genrep) · two models must write to different fields
+//
 // The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h

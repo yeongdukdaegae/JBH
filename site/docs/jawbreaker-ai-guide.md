@@ -217,7 +217,7 @@ run{
 ## 7. Recent versions (0.10.1 to 0.11.1; the rest is in the patch notes)
 
 - **0.11.1**: `Neuron`: machine learning and research data estimation (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · regression `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · splits `setSplit("m", "group")` · `setGroup` · `importance … as`; see the appendix).
-- **0.11.1**: `NeuronPlus`: language analysis (`nup.split("t", text)` · `addSplit` · `splitFile(csv, column, new file)` · `mark("t", "lang, base"[, "again"])` · `markFile(file, new file, steps)` · `addWord("word, …")` · expression `nup.lang(text)` → `"en"`, `""` when unknown). Fields per word: `w` word · `p`/`e` punctuation before/after · `l` language (on the sentence) · `b` base form (only when it differs from `w`). Read with `jaw.readJWST("t/1/2/3/w") as w;`; `b` may be missing, so check `jaw.hasJWST` first; loop over words with `jaw.nextJWST`
+- **0.11.1**: `NeuronPlus`: language analysis (`nup.split("t", text)` · `addSplit` · `splitFile(csv, column, new file)` · `mark("t", "lang, base"[, "again"])` · `markFile(file, new file, steps)` · `addWord("word, …")` · expression `nup.lang(text)` → `"en"`, `""` when unknown). Fields per word: `w` word · `p`/`e` punctuation before/after · `l` language (on the sentence) · `b` base form (only when it differs from `w`). Read with `jaw.readJWST("t/1/2/3/w") as w;`; `b` may be missing, so check `jaw.hasJWST` first; loop over words with `jaw.nextJWST` · **Learning kinds of words**: `setWordModel("m", "en")` → `loadWords("m", "words.jwst")` (`#food{ {w:sushi} }`: `#name` = kind, `-` = none of them) → `addTexts("m", "texts.jwst")` (or `("m", "a.csv", "column")`) → `train("m")` → values `kindOf("m", "ramen")` and `kind("m", "t/1/1/4")` (inside a sentence, for words with two meanings) return the kind name, `""` when not sure; `markKind("m", "t"[, "word, …"])` writes fields `k` and `kp`. A word list alone cannot teach (`addTexts` is required, more than 200,000 words recommended). Also `addWords`, `dropWords`, `saveWords`, `contextOnly`, `askWords("m", "ask.jwst", 30)` (asks back), `exportModel("m", "m.jbnup")` / `importModel("m.jbnup", "m")` (takes a file name, unlike `Neuron`), values `metric("m", "accuracy")`, `explain`, `nearWords`, `mixedWords`, and `setNames("word=term, …")`, `setCell("m", "name")`
 - **0.11.1 matrices, dynamic functions**: matrix indexes start at **0** (`m[0, 0]`) · matrix math `a + b` · `a * b` (matrix product) · `a * 2` · `a ** k` · `a @* b` (element-wise) · `^a` (transpose) · `revMatrix(a)` · `determinant(a)` · matrices sized at run time `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · dynamic functions `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 eigenvalues**: `eigenValues(m)` (real symmetric matrix, smallest first, `matrix[1, n]`) · `eigenVector(m)` (column k = eigenvector of the k-th eigenvalue, length 1, largest element positive) · `isSymmetric(m)`; a non-symmetric matrix is a run-time error (use `(m + ^m) / 2`).
 - **0.11.1 non-symmetric eigenvalues, advMath**: `compEigenValues(m)` → list of comp (any real square matrix) · `compEigenVector(m, k)` (k from 1). `Use advMath call avM;` → `avM.setCompCoord("p");` renderless complex plane (computation only, no screen; called by id, the id is the first value of every plane command and value; `removeCompCoord` · `hasPoint`; **graph visualization is the sub-library Graphite** (`Use Graphite call gph;`, used in the same file as advMath, the following commands are `gph.`): window view `setGrid("p", step)` (100 pixels per step, thick line every 5) · `showCompCoord("p")` · `hideCompCoord("p")`, black background and white axes, `setGridAxis("p", horizontal, vertical)`, `setZoom("p", factor)` (zooming out thins the grid), vectors `setVector([x1, y1], [x2, y2], "id", "p", colour?)` (plane id is 4th, colour optional) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom`, function graphs `setFuncDisplayed("p", axisY=f(x, a, b))` (x runs along the horizontal axis; func, dynFunc or an expression; breaks at discontinuities and undefined points; recomputed at the new scale on setZoom/setGrid; a graph made in a function that has ended keeps its old points) · `clearFuncs` · `funcCount` · domain coloring `gph.setDomainColor("p", axisZ=f(z))` (z = the plane's comp · hue = argument · brightness bands = each doubling of |w| · third = cell px 1 ~ 16 · repainted on zoom or grid change) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" (end of gph), continuity test `avM.isContinuous(axisY=f(x), x0)` (the named value `axisY=` only works in these two and lim), the expression as text `formula(expr)`, polynomial coefficients `coefs(expr)`. **Derivatives and limits** (no Use): `dfc(f(x, a))` = the derivative at the current x (symbolic; `var dynFunc call d(float x) = dfc(f(x));` makes it a function; order `dfc(f(x), 2)`; expands arithmetic, **, math functions, one-line returnVal functions and dynFunc, otherwise an error) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (write inf and -inf as is; an error if two directions or left and right differ; exact to the last digit of a double via degrees, substitution, L'Hôpital and x = 1/t; ∞ − ∞ solved symbolically too (logs combined, √ conjugate, common denominator, factoring out the largest term); only what that cannot do falls back to Richardson extrapolation), drawn without DisPlayer and only when the plane changes): points `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, grid `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([coefficients])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. A single row holding a complex number, `[1, 2i]`, is a list.
@@ -2782,6 +2782,45 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
 //       print(w);  n = jaw.nextJWST("t/1/1", n);
 //   }
+//
+// ── Teaching kinds of words ──
+//   Give example words for each kind (you choose the names) and let it read texts: it then tells the kind of words that are not on your list from how they are used
+//   No need to label sentences · a word list alone cannot teach anything (texts are required)
+//
+//   nup.setWordModel("m", "en");                 make model m · the language to read ("" = any) · empties it if it exists
+//   nup.loadWords("m", "words.jwst");            example words: a file or the id of a JWST document · #name = the kind · n = weight (1 if left out) · kind - = none of them
+//       data{
+//           #food{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #vehicle{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           texts to read: a .jwst file · the id of a JWST document · nup.addTexts("m", "a.csv", "text"); reads one CSV column
+//   nup.train("m");                              learn (call it again after adding texts or words)
+//   print(nup.kindOf("m", "ramen"));             from the word alone → "food" · "" when not sure
+//   print(nup.kind("m", "t/1/1/4"));             the word in that sentence → use this for words with two meanings (trailer)
+//   nup.markKind("m", "t");                      adds k (kind) and kp (probability 0 to 1) to every word of the document · end with "ramen, trailer" for those words only
+//       a k without kp counts as a person's answer and is never overwritten · the most common words (the …) are skipped
+//
+//   Edit the list   nup.addWords("m", "food", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   Be asked        nup.askWords("m", "ask.jwst", 30);   writes 30 unclear words with an example sentence → fill in after k: and give it back with loadWords (blanks are skipped)
+//   Two meanings    nup.contextOnly("m", "trailer");   answers from the surrounding words only
+//   Why             nup.explain("m", "t/1/1/4") → "food 0.99 · vehicle 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → words used alike (list)
+//   Move it         nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   only what was learned, without the texts (ship just this file with a game)
+//
+//   How good is it  nup.metric("m", "accuracy") → hides one in five example words at a time and counts how often it guesses them (0 to 1)
+//       "unseen" as if the word never appeared in the texts · "word" from the word alone · "answered" share answered · "sure" share right among those answered
+//       "found" example words found in the texts · "texts" · "sentences" · "words" amount read · "vocab" words it learned about
+//       nup.mixedWords("m", 5) → example words often used differently from the kind you gave (list) — drop them or use contextOnly
+//   Settings (optional)   setSure("m", 0.6) how sure it must be to answer · setSeed("m", 1) · setContext("m", 4) surrounding words · setSize("m", 32) numbers per word · setMinCount("m", 5) rarer words are not learned
+//
+//   Measured: 18,000 English store reviews and news texts (1.17 million words) · five kinds · 83 example words → 4 seconds · 48 MB of memory
+//       hidden example words 92 to 93 % · words never seen 76 % · 17 to 19 of 20 hand-written sentences
+//       60,000 Korean movie reviews · four kinds · 57 example words: hidden examples 90 % · words never seen 53 % — reading only one sort of text gives lower scores
+//       Use about ten example words per kind and more than 200,000 words of varied text (train warns when there is less)
+//
+// ── Renaming fields ──
+//   nup.setNames("word=term, lang=language, base=root");      names to use instead of w · l · b (before · after · example too) · applies to every later nup command · call it before split
+//   nup.setCell("m", "genre");                                name to use instead of k (the probability is genrep) · two models must write to different fields
 //
 // The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h
 ```

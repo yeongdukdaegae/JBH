@@ -102,7 +102,7 @@ const unsigned char *rt_read_bytes(const char *path, size_t *len);
 typedef struct OutF OutF; typedef struct JwDoc JwDoc; typedef struct JwOut JwOut;
 OutF *rt_out_open(const char *path); void rt_out_put(OutF *o, const char *b, size_t n); int rt_out_done(OutF *o);   /* 큰 파일을 조금씩 쓰기 (u06_builtins.c) */
 /* JWST 를 엔진 안에서 (jwst.c · nplus.c 가 씀) */
-JwDoc *jwx_doc(Node *a, Env *env, char kind, const char *fn); JwDoc *jwx_tmp(void); void jwx_reset(JwDoc *d, int last); int jwx_nkids(JwDoc *d, int k); int jwx_kid(JwDoc *d, int k, int i); int jwx_add(JwDoc *d, int k);
+JwDoc *jwx_doc(Node *a, Env *env, char kind, const char *fn); JwDoc *jwx_tmp(void); void jwx_reset(JwDoc *d, int last); int jwx_nkids(JwDoc *d, int k); int jwx_kid(JwDoc *d, int k, int i); int jwx_has(JwDoc *d, int k); JwDoc *jwx_at(const char *path, Node *a, int *k, int *par); int jwx_add(JwDoc *d, int k);
 const char *jwx_get(JwDoc *d, int k, const char *name); void jwx_put(JwDoc *d, int k, const char *name, const char *v, int front, Node *c); void jwx_cut(JwDoc *d, int k, const char *name); void jwx_done(JwDoc *d);
 JwDoc *jwx_open(const char *path, Node *c, Env *env); int jwx_count(JwDoc *d); int jwx_last(JwDoc *d); JwDoc *jwx_item(JwDoc *d, int i, Node *c); void jwx_free(JwDoc *d);
 void *jwx_src(const char *path, Node *c); int jwx_getc(void *r); int jwx_peek(void *r); int jwx_line(void *r); void jwx_rewind(void *r); void jwx_srcEnd(void *r);

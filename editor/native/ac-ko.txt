@@ -293,6 +293,31 @@ NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="ne
 NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 어절마다 칸을 더함 ("lang" 말 · "base" 바탕꼴 · 끝에 "again" = 다시)
 NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 큰 JWST 파일에 칸을 더해 새 파일로 (항목 하나씩 · 끝에 "again" = 다시)
 NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 조사를 떼지 않을 낱말을 더함 ("고양이, 떡볶이")
+NeuronPlus	kind	func	(string.model="m", string.place="place") → string	kind("$0m", "t/1/1/3")	NeuronPlus · 문장 속 어절의 종류 (자리 "문서/항목/문장/어절" · 자신이 없으면 "")
+NeuronPlus	kindOf	func	(string.model="m", string.word="word") → string	kindOf("$0m", "word")	NeuronPlus · 낱말만으로 본 종류 (자신이 없으면 "")
+NeuronPlus	explain	func	(string.model="m", string.place="place") → string	explain("$0m", "t/1/1/3")	NeuronPlus · 왜 그 종류로 봤는지 (둘레 낱말마다 몫)
+NeuronPlus	metric	func	(string.model="m", string.name="accuracy") → float	metric("$0m", "accuracy")	NeuronPlus · 얼마나 맞나 0 ~ 1 ("accuracy" · "unseen" · "word" · "answered" · "sure" …)
+NeuronPlus	nearWords	func	(string.model="m", string.word="word", int.count=5) → list	nearWords("$0m", "word", 5)	NeuronPlus · 비슷하게 쓰인 낱말들
+NeuronPlus	mixedWords	func	(string.model="m", int.count=5) → list	mixedWords("$0m", 5)	NeuronPlus · 준 종류와 다르게 쓰일 때가 많은 보기 낱말들
+NeuronPlus	setWordModel	builtin	(string.model="m", string.lang="en")	setWordModel("$0m", "en");	NeuronPlus · 낱말의 종류를 배울 모델을 만듦 (읽을 말 · "" = 가리지 않음)
+NeuronPlus	loadWords	builtin	(string.model="m", string.words="words.jwst")	loadWords("$0m", "words.jwst");	NeuronPlus · 종류마다 보기 낱말을 JWST 로 줌 (#이름 = 종류)
+NeuronPlus	addWords	builtin	(string.model="m", string.kind="kind", string.words="words")	addWords("$0m", "kind", "words");	NeuronPlus · 한 종류에 보기 낱말을 더함
+NeuronPlus	dropWords	builtin	(string.model="m", string.words="words")	dropWords("$0m", "words");	NeuronPlus · 보기 낱말을 뺌
+NeuronPlus	saveWords	builtin	(string.model="m", string.newFile="words.jwst")	saveWords("$0m", "words.jwst");	NeuronPlus · 보기 낱말 목록을 JWST 파일로
+NeuronPlus	contextOnly	builtin	(string.model="m", string.words="words")	contextOnly("$0m", "words");	NeuronPlus · 이 낱말은 둘레만 보고 답함 (뜻이 둘인 낱말)
+NeuronPlus	addTexts	builtin	(string.model="m", string.texts="texts.jwst", any.column="text")	addTexts("$0m", "texts.jwst");	NeuronPlus · 읽힐 글을 더함 (.jwst 파일 · 문서 id · .csv 는 끝에 열)
+NeuronPlus	train	builtin	(string.model="m")	train("$0m");	NeuronPlus · 배움 (글이나 보기를 더한 뒤 다시)
+NeuronPlus	askWords	builtin	(string.model="m", string.newFile="ask.jwst", int.count=30)	askWords("$0m", "ask.jwst", 30);	NeuronPlus · 헷갈리는 낱말을 파일로 되물음 (채워서 loadWords)
+NeuronPlus	markKind	builtin	(string.model="m", string.id="id", string.words="words")	markKind("$0m", "id");	NeuronPlus · 문서의 어절마다 종류와 확률 칸 (끝에 낱말을 적으면 그것만)
+NeuronPlus	exportModel	builtin	(string.model="m", string.newFile="m.jbnup")	exportModel("$0m", "m.jbnup");	NeuronPlus · 배운 모델을 파일로 (.jbnup)
+NeuronPlus	importModel	builtin	(string.file="m.jbnup", string.model="m")	importModel("$0m.jbnup", "m");	NeuronPlus · 모델 파일을 불러옴
+NeuronPlus	setNames	builtin	(string.names="word=word")	setNames("$0word=단어, lang=말, base=바탕");	NeuronPlus · 칸 이름을 바꿈 (word · lang · base · before · after · example)
+NeuronPlus	setCell	builtin	(string.model="m", string.name="name")	setCell("$0m", "name");	NeuronPlus · 모델이 종류를 적을 칸의 이름
+NeuronPlus	setSure	builtin	(string.model="m", float.sure=0.6)	setSure("$0m", 0.6);	NeuronPlus · 이 확률 넘게 자신이 있을 때만 답함
+NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPlus · 난수 씨앗 (같으면 같은 결과)
+NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · 둘레에서 볼 낱말 수
+NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · 낱말마다 만드는 숫자 줄의 칸 수
+NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · 이보다 적게 나온 낱말은 배우지 않음
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 이 줄부터 수학 기능 (solve · lim · dfc · taylor · ode · A \ b) 을 quatro (256비트 · 약 71자리) 로 — 되돌릴 수 없음
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 렌더리스 복소좌표계를 만듦 (화면 없이 계산만 · 다시 쓰면 비움)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 복소평면을 지움

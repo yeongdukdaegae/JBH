@@ -115,8 +115,10 @@ static const Spec NN_FUNCS[] = {{"setModel",4,{S_,A_,S_,S_}},{"addData",3,{S_,A_
     {"setEnsemble",2,{S_,I_}},{"setInterval",2,{S_,F_}},{"crossValidate",3,{S_,I_,I_}},{"predictInterval",2,{S_,A_}},
     {"setRegression",3,{S_,I_,I_}},{"setInteraction",2,{S_,B_}},{"setRobust",2,{S_,B_}},{"summary",1,{S_}},{"optimum",2,{S_,S_}},{"meanInterval",2,{S_,A_}},
     {"setSplit",2,{S_,S_}},{"setGroup",2,{S_,A_}},{"setGroupColumn",2,{S_,A_}},{"importance",3,{S_,S_,I_}},{NULL}};
-static const Spec NUP_FUNCS[] = {{"split",2,{S_,S_}},{"addSplit",2,{S_,S_}},{"splitFile",3,{S_,A_,S_}},{"mark",3,{S_,S_,S_}},{"markFile",4,{S_,S_,S_,S_}},{"addWord",1,{S_}},{NULL}};
-#define NUP_VAL_LIST "lang(\"글\")"
+static const Spec NUP_FUNCS[] = {{"split",2,{S_,S_}},{"addSplit",2,{S_,S_}},{"splitFile",3,{S_,A_,S_}},{"mark",3,{S_,S_,S_}},{"markFile",4,{S_,S_,S_,S_}},{"addWord",1,{S_}},
+    {"setNames",1,{S_}},{"setCell",2,{S_,S_}},{"setWordModel",2,{S_,S_}},{"loadWords",2,{S_,S_}},{"addWords",3,{S_,S_,S_}},{"dropWords",2,{S_,S_}},{"saveWords",2,{S_,S_}},{"contextOnly",2,{S_,S_}},{"addTexts",3,{S_,S_,A_}},
+    {"setContext",2,{S_,I_}},{"setSize",2,{S_,I_}},{"setMinCount",2,{S_,I_}},{"setSure",2,{S_,F_}},{"setSeed",2,{S_,I_}},{"train",1,{S_}},{"askWords",3,{S_,S_,I_}},{"markKind",3,{S_,S_,S_}},{"exportModel",2,{S_,S_}},{"importModel",2,{S_,S_}},{NULL}};
+#define NUP_VAL_LIST "lang(\"글\") · kind(\"모델\", \"문서/1/1/3\") · kindOf(\"모델\", \"낱말\") · explain(\"모델\", \"문서/1/1/3\") · nearWords(\"모델\", \"낱말\", 5) · mixedWords(\"모델\", 5) · metric(\"모델\", \"accuracy\")"
 static const Spec ADV_FUNCS[] = {{"setQuatroMode",0,{0}},{"setCompCoord",1,{S_}},{"removeCompCoord",1,{S_}},{"setPoint",3,{S_,S_,A_}},{"removePoint",2,{S_,S_}},{"clearPoints",1,{S_}},{"mapPoints",3,{S_,S_,A_}},{"rotatePoints",3,{S_,F_,A_}},{"mobiusPoints",5,{S_,A_,A_,A_,A_}},{"setField",4,{S_,A_,A_,A_}},{"fillField",3,{S_,S_,A_}},{"exportField",2,{S_,S_}},{NULL}};
 static const Spec GPH_FUNCS[] = {{"setPath",4,{S_,S_,A_,C_}},{"removePath",2,{S_,S_}},{"clearPaths",1,{S_}},{"setGrid",2,{S_,F_}},{"setGridAxis",3,{S_,F_,F_}},{"setZoom",2,{S_,F_}},{"setFuncDisplayed",2,{S_,F_}},{"clearFuncs",1,{S_}},{"setDomainColor",3,{S_,F_,I_}},{"clearDomainColor",1,{S_}},{"setVector",5,{A_,A_,S_,S_,C_}},{"removeVector",2,{S_,S_}},{"clearVectors",1,{S_}},{"showCompCoord",1,{S_}},{"hideCompCoord",1,{S_}},{NULL}};
 #define GPH_VAL_LIST "hasVector(\"평면\", \"id\") · vectorCount(\"평면\") · zoom(\"평면\") · funcCount(\"평면\") · domainColorAt(\"평면\", z) · pathCount(\"평면\")"

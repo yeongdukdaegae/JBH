@@ -441,7 +441,7 @@ argCheck:;
         else if (n != 10) E(c, "setGraph 는 ([x, y], [가로, 세로], \"id\", [칸 x, 칸 y]) · + [칸 너비 비율] · + 선 굵기, [강조 x, y], #선, #칸, #강조 를 씁니다 (값 4 · 5 · 9 · 10개 · 받은 값: %d개)", n);
     }
     int isJwR = IS(M_JAW, "readJWST"); if (isJwR && c->args.n == 1) np = 1; if (IS(M_JAW, "genJWST") && c->args.n == 2) np = 2;   /* 들여 쓸 칸 수는 빼도 됨 */
-    if (c->nup && c->args.n == np - 1 && !strncmp(c->name, "mark", 4)) np--;   /* 끝의 "again" 은 빼도 됨 */
+    if (c->nup && c->args.n == np - 1 && (!strncmp(c->name, "mark", 4) || !strcmp(c->name, "addTexts"))) np--;   /* 끝의 "again" · markKind 의 낱말 · addTexts 의 열 (.csv 에만) 은 빼도 됨 */
     if (T_ == M_JAW && c->jw) np = c->args.n;   /* setJWST · addJWST: 글 안의 %변수% 가 뒤에 붙음 (parse.c) */
     if (c->args.n != np) E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, np, c->args.n);
     int isObjSet = (T_ == M_DIS || T_ == M_COL) && (!strcmp(c->name,"setObject")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"moveObj")||!strcmp(c->name,"moveEase")||
@@ -651,7 +651,10 @@ argCheck:;
         }
         c->asInfo = i;
     }
-    if (c->nup && !strncmp(c->name, "mark", 4)) for (int f = c->name[4] ? 2 : 1, i = f; i < c->args.n; i++) {   /* 바로 쓴 단계 · "again" 은 실행 전에 봄 */
+    if (c->nup && (!strcmp(c->name, "setNames") || !strcmp(c->name, "setCell")) && c->args.v[c->args.n - 1]->k == N_STR) {   /* 바로 쓴 이름은 실행 전에 봄 */
+        char *nup_names(const char *s, const char **out); Node *a = c->args.v[c->args.n - 1]; char *bad = nup_names(c->args.n > 1 ? jb_fmt("word=%s", a->str) : a->str, NULL); if (bad) E(a, "%s: %s", c->name, bad);
+    }
+    if (c->nup && strcmp(c->name, "markKind") && !strncmp(c->name, "mark", 4)) for (int f = c->name[4] ? 2 : 1, i = f; i < c->args.n; i++) {   /* 바로 쓴 단계 · "again" 은 실행 전에 봄 */
         const char *nup_steps(const char *s, int *on); Node *a = c->args.v[i]; int on; if (a->k != N_STR) continue;
         if (i > f) { if (strcmp(a->str, "again")) E(a, "'%s' 의 끝 값은 \"again\" (이미 적은 l · b 도 다시) 뿐입니다 (받은 값: \"%s\")", c->name, a->str); }
         else { const char *bad = nup_steps(a->str, &on); if (bad) E(a, "'%s' 의 단계 \"%s\" 을(를) 모릅니다 (쓸 수 있는 단계: lang · base — 예: \"lang, base\")", c->name, bad); }

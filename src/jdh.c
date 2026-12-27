@@ -2204,9 +2204,9 @@ static const char *mimeOf(const char *p) {
     for (int i = 0; M[i][0]; i++) if (!strcasecmp(x, M[i][0])) return M[i][1];
     return "application/octet-stream";
 }
-static int binExt(const char *p) {   /* 언제나 base64 로 (글자처럼 보여도 \r\n 을 바꾸면 안 됨) — 그림 · 소리 · 글꼴 · .jbx · 3D 모델의 바이너리 (.glb · glTF 의 .bin · STL · PLY) */
+static int binExt(const char *p) {   /* 언제나 base64 로 (글자처럼 보여도 \r\n 을 바꾸면 안 됨) — 그림 · 소리 · 글꼴 · .jbx · 3D 모델의 바이너리 (.glb · glTF 의 .bin · STL · PLY) · 낱말 모델 (.jbnup) */
     const char *m = mimeOf(p); if (strcmp(m, "application/octet-stream") || endsWith(p, ".jbx")) return 1;
-    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply"));
+    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply") || !strcasecmp(x, ".jbnup"));
 }
 static char *b64(const unsigned char *b, size_t n) {
     static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

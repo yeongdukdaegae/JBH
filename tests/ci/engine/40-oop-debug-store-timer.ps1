@@ -127,6 +127,11 @@ Copy-Item tests\fixtures\nup-main.jb NpGame\main.jb -Force
 Copy-Item tests\fixtures\nup-main.csv NpGame\ -Force
 $np = cmd /c "dist\bin\jdh.exe run NpGame < NUL 2>&1"; $np
 foreach ($e in @('split {{w:Bravo/e:!}} 4', 'ko {l:ko/{w:나는/b:나}{w:어제}{w:친구가/b:친구}{w:준}{w:라면을/b:라면}{w:먹었어요/e:.}}', 'en {l:en/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife''s/b:wife}{w:friends/e:.}}', 'short {l:en/{w:Bravo/e:!}}', 'mix {l:ko/{w:고양이가/b:고양이}{w:iPhone을/b:iPhone}{w:봤다/e:?}}', 'keep {l:de/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife''s/b:wife}{w:friends/e:.}}', 'again {l:en/{w:We}{w:watched}{w:the}{w:trailer}{w:with}{w:my}{w:wife''s/b:wife}{w:friends/e:.}}', 'add 3 {} {{l:uk/{w:Привіт}{w:світ/e:,}{w:你好/l:zh}{w:friend}}}', 'lang de pt es ja []', '{{l:fr/{w:L''acteur/b:acteur}{w:principal}{w:est}{w:très}{w:bon}{w:dans}{w:ce}{w:film/e:.}}{l:fr/{w:Bravo}{w:/e:!}}};', 'same 1', 'open {l:en/{w:The}{w:trailer}{w:was}{w:great/p:"/e:".}}', 'twice 1', 'word data{{{{w:먹방이}{w:좋은}{w:영화는/b:영화}{w:결과를/b:결과}{w:많이}{w:사랑을/b:사랑}{w:어린이의/b:어린이}{w:초반에는}}}}', 'ap data{{{l:fr/{w:L''acteur/b:acteur}{w:est}{w:très}{w:bon}{w:dans}{w:ce}{w:film/e:.}}{l:it/{w:C''è/b:è}{w:un''altra/b:altra}{w:storia}{w:dell''anno/e:,/b:anno}{w:molto}{w:bella/e:.}}}}', 'file 6 data{{{l:ko/{w:라면을/b:라면}', '{l:en/{w:Hello}{w:my}{w:old}{w:friend/x:1}};', '{{l:ko/a:1/{w:집에서/b:집}}}}', '1줄은 그 열이 없어 빈 항목으로 둠', 'openJWST 로 연 문서라 읽기만 합니다')) { if (-not ($np | Select-String -SimpleMatch $e -Quiet)) { Write-Host "NeuronPlus: '$e' 줄이 없음"; exit 1 } }
+# NeuronPlus 낱말 배우기 (0.11.1)
+dist\bin\jdh.exe new project NwGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\nup-words.jb NwGame\main.jb -Force
+$nw = cmd /c "dist\bin\jdh.exe run NwGame < NUL 2>&1"; $nw
+foreach ($e in @('110', '음식 탈것 [] []', '음식 탈것', '{단어:an/종류:사람이 적음}', '탈것', '3 7', '1 1')) { if (@($nw) -cnotcontains $e) { Write-Host "NeuronPlus 낱말 배우기: '$e' 줄이 없음"; exit 1 } }
 # quatro (256비트 실수) · avM.setQuatroMode (0.11.1)
 dist\bin\jdh.exe new project QdGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\quatro-main.jb QdGame\main.jb -Force

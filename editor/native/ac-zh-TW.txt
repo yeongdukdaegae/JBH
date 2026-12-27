@@ -293,6 +293,31 @@ NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="ne
 NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 給每個詞加欄位 ("lang" 語言 · "base" 基本形 · 末尾 "again" = 重做)
 NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 給大的 JWST 檔案加欄位, 寫成新檔案 (一項一項 · 末尾 "again" = 重做)
 NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 加上不去助詞的詞 ("고양이, 떡볶이")
+NeuronPlus	kind	func	(string.model="m", string.place="place") → string	kind("$0m", "t/1/1/3")	NeuronPlus · 句子裡那個詞的種類 (位置 "文件/項/句子/詞" · 沒把握時為 "")
+NeuronPlus	kindOf	func	(string.model="m", string.word="word") → string	kindOf("$0m", "word")	NeuronPlus · 只看詞得出的種類 (沒把握時為 "")
+NeuronPlus	explain	func	(string.model="m", string.place="place") → string	explain("$0m", "t/1/1/3")	NeuronPlus · 為什麼是這個種類 (周圍每個詞的份量)
+NeuronPlus	metric	func	(string.model="m", string.name="accuracy") → float	metric("$0m", "accuracy")	NeuronPlus · 有多準 0 ~ 1 ("accuracy" · "unseen" · "word" · "answered" · "sure" …)
+NeuronPlus	nearWords	func	(string.model="m", string.word="word", int.count=5) → list	nearWords("$0m", "word", 5)	NeuronPlus · 用法相近的詞
+NeuronPlus	mixedWords	func	(string.model="m", int.count=5) → list	mixedWords("$0m", 5)	NeuronPlus · 經常不按所給種類使用的例詞
+NeuronPlus	setWordModel	builtin	(string.model="m", string.lang="en")	setWordModel("$0m", "en");	NeuronPlus · 新建學習詞種類的模型 (要讀的語言 · "" = 不限)
+NeuronPlus	loadWords	builtin	(string.model="m", string.words="words.jwst")	loadWords("$0m", "words.jwst");	NeuronPlus · 用 JWST 給出每個種類的例詞 (#名字 = 種類)
+NeuronPlus	addWords	builtin	(string.model="m", string.kind="kind", string.words="words")	addWords("$0m", "kind", "words");	NeuronPlus · 給一個種類加例詞
+NeuronPlus	dropWords	builtin	(string.model="m", string.words="words")	dropWords("$0m", "words");	NeuronPlus · 去掉例詞
+NeuronPlus	saveWords	builtin	(string.model="m", string.newFile="words.jwst")	saveWords("$0m", "words.jwst");	NeuronPlus · 把例詞表存成 JWST 檔案
+NeuronPlus	contextOnly	builtin	(string.model="m", string.words="words")	contextOnly("$0m", "words");	NeuronPlus · 這些詞只看周圍來判斷 (有兩個意思的詞)
+NeuronPlus	addTexts	builtin	(string.model="m", string.texts="texts.jwst", any.column="text")	addTexts("$0m", "texts.jwst");	NeuronPlus · 加入要讀的文字 (.jwst 檔案 · 文件 id · .csv 最後寫欄)
+NeuronPlus	train	builtin	(string.model="m")	train("$0m");	NeuronPlus · 學習 (加了文字或例詞後再來一次)
+NeuronPlus	askWords	builtin	(string.model="m", string.newFile="ask.jwst", int.count=30)	askWords("$0m", "ask.jwst", 30);	NeuronPlus · 把拿不準的詞寫進檔案問你 (填好後 loadWords)
+NeuronPlus	markKind	builtin	(string.model="m", string.id="id", string.words="words")	markKind("$0m", "id");	NeuronPlus · 給文件的每個詞加上種類和機率 (最後寫詞就只處理它們)
+NeuronPlus	exportModel	builtin	(string.model="m", string.newFile="m.jbnup")	exportModel("$0m", "m.jbnup");	NeuronPlus · 把學好的模型存成檔案 (.jbnup)
+NeuronPlus	importModel	builtin	(string.file="m.jbnup", string.model="m")	importModel("$0m.jbnup", "m");	NeuronPlus · 讀入模型檔案
+NeuronPlus	setNames	builtin	(string.names="word=word")	setNames("$0word=단어, lang=말, base=바탕");	NeuronPlus · 更改欄位名字 (word · lang · base · before · after · example)
+NeuronPlus	setCell	builtin	(string.model="m", string.name="name")	setCell("$0m", "name");	NeuronPlus · 模型寫種類的欄位名字
+NeuronPlus	setSure	builtin	(string.model="m", float.sure=0.6)	setSure("$0m", 0.6);	NeuronPlus · 把握超過這個機率才回答
+NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPlus · 隨機種子 (相同則結果相同)
+NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · 看周圍多少個詞
+NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · 每個詞用多少個數字表示
+NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · 比這更少見的詞不學
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · 從這一行起數學功能 (solve · lim · dfc · taylor · ode · A \ b) 用 quatro (256 位元 · 約 71 位) — 不可撤銷
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · 建立無渲染複數座標系 (只計算不顯示 · 再次呼叫會清空)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 刪除複平面

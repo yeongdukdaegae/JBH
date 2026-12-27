@@ -351,11 +351,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (want == 2) ex(e->args.v[1], sc, ns);   /* 입력: 숫자 · list · 행렬 (실행 때 수를 맞춤) */
             e->nnQ = 1; return e->ty = (!strcmp(e->name, "loss") || !strcmp(e->name, "valLoss") || !strcmp(e->name, "accuracy") || met) ? TY_FLOAT : !strcmp(e->name, "isStopped") ? TY_BIT : TY_INT;
         }
-        if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NUP_ID)) {   /* nup.lang("글") → string */
-            if (strcmp(e->name, "lang")) E(e, "NeuronPlus 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NUP_VAL_LIST, specList(NUP_FUNCS, "nup.", 0));
-            if (e->args.n != 1) E(e, "'lang' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->args.n);
-            int pt = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], pt, TY_STRING)) E(e->args.v[0], "nup.lang 에는 글 (string) 을 넣습니다 (받은 형식: %s)", tyTxt(pt, e->args.v[0]));
-            e->nupQ = 1; return e->ty = TY_STRING;
+        if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NUP_ID)) {   /* nup.lang("글") → string · nup.kind("모델", "t/1/1/3") … (i = 마지막 값이 int) */
+            static const struct { const char *n; int na, ty; const char *how; } NV[] = {{"lang", 1, TY_STRING, "\"글\""}, {"kind", 2, TY_STRING, "\"모델\", \"문서/항목/문장/어절\""}, {"kindOf", 2, TY_STRING, "\"모델\", \"낱말\""}, {"explain", 2, TY_STRING, "\"모델\", \"문서/항목/문장/어절\""},
+                {"metric", 2, TY_FLOAT, "\"모델\", \"accuracy\""}, {"nearWords", 3, TY_LIST, "\"모델\", \"낱말\", 5"}, {"mixedWords", 2, TY_LIST, "\"모델\", 5"}};
+            int q = 0; while (q < 7 && strcmp(NV[q].n, e->name)) q++;
+            if (q == 7) E(e, "NeuronPlus 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NUP_VAL_LIST, specList(NUP_FUNCS, "nup.", 0));
+            if (e->args.n != NV[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 — nup.%s(%s) (받은 값: %d개)", e->name, NV[q].na, e->name, NV[q].how, e->args.n);
+            for (int i = 0; i < NV[q].na; i++) { Node *a = e->args.v[i]; int pt = ex(a, sc, ns), w = NV[q].ty == TY_LIST && i == NV[q].na - 1 ? TY_INT : TY_STRING; if (!fit(a, pt, w)) E(a, "nup.%s 의 %d번째 값은 %s 입니다 — nup.%s(%s) (받은 형식: %s)", e->name, i + 1, ty_name(w), e->name, NV[q].how, tyTxt(pt, a)); }
+            e->nupQ = 1; return e->ty = NV[q].ty;
         }
         int advv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), ADV_ID);
         if (advv && (!strcmp(e->name, "formula") || !strcmp(e->name, "coefs"))) {   /* avM.formula(식) → string · avM.coefs(식) → list (x 의 다항식) */

@@ -60,4 +60,43 @@
 //       print(w);  n = jaw.nextJWST("t/1/1", n);
 //   }
 //
+// ── 語の種類を教える ──
+//   種類 (名前は自由) ごとに例の語を渡して文章を読ませると、リストにない語も使われ方を見てどの種類か答える
+//   文ごとに答えを付ける必要はない · 語のリストだけでは学べない (文章が必ず要る)
+//
+//   nup.setWordModel("m", "en");                 モデル m を作る · 読む言語 ("" = 問わない) · すでにあれば空にする
+//   nup.loadWords("m", "words.jwst");            例の語: ファイルか JWST 文書の id · #名前 = 種類 · n = 重み (省くと 1) · 種類 - = どれでもない
+//       data{
+//           #食べ物{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #乗り物{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           読ませる文章: .jwst ファイル · JWST 文書の id · nup.addTexts("m", "a.csv", "text"); は CSV の一列
+//   nup.train("m");                              学ぶ (文章や例を足したらもう一度呼ぶ)
+//   print(nup.kindOf("m", "ramen"));             語だけから → "食べ物" · 自信がなければ ""
+//   print(nup.kind("m", "t/1/1/4"));             その文の中の語 → 意味が二つある語 (trailer) はこちら
+//   nup.markKind("m", "t");                      文書のすべての語に k (種類) · kp (確率 0 ~ 1) の欄 · 最後に "ramen, trailer" と書くとその語だけ
+//       kp のない k は人が付けた答えとみなして上書きしない · 最もよく出る語 (the …) は飛ばす
+//
+//   例を直す      nup.addWords("m", "食べ物", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   聞き返す      nup.askWords("m", "ask.jwst", 30);   迷う語 30 個を例文と一緒にファイルへ → k: の後を埋めて loadWords で渡す (空欄は飛ばす)
+//   意味が二つ    nup.contextOnly("m", "trailer");   周りの語だけを見て答える
+//   理由          nup.explain("m", "t/1/1/4") → "食べ物 0.99 · 乗り物 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 似た使われ方の語 (list)
+//   移す          nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   文章なしで学んだことだけ (ゲームにはこのファイルだけ入れる)
+//
+//   どれだけ当たるか   nup.metric("m", "accuracy") → 例の語を五つに一つずつ隠して当てた割合 (0 ~ 1)
+//       "unseen" 文章でも初めて見る語のとき · "word" 語だけから · "answered" 答えた割合 · "sure" 答えたうち当たった割合
+//       "found" 文章に出た例の数 · "texts" · "sentences" · "words" 読んだ量 · "vocab" 学んだ語の数
+//       nup.mixedWords("m", 5) → 渡した種類と違う使われ方が多い例 (list) — 外すか contextOnly に
+//   設定 (省ける)   setSure("m", 0.6) 答える基準 · setSeed("m", 1) · setContext("m", 4) 周りの語の数 · setSize("m", 32) 語ごとの数の個数 · setMinCount("m", 5) これより少ない語は学ばない
+//
+//   測った値: 英語の店の口コミとニュース 1.8 万件 (117 万語) · 五種類 · 例 83 語 → 4 秒 · メモリ 48 MB
+//       隠した例の語 92 ~ 93 % · 初めて見る語 76 % · 手で書いた文 20 個のうち 17 ~ 19 個
+//       韓国語の映画評 6 万件 · 四種類 · 例 57 語: 隠した例 90 % · 初めて見る語 53 % — 一種類の文章だけだと低い
+//       例は種類ごとに十個ほど、文章はいろいろな種類で 20 万語より多く (少なければ train が知らせる)
+//
+// ── 欄の名前を変える ──
+//   nup.setNames("word=語, lang=言語, base=基本");      w · l · b の代わりの名前 (before · after · example も可) · その後のすべての nup 命令に · split より先に
+//   nup.setCell("m", "種類");                           k の代わりの名前 (確率は 種類p) · 二つのモデルは別の欄に書く
+//
 // 言語を判定する文字のかけらの表は wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) の資料から作成 — 詳しい出典は NOTICE と runtime/src/text/lang_table.h

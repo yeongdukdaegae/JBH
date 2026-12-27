@@ -293,6 +293,31 @@ NeuronPlus	splitFile	builtin	(string.csv="csv", any.column=1, string.newFile="ne
 NeuronPlus	mark	builtin	(string.id="id", string.steps="lang, base", string.again="again")	mark("$0id", "lang, base");	NeuronPlus · 語ごとに欄を足す ("lang" 言語 · "base" 基本形 · 最後に "again" = やり直し)
 NeuronPlus	markFile	builtin	(string.file="file", string.newFile="newFile", string.steps="lang, base", string.again="again")	markFile("$0a.jwst", "b.jwst", "lang, base");	NeuronPlus · 大きな JWST ファイルに欄を足して新しいファイルに (項目一つずつ · 最後に "again" = やり直し)
 NeuronPlus	addWord	builtin	(string.words="words")	addWord("$0");	NeuronPlus · 助詞を取らない単語を足す ("고양이, 떡볶이")
+NeuronPlus	kind	func	(string.model="m", string.place="place") → string	kind("$0m", "t/1/1/3")	NeuronPlus · 文の中の語の種類 (場所 "文書/項目/文/語" · 自信がなければ "")
+NeuronPlus	kindOf	func	(string.model="m", string.word="word") → string	kindOf("$0m", "word")	NeuronPlus · 語だけから見た種類 (自信がなければ "")
+NeuronPlus	explain	func	(string.model="m", string.place="place") → string	explain("$0m", "t/1/1/3")	NeuronPlus · その種類にした理由 (周りの語ごとの分)
+NeuronPlus	metric	func	(string.model="m", string.name="accuracy") → float	metric("$0m", "accuracy")	NeuronPlus · どれだけ当たるか 0 ~ 1 ("accuracy" · "unseen" · "word" · "answered" · "sure" …)
+NeuronPlus	nearWords	func	(string.model="m", string.word="word", int.count=5) → list	nearWords("$0m", "word", 5)	NeuronPlus · 似た使われ方の語
+NeuronPlus	mixedWords	func	(string.model="m", int.count=5) → list	mixedWords("$0m", 5)	NeuronPlus · 渡した種類と違う使われ方が多い例の語
+NeuronPlus	setWordModel	builtin	(string.model="m", string.lang="en")	setWordModel("$0m", "en");	NeuronPlus · 語の種類を学ぶモデルを作る (読む言語 · "" = 問わない)
+NeuronPlus	loadWords	builtin	(string.model="m", string.words="words.jwst")	loadWords("$0m", "words.jwst");	NeuronPlus · 種類ごとの例の語を JWST で渡す (#名前 = 種類)
+NeuronPlus	addWords	builtin	(string.model="m", string.kind="kind", string.words="words")	addWords("$0m", "kind", "words");	NeuronPlus · 種類に例の語を足す
+NeuronPlus	dropWords	builtin	(string.model="m", string.words="words")	dropWords("$0m", "words");	NeuronPlus · 例の語を外す
+NeuronPlus	saveWords	builtin	(string.model="m", string.newFile="words.jwst")	saveWords("$0m", "words.jwst");	NeuronPlus · 例の語のリストを JWST ファイルに
+NeuronPlus	contextOnly	builtin	(string.model="m", string.words="words")	contextOnly("$0m", "words");	NeuronPlus · この語は周りだけを見て答える (意味が二つある語)
+NeuronPlus	addTexts	builtin	(string.model="m", string.texts="texts.jwst", any.column="text")	addTexts("$0m", "texts.jwst");	NeuronPlus · 読ませる文章を足す (.jwst ファイル · 文書の id · .csv は最後に列)
+NeuronPlus	train	builtin	(string.model="m")	train("$0m");	NeuronPlus · 学ぶ (文章や例を足したらもう一度)
+NeuronPlus	askWords	builtin	(string.model="m", string.newFile="ask.jwst", int.count=30)	askWords("$0m", "ask.jwst", 30);	NeuronPlus · 迷う語をファイルで聞き返す (埋めて loadWords)
+NeuronPlus	markKind	builtin	(string.model="m", string.id="id", string.words="words")	markKind("$0m", "id");	NeuronPlus · 文書の語ごとに種類と確率の欄 (最後に語を書くとそれだけ)
+NeuronPlus	exportModel	builtin	(string.model="m", string.newFile="m.jbnup")	exportModel("$0m", "m.jbnup");	NeuronPlus · 学んだモデルをファイルに (.jbnup)
+NeuronPlus	importModel	builtin	(string.file="m.jbnup", string.model="m")	importModel("$0m.jbnup", "m");	NeuronPlus · モデルファイルを読み込む
+NeuronPlus	setNames	builtin	(string.names="word=word")	setNames("$0word=단어, lang=말, base=바탕");	NeuronPlus · 欄の名前を変える (word · lang · base · before · after · example)
+NeuronPlus	setCell	builtin	(string.model="m", string.name="name")	setCell("$0m", "name");	NeuronPlus · モデルが種類を書く欄の名前
+NeuronPlus	setSure	builtin	(string.model="m", float.sure=0.6)	setSure("$0m", 0.6);	NeuronPlus · この確率より自信があるときだけ答える
+NeuronPlus	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPlus · 乱数の種 (同じなら同じ結果)
+NeuronPlus	setContext	builtin	(string.model="m", int.words=4)	setContext("$0m", 4);	NeuronPlus · 見る周りの語の数
+NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	NeuronPlus · 語ごとに作る数の個数
+NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · これより少ない語は学ばない
 advMath	setQuatroMode	builtin	()	setQuatroMode();	advMath · この行から数学機能 (solve · lim · dfc · taylor · ode · A \ b) を quatro (256 ビット · 約 71 桁) で — 元に戻せない
 advMath	setCompCoord	builtin	(string.plane="plane")	setCompCoord("$0");	advMath · レンダーレス複素座標系を作る (画面なしで計算のみ · もう一度呼ぶと空に)
 advMath	removeCompCoord	builtin	(string.plane="plane")	removeCompCoord("$0");	advMath · 複素平面を消す

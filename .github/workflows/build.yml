@@ -637,6 +637,15 @@ jobs:
           rm -rf NpGame/out; jdh build exe NpGame -o npx 2>&1 | tail -1
           ./npx --no-box < /dev/null > np-c.txt 2>&1 || true
           grep -v '^📂\|^💾\|^📖' np.txt > np-a.txt; grep -v '^📂\|^💾\|^📖' np-c.txt > np-b.txt; diff np-a.txt np-b.txt || { echo "✖ NeuronPlus: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) NeuronPlus 낱말 배우기 — 보기 낱말 + 글 → 종류 · 되묻기 · 모델 파일 (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NwGame && cp tests/fixtures/nup-words.jb NwGame/main.jb
+          (cd NwGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nw.txt
+          for e in '110' '음식 탈것 [] []' '음식 탈것' '{단어:an/종류:사람이 적음}' '탈것' '3 7' '1 1'; do grep -qxF -- "$e" nw.txt || { echo "✖ NeuronPlus 낱말: $e"; exit 1; }; done
+          rm -rf NwGame/out NwGame/*.jbnup NwGame/ask.jwst NwGame/words.jwst; jdh build exe NwGame -o nwx 2>&1 | tail -1
+          mkdir -p nwr && cp nwx nwr/ && (cd nwr && ./nwx --no-box < /dev/null > ../nw-c.txt 2>&1) || true
+          grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw.txt > nw-a.txt; grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw-c.txt > nw-b.txt; diff nw-a.txt nw-b.txt || { echo "✖ NeuronPlus 낱말: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) quatro (256비트 실수) · avM.setQuatroMode — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

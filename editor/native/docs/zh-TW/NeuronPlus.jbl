@@ -60,4 +60,43 @@
 //       print(w);  n = jaw.nextJWST("t/1/1", n);
 //   }
 //
+// ── 教它分辨詞的種類 ──
+//   給每個種類 (名字隨意) 幾個例詞，再讓它讀文字，它就能根據用法回答不在名單裡的詞屬於哪一類
+//   不需要給每個句子標答案 · 只有詞表學不會 (一定要有文字)
+//
+//   nup.setWordModel("m", "en");                 新建模型 m · 要讀的語言 ("" = 不限) · 已有則清空
+//   nup.loadWords("m", "words.jwst");            例詞: 檔案或 JWST 文件的 id · #名字 = 種類 · n = 權重 (省略為 1) · 種類 - = 都不是
+//       data{
+//           #食物{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #車輛{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           要讀的文字: .jwst 檔案 · JWST 文件的 id · nup.addTexts("m", "a.csv", "text"); 讀 CSV 的一欄
+//   nup.train("m");                              學習 (加了文字或例詞後要再呼叫)
+//   print(nup.kindOf("m", "ramen"));             只看詞 → "食物" · 沒把握時為 ""
+//   print(nup.kind("m", "t/1/1/4"));             那個句子裡的詞 → 有兩個意思的詞 (trailer) 用這個
+//   nup.markKind("m", "t");                      給文件的每個詞加上 k (種類) · kp (機率 0 ~ 1) · 最後寫 "ramen, trailer" 就只處理這些詞
+//       沒有 kp 的 k 視為人寫的答案，不會覆蓋 · 最常見的詞 (the …) 跳過
+//
+//   修改例詞      nup.addWords("m", "食物", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   反過來問你    nup.askWords("m", "ask.jwst", 30);   把 30 個拿不準的詞連同例句寫進檔案 → 填好 k: 後面再用 loadWords 交回 (空著的跳過)
+//   兩個意思      nup.contextOnly("m", "trailer");   只看周圍的詞來回答
+//   原因          nup.explain("m", "t/1/1/4") → "食物 0.99 · 車輛 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 用法相近的詞 (list)
+//   搬走          nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   只有學到的內容，不含文字 (遊戲裡只放這個檔案)
+//
+//   有多準        nup.metric("m", "accuracy") → 每次藏起五分之一的例詞再猜，猜對的比例 (0 ~ 1)
+//       "unseen" 當作文字裡也沒出現過的詞 · "word" 只看詞 · "answered" 作答的比例 · "sure" 作答中答對的比例
+//       "found" 文字裡出現的例詞數 · "texts" · "sentences" · "words" 讀過的量 · "vocab" 學過的詞數
+//       nup.mixedWords("m", 5) → 經常不按你給的種類使用的例詞 (list) — 去掉或改用 contextOnly
+//   設定 (可省略)   setSure("m", 0.6) 作答的門檻 · setSeed("m", 1) · setContext("m", 4) 周圍的詞數 · setSize("m", 32) 每個詞的數字個數 · setMinCount("m", 5) 比這更少見的詞不學
+//
+//   實測: 英文店家評論和新聞 1.8 萬篇 (117 萬詞) · 五個種類 · 例詞 83 個 → 4 秒 · 記憶體 48 MB
+//       藏起的例詞 92 ~ 93 % · 沒見過的詞 76 % · 手寫的 20 個句子對 17 ~ 19 個
+//       韓文影評 6 萬則 · 四個種類 · 例詞 57 個: 藏起的例詞 90 % · 沒見過的詞 53 % — 只讀一種文字時較低
+//       每個種類給十個左右例詞，文字要多樣並超過 20 萬詞 (太少時 train 會提醒)
+//
+// ── 更改欄位名字 ──
+//   nup.setNames("word=詞, lang=語言, base=原形");      代替 w · l · b 的名字 (before · after · example 也行) · 對之後的所有 nup 命令生效 · 要在 split 之前
+//   nup.setCell("m", "種類");                           代替 k 的名字 (機率是 種類p) · 兩個模型要寫進不同的欄位
+//
 // 判斷語言用的字母片段表由 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 的資料製成 — 詳細出處見 NOTICE 和 runtime/src/text/lang_table.h

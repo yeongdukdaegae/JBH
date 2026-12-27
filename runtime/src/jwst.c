@@ -723,6 +723,11 @@ JwDoc *jwx_tmp(void) { Jw *w = jb_alloc(sizeof(Jw)); jwInit(w); w->id = "nup"; r
 void jwx_reset(JwDoc *d, int last) { wipe(W_(d), 0); W_(d)->an = W_(d)->dead = 0; W_(d)->n[0].last = last; }
 int jwx_nkids(JwDoc *d, int k) { return W_(d)->n[k].nch; }
 int jwx_kid(JwDoc *d, int k, int i) { return W_(d)->n[k].ch[i]; }
+int jwx_has(JwDoc *d, int k) { return W_(d)->n[k].v0 >= 0; }   /* 칸이 하나라도 있나 */
+JwDoc *jwx_at(const char *path, Node *a, int *k, int *par) {   /* "문서/1/2/3" → 문서와 소켓 (openJWST 로 연 문서면 그 항목) · *par = 바깥 소켓 (0 = 문서) */
+    At r = at(path, a); if (r.miss) RT(a, "\"%s\": %s", path, r.miss); if (r.cell >= 0 || !r.n) RT(a, "\"%s\" 은(는) 어절 소켓의 자리가 아닙니다 (예: \"문서/1/1/3\")", path);
+    *k = r.n; *par = r.w->n[r.n].par; return (JwDoc *)r.w;
+}
 int jwx_add(JwDoc *d, int k) { return newKid(W_(d), k, W_(d)->n[k].last + 1); }
 const char *jwx_get(JwDoc *d, int k, const char *name) { Jw *w = W_(d); int c = cellOf(w, k, fieldOf(w, name)); return c < 0 ? NULL : SV(w, c); }   /* 다음 jwx_put 까지만 쓸 수 있음 */
 void jwx_put(JwDoc *d, int k, const char *name, const char *v, int front, Node *c) {   /* front = 소켓의 첫 칸으로 (문장의 l) */

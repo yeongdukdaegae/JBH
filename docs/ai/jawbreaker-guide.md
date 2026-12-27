@@ -217,7 +217,7 @@ run{
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.11.1 · 전부는 패치노트)
 
 - **0.11.1**: `Neuron` — 머신러닝 · 연구용 데이터 추정 (`nn.setModel` · `addData` · `loadCsv` · `train` · `setValidation` · `setEarlyStop` · `crossValidate … as` · `setEnsemble` · `predictInterval … as` · `metric` · `predict … as` · `predictCsv` · `exportModel` / `importModel` · 회귀 `setRegression` · `summary … as` · `coef` · `optimum … as` · `setRobust` · 나누기 `setSplit("m", "group")` · `setGroup` · `importance … as` · 부록 참고).
-- **0.11.1**: `NeuronPlus` — 언어 분석 (`nup.split("t", 글)` · `addSplit` · `splitFile(csv, 열, 새 파일)` · `mark("t", "lang, base"[, "again"])` · `markFile(파일, 새 파일, 단계)` · `addWord("낱말, …")` · 식 `nup.lang(글)` → `"en"` · 모르면 `""`). 어절마다 칸: `w` 낱말 · `p`/`e` 앞/뒤 부호 · `l` 말 (문장에) · `b` 바탕꼴 (`w` 와 다를 때만) → `jaw.readJWST("t/1/2/3/w") as w;` 로 읽음 · `b` 는 없을 수 있으니 `jaw.hasJWST` 로 먼저 봄 · 어절을 도는 것은 `jaw.nextJWST`
+- **0.11.1**: `NeuronPlus` — 언어 분석 (`nup.split("t", 글)` · `addSplit` · `splitFile(csv, 열, 새 파일)` · `mark("t", "lang, base"[, "again"])` · `markFile(파일, 새 파일, 단계)` · `addWord("낱말, …")` · 식 `nup.lang(글)` → `"en"` · 모르면 `""`). 어절마다 칸: `w` 낱말 · `p`/`e` 앞/뒤 부호 · `l` 말 (문장에) · `b` 바탕꼴 (`w` 와 다를 때만) → `jaw.readJWST("t/1/2/3/w") as w;` 로 읽음 · `b` 는 없을 수 있으니 `jaw.hasJWST` 로 먼저 봄 · 어절을 도는 것은 `jaw.nextJWST` · **낱말 종류 배우기**: `setWordModel("m", "en")` → `loadWords("m", "words.jwst")` (`#음식{ {w:sushi} }` — `#이름` = 종류 · `-` = 어느 것도 아님) → `addTexts("m", "글.jwst")` (또는 `("m", "a.csv", "열")`) → `train("m")` → 값 `kindOf("m", "ramen")` · `kind("m", "t/1/1/4")` (문장 속 · 뜻이 둘인 낱말) → 종류 이름, 자신이 없으면 `""` · `markKind("m", "t"[, "낱말, …"])` 은 칸 `k` · `kp` 를 적음. 낱말 목록만으로는 배울 수 없음 (`addTexts` 필수 · 낱말 20만 개 넘게 권함). `addWords` · `dropWords` · `saveWords` · `contextOnly` · `askWords("m", "ask.jwst", 30)` (되물음) · `exportModel("m", "m.jbnup")` / `importModel("m.jbnup", "m")` (`Neuron` 과 달리 파일 이름을 줌) · 값 `metric("m", "accuracy")` · `explain` · `nearWords` · `mixedWords` · `setNames("word=단어, …")` · `setCell("m", "이름")`
 - **0.11.1 행렬 · 동적 함수**: 행렬 번호가 **0 부터** (`m[0, 0]`) · 행렬 계산 `a + b` · `a * b` (행렬 곱) · `a * 2` · `a ** k` · `a @* b` (성분끼리) · `^a` (전치) · `revMatrix(a)` · `determinant(a)` · 실행 중에 크기를 정하는 행렬 `var matrix[0, 0] call m;` + `jaw.setMatrixRow(n, "m");` · `jaw.setMatrixColumn(n, "m");` · 동적 함수 `var dynFunc call f(float a, int c);` → `f = a * 2 + c;` → `f(1, 2)` · `f()`.
 - **0.11.1 고윳값**: `eigenValues(m)` (실수 대칭 행렬 · 작은 것부터 · `matrix[1, n]`) · `eigenVector(m)` (k 열 = k 번째 고윳값의 고유벡터 · 길이 1 · 가장 큰 성분이 양수) · `isSymmetric(m)` — 대칭이 아니면 실행 오류 (`(m + ^m) / 2`).
 - **0.11.1 비대칭 고윳값 · advMath**: `compEigenValues(m)` → comp 리스트 (아무 실수 정사각 행렬) · `compEigenVector(m, k)` (k 는 1 부터). `Use advMath call avM;` → `avM.setCompCoord("p");` 렌더리스 복소평면 (화면 없이 계산만 · 아이디로 부름 · 평면 명령 · 값의 첫 값 = 아이디 · `removeCompCoord` · `hasPoint` · **그래프 시각화는 하위 기능 Graphite** (`Use Graphite call gph;` · advMath 와 같은 파일에 같이 Use · 아래 명령은 `gph.` 로): 창으로 보기 `setGrid("p", 간격)` (100 픽셀 = 간격 하나 · 5 간격마다 굵은 선) · `showCompCoord("p")` · `hideCompCoord("p")` · 검은 바탕 · 흰 축 · `setGridAxis("p", 가로, 세로)` · `setZoom("p", 배율)` (줄이면 눈금이 성기게) · 벡터 `setVector([x1, y1], [x2, y2], "id", "p", 색?)` (평면 id 가 넷째 · 색 생략 가능) · `removeVector` · `clearVectors` · `hasVector` · `vectorCount` · `zoom` · 함수 그래프 `setFuncDisplayed("p", axisY=f(x, a, b))` (x = 가로축 · func · dynFunc · 식 · 불연속과 정의 안 되는 곳은 끊음 · 부를 때 · setZoom · setGrid 때마다 그 배율로 계산 · 끝난 함수 안에서 만든 그래프는 예전 점 그대로) · `clearFuncs` · `funcCount` · 도메인 컬러링 `gph.setDomainColor("p", axisZ=f(z))` (z = 평면의 comp · 색 = 편각 · 밝기 띠 = |w| 가 2 배마다 · 셋째 = 칸 픽셀 1 ~ 16 · 줌 · 눈금이 바뀌면 다시) · `clearDomainColor` · `domainColorAt("p", z)` → "#rrggbb" · (여기까지 gph) · 연속 판별 `isContinuous(axisY=f(x), x0)` (이름 붙은 값 `axisY=` 는 이 둘과 lim 에서만) · 식 `formula(식)` · 다항식 계수 `coefs(식)`. **미분 · 극한** (Use 없이): `dfc(f(x, a))` = 지금 x 에서 미분한 값 (식 그대로 미분 · `var dynFunc call d(float x) = dfc(f(x));` 로 함수 · 차수 `dfc(f(x), 2)` · 펼칠 수 있는 것: 사칙 · ** · 수학 함수 · returnVal 한 줄 함수 · dynFunc — 아니면 오류) · `lim(f(x), x = 0)` · `lim(f(x), x = inf, -inf)` (inf · -inf 그대로 씀 · 두 방향 · 왼쪽 오른쪽이 다르면 오류 · 다항식 · 유리식 · 넣어 보기 · 로피탈 · x = 1/t 로 식으로 정확히 (double 끝자리) · ∞ − ∞ 도 식으로 (로그 합치기 · √ 켤레 · 통분 · 가장 큰 항으로 묶음) · 식으로 안 되는 것만 리처드슨 외삽 수치) — DisPlayer 없이 · 바뀔 때만 다시 그림): 점 `setPoint` · `mapPoints` · `rotatePoints` · `mobiusPoints` · `point` · `dist` · `angle`, 격자 `setField` · `fillField` (`poly` · `mandelbrot` · `julia` · `newton` …) · `fieldAt` · `fieldCount` · `exportField`, `roots([계수])` · `conj` · `arg` · `exp` · `log` · `sqrt` · `polar`. 복소수가 든 한 줄 `[1, 2i]` 은 리스트.
@@ -1152,6 +1152,45 @@ run{
 //       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
 //       print(w);  n = jaw.nextJWST("t/1/1", n);
 //   }
+//
+// ── 낱말의 종류를 가르치기 ──
+//   종류 (이름은 마음대로) 마다 보기 낱말을 주고 글을 읽히면, 목록에 없는 낱말도 글에서 쓰인 자리를 보고 어느 종류인지 답함
+//   문장마다 답을 달 필요는 없음 · 낱말 목록만으로는 배울 수 없음 (글도 꼭 있어야 함)
+//
+//   nup.setWordModel("m", "en");                 모델 m 을 새로 만듦 · 읽을 말 ("" = 가리지 않음) · 있으면 비움
+//   nup.loadWords("m", "words.jwst");            보기 낱말: 파일이나 JWST 문서의 id · #이름 = 종류 · n = 무게 (빼면 1) · 종류 - = 어느 것도 아님
+//       data{
+//           #음식{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #탈것{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           읽힐 글: .jwst 파일 · JWST 문서의 id · nup.addTexts("m", "a.csv", "text"); 는 CSV 의 한 열
+//   nup.train("m");                              배움 (글이나 보기를 더한 뒤에는 다시 부름)
+//   print(nup.kindOf("m", "ramen"));             낱말만으로 → "음식" · 자신이 없으면 ""
+//   print(nup.kind("m", "t/1/1/4"));             그 문장 속의 낱말 → 뜻이 둘인 낱말 (trailer) 은 이쪽으로
+//   nup.markKind("m", "t");                      문서의 모든 어절에 k (종류) · kp (확률 0 ~ 1) 칸 · 끝에 "ramen, trailer" 를 적으면 그 낱말만
+//       kp 가 없는 k 는 사람이 단 답으로 보고 덮어쓰지 않음 · 가장 흔한 말 (the …) 은 건너뜀
+//
+//   보기 고치기    nup.addWords("m", "음식", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   되물음         nup.askWords("m", "ask.jwst", 30);   헷갈리는 낱말 30개를 보기 문장과 함께 파일로 → k: 뒤를 채워 loadWords 로 다시 줌 (빈 것은 건너뜀)
+//   뜻이 둘        nup.contextOnly("m", "trailer");   둘레 낱말만 보고 답함
+//   까닭           nup.explain("m", "t/1/1/4") → "음식 0.99 · 탈것 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 비슷하게 쓰인 낱말 (list)
+//   옮기기         nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   글 없이 배운 것만 (게임에는 이 파일만 넣음)
+//
+//   얼마나 맞나    nup.metric("m", "accuracy") → 보기 낱말을 다섯에 하나씩 가려 놓고 맞힌 비율 (0 ~ 1)
+//       "unseen" 글에서도 처음 보는 낱말일 때 · "word" 낱말만으로 · "answered" 답한 비율 · "sure" 답한 것 가운데 맞은 비율
+//       "found" 글에 나온 보기 수 · "texts" · "sentences" · "words" 읽은 양 · "vocab" 숫자 줄을 만든 낱말 수
+//       nup.mixedWords("m", 5) → 준 종류와 다르게 쓰일 때가 많은 보기 (list) — 빼거나 contextOnly 로
+//   정하기 (빼도 됨)   setSure("m", 0.6) 답하는 문턱 · setSeed("m", 1) · setContext("m", 4) 둘레 낱말 수 · setSize("m", 32) 숫자 줄의 칸 · setMinCount("m", 5) 이보다 드문 낱말은 배우지 않음
+//
+//   잰 값: 영어 가게 후기와 뉴스 1.8만 개 (낱말 117만 개) · 다섯 종류 · 보기 83개 → 4초 · 메모리 48 MB
+//       가려 둔 보기 낱말 92 ~ 93 % · 처음 보는 낱말 76 % · 직접 쓴 문장 20개에서 17 ~ 19개
+//       한국어 영화평 6만 개 · 네 종류 · 보기 57개: 가려 둔 보기 90 % · 처음 보는 낱말 53 % — 한 가지 글만 읽히면 낮음
+//       보기는 종류마다 열 개쯤, 글은 여러 가지로 낱말 20만 개 넘게 (적으면 train 이 알려 줌)
+//
+// ── 칸 이름 바꾸기 ──
+//   nup.setNames("word=단어, lang=말, base=바탕");      w · l · b 대신 쓸 이름 (before · after · example 도 됨) · 그 뒤의 모든 nup 명령에 · split 보다 먼저
+//   nup.setCell("m", "종류");                           k 대신 쓸 이름 (확률은 종류p) · 두 모델은 다른 칸에 적어야 함
 //
 // 말을 가리는 글자 조각 표는 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 의 자료로 만듦 — 자세한 출처는 NOTICE 와 runtime/src/text/lang_table.h
 ```
