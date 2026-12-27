@@ -189,7 +189,7 @@ static int byDesc(const void *a, const void *b) { double x = *(const double *)a,
 static void vectors(Nm *m, Node *c) {
     freeTrained(m); Voc *A = &m->all; int *o = jb_alloc(sizeof(int) * (size_t)(A->n + 1)), V = 0; for (int i = 0; i < A->n; i++) if (A->cnt[i] >= m->minc) o[V++] = i;
     SV = A; qsort(o, (size_t)V, sizeof(int), byCnt); if (V > MAXV) V = MAXV;
-    int dim = m->size, L = dim + 10; if (V < L + 2) RT(c, "train: 글이 너무 적습니다 — %d번 넘게 나온 낱말이 %d개뿐입니다 (숫자 줄 %d칸에는 %d개보다 많아야 함 · 글을 더 넣거나 nup.setMinCount · setSize 를 줄이십시오)", m->minc, V, dim, L + 1);
+    int dim = m->size, L = dim + 10; if (V < L + 2) RT(c, "train: 글이 너무 적습니다 — %d번 이상 나온 낱말이 %d개뿐입니다 (숫자 줄 %d칸에는 %d개보다 많아야 함 · 글을 더 넣거나 nup.setMinCount · setSize 를 줄이십시오)", m->minc, V, dim, L + 1);
     int *mp = jb_alloc(sizeof(int) * (size_t)(A->n + 1)); for (int i = 0; i < A->n; i++) mp[i] = -1;
     for (int i = 0; i < V; i++) { mp[o[i]] = i; int k = vocAdd(&m->v, A->s[o[i]]); m->v.cnt[k] = A->cnt[o[i]]; m->v.low[k] = A->low[o[i]]; }
     m->V = V; m->dim = dim; m->vf = jb_calloc((size_t)V); for (int i = 0; i < V; i++) m->vf[i] = m->v.low[i] > 0.3 * m->v.cnt[i] && m->v.cnt[i] > 3;
@@ -315,7 +315,7 @@ static void train(Nm *m, Node *c) {
     for (int i = 0; i < m->nk; i++) use += have[i] > 0;
     if (m->nk < 2) RT(c, "train: 종류가 %d개입니다 — 둘 이상이어야 가릴 수 있습니다 (nup.loadWords 나 addWords)", m->nk);
     if (m->nk > 64) RT(c, "train: 종류는 64개까지입니다 (받은 것: %d개)", m->nk);
-    for (int i = 0; i < m->nk; i++) if (!have[i]) RT(c, "train: 종류 '%s' 의 보기 낱말이 글에 %d번 넘게 나오지 않습니다 — 그 낱말이 나오는 글을 nup.addTexts 로 더 넣거나 보기를 바꾸십시오", m->kind[i], m->minc - 1);
+    for (int i = 0; i < m->nk; i++) if (!have[i]) RT(c, "train: 종류 '%s' 의 보기 낱말이 글에 %d번 이상 나온 것이 없습니다 — 그 낱말이 나오는 글을 nup.addTexts 로 더 넣거나 보기를 바꾸십시오", m->kind[i], m->minc);
     freeW(m); if (!m->vecOK) vectors(m, c); Ex e; examples(m, &e, 1); int F = NF(m); m->tk = m->nk; m->tkind = jb_alloc(sizeof(char *) * (size_t)m->nk); for (int i = 0; i < m->nk; i++) m->tkind[i] = jb_strdup(m->kind[i]);
     m->W = jb_alloc(sizeof(float) * (size_t)m->nk * (F + 1)); m->W2 = jb_alloc(sizeof(float) * (size_t)m->nk * (m->dim + 1)); fitSent(m, &e, -1, m->W); fitWord(m, &e, -1, m->W2); m->trained = 1;
     int *sn = jb_calloc(sizeof(int) * (size_t)(m->nk + 1)), mx = 0; for (int i = 0; i < e.n; i++) sn[e.y[i]]++; for (int i = 0; i < m->nk; i++) if (sn[i] > mx) mx = sn[i];
