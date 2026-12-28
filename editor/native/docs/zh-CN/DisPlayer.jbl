@@ -232,7 +232,7 @@
 //                                · var private 变量继承复制那一刻原对象的值，之后各自变化 · 只在复制体上运行的代码 = run belongObj("原对象") isCloned { ... }
 //
 // ── 变量 (只读，名称随别名变化) ────────────────
-//   dis.displayX                 显示画面宽度 (屏幕单位)
+//   dis.displayX                 显示画面宽度 (屏幕单位) · 在 Emulator 标签页中也与全屏相同
 //   dis.displayY                 显示画面高度 (屏幕单位，不含上方留白)
 //                                setDisplay() 之前为 0 · 窗口大小改变时随之改变
 //   dis.idWidthmode              bit — 横屏 (宽 ≥ 高) 时为 1，竖屏时为 0 (旋转屏幕时会变)

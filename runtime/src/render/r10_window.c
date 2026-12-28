@@ -101,7 +101,7 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     if (rw <= 0 || rh <= 0) return;
-    double L = o->pos[0] - sw / 2, T = o->pos[1] + sh / 2;   /* 그림의 왼쪽 위 (세계) */
+    double L = px - sw / 2, T = py + sh / 2;   /* 그림의 왼쪽 위 (세계) */
     for (int cy = 0; cy < k->ny; cy++) for (int cx = 0; cx < k->nx; cx++) {
         double X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, X1 = fmin(im->w, X0 + TL_CHUNK), Y1 = fmin(im->h, Y0 + TL_CHUNK);
         double a0 = fmax(X0, sx), a1 = fmin(X1, sx + rw), b0 = fmax(Y0, sy), b1 = fmin(Y1, sy + rh);   /* 텍스쳐 칸과 겹치는 부분 */

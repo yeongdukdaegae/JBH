@@ -14399,7 +14399,7 @@ const disUI=(()=>{
     }
     let fx=t.x2<t.x1,fy=t.y2<t.y1;
     if(o.texRot){const R=rotSrc(o,src,ssx,ssy,rw,rh,fx,fy,ovCol?'o'+t.ovKey:src===img?'p'+t.path:'c'+t.cacheKey,ovCol?'__rotOv':'__rot');if(R){src=R;ssx=0;ssy=0;fx=fy=false;}}   // mag.rotateTexture
-    const px=o.pos.d[0],py=o.pos.d[1];
+    const px=o.pos.d[0]+nudX(o),py=o.pos.d[1]+nudY(o);   // 기준점 (setObjNudge)
     c.imageSmoothingEnabled=false;   // 성능 우선: 늘 픽셀 그대로
     if(o.soft&&o.soft.dim===2&&(!o.soft.idle||o.soft.shaped)){softTex(c,o,src,ssx,ssy,rw,rh,fx,fy,px,py,sw,sh);return;}   // wakppuBall 말랑함
     if(o.kind==='poly'&&o.pts&&o.pts.length>=3){polyTex(c,o,src,ssx,ssy,rw,rh,fx,fy,px,py,sw,sh);return;}

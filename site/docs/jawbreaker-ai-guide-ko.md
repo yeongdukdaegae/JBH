@@ -1094,7 +1094,7 @@ run{
 //                                · var private 변수는 복제한 순간 원본의 값을 이어받고 그 뒤로 따로 · 복제본에서만 도는 코드 = run belongObj("원본") isCloned { ... }
 //
 // ── 변수 (읽기 전용, 별칭에 따라 이름이 바뀜) ──
-//   dis.displayX                 디스플레이 가로 크기 (화면 단위)
+//   dis.displayX                 디스플레이 가로 크기 (화면 단위) · Emulator 탭에서도 전체화면과 같은 값
 //   dis.displayY                 디스플레이 세로 크기 (화면 단위, 위쪽 여백 제외)
 //                                setDisplay() 전에는 0 · 창 크기가 바뀌면 같이 바뀜
 //   dis.idWidthmode              bit — 가로 모드(가로 ≥ 세로)면 1, 세로 모드면 0 (화면을 돌리면 바뀜)

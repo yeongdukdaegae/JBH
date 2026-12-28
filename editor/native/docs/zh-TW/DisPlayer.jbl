@@ -232,7 +232,7 @@
 //                                · var private 變數繼承複製那一刻原物件的值，之後各自變化 · 只在複製體上執行的程式 = run belongObj("原物件") isCloned { ... }
 //
 // ── 變數 (唯讀，名稱隨別名變化) ────────────────
-//   dis.displayX                 顯示畫面寬度 (螢幕單位)
+//   dis.displayX                 顯示畫面寬度 (螢幕單位) · 在 Emulator 分頁中也與全螢幕相同
 //   dis.displayY                 顯示畫面高度 (螢幕單位，不含上方留白)
 //                                setDisplay() 之前為 0 · 視窗大小改變時隨之改變
 //   dis.idWidthmode              bit — 橫向 (寬 ≥ 高) 時為 1，直向時為 0 (旋轉螢幕時會變)

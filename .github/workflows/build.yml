@@ -596,17 +596,26 @@ jobs:
       - name: 오브젝트의 색조 · 채도 · 명도 — setObjHue · setObjSat · setObjBright
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-          jdh new project ColGame && cp tests/fixtures/coladj-main.jb ColGame/main.jb
-          (cd ColGame && timeout 20 jawbreaker . < /dev/null) | grep -xF 'coladj ok'
-          for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" ColGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
-          test "$(grep -o '#00ff00' ColGame/out.svg | wc -l)" = 2
-          printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > ColGame/main.jb; (cd ColGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
+          jdh new project HueGame && cp tests/fixtures/coladj-main.jb HueGame/main.jb
+          (cd HueGame && timeout 20 jawbreaker . < /dev/null) | grep -xF 'coladj ok'
+          for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" HueGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
+          test "$(grep -o '#00ff00' HueGame/out.svg | wc -l)" = 2
+          printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > HueGame/main.jb; (cd HueGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
       - name: 회전축 — dis.setObjPivot
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project PvGame && cp tests/fixtures/pivot-main.jb PvGame/main.jb
           (cd PvGame && timeout 20 jawbreaker . < /dev/null) | tee pv.txt
           for k in 'door -50 50 90' 'knob -50 100 90' 'back 0 0 0' 'bar -50 250 90' 'clone -100 0 180' 'off 0 0 45'; do grep -qxF "$k" pv.txt || { echo "✖ 회전축: $k 없음"; exit 1; }; done
+      - name: 화면 크기 — displayX 를 바로 읽기 · Emulator 탭의 단위 · 텍스처의 setObjNudge
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy
+          jdh new project DxyGame && cp tests/fixtures/dispxy-main.jb DxyGame/main.jb
+          python3 -c "import zlib,struct; c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)); open('DxyGame/t.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',8,8,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\\0'+b'\\xff\\0\\0'*8)*8))+c(b'IEND',b''))"
+          t() { (cd DxyGame && timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" jawbreaker "$@" . < /dev/null) | tee dxy.txt; }
+          t --fullscreen; grep -qxF 'first 1920 1080' dxy.txt && grep -qxF 'later 1920 1080' dxy.txt || { echo "✖ 전체화면의 displayX"; exit 1; }
+          t --size 960x540 --ref 16:9 --shot "$PWD/dxy.bmp" --shot-at 1200; grep -qxF 'first 1920 1080' dxy.txt && grep -qxF 'later 1920 1080' dxy.txt || { echo "✖ 줄인 화면의 displayX"; exit 1; }
+          python3 tests/dispxy.py dxy.bmp
       - name: 바깥 파일 — jaw.saveExFile · updateExFile · openExFile · 종류 검사
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

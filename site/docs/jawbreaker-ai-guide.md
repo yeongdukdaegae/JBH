@@ -911,7 +911,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · var private variables take the original's value at the moment of cloning, then change on their own · code only for clones = run belongObj("source") isCloned { ... }
 //
 // ── Variables (read-only; names follow your alias) ──
-//   dis.displayX                 display width (screen units)
+//   dis.displayX                 display width (screen units) · same value in the Emulator tab as in fullscreen
 //   dis.displayY                 display height (screen units, without the top margin)
 //                                0 before setDisplay() · follows window resizes
 //   dis.idWidthmode              bit — 1 in landscape (width ≥ height), 0 in portrait (changes when the screen turns)

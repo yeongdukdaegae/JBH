@@ -472,6 +472,7 @@ void gfx_pip_unlock(void); void gfx_pip_lock(void);   /* 장면 칸 run: 차례�
 void rd_set_vsync(int on);
 void rd_set_fullscreen(int on);   /* setFullscreen */   /* setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
+void rd_prep(void);                       /* 시작할 때 모니터 크기 · 배율을 재 둠 (주 스레드) */
 void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);
 int rd_set_font(const char *path);

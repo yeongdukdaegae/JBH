@@ -10,6 +10,9 @@ Fixed
 - Sound cut out when an mp3 longer than 20 seconds looped or started from the middle (worse for longer songs)
 - Sound files whose extension does not match (a wav · ogg named .mp3) are read by their content · for m4a the reason is shown
 - In HTML · APK, an .avi video started ahead by the time passed since the program was opened
+- The Emulator tab looked different from fullscreen — the tab is now the fullscreen picture scaled down · dis.displayX · displayY and px sizes are the same in both
+- dis.displayX · displayY read right after dis.setDisplay() gave 1280 · 720 instead of the real screen
+- dis.setObjNudge had no effect on the picture of a textured 2D object
 
 0.10.10
 Added

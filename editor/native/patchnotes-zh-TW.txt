@@ -10,6 +10,9 @@
 - 超過 20 秒的 mp3 循環或從中間播放時聲音中斷的問題 (歌曲越長越嚴重)
 - 副檔名與內容不符的聲音檔 (只是名為 .mp3 的 wav · ogg) 按內容讀取 · m4a 會說明原因
 - 在 HTML · APK 中 .avi 影片會跳過程式啟動後經過的時間才開始播放的問題
+- Emulator 分頁與全螢幕顯示不一致的問題 — 分頁現在是全螢幕畫面的等比縮小 · dis.displayX · displayY 和 px 大小與全螢幕相同
+- 緊接 dis.setDisplay() 讀取的 dis.displayX · displayY 不是實際螢幕而是 1280 · 720 的問題
+- 帶紋理的 2D 物件上 dis.setObjNudge 的基準點對圖像不起作用的問題
 
 0.10.10
 新增

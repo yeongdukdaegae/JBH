@@ -394,7 +394,7 @@ static int GLON; int rd_gl_on(void) { return GLON; } static int glInit(void);   
 static volatile int wantOpen;
 int rd_open(void) { if (!opened) { opened = 1; wantOpen = 1; } return 1; }
 #ifndef JB_WASM
-int emu_embedded(void);
+int emu_embedded(void); int emu_display(void); int emu_placed(void);
 #define EMU_EMBED() emu_embedded()
 #define EMU(x) x
 #else
@@ -472,12 +472,39 @@ static struct { int on, x, y, w, h; } PGV;
 static int pgCvOn(void) { int a, b; return pg_canvas(&a, &b); }   /* (0.10.0a PageJaw) 게임 화면 칸: 그리는 동안 · 마우스 셈은 화면 크기 = 칸 크기 · x y = 창 안 자리 (픽셀) */
 static int AAOV[2];   /* oje.setAntiAliasing: 2 배 판에 그리는 동안 화면 크기는 원래대로 */
 static struct { int on, w, h; } PIPV;   /* can.setPIPScene: 장면 칸에 그리는 동안 · 칸 장면의 명령이 도는 동안 화면 크기 = 칸 크기 */
-static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1]; return; } if (PIPV.on) { *w = PIPV.w; *h = PIPV.h; return; } if (PGV.on || (PGV.w && pgCvOn())) { *w = PGV.w; *h = PGV.h; return; } if (ren) SDL_GetRendererOutputSize(ren, w, h); else { *w = RT_OPT.winW; *h = RT_OPT.winH; } }
+/* 창이 열리기 전에도 displayX · Y 가 열린 뒤와 같게: 시작할 때 모니터 크기 · 배율을 재 둠 (rd_prep · 주 스레드)
+ *   REF = Emulator 탭 (JDH_RUN_REF): 화면 단위를 그 모니터의 전체화면과 같게 두고 그림만 탭 크기로 줄임 → 탭 · 전체화면에서 똑같이 보임 */
+static struct { int ok, w, h; double s; } MON; static struct { int on, w, h; } REF;
+#ifndef JB_WASM
+void rd_prep(void) {
+    const char *r = getenv("JDH_RUN_REF"); int a = 0, b = 0, px = 0;
+    if (r && sscanf(r, "%dx%d", &a, &b) == 2) px = 1; else if (!r || sscanf(r, "%d:%d", &a, &b) != 2) a = b = 0;
+    SDL_SetMainReady(); if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) return;   /* 화면이 없는 곳: 창을 열 때 오류로 알려 줌 */
+    int d = emu_display(), n = SDL_GetNumVideoDisplays(); if (d < 0 || d >= n) d = 0;
+    SDL_Rect q; if (SDL_GetDisplayBounds(d, &q) == 0 && q.w > 0 && q.h > 0) { float f = 0; MON.ok = 1; MON.w = q.w; MON.h = q.h; MON.s = SDL_GetDisplayDPI(d, &f, NULL, NULL) == 0 && f > 24 ? f / 96.0 : 1; }
+    if (a < 1 || b < 1 || (!px && !MON.ok)) return;
+    REF.on = 1; REF.w = a; REF.h = b;
+    if (!px) { REF.w = MON.w; REF.h = MON.h; if ((long long)MON.w * b > (long long)MON.h * a) REF.w = (int)((double)MON.h * a / b + 0.5); else REF.h = (int)((double)MON.w * b / a + 0.5); }
+}
+static int refWait(void) { return REF.on && (!ren || (EMU_EMBED() && !emu_placed())); }   /* 아직 탭에 놓이지 않음 */
+#else
+static int refWait(void) { return 0; }
+#endif
+static void winPix(int *w, int *h) {
+    if (refWait()) { *w = REF.w; *h = REF.h; return; }
+#ifndef JB_WASM
+    if (!ren && RT_OPT.fullscreen && MON.ok) { *w = MON.w; *h = MON.h; return; }
+    if (!ren) { *w = RT_OPT.winW; *h = RT_OPT.winH; return; }
+#endif
+    SDL_GetRendererOutputSize(ren, w, h);
+}
+static void pixSize(int *w, int *h) { if (AAOV[0]) { *w = AAOV[0]; *h = AAOV[1]; return; } if (PIPV.on) { *w = PIPV.w; *h = PIPV.h; return; } if (PGV.on || (PGV.w && pgCvOn())) { *w = PGV.w; *h = PGV.h; return; } winPix(w, h); }
 /* 화면 단위: 기본 = 화면의 논리 픽셀 (모니터 배율 반영 — 웹의 CSS px 와 같은 크기) · dis.setResol(n) = 짧은 쪽이 n 단위 (그 전에는 늘 720) */
 static int resol;
 void rd_set_resol(int n) { resol = n; }
 int rd_get_resol(void) { return resol; }
 static double dpiScale(void) {
+    if (!win && MON.ok) return MON.s;
     static double s = 0; static Uint32 at = 0; static int key[6]; Uint32 now = SDL_GetTicks();
     int k[6] = {0, 0, 0, 0, 0, 0}; k[5] = (win ? 1 : 0) | (ren ? 2 : 0);   /* 창 · 그리기 크기 · 모니터가 바뀌면 바로 다시 잼 — 예전: 창이 열리기 전 · Emulator 탭에 끼우기 전에 잰 값을 1초 동안 써서 오브젝트 크기가 1초 뒤 갑자기 바뀜 */
     if (win) { k[0] = SDL_GetWindowDisplayIndex(win); SDL_GetWindowSize(win, &k[1], &k[2]); }
@@ -485,12 +512,20 @@ static double dpiScale(void) {
     if (s > 0 && now - at < 1000 && !memcmp(k, key, sizeof k)) return s;   /* 그 밖에는 1초마다 다시 잼 (배율 설정을 바꿀 때) */
     memcpy(key, k, sizeof k); at = now; s = 1; float d = 0;
     if (win && SDL_GetDisplayDPI(SDL_GetWindowDisplayIndex(win), &d, NULL, NULL) == 0 && d > 24) s = d / 96.0;
-    { int ow, oh, lw, lh; if (ren && win) { SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_GetWindowSize(win, &lw, &lh); if (lw > 0 && ow > lw) s = (double)ow / lw; } }   /* 창 크기와 그리는 크기가 다르면 (고해상도 창) 그 비율 */
+#ifdef JB_WASM
+    int have = 1;   /* 웹: 캔버스는 처음부터 있음 */
+#else
+    int have = ren && win;
+#endif
+    { int ow, oh, lw, lh; if (have) { SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_GetWindowSize(win, &lw, &lh); if (lw > 0 && ow > lw) s = (double)ow / lw; } }   /* 창 크기와 그리는 크기가 다르면 (고해상도 창) 그 비율 */
     return s;
 }
-static double unitPx(void) { int w, h; pixSize(&w, &h); double m = w < h ? w : h; if (resol > 0) return m > 0 ? m / resol : 1; return dpiScale(); }
+static double unitPx(void) { int w, h; pixSize(&w, &h); double m = w < h ? w : h; if (resol > 0) return m > 0 ? m / resol : 1;
+    double s = dpiScale(); if (!REF.on || PGV.on || PGV.w) return s;
+    int ow, oh; winPix(&ow, &oh); double k = fmin((double)ow / REF.w, (double)oh / REF.h); return k > 0 ? s * k : s; }
 void rd_size(double *w, double *h) {
-    if (opened) { int pw, ph; pixSize(&pw, &ph); double u = unitPx(); lastSize[0] = floor(pw / u + 0.5); lastSize[1] = floor(ph / u + 0.5); }
+    if (opened) { int pw, ph; pixSize(&pw, &ph); double u = unitPx(); lastSize[0] = floor(pw / u + 0.5); lastSize[1] = floor(ph / u + 0.5);
+        if (REF.on && resol <= 0 && !PIPV.on && !PGV.w) { double s = dpiScale(), rw = floor(REF.w / s + 0.5), rh = floor(REF.h / s + 0.5); if (fabs(lastSize[0] - rw) <= 4 && fabs(lastSize[1] - rh) <= 4) { lastSize[0] = rw; lastSize[1] = rh; } } }   /* 탭 크기의 반올림 차이로 흔들리지 않게 */
     *w = lastSize[0]; *h = lastSize[1];
 }
 void rd_screen_scale(int on) { screenScale = on; }
@@ -750,8 +785,7 @@ static void texDraw(Obj *o, double px, double py, double sw, double sh, double r
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     SDL_SetTextureColorMod(t, mod.r, mod.g, mod.b); SDL_SetTextureAlphaMod(t, mod.a);
-    /* 그림 가운데 = o->pos (편집기는 기준점 없이 오브젝트 위치에 그림) · 돌리는 축 = 기준점 자리 (px, py) */
-    double cx = o->pos[0], cy = o->pos[1];
+    double cx = px, cy = py;   /* 그림 가운데 = 기준점 (setObjNudge) 을 넣은 오브젝트의 가운데 · 단색과 같음 */
     int iw = im->w, ih = im->h;
     if (o->kind == OK_CIRCLE) {
         int seg = 64; SDL_Vertex *v = jb_alloc(sizeof(SDL_Vertex) * (seg + 1)); int *idx = jb_alloc(sizeof(int) * seg * 3);
@@ -945,8 +979,7 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
     }
     free(key);
     if (!rc->glow.t) return;
-    double cx = o->kind == OK_TEXT ? px : o->hasTex ? o->pos[0] : px, cy = o->kind == OK_TEXT ? py : o->hasTex ? o->pos[1] : py;
-    for (int k = 0; k < 2; k++) drawTexQuad(rc->glow.t, cx, cy, rc->glow.w, rc->glow.h, 0, (Uint8)fmax(0, fmin(255, al * 255 + 0.5)));
+    for (int k = 0; k < 2; k++) drawTexQuad(rc->glow.t, px, py, rc->glow.w, rc->glow.h, 0, (Uint8)fmax(0, fmin(255, al * 255 + 0.5)));
 }
 /* 화면 밖 · 2배 범위 안의 오브젝트: 그리기에 쓸 것만 미리 만들어 둠 (글자 그림 · 텍스쳐 · 돌린 텍스쳐) */
 static void drawPrep(Obj *o, double sc) {
@@ -1010,8 +1043,8 @@ static void softDrawO(Obj *o, double px, double py, double sw, double sh, double
         if (o->texRot != 0 && imgLoad(im)) { Img *R = rotImg(o, im); if (R) { im = R; o->tex.x1 = 0; o->tex.y1 = 0; o->tex.x2 = R->w; o->tex.y2 = R->h; } }
         SDL_Texture *t = imgTex(im);
         if (t) {
-            softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, t, im, col(tcol(o), al));
-            if (ov) { SDL_Texture *s2 = imgSil(im); if (s2) softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, s2, im, col(o->ovColor, oa)); }
+            softDraw2(o, px, py, px, py, sw, sh, rot, t, im, col(tcol(o), al));
+            if (ov) { SDL_Texture *s2 = imgSil(im); if (s2) softDraw2(o, px, py, px, py, sw, sh, rot, s2, im, col(o->ovColor, oa)); }
         }
         o->tex = keep; return;
     }

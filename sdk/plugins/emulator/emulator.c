@@ -253,6 +253,12 @@ static void shotDone(int code, const char *out, void *ud) {
     if (AGAIN) { AGAIN = 0; capture(); }
 }
 static int HDRH(void);
+/* 화면 단위의 기준: 정한 해상도 · 비율이면 이 모니터의 전체화면 → 탭은 그것을 줄인 모습 (displayX · Y 와 px 가 전체화면과 같음) */
+static void refStr(char *v, int n) {
+    if (RESW > 0 && RESH > 0) snprintf(v, n, "%dx%d", RESW, RESH);
+    else if (RATW > 0 && RATH > 0) snprintf(v, n, "%d:%d", RATW, RATH);
+    else snprintf(v, n, "%d:%d", LASTW > S(24) + 160 ? LASTW - S(24) : 160, LASTH > HDRH() + S(12) + 120 ? LASTH - HDRH() - S(12) : 120);
+}
 static void capture(void) {
     if (!TAB || RUNNING) return;
     const char *pj = proj(); if (!*pj) { setMsg(T("NO_PROJECT")); redraw(); return; }
@@ -264,7 +270,8 @@ static void capture(void) {
     const char *jdh = H->uJdhPath ? H->uJdhPath() : ""; if (!jdh || !*jdh) { char m[PN + 200]; snprintf(m, sizeof m, T("NO_JDH"), "jdh"); setMsg(m); redraw(); return; }
     rmFile(BMP);
     char sz[40]; snprintf(sz, sizeof sz, "%dx%d", w, h);
-    const char *argv[] = { jdh, "run", pj, "--shot", BMP, "--shot-at", "1", "--size", sz, "--hide", "--mute", NULL };
+    char rf[48]; refStr(rf, sizeof rf);
+    const char *argv[] = { jdh, "run", pj, "--shot", BMP, "--shot-at", "1", "--size", sz, "--ref", rf, "--hide", "--mute", NULL };
     BUSY = 1; SHOTTIMEOUT = 0; setMsg(T("SHOOTING")); redraw();
     SPID = H->uSpawn(argv, pj, shotDone, NULL);
     if (!SPID) { BUSY = 0; char m[PN + 200]; snprintf(m, sizeof m, T("NO_JDH"), jdh); setMsg(m); redraw(); return; }
@@ -391,6 +398,7 @@ static void onRun(void) {
     if (NATH) { snprintf(v, sizeof v, "%llu", (unsigned long long)NATH); H->uRunEnv("JDH_RUN_EMBED", v); }
     if (CT) { CT->pause = 0; CT->replaying = 0; CT->frames = 0; CT->magic = 0; CT->speed = SPEED; }
     H->uRunEnv("JDH_RUN_CTRL", CTLF);
+    refStr(v, sizeof v); H->uRunEnv("JDH_RUN_REF", v);
     rp(p, "session"); mkdirs(p);
     rp(p, "session/rec.txt"); H->uRunEnv("JDH_RUN_REC", p);
     { snprintf(q, sizeof q, "%s/build/jdh", proj()); mkdirs(q); size_t L = strlen(q); snprintf(q + L, sizeof q - L, "/pcd.txt"); rmFile(q); H->uRunEnv("JDH_RUN_PCD", q); }   /* PageJaw 페이지 좌표 → LayerCake */

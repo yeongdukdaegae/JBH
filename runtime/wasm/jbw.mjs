@@ -1259,7 +1259,8 @@ function makeGfx(io, memOf, cstr, alloc) {
   const vidPlay = v => { const p = v.e.play(); if (p) p.catch(x => { if (v.go && x.name === 'NotAllowedError' && !v.e.muted) { v.e.muted = v.mute = true; v.e.play().catch(() => {}); } }); };
   const imports = {
     open(title) { opened = true; if (doc) doc.title = cstr(title); if (cv) { cv.hidden = false; io.onOpen?.(); measure(); if (!gl) glInit(); attach(); } },
-    size(p) { const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
+    size(p) { if (cv && !opened) { const h = cv.hidden; cv.hidden = false; measure(); cv.hidden = h; }   // 창을 열기 전에도 실제 크기 (dis.setDisplay 바로 뒤의 displayX)
+      const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
     tex_new(w, h) { if (!gl) return 0; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       let id = texs.indexOf(null, 1); if (id < 0) id = texs.length; texs[id] = t; g3.ti[id] = { w, h, mip: false, lin: false }; return id; },

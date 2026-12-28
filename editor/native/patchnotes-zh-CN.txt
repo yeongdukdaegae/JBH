@@ -10,6 +10,9 @@
 - 超过 20 秒的 mp3 循环或从中间播放时声音中断的问题 (歌曲越长越严重)
 - 扩展名与内容不符的声音文件 (只是名为 .mp3 的 wav · ogg) 按内容读取 · m4a 会说明原因
 - 在 HTML · APK 中 .avi 视频会跳过程序启动后经过的时间才开始播放的问题
+- Emulator 标签页与全屏显示不一致的问题 — 标签页现在是全屏画面的等比缩小 · dis.displayX · displayY 和 px 大小与全屏相同
+- 紧接 dis.setDisplay() 读取的 dis.displayX · displayY 不是实际屏幕而是 1280 · 720 的问题
+- 带纹理的 2D 对象上 dis.setObjNudge 的基准点对图像不起作用的问题
 
 0.10.10
 新增
