@@ -436,6 +436,12 @@ Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0",
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 輸入框最多字數 (0 = 不限)
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 取代輸入框內容
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 選取輸入框 ("" = 取消)
+Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 播放影片 — 開始 · 結束 ms (0 = 到結尾) · 音量 0 ~ 255 · 最後 "hold" | "off" | "loop"
+Canvas	videoOff	func	(string.id="id")	videoOff("$0");	Canvas · 停止並刪除影片
+Canvas	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	Canvas · 影片暫停 (1) · 繼續 (0)
+Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · 跳到影片的該時刻 (ms)
+Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 影片音量 0 ~ 255
+Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 影片循環 開 · 關
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("按鍵")	bindInput("$0") to ("");	Canvas · 按住按鈕期間視為按住該鍵 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · 把物件設為按鈕 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 開啟場景功能
@@ -759,10 +765,11 @@ Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ
 Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 載入儲存的洞穴
 Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · 該點為挖空的空氣時為 1
 optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (點光源 · 方向 + 角度 = 聚光)
+optix	setLight	builtin	([float.posX=0, float.posY=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=-1] or string.id="id", float.angle=40])	setLight([0, 0], 1, "#ff9a3c");	optix · 2D · 點光源 (加方向和角度則為圓錐)
 optix	clearLights	builtin	()	clearLights();	optix · 清除所有光
-optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 陰影光線 開 / 關
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · CPU 光線追蹤陰影 開 / 關
 optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 逐像素光照 開 / 關
-optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 真實透明 (吸收 · 折射 · 散射) 開 / 關
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 真實透明 (吸收 · 螢幕空間折射 · 散射) 開 / 關
 optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · 真實透明透光程度 (0 ~ 1)
 optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · 真實透明折射率 (1 ~ 3 · 玻璃 1.5)
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 折射開關 ("" = 全部)
@@ -786,9 +793,11 @@ optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
 optix	isShader	var	bit	isShader	opx · 真實光照已開啟 (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金屬 (反射率 · 顏色)
 optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 照亮周圍)
+optix	setSpark	builtin	([float.posX=0, float.posY=0][, [float.dirX=0, float.dirY=1] or string.id="id", float.angle=40], color.color="#ffd080", float.radius=40, float.strength=1, int.inMs=50, int.outMs=300)	setSpark([0, 0], "#ffd080", 40, 1, 50, 300);	opx · 2D · 火花
 optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 顏色疊加混合
 optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · 混合模式 (0 ~ 7 · "" = 全部)
 optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · 把物件變成光源 (-1 ~ 0 = 螢光)
+optix	setObjAfI	builtin	(string.id="id", bit.on=true, float.strength=0.6, float.seconds=0.4, int.gap=40)	setObjAfI("id", true, 0.6, 0.4, 40);	opx · 殘影 (濃度 0 ~ 1 · 停留秒數 · 間隔像素 · 2D · 3D)
 obJector	CamYaw	var	float	CamYaw	obJector · 方位角 (度) · 含拖動
 obJector	CamPitch	var	float	CamPitch	obJector · 仰角 (度)
 obJector	CamDist	var	float	CamDist	obJector · 相機距離

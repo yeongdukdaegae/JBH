@@ -1209,6 +1209,22 @@ static void tblDraw(Obj *o, double px, double py, double sw, double sh, double r
     }
     #undef TBP
 }
+/* 동영상 (can.setVideoPlayer): 지금 장면을 텍스쳐로 — 새 장면이 있을 때만 올림 */
+#ifdef JB_WASM
+int jbws_vid_tex(SDL_Texture *t, int vid);   /* wasm_sdl.c — <video> 의 장면을 바로 */
+#endif
+static void vidDraw(Obj *o, double px, double py, double sw, double sh, double rot, double al, int ov, double oa) {
+    VidO *V = o->vid; int w = 0, h = 0; vid_info(V->v, NULL, NULL, NULL, &w, &h); if (w < 1 || h < 1) return;
+    SDL_Texture *t = V->tex; int fresh = 0;
+    if (!t) { t = V->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, w, h); if (!t) return; SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); fresh = 1; }
+#ifdef JB_WASM
+    if (vid_web(V->v)) { if (jbws_vid_tex(t, vid_web(V->v))) V->isNew = 2; if (V->isNew != 2) return; } else
+#endif
+    { if (V->isNew == 1 || (fresh && V->isNew)) { SDL_UpdateTexture(t, NULL, vid_px(V->v), w * 4); V->isNew = 2; } if (!V->isNew) return; }   /* 0 = 아직 첫 장면 전 */
+    drawTexQuad(t, px, py, sw, sh, rot, (Uint8)(al * 255 + 0.5));
+    if (ov) fillRectW(px, py, sw, sh, rot, col(o->ovColor, oa));
+}
+void rd_vid_gone(VidO *V) { if (V->tex) { SDL_DestroyTexture(V->tex); V->tex = NULL; } }
 static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->gas && o->gas->dim == 2 && o->kind == OK_NONE) { if (o->alpha != 0 && !o->off) gasDraw2(o, o->alpha < 0 ? 1 : o->alpha / 255.0); return; }
     if (o->kind == OK_NONE || o->kind == OK_M3D || o->kind == OK_F3D || o->alpha == 0) return;
@@ -1243,6 +1259,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
         if (ov) { TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); if (rc->tov.tex) drawTexQuad(rc->tov.tex, px, py, rc->tov.w, rc->tov.h, rot, (Uint8)(oa * 255 + 0.5)); }
         return;
     }
+    if (o->vid) { vidDraw(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->hasTex && o->tex.ref && o->tex.ref->tlc) { tlDraw(o, o->tex.ref, px, py, sw, sh, rot, al, ov, oa, vx, vy, vw, vh); return; }
     if (o->hasTex && o->tex.ref) {
         Img *im = o->tex.ref; TexUse keep = o->tex;

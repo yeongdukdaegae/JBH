@@ -436,6 +436,12 @@ Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0",
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 입력칸 글자 수 최대 (0 = 없음)
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 입력칸 내용을 바꿈
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 입력칸을 고름 ("" = 풂)
+Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 동영상 재생 — 시작 · 끝 ms (0 = 끝까지) · 볼륨 0 ~ 255 · 맨 뒤 "hold" | "off" | "loop"
+Canvas	videoOff	func	(string.id="id")	videoOff("$0");	Canvas · 동영상을 끄고 지움
+Canvas	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	Canvas · 동영상 일시 정지 (1) · 이어서 (0)
+Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · 동영상을 그 시각 (ms) 으로 옮김
+Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 동영상 볼륨 0 ~ 255
+Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 동영상 반복 켜기 · 끄기
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("키")	bindInput("$0") to ("");	Canvas · 버튼을 누르는 동안 그 키를 누른 것으로 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · 오브젝트를 버튼으로 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 장면 기능 켜기
@@ -759,10 +765,11 @@ Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ
 Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 저장한 동굴 불러오기
 Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · 그 자리가 파낸 공기면 1
 optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 빛 (점광 · 방향 + 각도 = 방향광)
+optix	setLight	builtin	([float.posX=0, float.posY=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=-1] or string.id="id", float.angle=40])	setLight([0, 0], 1, "#ff9a3c");	optix · 2D · 점 빛 (방향 · 각도를 더하면 원뿔)
 optix	clearLights	builtin	()	clearLights();	optix · 빛 모두 지우기
-optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 그림자 광선 켜기 / 끄기
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · CPU 레이트레이싱 그림자 켜기 / 끄기
 optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 빛을 화소마다 켜기 / 끄기
-optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 굴절 · 산란) 켜기 / 끄기
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 화면 공간 굴절 · 산란) 켜기 / 끄기
 optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · 사실적 투명 비치는 정도 (0 ~ 1)
 optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · 사실적 투명 굴절률 (1 ~ 3 · 유리 1.5)
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 빛 꺾임 켜기 · 끄기 ("" = 전체)
@@ -786,9 +793,11 @@ optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)
 optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)
+optix	setSpark	builtin	([float.posX=0, float.posY=0][, [float.dirX=0, float.dirY=1] or string.id="id", float.angle=40], color.color="#ffd080", float.radius=40, float.strength=1, int.inMs=50, int.outMs=300)	setSpark([0, 0], "#ffd080", 40, 1, 50, 300);	opx · 2D · 불꽃
 optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 색 더해 섞기
 optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · 섞기 방식 (0 ~ 7 · "" = 전체)
 optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · 오브젝트를 광원처럼 (-1 ~ 0 = 형광)
+optix	setObjAfI	builtin	(string.id="id", bit.on=true, float.strength=0.6, float.seconds=0.4, int.gap=40)	setObjAfI("id", true, 0.6, 0.4, 40);	opx · 잔상 (진하기 0 ~ 1 · 남는 초 · 간격 픽셀 · 2D · 3D)
 obJector	CamYaw	var	float	CamYaw	obJector · 방위각 (도) · 끌기로 돌린 것도
 obJector	CamPitch	var	float	CamPitch	obJector · 고도 (도)
 obJector	CamDist	var	float	CamDist	obJector · 카메라 거리

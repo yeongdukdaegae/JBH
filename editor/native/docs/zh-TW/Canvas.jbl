@@ -68,6 +68,27 @@
 //   can.FocusedInput             目前選取的輸入框 id (string · 沒有則為 "")
 //                                · HTML · APK: 把隱藏的輸入框移到該位置, 使用裝置輸入法 · 螢幕鍵盤 (number = 數字鍵盤)
 //
+// ── 影片 (0.10.10) ─────────────────────
+//   mag.importFile("intro.mp4") save as ("intro");   先命名 (Magellan)
+//   can.setVideoPlayer([x, y], "id", "intro", startms, endms, volume);   在螢幕上播放該影片 — 中心 [x, y] · 原始像素大小
+//   can.setVideoPlayer([x, y], [w, h], "id", "intro", startms, endms, volume);   指定大小 [w, h]
+//                                · 只播放 startms ~ endms (影片內的時刻 · ms) · endms 0 = 到結尾 · volume 0 ~ 255
+//                                · 最後可再加結束時的動作: "hold" 停在最後一格 (預設) · "off" 消失 · "loop" 循環
+//                                  例: can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+//                                · 和其他物件一樣可用 dis.setObjPos · setObjScale · setObjAlpha · rotateObj · 圖層 (3D 場景裡在螢幕 (UI) 層)
+//                                · 離開場景時暫停, 回來後繼續 · 遊戲暫停時一起暫停
+//   can.videoOff("id");          停止並刪除
+//   can.videoPause("id", bit);   1 = 暫停 · 0 = 繼續
+//   can.videoSeek("id", ms);     跳到影片內的該時刻 (startms ~ endms 之內)
+//   can.videoVol("id", 0 ~ 255); 音量
+//   can.videoLoop("id", bit);    1 = 循環 · 0 = 關閉循環 (對已結束的影片寫 1 則從頭播放)
+//   can.video.id.time            目前時刻 ms (int) · can.video.id.length = 影片總長 ms (int)
+//   can.video.id.done            結束後為 1 (bit) · 因 "off" 消失或刪除後也是 1
+//                                · 檔案: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — 要在各平台都能播放請用 H.264 + AAC 的 .mp4
+//                                · Windows: 本機能解碼的格式 (Media Foundation) · HTML · APK: 瀏覽器能解碼的格式 · Linux · Mac: 需要安裝 ffmpeg 程式
+//                                · MJPEG 的 .avi (Recorder 的 AVI) 在所有版本都可直接播放
+//                                · HTML: 點擊之前瀏覽器會禁止聲音 — 先靜音播放, 第一次按下時開啟聲音
+//
 // ── 場景 (scene) ───────────────────────
 //   can.setUpScene();            開啟場景功能 (要先於場景命令!) — 目前畫面是第一個場景 (無名稱)
 //                                · 已有的物件都屬於第一個場景

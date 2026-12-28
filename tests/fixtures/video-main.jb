@@ -1,0 +1,39 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use Magellan call mag;
+
+// 동영상 (can.setVideoPlayer) — clip.avi 는 Recorder 로 만든 2 초 이상의 영상 (Windows 시험은 mp4 로 바꿔 돌림)
+run {
+    dis.setDisplay();
+    dis.setupObject();
+    mag.importFile("clip.avi") save as ("clip");
+    can.setVideoPlayer([0, 0], [1280, 720], "a", "clip", 200, 900, 255);
+    can.setVideoPlayer([0, 0], "b", "clip", 0, 400, 100, "off");
+    can.setVideoPlayer([200, 0], [320, 180], "c", "clip", 500, 1000, 0, "loop");
+    if [can.video.a.length > 1500]{ print("video length ok"); }
+    if [obj.b.Xscale > 100]{ print("video size ok"); }
+    wait(300);
+    if [can.video.a.time > 200 && can.video.a.time < 900 && can.video.a.done == 0]{ print("video play ok"); }
+    can.videoPause("c", true);
+    var int call t = can.video.c.time;
+    wait(1500);
+    if [can.video.c.time == t]{ print("video pause ok"); }
+    if [can.video.a.time == 900 && can.video.a.done == 1]{ print("video hold ok"); }
+    if [can.video.b.done == 1 && can.video.b.time == 0]{ print("video off ok"); }
+    can.videoPause("c", false);
+    wait(1200);
+    if [can.video.c.time >= 500 && can.video.c.time <= 1000 && can.video.c.done == 0]{ print("video loop ok"); }
+    can.videoLoop("c", false);
+    wait(900);
+    if [can.video.c.done == 1]{ print("video loop off ok"); }
+    can.videoPause("a", true);
+    can.videoSeek("a", 600);
+    can.videoVol("a", 30);
+    wait(200);
+    if [can.video.a.time == 600 && can.video.a.done == 0]{ print("video seek ok"); }
+    can.videoOff("c");
+    print("video ok");
+    wait(3000);
+    jaw.terminate();
+}

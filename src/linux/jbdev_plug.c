@@ -295,6 +295,7 @@ static void uRunEnvL(const char *n, const char *value) {
     for (int i = 0; i < NRENV; i++) if (!strcmp(RENV[i][0], n)) { free(RENV[i][1]); RENV[i][1] = value && *value ? strdup(value) : NULL; return; }
     if (NRENV < 16 && value && *value) { RENV[NRENV][0] = strdup(n); RENV[NRENV][1] = strdup(value); NRENV++; }
 }
+static int plRunEmbed(void) { for (int i = 0; i < NRENV; i++) if (RENV[i][1] && !strcmp(RENV[i][0], "JDH_RUN_EMBED")) return 1; return 0; }
 static void plRunEnvApply(void) { for (int i = 0; i < NRENV; i++) if (RENV[i][1]) setenv(RENV[i][0], RENV[i][1], 1); }   /* fork 한 자식에서 */
 static int phRunL(void) { runStart(0); return RUNPID != 0; }
 static void phStopL(void) { runStop(); }

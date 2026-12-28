@@ -27,7 +27,7 @@
 #include <mfreadwrite.h>
 #endif
 
-static struct { const char *out, *macro, *stop, *status; double fps, maxMs; int kbps, w, h; } RO = { NULL, NULL, NULL, NULL, 60, 0, 8000, 0, 0 };
+static struct { const char *out, *macro, *stop, *status; double fps, maxMs; int kbps, w, h, mute; } RO = { NULL, NULL, NULL, NULL, 60, 0, 8000, 0, 0, 0 };   /* mute = 소리 없이 (--rec-sound 0) */
 int RT_REC;   /* 녹화 중 (u07_start · u01_core 의 jaw.nowTime) */
 static double REC_NEXT, REC_STEP, REC_T0, REC_LASTST; static long REC_N; static int REC_DONE, REC_FAIL, REC_W, REC_H;
 static char *REC_PATH;
@@ -47,6 +47,7 @@ int rec_arg(const char *a, const char *v) {   /* main.c: 녹화 옵션이면 1 (
     else if (!strcmp(a, "--rec-stop")) RO.stop = v;
     else if (!strcmp(a, "--rec-status")) RO.status = v;
     else if (!strcmp(a, "--rec-max")) RO.maxMs = atof(v);
+    else if (!strcmp(a, "--rec-sound")) RO.mute = !strcmp(v, "0") || !strcmp(v, "off");
     else return 0;
     return 1;
 }
@@ -59,18 +60,20 @@ static void wcc(FILE *f, const char *c) { fwrite(c, 1, 4, f); }
 static void aviHeader(FILE *f, long frames) {   /* 처음 (프레임 0) · 끝 (실제 수로 다시 씀) */
     unsigned us = (unsigned)(1e6 / RO.fps + 0.5);
     wcc(f, "RIFF"); w32(f, 0); wcc(f, "AVI ");
-    wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 4 + 8 + 56 + 8 + 40 + 8 + 4 + 8 + 56 + 8 + 16); wcc(f, "hdrl");
-    wcc(f, "avih"); w32(f, 56); w32(f, us); w32(f, (unsigned)RO.kbps * 125 + AR * 4); w32(f, 0); w32(f, 0x110 /* HASINDEX · ISINTERLEAVED */); w32(f, (unsigned)frames); w32(f, 0); w32(f, 2);
+    wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 4 + 8 + 56 + 8 + 40 + (RO.mute ? 0 : 8 + 4 + 8 + 56 + 8 + 16)); wcc(f, "hdrl");
+    wcc(f, "avih"); w32(f, 56); w32(f, us); w32(f, (unsigned)RO.kbps * 125 + (RO.mute ? 0 : AR * 4)); w32(f, 0); w32(f, 0x110 /* HASINDEX · ISINTERLEAVED */); w32(f, (unsigned)frames); w32(f, 0); w32(f, RO.mute ? 1 : 2);
     w32(f, 1 << 20); w32(f, (unsigned)REC_W); w32(f, (unsigned)REC_H); w32(f, 0); w32(f, 0); w32(f, 0); w32(f, 0);
     wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 40); wcc(f, "strl");
     wcc(f, "strh"); w32(f, 56); wcc(f, "vids"); wcc(f, "MJPG"); w32(f, 0); w16(f, 0); w16(f, 0); w32(f, 0);
     w32(f, 1000); w32(f, (unsigned)(RO.fps * 1000 + 0.5)); w32(f, 0); w32(f, (unsigned)frames); w32(f, 1 << 20); w32(f, (unsigned)-1); w32(f, 0);
     w16(f, 0); w16(f, 0); w16(f, (unsigned)REC_W); w16(f, (unsigned)REC_H);
     wcc(f, "strf"); w32(f, 40); w32(f, 40); w32(f, (unsigned)REC_W); w32(f, (unsigned)REC_H); w16(f, 1); w16(f, 24); wcc(f, "MJPG"); w32(f, (unsigned)(REC_W * REC_H * 3)); w32(f, 0); w32(f, 0); w32(f, 0); w32(f, 0);
+    if (!RO.mute) {
     wcc(f, "LIST"); w32(f, 4 + 8 + 56 + 8 + 16); wcc(f, "strl");   /* 소리: PCM 16 비트 스테레오 */
     wcc(f, "strh"); w32(f, 56); wcc(f, "auds"); w32(f, 0); w32(f, 0); w16(f, 0); w16(f, 0); w32(f, 0);
     w32(f, 4); w32(f, AR * 4); w32(f, 0); w32(f, (unsigned)ATOT); w32(f, AR); w32(f, (unsigned)-1); w32(f, 4); w16(f, 0); w16(f, 0); w16(f, 0); w16(f, 0);
     wcc(f, "strf"); w32(f, 16); w16(f, 1); w16(f, 2); w32(f, AR); w32(f, AR * 4); w16(f, 4); w16(f, 16);
+    }
     wcc(f, "LIST"); w32(f, 0); wcc(f, "movi");
 }
 static void jpgOut(void *ctx, void *data, int size) { (void)ctx; fwrite(data, 1, (size_t)size, AF); }
@@ -123,7 +126,7 @@ static int mfOpen(const char *path) {
     if (FAILED(mfStart(MF_VERSION, 0))) return 0;
     MFON = 1;
     wchar_t w[1024]; MultiByteToWideChar(CP_UTF8, 0, path, -1, w, 1024); DeleteFileW(w);
-    for (int tr = 0; tr < 4 && !MW; tr++) {   /* 그래픽 카드의 인코더 먼저 · 안 되면 소프트웨어 · 그래도 안 되면 소리 (AAC) 없이 */
+    for (int tr = RO.mute ? 2 : 0; tr < 4 && !MW; tr++) {   /* 그래픽 카드의 인코더 먼저 · 안 되면 소프트웨어 · 그래도 안 되면 소리 (AAC) 없이 */
         int hw = !(tr & 1), aud = tr < 2; IMFMediaType *ao = NULL, *ai = NULL; DWORD sa = 0;
         IMFAttributes *at = NULL; pMFCreateAttributes(&at, 2);
         if (at) { IMFAttributes_SetUINT32(at, &MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, (UINT32)hw); IMFAttributes_SetUINT32(at, &MF_SINK_WRITER_DISABLE_THROTTLING, 1); }
@@ -150,7 +153,7 @@ static int mfOpen(const char *path) {
         }
         if (ot) IMFMediaType_Release(ot); if (it) IMFMediaType_Release(it); if (at) IMFAttributes_Release(at);
         if (ao) IMFMediaType_Release(ao); if (ai) IMFMediaType_Release(ai);
-        if (ok) { MW = sw; MS = si; MSA = sa; MFA = aud; if (!aud) fprintf(stderr, "⚠ 소리 (AAC) 인코더를 쓸 수 없어 영상만 녹화합니다\n"); } else if (sw) { IMFSinkWriter_Release(sw); DeleteFileW(w); }
+        if (ok) { MW = sw; MS = si; MSA = sa; MFA = aud; if (!aud && !RO.mute) fprintf(stderr, "⚠ 소리 (AAC) 인코더를 쓸 수 없어 영상만 녹화합니다\n"); } else if (sw) { IMFSinkWriter_Release(sw); DeleteFileW(w); }
     }
     return MW != NULL;
 }
@@ -203,6 +206,7 @@ static void toNV12(const unsigned char *rgb, unsigned char *o) {   /* BT.709 · 
 
 /* ---- 소리: 게임 시계가 간 만큼 섞어 모아 두었다가 (audPull · 걸음마다) 프레임을 쓸 때 함께 씀 (audFlush) ---- */
 static void audPull(double ms) {
+    if (RO.mute) return;
     long to = (long)(ms * AR / 1000), n = to - ADONE; if (n <= 0) return;
     if (ABN + n > ABC_) { ABC_ = (ABN + n) * 2; ABUF = jb_realloc(ABUF, sizeof(short) * 2 * (size_t)ABC_); }
     au_rec_pull(ABUF + ABN * 2, (int)n); ABN += n; ADONE = to;

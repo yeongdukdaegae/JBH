@@ -1085,6 +1085,7 @@ function parse(toks,file,kind){
   }
   function unary(){
     if(T().t==='id'&&T().v==='not'){const o=toks[p++];const x=(isOp('[')||isOp('('))?condUnit():unary();return N('un',o.line,{op:'!',e:x});}   // (0.10.2) 값 계산의 not — var bit b = not [x > 1];
+    if(isOp('+')&&incOp())throw E('++ · -- 는 값 안에서는 쓸 수 없습니다 — 따로 한 문장으로 쓰세요 (예: i++;)');
     if(T().t==='op'&&(T().v==='-'||T().v==='!')){const o=toks[p++];return N('un',o.line,{op:o.v,e:unary()});}
     return primary();
   }
@@ -1102,7 +1103,9 @@ function parse(toks,file,kind){
     let a=bin(l+1),lastLit=!!a.lit;
     for(;;){
       if(T().t==='op'&&LV[l].includes(T().v)){
-        const o=toks[p++];const b=bin(l+1);
+        const o=toks[p++];
+        if(LV[l][0]==='+'&&T().t==='op'&&T().v===o.v&&toks[p+1].t==='op'&&[')',';',',',']','}'].includes(toks[p+1].v))throw E('++ · -- 는 값 안에서는 쓸 수 없습니다 — 따로 한 문장으로 쓰세요 (예: i++;)');
+        const b=bin(l+1);
         a=N('bin',o.line,{op:o.v,l:a,r:b});lastLit=!!b.lit;continue;
       }
       if(LV[l][0]==='+'&&(T().t==='str'||lastLit&&termStart())){   // 붙여 쓴 문자열 → +
@@ -1274,15 +1277,23 @@ function parse(toks,file,kind){
     return N('loop',t.line,{cond:c,rep,body:block()});
   }
   // 복합 대입 (0.10.0b): 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로
-  const cmpOp=()=>T().t==='op'&&['+=','-=','*=','/='].includes(T().v)?T().v[0]:null;
+  const incOp=()=>{const a=T(),b=toks[p+1];return a.t==='op'&&b&&b.t==='op'&&a.v===b.v&&(a.v==='+'||a.v==='-')?a.v:null;};   // 이름++ · 이름--
+  const cmpOp=()=>incOp()||T().t==='op'&&['+=','-=','*=','/='].includes(T().v)?T().v[0]:null;
   function cmpVal(start,line){   // p = 연산자 자리 · start = 왼쪽의 첫 토큰
-    const at=p,op=cmpOp();
+    const at=p,op=cmpOp(),inc=incOp();
     p=start;const cur=primary();
-    if(p!==at)throw E('복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다',line);
+    if(p!==at)throw E('복합 대입 (+= -= *= /= ++ --) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다',line);
+    if(inc){p=at+2;semi();return N('bin',line,{op,l:cur,r:N('num',line,{v:1,isFloat:false,raw:'1'}),inc:true});}
     p=at+1;const e=expr();semi();
     return N('bin',line,{op,l:cur,r:e});
   }
+  function incFront(){   // ++이름;  →  이름++;  (토큰 두 개를 ';' 앞으로)
+    let e=p+2,d=0;for(;e<toks.length;e++){const q=toks[e];if(q.t!=='op')continue;if(q.v==='('||q.v==='[')d++;else if(q.v===')'||q.v===']')d--;else if(q.v===';'||q.v==='{'||q.v==='}')break;}
+    if(e>=toks.length||toks[e].v!==';'||d||toks[e].line!==toks[p].line)throw E("문장 끝에 ';' 이(가) 필요합니다",toks[p].line);
+    const ab=toks.splice(p,2);toks.splice(e-2,0,...ab);
+  }
   function stmt(){
+    if(incOp())incFront();
     const t=T();if((t.t==='type'||(t.t==='kw'&&t.v==='public'))&&shortDeclAt())return varDecl(false,true);
     if(toks[p+1]&&toks[p+1].t==='op')dblName(t);   // 문장 머리: double = 3; 은 이름 · int x 같은 실수는 원래 안내 그대로 (parse.c 와 같음)
     if(t.t==='kw'){
@@ -1298,7 +1309,7 @@ function parse(toks,file,kind){
           let e;
           if(cmpOp())e=cmpVal(start,t.line);
           else{
-            if(!isOp('='))throw E("obj.id.속성 은 '= 값;' (또는 += -= *= /=) 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
+            if(!isOp('='))throw E("obj.id.속성 은 '= 값;' (또는 += -= *= /= ++ --) 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
             p++;e=expr();semi();
           }
           return r.k==='idx'?N('eassign',t.line,{target:r.base,i:r.i,j:r.j,expr:e}):N('oassign',t.line,{target:r,expr:e});
@@ -1321,7 +1332,8 @@ function parse(toks,file,kind){
     if(t.t==='id'){
       const n=toks[p+1],start=p;
       if(n.t==='op'&&n.v==='='){p+=2;const e=expr();semi();return N('assign',t.line,{name:t.v,expr:e});}
-      if(n.t==='op'&&['+=','-=','*=','/='].includes(n.v)){p++;return N('assign',t.line,{name:t.v,expr:cmpVal(start,t.line)});}   // 이름 += 값;
+      p++;const cp=cmpOp();p--;
+      if(cp){p++;return N('assign',t.line,{name:t.v,expr:cmpVal(start,t.line)});}   // 이름 += 값;
       if(n.t==='op'&&n.v==='['){
         p++;const r=withIdx(N('id',t.line,{name:t.v}));
         if(isOp('.')){   // 리스트[번호].필드 = 값; — 검사기가 막음 (항목의 타입을 모름)
@@ -1337,7 +1349,7 @@ function parse(toks,file,kind){
       if(n.t==='op'&&(n.v==='('||n.v==='.')){
         const c=primary();
         if(c.k==='objprop'&&/^(rot|wsq|wsb|wpc|wdf)/.test(c.key)&&cmpOp())return N('oassign',t.line,{target:c,expr:cmpVal(start,t.line)});   // jook.obj.id.angle.X += 각도;
-        if(cmpOp())throw E('복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다',t.line);
+        if(cmpOp())throw E('복합 대입 (+= -= *= /= ++ --) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다',t.line);
         if(c.k==='objprop'&&/^(rot|wsq|wsb|wpc|wdf)/.test(c.key)&&isOp('=')){p++;const e=expr();semi();return N('oassign',t.line,{target:c,expr:e});}   // jook.obj.id.angle.X = 각도;
         if((c.k==='member'||c.k==='field')&&isOp('=')){p++;const e=expr();semi();return N('fassign',t.line,{target:c,expr:e});}   // (0.10.1) 값.필드 = 식;
         if(c.k==='idx'&&(c.base.k==='member'||c.base.k==='field')&&isOp('=')){p++;const e=expr();semi();return N('eassign',t.line,{target:c.base,i:c.i,j:c.j,expr:e});}   // 값.필드[번호] = 식;
@@ -2380,7 +2392,12 @@ function check(mod,prog){
         return e.ty=e.op==='!'?'bit':(t==='float'?'float':'int');
       }
       case 'bin':{
-        let a=ex(e.l,sc),b=ex(e.r,sc);const op=e.op;
+        let a=ex(e.l,sc),b=ex(e.r,sc);
+        if(e.inc){   // 이름++ · 이름-- : 수만
+          if(a!=='int'&&a!=='float'&&a!=='any')throw E(`'${e.op}${e.op}' 는 int · float 에만 쓸 수 있습니다`,e);
+          if(a==='any'&&e.op==='+'){e.op='-';e.r.v=-1;e.r.raw='-1';}   // 리스트 항목: 글자에 이어 붙지 않게 뺄셈으로
+        }
+        const op=e.op;
         if(a==='data'||b==='data'){   // data 는 계산하지 않음 — 문자열과 + 로 이으면 16진수 글자
           if(op==='+'&&(a==='string'||b==='string'))return e.ty='string';
           throw E(`data 에는 '${op}' 를 쓸 수 없습니다 — 다른 형식의 변수에 옮겨서 쓰세요 (문자열과 + 로 이어 붙이면 16진수)`,e);
@@ -12084,6 +12101,7 @@ const BUILTIN_SRC=`// jawbreaker — 기본 내장 라이브러리 (읽기 전�
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
+//   이름++; · 이름--;            1 더하기 · 1 빼기 (++이름; · --이름; 도) — int · float 변수 · 리스트 항목 · 행렬 성분 · obj.id.Xpos · 한 문장으로만 (print(i++); 은 안 됨)
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
@@ -15052,6 +15070,7 @@ const BUILTIN_SRC_EN=`// jawbreaker — core built-in library (read-only referen
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
+//   name++; · name--;            add 1 · subtract 1 (++name; · --name; too) — int · float variables · list items · matrix elements · obj.id.Xpos · only as its own statement (not print(i++);)
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
 //   "Wild " dex[n] " appeared!" a value written right before or after a string is joined (= "Wild " + dex[n] + " appeared!")

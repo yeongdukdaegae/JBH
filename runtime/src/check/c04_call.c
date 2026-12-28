@@ -139,7 +139,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             P.gl = 1;   /* 어느 파일에서든 glm.setGL(); 이 있으면 프로젝트 전체 (창을 만들기 전에 정해야 해서 검사 때) */
             SETSPEC(sp, M_GLM);
         } else if (!strcmp(al, OPX_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "optix 는 obJector (3D) 의 빛이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!usesDisp(M)) E(c, "optix 는 obJector · DisPlayer 의 빛이라 이 파일에 'Use obJector call 별칭;' 이나 'Use DisPlayer call 별칭;' 도 필요합니다");
             sp = spec(OPX_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
             if (!strcmp(c->name, "setEnvMap") && c->args.n == 0) sp = &OPX_ENV0;
@@ -148,6 +148,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if ((!strcmp(c->name, "setBlendMode") || !strcmp(c->name, "setBlentMode")) && c->args.n == 1) sp = &OPX_BM1[0];
             if (!strcmp(c->name, "setSpark") && c->args.n != 6 && c->args.n != 8) E(c, "'setSpark' 은(는) 값 6개 ([x, y, z], \"#색\", 반지름, 세기, 켜지는 ms, 꺼지는 ms) 또는 8개 ([x, y, z] 뒤에 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
+            if (mod_uses_lib(M, DIS_ID)) { int k = mod_uses_lib(M, OJE_ID) ? 1 : 0;   /* 2D 의 자리는 [x, y] */
+                if (!strcmp(c->name, "setLight")) sp = &OPX_L2[k][c->args.n == 5]; else if (!strcmp(c->name, "setSpark")) sp = &OPX_S2[k][c->args.n == 8]; }
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
             if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* obJector → jook → Terra */
@@ -348,6 +350,11 @@ argCheck:;
         c->args.v[0] = nn;
     }
     if (IS(M_DIS, "setText") && c->oje && c->args.n == 6) { int t0 = ex(c->args.v[0], sc, ns); Node *a0 = c->args.v[0]; if (t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 3) { params[0] = M13; params[4] = F_; } }   /* oje.setText([x, y, z], 글자, id, 크기, 두께, 색) = 3D 돌출 글자 */
+    if (IS(M_CAN, "setVideoPlayer") && c->args.n >= 6 && c->args.n <= 8) {   /* [x, y] 뒤에 [w, h] · 맨 뒤에 "hold" | "off" | "loop" 를 더할 수 있음 */
+        int k = c->args.n == 8 || (c->args.n == 7 && ex(c->args.v[1], sc, ns) == TY_MATRIX); np = 0; params[np++] = TY_MAT12; if (k) params[np++] = TY_MAT12;
+        params[np++] = TY_STRING; params[np++] = TY_STRING; for (int i = 0; i < 3; i++) params[np++] = TY_INT;
+        if (c->args.n > np) { Node *m = c->args.v[np]; params[np++] = TY_STRING; if (m->k == N_STR && strcmp(m->str, "hold") && strcmp(m->str, "off") && strcmp(m->str, "loop")) E(m, "끝났을 때는 \"hold\" (마지막 장면에서 멈춤) · \"off\" (사라짐) · \"loop\" (반복) 입니다 (받은 값: \"%s\")", m->str); }
+    }
     if (IS(M_DIS, "setTextNudge") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* ("id", 종류) = 글자 전체 (예전 꼴) */
     if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
         int o3 = mod_uses_lib(M, OJE_ID), MV = o3 ? TY_MAT13 : TY_MAT12; const char *xyz = o3 ? "[x, y, z]" : "[x, y]";
@@ -511,11 +518,11 @@ argCheck:;
         char *pre = *n ? jb_fmt("%s/", n) : jb_strdup("");
         size_t pl = strlen(pre);
         int cap = 16; c->folderNames = jb_alloc(sizeof(char*) * cap); c->folderPaths = jb_alloc(sizeof(char*) * cap);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *), jb_is_vid(const char *);
         for (int i = 0; i < P.nfiles; i++) {   /* P.files 는 경로 순으로 정렬돼 있음 */
             const char *f = P.files[i].path;
             if (strncmp(f, pre, pl)) continue;
-            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f) && !jb_is_obj(f)) continue;
+            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f) && !jb_is_obj(f) && !jb_is_vid(f)) continue;
             const char *b = strrchr(f, '/'); b = b ? b + 1 : f;
             const char *dot = strrchr(b, '.'); char *nm = jb_strndup(b, dot ? (size_t)(dot - b) : strlen(b));
             for (int q = 0; q < c->nfolder; q++) if (!strcmp(c->folderNames[q], nm))
@@ -532,8 +539,8 @@ argCheck:;
         char *n = path_resolve(a->str, M->file);
         if (!n) E(a, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", a->str);
         if (!proj_file(n)) E(a, "프로젝트에 '%s' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)", n);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
-        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *), jb_is_vid(const char *);
+        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n) && !jb_is_vid(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 동영상(.mp4 · .webm · .mov · .avi …) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
         c->imgPath = n;
         int st = ex(c->saveAs, sc, ns);
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));

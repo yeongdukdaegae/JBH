@@ -68,6 +68,27 @@
 //   can.FocusedInput             今選択している欄の id (string · なければ "")
 //                                · HTML · APK: 隠れた入力欄をその位置に移し、端末の IME · 画面キーボードを使います (number = 数字キーボード)
 //
+// ── 動画 (0.10.10) ─────────────────────
+//   mag.importFile("intro.mp4") save as ("intro");   先に名前を付けます (Magellan)
+//   can.setVideoPlayer([x, y], "id", "intro", startms, endms, volume);   その動画を画面で再生 — 中心 [x, y] · 元のピクセルサイズ
+//   can.setVideoPlayer([x, y], [w, h], "id", "intro", startms, endms, volume);   大きさ [w, h] を指定
+//                                · startms ~ endms (動画の中の時刻 · ms) だけ再生 · endms 0 = 最後まで · volume 0 ~ 255
+//                                · 最後に終わったときの動作を足せます: "hold" 最後の場面で止まる (既定) · "off" 消える · "loop" 繰り返し
+//                                  例: can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+//                                · ほかのオブジェクトと同じく dis.setObjPos · setObjScale · setObjAlpha · rotateObj · レイヤーが使えます (3D シーンでは画面 (UI) の層)
+//                                · シーンを離れると止まり、戻ると続きから · ゲームの一時停止で一緒に止まります
+//   can.videoOff("id");          止めて消す
+//   can.videoPause("id", bit);   1 = 一時停止 · 0 = 続き
+//   can.videoSeek("id", ms);     動画の中のその時刻へ (startms ~ endms の中)
+//   can.videoVol("id", 0 ~ 255); 音量
+//   can.videoLoop("id", bit);    1 = 繰り返し · 0 = 繰り返しを切る (終わった動画に 1 なら最初から)
+//   can.video.id.time            今の時刻 ms (int) · can.video.id.length = 動画全体の長さ ms (int)
+//   can.video.id.done            終わったら 1 (bit) · "off" で消えた後 · 消した後も 1
+//                                · ファイル: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — どこでも動かすには H.264 + AAC の .mp4
+//                                · Windows: この PC が再生できる形式 (Media Foundation) · HTML · APK: ブラウザが再生できる形式 · Linux · Mac: ffmpeg プログラムが必要
+//                                · MJPEG の .avi (Recorder の AVI) はすべての版でそのまま再生
+//                                · HTML: 押す前はブラウザが音を止めます — 音なしで再生し、最初に押したときに音が出ます
+//
 // ── シーン (scene) ─────────────────────
 //   can.setUpScene();            シーン機能をオン (シーンのコマンドより先に!) — 現在の画面が最初のシーン (名前なし)
 //                                · すでにあるオブジェクトはすべて最初のシーンに属する

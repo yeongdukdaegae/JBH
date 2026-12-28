@@ -322,7 +322,7 @@ function makePage(io, files, click, view) {
 function makeGfx(io, memOf, cstr, alloc) {
   const cv = io.canvas || null, doc = typeof document !== 'undefined' ? document : null;
   let gl = null, prog, vb, ib, uRes, uMod, uUse, texs = [null], W = io.size?.[0] || 1280, H = io.size?.[1] || 720, CW = W, CH = H, opened = false, ex = null, offs = [];
-  const BV = new Uint8Array(20 * 65536), BI = new Uint16Array(65536 * 3); let nv = 0, ni = 0, bTex = -1, bMod = '';
+  const BV = new Uint8Array(20 * 65536), BI = new Uint16Array(65536 * 3); let nv = 0, ni = 0, bTex = -1, bMod = '', bBm = 0, uBmode, uBdT, bdS = { t: null, w: 0, h: 0 };
   // glm.setGL: render.c 의 GL 3D 와 같은 셰이더 (GLSL 300 es) — 꼭짓점 40 바이트 (x y z · rgba · u v · 안개 rgba · 세계 x y z)
   const g3 = { v2: false, prog: null, vao: null, vb: null, U: {}, an: 0, ti: [], p2: null, U2: {}, vao2: null, rb: [null] };
   function g3Init() {
@@ -1023,7 +1023,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.depthMask(true);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
-  function bloomGL(w, h) {
+  function bloomGL(w, h, mul = 1) {
     if (w < 16 || h < 16 || !blInit()) return;
     if (bl.w !== w || bl.h !== h || bl.hd !== hd.on) { bl.hd = hd.on;
       let L = 0; while (L < 6 && (w >> (L + 1)) >= 8 && (h >> (L + 1)) >= 8) L++; bl.L = L; bl.w = w; bl.h = h; gl.activeTexture(gl.TEXTURE0);
@@ -1040,7 +1040,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
     for (let i = L - 1; i >= 1; i--) blPass('pu', bl.t[i + 1], w >> (i + 1), h >> (i + 1), bl.t[i], w >> i, h >> i, 1);
     gl.bindFramebuffer(gl.FRAMEBUFFER, ofb);
-    blPass('pc', bl.t[1], w >> 1, h >> 1, null, w, h, (hd.on ? 1.2 : 4.0) / L);
+    blPass('pc', bl.t[1], w >> 1, h >> 1, null, w, h, (hd.on ? 1.2 : 4.0) * mul / L);
     gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, null); gl.depthMask(true);
     gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -1144,7 +1144,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     const sh = (t, src) => { const x = gl.createShader(t); gl.shaderSource(x, src); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;attribute vec4 c;attribute vec2 t;uniform vec2 res;varying vec4 vc;varying vec2 vt;void main(){gl_Position=vec4(p.x/res.x*2.0-1.0,1.0-p.y/res.y*2.0,0.0,1.0);vc=c;vt=t;}'));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D tex;uniform float use;uniform vec4 md;varying vec4 vc;varying vec2 vt;void main(){vec4 k=vc*md;if(use>0.5)k*=texture2D(tex,vt);gl_FragColor=k;}'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, '#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D tex,bd;uniform float use,bm;uniform vec4 md;uniform vec2 bv;varying vec4 vc;varying vec2 vt;vec4 mx(vec4 c){if(bm<1.5||bm>7.5||(bm>2.5&&bm<3.5)||(bm>4.5&&bm<5.5))return vec4(c.rgb*c.a,c.a);if(bm<2.5)return vec4(mix(vec3(1.0),c.rgb,c.a),1.0);vec3 d=texture2D(bd,gl_FragCoord.xy/bv).rgb,s=c.rgb,r,Y=vec3(0.299,0.587,0.114);float ld=dot(d,Y),ls=dot(s,Y);if(bm<4.5)r=mix(2.0*d*s,1.0-2.0*(1.0-d)*(1.0-s),step(0.5,d));else if(bm<6.5)r=s+(ld-ls);else r=d+(ls-ld);return vec4(clamp(r,0.0,1.0),c.a);}void main(){vec4 k=vc*md;if(use>0.5)k*=texture2D(tex,vt);gl_FragColor=bm>0.5?mx(k):k;}'));
     gl.linkProgram(prog); gl.useProgram(prog);
     vb = gl.createBuffer(); ib = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
@@ -1152,7 +1152,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.enableVertexAttribArray(ap); gl.vertexAttribPointer(ap, 2, gl.FLOAT, false, 20, 0);
     gl.enableVertexAttribArray(ac); gl.vertexAttribPointer(ac, 4, gl.UNSIGNED_BYTE, true, 20, 8);
     gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 20, 12);
-    uRes = gl.getUniformLocation(prog, 'res'); uMod = gl.getUniformLocation(prog, 'md'); uUse = gl.getUniformLocation(prog, 'use');
+    uRes = gl.getUniformLocation(prog, 'res'); uMod = gl.getUniformLocation(prog, 'md'); uUse = gl.getUniformLocation(prog, 'use'); uBmode = gl.getUniformLocation(prog, 'bm'); uBdT = gl.getUniformLocation(prog, 'bv'); gl.uniform1i(gl.getUniformLocation(prog, 'bd'), 7);
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   }
@@ -1162,9 +1162,19 @@ function makeGfx(io, memOf, cstr, alloc) {
     const m = bMod.split(',').map(Number); gl.uniform4f(uMod, m[0] / 255, m[1] / 255, m[2] / 255, m[3] / 255);
     gl.uniform1f(uUse, bTex > 0 ? 1 : 0); if (bTex > 0) gl.bindTexture(gl.TEXTURE_2D, texs[bTex]);
     gl.bufferData(gl.ARRAY_BUFFER, BV.subarray(0, nv * 20), gl.STREAM_DRAW); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, BI.subarray(0, ni), gl.STREAM_DRAW);
-    gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0);
+    if (bBm) bmOn(); gl.drawElements(gl.TRIANGLES, ni, gl.UNSIGNED_SHORT, 0); if (bBm) bmOff();
     nv = ni = 0;
   }
+  // 2D 섞기 방식 (optix) — 1 더하기 · 2 곱하기 · 3 스크린 · 5 빼기 · 8 빛 (바탕 × (1 + 색)) = 고정 섞기 · 4 · 6 · 7 = 지금 화면을 베껴 셰이더에서
+  function bmOn() {
+    gl.uniform1f(uBmode, bBm); const f = (a, b) => gl.blendFuncSeparate(a, b, gl.ZERO, gl.ONE);
+    if (bBm === 1) f(gl.ONE, gl.ONE); else if (bBm === 2) f(gl.DST_COLOR, gl.ZERO); else if (bBm === 3) f(gl.ONE_MINUS_DST_COLOR, gl.ONE); else if (bBm === 8) f(gl.DST_COLOR, gl.ONE);
+    else if (bBm === 5) { gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT); f(gl.ONE, gl.ONE); }
+    else { gl.activeTexture(gl.TEXTURE0 + 7); if (!bdS.t) bdS.t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bdS.t);
+      if (bdS.w !== W || bdS.h !== H) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, W, H, 0, gl.RGB, gl.UNSIGNED_BYTE, null); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); bdS.w = W; bdS.h = H; }
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, W, H); gl.uniform2f(uBdT, W, H); gl.activeTexture(gl.TEXTURE0); }
+  }
+  function bmOff() { gl.uniform1f(uBmode, 0); gl.blendEquation(gl.FUNC_ADD); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
   function measure() {   // 그리는 픽셀 · 창 (CSS) 크기 — 프레임 사이에만 바꿈 (바꾸면 그림이 지워지므로)
     if (!cv) return;
     const r = cv.getBoundingClientRect(), dpr = (typeof devicePixelRatio !== 'undefined' && devicePixelRatio) || 1;
@@ -1245,6 +1255,8 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   const codes = new Map(); const codeId = c => { if (!codes.has(c)) codes.set(c, codes.size + 1); return codes.get(c); };
   const f32 = () => new Float32Array(memOf().buffer), i32 = () => new Int32Array(memOf().buffer), u8 = () => new Uint8Array(memOf().buffer);
+  const vids = [null];
+  const vidPlay = v => { const p = v.e.play(); if (p) p.catch(x => { if (v.go && x.name === 'NotAllowedError' && !v.e.muted) { v.e.muted = v.mute = true; v.e.play().catch(() => {}); } }); };
   const imports = {
     open(title) { opened = true; if (doc) doc.title = cstr(title); if (cv) { cv.hidden = false; io.onOpen?.(); measure(); if (!gl) glInit(); attach(); } },
     size(p) { const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
@@ -1282,7 +1294,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     envt(i, A, w, h, B) { if (gl && g3Init()) g3Envt(i, A, w, h, B); }, envz(i, p) { (g3.env[i] || (g3.env[i] = {})).z = new Float32Array(memOf().buffer.slice(p, p + 36)); },
     readpx(x, y, w, h, p) { if (!gl) return 0; flush(); const b = new Uint8Array(w * h * 4); gl.readPixels(x, H - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); const m = u8(); for (let j = 0; j < h; j++) m.set(b.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), p + j * w * 4); return 1; },
     pxp(k, c, f) { return gl ? pxProg(k, cstr(c), cstr(f)) : 0; }, pxb(w, h, d) { return gl ? pxBegin(w, h, d) : 0; }, pxt(i, w, h, f) { return pxTex(i, w, h, f); }, pxc(i, w, h) { pxCopy(i, w, h); }, pxd(k, a, b, c, d, w, h, m, V, O, n) { pxDraw(k, a, b, c, d, w, h, m, V, O, n); }, pxe() { pxEnd(); },
-    pxbl(w, h) { if (!gl) return; flush(); bloomGL(w, h); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H); },   // 후처리 뒤의 블룸
+    pxbl(w, h) { if (!gl) return; flush(); const d2 = w < 0; if (d2) { if (!g3.v2) return; w = -w; } bloomGL(w, h, d2 ? 0.5 : 1); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H); },   // 후처리 뒤의 블룸
     hdr(on, tone, expo) { return gl && g3.v2 ? hdPass(on, tone, expo) : 0; },
     gl3s(u, v, nv, idx, ni, all) { if (gl) g3ShIn(u, v, nv, idx, ni, all); }, mts() { return gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096; },   // 그림자 계획 · 텍스쳐 최대 크기
     gl3r(ip, n, up) { if (gl) g3Ret(ip, n, up); },
@@ -1312,6 +1324,7 @@ function makeGfx(io, memOf, cstr, alloc) {
       nv += n; ni += k;
     },
     present() { flush(); },
+    bm(m) { if (gl && m !== bBm) { flush(); bBm = m; } },
     msg(t, m) { const text = cstr(m); if (io.onMessage) io.onMessage(cstr(t), text); else if (typeof alert !== 'undefined') alert(text); },
     full(on) { try { if (!doc) return; if (on) { const el = cv || doc.documentElement; if (!doc.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {}); } else if (doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {}); } catch (e) {} },   // (0.10.1) dis.setFullscreen
     url(u) { const s = cstr(u); if (io.onUrl) io.onUrl(s); else if (typeof window !== 'undefined') try { window.open(s, '_blank', 'noopener'); } catch (e) {} },
@@ -1336,6 +1349,21 @@ function makeGfx(io, memOf, cstr, alloc) {
       return 1;
     },
     au_pause(p) { au.paused = !!p; },
+    // 동영상 (video.c): <video> 를 화면 밖에 두고 장면을 텍스쳐로 · 소리와 함께 자동 재생이 막히면 소리 없이 틀다가 첫 누름에 소리를 켬
+    vid_new(p, n, nm) {
+      if (!doc) return 0; const x = cstr(nm).split('.').pop().toLowerCase(), T = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/webm', ogv: 'video/ogg' };
+      const e = doc.createElement('video'), v = { e, url: URL.createObjectURL(new Blob([u8().slice(p, p + n)], { type: T[x] || 'video/mp4' })), go: false, bad: false, mute: false, at: -1 };
+      e.playsInline = true; e.preload = 'auto'; e.onerror = () => { v.bad = true; }; e.src = v.url; let id = vids.indexOf(null, 1); if (id < 0) id = vids.length; vids[id] = v;
+      if (!vids.on) { vids.on = true; const wake = () => { for (const q of vids) if (q && q.mute) { q.mute = false; q.e.muted = false; } }; for (const t of ['keydown', 'mousedown', 'touchend', 'pointerdown']) on(doc.defaultView, t, wake, true);
+        on(doc, 'visibilitychange', () => { for (const q of vids) if (q && q.go) { if (doc.hidden) q.e.pause(); else vidPlay(q); } }); }
+      return id;
+    },
+    vid_get(id, op) { const v = vids[id], e = v.e, f = new Float64Array(memOf().buffer, op, 6), ok = e.readyState >= 1 && e.videoWidth > 0 && isFinite(e.duration); f.set([v.bad || (e.readyState >= 1 && !e.videoWidth) ? -1 : ok ? 1 : 0, e.videoWidth, e.videoHeight, ok ? e.duration * 1000 : 0, e.currentTime * 1000, e.ended ? 1 : 0]); },
+    vid_set(id, go, vol, seek) { const v = vids[id], e = v.e; if (e.volume !== vol) e.volume = vol; if (seek >= 0) { e.currentTime = seek / 1000; v.at = -1; }
+      if (!!go !== v.go || (go && e.ended)) { v.go = !!go; if (go) vidPlay(v); else e.pause(); } },
+    vid_tex(id, vid) { const v = vids[vid], e = v?.e; if (!v || !gl || !texs[id]) return 0;
+      if (e.readyState >= 2 && !e.seeking && e.currentTime !== v.at) { v.at = e.currentTime; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, e); v.has = true; } return v.has ? 1 : 0; },
+    vid_del(id) { const v = vids[id]; if (!v) return; vids[id] = null; v.go = v.mute = false; v.e.onerror = null; v.e.pause(); v.e.removeAttribute('src'); v.e.load(); URL.revokeObjectURL(v.url); },
     glyph_m(cp, op) {   // 1000px 에서: 앞으로 · 잉크 x0 y0 x1 y1 (위쪽 +) · 잉크 있음
       const f = f32(), k = op >> 2, c = glyphCtx(), ch = String.fromCodePoint(cp);
       if (!c) { f.set([600, 50, 0, 550, 700, cp > 32 ? 1 : 0], k); return; }

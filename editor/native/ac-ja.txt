@@ -436,6 +436,12 @@ Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0",
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 入力欄の最大文字数 (0 = 制限なし)
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 入力欄の内容を変える
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 入力欄を選択 ("" = 解除)
+Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 動画を再生 — 開始 · 終了 ms (0 = 最後まで) · 音量 0 ~ 255 · 最後に "hold" | "off" | "loop"
+Canvas	videoOff	func	(string.id="id")	videoOff("$0");	Canvas · 動画を止めて消す
+Canvas	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	Canvas · 動画の一時停止 (1) · 続き (0)
+Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · 動画をその時刻 (ms) へ移す
+Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 動画の音量 0 ~ 255
+Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 動画の繰り返し オン · オフ
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("キー")	bindInput("$0") to ("");	Canvas · ボタンを押している間、そのキーを押したことにする (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · オブジェクトをボタンにする (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · シーン機能をオン
@@ -759,10 +765,11 @@ Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ
 Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 保存した洞窟を読む
 Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · その点が掘った空間なら 1
 optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = スポット)
+optix	setLight	builtin	([float.posX=0, float.posY=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=-1] or string.id="id", float.angle=40])	setLight([0, 0], 1, "#ff9a3c");	optix · 2D · 点光源 (方向と角度を足すと円錐)
 optix	clearLights	builtin	()	clearLights();	optix · 光をすべて消す
-optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 影の光線 オン / オフ
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · CPU レイトレーシングの影 オン / オフ
 optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 画素ごとの光 オン / オフ
-optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · リアルな透明 (吸収 · 屈折 · 散乱) オン / オフ
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · リアルな透明 (吸収 · 画面空間の屈折 · 散乱) オン / オフ
 optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · リアルな透明の透け具合 (0 ~ 1)
 optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · リアルな透明の屈折率 (1 ~ 3 · ガラス 1.5)
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 屈折オン/オフ ("" = 全体)
@@ -786,9 +793,11 @@ optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 色)
 optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 周りを照らす)
+optix	setSpark	builtin	([float.posX=0, float.posY=0][, [float.dirX=0, float.dirY=1] or string.id="id", float.angle=40], color.color="#ffd080", float.radius=40, float.strength=1, int.inMs=50, int.outMs=300)	setSpark([0, 0], "#ffd080", 40, 1, 50, 300);	opx · 2D · 火花
 optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 色の加算合成
 optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · ブレンドモード (0 ~ 7 · "" = 全体)
 optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · オブジェクトを光源に (-1 ~ 0 = 蛍光)
+optix	setObjAfI	builtin	(string.id="id", bit.on=true, float.strength=0.6, float.seconds=0.4, int.gap=40)	setObjAfI("id", true, 0.6, 0.4, 40);	opx · 残像 (濃さ 0 ~ 1 · 残る秒 · 間隔ピクセル · 2D · 3D)
 obJector	CamYaw	var	float	CamYaw	obJector · 方位角 (度) · ドラッグも反映
 obJector	CamPitch	var	float	CamPitch	obJector · 高度 (度)
 obJector	CamDist	var	float	CamDist	obJector · カメラ距離

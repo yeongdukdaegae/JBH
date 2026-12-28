@@ -218,6 +218,7 @@
 //   dis.cloneObj("source", "new id"); clone an object — copies shape · position · size · color · text · tags · collider · parent
 //                                and starts its bound code fresh for the new object (variables start at their initial values · children · running moves are not copied)
 //                                · the clone's variables are obj.newId.var · its methods newId.function()
+//                                · var private variables take the original's value at the moment of cloning, then change on their own · code only for clones = run belongObj("source") isCloned { ... }
 //
 // ── Variables (read-only; names follow your alias) ──
 //   dis.displayX                 display width (screen units)

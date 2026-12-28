@@ -7,6 +7,7 @@
 #include "gfx/g03_objects.c"   /* 다시 만들기 · 귀속 · 장면 · 메서드 · 팝업 · 키 · 마우스 · 값 (gfx_value) · 타일맵 · 스피커 · id 인자 */
 #include "gfx/g03b_pip.c"   /* 장면 칸 (can.setPIPScene) · 칸 장면 run 의 명령 · 값 · 차례 */
 #include "gfx/g03c_input.c"   /* Canvas 입력칸 (can.setInputBox) */
+#include "gfx/g03d_video.c"   /* 동영상 (can.setVideoPlayer) */
 #include "gfx/g04_objector.c"   /* obJector 3D · optix 명령 (opxCall) · jook 머리 */
 #include "gfx/g05_wak.c"   /* wakppuBall 1 · 2 단계 (말랑함 · 격자 용수철) */
 #include "gfx/g06_jook.c"   /* jook 묶음 (groupize) · 회전 물리 */

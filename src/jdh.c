@@ -1771,6 +1771,7 @@ static void pyBundleSet(char *dir) {
     PY_SUB[0] = "common"; PY_SUB[1] = pyTargetDir(TARGET == TG_MAC ? TG_MAC_ARM64 : TARGET); if (TARGET == TG_MAC) PY_SUB[2] = "mac-x64";
 }
 static int hasBytes(const unsigned char *b, size_t n, const char *k) { size_t m = strlen(k); for (size_t i = 0; i + m <= n; i++) if (b[i] == (unsigned char)k[0] && !memcmp(b + i, k, m)) return 1; return 0; }
+static int BASE_ONLY;   /* Dev. 의 저장 검사: 실행기 (base) 만 준비하고 프로젝트는 붙이지 않음 (폴더를 바로 검사) · 2 = 컴파일이 필요하면 하지 않고 3 을 돌려줌 */
 static int cmdBuildExe(const char *projArg, const char *outArg, int console, const char *base) {
     const char *pd = projDir(projArg);
     if (TARGET == TG_MAC && !MAC_SLICE) {   /* universal: arm64 · x64 를 따로 컴파일 → fat 하나로 → .app */
@@ -1845,6 +1846,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
         char *kp = fmtdup("%s.key", base); size_t kl = 0;
         unsigned char *kb = isFile(kp) && isFile(base) ? readAll(kp, &kl) : NULL;
         if (kb && kl == strlen(key) && !memcmp(kb, key, kl)) {
+            if (BASE_ONLY) { if (TARGET == TG_WIN) csCopyDlls(base); free(kb); free(kp); return 0; }
             char *out = outArg ? xdup(outArg) : fmtdup("%s/%s%s", pd, projName(pd), EXT());
             remove(out); copyFile(base, out);
             if (IS_MAC(TARGET)) { char *jp = fmtdup("%s.jbp", out); macPayloadFile(jp, pd); free(jp); } else appendPayload(out, pd);
@@ -1856,6 +1858,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
             free(kb); free(kp); return 0;
         }
         free(kb); free(kp);
+        if (BASE_ONLY == 2) return 3;
     }
     char **objsrc = NULL; int *objlib = NULL; int nobj = 0;
     char *genp = genExtTable(bd, jbx, nj, &objsrc, &objlib, &nobj);
@@ -1931,7 +1934,7 @@ static int cmdBuildExe(const char *projArg, const char *outArg, int console, con
                 int imp = lb && ln > 8 && !memcmp(lb, "!<arch>", 7) && hasBytes(lb, ln, "__IMPORT_DESCRIPTOR_") && hasBytes(lb, ln, "NvOptimusEnablement");
                 free(lb); if (imp) remove(lp); free(lp); } closedir(d); }
         free(dir); }
-    if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); copyFile(base, out); }
+    if (base) { char *kp = fmtdup("%s.key", base); writeAll(kp, key, strlen(key)); free(kp); if (BASE_ONLY) { if (TARGET == TG_WIN) csCopyDlls(base); return 0; } copyFile(base, out); }
     if (IS_MAC(TARGET)) {   /* 맥: 프로젝트는 실행 파일 밖 (서명 보존) */
 #ifndef _WIN32
         chmod(out, 0755);
@@ -2232,8 +2235,15 @@ static int cmdCheck(const char *projArg, const char *only) {
     const char *live = getenv("JB_CHECK_SRC");   /* Dev. 의 실시간 검사 — 실행 중인 게임의 EXE 와 겹치지 않게 따로 (-live) */
     char *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *out = fmtdup("%s/%s%s%s", bd, projName(pd), live && *live ? "-live" : "", EXT());
     { char *cf = cfnFile(pd); if (cfnHas(cf)) CFN_PATH = cf; }   /* 컴파일해 둔 cfn.c 가 있으면 같은 run-base 를 씀 (jdh run --compile 과 번갈아 다시 컴파일하지 않게 · 검사는 함수를 돌리지 않음) */
-    cmdBuildExe(pd, out, 1, base);
-    char *cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
+    char *cmd;
+    if (live && *live) {   /* 저장할 때마다: 프로젝트를 통째로 넣은 EXE 를 새로 만들지 않고 실행기에 폴더를 줌 (큰 프로젝트 · 새 EXE 를 살피는 백신 때문에 느렸음) */
+        const char *nw = getenv("JB_CHECK_NOWAIT"); BASE_ONLY = nw && *nw ? 2 : 1;
+        if (cmdBuildExe(pd, out, 1, base) == 3) { printf("검사 미룸: 실행기를 먼저 만들어야 합니다\n"); return 3; }
+        cmd = fmtdup("%s\"%s\" --no-box --check \"%s\"", hostRuns() ? "" : "wine ", base, pd);
+    } else {
+        cmdBuildExe(pd, out, 1, base);
+        cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
+    }
     int r = run(cmd);
 #ifndef _WIN32
     if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
@@ -2326,7 +2336,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "textin", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "textin", "video", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();

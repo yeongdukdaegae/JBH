@@ -926,6 +926,7 @@ static void blPass(GLuint prog, GLuint src, int sw, int sh, GLuint dst, int dw, 
     G.Uniform2f(G.GetUniformLocation(prog, "uTh"), hdOn ? 1.0f : blTh(), 0.25f); G.Uniform1f(G.GetUniformLocation(prog, "uK"), k);
     G.DrawArrays(GL_TRIANGLES, 0, 3);
 }
+static float BL_MUL = 1;   /* 2D 는 밝은 면이 넓어 절반 (o2Bloom) */
 static void blGL(int w, int h) {
     if (!OPX_BLOOM || MIRP || w < 16 || h < 16 || !blInit()) return;
     { static int off = -1; if (off < 0) off = getenv("JDH_NOBLOOM") != NULL; if (off) return; }
@@ -947,7 +948,7 @@ static void blGL(int w, int h) {
     G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
     for (int i = blL - 1; i >= 1; i--) blPass(blPU, blT[i + 1], w >> (i + 1), h >> (i + 1), blT[i], w >> i, h >> i, 1);
     GX.BindFramebuffer(0x8D40, (GLuint)of);
-    blPass(blPC, blT[1], w >> 1, h >> 1, 0, w, h, blK() * (hdOn ? 0.3f : 1) / (float)blL);   /* 단계마다 더해졌으니 단계 수로 나눔 */
+    blPass(blPC, blT[1], w >> 1, h >> 1, 0, w, h, blK() * BL_MUL * (hdOn ? 0.3f : 1) / (float)blL);   /* 단계마다 더해졌으니 단계 수로 나눔 */
     G.DisableVertexAttribArray(1); G.BindTexture(GL_TEXTURE_2D, 0);
     G.Viewport(0, 0, w, h); G.Enable(GL_DEPTH_TEST); if (sc) G.Enable(GL_SCISSOR_TEST);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA);

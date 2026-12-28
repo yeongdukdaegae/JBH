@@ -311,6 +311,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             e->inQ = 1; return e->ty = !strcmp(e->name, "input.done") ? TY_BIT : TY_STRING;
         }
+        if (e->name && !strncmp(e->name, "video.", 6) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.video.id.time · length → int · done → bit */
+            if (!e->lib || !mod_use(M, e->lib) || strcmp(mod_use(M, e->lib), CAN_ID)) E(e, "'%s.video.…' 은(는) Canvas 의 동영상 값입니다 (Use Canvas call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "can");
+            needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            e->inQ = 1; return e->ty = !strcmp(e->name, "video.done") ? TY_BIT : TY_INT;
+        }
         if (e->name && !strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
             if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");
             e->traQ = 1; return e->ty = !strcmp(e->name, "cave.roomCount") ? TY_INT : TY_LIST;
@@ -452,7 +457,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = e->op == '!' ? TY_BIT : (t == TY_FLOAT ? TY_FLOAT : TY_INT);
     }
     case N_BIN: {
-        int a = ex(e->a, sc, ns), b = ex(e->b, sc, ns), op = e->op;
+        int a = ex(e->a, sc, ns), b = ex(e->b, sc, ns);
+        if (e->tagCall) {   /* 이름++ · 이름-- : 수만 */
+            if (a != TY_INT && a != TY_FLOAT && a != TY_ANY) E(e, "'%c%c' 는 int · float 에만 쓸 수 있습니다", e->op, e->op);
+            if (a == TY_ANY && e->op == '+') { e->op = '-'; e->b->num = -1; snprintf(e->b->raw, sizeof e->b->raw, "-1"); }   /* 리스트 항목: 글자에 이어 붙지 않게 뺄셈으로 */
+        }
+        int op = e->op;
         const char *os = op == 'l' ? "<=" : op == 'g' ? ">=" : op == 'e' ? "==" : op == 'n' ? "!=" : op == '&' ? "&&" : op == '|' ? "||" : NULL;
         char ob[3] = {(char)op, 0, 0}; if (!os) os = ob;
         if (a == TY_DATA || b == TY_DATA) {   /* data 는 계산하지 않음 — 문자열과 + 로 이으면 16진수 글자 */

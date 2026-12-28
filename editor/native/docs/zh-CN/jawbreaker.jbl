@@ -22,6 +22,7 @@
 //                                · 声明时不能赋值 → 在 run 中写 名称 = 值;
 //                                · 在其他文件中写相同的声明就是同一个变量 (类型必须相同)
 //   var private 类型 call 名称 = 值;   仅在 run 内 · 无法用 obj.id.名称 读取 (归属对象代码的隐藏变量)
+//                                · 在复制体中从复制那一刻原对象的值开始，之后各自变化 (仅 var private · 其他变量从初始值开始)
 //                                · 每个 run 只声明一次 — 循环 · goTo 使此行再次执行则报错
 //   run{ ... }                   要运行的代码写在 run 里! 写多个则全部同时运行
 //   run setCore(n){ ... }        将此 run 固定在第 n 号核心 (从 0 开始) 上运行 — 超出电脑核心范围时记录日志并自动分配 · HTML · Lite 不固定 (普通 run)
@@ -33,6 +34,8 @@
 //                                 一个 run 中出现 terminate/错误时全部停止)
 //   run belongObj("id"){ ... }  (0.10.2) 只把这个 run 归属到对象 — 每当该 id 的对象创建时，以该对象为准从头单独运行 · 不能解除 (删除即停止，重新创建则从头开始)
 //                                · 该文件的顶层 var 与此 run 的 var 每个对象各自一份 (obj.id.变量) · 其他 run 在开始时运行一次 · 不能与 dis.BelongObj (整个文件归属) 混用 · run id = 名称.对象id
+//   run belongObj("id") isCloned { ... }   只在 dis.cloneObj · oje.cloneObj 做出的复制体上运行的 run — 每次复制 "id" 时以该复制体为准运行 · 原对象上不运行 · 里面的 "&" · obj. = 该复制体
+//                                · 再次复制复制体也会运行 · 用 dis.BelongObj 归属的文件里只写 run isCloned { ... } 即可 · 没有 isCloned 的 run belongObj 只在原对象上运行
 //   修饰符写在 run 和 { 之间，顺序任意、可多个: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一个写两次 · setCore 与 setMultiCore 同用 = 错误
 //   类 (执行者) (0.10.4) — 没有位置和形状的对象 (幽灵) · 不受场景限制 · 部件 run 的集合
 //   run belongClass("ai", "hp"){ ... }   把这个 run 设为类的部件 (可属于多个类) · 不会自行启动 · run 内顶部写 jaw.belongToClass("ai"); 效果相同
@@ -100,6 +103,7 @@
 //   名称 += 值;                  复合赋值 (0.10.0b) — 等同于 名称 = 名称 + 值; · -= *= /= 也可以
 //                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                字符串用 += 拼接: s += "!"; · 原来的写法 (k = k + 1;) 照样可用
+//   名称++; · 名称--;            加 1 · 减 1 (++名称; · --名称; 也可以) — int · float 变量 · 列表项 · 矩阵元素 · obj.id.Xpos · 只能单独成句 (不能写 print(i++);)
 //   "句子 %名称% 句子"           %变量名% → 变量的值 (也可以写 %别名.变量%，%% = % 字符)
 //   "Wild %dex[n]% appeared!"   也可以写 %列表[索引]% · %矩阵[行, 列]% · %c[1][2]% (方括号内是表达式)
 //   "Wild " dex[n] " appeared!" 在字符串前后直接写值就会连接起来 (= "Wild " + dex[n] + " appeared!")

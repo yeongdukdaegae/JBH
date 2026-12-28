@@ -65,13 +65,21 @@ static void startInst(Obj *o, Inst *in) {
     Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str && *m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN || (r->str && !*r->str)) continue;   /* run belongClass = 클래스가 생길 때만 */
-        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
+        if (r->clo && !o->clo) continue;   /* run isCloned = 복제본에서만 */
+        if (rb && (!r->str || strcmp(r->str, r->clo ? o->clo : o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
         rt_spawn_now(instRun, a);
         C.selfNow = prev;
     }
+}
+static void privSeed(Inst *in, const Inst *si) {   /* 복제: 원본의 var private 지금 값을 새 Inst 에 적어 둠 — 선언이 실행될 때 처음 값 대신 씀 (그 뒤로는 따로) */
+    for (int r = 0; r < si->env->nrun; r++) { Env *e = si->env->runEnvs[r]; const Tk *t = e->tk;
+        for (int q = 0; q < e->n; q++) { Slot *s = e->s[q]; if (!s || !s->priv || s->v.k == V_FN) continue;
+            Node *d = NULL; for (int k = 0; t && k < t->nprivDone; k++) if (t->privDone[k]->name == s->name) d = t->privDone[k];
+            in->tk->seed = jb_realloc(in->tk->seed, sizeof(PrivSeed) * (in->tk->nseed + 1));
+            in->tk->seed[in->tk->nseed++] = (PrivSeed){d, s->name, s->ty, {s->dims[0], s->dims[1]}, v_copy(s->v)}; } }
 }
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
