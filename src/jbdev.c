@@ -2507,14 +2507,18 @@ static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
     HBRUSH b = CreateSolidBrush(bg); FillRect(dc, &rc, b); DeleteObject(b);
     if (it == DROPHI) { HBRUSH e = CreateSolidBrush(TH.dim); FrameRect(dc, &rc, e); DeleteObject(e); }
     int IND = SC(16), ic = SC(16), cy = (rc.top + rc.bottom) / 2, x = rc.left + SC(6) + depth * IND;
-    COLORREF ln = mix(TH.panel, TH.dim, 170);
-    if (depth > 0) {   /* ㄴ: 부모의 ▸ 칸 가운데에서 내려와 오른쪽으로 */
+    COLORREF ln = mix(TH.dim, TH.text, 60);
+    if (depth > 0) {   /* ㄴ: 부모의 ▸ 칸 가운데에서 내려와 오른쪽으로 · 아래에 형제가 더 있으면 세로줄을 줄 끝까지 이음 (윗단계들의 세로줄도) */
         int px = x - IND + IND / 2;
-        lineAt(dc, ln, 1, px, rc.top, px, cy);
+        lineAt(dc, ln, 1, px, rc.top, px, SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it) ? rc.bottom : cy);
+        HTREEITEM p = it;
+        for (int d = depth - 1; d > 0 && (p = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)p)); d--)
+            if (SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)p)) { int ax = px - (depth - d) * IND; lineAt(dc, ln, 1, ax, rc.top, ax, rc.bottom); }
         lineAt(dc, ln, 1, px, cy, isDir ? x + SC(3) : x + IND - SC(3), cy);
     }
     if (isDir) {   /* ▸ · ▾ */
         int cx = x + IND / 2, a = SC(3);
+        if (open && SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)it)) lineAt(dc, ln, 1, cx, cy + a, cx, rc.bottom);   /* 펼친 폴더: ▾ 에서 첫 줄까지 */
         if (open) { POINT tr[] = {{cx - a - 1, cy - a / 2}, {cx + a + 1, cy - a / 2}, {cx, cy + a}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
         else { POINT tr[] = {{cx - a / 2, cy - a - 1}, {cx - a / 2, cy + a + 1}, {cx + a, cy}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
     }

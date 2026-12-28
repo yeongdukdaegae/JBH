@@ -34,7 +34,7 @@ extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 /* ---------- 이미지 ---------- */
 struct TLC;
-struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; SDL_Texture *lod[4]; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
+struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; SDL_Texture *lod[4]; unsigned ver; int hot; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
 static int imgLoad(Img *im) {
     if (im->tlc) return 0;   /* 타일맵 레이어는 한 장의 픽셀이 없음 (tlDraw 가 조각으로 그림) */
     if (im->loaded) return !im->failed;
@@ -622,7 +622,7 @@ static SDL_Texture *imgTexUp(Img *im) {
     if (im->up) return im->up;
     if (!imgLoad(im)) return NULL;
     int M = im->w > im->h ? im->w : im->h, k = M > 0 ? 2048 / M : 1; if (k > 8) k = 8;
-    if (k <= 1) { SDL_Texture *t = imgTex(im); if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); return t; }
+    if (k <= 1 || im->hot) { SDL_Texture *t = imgTex(im); if (t) SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); return t; }
     int W = im->w * k, H = im->h * k; uint32_t *p = jb_alloc((size_t)W * H * 4); unsigned char *bl = rgbBleed(im->px, im->w, im->h); const uint32_t *s0 = (const uint32_t *)(bl ? bl : im->px);
     for (int y = 0; y < im->h; y++) { const uint32_t *row = s0 + (size_t)y * im->w; uint32_t *d = p + (size_t)y * k * W, *e = d; for (int x = 0; x < im->w; x++) { uint32_t c = row[x]; for (int q = 0; q < k; q++) *e++ = c; } for (int q = 1; q < k; q++) memcpy(d + (size_t)q * W, d, (size_t)W * 4); }
     im->up = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
@@ -681,6 +681,7 @@ static SDL_Texture *pxTexLod(const unsigned char *src, int iw, int ih, int L) { 
     free(p); return t;
 }
 static void imgLodFree(Img *im) { for (int i = 0; i < 4; i++) if (im->lod[i]) { SDL_DestroyTexture(im->lod[i]); im->lod[i] = NULL; } }
+#include "r01c_coladj.c"   /* 오브젝트의 색조 · 채도 · 명도 */
 static SDL_Texture *imgSil(Img *im) {   /* 모양 (불투명한 곳) 만 흰색 — 오버레이 · 빛 번짐 */
     if (im->sil) return im->sil;
     if (!imgLoad(im)) return NULL;
@@ -820,7 +821,7 @@ static int linkClick(double sx, double sy) {   /* 화면 픽셀 (렌더러 출�
     return 0;
 }
 /* 오브젝트 그리기 캐시 */
-typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; Img rot; struct { Img *src; double x1, y1, x2, y2, ang; } rk; } RC;
+typedef struct { TextImg ti, tov; struct { SDL_Texture *t; char *key; double w, h, ox, oy; } glow; Img rot; struct { Img *src; unsigned ver; double x1, y1, x2, y2, ang; } rk; } RC;
 static RC *rcOf(Obj *o) { if (!o->rc) o->rc = jb_calloc(sizeof(RC)); return o->rc; }
 static Img *rotImg(Obj *o, Img *im);
 /* gfx.c 의 gfx_reap 이 죽은 오브젝트를 놓을 때: 그리기 캐시 (글자 그림 · 빛 번짐 · 돌린 텍스쳐) 를 놓음 */
@@ -951,12 +952,12 @@ static void glowDraw(Obj *o, double px, double py, double sw, double sh, double 
 static void drawPrep(Obj *o, double sc) {
     if (o->kind == OK_TEXT) {
         if (!o->text || !*o->text) return;
-        RC *rc = rcOf(o); TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        RC *rc = rcOf(o); TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), ocol(o), o->outline, sc, 0);
         if (o->hasOv && o->ovA > 0) TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
         return;
     }
     if (o->hasTex && o->tex.ref && !o->tex.ref->tlc) {
-        Img *im = o->tex.ref;
+        Img *im = adjImg(o, o->tex.ref);
         if (o->texRot != 0 && imgLoad(im)) { Img *R = rotImg(o, im); if (R) im = R; }
         imgTex(im);
     }
@@ -1005,16 +1006,16 @@ static void softDraw2(Obj *o, double cx, double cy, double px, double py, double
 }
 static void softDrawO(Obj *o, double px, double py, double sw, double sh, double rot, double al, int ov, double oa) {
     if (o->hasTex && o->tex.ref) {
-        Img *im = o->tex.ref; TexUse keep = o->tex;
+        Img *im = adjImg(o, o->tex.ref); TexUse keep = o->tex;
         if (o->texRot != 0 && imgLoad(im)) { Img *R = rotImg(o, im); if (R) { im = R; o->tex.x1 = 0; o->tex.y1 = 0; o->tex.x2 = R->w; o->tex.y2 = R->h; } }
         SDL_Texture *t = imgTex(im);
         if (t) {
-            softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, t, im, col(o->color, al));
+            softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, t, im, col(tcol(o), al));
             if (ov) { SDL_Texture *s2 = imgSil(im); if (s2) softDraw2(o, o->pos[0], o->pos[1], px, py, sw, sh, rot, s2, im, col(o->ovColor, oa)); }
         }
         o->tex = keep; return;
     }
-    softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->color, al));
+    softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(ocol(o), al));
     if (ov) softDraw2(o, px, py, px, py, sw, sh, rot, NULL, NULL, col(o->ovColor, oa));
 }
 /* SteamFunk 2D 기체: 칸 하나 = 화소 하나인 텍스쳐 (투명도 = 1 − e^(−밀도 × 짙기) · 색 = 기본색 ↔ 뜨거운 색 (온도)) 를 상자 크기로 늘려 (선형) 그림 */
@@ -1121,7 +1122,7 @@ static void inbDraw(Obj *o, double al, double sc) {
     InBox *b = o->inb; InGeo g; inbGeo(o, b, &g); RC *rc = rcOf(o);
     InBox *F = gfx_inb_focus(); int foc = F == b;
     const char *tc = b->hasCol ? b->tcol : NULL; char ac[8];
-    if (!tc) { int r, gg, bb; hexRGB(o->color, &r, &gg, &bb); double lum = (0.299 * r + 0.587 * gg + 0.114 * bb) / 255; strcpy(ac, lum > 0.55 ? "#1b1b1b" : "#ffffff"); tc = ac; }
+    if (!tc) { int r, gg, bb; hexRGB(ocol(o), &r, &gg, &bb); double lum = (0.299 * r + 0.587 * gg + 0.114 * bb) / 255; strcpy(ac, lum > 0.55 ? "#1b1b1b" : "#ffffff"); tc = ac; }
     double cx0 = g.px - fabs(o->scale[0]) / 2 + g.pad * 0.25, cx1 = g.px + fabs(o->scale[0]) / 2 - g.pad * 0.25, cy0 = g.py - fabs(o->scale[1]) / 2, cy1 = g.py + fabs(o->scale[1]) / 2;
     double inset = (b->outline ? fmax(2, g.sz / 8) : 0) + 2 / sc;   /* 글자 그림 왼쪽 여백 (textMask 의 ol + 2 px) */
     int cu, a0, a1, c0, c1; char *s = inbDisp(b, 1, &cu, &a0, &a1, &c0, &c1); int len = (int)strlen(s);
@@ -1199,7 +1200,7 @@ static void tblDraw(Obj *o, double px, double py, double sw, double sh, double r
     TextImg *T = t->tic;
     for (int j = 0; j < gy; j++) for (int i = 0; i < gx; i++) { const char *s = t->txt[j * gx + i]; if (!s || !*s) continue;
         int hl = (t->hx || t->hy) && (!t->hx || t->hx == i + 1) && (!t->hy || t->hy == j + 1);
-        int r, g, b; hexRGB(hl ? t->hcol : o->color, &r, &g, &b); const char *tc = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55 ? "#1b1b1b" : "#ffffff";
+        int r, g, b; hexRGB(hl ? t->hcol : ocol(o), &r, &g, &b); const char *tc = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.55 ? "#1b1b1b" : "#ffffff";
         double w = cx[i + 1] - cx[i], sz = fmin(ch * 0.5, w * 0.8); if (sz <= 0) continue;
         TextImg *ti = &T[j * gx + i]; TM_AL = NULL; textImgMake(ti, s, sz, tc, 0, sc, 1); if (!ti->tex) continue;
         { double room = (w - t->line) * 0.92; if (ti->w > room && room > 0) { TM_AL = NULL; textImgMake(ti, s, sz * room / ti->w, tc, 0, sc, 1); if (!ti->tex) continue; } }   /* 긴 글은 칸 너비에 맞춰 줄임 */
@@ -1211,20 +1212,41 @@ static void tblDraw(Obj *o, double px, double py, double sw, double sh, double r
 }
 /* 동영상 (can.setVideoPlayer): 지금 장면을 텍스쳐로 — 새 장면이 있을 때만 올림 */
 #ifdef JB_WASM
+int jbws_vid_adj(SDL_Texture *d, SDL_Texture *s, float h, float sa, float v, int cam);   /* 셰이더로 바꾼 사본 */
 int jbws_vid_tex(SDL_Texture *t, int vid);   /* wasm_sdl.c — <video> 의 장면을 바로 */
 #endif
-static void vidDraw(Obj *o, double px, double py, double sw, double sh, double rot, double al, int ov, double oa) {
-    VidO *V = o->vid; int w = 0, h = 0; vid_info(V->v, NULL, NULL, NULL, &w, &h); if (w < 1 || h < 1) return;
+static SDL_Texture *vidTex(VidO *V) {   /* 지금 장면의 텍스쳐 · NULL = 아직 첫 장면 전 */
+    int w = 0, h = 0; vid_info(V->v, NULL, NULL, NULL, &w, &h); if (w < 1 || h < 1) return NULL;
     SDL_Texture *t = V->tex; int fresh = 0;
-    if (!t) { t = V->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, w, h); if (!t) return; SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); fresh = 1; }
+    if (!t) { t = V->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, w, h); if (!t) return NULL; SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(t, SDL_ScaleModeLinear); fresh = 1; }
 #ifdef JB_WASM
-    if (vid_web(V->v)) { if (jbws_vid_tex(t, vid_web(V->v))) V->isNew = 2; if (V->isNew != 2) return; } else
+    if (vid_web(V->v)) { if (jbws_vid_tex(t, vid_web(V->v))) V->isNew = 2; return V->isNew == 2 ? t : NULL; }
 #endif
-    { if (V->isNew == 1 || (fresh && V->isNew)) { SDL_UpdateTexture(t, NULL, vid_px(V->v), w * 4); V->isNew = 2; } if (!V->isNew) return; }   /* 0 = 아직 첫 장면 전 */
+    if (V->isNew == 1 || (fresh && V->isNew)) { SDL_UpdateTexture(t, NULL, vid_px(V->v), w * 4); MIP_DIRTY(t); V->isNew = 2; V->ver++; }
+    return V->isNew ? t : NULL;
+}
+static SDL_Texture *vidTexO(VidO *V, Obj *o) {   /* 그 오브젝트의 색조 · 채도 · 명도로 바꾼 장면 */
+    SDL_Texture *t = vidTex(V); if (!t || !o->caOn) return t;
+    int w = 0, h = 0, fresh; vid_info(V->v, NULL, NULL, NULL, &w, &h); if (w < 1 || h < 1) return t;
+    AdjE *E = adjFind(o, V, NULL, "#ffffff", w, h, &fresh); Img *R = &E->im;
+    if (!R->tex) { R->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, w, h); if (!R->tex) return t; SDL_SetTextureBlendMode(R->tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(R->tex, SDL_ScaleModeLinear); }
+#ifdef JB_WASM
+    if (vid_web(V->v)) return jbws_vid_adj(R->tex, t, o->ca[0], o->ca[1], o->ca[2], o->caM) ? R->tex : t;
+#endif
+    if (fresh || E->ver != V->ver) { if (!R->px) R->px = jb_alloc((size_t)w * h * 4); adjPix(o, vid_px(V->v), R->px, w, h); SDL_UpdateTexture(R->tex, NULL, R->px, w * 4); MIP_DIRTY(R->tex); E->ver = V->ver; }
+    return R->tex;
+}
+static SDL_Texture *vidBlack(void) {   /* 3D 판의 첫 장면 전 */
+    static SDL_Texture *t; static const uint32_t k[4] = {0xff000000u, 0xff000000u, 0xff000000u, 0xff000000u};
+    if (!t && (t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, 2, 2))) SDL_UpdateTexture(t, NULL, k, 8);
+    return t;
+}
+static void vidDraw(Obj *o, double px, double py, double sw, double sh, double rot, double al, int ov, double oa) {
+    SDL_Texture *t = vidTexO(o->vid, o); if (!t) return;
     drawTexQuad(t, px, py, sw, sh, rot, (Uint8)(al * 255 + 0.5));
     if (ov) fillRectW(px, py, sw, sh, rot, col(o->ovColor, oa));
 }
-void rd_vid_gone(VidO *V) { if (V->tex) { SDL_DestroyTexture(V->tex); V->tex = NULL; } }
+void rd_vid_gone(VidO *V) { for (int i = 0; i < nAJ; i++) if (AJ[i]->src == V) adjFree(i--); if (V->tex) { SDL_DestroyTexture(V->tex); V->tex = NULL; } }
 static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->gas && o->gas->dim == 2 && o->kind == OK_NONE) { if (o->alpha != 0 && !o->off) gasDraw2(o, o->alpha < 0 ? 1 : o->alpha / 255.0); return; }
     if (o->kind == OK_NONE || o->kind == OK_M3D || o->kind == OK_F3D || o->alpha == 0) return;
@@ -1252,7 +1274,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->soft && o->soft->dim == 2 && (!o->soft->idle || o->soft->shaped) && o->kind != OK_TEXT && !(o->hasTex && o->tex.ref && o->tex.ref->tlc)) { softDrawO(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->kind == OK_TEXT) {
         RC *rc = rcOf(o);
-        TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), o->color, o->outline, sc, 0);
+        TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), ocol(o), o->outline, sc, 0);
         if (!rc->ti.tex) return;
         drawTexQuad(rc->ti.tex, px, py, rc->ti.w, rc->ti.h, rot, (Uint8)(al * 255 + 0.5));
         if (rc->ti.nlk) linkHit(&rc->ti, px, py, rot);
@@ -1262,20 +1284,20 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
     if (o->vid) { vidDraw(o, px, py, sw, sh, rot, al, ov, oa); return; }
     if (o->hasTex && o->tex.ref && o->tex.ref->tlc) { tlDraw(o, o->tex.ref, px, py, sw, sh, rot, al, ov, oa, vx, vy, vw, vh); return; }
     if (o->hasTex && o->tex.ref) {
-        Img *im = o->tex.ref; TexUse keep = o->tex;
+        Img *im = adjImg(o, o->tex.ref); TexUse keep = o->tex;
         if (o->texRot != 0 && imgLoad(im)) {   /* 돌린 텍스쳐: 돌린 그림 전체를 칸으로 */
             Img *R = rotImg(o, im); if (R) { im = R; o->tex.x1 = 0; o->tex.y1 = 0; o->tex.x2 = R->w; o->tex.y2 = R->h; }
         }
         SDL_Texture *t = imgTex(im);
         if (t) {
-            SDL_Color m = col(o->color, al); texDraw(o, px, py, sw, sh, rot, t, im, m);
+            SDL_Color m = col(tcol(o), al); texDraw(o, px, py, sw, sh, rot, t, im, m);
             if (ov) { SDL_Texture *s = imgSil(im); if (s) { SDL_Color m2 = col(o->ovColor, oa); texDraw(o, px, py, sw, sh, rot, s, im, m2); } }
         }
         o->tex = keep;
         return;
     }
     for (int pv = 0; pv < (ov ? 2 : 1); pv++) {
-        SDL_Color c = pv ? col(o->ovColor, oa) : col(o->color, al);
+        SDL_Color c = pv ? col(o->ovColor, oa) : col(ocol(o), al);
         if (o->kind == OK_CIRCLE) fillEllipse(px, py, sw, sh, rot, c);
         else if (o->kind == OK_POLY) {
             double fx = o->scale[0] / o->pbase[0], fy = o->scale[1] / o->pbase[1];
@@ -1291,7 +1313,7 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
  *   오브젝트마다 하나 기억 (원본 · 칸 · 각도가 같으면 다시 만들지 않음) · 그 뒤로는 칸 = 그림 전체로 보통처럼 그림 */
 static Img *rotImg(Obj *o, Img *im) {
     RC *rc = rcOf(o); Img *R = &rc->rot;
-    if (R->px && rc->rk.src == im && rc->rk.x1 == o->tex.x1 && rc->rk.y1 == o->tex.y1 && rc->rk.x2 == o->tex.x2 && rc->rk.y2 == o->tex.y2 && rc->rk.ang == o->texRot) return R;
+    if (R->px && rc->rk.src == im && rc->rk.ver == im->ver && rc->rk.x1 == o->tex.x1 && rc->rk.y1 == o->tex.y1 && rc->rk.x2 == o->tex.x2 && rc->rk.y2 == o->tex.y2 && rc->rk.ang == o->texRot) return R;
     if (R->tex) SDL_DestroyTexture(R->tex); if (R->sil) SDL_DestroyTexture(R->sil); if (R->up) SDL_DestroyTexture(R->up); imgLodFree(R); free(R->px); memset(R, 0, sizeof *R);
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;

@@ -18,6 +18,7 @@ GI("tex_up") void jbwg_tex_up(int id, const void *px, int w, int h);
 GI("tex_scale") void jbwg_tex_scale(int id, int linear);
 GI("tex_del") void jbwg_tex_del(int id);
 GI("vid_tex") int jbwg_vid_tex(int id, int vid);   /* <video> 의 장면을 텍스쳐로 → 1 = 장면이 있음 */
+GI("vid_adj") int jbwg_vid_adj(int dst, int src, int w, int h, float hue, float sat, float val, int cam);   /* 색조 · 채도 · 명도를 바꾼 사본 */
 GI("clear") void jbwg_clear(int r, int g, int b, int a);
 GI("geom") void jbwg_geom(int tex, const SDL_Vertex *v, int nv, const int *idx, int ni, int mr, int mg, int mb, int ma);
 GI("present") void jbwg_present(void);
@@ -53,6 +54,7 @@ SDL_Texture *SDL_CreateTexture(SDL_Renderer *r, Uint32 fmt, int acc, int w, int 
 }
 int SDL_UpdateTexture(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) { (void)rc; (void)pitch; jbwg_tex_up(t->id, px, t->w, t->h); return 0; }
 int jbws_vid_tex(SDL_Texture *t, int vid) { return jbwg_vid_tex(t->id, vid); }
+int jbws_vid_adj(SDL_Texture *d, SDL_Texture *s, float h, float sa, float v, int cam) { return jbwg_vid_adj(d->id, s->id, d->w, d->h, h, sa, v, cam); }
 int SDL_SetTextureBlendMode(SDL_Texture *t, SDL_BlendMode m) { (void)t; (void)m; return 0; }
 int SDL_SetTextureScaleMode(SDL_Texture *t, SDL_ScaleMode m) { jbwg_tex_scale(t->id, m == SDL_ScaleModeLinear); return 0; }
 int SDL_SetTextureColorMod(SDL_Texture *t, Uint8 r, Uint8 g, Uint8 b) { t->r = r; t->g = g; t->b = b; return 0; }

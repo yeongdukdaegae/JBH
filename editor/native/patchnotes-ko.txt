@@ -1,3 +1,16 @@
+0.10.11
+추가
+- 동영상 플레이어를 dis. 와 oje. 로도 사용 — dis.setVideoPlayer 는 can. 과 같음 · oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "영상", 시작 ms, 끝 ms, 볼륨) 은 3D 공간에 세운 동영상 판
+- 3D 오브젝트의 한 면 (또는 모델 전체) 에 동영상 입히기 — oje.setVideoPlayer("tv_5", "영상", 시작 ms, 끝 ms, 볼륨)
+- 오브젝트의 색조 · 채도 · 명도 — dis. · oje. 의 setObjHue("id", 각도) · setObjSat("id", 배율) · setObjBright("id", 배율) · 끝에 "set" 을 적으면 그 값으로 맞춤 · for ms 로 서서히 · 텍스쳐와 동영상도 바뀜
+- 2D 회전축 — dis.setObjPivot("id", [x, y]) · 가운데에서 잰 px 자리를 축으로 돎 (문짝 · 시곗바늘 등) · 무게 중심은 그대로
+개선
+- Dev. 탐색기의 연결선이 아래 형제까지 끊기지 않고 이어지고 더 선명함
+고침
+- 20초가 넘는 mp3 를 반복하거나 중간부터 틀 때 소리가 끊기던 문제 (긴 곡일수록 심했음)
+- 확장자와 내용이 다른 소리 파일 (이름만 .mp3 인 wav · ogg) 을 내용대로 읽음 · m4a 는 까닭을 알려 줌
+- HTML · APK 에서 .avi 동영상이 프로그램을 켠 뒤 지난 시간만큼 앞으로 넘어가 시작하던 문제
+
 0.10.10
 추가
 - optix 를 DisPlayer (2D) 에서도 사용 — Use optix call opx; 로 opx.setLight([x, y], 세기, "#색"(, [dx, dy] 또는 "id", 각도)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights 가 2D 에서 동작 · 나머지 opx 명령은 2D 에서 오류 없이 지나감 · 2D 만 쓰면 obJector 가 필요 없음

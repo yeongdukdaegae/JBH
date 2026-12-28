@@ -18,7 +18,7 @@ static TCell *tCell; static int capCell; static uint64_t *tSet; static int capSe
 static uint64_t mix64(uint64_t z) { z += 0x9e3779b97f4a7c15ULL; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; return z ^ (z >> 31); }
 static int cellCmp(const void *a, const void *b) { const TCell *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->y != q->y) return p->y < q->y ? -1 : 1; return (p->x > q->x) - (p->x < q->x); }
 static int spanCmp(const void *a, const void *b) { const TRect *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->x != q->x) return p->x < q->x ? -1 : 1; if (p->w != q->w) return p->w < q->w ? -1 : 1; return (p->y > q->y) - (p->y < q->y); }
-static int snapSame(const TSnap *q, Obj *o) { return q->o == o && plainTile(o) && o->pos[0] == q->x && o->pos[1] == q->y && o->scale[0] == q->w && o->scale[1] == q->h && o->alpha == q->alpha && o->layer == q->layer && !memcmp(o->color, q->color, 8); }
+static int snapSame(const TSnap *q, Obj *o) { return q->o == o && plainTile(o) && o->pos[0] == q->x && o->pos[1] == q->y && o->scale[0] == q->w && o->scale[1] == q->h && o->alpha == q->alpha && o->layer == q->layer && !memcmp(ocol(o), q->color, 8); }
 static void tileDraw(TCache *E, double vx, double vy, double vw, double vh) {
     TSnap *f = &E->snap[0]; double w = fabs(f->w), h = fabs(f->h), ox = f->x, oy = f->y;
     for (int k = 0; k < E->nr; k++) {
@@ -60,7 +60,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
         while (tSet[slot]) { if (tSet[slot] == key) { dup = 1; break; } slot = (slot + 1) & (ss - 1); }
         if (dup) break;   /* 같은 칸에 둘 = 겹침 → 차례가 중요하므로 여기서 끊음 */
         tSet[slot] = key;
-        SDL_Color c = col(o->color, o->alpha < 0 ? 1 : o->alpha / 255.0);
+        SDL_Color c = col(ocol(o), o->alpha < 0 ? 1 : o->alpha / 255.0);
         tCell[nc].c = (uint32_t)c.r << 24 | (uint32_t)c.g << 16 | (uint32_t)c.b << 8 | c.a; tCell[nc].x = ix; tCell[nc].y = iy; nc++;
     }
     if (nc < 16) return i;
@@ -71,7 +71,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
     E->first = f; E->miss = miss; E->missF = missF ? missF : tcFrame; E->age = ++tcAge;
     if (miss >= 4) { E->offUntil = tcFrame + 120; E->n = nc; return j; }   /* 4 프레임 연속 바뀜 → 2 초 동안 그냥 그림 */
     E->n = nc; E->snap = jb_alloc(sizeof(TSnap) * nc);
-    for (int k = 0; k < nc; k++) { Obj *o = v[i + k]; TSnap *q = &E->snap[k]; q->o = o; q->x = o->pos[0]; q->y = o->pos[1]; q->w = o->scale[0]; q->h = o->scale[1]; memcpy(q->color, o->color, 8); q->alpha = o->alpha; q->layer = o->layer; }
+    for (int k = 0; k < nc; k++) { Obj *o = v[i + k]; TSnap *q = &E->snap[k]; q->o = o; q->x = o->pos[0]; q->y = o->pos[1]; q->w = o->scale[0]; q->h = o->scale[1]; memcpy(q->color, ocol(o), 8); q->alpha = o->alpha; q->layer = o->layer; }
     qsort(tCell, nc, sizeof(TCell), cellCmp);
     TRect *sp = jb_alloc(sizeof(TRect) * nc); int ns = 0;   /* 가로로 이어진 칸 */
     for (int k = 0; k < nc;) { int e = k + 1; while (e < nc && tCell[e].c == tCell[k].c && tCell[e].y == tCell[k].y && tCell[e].x == tCell[e - 1].x + 1) e++; sp[ns].c = tCell[k].c; sp[ns].x = tCell[k].x; sp[ns].y = tCell[k].y; sp[ns].w = e - k; sp[ns].h = 1; ns++; k = e; }

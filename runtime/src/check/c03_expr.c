@@ -312,8 +312,9 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->inQ = 1; return e->ty = !strcmp(e->name, "input.done") ? TY_BIT : TY_STRING;
         }
         if (e->name && !strncmp(e->name, "video.", 6) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.video.id.time · length → int · done → bit */
-            if (!e->lib || !mod_use(M, e->lib) || strcmp(mod_use(M, e->lib), CAN_ID)) E(e, "'%s.video.…' 은(는) Canvas 의 동영상 값입니다 (Use Canvas call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "can");
-            needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            const char *vl = e->lib ? mod_use(M, e->lib) : NULL;
+            if (!vl || (strcmp(vl, CAN_ID) && strcmp(vl, DIS_ID) && strcmp(vl, OJE_ID))) E(e, "'%s.video.…' 은(는) Canvas · DisPlayer · obJector 의 동영상 값입니다", e->lib ? e->lib : "?");
+            if (!strcmp(vl, CAN_ID)) needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             e->inQ = 1; return e->ty = !strcmp(e->name, "video.done") ? TY_BIT : TY_INT;
         }
         if (e->name && !strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */

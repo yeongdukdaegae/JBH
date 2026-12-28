@@ -763,7 +763,11 @@ static void paintTree(void) {
         TNode *t = &TN[vis[TREETOP + r]]; int y = ty + r * TREE_RH, ind = x0 + US(12) + t->depth * US(18);
         int sel = (!t->dir && t->path && PATH && !strcmp(t->path, PATH)) || vis[TREETOP + r] == TREESEL;
         if (sel) fill(x0, y, w - US(1), TREE_RH, TH.accent2); else if (HOVER == HB_TREE && HOVERARG == vis[TREETOP + r]) fill(x0, y, w - US(1), TREE_RH, TH.panel2);
-        if (t->depth > 0) { int lx = ind - US(10); fill(lx, y, US(1), TREE_RH / 2, TH.panel2); fill(lx, y + TREE_RH / 2, US(8), US(1), TH.panel2); if (TREETOP + r + 1 < nv && TN[vis[TREETOP + r + 1]].depth >= t->depth) fill(lx, y + TREE_RH / 2, US(1), TREE_RH / 2, TH.panel2); }
+        if (t->depth > 0) { int lx = ind - US(10); uint32_t lnc = mix(TH.dim, TH.text, 60); fill(lx, y, US(1), TREE_RH / 2, lnc); fill(lx, y + TREE_RH / 2, US(8), US(1), lnc);
+            for (int k = TREETOP + r + 1, low = t->depth + 1; k < nv && low > 1; k++) {   /* 아래에 같은 단계의 형제가 더 있으면 그 단계의 세로줄을 줄 끝까지 이음 (윗단계들도) */
+                int d = TN[vis[k]].depth; if (d >= low) continue; low = d; if (d < 1) break;
+                int ax = lx - (t->depth - d) * US(18); if (d == t->depth) fill(ax, y + TREE_RH / 2, US(1), TREE_RH - TREE_RH / 2, lnc); else fill(ax, y, US(1), TREE_RH, lnc);
+            } }
         if (t->dir) { if (t->open) { line(ind - US(1), y + US(11), ind + US(3), y + US(15), US(1), TH.dim); line(ind + US(3), y + US(15), ind + US(7), y + US(11), US(1), TH.dim); } else { line(ind + US(1), y + US(9), ind + US(5), y + US(13), US(1), TH.dim); line(ind + US(5), y + US(13), ind + US(1), y + US(17), US(1), TH.dim); } iconFolder(ind + US(12), y + (TREE_RH - US(18)) / 2, TH.dim); { int mk = tmarkOf(t->path, 1); drawText(FT_UI, ind + US(34) + US(4) - US(4), y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text); } }
         else { int mk = tmarkOf(t->path, 0); drawText(FT_UI, ind + US(8), y, TREE_RH, t->doc ? "?" : "<>", TH.dim); drawText(FT_UI, ind + US(8) + textW(FT_UI, "<>") + US(8), y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text);
             if (mk >= 0 && TMK[mk].badge[0]) drawText(FT_UI, x0 + w - US(14) - textW(FT_UI, TMK[mk].badge), y, TREE_RH, TMK[mk].badge, TMK[mk].col); }

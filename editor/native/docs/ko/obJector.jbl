@@ -28,6 +28,18 @@
 //                                · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 텍스쳐는 그 쪽에서 바로 놓임 (1점이 위면 뒤집힘)
 //                                · y 가 다르면 선 판 (가로 = (x1, z1) → (x2, z2)) · y 가 같으면 누운 판 · [x, y] 둘 = 예전 꼴 (XY 위 · Z 는 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 색);   꼭짓점 3 · 4 개의 선 판 (dis.setObjPlg 와 같은 꼴 · XY 위 · 양면)
+//   oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "영상", 시작 ms, 끝 ms, 볼륨);   3D 공간에 선 동영상 판 — 가운데 [x, y, z] · 크기 [가로, 세로] · 앞 = +Z · 양쪽 다 보임 · 빛과 그늘 없이 영상의 제 색 (빛을 받게 하려면 opx.setObjGlow("id", -1, true))
+//                                  · 다른 3D 오브젝트처럼 옮기고 돌리고 누를 수 있음 (rotateObj · setModelPos · jook 등) · 면 "id_1" 앞 · "id_2" 뒤
+//   oje.setVideoPlayer("tv_5", "영상", 시작 ms, 끝 ms, 볼륨);   오브젝트의 한 면에 동영상을 입힘 — 예: 큐브의 앞면 "tv_5" · 모델 id ("tv") 를 적으면 모든 면
+//                                  · 면 id 가 동영상 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff 나 "off" 로 끝나면 동영상만 벗겨지고 오브젝트는 남음
+//   oje.setVideoPlayer([x, y], [w, h], "id", "영상", 시작 ms, 끝 ms, 볼륨);   화면 위 (UI) 의 동영상 — can.setVideoPlayer 와 같음 · [w, h] 는 빼도 됨
+//                                  · 제어 · 값은 can. 과 같음 : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 마지막 값은 "hold" (기본) · "off" · "loop"
+//   oje.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   oje.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   oje.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   oje.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   oje.setObjSat("id", 0) for 500;   서서히 흑백으로
+//     3D 는 모델 id = 모든 면 · 면 id ("box_5") = 그 면만 · 지형 (Terra) · 기체에는 쓸 수 없음
 //   oje.setMesh([x, y, z], [크기 x, y, z], "id", 꼭짓점, 면, 색);
 //                                직접 만든 모양 — 꼭짓점 = [[x, y, z], …] · 면 = [[번호 셋이나 넷], …] (밖에서 볼 때 시계 반대 · 번호는 1 부터)
 //                                · 면마다 "id_k" · 예) 정팔면체

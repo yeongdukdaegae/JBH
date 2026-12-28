@@ -1,0 +1,37 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+
+// 3D 동영상 (oje.setVideoPlayer) — 판 · 한 면 · 모델 전체 · 화면 위. clip.avi 는 2 초 이상의 영상
+run {
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 2, 9], [0, 1, 0]);
+    mag.importFile("clip.avi") save as ("clip");
+    oje.setVideoPlayer([-2.6, 1.6, 0], [3.2, 1.8], "tv", "clip", 200, 900, 0);
+    oje.setCube([1.6, 1.2, 0], [2, 2, 2], "box", "#cc5533");
+    oje.setVideoPlayer("box_5", "clip", 0, 1200, 0, "off");
+    oje.setVideoPlayer("box_3", "clip", 0, 0, 0, "loop");
+    oje.setSphere([4.2, 1.2, 0], [2, 2, 2], "ball", "#ffffff");
+    oje.setVideoPlayer("ball", "clip", 0, 0, 0, "loop");
+    oje.setVideoPlayer([0, -260], [320, 180], "ui", "clip", 0, 0, 0);
+    oje.cloneObj("box", "box2");
+    oje.cloneObj("tv", "tv2");
+    wait(300);
+    if [oje.video.tv.time > 200 && oje.video.box_5.time > 0 && oje.video.ui.time > 0 && oje.video.box2_3.length > 1500]{ print("video3d play ok"); }
+    oje.setCube([1.6, 1.2, 0], [2, 1, 2], "box", "#cc5533");
+    if [oje.video.box_3.time > 0 && oje.video.box_3.length > 1500]{ print("video3d remake ok"); }
+    wait(1500);
+    if [oje.video.tv.time == 900 && oje.video.tv.done == 1 && oje.video.tv2.done == 1]{ print("video3d hold ok"); }
+    if [oje.video.box_5.done == 1 && oje.video.box_5.time == 0]{ print("video3d face off ok"); }
+    oje.setVideoPlayer("box_5", "clip", 0, 0, 0);
+    oje.videoPause("box_5", true);
+    oje.videoOff("ball");
+    oje.setObjColor("ball", "#00ff00");
+    oje.videoOff("tv");
+    oje.setVideoPlayer("tv2_1", "clip", 0, 0, 0);
+    oje.removeObj("tv2");
+    oje.removeObj("box2");
+    wait(300);
+    if [oje.video.tv.done == 1 && oje.video.box_5.time < 300]{ print("video3d end ok"); }
+}

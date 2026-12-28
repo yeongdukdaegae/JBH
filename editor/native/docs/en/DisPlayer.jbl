@@ -23,6 +23,7 @@
 //   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither · sinking fog rests on colliders (floors · walls) and flows along them
 //   dis.setFogWind([x, y]);   wind pushing all 2D fog (units/s)
 //   dis.offFog("fog id");   stop puffing (blobs already out fade over their life)        dis.clearFog();   remove all 2D fog at once
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time … — same values and meaning as can.setVideoPlayer (works without Canvas · values explained under "Video" in Canvas)
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); colour grading — brightness · contrast · saturation (1 = unchanged · 0 ~ 4 · saturation 0 = greyscale)
 //   dis.setWarmth(0.5); colour temperature (−1 cooler ~ 1 warmer · 0 = unchanged) · dis.setGamma(1.2); gamma (0.2 ~ 5 · 1 = unchanged)
@@ -65,6 +66,11 @@
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                opacity — 0 = invisible · 255 = opaque (default) · values outside are clamped to 0 · 255
 //   dis.setObjColor("id", color); change the color (same as obj.id.Color = color;)
+//   dis.setObjHue("id", value);   turns the hue by an angle (120 = red → green) · with "set" the hue becomes that angle (0 red · 120 green · 240 blue)
+//   dis.setObjSat("id", value);   saturation — 1 = unchanged · 0 = greyscale · 0 ~ 4 · with "set" the saturation becomes that value (0 ~ 1)
+//   dis.setObjBright("id", value);   brightness (value) — 1 = unchanged · 0 = black · 0 ~ 4 · with "set" the brightness becomes that value (0 ~ 1)
+//   dis.setObjSat("id", value, "set");   mode = "mul" (default · always counted from the original colour, so 1 — or 0 for hue — brings it back) · "set" (to that value) · the three work together · plain colours, text, textures and videos all change · overlay and glow colours do not
+//   dis.setObjSat("id", 0) for 500;   fades to greyscale
 //   dis.setObjOverlay("id", color, 0 ~ 255);
 //                                lay that color over the object in its own shape — 0 = none · 255 = fully covered (textures: opaque parts only · text: the glyphs)
 //                                · the original color · texture stay (overlay 0 = back to normal) · a lower object opacity fades the overlay too
@@ -118,6 +124,11 @@
 //                                any object's (box · circle · polygon · image · text) position anchor (pivot) — works like setTextNudge
 //                                · with "left" the position is the left end → shrinking the width with setObjScale keeps the left end put (HP bars …)
 //                                · rotation still turns around the middle · collider · trigger positions stay as they were (position + offset)
+//   dis.setObjPivot("id", [x, y]);
+//                                Axis of rotation — [x, y] = px measured from the middle of the object (shape before rotation) · [0, 0] = back to the middle
+//                                · e.g. a door 100 wide hinged at its left end: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · applies to rotateObj, instant or gradual · children and linked objects turn around the same axis · setting it does not change the current position or angle
+//                                · turning changes the position (Xpos · Ypos) too · the px to the axis stay the same when the size changes · the centre of mass (col.setCenter) does not change
 //   dis.nudgeObj("id", [left, up], x gap, y gap);
 //                                snap to a screen edge — [left, up] is a bit matrix
 //                                [true, true] top left · [false, true] top right

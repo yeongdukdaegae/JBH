@@ -1,3 +1,16 @@
+0.10.11
+新增
+- 影片播放器也可用 dis. 和 oje. — dis.setVideoPlayer 與 can. 相同 · oje.setVideoPlayer([x, y, z], [寬, 高], "id", "影片", 開始 ms, 結束 ms, 音量) 是立在 3D 空間中的影片面板
+- 把影片貼到 3D 物件的一個面 (或整個模型) — oje.setVideoPlayer("tv_5", "影片", 開始 ms, 結束 ms, 音量)
+- 物件的色相 · 飽和度 · 明度 — dis. · oje. 的 setObjHue("id", 角度) · setObjSat("id", 倍率) · setObjBright("id", 倍率) · 結尾寫 "set" 則設為該值 · 用 for ms 逐漸改變 · 貼圖和影片也會改變
+- 2D 旋轉軸 — dis.setObjPivot("id", [x, y]) · 繞從中心量起的 px 位置旋轉 (門 · 時鐘指針等) · 重心不變
+改進
+- Dev. 檔案總管的連接線一直連到下面的同級項目，不再中斷，也更清晰
+修復
+- 超過 20 秒的 mp3 循環或從中間播放時聲音中斷的問題 (歌曲越長越嚴重)
+- 副檔名與內容不符的聲音檔 (只是名為 .mp3 的 wav · ogg) 按內容讀取 · m4a 會說明原因
+- 在 HTML · APK 中 .avi 影片會跳過程式啟動後經過的時間才開始播放的問題
+
 0.10.10
 新增
 - optix 現在也可用於 DisPlayer (2D) — 寫 Use optix call opx; 後，opx.setLight([x, y], 強度, "#顏色"(, [dx, dy] 或 "id", 角度)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights 在 2D 中有效 · 其他 opx 指令在 2D 中不報錯也不起作用 · 只用 2D 時不需要 obJector

@@ -61,7 +61,7 @@ static void o2Lights(DrawList *dl) {
     int any = 0; for (int i = 0; i < nOPX2 && !any; i++) any = OPX2[i].sc == opx2scn(); for (int i = 0; i < nSPK2 && !any; i++) any = SPK2[i].sc == opx2scn(); if (!any) for (int i = 0; i < dl->n2 && !any; i++) any = dl->v2[i]->lit; if (!any || !o2Init()) return;
     double now = perf_now(), a; { int k = 0; for (int i = 0; i < nSPK2; i++) if (now - SPK2[i].t0 < SPK2[i].gen + SPK2[i].dem) SPK2[k++] = SPK2[i]; nSPK2 = k; }
     for (int i = 0; i < nOPX2; i++) { const OpxL *L = &OPX2[i]; if (L->sc != opx2scn()) continue; if (!L->spot) o2Light(L->p, L->c, L->s, 0, M_PI); else if (o2Dir(L->p, L->d, L->aim, &a)) o2Light(L->p, L->c, L->s, a, L->ang * M_PI / 360); }
-    for (int i = 0, n = 0; i < dl->n2 && n < OGLOW_MAX; i++) { Obj *o = dl->v2[i]; if (!o->lit || o->ui || !(o->litS > 0)) continue; int r, g, b; hexRGB(o->color, &r, &g, &b); double c[3] = {r / 255.0, g / 255.0, b / 255.0}; o2Light(o->pos, c, o->litS, 0, M_PI); n++; }
+    for (int i = 0, n = 0; i < dl->n2 && n < OGLOW_MAX; i++) { Obj *o = dl->v2[i]; if (!o->lit || o->ui || !(o->litS > 0)) continue; int r, g, b; hexRGB(ocol(o), &r, &g, &b); double c[3] = {r / 255.0, g / 255.0, b / 255.0}; o2Light(o->pos, c, o->litS, 0, M_PI); n++; }
     for (int i = 0; i < nSPK2; i++) { const OpxSpark *S = &SPK2[i]; if (S->sc != opx2scn()) continue; double e0 = sparkEnv(S, now), e = e0 * fmin(1, S->str), k = fmax(1, S->str), c[3]; if (e <= 0.002) continue;
         int dir = S->dir && o2Dir(S->p, S->d, S->aim, &a); double h = S->ang * M_PI / 360;
         if (dir) o2Light(S->p, S->c, S->str * e0 * 0.5, a, h); else o2Light(S->p, S->c, S->str * e0 * 0.5, 0, M_PI);

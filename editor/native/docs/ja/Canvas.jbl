@@ -84,6 +84,7 @@
 //   can.videoLoop("id", bit);    1 = 繰り返し · 0 = 繰り返しを切る (終わった動画に 1 なら最初から)
 //   can.video.id.time            今の時刻 ms (int) · can.video.id.length = 動画全体の長さ ms (int)
 //   can.video.id.done            終わったら 1 (bit) · "off" で消えた後 · 消した後も 1
+//   dis. · oje. でも使える (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = 3D 空間のパネル · oje.setVideoPlayer("面 id", "intro", …) = 面に貼る
 //                                · ファイル: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — どこでも動かすには H.264 + AAC の .mp4
 //                                · Windows: この PC が再生できる形式 (Media Foundation) · HTML · APK: ブラウザが再生できる形式 · Linux · Mac: ffmpeg プログラムが必要
 //                                · MJPEG の .avi (Recorder の AVI) はすべての版でそのまま再生

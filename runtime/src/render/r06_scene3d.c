@@ -71,7 +71,7 @@ static void tfLit(const TfCx *Q, const double *w, const double *n, double *lc) {
     for (int L = 0; L < Q->nLO; L++) { Obj *lo = Q->LO[L]; if (lo == Q->o) continue; double d[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, dd = dot3(d, d), dl = sqrt(dd), f = dl < 1e-9 ? 1 : fmax(0, dot3(n, d) / dl); f *= lo->m3->lightK / (1 + dd / 16); for (int q = 0; q < 3; q++) lc[q] += f * lo->m3->lightC[q]; }
 }
 static void tfFill(void *cx, int a, int b) {
-    const TfCx *Q = cx; const M3 *m = Q->m; const Model3 *md = Q->md; const Part3 *pt = Q->pt; const double *s = Q->s; const XF3 *f = Q->xf; float ovis[OPX_MAX]; const double hx = C3W / 2, hy = C3H / 2;
+    const TfCx *Q = cx; const M3 *m = Q->m; const Model3 *md = Q->md; const Part3 *pt = Q->pt; const double *s = Q->s; const XF3 *f = Q->xf; float ovis[OPX_MAX]; const double hx = C3W / 2, hy = C3H / 2; double fl_ = fluoOf(m, Q->fo);
     int wsh = md->wat && WATSH, dmax = md->wat && md->name && (!strcmp(md->name, "sea") || !strcmp(md->name, "lake"));
     double is[3]; for (int q = 0; q < 3; q++) is[q] = 1 / (fabs(s[q]) > 1e-12 ? s[q] : 1e-12);
     for (int k = a; k < b; k++) { int ti = Q->L[k]; const int *t = pt->t[ti]; int ix[3] = {t[0], t[1], t[2]}; if (Q->mirror) { int q = ix[1]; ix[1] = ix[2]; ix[2] = q; }
@@ -92,7 +92,7 @@ static void tfFill(void *cx, int a, int b) {
                 if (Q->opl) for (int j = 0; j < 3; j++) l3[j] += Q->opl[ix[q] * 3 + j];
                 else if (nOLV) { if (Q->svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(Q->svm, ix[q], L, w[q]); opxAdd(w[q], vn, Q->ovis ? ovis : NULL, l3); }
                 if (wsh) watShade(md, w[q], vn, Q->r, Q->g, Q->b, li, pt->fm ? pt->fm[ti][kk[q]] : 0, l3);
-                if (m->fluo > 0) for (int j = 0; j < 3; j++) l3[j] = l3[j] * (1 - m->fluo) + m->fluo;
+                if (fl_ > 0) for (int j = 0; j < 3; j++) l3[j] = l3[j] * (1 - fl_) + fl_;
                 double G = 255 * Q->gk, cr = Q->r * l3[0] + G * Q->gc[0], cg = Q->g * l3[1] + G * Q->gc[1], cb = Q->b * l3[2] + G * Q->gc[2];
                 col[q].r = (Uint8)(cr < 255 ? cr : 255); col[q].g = (Uint8)(cg < 255 ? cg : 255); col[q].b = (Uint8)(cb < 255 ? cb : 255); col[q].a = (Uint8)al; }
         } else {
@@ -100,7 +100,7 @@ static void tfFill(void *cx, int a, int b) {
             if (Q->nLO) tfLit(Q, Q->pc, nn, lc);
             if (Q->opl) for (int j = 0; j < 3; j++) lc[j] += (Q->opl[t[0] * 3 + j] + Q->opl[t[1] * 3 + j] + Q->opl[t[2] * 3 + j]) / 3;
             else if (nOLV) { if (Q->svm) for (int L = 0; L < nOLV; L++) ovis[L] = (opxVb(Q->svm, t[0], L, Q->W[t[0]]) + opxVb(Q->svm, t[1], L, Q->W[t[1]]) + opxVb(Q->svm, t[2], L, Q->W[t[2]])) / 3; opxAdd(Q->pc, nn, Q->ovis ? ovis : NULL, lc); }
-            if (m->fluo > 0) for (int j = 0; j < 3; j++) lc[j] = lc[j] * (1 - m->fluo) + m->fluo;
+            if (fl_ > 0) for (int j = 0; j < 3; j++) lc[j] = lc[j] * (1 - fl_) + fl_;
             double G = 255 * Q->gk, cr = Q->r * lc[0] + G * Q->gc[0], cg = Q->g * lc[1] + G * Q->gc[1], cb = Q->b * lc[2] + G * Q->gc[2];
             col[0].r = (Uint8)(cr < 255 ? cr : 255); col[0].g = (Uint8)(cg < 255 ? cg : 255); col[0].b = (Uint8)(cb < 255 ? cb : 255); col[0].a = (Uint8)al; col[1] = col[2] = col[0];
         }
@@ -469,14 +469,14 @@ static void render3dIn(DrawList *dl) {
         for (int pi = 0; pi < md->np; pi++) {
             Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL;
             if (fo && (fo->off || fo->alpha == 0)) continue;
-            const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color;
+            Obj *co = fo && !md->own ? fo : o; const char *hex = adjHex(co, co == fo ? fo->color : pt->color[0] ? pt->color : o->color);
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;
-            int r, g, b; hexRGB(hex, &r, &g, &b);
+            int r, g, b; hexRGB(hex, &r, &g, &b); if (fo && fo->m3 && fo->m3->vsrc) r = g = b = 255; double fl_ = fluoOf(m, fo);
             if (T3_RTR && !m->rtr) {   /* 거울 금속: 흡수 자리 = −1 (표시) · 몸 색 자리 = 금속 색 · 알파 자리 = 반사율 */
                 T3_SG = MIRON && mirIn(o) ? -2 : -1; T3_A0 = (int)lrint(fmin(1, m->metal) * 255); for (int q = 0; q < 3; q++) T3_BC[q] = (unsigned char)fmin(255, m->metalC[q] * 255); }
             else if (T3_RTR) { double L0 = fmax(1e-3, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))); T3_SG = (float)(-log(1 - fmin(al, 247) / 255.0) / L0); T3_A0 = al; T3_IOR = (m->refr == 2 || (m->refr == 0 && !OPX_REFR)) ? 1.0f : m->ior > 0 ? m->ior : 1.4f;
                 double li = CAM3.amb + (1 - CAM3.amb) * 0.65; T3_BC[0] = (unsigned char)fmin(255, r * li); T3_BC[1] = (unsigned char)fmin(255, g * li); T3_BC[2] = (unsigned char)fmin(255, b * li); }   /* 산란 색 = 몸 색 × 고른 빛 (면 방향과 상관없이) */
-            double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm);
+            double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm); if (tex && pt->uv && fo->caOn) r = g = b = 255;
             T3_FR = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6) ? 2 : 0;   /* 내장 텍스쳐 (잎 · 껍질 = 투명 / 불투명뿐) */
             int pbS = pbo_ && (m->pb || pt->pm); const float (*NRM)[9] = (const float (*)[9])(pt->nrm ? pt->nrm : pbS ? pt->fnrm : NULL);
             int smP = ((m->smo > 0 && pt->nrm) || pbS) && !sf;   /* 부드러운 음영 (oje.setSmooth · setShape) — 꼭짓점마다 빛을 재서 삼각형 안을 섞음 */
@@ -550,7 +550,7 @@ static void render3dIn(DrawList *dl) {
                     opxAdd(pc, nn, ovp, lc);
                 }
                 double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
-                if (m->fluo > 0) for (int q = 0; q < 3; q++) lc[q] = lc[q] * (1 - m->fluo) + m->fluo;   /* 형광: 빛 · 그늘 없이 제 색 그대로 */
+                if (fl_ > 0) for (int q = 0; q < 3; q++) lc[q] = lc[q] * (1 - fl_) + fl_;   /* 형광: 빛 · 그늘 없이 제 색 그대로 */
                 double cr = r * lc[0] + 255 * gk * gc[0], cg = g * lc[1] + 255 * gk * gc[1], cb = b * lc[2] + 255 * gk * gc[2];
                 if (m->metal > 0 && !T3_RTR) { double P3[3] = {(W[ia][0] + W[ib][0] + W[ic][0]) / 3, (W[ia][1] + W[ib][1] + W[ic][1]) / 3, (W[ia][2] + W[ib][2] + W[ic][2]) / 3}, bs[3] = {cr, cg, cb}, mo[3]; metalCol(m, P3, nn, bs, mo); cr = mo[0]; cg = mo[1]; cb = mo[2]; }
                 if (pbS) { double P3[3] = {(W[ia][0] + W[ib][0] + W[ic][0]) / 3, (W[ia][1] + W[ib][1] + W[ic][1]) / 3, (W[ia][2] + W[ib][2] + W[ic][2]) / 3}, bs[3] = {r, g, b}, gg[3] = {gk * gc[0], gk * gc[1], gk * gc[2]}, mo[3]; pbrCol(m, pt, P3, nn, bs, gg, skyO, mo); cr = mo[0]; cg = mo[1]; cb = mo[2]; }
@@ -603,7 +603,7 @@ static void render3dIn(DrawList *dl) {
                         if (md->wat && WATSH) { double fo = pt->fm ? pt->fm[ti][kk[q]] : 0; watShade(md, W[wi[q]], vn, r, g, b, li, fo, l3); cvp[q]->fo = (float)fo; }   /* 물: 하늘 반사 (프레넬) + 햇빛 반짝임 */
                         if (m->metal > 0 && !T3_RTR) { double bs[3] = {r * l3[0], g * l3[1], b * l3[2]}, mo[3]; metalCol(m, W[wi[q]], vn, bs, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }   /* 금속 = 꼭짓점마다 */
                         if (pbS) { double bs[3] = {r, g, b}, gg[3] = {0, 0, 0}, mo[3]; pbrCol(m, pt, W[wi[q]], vn, bs, gg, skyO, mo); l3[0] = mo[0] / fmax(r, 1); l3[1] = mo[1] / fmax(g, 1); l3[2] = mo[2] / fmax(b, 1); }
-                        if (m->fluo > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - m->fluo) + m->fluo;   /* 형광 */
+                        if (fl_ > 0) for (int qq = 0; qq < 3; qq++) l3[qq] = l3[qq] * (1 - fl_) + fl_;   /* 형광 */
                         for (int qq = 0; qq < 3; qq++) { cvp[q]->l[qq] = (float)l3[qq]; cvp[q]->wn[qq] = (float)vn[qq]; }
                         if (vlc) { int vi = wi[q]; VLS[vi] = VLG; memcpy(VLN + vi * 3, N, sizeof(float) * 3); for (int qq = 0; qq < 3; qq++) { VLL[vi * 6 + qq] = (float)l3[qq]; VLL[vi * 6 + 3 + qq] = (float)vn[qq]; } }
                     }

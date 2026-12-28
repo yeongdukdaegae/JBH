@@ -112,11 +112,11 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
         double wx0 = L + u0 * sw, wx1 = L + u1 * sw, wy0 = T - v0 * sh, wy1 = T - v1 * sh;
         double ccx = (wx0 + wx1) / 2, ccy = (wy0 + wy1) / 2, cw = wx1 - wx0, chh = wy0 - wy1;
         if (!rot && (fabs(ccx - vx) - cw / 2 > vw || fabs(ccy - vy) - chh / 2 > vh)) continue;
-        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue;
+        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue; ci = adjImg(o, ci);
         Obj q = *o; q.pos[0] = ccx; q.pos[1] = ccy; q.kind = OK_RECT;
         q.tex.ref = ci; q.tex.x1 = fx ? a1 - X0 : a0 - X0; q.tex.x2 = fx ? a0 - X0 : a1 - X0; q.tex.y1 = fy ? b1 - Y0 : b0 - Y0; q.tex.y2 = fy ? b0 - Y0 : b1 - Y0;
         SDL_Texture *t = imgTex(ci); if (!t) continue;
-        texDraw(&q, px, py, cw, chh, rot, t, ci, col(o->color, al));
+        texDraw(&q, px, py, cw, chh, rot, t, ci, col(tcol(o), al));
         if (ov) { SDL_Texture *s2 = imgSil(ci); if (s2) texDraw(&q, px, py, cw, chh, rot, s2, ci, col(o->ovColor, oa)); }
     }
 }

@@ -432,7 +432,7 @@ Vid *vid_open(const char *path, double st, double en, char *err, size_t en_) {
         v->kind = VK_WEB; v->web = jbwg_vid_new(b, (int)n, path); if (!v->web) { snprintf(v->err, sizeof v->err, "동영상은 브라우저에서만 볼 수 있습니다"); goto bad; }
         return v;
     }
-    v->cur = jb_alloc((size_t)v->w * v->h * 4); v->decGen = v->want = 1;
+    v->cur = jb_alloc((size_t)v->w * v->h * 4); repos(v, v->st); v->decGen = v->want;
 #else
     if (!r) {
         v->kind = VK_SYS; v->disk = diskOf(path); if (!v->disk) { snprintf(v->err, sizeof v->err, "파일을 읽을 수 없습니다"); goto bad; }
@@ -497,7 +497,7 @@ int vid_tick(Vid *v, int shown) {
         else { pos = v->en; v->base = v->en; v->done = 1; fl |= 2; }
     }
 #ifdef JB_WASM
-    v->wait = 0; long k = aviAt(v, pos >= v->en ? v->en - 500 / v->fps : pos); if (k != v->curF) { v->curF = k; if (aviJpg(v, k, v->cur)) fl |= 1; }
+    if (v->wait) { v->wait = 0; v->t0 = perf_now(); } long k = aviAt(v, pos >= v->en ? v->en - 500 / v->fps : pos); if (k != v->curF) { v->curF = k; if (aviJpg(v, k, v->cur)) fl |= 1; }
 #else
     while (v->qn && (v->q[0].gen < v->want || (v->q[0].gen == v->want && (v->wait || v->q[0].t <= pos + 0.5)))) {
         VF f = v->q[0]; memmove(v->q, v->q + 1, sizeof(VF) * (size_t)--v->qn);

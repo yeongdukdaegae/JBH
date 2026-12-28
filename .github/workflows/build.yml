@@ -593,6 +593,20 @@ jobs:
           f=SvgGame/out/card.svg; test -f $f || { echo "✖ SVG: 파일 없음"; exit 1; }
           for k in '<rect' '<ellipse' '<polygon' '&lt;SVG&gt; &amp;' 'rotate(-30'; do grep -qF "$k" $f || { echo "✖ SVG: $k 없음"; exit 1; }; done
           python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" $f
+      - name: 오브젝트의 색조 · 채도 · 명도 — setObjHue · setObjSat · setObjBright
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ColGame && cp tests/fixtures/coladj-main.jb ColGame/main.jb
+          (cd ColGame && timeout 20 jawbreaker . < /dev/null) | grep -xF 'coladj ok'
+          for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" ColGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
+          test "$(grep -o '#00ff00' ColGame/out.svg | wc -l)" = 2
+          printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > ColGame/main.jb; (cd ColGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
+      - name: 회전축 — dis.setObjPivot
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PvGame && cp tests/fixtures/pivot-main.jb PvGame/main.jb
+          (cd PvGame && timeout 20 jawbreaker . < /dev/null) | tee pv.txt
+          for k in 'door -50 50 90' 'knob -50 100 90' 'back 0 0 0' 'bar -50 250 90' 'clone -100 0 180' 'off 0 0 45'; do grep -qxF "$k" pv.txt || { echo "✖ 회전축: $k 없음"; exit 1; }; done
       - name: 바깥 파일 — jaw.saveExFile · updateExFile · openExFile · 종류 검사
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -797,6 +811,10 @@ jobs:
           (cd VideoGame && timeout 60 jawbreaker --hide --size 640x360 --record clip.avi --rec-fps 30 --rec-max 2500 .)
           cp tests/fixtures/video-main.jb VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out.txt)
           for t in 'length ok' 'size ok' 'play ok' 'pause ok' 'hold ok' 'off ok' 'loop ok' 'loop off ok' 'seek ok' 'ok'; do grep -qxF "video $t" video-out.txt; done
+          sed 's/can\.v/dis.v/g; s/can\.setV/dis.setV/g; /Use Canvas/d' tests/fixtures/video-main.jb > VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out2.txt)
+          grep -qxF 'video ok' video-out2.txt
+          cp tests/fixtures/video3d-main.jb VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out3.txt)
+          for t in 'play' 'remake' 'hold' 'face off' 'end'; do grep -qxF "video3d $t ok" video-out3.txt; done
       - name: 물빛 · 잠김 · 셰이더 파일 (tra.setQuality · isColSoaked · oje.setShader)
         shell: bash
         run: |

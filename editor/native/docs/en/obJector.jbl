@@ -28,6 +28,18 @@
 //                                · front (id_1) = the side from which point 1 is bottom-left and point 2 top-right · textures sit upright on that side (upside down if point 1 is higher)
 //                                · different y = a standing panel (width = (x1, z1) → (x2, z2)) · same y = a lying panel · two [x, y] = the old form (on XY · Z is 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", color);   a standing panel with 3 or 4 corners (same form as dis.setObjPlg · on XY · two-sided)
+//   oje.setVideoPlayer([x, y, z], [width, height], "id", "intro", start ms, end ms, volume);   a video panel standing in 3D space — centre [x, y, z] · size [width, height] · front = +Z · visible from both sides · shows the video's own colours without light or shade (to make it take light: opx.setObjGlow("id", -1, true))
+//                                  · moves, turns and is clicked like any 3D object (rotateObj · setModelPos · jook …) · faces "id_1" front · "id_2" back
+//   oje.setVideoPlayer("tv_5", "intro", start ms, end ms, volume);   puts a video on one face of an object — e.g. the front of a cube "tv_5" · a model id ("tv") covers all faces
+//                                  · the face id is the video id: oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff, or ending with "off", takes off only the video and keeps the object
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", start ms, end ms, volume);   a video on the screen (UI) — same as can.setVideoPlayer · [w, h] may be left out
+//                                  · control and values are the same as can.: oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · the last value is "hold" (default) · "off" · "loop"
+//   oje.setObjHue("id", value);   turns the hue by an angle (120 = red → green) · with "set" the hue becomes that angle (0 red · 120 green · 240 blue)
+//   oje.setObjSat("id", value);   saturation — 1 = unchanged · 0 = greyscale · 0 ~ 4 · with "set" the saturation becomes that value (0 ~ 1)
+//   oje.setObjBright("id", value);   brightness (value) — 1 = unchanged · 0 = black · 0 ~ 4 · with "set" the brightness becomes that value (0 ~ 1)
+//   oje.setObjSat("id", value, "set");   mode = "mul" (default · always counted from the original colour, so 1 — or 0 for hue — brings it back) · "set" (to that value) · the three work together · plain colours, text, textures and videos all change · overlay and glow colours do not
+//   oje.setObjSat("id", 0) for 500;   fades to greyscale
+//     in 3D a model id = every face · a face id ("box_5") = that face only · not for terrain (Terra) or gas
 //   oje.setMesh([x, y, z], [size x, y, z], "id", vertices, faces, color);
 //                                your own shape — vertices = [[x, y, z], …] · faces = [[three or four numbers], …] (counterclockwise seen from outside · numbers from 1)
 //                                · one "id_k" per face · e.g. an octahedron

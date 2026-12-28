@@ -1,3 +1,16 @@
+0.10.11
+追加
+- 動画プレイヤーを dis. と oje. でも使用可能に — dis.setVideoPlayer は can. と同じ · oje.setVideoPlayer([x, y, z], [横, 縦], "id", "動画", 開始 ms, 終了 ms, 音量) は 3D 空間に立つ動画パネル
+- 3D オブジェクトの一つの面 (またはモデル全体) に動画を貼る — oje.setVideoPlayer("tv_5", "動画", 開始 ms, 終了 ms, 音量)
+- オブジェクトの色相 · 彩度 · 明度 — dis. · oje. の setObjHue("id", 角度) · setObjSat("id", 倍率) · setObjBright("id", 倍率) · 最後に "set" を書くとその値にする · for ms で徐々に · テクスチャと動画も変わる
+- 2D の回転軸 — dis.setObjPivot("id", [x, y]) · 中央から測った px の位置を軸に回る (ドア · 時計の針など) · 重心はそのまま
+改善
+- Dev. エクスプローラーの接続線が下の兄弟まで途切れずにつながり、よりはっきり見える
+修正
+- 20 秒を超える mp3 を繰り返す · 途中から再生するときに音が途切れる問題 (長い曲ほどひどかった)
+- 拡張子と中身が違う音声ファイル (名前だけ .mp3 の wav · ogg) を中身どおりに読む · m4a は理由を表示
+- HTML · APK で .avi 動画がプログラム起動からの経過時間だけ進んだ位置から始まる問題
+
 0.10.10
 追加
 - optix を DisPlayer (2D) でも使用可能 — Use optix call opx; で opx.setLight([x, y], 強さ, "#色"(, [dx, dy] または "id", 角度)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights が 2D で動作 · ほかの opx 命令は 2D ではエラーなしで何もしない · 2D だけなら obJector は不要

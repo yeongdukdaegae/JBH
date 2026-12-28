@@ -164,11 +164,12 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     double skyO = !skyOn ? 1 : nCAVES ? cave_sky_at(P_[0], P_[1], P_[2]) : 1; if (skyO < 0.04) skyO = 0.04;
     /* 모든 부분이 같은 색 · 그림 없음 · 같은 재질이면 (단색 상자 등) 한 덩어리로 */
     int one = 0; { static int no1 = -1; if (no1 < 0) no1 = getenv("JDH_NOONEBUF") != NULL;
-        if (!no1 && e->an > 0 && !md->cave) { one = 1; const char *h0 = NULL; const Part3 *p0 = &md->p[0];
+        if (!no1 && e->an > 0 && !md->cave) { one = 1; const char *h0 = NULL; const Obj *c0 = NULL; const Part3 *p0 = &md->p[0];
             for (int pi = 0; pi < md->np && one; pi++) { const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL;
                 if (fo && (fo->off || fo->alpha == 0 || (fo->m3 && fo->m3->glow > 0))) { one = 0; break; }
                 double uvm[8]; if (!md->own && pt->uv && faceTex(fo, uvm)) { one = 0; break; }
                 if (pt->pm != p0->pm || !pt->nrm != !p0->nrm || !pt->fnrm != !p0->fnrm) { one = 0; break; }
+                const Obj *cq = fo && !md->own ? fo : o; if (!c0) c0 = cq; else if (!caSame(c0, cq)) { one = 0; break; }
                 const char *hx = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; if (!h0) h0 = hx; else if (strcmp(h0, hx)) one = 0; }
             if (one && pbo && (m->pbt[0] || m->pbt[1] || m->pbt[2] || m->pbt[3] || m->pbt[4])) one = 0; } }
     double Mm[9]; rtXf(m, Mm); if (pvWant()) pvNote(m, md, Mm, s, P_, A ? 1.6 : 1); int mir = (s[0] < 0) ^ (s[1] < 0) ^ (s[2] < 0);
@@ -176,15 +177,15 @@ static int rtModel(Obj *o, const Model3 *md, M3 *m, const double *s, const doubl
     for (int pi = 0; pi < (one ? 1 : md->np); pi++) {
         if (!one && (!e->n[pi] || !e->buf[pi])) continue;
         const Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL; if (fo && (fo->off || fo->alpha == 0)) continue;
-        const char *hex = fo && !md->own ? fo->color : pt->color[0] ? pt->color : o->color; int r, g, b; hexRGB(hex, &r, &g, &b);
-        double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm); if (tex && !pt->uv) tex = NULL;
+        Obj *co = fo && !md->own ? fo : o; const char *hex = adjHex(co, co == fo ? fo->color : pt->color[0] ? pt->color : o->color); int r, g, b; hexRGB(hex, &r, &g, &b); if (fo && fo->m3 && fo->m3->vsrc) r = g = b = 255; double fl_ = fluoOf(m, fo);
+        double uvm[8]; SDL_Texture *tex = md->own ? NULL : faceTex(fo, uvm); if (tex && !pt->uv) tex = NULL; if (tex && fo->caOn) r = g = b = 255;
         double gk = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glow : m->glow; const double *gc = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3->glowC : m->glowC;
         if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
         RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = one ? e->ab : e->buf[pi]; R->n = one ? e->an : e->n[pi]; R->t = tex; if (SK) { R->sb = one ? SK->sab : SK->sb[pi]; R->pal = pal; } R->br = (float)wr; R->md = 1; R->mir = mir; R->smo = m->smo > 0 && pt->nrm ? (md->leafy ? 2 : 1) : 0; if (pbo) { pbItem(R, m, pt, P_); R->mk = pbKey(R); }
         R->cut = tex && fo && fo->tex.path && !strncmp(fo->tex.path, "terra/", 6); R->df = T3_DF / 16.0f;
         R->col[0] = r / 255.0f; R->col[1] = g / 255.0f; R->col[2] = b / 255.0f; R->col[3] = 1; { static int dbg = -1; if (dbg < 0) dbg = getenv("JDH_RTDBG") != NULL; if (dbg) { R->col[0] = md->own ? 0 : 1; R->col[1] = md->lod ? 0 : 1; R->col[2] = md->own; R->t = NULL; } }
         for (int q = 0; q < 3; q++) { R->gl[q] = (float)(gk * gc[q]); R->S[q] = (float)s[q]; R->P[q] = WOF(P_[q], q); }
-        if (m->fluo > 0) { float f = (float)fmin(1, m->fluo); for (int q = 0; q < 3; q++) { R->gl[q] += R->col[q] * f; R->col[q] *= 1 - f; } }   /* (최적화) 형광 = 색 × (빛 (1−f) + f) = (색 (1−f)) × 빛 + 색 f → 몸 색 · 발광 자리로 나눠 GPU 그대로 (예전: 형광 물체는 매 프레임 CPU) · JDH_NOFLUORT=1 = 예전 */ for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
+        if (fl_ > 0) { float f = (float)fmin(1, fl_); for (int q = 0; q < 3; q++) { R->gl[q] += R->col[q] * f; R->col[q] *= 1 - f; } }   /* (최적화) 형광 = 색 × (빛 (1−f) + f) = (색 (1−f)) × 빛 + 색 f → 몸 색 · 발광 자리로 나눠 GPU 그대로 (예전: 형광 물체는 매 프레임 CPU) · JDH_NOFLUORT=1 = 예전 */ for (int q = 0; q < 9; q++) R->M[q] = (float)Mm[q]; R->sky = (float)skyO;
         if (m->metal > 0) { for (int q = 0; q < 3; q++) R->mt[q] = (float)m->metalC[q]; R->mt[3] = (float)m->metal; RT_MTL = 1; }
         if (tex) { double w = uvm[6] > 0 ? uvm[6] : 1, h = uvm[7] > 0 ? uvm[7] : 1;
             if (uvm[4]) { R->uv[0] = (float)((uvm[0] + uvm[2]) / w); R->uv[1] = (float)(-uvm[2] / w); } else { R->uv[0] = (float)(uvm[0] / w); R->uv[1] = (float)(uvm[2] / w); }

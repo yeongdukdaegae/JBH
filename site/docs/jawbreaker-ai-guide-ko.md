@@ -258,6 +258,7 @@ run{
 
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.10 · 전부는 패치노트)
 
+- **0.10.11**: 동영상은 `dis.` · `oje.` 로도 — `oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "v", 시작 ms, 끝 ms, 볼륨);` = 3D 공간의 판 · `oje.setVideoPlayer("tv_5", "v", 시작 ms, 끝 ms, 볼륨);` = 면 (또는 모델) 에 입힘 (면 id 로 제어 · `videoOff` 는 영상만 벗김) · 오브젝트의 색조 · 채도 · 명도: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` 도 · 끝에 `"set"` = 그 값으로 · `for ms`) · 2D 회전축: `dis.setObjPivot("id", [-50, 0]);` = 가운데에서 잰 px 자리를 축으로 돎 (`[0, 0]` = 가운데 · 무게 중심은 그대로)
 - **0.10.10**: `i++;` `i--;` `++i;` `--i;` 는 한 문장으로만 (값 안에서는 안 됨) · 동영상 `mag.importFile("a.mp4") save as ("v");` → `can.setVideoPlayer([x, y], [w, h], "id", "v", 시작 ms, 끝 ms (0 = 끝까지), 볼륨 0~255, "hold"|"off"|"loop");` · `can.videoOff/videoPause/videoSeek/videoVol/videoLoop` · `can.video.id.time/length/done` · 2D 에서도 optix (`opx.setLight([x, y], 세기, "#색")` · `setSpark` · `setObjGlow` · `setBloom` …) · 잔상 `opx.setObjAfI("id", true, 0.6, 0.4, 40);` (진하기 · 남는 초 · 간격 픽셀 · 2D · 3D) · 복제본에서만 도는 run `run belongObj("id") isCloned { … }` · 복제본의 `var private` 는 복제한 순간 원본의 값을 이어받음.
 - **0.10.9**: 뼈 IK (`oje.setBoneIK("id", "Hand_R", [x, y, z]) for 200;` · 셋째 값은 오브젝트 id 도 됨 · 넷째 = 굽힐 뼈 수 · `oje.setIKBend("id", "Foot_L", [0, 0, 1]);` · `oje.setFootIK("id", ["Foot_L", "Foot_R"], 0.5);` · `oje.isIKReached("id", "Hand_R")`) · glTF 뼈를 키프레임으로 (`"hero.Head"` 를 KefRame 부위로 · `kef.setPointMovement` 종류 5 = 손 · 발이 갈 점 · `oje.playModelAnim("id", "", 0);` = 기본 자세) · 화면 효과 (`oje.setAntiAliasing(2);` · `oje.setFocus("hero", 1);` · `oje.setMotionBlur(0.5);` · `opx.setGodRay(1);`).
 - **0.10.8**: 뼈가 든 glTF 캐릭터 — `oje.playModelAnim("id", "Run", 1) for 200;` (섞으며 전환) · `oje.stopModelAnim("id");` · `oje.setModelAnimSpeed("id", 1.5);` · `oje.setAnimLayer("id", "Spine", "Shoot");` · `oje.setBoneChild("id", "Hand_R") as ("sword");` · `oje.setBoneLook("id", "Head", [x, y, z]);` · `obj.id.anim` · `obj.id.animEnd` (예제 `examples/walker`) · 그림자 — `opx.setShadowLevel(3);` (1 ~ 3 · 거리별 세 장 · 번짐) · `opx.setLightShadow(1);` (가까운 점광 · 원뿔 빛 4 개) · 검수한 프로젝트 잠그기 `jdh lock` · `jdh verify` (바뀌면 run · build 거절 · 잠긴 프로젝트에서는 `py.exec` · `js.exec` 금지) · 물 모습 (`tra.setQuality(3);` · `tra.setWaterPattern("sea", 1, 2, 1);` · `tra.isColSoaked("id")`) · 셰이더 파일 (`oje.setShader("shaders/gray.glsl");`) · 알림 (`jaw.setAlert("글");` · `jaw.setAlert("글") for ms;` · `jaw.clearAlert();`) · 허락받은 컴퓨터 입력 조종 (`jaw.getInputPermit();` · `jaw.compClick("ctrl, a");` · `jaw.moveCs([x, y]) for 500;` · EXE 만).
@@ -884,6 +885,7 @@ run{
 //   dis.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 아래로 가라앉음 · 0 = 그대로 · 가라앉으면 충돌체 (바닥 · 벽) 위에 머물러 면을 따라 흐름
 //   dis.setFogWind([x, y]);   모든 2D 안개를 미는 바람 (단위/초)
 //   dis.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        dis.clearFog();   2D 안개를 모두 바로 지움
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time 등 — can.setVideoPlayer 와 같은 값 · 같은 뜻 (Canvas 없이도 됨 · 값의 설명은 Canvas 의 「동영상」)
 //   dis.setFullscreen(bit); 전체 화면 켜기 · 끄기 (테두리 없는 전체 화면 · 처음 false · 실행할 때 --fullscreen 과 같음 · HTML 은 키 · 누르기 직후에만 브라우저가 허락) · oje.setFullscreen 도 같음
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 색 보정 — 밝기 · 대비 · 채도 (1 = 그대로 · 0 ~ 4 · 채도 0 = 흑백)
 //   dis.setWarmth(0.5); 색온도 (−1 파랗게 ~ 1 따뜻하게 · 0 = 그대로) · dis.setGamma(1.2); 감마 (0.2 ~ 5 · 1 = 그대로)
@@ -926,6 +928,11 @@ run{
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                투명도 — 0 = 안 보임 · 255 = 불투명 (기본) · 범위 밖은 0 · 255 로 맞춤
 //   dis.setObjColor("id", 색);    색 바꾸기 (obj.id.Color = 색; 과 같음)
+//   dis.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   dis.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   dis.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   dis.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   dis.setObjSat("id", 0) for 500;   서서히 흑백으로
 //   dis.setObjOverlay("id", 색, 0 ~ 255);
 //                                오브젝트 모양 그대로 그 색을 덧씌움 — 0 = 없음 · 255 = 그 색으로 완전히 덮음 (텍스쳐는 불투명한 곳만 · 글자는 글자 모양만)
 //                                · 원래 색 · 텍스쳐는 그대로 (오버레이를 0 으로 하면 원래대로) · 오브젝트 투명도가 낮으면 오버레이도 그만큼 옅어짐
@@ -979,6 +986,11 @@ run{
 //                                오브젝트(사각형 · 원 · 다각형 · 이미지 · 글자)의 위치 기준점(피벗) — 방식은 setTextNudge 와 같음
 //                                · "left" 면 위치 = 왼쪽 끝 → setObjScale 로 가로를 줄여도 왼쪽 끝은 그대로 (체력바 등)
 //                                · 회전은 지금처럼 가운데 기준 · 콜라이더 · 트리거 위치는 그대로 (위치 + 오프셋)
+//   dis.setObjPivot("id", [x, y]);
+//                                돌릴 때의 회전축 — [x, y] = 오브젝트 가운데에서 잰 px (돌리기 전 모양 기준) · [0, 0] = 가운데로 되돌림
+//                                · 예) 가로 100 짜리 문을 왼쪽 끝 경첩으로: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · rotateObj · 서서히 돌리기에 모두 적용 · 자식과 묶인 오브젝트도 같은 축으로 같이 돎 · 정해도 지금 자리와 각도는 바뀌지 않음
+//                                · 돌면 위치(Xpos · Ypos)도 바뀜 · 크기를 바꿔도 축까지의 px 는 그대로 · 물리의 무게 중심(col.setCenter)은 바뀌지 않음
 //   dis.nudgeObj("id", [왼쪽, 위], x간격, y간격);
 //                                화면 가장자리에 붙임 — [왼쪽, 위] 는 bit 행렬
 //                                [true, true] 왼쪽 위 · [false, true] 오른쪽 위
@@ -1153,6 +1165,18 @@ run{
 //                                · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 텍스쳐는 그 쪽에서 바로 놓임 (1점이 위면 뒤집힘)
 //                                · y 가 다르면 선 판 (가로 = (x1, z1) → (x2, z2)) · y 가 같으면 누운 판 · [x, y] 둘 = 예전 꼴 (XY 위 · Z 는 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 색);   꼭짓점 3 · 4 개의 선 판 (dis.setObjPlg 와 같은 꼴 · XY 위 · 양면)
+//   oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "영상", 시작 ms, 끝 ms, 볼륨);   3D 공간에 선 동영상 판 — 가운데 [x, y, z] · 크기 [가로, 세로] · 앞 = +Z · 양쪽 다 보임 · 빛과 그늘 없이 영상의 제 색 (빛을 받게 하려면 opx.setObjGlow("id", -1, true))
+//                                  · 다른 3D 오브젝트처럼 옮기고 돌리고 누를 수 있음 (rotateObj · setModelPos · jook 등) · 면 "id_1" 앞 · "id_2" 뒤
+//   oje.setVideoPlayer("tv_5", "영상", 시작 ms, 끝 ms, 볼륨);   오브젝트의 한 면에 동영상을 입힘 — 예: 큐브의 앞면 "tv_5" · 모델 id ("tv") 를 적으면 모든 면
+//                                  · 면 id 가 동영상 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff 나 "off" 로 끝나면 동영상만 벗겨지고 오브젝트는 남음
+//   oje.setVideoPlayer([x, y], [w, h], "id", "영상", 시작 ms, 끝 ms, 볼륨);   화면 위 (UI) 의 동영상 — can.setVideoPlayer 와 같음 · [w, h] 는 빼도 됨
+//                                  · 제어 · 값은 can. 과 같음 : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 마지막 값은 "hold" (기본) · "off" · "loop"
+//   oje.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   oje.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   oje.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   oje.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   oje.setObjSat("id", 0) for 500;   서서히 흑백으로
+//     3D 는 모델 id = 모든 면 · 면 id ("box_5") = 그 면만 · 지형 (Terra) · 기체에는 쓸 수 없음
 //   oje.setMesh([x, y, z], [크기 x, y, z], "id", 꼭짓점, 면, 색);
 //                                직접 만든 모양 — 꼭짓점 = [[x, y, z], …] · 면 = [[번호 셋이나 넷], …] (밖에서 볼 때 시계 반대 · 번호는 1 부터)
 //                                · 면마다 "id_k" · 예) 정팔면체
@@ -1491,6 +1515,7 @@ run{
 //   can.videoLoop("id", bit);    1 = 반복 · 0 = 반복 끔 (끝난 영상에 1 이면 처음부터)
 //   can.video.id.time            지금 시각 ms (int) · can.video.id.length = 영상 전체 길이 ms (int)
 //   can.video.id.done            끝났으면 1 (bit) · "off" 로 사라졌거나 지운 뒤에도 1
+//   dis. · oje. 로도 쓸 수 있음 (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = 3D 공간의 판 · oje.setVideoPlayer("면 id", "intro", …) = 면에 입히기
 //                                · 파일: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — 어디서나 되게 하려면 H.264 + AAC 로 만든 .mp4
 //                                · Windows: 이 PC 가 풀 수 있는 형식 (Media Foundation) · HTML · APK: 브라우저가 풀 수 있는 형식 · 리눅스 · 맥: ffmpeg 프로그램이 깔려 있어야 함
 //                                · MJPEG 으로 만든 .avi (Recorder 의 AVI) 는 모든 판에서 바로 풂

@@ -28,6 +28,18 @@
 //                                · 表 (id_1) = 1 点目が左下 · 2 点目が右上に見える側 · テクスチャはその側から正しい向き (1 点目が上なら逆さ)
 //                                · y が違えば立てた板 (横 = (x1, z1) → (x2, z2)) · y が同じなら寝かせた板 · [x, y] 2 つ = 以前の形 (XY 上 · Z は 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 色);   頂点 3 · 4 個の立てた板 (dis.setObjPlg と同じ形 · XY 上 · 両面)
+//   oje.setVideoPlayer([x, y, z], [横, 縦], "id", "intro", 開始 ms, 終了 ms, 音量);   3D 空間に立つ動画パネル — 中心 [x, y, z] · 大きさ [横, 縦] · 前 = +Z · 両面見える · 光や陰なしで動画そのままの色 (光を受けさせるには opx.setObjGlow("id", -1, true))
+//                                  · 他の 3D オブジェクトと同じく動かす · 回す · クリックできる (rotateObj · setModelPos · jook など) · 面 "id_1" 前 · "id_2" 後ろ
+//   oje.setVideoPlayer("tv_5", "intro", 開始 ms, 終了 ms, 音量);   オブジェクトの一つの面に動画を貼る — 例: 立方体の前面 "tv_5" · モデル id ("tv") なら全ての面
+//                                  · 面 id が動画 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff や "off" で終わると動画だけ外れ、オブジェクトは残る
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", 開始 ms, 終了 ms, 音量);   画面上 (UI) の動画 — can.setVideoPlayer と同じ · [w, h] は省略可
+//                                  · 操作 · 値は can. と同じ : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 最後の値は "hold" (既定) · "off" · "loop"
+//   oje.setObjHue("id", 値);   色相を回す — 角度 (120 = 赤 → 緑) · "set" なら色相をその角度にする (0 赤 · 120 緑 · 240 青)
+//   oje.setObjSat("id", 値);   彩度 — 1 = そのまま · 0 = 白黒 · 0 ~ 4 · "set" なら彩度をその値 (0 ~ 1) にする
+//   oje.setObjBright("id", 値);   明度 (明るさ) — 1 = そのまま · 0 = 黒 · 0 ~ 4 · "set" なら明度をその値 (0 ~ 1) にする
+//   oje.setObjSat("id", 値, "set");   方式 = "mul" (既定 · 常に元の色が基準なので 1 · 色相は 0 で元に戻る) · "set" (その値にする) · 三つは一緒に使える · 単色 · 文字 · テクスチャ · 動画がすべて変わる · 重ねた色と光のにじみの色はそのまま
+//   oje.setObjSat("id", 0) for 500;   徐々に白黒へ
+//     3D ではモデル id = すべての面 · 面 id ("box_5") = その面だけ · 地形 (Terra) と気体には使えない
 //   oje.setMesh([x, y, z], [大きさ x, y, z], "id", 頂点, 面, 色);
 //                                自作の形 — 頂点 = [[x, y, z], …] · 面 = [[番号 3 つか 4 つ], …] (外から見て反時計回り · 番号は 1 から)
 //                                · 面ごとに "id_k" · 例) 正八面体
