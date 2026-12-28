@@ -1,3 +1,19 @@
+0.10.11
+新增
+- 视频播放器也可用 dis. 和 oje. — dis.setVideoPlayer 与 can. 相同 · oje.setVideoPlayer([x, y, z], [宽, 高], "id", "视频", 开始 ms, 结束 ms, 音量) 是立在 3D 空间中的视频面板
+- 把视频贴到 3D 对象的一个面 (或整个模型) — oje.setVideoPlayer("tv_5", "视频", 开始 ms, 结束 ms, 音量)
+- 对象的色相 · 饱和度 · 明度 — dis. · oje. 的 setObjHue("id", 角度) · setObjSat("id", 倍率) · setObjBright("id", 倍率) · 末尾写 "set" 则设为该值 · 用 for ms 逐渐改变 · 贴图和视频也会改变
+- 2D 旋转轴 — dis.setObjPivot("id", [x, y]) · 绕从中心量起的 px 位置旋转 (门 · 时钟指针等) · 重心不变
+改进
+- Dev. 资源管理器的连接线一直连到下面的同级项目，不再中断，也更清晰
+修复
+- 超过 20 秒的 mp3 循环或从中间播放时声音中断的问题 (歌曲越长越严重)
+- 扩展名与内容不符的声音文件 (只是名为 .mp3 的 wav · ogg) 按内容读取 · m4a 会说明原因
+- 在 HTML · APK 中 .avi 视频会跳过程序启动后经过的时间才开始播放的问题
+- Emulator 标签页与全屏显示不一致的问题 — 标签页现在是全屏画面的等比缩小 · dis.displayX · displayY 和 px 大小与全屏相同
+- 紧接 dis.setDisplay() 读取的 dis.displayX · displayY 不是实际屏幕而是 1280 · 720 的问题
+- 带纹理的 2D 对象上 dis.setObjNudge 的基准点对图像不起作用的问题
+
 0.10.10
 新增
 - optix 现在也可用于 DisPlayer (2D) — 写 Use optix call opx; 后，opx.setLight([x, y], 强度, "#颜色"(, [dx, dy] 或 "id", 角度)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights 在 2D 中有效 · 其他 opx 命令在 2D 中不报错也不起作用 · 只用 2D 时不需要 obJector

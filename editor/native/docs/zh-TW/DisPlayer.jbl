@@ -23,6 +23,7 @@
 //   dis.setFogRise("霧 id", 強度);   + 上浮 (煙 · 蒸氣) · − 下沉 · 0 = 不變 · 下沉時停在碰撞體 (地面 · 牆) 上並沿表面流動
 //   dis.setFogWind([x, y]);   推動所有 2D 霧的風 (單位/秒)
 //   dis.offFog("霧 id");   停止噴出 (已噴出的霧團按壽命散去)        dis.clearFog();   立即清除所有 2D 霧
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time 等 — 與 can.setVideoPlayer 的值和含義相同 (無需 Canvas · 各值說明見 Canvas 的影片一節)
 //   dis.setFullscreen(bit); 開 · 關全螢幕（無邊框全螢幕 · 預設 false · 與啟動時的 --fullscreen 相同 · HTML 僅在按鍵 · 點擊後瀏覽器才允許）· oje.setFullscreen 相同
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 色彩校正 — 亮度 · 對比 · 飽和度 (1 = 不變 · 0 ~ 4 · 飽和度 0 = 黑白)
 //   dis.setWarmth(0.5); 色溫 (−1 偏冷 ~ 1 偏暖 · 0 = 不變) · dis.setGamma(1.2); 伽瑪 (0.2 ~ 5 · 1 = 不變)
@@ -65,6 +66,11 @@
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                不透明度 — 0 = 不可見 · 255 = 不透明 (預設) · 超出範圍則按 0 · 255 處理
 //   dis.setObjColor("id", 顏色);  改變顏色 (與 obj.id.Color = 顏色; 相同)
+//   dis.setObjHue("id", 值);   旋轉色相 — 角度 (120 = 紅 → 綠) · 用 "set" 則把色相設為該角度 (0 紅 · 120 綠 · 240 藍)
+//   dis.setObjSat("id", 值);   飽和度 — 1 = 不變 · 0 = 黑白 · 0 ~ 4 · 用 "set" 則把飽和度設為該值 (0 ~ 1)
+//   dis.setObjBright("id", 值);   明度 (亮度) — 1 = 不變 · 0 = 黑 · 0 ~ 4 · 用 "set" 則把明度設為該值 (0 ~ 1)
+//   dis.setObjSat("id", 值, "set");   方式 = "mul" (預設 · 一律以原色為準，寫 1 (色相寫 0) 即恢復) · "set" (設為該值) · 三者可同時使用 · 純色 · 文字 · 貼圖 · 影片都會改變 · 疊加色和光暈色不變
+//   dis.setObjSat("id", 0) for 500;   逐漸變為黑白
 //   dis.setObjOverlay("id", 顏色, 0 ~ 255);
 //                                按物件的形狀疊加該顏色 — 0 = 無 · 255 = 完全用該顏色覆蓋 (紋理只覆蓋不透明的部分 · 文字只覆蓋字形)
 //                                · 原來的顏色 · 紋理保持不變 (把疊加設為 0 就恢復原樣) · 物件不透明度低時疊加也相應變淡
@@ -118,6 +124,11 @@
 //                                物件 (矩形 · 圓 · 多邊形 · 圖片 · 文字) 的位置錨點 (軸心) — 方式與 setTextNudge 相同
 //                                · 設為 "left" 時位置 = 左端 → 用 setObjScale 縮小寬度時左端也不動 (血條等)
 //                                · 旋轉仍以中心為準 · 碰撞體 · 觸發器的位置不變 (位置 + 偏移)
+//   dis.setObjPivot("id", [x, y]);
+//                                旋轉軸 — [x, y] = 從物件中心量起的 px (以旋轉前的形狀為準) · [0, 0] = 恢復為中心
+//                                · 例) 寬 100 的門以左端為鉸鏈: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · 對 rotateObj 和逐漸旋轉都有效 · 子物件和相連的物件也繞同一軸一起轉 · 設定後目前位置和角度不變
+//                                · 旋轉時位置 (Xpos · Ypos) 也會改變 · 改變大小時到軸的 px 不變 · 物理的重心 (col.setCenter) 不變
 //   dis.nudgeObj("id", [左, 上], x 間距, y 間距);
 //                                貼到螢幕邊緣 — [左, 上] 是 bit 矩陣
 //                                [true, true] 左上 · [false, true] 右上
@@ -221,7 +232,7 @@
 //                                · var private 變數繼承複製那一刻原物件的值，之後各自變化 · 只在複製體上執行的程式 = run belongObj("原物件") isCloned { ... }
 //
 // ── 變數 (唯讀，名稱隨別名變化) ────────────────
-//   dis.displayX                 顯示畫面寬度 (螢幕單位)
+//   dis.displayX                 顯示畫面寬度 (螢幕單位) · 在 Emulator 分頁中也與全螢幕相同
 //   dis.displayY                 顯示畫面高度 (螢幕單位，不含上方留白)
 //                                setDisplay() 之前為 0 · 視窗大小改變時隨之改變
 //   dis.idWidthmode              bit — 橫向 (寬 ≥ 高) 時為 1，直向時為 0 (旋轉螢幕時會變)

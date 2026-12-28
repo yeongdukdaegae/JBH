@@ -257,6 +257,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 文字位置の基準点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · オブジェクト位置の基準点 (ピボット) · "left" ならサイズを変えても左端が固定 (HP バーなど)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · 回転軸 (中央から測った px) · [0, 0] = 中央 · ドア · 時計の針など
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオン (デフォルト)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオフ
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解像度 — 画面の短い辺をその単位数に · 0 = 画面に合わせる (既定)
@@ -291,6 +292,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 無効
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 再び有効化
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 色を変える · for ms なら徐々に
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 光のにじみ — 形のまわりにその色がにじむ (強さ = にじむ距離 · 0 = なし)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 現在の角度からさらに角度 (度) だけ回す — 反時計回りが + · ms かけて徐々に (0 = すぐに)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · メインカメラの中心から半径 (画面ピクセル) の内側だけ描画 · 0 = 制限なし
@@ -379,6 +383,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 文字位置の基準点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · オブジェクト位置の基準点 (ピボット) · "left" ならサイズを変えても左端が固定 (HP バーなど)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · 回転軸 (中央から測った px) · [0, 0] = 中央 · ドア · 時計の針など
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 隅の [screenX, screenY] 表示をオン (デフォルト)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隅の [screenX, screenY] 表示をオフ
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解像度 — 画面の短い辺をその単位数に · 0 = 画面に合わせる (既定)
@@ -400,6 +405,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 再び有効化
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 色を変える · for ms なら徐々に
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 光のにじみ — 形のまわりにその色がにじむ (強さ = にじむ距離 · 0 = なし)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D モデルを x · y · z 軸ごとにさらに回す (rotateModel と同じ) · UI は角度 1 つ
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D モデルを 1 軸 (x · y · z) でイージング (0 ~ 6) しながら回す · 待たない
@@ -815,10 +823,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 子 · 親 — setChildOf("子") as ("親")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 2 つのオブジェクトを結ぶ線
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 線を描く (太さ · 色)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · 3D の動画パネル (または面 id に貼る)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · 動画を止めて消す
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · 動画の一時停止 (1) · 続き (0)
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · 動画をその時刻 (ms) へ移す
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · 動画の音量 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · 動画の繰り返し オン · オフ
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 親 · 子 — setParentOf("親") as ("子")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 子 · 親 — setChildOf("子") as ("親")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 2 つのオブジェクトを結ぶ線
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 線を描く (太さ · 色)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · 動画を再生 — 開始 · 終了 ms (0 = 最後まで) · 音量 0 ~ 255 · 最後に "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · 動画を止めて消す
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · 動画の一時停止 (1) · 続き (0)
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · 動画をその時刻 (ms) へ移す
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · 動画の音量 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · 動画の繰り返し オン · オフ
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 画面の 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · マウス (タッチ) の下のオブジェクト id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 今選択している入力欄の id

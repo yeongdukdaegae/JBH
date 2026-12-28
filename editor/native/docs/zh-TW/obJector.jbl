@@ -28,6 +28,18 @@
 //                                · 正面 (id_1) = 第 1 點在左下 · 第 2 點在右上的那一側 · 紋理在該側擺正 (第 1 點較高則倒置)
 //                                · y 不同 = 豎立的板 (寬 = (x1, z1) → (x2, z2)) · y 相同 = 平放的板 · 兩個 [x, y] = 舊形式 (在 XY 上 · Z 為 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 顏色);   3 · 4 個頂點的豎立板 (與 dis.setObjPlg 相同寫法 · 在 XY 上 · 雙面)
+//   oje.setVideoPlayer([x, y, z], [寬, 高], "id", "intro", 開始 ms, 結束 ms, 音量);   立在 3D 空間中的影片面板 — 中心 [x, y, z] · 大小 [寬, 高] · 正面 = +Z · 兩面可見 · 不受光影影響，顯示影片原色 (要受光: opx.setObjGlow("id", -1, true))
+//                                  · 可像其他 3D 物件一樣移動 · 旋轉 · 點擊 (rotateObj · setModelPos · jook 等) · 面 "id_1" 正面 · "id_2" 背面
+//   oje.setVideoPlayer("tv_5", "intro", 開始 ms, 結束 ms, 音量);   把影片貼到物件的一個面 — 例: 立方體正面 "tv_5" · 寫模型 id ("tv") 則貼到所有面
+//                                  · 面 id 就是影片 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff 或以 "off" 結束時只取下影片，物件保留
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", 開始 ms, 結束 ms, 音量);   螢幕上 (UI) 的影片 — 與 can.setVideoPlayer 相同 · 可省略 [w, h]
+//                                  · 控制 · 值與 can. 相同 : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 最後一個值為 "hold" (預設) · "off" · "loop"
+//   oje.setObjHue("id", 值);   旋轉色相 — 角度 (120 = 紅 → 綠) · 用 "set" 則把色相設為該角度 (0 紅 · 120 綠 · 240 藍)
+//   oje.setObjSat("id", 值);   飽和度 — 1 = 不變 · 0 = 黑白 · 0 ~ 4 · 用 "set" 則把飽和度設為該值 (0 ~ 1)
+//   oje.setObjBright("id", 值);   明度 (亮度) — 1 = 不變 · 0 = 黑 · 0 ~ 4 · 用 "set" 則把明度設為該值 (0 ~ 1)
+//   oje.setObjSat("id", 值, "set");   方式 = "mul" (預設 · 一律以原色為準，寫 1 (色相寫 0) 即恢復) · "set" (設為該值) · 三者可同時使用 · 純色 · 文字 · 貼圖 · 影片都會改變 · 疊加色和光暈色不變
+//   oje.setObjSat("id", 0) for 500;   逐漸變為黑白
+//     3D 中模型 id = 所有面 · 面 id ("box_5") = 僅該面 · 不能用於地形 (Terra) 和氣體
 //   oje.setMesh([x, y, z], [尺寸 x, y, z], "id", 頂點, 面, 顏色);
 //                                自訂形狀 — 頂點 = [[x, y, z], …] · 面 = [[三個或四個編號], …] (從外面看逆時針 · 编号從 1 開始)
 //                                · 每個面一個 "id_k" · 例) 正八面體

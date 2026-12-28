@@ -257,6 +257,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · axis of rotation (px from the middle) · [0, 0] = middle · doors, clock hands …
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · show the [screenX, screenY] corner label (default)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · hide the [screenX, screenY] corner label
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
@@ -291,6 +292,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · disabl
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · enable again
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · change the color · gradually with for ms
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · glow — that color spreads around the shape (strength = distance · 0 = off)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · rotate by angle (degrees) more from the current angle — counterclockwise + · over ms (0 = at once)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · draw only within this radius (screen px) of the main camera · 0 = no limit
@@ -379,6 +383,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · snap to a screen edge · [true, true] = top left, [false, false] = bottom right
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · text position anchor · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · object position anchor (pivot) · with "left" the left end stays put when the size changes (HP bars …)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · axis of rotation (px from the middle) · [0, 0] = middle · doors, clock hands …
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · show the [screenX, screenY] corner label (default)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · hide the [screenX, screenY] corner label
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · resolution — the short side of the screen becomes that many units · 0 = fit the screen (default)
@@ -400,6 +405,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · enable again
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · change the color · gradually with for ms
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · glow — that color spreads around the shape (strength = distance · 0 = off)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · turn a 3D model further per x · y · z axis (same as rotateModel) · UI takes one angle
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · turn a 3D model around one axis (x · y · z) with easing (0 ~ 6) · does not wait
@@ -815,10 +823,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · child · parent — setChildOf("child") as ("parent")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · a line joining two objects
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · draw a line (thickness · color)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · video panel in 3D (or on a face id)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · stop and remove a video
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · pause (1) · resume (0) a video
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · jump to a time (ms) in a video
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · video volume 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · video repeat on · off
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · parent · child — setParentOf("parent") as ("child")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · child · parent — setChildOf("child") as ("parent")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · a line joining two objects
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · draw a line (thickness · color)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · play a video — start · end ms (0 = to the end) · volume 0 ~ 255 · last: "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · stop and remove a video
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · pause (1) · resume (0) a video
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · jump to a time (ms) in a video
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · video volume 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · video repeat on · off
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 2D screen text
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · id of the object under the mouse (touch)
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · id of the focused input box

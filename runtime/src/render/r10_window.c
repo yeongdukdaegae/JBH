@@ -101,7 +101,7 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     if (rw <= 0 || rh <= 0) return;
-    double L = o->pos[0] - sw / 2, T = o->pos[1] + sh / 2;   /* 그림의 왼쪽 위 (세계) */
+    double L = px - sw / 2, T = py + sh / 2;   /* 그림의 왼쪽 위 (세계) */
     for (int cy = 0; cy < k->ny; cy++) for (int cx = 0; cx < k->nx; cx++) {
         double X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, X1 = fmin(im->w, X0 + TL_CHUNK), Y1 = fmin(im->h, Y0 + TL_CHUNK);
         double a0 = fmax(X0, sx), a1 = fmin(X1, sx + rw), b0 = fmax(Y0, sy), b1 = fmin(Y1, sy + rh);   /* 텍스쳐 칸과 겹치는 부분 */
@@ -112,11 +112,11 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
         double wx0 = L + u0 * sw, wx1 = L + u1 * sw, wy0 = T - v0 * sh, wy1 = T - v1 * sh;
         double ccx = (wx0 + wx1) / 2, ccy = (wy0 + wy1) / 2, cw = wx1 - wx0, chh = wy0 - wy1;
         if (!rot && (fabs(ccx - vx) - cw / 2 > vw || fabs(ccy - vy) - chh / 2 > vh)) continue;
-        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue;
+        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue; ci = adjImg(o, ci);
         Obj q = *o; q.pos[0] = ccx; q.pos[1] = ccy; q.kind = OK_RECT;
         q.tex.ref = ci; q.tex.x1 = fx ? a1 - X0 : a0 - X0; q.tex.x2 = fx ? a0 - X0 : a1 - X0; q.tex.y1 = fy ? b1 - Y0 : b0 - Y0; q.tex.y2 = fy ? b0 - Y0 : b1 - Y0;
         SDL_Texture *t = imgTex(ci); if (!t) continue;
-        texDraw(&q, px, py, cw, chh, rot, t, ci, col(o->color, al));
+        texDraw(&q, px, py, cw, chh, rot, t, ci, col(tcol(o), al));
         if (ov) { SDL_Texture *s2 = imgSil(ci); if (s2) texDraw(&q, px, py, cw, chh, rot, s2, ci, col(o->ovColor, oa)); }
     }
 }

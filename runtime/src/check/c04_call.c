@@ -31,6 +31,10 @@ static void walkLabels(NodeList *l) {
 }
 static struct { const char *name; int line; } labelSeen[512]; static int nLabelSeen; static Module *labelSeenMod;
 
+static int caCmd(const char *n) { return !strcmp(n, "setObjHue") || !strcmp(n, "setObjSat") || !strcmp(n, "setObjBright"); }
+static void vidMode(Node *m) {   /* setVideoPlayer 의 마지막 값 */
+    if (m->k == N_STR && strcmp(m->str, "hold") && strcmp(m->str, "off") && strcmp(m->str, "loop")) E(m, "끝났을 때는 \"hold\" (마지막 장면에서 멈춤) · \"off\" (사라짐) · \"loop\" (반복) 입니다 (받은 값: \"%s\")", m->str);
+}
 static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     if (c->name && !strcmp(c->name, "setCoreShare") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* 변수 자리에서만 */
         E(c, "%s.setCoreShare 는 변수처럼 Use 와 run 사이 (파일 최상위) 에만 씁니다 — run{ } · 함수 안에서는 쓸 수 없습니다", c->lib);
@@ -350,10 +354,20 @@ argCheck:;
         c->args.v[0] = nn;
     }
     if (IS(M_DIS, "setText") && c->oje && c->args.n == 6) { int t0 = ex(c->args.v[0], sc, ns); Node *a0 = c->args.v[0]; if (t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 3) { params[0] = M13; params[4] = F_; } }   /* oje.setText([x, y, z], 글자, id, 크기, 두께, 색) = 3D 돌출 글자 */
-    if (IS(M_CAN, "setVideoPlayer") && c->args.n >= 6 && c->args.n <= 8) {   /* [x, y] 뒤에 [w, h] · 맨 뒤에 "hold" | "off" | "loop" 를 더할 수 있음 */
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setVideoPlayer") && (c->args.n == 5 || c->args.n == 6) && ex(c->args.v[0], sc, ns) == TY_STRING) {   /* oje.setVideoPlayer("면 id", "동영상", 시작, 끝, 볼륨(, 끝났을 때)) */
+        np = 0; params[np++] = TY_STRING; params[np++] = TY_STRING; for (int i = 0; i < 3; i++) params[np++] = TY_INT; if (c->args.n == 6) { params[np++] = TY_STRING; vidMode(c->args.v[5]); }
+    }
+    else if ((T_ == M_CAN || T_ == M_DIS) && !strcmp(c->name, "setVideoPlayer") && c->args.n >= 6 && c->args.n <= 8) {   /* [x, y] (oje 는 [x, y, z] 도) 뒤에 [w, h] · 맨 뒤에 "hold" | "off" | "loop" 를 더할 수 있음 */
         int k = c->args.n == 8 || (c->args.n == 7 && ex(c->args.v[1], sc, ns) == TY_MATRIX); np = 0; params[np++] = TY_MAT12; if (k) params[np++] = TY_MAT12;
+        if (c->oje) { Node *a0 = c->args.v[0]; int t0 = ex(a0, sc, ns), d2 = t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 2; if (!d2) { params[0] = TY_MAT13; if (!k) E(c, "3D 동영상 판은 크기가 필요합니다 — %s.setVideoPlayer([x, y, z], [가로, 세로], \"id\", \"동영상\", 시작 ms, 끝 ms, 볼륨);", c->lib); } }
         params[np++] = TY_STRING; params[np++] = TY_STRING; for (int i = 0; i < 3; i++) params[np++] = TY_INT;
-        if (c->args.n > np) { Node *m = c->args.v[np]; params[np++] = TY_STRING; if (m->k == N_STR && strcmp(m->str, "hold") && strcmp(m->str, "off") && strcmp(m->str, "loop")) E(m, "끝났을 때는 \"hold\" (마지막 장면에서 멈춤) · \"off\" (사라짐) · \"loop\" (반복) 입니다 (받은 값: \"%s\")", m->str); }
+        if (c->args.n > np) { vidMode(c->args.v[np]); params[np++] = TY_STRING; }
+    }
+    if (T_ == M_DIS && caCmd(c->name) && c->args.n >= 2) {   /* ("id", 값(, "mul" | "set")) */
+        Node *m = c->args.n == 3 ? c->args.v[2] : NULL; if (m) { np = 3; params[2] = TY_STRING; }
+        if (m && m->k == N_STR && strcmp(m->str, "mul") && strcmp(m->str, "set")) E(m, "%s 의 방식은 \"mul\" (원래 색 기준) · \"set\" (그 값으로) 입니다 (받은 값: \"%s\")", c->name, m->str);
+        Node *a = c->args.v[1]; int st = m && m->k == N_STR && !strcmp(m->str, "set");
+        if (strcmp(c->name, "setObjHue") && a->k == N_NUM && (!m || m->k == N_STR) && (a->num < 0 || a->num > (st ? 1 : 4))) E(a, "%s는 \"%s\" 에서 0 ~ %d 입니다 (받은 값: %s)", !strcmp(c->name, "setObjSat") ? "채도" : "명도", st ? "set" : "mul", st ? 1 : 4, a->raw);
     }
     if (IS(M_DIS, "setTextNudge") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* ("id", 종류) = 글자 전체 (예전 꼴) */
     if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
@@ -474,8 +488,8 @@ argCheck:;
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
     } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
-        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
-        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setBoneIK") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||caCmd(c->name)||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
+        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setBoneIK") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay · setObjHue · setObjSat · setObjBright 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));

@@ -1259,7 +1259,8 @@ function makeGfx(io, memOf, cstr, alloc) {
   const vidPlay = v => { const p = v.e.play(); if (p) p.catch(x => { if (v.go && x.name === 'NotAllowedError' && !v.e.muted) { v.e.muted = v.mute = true; v.e.play().catch(() => {}); } }); };
   const imports = {
     open(title) { opened = true; if (doc) doc.title = cstr(title); if (cv) { cv.hidden = false; io.onOpen?.(); measure(); if (!gl) glInit(); attach(); } },
-    size(p) { const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
+    size(p) { if (cv && !opened) { const h = cv.hidden; cv.hidden = false; measure(); cv.hidden = h; }   // 창을 열기 전에도 실제 크기 (dis.setDisplay 바로 뒤의 displayX)
+      const a = i32(), k = p >> 2; a[k] = W; a[k + 1] = H; a[k + 2] = cv ? CW : W; a[k + 3] = cv ? CH : H; },
     tex_new(w, h) { if (!gl) return 0; const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
       for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
       let id = texs.indexOf(null, 1); if (id < 0) id = texs.length; texs[id] = t; g3.ti[id] = { w, h, mip: false, lin: false }; return id; },
@@ -1362,7 +1363,27 @@ function makeGfx(io, memOf, cstr, alloc) {
     vid_set(id, go, vol, seek) { const v = vids[id], e = v.e; if (e.volume !== vol) e.volume = vol; if (seek >= 0) { e.currentTime = seek / 1000; v.at = -1; }
       if (!!go !== v.go || (go && e.ended)) { v.go = !!go; if (go) vidPlay(v); else e.pause(); } },
     vid_tex(id, vid) { const v = vids[vid], e = v?.e; if (!v || !gl || !texs[id]) return 0;
-      if (e.readyState >= 2 && !e.seeking && e.currentTime !== v.at) { v.at = e.currentTime; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, e); v.has = true; } return v.has ? 1 : 0; },
+      if (e.readyState >= 2 && !e.seeking && e.currentTime !== v.at) { v.at = e.currentTime; flush(); gl.bindTexture(gl.TEXTURE_2D, texs[id]); const ti = g3.ti[id]; if (ti) { ti.w = e.videoWidth; ti.h = e.videoHeight; if (ti.mip) { ti.mip = false; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ti.lin ? gl.LINEAR : gl.NEAREST); } }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, e); v.has = true; } return v.has ? 1 : 0; },
+    vid_adj(dst, src, w, h, hue, sat, val, cam) {   // render/r01c_coladj.c adjPx 와 같은 식
+      if (!gl || !texs[dst] || !texs[src] || !gl.createVertexArray) return 0; let A = vids.adj;
+      if (A === undefined) { A = vids.adj = null; const mk = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, p = gl.createProgram();
+        gl.attachShader(p, mk(gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0); }\n'));
+        gl.attachShader(p, mk(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; uniform sampler2D uS; uniform vec3 uA; uniform ivec3 uM; out vec4 o;\n'
+          + 'void main() { vec4 t = texelFetch(uS, ivec2(gl_FragCoord.xy), 0); vec3 c = t.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), D = mx - mn;\n'
+          + '  if (D > 0.0 && (uM.x == 1 || uA.x != 0.0)) { float h = mx == c.r ? (c.g - c.b) / D : mx == c.g ? 2.0 + (c.b - c.r) / D : 4.0 + (c.r - c.g) / D; h = mod(uM.x == 1 ? uA.x / 60.0 : h + uA.x / 60.0, 6.0);\n'
+          + '    c = mn + D * clamp(vec3(abs(h - 3.0) - 1.0, 2.0 - abs(h - 2.0), 2.0 - abs(h - 4.0)), 0.0, 1.0); }\n'
+          + '  if (uM.y == 1) { if (D > 0.0) c = mx - (mx - c) * (uA.y * mx / D); } else if (uA.y != 1.0) { float L = dot(c, vec3(0.299, 0.587, 0.114)); c = clamp(L + (c - L) * uA.y, 0.0, 1.0); mx = max(c.r, max(c.g, c.b)); }\n'
+          + '  if (uM.z == 1) c = mx > 0.0 ? c * (uA.z / mx) : vec3(uA.z); else c *= uA.z; o = vec4(clamp(c, 0.0, 1.0), t.a); }\n')); gl.linkProgram(p);
+        if (gl.getProgramParameter(p, gl.LINK_STATUS)) A = vids.adj = { p, fb: gl.createFramebuffer(), va: gl.createVertexArray(), S: gl.getUniformLocation(p, 'uS'), A: gl.getUniformLocation(p, 'uA'), M: gl.getUniformLocation(p, 'uM') }; }
+      if (!A) return 0; flush(); const q = (k) => gl.getParameter(k), ofb = q(gl.FRAMEBUFFER_BINDING), op = q(gl.CURRENT_PROGRAM), ova = q(gl.VERTEX_ARRAY_BINDING), ov = q(gl.VIEWPORT), oa = q(gl.ACTIVE_TEXTURE), en = [gl.BLEND, gl.DEPTH_TEST, gl.SCISSOR_TEST, gl.CULL_FACE].filter((k) => gl.isEnabled(k)), cm = q(gl.COLOR_WRITEMASK);
+      gl.activeTexture(gl.TEXTURE0); const ot = q(gl.TEXTURE_BINDING_2D), ti = g3.ti[dst]; if (ti && !ti.full) { ti.full = true; gl.bindTexture(gl.TEXTURE_2D, texs[dst]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); } en.forEach((k) => gl.disable(k)); gl.colorMask(true, true, true, true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, A.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texs[dst], 0); gl.viewport(0, 0, w, h);
+      gl.useProgram(A.p); gl.bindVertexArray(A.va); gl.bindTexture(gl.TEXTURE_2D, texs[src]); gl.uniform1i(A.S, 0); gl.uniform3f(A.A, hue, sat, val); gl.uniform3i(A.M, cam & 1, cam >> 1 & 1, cam >> 2 & 1);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; if (ok) gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, ofb); gl.useProgram(op); gl.bindVertexArray(ova); gl.viewport(...ov); gl.colorMask(...cm); en.forEach((k) => gl.enable(k));
+      if (ti?.mip) { ti.mip = false; gl.bindTexture(gl.TEXTURE_2D, texs[dst]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
+      gl.bindTexture(gl.TEXTURE_2D, ot); gl.activeTexture(oa); return ok ? 1 : 0; },
     vid_del(id) { const v = vids[id]; if (!v) return; vids[id] = null; v.go = v.mute = false; v.e.onerror = null; v.e.pause(); v.e.removeAttribute('src'); v.e.load(); URL.revokeObjectURL(v.url); },
     glyph_m(cp, op) {   // 1000px 에서: 앞으로 · 잉크 x0 y0 x1 y1 (위쪽 +) · 잉크 있음
       const f = f32(), k = op >> 2, c = glyphCtx(), ch = String.fromCodePoint(cp);

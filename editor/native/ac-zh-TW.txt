@@ -257,6 +257,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · 旋轉軸 (從中心量起的 px) · [0, 0] = 中心 · 門 · 時鐘指針等
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 顯示角落的 [screenX, screenY] (預設)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隱藏角落的 [screenX, screenY]
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
@@ -291,6 +292,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 停用
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 重新啟用
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 改變顏色 · 加 for ms 則逐漸變化
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 在目前角度基礎上再旋轉指定角度 (度) — 逆時針為 + · 用 ms 毫秒逐漸旋轉 (0 = 立即)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · 只繪製主攝影機中心半徑 (螢幕像素) 以內的內容 · 0 = 無限制
@@ -379,6 +383,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 貼到螢幕邊緣 · [true, true] = 左上，[false, false] = 右下
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 文字位置的錨點 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · 物件位置的錨點 (軸心) · 設為 "left" 時改變大小也固定左端 (血條等)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · 旋轉軸 (從中心量起的 px) · [0, 0] = 中心 · 門 · 時鐘指針等
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 顯示角落的 [screenX, screenY] (預設)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隱藏角落的 [screenX, screenY]
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解析度 — 把螢幕短邊設為該單位數 · 0 = 適應螢幕 (預設)
@@ -400,6 +405,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 重新啟用
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 改變顏色 · 加 for ms 則逐漸變化
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 光暈 — 該顏色在形狀周圍擴散 (強度 = 擴散距離 · 0 = 關閉)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 按 x · y · z 軸再旋轉 3D 模型 (與 rotateModel 相同) · UI 取一個角度
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 繞一個軸 (x · y · z) 緩動 (0 ~ 6) 旋轉 3D 模型 · 不等待
@@ -815,10 +823,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 子 · 父 — setChildOf("子") as ("父")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 連接兩個物件的線
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 畫線 (粗細 · 顏色)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · 3D 影片面板 (或貼到面 id)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · 停止並刪除影片
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · 影片暫停 (1) · 繼續 (0)
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · 跳到影片的該時刻 (ms)
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · 影片音量 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · 影片循環 開 · 關
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 父 · 子 — setParentOf("父") as ("子")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 子 · 父 — setChildOf("子") as ("父")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 連接兩個物件的線
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 畫線 (粗細 · 顏色)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · 播放影片 — 開始 · 結束 ms (0 = 到結尾) · 音量 0 ~ 255 · 最後 "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · 停止並刪除影片
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · 影片暫停 (1) · 繼續 (0)
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · 跳到影片的該時刻 (ms)
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · 影片音量 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · 影片循環 開 · 關
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 畫面 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 滑鼠 (觸控) 下方物件的 id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 目前選取的輸入框 id

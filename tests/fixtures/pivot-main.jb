@@ -1,0 +1,35 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+// 회전축 (dis.setObjPivot) — 문짝 · 기준점 (setObjNudge) 과 함께 · 자식 · 복제 · 서서히 · 되돌리기
+func show(string n, float x, float y, float a){ print(n + " " + jaw.round(x) + " " + jaw.round(y) + " " + jaw.round(a)); }
+
+run {
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "door", [100, 20], "#cc8844");
+    dis.setObject([50, 0], "knob", [10, 10], "#ffffff");
+    dis.setParent() ("knob") as ("door");
+    dis.setObjPivot("door", [-50, 0]);
+    dis.rotateObj("door", 90, 0);
+    show("door", obj.door.Xpos, obj.door.Ypos, obj.door.angle);
+    show("knob", obj.knob.Xpos, obj.knob.Ypos, obj.knob.angle);
+    dis.rotateObj("door", -90, 0);
+    show("back", obj.door.Xpos, obj.door.Ypos, obj.door.angle);
+
+    dis.setObject([0, 200], "bar", [100, 20], "#44cc88");
+    dis.setObjNudge("bar", "left");
+    dis.setObjPivot("bar", [-50, 0]);
+    dis.rotateObj("bar", 90, 0);
+    show("bar", obj.bar.Xpos, obj.bar.Ypos, obj.bar.angle);
+
+    dis.cloneObj("door", "door2");
+    dis.rotateObj("door2", 180, 100);
+    jaw.wait(300);
+    show("clone", obj.door2.Xpos, obj.door2.Ypos, obj.door2.angle);
+
+    dis.setObjPivot("door", [0, 0]);
+    dis.rotateObj("door", 45, 0);
+    show("off", obj.door.Xpos, obj.door.Ypos, obj.door.angle);
+    jaw.terminate();
+}

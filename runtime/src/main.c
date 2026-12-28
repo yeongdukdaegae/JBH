@@ -425,6 +425,13 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!strcmp(a, "-h") || !strcmp(a, "--help")) { usage(argv[0]); return 0; }
+        else if (!strcmp(a, "--ref") && i + 1 < argc) {   /* 화면 단위의 기준 (JDH_RUN_REF 와 같음 · Emulator 미리보기) */
+#ifdef _WIN32
+            _putenv_s("JDH_RUN_REF", argv[++i]);
+#else
+            setenv("JDH_RUN_REF", argv[++i], 1);
+#endif
+        }
         else if (!strcmp(a, "--size") && i + 1 < argc) { sscanf(argv[++i], "%dx%d", &RT_OPT.winW, &RT_OPT.winH); }
         else if (!strcmp(a, "--fullscreen")) RT_OPT.fullscreen = 1;
         else if (!strcmp(a, "--check")) RT_OPT.checkOnly = 1;

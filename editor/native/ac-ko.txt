@@ -257,6 +257,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 글자 위치 기준점 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · 회전축 (가운데에서 잰 px) · [0, 0] = 가운데 · 문짝 · 시곗바늘 등
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 켜기 (기본)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 끄기
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
@@ -291,6 +292,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 비활
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 다시 활성화
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 색 바꾸기 · for ms 면 서서히
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 지금 각도에서 각도(도)만큼 더 돌림 — 시계 반대 방향 + · ms 동안 서서히 (0 = 바로)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
@@ -379,6 +383,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 글자 위치 기준점 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · 회전축 (가운데에서 잰 px) · [0, 0] = 가운데 · 문짝 · 시곗바늘 등
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 켜기 (기본)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 끄기
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
@@ -400,6 +405,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 다시 활성화
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 색 바꾸기 · for ms 면 서서히
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D 모델을 x · y · z 축마다 더 돌림 (rotateModel 과 같음) · UI 는 각도 하나
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D 모델을 한 축 (x · y · z) 으로 이징 (0 ~ 6) 하며 더 돌림 · 기다리지 않음
@@ -815,10 +823,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 자식 · 부모 — setChildOf("자식") as ("부모")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 두 오브젝트를 잇는 선
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 선 그리기 (굵기 · 색)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · 3D 동영상 판 (또는 면 id 에 입히기)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · 동영상을 끄고 지움
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · 동영상 일시 정지 (1) · 이어서 (0)
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · 동영상을 그 시각 (ms) 으로 옮김
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · 동영상 볼륨 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · 동영상 반복 켜기 · 끄기
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 부모 · 자식 — setParentOf("부모") as ("자식")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 자식 · 부모 — setChildOf("자식") as ("부모")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 두 오브젝트를 잇는 선
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 선 그리기 (굵기 · 색)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · 동영상 재생 — 시작 · 끝 ms (0 = 끝까지) · 볼륨 0 ~ 255 · 맨 뒤 "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · 동영상을 끄고 지움
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · 동영상 일시 정지 (1) · 이어서 (0)
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · 동영상을 그 시각 (ms) 으로 옮김
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · 동영상 볼륨 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · 동영상 반복 켜기 · 끄기
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 화면 2D 글자
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 마우스 (터치) 아래 오브젝트 id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 지금 고른 입력칸 id

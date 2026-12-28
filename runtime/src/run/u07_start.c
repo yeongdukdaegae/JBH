@@ -11,6 +11,7 @@ void jb_run(void) {
     rt_debug_start();
     { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); RT_T0 = t.tv_sec * 1000.0 + t.tv_nsec / 1e6; gBase = mBase = gFrozen = 0; }   /* 게임 시계 기준도 0 으로 (emu_init 의 빨리 감기 · 배속이 RT_T0 전에 기준을 잡아 시계가 음수로 굳던 것) */
     srand((unsigned)time(NULL));
+    for (int i = 0; i < P.ntasks + P.nlibs; i++) { Module *m = i < P.ntasks ? P.tasks[i] : P.libs[i - P.ntasks]; if (mod_uses_lib(m, "DisPlayer") || mod_uses_lib(m, "obJector")) { rd_prep(); break; } }
     gil_lock();
     memset(&C, 0, sizeof C);
     PUB = env_new(NULL);

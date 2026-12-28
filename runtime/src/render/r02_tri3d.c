@@ -266,10 +266,15 @@ static void triEmit(CV a, CV b, CV c, SDL_Color col, SDL_Texture *t, const doubl
       return; }
     for (int k = 1; k + 1 < n; k++) triSub(&out[0], &out[k], &out[k + 1], col, t, uvm, 0);
 }
+/* 형광 정도: 모델 (opx.setObjGlow · 동영상 판) 과 면 (동영상을 입힌 면) 가운데 큰 쪽 */
+static double fluoOf(const M3 *m, const Obj *fo) { double f = m->fluo; if (fo && fo->m3 && fo->m3->fluo > f) f = fo->m3->fluo; return f; }
 /* 면 오브젝트의 텍스쳐 (돌린 텍스쳐 포함) · uvm = [sx, sy, rw, rh, 좌우반전, 위아래반전, 그림 폭, 그림 높이] */
 static SDL_Texture *faceTex(Obj *fo, double *uvm) {
+    if (fo && fo->m3 && fo->m3->vsrc && (!fo->hasTex || fo->m3->vsrc->worn)) {   /* 동영상 판 · 동영상을 입힌 면 (oje.setVideoPlayer) — 판의 면에 그림을 입히면 그 그림이 먼저 */
+        int w = 2, h = 2; SDL_Texture *t = vidTexO(fo->m3->vsrc, fo); if (t) vid_info(fo->m3->vsrc->v, NULL, NULL, NULL, &w, &h); else t = vidBlack(); if (!t) return NULL; T3_IMG = NULL;
+        uvm[0] = uvm[1] = uvm[4] = uvm[5] = 0; uvm[2] = uvm[6] = w; uvm[3] = uvm[7] = h; return t; }
     if (!fo || !fo->hasTex || !fo->tex.ref) return NULL;
-    Img *im = fo->tex.ref; TexUse T = fo->tex;
+    Img *im = adjImg(fo, fo->tex.ref); TexUse T = fo->tex;
     if (fo->texRot != 0 && imgLoad(im)) { Img *R = rotImg(fo, im); if (R) { im = R; T.x1 = 0; T.y1 = 0; T.x2 = R->w; T.y2 = R->h; } }
     SDL_Texture *t = imgTexUp(im); if (!t) return NULL;
     T3_IMG = im;
@@ -645,7 +650,7 @@ static void opxTerVis(const Terra *T, int q, const double *w, const double *n, f
     for (int L = 0; L < nOLV; L++) vis[L] = opxVb(&C[c].m[q], 0, L, w);
 }
 static void fracFaces(Obj *o, const Soft *sf, const XF3 *xf, int ground, int nLO, Obj **LO) {
-    int N0 = softN(sf, 0), N1 = softN(sf, 1), st[3] = {1, N0, N0 * N1}; const int *na = sf->na; int r, g, b; hexRGB(o->color, &r, &g, &b);
+    int N0 = softN(sf, 0), N1 = softN(sf, 1), st[3] = {1, N0, N0 * N1}; const int *na = sf->na; int r, g, b; hexRGB(ocol(o), &r, &g, &b);
     int al = o->alpha >= 0 ? o->alpha : 255;
     for (int i = 0; i < sf->nn; i++) {
         int k[3] = {i % N0, (i / N0) % N1, i / (N0 * N1)};

@@ -474,8 +474,9 @@ static void modelTex(Obj *no, Model3 *md, const char *path, Node *c);
 static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
     const char *fid = m->m3->fids[k];
     Obj *f = obj_new(fid, OK_F3D); f->m3 = jb_calloc(sizeof(M3)); f->m3->owner = m->id; f->m3->part = k; f->m3->model = m->m3->model;
-    strcpy(f->color, color);
+    strcpy(f->color, color); caCopy(f, old && old->kind == OK_F3D ? old : m);
     if (old && old->kind == OK_F3D) { f->hasTex = old->hasTex; f->tex = old->tex; f->texRot = old->texRot; f->alpha = old->alpha; f->tags = old->tags; f->ntags = old->ntags; f->btn = old->btn; f->bst = old->bst; f->an = old->an; if (f->an) { animObjDel(old); animObjAdd(f); } old->an = NULL; }
+    if (old && old->kind == OK_F3D && old->vid) vidMove(old, f);
     f->parent = m->id; is_add(setOf(&kids, m->id, 1), fid);
     obj_set(f); return f;
 }
@@ -508,6 +509,7 @@ static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double
         char fcb[8]; strcpy(fcb, fc);
         faceNew(no, k, fcb, of);
     }
+    if (old && old->vid && old->vid->worn) { vidMove(old, no); vidFaces(no); }   /* 입힌 동영상은 다시 만들어도 그대로 (판의 동영상은 끝) */
     redraw(); if (!old) born(no, c);
     return no;
 }

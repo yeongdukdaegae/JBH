@@ -1,3 +1,19 @@
+0.10.11
+Added
+- Video player through dis. and oje. too — dis.setVideoPlayer is the same as can. · oje.setVideoPlayer([x, y, z], [width, height], "id", "video", start ms, end ms, volume) is a video panel standing in 3D space
+- Video on one face of a 3D object (or on the whole model) — oje.setVideoPlayer("tv_5", "video", start ms, end ms, volume)
+- Hue, saturation and brightness of an object — setObjHue("id", angle) · setObjSat("id", factor) · setObjBright("id", factor) in dis. and oje. · "set" at the end sets that value · gradual with for ms · textures and videos change too
+- 2D axis of rotation — dis.setObjPivot("id", [x, y]) · turns around a point measured in px from the middle (doors, clock hands …) · the centre of mass stays
+Improved
+- Dev. explorer: the connector lines run unbroken down to the next sibling and are clearer
+Fixed
+- Sound cut out when an mp3 longer than 20 seconds looped or started from the middle (worse for longer songs)
+- Sound files whose extension does not match (a wav · ogg named .mp3) are read by their content · for m4a the reason is shown
+- In HTML · APK, an .avi video started ahead by the time passed since the program was opened
+- The Emulator tab looked different from fullscreen — the tab is now the fullscreen picture scaled down · dis.displayX · displayY and px sizes are the same in both
+- dis.displayX · displayY read right after dis.setDisplay() gave 1280 · 720 instead of the real screen
+- dis.setObjNudge had no effect on the picture of a textured 2D object
+
 0.10.10
 Added
 - optix now works with DisPlayer (2D) — with Use optix call opx; the commands opx.setLight([x, y], strength, "#colour"(, [dx, dy] or "id", angle)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights work in 2D · all other opx commands are accepted in 2D and do nothing · obJector is not needed for 2D only

@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use Magellan call mag;
+
+// displayX · Y 를 바로 읽어도 창이 열린 뒤와 같아야 함 · 텍스처를 입혀도 setObjNudge 가 그림에 적용돼야 함
+run{
+    dis.setDisplay();
+    dis.setDisplayColor("#000000");
+    dis.setupObject();
+    print("first %dis.displayX% %dis.displayY%");
+    mag.importFile("t.png") save as ("t");
+    dis.setObject([0, 0], "a", [dis.displayX / 4, dis.displayY / 4], "#ffffff");
+    mag.setObjTexture("a", "t", [0, 0], [8, 8]);
+    dis.setObjNudge("a", "bottom");
+    jaw.wait(800);
+    print("later %dis.displayX% %dis.displayY%");
+}

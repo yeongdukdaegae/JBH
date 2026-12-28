@@ -23,6 +23,7 @@
 //   dis.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 아래로 가라앉음 · 0 = 그대로 · 가라앉으면 충돌체 (바닥 · 벽) 위에 머물러 면을 따라 흐름
 //   dis.setFogWind([x, y]);   모든 2D 안개를 미는 바람 (단위/초)
 //   dis.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        dis.clearFog();   2D 안개를 모두 바로 지움
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time 등 — can.setVideoPlayer 와 같은 값 · 같은 뜻 (Canvas 없이도 됨 · 값의 설명은 Canvas 의 「동영상」)
 //   dis.setFullscreen(bit); 전체 화면 켜기 · 끄기 (테두리 없는 전체 화면 · 처음 false · 실행할 때 --fullscreen 과 같음 · HTML 은 키 · 누르기 직후에만 브라우저가 허락) · oje.setFullscreen 도 같음
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 색 보정 — 밝기 · 대비 · 채도 (1 = 그대로 · 0 ~ 4 · 채도 0 = 흑백)
 //   dis.setWarmth(0.5); 색온도 (−1 파랗게 ~ 1 따뜻하게 · 0 = 그대로) · dis.setGamma(1.2); 감마 (0.2 ~ 5 · 1 = 그대로)
@@ -65,6 +66,11 @@
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                투명도 — 0 = 안 보임 · 255 = 불투명 (기본) · 범위 밖은 0 · 255 로 맞춤
 //   dis.setObjColor("id", 색);    색 바꾸기 (obj.id.Color = 색; 과 같음)
+//   dis.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   dis.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   dis.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   dis.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   dis.setObjSat("id", 0) for 500;   서서히 흑백으로
 //   dis.setObjOverlay("id", 색, 0 ~ 255);
 //                                오브젝트 모양 그대로 그 색을 덧씌움 — 0 = 없음 · 255 = 그 색으로 완전히 덮음 (텍스쳐는 불투명한 곳만 · 글자는 글자 모양만)
 //                                · 원래 색 · 텍스쳐는 그대로 (오버레이를 0 으로 하면 원래대로) · 오브젝트 투명도가 낮으면 오버레이도 그만큼 옅어짐
@@ -118,6 +124,11 @@
 //                                오브젝트(사각형 · 원 · 다각형 · 이미지 · 글자)의 위치 기준점(피벗) — 방식은 setTextNudge 와 같음
 //                                · "left" 면 위치 = 왼쪽 끝 → setObjScale 로 가로를 줄여도 왼쪽 끝은 그대로 (체력바 등)
 //                                · 회전은 지금처럼 가운데 기준 · 콜라이더 · 트리거 위치는 그대로 (위치 + 오프셋)
+//   dis.setObjPivot("id", [x, y]);
+//                                돌릴 때의 회전축 — [x, y] = 오브젝트 가운데에서 잰 px (돌리기 전 모양 기준) · [0, 0] = 가운데로 되돌림
+//                                · 예) 가로 100 짜리 문을 왼쪽 끝 경첩으로: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · rotateObj · 서서히 돌리기에 모두 적용 · 자식과 묶인 오브젝트도 같은 축으로 같이 돎 · 정해도 지금 자리와 각도는 바뀌지 않음
+//                                · 돌면 위치(Xpos · Ypos)도 바뀜 · 크기를 바꿔도 축까지의 px 는 그대로 · 물리의 무게 중심(col.setCenter)은 바뀌지 않음
 //   dis.nudgeObj("id", [왼쪽, 위], x간격, y간격);
 //                                화면 가장자리에 붙임 — [왼쪽, 위] 는 bit 행렬
 //                                [true, true] 왼쪽 위 · [false, true] 오른쪽 위
@@ -221,7 +232,7 @@
 //                                · var private 변수는 복제한 순간 원본의 값을 이어받고 그 뒤로 따로 · 복제본에서만 도는 코드 = run belongObj("원본") isCloned { ... }
 //
 // ── 변수 (읽기 전용, 별칭에 따라 이름이 바뀜) ──
-//   dis.displayX                 디스플레이 가로 크기 (화면 단위)
+//   dis.displayX                 디스플레이 가로 크기 (화면 단위) · Emulator 탭에서도 전체화면과 같은 값
 //   dis.displayY                 디스플레이 세로 크기 (화면 단위, 위쪽 여백 제외)
 //                                setDisplay() 전에는 0 · 창 크기가 바뀌면 같이 바뀜
 //   dis.idWidthmode              bit — 가로 모드(가로 ≥ 세로)면 1, 세로 모드면 0 (화면을 돌리면 바뀜)

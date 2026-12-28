@@ -258,6 +258,7 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.11**: video also through `dis.` · `oje.` — `oje.setVideoPlayer([x, y, z], [width, height], "id", "v", start ms, end ms, volume);` = panel in 3D space · `oje.setVideoPlayer("tv_5", "v", start ms, end ms, volume);` = on a face (or model; controlled by the face id · `videoOff` takes only the video off) · hue, saturation and brightness of an object: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` too · `"set"` at the end = absolute value · `for ms`) · 2D axis of rotation: `dis.setObjPivot("id", [-50, 0]);` = turns around a point in px from the middle (`[0, 0]` = middle · the centre of mass stays)
 - **0.10.10**: `i++;` `i--;` `++i;` `--i;` only as their own statement (never inside a value) · video `mag.importFile("a.mp4") save as ("v");` → `can.setVideoPlayer([x, y], [w, h], "id", "v", start ms, end ms (0 = to the end), volume 0~255, "hold"|"off"|"loop");` · `can.videoOff/videoPause/videoSeek/videoVol/videoLoop` · `can.video.id.time/length/done` · optix in 2D too (`opx.setLight([x, y], strength, "#color")` · `setSpark` · `setObjGlow` · `setBloom` …) · afterimage `opx.setObjAfI("id", true, 0.6, 0.4, 40);` (strength · seconds · spacing in pixels · 2D · 3D) · runs only for clones `run belongObj("id") isCloned { … }` · `var private` of a clone starts from the original's value at the moment of cloning.
 - **0.10.9**: bone IK (`oje.setBoneIK("id", "Hand_R", [x, y, z]) for 200;` · third value can be an object id, fourth = how many bones bend · `oje.setIKBend("id", "Foot_L", [0, 0, 1]);` · `oje.setFootIK("id", ["Foot_L", "Foot_R"], 0.5);` · `oje.isIKReached("id", "Hand_R")`) · keyframes on glTF bones (`"hero.Head"` as a KefRame part · `kef.setPointMovement` type 5 = where a hand or foot goes · `oje.playModelAnim("id", "", 0);` = rest pose) · screen effects (`oje.setAntiAliasing(2);` · `oje.setFocus("hero", 1);` · `oje.setMotionBlur(0.5);` · `opx.setGodRay(1);`).
 - **0.10.8**: glTF characters with bones — `oje.playModelAnim("id", "Run", 1) for 200;` (blends over) · `oje.stopModelAnim("id");` · `oje.setModelAnimSpeed("id", 1.5);` · `oje.setAnimLayer("id", "Spine", "Shoot");` · `oje.setBoneChild("id", "Hand_R") as ("sword");` · `oje.setBoneLook("id", "Head", [x, y, z]);` · `obj.id.anim` · `obj.id.animEnd` (example `examples/walker`) · shadows — `opx.setShadowLevel(3);` (1 to 3: three maps by distance, spreading edges) · `opx.setLightShadow(1);` (the 4 nearest point or cone lights) · lock a reviewed project with `jdh lock` · `jdh verify` (run · build refuse after any change · `py.exec` · `js.exec` are blocked while locked) · water look (`tra.setQuality(3);` · `tra.setWaterPattern("sea", 1, 2, 1);` · `tra.isColSoaked("id")`) · shader files (`oje.setShader("shaders/gray.glsl");`) · notifications (`jaw.setAlert("text");` · `jaw.setAlert("text") for ms;` · `jaw.clearAlert();`) · computer input control after permission (`jaw.getInputPermit();` · `jaw.compClick("ctrl, a");` · `jaw.moveCs([x, y]) for 500;` · EXE only).
@@ -701,6 +702,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   dis.setFogRise("fog id", strength);   + rises (smoke · steam) · − sinks · 0 = neither · sinking fog rests on colliders (floors · walls) and flows along them
 //   dis.setFogWind([x, y]);   wind pushing all 2D fog (units/s)
 //   dis.offFog("fog id");   stop puffing (blobs already out fade over their life)        dis.clearFog();   remove all 2D fog at once
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time … — same values and meaning as can.setVideoPlayer (works without Canvas · values explained under "Video" in Canvas)
 //   dis.setFullscreen(bit); turn fullscreen on · off (borderless · default false · same as --fullscreen at launch · HTML: the browser allows it only right after a key press or click) · oje.setFullscreen is the same
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); colour grading — brightness · contrast · saturation (1 = unchanged · 0 ~ 4 · saturation 0 = greyscale)
 //   dis.setWarmth(0.5); colour temperature (−1 cooler ~ 1 warmer · 0 = unchanged) · dis.setGamma(1.2); gamma (0.2 ~ 5 · 1 = unchanged)
@@ -743,6 +745,11 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                opacity — 0 = invisible · 255 = opaque (default) · values outside are clamped to 0 · 255
 //   dis.setObjColor("id", color); change the color (same as obj.id.Color = color;)
+//   dis.setObjHue("id", value);   turns the hue by an angle (120 = red → green) · with "set" the hue becomes that angle (0 red · 120 green · 240 blue)
+//   dis.setObjSat("id", value);   saturation — 1 = unchanged · 0 = greyscale · 0 ~ 4 · with "set" the saturation becomes that value (0 ~ 1)
+//   dis.setObjBright("id", value);   brightness (value) — 1 = unchanged · 0 = black · 0 ~ 4 · with "set" the brightness becomes that value (0 ~ 1)
+//   dis.setObjSat("id", value, "set");   mode = "mul" (default · always counted from the original colour, so 1 — or 0 for hue — brings it back) · "set" (to that value) · the three work together · plain colours, text, textures and videos all change · overlay and glow colours do not
+//   dis.setObjSat("id", 0) for 500;   fades to greyscale
 //   dis.setObjOverlay("id", color, 0 ~ 255);
 //                                lay that color over the object in its own shape — 0 = none · 255 = fully covered (textures: opaque parts only · text: the glyphs)
 //                                · the original color · texture stay (overlay 0 = back to normal) · a lower object opacity fades the overlay too
@@ -796,6 +803,11 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                any object's (box · circle · polygon · image · text) position anchor (pivot) — works like setTextNudge
 //                                · with "left" the position is the left end → shrinking the width with setObjScale keeps the left end put (HP bars …)
 //                                · rotation still turns around the middle · collider · trigger positions stay as they were (position + offset)
+//   dis.setObjPivot("id", [x, y]);
+//                                Axis of rotation — [x, y] = px measured from the middle of the object (shape before rotation) · [0, 0] = back to the middle
+//                                · e.g. a door 100 wide hinged at its left end: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · applies to rotateObj, instant or gradual · children and linked objects turn around the same axis · setting it does not change the current position or angle
+//                                · turning changes the position (Xpos · Ypos) too · the px to the axis stay the same when the size changes · the centre of mass (col.setCenter) does not change
 //   dis.nudgeObj("id", [left, up], x gap, y gap);
 //                                snap to a screen edge — [left, up] is a bit matrix
 //                                [true, true] top left · [false, true] top right
@@ -899,7 +911,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · var private variables take the original's value at the moment of cloning, then change on their own · code only for clones = run belongObj("source") isCloned { ... }
 //
 // ── Variables (read-only; names follow your alias) ──
-//   dis.displayX                 display width (screen units)
+//   dis.displayX                 display width (screen units) · same value in the Emulator tab as in fullscreen
 //   dis.displayY                 display height (screen units, without the top margin)
 //                                0 before setDisplay() · follows window resizes
 //   dis.idWidthmode              bit — 1 in landscape (width ≥ height), 0 in portrait (changes when the screen turns)
@@ -970,6 +982,18 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · front (id_1) = the side from which point 1 is bottom-left and point 2 top-right · textures sit upright on that side (upside down if point 1 is higher)
 //                                · different y = a standing panel (width = (x1, z1) → (x2, z2)) · same y = a lying panel · two [x, y] = the old form (on XY · Z is 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", color);   a standing panel with 3 or 4 corners (same form as dis.setObjPlg · on XY · two-sided)
+//   oje.setVideoPlayer([x, y, z], [width, height], "id", "intro", start ms, end ms, volume);   a video panel standing in 3D space — centre [x, y, z] · size [width, height] · front = +Z · visible from both sides · shows the video's own colours without light or shade (to make it take light: opx.setObjGlow("id", -1, true))
+//                                  · moves, turns and is clicked like any 3D object (rotateObj · setModelPos · jook …) · faces "id_1" front · "id_2" back
+//   oje.setVideoPlayer("tv_5", "intro", start ms, end ms, volume);   puts a video on one face of an object — e.g. the front of a cube "tv_5" · a model id ("tv") covers all faces
+//                                  · the face id is the video id: oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff, or ending with "off", takes off only the video and keeps the object
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", start ms, end ms, volume);   a video on the screen (UI) — same as can.setVideoPlayer · [w, h] may be left out
+//                                  · control and values are the same as can.: oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · the last value is "hold" (default) · "off" · "loop"
+//   oje.setObjHue("id", value);   turns the hue by an angle (120 = red → green) · with "set" the hue becomes that angle (0 red · 120 green · 240 blue)
+//   oje.setObjSat("id", value);   saturation — 1 = unchanged · 0 = greyscale · 0 ~ 4 · with "set" the saturation becomes that value (0 ~ 1)
+//   oje.setObjBright("id", value);   brightness (value) — 1 = unchanged · 0 = black · 0 ~ 4 · with "set" the brightness becomes that value (0 ~ 1)
+//   oje.setObjSat("id", value, "set");   mode = "mul" (default · always counted from the original colour, so 1 — or 0 for hue — brings it back) · "set" (to that value) · the three work together · plain colours, text, textures and videos all change · overlay and glow colours do not
+//   oje.setObjSat("id", 0) for 500;   fades to greyscale
+//     in 3D a model id = every face · a face id ("box_5") = that face only · not for terrain (Terra) or gas
 //   oje.setMesh([x, y, z], [size x, y, z], "id", vertices, faces, color);
 //                                your own shape — vertices = [[x, y, z], …] · faces = [[three or four numbers], …] (counterclockwise seen from outside · numbers from 1)
 //                                · one "id_k" per face · e.g. an octahedron
@@ -1308,6 +1332,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   can.videoLoop("id", bit);    1 = repeat · 0 = stop repeating (1 on a finished video starts it again)
 //   can.video.id.time            current time in ms (int) · can.video.id.length = full length in ms (int)
 //   can.video.id.done            1 when it has ended (bit) · also 1 after it disappeared by "off" or was removed
+//   also works as dis. and oje. (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = panel in 3D space · oje.setVideoPlayer("face id", "intro", …) = on a face
 //                                · files: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — for every platform use .mp4 with H.264 + AAC
 //                                · Windows: formats this PC can decode (Media Foundation) · HTML · APK: formats the browser can decode · Linux · macOS: the ffmpeg program must be installed
 //                                · .avi with MJPEG (the Recorder's AVI) is decoded directly on every platform

@@ -365,6 +365,7 @@ static int gfxCallInner(Node *c, Env *env) {
         int want = T_ == M_DIS ? (c->oje ? 8 : (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")) ? 0 : 4) :   /* 화면 전체 명령 (색 · vsync · 해상도 · 프레임 기다리기) 은 오브젝트를 만들지 않아 3D 장면에서도 dis. 로 씀 */ (T_ == M_COL || T_ == M_CAM) ? 4 : (T_ == M_BOX || T_ == M_YUN || T_ == M_FLW || T_ == M_TRA) ? 8 : 0;
         if (want && (*skf(SCN) & 12) && (*skf(SCN) & 12) != want) sceneKind(c, want);
     }
+    if (T_ == M_DIS && (!strncmp(n, "video", 5) || IS("setVideoPlayer"))) { int r = vidCall(c, env); if (r >= 0) return r; }   /* 동영상 (g03d) */
     if (c->oje || (T_ == M_DIS && (*skf(SCN) & 12) == 8 && (IS("setDisplayColor") || IS("setVsync") || IS("setFullscreen") || IS("setResol") || IS("waitF")))) { int r = ojeCall(c, env, n); if (r != -999) return r; }   /* 3D 장면의 dis. 화면 명령 = oje. 와 같게 */
     if (T_ == M_DIS && !c->oje && IS("setPoint")) return kefDisPoint(c, env);   /* (KefRame) 2D 포인트 */
     if (T_ == M_MAG) {
@@ -779,7 +780,7 @@ static int gfxCallInner(Node *c, Env *env) {
         #define SY(y) (by1 - (y))
         for (int i = 0; i < nl; i++) {
             Obj *o = L[i]; double px = o->pos[0], py = o->pos[1], sw = fabs(o->scale[0]), sh = fabs(o->scale[1]), deg = o->angle, al = o->alpha < 0 ? 1 : o->alpha / 255.0;
-            char fill[40]; snprintf(fill, sizeof fill, "fill=\"%s\"", o->color[0] ? o->color : "#ffffff");
+            char fill[40]; char oc_[8]; snprintf(oc_, sizeof oc_, "%s", o->color[0] ? o->color : "#ffffff"); if (o->caOn) { double v_[3]; hexRgb(oc_, v_); rd_adj_rgb(o, v_); rgbHex(v_, oc_); } snprintf(fill, sizeof fill, "fill=\"%s\"", oc_);
             char op[40] = ""; if (al < 1) snprintf(op, sizeof op, " fill-opacity=\"%.3g\"", al);
             int lines = 1; if (o->kind == OK_TEXT) for (const char *q = o->text; *q; q++) if (*q == '\n') lines++;
             if (o->kind == OK_TEXT) { double fs = fabs(o->size); sh = fs * 1.2 * lines; int mx = 0, cur = 0; for (const char *q = o->text; ; q++) { if (!*q || *q == '\n') { if (cur > mx) mx = cur; cur = 0; if (!*q) break; } else if (((unsigned char)*q & 0xC0) != 0x80) cur += ((unsigned char)*q >= 0xE0) ? 2 : 1; } sw = mx * fs * 0.5; }
@@ -862,6 +863,15 @@ static int gfxCallInner(Node *c, Env *env) {
         if (ms > 0) { double to[3]; hexRgb(cl, to); return tween(o, 5, to, 3, ms, env, c); }
         if (strcmp(o->color, cl)) { strcpy(o->color, cl); redraw(); }
         return S_OK;
+    }
+    if (IS("setObjHue") || IS("setObjSat") || IS("setObjBright")) {   /* ("id", 값(, "mul" | "set")) — "mul" = 원래 색 기준 (색조는 더할 각도 · 채도 · 명도는 배율) · "set" = 그 값으로 */
+        int k = IS("setObjHue") ? 0 : IS("setObjSat") ? 1 : 2, set = 0; Obj *o = objOf(idArg(c, 0, env), c); double v = numArg(c->args.v[1], env);
+        if (c->args.n > 2) { char *m = strArg(c->args.v[2], env); set = !strcmp(m, "set"); if (!set && strcmp(m, "mul")) RT(c->args.v[2], "%s 의 방식은 \"mul\" (원래 색 기준) · \"set\" (그 값으로) 입니다 (받은 값: \"%s\")", n, m); free(m); }
+        if (o->ter || o->gas) RT(c->args.v[0], "%s 은(는) 지형 · 기체에는 쓸 수 없습니다 ('%s')", n, o->id);
+        double hi = set ? 1 : 4; if (!isfinite(v) || (k && (v < 0 || v > hi))) { char *s = fmt_any(v_num(v)); if (!k) RT(c->args.v[1], "색조는 각도 (수) 입니다 (받은 값: %s)", s); RT(c->args.v[1], "%s는 \"%s\" 에서 0 ~ %d 입니다 (받은 값: %s)", k == 1 ? "채도" : "명도", set ? "set" : "mul", (int)hi, s); }
+        double ms = tweenMs(c, env); if (ms > 0) { double to[2] = {v, set}; return tween(o, 10 + k, to, 2, ms, env, c); }
+        Tw *pw = twOf(o, 10 + k); if (pw) twEnd(pw);
+        if (!k) v = fmod(v, 360); caPut(o, k, v, set); redraw(); return S_OK;
     }
     if (IS("setObjOverlay")) {
         Obj *o = objOf(idArg(c, 0, env), c); char cl[8]; colorArg(c->args.v[1], env, cl);
@@ -955,7 +965,7 @@ static int gfxCallInner(Node *c, Env *env) {
         camName(id, c);
         if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
         if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
-        Obj *o = obj_new(id, s->kind); *o = *s; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL; o->vid = NULL; o->clo = s->clo ? s->clo : s->id; o->afi = NULL; if (s->afi) { double af[3]; rd_afi_get(s, af); rd_afi_set(o, af[0], af[1], (int)af[2]); }
+        Obj *o = obj_new(id, s->kind); *o = *s; o->caTw = 0; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL; o->vid = NULL; o->clo = s->clo ? s->clo : s->id; o->afi = NULL; if (s->afi) { double af[3]; rd_afi_get(s, af); rd_afi_set(o, af[0], af[1], (int)af[2]); }
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
@@ -970,9 +980,11 @@ static int gfxCallInner(Node *c, Env *env) {
             for (int k = 0; k < s->m3->nf; k++) {
                 char *t = jb_fmt("%s_%d", id, k + 1); o->m3->fids[k] = jb_in(t); free(t);
                 Obj *sf = obj_get(s->m3->fids[k]); Obj *f = faceNew(o, k, sf ? sf->color : s->color, NULL);
-                if (sf) { f->hasTex = sf->hasTex; f->tex = sf->tex; f->texRot = sf->texRot; f->alpha = sf->alpha; if (sf->ntags) { f->tags = jb_alloc(sizeof(char*) * sf->ntags); f->ntags = sf->ntags; memcpy((void *)f->tags, sf->tags, sizeof(char*) * sf->ntags); } }
+                if (sf && sf->vid) { vidDup(sf, f); vidFaces(f); }
+                if (sf) { f->hasTex = sf->hasTex; f->tex = sf->tex; f->texRot = sf->texRot; f->alpha = sf->alpha; caCopy(f, sf); if (sf->ntags) { f->tags = jb_alloc(sizeof(char*) * sf->ntags); f->ntags = sf->ntags; memcpy((void *)f->tags, sf->tags, sizeof(char*) * sf->ntags); } }
             }
         }
+        if (o->vid) vidFaces(o);
         redraw();
         if (o->hasCol) physKick(o);
         Inst **made = jb_alloc(sizeof(Inst*) * (s->ninsts + 1)); int nm = 0;
@@ -1084,6 +1096,12 @@ static int gfxCallInner(Node *c, Env *env) {
         if (o->hasNud && o->nud[0] == nx && o->nud[1] == ny) return S_OK;
         if (nx || ny) { o->hasNud = 1; o->nud[0] = nx; o->nud[1] = ny; } else o->hasNud = 0;
         if (o->hasCol) physKick(o); redraw(); return S_OK;
+    }
+    if (IS("setObjPivot")) {   /* 회전축 — [x, y] = 오브젝트 가운데에서 잰 자리 (돌리기 전 · px) · [0, 0] = 가운데로 되돌림 · 지금 자리와 각도는 그대로 */
+        Obj *o = objOf(idArg(c, 0, env), c); double v[2]; mat12(c->args.v[1], env, v);
+        if (o->kind == OK_M3D || o->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델이라 setObjPivot 을 쓸 수 없습니다 (2D 오브젝트만 · 3D 는 KefRame 의 피벗이나 jook.setCenter)", o->id);
+        if (!isfinite(v[0]) || !isfinite(v[1])) RT(c->args.v[1], "회전축 위치가 수가 아닙니다");
+        o->hasPiv = v[0] != 0 || v[1] != 0; o->piv[0] = v[0]; o->piv[1] = v[1]; return S_OK;
     }
     if (IS("nudgeObj")) {
         Obj *o = objOf(idArg(c, 0, env), c); double side[2]; mat12(c->args.v[1], env, side); double gx = numArg(c->args.v[2], env), gy = numArg(c->args.v[3], env);

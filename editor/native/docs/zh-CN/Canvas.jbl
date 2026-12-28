@@ -84,6 +84,7 @@
 //   can.videoLoop("id", bit);    1 = 循环 · 0 = 关闭循环 (对已结束的视频写 1 则从头播放)
 //   can.video.id.time            当前时刻 ms (int) · can.video.id.length = 视频总长 ms (int)
 //   can.video.id.done            结束后为 1 (bit) · 因 "off" 消失或删除后也是 1
+//   也可用 dis. · oje. (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = 3D 空间的面板 · oje.setVideoPlayer("面 id", "intro", …) = 贴到面上
 //                                · 文件: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — 要在各平台都能播放请用 H.264 + AAC 的 .mp4
 //                                · Windows: 本机能解码的格式 (Media Foundation) · HTML · APK: 浏览器能解码的格式 · Linux · Mac: 需要安装 ffmpeg 程序
 //                                · MJPEG 的 .avi (Recorder 的 AVI) 在所有版本都可直接播放
