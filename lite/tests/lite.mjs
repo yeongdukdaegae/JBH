@@ -84,6 +84,9 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   ok(!blank(a),'Lite polygon texture: 4-corner warp '+a);ok(!blank(b),'Lite polygon texture: triangle inside '+b);
   ok(c[0]+c[1]+c[2]<=30,'Lite polygon texture: outside triangle clipped '+c);ok(d[0]>=150,'Lite rotateTexture 90: top-left '+d);
   await pg.screenshot({path:(process.env.SHOT_DIR||'/tmp')+'/lite-plgtex.png'});
+  // 텍스쳐를 입힌 오브젝트의 기준점 (setObjNudge "bottom" = 아래 변이 위치)
+  await runMain('NudTex','Use jawbreaker call jaw;\nUse DisPlayer call dis;\nUse Magellan call mag;\nrun {\n  dis.setDisplay();\n  dis.setDisplayColor("#000000");\n  dis.setupObject();\n  mag.importFile("grid.png") save as ("g");\n  dis.setObject([0, 0], "a", [200, 200], "#ffffff");\n  mag.setObjTexture("a", "g", [0, 0], [4, 4]);\n  dis.setObjNudge("a", "bottom");\n}\n',{'grid.png':png});
+  await pg.waitForTimeout(300);{const u=await PX(0,150),w=await PX(0,-50);ok(!blank(u)&&blank(w),'Lite setObjNudge on a texture '+u+' / '+w);}
   await pg.setViewportSize({width:1100,height:800});
   // 3D (obJector · YunMint · jook) · 회전 물리 · 머티리얼 · moveEase · setPanel · 시간대 · 글자 입력 — Lite 에도 있음 · EXE (CI) 와 같은 줄
   const fx=f=>fs.readFileSync(ROOT+'/tests/fixtures/'+f,'utf8');
