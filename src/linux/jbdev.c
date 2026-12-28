@@ -39,7 +39,7 @@ static int WL, WLQUIT; static void wlPresent(void); static void wlFbMake(int w, 
 /* 플러그인 (jbdev_plug.c 가 채움) */
 static char JDHBIN[4096];   /* jdh 실행 파일 (main 이 찾음) */
 static int CVDOC, LEFTSEL = -1, PTHEME = -1, THEMEFIRE, SIDEMAXL;   /* SIDEMAXL = 사이드바 전체화면 (1 편집기 · 2 + 프로젝트 · 로그) */
-static int plRightW(void); static void natSync(void); static void plSpawnFds(fd_set *rs, int *mx); static void plSpawnRead(fd_set *rs); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
+static int plRightW(void); static void natSync(void); static void plSpawnFds(fd_set *rs, int *mx); static void plSpawnRead(fd_set *rs); static int plSpawnAny(void); static void paintRight(void); static void cvStripIcons(void); static void cvPaintPanel(void); static void cvPaintTabNow(void); static void plButtonsPaint(int *bx, int by, int bh);
 static void plFire(int ev, const char *arg); static void plRunEnvApply(void); static void plAcAppend(void); static void plDocsTree(int *root); static int plCmdRun(int c); static int menuHidden(int cmd);
 static void plMenuCmds(void); static void plMenuPopup(void); static void plAskDone(const char *t); static void plMenuSettings(void); static void plMenuThemes(void); static void plSettingsWrite(FILE *f); static void plSettingsRead(const char *ln); static int plHasCmds(void);
 
@@ -1955,6 +1955,7 @@ int main(int argc, char **argv) {
         if (LINTPID && nowMs() - LINTSTART > 10000) { kill(LINTPID, SIGKILL); lintDone(1); }   /* 10 초 넘으면 버림 */
         double left = blinkAt + 530 - nowMs(); if (LINTDUE && LINTDUE - nowMs() < left) left = LINTDUE - nowMs(); if (ASAT && AUTOSAVE && ASAT - nowMs() < left) left = ASAT - nowMs(); { double tl = plTimerLeft(); if (tl < left) left = tl; } if (WL) { double tl = wlTimerLeft(); if (tl < left) left = tl; } if (left < 0) left = 0;
         fd_set rs; FD_ZERO(&rs); FD_SET(fd, &rs); int mx = fd; if (RUNFD >= 0) { FD_SET(RUNFD, &rs); if (RUNFD > mx) mx = RUNFD; } if (LINTFD >= 0) { FD_SET(LINTFD, &rs); if (LINTFD > mx) mx = LINTFD; } plSpawnFds(&rs, &mx);
+        if (plSpawnAny() && left > 50) left = 50;
         struct timeval tv = { (long)(left / 1000), (long)((long)left % 1000) * 1000 };
         if (WL) { while (wdPrepareRead(WD) != 0) wdDispatchPending(WD); flush(); wdFlush(WD); }
         else if (XPending(dpy)) continue;
@@ -1962,7 +1963,7 @@ int main(int argc, char **argv) {
         if (WL) { if (r > 0 && FD_ISSET(fd, &rs)) wdReadEvents(WD); else wdCancelRead(WD); wlTimerRun(); }
         if (r > 0 && RUNFD >= 0 && FD_ISSET(RUNFD, &rs)) runRead();
         if (r > 0 && LINTFD >= 0 && FD_ISSET(LINTFD, &rs)) lintRead();
-        if (r > 0) plSpawnRead(&rs);
+        plSpawnRead(r > 0 ? &rs : NULL);
         plTimerRun();
         if (r == 0 && CURD >= 0 && !CVDOC && nowMs() - blinkAt >= 529) { BLINK = !BLINK; blinkAt = nowMs(); redrawLines(lineOf(CUR), lineOf(CUR)); }
     }

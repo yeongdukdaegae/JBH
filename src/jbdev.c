@@ -5000,8 +5000,15 @@ static DWORD WINAPI spThread(LPVOID a) {
     p->job = CreateJobObjectW(NULL, NULL); { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(p->job, JobObjectExtendedLimitInformation, &li, sizeof li); }
     if (CreateProcessW(NULL, p->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, p->cwd[0] ? p->cwd : NULL, &si, &pi)) {
         AssignProcessToJobObject(p->job, pi.hProcess); p->proc = pi.hProcess; ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(wr); wr = NULL;
-        char b[4096]; DWORD n; while (ReadFile(rd, b, sizeof b, &n, NULL) && n) { if (p->n + n > 65536) { DWORD keep = 65536 - n; memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } memcpy(p->out + p->n, b, n); p->n += n; }
-        WaitForSingleObject(pi.hProcess, INFINITE); DWORD c = 1; GetExitCodeProcess(pi.hProcess, &c); p->code = (int)c;
+        char b[4096]; DWORD n;
+        for (;;) {   /* 프로그램이 끝나면 끝 — 그 프로그램이 띄운 것 (git 로그인 때의 브라우저 등) 이 출력 관을 물려받아 열어 두어도 기다리지 않음 */
+            int dead = WaitForSingleObject(pi.hProcess, 0) == WAIT_OBJECT_0; DWORD av = 0; if (!PeekNamedPipe(rd, NULL, 0, NULL, &av, NULL)) { WaitForSingleObject(pi.hProcess, INFINITE); break; }
+            if (!av) { if (dead) break; WaitForSingleObject(pi.hProcess, 20); continue; }
+            if (!ReadFile(rd, b, av < sizeof b ? av : sizeof b, &n, NULL) || !n) { WaitForSingleObject(pi.hProcess, INFINITE); break; }
+            if (p->n + n > 65536) { DWORD keep = 65536 - n; memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } memcpy(p->out + p->n, b, n); p->n += n;
+        }
+        DWORD c = 1; GetExitCodeProcess(pi.hProcess, &c); p->code = (int)c;
+        if (p->code != -2) { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); SetInformationJobObject(p->job, JobObjectExtendedLimitInformation, &li, sizeof li); }   /* 스스로 끝남 — 남은 것 (브라우저) 은 같이 닫지 않음 */
     }
     if (wr) CloseHandle(wr); CloseHandle(rd); p->out[p->n] = 0; p->done = 1; return 0;
 }
@@ -5017,6 +5024,7 @@ static int uSpawnW(const char *const *argv, const char *cwd, JdhSpawnFn fn, void
     WSp *p = &WSP[k]; ZeroMemory(p, sizeof *p); p->out = malloc(65536 + 1); if (!p->out) return 0; size_t L = 0;
     for (int a = 0; argv[a]; a++) { wchar_t *w = u8w(argv[a]); int q = !*w || wcspbrk(w, L" \t\""); L += (size_t)_snwprintf(p->cmd + L, 4095 - L, L"%ls%ls%ls%ls", a ? L" " : L"", q ? L"\"" : L"", w, q ? L"\"" : L""); free(w); if (L >= 4000) break; }
     if (cwd && *cwd) { wchar_t *w = u8w(cwd); wcsncpy(p->cwd, w, MAX_PATH - 1); free(w); }
+    AllowSetForegroundWindow(ASFW_ANY);   /* 띄운 프로그램의 창 (git 로그인 등) 이 Dev. 뒤에 숨지 않게 */
     p->fn = fn; p->ud = ud; p->used = 1; HANDLE t = CreateThread(NULL, 0, spThread, p, 0, NULL); if (!t) { free(p->out); p->used = 0; return 0; } CloseHandle(t);
     if (!WSPTM) WSPTM = SetTimer(NULL, 0, 50, spPoll); return k + 1;
 }

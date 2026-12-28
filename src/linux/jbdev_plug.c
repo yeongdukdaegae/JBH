@@ -381,21 +381,22 @@ static uintptr_t phCvNative(int id, int x, int y, int w, int h) {
     if (!c->nat) { c->nat = XCreateSimpleWindow(dpy, win, 0, 0, 16, 16, 0, 0, 0); if (!c->nat) return 0; XSelectInput(dpy, c->nat, 0); }
     c->nx = x; c->ny = y; c->nw = w; c->nh = h; natSync(); XFlush(dpy); return (uintptr_t)c->nat;
 }
-typedef struct { pid_t pid; int fd, used; char *out; size_t n, cap; JdhSpawnFn fn; void *ud; } LSp;
+typedef struct { pid_t pid; int fd, used, dead, st; char *out; size_t n, cap; JdhSpawnFn fn; void *ud; } LSp;
 static LSp LSP[16];
 static int uSpawnL(const char *const *argv, const char *cwd, JdhSpawnFn fn, void *ud) {
     if (!argv || !argv[0]) return 0; int k = -1; for (int i = 0; i < 16; i++) if (!LSP[i].used) { k = i; break; } if (k < 0) return 0;
     int pf[2]; if (pipe(pf)) return 0; pid_t pid = fork();
     if (pid == 0) { setpgid(0, 0); int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (cwd && *cwd && chdir(cwd)) _exit(127); execvp(argv[0], (char *const *)argv); _exit(127); }
     close(pf[1]); if (pid < 0) { close(pf[0]); return 0; }
-    fcntl(pf[0], F_SETFL, O_NONBLOCK); LSP[k] = (LSp){ pid, pf[0], 1, NULL, 0, 0, fn, ud }; return k + 1;
+    fcntl(pf[0], F_SETFL, O_NONBLOCK); LSP[k] = (LSp){ pid, pf[0], 1, 0, 0, NULL, 0, 0, fn, ud }; return k + 1;
 }
 static void uSpawnKillL(int id) { if (id >= 1 && id <= 16 && LSP[id - 1].used && LSP[id - 1].pid > 0) kill(-LSP[id - 1].pid, SIGKILL); }
+static int plSpawnAny(void) { for (int i = 0; i < 16; i++) if (LSP[i].used) return 1; return 0; }
 static void plSpawnFds(fd_set *rs, int *mx) { for (int i = 0; i < 16; i++) if (LSP[i].used) { FD_SET(LSP[i].fd, rs); if (LSP[i].fd > *mx) *mx = LSP[i].fd; } }
-static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (UI 스레드) */
-    for (int i = 0; i < 16; i++) { LSp *p = &LSP[i]; if (!p->used || !FD_ISSET(p->fd, rs)) continue; char b[4096]; ssize_t n;
+static void plSpawnRead(fd_set *rs) {   /* 출력을 모으고 · 끝나면 fn (UI 스레드) · 끝난 프로그램이 띄운 것 (브라우저 등) 이 출력 관을 열어 두어도 기다리지 않음 */
+    for (int i = 0; i < 16; i++) { LSp *p = &LSP[i]; if (!p->used) continue; if (!p->dead && waitpid(p->pid, &p->st, WNOHANG) == p->pid) p->dead = 1; if (!p->dead && (!rs || !FD_ISSET(p->fd, rs))) continue; char b[4096]; ssize_t n;
         while ((n = read(p->fd, b, sizeof b)) > 0) { if (p->n + (size_t)n + 1 > p->cap) { p->cap = (p->n + (size_t)n + 1) * 2; if (p->cap > (1 << 17)) { size_t keep = 1 << 16; if (p->n > keep) { memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } p->cap = keep + (size_t)n + 4096; } p->out = xrealloc(p->out, p->cap); } memcpy(p->out + p->n, b, (size_t)n); p->n += (size_t)n; }
-        if (n == 0) { close(p->fd); int st = 0; waitpid(p->pid, &st, 0); int code = WIFEXITED(st) ? WEXITSTATUS(st) : -2; if (code == 127) code = -1;
+        if (n == 0 || p->dead) { close(p->fd); if (!p->dead) waitpid(p->pid, &p->st, 0); int st = p->st, code = WIFEXITED(st) ? WEXITSTATUS(st) : -2; if (code == 127) code = -1;
             if (p->out) p->out[p->n] = 0; JdhSpawnFn fn = p->fn; void *ud = p->ud; char *o = p->out; memset(p, 0, sizeof *p); if (fn) fn(code, o ? o : "", ud); free(o); if (CVPEND) { CVPEND = 0; paintAll(); } } }
 }
 static const char *uJdhPathL(void) { return JDHBIN; }

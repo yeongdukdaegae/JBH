@@ -173,7 +173,13 @@ void emu_ptr(int kind, double x, double y) {   /* kind 0 움직임 · 1 누름 �
     if (kind == 1 && XE.child && XE.focus) { XE.focus(XE.dpy, XE.child, 1 /* RevertToPointerRoot */, 0 /* CurrentTime */); XE.flush(XE.dpy); }
 #endif
 }
-int emu_placed(void) { return lastW >= 64 && lastH >= 64; }   /* 탭의 게임 칸 크기가 정해짐 (첫 화면을 그리기 전에는 0) */
+int emu_placed(void) {   /* 탭의 게임 칸 크기가 정해짐 (첫 화면을 그리기 전에는 0) · 맥은 끼우지 않음 */
+#if defined(_WIN32) || defined(EMU_X11)
+    return lastW >= 64 && lastH >= 64;
+#else
+    return 1;
+#endif
+}
 int emu_display(void) {   /* 끼울 탭이 있는 모니터의 SDL 번호 */
 #ifdef _WIN32
     if (!PARENT) return 0; MONITORINFO mi; mi.cbSize = sizeof mi; if (!GetMonitorInfoW(MonitorFromWindow(GetAncestor(PARENT, GA_ROOT), MONITOR_DEFAULTTONEAREST), &mi)) return 0;
