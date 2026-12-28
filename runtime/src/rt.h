@@ -30,10 +30,11 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; struct PrivSeed *seed; int nseed; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
 typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house; } Slot;   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
+typedef struct PrivSeed { struct Node *n; const char *name; int ty, dims[2]; Value v; } PrivSeed;   /* 복제본의 var private 처음 값 = 복제한 순간 원본의 값 (Tk.seed · 귀속 파일마다) */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
@@ -152,8 +153,8 @@ typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty;
 typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; int solid; double bc[3], bh[3], lo; double (*rooms)[6]; int nrooms, croom; } Cave;   /* solid = 지형 없는 바위 덩어리 (가운데 bc · 반 크기 bh 안이 바위) · lo = 덧붙인 바위의 가장 낮은 값 (−12 칸) · rooms = 큰 방 [x, y, z, rx, ry, rz] (cave.<id>.rooms) */   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
 #define OPX_MAX 64   /* optix 빛 (opx.setLight) — 점광 · 방향광 (원뿔) · 동굴 바위에 그림자 */
-typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
-typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
+typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; int sc; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
+typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; int sc; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
 #define SPARK_MAX 512
 /* dis/oje.setParticle — 한 번에 뿌리는 입자 (위치 · 속도 · 남은 수명 · 크기 · 색 · 텍스쳐 칸) · 그리기 쪽이 프레임마다 움직임 */
 typedef struct { float p[3], v[3], age, life, s[2], uv[4]; unsigned char c[3], dim, grav, col; void *img; } Ptc;
@@ -171,6 +172,7 @@ void gfx_fog_step(int dim, double dt);   /* 안개 뿜기 · 움직이기 (그�
 double gfx_fog_inside(const double *eye, float *rgb);   /* 카메라가 안개 덩어리 안 → 덮는 진하기 0~1 (색 rgb 0~255) */
 void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
+extern OpxSpark SPK2[SPARK_MAX]; extern int nSPK2; extern OpxL OPX2[OPX_MAX]; extern int nOPX2; int *opx2f(int sc); void rd_afi_set(struct Obj *o, double str, double sec, int gap); int gfx_shown(struct Obj *o); void rd_afi_get(const struct Obj *o, double *v); int opx2scn(void);   /* 2D 는 장면마다 따로 (.sc) · opx2f = 그 장면의 [블룸, 전체 섞기] */
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
 extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; extern double OPX_EXPO, OPX_GOD; void rd_mat_changed(void); extern int OPX_ENV; int rd_env_map(const unsigned char *data, int n); int rd_env_zone(const char *id, const double *c, const double *s); int rd_env_zone_off(const char *id);   /* 재질이 바뀜 → 기억한 GPU 항목 버림 */
@@ -228,6 +230,7 @@ void lm_close_all(void);
 typedef struct Tbl { int gx, gy; double *rx; int nrx; double line; int hx, hy; char gcol[8], hcol[8]; char **txt; void *tic; int ntic; } Tbl;
 void rd_tbl_free(Tbl *t);
 typedef struct InBox { char *t, *comp, *ph; int cur, anc, mode, max, done, ord; double size, sx, sy; int outline, hasCol; char tcol[8]; double blink; struct Obj *o; } InBox;   /* mode 0 text · 1 number · 2 password · 3 multi · size 0 = 칸 높이에 맞춤 */
+typedef struct VidO { struct Vid *v; const char *path; double st, en, vol, w0, h0; int mode, pause, autoSz, isNew; void *tex; struct Obj *o; } VidO;   /* mode 0 hold · 1 off · 2 loop */
 Value gfx_inb_query(Node *e, Env *env);    /* can.input.id.text · done */
 InBox *gfx_inb_focus(void);                 /* 지금 고른 칸 (없으면 NULL) */
 int gfx_inb_key(int key, int ctl, int shift); /* 고른 칸에 키 (INK_*) — 받았으면 1 */
@@ -382,6 +385,7 @@ void sk_global(const Skel *S, const double (*p)[10], double (*G)[16]); void sk_p
 typedef struct SkAnim { Model3 *md; Model3 cm; float (*pal)[12]; unsigned gen, cgen; void *st; } SkAnim;
 #define SKA(m) ((m)->sa && (m)->sa->md == (m)->model ? (m)->sa : NULL)
 void rd_grid_dirty(void);   /* 붙박이 격자를 다시 (뼈 자세가 생긴 물체는 격자에서 뺌) */
+int gfx_sk_joints(const SkAnim *A, float *out);   /* 관절 (마디) 자리들 — 모델 축 · 돌려주는 값 = 마디 수 */
 Model3 *gfx_sk_model(SkAnim *A, int verts);   /* 지금 자세의 모델 (verts = 꼭짓점까지 옮김) */
 Model3 *m3_load(const char *path, char *err, int en);   /* 확장자로 고름: .obj · .gltf · .glb · .stl · .ply */
 typedef struct Img Img;
@@ -404,6 +408,9 @@ typedef struct Obj {
     int hasCol; double colOff[2], colSize[2], colE; int colGrav;
     double cMass, cDens, cFric, cCom[2], angVel; int cMassSet, cFricSet, cRot;   /* colliders 질량 · 밀도 · 마찰 · 무게 중심 (콜라이더 가운데 기준 · 돌리기 전) · 각속도 (rad/s) · cRot = setCenter 로 회전 물리 켬 */
     int hasTrig; double trigOff[2], trigSize[2]; int trigHold; int isTrig; const char *trigId;
+    int bm, lit; double litS;  /* optix 2D: 섞기 방식 (0 전체 값 · 1 ~ 7 · 8 보통으로 고정) · 빛나는 오브젝트 · 그 세기 */
+    const char *clo;           /* 복제본이면 원본 id (복제본의 복제본도 처음 원본) */
+    struct AfI *afi;           /* opx.setObjAfI 잔상 */
     int anchored;
     const char *parent;
     int layer, hasLayer;
@@ -428,6 +435,7 @@ typedef struct Obj {
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
     struct Terra *ter;         /* Terra: 이 오브젝트가 지형 (빈 모델 · render.c 가 조각으로) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
+    struct VidO *vid;          /* 동영상 (can.setVideoPlayer) — 이 사각형에 장면을 그림 */
     struct InBox *inb;         /* Canvas 입력칸 (can.setInputBox) — 이 사각형이 글자를 받음 */
     struct Tbl *tbl;           /* 표 (dis.setGraph) — 이 사각형을 칸으로 나눔 */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
@@ -501,5 +509,13 @@ int au_vol(Spk *k);
 void au_spatial(Spk *k, double gain, double pan);
 void au_stop_all(void);
 void au_quit(void);
+/* 동영상 (video.c) — 게임 시계로 돎 */
+typedef struct Vid Vid;
+Vid *vid_open(const char *path, double st, double en, char *err, size_t en_);   /* en 0 = 끝까지 · 못 열면 NULL + 이유 */
+void vid_close(Vid *v); void vid_quit(void); int vid_tick(Vid *v, int shown);
+void vid_play(Vid *v, int on); void vid_loop(Vid *v, int on); void vid_vol(Vid *v, double g); void vid_seek(Vid *v, double ms);
+void vid_info(Vid *v, double *pos, double *len, int *done, int *w, int *h);
+const unsigned char *vid_px(Vid *v); int vid_web(Vid *v); void vid_mix(float *out, int n);
+Value gfx_vid_query(Node *e, Env *env);   /* can.video.id.time · length · done */
 
 #endif

@@ -212,12 +212,14 @@ static void render3dIn(DrawList *dl) {
     if (capVIS < dl->n + 1) { capVIS = dl->n + 1024; VIS = jb_realloc(VIS, sizeof(int) * capVIS); }
     if (sgOn) { for (int i = 0; i < dl->n; i++) if (!SGskip[i]) VIS[nVIS++] = i; R3_OBJD += dl->n - nVIS; }
     else { for (int i = 0; i < dl->n; i++) VIS[i] = i; nVIS = dl->n; }
+    if (nAF && !ENV_CAP) { afGather3(); if (capVIS < nVIS + nAFV + 1) { capVIS = nVIS + nAFV + 1024; VIS = jb_realloc(VIS, sizeof(int) * capVIS); } for (int k = 0; k < nAFV; k++) VIS[nVIS++] = AF_BASE + k; } else nAFV = 0;   /* 잔상 사본 (목록 밖 번호) */
+#define VOBJ(i) ((i) >= AF_BASE ? AFV[(i) - AF_BASE] : dl->v[i])
     /* 동굴 · 터널 안: 붙박이 물체마다 바위 가림 광선 두 개 (가운데 · 꼭대기) — 다시 볼 차례인 것만 모아 일꾼 스레드로 한꺼번에 (결과는 같은 SGcb 에)
      *   예전: 그리기 줄에서 하나씩 (달리는 기차가 터널에 들어가면 수백 개가 매 프레임) · JDH_NOCBPAR=1 = 예전 */
     { static int off = -1; if (off < 0) off = getenv("JDH_NOCBPAR") != NULL;
       if (!off && nCAVES && !noCC && CAVE_CAM && sgOn && NOCC_ == 0) {
         static int *CBL; static int capCBL; int nCBL = 0; if (capCBL < nVIS + 1) { capCBL = nVIS + 1024; CBL = jb_realloc(CBL, sizeof(int) * capCBL); }
-        for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq]; if (i >= SGcap || !SGin[i] || SGdyn[i]) continue; const Obj *o = dl->v[i];
+        for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq]; if (i >= SGcap || !SGin[i] || SGdyn[i]) continue; const Obj *o = VOBJ(i);
             if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->m3->model->cave || o->alpha == 0) continue;
             if (SGcf[i] > TER_FRAME - (SGcb[i] ? 8 : 4)) { double dx = C3E[0] - SGce[i][0], dy = C3E[1] - SGce[i][1], dz = C3E[2] - SGce[i][2], ex = o->pos[0] - C3E[0], ez = o->m3->z - C3E[2], tl = 0.25 + 0.005 * sqrt(ex * ex + ez * ez);
                 if (dx * dx + dy * dy + dz * dz < tl * tl) continue; }
@@ -225,13 +227,13 @@ static void render3dIn(DrawList *dl) {
         if (nCBL >= 32) { struct { DrawList *dl; int *L; } X = {dl, CBL}; jb_pfor(nCBL, cbRun, &X, 16); }
       } }
     for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq];
-        if (MIRP && mirIn(dl->v[i])) continue;   /* 거울 그림: 거울 자신은 빼고 */
-        if (vq + 8 < nVIS) { const char *po = (const char *)dl->v[VIS[vq + 8]]; __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* 앞 물체 미리 읽기 */
+        if (MIRP && mirIn(VOBJ(i))) continue;   /* 거울 그림: 거울 자신은 빼고 */
+        if (vq + 8 < nVIS) { const char *po = (const char *)VOBJ(VIS[vq + 8]); __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* 앞 물체 미리 읽기 */
         if (ctOn) { double t_ = perf_now(); CT_MS[ctC] += t_ - ctT; ctT = t_; } ctC = 0; T3_DF = 0;
         { static int on = -1; if (on < 0) on = getenv("JDH_OBJMS") != NULL; if (on) {   /* 시험용: 물체마다 CPU ms (240 프레임 평균 · 거울 그림은 한 줄) */ static const char *ln; static double tl, acc[64]; static const char *nm[64]; static int nn, fr; double t_ = perf_now();
             if (ln) { int k; for (k = 0; k < nn && nm[k] != ln; k++); if (k == nn && nn < 64) nm[nn++] = ln; if (k < 64) acc[k] += t_ - tl; }
-            ln = MIRP ? "(거울 그림)" : dl->v[i]->id; tl = t_; if (vq == 0 && !MIRP && ++fr % 240 == 0) { for (int k = 0; k < nn; k++) if (acc[k] / 240 > 0.05) fprintf(stderr, "[obj] %s %.2f\n", nm[k], acc[k] / 240); fprintf(stderr, "--\n"); memset(acc, 0, sizeof acc); } } }
-        Obj *o = dl->v[i]; if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
+            ln = MIRP ? "(거울 그림)" : VOBJ(i)->id; tl = t_; if (vq == 0 && !MIRP && ++fr % 240 == 0) { for (int k = 0; k < nn; k++) if (acc[k] / 240 > 0.05) fprintf(stderr, "[obj] %s %.2f\n", nm[k], acc[k] / 240); fprintf(stderr, "--\n"); memset(acc, 0, sizeof acc); } } }
+        Obj *o = VOBJ(i); if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->alpha == 0) continue;
         if (o->ter && !terVis) continue;
         if (o->m3->model->cave && !noCC && !cvOn[i]) { R3_OBJD++; continue; }   /* 바위 뒤 동굴 조각 */
         if (o->ter) { int t0_ = nT3B; double m0 = perf_now(); DYNON = 1; terDraw(o->ter, o, nLO, LO); T3_GRS = 0; T3_SM = 0; R3_MS[0] += perf_now() - m0; R3_TERT += nT3B - t0_; continue; }   /* Terra */

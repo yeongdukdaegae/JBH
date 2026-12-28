@@ -1,0 +1,44 @@
+// DisPlayer 와 optix — 빛 · 불꽃 · 발광 · 섞기 · 블룸은 2D 에서 동작 · 나머지는 받기만 함 (더미)
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use optix call opx;
+run {
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#303848");
+    dis.setObject([0, -200], "floor", [1280, 200], "#5a6b7a");
+    var int call i = 0;
+    loop(i < 8) {
+        dis.setObject([-490 + i * 140, 220], "bg" + i, [120, 120], "#4080a0");
+        dis.setObject([-460 + i * 140, 190], "fg" + i, [90, 90], "#d09030");
+        opx.setBlendMode(i, "fg" + i);
+        i = i + 1;
+    }
+    opx.setLight([-400, -150], 1, "#ffb060");
+    opx.setLight([0, 0], 2, "#80c0ff", [0, -1], 50);
+    dis.setObject([520, -160], "aim", [40, 40], "#ffffff");
+    opx.setLight([300, 40], 1, "#ff6080", "aim", 40);
+    dis.setObjCyl([-150, -150], "orb", 30, "#60ff90");
+    opx.setObjGlow("orb", 0.4, true);
+    dis.setObjCyl([180, -160], "ghost", 40, "#a040ff");
+    opx.setObjBlend("ghost", true);
+    opx.setSpark([-560, 20], "#ffd080", 60, 1.5, 0, 600000);
+    opx.setSpark([560, 40], [-1, 0.2], 50, "#ffd080", 40, 1, 0, 600000);
+    // 2D 에 해당하는 것이 없는 명령 — 오류 없이 지나감
+    opx.setRayTrace(true); opx.setPixeLight(true); opx.setShadow(true); opx.setShadowLevel(3); opx.setLightShadow(true);
+    opx.setAO(true); opx.setGodRay(1); opx.setQuality(3); opx.setHDR(true); opx.setExposure(1); opx.setToneMap(1); opx.setShader(false);
+    opx.setRealTransp("orb", true); opx.setRealTransRate(0.3); opx.setObjRefract("orb", 1.5); opx.setRefraction(false, "orb");
+    opx.setObjMetal("orb", 0.9, "#e8b860"); opx.setMaterial("orb", 1, 0.3); opx.setMaterialMap("orb", "normal", ""); opx.setEnvMap(""); opx.setEnvMap();
+    opx.setReflectZone([0, 1, 0], [8, 3, 6], "room"); opx.offReflectZone("room");
+    print("opx2d dummies ok");
+    jaw.wait(1500);
+    opx.setBloom(true);
+    jaw.wait(1500);
+    opx.setBloom(false);
+    opx.clearLights();
+    opx.setObjGlow("orb", 0, false);
+    jaw.wait(500);
+    print("opx2d ok");
+    jaw.terminate();
+}

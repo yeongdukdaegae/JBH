@@ -22,6 +22,7 @@
 //                                · 宣告時不能賦值 → 在 run 中寫 名稱 = 值;
 //                                · 在其他檔案中寫相同的宣告就是同一個變數 (型別必須相同)
 //   var private 型別 call 名稱 = 值;   僅在 run 內 · 無法用 obj.id.名稱 讀取 (歸屬物件程式碼的隱藏變數)
+//                                · 在複製體中從複製那一刻原物件的值開始，之後各自變化 (僅 var private · 其他變數從初始值開始)
 //                                · 每個 run 只宣告一次 — 迴圈 · goTo 使此行再次執行則報錯
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
@@ -33,6 +34,8 @@
 //                                 一個 run 中出現 terminate/錯誤時全部停止)
 //   run belongObj("id"){ ... }  (0.10.2) 只把這個 run 歸屬到物件 — 每當該 id 的物件建立時，以該物件為準從頭單獨執行 · 不能解除 (刪除即停止，重新建立則從頭開始)
 //                                · 該檔案的頂層 var 與此 run 的 var 每個物件各自一份 (obj.id.變數) · 其他 run 在開始時執行一次 · 不能與 dis.BelongObj (整個檔案歸屬) 混用 · run id = 名稱.物件id
+//   run belongObj("id") isCloned { ... }   只在 dis.cloneObj · oje.cloneObj 做出的複製體上執行的 run — 每次複製 "id" 時以該複製體為準執行 · 原物件上不執行 · 裡面的 "&" · obj. = 該複製體
+//                                · 再次複製複製體也會執行 · 用 dis.BelongObj 歸屬的檔案裡只寫 run isCloned { ... } 即可 · 沒有 isCloned 的 run belongObj 只在原物件上執行
 //   修飾詞寫在 run 和 { 之間，順序任意、可多個: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一個寫兩次 · setCore 與 setMultiCore 同用 = 錯誤
 //   類別 (執行者) (0.10.4) — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · 部件 run 的集合
 //   run belongClass("ai", "hp"){ ... }   把這個 run 設為類別的部件 (可屬於多個類別) · 不會自行啟動 · run 內頂部寫 jaw.belongToClass("ai"); 效果相同
@@ -100,6 +103,7 @@
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
 //                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                字串用 += 串接: s += "!"; · 原來的寫法 (k = k + 1;) 照樣可用
+//   名稱++; · 名稱--;            加 1 · 減 1 (++名稱; · --名稱; 也可以) — int · float 變數 · 清單項目 · 矩陣元素 · obj.id.Xpos · 只能單獨成句 (不能寫 print(i++);)
 //   "句子 %名稱% 句子"           %變數名% → 變數的值 (也可以寫 %別名.變數%，%% = % 字元)
 //   "Wild %dex[n]% appeared!"   也可以寫 %串列[索引]% · %矩陣[列, 欄]% · %c[1][2]% (方括號內是運算式)
 //   "Wild " dex[n] " appeared!" 在字串前後直接寫值就會連線起來 (= "Wild " + dex[n] + " appeared!")

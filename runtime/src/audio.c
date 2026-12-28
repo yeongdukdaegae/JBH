@@ -148,6 +148,7 @@ static void mix(void *u, Uint8 *stream, int bytes) {
     }
     devT += n;
     SDL_UnlockMutex(mx);
+    vid_mix(out, n);   /* 동영상의 소리 */
     for (int i = 0; i < n * 2; i++) { out[i] *= masterG; if (out[i] > 1) out[i] = 1; else if (out[i] < -1) out[i] = -1; }
 }
 static int auRec;   /* 녹화 중: 장치를 열지 않고 게임 시계가 간 만큼 au_rec_pull 이 섞어 감 */
@@ -251,7 +252,7 @@ void au_set_vol(Spk *k, int vv) {
 int au_vol(Spk *k) { return (int)floor(k->vTarget * 255 + 0.5); }
 void au_set_fade(Spk *k, int in, int ms) { if (in) k->fin = ms; else k->fout = ms; }
 void au_spatial(Spk *k, double gain, double pan) { if (!k) return; if (mx) SDL_LockMutex(mx); k->space = gain; k->pan = pan; if (mx) SDL_UnlockMutex(mx); }
-void au_stop_all(void) { if (auOk) SDL_PauseAudioDevice(dev, 1); }
+void au_stop_all(void) { if (auOk) SDL_PauseAudioDevice(dev, 1); vid_quit(); }
 void au_pause(int on) { if (auOk) SDL_PauseAudioDevice(dev, on ? 1 : 0); }   /* 일시 정지 (rt_pause) */
 /* Recorder (rec.c): 다음 n 프레임 (48 kHz · 스테레오 · 16 비트) 을 섞음 — 막 튼 소리를 아직 푸는 중이면 다 풀릴 때까지 기다림 (실제 시간과 상관없이 게임 시각에 맞게) */
 void au_rec_pull(short *o, int n) {

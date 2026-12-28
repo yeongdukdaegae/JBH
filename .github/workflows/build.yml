@@ -770,6 +770,33 @@ jobs:
           jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
           (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
           grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: DisPlayer 와 optix (2D 빛 · 불꽃 · 발광 · 섞기 · 블룸 · 나머지는 받기만)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Opx2Game && cp tests/fixtures/opx2d-main.jb Opx2Game/main.jb
+          (cd Opx2Game && timeout 120 jawbreaker . | tee ../opx2-out.txt)
+          grep -qxF 'opx2d dummies ok' opx2-out.txt && grep -qxF 'opx2d ok' opx2-out.txt
+      - name: 복제본에서만 도는 run (isCloned) · 복제본의 var private · 잔상
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloneGame && cp tests/fixtures/clone-main.jb CloneGame/main.jb && cp tests/fixtures/clone-file.jb CloneGame/file.jb
+          (cd CloneGame && timeout 60 jawbreaker . | tee ../clone-out.txt)
+          for l in 'origin hp 70' 'file n 1' 'clone hp 70 bag xy own 1' 'file n 2' 'file clone n 1' 'clone hp 69 bag xyz own 2' 'clone ok'; do test "$(grep -cxF "$l" clone-out.txt)" = 1; done
+      - name: 증감 연산자 (i++ · --i) — 실행기 · 컴파일 · 오류
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project IncGame && cp tests/fixtures/incdec-main.jb IncGame/main.jb
+          (cd IncGame && timeout 60 jawbreaker .) | tee inc1.txt
+          (cd IncGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee inc2.txt
+          for f in inc1.txt inc2.txt; do for t in 'i 2' 'g 6 f 0.5' 'l 0 3 4' 'm 1 -1' 'x 13' 'n 100000' 'minus 3 5'; do grep -qxF "inc $t" $f || { echo "✖ $f: inc $t 없음"; exit 1; }; done; done
+          printf 'Use jawbreaker call jaw;\nrun {\n    var int call i = 1;\n    print(i++);\n}\n' > IncGame/main.jb; (cd IncGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '따로 한 문장으로'
+      - name: 동영상 (can.setVideoPlayer) — Recorder 의 AVI 를 다시 틂
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project VideoGame && cp tests/fixtures/rec-main.jb VideoGame/main.jb
+          (cd VideoGame && timeout 60 jawbreaker --hide --size 640x360 --record clip.avi --rec-fps 30 --rec-max 2500 .)
+          cp tests/fixtures/video-main.jb VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out.txt)
+          for t in 'length ok' 'size ok' 'play ok' 'pause ok' 'hold ok' 'off ok' 'loop ok' 'loop off ok' 'seek ok' 'ok'; do grep -qxF "video $t" video-out.txt; done
       - name: 물빛 · 잠김 · 셰이더 파일 (tra.setQuality · isColSoaked · oje.setShader)
         shell: bash
         run: |

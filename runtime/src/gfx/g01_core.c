@@ -26,7 +26,7 @@ extern int jb_hex_ok(const char *);
 extern int jb_parse_nudge(const char *v, int *nx, int *ny);
 extern int jb_ease_id(const char *v);
 extern double jb_ease(int id, double k);
-extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
+extern int jb_is_img(const char *), jb_is_vid(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
 extern int jb_parse_objvar(const char *v, int *key, int *idx);
 extern int jb_assignable(int to, int from);
 static int32_t i32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
@@ -79,7 +79,7 @@ static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 �
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
-static void bury(Obj *o) {
+static void bury(Obj *o) { if (o->afi) rd_afi_set(o, 0, 0, 0);
     if (!o) return;
     if (o->m3 && (o->m3->gpar || o->m3->grp) && !o->dead) grpGone(o);   /* 묶음의 부분이 지워짐 → 묶음에서 뺌 · 묶음이 지워짐 → 풂 */
     if (o->kind == OK_TEXT && !o->dead) nTextObj--;
@@ -189,6 +189,7 @@ static An **anims; static int nAn, capAn;
 
 static void physStart(void);
 static void redraw(void);
+static void vidGone(Obj *o); static void vidStep(void); static void objRemove(Obj *o);   /* 동영상 (g03d) · 지우기 (g13) */
 static void inbGone(Obj *o);   /* 입력칸 놓기 (g03c) */
 static void tblFree(Obj *o);   /* 표 놓기 (g12b) */
 static void checkTriggers(void);
@@ -405,6 +406,7 @@ void gfx_reap(void) {
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         if (o->inb) inbGone(o);
+        if (o->vid) vidGone(o);
         if (o->tbl) tblFree(o);
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
         if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); saFree(m->sa); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */

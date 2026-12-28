@@ -237,6 +237,9 @@ int exec(Node *s, Env *env) {
             Tk *t = env->tk; while (t && !t->runId) t = t->up;
             if (t) { for (int q = 0; q < t->nprivDone; q++) if (t->privDone[q] == s) RT(s, "private 변수 '%s' 은(는) 한 run 에서 한 번만 선언합니다 — 이 줄이 다시 실행되었습니다 (반복문 · goTo 밖으로 옮깁니다)", s->name);
                 t->privDone = jb_realloc(t->privDone, sizeof(Node *) * (t->nprivDone + 1)); t->privDone[t->nprivDone++] = s; }
+            PrivSeed *sd = NULL;   /* 복제본: 원본의 값 이어받기 (같은 선언 먼저 · 없으면 같은 이름 · 형식) */
+            if (t && t->up && t->up->nseed && !isRec(s->ty)) for (int k = 0; k < t->up->nseed; k++) { PrivSeed *z = &t->up->seed[k]; if (z->name != s->name || z->ty != s->ty || (s->hasDims && (z->dims[0] != s->dims[0] || z->dims[1] != s->dims[1]))) continue; if (z->n == s) { sd = z; break; } if (!sd) sd = z; }
+            if (sd) { Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, v_copy(sd->v)); sl->priv = 1; return S_OK; }
             Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
             if (isRec(s->ty)) fnBind(&sl->v, env);
             sl->priv = 1; return S_OK;

@@ -10,8 +10,10 @@
 #include "render/r05b_sky.c"   /* 하늘 · 시간대 (tra.setSun · setMoon · 해 · 달 · 별 · 빛 · 안개색) */
 #include "render/r05c_env.c"   /* 환경 반사 (opx.setEnvMap · setReflectZone) */
 #include "render/r05d_cloud.c"   /* 3D 구름 (tra.setUltCloud) — 안개 부피를 구운 판 */
+#include "render/r05e_after.c"   /* 잔상 (opx.setObjAfI) — 지나간 자세를 옅은 사본으로 */
 #include "render/r06_scene3d.c"   /* 3D 장면 그리기 (render3dIn — 오브젝트 · 지형 · 동굴 · 투영) */
 #include "render/r07_swdepth.c"   /* 기본 그리기 깊이 버퍼 (dbDraw) · 사실적 투명 · 굴절 · 금속 합성 (dbComp · dbTrace) */
 #include "render/r08_frame3d.c"   /* 계단 없애기 · 평면 거울 · render3d · 편집 손잡이 · 오버레이 */
+#include "render/r08b_opx2.c"   /* optix 의 2D: 빛 · 불꽃 · 발광 · 섞기 방식 · 블룸 */
 #include "render/r09_page.c"   /* 타일 · 글자 맞춤 · PageJaw (웹페이지) · rd_paint (한 프레임) */
 #include "render/r10_window.c"   /* JSON · base64 · 창 · 입력 (키 · 마우스 · 터치) · Emulator 명령 · rd_* API */

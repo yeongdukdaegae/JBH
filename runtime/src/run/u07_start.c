@@ -94,7 +94,7 @@ void jb_run(void) {
     gfx_end();
     gil_unlock();
     fflush(stdout);
-    au_quit();
+    au_quit(); vid_quit();
     rd_quit();
 }
 #else
@@ -149,7 +149,7 @@ __attribute__((export_name("jbw_end"))) void jbw_end(void) {
     ext_stop_all();
     gfx_end();
     fflush(stdout);
-    au_quit();
+    au_quit(); vid_quit();
     rd_quit();
 }
 #endif

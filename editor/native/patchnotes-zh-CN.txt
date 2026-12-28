@@ -1,3 +1,21 @@
+0.10.10
+新增
+- optix 现在也可用于 DisPlayer (2D) — 写 Use optix call opx; 后，opx.setLight([x, y], 强度, "#颜色"(, [dx, dy] 或 "id", 角度)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights 在 2D 中有效 · 其他 opx 命令在 2D 中不报错也不起作用 · 只用 2D 时不需要 obJector
+- 残影 — opx.setObjAfI("id", true, 浓度, 停留时间, 间隔像素) : 移动的对象经过的样子淡淡留下 (2D · 3D)
+- run belongObj("id") isCloned { } — 只在 cloneObj 做出的复制体上运行的 run (归属的文件里写 run isCloned { })
+- 视频 — mag.importFile("intro.mp4") save as ("intro"); 之后用 can.setVideoPlayer([x, y](, [w, h]), "id", "intro", 开始 ms, 结束 ms, 音量(, "hold" | "off" | "loop")) · videoOff · videoPause · videoSeek · videoVol · videoLoop · 值 can.video.id.time · length · done (Linux · Mac 需安装 ffmpeg)
+- 自增自减运算符 — i++; · i--; · ++i; · --i; (变量 · 列表项 · 矩阵元素 · obj.id.Xpos) · 只能单独成句
+- Recorder: 录制菜单中可开关「同时录制声音」 (默认开启 · 按项目记住)
+改进
+- JawBreaker Dev.: 保存更快 — 先保存，检查在后台进行
+- JawBreaker Dev.: 保存代码 (Ctrl+S · Alt+S) 或关闭运行标签页时，Emulator 标签页中的游戏会停止 (自动保存不会)
+- 说明书: 用准确的名称说明 optix 阴影光线与真实透明的方式 (CPU 光线追踪 · 屏幕空间)
+- 复制的对象的 var private 变量继承复制那一刻原对象的值，之后各自变化 (以前从初始值开始)
+修复
+- JawBreaker Dev.: 运行时错误所在的行没有在正文中标红的问题
+- JawBreaker Dev.: 删除输入的单词后自动补全列表仍留着，按 Enter 会插入错误名称的问题
+- JawBreaker Dev.: 新建文件时 run.bat 自动打开的问题
+
 0.10.9
 新增
 - 骨骼 IK — oje.setBoneIK("id", "骨骼", [x, y, z] 或 "对象"(, 骨骼数)) for ms 把手 · 脚末端移到该点 · oje.setIKBend 弯曲方向 · oje.setFootIK("id", ["脚", …], 高低差) 让脚贴地 · oje.isIKReached · kef.setPointMovement 类型 5 (骨骼位置)
@@ -203,8 +221,8 @@
 - 真实透明：没有玻璃（只有金属）的场景不再绘制厚度和背面缓冲（GL · HTML）
 - GL / HTML 真实透明进一步优化：最前面的金属直接使用第 1 阶段的颜色（不再计算两次）· 准备缓冲（法线 · 颜色 · 折射率 · 金属）一次绘制（多渲染目标 · 不支持的机器照旧）· 透镜边缘等被大幅拉伸处减弱色散，去除彩虹条纹
 - GL / HTML 真实透明优化：折射光第一步直接设为 2 像素 · 平面镜金属跳过屏幕空间反射步进 · 色散改用 4 点平均之差（不再每个颜色重新混合 16 点）· 不需要模糊时跳过 — 透镜场景 GPU 时间减少约四分之一
-- 真实透明光线追踪进一步优化（分辨率不变）：平面镜金属跳过屏幕空间反射步进 · 折射光第一步直接设为 2 像素，并从左侧像素的命中距离继续（检查中间部分）— 软件渲染每帧约 165 → 110 ms
-- 真实透明 · 金属反射优化：折射光只追踪绿色一次（红、蓝和瞳孔模糊由偏移量计算），最前面的金属只计算一次 — 软件渲染每帧约 410 → 160 ms · GL 和 HTML 光线追踪 5 次 → 1 次 · 去除透镜内的锯齿和格子纹（背面也用平滑法线 · 出射点用真实背面深度）
+- 真实透明 (屏幕空间折射 · 反射) 进一步优化（分辨率不变）：平面镜金属跳过屏幕空间反射步进 · 折射光第一步直接设为 2 像素，并从左侧像素的命中距离继续（检查中间部分）— 软件渲染每帧约 165 → 110 ms
+- 真实透明 · 金属反射优化：折射光只追踪绿色一次（红、蓝和瞳孔模糊由偏移量计算），最前面的金属只计算一次 — 软件渲染每帧约 410 → 160 ms · GL 和 HTML 屏幕空间光线步进 5 次 → 1 次 · 去除透镜内的锯齿和格子纹（背面也用平滑法线 · 出射点用真实背面深度）
 - Fluwery: 高度场方式 = 浅水方程 (SWE · 水真正流动扩散 · 波速随深度) · 粒子方式 = 涡量约束 (Macklin & Müller PBF) · 落水动量产生波纹 · 水流粗细均匀 · 真实洗手池尺寸示例 (setSpacing 可到 0.01)
 - Fluwery 水流落点的涟漪以同心圆扩散 (毛细-重力波 · 水 λ ≈ 4 cm · 约 7 Hz · 0.27 m/s · 随距离减弱 · JDH_NORINGS=1 关闭) · 溅起的水滴按表面张力接近球形 (大滴上下略扁) — 以前像米粒一样被拉长
 - Fluwery 水流的冲击力像真实的一样波动 (每秒 ≈ 7 · 11 次脉动 + 每滴抖动): 倒水处持续产生波浪并扩散到整个水面 (JDH_STEADYJET=1 关闭)
@@ -246,7 +264,7 @@
 · tra.polyBrush：用 obJector 物体的形状削 · 填 · 安放 · 压印地形 (柔和度 0 = 直角 ~ 1 · 5 种曲线)
 · 洞穴 (Terra)：addCave (地形内 · 岩石世界) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (巨型洞穴) · caveSpikes · 保存 · 加载 · jook 碰撞 · 看不见的块和岩石后的物体不绘制
 · Emulator 编辑栏「地形笔刷」(抬高 · 降低 · 抹平 · 平滑 · 涂抹 · 挖 · 填洞穴 · 保存地形)
-· optix (Use optix call opx;)：点光 · 聚光灯 (手电筒) · opx.setRayTrace(true) = 阴影射线 (运动物体只重算经过范围)
+· optix (Use optix call opx;)：点光 · 聚光灯 (手电筒) · opx.setRayTrace(true) = CPU 光线追踪阴影 (每个顶点一条光线 · 运动物体只重算经过范围)
 · Fluwery 透明度 fl.setClarity (随水中路程变浑 · 水下雾 · 水面角度)
 · jook.setPolygon · setPolyTrigger (按模型形状的身体 · 触发器) · jook.setOccludedStatic (被遮挡的运动身体只与静态碰撞体碰撞 · 默认开启)
 · 库结构：obJector → jook → Terra · Fluwery (同一文件需要 Use obJector 和 Use jook)

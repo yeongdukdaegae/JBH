@@ -280,6 +280,12 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, !strcmp(f->v, "text") ? "input.text" : "input.done");
                 nl_push(&c->args, strN(a->v, a->line, 0)); return c;
             }
+            if (T()->t == T_ID && !strcmp(T()->v, "video") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* can.video.id.time · length · done (동영상) */
+                S->p += 2; Tok *a = T(); S->p += 2; Tok *f = T(); S->p++;
+                if (strcmp(f->v, "time") && strcmp(f->v, "length") && strcmp(f->v, "done")) EL(f->line, "'%s.video.%s.' 다음에는 time · length · done 을 씁니다 (받은 값: %s)", t->v, a->v, f->v);
+                Node *c = callN(t->line, t->v, !strcmp(f->v, "time") ? "video.time" : !strcmp(f->v, "length") ? "video.length" : "video.done");
+                nl_push(&c->args, strN(a->v, a->line, 0)); return c;
+            }
             if (isKw("cam") || isKw("spk")) {   /* seo.cam.id.setZoom(…) · sou.spk.id.belongto(…) */
                 const char *sub = T()->v; S->p++; opx(".");
                 Tok *a = ident(!strcmp(sub, "cam") ? "카메라 id" : "스피커 id"); opx(".");
@@ -338,12 +344,14 @@ static Node *primary(void) {
     return NULL;
 }
 static Node *condUnit(void);
+static int incOp(void);
 static Node *unary(void) {
     if (T()->t == T_ID && !strcmp(T()->v, "not") && !getenv("JDH_OLDNOT")) {   /* not 을 값 계산에서도 — var bit b = not [x > 1]; · not done */
         Tok *o = &S->toks[S->p++];
         Node *x = (T()->t == T_OP && (!strcmp(T()->v, "[") || !strcmp(T()->v, "("))) ? condUnit() : unary();
         return unN('!', x, o->line);
     }
+    if (T()->t == T_OP && !strcmp(T()->v, "+") && incOp()) E("++ · -- 는 값 안에서는 쓸 수 없습니다 — 따로 한 문장으로 쓰세요 (예: i++;)");
     if (T()->t == T_OP && (!strcmp(T()->v, "-") || !strcmp(T()->v, "!"))) { Tok *o = &S->toks[S->p++]; return unN(o->v[0], unary(), o->line); }
     return primary();
 }
@@ -367,7 +375,9 @@ static Node *binL(int l) {
     Node *a = binL(l + 1); int lastLit = a->lit;
     for (;;) {
         if (T()->t == T_OP && inLv(l, T()->v)) {
-            Tok *o = &S->toks[S->p++]; Node *b = binL(l + 1);
+            Tok *o = &S->toks[S->p++];
+            if (l == 4 && T()->t == T_OP && !strcmp(T()->v, o->v) && TK(1)->t == T_OP && strchr(");,]}", TK(1)->v[0])) E("++ · -- 는 값 안에서는 쓸 수 없습니다 — 따로 한 문장으로 쓰세요 (예: i++;)");
+            Node *b = binL(l + 1);
             a = binN(opCode(o->v), a, b, o->line); lastLit = b->lit; continue;
         }
         if (l == 4 && (T()->t == T_STR || (lastLit && termStart()))) {
@@ -549,15 +559,24 @@ static Node *loopStmt(void) {
     return n;
 }
 /* 복합 대입: 왼쪽 += 식;  →  왼쪽 = 왼쪽 + (식);  (-= *= /= 도) — 왼쪽을 식으로 한 번 더 읽어 새 마디로 */
-static int cmpOp(void) { Tok *t = T(); if (t->t != T_OP || strlen(t->v) != 2 || t->v[1] != '=') return 0; char c = t->v[0]; return c == '+' || c == '-' || c == '*' || c == '/' ? c : 0; }
+static int incOp(void) { Tok *a = T(), *b = TK(1); return a->t == T_OP && b->t == T_OP && !strcmp(a->v, b->v) && (!strcmp(a->v, "+") || !strcmp(a->v, "-")) ? a->v[0] : 0; }   /* 이름++ · 이름-- */
+static int cmpOp(void) { Tok *t = T(); if (incOp()) return incOp(); if (t->t != T_OP || strlen(t->v) != 2 || t->v[1] != '=') return 0; char c = t->v[0]; return c == '+' || c == '-' || c == '*' || c == '/' ? c : 0; }
 static Node *cmpVal(int start, int line) {   /* S->p = 연산자 자리 · start = 왼쪽의 첫 토큰 */
-    int at = S->p, op = cmpOp();
+    int at = S->p, op = cmpOp(), inc = incOp();
     S->p = start; Node *cur = primary();
-    if (S->p != at) EL(line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
+    if (S->p != at) EL(line, "복합 대입 (+= -= *= /= ++ --) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
+    if (inc) { S->p = at + 2; semi(); Node *r = binN(op, cur, numN(1, line), line); r->tagCall = 1; return r; }
     S->p = at + 1; Node *e = expr(); semi();
     return binN(op, cur, e, line);
 }
+static void incFront(void) {   /* ++이름;  →  이름++;  (토큰 두 개를 ';' 앞으로) */
+    int p = S->p, e = p + 2, d = 0; Tok a = S->toks[p], b = S->toks[p + 1];
+    for (; e < S->n; e++) { Tok *q = &S->toks[e]; if (q->t != T_OP) continue; char c = q->v[0]; if (c == '(' || c == '[') d++; else if (c == ')' || c == ']') d--; else if (c == ';' || c == '{' || c == '}') break; }
+    if (e >= S->n || S->toks[e].v[0] != ';' || d || S->toks[e].line != a.line) EL(a.line, "문장 끝에 ';' 이(가) 필요합니다");
+    memmove(&S->toks[p], &S->toks[p + 2], sizeof(Tok) * (size_t)(e - p - 2)); S->toks[e - 2] = a; S->toks[e - 1] = b;
+}
 static Node *stmt(void) {
+    if (incOp()) incFront();
     Tok *t = T(); if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1);   /* int a = 5; · matrix[2, 2] m; */
     if (TK(1)->t == T_OP) dblName(t);   /* 문장 머리: double = 3; · double(…); 은 이름 · int x 같은 실수는 원래 안내 그대로 */
     if (t->t == T_KW) {
@@ -573,7 +592,7 @@ static Node *stmt(void) {
             Node *e;
             if (cmpOp()) e = cmpVal(start, t->line);
             else {
-                if (!isOp("=")) E("obj.id.속성 은 '= 값;' (또는 += -= *= /=) 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
+                if (!isOp("=")) E("obj.id.속성 은 '= 값;' (또는 += -= *= /= ++ --) 으로 값을 넣을 때 문장으로 쓸 수 있습니다");
                 S->p++; e = expr(); semi();
             }
             if (r->k == N_IDX) { Node *n = N(N_EASSIGN, t->line); n->a = r->a; n->b = r->b; n->c = r->c; n->expr = e; return n; }
@@ -596,7 +615,8 @@ static Node *stmt(void) {
         Tok *nx = TK(1);
         int start = S->p;
         if (nx->t == T_OP && !strcmp(nx->v, "=")) { S->p += 2; Node *n = N(N_ASSIGN, t->line); n->name = t->v; n->expr = expr(); semi(); return n; }
-        if (nx->t == T_OP && nx->v[1] == '=' && (nx->v[0] == '+' || nx->v[0] == '-' || nx->v[0] == '*' || nx->v[0] == '/')) {   /* 이름 += 값; */
+        S->p++; int cp = cmpOp(); S->p--;
+        if (cp) {   /* 이름 += 값; · 이름++; */
             S->p++; Node *n = N(N_ASSIGN, t->line); n->name = t->v; n->expr = cmpVal(start, t->line); return n;
         }
         if (nx->t == T_OP && !strcmp(nx->v, "[")) {
@@ -618,7 +638,7 @@ static Node *stmt(void) {
             if (c->k == N_OBJPROP && c->key >= K_ROTX && isOp("=")) { S->p++; Node *e = expr(); semi(); Node *n = N(N_OASSIGN, t->line); n->a = c; n->expr = e; return n; }   /* jook.obj.id.angle.X = 각도; · wak.obj.id.squashable = bit; */
             if ((c->k == N_MEMBER || c->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_FASSIGN, t->line); n->a = c; n->expr = expr(); semi(); return n; }   /* 값.필드 = 식; */
             if (c->k == N_IDX && (c->a->k == N_MEMBER || c->a->k == N_FIELD) && isOp("=")) { S->p++; Node *n = N(N_EASSIGN, t->line); n->a = c->a; n->b = c->b; n->c = c->c; n->expr = expr(); semi(); return n; }   /* 값.필드[번호] = 식; */
-            if (cmpOp()) EL(t->line, "복합 대입 (+= -= *= /=) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
+            if (cmpOp()) EL(t->line, "복합 대입 (+= -= *= /= ++ --) 의 왼쪽은 변수 · 리스트 항목 · 행렬 성분 · 오브젝트 속성이어야 합니다");
             if (c->k != N_CALL) EL(t->line, "값만 단독으로 쓸 수 없습니다 — 명령어 호출이어야 합니다 (예: jaw.log(\"hi\");)");
             if (!strcmp(c->name, "setParent") && isOp("(")) {
                 S->p++; Node *ch = expr(); opx(")");
@@ -797,7 +817,7 @@ static Node *top(void) {
         if (!strcmp(t->v, "Lib")) { if (!S->isLib) E("Lib 헤더는 라이브러리(.jbl) 파일에서만 쓸 수 있습니다"); return libHeader(); }
         if (!strcmp(t->v, "run")) { if (S->isLib) E("run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다"); S->p++; Node *n = N(N_RUN, t->line);
             /* run 과 { 사이 수식어를 아무 순서로 여러 개:
-             *   call 이름 · setCore(n) / setMultiCore([…]) (둘 중 하나) · setVirtualCore(k) · belongObj("id") — 같은 것을 두 번 쓰면 오류
+             *   call 이름 · setCore(n) / setMultiCore([…]) (둘 중 하나) · setVirtualCore(k) · belongObj("id") · isCloned — 같은 것을 두 번 쓰면 오류
              *   코어 수식어 → 몸통 맨 앞에 숨은 명령 (__runCore · __runCores · __runVCore) · belongObj → n->str (이 run 하나만 그 오브젝트에 귀속 · 오브젝트마다 따로 실행) */
             NodeList hid = {0}; int hasCore = 0, hasV = 0;
             for (;;) {
@@ -812,6 +832,8 @@ static Node *top(void) {
                         nl_push(&n->args, strN(T()->v, T()->line, 0)); S->p++; if (isOp(",")) { S->p++; continue; } break; }
                     opx(")"); n->str = (char *)""; continue;
                 }
+                if (LW("isCloned") && (TK(1)->t == T_OP ? !strcmp(TK(1)->v, "{") : TK(1)->t == T_ID || TK(1)->t == T_KW)) {   /* isCloned — 복제본에서만 도는 run */
+                    if (n->clo) E("run 의 isCloned 는 한 번만 씁니다"); n->clo = 1; S->p++; continue; }
                 if ((LW("setCore") || LW("setMultiCore") || LW("setVirtualCore") || LW("belongObj")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {
                     if (LW("belongObj")) { if (n->str && !*n->str) E("run 하나에 belongObj 와 belongClass 를 함께 쓸 수 없습니다"); if (n->str) E("run 의 belongObj 는 한 번만 씁니다"); S->p++; opx("("); if (T()->t != T_STR) E("belongObj 에는 오브젝트 id 를 따옴표 문자열 하나로 씁니다 (예: run belongObj(\"hero\") { … })");
                         if (!*T()->v) E("belongObj 의 id 가 비어 있습니다"); if (strchr(T()->v, '<')) E("belongObj 에는 태그(\"<태그>\")가 아니라 오브젝트 id 를 씁니다");
@@ -823,6 +845,7 @@ static Node *top(void) {
                 }
                 break;
             }
+            if (n->clo && n->str && !*n->str) E("run 하나에 isCloned 와 belongClass 를 함께 쓸 수 없습니다 (복제본은 오브젝트에만 있습니다)");
             /* run 몸통 바로 아래 var private func … = 이 run 안에서만 부르는 함수
              *   → 파일 함수로 올리되 이름을 '이름@줄' 로 바꾸고, 이 run (과 그 함수들) 안의 부르기만 그 이름으로 바꿈 (다른 run · 파일에서는 안 보임) */
             opx("{"); NodeList b = {0}, pf = {0};

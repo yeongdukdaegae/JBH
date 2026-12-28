@@ -111,7 +111,7 @@ static void scan(const char *dir, const char *rel) {
         char r2[PATH_MAX]; snprintf(r2, sizeof r2, "%s%s%s", rel, *rel ? "/" : "", e->d_name);
         char f2[PATH_MAX * 2]; snprintf(f2, sizeof f2, "%s/%s", dir, r2);
         struct stat st; if (stat(f2, &st)) continue;
-        if (S_ISDIR(st.st_mode)) { scan(dir, r2); continue; }
+        if (S_ISDIR(st.st_mode)) { if (RT_OPT.checkOnly && ((!*rel && (!strcmp(r2, "build") || !strcmp(r2, "ext") || endsWith(r2, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__"))) continue;   /* 검사: EXE 에 넣지 않는 폴더 (만든 것 · 저장 데이터) 는 읽지 않음 */ scan(dir, r2); continue; }
         P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
         SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); sf->text = NULL; sf->len = (size_t)st.st_size;
         if (isText(r2)) {
@@ -386,7 +386,7 @@ static void usage(const char *a0) {
         "  --mute            소리 끔\n"
         "  --shot 파일.png --shot-at ms   그 시각의 화면을 PNG 로 저장하고 끝 (테스트용)\n"
         "  --keys \"ms:키:d|u,…\"   그 시각에 키를 누르고 뗌 (테스트용)\n"
-        "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms]   숨긴 창을 영상으로 (Recorder)\n"
+        "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms --rec-sound 0|1]   숨긴 창을 영상으로 (Recorder)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
 /* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */

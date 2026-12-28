@@ -10,6 +10,7 @@
 //   (聲音 .wav · .mp3 · .ogg · .m4a 也用同樣的方法放入，用 importFile 起名後在 soundMaster 中使用)
 //   (字型 .ttf 也用 importFile 起名後在 dis.setFont("名稱") 中使用)
 //   (3D 模型 .obj · .gltf · .glb · .stl · .ply 也用 importFile 命名後在 oje.setModel 中使用)
+//   (影片 .mp4 · .webm · .mov · .avi … 也用 importFile 命名後在 can.setVideoPlayer 中使用 · 不能作材質)
 //   (匯出為 zip 時圖片也會一起放進去 · 在檔案清單中點選可預覽)
 //
 // ── 命令 ───────────────────────────────

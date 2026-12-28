@@ -70,7 +70,7 @@ VERSION = re.search(r'#define\s+JDH_VERSION\s+"([^"]+)"', read(os.path.join(ROOT
 
 # ---------- JawBreaker 코드 색 (사이트 소개 페이지와 같은 색) ----------
 KW = {'Use', 'call', 'var', 'run', 'func', 'if', 'else', 'loop', 'for', 'and', 'or', 'not', 'xor', 'nand', 'nor', 'Type', 'Lib', 'id',
-      'parent', 'public', 'private', 'save', 'as', 'to', 'belongClass', 'belongObj', 'setCore', 'setMultiCore', 'setVirtualCore', 'ref'}
+      'parent', 'public', 'private', 'save', 'as', 'to', 'belongClass', 'belongObj', 'isCloned', 'setCore', 'setMultiCore', 'setVirtualCore', 'ref'}
 TY = {'int', 'float', 'string', 'bit', 'list', 'compound', 'matrix', 'data', 'double'}
 CTL = {'returnVal', 'return', 'break', 'true', 'false'}
 TOK = re.compile(r'(//[^\n]*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)|(.)', re.S)

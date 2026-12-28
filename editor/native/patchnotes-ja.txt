@@ -1,3 +1,21 @@
+0.10.10
+追加
+- optix を DisPlayer (2D) でも使用可能 — Use optix call opx; で opx.setLight([x, y], 強さ, "#色"(, [dx, dy] または "id", 角度)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights が 2D で動作 · ほかの opx 命令は 2D ではエラーなしで何もしない · 2D だけなら obJector は不要
+- 残像 — opx.setObjAfI("id", true, 濃さ, 残る時間, 間隔ピクセル) : 動くオブジェクトの過ぎた姿が薄く残る (2D · 3D)
+- run belongObj("id") isCloned { } — cloneObj で作った複製だけで動く run (帰属したファイルでは run isCloned { })
+- 動画 — mag.importFile("intro.mp4") save as ("intro"); の後に can.setVideoPlayer([x, y](, [w, h]), "id", "intro", 開始 ms, 終了 ms, 音量(, "hold" | "off" | "loop")) · videoOff · videoPause · videoSeek · videoVol · videoLoop · 値 can.video.id.time · length · done (Linux · Mac は ffmpeg が必要)
+- 増減演算子 — i++; · i--; · ++i; · --i; (変数 · リストの項目 · 行列の成分 · obj.id.Xpos) · 単独の文としてのみ使用
+- Recorder: 録画メニューに「音声も録音」のオン · オフ (最初はオン · プロジェクトごとに記憶)
+改善
+- JawBreaker Dev.: 保存が速くなりました — 先に保存し、検査は裏で行います
+- JawBreaker Dev.: コードを保存 (Ctrl+S · Alt+S) するか実行タブを閉じると、Emulator タブのゲームが止まります (自動保存では止まりません)
+- 説明書: optix の影の光線とリアルな透明の方式 (CPU レイトレーシング · 画面空間) を正確な名前で記載
+- 複製したオブジェクトの var private 変数は複製した瞬間の元の値を引き継ぎ、その後は別々に変わる (以前は初期値から)
+修正
+- JawBreaker Dev.: 実行中のエラーの行が本文に赤く表示されない問題
+- JawBreaker Dev.: 入力した語を消しても自動補完の一覧が残り、Enter で違う名前が入る問題
+- JawBreaker Dev.: 新しいファイルを作ると run.bat が勝手に開く問題
+
 0.10.9
 追加
 - ボーン IK — oje.setBoneIK("id", "ボーン", [x, y, z] または "オブジェクト"(, ボーン数)) for ms で手 · 足の先をその位置へ · oje.setIKBend 曲がる向き · oje.setFootIK("id", ["足", …], 高低差) 足を地面に · oje.isIKReached · kef.setPointMovement の種類 5 (ボーンの位置)
@@ -203,7 +221,7 @@
 - リアル透明: ガラスのない場面 (金属のみ) では厚み・裏面バッファを描かない (GL・HTML)
 - GL・HTML のリアル透明をさらに最適化: 最前面の金属は 1 段階の色をそのまま使用 (二度計算しない) · 準備バッファ (法線・色・屈折率・金属) を一度に描画 (複数ターゲット · 非対応機は従来通り) · レンズの縁のように大きく伸びる所は色収差を弱め、虹色の筋を解消
 - GL・HTML のリアル透明を最適化: 屈折光の最初の一歩を 2 画素に · 平面鏡の金属は画面反射の追跡を省略 · 色収差は 4 点平均の差で (色ごとに 16 点を混ぜ直さない) · ぼかし不要なら省略 — レンズ場面の GPU 時間が約 4 分の 1 減少
-- リアル透明のレイトレーシングをさらに最適化 (解像度はそのまま): 平面鏡の金属は画面反射の追跡を省略 · 屈折光は最初の一歩を 2 画素にし、左の画素が当たった距離から続ける (間を確認) — ソフトウェア描画 1 フレーム約 165 → 110 ms
+- リアルな透明 (画面空間の屈折 · 反射) をさらに最適化 (解像度はそのまま): 平面鏡の金属は画面反射の追跡を省略 · 屈折光は最初の一歩を 2 画素にし、左の画素が当たった距離から続ける (間を確認) — ソフトウェア描画 1 フレーム約 165 → 110 ms
 - リアル透明・金属反射を最適化: 屈折光は緑を一度だけ追跡 (赤・青・瞳のぼかしはずれ量から計算) し、最前面の金属は一度だけ計算 — ソフトウェア描画 1 フレーム約 410 → 160 ms · GL・HTML も光の追跡 5 回 → 1 回 · レンズ内のギザギザ・セル模様を解消 (裏面も滑らかな法線 · 出口を実際の裏面深度で)
 - Fluwery: 高さ場方式 = 浅水方程式 (SWE · 水が実際に流れて広がる · 深さに応じた波の速さ) · 粒子方式 = 渦の保持 (Macklin & Müller PBF) · 落ちる水の運動量で波 · 水流の太さを均一に · 実寸の洗面台の例 (setSpacing 0.01 まで)
 - Fluwery 水流が当たる場所からさざ波が同心円の輪になって広がる (表面張力重力波 · 水 λ ≈ 4 cm · 約 7 Hz · 0.27 m/s · 距離で弱まる · JDH_NORINGS=1 オフ) · しぶきは表面張力どおりほぼ球形 (大きいものは上下に少し平たい) — 米粒のように伸びていた問題
@@ -246,7 +264,7 @@
 · tra.polyBrush: obJector オブジェクトの形で地形を削る · 盛る · 据える · 押す (柔らかさ 0 = 直角 ~ 1 · 曲線 5 種)
 · 洞窟 (Terra): addCave (地形内 · 岩の世界) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (巨大洞窟) · caveSpikes · 保存 · 読み込み · jook 衝突 · 見えない塊と岩の陰の物体は描かない
 · Emulator 編集欄「地形ブラシ」(上げる · 下げる · 平ら · なめらか · 塗る · 洞窟を掘る · 埋める · 地形保存)
-· optix (Use optix call opx;): 点光源 · スポットライト (懐中電灯) · opx.setRayTrace(true) = 影の光線 (動く物は通過範囲だけ再計算)
+· optix (Use optix call opx;): 点光源 · スポットライト (懐中電灯) · opx.setRayTrace(true) = CPU レイトレーシングの影 (頂点ごとに光線 1 本 · 動く物は通過範囲だけ再計算)
 · Fluwery の透明度 fl.setClarity (水中の距離でにごる · 水中の霧 · 水面の角度)
 · jook.setPolygon · setPolyTrigger (モデルの形そのままの体 · トリガー) · jook.setOccludedStatic (隠れた動く体は静的コライダーとだけ · 最初から有効)
 · ライブラリ構成: obJector → jook → Terra · Fluwery (同じファイルに Use obJector と Use jook が必要)

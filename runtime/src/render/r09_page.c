@@ -6,7 +6,7 @@ static double errShown;
  *   칸이 겹치지 않게 놓여 있으면 (오브젝트로 만든 타일맵) 서로 겹치지 않으므로 그리는 차례를 바꿔도 화면이 같음 →
  *   같은 색 · 투명도끼리 직사각형으로 합쳐 큰 사각형 하나로 그림. 합친 결과는 (첫 오브젝트 · 개수 · 칸 · 색의 해시) 로 기억해 바뀌지 않으면 다시 셈하지 않음 */
 static int plainTile(Obj *o) {
-    return o->kind == OK_RECT && !o->ui && !o->soft && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
+    return o->kind == OK_RECT && !o->ui && !o->bm && !o->afi && !opx2f(opx2scn())[1] && !o->soft && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
 }
 typedef struct { uint32_t c; int x, y, w, h; } TRect;
 typedef struct { uint32_t c; int x, y; } TCell;
@@ -209,7 +209,7 @@ static void gamePaint(void) {
     tcFrame++;
     int r, g, b; hexRGB(bgNow, &r, &g, &b);
     SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
-    double gp0 = perf_now(); DrawList dl; gfx_draw_list(&dl); GP_MS[0] += perf_now() - gp0; GPF[0] = perf_now() - gpA;
+    double gp0 = perf_now(); DrawList dl; gfx_draw_list(&dl); afTick(); GP_MS[0] += perf_now() - gp0; GPF[0] = perf_now() - gpA;
     int w, h; pixSize(&w, &h);
     setView(0, &dl);
     double vx = TX_cx, vy = TX_cy, vw = w / 2.0 / TX_d / TX_z, vh = h / 2.0 / TX_d / TX_z;
@@ -256,17 +256,18 @@ static void gamePaint(void) {
             if (drawn) { i = e - 1; continue; }
             plainTo = e;
         }
-        drawO(dl.v2[i], vx, vy, vw, vh, 0);
+        drawOB(dl.v2[i], vx, vy, vw, vh, 0);
     }
     while (pj < pn) pipBlit(pj++);
-    vlineDraw2(); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
+    vlineDraw2(); if (!gfx_oje()) o2Lights(&dl); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
+    o2Bloom();   /* optix 2D 블룸 (UI 는 번지지 않음) */
     cgApply(&CGR[0]);   /* dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */
     { double t_ = perf_now(); GPS[1] = t_ - gs0; gs0 = t_; }
     if (anyUi || XN[XW_UI]) {
         setView(1, &dl); vx = 0; vy = 0; vw = w / 2.0 / TX_d; vh = h / 2.0 / TX_d;
-        for (int i = 0; i < dl.n2; i++) if (dl.v2[i]->ui) drawO(dl.v2[i], vx, vy, vw, vh, 1);
+        for (int i = 0; i < dl.n2; i++) if (dl.v2[i]->ui) drawOB(dl.v2[i], vx, vy, vw, vh, 1);
         xpaint(XW_UI, TX_d);   /* UI 층: 화면에 고정 · UI 오브젝트 위 */
         setView(0, &dl);
     }

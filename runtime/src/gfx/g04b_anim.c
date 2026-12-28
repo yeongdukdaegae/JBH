@@ -46,6 +46,7 @@ static void skEval(Obj *o) {   /* 지금 시각의 자세 → 팔레트 */
             for (int col = 0; col < 4; col++) { double v[3] = {H[col * 4], H[col * 4 + 1], H[col * 4 + 2]}, w[3]; if (col == 3) for (int q = 0; q < 3; q++) v[q] -= pv[q]; mvR(Q, v, w); for (int q = 0; q < 3; q++) H[col * 4 + q] = w[q] + (col == 3 ? pv[q] : 0); } } }
     sk_pal(S, (const double (*)[16])s->G, A->pal); A->cm.rad = sk_rad(S, (const float (*)[12])A->pal); A->gen++; s->dirty = 0; s->edt = 0;
 }
+int gfx_sk_joints(const SkAnim *A, float *out) { const SkSt *s = A->st; int n = A->md->sk->nn; if (out) for (int i = 0; i < n; i++) for (int q = 0; q < 3; q++) out[i * 3 + q] = (float)s->G[i][12 + q]; return n; }
 Model3 *gfx_sk_model(SkAnim *A, int verts) {
     if (!verts || A->cgen == A->gen) return &A->cm; const Model3 *B = A->md->sk->bind; Model3 *c = &A->cm;
     if (!c->v) { c->v = jb_alloc(sizeof *c->v * (B->nv ? B->nv : 1)); c->p = jb_alloc(sizeof(Part3) * (B->np ? B->np : 1)); memcpy(c->p, B->p, sizeof(Part3) * B->np);

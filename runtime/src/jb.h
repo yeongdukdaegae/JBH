@@ -131,6 +131,7 @@ typedef struct { int ty; int dims[2]; const char *name; Info *info; const char *
 
 struct Node {
     int k, line;
+    int clo;   /* run … isCloned { } — dis.cloneObj 로 만든 복제본에서만 도는 run */
     const char *file;
     /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
     unsigned long cId; int cN; void *cSlot;

@@ -22,6 +22,7 @@
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
 //   var private type call name = v;   only inside run · not readable as obj.id.name (a hidden variable of object code)
+//                                · in a clone it starts from the original's value at the moment of cloning, then changes on its own (var private only · other variables start at their initial values)
 //                                · declared once per run — running this line again (loop · goTo) is an error
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
@@ -33,6 +34,8 @@
 //                                 terminate or an error in one run stops them all)
 //   run belongObj("id"){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
 //                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
+//   run belongObj("id") isCloned { ... }   a run only for clones made by dis.cloneObj · oje.cloneObj — starts on the clone each time "id" is cloned · never runs on the original · "&" · obj. inside = that clone
+//                                · also runs when a clone is cloned again · in a file bound with dis.BelongObj, run isCloned { ... } alone is enough · run belongObj without isCloned = original only
 //   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
 //   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
 //   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same
@@ -100,6 +103,7 @@
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
+//   name++; · name--;            add 1 · subtract 1 (++name; · --name; too) — int · float variables · list items · matrix elements · obj.id.Xpos · only as its own statement (not print(i++);)
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
 //   "Wild " dex[n] " appeared!" a value written right before or after a string is joined (= "Wild " + dex[n] + " appeared!")

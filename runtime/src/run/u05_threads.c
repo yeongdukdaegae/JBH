@@ -129,7 +129,7 @@ int rt_run_task_up(const char *path, Tk *up) {
     Env *env = env_new(NULL); if (up) { env->tk = jb_calloc(sizeof(Tk)); env->tk->up = up; }
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str) continue;   /* run belongObj = 오브젝트가 생길 때만 */
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str || r->clo) continue;   /* run belongObj = 오브젝트가 생길 때만 · isCloned = 복제본에서만 */
         Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }

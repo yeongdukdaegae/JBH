@@ -1,3 +1,21 @@
+0.10.10
+추가
+- optix 를 DisPlayer (2D) 에서도 사용 — Use optix call opx; 로 opx.setLight([x, y], 세기, "#색"(, [dx, dy] 또는 "id", 각도)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights 가 2D 에서 동작 · 나머지 opx 명령은 2D 에서 오류 없이 지나감 · 2D 만 쓰면 obJector 가 필요 없음
+- 잔상 — opx.setObjAfI("id", true, 진하기, 남는 시간, 간격 픽셀) : 움직이는 오브젝트의 지나간 모습이 옅게 남음 (2D · 3D)
+- run belongObj("id") isCloned { } — cloneObj 로 만든 복제본에서만 도는 run (귀속된 파일에서는 run isCloned { })
+- 동영상 — mag.importFile("intro.mp4") save as ("intro"); 뒤에 can.setVideoPlayer([x, y](, [w, h]), "id", "intro", 시작 ms, 끝 ms, 볼륨(, "hold" | "off" | "loop")) · videoOff · videoPause · videoSeek · videoVol · videoLoop · 값 can.video.id.time · length · done (리눅스 · 맥은 ffmpeg 이 깔려 있어야 함)
+- 증감 연산자 — i++; · i--; · ++i; · --i; (변수 · 리스트 항목 · 행렬 성분 · obj.id.Xpos) · 한 문장으로만 씀
+- Recorder: 녹화 메뉴에 「소리도 녹음」 켜고 끄기 (처음에는 켜짐 · 프로젝트마다 기억)
+개선
+- JawBreaker Dev.: 저장이 빨라짐 — 먼저 저장하고 검사는 뒤에서 함
+- JawBreaker Dev.: 코드를 저장하거나 (Ctrl+S · Alt+S) 실행 탭을 닫으면 Emulator 탭에서 돌던 게임이 꺼짐 (자동 저장은 끄지 않음)
+- 설명서: optix 의 그림자 광선과 사실적 투명이 어떤 방식인지 (CPU 레이트레이싱 · 화면 공간) 정확한 이름으로 적음
+- 복제한 오브젝트의 var private 변수는 복제한 순간 원본의 값을 이어받고 그 뒤로 따로 바뀜 (전에는 처음 값부터)
+고침
+- JawBreaker Dev.: 실행 중 난 오류의 줄이 본문에 빨갛게 표시되지 않던 문제
+- JawBreaker Dev.: 쓰던 낱말을 지워도 자동완성 목록이 남아 Enter 가 엉뚱한 이름을 넣던 문제
+- JawBreaker Dev.: 파일을 새로 만들 때 run.bat 이 저절로 열리던 문제
+
 0.10.9
 추가
 - 뼈 IK — oje.setBoneIK("id", "뼈", [x, y, z] 또는 "오브젝트"(, 뼈 수)) for ms 로 손 · 발 끝을 그 자리로 · oje.setIKBend 굽는 쪽 · oje.setFootIK("id", ["발", …], 높낮이) 발을 땅에 · oje.isIKReached · kef.setPointMovement 종류 5 (뼈의 자리)
@@ -203,7 +221,7 @@
 - 사실적 투명: 유리가 없는 장면 (금속만) 은 두께 · 뒷면 판을 그리지 않음 (GL · HTML)
 - GL · HTML 사실적 투명 추가 최적화: 맨 앞 금속은 1 단계 색을 그대로 씀 (두 번 계산하지 않음) · 준비 판 (법선 · 색 · 굴절률 · 금속) 을 한 번에 그림 (여러 판 동시 쓰기 · 안 되는 기계는 예전처럼) · 렌즈 가장자리처럼 크게 늘어나는 곳은 색 갈라짐을 줄여 무지개 빗살 없앰
 - GL · HTML 사실적 투명 최적화: 굴절 빛 첫 걸음을 2 화소로 바로 잡음 · 평면 거울 금속은 화면 반사 따라가기를 건너뜀 · 색 갈라짐은 네 곳 평균의 차이로 (색마다 16 곳을 다시 섞지 않음) · 흐림이 없으면 섞기를 건너뜀 — 렌즈 장면 GPU 시간 약 4 분의 1 줄어듦
-- 사실적 투명 레이트레이싱 추가 최적화 (해상도는 그대로): 평면 거울 금속은 화면 반사 따라가기를 건너뜀 · 굴절 빛은 첫 걸음을 2 화소로 바로 잡고 왼쪽 화소가 닿은 거리부터 이어 감 (그 사이를 확인) — 기본 그리기 한 프레임 약 165 → 110 ms
+- 사실적 투명 (화면 공간 굴절 · 반사) 추가 최적화 (해상도는 그대로): 평면 거울 금속은 화면 반사 따라가기를 건너뜀 · 굴절 빛은 첫 걸음을 2 화소로 바로 잡고 왼쪽 화소가 닿은 거리부터 이어 감 (그 사이를 확인) — 기본 그리기 한 프레임 약 165 → 110 ms
 - 사실적 투명 · 금속 반사 최적화: 굴절 빛은 초록 한 번만 따라가고 (빨강 · 파랑 · 눈동자 흐림은 밀린 양으로 계산) 맨 앞 금속은 한 번만 계산 — 기본 그리기 한 프레임 약 410 → 160 ms · GL · HTML 도 빛 따라가기 5 번 → 1 번 · 렌즈 속 톱니 · 칸 무늬 없앰 (뒷면도 매끈한 법선 · 나가는 자리를 실제 뒷면 깊이로)
 - Fluwery: 높이장 방식 = 얕은 물 방정식 (SWE · 물이 실제로 흘러 퍼짐 · 깊이에 맞는 물결 빠르기) · 입자 방식 = 소용돌이 살리기 (Macklin & Müller PBF) · 떨어지는 물의 운동량으로 물결 · 물줄기 굵기 고르게 · 실제 세면대 크기 예제 (setSpacing 0.01 까지)
 - Fluwery 물줄기가 때리는 자리에서 잔물결이 동심원 고리로 퍼짐 (모세관-중력파 · 물 λ ≈ 4 cm · 약 7 Hz · 속도 0.27 m/s · 거리에 따라 잦아듦 · JDH_NORINGS=1 끔) · 튀는 물방울은 표면장력대로 거의 공 모양 (큰 방울은 아래위로 살짝 납작) — 쌀알처럼 길게 늘어나던 것
@@ -246,7 +264,7 @@
 · tra.polyBrush: obJector 오브젝트 모양으로 지형 깎기 · 쌓기 · 앉히기 · 찍기 (부드러움 0 = 직각 ~ 1 · 곡선 5 가지)
 · 동굴 (Terra): addCave (지형 안 · 바위 월드) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (거대 동굴) · caveSpikes · 저장 · 불러오기 · jook 충돌 · 보이지 않는 조각 · 바위 뒤 물체는 그리지 않음
 · Emulator 편집 칸 「지형 붓」 (올리기 · 내리기 · 평평 · 부드럽게 · 칠하기 · 동굴 파기 · 메우기 · 지형 저장)
-· optix (Use optix call opx;): 점광 · 방향광 (손전등) · opx.setRayTrace(true) = 그림자 광선 (움직이는 것은 지나갈 범위만 다시 계산)
+· optix (Use optix call opx;): 점광 · 방향광 (손전등) · opx.setRayTrace(true) = CPU 레이트레이싱 그림자 (꼭짓점마다 광선 하나 · 움직이는 것은 지나갈 범위만 다시 계산)
 · Fluwery 물 투명도 fl.setClarity (물속 길이만큼 흐려짐 · 물속 안개 · 수면 반사각)
 · jook.setPolygon · setPolyTrigger (모델 모양 그대로의 몸 · 트리거) · jook.setOccludedStatic (가린 움직이는 몸은 정적 콜라이더와만 · 처음부터 켜짐)
 · 라이브러리 구조: obJector → jook → Terra · Fluwery (같은 파일에 Use obJector · Use jook 필요)

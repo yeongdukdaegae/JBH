@@ -1,3 +1,21 @@
+0.10.10
+Added
+- optix now works with DisPlayer (2D) — with Use optix call opx; the commands opx.setLight([x, y], strength, "#colour"(, [dx, dy] or "id", angle)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights work in 2D · all other opx commands are accepted in 2D and do nothing · obJector is not needed for 2D only
+- Afterimage — opx.setObjAfI("id", true, strength, seconds, spacing in pixels): past poses of a moving object stay as faint copies (2D · 3D)
+- run belongObj("id") isCloned { } — a run only for clones made by cloneObj (in a bound file: run isCloned { })
+- Video — after mag.importFile("intro.mp4") save as ("intro"); use can.setVideoPlayer([x, y](, [w, h]), "id", "intro", start ms, end ms, volume(, "hold" | "off" | "loop")) · videoOff · videoPause · videoSeek · videoVol · videoLoop · values can.video.id.time · length · done (Linux · macOS need ffmpeg installed)
+- Increment and decrement — i++; · i--; · ++i; · --i; (variables · list items · matrix elements · obj.id.Xpos) · only as their own statement
+- Recorder: a Record sound on/off choice in the record menu (on at first · remembered for each project)
+Improved
+- JawBreaker Dev.: faster saving — the file is saved first and checked in the background
+- JawBreaker Dev.: saving code (Ctrl+S · Alt+S) or closing the run tab stops the game running in the Emulator tab (autosave does not)
+- Manual: optix shadow rays and realistic transparency are described by their exact method (CPU ray tracing · screen space)
+- var private variables of a cloned object take the original's value at the moment of cloning, then change on their own (before: initial value)
+Fixed
+- JawBreaker Dev.: the line of a runtime error was not marked red in the editor
+- JawBreaker Dev.: the autocomplete list stayed open after the typed word was deleted, so Enter inserted a wrong name
+- JawBreaker Dev.: run.bat opened by itself when a new file was created
+
 0.10.9
 Added
 - Bone IK — oje.setBoneIK("id", "bone", [x, y, z] or "object"(, bones)) for ms puts a hand or foot at a point · oje.setIKBend bend direction · oje.setFootIK("id", ["foot", …], height) keeps feet on the ground · oje.isIKReached · kef.setPointMovement type 5 (bone point)
@@ -203,7 +221,7 @@ Improved
 - Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)
 - GL / HTML realistic transparency optimised further: front metal reuses its phase-1 colour (not shaded twice) · prep buffers (normals · colours · index · metal) drawn in one pass with multiple render targets (old path where unsupported) · dispersion reduced where the image is stretched (lens rim) — no rainbow streaks
 - GL / HTML realistic transparency optimised: refraction march starts at a 2-pixel step · flat mirror metals skip the screen-space reflection march · dispersion from 4-tap averages instead of re-blurring 16 taps per channel · blur skipped when not needed — about a quarter less GPU time in the lens scene
-- Realistic transparency ray tracing optimised further (same resolution): flat mirror metals skip the screen-space reflection march · refraction rays start at a 2-pixel step and continue from the left neighbour’s hit distance (gap checked) — software frame about 165 → 110 ms
+- Realistic transparency (screen-space refraction · reflection) optimised further (same resolution): flat mirror metals skip the screen-space reflection march · refraction rays start at a 2-pixel step and continue from the left neighbour’s hit distance (gap checked) — software frame about 165 → 110 ms
 - Realistic transparency / metal reflection optimised: refraction traces green once (red, blue and pupil blur derived from the offset) and the front metal layer is computed once — software frame about 410 → 160 ms · GL and HTML trace 1 ray instead of 5 · jagged teeth / cell pattern inside lenses removed (smooth back-face normals · exit point from the real back depth)
 - Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 - Fluwery: ripples spread from the stream's landing spot as concentric rings (capillary-gravity waves · water λ ≈ 4 cm · about 7 Hz · 0.27 m/s · fading with distance · JDH_NORINGS=1 off) · splash drops are nearly round as surface tension makes them (big ones slightly flattened) — they used to stretch like rice grains
@@ -246,7 +264,7 @@ Added
 · tra.polyBrush: cut · fill · seat · stamp terrain with the shape of an obJector object (softness 0 = right angle … 1 · 5 curves)
 · Caves (Terra): addCave (inside terrain · rock world) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (giant caves) · caveSpikes · save · load · jook collision · hidden chunks and objects behind rock are not drawn
 · Emulator edit pane 「terrain brush」 (raise · lower · flatten · smooth · paint · dig · fill caves · save terrain)
-· optix (Use optix call opx;): point and spot lights (torch) · opx.setRayTrace(true) = shadow rays (movers only recheck their swept range)
+· optix (Use optix call opx;): point and spot lights (torch) · opx.setRayTrace(true) = CPU ray-traced shadows (one ray per vertex · movers only recheck their swept range)
 · Fluwery clarity fl.setClarity (fades with the path under water · underwater fog · surface angle)
 · jook.setPolygon · setPolyTrigger (bodies and triggers shaped like the model) · jook.setOccludedStatic (hidden moving bodies collide only with static colliders · on by default)
 · Library structure: obJector → jook → Terra · Fluwery (the file needs Use obJector and Use jook)
