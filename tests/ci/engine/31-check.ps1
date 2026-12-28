@@ -30,3 +30,4 @@ Add-Content build\jdh\live-save.jb "`nvar int call zz = 1`n" -Encoding utf8
 $o = cmd /c "..\dist\bin\jdh.exe check . main.jb 2>&1"; if ($LASTEXITCODE -ne 1 -or ($o -join "`n") -notlike '*✖ main.jb:*') { Write-Host "✖ 저장 검사가 오류를 못 찾음: $o"; $bad++ }
 $env:JB_CHECK_SRC = $null; $env:JB_CHECK_NOWAIT = $null; Pop-Location
 if ($bad) { exit 1 }
+exit 0   # 마지막 검사는 일부러 1 로 끝남
