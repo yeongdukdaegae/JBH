@@ -39,7 +39,7 @@
   "S_FAILFILE": "파일 작업에 실패했습니다: %ls",
   "S_M_HTML": "HTML로 내보내기 (실행 파일)",
   "S_M_EXE": "EXE로 변환 (Windows)",
-  "S_M_APK": "APK로 변환 (Android)",
+  "S_M_APK": "Android 앱으로 변환 (APK · AAB)",
   "S_RUNASK": "실행 전 저장 묻기",
   "S_SETTINGS": "설정 / Settings",
   "S_SET_TITLE": "설정",
@@ -52,8 +52,8 @@
   "S_UI_COLOR": "기본",
   "S_UI_MONO": "다크",
   "S_CLOSE": "닫기",
-  "S_APK_TITLE": "APK로 변환 (Android)",
-  "S_APK_DESC": "Android 7.0 이상 · 설치할 때 \"출처를 알 수 없는 앱\" 허용이 필요합니다.\n같은 앱을 업데이트하려면 같은 패키지 이름 · 같은 서명 키 · 더 큰 버전 번호로 만드십시오.",
+  "S_APK_TITLE": "Android 앱으로 변환 (APK · AAB)",
+  "S_APK_DESC": "APK 는 휴대폰에 바로 설치하는 파일 (Android 7.0 이상 · \"출처를 알 수 없는 앱\" 허용), AAB 는 Google Play 에 올리는 파일입니다.\n같은 앱을 업데이트하려면 같은 패키지 이름 · 같은 서명 키 · 더 큰 버전 번호로 만드십시오. Google Play 에 올린 뒤에는 패키지 이름을 바꿀 수 없습니다.",
   "S_APK_LABEL": "앱 이름",
   "S_APK_PKG": "패키지 이름",
   "S_APK_VCODE": "버전 번호 (업데이트마다 더 큰 수)",
@@ -304,5 +304,8 @@
   "S_DS_SEC": "%d초",
   "S_DS_HINT": "프로젝트 폴더를 정한 시간마다 다시 읽어, 밖에서 바꾼 파일 · 폴더를 파일 목록에 보여 줍니다.",
   "S_TOOBIG": "너무 큰 파일이라 여기서 열 수 없습니다 (32 MB 까지): %ls",
-  "S_ENC_UTF8": "⚠ %ls: 원래 글자 방식으로 쓸 수 없는 글자가 있어 UTF-8 로 저장했습니다"
+  "S_ENC_UTF8": "⚠ %ls: 원래 글자 방식으로 쓸 수 없는 글자가 있어 UTF-8 로 저장했습니다",
+  "S_APK_KIND": "파일 형식",
+  "S_KIND_APK": "APK — 휴대폰에 바로 설치",
+  "S_KIND_AAB": "AAB — Google Play 에 올리기"
 }

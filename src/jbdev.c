@@ -935,9 +935,10 @@ static int mediaKind(const wchar_t *p) {
     for (int i = 0; AUD[i]; i++) if (!_wcsicmp(x, AUD[i])) return 2;
     return 0;
 }
-static struct { wchar_t path[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
+static struct { wchar_t path[MAX_PATH], tmp[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
 static void mediaClose(void) {
     if (MV.open) { mciSendStringW(L"close jbaud", NULL, 0, NULL); MV.open = 0; }
+    if (MV.tmp[0]) DeleteFileW(MV.tmp);
     if (hView) KillTimer(hView, 1);
     free(MV.px); ZeroMemory(&MV, sizeof MV);
 }
@@ -960,6 +961,42 @@ static int imgLoad(const wchar_t *p) {
     if (cv) cv->lpVtbl->Release(cv); if (fr) fr->lpVtbl->Release(fr); if (dec) dec->lpVtbl->Release(dec); f->lpVtbl->Release(f);
     return ok;
 }
+/* 비트레이트가 바뀌는 mp3 (VBR): MCI 는 길이를 첫 부분의 비트레이트로 어림잡아 길이와 옮길 자리가 틀림 → 임시 wav 로 풀어 그것을 재생 (30 분까지) */
+#define DR_MP3_IMPLEMENTATION
+#define DR_MP3_NO_STDIO
+#include "../runtime/vendor/dr_mp3.h"
+static int mp3Vbr(const unsigned char *d, size_t n) {
+    static const short BR[2][16] = {{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}, {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}; static const int SR[4] = {44100, 48000, 32000, 0};
+    size_t i = 0; int first = 0;
+    if (n > 10 && !memcmp(d, "ID3", 3)) i = 10 + ((size_t)(d[6] & 127) << 21 | (size_t)(d[7] & 127) << 14 | (size_t)(d[8] & 127) << 7 | (size_t)(d[9] & 127));
+    while (i + 4 <= n && !(d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2)) i++;   /* 레이어 3 의 첫 프레임 */
+    for (int k = 0; i + 4 <= n && d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2; k++) {
+        int v = (d[i + 1] >> 3) & 3, br = BR[v != 3][d[i + 2] >> 4], sr = SR[(d[i + 2] >> 2) & 3] / (v == 3 ? 1 : v == 2 ? 2 : 4); if (!br || !sr || v == 1) return 0;
+        if (k) { if (!first) first = br; else if (br != first) return 1; }   /* 첫 프레임은 정보 프레임 (Xing · Info) 일 수 있어 뺌 */
+        i += (size_t)((v == 3 ? 144 : 72) * br * 1000 / sr + ((d[i + 2] >> 1) & 1));
+    }
+    return 0;
+}
+static int mp3ToWav(const wchar_t *p, wchar_t *out) {   /* VBR mp3 면 임시 wav 를 만들고 1 */
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL), w; if (f == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER sz; DWORD n = 0, wn; unsigned char *d = NULL; int ok = 0; drmp3 *m = NULL; short *b = NULL;
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart > 0 && sz.QuadPart < 100 << 20 && (d = malloc((size_t)sz.QuadPart)) && !ReadFile(f, d, (DWORD)sz.QuadPart, &n, NULL)) n = 0;
+    CloseHandle(f);
+    if (n && mp3Vbr(d, n) && (m = malloc(sizeof *m)) && (b = malloc(8192 * 4)) && drmp3_init_memory(m, d, n, NULL)) {
+        wchar_t t[MAX_PATH]; DWORD tl = GetTempPathW(MAX_PATH - 40, t); if (!tl || tl >= MAX_PATH - 40) t[0] = 0;
+        _snwprintf(out, MAX_PATH, L"%lsjbdev-snd-%lu.wav", t, GetCurrentProcessId()); out[MAX_PATH - 1] = 0;
+        w = CreateFileW(out, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, NULL);
+        if (w != INVALID_HANDLE_VALUE) {
+            unsigned h[11] = {0x46464952, 0, 0x45564157, 0x20746d66, 16, 1 | m->channels << 16, m->sampleRate, m->sampleRate * m->channels * 2, m->channels * 2 | 16u << 16, 0x61746164, 0};
+            unsigned long long tot = 0, k; DWORD fb = m->channels * 2; ok = WriteFile(w, h, 44, &wn, NULL);
+            while (ok && (k = drmp3_read_pcm_frames_s16(m, 8192, b)) > 0) { tot += k; if (tot > 1800ull * m->sampleRate) ok = 0; else ok = WriteFile(w, b, (DWORD)k * fb, &wn, NULL) && wn == (DWORD)k * fb; }
+            h[10] = (unsigned)(tot * fb); h[1] = h[10] + 36; if (ok) ok = tot > 0 && SetFilePointer(w, 0, NULL, FILE_BEGIN) == 0 && WriteFile(w, h, 44, &wn, NULL);
+            CloseHandle(w); if (!ok) DeleteFileW(out);
+        }
+        drmp3_uninit(m);
+    }
+    free(m); free(b); free(d); return ok;
+}
 static int mciInt(const wchar_t *what) { wchar_t c[64], r[64] = L""; _snwprintf(c, 64, L"status jbaud %ls", what); c[63] = 0; mciSendStringW(c, r, 64, NULL); return _wtoi(r); }
 static void mediaOpen(const wchar_t *p, int kind) {
     mediaClose(); wcsncpy(MV.path, p, MAX_PATH - 1); MV.kind = kind;
@@ -968,6 +1005,10 @@ static void mediaOpen(const wchar_t *p, int kind) {
     else {
         wchar_t c[MAX_PATH + 64];
         static const wchar_t *TYPES[] = {L" type mpegvideo", L" type waveaudio", L"", NULL}; MCIERROR e = 1, e0 = 0;
+        if (!_wcsicmp(wcsrchr(p, L'.'), L".mp3")) {
+            if (mp3ToWav(p, MV.tmp)) { _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" type waveaudio alias jbaud", MV.tmp); c[MAX_PATH + 63] = 0; e = mciSendStringW(c, NULL, 0, NULL); if (e) DeleteFileW(MV.tmp); }
+            if (e) MV.tmp[0] = 0;
+        }
         for (int t = 0; TYPES[t] && e; t++) {
             if (t == 1 && _wcsicmp(wcsrchr(p, L'.'), L".wav")) continue;
             _snwprintf(c, MAX_PATH + 64, L"open \"%ls\"%ls alias jbaud", p, TYPES[t]); c[MAX_PATH + 63] = 0;
@@ -3758,7 +3799,7 @@ static const wchar_t *ramArg(void) { static wchar_t a[24]; if (!CFG.ram) return 
 static void cmdHtml(void) { wchar_t a[96]; _snwprintf(a, 96, L"build html --lang %ls%ls", LANGCODE[LANG], ramArg()); a[95] = 0; runJdhCmd(a, L"jdh build html"); }
 
 /* ================= ☰ → APK 로 변환 (웹 판 exportApk 와 같은 칸 · jdh build apk) ================= */
-typedef struct { wchar_t label[128], pkg[128], vname[32], ori[16], icon[MAX_PATH]; long vcode; } ApkCfg;
+typedef struct { wchar_t label[128], pkg[128], vname[32], ori[16], icon[MAX_PATH]; long vcode; int aab; } ApkCfg;
 static ApkCfg AC;
 static void apkCfgPath(wchar_t *out) { wchar_t n[MAX_PATH]; _snwprintf(n, MAX_PATH, L"apk-%ls.cfg", baseName(PROJ)); n[MAX_PATH - 1] = 0; if (!appPath(n, out)) out[0] = 0; }
 static void projName(wchar_t *out) {   /* project.jbs 의 name (없으면 폴더 이름) */
@@ -3787,13 +3828,13 @@ static void apkCfgLoad(void) {
     for (char *ln = strtok(b, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         char *eq = strchr(ln, '='); if (!eq) continue; *eq++ = 0; wchar_t v[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, eq, -1, v, MAX_PATH);
         if (!strcmp(ln, "label")) wcsncpy(AC.label, v, 127); else if (!strcmp(ln, "pkg")) wcsncpy(AC.pkg, v, 127); else if (!strcmp(ln, "vname")) wcsncpy(AC.vname, v, 31);
-        else if (!strcmp(ln, "ori")) wcsncpy(AC.ori, v, 15); else if (!strcmp(ln, "icon")) wcsncpy(AC.icon, v, MAX_PATH - 1); else if (!strcmp(ln, "vcode")) AC.vcode = atol(eq);
+        else if (!strcmp(ln, "ori")) wcsncpy(AC.ori, v, 15); else if (!strcmp(ln, "icon")) wcsncpy(AC.icon, v, MAX_PATH - 1); else if (!strcmp(ln, "vcode")) AC.vcode = atol(eq); else if (!strcmp(ln, "aab")) AC.aab = atol(eq) != 0;
     }
     free(b);
 }
 static void apkCfgSave(void) {
     wchar_t p[MAX_PATH]; apkCfgPath(p); if (!p[0]) return;
-    wchar_t t[2048]; _snwprintf(t, 2048, L"label=%ls\r\npkg=%ls\r\nvcode=%ld\r\nvname=%ls\r\nori=%ls\r\nicon=%ls\r\n", AC.label, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon); t[2047] = 0;
+    wchar_t t[2048]; _snwprintf(t, 2048, L"label=%ls\r\npkg=%ls\r\nvcode=%ld\r\nvname=%ls\r\nori=%ls\r\nicon=%ls\r\naab=%d\r\n", AC.label, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon, AC.aab); t[2047] = 0;
     DWORD n; char *b = wideToUtf8(t, &n); writeFileA(p, b, n); free(b);
 }
 static int pkgOk(const wchar_t *p) {
@@ -3822,12 +3863,12 @@ static void findPngs(const wchar_t *dir, const wchar_t *rel, int depth) {
     } while (FindNextFileW(h, &fd));
     FindClose(h);
 }
-static HWND aLabel, aPkg, aCode, aVer, aOri, aIcon, aKey, aErr;
+static HWND aLabel, aPkg, aCode, aVer, aOri, aIcon, aKind, aKey, aErr;
 static void apkStart(void) {   /* AC 대로 jdh build apk */
     wchar_t lab[128]; wcscpy(lab, AC.label); for (wchar_t *q = lab; *q; q++) if (*q == L'"') *q = L'\'';
-    wchar_t a[1600]; _snwprintf(a, 1600, L"build apk --label \"%ls\" --pkg %ls --version-code %ld --version-name \"%ls\" --orientation %ls%ls%ls%ls --lang %ls%ls",
-        lab, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon[0] ? L" --icon \"" : L"", AC.icon, AC.icon[0] ? L"\"" : L"", LANGCODE[LANG], ramArg()); a[1599] = 0;
-    runJdhCmd(a, L"jdh build apk");
+    wchar_t a[1600]; _snwprintf(a, 1600, L"build %ls --label \"%ls\" --pkg %ls --version-code %ld --version-name \"%ls\" --orientation %ls%ls%ls%ls --lang %ls%ls",
+        AC.aab ? L"aab" : L"apk", lab, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon[0] ? L" --icon \"" : L"", AC.icon, AC.icon[0] ? L"\"" : L"", LANGCODE[LANG], ramArg()); a[1599] = 0;
+    runJdhCmd(a, AC.aab ? L"jdh build aab" : L"jdh build apk");
 }
 static int apkCmd(HWND d, int id, int code) {
     (void)code;
@@ -3847,6 +3888,7 @@ static int apkCmd(HWND d, int id, int code) {
     GetWindowTextW(aLabel, n.label, 128); GetWindowTextW(aPkg, n.pkg, 128); GetWindowTextW(aVer, n.vname, 32); GetWindowTextW(aCode, t, 64);
     wchar_t *e; n.vcode = wcstol(t, &e, 10); if (*e) n.vcode = -1;
     static const wchar_t *ORI[3] = {L"auto", L"landscape", L"portrait"}; int oi = (int)SendMessageW(aOri, CB_GETCURSEL, 0, 0); wcscpy(n.ori, ORI[oi >= 0 && oi < 3 ? oi : 0]);
+    n.aab = SendMessageW(aKind, CB_GETCURSEL, 0, 0) == 1;
     int ii = (int)SendMessageW(aIcon, CB_GETCURSEL, 0, 0); n.icon[0] = 0; if (ii > 0 && ii <= NICON) wcscpy(n.icon, ICONS[ii - 1]);
     if (!n.label[0]) projName(n.label); if (!n.vname[0]) wcscpy(n.vname, L"1.0");
     if (!pkgOk(n.pkg)) { SetWindowLongPtrW(aErr, GWLP_USERDATA, 2); SetWindowTextW(aErr, T(S_APK_BADPKG)); InvalidateRect(aErr, NULL, TRUE); return 0; }
@@ -3856,9 +3898,11 @@ static int apkCmd(HWND d, int id, int code) {
 static HWND buildApk(DlgCtx *c) {   /* IntelliJ 식 양식 */
     apkCfgLoad(); NICON = 0; findPngs(PROJ, L"", 0);
     int W = SC(560), M = SC(20), LW = SC(170), y = SC(16), fw = W - 2 * M - LW;
-    HWND d = dlgNew(T(S_APK_TITLE), W, SC(520), c);
+    HWND d = dlgNew(T(S_APK_TITLE), W, SC(560), c);
     y += dlgLabelFit(d, M, y, W - 2 * M, SC(40), T(S_APK_DESC), 1) + SC(12);
-#define ROWL(txt) dlgLabel(d, M, y + SC(6), LW - SC(8), SC(20), txt, 0)
+#define ROWL(txt) dlgLabel(d, M, y + SC(6), LW - SC(8), SC(32), txt, 0)
+    ROWL(T(S_APK_KIND)); aKind = dlgCombo(d, ID_D_FIRST + 7, M + LW, y, fw);
+    SendMessageW(aKind, CB_ADDSTRING, 0, (LPARAM)T(S_KIND_APK)); SendMessageW(aKind, CB_ADDSTRING, 0, (LPARAM)T(S_KIND_AAB)); SendMessageW(aKind, CB_SETCURSEL, AC.aab, 0); y += SC(38);
     ROWL(T(S_APK_LABEL)); aLabel = dlgEdit(d, ID_D_FIRST + 1, M + LW, y, fw, AC.label); y += SC(38);
     ROWL(T(S_APK_PKG)); aPkg = dlgEdit(d, ID_D_FIRST + 2, M + LW, y, fw, AC.pkg); y += SC(38);
     wchar_t vc[24]; _snwprintf(vc, 24, L"%ld", AC.vcode + 1); vc[23] = 0;
@@ -6357,7 +6401,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_CLOSE: if (!askSaveAll()) return 0; cmdStop(); DestroyWindow(h); return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY: mediaClose(); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }

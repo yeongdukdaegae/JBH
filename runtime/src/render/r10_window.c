@@ -447,6 +447,7 @@ static const char *codeAlias(const char *k) {   /* 한 글자 키의 다른 이�
     return NULL;
 }
 void rd_inject(const char *key, int down) {
+    if ((key[0] == 'p' || key[0] == 'a') && pad_inject(key, down)) return;
     if (!strncmp(key, "move@", 5)) { double x = 0, y = 0; sscanf(key + 5, "%lf;%lf", &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); return; }
     if (!strncmp(key, "text@", 5)) { if (down) { if (gfx_inb_focus()) gfx_inb_text(key + 5); else ti_append(key + 5); } return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
     if (!strcmp(key, "enter") && down) { if (gfx_inb_focus()) gfx_inb_key(INK_ENTER, 0, 0); else ti_enter(); }
@@ -506,6 +507,7 @@ void rd_poll(void) {
     emu_capture_guard(win, GLON);
     if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
+    pad_begin();
     SDL_Event e; double hs = 0;   /* JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
     while (1) {
         double t0 = FL_ON > 0 ? perf_now() : 0; if (hs > 0 && t0 - hs > RD_PIN[2]) RD_PIN[2] = t0 - hs;
@@ -514,6 +516,7 @@ void rd_poll(void) {
         if (!got) break;
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
+        if (pad_event(&e, !emu_live_input() ? 2 : EMU_EDIT ? 1 : 0)) continue;
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_r && (e.key.keysym.mod & KMOD_ALT) && emu_embedded()) { if (!e.key.repeat) { void emu_rec_req(void); emu_rec_req(); } continue; }   /* Alt+R = 매크로 녹화 시작 / 끝 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
@@ -593,6 +596,11 @@ void rd_poll(void) {
         }
         }
     }
+#ifdef JB_WASM
+    pad_end(0);
+#else
+    pad_end(!emu_live_input() ? 2 : EMU_EDIT ? 1 : 0);
+#endif
     static double shotT0; if (RT_OPT.shot && !shotT0) shotT0 = rt_mono();
 #ifndef JB_WASM
     extern volatile int RT_RUNACT;   /* run 이 모두 자거나 끝난 뒤 (시작 코드가 다 그린 화면) · 계속 도는 run 이 있으면 실제 3 초 뒤 */

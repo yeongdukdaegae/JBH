@@ -1,0 +1,18 @@
+<!DOCTYPE html><!-- 안드로이드 앱 시험 (tests/android/run.sh) 이 쓰는 쪽 — 일어난 일을 콘솔 (logcat 의 JBT) 에 적음 -->
+<meta name="viewport" content="width=device-width,viewport-fit=cover">
+<style>html,body{margin:0;height:100%;background:#063}#d{position:fixed;inset:0;border:6px solid #fd0;box-sizing:border-box;font:16px sans-serif;color:#fff;padding:20px;white-space:pre}</style>
+<div id="d"></div>
+<script>
+const L = t => { console.log('JBT ' + t + ' .'); d.textContent += t + '\n'; };
+const size = () => Math.round(innerWidth * devicePixelRatio) + ' ' + Math.round(innerHeight * devicePixelRatio);
+L('load ' + size());
+addEventListener('resize', () => L('size ' + size()));
+addEventListener('popstate', () => L('pop [' + location.hash + ']'));
+addEventListener('visibilitychange', () => L('vis ' + document.visibilityState));
+let last = '';
+setInterval(() => {
+  const g = [...navigator.getGamepads()].filter(Boolean).map(p => 'on' + p.buttons.map((b, i) => b.pressed ? '_' + i : '').join('')).join('|');
+  if (g !== last) { last = g; L('pad ' + g); }
+}, 16);
+d.onclick = () => { location.hash = 'p1'; L('hash ' + location.hash); };
+</script>

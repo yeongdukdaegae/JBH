@@ -142,10 +142,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
             if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
+            if (!strcmp(e->name, "pad") || !strncmp(e->name, "pad.", 4)) {   /* jaw.pad.LX … (게임패드 · pad.c) */
+                int a = e->name[3] ? pad_axis(e->name + 4) : -1;
+                if (a < 0) E(e, "%s.pad. 다음에는 LX · LY · RX · RY (스틱 -1 ~ 1) · LT · RT (방아쇠 0 ~ 1) · on (연결됨) 을 씁니다%s%s", e->lib, e->name[3] ? " — 받은 이름: " : "", e->name[3] ? e->name + 4 : "");
+                P.pad = 1; e->target = M_JAW; e->key = 30 + a; return e->ty = a == 6 ? TY_BIT : TY_FLOAT;
+            }
             if (!strcmp(e->name, "hasInputPermit")) { e->target = M_JAW; e->key = 21; return e->ty = TY_BIT; }   /* jaw.getInputPermit 에서 허락받음 */
             if (!strcmp(e->name, "exFile")) { e->target = M_JAW; e->key = 20; return e->ty = TY_STRING; }   /* jaw.openExFile 로 연 파일 ("" = 없음) */
             if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* 게임을 켠 사람의 언어 (run.c jaw_lang) */
-            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore, exFile · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
+            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore, exFile, pad.LX … · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = k; return e->ty = k == 8 || k == 9 ? TY_FLOAT : TY_INT;
         }
         if (!strcmp(al, LM_ID)) {   /* lm.on · isHost · me · count · msgs · serial · peers */
@@ -192,6 +197,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
+        if (e->a->k == N_MEMBER && !strcmp(e->a->name, "pad") && mod_use(M, e->a->lib) && !strcmp(mod_use(M, e->a->lib), "jawbreaker")) { e->k = N_MEMBER; e->lib = e->a->lib; e->name = jb_intern_cat("pad.", e->name); return ex(e, sc, ns); }   /* jaw.pad.LX */
         int t = ex(e->a, sc, ns);
         if (t == TY_ANY) E(e, "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다", e->name, e->name);
         if (!isRec(t)) E(e, "'.%s' 은(는) Type 으로 만든 값의 필드에만 씁니다 (받은 형식: %s)", e->name, tyTxt(t, e->a));
@@ -249,6 +255,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int kt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], kt, TY_STRING)) E(e->args.v[0], "isKeyInput 에는 키 이름(문자열)을 넣습니다 (예: \"a\", \"space\", \"up\") — 받은 형식: %s", tyTxt(kt, e->args.v[0]));
             e->canKey = 1; return e->ty = TY_BIT;
+        }
+        if (!strcmp(e->name, "isPadInput") && jaw) {   /* jaw.isPadInput("a"(, 패드 번호)) */
+            if (e->args.n != 1 && e->args.n != 2) E(e, "'isPadInput' 은(는) 값 1개나 2개가 필요합니다 — isPadInput(\"a\") · 둘째 패드는 isPadInput(\"a\", 2) (받은 값: %d개)", e->args.n);
+            Node *b = e->args.v[0]; int bt = ex(b, sc, ns);
+            if (!fit(b, bt, TY_STRING)) E(b, "isPadInput 에는 버튼 이름(문자열)을 넣습니다 (예: \"a\", \"start\") — 받은 형식: %s", tyTxt(bt, b));
+            if (b->k == N_STR && pad_btn(b->str) < 0) E(b, "게임패드에 버튼 '%s' 이(가) 없습니다 — a b x y lb rb lt rt up down left right start back ls rs 가운데 하나", b->str);
+            if (e->args.n == 2) { Node *q = e->args.v[1]; int qt = ex(q, sc, ns); if (!fit(q, qt, TY_INT)) E(q, "패드 번호는 1 ~ 4 의 정수입니다 — 받은 형식: %s", tyTxt(qt, q)); if (q->k == N_NUM && (q->num < 1 || q->num > 4)) E(q, "패드 번호는 1 ~ 4 입니다"); }
+            P.pad = 1; e->padQ = 1; return e->ty = TY_BIT;
         }
         if (!strcmp(e->name, "fileExists") && jaw) {
             if (e->args.n != 1) E(e, "'fileExists' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->args.n);

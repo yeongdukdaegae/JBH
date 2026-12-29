@@ -601,6 +601,15 @@ jobs:
           for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" HueGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
           test "$(grep -o '#00ff00' HueGame/out.svg | wc -l)" = 2
           printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > HueGame/main.jb; (cd HueGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
+      - name: 게임패드 — jaw.isPadInput · jaw.pad · padRumble (SDL 가상 패드 · 기록 재생)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
+          (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
+          for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
+          grep -qF '[pad] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
+          (cd PadGame && JDH_RUN_PLAY=$PWD/rec.txt timeout 30 jawbreaker . < /dev/null) | tee pad2.txt; grep -qxF 'a 2 x 100 y 100' pad2.txt && grep -qxF 'off 0 0' pad2.txt || { echo "✖ 게임패드: 기록 재생이 다름"; exit 1; }
+          printf 'Use jawbreaker call jaw;\nrun {\n    jaw.log(jaw.isPadInput("q"));\n}\n' > PadGame/main.jb; (cd PadGame && timeout 20 jawbreaker . 2>&1 || true) | grep -qF "버튼 'q'" || { echo "✖ 게임패드: 없는 버튼 오류 없음"; exit 1; }
       - name: 회전축 — dis.setObjPivot
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

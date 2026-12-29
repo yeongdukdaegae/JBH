@@ -79,6 +79,15 @@ jawbreaker	nowTime	var	float	nowTime	jawbreaker · seconds since 1970-01-01 UTC 
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at first this computer's zone)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at first this computer's zone)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
+jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 1 while that gamepad button is held ("a", "start", "lt" …) · second pad = isPadInput("a", 2)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · shakes the first gamepad (strength 0 to 1 · for ms after it = how long)
+jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · left stick, left to right
+jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · left stick, up and down (up = +)
+jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · right stick, left to right
+jawbreaker	pad.RY	var	float	pad.RY	jawbreaker · right stick, up and down (up = +)
+jawbreaker	pad.LT	var	float	pad.LT	jawbreaker · left trigger 0 to 1
+jawbreaker	pad.RT	var	float	pad.RT	jawbreaker · right trigger 0 to 1
+jawbreaker	pad.on	var	bit	pad.on	jawbreaker · a gamepad is plugged in
 jawbreaker	fileExists	func	(string.path="path") → bit	fileExists("$0")	jawbreaker · 1 if that file (folder) is in the project
 jawbreaker	log	builtin	(any.value=0)	log($00);	jawbreaker · print to the debug log
 jawbreaker	print	builtin	(any.value=0)	print($00);	jawbreaker · print to the debug log

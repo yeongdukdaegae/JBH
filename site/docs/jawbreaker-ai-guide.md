@@ -258,6 +258,8 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.12**: gamepads — `jaw.isPadInput("a")` (second pad `jaw.isPadInput("a", 2)`) · sticks `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 to 1 · up and right are +) · triggers `jaw.pad.LT` · `RT` (0 to 1) · plugged in `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · only the button names `a b x y lb rb lt rt up down left right start back ls rs` · keep keyboard input too, not everyone has a pad.
+- **0.10.12**: `jdh build aab` makes the `.aab` for Google Play (same options as `jdh build apk`) · Android apps target API 36
 - **0.10.11**: video also through `dis.` · `oje.` — `oje.setVideoPlayer([x, y, z], [width, height], "id", "v", start ms, end ms, volume);` = panel in 3D space · `oje.setVideoPlayer("tv_5", "v", start ms, end ms, volume);` = on a face (or model; controlled by the face id · `videoOff` takes only the video off) · hue, saturation and brightness of an object: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` too · `"set"` at the end = absolute value · `for ms`) · 2D axis of rotation: `dis.setObjPivot("id", [-50, 0]);` = turns around a point in px from the middle (`[0, 0]` = middle · the centre of mass stays)
 - **0.10.10**: `i++;` `i--;` `++i;` `--i;` only as their own statement (never inside a value) · video `mag.importFile("a.mp4") save as ("v");` → `can.setVideoPlayer([x, y], [w, h], "id", "v", start ms, end ms (0 = to the end), volume 0~255, "hold"|"off"|"loop");` · `can.videoOff/videoPause/videoSeek/videoVol/videoLoop` · `can.video.id.time/length/done` · optix in 2D too (`opx.setLight([x, y], strength, "#color")` · `setSpark` · `setObjGlow` · `setBloom` …) · afterimage `opx.setObjAfI("id", true, 0.6, 0.4, 40);` (strength · seconds · spacing in pixels · 2D · 3D) · runs only for clones `run belongObj("id") isCloned { … }` · `var private` of a clone starts from the original's value at the moment of cloning.
 - **0.10.9**: bone IK (`oje.setBoneIK("id", "Hand_R", [x, y, z]) for 200;` · third value can be an object id, fourth = how many bones bend · `oje.setIKBend("id", "Foot_L", [0, 0, 1]);` · `oje.setFootIK("id", ["Foot_L", "Foot_R"], 0.5);` · `oje.isIKReached("id", "Hand_R")`) · keyframes on glTF bones (`"hero.Head"` as a KefRame part · `kef.setPointMovement` type 5 = where a hand or foot goes · `oje.playModelAnim("id", "", 0);` = rest pose) · screen effects (`oje.setAntiAliasing(2);` · `oje.setFocus("hero", 1);` · `oje.setMotionBlur(0.5);` · `opx.setGodRay(1);`).
@@ -342,9 +344,16 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                           outside the editor's text area (press keys right after clicking Run)
 //                         · keys pressed with keyClick / keyPush and buttons bound with can.bindInput count too
 //                         · e.g. if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("button")  1 while that gamepad button is held, otherwise 0  (bit · in expressions · EXE · HTML · APK)
+//                         · buttons: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox positions · ls rs = clicking a stick)
+//                         · second pad = isPadInput("a", 2) (1 to 4 · the first if left out) · even a quick press stays 1 for at least 1 frame
+//                         · sticks jaw.pad.LX · LY · RX · RY (-1 to 1 · right and up are +) · triggers jaw.pad.LT · RT (0 to 1) · plugged in jaw.pad.on (bit) — values of the first pad
+//                         · e.g. obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · in HTML the browser shows a pad only after one of its buttons was pressed
 //   keyClick("key")       act as if the key was tapped (isKeyInput is 1 for 1 frame)
 //   keyPush("key")        act as if the key is held down (1 until keyRlse)
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
+//   padRumble(strength) for ms; shakes the first gamepad — strength 0 to 1 · 200 ms without for · 0 = stop · nothing happens on pads without rumble  e.g. jaw.padRumble(0.6) for 200;
 //   terminate()           end everything that is running (every run block too)
 //   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
 //   collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)

@@ -1,3 +1,13 @@
+0.10.12
+新增
+- 手柄 — jaw.isPadInput("a"(, 手柄编号)) 按钮 · jaw.pad.LX · LY · RX · RY 摇杆 · LT · RT 扳机 · on 已连接 · jaw.padRumble(强度) for ms 振动 · 在 EXE · HTML · APK 中相同 · 也包含在 Emulator 的录制和宏中
+- jdh build aab — 生成上传到 Google Play 的文件 (AAB) · 选项和签名密钥与 jdh build apk 相同 · 在 JawBreaker Dev. 的“转为 Android 应用”窗口选择文件类型 (APK · AAB)
+改进
+- Android 应用以 API 36 (Android 16) 为目标 — Google Play 的新要求 · 以新方式处理返回键 · 避开刘海区域 (Android 15 及以上)
+修复
+- JawBreaker Dev. 声音预览 — 可变比特率 mp3 的长度显示错误、拖动进度条后位置不对的问题
+- Android 应用中手柄的 B 键可能变成返回键而退出应用的问题
+
 0.10.11
 新增
 - 视频播放器也可用 dis. 和 oje. — dis.setVideoPlayer 与 can. 相同 · oje.setVideoPlayer([x, y, z], [宽, 高], "id", "视频", 开始 ms, 结束 ms, 音量) 是立在 3D 空间中的视频面板

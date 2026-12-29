@@ -222,6 +222,11 @@ Value ev(Node *e, Env *env) {
             v_free(&x); return v_num(r);
         }
         if (e->canKey) { char *k = evs(e->args.v[0], env); int r = key_on(k); free(k); return v_num(r); }
+        if (e->padQ) {   /* jaw.isPadInput */
+            char *k = evs(e->args.v[0], env); int b = pad_btn(k); double p = e->args.n > 1 ? evn(e->args.v[1], env) : 1;
+            if (b < 0) RT(e, "게임패드에 버튼 '%s' 이(가) 없습니다 — a b x y lb rb lt rt up down left right start back ls rs 가운데 하나", k);
+            free(k); if (!(p >= 1 && p <= 4)) RT(e, "패드 번호는 1 ~ 4 입니다"); return v_num(pad_down(b, (int)p));
+        }
         if (e->storeQ) return store_query(e, env);
         if (e->pageQ) return page_query(e, env);
         if (e->peerQ) return peer_query(e, env);
@@ -298,6 +303,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* jaw.Lang */
+        if (e->target == M_JAW && e->key >= 30 && e->key <= 36) return v_num(pad_value(e->key - 30));   /* jaw.pad.LX … on */
         if (e->target == M_JAW && e->key == 21) { extern int comp_permit(void); return v_num(comp_permit()); }   /* jaw.hasInputPermit */
         if (e->target == M_JAW && e->key == 20) { extern const char *jb_exfile(void); return v_str(jb_exfile()); }   /* jaw.exFile */
         if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER);   /* opx.isShader */

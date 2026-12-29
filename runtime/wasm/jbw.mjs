@@ -1351,6 +1351,15 @@ function makeGfx(io, memOf, cstr, alloc) {
     },
     au_pause(p) { au.paused = !!p; },
     // 동영상 (video.c): <video> 를 화면 밖에 두고 장면을 텍스쳐로 · 소리와 함께 자동 재생이 막히면 소리 없이 틀다가 첫 누름에 소리를 켬
+    pad_poll(p) {   // 게임패드 (pad.c): 패드마다 8칸 = 연결 · 버튼 비트 · LX LY RX RY (아래 = +) · LT RT
+      let L = null; try { L = navigator.getGamepads && navigator.getGamepads(); } catch { } if (!L) return;
+      const F = new Float32Array(memOf().buffer, p, 32);
+      for (let i = 0; i < 4 && i < L.length; i++) { const g = L[i], o = i * 8; if (!g || g.connected === false) continue;
+        let bits = 0; const val = k => { const b = g.buttons[k]; return b ? typeof b === 'object' ? Math.max(b.value || 0, b.pressed && !b.value ? 1 : 0) : +b : 0; };
+        for (let k = 0; k < 16; k++) if (k !== 6 && k !== 7 && val(k) > 0.5) bits |= 1 << k;
+        F[o] = 1; F[o + 1] = bits; for (let k = 0; k < 4; k++) F[o + 2 + k] = Math.max(-1, Math.min(1, +g.axes[k] || 0)); F[o + 6] = val(6); F[o + 7] = val(7); } },
+    pad_rumble(k, ms) { let g = null; try { g = (navigator.getGamepads() || [])[0]; } catch { } if (!g) return; const a = g.vibrationActuator, h = g.hapticActuators && g.hapticActuators[0];
+      try { const r = a && a.playEffect ? k > 0 ? a.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: k, weakMagnitude: k }) : a.reset && a.reset() : h && h.pulse ? h.pulse(k, ms) : null; if (r && r.catch) r.catch(() => { }); } catch { } },
     vid_new(p, n, nm) {
       if (!doc) return 0; const x = cstr(nm).split('.').pop().toLowerCase(), T = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/webm', ogv: 'video/ogg' };
       const e = doc.createElement('video'), v = { e, url: URL.createObjectURL(new Blob([u8().slice(p, p + n)], { type: T[x] || 'video/mp4' })), go: false, bad: false, mute: false, at: -1 };

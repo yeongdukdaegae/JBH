@@ -21,6 +21,8 @@ char *jb_link_term(const char *s);
 int jb_hexcol(const char *c, size_t n, char out[8]);   /* lex.c · "#abc" · "aabbcc" → "#aabbcc" */
 char *jb_fmt(const char *fmt, ...);        /* malloc 한 글자 */
 const char *jb_intern(const char *s, size_t n);
+int pad_btn(const char *n); int pad_axis(const char *n);   /* 게임패드 이름 (pad.c) · 없으면 -1 */
+const char *jb_intern_cat(const char *a, const char *b);   /* a + b */
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */
 
 /* ---------- 토큰 ---------- */
@@ -163,7 +165,7 @@ struct Node {
     const char *asName; int asLine; Info *asInfo;
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
+    int lfind, canKey, padQ, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
       /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
@@ -229,6 +231,7 @@ typedef struct {
     SrcFile *files; int nfiles;
     Module **libs; int nlibs;
     int oje;                          /* obJector 를 쓰는 프로그램 (3D · 2D 는 UI 로만) */
+    int pad;                          /* 게임패드 명령을 씀 (pad.c) */
     int gl;                           /* GLManager glm.setGL; — 3D 를 GPU 로 */
     Module **tasks; int ntasks;
     Info **publics; int npublics;

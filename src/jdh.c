@@ -2336,7 +2336,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "textin", "video", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "pad", "textin", "video", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();
@@ -3096,14 +3096,14 @@ static int codeAlerts(const char *pd) {   /* .setAlert( 를 쓰는지 — 알림
     }
     free(pl.path); return r;
 }
-static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net, int alert) {
+static AxEl *apkManifest(const char *pkg, uint32_t vcode, const char *vname, const char *label, int orient, int net, int alert, int editor) {
     static AxEl man, sdk, perm, app, act, filt, action, cat, pn, pb, rcv, rf, ra;
     memset(&pn, 0, sizeof pn); memset(&pb, 0, sizeof pb); memset(&rcv, 0, sizeof rcv); memset(&rf, 0, sizeof rf); memset(&ra, 0, sizeof ra);
     memset(&man, 0, sizeof man); memset(&sdk, 0, sizeof sdk); memset(&perm, 0, sizeof perm); memset(&app, 0, sizeof app);
     memset(&act, 0, sizeof act); memset(&filt, 0, sizeof filt); memset(&action, 0, sizeof action); memset(&cat, 0, sizeof cat);
     man.name = "manifest"; man.at[0] = AA("versionCode", 0x0101021b, 0x10, NULL, vcode); man.at[1] = AA("versionName", 0x0101021c, 3, vname, 0);
     man.at[2] = (AxAttr){ "package", 0, 0, 3, pkg, 0 }; man.nat = 3;
-    sdk.name = "uses-sdk"; sdk.at[0] = AA("minSdkVersion", 0x0101020c, 0x10, NULL, 24); sdk.at[1] = AA("targetSdkVersion", 0x01010270, 0x10, NULL, 34); sdk.nat = 2;
+    sdk.name = "uses-sdk"; sdk.at[0] = AA("minSdkVersion", 0x0101020c, 0x10, NULL, 24); sdk.at[1] = AA("targetSdkVersion", 0x01010270, 0x10, NULL, 36); sdk.nat = 2;
     man.kid[man.nkid++] = &sdk;
     if (net) { perm.name = "uses-permission"; perm.at[0] = AA("name", 0x01010003, 3, "android.permission.INTERNET", 0); perm.nat = 1; man.kid[man.nkid++] = &perm; }
     if (alert) {   /* 알림 (Android 13+) · 휴대폰을 다시 켠 뒤 예약 되살리기 */
@@ -3115,6 +3115,8 @@ static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const 
     app.name = "application"; app.at[0] = AA("label", 0x01010001, 3, label, 0); app.at[1] = AA("icon", 0x01010002, 1, NULL, 0x7f010000);
     app.at[2] = AA("hardwareAccelerated", 0x010102d3, 0x12, NULL, 0xffffffffu); app.at[3] = AA("allowBackup", 0x01010280, 0x12, NULL, 0xffffffffu); app.nat = 4;
     if (net) app.at[app.nat++] = AA("usesCleartextTraffic", 0x010104ec, 0x12, NULL, 0xffffffffu);   /* ws:// · http:// (같은 네트워크의 PC 서버 등) — Android 9 부터는 기본으로 막힘 */
+    app.at[app.nat++] = AA("appCategory", 0x01010545, 0x10, NULL, editor ? 7 : 0);   /* 0 = 게임 (큰 화면에서도 화면 방향을 지킴) · 7 = 생산성 */
+    app.at[app.nat++] = AA("enableOnBackInvokedCallback", 0x0101066c, 0x12, NULL, 0xffffffffu);   /* 뒤로 단추 새 방식 (Android 13+) */
     man.kid[man.nkid++] = &app;
     act.name = "activity"; act.at[0] = AA("theme", 0x01010000, 1, NULL, 0x01030007); act.at[1] = AA("name", 0x01010003, 3, "com.jawbreaker.app.MainActivity", 0);
     act.at[2] = AA("exported", 0x01010010, 0x12, NULL, 0xffffffffu); act.at[3] = AA("screenOrientation", 0x0101001e, 0x10, NULL, (uint32_t)orient);
@@ -3124,8 +3126,44 @@ static Bb apkManifest(const char *pkg, uint32_t vcode, const char *vname, const 
     action.name = "action"; action.at[0] = AA("name", 0x01010003, 3, "android.intent.action.MAIN", 0); action.nat = 1;
     cat.name = "category"; cat.at[0] = AA("name", 0x01010003, 3, "android.intent.category.LAUNCHER", 0); cat.nat = 1;
     filt.kid[filt.nkid++] = &action; filt.kid[filt.nkid++] = &cat;
-    return axml(&man);
+    return &man;
 }
+/* ----- AAB (Google Play 에 올리는 꼴) — 같은 manifest 를 protobuf (aapt2 의 Resources.proto) 로 · 리소스 표 · BundleConfig ----- */
+static void pbVar(Bb *o, uint64_t v) { do { bbU8(o, (unsigned)(v & 127) | (v > 127 ? 128u : 0u)); v >>= 7; } while (v); }
+static void pbInt(Bb *o, int f, uint64_t v) { pbVar(o, (uint64_t)f << 3); pbVar(o, v); }
+static void pbRaw(Bb *o, int f, const void *p, size_t n) { pbVar(o, (uint64_t)f << 3 | 2); pbVar(o, n); bbPut(o, p, n); }
+static void pbStr(Bb *o, int f, const char *t) { pbRaw(o, f, t, strlen(t)); }
+static void pbMsg(Bb *o, int f, Bb *m) { pbRaw(o, f, m->b ? (const void *)m->b : "", m->n); free(m->b); memset(m, 0, sizeof *m); }
+static void axProto(Bb *o, const AxEl *e, int root) {   /* XmlNode { element = 1 } */
+    Bb el = {0};
+    if (root) { Bb ns = {0}; pbStr(&ns, 1, "android"); pbStr(&ns, 2, AX_NS); pbMsg(&el, 1, &ns); }
+    pbStr(&el, 3, e->name);
+    for (int i = 0; i < e->nat; i++) {
+        const AxAttr *a = &e->at[i]; Bb at = {0}, item = {0}, v = {0}; char t[48] = "";
+        if (a->ns) pbStr(&at, 1, AX_NS);
+        pbStr(&at, 2, a->name);
+        if (a->type == 1) { const char *rn = a->v >> 24 == 1 ? "android:style/Theme.NoTitleBar.Fullscreen" : "drawable/icon"; snprintf(t, sizeof t, "@%s", rn); pbInt(&v, 2, a->v); pbStr(&v, 3, rn); pbMsg(&item, 1, &v); }
+        else if (a->type == 0x12) { snprintf(t, sizeof t, a->v ? "true" : "false"); pbInt(&v, 8, a->v ? 1 : 0); pbMsg(&item, 7, &v); }
+        else if (a->type == 0x11) { snprintf(t, sizeof t, "0x%x", a->v); pbInt(&v, 7, a->v); pbMsg(&item, 7, &v); }
+        else if (a->type == 0x10) { snprintf(t, sizeof t, "%u", a->v); pbInt(&v, 6, a->v); pbMsg(&item, 7, &v); }
+        pbStr(&at, 3, a->type == 3 ? a->s : t);
+        if (a->id) pbInt(&at, 5, a->id);
+        if (a->type != 3) pbMsg(&at, 6, &item);
+        pbMsg(&el, 4, &at);
+    }
+    for (int k = 0; k < e->nkid; k++) { Bb kid = {0}; axProto(&kid, e->kid[k], 0); pbMsg(&el, 5, &kid); }
+    pbMsg(o, 1, &el);
+}
+static Bb aabResources(const char *pkg) {   /* 리소스 하나: drawable/icon (0x7f010000) = res/drawable/icon.png */
+    Bb o = {0}, pk = {0}, id = {0}, ty = {0}, en = {0}, cv = {0}, cfg = {0}, val = {0}, item = {0}, file = {0};
+    pbStr(&file, 1, "res/drawable/icon.png"); pbInt(&file, 2, 1); pbMsg(&item, 5, &file); pbMsg(&val, 4, &item);
+    pbMsg(&cv, 1, &cfg); pbMsg(&cv, 2, &val);
+    pbInt(&id, 1, 0); pbMsg(&en, 1, &id); pbStr(&en, 2, "icon"); pbMsg(&en, 6, &cv);
+    pbInt(&id, 1, 1); pbMsg(&ty, 1, &id); pbStr(&ty, 2, "drawable"); pbMsg(&ty, 3, &en);
+    pbInt(&id, 1, 0x7f); pbMsg(&pk, 1, &id); pbStr(&pk, 2, pkg); pbMsg(&pk, 3, &ty);
+    pbMsg(&o, 2, &pk); return o;
+}
+static Bb aabConfig(void) { Bb o = {0}, t = {0}; pbStr(&t, 2, "1.18.3"); pbMsg(&o, 1, &t); return o; }   /* 형식의 기준이 되는 bundletool 판 */
 /* ----- zip (모두 압축 없이 · 4 바이트 정렬) ----- */
 typedef struct { const char *name; const unsigned char *data; size_t n; } ZEnt;
 static void apkZip(ZEnt *e, int ne, Bb *body, Bb *cd, Bb *eocd) {
@@ -3336,7 +3374,40 @@ static int pkgOk(const char *p) {
     for (;;) { if (!isalpha((unsigned char)*q)) return 0; while (isalnum((unsigned char)*q) || *q == '_') q++; parts++; if (!*q) break; if (*q != '.') return 0; q++; }
     return parts >= 2;
 }
-typedef struct { const char *out, *lang, *label, *pkg, *vname, *orient, *icon, *ram, *html; long vcode; int editor; } ApkOpt;
+/* ----- AAB 서명 = JAR 서명 (META-INF/MANIFEST.MF · JBKEY.SF · JBKEY.RSA) — 업로드 키 = APK 서명 키 ----- */
+static void mfLine(Bb *o, const char *k, const char *v) {   /* 한 줄 72 바이트까지 (넘으면 다음 줄 앞에 빈칸) */
+    char *t = fmtdup("%s: %s", k, v); size_t n = strlen(t), at = 0, room = 70;
+    while (n - at > room) { bbPut(o, t + at, room); bbPut(o, "\r\n ", 3); at += room; room = 69; }
+    bbPut(o, t + at, n - at); bbPut(o, "\r\n", 2); free(t);
+}
+static void mfDigest(Bb *o, const char *k, const unsigned char *p, size_t n) { unsigned char h[32]; sha256raw(p, n, h); char *t = b64(h, 32); mfLine(o, k, t); free(t); }
+static Bb jarPkcs7(const Bb *sf, const ApkKey *k) {
+    Bb sig = rsaSign(k->p8.b, k->p8.n, sf->b, sf->n);
+    /* 인증서에서 일련번호 · 발급자를 그대로 (tbs 의 1 · 3 번째 원소, 0 번째 = 버전) */
+    const unsigned char *c = k->cert.b; size_t l, p = derHdr(c, 0, &l); p += derHdr(c, p, &l); size_t at[4], ln[4];
+    for (int i = 0; i < 4; i++) { size_t h = derHdr(c, p, &l); at[i] = p; ln[i] = h + l; p += h + l; }
+    int v3 = c[at[0]] == 0xa0; Bb iss = {0}, ser = {0}; bbPut(&ser, c + at[v3], ln[v3]); bbPut(&iss, c + at[v3 + 2], ln[v3 + 2]);
+    unsigned char one = 1;
+    Bb is[2] = { iss, ser }, a1[2] = { derOid("2.16.840.1.101.3.4.2.1"), derRaw(0x05, NULL, 0) }, a2[2] = { derOid("1.2.840.113549.1.1.1"), derRaw(0x05, NULL, 0) };
+    Bb si[5] = { derRaw(0x02, &one, 1), derSeq(is, 2), derSeq(a1, 2), derSeq(a2, 2), derRaw(0x04, sig.b, sig.n) }; free(sig.b);
+    Bb signer = derSeq(si, 5), signers = der(0x31, &signer); free(signer.b);
+    Bb a3[2] = { derOid("2.16.840.1.101.3.4.2.1"), derRaw(0x05, NULL, 0) }; Bb alg = derSeq(a3, 2), algs = der(0x31, &alg); free(alg.b);
+    Bb ci[1] = { derOid("1.2.840.113549.1.7.1") };
+    Bb sd[5] = { derRaw(0x02, &one, 1), algs, derSeq(ci, 1), der(0xa0, &k->cert), signers }; Bb sdq = derSeq(sd, 5), ex = der(0xa0, &sdq); free(sdq.b);
+    Bb top[2] = { derOid("1.2.840.113549.1.7.2"), ex }; return derSeq(top, 2);
+}
+static void jarSign(const ZEnt *e, int ne, const ApkKey *k, Bb *mf, Bb *sf, Bb *rsa) {
+    Bb secs = {0}; mfLine(mf, "Manifest-Version", "1.0"); mfLine(mf, "Created-By", "1.0 (jdh)"); bbPut(mf, "\r\n", 2);
+    size_t mainN = mf->n;
+    for (int i = 0; i < ne; i++) {
+        size_t a = mf->n; mfLine(mf, "Name", e[i].name); mfDigest(mf, "SHA-256-Digest", e[i].data, e[i].n); bbPut(mf, "\r\n", 2);
+        mfLine(&secs, "Name", e[i].name); mfDigest(&secs, "SHA-256-Digest", mf->b + a, mf->n - a); bbPut(&secs, "\r\n", 2);
+    }
+    mfLine(sf, "Signature-Version", "1.0"); mfLine(sf, "Created-By", "1.0 (jdh)");
+    mfDigest(sf, "SHA-256-Digest-Manifest-Main-Attributes", mf->b, mainN); mfDigest(sf, "SHA-256-Digest-Manifest", mf->b, mf->n); bbPut(sf, "\r\n", 2);
+    bbBb(sf, &secs); free(secs.b); *rsa = jarPkcs7(sf, k);
+}
+typedef struct { const char *out, *lang, *label, *pkg, *vname, *orient, *icon, *ram, *html; long vcode; int editor, aab; } ApkOpt;
 static int cmdBuildApk(const char *projArg, ApkOpt *o) {
     /* --html 파일: 프로젝트 대신 그 HTML 을 그대로 넣음 (JawBreaker Lite 같은 완성된 페이지) · --editor = 편집기 모드 (글자판 · 전체 화면 숨김 없음) */
     const char *pd = o->html ? "." : projDir(projArg);
@@ -3378,15 +3449,31 @@ static int cmdBuildApk(const char *projArg, ApkOpt *o) {
         if (!net && (codeConnects(pd) || codeUsesLocmitt(pd))) net = 1;
     }
     (void)nf; (void)grant;   /* zer.connect (서버 · 백엔드에 접속) 를 쓰면 INTERNET 권한 · ws:// 허용 */
-    Bb man = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net, o->html ? o->editor : codeAlerts(pd));
+    AxEl *mx = apkManifest(pkg, (uint32_t)vc, vn, label, orient, net, o->html ? o->editor : codeAlerts(pd), o->editor);
     size_t dn, an, in; unsigned char *dex = unb64(tdex, &dn), *arsc = unb64(tarsc, &an), *dicon = unb64(ticon, &in);
+    ApkKey key; int made; const char *ext = o->aab ? "aab" : "apk";
+    char *out = o->out ? xdup(o->out) : o->html ? fmtdup("%s.%s", nm, ext) : fmtdup("%s/%s.%s", pd, projName(pd), ext);
+    if (o->aab) {
+        Bb pm = {0}; axProto(&pm, mx, 1); Bb rs = aabResources(pkg), cf = aabConfig(), mf = {0}, sf = {0}, rsa = {0}, body = {0}, cd = {0}, eocd = {0};
+        ZEnt e[10] = { {"BundleConfig.pb", cf.b, cf.n}, {"base/manifest/AndroidManifest.xml", pm.b, pm.n}, {"base/dex/classes.dex", dex, dn}, {"base/resources.pb", rs.b, rs.n},
+                       {"base/res/drawable/icon.png", icon ? icon : dicon, icon ? iconN : in}, {"base/assets/index.html", (unsigned char *)html.s, html.n} };
+        int ne = 6; if (o->editor) e[ne++] = (ZEnt){"base/assets/jbeditor.txt", (unsigned char *)"1", 1};
+        apkKeyGet(&key, &made); jarSign(e, ne, &key, &mf, &sf, &rsa);
+        memmove(e + 3, e, (size_t)ne * sizeof *e); ne += 3;   /* 서명 파일은 맨 앞에 */
+        e[0] = (ZEnt){"META-INF/MANIFEST.MF", mf.b, mf.n}; e[1] = (ZEnt){"META-INF/JBKEY.SF", sf.b, sf.n}; e[2] = (ZEnt){"META-INF/JBKEY.RSA", rsa.b, rsa.n};
+        apkZip(e, ne, &body, &cd, &eocd); bbBb(&body, &cd); bbBb(&body, &eocd); writeAll(out, body.b, body.n);
+        printf("✔ 만들었습니다: %s (%.1f MB · %s · 버전 %s (%ld)%s)\n  Google Play Console 에 올리는 파일입니다 (휴대폰에 바로 설치하려면 jdh build apk) · 올릴 때마다 버전 번호를 더 크게\n",
+            out, body.n / 1048576.0, pkg, vn, vc, net ? " · 인터넷 권한" : "");
+        if (!(o->pkg && *o->pkg)) printf("  ⚠ 패키지 이름 %s 는 자동으로 만든 것입니다. Google Play 에 한 번 올리면 바꿀 수 없습니다 — 자기 이름으로 정하려면 --pkg com.내이름.게임\n", pkg);
+        return 0;
+    }
+    Bb man = axml(mx);
     ZEnt e[6] = { {"AndroidManifest.xml", man.b, man.n}, {"classes.dex", dex, dn}, {"resources.arsc", arsc, an},
                   {"res/drawable/icon.png", icon ? icon : dicon, icon ? iconN : in}, {"assets/index.html", (unsigned char *)html.s, html.n},
                   {"assets/jbeditor.txt", (unsigned char *)"1", 1} };
     Bb body = {0}, cd = {0}, eocd = {0}; apkZip(e, o->editor ? 6 : 5, &body, &cd, &eocd);
-    ApkKey key; int made; apkKeyGet(&key, &made);
+    apkKeyGet(&key, &made);
     Bb apk = apkSign(&body, &cd, &eocd, &key);
-    char *out = o->out ? xdup(o->out) : o->html ? fmtdup("%s.apk", nm) : fmtdup("%s/%s.apk", pd, projName(pd));
     writeAll(out, apk.b, apk.n);
     printf("✔ 만들었습니다: %s (%.1f MB · %s · 버전 %s (%ld)%s)\n  휴대폰으로 옮겨 열면 설치됩니다 (Android 7.0 이상 · \"출처를 알 수 없는 앱\" 허용)\n",
         out, apk.n / 1048576.0, pkg, vn, vc, net ? " · 인터넷 권한" : "");
@@ -4149,6 +4236,7 @@ static void usage(void) {
          "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
          "  jdh build apk [프로젝트 | --html 파일 [--editor]] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
+         "  jdh build aab [프로젝트] [jdh build apk 와 같은 옵션]  Google Play 에 올리는 파일 (AAB) 만들기 (같은 서명 키)\n"
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
          "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
          "  jdh port [open|close|list|firewall|router] [포트]  PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단 (jdh port help)\n"
@@ -4419,8 +4507,8 @@ int main(int argc, char **argv) {
         for (int i = 3; i < argc; i++) { if (!strcmp(argv[i], "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; } else if (!strcmp(argv[i], "--lang")) { if (++i >= argc) die("--lang 뒤에 언어가 필요합니다 (ko · en · ja · zh-CN · zh-TW)"); lang = argv[i]; } else if (!strcmp(argv[i], "--ram")) { if (++i >= argc) die("--ram 뒤에 auto 나 MB 수가 필요합니다"); ram = argv[i]; } else if (!strcmp(argv[i], "--interp")) CFN_OFF = 1; else pj = argv[i]; }
         lockGate(pj); return cmdBuildHtml(pj, out, lang, ram);
     }
-    if (!strcmp(a, "build") && b && !strcmp(b, "apk")) {
-        const char *pj = NULL; ApkOpt o; memset(&o, 0, sizeof o);
+    if (!strcmp(a, "build") && b && (!strcmp(b, "apk") || !strcmp(b, "aab"))) {
+        const char *pj = NULL; ApkOpt o; memset(&o, 0, sizeof o); o.aab = !strcmp(b, "aab");
         for (int i = 3; i < argc; i++) {
             const char *x = argv[i]; const char **dst = NULL;
             if (!strcmp(x, "-o")) dst = &o.out; else if (!strcmp(x, "--lang")) dst = &o.lang; else if (!strcmp(x, "--label")) dst = &o.label; else if (!strcmp(x, "--pkg")) dst = &o.pkg;

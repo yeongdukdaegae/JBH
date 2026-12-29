@@ -53,5 +53,10 @@ tar -C "$B" -czf "$OUT/JDH-mac.tar.gz" "jdh-$VER"
 echo "✔ $OUT/JDH-mac.tar.gz ($(du -h "$OUT/JDH-mac.tar.gz" | cut -f1))"
 # .dmg (맥에서만 · hdiutil): 열면 jdh-<버전> 폴더 → install.sh
 if command -v hdiutil >/dev/null 2>&1; then
-  rm -f "$OUT/JDH-mac.dmg"; hdiutil create -quiet -volname "JDH $VER" -srcfolder "$D" -format UDZO "$OUT/JDH-mac.dmg" && echo "✔ $OUT/JDH-mac.dmg"
+  n=1   # hdiutil 은 가끔 (Resource busy 등) 실패함 → 까닭을 보이고 5 번까지 다시
+  until rm -f "$OUT/JDH-mac.dmg"; hdiutil create -volname "JDH $VER" -srcfolder "$D" -format UDZO "$OUT/JDH-mac.dmg" >/dev/null; do
+    [ $n -ge 5 ] && { echo "✖ JDH-mac.dmg 를 만들지 못했습니다" >&2; exit 1; }
+    echo "… dmg 다시 ($n)"; n=$((n + 1)); sleep 10
+  done
+  echo "✔ $OUT/JDH-mac.dmg"
 fi

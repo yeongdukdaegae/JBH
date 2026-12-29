@@ -12,6 +12,7 @@ const walk = (d, rel = '') => { for (const n of fs.readdirSync(d)) { if (n.start
 walk(dir);
 const b = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}), args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const pg = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
+if (process.env.JBW_INIT) await pg.addInitScript({ path: process.env.JBW_INIT });   // 페이지보다 먼저 돌 스크립트 (가짜 게임패드 등)
 pg.on('console', m => console.log(m.text())); pg.on('pageerror', e => console.log('PAGEERR ' + e.message));
 await pg.route('http://jbw.test/**', r => { const u = new URL(r.request().url()); const f = path.join(here, u.pathname.slice(1)); r.fulfill({ body: fs.readFileSync(f), contentType: f.endsWith('.mjs') ? 'text/javascript' : f.endsWith('.wasm') ? 'application/wasm' : 'text/html' }); });
 await pg.route('http://jbw.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c hidden></canvas>' }));
