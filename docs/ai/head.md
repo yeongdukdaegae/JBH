@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.10 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.7 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.10 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -38,8 +38,8 @@ main = main.jb
 | 하고 싶은 것 | Jawbreaker | 쓰면 안 되는 것 |
 |---|---|---|
 | 라이브러리 쓰기 | `Use DisPlayer call dis;` | `import` · `#include` |
-| 변수 | `var int call hp = 10;` | `int hp = 10;` · `let` · `const` |
-| 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` | `bool` · `double` · `array` |
+| 변수 | `var int call hp = 10;` 또는 짧게 `int hp = 10;` (0.10.2) | `let` · `const` |
+| 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` (`double` = `float`) | `bool` · `array` |
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
@@ -49,7 +49,7 @@ main = main.jb
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ returnVal(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `returnVal(값);` (`return(값);` 도 됨) | `return 값;` |
 | 실행 코드 | 반드시 `run{ … }` 안 | 최상위에 문장 쓰기 |
-| 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` 만 | |
+| 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` · `Type` 만 | |
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
 | 숫자 → 문자열 | `"" + n` | `str(n)` · `toString()` |
 | 문자열 → 숫자 | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
@@ -82,8 +82,8 @@ main = main.jb
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
-   `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
-6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다.
+   `jook` · `YunMint` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` · `optix` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
+6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다. 2D 화면 안에 3D 장면을 보이려면 `can.setPIPScene` (0.10.4).
 7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
 8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
 9. **바닥이 떨어짐** — 움직이지 않을 몸은 `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (중력 false 로 만들어도 밀리면 움직임).
@@ -95,12 +95,18 @@ main = main.jb
 15. **좌표계** — 2D: 화면 가운데가 (0, 0) · 오른쪽 · **위쪽이 +** · 단위 = `setResol(n)` 이면 짧은 쪽이 n. 3D: y 가 위.
 16. **시범적 기능** — 패치노트에 「(시범적 기능)」 이라고 적힌 것 (예: `jook.groupizeObj` · `jook.obj.id.isTouched`) 은 Dev. 설정 「중요 설정」 의 「시범적 기능」 을 켜야 검사를 통과함.
 17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `glm.setGL` 은 무시됨.
+18. **GPU 그리기 없이 GPU 효과를 씀** — `opx.setQuality` · `opx.setMaterial` · `opx.setShadow` · `opx.setGodRay` · `oje.setFocus` · `oje.setMotionBlur` · `oje.setShader` 는 `Use GLManager call glm;` 과 `glm.setGL();` 이 있어야 보임.
+19. **빛을 아래에서 비춤** — `oje.setLight([x, y, z], 세기)` 는 빛이 **오는 쪽**. y 를 양수로.
+20. **동작 · 뼈 이름을 지어냄** — `"Run"` · `"Head"` · `"Hand_R"` 은 모델 파일 안의 이름이지 정해진 낱말이 아님. 사용자에게 이름을 묻거나, 틀린 이름을 한 번 쓰면 오류에 파일의 동작 (뼈) 이름이 모두 나옴.
+21. **동작을 매 프레임 다시 틂** — `oje.playModelAnim` 은 동작이 바뀔 때만 부름.
+22. **옮겨진 명령** — `dis.setPIPScene` 은 0.10.7 부터 오류. `can.setPIPScene` · `can.offPIPScene`.
+23. **허락 없이 컴퓨터를 조종함** — `jaw.compClick` · `jaw.compHold` · `jaw.moveCs` 는 먼저 `jaw.getInputPermit();` 을 부르고 `jaw.hasInputPermit` 이 1 이어야 함. EXE 에서만.
 
 ---
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.7 으로 검사함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.10 로 검사함).
 
 ```jb
 @@A@@
@@ -112,7 +118,46 @@ main = main.jb
 @@B@@
 ```
 
-- `glm.setGL();` 은 3D 를 GPU (OpenGL 3.3) 로 그림 (0.9.7). 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
+- `glm.setGL();` 은 3D 를 GPU 로 그림 (EXE = OpenGL 3.3 · HTML · APK = WebGL2). 지원하지 않는 곳에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아가지만 18 번의 효과는 보이지 않음.
+
+### 동작이 있는 캐릭터 (glTF)
+
+뼈가 든 `.glb` · `.gltf` 모델이 필요합니다. 여기 쓴 동작 이름 (`Idle` · `Walk`) 은 `examples/walker/models/hero.glb` 의 것입니다. 자기 파일의 이름으로 바꾸십시오.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+
+run{
+    float x = 0;
+    string now = "";
+    string want = "Idle";
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#8fb4d8");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);
+    oje.setCamera([0, 1.6, 5], [0, 0.9, 0]);
+    oje.setCube([0, -0.1, 0], [20, 0.2, 20], "floor", "#6f8f5a");
+    oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");
+    opx.setQuality(2);
+    loop{
+        want = "Idle";
+        if [jaw.isKeyInput("right")]{ x += 0.03; want = "Walk"; oje.setRotation("hero", [0, 90, 0]); }
+        if [jaw.isKeyInput("left")]{ x -= 0.03; want = "Walk"; oje.setRotation("hero", [0, -90, 0]); }
+        if [want != now]{
+            oje.playModelAnim("hero", want, 1) for 200;
+            now = want;
+        }
+        oje.setModelPos("hero", [x, 0, 0]);
+        oje.waitF(1);
+    }
+}
+```
+
+- 보기 · 들기 · 뻗기: `oje.setBoneLook` 고개 돌리기 · `oje.setBoneChild` 손에 물건 (부를 때의 간격이 그대로 남으니 먼저 손 자리에 놓을 것) · `oje.setBoneIK` 손 · 발을 한 점으로 · `oje.setFootIK` 울퉁불퉁한 땅에 발 붙이기.
 
 ---
 
@@ -122,7 +167,7 @@ main = main.jb
 |---|---|---|---|
 | jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · JWST · 시간 · 키 입력 | — |
 | DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
-| obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
+| obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · 뼈가 든 glTF · STL · PLY) · 빛 · 카메라 · 화면 효과 | — (DisPlayer 의 형제) |
 | colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |
 | Canvas | `Use Canvas call can;` | 마우스 · 터치 · 버튼 · 장면 | DisPlayer / obJector |
 | Magellan | `Use Magellan call mag;` | 그림 · 텍스쳐 · 소리 · 모델 파일 불러오기 | DisPlayer / obJector |
@@ -131,7 +176,7 @@ main = main.jb
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
 | Terra | `Use Terra call tra;` | 지형 · 오픈 월드 · 바다 · 호수 · 구름 · 식물 (0.10.1) | obJector → jook |
-| optix | `Use optix call opx;` | 빛 · 그림자 · 유리 · 금속 (0.10.1) | obJector |
+| optix | `Use optix call opx;` | 빛 · 그림자 · 재질 · 반사 · 유리 · 금속 (0.10.1) · 2D 는 빛 · 불꽃 · 섞기 · 블룸 | obJector 또는 DisPlayer |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
 | Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
@@ -160,6 +205,12 @@ main = main.jb
 - **0.11.1 여러 변수 · 합 · 특수함수 (Use 없이)**: 편미분 `dfc(f(x, y), y)` · `dfc(f, y, 2)` (둘째 값 = float 변수 이름) · `grad(f, x, y)` → `[∂f/∂x, ∂f/∂y]` · 다중 적분 `itg(f, x = 0, 1, y = 0, x)` (바깥 변수부터 · 안쪽 끝에 바깥 변수 · 삼중까지 · inf 도) · `itg(x * y, y = 0, 1)` · `minimize(f(x), x = 1)` (시작값에서 내려감) · `minimize(f(x), x = 0, 4)` (구간에서 가장 낮은 곳) · `maximize(…)` → 그 x (float · 값은 f 에 넣어 구함) · `critPoints(f(x), x = -3, 3)` → `[[x, f(x), 종류], …]` (-1 최소 · 1 최대 · 0 변곡점) — 변수 하나만 · `sum(1 / n ** 2, n = 1, inf)` · `prod(…, n = 1, 10)` (끝에 inf · 발산은 오류 · 복소수 항이면 comp) · `sinh cosh tanh asinh acosh atanh gamma lnGamma digamma polygamma(n, x) erf erfc` (계승 n! = `gamma(n + 1)`) · `sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt` 는 comp 를 받으면 comp
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.11.1 256비트 실수 quatro**: `var quatro call q = 1 / 3;` → 71자리 (IEEE binary256 · double 의 위 호환). q 가 든 식은 숫자까지 256비트로 읽음. `+ - * / % **` · 비교 · `sqrt ln log sin cos tan asin acos atan pow rt abs` (정확히 반올림 / 마지막 자리까지). `floor ceil round` → int. `var data call d = q;` = 32바이트 (큰 끝부터), `var quatro call r = d;` 로 되돌림. float 에 넣으면 double 로 반올림, int 에는 직접 못 넣음. `&&` `||` `!` 안 됨. quatro 를 쓰는 함수는 컴파일되지 않음. `avM.setQuatroMode();` (advMath · 되돌릴 수 없음) 이후 `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` 가 256비트로 계산하고 quatro 를 돌려줌. 행렬 · comp 도 256비트 그림자를 들고 다님 (+ - * / ** @* ^ revMatrix · determinant → quatro · 대칭 eigenValues · eigenVector · A \ b · comp 사칙 · ** · abs) — 성분은 `var quatro call v = m[0, 0];` · `z.rl` 로 꺼냄 (출력은 6자리 그대로 · luOf · qrOf · svdOf · rank · cond (→ quatro) · pinv 도 256비트 · 비대칭 compEigen* · advMath 복소 함수 (conj exp log sqrt arg polar roots) · lim 의 숫자 어림 · taylor 멱급수 · avM.coefs 도 256비트). 순간의 극정밀용 (느림).
+- **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
+- **0.10.12**: `jdh build aab` 구글 플레이에 올리는 `.aab` (옵션은 `jdh build apk` 와 같음) · Android 앱은 API 36 대상
+- **0.10.11**: 동영상은 `dis.` · `oje.` 로도 — `oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "v", 시작 ms, 끝 ms, 볼륨);` = 3D 공간의 판 · `oje.setVideoPlayer("tv_5", "v", 시작 ms, 끝 ms, 볼륨);` = 면 (또는 모델) 에 입힘 (면 id 로 제어 · `videoOff` 는 영상만 벗김) · 오브젝트의 색조 · 채도 · 명도: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` 도 · 끝에 `"set"` = 그 값으로 · `for ms`) · 2D 회전축: `dis.setObjPivot("id", [-50, 0]);` = 가운데에서 잰 px 자리를 축으로 돎 (`[0, 0]` = 가운데 · 무게 중심은 그대로)
+- **0.10.10**: `i++;` `i--;` `++i;` `--i;` 는 한 문장으로만 (값 안에서는 안 됨) · 동영상 `mag.importFile("a.mp4") save as ("v");` → `can.setVideoPlayer([x, y], [w, h], "id", "v", 시작 ms, 끝 ms (0 = 끝까지), 볼륨 0~255, "hold"|"off"|"loop");` · `can.videoOff/videoPause/videoSeek/videoVol/videoLoop` · `can.video.id.time/length/done` · 2D 에서도 optix (`opx.setLight([x, y], 세기, "#색")` · `setSpark` · `setObjGlow` · `setBloom` …) · 잔상 `opx.setObjAfI("id", true, 0.6, 0.4, 40);` (진하기 · 남는 초 · 간격 픽셀 · 2D · 3D) · 복제본에서만 도는 run `run belongObj("id") isCloned { … }` · 복제본의 `var private` 는 복제한 순간 원본의 값을 이어받음.
+- **0.10.9**: 뼈 IK (`oje.setBoneIK("id", "Hand_R", [x, y, z]) for 200;` · 셋째 값은 오브젝트 id 도 됨 · 넷째 = 굽힐 뼈 수 · `oje.setIKBend("id", "Foot_L", [0, 0, 1]);` · `oje.setFootIK("id", ["Foot_L", "Foot_R"], 0.5);` · `oje.isIKReached("id", "Hand_R")`) · glTF 뼈를 키프레임으로 (`"hero.Head"` 를 KefRame 부위로 · `kef.setPointMovement` 종류 5 = 손 · 발이 갈 점 · `oje.playModelAnim("id", "", 0);` = 기본 자세) · 화면 효과 (`oje.setAntiAliasing(2);` · `oje.setFocus("hero", 1);` · `oje.setMotionBlur(0.5);` · `opx.setGodRay(1);`).
+- **0.10.8**: 뼈가 든 glTF 캐릭터 — `oje.playModelAnim("id", "Run", 1) for 200;` (섞으며 전환) · `oje.stopModelAnim("id");` · `oje.setModelAnimSpeed("id", 1.5);` · `oje.setAnimLayer("id", "Spine", "Shoot");` · `oje.setBoneChild("id", "Hand_R") as ("sword");` · `oje.setBoneLook("id", "Head", [x, y, z]);` · `obj.id.anim` · `obj.id.animEnd` (예제 `examples/walker`) · 그림자 — `opx.setShadowLevel(3);` (1 ~ 3 · 거리별 세 장 · 번짐) · `opx.setLightShadow(1);` (가까운 점광 · 원뿔 빛 4 개) · 검수한 프로젝트 잠그기 `jdh lock` · `jdh verify` (바뀌면 run · build 거절 · 잠긴 프로젝트에서는 `py.exec` · `js.exec` 금지) · 물 모습 (`tra.setQuality(3);` · `tra.setWaterPattern("sea", 1, 2, 1);` · `tra.isColSoaked("id")`) · 셰이더 파일 (`oje.setShader("shaders/gray.glsl");`) · 알림 (`jaw.setAlert("글");` · `jaw.setAlert("글") for ms;` · `jaw.clearAlert();`) · 허락받은 컴퓨터 입력 조종 (`jaw.getInputPermit();` · `jaw.compClick("ctrl, a");` · `jaw.moveCs([x, y]) for 500;` · EXE 만).
 - **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
 - **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
 - **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
@@ -176,7 +227,7 @@ main = main.jb
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
 - **0.9.6**: `col.obj.id.collidedObjId` · `collidedPointX/Y(/Z)` (닿은 상대 · 접점 · `.2` `.3` …) · `jook.setArcadePhysics();` · `fl.setMode("id", "height" | "particle" | "visual")` · `fl.setAutoSimplify(거리)`.
 
-예제 프로젝트: 저장소 `examples/` (arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
+예제 프로젝트: 저장소 `examples/` (walker · shallows · materials · station · arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
 
 ---
 

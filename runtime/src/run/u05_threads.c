@@ -63,7 +63,7 @@ int rt_run_body_thread(NodeList *body, Env *env) {
         const char *p = C.send;
         rt_sys("→ sendto %s", p);
         rt_sleep_ms(0);
-        r = rt_run_task_here(p);
+        r = rt_run_task_up(p, rt_pip_tk(env));
     }
     if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
     return r;
@@ -120,13 +120,16 @@ int rt_run_ctl(const char *full, int op) {   /* full = "run" (일반 코드) · 
 const char *rt_run_self(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->runId) return t->runId; return ""; }
 /* 파일 최상위 var 를 만들고 run{ } 들을 차례로 시작 (각 run 은 첫 기다림까지 바로 실행 — 편집기와 같음) */
 static int runForeign(const char *path);
-int rt_run_task_here(const char *path) {
+Tk *rt_pip_tk(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t->scn) return gfx_pip_child(t->scn); return NULL; }
+int rt_scene_only(const char *path) { Module *m = task_by_path(path); return m && m->sceneBound; }   /* can.BelongScene 파일 — 그 장면이 열릴 때 엔진이 실행 */
+int rt_run_task_here(const char *path) { return rt_run_task_up(path, NULL); }
+int rt_run_task_up(const char *path, Tk *up) {
     if (rt_foreign_kind(path)) return runForeign(path);   /* .py · .c · .cpp = 그 언어의 흐름 */
     Module *m = task_by_path(path);
-    Env *env = env_new(NULL);
+    Env *env = env_new(NULL); if (up) { env->tk = jb_calloc(sizeof(Tk)); env->tk->up = up; }
     rt_module_vars(m, env);
     for (int i = 0; i < m->ast.n; i++) {
-        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str) continue;   /* run belongObj = 오브젝트가 생길 때만 */
+        Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str || r->clo) continue;   /* run belongObj = 오브젝트가 생길 때만 · isCloned = 복제본에서만 */
         Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
         spawnRun(&r->body, renv);
     }
@@ -198,10 +201,10 @@ static void debugThread(void *a) {
     x->d->running--; free(x);
 }
 #endif
-void rt_debug_task(const char *path, const char *id) {
+void rt_debug_task(const char *path, const char *id, Tk *up) {
     Dbg *d = dbgOf(id);
     if (d) { d->tk->dead = 1; d->id = NULL; }   /* 같은 id 로 다시: 앞의 것은 멈추고 새 항목 */
-    d = jb_calloc(sizeof *d); d->id = id; d->tk = jb_calloc(sizeof(Tk)); d->running = 1; d->next = DBGS; DBGS = d;
+    d = jb_calloc(sizeof *d); d->id = id; d->tk = jb_calloc(sizeof(Tk)); d->tk->up = up; d->running = 1; d->next = DBGS; DBGS = d;
     DbgArg *a = jb_alloc(sizeof *a); a->path = path; a->d = d; rt_spawn(debugThread, a);
 }
 void rt_debug_term(const char *id) { Dbg *d = dbgOf(id); if (d) { d->tk->dead = 1; d->id = NULL; } }   /* 멈추고 항목을 지움 (돌던 스레드는 다음 문장에서 끝남) */
@@ -215,9 +218,9 @@ Value rt_debug_value(const char *id, int k) {   /* id.bugOn · bugMsg · bugLine
     default: return v_num(d && d->running > 0 && !d->tk->dead);
     }
 }
-typedef struct { const char *path; } SetupArg;
-static void setupThread(void *a) { const char *p = ((SetupArg *)a)->path; free(a); rt_run_task_here(p); }
-void rt_setup_task(const char *path) { SetupArg *a = jb_alloc(sizeof *a); a->path = path; rt_spawn(setupThread, a); }
+typedef struct { const char *path; Tk *up; } SetupArg;
+static void setupThread(void *a) { SetupArg x = *(SetupArg *)a; free(a); rt_run_task_up(x.path, x.up); }
+void rt_setup_task(const char *path, Tk *up) { SetupArg *a = jb_alloc(sizeof *a); a->path = path; a->up = up; rt_spawn(setupThread, a); }
 
 /* 조건이 될 때까지 (프레임마다 확인) — S_OK · S_DEAD */
 int rt_wait_until(int (*pred)(void *), void *ud, Env *env, int countFrozen) {

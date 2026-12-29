@@ -192,6 +192,7 @@ static int inbSetTextCmd(Node *c, Env *env) {
 }
 /* 값: can.input.id.text · done */
 Value gfx_inb_query(Node *e, Env *env) {
+    if (!strncmp(e->name, "video.", 6)) return gfx_vid_query(e, env);
     const char *id = idArg(e, 0, env); Obj *o = obj_get(id);
     if (!o || !o->inb) RT(e, "'%s' 은(는) 입력칸이 아닙니다 (먼저 can.setInputBox(…, \"%s\", …);)", id, id);
     InBox *b = o->inb;

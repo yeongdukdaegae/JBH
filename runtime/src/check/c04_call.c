@@ -31,6 +31,10 @@ static void walkLabels(NodeList *l) {
 }
 static struct { const char *name; int line; } labelSeen[512]; static int nLabelSeen; static Module *labelSeenMod;
 
+static int caCmd(const char *n) { return !strcmp(n, "setObjHue") || !strcmp(n, "setObjSat") || !strcmp(n, "setObjBright"); }
+static void vidMode(Node *m) {   /* setVideoPlayer 의 마지막 값 */
+    if (m->k == N_STR && strcmp(m->str, "hold") && strcmp(m->str, "off") && strcmp(m->str, "loop")) E(m, "끝났을 때는 \"hold\" (마지막 장면에서 멈춤) · \"off\" (사라짐) · \"loop\" (반복) 입니다 (받은 값: \"%s\")", m->str);
+}
 static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
     if (c->name && !strcmp(c->name, "setCoreShare") && c->lib && mod_use(M, c->lib) && !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))   /* 변수 자리에서만 */
         E(c, "%s.setCoreShare 는 변수처럼 Use 와 run 사이 (파일 최상위) 에만 씁니다 — run{ } · 함수 안에서는 쓸 수 없습니다", c->lib);
@@ -142,7 +146,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             P.gl = 1;   /* 어느 파일에서든 glm.setGL(); 이 있으면 프로젝트 전체 (창을 만들기 전에 정해야 해서 검사 때) */
             SETSPEC(sp, M_GLM);
         } else if (!strcmp(al, OPX_ID)) {
-            if (!mod_uses_lib(M, OJE_ID)) E(c, "optix 는 obJector (3D) 의 빛이라 이 파일에 'Use obJector call 별칭;' 도 필요합니다");
+            if (!usesDisp(M)) E(c, "optix 는 obJector · DisPlayer 의 빛이라 이 파일에 'Use obJector call 별칭;' 이나 'Use DisPlayer call 별칭;' 도 필요합니다");
             sp = spec(OPX_FUNCS, c->name);
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
             if (!strcmp(c->name, "setEnvMap") && c->args.n == 0) sp = &OPX_ENV0;
@@ -151,6 +155,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if ((!strcmp(c->name, "setBlendMode") || !strcmp(c->name, "setBlentMode")) && c->args.n == 1) sp = &OPX_BM1[0];
             if (!strcmp(c->name, "setSpark") && c->args.n != 6 && c->args.n != 8) E(c, "'setSpark' 은(는) 값 6개 ([x, y, z], \"#색\", 반지름, 세기, 켜지는 ms, 꺼지는 ms) 또는 8개 ([x, y, z] 뒤에 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
             if (!strcmp(c->name, "setLight") && c->args.n != 3 && c->args.n != 5) E(c, "'setLight' 은(는) 값 3개 (점광: [x, y, z], 세기, \"#색\") 또는 5개 (방향광: … , 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
+            if (mod_uses_lib(M, DIS_ID)) { int k = mod_uses_lib(M, OJE_ID) ? 1 : 0;   /* 2D 의 자리는 [x, y] */
+                if (!strcmp(c->name, "setLight")) sp = &OPX_L2[k][c->args.n == 5]; else if (!strcmp(c->name, "setSpark")) sp = &OPX_S2[k][c->args.n == 8]; }
             SETSPEC(sp, M_OPX);
         } else if (!strcmp(al, TRA_ID)) {
             if (!mod_uses_lib(M, OJE_ID) || !mod_uses_lib(M, BOX_ID)) E(c, "%s", TRA_NEED);   /* obJector → jook → Terra */
@@ -259,7 +265,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             static const Spec OJE_ROT = {"rotateObj",3,{S_,A_,I_}};   /* 3D 모델: [x, y, z] 축마다 (rotateModel 과 같은 뜻) · UI (2D) 는 각도 — 실행 때 오브젝트로 가름 */
             static const Spec OJE_ROT4 = {"rotateObj",4,{S_,S_,F_,I_}};   /* oje.rotateObj("id", "축", 각도, 이징) for ms; — 3D 모델 · 축 하나 · 이징 0 ~ 6 (moveEase 와 같음 · 0 = 없음) */
             static const Spec OJE_GLOW = {"setLight",3,{S_,F_,C_}};   /* oje.setLight("id", 세기, 색) = 자체 발광 (2 인자는 빛 방향) */
-            sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
+            static const Spec OJE_BL2 = {"setBoneLook",2,{S_,S_}};   /* 겨누기 그만 */
+            sp = spec(OJE_FUNCS, c->name); if (sp && !strcmp(c->name, "setBoneLook") && c->args.n == 2) sp = &OJE_BL2; if (sp && !strcmp(c->name, "setLight") && c->args.n == 3) sp = &OJE_GLOW; if (!sp && !strcmp(c->name, "rotateObj")) sp = c->args.n == 4 ? &OJE_ROT4 : &OJE_ROT; if (!sp) sp = spec(DIS_FUNCS, c->name);
             if (sp && !strcmp(c->name, "setTilemap")) sp = NULL;
             if (sp && !strcmp(c->name, "setPoint") && c->args.n == 2 && c->args.v[0] && c->args.v[0]->k == N_MAT) { Node *t = c->args.v[0]; c->args.v[0] = c->args.v[1]; c->args.v[1] = t; }   /* (KefRame) oje.setPoint([x, y, z], "id") 순서도 됨 */
             if (!sp) E(c, "obJector 에 '%s' 명령어가 없습니다 (3D: %s · 그 밖에 DisPlayer 와 같은 명령)", c->name, specList(OJE_FUNCS, "", 0));
@@ -291,6 +298,8 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!xc && !strncmp(xl->id, "js:", 3)) E(c, "%s 에 맨 위 단계의 function %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc && !strncmp(xl->id, "py:", 3)) E(c, "%s 에 맨 위 단계의 def %s(...) 이(가) 없습니다 (이름이 _ 로 시작하면 부를 수 없음)", xl->id + 3, c->name);
             if (!xc) E(c, "라이브러리 '%s' 에 '%s' 명령어가 없습니다", xl->id, c->name);
+            if ((!strcmp(xl->id, "python") || !strcmp(xl->id, "js")) && (!strcmp(c->name, "exec") || !strcmp(c->name, "eval")) && proj_file("jdh.lock"))
+                E(c, "잠긴 프로젝트 (jdh.lock) 에서는 '%s' 을(를) 쓸 수 없습니다 — 글자로 만든 코드는 검수할 수 없습니다. 코드를 .%s 파일로 옮기고 Use %s \"파일\" 로 부르십시오", c->name, !strcmp(xl->id, "js") ? "js" : "py", xl->id);
             np = xc->np; for (int i = 0; i < np; i++) params[i] = ext_ty(xc->p[i].t);
             if (xc->py) {   /* 기본값이 있는 매개변수 · *args — 받은 개수만큼 (넘는 것은 아무 값) */
                 int n = c->args.n;
@@ -369,6 +378,21 @@ argCheck:;
         c->args.v[0] = nn;
     }
     if (IS(M_DIS, "setText") && c->oje && c->args.n == 6) { int t0 = ex(c->args.v[0], sc, ns); Node *a0 = c->args.v[0]; if (t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 3) { params[0] = M13; params[4] = F_; } }   /* oje.setText([x, y, z], 글자, id, 크기, 두께, 색) = 3D 돌출 글자 */
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setVideoPlayer") && (c->args.n == 5 || c->args.n == 6) && ex(c->args.v[0], sc, ns) == TY_STRING) {   /* oje.setVideoPlayer("면 id", "동영상", 시작, 끝, 볼륨(, 끝났을 때)) */
+        np = 0; params[np++] = TY_STRING; params[np++] = TY_STRING; for (int i = 0; i < 3; i++) params[np++] = TY_INT; if (c->args.n == 6) { params[np++] = TY_STRING; vidMode(c->args.v[5]); }
+    }
+    else if ((T_ == M_CAN || T_ == M_DIS) && !strcmp(c->name, "setVideoPlayer") && c->args.n >= 6 && c->args.n <= 8) {   /* [x, y] (oje 는 [x, y, z] 도) 뒤에 [w, h] · 맨 뒤에 "hold" | "off" | "loop" 를 더할 수 있음 */
+        int k = c->args.n == 8 || (c->args.n == 7 && ex(c->args.v[1], sc, ns) == TY_MATRIX); np = 0; params[np++] = TY_MAT12; if (k) params[np++] = TY_MAT12;
+        if (c->oje) { Node *a0 = c->args.v[0]; int t0 = ex(a0, sc, ns), d2 = t0 == TY_MATRIX && a0->hasDims && a0->dims[0] == 1 && a0->dims[1] == 2; if (!d2) { params[0] = TY_MAT13; if (!k) E(c, "3D 동영상 판은 크기가 필요합니다 — %s.setVideoPlayer([x, y, z], [가로, 세로], \"id\", \"동영상\", 시작 ms, 끝 ms, 볼륨);", c->lib); } }
+        params[np++] = TY_STRING; params[np++] = TY_STRING; for (int i = 0; i < 3; i++) params[np++] = TY_INT;
+        if (c->args.n > np) { vidMode(c->args.v[np]); params[np++] = TY_STRING; }
+    }
+    if (T_ == M_DIS && caCmd(c->name) && c->args.n >= 2) {   /* ("id", 값(, "mul" | "set")) */
+        Node *m = c->args.n == 3 ? c->args.v[2] : NULL; if (m) { np = 3; params[2] = TY_STRING; }
+        if (m && m->k == N_STR && strcmp(m->str, "mul") && strcmp(m->str, "set")) E(m, "%s 의 방식은 \"mul\" (원래 색 기준) · \"set\" (그 값으로) 입니다 (받은 값: \"%s\")", c->name, m->str);
+        Node *a = c->args.v[1]; int st = m && m->k == N_STR && !strcmp(m->str, "set");
+        if (strcmp(c->name, "setObjHue") && a->k == N_NUM && (!m || m->k == N_STR) && (a->num < 0 || a->num > (st ? 1 : 4))) E(a, "%s는 \"%s\" 에서 0 ~ %d 입니다 (받은 값: %s)", !strcmp(c->name, "setObjSat") ? "채도" : "명도", st ? "set" : "mul", st ? 1 : 4, a->raw);
+    }
     if (IS(M_DIS, "setTextNudge") && c->args.n == 2) { np = 2; params[0] = params[1] = TY_STRING; }   /* ("id", 종류) = 글자 전체 (예전 꼴) */
     if (T_ == M_KEF) {   /* KefRame: 값의 개수가 바뀌는 명령 */
         int o3 = mod_uses_lib(M, OJE_ID), MV = o3 ? TY_MAT13 : TY_MAT12; const char *xyz = o3 ? "[x, y, z]" : "[x, y]";
@@ -382,7 +406,7 @@ argCheck:;
                 if (ta && ta->k == N_NUM && ty != 2) E(ta, "setPointMovement 의 값 7개 꼴은 type 2 (회전: \"축\", 각도, 라디안 bit) 입니다 (받은 type: %d)", ty); }
             else if (c->args.n == 6) {
                 if (ta && ta->k == N_NUM && ty == 2) E(ta, "type 2 (회전) 는 \"축\", 각도, 라디안 bit 를 씁니다 — %s.setPointMovement(\"파트\", [\"p1\", \"p2\"], 2, \"X\", 90, false, 이징);", c->lib);
-                if (ta && ta->k == N_NUM && (ty < 1 || ty > 4)) E(ta, "setPointMovement 의 type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) 입니다 (받은 값: %d)", ty); }
+                if (ta && ta->k == N_NUM && (ty < 1 || ty > 5)) E(ta, "setPointMovement 의 type 은 1 (위치) · 2 (회전) · 3 (크기) · 4 (피벗) · 5 (뼈의 자리) 입니다 (받은 값: %d)", ty); }
             else E(c, "setPointMovement 는 (\"파트\", [\"p1\", \"p2\"], type, 시작 %s, 끝 %s, 이징) 또는 type 2 회전 (\"파트\", [\"p1\", \"p2\"], 2, \"축\", 각도, 라디안 bit, 이징) 입니다 (받은 값: %d개)", xyz, xyz, c->args.n);
             (void)MV;
         }
@@ -436,6 +460,9 @@ argCheck:;
         if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "%s 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", c->name, e->raw);
     }
     if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setBoneIK")) { if (c->args.n == 2) np = 2; else { if (c->args.n == 4) { np = 4; params[3] = TY_INT; } Node *t = c->args.n > 2 ? c->args.v[2] : NULL; if (t && t->k == N_MAT) params[2] = TY_MAT13; else if (t && t->k == N_STR) params[2] = TY_STRING; else if (t && t->k == N_NUM) E(t, "setBoneIK 의 셋째 값은 자리 [x, y, z] 또는 따라갈 오브젝트의 \"id\" 입니다"); } }   /* 두 값 = 그만 · 넷째 = 뼈 수 */
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setIKBend") && c->args.n == 2) np = 2;
+    if (T_ == M_DIS && c->oje && !strcmp(c->name, "setFootIK") && c->args.n == 1) np = 1;
     if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
         int n = c->args.n;
@@ -529,6 +556,7 @@ argCheck:;
         int t = ex(c->relChild == c->args.v[0] ? c->relParent : (c->relParent == c->args.v[0] ? c->relChild : c->relParent), sc, ns); Node *x2 = c->relChild == c->args.v[0] ? c->relParent : c->relChild;
         if (!fit(x2, t, TY_STRING)) E(x2, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, x2));
     }
+    if (IS(M_DIS, "setBoneChild")) { if (!c->relChild) E(c, "setBoneChild 는 'oje.setBoneChild(\"id\", \"뼈\") as (\"물체\");' 형태로 씁니다"); int t = ex(c->relChild, sc, ns); if (!fit(c->relChild, t, TY_STRING)) E(c->relChild, "as ( ) 안에는 오브젝트 id (문자열)를 씁니다 (받은 형식: %s)", tyTxt(t, c->relChild)); }
     if (IS(M_DIS, "setParent")) {
         if (!c->relChild) E(c, "setParent 는 'dis.setParent() (\"자식\") as (\"부모\");' 형태로 씁니다");
         Node *xs[2] = {c->relChild, c->relParent};
@@ -555,17 +583,19 @@ argCheck:;
         if (!fit(c->toExpr, kt, TY_STRING)) E(c->toExpr, "bindInput 의 to 에는 키 이름(문자열)을 넣습니다 (예: to (\"space\")) — 받은 형식: %s", tyTxt(kt, c->toExpr));
     } else if (c->toExpr && !isMove && !IS(M_JAW, "hookClass")) E(c, "'to' 는 dis.moveObj(...) · can.bindInput(...) 뒤에서만 쓸 수 있습니다");
     if (c->forExpr && !isMove && !IS(M_JAW, "hookClass")) {
-        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
-        if (!tw && !(T_ == M_DIS && c->oje && !strcmp(c->name, "orbitTarget")) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
+        int tw = T_ == M_DIS && ((c->oje && !strcmp(c->name,"rotateObj") && c->args.n == 4)||!strcmp(c->name,"moveEase")||!strcmp(c->name,"setObjPos")||!strcmp(c->name,"setObjScale")||!strcmp(c->name,"setObjAlpha")||!strcmp(c->name,"setObjColor")||!strcmp(c->name,"setObjOverlay")||caCmd(c->name)||!strcmp(c->name,"setFanAngle")||!strcmp(c->name,"setFanPivot"));
+        if (!tw && !(T_ == M_DIS && c->oje && (!strcmp(c->name, "orbitTarget") || !strcmp(c->name, "playModelAnim") || !strcmp(c->name, "setBoneIK") || !strcmp(c->name, "setAnimLayer"))) && !IS(M_KEF, "loadPose") && !IS(M_CAM, "moveCamto") && !IS(M_YUN, "moveCamto") && !IS(M_YUN, "rotateCam") && !IS(M_JAW, "setAlert") && !IS(M_JAW, "padRumble") && !IS(M_JAW, "moveCs")) E(c->forExpr, "'for' 는 moveObj · moveEase · setObjPos · setObjScale · setObjAlpha · setObjColor · setObjOverlay · setObjHue · setObjSat · setObjBright 뒤에서만 쓸 수 있습니다 (예: dis.setObjAlpha(\"id\", 0) for 500;)");
         int ft = ex(c->forExpr, sc, ns);
         if (ft == TY_ANY) c->forExpr->chk = TY_INT;
         else if (ft != TY_INT && ft != TY_BIT) E(c->forExpr, "for 다음은 걸리는 시간 ms(int)입니다 (받은 형식: %s)", tyTxt(ft, c->forExpr));
     }
     if (c->easeExpr) {
-        if (!(isMove || IS(M_DIS, "setObjPos"))) E(c->easeExpr, "'ease' 는 dis.moveObj · dis.setObjPos 뒤에서만 쓸 수 있습니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sinleft\");)");
-        if (!c->forExpr) E(c->easeExpr, "'ease' 는 'for ms' 와 함께 씁니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sin\");)");
+        int isCs = IS(M_JAW, "moveCs");
+        if (!(isMove || isCs || IS(M_DIS, "setObjPos"))) E(c->easeExpr, "'ease' 는 dis.moveObj · dis.setObjPos 뒤에서만 쓸 수 있습니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sinleft\");)");
+        if (!c->forExpr && !isCs) E(c->easeExpr, "'ease' 는 'for ms' 와 함께 씁니다 (예: dis.moveObj(\"id\") to [100, 0] for 500 ease (\"sin\");)");
         int et = ex(c->easeExpr, sc, ns);
-        if (et != TY_STRING && et != TY_ANY) E(c->easeExpr, "ease 다음은 이름(문자열)입니다 — \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" (받은 형식: %s)", tyTxt(et, c->easeExpr));
+        if (isCs && (et == TY_INT || et == TY_BIT)) ;   /* moveCs 는 moveEase 의 번호 0 ~ 6 도 됨 */
+        else if (et != TY_STRING && et != TY_ANY) E(c->easeExpr, "ease 다음은 이름(문자열)입니다 — \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" (받은 형식: %s)", tyTxt(et, c->easeExpr));
         if (c->easeExpr->k == N_STR && !jb_ease_ok(c->easeExpr->str)) E(c->easeExpr, "ease 이름은 \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" 중 하나입니다 (받은 값: \"%s\")", c->easeExpr->str);
     }
     if (isMove) {
@@ -597,11 +627,11 @@ argCheck:;
         char *pre = *n ? jb_fmt("%s/", n) : jb_strdup("");
         size_t pl = strlen(pre);
         int cap = 16; c->folderNames = jb_alloc(sizeof(char*) * cap); c->folderPaths = jb_alloc(sizeof(char*) * cap);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *), jb_is_vid(const char *);
         for (int i = 0; i < P.nfiles; i++) {   /* P.files 는 경로 순으로 정렬돼 있음 */
             const char *f = P.files[i].path;
             if (strncmp(f, pre, pl)) continue;
-            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f) && !jb_is_obj(f)) continue;
+            if (!jb_is_img(f) && !jb_is_aud(f) && !jb_is_ttf(f) && !jb_is_tl(f) && !jb_is_obj(f) && !jb_is_vid(f)) continue;
             const char *b = strrchr(f, '/'); b = b ? b + 1 : f;
             const char *dot = strrchr(b, '.'); char *nm = jb_strndup(b, dot ? (size_t)(dot - b) : strlen(b));
             for (int q = 0; q < c->nfolder; q++) if (!strcmp(c->folderNames[q], nm))
@@ -618,8 +648,8 @@ argCheck:;
         char *n = path_resolve(a->str, M->file);
         if (!n) E(a, "경로가 프로젝트 폴더 밖을 가리킵니다: %s", a->str);
         if (!proj_file(n)) E(a, "프로젝트에 '%s' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)", n);
-        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *);
-        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
+        extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *), jb_is_vid(const char *);
+        if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n) && !jb_is_vid(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 동영상(.mp4 · .webm · .mov · .avi …) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
         c->imgPath = n;
         int st = ex(c->saveAs, sc, ns);
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));

@@ -26,7 +26,7 @@ extern int jb_hex_ok(const char *);
 extern int jb_parse_nudge(const char *v, int *nx, int *ny);
 extern int jb_ease_id(const char *v);
 extern double jb_ease(int id, double k);
-extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
+extern int jb_is_img(const char *), jb_is_vid(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *);
 extern int jb_parse_objvar(const char *v, int *key, int *idx);
 extern int jb_assignable(int to, int from);
 static int32_t i32(double x) { if (!isfinite(x)) return 0; double t = fmod(trunc(x), 4294967296.0); if (t < 0) t += 4294967296.0; return (int32_t)(uint32_t)t; }
@@ -79,7 +79,7 @@ static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 �
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
-static void bury(Obj *o) {
+static void bury(Obj *o) { if (o->afi) rd_afi_set(o, 0, 0, 0);
     if (!o) return;
     if (o->m3 && (o->m3->gpar || o->m3->grp) && !o->dead) grpGone(o);   /* 묶음의 부분이 지워짐 → 묶음에서 뺌 · 묶음이 지워짐 → 풂 */
     if (o->kind == OK_TEXT && !o->dead) nTextObj--;
@@ -189,6 +189,7 @@ static An **anims; static int nAn, capAn;
 
 static void physStart(void);
 static void redraw(void);
+static void vidGone(Obj *o); static void vidStep(void); static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c); static void vidMove(Obj *a, Obj *b); static void vidFaces(Obj *o); static void objRemove(Obj *o);   /* 동영상 (g03d) · 지우기 (g13) */
 static void inbGone(Obj *o);   /* 입력칸 놓기 (g03c) */
 static void tblFree(Obj *o);   /* 표 놓기 (g12b) */
 static void checkTriggers(void);
@@ -358,6 +359,10 @@ static void rotGroup(Obj *o, double da) {
         px = 0; py = 0; for (int i = 0; i < g.n; i++) { Obj *m = obj_get(g.v[i]); px += m->pos[0]; py += m->pos[1]; } px /= g.n; py /= g.n;
         free(g.v); free(st.v);
     }
+    if (o->hasPiv) {   /* 회전축을 정한 오브젝트: 그 점을 축으로 (묶인 것 · 자식도 같이) — 기준점 (setObjNudge) 만큼 옮긴 가운데에서 잼 */
+        double w = o->angle * D2R, pc = cos(w), ps = sin(w), nx = nudX(o), ny = nudY(o);
+        px = o->pos[0] + nx + o->piv[0] * pc - o->piv[1] * ps; py = o->pos[1] + ny + o->piv[0] * ps + o->piv[1] * pc;
+    }
     IdSet seen = {0}; is_add(&seen, o->id);
     Obj **all = jb_alloc(sizeof(Obj*) * 8); int na = 0, ca = 8; all[na++] = o;
     for (int qi = 0; qi < na; qi++) {   /* 너비 우선 대신 깊이 우선 (편집기 walk 와 같은 결과) */
@@ -368,7 +373,7 @@ static void rotGroup(Obj *o, double da) {
         }
     }
     double r = da * D2R, c = cos(r), sn = sin(r);
-    for (int i = 0; i < na; i++) { Obj *m = all[i]; double x = m->pos[0] - px, y = m->pos[1] - py; m->pos[0] = px + x * c - y * sn; m->pos[1] = py + x * sn + y * c; m->angle += da; }
+    for (int i = 0; i < na; i++) { Obj *m = all[i]; double ox = o->hasPiv ? nudX(m) : 0, oy = o->hasPiv ? nudY(m) : 0, x = m->pos[0] + ox - px, y = m->pos[1] + oy - py; m->pos[0] = px + x * c - y * sn - ox; m->pos[1] = py + x * sn + y * c - oy; m->angle += da; }
     free(all); free(seen.v);
 }
 static void setAng(Obj *o, double a) { rotGroup(o, a - o->angle); o->angle = a; }
@@ -379,7 +384,8 @@ static An *animOf(const char *id) { for (int i = 0; i < nAn; i++) if (anims[i]->
 static void animEnd(An *a) { a->active = 0; a->started = 1; a->done = 1; }
 static void animBlock(Obj *o) { An *a = animOf(o->id); if (a && a->o == o) animEnd(a); else if (a) animEnd(a); }
 static Tw *twOf(Obj *o, int prop) { for (int i = 0; i < nTw; i++) if (tweens[i]->active && tweens[i]->o->id == o->id && tweens[i]->prop == prop) return tweens[i]; return NULL; }
-static void twEnd(Tw *w) { w->active = 0; w->started = 1; w->done = 1; }
+static void caTwin(Obj *o, int k, int on);
+static void twEnd(Tw *w) { if (w->prop >= 10 && w->prop <= 12) caTwin(w->o, w->prop - 10, 0); w->active = 0; w->started = 1; w->done = 1; }
 /* 무덤의 오브젝트를 놓음 — run.c 의 주 반복이 화면 그리기 직전에 (GIL 안 · 그리기 · 누르기 기록은 그 프레임에 새로 만듦).
  *   tween · 이동 · 애니메이션 목록이 아직 가리키면 다음 번으로 미룸 (그 목록이 다음 틱에 스스로 뺌).
  *   그 오브젝트만의 것만 놓음: 그리기 캐시 · 글자 · 꼭짓점 · 맞춤 글자 — 태그 · 장면 · 귀속 · 버튼 상태 · 3D 는 다시 만든 오브젝트가 이어받아 같이 쓸 수 있어 그대로 */
@@ -391,6 +397,7 @@ void gfx_gc(void) {
     FOR_OBJ(o) if (!o->dead && o->rc && o->frz > 0) { rd_obj_gone(o); o->frz = 0; }   /* 지난 그림에서 화면 밖이던 것 (다시 보이면 그때 만듦) */
     rd_gc_caches();
 }
+static void saFree(SkAnim *A);
 void gfx_reap(void) {
     if (!nGrave) return;
     int w_ = 0, freed = 0;
@@ -404,9 +411,10 @@ void gfx_reap(void) {
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         if (o->inb) inbGone(o);
+        if (o->vid) vidGone(o);
         if (o->tbl) tblFree(o);
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);
-        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
+        if (o->m3 && o->m3 != &JMM0) { M3 *m = o->m3; free((void *)m->fids); free(m->svm); free(m->slc); free(m->dvl); free(m->dvf); free(m->fco); saFree(m->sa); free(m); o->m3 = NULL; }   /* 3D 기록 (전에는 놓지 않아 다시 만들 때마다 새어 나감) — 면 · 모양 · 빛 캐시는 함께 쓰는 것이라 두고, 이 오브젝트 것만 */
         if (o->an) free(o->an);
         free(o);
     }
@@ -426,6 +434,22 @@ static int waitFlag(void *p) { return *(volatile int *)p; }
 /* 지금 값 → to 로 ms 동안 — 바뀌기 시작하면 (첫 프레임) 다음 줄 */
 static int TW_EASE;   /* 다음 tween 의 이징 (jb_ease id · 0 = 고른 빠르기) */
 static void fanBuild(Obj *o);
+/* 색조 (k 0) · 채도 (1) · 명도 (2) — 모델에 쓰면 그 면 모두에 · 면에 쓰면 그 면만 */
+static const float CA0[3] = {0, 1, 1};
+static void caPut1(Obj *o, int k, double v, int set) {
+    if (!o->caOn) { memcpy(o->ca, CA0, sizeof o->ca); o->caM = 0; }
+    o->ca[k] = (float)v; if (set) o->caM |= 1 << k; else o->caM &= ~(1 << k); o->caOn = o->caM || memcmp(o->ca, CA0, sizeof o->ca) != 0;
+}
+static void caPut(Obj *o, int k, double v, int set) { caPut1(o, k, v, set); if (o->kind == OK_M3D && o->m3) for (int i = 0; i < o->m3->nf; i++) { Obj *f = obj_get(o->m3->fids[i]); if (f) caPut1(f, k, v, set); } }
+static void caTw1(Obj *o, int k, int on) { if (on) o->caTw |= 1 << k; else o->caTw &= ~(1 << k); }
+static void caTwin(Obj *o, int k, int on) { if (((o->caTw >> k) & 1) == on) return; caTw1(o, k, on); if (o->kind == OK_M3D && o->m3) for (int i = 0; i < o->m3->nf; i++) { Obj *f = obj_get(o->m3->fids[i]); if (f) caTw1(f, k, on); } }
+static void caCopy(Obj *d, const Obj *s) { d->caOn = s->caOn; d->caM = s->caM; d->caTw = 0; memcpy(d->ca, s->ca, sizeof d->ca); }
+static double caFrom(Obj *o, int k, int set) {   /* 서서히 바꿀 때의 처음 값 */
+    if (o->caOn && ((o->caM >> k) & 1) == set) return o->ca[k]; if (!set) return CA0[k];
+    double c[3]; hexRgb(o->color, c); rd_adj_rgb(o, c); double mx = fmax(c[0], fmax(c[1], c[2])), D = mx - fmin(c[0], fmin(c[1], c[2]));
+    if (k == 2) return mx / 255; if (k == 1) return mx > 0 ? D / mx : 0; if (D <= 0) return 0;
+    double h = mx == c[0] ? (c[1] - c[2]) / D : mx == c[1] ? 2 + (c[2] - c[0]) / D : 4 + (c[0] - c[1]) / D; return h < 0 ? h * 60 + 360 : h * 60;
+}
 static int tween(Obj *o, int prop, const double *to, int nv, double ms, Env *env, Node *c) {
     rt_need_async(c);
     Tw *prev = twOf(o, prop); if (prev) twEnd(prev);
@@ -435,6 +459,7 @@ static int tween(Obj *o, int prop, const double *to, int nv, double ms, Env *env
     else if (prop == 3) w->from[0] = o->angle;
     else if (prop == 4) { hexRgb(o->ovColor, w->from); w->from[3] = o->ovA; }
     else if (prop == 8 || prop == 9) w->from[0] = o->fan[prop - 7];   /* 부채꼴 벌어진 각 · 가운데 방향 */
+    else if (prop >= 10 && prop <= 12) { w->from[0] = caFrom(o, prop - 10, to[1] > 0); w->from[1] = to[1]; caTwin(o, prop - 10, 1); }   /* 색조 · 채도 · 명도 · 둘째 값 = 절댓값인지 */
     else hexRgb(o->color, w->from);
     memcpy(w->to, to, sizeof(double) * nv);
     if (nTw == capTw) { capTw = capTw ? capTw * 2 : 16; tweens = jb_realloc(tweens, sizeof(Tw*) * capTw); }
@@ -459,6 +484,7 @@ static void tweenStep(double now) {
         else if (w->prop == 3) setAng(w->o, v[0]);
         else if (w->prop == 8 || w->prop == 9) { w->o->fan[w->prop - 7] = w->prop == 8 ? fmin(360, fmax(0, v[0])) : v[0]; fanBuild(w->o); }
         else if (w->prop == 4) { rgbHex(v, w->o->ovColor); double a = floor(v[3] + 0.5); w->o->ovA = a < 0 ? 0 : a > 255 ? 255 : (int)a; w->o->hasOv = 1; }
+        else if (w->prop >= 10 && w->prop <= 12) { if (k >= 1) caTwin(w->o, w->prop - 10, 0); caPut(w->o, w->prop - 10, v[0], v[1] > 0); }
         else rgbHex(v, w->o->color);
         w->started = 1;
         if (k >= 1) { twEnd(w); continue; }

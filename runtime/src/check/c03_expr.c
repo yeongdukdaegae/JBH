@@ -131,6 +131,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         idxCheck(e, sc, ns, e->a->hasDims ? e->a->dims : NULL); return e->ty = TY_FLOAT;
     }
     case N_OBJPROP:
+        if (e->key >= K_ANIM && e->id && animVar(e)) return ex(e, sc, ns);   /* 귀속된 파일에 같은 이름의 변수가 있으면 그 변수 */
         if (e->colLib) {
             const char *al = mod_use(M, e->colLib); if (!al) aliasErr(e->colLib, e);
             if (e->key == K_ANIFR) { if (strcmp(al, MAG_ID)) E(e, "'%s.obj.….%s' 는 Magellan 라이브러리 값입니다 ('%s' 은(는) %s)", e->colLib, e->prop, e->colLib, al); }
@@ -140,7 +141,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (!e->id && !M->bound) E(e, "obj.%s 처럼 id 없이 쓰려면 이 파일이 dis.BelongObj 로 오브젝트에 귀속되어 있어야 합니다 (아니면 obj.id.%s)", e->prop, e->prop);
         if (STR_KEY(e->key)) return e->ty = TY_STRING;
-        if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB || e->key == K_WDF) return e->ty = TY_BIT;
+        if (e->key == K_ISTRIG || e->key == K_ISCOL || e->key == K_WSQ || e->key == K_WSB || e->key == K_WDF || e->key == K_ANIMEND) return e->ty = TY_BIT;
         if (e->key == K_ANIFR || e->key == K_WPC) return e->ty = TY_INT;
         if (e->key == K_ZPOS || e->key == K_ZSCALE || e->key == K_ZVEL || (e->key >= K_ANGLE && e->key <= K_ROTZ) || (e->key >= K_COLPX && e->key <= K_COLPZ)) return e->ty = TY_FLOAT;   /* collidedPointX/Y/Z = 접점 (가운데 기준) */   /* obJector 의 3D 모델 · 돌아간 각도 (읽기 전용) */
         e->dims[0] = 1; e->dims[1] = 2; e->hasDims = 1; return e->ty = TY_MATRIX;
@@ -208,9 +209,15 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
             if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
+            if (!strcmp(e->name, "pad") || !strncmp(e->name, "pad.", 4)) {   /* jaw.pad.LX … (게임패드 · pad.c) */
+                int a = e->name[3] ? pad_axis(e->name + 4) : -1;
+                if (a < 0) E(e, "%s.pad. 다음에는 LX · LY · RX · RY (스틱 -1 ~ 1) · LT · RT (방아쇠 0 ~ 1) · on (연결됨) 을 씁니다%s%s", e->lib, e->name[3] ? " — 받은 이름: " : "", e->name[3] ? e->name + 4 : "");
+                P.pad = 1; e->target = M_JAW; e->key = 30 + a; return e->ty = a == 6 ? TY_BIT : TY_FLOAT;
+            }
+            if (!strcmp(e->name, "hasInputPermit")) { e->target = M_JAW; e->key = 21; return e->ty = TY_BIT; }   /* jaw.getInputPermit 에서 허락받음 */
             if (!strcmp(e->name, "exFile")) { e->target = M_JAW; e->key = 20; return e->ty = TY_STRING; }   /* jaw.openExFile 로 연 파일 ("" = 없음) */
             if (!strcmp(e->name, "maxCore")) { e->target = M_JAW; e->key = 18; return e->ty = TY_INT; }   /* 지금 쓰는 코어 수 (jaw.setMaxCore) */   /* 게임을 켠 사람의 언어 (run.c jaw_lang) */
-            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore, exFile · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
+            if (k < 0) E(e, "jawbreaker 에 값 '%s' 이(가) 없습니다 (사용 가능: %s, inputText, inputDone, Lang, maxCore, exFile, pad.LX … · 명령어는 %s.%s(...) 로 호출)", e->name, JAW_NOW_LIST, e->lib, e->name);
             e->target = M_JAW; e->key = k; return e->ty = k == 8 || k == 9 ? TY_FLOAT : TY_INT;
         }
         if (!strcmp(al, LM_ID)) {   /* lm.on · isHost · me · count · msgs · serial · peers */
@@ -257,6 +264,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
+        if (e->a->k == N_MEMBER && !strcmp(e->a->name, "pad") && mod_use(M, e->a->lib) && !strcmp(mod_use(M, e->a->lib), "jawbreaker")) { e->k = N_MEMBER; e->lib = e->a->lib; e->name = jb_intern_cat("pad.", e->name); return ex(e, sc, ns); }   /* jaw.pad.LX */
         int t = ex(e->a, sc, ns);
         if (t == TY_COMP) {   /* 복소수의 실수부 · 허수부 (double) */
             e->cpx = !strcmp(e->name, "rl") ? 1 : !strcmp(e->name, "im") ? 2 : 0;
@@ -320,6 +328,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             int kt = ex(e->args.v[0], sc, ns);
             if (!fit(e->args.v[0], kt, TY_STRING)) E(e->args.v[0], "isKeyInput 에는 키 이름(문자열)을 넣습니다 (예: \"a\", \"space\", \"up\") — 받은 형식: %s", tyTxt(kt, e->args.v[0]));
             e->canKey = 1; return e->ty = TY_BIT;
+        }
+        if (!strcmp(e->name, "isPadInput") && jaw) {   /* jaw.isPadInput("a"(, 패드 번호)) */
+            if (e->args.n != 1 && e->args.n != 2) E(e, "'isPadInput' 은(는) 값 1개나 2개가 필요합니다 — isPadInput(\"a\") · 둘째 패드는 isPadInput(\"a\", 2) (받은 값: %d개)", e->args.n);
+            Node *b = e->args.v[0]; int bt = ex(b, sc, ns);
+            if (!fit(b, bt, TY_STRING)) E(b, "isPadInput 에는 버튼 이름(문자열)을 넣습니다 (예: \"a\", \"start\") — 받은 형식: %s", tyTxt(bt, b));
+            if (b->k == N_STR && pad_btn(b->str) < 0) E(b, "게임패드에 버튼 '%s' 이(가) 없습니다 — a b x y lb rb lt rt up down left right start back ls rs 가운데 하나", b->str);
+            if (e->args.n == 2) { Node *q = e->args.v[1]; int qt = ex(q, sc, ns); if (!fit(q, qt, TY_INT)) E(q, "패드 번호는 1 ~ 4 의 정수입니다 — 받은 형식: %s", tyTxt(qt, q)); if (q->k == N_NUM && (q->num < 1 || q->num > 4)) E(q, "패드 번호는 1 ~ 4 입니다"); }
+            P.pad = 1; e->padQ = 1; return e->ty = TY_BIT;
         }
         if (!strcmp(e->name, "fileExists") && jaw) {
             if (e->args.n != 1) E(e, "'fileExists' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->args.n);
@@ -471,9 +487,20 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             e->inQ = 1; return e->ty = !strcmp(e->name, "input.done") ? TY_BIT : TY_STRING;
         }
+        if (e->name && !strncmp(e->name, "video.", 6) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.video.id.time · length → int · done → bit */
+            const char *vl = e->lib ? mod_use(M, e->lib) : NULL;
+            if (!vl || (strcmp(vl, CAN_ID) && strcmp(vl, DIS_ID) && strcmp(vl, OJE_ID))) E(e, "'%s.video.…' 은(는) Canvas · DisPlayer · obJector 의 동영상 값입니다", e->lib ? e->lib : "?");
+            if (!strcmp(vl, CAN_ID)) needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            e->inQ = 1; return e->ty = !strcmp(e->name, "video.done") ? TY_BIT : TY_INT;
+        }
         if (e->name && !strncmp(e->name, "cave.", 5)) {   /* tra.cave.id.rooms → [[x, y, z], …] · roomSizes → [[rx, ry, rz], …] · roomCount → int */
             if (!trv) E(e, "'%s.cave.…' 은(는) Terra 의 것입니다 (Use Terra call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "tra");
             e->traQ = 1; return e->ty = !strcmp(e->name, "cave.roomCount") ? TY_INT : TY_LIST;
+        }
+        if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), OJE_ID) && !strcmp(e->name, "isIKReached")) {   /* oje.isIKReached("id", "뼈") → bit (IK 가 목표에 닿음) */
+            if (e->args.n != 2) E(e, "'isIKReached' 은(는) 값 2개 (\"id\", \"뼈\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            for (int q = 0; q < 2; q++) { int p = ex(e->args.v[q], sc, ns); if (!fit(e->args.v[q], p, TY_STRING)) E(e->args.v[q], "isIKReached 의 값은 문자열입니다 (\"id\", \"뼈\") — 받은 형식: %s", tyTxt(p, e->args.v[q])); }
+            e->traQ = 1; return e->ty = TY_BIT;
         }
         if (trv && !strcmp(e->name, "caveAt")) {   /* tra.caveAt("동굴", [x, y, z]) → 1 = 동굴 (파낸 공기) 안 */
             if (e->args.n != 2) E(e, "'caveAt' 은(는) 값 2개 (\"동굴\", [x, y, z]) 가 필요합니다 (받은 값: %d개)", e->args.n);
@@ -488,6 +515,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             e->traQ = 1; return e->ty = TY_FLOAT;
         }
         int flv = e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), FLW_ID);
+        if ((flv || trv) && !strcmp(e->name, "isColSoaked")) {   /* tra. · fl.isColSoaked("id") → bit (jook 몸이 그 물에 닿아 있음) */
+            if (e->args.n != 1) E(e, "'isColSoaked' 은(는) 값 1개 (jook 몸의 \"id\") 가 필요합니다 (받은 값: %d개)", e->args.n);
+            int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "isColSoaked 의 값은 jook 몸의 id (문자열) 입니다 — 받은 형식: %s", tyTxt(p0, e->args.v[0]));
+            if (flv) e->flQ = 1; else e->traQ = 1; return e->ty = TY_BIT;
+        }
         if (flv && (!strcmp(e->name, "count") || !strcmp(e->name, "mode"))) {   /* fl.count("id") → int (액체 입자 수) · fl.mode("id") → string (지금 쓰는 방식) */
             if (e->args.n != 1) E(e, "'%s' 은(는) 값 1개 (\"id\") 가 필요합니다 (받은 값: %d개)", e->name, e->args.n);
             int p0 = ex(e->args.v[0], sc, ns); if (!fit(e->args.v[0], p0, TY_STRING)) E(e->args.v[0], "%s 의 값은 액체 id (문자열) 입니다 — 받은 형식: %s", e->name, tyTxt(p0, e->args.v[0]));
@@ -816,7 +848,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         return e->ty = e->op == '!' ? TY_BIT : (t == TY_FLOAT ? TY_FLOAT : TY_INT);
     }
     case N_BIN: {
-        int a = ex(e->a, sc, ns), b = ex(e->b, sc, ns), op = e->op;
+        int a = ex(e->a, sc, ns), b = ex(e->b, sc, ns);
+        if (e->tagCall) {   /* 이름++ · 이름-- : 수만 */
+            if (a != TY_INT && a != TY_FLOAT && a != TY_ANY) E(e, "'%c%c' 는 int · float 에만 쓸 수 있습니다", e->op, e->op);
+            if (a == TY_ANY && e->op == '+') { e->op = '-'; e->b->num = -1; snprintf(e->b->raw, sizeof e->b->raw, "-1"); }   /* 리스트 항목: 글자에 이어 붙지 않게 뺄셈으로 */
+        }
+        int op = e->op;
         const char *os = op == 'l' ? "<=" : op == 'g' ? ">=" : op == 'e' ? "==" : op == 'n' ? "!=" : op == '&' ? "&&" : op == '|' ? "||" : NULL;
         char ob[3] = {(char)op, 0, 0}; if (!os) os = ob;
         if (a == TY_DATA || b == TY_DATA) {   /* data 는 계산하지 않음 — 문자열과 + 로 이으면 16진수 글자 */

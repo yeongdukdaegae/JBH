@@ -24,6 +24,7 @@
   "RECORD": "录制",
   "RES": "分辨率",
   "QUALITY": "画质",
+  "SOUND": "同时录制声音",
   "OUTPUT": "保存位置",
   "OUT_DEF": "项目/recordings（自动命名）",
   "OUT_RESET": "恢复默认保存位置",

@@ -60,6 +60,7 @@
 "setRenderDistance": "setRD",
 "setExRender": "setER",
 "setAntiAliasing": "setAA",
+"setMotionBlur": "setMB",
 "setDisplay": "setD",
 "setDisplayColor": "setDC",
 "setContrast": "setC",
@@ -84,7 +85,14 @@
 "setRenderLimit": "setRL",
 "setFogTexture": "setFT",
 "setFogRise": "setFR",
-"setFogWind": "setFW"
+"setFogWind": "setFW",
+"playModelAnim": "playMA",
+"stopModelAnim": "stopMA",
+"setModelAnimSpeed": "setMAS",
+"setAnimLayer": "setAL",
+"setBoneChild": "setBC",
+"setBoneLook": "setBL",
+"isIKReached": "isIKR"
 },
 "colliders": {
 "setVelocity": "setV",
@@ -159,6 +167,7 @@
 "setMembrane": "setM"
 },
 "Fluwery": {
+"isColSoaked": "isCS",
 "setFluidMate": "setFM",
 "setSpacing": "setS",
 "setAutoSimplify": "setAS",
@@ -222,7 +231,9 @@
 "setLakeLevel": "setLL",
 "setLakeAuto": "setLA",
 "refillLake": "refillL",
-"setUltCloud": "setUC"
+"setUltCloud": "setUC",
+"setWaterPattern": "setWP",
+"isColSoaked": "isCS"
 },
 "optix": {
 "clearLights": "clearL",
@@ -242,6 +253,8 @@
 "setMaterial": "setM",
 "setMaterialMap": "setMM",
 "setReflectZone": "setRZ",
-"offReflectZone": "offRZ"
+"offReflectZone": "offRZ",
+"setShadowLevel": "setSL",
+"setLightShadow": "setLS"
 }
 }

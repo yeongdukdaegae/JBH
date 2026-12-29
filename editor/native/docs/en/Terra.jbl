@@ -64,7 +64,11 @@
 //     · if the ground at the lake centre rises above the surface the water empties and the log says so · Fluwery liquid that goes under a sea or lake surface mixes into it and disappears (spray when fast)
 //   tra.setWave("sea", 1.2, 30, 6, 0.6);     waves · wave height m (0 – 100) · direction (angle or [x, z]) · wave speed m/s (0 – 200 · faster = longer waves) · roughness (0 – 1)
 //   tra.waveAt("sea", [x, z])     water surface height at that point (float · waves included)
-//   tra.setSplash(1);     splashes on seas · lakes (spray when a body enters · wake when it moves fast · on by default)
+//   tra.setSplash(1);     splashes (on by default) — spray when a body enters · white traces where jook bodies stir the surface (tra.setQuality 0 drops only · 1 faint foam · 2 broken foam · 3 milky water and spreading rings too)
+//   tra.setQuality(3);     water look of seas · lakes (0 ~ 3 · default 0) · 1 = light scattering (red is absorbed first → turquoise when shallow · deep water colour when deep) · 2 = plus the light net on the surface and light patterns on the bottom · 3 = plus dense and thin patches
+//                         · needs a clarity (last value of setSea) above 0 · the patterns of 2 · 3 need glm.setGL() (otherwise scattering only) · example: examples/shallows
+//   tra.setWaterPattern("sea", 1, 2, 1);     light net · strength (0 ~ 3 · 0 = none) · cell size m (0.1 ~ 200) · speed of change (0 ~ 20 · 0 = still) — quality 2 or higher
+//   tra.isColSoaked("id")     (bit) 1 while that jook body touches a sea · lake · for Fluwery water use fl.isColSoaked("id")
 //   tra.AutoMipMap(1);   (shorthand AutoMM)     automatic water mipmap (near waves in detail · far away the waves too fine for the screen fade out first · on by default · 0 = all waves everywhere)
 //                                buoyancy 1 = full displaced volume (light bodies float) · drag 1 = thick (a wooden box sinks slowly) · only these two, no waves or splashes · applies to all visual liquids
 //   tra.clearArea("id", [x, z], radius);   clearing — removes scattered things (all kinds) inside and the grass (soft edge) · stays empty when you plant again with addScatter · setScatterRule (plant still plants) · for houses · paths · yards

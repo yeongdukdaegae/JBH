@@ -240,7 +240,7 @@ double rt_fast_next(double now) {   /* 다음 걸음 (ms) — 가장 먼저 깰 
 }
 void rt_fast_settle(void) {   /* 깨운 run 이 모두 돌고 다시 잘 때까지 (print 처럼 GIL 을 잠깐 놓아도 기다림 · 실제 1.5 ms 까지 — 기다리지 않고 계속 도는 run 이 있어도 멈추지 않게) */
     double t0 = rt_mono();
-    while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0) && rt_mono() - t0 < 1.5) sched_yield();
+    while ((__atomic_load_n(&FPEND, __ATOMIC_ACQUIRE) > 0 || __atomic_load_n(&FAWAKE, __ATOMIC_ACQUIRE) > 0 || (RT_REC && __atomic_load_n(&RT_RUNACT, __ATOMIC_ACQUIRE) > 0)) && rt_mono() - t0 < (RT_REC ? 40 : 1.5)) sched_yield();   /* 녹화: 코드가 한 바퀴를 마치기 전에 게임 시계가 가면 시계를 읽는 줄 사이의 시간이 사라져 영상이 느려짐 → 더 오래 기다림 */
 }
 /* 프레임 차례: 프레임을 기다리던 run (waitF 등) 을 깨운 뒤, 그 run 들이 한 바퀴 돌고 다시 기다릴 때까지 주 반복이 GIL 을 먼저 잡지 않음
  *   (전에는 vsync 로 내보내기가 길면 주 반복이 바로 다음 그리기를 하느라 run 이 프레임을 건너뜀 → 화면은 165 인데 반복은 105) */

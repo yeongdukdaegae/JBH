@@ -34,6 +34,95 @@ Added
 - 256-bit real: var quatro call q = 1 / 3; — upward-compatible with double (IEEE binary256 · about 71 digits) · + - * / % ** comparisons · sqrt · ln · sin · cos · tan · atan · pow · rt to the last digit · var data call d = q; = 32 bytes (lossless storage · back to quatro) · after avM.setQuatroMode(); solve · lim · dfc · taylor · ode · A \ b · matrices (+ - * ** inverse · determinant · symmetric eigenvalues · LU · QR · SVD · rank · cond · pinv) · comp · non-symmetric eigenvalues (compEigen*) · advMath complex functions (exp · log · sqrt · polar · roots) · lim's numeric estimate · taylor power series · coefs are 256-bit too (cannot be undone · for momentary extreme precision) · sin · cos · tan of huge angles (10²⁰ and up) are reduced exactly with a 2/π table, correct to the last digit
 - Domain coloring: gph.setDomainColor("p", axisZ=f(z)) — shows a complex function as colors over the whole plane (hue = argument · brightness bands = each doubling of |w| · colors meet at zeros) · on the black window under translucent grid lines · white axes · graphs · vectors · third = cell size · repaints when zoom or grid changes · gph.clearDomainColor · gph.domainColorAt("p", z) (color at a point) · lim now accepts functions with loops (numeric, from both sides) · taylor falls back to power series when derivatives grow too large or at a 0/0 point (Bernoulli numbers of x/(e^x − 1) up to order 20) · ode inside a graph breaks the line instead of stopping with an error when the solution blows up · under setQuatroMode, real expressions inside complex arithmetic (2 * pi() · sqrt(3)) are also 256-bit · function graphs are computed in double even under setQuatroMode since they are only for drawing
 
+0.10.12
+Added
+- Gamepads — jaw.isPadInput("a"(, pad number)) buttons · jaw.pad.LX · LY · RX · RY sticks · LT · RT triggers · on plugged in · jaw.padRumble(strength) for ms · the same in EXE, HTML and APK · also part of Emulator recordings and macros
+- jdh build aab — makes the file you upload to Google Play (AAB) · same options and signing key as jdh build apk · choose the file type (APK · AAB) in the "Convert to Android app" window of JawBreaker Dev.
+Improved
+- Android apps now target API 36 (Android 16), as Google Play requires · new back button handling · the notch area is kept clear (Android 15 and later)
+Fixed
+- JawBreaker Dev. sound view — mp3 files with a varying bitrate showed the wrong length, and moving the bar went to the wrong place
+- Android apps — the B button of a gamepad could turn into the back button and leave the app
+
+0.10.11
+Added
+- Video player through dis. and oje. too — dis.setVideoPlayer is the same as can. · oje.setVideoPlayer([x, y, z], [width, height], "id", "video", start ms, end ms, volume) is a video panel standing in 3D space
+- Video on one face of a 3D object (or on the whole model) — oje.setVideoPlayer("tv_5", "video", start ms, end ms, volume)
+- Hue, saturation and brightness of an object — setObjHue("id", angle) · setObjSat("id", factor) · setObjBright("id", factor) in dis. and oje. · "set" at the end sets that value · gradual with for ms · textures and videos change too
+- 2D axis of rotation — dis.setObjPivot("id", [x, y]) · turns around a point measured in px from the middle (doors, clock hands …) · the centre of mass stays
+Improved
+- Dev. explorer: the connector lines run unbroken down to the next sibling and are clearer
+Fixed
+- Sound cut out when an mp3 longer than 20 seconds looped or started from the middle (worse for longer songs)
+- Sound files whose extension does not match (a wav · ogg named .mp3) are read by their content · for m4a the reason is shown
+- In HTML · APK, an .avi video started ahead by the time passed since the program was opened
+- The Emulator tab looked different from fullscreen — the tab is now the fullscreen picture scaled down · dis.displayX · displayY and px sizes are the same in both
+- dis.displayX · displayY read right after dis.setDisplay() gave 1280 · 720 instead of the real screen
+- dis.setObjNudge had no effect on the picture of a textured 2D object
+- Git panel — committing with no changes said "failed: On branch …"; it now says there is nothing to commit · if files cannot be added, the reason is shown
+- Git panel — it stayed at "git push …" after the push had finished (it waited for the browser opened at sign-in to close) · it now tells you when it is waiting for a sign-in and has a [Cancel] button · the sign-in window no longer hides behind Dev.
+- Git panel — Push said "done" even when nothing was uploaded · it now shows the branch and how many files are not committed
+
+0.10.10
+Added
+- optix now works with DisPlayer (2D) — with Use optix call opx; the commands opx.setLight([x, y], strength, "#colour"(, [dx, dy] or "id", angle)) · setSpark · setObjGlow · setObjBlend · setBlendMode · setBloom · clearLights work in 2D · all other opx commands are accepted in 2D and do nothing · obJector is not needed for 2D only
+- Afterimage — opx.setObjAfI("id", true, strength, seconds, spacing in pixels): past poses of a moving object stay as faint copies (2D · 3D)
+- run belongObj("id") isCloned { } — a run only for clones made by cloneObj (in a bound file: run isCloned { })
+- Video — after mag.importFile("intro.mp4") save as ("intro"); use can.setVideoPlayer([x, y](, [w, h]), "id", "intro", start ms, end ms, volume(, "hold" | "off" | "loop")) · videoOff · videoPause · videoSeek · videoVol · videoLoop · values can.video.id.time · length · done (Linux · macOS need ffmpeg installed)
+- Increment and decrement — i++; · i--; · ++i; · --i; (variables · list items · matrix elements · obj.id.Xpos) · only as their own statement
+- Recorder: a Record sound on/off choice in the record menu (on at first · remembered for each project)
+Improved
+- JawBreaker Dev.: faster saving — the file is saved first and checked in the background
+- JawBreaker Dev.: saving code (Ctrl+S · Alt+S) or closing the run tab stops the game running in the Emulator tab (autosave does not)
+- Manual: optix shadow rays and realistic transparency are described by their exact method (CPU ray tracing · screen space)
+- var private variables of a cloned object take the original's value at the moment of cloning, then change on their own (before: initial value)
+Fixed
+- JawBreaker Dev.: the line of a runtime error was not marked red in the editor
+- JawBreaker Dev.: the autocomplete list stayed open after the typed word was deleted, so Enter inserted a wrong name
+- JawBreaker Dev.: run.bat opened by itself when a new file was created
+
+0.10.9
+Added
+- Bone IK — oje.setBoneIK("id", "bone", [x, y, z] or "object"(, bones)) for ms puts a hand or foot at a point · oje.setIKBend bend direction · oje.setFootIK("id", ["foot", …], height) keeps feet on the ground · oje.isIKReached · kef.setPointMovement type 5 (bone point)
+- Move the bones of a glTF model with keyframes — "model.bone" as a kef part (e.g. "rex.Head") · oje.playModelAnim("id", "", 0) = rest pose
+- High-quality 3D stage 5 — screen effects: oje.setAntiAliasing(0 to 2) (1 edges · 2 over time) · oje.setFocus(distance or "id", blur) · oje.setMotionBlur(0 to 1) for the camera and moving objects · opx.setGodRay(strength) light shafts through windows and trees (GPU drawing · EXE · HTML)
+- Command guide plugin — the right sidebar works as a dictionary of the commands of the libraries your code uses (unfold and fold library ▸ letter group ▸ command · the command on the current line · search · used only · insert into code · Ctrl+Shift+U)
+Improved
+- JawBreaker Dev.: Alt+S saves only the current file (Ctrl+S saves all)
+- Recorder: game sound is recorded too (MP4 · AVI), aligned to the same game time as the picture · nothing plays on the speakers while recording
+- Emulator: keeps the chosen aspect ratio whatever the size of the tab (16:9 at first · type 16:9 · 1280x720 · 0 = fill the tab in the screen size box)
+Fixed
+- Emulator: every save started the game again in the background — saving no longer runs it; the preview is retaken once when you open the Emulator tab
+- JawBreaker Dev. (Windows): when a run ended or was stopped, rebuilding the file list could open a neighbouring file such as run.bat by itself
+- Recorder: game time ran slow when recording heavy scenes (the game clock now waits for the code to finish its turn)
+- Bumpy materials (opx.setMaterial · glTF) sparkled through shadows where light only grazes the surface
+- Scene box (can.setPIPScene): a scene file also started with setup ran a second time in the outer scene and changed its background and so on — now it runs only inside the box · files started from box code with setup · sendto · deBug also stay inside the box and stop with it
+- HTML · APK: the first letter of the first text drawn could be missing
+
+0.10.8
+Added
+- Computer input control (for assistant programs): after the person allows it with jaw.getInputPermit(); use jaw.compClick · compHold · compReleaseKey("ctrl, a, lmb, scroll …") · jaw.moveCs([x, y]) for ms ease type; · value jaw.hasInputPermit · EXE only
+- Water look of seas · lakes: tra.setQuality(0 ~ 3) (1 light scattering · 2 light net on the surface and patterns on the bottom · 3 dense and thin patches) · tra.setWaterPattern("id", strength, size, speed) · tra.setSplash now leaves white traces where the water is stirred · values tra.isColSoaked("id") · fl.isColSoaked("id") · example examples/shallows
+- Shader files: oje.setShader("file.glsl") — redraws the 3D picture through a function vec3 shader(vec3 color, vec2 uv) ("" = none)
+- System notifications: jaw.setAlert("text"); now · jaw.setAlert("text") for ms; later (EXE · APK: even after the app is closed · HTML: while the page is open) · jaw.clearAlert(); cancels all scheduled ones
+- High-quality 3D stage 3 — glTF characters with bones: oje.playModelAnim("id", "Run", 1) for 200; (blends over) · stopModelAnim · setModelAnimSpeed (negative = backwards) · setAnimLayer (another motion from that bone down) · setBoneChild("id", "Hand_R") as ("sword") · setBoneLook · obj.id.anim · animEnd (EXE · HTML · APK · example examples/walker)
+- High-quality 3D stage 4 — shadows: opx.setShadowLevel(1 to 3) (2 = three maps by distance, to about 360 m · 3 = edges spread the farther the blocker is) · opx.setLightShadow(1) (the 4 point or cone lights nearest to the camera cast shadows) (EXE · HTML)
+- Lock a reviewed project: jdh lock (JDH version · Python packages and licences · a hash per file in jdh.lock) → run · build refuse if anything changed · see changes = jdh verify · a locked project blocks code built from text (py.exec · js.exec …) · GPL-family packages are pointed out
+Improved
+- 3D sped up overall: the default renderer (without glm.setGL) colours only visible pixels and splits vertex and triangle work across cores · particle water and gas are faster too (1.1 to 2 times in the examples) · the first frame of scenes with many trees and textures freezes less than half as long
+- Linux and macOS games now carry Python too: a Use python game runs on a PC without Python installed (as on Windows) · C extensions in lib/site/ (numpy etc.) are packed into Linux and macOS executables as well (wheels for that OS)
+- Python servers (server.bat · server.sh · jdh run) run on the Python inside JDH: no separate Python needed · packages in lib/site/ work · a server that uses other modules still runs on the Python installed on that PC
+- glTF models with bones or motions are shaded smoothly with the normals in the file
+- HTML: objects outside the screen now cast sun shadows into it
+- Dev.: opens and edits any text file whatever its name or extension (unknown kinds without colours) · saving keeps the original encoding (UTF-8 · BOM · UTF-16 · the PC's old code page) and line endings (up to 32 MB)
+- Windows Python 3.13.1 → 3.13.18: every OS now ships the same version · the licence texts of bundled libraries (OpenSSL …) and JDH's LICENSE · NOTICE are installed too
+Fixed
+- Security: code files (.jb · .py · .js …) placed in the <name>_data folder next to an EXE ran instead of the code inside the game — now only data is read · unpacked Python and packages are restored if someone changed them
+- jdh run · server.sh: Python and Node server projects were built as games
+- Games that start from a .py or .js file (main = start.py in project.jbs) were run as servers
+- Capturing a full-screen 3D game with Win+Shift+S could show a frame from long before
+- Scattered tree models whose simple far version had more parts made the engine read the wrong memory (could crash in rare cases)
+
 0.10.7
 Added
 - High-quality 3D, step 1: opx.setQuality(0 ~ 3) turns on HDR · tone mapping · per-pixel light · sun shadow · ambient occlusion · bloom in one line · individually with opx.setHDR · setExposure (0 = automatic) · setToneMap
@@ -197,7 +286,7 @@ Improved
 - Realistic transparency: scenes without glass (metal only) skip the thickness and back-face passes (GL · HTML)
 - GL / HTML realistic transparency optimised further: front metal reuses its phase-1 colour (not shaded twice) · prep buffers (normals · colours · index · metal) drawn in one pass with multiple render targets (old path where unsupported) · dispersion reduced where the image is stretched (lens rim) — no rainbow streaks
 - GL / HTML realistic transparency optimised: refraction march starts at a 2-pixel step · flat mirror metals skip the screen-space reflection march · dispersion from 4-tap averages instead of re-blurring 16 taps per channel · blur skipped when not needed — about a quarter less GPU time in the lens scene
-- Realistic transparency ray tracing optimised further (same resolution): flat mirror metals skip the screen-space reflection march · refraction rays start at a 2-pixel step and continue from the left neighbour’s hit distance (gap checked) — software frame about 165 → 110 ms
+- Realistic transparency (screen-space refraction · reflection) optimised further (same resolution): flat mirror metals skip the screen-space reflection march · refraction rays start at a 2-pixel step and continue from the left neighbour’s hit distance (gap checked) — software frame about 165 → 110 ms
 - Realistic transparency / metal reflection optimised: refraction traces green once (red, blue and pupil blur derived from the offset) and the front metal layer is computed once — software frame about 410 → 160 ms · GL and HTML trace 1 ray instead of 5 · jagged teeth / cell pattern inside lenses removed (smooth back-face normals · exit point from the real back depth)
 - Fluwery: height mode = shallow water equations (SWE · water really flows and spreads · wave speed from depth) · particle mode = vorticity confinement (Macklin & Müller PBF) · waves from the momentum of falling water · even stream thickness · real sink-size example (setSpacing down to 0.01)
 - Fluwery: ripples spread from the stream's landing spot as concentric rings (capillary-gravity waves · water λ ≈ 4 cm · about 7 Hz · 0.27 m/s · fading with distance · JDH_NORINGS=1 off) · splash drops are nearly round as surface tension makes them (big ones slightly flattened) — they used to stretch like rice grains
@@ -240,7 +329,7 @@ Added
 · tra.polyBrush: cut · fill · seat · stamp terrain with the shape of an obJector object (softness 0 = right angle … 1 · 5 curves)
 · Caves (Terra): addCave (inside terrain · rock world) · caveTunnel · caveRoom · cavePiece · caveCarve · caveSystem (giant caves) · caveSpikes · save · load · jook collision · hidden chunks and objects behind rock are not drawn
 · Emulator edit pane 「terrain brush」 (raise · lower · flatten · smooth · paint · dig · fill caves · save terrain)
-· optix (Use optix call opx;): point and spot lights (torch) · opx.setRayTrace(true) = shadow rays (movers only recheck their swept range)
+· optix (Use optix call opx;): point and spot lights (torch) · opx.setRayTrace(true) = CPU ray-traced shadows (one ray per vertex · movers only recheck their swept range)
 · Fluwery clarity fl.setClarity (fades with the path under water · underwater fog · surface angle)
 · jook.setPolygon · setPolyTrigger (bodies and triggers shaped like the model) · jook.setOccludedStatic (hidden moving bodies collide only with static colliders · on by default)
 · Library structure: obJector → jook → Terra · Fluwery (the file needs Use obJector and Use jook)

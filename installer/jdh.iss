@@ -29,6 +29,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 
 [Files]
+Source: "..\dist\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\NOTICE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\bin\jdh.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\dist\bin\jbdev.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "..\dist\bin\PortBreaker.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
@@ -44,6 +46,7 @@ Source: "..\dist\sdk\libs\*"; DestDir: "{app}\sdk\libs"; Flags: ignoreversion
 Source: "..\dist\sdk\templates\server\*"; DestDir: "{app}\sdk\templates\server"; Flags: ignoreversion
 Source: "..\dist\sdk\runtime\*"; DestDir: "{app}\sdk\runtime"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\sdk\python\*"; DestDir: "{app}\sdk\python"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\sdk\python-unix\*"; DestDir: "{app}\sdk\python-unix"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "..\dist\sdk\SDL2\*"; DestDir: "{app}\sdk\SDL2"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\toolchain\zig\*"; DestDir: "{app}\toolchain\zig"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; 공식 플러그인 (0.9.9 · Dev. 가 처음 열 때 %APPDATA%\JDH\plugins 에 풂 · 켜지는 않음)

@@ -24,6 +24,7 @@
   "RECORD": "Record",
   "RES": "Resolution",
   "QUALITY": "Quality",
+  "SOUND": "Record sound",
   "OUTPUT": "Save to",
   "OUT_DEF": "project/recordings (auto name)",
   "OUT_RESET": "Reset save location",

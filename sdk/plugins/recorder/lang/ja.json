@@ -24,6 +24,7 @@
   "RECORD": "録画",
   "RES": "解像度",
   "QUALITY": "画質",
+  "SOUND": "音声も録音",
   "OUTPUT": "保存先",
   "OUT_DEF": "プロジェクト/recordings (自動の名前)",
   "OUT_RESET": "保存先を既定に戻す",

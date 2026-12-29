@@ -186,7 +186,8 @@ static int SELFTEST, SHOTSONLY, EMUSHOT, MEMTEST, SOLO, SOLOSHOT;   /* SOLO = �
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
-typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind, pv; CHARRANGE sel; POINT scroll; int ver, lintVer, lintLn; wchar_t lintMsg[160]; } Doc;   /* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) */
+typedef struct { wchar_t path[MAX_PATH]; wchar_t *text; int dirty, ro, kind, pv; CHARRANGE sel; POINT scroll; int ver, lintVer, lintLn; wchar_t lintMsg[160]; char enc, crlf; } Doc;   /* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) */
+#define LINT_SAVE_MS 3000   /* 저장이 검사를 기다리는 가장 긴 시간 — 넘으면 먼저 저장하고 뒤에서 검사 */
 static int lintable(int i); static int lintNow(int i, DWORD waitMs); static void lintShown(int i); static void lintStart(int i); static void treeReload(void);   /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) · 3 = 플러그인 탭 (API II tabView · path = 탭 이름 · pv = PLV 번호 + 1) */
 #define ISMEDIA(d) ((d).kind == 1 || (d).kind == 2)
 #define MAXDOC 48
@@ -481,6 +482,49 @@ static wchar_t *utf8ToEdit(const char *b, int n) {
     int o = 0; for (int i = 0; i < m; i++) { if (t[i] == L'\r') continue; if (t[i] == L'\n') w[o++] = L'\r'; w[o++] = t[i]; } w[o] = 0; free(t);
     return w;
 }
+/* 파일의 글자 방식: 0 UTF-8 · 1 UTF-8 (BOM) · 2 UTF-16 LE · 3 UTF-16 BE · 4 이 PC 의 옛 방식 (한국어 Windows = CP949) · 5 그 방식으로도 못 읽는 바이트가 있음 (바이트 하나 = 글자 하나) — 저장할 때 그대로 */
+enum { EN_U8, EN_BOM, EN_16L, EN_16B, EN_ANSI, EN_RAW };
+static UINT sysCp(void) {   /* Windows 의 옛 글자 방식 번호 (한국어 = 949) — 이 프로그램은 매니페스트로 UTF-8 이라 CP_ACP 는 늘 65001 */
+    static UINT cp; if (cp) return cp;
+    wchar_t v[16] = L""; DWORD n = sizeof v - sizeof(wchar_t); HKEY k;
+    if (!RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SYSTEM\\CurrentControlSet\\Control\\Nls\\CodePage", 0, KEY_READ, &k)) { RegQueryValueExW(k, L"ACP", NULL, NULL, (BYTE *)v, &n); RegCloseKey(k); }
+    cp = (UINT)_wtoi(v);
+    if (!cp || cp == CP_UTF8) { DWORD u = 0; if (GetLocaleInfoW(GetUserDefaultLCID(), LOCALE_IDEFAULTANSICODEPAGE | LOCALE_RETURN_NUMBER, (wchar_t *)&u, sizeof u / sizeof(wchar_t)) && u) cp = u; }
+    if (!cp || !IsValidCodePage(cp)) cp = 1252;
+    return cp;
+}
+static int ansiExact(const char *b, int n) {   /* 옛 방식으로 읽었다가 다시 써도 같은 바이트인지 (아니면 못 읽는 바이트가 ? 로 바뀌어 저장됨) */
+    int m = MultiByteToWideChar(sysCp(), 0, b, n, NULL, 0); if (m <= 0) return 0;
+    wchar_t *w = malloc(m * sizeof(wchar_t)); char *c = malloc(n + 1); MultiByteToWideChar(sysCp(), 0, b, n, w, m);
+    int k = WideCharToMultiByte(sysCp(), 0, w, m, c, n, NULL, NULL), ok = k == n && !memcmp(b, c, n); free(w); free(c); return ok;
+}
+static int fileEnc(const unsigned char *b, DWORD n) {   /* -1 = 글자 파일이 아님 */
+    if (n >= 2 && b[0] == 0xFF && b[1] == 0xFE) return EN_16L;
+    if (n >= 2 && b[0] == 0xFE && b[1] == 0xFF) return EN_16B;
+    DWORD m = n < 1u << 20 ? n : 1u << 20, odd = 0;
+    for (DWORD i = 0; i < m; i++) { if (!b[i]) return -1; if (b[i] < 32 && b[i] != '\n' && b[i] != '\r' && b[i] != '\t' && b[i] != 12 && b[i] != 27) odd++; }
+    if (odd > m / 20) return -1;
+    if (n >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF) return EN_BOM;
+    return !n || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, (const char *)b, (int)n, NULL, 0) > 0 ? EN_U8 : ansiExact((const char *)b, (int)n) ? EN_ANSI : EN_RAW;
+}
+static wchar_t *crlfW(wchar_t *t, int m) {   /* 줄 끝을 코드 칸의 \r\n 으로 · t 는 여기서 놓음 */
+    wchar_t *w = malloc((m * 2 + 1) * sizeof(wchar_t)); int o = 0;
+    for (int i = 0; i < m; i++) { if (t[i] == L'\r') continue; if (t[i] == L'\n') w[o++] = L'\r'; w[o++] = t[i]; }
+    w[o] = 0; free(t); return w;
+}
+static wchar_t *fileToEdit(const char *b, DWORD n, int enc) {
+    if (enc == EN_U8 || enc == EN_BOM) return utf8ToEdit(b, (int)n);
+    int m; wchar_t *t;
+    if (enc == EN_ANSI) { m = MultiByteToWideChar(sysCp(), 0, b, (int)n, NULL, 0); t = malloc((m + 1) * sizeof(wchar_t)); MultiByteToWideChar(sysCp(), 0, b, (int)n, t, m); }
+    else if (enc == EN_RAW) { m = (int)n; t = malloc((m + 1) * sizeof(wchar_t)); for (int i = 0; i < m; i++) t[i] = (unsigned char)b[i]; }
+    else { m = (int)(n / 2) - 1; if (m < 0) m = 0; t = malloc((m + 1) * sizeof(wchar_t)); for (int i = 0; i < m; i++) { unsigned char x = (unsigned char)b[2 + 2 * i], y = (unsigned char)b[3 + 2 * i]; t[i] = (wchar_t)(enc == EN_16L ? x | y << 8 : y | x << 8); } }
+    return crlfW(t, m);
+}
+static int fileCrlf(const char *b, DWORD n, int enc) {   /* 첫 줄의 끝이 \r\n 인지 */
+    int st = enc == EN_16L || enc == EN_16B ? 2 : 1, lo = enc == EN_16B ? 1 : 0;
+    for (DWORD i = lo; i < n; i += st) if (b[i] == '\n' && (st == 1 || !b[lo ? i - 1 : i + 1])) return i >= (DWORD)(st + lo) && b[i - st] == '\r';
+    return 0;
+}
 /* 글자 → UTF-8 (줄 끝 \n) */
 static char *wideToUtf8(const wchar_t *src, DWORD *n) {
     size_t L = wcslen(src); wchar_t *w = malloc((L + 1) * sizeof(wchar_t)); int o = 0;
@@ -526,8 +570,7 @@ static int langOf(const wchar_t *p) {
     if (extIs(p, L".bat.cmd")) return LG_BAT;
     if (extIs(p, L".json.csproj")) return LG_JSON;
     if (extIs(p, L".md.jbx")) return LG_MD;   /* .jbx = 사용자 라이브러리 설명서 (마크다운으로 보여 줌 · jbxDocA) */
-    if (extIs(p, L".txt.csv.tl.html.css.xml.yml.yaml.ini.cfg")) return LG_PLAIN;
-    return LG_JB;   /* 내장 설명서 등 */
+    return p[0] ? LG_PLAIN : LG_JB;   /* 그 밖 = 색 없이 */
 }
 static const wchar_t *KW_C[] = {L"if", L"else", L"for", L"while", L"do", L"switch", L"case", L"default", L"break", L"continue", L"return", L"goto", L"sizeof", L"typedef", L"struct", L"union", L"enum", L"static", L"extern", L"const", L"volatile", L"inline", L"register", L"restrict", L"NULL", L"true", L"false", NULL};
 static const wchar_t *KW_CPP[] = {L"class", L"namespace", L"template", L"typename", L"public", L"private", L"protected", L"virtual", L"override", L"new", L"delete", L"this", L"try", L"catch", L"throw", L"using", L"nullptr", L"operator", L"friend", L"constexpr", L"noexcept", L"explicit", L"mutable", L"static_cast", L"reinterpret_cast", L"const_cast", L"dynamic_cast", L"final", NULL};
@@ -892,9 +935,10 @@ static int mediaKind(const wchar_t *p) {
     for (int i = 0; AUD[i]; i++) if (!_wcsicmp(x, AUD[i])) return 2;
     return 0;
 }
-static struct { wchar_t path[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
+static struct { wchar_t path[MAX_PATH], tmp[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
 static void mediaClose(void) {
     if (MV.open) { mciSendStringW(L"close jbaud", NULL, 0, NULL); MV.open = 0; }
+    if (MV.tmp[0]) DeleteFileW(MV.tmp);
     if (hView) KillTimer(hView, 1);
     free(MV.px); ZeroMemory(&MV, sizeof MV);
 }
@@ -917,6 +961,42 @@ static int imgLoad(const wchar_t *p) {
     if (cv) cv->lpVtbl->Release(cv); if (fr) fr->lpVtbl->Release(fr); if (dec) dec->lpVtbl->Release(dec); f->lpVtbl->Release(f);
     return ok;
 }
+/* 비트레이트가 바뀌는 mp3 (VBR): MCI 는 길이를 첫 부분의 비트레이트로 어림잡아 길이와 옮길 자리가 틀림 → 임시 wav 로 풀어 그것을 재생 (30 분까지) */
+#define DR_MP3_IMPLEMENTATION
+#define DR_MP3_NO_STDIO
+#include "../runtime/vendor/dr_mp3.h"
+static int mp3Vbr(const unsigned char *d, size_t n) {
+    static const short BR[2][16] = {{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}, {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}; static const int SR[4] = {44100, 48000, 32000, 0};
+    size_t i = 0; int first = 0;
+    if (n > 10 && !memcmp(d, "ID3", 3)) i = 10 + ((size_t)(d[6] & 127) << 21 | (size_t)(d[7] & 127) << 14 | (size_t)(d[8] & 127) << 7 | (size_t)(d[9] & 127));
+    while (i + 4 <= n && !(d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2)) i++;   /* 레이어 3 의 첫 프레임 */
+    for (int k = 0; i + 4 <= n && d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2; k++) {
+        int v = (d[i + 1] >> 3) & 3, br = BR[v != 3][d[i + 2] >> 4], sr = SR[(d[i + 2] >> 2) & 3] / (v == 3 ? 1 : v == 2 ? 2 : 4); if (!br || !sr || v == 1) return 0;
+        if (k) { if (!first) first = br; else if (br != first) return 1; }   /* 첫 프레임은 정보 프레임 (Xing · Info) 일 수 있어 뺌 */
+        i += (size_t)((v == 3 ? 144 : 72) * br * 1000 / sr + ((d[i + 2] >> 1) & 1));
+    }
+    return 0;
+}
+static int mp3ToWav(const wchar_t *p, wchar_t *out) {   /* VBR mp3 면 임시 wav 를 만들고 1 */
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL), w; if (f == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER sz; DWORD n = 0, wn; unsigned char *d = NULL; int ok = 0; drmp3 *m = NULL; short *b = NULL;
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart > 0 && sz.QuadPart < 100 << 20 && (d = malloc((size_t)sz.QuadPart)) && !ReadFile(f, d, (DWORD)sz.QuadPart, &n, NULL)) n = 0;
+    CloseHandle(f);
+    if (n && mp3Vbr(d, n) && (m = malloc(sizeof *m)) && (b = malloc(8192 * 4)) && drmp3_init_memory(m, d, n, NULL)) {
+        wchar_t t[MAX_PATH]; DWORD tl = GetTempPathW(MAX_PATH - 40, t); if (!tl || tl >= MAX_PATH - 40) t[0] = 0;
+        _snwprintf(out, MAX_PATH, L"%lsjbdev-snd-%lu.wav", t, GetCurrentProcessId()); out[MAX_PATH - 1] = 0;
+        w = CreateFileW(out, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, NULL);
+        if (w != INVALID_HANDLE_VALUE) {
+            unsigned h[11] = {0x46464952, 0, 0x45564157, 0x20746d66, 16, 1 | m->channels << 16, m->sampleRate, m->sampleRate * m->channels * 2, m->channels * 2 | 16u << 16, 0x61746164, 0};
+            unsigned long long tot = 0, k; DWORD fb = m->channels * 2; ok = WriteFile(w, h, 44, &wn, NULL);
+            while (ok && (k = drmp3_read_pcm_frames_s16(m, 8192, b)) > 0) { tot += k; if (tot > 1800ull * m->sampleRate) ok = 0; else ok = WriteFile(w, b, (DWORD)k * fb, &wn, NULL) && wn == (DWORD)k * fb; }
+            h[10] = (unsigned)(tot * fb); h[1] = h[10] + 36; if (ok) ok = tot > 0 && SetFilePointer(w, 0, NULL, FILE_BEGIN) == 0 && WriteFile(w, h, 44, &wn, NULL);
+            CloseHandle(w); if (!ok) DeleteFileW(out);
+        }
+        drmp3_uninit(m);
+    }
+    free(m); free(b); free(d); return ok;
+}
 static int mciInt(const wchar_t *what) { wchar_t c[64], r[64] = L""; _snwprintf(c, 64, L"status jbaud %ls", what); c[63] = 0; mciSendStringW(c, r, 64, NULL); return _wtoi(r); }
 static void mediaOpen(const wchar_t *p, int kind) {
     mediaClose(); wcsncpy(MV.path, p, MAX_PATH - 1); MV.kind = kind;
@@ -925,6 +1005,10 @@ static void mediaOpen(const wchar_t *p, int kind) {
     else {
         wchar_t c[MAX_PATH + 64];
         static const wchar_t *TYPES[] = {L" type mpegvideo", L" type waveaudio", L"", NULL}; MCIERROR e = 1, e0 = 0;
+        if (!_wcsicmp(wcsrchr(p, L'.'), L".mp3")) {
+            if (mp3ToWav(p, MV.tmp)) { _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" type waveaudio alias jbaud", MV.tmp); c[MAX_PATH + 63] = 0; e = mciSendStringW(c, NULL, 0, NULL); if (e) DeleteFileW(MV.tmp); }
+            if (e) MV.tmp[0] = 0;
+        }
         for (int t = 0; TYPES[t] && e; t++) {
             if (t == 1 && _wcsicmp(wcsrchr(p, L'.'), L".wav")) continue;
             _snwprintf(c, MAX_PATH + 64, L"open \"%ls\"%ls alias jbaud", p, TYPES[t]); c[MAX_PATH + 63] = 0;
@@ -1084,16 +1168,39 @@ static void docShow(int i) {
     lintShown(i);   /* 오류 줄 다시 칠함 · 검사 전이면 검사 */
     SetFocus(hEdit);
 }
+/* 탭의 글 → 파일의 바이트 (열 때의 글자 방식 · 줄 끝 그대로) */
+static char *docBytes(Doc *d, DWORD *n) {
+    if (d->enc == EN_U8 && !d->crlf) return wideToUtf8(d->text, n);
+    size_t L = wcslen(d->text); wchar_t *w = malloc((L * 2 + 1) * sizeof(wchar_t)); int o = 0;
+    for (size_t i = 0; i < L; i++) { wchar_t c = d->text[i]; if (c == L'\r' || c == L'\n') { if (c == L'\r' && d->text[i + 1] == L'\n') i++; if (d->crlf) w[o++] = L'\r'; w[o++] = L'\n'; } else w[o++] = c; }
+    w[o] = 0; char *b;
+    if (d->enc == EN_ANSI) {
+        BOOL lost = FALSE; int m = WideCharToMultiByte(sysCp(), WC_NO_BEST_FIT_CHARS, w, o, NULL, 0, NULL, &lost);
+        if (!lost) { b = malloc(m + 1); WideCharToMultiByte(sysCp(), WC_NO_BEST_FIT_CHARS, w, o, b, m, NULL, NULL); *n = (DWORD)m; free(w); return b; }
+        d->enc = EN_U8; logLine(T(S_ENC_UTF8), baseName(d->path));   /* 옛 방식에 없는 글자가 들어옴 → UTF-8 로 */
+    }
+    if (d->enc == EN_RAW) {
+        int lost = 0; for (int i = 0; i < o; i++) lost |= w[i] > 255;
+        if (!lost) { b = malloc(o + 1); for (int i = 0; i < o; i++) b[i] = (char)w[i]; *n = (DWORD)o; free(w); return b; }
+        d->enc = EN_U8; logLine(T(S_ENC_UTF8), baseName(d->path));
+    }
+    if (d->enc == EN_16L || d->enc == EN_16B) {
+        b = malloc(o * 2 + 3); int k = 0; for (int i = -1; i < o; i++) { unsigned v = i < 0 ? 0xFEFF : w[i]; char x = (char)(v & 255), y = (char)(v >> 8); b[k++] = d->enc == EN_16L ? x : y; b[k++] = d->enc == EN_16L ? y : x; }
+        *n = (DWORD)k; free(w); return b;
+    }
+    int m = WideCharToMultiByte(CP_UTF8, 0, w, o, NULL, 0, NULL, NULL), h = d->enc == EN_BOM ? 3 : 0; b = malloc(m + h + 1);
+    if (h) memcpy(b, "\xEF\xBB\xBF", 3); WideCharToMultiByte(CP_UTF8, 0, w, o, b + h, m, NULL, NULL); *n = (DWORD)(m + h); free(w); return b;
+}
 static int saveDoc(int i) {
     if (i < 0 || DOCS[i].ro || !DOCS[i].dirty) return 1;
-    if (i == CURD) docStash();
+    int late = 0; if (i == CURD) docStash();
     if (lintable(i)) {   /* JB 문법 오류가 있으면 저장하지 않음 */
-        int ln = lintNow(i, 8000);
+        int ln = lintNow(i, LINT_SAVE_MS);
         if (ln > 0) { logLine(T(S_LINT_BLOCK), baseName(DOCS[i].path), ln, DOCS[i].lintMsg); status(T(S_LINT_BLOCK), baseName(DOCS[i].path), ln, DOCS[i].lintMsg); MessageBeep(MB_ICONERROR); return 0; }
-        if (ln < 0) logLine(T(S_LINT_SLOW), baseName(DOCS[i].path));
+        if (ln < 0) { logLine(T(S_LINT_SLOW), baseName(DOCS[i].path)); late = 1; }
     }
-    DWORD n; char *b = wideToUtf8(DOCS[i].text, &n); int ok = writeFileA(DOCS[i].path, b, n); free(b);
-    if (ok) { DOCS[i].dirty = 0; tabLabel(i); status(T(S_SAVED), baseName(DOCS[i].path)); plFire(JDH_EV_SAVE, DOCS[i].path); }
+    DWORD n; char *b = docBytes(&DOCS[i], &n); int ok = writeFileA(DOCS[i].path, b, n); free(b);
+    if (ok) { DOCS[i].dirty = 0; tabLabel(i); status(T(S_SAVED), baseName(DOCS[i].path)); plFire(JDH_EV_SAVE, DOCS[i].path); if (late) lintStart(i); }
     if (ok && !GLNOTE && wcsstr(DOCS[i].text, L"setGL(") && wcsstr(DOCS[i].text, L"GLManager")) {   /* glm.setGL 이 든 파일을 처음 저장할 때 한 번만 안내 */
         GLNOTE = 1; cfgSave();
         if (SELFTEST) logLine(L"[selftest] glnote"); else MessageBoxW(hMain, T(S_GLNOTE), L"JawBreaker Dev. — GLManager", MB_OK | MB_ICONINFORMATION);
@@ -1102,6 +1209,18 @@ static int saveDoc(int i) {
     return ok;
 }
 static int saveAll(void) { for (int i = 0; i < NDOCS; i++) if (!saveDoc(i)) return 0; return 1; }
+/* 지금 도는 게임이 끼워진 플러그인 탭 (Emulator) — 코드를 직접 저장하거나 그 탭을 닫으면 게임도 끔 · 따로 뜬 창 · 서버 · 자동 저장은 그대로 */
+static wchar_t RUNTAB[MAX_PATH]; static void cmdStop(void);
+static void saveUser(int one) {   /* one = 그 파일만 · -1 = 모두 */
+    int code = 0;
+    for (int i = one < 0 ? 0 : one; i < NDOCS && (one < 0 || i == one); i++) {
+        int k = langOf(DOCS[i].path), was = DOCS[i].dirty && !DOCS[i].kind && (k == LG_JB || k == LG_C || k == LG_CPP || k == LG_CS || k == LG_JS || k == LG_PY), ok = saveDoc(i);
+        if (was && !DOCS[i].dirty) code = 1;
+        if (!ok) break;   /* 문법 오류로 저장을 막은 파일 */
+    }
+    if (code && RUNTAB[0]) cmdStop();
+    tabsChanged();
+}
 /* 고친 것이 있으면 저장할지 물음 — 0 = 취소 */
 static int askSaveDoc(int i) {
     if (i < 0 || !DOCS[i].dirty) return 1;
@@ -1145,7 +1264,7 @@ static int autosaveNow(void) {   /* 고친 글 파일만 조용히 저장 (실�
         if (i == CURD) { if (COMPOSING) continue; docStash(); }
         if (lintable(i) && DOCS[i].lintVer != DOCS[i].ver) { if (i == CURD) { ASPEND = 1; lintStart(i); } continue; }   /* 아직 검사 전 = 뒤에서 검사 → 끝나면 (lintDone) 다시 자동 저장 */
         if (lintable(i) && DOCS[i].lintLn > 0) continue;   /* 검사를 통과한 글만 (오류 · 아직 검사 전 = 건너뜀 · 멈추지 않게 기다리지 않음) */
-        DWORD len; char *b = wideToUtf8(DOCS[i].text, &len); int ok = writeFileA(DOCS[i].path, b, len); free(b);
+        DWORD len; char *b = docBytes(&DOCS[i], &len); int ok = writeFileA(DOCS[i].path, b, len); free(b);
         if (ok) { DOCS[i].dirty = 0; tabLabel(i); plFire(JDH_EV_SAVE, DOCS[i].path); n++; }
     }
     if (n) status(T(S_AUTOSAVED), n);
@@ -1277,12 +1396,13 @@ static void closeDoc(int i) {
     if (i < 0 || i >= NDOCS) return;
     if (i == CURD) docStash();
     if (!askSaveDoc(i)) return;
+    if (RUNTAB[0] && !_wcsicmp(DOCS[i].path, RUNTAB)) cmdStop();   /* 실행 창을 닫음 = 게임도 끔 */
     closedPush(i);
     free(DOCS[i].text); memmove(DOCS + i, DOCS + i + 1, sizeof(Doc) * (NDOCS - i - 1)); NDOCS--;
     int nx = CURD == i ? (i < NDOCS ? i : NDOCS - 1) : CURD > i ? CURD - 1 : CURD;
     CURD = -1; docShow(nx);
 }
-static void closeAll(void) { for (int i = 0; i < NDOCS; i++) free(DOCS[i].text); NDOCS = 0; CURD = -1; docShow(-1); }
+static void closeAll(void) { if (RUNTAB[0]) cmdStop(); for (int i = 0; i < NDOCS; i++) free(DOCS[i].text); NDOCS = 0; CURD = -1; docShow(-1); }
 static int findDoc(const wchar_t *p) { for (int i = 0; i < NDOCS; i++) if (!_wcsicmp(DOCS[i].path, p)) return i; return -1; }
 static int openFile0(const wchar_t *p, int ro);
 /* .jbx (사용자 라이브러리 묶음 "JBLX") → 읽기 전용 설명서 (마크다운): 안내 한 줄 → lore.md (설명서 본문 · jdh lib build 가 폴더의 lore.md 를 doc/lore.md 로 넣음)
@@ -1329,7 +1449,12 @@ static int openFile(const wchar_t *p, int ro) { int n0 = NDOCS; int k = openFile
 static int openFile0(const wchar_t *p, int ro) {
     int k = findDoc(p); if (k >= 0) { if (k != CURD) { docStash(); docShow(k); } return k; }
     int kind = mediaKind(p);
-    if (!kind && !isTextName(p)) { wchar_t m[MAX_PATH + 64]; _snwprintf(m, MAX_PATH + 64, T(S_BINARY), baseName(p)); m[MAX_PATH + 63] = 0; status(L"%ls", m); return -1; }
+    char *b = NULL; DWORD n = 0; int enc = EN_U8;
+    if (!kind) {   /* 이름이 아니라 내용으로: 글자 파일이면 무엇이든 */
+        WIN32_FILE_ATTRIBUTE_DATA fa; int big = GetFileAttributesExW(p, GetFileExInfoStandard, &fa) && (fa.nFileSizeHigh || fa.nFileSizeLow > 32u << 20);
+        if (!big) { b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; } if (!extIs(p, L".jbx")) enc = fileEnc((unsigned char *)b, n); }
+        if (big || enc < 0) { free(b); wchar_t m[MAX_PATH + 96]; _snwprintf(m, MAX_PATH + 96, T(big ? S_TOOBIG : S_BINARY), baseName(p)); m[MAX_PATH + 95] = 0; status(L"%ls", m); return -1; }
+    }
     if (NDOCS >= MAXDOC) closeDoc(0);
     if (kind) {   /* 그림 · 소리: 글자 없이 읽기 전용 탭 */
         docStash();
@@ -1338,11 +1463,10 @@ static int openFile0(const wchar_t *p, int ro) {
         NDOCS++; tabLabel(NDOCS - 1); docShow(NDOCS - 1);
         return NDOCS - 1;
     }
-    DWORD n; char *b = readFileA(p, &n); if (!b) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; }
     if (extIs(p, L".jbx")) { char *t = jbxDocA(p, b, n); free(b); if (!t) { msgf(MB_ICONERROR, T(S_FAILFILE), p); return -1; } b = t; n = (DWORD)strlen(t); ro = 1; }
     docStash();
     Doc *d = &DOCS[NDOCS]; ZeroMemory(d, sizeof *d);
-    wcsncpy(d->path, p, MAX_PATH - 1); d->text = utf8ToEdit(b, (int)n); d->ro = ro; free(b);
+    wcsncpy(d->path, p, MAX_PATH - 1); d->text = fileToEdit(b, n, enc); d->enc = (char)enc; d->crlf = (char)fileCrlf(b, n, enc); d->ro = ro; free(b);
     NDOCS++; tabLabel(NDOCS - 1); docShow(NDOCS - 1);
     return NDOCS - 1;
 }
@@ -1401,6 +1525,7 @@ static void treeReload(void) {
     SendMessageW(hTree, WM_SETREDRAW, FALSE, 0);
     TKEEP = NTP > 0 && PROJ[0] && !_wcsnicmp(TPATHS[0], PROJ, wcslen(PROJ));   /* 같은 프로젝트를 다시 읽음 */
     if (TKEEP) treeSaveOpen((HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0));
+    SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, 0);   /* 고른 줄을 먼저 풂 (지우는 동안 옆 줄로 옮겨 가지 않게) */
     SendMessageW(hTree, TVM_DELETEITEM, 0, (LPARAM)TVI_ROOT);
     for (int i = 0; i < NTP; i++) free(TPATHS[i]); free(TPATHS); TPATHS = NULL; free(TISDIR); TISDIR = NULL; NTP = 0;
     if (PROJ[0]) treeAdd(TVI_ROOT, PROJ, 0);
@@ -1745,7 +1870,7 @@ static void cmdNewFile(int folder) {
         else if (x && !_wcsicmp(x, L".jbl")) { char b8[200]; int n8 = WideCharToMultiByte(CP_UTF8, 0, name, (int)(x - name), b8, sizeof b8 - 1, NULL, NULL); b8[n8 > 0 ? n8 : 0] = 0; _snprintf(lt, sizeof lt, "Lib id %s;\nUse jawbreaker call jaw;\n\n", b8); t = lt; }   /* 웹 판 templateFor 와 같음 */
         ok = writeFileA(full, t, (DWORD)strlen(t)); }
     if (!ok) { msgf(MB_ICONERROR, T(S_FAILFILE), full); return; }
-    treeReload(); if (!folder) openFile(full, 0);
+    treeOpenAlso(dir); treeReload(); if (!folder) openFile(full, 0);   /* 만든 것이 보이게 그 폴더를 펼침 */
 }
 /* 파일 · 폴더 옮기기 (이름·이동 · 끌어 놓기 같이 씀) — 열린 탭의 경로도 바꿈 · to 의 폴더가 없으면 만듦 */
 static int movePath(const wchar_t *from, const wchar_t *to) {
@@ -2183,6 +2308,7 @@ static void acRefilter(void) {
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     if (cr.cpMax < acStart) { acClose(); return; }
     int L; wchar_t *w = editTextRE(&L); wchar_t pre[128] = L""; int n = cr.cpMax - acStart;
+    if (!n && !(acStart > 0 && acStart <= L && w[acStart - 1] == L'.') && wcscmp(acLib, L"@lib") && wcsncmp(acLib, L"@type", 5) && wcscmp(acLib, L"@call")) { free(w); acClose(); return; }   /* 친 글자를 다 지움 = 닫음 (전에는 모든 이름이 나옴) · 점 뒤 · Use ␣ · var ␣ 는 그대로 */
     int okp = n >= 0 && n < 127; if (okp) { wcsncpy(pre, w + acStart, n); pre[n] = 0; for (int i = 0; i < n; i++) if (!(iswalnum(pre[i]) || pre[i] == L'_' || pre[i] == L' ')) okp = 0; }
     free(w);
     if (!okp) { acClose(); return; }
@@ -2248,7 +2374,7 @@ static void acManual(void) {
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     int L; wchar_t *w = editTextRE(&L); int s = cr.cpMax; if (s > L) s = L; while (s > 0 && (iswalnum(w[s - 1]) || w[s - 1] == L'_')) s--;
     int depth, inStr, com; acScanPos(w, s, &depth, &inStr, &com);
-    if (inStr || com || (s < cr.cpMax && iswdigit(w[s]))) { free(w); return; }
+    if (inStr || com || (s < cr.cpMax && iswdigit(w[s])) || (s > 0 && (w[s - 1] == L')' || w[s - 1] == L']' || w[s - 1] == L'"'))) { free(w); return; }   /* ) ] " 바로 뒤에는 이름이 올 수 없음 */
     wchar_t lib[64] = L"*"; acDynReset();
     if (s > 0 && w[s - 1] == L'.') {
         int a = s - 1; while (a > 0 && (iswalnum(w[a - 1]) || w[a - 1] == L'_')) a--;
@@ -2423,14 +2549,18 @@ static LRESULT treeDraw(NMTVCUSTOMDRAW *cd) {
     HBRUSH b = CreateSolidBrush(bg); FillRect(dc, &rc, b); DeleteObject(b);
     if (it == DROPHI) { HBRUSH e = CreateSolidBrush(TH.dim); FrameRect(dc, &rc, e); DeleteObject(e); }
     int IND = SC(16), ic = SC(16), cy = (rc.top + rc.bottom) / 2, x = rc.left + SC(6) + depth * IND;
-    COLORREF ln = mix(TH.panel, TH.dim, 170);
-    if (depth > 0) {   /* ㄴ: 부모의 ▸ 칸 가운데에서 내려와 오른쪽으로 */
+    COLORREF ln = mix(TH.dim, TH.text, 60);
+    if (depth > 0) {   /* ㄴ: 부모의 ▸ 칸 가운데에서 내려와 오른쪽으로 · 아래에 형제가 더 있으면 세로줄을 줄 끝까지 이음 (윗단계들의 세로줄도) */
         int px = x - IND + IND / 2;
-        lineAt(dc, ln, 1, px, rc.top, px, cy);
+        lineAt(dc, ln, 1, px, rc.top, px, SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it) ? rc.bottom : cy);
+        HTREEITEM p = it;
+        for (int d = depth - 1; d > 0 && (p = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_PARENT, (LPARAM)p)); d--)
+            if (SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)p)) { int ax = px - (depth - d) * IND; lineAt(dc, ln, 1, ax, rc.top, ax, rc.bottom); }
         lineAt(dc, ln, 1, px, cy, isDir ? x + SC(3) : x + IND - SC(3), cy);
     }
     if (isDir) {   /* ▸ · ▾ */
         int cx = x + IND / 2, a = SC(3);
+        if (open && SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CHILD, (LPARAM)it)) lineAt(dc, ln, 1, cx, cy + a, cx, rc.bottom);   /* 펼친 폴더: ▾ 에서 첫 줄까지 */
         if (open) { POINT tr[] = {{cx - a - 1, cy - a / 2}, {cx + a + 1, cy - a / 2}, {cx, cy + a}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
         else { POINT tr[] = {{cx - a / 2, cy - a - 1}, {cx - a / 2, cy + a + 1}, {cx + a, cy}}; polyFill(dc, tr, 3, TH.dim, TH.dim); }
     }
@@ -2452,6 +2582,13 @@ static void edDup(void); static void edMove(int dir); static void edComment(void
 static struct { int down, drag; HTREEITEM it; POINT pt; } TD;
 static int treeIsDir(int k) { return k >= 0 && k < NTP && TISDIR[k]; }
 static int treeParam(HTREEITEM it) { TVITEMW tv; tv.mask = TVIF_PARAM; tv.hItem = it; tv.lParam = 0; SendMessageW(hTree, TVM_GETITEMW, 0, (LPARAM)&tv); return (int)tv.lParam; }
+static void edFocus(void) { if (IsWindowVisible(hEdit) && !(CURD >= 0 && DOCS[CURD].kind)) SetFocus(hEdit); }   /* 그림 · 플러그인 탭은 그대로 */
+static void treeOpenItem(int k) {   /* 탐색기에서 고른 줄: 파일 = 열기 · 설명서 = 읽기 전용 */
+    if (k >= 0 && k < NTP && fileExists(TPATHS[k])) openFile(TPATHS[k], 0);
+    else if (k < 0 && k != LP_DOCROOT && -k - 1 < NDOC) openFile(DOCP[-k - 1], 1);
+    else return;
+    edFocus();   /* 이미 열린 파일이어도 글자 입력은 코드 칸으로 */
+}
 static HTREEITEM treeAt(POINT cp) { TVHITTESTINFO ht = {cp, 0, NULL}; return (HTREEITEM)SendMessageW(hTree, TVM_HITTEST, 0, (LPARAM)&ht); }
 static HTREEITEM dropTarget(POINT cp, wchar_t *dir) {   /* 놓을 폴더 (빈 곳 = 프로젝트 최상위 · 파일 위 = 그 파일의 폴더) · NULL 이고 dir 이 "" 면 놓을 수 없음 */
     HTREEITEM it = treeAt(cp); dir[0] = 0;
@@ -2513,12 +2650,20 @@ static LRESULT CALLBACK treeSub(HWND h, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR
         if (TD.down) {
             HTREEITEM it = TD.it; dragEnd();
             int k = treeParam(it);
-            SendMessageW(h, TVM_SELECTITEM, TVGN_CARET, (LPARAM)it);
+            SendMessageW(h, TVM_SELECTITEM, TVGN_CARET, (LPARAM)it); if (it) treeOpenItem(k);
             if (treeIsDir(k) || k == LP_DOCROOT) SendMessageW(h, TVM_EXPAND, TVE_TOGGLE, (LPARAM)it);
         }
         return 0;
     }
-    case WM_KEYDOWN: if (wp == VK_ESCAPE && (TD.down || TD.drag)) { dragEnd(); status(L""); return 0; } break;
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE && (TD.down || TD.drag)) { dragEnd(); status(L""); return 0; }
+        if (wp == VK_RETURN) {   /* 고른 줄: 파일 = 열기 · 폴더 = 펼치기/접기 */
+            HTREEITEM it = (HTREEITEM)SendMessageW(h, TVM_GETNEXTITEM, TVGN_CARET, 0); if (!it) return 0;
+            int k = treeParam(it); if (treeIsDir(k) || k == LP_DOCROOT) SendMessageW(h, TVM_EXPAND, TVE_TOGGLE, (LPARAM)it); else treeOpenItem(k);
+            return 0;
+        }
+        break;
+    case WM_CHAR: if (wp == L'\r') return 0; break;   /* 삑 소리 없음 */
     case WM_CAPTURECHANGED: if ((HWND)lp != h && (TD.down || TD.drag)) { TD.down = TD.drag = 0; KillTimer(h, TIMER_HOLD); dropHi(NULL); } break;
     }
     return DefSubclassProc(h, msg, wp, lp);
@@ -2589,7 +2734,10 @@ static LRESULT CALLBACK PathProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(h, msg, wp, lp);
 }
 /* 줄 번호 (IntelliJ: 편집기 색 바탕 · 흐린 번호 · 커서 줄 번호는 밝게 · 오류 줄은 빨강) */
-static wchar_t ERRPATH[MAX_PATH]; static int ERRLINE;
+static wchar_t ERRPATH[MAX_PATH], ERRMSG[160]; static int ERRLINE, ERRVER;   /* 실행 중에 난 첫 오류의 줄 · 그때의 글 (ver · 고치면 표시를 거둠 · -1 = 아직 안 연 파일) */
+static int errIn(int i) { return ERRLINE > 0 && i >= 0 && i < NDOCS && !_wcsicmp(ERRPATH, DOCS[i].path) && (ERRVER < 0 || ERRVER == DOCS[i].ver); }
+static void lintMark(void);
+static void errClear(void) { int on = errIn(CURD); ERRLINE = 0; ERRPATH[0] = 0; if (on) lintMark(); if (hGut) InvalidateRect(hGut, NULL, FALSE); }   /* 새로 실행할 때 */
 /* 디버거 (아래 「디버거」 부분) — 줄 번호 칸이 쓰는 것을 미리 */
 static int DBGPAUSE, DBGLINE; static wchar_t DBGPATH[MAX_PATH];
 static int bpAt(const wchar_t *path, int line); static void bpToggle(const wchar_t *path, int line); static int prep(void); static int jdhPath(wchar_t *out);
@@ -2602,7 +2750,7 @@ static LRESULT CALLBACK GutProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (CURD >= 0) {
             int first = (int)SendMessageW(hEdit, EM_GETFIRSTVISIBLELINE, 0, 0), n = (int)SendMessageW(hEdit, EM_GETLINECOUNT, 0, 0), lh = SC(22 * ZOOM / 100);
             CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); int cur = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax);
-            int err = DOCS[CURD].lintLn > 0 && DOCS[CURD].lintVer == DOCS[CURD].ver ? DOCS[CURD].lintLn - 1 : ERRLINE > 0 && !_wcsicmp(ERRPATH, DOCS[CURD].path) ? ERRLINE - 1 : -1;   /* 실시간 검사 오류가 먼저 */
+            int err = DOCS[CURD].lintLn > 0 && DOCS[CURD].lintVer == DOCS[CURD].ver ? DOCS[CURD].lintLn - 1 : errIn(CURD) ? ERRLINE - 1 : -1;   /* 실시간 검사 오류가 먼저 */
             int dl = DBGLINE > 0 && !_wcsicmp(DBGPATH, DOCS[CURD].path) ? DBGLINE - 1 : -1;
             for (int i = first; i < n; i++) {
                 int ci = (int)SendMessageW(hEdit, EM_LINEINDEX, i, 0); if (ci < 0) break;
@@ -2658,7 +2806,7 @@ static int lintable(int i) {
     if (SELFTEST && !GetEnvironmentVariableW(L"JDH_LINTTEST", NULL, 0)) return 0;   /* 자체 시험은 따로 켤 때만 (저장마다 검사하면 느려짐) */
     size_t pl = wcslen(PROJ); return !_wcsnicmp(DOCS[i].path, PROJ, pl) && DOCS[i].path[pl] == L'\\';
 }
-static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs) {
+static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs, int nowait) {   /* nowait: 실행기를 컴파일해야 하면 검사하지 않고 바로 돌아옴 (저장이 멈추지 않게) */
     wchar_t jdh[MAX_PATH]; _snwprintf(jdh, MAX_PATH, L"%ls\\jdh.exe", BINDIR); jdh[MAX_PATH - 1] = 0; if (!fileExists(jdh)) return NULL;
     if (i == CURD) docStash();
     LintJob *j = calloc(1, sizeof *j); wcscpy(j->path, DOCS[i].path); wcscpy(j->proj, PROJ); j->ver = DOCS[i].ver; j->waitMs = waitMs;
@@ -2670,9 +2818,9 @@ static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs) {
     wchar_t *cur = GetEnvironmentStringsW(); size_t cn = 0; while (cur[cn] || cur[cn + 1]) cn++; cn += 1;
     wchar_t add[MAX_PATH * 2 + 64]; _snwprintf(add, MAX_PATH * 2 + 64, L"JB_CHECK_SRC=%ls|build/jdh/%ls", rel, tmpName); add[MAX_PATH * 2 + 63] = 0;
     for (wchar_t *q = add; *q; q++) if (*q == L'\\') *q = L'/';
-    size_t an = wcslen(add); j->env = malloc((cn + an + 4) * sizeof(wchar_t)); size_t o = 0;
-    for (wchar_t *e = cur; *e; e += wcslen(e) + 1) { if (!_wcsnicmp(e, L"JB_CHECK_SRC=", 13) || !_wcsnicmp(e, L"JDH_RUN_", 8)) continue; size_t k = wcslen(e) + 1; memcpy(j->env + o, e, k * sizeof(wchar_t)); o += k; }
-    memcpy(j->env + o, add, (an + 1) * sizeof(wchar_t)); o += an + 1; j->env[o] = 0;
+    size_t an = wcslen(add); j->env = malloc((cn + an + 32) * sizeof(wchar_t)); size_t o = 0;
+    for (wchar_t *e = cur; *e; e += wcslen(e) + 1) { if (!_wcsnicmp(e, L"JB_CHECK_", 9) || !_wcsnicmp(e, L"JDH_RUN_", 8)) continue; size_t k = wcslen(e) + 1; memcpy(j->env + o, e, k * sizeof(wchar_t)); o += k; }
+    memcpy(j->env + o, add, (an + 1) * sizeof(wchar_t)); o += an + 1; if (nowait) { wcscpy(j->env + o, L"JB_CHECK_NOWAIT=1"); o += 18; } j->env[o] = 0;
     FreeEnvironmentStringsW(cur);
     return j;
 }
@@ -2698,6 +2846,7 @@ static LintRes *lintRun(LintJob *j) {   /* 뒤 스레드에서도 씀 (전역을
                 if (WaitForSingleObject(pi.hProcess, 20) == WAIT_OBJECT_0) { done = 1; continue; }   /* 끝남 → 남은 출력을 한 번 더 읽고 */
                 if (GetTickCount() - t0 > j->waitMs) { if (job) TerminateJobObject(job, 1); else TerminateProcess(pi.hProcess, 1); break; }
             }
+            { DWORD ec = 0; if (done && GetExitCodeProcess(pi.hProcess, &ec) && ec == 3 && strstr((out[on] = 0, out), "검사 미룸")) done = 0; }   /* 실행기가 아직 없음 = 검사 못 함 */
             r->ran = done; out[on] = 0;
             int m = MultiByteToWideChar(CP_UTF8, 0, out, (int)on + 1, NULL, 0); r->out = malloc((m + 1) * sizeof(wchar_t)); MultiByteToWideChar(CP_UTF8, 0, out, (int)on + 1, r->out, m); r->out[m] = 0;
             free(out); CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
@@ -2712,7 +2861,7 @@ static DWORD WINAPI lintThread(LPVOID a) { LintRes *r = lintRun((LintJob *)a); I
 /* 오류 줄의 글 바탕을 빨갛게 (TOM · 되돌리기 기록에 남기지 않음) — 앞에 칠한 것은 지움 */
 static void lintMark(void) {
     if (!hEdit || !TDOC || CURD < 0 || DOCS[CURD].kind) return;
-    int want = lintable(CURD) && DOCS[CURD].lintLn > 0 ? DOCS[CURD].lintLn - 1 : -1;
+    int want = lintable(CURD) && DOCS[CURD].lintLn > 0 ? DOCS[CURD].lintLn - 1 : errIn(CURD) ? ERRLINE - 1 : -1;   /* 문법 오류가 먼저 · 없으면 실행 중에 난 오류 */
     /* 빨간 줄일 때 친 글자는 빨간 배경을 물려받고, 지운 뒤에도 입력 위치 서식에 남아 다음에 친 글자가 빨개짐 (오류 없음인데 'Pos' 만 빨감)
        → 이른 return 없이 늘 문서 전체 배경을 지우고 입력 위치 서식도 지움 */
     COLORING = 1; DWORD em = (DWORD)SendMessageW(hEdit, EM_SETEVENTMASK, 0, 0); long fz = 0;
@@ -2759,7 +2908,7 @@ static int lintApply(LintRes *r) {
 static void lintStart(int i) {
     if (!lintable(i) || DOCS[i].lintVer == DOCS[i].ver) return;
     if (InterlockedCompareExchange(&LINTBUSY, 1, 0)) { LINTAGAIN = 1; return; }   /* 검사 중이면 끝난 뒤 한 번 더 */
-    LintJob *j = lintJob(i, L"live.jb", 90000); if (!j) { LINTBUSY = 0; return; }   /* 처음 한 번은 실행기를 만드느라 오래 걸림 */
+    LintJob *j = lintJob(i, L"live.jb", 300000, 0); if (!j) { LINTBUSY = 0; return; }   /* 처음 한 번은 실행기를 만드느라 오래 걸림 */
     HANDLE t = CreateThread(NULL, 0, lintThread, j, 0, NULL); if (t) CloseHandle(t); else { free(j->cmd); free(j->env); free(j->text); free(j); LINTBUSY = 0; }
 }
 static void lintDone(LintRes *r) { lintApply(r); if (LINTAGAIN) { LINTAGAIN = 0; lintStart(CURD); } else if (ASPEND) { ASPEND = 0; autosaveNow(); } }
@@ -2771,14 +2920,16 @@ static int lintNow(int i, DWORD waitMs) {
     DWORD t0 = GetTickCount(); while (LINTBUSY && GetTickCount() - t0 < waitMs) Sleep(20);   /* 뒤에서 도는 검사와 실행기 (-live.exe) 를 같이 쓰지 않게 */
     if (LINTBUSY) return -1;
     if (DOCS[i].lintVer == DOCS[i].ver) return DOCS[i].lintLn;
-    DWORD left = waitMs - (GetTickCount() - t0); if ((int)left < 1500) left = 1500;
-    LintJob *j = lintJob(i, L"live-save.jb", left); if (!j) return 0;
+    DWORD used = GetTickCount() - t0, left = used + 1500 < waitMs ? waitMs - used : 1500;
+    LintJob *j = lintJob(i, L"live-save.jb", left, waitMs <= LINT_SAVE_MS); if (!j) return 0;
     InterlockedExchange(&LINTBUSY, 1); HCURSOR oc = SetCursor(LoadCursor(NULL, IDC_WAIT));
     LintRes *r = lintRun(j); SetCursor(oc); LINTBUSY = 0;
     return lintApply(r);
 }
 static void lintShown(int i) {   /* 탭을 보일 때: SetWindowText 로 서식이 지워졌으니 다시 칠함 */
-    LINTMARKED = -1; if (!lintable(i)) return;
+    LINTMARKED = -1; if (ERRVER < 0 && errIn(i)) ERRVER = DOCS[i].ver;
+    if (errIn(i)) { lintMark(); status(T(S_LINT_ERR), baseName(ERRPATH), ERRLINE, ERRMSG); }
+    if (!lintable(i)) return;
     if (DOCS[i].lintVer == DOCS[i].ver) { lintMark(); if (DOCS[i].lintLn > 0) status(T(S_LINT_ERR), baseName(DOCS[i].path), DOCS[i].lintLn, DOCS[i].lintMsg); }   /* 탭을 열 때 새로 검사하지 않음 (저장할 때만) */
 }
 /* ================= 실행 (run.bat · jdh) — 출력은 로그 칸으로 ================= */
@@ -2829,7 +2980,7 @@ static int startChildEx(const wchar_t *cmdline, const wchar_t *label, int withIn
     childJob = CreateJobObjectW(NULL, NULL);
     if (childJob) { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(childJob, JobObjectExtendedLimitInformation, &li, sizeof li); AssignProcessToJobObject(childJob, pi.hProcess); }
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
-    childProc = pi.hProcess; childStart = GetTickCount(); ERRLINE = 0; ERRPATH[0] = 0; if (hGut) InvalidateRect(hGut, NULL, FALSE);
+    childProc = pi.hProcess; childStart = GetTickCount(); errClear();
     logLine(T(S_RUNNING), label);
     enableButtons();
     HANDLE th = CreateThread(NULL, 0, readerThread, rd, 0, NULL); if (th) CloseHandle(th);
@@ -2849,7 +3000,7 @@ static int startConsole(const wchar_t *cmdline, const wchar_t *label) {
     childJob = CreateJobObjectW(NULL, NULL);
     if (childJob) { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(childJob, JobObjectExtendedLimitInformation, &li, sizeof li); AssignProcessToJobObject(childJob, pi.hProcess); }
     ResumeThread(pi.hThread); CloseHandle(pi.hThread);
-    childProc = pi.hProcess; childStart = GetTickCount(); ERRLINE = 0; ERRPATH[0] = 0; if (hGut) InvalidateRect(hGut, NULL, FALSE);
+    childProc = pi.hProcess; childStart = GetTickCount(); errClear();
     logLine(T(S_CONSOLE), label);
     enableButtons();
     HANDLE th = CreateThread(NULL, 0, waitThread, pi.hProcess, 0, NULL); if (th) CloseHandle(th);
@@ -2948,7 +3099,8 @@ static void cmdRun(void) { cmdRun0(); runEnvApply(0); if (RUNCOMP) { SetEnvironm
 static void cmdRun0(void) {
     if (CFG.askRun && anyDirtyDoc() && !SELFTEST && MessageBoxW(hMain, T(S_ASKRUN), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return;
     if (!prep()) return;
-    plFire(JDH_EV_RUN, PROJ);
+    int was = childProc != NULL; plFire(JDH_EV_RUN, PROJ);
+    if (!was) { RUNTAB[0] = 0; for (int i = 0; i < NRENV; i++) if (!wcscmp(RENV[i].n, L"JDH_RUN_EMBED") && CURD >= 0 && DOCS[CURD].kind) wcscpy(RUNTAB, DOCS[CURD].path); }
     runEnvApply(1);   /* 플러그인의 JDH_RUN_* (Emulator 등) — cmdRun 이 끝에 뺌 */
     { wchar_t jc[8]; if (!GetEnvironmentVariableW(L"JDH_COMPILE", jc, 8)) { SetEnvironmentVariableW(L"JDH_COMPILE", L"1"); RUNCOMP = 1; } }
     wchar_t bat[MAX_PATH], cmd[MAX_PATH * 3], cmdexe[MAX_PATH];
@@ -3648,7 +3800,7 @@ static const wchar_t *ramArg(void) { static wchar_t a[24]; if (!CFG.ram) return 
 static void cmdHtml(void) { wchar_t a[96]; _snwprintf(a, 96, L"build html --lang %ls%ls", LANGCODE[LANG], ramArg()); a[95] = 0; runJdhCmd(a, L"jdh build html"); }
 
 /* ================= ☰ → APK 로 변환 (웹 판 exportApk 와 같은 칸 · jdh build apk) ================= */
-typedef struct { wchar_t label[128], pkg[128], vname[32], ori[16], icon[MAX_PATH]; long vcode; } ApkCfg;
+typedef struct { wchar_t label[128], pkg[128], vname[32], ori[16], icon[MAX_PATH]; long vcode; int aab; } ApkCfg;
 static ApkCfg AC;
 static void apkCfgPath(wchar_t *out) { wchar_t n[MAX_PATH]; _snwprintf(n, MAX_PATH, L"apk-%ls.cfg", baseName(PROJ)); n[MAX_PATH - 1] = 0; if (!appPath(n, out)) out[0] = 0; }
 static void projName(wchar_t *out) {   /* project.jbs 의 name (없으면 폴더 이름) */
@@ -3677,13 +3829,13 @@ static void apkCfgLoad(void) {
     for (char *ln = strtok(b, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
         char *eq = strchr(ln, '='); if (!eq) continue; *eq++ = 0; wchar_t v[MAX_PATH]; MultiByteToWideChar(CP_UTF8, 0, eq, -1, v, MAX_PATH);
         if (!strcmp(ln, "label")) wcsncpy(AC.label, v, 127); else if (!strcmp(ln, "pkg")) wcsncpy(AC.pkg, v, 127); else if (!strcmp(ln, "vname")) wcsncpy(AC.vname, v, 31);
-        else if (!strcmp(ln, "ori")) wcsncpy(AC.ori, v, 15); else if (!strcmp(ln, "icon")) wcsncpy(AC.icon, v, MAX_PATH - 1); else if (!strcmp(ln, "vcode")) AC.vcode = atol(eq);
+        else if (!strcmp(ln, "ori")) wcsncpy(AC.ori, v, 15); else if (!strcmp(ln, "icon")) wcsncpy(AC.icon, v, MAX_PATH - 1); else if (!strcmp(ln, "vcode")) AC.vcode = atol(eq); else if (!strcmp(ln, "aab")) AC.aab = atol(eq) != 0;
     }
     free(b);
 }
 static void apkCfgSave(void) {
     wchar_t p[MAX_PATH]; apkCfgPath(p); if (!p[0]) return;
-    wchar_t t[2048]; _snwprintf(t, 2048, L"label=%ls\r\npkg=%ls\r\nvcode=%ld\r\nvname=%ls\r\nori=%ls\r\nicon=%ls\r\n", AC.label, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon); t[2047] = 0;
+    wchar_t t[2048]; _snwprintf(t, 2048, L"label=%ls\r\npkg=%ls\r\nvcode=%ld\r\nvname=%ls\r\nori=%ls\r\nicon=%ls\r\naab=%d\r\n", AC.label, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon, AC.aab); t[2047] = 0;
     DWORD n; char *b = wideToUtf8(t, &n); writeFileA(p, b, n); free(b);
 }
 static int pkgOk(const wchar_t *p) {
@@ -3712,12 +3864,12 @@ static void findPngs(const wchar_t *dir, const wchar_t *rel, int depth) {
     } while (FindNextFileW(h, &fd));
     FindClose(h);
 }
-static HWND aLabel, aPkg, aCode, aVer, aOri, aIcon, aKey, aErr;
+static HWND aLabel, aPkg, aCode, aVer, aOri, aIcon, aKind, aKey, aErr;
 static void apkStart(void) {   /* AC 대로 jdh build apk */
     wchar_t lab[128]; wcscpy(lab, AC.label); for (wchar_t *q = lab; *q; q++) if (*q == L'"') *q = L'\'';
-    wchar_t a[1600]; _snwprintf(a, 1600, L"build apk --label \"%ls\" --pkg %ls --version-code %ld --version-name \"%ls\" --orientation %ls%ls%ls%ls --lang %ls%ls",
-        lab, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon[0] ? L" --icon \"" : L"", AC.icon, AC.icon[0] ? L"\"" : L"", LANGCODE[LANG], ramArg()); a[1599] = 0;
-    runJdhCmd(a, L"jdh build apk");
+    wchar_t a[1600]; _snwprintf(a, 1600, L"build %ls --label \"%ls\" --pkg %ls --version-code %ld --version-name \"%ls\" --orientation %ls%ls%ls%ls --lang %ls%ls",
+        AC.aab ? L"aab" : L"apk", lab, AC.pkg, AC.vcode, AC.vname, AC.ori, AC.icon[0] ? L" --icon \"" : L"", AC.icon, AC.icon[0] ? L"\"" : L"", LANGCODE[LANG], ramArg()); a[1599] = 0;
+    runJdhCmd(a, AC.aab ? L"jdh build aab" : L"jdh build apk");
 }
 static int apkCmd(HWND d, int id, int code) {
     (void)code;
@@ -3737,6 +3889,7 @@ static int apkCmd(HWND d, int id, int code) {
     GetWindowTextW(aLabel, n.label, 128); GetWindowTextW(aPkg, n.pkg, 128); GetWindowTextW(aVer, n.vname, 32); GetWindowTextW(aCode, t, 64);
     wchar_t *e; n.vcode = wcstol(t, &e, 10); if (*e) n.vcode = -1;
     static const wchar_t *ORI[3] = {L"auto", L"landscape", L"portrait"}; int oi = (int)SendMessageW(aOri, CB_GETCURSEL, 0, 0); wcscpy(n.ori, ORI[oi >= 0 && oi < 3 ? oi : 0]);
+    n.aab = SendMessageW(aKind, CB_GETCURSEL, 0, 0) == 1;
     int ii = (int)SendMessageW(aIcon, CB_GETCURSEL, 0, 0); n.icon[0] = 0; if (ii > 0 && ii <= NICON) wcscpy(n.icon, ICONS[ii - 1]);
     if (!n.label[0]) projName(n.label); if (!n.vname[0]) wcscpy(n.vname, L"1.0");
     if (!pkgOk(n.pkg)) { SetWindowLongPtrW(aErr, GWLP_USERDATA, 2); SetWindowTextW(aErr, T(S_APK_BADPKG)); InvalidateRect(aErr, NULL, TRUE); return 0; }
@@ -3746,9 +3899,11 @@ static int apkCmd(HWND d, int id, int code) {
 static HWND buildApk(DlgCtx *c) {   /* IntelliJ 식 양식 */
     apkCfgLoad(); NICON = 0; findPngs(PROJ, L"", 0);
     int W = SC(560), M = SC(20), LW = SC(170), y = SC(16), fw = W - 2 * M - LW;
-    HWND d = dlgNew(T(S_APK_TITLE), W, SC(520), c);
+    HWND d = dlgNew(T(S_APK_TITLE), W, SC(560), c);
     y += dlgLabelFit(d, M, y, W - 2 * M, SC(40), T(S_APK_DESC), 1) + SC(12);
-#define ROWL(txt) dlgLabel(d, M, y + SC(6), LW - SC(8), SC(20), txt, 0)
+#define ROWL(txt) dlgLabel(d, M, y + SC(6), LW - SC(8), SC(32), txt, 0)
+    ROWL(T(S_APK_KIND)); aKind = dlgCombo(d, ID_D_FIRST + 7, M + LW, y, fw);
+    SendMessageW(aKind, CB_ADDSTRING, 0, (LPARAM)T(S_KIND_APK)); SendMessageW(aKind, CB_ADDSTRING, 0, (LPARAM)T(S_KIND_AAB)); SendMessageW(aKind, CB_SETCURSEL, AC.aab, 0); y += SC(38);
     ROWL(T(S_APK_LABEL)); aLabel = dlgEdit(d, ID_D_FIRST + 1, M + LW, y, fw, AC.label); y += SC(38);
     ROWL(T(S_APK_PKG)); aPkg = dlgEdit(d, ID_D_FIRST + 2, M + LW, y, fw, AC.pkg); y += SC(38);
     wchar_t vc[24]; _snwprintf(vc, 24, L"%ld", AC.vcode + 1); vc[23] = 0;
@@ -4548,9 +4703,9 @@ static void plBundled(void) {
             CreateDirectoryW(ds.dir, NULL);
             if (jbpExtract((const uint8_t *)z, n, jbpPutWin, &ds, err, sizeof err)) { plDelTree(ds.dir); RemoveDirectoryW(ds.dir); }
             else if (!have) { wchar_t wn[128], wv[32]; MultiByteToWideChar(CP_UTF8, 0, in.name, -1, wn, 128); wn[127] = 0; MultiByteToWideChar(CP_UTF8, 0, in.version, -1, wv, 32); wv[31] = 0; logLine(T(S_PL_BUNDLED), wn, wv); }
-            if (put && !have && !seen && !strcmp(in.id, "git") && dirExists(ds.dir)) {   /* Git 은 처음 넣을 때 켬 (켜진 목록에 폴더 이름) */
+            if (put && !have && !seen && (!strcmp(in.id, "git") || !strcmp(in.id, "guide")) && dirExists(ds.dir)) {   /* Git · 명령어 가이드는 처음 넣을 때 켬 (켜진 목록에 폴더 이름) */
                 wchar_t lp2[MAX_PATH]; plListPath(lp2); DWORD ln2 = 0; char *l2 = lp2[0] ? readFileA(lp2, &ln2) : NULL;
-                if (lp2[0] && !plInList(l2, L"git")) { size_t L2 = l2 ? strlen(l2) : 0; char *nb = malloc(L2 + 8); if (nb) { memcpy(nb, l2 ? l2 : "", L2); if (L2 && nb[L2 - 1] != '\n') nb[L2++] = '\n'; memcpy(nb + L2, "git\n", 4); writeFileA(lp2, nb, (DWORD)(L2 + 4)); free(nb); } }
+                if (lp2[0] && !plInList(l2, in.id[1] == 'i' ? L"git" : L"guide")) { size_t L2 = l2 ? strlen(l2) : 0; char *nb = malloc(L2 + 80); if (nb) { memcpy(nb, l2 ? l2 : "", L2); if (L2 && nb[L2 - 1] != '\n') nb[L2++] = '\n'; int nl = snprintf(nb + L2, 72, "%s\n", in.id); writeFileA(lp2, nb, (DWORD)(L2 + nl)); free(nb); } }
                 free(l2);
             }
         }
@@ -4890,8 +5045,15 @@ static DWORD WINAPI spThread(LPVOID a) {
     p->job = CreateJobObjectW(NULL, NULL); { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE; SetInformationJobObject(p->job, JobObjectExtendedLimitInformation, &li, sizeof li); }
     if (CreateProcessW(NULL, p->cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, NULL, p->cwd[0] ? p->cwd : NULL, &si, &pi)) {
         AssignProcessToJobObject(p->job, pi.hProcess); p->proc = pi.hProcess; ResumeThread(pi.hThread); CloseHandle(pi.hThread); CloseHandle(wr); wr = NULL;
-        char b[4096]; DWORD n; while (ReadFile(rd, b, sizeof b, &n, NULL) && n) { if (p->n + n > 65536) { DWORD keep = 65536 - n; memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } memcpy(p->out + p->n, b, n); p->n += n; }
-        WaitForSingleObject(pi.hProcess, INFINITE); DWORD c = 1; GetExitCodeProcess(pi.hProcess, &c); p->code = (int)c;
+        char b[4096]; DWORD n;
+        for (;;) {   /* 프로그램이 끝나면 끝 — 그 프로그램이 띄운 것 (git 로그인 때의 브라우저 등) 이 출력 관을 물려받아 열어 두어도 기다리지 않음 */
+            int dead = WaitForSingleObject(pi.hProcess, 0) == WAIT_OBJECT_0; DWORD av = 0; if (!PeekNamedPipe(rd, NULL, 0, NULL, &av, NULL)) { WaitForSingleObject(pi.hProcess, INFINITE); break; }
+            if (!av) { if (dead) break; WaitForSingleObject(pi.hProcess, 20); continue; }
+            if (!ReadFile(rd, b, av < sizeof b ? av : sizeof b, &n, NULL) || !n) { WaitForSingleObject(pi.hProcess, INFINITE); break; }
+            if (p->n + n > 65536) { DWORD keep = 65536 - n; memmove(p->out, p->out + p->n - keep, keep); p->n = keep; } memcpy(p->out + p->n, b, n); p->n += n;
+        }
+        DWORD c = 1; GetExitCodeProcess(pi.hProcess, &c); p->code = (int)c;
+        if (p->code != -2) { JOBOBJECT_EXTENDED_LIMIT_INFORMATION li; ZeroMemory(&li, sizeof li); SetInformationJobObject(p->job, JobObjectExtendedLimitInformation, &li, sizeof li); }   /* 스스로 끝남 — 남은 것 (브라우저) 은 같이 닫지 않음 */
     }
     if (wr) CloseHandle(wr); CloseHandle(rd); p->out[p->n] = 0; p->done = 1; return 0;
 }
@@ -4907,6 +5069,7 @@ static int uSpawnW(const char *const *argv, const char *cwd, JdhSpawnFn fn, void
     WSp *p = &WSP[k]; ZeroMemory(p, sizeof *p); p->out = malloc(65536 + 1); if (!p->out) return 0; size_t L = 0;
     for (int a = 0; argv[a]; a++) { wchar_t *w = u8w(argv[a]); int q = !*w || wcspbrk(w, L" \t\""); L += (size_t)_snwprintf(p->cmd + L, 4095 - L, L"%ls%ls%ls%ls", a ? L" " : L"", q ? L"\"" : L"", w, q ? L"\"" : L""); free(w); if (L >= 4000) break; }
     if (cwd && *cwd) { wchar_t *w = u8w(cwd); wcsncpy(p->cwd, w, MAX_PATH - 1); free(w); }
+    AllowSetForegroundWindow(ASFW_ANY);   /* 띄운 프로그램의 창 (git 로그인 등) 이 Dev. 뒤에 숨지 않게 */
     p->fn = fn; p->ud = ud; p->used = 1; HANDLE t = CreateThread(NULL, 0, spThread, p, 0, NULL); if (!t) { free(p->out); p->used = 0; return 0; } CloseHandle(t);
     if (!WSPTM) WSPTM = SetTimer(NULL, 0, 50, spPoll); return k + 1;
 }
@@ -5363,6 +5526,40 @@ static void selftestNext(void) {
               okm = dragging && fileExists(f2) && !fileExists(f1);
           }
           logLine(L"[selftest] tree move ok=%d (src=%d dst=%d)", okm, src != NULL, dst != NULL);
+          {   /* 실행이 끝날 때처럼 목록을 다시 만들어도 옆 파일이 열리지 않음 · 누르면 열림 (이미 골라진 줄도) */
+              int n0 = NDOCS, c0 = CURD, okq, okk = 0; HTREEITEM hit = NULL; wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\st_side.log2", PROJ); fp[MAX_PATH - 1] = 0; writeFileA(fp, "x", 1); treeReload(); stPump(60);
+              for (int q = 0; q < 2; q++) { hit = NULL; for (HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0); it; it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it)) { int k = treeParam(it); if (k >= 0 && k < NTP && !_wcsicmp(TPATHS[k], fp)) hit = it; }
+                  SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hit); if (!q) { SetFocus(hTree); treeReload(); stPump(120); SetFocus(hEdit); SetFocus(hTree); stPump(60); } }
+              okq = hit && NDOCS == n0 && CURD == c0;
+              if (hit) { RECT rs; SendMessageW(hTree, TVM_ENSUREVISIBLE, 0, (LPARAM)hit); *(HTREEITEM *)&rs = hit; SendMessageW(hTree, TVM_GETITEMRECT, FALSE, (LPARAM)&rs); LPARAM ps = MAKELPARAM(SC(60), (rs.top + rs.bottom) / 2); PostMessageW(hTree, WM_LBUTTONDOWN, MK_LBUTTON, ps); PostMessageW(hTree, WM_LBUTTONUP, 0, ps); stPump(150);
+                  okk = CURD >= 0 && !_wcsicmp(DOCS[CURD].path, fp); if (okk) closeDoc(CURD); }
+              int okt = 0, oke = 0; hit = NULL; for (HTREEITEM it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_ROOT, 0); it; it = (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_NEXT, (LPARAM)it)) { int k = treeParam(it); if (k >= 0 && k < NTP && !_wcsicmp(TPATHS[k], fp)) hit = it; }
+              if (hit) {   /* 글자로 이름 찾기 = 고르기만 · Enter = 열기 */
+                  SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, 0); SetFocus(hTree); n0 = NDOCS; c0 = CURD;
+                  for (const wchar_t *q = L"st_side"; *q; q++) SendMessageW(hTree, WM_CHAR, *q, 1);
+                  stPump(80); okt = NDOCS == n0 && CURD == c0 && (HTREEITEM)SendMessageW(hTree, TVM_GETNEXTITEM, TVGN_CARET, 0) == hit;
+                  SendMessageW(hTree, TVM_SELECTITEM, TVGN_CARET, (LPARAM)hit); SendMessageW(hTree, WM_KEYDOWN, VK_RETURN, 1); stPump(80);
+                  oke = CURD >= 0 && !_wcsicmp(DOCS[CURD].path, fp); if (oke) closeDoc(CURD);
+              }
+              DeleteFileW(fp); treeReload(); logLine(L"[selftest] tree quiet ok=%d click=%d type=%d enter=%d", okq, okk, okt, oke);
+          }
+          {   /* 이름이 낯선 글자 파일: 열림 · 저장해도 글자 방식 · 줄 끝 그대로 · 글자가 아닌 것은 열지 않음 */
+              const struct { const wchar_t *nm; const char *b; int n, open; } F[] = {
+                  {L"st_note.log2", "a\r\nb\r\n", 6, 1}, {L"st_noext", "k = \xEA\xB0\x80\n", 8, 1}, {L"st_bom.conf", "\xEF\xBB\xBFx\ny", 6, 1},
+                  {L"st_16.reg", "\xFF\xFE" "a\0\r\0\n\0", 8, 1}, {L"st_old.nfo", "\xE9 old\r\n", 7, 1}, {L"st_949.ini", "k=\xC7\xD1\xB1\xDB\r\n", 8, 1}, {L"st_bad.cfg", "\xFF\x81\n\xE9", 4, 1}, {L"st_bin.dat", "\x01\0\x02\0", 4, 0} };
+              int oke = 1; wchar_t why[80] = L"";
+              for (int q = 0; q < 8; q++) {
+                  wchar_t fp[MAX_PATH]; _snwprintf(fp, MAX_PATH, L"%ls\\%ls", PROJ, F[q].nm); fp[MAX_PATH - 1] = 0; writeFileA(fp, F[q].b, (DWORD)F[q].n);
+                  int k = openFile(fp, 0); if ((k >= 0) != F[q].open) { oke = 0; _snwprintf(why, 80, L"%ls open=%d", F[q].nm, k); }
+                  if (k >= 0) {
+                      DOCS[k].dirty = 1; saveDoc(k); DWORD m = 0; char *r = readFileA(fp, &m);
+                      if (!r || m != (DWORD)F[q].n || memcmp(r, F[q].b, m)) { oke = 0; _snwprintf(why, 80, L"%ls save n=%lu enc=%d acp=%u b0=%02x", F[q].nm, (unsigned long)m, DOCS[k].enc, sysCp(), r && m ? (unsigned char)r[0] : 0); }
+                      free(r); closeDoc(k);
+                  }
+                  DeleteFileW(fp);
+              }
+              logLine(L"[selftest] anytext ok=%d %ls", oke, why);
+          }
           {   /* 다른 언어 파일: 열림 · 그 언어로 칠함 (js 키워드 · 문자열 · 주석 · C 의 여러 줄 주석 · #include) */
               const char *srcs[3] = {"const x = 'a'; // c\nfunction f() {}\n", "#include <stdio.h>\n/* a\nb */ int y;\n", "{\"a\": [1, true]}\n"};
               const wchar_t *nm[3] = {L"st_lang.js", L"st_lang.c", L"st_lang.json"}; int okc = 1; wchar_t why[160] = L"";
@@ -6119,10 +6316,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (id >= ID_R_FIRST && id < ID_R_FIRST + 12) { recentLoad(); int k = id - ID_R_FIRST; if (k < NRECENT) { wchar_t d[MAX_PATH]; wcscpy(d, RECENT[k]); if (!PROJ[0] || _wcsicmp(d, PROJ)) openProject(d); } return 0; }
         if (id >= ID_E_UNDO && id <= ID_MB_LAST) { mbarCmd(id); return 0; }   /* 메뉴 막대 (편집 · 보기 · 파일 추가 항목) */
         switch (id) {
-        case ID_C_NEWFILE: if (!PROJ[0]) return 0; MENUPATH[0] = 0; cmdNewFile(0); return 0;
+        case ID_C_NEWFILE: if (!PROJ[0]) return 0; MENUPATH[0] = 0; cmdNewFile(0); edFocus(); return 0;
         case ID_C_NEWP: newProjMenu(); return 0;
         case ID_C_OPEN: cmdOpen(); return 0;
-        case ID_C_SAVE: saveAll(); tabsChanged(); return 0;
+        case ID_C_SAVE: saveUser(-1); return 0;
         case ID_C_CHECK: runJdhCmd(L"check", L"jdh check"); return 0;
         case ID_C_HTML: cmdHtml(); return 0;
         case ID_C_EXE: {   /* 빌드 전에: 디버그 창 (콘솔 · print · 오류) 을 같이 띄우는 EXE 로 만들지 묻기 — 서버 프로젝트는 늘 콘솔이라 묻지 않음 */
@@ -6145,10 +6342,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_M_ZIP: cmdZip(); return 0;
         case ID_C_EXPLORE: MENUPATH[0] = 0; /* 프로젝트 폴더 · 아래 ID_M_EXPLORE 로 이어짐 */
         case ID_M_EXPLORE: { wchar_t d[MAX_PATH]; menuDir(d); ShellExecuteW(hMain, L"explore", d, NULL, NULL, SW_SHOWNORMAL); return 0; }
-        case ID_M_NEWFILE: cmdNewFile(0); return 0;
-        case ID_M_NEWDIR: cmdNewFile(1); return 0;
-        case ID_M_RENAME: cmdRename(); return 0;
-        case ID_M_DELETE: cmdDelete(); return 0;
+        case ID_M_NEWFILE: cmdNewFile(0); edFocus(); return 0;
+        case ID_M_NEWDIR: cmdNewFile(1); edFocus(); return 0;
+        case ID_M_RENAME: cmdRename(); edFocus(); return 0;
+        case ID_M_DELETE: cmdDelete(); edFocus(); return 0;
         case ID_EDIT:
             if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) { DOCS[CURD].ver++; lkEdit();   /* 빨간 줄 검사는 저장할 때만 (전에는 0.7 초 쉬면) */ if (!DOCS[CURD].dirty) { DOCS[CURD].dirty = 1; tabLabel(CURD); } SetTimer(h, TIMER_COLOR, 80, NULL); InvalidateRect(hGut, NULL, FALSE); InvalidateRect(hTabs, NULL, FALSE); }
             if (HIWORD(wp) == EN_VSCROLL || HIWORD(wp) == EN_UPDATE) InvalidateRect(hGut, NULL, FALSE);
@@ -6175,9 +6372,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         if (nh->idFrom == ID_EDIT && nh->code == EN_DROPFILES) { ENDROPFILES *df = (ENDROPFILES *)lp; dropFiles((HDROP)df->hDrop, 1, df->cp); return 0; }   /* 코드 칸에 놓은 파일 = 경로 (RichEdit 가 넣지 않게 0) */
         if (nh->idFrom == ID_EDIT && nh->code == EN_SELCHANGE) { InvalidateRect(hPath, NULL, FALSE); InvalidateRect(hGut, NULL, FALSE); return 0; }
         if (nh->idFrom == ID_TREE && nh->code == TVN_SELCHANGEDW) {
-            NMTREEVIEWW *tv = (NMTREEVIEWW*)lp; int k = (int)tv->itemNew.lParam;
-            if (k >= 0 && k < NTP && fileExists(TPATHS[k])) openFile(TPATHS[k], 0);
-            else if (k < 0 && k != LP_DOCROOT && -k - 1 < NDOC) openFile(DOCP[-k - 1], 1);
+            return 0;   /* 줄이 골라지는 것만으로는 열지 않음 — 글자로 이름 찾기 · 목록 다시 만들기에 옆 파일 (run.bat 등) 이 열리지 않게 · 열기 = 누르기 · Enter (treeSub) */
         } else if (nh->idFrom == ID_TREE && nh->code == NM_RCLICK) { treeMenu(); return 1; }
         else if (nh->idFrom == ID_TREE && nh->code == NM_CUSTOMDRAW) {   /* 줄을 직접 그림 (ㄴ · ▸ · 폴더 · 파일 아이콘) */
             NMTVCUSTOMDRAW *cd = (NMTVCUSTOMDRAW *)lp;
@@ -6189,11 +6384,18 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
     }
     case WM_APP_OUT: {
         wchar_t *w = (wchar_t*)lp; if (DBGON) dbgOut(w); else logAppend(w);
-        for (wchar_t *q = w; (q = wcsstr(q, L"✖")); q++) { wchar_t full[MAX_PATH]; int ln; if (parseErr(q, full, &ln) && !ERRLINE) { wcscpy(ERRPATH, full); ERRLINE = ln; InvalidateRect(hGut, NULL, FALSE); } }
+        for (wchar_t *q = w; (q = wcsstr(q, L"✖")); q++) { wchar_t full[MAX_PATH]; int ln; if (parseErr(q, full, &ln) && !ERRLINE) {   /* 첫 오류 줄 = 본문 바탕 + 줄 번호 칸을 빨갛게 (문법 검사 오류와 같게) */
+            wcscpy(ERRPATH, full); ERRLINE = ln; ERRVER = -1; for (int k = 0; k < NDOCS; k++) if (!_wcsicmp(DOCS[k].path, full)) ERRVER = DOCS[k].ver;
+            wchar_t *m = q; while (*m && *m != L'\r' && *m != L'\n' && !(m[0] == L' ' && m[1] == L' ')) m++; while (*m == L' ') m++;
+            int n = 0; while (n < 159 && m[n] && m[n] != L'\r' && m[n] != L'\n') { ERRMSG[n] = m[n]; n++; } ERRMSG[n] = 0;
+            if (errIn(CURD)) { lintMark(); status(T(S_LINT_ERR), baseName(ERRPATH), ERRLINE, ERRMSG); }
+            if (hGut) InvalidateRect(hGut, NULL, FALSE);
+        } }
         free(w); return 0;
     }
     case WM_APP_LINT: lintDone((LintRes *)lp); return 0;
     case WM_APP_END: {
+        RUNTAB[0] = 0;
         logLine(T(S_DONE), (unsigned long)wp, (GetTickCount() - childStart) / 1000.0);
         { wchar_t ec[16]; _snwprintf(ec, 16, L"%lu", (unsigned long)wp); ec[15] = 0; plFire(JDH_EV_RUNEND, ec); }
         if (childJob) { CloseHandle(childJob); childJob = NULL; }
@@ -6205,7 +6407,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_CLOSE: if (!askSaveAll()) return 0; cmdStop(); DestroyWindow(h); return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY: mediaClose(); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }
@@ -6349,6 +6551,7 @@ static void handleMsg(MSG *m) {
             if (m->wParam == VK_UP) { SendMessageW(hAc, LB_SETCURSEL, k > 0 ? k - 1 : 0, 0); SendMessageW(hMain, WM_COMMAND, MAKEWPARAM(ID_AC, LBN_SELCHANGE), 0); return; }
             if (m->wParam == VK_RETURN || m->wParam == VK_TAB) { acAccept(); return; }
             if (m->wParam == VK_ESCAPE) { acClose(); return; }
+            if (m->wParam == VK_LEFT || m->wParam == VK_RIGHT || m->wParam == VK_HOME || m->wParam == VK_END || m->wParam == VK_PRIOR || m->wParam == VK_NEXT) acClose();   /* 자리를 옮기면 닫음 */
         }
         if (m->wParam == VK_F5) { cmdRun(); return; }
         if (DBGPAUSE && m->wParam == VK_F8) { dbgGo("run"); return; }
@@ -6358,7 +6561,7 @@ static void handleMsg(MSG *m) {
         if (m->wParam == VK_F11 && !DBGPAUSE) { fullToggle(); return; }   /* 보기 → 전체 화면 */
         {   /* 메뉴 막대의 단축키 */
             int sh = GetKeyState(VK_SHIFT) < 0, ed = m->hwnd == hEdit;
-            if (ctrl && !sh && m->wParam == 'N') { if (PROJ[0]) { MENUPATH[0] = 0; cmdNewFile(0); } return; }
+            if (ctrl && !sh && m->wParam == 'N') { if (PROJ[0]) { MENUPATH[0] = 0; cmdNewFile(0); edFocus(); } return; }
             if (ctrl && sh && m->wParam == 'N') { newProjMenu(); return; }
             if (ctrl && sh && m->wParam == 'T') { reopenClosed(); return; }
             if (ctrl && sh && m->wParam == 'V') { cmdClip(); return; }
@@ -6374,7 +6577,7 @@ static void handleMsg(MSG *m) {
                 CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr); if (cr.cpMax > cr.cpMin && edLine(cr.cpMin) != edLine(cr.cpMax)) { edEachLine(1, NULL); return; }
             }
         }
-        if (ctrl && m->wParam == 'S') { saveAll(); tabsChanged(); return; }
+        if (ctrl && m->wParam == 'S') { saveUser(-1); return; }
         if (ctrl && m->wParam == 'O') { cmdOpen(); return; }
         if (ctrl && m->wParam == 'F') { cmdFind(0); return; }
         if (ctrl && m->wParam == 'H') { cmdFind(1); return; }
@@ -6388,6 +6591,7 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_SYSKEYDOWN && !(m->lParam & (1 << 30))) {   /* Alt+F · E · V = 메뉴 · Alt+↑↓ = 줄 옮기기 · Alt+1 · 4 = 프로젝트 창 · 로그 */
         WPARAM k = m->wParam;
         if (k == 'F' || k == 'E' || k == 'V') { if (!HIDEP[JDH_PANE_TOOLBAR] && IsWindowVisible(hBtn[B_MFILE])) mbarOpen(k == 'F' ? 0 : k == 'E' ? 1 : 2); return; }
+        if (k == 'S') { if (CURD >= 0) saveUser(CURD); return; }   /* 지금 파일만 저장 (Ctrl+S = 모두) */
         if (k == '1') { mbarCmd(ID_V_PROJ); return; }
         if (k == '4') { mbarCmd(ID_V_LOG); return; }
     }
@@ -6408,6 +6612,7 @@ static void handleMsg(MSG *m) {
         return;
     }
     TranslateMessage(m); DispatchMessageW(m);
+    if (m->message == WM_LBUTTONDOWN && m->hwnd == hEdit) acClose();
     if (m->message == WM_CHAR && m->hwnd == hEdit && !jwstDoc()) acAfterChar((wchar_t)m->wParam);
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && (m->wParam == VK_BACK || m->wParam == VK_DELETE)) acRefilter();
     if (m->message == WM_LBUTTONDBLCLK && m->hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }

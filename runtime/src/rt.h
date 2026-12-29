@@ -30,10 +30,11 @@ void rt_frame_signal(void); void rt_frame_settle(double maxMs);
 extern volatile long RT_FRAME;       /* 화면 프레임 번호 (fN) */
 
 /* ---------- 실행 ---------- */
-typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
+typedef struct Tk { volatile int dead, paused, ended; struct Tk *up; const char *runId; struct Node **privDone; int nprivDone; int scn; struct PrivSeed *seed; int nseed; } Tk;   /* privDone = 이 run 에서 이미 실행한 var private 선언 */   /* ended = run 몸통이 끝남 (jaw.runState) */   /* up = 바깥 (파일 · 오브젝트 · deBug) · runId = run{ } 하나의 것 (jaw.breakRun · freezeRun · reviveRun) */
 static inline int tk_dead(const Tk *t) { for (; t; t = t->up) if (t->dead) return 1; return 0; }
 static inline int tk_paused(const Tk *t) { for (; t; t = t->up) if (t->paused) return 1; return 0; }
 typedef struct Slot { const char *name; int ty; int dims[2]; Value v; int pins, orphan, priv, house, inf; } Slot;   /* inf = jaw.setInfinite 가 고른 int (값 = V_BIG) */   /* house = var house 칸 번호 + 1 (0 = 아님) */   /* priv = var private (obj.id 로 못 찾음) */   /* pins = ref 로 이 칸을 붙잡은 클로저 수 · orphan = 환경은 놓였고 클로저만 이 칸을 가짐 */
+typedef struct PrivSeed { struct Node *n; const char *name; int ty, dims[2]; Value v; } PrivSeed;   /* 복제본의 var private 처음 값 = 복제한 순간 원본의 값 (Tk.seed · 귀속 파일마다) */
 typedef struct Dc { int n; } Dc;
 typedef struct Env {
     struct Env *p;
@@ -94,7 +95,7 @@ Env *rt_run_env(Env *parent, Node *run, Module *m);   /* run{ } 하나의 환경
 int rt_run_ctl(const char *id, int op);
 int runDisOk(const char *file);   /* 그 파일이 DisPlayer · obJector 를 씀 ("run.오브젝트" 꼴) */   /* 0 break · 1 freeze · 2 revive · 3 상태 (0 돎 · 1 얼림 · 2 끝남) → 0 ~ 2 이 바꾼 run 수 · (-1 = 그런 run 이 없음) · id = "run" (일반 코드의 run) · "run.오브젝트" (그 오브젝트에 귀속된 run · 첫 점에서 나눔) */
 const char *rt_run_self(Env *env);                    /* 지금 run 의 id ("" = run 밖) */
-void rt_debug_task(const char *path, const char *id); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
+void rt_debug_task(const char *path, const char *id, Tk *up); void rt_debug_term(const char *id); Value rt_debug_value(const char *id, int k);   /* jaw.deBug · termDebug · id.bug… (run.c) */
 extern Env *PUB;   /* public 변수 */
 int jwst_stmt(Node *c, Env *env); Value jwst_val(Node *e, Env *env);   /* jaw.setJWST … (jwst.c) */
 void jwst_touched(const char *path);   /* 이 실행이 파일을 새로 씀 → 그 파일을 연 openJWST 문서는 다시 열어야 함 */
@@ -137,7 +138,7 @@ void pg_lock(void); void pg_unlock(void); int pg_on(void); int pg_seq(void); PgI
 const char *pg_bg(void); const char *pg_fg(void); const char *pg_title(void); const char *pg_scroll_req(int *seq);
 int pg_canvas(int *w, int *h); void pg_click(const char *id);
 Value wak_query(Node *e, Env *env);   /* wak.getVunerable([x, y, z], "id") */
-Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
+int rd_gl_on(void); Value flu_query(Node *e, Env *env);   /* fl.count("id") (Fluwery) */
 Value ter_query(Node *e, Env *env);   /* tra.heightAt · slopeAt (Terra) */
 Value kef_query(Node *e, Env *env);   /* kef.event("id") (KefRame) */
 Value sfk_query(Node *e, Env *env);   /* sf.density("id", 자리) · sf.total("id") (SteamFunk) */
@@ -181,8 +182,8 @@ typedef struct CaveCh { int ci, cj, ck; float *c; unsigned char *sky; int dirty;
 typedef struct Cave { const char *id; Terra *T; double cs, far; CaveCh **ch; int nch, capch; int *ht; int hcap; CaveCh *last; const char *tex[3]; double tile[3]; int ver; int solid; double bc[3], bh[3], lo; double (*rooms)[6]; int nrooms, croom; } Cave;   /* solid = 지형 없는 바위 덩어리 (가운데 bc · 반 크기 bh 안이 바위) · lo = 덧붙인 바위의 가장 낮은 값 (−12 칸) · rooms = 큰 방 [x, y, z, rx, ry, rz] (cave.<id>.rooms) */   /* tex/tile: 0 벽 · 1 바닥 · 2 천장 */
 typedef double (*CaveSd)(const void *u, const double *p);   /* 모양 안 = 양수 (겉까지 거리쯤) */
 #define OPX_MAX 64   /* optix 빛 (opx.setLight) — 점광 · 방향광 (원뿔) · 동굴 바위에 그림자 */
-typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
-typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
+typedef struct { double p[3], c[3], s, d[3], ang; char aim[64]; int spot; int sc; } OpxL;   /* aim = 비출 모델 id (비면 d 방향) · ang = 원뿔 전체 각 (도) */
+typedef struct { double p[3], c[3], rad, str, t0, d[3], ang; int gen, dem, dir; char aim[64]; int sc; } OpxSpark;   /* dir = 방향이 있음 (d 또는 aim 쪽으로 · 빛은 원뿔 · 빛 조각은 그쪽으로 늘어남) */   /* opx.setSpark — 자리 · 색 (0 ~ 1) · 반지름 · 세기 · 시작 (perf_now ms) · 켜지는 · 꺼지는 시간 (ms) */
 #define SPARK_MAX 512
 /* dis/oje.setParticle — 한 번에 뿌리는 입자 (위치 · 속도 · 남은 수명 · 크기 · 색 · 텍스쳐 칸) · 그리기 쪽이 프레임마다 움직임 */
 typedef struct { float p[3], v[3], age, life, s[2], uv[4]; unsigned char c[3], dim, grav, col; void *img; } Ptc;
@@ -200,10 +201,11 @@ void gfx_fog_step(int dim, double dt);   /* 안개 뿜기 · 움직이기 (그�
 double gfx_fog_inside(const double *eye, float *rgb);   /* 카메라가 안개 덩어리 안 → 덮는 진하기 0~1 (색 rgb 0~255) */
 void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
+extern OpxSpark SPK2[SPARK_MAX]; extern int nSPK2; extern OpxL OPX2[OPX_MAX]; extern int nOPX2; int *opx2f(int sc); void rd_afi_set(struct Obj *o, double str, double sec, int gap); int gfx_shown(struct Obj *o); void rd_afi_get(const struct Obj *o, double *v); int opx2scn(void);   /* 2D 는 장면마다 따로 (.sc) · opx2f = 그 장면의 [블룸, 전체 섞기] */
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
-extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_BLEND, OPX_HDR, OPX_TONE; extern double OPX_EXPO; void rd_mat_changed(void); extern int OPX_ENV; int rd_env_map(const unsigned char *data, int n); int rd_env_zone(const char *id, const double *c, const double *s); int rd_env_zone_off(const char *id);   /* 재질이 바뀜 → 기억한 GPU 항목 버림 */
-typedef struct { int on; float b, c, s, w, g, t[3], tk, vk, vr; } ColGrade; extern ColGrade CGR[2];   /* 색 보정: [0] = dis. (2D 오브젝트 뒤 · UI 앞) · [1] = oje. (3D 뒤) */
+extern OpxL OPX[OPX_MAX]; extern int nOPX; extern unsigned OPX_VER; extern int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV, OPX_LSH, OPX_BLEND, OPX_HDR, OPX_TONE; extern double OPX_EXPO, OPX_GOD; void rd_mat_changed(void); extern int OPX_ENV; int rd_env_map(const unsigned char *data, int n); int rd_env_zone(const char *id, const double *c, const double *s); int rd_env_zone_off(const char *id);   /* 재질이 바뀜 → 기억한 GPU 항목 버림 */
+typedef struct { int on; float b, c, s, w, g, t[3], tk, vk, vr; const char *fx; } ColGrade; extern ColGrade CGR[2];   /* 색 보정: [0] = dis. (2D 오브젝트 뒤 · UI 앞) · [1] = oje. (3D 뒤) */
 #define M3BM(m) ((m)->blend == 8 ? 0 : (m)->blend ? (m)->blend : OPX_BLEND)   /* 섞기 방식: blend 0 = 전체 값 따름 · 1–7 = 방식 · 8 = 따로 보통 */
 typedef struct { int on; double ang, rad, str; char tex[256]; } SkyBody; extern SkyBody SKY_SUN, SKY_MOON;
 typedef struct { int on, ult; char tex[256]; double h, dir[2], rate; } SkyCloud; extern SkyCloud SKY_CLOUD;   /* tra.setCloud (구름층) */   /* tra.setSun · setMoon (하늘 · 시간대) */ extern double OPX_TR;   /* OPX_SHADER = opx.setShader (사실적 빛 · 기본 1) */   /* opx.setRealTransRate (1 = 유리처럼 · 0 = 불투명) */
@@ -257,6 +259,7 @@ void lm_close_all(void);
 typedef struct Tbl { int gx, gy; double *rx; int nrx; double line; int hx, hy; char gcol[8], hcol[8]; char **txt; void *tic; int ntic; } Tbl;
 void rd_tbl_free(Tbl *t);
 typedef struct InBox { char *t, *comp, *ph; int cur, anc, mode, max, done, ord; double size, sx, sy; int outline, hasCol; char tcol[8]; double blink; struct Obj *o; } InBox;   /* mode 0 text · 1 number · 2 password · 3 multi · size 0 = 칸 높이에 맞춤 */
+typedef struct VidO { struct Vid *v; const char *path; double st, en, vol, w0, h0; int mode, pause, autoSz, isNew, worn; unsigned ver; void *tex; struct Obj *o; } VidO;   /* mode 0 hold · 1 off · 2 loop */
 Value gfx_inb_query(Node *e, Env *env);    /* can.input.id.text · done */
 InBox *gfx_inb_focus(void);                 /* 지금 고른 칸 (없으면 NULL) */
 int gfx_inb_key(int key, int ctl, int shift); /* 고른 칸에 키 (INK_*) — 받았으면 1 */
@@ -264,6 +267,7 @@ void gfx_inb_text(const char *s); void gfx_inb_comp(const char *s);   /* 입력�
 int gfx_inb_ptr(int ph, double ux, double uy); /* 누름 0 · 끌기 1 · 뗌 2 (화면 단위) — 칸 고르기 · 커서 자리 */
 void gfx_inb_web(const char *t, int s0, int s1, const char *comp);   /* HTML: 숨은 글자 칸의 내용 · 선택 (바이트 아님 · 글자 수) · 조합 중 */
 void gfx_inb_web_enter(void);
+struct Obj; void rd_adj_rgb(const struct Obj *o, double *rgb);   /* 색조 · 채도 · 명도를 적용한 색 (0 ~ 255) */
 double rd_text_w(const char *s, int n, double size);
 void rd_units_win(double ux, double uy, double *x, double *y, double *k);   /* 글자 n 바이트의 폭 (세계 단위) — 입력칸의 커서 자리 */
 enum { INK_LEFT = 1, INK_RIGHT, INK_UP, INK_DOWN, INK_HOME, INK_END, INK_BS, INK_DEL, INK_ENTER, INK_TAB, INK_ESC, INK_A, INK_C, INK_X, INK_V };
@@ -274,8 +278,8 @@ void rt_spawn(void (*fn)(void *), void *ud);   /* 새 실행 (스레드) — 차
 void rt_spawn_now(void (*fn)(void *), void *ud);   /* 새 실행을 바로 시작 (첫 기다림까지) 한 뒤 돌아옴 — 편집기의 동기 시작 */
 int rt_need_async(Node *c);
 int rt_alive(void);
-int rt_run_task_here(const char *path);   /* 이 스레드에서: 최상위 var · 첫 run · 나머지 run 은 새 실행 */
-void rt_setup_task(const char *path);
+int rt_run_task_here(const char *path); int rt_run_task_up(const char *path, Tk *up); Tk *rt_pip_tk(Env *env); int rt_scene_only(const char *path);   /* up = 부른 쪽이 장면 칸이면 그 칸의 Tk (그 파일도 칸 안에서 · 칸이 꺼지면 같이 멈춤) */   /* 이 스레드에서: 최상위 var · 첫 run · 나머지 run 은 새 실행 */
+void rt_setup_task(const char *path, Tk *up);
 int rt_run_body_thread(NodeList *body, Env *env);
 int rt_wait_until(int (*pred)(void *), void *ud, Env *env, int countFrozen);
 int rt_frozen_env(Tk *tk, Env *env);
@@ -307,6 +311,7 @@ const char *emu_data_dir(void);
 int emu_keys_add(const char *script, double base, int macro);
 void emu_macro_stop(void);
 int emu_embedded(void);
+void emu_capture_guard(void *sdlWindow, int gl);   /* 전체 화면에서 캡처 도구가 옛 프레임을 찍지 않게 (Windows) */
 void emu_toggle_pause(void);
 void emu_copy_tree(const char *src, const char *dst);
 void rd_inject(const char *key, int down);   /* render.c — 입력 하나 (키 이름 · click@ · move@ · wheel@ · text@) */
@@ -321,7 +326,7 @@ Slot *gfx_pslot(const char *name, Env *env, Node *n);
 int gfx_oassign(Node *s, Env *env);
 void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old);
 double *gfx_objmat(Node *e, Env *env, int *r, int *c);   /* obj.id.Position 등 — 그 행렬의 자리 */
-int gfx_belong(Node *c, Env *env);
+int gfx_belong(Node *c, Env *env); int gfx_pip_scn(void); Tk *gfx_pip_child(int scn);
 int gfx_obj_live(const char *id); void rt_class_obj(const char *obj, int alive);   /* 클래스 (실행자) 후킹 */
 void rt_module_vars(Module *m, Env *env);   /* 파일 최상위 var — jaw.extends 부모부터 */
 int gfx_method_targets(Node *c, Env *env, const char ***ids);   /* 메서드를 부를 오브젝트 (hero · <태그>) */
@@ -346,11 +351,17 @@ enum { OK_RECT, OK_TEXT, OK_CIRCLE, OK_POLY, OK_NONE, OK_M3D, OK_F3D };   /* M3D
 /* glTF 재질: 금속 · 거칠기 배수 · 노말 세기 · 발광 (선형) · 그림 경로 (노말 · 금속거칠기 · 둘레 가림 · 발광 · 없으면 NULL) */
 typedef struct PbMat { float m, r, ns, em[3]; const char *nor, *mr, *ao, *emt; } PbMat;
 typedef struct Part3 { int ntri; int (*t)[3]; float (*uv)[6]; char color[8]; const char *texPath; float (*nrm)[9]; float (*fm)[3]; const PbMat *pm; float (*fnrm)[9]; } Part3;   /* pm = glTF 재질 · fnrm = 파일에 든 모서리 법선 (현실적인 재질로 그릴 때만 씀) */   /* nrm = 삼각형 모서리 법선 (부드러운 음영 · NULL = 면마다 평평) */
-typedef struct Model3 { const char *name; int nv; int bbN; const void *bbV; double bbl[3], bbh[3]; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave, leafy; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; int cvCam; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; int liq, wat; float liqY, wf0;  float cvBB[6]; int cvBBv; } Model3;   /* liq = Fluwery 액체 표면 · liqY = 가장 낮은 입자 높이 (기본 그리기: 이 높이를 바닥 층으로 — 그 아래 물체 (바닥 판 · 통 바닥) 는 늘 액체보다 먼저 · 먼 것부터 칠할 때 큰 바닥 삼각형이 얇은 물 위에 점점이 덧그려졌음) */   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
+/* glTF 뼈 · 동작 (oje/a01_anim.c) */
+typedef struct SkChan { int node; char path, interp; int nk; float *t, *v; } SkChan;   /* path 0 자리 · 1 돌림 (사원수) · 2 크기 · interp 0 뚝뚝 · 1 곧게 · 2 3차 곡선 */
+typedef struct SkClip { const char *name; double dur; int nch; SkChan *ch; } SkClip;
+typedef struct SkNode { const char *name; int par, hasM; double r[10], L[16]; } SkNode;   /* r = 기본 자세 (자리 3 · 사원수 4 · 크기 3) · hasM = 행렬로 적힌 마디 (L · 움직이지 않음) */
+typedef struct SkVtx { unsigned short j[4]; unsigned char w[4]; } SkVtx;
+typedef struct Skel { int nn; SkNode *n; int *ord; int np; int *pn; double (*ib)[16], (*pc)[4]; int nc; SkClip *c; double (*bv)[3]; SkVtx *sv; int capv; double (*rg)[16]; int *nodePal, *skinPal; struct Model3 *bind; unsigned *sb, sab; int gpu; } Skel;   /* np · pn · ib = 팔레트 (마디 · 묶음 행렬) · pc = 따라가는 꼭짓점의 둘레 구 · sb · sab = GPU 의 뼈 번호 · 무게 */
+typedef struct Model3 { struct Skel *sk; const char *name; int nv; int bbN; const void *bbV; double bbl[3], bbh[3]; double (*v)[3]; int np; Part3 *p; double rad; void *src; const char *shape; double prm[4]; int relive; struct Model3 *lod, *col; int own; int cave, leafy; float *sky; float (*cvs)[3]; int ncvs; float cvsky; double cvEye[3]; int cvVer, cvVis; int cvCam; float *opl; unsigned oplKey; float (*vn)[3]; int *uq, *uqS, *uqL; int liq, wat; float liqY, wf0;  float cvBB[6]; int cvBBv; } Model3;   /* liq = Fluwery 액체 표면 · liqY = 가장 낮은 입자 높이 (기본 그리기: 이 높이를 바닥 층으로 — 그 아래 물체 (바닥 판 · 통 바닥) 는 늘 액체보다 먼저 · 먼 것부터 칠할 때 큰 바닥 삼각형이 얇은 물 위에 점점이 덧그려졌음) */   /* uq = 같은 자리 꼭짓점의 대표 (optix 광선을 한 번만) · uqS/uqL = 대표마다 무리 (CSR) */   /* vn = 꼭짓점 법선 (optix 캐시용 · 처음 쓸 때) */   /* cave = 동굴 조각 (기본 그리기: 지형 층 · 언덕 가림 안 함) · sky = 꼭짓점마다 하늘빛 (해 · 둘레 빛에 곱함) */   /* own = 부분 색 그대로 (면 오브젝트의 색 · 텍스쳐를 쓰지 않음 · 아주 먼 나무) · col = 부딪힘만 쓰는 모양 (현실적인 나무 = 줄기만 · NULL = 모델 그대로) */   /* lod = 멀리서 쓰는 간단한 모양 (부분 수 같음 · 현실적인 나무) */   /* relive = setBlob 이 만든 것 (같은 id 로 다시 부르면 그 자리에서 내용만 바꿈 · 애니메이션) · src = 다각형 메쉬 (shapes.h ShPM · 세분화의 바탕 · NULL = 삼각형에서 다시 만듦) · shape = setShape 의 종류 (Emulator → ModelList) · prm = 그 값 */   /* rad = 가장 먼 꼭짓점까지 (처음 그릴 때 잼 · 0 = 아직) */
 typedef struct M3 { Model3 *model; double z, sz, rot[3]; const char *owner; int part; const char **fids; int nf;
     int body, btrig, bhold, bisTrig, bgrav, banch, bcolN; double bvel[3], boff[3], bsize[3], brad, be, bmass, bfric, bdens, bcom[3], bw[3]; int bfricSet, brot, bkin, bkv; double bkp[3]; const char *btrigId, *bcolWith;
     double glow, glowC[3], lightK, lightC[3]; int point;
-    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend; double bflt; float bspl; unsigned char pb; float pbM, pbR; void *pbt[5];   /* opx.setMaterial: pb = 켬 · pbM · pbR = 금속 · 거칠기 (−1 = 정하지 않음 → 파일 값 · 기본) · pbt = 그림 (노말 · 거칠기 · 금속 · 둘레 가림 · 발광 · Img *) */   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
+    struct Obj *gpar; struct JGrp *grp; int smo; struct Model3 *base; struct Model3 *cbase; float *cvl; int ncv; struct JPoly *poly; char bhid; unsigned long long *svm; unsigned svKey; int svN; unsigned rtH; int rtStill; float *slc; unsigned slcKey; int rtIn; float rtS[4]; unsigned svEvt; double swC[3], swR, swP[3]; unsigned swG; int *dvl, ndvl, cdvl; float *dvf; unsigned dvKey; unsigned char lodCur, lodPrev; double lodT0; short impC, impP; double impT; struct Obj **vf; int nvf; struct Obj **fco; unsigned fcg; unsigned char rtr, refr; float ior; double metal, metalC[3], fluo; int blend; struct VidO *vsrc; double bflt; float bspl; double wkx, wkz, wkt;   /* 마지막으로 물살 흔적을 남긴 자리 · 때 */ unsigned char pb; float pbM, pbR; void *pbt[5]; struct SkAnim *sa; float pvM[12]; unsigned pvF;   /* pvM = 지난 프레임의 자세 (3 × 4) · pvF = 그 프레임 번호 */   /* opx.setMaterial: pb = 켬 · pbM · pbR = 금속 · 거칠기 (−1 = 정하지 않음 → 파일 값 · 기본) · pbt = 그림 (노말 · 거칠기 · 금속 · 둘레 가림 · 발광 · Img *) */   /* fluo = 형광 정도 0 ~ 1 (빛 · 그늘을 무시하고 제 색 그대로 · opx.setObjGlow) */ } M3;   /* metal = opx.setObjMetal 반사율 (0 = 끔) · metalC = 금속 색 (0 ~ 1) */   /* fco = 면 오브젝트 주소 캐시 (fcg = 그때의 오브젝트 목록 세대 · gfx_obj_gen) */   /* vf = 함께 쓰는 면 (tra.addScatter 나무 · 면 오브젝트를 따로 안 만듦 · md->np 개) */   /* lodCur = 지금 단계 + 1 (0 아직) · lodPrev · lodT0 = 단계가 바뀐 때 (디더로 0.3 초 동안 바꿈) */   /* sw = 움직이는 범위 (미리 잡은 공 · 벗어나면 다시) · dvl = 그 범위의 그림자에 걸리는 꼭짓점 목록 */   /* slc = 꼭짓점마다 optix 빛 RGB (부드러운 음영 · 캐시) */   /* svm = opx.setRayTrace 꼭짓점마다 빛 보임 (빛마다 한 비트 · 캐시) */   /* cbase = 면 곡선 전 바탕 · cvl = 면 곡선 [면 높이 이징] × ncv (늘 새 배열 · 복제본과 같이 써도 안전) */   /* smo = oje.setSmooth + 1 (0 = 평평 (기본) · 1 = 부드러운 음영 · 2 ~ 5 = 세분화 1 ~ 4 단계) · base = 세분화 전 모델 */   /* gpar = 이 몸이 든 묶음 (jook.groupizeObj) · grp = 묶음이면 그 부분들 (body 3 · 모델 없음) */   /* glow = oje.setLight("id", 세기, 색) 자체 발광 · lightK = oje.setObjLight 광원 · point = oje.setPoint 마커 */   /* body = jook 몸 (0 없음 · 1 상자 · 2 공) */
 /* jook 폴리곤 몸 (body 4 · 움직이지 않음 · jpoly.c) — 조각 = 볼록 껍질 (상자도 꼭짓점 8 개 껍질) · 공 · 삼각형 그대로 (mesh)
  *   l* = 모델 좌표 (모델 꼭짓점 그대로 · 크기 전) · w* = 세계 (자리 · 돌림 · 크기가 바뀌면 key 로 알고 다시) */
 typedef struct JHull { int nv, nt, ne, nn; double (*lv)[3], (*v)[3]; int (*t)[3]; int (*e)[2]; double (*pl)[4]; double (*nrm)[3]; double c[3], lo[3], hi[3]; } JHull;   /* pl = 삼각형 평면 (n · x = d · n 바깥쪽) · nrm = 서로 다른 면 법선 (SAT) */
@@ -365,7 +376,7 @@ int jp_contacts(JPoly *p, int body, const double *c, const double *R, const doub
 typedef struct { double eye[3], at[3], fov, light[3], amb; int orbit, drag; double yaw, pitch, dist, zoom, roll; } Cam3;   /* zoom = YunMint 카메라의 배율 · roll = 기울임 (도) */
 extern Cam3 CAM3;
 extern int BOX_VIS;   /* jook.setBoxVisible */
-extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA;   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
+extern int OJE_RMODE; extern double OJE_RDIST; extern double OJE_EXR; extern int OJE_AA; extern double OJE_FOCD, OJE_FOCB, OJE_MBLUR; extern char OJE_FOCID[128]; int gfx_obj_pos3(const char *id, double *p);   /* oje.setRenderMode (0 all · 1 range · 2 watchable) · setRenderDistance (0 = 끝 없음) · setExRender (흐리게 시작하는 거리 · 0 = 끔) · setAntiAliasing */
 int gfx_oje(void);
 void gfx_emu_cmd(const char *cmd, char *out, int cap);   /* Emulator 편집 채널 (GIL 안 · emu.c) */
 extern int EMU_CAM_ON, EMU_FREE; extern Cam3 EMU_CAM; extern const char *EMU_OUTLINE;
@@ -398,6 +409,14 @@ int m3_iso(const float *f, int nx, int ny, int nz, float iso, const double *org,
 Model3 *m3_grid(int nx, int nz, double dx, double dz);
 Model3 *m3_panel(const double (*pts)[2], int n);
 Model3 *m3_load_obj(const char *path, char *err, int en);
+void sk_rest(const Skel *S, double (*p)[10]); void sk_lerp(double (*a)[10], const double (*b)[10], int n, double w, const unsigned char *mask); void sk_sample(const Skel *S, int c, double t, double (*p)[10]);
+void sk_global(const Skel *S, const double (*p)[10], double (*G)[16]); void sk_pal(const Skel *S, const double (*G)[16], float (*pal)[12]); double sk_rad(const Skel *S, const float (*pal)[12]); void sk_skin(const Skel *S, const float (*pal)[12], Model3 *cm); Model3 *sk_bind(Model3 *md);
+/* 물체 하나의 뼈 자세 (gfx/g04b_anim.c) — cm = 지금 자세의 모델 껍데기 (둘레 구 · CPU 로 옮긴 꼭짓점) · gen = 자세 번호 */
+typedef struct SkAnim { Model3 *md; Model3 cm; float (*pal)[12]; unsigned gen, cgen; void *st; } SkAnim;
+#define SKA(m) ((m)->sa && (m)->sa->md == (m)->model ? (m)->sa : NULL)
+void rd_grid_dirty(void);   /* 붙박이 격자를 다시 (뼈 자세가 생긴 물체는 격자에서 뺌) */
+int gfx_sk_joints(const SkAnim *A, float *out);   /* 관절 (마디) 자리들 — 모델 축 · 돌려주는 값 = 마디 수 */
+Model3 *gfx_sk_model(SkAnim *A, int verts);   /* 지금 자세의 모델 (verts = 꼭짓점까지 옮김) */
 Model3 *m3_load(const char *path, char *err, int en);   /* 확장자로 고름: .obj · .gltf · .glb · .stl · .ply */
 typedef struct Img Img;
 typedef struct { Img *ref; const char *path; const char *tid; double x1, y1, x2, y2; } TexUse;
@@ -411,6 +430,7 @@ typedef struct Obj {
     char color[8];
     int alpha;                 /* -1 = 지정 안 함 (255) */
     int hasOv; char ovColor[8]; int ovA;
+    int caOn, caM, caTw; float ca[3]; char cc[8];   /* 색조 · 채도 · 명도 (setObjHue · setObjSat · setObjBright) · caM 비트 = 절댓값 · caTw 비트 = 서서히 바뀌는 중 · cc = 계산한 색 (render) */
     int hasGlow; char glowColor[8]; double glowS;
     double angle;
     char *text; double size; int outline;
@@ -419,6 +439,9 @@ typedef struct Obj {
     int hasCol; double colOff[2], colSize[2], colE; int colGrav;
     double cMass, cDens, cFric, cCom[2], angVel; int cMassSet, cFricSet, cRot;   /* colliders 질량 · 밀도 · 마찰 · 무게 중심 (콜라이더 가운데 기준 · 돌리기 전) · 각속도 (rad/s) · cRot = setCenter 로 회전 물리 켬 */
     int hasTrig; double trigOff[2], trigSize[2]; int trigHold; int isTrig; const char *trigId;
+    int bm, lit; double litS;  /* optix 2D: 섞기 방식 (0 전체 값 · 1 ~ 7 · 8 보통으로 고정) · 빛나는 오브젝트 · 그 세기 */
+    const char *clo;           /* 복제본이면 원본 id (복제본의 복제본도 처음 원본) */
+    struct AfI *afi;           /* opx.setObjAfI 잔상 */
     int anchored;
     const char *parent;
     int layer, hasLayer;
@@ -429,6 +452,7 @@ typedef struct Obj {
     int hasTex; TexUse tex; double texRot;   /* texRot = mag.rotateTexture 로 돌린 각도 (도 · 시계 반대 +) */
     Anime *an;
     int ui;
+    int hasPiv; double piv[2];   /* dis.setObjPivot: 회전축 (오브젝트 가운데 기준 · 돌리기 전 px) */
     int hasNud; int nud[2]; char lal[33];   /* lal = 줄마다 가로 정렬 (setTextNudge("id", 줄, 종류) · 0 = 가운데 · 'l' · 'c' · 'r') */
     int btn; double btnSeen, relSeen; BtnSt *bst;
     int cam; double zoom; const char *follow;
@@ -443,6 +467,7 @@ typedef struct Obj {
     int frz;                   /* render.c: 화면 2배 범위 밖에 있은 프레임 수 (얼림 — 그리기 캐시를 놓음) */
     struct Terra *ter;         /* Terra: 이 오브젝트가 지형 (빈 모델 · render.c 가 조각으로) */
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
+    struct VidO *vid;          /* 동영상 (can.setVideoPlayer) — 이 사각형에 장면을 그림 */
     struct InBox *inb;         /* Canvas 입력칸 (can.setInputBox) — 이 사각형이 글자를 받음 */
     struct Tbl *tbl;           /* 표 (dis.setGraph) — 이 사각형을 칸으로 나눔 */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
@@ -476,6 +501,7 @@ void gfx_pip_unlock(void); void gfx_pip_lock(void);   /* 장면 칸 run: 차례�
 void rd_set_vsync(int on);
 void rd_set_fullscreen(int on);   /* setFullscreen */   /* setVsync */
 void rd_size(double *w, double *h);        /* 화면 단위 (기본 = 논리 픽셀 · dis.setResol 이면 짧은 쪽 n) */
+void rd_prep(void);                       /* 시작할 때 모니터 크기 · 배율을 재 둠 (주 스레드) */
 void rd_set_resol(int n);                  /* dis.setResol (0 = 화면에 맞춤) */
 double rd_measure(const char *t, double size);
 int rd_set_font(const char *path);
@@ -492,6 +518,9 @@ extern int RT_REC;                          /* Recorder 녹화 중 (rec.c) */
 int rec_arg(const char *a, const char *v); void rec_init(void); double rec_until(double now); int rec_step(void); void rec_end(void);
 /* 입력 */
 typedef struct { double dx, dy, ux, uy, t; long f, df; } Click;
+/* 게임패드 (pad.c) — p = 1 ~ 4 */
+int pad_btn(const char *n); int pad_axis(const char *n); int pad_down(int b, int p); double pad_value(int k); void pad_rumble(double k, double ms); int pad_inject(const char *key, int down);
+int pad_event(void *ev, int block); void pad_begin(void); void pad_end(int block);
 int in_key(const char *canon);
 int in_clicked(void);
 int in_mouse_in(void);
@@ -516,5 +545,13 @@ int au_vol(Spk *k);
 void au_spatial(Spk *k, double gain, double pan);
 void au_stop_all(void);
 void au_quit(void);
+/* 동영상 (video.c) — 게임 시계로 돎 */
+typedef struct Vid Vid;
+Vid *vid_open(const char *path, double st, double en, char *err, size_t en_);   /* en 0 = 끝까지 · 못 열면 NULL + 이유 */
+void vid_close(Vid *v); void vid_quit(void); int vid_tick(Vid *v, int shown);
+void vid_play(Vid *v, int on); void vid_loop(Vid *v, int on); void vid_vol(Vid *v, double g); void vid_seek(Vid *v, double ms);
+void vid_info(Vid *v, double *pos, double *len, int *done, int *w, int *h);
+const unsigned char *vid_px(Vid *v); int vid_web(Vid *v); void vid_mix(float *out, int n);
+Value gfx_vid_query(Node *e, Env *env);   /* can · dis · oje.video.id.time · length · done */
 
 #endif

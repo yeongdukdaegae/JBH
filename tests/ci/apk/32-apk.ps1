@@ -36,6 +36,15 @@ $xt = & "$bt\aapt.exe" dump xmltree ApkNet.apk AndroidManifest.xml 2>&1; $xt | S
 if (-not ($xt | Where-Object { "$_" -match 'usesCleartextTraffic.*=\(type 0x12\)0xffffffff' })) { Write-Host '✖ usesCleartextTraffic 가 없습니다'; $bad++ }
 if ($bd | Where-Object { "$_" -match 'android.permission.INTERNET' }) { Write-Host '✖ zer.connect 를 안 쓰는 게임에 INTERNET 권한이 있습니다'; $bad++ }
 & "$bt\apksigner.bat" verify ApkNet.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkNet 서명 검사 실패'; $bad++ }
+# jaw.setAlert 를 쓰는 게임 = 알림 권한 + 받는 쪽 (Alert) · 안 쓰는 게임은 없음
+dist\bin\jdh.exe new project ApkAlert; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\alert-main.jb ApkAlert\main.jb -Force
+dist\bin\jdh.exe build apk ApkAlert -o ApkAlert.apk; if ($LASTEXITCODE) { exit 1 }
+$ba = & "$bt\aapt.exe" dump badging ApkAlert.apk 2>&1; $xa = & "$bt\aapt.exe" dump xmltree ApkAlert.apk AndroidManifest.xml 2>&1
+foreach ($e in @('POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED')) { if (-not ($ba | Where-Object { "$_" -match "uses-permission: name='android.permission.$e'" })) { Write-Host "✖ 알림 권한 없음: $e"; $bad++ } }
+if (-not ($xa | Where-Object { "$_" -match 'E: receiver' })) { Write-Host '✖ manifest 에 알림 받는 쪽이 없습니다'; $bad++ }
+if ($bd | Where-Object { "$_" -match 'POST_NOTIFICATIONS' }) { Write-Host '✖ 알림을 안 쓰는 게임에 알림 권한이 있습니다'; $bad++ }
+& "$bt\apksigner.bat" verify ApkAlert.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkAlert 서명 검사 실패'; $bad++ }
 # Locmitt 을 쓰는 게임 = INTERNET 권한 · 실행기에 일련번호 방장 (JBLocmitt · Java WebSocket 서버) 이 들어 있음
 dist\bin\jdh.exe new project ApkLm; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\lm-host-main.jb ApkLm\main.jb -Force
@@ -45,7 +54,7 @@ if (-not ($bl | Where-Object { "$_" -match "uses-permission: name='android.permi
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $z = [IO.Compression.ZipFile]::OpenRead("$PWD\ApkLm.apk"); $de = $z.GetEntry('classes.dex'); $ms = New-Object IO.MemoryStream; $st = $de.Open(); $st.CopyTo($ms); $st.Close(); $z.Dispose()
 $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
-foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
+foreach ($e in @('JBLocmitt', 'Lcom/jawbreaker/app/Locmitt;', 'JavascriptInterface', 'JBAlert', 'Lcom/jawbreaker/app/Alert;')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
 & "$bt\apksigner.bat" verify ApkLm.apk; if ($LASTEXITCODE) { Write-Host '✖ ApkLm 서명 검사 실패'; $bad++ }
 # Lite 를 안드로이드 앱으로 (--html · --editor) = HTML 하나 + 편집기 표시 (jbeditor.txt) · 실행기에 파일 고르기 · 저장 창 (Files · JBSave)
 python lite\build.py; if ($LASTEXITCODE) { Write-Host '✖ Lite 를 만들지 못했습니다'; exit 1 }
@@ -59,4 +68,18 @@ if (-not ($hasEd -and $hasIx)) { Write-Host '✖ Lite APK 에 assets/index.html 
 $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
 foreach ($e in @('Lcom/jawbreaker/app/Files;', 'JBSave', 'onShowFileChooser')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
 Write-Host ("Lite APK " + (Get-Item JawBreaker-Lite.apk).Length + " B")
+# Google Play: API 36 · 게임 표시 · 뒤로 단추 새 방식 · AAB 를 구글의 bundletool 로 검사하고 APK 로 바꿔 봄 (APK 와 같은 앱인지)
+if (-not ($bd | Where-Object { "$_" -match "targetSdkVersion:'36'" })) { Write-Host '✖ targetSdkVersion 이 36 이 아닙니다'; $bad++ }
+$xm = & "$bt\aapt.exe" dump xmltree ApkGame.apk AndroidManifest.xml 2>&1
+foreach ($e in @('appCategory\(0x01010545\)=\(type 0x10\)0x0', 'enableOnBackInvokedCallback\(0x0101066c\)=\(type 0x12\)0xffffffff')) { if (-not ($xm | Where-Object { "$_" -match $e })) { Write-Host "✖ manifest 에 없음: $e"; $bad++ } }
+if (-not $dt.Contains('OnBackInvokedCallback')) { Write-Host '✖ APK 실행기에 뒤로 단추 새 방식이 없습니다'; $bad++ }
+dist\bin\jdh.exe build aab ApkNet -o ApkNet.aab --label '시험 게임' --pkg com.jawbreaker.citest --version-code 6 --version-name 1.6 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
+Invoke-WebRequest https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -OutFile bundletool.jar -MaximumRetryCount 4 -RetryIntervalSec 5
+$js = & "$env:JAVA_HOME\bin\jarsigner.exe" "-J-Duser.language=en" -verify ApkNet.aab 2>&1
+if (-not ($js | Where-Object { "$_" -match '^jar verified' })) { Write-Host '✖ AAB 서명 검사 실패'; $js | Write-Host; $bad++ }
+java -jar bundletool.jar validate --bundle=ApkNet.aab; if ($LASTEXITCODE) { Write-Host '✖ bundletool 이 AAB 를 받지 않았습니다'; $bad++ }
+java -jar bundletool.jar build-apks --bundle=ApkNet.aab --output=ApkNet.apks --mode=universal "--aapt2=$bt\aapt2.exe"; if ($LASTEXITCODE) { Write-Host '✖ AAB 에서 APK 를 만들지 못했습니다'; $bad++ }
+Copy-Item ApkNet.apks ApkNetApks.zip; Expand-Archive ApkNetApks.zip ApkNetApks -Force
+$bu = & "$bt\aapt.exe" dump badging ApkNetApks\universal.apk 2>&1; $bu | Select-Object -First 6 | ForEach-Object { Write-Host "  $_" }
+foreach ($e in @("package: name='com.jawbreaker.citest' versionCode='6' versionName='1.6'", "application-label:'시험 게임'", "targetSdkVersion:'36'", "android.permission.INTERNET", "launchable-activity: name='com.jawbreaker.app.MainActivity'", "icon='res/drawable/icon.png'")) { if (-not ($bu | Where-Object { "$_".Contains($e) })) { Write-Host "✖ AAB 에서 나온 APK 에 없음: $e"; $bad++ } }
 if ($bad) { exit 1 }

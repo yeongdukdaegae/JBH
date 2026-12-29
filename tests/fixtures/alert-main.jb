@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+// 알림 시험 (jaw.setAlert · jaw.clearAlert) — 지금 · 예약 · 예약 없앰 · 프로그램이 끝난 뒤에 울리는 예약
+run{
+    jaw.setAlert("cancelled") for 1500;
+    jaw.clearAlert();
+    jaw.setAlert("now $(touch HACK) \"q\" <b>");
+    int ms = 2500;
+    jaw.setAlert("after exit") for ms;
+    print("alert ok");
+    wait(300);
+    jaw.terminate();
+}

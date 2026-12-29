@@ -708,10 +708,12 @@ static void flSplat(void *cx, int z0, int z1) {   /* 입자 → 장 (z 가 z0 ~ 
         double iR = 1 / (Rs * Rs);
         double D[3][16]; int c0[3]; for (int a = 0; a < 3; a++) c0[a] = (int)lround((p[a] - lo[a]) / cs);
         for (int a = 0; a < 3; a++) for (int k = -Rc; k <= Rc; k++) { double d = lo[a] + (c0[a] + k) * cs - p[a]; D[a][k + Rc] = d * d * iR; }
+        float DX[16]; for (int k = 0; k <= 2 * Rc; k++) DX[k] = (float)D[0][k];
+        int x0 = c0[0] < Rc ? Rc - c0[0] : 0, x1 = 2 * Rc + 1; if (c0[0] - Rc + x1 > N[0]) x1 = N[0] - c0[0] + Rc;
         for (int z = -Rc; z <= Rc; z++) { int zz = c0[2] + z; if (zz < z0 || zz >= z1) continue; double qz = 1 - D[2][z + Rc]; if (qz <= 0) continue;
             for (int y = -Rc; y <= Rc; y++) { int yy = c0[1] + y; if (yy < 0 || yy >= N[1]) continue; double qy = qz - D[1][y + Rc]; if (qy <= 0) continue;
-                float *row = F->fld + N[0] * (yy + (long)N[1] * zz);
-                for (int x = -Rc; x <= Rc; x++) { int xx = c0[0] + x; if (xx < 0 || xx >= N[0]) continue; double q = qy - D[0][x + Rc]; if (q > 0) row[xx] += (float)(wgt * q * q * q); }
+                float *row = F->fld + N[0] * (yy + (long)N[1] * zz) + c0[0] - Rc; float qf = (float)qy, wf = (float)wgt;
+                for (int x = x0; x < x1; x++) { float q = qf - DX[x]; q = q > 0 ? q : 0; row[x] += wf * q * q * q; }
             } }
         }
     }
@@ -723,11 +725,22 @@ typedef struct { float *f; const int *N; int ax; } FluBl;
 static void flBlur(void *cx, int a0, int a1) {   /* ax 축을 따라 · 다른 두 축 줄 a0 ~ a1 − 1 */
     FluBl *X = cx; const int *N = X->N; int ax = X->ax, n = N[ax]; long st = ax == 0 ? 1 : ax == 1 ? N[0] : (long)N[0] * N[1];
     int o1 = ax == 0 ? 1 : 0, o2 = ax == 2 ? 1 : 2; long s1 = o1 == 0 ? 1 : N[0], s2 = o2 == 1 ? N[0] : (long)N[0] * N[1];
-    float tmp[1024]; if (n > 1024) return;
+    float tmp[1024 + 4]; if (n > 1024) return;
+    if (ax) {   /* 세로 · 깊이 축: 가로 줄 (메모리에 이어진 8 칸) 을 한꺼번에 — 한 칸씩 건너뛰며 읽으면 캐시를 계속 놓침 */
+        for (int r = a0; r < a1; ) { int i1 = r % N[o1], m = N[o1] - i1; if (m > a1 - r) m = a1 - r; if (m > 8) m = 8;   /* o1 = 가로 (0) */
+            float *b = X->f + i1 + (r / N[o1]) * s2, m2[8] = {0}, m1[8] = {0}, c[8], p1[8], p2[8];
+            for (int q = 0; q < 8; q++) { c[q] = q < m ? b[q] : 0; p1[q] = q < m && n > 1 ? b[st + q] : 0; }
+            for (int k = 0; k < n; k++) { const float *nx = b + (k + 2) * st;
+                if (k + 2 < n && m == 8) memcpy(p2, nx, sizeof p2); else for (int q = 0; q < 8; q++) p2[q] = k + 2 < n && q < m ? nx[q] : 0;
+                float o[8]; for (int q = 0; q < 8; q++) o[q] = (m2[q] + p2[q] + 4 * (m1[q] + p1[q]) + 6 * c[q]) * (1.0f / 16);
+                if (m == 8) memcpy(b + k * st, o, sizeof o); else for (int q = 0; q < m; q++) b[k * st + q] = o[q];
+                memcpy(m2, m1, sizeof m2); memcpy(m1, c, sizeof m1); memcpy(c, p1, sizeof c); memcpy(p1, p2, sizeof p1); }
+            r += m; }
+        return;
+    }
     for (int r = a0; r < a1; r++) { int i1 = r % N[o1], i2 = r / N[o1]; float *b = X->f + i1 * s1 + i2 * s2;
-        for (int k = 0; k < n; k++) tmp[k] = b[k * st];
-        for (int k = 0; k < n; k++) { float m2 = k > 1 ? tmp[k - 2] : 0, m1 = k > 0 ? tmp[k - 1] : 0, p1 = k + 1 < n ? tmp[k + 1] : 0, p2 = k + 2 < n ? tmp[k + 2] : 0;
-            b[k * st] = (m2 + p2 + 4 * (m1 + p1) + 6 * tmp[k]) * (1.0f / 16); } }
+        tmp[0] = tmp[1] = tmp[n + 2] = tmp[n + 3] = 0; memcpy(tmp + 2, b, sizeof(float) * n); const float *t = tmp + 2;
+        for (int k = 0; k < n; k++) b[k] = (t[k - 2] + t[k + 2] + 4 * (t[k - 1] + t[k + 1]) + 6 * t[k]) * (1.0f / 16); }
 }
 static double (*ISO_B[FLU_ICH])[3]; static int ISO_C[FLU_ICH], ISO_N[FLU_ICH], ISO_O[FLU_ICH];
 typedef struct { Flu *F; const float *f; int *N; double *lo, cs; float iso; int nch; } FluIso;
@@ -753,12 +766,27 @@ static double flSample(const FluNr *X, double x, double y, double z) {
     double c00 = f[o] * (1 - a) + f[o + sx] * a, c10 = f[o + sy] * (1 - a) + f[o + sy + sx] * a, c01 = f[o + sz] * (1 - a) + f[o + sz + sx] * a, c11 = f[o + sz + sy] * (1 - a) + f[o + sz + sy + sx] * a;
     return (c00 * (1 - b) + c10 * b) * (1 - c) + (c01 * (1 - b) + c11 * b) * c;
 }
+/* 기울기 (중심 차분 · 간격 = 칸 하나): 여섯 자리가 모두 같은 칸 안 비율이라 비율은 한 번만 셈 · 격자 끝이면 0 을 돌려줌 (flSample 여섯 번으로) */
+static int flGrad(const FluNr *X, double x, double y, double z, double *g) {
+    const int *N = X->N; double ic = 1 / X->cs, u = (x - X->lo[0]) * ic, v = (y - X->lo[1]) * ic, w = (z - X->lo[2]) * ic;
+    int i = (int)u, j = (int)v, k = (int)w; if (!(u >= 1 && v >= 1 && w >= 1) || i > N[0] - 3 || j > N[1] - 3 || k > N[2] - 3) return 0;
+    float a = (float)(u - i), b = (float)(v - j), c = (float)(w - k); long sy = N[0], sz = (long)N[0] * N[1]; const float *f = X->f + i + j * sy + k * sz;
+    #define GX_(o, s) (f[(o) - (s)] - f[(o) + (s)])
+    #define GL_(o, s) (GX_(o, s) + (GX_((o) + 1, s) - GX_(o, s)) * a)
+    #define GP_(o, s) (GL_(o, s) + (GL_((o) + sy, s) - GL_(o, s)) * b)
+    long S[3] = {1, sy, sz}; for (int q = 0; q < 3; q++) { float p0 = GP_(0, S[q]), p1 = GP_(sz, S[q]); g[q] = p0 + (p1 - p0) * c; }
+    #undef GX_
+    #undef GL_
+    #undef GP_
+    return 1;
+}
 static void flNormals(void *cx, int t0, int t1) {
     FluNr *X = cx; Flu *F = X->F; Model3 *md = F->md; double h = X->cs;
     for (int t = t0; t < t1; t++) { const double (*v)[3] = (const double (*)[3])(md->v + (long)t * 3); float *N = md->p[0].nrm[t];
         double e1[3] = {v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]}, e2[3] = {v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]}, fn[3]; cross3(e1, e2, fn);
         for (int q = 0; q < 3; q++) { double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
-            double g[3] = {flSample(X, x - h, y, z) - flSample(X, x + h, y, z), flSample(X, x, y - h, z) - flSample(X, x, y + h, z), flSample(X, x, y, z - h) - flSample(X, x, y, z + h)}, l = sqrt(dot3g(g, g));
+            double g[3], l; if (!flGrad(X, x, y, z, g)) { g[0] = flSample(X, x - h, y, z) - flSample(X, x + h, y, z); g[1] = flSample(X, x, y - h, z) - flSample(X, x, y + h, z); g[2] = flSample(X, x, y, z - h) - flSample(X, x, y, z + h); }
+            l = sqrt(dot3g(g, g));
             if (l < 1e-12 || dot3g(g, fn) <= 0) { double lf = sqrt(dot3g(fn, fn)); if (lf < 1e-12) lf = 1; for (int k = 0; k < 3; k++) g[k] = fn[k] / lf; l = 1; }
             for (int k = 0; k < 3; k++) N[q * 3 + k] = (float)(g[k] / l); } }
 }

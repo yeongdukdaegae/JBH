@@ -289,29 +289,27 @@ static void impClose(unsigned char *px, int n) {   /* 닫기 (팽창 r 1 → 침
 static Img *umipPath(const char *path) {   /* setPoliageMipmap 이 걸린 그림이면 그 사용자 그림 (그림 나무는 멀리서만 보이므로 처음부터 그것으로 구움) */
     for (int i = 0; i < nUMP; i++) if (UMP[i].im->path && !strcmp(UMP[i].im->path, path) && imgLoad(UMP[i].u)) return UMP[i].u; return NULL; }
 static Imp *impGet(const Model3 *md) {
+    /* 새로 굽기는 한 프레임에 12 ms 까지만 시작 — 나무 종류가 많은 장면의 첫 화면이 몇 초씩 멈추지 않게 (못 구운 것은 이번 프레임만 단순한 모델로 그림) */
+    static int fr = -1, all = -1; static double used; if (all < 0) { const char *e = getenv("JDH_SYNCBAKE"); all = e && *e == '1'; } if (fr != (int)TER_FRAME) { fr = (int)TER_FRAME; used = 0; }
     if (IMP_DIRTY) {   /* 사용자 밉맵이 바뀜 → 이미 구운 그림 나무를 같은 자리에서 다시 (가리키는 곳이 그대로라 캐시가 깨지지 않음) */
         IMP_DIRTY = 0; for (int i = 0; i < nIMP; i++) { for (int q = 0; q < 3; q++) if (IMPS[i].tex[q]) { SDL_DestroyTexture(IMPS[i].tex[q]); IMPS[i].tex[q] = NULL; } IMPS[i].ok = -1; } }
-    for (int i = 0; i < nIMP; i++) if (IMPS[i].md == md) { if (IMPS[i].ok >= 0) return IMPS[i].ok ? &IMPS[i] : NULL; return impBake(&IMPS[i], md); }
+    for (int i = 0; i < nIMP; i++) if (IMPS[i].md == md) { if (IMPS[i].ok >= 0) return IMPS[i].ok ? &IMPS[i] : NULL; if (used > 12 && !all) return NULL; double t0 = perf_now(); Imp *R = impBake(&IMPS[i], md); used += perf_now() - t0; return R; }
     if (nIMP >= (int)(sizeof IMPS / sizeof IMPS[0])) return NULL;
-    return impBake(&IMPS[nIMP++], md);
+    if (used > 12 && !all) return NULL;
+    double t0 = perf_now(); Imp *R = impBake(&IMPS[nIMP++], md); used += perf_now() - t0; return R;
 }
-static Imp *impBake(Imp *I, const Model3 *md) {
-    I->md = md; I->ok = 0;
-    double rxz = 0, y0 = 1e30, y1 = -1e30; for (int k = 0; k < md->nv; k++) { rxz = fmax(rxz, hypot(md->v[k][0], md->v[k][2])); y0 = fmin(y0, md->v[k][1]); y1 = fmax(y1, md->v[k][1]); }
-    if (!(y1 > y0)) return NULL;
-    double hs = fmax(rxz, (y1 - y0) / 2) * 1.02; I->hs = hs; I->y0 = y0;
-    double cy = (y0 + y1) / 2, rs = 0; for (int k = 0; k < md->nv; k++) { double dx = md->v[k][0], dy = md->v[k][1] - cy, dz = md->v[k][2]; rs = fmax(rs, dx * dx + dy * dy + dz * dz); }
-    rs = sqrt(rs) * 1.02; I->cy = cy; I->rs = rs;
-    const int OC = impOcta(), NV = OC ? IMP_G * IMP_G : IMP_N, S = IMP_C * 2, AW = OC ? IMP_C * IMP_G : IMP_C * IMP_N, AH = OC ? IMP_C * IMP_G : IMP_C;   /* 2 배로 그린 뒤 줄임 (가는 가지 · 잎) */
-    float *Z = jb_alloc(sizeof(float) * S * S); unsigned char *B = jb_alloc((size_t)S * S * 4), *A = jb_calloc((size_t)AW * AH * 4);
-    for (int k = 0; k < NV; k++) {
+typedef struct { const Model3 *md; Img **im; unsigned char *A; double cy, rs, rxz, y0, y1, hs; int OC, S, AW; } ImpJob;
+static void impViews(void *cx, int k0, int k1) {   /* 방향 k0 ~ k1 − 1 의 그림 (방향마다 제 칸에만 씀 → 여러 코어로) */
+    const ImpJob *Q = cx; const Model3 *md = Q->md; unsigned char *A = Q->A; const double cy = Q->cy, rs = Q->rs, rxz = Q->rxz, y0 = Q->y0, y1 = Q->y1, hs = Q->hs; const int OC = Q->OC, S = Q->S, AW = Q->AW;
+    float *Z = jb_alloc(sizeof(float) * S * S); unsigned char *B = jb_alloc((size_t)S * S * 4);
+    for (int k = k0; k < k1; k++) {
         double e[3], ux[3], uy[3], c0[3], half;
         if (OC) { impOctDec(((k % IMP_G) + 0.5) / IMP_G * 2 - 1, ((k / IMP_G) + 0.5) / IMP_G * 2 - 1, e); impBasis(e, ux, uy); c0[0] = 0; c0[1] = cy; c0[2] = 0; half = rs; }
         else { double a = k * 2 * M_PI / IMP_N; e[0] = sin(a); e[1] = 0; e[2] = cos(a); ux[0] = cos(a); ux[1] = 0; ux[2] = -sin(a); uy[0] = 0; uy[1] = 1; uy[2] = 0; c0[0] = 0; c0[1] = y0 + hs; c0[2] = 0; half = hs; }
         double L[3] = {-0.3 * ux[0] + 0.5 * e[0], 0.8 - 0.3 * ux[1] + 0.5 * e[1], -0.3 * ux[2] + 0.5 * e[2]}; norm3(L);
         for (int i = 0; i < S * S; i++) Z[i] = -1e30f; memset(B, 0, (size_t)S * S * 4);
         for (int pi = 0; pi < md->np; pi++) {
-            const Part3 *pt = &md->p[pi]; Img *im = pt->texPath ? impTexImg(pt->texPath) : NULL; { Img *uu = pt->texPath && nUMP ? umipPath(pt->texPath) : NULL; if (uu) im = uu; } int cr = 255, cg = 255, cb = 255; if (pt->color[0]) hexRGB(pt->color, &cr, &cg, &cb);
+            const Part3 *pt = &md->p[pi]; Img *im = Q->im[pi]; int cr = 255, cg = 255, cb = 255; if (pt->color[0]) hexRGB(pt->color, &cr, &cg, &cb);
             for (int ti = 0; ti < pt->ntri; ti++) {
                 const double *P[3] = {md->v[pt->t[ti][0]], md->v[pt->t[ti][1]], md->v[pt->t[ti][2]]}; double X[3], Y[3], D[3];
                 for (int q = 0; q < 3; q++) { double r[3] = {P[q][0] - c0[0], P[q][1] - c0[1], P[q][2] - c0[2]}; X[q] = (dot3(r, ux) + half) / (2 * half) * S; Y[q] = (1 - (dot3(r, uy) + half) / (2 * half)) * S; D[q] = dot3(r, e); }
@@ -324,15 +322,17 @@ static Imp *impBake(Imp *I, const Model3 *md) {
                 double ar = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (fabs(ar) < 1e-12) continue;
                 int xa = (int)fmax(0, floor(fmin(X[0], fmin(X[1], X[2])))), xb = (int)fmin(S - 1, ceil(fmax(X[0], fmax(X[1], X[2])))), ya = (int)fmax(0, floor(fmin(Y[0], fmin(Y[1], Y[2])))), yb = (int)fmin(S - 1, ceil(fmax(Y[0], fmax(Y[1], Y[2]))));
                 const float *uv = pt->uv ? pt->uv[ti] : NULL;
-                for (int y = ya; y <= yb; y++) for (int x = xa; x <= xb; x++) {
-                    double px = x + 0.5, py = y + 0.5, w0 = ((X[1] - px) * (Y[2] - py) - (X[2] - px) * (Y[1] - py)) / ar, w1 = ((X[2] - px) * (Y[0] - py) - (X[0] - px) * (Y[2] - py)) / ar, w2 = 1 - w0 - w1;
+                const double ia = 1 / ar, dx0 = (Y[1] - Y[2]) * ia, dx1 = (Y[2] - Y[0]) * ia;   /* 무게는 x 로 곧게 변함 — 나눗셈은 삼각형에 한 번 */
+                for (int y = ya; y <= yb; y++) { double py = y + 0.5, r0 = (X[1] * (Y[2] - py) - X[2] * (Y[1] - py)) * ia, r1 = (X[2] * (Y[0] - py) - X[0] * (Y[2] - py)) * ia;
+                  for (int x = xa; x <= xb; x++) {
+                    double px = x + 0.5, w0 = r0 + px * dx0, w1 = r1 + px * dx1, w2 = 1 - w0 - w1;
                     if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
                     float z = (float)(w0 * D[0] + w1 * D[1] + w2 * D[2]); if (z <= Z[y * S + x]) continue;
                     double c[3] = {cr, cg, cb};
-                    if (im && uv) { double u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5]; int tx = ((int)floor((u - floor(u)) * im->w)) % im->w, ty = ((int)floor((v - floor(v)) * im->h)) % im->h;
+                    if (im && uv) { double u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5]; long iu = (long)u, iv = (long)v; if (iu > u) iu--; if (iv > v) iv--; int tx = (int)((u - iu) * im->w), ty = (int)((v - iv) * im->h); if (tx >= im->w) tx = 0; if (ty >= im->h) ty = 0;
                         const unsigned char *tp = im->px + ((size_t)ty * im->w + tx) * 4; if (tp[3] < 128) continue; for (int q = 0; q < 3; q++) c[q] *= tp[q] / 255.0; }
-                    Z[y * S + x] = z; sh = w0 * shv[0] + w1 * shv[1] + w2 * shv[2]; unsigned char *o = B + ((size_t)y * S + x) * 4; for (int q = 0; q < 3; q++) o[q] = (unsigned char)fmin(255, c[q] * sh); o[3] = 255;
-                }
+                    Z[y * S + x] = z; sh = w0 * shv[0] + w1 * shv[1] + w2 * shv[2]; unsigned char *o = B + ((size_t)y * S + x) * 4; for (int q = 0; q < 3; q++) { double cv = c[q] * sh; o[q] = (unsigned char)(cv < 255 ? cv : 255); } o[3] = 255;
+                } }
             }
         }
         unsigned char *h1 = impHalf(B, S, S, 0.25);   /* 가는 가지도 남게 (1/4 만 덮여도) */
@@ -342,6 +342,18 @@ static Imp *impBake(Imp *I, const Model3 *md) {
         free(h1);
     }
     free(Z); free(B);
+}
+static Imp *impBake(Imp *I, const Model3 *md) {
+    I->md = md; I->ok = 0;
+    double rxz = 0, y0 = 1e30, y1 = -1e30; for (int k = 0; k < md->nv; k++) { rxz = fmax(rxz, hypot(md->v[k][0], md->v[k][2])); y0 = fmin(y0, md->v[k][1]); y1 = fmax(y1, md->v[k][1]); }
+    if (!(y1 > y0)) return NULL;
+    double hs = fmax(rxz, (y1 - y0) / 2) * 1.02; I->hs = hs; I->y0 = y0;
+    double cy = (y0 + y1) / 2, rs = 0; for (int k = 0; k < md->nv; k++) { double dx = md->v[k][0], dy = md->v[k][1] - cy, dz = md->v[k][2]; rs = fmax(rs, dx * dx + dy * dy + dz * dz); }
+    rs = sqrt(rs) * 1.02; I->cy = cy; I->rs = rs;
+    const int OC = impOcta(), NV = OC ? IMP_G * IMP_G : IMP_N, S = IMP_C * 2, AW = OC ? IMP_C * IMP_G : IMP_C * IMP_N, AH = OC ? IMP_C * IMP_G : IMP_C;   /* 2 배로 그린 뒤 줄임 (가는 가지 · 잎) */
+    unsigned char *A = jb_calloc((size_t)AW * AH * 4); Img **ims = jb_calloc(sizeof(Img *) * (size_t)(md->np + 1));
+    for (int pi = 0; pi < md->np; pi++) { const Part3 *pt = &md->p[pi]; ims[pi] = pt->texPath ? impTexImg(pt->texPath) : NULL; Img *uu = pt->texPath && nUMP ? umipPath(pt->texPath) : NULL; if (uu) ims[pi] = uu; }   /* 그림은 먼저 읽어 둠 */
+    ImpJob Q = {md, ims, A, cy, rs, rxz, y0, y1, hs, OC, S, AW}; jb_pfor(NV, impViews, &Q, 1); free(ims);
     I->tex[0] = impMakeTex(A, AW, AH);
     unsigned char *a1 = impHalf(A, AW, AH, 0.5), *a2 = impHalf(a1, AW / 2, AH / 2, 0.5);
     I->tex[1] = impMakeTex(a1, AW / 2, AH / 2); I->tex[2] = impMakeTex(a2, AW / 4, AH / 4); free(a1); free(a2); free(A);
@@ -772,6 +784,7 @@ static void terDraw(Terra *T, Obj *o, int nLO, Obj **LO) {
                 }
                 if (nRIT >= capRIT) { capRIT = capRIT ? capRIT * 2 : 256; RIT = jb_realloc(RIT, sizeof(RItem) * capRIT); }
                 RItem *R = &RIT[nRIT++]; memset(R, 0, sizeof *R); R->buf = C->rb; R->n = C->rbn; R->t = tex; R->gn = (float)gNear;
+                { double hx = cw * T->dx / 2, hy = (C->ymax - C->ymin) / 2 + 1, hz = chh * T->dz / 2; R->P[0] = WOF(T->lo[0] + ia * T->dx + hx, 0); R->P[1] = (float)(T->lo[1] + (C->ymax + C->ymin) / 2); R->P[2] = WOF(T->lo[2] + ja * T->dz + hz, 2); R->br = (float)sqrt(hx * hx + hy * hy + hz * hz); }   /* 둘레 구 (그림자 지도에서 거름) */
                 if (tex && TDD && TDD->cv[k] == C->ver) {   /* 가까운 조각만 직접 칠하기 (몫 그림이 올라간 뒤) */
                     double x0 = T->lo[0] + ia * T->dx, x1 = x0 + cw * T->dx, z0 = T->lo[2] + ja * T->dz, z1 = z0 + chh * T->dz, ex = C3E[0] < x0 ? x0 - C3E[0] : C3E[0] > x1 ? C3E[0] - x1 : 0, ez = C3E[2] < z0 ? z0 - C3E[2] : C3E[2] > z1 ? C3E[2] - z1 : 0;
                     if (ex * ex + ez * ez < TD_R * TD_R) { R->td = TDD; R->tdb = (float)((tr - 1) / fmax(cw * T->dx, 1e-6)); } }

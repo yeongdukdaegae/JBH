@@ -1,0 +1,12 @@
+{
+    "id": "guide",
+    "name": "Guide",
+    "version": "1.0",
+    "author": "JawBreaker",
+    "description": "오른쪽 사이드바에 지금 코드가 Use 한 공식 라이브러리의 명령어를 쓰는 법과 설명으로 보여 줍니다 — 커서가 있는 명령은 맨 위에 (OS 공통 · Windows · 리눅스)",
+    "api": 2,
+    "jdhMin": "0.10.1",
+    "dll": "guide.dll",
+    "so": "guide.so",
+    "dylib": "guide.dylib"
+}

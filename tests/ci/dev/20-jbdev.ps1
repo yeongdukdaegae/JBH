@@ -40,7 +40,7 @@ Write-Host "종료 코드: $($p.ExitCode)"
 if (-not (Test-Path jbdev-shot.log)) { Write-Error '로그를 남기지 않았습니다 (프로젝트를 열지 못함?)'; exit 1 }
 Get-Content jbdev-shot.log -Encoding utf8
 $bad = 0
-foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2', '[selftest] jwst data{|    #a{|        w:a;|    }|    #b{|        l:en/|        {|            w:<{)x/n:1|        }|    }|}')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
+foreach ($e in @('검사 통과', 'run ok 2', '[selftest] tabs=2', '[selftest] anytext ok=1', '[selftest] jwst data{|    #a{|        w:a;|    }|    #b{|        l:en/|        {|            w:<{)x/n:1|        }|    }|}')) { if (-not (Select-String -Path jbdev-shot.log -SimpleMatch $e -Quiet -Encoding utf8)) { Write-Host "✖ 로그에 없음: $e"; $bad++ } }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'natdir=.+ docs=28 ac=[1-9]' -Quiet -Encoding utf8)) { Write-Host '✖ 설명서 · 자동완성 목록을 찾지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac items=[1-9][0-9]* first=' -Quiet -Encoding utf8)) { Write-Host '✖ jaw. 자동완성 목록이 뜨지 않았습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern 'ac ctx var=9 exprstmt=0' -Quiet -Encoding utf8)) { Write-Host '✖ 자동완성이 앞에 쓴 것에 따라 제한되지 않았습니다 (var 뒤 = public + 형식 8 개 · 줄 가운데 = 문장 없음)'; $bad++ }
@@ -55,6 +55,7 @@ if (-not (Test-Path RunGame\RunGame.html)) { Write-Host '✖ HTML 만들기 결�
 if (-not (Test-Path RunGame\RunGame.apk)) { Write-Host '✖ APK 만들기 결과가 없습니다 (☰ → APK 로 변환)'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] theme=[0-2] ram=[0-9]+ lang=ko' -Quiet -Encoding utf8)) { Write-Host '✖ 설정 창 · APK 창을 그리지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] tree move ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기에서 길게 눌러 옮기지 못했습니다'; $bad++ }
+if (-not (Select-String -Path jbdev-shot.log -SimpleMatch '[selftest] tree quiet ok=1 click=1 type=1 enter=1' -Quiet -Encoding utf8)) { Write-Host '✖ 탐색기의 파일이 저절로 (목록 다시 만들기 · 글자 입력) 열리거나, 누르기 · Enter 로 열리지 않습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] link ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ 로그 칸의 링크 [[…]] 를 읽지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] lang ok=1' -Quiet -Encoding utf8)) { Write-Host '✖ js · C 파일을 그 언어로 칠하지 못했습니다'; $bad++ }
 if (-not (Select-String -Path jbdev-shot.log -Pattern '\[selftest\] plugins loaded=2 cmds=3 panels=2' -Quiet -Encoding utf8)) { Write-Host '✖ 플러그인 (hello.dll · cvdemo.dll) 을 불러오지 못했습니다'; $bad++ }

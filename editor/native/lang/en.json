@@ -39,7 +39,7 @@
   "S_FAILFILE": "File operation failed: %ls",
   "S_M_HTML": "Export as HTML (runnable)",
   "S_M_EXE": "Convert to EXE (Windows)",
-  "S_M_APK": "Convert to APK (Android)",
+  "S_M_APK": "Convert to Android app (APK · AAB)",
   "S_RUNASK": "Ask to save before run",
   "S_SETTINGS": "Settings / 설정",
   "S_SET_TITLE": "Settings",
@@ -52,8 +52,8 @@
   "S_UI_COLOR": "Default",
   "S_UI_MONO": "Dark",
   "S_CLOSE": "Close",
-  "S_APK_TITLE": "Convert to APK (Android)",
-  "S_APK_DESC": "Android 7.0+ · installing needs \"unknown apps\" allowed.\nTo update an installed app, build with the same package name, the same signing key and a larger version code.",
+  "S_APK_TITLE": "Convert to Android app (APK · AAB)",
+  "S_APK_DESC": "An APK installs directly on a phone (Android 7.0+ · \"unknown apps\" allowed). An AAB is the file you upload to Google Play.\nTo update an app, build with the same package name, the same signing key and a larger version code. The package name cannot change once it is on Google Play.",
   "S_APK_LABEL": "App name",
   "S_APK_PKG": "Package name",
   "S_APK_VCODE": "Version code (larger for every update)",
@@ -302,5 +302,10 @@
   "S_FONT_SET": "Editor font: %ls",
   "S_DIRSYNC": "Folder refresh",
   "S_DS_SEC": "%d s",
-  "S_DS_HINT": "Re-reads the project folder at the chosen interval so files and folders changed outside show in the file list."
+  "S_DS_HINT": "Re-reads the project folder at the chosen interval so files and folders changed outside show in the file list.",
+  "S_TOOBIG": "Too large to open here (up to 32 MB): %ls",
+  "S_ENC_UTF8": "⚠ %ls: contains characters its original encoding cannot store, so it was saved as UTF-8",
+  "S_APK_KIND": "File type",
+  "S_KIND_APK": "APK — install on a phone",
+  "S_KIND_AAB": "AAB — upload to Google Play"
 }

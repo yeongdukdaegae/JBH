@@ -22,6 +22,7 @@
 //                                · no value at declaration → set it in run with name = value;
 //                                · the same declaration in another file is the same variable (same type)
 //   var private type call name = v;   only inside run · not readable as obj.id.name (a hidden variable of object code)
+//                                · in a clone it starts from the original's value at the moment of cloning, then changes on its own (var private only · other variables start at their initial values)
 //                                · declared once per run — running this line again (loop · goTo) is an error
 //   run{ ... }                   code runs only inside run! Several run blocks run at the same time
 //   run setCore(n){ ... }        run this block pinned to core n (from 0) — outside the PC's cores: a log line and automatic placement · HTML and Lite do not pin (plain run)
@@ -33,6 +34,8 @@
 //                                 terminate or an error in one run stops them all)
 //   run belongObj("id"){ ... }  (0.10.2) binds only this run to the object — runs from the start for each object with that id, on its own · cannot be detached (stops when removed, restarts when re-created)
 //                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
+//   run belongObj("id") isCloned { ... }   a run only for clones made by dis.cloneObj · oje.cloneObj — starts on the clone each time "id" is cloned · never runs on the original · "&" · obj. inside = that clone
+//                                · also runs when a clone is cloned again · in a file bound with dis.BelongObj, run isCloned { ... } alone is enough · run belongObj without isCloned = original only
 //   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
 //   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
 //   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same
@@ -56,9 +59,16 @@
 //                           outside the editor's text area (press keys right after clicking Run)
 //                         · keys pressed with keyClick / keyPush and buttons bound with can.bindInput count too
 //                         · e.g. if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("button")  1 while that gamepad button is held, otherwise 0  (bit · in expressions · EXE · HTML · APK)
+//                         · buttons: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox positions · ls rs = clicking a stick)
+//                         · second pad = isPadInput("a", 2) (1 to 4 · the first if left out) · even a quick press stays 1 for at least 1 frame
+//                         · sticks jaw.pad.LX · LY · RX · RY (-1 to 1 · right and up are +) · triggers jaw.pad.LT · RT (0 to 1) · plugged in jaw.pad.on (bit) — values of the first pad
+//                         · e.g. obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · in HTML the browser shows a pad only after one of its buttons was pressed
 //   keyClick("key")       act as if the key was tapped (isKeyInput is 1 for 1 frame)
 //   keyPush("key")        act as if the key is held down (1 until keyRlse)
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
+//   padRumble(strength) for ms; shakes the first gamepad — strength 0 to 1 · 200 ms without for · 0 = stop · nothing happens on pads without rumble  e.g. jaw.padRumble(0.6) for 200;
 //   terminate()           end everything that is running (every run block too)
 //   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
 //   collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)
@@ -101,6 +111,7 @@
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                strings append with +=: s += "!"; · the old form (k = k + 1;) still works
+//   name++; · name--;            add 1 · subtract 1 (++name; · --name; too) — int · float variables · list items · matrix elements · obj.id.Xpos · only as its own statement (not print(i++);)
 //   "text %name% text"           %name% → the variable's value (%alias.var% works too, %% = a % sign)
 //   "Wild %dex[n]% appeared!"   %list[index]% · %matrix[row, col]% · %c[1][2]% too (an expression inside the brackets)
 //   "Wild " dex[n] " appeared!" a value written right before or after a string is joined (= "Wild " + dex[n] + " appeared!")
@@ -417,6 +428,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (variable position only = between Use and run) splits one core (100) among virtual cores 0, 1, 2 … — runs registered with run setVirtualCore(k) get turns by their share (runs take turns one at a time) · if the sum is below 100 the rest goes to unregistered runs (otherwise 5) · 0 = a tiny share (never stops) · [] = automatic · the engine (drawing) always goes first · automatic share: while frames are late, terrain baking does not borrow worker threads (with 2 cores or fewer it works half the time) · HTML: does nothing
 //                                   · a client can send its jaw.nowUtc to the server so times are stamped in that person's zone
 //   read fresh every time · works inside strings too: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("text");          shows a system notification now (Windows bottom right · phone notification bar · browser notification · visible even when the window is covered · the game does not stop)
+//   jaw.setAlert("text") for ms;   notifies after that time — EXE · APK: even after the app is closed (e.g. for 3600000 = in one hour) · HTML: only while the page is open
+//                                  phones and browsers ask for permission once · if the browser cannot show it, a bar appears on the page for a moment · up to 10 per second · with the app closed a phone may be a few minutes late (battery saving) · on Linux · macOS logging out cancels it
+//   jaw.clearAlert();              cancels every scheduled notification (an app that schedules on every start should call this first)
+//   jaw.getInputPermit();                  asks the person for permission to control the mouse · keyboard of the computer (once per start · refusing is the default) · granted? = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         presses and releases in the written order · jaw.compHold("shift"); keeps down · jaw.compReleaseKey("shift"); lets go (everything is released when the program ends)
+//                                          · keys: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · arrows up down left right · home · end · pageup · pagedown · mouse: lmb · rmb · mmb · scroll (down) · scrollup
+//                                          · together: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   moves the cursor to a screen position (pixels · top left of the main screen is 0, 0) · this run waits during for (ms) · ease = a name ("linear" · "sin" · "sinleft" · "sinright") or a number 0 ~ 6 · both optional (moves at once)
+//                                          · EXE only (Windows · Linux X11 · Mac) · not in HTML · APK · Lite · an error without permission · on a Mac the Accessibility permission of the system is needed too
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     the clipboard text → a string variable (empty or unreadable → "" · HTML: the browser asks for permission · waits up to 10 s)
 //                                   · e.g. copy a Locmitt code to send it by messenger, then paste the code you got back
@@ -448,11 +469,16 @@
 //       parameters with defaults may be left out · *args = any number after · other .py files of the project via import
 //   Use python call py;   py.exec("code");   py.eval("expr") → value   py.set("name", v);   py.get("name") → value
 //   · a Python exception = an error on that JB line (ValueError: … (lib/calc.py:12)) · print goes to the log · CPython inside the runner (same process)
-//   · jdh run uses JDH's Python (sdk\python) · build exe puts Python into the EXE and unpacks it to <name>_data\python on first run (about +11 MB)
+//   · jdh run uses JDH's Python · build exe puts Python into the executable and unpacks it to <name>_data\python on first run (Windows about +23 MB · Linux about +23 MB · macOS about +41 MB for both CPUs) — players need no Python installed
 //   · Only modules go into the game (the Used files + project .py they import · package __init__.py) — server-side .py (server.py etc.) and unused .py stay out · names decided at run time (importlib · __import__) are not found
 //   · HTML · APK = Pyodide (CPython 3.13 for browsers) embedded in the game HTML (+about 7 MB · works offline · a few seconds of 「Python …」 at start) · not in Lite (check error)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(path) (project files · missing = FileNotFoundError) · jb.log(…) (log) · jb.call("alias.func", args…) (calls a func of a Used .jbl · its error = Python RuntimeError)
-//   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in EXE (Windows wheels)
+//   · pip packages = the lib/site/ folder (sys.path · pip install --target lib/site package) — goes into the game whole · pure-Python packages work everywhere · C extensions (numpy etc.) only in executables (wheels for the target OS · Python 3.13)
+//   Locking (only the reviewed state runs): after the review, run  jdh lock  in the project folder → creates jdh.lock (JDH version · Python version · packages and licences · a hash per file)
+//   · From then on jdh run · build · ▶ in Dev. refuse if any file, package or the JDH version differs · what changed = jdh verify · after another review = jdh lock · unlock = delete jdh.lock
+//   · A locked project cannot use py.exec · py.eval · js.exec · js.eval (code built from text cannot be reviewed) · Python servers run only on the Python inside JDH
+//   · It does not stop someone who can also edit jdh.lock → the reviewer keeps the hash shown by jdh lock and compares it with the one from jdh verify
+//   · Code files (.jb · .jbl · .py · .js …) in the <name>_data folder next to an EXE are ignored in every game (only saved data · images · settings are read)
 //
 // ── variable house · JS · running files in other languages (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            make shared buffer b the variable house (once) — var house int call hp = 100;  (inside run · int · float · bit · matrix[rows, cols])

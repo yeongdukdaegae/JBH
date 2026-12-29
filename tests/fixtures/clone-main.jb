@@ -1,0 +1,37 @@
+// 복제본에서만 도는 run (isCloned) · 복제본의 var private = 복제한 순간 원본의 값에서 시작해 따로 바뀜 · 잔상 (opx.setObjAfI)
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use optix call opx;
+run {
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "a", [50, 50], "#ffffff");
+    dis.setObject([0, 100], "f", [50, 50], "#ffffff");
+    opx.setObjAfI("a", true, 0.6, 0.4, 40);
+    jaw.wait(300);
+    dis.cloneObj("a", "b");
+    dis.cloneObj("f", "g");
+    jaw.wait(300);
+    dis.cloneObj("b", "c");
+    dis.removeObj("a");
+    jaw.wait(500);
+    opx.setObjAfI("b", false, 0, 1, 1);
+    print("clone ok");
+    jaw.terminate();
+}
+run belongObj("a") {
+    var private int call hp = 100;
+    var private string call bag = "x";
+    hp = hp - 30;
+    bag = bag + "y";
+    print("origin hp " + hp);
+}
+run belongObj("a") isCloned {
+    var private int call hp = 5;
+    var private string call bag = "";
+    var private int call own = 1;
+    print("clone hp " + hp + " bag " + bag + " own " + own);
+    hp = hp - 1;
+    own = own + 1;
+    bag = bag + "z";
+}

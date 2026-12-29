@@ -10,6 +10,7 @@
 //   (サウンド .wav · .mp3 · .ogg · .m4a も同じ方法で入れ、importFile で名前を付けて soundMaster で使う)
 //   (フォント .ttf も importFile で名前を付けて dis.setFont("名前") で使う)
 //   (3D モデル .obj · .gltf · .glb · .stl · .ply も importFile で名前を付けて oje.setModel で使う)
+//   (動画 .mp4 · .webm · .mov · .avi … も importFile で名前を付けて can.setVideoPlayer で使う · テクスチャには使えない)
 //   (zip でエクスポートすると画像も一緒に入る · ファイル一覧で押すとプレビュー)
 //
 // ── コマンド ───────────────────────────

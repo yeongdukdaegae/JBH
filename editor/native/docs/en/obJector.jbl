@@ -28,6 +28,18 @@
 //                                · front (id_1) = the side from which point 1 is bottom-left and point 2 top-right · textures sit upright on that side (upside down if point 1 is higher)
 //                                · different y = a standing panel (width = (x1, z1) → (x2, z2)) · same y = a lying panel · two [x, y] = the old form (on XY · Z is 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", color);   a standing panel with 3 or 4 corners (same form as dis.setObjPlg · on XY · two-sided)
+//   oje.setVideoPlayer([x, y, z], [width, height], "id", "intro", start ms, end ms, volume);   a video panel standing in 3D space — centre [x, y, z] · size [width, height] · front = +Z · visible from both sides · shows the video's own colours without light or shade (to make it take light: opx.setObjGlow("id", -1, true))
+//                                  · moves, turns and is clicked like any 3D object (rotateObj · setModelPos · jook …) · faces "id_1" front · "id_2" back
+//   oje.setVideoPlayer("tv_5", "intro", start ms, end ms, volume);   puts a video on one face of an object — e.g. the front of a cube "tv_5" · a model id ("tv") covers all faces
+//                                  · the face id is the video id: oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff, or ending with "off", takes off only the video and keeps the object
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", start ms, end ms, volume);   a video on the screen (UI) — same as can.setVideoPlayer · [w, h] may be left out
+//                                  · control and values are the same as can.: oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · the last value is "hold" (default) · "off" · "loop"
+//   oje.setObjHue("id", value);   turns the hue by an angle (120 = red → green) · with "set" the hue becomes that angle (0 red · 120 green · 240 blue)
+//   oje.setObjSat("id", value);   saturation — 1 = unchanged · 0 = greyscale · 0 ~ 4 · with "set" the saturation becomes that value (0 ~ 1)
+//   oje.setObjBright("id", value);   brightness (value) — 1 = unchanged · 0 = black · 0 ~ 4 · with "set" the brightness becomes that value (0 ~ 1)
+//   oje.setObjSat("id", value, "set");   mode = "mul" (default · always counted from the original colour, so 1 — or 0 for hue — brings it back) · "set" (to that value) · the three work together · plain colours, text, textures and videos all change · overlay and glow colours do not
+//   oje.setObjSat("id", 0) for 500;   fades to greyscale
+//     in 3D a model id = every face · a face id ("box_5") = that face only · not for terrain (Terra) or gas
 //   oje.setMesh([x, y, z], [size x, y, z], "id", vertices, faces, color);
 //                                your own shape — vertices = [[x, y, z], …] · faces = [[three or four numbers], …] (counterclockwise seen from outside · numbers from 1)
 //                                · one "id_k" per face · e.g. an octahedron
@@ -72,8 +84,37 @@
 //                                · one face "id_1" … per material of the .mtl (Kd = color · map_Kd = texture · put the image in the project too) · no materials = one "id_1"
 //                                · v · vt · f (polygons become triangles) · negative indices · vn is not read (flat shading per face) · size 1 = the file's own size
 //                                · glTF 2.0 (.gltf + .bin · images · data: · or one .glb): the scene's meshes as one model with their node transforms · one face per material (baseColorFactor = color · baseColorTexture = texture · embedded png · jpg too)
-//                                  triangles · strips · fans only (points · lines · skins · animations · morphs · Draco compression are not read)
+//                                  triangles · strips · fans only (points · lines · morphs · Draco compression are not read) · skins and animations: see "Bones · motions" below
 //                                · STL (binary · ASCII) · PLY (ascii · binary): one face "id_1" · STL = white · PLY vertex colors = their average · axes as in the file (turn Z-up files with setRotation)
+//
+// ── Bones · motions (glTF skins and animations) ──────────────────────────────
+//   a character that bends along its bones — oje.setModel on a .glb · .gltf file also reads its bones and motions (bent by the GPU in GL and HTML · by the CPU in the default renderer)
+//   oje.playModelAnim("id", "motion", repeat) for 200;
+//                                    · motion name "" = back to the rest pose
+//                                plays that motion — repeat 1 = keeps going · 0 = once, then holds the last pose · for 200; = blends over from the previous motion in 200 ms (without it: at once)
+//                                · the names are the ones in the file ("anim1" … when it has none) · a wrong name shows every name there is in the error
+//   oje.stopModelAnim("id");                   stops in the current pose
+//   oje.setModelAnimSpeed("id", speed);        speed — 1 = as is · 2 = double · 0 = paused · negative = backwards
+//   oje.setAnimLayer("id", "bone", "motion");
+//                                only from that bone down plays another motion, repeating (shoot while running) · motion "" = off · for 200; = blended (up to 4 per model)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                the sword follows the hand bone — its position and rotation before the call = the offset from the bone · detach with oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                turns a bone (the head …) toward that point, on top of the motion · up to 80 degrees · each call gives a new point · oje.setBoneLook("id", "Head"); = off (up to 4)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                moves the end of a bone chain (hand · foot) to that point (world) — the bones above bend with it (IK), on top of the motion · call again for a new target · out of reach = it only stretches that way
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                third value "id" = follows that 3D object · fourth = how many bones bend (2 if left out · 1 to 16) · for 200; = eases in over 200 ms
+//   oje.setBoneIK("id", "FootL");           off (for also works) · up to 8 per model
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                which way the knee · elbow bends (model axes) — left out: the way it bends in the current motion
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                keeps feet on the ground — follows Terra ground · caves · jook colliders and tilts the soles · the hips drop to the lower foot · third = height limit (ground further away is ignored) · oje.setFootIK("id"); = off (turn it off while jumping)
+//   oje.isIKReached("id", "FootL")         1 once setBoneIK (or kef type 5) reaches its target · 0 if it cannot (bit)
+//   obj.id.anim · obj.id.animEnd
+//                                name of the current motion (string · "" if none) · 1 once a play-once motion has finished (bit)
+//   · collision boxes and the shadows of opx.setRayTrace use the first pose · morph targets (facial shapes) are not read · cloneObj copies the pose too
+//   example: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── Moving ──────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           jump there
@@ -110,7 +151,14 @@
 //   oje.setRenderMode("range");                what to draw — "all" = everything (default) · "range" = only polygons within setRenderDistance of the eye · "watchable" = only polygons on screen (distance too)
 //   oje.setRenderDistance(100);                 draw distance (units · starts at 100 · 0 = no limit) — skip far things in wide or endless maps
 //   oje.setExRender(12);                       fade distance (3D) — beyond 12 units things fade into fog (background colour) and textures blur · beyond 24 (2×) nothing is drawn · 0 = off (default)
-//   oje.setAntiAliasing(true);                 anti-aliasing (3D) — smooths jagged edges (EXE = draws at 2× and shrinks · HTML · APK always on) · false = off (default)
+//   oje.setShader("shaders/gray.glsl");        redraws the 3D picture through a shader file of the project ("" = none · 2D · UI untouched · needs glm.setGL())
+//                                             · the file = vec3 shader(vec3 color, vec2 uv) { … }  — color = colour of the pixel · uv = 0 ~ 1 (bottom left is 0, 0)
+//                                             · available: screen(uv) colour elsewhere on the screen · size screen size (pixels) · time seconds passed · greyscale: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
+//   oje.setAntiAliasing(1);                    anti-aliasing (3D) — 0 = off (default) · 1 = edges only (light) · 2 = over time (gathers several frames; the smoothest, and thin lines flicker less)
+//                                1 and 2 differ with GPU drawing (glm.setGL) · default drawing: anything but 0 draws at 2× and shrinks · true · false still work
+//   oje.setFocus(8, 1);                        focus — things 8 away from the camera are sharp, nearer and farther ones blur · second = blur (0 = off · 1 = normal · larger = more)
+//   oje.setFocus("hero", 1);                   focuses on that 3D object (the focus follows it when it moves) · GPU drawing · EXE · HTML
+//   oje.setMotionBlur(0.5);                    motion blur (0 to 1 · 0 = off) — the camera and moving 3D objects (the eight largest on screen) smear along their path · GPU drawing · EXE · HTML
 //   oje.setParticle([x, y, z], "texture id", [size x, size y, size z], gravity bit, collider bit, count, force, "#colour");   3D particles — small camera-facing cards (sparks · dust · steam · they do not collide with the floor)
 //   oje.setFog([x, y, z] or "object id", [dx, dy, dz], spread angle, "#color", radius, density, emit interval ms, life ms, "fog id");   point fog — keeps puffing fog blobs from that spot (chimney smoke · steam · dry ice · morning mist)
 //     · [dx, dy, dz] = puff direction (length = speed in units/s · [0, 0, 0] = stays) · spread angle 0 – 360 degrees (360 = all around) · radius = blob size (grows up to 1.4×) · density 0 – 1

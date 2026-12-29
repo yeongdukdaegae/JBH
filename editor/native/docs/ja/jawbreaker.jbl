@@ -22,6 +22,7 @@
 //                                · 宣言時に値は入れられない → run の中で 名前 = 値;
 //                                · 他のファイルでも同じ宣言を書けば同じ変数 (型は同じであること)
 //   var private 型 call 名前 = 値;   run の中だけ · obj.id.名前 で読めない (帰属したオブジェクトのコードの隠し変数)
+//                                · 複製では複製した瞬間の元の値から始まり、その後は別々に変わる (var private のみ · ほかの変数は初期値から)
 //                                · その run で一度だけ宣言 — ループ · goTo でこの行が再実行されるとエラー
 //   run{ ... }                   実行するコードは run の中に! 複数書くとすべて同時に実行
 //   run setCore(n){ ... }        この run を n 番コア (0 から) に固定して実行 — PC のコア外ならログを残して自動割り当て · HTML · Lite は固定しない (普通の run)
@@ -33,6 +34,8 @@
 //                                 1 つの run で terminate/エラーが起きると全部止まる)
 //   run belongObj("id"){ ... }  (0.10.2) この run だけをオブジェクトに帰属 — その id のオブジェクトができるたびにそのオブジェクト基準で最初から別々に実行 · 外せない (消すと止まり、作り直すと最初から)
 //                                · そのファイルの最上位 var · この run の var はオブジェクトごとに別 (obj.id.変数) · ほかの run は最初に一度 · dis.BelongObj (ファイル全体の帰属) とは併用不可 · run id = 名前.オブジェクトid
+//   run belongObj("id") isCloned { ... }   dis.cloneObj · oje.cloneObj で作った複製だけで動く run — "id" を複製するたびにその複製を基準に実行 · 元では動かない · 中の "&" · obj. = その複製
+//                                · 複製をさらに複製しても動く · dis.BelongObj で帰属したファイルでは run isCloned { ... } だけでよい · isCloned のない run belongObj は元だけ
 //   修飾子は run と { の間に順不同で複数: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同じものを二度 · setCore と setMultiCore の併用 = エラー
 //   クラス (実行者) (0.10.4) — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · 部品 run の束
 //   run belongClass("ai", "hp"){ ... }   この run をクラスの部品に (複数クラス可) · 最初は動かない · run 内の先頭 jaw.belongToClass("ai"); も同じ
@@ -56,9 +59,16 @@
 //                           エディタ (入力欄) の外で押したキーだけ (実行ボタンを押した後すぐにキーを押せばよい)
 //                         · keyClick / keyPush で押したキー · can.bindInput でキーに結んだボタンも 1
 //                         · 例: if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("ボタン")  ゲームパッドのそのボタンを押していれば 1、そうでなければ 0  (bit · 式の中で · EXE · HTML · APK)
+//                         · ボタン: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox の位置 · ls rs = スティックの押し込み)
+//                         · 2 台目 = isPadInput("a", 2) (1 ~ 4 · 省くと 1 台目) · 短く押しても最低 1 フレームは 1
+//                         · スティック jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 右と上が +) · トリガー jaw.pad.LT · RT (0 ~ 1) · 接続 jaw.pad.on (bit) — 1 台目の値
+//                         · 例: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · HTML ではブラウザの決まりにより、パッドのボタンを一度押すまで接続として見えない
 //   keyClick("キー")      そのキーを軽く押したように (1 フレームの間 isKeyInput が 1)
 //   keyPush("キー")       そのキーを押したままにしたように (keyRlse するまで 1)
 //   keyRlse("キー")       keyPush · keyClick で押したキーを離す (実際のキーは指を離さないと 0 にならない)
+//   padRumble(強さ) for ms; 1 台目のゲームパッドを振動させる — 強さ 0 ~ 1 · for を省くと 200ms · 0 = 停止 · 振動のないパッドでは何も起きない  例: jaw.padRumble(0.6) for 200;
 //   terminate()           実行中の処理をすべて終了 (同時に実行中の run もすべて)
 //   terminateThis()       この run{ } だけを終了 (関数の中から呼んでも · 他の run · 画面は続く)
 //   collectGarbage()      今すぐ整理: 消したオブジェクト · 画面外オブジェクトの描画キャッシュ · ソフトボディの描画コピーを解放し、余ったメモリを OS に返す (次の描画の直前 · 必要ならその時また作る)
@@ -101,6 +111,7 @@
 //   名前 += 値;                  複合代入 (0.10.0b) — 名前 = 名前 + 値; と同じ · -= *= /= も
 //                                リストの項目 · 行列の成分 · obj.id.Xpos も: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                文字列は += でつなぐ: s += "!"; · 元の形 (k = k + 1;) もそのまま
+//   名前++; · 名前--;            1 を足す · 1 を引く (++名前; · --名前; も) — int · float の変数 · リストの項目 · 行列の成分 · obj.id.Xpos · 単独の文としてのみ (print(i++); は不可)
 //   "文 %名前% 文"               %変数名% → 変数の値 (%エイリアス.変数% も可、%% = % の文字)
 //   "Wild %dex[n]% appeared!"   %リスト[インデックス]% · %行列[行, 列]% · %c[1][2]% も (角括弧の中は式)
 //   "Wild " dex[n] " appeared!" 文字列のすぐ前後に値を並べて書くと連結する (= "Wild " + dex[n] + " appeared!")
@@ -416,6 +427,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (変数の位置 = Use と run の間のみ) コア 1 つ (100) を仮想コア 0, 1, 2 … に分ける — run setVirtualCore(k) で登録した run が割合どおりに順番を受ける (run 同士は一度に一つずつ動くため) · 合計が 100 未満なら残り = 登録していない run (なければ 5) · 0 = ごく小さな割合 (止まらない) · [] = 自動 · エンジン (描画) は常に先 · 自動の割合: 画面が遅れている間、地形の焼き込みはワーカースレッドを借りない (コア 2 個以下なら半分だけ働く) · HTML は何もしない
 //                                   · クライアントの jaw.nowUtc をサーバーに送り、その人の時刻で記録することも可能
 //   読むたびに新しい値 · 文字列の中でも: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("文字");          OS の通知を今すぐ出す (Windows 右下 · スマホの通知 · ブラウザー通知 · ウィンドウが隠れていても見える · ゲームは止まらない)
+//   jaw.setAlert("文字") for ms;   その時間の後に通知 — EXE · APK はアプリを閉じても鳴る (例: for 3600000 = 1 時間後) · HTML はページが開いている間だけ
+//                                  スマホ · ブラウザーは最初に一度許可を求める · ブラウザーが出せないときは画面の上に少しの間表示 · 1 秒に 10 個まで · アプリを閉じているとスマホは省電力のため数分遅れることがある · Linux · Mac はログアウトすると予約が消える
+//   jaw.clearAlert();              予約した通知をすべて消す (起動のたびに予約するアプリは最初に呼ぶ)
+//   jaw.getInputPermit();                  コンピューターのマウス · キーボードを操作する許可を人に求める (起動ごとに一度 · 既定は拒否) · 許可されたか = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         書いた順に押して離す · jaw.compHold("shift"); 押し続ける · jaw.compReleaseKey("shift"); 離す (プログラムが終わると全部離す)
+//                                          · キー: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 矢印 up down left right · home · end · pageup · pagedown · マウス: lmb · rmb · mmb · scroll (下へ) · scrollup
+//                                          · 同時押し: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   カーソルを画面の位置 (画素 · 主画面の左上が 0, 0) へ · for (ms) の間この run が待つ · ease = 名前 ("linear" · "sin" · "sinleft" · "sinright") か番号 0 ~ 6 · どちらも省略可 (すぐ移動)
+//                                          · EXE (Windows · Linux X11 · Mac) だけ · HTML · APK · Lite は不可 · 許可なしで呼ぶとエラー · Mac はシステム設定のアクセシビリティ権限も必要
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     クリップボードの文字 → string 変数 (なければ・読めなければ "" · HTML はブラウザーが許可を求める · 10 秒まで待つ)
 //                                   · 例) Locmitt のコードをコピーしてメッセンジャーで送り、受け取ったコードを貼り付ける
@@ -447,11 +468,16 @@
 //       既定値のある引数は省略可 · *args = 後ろにいくつでも · プロジェクトの他の .py は import で
 //   Use python call py;   py.exec("コード");   py.eval("式") → 値   py.set("名前", 値);   py.get("名前") → 値
 //   · Python の例外 = その JB 行のエラー (ValueError: … (lib/calc.py:12)) · print はログへ · 実行器内の CPython (同じプロセス)
-//   · jdh run は JDH の Python (sdk\python) · build exe は Python を EXE に入れ、初回実行時に <名前>_data\python へ展開 (約 +11 MB)
+//   · jdh run は JDH の Python · build exe は Python を実行ファイルに入れ、初回実行時に <名前>_data\python へ展開 (Windows 約 +23 MB · Linux 約 +23 MB · Mac 約 +41 MB = 2 つの CPU 分) — 受け取る人は Python を入れなくてよい
 //   · ゲームに入る .py = モジュールだけ (Use したファイル + それが import するプロジェクトの .py · パッケージの __init__.py) — サーバー側の .py (server.py など) · 使わない .py は入れない · importlib · __import__ のように実行時に決まる名前は見つけられない
 //   · HTML · APK = Pyodide (ブラウザ用 CPython 3.13) をゲーム HTML にそのまま入れる (+約 7 MB · オフライン · 最初の数秒 「Python …」) · Lite では不可 (チェックエラー)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(パス) (プロジェクトのファイル · 無ければ FileNotFoundError) · jb.log(…) (ログ) · jb.call("別名.関数", 引数…) (Use した .jbl の func を呼ぶ · その関数のエラー = Python の RuntimeError)
-//   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は EXE (Windows 用ホイール) のみ
+//   · pip パッケージ = lib/site/ フォルダ (sys.path · pip install --target lib/site パッケージ) — 丸ごとゲームに入る · 純 Python パッケージはどこでも · C 拡張 (numpy など) は実行ファイルのみ (書き出す OS 用のホイール · Python 3.13)
+//   ロック (確認済みの状態だけを実行): 確認が終わったらプロジェクトフォルダーで  jdh lock  → jdh.lock ができる (JDH の版 · Python の版 · パッケージとライセンス · ファイルごとのハッシュ)
+//   · 以後ファイル · パッケージ · JDH の版が一つでも違うと jdh run · build · Dev. の ▶ が拒否 · 何が変わったか = jdh verify · 再確認したら jdh lock · 解除 = jdh.lock を削除
+//   · ロックしたプロジェクトでは py.exec · py.eval · js.exec · js.eval を使えない (文字列から作ったコードは確認できない) · Python サーバーは JDH 内蔵の Python だけで動く
+//   · jdh.lock も書き換えられる人は防げない → jdh lock が示すハッシュを確認者が別に控え、jdh verify のハッシュと比べる
+//   · EXE の横の <名前>_data フォルダーのコードファイル (.jb · .jbl · .py · .js …) はすべてのゲームで使わない (保存データ · 画像 · 設定だけ読む)
 //
 // ── 変数の家 · JS · 他の言語のファイルを実行 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            共有バッファ b を変数の家に (一度だけ) — var house int call hp = 100;  (run の中 · int · float · bit · matrix[行, 列])

@@ -6,11 +6,11 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->parent = old->parent; o->hasCol = old->hasCol; memcpy(o->colOff, old->colOff, sizeof o->colOff); memcpy(o->colSize, old->colSize, sizeof o->colSize); o->colE = old->colE; o->colGrav = old->colGrav;
         o->anchored = old->anchored; o->hasTrig = old->hasTrig; memcpy(o->trigOff, old->trigOff, sizeof o->trigOff); memcpy(o->trigSize, old->trigSize, sizeof o->trigSize); o->trigHold = old->trigHold;
         o->isTrig = old->isTrig; o->trigId = old->trigId; o->insts = old->insts; o->ninsts = old->ninsts; o->layer = old->layer; o->hasLayer = old->hasLayer;
-        o->tags = old->tags; o->ntags = old->ntags; o->alpha = old->alpha; o->hasOv = old->hasOv; memcpy(o->ovColor, old->ovColor, 8); o->ovA = old->ovA;
+        o->tags = old->tags; o->ntags = old->ntags; o->alpha = old->alpha; o->hasOv = old->hasOv; memcpy(o->ovColor, old->ovColor, 8); o->ovA = old->ovA; caCopy(o, old);
         o->hasGlow = old->hasGlow; memcpy(o->glowColor, old->glowColor, 8); o->glowS = old->glowS; o->off = old->off;
         o->scenes = old->scenes; o->nscenes = old->nscenes; o->hasScenes = old->hasScenes; o->hasTex = old->hasTex; o->tex = old->tex; o->texRot = old->texRot; o->angle = old->angle;
         o->colN = old->colN; o->colWith = old->colWith; o->hits = old->hits; old->hits = NULL; o->an = old->an; if (o->an) { animObjDel(old); animObjAdd(o); } old->an = NULL;
-        o->ui = old->ui; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
+        o->ui = old->ui; o->hasPiv = old->hasPiv; o->piv[0] = old->piv[0]; o->piv[1] = old->piv[1]; o->hasNud = old->hasNud; o->nud[0] = old->nud[0]; o->nud[1] = old->nud[1]; o->btn = old->btn; o->btnSeen = old->btnSeen; o->relSeen = old->relSeen; o->bst = old->bst;
         o->cam = old->cam; o->zoom = old->zoom; o->follow = old->follow; o->spk = old->spk; o->rAny = old->rAny;
         if (!o->soft) { o->soft = old->soft; old->soft = NULL; softBox(o); } if (o->soft) softAny = 1;
         shiftKids(o->id, o->pos[0] - old->pos[0], o->pos[1] - old->pos[1], NULL);
@@ -65,13 +65,21 @@ static void startInst(Obj *o, Inst *in) {
     Module *m = task_by_path(in->path); int rb = 0; for (int i = 0; i < m->ast.n; i++) if (m->ast.v[i]->k == N_RUN && m->ast.v[i]->str && *m->ast.v[i]->str) rb = 1;
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN || (r->str && !*r->str)) continue;   /* run belongClass = 클래스가 생길 때만 */
-        if (rb && (!r->str || strcmp(r->str, o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
+        if (r->clo && !o->clo) continue;   /* run isCloned = 복제본에서만 */
+        if (rb && (!r->str || strcmp(r->str, r->clo ? o->clo : o->id))) continue;   /* run belongObj 가 있는 파일: 그 오브젝트의 run 만 (나머지 run 은 처음에 한 번) */
         Env *renv = rt_run_env(in->env, r, m); env_add_run(in->env, renv);
         IR *a = jb_alloc(sizeof *a); a->body = &r->body; a->env = renv;
         const char *prev = C.selfNow;
         rt_spawn_now(instRun, a);
         C.selfNow = prev;
     }
+}
+static void privSeed(Inst *in, const Inst *si) {   /* 복제: 원본의 var private 지금 값을 새 Inst 에 적어 둠 — 선언이 실행될 때 처음 값 대신 씀 (그 뒤로는 따로) */
+    for (int r = 0; r < si->env->nrun; r++) { Env *e = si->env->runEnvs[r]; const Tk *t = e->tk;
+        for (int q = 0; q < e->n; q++) { Slot *s = e->s[q]; if (!s || !s->priv || s->v.k == V_FN) continue;
+            Node *d = NULL; for (int k = 0; t && k < t->nprivDone; k++) if (t->privDone[k]->name == s->name) d = t->privDone[k];
+            in->tk->seed = jb_realloc(in->tk->seed, sizeof(PrivSeed) * (in->tk->nseed + 1));
+            in->tk->seed[in->tk->nseed++] = (PrivSeed){d, s->name, s->ty, {s->dims[0], s->dims[1]}, v_copy(s->v)}; } }
 }
 static int spawnDepth;
 static void born(Obj *o, Node *n) {
@@ -329,6 +337,7 @@ void gfx_eassign_obj(Node *target, Env *env, int k, double v, double old) {
     if (target->key == K_VEL) physKick(o);
     else { if (target->key == K_POS) shiftKids(o->id, k == 0 ? v - old : 0, k == 1 ? v - old : 0, NULL); redraw(); }
 }
+static const char *skAnimName(Obj *o); static int skAnimEnd(Obj *o);
 static Value gfxValue0(Node *e, Env *env) {
     switch (e->k) {
     case N_OBJPROP: {
@@ -342,6 +351,7 @@ static Value gfxValue0(Node *e, Env *env) {
         case K_WPC: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); Soft *sf = o->soft; int k = !sf ? 0 : sf->comp ? sf->ncomp : 1; if (sf && sf->comp && sf->cgone) for (int c = 0; c < sf->ncomp; c++) k -= sf->cgone[c]; return v_num(k); }   /* wak.obj.id.pieces — 남은 조각 수 (사라진 조각은 빼고 · 말랑하지 않으면 0 · 하나면 1) */
         case K_WDF: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(o->soft && o->soft->deform); }   /* wak.obj.id.deformable */
         case K_WSQ: case K_WSB: { if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return v_num(!o->soft ? 0 : e->key == K_WSQ ? o->soft->squash : o->soft->sb != NULL || o->soft->want); }   /* wak.obj.id.squashable · softBody */
+        case K_ANIM: case K_ANIMEND: if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, e); return e->key == K_ANIM ? v_str(skAnimName(o)) : v_num(skAnimEnd(o));   /* 뼈 동작 이름 · 끝났는지 */
         case K_ANIFR: return v_num(o->an ? o->an->k + 1 : -1);
         case K_ISCOL: if (o->kind == OK_M3D && o->m3) return v_num(o->m3->body && o->m3->bcolN == boxN ? 1 : 0); return v_num(o->hasCol && o->colN && o->colN >= physF0 ? 1 : 0);   /* 지난 화면 프레임부터 지금까지의 걸음 어디서든 */
         case K_COLID: if (o->kind == OK_M3D && o->m3) return v_str(o->m3->body && o->m3->bcolWith ? o->m3->bcolWith : ""); return v_str(o->hasCol && o->colWith ? o->colWith : "");
@@ -461,6 +471,7 @@ int gfx_oassign(Node *s, Env *env) {
         if (o->kind != OK_M3D) RT(s, "'%s' 은(는) 3D 모델이 아니라 angle.X · Y · Z 가 없습니다 (oje.setCube 등으로 만든 것만)", o->id);
         double d = v.k == V_NUM ? v.u.n : 0; v_free(&v); if (!isfinite(d)) RT(s, "각도가 수가 아닙니다"); o->m3->rot[tg->key - K_ROTX] = d; redraw(); return S_OK;
     }
+    if (tg->key == K_ANIM || tg->key == K_ANIMEND) { v_free(&v); RT(s, "anim · animEnd 는 읽기 전용입니다"); }
     if (tg->key == K_WPC) { v_free(&v); RT(s, "pieces 는 읽기 전용입니다"); }
     if (tg->key == K_WDF) { int on = v.k == V_NUM && v.u.n != 0; v_free(&v); wakDeform(o, on, s); return S_OK; }   /* wak.obj.id.deformable = bit; */
     if (tg->key == K_WSQ || tg->key == K_WSB) { int on = v.k == V_NUM && v.u.n != 0; v_free(&v); wakSet(o, on, tg->key == K_WSQ, s); return S_OK; }   /* wak.obj.id.squashable = bit; · softBody = bit; */
@@ -577,8 +588,8 @@ static const char *sndPath(const char *fid, Node *n) {
 
 /* ---------- id 인자 ("<태그>" · "" = 자기 자신) ---------- */
 static int tagArg(const char *name) {   /* TAG_ARG — id 가 몇 번째 값인지 (-1 = 없음) */
-    static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"moveEase",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
-        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjFan",1},{"setFanAngle",0},{"setFanPivot",0},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
+    static const struct { const char *n; int k; } T_[] = {{"setTextNudge",0},{"setObjNudge",0},{"setObjPivot",0},{"setObject",1},{"setText",2},{"setObjScale",0},{"setObjPos",0},{"moveObj",0},{"moveEase",0},{"nudgeObj",0},{"removeObj",0},{"escParent",0},{"splitParent",0},
+        {"setObjLayer",0},{"ascendObjLayer",0},{"tagObj",0},{"getVar",0},{"setObjCyl",1},{"setObjFan",1},{"setFanAngle",0},{"setFanPivot",0},{"setObjAlpha",0},{"setObjColor",0},{"setObjOverlay",0},{"setObjHue",0},{"setObjSat",0},{"setObjBright",0},{"setGlow",0},{"rotateObj",0},{"setObjTexture",0},{"wearTexture",0},{"rotateTexture",0},{"setModelPos",0},{"moveModel",0},{"rotateModel",0},{"setRotation",0},{"setModelScale",0},{"applyAnime",0},{"runAnime",0},{"breakAnime",0},
         {"setTxtContent",0},{"disableObj",0},{"enableObj",0},{"setObjRenderable",0},{"setObjRenderableOut",0},{"setExistableScene",1},{"setasButton",0},{"setUi",0},{"bindInput",0},{"setLink",0},{"setVelocity",0},{"setVelocityX",0},{"setVelocityY",0},{"setAnchor",0},{"setCollider",2},{"setColider",2},{"setTrigger",2},{"setObjMaterialAs",0},{"setCenter",0},{"setMassCenter",0},{"setMass",0},{"push",0},{"setSpin",0},{NULL,0}};
     for (int i = 0; T_[i].n; i++) if (!strcmp(T_[i].n, name)) return T_[i].k;
     return -1;

@@ -7,7 +7,7 @@ JDH for macOS (macOS 11+ · Apple silicon + Intel)
 게임 내보내기:  jdh build exe <프로젝트> --target mac   (universal .app · --target mac-arm64 / mac-x64 = 한쪽만 · -o 이름.zip 이면 zip)
   내보낸 .app 은 ad-hoc 서명입니다. 받는 사람도 위와 같이 한 번 "그래도 열기" 를 눌러야 합니다.
 https · wss: Homebrew OpenSSL 이 있으면 씁니다 (brew install openssl@3).
-Python 하위 언어: python.org 설치본 또는 Homebrew python 을 찾습니다 (JDH_PYLIB 로 직접 지정 가능).
+Python 하위 언어: JDH 에 든 파이썬을 쓰고, 만든 게임에도 같이 넣습니다 (따로 깔 것 없음).
 Locmitt 코드 교환 (WebRTC) 은 맥에서 아직 쓸 수 없습니다.
 
 [English]
@@ -17,7 +17,7 @@ If macOS says the developer cannot be verified: System Settings › Privacy & Se
 Export a game:  jdh build exe <project> --target mac   (universal .app · mac-arm64 / mac-x64 = one slice · -o name.zip for a zip)
   Exported apps are ad-hoc signed; whoever receives one must also choose "Open Anyway" once.
 https · wss use Homebrew OpenSSL if present (brew install openssl@3).
-Python sub-language: python.org or Homebrew Python is found automatically (or set JDH_PYLIB).
+Python sub-language: uses the Python bundled with JDH and puts it into the games you build (nothing to install).
 Locmitt code exchange (WebRTC) is not available on macOS yet.
 
 [日本語]

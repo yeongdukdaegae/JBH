@@ -1,9 +1,9 @@
 /* Recorder — Emulator 하위 공식 플러그인
  *
- *   도구 막대의 ⏺ 단추 → 녹화 메뉴: 매크로 (Emulator 매크로 1 ~ 5 · 없음) · 해상도 · 화질 · fps · 저장 위치 · ● 녹화 / ■ 중지
+ *   도구 막대의 ⏺ 단추 → 녹화 메뉴: 매크로 (Emulator 매크로 1 ~ 5 · 없음) · 해상도 · 화질 · fps · 저장 위치 · 소리 녹음 (켜고 끔) · ● 녹화 / ■ 중지
  *   녹화 = 화면에 보이지 않는 녹화 (렌더리스): jdh run <프로젝트> --hide --mute --record 파일 …
  *     실행기가 게임 시계를 프레임마다 정확히 넘기며 (rec.c · 걸음 시계) 그린 그림을 바로 영상 파일로 — 실제 시간보다 빠르거나 느려도 영상은 정확한 fps
- *     Windows = MP4 (H.264 · Media Foundation) · 리눅스 = AVI (MJPEG) · 소리는 녹화하지 않음
+ *     Windows = MP4 (H.264 · Media Foundation) · 리눅스 = AVI (MJPEG) · 게임 소리도 함께 담음 (MP4 = AAC · AVI = PCM)
  *   ■ 중지 = 멈춤 파일을 만듦 → 실행기가 마지막 프레임까지 써서 파일을 닫음 (10 초 안에 안 끝나면 끊음)
  *   설정은 프로젝트마다 <프로젝트>/emulator/recorder.json · 매크로는 Emulator 의 것 (emulator_macro_keys 로 받아 옴)
  *   OS 공통 칸 (u* · 0.10.1 / 0.10.2) 만 씀 → 같은 소스가 Windows (recorder.dll) · 리눅스 (recorder.so)
@@ -30,7 +30,7 @@ static const int FPS[] = {24, 30, 60, 120};
 #define NFPS 4
 
 /* 설정 (프로젝트마다) */
-static int MAC, RES, Q = 1, FPSI = 2; static char OUTP[PN];
+static int MAC, RES, Q = 1, FPSI = 2, SND = 1; static char OUTP[PN];
 /* 녹화 상태 */
 static int SPAWN, STOPT, TIMER, STOPPED; static long long STOP_AT; static char STOPF[PN], STATF[PN], MACF[PN], CUR[PN];
 static int FRAMES, STARTEDREC, EARLY; static double GAMEMS;
@@ -74,20 +74,20 @@ static void jStr(const char *s, const char *k, char *o, int cap) {
     o[n] = 0;
 }
 static void cfgLoad(void) {
-    MAC = 0; RES = 0; Q = 1; FPSI = 2; OUTP[0] = 0;
+    MAC = 0; RES = 0; Q = 1; FPSI = 2; SND = 1; OUTP[0] = 0;
     if (!*proj()) return; char p[PN]; cfgPath(p); char *s = readAll(p); if (!s) return;
     MAC = jInt(s, "macro", 0); if (MAC < 0 || MAC > NMAC) MAC = 0;
     int w = jInt(s, "width", 0), h = jInt(s, "height", 0); RES = 0; for (int i = 0; i < NRES; i++) if (RESW[i] == w && RESH[i] == h) RES = i;
     int k = jInt(s, "kbps", KBPS[1]); Q = 1; for (int i = 0; i < NQ; i++) if (KBPS[i] == k) Q = i;
     int f = jInt(s, "fps", 60); FPSI = 2; for (int i = 0; i < NFPS; i++) if (FPS[i] == f) FPSI = i;
-    jStr(s, "output", OUTP, PN); free(s);
+    SND = jInt(s, "sound", 1) != 0; jStr(s, "output", OUTP, PN); free(s);
 }
 static void jEsc(FILE *f, const char *s) { fputc('"', f); for (; *s; s++) { if (*s == '"' || *s == '\\') fputc('\\', f); fputc(*s, f); } fputc('"', f); }
 static void cfgSave(void) {
     if (!*proj()) return; char d[PN]; snprintf(d, PN, "%s" SEP "emulator", proj()); umkdir(d);
     char p[PN]; cfgPath(p); FILE *f = uopen(p, "wb"); if (!f) return;
-    fprintf(f, "{\n  \"format\": \"jdh-recorder\",\n  \"version\": 1,\n  \"macro\": %d,\n  \"width\": %d,\n  \"height\": %d,\n  \"kbps\": %d,\n  \"fps\": %d,\n  \"output\": ",
-            MAC, RESW[RES], RESH[RES], KBPS[Q], FPS[FPSI]);
+    fprintf(f, "{\n  \"format\": \"jdh-recorder\",\n  \"version\": 1,\n  \"macro\": %d,\n  \"width\": %d,\n  \"height\": %d,\n  \"kbps\": %d,\n  \"fps\": %d,\n  \"sound\": %d,\n  \"output\": ",
+            MAC, RESW[RES], RESH[RES], KBPS[Q], FPS[FPSI], SND);
     jEsc(f, OUTP); fprintf(f, "\n}\n"); fclose(f);
 }
 
@@ -193,6 +193,7 @@ static void start(void) {
     if (*size) { av[n++] = "--size"; av[n++] = size; }
     av[n++] = "--record"; av[n++] = CUR; av[n++] = "--rec-fps"; av[n++] = fps; av[n++] = "--rec-kbps"; av[n++] = kb;
     if (haveMac) { av[n++] = "--rec-macro"; av[n++] = MACF; }
+    if (!SND) { av[n++] = "--rec-sound"; av[n++] = "0"; }
     av[n++] = "--rec-stop"; av[n++] = STOPF; av[n++] = "--rec-status"; av[n++] = STATF; av[n] = NULL;
     FRAMES = 0; GAMEMS = 0; STOPPED = 0; STARTEDREC = 0; EARLY = 0;
     SPAWN = H->uSpawn(av, proj(), done, NULL);
@@ -215,7 +216,7 @@ static void pickOut(const char *p, void *ud) {
 }
 static void mainPick(int i, void *ud) {
     /* 한 메뉴 · 하위 메뉴는 옆에 붙어 펼침 (줄 앞 탭) — 번호 = 고를 수 있는 줄 순서:
-     * 0 녹화 · 매크로 (NMAC+1) · 해상도 (NRES) · 화질 (NQ) · fps (NFPS) · 저장 위치 · 기본 위치로 */
+     * 0 녹화 · 매크로 (NMAC+1) · 해상도 (NRES) · 화질 (NQ) · fps (NFPS) · 저장 위치 · 기본 위치로 · 소리 (켜고 끔) */
     (void)ud; if (i < 0) return;
     if (i == 0) { if (SPAWN) stop(); else start(); return; }
     i--; if (i <= NMAC) { MAC = i; cfgSave(); return; }
@@ -231,6 +232,7 @@ static void mainPick(int i, void *ud) {
 #endif
                          pickOut, NULL);
     else if (i == 1) { OUTP[0] = 0; cfgSave(); }
+    else if (i == 2) { SND = !SND; cfgSave(); }
 }
 static void onButton(void *ud) {
     (void)ud; cfgLoad();
@@ -249,6 +251,7 @@ static void onButton(void *ud) {
     ADD("-");
     snprintf(t, sizeof t, "%s: %s", T("OUTPUT"), *OUTP ? OUTP : T("OUT_DEF")); ADD(t);
     ADD(T("OUT_RESET"));
+    ADD("-"); snprintf(t, sizeof t, "%s%s", SND ? "✓ " : "", T("SOUND")); ADD(t);
     #undef ADD
     H->uMenu(b, mainPick, NULL);
 }

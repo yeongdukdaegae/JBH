@@ -17,7 +17,7 @@ mk neuroncsv neuron-csv.jb; cp "$F/neuron-data.csv" "$F/neuron-query.csv" "$W/ne
 mk neuroncv neuron-cv.jb; cp "$F/neuron-data.csv" "$F/neuron-query.csv" "$W/neuroncv/"
 mk neuronreg neuron-reg.jb
 mk matrix matrix-main.jb
-mk comp comp-main.jb
+mk comp complex-main.jb
 mk eigen matrix-eigen.jb
 mk advmath advmath-main.jb
 mk quatro quatro-main.jb

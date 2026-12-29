@@ -68,6 +68,28 @@
 //   can.FocusedInput             id of the focused box (string · "" if none)
 //                                · HTML · APK: a hidden input is moved over the box so the device IME · on-screen keyboard is used (number = numeric keyboard)
 //
+// ── Video (0.10.10) ────────────────────
+//   mag.importFile("intro.mp4") save as ("intro");   name the file first (Magellan)
+//   can.setVideoPlayer([x, y], "id", "intro", startms, endms, volume);   plays that video on the screen — centre [x, y] · original pixel size
+//   can.setVideoPlayer([x, y], [w, h], "id", "intro", startms, endms, volume);   with size [w, h]
+//                                · plays only startms ~ endms (time inside the video · ms) · endms 0 = to the end · volume 0 ~ 255
+//                                · one more value at the end says what happens when it ends: "hold" stays on the last frame (default) · "off" disappears · "loop" repeats
+//                                  e.g. can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+//                                · works like other objects: dis.setObjPos · setObjScale · setObjAlpha · rotateObj · layers (in a 3D scene it is on the screen (UI) layer)
+//                                · stops while its scene is not shown and goes on when you come back · stops with the game when the game is paused
+//   can.videoOff("id");          stop and remove
+//   can.videoPause("id", bit);   1 = pause · 0 = go on
+//   can.videoSeek("id", ms);     jump to that time in the video (within startms ~ endms)
+//   can.videoVol("id", 0 ~ 255); volume
+//   can.videoLoop("id", bit);    1 = repeat · 0 = stop repeating (1 on a finished video starts it again)
+//   can.video.id.time            current time in ms (int) · can.video.id.length = full length in ms (int)
+//   can.video.id.done            1 when it has ended (bit) · also 1 after it disappeared by "off" or was removed
+//   also works as dis. and oje. (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = panel in 3D space · oje.setVideoPlayer("face id", "intro", …) = on a face
+//                                · files: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — for every platform use .mp4 with H.264 + AAC
+//                                · Windows: formats this PC can decode (Media Foundation) · HTML · APK: formats the browser can decode · Linux · macOS: the ffmpeg program must be installed
+//                                · .avi with MJPEG (the Recorder's AVI) is decoded directly on every platform
+//                                · HTML: the browser blocks sound before the first click — it plays silently and the sound turns on at the first press
+//
 // ── Scenes ─────────────────────────────
 //   can.setUpScene();            enable scenes (before any scene command!) — the current screen is the first scene (no name)
 //                                · objects that already exist belong to the first scene
@@ -92,6 +114,7 @@
 //   can.SceneName                the current scene's name (string · "" if it has no name)
 //   can.BelongScene("scene");    directly inside run{ } — like dis.BelongObj, binds this whole file to that scene
 //                                entering the scene runs this file's run{ } · leaving stops it (coming back starts over)
+//                                · a file that belongs to a scene is started by the engine (when the scene opens or goes into a box) — setup("file.jb") is not needed (calling it does not run it twice)
 //   · code bound to an object pauses while that object isn't in the current scene or is disabled, then continues
 //   · e.g. can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

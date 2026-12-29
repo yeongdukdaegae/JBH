@@ -49,7 +49,7 @@
 <pre class="code"><code>  · Depth buffer — objects that go into each other · overlapping faces are drawn front-<span class="k">to</span>-back per pixel (the original drawing sorts whole triangles, far ones first)
   · Perspective-correct textures — textures do <span class="k">not</span> bend even without splitting triangles (fewer triangles)
   · 2D (UI · text) <span class="k">and</span> SteamFunk gas are drawn <span class="k">as</span> before
-  · <span class="a">oje</span>.<span class="f">setAntiAliasing</span> is <span class="k">not</span> used with GPU drawing yet</code></pre>
+  · <span class="a">oje</span>.<span class="f">setAntiAliasing</span>(<span class="n">1</span> · <span class="n">2</span>) · setFocus · setMotionBlur · <span class="a">opx</span>.<span class="f">setGodRay</span> are screen effects of GPU drawing</code></pre>
 <h2 id="pcs-that-cannot">PCs that cannot</h2>
 <pre class="code"><code>  If OpenGL <span class="n">3.3</span> is <span class="k">not</span> available <span class="k">or</span> the GPU window cannot be made, the game runs with the original drawing (no error · the reason goes <span class="k">to</span> --log).
   HTML · APK (jdh build html · apk) draw 3D on the GPU with WebGL2 (browsers without WebGL2 keep the original drawing). JawBreaker Lite keeps the original drawing (<span class="a">glm</span>.<span class="f">setGL</span> is ignored).

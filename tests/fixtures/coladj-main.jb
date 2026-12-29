@@ -1,0 +1,39 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+// 오브젝트의 색조 · 채도 · 명도 (setObjHue · setObjSat · setObjBright) — 바뀐 색은 SVG 로 저장해 확인
+run {
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "root", [10, 10], "#cc5533");
+    dis.setObject([0, 0], "hue", [10, 10], "#ff0000");
+    dis.setObjHue("hue", 120);
+    dis.setObject([0, 0], "gray", [10, 10], "#ff0000");
+    dis.setObjSat("gray", 0);
+    dis.setObject([0, 0], "dark", [10, 10], "#804020");
+    dis.setObjBright("dark", 0.5);
+    dis.setObject([0, 0], "abs", [10, 10], "#804020");
+    dis.setObjHue("abs", 240, "set");
+    dis.setObjSat("abs", 1, "set");
+    dis.setObjBright("abs", 0.4, "set");
+    dis.setObject([0, 0], "back", [10, 10], "#123456");
+    dis.setObjSat("back", 0.2);
+    dis.setObjSat("back", 1);
+    dis.setObject([0, 0], "slow", [10, 10], "#ffffff");
+    dis.setObjBright("slow", 0.2) for 200;
+    dis.setObject([0, 0], "copy", [10, 10], "#000000");
+    dis.removeObj("copy");
+    dis.cloneObj("hue", "copy");
+    jaw.wait(500);
+    dis.setParent() ("hue") as ("root");
+    dis.setParent() ("gray") as ("root");
+    dis.setParent() ("dark") as ("root");
+    dis.setParent() ("abs") as ("root");
+    dis.setParent() ("back") as ("root");
+    dis.setParent() ("slow") as ("root");
+    dis.setParent() ("copy") as ("root");
+    dis.saveAsSvg("root", "out.svg");
+    print("coladj ok");
+    jaw.wait(300);
+    jaw.terminateThis();
+}

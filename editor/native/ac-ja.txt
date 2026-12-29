@@ -129,6 +129,15 @@ jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC からの秒 (
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 使っている時差 (時間 · 最初はこの PC のタイムゾーン)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 使っている時差 (時間 · 最初はこの PC のタイムゾーン)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · そのキーを押している間 1 ("a", "space", "up" …)
+jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · ゲームパッドのそのボタンを押している間 1 ("a", "start", "lt" …) · 2 台目 = isPadInput("a", 2)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 1 台目のゲームパッドの振動 (強さ 0 ~ 1 · 後ろに for ms = 時間)
+jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 左スティックの左右
+jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 左スティックの上下 (上 = +)
+jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 右スティックの左右
+jawbreaker	pad.RY	var	float	pad.RY	jawbreaker · 右スティックの上下 (上 = +)
+jawbreaker	pad.LT	var	float	pad.LT	jawbreaker · 左トリガー 0 ~ 1
+jawbreaker	pad.RT	var	float	pad.RT	jawbreaker · 右トリガー 0 ~ 1
+jawbreaker	pad.on	var	bit	pad.on	jawbreaker · ゲームパッドが接続されている
 jawbreaker	fileExists	func	(string.path="path") → bit	fileExists("$0")	jawbreaker · プロジェクトにそのファイル (フォルダ) があれば 1
 jawbreaker	log	builtin	(any.value=0)	log($00);	jawbreaker · デバッグログに出力
 jawbreaker	print	builtin	(any.value=0)	print($00);	jawbreaker · デバッグログに出力
@@ -154,6 +163,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 1 秒あたりのフレーム数 (1 ~ 1000 · 既定 60 · モニターのレートまで)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 最大コア数 (Use と run の間のみ · 0 = 自動 · PC のコア数を超えると PC のコア数)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · コアの割合 (Use と run の間のみ · run setVirtualCore(k) の割合 · [] = 自動)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · OS の通知を出す (後ろに for ms = その時間の後 · EXE · APK はアプリを閉じても鳴る)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · 予約した通知をすべて消す
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · 入力操作の許可を求める
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · 入力操作が許可された
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · コンピューターのキー · マウスを押す
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · 押し続ける
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · 離す
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · カーソルを動かす (画面の画素)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
@@ -432,7 +449,7 @@ Locmitt	direct	var	int	direct	Locmitt · 参加者どうし直接つながった
 DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
-DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · ディスプレイの色を設定 (例: "#1e90ff")
+DisPlayer	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	DisPlayer · ディスプレイの色を設定 (例: "#1e90ff")
 DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
 DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · 色補正 · 明るさ (1 = そのまま)
 DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · 色補正 · コントラスト (1 = そのまま)
@@ -462,6 +479,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 文字位置の基準点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · オブジェクト位置の基準点 (ピボット) · "left" ならサイズを変えても左端が固定 (HP バーなど)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · 回転軸 (中央から測った px) · [0, 0] = 中央 · ドア · 時計の針など
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオン (デフォルト)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 隅の [screenX, screenY] 表示をオフ
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解像度 — 画面の短い辺をその単位数に · 0 = 画面に合わせる (既定)
@@ -496,6 +514,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 無効
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 再び有効化
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 色を変える · for ms なら徐々に
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 光のにじみ — 形のまわりにその色がにじむ (強さ = にじむ距離 · 0 = なし)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 現在の角度からさらに角度 (度) だけ回す — 反時計回りが + · ms かけて徐々に (0 = すぐに)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · メインカメラの中心から半径 (画面ピクセル) の内側だけ描画 · 0 = 制限なし
@@ -519,6 +540,17 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 平ら · 0 なめらかな陰影 · 1 ~ 4 細分化
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 面を曲線でふくらませる (面 1 ~ · 0 = すべて · 負の高さ = へこみ · イージング = moveEase の番号 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D モデル .obj · .gltf · .glb · .stl · .ply (材質ごとに面 id_k)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · 動作を再生 (glTF · for で混ぜる)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · 今の姿勢で止まる
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · 動作の速さ (負 = 逆再生)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · そのボーンから先だけ別の動作 ("" = やめる)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · ボーンにつける — setBoneChild("id", "ボーン") as ("子")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · ボーンをその点へ向ける
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1, float.posZ=1], int.bones=2) for ms	setBoneIK("$0", "", [0, 1, 1]) for 200;	obJector · ボーンの先をその位置へ (IK)
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", string.target="target", int.bones=2) for ms	setBoneIK("$0", "", "target") for 200;	obJector · ボーンの先がオブジェクトを追う (IK)
+obJector	setIKBend	func	(string.id="id", string.bone="bone", [float.dirX=0, float.dirY=0, float.dirZ=1])	setIKBend("$0", "", [0, 0, 1]);	obJector · ひざ · ひじが曲がる向き
+obJector	setFootIK	func	(string.id="id", [string.bone1="FootL", string.bone2="FootR"], float.height=0.5)	setFootIK("$0", ["FootL", "FootR"], 0.5);	obJector · 足を地面につける
+obJector	isIKReached	builtin	(string.id="id", string.bone="bone") → bit	isIKReached("$0", "")	obJector · IK が目標に届いた
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · モデルの位置
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · ms かけて移動
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 曲線を選んで移動 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -537,11 +569,14 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 描画範囲 (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 描画距離 (0 = 無制限)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · ぼかし描画 — 距離の外は霧 · ぼやけたテクスチャ
-obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · アンチエイリアス (3D の角)
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D 画面をシェーダーファイルで ("" = なし)
+obJector	setAntiAliasing	func	(int.mode=1)	setAntiAliasing($01);	obJector · アンチエイリアス (0 オフ · 1 角 · 2 時間で重ねる)
+obJector	setFocus	func	(any.distance=8, float.blur=1)	setFocus($08, 1);	obJector · ピント (距離または "id" · ぼけ)
+obJector	setMotionBlur	func	(float.amount=0.5)	setMotionBlur($00.5);	obJector · モーションブラー (0 ~ 1)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } の中 · このファイル全体をオブジェクトにバインド (そのオブジェクトができると実行)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 画面のフレーム n 個分待つ (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 画面いっぱいのディスプレイを開く · (0, 0) = 左下
-obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · ディスプレイの色を設定 (例: "#1e90ff")
+obJector	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	obJector · ディスプレイの色を設定 (例: "#1e90ff")
 obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · 画面リフレッシュ同期 (vsync) のオン · オフ (既定オン · オフ = jaw.setFps のぶん描く · HTML はブラウザ任せ)
 obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · 色補正 · 明るさ (1 = そのまま)
 obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · 色補正 · コントラスト (1 = そのまま)
@@ -570,6 +605,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 画面の端に寄せる · [true, true] = 左上、[false, false] = 右下
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 文字位置の基準点 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · オブジェクト位置の基準点 (ピボット) · "left" ならサイズを変えても左端が固定 (HP バーなど)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · 回転軸 (中央から測った px) · [0, 0] = 中央 · ドア · 時計の針など
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 隅の [screenX, screenY] 表示をオン (デフォルト)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 隅の [screenX, screenY] 表示をオフ
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解像度 — 画面の短い辺をその単位数に · 0 = 画面に合わせる (既定)
@@ -591,6 +627,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 再び有効化
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 色を変える · for ms なら徐々に
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 光のにじみ — 形のまわりにその色がにじむ (強さ = にじむ距離 · 0 = なし)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D モデルを x · y · z 軸ごとにさらに回す (rotateModel と同じ) · UI は角度 1 つ
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D モデルを 1 軸 (x · y · z) でイージング (0 ~ 6) しながら回す · 待たない
@@ -627,6 +666,12 @@ Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0",
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 入力欄の最大文字数 (0 = 制限なし)
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 入力欄の内容を変える
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 入力欄を選択 ("" = 解除)
+Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 動画を再生 — 開始 · 終了 ms (0 = 最後まで) · 音量 0 ~ 255 · 最後に "hold" | "off" | "loop"
+Canvas	videoOff	func	(string.id="id")	videoOff("$0");	Canvas · 動画を止めて消す
+Canvas	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	Canvas · 動画の一時停止 (1) · 続き (0)
+Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · 動画をその時刻 (ms) へ移す
+Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 動画の音量 0 ~ 255
+Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 動画の繰り返し オン · オフ
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("キー")	bindInput("$0") to ("");	Canvas · ボタンを押している間、そのキーを押したことにする (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · オブジェクトをボタンにする (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · シーン機能をオン
@@ -742,6 +787,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 注ぐのを�
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · マテリアルに液体の性質 (粘性 · 表面張力 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 以後の液体の粒子間隔 (初期 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 粒子数 (height · visual = 体積 ÷ 間隔³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook の体が液体に触れている
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 液体の方式 ("height" 初期 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 距離による簡略化 (遠いと軽い方式 · 初期 25 · 0 = オフ)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 流体の透明度 (液体の中を通った長さだけ液体の色へ · 見える距離 · 0 = オフ) + 水中の霧
@@ -847,6 +893,7 @@ KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 回転 (軸 · 角度)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 大きさ (絶対値)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 ピボット (回転中心)
+KefRame	setPointMovement	func	(string.part="model.bone", [string.p1="p1", string.p2="p2"], int.mode=5, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 5, [0, 0, 0], [0, 0, 0], 1);	KefRame · 5 ボーンの位置 ("モデル.ボーン" · IK)
 KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · アニメーション再生
 KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · 停止
 KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · 速さ (負 = 逆再生)
@@ -873,11 +920,11 @@ PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "
 PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · 空白 (px)
 PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · ゲーム画面の枠 (ページに一つ)
 PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · ブロックの文を変える
-PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · 文字色 (ボタンは背景色)
+PageJaw	setColor	builtin	(string.id="id", color.color="#1e90ff")	setColor("$0", "#");	PageJaw · 文字色 (ボタンは背景色)
 PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · ブロックを外す
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · すべて消す
 PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · ウィンドウ · タブのタイトル
-PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · ページの背景 · 文字色
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#1e90ff")	setPageColor("$0", "#");	PageJaw · ページの背景 · 文字色
 PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · そのブロックまでスクロール
 PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · ボタンが押されたら 1
 PageJaw	viewingX	var	float	viewingX	PageJaw · いま見ている位置 X (一画面 = 1)
@@ -929,6 +976,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 大きな水
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 波 (波高 · 向き · 速さ · 粗さ)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · その点の水面の高さ
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 海 · 湖の水しぶき
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · 水の見え方の段階 (0 ~ 3 · 散乱 · 光の網 · むら)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · 水面の光の網 (強さ · 大きさ · 速さ)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook の体が海 · 湖に触れている
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 水のミップマップ自動 (遠い波をぼかす)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · オブジェクトの形で地形を削る (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 草 (レイヤー · 画像 "" = 組み込み · 密度 · 高さ)
@@ -953,15 +1003,17 @@ Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ
 Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 保存した洞窟を読む
 Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · その点が掘った空間なら 1
 optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 光 (点光源 · 方向 + 角度 = スポット)
+optix	setLight	builtin	([float.posX=0, float.posY=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=-1] or string.id="id", float.angle=40])	setLight([0, 0], 1, "#ff9a3c");	optix · 2D · 点光源 (方向と角度を足すと円錐)
 optix	clearLights	builtin	()	clearLights();	optix · 光をすべて消す
-optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 影の光線 オン / オフ
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · CPU レイトレーシングの影 オン / オフ
 optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 画素ごとの光 オン / オフ
-optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · リアルな透明 (吸収 · 屈折 · 散乱) オン / オフ
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · リアルな透明 (吸収 · 画面空間の屈折 · 散乱) オン / オフ
 optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · リアルな透明の透け具合 (0 ~ 1)
 optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · リアルな透明の屈折率 (1 ~ 3 · ガラス 1.5)
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 屈折オン/オフ ("" = 全体)
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · リアルな光のオン · オフ (既定 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · ブルーム (明るい所がにじむ)
+optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光の筋 (0 = オフ)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · アンビエントオクルージョン
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 高品質まとめ 0 ~ 3 (HDR · 影 · ブルーム)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 ビット HDR 描画
@@ -973,13 +1025,17 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · �
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 反射ゾーンを作る (部屋の中)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 反射ゾーンを消す
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 太陽の影
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · 太陽の影の品質 1 ~ 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · 点光 · 円錐光の影 (近い 4 つ)
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	isShader	var	bit	isShader	opx · リアルな光がオン (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 金属 (反射率 · 色)
 optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 火花 (光 + 周りを照らす)
+optix	setSpark	builtin	([float.posX=0, float.posY=0][, [float.dirX=0, float.dirY=1] or string.id="id", float.angle=40], color.color="#ffd080", float.radius=40, float.strength=1, int.inMs=50, int.outMs=300)	setSpark([0, 0], "#ffd080", 40, 1, 50, 300);	opx · 2D · 火花
 optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 色の加算合成
 optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · ブレンドモード (0 ~ 7 · "" = 全体)
 optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · オブジェクトを光源に (-1 ~ 0 = 蛍光)
+optix	setObjAfI	builtin	(string.id="id", bit.on=true, float.strength=0.6, float.seconds=0.4, int.gap=40)	setObjAfI("id", true, 0.6, 0.4, 40);	opx · 残像 (濃さ 0 ~ 1 · 残る秒 · 間隔ピクセル · 2D · 3D)
 obJector	CamYaw	var	float	CamYaw	obJector · 方位角 (度) · ドラッグも反映
 obJector	CamPitch	var	float	CamPitch	obJector · 高度 (度)
 obJector	CamDist	var	float	CamDist	obJector · カメラ距離
@@ -997,10 +1053,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 子 · 親 — setChildOf("子") as ("親")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 2 つのオブジェクトを結ぶ線
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 線を描く (太さ · 色)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · 3D の動画パネル (または面 id に貼る)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · 動画を止めて消す
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · 動画の一時停止 (1) · 続き (0)
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · 動画をその時刻 (ms) へ移す
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · 動画の音量 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · 動画の繰り返し オン · オフ
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 親 · 子 — setParentOf("親") as ("子")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 子 · 親 — setChildOf("子") as ("親")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 2 つのオブジェクトを結ぶ線
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 線を描く (太さ · 色)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · 動画を再生 — 開始 · 終了 ms (0 = 最後まで) · 音量 0 ~ 255 · 最後に "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · 動画を止めて消す
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · 動画の一時停止 (1) · 続き (0)
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · 動画をその時刻 (ms) へ移す
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · 動画の音量 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · 動画の繰り返し オン · オフ
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 画面の 2D 文字
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · マウス (タッチ) の下のオブジェクト id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 今選択している入力欄の id

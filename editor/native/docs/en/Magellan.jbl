@@ -9,6 +9,7 @@
 //   ☰ Open or drag and drop .png · .jpg · .gif · .webp · .bmp files into the project
 //   (zip export includes them · tap one in the file list to preview it)
 //   (3D models .obj · .gltf · .glb · .stl · .ply are named with importFile too and used by oje.setModel)
+//   (videos .mp4 · .webm · .mov · .avi … are named with importFile too and used by can.setVideoPlayer · not usable as textures)
 //
 // ── Commands ───────────────────────────
 //   mag.importFolder("path");

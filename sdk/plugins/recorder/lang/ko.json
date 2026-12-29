@@ -24,6 +24,7 @@
   "RECORD": "녹화",
   "RES": "해상도",
   "QUALITY": "화질",
+  "SOUND": "소리도 녹음",
   "OUTPUT": "저장 위치",
   "OUT_DEF": "프로젝트/recordings (자동 이름)",
   "OUT_RESET": "저장 위치를 기본으로",

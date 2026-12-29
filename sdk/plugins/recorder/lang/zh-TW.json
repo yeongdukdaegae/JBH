@@ -24,6 +24,7 @@
   "RECORD": "錄製",
   "RES": "解析度",
   "QUALITY": "畫質",
+  "SOUND": "同時錄製聲音",
   "OUTPUT": "儲存位置",
   "OUT_DEF": "專案/recordings（自動命名）",
   "OUT_RESET": "恢復預設儲存位置",

@@ -6,7 +6,7 @@ static double errShown;
  *   칸이 겹치지 않게 놓여 있으면 (오브젝트로 만든 타일맵) 서로 겹치지 않으므로 그리는 차례를 바꿔도 화면이 같음 →
  *   같은 색 · 투명도끼리 직사각형으로 합쳐 큰 사각형 하나로 그림. 합친 결과는 (첫 오브젝트 · 개수 · 칸 · 색의 해시) 로 기억해 바뀌지 않으면 다시 셈하지 않음 */
 static int plainTile(Obj *o) {
-    return o->kind == OK_RECT && !o->ui && !o->soft && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
+    return o->kind == OK_RECT && !o->ui && !o->bm && !o->afi && !opx2f(opx2scn())[1] && !o->soft && !(o->hasTex && o->tex.ref) && o->angle == 0 && !(o->hasGlow && o->glowS > 0) && !(o->hasOv && o->ovA > 0) && !o->hasNud && o->alpha != 0 && o->scale[0] != 0 && o->scale[1] != 0;
 }
 typedef struct { uint32_t c; int x, y, w, h; } TRect;
 typedef struct { uint32_t c; int x, y; } TCell;
@@ -18,7 +18,7 @@ static TCell *tCell; static int capCell; static uint64_t *tSet; static int capSe
 static uint64_t mix64(uint64_t z) { z += 0x9e3779b97f4a7c15ULL; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; return z ^ (z >> 31); }
 static int cellCmp(const void *a, const void *b) { const TCell *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->y != q->y) return p->y < q->y ? -1 : 1; return (p->x > q->x) - (p->x < q->x); }
 static int spanCmp(const void *a, const void *b) { const TRect *p = a, *q = b; if (p->c != q->c) return p->c < q->c ? -1 : 1; if (p->x != q->x) return p->x < q->x ? -1 : 1; if (p->w != q->w) return p->w < q->w ? -1 : 1; return (p->y > q->y) - (p->y < q->y); }
-static int snapSame(const TSnap *q, Obj *o) { return q->o == o && plainTile(o) && o->pos[0] == q->x && o->pos[1] == q->y && o->scale[0] == q->w && o->scale[1] == q->h && o->alpha == q->alpha && o->layer == q->layer && !memcmp(o->color, q->color, 8); }
+static int snapSame(const TSnap *q, Obj *o) { return q->o == o && plainTile(o) && o->pos[0] == q->x && o->pos[1] == q->y && o->scale[0] == q->w && o->scale[1] == q->h && o->alpha == q->alpha && o->layer == q->layer && !memcmp(ocol(o), q->color, 8); }
 static void tileDraw(TCache *E, double vx, double vy, double vw, double vh) {
     TSnap *f = &E->snap[0]; double w = fabs(f->w), h = fabs(f->h), ox = f->x, oy = f->y;
     for (int k = 0; k < E->nr; k++) {
@@ -60,7 +60,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
         while (tSet[slot]) { if (tSet[slot] == key) { dup = 1; break; } slot = (slot + 1) & (ss - 1); }
         if (dup) break;   /* 같은 칸에 둘 = 겹침 → 차례가 중요하므로 여기서 끊음 */
         tSet[slot] = key;
-        SDL_Color c = col(o->color, o->alpha < 0 ? 1 : o->alpha / 255.0);
+        SDL_Color c = col(ocol(o), o->alpha < 0 ? 1 : o->alpha / 255.0);
         tCell[nc].c = (uint32_t)c.r << 24 | (uint32_t)c.g << 16 | (uint32_t)c.b << 8 | c.a; tCell[nc].x = ix; tCell[nc].y = iy; nc++;
     }
     if (nc < 16) return i;
@@ -71,7 +71,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
     E->first = f; E->miss = miss; E->missF = missF ? missF : tcFrame; E->age = ++tcAge;
     if (miss >= 4) { E->offUntil = tcFrame + 120; E->n = nc; return j; }   /* 4 프레임 연속 바뀜 → 2 초 동안 그냥 그림 */
     E->n = nc; E->snap = jb_alloc(sizeof(TSnap) * nc);
-    for (int k = 0; k < nc; k++) { Obj *o = v[i + k]; TSnap *q = &E->snap[k]; q->o = o; q->x = o->pos[0]; q->y = o->pos[1]; q->w = o->scale[0]; q->h = o->scale[1]; memcpy(q->color, o->color, 8); q->alpha = o->alpha; q->layer = o->layer; }
+    for (int k = 0; k < nc; k++) { Obj *o = v[i + k]; TSnap *q = &E->snap[k]; q->o = o; q->x = o->pos[0]; q->y = o->pos[1]; q->w = o->scale[0]; q->h = o->scale[1]; memcpy(q->color, ocol(o), 8); q->alpha = o->alpha; q->layer = o->layer; }
     qsort(tCell, nc, sizeof(TCell), cellCmp);
     TRect *sp = jb_alloc(sizeof(TRect) * nc); int ns = 0;   /* 가로로 이어진 칸 */
     for (int k = 0; k < nc;) { int e = k + 1; while (e < nc && tCell[e].c == tCell[k].c && tCell[e].y == tCell[k].y && tCell[e].x == tCell[e - 1].x + 1) e++; sp[ns].c = tCell[k].c; sp[ns].x = tCell[k].x; sp[ns].y = tCell[k].y; sp[ns].w = e - k; sp[ns].h = 1; ns++; k = e; }
@@ -84,6 +84,7 @@ static int tileRun(Obj **v, int i, int n, double vx, double vy, double vw, doubl
 }
 #ifdef JB_WASM
 __attribute__((import_module("jbwg"), import_name("cg"))) int jbwg_cg(const float *p);
+__attribute__((import_module("jbwg"), import_name("fx"))) int jbwg_fx(int id, const char *src, int n, float t, char *err, int cap);
 #else
 static void cgCpu(const ColGrade *C) {   /* 색 보정 — GPU 가 없을 때: 화면을 읽어 CPU 로 고쳐 다시 그림 */
     int w = 0, h = 0; SDL_Texture *tg = SDL_GetRenderTarget(ren);
@@ -114,9 +115,48 @@ static void cgApply(const ColGrade *C) {
 #ifdef JB_WASM
     float p[12] = {C->b, C->c, C->s, C->w, C->g, C->tk, C->vk, C->vr, C->t[0], C->t[1], C->t[2], 0}; jbwg_cg(p);
 #else
-    if (GLON && G.UseProgram && cgGL(C)) return;
+    if (GLON && G.UseProgram && cgGL(C, 0, 0)) return;
     cgCpu(C);
 #endif
+}
+/* ---------- 사용자 셰이더 (oje.setShader("파일")) — 다 그린 3D 화면을 파일의 GLSL 함수로 한 번 고쳐 그림 (GPU 그리기만) ----------
+ *   파일 = vec3 shader(vec3 color, vec2 uv) { … }  (color = 그 화소 색 · uv = 0 ~ 1 · 왼쪽 아래가 0, 0)
+ *   쓸 수 있는 것: screen(uv) = 화면의 다른 자리 색 · size = 화면 크기 (화소) · time = 흐른 초 (쓰면 매 프레임 다시 그림) · 오류 줄 번호 = 파일의 줄 */
+static void fxApply(const char *path) {
+    static struct { const char *path; unsigned p; int bad, anim; } FX[16]; static int nFX;
+    if (!path || !*path) return;
+    size_t len = 0; int k = 0; while (k < nFX && FX[k].path != path) k++;
+    if (k == nFX) {
+        const unsigned char *b = proj_bytes(path, &len); if (!b) return;
+        if (nFX == 16) { nFX = 0; k = 0; } nFX++; FX[k].path = path; FX[k].p = 0; FX[k].bad = 0;
+        char *u = jb_alloc(len + 1), er[1200] = ""; memcpy(u, b, len); u[len] = 0; if ((unsigned char)u[0] == 0xEF && len >= 3) memset(u, ' ', 3);
+        FX[k].anim = strstr(u, "time") != NULL;
+#ifdef JB_WASM
+        if (!GLON) FX[k].bad = 2; else if (!jbwg_fx(k, u, (int)strlen(u), 0, er, sizeof er)) FX[k].bad = 1;
+#else
+        if (!GLON || !G.UseProgram || !rtGLInit()) FX[k].bad = 2;
+        else {
+            static const char *A = "#version 120\nuniform sampler2D uS; uniform vec4 uVp; uniform vec2 size; uniform float time;\nvec3 screen(vec2 uv) { return texture2D(uS, clamp(uv, 0.0, 1.0)).rgb; }\n#line 0\n";
+            static const char *Z = "\nvoid main() { vec2 uv = (gl_FragCoord.xy - uVp.xy) / uVp.zw; gl_FragColor = vec4(clamp(shader(texture2D(uS, uv).rgb, uv), 0.0, 1.0), 1.0); }\n";
+            char *f = jb_alloc(strlen(A) + strlen(u) + strlen(Z) + 1); strcpy(f, A); strcat(f, u); strcat(f, Z); const char *fs = f;
+            GLuint x = G.CreateShader(GL_FRAGMENT_SHADER); G.ShaderSource(x, 1, &fs, NULL); G.CompileShader(x); GLint ok = 0; G.GetShaderiv(x, GL_COMPILE_STATUS, &ok);
+            if (!ok) { G.GetShaderInfoLog(x, sizeof er, NULL, er); FX[k].bad = 1; }
+            else { FX[k].p = rtProg("#version 120\nattribute vec2 aQ; void main() { gl_Position = vec4(aQ, 0.0, 1.0); }\n", f, 1); if (!FX[k].p) FX[k].bad = 1; }
+            free(f);
+        }
+#endif
+        free(u);
+        if (FX[k].bad == 1) rt_sys("⚠ 셰이더 '%s' 을(를) 쓸 수 없어 셰이더 없이 그립니다\n%s", path, er);
+        if (FX[k].bad == 2) rt_sys("⚠ 셰이더 '%s' 은(는) GPU 그리기에서만 됩니다 — glm.setGL(); 을 먼저 부르십시오", path);
+    }
+    if (FX[k].bad) return;
+    float t = (float)fmod(perf_now() / 1000, 3600);
+#ifdef JB_WASM
+    jbwg_fx(k, NULL, 0, t, NULL, 0);
+#else
+    cgGL(NULL, FX[k].p, t);
+#endif
+    if (FX[k].anim) jdh__redraw();
 }
 /* ---------- 장면 칸 (can.setPIPScene) — 칸마다 그 장면을 판에 그려 두고 (rd_paint 앞) 2D 를 그릴 때 레이어 차례에 붙임 ----------
  *   GL: 창의 뒤 화면 왼쪽 아래에 칸 크기로 그린 뒤 판으로 베낌 (SDL 판에 직접 그리면 GL 3D 가 위아래 뒤집힘 · 깊이 버퍼도 없음) → 붙일 때 위아래 뒤집기
@@ -169,7 +209,7 @@ static void gamePaint(void) {
     tcFrame++;
     int r, g, b; hexRGB(bgNow, &r, &g, &b);
     SDL_SetRenderDrawColor(ren, (Uint8)r, (Uint8)g, (Uint8)b, 255); SDL_RenderClear(ren);
-    double gp0 = perf_now(); DrawList dl; gfx_draw_list(&dl); GP_MS[0] += perf_now() - gp0; GPF[0] = perf_now() - gpA;
+    double gp0 = perf_now(); DrawList dl; gfx_draw_list(&dl); afTick(); GP_MS[0] += perf_now() - gp0; GPF[0] = perf_now() - gpA;
     int w, h; pixSize(&w, &h);
     setView(0, &dl);
     double vx = TX_cx, vy = TX_cy, vw = w / 2.0 / TX_d / TX_z, vh = h / 2.0 / TX_d / TX_z;
@@ -203,7 +243,7 @@ static void gamePaint(void) {
 #endif
     if (EMU_CAM_ON) CAM3 = camSave;
     if (gfx_oje()) fogCover3();
-    cgApply(&CGR[1]);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
+    cgApply(&CGR[1]); fxApply(CGR[1].fx);   /* oje. 색 보정 = 3D 장면만 (2D · UI 는 그 위) */
     double gs0 = perf_now(); GPS[0] = GPF[2] ? gs0 - GPF[2] : 0;
     int plainTo = 0;   /* 합치지 않기로 한 묶음의 끝 — 그 안은 다시 셈하지 않고 하나씩 그림 */
     int pn = PIPDRAW ? 0 : gfx_pip_n(), pj = 0;   /* 장면 칸: 레이어 n 의 칸은 레이어 n 이하 오브젝트 뒤에 */
@@ -216,17 +256,18 @@ static void gamePaint(void) {
             if (drawn) { i = e - 1; continue; }
             plainTo = e;
         }
-        drawO(dl.v2[i], vx, vy, vw, vh, 0);
+        drawOB(dl.v2[i], vx, vy, vw, vh, 0);
     }
     while (pj < pn) pipBlit(pj++);
-    vlineDraw2(); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
+    vlineDraw2(); if (!gfx_oje()) o2Lights(&dl); ptcDraw2(); fogDraw2();   /* dis.setParticle 입자 (오브젝트 위) */
     while (xi < xn) xdraw(XO[xi++], TX_d * TX_z);
     xpaint(XW_OWN, TX_d * TX_z);   /* 자체 층: 오브젝트 위 · UI 아래 */
+    o2Bloom();   /* optix 2D 블룸 (UI 는 번지지 않음) */
     cgApply(&CGR[0]);   /* dis. 색 보정 = 오브젝트까지 (UI 는 그대로) */
     { double t_ = perf_now(); GPS[1] = t_ - gs0; gs0 = t_; }
     if (anyUi || XN[XW_UI]) {
         setView(1, &dl); vx = 0; vy = 0; vw = w / 2.0 / TX_d; vh = h / 2.0 / TX_d;
-        for (int i = 0; i < dl.n2; i++) if (dl.v2[i]->ui) drawO(dl.v2[i], vx, vy, vw, vh, 1);
+        for (int i = 0; i < dl.n2; i++) if (dl.v2[i]->ui) drawOB(dl.v2[i], vx, vy, vw, vh, 1);
         xpaint(XW_UI, TX_d);   /* UI 층: 화면에 고정 · UI 오브젝트 위 */
         setView(0, &dl);
     }

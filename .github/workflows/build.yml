@@ -110,21 +110,16 @@ jobs:
           cp binaryen/bin/wasm-opt.exe dist/toolchain/binaryen/bin/
           if [ -d binaryen/lib ]; then cp -r binaryen/lib dist/toolchain/binaryen/; fi
           ls -la dist/sdk/wasm dist/sdk/html dist/toolchain/binaryen/bin
-      - name: 파이썬 캐시 (Use python — Windows embeddable CPython)
-        id: pyemb
+      - name: 파이썬 캐시 (Use python · 모든 운영체제가 같은 판 · tools/pybundle.py)
         uses: actions/cache@v4
         with:
-          path: pyembed
-          key: pyembed-3.13.1
-      - name: 파이썬 넣기 (sdk\python · Use python 이 실행기 안에서 돌리는 CPython)
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
+      - name: 파이썬 넣기 (sdk\python = Windows · sdk\python-unix = --target linux · mac 게임)
         shell: bash
         run: |
-          if [ ! -f pyembed/python313.dll ]; then
-            curl -sSL -o pyembed.zip https://www.python.org/ftp/python/3.13.1/python-3.13.1-embed-amd64.zip
-            mkdir -p pyembed && unzip -q -o pyembed.zip -d pyembed
-          fi
-          mkdir -p dist/sdk/python && cp -r pyembed/. dist/sdk/python/
-          ls dist/sdk/python; du -sh dist/sdk/python
+          python tools/pybundle.py --windows dist/sdk/python
+          python tools/pybundle.py dist/sdk/python-unix
       - name: 명령 시험 (틀 만들기 → C 를 컴파일해 굽기 → 프로젝트에 적용)
         shell: cmd
         run: |
@@ -304,7 +299,7 @@ jobs:
           Get-ChildItem plugins-out | ForEach-Object { Write-Host "$($_.Name) $($_.Length) 바이트" }
           # 0.9.9 공식 플러그인은 설치본에 넣음 (dist\plugins\*.jbp → 설치 파일 · jdh update · Dev. 가 처음 열 때 플러그인 폴더에 풂 · 켜지는 않음)
           New-Item -ItemType Directory -Force dist\plugins | Out-Null
-          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git', 'recorder') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
+          foreach ($n in 'emulator', 'styler', 'modellist', 'layercake', 'discord', 'git', 'recorder', 'guide') { Copy-Item "plugins-out\$n.jbp" "dist\plugins\$n.jbp" }
       - uses: actions/upload-artifact@v4
         with:
           name: JDH-plugins
@@ -465,6 +460,11 @@ jobs:
           mkdir zig-arm64 && python3 -m zipfile -e whl/*.whl zig-arm64 && chmod +x zig-arm64/ziglang/zig
       - name: 문장 JSON 추출기 (tools/sentjson)
         run: cc -O1 -g -fsanitize=address,undefined -Wall -DSENTJSON_CLI -o sentjson-test tools/sentjson/lib/sentjson.c && python3 tools/sentjson/test.py ./sentjson-test
+      - name: 파이썬 캐시 (게임에 넣는 것)
+        uses: actions/cache@v4
+        with:
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
       - name: 묶기 (tools/linux/build.sh x64 arm64)
         run: ZIG="$PWD/zig-x64/ziglang/zig" ZIGPKG_x64="$PWD/zig-x64/ziglang" ZIGPKG_arm64="$PWD/zig-arm64/ziglang" tools/linux/build.sh x64 arm64
       - name: 설치 · 새 프로젝트 · 실행 · arm64 대상 · 지우기
@@ -488,6 +488,7 @@ jobs:
           jbdev --selftest DevT/main.jb 2>&1 | tee devt.txt
           grep -qF '[jwst] data{|    #a{|        w:a;|    }|    #b{|        l:en/|        {|            w:<{)x/n:1|        }|    }|} ·' devt.txt || { echo "✖ .jwst 자동 들여쓰기"; exit 1; }
           grep -q '^\[mem\] 시험 끝' devt.txt && grep -q '^\[time\] 창 전체 다시 그리기' devt.txt
+          grep -q '^\[text\] anytext ok=1' devt.txt
           jdh open DevT; sleep 2; xwininfo -root -tree | grep -q 'JawBreaker Dev' || { echo "✖ jdh open 으로 Dev. 창이 열리지 않았습니다"; exit 1; }
           pkill -x jbdev || true
           for p in cvdemo emulator; do jdh plugin build sdk/plugins/$p --linux && jdh plugin pack sdk/plugins/$p -o $p.jbp && jdh plugin install $p.jbp --yes; done
@@ -522,6 +523,7 @@ jobs:
           set -e; export PATH="$HOME/.local/bin:$PATH"
           bash tests/recorder.sh | tee recp.txt
           grep -qx 'recorder ok' recp.txt
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash tests/recsound.sh
       - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -600,7 +602,7 @@ jobs:
       - name: (0.11.1) 복소수 comp · 무한 자릿수 int (jaw.setInfinite) — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
-          jdh new project CxGame && cp tests/fixtures/comp-main.jb CxGame/main.jb
+          jdh new project CxGame && cp tests/fixtures/complex-main.jb CxGame/main.jb
           (cd CxGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee cx.txt
           for e in 'zero 0+0i 2+0i' 'parts 3+4i 3 4 abs 5' 'ops 4+2i 2+6i 11-2i -1+2i' 'pow -7+24i -1+0i 2+1i -3-4i' 'cmp 1 1 1' 'assign 2.5+2.5i' 'copy 3+4i 100+4i' 'func 0+2i -7' 'list [3+4i, 0+2i]' 'big 265252859812191058636308480000000' 'bigops 265376316601203404315209714567890 -265129403023178712957407245432110 2148 67677013672540356456628172280' 'bigsign -37893265687455865519472640000000 0 1 1' 'wrap 1312754386 float 2.65252859812e+32' 'pow2 340282366920938463463374607431768211456' 'fact 25 = 15511210043330985984000000' 'normal 2076180480' 'cdiv 3.5+0i 3.5+1i 3'; do grep -qxF "$e" cx.txt || { echo "✖ 복소수 · 무한 int: $e"; exit 1; }; done
           jdh build exe CxGame -o cxx 2>&1 | tail -1
@@ -686,6 +688,12 @@ jobs:
           (cd PipGame && timeout 15 jawbreaker . < /dev/null 2>&1 || true) | tee pip.txt
           for e in 'pip 3d model' 'pip rot 0' 'pip moved' 'pip off' 'pip again' 'pip main slide -150'; do grep -qxF "$e" pip.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
           [ "$(grep -cxF 'pip 3d model' pip.txt)" = 2 ] || { echo "✖ 장면 칸: 끈 뒤 다시 켜면 장면 run 이 새로 시작해야 함"; exit 1; }
+          jdh new project PipSet && for k in main pip child; do cp tests/fixtures/pipset-$k.jb PipSet/$k.jb; done
+          (cd PipSet && timeout 10 jawbreaker . < /dev/null 2>&1 || true) | tee pipset.txt
+          for e in 'belong pip' 'outer outer' 'pipset ok'; do grep -qxF "$e" pipset.txt || { echo "✖ 장면 칸: $e"; exit 1; }; done
+          [ "$(grep -cxF 'belong pip' pipset.txt)" = 1 ] || { echo "✖ 장면 칸: 장면에 귀속된 파일을 setup 해도 칸 안에서 한 번만 돌아야 함"; exit 1; }
+          [ "$(grep -cxF 'child pip' pipset.txt)" = 3 ] || { echo "✖ 장면 칸: 칸에서 띄운 파일 (setup · deBug · sendto) 도 칸 안에서 돌아야 함"; exit 1; }
+          if sed -n '/box off/,$p' pipset.txt | grep -q tick; then echo "✖ 장면 칸: 칸을 끄면 칸에서 띄운 파일도 멈춰야 함"; exit 1; fi
       - name: 부채꼴 — dis.setObjFan · setFA (준말) · setFanPivot · 부채꼴 아닌 오브젝트는 오류
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -706,6 +714,38 @@ jobs:
           f=SvgGame/out/card.svg; test -f $f || { echo "✖ SVG: 파일 없음"; exit 1; }
           for k in '<rect' '<ellipse' '<polygon' '&lt;SVG&gt; &amp;' 'rotate(-30'; do grep -qF "$k" $f || { echo "✖ SVG: $k 없음"; exit 1; }; done
           python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" $f
+      - name: 오브젝트의 색조 · 채도 · 명도 — setObjHue · setObjSat · setObjBright
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project HueGame && cp tests/fixtures/coladj-main.jb HueGame/main.jb
+          (cd HueGame && timeout 20 jawbreaker . < /dev/null) | grep -xF 'coladj ok'
+          for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" HueGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
+          test "$(grep -o '#00ff00' HueGame/out.svg | wc -l)" = 2
+          printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > HueGame/main.jb; (cd HueGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
+      - name: 게임패드 — jaw.isPadInput · jaw.pad · padRumble (SDL 가상 패드 · 기록 재생)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
+          (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
+          for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
+          grep -qF '[pad] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
+          (cd PadGame && JDH_RUN_PLAY=$PWD/rec.txt timeout 30 jawbreaker . < /dev/null) | tee pad2.txt; grep -qxF 'a 2 x 100 y 100' pad2.txt && grep -qxF 'off 0 0' pad2.txt || { echo "✖ 게임패드: 기록 재생이 다름"; exit 1; }
+          printf 'Use jawbreaker call jaw;\nrun {\n    jaw.log(jaw.isPadInput("q"));\n}\n' > PadGame/main.jb; (cd PadGame && timeout 20 jawbreaker . 2>&1 || true) | grep -qF "버튼 'q'" || { echo "✖ 게임패드: 없는 버튼 오류 없음"; exit 1; }
+      - name: 회전축 — dis.setObjPivot
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PvGame && cp tests/fixtures/pivot-main.jb PvGame/main.jb
+          (cd PvGame && timeout 20 jawbreaker . < /dev/null) | tee pv.txt
+          for k in 'door -50 50 90' 'knob -50 100 90' 'back 0 0 0' 'bar -50 250 90' 'clone -100 0 180' 'off 0 0 45'; do grep -qxF "$k" pv.txt || { echo "✖ 회전축: $k 없음"; exit 1; }; done
+      - name: 화면 크기 — displayX 를 바로 읽기 · Emulator 탭의 단위 · 텍스처의 setObjNudge
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy
+          jdh new project DxyGame && cp tests/fixtures/dispxy-main.jb DxyGame/main.jb
+          python3 -c "import zlib,struct; c=lambda t,d: struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)); open('DxyGame/t.png','wb').write(b'\\x89PNG\\r\\n\\x1a\\n'+c(b'IHDR',struct.pack('>IIBBBBB',8,8,8,2,0,0,0))+c(b'IDAT',zlib.compress((b'\\0'+b'\\xff\\0\\0'*8)*8))+c(b'IEND',b''))"
+          t() { (cd DxyGame && timeout 40 xvfb-run -a -s "-screen 0 1920x1080x24" jawbreaker "$@" . < /dev/null) | tee dxy.txt; }
+          t --fullscreen; grep -qxF 'first 1920 1080' dxy.txt && grep -qxF 'later 1920 1080' dxy.txt || { echo "✖ 전체화면의 displayX"; exit 1; }
+          t --size 960x540 --ref 16:9 --shot "$PWD/dxy.bmp" --shot-at 1200; grep -qxF 'first 1920 1080' dxy.txt && grep -qxF 'later 1920 1080' dxy.txt || { echo "✖ 줄인 화면의 displayX"; exit 1; }
+          python3 tests/dispxy.py dxy.bmp
       - name: 바깥 파일 — jaw.saveExFile · updateExFile · openExFile · 종류 검사
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -769,6 +809,18 @@ jobs:
           timeout 600 jdh run PyGame < /dev/null 2>&1 | tee py.txt || true
           for e in 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' 'py stats=[["n", 3], ["sum", 6], ["twice", 12]] n=3' 'py print 7' 'py any=7 문자 c=[1, "a", 2.5] d=030201' 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1'; do grep -qxF "$e" py.txt || { echo "✖ Use python: $e"; exit 1; }; done
           grep -qF 'main.jb:20  Python: ValueError: 일부러 낸 오류 (lib/calc.py:27)' py.txt
+          # 파이썬을 넣은 실행 파일: 파이썬이 없는 폴더 (chroot · 라이브러리와 게임만) 에서 같은 줄
+          sh tests/py_clean.sh PyGame pyclean.txt; diff <(grep '^py ' py.txt) <(grep '^py ' pyclean.txt)
+          sh "$GITHUB_WORKSPACE/tests/lock.sh" locktest
+          bash tests/alert.sh "$(command -v jawbreaker)"
+          bash tests/comp.sh "$(command -v jawbreaker)"
+          # 파이썬 · Node 서버 (server.sh): 파이썬은 JDH 에 든 것으로
+          for k in python node; do jdh new server "Srv_$k" $k; done; sed -i 's/7000/7001/' Srv_node/serverSettings.json
+          sed -i '1i import sys as _s; print("PYHOME", _s.prefix, flush=True)' Srv_python/server.py
+          for k in python node; do (cd "Srv_$k" && JDH_NOPAUSE=1 timeout 12 ./server.sh > "../srv-$k.txt" 2>&1 < /dev/null) & done; sleep 6
+          for q in 7000 7001; do curl -s --noproxy '*' "http://127.0.0.1:$q/api/hello?name=lee" | grep -q '"hello": *"lee"' || { echo "✖ 서버 $q"; cat srv-*.txt; exit 1; }; done; wait || true
+          grep -q '^PYHOME .*python-unix/common' srv-python.txt || { cat srv-python.txt; exit 1; }
+          jdh build exe PyGame -o pygame-arm64 --target linux-arm64 | grep -q '파이썬 (.*같이 넣었습니다'
           jdh new project HouseGame && cp tests/fixtures/house-main.jb HouseGame/main.jb
           (cd HouseGame && timeout 60 jawbreaker . | tee ../house.txt)
           for e in 'pre 41' 'hv 93 5 1 [1, 9, 3]' 'raw 93 5 1 9' 'loop 282 96' 'back 500' 'sp 0' 'cross 40'; do grep -qxF "$e" house.txt || { echo "✖ 없음 (var house): $e"; exit 1; }; done
@@ -779,7 +831,7 @@ jobs:
           jdh new project FlowPy && mkdir -p FlowPy/ai FlowPy/scenes && cp tests/fixtures/flowpy-main.jb FlowPy/main.jb && cp tests/fixtures/flowpy-brain.py FlowPy/ai/brain.py && cp tests/fixtures/flowpy-boss.jb FlowPy/scenes/boss.jb && cp tests/fixtures/flowpy-end.py FlowPy/end.py
           timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
           for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
-          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && echo 'main = start.py' >> FlowStart/project.jbs
+          jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && sed -i 's/^main = .*/main = start.py/' FlowStart/project.jbs
           timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
           for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
           jdh new project JcC && cp tests/fixtures/jawcall-eff.c JcC/eff.c && cp tests/fixtures/jawcall-main.jb JcC/main.jb
@@ -871,6 +923,43 @@ jobs:
           jdh new project OpxGame && cp tests/fixtures/opx-main.jb OpxGame/main.jb
           (cd OpxGame && timeout 120 jawbreaker . | tee ../opx-out.txt)
           grep -qxF 'opx rooms 5 at 1 0' opx-out.txt && grep -qxF 'opx ok' opx-out.txt
+      - name: DisPlayer 와 optix (2D 빛 · 불꽃 · 발광 · 섞기 · 블룸 · 나머지는 받기만)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Opx2Game && cp tests/fixtures/opx2d-main.jb Opx2Game/main.jb
+          (cd Opx2Game && timeout 120 jawbreaker . | tee ../opx2-out.txt)
+          grep -qxF 'opx2d dummies ok' opx2-out.txt && grep -qxF 'opx2d ok' opx2-out.txt
+      - name: 복제본에서만 도는 run (isCloned) · 복제본의 var private · 잔상
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloneGame && cp tests/fixtures/clone-main.jb CloneGame/main.jb && cp tests/fixtures/clone-file.jb CloneGame/file.jb
+          (cd CloneGame && timeout 60 jawbreaker . | tee ../clone-out.txt)
+          for l in 'origin hp 70' 'file n 1' 'clone hp 70 bag xy own 1' 'file n 2' 'file clone n 1' 'clone hp 69 bag xyz own 2' 'clone ok'; do test "$(grep -cxF "$l" clone-out.txt)" = 1; done
+      - name: 증감 연산자 (i++ · --i) — 실행기 · 컴파일 · 오류
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project IncGame && cp tests/fixtures/incdec-main.jb IncGame/main.jb
+          (cd IncGame && timeout 60 jawbreaker .) | tee inc1.txt
+          (cd IncGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee inc2.txt
+          for f in inc1.txt inc2.txt; do for t in 'i 2' 'g 6 f 0.5' 'l 0 3 4' 'm 1 -1' 'x 13' 'n 100000' 'minus 3 5'; do grep -qxF "inc $t" $f || { echo "✖ $f: inc $t 없음"; exit 1; }; done; done
+          printf 'Use jawbreaker call jaw;\nrun {\n    var int call i = 1;\n    print(i++);\n}\n' > IncGame/main.jb; (cd IncGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '따로 한 문장으로'
+      - name: 동영상 (can.setVideoPlayer) — Recorder 의 AVI 를 다시 틂
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project VideoGame && cp tests/fixtures/rec-main.jb VideoGame/main.jb
+          (cd VideoGame && timeout 60 jawbreaker --hide --size 640x360 --record clip.avi --rec-fps 30 --rec-max 2500 .)
+          cp tests/fixtures/video-main.jb VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out.txt)
+          for t in 'length ok' 'size ok' 'play ok' 'pause ok' 'hold ok' 'off ok' 'loop ok' 'loop off ok' 'seek ok' 'ok'; do grep -qxF "video $t" video-out.txt; done
+          sed 's/can\.v/dis.v/g; s/can\.setV/dis.setV/g; /Use Canvas/d' tests/fixtures/video-main.jb > VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out2.txt)
+          grep -qxF 'video ok' video-out2.txt
+          cp tests/fixtures/video3d-main.jb VideoGame/main.jb && (cd VideoGame && timeout 60 jawbreaker . | tee ../video-out3.txt)
+          for t in 'play' 'remake' 'hold' 'face off' 'end'; do grep -qxF "video3d $t ok" video-out3.txt; done
+      - name: 물빛 · 잠김 · 셰이더 파일 (tra.setQuality · isColSoaked · oje.setShader)
+        shell: bash
+        run: |
+          jdh new project SoakGame && cp tests/fixtures/soak-main.jb SoakGame/main.jb && cp examples/shallows/shaders/gray.glsl SoakGame/
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 jawbreaker SoakGame > soak.txt 2>&1 || true; cat soak.txt
+          for t in 'soak dry 0 0' 'soak wet 1 0' 'soak flu 0 1' 'soak gone 0' 'soak ok'; do grep -q "^$t" soak.txt; done
       - name: (0.10.2) 하늘 · 시간대 (tra.setSun / setMoon) + 블룸 · AO · 그림자 켜기/끄기
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -891,6 +980,40 @@ jobs:
           grep -qxF 'hq quality ok' hq-out.txt
           grep -qxF 'hq env ok' hq-out.txt
           grep -qxF 'hq env bad 1 1 1' hq-out.txt
+      - name: 그림자 (opx.setShadowLevel · setLightShadow)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ShGame && cp tests/fixtures/shadow-main.jb ShGame/main.jb && cp tests/fixtures/shadow-bad*.jb ShGame/
+          tests/rununtil.sh ShGame sh-out.txt 'sh ok'
+          grep -qxF 'sh level ok' sh-out.txt
+          grep -qxF 'sh light ok' sh-out.txt
+          grep -qxF 'sh bad 1 1' sh-out.txt
+      - name: 화면 후처리 (oje.setAntiAliasing · setFocus · setMotionBlur · opx.setGodRay)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project PostGame && cp tests/fixtures/post-main.jb PostGame/main.jb
+          tests/rununtil.sh PostGame post-out.txt 'post ok'
+          grep -qxF 'quality 3' post-out.txt
+          i=0; for m in '계단 없애기는 0 (끔)' "3D 오브젝트 'none' 이(가) 없습니다" '움직임 흐림은 0 ~ 1 입니다'; do i=$((i+1)); cp tests/fixtures/post-bad$i.jb PostGame/main.jb; (cd PostGame && timeout 8 jawbreaker . > ../post-bad.txt 2>&1) || true; grep -qF "$m" post-bad.txt || { cat post-bad.txt; exit 1; }; done
+      - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SkGame && cp tests/fixtures/skel-main.jb SkGame/main.jb && cp tests/fixtures/skel-bad*.jb tests/fixtures/skel.glb SkGame/
+          tests/rununtil.sh SkGame sk-out.txt 'sk ok' 40
+          grep -q "^sk err 'Nope' 라는 동작이 없습니다" sk-out.txt
+          grep -q "^sk err 'k' 의 모델에는 뼈나 동작이 없습니다" sk-out.txt
+      - name: 키프레임으로 glTF 뼈 움직이기 (kef 파트 "모델.뼈")
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project KbGame && cp tests/fixtures/kefbone-main.jb KbGame/main.jb && cp tests/fixtures/skel.glb KbGame/
+          tests/rununtil.sh KbGame kb-out.txt 'kb ok' 40
+          (cd KbGame && timeout 12 jawbreaker . 2>&1 || true) | grep -q "'a' 에 'Nope' 라는 뼈가 없습니다 (있는 뼈: "
+      - name: 뼈 IK (oje.setBoneIK · setIKBend · setFootIK · isIKReached · kef 종류 5)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project IkGame && cp tests/fixtures/ik-main.jb IkGame/main.jb && cp tests/fixtures/leg.glb IkGame/
+          tests/rununtil.sh IkGame ik-out.txt 'ik ok' 40
+          (cd IkGame && timeout 15 jawbreaker . 2>&1 || true) | grep -q "뼈 'ShinL' 위에는 뼈가 2 개뿐이라"
       - name: 지형 물 (tra.setTerrainWater · visual 액체의 부력 · 감속)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -1021,6 +1144,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: 도구 (zig · 7z 없이 hdiutil 로 SDL2)
         run: python3 -m pip install -q --break-system-packages ziglang==0.17.1 -t zig-mac --no-deps
+      - name: 파이썬 캐시 (게임에 넣는 것)
+        uses: actions/cache@v4
+        with:
+          path: build/pybundle
+          key: pybundle-${{ hashFiles('tools/pybundle.py') }}
       - name: 묶기 (tools/mac/build.sh — universal)
         run: ZIG="$PWD/zig-mac/ziglang/zig" sh tools/mac/build.sh
       - name: 설치 · 새 프로젝트 · 실행 · .app 내보내기 · 열어 보기
@@ -1038,6 +1166,12 @@ jobs:
           codesign -v Hi.app/Contents/MacOS/Hi && codesign -v Hi.app/Contents/Frameworks/SDL2.framework/Versions/A/SDL2
           Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
           arch -x86_64 Hi.app/Contents/MacOS/Hi | grep -q 'Hello, Hi'
+          # Use python: .app 에 넣은 파이썬으로 (arm64 · Rosetta x64) — 러너에 깔린 파이썬이 아니라 풀린 것을 쓰는지도
+          jdh new project PyGame && cp tests/fixtures/py-calc.py PyGame/lib/calc.py && cp tests/fixtures/py-helper.py PyGame/lib/helper.py && cp tests/fixtures/py-main.jb PyGame/main.jb
+          jdh build exe PyGame --target mac -o PyGame.zip && unzip -q PyGame.zip
+          PD="$HOME/Library/Application Support/PyGame"
+          for r in arm64 x86_64; do arch -$r PyGame.app/Contents/MacOS/PyGame --no-box 2>&1 | tee pymac.txt || true; grep -qxF 'py add=5 hyp=5 hyp2=13 greet=안녕 세계1x' pymac.txt; grep -qxF 'py eval=[0, 1, 4, 9, 16] k=42 f=41 v3=1' pymac.txt; done
+          test -f "$PD/python/mac-arm64/lib/libpython3.13.dylib" && test -f "$PD/python/mac-x64/lib/libpython3.13.dylib"
           # 맥 Dev. 앱: 묶음에 있는지 · 서명 · 띄워서 5초 동안 살아 있는지
           D="$HOME/Library/Application Support/jdh/JawBreaker Dev.app"
           test -f "$D/Contents/Resources/jbdev.html" && codesign -v "$D" && file "$D/Contents/MacOS/JawBreaker Dev" | grep -q universal

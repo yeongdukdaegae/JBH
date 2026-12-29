@@ -129,6 +129,15 @@ jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC 부터의 초 
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 지금 쓰는 시차 (시간 · 처음엔 이 컴퓨터의 시간대)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 지금 쓰는 시차 (시간 · 처음엔 이 컴퓨터의 시간대)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 그 키를 누르고 있으면 1 ("a", "space", "up" …)
+jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 게임패드의 그 버튼을 누르고 있으면 1 ("a", "start", "lt" …) · 둘째 패드 = isPadInput("a", 2)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 첫째 게임패드 진동 (세기 0 ~ 1 · 뒤에 for ms = 시간)
+jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 왼쪽 스틱 좌우
+jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 왼쪽 스틱 위아래 (위 = +)
+jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 오른쪽 스틱 좌우
+jawbreaker	pad.RY	var	float	pad.RY	jawbreaker · 오른쪽 스틱 위아래 (위 = +)
+jawbreaker	pad.LT	var	float	pad.LT	jawbreaker · 왼쪽 방아쇠 0 ~ 1
+jawbreaker	pad.RT	var	float	pad.RT	jawbreaker · 오른쪽 방아쇠 0 ~ 1
+jawbreaker	pad.on	var	bit	pad.on	jawbreaker · 게임패드가 연결됨
 jawbreaker	fileExists	func	(string.path="path") → bit	fileExists("$0")	jawbreaker · 프로젝트에 그 파일(폴더)이 있으면 1
 jawbreaker	log	builtin	(any.value=0)	log($00);	jawbreaker · 디버그 로그에 출력
 jawbreaker	print	builtin	(any.value=0)	print($00);	jawbreaker · 디버그 로그에 출력
@@ -154,6 +163,14 @@ jawbreaker	timeSetUtc	builtin	(float.hours=0)	timeSetUtc($00);	jawbreaker · jaw
 jawbreaker	setFps	builtin	(float.n=0)	setFps($00);	jawbreaker · 초당 프레임 (1 ~ 1000 · 기본 60 · 모니터 주사율까지)
 jawbreaker	setMaxCore	builtin	(int.n=0)	setMaxCore($00);	jawbreaker · 최대 코어 수 (Use 와 run 사이에만 · 0 = 자동 · PC 코어보다 크면 PC 코어 수)
 jawbreaker	setCoreShare	builtin	([int.share=0, …])	setCoreShare([$0]);	jawbreaker · 코어 몫 (Use 와 run 사이에만 · run setVirtualCore(k) 들의 몫 · [] = 자동)
+jawbreaker	setAlert	builtin	(string.text="text")	setAlert("$0text");	jawbreaker · 운영체제 알림을 띄움 (뒤에 for ms = 그 시간 뒤 · EXE · APK 는 앱을 꺼도 울림)
+jawbreaker	clearAlert	builtin	()	clearAlert();	jawbreaker · 예약한 알림을 모두 없앰
+jawbreaker	getInputPermit	builtin	()	getInputPermit();	jawbreaker · 컴퓨터 입력 제어 허락 묻기
+jawbreaker	hasInputPermit	var	bit	hasInputPermit	jawbreaker · 컴퓨터 입력 제어를 허락받음
+jawbreaker	compClick	builtin	(string.keys="lmb")	compClick("$0lmb");	jawbreaker · 컴퓨터의 키 · 마우스 누르기
+jawbreaker	compHold	builtin	(string.keys="shift")	compHold("$0shift");	jawbreaker · 누르고 있기
+jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift");	jawbreaker · 누르던 것 떼기
+jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · 커서 옮기기 (화면 화소)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
@@ -432,7 +449,7 @@ Locmitt	direct	var	int	direct	Locmitt · 참가자끼리 바로 이어진 수
 DisPlayer	BelongObj	func	(string.id="id")	BelongObj("$0");	DisPlayer · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 DisPlayer	waitF	func	(int.frames=0)	waitF($00);	DisPlayer · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 DisPlayer	setDisplay	func	()	setDisplay();$0	DisPlayer · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
-DisPlayer	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	DisPlayer · 디스플레이 색 설정 (예: "#1e90ff")
+DisPlayer	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	DisPlayer · 디스플레이 색 설정 (예: "#1e90ff")
 DisPlayer	setVsync	func	(bit.on=1)	setVsync($01);	DisPlayer · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
 DisPlayer	setBright	func	(float.bright=0)	setBright($00);	DisPlayer · 색 보정 · 밝기 (1 = 그대로)
 DisPlayer	setContrast	func	(float.contrast=0)	setContrast($00);	DisPlayer · 색 보정 · 대비 (1 = 그대로)
@@ -462,6 +479,7 @@ DisPlayer	setText	func	([float.posX=0, float.posY=0], string.text="글자", stri
 DisPlayer	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	DisPlayer · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래
 DisPlayer	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	DisPlayer · 글자 위치 기준점 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 DisPlayer	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	DisPlayer · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
+DisPlayer	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	DisPlayer · 회전축 (가운데에서 잰 px) · [0, 0] = 가운데 · 문짝 · 시곗바늘 등
 DisPlayer	enableScreenScale	func	()	enableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 켜기 (기본)
 DisPlayer	disableScreenScale	func	()	disableScreenScale();$0	DisPlayer · 구석의 [screenX, screenY] 표시 끄기
 DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
@@ -496,6 +514,9 @@ DisPlayer	disableObj	func	(string.id="id")	disableObj("$0");	DisPlayer · 비활
 DisPlayer	enableObj	func	(string.id="id")	enableObj("$0");	DisPlayer · 다시 활성화
 DisPlayer	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	DisPlayer · 색 바꾸기 · for ms 면 서서히
 DisPlayer	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	DisPlayer · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+DisPlayer	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	DisPlayer · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+DisPlayer	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	DisPlayer · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+DisPlayer	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	DisPlayer · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 DisPlayer	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	DisPlayer · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 DisPlayer	rotateObj	func	(string.id="id", float.angle=90, int.ms=500)	rotateObj("$0", 90, 500);	DisPlayer · 지금 각도에서 각도(도)만큼 더 돌림 — 시계 반대 방향 + · ms 동안 서서히 (0 = 바로)
 DisPlayer	setRenderLimit	func	(int.radius=0)	setRenderLimit($00);	DisPlayer · 메인 카메라 가운데에서 반지름(화면 픽셀) 안만 그림 · 0 = 제한 없음
@@ -519,6 +540,17 @@ obJector	setSurface	func	([float.posX=0, float.posY=0, float.posZ=0], [float.siz
 obJector	setSmooth	func	(string.id="id", int.level=1)	setSmooth("$0", 1);	obJector · -1 평평 · 0 부드러운 음영 · 1 ~ 4 세분화
 obJector	setFaceCurve	func	(string.id="id", int.face=0, float.height=0.3, int.ease=6)	setFaceCurve("$0", 0, 0.3, 6);	obJector · 면을 곡선으로 부풀림 (면 1 ~ · 0 = 모두 · 음수 높이 = 오목 · 이징 = moveEase 번호 0 ~ 6)
 obJector	setModel	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=1, float.sizeY=1, float.sizeZ=1], string.id="id", string.model="model")	setModel([0, 0, 0], [1, 1, 1], "$0", "");	obJector · 3D 모델 .obj · .gltf · .glb · .stl · .ply (재질마다 면 id_k)
+obJector	playModelAnim	func	(string.id="id", string.anim="anim", bit.on=1)	playModelAnim("$0", "", 1) for 200;	obJector · 동작 재생 (glTF · for 로 섞기)
+obJector	stopModelAnim	func	(string.id="id")	stopModelAnim("$0");	obJector · 지금 자세에서 멈춤
+obJector	setModelAnimSpeed	func	(string.id="id", float.speed=1)	setModelAnimSpeed("$0", 1);	obJector · 동작 빠르기 (음수 = 거꾸로)
+obJector	setAnimLayer	func	(string.id="id", string.bone="bone", string.anim="anim")	setAnimLayer("$0", "", "");	obJector · 그 뼈 아래만 다른 동작 ("" = 그만)
+obJector	setBoneChild	func	(string.id="id", string.bone="bone")	setBoneChild("$0", "") as ("");	obJector · 뼈에 붙이기 — setBoneChild("id", "뼈") as ("자식")
+obJector	setBoneLook	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1.6, float.posZ=5])	setBoneLook("$0", "", [0, 1.6, 5]);	obJector · 뼈를 그 점으로 돌림
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", [float.posX=0, float.posY=1, float.posZ=1], int.bones=2) for ms	setBoneIK("$0", "", [0, 1, 1]) for 200;	obJector · 뼈의 끝을 그 자리로 (IK)
+obJector	setBoneIK	func	(string.id="id", string.bone="bone", string.target="target", int.bones=2) for ms	setBoneIK("$0", "", "target") for 200;	obJector · 뼈의 끝이 오브젝트를 따라감 (IK)
+obJector	setIKBend	func	(string.id="id", string.bone="bone", [float.dirX=0, float.dirY=0, float.dirZ=1])	setIKBend("$0", "", [0, 0, 1]);	obJector · 무릎 · 팔꿈치가 굽는 쪽
+obJector	setFootIK	func	(string.id="id", [string.bone1="FootL", string.bone2="FootR"], float.height=0.5)	setFootIK("$0", ["FootL", "FootR"], 0.5);	obJector · 발을 땅에 붙임
+obJector	isIKReached	builtin	(string.id="id", string.bone="bone") → bit	isIKReached("$0", "")	obJector · IK 가 목표에 닿음
 obJector	setModelPos	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0])	setModelPos("$0", [0, 0, 0]);	obJector · 모델 위치
 obJector	moveModel	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.ms=500)	moveModel("$0", [0, 0, 0], 500);	obJector · ms 동안 이동
 obJector	moveEase	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0], int.type=1) for ms	moveEase("$0", [0, 0, 0], 1) for 500;	obJector · 곡선을 골라 이동 (1 in-out · 2 in · 3 out · 4 sin in-out · 5 sin in · 6 sin out)
@@ -537,11 +569,14 @@ obJector	setPoint	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=
 obJector	setRenderMode	func	(string.allRangeWatchable="allRangeWatchable")	setRenderMode("$0");	obJector · 그리기 범위 (all · range · watchable)
 obJector	setRenderDistance	func	(int.n=0)	setRenderDistance($00);	obJector · 그리기 거리 (0 = 끝 없음)
 obJector	setExRender	func	(int.n=0)	setExRender($00);	obJector · 흐리게 그리기 — 거리 밖은 안개 · 흐린 텍스쳐
-obJector	setAntiAliasing	func	(bit.on=1)	setAntiAliasing($01);	obJector · 안티에일리어싱 (3D 모서리)
+obJector	setShader	func	(string.file="shaders/gray.glsl")	setShader("$0shaders/gray.glsl");	obJector · 3D 화면을 셰이더 파일로 ("" = 없음)
+obJector	setAntiAliasing	func	(int.mode=1)	setAntiAliasing($01);	obJector · 계단 없애기 (0 끔 · 1 모서리 · 2 시간 누적)
+obJector	setFocus	func	(any.distance=8, float.blur=1)	setFocus($08, 1);	obJector · 초점 (거리 또는 "id" · 흐림)
+obJector	setMotionBlur	func	(float.amount=0.5)	setMotionBlur($00.5);	obJector · 움직임 흐림 (0 ~ 1)
 obJector	BelongObj	func	(string.id="id")	BelongObj("$0");	obJector · run{ } 안 · 이 파일 전체를 오브젝트에 귀속 (그 오브젝트가 생기면 실행)
 obJector	waitF	func	(int.frames=0)	waitF($00);	obJector · 화면 프레임 n 개만큼 기다림 (60fps ≈ 16.7ms)
 obJector	setDisplay	func	()	setDisplay();$0	obJector · 화면을 꽉 채우는 디스플레이를 켬 · (0, 0) = 왼쪽 아래
-obJector	setDisplayColor	func	(string.hex="#")	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
+obJector	setDisplayColor	func	(string.hex="#1e90ff")	setDisplayColor("#$0");	obJector · 디스플레이 색 설정 (예: "#1e90ff")
 obJector	setVsync	func	(bit.on=1)	setVsync($01);	obJector · 화면 주사율 맞춤 (vsync) 켜기 · 끄기 (기본 켬 · 끄면 jaw.setFps 만큼 그림 · HTML 은 브라우저가 정함)
 obJector	setBright	func	(float.bright=0)	setBright($00);	obJector · 색 보정 · 밝기 (1 = 그대로)
 obJector	setContrast	func	(float.contrast=0)	setContrast($00);	obJector · 색 보정 · 대비 (1 = 그대로)
@@ -570,6 +605,7 @@ obJector	setText	func	([float.posX=0, float.posY=0], string.text="글자", strin
 obJector	nudgeObj	func	(string.id="id", [bit.left=true, bit.up=true], float.xGap=16, float.yGap=16)	nudgeObj("$0", [true, true], 16, 16);	obJector · 화면 가장자리에 붙임 · [true, true] = 왼쪽 위, [false, false] = 오른쪽 아래
 obJector	setTextNudge	func	(string.id="id", string.anchor="left")	setTextNudge("$0", "left");	obJector · 글자 위치 기준점 · "center" · "left" · "right" · "top" · "bottom" · "top left" …
 obJector	setObjNudge	func	(string.id="id", string.anchor="left")	setObjNudge("$0", "left");	obJector · 오브젝트 위치 기준점(피벗) · "left" 면 크기를 바꿔도 왼쪽 끝 고정 (체력바 등)
+obJector	setObjPivot	func	(string.id="id", [float.x=-50, float.y=0])	setObjPivot("$0", [-50, 0]);	obJector · UI · 회전축 (가운데에서 잰 px) · [0, 0] = 가운데 · 문짝 · 시곗바늘 등
 obJector	enableScreenScale	func	()	enableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 켜기 (기본)
 obJector	disableScreenScale	func	()	disableScreenScale();$0	obJector · 구석의 [screenX, screenY] 표시 끄기
 obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 해상도 — 화면의 짧은 쪽을 그 단위 수로 · 0 = 화면에 맞춤 (기본)
@@ -591,6 +627,9 @@ obJector	setStream	func	(string.id="id", bit.on=1)	setStream("$0", 1);	obJector 
 obJector	enableObj	func	(string.id="id")	enableObj("$0");	obJector · 다시 활성화
 obJector	setObjColor	func	(string.id="id", color.color="#ffffff")	setObjColor("$0", "#ffffff");	obJector · 색 바꾸기 · for ms 면 서서히
 obJector	setObjOverlay	func	(string.id="id", color.color="#ffffff", int.n=128)	setObjOverlay("$0", "#ffffff", 128);	obJector · 모양 그대로 색을 덧씌움 · for ms 면 서서히
+obJector	setObjHue	func	(string.id="id", float.v=120, string.mode="mul")	setObjHue("$0", 120);	obJector · 색조 돌리기 (각도 · "set" = 그 각도로) · for ms 면 서서히
+obJector	setObjSat	func	(string.id="id", float.v=0.5, string.mode="mul")	setObjSat("$0", 0.5);	obJector · 채도 (1 그대로 · 0 흑백 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
+obJector	setObjBright	func	(string.id="id", float.v=1.5, string.mode="mul")	setObjBright("$0", 1.5);	obJector · 명도 (1 그대로 · 0 검정 · "set" = 0 ~ 1 값으로) · for ms 면 서서히
 obJector	setGlow	func	(string.id="id", color.color="#ffffff", float.strength=0)	setGlow("$0id", "#ffffff", 0);	obJector · 빛 번짐 — 모양 둘레로 그 색이 번짐 (세기 = 번지는 거리 · 0 = 없앰)
 obJector	rotateObj	func	(string.id="id", [float.rotX=0, float.rotY=90, float.rotZ=0], int.ms=500)	rotateObj("$0", [0, 90, 0], 500);	obJector · 3D 모델을 x · y · z 축마다 더 돌림 (rotateModel 과 같음) · UI 는 각도 하나
 obJector	rotateObj	func	(string.id="id", string.axis="y", float.angle=90, int.ease=3) for ms	rotateObj("$0", "y", 90, 3) for 500;	obJector · 3D 모델을 한 축 (x · y · z) 으로 이징 (0 ~ 6) 하며 더 돌림 · 기다리지 않음
@@ -627,6 +666,12 @@ Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0",
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 입력칸 글자 수 최대 (0 = 없음)
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 입력칸 내용을 바꿈
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 입력칸을 고름 ("" = 풂)
+Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 동영상 재생 — 시작 · 끝 ms (0 = 끝까지) · 볼륨 0 ~ 255 · 맨 뒤 "hold" | "off" | "loop"
+Canvas	videoOff	func	(string.id="id")	videoOff("$0");	Canvas · 동영상을 끄고 지움
+Canvas	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	Canvas · 동영상 일시 정지 (1) · 이어서 (0)
+Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · 동영상을 그 시각 (ms) 으로 옮김
+Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 동영상 볼륨 0 ~ 255
+Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 동영상 반복 켜기 · 끄기
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("키")	bindInput("$0") to ("");	Canvas · 버튼을 누르는 동안 그 키를 누른 것으로 (jaw.isKeyInput)
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · 오브젝트를 버튼으로 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 장면 기능 켜기
@@ -742,6 +787,7 @@ Fluwery	stopPour	func	(string.id="id")	stopPour("$0");	Fluwery · 붓기 멈춤
 Fluwery	setFluidMate	func	(string.material="material", float.visc=0.1, float.tension=0.3)	setFluidMate("$0", 0.1, 0.3);	Fluwery · 머티리얼에 액체 성질 (점성 · 표면장력 0 ~ 1)
 Fluwery	setSpacing	func	(float.spacing=0)	setSpacing($00);	Fluwery · 이후 액체의 입자 간격 (처음 0.12)
 Fluwery	count	func	(string.id="id") → int	count("$0")	Fluwery · 입자 수 (height · visual = 부피 ÷ 간격³)
+Fluwery	isColSoaked	func	(string.id="id") → bit	isColSoaked("$0")	Fluwery · jook 몸이 액체에 닿아 있음
 Fluwery	setMode	func	(string.id="id", string.mode="height")	setMode("$0", "height");	Fluwery · 액체 방식 ("height" 기본 · "particle" · "visual")
 Fluwery	setAutoSimplify	func	(float.idDistance=0)	setAutoSimplify($00);	Fluwery · 거리 단순화 (멀면 가벼운 방식 · 기본 25 · 0 = 끔)
 Fluwery	setClarity	func	(string.id="id", float.distance=0)	setClarity("$0id", 0);	Fluwery · 유체 투명도 (물속을 지난 길이만큼 물색으로 흐려짐 · 보이는 거리 · 0 = 끔) + 물속 안개
@@ -847,6 +893,7 @@ KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=2, string.axis="Y", float.angle=90, bit.isRadian=false, int.ease=1)	setPointMovement("$0", ["p1", "p2"], 2, "Y", 90, false, 1);	KefRame · 2 회전 (축 X/Y/Z · 벡터 id · 끝 각)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=3, [float.startX=1, float.startY=1, float.startZ=1], [float.endX=1, float.endY=1, float.endZ=1], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 3, [1, 1, 1], [1, 1, 1], 1);	KefRame · 3 크기 (절대값)
 KefRame	setPointMovement	func	(string.part="part", [string.p1="p1", string.p2="p2"], int.mode=4, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 4, [0, 0, 0], [0, 0, 0], 1);	KefRame · 4 피벗 (돌리는 중심 · 파트 안 자리)
+KefRame	setPointMovement	func	(string.part="model.bone", [string.p1="p1", string.p2="p2"], int.mode=5, [float.startX=0, float.startY=0, float.startZ=0], [float.endX=0, float.endY=0, float.endZ=0], int.ease=1)	setPointMovement("$0", ["p1", "p2"], 5, [0, 0, 0], [0, 0, 0], 1);	KefRame · 5 뼈의 자리 ("모델.뼈" · IK)
 KefRame	playAnim	func	(string.obj="obj", string.anim="anim")	playAnim("$0", "anim");	KefRame · 애니메이션 재생 (기다리지 않음)
 KefRame	stopAnim	func	(string.objAnim="objAnim")	stopAnim("$0");	KefRame · 멈춤 (anim 을 빼면 전부)
 KefRame	setSpeed	func	(float.speed=1, string.animPart="animPart")	setSpeed(1, "$0");	KefRame · 빠르기 (애님 · 파트 id · 음수 = 거꾸로)
@@ -873,11 +920,11 @@ PageJaw	addButton	builtin	(string.id="id", string.text="text")	addButton("$0", "
 PageJaw	addSpace	builtin	(int.height=0)	addSpace($00);	PageJaw · 빈 칸 (px)
 PageJaw	addCanvas	builtin	(string.id="id", [float.width=480, float.height=270])	addCanvas("$0", [480, 270]);	PageJaw · 게임 화면 칸 (페이지에 하나)
 PageJaw	setText	builtin	(string.id="id", string.text="text")	setText("$0", "");	PageJaw · 블록의 글을 바꿈
-PageJaw	setColor	builtin	(string.id="id", color.color="#")	setColor("$0", "#");	PageJaw · 글자색 (단추는 바탕색)
+PageJaw	setColor	builtin	(string.id="id", color.color="#1e90ff")	setColor("$0", "#");	PageJaw · 글자색 (단추는 바탕색)
 PageJaw	removeItem	builtin	(string.id="id")	removeItem("$0");	PageJaw · 블록을 뺌
 PageJaw	clearPage	builtin	()	clearPage();	PageJaw · 모두 지움
 PageJaw	setPageTitle	builtin	(string.tabTitle="tabTitle")	setPageTitle("$0");	PageJaw · 창 · 탭 제목
-PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#")	setPageColor("$0", "#");	PageJaw · 페이지 바탕 · 글자색
+PageJaw	setPageColor	builtin	(color.background="#ffffff", color.text="#1e90ff")	setPageColor("$0", "#");	PageJaw · 페이지 바탕 · 글자색
 PageJaw	scrollTo	builtin	(string.id="id")	scrollTo("$0");	PageJaw · 그 블록이 보이게 스크롤
 PageJaw	isClicked	func	(string.id="id") → bit	isClicked("$0")	PageJaw · 단추가 눌렸으면 1
 PageJaw	viewingX	var	float	viewingX	PageJaw · 지금 보는 자리 X (한 화면 = 1)
@@ -929,6 +976,9 @@ Terra	setLakeAuto	builtin	(bit.on=true)	setLakeAuto(true);	Terra · 큰 물 · �
 Terra	setWave	builtin	(string.id="id", float.height=1, float.direction=0, float.speed=6, float.roughness=0.5)	setWave("$0", 1, 0, 6, 0.5);	Terra · 물결 (파고 · 방향 · 빠르기 · 거칠기)
 Terra	waveAt	builtin	(string.id="id", [float.posX=0, float.posZ=0])	waveAt("$0", [0, 0])	Terra · 그 점의 수면 높이
 Terra	setSplash	builtin	(bit.on=1)	setSplash($01);	Terra · 바다 · 호수 물 튀김
+Terra	setQuality	builtin	(int.level=3)	setQuality($03);	Terra · 물빛 단계 (0 ~ 3 · 산란 · 빛 그물 · 얼룩)
+Terra	setWaterPattern	builtin	(string.id="id", float.strength=1, float.size=2, float.speed=1)	setWaterPattern("$0", 1, 2, 1);	Terra · 수면의 빛 그물 (세기 · 크기 · 빠르기)
+Terra	isColSoaked	builtin	(string.id="id") → bit	isColSoaked("$0")	Terra · jook 몸이 바다 · 호수에 닿아 있음
 Terra	AutoMipMap	builtin	(bit.on=1)	AutoMipMap($01);	Terra · 물 밉맵 자동 (먼 물결 흐릿하게)
 Terra	polyBrush	builtin	(string.id="id", string.text="obj", string.seat="seat", [float.width=6, float.v=0], float.soft=1, string.smooth="smooth")	polyBrush("$0", "obj", "seat", [6, 0], 1, "smooth");	Terra · 오브젝트 모양으로 깎기 (cut · fill · seat · stamp · set)
 Terra	addGrass	builtin	(string.id="id", int.layer=1, string.image="image", float.density=6, [float.h0=0.5, float.h1=1.1])	addGrass("$0", 1, "", 6, [0.5, 1.1]);	Terra · 풀 (겹 · 그림 "" = 기본 · 촘촘함 · 키)
@@ -953,15 +1003,17 @@ Terra	dropCave	builtin	(string.id="id", [float.loX=-50, float.loY=-50, float.loZ
 Terra	loadCave	builtin	(string.id="id", string.fileCave="terrain/.cave")	loadCave("$0", "terrain/$0.cave");	Terra · 저장한 동굴 불러오기
 Terra	caveAt	func	(string.id="id", [float.posX=0, float.posY=0, float.posZ=0]) → int	caveAt("$0", [0, 0, 0])	Terra · 그 자리가 파낸 공기면 1
 optix	setLight	builtin	([float.posX=0, float.posY=2, float.posZ=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=0, float.dirZ=0] or string.id="id", float.angle=0])	setLight([0, 2, 0], 1, "#ff9a3c");	optix · 빛 (점광 · 방향 + 각도 = 방향광)
+optix	setLight	builtin	([float.posX=0, float.posY=0], float.strength=1, color.color="#ff9a3c"[, [float.dirX=0, float.dirY=-1] or string.id="id", float.angle=40])	setLight([0, 0], 1, "#ff9a3c");	optix · 2D · 점 빛 (방향 · 각도를 더하면 원뿔)
 optix	clearLights	builtin	()	clearLights();	optix · 빛 모두 지우기
-optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · 그림자 광선 켜기 / 끄기
+optix	setRayTrace	builtin	(bit.on=true)	setRayTrace(true);	optix · CPU 레이트레이싱 그림자 켜기 / 끄기
 optix	setPixeLight	builtin	(bit.on=true)	setPixeLight(true);	optix · 빛을 화소마다 켜기 / 끄기
-optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 굴절 · 산란) 켜기 / 끄기
+optix	setRealTransp	builtin	(string.id="id", bit.on=true)	setRealTransp("id", true);	opx · 사실적 투명 (흡수 · 화면 공간 굴절 · 산란) 켜기 / 끄기
 optix	setRealTransRate	builtin	(float.rate=0.3)	setRealTransRate(0.3);	opx · 사실적 투명 비치는 정도 (0 ~ 1)
 optix	setObjRefract	builtin	(string.id="id", float.ior=1.5)	setObjRefract("id", 1.5);	opx · 사실적 투명 굴절률 (1 ~ 3 · 유리 1.5)
 optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, "id");	opx · 빛 꺾임 켜기 · 끄기 ("" = 전체)
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 사실적 빛 켜기 · 끄기 (기본 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 블룸 (밝은 곳 번짐)
+optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 빛줄기 (0 = 끔)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · 둘레 가림 (AO)
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 고퀄리티 묶음 0 ~ 3 (HDR · 그림자 · 블룸)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 비트 HDR 그리기
@@ -973,13 +1025,17 @@ optix	setEnvMap	builtin	(string.image="sky.hdr")	setEnvMap("sky.hdr");	opx · �
 optix	setReflectZone	builtin	([float.posX=0, float.posY=1, float.posZ=0], [float.width=8, float.height=3, float.depth=6], string.id="room")	setReflectZone([0, 1, 0], [8, 3, 6], "room");	opx · 반사 구역 만들기 (방 안 반사)
 optix	offReflectZone	builtin	(string.id="room")	offReflectZone("room");	opx · 반사 구역 지우기
 optix	setShadow	builtin	(bit.on=true)	setShadow(true);	opx · 해 그림자
+optix	setShadowLevel	builtin	(int.level=3)	setShadowLevel(3);	opx · 해 그림자 품질 1 ~ 3
+optix	setLightShadow	builtin	(bit.on=true)	setLightShadow(true);	opx · 점광 · 원뿔 빛 그림자 (가까운 4 개)
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	isShader	var	bit	isShader	opx · 사실적 빛 켜짐 (bit)
 optix	setObjMetal	builtin	(string.id="id", float.rate=0.9, color.color="#e8b860")	setObjMetal("id", 0.9, "#e8b860");	opx · 금속 (반사율 · 색)
 optix	setSpark	builtin	([float.posX=0, float.posY=0, float.posZ=0][, [float.dirX=0, float.dirY=0, float.dirZ=0], float.angle=0], color.color="#ffffff", float.radius=0, float.strength=0, int.inMs=0, int.outMs=0)	setSpark([0, 1, 0], "#ffb040", 0.2, 1.5, 60, 900);	opx · 불꽃 (빛 + 둘레 비춤)
+optix	setSpark	builtin	([float.posX=0, float.posY=0][, [float.dirX=0, float.dirY=1] or string.id="id", float.angle=40], color.color="#ffd080", float.radius=40, float.strength=1, int.inMs=50, int.outMs=300)	setSpark([0, 0], "#ffd080", 40, 1, 50, 300);	opx · 2D · 불꽃
 optix	setObjBlend	builtin	(string.id="id", bit.on=true)	setObjBlend("id", true);	opx · 색 더해 섞기
 optix	setBlendMode	builtin	(int.mode=0[, string.id="id"])	setBlendMode($0, "id");	opx · 섞기 방식 (0 ~ 7 · "" = 전체)
 optix	setObjGlow	builtin	(string.id="id", float.strength=0.6, bit.on=true)	setObjGlow("id", 0.6, true);	opx · 오브젝트를 광원처럼 (-1 ~ 0 = 형광)
+optix	setObjAfI	builtin	(string.id="id", bit.on=true, float.strength=0.6, float.seconds=0.4, int.gap=40)	setObjAfI("id", true, 0.6, 0.4, 40);	opx · 잔상 (진하기 0 ~ 1 · 남는 초 · 간격 픽셀 · 2D · 3D)
 obJector	CamYaw	var	float	CamYaw	obJector · 방위각 (도) · 끌기로 돌린 것도
 obJector	CamPitch	var	float	CamPitch	obJector · 고도 (도)
 obJector	CamDist	var	float	CamDist	obJector · 카메라 거리
@@ -997,10 +1053,22 @@ obJector	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	ob
 obJector	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	obJector · 자식 · 부모 — setChildOf("자식") as ("부모")
 obJector	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	obJector · 두 오브젝트를 잇는 선
 obJector	setLine	func	(string.vid="vid", float.thickness=0.05, color.color="#ffffff")	setLine("$0", 0.05, "#ffffff");	obJector · 선 그리기 (굵기 · 색)
+obJector	setVideoPlayer	func	([float.posX=0, float.posY=0, float.posZ=0], [float.sizeX=3.2, float.sizeY=1.8], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0, 0], [3.2, 1.8], "id", "video", 0, 0, 255, "hold");	obJector · 3D 동영상 판 (또는 면 id 에 입히기)
+obJector	videoOff	func	(string.id="id")	videoOff("$0");	obJector · 동영상을 끄고 지움
+obJector	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	obJector · 동영상 일시 정지 (1) · 이어서 (0)
+obJector	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	obJector · 동영상을 그 시각 (ms) 으로 옮김
+obJector	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	obJector · 동영상 볼륨 0 ~ 255
+obJector	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	obJector · 동영상 반복 켜기 · 끄기
 DisPlayer	setParentOf	func	(string.parent="parent")	setParentOf("$0") as ("");	DisPlayer · 부모 · 자식 — setParentOf("부모") as ("자식")
 DisPlayer	setChildOf	func	(string.child="child")	setChildOf("$0") as ("");	DisPlayer · 자식 · 부모 — setChildOf("자식") as ("부모")
 DisPlayer	setVector	func	(string.vid="vid", string.id1="id1", string.id2="id2")	setVector("$0", "", "");	DisPlayer · 두 오브젝트를 잇는 선
 DisPlayer	setLine	func	(string.vid="vid", float.thickness=2, color.color="#ffffff")	setLine("$0", 2, "#ffffff");	DisPlayer · 선 그리기 (굵기 · 색)
+DisPlayer	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	DisPlayer · 동영상 재생 — 시작 · 끝 ms (0 = 끝까지) · 볼륨 0 ~ 255 · 맨 뒤 "hold" | "off" | "loop"
+DisPlayer	videoOff	func	(string.id="id")	videoOff("$0");	DisPlayer · 동영상을 끄고 지움
+DisPlayer	videoPause	func	(string.id="id", bit.on=true)	videoPause("$0", true);	DisPlayer · 동영상 일시 정지 (1) · 이어서 (0)
+DisPlayer	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	DisPlayer · 동영상을 그 시각 (ms) 으로 옮김
+DisPlayer	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	DisPlayer · 동영상 볼륨 0 ~ 255
+DisPlayer	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	DisPlayer · 동영상 반복 켜기 · 끄기
 Canvas	setText	func	([float.posX=0, float.posY=0], string.text="text", string.id="id", float.size=24, bit.outline=0, color.color="#ffffff")	setText([0, 0], "$0", "", 24, 0, "#ffffff");	Canvas · 화면 2D 글자
 Canvas	TouchedObj	var	string	TouchedObj	Canvas · 마우스 (터치) 아래 오브젝트 id
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 지금 고른 입력칸 id

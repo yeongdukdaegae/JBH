@@ -325,6 +325,7 @@ static int extIn(const char *p, const char *const *ex) {
     return 0;
 }
 int jb_is_img(const char *p) { static const char *const X[] = {"png","jpg","jpeg","gif","webp","bmp",NULL}; return extIn(p, X); }
+int jb_is_vid(const char *p) { static const char *const X[] = {"mp4","m4v","mov","webm","mkv","avi","wmv","mpg","mpeg","ogv",NULL}; return extIn(p, X); }
 int jb_is_aud(const char *p) { static const char *const X[] = {"wav","mp3","ogg","m4a",NULL}; return extIn(p, X); }
 int jb_is_ttf(const char *p) { static const char *const X[] = {"ttf","otf",NULL}; return extIn(p, X); }
 int jb_is_obj(const char *p) { static const char *const X[] = {"obj","gltf","glb","stl","ply",NULL}; return extIn(p, X); }   /* 3D 모델 (obJector · m3_load) */

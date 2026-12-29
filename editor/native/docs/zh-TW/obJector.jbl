@@ -28,6 +28,18 @@
 //                                · 正面 (id_1) = 第 1 點在左下 · 第 2 點在右上的那一側 · 紋理在該側擺正 (第 1 點較高則倒置)
 //                                · y 不同 = 豎立的板 (寬 = (x1, z1) → (x2, z2)) · y 相同 = 平放的板 · 兩個 [x, y] = 舊形式 (在 XY 上 · Z 為 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 顏色);   3 · 4 個頂點的豎立板 (與 dis.setObjPlg 相同寫法 · 在 XY 上 · 雙面)
+//   oje.setVideoPlayer([x, y, z], [寬, 高], "id", "intro", 開始 ms, 結束 ms, 音量);   立在 3D 空間中的影片面板 — 中心 [x, y, z] · 大小 [寬, 高] · 正面 = +Z · 兩面可見 · 不受光影影響，顯示影片原色 (要受光: opx.setObjGlow("id", -1, true))
+//                                  · 可像其他 3D 物件一樣移動 · 旋轉 · 點擊 (rotateObj · setModelPos · jook 等) · 面 "id_1" 正面 · "id_2" 背面
+//   oje.setVideoPlayer("tv_5", "intro", 開始 ms, 結束 ms, 音量);   把影片貼到物件的一個面 — 例: 立方體正面 "tv_5" · 寫模型 id ("tv") 則貼到所有面
+//                                  · 面 id 就是影片 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff 或以 "off" 結束時只取下影片，物件保留
+//   oje.setVideoPlayer([x, y], [w, h], "id", "intro", 開始 ms, 結束 ms, 音量);   螢幕上 (UI) 的影片 — 與 can.setVideoPlayer 相同 · 可省略 [w, h]
+//                                  · 控制 · 值與 can. 相同 : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 最後一個值為 "hold" (預設) · "off" · "loop"
+//   oje.setObjHue("id", 值);   旋轉色相 — 角度 (120 = 紅 → 綠) · 用 "set" 則把色相設為該角度 (0 紅 · 120 綠 · 240 藍)
+//   oje.setObjSat("id", 值);   飽和度 — 1 = 不變 · 0 = 黑白 · 0 ~ 4 · 用 "set" 則把飽和度設為該值 (0 ~ 1)
+//   oje.setObjBright("id", 值);   明度 (亮度) — 1 = 不變 · 0 = 黑 · 0 ~ 4 · 用 "set" 則把明度設為該值 (0 ~ 1)
+//   oje.setObjSat("id", 值, "set");   方式 = "mul" (預設 · 一律以原色為準，寫 1 (色相寫 0) 即恢復) · "set" (設為該值) · 三者可同時使用 · 純色 · 文字 · 貼圖 · 影片都會改變 · 疊加色和光暈色不變
+//   oje.setObjSat("id", 0) for 500;   逐漸變為黑白
+//     3D 中模型 id = 所有面 · 面 id ("box_5") = 僅該面 · 不能用於地形 (Terra) 和氣體
 //   oje.setMesh([x, y, z], [尺寸 x, y, z], "id", 頂點, 面, 顏色);
 //                                自訂形狀 — 頂點 = [[x, y, z], …] · 面 = [[三個或四個編號], …] (從外面看逆時針 · 编号從 1 開始)
 //                                · 每個面一個 "id_k" · 例) 正八面體
@@ -72,8 +84,37 @@
 //                                · .mtl 的每種材質一個面 "id_1" … (Kd = 顏色 · map_Kd = 紋理 · 圖片也放進專案) · 沒有材質則只有 "id_1"
 //                                · v · vt · f (多邊形分成三角形) · 負數編號 · 不讀 vn (每個面平面著色) · 尺寸 1 = 檔案原本大小
 //                                · glTF 2.0 (.gltf + .bin · 圖片 · data: · 單一 .glb): 場景中的網格連同節點變換合成一個模型 · 每種材質一個面 (baseColorFactor = 顏色 · baseColorTexture = 紋理 · 內嵌的 png · jpg 也可以)
-//                                  只讀三角形 · 條帶 · 扇形 (不讀點 · 線 · 蒙皮 · 動畫 · 變形 · Draco 壓縮)
+//                                  只讀取三角形 · 帶 · 扇 (不讀取點 · 線 · 變形 · Draco 壓縮) · 蒙皮和動畫見下面的「骨骼 · 動作」
 //                                · STL (二進位 · 文字) · PLY (ascii · 二進位): 只有一個面 "id_1" · STL = 白色 · PLY 頂點顏色 = 其平均值 · 座標軸保持檔案原樣 (Z 向上的檔案用 setRotation 轉)
+//
+// ── 骨骼 · 動作 (glTF 的蒙皮 · 動畫) ──────────────────────────────
+//   沿骨骼彎曲的角色 — 用 oje.setModel 放置 .glb · .gltf 時會一起讀取骨骼和動作 (GL · HTML 由 GPU 變形 · 預設繪製由 CPU 變形)
+//   oje.playModelAnim("id", "動作", 重複) for 200;
+//                                    · 動作名 "" = 回到基本姿勢
+//                                播放該動作 — 重複 1 = 一直 · 0 = 播放一次並停在最後姿勢 · for 200; = 用 200 ms 從上一個動作混合過渡 (省略則立即)
+//                                · 動作名是檔案裡的名字 (沒有名字則為 "anim1" …) · 寫錯時錯誤訊息會列出全部名字
+//   oje.stopModelAnim("id");                   停在目前姿勢
+//   oje.setModelAnimSpeed("id", 速度);           速度 — 1 = 原速 · 2 = 兩倍 · 0 = 暫停 · 負數 = 倒放
+//   oje.setAnimLayer("id", "骨骼", "動作");
+//                                只有該骨骼及其下級重複播放另一個動作 (邊跑邊射) · 動作 "" = 取消 · for 200; = 混合過渡 (每個模型最多 4 個)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                劍跟隨手的骨骼 — 綁定前的位置 · 旋轉 = 與骨骼的偏移 · 解除 = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                把骨骼 (頭等) 轉向該點 — 疊加在動作之上 · 最多 80 度 · 每次呼叫給新的點 · oje.setBoneLook("id", "Head"); = 取消 (最多 4 個)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                把骨骼末端 (手 · 腳) 移到該點 (世界座標) — 上方的骨骼一起彎曲 (IK) · 疊加在動作之上 · 再次呼叫 = 新目標 · 搆不到時只朝那邊伸直
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                第三個值為 "id" 時跟隨該 3D 物件 · 第四個 = 一起彎曲的骨骼數 (省略為 2 · 1 ~ 16) · for 200; = 用 200 ms 平滑過渡
+//   oje.setBoneIK("id", "FootL");           取消 (也可用 for) · 每個模型最多 8 個
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                膝蓋 · 手肘彎曲的方向 (模型軸) — 省略則用目前動作彎曲的方向
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                讓腳貼地 — 配合 Terra 地面 · 洞穴 · jook 碰撞體的高度並傾斜腳底 · 骨盆隨較低的腳下降 · 第三個 = 可適應的高低差上限 (更遠的地面忽略) · oje.setFootIK("id"); = 關閉 (跳躍時請關閉)
+//   oje.isIKReached("id", "FootL")         setBoneIK (或 kef 類型 5) 到達目標則為 1 · 搆不到為 0 (bit)
+//   obj.id.anim · obj.id.animEnd
+//                                目前動作的名字 (string · 沒有則 "") · 單次動作播放完後為 1 (bit)
+//   · 碰撞盒和 opx.setRayTrace 的陰影以初始姿勢為準 · 不讀取變形目標 (表情) · cloneObj 連姿勢一起複製
+//   例: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 移動 ───────────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           立即移到該位置
@@ -110,7 +151,14 @@
 //   oje.setRenderMode("range");                繪製範圍 — "all" = 全部 (預設) · "range" = 只畫離眼睛 setRenderDistance 以內的多邊形 · "watchable" = 只畫畫面上看得到的多邊形 (也看距離)
 //   oje.setRenderDistance(100);                 繪製距離 (單位 · 初始 100 · 0 = 無限) — 大地圖 · 無限地圖中省去遠處的東西以加快速度
 //   oje.setExRender(12);                       模糊繪製 (3D) — 超過 12 單位的東西逐漸融入霧 (背景色)，紋理變模糊 · 超過 24 (2倍) 不繪製 · 0 = 關閉 (預設)
-//   oje.setAntiAliasing(true);                 抗鋸齒 (3D) — 讓邊緣的鋸齒變平滑 (EXE = 以2倍繪製後縮小 · HTML · APK 始終開啟) · false = 關閉 (預設)
+//   oje.setShader("shaders/gray.glsl");        用專案裡的著色器檔案重新繪製 3D 畫面 ("" = 無 · 2D · UI 不變 · 需要 glm.setGL())
+//                                             · 檔案 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 該像素的顏色 · uv = 0 ~ 1 (左下為 0, 0)
+//                                             · 可用: screen(uv) 畫面其他位置的顏色 · size 畫面大小 (像素) · time 經過的秒數 · 黑白例: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
+//   oje.setAntiAliasing(1);                    抗鋸齒 (3D) — 0 = 關 (預設) · 1 = 只處理邊緣 (輕) · 2 = 按時間累積 (收集多幀, 最平滑, 細線閃爍也減少)
+//                                1 與 2 的差別在 GPU 繪製 (glm.setGL) 時 · 預設繪製只要不是 0 就以 2 倍繪製後縮小 · true · false 仍可用
+//   oje.setFocus(8, 1);                        對焦 — 距離相機 8 的地方清晰, 前後變模糊 · 後一個 = 模糊 (0 = 關 · 1 = 普通 · 越大越強)
+//   oje.setFocus("hero", 1);                   對焦到該 3D 物件 (移動時焦點跟隨) · GPU 繪製 · EXE · HTML
+//   oje.setMotionBlur(0.5);                    動態模糊 (0 ~ 1 · 0 = 關) — 相機和移動的 3D 物件 (畫面中最大的八個) 沿移動方向拖影 · GPU 繪製 · EXE · HTML
 //   oje.setParticle([x, y, z], "材質 id", [大小 x, 大小 y, 大小 z], 重力 bit, 碰撞體 bit, 數量, 力, "#顏色");   3D 粒子 — 始終朝向畫面的小片 (火花 · 灰塵 · 蒸氣 · 不與地面碰撞)
 //   oje.setFog([x, y, z] 或 "物件 id", [dx, dy, dz], 擴散角, "#顏色", 半徑, 濃度, 噴出間隔 ms, 壽命 ms, "霧 id");   點霧 — 從該處持續噴出霧團 (煙囪的煙 · 蒸氣 · 乾冰 · 晨霧)
 //     · [dx, dy, dz] = 噴出方向 (長度 = 速度 單位/秒 · [0, 0, 0] = 原地) · 擴散角 0 ~ 360 度 (360 = 四面八方) · 半徑 = 霧團大小 (長大到 1.4 倍) · 濃度 0 ~ 1

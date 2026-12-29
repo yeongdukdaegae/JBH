@@ -46,22 +46,34 @@ static float gSample(const GasX *G, const float *f, double x, double y, double z
     return G->g.dim == 2 ? gS2(G, f, (float)x, (float)y) : gS3(G, f, (float)x, (float)y, (float)z);
 }
 /* 되짚은 자리의 값으로 옮김 — 상자 밖: 속도는 바람 (outV) · 밀도 · 온도는 0 · 물체 칸: 속도는 그대로 · 나머지 0 */
-static void gAdvect(GasX *G, float *dst, const float *src, int isVel, float outV) {
-    const float *bx = G->cv[0], *by = G->cv[1], *bz = G->cv[2]; const unsigned char *out = G->out, *sol = G->sol; int n = G->n;
-    if (G->g.dim == 2) { for (int c = 0; c < n; c++) dst[c] = sol[c] ? (isVel ? src[c] : 0) : out[c] ? (isVel ? outV : 0) : gS2(G, src, bx[c], by[c]); }
-    else { for (int c = 0; c < n; c++) dst[c] = sol[c] ? (isVel ? src[c] : 0) : out[c] ? (isVel ? outV : 0) : gS3(G, src, bx[c], by[c], bz[c]); }
+typedef struct { GasX *G; float *dst; const float *src, *hat; float *back; int isVel; float outV, k; } GAdv;   /* 칸마다 따로라 여러 코어로 나눔 (결과는 한 코어와 같음) */
+#define GPAR 12000   /* 이보다 작은 격자는 한 코어 */
+static void gAdvRun(void *cx, int c0, int c1) {
+    const GAdv *Q = cx; const GasX *G = Q->G; float *dst = Q->dst; const float *src = Q->src; int isVel = Q->isVel; float outV = Q->outV;
+    const float *bx = G->cv[0], *by = G->cv[1], *bz = G->cv[2]; const unsigned char *out = G->out, *sol = G->sol;
+    if (G->g.dim == 2) { for (int c = c0; c < c1; c++) dst[c] = sol[c] ? (isVel ? src[c] : 0) : out[c] ? (isVel ? outV : 0) : gS2(G, src, bx[c], by[c]); }
+    else { for (int c = c0; c < c1; c++) dst[c] = sol[c] ? (isVel ? src[c] : 0) : out[c] ? (isVel ? outV : 0) : gS3(G, src, bx[c], by[c], bz[c]); }
 }
+static void gAdvect(GasX *G, float *dst, const float *src, int isVel, float outV) { GAdv Q = {G, dst, src, NULL, NULL, isVel, outV, 0}; pforT(G->n, gAdvRun, &Q, GPAR); }
 /* 밀도 옮기기 (MacCormack · Selle 2008): 되짚은 값 → 거꾸로 다시 옮겨 생긴 오차의 반을 고침 → 되짚은 자리 둘레 칸의 최소 ~ 최대로 자름
  *   그냥 되짚기는 걸음마다 선형 보간이 뭉개 연기가 금방 퍼지고 옅어짐 (부력도 같이 사라져 안 올라감) · 이건 모양이 오래 남음 */
-static void gAdvectMC(GasX *G, float *dst, const float *src, double dt, float *hat, float *back) {
-    float k = (float)(dt / G->g.cs); int D = G->g.dim, nx = G->nx, sxy = G->sxy;
-    gAdvect(G, hat, src, 0, 0);
-    for (int c = 0, kz = 0; kz < G->nz; kz++) for (int j = 0; j < G->ny; j++) for (int i = 0; i < G->nx; i++, c++) {   /* 거꾸로: 앞으로 따라간 자리의 hat */
-        if (G->sol[c]) { back[c] = 0; continue; }
-        back[c] = gSample(G, hat, i + k * G->u0[0][c], j + k * G->u0[1][c], D == 3 ? kz + k * G->u0[2][c] : 0, 0);
+static void gAdvBack(void *cx, int z0, int z1) {   /* 거꾸로: 앞으로 따라간 자리의 hat */
+    const GAdv *Q = cx; const GasX *G = Q->G; float k = Q->k; int D = G->g.dim;
+    for (int kz = D == 3 ? z0 : 0; kz < (D == 3 ? z1 : 1); kz++) for (int j = D == 3 ? 0 : z0; j < (D == 3 ? G->ny : z1); j++) for (int i = 0, c = G->nx * j + G->sxy * kz; i < G->nx; i++, c++) {
+        if (G->sol[c]) { Q->back[c] = 0; continue; }
+        Q->back[c] = gSample(G, Q->hat, i + k * G->u0[0][c], j + k * G->u0[1][c], D == 3 ? kz + k * G->u0[2][c] : 0, 0);
     }
+}
+static void gAdvFix(void *cx, int c0, int c1);
+static void gAdvectMC(GasX *G, float *dst, const float *src, double dt, float *hat, float *back) {
+    GAdv Q = {G, dst, src, hat, back, 0, 0, (float)(dt / G->g.cs)}; int D = G->g.dim;
+    gAdvect(G, hat, src, 0, 0);
+    pforT(D == 3 ? G->nz : G->ny, gAdvBack, &Q, G->n > GPAR ? 1 : 1 << 30); pforT(G->n, gAdvFix, &Q, GPAR);
+}
+static void gAdvFix(void *cx, int c0, int c1) {
+    const GAdv *Q = cx; const GasX *G = Q->G; float *dst = Q->dst; const float *src = Q->src, *hat = Q->hat, *back = Q->back; int D = G->g.dim, nx = G->nx, sxy = G->sxy;
     const float *bx = G->cv[0], *by = G->cv[1], *bz = G->cv[2];
-    for (int c = 0; c < G->n; c++) {
+    for (int c = c0; c < c1; c++) {
         if (G->sol[c] || G->out[c]) { dst[c] = hat[c]; continue; }
         float v = hat[c] + 0.5f * (src[c] - back[c]);
         float x = bx[c], y = by[c], z = bz[c]; if (x < 0) x = 0; if (y < 0) y = 0; if (x > G->nx - 1.001f) x = G->nx - 1.001f; if (y > G->ny - 1.001f) y = G->ny - 1.001f;

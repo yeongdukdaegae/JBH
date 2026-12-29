@@ -1,6 +1,6 @@
 ---
 title: Vibe coding with JawBreaker
-kicker: AI guide · JawBreaker 0.10.7
+kicker: AI guide · JawBreaker 0.10.9
 lede: Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.
 ---
 
@@ -13,16 +13,16 @@ The fix is simple: give the AI the language guide before you ask for anything. W
 ## Get the guide file
 
 <div class="files">
-<a class="file" href="jawbreaker-ai-guide.md" download><b>jawbreaker-ai-guide.md</b><span>English · rules, common mistakes, two working examples, then the full reference of every library</span></a>
+<a class="file" href="jawbreaker-ai-guide.md" download><b>jawbreaker-ai-guide.md</b><span>English · rules, common mistakes, working examples, then the full reference of every library</span></a>
 <a class="file" href="jawbreaker-ai-guide-ko.md" download><b>jawbreaker-ai-guide-ko.md</b><span>한국어 · same structure, Korean reference</span></a>
 </div>
 
 The file has two parts:
 
-1. **Sections 1 to 7**: the grammar rules, the mistakes AIs make most, a 2D and a 3D example that run as they are, and a table of the libraries.
+1. **Sections 1 to 7**: the grammar rules, the mistakes AIs make most, a 2D and a 3D example that run as they are, a character example, a table of the libraries, and what changed in each version.
 2. **Appendix**: the built-in reference of every library, word for word.
 
-The whole file is long (around 230 KB). If your AI has a small context window, paste sections 1 to 7 plus the appendix of each library you plan to use. For a 2D game that's usually jawbreaker, DisPlayer and colliders.
+The whole file is long (around 250 KB). If your AI has a small context window, paste sections 1 to 7 plus the appendix of each library you plan to use. For a 2D game that's usually jawbreaker, DisPlayer and colliders. For a 3D game, take jawbreaker, obJector, jook, GLManager and optix.
 
 ## Chat assistants (Claude, ChatGPT, Gemini)
 
@@ -88,12 +88,51 @@ Even with the guide, these come up. If you see one, point the AI at it by name.
 | indexes from 0 | indexes from 1 |
 | a drawing loop with no wait | end each pass with `dis.waitF(1);` |
 | `Use colliders` alone | also `Use DisPlayer` (sub-libraries need their parent) |
+| `opx.setQuality(3);` and nothing looks different | add `Use GLManager call glm;` and `glm.setGL();` |
+| `oje.setLight([0, -1, 0], 1);` for light from above | `oje.setLight([0, 1, 0], 1);` (where the light comes from) |
+| `dis.setPIPScene(…)` | `can.setPIPScene(…)` |
+| `oje.playModelAnim(…)` on every frame | call it only when the motion changes |
 | expecting a box to fall | add physics with the same id: `col.setCollider` (2D), `jook.setBox` (3D) |
 
 Two more that are easy to miss:
 
 - **Order at the start of a 2D program:** `setDisplay()`, then `setResol(…)`, then `setupObject()`, then objects.
 - **Waiting inside a function used in an expression.** It runs to the end at once, so `wait` and `waitF` can't be used there. Move the waiting into `run`.
+
+## 3D scenes and characters
+
+A plain "make it look good" gets you random colours. These work better.
+
+**Ask for the quality commands by name.** `opx.setQuality(2);` turns on sun shadows, per-pixel light and reflections in one line, and `opx.setMaterial("id", metal, roughness);` says what a thing is made of. Name the materials in your prompt: "polished metal", "matte clay". The AI can turn that into two numbers.
+
+**Tell the AI the names inside your model.** Motions and bones are called whatever the person who made the `.glb` called them. The AI can't see the file, so it guesses `Run` or `Head`. If you don't know the names either, have it play a motion that doesn't exist: the error lists every one in the file. It works the same for bones.
+
+**Say what the body should do, then name the command.**
+
+| You want | Command |
+|---|---|
+| walk, run, jump from the file | `oje.playModelAnim` |
+| shoot while running | `oje.setAnimLayer` |
+| hold a sword or a lamp | `oje.setBoneChild` |
+| look at something | `oje.setBoneLook` |
+| reach for a door handle | `oje.setBoneIK` (0.10.9) |
+| feet that follow slopes and stairs | `oje.setFootIK` (0.10.9) |
+| depth of field, motion blur, light shafts | `oje.setFocus` · `oje.setMotionBlur` · `opx.setGodRay` (0.10.9) |
+
+A prompt for a character:
+
+```
+models/hero.glb has the motions Idle, Walk, Run and Jump, and the bones
+Head, Hand_R, Foot_L and Foot_R.
+
+Make a 3D scene in main.jb with obJector, GLManager and optix:
+- WASD walks, shift runs, space jumps
+- blend between motions over 200 ms, and only when the motion changes
+- keep the feet on the ground with setFootIK, off while jumping
+- use opx.setQuality(2)
+```
+
+`examples/walker` in the repository does most of this. Attaching its `main.jb` next to the guide helps a lot.
 
 ## Working in small steps
 
@@ -114,11 +153,21 @@ If a chat gets long and the AI starts slipping back to C-like syntax, start a ne
 - "Rewrite only the function `spawn()`. Keep everything else the same."
 - "Explain what each `run` block does in one line."
 
+## Before you share it
+
+Read what the AI wrote before you give it to anyone, above all these:
+
+- `py.exec`, `py.eval`, `js.exec` and `js.eval` run code built from text.
+- `jaw.compClick`, `jaw.compHold` and `jaw.moveCs` control the mouse and keyboard. They only work after the player agrees to `jaw.getInputPermit();`. If your game has no reason to use them, take them out.
+- `Zerver` commands talk to the network.
+
+When you're happy with it, run `jdh lock`. It writes down every file, and from then on `jdh run` and `jdh build` stop if anything changed. It also blocks the four text-to-code commands. `jdh verify` shows the changes, and running `jdh lock` again accepts them. That's handy when an agent keeps working in the same folder.
+
 ## Limits
 
 - **Lite** (the browser version) has no `Zerver`, `Locmitt`, `.jbx` libraries, Python or C. Tell the AI if you're targeting Lite.
 - **Experimental features** (marked in the patch notes) only pass the check when experimental features are on in Settings.
-- The guide covers 0.10.7. Commands added later won't be in it. Download the guide again after you update.
+- The guide covers 0.10.9. Commands added later won't be in it. Download the guide again after you update.
 
 ## Everything else
 

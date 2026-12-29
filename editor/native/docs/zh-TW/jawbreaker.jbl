@@ -22,6 +22,7 @@
 //                                · 宣告時不能賦值 → 在 run 中寫 名稱 = 值;
 //                                · 在其他檔案中寫相同的宣告就是同一個變數 (型別必須相同)
 //   var private 型別 call 名稱 = 值;   僅在 run 內 · 無法用 obj.id.名稱 讀取 (歸屬物件程式碼的隱藏變數)
+//                                · 在複製體中從複製那一刻原物件的值開始，之後各自變化 (僅 var private · 其他變數從初始值開始)
 //                                · 每個 run 只宣告一次 — 迴圈 · goTo 使此行再次執行則報錯
 //   run{ ... }                   要執行的程式碼寫在 run 裡! 寫多個則全部同時執行
 //   run setCore(n){ ... }        將此 run 固定在第 n 號核心 (從 0 開始) 上執行 — 超出電腦核心範圍時記錄日誌並自動分配 · HTML · Lite 不固定 (一般 run)
@@ -33,6 +34,8 @@
 //                                 一個 run 中出現 terminate/錯誤時全部停止)
 //   run belongObj("id"){ ... }  (0.10.2) 只把這個 run 歸屬到物件 — 每當該 id 的物件建立時，以該物件為準從頭單獨執行 · 不能解除 (刪除即停止，重新建立則從頭開始)
 //                                · 該檔案的頂層 var 與此 run 的 var 每個物件各自一份 (obj.id.變數) · 其他 run 在開始時執行一次 · 不能與 dis.BelongObj (整個檔案歸屬) 混用 · run id = 名稱.物件id
+//   run belongObj("id") isCloned { ... }   只在 dis.cloneObj · oje.cloneObj 做出的複製體上執行的 run — 每次複製 "id" 時以該複製體為準執行 · 原物件上不執行 · 裡面的 "&" · obj. = 該複製體
+//                                · 再次複製複製體也會執行 · 用 dis.BelongObj 歸屬的檔案裡只寫 run isCloned { ... } 即可 · 沒有 isCloned 的 run belongObj 只在原物件上執行
 //   修飾詞寫在 run 和 { 之間，順序任意、可多個: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一個寫兩次 · setCore 與 setMultiCore 同用 = 錯誤
 //   類別 (執行者) (0.10.4) — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · 部件 run 的集合
 //   run belongClass("ai", "hp"){ ... }   把這個 run 設為類別的部件 (可屬於多個類別) · 不會自行啟動 · run 內頂部寫 jaw.belongToClass("ai"); 效果相同
@@ -56,9 +59,16 @@
 //                           只識別在編輯器 (輸入框) 之外按下的鍵 (按下執行按鈕後馬上按鍵即可)
 //                         · 用 keyClick / keyPush 按下的鍵 · 用 can.bindInput 綁定到按鍵的按鈕也為 1
 //                         · 例: if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("按鈕")    按住手把的該按鈕時為 1，否則為 0  (bit · 用在運算式中 · EXE · HTML · APK)
+//                         · 按鈕: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox 位置 · ls rs = 按下搖桿)
+//                         · 第二個手把 = isPadInput("a", 2) (1 ~ 4 · 不寫則為第一個) · 即使按得很短也至少有 1 幀為 1
+//                         · 搖桿 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 右和上為 +) · 扳機 jaw.pad.LT · RT (0 ~ 1) · 已連接 jaw.pad.on (bit) — 第一個手把的值
+//                         · 例: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · HTML 中依瀏覽器的規定，要先按一次手把按鈕才會顯示為已連接
 //   keyClick("按鍵")      如同輕按了一下該鍵 (isKeyInput 在 1 幀內為 1)
 //   keyPush("按鍵")       如同一直按住該鍵 (直到 keyRlse 為止為 1)
 //   keyRlse("按鍵")       鬆開用 keyPush · keyClick 按下的鍵 (實際按鍵要鬆手才為 0)
+//   padRumble(強度) for ms; 讓第一個手把震動 — 強度 0 ~ 1 · 不寫 for 則 200ms · 0 = 停止 · 沒有震動功能的手把不會有反應  例: jaw.padRumble(0.6) for 200;
 //   terminate()           結束所有正在進行的任務 (同時執行的 run 也全部結束)
 //   terminateThis()       只結束這個 run{ } (在函式中呼叫也一樣 · 其他 run · 畫面繼續)
 //   collectGarbage()      立即清理: 釋放已刪除的物件 · 畫面外物件的繪製快取 · 軟體繪製副本，並把多餘記憶體還給系統 (下一幀繪製之前 · 需要時再重建)
@@ -101,6 +111,7 @@
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
 //                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                字串用 += 串接: s += "!"; · 原來的寫法 (k = k + 1;) 照樣可用
+//   名稱++; · 名稱--;            加 1 · 減 1 (++名稱; · --名稱; 也可以) — int · float 變數 · 清單項目 · 矩陣元素 · obj.id.Xpos · 只能單獨成句 (不能寫 print(i++);)
 //   "句子 %名稱% 句子"           %變數名% → 變數的值 (也可以寫 %別名.變數%，%% = % 字元)
 //   "Wild %dex[n]% appeared!"   也可以寫 %串列[索引]% · %矩陣[列, 欄]% · %c[1][2]% (方括號內是運算式)
 //   "Wild " dex[n] " appeared!" 在字串前後直接寫值就會連線起來 (= "Wild " + dex[n] + " appeared!")
@@ -416,6 +427,16 @@
 //   jaw.setCoreShare([70, 20, 10]);  (僅限變數位置 = Use 與 run 之間) 把一個核心 (100) 分給虛擬核心 0, 1, 2 … — 用 run setVirtualCore(k) 註冊的 run 按份額輪流執行 (run 之間一次只執行一個) · 合計小於 100 時剩餘 = 未註冊的 run (否則 5) · 0 = 極小份額 (不會停) · [] = 自動 · 引擎 (繪製) 總是優先 · 自動份額: 畫面延遲期間地形烘焙不借用工作執行緒 (核心 2 個以下時只工作一半) · HTML 不做任何事
 //                                   · 也可把用戶端的 jaw.nowUtc 傳給伺服器，按那個人的時間記錄
 //   每次讀取都是新值 · 字串中也可用: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("文字");          立即顯示系統通知 (Windows 右下角 · 手機通知列 · 瀏覽器通知 · 視窗被遮住也看得到 · 遊戲不會停下)
+//   jaw.setAlert("文字") for ms;   過這段時間後通知 — EXE · APK 關閉應用程式後也會響 (例: for 3600000 = 一小時後) · HTML 只在頁面開啟期間有效
+//                                  手機 · 瀏覽器第一次會要求許可 · 瀏覽器無法顯示時在頁面上方短暫顯示 · 每秒最多 10 個 · 應用程式關閉時手機可能因省電晚幾分鐘 · Linux · Mac 登出後預約會消失
+//   jaw.clearAlert();              取消所有預約的通知 (每次啟動都預約的應用程式請先呼叫它)
+//   jaw.getInputPermit();                  向使用者請求控制電腦滑鼠 · 鍵盤的許可 (每次啟動一次 · 預設為拒絕) · 是否獲准 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         依書寫順序按下並放開 · jaw.compHold("shift"); 按住 · jaw.compReleaseKey("shift"); 放開 (程式結束時自動全部放開)
+//                                          · 按鍵: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 方向鍵 up down left right · home · end · pageup · pagedown · 滑鼠: lmb · rmb · mmb · scroll (向下) · scrollup
+//                                          · 組合鍵: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   把游標移到螢幕位置 (像素 · 主螢幕左上為 0, 0) · for (ms) 期間此 run 等待 · ease = 名稱 ("linear" · "sin" · "sinleft" · "sinright") 或編號 0 ~ 6 · 兩者都可省略 (立即移動)
+//                                          · 僅限 EXE (Windows · Linux X11 · Mac) · HTML · APK · Lite 不支援 · 未獲准時呼叫會出錯 · Mac 還需要系統設定的輔助使用權限
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     剪貼簿中的文字 → string 變數 (沒有或無法讀取時為 "" · HTML 由瀏覽器請求許可 · 最多等 10 秒)
 //                                   · 例) 複製 Locmitt 的代碼用通訊軟體傳送, 再貼上收到的代碼
@@ -447,11 +468,16 @@
 //       有預設值的參數可省略 · *args = 後面任意個 · 專案裡其他 .py 用 import
 //   Use python call py;   py.exec("程式碼");   py.eval("運算式") → 值   py.set("名字", 值);   py.get("名字") → 值
 //   · Python 例外 = 該 JB 行的錯誤 (ValueError: … (lib/calc.py:12)) · print 輸出到日誌 · 執行器內的 CPython (同一行程)
-//   · jdh run 用 JDH 的 Python (sdk\python) · build exe 把 Python 放進 EXE，首次執行時解壓到 <名字>_data\python (約 +11 MB)
+//   · jdh run 用 JDH 的 Python · build exe 把 Python 放進執行檔，首次執行時解壓到 <名字>_data\python (Windows 約 +23 MB · Linux 約 +23 MB · Mac 約 +41 MB，含兩種 CPU) — 對方不必安裝 Python
 //   · 放進遊戲的 .py = 只有模組 (Use 的檔案 + 它們 import 的專案 .py · 套件的 __init__.py) — 伺服器端 .py (server.py 等) · 沒用到的 .py 不放 · importlib · __import__ 這類執行時才決定的名字找不到
 //   · HTML · APK = 把 Pyodide (瀏覽器用 CPython 3.13) 直接放進遊戲 HTML (+約 7 MB · 離線 · 開頭幾秒 「Python …」) · Lite 不支援 (檢查錯誤)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(路徑) (專案檔案 · 不存在 = FileNotFoundError) · jb.log(…) (日誌) · jb.call("別名.函式", 參數…) (呼叫 Use 的 .jbl 的 func · 該函式的錯誤 = Python RuntimeError)
-//   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅 EXE (Windows wheel)
+//   · pip 套件 = lib/site/ 資料夾 (sys.path · pip install --target lib/site 套件) — 整個放進遊戲 · 純 Python 套件到處可用 · C 擴充 (numpy 等) 僅執行檔 (目標系統的 wheel · Python 3.13)
+//   鎖定 (只執行審查過的狀態): 審查結束後在專案資料夾執行  jdh lock  → 產生 jdh.lock (JDH 版本 · Python 版本 · 套件與授權 · 每個檔案的雜湊)
+//   · 之後只要有檔案 · 套件 · JDH 版本不同, jdh run · build · Dev. 的 ▶ 就會拒絕 · 查看變化 = jdh verify · 重新審查後 = jdh lock · 解鎖 = 刪除 jdh.lock
+//   · 鎖定的專案不能用 py.exec · py.eval · js.exec · js.eval (由文字產生的程式碼無法審查) · Python 伺服器只用 JDH 內建的 Python 執行
+//   · 擋不住能同時修改 jdh.lock 的人 → 審查者另外記下 jdh lock 顯示的雜湊, 與 jdh verify 的雜湊比較
+//   · EXE 旁 <名稱>_data 資料夾裡的程式碼檔 (.jb · .jbl · .py · .js …) 在所有遊戲中都不使用 (只讀取儲存的資料 · 圖片 · 設定)
 //
 // ── 變數之家 · JS · 執行其他語言的檔案 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            把共享緩衝區 b 設為變數之家 (只一次) — var house int call hp = 100;  (run 中 · int · float · bit · matrix[列, 行])

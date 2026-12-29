@@ -17,6 +17,7 @@
 //   fl.stopPour("id");               注ぐのを止める
 //   fl.setSpacing(間隔);             以後の setLiquid の粒子間隔 (0.01 ~ 1 · 初期 0.12) — 小さいほど細かいが重い
 //   fl.count("id")                   値 · 粒子数 (int · なければ 0)
+//   fl.isColSoaked("id")             値 · その jook の体が液体に触れていれば 1 (bit)
 //   oje.removeObj("id");             液体を消す
 //
 // ── 方式 (0.9.6) ───────────────────────

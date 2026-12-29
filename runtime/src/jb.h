@@ -21,6 +21,8 @@ char *jb_link_term(const char *s);
 int jb_hexcol(const char *c, size_t n, char out[8]);   /* lex.c · "#abc" · "aabbcc" → "#aabbcc" */
 char *jb_fmt(const char *fmt, ...);        /* malloc 한 글자 */
 const char *jb_intern(const char *s, size_t n);
+int pad_btn(const char *n); int pad_axis(const char *n);   /* 게임패드 이름 (pad.c) · 없으면 -1 */
+const char *jb_intern_cat(const char *a, const char *b);   /* a + b */
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */
 
 /* ---------- 토큰 ---------- */
@@ -137,7 +139,7 @@ enum {
 };
 /* 연산자: '+','-','*','/','%','<','>','l'(<=),'g'(>=),'e'(==),'n'(!=),'&'(&&),'|'(||),'!' */
 /* 오브젝트 속성 키 */
-enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
+enum { K_POS = 1, K_SCALE, K_COLOR, K_TEXT, K_VEL, K_ISTRIG, K_TRIGID, K_ISCOL, K_COLID, K_ANIFR, K_ZPOS, K_ZSCALE, K_ZVEL, K_ANGLE, K_ROTX, K_ROTY, K_ROTZ, K_WSQ, K_WSB, K_WPC, K_WDF, K_COLOID, K_COLPX, K_COLPY, K_COLPZ, K_ANIM, K_ANIMEND };   /* K_COLOID · K_COLPX/Y/Z = collidedObjId · collidedPointX/Y/Z (닿은 상대 · 접점 · .번호) */   /* K_WDF = wak.obj.id.deformable (가변체 · bit) */   /* K_WSQ · K_WSB = wak.obj.id.squashable · softBody · K_WPC = pieces (조각 수 · 읽기 전용) */
 /* 변수 정보 (검사기) */
 enum { VK_PUBLIC = 1, VK_PVAR, VK_GLOBAL, VK_TVAR, VK_RVAR, VK_LOCAL };
 typedef struct Info {
@@ -165,6 +167,7 @@ typedef struct { int ty; int dims[2]; const char *name; Info *info; const char *
 
 struct Node {
     int k, line;
+    int clo;   /* run … isCloned { } — dis.cloneObj 로 만든 복제본에서만 도는 run */
     const char *file;
     /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
     unsigned long cId; int cN; void *cSlot;
@@ -197,7 +200,7 @@ struct Node {
     const char *argKey;   /* 이름 붙은 값 (gph.setFuncDisplayed("p", axisY=식) 의 "axisY") · NULL = 보통 값 */
     int target; Module *tmod; Node *tdef;   /* 대상 */
     const void *ext; const char *extLib;   /* M_EXT: 사용자 라이브러리 (JDH) 의 명령어 · 값 */
-    int lfind, canKey, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, nup, nupQ, npp, nppQ, avm, avmQ, symQ, symV, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
+    int lfind, canKey, padQ, fileEx, isMath, isStrf, splitOK, peerQ, store, storeQ, nn, nnQ, nup, nupQ, npp, nppQ, avm, avmQ, symQ, symV, lm, wakQ, flQ, sfQ, kefQ, page, pageQ, traQ, inQ;   /* page = Use PageJaw 의 명령 · pageQ = isClicked */
       /* lm = Use Locmitt 의 명령 · store = Use Store 의 명령 · storeQ = 그 값 (has · count · length) · nn = Use Neuron 의 명령 · nnQ = 그 값 (loss · accuracy · classify …) · nup = Use NeuronPlus 의 명령 · nupQ = 그 값 (lang · kind · kindOf · metric …) */
     int notPeer;  /* 실행기: peer_stmt 가 아닌 이름 (캐시) */
     int jawJump;  /* 실행기: 0 = 아직 · 1 = break · 2 = return · 3 = 그 밖 */
@@ -270,6 +273,7 @@ typedef struct {
     SrcFile *files; int nfiles;
     Module **libs; int nlibs;
     int oje;                          /* obJector 를 쓰는 프로그램 (3D · 2D 는 UI 로만) */
+    int pad;                          /* 게임패드 명령을 씀 (pad.c) */
     int gl;                           /* GLManager glm.setGL; — 3D 를 GPU 로 */
     Module **tasks; int ntasks;
     Info **publics; int npublics;

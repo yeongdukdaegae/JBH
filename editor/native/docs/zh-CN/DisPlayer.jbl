@@ -23,6 +23,7 @@
 //   dis.setFogRise("雾 id", 强度);   + 上浮 (烟 · 蒸汽) · − 下沉 · 0 = 不变 · 下沉时停在碰撞体 (地面 · 墙) 上并沿表面流动
 //   dis.setFogWind([x, y]);   推动所有 2D 雾的风 (单位/秒)
 //   dis.offFog("雾 id");   停止喷出 (已喷出的雾团按寿命散去)        dis.clearFog();   立即清除所有 2D 雾
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time 等 — 与 can.setVideoPlayer 的值和含义相同 (无需 Canvas · 各值说明见 Canvas 的视频一节)
 //   dis.setFullscreen(bit); 开 · 关全屏（无边框全屏 · 默认 false · 与启动时的 --fullscreen 相同 · HTML 仅在按键 · 点击后浏览器才允许）· oje.setFullscreen 相同
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 颜色校正 — 亮度 · 对比度 · 饱和度 (1 = 不变 · 0 ~ 4 · 饱和度 0 = 黑白)
 //   dis.setWarmth(0.5); 色温 (−1 偏冷 ~ 1 偏暖 · 0 = 不变) · dis.setGamma(1.2); 伽马 (0.2 ~ 5 · 1 = 不变)
@@ -65,6 +66,11 @@
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                不透明度 — 0 = 不可见 · 255 = 不透明 (默认) · 超出范围则按 0 · 255 处理
 //   dis.setObjColor("id", 颜色);  改变颜色 (与 obj.id.Color = 颜色; 相同)
+//   dis.setObjHue("id", 值);   旋转色相 — 角度 (120 = 红 → 绿) · 用 "set" 则把色相设为该角度 (0 红 · 120 绿 · 240 蓝)
+//   dis.setObjSat("id", 值);   饱和度 — 1 = 不变 · 0 = 黑白 · 0 ~ 4 · 用 "set" 则把饱和度设为该值 (0 ~ 1)
+//   dis.setObjBright("id", 值);   明度 (亮度) — 1 = 不变 · 0 = 黑 · 0 ~ 4 · 用 "set" 则把明度设为该值 (0 ~ 1)
+//   dis.setObjSat("id", 值, "set");   方式 = "mul" (默认 · 始终以原色为准，写 1 (色相写 0) 即恢复) · "set" (设为该值) · 三者可同时使用 · 纯色 · 文字 · 贴图 · 视频都会改变 · 叠加色和光晕色不变
+//   dis.setObjSat("id", 0) for 500;   逐渐变为黑白
 //   dis.setObjOverlay("id", 颜色, 0 ~ 255);
 //                                按对象的形状叠加该颜色 — 0 = 无 · 255 = 完全用该颜色覆盖 (纹理只覆盖不透明的部分 · 文字只覆盖字形)
 //                                · 原来的颜色 · 纹理保持不变 (把叠加设为 0 就恢复原样) · 对象不透明度低时叠加也相应变淡
@@ -118,6 +124,11 @@
 //                                对象 (矩形 · 圆 · 多边形 · 图片 · 文字) 的位置锚点 (轴心) — 方式与 setTextNudge 相同
 //                                · 设为 "left" 时位置 = 左端 → 用 setObjScale 缩小宽度时左端也不动 (血条等)
 //                                · 旋转仍以中心为准 · 碰撞体 · 触发器的位置不变 (位置 + 偏移)
+//   dis.setObjPivot("id", [x, y]);
+//                                旋转轴 — [x, y] = 从对象中心量起的 px (以旋转前的形状为准) · [0, 0] = 恢复为中心
+//                                · 例) 宽 100 的门以左端为铰链: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · 对 rotateObj 和逐渐旋转都有效 · 子对象和相连的对象也绕同一轴一起转 · 设置后当前位置和角度不变
+//                                · 旋转时位置 (Xpos · Ypos) 也会改变 · 改变大小时到轴的 px 不变 · 物理的重心 (col.setCenter) 不变
 //   dis.nudgeObj("id", [左, 上], x 间距, y 间距);
 //                                贴到屏幕边缘 — [左, 上] 是 bit 矩阵
 //                                [true, true] 左上 · [false, true] 右上
@@ -218,9 +229,10 @@
 //   dis.cloneObj("原对象", "新 id"); 复制对象 — 复制形状 · 位置 · 大小 · 颜色 · 文字 · 标签 · 碰撞 · 父对象
 //                                并以新对象为准从头运行归属代码 (变量为初始值 · 不复制子对象 · 正在进行的移动)
 //                                · 复制对象的变量也用 obj.新id.变量 · 方法用 新id.函数()
+//                                · var private 变量继承复制那一刻原对象的值，之后各自变化 · 只在复制体上运行的代码 = run belongObj("原对象") isCloned { ... }
 //
 // ── 变量 (只读，名称随别名变化) ────────────────
-//   dis.displayX                 显示画面宽度 (屏幕单位)
+//   dis.displayX                 显示画面宽度 (屏幕单位) · 在 Emulator 标签页中也与全屏相同
 //   dis.displayY                 显示画面高度 (屏幕单位，不含上方留白)
 //                                setDisplay() 之前为 0 · 窗口大小改变时随之改变
 //   dis.idWidthmode              bit — 横屏 (宽 ≥ 高) 时为 1，竖屏时为 0 (旋转屏幕时会变)

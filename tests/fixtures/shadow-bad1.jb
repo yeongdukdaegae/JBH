@@ -1,0 +1,7 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+// 고퀄리티 3D: 일부러 낸 오류 (그림자 품질은 1 ~ 3)
+run{
+    opx.setShadowLevel(0);
+}

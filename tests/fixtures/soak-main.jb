@@ -1,0 +1,34 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use Fluwery call fl;
+// tra.setQuality · setWaterPattern · isColSoaked (바다 · Fluwery) · oje.setShader
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 6, 14], [0, 0, 0]);
+    tra.setTerrainFlat([0, -3, 0], [60, 2, 60], "land", [30, 30]);
+    tra.setSea("sea", 0, "#0a5f78", 12);
+    tra.setQuality(3);
+    tra.setWaterPattern("sea", 0.8, 1.5, 2);
+    tra.setSplash(1);
+    oje.setCube([0, 5, 0], [1, 1, 1], "box", "#cc8844");
+    jook.setBox([0, 5, 0], [1, 1, 1], "box", 0, false);
+    print("soak dry " + tra.isColSoaked("box") + " " + fl.isColSoaked("box"));
+    oje.setModelPos("box", [0, 0.3, 0]);
+    print("soak wet " + tra.isColSoaked("box") + " " + fl.isColSoaked("box"));
+    oje.setCube([0, 20, 0], [4, 0.2, 4], "tub", "#888888");
+    jook.setBox([0, 20, 0], [4, 0.2, 4], "tub", 0, false);
+    fl.setLiquid([0, 20.6, 0], [1.6, 0.8, 1.6], "wat", "#4aa3ff");
+    oje.setSphere([0, 20.6, 0], [0.6, 0.6, 0.6], "ball", "#ffffff");
+    jook.setBall([0, 20.6, 0], 0.3, "ball", 0, false);
+    print("soak flu " + tra.isColSoaked("ball") + " " + fl.isColSoaked("ball"));
+    print("soak gone " + tra.isColSoaked("none"));
+    oje.setShader("gray.glsl");
+    oje.waitF(3);
+    oje.setShader("");
+    oje.waitF(3);
+    print("soak ok");
+    jaw.terminateThis();
+}

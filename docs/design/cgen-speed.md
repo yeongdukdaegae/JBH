@@ -78,7 +78,7 @@ void jbc_tick(void) { slice_slow(); }
 | 컴파일된 값 함수 `s += (i % 7) * 0.5` 5천만 번 | 0.52 초 | 0.46 초 (−12%) |
 | 해석기 (`JDH_INTERP=1`) `s += i * 0.5` 1천만 번 | 0.57 초 | 0.47 초 (−17%) |
 
-- 출력: `cgen-main` · `cgen2` · `cgen3` · `cgen4` · `advmath-main` · `comp-main` · `matrix-main` 을 해석기와 컴파일된 EXE 로 돌려 같음 (생성된 C 의 `JBC_TICK` 1 ~ 14 곳).
+- 출력: `cgen-main` · `cgen2` · `cgen3` · `cgen4` · `advmath-main` · `complex-main` · `matrix-main` 을 해석기와 컴파일된 EXE 로 돌려 같음 (생성된 C 의 `JBC_TICK` 1 ~ 14 곳).
 - 감시: 컴파일된 값 함수 안의 무한 반복이 8.0 초에 `값을 돌려주는 함수가 8초 넘게 끝나지 않습니다` 로 멈춤 (손으로 확인 · 8초라 CI 에는 넣지 않음).
 - 아직: Windows (zig cc) 측정.
 

@@ -46,19 +46,25 @@ static char *DIFF; static char DIFFPATH[600]; static int DTOP;
 typedef void (*Done)(int code, const char *out, void *ud);
 typedef struct { char *argv[24]; char cwd[4096]; Done done; void *ud; char label[48]; } Job;
 static Job Q[48]; static int QH, QN, BUSY;
-static void qRun(void);
+static void info(int err, const char *fmt, ...);
+static void qRun(void); static void slowStop(void); static void slowStart(const char *label);
+static int SPID, SLOW, SLOWT, CANCELED, HIT_CANCEL[4];   /* 오래 걸리는 원격 작업 (로그인 창을 기다리는 중일 수 있음) */
 static void jobDone(int code, const char *out, void *ud) {
-    Job *j = (Job *)ud; BUSY = 0;
+    Job *j = (Job *)ud; BUSY = 0; SPID = 0; slowStop();
     if (j->done) j->done(code, out ? out : "", j->ud);
+    if (CANCELED) { CANCELED = 0; info(0, "%s", T("CANCELED")); }
     for (int i = 0; j->argv[i]; i++) free(j->argv[i]);
     free(j); qRun();
 }
 static void qRun(void) {
     if (BUSY || !QN) return;
     Job *j = (Job *)malloc(sizeof(Job)); *j = Q[QH]; QH = (QH + 1) % 48; QN--;
-    BUSY = 1;
-    if (!H->uSpawn((const char *const *)j->argv, j->cwd, jobDone, j)) jobDone(-1, "", j);
+    BUSY = 1; slowStart(j->label);
+    SPID = H->uSpawn((const char *const *)j->argv, j->cwd, jobDone, j); if (!SPID) jobDone(-1, "", j);
 }
+static void slowTick(void *ud) { (void)ud; if (SLOWT) { H->uTimerStop(SLOWT); SLOWT = 0; } if (BUSY) { SLOW = 1; info(0, "%s", T("WAITLOGIN")); } }
+static void slowStart(const char *label) { if (!strcmp(label, "push") || !strcmp(label, "pull") || !strcmp(label, "fetch") || !strcmp(label, "clone")) SLOWT = H->uTimer(4000, slowTick, NULL); }
+static void slowStop(void) { SLOW = 0; if (SLOWT) { H->uTimerStop(SLOWT); SLOWT = 0; } }
 static void gitv(Done done, void *ud, const char *cwd, const char *label, const char *const *args) {
     if (QN >= 48) return;
     Job *j = &Q[(QH + QN) % 48]; memset(j, 0, sizeof *j); QN++;
@@ -87,6 +93,7 @@ static void failMsg(const char *what, const char *out) {   /* 흔한 실패를 �
     else if (strstr(out, "could not read Username") || strstr(out, "terminal prompts disabled") || strstr(out, "Authentication failed") || strstr(out, "Permission denied (publickey)")) info(1, "%s", T("AUTH"));
     else if (strstr(out, "No configured push destination") || strstr(out, "does not appear to be a git repository") || strstr(out, "no upstream") || strstr(out, "There is no tracking information")) info(1, "%s", T("NOUPSTREAM"));
     else if (strstr(out, "CONFLICT") || strstr(out, "Merge conflict")) info(1, "%s", T("CONFLICT"));
+    else if (strstr(out, "nothing to commit")) info(0, "%s", T("NOCHANGE"));
     else info(1, T("FAIL"), what, firstLine(out, b, sizeof b));
 }
 
@@ -178,10 +185,16 @@ static void afterOp(int code, const char *out, void *ud) {   /* 끝나면 상태
 static const char *wd(void) { return ROOT[0] ? ROOT : PROJ; }
 static void doFetch(void) { info(0, T("RUNNING"), "fetch"); GIT(afterOp, "fetch", wd(), "fetch", "fetch"); }
 static void doPull(void) { info(0, T("RUNNING"), "pull"); GIT(afterOp, "pull", wd(), "pull", "pull", "--no-edit"); }
+static void pushDone(int code, const char *out, void *ud) {   /* git 은 올릴 것이 없어도 성공 — 무엇이 올라갔는지 · 커밋 안 한 파일이 남았는지 알림 */
+    (void)ud; if (code != 0) { failMsg("push", out); statusRead(); return; }
+    int none = strstr(out, "Everything up-to-date") != NULL;
+    if (none && NF) info(1, T("PUSHNOCOMMIT"), NF); else if (none) info(0, T("PUSHNONE"), BRANCH); else if (NF) info(0, T("PUSHEDLEFT"), BRANCH, NF); else info(0, T("PUSHED"), BRANCH);
+    statusRead();
+}
 static void doPush(void) {
     info(0, T("RUNNING"), "push");
-    if (UPSTREAM[0]) GIT(afterOp, "push", wd(), "push", "push");
-    else GIT(afterOp, "push", wd(), "push", "push", "-u", "origin", "HEAD");
+    if (UPSTREAM[0]) GIT(pushDone, NULL, wd(), "push", "push");
+    else GIT(pushDone, NULL, wd(), "push", "push", "-u", "origin", "HEAD");
 }
 static void stageToggle(int idx, int staged) {
     if (idx < 0 || idx >= NF) return; const char *p = F[idx].path;
@@ -192,12 +205,17 @@ static void commitDone(int code, const char *out, void *ud) {
     (void)ud; if (code != 0) { failMsg("commit", out); statusRead(); return; }
     CMSG[0] = 0; char b[300]; info(0, "%s", firstLine(out, b, sizeof b)); statusRead();
 }
+static void addedDone(int code, const char *out, void *ud) {   /* 담지 못했으면 커밋하지 않고 그 까닭을 */
+    (void)ud; if (code != 0) { failMsg("add", out); statusRead(); return; }
+    GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG);
+}
 static void doCommit(void) {
-    if (!CMSG[0] || STATE != ST_OK) return;
+    if (STATE != ST_OK) return;
+    if (!CMSG[0]) { info(0, "%s", T("NOMSG")); return; }
     int staged = 0; for (int i = 0; i < NF; i++) if (F[i].x != ' ' && F[i].x != '?') staged++;
     info(0, T("RUNNING"), "commit");
-    if (!staged) GIT(NULL, NULL, wd(), "add", "add", "-A");   /* 스테이지한 것이 없으면 모두 */
-    GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG);
+    if (!staged) GIT(addedDone, NULL, wd(), "add", "add", "-A");   /* 스테이지한 것이 없으면 모두 */
+    else GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG);
 }
 static void initDone(int code, const char *out, void *ud) {
     (void)ud; if (code != 0) { failMsg("init", out); return; }
@@ -411,6 +429,7 @@ static void drawPanel(JdhCanvas *cv, int w, int h, void *ud) {
         y += lh + 18;
     }
 foot:
+    box(HIT_CANCEL, 0, 0, 0, 0); if (SLOW && !TUT) button(cv, HIT_CANCEL, w - 32 - H->cvTextW(cv, T("CANCEL"), JDH_F_UI), h - 2 * lh - 24, T("CANCEL"), 0);
     if (INFO[0]) { H->cvClip(cv, 0, 0, w, h); H->cvText(cv, 12, h - lh - 8, INFO, INFOERR ? col(JDH_C_ERROR) : col(JDH_C_DIM), JDH_F_UI); H->cvClip(cv, 0, 0, -1, -1); }
 }
 static size_t u8back(const char *s, size_t n) { if (!n) return 0; n--; while (n && ((unsigned char)s[n] & 0xC0) == 0x80) n--; return n; }
@@ -420,6 +439,7 @@ static int inPanel(const JdhInput *in, void *ud) {
     if (in->kind == JDH_IN_DOWN) {
         int x = in->x, y = in->y;
         CMSGF = inBox(HIT_MSG, x, y);
+        if (inBox(HIT_CANCEL, x, y)) { if (SPID) { CANCELED = 1; H->uSpawnKill(SPID); } return 1; }
         if (inBox(HIT_REFRESH, x, y)) { detect(); return 1; }
         if (inBox(HIT_MORE, x, y)) { H->uMenu(T("MORE"), pickMore, NULL); return 1; }
         if (inBox(HIT_INIT, x, y)) { doInit(); return 1; }

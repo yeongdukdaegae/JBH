@@ -690,6 +690,7 @@ static int fluCall(Node *c, Env *env, const char *n) {
     RT(c, "Fluwery 에 '%s' 명령어가 없습니다", c->name); return S_OK;
 }
 Value flu_query(Node *e, Env *env) {   /* fl.count("id") = 입자 수 (height · visual = 부피 ÷ 간격³ + 날고 있는 물방울) · fl.mode("id") = 지금 쓰는 방식 */
+    if (!strcmp(e->name, "isColSoaked")) { extern Value soak_query(Node *e, Env *env, int flu); return soak_query(e, env, 1); }
     char *id = strArg(e->args.v[0], env); Flu *F = fluOf(jb_in(id)); free(id);
     if (!strcmp(e->name, "mode")) return v_str(F ? FM_NAME[F->emode] : "");
     return v_num(F ? (double)(F->n + lround(F->vol / (F->sp * F->sp * F->sp))) : 0);

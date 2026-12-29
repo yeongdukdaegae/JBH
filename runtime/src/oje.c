@@ -220,7 +220,7 @@ extern int stbi_info_from_memory(const unsigned char *buffer, int len, int *x, i
 static uint32_t le32(const unsigned char *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 static float lef32(const unsigned char *p) { uint32_t u = le32(p); float f; memcpy(&f, &u, 4); return f; }
 static void m3Free(Model3 *m, MB *b) {
-    if (m) { for (int i = 0; i < m->np; i++) { free(m->p[i].t); free(m->p[i].uv); } free(m->p); free(m->v); free(m->vn); free(m->uq); free(m->uqS); free(m->uqL); free(m); }
+    if (m) { for (int i = 0; i < m->np; i++) { free(m->p[i].t); free(m->p[i].uv); } free(m->p); free(m->v); free(m->vn); free(m->uq); free(m->uqS); free(m->uqL); free(m); }   /* 틀린 파일 */
     if (b) free(b->capt);
 }
 static long mbTris(MB *b) { long n = 0; for (int i = 0; i < b->m->np; i++) n += b->m->p[i].ntri; return n; }
@@ -314,7 +314,7 @@ static char *pctDec(const char *s) {   /* URI 의 %XX */
 }
 
 typedef struct { const unsigned char *b; size_t n; unsigned char *own; } GBuf;
-typedef struct { JN *root; GBuf *buf; int nbuf; const char *path; char *err; int en; int bad; const char **img; int nimg; } GL;
+typedef struct { JN *root; GBuf *buf; int nbuf; const char *path; char *err; int en; int bad; const char **img; int nimg; Skel *sk; int cn, cs; } GL;
 static int gErr(GL *g, const char *fmt, ...) {
     if (!g->bad) { va_list ap; va_start(ap, fmt); int k = snprintf(g->err, g->en, "%s: ", g->path); if (k < 0 || k >= g->en) k = 0; vsnprintf(g->err + k, g->en - k, fmt, ap); va_end(ap); }
     g->bad = 1; return 0;
@@ -432,6 +432,7 @@ static int gMatPart(GL *g, MB *b, long mi, int *tc) {
             b->m->p[P].pm = q; } }
     return P;
 }
+#include "oje/a01_anim.c"
 typedef struct { int *part, *tc, nmat, defPart; } GMat;
 static int gPrim(GL *g, MB *b, JN *pr, const double *M, GMat *mt) {
     long mode = jint(jg(pr, "mode"), 4); if (mode < 4 || mode > 6) return 1;   /* 점 · 선은 건너뜀 */
@@ -446,6 +447,9 @@ static int gPrim(GL *g, MB *b, JN *pr, const double *M, GMat *mt) {
     char tn[24]; snprintf(tn, sizeof tn, "TEXCOORD_%ld", tc); JN *tj = jg(at, tn);
     if (tj) { T = gAcc(g, jint(tj, -1), 2, &nt); if (!T) { free(P); return 0; } if (nt < nv) { free(T); T = NULL; } else for (long i = 0; i < nv * 2; i++) if (!isfinite(T[i])) T[i] = 0; }
     double *NR = NULL; if (jg(at, "NORMAL")) { long nn; NR = gAcc(g, jint(jg(at, "NORMAL"), -1), 3, &nn); if (!NR) { free(P); free(T); return 0; } if (nn < nv) { free(NR); NR = NULL; } }
+    static const double ID_[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    if (g->sk && g->cn >= 0) { int sk = g->cs >= 0 && jg(at, "JOINTS_0") && jg(at, "WEIGHTS_0") ? g->cs : -1; double dt = M[0] * (M[5] * M[10] - M[9] * M[6]) - M[4] * (M[1] * M[10] - M[9] * M[2]) + M[8] * (M[1] * M[6] - M[5] * M[2]);
+        if (!skPrim(g, at, P, NR, nv, b->m->nv, g->cn, sk, dt)) { free(P); free(T); free(NR); return 0; } if (sk >= 0) M = ID_; }   /* 스킨 메쉬는 마디 변환을 쓰지 않음 (glTF 규칙) */
     double NM[9] = {M[5] * M[10] - M[6] * M[9], M[6] * M[8] - M[4] * M[10], M[4] * M[9] - M[5] * M[8], M[2] * M[9] - M[1] * M[10], M[0] * M[10] - M[2] * M[8], M[1] * M[8] - M[0] * M[9], M[1] * M[6] - M[2] * M[5], M[2] * M[4] - M[0] * M[6], M[0] * M[5] - M[1] * M[4]};   /* 법선 = 역전치 (여인수) */
     JN *ij = jg(pr, "indices");
     if (ij) {
@@ -491,6 +495,7 @@ static int gNode(GL *g, MB *b, long ni, const double *PM, unsigned char *seen, i
     mat4mul(PM, L, W);
     if (jg(n, "mesh")) {
         long mi = jint(jg(n, "mesh"), -1); JN *ms = ji(jg(g->root, "meshes"), mi), *pa = jg(ms, "primitives"); if (!ms) return gErr(g, "메쉬 %ld 이(가) 없습니다", mi);
+        long sk = jint(jg(n, "skin"), -1); g->cn = (int)ni; g->cs = sk >= 0 && sk < jlen(jg(g->root, "skins")) ? (int)sk : -1;
         for (int k = 0; k < jlen(pa); k++) if (!gPrim(g, b, pa->a[k], W, mt)) return 0;
     }
     JN *ch = jg(n, "children");
@@ -499,7 +504,7 @@ static int gNode(GL *g, MB *b, long ni, const double *PM, unsigned char *seen, i
 }
 /* glTF 2.0 — .gltf (JSON + 바깥 .bin · 그림 · data: 주소) · .glb (한 파일 · 안에 든 그림)
  *   장면 (scene · 없으면 0번 · 장면이 없으면 부모 없는 마디 · 마디도 없으면 모든 메쉬) 의 메쉬에 마디 변환 (matrix · TRS) 을 곱해 한 모델로
- *   부분 = 재질마다 (baseColorFactor → 색 · baseColorTexture → 텍스쳐) · 삼각형 · 띠 · 부채 (점 · 선은 건너뜀) · 스킨 · 애니메이션 · 모프는 읽지 않음 (모양만) */
+ *   부분 = 재질마다 (baseColorFactor → 색 · baseColorTexture → 텍스쳐) · 삼각형 · 띠 · 부채 (점 · 선은 건너뜀) · 뼈 · 동작은 oje/a01_anim.c · 모프는 읽지 않음 (모양만) */
 static Model3 *m3_load_gltf(const char *path, char *err, int en) {
     size_t n; const unsigned char *d = proj_bytes(path, &n);
     if (!d) { snprintf(err, en, "프로젝트에 '%s' 파일이 없습니다", path); return NULL; }
@@ -523,7 +528,7 @@ static Model3 *m3_load_gltf(const char *path, char *err, int en) {
     if (!root || root->k != 'o') { jnFree(root); snprintf(err, en, "%s: glTF 의 JSON 을 읽지 못했습니다", path); return NULL; }
     const char *ver = jstr(jg(jg(root, "asset"), "version"));
     if (*ver && ver[0] != '2') { snprintf(err, en, "%s: glTF %.20s 판은 읽지 않습니다 (2.0 만)", path, ver); jnFree(root); return NULL; }
-    GL g = {root, NULL, 0, path, err, en, 0, NULL, 0};
+    GL g = {root, NULL, 0, path, err, en, 0, NULL, 0, NULL, -1, -1};
     JN *bufs = jg(root, "buffers"); g.nbuf = jlen(bufs); g.buf = jb_calloc(sizeof(GBuf) * (g.nbuf + 1));
     for (int i = 0; i < g.nbuf && !g.bad; i++) {
         JN *bj = bufs->a[i], *uj = jg(bj, "uri"); double bl = jnum(jg(bj, "byteLength"), -1); size_t k = 0; const unsigned char *p;
@@ -533,7 +538,7 @@ static Model3 *m3_load_gltf(const char *path, char *err, int en) {
         if (!(bl >= 0 && bl <= (double)k)) { gErr(&g, "버퍼 %d 의 byteLength (%.0f) 가 실제 크기 (%zu) 보다 큽니다", i, bl, k); break; }
         g.buf[i].b = p; g.buf[i].n = (size_t)bl;
     }
-    MB b; Model3 *m = mbNew(path, &b);
+    MB b; Model3 *m = mbNew(path, &b); if (!g.bad) g.sk = skNew(&g);
     JN *nodes = jg(root, "nodes"); GMat mt = {NULL, NULL, jlen(jg(root, "materials")), -1};
     mt.part = jb_alloc(sizeof(int) * (mt.nmat + 1)); mt.tc = jb_alloc(sizeof(int) * (mt.nmat + 1)); for (int i = 0; i < mt.nmat; i++) mt.part[i] = -1;
     int nn = jlen(nodes); unsigned char *seen = jb_calloc(nn + 1);
@@ -552,6 +557,7 @@ static Model3 *m3_load_gltf(const char *path, char *err, int en) {
             for (int i = 0; i < jlen(ms) && !g.bad; i++) { JN *pa = jg(ms->a[i], "primitives"); for (int k = 0; k < jlen(pa) && !g.bad; k++) gPrim(&g, &b, pa->a[k], ID, &mt); }
         }
     }
+    skDone(&g, m);
     for (int i = 0; i < g.nbuf; i++) free(g.buf[i].own);
     free(g.buf); free(g.img); free(mt.part); free(mt.tc); free(seen); jnFree(root);
     if (!g.bad && (!m->nv || !mbTris(&b))) { snprintf(err, en, "'%s' 에 삼각형 메쉬가 없습니다", path); g.bad = 1; }

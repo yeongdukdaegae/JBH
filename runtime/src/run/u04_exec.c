@@ -36,7 +36,7 @@ static int dbgCmd(const char *ln) {   /* 0 = 계속 기다림 · 1 = 이어 감 
     if (!strcmp(ln, "into")) { DBG_MODE = 1; return 1; }
     if (!strcmp(ln, "over")) { DBG_MODE = 2; return 1; }
     if (!strcmp(ln, "out")) { DBG_MODE = 3; return 1; }
-    if (!strcmp(ln, "stop")) { fflush(stdout); _exit(0); }
+    if (!strcmp(ln, "stop")) { extern void comp_release_all(void); comp_release_all(); fflush(stdout); _exit(0); }
     return 0;
 }
 void rt_debug_start(void) {   /* 시작 전: 중단점을 받고 "go" 까지 */
@@ -260,6 +260,9 @@ int exec(Node *s, Env *env) {
             Tk *t = env->tk; while (t && !t->runId) t = t->up;
             if (t) { for (int q = 0; q < t->nprivDone; q++) if (t->privDone[q] == s) RT(s, "private 변수 '%s' 은(는) 한 run 에서 한 번만 선언합니다 — 이 줄이 다시 실행되었습니다 (반복문 · goTo 밖으로 옮깁니다)", s->name);
                 t->privDone = jb_realloc(t->privDone, sizeof(Node *) * (t->nprivDone + 1)); t->privDone[t->nprivDone++] = s; }
+            PrivSeed *sd = NULL;   /* 복제본: 원본의 값 이어받기 (같은 선언 먼저 · 없으면 같은 이름 · 형식) */
+            if (t && t->up && t->up->nseed && !isRec(s->ty)) for (int k = 0; k < t->up->nseed; k++) { PrivSeed *z = &t->up->seed[k]; if (z->name != s->name || z->ty != s->ty || (s->hasDims && (z->dims[0] != s->dims[0] || z->dims[1] != s->dims[1]))) continue; if (z->n == s) { sd = z; break; } if (!sd) sd = z; }
+            if (sd) { Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, v_copy(sd->v)); sl->priv = 1; return S_OK; }
             Slot *sl = env_def(env, s->name, s->ty, s->hasDims ? s->dims : NULL, s->expr ? dcoD(chkd(ev(s->expr, env), s->expr), s->ty, s->hasDims ? s->dims : NULL) : dflt(s->ty, s->dims));
             if (isRec(s->ty)) fnBind(&sl->v, env);
             sl->priv = 1; return S_OK;
@@ -641,7 +644,7 @@ static const char *flowPath(const char *raw, const char *what) {
 void jdh_jaw_setup(const char *raw) {
     const char *p = flowPath(raw, "setUpJaw");
     if (rt_alive() >= 4096) jb_fail("", 0, "setUpJaw 으로 동시에 실행 중인 파일이 너무 많습니다");
-    rt_sys("⇉ setUpJaw %s", p); rt_setup_task(p);
+    rt_sys("⇉ setUpJaw %s", p); if (!rt_scene_only(p)) rt_setup_task(p, NULL);
 }
 void jdh_jaw_send(const char *raw) {
     const char *p = flowPath(raw, "sendJaw");

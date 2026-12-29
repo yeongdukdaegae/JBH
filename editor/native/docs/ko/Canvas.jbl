@@ -68,6 +68,28 @@
 //   can.FocusedInput             지금 고른 칸 id (string · 없으면 "")
 //                                · HTML · APK: 숨은 입력칸을 그 자리에 옮겨 기기 입력기 · 화면 키보드를 씀 (number = 숫자 키보드)
 //
+// ── 동영상 (0.10.10) ────────────────────
+//   mag.importFile("intro.mp4") save as ("intro");   먼저 이름을 붙임 (Magellan)
+//   can.setVideoPlayer([x, y], "id", "intro", startms, endms, volume);   그 이름의 동영상을 화면에 틂 — 가운데 [x, y] · 원래 픽셀 크기
+//   can.setVideoPlayer([x, y], [w, h], "id", "intro", startms, endms, volume);   크기 [w, h] 를 정함
+//                                · startms ~ endms (영상 안의 시각 · ms) 만 틂 · endms 0 = 영상 끝까지 · volume 0 ~ 255
+//                                · 맨 뒤에 끝났을 때를 더할 수 있음: "hold" 마지막 장면에서 멈춤 (기본) · "off" 사라짐 · "loop" 반복
+//                                  예: can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+//                                · 다른 오브젝트처럼 dis.setObjPos · setObjScale · setObjAlpha · rotateObj · 레이어를 씀 (3D 장면에서는 화면 (UI) 층)
+//                                · 장면을 떠나면 멈췄다가 돌아오면 이어짐 · 게임을 일시 정지하면 같이 멈춤
+//   can.videoOff("id");          끄고 지움
+//   can.videoPause("id", bit);   1 = 일시 정지 · 0 = 이어서
+//   can.videoSeek("id", ms);     영상 안의 그 시각으로 (startms ~ endms 안)
+//   can.videoVol("id", 0 ~ 255); 볼륨
+//   can.videoLoop("id", bit);    1 = 반복 · 0 = 반복 끔 (끝난 영상에 1 이면 처음부터)
+//   can.video.id.time            지금 시각 ms (int) · can.video.id.length = 영상 전체 길이 ms (int)
+//   can.video.id.done            끝났으면 1 (bit) · "off" 로 사라졌거나 지운 뒤에도 1
+//   dis. · oje. 로도 쓸 수 있음 (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = 3D 공간의 판 · oje.setVideoPlayer("면 id", "intro", …) = 면에 입히기
+//                                · 파일: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — 어디서나 되게 하려면 H.264 + AAC 로 만든 .mp4
+//                                · Windows: 이 PC 가 풀 수 있는 형식 (Media Foundation) · HTML · APK: 브라우저가 풀 수 있는 형식 · 리눅스 · 맥: ffmpeg 프로그램이 깔려 있어야 함
+//                                · MJPEG 으로 만든 .avi (Recorder 의 AVI) 는 모든 판에서 바로 풂
+//                                · HTML: 누르기 전에는 브라우저가 소리를 막음 — 소리 없이 틀다가 처음 누를 때 소리가 켜짐
+//
 // ── 장면 (scene) ───────────────────────
 //   can.setUpScene();            장면 기능을 켬 (장면 명령보다 먼저!) — 지금 화면이 첫 장면 (이름 없음)
 //                                · 이미 있는 오브젝트는 모두 첫 장면에 속함
@@ -92,6 +114,7 @@
 //   can.SceneName                지금 장면 이름 (string · 이름이 없으면 "")
 //   can.BelongScene("장면");     run{ } 바로 안 — dis.BelongObj 처럼 이 파일 전체를 그 장면에 귀속
 //                                그 장면에 들어오면 이 파일의 run{ } 실행 · 나가면 멈춤 (다시 오면 처음부터)
+//                                · 장면에 귀속된 파일은 엔진이 실행함 (장면이 열릴 때 · 칸에 넣을 때) — setup("파일.jb") 은 필요 없음 (불러도 두 번 돌지 않음)
 //   · 오브젝트에 귀속된 코드는 그 오브젝트가 지금 장면에 없거나 꺼져 있으면 쉬었다가 이어서 실행
 //   · 예)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");

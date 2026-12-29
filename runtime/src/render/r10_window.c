@@ -101,7 +101,7 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
     double sx = fmin(o->tex.x1, o->tex.x2), sy = fmin(o->tex.y1, o->tex.y2), rw = fabs(o->tex.x2 - o->tex.x1), rh = fabs(o->tex.y2 - o->tex.y1);
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     if (rw <= 0 || rh <= 0) return;
-    double L = o->pos[0] - sw / 2, T = o->pos[1] + sh / 2;   /* 그림의 왼쪽 위 (세계) */
+    double L = px - sw / 2, T = py + sh / 2;   /* 그림의 왼쪽 위 (세계) */
     for (int cy = 0; cy < k->ny; cy++) for (int cx = 0; cx < k->nx; cx++) {
         double X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, X1 = fmin(im->w, X0 + TL_CHUNK), Y1 = fmin(im->h, Y0 + TL_CHUNK);
         double a0 = fmax(X0, sx), a1 = fmin(X1, sx + rw), b0 = fmax(Y0, sy), b1 = fmin(Y1, sy + rh);   /* 텍스쳐 칸과 겹치는 부분 */
@@ -112,11 +112,11 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
         double wx0 = L + u0 * sw, wx1 = L + u1 * sw, wy0 = T - v0 * sh, wy1 = T - v1 * sh;
         double ccx = (wx0 + wx1) / 2, ccy = (wy0 + wy1) / 2, cw = wx1 - wx0, chh = wy0 - wy1;
         if (!rot && (fabs(ccx - vx) - cw / 2 > vw || fabs(ccy - vy) - chh / 2 > vh)) continue;
-        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue;
+        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue; ci = adjImg(o, ci);
         Obj q = *o; q.pos[0] = ccx; q.pos[1] = ccy; q.kind = OK_RECT;
         q.tex.ref = ci; q.tex.x1 = fx ? a1 - X0 : a0 - X0; q.tex.x2 = fx ? a0 - X0 : a1 - X0; q.tex.y1 = fy ? b1 - Y0 : b0 - Y0; q.tex.y2 = fy ? b0 - Y0 : b1 - Y0;
         SDL_Texture *t = imgTex(ci); if (!t) continue;
-        texDraw(&q, px, py, cw, chh, rot, t, ci, col(o->color, al));
+        texDraw(&q, px, py, cw, chh, rot, t, ci, col(tcol(o), al));
         if (ov) { SDL_Texture *s2 = imgSil(ci); if (s2) texDraw(&q, px, py, cw, chh, rot, s2, ci, col(o->ovColor, oa)); }
     }
 }
@@ -447,6 +447,7 @@ static const char *codeAlias(const char *k) {   /* 한 글자 키의 다른 이�
     return NULL;
 }
 void rd_inject(const char *key, int down) {
+    if ((key[0] == 'p' || key[0] == 'a') && pad_inject(key, down)) return;
     if (!strncmp(key, "move@", 5)) { double x = 0, y = 0; sscanf(key + 5, "%lf;%lf", &x, &y); mIn = 1; mx = x; my = y; ptrMove(1, x, y); return; }
     if (!strncmp(key, "text@", 5)) { if (down) { if (gfx_inb_focus()) gfx_inb_text(key + 5); else ti_append(key + 5); } return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
     if (!strcmp(key, "enter") && down) { if (gfx_inb_focus()) gfx_inb_key(INK_ENTER, 0, 0); else ti_enter(); }
@@ -503,8 +504,10 @@ void rd_poll(void) {
     keyScript();
     EMU(emu_poll());
 #ifndef JB_WASM
+    emu_capture_guard(win, GLON);
     if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
+    pad_begin();
     SDL_Event e; double hs = 0;   /* JDH_FRAMELOG: 입력 시간 나눔 — SDL 펌프 (창 메시지 · 드라이버) · 이벤트 하나 처리 최대 */
     while (1) {
         double t0 = FL_ON > 0 ? perf_now() : 0; if (hs > 0 && t0 - hs > RD_PIN[2]) RD_PIN[2] = t0 - hs;
@@ -514,6 +517,7 @@ void rd_poll(void) {
         if (avm_event(&e)) continue;   /* advMath 복소평면 창의 입력 (advmath.c) */
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
+        if (pad_event(&e, !emu_live_input() ? 2 : EMU_EDIT ? 1 : 0)) continue;
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11 && emu_embedded() && emu_active()) { if (!e.key.repeat) { void emu_full_req(void); emu_full_req(); } continue; }   /* Emulator 탭 안: F11 = 전체화면 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_r && (e.key.keysym.mod & KMOD_ALT) && emu_embedded()) { if (!e.key.repeat) { void emu_rec_req(void); emu_rec_req(); } continue; }   /* Alt+R = 매크로 녹화 시작 / 끝 (게임에는 안 넘김) */
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_SPACE && (e.key.keysym.mod & KMOD_ALT)) { if (!e.key.repeat) { void emu_toggle_pause(void); emu_toggle_pause(); } continue; }   /* Alt+Space = 일시 정지 (게임에는 안 넘김) */
@@ -542,7 +546,7 @@ void rd_poll(void) {
         if (pg_on() && ren && pageEvent(&e)) continue;   /* PageJaw: 스크롤 · 단추 · 링크 (게임 칸 밖) */
 #endif
         switch (e.type) {
-        case SDL_QUIT: fflush(stdout); au_stop_all(); _exit(0);
+        case SDL_QUIT: { extern void comp_release_all(void); comp_release_all(); } fflush(stdout); au_stop_all(); _exit(0);
         case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
 #ifndef JB_WASM   /* wasm 은 jbw.mjs 의 글자 칸이 맡음 */
             if (gfx_inb_focus()) {   /* Canvas 입력칸 (g03c) */
@@ -593,6 +597,11 @@ void rd_poll(void) {
         }
         }
     }
+#ifdef JB_WASM
+    pad_end(0);
+#else
+    pad_end(!emu_live_input() ? 2 : EMU_EDIT ? 1 : 0);
+#endif
     static double shotT0; if (RT_OPT.shot && !shotT0) shotT0 = rt_mono();
 #ifndef JB_WASM
     extern volatile int RT_RUNACT;   /* run 이 모두 자거나 끝난 뒤 (시작 코드가 다 그린 화면) · 계속 도는 run 이 있으면 실제 3 초 뒤 */

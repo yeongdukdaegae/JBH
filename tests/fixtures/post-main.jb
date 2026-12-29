@@ -1,0 +1,45 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use GLManager call glm;
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    glm.setGL();
+    oje.setCamera([0, 2.2, 7], [0, 1.4, -4]);
+    tra.setSun(140, 4, 1.2);
+    oje.setCube([0, -0.5, -10], [60, 1, 60], "floor", "#8a8f86");
+    oje.setCube([-4, 4, -4], [0.5, 8, 2], "wall", "#77706a");
+    oje.setSphere([0.6, 1, -2], [2, 2, 2], "ball", "#5bc0de");
+    int q = 0;
+    loop [for (4)]{
+        opx.setQuality(q);
+        opx.setGodRay(1);
+        oje.setAntiAliasing(1);
+        oje.setFocus(8, 1);
+        oje.setMotionBlur(0.5);
+        jaw.wait(250);
+        oje.setAntiAliasing(2);
+        oje.setFocus("ball", 0.6);
+        oje.setMB(1);
+        jaw.wait(250);
+        jaw.log("quality " + q);
+        q += 1;
+    }
+    oje.setAntiAliasing(false);
+    oje.setFocus(8, 0);
+    oje.setMotionBlur(0);
+    opx.setGodRay(0);
+    jaw.wait(200);
+    jaw.log("post ok");
+}
+run{
+    float a = 0;
+    loop(true){
+        a += 5;
+        oje.setModelPos("ball", [jaw.sin(a) * 4, 1, -2]);
+        jaw.wait(16);
+    }
+}

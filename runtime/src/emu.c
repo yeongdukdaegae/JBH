@@ -173,6 +173,20 @@ void emu_ptr(int kind, double x, double y) {   /* kind 0 움직임 · 1 누름 �
     if (kind == 1 && XE.child && XE.focus) { XE.focus(XE.dpy, XE.child, 1 /* RevertToPointerRoot */, 0 /* CurrentTime */); XE.flush(XE.dpy); }
 #endif
 }
+int emu_placed(void) {   /* 탭의 게임 칸 크기가 정해짐 (첫 화면을 그리기 전에는 0) · 맥은 끼우지 않음 */
+#if defined(_WIN32) || defined(EMU_X11)
+    return lastW >= 64 && lastH >= 64;
+#else
+    return 1;
+#endif
+}
+int emu_display(void) {   /* 끼울 탭이 있는 모니터의 SDL 번호 */
+#ifdef _WIN32
+    if (!PARENT) return 0; MONITORINFO mi; mi.cbSize = sizeof mi; if (!GetMonitorInfoW(MonitorFromWindow(GetAncestor(PARENT, GA_ROOT), MONITOR_DEFAULTTONEAREST), &mi)) return 0;
+    for (int i = 0, n = SDL_GetNumVideoDisplays(); i < n; i++) { SDL_Rect q; if (SDL_GetDisplayBounds(i, &q) == 0 && q.x == mi.rcMonitor.left && q.y == mi.rcMonitor.top) return i; }
+#endif
+    return 0;
+}
 void emu_window(void *sdlWindow) {
 #ifdef _WIN32
     if (!PARENT || !sdlWindow) return;
@@ -312,3 +326,23 @@ void emu_pause_set(int on) { (void)on; }
 void emu_full_req(void) {}
 void emu_copy_tree(const char *src, const char *dst) { (void)src; (void)dst; }
 #endif
+
+/* 전체 화면 GL 창의 화면 캡처 (Win+Shift+S · PrtSc): 창이 모니터를 꼭 맞게 덮으면 드라이버가 합성기 (DWM) 를 건너뛰고 바로 내보내서,
+ * 캡처 도구는 합성기에 남아 있던 한참 전 프레임을 찍음 → Win · PrtSc 를 누르거나 포커스가 떠나면 창을 1 px 내려 합성으로 되돌리고,
+ * 돌아와서 0.4 초 지나면 제자리로 (크기는 그대로라 다시 만드는 것 없음) · JDH_NOCAPFIX=1 = 끔 */
+void emu_capture_guard(void *sdlWindow, int gl) {
+#if defined(_WIN32) && !defined(JB_WASM)
+    static int off = -1, moved; static HWND h; static ULONGLONG back;
+    if (off < 0) off = getenv("JDH_NOCAPFIX") != NULL;
+    if (off || !gl || !sdlWindow || emu_embedded()) return;
+    if (!h) { SDL_SysWMinfo wi; SDL_VERSION(&wi.version); if (!SDL_GetWindowWMInfo((SDL_Window *)sdlWindow, &wi)) { off = 1; return; } h = wi.info.win.window; }
+    if (!(SDL_GetWindowFlags((SDL_Window *)sdlWindow) & SDL_WINDOW_FULLSCREEN)) { moved = 0; return; }
+    int want = GetForegroundWindow() != h || ((GetAsyncKeyState(VK_LWIN) | GetAsyncKeyState(VK_RWIN) | GetAsyncKeyState(VK_SNAPSHOT)) & 0x8000);
+    ULONGLONG t = GetTickCount64(); if (want) back = t + 400;
+    int down = t < back; if (down == moved) return;
+    MONITORINFO mi; mi.cbSize = sizeof mi; if (IsIconic(h) || !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mi)) return;
+    SetWindowPos(h, NULL, mi.rcMonitor.left, mi.rcMonitor.top + down, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER); moved = down;
+#else
+    (void)sdlWindow; (void)gl;
+#endif
+}

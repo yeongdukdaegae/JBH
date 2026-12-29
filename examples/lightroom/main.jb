@@ -1,0 +1,86 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+
+// 빛이 드는 방 — 화면 효과 네 가지를 켜고 끄며 봄
+// G = 빛줄기 (opx.setGodRay) · F = 초점 (oje.setFocus) · M = 움직임 흐림 (oje.setMotionBlur) · A = 계단 없애기 0 → 1 → 2 (oje.setAntiAliasing) · 끌기 = 돌려 보기
+
+public int ray;
+public int focus;
+public int blur;
+public int aa;
+
+func apply(){
+    opx.setGodRay(ray * 1.6);
+    oje.setFocus("ball", focus * 0.8);
+    oje.setMotionBlur(blur * 0.8);
+    oje.setAntiAliasing(aa);
+    oje.setText([0, -330], "G 빛줄기 " + ray + "   ·   F 초점 " + focus + "   ·   M 움직임 흐림 " + blur + "   ·   A 계단 없애기 " + aa, "info", 20, 0, "#ffffff");
+}
+
+func box(float x, float y, float z, float w, float h, float d, string id, string col){
+    oje.setCube([x, y, z], [w, h, d], id, col);
+    opx.setMaterial(id, 0, 0.85);
+}
+
+run{
+    ray = 1;
+    focus = 1;
+    blur = 1;
+    aa = 2;
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setupObject();
+    tra.setSun(142, 4, 1.3);
+    oje.setAmbient(0.32);
+    oje.setCamera([3.5, 2.6, 10], [-1, 2.4, -2]);
+    opx.setQuality(3);
+    box(0, -0.5, 0, 24, 1, 30, "floor", "#8a6a48");
+    box(0, 8.5, 0, 24, 1, 30, "ceil", "#8d857a");
+    box(10, 4, 0, 1, 8, 30, "wr", "#a79c8c");
+    box(0, 4, -10, 24, 8, 1, "back", "#a79c8c");
+    box(-10, 1, 0, 1, 2, 30, "wl1", "#a79c8c");
+    box(-10, 7.6, 0, 1, 1.2, 30, "wl2", "#a79c8c");
+    int i = 0;
+    loop [for (6)]{
+        box(-10, 4.5, i * 3.6 - 9, 1, 5.2, 1.7, "pil" + i, "#a79c8c");
+        i += 1;
+    }
+    box(-3.2, 0.9, -4.5, 3.4, 0.2, 1.8, "table", "#6b4a30");
+    box(-4.6, 0.4, -4.5, 0.2, 0.9, 1.4, "leg1", "#5a3d27");
+    box(-1.8, 0.4, -4.5, 0.2, 0.9, 1.4, "leg2", "#5a3d27");
+    oje.setSphere([-3.6, 1.5, -4.5], [1, 1, 1], "vase", "#c9b27a");
+    opx.setMaterial("vase", 1, 0.25);
+    oje.setSphere([-1, 0.8, 1.5], [1.6, 1.6, 1.6], "ball", "#d9534f");
+    opx.setMaterial("ball", 0, 0.3);
+    box(3, 3, -5, 2.6, 0.25, 0.5, "fan", "#d8d2c4");
+    apply();
+    oje.orbitDrag(2);
+    loop{
+        if [jaw.isKeyInput("g")]{ ray = 1 - ray; apply(); wait(250); }
+        if [jaw.isKeyInput("f")]{ focus = 1 - focus; apply(); wait(250); }
+        if [jaw.isKeyInput("m")]{ blur = 1 - blur; apply(); wait(250); }
+        if [jaw.isKeyInput("a")]{
+            aa += 1;
+            if [aa > 2]{ aa = 0; }
+            apply();
+            wait(250);
+        }
+        wait(30);
+    }
+}
+
+run{
+    float t = 0;
+    wait(100);
+    loop{
+        t += 1;
+        oje.setModelPos("ball", [jaw.sin(t * 2.2) * 4 - 1.5, 0.8 + jaw.abs(jaw.sin(t * 4.4)) * 1.6, 1.5]);
+        oje.setRotation("fan", [0, 0, t * 11]);
+        wait(16);
+    }
+}

@@ -37,6 +37,7 @@
 //       2 rotation: kef.setPointMovement("part", ["p1", "p2"], 2, "axis", angle, isRadian, ease);   axis = "X" · "Y" · "Z" or a vector id
 //       3 scale:    kef.setPointMovement("part", ["p1", "p2"], 3, [start], [end], ease);
 //       4 pivot:    kef.setPointMovement("part", ["p1", "p2"], 4, [start], [end], ease);   centre of rotation (inside the part · default = jook.setCenter)
+//       5 bone point:  kef.setPointMovement("model.bone", ["p1", "p2"], 5, [start], [end], easing);   where the hand · foot goes (model space) — the two bones above bend with it (IK) · oje.setBoneIK on the same bone comes first
 //   kef.playAnim("objid", "animid");       plays (holds the last pose at the end — until stopAnim)
 //                                    · calling playAnim again after setSpeed flipped the direction reverses from the current spot (no jump) · same direction = restart
 //   kef.stopAnim("objid"(, "animid"));     stops (all when animid is omitted)
@@ -48,6 +49,8 @@
 //                                    · the first and last poses stay as they are · the original keys are not changed · also works on camera animations (cam.*)
 //   kef.offClearMotion("animid");          turns motion cleaning off (the keys as written)
 //   · part id = "group.part" (e.g. ParkHakDong.Head · ragDoll.1) — the object is looked up by the id after '.' · a group part moves everything inside
+//   · "model.bone" (e.g. rex.Head) = a bone of a glTF model placed with oje.setModel — rotation turns about the joint (axis = the model's X · Y · Z) · position is an offset · scale is a factor · no pivot
+//                                    · bone values are added on top of the current motion (oje.playModelAnim) · to start from the rest pose use oje.playModelAnim("rex", "", 0); · the same point twice ["p0", "p0"] = the starting angle of that axis
 //   · values are in the frame of the object at setAnim — when physics · code move the object, the frame follows
 //   · when two animations move the same part, the one started later wins
 //
@@ -96,4 +99,4 @@
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── Not yet ────────────────────────────
-//   ragdoll · recording · root motion · glTF skin · IK come later · not in Lite (web edition) yet
+//   ragdoll · recording · root motion come later · not in Lite (web edition) yet

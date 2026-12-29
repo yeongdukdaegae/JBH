@@ -1,0 +1,5 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+run{
+    oje.playModelAnim("k", "Bend", 1);
+}

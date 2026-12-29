@@ -92,6 +92,7 @@ const char *jb_intern(const char *s, size_t n) {
     return e->s;
 }
 const char *jb_in(const char *s) { return jb_intern(s, strlen(s)); }
+const char *jb_intern_cat(const char *a, const char *b) { char t[200]; snprintf(t, sizeof t, "%s%s", a, b); return jb_in(t); }
 
 /* ---------- 프로젝트 파일 ---------- */
 static int endsWith(const char *s, const char *t) { size_t a = strlen(s), b = strlen(t); return a >= b && !strcmp(s + a - b, t); }
@@ -111,7 +112,7 @@ static void scan(const char *dir, const char *rel) {
         char r2[PATH_MAX]; snprintf(r2, sizeof r2, "%s%s%s", rel, *rel ? "/" : "", e->d_name);
         char f2[PATH_MAX * 2]; snprintf(f2, sizeof f2, "%s/%s", dir, r2);
         struct stat st; if (stat(f2, &st)) continue;
-        if (S_ISDIR(st.st_mode)) { scan(dir, r2); continue; }
+        if (S_ISDIR(st.st_mode)) { if (RT_OPT.checkOnly && ((!*rel && (!strcmp(r2, "build") || !strcmp(r2, "ext") || endsWith(r2, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__"))) continue;   /* 검사: EXE 에 넣지 않는 폴더 (만든 것 · 저장 데이터) 는 읽지 않음 */ scan(dir, r2); continue; }
         P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
         SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); sf->text = NULL; sf->len = (size_t)st.st_size;
         if (isText(r2)) {
@@ -226,6 +227,11 @@ static int loadPayload(const char *exe) {
     for (uint32_t i = 0; i < n && p + 8 <= len; i++) {
         uint32_t pl = rd32(b + p); p += 4; char *path = jb_strndup((char *)b + p, pl); p += pl;
         uint32_t dl = rd32(b + p); p += 4; if (p + dl > len) break;
+#if defined(__APPLE__) && defined(__aarch64__)
+        if (!strncmp(path, "__python/mac-x64/", 17)) { p += dl; free(path); continue; }   /* 다른 CPU 의 파이썬 */
+#elif defined(__APPLE__)
+        if (!strncmp(path, "__python/mac-arm64/", 19)) { p += dl; free(path); continue; }
+#endif
         P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
         SrcFile *sf = &P.files[P.nfiles++]; sf->path = path;
         char *t = jb_alloc(dl + 1); memcpy(t, b + p, dl); t[dl] = 0; p += dl;
@@ -236,7 +242,13 @@ static int loadPayload(const char *exe) {
     free(b);
     return P.nfiles > 0;
 }
-/* 저장 폴더의 파일이 묶은 파일을 덮음 */
+/* 코드 파일 — 게임이 저장하는 데이터가 아님 */
+static int isCode(const char *p) {
+    static const char *E[] = {".jb", ".jbl", ".jbs", ".jbx", ".py", ".pyc", ".pyd", ".js", ".mjs", ".cjs", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", NULL};
+    for (int i = 0; E[i]; i++) if (endsWith(p, E[i])) return 1;
+    return !strcmp(p, "jdh.lock");
+}
+/* 저장 폴더의 파일이 묶은 파일을 덮음 (코드 파일은 덮지도 더하지도 않음 — EXE 안의 코드만 돎) */
 static void overlay(const char *dir, const char *rel) {
     char full[PATH_MAX]; snprintf(full, sizeof full, "%s%s%s", dir, *rel ? "/" : "", rel);
     DIR *d = opendir(full); if (!d) return;
@@ -246,7 +258,14 @@ static void overlay(const char *dir, const char *rel) {
         char r2[PATH_MAX]; snprintf(r2, sizeof r2, "%s%s%s", rel, *rel ? "/" : "", e->d_name);
         char f2[PATH_MAX * 2]; snprintf(f2, sizeof f2, "%s/%s", dir, r2);
         struct stat st; if (stat(f2, &st)) continue;
-        if (S_ISDIR(st.st_mode)) { overlay(dir, r2); continue; }
+        if (S_ISDIR(st.st_mode)) {
+            if (!*rel && !strcmp(r2, "python")) {   /* 실행기가 풀어 둔 파이썬 — 저장 파일이 아님 (읽으면 수십 MB) */
+                char m1[PATH_MAX * 2 + 40]; struct stat ms; snprintf(m1, sizeof m1, "%s/common/lib/python313.zip", f2); if (!stat(m1, &ms)) continue;
+                snprintf(m1, sizeof m1, "%s/python313.dll", f2); if (!stat(m1, &ms)) continue;
+            }
+            if (!*rel && !strcmp(r2, "site")) { int own = 0; for (int i = 0; i < P.nfiles && !own; i++) own = !strncmp(P.files[i].path, "lib/site/", 9); if (own) continue; }   /* 실행기가 풀어 둔 lib/site */
+            overlay(dir, r2); continue; }
+        if (isCode(r2)) continue;
         size_t L; char *t = readAll(f2, &L); if (!t) continue;
         SrcFile *sf = NULL; for (int i = 0; i < P.nfiles; i++) if (!strcmp(P.files[i].path, r2)) sf = &P.files[i];
         if (!sf) { P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1)); sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); }
@@ -320,6 +339,11 @@ static int runOtherServer(const char *exeDir) {
     char *mainf = jb_strndup(m, ml);
     int py = endsWith(mainf, ".py"), ph = endsWith(mainf, ".php"), js = endsWith(mainf, ".js") || endsWith(mainf, ".mjs") || endsWith(mainf, ".cjs");
     if (!py && !js && !ph) { free(mainf); return -1; }
+    if (!ph) {   /* .py · .js 로 시작하는 게임 (JawHelper 를 쓰거나 서버 설정이 없는 것) 은 실행기 안에서 */
+        const char *t = NULL; int set = 0;
+        for (int i = 0; i < P.nfiles; i++) { if (!strcmp(P.files[i].path, mainf)) t = P.files[i].text; if (!strcmp(P.files[i].path, "serverSettings.json")) set = 1; }
+        if (!set || (t && strstr(t, "JawHelper"))) { free(mainf); return -1; }
+    }
     for (int i = 0; i < P.nfiles; i++) {
         char *fp = jb_fmt("%s/%s", P.root, P.files[i].path); mkParents(fp);
         FILE *f = fopen(fp, "wb"); if (f) { fwrite(P.files[i].text, 1, P.files[i].len, f); fclose(f); } free(fp);
@@ -367,7 +391,7 @@ static void usage(const char *a0) {
         "  --mute            소리 끔\n"
         "  --shot 파일.png --shot-at ms   그 시각의 화면을 PNG 로 저장하고 끝 (테스트용)\n"
         "  --keys \"ms:키:d|u,…\"   그 시각에 키를 누르고 뗌 (테스트용)\n"
-        "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms]   숨긴 창을 영상으로 (Recorder)\n"
+        "  --record 파일.mp4 [--rec-fps n --rec-kbps n --rec-macro 키.txt --rec-stop 파일 --rec-status 파일 --rec-max ms --rec-sound 0|1]   숨긴 창을 영상으로 (Recorder)\n"
         "  --log             시스템 메시지(귀속 · 장면 등)도 찍음\n", a0);
 }
 /* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
@@ -386,6 +410,9 @@ __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 int main(int argc, char **argv) {
+#if !defined(_WIN32) && !defined(JB_WASM)
+    { extern int py_main(int, char **); if (argc > 2 && !strcmp(argv[1], "--python")) return py_main(argc - 1, argv + 1); }
+#endif
 #if defined(_WIN32) && defined(JB_HIDECON)
     {   /* 창 게임 EXE: 탐색기에서 더블클릭해 콘솔이 이 EXE 혼자의 것이면 닫음 (cmd · PowerShell · Dev. 에서 부르면 그대로 — 출력이 그 창 · 파이프로 감) */
         DWORD pl[2]; if (!getenv("JDH_KEEPCON") && GetConsoleWindow() && GetConsoleProcessList(pl, 2) == 1) FreeConsole();
@@ -403,6 +430,13 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; i++) {
         const char *a = argv[i];
         if (!strcmp(a, "-h") || !strcmp(a, "--help")) { usage(argv[0]); return 0; }
+        else if (!strcmp(a, "--ref") && i + 1 < argc) {   /* 화면 단위의 기준 (JDH_RUN_REF 와 같음 · Emulator 미리보기) */
+#ifdef _WIN32
+            _putenv_s("JDH_RUN_REF", argv[++i]);
+#else
+            setenv("JDH_RUN_REF", argv[++i], 1);
+#endif
+        }
         else if (!strcmp(a, "--size") && i + 1 < argc) { sscanf(argv[++i], "%dx%d", &RT_OPT.winW, &RT_OPT.winH); }
         else if (!strcmp(a, "--fullscreen")) RT_OPT.fullscreen = 1;
         else if (!strcmp(a, "--check")) RT_OPT.checkOnly = 1;

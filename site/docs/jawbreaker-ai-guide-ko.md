@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.7 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.10 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.7 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.10 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -38,8 +38,8 @@ main = main.jb
 | 하고 싶은 것 | Jawbreaker | 쓰면 안 되는 것 |
 |---|---|---|
 | 라이브러리 쓰기 | `Use DisPlayer call dis;` | `import` · `#include` |
-| 변수 | `var int call hp = 10;` | `int hp = 10;` · `let` · `const` |
-| 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` | `bool` · `double` · `array` |
+| 변수 | `var int call hp = 10;` 또는 짧게 `int hp = 10;` (0.10.2) | `let` · `const` |
+| 형식 | `int` `float` `string` `bit` `list` `compound` `matrix[행, 열]` `data` (`double` = `float`) | `bool` · `array` |
 | 참 · 거짓 | `true` · `false` (bit) | |
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
@@ -49,7 +49,7 @@ main = main.jb
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ returnVal(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `returnVal(값);` (`return(값);` 도 됨) | `return 값;` |
 | 실행 코드 | 반드시 `run{ … }` 안 | 최상위에 문장 쓰기 |
-| 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` 만 | |
+| 최상위에 올 수 있는 것 | `Use` · `var` · `func` · `run` · `Type` 만 | |
 | 문자열 잇기 | `"점수 " + score` · `"Lv." lv` (붙여 쓰기) · `"%score%점"` (끼워 넣기) | `f"…"` · `` `${}` `` |
 | 숫자 → 문자열 | `"" + n` | `str(n)` · `toString()` |
 | 문자열 → 숫자 | `jaw.toInt(s)` · `jaw.toFloat(s)` | `parseInt` |
@@ -82,8 +82,8 @@ main = main.jb
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
    `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
-   `jook` · `YunMint` · `optix` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
-6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다.
+   `jook` · `YunMint` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` · `optix` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
+6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다. 2D 화면 안에 3D 장면을 보이려면 `can.setPIPScene` (0.10.4).
 7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
 8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
 9. **바닥이 떨어짐** — 움직이지 않을 몸은 `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (중력 false 로 만들어도 밀리면 움직임).
@@ -95,12 +95,18 @@ main = main.jb
 15. **좌표계** — 2D: 화면 가운데가 (0, 0) · 오른쪽 · **위쪽이 +** · 단위 = `setResol(n)` 이면 짧은 쪽이 n. 3D: y 가 위.
 16. **시범적 기능** — 패치노트에 「(시범적 기능)」 이라고 적힌 것 (예: `jook.groupizeObj` · `jook.obj.id.isTouched`) 은 Dev. 설정 「중요 설정」 의 「시범적 기능」 을 켜야 검사를 통과함.
 17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `glm.setGL` 은 무시됨.
+18. **GPU 그리기 없이 GPU 효과를 씀** — `opx.setQuality` · `opx.setMaterial` · `opx.setShadow` · `opx.setGodRay` · `oje.setFocus` · `oje.setMotionBlur` · `oje.setShader` 는 `Use GLManager call glm;` 과 `glm.setGL();` 이 있어야 보임.
+19. **빛을 아래에서 비춤** — `oje.setLight([x, y, z], 세기)` 는 빛이 **오는 쪽**. y 를 양수로.
+20. **동작 · 뼈 이름을 지어냄** — `"Run"` · `"Head"` · `"Hand_R"` 은 모델 파일 안의 이름이지 정해진 낱말이 아님. 사용자에게 이름을 묻거나, 틀린 이름을 한 번 쓰면 오류에 파일의 동작 (뼈) 이름이 모두 나옴.
+21. **동작을 매 프레임 다시 틂** — `oje.playModelAnim` 은 동작이 바뀔 때만 부름.
+22. **옮겨진 명령** — `dis.setPIPScene` 은 0.10.7 부터 오류. `can.setPIPScene` · `can.offPIPScene`.
+23. **허락 없이 컴퓨터를 조종함** — `jaw.compClick` · `jaw.compHold` · `jaw.moveCs` 는 먼저 `jaw.getInputPermit();` 을 부르고 `jaw.hasInputPermit` 이 1 이어야 함. EXE 에서만.
 
 ---
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.7 으로 검사함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.10 로 검사함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -179,7 +185,46 @@ run{
 }
 ```
 
-- `glm.setGL();` 은 3D 를 GPU (OpenGL 3.3) 로 그림 (0.9.7). 지원하지 않는 PC · HTML · APK 에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아감.
+- `glm.setGL();` 은 3D 를 GPU 로 그림 (EXE = OpenGL 3.3 · HTML · APK = WebGL2). 지원하지 않는 곳에서는 저절로 원래 그리기. 빼도 같은 게임이 돌아가지만 18 번의 효과는 보이지 않음.
+
+### 동작이 있는 캐릭터 (glTF)
+
+뼈가 든 `.glb` · `.gltf` 모델이 필요합니다. 여기 쓴 동작 이름 (`Idle` · `Walk`) 은 `examples/walker/models/hero.glb` 의 것입니다. 자기 파일의 이름으로 바꾸십시오.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+
+run{
+    float x = 0;
+    string now = "";
+    string want = "Idle";
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#8fb4d8");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);
+    oje.setCamera([0, 1.6, 5], [0, 0.9, 0]);
+    oje.setCube([0, -0.1, 0], [20, 0.2, 20], "floor", "#6f8f5a");
+    oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");
+    opx.setQuality(2);
+    loop{
+        want = "Idle";
+        if [jaw.isKeyInput("right")]{ x += 0.03; want = "Walk"; oje.setRotation("hero", [0, 90, 0]); }
+        if [jaw.isKeyInput("left")]{ x -= 0.03; want = "Walk"; oje.setRotation("hero", [0, -90, 0]); }
+        if [want != now]{
+            oje.playModelAnim("hero", want, 1) for 200;
+            now = want;
+        }
+        oje.setModelPos("hero", [x, 0, 0]);
+        oje.waitF(1);
+    }
+}
+```
+
+- 보기 · 들기 · 뻗기: `oje.setBoneLook` 고개 돌리기 · `oje.setBoneChild` 손에 물건 (부를 때의 간격이 그대로 남으니 먼저 손 자리에 놓을 것) · `oje.setBoneIK` 손 · 발을 한 점으로 · `oje.setFootIK` 울퉁불퉁한 땅에 발 붙이기.
 
 ---
 
@@ -189,7 +234,7 @@ run{
 |---|---|---|---|
 | jawbreaker | `Use jawbreaker call jaw;` | 기본 · 문법 · 수학 · 문자열 · JSON · JWST · 시간 · 키 입력 | — |
 | DisPlayer | `Use DisPlayer call dis;` | 2D 화면 · 오브젝트 · 글자 · 이동 | — |
-| obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · glTF · STL · PLY) · 빛 · 카메라 | — (DisPlayer 의 형제) |
+| obJector | `Use obJector call oje;` | 3D 화면 · 큐브 · 구 · 모델 (.obj · 뼈가 든 glTF · STL · PLY) · 빛 · 카메라 · 화면 효과 | — (DisPlayer 의 형제) |
 | colliders | `Use colliders call col;` | 2D 물리 · 충돌 · 속도 · 중력 · 머티리얼 | DisPlayer |
 | Canvas | `Use Canvas call can;` | 마우스 · 터치 · 버튼 · 장면 | DisPlayer / obJector |
 | Magellan | `Use Magellan call mag;` | 그림 · 텍스쳐 · 소리 · 모델 파일 불러오기 | DisPlayer / obJector |
@@ -198,7 +243,7 @@ run{
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
 | Terra | `Use Terra call tra;` | 지형 · 오픈 월드 · 바다 · 호수 · 구름 · 식물 (0.10.1) | obJector → jook |
-| optix | `Use optix call opx;` | 빛 · 그림자 · 유리 · 금속 (0.10.1) | obJector |
+| optix | `Use optix call opx;` | 빛 · 그림자 · 재질 · 반사 · 유리 · 금속 (0.10.1) · 2D 는 빛 · 불꽃 · 섞기 · 블룸 | obJector 또는 DisPlayer |
 | wakppuBall | `Use wakppuBall call wak;` | 말랑한 몸 · 부서짐 · 소성 변형 | DisPlayer / obJector |
 | Fluwery | `Use Fluwery call fl;` | 3D 액체 (높이장 · 입자 · 보이기만) | jook (obJector → jook) |
 | SteamFunk | `Use SteamFunk call sf;` | 기체 · 연기 · 바람 | DisPlayer / obJector |
@@ -227,6 +272,12 @@ run{
 - **0.11.1 여러 변수 · 합 · 특수함수 (Use 없이)**: 편미분 `dfc(f(x, y), y)` · `dfc(f, y, 2)` (둘째 값 = float 변수 이름) · `grad(f, x, y)` → `[∂f/∂x, ∂f/∂y]` · 다중 적분 `itg(f, x = 0, 1, y = 0, x)` (바깥 변수부터 · 안쪽 끝에 바깥 변수 · 삼중까지 · inf 도) · `itg(x * y, y = 0, 1)` · `minimize(f(x), x = 1)` (시작값에서 내려감) · `minimize(f(x), x = 0, 4)` (구간에서 가장 낮은 곳) · `maximize(…)` → 그 x (float · 값은 f 에 넣어 구함) · `critPoints(f(x), x = -3, 3)` → `[[x, f(x), 종류], …]` (-1 최소 · 1 최대 · 0 변곡점) — 변수 하나만 · `sum(1 / n ** 2, n = 1, inf)` · `prod(…, n = 1, 10)` (끝에 inf · 발산은 오류 · 복소수 항이면 comp) · `sinh cosh tanh asinh acosh atanh gamma lnGamma digamma polygamma(n, x) erf erfc` (계승 n! = `gamma(n + 1)`) · `sin cos tan sinRad cosRad tanRad sinh cosh tanh ln sqrt` 는 comp 를 받으면 comp
 - **0.11.1 복소수 · 끝없는 int**: `var comp call a;` → `a = 3 + 4i;` (숫자 뒤 `i` = 허수) · `a.rl` · `a.im` (double · 한 부분만 대입 가능) · `+ - * / **` · `==` · `abs(a)` · 출력 `3+4i`. 보통 `int` 는 32비트 그대로이고 `jaw.setInfinite("n");` 로 고른 int 변수만 자릿수 제한 없음 (`+ - * / %` · 비교 · `**` 는 float 이라 큰 거듭제곱은 `*` 로).
 - **0.11.1 256비트 실수 quatro**: `var quatro call q = 1 / 3;` → 71자리 (IEEE binary256 · double 의 위 호환). q 가 든 식은 숫자까지 256비트로 읽음. `+ - * / % **` · 비교 · `sqrt ln log sin cos tan asin acos atan pow rt abs` (정확히 반올림 / 마지막 자리까지). `floor ceil round` → int. `var data call d = q;` = 32바이트 (큰 끝부터), `var quatro call r = d;` 로 되돌림. float 에 넣으면 double 로 반올림, int 에는 직접 못 넣음. `&&` `||` `!` 안 됨. quatro 를 쓰는 함수는 컴파일되지 않음. `avM.setQuatroMode();` (advMath · 되돌릴 수 없음) 이후 `solve lim dfc taylor tagn tagnVal ode odeSystem A \ b` 가 256비트로 계산하고 quatro 를 돌려줌. 행렬 · comp 도 256비트 그림자를 들고 다님 (+ - * / ** @* ^ revMatrix · determinant → quatro · 대칭 eigenValues · eigenVector · A \ b · comp 사칙 · ** · abs) — 성분은 `var quatro call v = m[0, 0];` · `z.rl` 로 꺼냄 (출력은 6자리 그대로 · luOf · qrOf · svdOf · rank · cond (→ quatro) · pinv 도 256비트 · 비대칭 compEigen* · advMath 복소 함수 (conj exp log sqrt arg polar roots) · lim 의 숫자 어림 · taylor 멱급수 · avM.coefs 도 256비트). 순간의 극정밀용 (느림).
+- **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
+- **0.10.12**: `jdh build aab` 구글 플레이에 올리는 `.aab` (옵션은 `jdh build apk` 와 같음) · Android 앱은 API 36 대상
+- **0.10.11**: 동영상은 `dis.` · `oje.` 로도 — `oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "v", 시작 ms, 끝 ms, 볼륨);` = 3D 공간의 판 · `oje.setVideoPlayer("tv_5", "v", 시작 ms, 끝 ms, 볼륨);` = 면 (또는 모델) 에 입힘 (면 id 로 제어 · `videoOff` 는 영상만 벗김) · 오브젝트의 색조 · 채도 · 명도: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` 도 · 끝에 `"set"` = 그 값으로 · `for ms`) · 2D 회전축: `dis.setObjPivot("id", [-50, 0]);` = 가운데에서 잰 px 자리를 축으로 돎 (`[0, 0]` = 가운데 · 무게 중심은 그대로)
+- **0.10.10**: `i++;` `i--;` `++i;` `--i;` 는 한 문장으로만 (값 안에서는 안 됨) · 동영상 `mag.importFile("a.mp4") save as ("v");` → `can.setVideoPlayer([x, y], [w, h], "id", "v", 시작 ms, 끝 ms (0 = 끝까지), 볼륨 0~255, "hold"|"off"|"loop");` · `can.videoOff/videoPause/videoSeek/videoVol/videoLoop` · `can.video.id.time/length/done` · 2D 에서도 optix (`opx.setLight([x, y], 세기, "#색")` · `setSpark` · `setObjGlow` · `setBloom` …) · 잔상 `opx.setObjAfI("id", true, 0.6, 0.4, 40);` (진하기 · 남는 초 · 간격 픽셀 · 2D · 3D) · 복제본에서만 도는 run `run belongObj("id") isCloned { … }` · 복제본의 `var private` 는 복제한 순간 원본의 값을 이어받음.
+- **0.10.9**: 뼈 IK (`oje.setBoneIK("id", "Hand_R", [x, y, z]) for 200;` · 셋째 값은 오브젝트 id 도 됨 · 넷째 = 굽힐 뼈 수 · `oje.setIKBend("id", "Foot_L", [0, 0, 1]);` · `oje.setFootIK("id", ["Foot_L", "Foot_R"], 0.5);` · `oje.isIKReached("id", "Hand_R")`) · glTF 뼈를 키프레임으로 (`"hero.Head"` 를 KefRame 부위로 · `kef.setPointMovement` 종류 5 = 손 · 발이 갈 점 · `oje.playModelAnim("id", "", 0);` = 기본 자세) · 화면 효과 (`oje.setAntiAliasing(2);` · `oje.setFocus("hero", 1);` · `oje.setMotionBlur(0.5);` · `opx.setGodRay(1);`).
+- **0.10.8**: 뼈가 든 glTF 캐릭터 — `oje.playModelAnim("id", "Run", 1) for 200;` (섞으며 전환) · `oje.stopModelAnim("id");` · `oje.setModelAnimSpeed("id", 1.5);` · `oje.setAnimLayer("id", "Spine", "Shoot");` · `oje.setBoneChild("id", "Hand_R") as ("sword");` · `oje.setBoneLook("id", "Head", [x, y, z]);` · `obj.id.anim` · `obj.id.animEnd` (예제 `examples/walker`) · 그림자 — `opx.setShadowLevel(3);` (1 ~ 3 · 거리별 세 장 · 번짐) · `opx.setLightShadow(1);` (가까운 점광 · 원뿔 빛 4 개) · 검수한 프로젝트 잠그기 `jdh lock` · `jdh verify` (바뀌면 run · build 거절 · 잠긴 프로젝트에서는 `py.exec` · `js.exec` 금지) · 물 모습 (`tra.setQuality(3);` · `tra.setWaterPattern("sea", 1, 2, 1);` · `tra.isColSoaked("id")`) · 셰이더 파일 (`oje.setShader("shaders/gray.glsl");`) · 알림 (`jaw.setAlert("글");` · `jaw.setAlert("글") for ms;` · `jaw.clearAlert();`) · 허락받은 컴퓨터 입력 조종 (`jaw.getInputPermit();` · `jaw.compClick("ctrl, a");` · `jaw.moveCs([x, y]) for 500;` · EXE 만).
 - **0.10.7**: 고퀄리티 3D (`opx.setQuality(3);` 한 줄 · `opx.setMaterial("id", 금속, 거칠기);` · `opx.setMaterialMap("id", "normal", "n.png");` · `opx.setEnvMap("sky.hdr");` · `opx.setReflectZone([중심], [크기], "id");`) · 3D 구름 (`tra.setCloud` 뒤에 `tra.setUltCloud(1);` · 그림 대신 `"cloud.glb"` 모델도 됨) · 장면 상자는 `can.setPIPScene` 으로 옮김 (`dis.` 은 오류) · `oje.setLight` 방향 = 빛이 오는 쪽 (위에서 비추려면 y 를 양수로).
 - **0.10.6**: `jdh build apk --html 페이지.html [--editor]` HTML 한 장을 안드로이드 앱으로 · `jaw.saveExFile` 이 HTML · APK 에서 docx · xlsx 를 받음 · Terra 높이 명령이 다른 run 을 멈추지 않음.
 - **0.10.5**: 입력 칸 (`can.setInputBox([x, y], [w, h], "id", "안내 글", "#202020");` · 내용 `can.input.id.text` · Enter 뒤 `can.input.id.done` 이 1 · `can.setInputMode("id", "number");`) · 바깥 파일 (`jaw.openExFile("png|jpg") as ("v");` · `jaw.saveExFile(v, "png");` · `jaw.updateExFile(v);`) · 표 (`dis.setGraph` · `dis.setGphCont`) · 부채꼴 (`dis.setObjFan`) · `dis.saveAsSvg("id", "out.svg");` · `isCollided` · `collidedObjId` 가 지난 프레임 전체를 봄.
@@ -243,7 +294,7 @@ run{
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
 - **0.9.6**: `col.obj.id.collidedObjId` · `collidedPointX/Y(/Z)` (닿은 상대 · 접점 · `.2` `.3` …) · `jook.setArcadePhysics();` · `fl.setMode("id", "height" | "particle" | "visual")` · `fl.setAutoSimplify(거리)`.
 
-예제 프로젝트: 저장소 `examples/` (arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
+예제 프로젝트: 저장소 `examples/` (walker · shallows · materials · station · arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
 
 ---
 
@@ -278,6 +329,7 @@ run{
 //                                · 선언할 때 값은 못 넣음 → run 안에서 이름 = 값;
 //                                · 다른 파일에서도 같은 선언을 쓰면 같은 변수 (형식은 같아야 함)
 //   var private 형식 call 이름 = 값;   run 안에서만 · obj.id.이름 으로 못 읽음 (귀속된 오브젝트 코드의 숨은 변수)
+//                                · 복제본에서는 복제한 순간 원본의 값에서 시작해 그 뒤로 따로 바뀜 (var private 만 · 다른 변수는 처음 값부터)
 //                                · 그 run 에서 한 번만 선언 — 반복문 · goTo 로 이 줄이 다시 실행되면 오류
 //   run{ ... }                   실행할 코드는 run 안에! 여러 개 쓰면 모두 동시에 실행
 //   run setCore(n){ ... }        이 run 을 n 번 코어 (0 부터) 에 묶어 실행 — PC 코어 밖이면 로그를 남기고 자동 배정 · HTML · Lite 는 코어를 묶지 않음 (그냥 run)
@@ -289,6 +341,8 @@ run{
 //                                 한 run 에서 terminate/오류가 나면 전부 멈춤)
 //   run belongObj("id"){ ... }  (0.10.2) 이 run 하나만 오브젝트에 귀속 — 그 id 오브젝트가 생길 때마다 그 오브젝트 기준으로 처음부터 따로 실행 · 뗄 수 없음 (지우면 멈추고 다시 만들면 처음부터)
 //                                · 그 파일의 최상위 var · 이 run 의 var 는 오브젝트마다 따로 (obj.id.변수) · 나머지 run 은 처음에 한 번 · dis.BelongObj (파일 전체 귀속) 과 함께 못 씀 · run id = 이름.오브젝트id
+//   run belongObj("id") isCloned { ... }   dis.cloneObj · oje.cloneObj 로 만든 복제본에서만 도는 run — "id" 를 복제할 때마다 그 복제본 기준으로 실행 · 원본에서는 돌지 않음 · 안의 "&" · obj. = 그 복제본
+//                                · 복제본을 다시 복제해도 돎 · dis.BelongObj 로 귀속된 파일에서는 run isCloned { ... } 만 써도 됨 · isCloned 없는 run belongObj 는 원본에서만
 //   수식어는 run 과 { 사이에 아무 순서로 여러 개: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 같은 것 두 번 · setCore 와 setMultiCore 함께 = 오류
 //   클래스 (실행자) (0.10.4) — 위치 · 형태가 없는 오브젝트 (고스트) · 장면에 매이지 않음 · 부품 run 들의 묶음
 //   run belongClass("ai", "hp"){ ... }   이 run 을 클래스의 부품으로 (여러 클래스 가능) · 처음에는 돌지 않음 · run 안 맨 위 jaw.belongToClass("ai"); 도 같음
@@ -312,9 +366,16 @@ run{
 //                           편집기(글 쓰는 칸) 밖에서 누른 키만 (실행 버튼을 누른 뒤 바로 키를 누르면 됨)
 //                         · keyClick / keyPush 로 누른 키 · can.bindInput 으로 키에 묶은 버튼도 1
 //                         · 예: if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("버튼")    게임패드의 그 버튼을 누르고 있으면 1, 아니면 0  (bit · 식 안에서 · EXE · HTML · APK)
+//                         · 버튼: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox 자리 · ls rs = 스틱을 눌러 딸깍)
+//                         · 둘째 패드 = isPadInput("a", 2) (1 ~ 4 · 안 적으면 첫째) · 짧게 눌러도 최소 1 프레임은 1
+//                         · 스틱 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 오른쪽과 위가 +) · 방아쇠 jaw.pad.LT · RT (0 ~ 1) · 연결됨 jaw.pad.on (bit) — 첫째 패드의 값
+//                         · 예: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · HTML 은 브라우저 규칙 때문에 패드의 버튼을 한 번 눌러야 연결로 보임
 //   keyClick("키")        그 키를 톡 누른 것처럼 (1 프레임 동안 isKeyInput 이 1)
 //   keyPush("키")         그 키를 누른 채로 둔 것처럼 (keyRlse 할 때까지 1)
 //   keyRlse("키")         keyPush · keyClick 으로 누른 키를 뗌 (실제 키는 손을 떼야 0)
+//   padRumble(세기) for ms; 첫째 게임패드를 떨게 함 — 세기 0 ~ 1 · for 를 안 적으면 200ms · 0 = 멈춤 · 진동이 없는 패드는 아무 일도 없음  예: jaw.padRumble(0.6) for 200;
 //   terminate()           진행 중인 작업 전체 종료 (동시 실행 중인 run 도 모두)
 //   terminateThis()       이 run{ } 하나만 끝냄 (함수 안에서 불러도 · 다른 run · 화면은 계속)
 //   collectGarbage()      지금 정리: 지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌 (다음 그림 직전 · 다시 필요하면 그때 만듦)
@@ -357,6 +418,7 @@ run{
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[0, 1] *= 2; · obj.p.Xpos += 4;
 //                                문자열은 += 로 이어 붙임: s += "!"; · 원래 꼴 (k = k + 1;) 도 그대로
+//   이름++; · 이름--;            1 더하기 · 1 빼기 (++이름; · --이름; 도) — int · float 변수 · 리스트 항목 · 행렬 성분 · obj.id.Xpos · 한 문장으로만 (print(i++); 은 안 됨)
 //   "문장 %이름% 문장"           %변수명% → 변수 값 (%별칭.변수% 도 가능, %% = % 글자)
 //   "Wild %dex[n]% appeared!"   %리스트[번호]% · %행렬[행, 열]% · %c[1][2]% 도 (대괄호 안은 식)
 //   "Wild " dex[n] " appeared!" 문자열 바로 앞뒤에 값을 붙여 쓰면 이어 붙임 (= "Wild " + dex[n] + " appeared!")
@@ -673,6 +735,16 @@ run{
 //   jaw.setCoreShare([70, 20, 10]);  (변수 자리 = Use 와 run 사이에만) 코어 하나 (100) 를 가상 코어 0, 1, 2 … 에 나눔 — run setVirtualCore(k) 로 등록한 run 들이 몫대로 차례를 받음 (run 끼리는 한 번에 하나씩 돌므로) · 합이 100 보다 작으면 남는 몫 = 등록 안 한 run (없으면 5) · 0 = 아주 작은 몫 (멈추지는 않음) · [] = 자동 · 엔진 (그리기) 은 늘 먼저 · 자동 몫: 화면이 밀리는 동안 지형 굽기는 일꾼 스레드를 빌리지 않음 (코어 2 개 이하면 반만 일함) · HTML 은 아무것도 하지 않음
 //                                   · 클라이언트의 jaw.nowUtc 를 서버로 보내 그 사람의 시각으로 찍을 수도 있음
 //   읽을 때마다 새로 읽음 · 문자열 안에서도: print("%jaw.nowHour%:%jaw.nowMinute%");
+//   jaw.setAlert("글자");          운영체제 알림을 지금 띄움 (Windows 오른쪽 아래 · 휴대폰 위쪽 · 브라우저 알림 · 창이 가려져 있어도 보임 · 게임은 멈추지 않음)
+//   jaw.setAlert("글자") for ms;   그 시간 뒤에 알림 — EXE · APK 는 앱을 꺼도 울림 (예: for 3600000 = 한 시간 뒤) · HTML 은 페이지가 열려 있는 동안만
+//                                  휴대폰 · 브라우저는 처음 한 번 허락을 물음 · 브라우저가 못 띄우면 화면 위에 잠깐 보임 · 1초에 10개까지 · 앱을 껐을 때 휴대폰은 절전 때문에 몇 분 늦을 수 있음 · 리눅스 · 맥은 로그아웃하면 예약이 사라짐
+//   jaw.clearAlert();              예약한 알림을 모두 없앰 (다시 켤 때마다 예약하는 앱은 먼저 불러서 겹치지 않게)
+//   jaw.getInputPermit();                  컴퓨터의 마우스 · 키보드를 조작할 허락을 사람에게 물음 (켤 때마다 한 번 · 거절이 기본) · 허락받았는지 = jaw.hasInputPermit (bit)
+//   jaw.compClick("ctrl, a, lmb");         쓴 차례대로 눌렀다 뗌 · jaw.compHold("shift"); 누르고 있기 · jaw.compReleaseKey("shift"); 떼기 (프로그램이 끝나면 저절로 모두 뗌)
+//                                          · 키: a ~ z · 0 ~ 9 · f1 ~ f12 · ctrl · shift · alt · win · enter · esc · space · tab · backspace · delete · 화살표 up down left right · home · end · pageup · pagedown · 마우스: lmb · rmb · mmb · scroll (아래로) · scrollup
+//                                          · 같이 누르기: jaw.compHold("ctrl"); jaw.compClick("c"); jaw.compReleaseKey("ctrl");
+//   jaw.moveCs([800, 450]) for 500 ease "sin";   커서를 화면 자리 (화소 · 주 화면 왼쪽 위가 0, 0) 로 · for (ms) 동안 이 run 이 기다림 · ease = 이름 ("linear" · "sin" · "sinleft" · "sinright") 이나 번호 0 ~ 6 · 둘 다 빼도 됨 (바로 옮김)
+//                                          · EXE (Windows · 리눅스 X11 · 맥) 만 · HTML · APK · Lite 는 안 됨 · 허락 없이 부르면 오류 · 맥은 시스템 설정의 손쉬운 사용 권한도 필요
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     클립보드의 글자 → string 변수 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음 · 10초까지 기다림)
 //                                   · 예) Locmitt 의 코드를 복사해 메신저로 보내고, 받은 코드를 붙여넣음
@@ -704,11 +776,16 @@ run{
 //       기본값이 있는 매개변수는 빼도 됨 · *args = 뒤로 몇 개든 · 프로젝트의 다른 .py 는 import 로
 //   Use python call py;   py.exec("코드");   py.eval("식") → 값   py.set("이름", 값);   py.get("이름") → 값
 //   · 파이썬 오류 = 그 JB 줄의 오류 (ValueError: … (lib/calc.py:12)) · print 는 로그로 · 실행기 안의 CPython (같은 프로세스)
-//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (약 +11 MB)
+//   · jdh run 은 JDH 의 파이썬 (sdk\python) · build exe 는 파이썬을 EXE 에 넣고 처음 실행 때 <이름>_data\python 에 풂 (Windows 약 +23 MB · 리눅스 약 +23 MB · 맥 약 +41 MB = 두 CPU 것) — 받는 사람은 파이썬을 깔지 않아도 됨
 //   · 게임에 들어가는 .py = 모듈만 (Use 한 파일 + 그 파일들이 import 하는 프로젝트 .py · 꾸러미 __init__.py) — 서버 쪽 .py (server.py 등) · 쓰지 않는 .py 는 넣지 않음 · importlib · __import__ 처럼 실행 때 정해지는 이름은 못 찾음
 //   · HTML · APK = Pyodide (브라우저용 CPython 3.13) 를 게임 HTML 에 그대로 넣음 (+약 7 MB · 인터넷 없이 · 처음 몇 초 「Python …」) · Lite 에서는 안 됨 (검사 오류)
 //   · import jb — jb.read_text("data/a.txt") · jb.read_bytes(경로) (프로젝트 파일 · 없으면 FileNotFoundError) · jb.log(…) (로그) · jb.call("별칭.함수", 인자…) (Use 한 .jbl 의 func 를 부름 · 그 함수의 오류 = 파이썬 RuntimeError)
-//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 EXE (Windows 용 휠) 에서만
+//   · pip 꾸러미 = lib/site/ 폴더 (sys.path · pip install --target lib/site 꾸러미) — 통째로 게임에 들어감 · 순수 파이썬 꾸러미만 어디서나 · C 확장 (numpy 등) 은 실행 파일에서만 (내보내는 OS 용 휠 · 파이썬 3.13)
+//   잠그기 (검수한 그대로만 돌게): 검수가 끝나면 프로젝트 폴더에서  jdh lock  → jdh.lock 이 생김 (JDH 판 · 파이썬 판 · 꾸러미와 라이선스 · 파일마다 해시)
+//   · 그 뒤로 파일 · 꾸러미 · JDH 판이 하나라도 다르면 jdh run · build · Dev. 의 ▶ 가 거절함 · 무엇이 바뀌었는지 = jdh verify · 다시 검수했으면 jdh lock · 풀기 = jdh.lock 을 지움
+//   · 잠긴 프로젝트에서는 py.exec · py.eval · js.exec · js.eval 을 쓸 수 없음 (글자로 만든 코드는 검수할 수 없음) · 파이썬 서버는 JDH 에 든 파이썬으로만 돎
+//   · jdh.lock 까지 고칠 수 있는 사람은 막지 못함 → jdh lock 이 보여 주는 해시를 검수자가 따로 적어 두고 jdh verify 의 해시와 비교
+//   · EXE 옆 <이름>_data 폴더의 코드 파일 (.jb · .jbl · .py · .js …) 은 모든 게임에서 쓰지 않음 (저장한 데이터 · 그림 · 설정만 읽음)
 //
 // ── 변수 집 · JS · 다른 언어 파일 실행 (0.10.2 · EXE) ──
 //   jaw.setVarHouse(b);            공유 버퍼 b 를 변수 집으로 (한 번만) — var house int call hp = 100;  (run 안 · int · float · bit · matrix[행, 열])
@@ -1501,6 +1578,7 @@ run{
 //   dis.setFogRise("안개 id", 세기);   + 위로 뜸 (연기 · 김) · − 아래로 가라앉음 · 0 = 그대로 · 가라앉으면 충돌체 (바닥 · 벽) 위에 머물러 면을 따라 흐름
 //   dis.setFogWind([x, y]);   모든 2D 안개를 미는 바람 (단위/초)
 //   dis.offFog("안개 id");   그만 뿜음 (이미 나온 덩어리는 수명대로 흩어짐)        dis.clearFog();   2D 안개를 모두 바로 지움
+//   dis.setVideoPlayer(…) · dis.videoOff("id") · dis.video.id.time 등 — can.setVideoPlayer 와 같은 값 · 같은 뜻 (Canvas 없이도 됨 · 값의 설명은 Canvas 의 「동영상」)
 //   dis.setFullscreen(bit); 전체 화면 켜기 · 끄기 (테두리 없는 전체 화면 · 처음 false · 실행할 때 --fullscreen 과 같음 · HTML 은 키 · 누르기 직후에만 브라우저가 허락) · oje.setFullscreen 도 같음
 //   dis.setBright(1.2); · dis.setContrast(1.1); · dis.setSaturation(0.8); 색 보정 — 밝기 · 대비 · 채도 (1 = 그대로 · 0 ~ 4 · 채도 0 = 흑백)
 //   dis.setWarmth(0.5); 색온도 (−1 파랗게 ~ 1 따뜻하게 · 0 = 그대로) · dis.setGamma(1.2); 감마 (0.2 ~ 5 · 1 = 그대로)
@@ -1543,6 +1621,11 @@ run{
 //   dis.setObjAlpha("id", 0 ~ 255);
 //                                투명도 — 0 = 안 보임 · 255 = 불투명 (기본) · 범위 밖은 0 · 255 로 맞춤
 //   dis.setObjColor("id", 색);    색 바꾸기 (obj.id.Color = 색; 과 같음)
+//   dis.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   dis.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   dis.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   dis.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   dis.setObjSat("id", 0) for 500;   서서히 흑백으로
 //   dis.setObjOverlay("id", 색, 0 ~ 255);
 //                                오브젝트 모양 그대로 그 색을 덧씌움 — 0 = 없음 · 255 = 그 색으로 완전히 덮음 (텍스쳐는 불투명한 곳만 · 글자는 글자 모양만)
 //                                · 원래 색 · 텍스쳐는 그대로 (오버레이를 0 으로 하면 원래대로) · 오브젝트 투명도가 낮으면 오버레이도 그만큼 옅어짐
@@ -1596,6 +1679,11 @@ run{
 //                                오브젝트(사각형 · 원 · 다각형 · 이미지 · 글자)의 위치 기준점(피벗) — 방식은 setTextNudge 와 같음
 //                                · "left" 면 위치 = 왼쪽 끝 → setObjScale 로 가로를 줄여도 왼쪽 끝은 그대로 (체력바 등)
 //                                · 회전은 지금처럼 가운데 기준 · 콜라이더 · 트리거 위치는 그대로 (위치 + 오프셋)
+//   dis.setObjPivot("id", [x, y]);
+//                                돌릴 때의 회전축 — [x, y] = 오브젝트 가운데에서 잰 px (돌리기 전 모양 기준) · [0, 0] = 가운데로 되돌림
+//                                · 예) 가로 100 짜리 문을 왼쪽 끝 경첩으로: dis.setObjPivot("door", [-50, 0]);  dis.rotateObj("door", 90, 500);
+//                                · rotateObj · 서서히 돌리기에 모두 적용 · 자식과 묶인 오브젝트도 같은 축으로 같이 돎 · 정해도 지금 자리와 각도는 바뀌지 않음
+//                                · 돌면 위치(Xpos · Ypos)도 바뀜 · 크기를 바꿔도 축까지의 px 는 그대로 · 물리의 무게 중심(col.setCenter)은 바뀌지 않음
 //   dis.nudgeObj("id", [왼쪽, 위], x간격, y간격);
 //                                화면 가장자리에 붙임 — [왼쪽, 위] 는 bit 행렬
 //                                [true, true] 왼쪽 위 · [false, true] 오른쪽 위
@@ -1696,9 +1784,10 @@ run{
 //   dis.cloneObj("원본", "새 id"); 오브젝트 복제 — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고
 //                                귀속 코드를 새 오브젝트 기준으로 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음)
 //                                · 복제한 오브젝트의 변수도 obj.새id.변수 · 메서드도 새id.함수()
+//                                · var private 변수는 복제한 순간 원본의 값을 이어받고 그 뒤로 따로 · 복제본에서만 도는 코드 = run belongObj("원본") isCloned { ... }
 //
 // ── 변수 (읽기 전용, 별칭에 따라 이름이 바뀜) ──
-//   dis.displayX                 디스플레이 가로 크기 (화면 단위)
+//   dis.displayX                 디스플레이 가로 크기 (화면 단위) · Emulator 탭에서도 전체화면과 같은 값
 //   dis.displayY                 디스플레이 세로 크기 (화면 단위, 위쪽 여백 제외)
 //                                setDisplay() 전에는 0 · 창 크기가 바뀌면 같이 바뀜
 //   dis.idWidthmode              bit — 가로 모드(가로 ≥ 세로)면 1, 세로 모드면 0 (화면을 돌리면 바뀜)
@@ -1769,6 +1858,18 @@ run{
 //                                · 앞 (id_1) = 1점이 왼아래 · 2점이 오른위로 보이는 쪽 · 텍스쳐는 그 쪽에서 바로 놓임 (1점이 위면 뒤집힘)
 //                                · y 가 다르면 선 판 (가로 = (x1, z1) → (x2, z2)) · y 가 같으면 누운 판 · [x, y] 둘 = 예전 꼴 (XY 위 · Z 는 0)
 //   oje.setPolyPanel([x, y], [x, y], [x, y](, [x, y]), "id", 색);   꼭짓점 3 · 4 개의 선 판 (dis.setObjPlg 와 같은 꼴 · XY 위 · 양면)
+//   oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "영상", 시작 ms, 끝 ms, 볼륨);   3D 공간에 선 동영상 판 — 가운데 [x, y, z] · 크기 [가로, 세로] · 앞 = +Z · 양쪽 다 보임 · 빛과 그늘 없이 영상의 제 색 (빛을 받게 하려면 opx.setObjGlow("id", -1, true))
+//                                  · 다른 3D 오브젝트처럼 옮기고 돌리고 누를 수 있음 (rotateObj · setModelPos · jook 등) · 면 "id_1" 앞 · "id_2" 뒤
+//   oje.setVideoPlayer("tv_5", "영상", 시작 ms, 끝 ms, 볼륨);   오브젝트의 한 면에 동영상을 입힘 — 예: 큐브의 앞면 "tv_5" · 모델 id ("tv") 를 적으면 모든 면
+//                                  · 면 id 가 동영상 id : oje.videoPause("tv_5", true) · oje.video.tv_5.time · videoOff 나 "off" 로 끝나면 동영상만 벗겨지고 오브젝트는 남음
+//   oje.setVideoPlayer([x, y], [w, h], "id", "영상", 시작 ms, 끝 ms, 볼륨);   화면 위 (UI) 의 동영상 — can.setVideoPlayer 와 같음 · [w, h] 는 빼도 됨
+//                                  · 제어 · 값은 can. 과 같음 : oje.videoOff · videoPause · videoSeek · videoVol · videoLoop · oje.video.id.time / length / done · 마지막 값은 "hold" (기본) · "off" · "loop"
+//   oje.setObjHue("id", 값);   색조를 돌림 — 각도 (120 = 빨강 → 초록) · "set" 이면 색조를 그 각도로 맞춤 (0 빨강 · 120 초록 · 240 파랑)
+//   oje.setObjSat("id", 값);   채도 — 1 = 그대로 · 0 = 흑백 · 0 ~ 4 · "set" 이면 채도를 그 값 (0 ~ 1) 으로
+//   oje.setObjBright("id", 값);   명도 (밝기) — 1 = 그대로 · 0 = 검정 · 0 ~ 4 · "set" 이면 명도를 그 값 (0 ~ 1) 으로
+//   oje.setObjSat("id", 값, "set");   방식 = "mul" (기본 · 늘 원래 색 기준이라 1 · 색조는 0 을 적으면 되돌아옴) · "set" (그 값으로) · 셋은 함께 쓸 수 있음 · 단색 · 글자 · 텍스쳐 · 동영상 모두 바뀜 · 덧씌운 색과 빛 번짐 색은 그대로
+//   oje.setObjSat("id", 0) for 500;   서서히 흑백으로
+//     3D 는 모델 id = 모든 면 · 면 id ("box_5") = 그 면만 · 지형 (Terra) · 기체에는 쓸 수 없음
 //   oje.setMesh([x, y, z], [크기 x, y, z], "id", 꼭짓점, 면, 색);
 //                                직접 만든 모양 — 꼭짓점 = [[x, y, z], …] · 면 = [[번호 셋이나 넷], …] (밖에서 볼 때 시계 반대 · 번호는 1 부터)
 //                                · 면마다 "id_k" · 예) 정팔면체
@@ -1813,8 +1914,37 @@ run{
 //                                · .mtl 의 재질마다 면 "id_1" … (Kd = 색 · map_Kd = 텍스쳐 · 그림은 프로젝트에 같이 넣음) · 재질이 없으면 "id_1" 하나
 //                                · v · vt · f (다각형은 삼각형으로) · 음수 번호 · vn 은 읽지 않음 (면마다 평면 음영) · 크기 1 = 파일의 크기 그대로
 //                                · glTF 2.0 (.gltf + .bin · 그림 · data: · .glb 한 파일): 장면의 메쉬를 마디 변환째 하나로 · 재질마다 면 (baseColorFactor = 색 · baseColorTexture = 텍스쳐 · 안에 든 png · jpg 도)
-//                                  삼각형 · 띠 · 부채만 (점 · 선 · 스킨 · 애니메이션 · 모프 · Draco 압축은 읽지 않음)
+//                                  삼각형 · 띠 · 부채만 (선 · 점 · 모프 · Draco 압축은 읽지 않음) · 스킨 · 애니메이션은 아래 「뼈 · 동작」
 //                                · STL (바이너리 · 글자) · PLY (ascii · 바이너리): 면 "id_1" 하나 · STL = 흰색 · PLY 꼭짓점 색 = 그 평균 · 축은 파일 그대로 (Z 가 위인 파일은 setRotation 으로)
+//
+// ── 뼈 · 동작 (glTF 의 스킨 · 애니메이션) ──────────────────────────────
+//   어깨가 이어진 채 뼈를 따라 휘는 캐릭터 — .glb · .gltf 를 oje.setModel 로 놓으면 뼈와 동작도 함께 읽음 (GL · HTML 은 GPU 가 · 기본 그리기는 CPU 가 휨)
+//   oje.playModelAnim("id", "동작", 반복) for 200;
+//                                    · 동작 이름 "" = 기본 자세로 돌아감
+//                                그 동작을 틂 — 반복 1 = 계속 · 0 = 한 번 하고 끝 자세 · for 200; = 앞 동작에서 200 ms 동안 섞이며 넘어감 (빼면 바로)
+//                                · 동작 이름은 파일에 든 것 (이름이 없으면 "anim1" …) · 틀리면 오류에 있는 이름을 모두 보여 줌
+//   oje.stopModelAnim("id");                   지금 자세에서 멈춤
+//   oje.setModelAnimSpeed("id", 빠르기);          빠르기 — 1 = 그대로 · 2 = 두 배 · 0 = 멈춤 · 음수 = 거꾸로
+//   oje.setAnimLayer("id", "뼈", "동작");
+//                                그 뼈부터 아래만 다른 동작을 되풀이 (달리면서 쏘기) · 동작 "" = 그만 · for 200; = 섞으며 (한 모델에 4 개까지)
+//   oje.setBoneChild("id", "Hand_R") as ("sword");
+//                                검이 손뼈를 따라감 — 붙이기 전의 위치 · 회전 = 뼈에서 떨어진 만큼 · 떼기 = oje.escParent("sword")
+//   oje.setBoneLook("id", "Head", [x, y, z]);
+//                                뼈 (고개 등) 를 그 점으로 돌림 — 동작 위에 얹힘 · 80 도까지 · 부를 때마다 새 점 · oje.setBoneLook("id", "Head"); = 그만 (4 개까지)
+//   oje.setBoneIK("id", "FootL", [x, y, z]);
+//                                뼈의 끝 (손 · 발) 을 그 자리 (세계 좌표) 로 — 위쪽 뼈가 함께 굽음 (IK) · 동작 위에 얹힘 · 다시 부르면 새 목표 · 못 닿으면 그쪽으로 뻗기만 함
+//   oje.setBoneIK("id", "HandR", "sword", 3) for 200;
+//                                셋째 값이 "id" 면 그 3D 오브젝트를 따라감 · 넷째 = 함께 굽는 뼈 수 (빼면 2 · 1 ~ 16) · for 200; = 200 ms 동안 부드럽게
+//   oje.setBoneIK("id", "FootL");           그만 (for 도 됨) · 한 모델에 8 개까지
+//   oje.setIKBend("id", "FootL", [0, 0, 1]);
+//                                무릎 · 팔꿈치가 굽는 쪽 (모델 축) — 빼면 지금 동작에서 굽어 있는 쪽
+//   oje.setFootIK("id", ["FootL", "FootR"], 0.5);
+//                                발을 땅에 붙임 — Terra 땅 · 동굴 · jook 콜라이더의 높이에 맞추고 발바닥을 기울임 · 골반은 낮은 발에 맞춰 내려감 · 셋째 = 맞출 높낮이의 한도 (더 높거나 낮은 땅은 무시) · oje.setFootIK("id"); = 끔 (뛰는 동안은 끄기)
+//   oje.isIKReached("id", "FootL")         setBoneIK (또는 kef 종류 5) 가 목표에 닿으면 1 · 못 닿으면 0 (bit)
+//   obj.id.anim · obj.id.animEnd
+//                                지금 동작의 이름 (string · 없으면 "") · 한 번짜리 동작이 끝났으면 1 (bit)
+//   · 충돌 상자 · opx.setRayTrace 의 그림자는 처음 자세 기준 · 모프 타깃 (표정) 은 읽지 않음 · cloneObj 는 자세까지 복사
+//   예: oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");  oje.playModelAnim("hero", "Walk", 1);
 //
 // ── 움직이기 ───────────────────────────
 //   oje.setModelPos("id", [x, y, z]);           바로 그 자리로
@@ -1851,7 +1981,14 @@ run{
 //   oje.setRenderMode("range");                그리기 범위 — "all" = 전부 (처음) · "range" = 눈에서 setRenderDistance 안의 폴리곤만 · "watchable" = 화면에 보이는 폴리곤만 (거리도 함께)
 //   oje.setRenderDistance(100);                 그리기 거리 (단위 · 처음 100 · 0 = 끝 없음) — 넓은 맵 · 끝없는 맵에서 먼 것을 빼 빠르게
 //   oje.setExRender(12);                       흐리게 그리기 (3D) — 12 단위 밖부터 점점 안개 (배경색) 로 흐려지고 텍스쳐는 뭉개짐 · 24 (2배) 밖은 안 보임 (그리지 않음) · 0 = 끔 (처음)
-//   oje.setAntiAliasing(true);                 안티에일리어싱 (3D) — 모서리 계단을 부드럽게 (EXE = 2배 판에 그려 줄임 · HTML · APK 는 늘 켜짐) · false = 끔 (처음)
+//   oje.setShader("shaders/gray.glsl");        3D 화면을 프로젝트의 셰이더 파일로 고쳐 그림 ("" = 없음 · 2D · UI 는 그대로 · glm.setGL() 필요)
+//                                             · 파일 = vec3 shader(vec3 color, vec2 uv) { … }  — color = 그 화소의 색 · uv = 0 ~ 1 (왼쪽 아래가 0, 0)
+//                                             · 쓸 수 있는 것: screen(uv) 화면의 다른 자리 색 · size 화면 크기 (화소) · time 흐른 초 · 흑백 예: float l = dot(color, vec3(0.299, 0.587, 0.114)); return vec3(l);
+//   oje.setAntiAliasing(1);                    모서리 계단 없애기 (3D) — 0 = 끔 (처음) · 1 = 모서리만 (가벼움) · 2 = 시간 누적 (여러 장을 모아 가장 매끈함 · 가는 선의 반짝임도 줄어듦)
+//                                GPU 그리기 (glm.setGL) 에서 1 과 2 가 다름 · 기본 그리기는 0 이 아니면 2배 판에 그려 줄임 · true · false 도 그대로 됨
+//   oje.setFocus(8, 1);                        초점 — 카메라에서 8 만큼 떨어진 곳이 또렷하고 앞뒤가 흐려짐 · 뒤 = 흐림 (0 = 끔 · 1 = 보통 · 클수록 많이)
+//   oje.setFocus("hero", 1);                   그 3D 오브젝트에 초점을 맞춤 (움직이면 초점도 따라감) · GPU 그리기 · EXE · HTML
+//   oje.setMotionBlur(0.5);                    움직임 흐림 (0 ~ 1 · 0 = 끔) — 카메라와 움직이는 3D 오브젝트 (화면에서 큰 것부터 여덟 개) 가 지나간 쪽으로 번짐 · GPU 그리기 · EXE · HTML
 //   oje.setParticle([x, y, z], "텍스쳐 id", [크기 x, 크기 y, 크기 z], 중력 bit, 콜라이더 bit, 개수, 힘, "#색");   3D 알갱이 — 늘 화면을 바라보는 작은 판 (불티 · 먼지 · 김 · 바닥과는 부딪히지 않음)
 //   oje.setFog([x, y, z] 또는 "오브젝트 id", [dx, dy, dz], 퍼짐 각, "#색", 반지름, 진하기, 뿜는 간격 ms, 수명 ms, "안개 id");   점 안개 — 그 자리에서 안개 덩어리를 계속 뿜음 (굴뚝 연기 · 김 · 드라이아이스 · 새벽 안개)
 //     · [dx, dy, dz] = 뿜는 방향 (길이 = 빠르기 단위/초 · [0, 0, 0] = 제자리) · 퍼짐 각 0 ~ 360 도 (360 = 사방) · 반지름 = 덩어리 크기 (자라면서 1.4 배까지) · 진하기 0 ~ 1
@@ -2055,6 +2192,28 @@ run{
 //   can.FocusedInput             지금 고른 칸 id (string · 없으면 "")
 //                                · HTML · APK: 숨은 입력칸을 그 자리에 옮겨 기기 입력기 · 화면 키보드를 씀 (number = 숫자 키보드)
 //
+// ── 동영상 (0.10.10) ────────────────────
+//   mag.importFile("intro.mp4") save as ("intro");   먼저 이름을 붙임 (Magellan)
+//   can.setVideoPlayer([x, y], "id", "intro", startms, endms, volume);   그 이름의 동영상을 화면에 틂 — 가운데 [x, y] · 원래 픽셀 크기
+//   can.setVideoPlayer([x, y], [w, h], "id", "intro", startms, endms, volume);   크기 [w, h] 를 정함
+//                                · startms ~ endms (영상 안의 시각 · ms) 만 틂 · endms 0 = 영상 끝까지 · volume 0 ~ 255
+//                                · 맨 뒤에 끝났을 때를 더할 수 있음: "hold" 마지막 장면에서 멈춤 (기본) · "off" 사라짐 · "loop" 반복
+//                                  예: can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+//                                · 다른 오브젝트처럼 dis.setObjPos · setObjScale · setObjAlpha · rotateObj · 레이어를 씀 (3D 장면에서는 화면 (UI) 층)
+//                                · 장면을 떠나면 멈췄다가 돌아오면 이어짐 · 게임을 일시 정지하면 같이 멈춤
+//   can.videoOff("id");          끄고 지움
+//   can.videoPause("id", bit);   1 = 일시 정지 · 0 = 이어서
+//   can.videoSeek("id", ms);     영상 안의 그 시각으로 (startms ~ endms 안)
+//   can.videoVol("id", 0 ~ 255); 볼륨
+//   can.videoLoop("id", bit);    1 = 반복 · 0 = 반복 끔 (끝난 영상에 1 이면 처음부터)
+//   can.video.id.time            지금 시각 ms (int) · can.video.id.length = 영상 전체 길이 ms (int)
+//   can.video.id.done            끝났으면 1 (bit) · "off" 로 사라졌거나 지운 뒤에도 1
+//   dis. · oje. 로도 쓸 수 있음 (0.10.11) — oje.setVideoPlayer([x, y, z], [w, h], …) = 3D 공간의 판 · oje.setVideoPlayer("면 id", "intro", …) = 면에 입히기
+//                                · 파일: .mp4 · .m4v · .mov · .webm · .mkv · .avi · .wmv · .mpg · .ogv — 어디서나 되게 하려면 H.264 + AAC 로 만든 .mp4
+//                                · Windows: 이 PC 가 풀 수 있는 형식 (Media Foundation) · HTML · APK: 브라우저가 풀 수 있는 형식 · 리눅스 · 맥: ffmpeg 프로그램이 깔려 있어야 함
+//                                · MJPEG 으로 만든 .avi (Recorder 의 AVI) 는 모든 판에서 바로 풂
+//                                · HTML: 누르기 전에는 브라우저가 소리를 막음 — 소리 없이 틀다가 처음 누를 때 소리가 켜짐
+//
 // ── 장면 (scene) ───────────────────────
 //   can.setUpScene();            장면 기능을 켬 (장면 명령보다 먼저!) — 지금 화면이 첫 장면 (이름 없음)
 //                                · 이미 있는 오브젝트는 모두 첫 장면에 속함
@@ -2079,6 +2238,7 @@ run{
 //   can.SceneName                지금 장면 이름 (string · 이름이 없으면 "")
 //   can.BelongScene("장면");     run{ } 바로 안 — dis.BelongObj 처럼 이 파일 전체를 그 장면에 귀속
 //                                그 장면에 들어오면 이 파일의 run{ } 실행 · 나가면 멈춤 (다시 오면 처음부터)
+//                                · 장면에 귀속된 파일은 엔진이 실행함 (장면이 열릴 때 · 칸에 넣을 때) — setup("파일.jb") 은 필요 없음 (불러도 두 번 돌지 않음)
 //   · 오브젝트에 귀속된 코드는 그 오브젝트가 지금 장면에 없거나 꺼져 있으면 쉬었다가 이어서 실행
 //   · 예)  can.setUpScene(); can.nameScene("title"); can.setScene("game");
 //          dis.setObject([0, 0], "hud", [100, 20], "#fff"); can.obj.setExistableScene("*", "hud");
@@ -2115,6 +2275,7 @@ run{
 //   (소리 .wav · .mp3 · .ogg · .m4a 도 같은 방법으로 넣고 importFile 로 이름을 붙여 soundMaster 에서 씀)
 //   (글꼴 .ttf 도 importFile 로 이름을 붙여 dis.setFont("이름") 에서 씀)
 //   (3D 모델 .obj · .gltf · .glb · .stl · .ply 도 importFile 로 이름을 붙여 oje.setModel 에서 씀)
+//   (동영상 .mp4 · .webm · .mov · .avi … 도 importFile 로 이름을 붙여 can.setVideoPlayer 에서 씀 · 텍스쳐로는 못 씀)
 //   (zip 으로 내보내면 이미지도 같이 들어감 · 파일 목록에서 누르면 미리보기)
 //
 // ── 명령어 ─────────────────────────────
@@ -2570,6 +2731,7 @@ run{
 //   fl.stopPour("id");               붓기 멈춤
 //   fl.setSpacing(간격);             이후 setLiquid 의 입자 간격 (0.01 ~ 1 · 처음 0.12) — 작을수록 곱지만 무거움
 //   fl.count("id")                   값 · 입자 수 (int · 없으면 0)
+//   fl.isColSoaked("id")             값 · 그 jook 몸이 액체에 닿아 있으면 1 (bit)
 //   oje.removeObj("id");             액체 지우기
 //
 // ── 방식 (0.9.6) ───────────────────────
@@ -2689,7 +2851,7 @@ run{
 //   · 깊이 버퍼 — 서로 파고든 물체 · 겹친 면도 화소마다 앞뒤가 맞게 그려짐 (원래 그리기는 삼각형 단위로 먼 것부터)
 //   · 원근 보정 텍스쳐 — 텍스쳐를 잘게 나누지 않아도 휘지 않음 (삼각형 수가 줄어듦)
 //   · 2D (UI · 글자) 와 SteamFunk 기체는 지금처럼 그림
-//   · oje.setAntiAliasing 은 GPU 그리기에서는 아직 쓰이지 않음
+//   · oje.setAntiAliasing(1 · 2) · setFocus · setMotionBlur · opx.setGodRay 는 GPU 그리기의 화면 효과
 //
 // ── 안 되는 PC ──────────────────────────
 //   OpenGL 3.3 이 안 되거나 GPU 창을 만들 수 없으면 원래 그리기로 그대로 실행됩니다 (오류 없음 · --log 에 이유를 남김).
@@ -2748,6 +2910,7 @@ run{
 //       2 회전:  kef.setPointMovement("파트", ["p1", "p2"], 2, "축", 각도, 라디안bit, 이징);   축 = "X" · "Y" · "Z" 또는 벡터 id
 //       3 크기:  kef.setPointMovement("파트", ["p1", "p2"], 3, [시작], [끝], 이징);
 //       4 피벗:  kef.setPointMovement("파트", ["p1", "p2"], 4, [시작], [끝], 이징);   돌리는 중심 (파트 안 자리 · 처음 = jook.setCenter)
+//       5 뼈의 자리:  kef.setPointMovement("모델.뼈", ["p1", "p2"], 5, [시작], [끝], 이징);   손 · 발 끝이 갈 자리 (모델 기준) — 위의 두 뼈가 함께 굽음 (IK) · oje.setBoneIK 가 같은 뼈에 있으면 그쪽이 먼저
 //   kef.playAnim("objid", "animid");       재생 (끝에 닿으면 그 자세로 멈춰 있음 — stopAnim 까지)
 //                                    · 도는 중에 setSpeed 로 방향을 바꿔 다시 playAnim 하면 처음으로 튀지 않고 지금 자리에서 거꾸로 (같은 방향이면 처음부터 다시)
 //   kef.stopAnim("objid"(, "animid"));     멈춤 (animid 를 빼면 전부)
@@ -2759,6 +2922,8 @@ run{
 //                                    · 처음 · 끝 자세는 그대로 · 원본 키는 바뀌지 않음 · 카메라 애니메이션 (cam.*) 에도 됨
 //   kef.offClearMotion("animid");          모션 클리닝 끔 (원래 키 그대로)
 //   · 파트 id = "묶음.부분" (예: ParkHakDong.Head · ragDoll.1) — '.' 뒤의 id 로 오브젝트를 찾음 · 파트가 묶음이면 그 안을 모두 함께
+//   · "모델.뼈" (예: rex.Head) = oje.setModel 로 놓은 glTF 모델의 뼈 — 회전은 관절 둘레 (축 = 모델의 X · Y · Z) · 위치는 옮긴 만큼 · 크기는 배율 · 피벗은 안 씀
+//                                    · 뼈의 값은 지금 동작 (oje.playModelAnim) 위에 얹힘 · 기본 자세에서 시작하려면 oje.playModelAnim("rex", "", 0); · 같은 자리 두 번 ["p0", "p0"] = 그 축의 시작 각
 //   · 값의 틀 = setAnim 때의 자리 — 오브젝트가 물리 · 코드로 움직이면 틀도 따라감
 //   · 두 애니메이션이 같은 파트를 움직이면 나중에 시작한 쪽이 이김
 //
@@ -2806,7 +2971,7 @@ run{
 //   if [kef.event("ParkHakDong") == "w1"]{ … }
 //
 // ── 아직 ───────────────────────────────
-//   래그돌 · 기록 · 루트 모션 · glTF 스킨 · IK 는 다음에 · Lite (웹 판) 에는 아직 없음
+//   래그돌 · 기록 · 루트 모션은 다음에 · Lite (웹 판) 에는 아직 없음
 ```
 
 ## 부록 · PageJaw
@@ -2939,7 +3104,11 @@ run{
 //     · 호수 가운데 땅이 수면보다 높아지면 물이 비고 로그에 알림 · Fluwery 액체가 바다 · 호수 수면 아래로 들어가면 큰 물에 섞여 사라짐 (빠르면 물보라)
 //   tra.setWave("sea", 1.2, 30, 6, 0.6);     물결 · 파고 m (0 ~ 100) · 방향 (각도 또는 [x, z]) · 파도 빠르기 m/s (0 ~ 200 · 빠를수록 파장이 긺) · 거칠기 (0 ~ 1)
 //   tra.waveAt("sea", [x, z])     그 점의 수면 높이 (float · 물결 포함)
-//   tra.setSplash(1);     바다 · 호수의 물 튀김 (몸이 들어갈 때 물보라 · 빠르게 지날 때 물살 · 기본 켬)
+//   tra.setSplash(1);     물 튀김 (기본 켬) — 몸이 들어갈 때 물보라 · jook 몸이 수면을 휘저은 자리에 흰 흔적 (tra.setQuality 0 물방울만 · 1 옅은 거품 · 2 부서진 거품 · 3 뿌연 물과 번지는 고리까지)
+//   tra.setQuality(3);     바다 · 호수의 물빛 (0 ~ 3 · 기본 0) · 1 = 빛의 산란 (붉은빛부터 흡수 → 얕으면 옥색 · 깊으면 짙은 물색) · 2 = 거기에 수면의 빛 그물과 바닥의 빛 무늬 · 3 = 거기에 짙고 옅은 얼룩
+//                         · 맑기 (setSea 마지막 값) 가 0 보다 커야 보임 · 2 · 3 의 무늬는 glm.setGL() 일 때만 (아니면 산란만) · 예: examples/shallows
+//   tra.setWaterPattern("sea", 1, 2, 1);     빛 그물 · 세기 (0 ~ 3 · 0 = 없음) · 한 칸의 크기 m (0.1 ~ 200) · 바뀌는 빠르기 (0 ~ 20 · 0 = 멈춤) — 품질 2 이상에서
+//   tra.isColSoaked("id")     (bit) 그 jook 몸이 바다 · 호수에 닿아 있으면 1 · Fluwery 물은 fl.isColSoaked("id")
 //   tra.AutoMipMap(1);   (준말 AutoMM)     물 밉맵 자동 (가까운 물결은 자세히 · 먼 곳은 화면에서 너무 잘게 보이는 짧은 파부터 지움 · 기본 켬 · 0 = 모든 파를 끝까지)
 //                                부력 1 = 잠긴 부피만큼 (가벼운 몸은 뜸) · 끌림 1 = 걸쭉하게 (나무 상자가 천천히 가라앉음) · 물결 · 튐 없이 둘만 · 모든 visual 액체에 같이
 //   tra.clearArea("id", [x, z], 반지름);   공터 — 그 안의 흩뿌린 것 (모든 종류) 을 지우고 풀을 없앰 (가장자리 부드럽게) · 뒤에 addScatter · setScatterRule 로 다시 심어도 비워 둠 (plant 는 그대로 심음) · 집 · 길 · 마당 자리에
@@ -3046,8 +3215,8 @@ run{
 ## 부록 · optix
 
 ```jb
-// optix — 빛 (obJector 의 하위 · 읽기 전용 설명서 · 0.10.1)
-// 점광 · 방향광 (손전등 · 스포트라이트) 과 그림자 광선. 3D 만 · Lite 에는 없음.
+// optix — 빛 (obJector · DisPlayer 의 하위 · 읽기 전용 설명서 · 0.10.1)
+// 점광 · 방향광 (손전등 · 스포트라이트) 과 그림자 광선. 3D · 일부는 2D 에서도 (「DisPlayer (2D) 에서」) · Lite 에는 없음.
 //
 // ── 사용 ───────────────────────────────
 //   Use obJector call oje;
@@ -3062,17 +3231,32 @@ run{
 //   · 빛이 하나라도 있으면 동굴 (Terra) 안은 입구에서 멀수록 어두워짐 — 횃불 · 손전등으로 밝힘
 //   · 예전 oje.setObjLight 는 레거시 (그대로 동작 · 새 코드는 opx.setLight)
 //
+// ── DisPlayer (2D) 에서 ────────────────
+//   Use DisPlayer call dis;
+//   Use optix call opx;          (2D 만 쓰면 obJector 는 필요 없음)
+//   · 자리와 방향은 [x, y] · [dx, dy] — 화면 단위 (3D 장면에서는 그대로 [x, y, z])
+//   opx.setLight([x, y], 세기, "#색");                   점 빛 (닿는 거리 = 300 × √세기) · 빛이 닿은 곳만 밝아지고 나머지 화면은 그대로 · 오브젝트에 가려지지 않음
+//   opx.setLight([x, y], 세기, "#색", [dx, dy], 각도);    원뿔 빛 · 방향 자리에 "id" 를 넣으면 그 오브젝트를 따라 비춤
+//   opx.setSpark([x, y], "#색", 반지름, 세기, 켜짐ms, 꺼짐ms);   불꽃 · 방향 불꽃은 [x, y] 뒤에 [dx, dy] (또는 "id"), 각도
+//   opx.clearLights() · setObjGlow("id", 세기, true) · setObjBlend("id", true) · setBlendMode(방식, "id") · setBloom(true) · setObjAfI("id", true, 0.6, 0.4, 40) 도 2D 에서 동작
+//   · UI 는 빛 · 블룸을 받지 않음
+//   · 그 밖의 opx 명령 (재질 · 금속 · 그림자 · 반사 · 굴절 · 레이트레이싱 · HDR 등) 은 2D 장면에서 오류 없이 받기만 하고 아무 일도 하지 않음
+//
 // ── 그림자 광선 ─────────────────────────
-//   opx.setRayTrace(true);        빛과 면 사이를 광선으로 확인해 가려진 곳은 그 빛을 받지 않음 (false = 끔 · 기본 끔)
+//   opx.setRayTrace(true);        CPU 레이트레이싱 그림자 — 빛과 면 사이를 광선으로 확인해 가려진 곳은 그 빛을 받지 않음 (false = 끔 · 기본 끔)
 //   opx.setPixeLight(true);      해 · 빛을 화소마다 계산 — 큰 면 한가운데의 빛 웅덩이 · 원뿔 경계가 또렷함 (GPU 그리기 glm.setGL · EXE · HTML · 기본 그리기는 그대로 · 그림자 광선을 켜면 빛은 꼭짓점 · false = 끔 · 기본 끔)
 //   opx.setRealTransp("pool", true);   사실적 투명 — 지나온 두께만큼 색별로 흡수 (물 = 빨강부터) · 몸 색으로 산란 · 굴절 · 비스듬할수록 반사 (프레넬) · 한 몸 (유체 · 겹친 조각) 안의 경계 · 접합부 색 없음 (유리처럼 맑게 · 색은 두꺼운 곳만 옅게 · 기본 그리기 · GPU 그리기 glm.setGL · HTML (WebGL2) 모두 · false = 끔)
+//                                    · 굴절 · 반사는 화면 공간 방식 (광선 따라가기를 화면의 깊이로) — 화면 밖이나 가려진 것은 비치지 않음 · 평평한 거울은 장면을 한 번 더 그려 비춤
 //   opx.setRealTransRate(0.3);     사실적 투명의 비치는 정도 (1 = 유리처럼 · 기본 · 0 에 가까울수록 두께만큼 흡수 · 산란이 세져 불투명 — 꿀 등 · 모든 사실적 투명 물체에 같이 · 0 ~ 1)
 //   opx.setObjRefract("lens", 1.5); 사실적 투명 물체의 굴절률 (1 = 안 꺾임 · 물 1.33 · 유리 1.5 · 다이아몬드 2.42 · 기본 1.4 · 1 ~ 3) — 앞면 · 뒷면에서 실제로 꺾이고 · 못 나가면 안에서 튕기고 (전반사) · 색마다 조금씩 다르게 꺾임 (가장자리 무지개)
 //   opx.setRefraction(false, "lens"); 사실적 투명 물체의 빛 꺾임 켜기 · 끄기 (끄면 굴절률 1 처럼 곧게 지나감 · 투명 · 반사는 그대로) — id 를 "" 로 두면 전체에 적용 (물체마다 따로 정한 값도 지움) · 기본 켬
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
+//   opx.setGodRay(1);              빛줄기 — 창 · 나무 사이로 드는 햇빛이 공기 중에 보임 (0 = 끔 · 1 = 보통 · 클수록 짙게) · 해 그림자를 따라가므로 opx.setShadow 를 함께 켬 · GPU 그리기 · EXE · HTML
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
 //   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
+//   opx.setShadowLevel(3);          해 그림자 품질 — 1 가까운 곳 · 먼 곳 두 장 (기본) · 2 거리별 세 장 (약 360 m 까지) · 3 거기에 번짐 (닿은 곳은 또렷하고 가리는 것이 멀수록 가장자리가 부드러움 · 아래 빛 그림자에도 적용) · opx.setShadow(true) 일 때 보임 · GPU 그리기 EXE · HTML
+//   opx.setLightShadow(true);       optix 빛 그림자 — 화면에 닿는 점광 · 원뿔 빛 가운데 카메라에 가까운 4 개까지 그림자를 드리움 (빛은 화소마다 계산됨 · 둘레가 그대로면 지도를 다시 그리지 않음 · 빛을 감싼 전등 갓 같은 작은 물체 · 풀 · 불꽃 setSpark 은 빠짐 · GPU 그리기 EXE · HTML · setRayTrace 를 켜면 쓰지 않음 · 기본 0)
 //
 // 고퀄리티 3D (HDR · 현실적인 재질) — 부르지 않으면 화면은 예전 그대로 · GPU 그리기 (glm.setGL) EXE · HTML
 //   opx.setQuality(2);             묶음 한 번에 — 0 끔 · 1 HDR + 부드러운 톤 · 2 = 1 + 화소마다 빛 · 해 그림자 · 둘레 가림 · 3 = 2 + 블룸 + 영화 톤 · 뒤에 아래 명령으로 하나씩 바꿀 수 있음
@@ -3093,7 +3277,10 @@ run{
 //   opx.setObjBlend("ghost", true);   오브젝트의 색을 뒤에 더해 섞음 (빛 · 불 · 유령처럼 뒤가 비침 · false = 보통)
 //   opx.setBlendMode(2, "glass"); 섞기 방식 — 0 보통 · 1 더하기 · 2 곱하기 · 3 스크린 · 4 오버레이 · 5 빼기 · 6 색만 · 7 밝기만 · id 를 비우면 (또는 값 1개) 따로 정하지 않은 모든 3D 오브젝트 · setObjBlend(true) = 1
 //   opx.setObjGlow("orb", 0.6, true);   오브젝트 겉면이 제 색으로 빛나고 그 자리에서 둘레를 비춤 (세기 = opx.setLight 와 같은 식 · 0 = 형광 (빛 · 그늘 없이 제 색 그대로 · 둘레는 비추지 않음) · -1 쪽으로 갈수록 형광이 줄어 -1 = 보통 물체 · 따라 움직임 · false = 끔)
+//   opx.setObjAfI("id", true, 0.6, 0.4, 40);   잔상 — 움직이거나 돌거나 크기 · 동작이 바뀔 때 지나간 모습이 옅게 남음 (2D · 3D)
+//                                값 = 켬, 진하기 (0 ~ 1), 남는 시간 (초 · 10 까지), 간격 (픽셀 · 정수 — 이만큼 움직일 때마다 하나 · 빨라도 사이가 같음 · 3D 는 화면에 보이는 픽셀 · 한꺼번에 64 개까지, 무거운 모델은 더 적게) · false 면 끔 · 멈추면 남은 것이 옅어지며 사라짐 · 액체 · 기체 · 말랑한 몸 · 지형은 안 남음 · cloneObj 하면 복제본도 켜짐
 //   · 꼭짓점마다 빛 쪽으로 광선 하나 (화소마다 아님 · 반사 · 튕긴 빛 없음) — 그림자 경계는 꼭짓점 간격만큼 부드러움
+//   · CPU 가 실제 3D 모양에 광선을 쏘는 그림자 — 하드웨어 레이트레이싱 (DXR · Vulkan RT · RTX) 은 쓰지 않음 · setShadow · setLightShadow 는 광선이 아닌 그림자 지도
 //   · 가리는 것: 동굴 바위 · 지형 · 오브젝트 (움직이는 오브젝트도)
 //   · 최적화: 움직이지 않는 오브젝트는 격자에 넣어 두고 결과를 저장 · 움직이는 오브젝트는 지나갈 범위를 미리 잡아 그 안을 지나는 광선만 매 프레임 다시 확인
 //   · 첫 화면은 저장을 만드느라 느릴 수 있음

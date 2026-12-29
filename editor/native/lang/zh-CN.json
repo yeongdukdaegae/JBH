@@ -39,7 +39,7 @@
   "S_FAILFILE": "文件操作失败: %ls",
   "S_M_HTML": "导出为 HTML (可运行文件)",
   "S_M_EXE": "转为 EXE (Windows)",
-  "S_M_APK": "转为 APK (Android)",
+  "S_M_APK": "转为 Android 应用 (APK · AAB)",
   "S_RUNASK": "运行前询问是否保存",
   "S_SETTINGS": "设置 / Settings",
   "S_SET_TITLE": "设置",
@@ -52,8 +52,8 @@
   "S_UI_COLOR": "默认",
   "S_UI_MONO": "深色",
   "S_CLOSE": "关闭",
-  "S_APK_TITLE": "转为 APK (Android)",
-  "S_APK_DESC": "Android 7.0 及以上 · 安装时需要允许“未知来源的应用”。\n要更新同一个应用，请使用相同的包名 · 相同的签名密钥 · 更大的版本号来构建。",
+  "S_APK_TITLE": "转为 Android 应用 (APK · AAB)",
+  "S_APK_DESC": "APK 可直接安装到手机 (Android 7.0 及以上 · 允许“未知来源的应用”)，AAB 是上传到 Google Play 的文件。\n要更新同一个应用，请使用相同的包名 · 相同的签名密钥 · 更大的版本号来构建。上传到 Google Play 后包名不能再更改。",
   "S_APK_LABEL": "应用名称",
   "S_APK_PKG": "包名",
   "S_APK_VCODE": "版本号 (每次更新都要更大)",
@@ -302,5 +302,10 @@
   "S_FONT_SET": "编辑器字体: %ls",
   "S_DIRSYNC": "文件夹刷新",
   "S_DS_SEC": "%d 秒",
-  "S_DS_HINT": "按设定的间隔重新读取项目文件夹，在文件列表中显示在外部更改的文件和文件夹。"
+  "S_DS_HINT": "按设定的间隔重新读取项目文件夹，在文件列表中显示在外部更改的文件和文件夹。",
+  "S_TOOBIG": "文件太大，无法在此打开 (最大 32 MB): %ls",
+  "S_ENC_UTF8": "⚠ %ls: 含有原编码无法表示的字符，已保存为 UTF-8",
+  "S_APK_KIND": "文件类型",
+  "S_KIND_APK": "APK — 直接安装到手机",
+  "S_KIND_AAB": "AAB — 上传到 Google Play"
 }

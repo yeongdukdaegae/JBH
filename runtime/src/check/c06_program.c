@@ -158,6 +158,9 @@ static Module *loadTask(const char *path) {
             if (fileB) jb_fail(path, r->line, "이 파일은 dis.BelongObj 로 파일 전체가 귀속되어 있어 run belongObj 를 함께 쓸 수 없습니다 — 둘 중 하나만 쓰세요");
             if (mod->nbelong < 16) { mod->belong[mod->nbelong].scene = 2; mod->belong[mod->nbelong].id = jb_in(r->str); mod->nbelong++; } }
     }
+    for (int i = 0; i < mod->ast.n; i++) { Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->clo || (r->str && *r->str)) continue;   /* run isCloned { } — 어느 오브젝트의 복제본인지 정해져 있어야 함 */
+        int fb = 0; for (int q = 0; q < mod->nbelong; q++) if (mod->belong[q].scene == 0) fb = 1;
+        if (!fb) jb_fail(path, r->line, "run isCloned 는 어느 오브젝트의 복제본인지 정해야 합니다 — run belongObj(\"원본 id\") isCloned { … } 로 쓰거나, dis.BelongObj 로 귀속된 파일 안에 씁니다"); }
     for (int i = 0; i < mod->ast.n; i++) {   /* jaw.extends("부모.jb"); — run{ } 맨 위 · 파일마다 하나 (자리가 틀리면 검사에서 알림) */
         Node *r = mod->ast.v[i]; if (r->k != N_RUN || !r->body.n) continue;
         for (int q = 1; q < r->body.n; q++) { Node *x = r->body.v[q]; if (x->k == N_CALL && x->lib && !strcmp(x->name, "extends") && mod_use(mod, x->lib) && !strcmp(mod_use(mod, x->lib), "jawbreaker"))

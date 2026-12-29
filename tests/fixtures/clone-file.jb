@@ -1,0 +1,12 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+run {
+    dis.BelongObj("f");
+    var private int call n = 0;
+    n = n + 1;
+    print("file n " + n);
+}
+run isCloned {
+    var private int call n = 50;
+    print("file clone n " + n);
+}

@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.7
+kicker: Manual · JawBreaker 0.10.9
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,9 +10,9 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.7.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.9.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.7_amd64.deb` · `jdh_0.10.7_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.9_amd64.deb` · `jdh_0.10.9_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
@@ -22,7 +22,7 @@ Dev. looks for a new version when it opens and asks before updating. Only the ch
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
 - If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.6 → 0.10.7) and only take 0.x updates, turn on "Only major updates" in Settings.
+- To skip small patches (0.10.8 → 0.10.9) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
@@ -48,7 +48,7 @@ The **Snacks Found.** link on the start window brings you to this site.
 - **Debug log** at the bottom: everything `print()` writes, plus errors with file and line.
 - **Toolbar**: Save, Check, Run (▶) and Stop (■).
 
-Shortcuts you will use a lot: Ctrl+S save, Ctrl+Z / Ctrl+Y undo and redo, Ctrl+F find, Ctrl+H replace. The Edit menu also has go to line, duplicate line, move line up and down, toggle comment and a clipboard history of what you copied.
+Shortcuts you will use a lot: Ctrl+S save all files, Alt+S save only this one (0.10.9), Ctrl+Z / Ctrl+Y undo and redo, Ctrl+F find, Ctrl+H replace. The Edit menu also has go to line, duplicate line, move line up and down, toggle comment and a clipboard history of what you copied.
 
 ### Writing code
 
@@ -84,7 +84,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 
 ### Plugins
 
-Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
 
 Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
 
@@ -354,7 +354,7 @@ The full command list of every library is in the [library reference](reference/)
 
 ### High-quality 3D (new in 0.10.7)
 
-`optix` can draw 3D with realistic light and materials. It needs GPU drawing, so call `glm.setGL();` first. It works in EXE and HTML, not in Lite. Nothing changes until you call one of these commands.
+`optix` can draw 3D with realistic light and materials. It needs GPU drawing, so put `glm.setGL();` in the project. It works in EXE and HTML, not in Lite. Nothing changes until you call one of these commands.
 
 ```jb
 Use jawbreaker call jaw;
@@ -404,6 +404,83 @@ Start at 2 and go up or down depending on how it runs. You can change single eff
 
 The `materials` example shows every mix of metal and roughness, with keys 0 to 3 for the quality levels. All commands are on the [optix](reference/optix.html) page.
 
+Screen effects came in 0.10.9 and also need GPU drawing:
+
+- `oje.setAntiAliasing(1)` smooths edges. 2 gathers several frames, which is smoother still and stops thin lines from flickering.
+- `oje.setFocus("hero", 1)` keeps that object sharp and blurs what is nearer or farther. A number instead of the id is a distance from the camera.
+- `oje.setMotionBlur(0.5)` smears the camera and moving objects along their path.
+- `opx.setGodRay(1)` makes sunlight visible in the air, through windows and trees.
+
+### Characters with bones
+
+`oje.setModel` reads the bones and motions of `.glb` and `.gltf` files (0.10.8). Motion and bone names are the ones in the file. If you get a name wrong, the error lists all of them.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+
+run{
+    float x = 0;
+    string now = "";
+    string want = "Idle";
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#8fb4d8");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);
+    oje.setCamera([0, 1.6, 5], [0, 0.9, 0]);
+    oje.setCube([0, -0.1, 0], [20, 0.2, 20], "floor", "#6f8f5a");
+    oje.setModel([0, 0, 0], [1, 1, 1], "hero", "models/hero.glb");
+    opx.setQuality(2);
+    loop{
+        want = "Idle";
+        if [jaw.isKeyInput("right")]{ x += 0.03; want = "Walk"; oje.setRotation("hero", [0, 90, 0]); }
+        if [jaw.isKeyInput("left")]{ x -= 0.03; want = "Walk"; oje.setRotation("hero", [0, -90, 0]); }
+        if [want != now]{
+            oje.playModelAnim("hero", want, 1) for 200;
+            now = want;
+        }
+        oje.setModelPos("hero", [x, 0, 0]);
+        oje.waitF(1);
+    }
+}
+```
+
+This one uses the model from `examples/walker`. Call `oje.playModelAnim` when the motion changes, not on every frame.
+
+| Command | What it does |
+|---|---|
+| `oje.playModelAnim("hero", "Run", 1) for 200;` | plays a motion, blending over 200 ms. 1 repeats, 0 plays once |
+| `oje.setAnimLayer("hero", "Spine", "Shoot");` | plays another motion from that bone down |
+| `oje.setBoneChild("hero", "Hand_R") as ("sword");` | puts an object in the hand. It keeps the distance it had when you call this, so place it at the hand first |
+| `oje.setBoneLook("hero", "Head", [x, y, z]);` | turns the head toward a point |
+| `oje.setBoneIK("hero", "Hand_R", "handle") for 200;` | moves the hand to a point or an object, and the arm bends with it (0.10.9) |
+| `oje.setIKBend("hero", "Hand_R", [0, 0, -1]);` | which way the elbow or knee bends (0.10.9) |
+| `oje.setFootIK("hero", ["Foot_L", "Foot_R"], 0.5);` | keeps the feet on slopes and stairs. Turn it off while jumping with `oje.setFootIK("hero");` (0.10.9) |
+
+`obj.hero.anim` is the motion playing now, `obj.hero.animEnd` is 1 when a play-once motion has finished, and `oje.isIKReached("hero", "Hand_R")` is 1 when the hand got there. To move single bones with keyframes, use `"hero.Head"` as a part in [KefRame](reference/KefRame.html).
+
+### Notifications and input control (0.10.8)
+
+`jaw.setAlert("text");` shows a system notification. With `for ms` it comes later, in EXE and APK even after the program is closed:
+
+```jb
+jaw.clearAlert();                                  // drop the ones from last time
+jaw.setAlert("Your crops are ready") for 3600000;  // in one hour
+```
+
+An EXE can also move the mouse and press keys, for assistant-type programs. The person has to agree first, and refusing is the default:
+
+```jb
+jaw.getInputPermit();
+if [jaw.hasInputPermit]{
+    jaw.moveCs([800, 450]) for 500;
+    jaw.compClick("lmb");
+}
+```
+
 ## Shipping
 
 The same project builds three ways. In Dev. they are in the project menu.
@@ -416,13 +493,17 @@ The same project builds three ways. In Dev. they are in the project menu.
 
 "Export as HTML" makes one HTML file that runs in any recent browser. Send it as a file or put it on a web server.
 
-### APK (Android)
+### Android (APK and AAB)
 
-"Convert to APK" asks for the app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing it have to allow apps from unknown sources.
+"Convert to Android app" makes one of two files. An APK installs directly on a phone. An AAB is the file you upload to Google Play. The window asks for the file type, app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing an APK have to allow apps from unknown sources.
 
 `jdh build apk --html page.html` packs a finished HTML page (for example a Lite file) into an app instead of a project. Add `--editor` for editor-like pages: the page resizes with the on-screen keyboard, file pickers and downloads work, and outside links open in the browser.
 
 To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.
+
+For Google Play, build an AAB (`jdh build aab`, same options as `jdh build apk`) and upload it in the Play Console. The same signing key is used as your upload key. Choose your own package name before the first upload, because it can't change afterwards, and use a bigger version code for every upload.
+
+Apps target Android 16 (API 36). On phones with a notch, the game is drawn beside the notch, not under it.
 
 ## Command line (jdh)
 
@@ -432,11 +513,14 @@ jdh new project <name>
 jdh new server <name> [jb|node|python|php]
 jdh run [project] [--main file.jb] [--debug]
 jdh check [project] [file]
+jdh lock [project]
+jdh verify [project]
 jdh build exe  [project] [-o file] [--console]
 jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
 jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pkg com.example.game]
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
+jdh build aab  [project] [same options as build apk]    # the file for Google Play
 jdh apk-key [path | export <file> | import <file>]
 jdh open [folder|file]
 jdh update [--yes] [--repair]
@@ -444,6 +528,7 @@ jdh port [open|close|list|firewall|router] [port]
 ```
 
 - `jdh check` doesn't run anything. It checks JB, C, C++, JS, Python, JSON and C# files and prints errors as `file:line`.
+- `jdh lock` records a reviewed project in `jdh.lock`: the JDH version, the Python version, the packages in `lib/site/` with their licences, and a hash for every file. After that `jdh run` and `jdh build` refuse to work if anything differs, and `py.exec`, `py.eval`, `js.exec` and `js.eval` are blocked. `jdh verify` lists what changed. Run `jdh lock` again after another review, or delete `jdh.lock` to unlock.
 - `jdh run --shot out.png --shot-at 2000 --size 1280x720` runs the game, saves one frame after 2 s and quits. It is handy for previews and for checking code an AI wrote.
 - `jdh port` opens a port on your router with UPnP, for servers people join from outside. The same tool ships on its own as `PortBreaker.exe`.
 
@@ -463,6 +548,26 @@ A `lore.md` in the library folder becomes its manual. Dev. shows it when you ope
 
 Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
 
+## What's new in 0.10.9
+
+- **Bone IK.** `oje.setBoneIK` puts a hand or foot at a point or on an object, `oje.setFootIK` keeps feet on the ground. Bones of a glTF model can also be moved with KefRame keyframes. See [Characters with bones](#characters-with-bones).
+- **Screen effects.** `oje.setAntiAliasing(0..2)`, `oje.setFocus`, `oje.setMotionBlur` and `opx.setGodRay`.
+- **Guide plugin.** The right sidebar lists the commands of the libraries your code uses, with search and insert.
+- **Dev.** Alt+S saves only the current file. The Emulator keeps its aspect ratio (type `16:9` or `1280x720` in the size box, 0 fills the tab) and no longer starts the game on every save. The Recorder records game sound.
+- **Fixed.** Scene boxes no longer change the scene around them when their file is started with `setup`. HTML and APK no longer lose the first letter of the first text.
+
+## What's new in 0.10.8
+
+- **Characters with bones.** `oje.setModel` now reads the bones and motions of `.glb` and `.gltf` files. `oje.playModelAnim("id", "Run", 1) for 200;` blends into a motion, `oje.setAnimLayer("id", "Spine", "Shoot");` plays another one on part of the body, `oje.setBoneChild("id", "Hand_R") as ("sword");` puts an object in a hand, and `oje.setBoneLook("id", "Head", [x, y, z]);` turns the head. `obj.id.anim` and `obj.id.animEnd` tell which motion is playing and whether it has finished. See `examples/walker`.
+- **Better shadows.** `opx.setShadowLevel(1..3);` sets the quality of sun shadows: 2 reaches about 360 m, and 3 also softens the edge the farther the blocker is. `opx.setLightShadow(1);` lets the four nearest `opx.setLight` lights cast shadows.
+- **Locked projects.** `jdh lock` records a reviewed project and `jdh verify` shows what changed since. Code files in the `<name>_data` folder next to an EXE are no longer used.
+- **Any text file.** Dev. opens and edits every text file, whatever its extension, and keeps its encoding and line endings.
+- **Water.** `tra.setQuality(0..3);` sets the look of seas and lakes, and `tra.setWaterPattern` the light net on the surface. `tra.isColSoaked("id")` tells whether a body is in the water. See `examples/shallows`.
+- **Shader files.** `oje.setShader("file.glsl");` redraws the 3D picture through your own GLSL function.
+- **Notifications and input control.** See [the section above](#notifications-and-input-control-0-10-8).
+- **Python on every system.** Linux and macOS games carry Python as Windows ones do, and Python servers run on the Python inside JDH.
+- **Faster 3D** without `glm.setGL`, and faster particle water and gas.
+
 ## What's new in 0.10.7
 
 - **High-quality 3D.** `opx.setQuality(0..3)` turns on HDR, tone mapping, per-pixel light, sun shadows, ambient occlusion and bloom in one line. `opx.setMaterial("id", metal, roughness)` and `opx.setMaterialMap` give objects real materials, and glTF files bring their own. `opx.setEnvMap` and `opx.setReflectZone` add reflections of the surroundings. See [High-quality 3D](#high-quality-3d-new-in-0-10-7).
@@ -475,7 +580,7 @@ Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `object
 
 ## What's new in 0.10.6
 
-- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [APK](#apk-android).
+- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [Android](#android-apk-and-aab).
 - **File icons (Windows).** `.jb`, `.jbl` and `.jbs` show the JawBreaker icons in Explorer right after installing. `.js`, `.json`, `.yml`, `.txt`, `.md`, `.csv` and similar files get matching icons too, but only when no other program owns that type. "Open with" lists JawBreaker once instead of twice.
 - **Terra runs smoother.** Height commands (`tra.setHeight`, `raise`, `flatten`, `smooth`) no longer wait for the background terrain bake, so other runs don't freeze. `tra.setHeight` is about 4.5 times faster.
 - **Fixes.** `jaw.saveExFile` accepts docx and xlsx in HTML and APK, and checks the content in the EXE. `tra.setPoliageMipmap` no longer crashes some GPU drivers. Calling `setFullscreen` before the window exists no longer makes it flicker.
@@ -512,7 +617,11 @@ The full list for every version is under Patch notes in Dev.
 
 **`dis.setPIPScene` gives a "moved" error.** Since 0.10.7 it belongs to Canvas: `can.setPIPScene` and `can.offPIPScene`.
 
-**`opx.setQuality` or `opx.setMaterial` changes nothing.** They need GPU drawing. Call `glm.setGL();` after `oje.setDisplay();`.
+**`opx.setQuality` or `opx.setMaterial` changes nothing.** They need GPU drawing. Add `Use GLManager call glm;` and `glm.setGL();`.
+
+**A motion or bone "doesn't exist", or a character that doesn't move.** The names come from the model file, and the error message lists the ones it has. If the character stands frozen in the first frame of a motion, `oje.playModelAnim` is probably being called on every pass of the loop.
+
+**`jdh run` says the project is locked.** Someone ran `jdh lock` and a file changed after that. `jdh verify` shows which. Run `jdh lock` again to accept the change, or delete `jdh.lock`.
 
 **`if (x > 0)` is an error.** Conditions use square brackets: `if [x > 0]`.
 
