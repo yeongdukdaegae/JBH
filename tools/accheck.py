@@ -39,5 +39,8 @@ for lang, s in seen.items():
     if lang == 'ko': continue
     for d in sorted(seen['ko'] - s): print('✖ ac-%s.txt: ko 에 있는 %s · %s 가 없습니다' % (lang, d[0], d[1])); bad += 1
     for d in sorted(s - seen['ko']): print('✖ ac-%s.txt: ko 에 없는 %s · %s 가 있습니다' % (lang, d[0], d[1])); bad += 1
+# HTML · APK 를 만들 때 엔진을 다시 컴파일하는 파일 목록 (jdh.c 의 WASM_SRC) = runtime/wasm/build.sh 의 SRC — 새 .c 를 한쪽에만 넣으면 링크가 안 됨
+w1 = set(re.findall(r'"(\w+)"', re.search(r'WASM_SRC\[\] = \{(.*?)NULL', jdh).group(1))); w2 = set(re.search(r'^SRC="(.*?)"', read('runtime/wasm/build.sh'), re.M).group(1).split()) - {'ext_none'}   # ext_none 자리는 jdh 가 만든 라이브러리 묶음
+for f in sorted(w1 ^ w2): print('✖ 엔진 파일 목록: %s.c 가 %s 에 없습니다' % (f, 'src/jdh.c 의 WASM_SRC' if f in w2 else 'runtime/wasm/build.sh 의 SRC')); bad += 1
 print('자동완성 점검: %s (기본 라이브러리 %d · 언어 5)' % ('통과' if not bad else '%d 개 다름' % bad, len(builtin)))
 sys.exit(1 if bad else 0)
