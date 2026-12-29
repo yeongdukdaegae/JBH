@@ -226,7 +226,8 @@
 //   jaw.extends("parent.jb");    at the top (first line) of run{ } — inherit the parent file's variables · functions · run{ } (one per file)
 //                                · my func of the same name wins · a var of the same name redeclared with the same type uses my initial value
 //     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
-//   dis.cloneObj("source", "new id"); clone an object — copies shape · position · size · color · text · tags · collider · parent
+//   dis.cloneObj("source"(, "new id")); clone an object — copies shape · position · size · color · text · tags · collider · parent
+//                                · without a new id the clones are "source.1" · "source.2" … · in "minion.%count%" the %count% becomes the number (ids already in use are skipped · numbers of removed clones are not reused · a variable named count is used instead if there is one) · handle numbered clones as "&" inside run belongObj("source") isCloned
 //                                and starts its bound code fresh for the new object (variables start at their initial values · children · running moves are not copied)
 //                                · the clone's variables are obj.newId.var · its methods newId.function()
 //                                · var private variables take the original's value at the moment of cloning, then change on their own · code only for clones = run belongObj("source") isCloned { ... }

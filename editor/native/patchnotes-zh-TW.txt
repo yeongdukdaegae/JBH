@@ -5,6 +5,7 @@
 - 轉為主機版 — JawBreaker Dev. 選單和 jdh 指令: Steam Deck (jdh build deck · 全螢幕啟動的 zip) · Nintendo Switch 自製程式 (jdh build switch · 需要 devkitPro · 用於改造過的主機 · 不能販售) · 正式移植用原始碼包 (jdh build port --console switch|xbox|ps — 引擎 C 原始碼 + 遊戲 + 各主機待填部分 · 用核准後的 SDK 編譯)
 - 第二到第四個手把 — 用 jaw.pad2.LX · jaw.pad3.on 讀取搖桿 · 扳機 · 連接狀態 · jaw.padRumble(0.6, 2) 讓該手把震動
 - Git 面板的 Push 按鈕 — 在提交按鈕旁 · 顯示待上傳的提交數
+- 不寫新 id 也能複製物件 — dis. · oje.cloneObj("a") 依次命名為 "a.1" · "a.2" … · 第二個值寫成 "小兵.%count%" 可改變命名格式
 改進
 - Android 應用程式以 API 36 (Android 16) 為目標 — Google Play 的新要求 · 以新方式處理返回鍵 · 避開瀏海區域 (Android 15 及以上)
 - 在 Git 面板提交時會在空資料夾放入 .gitkeep，資料夾也會一起上傳 · 連接遠端儲存庫後會提示下一步

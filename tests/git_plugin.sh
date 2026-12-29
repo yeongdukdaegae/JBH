@@ -26,7 +26,8 @@ xdotool mousemove 61 157 click 1; sleep 1.5      # 「바뀜」 의 첫 파일 (
 xdotool mousemove 170 440 click 1; sleep 0.3; xdotool type --delay 20 "from dev"; sleep 0.3
 xdotool key ctrl+Return; sleep 2.5
 git remote add origin "$T/r.git"; sleep 4
-for y in 474 501 487; do xdotool mousemove 159 $y click 1; sleep 3; git ls-remote origin | grep -q refs/heads && break; done   # Push 단추
+# Push 단추: 글꼴마다 커밋 단추의 너비가 달라 오른쪽으로 훑으며 누름
+for y in 474 487 501; do for x in 105 120 135 150 165 180 200; do xdotool mousemove $x $y click 1; sleep 0.8; if git ls-remote origin | grep -q refs/heads; then break 2; fi; done; done
 stop; kill $XP 2>/dev/null || true
 cd "$P"; git log -1 --format=%s | grep -qx 'from dev' || { echo "✖ 커밋이 들어가지 않았습니다"; git log --oneline | head -3; git status --short; exit 1; }
 git show --stat HEAD | grep -q 'main.jb' || { echo "✖ main.jb 가 커밋에 없습니다"; exit 1; }

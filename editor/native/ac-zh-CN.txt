@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 分辨率 
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父对象移动时子对象一起移动 (子对象也可以单独移动)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · 删除对象 (子对象保留)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · 解除父级继承 — 脱离父对象
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · 解散父对象的家庭 — 分离所有子对象
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · 绘制顺序 — 越大越靠上 (默认 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 分辨率 �
 obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父对象移动时子对象一起移动 (子对象也可以单独移动)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · 把两个对象绑在一起 — 任意一个移动时都一起移动 ("" = 解除)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · 删除对象 (子对象保留)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · 复制对象 (形状 · 标签 · 碰撞 · 父对象 · 归属代码从头开始)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · 解除父级继承 — 脱离父对象
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · 解散父对象的家庭 — 分离所有子对象
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · 绘制顺序 — 越大越靠上 (默认 0)

@@ -145,6 +145,10 @@ jobs:
           Copy-Item "$src\include" dist\sdk\SDL2\include -Recurse
           New-Item -ItemType Directory -Force dist\sdk\SDL2\lib | Out-Null
           Copy-Item "$src\lib\libSDL2.a" dist\sdk\SDL2\lib\
+          # Windows 에서 리눅스 실행 파일 (--target linux · build deck) 을 만들 때 쓰는 머리 파일: 같은 SDL2 + 리눅스 설정
+          New-Item -ItemType Directory -Force dist\sdk\runtime\linux\include\SDL2 | Out-Null
+          Copy-Item "$src\include\SDL2\*.h" dist\sdk\runtime\linux\include\SDL2\
+          Copy-Item runtime\linux\SDL_config.h dist\sdk\runtime\linux\include\SDL2\SDL_config.h -Force
       - name: EXE 시험 (라이브러리를 쓰는 프로젝트를 실행 파일로 만들어 실제로 실행)
         shell: cmd
         run: |
@@ -831,6 +835,12 @@ jobs:
           jdh new project CloneGame && cp tests/fixtures/clone-main.jb CloneGame/main.jb && cp tests/fixtures/clone-file.jb CloneGame/file.jb
           (cd CloneGame && timeout 60 jawbreaker . | tee ../clone-out.txt)
           for l in 'origin hp 70' 'file n 1' 'clone hp 70 bag xy own 1' 'file n 2' 'file clone n 1' 'clone hp 69 bag xyz own 2' 'clone ok'; do test "$(grep -cxF "$l" clone-out.txt)" = 1; done
+      - name: 새 id 없는 복제 (cloneObj("a") · "%count%") — 실행기 · 컴파일
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloneNoGame && cp tests/fixtures/cloneno-main.jb CloneNoGame/main.jb
+          (cd CloneNoGame && timeout 60 jawbreaker .) | tee cn1.txt; (cd CloneNoGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee cn2.txt
+          for f in cn1.txt cn2.txt; do for l in 'made a.1' 'made a.2' 'made a.5' 'made m1.x' 'made m2.x' 'made b7' 'cloneno ok'; do test "$(grep -cxF "$l" $f)" = 1; done; test "$(grep -cxF clone $f)" = 7; done
       - name: 증감 연산자 (i++ · --i) — 실행기 · 컴파일 · 오류
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

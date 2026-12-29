@@ -5,6 +5,7 @@
 - 콘솔로 변환 — JawBreaker Dev. 의 메뉴와 jdh 명령: 스팀 덱 (jdh build deck · 전체 화면으로 켜는 zip) · 닌텐도 스위치 홈브루 (jdh build switch · devkitPro 필요 · 개조한 본체용 · 판매 불가) · 정식 이식용 소스 묶음 (jdh build port --console switch|xbox|ps — 엔진 C 소스 + 게임 + 콘솔마다 채울 자리 · 승인받은 뒤의 SDK 로 컴파일)
 - 둘째 ~ 넷째 게임패드 — jaw.pad2.LX · jaw.pad3.on 처럼 스틱 · 방아쇠 · 연결됨 읽기 · jaw.padRumble(0.6, 2) 로 그 패드를 진동
 - Git 창의 Push 단추 — 커밋 단추 옆 · 올릴 커밋이 있으면 개수를 보임
+- 새 id 없이 오브젝트 복제 — dis. · oje.cloneObj("a") 는 "a.1" · "a.2" … 로 이름을 붙임 · 둘째 값에 "졸병.%count%" 처럼 적으면 이름 꼴을 바꿈
 개선
 - Android 앱이 API 36 (Android 16) 을 대상으로 함 — Google Play 의 새 조건 · 뒤로 단추를 새 방식으로 처리 · 노치 자리를 비움 (Android 15 이상)
 - Git 창에서 커밋하면 빈 폴더에 .gitkeep 을 넣어 폴더도 함께 올라감 · 원격 저장소를 연결한 뒤 다음에 할 일을 알려 줌

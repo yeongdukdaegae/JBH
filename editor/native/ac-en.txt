@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · resolution
 DisPlayer	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	DisPlayer · the child moves with its parent (and can still move on its own)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · tie two objects — whichever moves, both move ("" = untie)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · delete an object (its children stay)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · leave the parent — detach from it
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · break up the family — detach all children
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · drawing order — higher is on top (default 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · resolution �
 obJector	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	obJector · the child moves with its parent (and can still move on its own)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · tie two objects — whichever moves, both move ("" = untie)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · delete an object (its children stay)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · leave the parent — detach from it
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · break up the family — detach all children
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · drawing order — higher is on top (default 0)

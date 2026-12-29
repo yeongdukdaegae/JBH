@@ -5,6 +5,7 @@ Added
 - Convert for consoles — in the JawBreaker Dev. menu and as jdh commands: Steam Deck (jdh build deck · a zip that starts in full screen) · Nintendo Switch homebrew (jdh build switch · needs devkitPro · for modified consoles · cannot be sold) · source bundle for an official port (jdh build port --console switch|xbox|ps — engine C source + game + slots to fill in per console · compile with the SDK you get after approval)
 - Second to fourth gamepad — read sticks, triggers and plugged in with jaw.pad2.LX · jaw.pad3.on · jaw.padRumble(0.6, 2) shakes that pad
 - Push button in the Git panel — next to the commit button · shows how many commits are waiting
+- Clone an object without naming it — dis. · oje.cloneObj("a") names the clones "a.1" · "a.2" … · write a second value such as "minion.%count%" to change the pattern
 Improved
 - Android apps now target API 36 (Android 16), as Google Play requires · new back button handling · the notch area is kept clear (Android 15 and later)
 - Committing in the Git panel puts a .gitkeep in empty folders so the folders are uploaded too · connecting a remote now says what to do next

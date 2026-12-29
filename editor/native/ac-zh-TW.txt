@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解析度 
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · 刪除物件 (子物件保留)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · 解除父級繼承 — 脫離父物件
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · 解散父物件的家庭 — 分離所有子物件
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · 繪製順序 — 越大越靠上 (預設 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解析度 �
 obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · 刪除物件 (子物件保留)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · 解除父級繼承 — 脫離父物件
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · 解散父物件的家庭 — 分離所有子物件
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · 繪製順序 — 越大越靠上 (預設 0)

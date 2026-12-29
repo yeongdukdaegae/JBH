@@ -959,19 +959,22 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (IS("cloneObj")) {   /* dis.cloneObj("원본", "새 id"); — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고 귀속 코드를 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음) */
         needObj(c);
-        Obj *s = objOf(idArg(c, 0, env), c); const char *id = idArg(c, 1, env);
+        Obj *s = objOf(idArg(c, 0, env), c); const char *id;
+        if (c->args.n > 1) id = idArg(c, 1, env);
+        else { char *t = jb_fmt("%s.%%count%%", s->clo ? s->clo : s->id); id = jb_in(t); free(t); }   /* 새 id 를 안 적음 = 원본.1 · 원본.2 … (복제본을 복제해도 처음 원본 이름) */
         if (!*id) RT(c->args.v[1], "새 오브젝트 id 가 비어 있습니다");
         if (isTagId(id)) RT(c->args.v[1], "새 id 에는 태그 (\"<태그>\") 를 쓸 수 없습니다");
-        camName(id, c);
+        if (c->args.n > 1) camName(id, c);
         if (s->cam || s->spk) RT(c, "카메라 · 스피커는 복제할 수 없습니다 ('%s')", s->id);
-        if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다", id);
+        if (s->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델의 면이라 복제할 수 없습니다 — 모델 ('%s') 을 복제하십시오", s->id, s->m3 ? s->m3->owner : "?");
+        id = cloneId(id);
+        if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다 (\"%s.%%count%%\" 처럼 적으면 번호가 붙음)", id, s->id);
         Obj *o = obj_new(id, s->kind); *o = *s; o->caTw = 0; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL; o->vid = NULL; o->clo = s->clo ? s->clo : s->id; o->afi = NULL; if (s->afi) { double af[3]; rd_afi_get(s, af); rd_afi_set(o, af[0], af[1], (int)af[2]); }
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }
         if (s->ntags) { o->tags = jb_alloc(sizeof(char*) * s->ntags); memcpy((void *)o->tags, s->tags, sizeof(char*) * s->ntags); }
         if (s->nscenes) { o->scenes = jb_alloc(sizeof(int) * s->nscenes); memcpy(o->scenes, s->scenes, sizeof(int) * s->nscenes); }
-        if (s->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델의 면이라 복제할 수 없습니다 — 모델 ('%s') 을 복제하십시오", s->id, s->m3 ? s->m3->owner : "?");
         if (o->parent) is_add(setOf(&kids, o->parent, 1), o->id);
         obj_set(o); if (s->vid) vidDup(s, o);
         if (s->kind == OK_M3D && s->m3) {   /* 3D 모델: 면 (id_k) 도 새 id 로 (색 · 투명도 · 텍스쳐 그대로) */

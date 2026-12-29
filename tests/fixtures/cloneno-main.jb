@@ -1,0 +1,41 @@
+// 새 id 없는 복제: "a.1" · "a.2" … · 이름 꼴 "m%count%.x" · 이미 있는 id 는 건너뜀 · count 변수가 있으면 그 값
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+run {
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "a", [50, 50], "#ffffff");
+    dis.setObject([0, 90], "a.3", [50, 50], "#ffffff");
+    jaw.wait(100);
+    dis.cloneObj("a");
+    jaw.wait(100);
+    dis.cloneObj("a.1");
+    jaw.wait(100);
+    dis.cloneObj("a");
+    dis.cloneObj("a", "m%count%.x");
+    dis.cloneObj("a", "m%count%.x");
+    jaw.wait(100);
+    if [true]{
+        var int call count = 7;
+        dis.cloneObj("a", "b%count%");
+    }
+    dis.removeObj("a.4");
+    dis.cloneObj("a");
+    jaw.wait(300);
+    chk("a.1");
+    chk("a.2");
+    chk("a.5");
+    chk("m1.x");
+    chk("m2.x");
+    chk("b7");
+    print("cloneno ok");
+    jaw.terminate();
+}
+run belongObj("a") isCloned {
+    print("clone");
+}
+func chk(string id){
+    var float call x = 0;
+    dis.getVar(id, "scale[1, 1]") as x;
+    print("made " + id);
+}

@@ -404,6 +404,8 @@ await pg.evaluate(()=>{for(const n of ['debug-bad.jb','debug-idx.jb','debug-loop
  await pg.evaluate(()=>{files['oop-enemy.jb']=files['oop-enemy.jb'].replace('run{\n    loop','run{\n    jaw.extends("oop-slime.jb");\n    loop');files['oop-boss.jb']=files['oop-boss.jb'].replace('    dis.BelongObj("oopBoss");\n    jaw.extends("oop-enemy.jb");','    jaw.extends("oop-enemy.jb");\n    dis.BelongObj("oopBoss");');});
  L=await run(src,400);ok(L.some(x=>x.includes('jaw.extends 가 돌고 돕니다')),'OOP error: extends cycle');
  await pg.evaluate(n=>{for(const k of n)delete files[k];},OO);
+ L=await run('Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun{\n    dis.setDisplay();\n    dis.setupObject();\n    dis.setObject([0, 0], "a", [9, 9], "#ffffff");\n    dis.cloneObj("a");\n    dis.cloneObj("a.1");\n    dis.cloneObj("a", "m%count%.x");\n    dis.setObjAlpha("a.1", 0.5);\n    dis.setObjAlpha("a.2", 0.5);\n    dis.setObjAlpha("m1.x", 0.5);\n    print("cloneno ok");\n}\n',400);
+ ok(L.includes('cloneno ok'),'cloneObj without a new id · "%count%": '+L.slice(-3).join(' | '));
  await run('Use jawbreaker call jaw;\nrun{\n    print("oop done");\n}\n',300);}   // 화면 (dis) 을 닫음
 // 디버거 (웹 판): 줄 번호를 눌러 중단점 → 🐞 디버그 로 실행 → 그 줄에서 멈춤 · 변수 보기 · 다음 줄 (F10) · 들어가기 (F11) · 계속 (F8)
 {const src='Use jawbreaker call jaw;\nrun{\n    var int call a = 1;\n    a = a + 10;\n    print("a=" + a);\n    jaw.wait(10);\n    print("end");\n}\n';

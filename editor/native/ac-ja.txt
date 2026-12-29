@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解像度 
 DisPlayer	setParent	func	() ("子") as ("親")	setParent() ("$0") as ("");	DisPlayer · 親が動くと子も一緒に動く (子は単独でも動ける)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · 2 つのオブジェクトを結ぶ — どちらが動いても一緒に動く ("" = 解除)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · オブジェクトを削除 (子は残る)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · オブジェクトを複製 (形 · タグ · 衝突 · 親 · 帰属コードは最初から)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · オブジェクトを複製 (形 · タグ · 衝突 · 親 · 帰属コードは最初から)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · 親からの継承を解除 — 親から離れる
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · 親の家族を解散 — 子をすべて切り離す
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · 描画順 — 大きいほど上 (デフォルト 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解像度 �
 obJector	setParent	func	() ("子") as ("親")	setParent() ("$0") as ("");	obJector · 親が動くと子も一緒に動く (子は単独でも動ける)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · 2 つのオブジェクトを結ぶ — どちらが動いても一緒に動く ("" = 解除)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · オブジェクトを削除 (子は残る)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · オブジェクトを複製 (形 · タグ · 衝突 · 親 · 帰属コードは最初から)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · オブジェクトを複製 (形 · タグ · 衝突 · 親 · 帰属コードは最初から)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · 親からの継承を解除 — 親から離れる
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · 親の家族を解散 — 子をすべて切り離す
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · 描画順 — 大きいほど上 (デフォルト 0)
