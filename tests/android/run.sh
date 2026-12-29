@@ -27,7 +27,8 @@ adb shell settings put secure immersive_mode_confirmations confirmed; adb shell 
 bad=0; ok() { echo "✔ $1"; }; no() { echo "✖ $1"; bad=1; }
 lg() { adb logcat -d -s chromium:I | grep -o 'JBT .* \.' | sed 's/ \.$//'; }
 wt() { for i in $(seq 40); do lg | grep -q "$1" && return 0; sleep 1; done; return 1; }
-top() { adb shell dumpsys activity activities | grep -m1 'topResumedActivity' | grep -q "$1/"; }
+res() { adb shell dumpsys activity activities > res.txt 2>&1; grep 'topResumedActivity\|ResumedActivity:' res.txt | tr -d '\r' | sed 's/  */ /g' | sort -u | tr '\n' ' '; }
+top() { res > /dev/null; grep 'topResumedActivity' res.txt | grep -q "$1/"; }
 start() { adb shell am force-stop "$1"; adb logcat -c; adb shell am start -W -n "$1/com.jawbreaker.app.MainActivity" > /dev/null; wt 'load'; }
 shot() { adb exec-out screencap -p > "$1.png"; }
 # 게임패드 (Xbox 360 꼴) 를 꽂고 B 를 두 번 누름
@@ -35,9 +36,17 @@ pad() { adb push "$R/tests/android/pad.txt" /data/local/tmp/pad.txt > /dev/null;
 
 adb install -r new.apk | tail -1
 start $P || no '앱이 켜지지 않았습니다'; sleep 2; shot new; lg
-adb shell input tap 500 900; wt 'hash #p1' || no '누르기가 전해지지 않았습니다'; sleep 1
-adb shell input keyevent KEYCODE_BACK; if wt 'pop \[\]' && top $P; then ok '뒤로: 앞 쪽으로 돌아감'; else no '뒤로: 앞 쪽으로 돌아가지 않았습니다'; fi
-sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 3; if top $P; then no '뒤로: 돌아갈 쪽이 없는데 앱에 남아 있습니다'; else ok '뒤로: 돌아갈 쪽이 없으면 앱을 나감'; fi
+# 앞 쪽으로 돌아가기: 여러 번 — 돌아간 뒤 3 초 동안 앱에 남아 있어야 함 (나가졌으면 그때의 상태를 적음)
+g=0; N=8
+for n in $(seq $N); do
+  adb logcat -c; adb shell input tap 500 900; wt 'hash #p1' || { no "누르기가 전해지지 않았습니다 ($n 번째) · $(res)"; break; }
+  sleep 1; adb shell input keyevent KEYCODE_BACK; wt 'pop \[\]' || { no "뒤로: 앞 쪽으로 돌아가지 않았습니다 ($n 번째) · $(res)"; break; }
+  a=$(res); top $P && x=1 || x=0; sleep 3; b=$(res); top $P && y=1 || y=0
+  echo "  $n: 바로 $x · 3 초 뒤 $y"; [ $x = 1 ] || echo "     바로: $a"; [ $y = 1 ] || { echo "     3 초 뒤: $b"; no "뒤로: 앞 쪽으로 돌아가면서 앱도 나가졌습니다 ($n 번째)"; adb logcat -d | grep -i 'BackNav\|CoreBack\|ActivityTaskManager\|wm_' | tail -25 | cut -c1-220; break; }
+  g=$((g + 1))
+done
+[ $g = $N ] && ok "뒤로: 앞 쪽으로 돌아가고 앱에 남음 ($N 번)"
+start $P; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 3; if top $P; then no "뒤로: 돌아갈 쪽이 없는데 앱에 남아 있습니다 · $(res)"; else ok '뒤로: 돌아갈 쪽이 없으면 앱을 나감'; fi
 start $P; pad; sleep 2; lg; if lg | grep -q 'pad on_1'; then ok '패드 B 가 게임에 전해짐'; else no '패드 B 가 게임에 전해지지 않았습니다'; fi
 if top $P; then ok '패드 B: 앱을 나가지 않음'; else no '패드 B 로 앱이 나가졌습니다'; fi
 adb shell input gamepad keyevent KEYCODE_BUTTON_B; sleep 2; if top $P; then ok '패드 B (읽지 않는 기기): 앱을 나가지 않음'; else no '패드 B (읽지 않는 기기) 로 앱이 나가졌습니다'; fi
