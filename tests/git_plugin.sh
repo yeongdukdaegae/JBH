@@ -7,7 +7,7 @@ JB="$1"; T=$(mktemp -d); export HOME="$T/home" XDG_CONFIG_HOME="$T/home/.config"
 P="$T/P"; mkdir -p "$P"; cd "$P"
 printf 'jbs 1\nname = P\nmain = main.jb\n' > project.jbs; printf 'Use jawbreaker call jaw;\nrun { print("a"); }\n' > main.jb
 git init -q; git -c user.name=t -c user.email=t@t add -A; git -c user.name=t -c user.email=t@t commit -qm init
-printf 'Use jawbreaker call jaw;\nrun { print("b"); }\n' > main.jb; echo new > added.jb
+printf 'Use jawbreaker call jaw;\nrun { print("b"); }\n' > main.jb; echo new > added.jb; mkdir -p songs/deep; git init -q --bare "$T/r.git"
 Xvfb :94 -screen 0 1400x900x24 >/dev/null 2>&1 & XP=$!; export DISPLAY=:94
 for i in $(seq 50); do xwininfo -root >/dev/null 2>&1 && break; sleep 0.2; done
 run() { "$JB" "$P/main.jb" > "$T/dev.log" 2>&1 & DP=$!; W=""
@@ -25,9 +25,13 @@ xdotool key ctrl+shift+g; sleep 1.5
 xdotool mousemove 61 157 click 1; sleep 1.5      # 「바뀜」 의 첫 파일 (main.jb) 의 네모 = 스테이지
 xdotool mousemove 170 440 click 1; sleep 0.3; xdotool type --delay 20 "from dev"; sleep 0.3
 xdotool key ctrl+Return; sleep 2.5
+git remote add origin "$T/r.git"; sleep 4
+for y in 474 501 487; do xdotool mousemove 159 $y click 1; sleep 3; git ls-remote origin | grep -q refs/heads && break; done   # Push 단추
 stop; kill $XP 2>/dev/null || true
 cd "$P"; git log -1 --format=%s | grep -qx 'from dev' || { echo "✖ 커밋이 들어가지 않았습니다"; git log --oneline | head -3; git status --short; exit 1; }
 git show --stat HEAD | grep -q 'main.jb' || { echo "✖ main.jb 가 커밋에 없습니다"; exit 1; }
 git status --short | grep -q '^?? added.jb' || { echo "✖ 스테이지하지 않은 파일이 커밋됨"; exit 1; }
+git ls-tree -r --name-only HEAD | grep -qx 'songs/deep/.gitkeep' || { echo "✖ 빈 폴더에 .gitkeep 이 없습니다"; exit 1; }
+[ "$(git ls-remote origin | head -1 | cut -c1-40)" = "$(git rev-parse HEAD)" ] || { echo "✖ Push 단추로 올라가지 않았습니다"; exit 1; }
 test ! -s "$HOME/.config/jdh/plugins-crash.txt"
 echo "git plugin ok"

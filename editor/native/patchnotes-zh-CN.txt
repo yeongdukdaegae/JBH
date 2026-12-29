@@ -2,11 +2,16 @@
 新增
 - 手柄 — jaw.isPadInput("a"(, 手柄编号)) 按钮 · jaw.pad.LX · LY · RX · RY 摇杆 · LT · RT 扳机 · on 已连接 · jaw.padRumble(强度) for ms 振动 · 在 EXE · HTML · APK 中相同 · 也包含在 Emulator 的录制和宏中
 - jdh build aab — 生成上传到 Google Play 的文件 (AAB) · 选项和签名密钥与 jdh build apk 相同 · 在 JawBreaker Dev. 的“转为 Android 应用”窗口选择文件类型 (APK · AAB)
+- 转为主机版 — JawBreaker Dev. 菜单和 jdh 命令: Steam Deck (jdh build deck · 全屏启动的 zip) · Nintendo Switch 自制程序 (jdh build switch · 需要 devkitPro · 用于改造过的主机 · 不能出售) · 正式移植用源码包 (jdh build port --console switch|xbox|ps — 引擎 C 源码 + 游戏 + 各主机待填部分 · 用获批后的 SDK 编译)
+- 第二到第四个手柄 — 用 jaw.pad2.LX · jaw.pad3.on 读取摇杆 · 扳机 · 连接状态 · jaw.padRumble(0.6, 2) 让该手柄振动
+- Git 面板的 Push 按钮 — 在提交按钮旁 · 显示待上传的提交数
 改进
 - Android 应用以 API 36 (Android 16) 为目标 — Google Play 的新要求 · 以新方式处理返回键 · 避开刘海区域 (Android 15 及以上)
+- 在 Git 面板提交时会给空文件夹放入 .gitkeep，文件夹也会一起上传 · 连接远程仓库后会提示下一步
 修复
 - JawBreaker Dev. 声音预览 — 可变比特率 mp3 的长度显示错误、拖动进度条后位置不对的问题
 - Android 应用中手柄的 B 键可能变成返回键而退出应用的问题
+- 第一次导入或播放声音时游戏短暂卡住 (Windows 上约 0.2 秒) 的问题 — 现在在后台打开声音设备
 
 0.10.11
 新增

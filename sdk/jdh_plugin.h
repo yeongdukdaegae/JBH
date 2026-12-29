@@ -106,7 +106,7 @@ enum { JDH_PANE_TOOLBAR = 1,  /* 맨 위 도구 막대 (☰ · 프로젝트 · �
        JDH_PANE_RIGHT };      /* 오른쪽 도구 창 줄 + 사이드바 (side) */
 /* (API 2) ☰ 메뉴의 Dev. 항목 (menuHide) */
 enum { JDH_M_NEWFILE = 1, JDH_M_NEWPROJECT, JDH_M_OPEN, JDH_M_SAVE, JDH_M_CLOSEPROJECT, JDH_M_CHECK, JDH_M_HTML, JDH_M_EXE, JDH_M_APK,
-       JDH_M_RUNASK, JDH_M_PORT, JDH_M_SETTINGS, JDH_M_EXPLORE };
+       JDH_M_RUNASK, JDH_M_PORT, JDH_M_SETTINGS, JDH_M_EXPLORE, JDH_M_CONSOLE };
 
 typedef void (*JdhCmdFn)(void *ud);
 typedef void (*JdhEvFn)(int ev, const wchar_t *arg, void *ud);

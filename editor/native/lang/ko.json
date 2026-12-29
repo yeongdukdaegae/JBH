@@ -307,5 +307,12 @@
   "S_ENC_UTF8": "⚠ %ls: 원래 글자 방식으로 쓸 수 없는 글자가 있어 UTF-8 로 저장했습니다",
   "S_APK_KIND": "파일 형식",
   "S_KIND_APK": "APK — 휴대폰에 바로 설치",
-  "S_KIND_AAB": "AAB — Google Play 에 올리기"
+  "S_KIND_AAB": "AAB — Google Play 에 올리기",
+  "S_M_CONSOLE": "콘솔로 변환",
+  "S_CN_DECK": "스팀 덱 (.zip)",
+  "S_CN_NRO": "닌텐도 스위치 홈브루 (.nro)",
+  "S_CN_PSW": "정식 이식용 소스 — 닌텐도 스위치 · 스위치 2",
+  "S_CN_PXB": "정식 이식용 소스 — 엑스박스",
+  "S_CN_PPS": "정식 이식용 소스 — 플레이스테이션",
+  "S_CN_ASK": "홈브루는 개조한 본체에서만 돌고, 개조는 닌텐도 약관 위반이라 본체가 온라인에서 차단될 수 있습니다. 이 파일은 팔 수 없습니다.\n\n만들려면 이 PC 에 devkitPro 가 있어야 합니다. 계속합니까?"
 }

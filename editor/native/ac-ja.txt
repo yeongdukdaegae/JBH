@@ -80,7 +80,7 @@ jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 使っている時差 (時間 �
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 使っている時差 (時間 · 最初はこの PC のタイムゾーン)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · そのキーを押している間 1 ("a", "space", "up" …)
 jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · ゲームパッドのそのボタンを押している間 1 ("a", "start", "lt" …) · 2 台目 = isPadInput("a", 2)
-jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 1 台目のゲームパッドの振動 (強さ 0 ~ 1 · 後ろに for ms = 時間)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · ゲームパッドの振動 (強さ 0 ~ 1、パッド番号 1 ~ 4 (省くと 1 台目) · 後ろに for ms = 時間)
 jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 左スティックの左右
 jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 左スティックの上下 (上 = +)
 jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 右スティックの左右

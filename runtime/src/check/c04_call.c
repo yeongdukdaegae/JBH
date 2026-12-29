@@ -405,6 +405,7 @@ argCheck:;
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setBoneIK")) { if (c->args.n == 2) np = 2; else { if (c->args.n == 4) { np = 4; params[3] = TY_INT; } Node *t = c->args.n > 2 ? c->args.v[2] : NULL; if (t && t->k == N_MAT) params[2] = TY_MAT13; else if (t && t->k == N_STR) params[2] = TY_STRING; else if (t && t->k == N_NUM) E(t, "setBoneIK 의 셋째 값은 자리 [x, y, z] 또는 따라갈 오브젝트의 \"id\" 입니다"); } }   /* 두 값 = 그만 · 넷째 = 뼈 수 */
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setIKBend") && c->args.n == 2) np = 2;
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setFootIK") && c->args.n == 1) np = 1;
+    if (T_ == M_JAW && !strcmp(c->name, "padRumble") && c->args.n < 2) np = 1;   /* 번호를 안 적으면 첫째 패드 */
     if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
         int n = c->args.n;

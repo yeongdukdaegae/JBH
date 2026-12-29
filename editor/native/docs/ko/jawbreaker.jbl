@@ -62,13 +62,13 @@
 //   isPadInput("버튼")    게임패드의 그 버튼을 누르고 있으면 1, 아니면 0  (bit · 식 안에서 · EXE · HTML · APK)
 //                         · 버튼: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox 자리 · ls rs = 스틱을 눌러 딸깍)
 //                         · 둘째 패드 = isPadInput("a", 2) (1 ~ 4 · 안 적으면 첫째) · 짧게 눌러도 최소 1 프레임은 1
-//                         · 스틱 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 오른쪽과 위가 +) · 방아쇠 jaw.pad.LT · RT (0 ~ 1) · 연결됨 jaw.pad.on (bit) — 첫째 패드의 값
+//                         · 스틱 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 오른쪽과 위가 +) · 방아쇠 jaw.pad.LT · RT (0 ~ 1) · 연결됨 jaw.pad.on (bit) — 첫째 패드의 값 · 둘째 ~ 넷째 패드는 jaw.pad2.LX · jaw.pad3.LX · jaw.pad4.on 처럼
 //                         · 예: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
 //                         · HTML 은 브라우저 규칙 때문에 패드의 버튼을 한 번 눌러야 연결로 보임
 //   keyClick("키")        그 키를 톡 누른 것처럼 (1 프레임 동안 isKeyInput 이 1)
 //   keyPush("키")         그 키를 누른 채로 둔 것처럼 (keyRlse 할 때까지 1)
 //   keyRlse("키")         keyPush · keyClick 으로 누른 키를 뗌 (실제 키는 손을 떼야 0)
-//   padRumble(세기) for ms; 첫째 게임패드를 떨게 함 — 세기 0 ~ 1 · for 를 안 적으면 200ms · 0 = 멈춤 · 진동이 없는 패드는 아무 일도 없음  예: jaw.padRumble(0.6) for 200;
+//   padRumble(세기(, 패드)) for ms; 게임패드를 떨게 함 — 세기 0 ~ 1 · 패드 1 ~ 4 (안 적으면 첫째 · 예: jaw.padRumble(0.6, 2)) · for 를 안 적으면 200ms · 0 = 멈춤 · 진동이 없는 패드는 아무 일도 없음  예: jaw.padRumble(0.6) for 200;
 //   terminate()           진행 중인 작업 전체 종료 (동시 실행 중인 run 도 모두)
 //   terminateThis()       이 run{ } 하나만 끝냄 (함수 안에서 불러도 · 다른 run · 화면은 계속)
 //   collectGarbage()      지금 정리: 지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌 (다음 그림 직전 · 다시 필요하면 그때 만듦)

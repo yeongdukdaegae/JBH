@@ -159,7 +159,7 @@ static void uiLangApply(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON, ID_C_PRENAME,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_CONSOLE, ID_C_CNDECK, ID_C_CNNRO, ID_C_CNPSW, ID_C_CNPXB, ID_C_CNPPS, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON, ID_C_PRENAME,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -2015,9 +2015,9 @@ static void moreMenu(void) {
     HMENU m = menuNew();
     menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
     menuSep(m);
-    menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0); menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0); menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0); menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0); menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0); menuAdd(m, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
     menuSep(m); menuAdd(m, ID_C_EXPLORE, L"🔎", T(S_EXPLORE), NULL, 0);
-    if (run) { EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
+    if (run) { EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); EnableMenuItem(m, ID_C_CONSOLE, MF_GRAYED); }
     TrackPopupMenu(m, TPM_RIGHTALIGN, r.right, r.bottom, 0, hMain, NULL); DestroyMenu(m);
 }
 
@@ -3959,6 +3959,13 @@ static void newProjMenu(void) {
     for (int q = 0; q < 4; q++) { _snwprintf(sv[q], 96, T(S_NEWSRV), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"⇄", sv[q], NULL, 0); }
     POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
 }
+/* 콘솔로 변환: 스팀 덱 · 스위치 홈브루 · 정식 이식용 소스 (jdh build deck · switch · port) */
+static void consoleMenu(void) {
+    if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return; }
+    HMENU m = menuNew(); menuAdd(m, ID_C_CNDECK, L"", T(S_CN_DECK), NULL, 0); menuAdd(m, ID_C_CNNRO, L"", T(S_CN_NRO), NULL, 0); menuSep(m);
+    menuAdd(m, ID_C_CNPSW, L"", T(S_CN_PSW), NULL, 0); menuAdd(m, ID_C_CNPXB, L"", T(S_CN_PXB), NULL, 0); menuAdd(m, ID_C_CNPPS, L"", T(S_CN_PPS), NULL, 0);
+    POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
+}
 /* 로그 칸의 "✖ 파일:줄" 을 두 번 누르면 그 파일 · 그 줄로 */
 static int logJump(int line) {
     wchar_t buf[2048]; *(WORD*)buf = 2040; int n = (int)SendMessageW(hLog, EM_GETLINE, line, (LPARAM)buf); if (n <= 0) return 0; buf[n] = 0;
@@ -5188,11 +5195,12 @@ static void mainMenu(void) {
     MADD(JDH_M_OPEN, ID_C_OPEN, L"", T(S_OPEN), L"Ctrl+O", 0);
     MADD(JDH_M_SAVE, ID_C_SAVE, L"", T(S_SAVE), L"Ctrl+S", 0);
     MADD(JDH_M_CLOSEPROJECT, ID_C_CLOSEP, L"", T(S_CLOSEPROJ), NULL, 0);
-    if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK]) menuSep(m);
+    if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK] || !MHIDE[JDH_M_CONSOLE]) menuSep(m);
     MADD(JDH_M_CHECK, ID_C_CHECK, L"✓", T(S_CHECK), L"F7", 0);
     MADD(JDH_M_HTML, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
     MADD(JDH_M_EXE, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
     MADD(JDH_M_APK, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    MADD(JDH_M_CONSOLE, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
     if (!MHIDE[JDH_M_RUNASK] || !MHIDE[JDH_M_PORT] || !MHIDE[JDH_M_SETTINGS] || !MHIDE[JDH_M_EXPLORE]) menuSep(m);
     MADD(JDH_M_RUNASK, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
     MADD(JDH_M_PORT, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
@@ -5201,7 +5209,7 @@ static void mainMenu(void) {
 #undef MADD
     if (NPLC) { menuSep(m); for (int i = 0; i < NPLC; i++) menuAdd(m, ID_PL_FIRST + i, L"🧩", PLC[i].menu, PLC[i].keys, 0); }   /* 플러그인 명령 */
     if (!p) { EnableMenuItem(m, ID_C_NEWFILE, MF_GRAYED); EnableMenuItem(m, ID_C_SAVE, MF_GRAYED); EnableMenuItem(m, ID_C_EXPLORE, MF_GRAYED); EnableMenuItem(m, ID_C_CLOSEP, MF_GRAYED); }
-    if (!p || run) { EnableMenuItem(m, ID_C_CHECK, MF_GRAYED); EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
+    if (!p || run) { EnableMenuItem(m, ID_C_CHECK, MF_GRAYED); EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); EnableMenuItem(m, ID_C_CONSOLE, MF_GRAYED); }
     TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, br.left, br.bottom + SC(4), 0, hMain, NULL); DestroyMenu(m);
 }
 /* 프로젝트 위젯 ⌄: 최근 프로젝트 · 새 프로젝트 · 열기 · 닫기 */
@@ -6096,11 +6104,12 @@ static HMENU mbarBuild(int i) {
         menuSep(m);
         menuAdd(m, ID_C_PICON, L"◆", T(S_PICON), NULL, 0);   /* EXE · APK · HTML · Dev. 표시 아이콘 */
         menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
-        if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK]) menuSep(m);
+        if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK] || !MHIDE[JDH_M_CONSOLE]) menuSep(m);
         MADD(JDH_M_CHECK, ID_C_CHECK, L"✓", T(S_CHECK), L"F7", 0);
         MADD(JDH_M_HTML, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
         MADD(JDH_M_EXE, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
         MADD(JDH_M_APK, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    MADD(JDH_M_CONSOLE, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
         if (!MHIDE[JDH_M_RUNASK] || !MHIDE[JDH_M_PORT] || !MHIDE[JDH_M_EXPLORE]) menuSep(m);
         MADD(JDH_M_RUNASK, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
         MADD(JDH_M_PORT, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
@@ -6108,7 +6117,7 @@ static HMENU mbarBuild(int i) {
         if (NPLC) { menuSep(m); for (int k = 0; k < NPLC; k++) menuAdd(m, ID_PL_FIRST + k, L"🧩", PLC[k].menu, PLC[k].keys, 0); }   /* 플러그인 명령 */
         menuSep(m); menuAdd(m, ID_F_EXIT, L"", T(S_F_EXIT), L"Alt+F4", 0);
         if (!p) { const int g[] = {ID_C_NEWFILE, ID_C_SAVE, ID_C_EXPLORE, ID_C_CLOSEP, ID_M_IMPORT, ID_M_ZIP, ID_C_PICON}; for (int k = 0; k < 7; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
-        if (!p || run) { const int g[] = {ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK}; for (int k = 0; k < 4; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+        if (!p || run) { const int g[] = {ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_CONSOLE}; for (int k = 0; k < 5; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
         if (CURD < 0) EnableMenuItem(m, ID_F_CLOSETAB, MF_GRAYED);
         if (!NCLOSED) EnableMenuItem(m, ID_F_REOPEN, MF_GRAYED);
     } else if (i == 1) {   /* 편집 */
@@ -6322,6 +6331,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (a == IDCANCEL) return 0;
             runJdhCmd(a == IDYES ? L"build exe --console" : L"build exe", L"jdh build exe"); return 0; }
         case ID_C_APK: cmdApk(); return 0;
+        case ID_C_CONSOLE: consoleMenu(); return 0;
+        case ID_C_CNDECK: runJdhCmd(L"build deck", L"jdh build deck"); return 0;
+        case ID_C_CNNRO: if (SELFTEST || MessageBoxW(hMain, T(S_CN_ASK), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) == IDOK) runJdhCmd(L"build switch", L"jdh build switch"); return 0;
+        case ID_C_CNPSW: runJdhCmd(L"build port --console switch", L"jdh build port"); return 0;
+        case ID_C_CNPXB: runJdhCmd(L"build port --console xbox", L"jdh build port"); return 0;
+        case ID_C_CNPPS: runJdhCmd(L"build port --console ps", L"jdh build port"); return 0;
         case ID_C_NEWPROG: cmdNewProject(0); return 0;
         case ID_C_SRVJB: cmdNewProject(1); return 0;
         case ID_C_SRVNODE: cmdNewProject(2); return 0;

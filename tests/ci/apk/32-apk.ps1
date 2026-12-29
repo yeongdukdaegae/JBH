@@ -82,4 +82,10 @@ java -jar bundletool.jar build-apks --bundle=ApkNet.aab --output=ApkNet.apks --m
 Copy-Item ApkNet.apks ApkNetApks.zip; Expand-Archive ApkNetApks.zip ApkNetApks -Force
 $bu = & "$bt\aapt.exe" dump badging ApkNetApks\universal.apk 2>&1; $bu | Select-Object -First 6 | ForEach-Object { Write-Host "  $_" }
 foreach ($e in @("package: name='com.jawbreaker.citest' versionCode='6' versionName='1.6'", "application-label:'시험 게임'", "targetSdkVersion:'36'", "android.permission.INTERNET", "launchable-activity: name='com.jawbreaker.app.MainActivity'", "icon='res/drawable/icon.png'")) { if (-not ($bu | Where-Object { "$_".Contains($e) })) { Write-Host "✖ AAB 에서 나온 APK 에 없음: $e"; $bad++ } }
+# 콘솔로 변환 (Windows 에서): 정식 이식용 묶음 · 스팀 덱 zip · devkitPro 가 없을 때의 안내
+dist\bin\jdh.exe new project ConGame; if ($LASTEXITCODE) { exit 1 }
+dist\bin\jdh.exe build port ConGame --console xbox -o ConPort.zip; if ($LASTEXITCODE) { Write-Host '✖ jdh build port 실패'; $bad++ } else {
+  Expand-Archive ConPort.zip ConPort -Force; foreach ($f in 'CMakeLists.txt', 'README.md', 'assets\game.jbp', 'console\port_xbox.c', 'console\port_pc.c', 'engine\src\main.c', 'engine\src\render\r01_base.c', 'engine\vendor\stb_image.h', 'engine\sdk\jdh.h', 'gen\jdh_ext_gen.c') { if (-not (Test-Path "ConPort\ConGame-xbox-port\$f")) { Write-Host "✖ 이식용 묶음에 $f 가 없습니다"; $bad++ } } }
+dist\bin\jdh.exe build deck ConGame -o ConDeck.zip; if ($LASTEXITCODE -or -not (Test-Path ConDeck.zip)) { Write-Host '✖ jdh build deck 실패'; $bad++ }
+$sw = dist\bin\jdh.exe build switch ConGame 2>&1 | Out-String; if ($sw -notmatch 'devkitPro 가 없습니다') { Write-Host "✖ devkitPro 안내가 없습니다: $sw"; $bad++ }
 if ($bad) { exit 1 }

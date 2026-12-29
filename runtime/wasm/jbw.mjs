@@ -1358,7 +1358,7 @@ function makeGfx(io, memOf, cstr, alloc) {
         let bits = 0; const val = k => { const b = g.buttons[k]; return b ? typeof b === 'object' ? Math.max(b.value || 0, b.pressed && !b.value ? 1 : 0) : +b : 0; };
         for (let k = 0; k < 16; k++) if (k !== 6 && k !== 7 && val(k) > 0.5) bits |= 1 << k;
         F[o] = 1; F[o + 1] = bits; for (let k = 0; k < 4; k++) F[o + 2 + k] = Math.max(-1, Math.min(1, +g.axes[k] || 0)); F[o + 6] = val(6); F[o + 7] = val(7); } },
-    pad_rumble(k, ms) { let g = null; try { g = (navigator.getGamepads() || [])[0]; } catch { } if (!g) return; const a = g.vibrationActuator, h = g.hapticActuators && g.hapticActuators[0];
+    pad_rumble(k, ms, p) { let g = null; try { g = (navigator.getGamepads() || [])[p]; } catch { } if (!g) return; const a = g.vibrationActuator, h = g.hapticActuators && g.hapticActuators[0];
       try { const r = a && a.playEffect ? k > 0 ? a.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: k, weakMagnitude: k }) : a.reset && a.reset() : h && h.pulse ? h.pulse(k, ms) : null; if (r && r.catch) r.catch(() => { }); } catch { } },
     vid_new(p, n, nm) {
       if (!doc) return 0; const x = cstr(nm).split('.').pop().toLowerCase(), T = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/mp4', webm: 'video/webm', mkv: 'video/webm', ogv: 'video/ogg' };

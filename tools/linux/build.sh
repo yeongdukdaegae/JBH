@@ -52,7 +52,7 @@ for A in $ARCHES; do
   find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
   for p in hello forest emulator styler modellist layercake git recorder guide; do mkdir -p "$D/sdk/plugins/$p"; cp sdk/plugins/$p/*.c sdk/plugins/$p/plugin.json "$D/sdk/plugins/$p/"; [ -d sdk/plugins/$p/lang ] && cp -r sdk/plugins/$p/lang "$D/sdk/plugins/$p/"; done
   cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
-  cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
+  cp -r runtime/src runtime/vendor runtime/console "$D/sdk/runtime/"
   mkdir -p "$D/sdk/runtime/win"; cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
   [ -f runtime/mac/include/SDL2/SDL.h ] || sh tools/mac/sdl-mac.sh runtime/mac || echo "⚠ 맥용 SDL2 를 받지 못해 --target mac 의 .app 에 SDL2 가 빠집니다"
   [ -d runtime/mac ] && cp -r runtime/mac "$D/sdk/runtime/mac"   # --target mac 용

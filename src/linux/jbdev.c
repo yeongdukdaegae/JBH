@@ -894,6 +894,7 @@ static void uiScaleDetect(void) {   /* JBDEV_SCALE (1.5 · 150) > Wayland 출력
 }
 static int RUNIN = -1;   /* 디버거에 명령을 보내는 곳 */
 static void runStartD(int check, int debug);
+static const char *const *BUILDARG;   /* NULL 이 아니면 runStart(1) 이 검사 대신 jdh build … */
 static void runStart(int check) { runStartD(check, 0); }
 static void runStartD(int check, int debug) {
     if (RUNPID) { logf_("⚠ 이미 실행 중입니다 — ■ 로 멈춘 뒤 다시 누르십시오"); return; }
@@ -906,6 +907,7 @@ static void runStartD(int check, int debug) {
         if (debug) { dup2(pi[0], 0); close(pi[0]); close(pi[1]); } else { int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); }
         dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (chdir(PROJDIR)) _exit(127);
         if (!check) plRunEnvApply();   /* runEnv (JDH_RUN_*) */
+        if (BUILDARG) { execlp(JDHBIN[0] ? JDHBIN : "jdh", "jdh", "build", BUILDARG[0], BUILDARG[1], BUILDARG[2], (char *)NULL); fprintf(stderr, "✖ jdh 를 찾지 못했습니다\n"); _exit(127); }
         if (check) execlp(RUNNER, RUNNER, "--no-box", "--check", ".", (char *)NULL); else if (debug) execlp(RUNNER, RUNNER, "--no-box", "--debug", ".", (char *)NULL); else {
             const char *jc = getenv("JDH_COMPILE"); if (JDHBIN[0] && !getenv("JBDEV_INTERP")) { if (!jc) setenv("JDH_COMPILE", "1", 1); execlp(JDHBIN, JDHBIN, "run", ".", (char *)NULL); }   /* ▶ = jdh run (컴파일된 코드 · 실패하면 jdh 가 경고하고 해석 실행) · JBDEV_INTERP = 실행기 바로 */
             execlp(RUNNER, RUNNER, "--no-box", ".", (char *)NULL);
@@ -920,7 +922,7 @@ static void runStartD(int check, int debug) {
         for (int i = 0; i < NBPS; i++) { char b[4200]; int n = snprintf(b, sizeof b, "bp %s %d\n", relPath(BPS[i].path), BPS[i].line); if (write(RUNIN, b, (size_t)n) < 0) break; }
         if (write(RUNIN, "go\n", 3) < 0) {}
     }
-    logf_(check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
+    logf_(BUILDARG ? "▶ 콘솔로 변환: %s" : check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
 }
 static void openDoc(const char *path0);
 static void dbgLine(const char *t, int n) {   /* @@JBDBG 줄은 디버거 · 그 밖은 로그 */
@@ -1201,7 +1203,7 @@ static int acKey(KeySym ks) {   /* 목록이 열렸을 때 먹은 키면 1 */
 /* ================= 메뉴 · 입력 칸 · 명령 (Windows 와 같은 차례 · 같은 이름) ================= */
 enum { C_NONE, C_NEWFILE, C_NEWDIR, C_SAVE, C_CLOSETAB, C_REOPEN, C_CLOSEPROJ, C_CHECK, C_EXPLORE, C_EXIT,
        C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_FIND, C_FINDNEXT, C_GOTO, C_DUP, C_DELLN, C_UP, C_DOWN, C_COMMENT, C_INDENT, C_OUTDENT,
-       C_ZIN, C_ZOUT, C_ZRESET, C_TH0, C_TH1, C_TH2, C_VPROJ, C_VLOG, C_RENAME, C_DELETE, C_REFRESH, C_SHELL, C_NEWPROJ, C_OPENDIR, C_REC0 = 100, C_AS0 = 150, C_LANG0 = 200 };
+       C_ZIN, C_ZOUT, C_ZRESET, C_TH0, C_TH1, C_TH2, C_VPROJ, C_VLOG, C_RENAME, C_DELETE, C_REFRESH, C_SHELL, C_NEWPROJ, C_OPENDIR, C_CONSOLE, C_CNDECK, C_CNNRO, C_CNPSW, C_CNPXB, C_CNPPS, C_REC0 = 100, C_AS0 = 150, C_LANG0 = 200 };
 static void newProject(const char *name); static void openFolderAsk(void); static void projClose(void); static void projSwitch(const char *dir); static void recentLoad(void); static void settingsSave(void);
 static int NRECENT, AUTOSAVE = 2; static char RECENT[12][4096]; static double ASAT;
 typedef struct { const char *label, *keys; int cmd, check, off, sep; } MItem;
@@ -1215,7 +1217,7 @@ static void menuBuild(int i) {
     if (i == 0) {   /* 파일 */
         mi("새 파일", "Ctrl+N", C_NEWFILE, 0, !p); mi("새 프로젝트", "Ctrl+Shift+N", C_NEWPROJ, 0, 0); mi("폴더 열기", "Ctrl+O", C_OPENDIR, 0, 0); mi("새 폴더", "", C_NEWDIR, 0, !p); msep();
         mi("저장", "Ctrl+S", C_SAVE, 0, !doc || RO); mi("탭 닫기", "Ctrl+W", C_CLOSETAB, 0, !doc); mi("닫은 탭 다시 열기", "Ctrl+Shift+T", C_REOPEN, 0, !NCLOSED); mi("프로젝트 닫기", "", C_CLOSEPROJ, 0, !p); msep();
-        mi("검사", "F7", C_CHECK, 0, !p || RUNPID); msep();
+        mi("검사", "F7", C_CHECK, 0, !p || RUNPID); mi("콘솔로 변환 …", "", C_CONSOLE, 0, !p || RUNPID); msep();
         mi("탐색기에서 열기", "", C_EXPLORE, 0, !p); mi("셸 열기", "", C_SHELL, 0, !p); msep(); mi("끝내기", "Alt+F4", C_EXIT, 0, 0);
     } else if (i == 1) {   /* 편집 */
         mi("되돌리기", "Ctrl+Z", C_UNDO, 0, !doc || RO || UNPOS <= 0); mi("다시 실행", "Ctrl+Y", C_REDO, 0, !doc || RO || UNPOS >= NUN); msep();
@@ -1234,6 +1236,9 @@ static void menuBuild(int i) {
         msep(); static const char *AS[5] = { "자동 저장 끔", "자동 저장 1 분", "자동 저장 2 분", "자동 저장 5 분", "자동 저장 10 분" }; static const int ASV[5] = { 0, 1, 2, 5, 10 };
         for (int k = 0; k < 5; k++) mi(AS[k], "", C_AS0 + k, AUTOSAVE == ASV[k], 0);
         plMenuSettings();   /* 플러그인 켜기 · 표시 설정 · 플러그인 설정 단추 */
+    } else if (i == 8) {   /* 콘솔로 변환 (jdh build deck · switch · port) */
+        mi("스팀 덱 (.zip)", "", C_CNDECK, 0, !p || RUNPID); mi("닌텐도 스위치 홈브루 (.nro) — 개조한 본체용 · 판매 불가", "", C_CNNRO, 0, !p || RUNPID); msep();
+        mi("정식 이식용 소스 — 닌텐도 스위치 · 스위치 2", "", C_CNPSW, 0, !p || RUNPID); mi("정식 이식용 소스 — 엑스박스", "", C_CNPXB, 0, !p || RUNPID); mi("정식 이식용 소스 — 플레이스테이션", "", C_CNPPS, 0, !p || RUNPID);
     } else if (i == 6) {   /* 플러그인 명령 */
         plMenuCmds();
     } else if (i == 7) {   /* 플러그인이 띄운 작은 메뉴 (uMenu) */
@@ -1441,6 +1446,10 @@ static void cmdRun_(int c) {
     case C_CLOSETAB: if (CURD >= 0) closeDoc(CURD); return;
     case C_REOPEN: if (NCLOSED) openDoc(CLOSED[--NCLOSED]); return;
     case C_CHECK: runStart(1); return;
+    case C_CONSOLE: menuOpen(8, MENUX, MENUY); return;
+    case C_CNDECK: case C_CNNRO: case C_CNPSW: case C_CNPXB: case C_CNPPS: {
+        static const char *A[5][4] = { { "deck" }, { "switch" }, { "port", "--console", "switch" }, { "port", "--console", "xbox" }, { "port", "--console", "ps" } };
+        BUILDARG = A[c - C_CNDECK]; runStart(1); BUILDARG = NULL; return; }
     case C_EXPLORE: { const char *av[] = { "xdg-open", PROJDIR, NULL }; spawnDetached(NULL, av); return; }
     case C_SHELL: shellOpen(); return;
     case C_NEWPROJ: inOpen(C_NEWPROJ, "새 프로젝트 폴더 (이름을 적으십시오 · ~/JawBreaker 아래)", ""); return;

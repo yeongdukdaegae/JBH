@@ -80,7 +80,7 @@ jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初�
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初為本機時區)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
 jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 按住手把的該按鈕時為 1 ("a", "start", "lt" …) · 第二個手把 = isPadInput("a", 2)
-jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 第一個手把震動 (強度 0 ~ 1 · 後面加 for ms = 時長)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 手把震動 (強度 0 ~ 1，手把編號 1 ~ 4 (不寫則為第一個) · 後面加 for ms = 時長)
 jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 左搖桿左右
 jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 左搖桿上下 (上 = +)
 jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 右搖桿左右

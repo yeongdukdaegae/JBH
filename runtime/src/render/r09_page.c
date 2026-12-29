@@ -529,6 +529,9 @@ void rd_quit(void) { if (sdlInit) SDL_Quit(); }
 void rt_show_error(const char *file, int line, const char *msg) {
     if (!RT_OPT.box && !win) return;
     char *t = file && *file ? jb_fmt("%s:%d\n%s", file, line, msg) : jb_strdup(msg);
+#ifdef JB_CONSOLE
+    jbp_error(P.name && *P.name ? P.name : "Jawbreaker", t); return;
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, P.name && *P.name ? P.name : "Jawbreaker", t, win);
 }
 

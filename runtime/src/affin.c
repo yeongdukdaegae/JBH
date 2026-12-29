@@ -22,6 +22,11 @@ int jb_core_count(void) { long c = sysconf(_SC_NPROCESSORS_ONLN); return c < 1 ?
 void jb_pin_thread(const int *core, int n) { (void)core; (void)n; }
 int jb_thread_core(void) { return -1; }
 void jb_thread_prio(int lv) { pthread_set_qos_class_self_np(lv > 0 ? QOS_CLASS_USER_INTERACTIVE : lv < 0 ? QOS_CLASS_UTILITY : QOS_CLASS_USER_INITIATED, 0); }
+#elif defined(JB_CONSOLE)   /* 콘솔: 나누기는 운영체제에 맡김 (runtime/console) */
+int jb_core_count(void) { int c = jbp_cores(); return c < 1 ? 1 : c; }
+void jb_pin_thread(const int *core, int n) { (void)core; (void)n; }
+int jb_thread_core(void) { return -1; }
+void jb_thread_prio(int lv) { (void)lv; }
 #else
 #define _GNU_SOURCE
 #include <sched.h>

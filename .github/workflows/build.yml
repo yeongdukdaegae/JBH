@@ -607,9 +607,26 @@ jobs:
           jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
           (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
           for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
-          grep -qF '[pad] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
+          grep -qF '[pad1] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
           (cd PadGame && JDH_RUN_PLAY=$PWD/rec.txt timeout 30 jawbreaker . < /dev/null) | tee pad2.txt; grep -qxF 'a 2 x 100 y 100' pad2.txt && grep -qxF 'off 0 0' pad2.txt || { echo "✖ 게임패드: 기록 재생이 다름"; exit 1; }
           printf 'Use jawbreaker call jaw;\nrun {\n    jaw.log(jaw.isPadInput("q"));\n}\n' > PadGame/main.jb; (cd PadGame && timeout 20 jawbreaker . 2>&1 || true) | grep -qF "버튼 'q'" || { echo "✖ 게임패드: 없는 버튼 오류 없음"; exit 1; }
+      - name: 둘째 게임패드 — jaw.pad2 · padRumble(세기, 2)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Pad2Game && cp tests/fixtures/pad2-main.jb Pad2Game/main.jb
+          (cd Pad2Game && JDH_PADLOG=1 JDH_PADTEST="700:axis0=-32768:d" JDH_PADTEST2="700:axis0=32767:d,700:axis5=32767:d,1100:6:d,1500:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad2g.txt
+          for k in 'on 1100' 'one -1 0 two 1 1' 'text 1 -1' 'left 1 0'; do grep -qxF "$k" pad2g.txt || { echo "✖ 둘째 게임패드: $k 없음"; exit 1; }; done
+          grep -qF '[pad2] 진동 0.60' pad2g.txt || { echo "✖ 둘째 게임패드: 진동 없음"; exit 1; }
+      - name: 콘솔로 변환 — 스팀 덱 zip · 정식 이식용 묶음 (풀어서 CMake 로 PC 참고 판을 만들고 실행)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy
+          bash tests/console.sh "$(command -v jdh)" | tee con.txt; grep -qx 'console ok' con.txt
+      - name: 소리 장치가 늦게 열려도 importFile · 재생이 게임을 멈추지 않는지 (JDH_AUDIO_SLOW)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy
+          jdh new project SlowAu && cp tests/fixtures/slowaudio-main.jb SlowAu/main.jb && python3 -c "import wave;w=wave.open('SlowAu/a.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(44100);w.writeframes(b'\\x00\\x20'*44100)"
+          (cd SlowAu && JDH_AUDIO_SLOW=600 SDL_AUDIODRIVER=dummy timeout 30 jawbreaker . < /dev/null) | tee slowau.txt; grep -qx 'fast 1' slowau.txt; grep -qx 'end' slowau.txt
+          (cd SlowAu && SDL_AUDIODRIVER=none timeout 30 jawbreaker . < /dev/null 2>&1) | tee slowau2.txt; grep -qx 'end' slowau2.txt; grep -q '소리를 낼 수 없습니다' slowau2.txt
       - name: 회전축 — dis.setObjPivot
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
