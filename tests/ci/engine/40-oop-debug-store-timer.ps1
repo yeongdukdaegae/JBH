@@ -137,6 +137,12 @@ dist\bin\jdh.exe new project NppGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\npp-main.jb NppGame\main.jb -Force
 $np = cmd /c "dist\bin\jdh.exe run NppGame < NUL 2>&1"; $np
 foreach ($e in @('885 7461 52 3 1', '30 0', '1 0', 'The chef cooked the steak.', 'The waiter brought the wine.', 'The boy ate the cake while Zantar went to the kitchen.', '[]', '5 1', '1 1 1', '52 885 1')) { if (@($np) -cnotcontains $e) { Write-Host "NeuronPP 문장 만들기: '$e' 줄이 없음"; exit 1 } }
+# NeuronPP 동사 고르기 · composeWords · jaw.readLine (0.11.1)
+dist\bin\jdh.exe new project NpwGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\npp-words.jb NpwGame\main.jb -Force
+[IO.File]::WriteAllText("$PWD\npw-in.txt", "friend burger market`r`nmanager fixed car`r`n")
+$nw = cmd /c "dist\bin\jdh.exe run NpwGame < npw-in.txt 2>&1"; $nw
+foreach ($e in @('1026 43', '1 The chef ate the steak.', '2 The driver fixed a truck.', '3 Her girl went to the market.', '7 The boy sold the bike.', '8 The teacher ate the salad in the garden.', '10 []', '11 []', 'in 1 [friend burger market] The friend ordered my burger at the market.', 'in 2 [manager fixed car] The manager fixed some car.', 'lines 2')) { if (@($nw) -cnotcontains $e) { Write-Host "NeuronPP 낱말: '$e' 줄이 없음"; exit 1 } }
 # quatro (256비트 실수) · avM.setQuatroMode (0.11.1)
 dist\bin\jdh.exe new project QdGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\quatro-main.jb QdGame\main.jb -Force

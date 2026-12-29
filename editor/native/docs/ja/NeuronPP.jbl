@@ -31,6 +31,13 @@
 //       初めての語 (Amodei · glorp) も使える: 大文字で始まれば名前の位置、そうでなければ珍しい語の位置とみなす
 //   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      三つずつ足すと節がつながる (4 組まで)
 //       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            動詞に "?" → 語に合う動詞をモデルが選ぶ  → "The chef cooked the steak."
+//       候補 = 文章に過去形が十分に出た動詞 (be · have · do と、飾る語としてだけ使われた -ed は除く) · ただ多いだけの動詞 (said · got) よりその語と一緒に使われた動詞を選ぶ
+//       文章にその語が少ないと変な動詞になることがある (意味は分からない) · 初めての語どうしではよくある動詞になる
+//   npp.composeWords("m", "chef steak kitchen")       2 ~ 4 語 (空白かカンマ区切り · 人が打った一行をそのまま渡してよい)
+//       動詞が入っていれば (ate · cooked のような過去形なら確実 · eat · bring のように動詞としてだけ使われる語) それを使い、なければ "?" のように選ぶ
+//       park · cook · love のようにどちらにも使われる語は二通りで文を作り、よりもっともらしい方を選ぶ · 最初の語 (動詞を除く) が主語
+//       三つ目の語の前には前置詞のような語が少なくとも一つ入る (in the kitchen · with fries) · 作れなければ "" (語の数が合わなければ一度だけ知らせる)
 //   npp.setLinks("m", "because");                 節をつなぐ語 (既定は "and, but, so, because, when, while" からモデルが選ぶ)
 //   npp.setTense("m", "present");                 "past" 過去 (既定) · "present" 現在 · "any" モデルが選ぶ
 //   npp.setFill("m", 0.6);                        挟む語を入れようとする度合い: 0 = 短く (Boy ate pizza.) ~ 3 = 多く · 既定 0.6
@@ -66,5 +73,7 @@
 //       perplexity 80 · 3,000 文を作って読んだ文と同じもの 0 (防がなければ 27)
 //       compose: 手で書いた (動詞, 語, 語) 24 組で文法の合う文 20 · 二節 6 組で 4
 //           文章から自動で取り出した 100 組では 65 — 主語になれない語 (worst · quick …) を渡すとおかしな文になる
+//       文章を 4 倍に (レビュー 8 万件 · 68.5 万文 · 1,106 万語): 学習 10 秒 · メモリ 450 MB · モデルファイル 26 MB · perplexity 68 · 同じ 24 組で 21 (2 万件のモデルは同じ基準で 18)
+//           setOrder 3 は perplexity 64.5 · ファイル 51 MB — compose の結果は目立って変わらない
 //       冠詞のない文 (Boy ate pizza.) も出る — 読んだ文章 (レビュー) がそう書かれているため · setFill を上げると減る
 //       意味は見ないので、文法が合っていても意味の通らない文が出る (The owner talked to the problem.)

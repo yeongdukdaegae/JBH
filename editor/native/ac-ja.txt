@@ -173,6 +173,7 @@ jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift"
 jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · カーソルを動かす (画面の画素)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · クリップボードに文字を入れる
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · クリップボードの文字 (なければ "")
+jawbreaker	readLine	builtin	(string.prompt="> ") as ("string 변수")	readLine("> ") as ("$0");	jawbreaker · デバッグ窓 (コンソール) から一行を受け取る — Enter まで待つ (プロンプトはそのまま表示 · 終わりや窓がなければ "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 文字入力をオン (スマホ = 画面キーボード)
 jawbreaker	setInput	builtin	(string.text="text")	setInput("$0");	jawbreaker · 入力行を置き換える · inputDone を 0 に
 jawbreaker	inputText	var	string	inputText	jawbreaker · 打った文字 (変換中を含む)
@@ -337,7 +338,8 @@ NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	N
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · これより少ない語は学ばない
 NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · 学んだ書き方で新しい文を一つ (読んだ文と同じものは出さない · 作れなければ "")
 NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · この言葉で始まる新しい文
-NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 動詞一つと語二つから文を作る (動詞の形 · 前置詞 · 冠詞はモデルが選ぶ · 三つずつ足すと節がつながる · 4 組まで)
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 動詞一つと語二つから文を作る (動詞の形 · 前置詞 · 冠詞はモデルが選ぶ · 三つずつ足すと節がつながる · 4 組まで · 動詞に "?" を書くと語に合う動詞をモデルが選ぶ)
+NeuronPP	composeWords	func	(string.model="m", string.words="chef steak kitchen") → string	composeWords("$0m", "chef steak kitchen")	NeuronPP · 2 ~ 4 語 (空白かカンマ区切り) から文を作る — 動詞があればそれを、なければ合う動詞をモデルが選ぶ · 三つ目の語の前に前置詞 (作れなければ "")
 NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · この言葉の次に来そうな語 (確率の高い順)
 NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 読んだ文章にそのままある文なら 1
 NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · 測った値: perplexity (取り分けた文での迷いの度合い · 小さいほど良い) · known · sentences · tokens · vocab · classes

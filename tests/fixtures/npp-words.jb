@@ -1,0 +1,49 @@
+// NeuronPP (0.11.1): 동사 고르기 (compose 의 "?") · composeWords · jaw.readLine (컴파일한 EXE · 웹이 실행기와 같은지 CI 가 견줌)
+Use jawbreaker call jaw;
+Use NeuronPP call npp;
+var list call who = ["chef", "waiter", "manager", "driver", "teacher", "girl", "boy", "friend", "sister", "owner"];
+var list call cook = ["cooked", "ate", "ordered", "made"];
+var list call food = ["steak", "pizza", "burger", "soup", "salad", "bread"];
+var list call fix = ["fixed", "drove", "sold", "bought"];
+var list call car = ["car", "truck", "bike", "bus"];
+var list call det = ["The", "My", "Our", "The", "Her"];
+var list call det2 = ["the", "a", "my", "the", "some", "our"];
+var list call tail = [".", ".", " in the kitchen.", " at the market.", " again.", " in the garden."];
+var int call i; var int call r; var string call s; var int call go = 1; var int call n;
+func int pick(int size){ r = (r * 73 + 41) % 9973; returnVal(r % size + 1); }
+run{
+    npp.setWriter("m", "en"); npp.setGlue("m", 22); r = 7; i = 0;
+    loop [i < 900]{
+        if [i % 2 == 0]{ s = det[pick(5)] + " " + who[pick(10)] + " " + cook[pick(4)] + " " + det2[pick(6)] + " " + food[pick(6)] + tail[pick(6)]; }
+        else { s = det[pick(5)] + " " + who[pick(10)] + " " + fix[pick(4)] + " " + det2[pick(6)] + " " + car[pick(4)] + tail[pick(6)]; }
+        if [i % 5 == 0]{ s = s + " The " + who[pick(10)] + " went to the market."; }
+        npp.addText("m", s); i = i + 1;
+    }
+    npp.train("m");
+    print(npp.metric("m", "sentences") + " " + npp.metric("m", "vocab"));
+
+    // 동사를 모델이 고름: 음식에는 먹는 쪽 동사, 탈것에는 고치는 쪽 동사
+    print("1 " + npp.compose("m", "?", "chef", "steak"));
+    print("2 " + npp.compose("m", "?", "driver", "truck"));
+    print("3 " + npp.compose("m", "?", "girl", "market"));
+    print("4 " + npp.compose("m", "?", "chef", "soup", "?", "owner", "bus"));          // 절마다 따로 고름
+    print("5 " + npp.compose("m", "?", "Zantar", "glorp"));                             // 처음 보는 낱말 둘
+
+    // 낱말만 주기: 동사가 있으면 그것을, 없으면 골라서 · 셋째 낱말 앞에는 전치사
+    print("6 " + npp.composeWords("m", "chef steak kitchen"));
+    print("7 " + npp.composeWords("m", "boy, sold, bike"));
+    print("8 " + npp.composeWords("m", "ate teacher salad garden"));
+    print("9 " + npp.composeWords("m", "sister  bus"));
+    print("10 [" + npp.composeWords("m", "chef") + "]");                                // 낱말이 모자람 → "" (한 번 알림)
+    print("11 [" + npp.composeWords("m", "a b c d e f") + "]");
+    npp.setTense("m", "present");
+    print("12 " + npp.compose("m", "?", "waiter", "pizza"));
+
+    // 디버그 창 (콘솔) 에서 한 줄씩: 입력이 없으면 "" (CI 는 두 줄을 넣어 줌)
+    npp.setTense("m", "past"); n = 0;
+    loop [go == 1]{
+        jaw.readLine("") as ("s");
+        if [s == ""]{ go = 0; } else { n = n + 1; print("in " + n + " [" + s + "] " + npp.composeWords("m", s)); }
+    }
+    print("lines " + n);
+}

@@ -31,6 +31,13 @@
 //       new words (Amodei · glorp) work too: a capital first letter means a name, otherwise a rare word
 //   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      three more values per extra clause (up to 4 groups)
 //       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            "?" as the verb → the model picks a verb that fits the words  → "The chef cooked the steak."
+//       candidates = verbs whose past form is common enough in the texts (not be · have · do, and not -ed words used only as describing words) · it prefers a verb seen with those words over one that is merely common (said · got)
+//       with a word that is rare in the texts the verb can be odd (it does not know meanings) · two unknown words get a common verb
+//   npp.composeWords("m", "chef steak kitchen")       2 to 4 words (split by spaces or commas · a typed line can be passed as it is)
+//       if a verb is among them (a past form such as ate · cooked is certain · or a word used only as a verb such as eat · bring) it is used, otherwise one is picked as with "?"
+//       for words used both ways (park · cook · love) it makes the sentence both ways and keeps the likelier one · the first word (not counting the verb) is the subject
+//       at least one word such as a preposition goes before the third word (in the kitchen · with fries) · "" if it cannot (a wrong number of words is reported once)
 //   npp.setLinks("m", "because");                 the words that join clauses (default: the model picks from "and, but, so, because, when, while")
 //   npp.setTense("m", "present");                 "past" (default) · "present" · "any" (the model picks)
 //   npp.setFill("m", 0.6);                        how readily it adds in-between words: 0 = short (Boy ate pizza.) to 3 = many · default 0.6
@@ -66,5 +73,7 @@
 //       perplexity 80 · 3,000 written sentences, 0 equal to a sentence it read (27 without the guard)
 //       compose: 20 grammatical sentences from 24 hand-written (verb, word, word) inputs · 4 of 6 with two clauses
 //           65 of 100 for inputs pulled from text automatically — a word that cannot be a subject (worst · quick …) gives an odd sentence
+//       four times the text (80,000 reviews · 685,000 sentences · 11.06 million words): 10 s to learn · 450 MB of memory · 26 MB model file · perplexity 68 · 21 of the same 24 (by the same yardstick the 20,000-review model gives 18)
+//           setOrder 3: perplexity 64.5 · 51 MB file — no visible change in compose results
 //       sentences without articles (Boy ate pizza.) happen — the reviews it read are written that way · a higher setFill gives fewer
 //       it does not look at meaning, so a grammatical sentence can still make no sense (The owner talked to the problem.)

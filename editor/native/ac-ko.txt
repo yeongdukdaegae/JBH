@@ -173,6 +173,7 @@ jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift"
 jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · 커서 옮기기 (화면 화소)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 클립보드에 글자를 넣음
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 클립보드의 글자 (없으면 "")
+jawbreaker	readLine	builtin	(string.prompt="> ") as ("string 변수")	readLine("> ") as ("$0");	jawbreaker · 디버그 창 (콘솔) 에서 한 줄을 받음 — 엔터를 칠 때까지 기다림 (물음은 그대로 찍힘 · 끝이거나 창이 없으면 "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 글자 입력 켜기 (휴대폰 = 화면 키보드)
 jawbreaker	setInput	builtin	(string.text="text")	setInput("$0");	jawbreaker · 입력 줄을 바꿈 · inputDone 을 0 으로
 jawbreaker	inputText	var	string	inputText	jawbreaker · 친 글자 (조합 중 포함)
@@ -337,7 +338,8 @@ NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	N
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · 이보다 적게 나온 낱말은 배우지 않음
 NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · 배운 글투로 새 문장 하나 (읽은 문장과 같은 것은 내보내지 않음 · 못 만들면 "")
 NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · 이 글로 시작하는 새 문장
-NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 동사 하나와 낱말 둘로 문장 (동사 꼴 · 전치사 · 관사는 모델이 고름 · 세 값씩 더 적으면 절이 이어짐 · 4 묶음까지)
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 동사 하나와 낱말 둘로 문장 (동사 꼴 · 전치사 · 관사는 모델이 고름 · 세 값씩 더 적으면 절이 이어짐 · 4 묶음까지 · 동사 자리에 "?" 를 적으면 낱말에 어울리는 동사를 모델이 고름)
+NeuronPP	composeWords	func	(string.model="m", string.words="chef steak kitchen") → string	composeWords("$0m", "chef steak kitchen")	NeuronPP · 낱말 2 ~ 4 개 (빈칸이나 쉼표로 나눔) 로 문장 — 동사가 들어 있으면 그것을, 없으면 어울리는 동사를 모델이 고름 · 셋째 낱말 앞에는 전치사 (못 만들면 "")
 NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · 이 글 다음에 올 만한 낱말 (확률이 높은 차례)
 NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 읽은 글에 그대로 있는 문장이면 1
 NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · 잰 값: perplexity (가려 둔 문장에서 헤매는 정도 · 작을수록 좋음) · known · sentences · tokens · vocab · classes

@@ -436,3 +436,77 @@ npp.setBoard([   0, -180], [900, 200], "how",  "town", "compose");
 - 모델 파일 줄이기 (한 번만 나온 이음을 덜기) — 지금은 `setVocab` 을 줄이는 수밖에 없음.
 - 문법을 다른 사람이 매기기 · 다른 갈래의 글 (뉴스 · 소설) 로 재기.
 - 2 단계 (조금씩 배우기 · 학습 판) 부터.
+
+## 12. 동사 고르기 · 낱말만 주기 · 글을 더 읽히기 (0.11.1)
+
+### 12.1 더한 것
+
+| 꼴 | 하는 일 |
+|---|---|
+| `npp.compose("m", "?", "chef", "steak")` | 동사 자리의 `"?"` = 낱말에 어울리는 동사를 모델이 고름 (절마다 따로) |
+| `npp.composeWords("m", "chef steak kitchen")` | 낱말 2 ~ 4 개 (빈칸 · 쉼표) → 문장. 동사가 들어 있으면 그것을, 없으면 고름. 셋째 낱말 앞에는 기능어가 적어도 하나 (전치사). 못 만들면 `""` |
+| `jaw.readLine("> ") as ("s");` | 디버그 창 (콘솔) 에서 한 줄 (엔터까지 기다림 · 끝 · 창 없음 · 웹 = `""`). Windows 콘솔은 UTF-16 으로 읽음 · 기다리는 동안 GIL 을 놓음 |
+
+### 12.2 동사를 고르는 법
+
+1. **후보**: 글에 과거 꼴이 전체 조각의 2e-5 넘게 (그리고 30 번 넘게) 나온 동사. `be` · `have` · `do` 는 뺌.
+   꾸미는 말로 쓰이는 `-ed` (grilled · disappointed · priced) 도 뺌 — 대명사 (i · we · he · she · they) 뒤에 온 확률이
+   관사 뒤의 절반 · be 동사 뒤의 1/5 · 아무 데나 나온 몫보다 작으면.
+2. **어림**: 후보마다 `log P(동사 | 주어) + log P(목적어 | 동사, 기능어 0 ~ 1 개) + VG · lift − VA · log P(동사)` 로 12 개를 추림.
+   `lift` = 동사를 봤을 때 목적어가 얼마나 더 그럴듯해지는가 (log 배수). `VA` = 0.5 · `VG` = 2.
+   흔하기만 한 동사 (said · got · took) 가 이기지 않게 하는 항이 `− VA · log P(동사)`.
+3. **끝까지 만들어 견줌**: 추린 12 개마다 그 절을 끝까지 만들어 (`chain`) 같은 점수로 가장 좋은 것을 씀.
+
+잰 여러 설정 (20 쌍 · 눈으로 봄): `lift` 없이 PMI 만 쓰면 드문 동사 (tossed · crusted) 가, `VA` 가 0.3 아래면 said · got 이 이김.
+`lift` 를 기능어에도 주면 굳은 말 (consisted of · lay over) 이 이김 → 목적어 조각에만 줌.
+
+### 12.3 낱말 가운데 어느 것이 동사인가 (`composeWords`)
+
+- 과거 꼴 · `-ing` 꼴 · 불규칙 과거 (ate · went) → 동사.
+- 바탕꼴 · `-s` 꼴: 글에서 `i · we · they · you · to · he · she · it` 뒤에 온 확률 ÷ 관사 뒤에 온 확률.
+  4.5 배 넘으면 (eat 43 · bring 34 · go 6) 동사로 정함. 1 ~ 4.5 배 (park 3.4 · love 4.3 · cook 2.2) 는
+  "그 낱말이 동사" 와 "모델이 동사를 고름" 두 풀이로 문장을 만들어 조각 하나의 평균 log 확률이 높은 쪽을 씀.
+- 큰 글자로 시작하면 이름 (동사 아님).
+- 바탕꼴이 글에 없고 `-ed` 꼴만 있는 동사 (fixed 만 있고 fix 는 없음) 도 과거 꼴로 받음 (`compose` 에 직접 적은 때도).
+
+### 12.4 글을 더 읽힌 값
+
+같은 가려 둔 500 문장 · 같은 설정. 문법은 만든 사람 (Claude) 이 한 잣대로 다시 읽고 매김.
+
+| 읽힌 후기 | 문장 | perplexity | 모델 파일 | 배우기 | 메모리 | 직접 적은 24 개 | 두 절 6 개 |
+|---|---|---|---|---|---|---|---|
+| 2 만 | 17.5 만 | 79.5 | 9.6 MB | 3 초 | 170 MB | 18 | 2 ~ 3 |
+| 4 만 | 34.5 만 | 73.4 | 15.8 MB | 5 초 | 264 MB | — | — |
+| 8 만 | 68.5 만 | 68.2 | 26.0 MB | 10 초 | 449 MB | 21 | 4 |
+| 8 만 · `setOrder(3)` | 68.5 만 | 64.5 | 51.4 MB | 10.5 초 | 617 MB | 눈에 띄는 차이 없음 | — |
+
+- 11.2 절의 "24 개에서 20 개" 는 그때 매긴 값이고, 이번에 같은 잣대로 다시 매기니 2 만 개 모델은 18 개였음 (관사가 빠진 문장을 이번에는 틀린 것으로 셈).
+- 8 만 개에서 틀린 3 개: `Boy ate the pizza.` · `Zantar visited castle.` · `The food arrived about an hour.`
+- 글에서 저절로 뽑은 100 개 입력은 8 만 개 모델로 문장은 만들었으나 **매기지 않음** (2 만 개 모델과 59 개가 다른 문장 — 관사 · 전치사가 더 붙는 쪽).
+- 후기 자료는 받다 끊긴 89,784 줄이 전부라 8 만 개가 여기서 잴 수 있는 끝. 더 읽히면 얼마나 나아지는지는 재지 않음.
+
+### 12.5 동사 고르기 — 본 것 (8 만 개 모델 · 매긴 점수 없음 · 보기)
+
+```
+chef steak kitchen          → The chef burned the steak in the kitchen.
+waiter wine table           → The waiter opened our wine on the table.
+friend ordered burger fries → My friend ordered a burger with fries.
+go husband airport          → My husband went to the airport.
+bartender drinks            → The bartender mixed drinks.
+girl dog park               → The girl gave my dog to park.           (park 앞에 관사가 빠짐)
+teacher students book       → The teacher beat the students in the book.   (뜻이 어색)
+Amodei Assembly speech      → Amodei named Assembly at speech.        (처음 보는 이름 둘 → 흔한 동사)
+drink boy water             → The drink added a boy with water.       (첫 낱말이 주어 — 차례를 바꾸지 않음)
+```
+
+- 앞의 두 조각만 보므로 (trigram) 동사와 목적어 사이에 기능어가 둘 끼면 어울림을 못 봄.
+- 뜻은 보지 않음. 후기 글에 없는 분야의 낱말 (teacher · students) 은 엉뚱한 동사가 나옴.
+- 고른 동사의 정확도를 숫자로 재지는 않았음 (사람이 매긴 묶음이 없음).
+
+### 12.6 확인한 것
+
+- 시험 `tests/fixtures/npp-words.jb`: 실행기 = 컴파일한 실행 파일 (17 줄) · 메모리 검사 (ASan · UBSan) 오류 없음.
+- 이상한 입력 408 줄 (긴 낱말 · 한글 · 기호 · 10 만 자 한 줄 · 낱말 5,000 개) 을 메모리 검사 빌드로 돌려 오류 없음.
+- Windows EXE (`jdh build exe --target windows --console`): wine 에서 파이프 입력과 콘솔 입력 (ReadConsoleW) 둘 다로 문장을 만듦.
+  **실제 Windows 에서는 돌려 보지 않음** — 디버그 창의 한글 표시 (`SetConsoleOutputCP(65001)` 을 더함) 는 wine 의 콘솔이 보여 주지 못해 확인하지 못함.
+- 예제 `examples/neuronpp-words`: `writer.jbnpp` 가 있으면 불러오고 없으면 지은 문장 3,000 개로 배움. 후기로 만든 모델은 자료의 쓰임 조건 (연구 · 개인 용도) 때문에 저장소에 넣지 않음.

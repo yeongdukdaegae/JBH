@@ -440,6 +440,9 @@
 //                                          · EXE only (Windows · Linux X11 · Mac) · not in HTML · APK · Lite · an error without permission · on a Mac the Accessibility permission of the system is needed too
 //   jaw.copyText("text");          puts text on the clipboard (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     the clipboard text → a string variable (empty or unreadable → "" · HTML: the browser asks for permission · waits up to 10 s)
+//   jaw.readLine("name > ") as ("s");     read one line from the debug window (console) → a string variable — waits for Enter (the prompt is printed without a line break · "" prints nothing)
+//       "" when the input has ended (Ctrl+Z · end of a pipe) or there is no console · always "" on the web (HTML) · for the window: jdh build exe --console · in a terminal: jdh run
+//       other threads and the screen keep running while it waits (call it from a thread inside a game loop)
 //                                   · e.g. copy a Locmitt code to send it by messenger, then paste the code you got back
 //   jaw.textInput(1);              turns text input on (0 = off) — uses the device's own input method (Korean etc.) · on phones (HTML · APK) tapping the screen opens the keyboard
 //   jaw.inputText                  the typed text → string (incl. text being composed) · jaw.inputDone → bit (1 after Enter)

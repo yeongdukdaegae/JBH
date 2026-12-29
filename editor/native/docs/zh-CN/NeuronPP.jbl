@@ -31,6 +31,13 @@
 //       生词 (Amodei · glorp) 也可以: 首字母大写当作名字的位置，否则当作罕见词的位置
 //   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      每多写三个值就多一个分句 (最多 4 组)
 //       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            动词写 "?" → 由模型选与词相配的动词  → "The chef cooked the steak."
+//       候选 = 文字中过去式出现得足够多的动词 (不含 be · have · do 以及只作修饰语的 -ed 词) · 比起只是常见的动词 (said · got)，更选与这些词一起出现过的动词
+//       文字中该词很少时可能选出奇怪的动词 (不懂词义) · 两个生词之间会用常见动词
+//   npp.composeWords("m", "chef steak kitchen")       2 ~ 4 个词 (空格或逗号分隔 · 可以直接传入用户输入的一行)
+//       其中有动词 (ate · cooked 这样的过去式最确定 · 或 eat · bring 这样只作动词的词) 就用它，没有则像 "?" 那样选
+//       park · cook · love 这类两用的词会按两种理解各造一句，留下更合理的 · 第一个词 (不算动词) 是主语
+//       第三个词前至少加一个介词之类的词 (in the kitchen · with fries) · 造不出则 "" (词数不对时只提示一次)
 //   npp.setLinks("m", "because");                 连接分句的词 (默认由模型从 "and, but, so, because, when, while" 中选)
 //   npp.setTense("m", "present");                 "past" 过去 (默认) · "present" 现在 · "any" 由模型选择
 //   npp.setFill("m", 0.6);                        插入中间词的倾向: 0 = 简短 (Boy ate pizza.) ~ 3 = 多加 · 默认 0.6
@@ -66,5 +73,7 @@
 //       perplexity 80 · 写 3,000 句，与读过的句子相同的 0 句 (不拦截时 27 句)
 //       compose: 手写的 (动词, 词, 词) 24 组中语法正确的 20 句 · 两个分句的 6 组中 4 句
 //           从文字中自动抽取的 100 组中 65 句 — 给了不能作主语的词 (worst · quick …) 就会写出别扭的句子
+//       文字增到 4 倍 (8 万条评论 · 68.5 万句 · 1,106 万词): 学习 10 秒 · 内存 450 MB · 模型文件 26 MB · perplexity 68 · 同样的 24 组中 21 句 (2 万条的模型按同一标准为 18 句)
+//           setOrder 3: perplexity 64.5 · 文件 51 MB — compose 的结果没有明显变化
 //       也会写出没有冠词的句子 (Boy ate pizza.) — 因为读的文字 (评论) 就是这样写的 · 调高 setFill 会减少
 //       它不看意思，所以语法正确的句子也可能讲不通 (The owner talked to the problem.)

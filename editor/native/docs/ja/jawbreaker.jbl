@@ -439,6 +439,9 @@
 //                                          · EXE (Windows · Linux X11 · Mac) だけ · HTML · APK · Lite は不可 · 許可なしで呼ぶとエラー · Mac はシステム設定のアクセシビリティ権限も必要
 //   jaw.copyText("文字");          クリップボードに文字を入れる (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     クリップボードの文字 → string 変数 (なければ・読めなければ "" · HTML はブラウザーが許可を求める · 10 秒まで待つ)
+//   jaw.readLine("名前 > ") as ("s");     デバッグ窓 (コンソール) から一行を受け取る → string 変数 — Enter まで待つ (プロンプトは改行なしで表示 · "" なら表示しない)
+//       入力が終わった (Ctrl+Z · パイプの終わり) か窓がなければ "" · ウェブ (HTML) では常に "" · 窓を出すには jdh build exe --console · 端末では jdh run
+//       待っている間も他のスレッドと画面は動き続ける (ゲームループの中ではスレッドから呼ぶ)
 //                                   · 例) Locmitt のコードをコピーしてメッセンジャーで送り、受け取ったコードを貼り付ける
 //   jaw.textInput(1);              文字入力をオン (0 = オフ) — 端末の入力方式そのまま (韓国語など) · スマホ (HTML · APK) は画面を押すとキーボードが出る
 //   jaw.inputText                  打った文字 → string (変換中の文字を含む) · jaw.inputDone → bit (Enter で 1)

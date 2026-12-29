@@ -360,6 +360,10 @@ static int verbBase(const Wm *m, const char *w, char *base, size_t cap) {   /* �
     }
     return 0;
 }
+static int edOnly(const Wm *m, const char *w) {   /* 바탕꼴은 글에 없고 -ed 꼴만 나온 동사 (fixed 만 있고 fix 는 없음) 로 볼 만한가 */
+    size_t l = strlen(w); if (l < 5 || strcmp(w + l - 2, "ed") || w[l - 3] == 'e') return 0; for (size_t q = 0; q < l; q++) if (w[q] < 'a' || w[q] > 'z') return 0;
+    return vocAt(&m->v, w) >= T_NSH;
+}
 static int verbForms(const Wm *m, const char *given, unsigned short *out) {   /* 시제에 맞는 꼴 가운데 글에 나온 것 → 수 (≤ 4) */
     char *lw = lowStr(given), base[48], f[3][24], o[2][40]; int irr = verbBase(m, lw, base, sizeof base), n = 0; free(lw); if (irr) irrFind(base, f);
 #define ADD(s) do { int id_ = vocAt(&m->v, (s)); if (id_ >= T_NSH && n < 4) { int du_ = 0; for (int z_ = 0; z_ < n; z_++) du_ |= out[z_] == id_; if (!du_) out[n++] = (unsigned short)id_; } } while (0)
@@ -367,12 +371,13 @@ static int verbForms(const Wm *m, const char *given, unsigned short *out) {   /*
     int be = !strcmp(base, "be");
     if (m->tense != 1) { if (be) { ADD("was"); ADD("were"); } else if (irr) ADD(f[1]); else { int k = regForms(base, 2, o); BEST(k); } }
     if (m->tense >= 1) { if (be) { ADD("is"); ADD("are"); } else { ADD(base); if (!strcmp(base, "have")) ADD("has"); else { int k = regForms(base, 1, o); BEST(k); } } }
+    if (!n && m->tense != 1 && !irr && edOnly(m, base)) ADD(base);   /* 적은 그 과거 꼴만 글에 있음 */
 #undef ADD
 #undef BEST
     return n;
 }
 enum { SEG_KEY, SEG_LINK, SEG_END };
-typedef struct { int kind, gap, nalt; unsigned short alt[8]; char *sub; } Seg;
+typedef struct { int kind, gap, mingap, nalt; unsigned short alt[8]; char *sub; } Seg;   /* mingap = 앞에 적어도 끼울 기능어 수 (셋째 낱말 앞의 전치사) */
 typedef struct { double lp; unsigned short s[WLEN]; unsigned char kp[16]; short n, nk; } Bs;
 static double mixP(const Wm *m, const unsigned short *s, int n, unsigned y) {   /* 낱말 모델과 갈래 모델을 섞은 확률 */
     unsigned short h[4]; hist(m, s, n, h); double q = knP(&m->wm, h, m->wm.N - 1, y); if (!m->K) return q;
@@ -402,7 +407,7 @@ static int chain(const Wm *m, const Seg *sg, int nsg, Bs *best, int top) {   /* 
             for (int step = 0; step <= S->gap && cur.n; step++) {
                 nxt.n = 0;
                 for (int i = 0; i < cur.n; i++) {
-                    for (int a = 0; a < S->nalt; a++) blPush(&done, m, &cur.v[i], S->alt[a], 1);
+                    if (step >= S->mingap) for (int a = 0; a < S->nalt; a++) blPush(&done, m, &cur.v[i], S->alt[a], 1);
                     if (step < S->gap) for (int q = 0; q < m->ng; q++) { int y = m->glue[q]; if (!isPunctTok(m->v.s[y]) && !noFill(m->v.s[y])) blPush(&nxt, m, &cur.v[i], (unsigned)y, 0); }
                 }
                 blTop(&nxt); Bl t = cur; cur = nxt; nxt = t;
@@ -442,26 +447,127 @@ static void keySeg(const Wm *m, const char *w, int gap, Seg *S) {   /* 낱말 �
         }
     free(seen); if (n) S->nalt = n; else S->alt[0] = (unsigned short)sh;
 }
-static char *wCompose(Wm *m, Node *e, Env *env) {
-    int na = e->args.n - 1, nc = na / 3; char *arg[12]; if (na < 3 || na > 12 || na % 3) RT(e, "compose: 값은 모델 뒤에 (동사, 낱말, 낱말) 을 1 ~ 4 묶음 적습니다 (받은 값: %d개)", na); for (int i = 0; i < na; i++) { arg[i] = evs(e->args.v[i + 1], env); trimIn(arg[i]); if (!*arg[i]) RT(e->args.v[i + 1], "compose: %d번째 값이 비어 있습니다", i + 2); }
-    if (m->lang != L_EN) RT(e, "compose: 지금은 영어 모델에서만 됩니다 (모델 '%s' 의 말: \"%s\")", m->name, LNAME[m->lang]);
-    Bs out; int got = 0; char *res = NULL; Seg sg[20]; int ns = 0; double bestLp = -1e300;
+/* ---------- 동사 고르기: compose 의 동사 자리에 "?" · composeWords ---------- */
+#define VA 0.5     /* 흔한 동사 (said · got · took) 를 덜어 내는 세기: 점수 = 문장의 log 확률 − VA · log (그 동사가 글에 나온 몫) + VG · (동사를 봤을 때 뒤 낱말이 더 그럴듯해지는 정도) */
+#define VG 2.0
+#define VMIN 2e-5  /* 후보: 과거 꼴이 글 전체의 이 몫 넘게 (그리고 RARE 번 넘게) 나온 동사 — 드문 동사는 센 수가 적어 엉뚱한 것이 뽑힘 */
+#define VTOP 12   /* 어림으로 추린 뒤 문장을 끝까지 만들어 볼 동사 수 */
+typedef struct { unsigned short alt[4]; int n; double sc; } Vc;
+static double lg(double p) { return log(p > 1e-300 ? p : 1e-300); }
+static int byVc(const void *a, const void *b) { const Vc *x = a, *y = b; return x->sc != y->sc ? (x->sc < y->sc ? 1 : -1) : (int)x->alt[0] - (int)y->alt[0]; }
+static int pastId(const Wm *m, const char *base, int irr) {   /* 바탕꼴 → 글에 나온 과거 꼴의 번호 (없으면 −1) */
+    char f[3][24], o[2][40]; int best = -1;
+    if (irr) { if (irrFind(base, f)) best = vocAt(&m->v, !strcmp(base, "be") ? "was" : f[1]); }
+    else { int k = regForms(base, 2, o); for (int z = 0; z < k; z++) { int id = vocAt(&m->v, o[z]); if (id >= T_NSH && (best < T_NSH || m->cnt[id] > m->cnt[best])) best = id; } }
+    return best >= T_NSH ? best : -1;
+}
+static int verbCands(const Wm *m, Vc **out) {   /* 읽은 글에 과거 꼴이 RARE 번 넘게 나온 동사 (be · have · do 는 뺌) → 시제에 맞는 꼴 */
+    Vc *L = NULL; int n = 0, cap = 0; double tot = 0; for (int i = T_NSH; i < m->V; i++) tot += m->cnt[i];
+    double minc = tot * VMIN; if (minc < RARE) minc = RARE;
+    static const char *PR[] = {"i", "we", "he", "she", "they"}, *DT[] = {"the", "a", "my", "our", "some"}; unsigned short pr[5], dt[5]; int npr = 0, ndt = 0;
+    for (int i = 0; i < 5; i++) { int id = vocAt(&m->v, PR[i]); if (id >= T_NSH) pr[npr++] = (unsigned short)id; id = vocAt(&m->v, DT[i]); if (id >= T_NSH) dt[ndt++] = (unsigned short)id; }
+    for (int i = T_NSH; i < m->V; i++) {
+        const char *w = m->v.s[i]; size_t l = strlen(w); if (m->blockF[i] || m->cnt[i] < minc || l < 2 || l > 22) continue;
+        int okc = 1; for (size_t q = 0; q < l && okc; q++) okc = w[q] >= 'a' && w[q] <= 'z'; if (!okc) continue;
+        char base[48], f[3][24]; int irr = verbBase(m, w, base, sizeof base);
+        if (irr) { if (!irrFind(base, f) || strcmp(f[1], w)) continue; } else if (l < 4 || strcmp(w + l - 2, "ed") || (!strcmp(base, w) && !edOnly(m, w))) continue;
+        if (!strcmp(base, "be") || !strcmp(base, "have") || !strcmp(base, "do")) continue;
+        if (npr && ndt && m->wm.N >= 2) {   /* 꾸미는 말로 쓰이는 -ed 는 뺌 (the grilled · was disappointed · reasonably priced): 대명사 (i · we …) 뒤에 온 몫이 관사 뒤의 절반 · be 동사 뒤의 1/5 · 아무 데나 나온 몫보다 작으면 */
+            double a = 0, d = 0; for (int q = 0; q < npr; q++) a += knP(&m->wm, &pr[q], 1, (unsigned)i); for (int q = 0; q < ndt; q++) d += knP(&m->wm, &dt[q], 1, (unsigned)i);
+            static const char *BE[] = {"was", "were", "is", "are", "very"}; double bsum = 0; int nb = 0; for (int q = 0; q < 5; q++) { int id = vocAt(&m->v, BE[q]); if (id >= T_NSH) { unsigned short t = (unsigned short)id; bsum += knP(&m->wm, &t, 1, (unsigned)i); nb++; } }
+            if (a / npr < 0.5 * d / ndt || (nb && a / npr < 0.2 * bsum / nb) || a / npr < m->cnt[i] / tot) continue;
+        }
+        if (n == cap) { cap = cap ? cap * 2 : 256; L = jb_realloc(L, sizeof(Vc) * (size_t)cap); }
+        Vc *v = &L[n]; v->sc = 0; v->n = verbForms(m, strcmp(base, w) || irr ? base : w, v->alt); if (v->n) n++;
+    }
+    *out = L; return n;
+}
+static double lift(const Wm *m, const unsigned short *s, int n, int keep, unsigned y) {   /* 동사를 봤을 때 y 가 얼마나 더 그럴듯해지는지 (log 배수) — keep = 동사와 y 사이의 조각 수 (그것만 보고 낸 확률과 견줌) */
+    unsigned short h[4]; hist(m, s, n, h); int nh = m->wm.N - 1; if (keep >= nh) return 0; return lg(knP(&m->wm, h, nh, y)) - lg(knP(&m->wm, h + nh - keep, keep, y));
+}
+static int pickVerbs(const Wm *m, const Seg *A, const Seg *B, Vc *top, int want) {   /* 두 낱말에 어울리는 동사를 어림 (사이에 기능어 0 ~ 1) → 좋은 차례로 want 개까지 */
+    Vc *L; int n = verbCands(m, &L); if (!n) { free(L); return 0; }
+    double tot = 0; for (int i = T_NSH; i < m->V; i++) tot += m->cnt[i]; if (tot < 1) tot = 1;
+    for (int i = 0; i < n; i++) {
+        double best = -1e300;
+        for (int f = 0; f < L[i].n; f++) {
+            unsigned short v = L[i].alt[f], s[5] = { T_BOS, 0, v, 0, 0 }; double s1 = -1e300; unsigned short xb = A->alt[0];
+            for (int a = 0; a < A->nalt; a++) { s[1] = A->alt[a]; double p = lg(mixP(m, s, 2, v)); if (p > s1) { s1 = p; xb = A->alt[a]; } }
+            s[1] = xb; double s2 = -1e300; for (int y = 0; y < B->nalt; y++) { double p = lg(mixP(m, s, 3, B->alt[y])) + VG * lift(m, s, 3, 0, B->alt[y]); if (p > s2) s2 = p; }
+            for (int q = 0; q < m->ng; q++) {
+                int g = m->glue[q]; if (isPunctTok(m->v.s[g]) || noFill(m->v.s[g])) continue; double pg = lg(mixP(m, s, 3, (unsigned)g)) + m->fill;
+                s[3] = (unsigned short)g; for (int y = 0; y < B->nalt; y++) { double p = pg + lg(mixP(m, s, 4, B->alt[y])) + VG * lift(m, s, 4, 1, B->alt[y]); if (p > s2) s2 = p; }
+            }
+            double sc = s1 + s2 - VA * lg(m->cnt[v] / tot); if (sc > best) best = sc;
+        }
+        L[i].sc = best;
+    }
+    qsort(L, (size_t)n, sizeof(Vc), byVc); if (n > want) n = want; memcpy(top, L, sizeof(Vc) * (size_t)n); free(L); return n;
+}
+static int pickVerb(const Wm *m, char **w, int nw, unsigned short *out) {   /* 한 절 (낱말 2 ~ 3 개) 에 가장 어울리는 동사 꼴 하나 → 1 = 골랐음 */
+    Seg s[6]; int n = 0; keySeg(m, w[0], 2, &s[n++]); Seg *V = &s[n++]; memset(V, 0, sizeof *V); V->kind = SEG_KEY;
+    for (int i = 1; i < nw; i++) { keySeg(m, w[i], 2, &s[n]); if (i > 1) s[n].mingap = 1; n++; } memset(&s[n], 0, sizeof s[n]); s[n++].kind = SEG_END;
+    Vc top[VTOP]; int k = pickVerbs(m, &s[0], &s[2], top, VTOP), got = 0; double best = -1e300, tot = 0; for (int i = T_NSH; i < m->V; i++) tot += m->cnt[i]; if (tot < 1) tot = 1;
+    for (int i = 0; i < k; i++) {
+        memcpy(V->alt, top[i].alt, sizeof top[i].alt); V->nalt = top[i].n; Bs b; if (!chain(m, s, n, &b, 1) || b.nk < 2) continue;
+        unsigned short v = b.s[b.kp[1]]; double lf = b.nk > 2 ? lift(m, b.s, b.kp[2], b.kp[2] - b.kp[1] - 1, b.s[b.kp[2]]) : 0; double sc = b.lp + VG * lf - VA * lg(m->cnt[v] / tot); if (!got || sc > best) { best = sc; *out = v; got = 1; }
+    }
+    for (int g = 0; g < n; g++) free(s[g].sub); return got;
+}
+typedef struct { const char *v; char *w[3]; int nw; } Cl;   /* 한 절: 동사 ("?" = 모델이 고름) · 낱말 2 ~ 3 개 (셋째 앞에는 전치사 같은 기능어가 적어도 하나) */
+static char *composeCore(Wm *m, const Cl *cl, int nc, double *avg) {   /* avg = 조각 하나의 평균 log 확률 (여러 풀이를 견줄 때) */
+    int got = 0; char *res = NULL; Seg sg[28]; int ns = 0; double bestLp = -1e300;
     for (int ord = 0; ord < (m->free_ ? 2 : 1); ord++) {
         ns = 0; int bad = 0;
         for (int k = 0; k < nc && !bad; k++) {
-            const char *v = arg[3 * k], *a = arg[3 * k + (ord ? 2 : 1)], *b = arg[3 * k + (ord ? 1 : 2)];
+            char *w[3]; for (int i = 0; i < cl[k].nw; i++) w[i] = cl[k].w[i]; if (ord) { char *t = w[0]; w[0] = w[1]; w[1] = t; } const char *v = cl[k].v;
             if (k) { Seg *L = &sg[ns++]; memset(L, 0, sizeof *L); L->kind = SEG_LINK; for (int i = 0; i < m->nlink && L->nalt < 8; i++) { int id = vocAt(&m->v, m->link[i]); if (id >= T_NSH && !m->blockF[id]) L->alt[L->nalt++] = (unsigned short)id; } if (!L->nalt) { if (m->nlink) L->sub = jb_strdup(m->link[0]); else ns--; } }
-            keySeg(m, a, 2, &sg[ns++]);
-            Seg *V = &sg[ns++]; memset(V, 0, sizeof *V); V->kind = SEG_KEY; V->gap = 0; V->nalt = verbForms(m, v, V->alt);
-            if (!V->nalt) { bad = 1; if (!(m->told & 1)) { m->told |= 1; printf("⚠ npp.compose: 동사 '%s' 의 %s 꼴이 읽은 글에 없어 문장을 만들지 않았습니다 (어떻게 쓰이는지 모르는 동사는 지어내지 않음)\n", v, m->tense == 1 ? "현재" : m->tense ? "과거 · 현재" : "과거"); fflush(stdout); } }
-            keySeg(m, b, 2, &sg[ns++]);
+            keySeg(m, w[0], 2, &sg[ns++]);
+            Seg *V = &sg[ns++]; memset(V, 0, sizeof *V); V->kind = SEG_KEY; V->gap = 0;
+            if (!strcmp(v, "?")) { V->nalt = pickVerb(m, w, cl[k].nw, V->alt); if (!V->nalt) { bad = 1; if (!(m->told & 2)) { m->told |= 2; printf("⚠ npp.compose: 고를 동사가 없어 문장을 만들지 않았습니다 (읽은 글에 과거 꼴이 %d번 넘게 나온 동사 가운데 %s — 글을 더 읽히거나 동사를 적어 주세요)\n", RARE, m->tense == 1 ? "현재 꼴도 나온 것이 없음 · npp.setTense 를 \"past\" 로 하거나" : "쓸 만한 것이 없음"); fflush(stdout); } } }
+            else { V->nalt = verbForms(m, v, V->alt);
+                if (!V->nalt) { bad = 1; if (!(m->told & 1)) { m->told |= 1; printf("⚠ npp.compose: 동사 '%s' 의 %s 꼴이 읽은 글에 없어 문장을 만들지 않았습니다 (어떻게 쓰이는지 모르는 동사는 지어내지 않음)\n", v, m->tense == 1 ? "현재" : m->tense ? "과거 · 현재" : "과거"); fflush(stdout); } } }
+            for (int i = 1; i < cl[k].nw; i++) { keySeg(m, w[i], 2, &sg[ns]); if (i > 1) sg[ns].mingap = 1; ns++; }
         }
         if (!bad) { Seg *E = &sg[ns++]; memset(E, 0, sizeof *E); E->kind = SEG_END; Bs b; if (chain(m, sg, ns, &b, 1) && (!got || b.lp > bestLp)) {
             char *sub[WLEN] = {0}; for (int g = 0, k = 0; g < ns; g++) if (sg[g].kind == SEG_KEY || (sg[g].kind == SEG_LINK && !sg[g].nalt)) { if (k < b.nk && sg[g].sub) sub[b.kp[k] - 1] = sg[g].sub; k++; }
-            free(res); res = outText(m, b.s + 1, b.n - 2, sub); bestLp = b.lp; got = 1; out = b; } }
+            free(res); res = outText(m, b.s + 1, b.n - 2, sub); bestLp = b.lp; got = 1; if (avg) *avg = b.lp / (b.n > 1 ? b.n - 1 : 1); } }
         for (int g = 0; g < ns; g++) free(sg[g].sub);
     }
-    (void)out; for (int i = 0; i < na; i++) free(arg[i]); return res ? res : jb_strdup("");
+    return res ? res : jb_strdup("");
+}
+static char *wCompose(Wm *m, Node *e, Env *env) {
+    int na = e->args.n - 1, nc = na / 3; char *arg[12]; if (na < 3 || na > 12 || na % 3) RT(e, "compose: 값은 모델 뒤에 (동사, 낱말, 낱말) 을 1 ~ 4 묶음 적습니다 (받은 값: %d개)", na); for (int i = 0; i < na; i++) { arg[i] = evs(e->args.v[i + 1], env); trimIn(arg[i]); if (!*arg[i]) RT(e->args.v[i + 1], "compose: %d번째 값이 비어 있습니다 (동사를 모델이 고르게 하려면 \"?\")", i + 2); }
+    if (m->lang != L_EN) RT(e, "compose: 지금은 영어 모델에서만 됩니다 (모델 '%s' 의 말: \"%s\")", m->name, LNAME[m->lang]);
+    Cl cl[4]; for (int k = 0; k < nc; k++) { cl[k].v = arg[3 * k]; cl[k].w[0] = arg[3 * k + 1]; cl[k].w[1] = arg[3 * k + 2]; cl[k].nw = 2; }
+    char *res = composeCore(m, cl, nc, NULL); for (int i = 0; i < na; i++) free(arg[i]); return res;
+}
+static double verbness(const Wm *m, const char *w) {   /* 이 낱말을 동사로 볼 만한 정도 (0 = 아님) — 과거 · -ing 꼴이면 확실, 바탕꼴 · -s 꼴은 글에서 쓰인 자리로 */
+    size_t l = strlen(w); if (l < 2 || l > 22) return 0; for (size_t q = 0; q < l; q++) if (w[q] < 'a' || w[q] > 'z') return 0;   /* 큰 글자로 시작 = 이름 */
+    char base[48], f[3][24]; int irr = verbBase(m, w, base, sizeof base), pid = pastId(m, base, irr); if (pid < 0) return !irr && edOnly(m, w) ? 1e9 : 0;
+    if (strcmp(base, w)) { if (irr) { irrFind(base, f); if (!strcmp(f[1], w) || !strcmp(f[2], w) || !strcmp(w, "was") || !strcmp(w, "were")) return 1e9; } if (!strcmp(m->v.s[pid], w) || (l > 4 && !strcmp(w + l - 3, "ing"))) return 1e9; }
+    int wid = vocAt(&m->v, w); if (wid < T_NSH || m->wm.N < 2) return 0;   /* 바탕꼴 · -s 꼴 (cook · book · drinks): 글에서 주어 · to 뒤에 더 자주 왔으면 동사, 관사 뒤에 더 자주 왔으면 이름씨 */
+    static const char *PR[] = {"i", "we", "they", "you", "to", "he", "she", "it"}, *DT[] = {"the", "a", "my", "our", "some"}; double a = 0, d = 0; int na = 0, nd = 0;
+    for (int q = 0; q < 8; q++) { int id = vocAt(&m->v, PR[q]); if (id >= T_NSH) { unsigned short t = (unsigned short)id; a += knP(&m->wm, &t, 1, (unsigned)wid); na++; } }
+    for (int q = 0; q < 5; q++) { int id = vocAt(&m->v, DT[q]); if (id >= T_NSH) { unsigned short t = (unsigned short)id; d += knP(&m->wm, &t, 1, (unsigned)wid); nd++; } }
+    if (!na || !nd) return 0; a /= na; d /= nd; return a > d ? a / (d + 1e-12) : 0;
+}
+static char *wComposeWords(Wm *m, Node *e, Env *env) {   /* npp.composeWords("m", "chef, steak, kitchen") — 낱말 2 ~ 4 개 · 동사가 있으면 그것을, 없으면 어울리는 것을 골라 */
+    if (m->lang != L_EN) RT(e, "composeWords: 지금은 영어 모델에서만 됩니다 (모델 '%s' 의 말: \"%s\")", m->name, LNAME[m->lang]);
+    char *s = evs(e->args.v[1], env), *w[5]; int n = 0, comma = strchr(s, ',') != NULL;
+    for (char *p = s; *p && n < 5; ) { while (*p && (*p == ',' || (unsigned char)*p <= ' ')) p++; if (!*p) break; char *q = p; while (*q && *q != ',' && (comma || (unsigned char)*q > ' ')) q++; char *nx = *q ? q + 1 : q; *q = 0; w[n] = jb_strdup(p); trimIn(w[n]); if (*w[n]) n++; else free(w[n]); p = nx; }
+    if (n < 2 || n > 4) {   /* 사람이 친 글을 그대로 넘기는 일이 많으므로 멈추지 않고 "" (한 번만 알림) */
+        if (!(m->told & 4)) { m->told |= 4; printf("⚠ npp.composeWords: 낱말은 2 ~ 4 개입니다 — 쉼표나 빈칸으로 나눔 (받은 낱말: %d개%s) → \"\"\n", n, n == 5 ? " 넘게" : ""); fflush(stdout); }
+        for (int i = 0; i < n; i++) free(w[i]); free(s); return jb_strdup("");
+    }
+    double vn[5]; int sure = -1; for (int i = 0; i < n; i++) { vn[i] = verbness(m, w[i]); if (vn[i] >= 4.5 && (sure < 0 || vn[i] > vn[sure])) sure = i; }   /* 4.5 배 넘게 동사 자리에 왔으면 (eat · go · bring) 동사로 · 그 아래 (park · love · cook) 는 두 풀이를 견줌 */
+    char *res = NULL; double best = -1e300;
+    for (int vi = -1; vi < n; vi++) {   /* 풀이마다 문장을 만들어 견줌: 동사를 모델이 고름 (vi = −1) · 이 낱말이 동사 — 과거 · -ing 꼴이 있으면 그것만 */
+        if (sure >= 0 ? vi != sure : (vi >= 0 && vn[vi] <= 0)) continue; int rest = n - (vi >= 0); if (rest < 2 || rest > 3) continue;
+        Cl c; c.v = vi >= 0 ? w[vi] : "?"; c.nw = 0; for (int i = 0; i < n; i++) if (i != vi) c.w[c.nw++] = w[i];
+        double avg = -1e300; char *r = composeCore(m, &c, 1, &avg); if (*r && avg > best) { free(res); res = r; best = avg; } else free(r);
+    }
+    for (int i = 0; i < n; i++) free(w[i]); free(s); return res ? res : jb_strdup("");
 }
 
 /* ---------- 모델 파일 (.jbnpp) — 꼭대기 차수의 키 (차이를 가변 길이로) 와 센 수만 · 나머지는 불러올 때 다시 만듦 ---------- */
@@ -544,6 +650,7 @@ Value npp_query(Node *e, Env *env) {
     if (!strcmp(n, "write")) return v_strown(wWrite(m, NULL));
     if (!strcmp(n, "writeFrom")) { char *s = evs(e->args.v[1], env), *o = wWrite(m, s); free(s); return v_strown(o); }
     if (!strcmp(n, "compose")) return v_strown(wCompose(m, e, env));
+    if (!strcmp(n, "composeWords")) return v_strown(wComposeWords(m, e, env));
     if (!strcmp(n, "isCopy")) { char *s = evs(e->args.v[1], env); Toks T = {0}; textToks(s, &T); uint32_t h = 2166136261u; for (int i = 0; i < T.n; i++) h = hashTok(h, T.v[i], !i); int r = T.n && copyHas(m, h); toksFree(&T); free(s); return v_num(r); }
     if (!strcmp(n, "nextWords")) {
         char *s = evs(e->args.v[1], env); double k = evn(e->args.v[2], env); Toks T = {0}; textToks(s, &T); unsigned short *q = jb_alloc(sizeof(unsigned short) * (size_t)(T.n + 1)); for (int i = 0; i < T.n; i++) q[i] = (unsigned short)(i ? tokId(m, T.v[i]) : firstId(m, T.v[i]));

@@ -439,6 +439,9 @@
 //                                          · 僅限 EXE (Windows · Linux X11 · Mac) · HTML · APK · Lite 不支援 · 未獲准時呼叫會出錯 · Mac 還需要系統設定的輔助使用權限
 //   jaw.copyText("文字");          把文字放到剪貼簿 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     剪貼簿中的文字 → string 變數 (沒有或無法讀取時為 "" · HTML 由瀏覽器請求許可 · 最多等 10 秒)
+//   jaw.readLine("名字 > ") as ("s");     從偵錯視窗 (主控台) 讀一行 → string 變數 — 等到按下 Enter (提示不換行顯示 · "" 則不顯示)
+//       輸入結束 (Ctrl+Z · 管線結束) 或沒有視窗時為 "" · 網頁 (HTML) 中始終為 "" · 要顯示視窗: jdh build exe --console · 終端機中: jdh run
+//       等待期間其他執行緒和畫面繼續執行 (在遊戲迴圈裡請從執行緒中呼叫)
 //                                   · 例) 複製 Locmitt 的代碼用通訊軟體傳送, 再貼上收到的代碼
 //   jaw.textInput(1);              開啟文字輸入 (0 = 關閉) — 直接使用裝置的輸入法 (韓文等) · 手機 (HTML · APK) 點螢幕即跳出鍵盤
 //   jaw.inputText                  輸入的文字 → string (含正在組字的文字) · jaw.inputDone → bit (按 Enter 後為 1)

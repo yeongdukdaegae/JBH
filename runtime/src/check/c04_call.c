@@ -666,11 +666,11 @@ argCheck:;
         if (!rcv && i->ty != TY_STRING) EL(c->asLine, "lm.%s 의 코드는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->lm && c->asName) E(c, "Locmitt 의 %s 는 as 없이 씁니다 (as 는 receive · offer · answer 뒤에)", c->name);
-    if (IS(M_JAW, "pasteText")) {   /* jaw.pasteText() as ("s"); */
-        if (!c->asName || !c->asQ) E(c, "pasteText 는 받을 string 변수를 as (\"이름\") 으로 정합니다 (예: jaw.pasteText() as (\"s\");)");
+    if (IS(M_JAW, "pasteText") || IS(M_JAW, "readLine")) {   /* jaw.pasteText() as ("s"); · jaw.readLine("물음 > ") as ("s"); */
+        if (!c->asName || !c->asQ) E(c, "%s 는 받을 string 변수를 as (\"이름\") 으로 정합니다 (예: jaw.%s as (\"s\");)", c->name, c->name[0] == 'r' ? "readLine(\"> \")" : "pasteText()");
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
-        if (i->ty != TY_STRING) EL(c->asLine, "pasteText 는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
+        if (i->ty != TY_STRING) EL(c->asLine, "%s 는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
         c->asInfo = i;
     }
     if (isJwR) {   /* jaw.readJWST("id/항목/자료/이름"[, 형식]) as 변수; */
@@ -728,7 +728,7 @@ argCheck:;
         if (!pr && !hi && !cv && !pv && !op && i->ty != TY_STRING) EL(c->asLine, "nn.exportModel 은 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
         c->asInfo = i;
     } else if (c->nn && c->asName) E(c, "Neuron 의 %s 는 as 없이 씁니다 (as 는 predict · predictInterval · meanInterval · crossValidate · summary · optimum · importance · exportModel · history 뒤에)", c->name);
-    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !isJwR && !isJwA && !IS(M_JAW, "pasteText")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
+    if (c->asName && !IS(M_DIS, "getVar") && !IS(M_BOX, "groupizeObj") && !IS(M_KEF, "setPose") && !isCopy && !isPeer && !isWeb && !isStore && !isNn && !isLm && !isJwR && !isJwA && !IS(M_JAW, "pasteText") && !IS(M_JAW, "readLine")) E(c, "'as' 는 dis.getVar(...) · jaw.copyFileData(...) · jaw.openExFile(...) · jaw.pasteText() · jaw.readLine(...) · zer.ask · receive · get · request 뒤에서만 쓸 수 있습니다");
     if (isWeb) {   /* zer.get("주소") as ("v") · zer.request(방법, 주소, 본문, 머리) as ("v") — string = 본문 · int = 상태 · compound = [상태, 본문 (JSON 이면 값)] */
         if (!c->asName || !c->asQ) E(c, "%s 은(는) 답을 받을 변수를 as (\"이름\") 으로 정합니다 (예: zer.get(\"https://…\") as (\"v\");)", c->name);
         c->asName = jb_in(c->asName); Info *i = look(c->asName, sc, ns);

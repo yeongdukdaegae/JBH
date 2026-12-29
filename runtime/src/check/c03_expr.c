@@ -369,11 +369,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         }
         if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NPP_ID)) {   /* npp.write("모델") → string · npp.compose("모델", 동사, 낱말, 낱말 [, 동사, 낱말, 낱말 …]) */
             static const struct { const char *n; int na, ty; const char *how; } PV[] = {{"write", 1, TY_STRING, "\"모델\""}, {"writeFrom", 2, TY_STRING, "\"모델\", \"글\""}, {"compose", 4, TY_STRING, "\"모델\", \"동사\", \"낱말\", \"낱말\""},
-                {"nextWords", 3, TY_LIST, "\"모델\", \"글\", 5"}, {"isCopy", 2, TY_BIT, "\"모델\", \"글\""}, {"metric", 2, TY_FLOAT, "\"모델\", \"perplexity\""}};
-            int q = 0; while (q < 6 && strcmp(PV[q].n, e->name)) q++;
-            if (q == 6) E(e, "NeuronPP 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NPP_VAL_LIST, specList(NPP_FUNCS, "npp.", 0));
+                {"nextWords", 3, TY_LIST, "\"모델\", \"글\", 5"}, {"isCopy", 2, TY_BIT, "\"모델\", \"글\""}, {"metric", 2, TY_FLOAT, "\"모델\", \"perplexity\""}, {"composeWords", 2, TY_STRING, "\"모델\", \"낱말, 낱말, 낱말\""}};
+            int q = 0; while (q < 7 && strcmp(PV[q].n, e->name)) q++;
+            if (q == 7) E(e, "NeuronPP 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NPP_VAL_LIST, specList(NPP_FUNCS, "npp.", 0));
             int cmp = q == 2, okN = cmp ? (e->args.n >= 4 && e->args.n <= 13 && (e->args.n - 1) % 3 == 0) : e->args.n == PV[q].na;
-            if (!okN) { if (cmp) E(e, "'compose' 는 모델 뒤에 (동사, 낱말, 낱말) 을 1 ~ 4 묶음 적습니다 — npp.compose(%s) (받은 값: %d개)", PV[q].how, e->args.n); E(e, "'%s' 은(는) 값 %d개가 필요합니다 — npp.%s(%s) (받은 값: %d개)", e->name, PV[q].na, e->name, PV[q].how, e->args.n); }
+            if (!okN) { if (cmp) E(e, "'compose' 는 모델 뒤에 (동사, 낱말, 낱말) 을 1 ~ 4 묶음 적습니다 (동사 \"?\" = 모델이 고름) — npp.compose(%s) (받은 값: %d개)", PV[q].how, e->args.n); E(e, "'%s' 은(는) 값 %d개가 필요합니다 — npp.%s(%s) (받은 값: %d개)", e->name, PV[q].na, e->name, PV[q].how, e->args.n); }
             for (int i = 0; i < e->args.n; i++) { Node *a = e->args.v[i]; int pt = ex(a, sc, ns), w = PV[q].ty == TY_LIST && i == PV[q].na - 1 ? TY_INT : TY_STRING; if (!fit(a, pt, w)) E(a, "npp.%s 의 %d번째 값은 %s 입니다 — npp.%s(%s) (받은 형식: %s)", e->name, i + 1, ty_name(w), e->name, PV[q].how, tyTxt(pt, a)); }
             e->nppQ = 1; return e->ty = PV[q].ty;
         }

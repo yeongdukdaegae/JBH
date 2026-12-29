@@ -31,6 +31,13 @@
 //       生詞 (Amodei · glorp) 也可以: 首字母大寫當作名字的位置，否則當作罕見詞的位置
 //   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      每多寫三個值就多一個子句 (最多 4 組)
 //       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            動詞寫 "?" → 由模型選與詞相配的動詞  → "The chef cooked the steak."
+//       候選 = 文字中過去式出現得足夠多的動詞 (不含 be · have · do 以及只作修飾語的 -ed 詞) · 比起只是常見的動詞 (said · got)，更選與這些詞一起出現過的動詞
+//       文字中該詞很少時可能選出奇怪的動詞 (不懂詞義) · 兩個生詞之間會用常見動詞
+//   npp.composeWords("m", "chef steak kitchen")       2 ~ 4 個詞 (空格或逗號分隔 · 可以直接傳入使用者輸入的一行)
+//       其中有動詞 (ate · cooked 這樣的過去式最確定 · 或 eat · bring 這樣只作動詞的詞) 就用它，沒有則像 "?" 那樣選
+//       park · cook · love 這類兩用的詞會按兩種理解各造一句，留下更合理的 · 第一個詞 (不算動詞) 是主詞
+//       第三個詞前至少加一個介詞之類的詞 (in the kitchen · with fries) · 造不出則 "" (詞數不對時只提示一次)
 //   npp.setLinks("m", "because");                 連接子句的詞 (預設由模型從 "and, but, so, because, when, while" 中選)
 //   npp.setTense("m", "present");                 "past" 過去 (預設) · "present" 現在 · "any" 由模型選擇
 //   npp.setFill("m", 0.6);                        插入中間詞的傾向: 0 = 簡短 (Boy ate pizza.) ~ 3 = 多加 · 預設 0.6
@@ -66,5 +73,7 @@
 //       perplexity 80 · 寫 3,000 句，與讀過的句子相同的 0 句 (不攔截時 27 句)
 //       compose: 手寫的 (動詞, 詞, 詞) 24 組中語法正確的 20 句 · 兩個子句的 6 組中 4 句
 //           從文字中自動抽取的 100 組中 65 句 — 給了不能作主詞的詞 (worst · quick …) 就會寫出彆扭的句子
+//       文字增到 4 倍 (8 萬條評論 · 68.5 萬句 · 1,106 萬詞): 學習 10 秒 · 記憶體 450 MB · 模型檔 26 MB · perplexity 68 · 同樣的 24 組中 21 句 (2 萬條的模型按同一標準為 18 句)
+//           setOrder 3: perplexity 64.5 · 檔案 51 MB — compose 的結果沒有明顯變化
 //       也會寫出沒有冠詞的句子 (Boy ate pizza.) — 因為讀的文字 (評論) 就是這樣寫的 · 調高 setFill 會減少
 //       它不看意思，所以語法正確的句子也可能講不通 (The owner talked to the problem.)

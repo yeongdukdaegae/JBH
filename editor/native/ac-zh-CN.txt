@@ -173,6 +173,7 @@ jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift"
 jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · 移动光标 (屏幕像素)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · 把文字放到剪贴板
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · 剪贴板中的文字 (没有则 "")
+jawbreaker	readLine	builtin	(string.prompt="> ") as ("string 변수")	readLine("> ") as ("$0");	jawbreaker · 从调试窗口 (控制台) 读一行 — 等到按下回车 (提示原样显示 · 结束或没有窗口时为 "")
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · 打开文字输入 (手机 = 屏幕键盘)
 jawbreaker	setInput	builtin	(string.text="text")	setInput("$0");	jawbreaker · 替换输入行 · inputDone 归 0
 jawbreaker	inputText	var	string	inputText	jawbreaker · 输入的文字 (含组合中)
@@ -337,7 +338,8 @@ NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	N
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · 比这更少见的词不学
 NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · 按学到的文风写一个新句子 (不输出读过的原句 · 写不出时为 "")
 NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · 以这段文字开头的新句子
-NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 用一个动词和两个词造句 (动词形式 · 介词 · 冠词由模型选择 · 每多写三个值就多一个分句 · 最多 4 组)
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · 用一个动词和两个词造句 (动词形式 · 介词 · 冠词由模型选择 · 每多写三个值就多一个分句 · 最多 4 组 · 动词写 "?" 时由模型选合适的动词)
+NeuronPP	composeWords	func	(string.model="m", string.words="chef steak kitchen") → string	composeWords("$0m", "chef steak kitchen")	NeuronPP · 用 2 ~ 4 个词 (空格或逗号分隔) 造句 — 有动词就用它，没有则由模型选合适的动词 · 第三个词前加介词 (造不出则 "")
 NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · 这段文字后面最可能出现的词 (按概率从高到低)
 NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 这句话若原样出现在读过的文字中则为 1
 NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · 测得的值: perplexity (在留出的句子上的困惑度 · 越小越好) · known · sentences · tokens · vocab · classes

@@ -440,6 +440,9 @@
 //                                          · EXE (Windows · 리눅스 X11 · 맥) 만 · HTML · APK · Lite 는 안 됨 · 허락 없이 부르면 오류 · 맥은 시스템 설정의 손쉬운 사용 권한도 필요
 //   jaw.copyText("글자");          클립보드에 글자를 넣음 (EXE · HTML · APK)
 //   jaw.pasteText() as ("s");     클립보드의 글자 → string 변수 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음 · 10초까지 기다림)
+//   jaw.readLine("이름 > ") as ("s");     디버그 창 (콘솔) 에서 한 줄을 받음 → string 변수 — 엔터를 칠 때까지 기다림 (물음은 줄바꿈 없이 찍힘 · "" 면 안 찍음)
+//       입력이 끝났거나 (Ctrl+Z · 파이프의 끝) 창이 없으면 "" · 웹 (HTML) 에서는 늘 "" · 창을 띄우려면 jdh build exe --console · 터미널에서는 jdh run
+//       기다리는 동안 다른 스레드와 화면은 계속 돌아감 (게임 루프 안에서 부르려면 스레드에서)
 //                                   · 예) Locmitt 의 코드를 복사해 메신저로 보내고, 받은 코드를 붙여넣음
 //   jaw.textInput(1);              글자 입력 켜기 (0 = 끄기) — 기기의 입력기 그대로 (한글 등) · 휴대폰 (HTML · APK) 은 화면을 누르면 키보드가 뜸
 //   jaw.inputText                  친 글자 → string (조합 중인 글자 포함) · jaw.inputDone → bit (Enter 를 누르면 1)

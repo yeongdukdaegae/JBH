@@ -31,6 +31,13 @@
 //       처음 보는 낱말 (Amodei · glorp) 도 됨: 큰 글자로 시작하면 이름 자리, 아니면 드문 낱말 자리로 봄
 //   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      세 값씩 더 적으면 절이 이어짐 (4 묶음까지)
 //       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            동사 자리에 "?" → 낱말에 어울리는 동사를 모델이 고름  → "The chef cooked the steak."
+//       후보 = 글에 과거 꼴이 충분히 나온 동사 (be · have · do 와 꾸미는 말로만 쓰인 -ed 는 뺌) · 흔하기만 한 동사 (said · got) 보다 그 낱말과 같이 쓰인 동사를 고름
+//       글에 그 낱말이 드물면 엉뚱한 동사가 나올 수 있음 (뜻은 모름) · 처음 보는 낱말끼리는 흔한 동사가 나옴
+//   npp.composeWords("m", "chef steak kitchen")       낱말 2 ~ 4 개 (빈칸이나 쉼표로 나눔 · 사람이 친 한 줄을 그대로 넘겨도 됨)
+//       동사가 들어 있으면 (ate · cooked 처럼 과거 꼴이면 확실 · eat · bring 처럼 동사로만 쓰이는 낱말) 그것을 쓰고, 없으면 "?" 처럼 고름
+//       park · cook · love 처럼 양쪽으로 쓰이는 낱말은 두 풀이로 문장을 만들어 더 그럴듯한 쪽을 고름 · 첫 낱말 (동사를 빼고) 이 주어
+//       셋째 낱말 앞에는 전치사 같은 말이 적어도 하나 들어감 (in the kitchen · with fries) · 못 만들면 "" (낱말 수가 안 맞으면 한 번 알림)
 //   npp.setLinks("m", "because");                 절을 잇는 말 (기본 "and, but, so, because, when, while" 가운데 모델이 고름)
 //   npp.setTense("m", "present");                 "past" 과거 (기본) · "present" 현재 · "any" 모델이 고름
 //   npp.setFill("m", 0.6);                        끼우는 말을 넣으려는 정도: 0 = 짧게 (Boy ate pizza.) ~ 3 = 많이 · 기본 0.6
@@ -66,5 +73,7 @@
 //       perplexity 80 · 3,000문장을 만들어 읽은 문장과 같은 것 0개 (막지 않으면 27개)
 //       compose: 직접 적은 (동사, 낱말, 낱말) 24개에서 문법이 맞는 문장 20개 · 두 절 6개에서 4개
 //           글에서 저절로 뽑은 100개에서는 65개 — 주어가 될 수 없는 낱말 (worst · quick …) 을 주면 어색한 문장이 나옴
+//       글을 4배로 (후기 8만 개 · 문장 68.5만 개 · 낱말 1,106만 개): 배우기 10초 · 메모리 450 MB · 모델 파일 26 MB · perplexity 68 · 같은 24개에서 21개 (2만 개로 같은 잣대: 18개)
+//           setOrder 3 은 perplexity 64.5 · 파일 51 MB — compose 결과는 눈에 띄게 달라지지 않음
 //       관사가 빠진 문장 (Boy ate pizza.) 이 나오기도 함 — 읽은 글 (후기) 이 그렇게 쓰였기 때문 · setFill 을 올리면 줄어듦
 //       뜻은 보지 않으므로 문법이 맞아도 말이 안 되는 문장이 나옴 (The owner talked to the problem.)

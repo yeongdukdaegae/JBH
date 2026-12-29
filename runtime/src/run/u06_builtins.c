@@ -172,6 +172,29 @@ static int needAsync(Node *c) {
     return 1;
 }
 int rt_need_async(Node *c) { return needAsync(c); }
+static char *conLine(void) {   /* 표준 입력에서 한 줄 (줄 끝 글자는 뗌) · 입력이 없으면 "" — Windows 콘솔 창은 UTF-16 으로 읽어 한글이 깨지지 않게 */
+#ifdef JB_WASM
+    return jb_strdup("");
+#else
+#ifdef _WIN32
+    static char *acc; HANDLE h = GetStdHandle(STD_INPUT_HANDLE); DWORD md;
+    if (h && h != INVALID_HANDLE_VALUE && GetConsoleMode(h, &md)) {
+        if (!acc) acc = jb_strdup("");
+        for (;;) {
+            char *nl = strchr(acc, '\n');
+            if (nl) { *nl = 0; size_t L = strlen(acc); if (L && acc[L - 1] == '\r') acc[L - 1] = 0; char *line = jb_strdup(acc), *rest = jb_strdup(nl + 1); free(acc); acc = rest; return line; }
+            wchar_t wb[1024]; DWORD got = 0; if (!ReadConsoleW(h, wb, 1023, &got, NULL) || !got) { char *line = acc; acc = NULL; return line; }
+            if (wb[0] == 0x1A && !*acc) return jb_strdup("");   /* Ctrl+Z = 입력 끝 (콘솔에서는 글자로 들어옴) */
+            wb[got] = 0; int k = WideCharToMultiByte(CP_UTF8, 0, wb, -1, NULL, 0, NULL, NULL); char *u = jb_alloc((size_t)k + 1); WideCharToMultiByte(CP_UTF8, 0, wb, -1, u, k, NULL, NULL); u[k] = 0;
+            char *j = jb_fmt("%s%s", acc, u); free(acc); free(u); acc = j;
+        }
+    }
+#endif
+    size_t cap = 256, n = 0; char *b = jb_alloc(cap); int ch;
+    while ((ch = getc(stdin)) != EOF && ch != '\n') { if (n + 2 > cap) b = jb_realloc(b, cap *= 2); b[n++] = (char)ch; }
+    while (n && b[n - 1] == '\r') n--; b[n] = 0; return b;
+#endif
+}
 static double SLEEP_MIN = 0;
 static int doSleep(double ms, Env *env, Node *c) {
     needAsync(c);
@@ -571,6 +594,11 @@ int jaw_call(Node *c, Env *env) {
         return S_OK;
     }
     if (!strcmp(n, "clearAlert")) { extern void jb_alert_clear(void); jb_alert_clear(); return S_OK; }   /* 예약한 알림을 모두 없앰 */
+    if (!strcmp(n, "readLine")) {   /* jaw.readLine("물음 > ") as ("s"); — 디버그 창 (콘솔) 에서 한 줄 · 창이 없거나 입력이 끝났으면 "" */
+        char *q = evs(c->args.v[0], env); if (*q) { fputs(q, stdout); fflush(stdout); } free(q);
+        gil_unlock(); char *t = conLine(); gil_lock();
+        Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = v_strown(t); return S_OK;
+    }
     if (!strcmp(n, "pasteText")) {   /* jaw.pasteText() as ("s"); — 클립보드의 글자 (없거나 못 읽으면 "" · HTML 은 브라우저가 허락을 물음) */
         rt_need_async(c);
         extern char *jb_clip_get(Env *env, Node *c, int *st); int st = S_OK; char *t = jb_clip_get(env, c, &st);

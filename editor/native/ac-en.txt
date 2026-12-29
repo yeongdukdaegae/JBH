@@ -173,6 +173,7 @@ jawbreaker	compReleaseKey	builtin	(string.keys="shift")	compReleaseKey("$0shift"
 jawbreaker	moveCs	builtin	([float.posX=0, float.posY=0]) for int.ms=500 ease string.type="sin"	moveCs([$00, 0]) for 500 ease "sin";	jawbreaker · move the cursor (screen pixels)
 jawbreaker	copyText	builtin	(string.text="text")	copyText("$0text");	jawbreaker · put text on the clipboard
 jawbreaker	pasteText	builtin	() as ("string 변수")	pasteText() as ("$0");	jawbreaker · clipboard text ("" if none)
+jawbreaker	readLine	builtin	(string.prompt="> ") as ("string 변수")	readLine("> ") as ("$0");	jawbreaker · read one line from the debug window (console) — waits for Enter (the prompt is printed as it is · "" at the end or with no console)
 jawbreaker	textInput	builtin	(bit.on=1)	textInput(1);	jawbreaker · turn text input on (phones = on-screen keyboard)
 jawbreaker	setInput	builtin	(string.text="text")	setInput("$0");	jawbreaker · replace the input line · reset inputDone
 jawbreaker	inputText	var	string	inputText	jawbreaker · typed text (incl. composing)
@@ -337,7 +338,8 @@ NeuronPlus	setSize	builtin	(string.model="m", int.size=32)	setSize("$0m", 32);	N
 NeuronPlus	setMinCount	builtin	(string.model="m", int.count=5)	setMinCount("$0m", 5);	NeuronPlus · words rarer than this are not learned
 NeuronPP	write	func	(string.model="m") → string	write("$0m")	NeuronPP · one new sentence in the learned style (never one it read · "" if it cannot)
 NeuronPP	writeFrom	func	(string.model="m", string.start="text") → string	writeFrom("$0m", "My sister")	NeuronPP · a new sentence that starts with this text
-NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · a sentence from one verb and two words (the model picks the verb form, prepositions and articles · add three more values per extra clause, up to 4)
+NeuronPP	compose	func	(string.model="m", string.verb="verb", string.subject="word", string.object="word") → string	compose("$0m", "go", "Amodei", "Assembly")	NeuronPP · a sentence from one verb and two words (the model picks the verb form, prepositions and articles · add three more values per extra clause, up to 4 · write "?" as the verb and the model picks one that fits the words)
+NeuronPP	composeWords	func	(string.model="m", string.words="chef steak kitchen") → string	composeWords("$0m", "chef steak kitchen")	NeuronPP · a sentence from 2 to 4 words (split by spaces or commas) — uses the verb if one is given, otherwise the model picks a fitting verb · a preposition goes before the third word ("" if it cannot)
 NeuronPP	nextWords	func	(string.model="m", string.text="text", int.count=5) → list	nextWords("$0m", "the food was", 5)	NeuronPP · the words most likely to come next (most likely first)
 NeuronPP	isCopy	func	(string.model="m", string.text="text") → bit	isCopy("$0m", "text")	NeuronPP · 1 if this sentence is in the texts it read
 NeuronPP	metric	func	(string.model="m", string.name="perplexity") → float	metric("$0m", "perplexity")	NeuronPP · measured values: perplexity (on held-out sentences · lower is better) · known · sentences · tokens · vocab · classes
