@@ -153,7 +153,8 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onKeyDown(int code, KeyEvent e) {
-        if (code == KeyEvent.KEYCODE_BACK && web != null && web.canGoBack()) { web.goBack(); return true; }
+        /* 13 부터는 콜백만 — 누름은 여기로도 와서, 먼저 돌아가 버리면 콜백이 풀리고 뗄 때 시스템이 앱을 나가게 함 */
+        if (code == KeyEvent.KEYCODE_BACK && Build.VERSION.SDK_INT < 33 && web != null && web.canGoBack()) { web.goBack(); return true; }
         return super.onKeyDown(code, e);
     }
 

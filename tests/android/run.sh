@@ -24,7 +24,6 @@ for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo '✖ 에뮬레이터가 켜지지 않았습니다'; tail -20 emu.log; exit 1; }
 echo "Android $(adb shell getprop ro.build.version.sdk)"; sleep 15
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell wm dismiss-keyguard
-adb shell pm disable-user --user 0 com.google.android.apps.tips   # 새 기기의 소개 화면이 시험 도중에 앱 위로 뜨던 것
 bad=0; ok() { echo "✔ $1"; }; no() { echo "✖ $1"; bad=1; }
 lg() { adb logcat -d -s chromium:I | grep -o 'JBT .* \.' | sed 's/ \.$//'; }
 wt() { for i in $(seq 40); do lg | grep -q "$1" && return 0; sleep 1; done; return 1; }
