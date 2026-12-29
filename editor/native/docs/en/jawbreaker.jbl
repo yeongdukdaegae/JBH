@@ -136,7 +136,7 @@
 //   var matrix[rows, cols] call m;      a matrix of floats (indexes start at 0 · 0.11.1 — lists · strings start at 1)
 //   var public matrix[1, 4] call coord; public works too
 //   m = [1, 1, 4 | 5, 1, 4];            , = next column · | = next row (sizes must match)
-//   m[0, 3] = 4;                        one element reads and writes like a float variable
+//   m[0, 2] = 4;                        one element reads and writes like a float variable
 //   var float call x = m[1, 0];
 //   print(m);  "value %m%"              → [1, 1, 4 | 5, 1, 4]
 //   · matrix indexes start at 0 (0.11.1 · like data) — lists · compounds · strings still start at 1

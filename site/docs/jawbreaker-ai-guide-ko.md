@@ -445,7 +445,7 @@ run{
 //   var matrix[행, 열] call m;          float 만 들어가는 행렬 (번호는 0 부터 · 0.11.1 — 리스트 · 글자는 1 부터)
 //   var public matrix[1, 4] call coord; public 도 가능
 //   m = [1, 1, 4 | 5, 1, 4];            , = 다음 열 · | = 다음 행 (크기가 같아야 함)
-//   m[0, 3] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
+//   m[0, 2] = 4;                        성분 하나는 float 변수처럼 읽고 바꿈
 //   var float call x = m[1, 0];
 //   print(m);  "값 %m%"                 → [1, 1, 4 | 5, 1, 4]
 //   · 행렬 번호는 0 부터 (0.11.1 · data 와 같음) — 리스트 · compound · 글자는 그대로 1 부터

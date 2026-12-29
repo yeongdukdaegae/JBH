@@ -16,8 +16,8 @@ run {
     l[2]++; --l[1]; ++l[l[2]];
     print("inc l " + l[1] + " " + l[2] + " " + l[3]);
     var matrix[2, 2] call m;
-    m[1, 2]++; m[2, 1]--;
-    print("inc m " + m[1, 2] + " " + m[2, 1]);
+    m[0, 1]++; m[1, 0]--;
+    print("inc m " + m[0, 1] + " " + m[1, 0]);
     obj.p.Xpos++; obj.p.Xpos++; ++obj.p.Xpos;
     print("inc x " + obj.p.Xpos);
     var int call n = 0;
