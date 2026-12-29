@@ -129,7 +129,8 @@ ok(doc.ro&&!doc.img&&/Probe 0\.1\.0/.test(doc.v)&&/별칭\.move\(string, mat12\)
 // 자동완성
 const ac=await pg.evaluate(()=>{
   const at=src=>{files['main.jb']=src;openFile('main.jb');ta.value=src;ta.selectionStart=ta.selectionEnd=src.length;const r=acCompute();return r?r.items.map(i=>i.label+'|'+(i.detail||'')):[];};
-  return {mem:at('Use Probe call p;\nrun{\n    p.'),use:at('Use '),str:at('Use Probe call p;\nrun{\n    print("%p.')};});
+  return {mem:at('Use Probe call p;\nrun{\n    p.'),use:at('Use '),str:at('Use Probe call p;\nrun{\n    print("%p.'),run:at('run '),run2:at('run belongClass("a") '),run3:at('run call '),run4:at('run call mv setCore(1) ')};});
+ok(ac.run.length===5&&ac.run.some(x=>x.startsWith('belongClass|'))&&ac.run2.length===4&&ac.run3.length===0&&ac.run4.map(x=>x.split('|')[0]).join()==='belongClass,setVirtualCore','autocomplete: between run and {: '+ac.run4.join(' '));
 ok(ac.mem.includes('move|(string, mat12)')&&ac.mem.includes('px|float'),'autocomplete: alias. → commands and values');
 ok(ac.use.some(x=>x.startsWith('Probe|')),'autocomplete: Use → user library');
 ok(ac.str.some(x=>x.startsWith('p.fsize|')),'autocomplete: %alias.value% in strings');

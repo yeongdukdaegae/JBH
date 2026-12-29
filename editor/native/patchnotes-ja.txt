@@ -10,6 +10,7 @@
 - Android アプリの対象を API 36 (Android 16) に — Google Play の新しい条件 · 戻るボタンを新しい方式で処理 · ノッチの部分を空ける (Android 15 以上)
 - Git パネルでコミットすると空のフォルダに .gitkeep を入れ、フォルダも一緒に送られる · リモートを接続した後に次の操作を案内
 修正
+- run と { の間の自動補完 — belongObj · isCloned · belongClass · call · setCore · setMultiCore · setVirtualCore
 - JawBreaker Dev. のサウンド表示 — ビットレートが変わる mp3 の長さが誤って表示され、バーで移した位置がずれていた問題
 - Android アプリでゲームパッドの B が戻るボタンに変わり、アプリを抜けることがあった問題
 - 音を初めて読み込む・鳴らすときにゲームが少し (Windows で約 0.2 秒) 止まっていた問題 — サウンドデバイスを裏で開くように

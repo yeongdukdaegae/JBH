@@ -13379,6 +13379,13 @@ function acCompute(){
   if(new RegExp(`^\\s*Lib\\s+id\\s+${AC_ID}\\s+$`,'u').test(head))return R([AC_I('parent','keyword','부모 라이브러리','parent ','',{retrigger:true})],true);
   if(/\bparent\s+$/.test(head))return R([...idx.keys()].filter(i=>i!==me.lib).map(i=>AC_I(i,'module',idx.get(i).path,i)),true);
   if(/^\s*Lib\b/.test(head))return null;
+  {const m=/^\s*run\s((?:[^"{(]|"[^"]*"|\((?:[^")]|"[^"]*")*\))*)$/.exec(head);   // run 과 { 사이: 꾸밈말 (이미 쓴 것 · 같이 못 쓰는 짝은 뺌)
+  if(m&&/\s$/.test(head)){
+    if(/\bcall\s+$/.test(head))return null;
+    const has=k=>new RegExp('\\b'+k+'\\b').test(m[1].replace(/\([^)]*\)/g,' '));
+    return R([['belongClass','("id", …)','belongClass("${1}") ','클래스의 부품 run — jaw.runClass · hookClass 로 돎'],['call','이름','call ','run 에 이름을 붙임'],['setCore','(n)','setCore(${1}) ','n 번 코어에서 실행 (Lite 는 문법만)'],['setMultiCore','([a, b])','setMultiCore([${1}]) ','고른 코어들에서 실행 (Lite 는 문법만)'],['setVirtualCore','(k)','setVirtualCore(${1}) ','가상 코어 k 에 등록 (Lite 는 문법만)']]
+      .filter(([k])=>!has(k)&&!(k==='setCore'&&has('setMultiCore'))&&!(k==='setMultiCore'&&has('setCore'))).map(([k,d,i,t])=>AC_I(k,'keyword',d,i,t)),true);
+  }}
   // var …
   if(/\bvar\s+$/.test(head))return R([AC_I('public','keyword','프로젝트 전체 공유','public ','',{retrigger:true}),...acTypes(true)],true);
   if(/\bvar\s+public\s+$/.test(head))return R(acTypes(true),true);

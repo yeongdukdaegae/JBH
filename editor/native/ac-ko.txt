@@ -853,3 +853,10 @@ Canvas	TouchedObj	var	string	TouchedObj	Canvas · 마우스 (터치) 아래 오�
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 지금 고른 입력칸 id
 Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · 장면 칸 (PIP) — 다른 장면을 2D 화면 칸 안에 그림 (계속 돎 · 입력 받음)
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · 장면 칸 끄기
+@run	belongObj	keyword	(string.id="id")	belongObj("$0") 	이 run 하나만 오브젝트에 귀속 — 그 id 오브젝트가 생길 때마다 실행 · 안의 "&" = 그 오브젝트
+@run	isCloned	keyword		isCloned 	cloneObj 로 만든 복제본에서만 돎
+@run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	클래스의 부품 run — jaw.runClass · hookClass 로 돎
+@run	call	keyword	이름	call 	run 에 이름을 붙임 (breakRun · freezeRun · runState 로 고름)
+@run	setCore	keyword	(int.n)	setCore($0) 	n 번 코어에서 실행
+@run	setMultiCore	keyword	([int.a, int.b, …])	setMultiCore([$0]) 	고른 코어들에서만 실행
+@run	setVirtualCore	keyword	(int.k)	setVirtualCore($0) 	가상 코어 k 에 등록 (jaw.setCoreShare 의 몫)

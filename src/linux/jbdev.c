@@ -1062,6 +1062,10 @@ static void acScanDoc(void) {   /* 지금 파일: var … call 이름 · func �
     NACD = 0; ACDN = 0;
     static const char *TYPES[] = { "int", "float", "string", "bit", "list", "compound", "matrix", "data", NULL };
     for (int i = 0; TYPES[i]; i++) ACD[NACD++] = (AcItem){ "@type", TYPES[i], "type", "", "", "형식" };
+    static const char *TOPS[][3] = {   /* 블록 밖 줄 처음 — @top = .jb · @topl = .jbl */
+        { "@top", "Use", "Use $0" }, { "@top", "var", "var $0" }, { "@top", "var public", "var public $0" }, { "@top", "run", "run{\\n    $0\\n}" }, { "@top", "func", "func $0(){\\n    \\n}" }, { "@top", "Type", "Type $0{\\n    var \\n}" },
+        { "@topl", "Lib", "Lib id $0;" }, { "@topl", "Use", "Use $0" }, { "@topl", "var", "var $0" }, { "@topl", "var public", "var public $0" }, { "@topl", "func", "func $0(){\\n    \\n}" }, { "@topl", "Type", "Type $0{\\n    var \\n}" } };
+    for (size_t i = 0; i < sizeof TOPS / sizeof *TOPS; i++) ACD[NACD++] = (AcItem){ TOPS[i][0], TOPS[i][1], "snippet", "", TOPS[i][2], "" };
     ACD[NACD++] = (AcItem){ "@typeP", "public", "keyword", "", "public ", "여러 파일이 같이 쓰는 변수" };
     size_t n = blen(); char *t = xmalloc(n + 1); for (size_t i = 0; i < n; i++) t[i] = bat(i); t[n] = 0;
     for (char *ln = t; ln && *ln && NACD < 590; ) {
@@ -1082,11 +1086,38 @@ static int acAlias(const char *al, size_t an, char *lib, size_t ln) {   /* Use �
     }
     return 0;
 }
+/* run 과 { 사이 (꾸밈말 자리): 1 = 꾸밈말 목록 (@run) · 2 = run call 뒤 (이름을 지음) · 0 = 아님 (괄호 · 문자열 안 · { 뒤) · 이미 쓴 꾸밈말은 RUNHAS 에 */
+static char RUNHAS[260];
+static int acRunCtx(const char *p) {
+    while (*p == ' ' || *p == '\t') p++;
+    if (strncmp(p, "run", 3) || (p[3] != ' ' && p[3] != '\t')) return 0;
+    int str = 0, d = 0, o = 0; char last = 0;
+    for (p += 3; *p && o < 250; p++) {
+        if (str) { if (*p == '"') str = 0; continue; }
+        if (*p == '"') { str = 1; last = '"'; continue; }
+        if (*p == '{' || (*p == '/' && (p[1] == '/' || p[1] == '*'))) return 0;
+        if (*p == '(') d++; else if (*p == ')') d--;
+        else if (!d) RUNHAS[o++] = *p;
+        if (*p == ')') RUNHAS[o++] = ' ';
+        last = *p;
+    }
+    RUNHAS[o] = 0; if (str || d || (last != ' ' && last != '\t')) return 0;
+    while (o && (RUNHAS[o - 1] == ' ' || RUNHAS[o - 1] == '\t')) o--;
+    return o >= 4 && !strncmp(RUNHAS + o - 4, "call", 4) && (o == 4 || !isId((unsigned char)RUNHAS[o - 5])) ? 2 : 1;
+}
+static int acRunHas(const char *k) { size_t n = strlen(k); for (const char *q = RUNHAS; (q = strstr(q, k)); q += n) if ((q == RUNHAS || !isId((unsigned char)q[-1])) && !isId((unsigned char)q[n])) return 1; return 0; }
+static int acRunOk(const char *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
+    static const char *X[][2] = {{"belongObj", "belongClass"}, {"isCloned", "belongClass"}, {"setCore", "setMultiCore"}};
+    if (acRunHas(k)) return 0;
+    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!strcmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    return 1;
+}
 static int acWant(const AcItem *a) {
     const char *l = a->lib;
     if (!strcmp(ACLIB, "*")) return !strcmp(l, "jawbreaker") || !strcmp(l, "@stmt") || !strcmp(l, "@dyn");
     if (!strcmp(ACLIB, "@expr")) return !strcmp(l, "jawbreaker") || !strcmp(l, "@dyn");
     if (!strcmp(ACLIB, "@type")) return !strcmp(l, "@type") || !strcmp(l, "@typeP");
+    if (!strcmp(ACLIB, "@run")) return !strcmp(l, "@run") && acRunOk(a->label);
     return !strcmp(l, ACLIB);
 }
 static int acCmp(const void *x, const void *y) {
@@ -1117,7 +1148,11 @@ static void acRefresh(void) {
     if (!NACSH) { acClose(); return; }
     ACSEL = 0; ACTOP = 0; acStatus(); redrawEditor(); acPaint();
 }
-static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목록을 엶 (열렸으면 1) */
+static int acTop(void) {   /* 커서가 블록 밖인지 */
+    int d = 0, s = 0; for (size_t i = 0; i < CUR; i++) { char c = bat(i); if (s) { if (c == '\\') i++; else if (c == '"' || c == '\n') s = 0; continue; } if (c == '"') s = 1; else if (c == '/' && bat(i + 1) == '/') { while (i < CUR && bat(i) != '\n') i++; } else if (c == '{') d++; else if (c == '}' && d) d--; }
+    return !d;
+}
+static int acOpen(int manual) {   /* manual 2 = 띄어쓰기를 친 뒤 (run ␣ · Use ␣ · var ␣ 에서만) · 커서 앞 낱말 · 문맥을 보고 목록을 엶 (열렸으면 1) */
     if (CURD < 0) return 0;
     acLoad(); size_t ws = CUR; while (ws > 0 && isId((unsigned char)bat(ws - 1))) ws--;
     int l = lineOf(CUR); size_t ls = B.ls[l];
@@ -1131,8 +1166,10 @@ static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목�
         if (!acAlias(al, an, lib, sizeof lib)) { if (!strcmp(al, "jaw") || !strcmp(al, "jawbreaker")) snprintf(lib, sizeof lib, "jawbreaker"); else return 0; }
     } else {
         char before[128]; size_t k = 0; for (size_t i = ls; i < ws && k < 127; i++) before[k++] = bat(i); before[k] = 0;
+        int rc = acRunCtx(before); if (rc == 2) return 0;
         char *b = before; while (*b == ' ' || *b == '\t') b++; size_t bl = strlen(b); while (bl && (b[bl - 1] == ' ' || b[bl - 1] == '\t')) b[--bl] = 0;
-        if (!*b) snprintf(lib, sizeof lib, "*");
+        if (rc) snprintf(lib, sizeof lib, "@run");
+        else if (!*b) { const char *dp = DOCS[CURD].path; size_t dl = strlen(dp); int isLib = dl > 4 && !strcasecmp(dp + dl - 4, ".jbl"); snprintf(lib, sizeof lib, "%s", !acTop() ? "*" : isLib ? "@topl" : "@top"); }
         else if (!strcmp(b, "Use") || !strcmp(b, "use")) snprintf(lib, sizeof lib, "@lib");
         else if (!strcmp(b, "var") || !strcmp(b, "var public")) snprintf(lib, sizeof lib, "@type");
         else if (b[bl - 1] == '"' || strchr(b, '/') == b + bl - 1) return 0;
@@ -1140,7 +1177,9 @@ static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목�
         /* 문자열 · 주석 안이면 열지 않음 */
         int q = 0; for (size_t i = 0; i < bl; i++) { if (b[i] == '"') q = !q; if (!q && b[i] == '/' && b[i + 1] == '/') return 0; } if (q) return 0;
     }
-    acScanDoc(); snprintf(ACLIB, sizeof ACLIB, "%s", lib); ACSTART = ws; ACON = 1;
+    if (manual == 2 && strcmp(lib, "@run") && strcmp(lib, "@lib") && strcmp(lib, "@type")) return 0;
+    acScanDoc();
+    snprintf(ACLIB, sizeof ACLIB, "%s", lib); ACSTART = ws; ACON = 1;
     char pre[128]; acPrefix(pre, sizeof pre); acFill(pre);
     if (!NACSH) { ACON = 0; return 0; }
     ACSEL = 0; ACTOP = 0; acStatus(); drawStatus(); acPaint(); return 1;
@@ -1644,8 +1683,9 @@ static void key(KeySym ks, unsigned st, const char *txt, int tn) {
     key2(ks, st, txt, tn);
     if (!ctrl && tn > 0 && (unsigned char)txt[0] >= 0x20) {   /* 친 뒤: 낱말 글자 · 점이면 목록 · 아니면 닫음 */
         int idc = isId((unsigned char)txt[0]);
-        if (ACON && idc) acRefresh(); else if (ACON) { acClose(); if (txt[0] == '.') acOpen(0); }
+        if (ACON && idc) acRefresh(); else if (ACON) { acClose(); if (txt[0] == '.') acOpen(0); else if (txt[0] == ' ') acOpen(2); }
         else if (idc || txt[0] == '.') acOpen(0);
+        else if (txt[0] == ' ') acOpen(2);
     }
 }
 static void key2(KeySym ks, unsigned st, const char *txt, int tn) {

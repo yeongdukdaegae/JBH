@@ -2087,7 +2087,7 @@ static void acLoad0(void) {
     {   /* 앞에 따라 나오는 것: var 뒤 = 형식 · Use 이름 / var 형식 뒤 = call */
         static const wchar_t *TY[8][2] = {{L"int", L"int "}, {L"float", L"float "}, {L"string", L"string "}, {L"bit", L"bit "}, {L"list", L"list "}, {L"compound", L"compound "}, {L"data", L"data "}, {L"matrix", L"matrix[$0] "}};
         static const wchar_t *TOP[][4] = {   /* 블록 밖 줄 처음 (Lite 의 TOP_SNIPS) — @top = .jb · @topl = .jbl */
-            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
+            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"func", L"func $0(){\n    \n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
             {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}, {L"@topl", L"Type", L"Type $0{\n    var \n}", L""}};
         int ntop = (int)(sizeof TOP / sizeof *TOP);
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 10 + ntop));
@@ -2261,12 +2261,39 @@ static int aliasLib(const wchar_t *alias, int an, wchar_t *lib) {
     free(t); return found;
 }
 static int acHasLib(const wchar_t *lib) { for (int i = 0; i < NACI; i++) if (!wcscmp(ACI[i].lib, lib)) return 1; return 0; }
+/* run 과 { 사이 (꾸밈말 자리): 1 = 꾸밈말 목록 (@run) · 2 = run call 뒤 (이름을 지음) · 0 = 아님 (괄호 · 문자열 안 · { 뒤) · 이미 쓴 꾸밈말은 RUNHAS 에 */
+static wchar_t RUNHAS[260];
+static int acRunCtx(const wchar_t *p) {
+    while (*p == ' ' || *p == '\t') p++;
+    if (wcsncmp(p, L"run", 3) || (p[3] != ' ' && p[3] != '\t')) return 0;
+    int str = 0, d = 0, o = 0; wchar_t last = 0;
+    for (p += 3; *p && o < 250; p++) {
+        if (str) { if (*p == '"') str = 0; continue; }
+        if (*p == '"') { str = 1; last = '"'; continue; }
+        if (*p == '{' || (*p == '/' && (p[1] == '/' || p[1] == '*'))) return 0;
+        if (*p == '(') d++; else if (*p == ')') d--;
+        else if (!d) RUNHAS[o++] = *p;
+        if (*p == ')') RUNHAS[o++] = ' ';
+        last = *p;
+    }
+    RUNHAS[o] = 0; if (str || d || (last != ' ' && last != '\t')) return 0;
+    while (o && (RUNHAS[o - 1] == ' ' || RUNHAS[o - 1] == '\t')) o--;
+    return o >= 4 && !wcsncmp(RUNHAS + o - 4, L"call", 4) && (o == 4 || !acIsW(RUNHAS[o - 5])) ? 2 : 1;
+}
+static int acRunHas(const wchar_t *k) { size_t n = wcslen(k); for (const wchar_t *q = RUNHAS; (q = wcsstr(q, k)); q += n) if ((q == RUNHAS || !acIsW(q[-1])) && !acIsW(q[n])) return 1; return 0; }
+static int acRunOk(const wchar_t *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
+    static const wchar_t *X[][2] = {{L"belongObj", L"belongClass"}, {L"isCloned", L"belongClass"}, {L"setCore", L"setMultiCore"}};
+    if (acRunHas(k)) return 0;
+    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!wcscmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    return 1;
+}
 static int acWant(const AcItem *a) {
     const wchar_t *l = a->lib;
     if (!wcscmp(acLib, L"*")) return !wcscmp(l, L"jawbreaker") || !wcscmp(l, L"@stmt") || !wcscmp(l, L"@dyn");
     if (!wcscmp(acLib, L"@expr")) return !wcscmp(l, L"jawbreaker") || !wcscmp(l, L"@dyn");   /* @expr = 줄 가운데 (식) — 문장 (if · var · Use …) 은 빼고 */
     if (!wcscmp(acLib, L"@type")) return !wcscmp(l, L"@type") || !wcscmp(l, L"@typeP");   /* var ␣ = public + 형식 · var public ␣ = 형식만 (@typeO) */
     if (!wcscmp(acLib, L"@typeO")) return !wcscmp(l, L"@type");
+    if (!wcscmp(acLib, L"@run")) return !wcscmp(l, L"@run") && acRunOk(a->label);
     return !wcscmp(l, acLib);
 }
 static int acRowCmp(const void *x, const void *y) {
@@ -2307,7 +2334,7 @@ static void acRefilter(void) {
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     if (cr.cpMax < acStart) { acClose(); return; }
     int L; wchar_t *w = editTextRE(&L); wchar_t pre[128] = L""; int n = cr.cpMax - acStart;
-    if (!n && !(acStart > 0 && acStart <= L && w[acStart - 1] == L'.') && wcscmp(acLib, L"@lib") && wcsncmp(acLib, L"@type", 5) && wcscmp(acLib, L"@call")) { free(w); acClose(); return; }   /* 친 글자를 다 지움 = 닫음 (전에는 모든 이름이 나옴) · 점 뒤 · Use ␣ · var ␣ 는 그대로 */
+    if (!n && !(acStart > 0 && acStart <= L && w[acStart - 1] == L'.') && wcscmp(acLib, L"@lib") && wcsncmp(acLib, L"@type", 5) && wcscmp(acLib, L"@call") && wcscmp(acLib, L"@run")) { free(w); acClose(); return; }   /* 친 글자를 다 지움 = 닫음 (전에는 모든 이름이 나옴) · 점 뒤 · Use ␣ · var ␣ 는 그대로 */
     int okp = n >= 0 && n < 127; if (okp) { wcsncpy(pre, w + acStart, n); pre[n] = 0; for (int i = 0; i < n; i++) if (!(iswalnum(pre[i]) || pre[i] == L'_' || pre[i] == L' ')) okp = 0; }
     free(w);
     if (!okp) { acClose(); return; }
@@ -2347,6 +2374,7 @@ static void acCtx(const wchar_t *w, int ls, int s, wchar_t *lib) {
     const wchar_t *q = pre; acSp(&q);
     if (!*q) { wcscpy(lib, L"*"); return; }
     if (*q == L'}') { q++; acSp(&q); if (!*q) { wcscpy(lib, L"*"); return; } }   /* } else … */
+    { int rc = acRunCtx(q); if (rc) { wcscpy(lib, rc == 1 ? L"@run" : L""); return; } }   /* run ␣ = belongObj · isCloned · belongClass · call · setCore … */
     const wchar_t *k = q; int kl = acWord(&q);
     if ((kl == 3 && !_wcsnicmp(k, L"Use", 3) && (k[0] == L'U' || k[0] == L'u') && k[1] == L's' && k[2] == L'e') || (kl == 3 && !wcsncmp(k, L"var", 3))) {
         int isUse = k[0] != L'v', pub = 0; if (!acSp(&q)) { wcscpy(lib, L"@expr"); return; }
@@ -2418,7 +2446,7 @@ static void acAfterChar(wchar_t ch) {
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
         if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
             int inStr = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') return; if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; } if (inStr) return;
-            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
+            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call") || !wcscmp(lib, L"@run")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
         if (wasOpen) acRefilter();
         return;
     }
@@ -5443,7 +5471,12 @@ static void selftestNext(void) {
               L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);
               for (const wchar_t *k = L"x = i"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
               stPump(150); int nst = 0; if (acOpen()) for (int i = 0; i < nAcShown; i++) nst += !wcscmp(acAt(acShown[i])->lib, L"@stmt"); acClose();
-              logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst); }
+              logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst);
+              int nr[2] = {0, 0}; static const wchar_t *RT[2] = {L"run ", L"run belongObj(\"a\") "};   /* run 뒤 = 꾸밈말 7 개 · belongObj 를 쓴 뒤 = isCloned 등 5 개 */
+              for (int r = 0; r < 2; r++) {
+                  L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)RT[r]); stPump(30);
+                  PostMessageW(hEdit, WM_CHAR, L' ', 1); stPump(210); nr[r] = acOpen() ? nAcShown : 0; acClose(); }
+              logLine(L"[selftest] ac run=%d after=%d", nr[0], nr[1]); }
           {   /* 소문자 use · 대소문자가 다른 라이브러리 (use objector) 도 별칭. 목록 · 파일 변수 (종류 var) · 블록 밖 = run */
               SetWindowTextW(hEdit, L"use objector call oje;\rvar int call myScore = 0;\rrun{\r    \r}"); stPump(30);
               int L5; wchar_t *w5 = editTextRE(&L5); wchar_t *hit = wcsstr(w5, L"run{\r    "); int p5 = hit ? (int)(hit - w5) + 9 : L5; free(w5);

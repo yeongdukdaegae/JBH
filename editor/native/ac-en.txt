@@ -853,3 +853,10 @@ Canvas	TouchedObj	var	string	TouchedObj	Canvas · id of the object under the mou
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · id of the focused input box
 Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · scene box (PIP) — draws another scene inside a box on the 2D screen (keeps running · takes input)
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · turn a scene box off
+@run	belongObj	keyword	(string.id="id")	belongObj("$0") 	bind only this run to an object — runs each time that object is created · "&" inside = the object
+@run	isCloned	keyword		isCloned 	runs only in clones made with cloneObj
+@run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	part of a class — started with jaw.runClass · hookClass
+@run	call	keyword	name	call 	name the run (for breakRun · freezeRun · runState)
+@run	setCore	keyword	(int.n)	setCore($0) 	run on core n
+@run	setMultiCore	keyword	([int.a, int.b, …])	setMultiCore([$0]) 	run only on the chosen cores
+@run	setVirtualCore	keyword	(int.k)	setVirtualCore($0) 	register on virtual core k (share set by jaw.setCoreShare)

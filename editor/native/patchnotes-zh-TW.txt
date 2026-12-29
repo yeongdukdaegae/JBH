@@ -10,6 +10,7 @@
 - Android 應用程式以 API 36 (Android 16) 為目標 — Google Play 的新要求 · 以新方式處理返回鍵 · 避開瀏海區域 (Android 15 及以上)
 - 在 Git 面板提交時會在空資料夾放入 .gitkeep，資料夾也會一起上傳 · 連接遠端儲存庫後會提示下一步
 修復
+- run 與 { 之間的自動完成 — belongObj · isCloned · belongClass · call · setCore · setMultiCore · setVirtualCore
 - JawBreaker Dev. 聲音預覽 — 可變位元率 mp3 的長度顯示錯誤、拖動進度列後位置不對的問題
 - Android 應用程式中手把的 B 鍵可能變成返回鍵而離開應用程式的問題
 - 第一次匯入或播放聲音時遊戲短暫卡住 (Windows 上約 0.2 秒) 的問題 — 現在在背景開啟聲音裝置

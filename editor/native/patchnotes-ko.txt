@@ -10,6 +10,7 @@
 - Android 앱이 API 36 (Android 16) 을 대상으로 함 — Google Play 의 새 조건 · 뒤로 단추를 새 방식으로 처리 · 노치 자리를 비움 (Android 15 이상)
 - Git 창에서 커밋하면 빈 폴더에 .gitkeep 을 넣어 폴더도 함께 올라감 · 원격 저장소를 연결한 뒤 다음에 할 일을 알려 줌
 고침
+- run 과 { 사이의 자동완성 — belongObj · isCloned · belongClass · call · setCore · setMultiCore · setVirtualCore
 - JawBreaker Dev. 소리 보기 — 비트레이트가 바뀌는 mp3 의 길이가 틀리게 나오고 막대로 옮긴 자리가 어긋나던 문제
 - Android 앱에서 게임패드의 B 가 뒤로 단추로 바뀌어 앱을 나갈 수 있던 문제
 - 소리를 처음 불러오거나 틀 때 게임이 잠깐 (Windows 에서 0.2 초쯤) 멈추던 문제 — 소리 장치를 뒤에서 엶

@@ -853,3 +853,10 @@ Canvas	TouchedObj	var	string	TouchedObj	Canvas · マウス (タッチ) の下�
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 今選択している入力欄の id
 Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · シーン枠 (PIP) — 別のシーンを 2D 画面の枠に描く (動き続け · 入力を受ける)
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · シーン枠を消す
+@run	belongObj	keyword	(string.id="id")	belongObj("$0") 	この run だけをオブジェクトに帰属 — その id のオブジェクトができるたびに実行 · 中の "&" = そのオブジェクト
+@run	isCloned	keyword		isCloned 	cloneObj で作った複製だけで動く
+@run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	クラスの部品の run — jaw.runClass · hookClass で動く
+@run	call	keyword	名前	call 	run に名前を付ける (breakRun · freezeRun · runState で選ぶ)
+@run	setCore	keyword	(int.n)	setCore($0) 	n 番のコアで実行
+@run	setMultiCore	keyword	([int.a, int.b, …])	setMultiCore([$0]) 	選んだコアだけで実行
+@run	setVirtualCore	keyword	(int.k)	setVirtualCore($0) 	仮想コア k に登録 (jaw.setCoreShare の割り当て)
