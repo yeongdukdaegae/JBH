@@ -110,7 +110,7 @@ static int ttcPickKR(unsigned char *d) {
     }
     return best;
 }
-#if defined(__linux__) && !defined(JB_WASM)
+#if defined(__linux__) && !defined(JB_WASM) && !defined(JB_CONSOLE)
 #include <dlfcn.h>
 /* fontconfig (dlopen · 없으면 건너뜀): 이 PC 에 깔린 한글 글꼴 (굵게) — 배포판마다 다른 경로 대신 */
 static int fcKorean(char *out, size_t cap, int *idx) {
@@ -145,6 +145,9 @@ static void loadDefault(void) {
 #ifdef JB_WASM
     defF.ok = 1; defF.web = 1; return;   /* 브라우저 글꼴 (웹 판과 같은 600 굵기 · system-ui … Noto Sans KR) */
 #endif
+#ifdef JB_CONSOLE
+    { size_t n = 0; const unsigned char *b = jbp_font(&n); if (b && n && fontFromBytes(&defF, b, n, stbtt_GetNumberOfFonts(b) > 1 ? ttcPickKR(b) : 0, 0)) return; }   /* 콘솔에 든 글꼴 */
+#endif
     const char *envp = getenv("JB_FONT");
     char exe[1024]; snprintf(exe, sizeof exe, "%s/fonts/default.ttf", JB_EXE_DIR);
     const char *cands[] = {envp, exe,
@@ -154,7 +157,7 @@ static void loadDefault(void) {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", NULL};
     int nc = (int)(sizeof cands / sizeof *cands);
     for (int i = 0; i < nc; i++) {
-#if defined(__linux__) && !defined(JB_WASM)
+#if defined(__linux__) && !defined(JB_WASM) && !defined(JB_CONSOLE)
         if (i == nc - 2) {   /* 알려진 한글 글꼴이 없으면 DejaVu (한글 없음) 전에 fontconfig 가 고른 글꼴 — 한글 글자가 실제로 있을 때만 */
             char fp[1024]; int fi = 0;
             if (fcKorean(fp, sizeof fp, &fi)) { size_t len; unsigned char *b = readFile(fp, &len);

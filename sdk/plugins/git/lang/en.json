@@ -33,6 +33,8 @@
  "WAITLOGIN": "Waiting — check the sign-in window",
  "CANCEL": "Cancel",
  "CANCELED": "Cancelled",
+ "REMOTEOK": "Connected — now upload with Push",
+ "PUSHFIRST": "Commit first, then Push",
  "PUSHED": "Pushed — branch %s",
  "PUSHEDLEFT": "Pushed to %s · %d not committed",
  "PUSHNONE": "Nothing new to push — %s",

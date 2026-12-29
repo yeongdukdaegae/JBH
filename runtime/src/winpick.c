@@ -206,6 +206,9 @@ static const char *sysLangStr(void) {
     return l;
 }
 void jb_sys_lang(char *out, int n) {   /* jaw.Lang: LC_ALL · LC_MESSAGES · LANG 그대로 (맥은 없으면 시스템 설정) */
+#ifdef JB_CONSOLE
+    jbp_lang(out, (size_t)n); return;
+#endif
     snprintf(out, (size_t)n, "%s", sysLangStr());
 }
 const char *jb_win_ui_lang(void) {   /* LANG (ko_KR.UTF-8 …) → ko · ja · zh-CN · zh-TW · en */

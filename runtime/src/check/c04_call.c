@@ -31,6 +31,11 @@ static void walkLabels(NodeList *l) {
 }
 static struct { const char *name; int line; } labelSeen[512]; static int nLabelSeen; static Module *labelSeenMod;
 
+/* cloneObj 의 새 id 안의 %count%: count 라는 변수가 없으면 글자 그대로 두고 실행할 때 번호로 바꿈 */
+static void countLit(Node *e, InfoMap **sc, int ns) {
+    if (e->k == N_BIN && e->op == '+') { countLit(e->a, sc, ns); countLit(e->b, sc, ns); return; }
+    if (e->k == N_ID && !strcmp(e->name, "count") && !look(e->name, sc, ns)) { e->k = N_STR; e->str = jb_strdup("%count%"); e->lit = 0; }
+}
 static int caCmd(const char *n) { return !strcmp(n, "setObjHue") || !strcmp(n, "setObjSat") || !strcmp(n, "setObjBright"); }
 static void vidMode(Node *m) {   /* setVideoPlayer 의 마지막 값 */
     if (m->k == N_STR && strcmp(m->str, "hold") && strcmp(m->str, "off") && strcmp(m->str, "loop")) E(m, "끝났을 때는 \"hold\" (마지막 장면에서 멈춤) · \"off\" (사라짐) · \"loop\" (반복) 입니다 (받은 값: \"%s\")", m->str);
@@ -402,9 +407,11 @@ argCheck:;
         if (e->k == N_NUM && !(e->num >= 0 && e->num <= 6 && e->num == (int)e->num)) E(e, "%s 의 이징 종류는 0 ~ 6 입니다 (0 이징 없음 · 1 ease in-out · 2 ease in · 3 ease out · 4 sin in-out · 5 sin in · 6 sin out — 받은 값: %s)", c->name, e->raw);
     }
     if (T_ == M_DIS && !strcmp(c->name, "setGphCont") && c->args.n == 2) np = 2;
+    if (T_ == M_DIS && !strcmp(c->name, "cloneObj")) { if (c->args.n < 1 || c->args.n > 2) E(c, "cloneObj 는 (\"원본\") 또는 (\"원본\", \"새 id\") 로 씁니다 (받은 값: %d개)", c->args.n); if (c->args.n == 1) np = 1; else countLit(c->args.v[1], sc, ns); }   /* 새 id 는 빼도 됨 (원본.1 …) · "이름.%count%" = 복제 번호 */
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setBoneIK")) { if (c->args.n == 2) np = 2; else { if (c->args.n == 4) { np = 4; params[3] = TY_INT; } Node *t = c->args.n > 2 ? c->args.v[2] : NULL; if (t && t->k == N_MAT) params[2] = TY_MAT13; else if (t && t->k == N_STR) params[2] = TY_STRING; else if (t && t->k == N_NUM) E(t, "setBoneIK 의 셋째 값은 자리 [x, y, z] 또는 따라갈 오브젝트의 \"id\" 입니다"); } }   /* 두 값 = 그만 · 넷째 = 뼈 수 */
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setIKBend") && c->args.n == 2) np = 2;
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setFootIK") && c->args.n == 1) np = 1;
+    if (T_ == M_JAW && !strcmp(c->name, "padRumble") && c->args.n < 2) np = 1;   /* 번호를 안 적으면 첫째 패드 */
     if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
         int n = c->args.n;

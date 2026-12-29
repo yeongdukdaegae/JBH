@@ -33,6 +33,8 @@
  "WAITLOGIN": "기다리는 중 — 로그인 창 · 브라우저 확인",
  "CANCEL": "취소",
  "CANCELED": "취소했습니다",
+ "REMOTEOK": "연결했습니다 — 이제 Push로 올립니다",
+ "PUSHFIRST": "먼저 커밋한 뒤 Push 합니다",
  "PUSHED": "올렸습니다 — %s 브랜치",
  "PUSHEDLEFT": "%s 에 올림 · 커밋 안 한 파일 %d개",
  "PUSHNONE": "새로 올릴 것이 없습니다 — %s",

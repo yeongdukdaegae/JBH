@@ -191,6 +191,7 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.12**: values of the second to fourth gamepad `jaw.pad2.LX` · `jaw.pad3.on` … · rumble on the second pad `jaw.padRumble(0.6, 2) for 200;` · console builds `jdh build deck` (Steam Deck) · `jdh build switch` (Switch homebrew) · `jdh build port --console switch|xbox|ps` (source bundle for an official port)
 - **0.10.12**: gamepads — `jaw.isPadInput("a")` (second pad `jaw.isPadInput("a", 2)`) · sticks `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 to 1 · up and right are +) · triggers `jaw.pad.LT` · `RT` (0 to 1) · plugged in `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · only the button names `a b x y lb rb lt rt up down left right start back ls rs` · keep keyboard input too, not everyone has a pad.
 - **0.10.12**: `jdh build aab` makes the `.aab` for Google Play (same options as `jdh build apk`) · Android apps target API 36
 - **0.10.11**: video also through `dis.` · `oje.` — `oje.setVideoPlayer([x, y, z], [width, height], "id", "v", start ms, end ms, volume);` = panel in 3D space · `oje.setVideoPlayer("tv_5", "v", start ms, end ms, volume);` = on a face (or model; controlled by the face id · `videoOff` takes only the video off) · hue, saturation and brightness of an object: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` too · `"set"` at the end = absolute value · `for ms`) · 2D axis of rotation: `dis.setObjPivot("id", [-50, 0]);` = turns around a point in px from the middle (`[0, 0]` = middle · the centre of mass stays)

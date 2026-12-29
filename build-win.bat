@@ -65,6 +65,7 @@ if not exist dist\sdk\templates\server mkdir dist\sdk\templates\server
 copy /y sdk\templates\server\* dist\sdk\templates\server\ >nul || exit /b 1
 xcopy /e /i /q /y runtime\src dist\sdk\runtime\src >nul || exit /b 1
 xcopy /e /i /q /y runtime\vendor dist\sdk\runtime\vendor >nul || exit /b 1
+xcopy /e /i /q /y runtime\console dist\sdk\runtime\console >nul || exit /b 1
 if not exist dist\sdk\runtime\win mkdir dist\sdk\runtime\win
 copy /y runtime\win\app.manifest dist\sdk\runtime\win\app.manifest >nul || exit /b 1
 copy /y runtime\win\icon.ico dist\sdk\runtime\win\icon.ico >nul || exit /b 1

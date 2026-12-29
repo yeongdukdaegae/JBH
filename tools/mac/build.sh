@@ -35,7 +35,7 @@ cp sdk/jdh.h sdk/JawHelper.h sdk/jdh_plugin.h sdk/jdh_port.h sdk/jdh_gdi.h "$D/s
 mkdir -p "$D/sdk/bridge" "$D/sdk/libs" "$D/sdk/templates/server" "$D/sdk/apk" "$D/sdk/runtime/wasm/sdl" "$D/sdk/runtime/win"
 find sdk/bridge -maxdepth 1 -type f -exec cp {} "$D/sdk/bridge/" \;; cp sdk/libs/*.jbx sdk/libs/*.jbl "$D/sdk/libs/"; cp sdk/templates/server/* "$D/sdk/templates/server/"
 cp editor/native/apk-tpl.json "$D/sdk/apk/"; cp runtime/wasm/sdl/SDL.h "$D/sdk/runtime/wasm/sdl/"
-cp -r runtime/src runtime/vendor "$D/sdk/runtime/"
+cp -r runtime/src runtime/vendor runtime/console "$D/sdk/runtime/"
 cp runtime/win/app.manifest runtime/win/icon.ico runtime/win/icon.png "$D/sdk/runtime/win/"
 # 게임에 같이 넣을 파이썬 (Use python · --target linux · mac 모두) — 받지 못하면 빼고 묶음
 PYU=$ROOT/build/python-unix; if python3 tools/pybundle.py "$PYU"; then cp -r "$PYU" "$D/sdk/python-unix"; else echo "⚠ 게임에 넣을 파이썬을 만들지 못해 빼고 묶습니다"; [ -z "${CI:-}" ] || exit 1; fi

@@ -258,6 +258,7 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.12**: values of the second to fourth gamepad `jaw.pad2.LX` · `jaw.pad3.on` … · rumble on the second pad `jaw.padRumble(0.6, 2) for 200;` · console builds `jdh build deck` (Steam Deck) · `jdh build switch` (Switch homebrew) · `jdh build port --console switch|xbox|ps` (source bundle for an official port)
 - **0.10.12**: gamepads — `jaw.isPadInput("a")` (second pad `jaw.isPadInput("a", 2)`) · sticks `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 to 1 · up and right are +) · triggers `jaw.pad.LT` · `RT` (0 to 1) · plugged in `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · only the button names `a b x y lb rb lt rt up down left right start back ls rs` · keep keyboard input too, not everyone has a pad.
 - **0.10.12**: `jdh build aab` makes the `.aab` for Google Play (same options as `jdh build apk`) · Android apps target API 36
 - **0.10.11**: video also through `dis.` · `oje.` — `oje.setVideoPlayer([x, y, z], [width, height], "id", "v", start ms, end ms, volume);` = panel in 3D space · `oje.setVideoPlayer("tv_5", "v", start ms, end ms, volume);` = on a face (or model; controlled by the face id · `videoOff` takes only the video off) · hue, saturation and brightness of an object: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` too · `"set"` at the end = absolute value · `for ms`) · 2D axis of rotation: `dis.setObjPivot("id", [-50, 0]);` = turns around a point in px from the middle (`[0, 0]` = middle · the centre of mass stays)
@@ -347,13 +348,13 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   isPadInput("button")  1 while that gamepad button is held, otherwise 0  (bit · in expressions · EXE · HTML · APK)
 //                         · buttons: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox positions · ls rs = clicking a stick)
 //                         · second pad = isPadInput("a", 2) (1 to 4 · the first if left out) · even a quick press stays 1 for at least 1 frame
-//                         · sticks jaw.pad.LX · LY · RX · RY (-1 to 1 · right and up are +) · triggers jaw.pad.LT · RT (0 to 1) · plugged in jaw.pad.on (bit) — values of the first pad
+//                         · sticks jaw.pad.LX · LY · RX · RY (-1 to 1 · right and up are +) · triggers jaw.pad.LT · RT (0 to 1) · plugged in jaw.pad.on (bit) — values of the first pad · the second to fourth pads are jaw.pad2.LX · jaw.pad3.LX · jaw.pad4.on
 //                         · e.g. obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
 //                         · in HTML the browser shows a pad only after one of its buttons was pressed
 //   keyClick("key")       act as if the key was tapped (isKeyInput is 1 for 1 frame)
 //   keyPush("key")        act as if the key is held down (1 until keyRlse)
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
-//   padRumble(strength) for ms; shakes the first gamepad — strength 0 to 1 · 200 ms without for · 0 = stop · nothing happens on pads without rumble  e.g. jaw.padRumble(0.6) for 200;
+//   padRumble(strength(, pad)) for ms; shakes a gamepad — strength 0 to 1 · pad 1 to 4 (the first if left out · e.g. jaw.padRumble(0.6, 2)) · 200 ms without for · 0 = stop · nothing happens on pads without rumble  e.g. jaw.padRumble(0.6) for 200;
 //   terminate()           end everything that is running (every run block too)
 //   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
 //   collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)
@@ -914,7 +915,8 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   jaw.extends("parent.jb");    at the top (first line) of run{ } — inherit the parent file's variables · functions · run{ } (one per file)
 //                                · my func of the same name wins · a var of the same name redeclared with the same type uses my initial value
 //     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
-//   dis.cloneObj("source", "new id"); clone an object — copies shape · position · size · color · text · tags · collider · parent
+//   dis.cloneObj("source"(, "new id")); clone an object — copies shape · position · size · color · text · tags · collider · parent
+//                                · without a new id the clones are "source.1" · "source.2" … · in "minion.%count%" the %count% becomes the number (ids already in use are skipped · numbers of removed clones are not reused · a variable named count is used instead if there is one) · handle numbered clones as "&" inside run belongObj("source") isCloned
 //                                and starts its bound code fresh for the new object (variables start at their initial values · children · running moves are not copied)
 //                                · the clone's variables are obj.newId.var · its methods newId.function()
 //                                · var private variables take the original's value at the moment of cloning, then change on their own · code only for clones = run belongObj("source") isCloned { ... }

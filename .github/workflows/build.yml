@@ -145,6 +145,10 @@ jobs:
           Copy-Item "$src\include" dist\sdk\SDL2\include -Recurse
           New-Item -ItemType Directory -Force dist\sdk\SDL2\lib | Out-Null
           Copy-Item "$src\lib\libSDL2.a" dist\sdk\SDL2\lib\
+          # Windows 에서 리눅스 실행 파일 (--target linux · build deck) 을 만들 때 쓰는 머리 파일: 같은 SDL2 + 리눅스 설정
+          New-Item -ItemType Directory -Force dist\sdk\runtime\linux\include\SDL2 | Out-Null
+          Copy-Item "$src\include\SDL2\*.h" dist\sdk\runtime\linux\include\SDL2\
+          Copy-Item runtime\linux\SDL_config.h dist\sdk\runtime\linux\include\SDL2\SDL_config.h -Force
       - name: EXE 시험 (라이브러리를 쓰는 프로젝트를 실행 파일로 만들어 실제로 실행)
         shell: cmd
         run: |
@@ -607,9 +611,26 @@ jobs:
           jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
           (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
           for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
-          grep -qF '[pad] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
+          grep -qF '[pad1] 진동 0.60' pad.txt || { echo "✖ 게임패드: 진동 없음"; exit 1; }
           (cd PadGame && JDH_RUN_PLAY=$PWD/rec.txt timeout 30 jawbreaker . < /dev/null) | tee pad2.txt; grep -qxF 'a 2 x 100 y 100' pad2.txt && grep -qxF 'off 0 0' pad2.txt || { echo "✖ 게임패드: 기록 재생이 다름"; exit 1; }
           printf 'Use jawbreaker call jaw;\nrun {\n    jaw.log(jaw.isPadInput("q"));\n}\n' > PadGame/main.jb; (cd PadGame && timeout 20 jawbreaker . 2>&1 || true) | grep -qF "버튼 'q'" || { echo "✖ 게임패드: 없는 버튼 오류 없음"; exit 1; }
+      - name: 둘째 게임패드 — jaw.pad2 · padRumble(세기, 2)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project Pad2Game && cp tests/fixtures/pad2-main.jb Pad2Game/main.jb
+          (cd Pad2Game && JDH_PADLOG=1 JDH_PADTEST="700:axis0=-32768:d" JDH_PADTEST2="700:axis0=32767:d,700:axis5=32767:d,1100:6:d,1500:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad2g.txt
+          for k in 'on 1100' 'one -1 0 two 1 1' 'text 1 -1' 'left 1 0'; do grep -qxF "$k" pad2g.txt || { echo "✖ 둘째 게임패드: $k 없음"; exit 1; }; done
+          grep -qF '[pad2] 진동 0.60' pad2g.txt || { echo "✖ 둘째 게임패드: 진동 없음"; exit 1; }
+      - name: 콘솔로 변환 — 스팀 덱 zip · 정식 이식용 묶음 (풀어서 CMake 로 PC 참고 판을 만들고 실행)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy
+          bash tests/console.sh "$(command -v jdh)" | tee con.txt; grep -qx 'console ok' con.txt
+      - name: 소리 장치가 늦게 열려도 importFile · 재생이 게임을 멈추지 않는지 (JDH_AUDIO_SLOW)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy
+          jdh new project SlowAu && cp tests/fixtures/slowaudio-main.jb SlowAu/main.jb && python3 -c "import wave;w=wave.open('SlowAu/a.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(44100);w.writeframes(b'\\x00\\x20'*44100)"
+          (cd SlowAu && JDH_AUDIO_SLOW=600 SDL_AUDIODRIVER=dummy timeout 30 jawbreaker . < /dev/null) | tee slowau.txt; grep -qx 'fast 1' slowau.txt; grep -qx 'end' slowau.txt
+          (cd SlowAu && SDL_AUDIODRIVER=none timeout 30 jawbreaker . < /dev/null 2>&1) | tee slowau2.txt; grep -qx 'end' slowau2.txt; grep -q '소리를 낼 수 없습니다' slowau2.txt
       - name: 회전축 — dis.setObjPivot
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -814,6 +835,12 @@ jobs:
           jdh new project CloneGame && cp tests/fixtures/clone-main.jb CloneGame/main.jb && cp tests/fixtures/clone-file.jb CloneGame/file.jb
           (cd CloneGame && timeout 60 jawbreaker . | tee ../clone-out.txt)
           for l in 'origin hp 70' 'file n 1' 'clone hp 70 bag xy own 1' 'file n 2' 'file clone n 1' 'clone hp 69 bag xyz own 2' 'clone ok'; do test "$(grep -cxF "$l" clone-out.txt)" = 1; done
+      - name: 새 id 없는 복제 (cloneObj("a") · "%count%") — 실행기 · 컴파일
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project CloneNoGame && cp tests/fixtures/cloneno-main.jb CloneNoGame/main.jb
+          (cd CloneNoGame && timeout 60 jawbreaker .) | tee cn1.txt; (cd CloneNoGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee cn2.txt
+          for f in cn1.txt cn2.txt; do for l in 'made a.1' 'made a.2' 'made a.5' 'made m1.x' 'made m2.x' 'made b7' 'cloneno ok'; do test "$(grep -cxF "$l" $f)" = 1; done; test "$(grep -cxF clone $f)" = 7; done
       - name: 증감 연산자 (i++ · --i) — 실행기 · 컴파일 · 오류
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

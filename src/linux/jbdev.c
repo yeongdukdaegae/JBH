@@ -894,6 +894,7 @@ static void uiScaleDetect(void) {   /* JBDEV_SCALE (1.5 · 150) > Wayland 출력
 }
 static int RUNIN = -1;   /* 디버거에 명령을 보내는 곳 */
 static void runStartD(int check, int debug);
+static const char *const *BUILDARG;   /* NULL 이 아니면 runStart(1) 이 검사 대신 jdh build … */
 static void runStart(int check) { runStartD(check, 0); }
 static void runStartD(int check, int debug) {
     if (RUNPID) { logf_("⚠ 이미 실행 중입니다 — ■ 로 멈춘 뒤 다시 누르십시오"); return; }
@@ -906,6 +907,7 @@ static void runStartD(int check, int debug) {
         if (debug) { dup2(pi[0], 0); close(pi[0]); close(pi[1]); } else { int nul = open("/dev/null", O_RDONLY); if (nul >= 0) dup2(nul, 0); }
         dup2(pf[1], 1); dup2(pf[1], 2); close(pf[0]); close(pf[1]); if (chdir(PROJDIR)) _exit(127);
         if (!check) plRunEnvApply();   /* runEnv (JDH_RUN_*) */
+        if (BUILDARG) { execlp(JDHBIN[0] ? JDHBIN : "jdh", "jdh", "build", BUILDARG[0], BUILDARG[1], BUILDARG[2], (char *)NULL); fprintf(stderr, "✖ jdh 를 찾지 못했습니다\n"); _exit(127); }
         if (check) execlp(RUNNER, RUNNER, "--no-box", "--check", ".", (char *)NULL); else if (debug) execlp(RUNNER, RUNNER, "--no-box", "--debug", ".", (char *)NULL); else {
             const char *jc = getenv("JDH_COMPILE"); if (JDHBIN[0] && !getenv("JBDEV_INTERP")) { if (!jc) setenv("JDH_COMPILE", "1", 1); execlp(JDHBIN, JDHBIN, "run", ".", (char *)NULL); }   /* ▶ = jdh run (컴파일된 코드 · 실패하면 jdh 가 경고하고 해석 실행) · JBDEV_INTERP = 실행기 바로 */
             execlp(RUNNER, RUNNER, "--no-box", ".", (char *)NULL);
@@ -920,7 +922,7 @@ static void runStartD(int check, int debug) {
         for (int i = 0; i < NBPS; i++) { char b[4200]; int n = snprintf(b, sizeof b, "bp %s %d\n", relPath(BPS[i].path), BPS[i].line); if (write(RUNIN, b, (size_t)n) < 0) break; }
         if (write(RUNIN, "go\n", 3) < 0) {}
     }
-    logf_(check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
+    logf_(BUILDARG ? "▶ 콘솔로 변환: %s" : check ? "✔ 검사: %s" : debug ? "▶ 디버그: %s (중단점 %d 개)" : "▶ 실행: %s", PROJNAME ? PROJNAME : PROJDIR, NBPS); paintToolbar();
 }
 static void openDoc(const char *path0);
 static void dbgLine(const char *t, int n) {   /* @@JBDBG 줄은 디버거 · 그 밖은 로그 */
@@ -1060,6 +1062,10 @@ static void acScanDoc(void) {   /* 지금 파일: var … call 이름 · func �
     NACD = 0; ACDN = 0;
     static const char *TYPES[] = { "int", "float", "string", "bit", "list", "compound", "matrix", "data", NULL };
     for (int i = 0; TYPES[i]; i++) ACD[NACD++] = (AcItem){ "@type", TYPES[i], "type", "", "", "형식" };
+    static const char *TOPS[][3] = {   /* 블록 밖 줄 처음 — @top = .jb · @topl = .jbl */
+        { "@top", "Use", "Use $0" }, { "@top", "var", "var $0" }, { "@top", "var public", "var public $0" }, { "@top", "run", "run{\\n    $0\\n}" }, { "@top", "func", "func $0(){\\n    \\n}" }, { "@top", "Type", "Type $0{\\n    var \\n}" },
+        { "@topl", "Lib", "Lib id $0;" }, { "@topl", "Use", "Use $0" }, { "@topl", "var", "var $0" }, { "@topl", "var public", "var public $0" }, { "@topl", "func", "func $0(){\\n    \\n}" }, { "@topl", "Type", "Type $0{\\n    var \\n}" } };
+    for (size_t i = 0; i < sizeof TOPS / sizeof *TOPS; i++) ACD[NACD++] = (AcItem){ TOPS[i][0], TOPS[i][1], "snippet", "", TOPS[i][2], "" };
     ACD[NACD++] = (AcItem){ "@typeP", "public", "keyword", "", "public ", "여러 파일이 같이 쓰는 변수" };
     size_t n = blen(); char *t = xmalloc(n + 1); for (size_t i = 0; i < n; i++) t[i] = bat(i); t[n] = 0;
     for (char *ln = t; ln && *ln && NACD < 590; ) {
@@ -1080,11 +1086,38 @@ static int acAlias(const char *al, size_t an, char *lib, size_t ln) {   /* Use �
     }
     return 0;
 }
+/* run 과 { 사이 (꾸밈말 자리): 1 = 꾸밈말 목록 (@run) · 2 = run call 뒤 (이름을 지음) · 0 = 아님 (괄호 · 문자열 안 · { 뒤) · 이미 쓴 꾸밈말은 RUNHAS 에 */
+static char RUNHAS[260];
+static int acRunCtx(const char *p) {
+    while (*p == ' ' || *p == '\t') p++;
+    if (strncmp(p, "run", 3) || (p[3] != ' ' && p[3] != '\t')) return 0;
+    int str = 0, d = 0, o = 0; char last = 0;
+    for (p += 3; *p && o < 250; p++) {
+        if (str) { if (*p == '"') str = 0; continue; }
+        if (*p == '"') { str = 1; last = '"'; continue; }
+        if (*p == '{' || (*p == '/' && (p[1] == '/' || p[1] == '*'))) return 0;
+        if (*p == '(') d++; else if (*p == ')') d--;
+        else if (!d) RUNHAS[o++] = *p;
+        if (*p == ')') RUNHAS[o++] = ' ';
+        last = *p;
+    }
+    RUNHAS[o] = 0; if (str || d || (last != ' ' && last != '\t')) return 0;
+    while (o && (RUNHAS[o - 1] == ' ' || RUNHAS[o - 1] == '\t')) o--;
+    return o >= 4 && !strncmp(RUNHAS + o - 4, "call", 4) && (o == 4 || !isId((unsigned char)RUNHAS[o - 5])) ? 2 : 1;
+}
+static int acRunHas(const char *k) { size_t n = strlen(k); for (const char *q = RUNHAS; (q = strstr(q, k)); q += n) if ((q == RUNHAS || !isId((unsigned char)q[-1])) && !isId((unsigned char)q[n])) return 1; return 0; }
+static int acRunOk(const char *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
+    static const char *X[][2] = {{"belongObj", "belongClass"}, {"isCloned", "belongClass"}, {"setCore", "setMultiCore"}};
+    if (acRunHas(k)) return 0;
+    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!strcmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    return 1;
+}
 static int acWant(const AcItem *a) {
     const char *l = a->lib;
     if (!strcmp(ACLIB, "*")) return !strcmp(l, "jawbreaker") || !strcmp(l, "@stmt") || !strcmp(l, "@dyn");
     if (!strcmp(ACLIB, "@expr")) return !strcmp(l, "jawbreaker") || !strcmp(l, "@dyn");
     if (!strcmp(ACLIB, "@type")) return !strcmp(l, "@type") || !strcmp(l, "@typeP");
+    if (!strcmp(ACLIB, "@run")) return !strcmp(l, "@run") && acRunOk(a->label);
     return !strcmp(l, ACLIB);
 }
 static int acCmp(const void *x, const void *y) {
@@ -1115,7 +1148,11 @@ static void acRefresh(void) {
     if (!NACSH) { acClose(); return; }
     ACSEL = 0; ACTOP = 0; acStatus(); redrawEditor(); acPaint();
 }
-static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목록을 엶 (열렸으면 1) */
+static int acTop(void) {   /* 커서가 블록 밖인지 */
+    int d = 0, s = 0; for (size_t i = 0; i < CUR; i++) { char c = bat(i); if (s) { if (c == '\\') i++; else if (c == '"' || c == '\n') s = 0; continue; } if (c == '"') s = 1; else if (c == '/' && bat(i + 1) == '/') { while (i < CUR && bat(i) != '\n') i++; } else if (c == '{') d++; else if (c == '}' && d) d--; }
+    return !d;
+}
+static int acOpen(int manual) {   /* manual 2 = 띄어쓰기를 친 뒤 (run ␣ · Use ␣ · var ␣ 에서만) · 커서 앞 낱말 · 문맥을 보고 목록을 엶 (열렸으면 1) */
     if (CURD < 0) return 0;
     acLoad(); size_t ws = CUR; while (ws > 0 && isId((unsigned char)bat(ws - 1))) ws--;
     int l = lineOf(CUR); size_t ls = B.ls[l];
@@ -1129,8 +1166,10 @@ static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목�
         if (!acAlias(al, an, lib, sizeof lib)) { if (!strcmp(al, "jaw") || !strcmp(al, "jawbreaker")) snprintf(lib, sizeof lib, "jawbreaker"); else return 0; }
     } else {
         char before[128]; size_t k = 0; for (size_t i = ls; i < ws && k < 127; i++) before[k++] = bat(i); before[k] = 0;
+        int rc = acRunCtx(before); if (rc == 2) return 0;
         char *b = before; while (*b == ' ' || *b == '\t') b++; size_t bl = strlen(b); while (bl && (b[bl - 1] == ' ' || b[bl - 1] == '\t')) b[--bl] = 0;
-        if (!*b) snprintf(lib, sizeof lib, "*");
+        if (rc) snprintf(lib, sizeof lib, "@run");
+        else if (!*b) { const char *dp = DOCS[CURD].path; size_t dl = strlen(dp); int isLib = dl > 4 && !strcasecmp(dp + dl - 4, ".jbl"); snprintf(lib, sizeof lib, "%s", !acTop() ? "*" : isLib ? "@topl" : "@top"); }
         else if (!strcmp(b, "Use") || !strcmp(b, "use")) snprintf(lib, sizeof lib, "@lib");
         else if (!strcmp(b, "var") || !strcmp(b, "var public")) snprintf(lib, sizeof lib, "@type");
         else if (b[bl - 1] == '"' || strchr(b, '/') == b + bl - 1) return 0;
@@ -1138,7 +1177,9 @@ static int acOpen(int manual) {   /* 커서 앞 낱말 · 문맥을 보고 목�
         /* 문자열 · 주석 안이면 열지 않음 */
         int q = 0; for (size_t i = 0; i < bl; i++) { if (b[i] == '"') q = !q; if (!q && b[i] == '/' && b[i + 1] == '/') return 0; } if (q) return 0;
     }
-    acScanDoc(); snprintf(ACLIB, sizeof ACLIB, "%s", lib); ACSTART = ws; ACON = 1;
+    if (manual == 2 && strcmp(lib, "@run") && strcmp(lib, "@lib") && strcmp(lib, "@type")) return 0;
+    acScanDoc();
+    snprintf(ACLIB, sizeof ACLIB, "%s", lib); ACSTART = ws; ACON = 1;
     char pre[128]; acPrefix(pre, sizeof pre); acFill(pre);
     if (!NACSH) { ACON = 0; return 0; }
     ACSEL = 0; ACTOP = 0; acStatus(); drawStatus(); acPaint(); return 1;
@@ -1201,7 +1242,7 @@ static int acKey(KeySym ks) {   /* 목록이 열렸을 때 먹은 키면 1 */
 /* ================= 메뉴 · 입력 칸 · 명령 (Windows 와 같은 차례 · 같은 이름) ================= */
 enum { C_NONE, C_NEWFILE, C_NEWDIR, C_SAVE, C_CLOSETAB, C_REOPEN, C_CLOSEPROJ, C_CHECK, C_EXPLORE, C_EXIT,
        C_UNDO, C_REDO, C_CUT, C_COPY, C_PASTE, C_SELALL, C_FIND, C_FINDNEXT, C_GOTO, C_DUP, C_DELLN, C_UP, C_DOWN, C_COMMENT, C_INDENT, C_OUTDENT,
-       C_ZIN, C_ZOUT, C_ZRESET, C_TH0, C_TH1, C_TH2, C_VPROJ, C_VLOG, C_RENAME, C_DELETE, C_REFRESH, C_SHELL, C_NEWPROJ, C_OPENDIR, C_REC0 = 100, C_AS0 = 150, C_LANG0 = 200 };
+       C_ZIN, C_ZOUT, C_ZRESET, C_TH0, C_TH1, C_TH2, C_VPROJ, C_VLOG, C_RENAME, C_DELETE, C_REFRESH, C_SHELL, C_NEWPROJ, C_OPENDIR, C_CONSOLE, C_CNDECK, C_CNNRO, C_CNPSW, C_CNPXB, C_CNPPS, C_REC0 = 100, C_AS0 = 150, C_LANG0 = 200 };
 static void newProject(const char *name); static void openFolderAsk(void); static void projClose(void); static void projSwitch(const char *dir); static void recentLoad(void); static void settingsSave(void);
 static int NRECENT, AUTOSAVE = 2; static char RECENT[12][4096]; static double ASAT;
 typedef struct { const char *label, *keys; int cmd, check, off, sep; } MItem;
@@ -1215,7 +1256,7 @@ static void menuBuild(int i) {
     if (i == 0) {   /* 파일 */
         mi("새 파일", "Ctrl+N", C_NEWFILE, 0, !p); mi("새 프로젝트", "Ctrl+Shift+N", C_NEWPROJ, 0, 0); mi("폴더 열기", "Ctrl+O", C_OPENDIR, 0, 0); mi("새 폴더", "", C_NEWDIR, 0, !p); msep();
         mi("저장", "Ctrl+S", C_SAVE, 0, !doc || RO); mi("탭 닫기", "Ctrl+W", C_CLOSETAB, 0, !doc); mi("닫은 탭 다시 열기", "Ctrl+Shift+T", C_REOPEN, 0, !NCLOSED); mi("프로젝트 닫기", "", C_CLOSEPROJ, 0, !p); msep();
-        mi("검사", "F7", C_CHECK, 0, !p || RUNPID); msep();
+        mi("검사", "F7", C_CHECK, 0, !p || RUNPID); mi("콘솔로 변환 …", "", C_CONSOLE, 0, !p || RUNPID); msep();
         mi("탐색기에서 열기", "", C_EXPLORE, 0, !p); mi("셸 열기", "", C_SHELL, 0, !p); msep(); mi("끝내기", "Alt+F4", C_EXIT, 0, 0);
     } else if (i == 1) {   /* 편집 */
         mi("되돌리기", "Ctrl+Z", C_UNDO, 0, !doc || RO || UNPOS <= 0); mi("다시 실행", "Ctrl+Y", C_REDO, 0, !doc || RO || UNPOS >= NUN); msep();
@@ -1234,6 +1275,9 @@ static void menuBuild(int i) {
         msep(); static const char *AS[5] = { "자동 저장 끔", "자동 저장 1 분", "자동 저장 2 분", "자동 저장 5 분", "자동 저장 10 분" }; static const int ASV[5] = { 0, 1, 2, 5, 10 };
         for (int k = 0; k < 5; k++) mi(AS[k], "", C_AS0 + k, AUTOSAVE == ASV[k], 0);
         plMenuSettings();   /* 플러그인 켜기 · 표시 설정 · 플러그인 설정 단추 */
+    } else if (i == 8) {   /* 콘솔로 변환 (jdh build deck · switch · port) */
+        mi("스팀 덱 (.zip)", "", C_CNDECK, 0, !p || RUNPID); mi("닌텐도 스위치 홈브루 (.nro) — 개조한 본체용 · 판매 불가", "", C_CNNRO, 0, !p || RUNPID); msep();
+        mi("정식 이식용 소스 — 닌텐도 스위치 · 스위치 2", "", C_CNPSW, 0, !p || RUNPID); mi("정식 이식용 소스 — 엑스박스", "", C_CNPXB, 0, !p || RUNPID); mi("정식 이식용 소스 — 플레이스테이션", "", C_CNPPS, 0, !p || RUNPID);
     } else if (i == 6) {   /* 플러그인 명령 */
         plMenuCmds();
     } else if (i == 7) {   /* 플러그인이 띄운 작은 메뉴 (uMenu) */
@@ -1441,6 +1485,10 @@ static void cmdRun_(int c) {
     case C_CLOSETAB: if (CURD >= 0) closeDoc(CURD); return;
     case C_REOPEN: if (NCLOSED) openDoc(CLOSED[--NCLOSED]); return;
     case C_CHECK: runStart(1); return;
+    case C_CONSOLE: menuOpen(8, MENUX, MENUY); return;
+    case C_CNDECK: case C_CNNRO: case C_CNPSW: case C_CNPXB: case C_CNPPS: {
+        static const char *A[5][4] = { { "deck" }, { "switch" }, { "port", "--console", "switch" }, { "port", "--console", "xbox" }, { "port", "--console", "ps" } };
+        BUILDARG = A[c - C_CNDECK]; runStart(1); BUILDARG = NULL; return; }
     case C_EXPLORE: { const char *av[] = { "xdg-open", PROJDIR, NULL }; spawnDetached(NULL, av); return; }
     case C_SHELL: shellOpen(); return;
     case C_NEWPROJ: inOpen(C_NEWPROJ, "새 프로젝트 폴더 (이름을 적으십시오 · ~/JawBreaker 아래)", ""); return;
@@ -1635,8 +1683,9 @@ static void key(KeySym ks, unsigned st, const char *txt, int tn) {
     key2(ks, st, txt, tn);
     if (!ctrl && tn > 0 && (unsigned char)txt[0] >= 0x20) {   /* 친 뒤: 낱말 글자 · 점이면 목록 · 아니면 닫음 */
         int idc = isId((unsigned char)txt[0]);
-        if (ACON && idc) acRefresh(); else if (ACON) { acClose(); if (txt[0] == '.') acOpen(0); }
+        if (ACON && idc) acRefresh(); else if (ACON) { acClose(); if (txt[0] == '.') acOpen(0); else if (txt[0] == ' ') acOpen(2); }
         else if (idc || txt[0] == '.') acOpen(0);
+        else if (txt[0] == ' ') acOpen(2);
     }
 }
 static void key2(KeySym ks, unsigned st, const char *txt, int tn) {

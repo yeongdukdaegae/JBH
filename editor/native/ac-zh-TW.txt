@@ -80,7 +80,7 @@ jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初�
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 目前時差 (小時 · 起初為本機時區)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 按住該鍵時為 1 ("a", "space", "up" …)
 jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 按住手把的該按鈕時為 1 ("a", "start", "lt" …) · 第二個手把 = isPadInput("a", 2)
-jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 第一個手把震動 (強度 0 ~ 1 · 後面加 for ms = 時長)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 手把震動 (強度 0 ~ 1，手把編號 1 ~ 4 (不寫則為第一個) · 後面加 for ms = 時長)
 jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 左搖桿左右
 jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 左搖桿上下 (上 = +)
 jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 右搖桿左右
@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · 解析度 
 DisPlayer	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	DisPlayer · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · 刪除物件 (子物件保留)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · 解除父級繼承 — 脫離父物件
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · 解散父物件的家庭 — 分離所有子物件
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · 繪製順序 — 越大越靠上 (預設 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · 解析度 �
 obJector	setParent	func	() ("子") as ("父")	setParent() ("$0") as ("");	obJector · 父物件移動時子物件一起移動 (子物件也可以單獨移動)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · 把兩個物件綁在一起 — 任意一個移動時都一起移動 ("" = 解除)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · 刪除物件 (子物件保留)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · 複製物件 (形狀 · 標籤 · 碰撞 · 父物件 · 歸屬程式碼從頭開始)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · 解除父級繼承 — 脫離父物件
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · 解散父物件的家庭 — 分離所有子物件
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · 繪製順序 — 越大越靠上 (預設 0)
@@ -853,3 +853,10 @@ Canvas	TouchedObj	var	string	TouchedObj	Canvas · 滑鼠 (觸控) 下方物件�
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · 目前選取的輸入框 id
 Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · 場景框 (PIP) — 在 2D 畫面的框裡畫另一個場景 (繼續執行 · 接收輸入)
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · 關閉場景框
+@run	belongObj	keyword	(string.id="id")	belongObj("$0") 	只把這個 run 歸屬到物件 — 每次建立該 id 的物件時執行 · 裡面的 "&" = 該物件
+@run	isCloned	keyword		isCloned 	只在 cloneObj 產生的複製體上執行
+@run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	類別的組成 run — 用 jaw.runClass · hookClass 執行
+@run	call	keyword	名稱	call 	為 run 命名 (用於 breakRun · freezeRun · runState)
+@run	setCore	keyword	(int.n)	setCore($0) 	在第 n 個核心上執行
+@run	setMultiCore	keyword	([int.a, int.b, …])	setMultiCore([$0]) 	只在選定的核心上執行
+@run	setVirtualCore	keyword	(int.k)	setVirtualCore($0) 	註冊到虛擬核心 k (jaw.setCoreShare 的份額)

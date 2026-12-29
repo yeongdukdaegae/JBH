@@ -1,0 +1,16 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+// 게임패드 둘: 둘째 패드의 스틱 · 방아쇠 · 연결 · 진동 (가상 패드 · JDH_PADTEST + JDH_PADTEST2)
+run{
+    dis.setDisplay();
+    loop [jaw.pad.on == 0 or jaw.pad2.on == 0]{ jaw.wait(5); }
+    jaw.log("on " + jaw.pad.on + jaw.pad2.on + jaw.pad3.on + jaw.pad4.on);
+    jaw.padRumble(0.6, 2) for 200;
+    loop [jaw.isPadInput("start", 2) == 0]{ jaw.wait(5); }
+    jaw.log("one " + jaw.pad.LX + " " + jaw.pad.RT + " two " + jaw.pad2.LX + " " + jaw.pad2.RT);
+    jaw.log("text %jaw.pad2.LX% %jaw.pad.LX%");
+    loop [jaw.pad2.on == 1]{ jaw.wait(5); }
+    jaw.log("left " + jaw.pad.on + " " + jaw.pad2.LX);
+    jaw.terminate();
+}

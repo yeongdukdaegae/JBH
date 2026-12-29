@@ -303,7 +303,7 @@ Value ev(Node *e, Env *env) {
         if (e->target == M_JAW && e->key == 11) return v_num(ti_done());     /* jaw.inputDone */
         if (e->target == M_JAW && e->key >= 14 && e->key <= 17) return v_num(pg_view(e->key - 14));   /* pj.viewingX · viewingY · pcdX · pcdY */
         if (e->target == M_JAW && e->key == 13) return v_str(jaw_lang());   /* jaw.Lang */
-        if (e->target == M_JAW && e->key >= 30 && e->key <= 36) return v_num(pad_value(e->key - 30));   /* jaw.pad.LX … on */
+        if (e->target == M_JAW && e->key >= 30 && e->key < 58) return v_num(pad_value(e->key - 30));   /* jaw.pad.LX … on · jaw.pad2 … pad4 */
         if (e->target == M_JAW && e->key == 21) { extern int comp_permit(void); return v_num(comp_permit()); }   /* jaw.hasInputPermit */
         if (e->target == M_JAW && e->key == 20) { extern const char *jb_exfile(void); return v_str(jb_exfile()); }   /* jaw.exFile */
         if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER);   /* opx.isShader */

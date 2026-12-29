@@ -101,7 +101,7 @@ static void pfInit(int want) {
 #ifdef _WIN32
         const char *np = getenv("NUMBER_OF_PROCESSORS"); PF_CORES = np ? atoi(np) : 1;
 #else
-        PF_CORES = (int)sysconf(_SC_NPROCESSORS_ONLN);
+        PF_CORES = jb_core_count();
 #endif
         if (PF_CORES < 1) PF_CORES = 1; if (PF_CORES > 256) PF_CORES = 256;
     }

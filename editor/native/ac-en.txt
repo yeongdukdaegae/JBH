@@ -80,7 +80,7 @@ jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at 
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · UTC offset in use (hours · at first this computer's zone)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 1 while that key is held ("a", "space", "up" …)
 jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 1 while that gamepad button is held ("a", "start", "lt" …) · second pad = isPadInput("a", 2)
-jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · shakes the first gamepad (strength 0 to 1 · for ms after it = how long)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · shakes a gamepad (strength 0 to 1, pad number 1 to 4 (the first if left out) · for ms after it = how long)
 jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · left stick, left to right
 jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · left stick, up and down (up = +)
 jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · right stick, left to right
@@ -273,7 +273,7 @@ DisPlayer	setResol	func	(int.shortSide=0)	setResol($00);	DisPlayer · resolution
 DisPlayer	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	DisPlayer · the child moves with its parent (and can still move on its own)
 DisPlayer	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	DisPlayer · tie two objects — whichever moves, both move ("" = untie)
 DisPlayer	removeObj	func	(string.id="id")	removeObj("$0");	DisPlayer · delete an object (its children stay)
-DisPlayer	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+DisPlayer	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	DisPlayer · clone an object (shape · tags · collider · parent · its bound code starts fresh)
 DisPlayer	escParent	func	(string.id="id")	escParent("$0");	DisPlayer · leave the parent — detach from it
 DisPlayer	splitParent	func	(string.id="id")	splitParent("$0");	DisPlayer · break up the family — detach all children
 DisPlayer	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	DisPlayer · drawing order — higher is on top (default 0)
@@ -399,7 +399,7 @@ obJector	setResol	func	(int.shortSide=0)	setResol($00);	obJector · resolution �
 obJector	setParent	func	() ("child") as ("parent")	setParent() ("$0") as ("");	obJector · the child moves with its parent (and can still move on its own)
 obJector	setLink	func	(string.id1="id1", string.id2="id2")	setLink("$0", "");	obJector · tie two objects — whichever moves, both move ("" = untie)
 obJector	removeObj	func	(string.id="id")	removeObj("$0");	obJector · delete an object (its children stay)
-obJector	cloneObj	func	(string.source="source", string.newId="newId")	cloneObj("$0source", "newId");	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
+obJector	cloneObj	func	(string.source="source"(, string.newId="source.%count%"))	cloneObj("$0source");	obJector · clone an object (shape · tags · collider · parent · its bound code starts fresh)
 obJector	escParent	func	(string.id="id")	escParent("$0");	obJector · leave the parent — detach from it
 obJector	splitParent	func	(string.id="id")	splitParent("$0");	obJector · break up the family — detach all children
 obJector	setObjLayer	func	(string.id="id", int.layer=0)	setObjLayer("$0id", 0);	obJector · drawing order — higher is on top (default 0)
@@ -853,3 +853,10 @@ Canvas	TouchedObj	var	string	TouchedObj	Canvas · id of the object under the mou
 Canvas	FocusedInput	var	string	FocusedInput	Canvas · id of the focused input box
 Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	setPIPScene("$0scene", [], []);	Canvas · scene box (PIP) — draws another scene inside a box on the 2D screen (keeps running · takes input)
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · turn a scene box off
+@run	belongObj	keyword	(string.id="id")	belongObj("$0") 	bind only this run to an object — runs each time that object is created · "&" inside = the object
+@run	isCloned	keyword		isCloned 	runs only in clones made with cloneObj
+@run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	part of a class — started with jaw.runClass · hookClass
+@run	call	keyword	name	call 	name the run (for breakRun · freezeRun · runState)
+@run	setCore	keyword	(int.n)	setCore($0) 	run on core n
+@run	setMultiCore	keyword	([int.a, int.b, …])	setMultiCore([$0]) 	run only on the chosen cores
+@run	setVirtualCore	keyword	(int.k)	setVirtualCore($0) 	register on virtual core k (share set by jaw.setCoreShare)

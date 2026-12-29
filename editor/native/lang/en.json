@@ -307,5 +307,12 @@
   "S_ENC_UTF8": "⚠ %ls: contains characters its original encoding cannot store, so it was saved as UTF-8",
   "S_APK_KIND": "File type",
   "S_KIND_APK": "APK — install on a phone",
-  "S_KIND_AAB": "AAB — upload to Google Play"
+  "S_KIND_AAB": "AAB — upload to Google Play",
+  "S_M_CONSOLE": "Convert for consoles",
+  "S_CN_DECK": "Steam Deck (.zip)",
+  "S_CN_NRO": "Nintendo Switch homebrew (.nro)",
+  "S_CN_PSW": "Porting source — Nintendo Switch · Switch 2",
+  "S_CN_PXB": "Porting source — Xbox",
+  "S_CN_PPS": "Porting source — PlayStation",
+  "S_CN_ASK": "Homebrew runs only on modified consoles. Modifying one breaks Nintendo's terms, and the console can be banned from online play. This file cannot be sold.\n\nBuilding it needs devkitPro on this PC. Continue?"
 }

@@ -1022,7 +1022,7 @@ static void projScan(const char *root, const char *rel, PList *pl) {
         if (isDir(f2)) {
             if ((!*rel && (!strcmp(e->d_name, "build") || !strcmp(e->d_name, "ext") || endsWith(e->d_name, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__")) { free(r2); free(f2); continue; }
             projScan(root, r2, pl); free(r2);
-        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".jbx") && (inServeDir(r2) || !srvSide(e->d_name, r2)) && !(isElf(f2) && strncmp(r2, "lib/site/", 9))) {
+        } else if (isFile(f2) && !endsWith(e->d_name, ".exe") && !endsWith(e->d_name, ".zip") && !endsWith(e->d_name, ".apk") && !endsWith(e->d_name, ".aab") && !endsWith(e->d_name, ".nro") && !endsWith(e->d_name, ".jbx") && (inServeDir(r2) || !srvSide(e->d_name, r2)) && !(isElf(f2) && strncmp(r2, "lib/site/", 9))) {
             pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2;
         } else free(r2);
         free(f2);
@@ -4237,6 +4237,9 @@ static void usage(void) {
          "  jdh build apk [프로젝트 | --html 파일 [--editor]] [-o 파일] [--label 앱 이름] [--pkg com.example.game] [--version-code N] [--version-name 1.0]\n"
          "                [--orientation auto|landscape|portrait] [--icon 그림.png] [--lang ko] [--ram auto|MB]  Android 앱 (APK) 만들기\n"
          "  jdh build aab [프로젝트] [jdh build apk 와 같은 옵션]  Google Play 에 올리는 파일 (AAB) 만들기 (같은 서명 키)\n"
+         "  jdh build deck [프로젝트] [-o 파일.zip]  스팀 덱 (리눅스 실행 파일 + 전체 화면으로 켜는 run.sh)\n"
+         "  jdh build switch [프로젝트] [-o 파일.nro]  닌텐도 스위치 홈브루 — devkitPro 를 먼저 설치 (정식 게임이 아님)\n"
+         "  jdh build port [프로젝트] [--console switch|xbox|ps] [-o 파일.zip]  콘솔 정식 이식용 소스 묶음 (승인받은 뒤의 SDK 로 컴파일)\n"
          "  jdh apk-key [path | export <파일> | import <파일>]  APK 서명 키 (웹 판의 키 파일과 같은 꼴)\n"
          "  jdh run [프로젝트] [--main 파일.jb] [--debug] [--shot 그림.png|.bmp --shot-at ms --size WxH --hide --mute]  main (또는 그 파일) 실행 (이 창에 print · 서버는 Ctrl+C 로 끝냄 · run.bat · server.bat 이 부름 · --debug = 디버거 · --shot … = 미리보기 그림만 찍고 끝냄 · <이름>-preview.exe)\n"
          "  jdh port [open|close|list|firewall|router] [포트]  PortBreaker — 공유기 포트 포워딩 (UPnP) · 진단 (jdh port help)\n"
@@ -4443,6 +4446,12 @@ static int cmdVerify(const char *projArg) {
     printf("✔ 검수한 그대로입니다\n  이 잠금의 해시: %s\n", h); return 0;
 }
 /* jdh run · build 앞에서: 잠긴 프로젝트면 검수한 그대로일 때만 */
+static int codeUsesPad(const char *pd) {   /* 게임패드 명령을 쓰는지 (넉넉하게) */
+    PList pl = { NULL, 0 }; projScan(pd, "", &pl); int r = 0;
+    for (int i = 0; i < pl.n; i++) { if (!r && (endsWith(pl.path[i], ".jb") || endsWith(pl.path[i], ".jbl"))) { char *fp = fmtdup("%s/%s", pd, pl.path[i]), *t = (char *)readAll(fp, NULL); if (t && (strstr(t, "isPadInput") || strstr(t, ".pad.") || strstr(t, ".pad2."))) r = 1; free(t); free(fp); } free(pl.path[i]); }
+    free(pl.path); return r;
+}
+#include "jdh_console.c"
 static void lockGate(const char *projArg) {
     char *lp = fmtdup("%s/jdh.lock", projArg ? projArg : "."); int on = isFile(lp); free(lp); if (!on) return;
     LOCKED = 1; if (lockDiff(projDir(projArg), 0)) die("잠긴 프로젝트인데 검수한 것과 다릅니다 — 다시 검수했으면 jdh lock 으로 새로 잠그십시오 (자세히 = jdh verify)");
@@ -4526,6 +4535,18 @@ int main(int argc, char **argv) {
         return cmdBuildApk(pj, &o);
     }
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
+    if (!strcmp(a, "build") && b && (!strcmp(b, "deck") || !strcmp(b, "switch") || !strcmp(b, "port"))) {   /* 콘솔 (jdh_console.c) */
+        const char *pj = NULL, *out = NULL, *con = NULL;
+        for (int i = 3; i < argc; i++) {
+            const char *x = argv[i];
+            if (!strcmp(x, "-o")) { if (++i >= argc) die("-o 뒤에 파일 이름이 필요합니다"); out = argv[i]; }
+            else if (!strcmp(x, "--console") && !strcmp(b, "port")) { if (++i >= argc) die("--console 뒤에 콘솔이 필요합니다 (switch · xbox · ps)"); con = argv[i]; }
+            else if (!strcmp(x, "--interp")) CFN_OFF = 1;
+            else if (x[0] == '-') die("알 수 없는 옵션입니다: %s", x);
+            else pj = x;
+        }
+        lockGate(pj); return !strcmp(b, "deck") ? cmdBuildDeck(pj, out) : !strcmp(b, "switch") ? cmdBuildSwitch(pj, out) : cmdBuildPort(pj, out, con);
+    }
     if (!strcmp(a, "build") && b && !strcmp(b, "exe")) {
         const char *pj = NULL, *out = NULL;
         int con = 0;   /* --console: 디버그 창 (콘솔 · print · 오류) 이 같이 뜨는 EXE (Dev. 이 빌드 전에 물음) */

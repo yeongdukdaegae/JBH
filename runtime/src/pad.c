@@ -1,4 +1,4 @@
-/* 게임패드 — jaw.isPadInput("a"(, 번호)) · jaw.pad.LX … · jaw.padRumble(세기) for ms
+/* 게임패드 — jaw.isPadInput("a"(, 번호)) · jaw.pad.LX … (둘째 ~ 넷째 패드 = jaw.pad2 · pad3 · pad4) · jaw.padRumble(세기(, 번호)) for ms
  *   EXE = SDL_GameController (Xbox · DualSense · Switch · Steam Deck …) · HTML · APK = 브라우저 navigator.getGamepads (jbw.mjs pad_poll)
  *   프로그램이 패드 명령을 쓸 때만 (P.pad) 켬. 상태는 rd_poll 에서만 바뀜 · 위로 민 스틱 = + (화면의 위와 같음)
  *   기록 · 매크로 · --keys 의 이름: 버튼 "pad1.a" · 연결 "pad1.on" · 축 "axis@1;LX;0.5" */
@@ -13,10 +13,14 @@ static const char *const BN[17] = {"a","b","x","y","lb","rb","back","start","ls"
 static const char *const AN[7] = {"LX","LY","RX","RY","LT","RT",NULL};
 typedef struct { void *gc; int id, live, inj; unsigned held; int tapF[16]; float raw[6], lv[6], ax[6]; } Pad;   /* raw = 기기 값 · lv = 마지막에 넘긴 기기 값 · ax = 게임이 읽는 값 */
 static Pad PD[PADS]; static int started;
-static double RUM_K, RUM_END, RUM_NEXT; static int RUM_REQ;
+static struct { double k, end, next; int req; } RUM[PADS];
 
 int pad_btn(const char *n) { for (int i = 0; BN[i]; i++) if (!strcmp(BN[i], n)) return i; return -1; }
 int pad_axis(const char *n) { for (int i = 0; AN[i]; i++) if (!strcmp(AN[i], n)) return i; return !strcmp(n, "on") ? 6 : -1; }
+int pad_name(const char *n) {   /* "pad" · "pad.LX" = 0 (첫째) · "pad2" · "pad2.LX" = 1 … · 패드 이름이 아니면 -1 */
+    if (strncmp(n, "pad", 3)) return -1; int p = 0; n += 3; if (*n >= '2' && *n < '1' + PADS) p = *n++ - '1';
+    return !*n || *n == '.' ? p : -1;
+}
 static void note(const char *k, int down) {
 #ifndef JB_WASM
     emu_key(k, down);
@@ -72,29 +76,30 @@ int pad_inject(const char *key, int down) {
 int pad_down(int b, int p) {   /* p = 1 ~ 4 · 프레임보다 짧게 누른 것도 한 번은 보임 */
     Pad *d = &PD[p - 1]; return (d->held >> b & 1) || (d->tapF[b] && RT_FRAME + 1 <= d->tapF[b] + 1);
 }
-double pad_value(int k) { return k == 6 ? (PD[0].live || PD[0].inj) : PD[0].ax[k]; }
-void pad_rumble(double k, double ms) { RUM_K = k; RUM_END = perf_now() + ms; RUM_REQ = 1; }
+double pad_value(int k) { const Pad *d = &PD[k / 7]; k %= 7; return k == 6 ? (d->live || d->inj) : d->ax[k]; }   /* k = (번호 - 1) * 7 + 축 */
+void pad_rumble(double k, double ms, int p) { RUM[p - 1].k = k; RUM[p - 1].end = perf_now() + ms; RUM[p - 1].req = 1; }
 #ifdef JB_WASM
 extern __attribute__((import_module("jbwg"), import_name("pad_poll"))) void jbwg_pad_poll(float *out);
-extern __attribute__((import_module("jbwg"), import_name("pad_rumble"))) void jbwg_pad_rumble(double k, double ms);
-static void rumbleNow(double k, double ms) { jbwg_pad_rumble(k, ms); }
+extern __attribute__((import_module("jbwg"), import_name("pad_rumble"))) void jbwg_pad_rumble(double k, double ms, int p);
+static void rumbleNow(double k, double ms, int p) { jbwg_pad_rumble(k, ms, p); }
 #else
-static void rumbleNow(double k, double ms) { if (PD[0].gc && emu_live_input()) SDL_GameControllerRumble(PD[0].gc, (Uint16)(k * 65535), (Uint16)(k * 65535), (Uint32)ms); }
-/* 시험용: JDH_PADTEST="ms:a:d,ms:axis2=-20000:d,ms:off:d" = SDL 의 가상 패드 (진짜 기기와 같은 길) */
-static struct { SDL_Joystick *j; int idx, tried; const char *s; double t0; } VT = {NULL, -1};
-static void vtest(void) {
-    if (!VT.tried) { VT.tried = 1; VT.s = getenv("JDH_PADTEST"); if (VT.s && *VT.s) { VT.idx = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0); VT.j = VT.idx >= 0 ? SDL_JoystickOpen(VT.idx) : NULL; VT.t0 = perf_now();
-        for (int a = 4; VT.j && a < 6; a++) SDL_JoystickSetVirtualAxis(VT.j, a, -32768); if (!VT.j) printf("⚠ 가상 패드: %s\n", SDL_GetError()); } }
-    while (VT.j && VT.s && *VT.s) {
+static void rumbleNow(double k, double ms, int p) { if (PD[p].gc && emu_live_input()) SDL_GameControllerRumble(PD[p].gc, (Uint16)(k * 65535), (Uint16)(k * 65535), (Uint32)ms); }
+/* 시험용: JDH_PADTEST="ms:a:d,ms:axis2=-20000:d,ms:off:d" = SDL 의 가상 패드 (진짜 기기와 같은 길) · 둘째 패드는 JDH_PADTEST2 */
+static struct { SDL_Joystick *j; int idx, tried; const char *s; double t0; } VT[2];
+static void vtest1(int q) {
+    if (!VT[q].tried) { VT[q].tried = 1; VT[q].s = getenv(q ? "JDH_PADTEST2" : "JDH_PADTEST"); if (VT[q].s && *VT[q].s) { VT[q].idx = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0); VT[q].j = VT[q].idx >= 0 ? SDL_JoystickOpen(VT[q].idx) : NULL; VT[q].t0 = perf_now();
+        for (int a = 4; VT[q].j && a < 6; a++) SDL_JoystickSetVirtualAxis(VT[q].j, a, -32768); if (!VT[q].j) printf("⚠ 가상 패드: %s\n", SDL_GetError()); } }
+    while (VT[q].j && VT[q].s && *VT[q].s) {
         double t = 0; char k[24] = "", d = 0; int n = 0;
-        if (sscanf(VT.s, "%lf:%23[^:]:%c%n", &t, k, &d, &n) != 3) { VT.s = NULL; break; }
-        if (perf_now() - VT.t0 < t) break;
-        VT.s += n; if (*VT.s == ',') VT.s++;
-        int a, v; if (!strcmp(k, "off")) { SDL_JoystickDetachVirtual(VT.idx); VT.j = NULL; }
-        else if (sscanf(k, "axis%d=%d", &a, &v) == 2) SDL_JoystickSetVirtualAxis(VT.j, a, (Sint16)v);
-        else SDL_JoystickSetVirtualButton(VT.j, atoi(k), d == 'd');
+        if (sscanf(VT[q].s, "%lf:%23[^:]:%c%n", &t, k, &d, &n) != 3) { VT[q].s = NULL; break; }
+        if (perf_now() - VT[q].t0 < t) break;
+        VT[q].s += n; if (*VT[q].s == ',') VT[q].s++;
+        int a, v; if (!strcmp(k, "off")) { SDL_JoystickDetachVirtual(VT[q].idx); VT[q].j = NULL; }
+        else if (sscanf(k, "axis%d=%d", &a, &v) == 2) SDL_JoystickSetVirtualAxis(VT[q].j, a, (Sint16)v);
+        else SDL_JoystickSetVirtualButton(VT[q].j, atoi(k), d == 'd');
     }
 }
+static void vtest(void) { vtest1(0); vtest1(1); }
 static int slotOf(int id) { for (int p = 0; p < PADS; p++) if (PD[p].gc && PD[p].id == id) return p; return -1; }
 static int btnOf(int b) {
     switch (b) {
@@ -153,9 +158,9 @@ void pad_end(int block) {   /* 이벤트를 다 꺼낸 뒤 */
 #endif
     if (block != 2) commit(block);
     double now = perf_now();
-    if (RUM_REQ || (RUM_NEXT > 0 && now >= RUM_NEXT)) {   /* 긴 진동은 나누어 다시 (브라우저 한 번 5초까지) */
-        double left = RUM_END - now; RUM_REQ = 0; RUM_NEXT = 0; if (left < 0) left = 0; if (left > 4000) { left = 4000; RUM_NEXT = now + 3900; }
-        double k = left > 0 ? RUM_K : 0; if (getenv("JDH_PADLOG")) printf("[pad] 진동 %.2f %.0f\n", k, left);
-        rumbleNow(k, left);
+    for (int p = 0; p < PADS; p++) if (RUM[p].req || (RUM[p].next > 0 && now >= RUM[p].next)) {   /* 긴 진동은 나누어 다시 (브라우저 한 번 5초까지) */
+        double left = RUM[p].end - now; RUM[p].req = 0; RUM[p].next = 0; if (left < 0) left = 0; if (left > 4000) { left = 4000; RUM[p].next = now + 3900; }
+        double k = left > 0 ? RUM[p].k : 0; if (getenv("JDH_PADLOG")) printf("[pad%d] 진동 %.2f %.0f\n", p + 1, k, left);
+        rumbleNow(k, left, p);
     }
 }

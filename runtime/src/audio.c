@@ -26,7 +26,7 @@ typedef struct Voice {
     drmp3 *dec; short *sb; long sbase, sn; short prev[2];   /* 긴 mp3: 소리마다 풀면서 재생 (4096 프레임씩) · prev = 바로 앞 프레임 (보간) */
 } Voice;
 struct Spk { const char *id; double v, vTarget, vRate; int fin, fout; double space, pan; int gen; Voice *voices; };
-static SDL_AudioDeviceID dev; static int auOk, auTried;
+static SDL_AudioDeviceID dev; static volatile int auOk; static int auTried;
 static SDL_mutex *mx; static double devT;   /* 지금까지 낸 프레임 수 */
 static Buf *bufs; static Spk **spks; static int nspk;
 static SDL_Thread *decT; static SDL_cond *decC; static int decQuit;
@@ -162,6 +162,34 @@ static void mix(void *u, Uint8 *stream, int bytes) {
     vid_mix(out, n);   /* 동영상의 소리 */
     for (int i = 0; i < n * 2; i++) { out[i] *= masterG; if (out[i] > 1) out[i] = 1; else if (out[i] < -1) out[i] = -1; }
 }
+/* 소리 장치 열기: Windows 에서는 수백 ms 가 걸리기도 해서 따로 (jb-audio 스레드) — 소리를 처음 쓰는 명령 (importFile 등) 이 게임을 멈추지 않음
+ *   여는 동안 튼 소리는 줄에 서 있다가 열리면 나옴 · 열지 못하면 줄을 비우고 auOk = 0 · 연 스레드는 끝내지 않음 (Windows 의 COM 이 그 스레드에 묶임) */
+static SDL_mutex *dmx; static volatile int devPause;   /* dmx = 여는 중 · dev 를 다룸 */
+static int devOpen(void) {
+#ifndef JB_WASM
+    { const char *t = getenv("JDH_AUDIO_SLOW"); if (t && *t) SDL_Delay((Uint32)atoi(t)); }   /* 시험: 느린 장치 흉내 (ms) */
+#endif
+    int ok = 0; SDL_AudioSpec want, have; SDL_zero(want); want.freq = DEV_RATE; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024; want.callback = mix;
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) == 0) { dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0); ok = dev != 0; }
+    if (ok) { SDL_PauseAudioDevice(dev, devPause); return 1; }
+    fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError());
+    SDL_LockMutex(mx); auOk = 0;
+    for (int i = 0; i < nspk; i++) { Voice *v = spks[i]->voices; spks[i]->voices = NULL; while (v) { Voice *x = v->next; if (!v->pending && v->b->live > 0) v->b->live--; voiceFree(v); v = x; } }
+    SDL_UnlockMutex(mx); return 0;
+}
+#ifndef JB_WASM
+static int devMain(void *u) {
+    SDL_LockMutex(dmx); SDL_SemPost(u); int ok = devOpen(); SDL_UnlockMutex(dmx);
+    if (ok) SDL_PauseAudioDevice(dev, devPause);   /* 여는 사이에 바뀐 일시 정지 */
+    for (;;) SDL_Delay(1000000000);
+    return 0;
+}
+#endif
+#ifdef JB_WASM
+static void devSetPause(int on) { devPause = on; if (auOk && dev) SDL_PauseAudioDevice(dev, on); }
+#else
+static void devSetPause(int on) { devPause = on; if (auOk && dmx && SDL_TryLockMutex(dmx) == 0) { if (dev) SDL_PauseAudioDevice(dev, on); SDL_UnlockMutex(dmx); } }
+#endif
 static int auRec;   /* 녹화 중: 장치를 열지 않고 게임 시계가 간 만큼 au_rec_pull 이 섞어 감 */
 void au_init(void) {
     if (auTried) return; auTried = 1;
@@ -169,11 +197,15 @@ void au_init(void) {
     mx = SDL_CreateMutex(); decC = SDL_CreateCond();
     if (RT_REC) { auRec = auOk = 1; masterG = 1; return; }   /* --mute (들리지 않게) 여도 영상에는 담음 · Dev. 의 「프로젝트 볼륨」 은 쓰지 않음 */
     if (RT_OPT.mute) return;
-    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
-    SDL_AudioSpec want, have; SDL_zero(want); want.freq = DEV_RATE; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 1024; want.callback = mix;
-    dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);
-    if (!dev) { fprintf(stderr, "⚠ 소리를 낼 수 없습니다: %s\n", SDL_GetError()); return; }
-    auOk = 1; SDL_PauseAudioDevice(dev, 0);
+    dmx = SDL_CreateMutex(); auOk = 1;
+#ifndef JB_WASM
+    SDL_InitSubSystem(SDL_INIT_EVENTS);   /* 이벤트 쪽은 이 스레드에서 먼저 (여는 스레드와 겹치지 않게) */
+    SDL_sem *up = SDL_CreateSemaphore(0); SDL_Thread *t = up ? SDL_CreateThread(devMain, "jb-audio", up) : NULL;
+    if (t) { SDL_SemWait(up); SDL_DetachThread(t); }
+    if (up) SDL_DestroySemaphore(up);
+    if (t) return;
+#endif
+    devOpen();
 }
 #ifdef JB_WASM   /* wasm 판: 스레드가 없어 JS 가 step 마다 jbw_au_pump 로 하나씩 풂 (decMain 의 한 바퀴) */
 static void startDecoder(void) {}
@@ -263,8 +295,8 @@ void au_set_vol(Spk *k, int vv) {
 int au_vol(Spk *k) { return (int)floor(k->vTarget * 255 + 0.5); }
 void au_set_fade(Spk *k, int in, int ms) { if (in) k->fin = ms; else k->fout = ms; }
 void au_spatial(Spk *k, double gain, double pan) { if (!k) return; if (mx) SDL_LockMutex(mx); k->space = gain; k->pan = pan; if (mx) SDL_UnlockMutex(mx); }
-void au_stop_all(void) { if (auOk) SDL_PauseAudioDevice(dev, 1); vid_quit(); }
-void au_pause(int on) { if (auOk) SDL_PauseAudioDevice(dev, on ? 1 : 0); }   /* 일시 정지 (rt_pause) */
+void au_stop_all(void) { devSetPause(1); vid_quit(); }
+void au_pause(int on) { devSetPause(on ? 1 : 0); }   /* 일시 정지 (rt_pause) */
 /* Recorder (rec.c): 다음 n 프레임 (48 kHz · 스테레오 · 16 비트) 을 섞음 — 막 튼 소리를 아직 푸는 중이면 다 풀릴 때까지 기다림 (실제 시간과 상관없이 게임 시각에 맞게) */
 void au_rec_pull(short *o, int n) {
     memset(o, 0, sizeof(short) * 2 * (size_t)n); if (!auRec) return;
@@ -277,4 +309,4 @@ void au_rec_pull(short *o, int n) {
 #endif
     float t[1024 * 2]; for (int at = 0; at < n; ) { int k = n - at < 1024 ? n - at : 1024; mix(NULL, (Uint8 *)t, k * 2 * (int)sizeof(float)); for (int i = 0; i < k * 2; i++) o[at * 2 + i] = (short)lrintf(t[i] * 32767); at += k; }
 }
-void au_quit(void) { if (auOk) { SDL_CloseAudioDevice(dev); auOk = 0; } }
+void au_quit(void) { if (!auOk) return; if (dmx) SDL_LockMutex(dmx); if (dev) SDL_CloseAudioDevice(dev); dev = 0; auOk = 0; if (dmx) SDL_UnlockMutex(dmx); }

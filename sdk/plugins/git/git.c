@@ -32,7 +32,7 @@ static int SCROLL;
 enum { R_HEAD, R_FILE };
 typedef struct { int kind, idx, staged, y; } Row;
 static Row RW[4096]; static int NRW;
-static int HIT_REFRESH[4], HIT_MORE[4], HIT_INIT[4], HIT_CLONE[4], HIT_RECHECK[4], HIT_MSG[4], HIT_COMMIT[4], HIT_TUT[4], HIT_BACK[4];
+static int HIT_REFRESH[4], HIT_MORE[4], HIT_INIT[4], HIT_CLONE[4], HIT_RECHECK[4], HIT_MSG[4], HIT_COMMIT[4], HIT_PUSH[4], HIT_TUT[4], HIT_BACK[4];
 static int TUT;   /* 설치 · 적용 안내 화면 */
 enum { NLINK = 8 }; static int HIT_LINK[NLINK][4]; static const char *LINKU[NLINK]; static int NLK;
 static int rowH, listTop, listBot;
@@ -209,13 +209,31 @@ static void addedDone(int code, const char *out, void *ud) {   /* 담지 못했�
     (void)ud; if (code != 0) { failMsg("add", out); statusRead(); return; }
     GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG);
 }
+/* 빈 폴더 — git 은 파일이 없는 폴더를 담지 않으므로 .gitkeep 을 하나 넣어 폴더 모양이 그대로 올라가게 */
+typedef struct { int items, depth, made; } KeepD;
+static int keepSkip(const wchar_t *n) {   /* 무시하는 폴더 (.gitignore 의 처음 내용과 같음) · 점으로 시작하는 폴더 */
+    size_t L = wcslen(n); return n[0] == L'.' || !wcscmp(n, L"build") || !wcscmp(n, L"__pycache__") || !wcscmp(n, L"node_modules") || (L > 5 && !wcscmp(n + L - 5, L"_data"));
+}
+static int keepFn(const wchar_t *name, const wchar_t *full, int dir, void *ud) {
+    KeepD *d = (KeepD *)ud; if (!wcscmp(name, L".") || !wcscmp(name, L"..")) return 1;
+    d->items++;
+    if (!dir || keepSkip(name) || d->depth > 40 || d->made > 500) return 1;
+    KeepD s = {0, d->depth + 1, d->made}; jpDirEach(full, keepFn, &s); d->made = s.made;
+    if (!s.items) { size_t L = wcslen(full); wchar_t *p = (wchar_t *)malloc((L + 12) * sizeof(wchar_t)); if (p) { wcscpy(p, full); wcscat(p, L"/.gitkeep"); FILE *f = jpOpen(p, "wb"); if (f) { fclose(f); d->made++; } free(p); } }
+    return 1;
+}
+static int keepEmpty(void) { wchar_t *w = jpU2W(PROJ); KeepD d = {0, 0, 0}; if (w) jpDirEach(w, keepFn, &d); free(w); return d.made; }
+static void commitNow(void *ud) { (void)ud; GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG); }
+static void keptDone(int code, const char *out, void *ud) { (void)code; (void)out; commitNow(ud); }   /* .gitkeep 을 못 담아도 고른 파일은 커밋 */
 static void doCommit(void) {
     if (STATE != ST_OK) return;
     if (!CMSG[0]) { info(0, "%s", T("NOMSG")); return; }
     int staged = 0; for (int i = 0; i < NF; i++) if (F[i].x != ' ' && F[i].x != '?') staged++;
+    int kept = keepEmpty();
     info(0, T("RUNNING"), "commit");
     if (!staged) GIT(addedDone, NULL, wd(), "add", "add", "-A");   /* 스테이지한 것이 없으면 모두 */
-    else GIT(commitDone, NULL, wd(), "commit", "commit", "-m", CMSG);
+    else if (kept) GIT(keptDone, NULL, PROJ, "add", "add", "--", ":(glob)**/.gitkeep");   /* 고른 파일 + 방금 만든 .gitkeep 만 */
+    else commitNow(NULL);
 }
 static void initDone(int code, const char *out, void *ud) {
     (void)ud; if (code != 0) { failMsg("init", out); return; }
@@ -250,7 +268,7 @@ static void askCloneUrl(const char *t, void *ud) {
 static void doClone(void) { H->uAsk(T("ASKURL"), "", askCloneUrl, NULL); }
 static void cmdClone(void *ud) { (void)ud; doClone(); }
 static char REMOTEURL[1200];
-static void remoteSetDone(int code, const char *out, void *ud) { (void)ud; if (code != 0) failMsg("remote", out); else info(0, T("DONE"), "remote"); statusRead(); }
+static void remoteSetDone(int code, const char *out, void *ud) { (void)ud; if (code != 0) failMsg("remote", out); else info(0, "%s", T("REMOTEOK")); statusRead(); }
 static void remoteAddDone(int code, const char *out, void *ud) {
     (void)ud;
     if (code != 0 && strstr(out, "already exists")) { GIT(remoteSetDone, NULL, wd(), "remote", "remote", "set-url", "origin", REMOTEURL); return; }
@@ -376,7 +394,7 @@ static int drawTut(JdhCanvas *cv, int w, int y) {   /* 설치 · 적용 안내 (
 }
 static void drawPanel(JdhCanvas *cv, int w, int h, void *ud) {
     (void)ud; int lh = H->cvLineH(cv, JDH_F_UI); rowH = lh + 8; NRW = 0;
-    box(HIT_REFRESH, 0, 0, 0, 0); box(HIT_MORE, 0, 0, 0, 0); box(HIT_INIT, 0, 0, 0, 0); box(HIT_CLONE, 0, 0, 0, 0); box(HIT_RECHECK, 0, 0, 0, 0); box(HIT_MSG, 0, 0, 0, 0); box(HIT_COMMIT, 0, 0, 0, 0); box(HIT_TUT, 0, 0, 0, 0); box(HIT_BACK, 0, 0, 0, 0); NLK = 0;
+    box(HIT_REFRESH, 0, 0, 0, 0); box(HIT_MORE, 0, 0, 0, 0); box(HIT_INIT, 0, 0, 0, 0); box(HIT_CLONE, 0, 0, 0, 0); box(HIT_RECHECK, 0, 0, 0, 0); box(HIT_MSG, 0, 0, 0, 0); box(HIT_COMMIT, 0, 0, 0, 0); box(HIT_PUSH, 0, 0, 0, 0); box(HIT_TUT, 0, 0, 0, 0); box(HIT_BACK, 0, 0, 0, 0); NLK = 0;
     int y = 10;
     if (TUT) { H->cvClip(cv, 0, 0, w, h); y = drawTut(cv, w, y - SCROLL); goto foot; }
     if (STATE == ST_NOPROJ || STATE == ST_UNKNOWN) { H->cvText(cv, 12, y, T("NOPROJ"), col(JDH_C_DIM), JDH_F_UI); y += lh + 14; button(cv, HIT_CLONE, 12, y, T("CLONE"), 0); y += lh + 18; button(cv, HIT_TUT, 12, y, T("TUT"), 0); goto foot; }
@@ -426,6 +444,8 @@ static void drawPanel(JdhCanvas *cv, int w, int h, void *ud) {
         y += mh + 8;
         char cb[80]; snprintf(cb, sizeof cb, "%s", nst ? T("COMMIT") : T("COMMITALL"));
         button(cv, HIT_COMMIT, 12, y, cb, CMSG[0] && NF);
+        if (AHEAD) snprintf(cb, sizeof cb, "Push ↑%d", AHEAD); else snprintf(cb, sizeof cb, "Push");
+        button(cv, HIT_PUSH, HIT_COMMIT[0] + HIT_COMMIT[2] + 8, y, cb, !NF && !NOCOMMIT && (AHEAD || !UPSTREAM[0]));   /* 올릴 커밋이 있으면 색 단추 */
         y += lh + 18;
     }
 foot:
@@ -449,6 +469,7 @@ static int inPanel(const JdhInput *in, void *ud) {
         if (inBox(HIT_TUT, x, y)) { TUT = 1; SCROLL = 0; return 1; }
         if (inBox(HIT_BACK, x, y)) { TUT = 0; SCROLL = 0; HAVEGIT = -1; detect(); return 1; }
         if (inBox(HIT_COMMIT, x, y)) { doCommit(); return 1; }
+        if (inBox(HIT_PUSH, x, y)) { if (NOCOMMIT) info(0, "%s", T("PUSHFIRST")); else doPush(); return 1; }
         if (y >= listTop && y < listBot) for (int r = 0; r < NRW; r++) if (RW[r].kind == R_FILE && y >= RW[r].y && y < RW[r].y + rowH) {
             if (in->button == 3) { FMIDX = RW[r].idx; FMSTAGED = RW[r].staged; H->uMenu(T("FILEMENU"), pickFile, NULL); }
             else if (x < 32) stageToggle(RW[r].idx, RW[r].staged);

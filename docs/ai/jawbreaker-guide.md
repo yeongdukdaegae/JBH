@@ -258,6 +258,7 @@ run{
 
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.10 · 전부는 패치노트)
 
+- **0.10.12**: 둘째 ~ 넷째 게임패드의 값 `jaw.pad2.LX` · `jaw.pad3.on` … · 둘째 패드 진동 `jaw.padRumble(0.6, 2) for 200;` · 콘솔용 빌드 `jdh build deck` (스팀 덱) · `jdh build switch` (스위치 홈브루) · `jdh build port --console switch|xbox|ps` (정식 이식용 소스 묶음)
 - **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
 - **0.10.12**: `jdh build aab` 구글 플레이에 올리는 `.aab` (옵션은 `jdh build apk` 와 같음) · Android 앱은 API 36 대상
 - **0.10.11**: 동영상은 `dis.` · `oje.` 로도 — `oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "v", 시작 ms, 끝 ms, 볼륨);` = 3D 공간의 판 · `oje.setVideoPlayer("tv_5", "v", 시작 ms, 끝 ms, 볼륨);` = 면 (또는 모델) 에 입힘 (면 id 로 제어 · `videoOff` 는 영상만 벗김) · 오브젝트의 색조 · 채도 · 명도: `dis.setObjHue("id", 120);` `dis.setObjSat("id", 0.5);` `dis.setObjBright("id", 1.3);` (`oje.` 도 · 끝에 `"set"` = 그 값으로 · `for ms`) · 2D 회전축: `dis.setObjPivot("id", [-50, 0]);` = 가운데에서 잰 px 자리를 축으로 돎 (`[0, 0]` = 가운데 · 무게 중심은 그대로)
@@ -355,13 +356,13 @@ run{
 //   isPadInput("버튼")    게임패드의 그 버튼을 누르고 있으면 1, 아니면 0  (bit · 식 안에서 · EXE · HTML · APK)
 //                         · 버튼: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox 자리 · ls rs = 스틱을 눌러 딸깍)
 //                         · 둘째 패드 = isPadInput("a", 2) (1 ~ 4 · 안 적으면 첫째) · 짧게 눌러도 최소 1 프레임은 1
-//                         · 스틱 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 오른쪽과 위가 +) · 방아쇠 jaw.pad.LT · RT (0 ~ 1) · 연결됨 jaw.pad.on (bit) — 첫째 패드의 값
+//                         · 스틱 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 오른쪽과 위가 +) · 방아쇠 jaw.pad.LT · RT (0 ~ 1) · 연결됨 jaw.pad.on (bit) — 첫째 패드의 값 · 둘째 ~ 넷째 패드는 jaw.pad2.LX · jaw.pad3.LX · jaw.pad4.on 처럼
 //                         · 예: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
 //                         · HTML 은 브라우저 규칙 때문에 패드의 버튼을 한 번 눌러야 연결로 보임
 //   keyClick("키")        그 키를 톡 누른 것처럼 (1 프레임 동안 isKeyInput 이 1)
 //   keyPush("키")         그 키를 누른 채로 둔 것처럼 (keyRlse 할 때까지 1)
 //   keyRlse("키")         keyPush · keyClick 으로 누른 키를 뗌 (실제 키는 손을 떼야 0)
-//   padRumble(세기) for ms; 첫째 게임패드를 떨게 함 — 세기 0 ~ 1 · for 를 안 적으면 200ms · 0 = 멈춤 · 진동이 없는 패드는 아무 일도 없음  예: jaw.padRumble(0.6) for 200;
+//   padRumble(세기(, 패드)) for ms; 게임패드를 떨게 함 — 세기 0 ~ 1 · 패드 1 ~ 4 (안 적으면 첫째 · 예: jaw.padRumble(0.6, 2)) · for 를 안 적으면 200ms · 0 = 멈춤 · 진동이 없는 패드는 아무 일도 없음  예: jaw.padRumble(0.6) for 200;
 //   terminate()           진행 중인 작업 전체 종료 (동시 실행 중인 run 도 모두)
 //   terminateThis()       이 run{ } 하나만 끝냄 (함수 안에서 불러도 · 다른 run · 화면은 계속)
 //   collectGarbage()      지금 정리: 지워진 오브젝트 · 화면 밖 오브젝트의 그리기 캐시 · 말랑한 몸 그리기 사본을 놓고 남는 메모리를 OS 에 돌려줌 (다음 그림 직전 · 다시 필요하면 그때 만듦)
@@ -1097,7 +1098,8 @@ run{
 //   jaw.extends("부모.jb");      run{ } 맨 위 (첫 줄) 에 — 부모 파일의 변수 · 함수 · run{ } 을 물려받음 (파일마다 하나)
 //                                · 같은 이름의 func 는 내 것이 이김 · 같은 이름의 var 는 같은 형식으로 다시 쓰면 내 처음 값
 //     slime.jb:   var int call hp = 20;   run{ jaw.extends("enemy.jb"); dis.BelongObj("slime"); }
-//   dis.cloneObj("원본", "새 id"); 오브젝트 복제 — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고
+//   dis.cloneObj("원본"(, "새 id")); 오브젝트 복제 — 모양 · 위치 · 크기 · 색 · 글자 · 태그 · 충돌 · 부모를 복사하고
+//                                · 새 id 를 빼면 "원본.1" · "원본.2" … 로 붙음 · "졸병.%count%" 처럼 적으면 %count% 가 번호로 바뀜 (이미 있는 id 는 건너뜀 · 지운 번호는 다시 쓰지 않음 · count 라는 변수가 있으면 그 변수의 값) · 번호 붙은 복제본은 run belongObj("원본") isCloned 안에서 "&" 로 다룸
 //                                귀속 코드를 새 오브젝트 기준으로 처음부터 (변수는 처음 값 · 자식 · 움직이는 중인 것은 복사하지 않음)
 //                                · 복제한 오브젝트의 변수도 obj.새id.변수 · 메서드도 새id.함수()
 //                                · var private 변수는 복제한 순간 원본의 값을 이어받고 그 뒤로 따로 · 복제본에서만 도는 코드 = run belongObj("원본") isCloned { ... }

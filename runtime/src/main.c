@@ -181,7 +181,9 @@ char *path_resolve(const char *raw, const char *fromFile) {
  *   쓰는 파일 (genJson · 저장) 은 실행 파일 옆 "<이름>_data" 폴더 — 다음 실행 때 묶은 파일보다 먼저 읽음
  */
 static char *selfExe(void) {
-#ifdef _WIN32
+#ifdef JB_CONSOLE
+    return jb_strdup(jbp_game());   /* 게임 묶음 game.jbp (runtime/console) */
+#elif defined(_WIN32)
     wchar_t w[32768]; DWORD n = GetModuleFileNameW(NULL, w, 32767); if (!n) return NULL; w[n] = 0;
     int L = WideCharToMultiByte(CP_UTF8, 0, w, -1, NULL, 0, NULL, NULL); char *r = jb_alloc(L + 1);
     WideCharToMultiByte(CP_UTF8, 0, w, -1, r, L, NULL, NULL);
@@ -406,6 +408,9 @@ __declspec(dllexport) unsigned long NvOptimusEnablement = 1;
 __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 int main(int argc, char **argv) {
+#ifdef JB_CONSOLE
+    static char *noArg[] = {"game", NULL}; jbp_init(); if (argc < 1 || !argv || !argv[0]) { argc = 1; argv = noArg; }
+#endif
 #if !defined(_WIN32) && !defined(JB_WASM)
     { extern int py_main(int, char **); if (argc > 2 && !strcmp(argv[1], "--python")) return py_main(argc - 1, argv + 1); }
 #endif
@@ -469,6 +474,9 @@ int main(int argc, char **argv) {
             const char *h = getenv("HOME"); char *as = jb_fmt("%s/Library/Application Support", h && *h ? h : "/tmp"); mkdir(as, 0755);
             P.root = jb_fmt("%s/%.*s", as, (int)bl, base);
         }
+#ifdef JB_CONSOLE
+        P.root = jb_strdup(jbp_save_dir());
+#endif
         if (emu_data_dir()) { P.root = jb_strdup(emu_data_dir()); for (char *q = P.root; *q; q++) if (*q == '\\') *q = '/'; }   /* Emulator 지점마다 따로 */
         mkdir(P.root, 0755);
         { const char *sn = getenv("JDH_RUN_SNAP"); if (sn && *sn) emu_copy_tree(P.root, sn); }   /* 지점의 처음 파일 상태 */

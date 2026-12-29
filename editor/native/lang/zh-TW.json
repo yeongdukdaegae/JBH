@@ -307,5 +307,12 @@
   "S_ENC_UTF8": "⚠ %ls: 含有原編碼無法表示的字元，已儲存為 UTF-8",
   "S_APK_KIND": "檔案類型",
   "S_KIND_APK": "APK — 直接安裝到手機",
-  "S_KIND_AAB": "AAB — 上傳到 Google Play"
+  "S_KIND_AAB": "AAB — 上傳到 Google Play",
+  "S_M_CONSOLE": "轉為主機版",
+  "S_CN_DECK": "Steam Deck (.zip)",
+  "S_CN_NRO": "Nintendo Switch 自製程式 (.nro)",
+  "S_CN_PSW": "正式移植原始碼 — Nintendo Switch · Switch 2",
+  "S_CN_PXB": "正式移植原始碼 — Xbox",
+  "S_CN_PPS": "正式移植原始碼 — PlayStation",
+  "S_CN_ASK": "自製程式只能在改造過的主機上執行。改造違反任天堂條款，主機可能被禁止連線。此檔案不能販售。\n\n製作需要本機已安裝 devkitPro。要繼續嗎？"
 }

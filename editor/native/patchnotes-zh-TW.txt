@@ -2,11 +2,18 @@
 新增
 - 手把 — jaw.isPadInput("a"(, 手把編號)) 按鈕 · jaw.pad.LX · LY · RX · RY 搖桿 · LT · RT 扳機 · on 已連接 · jaw.padRumble(強度) for ms 震動 · 在 EXE · HTML · APK 中相同 · 也包含在 Emulator 的錄製和巨集中
 - jdh build aab — 產生上傳到 Google Play 的檔案 (AAB) · 選項和簽名金鑰與 jdh build apk 相同 · 在 JawBreaker Dev. 的「轉為 Android 應用程式」視窗選擇檔案類型 (APK · AAB)
+- 轉為主機版 — JawBreaker Dev. 選單和 jdh 指令: Steam Deck (jdh build deck · 全螢幕啟動的 zip) · Nintendo Switch 自製程式 (jdh build switch · 需要 devkitPro · 用於改造過的主機 · 不能販售) · 正式移植用原始碼包 (jdh build port --console switch|xbox|ps — 引擎 C 原始碼 + 遊戲 + 各主機待填部分 · 用核准後的 SDK 編譯)
+- 第二到第四個手把 — 用 jaw.pad2.LX · jaw.pad3.on 讀取搖桿 · 扳機 · 連接狀態 · jaw.padRumble(0.6, 2) 讓該手把震動
+- Git 面板的 Push 按鈕 — 在提交按鈕旁 · 顯示待上傳的提交數
+- 不寫新 id 也能複製物件 — dis. · oje.cloneObj("a") 依次命名為 "a.1" · "a.2" … · 第二個值寫成 "小兵.%count%" 可改變命名格式
 改進
 - Android 應用程式以 API 36 (Android 16) 為目標 — Google Play 的新要求 · 以新方式處理返回鍵 · 避開瀏海區域 (Android 15 及以上)
+- 在 Git 面板提交時會在空資料夾放入 .gitkeep，資料夾也會一起上傳 · 連接遠端儲存庫後會提示下一步
 修復
+- run 與 { 之間的自動完成 — belongObj · isCloned · belongClass · call · setCore · setMultiCore · setVirtualCore
 - JawBreaker Dev. 聲音預覽 — 可變位元率 mp3 的長度顯示錯誤、拖動進度列後位置不對的問題
 - Android 應用程式中手把的 B 鍵可能變成返回鍵而離開應用程式的問題
+- 第一次匯入或播放聲音時遊戲短暫卡住 (Windows 上約 0.2 秒) 的問題 — 現在在背景開啟聲音裝置
 
 0.10.11
 新增
