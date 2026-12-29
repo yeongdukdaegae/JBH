@@ -89,3 +89,4 @@ dist\bin\jdh.exe build port ConGame --console xbox -o ConPort.zip; if ($LASTEXIT
 dist\bin\jdh.exe build deck ConGame -o ConDeck.zip; if ($LASTEXITCODE -or -not (Test-Path ConDeck.zip)) { Write-Host '✖ jdh build deck 실패'; $bad++ }
 $sw = dist\bin\jdh.exe build switch ConGame 2>&1 | Out-String; if ($sw -notmatch 'devkitPro 가 없습니다') { Write-Host "✖ devkitPro 안내가 없습니다: $sw"; $bad++ }
 if ($bad) { exit 1 }
+exit 0   # 위의 build switch 는 일부러 실패 (안내 확인) — 그 종료 코드 1 이 남지 않게
