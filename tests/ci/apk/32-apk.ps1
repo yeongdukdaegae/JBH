@@ -75,7 +75,7 @@ foreach ($e in @('appCategory\(0x01010545\)=\(type 0x10\)0x0', 'enableOnBackInvo
 if (-not $dt.Contains('OnBackInvokedCallback')) { Write-Host '✖ APK 실행기에 뒤로 단추 새 방식이 없습니다'; $bad++ }
 dist\bin\jdh.exe build aab ApkNet -o ApkNet.aab --label '시험 게임' --pkg com.jawbreaker.citest --version-code 6 --version-name 1.6 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
 Invoke-WebRequest https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -OutFile bundletool.jar -MaximumRetryCount 4 -RetryIntervalSec 5
-$js = & "$env:JAVA_HOME\bin\jarsigner.exe" -J-Duser.language=en -verify ApkNet.aab 2>&1
+$js = & "$env:JAVA_HOME\bin\jarsigner.exe" "-J-Duser.language=en" -verify ApkNet.aab 2>&1
 if (-not ($js | Where-Object { "$_" -match '^jar verified' })) { Write-Host '✖ AAB 서명 검사 실패'; $js | Write-Host; $bad++ }
 java -jar bundletool.jar validate --bundle=ApkNet.aab; if ($LASTEXITCODE) { Write-Host '✖ bundletool 이 AAB 를 받지 않았습니다'; $bad++ }
 java -jar bundletool.jar build-apks --bundle=ApkNet.aab --output=ApkNet.apks --mode=universal "--aapt2=$bt\aapt2.exe"; if ($LASTEXITCODE) { Write-Host '✖ AAB 에서 APK 를 만들지 못했습니다'; $bad++ }
