@@ -1,8 +1,12 @@
 0.10.12
 추가
 - 게임패드 — jaw.isPadInput("a"(, 패드 번호)) 버튼 · jaw.pad.LX · LY · RX · RY 스틱 · LT · RT 방아쇠 · on 연결됨 · jaw.padRumble(세기) for ms 진동 · EXE · HTML · APK 에서 같음 · Emulator 의 기록과 매크로에도 들어감
+- jdh build aab — Google Play 에 올리는 파일 (AAB) 만들기 · 옵션과 서명 키는 jdh build apk 와 같음 · JawBreaker Dev. 의 「Android 앱으로 변환」 창에서 파일 형식 (APK · AAB) 을 고름
+개선
+- Android 앱이 API 36 (Android 16) 을 대상으로 함 — Google Play 의 새 조건 · 뒤로 단추를 새 방식으로 처리 · 노치 자리를 비움 (Android 15 이상)
 고침
 - JawBreaker Dev. 소리 보기 — 비트레이트가 바뀌는 mp3 의 길이가 틀리게 나오고 막대로 옮긴 자리가 어긋나던 문제
+- Android 앱에서 게임패드의 B 가 뒤로 단추로 바뀌어 앱을 나갈 수 있던 문제
 
 0.10.11
 추가

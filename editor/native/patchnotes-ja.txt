@@ -1,8 +1,12 @@
 0.10.12
 追加
 - ゲームパッド — jaw.isPadInput("a"(, パッド番号)) ボタン · jaw.pad.LX · LY · RX · RY スティック · LT · RT トリガー · on 接続 · jaw.padRumble(強さ) for ms 振動 · EXE · HTML · APK で同じ · Emulator の記録とマクロにも入る
+- jdh build aab — Google Play にアップロードするファイル (AAB) を作成 · オプションと署名鍵は jdh build apk と同じ · JawBreaker Dev. の「Android アプリに変換」画面でファイル形式 (APK · AAB) を選択
+改善
+- Android アプリの対象を API 36 (Android 16) に — Google Play の新しい条件 · 戻るボタンを新しい方式で処理 · ノッチの部分を空ける (Android 15 以上)
 修正
 - JawBreaker Dev. のサウンド表示 — ビットレートが変わる mp3 の長さが誤って表示され、バーで移した位置がずれていた問題
+- Android アプリでゲームパッドの B が戻るボタンに変わり、アプリを抜けることがあった問題
 
 0.10.11
 追加

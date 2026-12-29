@@ -68,4 +68,18 @@ if (-not ($hasEd -and $hasIx)) { Write-Host '✖ Lite APK 에 assets/index.html 
 $dt = [Text.Encoding]::ASCII.GetString($ms.ToArray())
 foreach ($e in @('Lcom/jawbreaker/app/Files;', 'JBSave', 'onShowFileChooser')) { if (-not $dt.Contains($e)) { Write-Host "✖ APK 실행기에 없음: $e"; $bad++ } }
 Write-Host ("Lite APK " + (Get-Item JawBreaker-Lite.apk).Length + " B")
+# Google Play: API 36 · 게임 표시 · 뒤로 단추 새 방식 · AAB 를 구글의 bundletool 로 검사하고 APK 로 바꿔 봄 (APK 와 같은 앱인지)
+if (-not ($bd | Where-Object { "$_" -match "targetSdkVersion:'36'" })) { Write-Host '✖ targetSdkVersion 이 36 이 아닙니다'; $bad++ }
+$xm = & "$bt\aapt.exe" dump xmltree ApkGame.apk AndroidManifest.xml 2>&1
+foreach ($e in @('appCategory\(0x01010545\)=\(type 0x10\)0x0', 'enableOnBackInvokedCallback\(0x0101066c\)=\(type 0x12\)0xffffffff')) { if (-not ($xm | Where-Object { "$_" -match $e })) { Write-Host "✖ manifest 에 없음: $e"; $bad++ } }
+if (-not $dt.Contains('OnBackInvokedCallback')) { Write-Host '✖ APK 실행기에 뒤로 단추 새 방식이 없습니다'; $bad++ }
+dist\bin\jdh.exe build aab ApkNet -o ApkNet.aab --label '시험 게임' --pkg com.jawbreaker.citest --version-code 6 --version-name 1.6 --orientation landscape; if ($LASTEXITCODE) { exit 1 }
+Invoke-WebRequest https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar -OutFile bundletool.jar -MaximumRetryCount 4 -RetryIntervalSec 5
+$js = & "$env:JAVA_HOME\bin\jarsigner.exe" -J-Duser.language=en -verify ApkNet.aab 2>&1
+if (-not ($js | Where-Object { "$_" -match '^jar verified' })) { Write-Host '✖ AAB 서명 검사 실패'; $js | Write-Host; $bad++ }
+java -jar bundletool.jar validate --bundle=ApkNet.aab; if ($LASTEXITCODE) { Write-Host '✖ bundletool 이 AAB 를 받지 않았습니다'; $bad++ }
+java -jar bundletool.jar build-apks --bundle=ApkNet.aab --output=ApkNet.apks --mode=universal "--aapt2=$bt\aapt2.exe"; if ($LASTEXITCODE) { Write-Host '✖ AAB 에서 APK 를 만들지 못했습니다'; $bad++ }
+Copy-Item ApkNet.apks ApkNetApks.zip; Expand-Archive ApkNetApks.zip ApkNetApks -Force
+$bu = & "$bt\aapt.exe" dump badging ApkNetApks\universal.apk 2>&1; $bu | Select-Object -First 6 | ForEach-Object { Write-Host "  $_" }
+foreach ($e in @("package: name='com.jawbreaker.citest' versionCode='6' versionName='1.6'", "application-label:'시험 게임'", "targetSdkVersion:'36'", "android.permission.INTERNET", "launchable-activity: name='com.jawbreaker.app.MainActivity'", "icon='res/drawable/icon.png'")) { if (-not ($bu | Where-Object { "$_".Contains($e) })) { Write-Host "✖ AAB 에서 나온 APK 에 없음: $e"; $bad++ } }
 if ($bad) { exit 1 }

@@ -492,13 +492,17 @@ The same project builds three ways. In Dev. they are in the project menu.
 
 "Export as HTML" makes one HTML file that runs in any recent browser. Send it as a file or put it on a web server.
 
-### APK (Android)
+### Android (APK and AAB)
 
-"Convert to APK" asks for the app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing it have to allow apps from unknown sources.
+"Convert to Android app" makes one of two files. An APK installs directly on a phone. An AAB is the file you upload to Google Play. The window asks for the file type, app name, package name (like `com.example.game`), version code, version name, screen orientation and icon. Android 7.0 or newer. People installing an APK have to allow apps from unknown sources.
 
 `jdh build apk --html page.html` packs a finished HTML page (for example a Lite file) into an app instead of a project. Add `--editor` for editor-like pages: the page resizes with the on-screen keyboard, file pickers and downloads work, and outside links open in the browser.
 
 To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.
+
+For Google Play, build an AAB (`jdh build aab`, same options as `jdh build apk`) and upload it in the Play Console. The same signing key is used as your upload key. Choose your own package name before the first upload, because it can't change afterwards, and use a bigger version code for every upload.
+
+Apps target Android 16 (API 36). On phones with a notch, the game is drawn beside the notch, not under it.
 
 ## Command line (jdh)
 
@@ -515,6 +519,7 @@ jdh build html [project] [-o file] [--lang ko] [--ram auto|MB]
 jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pkg com.example.game]
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
+jdh build aab  [project] [same options as build apk]    # the file for Google Play
 jdh apk-key [path | export <file> | import <file>]
 jdh open [folder|file]
 jdh update [--yes] [--repair]
@@ -574,7 +579,7 @@ Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `object
 
 ## What's new in 0.10.6
 
-- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [APK](#apk-android).
+- **APK from an HTML page.** `jdh build apk --html page.html [--editor]` packs one HTML file into an Android app. See [Android](#android-apk-and-aab).
 - **File icons (Windows).** `.jb`, `.jbl` and `.jbs` show the JawBreaker icons in Explorer right after installing. `.js`, `.json`, `.yml`, `.txt`, `.md`, `.csv` and similar files get matching icons too, but only when no other program owns that type. "Open with" lists JawBreaker once instead of twice.
 - **Terra runs smoother.** Height commands (`tra.setHeight`, `raise`, `flatten`, `smooth`) no longer wait for the background terrain bake, so other runs don't freeze. `tra.setHeight` is about 4.5 times faster.
 - **Fixes.** `jaw.saveExFile` accepts docx and xlsx in HTML and APK, and checks the content in the EXE. `tra.setPoliageMipmap` no longer crashes some GPU drivers. Calling `setFullscreen` before the window exists no longer makes it flicker.
