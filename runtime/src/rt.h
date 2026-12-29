@@ -519,7 +519,7 @@ int rec_arg(const char *a, const char *v); void rec_init(void); double rec_until
 /* 입력 */
 typedef struct { double dx, dy, ux, uy, t; long f, df; } Click;
 /* 게임패드 (pad.c) — p = 1 ~ 4 */
-int pad_btn(const char *n); int pad_axis(const char *n); int pad_down(int b, int p); double pad_value(int k); void pad_rumble(double k, double ms); int pad_inject(const char *key, int down);
+int pad_btn(const char *n); int pad_axis(const char *n); int pad_down(int b, int p); double pad_value(int k); void pad_rumble(double k, double ms, int p); int pad_inject(const char *key, int down);
 int pad_event(void *ev, int block); void pad_begin(void); void pad_end(int block);
 int in_key(const char *canon);
 int in_clicked(void);

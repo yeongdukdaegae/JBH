@@ -159,7 +159,7 @@ static void uiLangApply(void) {
 enum { B_RUN, B_STOP, B_CHECK, B_MENU, B_ADDFILE, B_ADDDIR, B_CLEAR, B_PROJ, B_SET, B_HIDE, B_WNEW, B_WOPEN, B_SHELL, B_DEBUG, B_DCONT, B_DOVER, B_DINTO, B_DOUT, B_RENAMEB, B_DELB, B_MOREB, B_MFILE, B_MEDIT, B_MVIEW, B_MSET, B_N };   /* B_DEBUG = 🐞 · B_D* = 멈췄을 때 실행 창 머리의 계속 · 다음 줄 · 들어가기 · 나가기 */   /* B_SHELL = ▶ 왼쪽 「셸 열기」 */
 enum { ID_BTN = 100, ID_TREE = 200, ID_EDIT, ID_LOG, ID_STATUS, ID_TAB, ID_AC, ID_PATH, ID_GUT,
        ID_M_NEWFILE = 300, ID_M_NEWDIR, ID_M_RENAME, ID_M_DELETE, ID_M_EXPLORE, ID_M_IMPORT, ID_M_ZIP, ID_IN_EDIT = 400, ID_IN_TYPE,
-       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON, ID_C_PRENAME,
+       ID_C_NEWFILE = 500, ID_C_NEWP, ID_C_OPEN, ID_C_SAVE, ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_RUNASK, ID_C_SETTINGS, ID_C_EXPLORE, ID_C_CLOSEP, ID_C_FORGET, ID_C_NEWPROG, ID_C_CONSOLE, ID_C_CNDECK, ID_C_CNNRO, ID_C_CNPSW, ID_C_CNPXB, ID_C_CNPPS, ID_C_SRVJB, ID_C_SRVNODE, ID_C_SRVPY, ID_C_PORT, ID_C_SRVPHP, ID_C_PICON, ID_C_PRENAME,
        ID_R_FIRST = 700,
        ID_D_FIRST = 600 };
 #define WM_APP_OUT (WM_APP + 1)   /* 자식의 출력 (lParam = wchar_t* · 받은 쪽이 free) */
@@ -2016,9 +2016,9 @@ static void moreMenu(void) {
     HMENU m = menuNew();
     menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
     menuSep(m);
-    menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0); menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0); menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    menuAdd(m, ID_C_HTML, L"", T(S_M_HTML), NULL, 0); menuAdd(m, ID_C_EXE, L"", T(S_M_EXE), NULL, 0); menuAdd(m, ID_C_APK, L"", T(S_M_APK), NULL, 0); menuAdd(m, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
     menuSep(m); menuAdd(m, ID_C_EXPLORE, L"🔎", T(S_EXPLORE), NULL, 0);
-    if (run) { EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
+    if (run) { EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); EnableMenuItem(m, ID_C_CONSOLE, MF_GRAYED); }
     TrackPopupMenu(m, TPM_RIGHTALIGN, r.right, r.bottom, 0, hMain, NULL); DestroyMenu(m);
 }
 
@@ -2088,7 +2088,7 @@ static void acLoad0(void) {
     {   /* 앞에 따라 나오는 것: var 뒤 = 형식 · Use 이름 / var 형식 뒤 = call */
         static const wchar_t *TY[8][2] = {{L"int", L"int "}, {L"float", L"float "}, {L"string", L"string "}, {L"bit", L"bit "}, {L"list", L"list "}, {L"compound", L"compound "}, {L"data", L"data "}, {L"matrix", L"matrix[$0] "}};
         static const wchar_t *TOP[][4] = {   /* 블록 밖 줄 처음 (Lite 의 TOP_SNIPS) — @top = .jb · @topl = .jbl */
-            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
+            {L"@top", L"Use", L"Use $0", L""}, {L"@top", L"var", L"var $0", L""}, {L"@top", L"var public", L"var public $0", L""}, {L"@top", L"run", L"run{\n    $0\n}", L""}, {L"@top", L"func", L"func $0(){\n    \n}", L""}, {L"@top", L"Type", L"Type $0{\n    var \n}", L""},
             {L"@topl", L"Lib", L"Lib id $0;", L""}, {L"@topl", L"Use", L"Use $0", L""}, {L"@topl", L"var", L"var $0", L""}, {L"@topl", L"var public", L"var public $0", L""}, {L"@topl", L"func", L"func $0(){\n    \n}", L""}, {L"@topl", L"Type", L"Type $0{\n    var \n}", L""}};
         int ntop = (int)(sizeof TOP / sizeof *TOP);
         ACI = realloc(ACI, sizeof(AcItem) * (NACI + 10 + ntop));
@@ -2262,12 +2262,39 @@ static int aliasLib(const wchar_t *alias, int an, wchar_t *lib) {
     free(t); return found;
 }
 static int acHasLib(const wchar_t *lib) { for (int i = 0; i < NACI; i++) if (!wcscmp(ACI[i].lib, lib)) return 1; return 0; }
+/* run 과 { 사이 (꾸밈말 자리): 1 = 꾸밈말 목록 (@run) · 2 = run call 뒤 (이름을 지음) · 0 = 아님 (괄호 · 문자열 안 · { 뒤) · 이미 쓴 꾸밈말은 RUNHAS 에 */
+static wchar_t RUNHAS[260];
+static int acRunCtx(const wchar_t *p) {
+    while (*p == ' ' || *p == '\t') p++;
+    if (wcsncmp(p, L"run", 3) || (p[3] != ' ' && p[3] != '\t')) return 0;
+    int str = 0, d = 0, o = 0; wchar_t last = 0;
+    for (p += 3; *p && o < 250; p++) {
+        if (str) { if (*p == '"') str = 0; continue; }
+        if (*p == '"') { str = 1; last = '"'; continue; }
+        if (*p == '{' || (*p == '/' && (p[1] == '/' || p[1] == '*'))) return 0;
+        if (*p == '(') d++; else if (*p == ')') d--;
+        else if (!d) RUNHAS[o++] = *p;
+        if (*p == ')') RUNHAS[o++] = ' ';
+        last = *p;
+    }
+    RUNHAS[o] = 0; if (str || d || (last != ' ' && last != '\t')) return 0;
+    while (o && (RUNHAS[o - 1] == ' ' || RUNHAS[o - 1] == '\t')) o--;
+    return o >= 4 && !wcsncmp(RUNHAS + o - 4, L"call", 4) && (o == 4 || !acIsW(RUNHAS[o - 5])) ? 2 : 1;
+}
+static int acRunHas(const wchar_t *k) { size_t n = wcslen(k); for (const wchar_t *q = RUNHAS; (q = wcsstr(q, k)); q += n) if ((q == RUNHAS || !acIsW(q[-1])) && !acIsW(q[n])) return 1; return 0; }
+static int acRunOk(const wchar_t *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
+    static const wchar_t *X[][2] = {{L"belongObj", L"belongClass"}, {L"isCloned", L"belongClass"}, {L"setCore", L"setMultiCore"}};
+    if (acRunHas(k)) return 0;
+    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!wcscmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    return 1;
+}
 static int acWant(const AcItem *a) {
     const wchar_t *l = a->lib;
     if (!wcscmp(acLib, L"*")) return !wcscmp(l, L"jawbreaker") || !wcscmp(l, L"@stmt") || !wcscmp(l, L"@dyn");
     if (!wcscmp(acLib, L"@expr")) return !wcscmp(l, L"jawbreaker") || !wcscmp(l, L"@dyn");   /* @expr = 줄 가운데 (식) — 문장 (if · var · Use …) 은 빼고 */
     if (!wcscmp(acLib, L"@type")) return !wcscmp(l, L"@type") || !wcscmp(l, L"@typeP");   /* var ␣ = public + 형식 · var public ␣ = 형식만 (@typeO) */
     if (!wcscmp(acLib, L"@typeO")) return !wcscmp(l, L"@type");
+    if (!wcscmp(acLib, L"@run")) return !wcscmp(l, L"@run") && acRunOk(a->label);
     return !wcscmp(l, acLib);
 }
 static int acRowCmp(const void *x, const void *y) {
@@ -2308,7 +2335,7 @@ static void acRefilter(void) {
     CHARRANGE cr; SendMessageW(hEdit, EM_EXGETSEL, 0, (LPARAM)&cr);
     if (cr.cpMax < acStart) { acClose(); return; }
     int L; wchar_t *w = editTextRE(&L); wchar_t pre[128] = L""; int n = cr.cpMax - acStart;
-    if (!n && !(acStart > 0 && acStart <= L && w[acStart - 1] == L'.') && wcscmp(acLib, L"@lib") && wcsncmp(acLib, L"@type", 5) && wcscmp(acLib, L"@call")) { free(w); acClose(); return; }   /* 친 글자를 다 지움 = 닫음 (전에는 모든 이름이 나옴) · 점 뒤 · Use ␣ · var ␣ 는 그대로 */
+    if (!n && !(acStart > 0 && acStart <= L && w[acStart - 1] == L'.') && wcscmp(acLib, L"@lib") && wcsncmp(acLib, L"@type", 5) && wcscmp(acLib, L"@call") && wcscmp(acLib, L"@run")) { free(w); acClose(); return; }   /* 친 글자를 다 지움 = 닫음 (전에는 모든 이름이 나옴) · 점 뒤 · Use ␣ · var ␣ 는 그대로 */
     int okp = n >= 0 && n < 127; if (okp) { wcsncpy(pre, w + acStart, n); pre[n] = 0; for (int i = 0; i < n; i++) if (!(iswalnum(pre[i]) || pre[i] == L'_' || pre[i] == L' ')) okp = 0; }
     free(w);
     if (!okp) { acClose(); return; }
@@ -2348,6 +2375,7 @@ static void acCtx(const wchar_t *w, int ls, int s, wchar_t *lib) {
     const wchar_t *q = pre; acSp(&q);
     if (!*q) { wcscpy(lib, L"*"); return; }
     if (*q == L'}') { q++; acSp(&q); if (!*q) { wcscpy(lib, L"*"); return; } }   /* } else … */
+    { int rc = acRunCtx(q); if (rc) { wcscpy(lib, rc == 1 ? L"@run" : L""); return; } }   /* run ␣ = belongObj · isCloned · belongClass · call · setCore … */
     const wchar_t *k = q; int kl = acWord(&q);
     if ((kl == 3 && !_wcsnicmp(k, L"Use", 3) && (k[0] == L'U' || k[0] == L'u') && k[1] == L's' && k[2] == L'e') || (kl == 3 && !wcsncmp(k, L"var", 3))) {
         int isUse = k[0] != L'v', pub = 0; if (!acSp(&q)) { wcscpy(lib, L"@expr"); return; }
@@ -2419,7 +2447,7 @@ static void acAfterChar(wchar_t ch) {
         int ln = (int)SendMessageW(hEdit, EM_EXLINEFROMCHAR, 0, cr.cpMax), ls = (int)SendMessageW(hEdit, EM_LINEINDEX, ln, 0), n = cr.cpMax - ls;
         if (n > 0 && n < 200 && CURD >= 0 && !DOCS[CURD].ro) { wchar_t t[208]; TEXTRANGEW tr = {{ls, cr.cpMax}, t}; int got = (int)SendMessageW(hEdit, EM_GETTEXTRANGE, 0, (LPARAM)&tr); t[got < 0 ? 0 : got] = 0;
             int inStr = 0; for (int i = 0; i < got; i++) { if (!inStr && t[i] == L'/' && t[i + 1] == L'/') return; if (t[i] == L'"' && (i == 0 || t[i - 1] != L'\\')) inStr = !inStr; } if (inStr) return;
-            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
+            wchar_t lib[64]; acCtx(t, 0, got, lib); if (!wcscmp(lib, L"@lib") || !wcscmp(lib, L"@type") || !wcscmp(lib, L"@typeO") || !wcscmp(lib, L"@call") || !wcscmp(lib, L"@run")) { acClose(); acDynReset(); if (lib[1] == L't') { int L2; wchar_t *w2 = editTextRE(&L2); acDynBlock(w2, L2); free(w2); } acShow(lib, cr.cpMax); return; } }   /* Use ␣ · var ␣ · 이름 ␣ 뒤 */
         if (wasOpen) acRefilter();
         return;
     }
@@ -3960,6 +3988,13 @@ static void newProjMenu(void) {
     for (int q = 0; q < 4; q++) { _snwprintf(sv[q], 96, T(S_NEWSRV), kn[q]); sv[q][95] = 0; menuAdd(m, ids[q], L"⇄", sv[q], NULL, 0); }
     POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
 }
+/* 콘솔로 변환: 스팀 덱 · 스위치 홈브루 · 정식 이식용 소스 (jdh build deck · switch · port) */
+static void consoleMenu(void) {
+    if (!PROJ[0]) { status(L"%ls", T(S_NOPROJ)); return; }
+    HMENU m = menuNew(); menuAdd(m, ID_C_CNDECK, L"", T(S_CN_DECK), NULL, 0); menuAdd(m, ID_C_CNNRO, L"", T(S_CN_NRO), NULL, 0); menuSep(m);
+    menuAdd(m, ID_C_CNPSW, L"", T(S_CN_PSW), NULL, 0); menuAdd(m, ID_C_CNPXB, L"", T(S_CN_PXB), NULL, 0); menuAdd(m, ID_C_CNPPS, L"", T(S_CN_PPS), NULL, 0);
+    POINT pt; GetCursorPos(&pt); TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, pt.x, pt.y, 0, hMain, NULL); DestroyMenu(m);
+}
 /* 로그 칸의 "✖ 파일:줄" 을 두 번 누르면 그 파일 · 그 줄로 */
 static int logJump(int line) {
     wchar_t buf[2048]; *(WORD*)buf = 2040; int n = (int)SendMessageW(hLog, EM_GETLINE, line, (LPARAM)buf); if (n <= 0) return 0; buf[n] = 0;
@@ -5189,11 +5224,12 @@ static void mainMenu(void) {
     MADD(JDH_M_OPEN, ID_C_OPEN, L"", T(S_OPEN), L"Ctrl+O", 0);
     MADD(JDH_M_SAVE, ID_C_SAVE, L"", T(S_SAVE), L"Ctrl+S", 0);
     MADD(JDH_M_CLOSEPROJECT, ID_C_CLOSEP, L"", T(S_CLOSEPROJ), NULL, 0);
-    if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK]) menuSep(m);
+    if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK] || !MHIDE[JDH_M_CONSOLE]) menuSep(m);
     MADD(JDH_M_CHECK, ID_C_CHECK, L"✓", T(S_CHECK), L"F7", 0);
     MADD(JDH_M_HTML, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
     MADD(JDH_M_EXE, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
     MADD(JDH_M_APK, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    MADD(JDH_M_CONSOLE, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
     if (!MHIDE[JDH_M_RUNASK] || !MHIDE[JDH_M_PORT] || !MHIDE[JDH_M_SETTINGS] || !MHIDE[JDH_M_EXPLORE]) menuSep(m);
     MADD(JDH_M_RUNASK, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
     MADD(JDH_M_PORT, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
@@ -5202,7 +5238,7 @@ static void mainMenu(void) {
 #undef MADD
     if (NPLC) { menuSep(m); for (int i = 0; i < NPLC; i++) menuAdd(m, ID_PL_FIRST + i, L"🧩", PLC[i].menu, PLC[i].keys, 0); }   /* 플러그인 명령 */
     if (!p) { EnableMenuItem(m, ID_C_NEWFILE, MF_GRAYED); EnableMenuItem(m, ID_C_SAVE, MF_GRAYED); EnableMenuItem(m, ID_C_EXPLORE, MF_GRAYED); EnableMenuItem(m, ID_C_CLOSEP, MF_GRAYED); }
-    if (!p || run) { EnableMenuItem(m, ID_C_CHECK, MF_GRAYED); EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); }
+    if (!p || run) { EnableMenuItem(m, ID_C_CHECK, MF_GRAYED); EnableMenuItem(m, ID_C_HTML, MF_GRAYED); EnableMenuItem(m, ID_C_EXE, MF_GRAYED); EnableMenuItem(m, ID_C_APK, MF_GRAYED); EnableMenuItem(m, ID_C_CONSOLE, MF_GRAYED); }
     TrackPopupMenu(m, TPM_LEFTALIGN | TPM_TOPALIGN, br.left, br.bottom + SC(4), 0, hMain, NULL); DestroyMenu(m);
 }
 /* 프로젝트 위젯 ⌄: 최근 프로젝트 · 새 프로젝트 · 열기 · 닫기 */
@@ -5436,7 +5472,12 @@ static void selftestNext(void) {
               L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); stPump(30);
               for (const wchar_t *k = L"x = i"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
               stPump(150); int nst = 0; if (acOpen()) for (int i = 0; i < nAcShown; i++) nst += !wcscmp(acAt(acShown[i])->lib, L"@stmt"); acClose();
-              logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst); }
+              logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst);
+              int nr[2] = {0, 0}; static const wchar_t *RT[2] = {L"run ", L"run belongObj(\"a\") "};   /* run 뒤 = 꾸밈말 7 개 · belongObj 를 쓴 뒤 = isCloned 등 5 개 */
+              for (int r = 0; r < 2; r++) {
+                  L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)RT[r]); stPump(30);
+                  PostMessageW(hEdit, WM_CHAR, L' ', 1); stPump(210); nr[r] = acOpen() ? nAcShown : 0; acClose(); }
+              logLine(L"[selftest] ac run=%d after=%d", nr[0], nr[1]); }
           {   /* 소문자 use · 대소문자가 다른 라이브러리 (use objector) 도 별칭. 목록 · 파일 변수 (종류 var) · 블록 밖 = run */
               SetWindowTextW(hEdit, L"use objector call oje;\rvar int call myScore = 0;\rrun{\r    \r}"); stPump(30);
               int L5; wchar_t *w5 = editTextRE(&L5); wchar_t *hit = wcsstr(w5, L"run{\r    "); int p5 = hit ? (int)(hit - w5) + 9 : L5; free(w5);
@@ -6102,11 +6143,12 @@ static HMENU mbarBuild(int i) {
         menuSep(m);
         menuAdd(m, ID_C_PICON, L"◆", T(S_PICON), NULL, 0);   /* EXE · APK · HTML · Dev. 표시 아이콘 */
         menuAdd(m, ID_M_IMPORT, L"⤓", T(S_IMPORT), NULL, 0); menuAdd(m, ID_M_ZIP, L"⇪", T(S_ZIP), NULL, 0);
-        if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK]) menuSep(m);
+        if (!MHIDE[JDH_M_CHECK] || !MHIDE[JDH_M_HTML] || !MHIDE[JDH_M_EXE] || !MHIDE[JDH_M_APK] || !MHIDE[JDH_M_CONSOLE]) menuSep(m);
         MADD(JDH_M_CHECK, ID_C_CHECK, L"✓", T(S_CHECK), L"F7", 0);
         MADD(JDH_M_HTML, ID_C_HTML, L"", T(S_M_HTML), NULL, 0);
         MADD(JDH_M_EXE, ID_C_EXE, L"", T(S_M_EXE), NULL, 0);
         MADD(JDH_M_APK, ID_C_APK, L"", T(S_M_APK), NULL, 0);
+    MADD(JDH_M_CONSOLE, ID_C_CONSOLE, L"", T(S_M_CONSOLE), NULL, 0);
         if (!MHIDE[JDH_M_RUNASK] || !MHIDE[JDH_M_PORT] || !MHIDE[JDH_M_EXPLORE]) menuSep(m);
         MADD(JDH_M_RUNASK, ID_C_RUNASK, L"", T(S_RUNASK), NULL, CFG.askRun);
         MADD(JDH_M_PORT, ID_C_PORT, L"", T(S_PB_MENU), NULL, 0);
@@ -6114,7 +6156,7 @@ static HMENU mbarBuild(int i) {
         if (NPLC) { menuSep(m); for (int k = 0; k < NPLC; k++) menuAdd(m, ID_PL_FIRST + k, L"🧩", PLC[k].menu, PLC[k].keys, 0); }   /* 플러그인 명령 */
         menuSep(m); menuAdd(m, ID_F_EXIT, L"", T(S_F_EXIT), L"Alt+F4", 0);
         if (!p) { const int g[] = {ID_C_NEWFILE, ID_C_SAVE, ID_C_EXPLORE, ID_C_CLOSEP, ID_M_IMPORT, ID_M_ZIP, ID_C_PICON}; for (int k = 0; k < 7; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
-        if (!p || run) { const int g[] = {ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK}; for (int k = 0; k < 4; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
+        if (!p || run) { const int g[] = {ID_C_CHECK, ID_C_HTML, ID_C_EXE, ID_C_APK, ID_C_CONSOLE}; for (int k = 0; k < 5; k++) EnableMenuItem(m, g[k], MF_GRAYED); }
         if (CURD < 0) EnableMenuItem(m, ID_F_CLOSETAB, MF_GRAYED);
         if (!NCLOSED) EnableMenuItem(m, ID_F_REOPEN, MF_GRAYED);
     } else if (i == 1) {   /* 편집 */
@@ -6328,6 +6370,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
             if (a == IDCANCEL) return 0;
             runJdhCmd(a == IDYES ? L"build exe --console" : L"build exe", L"jdh build exe"); return 0; }
         case ID_C_APK: cmdApk(); return 0;
+        case ID_C_CONSOLE: consoleMenu(); return 0;
+        case ID_C_CNDECK: runJdhCmd(L"build deck", L"jdh build deck"); return 0;
+        case ID_C_CNNRO: if (SELFTEST || MessageBoxW(hMain, T(S_CN_ASK), L"JawBreaker Dev.", MB_OKCANCEL | MB_ICONWARNING) == IDOK) runJdhCmd(L"build switch", L"jdh build switch"); return 0;
+        case ID_C_CNPSW: runJdhCmd(L"build port --console switch", L"jdh build port"); return 0;
+        case ID_C_CNPXB: runJdhCmd(L"build port --console xbox", L"jdh build port"); return 0;
+        case ID_C_CNPPS: runJdhCmd(L"build port --console ps", L"jdh build port"); return 0;
         case ID_C_NEWPROG: cmdNewProject(0); return 0;
         case ID_C_SRVJB: cmdNewProject(1); return 0;
         case ID_C_SRVNODE: cmdNewProject(2); return 0;

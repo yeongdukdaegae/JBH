@@ -209,10 +209,10 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (!strcmp(e->name, "inputText")) { e->target = M_JAW; e->key = 10; return e->ty = TY_STRING; }   /* jaw.textInput 의 글자 (textin.c) */
             if (!strcmp(e->name, "inputDone")) { e->target = M_JAW; e->key = 11; return e->ty = TY_BIT; }
             if (!strcmp(e->name, "Lang")) { e->target = M_JAW; e->key = 13; return e->ty = TY_STRING; }
-            if (!strcmp(e->name, "pad") || !strncmp(e->name, "pad.", 4)) {   /* jaw.pad.LX … (게임패드 · pad.c) */
-                int a = e->name[3] ? pad_axis(e->name + 4) : -1;
-                if (a < 0) E(e, "%s.pad. 다음에는 LX · LY · RX · RY (스틱 -1 ~ 1) · LT · RT (방아쇠 0 ~ 1) · on (연결됨) 을 씁니다%s%s", e->lib, e->name[3] ? " — 받은 이름: " : "", e->name[3] ? e->name + 4 : "");
-                P.pad = 1; e->target = M_JAW; e->key = 30 + a; return e->ty = a == 6 ? TY_BIT : TY_FLOAT;
+            if (pad_name(e->name) >= 0) {   /* jaw.pad.LX … · jaw.pad2.LX … (게임패드 · pad.c) */
+                const char *dot = strchr(e->name, '.'); int a = dot ? pad_axis(dot + 1) : -1;
+                if (a < 0) E(e, "%s.%.4s. 다음에는 LX · LY · RX · RY (스틱 -1 ~ 1) · LT · RT (방아쇠 0 ~ 1) · on (연결됨) 을 씁니다%s%s", e->lib, pad_name(e->name) ? e->name : "pad", dot ? " — 받은 이름: " : "", dot ? dot + 1 : "");
+                P.pad = 1; e->target = M_JAW; e->key = 30 + pad_name(e->name) * 7 + a; return e->ty = a == 6 ? TY_BIT : TY_FLOAT;
             }
             if (!strcmp(e->name, "hasInputPermit")) { e->target = M_JAW; e->key = 21; return e->ty = TY_BIT; }   /* jaw.getInputPermit 에서 허락받음 */
             if (!strcmp(e->name, "exFile")) { e->target = M_JAW; e->key = 20; return e->ty = TY_STRING; }   /* jaw.openExFile 로 연 파일 ("" = 없음) */
@@ -264,7 +264,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_FIELD: {   /* 값.필드 */
         curLine = e->line;
-        if (e->a->k == N_MEMBER && !strcmp(e->a->name, "pad") && mod_use(M, e->a->lib) && !strcmp(mod_use(M, e->a->lib), "jawbreaker")) { e->k = N_MEMBER; e->lib = e->a->lib; e->name = jb_intern_cat("pad.", e->name); return ex(e, sc, ns); }   /* jaw.pad.LX */
+        if (e->a->k == N_MEMBER && pad_name(e->a->name) >= 0 && !strchr(e->a->name, '.') && mod_use(M, e->a->lib) && !strcmp(mod_use(M, e->a->lib), "jawbreaker")) { e->k = N_MEMBER; e->lib = e->a->lib; e->name = jb_intern_cat(jb_intern_cat(e->a->name, "."), e->name); return ex(e, sc, ns); }   /* jaw.pad.LX */
         int t = ex(e->a, sc, ns);
         if (t == TY_COMP) {   /* 복소수의 실수부 · 허수부 (double) */
             e->cpx = !strcmp(e->name, "rl") ? 1 : !strcmp(e->name, "im") ? 2 : 0;

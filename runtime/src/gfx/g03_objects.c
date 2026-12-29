@@ -30,6 +30,21 @@ static void camName(const char *id, Node *n) {
     if (!strncmp(id, "cam.", 4)) RT(n, "'cam.' 으로 시작하는 이름은 카메라 전용입니다 ('%s') — 카메라는 seo.setCam(\"이름\"); 으로 만드세요", id);
     if (!strncmp(id, "spk.", 4)) RT(n, "'spk.' 으로 시작하는 이름은 스피커 전용입니다 ('%s') — 스피커는 sou.setSpeaker(\"이름\"); 으로 만드세요", id);
 }
+/* cloneObj 의 새 id: 꼴 안의 %count% = 그 꼴로 만든 순서 (1 부터 · 이미 있는 id 는 건너뜀 · 지운 복제본의 번호는 다시 쓰지 않음) */
+static const char *cloneId(const char *fmt) {
+    static struct { const char *f; int n; } *tab; static int nt, ct;
+    if (!strstr(fmt, "%count%")) return fmt;
+    fmt = jb_in(fmt);
+    int k = 0; while (k < nt && tab[k].f != fmt) k++;
+    if (k == nt) { if (nt == ct) { ct = ct ? ct * 2 : 8; tab = realloc(tab, sizeof *tab * ct); } tab[nt].f = fmt; tab[nt++].n = 0; }
+    for (;;) {
+        char num[16]; snprintf(num, sizeof num, "%d", ++tab[k].n); size_t nl = strlen(num);
+        char *b = jb_alloc(strlen(fmt) * 2 + 16), *w = b;   /* 숫자 (10 자리) 가 %count% (7) 보다 길 수 있음 */
+        for (const char *r = fmt; *r; ) if (!strncmp(r, "%count%", 7)) { memcpy(w, num, nl); w += nl; r += 7; } else *w++ = *r++;
+        *w = 0; const char *id = jb_in(b); free(b);
+        if (!obj_has(id)) return id;
+    }
+}
 static void setPos(Obj *o, const double *m) { if (o->pos[0] == m[0] && o->pos[1] == m[1]) return; movePos(o, m[0], m[1]); redraw(); }
 static void setScale(Obj *o, const double *m) { if (o->scale[0] == m[0] && o->scale[1] == m[1]) return; o->scale[0] = m[0]; o->scale[1] = m[1]; redraw(); }
 

@@ -1,0 +1,20 @@
+Use jawbreaker call jaw;
+Use Magellan call mag;
+Use DisPlayer call dis;
+Use soundMaster call sou;
+
+// 소리 장치가 늦게 열려도 (JDH_AUDIO_SLOW) 소리를 처음 쓰는 명령이 게임을 멈추지 않는지
+run{
+    dis.setDisplay();
+    jaw.wait(100);
+    var int call a = jaw.nowMilli + jaw.nowSecond * 1000;
+    mag.importFile("a.wav") save as ("s");
+    sou.setSpeaker("sp");
+    sou.playSfx("sp", "s", 500);
+    var int call b = jaw.nowMilli + jaw.nowSecond * 1000 - a;
+    if [b < 0]{ b += 60000; }
+    if [b < 200]{ jaw.log("fast 1"); } else{ jaw.log("slow " + b); }
+    jaw.wait(1000);
+    jaw.log("end");
+    jaw.terminate();
+}

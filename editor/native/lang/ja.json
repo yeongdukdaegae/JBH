@@ -307,5 +307,12 @@
   "S_ENC_UTF8": "⚠ %ls: 元の文字コードで表せない文字があるため UTF-8 で保存しました",
   "S_APK_KIND": "ファイル形式",
   "S_KIND_APK": "APK — 端末に直接インストール",
-  "S_KIND_AAB": "AAB — Google Play にアップロード"
+  "S_KIND_AAB": "AAB — Google Play にアップロード",
+  "S_M_CONSOLE": "コンソール向けに変換",
+  "S_CN_DECK": "Steam Deck (.zip)",
+  "S_CN_NRO": "Nintendo Switch 自作ソフト (.nro)",
+  "S_CN_PSW": "正規移植用ソース — Nintendo Switch · Switch 2",
+  "S_CN_PXB": "正規移植用ソース — Xbox",
+  "S_CN_PPS": "正規移植用ソース — PlayStation",
+  "S_CN_ASK": "自作ソフトは改造した本体でのみ動きます。改造は任天堂の規約違反で、本体がオンラインから遮断されることがあります。このファイルは販売できません。\n\n作成にはこの PC に devkitPro が必要です。続けますか?"
 }

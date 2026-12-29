@@ -40,11 +40,18 @@
 追加
 - ゲームパッド — jaw.isPadInput("a"(, パッド番号)) ボタン · jaw.pad.LX · LY · RX · RY スティック · LT · RT トリガー · on 接続 · jaw.padRumble(強さ) for ms 振動 · EXE · HTML · APK で同じ · Emulator の記録とマクロにも入る
 - jdh build aab — Google Play にアップロードするファイル (AAB) を作成 · オプションと署名鍵は jdh build apk と同じ · JawBreaker Dev. の「Android アプリに変換」画面でファイル形式 (APK · AAB) を選択
+- コンソール向けに変換 — JawBreaker Dev. のメニューと jdh コマンド: Steam Deck (jdh build deck · 全画面で起動する zip) · Nintendo Switch 自作ソフト (jdh build switch · devkitPro が必要 · 改造した本体用 · 販売不可) · 正規移植用ソース一式 (jdh build port --console switch|xbox|ps — エンジンの C ソース + ゲーム + コンソールごとに埋める箇所 · 承認後の SDK でコンパイル)
+- 2 ~ 4 台目のゲームパッド — jaw.pad2.LX · jaw.pad3.on のようにスティック · トリガー · 接続を読む · jaw.padRumble(0.6, 2) でそのパッドを振動
+- Git パネルの Push ボタン — コミットボタンの隣 · 送るコミットの数を表示
+- 新しい id なしでオブジェクトを複製 — dis. · oje.cloneObj("a") は "a.1" · "a.2" … と名付ける · 2 番目の値に "兵.%count%" と書くと名前の形を変えられる
 改善
 - Android アプリの対象を API 36 (Android 16) に — Google Play の新しい条件 · 戻るボタンを新しい方式で処理 · ノッチの部分を空ける (Android 15 以上)
+- Git パネルでコミットすると空のフォルダに .gitkeep を入れ、フォルダも一緒に送られる · リモートを接続した後に次の操作を案内
 修正
+- run と { の間の自動補完 — belongObj · isCloned · belongClass · call · setCore · setMultiCore · setVirtualCore
 - JawBreaker Dev. のサウンド表示 — ビットレートが変わる mp3 の長さが誤って表示され、バーで移した位置がずれていた問題
 - Android アプリでゲームパッドの B が戻るボタンに変わり、アプリを抜けることがあった問題
+- 音を初めて読み込む・鳴らすときにゲームが少し (Windows で約 0.2 秒) 止まっていた問題 — サウンドデバイスを裏で開くように
 
 0.10.11
 追加

@@ -21,7 +21,7 @@ char *jb_link_term(const char *s);
 int jb_hexcol(const char *c, size_t n, char out[8]);   /* lex.c · "#abc" · "aabbcc" → "#aabbcc" */
 char *jb_fmt(const char *fmt, ...);        /* malloc 한 글자 */
 const char *jb_intern(const char *s, size_t n);
-int pad_btn(const char *n); int pad_axis(const char *n);   /* 게임패드 이름 (pad.c) · 없으면 -1 */
+int pad_btn(const char *n); int pad_axis(const char *n); int pad_name(const char *n);   /* 게임패드 이름 (pad.c) · 없으면 -1 */
 const char *jb_intern_cat(const char *a, const char *b);   /* a + b */
 const char *jb_in(const char *s);          /* jb_intern(s, strlen(s)) */
 

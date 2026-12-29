@@ -43,7 +43,9 @@ void rt_spawn_now(void (*fn)(void *), void *ud) {
 static void spawnT(void (*fn)(void *), void *ud, int now) {
     Spawn *s = jb_alloc(sizeof *s); s->fn = fn; s->ud = ud; s->now = now;
     pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+    #ifndef JB_CONSOLE
     pthread_attr_setstacksize(&at, 32 << 20);
+#endif
     pthread_mutex_lock(&aliveM); alive++; pthread_mutex_unlock(&aliveM);
     actAdd(1);
     if (pthread_create(&t, &at, spawnMain, s)) { fprintf(stderr, "실행(스레드)을 시작할 수 없습니다\n"); _exit(1); }

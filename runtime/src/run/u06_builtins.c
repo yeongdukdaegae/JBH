@@ -550,10 +550,11 @@ int jaw_call(Node *c, Env *env) {
     if (!strcmp(n, "copyText")) {   /* jaw.copyText("글자"); — 클립보드에 (clip.c · 못 넣어도 멈추지 않음) */
         char *t = evs(c->args.v[0], env); extern int jb_clip_set(const char *s); jb_clip_set(t); free(t); return S_OK;
     }
-    if (!strcmp(n, "padRumble")) {   /* jaw.padRumble(세기 0 ~ 1) [for ms = 200]; — 첫째 패드 (pad.c) */
-        double k = evn(c->args.v[0], env), ms = c->forExpr ? evn(c->forExpr, env) : 200;
+    if (!strcmp(n, "padRumble")) {   /* jaw.padRumble(세기 0 ~ 1(, 패드 번호)) [for ms = 200]; (pad.c) */
+        double k = evn(c->args.v[0], env), ms = c->forExpr ? evn(c->forExpr, env) : 200, p = c->args.n > 1 ? evn(c->args.v[1], env) : 1;
+        if (!(p >= 1 && p <= 4)) RT(c->args.v[1], "패드 번호는 1 ~ 4 입니다");
         if (!(k >= 0 && k <= 1)) RT(c->args.v[0], "진동 세기는 0 ~ 1 입니다"); if (!(ms >= 0)) RT(c->forExpr, "진동 시간은 0 이상이어야 합니다");
-        pad_rumble(k, ms); return S_OK;
+        pad_rumble(k, ms, (int)p); return S_OK;
     }
     if (!strcmp(n, "setAlert")) {   /* jaw.setAlert("글자") [for ms]; — 운영체제 알림 (alert.c · 못 띄워도 멈추지 않음) */
         extern int jb_alert(const char *s, double ms); static double t0; static int cnt, said, over;
