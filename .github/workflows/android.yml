@@ -1,0 +1,28 @@
+# 안드로이드 앱을 Android 16 에뮬레이터에서 돌려 봄 (tests/android/run.sh) — 실행기 (runtime/apk) 나 이 시험이 바뀔 때
+name: Android 앱
+on:
+  workflow_dispatch:
+  push:
+    paths: ['runtime/apk/**', 'tests/android/**', '.github/workflows/android.yml']
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM 켜기
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: 시험
+        run: bash tests/android/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-shots, path: 'build/android-test/*.png', if-no-files-found: ignore }
