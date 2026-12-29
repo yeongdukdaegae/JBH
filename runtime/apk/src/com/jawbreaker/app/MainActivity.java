@@ -58,6 +58,8 @@ public class MainActivity extends Activity {
             @Override
             public void doUpdateVisitedHistory(WebView v, String url, boolean reload) { backSync(); }
             @Override
+            public void onUnhandledKeyEvent(WebView v, KeyEvent e) { if (!padKey(e)) super.onUnhandledKeyEvent(v, e); }   /* 페이지가 쓰지 않은 패드 버튼도 뒤로 단추로 바뀌지 않게 */
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 if (url != null && (url.startsWith("http:") || url.startsWith("https:") || url.startsWith("mailto:"))) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { }
@@ -136,9 +138,13 @@ public class MainActivity extends Activity {
     }
 
     /* 게임패드 버튼: 게임에 넘기고 여기서 끝냄 — 처리되지 않으면 Android 가 B 를 뒤로 단추로 바꿔 앱이 나가짐 */
+    private boolean padKey(KeyEvent e) {
+        return !editor && (KeyEvent.isGamepadButton(e.getKeyCode()) || (e.getKeyCode() == KeyEvent.KEYCODE_BACK && (e.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD));
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (!editor && (KeyEvent.isGamepadButton(e.getKeyCode()) || (e.getKeyCode() == KeyEvent.KEYCODE_BACK && (e.getSource() & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD))) {
+        if (padKey(e)) {
             if (web != null) web.dispatchKeyEvent(e);
             return true;
         }
