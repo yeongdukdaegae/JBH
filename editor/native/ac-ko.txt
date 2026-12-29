@@ -79,6 +79,15 @@ jawbreaker	nowTime	var	float	nowTime	jawbreaker · 1970-01-01 UTC 부터의 초 
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 지금 쓰는 시차 (시간 · 처음엔 이 컴퓨터의 시간대)
 jawbreaker	nowUtc	var	float	nowUtc	jawbreaker · 지금 쓰는 시차 (시간 · 처음엔 이 컴퓨터의 시간대)
 jawbreaker	isKeyInput	func	(string.key="key") → bit	isKeyInput("$0")	jawbreaker · 그 키를 누르고 있으면 1 ("a", "space", "up" …)
+jawbreaker	isPadInput	func	(string.button="a", int.pad=1) → bit	isPadInput("$0")	jawbreaker · 게임패드의 그 버튼을 누르고 있으면 1 ("a", "start", "lt" …) · 둘째 패드 = isPadInput("a", 2)
+jawbreaker	padRumble	builtin	(float.strength=0.6)	padRumble($00.6) for 200;	jawbreaker · 첫째 게임패드 진동 (세기 0 ~ 1 · 뒤에 for ms = 시간)
+jawbreaker	pad.LX	var	float	pad.LX	jawbreaker · 왼쪽 스틱 좌우
+jawbreaker	pad.LY	var	float	pad.LY	jawbreaker · 왼쪽 스틱 위아래 (위 = +)
+jawbreaker	pad.RX	var	float	pad.RX	jawbreaker · 오른쪽 스틱 좌우
+jawbreaker	pad.RY	var	float	pad.RY	jawbreaker · 오른쪽 스틱 위아래 (위 = +)
+jawbreaker	pad.LT	var	float	pad.LT	jawbreaker · 왼쪽 방아쇠 0 ~ 1
+jawbreaker	pad.RT	var	float	pad.RT	jawbreaker · 오른쪽 방아쇠 0 ~ 1
+jawbreaker	pad.on	var	bit	pad.on	jawbreaker · 게임패드가 연결됨
 jawbreaker	fileExists	func	(string.path="path") → bit	fileExists("$0")	jawbreaker · 프로젝트에 그 파일(폴더)이 있으면 1
 jawbreaker	log	builtin	(any.value=0)	log($00);	jawbreaker · 디버그 로그에 출력
 jawbreaker	print	builtin	(any.value=0)	print($00);	jawbreaker · 디버그 로그에 출력

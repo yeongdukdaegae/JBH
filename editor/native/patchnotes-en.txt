@@ -1,3 +1,9 @@
+0.10.12
+Added
+- Gamepads — jaw.isPadInput("a"(, pad number)) buttons · jaw.pad.LX · LY · RX · RY sticks · LT · RT triggers · on plugged in · jaw.padRumble(strength) for ms · the same in EXE, HTML and APK · also part of Emulator recordings and macros
+Fixed
+- JawBreaker Dev. sound view — mp3 files with a varying bitrate showed the wrong length, and moving the bar went to the wrong place
+
 0.10.11
 Added
 - Video player through dis. and oje. too — dis.setVideoPlayer is the same as can. · oje.setVideoPlayer([x, y, z], [width, height], "id", "video", start ms, end ms, volume) is a video panel standing in 3D space

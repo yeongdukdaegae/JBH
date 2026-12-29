@@ -92,6 +92,7 @@ const char *jb_intern(const char *s, size_t n) {
     return e->s;
 }
 const char *jb_in(const char *s) { return jb_intern(s, strlen(s)); }
+const char *jb_intern_cat(const char *a, const char *b) { char t[200]; snprintf(t, sizeof t, "%s%s", a, b); return jb_in(t); }
 
 /* ---------- 프로젝트 파일 ---------- */
 static int endsWith(const char *s, const char *t) { size_t a = strlen(s), b = strlen(t); return a >= b && !strcmp(s + a - b, t); }

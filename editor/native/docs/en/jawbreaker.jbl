@@ -59,9 +59,16 @@
 //                           outside the editor's text area (press keys right after clicking Run)
 //                         · keys pressed with keyClick / keyPush and buttons bound with can.bindInput count too
 //                         · e.g. if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("button")  1 while that gamepad button is held, otherwise 0  (bit · in expressions · EXE · HTML · APK)
+//                         · buttons: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox positions · ls rs = clicking a stick)
+//                         · second pad = isPadInput("a", 2) (1 to 4 · the first if left out) · even a quick press stays 1 for at least 1 frame
+//                         · sticks jaw.pad.LX · LY · RX · RY (-1 to 1 · right and up are +) · triggers jaw.pad.LT · RT (0 to 1) · plugged in jaw.pad.on (bit) — values of the first pad
+//                         · e.g. obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · in HTML the browser shows a pad only after one of its buttons was pressed
 //   keyClick("key")       act as if the key was tapped (isKeyInput is 1 for 1 frame)
 //   keyPush("key")        act as if the key is held down (1 until keyRlse)
 //   keyRlse("key")        release a key pressed with keyPush · keyClick (a real key is 0 once you let go)
+//   padRumble(strength) for ms; shakes the first gamepad — strength 0 to 1 · 200 ms without for · 0 = stop · nothing happens on pads without rumble  e.g. jaw.padRumble(0.6) for 200;
 //   terminate()           end everything that is running (every run block too)
 //   terminateThis()       end only this run{ } block (also from inside a function · other runs · the screen keep going)
 //   collectGarbage()      clean up now: frees removed objects · drawing caches of off-screen objects · soft-body drawing copies and returns spare memory to the OS (right before the next frame · rebuilt when needed again)

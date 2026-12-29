@@ -59,9 +59,16 @@
 //                           エディタ (入力欄) の外で押したキーだけ (実行ボタンを押した後すぐにキーを押せばよい)
 //                         · keyClick / keyPush で押したキー · can.bindInput でキーに結んだボタンも 1
 //                         · 例: if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("ボタン")  ゲームパッドのそのボタンを押していれば 1、そうでなければ 0  (bit · 式の中で · EXE · HTML · APK)
+//                         · ボタン: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox の位置 · ls rs = スティックの押し込み)
+//                         · 2 台目 = isPadInput("a", 2) (1 ~ 4 · 省くと 1 台目) · 短く押しても最低 1 フレームは 1
+//                         · スティック jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 右と上が +) · トリガー jaw.pad.LT · RT (0 ~ 1) · 接続 jaw.pad.on (bit) — 1 台目の値
+//                         · 例: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · HTML ではブラウザの決まりにより、パッドのボタンを一度押すまで接続として見えない
 //   keyClick("キー")      そのキーを軽く押したように (1 フレームの間 isKeyInput が 1)
 //   keyPush("キー")       そのキーを押したままにしたように (keyRlse するまで 1)
 //   keyRlse("キー")       keyPush · keyClick で押したキーを離す (実際のキーは指を離さないと 0 にならない)
+//   padRumble(強さ) for ms; 1 台目のゲームパッドを振動させる — 強さ 0 ~ 1 · for を省くと 200ms · 0 = 停止 · 振動のないパッドでは何も起きない  例: jaw.padRumble(0.6) for 200;
 //   terminate()           実行中の処理をすべて終了 (同時に実行中の run もすべて)
 //   terminateThis()       この run{ } だけを終了 (関数の中から呼んでも · 他の run · 画面は続く)
 //   collectGarbage()      今すぐ整理: 消したオブジェクト · 画面外オブジェクトの描画キャッシュ · ソフトボディの描画コピーを解放し、余ったメモリを OS に返す (次の描画の直前 · 必要ならその時また作る)

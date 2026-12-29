@@ -1,3 +1,9 @@
+0.10.12
+追加
+- ゲームパッド — jaw.isPadInput("a"(, パッド番号)) ボタン · jaw.pad.LX · LY · RX · RY スティック · LT · RT トリガー · on 接続 · jaw.padRumble(強さ) for ms 振動 · EXE · HTML · APK で同じ · Emulator の記録とマクロにも入る
+修正
+- JawBreaker Dev. のサウンド表示 — ビットレートが変わる mp3 の長さが誤って表示され、バーで移した位置がずれていた問題
+
 0.10.11
 追加
 - 動画プレイヤーを dis. と oje. でも使用可能に — dis.setVideoPlayer は can. と同じ · oje.setVideoPlayer([x, y, z], [横, 縦], "id", "動画", 開始 ms, 終了 ms, 音量) は 3D 空間に立つ動画パネル

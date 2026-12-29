@@ -1,0 +1,26 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+
+// 게임패드: 누름 · 스틱 (위 = +) · 방아쇠 · 진동 · 빠짐 (가상 패드 · JDH_PADTEST)
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "p", [80, 80], "#3b82f6");
+    var int call n = 0;
+    var bit call was = 0;
+    loop [jaw.pad.on == 0]{ jaw.wait(5); }
+    jaw.log("on 1");
+    jaw.padRumble(0.6) for 200;
+    loop [jaw.isPadInput("start") == 0]{
+        if [jaw.isPadInput("a") and was == 0]{ n++; }
+        was = jaw.isPadInput("a");
+        obj.p.Xpos = jaw.pad.LX * 100;
+        obj.p.Ypos = jaw.pad.LY * 100;
+        jaw.wait(5);
+    }
+    jaw.log("a " + n + " x " + obj.p.Xpos + " y " + obj.p.Ypos);
+    jaw.log("lt %jaw.pad.LT% " + jaw.isPadInput("lt") + " rt " + jaw.pad.RT + " " + jaw.isPadInput("rt") + " two " + jaw.isPadInput("a", 2));
+    loop [jaw.pad.on == 1]{ jaw.wait(5); }
+    jaw.log("off " + jaw.pad.LX + " " + jaw.isPadInput("start"));
+    jaw.terminate();
+}

@@ -144,6 +144,7 @@ static Node *strNode(Tok *t) {
                     else if (key) { Node *x = N(N_OBJPROP, t->line); x->id = oid; x->prop = on; x->key = key; nl_push(&parts, x); }
                     else if (ovar) { Node *x = N(N_OBJVAR, t->line); x->id = oid; x->name = on; nl_push(&parts, x); }
                     else if (ns == 2) { Node *x = N(N_MEMBER, t->line); x->lib = sg[0]; x->name = sg[1]; nl_push(&parts, x); }
+                    else if (ns == 3 && !strcmp(sg[1], "pad")) { Node *x = N(N_MEMBER, t->line); x->lib = sg[0]; x->name = jb_intern_cat("pad.", sg[2]); nl_push(&parts, x); }   /* %jaw.pad.LX% */
                     else { Node *x = N(N_ID, t->line); x->name = sg[0]; nl_push(&parts, x); }   /* 편집기와 같이: 첫 이름 */
                     i = j + 1; continue;
                 }

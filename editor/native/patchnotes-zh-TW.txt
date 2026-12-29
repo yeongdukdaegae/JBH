@@ -1,3 +1,9 @@
+0.10.12
+新增
+- 手把 — jaw.isPadInput("a"(, 手把編號)) 按鈕 · jaw.pad.LX · LY · RX · RY 搖桿 · LT · RT 扳機 · on 已連接 · jaw.padRumble(強度) for ms 震動 · 在 EXE · HTML · APK 中相同 · 也包含在 Emulator 的錄製和巨集中
+修復
+- JawBreaker Dev. 聲音預覽 — 可變位元率 mp3 的長度顯示錯誤、拖動進度列後位置不對的問題
+
 0.10.11
 新增
 - 影片播放器也可用 dis. 和 oje. — dis.setVideoPlayer 與 can. 相同 · oje.setVideoPlayer([x, y, z], [寬, 高], "id", "影片", 開始 ms, 結束 ms, 音量) 是立在 3D 空間中的影片面板

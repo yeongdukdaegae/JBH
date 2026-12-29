@@ -1,3 +1,9 @@
+0.10.12
+추가
+- 게임패드 — jaw.isPadInput("a"(, 패드 번호)) 버튼 · jaw.pad.LX · LY · RX · RY 스틱 · LT · RT 방아쇠 · on 연결됨 · jaw.padRumble(세기) for ms 진동 · EXE · HTML · APK 에서 같음 · Emulator 의 기록과 매크로에도 들어감
+고침
+- JawBreaker Dev. 소리 보기 — 비트레이트가 바뀌는 mp3 의 길이가 틀리게 나오고 막대로 옮긴 자리가 어긋나던 문제
+
 0.10.11
 추가
 - 동영상 플레이어를 dis. 와 oje. 로도 사용 — dis.setVideoPlayer 는 can. 과 같음 · oje.setVideoPlayer([x, y, z], [가로, 세로], "id", "영상", 시작 ms, 끝 ms, 볼륨) 은 3D 공간에 세운 동영상 판

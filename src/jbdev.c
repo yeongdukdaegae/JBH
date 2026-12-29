@@ -935,9 +935,10 @@ static int mediaKind(const wchar_t *p) {
     for (int i = 0; AUD[i]; i++) if (!_wcsicmp(x, AUD[i])) return 2;
     return 0;
 }
-static struct { wchar_t path[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
+static struct { wchar_t path[MAX_PATH], tmp[MAX_PATH], err[160]; int kind, ok, w, h, open, len, playing; unsigned char *px; unsigned long long bytes; RECT bPlay, bStop, bBar; } MV;
 static void mediaClose(void) {
     if (MV.open) { mciSendStringW(L"close jbaud", NULL, 0, NULL); MV.open = 0; }
+    if (MV.tmp[0]) DeleteFileW(MV.tmp);
     if (hView) KillTimer(hView, 1);
     free(MV.px); ZeroMemory(&MV, sizeof MV);
 }
@@ -960,6 +961,42 @@ static int imgLoad(const wchar_t *p) {
     if (cv) cv->lpVtbl->Release(cv); if (fr) fr->lpVtbl->Release(fr); if (dec) dec->lpVtbl->Release(dec); f->lpVtbl->Release(f);
     return ok;
 }
+/* 비트레이트가 바뀌는 mp3 (VBR): MCI 는 길이를 첫 부분의 비트레이트로 어림잡아 길이와 옮길 자리가 틀림 → 임시 wav 로 풀어 그것을 재생 (30 분까지) */
+#define DR_MP3_IMPLEMENTATION
+#define DR_MP3_NO_STDIO
+#include "../runtime/vendor/dr_mp3.h"
+static int mp3Vbr(const unsigned char *d, size_t n) {
+    static const short BR[2][16] = {{0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0}, {0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160, 0}}; static const int SR[4] = {44100, 48000, 32000, 0};
+    size_t i = 0; int first = 0;
+    if (n > 10 && !memcmp(d, "ID3", 3)) i = 10 + ((size_t)(d[6] & 127) << 21 | (size_t)(d[7] & 127) << 14 | (size_t)(d[8] & 127) << 7 | (size_t)(d[9] & 127));
+    while (i + 4 <= n && !(d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2)) i++;   /* 레이어 3 의 첫 프레임 */
+    for (int k = 0; i + 4 <= n && d[i] == 0xFF && (d[i + 1] & 0xE6) == 0xE2; k++) {
+        int v = (d[i + 1] >> 3) & 3, br = BR[v != 3][d[i + 2] >> 4], sr = SR[(d[i + 2] >> 2) & 3] / (v == 3 ? 1 : v == 2 ? 2 : 4); if (!br || !sr || v == 1) return 0;
+        if (k) { if (!first) first = br; else if (br != first) return 1; }   /* 첫 프레임은 정보 프레임 (Xing · Info) 일 수 있어 뺌 */
+        i += (size_t)((v == 3 ? 144 : 72) * br * 1000 / sr + ((d[i + 2] >> 1) & 1));
+    }
+    return 0;
+}
+static int mp3ToWav(const wchar_t *p, wchar_t *out) {   /* VBR mp3 면 임시 wav 를 만들고 1 */
+    HANDLE f = CreateFileW(p, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL), w; if (f == INVALID_HANDLE_VALUE) return 0;
+    LARGE_INTEGER sz; DWORD n = 0, wn; unsigned char *d = NULL; int ok = 0; drmp3 *m = NULL; short *b = NULL;
+    if (GetFileSizeEx(f, &sz) && sz.QuadPart > 0 && sz.QuadPart < 100 << 20 && (d = malloc((size_t)sz.QuadPart)) && !ReadFile(f, d, (DWORD)sz.QuadPart, &n, NULL)) n = 0;
+    CloseHandle(f);
+    if (n && mp3Vbr(d, n) && (m = malloc(sizeof *m)) && (b = malloc(8192 * 4)) && drmp3_init_memory(m, d, n, NULL)) {
+        wchar_t t[MAX_PATH]; DWORD tl = GetTempPathW(MAX_PATH - 40, t); if (!tl || tl >= MAX_PATH - 40) t[0] = 0;
+        _snwprintf(out, MAX_PATH, L"%lsjbdev-snd-%lu.wav", t, GetCurrentProcessId()); out[MAX_PATH - 1] = 0;
+        w = CreateFileW(out, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_TEMPORARY, NULL);
+        if (w != INVALID_HANDLE_VALUE) {
+            unsigned h[11] = {0x46464952, 0, 0x45564157, 0x20746d66, 16, 1 | m->channels << 16, m->sampleRate, m->sampleRate * m->channels * 2, m->channels * 2 | 16u << 16, 0x61746164, 0};
+            unsigned long long tot = 0, k; DWORD fb = m->channels * 2; ok = WriteFile(w, h, 44, &wn, NULL);
+            while (ok && (k = drmp3_read_pcm_frames_s16(m, 8192, b)) > 0) { tot += k; if (tot > 1800ull * m->sampleRate) ok = 0; else ok = WriteFile(w, b, (DWORD)k * fb, &wn, NULL) && wn == (DWORD)k * fb; }
+            h[10] = (unsigned)(tot * fb); h[1] = h[10] + 36; if (ok) ok = tot > 0 && SetFilePointer(w, 0, NULL, FILE_BEGIN) == 0 && WriteFile(w, h, 44, &wn, NULL);
+            CloseHandle(w); if (!ok) DeleteFileW(out);
+        }
+        drmp3_uninit(m);
+    }
+    free(m); free(b); free(d); return ok;
+}
 static int mciInt(const wchar_t *what) { wchar_t c[64], r[64] = L""; _snwprintf(c, 64, L"status jbaud %ls", what); c[63] = 0; mciSendStringW(c, r, 64, NULL); return _wtoi(r); }
 static void mediaOpen(const wchar_t *p, int kind) {
     mediaClose(); wcsncpy(MV.path, p, MAX_PATH - 1); MV.kind = kind;
@@ -968,6 +1005,10 @@ static void mediaOpen(const wchar_t *p, int kind) {
     else {
         wchar_t c[MAX_PATH + 64];
         static const wchar_t *TYPES[] = {L" type mpegvideo", L" type waveaudio", L"", NULL}; MCIERROR e = 1, e0 = 0;
+        if (!_wcsicmp(wcsrchr(p, L'.'), L".mp3")) {
+            if (mp3ToWav(p, MV.tmp)) { _snwprintf(c, MAX_PATH + 64, L"open \"%ls\" type waveaudio alias jbaud", MV.tmp); c[MAX_PATH + 63] = 0; e = mciSendStringW(c, NULL, 0, NULL); if (e) DeleteFileW(MV.tmp); }
+            if (e) MV.tmp[0] = 0;
+        }
         for (int t = 0; TYPES[t] && e; t++) {
             if (t == 1 && _wcsicmp(wcsrchr(p, L'.'), L".wav")) continue;
             _snwprintf(c, MAX_PATH + 64, L"open \"%ls\"%ls alias jbaud", p, TYPES[t]); c[MAX_PATH + 63] = 0;
@@ -6357,7 +6398,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_CLOSE: if (!askSaveAll()) return 0; cmdStop(); DestroyWindow(h); return 0;
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY: mediaClose(); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, msg, wp, lp);
 }

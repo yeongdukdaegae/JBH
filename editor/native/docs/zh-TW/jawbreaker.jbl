@@ -59,9 +59,16 @@
 //                           只識別在編輯器 (輸入框) 之外按下的鍵 (按下執行按鈕後馬上按鍵即可)
 //                         · 用 keyClick / keyPush 按下的鍵 · 用 can.bindInput 綁定到按鍵的按鈕也為 1
 //                         · 例: if [jaw.isKeyInput("right")]{ obj.p.Xpos = obj.p.Xpos + 4; }
+//   isPadInput("按鈕")    按住手把的該按鈕時為 1，否則為 0  (bit · 用在運算式中 · EXE · HTML · APK)
+//                         · 按鈕: "a" "b" "x" "y" "lb" "rb" "lt" "rt" "up" "down" "left" "right" "start" "back" "ls" "rs" (Xbox 位置 · ls rs = 按下搖桿)
+//                         · 第二個手把 = isPadInput("a", 2) (1 ~ 4 · 不寫則為第一個) · 即使按得很短也至少有 1 幀為 1
+//                         · 搖桿 jaw.pad.LX · LY · RX · RY (-1 ~ 1 · 右和上為 +) · 扳機 jaw.pad.LT · RT (0 ~ 1) · 已連接 jaw.pad.on (bit) — 第一個手把的值
+//                         · 例: obj.p.Xpos = obj.p.Xpos + jaw.pad.LX * 5;  if [jaw.isPadInput("a")]{ jump(); }
+//                         · HTML 中依瀏覽器的規定，要先按一次手把按鈕才會顯示為已連接
 //   keyClick("按鍵")      如同輕按了一下該鍵 (isKeyInput 在 1 幀內為 1)
 //   keyPush("按鍵")       如同一直按住該鍵 (直到 keyRlse 為止為 1)
 //   keyRlse("按鍵")       鬆開用 keyPush · keyClick 按下的鍵 (實際按鍵要鬆手才為 0)
+//   padRumble(強度) for ms; 讓第一個手把震動 — 強度 0 ~ 1 · 不寫 for 則 200ms · 0 = 停止 · 沒有震動功能的手把不會有反應  例: jaw.padRumble(0.6) for 200;
 //   terminate()           結束所有正在進行的任務 (同時執行的 run 也全部結束)
 //   terminateThis()       只結束這個 run{ } (在函式中呼叫也一樣 · 其他 run · 畫面繼續)
 //   collectGarbage()      立即清理: 釋放已刪除的物件 · 畫面外物件的繪製快取 · 軟體繪製副本，並把多餘記憶體還給系統 (下一幀繪製之前 · 需要時再重建)
