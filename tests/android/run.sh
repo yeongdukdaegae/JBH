@@ -24,6 +24,7 @@ for i in $(seq 100); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | 
 [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] || { echo '✖ 에뮬레이터가 켜지지 않았습니다'; tail -20 emu.log; exit 1; }
 echo "Android $(adb shell getprop ro.build.version.sdk)"; sleep 15
 adb shell settings put secure immersive_mode_confirmations confirmed; adb shell wm dismiss-keyguard
+adb shell pm disable-user --user 0 com.google.android.apps.tips   # 새 기기의 소개 화면이 시험 도중에 앱 위로 뜨던 것
 bad=0; ok() { echo "✔ $1"; }; no() { echo "✖ $1"; bad=1; }
 lg() { adb logcat -d -s chromium:I | grep -o 'JBT .* \.' | sed 's/ \.$//'; }
 wt() { for i in $(seq 40); do lg | grep -q "$1" && return 0; sleep 1; done; return 1; }
@@ -40,7 +41,8 @@ start $P || no '앱이 켜지지 않았습니다'; sleep 2; shot new; lg
 g=0; N=8
 for n in $(seq $N); do
   adb logcat -c; adb shell input tap 500 900; wt 'hash #p1' || { no "누르기가 전해지지 않았습니다 ($n 번째) · $(res)"; break; }
-  sleep 1; adb shell input keyevent KEYCODE_BACK; wt 'pop \[\]' || { no "뒤로: 앞 쪽으로 돌아가지 않았습니다 ($n 번째) · $(res)"; break; }
+  sleep 1; top $P || { no "뒤로를 누르기 전에 다른 화면이 앞에 있습니다 ($n 번째) · $(res)"; adb logcat -d -s ActivityTaskManager:I | tail -8 | cut -c1-260; break; }
+  adb shell input keyevent KEYCODE_BACK; wt 'pop \[\]' || { no "뒤로: 앞 쪽으로 돌아가지 않았습니다 ($n 번째) · $(res)"; break; }
   a=$(res); top $P && x=1 || x=0; sleep 3; b=$(res); top $P && y=1 || y=0
   echo "  $n: 바로 $x · 3 초 뒤 $y"; [ $x = 1 ] || echo "     바로: $a"; [ $y = 1 ] || { echo "     3 초 뒤: $b"; no "뒤로: 앞 쪽으로 돌아가면서 앱도 나가졌습니다 ($n 번째)"; adb logcat -d | grep -i 'BackNav\|CoreBack\|ActivityTaskManager\|wm_' | tail -25 | cut -c1-220; break; }
   g=$((g + 1))
