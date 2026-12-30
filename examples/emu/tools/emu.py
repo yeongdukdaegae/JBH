@@ -135,7 +135,7 @@ def cabin(m, PZ):
     for z, n, mt in ((PZ, -1, 'inw'), (PZ + .05, 1, 'dark')): face(m, mt, sbox(-IN, FL, IN, 3.45), lambda x, y, z=z: (x, y, z), (0, 0, n))
     face(m, 'steel', door.difference(door.buffer(-.03)), lambda x, y: (x, y, PZ - .004), (0, 0, -1)); face(m, 'black', rr(-.24, 2.0, .24, 2.8, .05), lambda x, y: (x, y, PZ - .005), (0, 0, -1))
     m.rbox('dark', (0, 1.55, 10.08), (2.7, .80, .62), .06); m.rbox('under', (0, 2.0, 10.02), (2.5, .07, .5), .03); m.mat_('scr', '#24485c', 0, .3, glow=.5); [m.box('scr', (x, 2.09, 10.02), (.30, .16, .03)) for x in (.25, .62, .99)]; m.cyl('steel', (.62, 2.03, 9.86), (.62, 2.17, 9.80), .018, 8); m.rbox('gask', (.62, 2.18, 9.80), (.16, .04, .04), .015); m.rbox('gask', (.62, 1.62, 9.12), (.48, .10, .46), .04); m.rbox('gask', (.62, 2.0, 8.90), (.46, .66, .09), .04); m.cyl('under', (.62, FL, 9.12), (.62, 1.57, 9.12), .05, 8)
-IMG = os.path.join(OUT, '..', 'images'); WIDE = ('milk', 'seat', 'book', 'line', 'plane', 'quiet', 'bank', 'pear'); TALL = ('pear', 'quiet', 'milk', 'book')
+IMG = os.path.join(OUT, '..', 'images'); WIDE = ('anseong', 'milk', 'seat', 'yongin', 'book', 'plane', 'seongnam', 'quiet', 'bank', 'hwaseong', 'pear'); TALL = ('anseong', 'quiet', 'milk', 'pear', 'book')
 def pic(m, mat, c, right, w, h, up=(0, 1, 0)):         # 그림 한 장: 보는 사람의 오른쪽 방향 right
     c, r, u = (np.array(x, float) for x in (c, right, up)); r *= w / 2; u *= h / 2; m.quad(mat, c - r - u, c + r - u, c + r + u, c - r + u, uv=((0, 1), (1, 1), (1, 0), (0, 0)))
 def posters(m, PZ, cab):
@@ -143,16 +143,16 @@ def posters(m, PZ, cab):
     for s in (-1, 1):
         for c in DC: pic(m, 'map', (s * (IN - .103), 3.19, c), (0, 0, s), .90, .276)                      # 문 위 노선도 (가로 : 세로 = 2000 : 614)
         for a, b in zip(DC, DC[1:]):
-            for o in (-1.06, 0, 1.06): z = (a + b) / 2 + o; m.box('alum', (s * (IN - .006), 3.183, z), (.012, .245, .96)); pic(m, 'w_' + WIDE[k % 8], (s * (IN - .0135), 3.183, z), (0, 0, s), .94, .235); k += 1      # 창 위 가로 광고
-            z = a + DW + .39; m.box('alum', (s * (IN - .006), 2.62, z), (.012, .60, .44)); pic(m, 'p_' + TALL[q % 4], (s * (IN - .0135), 2.62, z), (0, 0, s), .42, .588); q += 1                                 # 문 옆 세로 광고
+            for o in (-1.06, 0, 1.06): z = (a + b) / 2 + o; m.box('alum', (s * (IN - .006), 3.183, z), (.012, .245, .96)); pic(m, 'w_' + WIDE[k % 11], (s * (IN - .0135), 3.183, z), (0, 0, s), .94, .235); k += 1      # 창 위 가로 광고
+            z = a + DW + .39; m.box('alum', (s * (IN - .006), 2.62, z), (.012, .60, .44)); pic(m, 'p_' + TALL[q % 5], (s * (IN - .0135), 2.62, z), (0, 0, s), .42, .588); q += 1                                 # 문 옆 세로 광고
     for z, d in ((-HB + .07, 1), (PZ, -1)):            # 차 끝 벽의 큰 노선도
         for x in (-.945, .945): m.box('alum', (x, 2.42, z + d * .006), (.95, .31, .012)); pic(m, 'map', (x, 2.42, z + d * .0135), (d, 0, 0), .93, .2855)
 UZ = (-4.87, 0., 4.87)                                 # 가운데 통로 위 안내 화면의 자리
 def screens():                                         # 화면 두 장짜리 유닛 셋 · 앞뒤 양면 — 면 _1 = 안내 · _2 = 광고 (게임이 그림을 갈아 끼움)
-    m = Mesh(); m.mat_('info', '#ffffff', 0, .5, tex=f'{IMG}/info/g101a.jpg'); m.mat_('ad', '#ffffff', 0, .5, tex=f'{IMG}/ads/line_s.jpg'); m.mat_('case', '#2a2d31', .1, .5); m.mat_('rod', '#c3c8ca', .6, .4)
+    m = Mesh(); m.mat_('info', '#ffffff', 0, .5, tex=f'{IMG}/info/g101a.jpg'); m.mat_('ad', '#ffffff', 0, .5, tex=f'{IMG}/ads/anseong_s.jpg'); m.mat_('case', '#2a2d31', .1, .5); m.mat_('rod', '#c3c8ca', .6, .4)
     for z in UZ:
         m.rbox('case', (0, 3.205, z), (1.07, .315, .07), .02); [m.cyl('rod', (x, 3.35, z), (x, 3.45, z), .018, 8) for x in (-.36, .36)]
-        for d in (1, -1): pic(m, 'info', (-d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281); pic(m, 'ad', (d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281)
+        for d in (1, -1): pic(m, 'info', (d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281); pic(m, 'ad', (-d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281)
     m.save(f'{OUT}/emu_screen.glb')
 def saloon(m, PZ, cab):
     posters(m, PZ, cab)

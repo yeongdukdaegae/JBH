@@ -6,7 +6,7 @@ Use jook call jook;
 Use Terra call tra;
 Use emu call em;
 Use emusound call es;
-// 전동차 둘러보기 — 좌우 화살표 돌기 · 위아래 멀고 가깝게 · O 문 · L 전조등/후미등 · W 가속 S 제동 (떼면 타행) · 1 앞 2 옆 3 비스듬히 4 객실 5 운전실
+// 전동차 둘러보기 — 좌우 화살표 돌기 · 위아래 멀고 가깝게 · O 문 · L 전조등/후미등 · R 행선 바꾸기 (서 있을 때) · J 레일 이음매 소리 켜고 끄기 · W 가속 S 제동 (떼면 타행) · 1 앞 2 옆 3 비스듬히 4 객실 5 운전실
 int view = 3;
 float az = 35;
 float far = 17;
@@ -17,6 +17,8 @@ int notch = 0;
 float v = 0;                        // km/h
 int st = 1;                         // 지금 역 (1 청량리 … 30 공도)
 int moved = 0;                      // 0 서 있음 · 1 다음 역 안내 · 2 이번 역 안내
+int step = 1;                       // 1 공도행 · -1 청량리행
+int joi = 1;                        // 1 이음매 레일 · 0 장대 레일
 int adk = 1;
 float adt = 0;
 float pos = 0;                      // 달린 거리 (m) — 차는 제자리에 두고 선로와 기둥을 뒤로 흘림
@@ -37,6 +39,8 @@ func keys(float dt){
     if [jaw.isKeyInput("down")]{ far = min(70, far + 14 * dt); }
     if [jaw.isKeyInput("o")]{ any = 1; if [press == 0]{ want = 1 - want; } }
     if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(6, 3 - lamp); } }
+    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [v < 0.1]{ step = 0 - step; moved = 0; em.way(floor((1 - step) / 2)); em.screen(st, 1); } }
+    if [jaw.isKeyInput("j")]{ any = 1; if [press == 0]{ joi = 1 - joi; es.joint(joi); } }
     press = any;
     notch = 0;
     if [jaw.isKeyInput("w")]{ notch = 1; want = 0; }
@@ -44,11 +48,11 @@ func keys(float dt){
     if [v > 0.1]{ want = 0; }
 }
 func guide(float dt){                                  // 안내 화면: 출발하면 다음 역 · 60 km/h 아래로 제동하면 이번 역 · 광고는 8 초마다
-    if [moved == 0] and [v > 6] and [st < 30]{ st += 1; moved = 1; em.screen(st, 0); }
+    if [moved == 0] and [v > 6] and [st + step >= 1] and [st + step <= 30]{ st += step; moved = 1; em.screen(st, 0); }
     if [moved == 1] and [notch == -1] and [v < 60]{ moved = 2; em.screen(st, 1); }
     if [moved == 2] and [v < 0.1]{ moved = 0; }
     adt += dt;
-    if [adt > 8]{ adt = 0; adk = adk % 8 + 1; em.ad(adk); }
+    if [adt > 8]{ adt = 0; adk = adk % 11 + 1; em.ad(adk); }
 }
 run{
     int i = 0;
@@ -91,6 +95,7 @@ run{
         if [view < 4]{ es.near(0.8); }
         es.run_(notch, v, dt);
         pos += v / 3.6 * dt;
+        es.rail(pos, v);
         o = pos - floor(pos / 25) * 25;
         k = 0;
         loop [k < 7]{ oje.setModelPos("tr" + k, [0, 0, 50 - k * 25 - o]); k += 1; }

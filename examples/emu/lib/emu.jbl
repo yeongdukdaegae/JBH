@@ -6,15 +6,17 @@ Use optix call opx;
 //   em.car(번호, "tc" · "m" · "t", 뒤집기 0 · 1);   한 번만: 차를 만듦 (tc = 운전실 · 뒤집기 1 = 운전실이 뒤를 봄)
 //   em.put(번호, x, y, z, yaw);                     매 프레임: 차 가운데의 레일 윗면 자리 · yaw = 편성 앞이 보는 쪽 (0 = +z)
 //   em.door(왼쪽 0 ~ 1, 오른쪽 0 ~ 1);              문 여는 정도 (편성 앞을 보고 왼쪽 · 오른쪽) · 다음 put 부터
-//   em.screen(역 1 ~ 30, 0 다음 역 · 1 이번 역);    통로 위 안내 화면 (1 = 청량리 … 30 = 공도 · 공도행)
-//   em.ad(1 ~ 8);                                  안내 화면 옆 광고
+//   em.screen(역 1 ~ 30, 0 다음 역 · 1 이번 역);    통로 위 안내 화면 (1 = 청량리 … 30 = 공도)
+//   em.way(0 공도행 · 1 청량리행);                  안내 화면의 방향 · 다음 screen 부터
+//   em.ad(1 ~ 11);                                 안내 화면 옆 광고
 //   em.light(번호, 1 전조등 · 2 후미등 · 0 끔);     tc 만
 // 차 사이 간격 20 m (차체 19.5 + 0.5)
 list kind = ["", "", "", "", "", "", "", "", "", ""];
 list flip = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 list ls = ["lf", "lb", "rf", "rb"];
 int cars = 0;
-list ads = ["line_s", "milk_s", "seat_s", "book_s", "plane_s", "quiet_s", "bank_s", "pear_s"];
+int back = 0;
+list ads = ["anseong_s", "milk_s", "seat_s", "yongin_s", "book_s", "plane_s", "seongnam_s", "quiet_s", "bank_s", "hwaseong_s", "pear_s"];
 float openL = 0;
 float openR = 0;
 func one(string id, string f){ oje.setModel([0, 0, 0], [1, 1, 1], id, "models/emu_" + f + ".glb"); }
@@ -47,10 +49,12 @@ func light(int n, int w){
     if [w == 1]{ oje.enableObj("eh" + n); } else{ oje.disableObj("eh" + n); }
     if [w == 2]{ oje.enableObj("et" + n); } else{ oje.disableObj("et" + n); }
 }
+func way(int w){ back = w; }
 func screen(int st, int now){
     int i = 1;
-    string f = "g" + (100 + st) + "n";
-    if [now == 1]{ f = "g" + (100 + st) + "a"; }
+    string f = "g" + (100 + st);
+    if [back == 1]{ f = "r" + (100 + st); }
+    if [now == 1]{ f = f + "a"; } else{ f = f + "n"; }
     loop [i <= cars]{ mag.setObjTexture("en" + i + "_1", f, [0, 0], [768, 432]); i += 1; }
 }
 func ad(int k){

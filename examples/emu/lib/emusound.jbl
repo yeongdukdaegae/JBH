@@ -5,13 +5,35 @@ Use soundMaster call sou;
 //   es.setup();                     한 번만
 //   es.run_(상태, 속도 km/h, dt);   매 프레임: 상태 1 가속 · 0 타행 · -1 제동
 //   es.accel(속도);                 그 속도에서 낼 가속도 (km/h/s) — 소리와 음높이를 맞추려면 이 값으로 가속하고 제동은 3.5 로
+//   es.joint(1 이음매 레일 덜컹덜컹 · 0 장대 레일);
+//   es.rail(달린 거리 m, 속도);     매 프레임: 대차가 25 m 마다 있는 이음매를 밟을 때 소리를 냄 (joint 가 1 일 때만)
 //   es.near(0 ~ 1);                 전체 크기 (객실 안 1 · 바깥 0.8 …)
 int mode = 0;                       // 지금 울리는 구동음
 int now_ = 0;                        // 두 스피커를 번갈아 써서 부드럽게 이음
 float at = 0;                       // 틀고 있는 소리의 지금 자리 (초)
 float gain = 1;
 float tick = 0;
+int jointed = 1;
+int began = 0;                      // 첫 프레임에는 소리를 내지 않음
+int js = 0;                         // 이음매 소리를 내는 스피커 (번갈아 넷)
+list axz = [6.9, -6.9, -13.1, -26.9];        // 맨 앞 차에서 듣는 대차의 자리 (m) 와 크기
+list axg = [1, 1, 0.5, 0.25];
+list axk = [0, 0, 0, 0];
 func setup(){
+    int i = 1;
+    loop [i <= 4]{ sou.setSpeaker("emuj" + i); i += 1; }
+    mag.importFile("sfx/joint10.ogg") save as ("emu_j10");
+    mag.importFile("sfx/joint20.ogg") save as ("emu_j20");
+    mag.importFile("sfx/joint30.ogg") save as ("emu_j30");
+    mag.importFile("sfx/joint40.ogg") save as ("emu_j40");
+    mag.importFile("sfx/joint50.ogg") save as ("emu_j50");
+    mag.importFile("sfx/joint60.ogg") save as ("emu_j60");
+    mag.importFile("sfx/joint70.ogg") save as ("emu_j70");
+    mag.importFile("sfx/joint80.ogg") save as ("emu_j80");
+    mag.importFile("sfx/joint90.ogg") save as ("emu_j90");
+    mag.importFile("sfx/joint100.ogg") save as ("emu_j100");
+    mag.importFile("sfx/joint110.ogg") save as ("emu_j110");
+    mag.importFile("sfx/joint120.ogg") save as ("emu_j120");
     mag.importFile("sfx/accel.ogg") save as ("emu_acc");
     mag.importFile("sfx/brake.ogg") save as ("emu_brk");
     mag.importFile("sfx/roll.ogg") save as ("emu_roll");
@@ -35,6 +57,24 @@ func setup(){
     sou.repeatingPlay("emui", "emu_idle", 0);
 }
 func near(float g){ gain = g; }
+func joint(int on){ jointed = on; }
+func rail(float x, float v){
+    int i = 1;
+    int k = 0;
+    loop [i <= 4]{
+        k = floor((x + axz[i] - 12.5) / 25);
+        if [k != axk[i]]{
+            axk[i] = k;
+            if [jointed == 1] and [v > 4] and [began == 1]{
+                js = js % 4 + 1;
+                sou.setVol("emuj" + js, floor(230 * gain * axg[i]));
+                sou.playSfx("emuj" + js, "emu_j" + (max(1, min(12, floor(v / 10 + 0.5))) * 10), 0);
+            }
+        }
+        i += 1;
+    }
+    began = 1;
+}
 func float accel(float v){
     if [v < 35]{ returnVal(3); }
     if [v < 70]{ returnVal(105 / v); }
