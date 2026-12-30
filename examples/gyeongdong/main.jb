@@ -113,7 +113,7 @@ run{
     oje.setResol(720);
     oje.setFullscreen(true);
     oje.setupObject();
-    dis.setFont("fonts/korail.ttf");         // 코레일체 (배포 제한이 있어 저장소에 없음 · 없으면 "fonts/Pretendard-SemiBold.otf" 로)
+    // dis.setFont("fonts/korail.ttf");         // 코레일체 (배포 제한이 있어 저장소에 없음 · 없으면 "fonts/Pretendard-SemiBold.otf" 로)
     jaw.setFps(60);
     ln.load();
     ln.pick(1);

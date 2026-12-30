@@ -46,10 +46,10 @@ sv('tile.jpg', a + 3 * nz(h, h, 60, 60, 10)[..., None])
 a = np.zeros((768, 768, 3)); b = nz(768, 768, .8, .8, 12)
 for j in range(4):
     for i in range(4): a[j * 192:j * 192 + 192, i * 192:i * 192 + 192] = np.array([172, 170, 166]) + r.normal(0, 5); a[j * 192:j * 192 + 2, i * 192:i * 192 + 192] -= 34; a[j * 192:j * 192 + 192, i * 192:i * 192 + 2] -= 34
-sv('stone.jpg', a + 8 * b[..., None] - 26 * (b > 2)[..., None])
-im = Image.new('RGB', (128, 128), (222, 172, 40)); d = ImageDraw.Draw(im); [d.ellipse((x * 21 + 5, y * 21 + 5, x * 21 + 17, y * 21 + 17), fill=(240, 196, 66), outline=(168, 124, 22)) for x in range(6) for y in range(6)]; T_ = Image.new('RGB', (1024, 1024)); [T_.paste(im, (x * 128, y * 128)) for x in range(8) for y in range(8)]; T_.save(O + 'dots.jpg', quality=88)      # 2.4 m = 8 장
+sv('stone.jpg', np.tile(np.array(Image.fromarray(np.clip(a + 8 * b[..., None] - 26 * (b > 2)[..., None], 0, 255).astype(np.uint8)).resize((640, 640), 3)), (3, 3, 1)))      # 3 × 3 칸을 한 장에 (모델이 덜 쪼개짐)
+im = Image.new('RGB', (128, 128), (222, 172, 40)); d = ImageDraw.Draw(im); [d.ellipse((x * 21 + 5, y * 21 + 5, x * 21 + 17, y * 21 + 17), fill=(240, 196, 66), outline=(168, 124, 22)) for x in range(6) for y in range(6)]; T_ = Image.new('RGB', (2048, 2048)); [T_.paste(im, (x * 128, y * 128)) for x in range(16) for y in range(16)]; T_.save(O + 'dots.jpg', quality=88)      # 2.4 m = 8 장
 # 천장 (2.4 m): 흰 금속판 · 등은 따로
-a = np.full((256, 256, 3), 214.); a[::32] = 168; a[:, ::128] = 176; sv('ceil.jpg', a + 2 * nz(256, 256, 20, 20, 14)[..., None])
+a = np.full((256, 256, 3), 214.); a[::32] = 168; a[:, ::128] = 176; sv('ceil.jpg', np.tile(a + 2 * nz(256, 256, 20, 20, 14)[..., None], (4, 4, 1)))
 # 스크린도어 위 판: 노선 띠 + 화살 (역마다 다른 역명판과 별개) · 비상구 · 출구 안내
 CI = (0, 84, 166); GR = (143, 212, 0)
 def text(d, xy, s, f, c, a='mm'): d.text(xy, s, font=f, fill=c, anchor=a)
