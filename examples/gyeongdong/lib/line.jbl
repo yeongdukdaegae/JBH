@@ -82,14 +82,17 @@ func spot(float m){                   // 길 위 m (미터) 의 선로 가운데
     f -= q;
     int a = cell(q) * 4;
     int b = cell(q + 1) * 4;
-    float dx = R[b + 1] - R[a + 1];
-    float dz = R[b + 3] - R[a + 3];
+    int p = cell(q - 1) * 4;
+    int e = cell(q + 2) * 4;
+    float g = 1 - f;                  // 옆 방향은 두 점의 접선을 섞음 (칸마다 꺾이면 바깥 선로의 차가 덜컥거림)
+    float dx = (R[b + 1] - R[p + 1]) * g + (R[e + 1] - R[a + 1]) * f;
+    float dz = (R[b + 3] - R[p + 3]) * g + (R[e + 3] - R[a + 3]) * f;
     float d = sqrt(dx * dx + dz * dz);
     if [d < 0.1]{ d = 10; }
-    float o = (R[a + 4] + (R[b + 4] - R[a + 4]) * f) * way;
-    hx = R[a + 1] + dx * f - dz / d * o;
-    hy = R[a + 2] + (R[b + 2] - R[a + 2]) * f;
-    hz = R[a + 3] + dz * f + dx / d * o;
+    float o = (R[a + 4] * g + R[b + 4] * f) * way;
+    hx = R[a + 1] * g + R[b + 1] * f - dz / d * o;
+    hy = R[a + 2] * g + R[b + 2] * f;
+    hz = R[a + 3] * g + R[b + 3] * f + dx / d * o;
 }
 func at(float m){                     // 두 대차 (±6.9 m) 가 레일 위에 놓인 차의 자리 · 방위 · 기울기
     spot(m + 6.9 * way);
@@ -149,12 +152,12 @@ func run_(float dt, float acc, float shut){            // acc = 그 속도에서
     }
     if [over == 1] or [shut > 0.01]{ notch = 0; returnVal(); }
     look -= dt;
-    if [look <= 0]{                   // 앞 620 m 의 제한 속도에 맞춰 미리 줄임 (3.1 km/h/s = 0.86 m/s²)
+    if [look <= 0]{                   // 앞 1.8 km 의 제한 속도에 맞춰 미리 줄임 (3.1 km/h/s = 0.86 m/s²)
         look = 0.3;
-        vmax = 120;
+        vmax = 200;
         q = floor(s / 10);
         i = 0 - 6;
-        loop [i <= 62]{
+        loop [i <= 178]{
             w = find(LM, cell(q + i * way)) / 3.6;
             vmax = min(vmax, 3.6 * sqrt(w * w + 1.72 * max(0, i * 10 - 70)));
             i += 4;

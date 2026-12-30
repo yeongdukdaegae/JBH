@@ -1,0 +1,160 @@
+Lib id ground;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+Use Terra call tra;
+Use line call ln;
+// 지상 구간 (송동 남쪽 ~ 공도) 의 땅 · 숲 · 풀 · 길과 건물 칸 · 갱문   (자료 = tools/8_land.py)
+//   땅은 지상 4 km 안에서만 띄움 · 치울 자리와 붓칠은 땅이 뜨기 전에 한 번에 등록 (뜬 뒤에 하면 멈칫함)
+var compound call LD;                 // 512 m 칸 [x, z, …]
+var compound call GT;                 // 갱문 [번호, x, y, z, 굴 쪽 (1 · -1), 반너비, …]
+var compound call CL;                 // 나무를 치울 원 [x, z, 반지름, …]
+var compound call PT;                 // 붓칠 [x, z, 2 숲 바닥 · 3 먼 논, …]
+var compound call WD;                 // 나무 무리 [x, z, 9 참나무 · 10 소나무 · 11 어린나무 · 12 덤불, …]
+var compound call WC;                 // 256 m 칸 [가운데 x, z, 첫 번호, 끝 번호 + 1, …]
+list lon = [];
+list won = [];
+list gon = [];
+int calm = 0;                         // 역에 새로 놓인 뒤 지난 장면 수 — 땅이 뜬 다음에 갱문을 팜
+int first = 0;                        // 첫 갱문의 번호
+func load(){
+    int i = 1;
+    jaw.loadJson("data/land.json", "LD");
+    jaw.loadJson("data/gates.json", "GT");
+    jaw.loadJson("data/clear.json", "CL");
+    jaw.loadJson("data/paint.json", "PT");
+    jaw.loadJson("data/wood.json", "WD");
+    jaw.loadJson("data/wood_c.json", "WC");
+    loop [i <= LD.length / 2]{ lon.add(0); i += 1; }
+    i = 1;
+    loop [i <= WC.length / 4]{ won.add(WC[i * 4 - 1]); i += 1; }
+    i = 1;
+    loop [i <= GT.length / 6]{ gon.add(0); i += 1; }
+    first = GT[1];
+}
+func open(){                          // 메뉴가 떠 있을 때 한 번: 월드 → 겹 → 치울 자리 → 나무 · 풀
+    int i = 1;
+    oje.setCamera([-90000, 500, 90000], [-89999, 500, 90000]);
+    tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1900);
+    tra.addLayer("land", 1, "images/field.jpg", 72);
+    tra.addLayer("land", 2, "images/canopy.jpg", 180);
+    tra.setLayerRule("land", 2, [21, 1400], [11, 90]);
+    tra.addLayer("land", 3, "images/paddy.jpg", 300);
+    tra.setCliffTexture("land", "terra/rock.png", 53);
+    loop [i <= CL.length / 3]{ tra.clearArea("land", [CL[i * 3 - 2], CL[i * 3 - 1]], CL[i * 3]); i += 1; }
+    i = 1;
+    loop [i <= PT.length / 3]{ tra.paint("land", PT[i * 3], [PT[i * 3 - 2], PT[i * 3 - 1]], 38, 1); i += 1; }
+    trees();
+    grass();
+}
+func trees(){
+    tra.addScatter("land", "oak", "realoak", 0, 31);
+    tra.setScatterRule("land", "oak", [24, 720], [11, 46], [1.0, 1.7]);
+    tra.addScatter("land", "oak", "realoak", 2300, 31);
+    tra.addScatter("land", "pine", "realpine", 0, 57);
+    tra.setScatterRule("land", "pine", [24, 720], [13, 50], [1.1, 1.8]);
+    tra.addScatter("land", "pine", "realpine", 1700, 57);
+    tra.setScatterCollider("land", "oak", 0);
+    tra.setScatterCollider("land", "pine", 0);
+    tra.setPoliage("noak", "realoak", [1.0, 1.7], 0, 50);
+    tra.setPoliage("npine", "realpine", [1.1, 1.9], 0, 58);
+    tra.setPoliage("young", "realbirch", [0.3, 0.7], 0, 50);
+    tra.setPoliage("nbush", "realbush", [0.7, 1.6], 0, 60);
+}
+func grass(){
+    tra.addGrass("land", 1, "terra/blade.png", 0.8, [0.2, 0.5]);
+    tra.addGrass("land", 2, "terra/blade.png", 0.5, [0.3, 0.9]);
+    tra.setGrassRange("land", 45);
+    tra.setGrassColor("land", 1, "#efe6d2");
+    tra.setGrassColor("land", 2, "#aeb098");
+    tra.setGrassWind("land", [1, 0.4], 0.22);
+}
+func int close(int q, int m){         // 지상 구간의 m 칸 (10 m) 안에 있는지
+    int g = ln.cell(q);
+    if [g > first - m] and [g < ln.MI[1]]{ returnVal(1); }
+    returnVal(0);
+}
+func bore(int i){                     // 갱문 자리의 땅을 굴 모양으로 파냄
+    int p = i * 6 - 6;
+    int g = GT[p + 1];
+    int d = GT[p + 5];
+    int a = (g - d) * 4;
+    int b = (g + d * 3) * 4;
+    int c = (g + d * 6) * 4;
+    float r = GT[p + 6] + 1.6;
+    float ax = (ln.R[a + 1] + GT[p + 2]) / 2;
+    float az = (ln.R[a + 3] + GT[p + 4]) / 2;
+    string t1 = tile(ax, az);
+    string t2 = tile(ln.R[c + 1], ln.R[c + 3]);
+    tra.addCave(t1, "cu" + i, 1);
+    tra.caveTunnel("cu" + i, [[ax, ln.R[a + 2] + 2.4, az], [ln.R[b + 1], ln.R[b + 2] + 2.4, ln.R[b + 3]], [ln.R[c + 1], ln.R[c + 2] + 2.4, ln.R[c + 3]]], r, 0);
+    if [t1 != t2]{
+        tra.addCave(t2, "cw" + i, 1);
+        tra.caveTunnel("cw" + i, [[ax, ln.R[a + 2] + 2.4, az], [ln.R[b + 1], ln.R[b + 2] + 2.4, ln.R[b + 3]], [ln.R[c + 1], ln.R[c + 2] + 2.4, ln.R[c + 3]]], r, 0);
+    }
+}
+func string tile(float x, float z){ returnVal("land_" + floor(x / 1024) + "_" + floor(z / 1024)); }
+func gates(float x, float z, int most){
+    int i = 1;
+    int p = 0;
+    float d = 0;
+    loop [i <= gon.length]{
+        p = i * 6 - 6;
+        d = max(abs(GT[p + 2] - x), abs(GT[p + 4] - z));
+        if [d < 1200] and [gon[i] == 0]{
+            oje.setModel([GT[p + 2], GT[p + 3], GT[p + 4]], [1, 1, 1], "gt" + i, "models/gt_" + GT[p + 1] + ".glb");
+            gon[i] = 1;
+        }
+        if [d < 900] and [gon[i] == 1] and [calm > 45]{ bore(i); gon[i] = 2; calm = 36; }
+        if [d > 1500] and [gon[i] > 0]{
+            oje.removeObj("gt" + i);
+            gon[i] = 0;
+        }
+        i += 1;
+    }
+}
+func pump(int q, int most){           // 가까운 칸을 most 개까지 놓음 · 멀어지면 치움
+    int i = 1;
+    int k = 0;
+    int left = most;
+    int w = 0;
+    float d = 0;
+    calm += 1;
+    if [most > 9]{ calm = 0; }
+    int c = ln.cell(q) * 4;
+    float x = ln.R[c + 1];
+    float z = ln.R[c + 3];
+    if [close(q, 180) == 0]{ x = -90000; }
+    if [x > -90000]{ gates(x, z, most); }
+    loop [i <= lon.length]{
+        d = max(abs(LD[i * 2 - 1] * 512 + 256 - x), abs(LD[i * 2] * 512 + 256 - z));
+        if [d < 1300] and [lon[i] == 0] and [left > 0]{
+            oje.setModel([LD[i * 2 - 1] * 512 + 256, 0, LD[i * 2] * 512 + 256], [1, 1, 1], "gd" + i, "models/gd/g_" + LD[i * 2 - 1] + "_" + LD[i * 2] + ".glb");
+            lon[i] = 1;
+            left -= 1;
+        }
+        if [d > 1600] and [lon[i] == 1]{ oje.removeObj("gd" + i); lon[i] = 0; }
+        i += 1;
+    }
+    if [x < -80000]{ returnVal(); }
+    left = most * 4;
+    i = 1;
+    loop [i <= won.length]{           // 나무 무리: 땅이 떠 있는 1.3 km 안 · 3.7 km 를 벗어나면 땅과 함께 사라졌으니 처음부터
+        d = max(abs(WC[i * 4 - 3] - x), abs(WC[i * 4 - 2] - z));
+        if [d > 3700]{ won[i] = WC[i * 4 - 1]; }
+        if [d < 1300] and [left > 0]{
+            k = won[i];
+            loop [k < WC[i * 4]] and [left > 0]{
+                w = WD[k * 3];
+                if [w == 9]{ tra.setPoliagePoint([WD[k * 3 - 2], WD[k * 3 - 1]], 7, 15, "noak"); }
+                if [w == 10]{ tra.setPoliagePoint([WD[k * 3 - 2], WD[k * 3 - 1]], 7, 15, "npine"); }
+                if [w == 11]{ tra.setPoliagePoint([WD[k * 3 - 2], WD[k * 3 - 1]], 5, 11, "young"); }
+                if [w == 12]{ tra.setPoliagePoint([WD[k * 3 - 2], WD[k * 3 - 1]], 4, 9, "nbush"); }
+                k += 1;
+                left -= 1;
+            }
+            won[i] = k;
+        }
+        i += 1;
+    }
+}

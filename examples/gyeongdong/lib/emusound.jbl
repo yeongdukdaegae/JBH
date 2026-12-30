@@ -8,7 +8,7 @@ Use soundMaster call sou;
 //   es.joint(1 이음매 레일 덜컹덜컹 · 0 장대 레일);
 //   es.rail(달린 거리 m, 속도);     매 프레임: 대차가 25 m 마다 있는 이음매를 밟을 때 소리를 냄 (joint 가 1 일 때만)
 //   es.near(0 ~ 1);                 전체 크기 (객실 안 1 · 바깥 0.8 …)
-int mode = 0;                       // 지금 울리는 구동음: 1 가속 · -1 감속 · 10 ~ 120 정속 (5 km/h 마다) · 0 없음
+int mode = 0;                       // 지금 울리는 구동음: 1 가속 · -1 감속 · 10 ~ 200 정속 (5 km/h 마다) · 0 없음
 int now_ = 0;                        // 두 스피커를 번갈아 써서 부드럽게 이음
 float at = 0;                       // 틀고 있는 소리의 지금 자리 (초)
 float gain = 1;
@@ -97,6 +97,22 @@ func setup(){
     mag.importFile("sfx/cruise110.ogg") save as ("emu_c110");
     mag.importFile("sfx/cruise115.ogg") save as ("emu_c115");
     mag.importFile("sfx/cruise120.ogg") save as ("emu_c120");
+    mag.importFile("sfx/cruise125.ogg") save as ("emu_c125");
+    mag.importFile("sfx/cruise130.ogg") save as ("emu_c130");
+    mag.importFile("sfx/cruise135.ogg") save as ("emu_c135");
+    mag.importFile("sfx/cruise140.ogg") save as ("emu_c140");
+    mag.importFile("sfx/cruise145.ogg") save as ("emu_c145");
+    mag.importFile("sfx/cruise150.ogg") save as ("emu_c150");
+    mag.importFile("sfx/cruise155.ogg") save as ("emu_c155");
+    mag.importFile("sfx/cruise160.ogg") save as ("emu_c160");
+    mag.importFile("sfx/cruise165.ogg") save as ("emu_c165");
+    mag.importFile("sfx/cruise170.ogg") save as ("emu_c170");
+    mag.importFile("sfx/cruise175.ogg") save as ("emu_c175");
+    mag.importFile("sfx/cruise180.ogg") save as ("emu_c180");
+    mag.importFile("sfx/cruise185.ogg") save as ("emu_c185");
+    mag.importFile("sfx/cruise190.ogg") save as ("emu_c190");
+    mag.importFile("sfx/cruise195.ogg") save as ("emu_c195");
+    mag.importFile("sfx/cruise200.ogg") save as ("emu_c200");
     mag.importFile("sfx/roll.ogg") save as ("emu_roll");
     mag.importFile("sfx/wind.ogg") save as ("emu_wind");
     mag.importFile("sfx/idle.ogg") save as ("emu_idle");
@@ -141,15 +157,15 @@ func rail(float x, float v){
     began = 1;
 }
 func float accel(float v){
-    if [v < 35]{ returnVal(3); }
-    if [v < 70]{ returnVal(105 / v); }
-    returnVal(7350 / (v * v));
+    if [v < 40]{ returnVal(3); }
+    if [v < 130]{ returnVal(120 / v); }
+    returnVal(15600 / (v * v));
 }
 func float clock(int m, float v){                      // 그 속도의 소리가 있는 자리 (초)
-    if [m == -1]{ returnVal((120 - v) / 3.5); }
-    if [v < 35]{ returnVal(v / 3); }
-    if [v < 70]{ returnVal(11.6667 + (v * v - 1225) / 210); }
-    returnVal(29.1667 + (v * v * v - 343000) / 22050);
+    if [m == -1]{ returnVal((200 - v) / 3.5); }
+    if [v < 40]{ returnVal(v / 3); }
+    if [v < 130]{ returnVal(13.3333 + (v * v - 1600) / 240); }
+    returnVal(77.0833 + (v * v * v - 2197000) / 46800);
 }
 func play(int m, float v){
     sou.break("emu" + now_);
@@ -169,10 +185,10 @@ func play(int m, float v){
 func run_(int m, float v, float dt){
     float k = v / 80;
     int want = m;
-    if [m == 1] and [v > 119]{ want = 0; }
+    if [m == 1] and [v > 199]{ want = 0; }
     if [m == -1] and [v < 0.3]{ want = 0; }
     if [want == 0] and [v >= 8]{                           // 5 km/h 칸 · 칸의 끝에서 떨지 않게 여유를 둠
-        want = max(10, min(120, floor(v / 5 + 0.5) * 5));
+        want = max(10, min(200, floor(v / 5 + 0.5) * 5));
         if [mode >= 10] and [abs(v - mode) < 3.2]{ want = mode; }
     }
     at += dt;

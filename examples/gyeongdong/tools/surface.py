@@ -11,6 +11,7 @@ def kinds():
     v = (q < -5.5) & s & ~near; v = nd.binary_closing(v, np.ones(9)) & ~t & ~near
     for a, b in runs(v): 
         if b - a < 4: v[a:b] = False
+    if N > 7430: v[7364:7378] = v[7414:7424] = True             # 용머리길 · 덕봉서원로: 길이 밑으로 지나가게 고가를 이음
     v = nd.binary_dilation(v, np.ones(3)) & ~t & ~near & s; k[t] = 3; k[v] = 1; k[g0 - 1:g0 + 1] = [2, 0]; return k, q, g0
 if __name__ == '__main__':
     k, q, g0 = kinds(); e = np.nonzero(np.diff(k))[0] + 1; print('갱문', g0, [(int(a), int(k[a]), round(float(q[a:b].mean()), 1), round(float(np.abs(q[a:b]).max()), 1)) for a, b in zip(np.r_[g0, e[e > g0]], np.r_[e[e > g0], N])])

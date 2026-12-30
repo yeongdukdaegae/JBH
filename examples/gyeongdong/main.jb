@@ -8,6 +8,7 @@ Use Terra call tra;
 Use DisPlayer call dis;
 Use line call ln;
 Use track call tk;
+Use ground call gr;
 Use view call vw;
 Use menu call me;
 Use emu call em;
@@ -35,6 +36,7 @@ func settle(){                        // 역에 새로 놓였을 때
     warned = 0;
     vo.hush();
     tk.pump(floor(ln.s / 10), 40, 40, 100000);
+    gr.pump(floor(ln.s / 10), 100000);
     em.way(tag());
     em.screen(dk, 1);
     em.light(1, 1);
@@ -111,11 +113,13 @@ run{
     oje.setResol(720);
     oje.setFullscreen(true);
     oje.setupObject();
-    dis.setFont("fonts/Pretendard-SemiBold.otf");
+    dis.setFont("fonts/korail.ttf");         // 코레일체 (배포 제한이 있어 저장소에 없음 · 없으면 "fonts/Pretendard-SemiBold.otf" 로)
     jaw.setFps(60);
     ln.load();
     ln.pick(1);
     tk.load();
+    gr.load();
+    gr.open();
     vw.sky();
     es.setup();
     vo.setup();
@@ -149,6 +153,7 @@ run{
             vo.run_(dt);
         }
         tk.pump(floor(ln.s / 10), 40, 40, 1);
+        gr.pump(floor(ln.s / 10), 1);
         i = 1;
         loop [i <= 6]{ ln.car(i); em.put(i, ln.x, ln.y, ln.z, ln.yaw, ln.pitch); i += 1; }
         vw.eye(dt);

@@ -15,7 +15,7 @@ float fm = -99999;
 func sky(){
     opx.setQuality(3);
     oje.setSaturation(0.82);
-    tra.setSun(152, 30, 1.4, "");
+    tra.setSun(152, 1.2, 1.4, "");
     oje.setAmbient(0.46);
     mood(1);
 }
@@ -29,7 +29,7 @@ int deep = -1;                       // 1 = 갱문에서 멀어 해를 끈 상�
 func sun_(int u){
     if [u == deep]{ returnVal(); }
     deep = u;
-    if [u == 1]{ tra.setSun(152, 30, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 30, 1.4, ""); oje.setAmbient(0.46); }
+    if [u == 1]{ tra.setSun(152, 1.2, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 1.2, 1.4, ""); oje.setAmbient(0.46); }
 }
 func light(){                         // 지금 자리에 맞는 빛
     int q = floor(ln.s / 10);
@@ -81,8 +81,8 @@ func eye(float dt){
     light();
     opx.clearLights();
 
-    if [see == 1]{ ln.car(6); oje.setFov(62); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
-    if [see == 2]{ ln.car(1); oje.setFov(62); aim(a - 0.62, 2.62 + b, 9.0, -0.5, 2.3, 14); }
+    if [see == 1]{ ln.car(6); oje.setFov(62 + ln.v * 0.07); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
+    if [see == 2]{ ln.car(1); oje.setFov(62 + ln.v * 0.07); aim(a - 0.62, 2.62 + b, 9.0, -0.5, 2.3, 14); }
     if [see == 3]{ lamps(3); ln.car(3); oje.setFov(66); aim(-0.35 + a, 2.55 + b, -1.2, 1.7, 2.35, 1.6); }
     if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
     if [see == 5]{ lamps(3); side(); }
