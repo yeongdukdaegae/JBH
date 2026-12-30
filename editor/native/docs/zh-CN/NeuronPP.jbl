@@ -41,6 +41,9 @@
 //   npp.setLinks("m", "because");                 连接分句的词 (默认由模型从 "and, but, so, because, when, while" 中选)
 //   npp.setTense("m", "present");                 "past" 过去 (默认) · "present" 现在 · "any" 由模型选择
 //   npp.setFill("m", 0.6);                        插入中间词的倾向: 0 = 简短 (Boy ate pizza.) ~ 3 = 多加 · 默认 0.6
+//   npp.setVariety("m", 0.7);                     同样的词也写出不同的句子: 0 = 总是最可能的句子 (默认) ~ 1 = 变化很大 — 选的动词和中间词会变
+//       不选刚写过的 8 个句子 (没有别的可选时用最早写过的) · 自己写了动词时只有中间词能变, 所以只有一两种 · 指定 npp.setSeed 后顺序总是一样
+//       值越大越会出现不太可能的句子 (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
 //   npp.setFree("m", 1);                          两个词的顺序也由模型决定 (默认 0 = 先写的词作主语)
 //   npp.like("m", "glorp", "pizza");              把生词当作认识的词 (glorp 用在 pizza 出现的位置)
 //

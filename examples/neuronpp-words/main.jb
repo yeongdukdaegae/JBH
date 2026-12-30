@@ -2,6 +2,7 @@
 //   낱말 2 ~ 4 개를 치면 (빈칸이나 쉼표로 나눔) 모델이 문장을 만듭니다:  chef steak kitchen  →  The chef cooked the steak in the kitchen.
 //   · 동사가 들어 있으면 그 동사를 씁니다 (ate · cooked 처럼 과거 꼴로 치면 확실)   · 없으면 낱말에 어울리는 동사를 모델이 고릅니다
 //   · 사이에 끼울 말 (the · my · to · in …) 과 동사의 꼴도 모델이 고릅니다           · 빈 줄 = 끝
+//   · 같은 낱말을 다시 치면 다른 문장이 나옵니다 (npp.setVariety — 고르는 동사와 끼우는 말이 달라짐 · 동사를 적어 주면 한두 가지뿐)
 //   실행: jdh build exe --console 로 만든 EXE (디버그 창이 같이 뜸) 나 터미널에서 jdh run
 //   모델: 프로젝트에 writer.jbnpp 가 있으면 그것을 불러오고 (npp.exportModel 로 만든 파일), 없으면 낱말 목록으로 문장 3,000개를 지어 그 자리에서 배웁니다
 //        내 글로 배우려면:  npp.setWriter("m", "en"); npp.addTexts("m", "reviews.csv", "text"); npp.train("m"); npp.exportModel("m", "writer.jbnpp");
@@ -54,7 +55,8 @@ run{
         teach();
         print("지은 문장 " + npp.metric("m", "sentences") + "개로 배웠습니다 — 아는 낱말이 적습니다 (chef · waiter · steak · pizza · kitchen · Paris …)");
     }
-    print("낱말 2 ~ 4 개를 치세요 (예: chef steak kitchen · 빈 줄 = 끝)");
+    npp.setVariety("m", 0.7);   // 같은 낱말을 다시 쳐도 다른 문장 (0 = 늘 같은 문장 ~ 1 = 많이 다르게)
+    print("낱말 2 ~ 4 개를 치세요 (예: chef steak kitchen · 같은 낱말을 다시 치면 다른 문장 · 빈 줄 = 끝)");
     loop [go == 1]{
         jaw.readLine("> ") as ("line");
         if [line == ""]{ go = 0; }

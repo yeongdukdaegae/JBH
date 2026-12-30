@@ -510,3 +510,30 @@ drink boy water             → The drink added a boy with water.       (첫 낱
 - Windows EXE (`jdh build exe --target windows --console`): wine 에서 파이프 입력과 콘솔 입력 (ReadConsoleW) 둘 다로 문장을 만듦.
   **실제 Windows 에서는 돌려 보지 않음** — 디버그 창의 한글 표시 (`SetConsoleOutputCP(65001)` 을 더함) 는 wine 의 콘솔이 보여 주지 못해 확인하지 못함.
 - 예제 `examples/neuronpp-words`: `writer.jbnpp` 가 있으면 불러오고 없으면 지은 문장 3,000 개로 배움. 후기로 만든 모델은 자료의 쓰임 조건 (연구 · 개인 용도) 때문에 저장소에 넣지 않음.
+
+### 12.7 같은 낱말로도 다른 문장 (`npp.setVariety` · 0.11.1)
+
+`npp.setVariety("m", v)` — v = 0 (기본 · 지금까지와 같은 문장) ~ 1. `compose` · `composeWords` 에만 듦 (`write` 는 원래 부를 때마다 다름).
+
+- **후보**: (모델이 고른 동사의 다른 것) × (사이에 끼우는 말의 다른 것). 동사는 12.2 의 점수가 가장 좋은 것보다 `6 · v` 안쪽,
+  끼우는 말은 그 동사에서 가장 좋은 문장보다 log 확률이 `1.5 · v` 안쪽 (동사를 받았으면 달라질 것이 이것뿐이라 `4 · v`). 끝 부호만 다른 것 (`.` · `!`) 은 하나로.
+  낱말 사이에 `was` · `would` · `that` 같은 말을 끼운 것 (`… the steak was the kitchen`) 은 후보에서 뺌 — 가장 좋은 문장은 그대로 둠.
+- **뽑기**: 바로 앞에 낸 문장 8 개 (모델마다) 는 빼고, 점수 차를 `2 · v` 로 나눈 무게 (exp) 로 뽑음. 남는 것이 없으면 가장 오래 전에 낸 것 — 후보가 둘뿐이어도 번갈아 나옴.
+- **절이 여럿**: 첫 후보는 절마다 가장 좋은 동사, 그 뒤 9 번은 절마다 동사를 무게대로 뽑아 만듦.
+- **`composeWords`**: 어느 낱말이 동사인지 (12.3) 는 가장 그럴듯한 문장끼리 견줘 정하고, 다르게 만드는 것은 그 풀이 안에서만.
+- `npp.setSeed` 를 주면 차례가 늘 같음 (시험이 이것으로 견줌).
+
+본 것 (8 만 개 모델 · 같은 낱말 6 번 · 매긴 점수 없음):
+
+| 낱말 | v = 0.4 | v = 0.7 | v = 1 |
+|---|---|---|---|
+| chef steak kitchen | burned / ordered 둘이 번갈아 | cooked · took · burned (끼우는 말도 in / on / from) | prepared · said … was · ate · took 까지 |
+| waiter wine | opened / delivered 번갈아 | brought (me · our · us a · out) · delivered · described | pulled · presented · explained 까지 |
+| go husband airport (동사를 받음) | 한 가지 | to the / to this 둘 | 같음 |
+| friend ordered burger fries (동사를 받음) | 한 가지 | 한 가지 | with fries / of fries |
+
+- v 가 클수록 덜 그럴듯한 문장이 섞임 (`cooked steak from the kitchen` · `said the steak was the kitchen`). 예제는 0.7.
+- 동사를 받으면 달라질 것이 거의 없음 — 끼우는 말을 더 넓게 허용하면 `fixed on my car` 같은 틀린 문장이 나와 넓히지 않음.
+- 걸리는 시간 (8 만 개 모델 · `composeWords("m", "chef steak kitchen")` 30 번의 평균): v = 0 에서 0.10 초 → v = 0.7 에서 0.18 초 (풀이를 정한 뒤 후보를 한 번 더 만듦).
+- 확인: 시험 `npp-words.jb` 의 13 ~ 17 줄 (세 번이 서로 다름 · 동사를 받은 것 · 절이 여럿 · 0 으로 되돌리면 같은 문장) — 실행기 = 컴파일한 실행 파일 (22 줄) · 메모리 검사 오류 없음.
+  8 만 개 모델에 이상한 입력 170 줄을 v = 1 · 0.3 으로 (두 번씩 · `setFree` · 시제 바꿈 포함) 메모리 검사 빌드로 돌려 오류 없음.

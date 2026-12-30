@@ -661,13 +661,13 @@ jobs:
           rm -rf NppGame/out NppGame/*.jbnpp; jdh build exe NppGame -o npx 2>&1 | tail -1
           mkdir -p npr && cp npx npr/ && (cd npr && ./npx --no-box < /dev/null > ../npp-c.txt 2>&1) || true
           grep -v '^📂\|^💾\|^📖\|^🧠' npp.txt > npp-a.txt; grep -v '^📂\|^💾\|^📖\|^🧠' npp-c.txt > npp-b.txt; diff npp-a.txt npp-b.txt || { echo "✖ NeuronPP: 컴파일한 EXE 결과가 다름"; exit 1; }
-      - name: (0.11.1) NeuronPP 동사 고르기 · composeWords · jaw.readLine (디버그 창에서 한 줄) — 컴파일 = 실행기
+      - name: (0.11.1) NeuronPP 동사 고르기 · composeWords · setVariety · jaw.readLine (디버그 창에서 한 줄) — 컴파일 = 실행기
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project NpwGame && cp tests/fixtures/npp-words.jb NpwGame/main.jb
           printf 'friend burger market\r\nmanager fixed car\n' > npw-in.txt
           (cd NpwGame && timeout 60 jawbreaker . < ../npw-in.txt 2>&1) | tee npw.txt
-          for e in '1026 43' '1 The chef ate the steak.' '2 The driver fixed a truck.' '3 Her girl went to the market.' '7 The boy sold the bike.' '8 The teacher ate the salad in the garden.' '10 []' '11 []' 'in 1 [friend burger market] The friend ordered my burger at the market.' 'in 2 [manager fixed car] The manager fixed some car.' 'lines 2'; do grep -qxF -- "$e" npw.txt || { echo "✖ NeuronPP 낱말: $e"; exit 1; }; done
+          for e in '1026 43' '1 The chef ate the steak.' '2 The driver fixed a truck.' '3 Her girl went to the market.' '7 The boy sold the bike.' '8 The teacher ate the salad in the garden.' '10 []' '11 []' '14 different' '15 different' '16 different' '17 The chef ate the steak. | The chef ate the steak.' 'in 1 [friend burger market] The friend ordered my burger at the market.' 'in 2 [manager fixed car] The manager fixed some car.' 'lines 2'; do grep -qxF -- "$e" npw.txt || { echo "✖ NeuronPP 낱말: $e"; exit 1; }; done
           (cd NpwGame && timeout 60 jawbreaker . < /dev/null 2>&1) | grep -qxF 'lines 0' || { echo "✖ jaw.readLine: 입력이 없을 때 \"\" 가 아님"; exit 1; }
           rm -rf NpwGame/out; jdh build exe NpwGame -o npwx 2>&1 | tail -1
           mkdir -p npwr && cp npwx npwr/ && (cd npwr && ./npwx --no-box < ../npw-in.txt > ../npw-c.txt 2>&1) || true

@@ -41,6 +41,9 @@
 //   npp.setLinks("m", "because");                 節をつなぐ語 (既定は "and, but, so, because, when, while" からモデルが選ぶ)
 //   npp.setTense("m", "present");                 "past" 過去 (既定) · "present" 現在 · "any" モデルが選ぶ
 //   npp.setFill("m", 0.6);                        挟む語を入れようとする度合い: 0 = 短く (Boy ate pizza.) ~ 3 = 多く · 既定 0.6
+//   npp.setVariety("m", 0.7);                     同じ語でも違う文: 0 = いつも最もそれらしい文 (既定) ~ 1 = 大きく変える — 選ぶ動詞と挟む語が変わる
+//       直前に出した 8 文は除いて選ぶ (ほかになければ最も前に出した文) · 動詞を書いた場合は挟む語しか変わらないので 1 ~ 2 通り · npp.setSeed を指定すると順番はいつも同じ
+//       値が大きいほどそれらしくない文も出る (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
 //   npp.setFree("m", 1);                          二つの語の順もモデルが選ぶ (既定 0 = 先に書いた語が主語)
 //   npp.like("m", "glorp", "pizza");              初めての語を知っている語のように (glorp を pizza の来る位置に)
 //

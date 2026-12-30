@@ -9,7 +9,7 @@ var list call car = ["car", "truck", "bike", "bus"];
 var list call det = ["The", "My", "Our", "The", "Her"];
 var list call det2 = ["the", "a", "my", "the", "some", "our"];
 var list call tail = [".", ".", " in the kitchen.", " at the market.", " again.", " in the garden."];
-var int call i; var int call r; var string call s; var int call go = 1; var int call n;
+var int call i; var int call r; var string call s; var int call go = 1; var int call n; var string call v1; var string call v2; var string call v3;
 func int pick(int size){ r = (r * 73 + 41) % 9973; returnVal(r % size + 1); }
 run{
     npp.setWriter("m", "en"); npp.setGlue("m", 22); r = 7; i = 0;
@@ -38,6 +38,18 @@ run{
     print("11 [" + npp.composeWords("m", "a b c d e f") + "]");
     npp.setTense("m", "present");
     print("12 " + npp.compose("m", "?", "waiter", "pizza"));
+
+    // 같은 낱말로도 다른 문장 (setVariety): 바로 앞에 낸 문장은 빼고 뽑음 · 0 으로 되돌리면 다시 가장 그럴듯한 문장
+    npp.setTense("m", "past"); npp.setSeed("m", 5); npp.setVariety("m", 0.8);
+    v1 = npp.composeWords("m", "chef steak"); v2 = npp.composeWords("m", "chef steak"); v3 = npp.composeWords("m", "chef steak");
+    print("13 " + v1 + " | " + v2 + " | " + v3);
+    if [v1 != v2 and v2 != v3 and v1 != v3]{ print("14 different"); } else { print("14 same"); }
+    v1 = npp.compose("m", "fix", "driver", "truck"); v2 = npp.compose("m", "fix", "driver", "truck");                          // 동사를 받아도 사이에 끼우는 말이 달라짐
+    if [v1 != v2]{ print("15 different"); } else { print("15 same"); }
+    v1 = npp.compose("m", "?", "chef", "soup", "?", "owner", "bus"); v2 = npp.compose("m", "?", "chef", "soup", "?", "owner", "bus");   // 절이 여럿
+    if [v1 != v2]{ print("16 different"); } else { print("16 same"); }
+    npp.setVariety("m", 0);
+    print("17 " + npp.composeWords("m", "chef steak") + " | " + npp.composeWords("m", "chef steak"));
 
     // 디버그 창 (콘솔) 에서 한 줄씩: 입력이 없으면 "" (CI 는 두 줄을 넣어 줌)
     npp.setTense("m", "past"); n = 0;

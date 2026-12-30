@@ -353,6 +353,7 @@ NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	
 NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · write が作る文の語数 (最少 · 最多 · 40 まで)
 NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · write の突飛さ (0.1 無難 ~ 3 突飛 · 既定 1)
 NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · compose が冠詞 · 前置詞を挟もうとする度合い (0 短く ~ 3 多く · 既定 0.6)
+NeuronPP	setVariety	builtin	(string.model="m", float.variety=0.7)	setVariety("$0m", 0.7);	NeuronPP · 同じ語でも違う文 (compose · composeWords): 0 = いつも最もそれらしい文 (既定) ~ 1 = 大きく変える · 直前に出した文は除いて選ぶ
 NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · 読んだ文と同じ文も出すか (既定 0 = 出さない)
 NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · 作った文に出さない語 ("" = 解除)
 NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · 乱数の種 (同じなら同じ文)

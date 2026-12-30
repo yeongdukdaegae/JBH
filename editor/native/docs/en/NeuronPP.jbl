@@ -41,6 +41,9 @@
 //   npp.setLinks("m", "because");                 the words that join clauses (default: the model picks from "and, but, so, because, when, while")
 //   npp.setTense("m", "present");                 "past" (default) · "present" · "any" (the model picks)
 //   npp.setFill("m", 0.6);                        how readily it adds in-between words: 0 = short (Boy ate pizza.) to 3 = many · default 0.6
+//   npp.setVariety("m", 0.7);                     different sentences from the same words: 0 = always the most likely one (default) to 1 = very varied — the picked verb and the in-between words change
+//       it skips the 8 sentences it just gave (if nothing else is left, the one given longest ago) · with a verb you wrote only the in-between words can change, so one or two variants · with npp.setSeed the order is always the same
+//       higher values also give less likely sentences (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
 //   npp.setFree("m", 1);                          let the model pick the order of the two words (default 0 = the first word is the subject)
 //   npp.like("m", "glorp", "pizza");              treat a new word like a known one (glorp goes where pizza would)
 //

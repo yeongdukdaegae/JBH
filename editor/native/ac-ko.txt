@@ -353,6 +353,7 @@ NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	
 NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · write 가 만드는 문장의 낱말 수 (적어도 · 많아도 · 40 까지)
 NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · write 의 엉뚱함 (0.1 뻔하게 ~ 3 엉뚱하게 · 기본 1)
 NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · compose 가 관사 · 전치사를 끼우려는 정도 (0 짧게 ~ 3 많이 · 기본 0.6)
+NeuronPP	setVariety	builtin	(string.model="m", float.variety=0.7)	setVariety("$0m", 0.7);	NeuronPP · 같은 낱말로도 다른 문장 (compose · composeWords): 0 = 늘 가장 그럴듯한 문장 (기본) ~ 1 = 많이 다르게 · 바로 앞에 낸 문장은 빼고 뽑음
 NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · 읽은 문장과 같은 문장도 내보낼지 (기본 0 = 막음)
 NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · 만든 문장에 나오지 않게 할 낱말 ("" = 풀기)
 NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · 난수 씨앗 (같으면 같은 문장)

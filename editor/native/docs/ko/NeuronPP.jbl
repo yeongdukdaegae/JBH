@@ -41,6 +41,9 @@
 //   npp.setLinks("m", "because");                 절을 잇는 말 (기본 "and, but, so, because, when, while" 가운데 모델이 고름)
 //   npp.setTense("m", "present");                 "past" 과거 (기본) · "present" 현재 · "any" 모델이 고름
 //   npp.setFill("m", 0.6);                        끼우는 말을 넣으려는 정도: 0 = 짧게 (Boy ate pizza.) ~ 3 = 많이 · 기본 0.6
+//   npp.setVariety("m", 0.7);                     같은 낱말로도 다른 문장: 0 = 늘 가장 그럴듯한 문장 (기본) ~ 1 = 많이 다르게 — 고르는 동사와 끼우는 말이 달라짐
+//       바로 앞에 낸 문장 8 개는 빼고 뽑음 (다른 것이 없으면 가장 오래 전에 낸 것) · 동사를 적어 주면 달라질 것이 끼우는 말뿐이라 한두 가지 · npp.setSeed 를 주면 차례가 늘 같음
+//       값이 클수록 덜 그럴듯한 문장도 나옴 (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
 //   npp.setFree("m", 1);                          두 낱말의 차례도 모델이 고름 (기본 0 = 먼저 적은 낱말이 주어)
 //   npp.like("m", "glorp", "pizza");              처음 보는 낱말을 아는 낱말처럼 (glorp 을 pizza 가 오던 자리에)
 //

@@ -353,6 +353,7 @@ NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	
 NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · write 写出的句子的词数 (最少 · 最多 · 上限 40)
 NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · write 的随意程度 (0.1 平实 ~ 3 天马行空 · 默认 1)
 NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · compose 添加冠词 · 介词的倾向 (0 简短 ~ 3 多加 · 默认 0.6)
+NeuronPP	setVariety	builtin	(string.model="m", float.variety=0.7)	setVariety("$0m", 0.7);	NeuronPP · 同样的词也写出不同的句子 (compose · composeWords): 0 = 总是最可能的句子 (默认) ~ 1 = 变化很大 · 不选刚写过的句子
 NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · 是否允许输出读过的原句 (默认 0 = 不允许)
 NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · 写出的句子里不许出现的词 ("" = 取消)
 NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · 随机种子 (相同则句子相同)

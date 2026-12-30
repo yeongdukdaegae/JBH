@@ -353,6 +353,7 @@ NeuronPP	setGlue	builtin	(string.model="m", int.words=100)	setGlue("$0m", 100);	
 NeuronPP	setLength	builtin	(string.model="m", int.min=3, int.max=15)	setLength("$0m", 3, 15);	NeuronPP · how many words a written sentence has (at least · at most · up to 40)
 NeuronPP	setWild	builtin	(string.model="m", float.wild=1.0)	setWild("$0m", 1.0);	NeuronPP · how wild write is (0.1 plain – 3 wild · default 1)
 NeuronPP	setFill	builtin	(string.model="m", float.fill=0.6)	setFill("$0m", 0.6);	NeuronPP · how readily compose adds articles and prepositions (0 short – 3 many · default 0.6)
+NeuronPP	setVariety	builtin	(string.model="m", float.variety=0.7)	setVariety("$0m", 0.7);	NeuronPP · different sentences from the same words (compose · composeWords): 0 = always the most likely one (default) to 1 = very varied · skips the sentences it just gave
 NeuronPP	setCopy	builtin	(string.model="m", bit.allow=0)	setCopy("$0m", 0);	NeuronPP · whether sentences it read may come out as they are (default 0 = no)
 NeuronPP	setBlock	builtin	(string.model="m", string.words="words")	setBlock("$0m", "word, word");	NeuronPP · words that must not appear in written sentences ("" = none)
 NeuronPP	setSeed	builtin	(string.model="m", int.seed=1)	setSeed("$0m", 1);	NeuronPP · random seed (same seed, same sentences)
