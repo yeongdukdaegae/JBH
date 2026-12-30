@@ -1,0 +1,137 @@
+Lib id menu;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Magellan call mag;
+Use Canvas call can;
+Use line call ln;
+// 종이 노선도 메뉴 — 출발 전: 계통 · 방향 · 설 역 / 달리는 중 M: 누른 역으로 옮김   (그림 = tools/6b_info.py · 한 줄 8 역 ㄹ 자)
+int on = 0;
+int kind = 1;                         // 1 출발 전 · 2 역 이동
+int held = 1;
+int way = 1;
+int pick = 1;
+int here = 0;
+int shown = 0;                        // 놓인 역 수
+int keyM = 0;
+list btn = ["mroute", "mdir", "mall", "mnone"];
+func pics(){
+    mag.importFile("images/menu1.png") save as ("menu1.png");
+    mag.importFile("images/menu2.png") save as ("menu2.png");
+    mag.importFile("images/menu3.png") save as ("menu3.png");
+    mag.importFile("images/menu4.png") save as ("menu4.png");
+    mag.importFile("images/dot_on.png") save as ("dot_on.png");
+    mag.importFile("images/dot_off.png") save as ("dot_off.png");
+    mag.importFile("images/dot_end.png") save as ("dot_end.png");
+    mag.importFile("images/dot_here.png") save as ("dot_here.png");
+    mag.importFile("images/btn.png") save as ("btn.png");
+    mag.importFile("images/go.png") save as ("go.png");
+}
+func float sx(int k){
+    int r = floor((k - 1) / 8);
+    float a = -455 + 130 * (k - 1 - r * 8);
+    if [r == 1]{ returnVal(0 - a); }
+    returnVal(a);
+}
+func float sy(int k){ returnVal(150 - 122 * floor((k - 1) / 8)); }
+func pic(string id, float x, float y, float w, float h, string f, float iw, float ih){
+    oje.setObject([x, y], id, [w, h], "#ffffff");
+    mag.setObjTexture(id, f, [0, 0], [iw, ih]);
+}
+func dot(int k){
+    string f = "dot_off.png";
+    if [kind == 1] and [ln.SW[k] == 1]{ f = "dot_on.png"; }
+    if [k == 1] or [k == ln.sn]{ f = "dot_end.png"; }
+    if [kind == 2] and [k == here]{ f = "dot_here.png"; }
+    mag.setObjTexture("mp" + k, f, [0, 0], [68, 68]);
+}
+func words(){
+    string a = ln.sname(1);
+    string b = ln.sname(ln.sn);
+    if [way == 1]{ obj.mtitle.Text = "경동선 완행   " + a + "  →  " + b; } else{ obj.mtitle.Text = "경동선 완행   " + b + "  →  " + a; }
+    if [kind == 1]{ obj.msub.Text = "역을 누르면 서고 (붉은 점) 지나갑니다 (빈 점)"; } else{ obj.msub.Text = "누른 역으로 바로 옮깁니다"; }
+}
+func stops(){                         // 지금 계통의 노선도와 역
+    int k = 1;
+    clear();
+    pic("mpaper", 0, 0, 1200, 660, "menu" + ln.route + ".png", 2400, 1320);
+    oje.setText([0, 284], " ", "mtitle", 32, false, "#3b2c20");
+    oje.setText([0, 232], " ", "msub", 17, false, "#7a6248");
+    loop [k <= ln.sn]{
+        pic("mp" + k, sx(k), sy(k), 34, 34, "dot_off.png", 68, 68);
+        oje.setText([sx(k), sy(k) - 32], ln.sname(k), "mn" + k, 20, false, "#33261a");
+        dot(k);
+        k += 1;
+    }
+    shown = ln.sn;
+    words();
+}
+func clear(){
+    int k = 1;
+    loop [k <= shown]{ oje.removeObj("mp" + k); oje.removeObj("mn" + k); k += 1; }
+    if [shown > 0]{ oje.removeObj("mpaper"); oje.removeObj("mtitle"); oje.removeObj("msub"); }
+    shown = 0;
+}
+func button(string id, float x, float w, string f, float iw, string s, string col){
+    pic(id, x, -282, w, 52, f, iw, 104);
+    can.setasButton(id);
+    oje.setText([x, -281], s, id + "t", 20, false, col);
+}
+func lay(){
+    on = 1;
+    held = 1;
+    stops();
+    bar();
+}
+func bar(){
+    if [kind == 1]{
+        button("mroute", -455, 214, "btn.png", 380, "계통  " + ln.RN[ln.route], "#4a3626");
+        button("mdir", -252, 170, "btn.png", 380, "방향 바꾸기", "#4a3626");
+        button("mall", -76, 160, "btn.png", 380, "모두 섬", "#4a3626");
+        button("mnone", 92, 160, "btn.png", 380, "모두 통과", "#4a3626");
+        button("mgo", 440, 230, "go.png", 460, "출발  (Enter)", "#f6ecd8");
+    } else{ button("mgo", 440, 230, "go.png", 460, "닫기  (M)", "#f6ecd8"); }
+}
+func unbar(){
+    int k = 1;
+    loop [k <= 4] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    oje.removeObj("mgo");
+    oje.removeObj("mgot");
+}
+func open(){ kind = 1; lay(); }
+func move(int k, int w){ kind = 2; here = k; way = w; keyM = 1; lay(); }
+func close(){ clear(); unbar(); on = 0; }
+func int hit(float x, float y){
+    int k = 1;
+    loop [k <= ln.sn]{
+        if [abs(x - sx(k)) < 58] and [abs(y - sy(k) + 16) < 34]{ returnVal(k); }
+        k += 1;
+    }
+    returnVal(0);
+}
+func all(int w){
+    int k = 2;
+    loop [k < ln.sn]{ ln.stop(k, w); dot(k); k += 1; }
+}
+func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 3 pick 역으로
+    int down = can.ScreenClicked;
+    int k = 0;
+    if [down == 1] and [held == 0]{
+        k = hit(can.MouseX, can.MouseY);
+        if [k > 0]{
+            if [kind == 2]{ pick = k; close(); returnVal(3); }
+            if [k > 1] and [k < ln.sn]{ ln.stop(k, 1 - ln.SW[k]); dot(k); }
+        }
+    }
+    held = down;
+    if [kind == 2]{
+        if [can.obj.mgo.IsButtonClicked]{ close(); returnVal(2); }
+        if [jaw.isKeyInput("m")]{ if [keyM == 0]{ close(); returnVal(2); } } else{ keyM = 0; }
+        returnVal(0);
+    }
+    if [can.obj.mroute.IsButtonClicked]{ unbar(); ln.pick(ln.route % 4 + 1); stops(); bar(); }
+    if [can.obj.mdir.IsButtonClicked]{ way = 0 - way; words(); }
+    if [can.obj.mall.IsButtonClicked]{ all(1); }
+    if [can.obj.mnone.IsButtonClicked]{ all(0); }
+    if [can.obj.mgo.IsButtonClicked] or [jaw.isKeyInput("enter")]{ close(); returnVal(1); }
+    returnVal(0);
+}

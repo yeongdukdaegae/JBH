@@ -1,0 +1,159 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Magellan call mag;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use DisPlayer call dis;
+Use line call ln;
+Use track call tk;
+Use view call vw;
+Use menu call me;
+Use emu call em;
+Use emusound call es;
+Use voice call vo;
+// 경동선 — 청량리 - 기흥 · 판교 - 공도 · 청량리 - 오포 · 기흥 - 송동 완행 (6 량) · 1 단위 = 1 m
+//   1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N / P 다음 / 앞 역 · M 역 이동 · R 방향 (역에서) · 위 / 아래 배속 · F 전체 화면 · H 글자 숨김
+//   x = 동쪽 · z = 남쪽 · y = 해발 + 20
+int fast = 1;
+int hud = 1;
+int wide = 1;
+int press = 0;
+float d = 0;                          // 문이 열린 정도
+int phase = 0;                        // 0 역 · 1 출발해 다음 역 안내함 · 2 이번 역 안내함
+int warned = 0;                       // 문 닫힘 주의를 울림
+int adk = 1;
+float adt = 0;
+int dk = 0;                           // 문을 여는 역 (전체 번호)
+func string tag(){ if [ln.way == 1]{ returnVal("a" + ln.route); } returnVal("b" + ln.route); }
+func settle(){                        // 역에 새로 놓였을 때
+    tk.doors(dk, 0);
+    dk = ln.SQ[ln.at_];
+    d = 0;
+    phase = 0;
+    warned = 0;
+    vo.hush();
+    tk.pump(floor(ln.s / 10), 40, 40, 100000);
+    em.way(tag());
+    em.screen(dk, 1);
+    em.light(1, 1);
+    em.light(6, 2);
+    vw.look(vw.see);
+    if [ln.at_ != ln.last()]{ string g = "go" + ln.route; if [ln.way == 1]{ g = g + "a"; } else{ g = g + "b"; } vo.say(g); }
+}
+func menu(){
+    int r = me.step();
+    if [r == 0]{ returnVal(); }
+    press = 1;
+    if [r == 1]{ ln.start(me.way); settle(); }
+    if [r == 3]{ ln.jump(me.pick); settle(); }
+}
+func keys(){
+    int i = 1;
+    int any = 0;
+    loop [i < 6]{ if [jaw.isKeyInput("" + i)] and [vw.see != i]{ vw.look(i); } i += 1; }
+    if [jaw.isKeyInput("n")]{ any = 1; if [press == 0] and [ln.at_ != ln.last()]{ ln.jump(ln.at_ + ln.way); settle(); } }
+    if [jaw.isKeyInput("p")]{ any = 1; if [press == 0] and [ln.at_ - ln.way >= 1] and [ln.at_ - ln.way <= ln.sn]{ ln.jump(ln.at_ - ln.way); settle(); } }
+    if [jaw.isKeyInput("up")]{ any = 1; if [press == 0]{ fast = min(16, fast * 2); } }
+    if [jaw.isKeyInput("down")]{ any = 1; if [press == 0]{ fast = max(1, floor(fast / 2)); } }
+    if [jaw.isKeyInput("f")]{ any = 1; if [press == 0]{ wide = 1 - wide; oje.setFullscreen(wide); } }
+    if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; label(); } }
+    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [ln.hold > 0]{ ln.turn(); settle(); } }
+    if [jaw.isKeyInput("m")]{ any = 1; if [press == 0]{ blank(); me.move(ln.at_, ln.way); } }
+    press = any;
+}
+func blank(){ obj.info.Text = " "; obj.help.Text = " "; }
+func label(){
+    if [hud == 0]{ blank(); returnVal(); }
+    string a = "다음 정차 " + ln.sname(ln.next);
+    if [ln.hold > 0]{ a = "정차 중"; }
+    if [ln.over == 1]{ a = "종착"; }
+    obj.info.Text = ln.sname(ln.at_) + "  ·  " + a + "  ·  " + round(ln.v) + " km/h  ·  해발 " + round(ln.y - 20) + " m  ·  ×" + fast;
+    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N P 다음 앞 역 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
+}
+func guide(float dt){                 // 안내방송 · 안내 화면 · 문 닫힘 주의
+    int k = ln.SQ[ln.next];
+    float r = (ln.sq(ln.next) * 10 - ln.s) * ln.way;
+    int i = ln.at_ + ln.way;
+    if [ln.hold <= 0] and [i != ln.next] and [i >= 1] and [i <= ln.sn]{                  // 지나는 역
+        if [(ln.sq(i) * 10 - ln.s) * ln.way < 0]{ ln.passed(i); }
+    }
+    if [phase == 0] and [ln.v > 25]{ phase = 1; em.screen(k, 0); if [fast < 4] and [r > 900]{ vo.say("next" + k); } }
+    if [phase == 1] and [r < 420 + vo.long("this" + k) * 15]{
+        phase = 2;
+        em.screen(k, 1);
+        if [fast < 4]{ vo.hush(); if [ln.next == ln.last()]{ vo.say("end" + k); } else{ vo.say("this" + k); } }
+    }
+    if [phase == 2] and [ln.hold > 0]{ phase = 0; warned = 0; dk = k; if [ln.over == 0]{ dk = ln.SQ[ln.at_]; } }
+    if [ln.hold > 0] and [ln.hold < 7.2] and [warned == 0] and [ln.over == 0]{ warned = 1; if [fast < 4]{ vo.now("door"); } }
+    adt += dt;
+    if [adt > 8]{ adt = 0; adk = adk % 11 + 1; em.ad(adk); }
+}
+func doors(float dt){
+    float want = 0;
+    if [ln.hold > 3.4] and [ln.hold < 24.5]{ want = 1; }
+    if [ln.over == 1]{ want = 1; }
+    if [ln.v > 0]{ want = 0; }
+    if [want == d]{ returnVal(); }
+    d += max(0 - dt * 0.42, min(dt * 0.42, want - d));
+    if [abs(want - d) < 0.005]{ d = want; }
+    if [ln.ST[dk * 8 - 2] == 1]{ em.door(d, 0); } else{ em.door(0, d); }
+    tk.doors(dk, d);
+}
+run{
+    int i = 1;
+    float dt = 0;
+    float last = 0;
+    float lt = 0;
+    oje.setDisplay();
+    glm.setGL();
+    oje.setResol(720);
+    oje.setFullscreen(true);
+    oje.setupObject();
+    dis.setFont("fonts/Pretendard-SemiBold.otf");
+    jaw.setFps(60);
+    ln.load();
+    ln.pick(1);
+    tk.load();
+    vw.sky();
+    es.setup();
+    vo.setup();
+    em.car(1, "tc", 0);
+    em.car(2, "m", 0);
+    em.car(3, "m", 0);
+    em.car(4, "t", 0);
+    em.car(5, "m", 0);
+    em.car(6, "tc", 1);
+    me.pics();
+    ln.start(1);
+    settle();
+    vo.hush();
+    oje.setText([0, 330], " ", "info", 22, false, "#ffffff");
+    oje.setText([0, -336], " ", "help", 15, false, "#ffffff");
+    me.open();
+    last = jaw.nowTime;
+    loop{
+        dt = min(0.1, jaw.nowTime - last);
+        last = jaw.nowTime;
+        if [me.on == 1]{ menu(); }
+        if [me.on == 0]{
+            i = 0;
+            loop [i < fast]{ ln.run_(dt, es.accel(ln.v), d); doors(dt); i += 1; }
+            guide(dt);
+            keys();
+            es.joint(ln.jointed());
+            es.near(1 - floor(vw.see / 5) * 0.2);
+            es.run_(ln.notch, ln.v, dt);
+            if [fast < 3]{ es.rail(ln.s * ln.way + 100000, ln.v); }
+            vo.run_(dt);
+        }
+        tk.pump(floor(ln.s / 10), 40, 40, 1);
+        i = 1;
+        loop [i <= 6]{ ln.car(i); em.put(i, ln.x, ln.y, ln.z, ln.yaw, ln.pitch); i += 1; }
+        vw.eye(dt);
+        lt -= dt;
+        if [lt <= 0] and [me.on == 0]{ lt = 0.25; label(); }
+        oje.waitF(1);
+    }
+}

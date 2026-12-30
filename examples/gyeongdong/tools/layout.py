@@ -1,0 +1,57 @@
+"""배선도 → 선로와 승강장의 좌우 자리 (m · 오른쪽 + = 하행 쪽 · 노선 번호 g 는 10 m 칸)"""
+import os, json, numpy as np
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); B = R + '/build/'
+import importlib.util as iu; _s = iu.spec_from_file_location('route2', R + '/tools/2_route.py'); r2 = iu.module_from_spec(_s); _s.loader.exec_module(r2); ST = r2.S; SEA = r2.SEA
+Z = np.load(B + 'route.npz'); P, H, SG, KD = Z['P'], Z['h'], Z['sg'], Z['kd']; N = len(P); D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1, keepdims=True); RT = np.stack([-D[:, 1], D[:, 0]], 1)      # RT = 진행 방향의 오른쪽
+NM = N; MAIN = len(SG)                                  # 본선의 점 수 · 역 수 (뒤에 오포지선을 이어 붙임)
+if os.path.exists(B + 'opo.npz') and not os.environ.get('MAINONLY'):
+    O_ = np.load(B + 'opo.npz'); J0, C1 = int(O_['J0']), int(O_['C1']); a = O_['P']; d = np.gradient(a, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); P = np.r_[P, a]; H = np.r_[H, O_['h']]; D = np.r_[D, d]; RT = np.r_[RT, np.stack([-d[:, 1], d[:, 0]], 1)]; KD = np.r_[KD, np.full(len(a), 'U')]; SG = np.r_[SG, O_['sg'] + NM]; ST = ST + [(n, e, 0, 0, t, 0) for n, e, t in (('분당', 'Bundang', 'G'), ('율동공원', 'Yuldong Park', 'A'), ('신현', 'Sinhyeon', 'B'), ('능평', 'Neungpyeong', 'A'), ('오포', 'Opo', 'G'))]; N = len(P)
+    TW0, TW1 = NM + C1 - J0, int(SG[MAIN]) - 12         # 상하행이 따로따로 제 굴로 달리는 범위 (본선을 넘어 분당 지선역까지)
+else: TW0 = TW1 = NM
+OUTB = 12.6                                            # 갈라진 지선의 좌우 자리
+SW = np.load(B + 'route.npz')['rad']; SW = np.r_[SW, np.load(B + 'opo.npz')['rad']] if N > NM else SW
+G2, G4 = 2.1, 6.3; EDGE = 1.64                         # 복선의 반 간격 · 바깥선 · 선로 가운데에서 승강장 끝까지
+# 배치: 오른쪽 절반의 선로 자리 · (승강장 안, 바깥) · 완행이 서는 선로 번호 · 승강장 반 길이
+LAY = {'A': ([2.1], [(3.74, 9.8)], 0, 80), 'B': ([2.1, 13.38], [(3.74, 11.74)], 0, 105), 'C': ([5.64, 9.84, 21.12], [(-4., 4.), (11.48, 19.48)], 1, 105), 'Q': ([5.64, 9.84, 21.12], [(-4., 4.), (11.48, 19.48)], 1, 105),
+       'D': ([2.1, 6.3], [(7.94, 14.)], 1, 80), 'E': ([2.1, 13.38, 17.58, 28.86], [(3.74, 11.74), (19.22, 27.22)], 2, 105), 'G': ([5.64], [(-4., 4.)], 0, 105), 'F': ([2.1, 6.3, 17.58], [(7.94, 15.94)], 1, 105)}
+SPECIAL = {('C', 0), ('Q', 0), ('E', 0)}                # 특급 승강장 (스크린도어 없음)
+I0, I1 = 10, 21                                        # 복복선: 삼평 ~ 기흥
+quad = lambda sec: I0 <= sec < I1                      # sec = 역 sec 과 sec + 1 사이
+def feeder(i, j, sec):                                 # 역 i 의 j 번 선로가 sec 구간에서 이어지는 본선의 자리
+    if i >= MAIN or i == 0 and sec < 0 or not quad(sec): return G2
+    t = ST[i][4]; return G4 if (t in 'CQ' and j >= 1) or (t == 'E' and j >= 2) or (t in 'DF' and j >= 1) else G2
+ease = lambda u: (lambda c: c * c * c * (c * (6 * c - 15) + 10))(np.clip(u, 0, 1))
+def swing(a, b): return 40 + 9.5 * abs(a - b)           # 벌어지는 길이
+def tracks():                                          # [(첫 번호, 자리 배열, 역, 몇 번째)] — 역의 선로 (양쪽으로 본선에 합칠 때까지) + 역 사이 본선
+    T = []; reach = {}
+    for i, (g, s) in enumerate(zip(SG, ST)):
+        xs, pf, lo, hl = LAY[s[4]]; first, last = i in (0, MAIN), i in (MAIN - 1, len(ST) - 1); L0, L1 = (0, NM - 1) if i < MAIN else (NM, N - 1)
+        for j, x in enumerate(xs):
+            a = x if i == MAIN else feeder(i, j, i - 1); b = x if last else feeder(i, j, i); la, lb = (hl + 15 + swing(x, a)) / 10, (hl + 15 + swing(x, b)) / 10; g0, g1 = int(np.floor(g - la)), int(np.ceil(g + lb))
+            if i == MAIN: g0 = L0
+            if last: g1 = L1
+            k = np.arange(g0, g1 + 1); d = (k - g) * 10.; o = np.where(d < 0, x + (a - x) * ease((-d - hl - 15) / swing(x, a)), x + (b - x) * ease((d - hl - 15) / swing(x, b)))
+            if i == MAIN: o = np.where(k < SG[i], np.minimum(G4 + (OUTB - G4) * ease((k - NM) / 14.), x + (OUTB - x) * ease((SG[i] - 14 - k) / 26.)) if True else o, o)      # 서현 → 분당 (지선): 바깥으로 벌어져 넘은 뒤 섬식으로 모임
+            T.append((g0, o, i, j)); reach.setdefault((i, a, 0), []).append(g0); reach.setdefault((i, b, 1), []).append(g1)
+    for i in range(len(ST) - 1):                       # 역 사이 본선: 마지막으로 합친 자리에서 다음 역이 처음 갈라지는 자리까지
+        if i == MAIN - 1: continue
+        for x in ((G2, G4) if i < MAIN and quad(i) else (G2,)):
+            ga = min(reach.get((i, x, 1), [SG[i]])); gb = max(reach.get((i + 1, x, 0), [SG[i + 1]]))
+            if gb > ga: T.append((ga, np.full(gb - ga + 1, x), -1, 0))
+    T.append((0, np.full(min(reach[(0, G2, 0)]) + 1, G2), -1, 0))      # 청량리 북쪽: 광운대 기지로 가는 복선
+    return T
+def local():                                           # 하행 완행이 달리는 자리 (번호마다)
+    o = np.full(N, G2)
+    for i in range(I0, I1): o[SG[i]:SG[i + 1]] = G4
+    T = {(t[2], t[3]): t for t in tracks() if t[2] >= 0}
+    for i, s in enumerate(ST): g0, v = T[(i, LAY[s[4]][2])][:2]; o[g0:g0 + len(v)] = v
+    return o
+def half():                                            # 구조물 안벽의 반 너비
+    w = np.full(N, 4.9)
+    for g0, o, i, j in tracks(): k = np.arange(g0, g0 + len(o)); k = k[k < N]; w[k] = np.maximum(w[k], o[:len(k)] + 2.8)
+    for g, s in zip(SG, ST): xs, pf, lo, hl = LAY[s[4]]; q = int(np.ceil(hl / 10)) + 1; a, b = max(g - q, 0), min(g + q + 1, N); w[a:b] = np.maximum(w[a:b], max(pf[-1][1] if pf[-1][1] > xs[-1] else 0, xs[-1] + 2.8))
+    m = w.copy(); m[1:] = np.maximum(m[1:], w[:-1]); m[:-1] = np.maximum(m[:-1], w[1:])
+    if N > NM: k = np.arange(J0 - 1, C1); m[k] = np.maximum(m[k], G4 + (OUTB - G4) * ease((k - J0) / 14.) + 2.9)      # 지선이 갈라지는 곳은 본선 굴이 함께 넓어짐
+    return m
+if __name__ == '__main__':
+    T = tracks(); print('선로 가닥', len(T) * 2, '길이 km', round(sum(len(t[1]) for t in T) * .02, 1)); o = local(); print('완행 옆걸음 최대 각도', np.abs(np.diff(o)).max().round(2), 'm/10m'); print('너비', half().min(), half().max())

@@ -1,0 +1,185 @@
+Lib id line;
+Use jawbreaker call jaw;
+// 노선과 운전 — 네 계통 · 두 방향 (자료 = tools/7_data.py)
+//   번호 g = 10 m 점 (0 ~ 본선 끝 · 그 뒤에 오포지선) · 길 번호 q = 계통이 지나는 순서대로 이어진 번호 (본선 → 지선에서 g 가 건너뜀)
+//   way = 1 배선도의 오른쪽 (공도 쪽) · -1 청량리 쪽 — 선로는 늘 나아가는 쪽의 오른쪽
+var compound call R;                  // x y z 좌우 …
+var compound call LM;                 // 제한 속도 [시작, km/h, …]
+var compound call KD;                 // 0 땅 · 1 고가 · 2 지하 · 3 산악 굴
+var compound call ST;                 // 역: 이름 · 번호 · 모델 · 배치 · 방위 · 왼쪽 문 · 승강장 반 길이 · 타는 끝 (8 칸)
+var compound call JN;                 // 이음매 레일 구간 [삼평, 분당]
+var compound call MI;                 // NM J0 MAIN N
+list RN = ["청량리 - 기흥", "판교 - 공도", "청량리 - 오포", "기흥 - 송동"];
+list RA = [1, 12, 1, 22];             // 계통마다 첫 역 · 끝 역 (오포행은 14 서현 다음이 31 분당)
+list RB = [22, 30, 35, 28];
+int route = 1;
+int way = 1;
+list SQ = [];                         // 이 계통의 역 (순서대로)
+list SW = [];                         // 설 역 1 · 지날 역 0
+int sn = 0;
+float s = 0;                          // 편성 가운데의 길 번호 × 10 (m)
+float v = 0;                          // km/h
+int notch = 0;                        // 1 가속 · 0 타행 · -1 제동
+float hold = 0;                       // 정차 남은 시간
+int next = 1;                         // SQ 의 몇 번째 역으로 가는지
+int at_ = 1;                          // 지금 서 있거나 막 떠난 역
+int over = 0;                         // 종착
+float look = 0;
+float vmax = 60;
+float x = 0;                          // at() 의 답
+float y = 0;
+float z = 0;
+float yaw = 0;
+float pitch = 0;
+float hx = 0;
+float hy = 0;
+float hz = 0;
+func load(){
+    jaw.loadJson("data/route.json", "R");
+    jaw.loadJson("data/limit.json", "LM");
+    jaw.loadJson("data/kinds.json", "KD");
+    jaw.loadJson("data/stations.json", "ST");
+    jaw.loadJson("data/joint.json", "JN");
+    jaw.loadJson("data/misc.json", "MI");
+}
+func int cell(int q){                 // 길 번호 → 점 번호
+    if [route == 3] and [q >= MI[2]]{ returnVal(floor(min(MI[4] - 1, q - MI[2] + MI[1]))); }
+    returnVal(floor(max(0, min(MI[1] - 1, q))));
+}
+func int back(int g){                 // 점 번호 → 길 번호
+    if [g >= MI[1]]{ returnVal(g - MI[1] + MI[2]); }
+    returnVal(g);
+}
+func string sname(int k){ returnVal(ST[SQ[k] * 8 - 7]); }
+func int sq(int k){ returnVal(back(ST[SQ[k] * 8 - 6])); }                   // k 번째 역의 길 번호
+func pick(int r){                     // 계통을 고름
+    int k = RA[r];
+    route = r;
+    SQ = [];
+    SW = [];
+    loop [k <= RB[r]]{
+        SQ.add(k);
+        SW.add(1);
+        if [r == 3] and [k == 14]{ k = 30; }
+        k += 1;
+    }
+    sn = SQ.length;
+}
+func int find(compound t, int g){
+    int lo = 1;
+    int hi = t.length / 2;
+    int m = 0;
+    loop [lo < hi]{
+        m = floor((lo + hi + 1) / 2);
+        if [t[m * 2 - 1] <= g]{ lo = m; } else{ hi = m - 1; }
+    }
+    returnVal(t[lo * 2]);
+}
+func int kind(int q){ returnVal(find(KD, cell(q))); }
+func spot(float m){                   // 길 위 m (미터) 의 선로 가운데 → hx hy hz
+    float f = max(0, m) / 10;
+    int q = floor(f);
+    f -= q;
+    int a = cell(q) * 4;
+    int b = cell(q + 1) * 4;
+    float dx = R[b + 1] - R[a + 1];
+    float dz = R[b + 3] - R[a + 3];
+    float d = sqrt(dx * dx + dz * dz);
+    if [d < 0.1]{ d = 10; }
+    float o = (R[a + 4] + (R[b + 4] - R[a + 4]) * f) * way;
+    hx = R[a + 1] + dx * f - dz / d * o;
+    hy = R[a + 2] + (R[b + 2] - R[a + 2]) * f;
+    hz = R[a + 3] + dz * f + dx / d * o;
+}
+func at(float m){                     // 두 대차 (±6.9 m) 가 레일 위에 놓인 차의 자리 · 방위 · 기울기
+    spot(m + 6.9 * way);
+    float ax = hx;
+    float ay = hy;
+    float az = hz;
+    spot(m - 6.9 * way);
+    x = (ax + hx) / 2;
+    y = (ay + hy) / 2;
+    z = (az + hz) / 2;
+    yaw = atan2(ax - hx, az - hz);
+    pitch = atan2(ay - hy, 13.8);
+}
+func stop(int k, int w){ SW[k] = w; }
+func passed(int i){ at_ = i; }
+func shift(float m){ s += m * way; hold = 0; v = 60; }
+func car(int n){ at(s + way * (70 - 20 * n)); }        // n = 1 맨 앞 … 6 맨 뒤
+func int last(){ if [way == 1]{ returnVal(sn); } returnVal(1); }
+func seek(){                          // 다음에 설 역
+    int e = last();
+    next = at_;
+    if [at_ == e]{ over = 1; returnVal(); }
+    next += way;
+    loop [next != e] and [SW[next] == 0]{ next += way; }
+}
+func jump(int k){                     // k 번째 역에 세움
+    at_ = k;
+    s = sq(k) * 10;
+    v = 0;
+    notch = 0;
+    over = 0;
+    look = 0;
+    hold = 14;
+    seek();
+}
+func start(int w){ way = w; int k = 1; if [w == -1]{ k = sn; } jump(k); }
+func turn(){                          // 그 자리에서 방향을 바꿈 (역에 서 있을 때만)
+    way = 0 - way;
+    over = 0;
+    hold = 14;
+    seek();
+}
+func int jointed(){                   // 삼평 ~ 분당 (본선) 만 이음매 레일
+    int g = cell(floor(s / 10));
+    if [g >= JN[1]] and [g <= JN[2]]{ returnVal(1); }
+    returnVal(0);
+}
+func run_(float dt, float acc, float shut){            // acc = 그 속도에서의 가속도 (km/h/s) · shut = 문이 열린 정도
+    int i = 0;
+    int q = 0;
+    float w = 0;
+    if [hold > 0]{
+        hold -= dt;
+        notch = 0;
+        v = 0;
+        returnVal();
+    }
+    if [over == 1] or [shut > 0.01]{ notch = 0; returnVal(); }
+    look -= dt;
+    if [look <= 0]{                   // 앞 620 m 의 제한 속도에 맞춰 미리 줄임 (3.1 km/h/s = 0.86 m/s²)
+        look = 0.3;
+        vmax = 120;
+        q = floor(s / 10);
+        i = 0 - 6;
+        loop [i <= 62]{
+            w = find(LM, cell(q + i * way)) / 3.6;
+            vmax = min(vmax, 3.6 * sqrt(w * w + 1.72 * max(0, i * 10 - 70)));
+            i += 4;
+        }
+    }
+    float r = (sq(next) * 10 - s) * way;                                     // 설 자리까지
+    float t = min(vmax, 3.6 * sqrt(max(0, 1.8 * r)));                        // 0.9 m/s² 로 멈출 수 있는 속도
+    if [v > t]{
+        notch = -1;
+        v = max(t, v - 3.5 * dt);
+    } else{
+        if [notch == 1] or [v < t - 6]{ notch = 1; v = min(t, v + acc * dt); }
+        if [v >= t - 0.6] and [notch == 1]{ notch = 0; }
+        if [notch == -1] and [v < t - 1.5]{ notch = 0; }
+        if [notch == 0]{ v = max(0, v - 0.08 * dt); }
+        if [notch == -1]{ v = max(0, min(t, v)); }
+    }
+    s += way * min(max(0, r), max(v, 1.2) / 3.6 * dt);
+    if [r < 0.12]{
+        s = sq(next) * 10;
+        v = 0;
+        notch = 0;
+        at_ = next;
+        hold = 26;
+        if [at_ == last()]{ hold = 60; }
+        seek();
+    }
+}

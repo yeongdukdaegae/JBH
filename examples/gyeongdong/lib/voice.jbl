@@ -1,0 +1,31 @@
+Lib id voice;
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use jawbreaker call jaw;
+// 안내방송 — sfx/ann (tools/6_voice.py) · 앞 방송이 끝난 뒤에 이어서
+list que = [];
+float wait = 0;
+int vol = 255;
+var compound call VJ;                 // 방송마다의 길이 (초)
+func setup(){ jaw.loadJson("data/voice.json", "VJ"); sou.setSpeaker("ann"); sou.setSpeaker("dor"); mag.importFolder("sfx/ann"); }
+func say(string f){ que.add(f); }
+func now(string f){                   // 끼어들어 바로
+    sou.setVol("dor", vol);
+    sou.playSfx("dor", f, 0);
+}
+func hush(){ que = []; wait = 0; sou.break("ann"); }
+func run_(float dt){
+    wait -= dt;
+    if [que.length > 0] and [wait <= 0]{
+        sou.setVol("ann", vol);
+        sou.playSfx("ann", que[1], 0);
+        wait = 0.6 + VJ[VJ.find(que[1]) + 1];
+        que.remove(1);
+    }
+}
+func float long(string f){            // 방송의 길이 (초)
+    int i = VJ.find(f);
+    if [i == 0]{ returnVal(0); }
+    returnVal(VJ[i + 1]);
+}

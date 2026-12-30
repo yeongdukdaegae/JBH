@@ -1,0 +1,104 @@
+Lib id track;
+Use obJector call oje;
+Use jawbreaker call jaw;
+Use line call ln;
+// 둘레 놓기 — 선로 · 굴 토막 (160 m) 과 역 모델 · 여는 스크린도어 (한 프레임에 하나씩 불러 끊기지 않게)
+var compound call CH;                 // 토막 [첫 번호, 끝 번호, x, y, z, …]
+int cn = 0;
+list on = [];
+list so = [];                         // 놓인 역
+int psd = 0;                          // 스크린도어를 여는 역
+func load(){
+    jaw.loadJson("data/chunks.json", "CH");
+    cn = CH.length / 5;
+    int i = 1;
+    loop [i <= cn]{ on.add(0); i += 1; }
+    i = 1;
+    loop [i <= 35]{ so.add(0); i += 1; }
+}
+func int near(int a, int b, int g0, int g1){ if [b >= g0] and [a <= g1]{ returnVal(1); } returnVal(0); }
+func int want(int a, int b, int q0, int q1){           // 점 a ~ b 가 길 번호 q0 ~ q1 의 둘레에 드는지 · 분기 언저리는 본선과 지선 모두
+    int j = ln.MI[2];
+    int nm = ln.MI[1];
+    if [a < nm] and [ln.route != 3]{ returnVal(near(a, b, q0, q1)); }
+    if [a < nm]{ returnVal(near(a, b, q0, floor(min(q1, j + 70)))); }
+    if [near(a - nm + j, b - nm + j, q0, q1) == 1]{
+        if [ln.route == 3] or [a - nm < 40]{ returnVal(1); }
+    }
+    returnVal(0);
+}
+func put(int i){
+    int p = i * 5 - 5;
+    oje.setModel([CH[p + 3], CH[p + 4], CH[p + 5]], [1, 1, 1], "tn" + i, "models/tn/t" + (i - 1) + ".glb");
+    on[i] = 1;
+}
+func one(string id, string f, int k){
+    int p = k * 8 - 8;
+    int c = ln.ST[p + 2] * 4;
+    oje.setModel([ln.R[c + 1], ln.R[c + 2], ln.R[c + 3]], [1, 1, 1], id, "models/" + f + ".glb");
+    oje.setRotation(id, [0, ln.ST[p + 5], 0]);
+}
+func station(int k){
+    string t = ln.ST[k * 8 - 5];
+    string u = ln.ST[k * 8 - 4];
+    one("st" + k, "st_" + t, k);
+    one("sn" + k, "sg_" + k, k);
+    one("sg" + k, "sg_" + t, k);
+    oje.setObjAlpha("sg" + k, 66);
+    one("pl" + k, "ps_" + u + "l", k);
+    one("pr" + k, "ps_" + u + "r", k);
+    one("ql" + k, "pg_" + u + "l", k);
+    one("qr" + k, "pg_" + u + "r", k);
+    oje.setObjAlpha("ql" + k, 70);
+    oje.setObjAlpha("qr" + k, 70);
+    so[k] = 1;
+}
+func gone(int k){
+    oje.removeObj("st" + k);
+    oje.removeObj("sn" + k);
+    oje.removeObj("sg" + k);
+    oje.removeObj("pl" + k);
+    oje.removeObj("pr" + k);
+    oje.removeObj("ql" + k);
+    oje.removeObj("qr" + k);
+    so[k] = 0;
+}
+func int shown(int k, int q0, int q1){
+    int g = ln.ST[k * 8 - 6];
+    int r = floor(ln.ST[k * 8 - 1] / 10) + 2;
+    returnVal(want(g - r, g + r, q0, q1));
+}
+func pump(int q, int back, int ahead, int most){       // 길 번호 q 의 뒤 back · 앞 ahead 칸을 most 개까지 놓음
+    int q0 = q - back;
+    int q1 = q + ahead;
+    int left = most;
+    int i = 1;
+    int w = 0;
+    loop [i <= 35]{
+        w = shown(i, q0 - 6, q1 + 6);
+        if [w == 1] and [so[i] == 0] and [left > 0]{ station(i); left -= 1; }
+        if [w == 0] and [so[i] == 1]{ gone(i); }
+        i += 1;
+    }
+    i = 1;
+    loop [i <= cn]{
+        w = want(CH[i * 5 - 4], CH[i * 5 - 3], q0, q1);
+        if [w == 1] and [on[i] == 0] and [left > 0]{ put(i); left -= 1; }
+        if [w == 0] and [on[i] == 1]{ oje.removeObj("tn" + i); on[i] = 0; }
+        i += 1;
+    }
+}
+func slide(string id, int k, float d, float f){
+    int c = ln.ST[k * 8 - 6] * 4;
+    oje.setModelPos(id, [ln.R[c + 1] + sin(f) * d, ln.R[c + 2], ln.R[c + 3] + cos(f) * d]);
+    oje.setRotation(id, [0, f, 0]);
+}
+func doors(int k, float d){           // 역 k 의 스크린도어를 d (0 ~ 1) 만큼 엶
+    if [k < 1] or [so[max(1, k)] == 0]{ returnVal(); }
+    float f = ln.ST[k * 8 - 3];
+    if [ln.way == -1]{ f += 180; }
+    slide("pl" + k, k, 0 - d, f);
+    slide("ql" + k, k, 0 - d, f);
+    slide("pr" + k, k, d, f);
+    slide("qr" + k, k, d, f);
+}

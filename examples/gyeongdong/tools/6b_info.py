@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""6b 단계 — 계통 · 방향마다의 차내 안내 화면과 출발 전 노선도 메뉴 그림  (python3 tools/6b_info.py)  emu/tools/images.py 의 그림 틀을 함께 씀"""
+import sys, os, re; sys.argv = [sys.argv[0], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'pret')]
+R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); src = open(R + '/../emu/tools/images.py').read().replace("__file__", "'" + os.path.abspath(R + '/tools/x.py') + "'"); src = src[:src.index('# 광고: 그림')]
+a = src.index('def info(k, st, rev=0):'); fn = src[a:].replace('def info(k, st, rev=0):', 'def info(rt, d, k, st):').replace("SQ = ST[::-1] if rev else ST; NO = (lambda q: 130 - q) if rev else (lambda q: 101 + q);", "IX = ROUTE[rt][::-1] if d == 'b' else ROUTE[rt]; SQ = [ST[i] for i in IX]; n_ = len(SQ);").replace("'경동선'", "'경동선'").replace("f'G{NO(k)}'", "('G%d' % (101 + IX[k])) if IX[k] < 30 else 'O%d' % (IX[k] - 29)").replace('30 - 6', 'n_ - 6').replace('a + 6 < 30', 'a + 6 < n_').replace("'내리실 문은 왼쪽입니다'", "'내리실 문은 %s쪽입니다' % ('왼' if IX[k] in (30, 34) else '오른')").replace("'Doors on your left'", "'Doors on your ' + ('left' if IX[k] in (30, 34) else 'right')")
+fn = re.sub(r"c\.save\(.*\)", "os.makedirs(f'{P}/info/{d}{rt + 1}', exist_ok=True); c.save(f'info/{d}{rt + 1}/{d}{rt + 1}_{IX[k] + 1}{st}.jpg')", fn)
+exec(src[:a] + "ST = ST + [('분당', 'Bundang', ''), ('율동공원', 'Yuldong Park', ''), ('신현', 'Sinhyeon', ''), ('능평', 'Neungpyeong', ''), ('오포', 'Opo', '')]\nROUTE = [list(range(0, 22)), list(range(11, 30)), list(range(0, 14)) + list(range(30, 35)), list(range(21, 28))]\n" + fn)
+def spots(n):                                           # 메뉴의 역 자리 — 한 줄 8 역 · ㄹ 자 (lib/menu.jbl 의 sx · sy 와 같음)
+    return [((-455 + 130 * (k % 8)) * (1 if k // 8 % 2 == 0 else -1), 150 - 122 * (k // 8)) for k in range(n)]
+def menu(rt):
+    c = Cv(1200, 660, '#f6efdf'); n = len(ROUTE[rt]); X = lambda p: (600 + p[0], 330 - p[1]); c.r(12, 12, 1188, 648, '#f6efdf', 16, outline='#c9b48c', width=6); c.r(36, 74, 1164, 78, '#d9c8a4'); q = [X(p) for p in spots(n)]; path = [q[0]]
+    for a, b in zip(q, q[1:]):
+        if a[1] != b[1]: e = 1 if a[0] > 600 else -1; path += [(a[0] + e * 62 * __import__('math').sin(t / 12 * 3.14159), a[1] + (b[1] - a[1]) * (1 - __import__('math').cos(t / 12 * 3.14159)) / 2) for t in range(1, 12)]
+        path.append(b)
+    for w, col in ((17, '#5f9a00'), (12, '#8fd400')): c.l(path, col, w)
+    if rt == 2: c.l([X(p) for p in spots(n)[13:]] if spots(n)[13][1] == spots(n)[-1][1] else path[path.index(q[13]):], '#e07a10', 12)
+    c.i.resize((2400, 1320), Image.LANCZOS).save(f'{P}/menu{rt + 1}.png')
+if __name__ == '__main__':
+    jobs = [(r, d, k, s) for r in range(4) for d in 'ab' for k in range(len(ROUTE[r])) for s in 'na']
+    with ProcessPoolExecutor(3) as ex: list(ex.map(info, *zip(*jobs), chunksize=8))
+    [menu(r) for r in range(4)]
+    for f, col, bd, r in (('on', '#d8322a', '#7a1510', 13), ('off', '#f6efdf', '#8a7a60', 9), ('end', '#ffffff', '#2f4a10', 15), ('here', '#ffd23c', '#7a5a10', 15)): i = Image.new('RGBA', (136, 136), (0, 0, 0, 0)); d = ImageDraw.Draw(i); d.ellipse((68 - r * 4, 68 - r * 4, 68 + r * 4, 68 + r * 4), fill=col, outline=bd, width=14); i.resize((68, 68), Image.LANCZOS).save(f'{P}/dot_{f}.png')
+    for f, w, a in (('btn', 380, '#e6d5ae'), ('go', 460, '#4f7d12')): i = Image.new('RGBA', (w, 104), (0, 0, 0, 0)); ImageDraw.Draw(i).rounded_rectangle((3, 3, w - 4, 100), 22, fill=a, outline='#8a744a' if f == 'btn' else '#2f4a10', width=5); i.save(f'{P}/{f}.png')
+    print('안내 화면', len(jobs))

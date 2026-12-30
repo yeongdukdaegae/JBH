@@ -1,0 +1,101 @@
+Lib id view;
+Use obJector call oje;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use line call ln;
+// 빛 · 시점: 1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변
+int see = 1;
+float under = -1;                     // 1 = 지하의 어둠을 넣었음
+float t = 0;
+float fx = 0;
+float fy = 0;
+float fz = 0;
+float fm = -99999;
+func sky(){
+    opx.setQuality(3);
+    oje.setSaturation(0.82);
+    tra.setSun(152, 30, 1.4, "");
+    oje.setAmbient(0.46);
+    mood(1);
+}
+func mood(int u){                     // 굴속과 바깥: 먼 곳의 색과 노출만 바꿈 (해는 그대로 → 땅을 다시 만들지 않음)
+    if [u == under]{ returnVal(); }
+    under = u;
+    if [u == 1]{ oje.setDisplayColor("#090b0d"); oje.setExRender(190); opx.setExposure(0.86); }
+    else{ oje.setDisplayColor("#b8c6cb"); oje.setExRender(750); opx.setExposure(1.1); }
+}
+int deep = -1;                       // 1 = 갱문에서 멀어 해를 끈 상태 (땅이 놓이지 않은 곳에서만 바꿈 → 렉 없음)
+func sun_(int u){
+    if [u == deep]{ returnVal(); }
+    deep = u;
+    if [u == 1]{ tra.setSun(152, 30, 0, ""); oje.setAmbient(0.62); } else{ tra.setSun(152, 30, 1.4, ""); oje.setAmbient(0.46); }
+}
+func light(){                         // 지금 자리에 맞는 빛
+    int q = floor(ln.s / 10);
+    int u = 0;
+    int i = -70;
+    if [ln.kind(q - ln.way * 6) > 1] and [ln.kind(q + ln.way * 7) > 1]{ u = 1; }
+    mood(u);
+    loop [i <= 70] and [u == 1]{ if [ln.kind(q + i) != 2]{ u = 0; } i += 7; }
+    sun_(u);
+}
+func look(int k){ see = k; fm = -99999; }
+func lamps(int n){                    // 객실 천장 등
+    int i = 0;
+    float f = 0;
+    ln.car(n);
+    loop [i < 4]{
+        f = i * 5 - 7.5;
+        opx.setLight([ln.x + sin(ln.yaw) * f, ln.y + 3.05, ln.z + cos(ln.yaw) * f], 0.34, "#fff6e6");
+        i += 1;
+    }
+}
+func aim(float u, float h, float f, float u2, float h2, float f2){           // 차 좌표 (오른쪽 u · 위 h · 앞 f)
+    float a = sin(ln.yaw);
+    float c = cos(ln.yaw);
+    float k = tan(ln.pitch);
+    oje.setCamera([ln.x - c * u + a * f, ln.y + h + k * f, ln.z + a * u + c * f], [ln.x - c * u2 + a * f2, ln.y + h2 + k * f2, ln.z + a * u2 + c * f2]);
+}
+func eye(float dt){
+    float q = min(1, ln.v / 90);
+    t += dt;
+    float a = (sin(t * 190) + 0.6 * sin(t * 121)) * 0.007 * q;
+    float b = sin(t * 610) * 0.002 * q + sin(t * 97) * 0.004 * q;
+    light();
+    opx.clearLights();
+    if [see == 1]{ ln.car(6); oje.setFov(62); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
+    if [see == 2]{ ln.car(1); oje.setFov(62); aim(a - 0.62, 2.62 + b, 9.0, -0.5, 2.3, 14); }
+    if [see == 3]{ lamps(3); ln.car(3); oje.setFov(66); aim(-0.35 + a, 2.55 + b, -1.2, 1.7, 2.35, 1.6); }
+    if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
+    if [see == 5]{ side(); }
+    if [see < 3] or [see == 5]{
+        ln.car(1);
+        opx.setLight([ln.x + sin(ln.yaw) * 17, ln.y + 2.2, ln.z + cos(ln.yaw) * 17], 0.8, "#fff3d8");
+        opx.setLight([ln.x + sin(ln.yaw) * 36, ln.y + 2.2, ln.z + cos(ln.yaw) * 36], 0.7, "#fff3d8");
+        ln.car(6);
+        opx.setLight([ln.x - sin(ln.yaw) * 13, ln.y + 1.8, ln.z - cos(ln.yaw) * 13], 0.25, "#ff5a40");
+    }
+}
+func side(){                          // 선로 옆에 서서 지나가는 열차를 봄
+    if [abs(ln.s - fm) > 190]{
+        fm = ln.s + 150 * ln.way;
+        if [ln.v < 1]{ fm = ln.s + 40 * ln.way; }
+        ln.at(fm);
+        float u = 2.35;
+        float h = 2.3;
+        int k = ln.sq(ln.at_);
+        if [ln.v < 1] and [abs(k * 10 - ln.s) < 5]{    // 역에 서 있으면 승강장 위에서
+            u = 3.6;
+            h = 2.85;
+            if [ln.ST[ln.SQ[ln.at_] * 8 - 2] == 1]{ u = -3.6; }
+        }
+        fx = ln.x - cos(ln.yaw) * u;
+        fz = ln.z + sin(ln.yaw) * u;
+        fy = ln.y + h;
+    }
+    ln.car(2);
+    if [ln.v > 1]{ ln.car(1); }
+    oje.setFov(58);
+    oje.setCamera([fx, fy, fz], [ln.x, ln.y + 2, ln.z]);
+}
