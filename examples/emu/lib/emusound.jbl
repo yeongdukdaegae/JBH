@@ -1,7 +1,7 @@
 Use DisPlayer call dis;
 Use Magellan call mag;
 Use soundMaster call sou;
-// 전동차 구동음 (도시바 PMSM 풍 · tools/sound.py 로 계산한 소리) — lib/emusound.jbl 과 sfx/*.ogg 를 함께 옮겨 씀
+// 전동차 구동음 (IGBT · PMSM · 부산 1 호선 신차 녹음에 맞춰 tools/sound.py 로 계산한 소리) — lib/emusound.jbl 과 sfx/*.ogg 를 함께 옮겨 씀
 //   es.setup();                     한 번만
 //   es.run_(상태, 속도 km/h, dt);   매 프레임: 상태 1 가속 · 0 타행 · -1 제동
 //   es.accel(속도);                 그 속도에서 낼 가속도 (km/h/s) — 소리와 음높이를 맞추려면 이 값으로 가속하고 제동은 3.5 로
@@ -17,7 +17,7 @@ int jointed = 1;
 int began = 0;                      // 첫 프레임에는 소리를 내지 않음
 int js = 0;                         // 이음매 소리를 내는 스피커 (번갈아 넷)
 list axz = [6.9, -6.9, -13.1, -26.9];        // 맨 앞 차에서 듣는 대차의 자리 (m) 와 크기
-list axg = [1, 1, 0.5, 0.25];
+list axg = [1, 1, 0.55, 0.3];
 list axk = [0, 0, 0, 0];
 func setup(){
     int i = 1;
@@ -67,7 +67,7 @@ func rail(float x, float v){
             axk[i] = k;
             if [jointed == 1] and [v > 4] and [began == 1]{
                 js = js % 4 + 1;
-                sou.setVol("emuj" + js, floor(230 * gain * axg[i]));
+                sou.setVol("emuj" + js, floor(255 * gain * axg[i]));
                 sou.playSfx("emuj" + js, "emu_j" + (max(1, min(12, floor(v / 10 + 0.5))) * 10), 0);
             }
         }
@@ -92,7 +92,7 @@ func play(int m, float v){
     if [m == 0]{ returnVal(); }
     now_ = 1 - now_;
     at = clock(m, v);
-    sou.setVol("emu" + now_, floor(230 * gain));
+    sou.setVol("emu" + now_, floor(204 * gain));
     if [m == 1]{ sou.repeatPart("emu" + now_, "emu_acc", floor(at * 1000), -1); }
     else{ sou.repeatPart("emu" + now_, "emu_brk", floor(at * 1000), -1); }
 }
@@ -111,10 +111,10 @@ func run_(int m, float v, float dt){
     tick -= dt;
     if [tick <= 0]{
         tick = 0.1;
-        sou.setVol("emur", floor(min(255, 215 * gain * pow(k, 1.2))));
-        sou.setVol("emuw", floor(min(255, 130 * gain * pow(k, 2.2))));
+        sou.setVol("emur", floor(min(255, 204 * gain * pow(k, 0.8))));
+        sou.setVol("emuw", floor(min(255, 76 * gain * pow(k, 2.2))));
         sou.setVol("emui", floor(200 * gain));
         sou.setVol("emua", floor(170 * gain));
-        if [mode != 0]{ sou.setVol("emu" + now_, floor(230 * gain)); }
+        if [mode != 0]{ sou.setVol("emu" + now_, floor(204 * gain)); }
     }
 }
