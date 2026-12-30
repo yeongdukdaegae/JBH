@@ -1,0 +1,167 @@
+// Neuron — 机器学习内置库 (0.11.1) (只读说明书) · 给它看例子就能自己找出规则的神经网络
+//   Use Neuron call nn;
+//
+// ── 机器学习是怎么工作的 ──
+//   普通程序: 人写规则 (if [x > 0]{ … }) → 电脑照做
+//   机器学习: 人只给例子 (输入 → 答案) → 电脑自己调整规则 (数字 = 权重)
+//
+//   1. 一个神经元:  输出 = 激活(w1·x1 + w2·x2 + … + b)
+//      每个输入要乘的数 w (权重) 和要加的数 b (偏置) 就是"学到的东西"的全部
+//      激活 = 把直线弯曲的函数 (relu · tanh · sigmoid) — 没有它, 叠多少层都等于一条直线
+//   2. 层: 多个神经元看同一个输入 · 叠起来时前一层的输出就是下一层的输入
+//      [2, 8, 1] = 输入 2 个 → 隐藏神经元 8 个 → 输出 1 个 (权重 2×8 + 8 + 8×1 + 1 = 33 个)
+//   3. 预测 (向前): 让输入逐层通过得到输出
+//   4. 损失: 用一个数表示预测和答案差多少 (nn.loss) — 越接近 0 越准
+//   5. 反向传播 (向后): 为了减小损失, 每个权重该往哪边、动多少 (梯度),
+//      从输出向输入倒着算 (求导的链式法则)
+//   6. 梯度下降: 把权重往梯度的反方向挪一点 (按学习率) → 损失变小
+//      Neuron 使用 Adam (记住梯度的平均和大小, 为每个权重调整步长)
+//   7. 对全部数据做一次 3 ~ 6 = 1 轮 (epoch) · 重复几百 ~ 几千轮后规则就留在权重里
+//      每次取几个样本平均梯度 (小批量 · nn.setBatch) · 每轮打乱顺序
+//
+//   注意 — 过拟合: 把数据背下来, 对没见过的输入就答错 (增加数据或把模型变小)
+//          输入大小: 输入大约在 -1 ~ 1 时学得好 — Neuron 用归一化自动调整 (nn.setNormalize · 默认开)
+//          学习率: 太大损失会跳动或出错 · 太小学得慢 (在 0.001 ~ 0.1 之间选)
+//
+// ── 创建模型 ──
+//   nn.setModel("m", [2, 8, 1], "tanh", "sigmoid");
+//       层大小 (list · 第一个 = 输入数 · 最后一个 = 输出数 · 中间 = 隐藏层 · 最多 16 层 · 每层 4096)
+//       隐藏层激活: "relu" (快 · 深模型) · "tanh" (平滑 · 小模型) · "sigmoid"
+//       输出激活 (按要预测什么来选 · 损失也随之确定):
+//         "sigmoid"  是 / 否 — 每个输出 0 ~ 1 (概率) · 二元交叉熵
+//         "softmax"  多选一 — 输出之和为 1 (每类的概率) · 交叉熵 · 输出 2 个以上
+//         "linear"   预测数值 (回归) — 无范围 · 均方误差
+//       同名则换成新模型 (数据也清空) · 权重随机开始 (nn.setSeed)
+//   nn.setLearnRate("m", 0.01);    学习率 (默认 0.01)
+//   nn.setBatch("m", 32);          小批量大小 (默认 32 · 大于数据数时一次全部)
+//   nn.setSeed(1);                 随机种子 — 决定之后创建的模型的初始权重和打乱顺序
+//                                  · 同一种子 · 同样数据, 在 EXE · 网页 · HTML · APK 上结果都相同 (默认 1)
+//   nn.removeModel("m");           删除模型
+//
+// ── 数据 · 训练 ──
+//   nn.addData("m", 输入, 答案);   一个例子 — 输入 = 数 · list · 矩阵 (个数与输入层相同)
+//                                  · 答案 = 与输出层个数相同的数 · softmax 也可以是一个编号 (从 1 开始) → 只有那一格为 1
+//   nn.clearData("m");             清除所有数据 (权重不变)
+//   nn.train("m", 轮数);           用已加入的数据训练那么多轮 — 完成前不会执行下一行
+//                                  · 在游戏里每帧训练一点: loop{ nn.train("m", 5); dis.waitF(1); } → 画面不会卡住
+//
+// ── 使用 (预测) ──
+//   nn.predict("m", 输入) as ("out");   out 为 list · compound 时得到全部输出 · float 时得到第一个输出
+//   表达式: nn.classify("m", 输入)     预测的类别 (int) — softmax = 最大一格的编号 (从 1 开始) · 单输出 sigmoid = 0 · 1 · linear = 四舍五入
+//
+// ── 值 (表达式) ──
+//   nn.loss("m")          最后一轮的平均损失 (float)
+//   nn.accuracy("m")      在已加入数据上预测正确的比例 0 ~ 1 (float · sigmoid 以 0.5 为界 · softmax = 最大一格 · linear 为 0)
+//   nn.dataCount("m")     数据数 (int)
+//   nn.epochCount("m")    已训练的轮数 (int)
+//
+// ── 保存 · 读取 ──
+//   nn.exportModel("m") as ("s");    模型 (层 · 激活 · 权重 · 已训练轮数) → JSON 文本 (string 变量)
+//   nn.importModel("m2", s);         用该文本创建模型 (没有数据 · 没有 Adam 记忆 · 再训练会接着学)
+//   · 与 Store 一起: db.set("ai", "brain", s); … db.get("ai", "brain") as ("s"); nn.importModel("m", s);
+//
+// ── 研究用数据估计 (表格数据 · 回归 · 分类) ──
+//   nn.loadCsv("m", "data.csv", "temp,pressure", "yield");   把 CSV 作为数据 (项目内的路径)
+//       列 = "名称,名称" (表头列名) · "1,2" · [1, 2] (编号从 1 开始) · 分隔符 , ; 制表符 · "…" 引号 · 自动处理 UTF-8 BOM
+//       自动识别表头 · 含空格 · NA · 非数字的行会跳过并报告行数 · softmax 的答案也可以是一个编号列
+//   nn.setNormalize("m", true);      归一化 (默认开) — 每个输入 (x - 平均) / 标准差 · linear 输出的答案也是
+//                                    · 统计量在第一次训练时只用训练行确定并固定 (不泄露验证行 · 包含在导出中)
+//                                    · 预测 · 指标 · predictCsv 都是原始单位 · 要关闭在 nn.setModel 之后马上设 false
+//   nn.setValidation("m", 0.2);      把 20 % 的数据留作验证 (用种子打乱划分 · 不参与训练)
+//   nn.setL2("m", 0.0001);           L2 正则化 — 让权重变小 (减少过拟合 · 0 = 关)
+//   nn.setEarlyStop("m", 20);        验证损失 20 轮没有改善就停止并回到最好的权重 (需要验证数据)
+//                                    · 停止后 nn.train 什么也不做 (数据 · 设置改变后重新开始) · 表达式 nn.isStopped("m")
+//   nn.history("m") as ("h");        [[轮, 损失, 验证损失 (没有则 -1)], …] → compound (画学习曲线 · 存文件)
+//   表达式: nn.metric("m", 指标, 数据) (float)
+//       指标 = "loss" · "mse" · "rmse" · "mae" · "r2" (决定系数) · "accuracy" (sigmoid · softmax) · "coverage" · "width" (↓)
+//       数据 = "train" (训练行) · "val" (验证行) · "all" · 回归指标为原始单位 · 多个输出时逐个计算后取平均
+//       nn.valLoss("m") = 最后一轮的验证损失 (没有则 -1)
+//   nn.predictCsv("m", "new.csv", "temp,pressure", "out/pred.csv");   逐行预测, 写出原来的格 + pred (多个输出为 pred1 …)
+//                                    · 写入位置与 jaw.overWriteFile 相同 · 输入为空的行 pred 为空
+//   · 报告: 用验证 (val) 指标报告结果 — train 指标包含死记硬背的部分 · 同一种子 (nn.setSeed) 再运行得到相同的数
+//   · 计算全部为 double (64 位) · 每个模型最多 4M 行数据
+//
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setSeed(3);
+//       nn.setModel("y", [2, 32, 32, 1], "tanh", "linear");
+//       nn.setLearnRate("y", 0.005);
+//       nn.setValidation("y", 0.2);
+//       nn.setL2("y", 0.0001);
+//       nn.setEarlyStop("y", 40);
+//       nn.loadCsv("y", "data.csv", "temp,pressure", "yield");
+//       nn.train("y", 3000);
+//       print("轮 " + nn.epochCount("y") + " · val R² " + nn.metric("y", "r2", "val") + " · val RMSE " + nn.metric("y", "rmse", "val"));
+//       nn.predictCsv("y", "new.csv", "temp,pressure", "out/pred.csv");
+//   }
+//
+// ── 交叉验证 · 预测区间 ──
+//   nn.crossValidate("m", 5, 3000) as ("cv");   k 折交叉验证 — 把数据分成 5 份，每份用其余数据训练、用该份测量
+//       · 每折是相同结构 · 设置的新模型 (标准化 · 内部验证 · 早停 · 集成都在折内) · 原模型不变
+//       · cv = [["folds", 5], ["r2", 平均], ["r2Sd", 标准差], ["rmse", …], ["rmseSd", …], ["mae", …], ["loss", …], …, ["perFold", [每折指标]]]
+//       · softmax · sigmoid 给出 accuracy · loss · 集成时另有 coverage · width · 每折需要 2 行以上
+//   nn.setEnsemble("m", 5);          自助法集成 — 5 个成员各用有放回抽样的数据分别训练 · 预测取平均 (0 · 1 = 关闭)
+//                                    · 在 nn.setModel 之后 · nn.train 之前 (会清除已学内容)
+//   nn.setInterval("m", 0.95);       预测区间水平 (默认 0.95 · 0.5 ~ 0.999)
+//   nn.predictInterval("m", 输入) as ("pi");   linear + 集成 → [平均, 下限, 上限] (多个输出时为 compound)
+//       · 宽度 = 成员间方差 (模型不知道的程度) + 噪声方差 (袋外 (OOB) 残差减去模型部分) · 假设正态分布
+//       · nn.predict 给出相同平均 · predictCsv 另写 pred_lo · pred_hi 列 · 包含在导出中
+//   nn.metric("m", "coverage", "val") = 真实值落在区间内的比例 (接近水平才对) · "width" = 平均区间宽度 (原始单位)
+//   · 在测试数据 (2000 行 · 噪声标准差 1 · 95 %) 上实际覆盖率 0.98 — 区间略宽 (偏保守)
+//   · 只在数据覆盖的范围内信任区间 — 范围外 (外推) 成员可能一起出错
+//
+// ── 回归 · 推断统计 (0.11.1) — “这个变量有没有影响 · 影响多大 · 误差多少” ──
+//   nn.setRegression("m", 输入数, 次数);   最小二乘回归 — 1 = 直线 · 2 = 二次曲线 (有顶点) · 3 ~ 5 · 一个输出
+//       · 项: intercept · x · x^2 … (输入名来自 CSV 表头 · 没有则 x1 x2 …) · 数据照常用 addData · loadCsv
+//       · nn.train("m", 1); 一次拟合 (没有轮次 · 数字被忽略) · 验证行 (setValidation) 不参与拟合
+//       · 不使用标准化 · 集成 · 学习率 · L2 · 早停 (报错)
+//   nn.setInteraction("m", 1);       同时加入交互项 x_i*x_j (两个输入是否共同作用)
+//   nn.setRobust("m", 1);            异方差稳健标准误 (HC3) — 误差大小随位置变化时 · F 改为 Wald
+//   nn.summary("m") as ("s");        s = [["n", 行], ["nTerms", 项数], ["df", n - 项], ["r2", …], ["adjR2", …], ["sigma", 残差标准差],
+//                                    ["F", …], ["pF", …], ["aic", …], ["bic", …], ["terms", [项名]], ["coef", […]], ["se", […]], ["t", […]], ["p", […]], ["lo", […]], ["hi", […]]]
+//   nn.coef("m", "fert^2", "p")      表达式: 某一项的 coef · se · t · p · lo · hi (lo · hi = 系数的置信区间 · 水平 = nn.setInterval)
+//   nn.optimum("m", "fert") as ("o");   二次回归的顶点 → [x*, 下, 上, 标准误, 1 = 最大 · -1 = 最小] (delta 方法)
+//   nn.predictInterval("m", 输入) as ("pi");   新观测的预测区间 (t 分布) · nn.meanInterval = 均值的置信区间 (不含噪声 · 更窄)
+//   · p 用 t 分布 (自由度 n - 项) · 用 QR 分解计算 · 与 statsmodels OLS 在 6 位有效数字内相同 (tools/nnbench.py)
+//   · 共线性 (全相同的列 · 其他列的倍数 · 只有两个值的列的平方) 会连同项名报错
+//   · p 小 = “若效应为 0，很难出现这样的数据” — 不是因果 · 项多时也会偶然出现小的 p
+//
+// ── 分组 · 时间划分 · 变量重要性 (0.11.1) ──
+//   nn.setGroup("m", "田A");          之后 addData 的分组 (同一块田 · 病人 · 学校) · "" = 无
+//   nn.setGroupColumn("m", "field");  loadCsv 把这一列读作分组 (该格为空的行被跳过)
+//   nn.setSplit("m", "group");        验证 · 交叉验证按整组划分 — 同一组同时出现在训练和评估两边会让成绩虚高
+//       · "time" = 加入顺序即时间: 验证取最后的行 · 交叉验证用前面的区间训练、评估紧接着的区间 (k + 1 个区间)
+//       · "random" · "auto" (默认: 有分组则 group)
+//   nn.importance("m", "val", 10) as ("imp");   置换重要性 — 只打乱一个输入列时误差 (MSE · 分类为损失) 增加多少 · 10 次平均
+//       · imp = [["base", 打乱前], ["names", [输入]], ["increase", [增加量]], ["sd", [重复的标准差]]] · 接近 0 = 没用到该列
+//       · 相似的列会分摊贡献，可能都显得很小 · 神经网络和回归都可用
+//
+// ── 例) XOR — 一条直线分不开的问题 ──
+//   Use jawbreaker call jaw;
+//   Use Neuron call nn;
+//   run{
+//       nn.setModel("xor", [2, 8, 1], "tanh", "sigmoid");
+//       nn.setLearnRate("xor", 0.05);
+//       nn.addData("xor", [0, 0], 0);
+//       nn.addData("xor", [0, 1], 1);
+//       nn.addData("xor", [1, 0], 1);
+//       nn.addData("xor", [1, 1], 0);
+//       nn.train("xor", 1500);
+//       print("损失 " + nn.loss("xor") + " · 准确率 " + nn.accuracy("xor"));
+//       print(nn.classify("xor", [1, 0]));    // 1
+//   }
+//
+// ── 例) 三选一 (softmax · 答案是编号) ──
+//   nn.setModel("zone", [1, 16, 3], "relu", "softmax");
+//   nn.addData("zone", -0.8, 1);  nn.addData("zone", 0, 2);  nn.addData("zone", 0.8, 3);  …
+//   nn.train("zone", 400);
+//   var list call p = [];
+//   nn.predict("zone", 0.9) as ("p");      // 类似 [0.01, 0.03, 0.96], 每类的概率
+//
+// ── 例) 预测数值 (linear) ──
+//   nn.setModel("price", [3, 16, 1], "relu", "linear");   // 输入 3 个 → 一个数
+//
+//   · 计算全部在引擎内部 (C) — 不需要外部库 · 网络 · GPU · 网页 · HTML · APK 也一样
+//   · 模型只在运行期间存在内存中 — 要保留就用 exportModel 变成文本放进 Store · 文件
+//   · 示例: examples/neuron (观看它学习分开两种点的边界 · 点击添加点) · examples/neuron-csv (CSV 回归 · 验证指标报告 · 预测 · 学习曲线文件)

@@ -1,0 +1,118 @@
+// NeuronPlus — 言語分析の内蔵ライブラリ (0.11.1) (読み取り専用の説明書) · 文章を JWST ソケットに分け、語ごとに欄を足す
+//   Use NeuronPlus call nup;
+//
+// ── 原理 ──
+//   文章 → 項目 → 文 → 語 (いつも三段)。分析は語のソケットに欄を一つずつ足すだけで、語の場所は変わらない
+//   結果は JWST 文書に残るので、jaw.readJWST("t/1/2/3/w") のように既に知っている命令で読む
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   欄      場所    意味
+//   w       語      単語 (記号を取ったもの)
+//   p · e   語      前の記号 · 後ろの記号 (あるときだけ)
+//   l       文      どの言語か ("en" · "ko" …) · 分からなければ書かない · 文と違う言語の語には語にも
+//   b       語      基本形 (라면을 → 라면) · w と違うときだけ (なければ w が基本形)
+//
+// ── 文章を分ける ──
+//   nup.split("t", 文章);                        文章を分けて文書 t に (項目一つ · t があれば置き換え)
+//   nup.addSplit("t", 文章);                     項目を一つ足す (空の文章 = 空の項目 {} — 番号が行番号と合うように)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV の text 列 → 一行が項目一つ · 列は見出しの名前か番号 (2 = 二列目 · 見出しのないファイル)
+//                                                区切りは , ; タブから自動 · 引用符の中の改行も可 · UTF-8
+//       略語 (Dr. · U.S.) と小数点 (3.14) では文を切らない · 空白のない中国語 · 日本語は一文が一ソケット
+//
+// ── 欄を足す ──
+//   nup.mark("t", "lang, base");                 選んだ段階だけ · 書いた順に関係なく lang → base
+//   nup.mark("t", "lang, base", "again");        l · b を消してやり直す (省くと既にある欄はそのまま — 手で直したものも残る)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     大きなファイル: 項目を一つずつ読んで新しいファイルへ (128 MB のファイルでメモリ 13 MB)
+//       書き終えてから名前を付けるので、止まっても半端なファイルは残らない · openJWST で開いた文書は読むだけなので markFile を使う
+//       文 = 語 (w 欄のあるソケット) を入れたソケット — 自分で書いた JWST でもよい · 知らない欄には触れない
+//
+// ── lang: どの言語か ──
+//   nup.lang("文章")                              式 → "en" · 分からなければ ""
+//   ko 韓国語 · ja 日本語 · zh 中国語 · ru uk ロシア · ウクライナ語 · el ギリシャ · ar fa アラビア · ペルシャ · he ヘブライ · th タイ · hi ヒンディー = 文字で分かる
+//   en 英 · fr 仏 · es 西 · it 伊 · de 独 · pt 葡 = 文ごとに判定 (よく使う単語と文字のかけら)
+//       4 ~ 7 語: 正解 91 % · 不明 6 % · 誤り 3 %      8 語から: 正解 99 %      3 語: 正解 76 % · 不明 21 % · 誤り 3 %
+//       三語より短いか曖昧なら、同じ項目のほかのラテン文字の文がすべて同じ言語のときその言語 · そうでなければ書かない
+//       六言語以外のラテン文字の言語 (オランダ · トルコ · ポーランド …) は不明になるべきだが、三つに一つほどは六言語のどれかになる
+//   間違いは jaw.setJWST("t/1/2/l", "de"); で直す — 後の mark は上書きしない
+//
+// ── base: 基本形 ──
+//   韓国語: 助詞を取る (終声に合うものだけ · 초반에는 → 초반) — 映画評から選んだ 300 語で 290 語が正解
+//       좋은 · 하는 のような修飾形と、고양이 · 결과 のように助詞に似た終わりの単語はそのまま · 動詞は原形に直さない
+//   nup.addWord("먹방이, 완득이");                 ここに書いた単語は切らない (먹방이 はそのまま · 먹방이가 → 먹방이) · mark より先に
+//   英語: 所有格だけ (wife's → wife · it's はそのまま)      仏 · 伊: l'acteur → acteur   (文の l が要るので lang と一緒に)
+//
+// ── 繰り返して読む ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// ── 語の種類を教える ──
+//   種類 (名前は自由) ごとに例の語を渡して文章を読ませると、リストにない語も使われ方を見てどの種類か答える
+//   文ごとに答えを付ける必要はない · 語のリストだけでは学べない (文章が必ず要る)
+//
+//   nup.setWordModel("m", "en");                 モデル m を作る · 読む言語 ("" = 問わない) · すでにあれば空にする
+//   nup.loadWords("m", "words.jwst");            例の語: ファイルか JWST 文書の id · #名前 = 種類 · n = 重み (省くと 1) · 種類 - = どれでもない
+//       data{
+//           #食べ物{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #乗り物{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           読ませる文章: .jwst ファイル · JWST 文書の id · nup.addTexts("m", "a.csv", "text"); は CSV の一列
+//   nup.train("m");                              学ぶ (文章や例を足したらもう一度呼ぶ)
+//   print(nup.kindOf("m", "ramen"));             語だけから → "食べ物" · 自信がなければ ""
+//   print(nup.kind("m", "t/1/1/4"));             その文の中の語 → 意味が二つある語 (trailer) はこちら
+//   nup.markKind("m", "t");                      文書のすべての語に k (種類) · kp (確率 0 ~ 1) の欄 · 最後に "ramen, trailer" と書くとその語だけ
+//       kp のない k は人が付けた答えとみなして上書きしない · 最もよく出る語 (the …) は飛ばす
+//
+//   例を直す      nup.addWords("m", "食べ物", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   聞き返す      nup.askWords("m", "ask.jwst", 30);   迷う語 30 個を例文と一緒にファイルへ → k: の後を埋めて loadWords で渡す (空欄は飛ばす)
+//   意味が二つ    nup.contextOnly("m", "trailer");   周りの語だけを見て答える
+//   理由          nup.explain("m", "t/1/1/4") → "食べ物 0.99 · 乗り物 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 似た使われ方の語 (list)
+//   移す          nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   文章なしで学んだことだけ (ゲームにはこのファイルだけ入れる)
+//
+//   どれだけ当たるか   nup.metric("m", "accuracy") → 例の語を五つに一つずつ隠して当てた割合 (0 ~ 1)
+//       "unseen" 文章でも初めて見る語のとき · "word" 語だけから · "answered" 答えた割合 · "sure" 答えたうち当たった割合
+//       "found" 文章に出た例の数 · "texts" · "sentences" · "words" 読んだ量 · "vocab" 学んだ語の数
+//       nup.mixedWords("m", 5) → 渡した種類と違う使われ方が多い例 (list) — 外すか contextOnly に
+//   設定 (省ける)   setSure("m", 0.6) 答える基準 · setSeed("m", 1) · setContext("m", 4) 周りの語の数 · setSize("m", 32) 語ごとの数の個数 · setMinCount("m", 5) これより少ない語は学ばない
+//
+//   測った値: 英語の店の口コミとニュース 1.8 万件 (117 万語) · 五種類 · 例 83 語 → 4 秒 · メモリ 48 MB
+//       隠した例の語 92 ~ 93 % · 初めて見る語 76 % · 手で書いた文 20 個のうち 17 ~ 19 個
+//       韓国語の映画評 6 万件 · 四種類 · 例 57 語: 隠した例 90 % · 初めて見る語 53 % — 一種類の文章だけだと低い
+//       例は種類ごとに十個ほど、文章はいろいろな種類で 20 万語より多く (少なければ train が知らせる)
+//
+// ── 主語 · 動詞 · 目的語 (英語) ──
+//   学習しない: 語の表 (動詞 約 350 個とその形 · 機能語) と規則で答える — モデル · 読ませる文章 · train は不要
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (動詞の基本形)            print(nup.part(s, "in"));   → kitchen (前置詞の後ろの語)
+//   節が複数   nup.clauseCount(s) → 節の数 · 最後に節の番号:   nup.verb("She picked up the phone and called the manager.", 2) → called (主語は前の節の She)
+//   nup.part の名前   "base" 基本形 · "type" statement / question / command / exists · "neg" 否定なら "1" · "passive" 受け身なら "1"
+//       "doer" 実際にした者 · "target" された物 — 受け身なら入れ替える (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 受け取る者 (brought us wine → us · gave the key to the guard → guard) · "is" be の後ろの語 (The soup was cold. → cold)
+//       "verb2" · "object2" 従う動詞 (want to eat pizza → eat · pizza) · "aux" 助動詞 · "subjectAll" · "objectAll" 修飾語まで (the red door)
+//       "says" 後ろの節を目的語に取れば "1" (I think the soup was cold.) · 前置詞 "in" · "on" · "with" · "at" … · "all" 一行に全部
+//   命令文 (Open the door.) の主語は "(you)" · ない部分は "" · 節の番号が節の数より大きければ ""
+//   nup.addVerbs("zap, teleport");   表にない動詞を足す (基本形で · zapped · zapping は自動)        nup.addAdjectives("cursed");   形容詞として読む語
+//   測定: 初めて見る整った文 64 節のうち 58 節が正解 (主語 · 動詞 · 目的語の三つとも) · 英語の店のレビュー文 (4 ~ 12 語) 60 個のうち 42 個
+//       話し言葉 · 読点だけでつながる節 · 断片では間違う · 意味は分からない (it が何か · 依頼かどうか) · 英語のみ · 1 万文で 約 0.4 秒
+//
+// ── 欄の名前を変える ──
+//   nup.setNames("word=語, lang=言語, base=基本");      w · l · b の代わりの名前 (before · after · example も可) · その後のすべての nup 命令に · split より先に
+//   nup.setCell("m", "種類");                           k の代わりの名前 (確率は 種類p) · 二つのモデルは別の欄に書く
+//
+// 言語を判定する文字のかけらの表は wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) の資料から作成 — 詳しい出典は NOTICE と runtime/src/text/lang_table.h

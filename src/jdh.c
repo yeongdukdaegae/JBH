@@ -227,7 +227,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "files.write", "store", "network", "server", NULL };
-static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
+static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Neuron", "NeuronPlus", "NeuronPP", "advMath", "Graphite", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
 static int okName(const char *s) {
@@ -2289,9 +2289,9 @@ static const char *mimeOf(const char *p) {
     for (int i = 0; M[i][0]; i++) if (!strcasecmp(x, M[i][0])) return M[i][1];
     return "application/octet-stream";
 }
-static int binExt(const char *p) {   /* 언제나 base64 로 (글자처럼 보여도 \r\n 을 바꾸면 안 됨) — 그림 · 소리 · 글꼴 · .jbx · 3D 모델의 바이너리 (.glb · glTF 의 .bin · STL · PLY) */
+static int binExt(const char *p) {   /* 언제나 base64 로 (글자처럼 보여도 \r\n 을 바꾸면 안 됨) — 그림 · 소리 · 글꼴 · .jbx · 3D 모델의 바이너리 (.glb · glTF 의 .bin · STL · PLY) · 낱말 모델 (.jbnup) */
     const char *m = mimeOf(p); if (strcmp(m, "application/octet-stream") || endsWith(p, ".jbx")) return 1;
-    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply"));
+    const char *x = strrchr(p, '.'); return x && (!strcasecmp(x, ".glb") || !strcasecmp(x, ".bin") || !strcasecmp(x, ".stl") || !strcasecmp(x, ".hdr") || !strcasecmp(x, ".ply") || !strcasecmp(x, ".jbnup") || !strcasecmp(x, ".jbnpp"));
 }
 static char *b64(const unsigned char *b, size_t n) {
     static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -2336,7 +2336,7 @@ static unsigned srcTreeHash(const char *dir, int depth) {
         free(p); }
     closedir(d); return h;
 }
-static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "pad", "textin", "video", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
+static const char *WASM_SRC[] = { "lex", "parse", "cgen", "cfn_none", "check", "value", "builtins", "store", "neuron", "nplus", "advmath", "quatro", "jwst", "page", "terra", "cave", "assets", "jpoly", "rec", "run", "main", "gfx", "peer", "locmitt", "clip", "alert", "comp", "pad", "textin", "video", "emu", "oje", "render", "audio", "py", "js", "vendor_impl", "wasm", "wasm_sdl", "wasm_net", NULL };
 static char *wasmOptCmd(void) {
     const char *e = getenv("JDH_WASM_OPT"); if (e && *e) return xdup(e);
     char *h = homeDir();

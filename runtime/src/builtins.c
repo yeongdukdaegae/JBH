@@ -18,7 +18,9 @@ static const struct { const char *n; int a; const char *r; } MATH[] = {
     {"sin",1,"float"},{"cos",1,"float"},{"tan",1,"float"},{"asin",1,"float"},{"acos",1,"float"},{"atan",1,"float"},{"atan2",2,"float"},
     {"sinRad",1,"float"},{"cosRad",1,"float"},{"tanRad",1,"float"},{"asinRad",1,"float"},{"acosRad",1,"float"},{"atanRad",1,"float"},{"atan2Rad",2,"float"},
     {"sqrt",1,"float"},{"pow",2,"float"},{"ln",1,"float"},{"log10",1,"float"},{"abs",1,"same"},{"floor",1,"int"},{"ceil",1,"int"},{"round",1,"int"},
-    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{"digits",1,"int"},{NULL,0,NULL}};
+    {"min",2,"num"},{"max",2,"num"},{"random",2,"float"},{"pi",0,"float"},{"digits",1,"int"},{"rt",2,"float"},
+    {"sinh",1,"float"},{"cosh",1,"float"},{"tanh",1,"float"},{"asinh",1,"float"},{"acosh",1,"float"},{"atanh",1,"float"},
+    {"gamma",1,"float"},{"lnGamma",1,"float"},{"digamma",1,"float"},{"polygamma",2,"float"},{"erf",1,"float"},{"erfc",1,"float"},{NULL,0,NULL}};
 /* random(a, b) 의 [0, 1) — xorshift64* · 씨는 처음 쓸 때 안전한 난수 (jb_rand_token) 로 (예전: time(NULL) + rand() — 같은 초에 켠 프로그램이 같은 수열 · Windows 는 32768 가지뿐) */
 char *jb_rand_token(int n);
 static double jb_rand01(void) {
@@ -34,6 +36,34 @@ static int mi(const char *n) { for (int i = 0; MATH[i].n; i++) if (!strcmp(MATH[
 int math_n(const char *n) { int i = mi(n); return i < 0 ? -1 : MATH[i].a; }
 const char *math_r(const char *n) { int i = mi(n); return i < 0 ? "float" : MATH[i].r; }
 static double js_round(double x) { return floor(x + 0.5); }
+/* rt(x, n) — x 의 n 제곱근 (0.11.1): 음수의 홀수 제곱근은 실수 (rt(-8, 3) = -2) · 짝수 제곱근의 음수 · n = 0 은 NaN (범위 밖 오류)
+ *   pow(x, 1/n) 은 1/n 이 반올림되어 rt(32, 5) = 2.0000000000000004 처럼 됨 → 뉴턴 한 번으로 다듬고 정수 답은 정확히 */
+double jb_rt(double x, double n) {
+    if (!isfinite(n) || n == 0 || isnan(x)) return NAN;
+    int odd = n == floor(n) && fmod(fabs(n), 2) == 1;
+    if (x < 0 && !odd) return NAN;
+    if (n < 0) { double r = jb_rt(x, -n); return 1 / r; }
+    double a = fabs(x), r;
+    if (n == 1) r = a; else if (n == 2) r = sqrt(a); else if (n == 3) r = cbrt(a);
+    else {
+        r = pow(a, 1 / n);
+        if (n == floor(n) && n <= 64 && r > 0 && isfinite(r)) {
+            int k = (int)n; double p = 1; for (int i = 1; i < k; i++) p *= r;   /* r^(n-1) */
+            double r2 = r - (p * r - a) / (n * p); if (isfinite(r2) && r2 > 0) r = r2;
+            double q = round(r); if (q > 0 && fabs(q - r) <= 4e-16 * q) { double t = 1; for (int i = 0; i < k; i++) t *= q; if (t == a) r = q; }
+        }
+    }
+    return x < 0 ? -r : r;
+}
+/* 감마 (0.11.1): 정수는 곱으로 정확히 · 폴리감마 ψ⁽ᵐ⁾ = 큰 x 로 옮긴 뒤 점근 급수 */
+static double jb_gamma(double x) {
+    if (x == floor(x)) { if (x <= 0) return NAN; if (x <= 171) { double r = 1; for (int i = 2; i < (int)x; i++) r *= i; return r; } }
+    return tgamma(x);
+}
+static double jb_polygamma(double md, double x) {
+    if (md != floor(md) || md < 0 || md > 20 || !isfinite(x) || (x <= 0 && x == floor(x)) || x < -20000) return NAN;
+    return q_tod(q_polygamma((int)md, q_d(x)));   /* quatro 로 계산해 반올림 (0 근처에서도 끝자리까지) */
+}
 double math_call(const char *n, double *x) {
     switch (mi(n)) {
     case 0: return sin(x[0] * D2R); case 1: return cos(x[0] * D2R); case 2: return tan(x[0] * D2R);
@@ -48,6 +78,11 @@ double math_call(const char *n, double *x) {
     case 25: return M_PI;
     case 26: {   /* digits(x) — 정수 부분의 자릿수 (부호 · 소수는 빼고 · 0 = 1) */
         double v = fabs(x[0]); if (!isfinite(v)) return 0; v = floor(v); int d = 1; while (v >= 10) { v = floor(v / 10); d++; } return d; }
+    case 27: return jb_rt(x[0], x[1]);
+    case 28: return sinh(x[0]); case 29: return cosh(x[0]); case 30: return tanh(x[0]); case 31: return asinh(x[0]); case 32: return acosh(x[0]); case 33: return atanh(x[0]);
+    case 34: return jb_gamma(x[0]); case 35: return x[0] <= 0 && x[0] == floor(x[0]) ? NAN : lgamma(x[0]);
+    case 36: return jb_polygamma(0, x[0]); case 37: return jb_polygamma(x[0], x[1]);
+    case 38: return erf(x[0]); case 39: return erfc(x[0]);
     }
     return 0;
 }
@@ -59,7 +94,7 @@ static const struct { const char *n; const char *a; int r; } STRF[] = {
     {"toInt","s",TY_INT},{"toFloat","s",TY_FLOAT},{"splitStr","ss",TY_LIST},
     /* 서버 · 데이터용 (편집기의 STRF 와 같은 규칙) · 13 ~ */
     {"joinStr","ls",TY_STRING},{"toJson","a",TY_STRING},{"fromJson","s",TY_COMPOUND},{"urlEncode","s",TY_STRING},{"urlDecode","s",TY_STRING},
-    {"base64","s",TY_STRING},{"fromBase64","s",TY_STRING},{"sha256Str","s",TY_STRING},{"randomToken","i",TY_STRING},{"runId","",TY_STRING},{NULL,NULL,0}};
+    {"base64","s",TY_STRING},{"fromBase64","s",TY_STRING},{"sha256Str","s",TY_STRING},{"randomToken","i",TY_STRING},{"runId","",TY_STRING},{"countJWST","s",TY_INT},{"hasJWST","s",TY_BIT},{"textJWST","si",TY_STRING},{"placeJWST","s",TY_STRING},{"nextJWST","si",TY_INT},{NULL,NULL,0}};
 static int si(const char *n) { for (int i = 0; STRF[i].n; i++) if (!strcmp(STRF[i].n, n)) return i; return -1; }
 int strf_n(const char *n, const char **sig, int *rty) { int i = si(n); if (i < 0) return -1; *sig = STRF[i].a; *rty = STRF[i].r; return (int)strlen(STRF[i].a); }
 /* JS 문자열은 UTF-16 — Array.from 은 코드 포인트. 글자 = 코드 포인트 */

@@ -514,6 +514,7 @@ void rd_poll(void) {
         int got = SDL_PollEvent(&e);
         if (FL_ON > 0) { hs = perf_now(); RD_PIN[1] += hs - t0; }
         if (!got) break;
+        if (avm_event(&e)) continue;   /* advMath 복소평면 창의 입력 (advmath.c) */
         if (FL_ON > 0) { RD_PIN[0]++; if (e.type == SDL_MOUSEMOTION) RD_PIN[3]++; }
 #ifndef JB_WASM
         if (pad_event(&e, !emu_live_input() ? 2 : EMU_EDIT ? 1 : 0)) continue;

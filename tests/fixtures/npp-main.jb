@@ -1,0 +1,48 @@
+// NeuronPP 문장 만들기 (0.11.1): 글 → 다음 조각 세기 → write · compose (컴파일한 EXE · 웹이 실행기와 같은지 CI 가 견줌)
+Use jawbreaker call jaw;
+Use NeuronPP call npp;
+var list call who = ["chef", "waiter", "manager", "driver", "teacher", "girl", "boy", "friend", "sister", "owner"];
+var list call did = ["cooked", "brought", "ordered", "fixed", "ate", "bought", "loved", "found", "made", "took"];
+var list call what = ["steak", "pizza", "burger", "wine", "soup", "salad", "bread", "cake", "coffee", "pasta", "rice", "tea"];
+var list call det = ["The", "My", "Our", "The", "Her"];
+var list call det2 = ["the", "a", "my", "the", "some", "our"];
+var list call tail = [".", " and we loved it.", ".", " but it was cold.", ".", " for dinner.", " again!"];
+var int call i; var int call r; var string call s; var string call t; var int call n; var int call same;
+func int pick(int size){ r = (r * 73 + 41) % 9973; returnVal(r % size + 1); }
+run{
+    npp.setWriter("m", "en"); npp.setGlue("m", 22); r = 7; i = 0;
+    loop [i < 700]{
+        s = det[pick(5)] + " " + who[pick(10)] + " " + did[pick(10)] + " " + det2[pick(6)] + " " + what[pick(12)] + tail[pick(7)];
+        if [i % 3 == 0]{ s = s + " The " + who[pick(10)] + " went to the kitchen."; }
+        npp.addText("m", s); i = i + 1;
+    }
+    npp.train("m");
+    print(npp.metric("m", "sentences") + " " + npp.metric("m", "tokens") + " " + npp.metric("m", "vocab") + " " + npp.metric("m", "classes") + " " + npp.metric("m", "known"));
+    print(round(npp.metric("m", "perplexity") * 100));
+
+    npp.setSeed("m", 5); i = 0; n = 0; same = 0;
+    loop [i < 30]{ s = npp.write("m"); if [s != ""]{ n = n + 1; } if [npp.isCopy("m", s)]{ same = same + 1; } if [i < 3]{ print(s); } i = i + 1; }
+    print(n + " " + same);
+    print(npp.writeFrom("m", "My sister"));
+    print(npp.nextWords("m", "The chef", 4));
+    print(npp.isCopy("m", "the chef went to the kitchen.") + " " + npp.isCopy("m", "The kitchen went to the chef."));
+
+    print(npp.compose("m", "cook", "chef", "steak"));
+    print(npp.compose("m", "bring", "waiter", "wine"));
+    print(npp.compose("m", "go", "Amodei", "kitchen"));
+    print(npp.compose("m", "eating", "dragon", "glorp"));
+    print(npp.compose("m", "fix", "driver", "bread", "love", "girl", "cake"));
+    print("[" + npp.compose("m", "explode", "chef", "steak") + "]");
+    npp.like("m", "glorp", "pizza"); npp.setFree("m", 1); print(npp.compose("m", "eat", "glorp", "boy")); npp.setFree("m", 0);
+    npp.setTense("m", "present"); print("[" + npp.compose("m", "go", "chef", "kitchen") + "]"); npp.setTense("m", "past");
+    npp.setFill("m", 0); npp.setLinks("m", "but"); print(npp.compose("m", "take", "owner", "tea", "make", "friend", "coffee"));
+    npp.setLinks("m", "while"); print(npp.compose("m", "eat", "boy", "cake", "go", "Zantar", "kitchen")); npp.setLinks("m", "but");
+    npp.setBlock("m", "the, my"); print(npp.compose("m", "cook", "chef", "steak")); npp.setBlock("m", "");
+
+    npp.setSeed("m", 9); npp.setLength("m", 4, 6); npp.setWild("m", 0.5); s = npp.write("m");
+    npp.writeDoc("m", "d", 5); print(jaw.countJWST("d") + " " + jaw.hasJWST("d/1/1/1/w"));
+    npp.exportModel("m", "m.jbnpp"); npp.importModel("m.jbnpp", "k");
+    npp.setSeed("m", 2); npp.setSeed("k", 2); npp.setLength("m", 3, 15); npp.setWild("m", 1);
+    print((npp.write("m") == npp.write("k")) + " " + (npp.compose("m", "find", "boy", "cake") == npp.compose("k", "find", "boy", "cake")) + " " + (("" + npp.nextWords("m", "My", 3)) == ("" + npp.nextWords("k", "My", 3))));
+    print(npp.metric("k", "vocab") + " " + npp.metric("k", "sentences") + " " + npp.isCopy("k", "the chef went to the kitchen."));
+}

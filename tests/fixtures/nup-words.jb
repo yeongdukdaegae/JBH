@@ -1,0 +1,41 @@
+// NeuronPlus 낱말 배우기 (0.11.1): 보기 낱말 + 글 → 종류 (컴파일한 EXE · 웹이 실행기와 같은지 CI 가 견줌)
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+var list call food = ["ramen", "pizza", "sushi", "noodles", "salad", "soup", "burger", "steak", "curry", "pasta", "gyoza"];
+var list call car = ["truck", "bus", "van", "taxi", "wagon", "jeep", "sedan", "tractor", "scooter", "tram", "minivan"];
+var list call fa = ["We ordered hot ", " with rice and eggs.", "She ate the spicy ", " for dinner tonight.", "The ", " tasted fresh and very salty.", "He cooked some ", " with garlic and butter.", "I love eating warm ", " with cheese."];
+var list call ca = ["He parked the red ", " behind the garage.", "They drove an old ", " down the highway.", "The ", " stopped at the busy corner.", "She rented a ", " to move the boxes.", "My brother fixed the ", " engine again."];
+var int call i; var int call j; var string call a; var string call b; var string call k; var string call w;
+run{
+    j = 1;
+    loop [j <= 5]{
+        i = 1;
+        loop [i <= 11]{
+            w = food[i]; a = fa[j * 2 - 1]; b = fa[j * 2]; nup.addSplit("글", a + w + b);
+            w = car[i]; a = ca[j * 2 - 1]; b = ca[j * 2]; nup.addSplit("글", a + w + b); i = i + 1;
+        }
+        j = j + 1;
+    }
+    print(jaw.countJWST("글"));
+    jaw.setJWST("목록", "data{ #음식{ {w:Ramen} {w:pizza} {w:sushi} {w:noodles} {w:salad} {w:soup/n:2} } #탈것{ {w:truck} {w:bus} {w:van} {w:taxi} {w:wagon} {w:jeep} } {w:garage/k:-} {w:cheese/k:-} {w:highway/k:} }");
+    nup.setWordModel("장르", "en"); nup.setSize("장르", 8); nup.setMinCount("장르", 3); nup.setSeed("장르", 7);
+    nup.loadWords("장르", "목록"); nup.addTexts("장르", "글"); nup.train("장르");
+    print(nup.kindOf("장르", "gyoza") + " " + nup.kindOf("장르", "tram") + " [" + nup.kindOf("장르", "garage") + "] [" + nup.kindOf("장르", "zebra") + "]");
+    print(nup.metric("장르", "texts") + " " + nup.metric("장르", "sentences") + " " + nup.metric("장르", "found") + " " + nup.metric("장르", "unseen"));
+
+    nup.setNames("word=단어, lang=말, base=바탕, example=보기"); nup.setCell("장르", "종류");
+    nup.split("t", "We ordered hot dumplings with rice. They drove an old hovercraft down the highway.");
+    print(nup.kind("장르", "t/1/1/4") + " " + nup.kind("장르", "t/1/2/5"));
+    jaw.setJWST("t/1/2/3/종류", "사람이 적음"); nup.markKind("장르", "t"); print(jaw.textJWST("t/1/2/3"));
+    print(jaw.hasJWST("t/1/1/4/종류") + " " + jaw.hasJWST("t/1/1/4/종류p"));
+    nup.markKind("장르", "t", "hovercraft"); jaw.readJWST("t/1/2/5/종류") as k; print(k);
+
+    nup.askWords("장르", "ask.jwst", 3); jaw.loadJWST("ask.jwst", "물음"); print(jaw.countJWST("물음") + " " + jaw.hasJWST("물음/1/보기"));
+    jaw.readJWST("물음/1/단어") as w; jaw.setJWST("물음/1/종류", "-"); nup.loadWords("장르", "물음"); print("[" + nup.kindOf("장르", w) + "]");
+    nup.addWords("장르", "음식", "gyoza, burger"); nup.dropWords("장르", "burger"); nup.contextOnly("장르", "soup"); nup.train("장르");
+    nup.saveWords("장르", "words.jwst"); jaw.loadJWST("words.jwst", "저장"); print(jaw.countJWST("저장") + " " + jaw.countJWST("저장/#음식"));
+    nup.setSure("장르", 0); print(nup.explain("장르", "t/1/1/4") != "");
+    nup.exportModel("장르", "m.jbnup"); nup.importModel("m.jbnup", "둘");
+    print((nup.explain("둘", "t/1/2/5") == nup.explain("장르", "t/1/2/5")) + " " + (nup.kindOf("둘", "tram") == nup.kindOf("장르", "tram")));
+    print(nup.nearWords("장르", "tram", 3)); print(nup.mixedWords("장르", 3));
+}

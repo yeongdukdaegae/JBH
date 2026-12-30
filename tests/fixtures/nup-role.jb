@@ -1,0 +1,62 @@
+// NeuronPlus 주어 · 동사 · 목적어 (0.11.1): 배우지 않고 낱말 표와 규칙으로 — 영어 (컴파일한 EXE · 웹이 실행기와 같은지 CI 가 견줌)
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+var string call s; var int call k;
+func string t(string a, int c){
+    returnVal(nup.subject(a, c) + " | " + nup.verb(a, c) + " | " + nup.object(a, c));
+}
+run{
+    s = "The chef burned the steak in the kitchen.";
+    print("1 " + nup.subject(s) + " | " + nup.verb(s) + " | " + nup.object(s) + " | " + nup.part(s, "base") + " | " + nup.part(s, "in") + " | " + nup.clauseCount(s));
+    s = "Open the red door!";
+    print("2 " + t(s, 1) + " | " + nup.part(s, "type") + " | " + nup.part(s, "objectAll"));
+    s = "Don't open the chest.";
+    print("3 " + t(s, 1) + " | " + nup.part(s, "type") + " " + nup.part(s, "neg") + " " + nup.part(s, "aux"));
+    s = "Did the waiter bring the wine?";
+    print("4 " + t(s, 1) + " | " + nup.part(s, "type") + " " + nup.part(s, "neg"));
+    s = "The steak was burned by the chef.";
+    print("5 " + t(s, 1) + " | " + nup.part(s, "passive") + " " + nup.part(s, "doer") + " " + nup.part(s, "target"));
+    s = "The waiter brought us a bottle of wine.";
+    print("6 " + t(s, 1) + " | " + nup.part(s, "to") + " " + nup.part(s, "of") + " | " + nup.part(s, "objectAll"));
+    s = "She picked up the phone and called the manager.";
+    print("7 " + nup.clauseCount(s) + " | " + t(s, 1) + " | " + t(s, 2) + " | [" + nup.verb(s, 3) + "]");
+    s = "We want to eat pizza.";
+    print("8 " + t(s, 1) + " | " + nup.part(s, "verb2") + " " + nup.part(s, "object2"));
+    s = "I think the soup was cold.";
+    print("9 " + nup.clauseCount(s) + " | " + t(s, 1) + " | " + nup.part(s, "says") + " | " + t(s, 2) + " | " + nup.part(s, "is", 2));
+    s = "Give the old key to the guard.";
+    print("10 " + t(s, 1) + " | " + nup.part(s, "to") + " | " + nup.part(s, "objectAll"));
+    s = "Dario Amodei went to the Assembly.";
+    print("11 " + t(s, 1) + " | " + nup.part(s, "subjectAll") + " | " + nup.part(s, "to") + " | " + nup.part(s, "base"));
+    s = "The steak that the chef cooked was cold.";
+    print("12 " + nup.clauseCount(s) + " | " + t(s, 1) + " | " + nup.part(s, "is"));
+    s = "There are two guards at the gate.";
+    print("13 " + t(s, 1) + " | " + nup.part(s, "type") + " " + nup.part(s, "at"));
+    s = "What did the chef cook?";
+    print("14 " + t(s, 1) + " | " + nup.part(s, "type"));
+    s = "My friend and I shared a dessert, but the waiter never brought the bill.";
+    print("15 " + t(s, 1) + " | " + t(s, 2) + " | " + nup.part(s, "neg", 1) + nup.part(s, "neg", 2));
+    s = "I'm sure it's fine.";
+    print("16 " + nup.clauseCount(s) + " | " + t(s, 1) + " | " + nup.part(s, "base") + " " + nup.part(s, "is") + " | " + t(s, 2) + " | " + nup.part(s, "is", 2));
+    s = "When the bell rang, the students left the room.";
+    print("17 " + t(s, 1) + " | " + t(s, 2));
+    s = "The wizard zapped the goblin.";
+    print("18 " + t(s, 1) + " | " + nup.part(s, "base"));
+    nup.addVerbs("zap, teleport");
+    print("19 " + t(s, 1) + " | " + nup.part(s, "base") + " | " + t("Teleport the goblin to the tower.", 1) + " | " + nup.part("He is teleporting.", "base"));
+    s = "The sword is cursed.";
+    print("20 " + t(s, 1) + " | " + nup.part(s, "passive") + " [" + nup.part(s, "is") + "]");
+    nup.addAdjectives("cursed");
+    print("21 " + t(s, 1) + " | " + nup.part(s, "passive") + " [" + nup.part(s, "is") + "]");
+    print("22 " + nup.clauseCount("라면을 먹었다.") + " [" + nup.subject("라면을 먹었다.") + "] " + nup.clauseCount("") + " " + nup.clauseCount("Great food!") + " [" + nup.verb("Great food!") + "]");
+    s = "Went there last week and ordered the soup.";
+    print("23 [" + nup.subject(s) + "] " + nup.verb(s) + " | " + t(s, 2));
+    print("24 " + nup.part("The old guard quickly opened the heavy gate with a key.", "all"));
+    print("25 " + nup.part("She wasn’t given the key.", "all"));
+    print("27 " + t("Have a seat.", 1) + " " + nup.part("Have a seat.", "type") + " | " + t("Is there a problem?", 1) + " " + nup.part("Is there a problem?", "type") + " | " + nup.part("The waiter never brought the bill.", "neg") + " | " + t("Is he a doctor?", 1) + " " + nup.part("Is he a doctor?", "is") + " | " + nup.part("Here is the menu.", "type"));
+    s = "Is the soup cold?";
+    print("28 " + t(s, 1) + " | " + nup.part(s, "is") + " | " + nup.part(s, "subjectAll") + " | " + nup.part(s, "type"));
+    s = "Attack the dragon with the spear, then take the gold.";
+    k = 1;
+    loop [k <= nup.clauseCount(s)]{ print("26." + k + " " + nup.part(s, "base", k) + " " + nup.object(s, k) + " " + nup.part(s, "with", k)); k = k + 1; }
+}

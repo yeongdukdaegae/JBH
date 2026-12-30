@@ -32,7 +32,7 @@ if (($c -join "`n") -ne ($i -join "`n") -or $cc -ne $ic) { Write-Host '✖ 2단�
 dist\bin\jdh.exe new project Cg3Game > $null; Copy-Item tests\fixtures\cgen3-main.jb Cg3Game\main.jb -Force
 $bo3 = cmd /c "dist\bin\jdh.exe build exe Cg3Game -o Cg3Game.exe 2>&1"; $bo3
 if ($LASTEXITCODE -or -not (Test-Path Cg3Game.exe)) { Write-Host '✖ 3단계: EXE 를 만들지 못했습니다'; exit 1 }
-$want3 = @('g=100000 gf=1.25001e+09 pc=200000', 'gwrap=-2147483648', 'a=2', 'b=3.5', 's=x1', 'L=[1, 2.5, 2, 40]', 'M=[6, "y5", 8] c=5', 'sum=10', 'goto n=4', 'after m=3', 'mm=188250 188125 374875')
+$want3 = @('g=100000 gf=1250012500.5 pc=200000', 'gwrap=-2147483648', 'a=2', 'b=3.5', 's=x1', 'L=[1, 2.5, 2, 40]', 'M=[6, "y5", 8] c=5', 'sum=10', 'goto n=4', 'after m=3', 'mm=188250 188125 374875')
 $env:JDH_CGEN_STAT = '1'; $c3 = cmd /c "Cg3Game.exe --no-box < NUL 2>&1"; $cc3 = $LASTEXITCODE; $env:JDH_CGEN_STAT = ''; $c3
 if (-not ($c3 | Where-Object { "$_".Contains('[cgen] 이어 붙임') })) { Write-Host '✖ 3단계: 컴파일된 코드가 붙지 않았습니다 (해시가 다름?)'; $bad++ }
 $c3 = @($c3 | Where-Object { -not "$_".StartsWith('[cgen]') })

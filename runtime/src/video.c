@@ -397,6 +397,7 @@ static int vMain(void *u) {
     LK(v);
     while (!v->quit) {
         double sk = -1;
+        if (!v->cur) { SDL_CondWaitTimeout(v->c, v->m, 50); continue; }   /* 연 쪽이 장면 버퍼 (fr · cur) 를 잡을 때까지 — 열렸다고 알린 뒤 이 스레드가 자물쇠를 먼저 다시 잡으면 fr[-1] 에 풀어 죽음 (.mp4 · Windows 에서 가끔) */
         if (v->decGen < v->want) { v->decGen = v->want; sk = v->wantPos; }
         else if (v->eof) { if (v->loop && v->decGen == v->want) { v->decGen++; sk = v->st; } else { SDL_CondWaitTimeout(v->c, v->m, 50); continue; } }
         if (sk >= 0) { v->eof = 0; int k = 0; for (int i = 0; i < v->qn; i++) if (v->q[i].gen >= v->want) v->q[k++] = v->q[i]; else v->fr[v->nfr++] = v->q[i].px; v->qn = k; UL(v); vSeek(v, sk); LK(v); continue; }

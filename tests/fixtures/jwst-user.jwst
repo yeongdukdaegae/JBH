@@ -1,0 +1,5 @@
+typeSet{ // optional, just calls synced callname
+	word = w = wd;
+	lang = l = lg;
+}
+data{w:ramen/l:jp; w:amodei/l:it; w:johnson/l:en}

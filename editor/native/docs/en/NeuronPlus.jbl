@@ -1,0 +1,118 @@
+// NeuronPlus — language analysis built-in library (0.11.1) (read-only manual) · splits text into JWST sockets and adds fields to each word
+//   Use NeuronPlus call nup;
+//
+// ── How it works ──
+//   text → item → sentence → word (always three levels). Analysis only adds fields to the word sockets, so a word's place never changes
+//   The result stays in a JWST document, so you read it with commands you already know: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   field   where      meaning
+//   w       word       the word without punctuation
+//   p · e   word       punctuation before · after (only if there is any)
+//   l       sentence   which language ("en" · "ko" …) · left out when unknown · also on a word whose language differs from its sentence
+//   b       word       base form (라면을 → 라면) · only when it differs from w (no b = w is the base form)
+//
+// ── Splitting text ──
+//   nup.split("t", text);                        split text into document t (one item · replaces t if it exists)
+//   nup.addSplit("t", text);                     add one item (empty text = empty item {} — item numbers keep matching row numbers)
+//   nup.splitFile("a.csv", "text", "a.jwst");    the text column of a CSV → one item per row · name from the header row, or a number (2 = second column, for files without a header)
+//                                                the separator (, ; tab) is found by itself · line breaks inside quotes are fine · UTF-8
+//       abbreviations (Dr. · U.S.) and decimals (3.14) do not end a sentence · Chinese and Japanese have no spaces, so a sentence is one socket
+//
+// ── Adding fields ──
+//   nup.mark("t", "lang, base");                 only the steps you name · always lang → base, whatever order you write
+//   nup.mark("t", "lang, base", "again");        remove l · b and redo them (without it, existing fields stay — so do your corrections)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     big files: reads one item at a time into a new file (13 MB of memory for a 128 MB file)
+//       the file gets its name only when finished, so stopping never leaves half a file · documents opened with openJWST are read only: use markFile
+//       a sentence = a socket that holds words (sockets with a w field), so JWST you wrote yourself works too · unknown fields are left alone
+//
+// ── lang: which language ──
+//   nup.lang("text")                              expression → "en" · "" when unknown
+//   ko Korean · ja Japanese · zh Chinese · ru uk Russian, Ukrainian · el Greek · ar fa Arabic, Persian · he Hebrew · th Thai · hi Hindi: known from the letters
+//   en English · fr French · es Spanish · it Italian · de German · pt Portuguese: judged per sentence (common words and letter groups)
+//       4 to 7 words: 91 % right · 6 % unknown · 3 % wrong      8 words and up: 99 % right      3 words: 76 % right · 21 % unknown · 3 % wrong
+//       shorter than three words or unclear: takes the language of the item's other Latin-letter sentences if they all agree, otherwise left out
+//       other Latin-letter languages (Dutch, Turkish, Polish …) should come out unknown, but about one in three is written as one of the six
+//   Fix a wrong one with jaw.setJWST("t/1/2/l", "de"); — a later mark does not overwrite it
+//
+// ── base: base form ──
+//   Korean: removes particles (only where the final consonant fits · 초반에는 → 초반) — 290 of 300 words sampled from movie reviews were right
+//       modifier forms (좋은 · 하는) and words that merely end like a particle (고양이 · 결과) stay · verbs are not turned into their dictionary form
+//   nup.addWord("먹방이, 완득이");                 words listed here are never cut (먹방이 stays · 먹방이가 → 먹방이) · call it before mark
+//   English: only the possessive (wife's → wife · it's stays)      French, Italian: l'acteur → acteur   (needs the sentence's l, so use it with lang)
+//
+// ── Reading in a loop ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// ── Teaching kinds of words ──
+//   Give example words for each kind (you choose the names) and let it read texts: it then tells the kind of words that are not on your list from how they are used
+//   No need to label sentences · a word list alone cannot teach anything (texts are required)
+//
+//   nup.setWordModel("m", "en");                 make model m · the language to read ("" = any) · empties it if it exists
+//   nup.loadWords("m", "words.jwst");            example words: a file or the id of a JWST document · #name = the kind · n = weight (1 if left out) · kind - = none of them
+//       data{
+//           #food{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #vehicle{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           texts to read: a .jwst file · the id of a JWST document · nup.addTexts("m", "a.csv", "text"); reads one CSV column
+//   nup.train("m");                              learn (call it again after adding texts or words)
+//   print(nup.kindOf("m", "ramen"));             from the word alone → "food" · "" when not sure
+//   print(nup.kind("m", "t/1/1/4"));             the word in that sentence → use this for words with two meanings (trailer)
+//   nup.markKind("m", "t");                      adds k (kind) and kp (probability 0 to 1) to every word of the document · end with "ramen, trailer" for those words only
+//       a k without kp counts as a person's answer and is never overwritten · the most common words (the …) are skipped
+//
+//   Edit the list   nup.addWords("m", "food", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   Be asked        nup.askWords("m", "ask.jwst", 30);   writes 30 unclear words with an example sentence → fill in after k: and give it back with loadWords (blanks are skipped)
+//   Two meanings    nup.contextOnly("m", "trailer");   answers from the surrounding words only
+//   Why             nup.explain("m", "t/1/1/4") → "food 0.99 · vehicle 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → words used alike (list)
+//   Move it         nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   only what was learned, without the texts (ship just this file with a game)
+//
+//   How good is it  nup.metric("m", "accuracy") → hides one in five example words at a time and counts how often it guesses them (0 to 1)
+//       "unseen" as if the word never appeared in the texts · "word" from the word alone · "answered" share answered · "sure" share right among those answered
+//       "found" example words found in the texts · "texts" · "sentences" · "words" amount read · "vocab" words it learned about
+//       nup.mixedWords("m", 5) → example words often used differently from the kind you gave (list) — drop them or use contextOnly
+//   Settings (optional)   setSure("m", 0.6) how sure it must be to answer · setSeed("m", 1) · setContext("m", 4) surrounding words · setSize("m", 32) numbers per word · setMinCount("m", 5) rarer words are not learned
+//
+//   Measured: 18,000 English store reviews and news texts (1.17 million words) · five kinds · 83 example words → 4 seconds · 48 MB of memory
+//       hidden example words 92 to 93 % · words never seen 76 % · 17 to 19 of 20 hand-written sentences
+//       60,000 Korean movie reviews · four kinds · 57 example words: hidden examples 90 % · words never seen 53 % — reading only one sort of text gives lower scores
+//       Use about ten example words per kind and more than 200,000 words of varied text (train warns when there is less)
+//
+// ── Subject · verb · object (English) ──
+//   Nothing is learned: a word table (about 350 verbs with their forms · function words) and rules give the answer — no model, no texts, no train
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (base form of the verb)            print(nup.part(s, "in"));   → kitchen (the word after the preposition)
+//   Several clauses   nup.clauseCount(s) → how many · add the clause number:   nup.verb("She picked up the phone and called the manager.", 2) → called (the subject is She from the clause before)
+//   Names for nup.part   "base" base form · "type" statement / question / command / exists · "neg" "1" when negated · "passive" "1" when passive
+//       "doer" who really did it · "target" what it was done to — swapped for a passive (The steak was burned by the chef. → doer chef · target steak)
+//       "to" who receives (brought us wine → us · gave the key to the guard → guard) · "is" what follows be (The soup was cold. → cold)
+//       "verb2" · "object2" the dependent verb (want to eat pizza → eat · pizza) · "aux" auxiliaries · "subjectAll" · "objectAll" with modifiers (the red door)
+//       "says" "1" when the next clause is its object (I think the soup was cold.) · a preposition "in" · "on" · "with" · "at" … · "all" everything on one line
+//   A command (Open the door.) has the subject "(you)" · a missing part is "" · a clause number past the last clause gives ""
+//   nup.addVerbs("zap, teleport");   add verbs the table lacks (base form · zapped · zapping follow)        nup.addAdjectives("cursed");   words to read as adjectives
+//   Measured: 58 of 64 clauses right (subject, verb and object all three) on tidy sentences it had not seen · 42 of 60 English shop-review sentences (4 to 12 words)
+//       wrong on chatty text, clauses joined by a comma alone and fragments · no meaning (what "it" is · whether it is a request) · English only · about 0.4 s for 10,000 sentences
+//
+// ── Renaming fields ──
+//   nup.setNames("word=term, lang=language, base=root");      names to use instead of w · l · b (before · after · example too) · applies to every later nup command · call it before split
+//   nup.setCell("m", "genre");                                name to use instead of k (the probability is genrep) · two models must write to different fields
+//
+// The letter-group table used to tell languages apart is made from wordfreq 3.1.1 data (Robyn Speer · CC BY-SA 4.0) — full sources in NOTICE and runtime/src/text/lang_table.h

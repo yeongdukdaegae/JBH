@@ -1,0 +1,118 @@
+// NeuronPlus — 언어 분석 내장 라이브러리 (0.11.1) (읽기 전용 설명서) · 글을 JWST 소켓으로 나누고 어절마다 칸을 더함
+//   Use NeuronPlus call nup;
+//
+// ── 원리 ──
+//   글 → 항목 → 문장 → 어절 (언제나 세 겹). 분석은 어절 소켓에 칸을 하나씩 더하는 일이고, 어절의 자리는 바뀌지 않음
+//   결과는 JWST 문서에 남으므로 읽을 때는 jaw.readJWST("t/1/2/3/w") 처럼 이미 아는 명령을 씀
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   칸      자리    뜻
+//   w       어절    낱말 (부호를 뗀 것)
+//   p · e   어절    앞 부호 · 뒤 부호 (있을 때만)
+//   l       문장    어느 말 ("en" · "ko" …) · 모르면 적지 않음 · 문장과 다른 말의 어절에는 어절에도
+//   b       어절    바탕꼴 (라면을 → 라면) · w 와 다를 때만 (없으면 w 가 바탕꼴)
+//
+// ── 글 나누기 ──
+//   nup.split("t", 글);                          글을 나눠 문서 t 로 (항목 하나 · t 가 있으면 바꿈)
+//   nup.addSplit("t", 글);                       항목 하나를 더함 (빈 글 = 빈 항목 {} — 번호가 줄 번호와 맞게)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 의 text 열 → 한 줄이 항목 하나 · 열은 머리줄의 이름이나 번호 (2 = 둘째 열 · 머리줄이 없는 파일)
+//                                                구분은 , ; 탭 가운데 저절로 · 따옴표 안의 줄 바꿈도 됨 · UTF-8
+//       약자 (Dr. · U.S.) 와 소수점 (3.14) 에서는 문장을 끊지 않음 · 띄어쓰기가 없는 중국어 · 일본어는 문장이 한 소켓
+//
+// ── 칸 더하기 ──
+//   nup.mark("t", "lang, base");                 고른 단계만 · 적은 차례와 관계없이 lang → base
+//   nup.mark("t", "lang, base", "again");        l · b 를 지우고 다시 (빼면 이미 있는 칸은 그대로 — 손으로 고친 것도 남음)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     큰 파일: 항목 하나씩 읽어 새 파일로 (128 MB 파일에 메모리 13 MB)
+//       다 쓰고 나서 이름을 바꾸므로 멈춰도 반쪽 파일이 남지 않음 · openJWST 로 연 문서는 읽기만 되므로 markFile 을 씀
+//       문장 = 어절 (w 칸이 있는 소켓) 을 담은 소켓 — 직접 만든 JWST 도 됨 · 모르는 칸은 건드리지 않음
+//
+// ── lang: 어느 말인가 ──
+//   nup.lang("글")                                식 → "en" · 모르면 ""
+//   ko 한국어 · ja 일본어 · zh 중국어 · ru uk 러시아 · 우크라이나어 · el 그리스 · ar fa 아랍 · 페르시아 · he 히브리 · th 타이 · hi 힌디 = 글자로 앎
+//   en 영 · fr 프 · es 스 · it 이 · de 독 · pt 포 = 문장째로 가림 (흔한 낱말과 글자 조각)
+//       4 ~ 7 낱말: 맞음 91 % · 모름 6 % · 틀림 3 %      8 낱말부터: 맞음 99 %      3 낱말: 맞음 76 % · 모름 21 % · 틀림 3 %
+//       세 낱말보다 짧거나 애매하면 같은 항목의 다른 라틴 글자 문장이 모두 한 말일 때 그 말 · 아니면 적지 않음
+//       여섯 말 밖의 라틴 글자 말 (네덜란드 · 터키 · 폴란드 …) 은 모름이 되어야 하지만 셋에 하나쯤은 여섯 말 가운데 하나로 적힘
+//   틀린 것은 jaw.setJWST("t/1/2/l", "de"); 로 고침 — 그 뒤의 mark 가 덮어쓰지 않음
+//
+// ── base: 바탕꼴 ──
+//   한국어: 조사를 뗌 (받침에 맞는 것만 · 초반에는 → 초반) — 영화평에서 뽑은 어절 300 개에서 290 개 맞음
+//       좋은 · 하는 같은 꾸미는 꼴과 고양이 · 결과처럼 조사로 끝나는 낱말은 둠 · 동사는 원래 꼴로 바꾸지 않음 (먹었어요 는 그대로)
+//   nup.addWord("먹방이, 완득이");                 여기 적은 낱말은 떼지 않음 (먹방이 는 그대로 · 먹방이가 → 먹방이) · mark 보다 먼저
+//   영어: 소유격만 (wife's → wife · it's 는 그대로)      프랑스 · 이탈리아어: l'acteur → acteur   (문장의 l 이 있어야 하므로 lang 과 같이)
+//
+// ── 반복해서 읽기 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// ── 낱말의 종류를 가르치기 ──
+//   종류 (이름은 마음대로) 마다 보기 낱말을 주고 글을 읽히면, 목록에 없는 낱말도 글에서 쓰인 자리를 보고 어느 종류인지 답함
+//   문장마다 답을 달 필요는 없음 · 낱말 목록만으로는 배울 수 없음 (글도 꼭 있어야 함)
+//
+//   nup.setWordModel("m", "en");                 모델 m 을 새로 만듦 · 읽을 말 ("" = 가리지 않음) · 있으면 비움
+//   nup.loadWords("m", "words.jwst");            보기 낱말: 파일이나 JWST 문서의 id · #이름 = 종류 · n = 무게 (빼면 1) · 종류 - = 어느 것도 아님
+//       data{
+//           #음식{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #탈것{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           읽힐 글: .jwst 파일 · JWST 문서의 id · nup.addTexts("m", "a.csv", "text"); 는 CSV 의 한 열
+//   nup.train("m");                              배움 (글이나 보기를 더한 뒤에는 다시 부름)
+//   print(nup.kindOf("m", "ramen"));             낱말만으로 → "음식" · 자신이 없으면 ""
+//   print(nup.kind("m", "t/1/1/4"));             그 문장 속의 낱말 → 뜻이 둘인 낱말 (trailer) 은 이쪽으로
+//   nup.markKind("m", "t");                      문서의 모든 어절에 k (종류) · kp (확률 0 ~ 1) 칸 · 끝에 "ramen, trailer" 를 적으면 그 낱말만
+//       kp 가 없는 k 는 사람이 단 답으로 보고 덮어쓰지 않음 · 가장 흔한 말 (the …) 은 건너뜀
+//
+//   보기 고치기    nup.addWords("m", "음식", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   되물음         nup.askWords("m", "ask.jwst", 30);   헷갈리는 낱말 30개를 보기 문장과 함께 파일로 → k: 뒤를 채워 loadWords 로 다시 줌 (빈 것은 건너뜀)
+//   뜻이 둘        nup.contextOnly("m", "trailer");   둘레 낱말만 보고 답함
+//   까닭           nup.explain("m", "t/1/1/4") → "음식 0.99 · 탈것 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 비슷하게 쓰인 낱말 (list)
+//   옮기기         nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   글 없이 배운 것만 (게임에는 이 파일만 넣음)
+//
+//   얼마나 맞나    nup.metric("m", "accuracy") → 보기 낱말을 다섯에 하나씩 가려 놓고 맞힌 비율 (0 ~ 1)
+//       "unseen" 글에서도 처음 보는 낱말일 때 · "word" 낱말만으로 · "answered" 답한 비율 · "sure" 답한 것 가운데 맞은 비율
+//       "found" 글에 나온 보기 수 · "texts" · "sentences" · "words" 읽은 양 · "vocab" 숫자 줄을 만든 낱말 수
+//       nup.mixedWords("m", 5) → 준 종류와 다르게 쓰일 때가 많은 보기 (list) — 빼거나 contextOnly 로
+//   정하기 (빼도 됨)   setSure("m", 0.6) 답하는 문턱 · setSeed("m", 1) · setContext("m", 4) 둘레 낱말 수 · setSize("m", 32) 숫자 줄의 칸 · setMinCount("m", 5) 이보다 드문 낱말은 배우지 않음
+//
+//   잰 값: 영어 가게 후기와 뉴스 1.8만 개 (낱말 117만 개) · 다섯 종류 · 보기 83개 → 4초 · 메모리 48 MB
+//       가려 둔 보기 낱말 92 ~ 93 % · 처음 보는 낱말 76 % · 직접 쓴 문장 20개에서 17 ~ 19개
+//       한국어 영화평 6만 개 · 네 종류 · 보기 57개: 가려 둔 보기 90 % · 처음 보는 낱말 53 % — 한 가지 글만 읽히면 낮음
+//       보기는 종류마다 열 개쯤, 글은 여러 가지로 낱말 20만 개 넘게 (적으면 train 이 알려 줌)
+//
+// ── 주어 · 동사 · 목적어 (영어) ──
+//   배우지 않음: 낱말 표 (동사 350개쯤과 그 꼴 · 기능어) 와 규칙으로 답함 — 모델 · 읽힐 글 · train 이 필요 없음
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (동사의 바탕꼴)            print(nup.part(s, "in"));   → kitchen (전치사 뒤의 낱말)
+//   절이 여럿   nup.clauseCount(s) → 절의 수 · 끝에 절 번호:   nup.verb("She picked up the phone and called the manager.", 2) → called (주어는 앞 절의 She)
+//   nup.part 의 이름   "base" 바탕꼴 · "type" statement / question / command / exists · "neg" 부정이면 "1" · "passive" 수동이면 "1"
+//       "doer" 실제로 한 이 · "target" 당한 것 — 수동문이면 뒤집어 줌 (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 받는 이 (brought us wine → us · gave the key to the guard → guard) · "is" be 뒤의 말 (The soup was cold. → cold)
+//       "verb2" · "object2" 딸린 동사 (want to eat pizza → eat · pizza) · "aux" 조동사 · "subjectAll" · "objectAll" 꾸미는 말까지 (the red door)
+//       "says" 뒤의 절을 목적어로 받으면 "1" (I think the soup was cold.) · 전치사 "in" · "on" · "with" · "at" … · "all" 한 줄로 모두
+//   명령문 (Open the door.) 의 주어는 "(you)" · 없는 것은 "" · 절 번호가 절의 수보다 크면 ""
+//   nup.addVerbs("zap, teleport");   표에 없는 동사를 더함 (바탕꼴로 · zapped · zapping 은 저절로)        nup.addAdjectives("cursed");   형용사로 볼 낱말
+//   잰 값: 처음 보는 반듯한 문장 64절에서 58절이 맞음 (주어 · 동사 · 목적어 셋 다) · 영어 가게 후기 문장 (4 ~ 12 낱말) 60개에서 42개
+//       말하듯 쓴 글 · 쉼표만으로 이어진 절 · 토막글에서 틀림 · 뜻은 모름 (it 이 무엇인지 · 부탁인지) · 영어만 · 문장 1만 개에 0.4초쯤
+//
+// ── 칸 이름 바꾸기 ──
+//   nup.setNames("word=단어, lang=말, base=바탕");      w · l · b 대신 쓸 이름 (before · after · example 도 됨) · 그 뒤의 모든 nup 명령에 · split 보다 먼저
+//   nup.setCell("m", "종류");                           k 대신 쓸 이름 (확률은 종류p) · 두 모델은 다른 칸에 적어야 함
+//
+// 말을 가리는 글자 조각 표는 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 의 자료로 만듦 — 자세한 출처는 NOTICE 와 runtime/src/text/lang_table.h

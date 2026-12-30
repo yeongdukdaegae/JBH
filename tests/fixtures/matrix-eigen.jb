@@ -1,0 +1,72 @@
+Use jawbreaker call jaw;
+// 고윳값 (0.11.1): eigenValues · eigenVector · isSymmetric — 순환 야코비 회전 · 작은 것부터 · 가장 큰 성분이 양수
+var matrix[2, 2] call a = [2, 1 | 1, 2];
+var matrix[3, 3] call d = [3, 0, 0 | 0, 1, 0 | 0, 0, 2];
+var matrix[2, 2] call ns = [1, 2 | 3, 4];
+var matrix[8, 8] call lap;
+var matrix[3, 3] call spring = [2, -1, 0 | -1, 2, -1 | 0, -1, 2];
+var matrix[10, 10] call R;
+var matrix[3, 3] call rep = [2, 0, 0 | 0, 2, 0 | 0, 0, 5];
+func float resid(matrix[0, 0] m, matrix[0, 0] V, matrix[0, 0] L, int n){   // A V − V Λ 의 가장 큰 성분 · Vᵀ V − I 의 가장 큰 성분 중 큰 쪽
+    var matrix[0, 0] call AV = m * V;
+    var matrix[0, 0] call G = ^V * V;
+    var float call w = 0;
+    var int call i = 0;
+    loop [i < n]{
+        var int call j = 0;
+        loop [j < n]{
+            var float call x = abs(AV[i, j] - V[i, j] * L[0, j]);
+            if [x > w]{ w = x; }
+            var float call g = G[i, j];
+            if [i == j]{ g = g - 1; }
+            if [abs(g) > w]{ w = abs(g); }
+            j += 1;
+        }
+        i += 1;
+    }
+    return(w);
+}
+run{
+    print("vals " + eigenValues(a));
+    print("vecs " + eigenVector(a));
+    print("diag " + eigenValues(d) + " " + eigenVector(d));
+    print("sym " + isSymmetric(a) + " " + isSymmetric(ns) + " " + isSymmetric([1, 2 | 2.0000000000001, 1]));
+    print("one " + eigenValues([5]) + " " + eigenVector([-3]));
+    // 이산 라플라시안: 답 2 − 2cos(kπ/9)
+    var int call i = 0;
+    loop [i < 8]{
+        lap[i, i] = 2;
+        if [i > 0]{ lap[i, i - 1] = -1; lap[i - 1, i] = -1; }
+        i += 1;
+    }
+    var matrix[0, 0] call L = eigenValues(lap);
+    var float call worst = 0;
+    i = 0;
+    loop [i < 8]{
+        var float call ex = 2 - 2 * cos((i + 1) * 180 / 9);
+        if [abs(L[0, i] - ex) > worst]{ worst = abs(L[0, i] - ex); }
+        i += 1;
+    }
+    print("laplace err<1e-12 " + (worst < 0.000000000001) + " resid<1e-12 " + (resid(lap, eigenVector(lap), L, 8) < 0.000000000001));
+    // 용수철 3 개: ω² = 2 − √2 · 2 · 2 + √2
+    print("spring " + eigenValues(spring) + " " + eigenVector(spring));
+    // 무작위 대칭 10 × 10 (같은 씨앗)
+    var float call seed = 7;
+    i = 0;
+    loop [i < 10]{
+        var int call j = i;
+        loop [j < 10]{
+            seed = seed * 16807 % 2147483647;
+            R[i, j] = seed / 2147483647 * 2 - 1;
+            R[j, i] = R[i, j];
+            j += 1;
+        }
+        i += 1;
+    }
+    var matrix[0, 0] call LR = eigenValues(R);
+    print("random sorted " + (LR[0, 0] <= LR[0, 5]) + " resid<1e-12 " + (resid(R, eigenVector(R), LR, 10) < 0.000000000001));
+    print("random vals " + LR);
+    // 겹친 고윳값 · 대칭이 아니면 (m + ^m) / 2 로 만들어 씀
+    print("repeated " + eigenValues(rep) + " " + eigenVector(rep));
+    print("symmetrized " + eigenValues((ns + ^ns) / 2));
+}

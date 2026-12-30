@@ -1,0 +1,84 @@
+// 오일러 등식  e^(iπ) + 1 = 0  — 증명과 확인
+//   증명 A (급수): e^(iθ) 의 급수를 짝수 · 홀수 항으로 나누면 cos θ + i sin θ
+//   증명 B (미분): E(θ) = cos θ + i sin θ 는 E′ = iE · E(0) = 1 을 만족하고, 그런 함수는 하나뿐
+//   확인      : 부분합 · 적분 · 256 비트
+Use jawbreaker call jaw;
+Use advMath call avM;
+Use Graphite call gph;
+
+var float call x = 0.7;          // 식의 변수 (θ)
+
+run{
+    print("═══ 정의: e^z = Σ zⁿ / n!   (n = 0, 1, 2, …)");
+    print("");
+    print("═══ 증명 A — 급수");
+    print("[A1] z = iθ 를 넣으면 n 번째 항은 iⁿ θⁿ / n!  ·  iⁿ 은 1, i, -1, -i 가 되풀이");
+    print("[A2] cos θ · sin θ 의 테일러 계수와 나란히 놓기 (θⁿ 의 계수)");
+    var list call C = avM.coefs(taylor(cosRad(x), x = 0, 9));   // 높은 차수부터
+    var list call N = avM.coefs(taylor(sinRad(x), x = 0, 9));
+    var comp call u = 1;
+    var int call same = 0;
+    var int call n = 0;
+    loop [n <= 9]{
+        var comp call t = u / gamma(n + 1);
+        var float call cn = 0;
+        var float call sn = 0;
+        if [n + 1 <= C.length]{ cn = C[C.length - n]; }
+        if [n + 1 <= N.length]{ sn = N[N.length - n]; }
+        if [abs(t.rl - cn) < 0.000000000000001 && abs(t.im - sn) < 0.000000000000001]{ same += 1; }
+        print("     n = " + n + "   iⁿ/n! = " + t + "   cos: " + cn + "   sin: " + sn);
+        u = u * 1i;
+        n += 1;
+    }
+    print("     → 실수부 = cos 의 계수 · 허수부 = sin 의 계수: " + same + " / 10 일치");
+    print("     → 이유: i^(2k) = (-1)^k 는 cos 의 부호, i^(2k+1) = i (-1)^k 는 i × sin 의 부호 (절대수렴이라 나눠 더해도 됨)");
+    print("[A3] 따라서  e^(iθ) = cos θ + i sin θ");
+    print("");
+    print("═══ 증명 B — 미분 (급수 없이)");
+    print("[B1] cos′ = " + avM.formula(dfc(cosRad(x))) + "   ·   sin′ = " + avM.formula(dfc(sinRad(x))));
+    print("     → E = cos + i sin 이면 E′ = -sin + i cos = i (cos + i sin) = iE");
+    print("[B2] E(0) = cos 0 + i sin 0 = " + cosRad(0) + " + " + sinRad(0) + "i");
+    print("[B3] 하나뿐인 까닭: f′ = if · f(0) = 1 인 f = p + iq (p′ = -q · q′ = p) 에서");
+    print("     D = (p - cos)² + (q - sin)²  →  D′ = 2(p - cos)(-q + sin) + 2(q - sin)(p - cos) = 0");
+    print("     D(0) = 0 이고 D′ = 0 이므로 D 는 언제나 0  →  f = cos + i sin");
+    var list call W = odeSystem([-q, p], p = 1, q = 0, t = 0, x, 1);   // p′ = -q · q′ = p 를 직접 풀어 봄
+    var list call PQ = W[2];
+    print("     확인: θ = " + x + " 까지 f′ = if 를 풀면 [θ, p, q] = " + PQ + "  ·  cos θ, sin θ = " + cosRad(x) + ", " + sinRad(x) + "  ·  D = " + ((PQ[2] - cosRad(x)) ** 2 + (PQ[3] - sinRad(x)) ** 2));
+    print("[B4] e^(iθ) 도 f′ = if · f(0) = 1 을 만족  →  e^(iθ) = cos θ + i sin θ");
+    print("");
+    print("═══ θ = π 넣기");
+    print("[C1] π = 0 다음으로 sin 이 처음 0 이 되는 곳 (정의)  →  sin π = 0 · cos²π = 1 - sin²π = 1 · (0, π) 에서 cos′ = -sin < 0 이라 cos π = -1");
+    print("     계산: solve(sin x = 0, 3 ~ 4) = " + solve(sinRad(x), x = 3, 4) + "   cos π = " + cosRad(pi()));
+    print("[C2] e^(iπ) = -1 + 0i   →   e^(iπ) + 1 = 0   ∎");
+    print("");
+    print("═══ 숫자로 확인");
+    print("[D1] 부분합 Σ (iπ)ⁿ / n!  이 -1 로 감겨 들어감");
+    var comp call z = 1i * pi();
+    var int call m = 0;
+    loop [m <= 24]{
+        var comp call s = sum(z ** k / gamma(k + 1), k = 0, m);
+        print("     n ≤ " + m + ": " + s + "   남은 거리 " + abs(s + 1));
+        m += 2;
+    }
+    print("[D2] 끝없는 합: " + sum((1i * pi()) ** k / gamma(k + 1), k = 0, inf));
+    print("[D3] 반원을 따라 ∫ dz / z = " + itg(1 / z, z = arc(0, 1, 0, 180)) + "   (= iπ · 즉 log(-1) = iπ)");
+    avM.setQuatroMode();
+    var comp call w = avM.exp(1i * pi()) + 1;
+    print("[D4] 256 비트: |e^(iπ) + 1| = " + abs(w));
+
+    // ── 그림: 부분합이 0 → 1 → 1 + iπ → … → -1 로 감기는 길 (노랑) · 1 에서 -1 까지의 반원 e^(iθ) (파랑) ──
+    avM.setCompCoord("p");
+    gph.setGrid("p", 1);
+    gph.setZoom("p", 0.8);
+    var list call L = [0];
+    m = 0;
+    loop [m <= 20]{
+        var comp call g = sum((1i * pi()) ** k / gamma(k + 1), k = 0, m);
+        L.add(g);
+        m += 1;
+    }
+    gph.setPath("p", "sum", z = L, "#ffe066");
+    gph.setPath("p", "circle", z = arc(0, 1, 0, 180), "#4dabf7");
+    avM.setPoint("p", "end", -1);
+    gph.showCompCoord("p");   // 창을 닫으면 끝
+}

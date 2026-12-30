@@ -1,0 +1,118 @@
+// NeuronPlus — 語言分析內建函式庫 (0.11.1) (唯讀說明書) · 把文字分成 JWST 插槽, 並給每個詞加上欄位
+//   Use NeuronPlus call nup;
+//
+// ── 原理 ──
+//   文字 → 項 → 句子 → 詞 (總是三層)。分析只是給詞的插槽一個一個加欄位, 詞的位置不會變
+//   結果留在 JWST 文件裡, 所以用已經會的命令讀: jaw.readJWST("t/1/2/3/w")
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPlus call nup;
+//   run{
+//       nup.split("t", "We watched the trailer. 친구가 라면을 먹었다.");
+//       nup.mark("t", "lang, base");
+//       print(jaw.textJWST("t", 4));
+//   }
+//   →  data{{
+//          {l:en/ {w:We}{w:watched}{w:the}{w:trailer/e:.}}
+//          {l:ko/ {w:친구가/b:친구}{w:라면을/b:라면}{w:먹었다/e:.}}
+//      }}
+//
+//   欄位    位置    意思
+//   w       詞      單詞 (去掉標點)
+//   p · e   詞      前面的標點 · 後面的標點 (有才寫)
+//   l       句子    哪種語言 ("en" · "ko" …) · 不知道就不寫 · 與句子不同語言的詞, 詞上也寫
+//   b       詞      基本形 (라면을 → 라면) · 與 w 不同才寫 (沒有 b 就是 w)
+//
+// ── 分文字 ──
+//   nup.split("t", 文字);                        把文字分成文件 t (一項 · 已有 t 就取代)
+//   nup.addSplit("t", 文字);                     加一項 (空文字 = 空項 {} — 讓編號與行號一致)
+//   nup.splitFile("a.csv", "text", "a.jwst");    CSV 的 text 欄 → 一列一項 · 欄用表頭的名字或編號 (2 = 第二欄 · 用於沒有表頭的檔案)
+//                                                分隔符 (, ; 定位字元) 自動判斷 · 引號裡可以換行 · UTF-8
+//       縮寫 (Dr. · U.S.) 和小數點 (3.14) 不斷句 · 中文 · 日文沒有空格, 一句是一個插槽
+//
+// ── 加欄位 ──
+//   nup.mark("t", "lang, base");                 只做選的步驟 · 不管寫的順序, 總是 lang → base
+//   nup.mark("t", "lang, base", "again");        刪掉 l · b 重做 (不寫則已有的欄位不動 — 手工改的也保留)
+//   nup.markFile("a.jwst", "b.jwst", "lang, base");     大檔案: 一項一項讀, 寫成新檔案 (128 MB 的檔案只用 13 MB 記憶體)
+//       寫完才改成正式名字, 中途停下也不會留下半個檔案 · openJWST 開啟的文件只能讀, 請用 markFile
+//       句子 = 裝著詞 (有 w 欄的插槽) 的插槽 — 自己寫的 JWST 也行 · 不認識的欄位不動
+//
+// ── lang: 哪種語言 ──
+//   nup.lang("文字")                              運算式 → "en" · 不知道是 ""
+//   ko 韓語 · ja 日語 · zh 中文 · ru uk 俄語 · 烏克蘭語 · el 希臘語 · ar fa 阿拉伯語 · 波斯語 · he 希伯來語 · th 泰語 · hi 印地語 = 看字母就知道
+//   en 英 · fr 法 · es 西 · it 義 · de 德 · pt 葡 = 按整句判斷 (常用詞和字母片段)
+//       4 ~ 7 個詞: 對 91 % · 不知道 6 % · 錯 3 %      8 個詞以上: 對 99 %      3 個詞: 對 76 % · 不知道 21 % · 錯 3 %
+//       少於三個詞或不明確時, 同一項裡其他拉丁字母的句子都是同一種語言就用它 · 否則不寫
+//       六種以外的拉丁字母語言 (荷蘭 · 土耳其 · 波蘭 …) 本該是不知道, 但約三分之一會寫成六種之一
+//   錯了用 jaw.setJWST("t/1/2/l", "de"); 改 — 之後的 mark 不會覆蓋
+//
+// ── base: 基本形 ──
+//   韓語: 去掉助詞 (只去與收音相配的 · 초반에는 → 초반) — 從影評抽的 300 個詞中 290 個正確
+//       좋은 · 하는 這類修飾形, 以及 고양이 · 결과 這類結尾像助詞的詞保持不動 · 動詞不還原成原形
+//   nup.addWord("먹방이, 완득이");                 寫在這裡的詞不會被切 (먹방이 不動 · 먹방이가 → 먹방이) · 要在 mark 之前
+//   英語: 只去所有格 (wife's → wife · it's 不動)      法 · 義: l'acteur → acteur   (需要句子的 l, 請和 lang 一起用)
+//
+// ── 迴圈讀取 ──
+//   n = jaw.nextJWST("t/1/1", 0);
+//   loop [n > 0]{
+//       jaw.readJWST("t/1/1/" + n + "/w") as w;
+//       if [jaw.hasJWST("t/1/1/" + n + "/b")]{ jaw.readJWST("t/1/1/" + n + "/b") as w; }
+//       print(w);  n = jaw.nextJWST("t/1/1", n);
+//   }
+//
+// ── 教它分辨詞的種類 ──
+//   給每個種類 (名字隨意) 幾個例詞，再讓它讀文字，它就能根據用法回答不在名單裡的詞屬於哪一類
+//   不需要給每個句子標答案 · 只有詞表學不會 (一定要有文字)
+//
+//   nup.setWordModel("m", "en");                 新建模型 m · 要讀的語言 ("" = 不限) · 已有則清空
+//   nup.loadWords("m", "words.jwst");            例詞: 檔案或 JWST 文件的 id · #名字 = 種類 · n = 權重 (省略為 1) · 種類 - = 都不是
+//       data{
+//           #食物{ {w:noodles}{w:sushi}{w:pizza/n:2} }
+//           #車輛{ {w:truck}{w:bus} }
+//           {w:garage/k:-}
+//       }
+//   nup.addTexts("m", "reviews.jwst");           要讀的文字: .jwst 檔案 · JWST 文件的 id · nup.addTexts("m", "a.csv", "text"); 讀 CSV 的一欄
+//   nup.train("m");                              學習 (加了文字或例詞後要再呼叫)
+//   print(nup.kindOf("m", "ramen"));             只看詞 → "食物" · 沒把握時為 ""
+//   print(nup.kind("m", "t/1/1/4"));             那個句子裡的詞 → 有兩個意思的詞 (trailer) 用這個
+//   nup.markKind("m", "t");                      給文件的每個詞加上 k (種類) · kp (機率 0 ~ 1) · 最後寫 "ramen, trailer" 就只處理這些詞
+//       沒有 kp 的 k 視為人寫的答案，不會覆蓋 · 最常見的詞 (the …) 跳過
+//
+//   修改例詞      nup.addWords("m", "食物", "ramen, soup");   nup.dropWords("m", "soup");   nup.saveWords("m", "words2.jwst");
+//   反過來問你    nup.askWords("m", "ask.jwst", 30);   把 30 個拿不準的詞連同例句寫進檔案 → 填好 k: 後面再用 loadWords 交回 (空著的跳過)
+//   兩個意思      nup.contextOnly("m", "trailer");   只看周圍的詞來回答
+//   原因          nup.explain("m", "t/1/1/4") → "食物 0.99 · 車輛 0.01 ← spicy +2.5 …"      nup.nearWords("m", "ramen", 5) → 用法相近的詞 (list)
+//   搬走          nup.exportModel("m", "m.jbnup");   nup.importModel("m.jbnup", "m");   只有學到的內容，不含文字 (遊戲裡只放這個檔案)
+//
+//   有多準        nup.metric("m", "accuracy") → 每次藏起五分之一的例詞再猜，猜對的比例 (0 ~ 1)
+//       "unseen" 當作文字裡也沒出現過的詞 · "word" 只看詞 · "answered" 作答的比例 · "sure" 作答中答對的比例
+//       "found" 文字裡出現的例詞數 · "texts" · "sentences" · "words" 讀過的量 · "vocab" 學過的詞數
+//       nup.mixedWords("m", 5) → 經常不按你給的種類使用的例詞 (list) — 去掉或改用 contextOnly
+//   設定 (可省略)   setSure("m", 0.6) 作答的門檻 · setSeed("m", 1) · setContext("m", 4) 周圍的詞數 · setSize("m", 32) 每個詞的數字個數 · setMinCount("m", 5) 比這更少見的詞不學
+//
+//   實測: 英文店家評論和新聞 1.8 萬篇 (117 萬詞) · 五個種類 · 例詞 83 個 → 4 秒 · 記憶體 48 MB
+//       藏起的例詞 92 ~ 93 % · 沒見過的詞 76 % · 手寫的 20 個句子對 17 ~ 19 個
+//       韓文影評 6 萬則 · 四個種類 · 例詞 57 個: 藏起的例詞 90 % · 沒見過的詞 53 % — 只讀一種文字時較低
+//       每個種類給十個左右例詞，文字要多樣並超過 20 萬詞 (太少時 train 會提醒)
+//
+// ── 主詞 · 動詞 · 受詞 (英語) ──
+//   不需要學習: 用詞表 (約 350 個動詞及其各種形式 · 功能詞) 和規則回答 — 不需要模型 · 要讀的文字 · train
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (動詞的基本形)            print(nup.part(s, "in"));   → kitchen (介係詞後面的詞)
+//   多個子句   nup.clauseCount(s) → 子句數 · 最後寫子句編號:   nup.verb("She picked up the phone and called the manager.", 2) → called (主詞是前一子句的 She)
+//   nup.part 的名字   "base" 基本形 · "type" statement / question / command / exists · "neg" 否定時為 "1" · "passive" 被動時為 "1"
+//       "doer" 實際做的人 · "target" 被做的東西 — 被動句會對調 (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 接受的人 (brought us wine → us · gave the key to the guard → guard) · "is" be 後面的詞 (The soup was cold. → cold)
+//       "verb2" · "object2" 附屬動詞 (want to eat pizza → eat · pizza) · "aux" 助動詞 · "subjectAll" · "objectAll" 連同修飾詞 (the red door)
+//       "says" 以後面的子句為受詞時為 "1" (I think the soup was cold.) · 介係詞 "in" · "on" · "with" · "at" … · "all" 全部寫成一行
+//   命令句 (Open the door.) 的主詞是 "(you)" · 沒有的部分為 "" · 子句編號大於子句數時為 ""
+//   nup.addVerbs("zap, teleport");   新增表裡沒有的動詞 (寫基本形 · zapped · zapping 自動產生)        nup.addAdjectives("cursed");   要當作形容詞的詞
+//   實測: 沒見過的規整句子 64 個子句中 58 個正確 (主詞 · 動詞 · 受詞三者都對) · 英語店家評論句子 (4 ~ 12 個詞) 60 個中 42 個
+//       口語化的文字 · 只用逗號連接的子句 · 殘缺句會出錯 · 不懂意思 (it 指什麼 · 是不是請求) · 只支援英語 · 1 萬個句子約 0.4 秒
+//
+// ── 更改欄位名字 ──
+//   nup.setNames("word=詞, lang=語言, base=原形");      代替 w · l · b 的名字 (before · after · example 也行) · 對之後的所有 nup 命令生效 · 要在 split 之前
+//   nup.setCell("m", "種類");                           代替 k 的名字 (機率是 種類p) · 兩個模型要寫進不同的欄位
+//
+// 判斷語言用的字母片段表由 wordfreq 3.1.1 (Robyn Speer · CC BY-SA 4.0) 的資料製成 — 詳細出處見 NOTICE 和 runtime/src/text/lang_table.h

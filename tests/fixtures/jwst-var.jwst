@@ -1,0 +1,2 @@
+typeSet{ hp <int); }
+data{ hp:%hp% / name:%nick% / p:100% <%)hp% }

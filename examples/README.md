@@ -17,6 +17,20 @@
 - 서버를 껐다 켜도 점수 · 대화가 남습니다 (JB = 실행 폴더의 `data/` · Node · Python = 서버 폴더의 `data/`).
 - JB 서버는 `jdh build exe` 로 EXE 하나로도 만들 수 있습니다 (콘솔 창 + 모니터 창).
 
+## 머신러닝 (Neuron)
+| 폴더 | 무엇 | 켜는 법 |
+|---|---|---|
+| `neuron/` | 신경망이 점 두 종류 (안쪽 원 · 바깥 고리) 를 가르는 경계를 배우는 모습 — 바탕 칸 색 = 모델이 그 자리를 주황으로 보는 확률 · 프레임마다 4 세대씩 배우며 경계가 또렷해짐 · 누르기 = 점 넣기 · Space = 점 색 바꾸기 · R = 새 모델 · C = 점 지우기 | `▶` · `jdh run examples/neuron` · HTML · APK 로 내보내도 됨 |
+| `neuron-csv/` | 연구용 데이터 추정 — `data.csv` (온도 · 압력 → 수율 · NA 줄 포함) 를 `nn.loadCsv` 로 읽어 검증 20 % · L2 · 조기 멈춤으로 회귀 · 5겹 교차 검증 (평균 ± 표준편차) · 앙상블 5개의 95 % 예측 구간 (coverage · width) · 검증 R² · RMSE · MAE 보고 · `new.csv` 예측과 구간을 `out/pred.csv` 로 · 학습 곡선 `out/history.csv` · 모델 `out/model.json` | `jdh run examples/neuron-csv` · `▶` |
+
+## 수학 (advMath · Graphite)
+| 폴더 | 무엇 | 켜는 법 |
+|---|---|---|
+| `advmath-intersect/` | 두 그래프의 교점 — 부호가 바뀌는 곳을 반씩 좁혀 찾고 평면에 점으로 찍음 · 줌을 바꾸면 그래프가 다시 계산됨 | `jdh run examples/advmath-intersect` · `▶` |
+| `advmath-riccati/` | 미분방정식 y' = x² + y² (리카티) — `ode` 로 y(1) · 변수를 바꿔 (x 를 w = 1/y 의 함수로) 답이 터지는 x* 를 한 번에 · quatro (`avM.setQuatroMode`) 로 다시 풀어 double 의 오차를 잼 (정확한 해와 약 68 자리) · 풀이 곡선 · 급수 · 점근선을 검은 바탕 창에 | `jdh run examples/advmath-riccati` · `▶` (창을 닫으면 끝) |
+| `advmath-residue/` | 복소평면으로 실수 적분 — ∫ 1/(x⁴ + x² + 1) dx 를 유수 정리로 (`avM.roots` 로 극 · 위쪽 반평면 극의 유수 1/g'(p) 합 × 2πi) · `itg` 수치 적분과 π/√3 비교 · quatro 로 다시 계산 (약 71 자리) · 도메인 컬러링 위에 반원 경로 (노란 화살표) 와 극을 검은 바탕 창에 | `jdh run examples/advmath-residue` · `▶` (창을 닫으면 끝) |
+| `advmath-euler/` | 오일러 등식 e^(iπ) + 1 = 0 증명 — 급수 (`taylor` 계수와 (iθ)ⁿ/n! 비교) · 미분 (`dfc` · `odeSystem` 으로 E′ = iE 의 해가 하나뿐임) · 숫자로 확인 (`sum` 부분합 · 반원 경로 적분 · quatro) · 부분합이 -1 로 감기는 길을 창에 | `jdh run examples/advmath-euler` · `▶` (창을 닫으면 끝) |
+
 ## 3D 정팔면체 (다각형 오브젝트로 그리는 3D)
 | 폴더 | 무엇 | 켜는 법 |
 |---|---|---|

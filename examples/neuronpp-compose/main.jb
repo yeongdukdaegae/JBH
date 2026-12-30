@@ -1,0 +1,80 @@
+// NeuronPP 예제 — 낱말 셋 (동사 하나 + 낱말 둘) 으로 문장 만들기
+//   글을 읽혀 "앞의 두 낱말 다음에 무엇이 왔나" 를 세고, 그 확률로 동사의 꼴과 사이에 끼울 말 (to · the · my …) 을 고릅니다
+//   여기서는 따로 받을 파일이 없도록 낱말 목록을 섞어 문장 3,000개를 지어 읽힙니다
+//   실제로는 내 글을 읽힙니다:  npp.addTexts("m", "reviews.csv", "text");   (문장이 많고 여러 가지일수록 자연스러움)
+Use jawbreaker call jaw;
+Use NeuronPP call npp;
+
+var list call person = ["chef", "waiter", "manager", "driver", "teacher", "girl", "boy", "friend", "sister", "brother", "doctor", "farmer", "singer", "wizard"];
+var list call names = ["Maria", "Tom", "Anna", "Peter", "Lucy", "Omar", "Mina", "Jack"];
+var list call place = ["kitchen", "market", "school", "station", "garden", "castle", "village", "harbor", "library", "office"];
+var list call city = ["Paris", "Seoul", "London", "Cairo", "Lima", "Oslo"];
+var list call food = ["steak", "pizza", "soup", "bread", "cake", "pasta", "salad", "rice"];
+var list call thing = ["car", "book", "letter", "door", "bike", "lamp", "song", "map"];
+var list call det = ["The", "My", "Our", "The", "Her", "His", "The"];
+var list call det2 = ["the", "a", "my", "the", "some", "our", "his", "her"];
+var list call eaten = ["cooked", "ate", "ordered", "made", "bought", "loved", "brought"];
+var list call used = ["fixed", "found", "took", "bought", "opened", "wrote", "loved", "sold"];
+var list call moved = ["went to", "walked to", "drove to", "ran to", "came to", "moved to", "returned to"];
+var list call stayed = ["lived in", "worked in", "stayed in", "waited in", "slept in", "sat in"];
+var list call tail = [".", ".", ".", " yesterday.", " again.", " last night.", " with a friend.", " every day."];
+var int call r; var int call i; var int call k; var string call s; var string call who;
+
+func int pick(int size){ r = (r * 73 + 41) % 9973; returnVal(r % size + 1); }
+
+run{
+    npp.setWriter("m", "en");
+    npp.setGlue("m", 40);                 // 지은 글은 낱말이 적으므로 끼우는 말 (기능어) 로 볼 낱말 수도 줄임
+    r = 7; i = 0;
+    loop [i < 3000]{
+        who = det[pick(7)] + " " + person[pick(14)];
+        if [i % 4 == 0]{ who = names[pick(8)]; }                   // 넷에 하나는 이름이 주어
+        k = pick(6);
+        if [k == 1]{ s = who + " " + eaten[pick(7)] + " " + det2[pick(8)] + " " + food[pick(8)] + tail[pick(8)]; }
+        if [k == 2]{ s = who + " " + used[pick(8)] + " " + det2[pick(8)] + " " + thing[pick(8)] + tail[pick(8)]; }
+        if [k == 3]{ s = who + " " + moved[pick(7)] + " the " + place[pick(10)] + tail[pick(8)]; }
+        if [k == 4]{ s = who + " " + moved[pick(7)] + " " + city[pick(6)] + tail[pick(8)]; }
+        if [k == 5]{ s = who + " " + stayed[pick(6)] + " " + city[pick(6)] + tail[pick(8)]; }
+        if [k == 6]{ s = who + " " + stayed[pick(6)] + " the " + place[pick(10)] + tail[pick(8)]; }
+        npp.addText("m", s);
+        i = i + 1;
+    }
+    npp.train("m");
+    print("문장 " + npp.metric("m", "sentences") + "개 · 낱말 " + npp.metric("m", "vocab") + "가지 · 헤매는 정도 " + round(npp.metric("m", "perplexity") * 10) / 10);
+
+    print("");
+    print("① 낱말 셋 → 문장 (동사의 꼴과 전치사 · 관사는 모델이 고름)");
+    print("   go, Amodei, Assembly      → " + npp.compose("m", "go", "Amodei", "Assembly"));       // 처음 보는 이름 둘
+    print("   cook, chef, steak         → " + npp.compose("m", "cook", "chef", "steak"));
+    print("   live, wizard, castle      → " + npp.compose("m", "live", "wizard", "castle"));
+    print("   write, Dario, letter      → " + npp.compose("m", "write", "Dario", "letter"));
+    print("   eat, dragon, glorp        → " + npp.compose("m", "eat", "dragon", "glorp"));         // 처음 보는 낱말 둘
+
+    print("");
+    print("② 복잡한 문장: 세 값씩 더 적으면 절이 이어짐");
+    print("   " + npp.compose("m", "cook", "chef", "pasta", "bring", "waiter", "bread"));
+    npp.setLinks("m", "but");
+    print("   " + npp.compose("m", "go", "Maria", "Paris", "stay", "brother", "village"));
+    npp.setLinks("m", "and");
+    print("   " + npp.compose("m", "find", "girl", "map", "walk", "boy", "harbor", "open", "wizard", "door"));
+
+    print("");
+    print("③ 정하기");
+    npp.setTense("m", "present");
+    print("   현재 꼴이 글에 없음       → [" + npp.compose("m", "go", "chef", "kitchen") + "]");     // 읽은 글이 모두 과거라 만들지 않음 (지어내지 않음)
+    npp.setTense("m", "past");
+    npp.like("m", "glorp", "pizza");
+    print("   glorp 을 pizza 처럼       → " + npp.compose("m", "order", "manager", "glorp"));
+    npp.setFill("m", 0);
+    print("   끼우는 말을 적게          → " + npp.compose("m", "fix", "driver", "bike"));
+    npp.setFill("m", 0.6);
+
+    print("");
+    print("④ 그냥 만들기 (읽은 문장과 같은 것은 내보내지 않음)");
+    npp.setSeed("m", 3); i = 0;
+    loop [i < 4]{ s = npp.write("m"); print("   " + s + "   베낌 " + npp.isCopy("m", s)); i = i + 1; }
+    print("   My sister 로 시작         → " + npp.writeFrom("m", "My sister"));
+    print("   The chef 다음에 올 낱말   → " + npp.nextWords("m", "The chef", 5));
+
+    npp.exportModel("m", "writer.jbnpp");     // 게임에는 이 파일만 넣고 npp.importModel("writer.jbnpp", "m"); 로 바로 씀
+}

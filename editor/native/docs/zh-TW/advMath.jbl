@@ -1,0 +1,71 @@
+// advMath — 高級數學內建庫 (0.11.1) (唯讀說明書) · 無渲染複數座標系
+//   Use advMath call avM;
+//
+// ── 什麼是無渲染 ──
+//   不需要螢幕 · 視窗 · GPU，只做計算的空間 — 把繪製和計算分開
+//   · 在伺服器 (Zerver) · --no-box · 網頁 · APK 上結果相同
+//   · 需要圖像時讀取算好的值 (fieldCount · fieldAt) 用 DisPlayer · Canvas 繪製，或用 exportField 寫成 CSV
+//
+// ── 準備複平面 (用 ID 呼叫) ──
+//   avM.setCompCoord("p");              建立 ID 為 "p" 的想像中的複平面 (橫 = 實部 · 縱 = 虛部) · 用同一 ID 再次呼叫會清空點和網格
+//   avM.removeCompCoord("p");           刪除平面 · 每個 ID 是獨立的平面 (點和網格不共用 · 最多 1000 個)
+//   · 所有平面命令和值的第一個參數都是平面 ID: avM.setPoint("p", "A", 1 + 2i) · avM.point("p", "A")
+//   · roots · conj · arg · exp · log · sqrt · polar 不需要平面
+//
+// ── 點 ──
+//   avM.setPoint("p", "A", 1 + 2i);          命名的點 (同名則移動 · 數字的虛部為 0)
+//   avM.removePoint("p", "A");  avM.clearPoints("p");
+//   avM.point("p", "A") → comp · avM.pointCount("p") → int · avM.dist("p", "A", "B") → float · avM.angle("p", "A") → float (度)
+//   avM.hasPoint("p", "A") → bit (該點是否存在)
+//
+// ── 映射 (一次處理所有點) ──
+//   avM.mapPoints("p", "add", w) z + w · "mul" z·w (旋轉 + 縮放) · "pow" z^w · "inv" 1/z · "conj" · "exp" · "log" · "sqrt"
+//   avM.rotatePoints("p", 90, 0);            繞中心按度旋轉 (90 的倍數精確)
+//   avM.mobiusPoints("p", a, b, c, d);       z → (az + b) / (cz + d) (ad − bc ≠ 0)
+//
+// ── 連續判定 · 式 ──
+//   avM.isContinuous(axisY=f(x, a), 1)  在 x = 1 處連續則為 1 (bit) — f(1) 有定義, 且從兩側逼近 (h = 10^-2 … 10^-12) 時差值縮小到 0
+//                                       · 定義域端點 (sqrt 的 0) 缺一側, 為 0 · 能展開成式子時用符號極限精確判斷 (左右極限 = f(x0)) · 否則用數值 (極小的跳躍可能漏判)
+//   avM.formula(dfc(f(x, a)))           式子的文字形式 — dfc · lim · 一般運算式 (例: "3 * a * x ** 2 + b") · x 為該式專用變數
+//   avM.coefs(dfc(f(x)))                若為 x 的多項式則回傳係數清單 (從高次開始 · a, b 取當時的值) — avM.roots(avM.coefs(dfc(f(x)))) = 極值候選
+//   圖形視覺化 (視窗 · 刻度 · 縮放 · 向量 · 函數圖形) 在 Graphite — Use Graphite call gph; (Graphite.jbl)
+//
+// ── 計算網格 (field) ──
+//   avM.setField("p", [-2, 1], [-1.5, 1.5], [300, 200]);   實部範圍 · 虛部範圍 · [欄, 列] (包含端點 · 最多 4000000 格 · y = 0 在下)
+//   avM.fillField("p", "mandelbrot", 100);    z ← z² + c · 直到 |z| > 2 的次數 → fieldCount
+//   avM.fillField("p", "julia", [c, 迭代]) · "newton" [多項式係數] (fieldAt = 到達的根) · "poly" · "pow" · "exp" · "log" · "sqrt" · "inv" · "mobius" · "z"
+//   avM.fieldAt("p", x, y) → comp · avM.fieldCount("p", x, y) → int · avM.fieldZ("p", x, y) → comp · fieldWidth() · fieldHeight()
+//   avM.exportField("p", "out/grid.csv");     ix, iy, re, im, f_re, f_im, abs, arg, count
+//
+// ── 複數函式 (不需要座標系) ──
+//   avM.roots([1, 0, 1]) → [0-1i, 0+1i] 多項式的根 · avM.conj · arg (度) · exp · log · sqrt (主值) · polar(r, 度) → comp
+//   avM.residue(f(z), z = 1i) → comp    z = p 處的留數 (繞 p 的小圓上的積分 / 2πi) — 不論極點階數 · 本性奇點也可 (avM.residue(avM.exp(1 / z), z = 0) = 1) · 解析點為 0
+//                                       · 半徑從 0.1·max(1, |p|) 起每次縮小 4 倍直到值不再變化 — 附近有其他極點也可 (1/(z (z − 0.001)) 在 0 → −1000) · 比 1e-5·max(1, |p|) 更近則得到兩者之和
+//   avM.countZeros(f(z), z = circle(0, 2)) → int  閉合路徑內的 (零點數 − 極點數) · 重根按重數計 — 輻角原理 (沿路徑 f 繞 0 幾圈 · 不需要 f' · 含迴圈的函式也可)
+//                                       · 路徑: circle (順時針為負) · arc (360° 的倍數) · 起點 = 終點的折線 [1, 1i, -1, -1i, 1] · 路徑上的零點 · 極點報錯 · f 須解析 (conj · abs 無意義)
+//                                       · 閉合曲線也可: avM.countZeros(f(z), z = g(t), t = 0, 2 * pi()) (g(t0) = g(t1))
+//
+// ── 256 位元數學 (avM.setQuatroMode · 0.11.1) ──
+//   avM.setQuatroMode();                從這一行起數學功能用 quatro (256 位元 · 約 71 位) 計算 — 不可撤銷 (直到程式結束)
+//   var quatro call a = solve(x * x - 2, x = 1);    → √2 精確到 71 位 (牛頓法 · 二分法都用 256 位元)
+//   var quatro call e = lim((1 + 1 / x) ** x, x = inf);   → e 精確到 71 位
+//   var quatro call y = ode(-0.5 * y, t = 0, 4, y = 10);  → 10·e⁻² (Gragg–Bulirsch–Stoer · 相對誤差約 1e-68)
+//   · dfc · lim · taylor · tagn · tagnVal · solve · ode · odeSystem · A \ b 用 256 位元計算 · 結果為 quatro (放進 float 變數則捨入為 double)
+//   · 矩陣 · comp 也用 256 位元: 每個成分 · 部分都帶一個 256 位元影子 (double 為捨入值 · 輸出為 12 位)
+//       + - * / ** · @* · ^ · -m · revMatrix · determinant (→ quatro) · eigenValues · eigenVector (對稱) · A \ b · 矩陣字面值 [0.1, … ] · m[i, j] = q;
+//       comp: + - * / ** · -z · abs (→ quatro) · z.rl = q; · 0.1 + 0.2i 字面值
+//       取出: var quatro call v = m[0, 0];  ·  var quatro call r = z.rl;  (放進 float 變數則為 double)
+//   · 分解也用 256 位元: luOf · qrOf · svdOf (結果矩陣帶影子) · cond → quatro · pinv · rank (門檻 = max(m, n) · σ_max · 2^-230 — 只在 double 捨入程度上奇異的矩陣按滿秩計)
+//   · 非對稱特徵值也是 256 位元: compEigenValues · compEigenVector (comp 串列 · 取出 var quatro call r = z.rl;)
+//   · advMath 的複數函數也是: avM.conj · exp · log · sqrt · polar (→ comp) · arg (→ quatro · 度) · roots (伴隨矩陣 + 牛頓修正 · 複係數用 Durand–Kerner)
+//   · 用途: 瞬間的極高精度 — 病態矩陣 (Hilbert) · 驗算 · 短計算 (慢: 一次 3×3 矩陣乘法數十 µs)
+//   · lim 的數值估計 (Richardson · Aitken) · taylor 的冪級數運算 · avM.coefs 也是 256 位元 (係數 1/5040 到 71 位)
+//   · 開啟後變慢 (一次 ode 約 0.2 秒) — 只在誤差要緊時用
+//
+// ── 原理 ──
+//   · 複數 z = x + yi 是平面上的點 (x, y) — 加法 = 接箭頭 · 乘法 = 長度相乘、角度相加 (乘 i 就是旋轉 90°)
+//   · 曼德博: 每格重複 z² + c，長度超過 2 就停下記錄次數
+//   · 牛顿: 每步走到切线与 0 相交处 — 每格到達的根不同，边界成为分形
+//   · 全部只寫在記憶體表中 (無渲染) — 相同輸入在哪裡都是同一張表
+//
+//   · 非對稱矩陣的特徵值用 jawbreaker 的 compEigenValues(m) · compEigenVector(m, k)

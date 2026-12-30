@@ -1,0 +1,57 @@
+Use jawbreaker call jaw;
+Use Neuron call nn;
+// 회귀 · 추론 통계 (Neuron 0.11.1): 기대값은 statsmodels 0.15 OLS (HC3 는 use_t=True) 로 계산한 값 — 유효 숫자 6자리
+//   비료 양 0 ~ 10 → 수확량 (참 곡선 3 + 2x - 0.15x² + 잡음 0.4)
+run{
+    nn.setSeed(1);
+    nn.setRegression("crop", 1, 2);
+    var list call xs = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    var list call ys = [3.02, 5.04, 6.22, 7.79, 8.97, 9.41, 10.22, 9.3, 9.43, 8.57, 7.69];
+    var int call i = 1;
+    loop [i <= xs.length]{ nn.addData("crop", xs[i], ys[i]); i += 1; }
+    nn.train("crop", 1);
+    var compound call s = [];
+    nn.summary("crop") as ("s");
+    print("coef " + s["coef"]);
+    print("se " + s["se"]);
+    print("p " + s["p"]);
+    print("r2 " + s["r2"] + " adj " + s["adjR2"] + " F " + s["F"] + " pF " + s["pF"] + " aic " + s["aic"] + " df " + s["df"]);
+    print("terms " + s["terms"] + " ci " + nn.coef("crop", "x1^2", "lo") + " " + nn.coef("crop", "x1^2", "hi"));
+    var list call o = [];
+    nn.optimum("crop", "x1") as ("o");
+    print("optimum " + o);
+    var list call pi = [];
+    nn.predictInterval("crop", 4.5) as ("pi");
+    print("pred " + pi);
+    nn.meanInterval("crop", 4.5) as ("pi");
+    print("mean " + pi);
+    nn.setRobust("crop", 1);
+    nn.summary("crop") as ("s");
+    print("hc3 se " + s["se"] + " F " + s["F"]);
+    var string call t = "";
+    nn.exportModel("crop") as ("t");
+    nn.importModel("crop2", t);
+    print("import " + nn.coef("crop2", "x1", "coef") + " " + nn.coef("crop2", "x1", "se"));
+
+    // 묶음 · 시간 나누기 · 중요도: 밭 4곳 (밭마다 높이가 다름) · 입력 2개 (fert 는 쓸모 · junk 는 쓸모없음)
+    nn.setRegression("farm", 2, 1);
+    var int call f = 0;
+    loop [f < 4]{
+        nn.setGroup("farm", "밭" + f);
+        var int call k = 0;
+        loop [k < 6]{ nn.addData("farm", [k, (k * 7 + f * 3) % 5], 1 + 2 * k + f * 1.5 + ((k * 3 + f) % 4) * 0.1); k += 1; }
+        f += 1;
+    }
+    var compound call cv = [];
+    nn.crossValidate("farm", 4, 1) as ("cv");
+    print("group cv folds " + cv["folds"] + " r2>0.5 " + (cv["r2"] > 0.5) + " rmse " + cv["rmse"]);
+    nn.setSplit("farm", "time");
+    nn.crossValidate("farm", 3, 1) as ("cv");
+    print("time cv folds " + cv["folds"] + " rmse " + cv["rmse"]);
+    nn.setSplit("farm", "auto");
+    var compound call imp = [];
+    nn.importance("farm", "all", 10) as ("imp");
+    print("importance " + imp["names"] + " fert>junk " + (imp["increase"][1] > 10 * imp["increase"][2]));
+    nn.setValidation("farm", 0.25);
+    print("val group r2 " + nn.metric("farm", "r2", "val"));
+}

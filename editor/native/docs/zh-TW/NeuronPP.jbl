@@ -1,0 +1,82 @@
+// NeuronPP — 造句內建函式庫 (0.11.1) (唯讀說明書) · 讀大量文字後寫出新句子 · 目前只支援英語
+//   Use NeuronPP call npp;
+//
+// ── 原理 ──
+//   把句子切成詞，統計"前兩個詞後面出現過什麼" → 造句時按這個機率一個詞一個詞地接下去
+//   它不懂意思 — 只模仿讀過的文字的寫法 (連錯字也學) · 不能對話、回答問題或寫長故事
+//   不會原樣輸出讀過的句子 (相同就重寫)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  一個新句子
+//   }
+//
+// ── 教它 ──
+//   npp.setWriter("m", "en");                     新建模型 m (已有則清空) · 讀的時候跳過其他語言的句子 · 目前只有 "en"
+//   npp.addTexts("m", "a.csv", "text");           CSV 的一欄 (欄名或序號) · npp.addTexts("m", "a.jwst"); 檔案 · npp.addTexts("m", "t"); 已載入的 JWST 文件
+//   npp.addText("m", "The chef cooked the steak.");     一段文字 (可以含多句)
+//   npp.train("m");                               學習 · 加了文字後再呼叫一次
+//       只用 2 ~ 40 個詞的句子 · 每二十句留出一句用來測量
+//       句子少於 1,000 句時會提示 (太少時只能寫出和讀過的幾乎一樣的句子)
+//
+// ── 用三個詞造句: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (動詞, 作主詞的詞, 另一個詞) → "Amodei went to Assembly."
+//       動詞形式 (go → went) 和中間插入的詞 (to · the · my · a …) 由模型從讀過的文字中選 — 詞與詞之間最多兩個
+//       動詞寫原形或過去式都可以 · 文字裡從沒出現過該動詞的形式時返回 "" 並提示 (不會編造)
+//       生詞 (Amodei · glorp) 也可以: 首字母大寫當作名字的位置，否則當作罕見詞的位置
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      每多寫三個值就多一個子句 (最多 4 組)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            動詞寫 "?" → 由模型選與詞相配的動詞  → "The chef cooked the steak."
+//       候選 = 文字中過去式出現得足夠多的動詞 (不含 be · have · do 以及只作修飾語的 -ed 詞) · 比起只是常見的動詞 (said · got)，更選與這些詞一起出現過的動詞
+//       文字中該詞很少時可能選出奇怪的動詞 (不懂詞義) · 兩個生詞之間會用常見動詞
+//   npp.composeWords("m", "chef steak kitchen")       2 ~ 4 個詞 (空格或逗號分隔 · 可以直接傳入使用者輸入的一行)
+//       其中有動詞 (ate · cooked 這樣的過去式最確定 · 或 eat · bring 這樣只作動詞的詞) 就用它，沒有則像 "?" 那樣選
+//       park · cook · love 這類兩用的詞會按兩種理解各造一句，留下更合理的 · 第一個詞 (不算動詞) 是主詞
+//       第三個詞前至少加一個介詞之類的詞 (in the kitchen · with fries) · 造不出則 "" (詞數不對時只提示一次)
+//   npp.setLinks("m", "because");                 連接子句的詞 (預設由模型從 "and, but, so, because, when, while" 中選)
+//   npp.setTense("m", "present");                 "past" 過去 (預設) · "present" 現在 · "any" 由模型選擇
+//   npp.setFill("m", 0.6);                        插入中間詞的傾向: 0 = 簡短 (Boy ate pizza.) ~ 3 = 多加 · 預設 0.6
+//   npp.setVariety("m", 0.7);                     同樣的詞也寫出不同的句子: 0 = 總是最可能的句子 (預設) ~ 1 = 變化很大 — 選的動詞和中間詞會變
+//       不選剛寫過的 8 個句子 (沒有別的可選時用最早寫過的) · 自己寫了動詞時只有中間詞能變, 所以只有一兩種 · 指定 npp.setSeed 後順序總是一樣
+//       值越大越會出現不太可能的句子 (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
+//   npp.setFree("m", 1);                          兩個詞的順序也由模型決定 (預設 0 = 先寫的詞作主詞)
+//   npp.like("m", "glorp", "pizza");              把生詞當作認識的詞 (glorp 用在 pizza 出現的位置)
+//
+// ── 自由造句 ──
+//   npp.write("m")                                一個新句子 (值) · 寫不出時為 ""
+//   npp.writeFrom("m", "My husband")              以這段文字開頭的句子
+//   npp.nextWords("m", "the food was", 5)         後面可能出現的詞 → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   把 10 個句子存入 JWST 文件 d (與 nup.split 相同的結構 → 可接著用 nup.mark · markKind)
+//   npp.isCopy("m", "The food was good.")         這句話若原樣出現在讀過的文字中則為 1
+//   npp.setLength("m", 3, 15);                    write 的詞數 (最少 · 最多)
+//   npp.setWild("m", 1.0);                        0.1 平實 ~ 3 天馬行空
+//   npp.setSeed("m", 1);                          種子相同 = 句子相同
+//   npp.setBlock("m", "damn, hell");              寫出的句子裡不許出現的詞 ("" = 取消)
+//   npp.setCopy("m", 1);                          也允許輸出和讀過的相同的句子 (預設 0)
+//
+// ── 帶走模型 ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      只儲存統計的數 (不含讀過的文字) · 遊戲裡只放這個檔案
+//       載入的模型不能接著教 (沒有文字) · 也沒有 metric 的 perplexity · known
+//
+// ── 學習方式 (可省略 · 在 train 之前) ──
+//   npp.setOrder("m", 2);        看前面幾個詞 (1 ~ 3) · 3 稍微自然一些，但檔案變大
+//   npp.setVocab("m", 20000);    記住多少個詞 (按常見程度) · 減少可縮小檔案
+//   npp.setGlue("m", 100);       把最常見的多少個詞當作中間詞 (虛詞) · 文字很少時調小
+//
+// ── 效果如何 ──
+//   npp.metric("m", "perplexity")     在留出的句子上猜下一個詞時的困惑度 (越小越好)
+//       "known" 留出句子中認識的詞的比例 · "sentences" · "tokens" 讀過的量 · "vocab" 詞數 · "classes" 詞的分組數
+//
+//   測得的值: 2 萬條英語店鋪評論 (17.5 萬句 · 239 萬詞) → 學習 3 秒 · 記憶體 170 MB · 模型檔案 9.6 MB · 每次 write 6 ms
+//       perplexity 80 · 寫 3,000 句，與讀過的句子相同的 0 句 (不攔截時 27 句)
+//       compose: 手寫的 (動詞, 詞, 詞) 24 組中語法正確的 20 句 · 兩個子句的 6 組中 4 句
+//           從文字中自動抽取的 100 組中 65 句 — 給了不能作主詞的詞 (worst · quick …) 就會寫出彆扭的句子
+//       文字增到 4 倍 (8 萬條評論 · 68.5 萬句 · 1,106 萬詞): 學習 10 秒 · 記憶體 450 MB · 模型檔 26 MB · perplexity 68 · 同樣的 24 組中 21 句 (2 萬條的模型按同一標準為 18 句)
+//           setOrder 3: perplexity 64.5 · 檔案 51 MB — compose 的結果沒有明顯變化
+//       也會寫出沒有冠詞的句子 (Boy ate pizza.) — 因為讀的文字 (評論) 就是這樣寫的 · 調高 setFill 會減少
+//       它不看意思，所以語法正確的句子也可能講不通 (The owner talked to the problem.)

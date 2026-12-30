@@ -1,0 +1,7 @@
+// 소켓 하나에 어절 하나 · #이름 은 바로 찾는 이름 (없어도 됨)
+typeSet{ word = w; lang = l; }
+data{
+    #ramen{ w:ramen/l:ja/s:0.61 }
+    #anthropic{ w:amodei/l:it/s:0.5 }
+    { w:trailer/l:en/s:1 }
+}

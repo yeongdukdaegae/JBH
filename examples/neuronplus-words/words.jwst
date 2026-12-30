@@ -1,0 +1,11 @@
+data{
+    #음식{
+        {w:pizza}{w:sushi}{w:noodles}{w:salad}{w:soup}{w:steak}{w:pasta}
+    }
+    #탈것{
+        {w:truck}{w:bus}{w:van}{w:taxi}{w:wagon}{w:jeep}{w:car}
+    }
+    #영상{
+        {w:movie}{w:film}{w:video}{w:cartoon}{w:documentary}{w:sequel}{w:episode}
+    }
+}

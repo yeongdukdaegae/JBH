@@ -1,0 +1,82 @@
+// NeuronPP — sentence writing built-in library (0.11.1) (read-only manual) · reads many texts and writes new sentences · English for now
+//   Use NeuronPP call npp;
+//
+// ── How it works ──
+//   It cuts sentences into words and counts "what came after these two words" → to write, it follows those odds one word at a time
+//   It does not know meaning — it copies the style of the texts (typos too) · it cannot hold a conversation, answer questions or tell a long story
+//   It never gives back a sentence it read (if one comes out the same, it writes another)
+//
+//   Use jawbreaker call jaw;
+//   Use NeuronPP call npp;
+//   run{
+//       npp.setWriter("m", "en");
+//       npp.addTexts("m", "reviews.csv", "text");
+//       npp.train("m");
+//       print(npp.compose("m", "go", "Amodei", "Assembly"));     →  Amodei went to Assembly.
+//       print(npp.write("m"));                                    →  one new sentence
+//   }
+//
+// ── Teaching ──
+//   npp.setWriter("m", "en");                     make model m (emptied if it exists) · sentences in other languages are skipped · only "en" for now
+//   npp.addTexts("m", "a.csv", "text");           one CSV column (name or number) · npp.addTexts("m", "a.jwst"); a file · npp.addTexts("m", "t"); a loaded JWST document
+//   npp.addText("m", "The chef cooked the steak.");     one text (it may hold several sentences)
+//   npp.train("m");                               learn · call it again after adding texts
+//       only sentences of 2 to 40 words are used · one sentence in twenty is held out for measuring
+//       it tells you when there are fewer than 1,000 sentences (with few, it can only write sentences almost equal to the ones it read)
+//
+// ── A sentence from three words: compose ──
+//   npp.compose("m", "go", "Amodei", "Assembly")      (verb, the word that is the subject, the other word) → "Amodei went to Assembly."
+//       the verb form (go → went) and the words in between (to · the · my · a …) are picked from the texts — up to two between words
+//       write the verb in its base or past form · if no form of the verb is in the texts it returns "" and says so (it does not make one up)
+//       new words (Amodei · glorp) work too: a capital first letter means a name, otherwise a rare word
+//   npp.compose("m", "cook", "chef", "steak", "bring", "waiter", "wine")      three more values per extra clause (up to 4 groups)
+//       → "The chef cooked the steak and the waiter brought us a wine."
+//   npp.compose("m", "?", "chef", "steak")            "?" as the verb → the model picks a verb that fits the words  → "The chef cooked the steak."
+//       candidates = verbs whose past form is common enough in the texts (not be · have · do, and not -ed words used only as describing words) · it prefers a verb seen with those words over one that is merely common (said · got)
+//       with a word that is rare in the texts the verb can be odd (it does not know meanings) · two unknown words get a common verb
+//   npp.composeWords("m", "chef steak kitchen")       2 to 4 words (split by spaces or commas · a typed line can be passed as it is)
+//       if a verb is among them (a past form such as ate · cooked is certain · or a word used only as a verb such as eat · bring) it is used, otherwise one is picked as with "?"
+//       for words used both ways (park · cook · love) it makes the sentence both ways and keeps the likelier one · the first word (not counting the verb) is the subject
+//       at least one word such as a preposition goes before the third word (in the kitchen · with fries) · "" if it cannot (a wrong number of words is reported once)
+//   npp.setLinks("m", "because");                 the words that join clauses (default: the model picks from "and, but, so, because, when, while")
+//   npp.setTense("m", "present");                 "past" (default) · "present" · "any" (the model picks)
+//   npp.setFill("m", 0.6);                        how readily it adds in-between words: 0 = short (Boy ate pizza.) to 3 = many · default 0.6
+//   npp.setVariety("m", 0.7);                     different sentences from the same words: 0 = always the most likely one (default) to 1 = very varied — the picked verb and the in-between words change
+//       it skips the 8 sentences it just gave (if nothing else is left, the one given longest ago) · with a verb you wrote only the in-between words can change, so one or two variants · with npp.setSeed the order is always the same
+//       higher values also give less likely sentences (0.7: The chef burned / cooked / took the steak … · 1: The chef said the steak was …)
+//   npp.setFree("m", 1);                          let the model pick the order of the two words (default 0 = the first word is the subject)
+//   npp.like("m", "glorp", "pizza");              treat a new word like a known one (glorp goes where pizza would)
+//
+// ── Free writing ──
+//   npp.write("m")                                one new sentence (a value) · "" if it cannot
+//   npp.writeFrom("m", "My husband")              a sentence that starts with this text
+//   npp.nextWords("m", "the food was", 5)         likely next words → ["good", "great", "not", "just", "very"]
+//   npp.writeDoc("m", "d", 10);                   10 sentences as JWST document d (same shape as nup.split → go on with nup.mark · markKind)
+//   npp.isCopy("m", "The food was good.")         1 if the sentence is in the texts it read
+//   npp.setLength("m", 3, 15);                    words per written sentence (at least · at most)
+//   npp.setWild("m", 1.0);                        0.1 plain to 3 wild
+//   npp.setSeed("m", 1);                          same seed = same sentences
+//   npp.setBlock("m", "damn, hell");              words that must not appear ("" = none)
+//   npp.setCopy("m", 1);                          also allow sentences equal to ones it read (default 0)
+//
+// ── Moving a model ──
+//   npp.exportModel("m", "m.jbnpp");   npp.importModel("m.jbnpp", "m");      only the counts are stored (not the texts) · ship just this file with a game
+//       a loaded model cannot be taught further (it has no texts) and has no perplexity · known metric
+//
+// ── How it learns (optional · before train) ──
+//   npp.setOrder("m", 2);        how many words back it looks (1–3) · 3 reads a little more naturally but the file grows
+//   npp.setVocab("m", 20000);    how many words to remember (most common first) · fewer = smaller file
+//   npp.setGlue("m", 100);       how many of the most common words count as in-between (function) words · lower it for very small texts
+//
+// ── How good is it ──
+//   npp.metric("m", "perplexity")     how lost it is guessing the next word of held-out sentences (lower is better)
+//       "known" share of held-out words it knows · "sentences" · "tokens" amount read · "vocab" words · "classes" word groups
+//
+//   Measured: 20,000 English shop reviews (175,000 sentences · 2.39 million words) → 3 s to learn · 170 MB memory · 9.6 MB model file · 6 ms per write
+//       perplexity 80 · 3,000 written sentences, 0 equal to a sentence it read (27 without the guard)
+//       compose: 20 grammatical sentences from 24 hand-written (verb, word, word) inputs · 4 of 6 with two clauses
+//           65 of 100 for inputs pulled from text automatically — a word that cannot be a subject (worst · quick …) gives an odd sentence
+//       four times the text (80,000 reviews · 685,000 sentences · 11.06 million words): 10 s to learn · 450 MB of memory · 26 MB model file · perplexity 68 · 21 of the same 24 (by the same yardstick the 20,000-review model gives 18)
+//           setOrder 3: perplexity 64.5 · 51 MB file — no visible change in compose results
+//       sentences without articles (Boy ate pizza.) happen — the reviews it read are written that way · a higher setFill gives fewer
+//       it does not look at meaning, so a grammatical sentence can still make no sense (The owner talked to the problem.)

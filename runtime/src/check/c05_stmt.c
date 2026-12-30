@@ -27,6 +27,33 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
     switch (s->k) {
     case N_USE: case N_LIB: return;
     case N_VAR: {
+        if (s->dyn) {   /* var dynFunc call f(형식 a, …) (= 식); — 매개변수 = 변수 (같은 이름의 int · float · bit 변수가 보이면 그것을 씀) */
+            curLine = s->line;
+            if (LAM) E(s, "dynFunc '%s' 은(는) 익명 함수 안에서 선언할 수 없습니다", s->name);
+            InfoMap *cur = sc[ns - 1];
+            if (im_get(cur, s->name)) E(s, "'%s' 은(는) 이미 같은 범위에 선언되어 있습니다", s->name);
+            { Node *fd; if (fnByName(s->name, &fd)) E(s, "dynFunc '%s' 은(는) 함수 이름과 같습니다 (f(…) 가 무엇을 부르는지 헷갈려서)", s->name); }
+            int kind = ns == 1 ? (M->isLib ? VK_GLOBAL : VK_TVAR) : (!M->isLib && runK >= 0 && ns == 2) ? VK_RVAR : VK_LOCAL;
+            s->dynOld = jb_calloc((size_t)s->nparams + 1);
+            for (int k = 0; k < s->nparams; k++) {
+                Param *p = &s->params[k];
+                if (!strcmp(p->name, s->name)) E(s, "dynFunc '%s' 의 매개변수 이름이 dynFunc 이름과 같습니다", s->name);
+                for (int q = 0; q < k; q++) if (!strcmp(s->params[q].name, p->name)) E(s, "dynFunc '%s' 의 매개변수 '%s' 이(가) 두 번 나옵니다", s->name, p->name);
+                Info *o = look(p->name, sc, ns);
+                if (o) {
+                    if (o->hasDims || !(o->ty == TY_INT || o->ty == TY_FLOAT || o->ty == TY_BIT))
+                        E(s, "매개변수 '%s' 와 이름이 같은 변수가 이미 %s 형식으로 있습니다 — dynFunc 는 int · float (double) · bit 변수만 함께 씁니다 (다른 이름을 씁니다)", p->name, ty_name(o->ty));
+                    o->capd = 1; o->used = 1; p->info = o; s->dynOld[k] = 1;
+                } else {
+                    Info *i = info_new(p->name, p->ty, NULL); i->kind = kind; i->mod = M->name; i->runK = runK; i->file = M->file; i->line = s->line; i->capd = 1;
+                    im_set(cur, i); p->info = i;
+                }
+            }
+            Info *fi = info_new(s->name, TY_DYN, NULL); fi->kind = kind; fi->mod = M->name; fi->runK = runK; fi->file = M->file; fi->line = s->line; fi->capd = 1;
+            fi->dynDecl = s; fi->dynNs = ns; im_set(cur, fi); s->info = fi;
+            if (s->expr) dynBody(fi, s->expr, sc, ns);
+            return;
+        }
         if (s->tyName && !s->ty) E(s, "타입 '%s' 이(가) 없습니다 (Type %s{ … } 로 만듭니다)", s->tyName, s->tyName);
         if (s->house) {   /* 크기가 정해진 숫자 형식만 (버퍼 안 자리가 고정) */
             if (M->isLib || runK < 0 || curFn) E(s, "house 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
@@ -76,6 +103,10 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         curLine = s->line;
         Info *i = look(s->name, sc, ns);
         if (!i) E(s, "변수 '%s' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)", s->name);
+        if (i->ty == TY_DYN) {   /* f = 식; — 식을 기억 (부를 때마다 계산) */
+            if (!i->dynDecl) E(s, "dynFunc '%s' 의 식은 익명 함수 안에서 넣을 수 없습니다", s->name);
+            dynBody(i, s->expr, sc, ns); s->info = i; s->ty = TY_DYN; return;
+        }
         capRO(s, i);
         if (i->param && i->ty == TY_STRING) E(s, "string 매개변수 '%s' 의 값은 바꿀 수 없습니다", s->name);
         if (isL(i->ty) && s->expr->k == N_MAT) { s->expr->asList = 1; s->expr->comp = i->ty == TY_COMPOUND; }
@@ -107,7 +138,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             if (bt == TY_ANY) s->anyBase = 1; else itemOk(s->expr, vt, bt == TY_COMPOUND);
             s->isList = 1; return;
         }
-        if (bt == TY_MATRIX && !s->c) E(s, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[1, 2] = 값;)");
+        if (bt == TY_MATRIX && !s->c) E(s, "행렬 성분은 [행, 열] 두 번호로 씁니다 (예: m[0, 1] = 값; · 번호는 0 부터)");
         if (bt != TY_MATRIX) E(s, "[행, 열] 은 행렬에만 쓸 수 있습니다 ('%s' 은(는) %s)", s->a->name ? s->a->name : s->a->prop ? s->a->prop : "?", ty_name(bt));
         idxCheck(s, sc, ns, s->a->hasDims ? s->a->dims : NULL);
         int t = ex(s->expr, sc, ns);

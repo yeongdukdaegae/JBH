@@ -6,7 +6,7 @@ run {
     var house float call sp = 2.5;
     var house bit call on = true;
     var house matrix[1, 3] call pos = [1, 2, 3];
-    hp = hp - 7; sp = sp * 2; pos[1, 2] = 9;
+    hp = hp - 7; sp = sp * 2; pos[0, 1] = 9;
     hp = 41;
     print("pre " + data.house.i32(0));
     hp = 93;
