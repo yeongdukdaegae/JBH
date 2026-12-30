@@ -135,7 +135,27 @@ def cabin(m, PZ):
     for z, n, mt in ((PZ, -1, 'inw'), (PZ + .05, 1, 'dark')): face(m, mt, sbox(-IN, FL, IN, 3.45), lambda x, y, z=z: (x, y, z), (0, 0, n))
     face(m, 'steel', door.difference(door.buffer(-.03)), lambda x, y: (x, y, PZ - .004), (0, 0, -1)); face(m, 'black', rr(-.24, 2.0, .24, 2.8, .05), lambda x, y: (x, y, PZ - .005), (0, 0, -1))
     m.rbox('dark', (0, 1.55, 10.08), (2.7, .80, .62), .06); m.rbox('under', (0, 2.0, 10.02), (2.5, .07, .5), .03); m.mat_('scr', '#24485c', 0, .3, glow=.5); [m.box('scr', (x, 2.09, 10.02), (.30, .16, .03)) for x in (.25, .62, .99)]; m.cyl('steel', (.62, 2.03, 9.86), (.62, 2.17, 9.80), .018, 8); m.rbox('gask', (.62, 2.18, 9.80), (.16, .04, .04), .015); m.rbox('gask', (.62, 1.62, 9.12), (.48, .10, .46), .04); m.rbox('gask', (.62, 2.0, 8.90), (.46, .66, .09), .04); m.cyl('under', (.62, FL, 9.12), (.62, 1.57, 9.12), .05, 8)
+IMG = os.path.join(OUT, '..', 'images'); WIDE = ('milk', 'seat', 'book', 'line', 'plane', 'quiet', 'bank', 'pear'); TALL = ('pear', 'quiet', 'milk', 'book')
+def pic(m, mat, c, right, w, h, up=(0, 1, 0)):         # 그림 한 장: 보는 사람의 오른쪽 방향 right
+    c, r, u = (np.array(x, float) for x in (c, right, up)); r *= w / 2; u *= h / 2; m.quad(mat, c - r - u, c + r - u, c + r + u, c - r + u, uv=((0, 1), (1, 1), (1, 0), (0, 0)))
+def posters(m, PZ, cab):
+    m.mat_('map', '#ffffff', 0, .45, tex=f'{IMG}/routemap.jpg'); [m.mat_('w_' + a, '#ffffff', 0, .5, tex=f'{IMG}/ads/{a}_w.jpg') for a in WIDE]; [m.mat_('p_' + a, '#ffffff', 0, .5, tex=f'{IMG}/ads/{a}_p.jpg') for a in TALL]; k = q = 0
+    for s in (-1, 1):
+        for c in DC: pic(m, 'map', (s * (IN - .103), 3.19, c), (0, 0, s), .90, .276)                      # 문 위 노선도 (가로 : 세로 = 2000 : 614)
+        for a, b in zip(DC, DC[1:]):
+            for o in (-1.06, 0, 1.06): z = (a + b) / 2 + o; m.box('alum', (s * (IN - .006), 3.183, z), (.012, .245, .96)); pic(m, 'w_' + WIDE[k % 8], (s * (IN - .0135), 3.183, z), (0, 0, s), .94, .235); k += 1      # 창 위 가로 광고
+            z = a + DW + .39; m.box('alum', (s * (IN - .006), 2.62, z), (.012, .60, .44)); pic(m, 'p_' + TALL[q % 4], (s * (IN - .0135), 2.62, z), (0, 0, s), .42, .588); q += 1                                 # 문 옆 세로 광고
+    for z, d in ((-HB + .07, 1), (PZ, -1)):            # 차 끝 벽의 큰 노선도
+        for x in (-.945, .945): m.box('alum', (x, 2.42, z + d * .006), (.95, .31, .012)); pic(m, 'map', (x, 2.42, z + d * .0135), (d, 0, 0), .93, .2855)
+UZ = (-4.87, 0., 4.87)                                 # 가운데 통로 위 안내 화면의 자리
+def screens():                                         # 화면 두 장짜리 유닛 셋 · 앞뒤 양면 — 면 _1 = 안내 · _2 = 광고 (게임이 그림을 갈아 끼움)
+    m = Mesh(); m.mat_('info', '#ffffff', 0, .5, tex=f'{IMG}/info/g101a.jpg'); m.mat_('ad', '#ffffff', 0, .5, tex=f'{IMG}/ads/line_s.jpg'); m.mat_('case', '#2a2d31', .1, .5); m.mat_('rod', '#c3c8ca', .6, .4)
+    for z in UZ:
+        m.rbox('case', (0, 3.205, z), (1.07, .315, .07), .02); [m.cyl('rod', (x, 3.35, z), (x, 3.45, z), .018, 8) for x in (-.36, .36)]
+        for d in (1, -1): pic(m, 'info', (-d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281); pic(m, 'ad', (d * .262, 3.205, z + d * .0362), (d, 0, 0), .50, .281)
+    m.save(f'{OUT}/emu_screen.glb')
 def saloon(m, PZ, cab):
+    posters(m, PZ, cab)
     A, B = -HB + .07, PZ; m.quad('floor', (-W, FL, B), (W, FL, B), (W, FL, A), (-W, FL, A))
     pr = [(IN, 3.30), (1.22, 3.42), (.50, 3.44)]
     for s in (-1, 1):
@@ -147,7 +167,7 @@ def saloon(m, PZ, cab):
             for z in (a, b): m.rbox('conc', (s * 1.21, 1.85, z), (.44, .86, .035), .015); m.cyl('steel', (s * .99, FL, z), (s * .99, 3.42, z), .016, 6)
             for z in np.arange(a + .25, b - .1, .36): m.box('conc', (s * 1.02, 2.94, z), (.012, .20, .025)); m.box('conc', (s * 1.02, 2.80, z), (.02, .02, .11)); m.box('conc', (s * 1.02, 2.72, z), (.02, .02, .11)); [m.box('conc', (s * 1.02, 2.76, z + e * .05), (.02, .10, .015)) for e in (-1, 1)]
             m.cyl('steel', (s * 1.10, 3.08, a), (s * 1.10, 3.08, b), .012, 6)
-        for c in DC: m.box('conc', (s * (IN - .05), 3.16, c), (.10, .24, 1.5)); m.quad('disp_', *[(s * (IN - .102), y, z) for y, z in ((3.09, c - .4), (3.09, c + .4), (3.23, c + .4), (3.23, c - .4))]) if m.mat_('disp_', '#101418', 0, .3, double=True) else 0      # 문 위 안내 화면
+        for c in DC: m.box('conc', (s * (IN - .05), 3.19, c), (.10, .30, 1.36))      # 문 위 덮개 (노선도 자리)
     m.quad('ceil', (-.5, 3.44, A), (.5, 3.44, A), (.5, 3.44, B), (-.5, 3.44, B)); [m.quad('inw', *[(x, y, z) for x, y in ((-IN, 3.28), (IN, 3.28), (IN, 3.46), (-IN, 3.46))][::d]) for z, d in ((A, 1), (B - .001, -1))]; [m.box('conc', (0, 3.435, z), (.42, .02, 1.3)) for z in np.linspace(A + 1.5, B - 1.5, 5)]
 def under(m, kind):
     fr = Polygon([(-1.36, .70), (-.78, .70), (-.50, .54), (.50, .54), (.78, .70), (1.36, .70), (1.36, .60), (.86, .57), (.56, .39), (-.56, .39), (-.86, .57), (-1.36, .60)])
@@ -218,5 +238,5 @@ def track():                                           # 보기용 곧은 선로
     m.save(f'{OUT}/demo_track.glb'); m = Mesh(); m.mat_('c', '#a9a9a4', .3, .6); m.mat_('i', '#7a4a38', 0, .5); m.box('c', (-3.4, 2.7, 0), (.22, 7.2, .22)); m.cyl('c', (-3.4, 5.9, 0), (-.2, 5.75, 0), .03, 8); m.cyl('c', (-3.4, 5.2, 0), (-1.0, 5.8, 0), .025, 8); m.cyl('i', (-3.25, 5.88, 0), (-2.8, 5.87, 0), .07, 8); m.cyl('c', (-.2, 5.75, 0), (0, 5.26, 0), .012, 6); m.save(f'{OUT}/demo_pole.glb')
 if __name__ == '__main__':
     track()
-    [body(k) for k in ('tc', 'm', 't')]; doors(); panto()
+    [body(k) for k in ('tc', 'm', 't')]; doors(); panto(); screens()
     print('녹 %.2f~%.2f 검 %.2f~%.2f 꺾임 %.2f 지붕 앞끝 z %.2f' % (G0, G1, B0, B1, KY, zf(YT)))

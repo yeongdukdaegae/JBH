@@ -7,4 +7,6 @@
 - **다른 맵에서 쓰기**: `lib/emu.jbl` 과 `models/emu_*.glb` 를 옮기고 `Use emu call em;` → `em.car(1, "tc", 0);` 한 번 → 매 프레임 `em.put(1, x, y, z, yaw);` · `em.door(왼쪽, 오른쪽);` · `em.light(1, 1);`
 - **둘러보기 키**: 1 앞 · 2 옆 · 3 비스듬히 (화살표로 돌기 · 거리) · 4 객실 · 5 운전실 · O 문 · L 전조등 / 후미등
 - **구동음**: `lib/emusound.jbl` + `sfx/*.ogg` (`python3 tools/sound.py` 로 다시 만듦 · numpy · scipy · ffmpeg). 영구자석 동기 전동기와 2 레벨 VVVF 인버터를 계산해 만든 소리이고 녹음이 아님. `es.setup();` 한 번 → 매 프레임 `es.run_(1 가속 · 0 타행 · -1 제동, 속도, dt);` · 가속은 `es.accel(속도)`, 제동은 3.5 km/h/s 로 달려야 음높이가 맞음. 들어 보기 `sfx/demo.mp3`
-- **운전**: W 가속 · S 제동 · 떼면 타행 (최고 100 km/h · 문이 열려 있으면 닫힌 뒤 출발)
+- **운전**: W 가속 · S 제동 · 떼면 타행 (최고 120 km/h · 문이 열려 있으면 닫힌 뒤 출발)
+- **차내 안내와 광고**: 통로 위 화면은 `em.screen(역 1 ~ 30, 0 다음 역 · 1 이번 역);` · `em.ad(1 ~ 8);` (공도행 기준 그림 `images/info`). 문 위와 차 끝 벽의 노선도 = `images/routemap.jpg`, 광고 = `images/ads` (회사와 행사는 모두 지어낸 것). 그림은 `python3 tools/images.py 글꼴폴더` 로 다시 만듦 (글꼴 Pretendard · SIL OFL)
+- 다른 맵으로 옮길 때는 `images/` 도 함께 옮김

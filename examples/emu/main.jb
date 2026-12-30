@@ -15,9 +15,13 @@ int lamp = 1;
 int press = 0;
 int notch = 0;
 float v = 0;                        // km/h
+int st = 1;                         // 지금 역 (1 청량리 … 30 공도)
+int moved = 0;                      // 0 서 있음 · 1 다음 역 안내 · 2 이번 역 안내
+int adk = 1;
+float adt = 0;
 float pos = 0;                      // 달린 거리 (m) — 차는 제자리에 두고 선로와 기둥을 뒤로 흘림
 func look(){
-    if [view == 4]{ oje.setCamera([0, 2.75, -8.6], [0, 2.3, 4]); returnVal(); }
+    if [view == 4]{ oje.setCamera([0, 2.72, -4.2], [0, 2.75, 4]); returnVal(); }
     if [view == 1]{ oje.setCamera([0, 2.1, 19.5], [0, 2.05, 0]); returnVal(); }
     if [view == 5]{ oje.setCamera([0.62, 2.62, 9.0], [0.5, 2.3, 14]); returnVal(); }
     if [view == 2]{ oje.setCamera([26, 2.6, 1], [0, 2.1, 1]); returnVal(); }
@@ -38,6 +42,13 @@ func keys(float dt){
     if [jaw.isKeyInput("w")]{ notch = 1; want = 0; }
     if [jaw.isKeyInput("s")]{ notch = -1; }
     if [v > 0.1]{ want = 0; }
+}
+func guide(float dt){                                  // 안내 화면: 출발하면 다음 역 · 60 km/h 아래로 제동하면 이번 역 · 광고는 8 초마다
+    if [moved == 0] and [v > 6] and [st < 30]{ st += 1; moved = 1; em.screen(st, 0); }
+    if [moved == 1] and [notch == -1] and [v < 60]{ moved = 2; em.screen(st, 1); }
+    if [moved == 2] and [v < 0.1]{ moved = 0; }
+    adt += dt;
+    if [adt > 8]{ adt = 0; adk = adk % 8 + 1; em.ad(adk); }
 }
 run{
     int i = 0;
@@ -72,7 +83,7 @@ run{
         dt = min(0.1, jaw.nowTime - last);
         last = jaw.nowTime;
         keys(dt);
-        if [notch == 1] and [d < 0.05]{ v = min(100, v + es.accel(v) * dt); }
+        if [notch == 1] and [d < 0.05]{ v = min(120, v + es.accel(v) * dt); }
         if [notch == 0]{ v = max(0, v - 0.12 * dt); }
         if [notch == -1]{ v = max(0, v - 3.5 * dt); }
         if [notch == 1] and [d >= 0.05]{ notch = 0; }      // 문이 닫힌 뒤에 출발
@@ -87,7 +98,8 @@ run{
         k = 0;
         loop [k < 10]{ oje.setModelPos("po" + k, [0, 0, 160 - k * 40 - o]); k += 1; }
         d += max(0 - dt * 0.5, min(dt * 0.5, want - d));
-        em.door(d, d);
+        em.door(d, 0);                                      // 안내 화면대로 왼쪽 문
+        guide(dt);
         i = 1;
         loop [i <= 6]{ em.put(i, 0, 0, 20 - i * 20, 0); i += 1; }
         look();

@@ -41,7 +41,7 @@ func float accel(float v){
     returnVal(7350 / (v * v));
 }
 func float clock(int m, float v){                      // 그 속도의 소리가 있는 자리 (초)
-    if [m == -1]{ returnVal((100 - v) / 3.5); }
+    if [m == -1]{ returnVal((120 - v) / 3.5); }
     if [v < 35]{ returnVal(v / 3); }
     if [v < 70]{ returnVal(11.6667 + (v * v - 1225) / 210); }
     returnVal(29.1667 + (v * v * v - 343000) / 22050);
@@ -59,7 +59,7 @@ func play(int m, float v){
 func run_(int m, float v, float dt){
     float k = v / 80;
     int want = m;
-    if [m == 1] and [v > 99]{ want = 0; }
+    if [m == 1] and [v > 119]{ want = 0; }
     if [m == -1] and [v < 0.3]{ want = 0; }
     at += dt;
     if [want != mode]{
@@ -71,7 +71,7 @@ func run_(int m, float v, float dt){
     tick -= dt;
     if [tick <= 0]{
         tick = 0.1;
-        sou.setVol("emur", floor(min(255, 215 * gain * pow(k, 1.3))));
+        sou.setVol("emur", floor(min(255, 215 * gain * pow(k, 1.2))));
         sou.setVol("emuw", floor(min(255, 130 * gain * pow(k, 2.2))));
         sou.setVol("emui", floor(200 * gain));
         sou.setVol("emua", floor(170 * gain));

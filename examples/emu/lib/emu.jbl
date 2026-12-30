@@ -1,24 +1,35 @@
 Use obJector call oje;
+Use DisPlayer call dis;
+Use Magellan call mag;
 Use optix call opx;
 // 대형 중전철 4 도어 전동차 — 다른 맵에서는 이 파일과 models/emu_*.glb 를 함께 옮겨 씀
 //   em.car(번호, "tc" · "m" · "t", 뒤집기 0 · 1);   한 번만: 차를 만듦 (tc = 운전실 · 뒤집기 1 = 운전실이 뒤를 봄)
 //   em.put(번호, x, y, z, yaw);                     매 프레임: 차 가운데의 레일 윗면 자리 · yaw = 편성 앞이 보는 쪽 (0 = +z)
 //   em.door(왼쪽 0 ~ 1, 오른쪽 0 ~ 1);              문 여는 정도 (편성 앞을 보고 왼쪽 · 오른쪽) · 다음 put 부터
+//   em.screen(역 1 ~ 30, 0 다음 역 · 1 이번 역);    통로 위 안내 화면 (1 = 청량리 … 30 = 공도 · 공도행)
+//   em.ad(1 ~ 8);                                  안내 화면 옆 광고
 //   em.light(번호, 1 전조등 · 2 후미등 · 0 끔);     tc 만
 // 차 사이 간격 20 m (차체 19.5 + 0.5)
 list kind = ["", "", "", "", "", "", "", "", "", ""];
 list flip = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 list ls = ["lf", "lb", "rf", "rb"];
+int cars = 0;
+list ads = ["line_s", "milk_s", "seat_s", "book_s", "plane_s", "quiet_s", "bank_s", "pear_s"];
 float openL = 0;
 float openR = 0;
 func one(string id, string f){ oje.setModel([0, 0, 0], [1, 1, 1], id, "models/emu_" + f + ".glb"); }
 func car(int n, string k, int turn){
     int i = 1;
+    if [cars == 0]{ mag.importFolder("images/info"); mag.importFolder("images/ads"); }
+    cars = max(cars, n);
     kind[n] = k;
     flip[n] = turn;
     one("em" + n, k);
     one("eg" + n, k + "_glass");
     oje.setObjAlpha("eg" + n, 62);
+    one("en" + n, "screen");
+    oje.setLight("en" + n + "_1", 0.22, "#ffffff");
+    oje.setLight("en" + n + "_2", 0.22, "#ffffff");
     loop [i <= 4]{
         one("ed" + n + ls[i], "door_" + ls[i]);
         one("ew" + n + ls[i], "door_" + ls[i] + "_glass");
@@ -36,6 +47,16 @@ func light(int n, int w){
     if [w == 1]{ oje.enableObj("eh" + n); } else{ oje.disableObj("eh" + n); }
     if [w == 2]{ oje.enableObj("et" + n); } else{ oje.disableObj("et" + n); }
 }
+func screen(int st, int now){
+    int i = 1;
+    string f = "g" + (100 + st) + "n";
+    if [now == 1]{ f = "g" + (100 + st) + "a"; }
+    loop [i <= cars]{ mag.setObjTexture("en" + i + "_1", f, [0, 0], [768, 432]); i += 1; }
+}
+func ad(int k){
+    int i = 1;
+    loop [i <= cars]{ mag.setObjTexture("en" + i + "_2", ads[k], [0, 0], [768, 432]); i += 1; }
+}
 func door(float l, float r){ openL = l; openR = r; }
 func set(string id, float x, float y, float z, float a){
     oje.setModelPos(id, [x, y, z]);
@@ -47,6 +68,7 @@ func put(int n, float x, float y, float z, float yaw){
     int i = 1;
     set("em" + n, x, y, z, a);
     set("eg" + n, x, y, z, a);
+    set("en" + n, x, y, z, a);
     if [kind[n] == "m"]{ set("ep" + n, x, y, z, a); }
     if [kind[n] == "tc"]{ set("eh" + n, x, y, z, a); set("et" + n, x, y, z, a); }
     loop [i <= 4]{
