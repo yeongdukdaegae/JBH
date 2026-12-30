@@ -95,6 +95,22 @@
 //       韩文影评 6 万条 · 四个种类 · 例词 57 个: 藏起的例词 90 % · 没见过的词 53 % — 只读一种文字时较低
 //       每个种类给十个左右例词，文字要多样并超过 20 万词 (太少时 train 会提醒)
 //
+// ── 主语 · 动词 · 宾语 (英语) ──
+//   不需要学习: 用词表 (约 350 个动词及其各种形式 · 功能词) 和规则回答 — 不需要模型 · 要读的文字 · train
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (动词的基本形)            print(nup.part(s, "in"));   → kitchen (介词后面的词)
+//   多个分句   nup.clauseCount(s) → 分句数 · 最后写分句编号:   nup.verb("She picked up the phone and called the manager.", 2) → called (主语是前一分句的 She)
+//   nup.part 的名字   "base" 基本形 · "type" statement / question / command / exists · "neg" 否定时为 "1" · "passive" 被动时为 "1"
+//       "doer" 实际做的人 · "target" 被做的东西 — 被动句会对调 (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 接受的人 (brought us wine → us · gave the key to the guard → guard) · "is" be 后面的词 (The soup was cold. → cold)
+//       "verb2" · "object2" 附属动词 (want to eat pizza → eat · pizza) · "aux" 助动词 · "subjectAll" · "objectAll" 连同修饰词 (the red door)
+//       "says" 以后面的分句为宾语时为 "1" (I think the soup was cold.) · 介词 "in" · "on" · "with" · "at" … · "all" 全部写成一行
+//   命令句 (Open the door.) 的主语是 "(you)" · 没有的部分为 "" · 分句编号大于分句数时为 ""
+//   nup.addVerbs("zap, teleport");   添加表里没有的动词 (写基本形 · zapped · zapping 自动生成)        nup.addAdjectives("cursed");   要当作形容词的词
+//   实测: 没见过的规整句子 64 个分句中 58 个正确 (主语 · 动词 · 宾语三者都对) · 英语店铺评论句子 (4 ~ 12 个词) 60 个中 42 个
+//       口语化的文字 · 只用逗号连接的分句 · 残缺句会出错 · 不懂意思 (it 指什么 · 是不是请求) · 只支持英语 · 1 万个句子约 0.4 秒
+//
 // ── 更改栏位名字 ──
 //   nup.setNames("word=词, lang=语言, base=原形");      代替 w · l · b 的名字 (before · after · example 也行) · 对之后的所有 nup 命令生效 · 要在 split 之前
 //   nup.setCell("m", "种类");                           代替 k 的名字 (概率是 种类p) · 两个模型要写进不同的栏位

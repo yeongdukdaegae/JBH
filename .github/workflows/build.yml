@@ -652,6 +652,16 @@ jobs:
           rm -rf NwGame/out NwGame/*.jbnup NwGame/ask.jwst NwGame/words.jwst; jdh build exe NwGame -o nwx 2>&1 | tail -1
           mkdir -p nwr && cp nwx nwr/ && (cd nwr && ./nwx --no-box < /dev/null > ../nw-c.txt 2>&1) || true
           grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw.txt > nw-a.txt; grep -v '^📂\|^💾\|^📖\|^📚\|^🧠\|^❓' nw-c.txt > nw-b.txt; diff nw-a.txt nw-b.txt || { echo "✖ NeuronPlus 낱말: 컴파일한 EXE 결과가 다름"; exit 1; }
+      - name: (0.11.1) NeuronPlus 주어 · 동사 · 목적어 — nup.subject · verb · object · part · clauseCount · addVerbs (컴파일 = 실행기)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project NrGame && cp tests/fixtures/nup-role.jb NrGame/main.jb
+          (cd NrGame && timeout 60 jawbreaker . < /dev/null 2>&1) | tee nr.txt
+          for e in '1 chef | burned | steak | burn | kitchen | 1' '3 (you) | open | chest | command 1 do' '5 steak | burned |  | 1 chef steak' '7 2 | She | picked up | phone | She | called | manager | []' '9 2 | I | think |  | 1 | soup | was |  | cold' '13 guards | are |  | exists gate' '19 wizard | zapped | goblin | zap | (you) | Teleport | goblin | teleport' '21 sword | is |  | 0 [cursed]' '28 soup | Is |  | cold | the soup | question' '26.1 attack dragon spear'; do grep -qxF -- "$e" nr.txt || { echo "✖ NeuronPlus 주어 · 동사 · 목적어: $e"; exit 1; }; done
+          [ "$(grep -c '^[0-9]' nr.txt)" = 29 ] || { echo "✖ NeuronPlus 주어 · 동사 · 목적어: 줄 수가 29 가 아님"; exit 1; }
+          rm -rf NrGame/out; jdh build exe NrGame -o nrx 2>&1 | tail -1
+          mkdir -p nrr && cp nrx nrr/ && (cd nrr && ./nrx --no-box < /dev/null > ../nr-c.txt 2>&1) || true
+          grep -v '^📂\|^💾\|^📖' nr.txt > nr-a.txt; grep -v '^📂\|^💾\|^📖' nr-c.txt > nr-b.txt; diff nr-a.txt nr-b.txt || { echo "✖ NeuronPlus 주어 · 동사 · 목적어: 컴파일한 EXE 결과가 다름"; exit 1; }
       - name: (0.11.1) NeuronPP 문장 만들기 — 배우기 · write · compose · 베낌 막기 · 모델 파일 (컴파일 = 실행기)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -1,6 +1,6 @@
 # NeuronPlus — 주어 · 동사 · 목적어 뽑기 (`nup.subject` · `verb` · `object` · 0.11.1 설계)
 
-상태: **설계만 · 엔진에는 아직 없음.** 아래 수치는 파이썬 시제품 (규칙 330 줄) 으로 잰 값. 영어 먼저.
+상태: **1 단계 (영어 · 값으로 묻기) 구현됨 — `runtime/src/text/role.c`.** 2 ~ 4 단계는 설계만. 4 절의 수치는 파이썬 시제품으로 잰 값이고, 엔진은 그 시제품과 같은 답을 냄 (8 절).
 
 ## 1. 무엇을 하나
 
@@ -130,9 +130,24 @@ nup.mark("t", "role");           // 어절 소켓에 r · c 칸
 
 | | 할 일 | 합격선 |
 |---|---|---|
-| 1 | 영어 — `subject` · `verb` · `object` · `part` · `clauseCount` · `addVerbs` · `addAdjectives` (`runtime/src/text/role.c`) | 시제품과 같은 답: 처음 보는 직접 적은 64 절에서 58 절 · 새 후기 60 문장에서 42 문장 넘게 · 실행기 = 컴파일 = 웹 |
+| 1 ✔ | 영어 — `subject` · `verb` · `object` · `part` · `clauseCount` · `addVerbs` · `addAdjectives` (`runtime/src/text/role.c`) | 시제품과 같은 답: 처음 보는 직접 적은 64 절에서 58 절 · 새 후기 60 문장에서 42 문장 넘게 · 실행기 = 컴파일 = 웹 |
 | 2 | `mark(…, "role")` · `markFile` · `place` | 값으로 물은 것과 칸에 적힌 것이 같음 |
 | 3 | 남은 틀림 줄이기: 쉼표로 이어진 절 · be + 형용사 | 다시 뽑은 후기 60 문장에서 75 % |
 | 4 | 한국어 — 조사로 가림 (이 / 가 → 주어 · 을 / 를 → 목적어 · 절의 끝 어절 → 서술어 · 조사 떼기는 `base` 의 것) | **재지 않음 · 설계도 이 한 줄뿐** |
 
-재지 않은 것: 12 낱말 넘는 문장 · 후기 말고 다른 글 (뉴스 · 대화) · C 로 옮긴 속도 · 한국어.
+재지 않은 것: 12 낱말 넘는 문장 · 후기 말고 다른 글 (뉴스 · 대화) · 한국어.
+
+## 8. 1 단계 구현 결과 (0.11.1)
+
+- **엔진 = 시제품**: 시제품을 엔진의 동사 표 (`write.c` 의 불규칙 동사 160 개 + 규칙 동사 188 개) 에 맞춰 다시 쓴 기준 구현과 엔진의 `nup.part(글, "all", 절)` 을 견줌 — 직접 적은 문장 144 개 · 후기 문장과 통째 후기 25,000 개 · 억지 입력 (아무 낱말이나 섞은 것 · 3,000 글자 낱말 · 조동사 300 개 이음) 29,245 개, 모두 54,424 개 입력 · 82,319 절에서 **한 글자도 다르지 않음**.
+- **잰 값은 시제품과 같음**: 처음 보는 직접 적은 64 절에서 58 절 · 새로 뽑은 후기 60 문장에서 42 문장 (합격선의 “42 문장 넘게” 는 아님 — 같은 42 · 줄이는 일은 3 단계).
+- **설계에서 바꾼 것** (주어 · 동사 · 목적어 답은 두 표본에서 그대로 · `type` · `neg` · `passive` 만 달라짐):
+  - `There are two guards.` · `Here is the menu.` 가 `question` 으로 나오던 것 → `exists` · `Is there a problem?` 의 주어 = problem
+  - 동사 앞의 `never` · `not` 도 `neg` (The waiter never brought the bill.)
+  - 표에 없는 동사도 be + -ed 면 `passive` (was plated)
+  - `Have a seat.` · `Do the dishes.` = `command` (물음표 없고 뒤에 다른 동사가 없을 때) · `Now is the time.` = `statement`
+  - `Is he a doctor?` 의 `is` = doctor (주어를 보어로 다시 잡던 것) · `Is the soup cold?` 의 `subjectAll` = the soup (cold 까지 잡던 것)
+  - `nup.part(글, "all"[, 절])` 을 더함: `subject=chef|verb=burned|…|in=kitchen` 한 줄 (견주기와 디버그용)
+- **확인**: 실행기 = 컴파일한 실행 파일 = 웹 (시험 `tests/fixtures/nup-role.jb` 29 줄) · 메모리 검사 빌드 (ASan · UBSan) 로 위 입력 가운데 41,835 개와 오류 메시지 경로를 돌려 오류 0.
+- **속도**: 29,245 개 입력 (절마다 `"all"`) 이 스크립트 읽기까지 1.1 초 — 문장 1 만 개에 0.4 초쯤.
+- **알려진 틀림** (그대로 둠): `Is the goblin alive?` → 주어 alive (표에 없는 형용사를 이름씨로 봄 — `nup.addAdjectives("alive")` 로 고쳐짐) · `So did I.` 가 `question` · 4 절의 틀림 네 갈래.

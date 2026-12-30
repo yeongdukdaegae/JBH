@@ -26,6 +26,7 @@ mk jwsock jwst-sock.jb; cp "$F/jwst-sock.jwst" "$W/jwsock/"
 mk jwopen jwst-open.jb; cp "$F/jwst-open.jwst" "$W/jwopen/"
 mk nplus nup-main.jb; cp "$F/nup-main.csv" "$W/nplus/"
 mk npword nup-words.jb
+mk nprole nup-role.jb
 mk npp npp-main.jb
 mk nppw npp-words.jb
 mk link link-main.jb
@@ -33,7 +34,7 @@ mk runerr runerr-main.jb
 mk utc utc-main.jb
 mk termthis termthis-main.jb
 fail=0
-for p in data datafile sem strjson debug store neuron neuroncsv neuroncv neuronreg matrix comp eigen advmath quatro jwst jwsock jwopen nplus npword npp nppw link runerr utc termthis; do
+for p in data datafile sem strjson debug store neuron neuroncsv neuroncv neuronreg matrix comp eigen advmath quatro jwst jwsock jwopen nplus npword nprole npp nppw link runerr utc termthis; do
   rm -rf "$W/$p/data" "$W/$p/_data"
   SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy JDH_LINK_LOG=1 timeout 60 "$NAT" --no-box "$W/$p" < /dev/null > "$W/$p.nat" 2>&1; echo "exit $?" >> "$W/$p.nat"
   rm -rf "$W/$p/data" "$W/$p/_data"

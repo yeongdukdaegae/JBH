@@ -1,0 +1,61 @@
+// NeuronPlus 예제 — 주어 · 동사 · 목적어 뽑기 (영어 문장을 게임 명령으로)
+//   영어 문장을 치면 절마다 동사 (바탕꼴) · 목적어 · 전치사 뒤 낱말을 뽑아 방 탈출 명령으로 씁니다:
+//     take the rusty key  ·  Open the door.  ·  Don't open the door.  ·  attack the goblin with the sword
+//     Pick up the sword and attack the goblin with it.   (절이 둘 → 차례대로)   ·   Is the door open?   (물음)
+//   · 배우지 않습니다 — 낱말 표와 규칙으로 답하므로 모델 파일도 읽힐 글도 없습니다 (영어만)
+//   · 뜻은 모릅니다: 동사가 take 인지 grab 인지는 아래 if 에서 직접 견줍니다 · 표에 없는 동사는 nup.addVerbs 로 더합니다
+//   실행: jdh build exe --console 로 만든 EXE (디버그 창이 같이 뜸) 나 터미널에서 jdh run · 창이 없으면 보기 문장만 돌리고 끝납니다
+Use jawbreaker call jaw;
+Use NeuronPlus call nup;
+
+var int call hasKey = 0; var int call hasSword = 0; var int call doorOpen = 0; var int call goblin = 1;
+var string call v; var string call o; var string call with; var string call ty; var string call who; var string call line;
+var int call k; var int call n; var int call go = 1; var int call i;
+var list call demo = ["Look around.", "Open the door.", "Take the rusty key and open the door.", "Don't attack the goblin.", "Is the door open?", "The wizard smashed the goblin with the sword.", "Pick up the sword, then smash the goblin with the sword."];
+
+func int isTake(string x){ if [x == "take" or x == "get" or x == "grab" or x == "pick"]{ returnVal(1); } returnVal(0); }
+func int isHit(string x){ if [x == "attack" or x == "hit" or x == "kill" or x == "smash"]{ returnVal(1); } returnVal(0); }
+
+func clause(string s, int c){
+    v = nup.part(s, "base", c);  o = nup.object(s, c);  with = nup.part(s, "with", c);  ty = nup.part(s, "type", c);  who = nup.subject(s, c);
+    print("    [" + ty + "] 누가 " + who + " · 동사 " + v + " · 무엇을 " + o + " · with " + with);
+    if [ty == "question"]{
+        if [who == "door" and doorOpen == 1]{ print("  문은 열려 있습니다."); }
+        else if [who == "door"]{ print("  문은 잠겨 있습니다."); }
+        else if [who == "goblin" and goblin == 1]{ print("  고블린이 문 앞을 지키고 있습니다."); }
+        else if [who == "goblin"]{ print("  고블린은 쓰러졌습니다."); }
+        else { print("  모르겠습니다."); }
+    }
+    else if [nup.part(s, "neg", c) == "1"]{ print("  알겠습니다. 하지 않습니다."); }
+    else if [ty != "command"]{ print("  (명령이 아닙니다 — 주어 없이 동사로 시작해 주세요: " + v + " the " + o + ")"); }
+    else if [v == "look"]{ print("  방에 녹슨 열쇠 (key), 칼 (sword), 잠긴 문 (door), 고블린 (goblin) 이 있습니다."); }
+    else if [isTake(v) == 1 and o == "key"]{ hasKey = 1; print("  열쇠를 집었습니다."); }
+    else if [isTake(v) == 1 and o == "sword"]{ hasSword = 1; print("  칼을 집었습니다."); }
+    else if [isHit(v) == 1 and o == "goblin" and with == "sword" and hasSword == 1]{ goblin = 0; print("  고블린을 쓰러뜨렸습니다!"); }
+    else if [isHit(v) == 1 and o == "goblin" and with == "sword"]{ print("  칼이 없습니다."); }
+    else if [isHit(v) == 1 and o == "goblin"]{ print("  맨손으로는 안 됩니다 (… with the sword)."); }
+    else if [v == "open" and o == "door" and goblin == 1]{ print("  고블린이 막고 있습니다."); }
+    else if [v == "open" and o == "door" and hasKey == 0]{ print("  잠겨 있습니다. 열쇠가 필요합니다."); }
+    else if [v == "open" and o == "door"]{ doorOpen = 1; print("  문이 열렸습니다. 탈출!"); }
+    else { print("  할 수 없는 일입니다 (동사 " + v + " · 목적어 " + o + ")."); }
+}
+
+func say(string s){
+    n = nup.clauseCount(s);
+    if [n == 0]{ print("  (동사를 찾지 못했습니다)"); }
+    k = 1;
+    loop [k <= n]{ clause(s, k); k = k + 1; }
+}
+
+run{
+    nup.addVerbs("smash, grab");            // 표에 없는 동사를 더함 (꼴은 저절로: smashes · smashed · smashing)
+    i = 1;
+    loop [i <= 7]{ line = demo[i]; print("> " + line); say(line); i = i + 1; }
+    hasKey = 0; hasSword = 0; doorOpen = 0; goblin = 1;
+    print("── 처음부터: 영어로 명령을 치세요 (look · take the key · attack the goblin with the sword · open the door · 빈 줄 = 끝) ──");
+    loop [go == 1 and doorOpen == 0]{
+        jaw.readLine("> ") as ("line");
+        if [line == ""]{ go = 0; } else { say(line); }
+    }
+    print("끝");
+}

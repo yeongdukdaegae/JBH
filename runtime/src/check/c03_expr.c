@@ -380,6 +380,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (e->lib && mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), NUP_ID)) {   /* nup.lang("글") → string · nup.kind("모델", "t/1/1/3") … (i = 마지막 값이 int) */
             static const struct { const char *n; int na, ty; const char *how; } NV[] = {{"lang", 1, TY_STRING, "\"글\""}, {"kind", 2, TY_STRING, "\"모델\", \"문서/항목/문장/어절\""}, {"kindOf", 2, TY_STRING, "\"모델\", \"낱말\""}, {"explain", 2, TY_STRING, "\"모델\", \"문서/항목/문장/어절\""},
                 {"metric", 2, TY_FLOAT, "\"모델\", \"accuracy\""}, {"nearWords", 3, TY_LIST, "\"모델\", \"낱말\", 5"}, {"mixedWords", 2, TY_LIST, "\"모델\", 5"}};
+            static const struct { const char *n; int na; const char *how; } RV[] = {{"subject", 1, "\"글\""}, {"verb", 1, "\"글\""}, {"object", 1, "\"글\""}, {"part", 2, "\"글\", \"이름\""}, {"clauseCount", 1, "\"글\""}};   /* 주어 · 동사 · 목적어 (text/role.c) — 끝에 절 번호 (int) 를 더 적을 수 있음 */
+            int rq = 0; while (rq < 5 && strcmp(RV[rq].n, e->name)) rq++;
+            if (rq < 5) {
+                int opt = rq != 4;
+                if (e->args.n != RV[rq].na && !(opt && e->args.n == RV[rq].na + 1)) E(e, "'%s' 은(는) 값 %d개%s 필요합니다 — nup.%s(%s)%s (받은 값: %d개)", e->name, RV[rq].na, opt ? " (끝에 절 번호를 더 적어도 됨) 가" : "가", e->name, RV[rq].how, opt ? " · 둘째 절은 끝에 2" : "", e->args.n);
+                for (int i = 0; i < e->args.n; i++) { Node *a = e->args.v[i]; int pt = ex(a, sc, ns), w = i < RV[rq].na ? TY_STRING : TY_INT; if (!fit(a, pt, w)) E(a, "nup.%s 의 %d번째 값은 %s 입니다 — nup.%s(%s%s) (받은 형식: %s)", e->name, i + 1, ty_name(w), e->name, RV[rq].how, i < RV[rq].na ? "" : ", 2", tyTxt(pt, a)); }
+                e->nupQ = 1; return e->ty = rq == 4 ? TY_INT : TY_STRING;
+            }
             int q = 0; while (q < 7 && strcmp(NV[q].n, e->name)) q++;
             if (q == 7) E(e, "NeuronPlus 에 '%s' 값이 없습니다 (값: %s · 명령: %s)", e->name, NUP_VAL_LIST, specList(NUP_FUNCS, "nup.", 0));
             if (e->args.n != NV[q].na) E(e, "'%s' 은(는) 값 %d개가 필요합니다 — nup.%s(%s) (받은 값: %d개)", e->name, NV[q].na, e->name, NV[q].how, e->args.n);

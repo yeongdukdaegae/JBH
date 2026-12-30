@@ -2,6 +2,7 @@
  *   글을 JWST 소켓 (항목 → 문장 → 어절) 으로 나누고, 단계마다 칸을 하나씩 더함:
  *     어절 w 낱말 · p 앞 부호 · e 뒤 부호 (있을 때만) · b 바탕꼴 (w 와 다를 때만) · l 말 (문장과 다를 때만)      문장 l 말 (모르면 적지 않음)
  *   nup.split("t", 글) · addSplit · splitFile(csv, 열, 새 파일) · mark("t", "lang, base"[, "again"]) · markFile(파일, 새 파일, 단계[, "again"]) · addWord("고양이, …") · 식 nup.lang(글)
+ *   주어 · 동사 · 목적어 (nup.subject · verb · object · part · clauseCount · addVerbs · addAdjectives) 는 text/role.c
  *   낱말의 종류를 배우는 명령 (setWordModel · loadWords · addTexts · train · markKind …) 은 text/kind.c
  *   이미 있는 칸은 그대로 두고 (이어서 할 수 있음) "again" 이면 l · b 를 다시 적음 · 모르는 칸은 건드리지 않음
  *   ...File 은 항목 하나씩 읽고 써서 파일의 크기와 관계없이 메모리가 일정함 */
@@ -10,6 +11,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "text/sent.c"
+static int role_query(Node *e, Env *env, Value *out);   /* text/role.c — 주어 · 동사 · 목적어 (맨 끝에서 포함: write.c 의 동사 표를 씀) */
+static int role_stmt(Node *c, Env *env);
 #include "text/lang.c"
 #include "text/ko.c"
 
@@ -188,11 +191,13 @@ int nup_stmt(Node *c, Env *env, int *st) {
     if (!strcmp(n, "splitFile")) { splitFile(c, env); return 1; }
     if (!strcmp(n, "markFile")) { markFile(c, env); return 1; }
     if (!strcmp(n, "addWord")) { char *s = evs(c->args.v[0], env); if (!addWords(s)) RT(c->args.v[0], "addWord 에 낱말이 없습니다 (예: \"고양이, 떡볶이\")"); free(s); return 1; }
+    if (role_stmt(c, env)) return 1;
     return kind_stmt(c, env);
 }
 Value nup_query(Node *e, Env *env) {   /* nup.lang(글) → "en" · "ko" … · 모르면 "" (글 전체를 문장 하나로 봄) · 나머지 값은 text/kind.c */
-    init(); if (strcmp(e->name, "lang")) return kind_query(e, env); char *s = evs(e->args.v[0], env); int n; U *t = decode(s, &n); SjW *W = jb_alloc(sizeof(SjW) * (size_t)(n + 1)); int nw = sjWords(t, n, W); Vote v = {{0}};
+    init(); Value rv; if (role_query(e, env, &rv)) return rv; if (strcmp(e->name, "lang")) return kind_query(e, env); char *s = evs(e->args.v[0], env); int n; U *t = decode(s, &n); SjW *W = jb_alloc(sizeof(SjW) * (size_t)(n + 1)); int nw = sjWords(t, n, W); Vote v = {{0}};
     for (int i = 0; i < nw; i++) voteAdd(&v, t + W[i].ws, W[i].we - W[i].ws);
     int b = voteBest(&v); free(W); free(t); free(s); return v_str(LNAME[b]);
 }
 #include "text/write.c"
+#include "text/role.c"

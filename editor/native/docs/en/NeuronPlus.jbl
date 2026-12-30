@@ -95,6 +95,22 @@
 //       60,000 Korean movie reviews · four kinds · 57 example words: hidden examples 90 % · words never seen 53 % — reading only one sort of text gives lower scores
 //       Use about ten example words per kind and more than 200,000 words of varied text (train warns when there is less)
 //
+// ── Subject · verb · object (English) ──
+//   Nothing is learned: a word table (about 350 verbs with their forms · function words) and rules give the answer — no model, no texts, no train
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (base form of the verb)            print(nup.part(s, "in"));   → kitchen (the word after the preposition)
+//   Several clauses   nup.clauseCount(s) → how many · add the clause number:   nup.verb("She picked up the phone and called the manager.", 2) → called (the subject is She from the clause before)
+//   Names for nup.part   "base" base form · "type" statement / question / command / exists · "neg" "1" when negated · "passive" "1" when passive
+//       "doer" who really did it · "target" what it was done to — swapped for a passive (The steak was burned by the chef. → doer chef · target steak)
+//       "to" who receives (brought us wine → us · gave the key to the guard → guard) · "is" what follows be (The soup was cold. → cold)
+//       "verb2" · "object2" the dependent verb (want to eat pizza → eat · pizza) · "aux" auxiliaries · "subjectAll" · "objectAll" with modifiers (the red door)
+//       "says" "1" when the next clause is its object (I think the soup was cold.) · a preposition "in" · "on" · "with" · "at" … · "all" everything on one line
+//   A command (Open the door.) has the subject "(you)" · a missing part is "" · a clause number past the last clause gives ""
+//   nup.addVerbs("zap, teleport");   add verbs the table lacks (base form · zapped · zapping follow)        nup.addAdjectives("cursed");   words to read as adjectives
+//   Measured: 58 of 64 clauses right (subject, verb and object all three) on tidy sentences it had not seen · 42 of 60 English shop-review sentences (4 to 12 words)
+//       wrong on chatty text, clauses joined by a comma alone and fragments · no meaning (what "it" is · whether it is a request) · English only · about 0.4 s for 10,000 sentences
+//
 // ── Renaming fields ──
 //   nup.setNames("word=term, lang=language, base=root");      names to use instead of w · l · b (before · after · example too) · applies to every later nup command · call it before split
 //   nup.setCell("m", "genre");                                name to use instead of k (the probability is genrep) · two models must write to different fields

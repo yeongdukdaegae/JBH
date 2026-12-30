@@ -132,6 +132,11 @@ dist\bin\jdh.exe new project NwGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\nup-words.jb NwGame\main.jb -Force
 $nw = cmd /c "dist\bin\jdh.exe run NwGame < NUL 2>&1"; $nw
 foreach ($e in @('110', '음식 탈것 [] []', '음식 탈것', '{단어:an/종류:사람이 적음}', '탈것', '3 7', '1 1')) { if (@($nw) -cnotcontains $e) { Write-Host "NeuronPlus 낱말 배우기: '$e' 줄이 없음"; exit 1 } }
+# NeuronPlus 주어 · 동사 · 목적어 (0.11.1)
+dist\bin\jdh.exe new project NrGame; if ($LASTEXITCODE) { exit 1 }
+Copy-Item tests\fixtures\nup-role.jb NrGame\main.jb -Force
+$nr = cmd /c "dist\bin\jdh.exe run NrGame < NUL 2>&1"; $nr
+foreach ($e in @('1 chef | burned | steak | burn | kitchen | 1', '3 (you) | open | chest | command 1 do', '5 steak | burned |  | 1 chef steak', '7 2 | She | picked up | phone | She | called | manager | []', '9 2 | I | think |  | 1 | soup | was |  | cold', '13 guards | are |  | exists gate', '19 wizard | zapped | goblin | zap | (you) | Teleport | goblin | teleport', '21 sword | is |  | 0 [cursed]', '28 soup | Is |  | cold | the soup | question', '26.1 attack dragon spear')) { if (@($nr) -cnotcontains $e) { Write-Host "NeuronPlus 주어 · 동사 · 목적어: '$e' 줄이 없음"; exit 1 } }
 # NeuronPP 문장 만들기 (0.11.1)
 dist\bin\jdh.exe new project NppGame; if ($LASTEXITCODE) { exit 1 }
 Copy-Item tests\fixtures\npp-main.jb NppGame\main.jb -Force

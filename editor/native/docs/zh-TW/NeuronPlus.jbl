@@ -95,6 +95,22 @@
 //       韓文影評 6 萬則 · 四個種類 · 例詞 57 個: 藏起的例詞 90 % · 沒見過的詞 53 % — 只讀一種文字時較低
 //       每個種類給十個左右例詞，文字要多樣並超過 20 萬詞 (太少時 train 會提醒)
 //
+// ── 主詞 · 動詞 · 受詞 (英語) ──
+//   不需要學習: 用詞表 (約 350 個動詞及其各種形式 · 功能詞) 和規則回答 — 不需要模型 · 要讀的文字 · train
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (動詞的基本形)            print(nup.part(s, "in"));   → kitchen (介係詞後面的詞)
+//   多個子句   nup.clauseCount(s) → 子句數 · 最後寫子句編號:   nup.verb("She picked up the phone and called the manager.", 2) → called (主詞是前一子句的 She)
+//   nup.part 的名字   "base" 基本形 · "type" statement / question / command / exists · "neg" 否定時為 "1" · "passive" 被動時為 "1"
+//       "doer" 實際做的人 · "target" 被做的東西 — 被動句會對調 (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 接受的人 (brought us wine → us · gave the key to the guard → guard) · "is" be 後面的詞 (The soup was cold. → cold)
+//       "verb2" · "object2" 附屬動詞 (want to eat pizza → eat · pizza) · "aux" 助動詞 · "subjectAll" · "objectAll" 連同修飾詞 (the red door)
+//       "says" 以後面的子句為受詞時為 "1" (I think the soup was cold.) · 介係詞 "in" · "on" · "with" · "at" … · "all" 全部寫成一行
+//   命令句 (Open the door.) 的主詞是 "(you)" · 沒有的部分為 "" · 子句編號大於子句數時為 ""
+//   nup.addVerbs("zap, teleport");   新增表裡沒有的動詞 (寫基本形 · zapped · zapping 自動產生)        nup.addAdjectives("cursed");   要當作形容詞的詞
+//   實測: 沒見過的規整句子 64 個子句中 58 個正確 (主詞 · 動詞 · 受詞三者都對) · 英語店家評論句子 (4 ~ 12 個詞) 60 個中 42 個
+//       口語化的文字 · 只用逗號連接的子句 · 殘缺句會出錯 · 不懂意思 (it 指什麼 · 是不是請求) · 只支援英語 · 1 萬個句子約 0.4 秒
+//
 // ── 更改欄位名字 ──
 //   nup.setNames("word=詞, lang=語言, base=原形");      代替 w · l · b 的名字 (before · after · example 也行) · 對之後的所有 nup 命令生效 · 要在 split 之前
 //   nup.setCell("m", "種類");                           代替 k 的名字 (機率是 種類p) · 兩個模型要寫進不同的欄位

@@ -95,6 +95,22 @@
 //       한국어 영화평 6만 개 · 네 종류 · 보기 57개: 가려 둔 보기 90 % · 처음 보는 낱말 53 % — 한 가지 글만 읽히면 낮음
 //       보기는 종류마다 열 개쯤, 글은 여러 가지로 낱말 20만 개 넘게 (적으면 train 이 알려 줌)
 //
+// ── 주어 · 동사 · 목적어 (영어) ──
+//   배우지 않음: 낱말 표 (동사 350개쯤과 그 꼴 · 기능어) 와 규칙으로 답함 — 모델 · 읽힐 글 · train 이 필요 없음
+//   s = "The chef burned the steak in the kitchen.";
+//   print(nup.subject(s));   → chef            print(nup.verb(s));   → burned            print(nup.object(s));   → steak
+//   print(nup.part(s, "base"));   → burn (동사의 바탕꼴)            print(nup.part(s, "in"));   → kitchen (전치사 뒤의 낱말)
+//   절이 여럿   nup.clauseCount(s) → 절의 수 · 끝에 절 번호:   nup.verb("She picked up the phone and called the manager.", 2) → called (주어는 앞 절의 She)
+//   nup.part 의 이름   "base" 바탕꼴 · "type" statement / question / command / exists · "neg" 부정이면 "1" · "passive" 수동이면 "1"
+//       "doer" 실제로 한 이 · "target" 당한 것 — 수동문이면 뒤집어 줌 (The steak was burned by the chef. → doer chef · target steak)
+//       "to" 받는 이 (brought us wine → us · gave the key to the guard → guard) · "is" be 뒤의 말 (The soup was cold. → cold)
+//       "verb2" · "object2" 딸린 동사 (want to eat pizza → eat · pizza) · "aux" 조동사 · "subjectAll" · "objectAll" 꾸미는 말까지 (the red door)
+//       "says" 뒤의 절을 목적어로 받으면 "1" (I think the soup was cold.) · 전치사 "in" · "on" · "with" · "at" … · "all" 한 줄로 모두
+//   명령문 (Open the door.) 의 주어는 "(you)" · 없는 것은 "" · 절 번호가 절의 수보다 크면 ""
+//   nup.addVerbs("zap, teleport");   표에 없는 동사를 더함 (바탕꼴로 · zapped · zapping 은 저절로)        nup.addAdjectives("cursed");   형용사로 볼 낱말
+//   잰 값: 처음 보는 반듯한 문장 64절에서 58절이 맞음 (주어 · 동사 · 목적어 셋 다) · 영어 가게 후기 문장 (4 ~ 12 낱말) 60개에서 42개
+//       말하듯 쓴 글 · 쉼표만으로 이어진 절 · 토막글에서 틀림 · 뜻은 모름 (it 이 무엇인지 · 부탁인지) · 영어만 · 문장 1만 개에 0.4초쯤
+//
 // ── 칸 이름 바꾸기 ──
 //   nup.setNames("word=단어, lang=말, base=바탕");      w · l · b 대신 쓸 이름 (before · after · example 도 됨) · 그 뒤의 모든 nup 명령에 · split 보다 먼저
 //   nup.setCell("m", "종류");                           k 대신 쓸 이름 (확률은 종류p) · 두 모델은 다른 칸에 적어야 함
