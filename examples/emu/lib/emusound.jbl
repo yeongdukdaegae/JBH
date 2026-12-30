@@ -1,0 +1,80 @@
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+// 전동차 구동음 (도시바 PMSM 풍 · tools/sound.py 로 계산한 소리) — lib/emusound.jbl 과 sfx/*.ogg 를 함께 옮겨 씀
+//   es.setup();                     한 번만
+//   es.run_(상태, 속도 km/h, dt);   매 프레임: 상태 1 가속 · 0 타행 · -1 제동
+//   es.accel(속도);                 그 속도에서 낼 가속도 (km/h/s) — 소리와 음높이를 맞추려면 이 값으로 가속하고 제동은 3.5 로
+//   es.near(0 ~ 1);                 전체 크기 (객실 안 1 · 바깥 0.8 …)
+int mode = 0;                       // 지금 울리는 구동음
+int now_ = 0;                        // 두 스피커를 번갈아 써서 부드럽게 이음
+float at = 0;                       // 틀고 있는 소리의 지금 자리 (초)
+float gain = 1;
+float tick = 0;
+func setup(){
+    mag.importFile("sfx/accel.ogg") save as ("emu_acc");
+    mag.importFile("sfx/brake.ogg") save as ("emu_brk");
+    mag.importFile("sfx/roll.ogg") save as ("emu_roll");
+    mag.importFile("sfx/wind.ogg") save as ("emu_wind");
+    mag.importFile("sfx/idle.ogg") save as ("emu_idle");
+    mag.importFile("sfx/release.ogg") save as ("emu_rel");
+    sou.setSpeaker("emu0");
+    sou.setSpeaker("emu1");
+    sou.setSpeaker("emur");
+    sou.setSpeaker("emuw");
+    sou.setSpeaker("emui");
+    sou.setSpeaker("emua");
+    sou.setFadein("emu0", 90);
+    sou.setFadein("emu1", 90);
+    sou.setFadeout("emu0", 160);
+    sou.setFadeout("emu1", 160);
+    sou.setVol("emur", 0);
+    sou.setVol("emuw", 0);
+    sou.repeatingPlay("emur", "emu_roll", 0);
+    sou.repeatingPlay("emuw", "emu_wind", 0);
+    sou.repeatingPlay("emui", "emu_idle", 0);
+}
+func near(float g){ gain = g; }
+func float accel(float v){
+    if [v < 35]{ returnVal(3); }
+    if [v < 70]{ returnVal(105 / v); }
+    returnVal(7350 / (v * v));
+}
+func float clock(int m, float v){                      // 그 속도의 소리가 있는 자리 (초)
+    if [m == -1]{ returnVal((100 - v) / 3.5); }
+    if [v < 35]{ returnVal(v / 3); }
+    if [v < 70]{ returnVal(11.6667 + (v * v - 1225) / 210); }
+    returnVal(29.1667 + (v * v * v - 343000) / 22050);
+}
+func play(int m, float v){
+    sou.break("emu" + now_);
+    mode = m;
+    if [m == 0]{ returnVal(); }
+    now_ = 1 - now_;
+    at = clock(m, v);
+    sou.setVol("emu" + now_, floor(230 * gain));
+    if [m == 1]{ sou.repeatPart("emu" + now_, "emu_acc", floor(at * 1000), -1); }
+    else{ sou.repeatPart("emu" + now_, "emu_brk", floor(at * 1000), -1); }
+}
+func run_(int m, float v, float dt){
+    float k = v / 80;
+    int want = m;
+    if [m == 1] and [v > 99]{ want = 0; }
+    if [m == -1] and [v < 0.3]{ want = 0; }
+    at += dt;
+    if [want != mode]{
+        if [m == 1] and [v < 1]{ sou.playSfx("emua", "emu_rel", 0); }        // 출발: 제동 풀림
+        if [m == -1] and [v < 0.3]{ sou.playSfx("emua", "emu_rel", 0); }     // 정차
+        play(want, v);
+    }
+    if [mode != 0] and [abs(at - clock(mode, v)) > 0.5]{ play(mode, v); }    // 어긋나면 다시 맞춤
+    tick -= dt;
+    if [tick <= 0]{
+        tick = 0.1;
+        sou.setVol("emur", floor(min(255, 215 * gain * pow(k, 1.3))));
+        sou.setVol("emuw", floor(min(255, 130 * gain * pow(k, 2.2))));
+        sou.setVol("emui", floor(200 * gain));
+        sou.setVol("emua", floor(170 * gain));
+        if [mode != 0]{ sou.setVol("emu" + now_, floor(230 * gain)); }
+    }
+}

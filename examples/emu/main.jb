@@ -5,13 +5,17 @@ Use optix call opx;
 Use jook call jook;
 Use Terra call tra;
 Use emu call em;
-// 전동차 둘러보기 — 좌우 화살표 돌기 · 위아래 멀고 가깝게 · O 문 · L 전조등/후미등 · 1 앞 2 옆 3 비스듬히 4 객실 5 운전실
+Use emusound call es;
+// 전동차 둘러보기 — 좌우 화살표 돌기 · 위아래 멀고 가깝게 · O 문 · L 전조등/후미등 · W 가속 S 제동 (떼면 타행) · 1 앞 2 옆 3 비스듬히 4 객실 5 운전실
 int view = 3;
 float az = 35;
 float far = 17;
 int want = 0;
 int lamp = 1;
 int press = 0;
+int notch = 0;
+float v = 0;                        // km/h
+float pos = 0;                      // 달린 거리 (m) — 차는 제자리에 두고 선로와 기둥을 뒤로 흘림
 func look(){
     if [view == 4]{ oje.setCamera([0, 2.75, -8.6], [0, 2.3, 4]); returnVal(); }
     if [view == 1]{ oje.setCamera([0, 2.1, 19.5], [0, 2.05, 0]); returnVal(); }
@@ -30,12 +34,18 @@ func keys(float dt){
     if [jaw.isKeyInput("o")]{ any = 1; if [press == 0]{ want = 1 - want; } }
     if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(6, 3 - lamp); } }
     press = any;
+    notch = 0;
+    if [jaw.isKeyInput("w")]{ notch = 1; want = 0; }
+    if [jaw.isKeyInput("s")]{ notch = -1; }
+    if [v > 0.1]{ want = 0; }
 }
 run{
     int i = 0;
     float dt = 0;
     float last = 0;
     float d = 0;
+    int k = 0;
+    float o = 0;
     oje.setDisplay();
     oje.setResol(720);
     oje.setupObject();
@@ -46,6 +56,9 @@ run{
     oje.setAmbient(0.5);
     oje.setPlane([0, -0.8, -30], [400, 0, 400], "ground", "#7d8468");
     loop [i < 7]{ oje.setModel([0, 0, 25 - i * 25], [1, 1, 1], "tr" + i, "models/demo_track.glb"); i += 1; }
+    loop [k < 10]{ oje.setModel([0, 0, 0], [1, 1, 1], "po" + k, "models/demo_pole.glb"); k += 1; }
+    oje.setCube([0, 5.24, -60], [0.02, 0.02, 400], "wire", "#3a3a3a");
+    es.setup();
     em.car(1, "tc", 0);
     em.car(2, "m", 0);
     em.car(3, "m", 0);
@@ -59,6 +72,20 @@ run{
         dt = min(0.1, jaw.nowTime - last);
         last = jaw.nowTime;
         keys(dt);
+        if [notch == 1] and [d < 0.05]{ v = min(100, v + es.accel(v) * dt); }
+        if [notch == 0]{ v = max(0, v - 0.12 * dt); }
+        if [notch == -1]{ v = max(0, v - 3.5 * dt); }
+        if [notch == 1] and [d >= 0.05]{ notch = 0; }      // 문이 닫힌 뒤에 출발
+        es.near(1);
+        if [view < 4]{ es.near(0.8); }
+        es.run_(notch, v, dt);
+        pos += v / 3.6 * dt;
+        o = pos - floor(pos / 25) * 25;
+        k = 0;
+        loop [k < 7]{ oje.setModelPos("tr" + k, [0, 0, 50 - k * 25 - o]); k += 1; }
+        o = pos - floor(pos / 40) * 40;
+        k = 0;
+        loop [k < 10]{ oje.setModelPos("po" + k, [0, 0, 160 - k * 40 - o]); k += 1; }
         d += max(0 - dt * 0.5, min(dt * 0.5, want - d));
         em.door(d, d);
         i = 1;
