@@ -13,6 +13,8 @@ float fy = 0;
 float fz = 0;
 float fm = -99999;
 func sky(){
+    oje.setModel([0, 0, 0], [1, 1, 1], "dk-1", "models/dark.glb");
+    oje.setModel([0, 0, 0], [1, 1, 1], "dk1", "models/dark.glb");
     opx.setQuality(3);
     oje.setSaturation(0.82);
     tra.setSun(152, 1.2, 1.4, "");
@@ -31,12 +33,30 @@ func sun_(int u){
     deep = u;
     if [u == 1]{ tra.setSun(152, 1.2, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 1.2, 1.4, ""); oje.setAmbient(0.46); }
 }
+func shade(int q, int u){             // 굴의 먼 끝: 선로 모델이 끝나는 곳에 어두운 판을 세워 하늘이 비치지 않게 (그 사이에 바깥이 있으면 치움)
+    int w = -1;
+    int i = 0;
+    int k = 0;
+    loop [w <= 1]{
+        k = u;
+        i = 0;
+        loop [i <= 27] and [k == 1]{ if [ln.kind(q + i * w) < 2]{ k = 0; } i += 3; }
+        if [k == 1]{
+            ln.at(max(0, ln.s + w * 262));         // 운전실 · 후부 창에서 190 m 앞 (그보다 멀면 하늘빛으로 흐려짐)
+            oje.setModelPos("dk" + w, [ln.x, ln.y, ln.z]);
+            oje.setRotation("dk" + w, [0, ln.yaw, 0]);
+            oje.enableObj("dk" + w);
+        } else{ oje.disableObj("dk" + w); }
+        w += 2;
+    }
+}
 func light(){                         // 지금 자리에 맞는 빛
     int q = floor(ln.s / 10);
     int u = 0;
     int i = -70;
     if [ln.kind(q - ln.way * 6) > 1] and [ln.kind(q + ln.way * 7) > 1]{ u = 1; }
     mood(u);
+    shade(q, u);
     loop [i <= 70] and [u == 1]{ if [ln.kind(q + i) != 2]{ u = 0; } i += 7; }
     sun_(u);
 }
@@ -47,7 +67,7 @@ func lamps(int n){                    // 객실 천장 등
     ln.car(n);
     loop [i < 4]{
         f = i * 5 - 7.5;
-        opx.setLight([ln.x + sin(ln.yaw) * f, ln.y + 3.05, ln.z + cos(ln.yaw) * f], 0.6, "#fff6e6");
+        opx.setLight([ln.x + sin(ln.yaw) * f, ln.y + 3.05, ln.z + cos(ln.yaw) * f], 0.42, "#fff6e6");
         i += 1;
     }
 }
@@ -62,7 +82,7 @@ func plat(){                          // 역의 천장 등: 열차 둘레 40 m �
     if [see == 2]{ ln.car(1); }
     loop [i <= 2]{
         o = 3.1;
-        if [ln.ST[k - 2] == 1]{ o = -3.1; }
+        if [ln.left(k / 8) == 1]{ o = -3.1; }
         opx.setLight([ln.x - cos(ln.yaw) * o + sin(ln.yaw) * i * 9, ln.y + 4.1, ln.z + sin(ln.yaw) * o + cos(ln.yaw) * i * 9], 0.55, "#fff8ea");
         i += 1;
     }
@@ -100,13 +120,13 @@ func side(){                          // 선로 옆에 서서 지나가는 열�
         fm = ln.s + 150 * ln.way;
         if [ln.v < 1]{ fm = ln.s + 40 * ln.way; }
         ln.at(fm);
-        float u = 2.35;
+        float u = -2.35;
         float h = 2.3;
         int k = ln.sq(ln.at_);
         if [ln.v < 1] and [abs(k * 10 - ln.s) < 5]{    // 역에 서 있으면 승강장 위에서
             u = 3.6;
             h = 2.85;
-            if [ln.ST[ln.SQ[ln.at_] * 8 - 2] == 1]{ u = -3.6; }
+            if [ln.left(ln.SQ[ln.at_]) == 1]{ u = -3.6; }
         }
         fx = ln.x - cos(ln.yaw) * u;
         fz = ln.z + sin(ln.yaw) * u;

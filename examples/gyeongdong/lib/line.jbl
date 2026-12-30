@@ -2,11 +2,17 @@ Lib id line;
 Use jawbreaker call jaw;
 // 노선과 운전 — 네 계통 · 두 방향 (자료 = tools/7_data.py)
 //   번호 g = 10 m 점 (0 ~ 본선 끝 · 그 뒤에 오포지선) · 길 번호 q = 계통이 지나는 순서대로 이어진 번호 (본선 → 지선에서 g 가 건너뜀)
-//   way = 1 배선도의 오른쪽 (공도 쪽) · -1 청량리 쪽 — 선로는 늘 나아가는 쪽의 오른쪽
+//   way = 1 배선도의 오른쪽 (공도 쪽) · -1 청량리 쪽 — 좌측통행 · ex = 1 급행
 var compound call R;                  // x y z 좌우 …
 var compound call LM;                 // 제한 속도 [시작, km/h, …]
 var compound call KD;                 // 0 땅 · 1 고가 · 2 지하 · 3 산악 굴
 var compound call ST;                 // 역: 이름 · 번호 · 모델 · 배치 · 방위 · 왼쪽 문 · 승강장 반 길이 · 타는 끝 (8 칸)
+var compound call FA;                 // 급행 선로의 좌우 자리 (번호마다)
+var compound call LF;                 // 급행 선로의 제한 속도
+var compound call FS;                 // 급행이 섬 · 급행의 왼쪽 문 (2 칸)
+int ex = 0;
+float pull = 0;                       // 지금의 가속도 (km/h/s)
+float low = 120;
 var compound call JN;                 // 이음매 레일 구간 [삼평, 분당]
 var compound call MI;                 // NM J0 MAIN N
 list RN = ["청량리 - 기흥", "판교 - 공도", "청량리 - 오포", "기흥 - 송동"];
@@ -39,6 +45,9 @@ func load(){
     jaw.loadJson("data/limit.json", "LM");
     jaw.loadJson("data/kinds.json", "KD");
     jaw.loadJson("data/stations.json", "ST");
+    jaw.loadJson("data/fast.json", "FA");
+    jaw.loadJson("data/limitf.json", "LF");
+    jaw.loadJson("data/fstat.json", "FS");
     jaw.loadJson("data/joint.json", "JN");
     jaw.loadJson("data/misc.json", "MI");
 }
@@ -59,12 +68,15 @@ func pick(int r){                     // 계통을 고름
     SW = [];
     loop [k <= RB[r]]{
         SQ.add(k);
-        SW.add(1);
+        if [ex == 1]{ SW.add(FS[k * 2 - 1]); } else{ SW.add(1); }
         if [r == 3] and [k == 14]{ k = 30; }
         k += 1;
     }
     sn = SQ.length;
 }
+func express(int e){ ex = e; pick(route); }          // 완행 0 · 급행 1
+func int can(int k){ if [ex == 1]{ returnVal(FS[SQ[k] * 2 - 1]); } returnVal(1); }      // k 번째 역에 설 수 있는지
+func int left(int st){ if [ex == 1]{ returnVal(FS[st * 2]); } returnVal(ST[st * 8 - 2]); }      // 역 st 에서 왼쪽 문이 열리는지
 func int find(compound t, int g){
     int lo = 1;
     int hi = t.length / 2;
@@ -89,7 +101,8 @@ func spot(float m){                   // 길 위 m (미터) 의 선로 가운데
     float dz = (R[b + 3] - R[p + 3]) * g + (R[e + 3] - R[a + 3]) * f;
     float d = sqrt(dx * dx + dz * dz);
     if [d < 0.1]{ d = 10; }
-    float o = (R[a + 4] * g + R[b + 4] * f) * way;
+    float o = 0 - (R[a + 4] * g + R[b + 4] * f) * way;                      // 좌측통행
+    if [ex == 1]{ o = 0 - (FA[a / 4 + 1] * g + FA[b / 4 + 1] * f) * way; }
     hx = R[a + 1] * g + R[b + 1] * f - dz / d * o;
     hy = R[a + 2] * g + R[b + 2] * f;
     hz = R[a + 3] * g + R[b + 3] * f + dx / d * o;
@@ -148,33 +161,37 @@ func run_(float dt, float acc, float shut){            // acc = 그 속도에서
         hold -= dt;
         notch = 0;
         v = 0;
+        pull = 0;
         returnVal();
     }
     if [over == 1] or [shut > 0.01]{ notch = 0; returnVal(); }
     look -= dt;
-    if [look <= 0]{                   // 앞 1.8 km 의 제한 속도에 맞춰 미리 줄임 (3.1 km/h/s = 0.86 m/s²)
+    if [look <= 0]{                   // 앞 1.8 km 의 제한 속도에 맞춰 미리 줄임 (0.78 m/s²) · low = 곧 (약 20 초) 지날 곳의 가장 낮은 제한
         look = 0.3;
-        vmax = 200;
+        vmax = 120;                   // 이 전동차의 최고 속도 (선로의 제한은 더 높은 곳도 있음)
+        low = 120;
         q = floor(s / 10);
         i = 0 - 6;
         loop [i <= 178]{
-            w = find(LM, cell(q + i * way)) / 3.6;
-            vmax = min(vmax, 3.6 * sqrt(w * w + 1.72 * max(0, i * 10 - 70)));
+            if [ex == 1]{ w = find(LF, cell(q + i * way)) / 3.6; } else{ w = find(LM, cell(q + i * way)) / 3.6; }
+            vmax = min(vmax, 3.6 * sqrt(w * w + 1.56 * max(0, i * 10 - 70)));
+            if [i * 10 < 300 + v * 5.6]{ low = min(low, w * 3.6); }
             i += 4;
         }
     }
     float r = (sq(next) * 10 - s) * way;                                     // 설 자리까지
-    float t = min(vmax, 3.6 * sqrt(max(0, 1.8 * r)));                        // 0.9 m/s² 로 멈출 수 있는 속도
-    if [v > t]{
-        notch = -1;
-        v = max(t, v - 3.5 * dt);
-    } else{
-        if [notch == 1] or [v < t - 6]{ notch = 1; v = min(t, v + acc * dt); }
-        if [v >= t - 0.6] and [notch == 1]{ notch = 0; }
-        if [notch == -1] and [v < t - 1.5]{ notch = 0; }
-        if [notch == 0]{ v = max(0, v - 0.08 * dt); }
-        if [notch == -1]{ v = max(0, min(t, v)); }
-    }
+    float t = min(vmax, 3.6 * sqrt(max(0, 1.56 * r)));                       // 0.78 m/s² 로 멈출 수 있는 속도
+    float p = min(t, low);
+    float room = r - v * v / 20.2 - 250 - v * 3.4;                           // 제동 거리를 빼고 남는 길이: 모자라면 다시 가속하지 않고 타행
+    float want = 0 - 0.10;                                                   // 타행: 주행 저항만큼 천천히 느려짐 (km/h/s)
+    if [v > t]{ notch = -1; }
+    if [notch == -1] and [v < t - 1.5]{ notch = 0; }
+    if [notch == 0] and [v < p - 7]{ if [room > 60 + v * 3] or [v < 22]{ notch = 1; } }
+    if [notch == 1]{ if [v >= p - 0.8] or [room < 0 and v > 25]{ notch = 0; } }
+    if [notch == 1]{ want = min(acc, 0.25 + (p - v) * 0.6); }
+    if [notch == -1]{ want = max(0 - 3.9, min(0 - 0.1, (t - v) * 1.6 - 2.8)); }
+    if [pull < want]{ pull = min(want, pull + 2.2 * dt); } else{ pull = max(want, pull - 3.4 * dt); }      // 저크 제한: 가속도가 서서히 바뀜
+    v = max(0, v + pull * dt);
     s += way * min(max(0, r), max(v, 1.2) / 3.6 * dt);
     if [r < 0.12]{
         s = sq(next) * 10;

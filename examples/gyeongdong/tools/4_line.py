@@ -3,14 +3,13 @@
 원점 = 토막 가운데 번호의 노선 중심 · 레일 윗면 · 굴 벽은 등불 밝기를 구운 그림이 스스로 빛남"""
 from layout import *; from glb import Mesh; from surface import kinds; import concurrent.futures as cf, sys
 C = 16; BW = 1.75; OUT = R + '/models/tn/'; I = '../../images/'; PB = '../../images/pbr/'; K, Q, G0 = kinds(); W = half(); TR = tracks()
+TR = [t for q in TR for t in ([(J0, q[1][:C1 - J0 + 1], *q[2:]), (TW0, q[1][TW0 - NM:], *q[2:])] if q[0] == NM else [q])]      # 갈라지는 동안의 지선은 본선의 번호로 옮김 (판 · 침목 · 굴 · 기둥이 한 분기기로 이어지게)
 BOX = {}                                               # 역 상자가 차지하는 칸 (벽 · 바닥은 역 모델이 그림)
 for i, (g, s) in enumerate(zip(SG, ST)): q = int(LAY[s[4]][3] / 10) + 1 + (LAY[s[4]][3] % 10 > 0); BOX[i] = (g - q, g + q)
 INB = np.zeros(N, bool); [INB.__setitem__(np.s_[a:b], True) for a, b in BOX.values()]
 SIDE = [[] for _ in range(N)]                          # 번호마다 선로 자리 (양쪽)
 for g0, o, i, j in TR: [SIDE[g0 + k].append(v) for k, v in enumerate(o) if g0 + k < N]
 INB[NM:TW0] = True                                     # 지선의 첫머리는 본선 굴 안 (벽은 본선이 그림)
-gaps = []
-for g in range(N): v = np.unique(np.round(np.array([x for q in SIDE[g] for x in (q, -q)] or [0.]), 2)); d = np.diff(v); gaps.append([(v[i] + v[i + 1]) / 2 for i in np.nonzero(d >= 4.1)[0]])
 LEAD = [{} for _ in range(N)]                          # 번호마다 가닥 → (이웃 가닥과의 사이 앞 · 뒤, 묶음의 범위) — 2.6 m 안쪽으로 붙은 가닥은 한 분기기로 보고 판과 침목을 함께 씀
 for g in range(N): LEAD[g] = []
 for ti, (g0, o, i, j) in enumerate(TR): [LEAD[g0 + k].append((float(o[k] + o[k + 1]) / 2, ti, float(o[k]), float(o[k + 1]))) for k in range(len(o) - 1) if g0 + k < N]
@@ -24,19 +23,54 @@ def groups(q):
         if e: grp.append(e)
     return out
 LEAD = [groups(q) for q in LEAD]
+gaps = []                                              # 기둥 자리 (처음 · 끝, 폭): 토막 양끝에서 모두 자리가 나는 곳만
+for g in range(N):
+    q = sorted({(round(s * v[2 if s > 0 else 3][0], 3), round(s * v[2 if s > 0 else 3][1], 3), round(s * v[3 if s > 0 else 2][0], 3), round(s * v[3 if s > 0 else 2][1], 3)) for v in LEAD[g].values() for s in (-1, 1)})
+    gaps.append([((a[2] + b[0]) / 2, (a[3] + b[1]) / 2, min(1.1, min(b[0] - a[2], b[1] - a[3]) - 3.6)) for a, b in zip(q, q[1:]) if min(b[0] - a[2], b[1] - a[3]) >= 4.15])
 def prof(w):                                           # 굴 안쪽 반쪽 단면 (밖 → 꼭대기) — 좁으면 아치 · 넓으면 상자
-    if w < 7.3: a = np.linspace(0, np.pi / 2, 8); return np.r_[[[w, -.32]], np.stack([w * np.cos(a) ** .86, 2.6 + (4.1 + (w - 4.9) * .3) * np.sin(a)], 1)]
+    if w < 7.3: a = np.linspace(0, np.pi / 2, 8); return np.r_[[[w, -.32]], np.stack([w * np.cos(a) ** (.86 if w > 4.5 else .72), 2.6 + max(4.1 + (w - 4.9) * .3, 3.75) * np.sin(a)], 1)]
     t = np.linspace(w - 1.2, 0, 6); return np.array([[w, -.32], [w, 2.6], [w, 5.9], [w - .5, 6.4], [w - 1.2, 6.45]] + [[x, 6.45] for x in t[1:-2]] + [[0, 6.45]])
-CH = [(a, min(a + C, e)) for s0, e in ((0, NM - 1), (NM, N - 1)) for a in range(s0, e, C)]
+import shapely; from shapely.geometry import Polygon, box as sbox; from shapely.ops import unary_union
+IST = np.full(N, -1); [IST.__setitem__(np.s_[a:b], i) for i, (a, b) in BOX.items()]
+def swide(t): xs, pf = LAY[t][:2]; b = pf[-1][1]; return max(b if min(abs(x - EDGE - b) for x in xs) >= .02 else 0, xs[-1] + 2.8)
+def pairs(w0, w1): p, q = prof(w0), prof(w1); return (p, q) if len(p) == len(q) else (prof(max(w0, 7.31)), prof(max(w1, 7.31)))
+SPLIT, HB_ = 6.15, 2.9                                 # 선로 사이가 이보다 넓으면 굴을 나눔 · 외줄 굴의 반폭
+BORE = {}
+def bores(g):                                          # 토막의 굴들: (가운데, 반폭) 처음 · 끝 — 떨어진 선로는 저마다 외줄 굴, 가까워지면 한 굴로 합침
+    if g in BORE: return BORE[g]
+    q = sorted({(round(s * v[2 if s > 0 else 3][0], 3), round(s * v[2 if s > 0 else 3][1], 3), round(s * v[3 if s > 0 else 2][0], 3), round(s * v[3 if s > 0 else 2][1], 3)) for v in LEAD[g].values() for s in (-1, 1)}); out = []
+    for l0, l1, h0, h1 in q:
+        if out and min(l0 - out[-1][2], l1 - out[-1][3]) < SPLIT: o = out[-1]; out[-1] = [min(o[0], l0), min(o[1], l1), max(o[2], h0), max(o[3], h1)]
+        else: out.append([l0, l1, h0, h1])
+    if len(out) < 2: r = [(0., W[g], 0., W[g + 1])]
+    else: r = [((a + c) / 2, (c - a) / 2 + HB_, (b + d) / 2, (d - b) / 2 + HB_) for a, b, c, d in out]
+    BORE[g] = r; return r
+def arch(c, w, p): return Polygon([(c + x, y) for x, y in p] + [(c - x, y) for x, y in p[::-1]]).buffer(0)
+def ring(s, u): A_ = np.linspace(np.arcsin(3.02 / 3.5), -np.pi / 2, 11); r = [(u + 3.5 * np.cos(a), 2.7 - 3.5 * np.sin(a)) for a in A_]; return Polygon(r + [(2 * u - x, y) for x, y in r[-2::-1]])
+def section(g, e):                                     # 토막 [g, g+1] 의 e = 0 처음 · 1 끝 단면 (빈 공간) · None = 굴이 아님
+    if not 0 <= g < N - 1 or g == NM - 1 or K[g] < 2 or NM <= g < TW0: return None
+    if IST[g] >= 0: w = swide(ST[IST[g]][4]); return sbox(-w, -.32, w, 6.45)
+    if HAN0 <= g < HAN1: return unary_union([ring(1, s * HX) for s in (-1, 1)])
+    return unary_union([arch(b[2 * e], b[2 * e + 1], pairs(b[1], b[3])[e]) for b in bores(g)])
+def walk(g):                                           # 옆 통로의 단면
+    if not 0 <= g < N - 1 or K[g] < 2 or IST[g] >= 0 or NM <= g < TW0: return None
+    if HAN0 <= g < HAN1: return unary_union([sbox(*sorted((s * (HX - 2.35), s * (HX - 3.3)))[:1], -.32, max(s * (HX - 2.35), s * (HX - 3.3)), 1.05) for s in (-1, 1)])
+    q = [sbox(min(c + s * w, c + s * (w - .85)), -.32, max(c + s * w, c + s * (w - .85)), .55) for c, w, _, _ in bores(g) if w < 12 for s in (-1, 1)]; return unary_union(q) if q else None
+def diff(a, b):
+    if a is None or b is None: return []
+    d = a.difference(b.buffer(-.004)); return [t for q in getattr(d, 'geoms', [d]) if q.area > 1e-3 for t in shapely.constrained_delaunay_triangles(q).geoms]
+CH = [(a, min(a + C, e)) for s0, e in ((0, NM - 1), (TW0, N - 1)) for a in range(s0, e, C)]
 def chunk(k):
     a, b = CH[k]; c = min(a + C // 2, N - 1); O = np.array([P[c, 0], H[c], P[c, 1]]); m = Mesh()
     m.mat_('tube', '#ffffff', 0, .9, I + 'tube.jpg', glow=.9); m.mat_('slab', '#e6e5e0', 0, .85, I + 'slab.jpg', glow=.16); m.mat_('floor', '#b4b4b0', 0, .9, I + 'tfloor.jpg', scale=4, glow=.12); m.mat_('rail', '#9a938c', .75, .36, glow=.03); m.mat_('rust', '#6b4a38', .1, .8, glow=.03)
-    m.mat_('bar', '#5a5e62', .4, .5, glow=.05); m.mat_('lamp', '#fff6e0', 0, .4, glow=3.); m.mat_('conc', '#c4c2ba', 0, .85, PB + 'conc.jpg', nrm=PB + 'conc_n.jpg', scale=4, double=True); m.mat_('conc_u', '#a8a69e', 0, .85, PB + 'conc.jpg', scale=4, glow=.14)
+    m.mat_('col', '#b5b3aa', 0, .85, PB + 'conc.jpg', scale=16, glow=.16); m.mat_('foot', '#8f8d85', 0, .9, glow=.1); m.mat_('bar', '#5a5e62', .4, .5, glow=.05); m.mat_('lamp', '#fff6e0', 0, .4, glow=3.); m.mat_('conc', '#c4c2ba', 0, .85, PB + 'conc.jpg', nrm=PB + 'conc_n.jpg', scale=4, double=True); m.mat_('conc_u', '#a8a69e', 0, .85, PB + 'conc.jpg', scale=4, glow=.14)
     m.mat_('bal', '#ffffff', 0, .95, PB + 'ballast.jpg', nrm=PB + 'ballast_n.jpg', scale=3.5); m.mat_('sleep', '#b9b6ae', 0, .85); m.mat_('sleep_u', '#c3c1b9', 0, .85, glow=.2); m.mat_('slabp', '#cfcdc6', 0, .85, I + 'slabp.jpg', scale=4, glow=.16); m.mat_('pole', '#8d9396', .5, .45); m.mat_('wire', '#3c3a38', .5, .5, double=True); m.mat_('ins', '#7a4a3a', 0, .4); m.mat_('grn', '#4d7a5c', .2, .5, double=True)
     def pt(g, o, y): return np.array([P[g, 0] + RT[g, 0] * o, H[g] + y, P[g, 1] + RT[g, 1] * o]) - O
+    def pe(g, o, y): return pt(g, o, y) + (np.array([D[g - 1, 0], 0, D[g - 1, 1]]) * .06 if g == b else 0)      # 토막의 끝은 6 cm 겹쳐 실틈을 막음
     def face(mat, A, B, C_, D_, look, uv=None):        # look = 바라보는 쪽의 한 점 → 겉면이 그쪽을 봄
+        uv = None if uv is None else tuple((.003 + .994 * u_, .003 + .994 * v_) for u_, v_ in uv)      # 그림의 테두리 바깥이 비치지 않게 안쪽으로
         n = np.cross(B - A, C_ - A); f = n @ (look - (A + C_) / 2) >= 0; q = (A, B, C_, D_) if f else (D_, C_, B, A); u = uv if (uv is None or f) else uv[::-1]; m.quad(mat, *q, uv=u)
-    def strip(mat, g, o0, o1, y0, y1, up, uv=None, p0=None): face(mat, pt(g, o0[0], y0[0]), pt(g, o0[1], y0[1]), pt(g + 1, o1[1], y1[1]), pt(g + 1, o1[0], y1[0]), up, uv)
+    def strip(mat, g, o0, o1, y0, y1, up, uv=None, p0=None): face(mat, pt(g, o0[0], y0[0]), pt(g, o0[1], y0[1]), pe(g + 1, o1[1], y1[1]), pe(g + 1, o1[0], y1[0]), up, uv)
     def bed(g, wb, wc):                                # 자갈 면: 침목 윗면보다 5 ~ 6 cm 낮음 · 2.5 m 마다 잔 굴곡
         xs = sorted({round(float(s * u), 3) for u in SIDE[g] for s in (-1, 1)}); xe = sorted({round(float(s * u), 3) for u in SIDE[g + 1] for s in (-1, 1)}); xe = xe if len(xe) == len(xs) else xs
         prof_ = ((-1.7, -.236), (-1.25, -.226), (-.72, -.238), (0, -.242), (.72, -.238), (1.25, -.226), (1.7, -.236)); A = [(-wb, -wc, -.26)]
@@ -48,13 +82,6 @@ def chunk(k):
     U4 = ((0, 0), (0, 1), (1, 1), (1, 0))
     for g in range(a, b):
         und = K[g] >= 2; cen = pt(g, 0, 3.)
-        tw = TW0 <= g < TW1
-        if tw:                                         # 따로 가는 외줄 굴 둘
-            u0, u1 = SIDE[g][0], SIDE[g + 1][0]; Pt = [(2.9, -.32), (2.9, 1.), (2.9, 2.6), (2.9, 4.2), (2.9, 6.45), (0, 6.45)]; V = [1, .845, .66, .47, .25, .08]
-            for s in (-1, 1):
-                for e in (-1, 1):
-                    for i in range(5): strip('tube', g, (s * u0 + e * Pt[i][0], s * u0 + e * Pt[i + 1][0]), (s * u1 + e * Pt[i][0], s * u1 + e * Pt[i + 1][0]), (Pt[i][1], Pt[i + 1][1]), (Pt[i][1], Pt[i + 1][1]), pt(g, s * u0, 3.), ((0, V[i]), (0, V[i + 1]), (1, V[i + 1]), (1, V[i])))
-                strip('floor', g, (s * u0 - 2.9, s * u0 + 2.9), (s * u1 - 2.9, s * u1 + 2.9), (-.32, -.32), (-.32, -.32), pt(g, 0, 9))
         hn = HAN0 <= g < HAN1
         if hn:                                         # 한강 밑: 둥근 단선 굴 둘 (반지름 3.5 · 가운데 높이 2.7)
             A_ = np.linspace(np.arcsin(3.02 / 3.5), -np.pi / 2, 11); X_, Y_ = 3.5 * np.cos(A_), 2.7 - 3.5 * np.sin(A_); V = np.r_[np.linspace(1, .22, 8), .16, .1, .06]
@@ -62,30 +89,38 @@ def chunk(k):
                 for e in (-1, 1):
                     for i in range(10): o2 = (s * HX + e * X_[i], s * HX + e * X_[i + 1]); strip('tube', g, o2, o2, (Y_[i], Y_[i + 1]), (Y_[i], Y_[i + 1]), pt(g, s * HX, 2.7), ((0, V[i]), (0, V[i + 1]), (1, V[i + 1]), (1, V[i])))
                 o2 = (s * HX - X_[0], s * HX + X_[0]); strip('floor', g, o2, o2, (-.32, -.32), (-.32, -.32), pt(g, 0, 9)); e = -s; o2 = (s * HX + e * 2.35, s * HX + e * 3.3); strip('conc_u', g, o2, o2, (1.05, 1.05), (1.05, 1.05), pt(g, 0, 9)); o2 = (s * HX + e * 2.35,) * 2; strip('conc_u', g, o2, o2, (-.32, 1.05), (-.32, 1.05), pt(g, s * HX, 2.7))
-        if g in (HAN0, HAN1):                          # 넓은 굴의 막음벽: 둥근 구멍 둘
-            A_ = np.linspace(-np.arcsin(3.02 / 3.5), np.pi + np.arcsin(3.02 / 3.5), 25); w = W[g]
-            for s in (-1, 1):
-                x0, x1 = sorted((0, s * w)); cx = s * HX; ring = [(cx + 3.5 * np.cos(th), 2.7 + 3.5 * np.sin(th)) for th in A_]; out = []
-                for th in A_: cs, sn = np.cos(th), np.sin(th); t = min([((x1 if cs > 0 else x0) - cx) / cs if abs(cs) > 1e-6 else 99, (6.6 - 2.7) / sn if sn > 1e-6 else 99, (-.32 - 2.7) / sn if sn < -1e-6 else 99]); out.append((cx + cs * t, 2.7 + sn * t))
-                look = pt(g + (-2 if g == HAN0 else 2), 0, 3)
-                for i in range(24): face('conc_u', pt(g, *ring[i]), pt(g, *ring[i + 1]), pt(g, *out[i + 1]), pt(g, *out[i]), look)
-        if g == C1:                                    # 넓은 굴이 끝나고 셋으로 갈라지는 벽
-            for s in (-1, 1): face('conc_u', pt(g, s * W[g], -.32), pt(g, s * (OUTB - 2.9), -.32), pt(g, s * (OUTB - 2.9), 6.5), pt(g, s * W[g], 6.5), pt(g - 1, 0, 3))
-        if und and not INB[g] and not tw and not hn:
-            WN = W[g] if g + 1 == C1 else W[g + 1]; p, q = prof(W[g]), prof(WN); n = max(len(p), len(q))
-            if len(p) != len(q): p, q = prof(max(W[g], 7.31)), prof(max(WN, 7.31))
-            L = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; L = np.where(p[:, 1] < 6.4, np.clip((p[:, 1] + .32) / 8.6, 0, .78), .78 + (1 - p[:, 0] / max(p[0, 0], 1)) * .2)
-            for s in (-1, 1):
-                for i in range(len(p) - 1): strip('tube', g, (s * p[i, 0], s * p[i + 1, 0]), (s * q[i, 0], s * q[i + 1, 0]), (p[i, 1], p[i + 1, 1]), (q[i, 1], q[i + 1, 1]), cen, ((0, 1 - L[i]), (0, 1 - L[i + 1]), (1, 1 - L[i + 1]), (1, 1 - L[i])))
-                w0, w1 = W[g], WN
-                if w0 < 12: strip('conc_u', g, (s * w0, s * (w0 - .85)), (s * w1, s * (w1 - .85)), (.55, .55), (.55, .55), pt(g, 0, 9)); strip('conc_u', g, (s * (w0 - .85), s * (w0 - .85)), (s * (w1 - .85), s * (w1 - .85)), (-.32, .55), (-.32, .55), cen)      # 옆 통로
-                if w0 < 12 and (K[g - 1] < 2 or K[min(g + 1, N - 1)] < 2): e = g if K[g - 1] < 2 else g + 1; ww = w0 if e == g else w1; face('conc_u', pt(e, s * ww, -.6), pt(e, s * (ww - .85), -.6), pt(e, s * (ww - .85), .55), pt(e, s * ww, .55), pt(e + (-3 if e == g else 3), 0, 0))      # 통로 끝막이
-            strip('floor', g, (-W[g], W[g]), (-WN, WN), (-.32, -.32), (-.32, -.32), pt(g, 0, 9))
+        L_, R_ = section(g - 1, 1), section(g, 0)
+        if g in (0, NM - 1) or g + 1 == N: L_ = None
+        if g == C1 and R_ is not None: R_ = R_.union(section(TW0, 0))      # 지선의 굴이 떨어져 나감
+        if g == TW0: L_ = None
+        wl, wr = walk(g - 1), walk(g)
+        if g == C1 and walk(TW0) is not None: wr = walk(TW0) if wr is None else wr.union(walk(TW0))
+        for A_, B_, e in ((L_, R_, -2), (R_, L_, 2), (wr, wl, -2), (wl, wr, 2)):      # 앞뒤 단면이 다르면 그 차이를 벽으로 막음 (양쪽에서)
+            if A_ is None: continue
+            if B_ is None:
+                if A_.bounds[3] > 1.1 or section(g + (0 if e < 0 else -1), 0) is None: continue
+                B_ = sbox(90, 0, 91, 1)
+            for t in diff(A_, B_):
+                q = [pt(g, *c_) for c_ in t.exterior.coords[:3]]; face('conc_u', q[0], q[1], q[2], q[2], pt(min(max(g + e, 0), N - 1), 0, 3))
+        for g_, e, h_ in ((g, 0, 3), (g + 1, 1, -3)):  # 노선의 막다른 끝
+            if und and ((e == 0 and g == 0) or (e == 1 and g + 1 == N - 1)) and IST[g] < 0:
+                for t in diff(section(g, e), sbox(90, 0, 91, 1)): q = [pt(g_, *c_) for c_ in t.exterior.coords[:3]]; face('conc_u', q[0], q[1], q[2], q[2], pt(g_ + h_, 0, 3))
+        if und and not INB[g] and not hn:
+            for c0_, w0, c1_, w1 in bores(g):
+                p, q = pairs(w0, w1); cb = pt(g, c0_, 3.)
+                L = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; L = np.where(p[:, 1] < 6.4, np.clip((p[:, 1] + .32) / 8.6, 0, .78), .78 + (1 - p[:, 0] / max(p[0, 0], 1)) * .2)
+                for s in (-1, 1):
+                    for i in range(len(p) - 1): strip('tube', g, (c0_ + s * p[i, 0], c0_ + s * p[i + 1, 0]), (c1_ + s * q[i, 0], c1_ + s * q[i + 1, 0]), (p[i, 1], p[i + 1, 1]), (q[i, 1], q[i + 1, 1]), cb, ((0, 1 - L[i]), (0, 1 - L[i + 1]), (1, 1 - L[i + 1]), (1, 1 - L[i])))
+                    if w0 < 12:                        # 옆 통로
+                        a0, a1 = c0_ + s * w0, c0_ + s * (w0 - .85); d0, d1 = c1_ + s * w1, c1_ + s * (w1 - .85); strip('conc_u', g, (a0, a1), (d0, d1), (.55, .55), (.55, .55), pt(g, c0_, 9)); strip('conc_u', g, (a1, a1), (d1, d1), (-.32, .55), (-.32, .55), cb)
+                        if K[g - 1] < 2 or K[min(g + 1, N - 1)] < 2: e = g if K[g - 1] < 2 else g + 1; u0, u1 = (a0, a1) if e == g else (d0, d1); face('conc_u', pt(e, u0, -.6), pt(e, u1, -.6), pt(e, u1, .55), pt(e, u0, .55), pt(e + (-3 if e == g else 3), 0, 0))      # 통로 끝막이
+                strip('floor', g, (c0_ - w0, c0_ + w0), (c1_ - w1, c1_ + w1), (-.32, -.32), (-.32, -.32), pt(g, c0_, 9))
         if und:
-            for x in gaps[g]:                          # 기둥 (선로 사이가 넓은 곳 · 역 안은 승강장이 있는 곳만 뺌)
-                if W[g] < 7.3 or INB[g] or tw or HAN0 - 1 <= g <= HAN1 or (J0 <= g < C1 + 2): continue
+            for x, xe, wd in gaps[g]:                      # 기둥 (선로 사이가 넓은 곳 · 역 안은 승강장이 있는 곳만 뺌) — 차 옆 20 cm 를 남기고 가장 굵게 · 받침 · 위의 보
+                if INB[g] or hn or not any(min(w0, w1) > 5.5 and abs(x - c) < w0 - 3 for c, w0, _, w1 in bores(g) if not (len(bores(g)) == 1 and w0 < 7.3)): continue
                 f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]])
-                for z in (2.5, 7.5): c0 = pt(g, x, 3.05) * (1 - z / 10) + pt(g + 1, x, 3.05) * z / 10; m.box('conc_u', c0, (.42, 6.8, .7), 'tb', Rm)
+                for z in (2.5, 7.5): c0 = pt(g, x, 0) * (1 - z / 10) + pt(g + 1, xe, 0) * z / 10; m.box('col', c0 + [0, 2.75, 0], (wd, 6.1, 1.4), 'tb', Rm); m.box('foot', c0 + [0, .1, 0], (wd + .16, .9, 1.6), 'b', Rm)
+                m.box('col', (pt(g, x, 6.1) + pt(g + 1, xe, 6.1)) / 2, (wd + .3, .74, 10.3), 't', Rm)
         elif not INB[g] or True:
             y = -.26; wb, wc = [W[q] + (.7 if K[max(q - 3, 0)] >= 2 or K[min(q + 2, N - 1)] >= 2 else -1.3) for q in (g, g + 1)]      # 갱문 앞은 옹벽까지 자갈을 채움
             if K[g] == 0 or K[g] == 1:
@@ -96,7 +131,7 @@ def chunk(k):
                     e, f_ = wb + 1.9, wc + 1.9; strip('conc', g, (s * e, s * e), (s * f_, s * f_), (-2.1, .75), (-2.1, .75), pt(g, s * 50, 0)); strip('conc', g, (s * (e - .25), s * (e - .25)), (s * (f_ - .25), s * (f_ - .25)), (-1.05, .75), (-1.05, .75), cen); strip('conc', g, (s * e, s * (e - .25)), (s * f_, s * (f_ - .25)), (.75, .75), (.75, .75), pt(g, 0, 30)); strip('conc', g, (s * e, s * 2.9), (s * f_, s * 2.9), (-2.1, -2.4), (-2.1, -2.4), pt(g, 0, -40)); strip('conc', g, (s * 2.9, s * 2.4), (s * 2.9, s * 2.4), (-2.4, -4.1), (-2.4, -4.1), pt(g, s * 40, -9))
                 strip('conc', g, (-2.4, 2.4), (-2.4, 2.4), (-4.1, -4.1), (-4.1, -4.1), pt(g, 0, -40)); strip('conc', g, (-W[g] - .2, W[g] + .2), (-W[g + 1] - .2, W[g + 1] + .2), (-1.05, -1.05), (-1.05, -1.05), pt(g, 0, 30))
                 if g % 4 == 0 and Q[g] < -4.6:
-                    f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]]); h = -Q[g] + 2; m.box('conc', pt(g, 0, -4.75), (6.4, 1.3, 2.4), 't', Rm); [m.cyl('conc', pt(g, x, -h - 2), pt(g, x, -5.3), .85, 12, cap=False) for x in (-1.9, 1.9)]
+                    f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]]); h = -Q[g] + 2; m.box('conc', pt(g, 0, -4.75), (7.4, 1.5, 3.2), 't', Rm); [m.cyl('conc', pt(g, x, -h - 2), pt(g, x, -5.3), 1.25, 16, cap=False) for x in (-2.1, 2.1)]
     # 선로 가닥
     for ti, (g0, o, i, j) in enumerate(TR):
         for g in range(max(a, g0), min(b, g0 + len(o) - 1)):

@@ -22,7 +22,7 @@ WHITE, GREEN, BLACK = '#f1f3f2', '#08ed06', '#08090a'
 def rr(x0, y0, x1, y1, r): return sbox(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, 6) if r else sbox(x0, y0, x1, y1)
 def mats(m):
     m.mat_('white', WHITE, 0, .38, double=True); m.mat_('green', GREEN, 0, .42, double=True); m.mat_('black', BLACK, 0, .16, double=True); m.mat_('roof', '#b9bdbd', 0, .75, double=True); m.mat_('under', '#2b2d30', .2, .8); m.mat_('dark', '#3d3d3d', 0, .5)
-    m.mat_('alum', '#c4c8ca', .45, .38, double=True); m.mat_('amber', '#e0851c', 0, .4, glow=.5); m.mat_('rlamp', '#a01812', 0, .3); m.mat_('glamp', '#1c7a3c', 0, .3); m.mat_('box1', '#8d9294', .15, .6); m.mat_('box2', '#74797c', .15, .65); m.mat_('yel', '#d8b21c', 0, .6); m.mat_('rub', '#1a1b1c', 0, .9); m.mat_('cast', '#4a4a49', .35, .6); m.mat_('gask', '#141516', 0, .85, double=True); m.mat_('inw', '#e4e6e3', 0, .55, double=True); m.mat_('ceil', '#f0f1ee', 0, .6, double=True); m.mat_('floor', '#7f858a', 0, .7); m.mat_('steel', '#c3c8ca', .85, .32); m.mat_('seat', '#2f7d4a', 0, .9); m.mat_('lamp', '#fffdf4', 0, .5, glow=1.6); m.mat_('wheel', '#5a5450', .7, .5); m.mat_('conc', '#8b8f91', .1, .7)
+    m.mat_('alum', '#c4c8ca', .45, .38, double=True); m.mat_('amber', '#e0851c', 0, .4, glow=.5); m.mat_('rlamp', '#a01812', 0, .3); m.mat_('glamp', '#1c7a3c', 0, .3); m.mat_('box1', '#8d9294', .15, .6); m.mat_('box2', '#74797c', .15, .65); m.mat_('yel', '#d8b21c', 0, .6); m.mat_('rub', '#1a1b1c', 0, .9); m.mat_('cast', '#4a4a49', .35, .6); m.mat_('gask', '#141516', 0, .85, double=True); m.mat_('inw', '#e4e6e3', 0, .55, double=True, glow=.30); m.mat_('ceil', '#f0f1ee', 0, .6, double=True, glow=.36); m.mat_('floor', '#7f858a', 0, .7, glow=.16); m.mat_('steel', '#c3c8ca', .85, .32); m.mat_('seat', '#2f7d4a', 0, .9, glow=.14); m.mat_('seat2', '#a8506e', 0, .9, glow=.16); m.mat_('red', '#c4201c', 0, .4, glow=.22); m.mat_('lamp', '#fffdf4', 0, .5, glow=1.6); m.mat_('wheel', '#5a5450', .7, .5); m.mat_('conc', '#8b8f91', .1, .7, glow=.12)
 def face(m, mat, g, f, n):
     """평면 다각형 g → f(u, v) 로 옮겨 붙임 · n = 바깥 방향"""
     for p in getattr(g, 'geoms', [g]):
@@ -88,7 +88,7 @@ def body(kind):
         k0 = {k: len(m.m[k][0]) for k in ('white', 'green', 'black')}; nose(m, gl)
         for k, a in k0.items(): [m.tri('dark', np.asarray(v).reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)) for v in m.m[k][0][a:]]      # 운전실 안에서 보이는 앞머리의 뒷면
         cabin(m, PZ)
-    saloon(m, PZ, cab); under(m, kind); roof(m, kind); m.save(f'{OUT}/emu_{kind}.glb'); gl.save(f'{OUT}/emu_{kind}_glass.glb')
+    saloon(m, PZ, cab); ends(m, gl, -HB + .07, PZ, cab); under(m, kind); roof(m, kind); m.save(f'{OUT}/emu_{kind}.glb'); gl.save(f'{OUT}/emu_{kind}_glass.glb')
 def nose(m, gl):
     top = lambda d: YT - d                             # 앞판: 둘레를 R 로 둥글린 뒤 안쪽 평면
     ys = sorted({Y0, SILL, G0, G1, B0, B1, YT - RC}); an = np.linspace(0, np.pi / 2, 7)[1:]
@@ -163,12 +163,26 @@ def saloon(m, PZ, cab):
         m.rbox('lamp', (s * .68, 3.425, (A + B) / 2), (.20, .035, B - A - .5), .015); m.box('steel', (s * 1.02, 3.05, (A + B) / 2), (.028, .028, B - A - .5))       # 등 두 줄 · 손잡이 봉
         segs = [(a + DW + .22, b - DW - .22) for a, b in zip(DC, DC[1:])] + [(A + .1, DC[0] - DW - .22)] + ([] if cab else [(DC[3] + DW + .22, B - .1)])
         for a, b in segs:                              # 긴 의자 · 끝 가림판 · 봉
-            c, L = (a + b) / 2, b - a; m.rbox('seat', (s * 1.21, 1.56, c), (.46, .12, L - .06), .04); m.rbox('seat', (s * 1.395, 1.86, c), (.085, .48, L - .06), .035); m.box('conc', (s * 1.33, 1.33, c), (.20, .34, L - .1))
+            c, L = (a + b) / 2, b - a; sm = 'seat2' if L < 2. else 'seat'; m.rbox(sm, (s * 1.21, 1.56, c), (.46, .12, L - .06), .04); m.rbox(sm, (s * 1.395, 1.86, c), (.085, .48, L - .06), .035); m.box('conc', (s * 1.33, 1.33, c), (.20, .34, L - .1))
             for z in (a, b): m.rbox('conc', (s * 1.21, 1.85, z), (.44, .86, .035), .015); m.cyl('steel', (s * .99, FL, z), (s * .99, 3.42, z), .016, 6)
             for z in np.arange(a + .25, b - .1, .36): m.box('conc', (s * 1.02, 2.94, z), (.012, .20, .025)); m.box('conc', (s * 1.02, 2.80, z), (.02, .02, .11)); m.box('conc', (s * 1.02, 2.72, z), (.02, .02, .11)); [m.box('conc', (s * 1.02, 2.76, z + e * .05), (.02, .10, .015)) for e in (-1, 1)]
             m.cyl('steel', (s * 1.10, 3.08, a), (s * 1.10, 3.08, b), .012, 6)
         for c in DC: m.box('conc', (s * (IN - .05), 3.19, c), (.10, .30, 1.36))      # 문 위 덮개 (노선도 자리)
     m.quad('ceil', (-.5, 3.44, A), (.5, 3.44, A), (.5, 3.44, B), (-.5, 3.44, B)); [m.quad('inw', *[(x, y, z) for x, y in ((-IN, 3.28), (IN, 3.28), (IN, 3.46), (-IN, 3.46))][::d]) for z, d in ((A, 1), (B - .001, -1))]; [m.box('conc', (0, 3.435, z), (.42, .02, 1.3)) for z in np.linspace(A + 1.5, B - 1.5, 5)]
+def ends(m, gl, A, B, cab):                           # 차 끝: 유리 통로문 · 문 위 상자 · 소화기 · 비상 통화 장치 · 안내 딱지 · 광고 · 가로 손잡이 봉
+    for n_ in ('sos', 'ext', 'pri', 'car'): m.mat_('e_' + n_, '#ffffff', 0, .5, tex=f'{IMG}/end_{n_}.jpg', glow=.3)
+    for z, d, wall in ((A, 1, False), (B, -1, cab)):
+        P = lambda x, y, e: (x, y, z + d * e)
+        if not wall:                                   # 통로문: 은색 틀 · 유리 두 칸 · 손잡이 (구멍 폭 .90 · 높이 1.94)
+            y0, y1 = FL + .01, 3.06; [m.box('alum', P(x * .415, (y0 + y1) / 2, -.03), (.07, y1 - y0, .04)) for x in (-1, 1)]; [m.box('alum', P(0, y, -.03), (.78, h, .04)) for y, h in ((y0 + .09, .18), (y0 + .80, .06), (y1 - .04, .08))]
+            for a, b in ((y0 + .18, y0 + .77), (y0 + .83, y1 - .08)): gl.quad('glass', P(-.38, a, -.03), P(.38, a, -.03), P(.38, b, -.03), P(-.38, b, -.03))
+            m.box('steel', P(.33, y0 + 1.0, .012), (.03, .34, .03)); [m.box('alum', P(x * .49, 2.1, .008), (.06, 2.0, .016)) for x in (-1, 1)]
+        m.rbox('conc', P(0, 3.165, .05), (1.10, .16, .10), .02); pic(m, 'e_car', P(0, 3.165, .102), (d, 0, 0), .52, .13)
+        for s, w in ((-1, 'milk'), (1, 'quiet')): m.box('alum', P(s * .945, 2.80, .006), (.95, .25, .012)); pic(m, 'w_' + w, P(s * .945, 2.80, .0135), (d, 0, 0), .94, .235); pic(m, 'e_pri', P(s * .945, 2.14, .008), (d, 0, 0), .60, .20)
+        m.rbox('inw', P(-.74, 1.62, .05), (.30, .72, .10), .02); m.cyl('red', P(-.74, 1.33, .13), P(-.74, 1.74, .13), .07, 14); m.cyl('box2', P(-.74, 1.74, .13), P(-.74, 1.83, .13), .03, 8); m.box('box2', P(-.70, 1.82, .13), (.12, .025, .03)); pic(m, 'e_ext', P(-.74, 1.90, .103), (d, 0, 0), .22, .11)
+        m.rbox('alum', P(.74, 1.80, .04), (.26, .38, .08), .02); pic(m, 'e_sos', P(.74, 1.80, .082), (d, 0, 0), .22, .33); m.rbox('conc', P(.74, 1.34, .06), (.34, .40, .12), .02)
+        zz = z + d * .95; m.cyl('steel', (-1.10, 3.08, zz), (1.10, 3.08, zz), .014, 8)
+        for x in (-.72, -.36, 0, .36, .72): m.box('conc', (x, 2.94, zz), (.025, .28, .012)); m.box('conc', (x, 2.80, zz), (.11, .02, .02)); m.box('conc', (x, 2.72, zz), (.11, .02, .02)); [m.box('conc', (x + e * .05, 2.76, zz), (.015, .10, .02)) for e in (-1, 1)]
 def under(m, kind):
     fr = Polygon([(-1.36, .70), (-.78, .70), (-.50, .54), (.50, .54), (.78, .70), (1.36, .70), (1.36, .60), (.86, .57), (.56, .39), (-.56, .39), (-.86, .57), (-1.36, .60)])
     for z0 in (-6.9, 6.9):                             # 볼스터 없는 공기 스프링 대차: 축거 2.1 · 바퀴 0.86

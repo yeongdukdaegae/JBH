@@ -8,11 +8,24 @@ list que = [];
 float wait = 0;
 int vol = 255;
 var compound call VJ;                 // 방송마다의 길이 (초)
-func setup(){ jaw.loadJson("data/voice.json", "VJ"); sou.setSpeaker("ann"); sou.setSpeaker("dor"); mag.importFolder("sfx/ann"); }
+func near(int in){                     // 1 객실 안: 방송을 가장 크게 · 0 그 밖의 시점: 절반
+    int w = 94;
+    if [in == 1]{ w = 255; }
+    if [w == vol]{ returnVal(); }
+    vol = w;
+    sou.setVol("ann", vol);
+    sou.setVol("dor", vol);
+}
+func int talk(){ if [wait > 0.6]{ returnVal(1); } returnVal(0); }      // 방송이 나오는 중
+func setup(){ jaw.loadJson("data/voice.json", "VJ"); sou.setSpeaker("ann"); sou.setSpeaker("dor"); sou.setSpeaker("lef"); mag.importFolder("sfx/door"); mag.importFolder("sfx/ann"); }
 func say(string f){ que.add(f); }
 func now(string f){                   // 끼어들어 바로
     sou.setVol("dor", vol);
     sou.playSfx("dor", f, 0);
+}
+func leaf(float up, float g){            // 문 여는 소리 1 · 닫는 소리 0 · 세기 0 ~ 1
+    sou.setVol("lef", floor(255 * g));
+    if [up == 1]{ sou.playSfx("lef", "dopen", 0); } else{ sou.playSfx("lef", "dclose", 0); }
 }
 func hush(){ que = []; wait = 0; sou.break("ann"); }
 func run_(float dt){

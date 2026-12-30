@@ -38,6 +38,58 @@ func one(string id, string f, int k){
     oje.setModel([ln.R[c + 1], ln.R[c + 2], ln.R[c + 3]], [1, 1, 1], id, "models/" + f + ".glb");
     oje.setRotation(id, [0, ln.ST[p + 5], 0]);
 }
+list hv = [];                         // 놓인 문짝의 이름
+func strip(int k){                    // 역 k 의 문짝을 모두 치움
+    int i = hv.length;
+    string t = "_" + k + "_";
+    loop [i >= 1]{ if [hv[i] == t]{ oje.removeObj(hv[i - 1]); hv.remove(i); hv.remove(i - 1); i -= 1; } i -= 1; }
+}
+func leaf(string id, string f, int k, float a){
+    one(id, f, k);
+    oje.setRotation(id, [0, ln.ST[k * 8 - 3] + a, 0]);
+    hv.add(id);
+    hv.add("_" + k + "_");
+}
+func pair(int k, string u, int w, int act){            // 한 선로의 문짝: 열차가 서는 곳은 두 쪽 (열림) · 나머지는 닫힌 한 벌
+    float a = 0;
+    if [w == 1]{ a = 180; }           // 좌측통행: 공도 쪽 열차는 모델의 반대편
+    string n = u + w + "_" + k;
+    if [act == 1]{
+        leaf("pl" + k, "ps_" + u + "l", k, a);
+        leaf("pr" + k, "ps_" + u + "r", k, a);
+        leaf("ql" + k, "pg_" + u + "l", k, a);
+        leaf("qr" + k, "pg_" + u + "r", k, a);
+        oje.setObjAlpha("ql" + k, 70);
+        oje.setObjAlpha("qr" + k, 70);
+        returnVal();
+    }
+    leaf("pc" + n, "ps_" + u + "c", k, a);
+    leaf("qc" + n, "pg_" + u + "c", k, a);
+    oje.setObjAlpha("qc" + n, 70);
+}
+func dress(int k){
+    string u = ln.ST[k * 8 - 4];
+    int f = 0;
+    int w = -1;
+    int act = 0;
+    if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
+    strip(k);
+    loop [w <= 1]{
+        act = 0;
+        if [w == ln.way] and [ln.ex * f == 0]{ act = 1; }
+        pair(k, u, w, act);
+        if [f == 1]{ act = 0; if [w == ln.way] and [ln.ex == 1]{ act = 1; } pair(k, u + "f", w, act); }
+        w += 2;
+    }
+}
+int mode = 0;                         // 지금 놓인 문짝의 방향 · 등급
+func dressAll(){
+    int i = 1;
+    int m = ln.way * (1 + ln.ex);
+    if [m == mode]{ returnVal(); }
+    mode = m;
+    loop [i <= 35]{ if [so[i] == 1]{ dress(i); } i += 1; }
+}
 func station(int k){
     string t = ln.ST[k * 8 - 5];
     string u = ln.ST[k * 8 - 4];
@@ -45,22 +97,14 @@ func station(int k){
     one("sn" + k, "sg_" + k, k);
     one("sg" + k, "sg_" + t, k);
     oje.setObjAlpha("sg" + k, 66);
-    one("pl" + k, "ps_" + u + "l", k);
-    one("pr" + k, "ps_" + u + "r", k);
-    one("ql" + k, "pg_" + u + "l", k);
-    one("qr" + k, "pg_" + u + "r", k);
-    oje.setObjAlpha("ql" + k, 70);
-    oje.setObjAlpha("qr" + k, 70);
     so[k] = 1;
+    dress(k);
 }
 func gone(int k){
     oje.removeObj("st" + k);
     oje.removeObj("sn" + k);
     oje.removeObj("sg" + k);
-    oje.removeObj("pl" + k);
-    oje.removeObj("pr" + k);
-    oje.removeObj("ql" + k);
-    oje.removeObj("qr" + k);
+    strip(k);
     so[k] = 0;
 }
 func int shown(int k, int q0, int q1){
@@ -96,7 +140,7 @@ func slide(string id, int k, float d, float f){
 func doors(int k, float d){           // 역 k 의 스크린도어를 d (0 ~ 1) 만큼 엶
     if [k < 1] or [so[max(1, k)] == 0]{ returnVal(); }
     float f = ln.ST[k * 8 - 3];
-    if [ln.way == -1]{ f += 180; }
+    if [ln.way == 1]{ f += 180; }
     slide("pl" + k, k, 0 - d, f);
     slide("ql" + k, k, 0 - d, f);
     slide("pr" + k, k, d, f);

@@ -19,10 +19,11 @@ LAY = {'A': ([2.1], [(3.74, 9.8)], 0, 80), 'B': ([2.1, 13.38], [(3.74, 11.74)], 
 # 배선도: 가운데 승강장 = 특급 (판교 · 기흥 · 동탄은 KTX 도) · 바깥 승강장 = 안쪽 면이 급행, 바깥쪽 면이 일반
 MIDL = {'C': (5.64,), 'Q': (5.64,), 'E': (2.1, 13.38)}; FAST = {'B': (2.1,), 'C': (9.84,), 'Q': (9.84,), 'E': (17.58,), 'F': (6.3,)}
 EX = ('청량리', '성수', '종합운동장', '수서', '자곡', '금토', '판교', '서현', '내정', '단국대', '기흥', '고매', '동탄', '송동', '남사', '공도', '신현', '오포')      # 급행이 서는 역
-LEFT = 'BCQEFG'                                         # 일반 열차의 문이 왼쪽에서 열리는 배치 (바깥 선로에 서서 승강장이 안쪽)
 def grade(i, x):                                        # l 일반 · e 급행 · t 특급 · k 특급 + KTX · m 일반 + 급행 (한 승강장)
     n, t = ST[i][0], ST[i][4]; has = lambda d: any(abs(abs(x) - v) < .05 for v in d.get(t, ())); e = n in EX and not (n == '분당')
     return ('k' if t == 'E' else 't') if has(MIDL) else ('e' if e else 'l') if has(FAST) else 'm' if e and t not in FAST else 'l'
+FIN = {t: 0 if t == 'B' else {'C': 1, 'Q': 1, 'E': 2, 'F': 1}[t] for t in 'BCQEF'}      # 급행이 지나는 선로 번호 (없는 배치는 완행과 같음)
+def door(i, fast=False): t = ST[i][4]; return 1 if (fast and t in FIN) or t in 'AD' else 0      # 좌측통행: 문이 왼쪽에서 열리면 1
 SPECIAL = {('C', 0), ('Q', 0), ('E', 0)}                # 특급 승강장 (스크린도어 없음)
 I0, I1 = 10, 21                                        # 복복선: 삼평 ~ 기흥
 quad = lambda sec: I0 <= sec < I1                      # sec = 역 sec 과 sec + 1 사이
@@ -49,12 +50,12 @@ def tracks():                                          # [(첫 번호, 자리 �
             if gb > ga: T.append((ga, x + (han(np.arange(ga, gb + 1)) if i == 2 else np.zeros(gb - ga + 1)), -1, 0))
     T.append((0, np.full(min(reach[(0, G2, 0)]) + 1, G2), -1, 0))      # 청량리 북쪽: 광운대 기지로 가는 복선
     return T
-def local():                                           # 하행 완행이 달리는 자리 (번호마다)
+def local(fast=False):                                           # 하행 완행이 달리는 자리 (번호마다)
     o = np.full(N, G2)
     for i in range(I0, I1): o[SG[i]:SG[i + 1]] = G4
     T = {(t[2], t[3]): t for t in tracks() if t[2] >= 0}
     k = np.arange(HAN0 - 16, HAN1 + 17); o[k] += han(k)
-    for i, s in enumerate(ST): g0, v = T[(i, LAY[s[4]][2])][:2]; o[g0:g0 + len(v)] = v
+    for i, s in enumerate(ST): g0, v = T[(i, FIN.get(s[4], LAY[s[4]][2]) if fast else LAY[s[4]][2])][:2]; o[g0:g0 + len(v)] = v
     return o
 def half():                                            # 구조물 안벽의 반 너비
     w = np.full(N, 4.9)

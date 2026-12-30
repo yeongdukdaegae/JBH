@@ -55,10 +55,18 @@ func way(string f){                   // 계통 · 방향의 안내 화면을 �
     if [f == "a2"]{ mag.importFolder("images/info/a2"); }
     if [f == "a3"]{ mag.importFolder("images/info/a3"); }
     if [f == "a4"]{ mag.importFolder("images/info/a4"); }
+    if [f == "a5"]{ mag.importFolder("images/info/a5"); }
+    if [f == "a6"]{ mag.importFolder("images/info/a6"); }
+    if [f == "a7"]{ mag.importFolder("images/info/a7"); }
+    if [f == "a8"]{ mag.importFolder("images/info/a8"); }
     if [f == "b1"]{ mag.importFolder("images/info/b1"); }
     if [f == "b2"]{ mag.importFolder("images/info/b2"); }
     if [f == "b3"]{ mag.importFolder("images/info/b3"); }
     if [f == "b4"]{ mag.importFolder("images/info/b4"); }
+    if [f == "b5"]{ mag.importFolder("images/info/b5"); }
+    if [f == "b6"]{ mag.importFolder("images/info/b6"); }
+    if [f == "b7"]{ mag.importFolder("images/info/b7"); }
+    if [f == "b8"]{ mag.importFolder("images/info/b8"); }
 }
 func screen(int st, int now){         // 역 st (1 ~ 35) · 1 이번 역 · 0 다음 역
     int i = 1;

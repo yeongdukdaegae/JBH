@@ -7,7 +7,7 @@ def sv(n, a, q=88): Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert
 # 굴 벽 반쪽: 가로 10 m · 세로 = 바닥에서 꼭대기까지 8.6 m (118 px/m) — 등불이 번진 밝기를 그림에 구워 둠
 W, Hh = 1200, 1020; pm = Hh / 8.6; yy, xx = np.mgrid[0:Hh, 0:W]; up = (Hh - yy) / pm
 def tube(name, seed, warm):
-    g = 150 + 9 * nz(Hh, W, 60, 60, seed) + 5 * nz(Hh, W, 90, 6, seed + 1) + 3 * nz(Hh, W, 1, 1, seed + 2) - 22 * np.clip(nz(Hh, W, 150, 5, seed + 3) - 1.5, 0, 1.2); g[:, :3] -= 40; g[:, W // 2:W // 2 + 2] -= 22
+    g = 150 + 9 * nz(Hh, W, 60, 60, seed) + 5 * nz(Hh, W, 90, 6, seed + 1) + 3 * nz(Hh, W, 1, 1, seed + 2) - 22 * np.clip(nz(Hh, W, 150, 5, seed + 3) - 1.5, 0, 1.2); g[:, :3] -= 9; g[:, W // 2:W // 2 + 2] -= 7
     im = Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).convert('RGB'); d = ImageDraw.Draw(im); Y = lambda h: Hh - h * pm
     for h, r, c in ((1.62, 6, (46, 47, 50)), (1.78, 5, (58, 56, 52)), (1.94, 6, (40, 42, 46)), (2.10, 4, (120, 60, 40)), (2.24, 5, (50, 52, 54)), (.72, 9, (142, 60, 50))): d.rectangle((0, Y(h) - r, W, Y(h) + r), fill=c); d.line((0, Y(h) - r, W, Y(h) - r), fill=tuple(min(255, q + 46) for q in c), width=2)      # 케이블 · 소화수관
     for i in range(8): x = 75 + i * 150; d.rectangle((x - 5, Y(2.36), x + 5, Y(1.5)), fill=(98, 100, 102))

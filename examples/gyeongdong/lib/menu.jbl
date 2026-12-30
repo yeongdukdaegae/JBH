@@ -13,7 +13,7 @@ int pick = 1;
 int here = 0;
 int shown = 0;                        // 놓인 역 수
 int keyM = 0;
-list btn = ["mroute", "mdir", "mall", "mnone"];
+list btn = ["mroute", "mkind", "mdir", "mall", "mnone"];
 func pics(){
     mag.importFile("images/menu1.png") save as ("menu1.png");
     mag.importFile("images/menu2.png") save as ("menu2.png");
@@ -21,6 +21,7 @@ func pics(){
     mag.importFile("images/menu4.png") save as ("menu4.png");
     mag.importFile("images/dot_on.png") save as ("dot_on.png");
     mag.importFile("images/dot_off.png") save as ("dot_off.png");
+    mag.importFile("images/dot_no.png") save as ("dot_no.png");
     mag.importFile("images/dot_end.png") save as ("dot_end.png");
     mag.importFile("images/dot_here.png") save as ("dot_here.png");
     mag.importFile("images/btn.png") save as ("btn.png");
@@ -41,14 +42,17 @@ func dot(int k){
     string f = "dot_off.png";
     if [kind == 1] and [ln.SW[k] == 1]{ f = "dot_on.png"; }
     if [k == 1] or [k == ln.sn]{ f = "dot_end.png"; }
+    if [ln.ex == 1] and [ln.can(k) == 0]{ f = "dot_no.png"; }
     if [kind == 2] and [k == here]{ f = "dot_here.png"; }
     mag.setObjTexture("mp" + k, f, [0, 0], [68, 68]);
 }
 func words(){
     string a = ln.sname(1);
     string b = ln.sname(ln.sn);
-    if [way == 1]{ obj.mtitle.Text = "경동선 완행   " + a + "  →  " + b; } else{ obj.mtitle.Text = "경동선 완행   " + b + "  →  " + a; }
-    if [kind == 1]{ obj.msub.Text = "역을 누르면 서고 (붉은 점) 지나갑니다 (빈 점)"; } else{ obj.msub.Text = "누른 역으로 바로 옮깁니다"; }
+    string e = "완행";
+    if [ln.ex == 1]{ e = "급행"; }
+    if [way == 1]{ obj.mtitle.Text = "경동선 " + e + "   " + a + "  →  " + b; } else{ obj.mtitle.Text = "경동선 " + e + "   " + b + "  →  " + a; }
+    if [kind == 1]{ obj.msub.Text = "역을 누르면 서고 (붉은 점) 지나갑니다 (빈 점) · 급행은 작은 점의 역에 서지 않습니다"; } else{ obj.msub.Text = "누른 역으로 바로 옮깁니다"; }
 }
 func stops(){                         // 지금 계통의 노선도와 역
     int k = 1;
@@ -84,16 +88,17 @@ func lay(){
 }
 func bar(){
     if [kind == 1]{
-        button("mroute", -455, 214, "btn.png", 380, "계통  " + ln.RN[ln.route], "#4a3626");
-        button("mdir", -252, 170, "btn.png", 380, "방향 바꾸기", "#4a3626");
-        button("mall", -76, 160, "btn.png", 380, "모두 섬", "#4a3626");
-        button("mnone", 92, 160, "btn.png", 380, "모두 통과", "#4a3626");
+        button("mroute", -468, 200, "btn.png", 380, "계통  " + ln.RN[ln.route], "#4a3626");
+        if [ln.ex == 1]{ button("mkind", -296, 128, "btn.png", 380, "급행 열차", "#b3261e"); } else{ button("mkind", -296, 128, "btn.png", 380, "완행 열차", "#3d6b00"); }
+        button("mdir", -158, 132, "btn.png", 380, "방향 바꾸기", "#4a3626");
+        button("mall", -28, 112, "btn.png", 380, "모두 섬", "#4a3626");
+        button("mnone", 98, 124, "btn.png", 380, "모두 통과", "#4a3626");
         button("mgo", 440, 230, "go.png", 460, "출발  (Enter)", "#f6ecd8");
     } else{ button("mgo", 440, 230, "go.png", 460, "닫기  (M)", "#f6ecd8"); }
 }
 func unbar(){
     int k = 1;
-    loop [k <= 4] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    loop [k <= 5] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
     oje.removeObj("mgo");
     oje.removeObj("mgot");
 }
@@ -110,7 +115,7 @@ func int hit(float x, float y){
 }
 func all(int w){
     int k = 2;
-    loop [k < ln.sn]{ ln.stop(k, w); dot(k); k += 1; }
+    loop [k < ln.sn]{ if [ln.can(k) == 1]{ ln.stop(k, w); } dot(k); k += 1; }
 }
 func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 3 pick 역으로
     int down = can.ScreenClicked;
@@ -118,8 +123,8 @@ func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 
     if [down == 1] and [held == 0]{
         k = hit(can.MouseX, can.MouseY);
         if [k > 0]{
-            if [kind == 2]{ pick = k; close(); returnVal(3); }
-            if [k > 1] and [k < ln.sn]{ ln.stop(k, 1 - ln.SW[k]); dot(k); }
+            if [kind == 2] and [ln.can(k) == 1]{ pick = k; close(); returnVal(3); }
+            if [k > 1] and [k < ln.sn] and [ln.can(k) == 1]{ ln.stop(k, 1 - ln.SW[k]); dot(k); }
         }
     }
     held = down;
@@ -129,6 +134,7 @@ func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 
         returnVal(0);
     }
     if [can.obj.mroute.IsButtonClicked]{ unbar(); ln.pick(ln.route % 4 + 1); stops(); bar(); }
+    if [can.obj.mkind.IsButtonClicked]{ unbar(); ln.express(1 - ln.ex); stops(); bar(); }
     if [can.obj.mdir.IsButtonClicked]{ way = 0 - way; words(); }
     if [can.obj.mall.IsButtonClicked]{ all(1); }
     if [can.obj.mnone.IsButtonClicked]{ all(0); }
