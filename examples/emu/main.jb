@@ -28,7 +28,7 @@ func keys(float dt){
     if [jaw.isKeyInput("up")]{ far = max(6, far - 14 * dt); }
     if [jaw.isKeyInput("down")]{ far = min(70, far + 14 * dt); }
     if [jaw.isKeyInput("o")]{ any = 1; if [press == 0]{ want = 1 - want; } }
-    if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(4, 3 - lamp); } }
+    if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(6, 3 - lamp); } }
     press = any;
 }
 run{
@@ -45,13 +45,15 @@ run{
     tra.setSun(125, 2, 1.25, "");
     oje.setAmbient(0.5);
     oje.setPlane([0, -0.8, -30], [400, 0, 400], "ground", "#7d8468");
-    loop [i < 6]{ oje.setModel([0, 0, 25 - i * 25], [1, 1, 1], "tr" + i, "models/demo_track.glb"); i += 1; }
+    loop [i < 7]{ oje.setModel([0, 0, 25 - i * 25], [1, 1, 1], "tr" + i, "models/demo_track.glb"); i += 1; }
     em.car(1, "tc", 0);
     em.car(2, "m", 0);
-    em.car(3, "t", 0);
-    em.car(4, "tc", 1);
+    em.car(3, "m", 0);
+    em.car(4, "t", 0);
+    em.car(5, "m", 0);
+    em.car(6, "tc", 1);
     em.light(1, 1);
-    em.light(4, 2);
+    em.light(6, 2);
     last = jaw.nowTime;
     loop{
         dt = min(0.1, jaw.nowTime - last);
@@ -60,7 +62,7 @@ run{
         d += max(0 - dt * 0.5, min(dt * 0.5, want - d));
         em.door(d, d);
         i = 1;
-        loop [i <= 4]{ em.put(i, 0, 0, 20 - i * 20, 0); i += 1; }
+        loop [i <= 6]{ em.put(i, 0, 0, 20 - i * 20, 0); i += 1; }
         look();
         oje.waitF(1);
     }
