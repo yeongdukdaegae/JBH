@@ -1,0 +1,67 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+Use jook call jook;
+Use Terra call tra;
+Use emu call em;
+// 전동차 둘러보기 — 좌우 화살표 돌기 · 위아래 멀고 가깝게 · O 문 · L 전조등/후미등 · 1 앞 2 옆 3 비스듬히 4 객실 5 운전실
+int view = 3;
+float az = 35;
+float far = 17;
+int want = 0;
+int lamp = 1;
+int press = 0;
+func look(){
+    if [view == 4]{ oje.setCamera([0, 2.75, -8.6], [0, 2.3, 4]); returnVal(); }
+    if [view == 1]{ oje.setCamera([0, 2.1, 19.5], [0, 2.05, 0]); returnVal(); }
+    if [view == 5]{ oje.setCamera([0.62, 2.62, 9.0], [0.5, 2.3, 14]); returnVal(); }
+    if [view == 2]{ oje.setCamera([26, 2.6, 1], [0, 2.1, 1]); returnVal(); }
+    oje.setCamera([sin(az) * far, 2.9 + far * 0.08, 6 + cos(az) * far], [0, 2, 4.5]);
+}
+func keys(float dt){
+    int any = 0;
+    int i = 1;
+    loop [i <= 5]{ if [jaw.isKeyInput("" + i)]{ view = i; } i += 1; }
+    if [jaw.isKeyInput("left")]{ az -= 60 * dt; view = 3; }
+    if [jaw.isKeyInput("right")]{ az += 60 * dt; view = 3; }
+    if [jaw.isKeyInput("up")]{ far = max(6, far - 14 * dt); }
+    if [jaw.isKeyInput("down")]{ far = min(70, far + 14 * dt); }
+    if [jaw.isKeyInput("o")]{ any = 1; if [press == 0]{ want = 1 - want; } }
+    if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(4, 3 - lamp); } }
+    press = any;
+}
+run{
+    int i = 0;
+    float dt = 0;
+    float last = 0;
+    float d = 0;
+    oje.setDisplay();
+    oje.setResol(720);
+    oje.setupObject();
+    glm.setGL();
+    jaw.setFps(60);
+    opx.setQuality(3);
+    tra.setSun(125, 2, 1.25, "");
+    oje.setAmbient(0.5);
+    oje.setPlane([0, -0.8, -30], [400, 0, 400], "ground", "#7d8468");
+    loop [i < 6]{ oje.setModel([0, 0, 25 - i * 25], [1, 1, 1], "tr" + i, "models/demo_track.glb"); i += 1; }
+    em.car(1, "tc", 0);
+    em.car(2, "m", 0);
+    em.car(3, "t", 0);
+    em.car(4, "tc", 1);
+    em.light(1, 1);
+    em.light(4, 2);
+    last = jaw.nowTime;
+    loop{
+        dt = min(0.1, jaw.nowTime - last);
+        last = jaw.nowTime;
+        keys(dt);
+        d += max(0 - dt * 0.5, min(dt * 0.5, want - d));
+        em.door(d, d);
+        i = 1;
+        loop [i <= 4]{ em.put(i, 0, 0, 20 - i * 20, 0); i += 1; }
+        look();
+        oje.waitF(1);
+    }
+}
