@@ -8,12 +8,14 @@ Use soundMaster call sou;
 //   es.joint(1 이음매 레일 덜컹덜컹 · 0 장대 레일);
 //   es.rail(달린 거리 m, 속도);     매 프레임: 대차가 25 m 마다 있는 이음매를 밟을 때 소리를 냄 (joint 가 1 일 때만)
 //   es.near(0 ~ 1);                 전체 크기 (객실 안 1 · 바깥 0.8 …)
-int mode = 0;                       // 지금 울리는 구동음
+int mode = 0;                       // 지금 울리는 구동음: 1 가속 · -1 감속 · 10 ~ 120 정속 (5 km/h 마다) · 0 없음
 int now_ = 0;                        // 두 스피커를 번갈아 써서 부드럽게 이음
 float at = 0;                       // 틀고 있는 소리의 지금 자리 (초)
 float gain = 1;
 float tick = 0;
 int jointed = 1;
+int turn = 1;
+list kinds = ["a", "b", "c"];
 int began = 0;                      // 첫 프레임에는 소리를 내지 않음
 int js = 0;                         // 이음매 소리를 내는 스피커 (번갈아 넷)
 list axz = [6.9, -6.9, -13.1, -26.9];        // 맨 앞 차에서 듣는 대차의 자리 (m) 와 크기
@@ -22,20 +24,79 @@ list axk = [0, 0, 0, 0];
 func setup(){
     int i = 1;
     loop [i <= 4]{ sou.setSpeaker("emuj" + i); i += 1; }
-    mag.importFile("sfx/joint10.ogg") save as ("emu_j10");
-    mag.importFile("sfx/joint20.ogg") save as ("emu_j20");
-    mag.importFile("sfx/joint30.ogg") save as ("emu_j30");
-    mag.importFile("sfx/joint40.ogg") save as ("emu_j40");
-    mag.importFile("sfx/joint50.ogg") save as ("emu_j50");
-    mag.importFile("sfx/joint60.ogg") save as ("emu_j60");
-    mag.importFile("sfx/joint70.ogg") save as ("emu_j70");
-    mag.importFile("sfx/joint80.ogg") save as ("emu_j80");
-    mag.importFile("sfx/joint90.ogg") save as ("emu_j90");
-    mag.importFile("sfx/joint100.ogg") save as ("emu_j100");
-    mag.importFile("sfx/joint110.ogg") save as ("emu_j110");
-    mag.importFile("sfx/joint120.ogg") save as ("emu_j120");
+    mag.importFile("sfx/joint10a.ogg") save as ("emu_j10a");
+    mag.importFile("sfx/joint10b.ogg") save as ("emu_j10b");
+    mag.importFile("sfx/joint10c.ogg") save as ("emu_j10c");
+    mag.importFile("sfx/joint10f.ogg") save as ("emu_j10f");
+    mag.importFile("sfx/joint20a.ogg") save as ("emu_j20a");
+    mag.importFile("sfx/joint20b.ogg") save as ("emu_j20b");
+    mag.importFile("sfx/joint20c.ogg") save as ("emu_j20c");
+    mag.importFile("sfx/joint20f.ogg") save as ("emu_j20f");
+    mag.importFile("sfx/joint30a.ogg") save as ("emu_j30a");
+    mag.importFile("sfx/joint30b.ogg") save as ("emu_j30b");
+    mag.importFile("sfx/joint30c.ogg") save as ("emu_j30c");
+    mag.importFile("sfx/joint30f.ogg") save as ("emu_j30f");
+    mag.importFile("sfx/joint40a.ogg") save as ("emu_j40a");
+    mag.importFile("sfx/joint40b.ogg") save as ("emu_j40b");
+    mag.importFile("sfx/joint40c.ogg") save as ("emu_j40c");
+    mag.importFile("sfx/joint40f.ogg") save as ("emu_j40f");
+    mag.importFile("sfx/joint50a.ogg") save as ("emu_j50a");
+    mag.importFile("sfx/joint50b.ogg") save as ("emu_j50b");
+    mag.importFile("sfx/joint50c.ogg") save as ("emu_j50c");
+    mag.importFile("sfx/joint50f.ogg") save as ("emu_j50f");
+    mag.importFile("sfx/joint60a.ogg") save as ("emu_j60a");
+    mag.importFile("sfx/joint60b.ogg") save as ("emu_j60b");
+    mag.importFile("sfx/joint60c.ogg") save as ("emu_j60c");
+    mag.importFile("sfx/joint60f.ogg") save as ("emu_j60f");
+    mag.importFile("sfx/joint70a.ogg") save as ("emu_j70a");
+    mag.importFile("sfx/joint70b.ogg") save as ("emu_j70b");
+    mag.importFile("sfx/joint70c.ogg") save as ("emu_j70c");
+    mag.importFile("sfx/joint70f.ogg") save as ("emu_j70f");
+    mag.importFile("sfx/joint80a.ogg") save as ("emu_j80a");
+    mag.importFile("sfx/joint80b.ogg") save as ("emu_j80b");
+    mag.importFile("sfx/joint80c.ogg") save as ("emu_j80c");
+    mag.importFile("sfx/joint80f.ogg") save as ("emu_j80f");
+    mag.importFile("sfx/joint90a.ogg") save as ("emu_j90a");
+    mag.importFile("sfx/joint90b.ogg") save as ("emu_j90b");
+    mag.importFile("sfx/joint90c.ogg") save as ("emu_j90c");
+    mag.importFile("sfx/joint90f.ogg") save as ("emu_j90f");
+    mag.importFile("sfx/joint100a.ogg") save as ("emu_j100a");
+    mag.importFile("sfx/joint100b.ogg") save as ("emu_j100b");
+    mag.importFile("sfx/joint100c.ogg") save as ("emu_j100c");
+    mag.importFile("sfx/joint100f.ogg") save as ("emu_j100f");
+    mag.importFile("sfx/joint110a.ogg") save as ("emu_j110a");
+    mag.importFile("sfx/joint110b.ogg") save as ("emu_j110b");
+    mag.importFile("sfx/joint110c.ogg") save as ("emu_j110c");
+    mag.importFile("sfx/joint110f.ogg") save as ("emu_j110f");
+    mag.importFile("sfx/joint120a.ogg") save as ("emu_j120a");
+    mag.importFile("sfx/joint120b.ogg") save as ("emu_j120b");
+    mag.importFile("sfx/joint120c.ogg") save as ("emu_j120c");
+    mag.importFile("sfx/joint120f.ogg") save as ("emu_j120f");
     mag.importFile("sfx/accel.ogg") save as ("emu_acc");
     mag.importFile("sfx/brake.ogg") save as ("emu_brk");
+    mag.importFile("sfx/cruise10.ogg") save as ("emu_c10");
+    mag.importFile("sfx/cruise15.ogg") save as ("emu_c15");
+    mag.importFile("sfx/cruise20.ogg") save as ("emu_c20");
+    mag.importFile("sfx/cruise25.ogg") save as ("emu_c25");
+    mag.importFile("sfx/cruise30.ogg") save as ("emu_c30");
+    mag.importFile("sfx/cruise35.ogg") save as ("emu_c35");
+    mag.importFile("sfx/cruise40.ogg") save as ("emu_c40");
+    mag.importFile("sfx/cruise45.ogg") save as ("emu_c45");
+    mag.importFile("sfx/cruise50.ogg") save as ("emu_c50");
+    mag.importFile("sfx/cruise55.ogg") save as ("emu_c55");
+    mag.importFile("sfx/cruise60.ogg") save as ("emu_c60");
+    mag.importFile("sfx/cruise65.ogg") save as ("emu_c65");
+    mag.importFile("sfx/cruise70.ogg") save as ("emu_c70");
+    mag.importFile("sfx/cruise75.ogg") save as ("emu_c75");
+    mag.importFile("sfx/cruise80.ogg") save as ("emu_c80");
+    mag.importFile("sfx/cruise85.ogg") save as ("emu_c85");
+    mag.importFile("sfx/cruise90.ogg") save as ("emu_c90");
+    mag.importFile("sfx/cruise95.ogg") save as ("emu_c95");
+    mag.importFile("sfx/cruise100.ogg") save as ("emu_c100");
+    mag.importFile("sfx/cruise105.ogg") save as ("emu_c105");
+    mag.importFile("sfx/cruise110.ogg") save as ("emu_c110");
+    mag.importFile("sfx/cruise115.ogg") save as ("emu_c115");
+    mag.importFile("sfx/cruise120.ogg") save as ("emu_c120");
     mag.importFile("sfx/roll.ogg") save as ("emu_roll");
     mag.importFile("sfx/wind.ogg") save as ("emu_wind");
     mag.importFile("sfx/idle.ogg") save as ("emu_idle");
@@ -59,6 +120,7 @@ func setup(){
 func near(float g){ gain = g; }
 func joint(int on){ jointed = on; }
 func rail(float x, float v){
+    string nm = "";
     int i = 1;
     int k = 0;
     loop [i <= 4]{
@@ -68,7 +130,10 @@ func rail(float x, float v){
             if [jointed == 1] and [v > 4] and [began == 1]{
                 js = js % 4 + 1;
                 sou.setVol("emuj" + js, floor(255 * gain * axg[i]));
-                sou.playSfx("emuj" + js, "emu_j" + (max(1, min(12, floor(v / 10 + 0.5))) * 10), 0);
+                turn = (turn * 7 + 5) % 11;          // 비슷한 소리 셋을 뒤섞어 되풀이가 느껴지지 않게
+                nm = "emu_j" + (max(1, min(12, floor(v / 10 + 0.5))) * 10);
+                if [i > 2]{ nm = nm + "f"; } else{ nm = nm + kinds[turn % 3 + 1]; }
+                sou.playSfx("emuj" + js, nm, 0);
             }
         }
         i += 1;
@@ -91,6 +156,11 @@ func play(int m, float v){
     mode = m;
     if [m == 0]{ returnVal(); }
     now_ = 1 - now_;
+    if [m >= 10]{                      // 정속 · 타행
+        sou.setVol("emu" + now_, floor(204 * gain));
+        sou.repeatingPlay("emu" + now_, "emu_c" + m, 0);
+        returnVal();
+    }
     at = clock(m, v);
     sou.setVol("emu" + now_, floor(204 * gain));
     if [m == 1]{ sou.repeatPart("emu" + now_, "emu_acc", floor(at * 1000), -1); }
@@ -101,13 +171,17 @@ func run_(int m, float v, float dt){
     int want = m;
     if [m == 1] and [v > 119]{ want = 0; }
     if [m == -1] and [v < 0.3]{ want = 0; }
+    if [want == 0] and [v >= 8]{                           // 5 km/h 칸 · 칸의 끝에서 떨지 않게 여유를 둠
+        want = max(10, min(120, floor(v / 5 + 0.5) * 5));
+        if [mode >= 10] and [abs(v - mode) < 3.2]{ want = mode; }
+    }
     at += dt;
     if [want != mode]{
         if [m == 1] and [v < 1]{ sou.playSfx("emua", "emu_rel", 0); }        // 출발: 제동 풀림
         if [m == -1] and [v < 0.3]{ sou.playSfx("emua", "emu_rel", 0); }     // 정차
         play(want, v);
     }
-    if [mode != 0] and [abs(at - clock(mode, v)) > 0.5]{ play(mode, v); }    // 어긋나면 다시 맞춤
+    if [abs(mode) == 1] and [abs(at - clock(mode, v)) > 0.5]{ play(mode, v); }    // 어긋나면 다시 맞춤
     tick -= dt;
     if [tick <= 0]{
         tick = 0.1;
