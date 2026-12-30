@@ -165,6 +165,7 @@ run{
             keys();
             es.joint(ln.jointed());
             if [vw.see == 1] or [vw.see == 3] or [vw.see == 4]{ vo.near(1); es.near(1 - vo.talk() * 0.45); } else{ vo.near(0); es.near(1 - floor(vw.see / 5) * 0.2); }      // 객실 (후부 창 · 창가 · 객실): 방송을 크게, 그동안 주행음은 낮춤
+            es.outside(1 - floor(vw.under + 0.5));
             es.run_(ln.notch, ln.v, dt);
             if [fast < 3]{ es.rail(ln.s * ln.way + 100000, ln.v); }
             vo.run_(dt);

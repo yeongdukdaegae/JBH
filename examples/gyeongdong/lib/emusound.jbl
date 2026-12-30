@@ -133,7 +133,11 @@ func setup(){
     sou.repeatingPlay("emuw", "emu_wind", 0);
     sou.repeatingPlay("emui", "emu_idle", 0);
 }
+float air = 1;                      // 바람 소리의 크기: 굴속 1 · 바깥 0.35 (천천히 바뀜)
+float airto = 1;
+float pull = 1;                     // 힘쓸 때 굴림소리를 조금 낮춰 구동음이 앞에 나오게
 func near(float g){ gain = g; }
+func outside(int o){ airto = 1 - o * 0.65; }          // 1 = 터널 밖: 벽에 되울리지 않으므로 바람 · 굴림소리를 줄임
 func joint(int on){ jointed = on; }
 func rail(float x, float v){
     string nm = "";
@@ -173,12 +177,12 @@ func play(int m, float v){
     if [m == 0]{ returnVal(); }
     now_ = 1 - now_;
     if [m >= 10]{                      // 정속 · 타행
-        sou.setVol("emu" + now_, floor(204 * gain));
+        sou.setVol("emu" + now_, floor(235 * gain));
         sou.repeatingPlay("emu" + now_, "emu_c" + m, 0);
         returnVal();
     }
     at = clock(m, v);
-    sou.setVol("emu" + now_, floor(204 * gain));
+    sou.setVol("emu" + now_, floor(235 * gain));
     if [m == 1]{ sou.repeatPart("emu" + now_, "emu_acc", floor(at * 1000), -1); }
     else{ sou.repeatPart("emu" + now_, "emu_brk", floor(at * 1000), -1); }
 }
@@ -201,10 +205,12 @@ func run_(int m, float v, float dt){
     tick -= dt;
     if [tick <= 0]{
         tick = 0.1;
-        sou.setVol("emur", floor(min(255, 204 * gain * pow(k, 0.8))));
-        sou.setVol("emuw", floor(min(255, 76 * gain * pow(k, 2.2))));
+        air += (airto - air) * 0.12;
+        if [abs(mode) == 1]{ pull += (0.8 - pull) * 0.15; } else{ pull += (1 - pull) * 0.1; }
+        sou.setVol("emur", floor(min(255, 204 * gain * pow(k, 0.8) * (0.7 + 0.3 * air) * pull)));
+        sou.setVol("emuw", floor(min(255, 76 * gain * pow(k, 2.2) * air)));
         sou.setVol("emui", floor(200 * gain));
         sou.setVol("emua", floor(170 * gain));
-        if [mode != 0]{ sou.setVol("emu" + now_, floor(204 * gain)); }
+        if [mode != 0]{ sou.setVol("emu" + now_, floor(235 * gain)); }
     }
 }

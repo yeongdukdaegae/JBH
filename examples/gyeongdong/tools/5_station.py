@@ -62,8 +62,8 @@ class Stair:                                            # 계단 (+ 에스컬레
             P_ = [(-o, y, s.z(u)) for u, y in pts]; n = np.cross(np.subtract(P_[1], P_[0]), np.subtract(P_[2], P_[0])); M.quad(mat, *(P_ if n[0] * -side > 0 else P_[::-1]))
         half = s.n // 2; U = [(k * s.TR + (s.LD if k >= half else 0), PF + (k + 1) * s.r) for k in range(s.n)]
         for k, (u, y) in enumerate(U):
-            w = s.TR + (s.LD if k == half - 1 else 0); a0, a1 = zz(u - .025, u + w); bx(m, st, (lo, b), y - .035, y, a0, a1, ''); r0, r1 = zz(u, u + .02); bx(m, rs, (lo, b), y - s.r, y - .035, r0, r1, 'tblr'); c0, c1 = zz(u + .015, u + .06); bx(m, 'edge', (lo + .04, b - .04), y, y + .004, c0, c1, 'b')
-        for u in (-.42, s.TR * half + .25, s.run + .1): c0, c1 = zz(u, u + .3); y = PF if u < 0 else (U[half - 1][1] if u < s.run else PF + s.up); bx(m, 'dots', (lo + .05, b - .05), y, y + .008, c0, c1, 'b')
+            w = s.TR + (s.LD if k == half - 1 else 0); a0, a1 = zz(u - .025, u + w); bx(m, st, (lo, b), y - .035, y, a0, a1, ''); r0, r1 = zz(u, u + .02); bx(m, rs, (lo, b), y - s.r, y - .035, r0, r1, 'tblr'); c0, c1 = zz(u + .015, u + .06); bx(m, 'edge', (lo + .04, b - .04), y, y + .012, c0, c1, 'b')
+        for u in (-.42, s.TR * half + .25, s.run + .1): c0, c1 = zz(u, u + .3); y = PF if u < 0 else (U[half - 1][1] if u < s.run else PF + s.up); bx(m, 'dots', (lo + .05, b - .05), y, y + .02, c0, c1, 'b')
         prof = [(0, PF), (half * s.TR, PF + half * s.r), (half * s.TR + s.LD, PF + half * s.r), (s.run, PF + s.up)]
         def lift(o, side, y0, y1, mat, M=m, umax=99):   # 계단 기울기를 따라가는 띠
             for (u0, a), (u1, c) in zip(prof, prof[1:]):
@@ -74,7 +74,7 @@ class Stair:                                            # 계단 (+ 에스컬레
             for (u0, a), (u1, c) in zip(prof, prof[1:]):
                 if u0 >= s.h1: continue
                 f = min(1, (s.h1 - u0) / (u1 - u0)); q4(wl if not s.op else 'conc_o', o + e * .08, [(u0, PF), (u0 + (u1 - u0) * f, PF), (u0 + (u1 - u0) * f, min(s.cy, a + (c - a) * f + .3)), (u0, min(s.cy, a + .3))], e)
-            lift(o, -e, 0, .3, sl); [q4(sl, o + v * e, [(0, PF), (.0, PF + .3), (.0, PF + .3), (0, PF)], e) for v in ()]
+            lift(o - e * .015, -e, 0, .3, sl); [q4(sl, o + v * e, [(0, PF), (.0, PF + .3), (.0, PF + .3), (0, PF)], e) for v in ()]
             for (u0, a), (u1, c) in zip(prof, prof[1:]):
                 P_ = [(-o, a + .3, s.z(u0)), (-o - e * .08, a + .3, s.z(u0)), (-o - e * .08, c + .3, s.z(u1)), (-o, c + .3, s.z(u1))]; n = np.cross(np.subtract(P_[1], P_[0]), np.subtract(P_[2], P_[0])); m.quad(sl, *(P_ if n[1] > 0 else P_[::-1]))
             lift(o + e * .04, e, .3, 1.05, 'glass', G, s.h1 - 1.2)
@@ -94,7 +94,7 @@ class Stair:                                            # 계단 (+ 에스컬레
                     P_ = [(-o0, a + .22, s.z(u0)), (-o1, a + .22, s.z(u0)), (-o1, c + .22, s.z(u1)), (-o0, c + .22, s.z(u1))]; nn = np.cross(np.subtract(P_[1], P_[0]), np.subtract(P_[2], P_[0])); m.quad(sl, *(P_ if nn[1] > 0 else P_[::-1])); m.cyl('dark', (-mid_, a + .9, s.z(u0)), (-mid_, c + .9, s.z(u1)), .045, 8)
                 for u, y in ((-.9, PF), (s.run + .9, PF + s.up)): m.cyl('dark', (-mid_, y + .3, s.z(u)), (-mid_, y + .9, s.z(u)), .045, 8)
             for k in range(n):                          # 발판 (노란 테 · 골)
-                u = -.8 + k * .4; y = yv(u + .2); a0, a1 = zz(u, u + .4); bx(m, 'edge', (e0 + .16, e1 - .16), y - .22, y, a0, a1, 'b'); [bx(m, 'esy', (o - .014, o + .014), y, y + .003, a0, a1, 'b') for o in (e0 + .185, e1 - .185)]; c0, c1 = zz(u + .37, u + .4); bx(m, 'esy', (e0 + .17, e1 - .17), y, y + .003, c0, c1, 'b'); [bx(m, 'steel', (o - .006, o + .006), y, y + .004, *zz(u + .02, u + .36), 'b') for o in np.linspace(e0 + .24, e1 - .24, 7)]
+                u = -.8 + k * .4; y = yv(u + .2); a0, a1 = zz(u, u + .4); bx(m, 'edge', (e0 + .16, e1 - .16), y - .22, y, a0, a1, 'b'); [bx(m, 'esy', (o - .014, o + .014), y, y + .012, a0, a1, 'b') for o in (e0 + .185, e1 - .185)]; c0, c1 = zz(u + .37, u + .4); bx(m, 'esy', (e0 + .17, e1 - .17), y, y + .012, c0, c1, 'b'); [bx(m, 'steel', (o - .006, o + .006), y, y + .014, *zz(u + .02, u + .36), 'b') for o in np.linspace(e0 + .24, e1 - .24, 7)]
             for u, y in ((-1.3, PF), (s.run + .8, PF + s.up)): bx(m, sl, (e0 + .1, e1 - .1), y, y + .012, *zz(u, u + .5), 'b')
         bx(m, wl, (lo - .08, hi + .08), PF, s.cy, *zz(s.h1 - .05, s.h1), 'tb'); bx(m, 'frame', (s.mid - .5, s.mid + .5), PF, PF + 2.05, *zz(s.h1, s.h1 + .03), 'b')       # 계단 밑 막음벽과 창고 문
         ye = PF + s.up; end = s.run + (1.6 if s.op else 4.2); ce = s.top if s.op else ye + 2.7; ru = lambda u: ce if s.op else min(ce, s.cy + max(0, u - s.h0) * .5)
@@ -120,10 +120,19 @@ def station(t, open_=False):
             for s in (-1, 1): bx(m, 'conc', (s * W, s * (W + .02)), -.32, TOP, z0, z0 + 10, 'tbfk' + ('l' if s > 0 else 'r'))
         if t == 'G':                                    # 지선 분당: 굴 둘 사이의 벽
             for z in (-Z0, Z0): bx(m, 'conc', (-2.74, 2.74), -.32, TOP, z - .1, z + .1, 'tb')
+    if t in 'DF' and not open_:                         # 네 줄 선로의 한가운데 기둥 (10 m 마다) · 받침 · 보
+        bx(m, 'conc', (-.62, .62), TOP - .55, TOP, -Z0, Z0, 't')
+        for z in np.arange(-Z0 + 5, Z0, 10.): bx(m, 'col', (-.40, .40), -.32, TOP - .9, z - .7, z + .7, 'tb'); bx(m, 'conc', (-.52, .52), -.32, .55, z - .85, z + .85, 'b'); bx(m, 'conc', (-.58, .58), TOP - .9, TOP - .55, z - 1.05, z + 1.05, 't')
     for (a, b, ta, tb) in pf:
         for s in ((1,) if a < 0 else (-1, 1)):
             p, r = (a, b) if a < 0 else (s * a, s * b); lo_, hi = min(p, r), max(p, r)
-            bx(m, stone, (lo_, hi), PF - .02, PF, -hl, hl, 'blrfk'); bx(m, 'edge' if not open_ else 'conc_o', (lo_, hi), PF - .3, PF - .001, -hl, hl, 'tb'); bx(m, 'conc' if not open_ else 'conc_o', (lo_ + .35, hi - .35), -.32, PF - .3, -hl, hl, 'tb')
+            # 바닥은 점자블록 · 모서리 띠 자리를 잘라 냄 (몇 mm 띄워 겹치면 멀리서 깜빡임)
+            cutx = [tuple(sorted(q)) for X, Fc, on in ([(x, f, on) if a < 0 else (s * x, s * f, on) for x, f, on in ((a, -1, ta), (b, 1, tb))]) if on for q in ((X, X - Fc * .12), (X - Fc * .75, X - Fc * 1.05))]; xs_ = sorted({lo_, hi, *[v for q in cutx for v in q]})
+            for x0, x1 in zip(xs_, xs_[1:]):
+                if x1 - x0 > 1e-6 and not any(q[0] - 1e-6 <= x0 and x1 <= q[1] + 1e-6 for q in cutx): bx(m, stone, (x0, x1), PF - .02, PF, -hl, hl, 'blrfk')
+            for q in cutx:
+                if q[1] - q[0] > .2: [bx(m, stone, q, PF - .02, PF, *sorted((e * (hl - .2), e * hl)), 'blrfk') for e in (-1, 1)]
+            bx(m, 'edge' if not open_ else 'conc_o', (lo_, hi), PF - .3, PF - .06, -hl, hl, 'tb'); bx(m, 'conc' if not open_ else 'conc_o', (lo_ + .35, hi - .35), -.32, PF - .3, -hl, hl, 'tb')
             if not open_:                               # 승강장의 끝: 천장까지 막힌 벽 (뒤는 기계실) — 굴이 시작되는 곳까지 채움
                 for e in (-1, 1): bx(m, 'tile', (lo_ + .12, hi - .12), -.32, TOP, *sorted((e * (hl - .02), e * Z0)), 'tb')
             tr = [(a, -1 if a > 0 else -1, ta), (b, 1, tb)]
@@ -160,6 +169,12 @@ def station(t, open_=False):
             if open_:                                   # 지붕
                 cut(m, 'roof', lo_ - .5, hi + .5, PF + 4.0, PF + 4.16, -hl, hl, H1); cut(m, 'steel_o', mid - .12, mid + .12, PF + 3.6, PF + 4.0, -hl, hl, H1)
                 [bx(m, 'lamp', (mid + e * 1.2 - .07, mid + e * 1.2 + .07), PF + 3.95, PF + 4.0, z, z + 1.8, 't') for e in (-1, 1) for z in np.arange(-hl + 2, hl - 2, 6.)]
+                for e in (-1, 1):                       # 승강장 끝의 난간: 기둥 · 가로대 셋 · 세로살 · 발막이 (양옆은 스크린도어 끝에 붙음)
+                    zf = e * (hl - .16); xa, xb = lo_ + .29, hi - .29; nb = max(2, int(round((xb - xa) / 1.5)))
+                    for u in np.linspace(xa + .04, xb - .04, nb + 1): bx(m, 'steel_o', (u - .035, u + .035), PF, PF + 1.3, zf - .035, zf + .035, 'b')
+                    for y0, y1, h_ in ((1.26, 1.32, .045), (.70, .73, .02), (.12, .15, .02)): bx(m, 'steel_o', (xa, xb), PF + y0, PF + y1, zf - h_, zf + h_)
+                    for u in np.arange(xa + .15, xb - .05, .15): bx(m, 'steel_o', (u - .01, u + .01), PF + .15, PF + 1.26, zf - .01, zf + .01, 'tb')
+                    bx(m, 'conc_o', (xa, xb), PF, PF + .1, zf - .06, zf + .06, 'b')
                 for z in np.arange(-60, 60, 20.): bx(m, 'seat', (mid - .5, mid + .5), PF + .42, PF + .47, z + 3, z + 5.4); bx(m, 'steel_o', (mid - .3, mid + .3), PF, PF + .42, z + 3.3, z + 3.5); bx(m, 'steel_o', (mid - .3, mid + .3), PF, PF + .42, z + 4.9, z + 5.1)
     if open_:                                           # 선로 위 역사
         for z in (-40, 40):
@@ -191,7 +206,7 @@ def sign(i, t, open_):                                  # 역명판: 매단 판 
                 else:                                   # 섬식: 선로 건너 굴 벽에서 보이는 스크린도어 위 이름
                     for x, on, f in ((s * a if a > 0 else a, ta, -s if a > 0 else -1), (s * b if a > 0 else b, tb, s if a > 0 else 1)):
                         if False: [bs(-(x + f * .012), PF + 2.53, z, 1.3, -1 if f > 0 else 1) for z in np.arange(-50, 51, 10.)]
-    zs = np.r_[-hl, np.sort(np.r_[DOOR - 1.05, DOOR + 1.05]), hl]; mids = [(p + q) / 2 for p, q in zip(zs[::2], zs[1::2])][1:-1]      # 스크린도어 머리판: 다음 역 ← 이 역 (색 띠) · 지난 역
+    # 스크린도어 머리판 (다음 역 ← 이 역 · 지난 역): 출입문마다 바로 위 · 아랫변은 문 열림 등 위
     for a, b, ta, tb in pf:
         if not (a > 0 or t == 'G'): continue
         for s in ((1,) if a < 0 else (-1, 1)):
@@ -200,7 +215,7 @@ def sign(i, t, open_):                                  # 역명판: 매단 판 
                     X, Fc = (x, f) if a < 0 else (s * x, s * f); way = -1 if X + Fc * EDGE > 0 else 1; k = ('a' if way > 0 else 'b') + ('r' if -Fc * way > 0 else 'l')
                     k += grade(i, X + Fc * EDGE)
                     if 'h' + k not in m.mat: m.mat_('h' + k, '#ffffff', 0, .5, tex=f'{I}sign/h{i + 1}{k}.jpg', glow=.55)
-                    for z in mids: pl(m, 'h' + k, X - Fc * .295, Fc, PF + 2.36, PF + 2.97, z, 3.66)
+                    for z in DOOR: pl(m, 'h' + k, X - Fc * .295, Fc, PF + 2.43, PF + 2.97, z, 3.24)
     W = max(pf[-1][1] if not pf[-1][3] else 0, xs[-1] + 2.8)
     if not open_ and pf[-1][3]:                         # 바깥 선로 뒤 벽
         for s in (-1, 1): bx(m, 'band', tuple(sorted((s * (W - .02), s * (W - .04)))), 2.3, 2.7, -hl, hl); [bs(-s * (W - .06), 3.4, z, 4, 1 if s > 0 else -1) for z in range(-60, 61, 30)]

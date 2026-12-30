@@ -103,7 +103,7 @@ func eye(float dt){
 
     if [see == 1]{ ln.car(6); oje.setFov(62 + ln.v * 0.07); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
     if [see == 2]{ ln.car(1); oje.setFov(62 + ln.v * 0.07); aim(a - 0.62, 2.62 + b, 9.0, -0.5, 2.3, 14); }
-    if [see == 3]{ lamps(3); ln.car(3); oje.setFov(66); aim(-0.35 + a, 2.55 + b, -1.2, 1.7, 2.35, 1.6); }
+    if [see == 3]{ lamps(3); ln.car(3); oje.setFov(54); aim(-1.14 + a, 2.38 + b, -0.45, 1.5, 2.3, 0.4); }        // 긴 의자에 앉은 눈높이 (바닥에서 1.25 m) — 건너편 창을 봄
     if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
     if [see == 5]{ lamps(3); side(); }
     if [under == 1] and [see > 2]{ plat(); }

@@ -24,6 +24,8 @@ def grade(i, x):                                        # l 일반 · e 급행 �
     n, t = ST[i][0], ST[i][4]; has = lambda d: any(abs(abs(x) - v) < .05 for v in d.get(t, ())); e = n in EX and not (n == '분당')
     return ('k' if t == 'E' else 't') if has(MIDL) else ('e' if e else 'l') if has(FAST) else 'm' if e and t not in FAST else 'l'
 FIN = {t: 0 if t == 'B' else {'C': 1, 'Q': 1, 'E': 2, 'F': 1}[t] for t in 'BCQEF'}      # 급행이 지나는 선로 번호 (없는 배치는 완행과 같음)
+def fin(i, t):                                          # 급행이 지나는 선로: 복선 구간의 D (대피선 역: 세곡 · 보라) 는 안쪽을 곧게 통과
+    return 0 if t == 'D' and not quad(i) and not quad(i - 1) else FIN.get(t, LAY[t][2])
 def door(i, fast=False): t = ST[i][4]; return 1 if (fast and t in FIN) or t in 'AD' else 0      # 좌측통행: 문이 왼쪽에서 열리면 1
 SPECIAL = {('C', 0), ('Q', 0), ('E', 0)}                # 특급 승강장 (스크린도어 없음)
 I0, I1 = 10, 21                                        # 복복선: 삼평 ~ 기흥
@@ -56,7 +58,7 @@ def local(fast=False):                                           # 하행 완행
     for i in range(I0, I1): o[SG[i]:SG[i + 1]] = G4
     T = {(t[2], t[3]): t for t in tracks() if t[2] >= 0}
     k = np.arange(HAN0 - 16, HAN1 + 17); o[k] += han(k)
-    for i, s in enumerate(ST): g0, v = T[(i, FIN.get(s[4], LAY[s[4]][2]) if fast else LAY[s[4]][2])][:2]; o[g0:g0 + len(v)] = v
+    for i, s in enumerate(ST): g0, v = T[(i, fin(i, s[4]) if fast else LAY[s[4]][2])][:2]; o[g0:g0 + len(v)] = v
     return o
 def half():                                            # 구조물 안벽의 반 너비
     w = np.full(N, 4.9)

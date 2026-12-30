@@ -14,10 +14,10 @@ def cells(V, N, U):
         A = np.concatenate(done) if done else A
     A[:, :, 6:] -= np.floor(A[:, :, 6:].min(1, keepdims=True) + E); A = A.reshape(-1, 8); return A[:, :3], A[:, 3:6], np.clip(A[:, 6:], 0, 1)
 class Mesh:
-    def __init__(s): s.m = {}; s.mat = {}; s.ext = {}
-    def mat_(s, name, color, metal=0., rough=.9, tex=None, double=False, alpha=None, nrm=None, rtex=None, glow=0., scale=None, ns=1.):      # tex · nrm · rtex = 바탕 · 요철 · 거칠기 그림 (png · jpg 바이트 = 모델 안에 담음 · 파일 이름 = 여러 모델이 한 장을 함께 씀) · alpha = 비침 · glow = 스스로 빛남 · scale = 그림 한 장의 크기 m (자리에서 uv 를 저절로 셈)
+    def __init__(s): s.m = {}; s.mat = {}; s.ext = {}; s.plain = set()
+    def mat_(s, name, color, metal=0., rough=.9, tex=None, double=False, alpha=None, nrm=None, rtex=None, glow=0., scale=None, ns=1., plain=False):      # tex · nrm · rtex = 바탕 · 요철 · 거칠기 그림 (png · jpg 바이트 = 모델 안에 담음 · 파일 이름 = 여러 모델이 한 장을 함께 씀) · alpha = 비침 · glow = 스스로 빛남 · scale = 그림 한 장의 크기 m (자리에서 uv 를 저절로 셈)
         s.ext[name] = (nrm, rtex, glow, scale, ns)
-        s.mat[name] = (color, metal, rough, tex, double, alpha); s.m.setdefault(name, [[], [], []]); return name
+        s.plain |= {name} if plain else set(); s.mat[name] = (color, metal, rough, tex, double, alpha); s.m.setdefault(name, [[], [], []]); return name
     def tri(s, mat, v, n=None, uv=None):                 # v: (k*3, 3) 삼각형 목록 · 법선이 없으면 면 법선
         v = np.asarray(v, np.float32).reshape(-1, 3)
         if n is None: a, b, c = v[0::3], v[1::3], v[2::3]; f = np.cross(b - a, c - a); f /= np.maximum(np.linalg.norm(f, axis=1, keepdims=True), 1e-9); n = np.repeat(f, 3, 0)
@@ -97,6 +97,7 @@ class Mesh:
             if glow:
                 M['emissiveFactor'] = lin; M['extensions'] = {'KHR_materials_emissive_strength': {'emissiveStrength': glow}}; J['extensionsUsed'] = ['KHR_materials_emissive_strength']
                 if tex: M['emissiveTexture'] = {'index': tx(tex)}
+            if m in s.plain: p_ = M.pop('pbrMetallicRoughness'); M.pop('emissiveFactor', None); M['extensions'] = {'KHR_materials_pbrSpecularGlossiness': {'diffuseFactor': p_['baseColorFactor'], **({'diffuseTexture': p_['baseColorTexture']} if tex else {})}}; J['extensionsUsed'] = ['KHR_materials_pbrSpecularGlossiness']      # 하늘 반사 없이 (넓은 풀밭 · 아스팔트가 허옇게 뜨지 않음)
             J['materials'].append(M); J['meshes'][0]['primitives'].append({'attributes': acc, 'indices': len(J['accessors']) - 1, 'material': len(J['materials']) - 1})
         while len(B) % 4: B.append(0)
         J['buffers'] = [{'byteLength': len(B)}]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)

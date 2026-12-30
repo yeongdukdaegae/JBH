@@ -27,11 +27,14 @@ def motor(vf, dur, brk, seed, load=1.):              # load: 힘을 쓰는 정�
     t = np.arange(int(dur * FS)) / FS; v = vf(t); fe = fe_(v); th = 2 * np.pi * np.cumsum(fe) / FS; y = np.zeros(len(t)); rng = np.random.default_rng(seed); soft = lambda c, w: 1 / (1 + np.exp(-(fe - c) / w)); on = soft(FS2 - 5 * brk, .25)
     def tone(o, db, gate, wob):                        # 차수 o 의 음 하나 · 느린 떨림
         f = o * fe; g = 10 ** ((db - 10 * np.log2(np.maximum(f, 1100) / 1100)) / 20) * gate * (f < 9000); w = bp(rng.standard_normal(len(t)), .6, 5, 1); w /= w.std(); return g * (1 + wob * np.clip(w, -2, 2)) * (np.sin(o * th + rng.uniform(0, 6)) + (.45 * np.sin(o * 1.0025 * th + rng.uniform(0, 6)) if o < 5 else 0))
-    for o, a in OD.items(): y += tone(o, np.interp(fe, G, a), np.minimum(fe / 6, 1) * load, .28)
+    up = 4.5 * load ** 2                               # 힘을 쓸 때: 낮은 차수 (기어 · 회전력) 를 더 키움 · 1.1 kHz 위는 그대로
+    for o, a in OD.items(): y += tone(o, np.interp(fe, G, a) + up * (1 - np.clip((o * fe - 600) / 500, 0, 1)), np.minimum(fe / 6, 1) * load, .28)
+    y += tone(1, np.interp(fe, G[:13], [-60, -40, -34, -30, -28, -27, -27, -27, -27, -28, -29, -31, -36]) + up, load, .22)      # 몸으로 느끼는 낮은 울림
+    gr = bp(noise(len(t), seed + 9), 55, 240); y += 10 ** (-29 / 20) * load ** 2.2 * gr / gr.std() * np.minimum(fe / 10, 1) * (1 + .5 * np.sin(th)) * np.interp(fe, [0, 60, 160, 440], [1, 1, .7, .4])      # 토크로 떠는 차체의 으르렁
     for o, a in SY.items(): y += load ** 1.6 * tone(o, np.interp(fe, G[5:], a) + (4 if brk and o == 18 else 0), on, .18)
     low = 1 - soft(FS1 - 5 * brk, .4); mid = (1 - low) * (1 - on)                              # 저속: 흩어진 반송파라 음이 아니라 띠로 들림
     for a, b, db, g in ((600, 860, -33, low), (2490, 2750, -53, low), (1200, 1530, -52, mid), (600, 860, -49, mid)): n = bp(noise(len(t), seed + int(a)), a, b, 5); y += 10 ** (db / 20) * n / n.std() * g
-    return 3.6 * room(y, 77 + seed, .26), v
+    y = 3.6 * room(y, 77 + seed, .26); k = 1 + .5 * load ** 2; y = np.tanh(k * y) / k ** .45; return sosfilt(butter(3, 1150, 'low', fs=FS, output='sos'), y), v      # 눌러서 묵직하게 (작은 소리가 커지고 꼭대기는 안 넘침)
 def loop(x, n):                                        # 끝을 앞과 겹쳐 이음매 없는 되풀이
     f = len(x) - n; w = np.linspace(0, np.pi / 2, f); y = x[:n].copy(); y[:f] = x[:f] * np.sin(w) + x[n:] * np.cos(w); return y
 SPEC = ([31, 45, 63, 90, 125, 180, 250, 355, 500, 710, 1000, 1400, 2000, 2800, 5600, 20000], [-31, -33, -32, -28, -34, -35, -35, -45, -47, -49, -57, -62, -68, -75, -92, -120])                   # 71 km/h 굴림소리의 스펙트럼 (dB)
