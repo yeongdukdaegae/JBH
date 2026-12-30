@@ -47,5 +47,27 @@ for i, s in enumerate(ST):
     if Q: text(d, (1244, 180), Q[0] + ' ▶', F('SemiBold', 40), (20, 24, 30), 'rm')
     text(d, (36, 292), '경동선  Gyeongdong Line' if i < MAIN else '오포지선  Opo Branch', F('Medium', 24), (110, 116, 122), 'lm'); im.save(f'{O}sign/n{i + 1}.jpg', quality=90)
 im = Image.new('RGB', (1024, 128), (24, 40, 66)); d = ImageDraw.Draw(im); text(d, (60, 64), '나가는 곳', F('Bold', 60), (255, 214, 40), 'lm'); text(d, (330, 68), 'Exit', F('SemiBold', 46), (255, 255, 255), 'lm'); text(d, (980, 64), '↑ 1 · 2 · 3 · 4', F('Bold', 50), (255, 214, 40), 'rm'); im.save(O + 'sign/exit.jpg', quality=90)
-im = Image.new('RGB', (1024, 96), (236, 238, 238)); d = ImageDraw.Draw(im); d.rectangle((0, 70, 1024, 96), fill=GR); text(d, (40, 36), '타는 곳', F('Bold', 44), (20, 30, 40), 'lm'); text(d, (984, 36), '발빠짐 주의  Mind the gap', F('Medium', 34), (60, 70, 80), 'rm'); im.save(O + 'sign/psd.jpg', quality=90)
+# 스크린도어 머리판 (사진의 짜임): 회색 바탕 · 가운데 이 역과 색 띠 · 나아가는 쪽에 다음 역과 화살표 · 반대쪽에 흐린 지난 역   a 하행 b 상행 · r 오른쪽 l 왼쪽이 앞
+BG = (178, 183, 184); K1, K2 = (24, 27, 31), (120, 126, 130)
+GD = dict(l=('일반', 'Local', (96, 168, 0)), e=('급행', 'Express', (206, 38, 46)), t=('특급', 'Ltd. Express', (32, 82, 170)))
+SER = dict(e=[i for i in range(MAIN) if FAST[ST[i][4]]], t=[i for i in range(MAIN) if ST[i][0] in TK])      # 급행 · 특급이 서는 역 → 그 승강장의 앞뒤 역 이름
+def head(i, w, sd, gd):
+    if gd == 'l' or i >= MAIN: pv = 13 if i == MAIN else i - 1; nx = -1 if i in (MAIN - 1, len(ST) - 1) else i + 1
+    else: q = SER[gd]; k = q.index(i); pv = q[k - 1] if k else -1; nx = q[k + 1] if k + 1 < len(q) else -1
+    pv, nx = (pv, nx) if w == 'a' else (nx, pv); im = Image.new('RGB', (1536, 256), BG); d = ImageDraw.Draw(im); z = 1 if sd == 'r' else -1; n = ST[i][0]; gn, ge, gc = GD[gd]
+    text(d, (768, 84), n, F('ExtraBold', 108 if len(n) < 5 else 94), K1); text(d, (768, 168), ST[i][1], F('SemiBold', 38), K1); d.rounded_rectangle((640, 206, 896, 232), 12, fill=gc)
+    if nx >= 0: x = 768 + z * 590; text(d, (x, 104), ST[nx][0], F('Bold', 62 if len(ST[nx][0]) < 5 else 50), K1); text(d, (x, 158), ST[nx][1], F('SemiBold', 26), K1); x = 768 + z * 400; d.line((x - 34, 110, x + 34, 110), fill=K1, width=7); d.line((x + z * 8, 84, x + z * 34, 110, x + z * 8, 136), fill=K1, width=7, joint='curve')
+    if pv >= 0: x = 768 - z * 330; text(d, (x, 104), ST[pv][0], F('Bold', 46), K2); text(d, (x, 150), ST[pv][1], F('SemiBold', 22), K2)
+    x = 768 - z * 610; d.rounded_rectangle((x - 118, 52, x + 118, 204), 20, fill=gc); text(d, (x, 108), gn, F('ExtraBold', 78), (255, 255, 255)); text(d, (x, 172), ge, F('Bold', 32), (255, 255, 255)); im.save(f'{O}sign/h{i + 1}{w}{sd}{gd}.jpg', quality=90)
+for i in range(len(ST)):
+    for gd in {grade(i, x) for x in LAY[ST[i][4]][0]}: [head(i, w, sd, gd) for w in 'ab' for sd in 'rl']
+def pair(L, Q):                                          # 매단 안내판: 왼쪽 · 오른쪽 승강장의 열차 종류
+    im = Image.new('RGB', (1280, 240), (28, 32, 38)); d = ImageDraw.Draw(im)
+    for k, g in enumerate((L, Q)):
+        if g == '-': continue
+        gn, ge, gc = GD[g]; x = 640 * k; c = x + 320; d.rounded_rectangle((c - 180, 28, c + 180, 212), 24, fill=gc); text(d, (c, 98), gn, F('ExtraBold', 104), (255, 255, 255)); text(d, (c, 176), ge, F('Bold', 40), (255, 255, 255)); z = 1 if k else -1; q = c + z * 250; d.line((q - z * 34, 120, q + z * 30, 120), fill=(255, 255, 255), width=12); d.line((q + z * 2, 88, q + z * 34, 120, q + z * 2, 152), fill=(255, 255, 255), width=12, joint='curve')
+    im.save(f'{O}sign/p{L}{Q}.jpg', quality=90)
+[pair(L, Q) for L in 'let-' for Q in 'let-' if L + Q != '--']
+for f_, t_, c_ in (('emer', '비상문    EMERGENCY EXIT DOOR', (163, 32, 44)), ('warn', '기대지 마시오    DO NOT LEAN', (163, 32, 44))): im = Image.new('RGB', (1024, 80), c_); d = ImageDraw.Draw(im); text(d, (512, 40), t_, F('Bold', 42), (244, 232, 226)); im.save(f'{O}sign/{f_}.jpg', quality=90)
+im = Image.new('RGB', (256, 326), (232, 224, 204)); d = ImageDraw.Draw(im); d.rectangle((0, 0, 256, 106), fill=(163, 32, 44)); text(d, (128, 42), '비상문', F('ExtraBold', 58), (250, 244, 236)); text(d, (128, 84), 'EXIT', F('Bold', 24), (250, 244, 236)); [text(d, (128, 138 + k * 34), q, F('Bold', 25), (60, 54, 48)) for k, q in enumerate(('비상시에는', '손잡이를 잡고', '밀어 여십시오', 'In emergency,', 'push to open'))]; im.save(O + 'sign/tag.jpg', quality=90)
 print('그림', len(os.listdir(O)), len(os.listdir(O + 'sign')))

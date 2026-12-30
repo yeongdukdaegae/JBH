@@ -22,14 +22,14 @@ func sky(){
 func mood(int u){                     // 굴속과 바깥: 먼 곳의 색과 노출만 바꿈 (해는 그대로 → 땅을 다시 만들지 않음)
     if [u == under]{ returnVal(); }
     under = u;
-    if [u == 1]{ oje.setDisplayColor("#090b0d"); oje.setExRender(190); opx.setExposure(0.86); }
+    if [u == 1]{ oje.setDisplayColor("#090b0d"); oje.setExRender(190); opx.setExposure(1.28); }
     else{ oje.setDisplayColor("#b8c6cb"); oje.setExRender(750); opx.setExposure(1.1); }
 }
 int deep = -1;                       // 1 = 갱문에서 멀어 해를 끈 상태 (땅이 놓이지 않은 곳에서만 바꿈 → 렉 없음)
 func sun_(int u){
     if [u == deep]{ returnVal(); }
     deep = u;
-    if [u == 1]{ tra.setSun(152, 30, 0, ""); oje.setAmbient(0.62); } else{ tra.setSun(152, 30, 1.4, ""); oje.setAmbient(0.46); }
+    if [u == 1]{ tra.setSun(152, 30, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 30, 1.4, ""); oje.setAmbient(0.46); }
 }
 func light(){                         // 지금 자리에 맞는 빛
     int q = floor(ln.s / 10);
@@ -47,7 +47,23 @@ func lamps(int n){                    // 객실 천장 등
     ln.car(n);
     loop [i < 4]{
         f = i * 5 - 7.5;
-        opx.setLight([ln.x + sin(ln.yaw) * f, ln.y + 3.05, ln.z + cos(ln.yaw) * f], 0.34, "#fff6e6");
+        opx.setLight([ln.x + sin(ln.yaw) * f, ln.y + 3.05, ln.z + cos(ln.yaw) * f], 0.6, "#fff6e6");
+        i += 1;
+    }
+}
+func plat(){                          // 역의 천장 등: 열차 둘레 40 m 의 승강장 위 (양쪽)
+    int i = -2;
+    float o = 0;
+    int k = ln.SQ[ln.at_] * 8;
+    if [abs(ln.sq(ln.at_) * 10 - ln.s) > 130]{ k = ln.SQ[ln.next] * 8; }
+    if [abs(ln.back(ln.ST[k - 6]) * 10 - ln.s) > 260]{ returnVal(); }
+    ln.car(3);
+    if [see == 1]{ ln.car(6); }
+    if [see == 2]{ ln.car(1); }
+    loop [i <= 2]{
+        o = 3.1;
+        if [ln.ST[k - 2] == 1]{ o = -3.1; }
+        opx.setLight([ln.x - cos(ln.yaw) * o + sin(ln.yaw) * i * 9, ln.y + 4.1, ln.z + sin(ln.yaw) * o + cos(ln.yaw) * i * 9], 0.55, "#fff8ea");
         i += 1;
     }
 }
@@ -64,11 +80,13 @@ func eye(float dt){
     float b = sin(t * 610) * 0.002 * q + sin(t * 97) * 0.004 * q;
     light();
     opx.clearLights();
+
     if [see == 1]{ ln.car(6); oje.setFov(62); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
     if [see == 2]{ ln.car(1); oje.setFov(62); aim(a - 0.62, 2.62 + b, 9.0, -0.5, 2.3, 14); }
     if [see == 3]{ lamps(3); ln.car(3); oje.setFov(66); aim(-0.35 + a, 2.55 + b, -1.2, 1.7, 2.35, 1.6); }
     if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
-    if [see == 5]{ side(); }
+    if [see == 5]{ lamps(3); side(); }
+    if [under == 1] and [see > 2]{ plat(); }
     if [see < 3] or [see == 5]{
         ln.car(1);
         opx.setLight([ln.x + sin(ln.yaw) * 17, ln.y + 2.2, ln.z + cos(ln.yaw) * 17], 0.8, "#fff3d8");

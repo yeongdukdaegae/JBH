@@ -6,7 +6,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); O = R + '/sf
 ST = [('청량리', 'Cheongnyangni', '1호선, 경의중앙선, 경춘선이나 수인분당선', 'IT'), ('답십리', 'Dapsimni', '5호선', ''), ('성수', 'Seongsu', '2호선', ''), ('청담사거리', 'Cheongdam sageori', '7호선', ''), ('종합운동장', 'Sports Complex', '2호선이나 9호선', 'IT'), ('수서', 'Suseo', '3호선, 수인분당선이나 동부선', 'IT'), ('자곡', 'Jagok', '', ''), ('세곡', 'Segok', '', ''), ('고등', 'Godeung', '', ''), ('금토', 'Geumto', '', ''), ('삼평', 'Sampyeong', '신분당선', ''), ('판교', 'Pangyo', '신분당선이나 경강선', 'KIT'), ('성남', 'Seongnam', '경강선', ''), ('서현', 'Seohyeon', '수인분당선이나 오포지선', 'T'), ('분당', 'Bundang', '', ''), ('내정', 'Naejeong', '', ''), ('한솔', 'Hansol', '', ''), ('구미', 'Gumi', '', ''), ('단국대', 'Dankook University', '', ''), ('마북', 'Mabuk', '', ''), ('언남', 'Eonnam', '', ''), ('기흥', 'Giheung', '수인분당선이나 에버라인', 'KIT'), ('보라', 'Bora', '', ''), ('고매', 'Gomae', '', ''), ('영천', 'Yeongcheon', '', ''), ('동탄', 'Dongtan', '', 'KIT'), ('여울', 'Yeoul', '', ''), ('송동', 'Songdong', '', ''), ('남사', 'Namsa', '', 'T'), ('공도', 'Gongdo', '', 'T'), ('분당', 'Bundang', '', ''), ('율동공원', 'Yuldong Park', '', ''), ('신현', 'Sinhyeon', '', ''), ('능평', 'Neungpyeong', '', ''), ('오포', 'Opo', '', '')]
 ROUTE = [('청량리', '기흥'), ('판교', '공도'), ('청량리', '오포'), ('기흥', '송동')]
 def lines():
-    T = {}; f = lambda i: '왼' if i in (30, 34) else '오른'; fe = lambda i: 'left' if i in (30, 34) else 'right'
+    T = {}; f = lambda i: '왼' if i in (2, 8, 23, 27, 30, 32, 34) else '오른'; fe = lambda i: 'left' if i in (2, 8, 23, 27, 30, 32, 34) else 'right'
     for i, (n, e, tr, x) in enumerate(ST):
         T[f'next{i + 1}'] = [('ko', f'다음 역은 {n}, {n}역입니다.')]; a = [('ko', f'이번 역은 {n}, {n}역입니다. 내리실 문은 {f(i)}쪽입니다.')]
         if tr: a.append(('ko', f'{tr}으로 갈아타실 고객께서는 이번 역에서 내리시기 바랍니다.'))
@@ -26,6 +26,13 @@ def pa(x):                                              # 객실 스피커: 200 
     x = sosfilt(butter(2, [200, 6500], 'band', fs=SR, output='sos'), x); y = np.r_[x, np.zeros(int(.25 * SR))]; z = y.copy()
     for d, g in ((.011, .20), (.019, .15), (.031, .11), (.047, .08), (.071, .05)): k = int(d * SR); z[k:] += g * y[:-k]
     return z
+def pace(x, n):                                         # 말 빠르기: 1 초에 5.3 글자 · 쉼표에서 0.36 초 (참고 녹음을 잰 값) · n = 글자 수 (0 이면 1.08 배)
+    h = SR // 100; e = np.sqrt(np.convolve(x ** 2, np.ones(2 * h) / (2 * h), 'same'))[::h]; q = e < e.max() * .03; d = np.flatnonzero(np.diff(np.r_[0, q.astype(int), 0])); gap = [(a * h, b * h) for a, b in zip(d[::2], d[1::2]) if b - a > 15 and a > 8 and b < len(q) - 8]; seg = []; p = 0
+    for a, b in gap: seg.append(x[p:a + h]); p = b - h
+    seg.append(x[p:]); k = 1.08 if not n else np.clip(sum(map(len, seg)) / SR / (n / 5.3), .8, 1.35); out = []
+    for i, y in enumerate(seg):
+        r = subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-af', f'atempo={k:.3f}', '-f', 'f32le', '-'], input=y.astype('<f4').tobytes(), capture_output=True, check=True).stdout; y = np.frombuffer(r, '<f4').astype(float); f = min(200, len(y) // 4); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f); out += [y] + ([np.zeros(int(.34 * SR))] if i < len(seg) - 1 else [])
+    return np.concatenate(out)
 def save(n, x): x = x / max(np.abs(x).max(), 1e-6) * .82; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '3', O + n + '.ogg'], input=x.astype('<f4').tobytes(), check=True)
 E_ = {}
 def make(it):
@@ -33,11 +40,11 @@ def make(it):
     if not E_: E_['t'] = so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(supertonic=so.OfflineTtsSupertonicModelConfig(M + 'duration_predictor.onnx', M + 'text_encoder.onnx', M + 'vector_estimator.onnx', M + 'vocoder.onnx', M + 'tts.json', M + 'unicode_indexer.bin', M + 'voice.bin'), num_threads=1)))
     n, ls = it; out = [arrive()[:int(1.75 * SR)]] if n[:3] in ('thi', 'end') else []
     for lang, t in ls:
-        g = so.GenerationConfig(); g.sid = 0; g.speed = .95; g.num_steps = 10; g.extra = {'lang': lang}; a = E_['t'].generate(t, g); x = np.array(a.samples, float); k = np.nonzero(np.abs(x) > .012)[0]; x = x[max(k[0] - 900, 0):k[-1] + 2500]; r = np.sqrt((x[np.abs(x) > .02] ** 2).mean()); out += [x * .16 / r, np.zeros(int(.42 * SR))]
+        g = so.GenerationConfig(); g.sid = 0; g.speed = .95; g.num_steps = 10; g.extra = {'lang': lang}; a = E_['t'].generate(t, g); x = np.array(a.samples, float); k = np.nonzero(np.abs(x) > .012)[0]; x = x[max(k[0] - 900, 0):k[-1] + 2500]; r = np.sqrt((x[np.abs(x) > .02] ** 2).mean()); x = pace(x, sum('가' <= c <= '힣' for c in t) if lang == 'ko' else 0); out += [x * .16 / r, np.zeros(int(.62 * SR))]
     if n == 'door': save('chime', pa(closing())); save('door', pa(np.r_[closing()[:int(2.5 * SR)], out[0]])); return n, 0
     y = pa(np.concatenate(out)); save(n, y); return n, len(y) / SR
 if __name__ == '__main__':
     os.makedirs(O, exist_ok=True); T = lines(); w = sys.argv[2:]; T = {k: v for k, v in T.items() if not w or k in w}
     with ProcessPoolExecutor(4) as ex: r = dict(ex.map(make, sorted(T.items(), key=lambda q: -len(str(q)))))
-    if not w: import json; json.dump([x for k, v in r.items() for x in (k, round(v, 1))], open(R + '/data/voice.json', 'w'))
+    import json; F_ = R + '/data/voice.json'; o = json.load(open(F_)) if w else []; r = {**dict(zip(o[::2], o[1::2])), **r}; json.dump([x for k, v in r.items() for x in (k, round(v, 1))], open(F_, 'w'))
     print(len(r), '개 · 가장 긴 것', max(r.items(), key=lambda q: q[1]))
