@@ -19,7 +19,8 @@ cov = np.array(cov); flat = nd.gaussian_filter((cov == 3).astype(float), 2); H1 
 RT_ = cKDTree(P[:NM]); dr, ir = RT_.query(GP.reshape(-1, 2)); dr, ir = dr.reshape(nz, nx), ir.reshape(nz, nx)
 def rail_cut(h):                                       # 노반을 깎고 쌓음 · 고가 밑은 낮춤 · 굴 위는 덮음
     k = K[ir]; w = W[ir] + 5.; bed = H[ir] - 1.15; e = dr - w; a = h.copy(); s = (k == 0) & (dr < 160) & (ir > A0); a = np.where(s, np.clip(h, bed - np.maximum(e, 0) * .55, bed + np.maximum(e, 0) * .75), a)
-    v = (k == 1) & (dr < 60); a = np.where(v, np.minimum(a, H[ir] - 6.6 + np.maximum(e - 6, 0) * .5), a); t = (k >= 2) & (dr < w + 12) & (ir > A0); return np.where(t, np.maximum(a, H[ir] + 8.8 - np.maximum(e, 0) * .5), a)
+    ng = np.zeros(NM + 1, bool); [ng.__setitem__(np.s_[max(i - 4, 0):i + 5], True) for i in range(G0 - 3, NM - 5) if (K[i] >= 2) != (K[i - 1] >= 2)]; a = np.where(ng[ir] & (dr < W[ir] + 14) & (k == 0), np.minimum(a, bed - .3), a)      # 갱문 앞 옹벽 사이는 바닥까지
+    v = (k == 1) & (dr < 60); a = np.where(v, np.minimum(a, H[ir] - 6.6 + np.maximum(e - 6, 0) * .5), a); t = (k >= 2) & (dr < W[ir] + 11.5) & (ir > G0 - 700); return np.where(t, np.minimum(a, bed - .4), a)      # 굴 자리는 끝까지 비움 (땅이 굴을 막지 않음 · 위는 갱문 모델의 풀 덮개가 가림)
 H2 = rail_cut(H1)
 def hm(h, p):
     p = np.asarray(p, float)
@@ -39,7 +40,7 @@ for g, w in water:
     if w == 0: lv = np.percentile(hm(H2, np.array(c.exterior.coords) if c.geom_type == 'Polygon' else np.array(c.geoms[0].exterior.coords)), 15) if m.any() else 0; H2 = np.where(m, np.minimum(H2, lv - 1.6), H2); wm |= m
 H2 = np.where((dr < 40) & (ir > A0) & (K[ir] == 0), rail_cut(H1), H2)
 # ── 길 ──
-RW = {'motorway': 23, 'trunk': 19, 'primary': 17, 'secondary': 14, 'tertiary': 9, 'unclassified': 6.5, 'residential': 6, 'living_street': 5, 'service': 4.5, 'track': 3.2}; RD = []; MID = sg.LineString(P[G0:NM])
+RW = {'motorway': 14.5, 'trunk': 11.5, 'primary': 12, 'secondary': 11, 'tertiary': 8.5, 'unclassified': 6.5, 'residential': 6, 'living_street': 5, 'service': 4.5, 'track': 3.2}; RD = []; MID = sg.LineString(P[G0:NM])
 raw = [r for r in J('road') if r['t'] == 'road' and r['c'] in RW and not r['u']]
 def near_line(q, d): return RT_.query(q)[0].min() < d
 cross = []
@@ -71,7 +72,7 @@ for r in sorted(RD, key=lambda r: r['w']):              # 길 자리의 땅을 �
         if r['up'][k]: continue
         i, j = int((p[0] - X0) / CELL), int((p[1] - Z0) / CELL); a, b, c, d = max(j - R_, 0), j + R_ + 2, max(i - R_, 0), i + R_ + 2; s = np.hypot(gx[a:b, c:d] - p[0], gz[a:b, c:d] - p[1]) - r['w'] / 2; w = np.exp(-np.maximum(s, 0) / 2.5) * np.exp(-np.maximum(s + r['w'] / 2, 0) / 9.); w[s > 13] = 0; num[a:b, c:d] += w * h; den[a:b, c:d] += w; road_d[a:b, c:d] = np.minimum(road_d[a:b, c:d], s)
 f = np.clip(1.25 - np.maximum(road_d - 4, 0) / 8, 0, 1) * (den > 1e-6); H3 = H2 * (1 - f) + np.where(den > 1e-6, (num / np.maximum(den, 1e-6)) - .12, 0) * f
-ns = (dr < W[ir] + 7) & (ir > A0) & (K[ir] != 1); H3 = np.where(ns | wm, H2, H3)
+ns = (dr < W[ir] + 12) & (ir > G0 - 700) & (K[ir] != 1); H3 = np.where(ns | wm, H2, H3)
 for g, w in water:                                     # 개울은 길보다 나중에 팜
     if w: im = Image.new('1', (nx, nz)); [raster([np.array(p.exterior.coords)], 1, im) for p in shapely.get_parts(g.buffer(w / 2 + 3)) if p.geom_type == 'Polygon']; m = np.array(im) & (road_d > 3) & ~ns; H3 = np.where(m, H3 - (1.9 if w > 10 else 1.1), H3); wm |= m
 HF = H3; hf = lambda p: hm(HF, p)
@@ -82,10 +83,17 @@ for i, s in FACE:                                      # s = 1: 번호가 커지
     arc = [(w * np.cos(a) ** .86, 2.6 + (4.1 + (w - 4.9) * .3) * np.sin(a)) for a in np.linspace(0, np.pi / 2, 8)] if w < 7.3 else [(w, 5.9), (0, 6.45)]; tp = 10.4
     for e in (-1, 1):
         from_(*sorted((e * w, e * (w + 7.5))), -2.5, tp, -.5, .3)
-        for (x0, y0), (x1, y1) in zip(arc, arc[1:]): m.quad('c', fr(e * x0, y0, -.5), fr(e * x1, y1, -.5), fr(e * x1, tp, -.5), fr(e * x0, tp, -.5)); m.quad('c', fr(e * x0, y0, -.5), fr(e * x1, y1, -.5), fr(e * x1, y1, .3), fr(e * x0, y0, .3))
+        for (x0, y0), (x1, y1) in zip(arc, arc[1:]):
+            for V in ([fr(e * x0, y0, -.5), fr(e * x1, y1, -.5), fr(e * x1, tp, -.5), fr(e * x0, tp, -.5)], [fr(e * x0, y0, -.5), fr(e * x1, y1, -.5), fr(e * x1, y1, .3), fr(e * x0, y0, .3)]): m.quad('c', *V); m.quad('c', *V[::-1])      # 앞뒤 모두
         for z in range(3): h_ = tp - 1.5 - 2.7 * z; from_(*sorted((e * (w + 1.6 + z * .9), e * (w + 2.2 + z * .9))), -2.5, h_, -.5 - 5 * (z + 1), -.5 - 5 * z)      # 날개벽
-    from_(-w - 7.8, w + 7.8, tp, tp + .4, -.8, .5); from_(-w - 1.5, w + 1.5, 7.6, 8.2, .3, 26); [from_(*sorted((e * (w + .6), e * (w + 1.5))), -1, 7.6, .3, 26) for e in (-1, 1)]
+    from_(-w - 7.8, w + 7.8, tp, tp + .4, -.8, .5); from_(-w - 1.5, w + 1.5, 7.6, 8.2, .3, 12); [from_(*sorted((e * (w + .6), e * (w + 1.5))), -1, 7.6, .3, 12) for e in (-1, 1)]
+    m.mat_('grass', '#ffffff', 0, .95, '../images/field.jpg', scale=72, double=True); c0 = np.array([P[i, 0], H[i], P[i, 1]]); nr = 0; row0 = None      # 굴 위 풀 덮개: 600 m 까지 · 양 끝은 땅에 이어짐
+    while nr <= 60 and G0 - 690 < i + s * nr < NM - 1 and K[i + s * nr - (s < 0)] >= 2:
+        g = i + s * nr; nl = np.array([-D[g, 1], D[g, 0]]); wo = np.array([-w - 27, -w - 18, -w - 8, -w - 3, 0, w + 3, w + 8, w + 18, w + 27]); q = P[g] + np.outer(wo, nl); h = hm(H1, q); e = hm(HF, q) + .12; lo = H[g] + (10.3 if nr < 2 else 8.9); in_ = np.abs(wo) < w + 9; h = np.where(np.abs(wo) > w + 20, e, np.maximum(h + .1, np.where(in_, lo, 0))); h = np.where(in_, np.minimum(h, H[g] + 10.35 + 7. * nr), h); row = np.c_[q[:, 0], h, q[:, 1]] - c0
+        if row0 is not None: [m.quad('grass', row0[a], row0[a + 1], row[a + 1], row[a]) if (np.cross(row0[a + 1] - row0[a], row[a + 1] - row0[a])[1] > 0) else m.quad('grass', row[a], row[a + 1], row0[a + 1], row0[a]) for a in range(8)]
+        row0 = row; nr += 1
     m.save(f'{R}/models/gt_{i}.glb'); gates += [i, round(float(P[i, 0]), 2), round(float(H[i]), 2), round(float(P[i, 1]), 2), s, round(float(w), 1)]
+if __name__ == '__main__' and 'gates' in __import__('sys').argv: raise SystemExit      # 갱문만 다시
 # ── 땅 그림 ──
 N_ = TILE // CELL; tiles = []; [os.remove(f) for f in glob.glob(R + '/terrain/w_*.png')]; os.makedirs(R + '/terrain', exist_ok=True); q_ = np.round(np.clip(HF, 0, HM - 1) / HM * 65535 / 4) * 4
 for j in range(TZ1 - TZ0):
@@ -152,8 +160,8 @@ for k, (g, w) in enumerate(water):
 ck = sorted(c for c in CEL if RT_.query((np.array(c) + .5) * 512)[0] < 1500)
 def cell(c):
     bs, rs, ps, ws = CEL[c]; O = np.array([(c[0] + .5) * 512, 0, (c[1] + .5) * 512]); m = Mesh(); q3 = lambda p, y: np.array([p[0] - O[0], y, p[1] - O[2]])
-    m.mat_('road', '#8c8d8c', 0, .9, I + 'road.jpg', scale=9); m.mat_('lane', '#d8d6cc', 0, .8); m.mat_('gold', '#c79a2e', 0, .8); m.mat_('dirt', '#a39a86', 0, .95); m.mat_('conc', '#c2bfb6', 0, .85, double=True); m.mat_('deck', '#a9a69e', 0, .85, double=True)
-    for i, a in enumerate(('#6f8248', '#7d8a4c', '#5f7443', '#8b8a58')): m.mat_(f'pad{i}', a, 0, .9)
+    m.mat_('road', '#808284', 0, .9, I + 'road.jpg', scale=9); m.mat_('lane', '#d8d6cc', 0, .8); m.mat_('gold', '#c79a2e', 0, .8); m.mat_('dirt', '#a39a86', 0, .95); m.mat_('conc', '#c2bfb6', 0, .85, double=True); m.mat_('deck', '#a9a69e', 0, .85, double=True)
+    for i, a in enumerate(('#5f7440', '#6c7b44', '#52683b', '#7b7a4e')): m.mat_(f'pad{i}', a, 0, .9)
     m.mat_('mud', '#8d8468', 0, .95); m.mat_('water', '#4f5f58', .15, .12)
     for n in ('apt', 'flat', 'office', 'shed'): [m.mat_(n + str(i), a, 0, .75, I + f'fc_{n}.jpg') for i, a in enumerate(('#ffffff', '#ece6da', '#dfe6ea', '#e8dccb'))]
     for i, a in enumerate(('#b5b8b8', '#7f8f86', '#8d7468', '#6f8296')): m.mat_(f'rf{i}', a, .05, .8)
@@ -162,8 +170,9 @@ def cell(c):
         for a in range(len(p) - 1):
             if (r.get('cut') or r['c'] in MIN) and min(dist[a], dist[a + 1]) < W[gi[a]] + 3 and K[gi[a]] == 0: continue
             up = r['up'][a] and r['up'][a + 1]; E = [(p[a] + nn[a] * w * s, h[a]) for s in (-1, 1)] + [(p[a + 1] + nn[a + 1] * w * s, h[a + 1]) for s in (1, -1)]; y = [(z if up else max(z, float(hf(v)))) + .06 + .004 * (r['w'] % 7) for v, z in E]; V = [q3(v, yy) for (v, _), yy in zip(E, y)]; n = np.cross(V[1] - V[0], V[2] - V[0]); m.quad(mt, *(V if n[1] > 0 else V[::-1]))
-            if min(dist[a], 999) < 420 and r['w'] >= 9:
-                for u, hw, col in ((0, .09, 'gold'),) + (((-w + .5, .07, 'lane'), (w - .5, .07, 'lane')) if r['w'] > 12 else ()):
+            if min(dist[a], 999) < 420 and r['w'] >= 8.5:
+                one = r['c'] in ('motorway', 'trunk')      # 한 방향 길: 흰 점선 차로 · 두 방향 길: 가운데 노란 줄
+                for u, hw, col in ([(-w + .6 + 3.6 * q, .07, 'lane') for q in range(1, 4) if a % 2 and -w + .6 + 3.6 * q < w - 1.5] if one else [(0, .09, 'gold')]) + ([(-w + .5, .08, 'gold' if one else 'lane'), (w - .5, .08, 'lane')] if r['w'] > 10 else []):
                     f0, f1 = (u + w) / (2 * w), (u + w) / (2 * w); A_ = [q3(p[a] + nn[a] * (u + e), y[0] * (1 - f0) + y[1] * f0 + .02) for e in (-hw, hw)] + [q3(p[a + 1] + nn[a + 1] * (u + e), y[3] * (1 - f1) + y[2] * f1 + .02) for e in (hw, -hw)]; n = np.cross(A_[1] - A_[0], A_[2] - A_[0]); m.quad(col, *(A_ if n[1] > 0 else A_[::-1]))
             if up:
                 for s, (i0, i1) in ((-1, (0, 3)), (1, (1, 2))): a0, a1 = V[i0], V[i1]; m.quad('conc', a0 + [0, -1.5, 0], a1 + [0, -1.5, 0], a1 + [0, .95, 0], a0 + [0, .95, 0])
@@ -202,13 +211,13 @@ if __name__ == '__main__':
     out('land', [v for c in ck for v in (int(c[0]), int(c[1]))]); out('gates', gates)
     # 나무를 치울 원: 선로 · 길 · 건물 (숲 비탈에 저절로 심기는 먼 나무만 문제이므로 가파른 곳과 숲 언저리만)
     sl = np.hypot(*np.gradient(HF, CELL)); steep = nd.maximum_filter(sl, 5) > .1; at = lambda a, p: a[np.clip(((p[:, 1] - Z0) / CELL).astype(int), 0, nz - 1), np.clip(((p[:, 0] - X0) / CELL).astype(int), 0, nx - 1)]
-    clr = [(P[i, 0], P[i, 1], W[i] + 9) for i in range(G0 - 6, NM) if K[i] < 2 or (K[max(i - 3, 0)] < 2 or K[min(i + 3, NM - 1)] < 2)]
+    clr = [(P[i, 0], P[i, 1], W[i] + (9 if K[i] < 2 else 14)) for i in range(G0 - 300, NM)]
     for r in RD: q = r['p'][::2]; k = at(steep, q); clr += [(*p, r['w'] / 2 + 5) for p in q[k]]
     for b in BL:
         if at(steep, b[5][None])[0]: clr.append((*b[5], np.sqrt(b[0].area) * .75 + 3))
     out('clear', [round(float(v), 1) for q in clr for v in q])
     # 숲 무리 · 붓칠
-    im = Image.new('L', (nx, nz), 0); [raster([np.array(b[0].exterior.coords)], 1, im) for b in BL]; [raster([np.array(z.exterior.coords)], 1, im) for z, _, _ in PAD]; bz = nd.binary_dilation(np.array(im) > 0, iterations=1) | (road_d < 5) | wm | ((dr < W[ir] + 9) & (K[ir] < 2)); st = 3; wd = []; pt = []
+    im = Image.new('L', (nx, nz), 0); [raster([np.array(b[0].exterior.coords)], 1, im) for b in BL]; [raster([np.array(z.exterior.coords)], 1, im) for z, _, _ in PAD]; bz = nd.binary_dilation(np.array(im) > 0, iterations=1) | (road_d < 5) | wm | (dr < W[ir] + np.where(K[ir] < 2, 10, 14)); st = 3; wd = []; pt = []
     for j in range(0, nz, st):
         for i in range(0, nx, st):
             if dr[j, i] > 620 or ir[j, i] < G0 - 40 or bz[j, i]: continue

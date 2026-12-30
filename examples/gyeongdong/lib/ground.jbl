@@ -15,7 +15,6 @@ var compound call WC;                 // 256 m 칸 [가운데 x, z, 첫 번호, 
 list lon = [];
 list won = [];
 list gon = [];
-int calm = 0;                         // 역에 새로 놓인 뒤 지난 장면 수 — 땅이 뜬 다음에 갱문을 팜
 int first = 0;                        // 첫 갱문의 번호
 func load(){
     int i = 1;
@@ -32,10 +31,17 @@ func load(){
     loop [i <= GT.length / 6]{ gon.add(0); i += 1; }
     first = GT[1];
 }
+int wide = 0;                         // 땅을 넓게 띄웠는지 (지하에서는 한 칸만 — 안 보이는 땅이 메모리를 수 GB 씀)
+func spread(int w){
+    int i = 1;
+    wide = w;
+    tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1 + 1499 * w);
+    loop [i <= won.length]{ won[i] = WC[i * 4 - 1]; i += 1; }
+}
 func open(){                          // 메뉴가 떠 있을 때 한 번: 월드 → 겹 → 치울 자리 → 나무 · 풀
     int i = 1;
     oje.setCamera([-90000, 500, 90000], [-89999, 500, 90000]);
-    tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1900);
+    tra.setWorld("land", [0, 0], 1024, 1400, "terrain/w_{x}_{z}.png", 1);
     tra.addLayer("land", 1, "images/field.jpg", 72);
     tra.addLayer("land", 2, "images/canopy.jpg", 180);
     tra.setLayerRule("land", 2, [21, 1400], [11, 90]);
@@ -74,26 +80,6 @@ func int close(int q, int m){         // 지상 구간의 m 칸 (10 m) 안에 �
     if [g > first - m] and [g < ln.MI[1]]{ returnVal(1); }
     returnVal(0);
 }
-func bore(int i){                     // 갱문 자리의 땅을 굴 모양으로 파냄
-    int p = i * 6 - 6;
-    int g = GT[p + 1];
-    int d = GT[p + 5];
-    int a = (g - d) * 4;
-    int b = (g + d * 3) * 4;
-    int c = (g + d * 6) * 4;
-    float r = GT[p + 6] + 1.6;
-    float ax = (ln.R[a + 1] + GT[p + 2]) / 2;
-    float az = (ln.R[a + 3] + GT[p + 4]) / 2;
-    string t1 = tile(ax, az);
-    string t2 = tile(ln.R[c + 1], ln.R[c + 3]);
-    tra.addCave(t1, "cu" + i, 1);
-    tra.caveTunnel("cu" + i, [[ax, ln.R[a + 2] + 2.4, az], [ln.R[b + 1], ln.R[b + 2] + 2.4, ln.R[b + 3]], [ln.R[c + 1], ln.R[c + 2] + 2.4, ln.R[c + 3]]], r, 0);
-    if [t1 != t2]{
-        tra.addCave(t2, "cw" + i, 1);
-        tra.caveTunnel("cw" + i, [[ax, ln.R[a + 2] + 2.4, az], [ln.R[b + 1], ln.R[b + 2] + 2.4, ln.R[b + 3]], [ln.R[c + 1], ln.R[c + 2] + 2.4, ln.R[c + 3]]], r, 0);
-    }
-}
-func string tile(float x, float z){ returnVal("land_" + floor(x / 1024) + "_" + floor(z / 1024)); }
 func gates(float x, float z, int most){
     int i = 1;
     int p = 0;
@@ -105,7 +91,6 @@ func gates(float x, float z, int most){
             oje.setModel([GT[p + 2], GT[p + 3], GT[p + 4]], [1, 1, 1], "gt" + i, "models/gt_" + GT[p + 1] + ".glb");
             gon[i] = 1;
         }
-        if [d < 900] and [gon[i] == 1] and [calm > 45]{ bore(i); gon[i] = 2; calm = 36; }
         if [d > 1500] and [gon[i] > 0]{
             oje.removeObj("gt" + i);
             gon[i] = 0;
@@ -119,12 +104,12 @@ func pump(int q, int most){           // 가까운 칸을 most 개까지 놓음 
     int left = most;
     int w = 0;
     float d = 0;
-    calm += 1;
-    if [most > 9]{ calm = 0; }
     int c = ln.cell(q) * 4;
     float x = ln.R[c + 1];
     float z = ln.R[c + 3];
     if [close(q, 180) == 0]{ x = -90000; }
+    if [wide == 0] and [close(q, 170) == 1]{ spread(1); }
+    if [wide == 1] and [close(q, 230) == 0]{ spread(0); }
     if [x > -90000]{ gates(x, z, most); }
     loop [i <= lon.length]{
         d = max(abs(LD[i * 2 - 1] * 512 + 256 - x), abs(LD[i * 2] * 512 + 256 - z));
