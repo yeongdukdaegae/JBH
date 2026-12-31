@@ -171,7 +171,7 @@
         return;
       }
       const [x, y] = xy(e);
-      ex.jbw_ev_mouse(1, e.button === 0 ? 1 : 3, x, y);
+      ex.jbw_ev_mouse(1, e.button + 1, x, y); // 1 왼쪽 · 2 가운데 · 3 오른쪽
     });
     on(win, 'mouseup', e => {
       if (ml.skip && e.button === 0) {
@@ -179,7 +179,7 @@
         return;
       }
       const [x, y] = xy(e);
-      ex.jbw_ev_mouse(2, e.button === 0 ? 1 : 3, x, y);
+      ex.jbw_ev_mouse(2, e.button + 1, x, y);
     });
     on(cv, 'mouseenter', () => ex.jbw_ev_window(10));
     on(cv, 'mouseleave', () => ex.jbw_ev_window(11));

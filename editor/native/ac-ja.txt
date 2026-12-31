@@ -448,6 +448,7 @@ colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedO
 colliders	obj	keyword	オブジェクト	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.番号) · collidedPointX/Y(.番号) — 衝突の通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 画面を押している間 1
+Canvas	ScreenRightClicked	var	bit	ScreenRightClicked	Canvas · 右ボタンを押している間 1
 Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · オブジェクトをカメラに固定 (UI · 位置 = 画面座標)
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 画面に文字入力欄を作る
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 入力欄の種類 (text · number · password · multi)
@@ -615,6 +616,8 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限ループ (break で抜ける)
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	決まった回数だけ繰り返す
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	決まった回数だけ繰り返す
+@stmt	try	snippet		try {\n    $0\n} catch (e) {\n    \n}	エラーを受け取って続ける
+@stmt	catch	snippet		catch (e) {\n    $0\n}	エラーが起きたとき
 @stmt	var	snippet		var $0	変数宣言
 @stmt	var	snippet		var $0	変数宣言
 @stmt	Use	snippet		Use $0	ライブラリを使う (Use 名前 call 別名;)
@@ -805,6 +808,7 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · リアルな光のオン · オフ (既定 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · ブルーム (明るい所がにじむ)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光の筋 (0 = オフ)
+optix	setIndirect	builtin	(float.strength=1)	setIndirect($01);	opx · 間接光: 跳ね返った光が周りを染める (0 = オフ · 1 = 実際の割合)
 optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 霧の中のレーザー (方向にオブジェクト id = 狙う)
 optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · レーザーを消す
 optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · レーザーが見える空気のかすみ · 色

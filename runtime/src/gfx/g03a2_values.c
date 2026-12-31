@@ -110,7 +110,7 @@ static Value gfxValue0(Node *e, Env *env) {
             if (e->btn == 't') {
                 if (!rd_is_open() || !live(o)) return v_num(0);
                 double(*pp)[3];
-                int np = in_pointers(&pp), hit = 0;
+                int np = in_pointers(0, &pp), hit = 0;
                 for (int q = -1; q < np && !hit; q++) {
                     double sx, sy, wx, wy;
                     if (q < 0) {
@@ -130,12 +130,13 @@ static Value gfxValue0(Node *e, Env *env) {
                 if (!rd_is_open() || !live(o)) return v_num(0);
                 if (o->kind == OK_TEXT) fitText(o);
                 double now = perf_now();
-                if (e->btn == 'p') {
-                    btnTrack(o);
-                    for (int q = 0; q < o->bst->nheld; q++)
-                        if (o->bst->held[q].on) return v_num(1);
+                int rb = e->btn < 'a', kd = e->btn | 32; /* 대문자 = 오른쪽 단추 */
+                if (kd == 'p') {
+                    btnTrack(o, rb);
+                    for (int q = 0; q < o->bst[rb]->nheld; q++)
+                        if (o->bst[rb]->held[q].on) return v_num(1);
                     Click *ck;
-                    int nc = in_clicks(&ck);
+                    int nc = in_clicks(rb, &ck);
                     for (int q = 0; q < nc; q++)
                         if (RT_FRAME <= ck[q].f + 1 && (ck[q].df < 0 || ck[q].f - ck[q].df <= 1)) {
                             double wx, wy;
@@ -144,9 +145,9 @@ static Value gfxValue0(Node *e, Env *env) {
                         }
                     return v_num(0);
                 }
-                if (e->btn == 'r') {
-                    btnTrack(o);
-                    BtnSt *b = o->bst;
+                if (kd == 'r') {
+                    btnTrack(o, rb);
+                    BtnSt *b = o->bst[rb];
                     while (b->nrel && now - b->rel[0] > 500) {
                         memmove(b->rel, b->rel + 1, sizeof(double) * --b->nrel);
                     }
@@ -157,14 +158,14 @@ static Value gfxValue0(Node *e, Env *env) {
                     return v_num(0);
                 }
                 Click *ck;
-                int nc = in_clicks(&ck);
+                int nc = in_clicks(rb, &ck);
                 for (int q = 0; q < nc; q++) {
-                    if (ck[q].t <= o->btnSeen || now - ck[q].t > 500) continue;
+                    if (ck[q].t <= o->btnSeen[rb] || now - ck[q].t > 500) continue;
                     double dx, dy, ux, uy;
                     toW(ck[q].dx, ck[q].dy, &dx, &dy);
                     toW(ck[q].ux, ck[q].uy, &ux, &uy);
                     if (inObj(o, dx, dy) && inObj(o, ux, uy)) {
-                        o->btnSeen = ck[q].t;
+                        o->btnSeen[rb] = ck[q].t;
                         return v_num(1);
                     }
                 }
@@ -183,7 +184,8 @@ static Value gfxValue0(Node *e, Env *env) {
                     if (!sceneOn) return v_str("");
                     return v_str(curScene < nSceneNames && sceneNames[curScene] ? sceneNames[curScene] : "");
                 }
-                if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
+                if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked(0));
+                if (!strcmp(e->name, "ScreenRightClicked")) return v_num(in_clicked(1));
                 if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
                 if (!strcmp(e->name, "MoveX") || !strcmp(e->name, "MoveY")) return v_num(in_move(e->name[4] == 'Y'));
                 if (!strcmp(e->name, "MouseLocked")) return v_num(rd_locked());
@@ -322,8 +324,8 @@ int gfx_oassign(Node *s, Env *env) {
         char cl[8];
         parseColor(v, s->expr, cl);
         v_free(&v);
-        if (!strcmp(cl, o->color)) return S_OK;
-        strcpy(o->color, cl);
+        if (o->kind != OK_M3D && !strcmp(cl, o->color)) return S_OK;
+        colPut(o, cl);
     } else if (tg->key == K_TEXT) {
         textOf(o, s);
         char *t = v.k == V_STR ? v.u.s : fmt_any(v);

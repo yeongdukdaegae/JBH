@@ -96,6 +96,8 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
   want(lg,'obJector',['oje faces #ffffff #4080e0 #e08040 torus #ffffff #e63333','oje clone #4080e0 x=3 z=-2.5']);
   lg=await runWait('Yun',fx('yun-main.jb'),{},2000);want(lg,'YunMint',['yun ok']);
   lg=await runWait('Rm',fx('rmode-main.jb'),{},2000);want(lg,'setRenderMode',['rmode ok']);
+  lg=await runWait('CubeCol',fx('cubecol-main.jb'),{},2000);want(lg,'setObjColor model',['one #ffffff #00ff00','all #ff0000 #ff0000 #ff0000 #ff0000','prop #0000ff #0000ff','ease #ffff00']);
+  lg=await runWait('Lang14',fx('lang14-main.jb'),{'lib/zz.jbl':fx('lang14-zz.jbl'),'sub.jb':fx('lang14-sub.jb')},4000);want(lg,'lang14',['div 4.5 4.5 4 4 9 5.5 0.5','neg -4 -4.5 4.5 4','int 9 4 4','cond 1 1 0','list 3 3 [9, 6] 2 2','text 3','got 0으로 나눌 수 없습니다','safe 10 -1','ok 1','bad 4','after wait','nest one two','many 3000','dbg sub','end']);
   lg=await runWait('Light',fx('light-main.jb'),{},2000);want(lg,'setLight glow · setObjLight · setPoint',['light p=1.8,0,0.6','light ok']);
   {const a=await PX(-205,0),b=await PX(0,0),c=await PX(205,0);ok(a[0]>200&&a[1]<120,'Lite setLight glow red '+a);ok(b[1]<120,'Lite unlit panel dark '+b);ok(c[1]>180&&c[0]<80,'Lite setObjLight green '+c);}
   lg=await runWait('Panel',fx('panel-main.jb'),{},3000);want(lg,'setPanel',['panel p=-2,1 size=2x2 tri=2x2 quad z=-1','panel faces front=#ffffff back=#ffd166','panel stand pos=0,1,-1 size=2x2 yaw=90','panel floor pos=0,-1,0.5 size=2x3 pitch=90','rot axis y=90 nowait x0=0 slow=1 end x=90']);
@@ -186,6 +188,15 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
     await pe('pointermove',11,-100,0);await pg.waitForTimeout(300);await pe('pointerup',11,-100,0);await pg.waitForTimeout(300);await pe('pointerup',12,50,20);
     lg=await r0;for(let t=0;t<3000&&!lg.some(x=>/^■/.test(x));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
     want(lg,'wheel · touch',['wheel=2.5','touch n=2 a=-50,0 b=50,20','touch move a=-100 gap=151','touch up n=1 first=50,20 second=0','touch end n=0']);
+  }
+  // 우클릭 — 진짜 마우스 (한 단추를 누른 채 다른 단추도)
+  {
+    const r0=runMain('RClick',fx('rclick-main.jb'),{});await pg.waitForFunction(()=>document.querySelector('#disarea').getBoundingClientRect().width>0&&[...document.querySelectorAll('#log .ln .tx')].some(x=>x.textContent==='ready'));await pg.waitForTimeout(150);
+    const bx=await pg.evaluate(()=>{const r=document.querySelector('#disarea').getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2];});const R={button:'right'},M=pg.mouse,W=()=>pg.waitForTimeout(80);
+    await M.move(bx[0]+10,bx[1]);await M.down(R);await W();await M.up(R);await W();await M.down(R);await W();await M.move(bx[0]+140,bx[1]);await W();await M.up(R);await W();
+    await M.move(bx[0]+10,bx[1]);await M.down();await W();await M.up();await W();await M.down();await W();await M.down(R);await W();await M.up();await W();await M.up(R);
+    lg=await r0;for(let t=0;t<6000&&!lg.some(x=>x.startsWith('clicks'));t+=300){await pg.waitForTimeout(300);lg=await pg.evaluate(()=>[...document.querySelectorAll('#log .ln .tx')].map(x=>x.textContent));}
+    want(lg,'right click',['states L0R0l0r0 L0R1l0r1 L0R0l0r0 L0R1l0r1 L0R1l0r0 L0R0l0r0 L1R0l1r0 L0R0l0r0 L1R0l1r0 L1R1l1r1 L0R1l0r1 L0R0l0r0 ','clicks 2 2 release 2 3']);
   }
   // PageJaw — 진짜 HTML 요소 (제목 · 글 · 단추 · 게임 칸) · 단추 누르기 · 게임 칸 안 좌표
   {

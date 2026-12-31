@@ -448,6 +448,7 @@ colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj · collid
 colliders	obj	keyword	物件	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序號) · collidedPointX/Y(.序號) — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住螢幕時為 1
+Canvas	ScreenRightClicked	var	bit	ScreenRightClicked	Canvas · 按住右鍵時為 1
 Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · 把物件固定在攝影機上 (UI · 位置 = 螢幕座標)
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 在螢幕上建立文字輸入框
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 輸入框類型 (text · number · password · multi)
@@ -615,6 +616,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 繪製整個專�
 @stmt	loop{}	snippet		loop{\n    $0\n}	無限重複 (用 break 跳出)
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重複指定次數
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重複指定次數
+@stmt	try	snippet		try {\n    $0\n} catch (e) {\n    \n}	攔截錯誤並繼續
+@stmt	catch	snippet		catch (e) {\n    $0\n}	發生錯誤時
 @stmt	var	snippet		var $0	宣告變數
 @stmt	var	snippet		var $0	宣告變數
 @stmt	Use	snippet		Use $0	使用函式庫 (Use 名稱 call 別名;)
@@ -805,6 +808,7 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 真實光照開 · 關 (預設 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 泛光 (亮處暈開)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光束 (0 = 關)
+optix	setIndirect	builtin	(float.strength=1)	setIndirect($01);	opx · 間接光: 反彈的光染上周圍 (0 = 關 · 1 = 真實比例)
 optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 霧中的雷射 (方向填物件 id = 瞄準)
 optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · 刪除雷射
 optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · 顯示雷射的空氣朦朧度 · 顏色

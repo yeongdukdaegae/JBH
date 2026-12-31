@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.13 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.14 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.13 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.14 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -342,8 +342,9 @@ run belongObj("coin") isCloned {
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.13 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.14 · 전부는 패치노트)
 
+- **0.10.14**: 오류 잡기 `try { … } catch (e) { … }` (저장 실패 등 · `e` = 오류 글) · 나누기는 언제나 소수 `9 / 2` = 4.5, `int k = 9 / 2;` 만 4 (몫 = `floor(9 / 2)`) · 조건을 값으로 `hit([p] or [q]);` `var bit call z = [a] and not [b];` · 라이브러리의 리스트 `zz.items.length` · `zz.items.find(값)` · `oje.setObjColor("box", "#색")` 은 큐브의 모든 면 · 간접광 `opx.setIndirect(1);` (튄 빛이 둘레를 그 색으로 물들임 · 0 = 끔 · 하늘빛은 트인 곳으로만 들어와 막힌 방은 어두워지므로 창 · 전등 (`opx.setLight`) 을 둠) · 우클릭 `can.ScreenRightClicked` · `can.obj.id.IsButtonRightClicked`
 - **0.10.13**: 함수처럼 부르는 run `run call hit loadedAtStart { … }` — 그 파일을 `jaw.setup` 하지 않아도 켜질 때 불러와 둠 · 어느 파일에서나 `hit();` 또는 `jaw.runLoaded("hit");` · 끝날 때까지 기다림 · 매개변수 · 반환값 없음 (`var public` 으로 주고받음) · 이름은 프로젝트에서 하나 · 안개 속 레이저 `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (방향 자리에 오브젝트 id = 겨눔 · 유리 (setRealTransp) 에서 꺾임 · 무지개 · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · 레이저의 넓은 빛 = `opx.setLaser(…, 굵기, [가로, 세로]);` (도) · 물속 빛기둥 `opx.setWaterRay(1);` (카메라가 물속 · GPU 그리기 · HTML) · 슬라이더 `can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, "#4aa3ff");` 값 `can.slider.id.value` · `held` · `done` · 1인칭 마우스 `can.lockMouse(true);` 와 `can.MoveX` · `can.MoveY` · `can.MouseLocked` · 파일 없이 음 연주 `moz.playNote("스피커", 1, 4, 1, 0.5, 0.7);` · 내 소리를 악기로 `moz.setAsVInst("파일", 옥타브, 음, 번호);` (번호 15 ~ 999, 옥타브 · 음 = 녹음된 높이) · `project.jbs` 의 `hide_directory = 0` = 만든 프로그램의 오류에 파일 이름을 보임 (기본은 숨김)
 - **0.10.12**: 둘째 ~ 넷째 게임패드의 값 `jaw.pad2.LX` · `jaw.pad3.on` … · 둘째 패드 진동 `jaw.padRumble(0.6, 2) for 200;` · 콘솔용 빌드 `jdh build deck` (스팀 덱) · `jdh build switch` (스위치 홈브루) · `jdh build port --console switch|xbox|ps` (정식 이식용 소스 묶음)
 - **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
@@ -477,6 +478,9 @@ run belongObj("coin") isCloned {
 //   runState("id")        값: 0 돎 · 1 얼림 · 2 끝남 (끊김 · 끝까지 감)
 //   runId()               값: 지금 run 의 id (run call 이름 · 없으면 고정 16진수)
 //   throw("메시지")        일부러 오류를 냄 — deBug 로 띄운 파일이면 그 id 에 남고, 아니면 보통 오류처럼 멈춤
+//   try { … } catch (e) { … }   안에서 난 오류를 잡아 catch 로 — 프로그램은 계속 · e = 오류 글 (string) · 필요 없으면 catch { … }
+//                         · 부른 함수 안의 오류 · wait 뒤의 오류 · throw 도 잡음 · 같이 띄운 다른 run 의 오류는 안 잡음
+//                         · break() · return() · returnVal 은 그대로 (바깥 반복문 · 함수의 것)
 //   goTo(줄)              그 줄의 문장으로 넘어가 거기서부터 계속 (줄 번호는 편집기 왼쪽 숫자)
 //                         · 지금 블록이나 그 바깥 블록에 있는 문장으로만 (loop 를 빠져나가 앞으로 돌아가기 등)
 //                         · 안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감 · 그 줄에서 시작하는 문장이어야 함
@@ -493,6 +497,8 @@ run belongObj("coin") isCloned {
 //   var 형식 call 이름;          형식: int float string bit  (matrix · list 는 아래) · double = float 와 같음
 //   형식 이름; · 형식 이름 = 값;      짧게 (var · call 생략) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 이름 형식은 var … call 로)
 //   이름 = 값;
+//   a / b                        나누기 — 언제나 소수까지: 9 / 2 → 4.5 (int 끼리도 · 어디에 써도 같음) · int 변수 · 번호 · 횟수에 넣을 때만 소수점 아래를 버림: int k = 9 / 2; → 4
+//                                몫만 필요하면 floor(9 / 2) → 4 (음수는 아래로 내림) · int 끼리 0 으로 나누면 실행 오류
 //   a % b                        나머지 — 7 % 3 → 1 · 소수도 됨 (7.5 % 2 → 1.5) · 0 으로 나누면 실행 오류 · 예: if [tick % 180 == 0]{ }   (3 초마다 · 60 fps)
 //   이름 += 값;                  복합 대입 (0.10.0b) — 이름 = 이름 + 값; 과 같음 · -= *= /= 도
 //                                리스트 항목 · 행렬 성분 · obj.id.Xpos 도: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -511,6 +517,7 @@ run belongObj("coin") isCloned {
 //                                and · or · xor (둘 중 하나만) · nand · nor · not [조건] · && · || 도 됨
 //                                우선순위 not > and · nand > xor > or · nor  ·  ( ) 로 묶기
 //                                예: if [hp > 0] and not [jaw.isKeyInput("esc")] or ([x < 0] xor [y < 0]){ }
+//   값 자리에도 그대로 씀        hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);   ([p] 하나만 쓰면 행렬)
 //   loop{ }                      무한 반복 (terminate() 로 끝내기)
 //   loop for 1000{ }             1000 밀리초 동안 반복 (시작할 때 끝날 시각을 정함 · 반복을 시작하기 전에 시간을 확인)
 //   loop [조건] for 3000{ }      조건이 참이고 3000ms 가 안 지났으면 반복
@@ -537,6 +544,7 @@ run belongObj("coin") isCloned {
 //   myList.remove(번호);             그 항목 빼기
 //   myList.clear();                  모두 비우기
 //   myList.length                    항목 개수 (int)
+//   zz.items.length · zz.items.find(값)   라이브러리의 리스트도 읽음 (글자 안에서는 %zz.items.length%) · 타입의 리스트 필드는 hero.bag.add(값); 처럼 바꾸기도 됨
 //   myList.find(값)                  값이 처음 나오는 번호 (없으면 0)
 //   print(myList);  "%myList%"    → [1, 2, "셋"]
 //   · 항목을 숫자 자리에 쓰면 숫자인지, 문자열 자리에 쓰면 문자열인지 실행할 때 확인
@@ -906,6 +914,7 @@ run belongObj("coin") isCloned {
 //     · 쓸 때마다 .log 에 한 줄만 덧붙임 (모음이 커도 빠름) · .log 가 .json 보다 커지면 .json 으로 합침 (.tmp 에 쓴 뒤 바꿔 넣음)
 //     · 쓰는 도중 꺼져도 마지막 한 줄만 잃음 · 파일 가운데가 깨졌으면 그 줄 오류
 //   웹 · HTML · APK: 그 기기의 브라우저 저장 공간 (프로젝트 이름마다 따로 · 지우면 사라짐)
+//   · 저장하지 못하면 (브라우저가 저장을 막음 · 자리 없음) 그 줄 오류 — 게임을 이어 가려면: try { db.set("best", "me", 10); } catch (e) { jaw.log(e); }
 //   · 모음 이름은 글자 · 숫자 · _ · - (64자까지) · 값은 JSON 으로 한 번 돌려 넣음 (행렬 → 목록 · data → 16진수 글자)
 //   · 비밀번호는 그대로 넣지 말고 sha256Str(randomToken(16) + 비밀번호) 처럼 섞어서
 ```
@@ -1427,6 +1436,7 @@ run belongObj("coin") isCloned {
 //       oje.setDisplay(); oje.setupObject(); oje.setDisplayColor("#3d3d3d");
 //       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
 //       oje.setObjColor("box_2", "#4080e0");
+//       oje.setObjColor("box", "#e04040");   // 모델 id = 모든 면 · "box_2" = 그 면만
 //       oje.orbitCamera(35, 25, 7);  oje.orbitDrag(1);
 //       oje.setText([0, 0], "끌어서 돌리기", "help", 24, false, "#ffffff");  oje.nudgeObj("help", [true, true], 16, 16);
 //       loop{ oje.rotateModel("box", [0, 1, 0], 0); oje.waitF(1); }
@@ -1548,6 +1558,9 @@ run belongObj("coin") isCloned {
 //                                · 마우스 · 터치 · 펜 모두 · 위쪽 ✕ 막대는 제외
 //                                · 아주 짧게 톡 눌러도 최소 1 프레임은 1 (프레임마다 확인하면 놓치지 않음)
 //                                · 화면이 닫혀 있으면 0
+//   can.ScreenRightClicked       오른쪽 단추로 화면을 누르고 있으면 1, 아니면 0  (bit) — 우클릭 · 규칙은 ScreenClicked 와 같음
+//                                · 서로 섞이지 않음 (왼쪽은 ScreenClicked 만 1) · 위치는 can.MouseX · MouseY · 터치 화면에는 우클릭이 없어 늘 0
+//                                · Emulator 탭: 우클릭을 쓰는 게임이 도는 동안 우클릭은 게임이 받음 (편집 창은 일시 정지한 뒤 우클릭)
 //   can.MouseX · can.MouseY      마우스(터치) 위치 (float) — 오브젝트와 같은 좌표
 //                                · (0, 0) = 화면 가운데 · 오른쪽 · 위쪽이 +
 //                                · 마우스는 누르지 않고 움직여도 바뀜 · 터치는 누른 곳 / 끌고 있는 곳
@@ -1578,6 +1591,9 @@ run belongObj("coin") isCloned {
 //                                · 아주 짧게 눌러도 최소 1 프레임은 1 · 예: 누르는 동안 달리기  loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   그 버튼에서 누른 것을 뗀 순간 1 (bit) — 어디서 떼든 · 한 번만 (읽으면 0) · 0.5초 넘게 지난 것은 세지 않음
 //                                · IsButtonReleased 로 써도 같음 · 귀속된 파일에서는 can.obj.IsButtonPushed 처럼 id 없이 = 자기 자신
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                위의 셋을 오른쪽 단추로 — 우클릭했다 떼면 1 · 오른쪽 단추로 누르고 있는 동안 1 · 뗀 순간 1  (bit)
+//                                · 예: can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("메뉴"); } dis.waitF(1); }
 //   can.bindInput("버튼 id") to ("키");
 //                                그 버튼을 누르고 있는 동안 그 키를 누른 것으로 — jaw.isKeyInput("키") 가 1
 //                                · 버튼이 아니면 버튼으로 만듦 · 버튼 하나에 키 하나 (다시 쓰면 바뀜 · to ("") = 풀기)
@@ -2738,6 +2754,7 @@ run belongObj("coin") isCloned {
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setGodRay(1);              빛줄기 — 창 · 나무 사이로 드는 햇빛이 공기 중에 보임 (0 = 끔 · 1 = 보통 · 클수록 짙게) · 해 그림자를 따라가므로 opx.setShadow 를 함께 켬 · GPU 그리기 · EXE · HTML
+//   opx.setIndirect(1);            간접광 — 물체에 맞고 튄 빛이 둘레를 그 물체의 색으로 물들임 (0 = 끔 · 1 = 실제 비율 · 클수록 짙게) · 해 · opx.setLight · 빛나는 물체 · 하늘빛이 모두 튐 · 하늘빛은 트인 곳으로만 들어와 막힌 방은 어두워지고 창가는 밝음 · opx.setShadow 를 함께 켬 · 모든 그리기에서 보임 (glm.setGL() 과 HTML 은 가까운 틈까지 더 세밀) · 빛이나 물체가 바뀌면 잠깐에 걸쳐 따라감
 //   opx.setLaser("id", [x, y, z], [dx, dy, dz], 세기, "#색", 굵기);   안개 속 레이저 (3D) — 방향 자리에 오브젝트 "id" 를 넣으면 그 물체를 계속 겨눔 · 같은 id 로 다시 하면 바꿈 · 16 개까지 · 세기 1 = 보통 · 굵기 = 보이는 지름
 //                                  · 사실적 투명 물체 (setRealTransp) 에서는 굴절률 (setObjRefract) 대로 꺾이고 반사 · 색마다 다르게 꺾여 흰 빛은 무지개로 갈라짐 · 금속은 반사 · 그 밖의 물체 · 지형에서 멈춤
 //                                  · GPU 그리기 (glm.setGL) · HTML = 빛줄기 둘레에 은은한 번짐까지 · 번짐은 안개에서 여러 번 퍼진 빛이고 벽 · 지형 뒤로는 새지 않음 (빛줄기 바로 옆은 예외) · 기본 그리기 = 빛줄기만 · DisPlayer (2D) 에서는 아무 일도 하지 않음 · 예제 examples/laser

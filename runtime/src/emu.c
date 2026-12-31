@@ -326,14 +326,14 @@ void emu_wheel(double d) {
     rec(1, k);
 }
 
-void emu_ptr(int kind, double x, double y) { /* kind 0 움직임 · 1 누름 · 2 뗌 */
+void emu_ptr(int kind, double x, double y) { /* kind 0 움직임 · 1 누름 · 2 뗌 · 3 · 4 오른쪽 단추 누름 · 뗌 */
     char k[96];
-    snprintf(k, sizeof k, "%s@%.1f;%.1f", kind ? "click" : "move", x, y);
-    rec(kind != 2, k);
+    snprintf(k, sizeof k, "%s@%.1f;%.1f", kind > 2 ? "rclick" : kind ? "click" : "move", x, y);
+    rec(kind != 2 && kind != 4, k);
 #ifdef _WIN32
-    if (kind == 1 && CHILD) SetFocus(CHILD); /* 끼운 창 — 누르면 키보드도 게임으로 */
+    if ((kind == 1 || kind == 3) && CHILD) SetFocus(CHILD); /* 끼운 창 — 누르면 키보드도 게임으로 */
 #elif defined(EMU_X11)
-    if (kind == 1 && XE.child && XE.focus) {
+    if ((kind == 1 || kind == 3) && XE.child && XE.focus) {
         XE.focus(XE.dpy, XE.child, 1 /* RevertToPointerRoot */, 0 /* CurrentTime */);
         XE.flush(XE.dpy);
     }
@@ -442,10 +442,11 @@ void emu_macro_stop(void) {
 }
 
 static void macroTrack(const char *key, int down) {
-    if (strchr(key, '@') && strncmp(key, "click@", 6)) return; /* 누르고 떼는 것만 (키 · click) */
+    int ck = !strncmp(key, "click@", 6) ? 6 : !strncmp(key, "rclick@", 7) ? 7 : 0;
+    if (strchr(key, '@') && !ck) return; /* 누르고 떼는 것만 (키 · click · rclick) */
     int hi = -1;
     for (int i = 0; i < nMacroHeld; i++)
-        if (!strcmp(macroHeld[i], key) || (!strncmp(key, "click@", 6) && !strncmp(macroHeld[i], "click@", 6))) hi = i;
+        if (!strcmp(macroHeld[i], key) || (ck && !strncmp(key, macroHeld[i], (size_t)ck))) hi = i;
     if (down && hi < 0 && nMacroHeld < 32) snprintf(macroHeld[nMacroHeld++], 120, "%s", key);
     else if (!down && hi >= 0) {
         memmove(macroHeld[hi], macroHeld[nMacroHeld - 1], 120);

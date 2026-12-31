@@ -431,8 +431,8 @@ typedef struct Obj {
     int nud[2];
     char lal[33]; /* lal = 줄마다 가로 정렬 (setTextNudge("id", 줄, 종류) · 0 = 가운데 · 'l' · 'c' · 'r') */
     int btn;
-    double btnSeen, relSeen;
-    BtnSt *bst;
+    double btnSeen[2], relSeen; /* [0] 왼쪽 · [1] 오른쪽 단추 */
+    BtnSt *bst[2];
     int cam;
     double zoom;
     const char *follow;

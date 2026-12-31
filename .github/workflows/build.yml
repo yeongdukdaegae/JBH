@@ -638,6 +638,10 @@ jobs:
           # can.lockMouse: 잡은 마우스가 움직인 양
           jdh new project LockGame && cp tests/fixtures/lock-main.jb LockGame/main.jb
           O=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 jawbreaker --hide --no-box --keys "1000:look@30;-20:d,1500:look@12.5;5:d,1501:look@7.5;5:d" LockGame); echo "$O"; echo "$O" | grep -q "^SUM 50 -10" && echo "$O" | grep -q "^END 0"
+          # 우클릭 — 좌클릭과 같은 규칙 · 서로 섞이지 않음 (안에서 · 끌고 나가서 · 밖에서 · 왼쪽 · 둘 다)
+          jdh new project RClickGame && cp tests/fixtures/rclick-main.jb RClickGame/main.jb
+          O=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 jawbreaker --hide --no-box --keys "500:rclick@10;10:d,700:rclick@10;10:u,1000:rclick@10;10:d,1100:move@300;0:d,1200:rclick@300;0:u,1500:rclick@300;0:d,1600:rclick@300;0:u,1900:click@10;10:d,2100:click@10;10:u,2400:click@10;10:d,2500:rclick@10;10:d,2700:click@10;10:u,2900:rclick@10;10:u" RClickGame); echo "$O"
+          echo "$O" | grep -qF 'states L0R0l0r0 L0R1l0r1 L0R0l0r0 L0R1l0r1 L0R1l0r0 L0R0l0r0 L0R1l0r0 L0R0l0r0 L1R0l1r0 L0R0l0r0 L1R0l1r0 L1R1l1r1 L0R1l0r1 L0R0l0r0' && echo "$O" | grep -qxF 'clicks 2 2 release 2 3'
           jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
           (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
           for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
@@ -889,6 +893,18 @@ jobs:
           for f in ld1.txt ld2.txt; do for l in 'add 12' 'mine 12' 'hit n 1' 'after hit 5' 'hit n 3' 'after slow 115' 'sub started' 'hit n 51' 'loaded ok 123'; do test "$(grep -cxF "$l" $f)" = 1; done; done
           printf 'Use jawbreaker call jaw;\nrun call hit loadedAtStart { }\nrun { hit(); }\n' > LoadedGame/main.jb
           (cd LoadedGame && ! jawbreaker --check .) 2>&1 | tee ld3.txt; grep -q "loadedAtStart 의 이름 'hit'" ld3.txt
+      - name: 오류 잡기 (try) · 나누기 · 조건 값 · 라이브러리 목록 · 큐브 색 · 만들기 전 검사 — 실행기 · 컴파일
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project L14Game && cp tests/fixtures/lang14-main.jb L14Game/main.jb && cp tests/fixtures/lang14-sub.jb L14Game/sub.jb && mkdir -p L14Game/lib && cp tests/fixtures/lang14-zz.jbl L14Game/lib/zz.jbl
+          (cd L14Game && timeout 60 jawbreaker .) | tee l14a.txt; (cd L14Game && JDH_COMPILE=1 timeout 300 jdh run .) | tee l14b.txt
+          for f in l14a.txt l14b.txt; do for l in 'div 4.5 4.5 4 4 9 5.5 0.5' 'neg -4 -4.5 4.5 4' 'int 9 4 4' 'cond 1 1 0' 'list 3 3 [9, 6] 2 2' 'text 3' 'got 0으로 나눌 수 없습니다' 'safe 10 -1' 'ok 1' 'bad 4' 'after wait' 'nest one two' 'many 3000' 'dbg sub' 'end'; do test "$(grep -cxF "$l" $f)" = 1; done; done
+          jdh new project CubeCol && cp tests/fixtures/cubecol-main.jb CubeCol/main.jb; (cd CubeCol && timeout 60 jawbreaker .) | tee cc.txt
+          for l in 'one #ffffff #00ff00' 'all #ff0000 #ff0000 #ff0000 #ff0000' 'prop #0000ff #0000ff' 'ease #ffff00'; do grep -qxF "$l" cc.txt; done
+          # 다른 파일 검사 · 모든 파일 검사 · 오류가 있으면 만들지 않음 (까닭은 표준 출력에)
+          printf 'Use jawbreaker call jaw;\nrun{ int to = 3; }\n' > CubeCol/other.jb
+          jdh check CubeCol; ! jdh check CubeCol other.jb > ck1.txt; grep -q "other.jb:2  'to' 은(는) 예약어" ck1.txt; ! jdh check CubeCol --all > ck2.txt; grep -q "오류가 있는 파일: 1개" ck2.txt
+          cp CubeCol/other.jb CubeCol/main.jb; for k in "html CubeCol --interp -o bad.html" "exe CubeCol --interp -o bad"; do ! jdh build $k > ck3.txt; grep -q "main.jb:2" ck3.txt; done; test ! -e bad.html; test ! -e bad
       - name: 섞인 [ ] 와 항목 형식 · 방에서 나갈 때의 받기 · 온라인 FPS 예제 — 실행기 · 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -975,7 +991,16 @@ jobs:
           jdh new project LaserGame && cp tests/fixtures/laser-main.jb LaserGame/main.jb
           jdh new project LaserFan && cp tests/fixtures/laserfan-main.jb LaserFan/main.jb
           python3 tests/laser.py "$(command -v jawbreaker)" LaserGame LaserFan
-          jawbreaker --check examples/laser           jawbreaker --check examples/laser          jawbreaker --check examples/laser jawbreaker --check examples/undersea
+          jawbreaker --check examples/laser
+          jawbreaker --check examples/undersea
+      - name: 간접광 (opx.setIndirect · 기본 그리기 · GL)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_AUDIODRIVER=dummy
+          jdh new project IndirectGame && cp tests/fixtures/indirect-main.jb IndirectGame/main.jb
+          xvfb-run -a -s "-screen 0 1280x720x24" python3 tests/indirect.py "$(command -v jawbreaker)" IndirectGame --gl
+          jdh new project IndirectFlat && cp tests/fixtures/indirect-2d.jb IndirectFlat/main.jb
+          SDL_VIDEODRIVER=dummy tests/rununtil.sh IndirectFlat gi2d-out.txt 'gi 2d'
+          jawbreaker --check examples/colorroom
       - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

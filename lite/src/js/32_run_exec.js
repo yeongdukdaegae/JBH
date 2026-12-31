@@ -229,8 +229,8 @@
         } // hold 트리거 풀기
         if (s.target.key === 'color') {
           const cl = parseColor(v, s);
-          if (cl === o.color) return;
-          o.color = cl;
+          if (cl === o.color && !o.m3) return;
+          colPut(o, cl);
         } else if (s.target.key === 'text') {
           textOf(o, s);
           if (o.text === String(v)) return;

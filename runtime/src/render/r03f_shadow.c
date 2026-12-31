@@ -545,6 +545,8 @@ static void glDraw3(void) {
     G.Enable(GL_DEPTH_TEST);
     G.DepthFunc(GL_LEQUAL);
     pxJit(w, h);
+    if (GION) giVals();
+    giUp();
     GLuint hdOf = 0;
     hdOn = hdBegin(w, h, &hdOf);
     if (ret) {
@@ -608,7 +610,18 @@ static void glDraw3(void) {
     G.Uniform2f(glUrtv, (float)w, (float)h);
     G.Uniform1i(glUrtm, 0);
     shUni(glProg);
-    if (shOn) {
+    giUni(glProg, 1);
+    if (GION) {
+        float lp[PXN * 4], lc[PXN * 4], ld[PXN * 4];
+        int ln = pxLights(lp, lc, ld);
+        G.Uniform1i(G.GetUniformLocation(glProg, "uGiN"), ln);
+        if (ln) {
+            G.Uniform4fv(G.GetUniformLocation(glProg, "uGiLp"), ln, lp);
+            G.Uniform4fv(G.GetUniformLocation(glProg, "uGiLc"), ln, lc);
+            G.Uniform4fv(G.GetUniformLocation(glProg, "uGiLd"), ln, ld);
+        }
+    }
+    if (shOn || GION) {
         G.Uniform3f(G.GetUniformLocation(glProg, "uCe"), WOF(C3E[0], 0), (float)C3E[1], WOF(C3E[2], 2));
         G.Uniform3f(G.GetUniformLocation(glProg, "uCr"), (float)C3R[0], (float)C3R[1], (float)C3R[2]);
         G.Uniform3f(G.GetUniformLocation(glProg, "uCu"), (float)C3U[0], (float)C3U[1], (float)C3U[2]);

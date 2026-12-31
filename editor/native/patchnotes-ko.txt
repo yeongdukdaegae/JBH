@@ -1,3 +1,20 @@
+0.10.14
+추가
+- 간접광 opx.setIndirect(세기) — 벽 · 바닥에 맞고 튄 빛이 둘레를 그 색으로 물들임 · 0 = 끔 (기본) · 1 = 실제 비율 · 해 · opx.setLight · 빛나는 물체 · 하늘빛 모두 · 막힌 방은 어두워지고 창가는 밝아짐 · EXE · HTML · 모든 그리기 방식
+- 우클릭 감지 — can.ScreenRightClicked (누르고 있는 동안 1) · 버튼은 can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease · 좌클릭과 같은 규칙이고 서로 섞이지 않음 · 매크로에 rightClick(x, y)
+- try { … } catch (e) { … } — 안에서 난 오류를 잡아 프로그램을 멈추지 않고 계속함 · e = 오류 글 · 저장 실패 (db.set) · 부른 함수 안의 오류 · wait 뒤의 오류도 잡음
+- [p] or [q] 같은 조건을 값 자리 어디서나 — hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);
+- 라이브러리의 리스트 읽기 zz.items.length · zz.items.find(값) · 타입의 리스트 필드 바꾸기 hero.bag.add(값);
+- jdh check 폴더 other.jb — 그 파일부터 검사 · jdh check 폴더 --all — 모든 .jb 검사
+개선
+- 정수끼리 나눈 값이 어디서나 같음 — 9 / 2 는 언제나 4.5 · int 변수 · 번호 · 횟수에 넣을 때만 4 (예전에는 "" + n / 2 나 x - n / 2 에서 4 였음 — 몫만 필요하면 floor(n / 2))
+- jdh build 가 만들기 전에 코드를 검사하고, 오류가 있으면 보여 주고 멈춤
+- HTML 을 만들 때 게임 엔진을 다시 컴파일하지 못하면 까닭을 보이고 미리 만든 엔진으로 끝까지 만듦
+- jaw.deBug · jaw.setup · jaw.sendto 를 함수 안에서도 씀
+- 예약어를 이름으로 쓰면 (int to = 3;) 예약어라고 알림
+고침
+- oje.setObjColor("box", 색) 이 큐브 전체에 적용되지 않던 것 — 이제 모든 면이 바뀜 · "box_2" 는 그 면만
+
 0.10.13
 추가
 - run call hit loadedAtStart { … } — 함수처럼 부르는 run · setup 하지 않은 파일이어도 켜질 때 불러와 두고, 어느 파일에서나 hit(); 또는 jaw.runLoaded("hit"); 으로 부름 · 끝날 때까지 기다림

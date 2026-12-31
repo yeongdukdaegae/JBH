@@ -324,7 +324,7 @@ static void ojeDrag(void) {
         }
         pin = 0;
     }
-    if (!in_clicked()) {
+    if (!in_clicked(0)) {
         held = 0;
         return;
     }
@@ -520,7 +520,7 @@ int nOPX;
 unsigned OPX_VER = 1;
 int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER = 1, OPX_REFR = 1, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV = 1, OPX_LSH,
                              OPX_BLEND, OPX_HDR, OPX_TONE;
-double OPX_TR = 1, OPX_EXPO = 1, OPX_GOD;
+double OPX_TR = 1, OPX_EXPO = 1, OPX_GOD, OPX_GI; /* OPX_GI = opx.setIndirect */
 
 int gfx_obj_pos3(const char *id, double *p) {
     Obj *o = obj_get(jb_in(id));

@@ -1,3 +1,20 @@
+0.10.14
+Added
+- indirect light opx.setIndirect(strength) — light bouncing off walls and floors colours the surroundings · 0 = off (default) · 1 = real ratio · sun, opx.setLight, glowing objects and sky light · closed rooms get darker, windows stay bright · EXE · HTML · every drawing method
+- right-click detection — can.ScreenRightClicked (1 while held) · for buttons can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease · same rules as the left click, never mixed · rightClick(x, y) in macros
+- try { … } catch (e) { … } — catches an error raised inside and keeps the program running · e = error text · also failed saves (db.set), errors inside called functions and after wait
+- conditions such as [p] or [q] anywhere a value goes — hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);
+- reading a library's list: zz.items.length · zz.items.find(value) · changing a list field of a Type: hero.bag.add(value);
+- jdh check folder other.jb — checks starting from that file · jdh check folder --all — checks every .jb
+Improved
+- dividing ints gives the same value everywhere — 9 / 2 is always 4.5 · it becomes 4 only in an int variable, index or count (before, "" + n / 2 and x - n / 2 used 4 — use floor(n / 2) for the whole part)
+- jdh build checks the code first and stops with the errors shown
+- when the game engine cannot be compiled again for HTML, the reason is shown and the ready-made engine is used to finish
+- jaw.deBug · jaw.setup · jaw.sendto also work inside functions
+- using a reserved word as a name (int to = 3;) now says that it is reserved
+Fixed
+- oje.setObjColor("box", colour) did nothing on a whole cube — now every face changes · "box_2" changes that face only
+
 0.10.13
 Added
 - run call hit loadedAtStart { … } — a run called like a function · its file is loaded at program start even without setup, and any file can call hit(); or jaw.runLoaded("hit"); · waits until it ends

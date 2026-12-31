@@ -10,6 +10,9 @@
 //                                · 鼠标 · 触摸 · 触控笔都算 · 上方的 ✕ 栏除外
 //                                · 即使很短地轻点一下，也至少有 1 帧为 1 (每帧检查就不会漏掉)
 //                                · 画面关闭时为 0
+//   can.ScreenRightClicked       用右键按住画面时为 1，否则为 0  (bit) — 右键单击 · 规则与 ScreenClicked 相同
+//                                · 两者互不混淆 (左键只让 ScreenClicked 为 1) · 位置用 can.MouseX · MouseY · 触摸屏没有右键，始终为 0
+//                                · Emulator 标签: 使用右键的游戏运行时，右键由游戏接收 (要编辑请先暂停再右键单击)
 //   can.MouseX · can.MouseY      鼠标 (触摸) 位置 (float) — 与对象使用相同的坐标
 //                                · (0, 0) = 屏幕中央 · 向右 · 向上为 +
 //                                · 鼠标不按下只移动也会变化 · 触摸则是按下的位置 / 正在拖动的位置
@@ -40,6 +43,9 @@
 //                                · 即使按得很短也至少有 1 帧为 1 · 例: 按住时奔跑               loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   在该按钮上按下后松开的瞬间为 1 (bit) — 不论在哪里松开 · 仅一次 (读取后为 0) · 超过 0.5 秒的不计
 //                                · 写成 IsButtonReleased 也一样 · 在已绑定的文件中像 can.obj.IsButtonPushed 这样不带 id = 自身
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                以上三个的右键版 — 右键单击后松开为 1 · 按住期间为 1 · 松开瞬间为 1  (bit)
+//                                · 例: can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("菜单"); } dis.waitF(1); }
 //   can.bindInput("按钮 id") to ("按键");
 //                                按住该按钮期间视为按住该键 — jaw.isKeyInput("按键") 为 1
 //                                · 不是按钮则设为按钮 · 一个按钮对应一个键 (再写一次则替换 · to ("") = 解除)

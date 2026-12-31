@@ -1,12 +1,12 @@
 /* r10c_input.c — 키 · 마우스 · 터치 · 창 이벤트
  * render.c 가 차례대로 포함함 (따로 컴파일하지 않음) */
 
-static void plog(int id, char k, double x, double y) {
-    if (nPtr == 256) {
-        memmove(ptrLog, ptrLog + 1, sizeof(PtrEv) * 255);
-        nPtr--;
+static void plog(int b, int id, char k, double x, double y) {
+    if (nPtr[b] == 256) {
+        memmove(ptrLog[b], ptrLog[b] + 1, sizeof(PtrEv) * 255);
+        nPtr[b]--;
     }
-    PtrEv *e = &ptrLog[nPtr++];
+    PtrEv *e = &ptrLog[b][nPtr[b]++];
     e->s = ++pSeq;
     e->id = id;
     e->k = k;
@@ -113,7 +113,7 @@ static struct {
     double u0, w0, h0, rx, ry, rw, rh, u1, w1, h1;
 } IMAP;
 
-static double pSX, pSY;
+static double pSX[2], pSY[2];
 
 static void imPx(double x, double y, double *X, double *Y) {
     *X = x * IMAP.u0 + IMAP.w0 / 2;
@@ -163,7 +163,10 @@ void rd_pip_ctx(int on, const float *r, int w,
     IMAP.on = 1;
 }
 
-int in_clicked(void) { return opened && (pDown > 0 || RT_FRAME <= tapF + 1) && imIn(pSX, pSY) ? 1 : 0; }
+/* b: 0 = 왼쪽 · 터치 · 펜 · 1 = 오른쪽 */
+int in_clicked(int b) {
+    return opened && (pDown[b] > 0 || RT_FRAME <= tapF[b] + 1) && imIn(pSX[b], pSY[b]) ? 1 : 0;
+}
 
 int in_mouse_in(void) { return opened && mIn; }
 
@@ -173,16 +176,16 @@ void in_mouse(double *x, double *y) {
     imU(x, y);
 }
 
-int in_clicks(Click **out) {
+int in_clicks(int b, Click **out) {
     if (!IMAP.on) {
-        *out = clickLog;
-        return opened ? nClick : 0;
+        *out = clickLog[b];
+        return opened ? nClick[b] : 0;
     }
     static Click M[64];
     int n = 0;
-    for (int i = 0; i < nClick && n < 64; i++) {
-        if (!imIn(clickLog[i].dx, clickLog[i].dy)) continue;
-        M[n] = clickLog[i];
+    for (int i = 0; i < nClick[b] && n < 64; i++) {
+        if (!imIn(clickLog[b][i].dx, clickLog[b][i].dy)) continue;
+        M[n] = clickLog[b][i];
         imU(&M[n].dx, &M[n].dy);
         imU(&M[n].ux, &M[n].uy);
         n++;
@@ -191,35 +194,35 @@ int in_clicks(Click **out) {
     return opened ? n : 0;
 }
 
-int in_ptrlog(PtrEv **out) {
+int in_ptrlog(int b, PtrEv **out) {
     if (!IMAP.on) {
-        *out = ptrLog;
-        return opened ? nPtr : 0;
+        *out = ptrLog[b];
+        return opened ? nPtr[b] : 0;
     }
     static PtrEv M[256];
-    int n = nPtr < 256 ? nPtr : 256;
+    int n = nPtr[b] < 256 ? nPtr[b] : 256;
     for (int i = 0; i < n; i++) {
-        M[i] = ptrLog[i];
+        M[i] = ptrLog[b][i];
         imU(&M[i].x, &M[i].y);
     }
     *out = M;
     return opened ? n : 0;
 }
 
-int in_pointers(double (**xy)[3]) {
+int in_pointers(int b, double (**xy)[3]) {
     if (!IMAP.on) {
-        *xy = ptrs;
-        return opened ? nPtrs : 0;
+        *xy = ptrs[b];
+        return opened ? nPtrs[b] : 0;
     }
     static double M[16][3];
-    for (int i = 0; i < nPtrs; i++) {
-        M[i][0] = ptrs[i][0];
-        M[i][1] = ptrs[i][1];
-        M[i][2] = ptrs[i][2];
+    for (int i = 0; i < nPtrs[b]; i++) {
+        M[i][0] = ptrs[b][i][0];
+        M[i][1] = ptrs[b][i][1];
+        M[i][2] = ptrs[b][i][2];
         imU(&M[i][1], &M[i][2]);
     }
     *xy = M;
-    return opened ? nPtrs : 0;
+    return opened ? nPtrs[b] : 0;
 }
 
 double in_wheel(void) { return wheelSum; }
@@ -363,76 +366,77 @@ static void keyUp(SDL_Keysym ks) {
         }
 }
 
-static void ptrDown(int id, double x, double y) {
-    gfx_sld_ptr(0, id, x, y);
+static void ptrDown(int b, int id, double x, double y) {
+    if (!b) gfx_sld_ptr(0, id, x, y);
     mIn = 1;
     mx = x;
     my = y;
-    pDown++;
-    tapF = RT_FRAME;
-    pSX = x;
-    pSY = y;
-    if (nDown < 16) {
-        downAt[nDown][0] = id;
-        downAt[nDown][1] = x;
-        downAt[nDown][2] = y;
-        downAt[nDown][3] = (double)RT_FRAME;
-        nDown++;
+    pDown[b]++;
+    tapF[b] = RT_FRAME;
+    pSX[b] = x;
+    pSY[b] = y;
+    if (nDown[b] < 16) {
+        downAt[b][nDown[b]][0] = id;
+        downAt[b][nDown[b]][1] = x;
+        downAt[b][nDown[b]][2] = y;
+        downAt[b][nDown[b]][3] = (double)RT_FRAME;
+        nDown[b]++;
     }
     int pi = -1;
-    for (int i = 0; i < nPtrs; i++)
-        if ((int)ptrs[i][0] == id) pi = i;
-    if (pi < 0 && nPtrs < 16) pi = nPtrs++;
+    for (int i = 0; i < nPtrs[b]; i++)
+        if ((int)ptrs[b][i][0] == id) pi = i;
+    if (pi < 0 && nPtrs[b] < 16) pi = nPtrs[b]++;
     if (pi >= 0) {
-        ptrs[pi][0] = id;
-        ptrs[pi][1] = x;
-        ptrs[pi][2] = y;
+        ptrs[b][pi][0] = id;
+        ptrs[b][pi][1] = x;
+        ptrs[b][pi][2] = y;
     }
-    plog(id, 'd', x, y);
+    plog(b, id, 'd', x, y);
 }
 
 static void ptrMove(int id, double x, double y) {
     gfx_sld_ptr(1, id, x, y);
-    for (int i = 0; i < nPtrs; i++)
-        if ((int)ptrs[i][0] == id) {
-            ptrs[i][1] = x;
-            ptrs[i][2] = y;
-            plog(id, 'm', x, y);
-        }
+    for (int b = 0; b < 2; b++)
+        for (int i = 0; i < nPtrs[b]; i++)
+            if ((int)ptrs[b][i][0] == id) {
+                ptrs[b][i][1] = x;
+                ptrs[b][i][2] = y;
+                plog(b, id, 'm', x, y);
+            }
 }
 
-static void ptrUp(int id, double x, double y) {
-    gfx_sld_ptr(2, id, x, y);
+static void ptrUp(int b, int id, double x, double y) {
+    if (!b) gfx_sld_ptr(2, id, x, y);
     int had = 0;
-    for (int i = 0; i < nPtrs; i++)
-        if ((int)ptrs[i][0] == id) {
+    for (int i = 0; i < nPtrs[b]; i++)
+        if ((int)ptrs[b][i][0] == id) {
             had = 1;
-            ptrs[i][0] = ptrs[nPtrs - 1][0];
-            ptrs[i][1] = ptrs[nPtrs - 1][1];
-            ptrs[i][2] = ptrs[nPtrs - 1][2];
-            nPtrs--;
+            ptrs[b][i][0] = ptrs[b][nPtrs[b] - 1][0];
+            ptrs[b][i][1] = ptrs[b][nPtrs[b] - 1][1];
+            ptrs[b][i][2] = ptrs[b][nPtrs[b] - 1][2];
+            nPtrs[b]--;
             break;
         }
-    if (had) plog(id, 'u', x, y);
-    pDown = pDown > 0 ? pDown - 1 : 0;
+    if (had) plog(b, id, 'u', x, y);
+    pDown[b] = pDown[b] > 0 ? pDown[b] - 1 : 0;
     int di = -1;
-    for (int i = 0; i < nDown; i++)
-        if ((int)downAt[i][0] == id) di = i;
+    for (int i = 0; i < nDown[b]; i++)
+        if ((int)downAt[b][i][0] == id) di = i;
     if (di < 0) return;
-    double dx = downAt[di][1], dy = downAt[di][2];
-    long df = (long)downAt[di][3];
-    downAt[di][0] = downAt[nDown - 1][0];
-    downAt[di][1] = downAt[nDown - 1][1];
-    downAt[di][2] = downAt[nDown - 1][2];
-    downAt[di][3] = downAt[nDown - 1][3];
-    nDown--;
+    double dx = downAt[b][di][1], dy = downAt[b][di][2];
+    long df = (long)downAt[b][di][3];
+    downAt[b][di][0] = downAt[b][nDown[b] - 1][0];
+    downAt[b][di][1] = downAt[b][nDown[b] - 1][1];
+    downAt[b][di][2] = downAt[b][nDown[b] - 1][2];
+    downAt[b][di][3] = downAt[b][nDown[b] - 1][3];
+    nDown[b]--;
     mx = x;
     my = y;
-    if (nClick == 32) {
-        memmove(clickLog, clickLog + 1, sizeof(Click) * 31);
-        nClick--;
+    if (nClick[b] == 32) {
+        memmove(clickLog[b], clickLog[b] + 1, sizeof(Click) * 31);
+        nClick[b]--;
     }
-    Click *k = &clickLog[nClick++];
+    Click *k = &clickLog[b][nClick[b]++];
     k->dx = dx;
     k->dy = dy;
     k->ux = x;
@@ -442,7 +446,7 @@ static void ptrUp(int id, double x, double y) {
     k->df = df;
 }
 
-/* 입력 하나를 넣음 (--keys · Emulator 의 재생 · 매크로) — key = 키 이름 · click@x;y · move@x;y · wheel@n · text@글자
+/* 입력 하나를 넣음 (--keys · Emulator 의 재생 · 매크로) — key = 키 이름 · click@x;y · rclick@x;y · move@x;y · wheel@n · text@글자
  * · touch@ · tmove@ */
 static const char *codeAlias(const char *k) { /* 한 글자 키의 다른 이름 (keyNames 의 CODE 와 같음) */
     static const char *const A[][2] = {{",", "comma"}, {".", "period"},      {"/", "slash"},        {";", "semicolon"},
@@ -504,12 +508,19 @@ void rd_inject(const char *key, int down) {
         fid += 2;
         int kind = key[0] == 't' && key[1] == 'm' ? 0 : down ? 1 : 2;
         fingSet(fid, x, y, kind);
-        if (kind == 1) ptrDown(fid, x, y);
+        if (kind == 1) ptrDown(0, fid, x, y);
         else if (kind == 0) {
             mx = x;
             my = y;
             ptrMove(fid, x, y);
-        } else ptrUp(fid, x, y);
+        } else ptrUp(0, fid, x, y);
+        return;
+    }
+    if (!strncmp(key, "rclick@", 7)) { /* rclick@x;y — 오른쪽 단추 */
+        double x = 0, y = 0;
+        sscanf(key + 7, "%lf;%lf", &x, &y);
+        if (down) ptrDown(1, 1, x, y);
+        else ptrUp(1, 1, x, y);
         return;
     }
     if (!strncmp(key, "click@", 6)) { /* click@x;y (화면 단위) */
@@ -517,12 +528,12 @@ void rd_inject(const char *key, int down) {
         sscanf(key + 6, "%lf;%lf", &x, &y);
         if (down) {
             gfx_inb_ptr(0, x, y);
-            ptrDown(1, x, y);
+            ptrDown(0, 1, x, y);
         }
         /* 링크 [[…]] 도 */
         else {
             gfx_inb_ptr(2, x, y);
-            ptrUp(1, x, y);
+            ptrUp(0, 1, x, y);
             int pw, ph;
             pixSize(&pw, &ph);
             double u = unitPx();
@@ -674,10 +685,13 @@ void rd_poll(void) {
              e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION ||
              e.type == SDL_FINGERUP))
             continue;
-        /* 우클릭 · 가운데 클릭 (게임은 왼쪽 단추만 씀) = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
+        /* 우클릭 · 가운데 클릭 = 오버레이 · 멈춘 동안 끌기 = 시점 돌리기 · 휠 = 가까이 */
         if (!EMU_EDIT && emu_active()) {
             int b = e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP ? e.button.button : 0;
-            if (b == SDL_BUTTON_RIGHT || b == SDL_BUTTON_MIDDLE) {
+            /* 우클릭을 쓰는 프로그램이 도는 동안은 게임으로 (오버레이는 멈춘 동안 · 카메라를 벗어난 동안) */
+            int toGame = b == SDL_BUTTON_RIGHT &&
+                         (e.type == SDL_MOUSEBUTTONUP ? pDown[1] > 0 : P.rmb && !RT_PAUSE && !EMU_FREE);
+            if ((b == SDL_BUTTON_RIGHT && !toGame) || b == SDL_BUTTON_MIDDLE) {
                 rd_emu_mouse((b == SDL_BUTTON_RIGHT ? 3 : 5) + (e.type == SDL_MOUSEBUTTONUP), e.button.x, e.button.y,
                              1);
                 continue;
@@ -879,9 +893,15 @@ void rd_poll(void) {
                     if (rd_locked()) x = y = 0;
                     EMU(emu_ptr(1, x, y));
                     gfx_inb_ptr(0, x, y);
-                    ptrDown(1, x, y);
+                    ptrDown(0, 1, x, y);
                     lkDX = e.button.x;
                     lkDY = e.button.y;
+                } else if (e.button.button == SDL_BUTTON_RIGHT) {
+                    double x, y;
+                    toUnits(e.button.x, e.button.y, &x, &y);
+                    if (rd_locked()) x = y = 0;
+                    EMU(emu_ptr(3, x, y));
+                    ptrDown(1, 1, x, y);
                 }
                 break;
             case SDL_MOUSEBUTTONUP:
@@ -891,13 +911,19 @@ void rd_poll(void) {
                     if (rd_locked()) x = y = 0;
                     EMU(emu_ptr(2, x, y));
                     gfx_inb_ptr(2, x, y);
-                    ptrUp(1, x, y);
+                    ptrUp(0, 1, x, y);
                     if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) {
                         int w = 1, h = 1, pw, ph;
                         if (win) SDL_GetWindowSize(win, &w, &h);
                         pixSize(&pw, &ph);
                         linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1));
                     }
+                } else if (e.button.button == SDL_BUTTON_RIGHT && pDown[1] > 0) {
+                    double x, y;
+                    toUnits(e.button.x, e.button.y, &x, &y);
+                    if (rd_locked()) x = y = 0;
+                    EMU(emu_ptr(4, x, y));
+                    ptrUp(1, 1, x, y);
                 }
                 break;
             case SDL_MOUSEWHEEL: { /* 1 = 휠 한 칸 위 (터치패드는 소수 · 뒤집힌 설정이면 되돌림) */
@@ -940,7 +966,7 @@ void rd_poll(void) {
                     }
                 }
                 if (e.type == SDL_FINGERDOWN) {
-                    ptrDown(id, x, y);
+                    ptrDown(0, id, x, y);
                     lkFX = e.tfinger.x;
                     lkFY = e.tfinger.y;
                 } else if (e.type == SDL_FINGERMOTION) {
@@ -948,7 +974,7 @@ void rd_poll(void) {
                     my = y;
                     ptrMove(id, x, y);
                 } else {
-                    ptrUp(id, x, y);
+                    ptrUp(0, id, x, y);
                     if (nLH && fabs(e.tfinger.x - lkFX) * pw + fabs(e.tfinger.y - lkFY) * ph < 12)
                         linkClick(e.tfinger.x * pw, e.tfinger.y * ph);
                 }

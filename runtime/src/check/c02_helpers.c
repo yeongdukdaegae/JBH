@@ -182,7 +182,7 @@ static int isNumA(Node *e, int t, int w) {
 
 /* float 자리에 들어가는 정수 계산은 소수로 — var float g = 64 / 128; 이 0 이 아니라 0.5 (int 자리는 예전처럼 정수 나눗셈) */
 static void promoteF(Node *e) {
-    if (!e || e->ty != TY_INT) return;
+    if (!e || (e->ty != TY_INT && !(e->ty == TY_FLOAT && e->anyInt))) return;
     if (e->k == N_BIN && strchr("+-*/%", e->op)) {
         e->ty = TY_FLOAT;
         promoteF(e->a);
@@ -194,6 +194,24 @@ static void promoteF(Node *e) {
 }
 
 static int fit(Node *e, int t, int to);
+
+static int hasDiv(Node *e) {
+    if (!e) return 0;
+    if (e->k == N_BIN) return e->idv || hasDiv(e->a) || hasDiv(e->b);
+    if (e->k == N_UN) return hasDiv(e->a);
+    if (e->k == N_CALL && e->isMath)
+        for (int i = 0; i < e->args.n; i++)
+            if (hasDiv(e->args.v[i])) return 1;
+    return 0;
+}
+
+/* 정수 자리 (int 변수 · 번호 · 횟수) 에 들어가는 정수 계산: 소수가 된 결과의 소수점 아래를 버림 */
+static void toInt(Node *e) {
+    if (!e || e->ty != TY_FLOAT || !e->anyInt || e->chk || !hasDiv(e)) return;
+    if (e->k == N_BIN && (e->op == '+' || e->op == '-' || (e->op == '/' && e->idv))) e->ty = TY_INT;
+    else if (e->k == N_BIN) e->chk = TY_INT;
+    else if ((e->k == N_UN && e->op == '-') || (e->k == N_CALL && e->isMath)) e->ty = TY_INT;
+}
 
 static int tyLitTy(Node *a, int *d, const char *who) { /* 전송 형식 */
     if (!a || a->k != N_STR || !a->tyLit)
@@ -219,8 +237,11 @@ static int fit(Node *e, int t, int to) {
         e->chk = to;
         return 1;
     }
-    if (to == TY_FLOAT && t == TY_INT && e && !getenv("JDH_INTDIV")) promoteF(e);
-    if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) return 1;
+    if (to == TY_FLOAT && (t == TY_INT || t == TY_FLOAT) && e) promoteF(e);
+    if (to == TY_INT && t == TY_FLOAT && e && e->anyInt) {
+        toInt(e);
+        return 1;
+    }
     return assignable(to, t);
 }
 
@@ -506,12 +527,26 @@ static void dataVar(Node *e, InfoMap **sc, int ns) {
     e->info = i;
 }
 
+static void fieldRoot(Node *x);
+static void capROroot(Node *x);
+
+/* zz.items.find(값) · hero.bag.add(값): 앞의 식 (n->a) 이 리스트인지 → 그 형식 */
+static int listExpr(Node *n, InfoMap **sc, int ns) {
+    int t = ex(n->a, sc, ns);
+    if (!isL(t) || (n->a->k != N_MEMBER && n->a->k != N_FIELD))
+        E(n, "'.%s(...)' 은(는) 리스트 · compound 에만 씁니다 (받은 형식: %s)", n->name, tyTxt(t, n->a));
+    return t;
+}
+
 static void idxInt(Node *a, int t, const char *nm, int i) {
     if (t == TY_ANY) {
         a->chk = TY_INT;
         return;
     }
-    if (t == TY_INT || t == TY_BIT || (t == TY_FLOAT && a->anyInt)) return;
+    if (t == TY_INT || t == TY_BIT || (t == TY_FLOAT && a->anyInt)) {
+        toInt(a);
+        return;
+    }
     E(a, "'%s' 의 %d번째 값은 바이트 번호 (int) 입니다 (받은 형식: %s)", nm, i + 1, ty_name(t));
 }
 
@@ -540,7 +575,10 @@ static void idxCheck(Node *e, InfoMap **sc, int ns, const int *dims) {
             x->chk = TY_INT;
             continue;
         }
-        if (t == TY_FLOAT && x->anyInt) continue;
+        if (t == TY_FLOAT && x->anyInt) {
+            toInt(x);
+            continue;
+        }
         if (t != TY_INT && t != TY_BIT) E(x, "행렬의 %s 번호는 int 여야 합니다 (받은 형식: %s)", w[q], ty_name(t));
         if (n && x->k == N_NUM && (x->num < 1 || x->num > n))
             E(x, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w[q], x->raw, n);
@@ -637,6 +675,7 @@ static const Spec OPX_FUNCS[] = {{"setObjAfI", 5, {S_, B_, F_, F_, I_}},
                                  {"setAO", 1, {B_}},
                                  {"setGodRay", 1, {F_}},
                                  {"setWaterRay", 1, {F_}},
+                                 {"setIndirect", 1, {F_}},
                                  {"setLaser", 6, {S_, M13, A_, F_, C_, F_}},
                                  {"offLaser", 1, {S_}},
                                  {"setAirFog", 2, {F_, C_}},

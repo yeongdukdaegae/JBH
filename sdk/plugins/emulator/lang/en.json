@@ -50,7 +50,7 @@
   "OPEN_PROJECT": "Open a project first",
   "MAC_TITLE": "Make macros — Emulator",
   "MAC_INTRO": "Up to 5 macros per project (outside the project folder · by serial) · press to run · press again to stop · input commands only",
-  "MAC_HELP": "Recording: Alt+R start · Alt+Space pause on/off · Alt+R stop\r\n\r\nCommands (JB · Python form)\r\n\r\nkey(\"space\")  press and release\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  screen units\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"text\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (indented)\r\n\r\nComments // · #  ·  trailing ; optional\r\nNo other commands can be used",
+  "MAC_HELP": "Recording: Alt+R start · Alt+Space pause on/off · Alt+R stop\r\n\r\nCommands (JB · Python form)\r\n\r\nkey(\"space\")  press and release\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  screen units\r\nmouseDown(x, y) · mouseUp(x, y)\r\nrightClick(x, y) · rightDown(x, y) · rightUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"text\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (indented)\r\n\r\nComments // · #  ·  trailing ; optional\r\nNo other commands can be used",
   "BTN_SAVE": "Save",
   "BTN_RESHOOT": "Capture again",
   "BTN_PTSAVE": "Save point",

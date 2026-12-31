@@ -311,7 +311,7 @@ extern int nOPX;
 extern unsigned OPX_VER;
 extern int OPX_RT, OPX_PX, TRA_QLT, OPX_SHADER, OPX_REFR, OPX_BLOOM, OPX_AO, OPX_SHADOW, OPX_SHLV, OPX_LSH, OPX_BLEND,
     OPX_HDR, OPX_TONE;
-extern double OPX_EXPO, OPX_GOD;
+extern double OPX_EXPO, OPX_GOD, OPX_GI;
 void rd_mat_changed(void);
 extern int OPX_ENV;
 int rd_env_map(const unsigned char *data, int n);

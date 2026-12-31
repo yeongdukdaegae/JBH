@@ -1,0 +1,18 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+run{
+    // 모델 id 로 색을 바꾸면 모든 면이, "id_번호" 면 그 면만
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCube([0, 0, 0], [2, 2, 2], "box", "#ffffff");
+    oje.setObjColor("box_3", "#00ff00");
+    jaw.log("one " + obj.box_1.Color + " " + obj.box_3.Color);
+    oje.setObjColor("box", "#ff0000");
+    jaw.log("all " + obj.box.Color + " " + obj.box_1.Color + " " + obj.box_3.Color + " " + obj.box_6.Color);
+    obj.box.Color = "#0000ff";
+    jaw.log("prop " + obj.box_2.Color + " " + obj.box_5.Color);
+    oje.setObjColor("box", "#ffff00") for 100;
+    wait(400);
+    jaw.log("ease " + obj.box_4.Color);
+    jaw.terminate();
+}

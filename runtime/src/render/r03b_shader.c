@@ -26,6 +26,7 @@ static struct {
     void(APIENTRY *TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *);
     void(APIENTRY *TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *);
     void(APIENTRY *PixelStorei)(GLenum, GLint);
+    void(APIENTRY *GenTextures)(GLsizei, GLuint *);
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate;
     PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader;
@@ -134,8 +135,8 @@ static int rtDepOK(void) {
 }
 
 static GLuint rtProgMk(int full) {
-    const char *DF = full ? "#define SHQ (uShOn > 0)\n#define LSQ (uLsN > 0)\n#define PBQ true\n"
-                          : "#define SHQ false\n#define LSQ false\n#define PBQ false\n";
+    const char *DF = full ? "#define SHQ (uShOn > 0)\n#define LSQ (uLsN > 0)\n#define PBQ true\n#define GIQ (uGiOn > 0)\n"
+                          : "#define SHQ false\n#define LSQ false\n#define PBQ false\n#define GIQ false\n";
     char *src = jb_alloc(strlen(DF) + strlen(glFS2) + 1);
     /* #version 줄 뒤에 */
     {
@@ -186,7 +187,7 @@ static void rtProgPick(void) {
         glProg2 = glProgD[DEPTHP - 1];
         return;
     }
-    int full = shOn || lsOn;
+    int full = shOn || lsOn || GION;
     for (int i = 0; i < nRIT && !full; i++) full = RIT[i].pb[0] > 0;
     if (full && !glProgBt) {
         glProgBt = 1;
@@ -210,6 +211,7 @@ static int glInit(void) {
     GLP(TexImage2D)
     GLP(TexSubImage2D)
     GLP(PixelStorei)
+    GLP(GenTextures)
     GLP(Finish)
     GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask)
         GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState)
@@ -440,9 +442,10 @@ static int glInit(void) {
         "uniform vec3 uCv;\nvoid main() { if (uRtM > 0) { "
         "float zf = texture2D(uRtD, gl_FragCoord.xy / uRtV).b; "
         "bool f = zf > 0.0 && 1.0 / gl_FragCoord.w < zf * 0.9999; "
-        "if ((uRtM == 1 && f) || (uRtM == 2 && !f)) discard; } C0 = vC; if (uShOn > 0 && vC.a > 0.98) { "
+        "if ((uRtM == 1 && f) || (uRtM == 2 && !f)) discard; } C0 = vC; if ((uShOn > 0 || uGiOn > 0) && vC.a > 0.98) { "
         "float z = 1.0 / gl_FragCoord.w; vec2 q = (gl_FragCoord.xy - uCv.xy * 0.5) / uCv.z * z; "
-        "vec3 w = uCe + uCr * q.x + uCu * q.y + uCf * z; C0.rgb *= shK(w, shFN(w, uCe)); } shade(); }\n";
+        "vec3 w = uCe + uCr * q.x + uCu * q.y + uCf * z, n = shFN(w, uCe); float sk = uShOn > 0 ? shK(w, n) : 1.0; "
+        "C0.rgb *= sk; if (uGiOn > 0) C0.rgb *= giK(w, n, (vec3(giT0(n)) + giLc(w, n)) * sk); } shade(); }\n";
     /* 붙박이 지형: 조각 꼭짓점 (세계 자리 · 빛 · 먼 풀밭색) 은 GPU 에 한 번 올려 두고 카메라만 넘김 — 안개 · 먼
      * 풀밭은 픽셀마다 (projPush 와 같은 식) */
     static const char *FSM2 =
@@ -477,10 +480,12 @@ static int glInit(void) {
         "float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt)) * SV_) * vK.a; "
         "if (uTex == 2) li = (uAmb + (1.0 - uAmb) * (0.62 * max(0.0, dot(n, uLt)) "
         "* SV_ + 0.38 * (0.55 + 0.45 * dot(n, uLt)) * (0.45 + 0.55 * SV_))) * vK.a; "
-        "vec3 bc = min(vB.rgb * (vec3(li) + pxL(n)) + vK.rgb, vec3(1.0)); if (uMt.w > 0.0) bc = mtl(n, bc); "
+        "vec3 lt = vec3(li) + pxL(n); if (GIQ) lt *= giK(vW, n, lt); "
+        "vec3 bc = min(vB.rgb * lt + vK.rgb, vec3(1.0)); if (uMt.w > 0.0) bc = mtl(n, bc); "
         "return vec4(bc, vB.a); }\n"
         "  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uEye - vW) < 0.0) n = -n; "
-        "return vec4(min(vC.rgb * (SHQ ? shK(vW, n) : 1.0) + vB.rgb * pxL(n), vec3(1.0)), vC.a); }\n"
+        "float sk = SHQ ? shK(vW, n) : 1.0; vec3 lp = pxL(n), c = vC.rgb * sk + vB.rgb * lp; "
+        "if (GIQ) c *= giK(vW, n, vec3(giT0(n) * sk) + lp); return vec4(min(c, vec3(1.0)), vC.a); }\n"
         /* opx.setMaterial: 현실적인 재질 (금속 · 거칠기) — 선형 빛으로 셈 (GGX · 스미스 · 슐리크) · 둘레 빛은 하늘 ·
          *   땅 두 색을 거칠기만큼 섞음 · 정면에서 받은 빛의 밝기는 보통 재질과 같음
          *   uPb = (켬, 금속, 거칠기, 1 노말 · 2 가림거칠기금속 · 4 발광 그림) · uPe = (발광 색, 노말 세기) · 그림은
@@ -541,14 +546,16 @@ static int glInit(void) {
         "}\n"
         "  vec4 q = ro * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); "
         "float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw;\n"
-        "  c += (ev * (f0 * ab.x + ab.y) + dif * A * ir) * ao * K; vec3 em = pow(vK.rgb, vec3(2.2)); "
+        "  vec3 ga = dif * A * ir * K; if (GIQ) { vec3 g = giG(vW, normalize(vN)); ga = dif * g; "
+        "ev *= clamp(dot(g, vec3(0.33)) / max(A, 1e-3), 0.0, 1.0); } c += (ev * (f0 * ab.x + ab.y) * K + ga) * ao; vec3 em = pow(vK.rgb, vec3(2.2)); "
         "if (fe) em += pow(texture2D(uTL2, vT).rgb, vec3(2.2)) * uPe.rgb; else em += uPe.rgb; c += em;\n"
         "  c = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); if (uHdr < 0.5) c = min(c, vec3(1.0)); return vec4(c, vB.a * tx.a); }\n"
         "void main() { if (uCp.w > -1e29 && dot(uCp.xyz, vW) < uCp.w) discard; C0 = vC; "
         "if (PBQ && vPx > 2.5) { PB_ = true; C0 = pbr(); } "
         "else if (vPx > 0.5 && (uLn > 0 || uLon > 0) || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); "
-        "else if (SHQ) { float sk_ = shK(vW, dot(vN, vN) > 0.1 ? normalize(vN) : shFN(vW, uEye)); "
-        "C0.rgb *= uTex == 2 ? 0.4 + 0.6 * sk_ : sk_; } float dist = length(vW - uEye), A = 0.0; "
+        "else if (SHQ || GIQ) { vec3 n = dot(vN, vN) > 0.1 ? normalize(vN) : shFN(vW, uEye); "
+        "float sk_ = SHQ ? shK(vW, n) : 1.0; if (uTex == 2) sk_ = 0.4 + 0.6 * sk_; C0.rgb *= sk_; "
+        "if (GIQ) C0.rgb *= giK(vW, n, vec3(giT0(n) * sk_)); } float dist = length(vW - uEye), A = 0.0; "
         "if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n"
         "  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); "
         "t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n"
@@ -655,15 +662,18 @@ static int glInit(void) {
         "  else if (uMd == 4) { vL = vec3(iLi); vC = vec4(min(vec3(iLi) * uCol.rgb, vec3(1.0)), uCol.a); vT = iT; vG = vec4(0.0); }\n"
         "  else { vL = aC.rgb; vC = vec4(min(aC.rgb * uCol.rgb, vec3(1.0)), uCol.a); vT = aT; "
         "vG = uMd == 2 ? vec4(0.0) : vec4(aF.rgb * aF.a, aF.a); if (uPx > 0) { vPx = 2.0; vB = uCol; } } }\n";
-    char *fs1 = jb_alloc(strlen(FSH1) + strlen(FS) + strlen(SHG) + strlen(FSM1) + 1),
-         *fs2 = jb_alloc(strlen(FSH2) + strlen(FS) + strlen(SHG) + strlen(FSM2) + 1);
+    char *fs1 = jb_alloc(strlen(FSH1) + strlen(FS) + strlen(SHG) + strlen(GIG) + strlen(GIG1) + strlen(FSM1) + 1),
+         *fs2 = jb_alloc(strlen(FSH2) + strlen(FS) + strlen(SHG) + strlen(GIG) + strlen(FSM2) + 1);
     strcpy(fs1, FSH1);
     strcat(fs1, FS);
     strcat(fs1, SHG);
+    strcat(fs1, GIG);
+    strcat(fs1, GIG1);
     strcat(fs1, FSM1);
     strcpy(fs2, FSH2);
     strcat(fs2, FS);
     strcat(fs2, SHG);
+    strcat(fs2, GIG);
     strcat(fs2, FSM2);
     GLuint v = glSh(GL_VERTEX_SHADER, VS), f = v ? glSh(GL_FRAGMENT_SHADER, fs1) : 0;
     if (!f) return 0;

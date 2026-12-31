@@ -118,6 +118,22 @@ static int mcLine(Mc *c, const char *ln, int lno) {
         c->t += 50;
         return 0;
     }
+    if (!strcmp(nm, "rightClick") || !strcmp(nm, "right_click")) {
+        if (k != 2) goto badarg;
+        snprintf(s, sizeof s, "move@%g;%g", v[0], v[1]);
+        mcEmit(c, c->t, 1, s);
+        snprintf(s, sizeof s, "rclick@%g;%g", v[0], v[1]);
+        mcEmit(c, c->t, 1, s);
+        mcEmit(c, c->t + 50, 0, s);
+        c->t += 50;
+        return 0;
+    }
+    if (!strcmp(nm, "rightDown") || !strcmp(nm, "right_down") || !strcmp(nm, "rightUp") || !strcmp(nm, "right_up")) {
+        if (k != 2) goto badarg;
+        snprintf(s, sizeof s, "rclick@%g;%g", v[0], v[1]);
+        mcEmit(c, c->t, nm[strlen(nm) - 1] == 'n', s);
+        return 0;
+    }
     if (!strcmp(nm, "mouseDown") || !strcmp(nm, "mouse_down")) {
         if (k != 2) goto badarg;
         snprintf(s, sizeof s, "click@%g;%g", v[0], v[1]);
@@ -294,6 +310,10 @@ static char *recToCode(double t0, double t1, int k) {
                 double x = 0, y = 0;
                 sscanf(key + 6, "%lf;%lf", &x, &y);
                 snprintf(line, sizeof line, "%s(%.0f, %.0f);", down ? "mouseDown" : "mouseUp", x, y);
+            } else if (!strncmp(key, "rclick@", 7)) {
+                double x = 0, y = 0;
+                sscanf(key + 7, "%lf;%lf", &x, &y);
+                snprintf(line, sizeof line, "%s(%.0f, %.0f);", down ? "rightDown" : "rightUp", x, y);
             } else if (!strncmp(key, "wheel@", 6)) snprintf(line, sizeof line, "wheel(%s);", key + 6);
             else if (!strncmp(key, "text@", 5)) snprintf(line, sizeof line, "text(\"%s\");", key + 5);
             else snprintf(line, sizeof line, "%s(\"%s\");", down ? "keyDown" : "keyUp", key);

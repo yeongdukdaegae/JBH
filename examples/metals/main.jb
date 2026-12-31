@@ -10,7 +10,7 @@ Use pinchzoom call pch;   // lib/pinchzoom.jbl — 두 손가락 · 휠 확대
 // 빈 곳 끌기 = 돌려 보기 · Space = 불꽃 · 방향키 = 렌즈 옮기기 (Shift + ↑ ↓ = 앞뒤) · R = 처음대로
 
 func float px(int i){ returnVal(-1.05 + (i % 4) * 0.7); }
-func float pz(int i){ returnVal(-0.35 + (i / 4) * 0.7); }
+func float pz(int i){ returnVal(-0.35 + floor(i / 4) * 0.7); }
 
 run{
     oje.setDisplay();

@@ -29,6 +29,7 @@ char JB_CATCH_MSG[1024];
 const char *JB_CATCH_FILE;
 int JB_CATCH_LINE;
 static int TRY;
+static int TRYB; /* jbw_try_body 안 */
 typedef struct Co Co;
 static Co *CUR;
 static int co_has_catch(void);
@@ -46,13 +47,13 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
         JB_CATCH_LINE = line;
         jbw_throw(4);
     }
-    if (co_has_catch()) {
+    if (TRYB || co_has_catch()) {
         va_start(ap, fmt);
         vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap);
         va_end(ap);
         JB_CATCH_FILE = file;
         JB_CATCH_LINE = line;
-        jbw_throw(1);
+        jbw_throw(TRYB ? 5 : 1);
     }
     fflush(stdout);
     char msg[4096];
@@ -68,6 +69,22 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
 }
 
 int jb_try_parse(const char *path, int isLib, NodeList *out) { return jbw_try_parse(path, isLib, out); }
+
+/* 값을 돌려주는 함수 안의 try { }: JS 의 try 안에서 바로 돌림 (이 안에서는 멈추지 않음) */
+WIMPORT("try_body") int jbw_try_body(void *s, void *env, int *r);
+int rt_try_body(Node *s, struct Env *env);
+
+WEXPORT("jbw_try_body_impl") int jbw_try_body_impl(void *s, void *env) {
+    int n = TRYB++, r = rt_try_body(s, env);
+    TRYB = n;
+    return r;
+}
+
+int jbw_try_sync(Node *s, struct Env *env, int *r) {
+    int n = TRYB, ok = jbw_try_body(s, env, r);
+    TRYB = n;
+    return ok;
+}
 
 WEXPORT("jbw_try_parse_impl") void jbw_try_parse_impl(const char *path, int isLib, NodeList *out) {
     TRY++;
@@ -230,6 +247,8 @@ static void co_wait(double ms, volatile long *ctr) {
     WAITQ = me;
     co_switch();
 }
+
+void co_wait_ctr(volatile long *ctr) { co_wait(-1, ctr); }
 
 void rt_wait_tick(void) { co_wait(20, &tickNo); }
 

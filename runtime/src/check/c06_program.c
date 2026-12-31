@@ -156,7 +156,7 @@ static void walkCalls(NodeList *l, void (*fn)(Node *, void *), void *ud) {
     for (int i = 0; i < l->n; i++) {
         Node *s = l->v[i];
         if (s->k == N_CALL) fn(s, ud);
-        else if (s->k == N_RUN || s->k == N_LOOP || (s->k == N_FUNC && s->atStart)) walkCalls(&s->body, fn, ud);
+        else if (s->k == N_RUN || s->k == N_LOOP || s->k == N_FUNC) walkCalls(&s->body, fn, ud);
         else if (s->k == N_IF) {
             walkCalls(&s->then, fn, ud);
             walkCalls(&s->els, fn, ud);

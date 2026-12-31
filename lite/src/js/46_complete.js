@@ -8,6 +8,8 @@ const STMT_SNIPS = [
   ['loop', 'loop [$0]{\n    \n}', '조건이 참인 동안 반복'],
   ['loop{}', 'loop{\n    $0\n}', '무한 반복 (break 로 탈출)'],
   ['loop for', 'loop [for ($0)]{\n    \n}', '정해진 횟수만큼 반복'],
+  ['try', 'try {\n    $0\n} catch (e) {\n    \n}', '오류를 잡아 계속하기'],
+  ['catch', 'catch (e) {\n    $0\n}', '오류가 났을 때'],
   ['var', 'var $0', '변수 선언', 1],
 ];
 const TOP_SNIPS = {

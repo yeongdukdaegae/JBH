@@ -48,6 +48,14 @@ function parse(toks, file, kind) {
     p++;
   }
   function ident(what) {
+    // 같은 줄에 예약어를 이름으로 적음 (int to = 3; 등)
+    if (
+      (T().t === 'kw' || T().t === 'type') &&
+      p > 0 &&
+      toks[p - 1].line === T().line &&
+      !(toks[p + 1].t === 'id' && T().t === 'type')
+    )
+      throw E(`'${T().raw || T().v}' 은(는) 예약어라 이름으로 쓸 수 없습니다 — 다른 이름을 쓰세요`);
     if (T().t !== 'id') throw E(`${what}이(가) 필요합니다 (현재: ${desc(T())})`, missLine());
     return toks[p++];
   }
@@ -132,6 +140,10 @@ function parse(toks, file, kind) {
           if (comp) parts.push(comp);
           else if (key) parts.push(N('objprop', t.line, { id: oid, prop: on, key }));
           else if (ovar) parts.push(N('objvar', t.line, { id: oid, name: on }));
+          else if (seg.length === 3 && seg[2] === 'length')
+            parts.push(
+              N('field', t.line, { base: N('member', t.line, { lib: seg[0], name: seg[1] }), name: 'length' }),
+            );
           else if (seg.length === 2) parts.push(N('member', t.line, { lib: seg[0], name: seg[1] }));
           else parts.push(N('id', t.line, { name: seg[0] }));
           i += m[0].length;
@@ -283,6 +295,8 @@ function parse(toks, file, kind) {
     while (isOp('.') && toks[p + 1].t === 'id') {
       p++;
       const f = ident('필드 이름');
+      if (isOp('(') && ['add', 'insert', 'remove', 'clear', 'find'].includes(f.v))
+        return N('call', f.line, { lib: null, name: f.v, of: x, args: args() }); // zz.items.find(5) · hero.bag.add(2);
       if (isOp('('))
         throw E(
           `'.${f.v}' 다음에 ( ) 를 쓸 수 없습니다 — 타입의 필드는 값이고, 함수는 ${f.v}(값) 처럼 부릅니다`,
@@ -298,6 +312,29 @@ function parse(toks, file, kind) {
       t.v = t.raw;
     }
   } // (0.10.1) 식 · 문장 머리에는 형식이 오지 않음 → double = 이름 (parse.c 와 같음)
+  // 값 자리의 조건: [p] or [q] · ([p] and [q]) or [r] — 짝이 되는 괄호 뒤에 잇는 말이 오면 조건 (parse.c 의 condVal 과 같음)
+  function condVal() {
+    const op = (t, ...v) => !!t && t.t === 'op' && v.includes(t.v);
+    const n1 = toks[p + 1];
+    if (isOp('(') && !op(n1, '[') && !(n1.t === 'id' && n1.v === 'not')) return false;
+    let k = p,
+      d = 0;
+    for (; ; k++) {
+      const t = toks[k];
+      if (!t || t.t === 'eof') return false;
+      if (op(t, '[', '(', '{')) d++;
+      else if (op(t, ']', ')', '}') && --d === 0) break;
+    }
+    const w = toks[k + 1],
+      n = toks[k + 2];
+    if (!w || !n) return false;
+    if (
+      !(w.t === 'id' && ['and', 'or', 'xor', 'nand', 'nor'].includes(w.v)) &&
+      !(op(w, '&&', '||') && isOp('['))
+    )
+      return false;
+    return op(n, '[', '(') || (n.t === 'id' && n.v === 'not');
+  }
   function primary() {
     const t = T();
     if (
@@ -324,7 +361,9 @@ function parse(toks, file, kind) {
       p++;
       return N('bool', t.line, { v: t.v === 'true' });
     }
+    if (LW('not') && toks[p + 1].t === 'op' && toks[p + 1].v === '[' && toks[p + 1].line === t.line) return condOr();
     if (t.t === 'op' && t.v === '(') {
+      if (condVal()) return condOr();
       p++;
       const e = expr();
       opx(')');
@@ -332,6 +371,7 @@ function parse(toks, file, kind) {
     }
     if (isFnTy()) return lambdaExpr(); // (0.10.1) 익명 함수
     if (t.t === 'op' && t.v === '[') {
+      if (condVal()) return condOr();
       p++;
       return matLit(t);
     }
@@ -440,6 +480,8 @@ function parse(toks, file, kind) {
           if (pl === 'animeframe') return N('objprop', t.line, { id, prop, key: 'anifr', colLib: t.v }); // mag.obj.id.animeFrame   // col.obj.id.isCollided · collidedObj
           if (pl === 'isbuttonpushed' || pl === 'isbuttonrelease' || pl === 'isbuttonreleased')
             return N('canobj', t.line, { lib: t.v, id, prop, btn: pl === 'isbuttonpushed' ? 'push' : 'rel' }); // 누르는 중 · 뗀 순간
+          const rk = { isbuttonrightclicked: 'click', isbuttonrightpushed: 'push' }[pl] || (/^isbuttonrightreleased?$/.test(pl) && 'rel');
+          if (rk) return N('canobj', t.line, { lib: t.v, id, prop, btn: rk, right: 1 }); // 오른쪽 단추
           if (pl !== 'ismousetouched' && pl !== 'isbuttonclicked')
             throw E(
               `'${t.v}.obj.id.' 다음에는 isMouseTouched 나 IsButtonClicked 를 씁니다 (받은 이름: ${prop})`,
@@ -734,6 +776,21 @@ function parse(toks, file, kind) {
     semi();
     return N('var', t.line, { ty, name: nm.v, init, pub, priv, dims });
   }
+  // try { … } catch { … } · catch (e) { … } — e = 오류 글 (string)
+  function tryStmt() {
+    const t = toks[p++];
+    const body = block();
+    let name = null;
+    if (!LW('catch'))
+      throw E('try { } 다음에는 catch { } 가 필요합니다 (예: try { … } catch (e) { print(e); })', missLine());
+    p++;
+    if (isOp('(')) {
+      p++;
+      name = ident('오류 글을 받을 이름').v;
+      opx(')');
+    }
+    return N('if', t.line, { isTry: true, cond: N('num', t.line, { v: 1 }), then: body, else: block(), name });
+  }
   function ifStmt() {
     const t = toks[p++];
     const c = cond();
@@ -879,6 +936,16 @@ function parse(toks, file, kind) {
       semi();
       return N('dset', t.line, { name: d.a.v, args: d.args });
     }
+    if (
+      t.t === 'type' &&
+      (toks[p + 1].t === 'kw' || toks[p + 1].t === 'type') &&
+      toks[p + 1].line === t.line &&
+      toks[p + 2].t === 'op' &&
+      (toks[p + 2].v === '=' || toks[p + 2].v === ';')
+    )
+      throw E(
+        `'${toks[p + 1].raw || toks[p + 1].v}' 은(는) 예약어라 이름으로 쓸 수 없습니다 — 다른 이름을 쓰세요`,
+      );
     if (t.t === 'type')
       throw E(`변수는 '${t.v} 이름;' · '${t.v} 이름 = 값;' (또는 'var ${t.v} call 이름;') 형태로 만듭니다`);
     if (
@@ -902,6 +969,8 @@ function parse(toks, file, kind) {
     if (t.t === 'id') {
       const n = toks[p + 1],
         start = p;
+      if (n.t === 'op' && n.v === '{' && t.v === 'try') return tryStmt();
+      if (n.t === 'op' && n.v === '{' && t.v === 'catch') throw E('catch 앞에 짝이 되는 try { } 가 없습니다');
       if (n.t === 'op' && n.v === '=') {
         p += 2;
         const e = expr();

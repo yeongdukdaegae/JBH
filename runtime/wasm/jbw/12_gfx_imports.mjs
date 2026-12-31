@@ -177,6 +177,17 @@
       texs[id] = null;
       g3.ti[id] = null;
     },
+    gis(a, b) {
+      // 간접광 셰이더 글 (render/r03h_gi.c) → GLSL 300 es
+      const f = p => cstr(p).replace(/texture2D/g, 'texture').replace('uniform sampler2D', 'uniform highp sampler2D');
+      g3.gg = [f(a), f(b)];
+    },
+    giu(p, w, h, y, n) {
+      if (gl && g3.v2) giUp(p, w, h, y, n);
+    },
+    giv(u, ss) {
+      g3.gi = u ? { u: new Float32Array(memOf().buffer.slice(u, u + 176)), ss } : null;
+    },
     gl3ok() {
       return g3Init() ? 1 : 0;
     },

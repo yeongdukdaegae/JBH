@@ -70,6 +70,8 @@ const KW = new Set([
   'to',
   'for',
   'Type',
+  'try',
+  'catch',
 ]);
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const PCT = /%%|%([\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)?)%/gu;

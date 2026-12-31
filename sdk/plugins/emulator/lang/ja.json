@@ -50,7 +50,7 @@
   "OPEN_PROJECT": "先にプロジェクトを開いてください",
   "MAC_TITLE": "マクロ作成 — Emulator",
   "MAC_INTRO": "マクロはこのプロジェクトに5個まで (プロジェクトフォルダの外 · 通し番号で) · 押すと実行 · もう一度押すと停止 · 入力コマンドのみ",
-  "MAC_HELP": "記録: Alt+R 開始 · Alt+Space 一時停止の切り替え · Alt+R 終了\r\n\r\nコマンド (JB · Python 形式)\r\n\r\nkey(\"space\")  押して離す\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面単位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (インデント)\r\n\r\nコメント // · #  ·  末尾の ; はどちらでも\r\nほかのコマンドは使えません",
+  "MAC_HELP": "記録: Alt+R 開始 · Alt+Space 一時停止の切り替え · Alt+R 終了\r\n\r\nコマンド (JB · Python 形式)\r\n\r\nkey(\"space\")  押して離す\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面単位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nrightClick(x, y) · rightDown(x, y) · rightUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (インデント)\r\n\r\nコメント // · #  ·  末尾の ; はどちらでも\r\nほかのコマンドは使えません",
   "BTN_SAVE": "保存",
   "BTN_RESHOOT": "撮り直す",
   "BTN_PTSAVE": "地点を保存",

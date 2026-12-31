@@ -381,6 +381,8 @@ struct Node {
     int chkDims[2];
     int hasChkDims; /* 리스트 항목(any) 실행 확인 */
     int anyInt, anyBase, anyMat, isList;
+    int idv; /* 정수끼리의 나눗셈 — 결과는 소수 · 0 으로 나누면 오류 */
+    int isTry; /* N_IF: try { } catch { } — name = 오류 글을 받을 이름 (없으면 NULL) */
     Info *info;
     /* 식 */
     double num;
@@ -394,7 +396,7 @@ struct Node {
     int key; /* objprop / canobj 속성 */
     int keepK, keepI; /* objkeep : 속성(K_POS·K_SCALE·K_VEL) · 성분 0/1 */
     const char *colLib;
-    int btn; /* objprop colLib · canobj btn (0 · 'c' click · 'p' push · 'r' rel) */
+    int btn; /* objprop colLib · canobj btn (0 · 'c' click · 'p' push · 'r' rel · 대문자 = 오른쪽 단추) */
     /* objprop collidedObjId.2 · collidedPointX.1 … 의 번호 (0 = 없음 = 가운데에 가장 가까운 것) */
     int hitK;
     int op;
@@ -539,6 +541,7 @@ typedef struct {
     int nlibs;
     int oje; /* obJector 를 쓰는 프로그램 (3D · 2D 는 UI 로만) */
     int pad; /* 게임패드 명령을 씀 (pad.c) */
+    int rmb; /* 우클릭 값을 씀 (Emulator 탭에서 우클릭을 게임으로) */
     int gl; /* GLManager glm.setGL; — 3D 를 GPU 로 */
     Module **tasks;
     int ntasks;

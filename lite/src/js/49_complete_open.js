@@ -206,6 +206,9 @@ function acCompute() {
           'IsButtonRelease',
           `Canvas · 버튼 ${cm[2]} 에서 누른 것을 뗀 순간 1 (한 번만)`,
         ),
+        AC_I('IsButtonRightClicked', 'var', 'bit', 'IsButtonRightClicked', `Canvas · 버튼 ${cm[2]} 을(를) 우클릭하면 1 (한 번만)`),
+        AC_I('IsButtonRightPushed', 'var', 'bit', 'IsButtonRightPushed', `Canvas · 버튼 ${cm[2]} 을(를) 오른쪽 단추로 누르고 있는 동안 1`),
+        AC_I('IsButtonRightRelease', 'var', 'bit', 'IsButtonRightRelease', `Canvas · 버튼 ${cm[2]} 에서 오른쪽 단추를 뗀 순간 1 (한 번만)`),
       ],
       true,
     );

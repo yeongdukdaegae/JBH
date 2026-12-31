@@ -4,7 +4,8 @@
 /* ================= 색칠 (주석 · 문자열 · 키워드 · 형식 · 숫자) ================= */
 static const wchar_t *KW[] = {L"Use",  L"use",   L"Lib", L"call",   L"var",  L"public", L"private", L"if",  L"else",
                               L"loop", L"while", L"run", L"func",   L"true", L"false",  L"as",      L"obj", L"cam",
-                              L"spk",  L"to",    L"for", L"parent", L"id",   L"Type",   NULL};
+                              L"spk",  L"to",    L"for", L"parent", L"id",   L"Type",
+                              L"try",  L"catch", NULL};
 static const wchar_t *TY[] = {L"int",    L"float", L"double",   L"string", L"bit",
                               L"matrix", L"list",  L"compound", L"data",   NULL};
 

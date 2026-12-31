@@ -238,6 +238,19 @@ static Value gfxValue0(Node *e, Env *env);
         PIPT_on = po0; \
     } while (0)
 #endif
+/* try { }: 오류로 건너뛰면 끼워 둔 장면을 그 자리의 것으로 (wasm — 네이티브는 PIP_WRAP 이 되돌림) */
+void gfx_pip_mark(int m[3]) {
+    m[0] = nPIPK;
+    m[1] = PIPT_i;
+    m[2] = PIPT_on;
+}
+
+void gfx_pip_back(const int m[3]) {
+    while (nPIPK > m[0]) pipLeaveI(&PIPK[--nPIPK]);
+    PIPT_i = m[1];
+    PIPT_on = m[2];
+}
+
 int gfx_call(Node *c, Env *env) {
     int i = pipNeed(env);
     if (i < 0) return gfxCall0(c, env);

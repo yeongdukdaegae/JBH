@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.13 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.14 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.13 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.14 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -275,8 +275,9 @@ run belongObj("coin") isCloned {
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.13 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.14 · 전부는 패치노트)
 
+- **0.10.14**: 오류 잡기 `try { … } catch (e) { … }` (저장 실패 등 · `e` = 오류 글) · 나누기는 언제나 소수 `9 / 2` = 4.5, `int k = 9 / 2;` 만 4 (몫 = `floor(9 / 2)`) · 조건을 값으로 `hit([p] or [q]);` `var bit call z = [a] and not [b];` · 라이브러리의 리스트 `zz.items.length` · `zz.items.find(값)` · `oje.setObjColor("box", "#색")` 은 큐브의 모든 면 · 간접광 `opx.setIndirect(1);` (튄 빛이 둘레를 그 색으로 물들임 · 0 = 끔 · 하늘빛은 트인 곳으로만 들어와 막힌 방은 어두워지므로 창 · 전등 (`opx.setLight`) 을 둠) · 우클릭 `can.ScreenRightClicked` · `can.obj.id.IsButtonRightClicked`
 - **0.10.13**: 함수처럼 부르는 run `run call hit loadedAtStart { … }` — 그 파일을 `jaw.setup` 하지 않아도 켜질 때 불러와 둠 · 어느 파일에서나 `hit();` 또는 `jaw.runLoaded("hit");` · 끝날 때까지 기다림 · 매개변수 · 반환값 없음 (`var public` 으로 주고받음) · 이름은 프로젝트에서 하나 · 안개 속 레이저 `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (방향 자리에 오브젝트 id = 겨눔 · 유리 (setRealTransp) 에서 꺾임 · 무지개 · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · 레이저의 넓은 빛 = `opx.setLaser(…, 굵기, [가로, 세로]);` (도) · 물속 빛기둥 `opx.setWaterRay(1);` (카메라가 물속 · GPU 그리기 · HTML) · 슬라이더 `can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, "#4aa3ff");` 값 `can.slider.id.value` · `held` · `done` · 1인칭 마우스 `can.lockMouse(true);` 와 `can.MoveX` · `can.MoveY` · `can.MouseLocked` · 파일 없이 음 연주 `moz.playNote("스피커", 1, 4, 1, 0.5, 0.7);` · 내 소리를 악기로 `moz.setAsVInst("파일", 옥타브, 음, 번호);` (번호 15 ~ 999, 옥타브 · 음 = 녹음된 높이) · `project.jbs` 의 `hide_directory = 0` = 만든 프로그램의 오류에 파일 이름을 보임 (기본은 숨김)
 - **0.10.12**: 둘째 ~ 넷째 게임패드의 값 `jaw.pad2.LX` · `jaw.pad3.on` … · 둘째 패드 진동 `jaw.padRumble(0.6, 2) for 200;` · 콘솔용 빌드 `jdh build deck` (스팀 덱) · `jdh build switch` (스위치 홈브루) · `jdh build port --console switch|xbox|ps` (정식 이식용 소스 묶음)
 - **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.

@@ -89,7 +89,7 @@ double evn(Node *e, Env *env) {
     }
     Value v = ev(e, env);
     double r = v.k == V_NUM ? v.u.n : (v_free(&v), NAN);
-    return r;
+    return e->chk == TY_INT && e->k == N_BIN ? trunc(r) : r;
 }
 
 char *evs(Node *e, Env *env) {
@@ -291,11 +291,8 @@ static double binNum(Node *e, double x, double y) {
         case '-': return isI ? i32(x - y) : x - y;
         case '*': return isI ? (double)(int32_t)((uint32_t)i32(x) * (uint32_t)i32(y)) : x * y;
         case '/':
-            if (isI) {
-                if (y == 0) RT(e, "0으로 나눌 수 없습니다");
-                return i32(trunc(x / y));
-            }
-            return x / y;
+            if ((isI || e->idv) && y == 0) RT(e, "0으로 나눌 수 없습니다");
+            return isI ? i32(trunc(x / y)) : x / y;
         case '%':
             if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다");
             return fmod(x, y);
@@ -811,10 +808,8 @@ Value ev(Node *e, Env *env) {
                 case '-': r = v_num(isI ? i32(x - y) : x - y); break;
                 case '*': r = v_num(isI ? (double)(int32_t)((uint32_t)i32(x) * (uint32_t)i32(y)) : x * y); break;
                 case '/':
-                    if (isI) {
-                        if (y == 0) RT(e, "0으로 나눌 수 없습니다");
-                        r = v_num(i32(trunc(x / y)));
-                    } else r = v_num(x / y);
+                    if ((isI || e->idv) && y == 0) RT(e, "0으로 나눌 수 없습니다");
+                    r = v_num(isI ? i32(trunc(x / y)) : x / y);
                     break;
                 case '%':
                     if (y == 0) RT(e, "0으로 나눈 나머지는 구할 수 없습니다");

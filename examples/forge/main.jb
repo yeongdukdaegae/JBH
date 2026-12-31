@@ -78,7 +78,7 @@ run{
     var int call j = 0;
     loop [for (9)]{
         var string call cn = "coal" + j;
-        oje.setShape([-1.52 + (j % 3) * 0.22, 0.75, -0.38 + (j / 3) * 0.18], [0.12, 0.08, 0.12], cn, "icosphere", 1, "#ff5a10");
+        oje.setShape([-1.52 + (j % 3) * 0.22, 0.75, -0.38 + floor(j / 3) * 0.18], [0.12, 0.08, 0.12], cn, "icosphere", 1, "#ff5a10");
         opx.setObjGlow(cn, -0.2, true);
         j = j + 1;
     }

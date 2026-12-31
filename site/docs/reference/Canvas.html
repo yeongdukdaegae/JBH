@@ -32,16 +32,16 @@
     </nav>
   </div>
 </header>
-<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.13</span></div></nav>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.14</span></div></nav>
 <div class="page">
   <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#values-read-only-names-follow-your-alias">Values (read-only; names follow your alias)</a><a href="#input-boxes-receiving-typed-text">Input boxes (receiving typed text)</a><a href="#sliders">Sliders</a><a href="#video-0-10-10">Video (0.10.10)</a><a href="#scenes">Scenes</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html" aria-current="page">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="mozzarella.html">mozzarella</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
   <main>
     <div class="top">
-      <div class="kicker">Library reference · JawBreaker 0.10.13</div>
+      <div class="kicker">Library reference · JawBreaker 0.10.14</div>
       <h1><code>Canvas</code></h1>
       <p class="lede">built-in sub-library of DisPlayer · input · scenes (read-only reference)</p>
     </div>
-<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.13. <a href="./">All libraries</a></p>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.14. <a href="./">All libraries</a></p>
 <pre class="code"><code>It depends on DisPlayer: the same file needs <span class="k">Use</span> <span class="a">DisPlayer</span>.</code></pre>
 <h2 id="use">Use</h2>
 <pre class="code"><code>  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
@@ -51,6 +51,9 @@
                                · mouse · touch · pen · <span class="k">not</span> the ✕ bar at the top
                                · even a quick tap stays <span class="n">1</span> <span class="k">for</span> at least <span class="n">1</span> frame (checking every frame won&#x27;t miss it)
                                · <span class="n">0</span> while the display is closed
+  <span class="a">can</span>.<span class="f">ScreenRightClicked</span>       <span class="n">1</span> while the screen is pressed with the right mouse button, otherwise <span class="n">0</span>  (<span class="t">bit</span>) — right click · same rules <span class="k">as</span> ScreenClicked
+                               · the two never mix (the left button only sets ScreenClicked) · position: <span class="a">can</span>.<span class="f">MouseX</span> · MouseY · always <span class="n">0</span> on touch screens
+                               · Emulator tab: while a game that uses right click is running, right clicks go <span class="k">to</span> the game (pause first, then right-click <span class="k">to</span> edit)
   <span class="a">can</span>.<span class="f">MouseX</span> · <span class="a">can</span>.<span class="f">MouseY</span>      mouse (touch) position (<span class="t">float</span>) — same coordinates <span class="k">as</span> objects
   <span class="a">can</span>.<span class="f">Wheel</span>                    mouse wheel · touchpad running total (<span class="t">float</span>) — one notch up = +<span class="n">1</span> · down = -<span class="n">1</span> (touchpads give fractions)
                                · touchpad two-finger pinch counts too (spread = + · about <span class="n">1.25</span>× = <span class="n">1</span> notch) · zoom with the change since the last frame
@@ -79,6 +82,9 @@
                                · even a very short press is <span class="n">1</span> <span class="k">for</span> at least <span class="n">1</span> frame · <span class="a">e</span>.<span class="f">g</span>. <span class="k">run</span> while held  <span class="k">loop</span>{ <span class="k">if</span> [<span class="a">can</span>.<span class="f">obj</span>.<span class="f">run</span>.<span class="f">IsButtonPushed</span>]{ … } <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>); }
   <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">IsButtonRelease</span>   <span class="n">1</span> the moment a press on the button is let go (<span class="t">bit</span>) — released anywhere · once (reading resets it) · older than <span class="n">0.5</span> s doesn&#x27;t count
                                · IsButtonReleased works too · in a bound file, <span class="a">can</span>.<span class="f">obj</span>.<span class="f">IsButtonPushed</span> without an <span class="k">id</span> = itself
+  <span class="a">can</span>.<span class="f">obj</span>.<span class="f">id</span>.<span class="f">IsButtonRightClicked</span> · IsButtonRightPushed · IsButtonRightRelease
+                               the three above with the right mouse button — right-clicked · held · let go  (<span class="t">bit</span>)
+                               · <span class="a">e</span>.<span class="f">g</span>. <span class="a">can</span>.<span class="f">setasButton</span>(<span class="s">&quot;slot&quot;</span>);  <span class="k">loop</span>{ <span class="k">if</span> [<span class="a">can</span>.<span class="f">obj</span>.<span class="f">slot</span>.<span class="f">IsButtonRightClicked</span>]{ print(<span class="s">&quot;menu&quot;</span>); } <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>); }
   <span class="a">can</span>.<span class="f">bindInput</span>(<span class="s">&quot;button id&quot;</span>) <span class="k">to</span> (<span class="s">&quot;key&quot;</span>);
                                while that button is held, the key counts <span class="k">as</span> pressed — <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;key&quot;</span>) is <span class="n">1</span>
                                · makes it a button <span class="k">if</span> it isn&#x27;t one · one key per button (calling again replaces it · <span class="k">to</span> (<span class="s">&quot;&quot;</span>) unbinds)

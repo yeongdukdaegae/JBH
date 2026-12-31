@@ -252,19 +252,24 @@ static int cfnRegen(const char *pd, const char *gen, const char *mainArg) {
  *     해석하므로 안전) · 돌려줌 = cfn.c (없으면 NULL) */
 static int cmdBuildExe(const char *proj, const char *outPath, int console, const char *keepBase);
 
+/* 이 PC 에서 도는 대상 (jdh run · check · --cgen) */
+static int thisTarget(void) {
+#ifdef _WIN32
+    return TG_WIN;
+#elif defined(__APPLE__) && defined(__aarch64__)
+    return TG_MAC_ARM64;
+#elif defined(__APPLE__)
+    return TG_MAC_X64;
+#elif defined(__aarch64__)
+    return TG_LINUX_ARM64;
+#else
+    return TG_LINUX_X64;
+#endif
+}
+
 static char *cfnPrep(const char *pd) {
     int sv = TARGET;
-#ifdef _WIN32
-    TARGET = TG_WIN;
-#elif defined(__APPLE__) && defined(__aarch64__)
-    TARGET = TG_MAC_ARM64;
-#elif defined(__APPLE__)
-    TARGET = TG_MAC_X64;
-#elif defined(__aarch64__)
-    TARGET = TG_LINUX_ARM64;
-#else
-    TARGET = TG_LINUX_X64;
-#endif
+    TARGET = thisTarget();
     if (sv != TARGET) printf("  다른 OS 대상 — 이 PC 용 실행기로 먼저 컴파일한 뒤 대상용으로 만듭니다\n");
     char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd);
     mkdirs(rd);

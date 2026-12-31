@@ -290,6 +290,7 @@ void rt_co_entry(void (*fn)(void *), void *ud) {
     else if (fn == debugThread) debugThread(ud);
     else if (fn == setupThread) setupThread(ud);
     else if (fn == mainTask) mainTask(ud);
+    else if (fn == tryBody) tryBody(ud);
     else if (!gfx_co_entry(fn, ud)) {
         fprintf(stderr, "✖ 알 수 없는 실행 시작 함수 (wasm)\n");
         fn(ud);

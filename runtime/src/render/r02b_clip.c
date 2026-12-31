@@ -489,8 +489,10 @@ static unsigned long long OLM = ~0ull, OPM = ~0ull;
 #define PXN 16
 
 /* 빛 그림자 (setLightShadow) 는 화소마다 셈하는 빛에만 걸리므로 같이 켬 */
+static int GION; /* 간접광 (r03h) — 화소마다 셈한 빛 위에 얹음 */
+
 static int PXON(void) {
     static int off = -1;
     if (off < 0) off = getenv("JDH_NOPIXEL") != NULL;
-    return (OPX_PX || OPX_LSH) && OPX_SHADER && GLON && !OPX_RT && !off;
+    return (OPX_PX || OPX_LSH || GION) && OPX_SHADER && GLON && !OPX_RT && !off;
 }

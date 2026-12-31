@@ -165,7 +165,7 @@ function check(mod, prog) {
     );
   };
   const promoteF = e => {
-    if (!e || e.ty !== 'int') return;
+    if (!e || !(e.ty === 'int' || (e.ty === 'float' && e.anyInt))) return;
     if (e.k === 'bin' && '+-*/%'.includes(e.op) && e.op.length === 1) {
       e.ty = 'float';
       promoteF(e.l);
@@ -175,14 +175,30 @@ function check(mod, prog) {
       promoteF(e.e);
     }
   }; // (0.10.2) float 자리의 정수 계산은 소수로 — 64 / 128 = 0.5
+  // 정수끼리 나눈 값 (n / 2 = 4.5) 이 들어간 계산을 int 자리에: 소수 아래를 버림 — 안쪽 나눗셈은 소수 그대로
+  const hasDiv = e =>
+    !!e &&
+    (e.k === 'bin'
+      ? !!e.idv || hasDiv(e.l) || hasDiv(e.r)
+      : e.k === 'un'
+        ? hasDiv(e.e)
+        : e.k === 'call' && !!e.math && e.args.some(hasDiv));
+  const toInt = e => {
+    if (!e || e.ty !== 'float' || !hasDiv(e)) return;
+    if ((e.k === 'bin' && '+-*/%'.includes(e.op)) || (e.k === 'un' && e.op === '-') || (e.k === 'call' && e.math))
+      e.trunc = true;
+  };
   const fit = (e, t, to) => {
-    if (to === 'float' && t === 'int') promoteF(e);
+    if (to === 'float' && (t === 'int' || t === 'float')) promoteF(e);
     if (t === 'any') {
       if (to === 'matrix') return false;
       e.chk = to;
       return true;
     }
-    if (to === 'int' && t === 'float' && e && e.anyInt) return true;
+    if (to === 'int' && t === 'float' && e && e.anyInt) {
+      toInt(e);
+      return true;
+    }
     return assignable(to, t);
   }; // 리스트 항목으로 계산한 값(l[1] - 1)은 int 에도 넣을 수 있음   // list · compound 도 실행할 때 확인
   let curFn = null; // 지금 검사 중인 함수 (return(값) 용)
@@ -193,6 +209,29 @@ function check(mod, prog) {
     const i = look(n, sc);
     return i && isL(i.ty) ? i : null;
   };
+  // 리스트 명령의 값 검사 (add · insert · remove · clear)
+  function listCall(c, lty, sc) {
+    const ps = hget({ add: ['v'], insert: ['i', 'v'], remove: ['i'], clear: [] }, c.name);
+    if (!ps) throw E(`리스트 명령어는 add, insert, remove, clear 입니다 (값: find, length) — 받은 이름: ${c.name}`, c);
+    if (c.args.length !== ps.length)
+      throw E(`'${c.name}' 은(는) 값 ${ps.length}개가 필요합니다 (받은 값: ${c.args.length}개)`, c);
+    c.args.forEach((a, i) => {
+      if (ps[i] === 'v' && lty === 'compound') compMark(a, sc); // party.add(["피카츄", 35]);
+      const t = ex(a, sc);
+      if (ps[i] === 'v') itemOk(a, t, lty === 'compound');
+      else if (t === 'any') a.chk = 'int';
+      else if (t === 'float' && a.anyInt) toInt(a);
+      else if (t !== 'int' && t !== 'bit') throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(t, a)})`, a);
+    });
+    c.target = { mod: '@list', name: c.name };
+  }
+  // zz.items.find(값) · hero.bag.add(값): 앞의 식 (n.of) 이 리스트인지 → 그 형식
+  function listExpr(n, sc) {
+    const t = ex(n.of, sc);
+    if (!isL(t) || (n.of.k !== 'member' && n.of.k !== 'field'))
+      throw E(`'.${n.name}(...)' 은(는) 리스트 · compound 에만 씁니다 (받은 형식: ${tyTxt(t, n.of)})`, n);
+    return t;
+  }
   const lnode = (name, info, line) => ({ k: 'id', name, info, line, file: mod.file, ty: info.ty });
   // 식 안에서 부르는 사용자 함수 (lib.함수(...) · 라이브러리 안에서는 함수(...))
   // .jb 의 func — 이 파일 → jaw.extends 부모 → … 차례로 (내 것이 먼저)
@@ -394,7 +433,10 @@ function check(mod, prog) {
       a.chk = 'int';
       return;
     }
-    if (t === 'int' || t === 'bit' || (t === 'float' && a.anyInt)) return;
+    if (t === 'int' || t === 'bit' || (t === 'float' && a.anyInt)) {
+      toInt(a);
+      return;
+    }
     throw E(`'${nm}' 의 ${i + 1}번째 값은 바이트 번호 (int) 입니다 (받은 형식: ${tyTxt(t, a)})`, a);
   };
   const itemOk = (a, t, comp) => {
@@ -433,7 +475,7 @@ function check(mod, prog) {
         x.chk = 'int';
         return;
       }
-      if (t === 'float' && x.anyInt) return; // selectedBox[1] - 1 처럼 리스트 항목으로 계산한 번호
+      if (t === 'float' && x.anyInt) return toInt(x); // selectedBox[1] - 1 처럼 리스트 항목으로 계산한 번호
       if (t !== 'int' && t !== 'bit') throw E(`행렬의 ${w} 번호는 int 여야 합니다 (받은 형식: ${t})`, x);
       if (n && x.k === 'num' && (x.v < 1 || x.v > n))
         throw E(`행렬의 ${w} 번호 ${x.v} 이(가) 범위(1~${n})를 벗어났습니다`, x);
@@ -542,7 +584,8 @@ function check(mod, prog) {
           } // c["이름"] — [이름, 값] 짝
           if (it === 'string') throw E('이름으로 꺼내기 ("이름") 는 compound 에만 씁니다 — list 는 [번호]', e.i);
           if (it === 'any') e.i.chk = 'int';
-          else if (it !== 'int' && it !== 'bit' && !(it === 'float' && e.i.anyInt))
+          else if (it === 'float' && e.i.anyInt) toInt(e.i);
+          else if (it !== 'int' && it !== 'bit')
             throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(it, e.i)})`, e.i);
           return (e.ty = 'any');
         }
@@ -821,6 +864,18 @@ function check(mod, prog) {
             `'.${e.name}' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.${e.name} 를 씁니다`,
             e,
           );
+        if (isL(t) && (e.base.k === 'member' || e.base.k === 'field')) {
+          // zz.items.length · hero.bag.length
+          if (e.name !== 'length')
+            throw E(
+              `리스트에서 읽을 수 있는 값은 .length (항목 개수) 와 .find(값) 입니다 (받은 값: .${e.name})`,
+              e,
+            );
+          e.k = 'member';
+          e.lnode = e.base;
+          delete e.base;
+          return (e.ty = 'int');
+        }
         if (!isRec(t))
           throw E(`'.${e.name}' 은(는) Type 으로 만든 값의 필드에만 씁니다 (받은 형식: ${tyTxt(t, e.base)})`, e);
         const R = RECS.get(t),
@@ -878,6 +933,22 @@ function check(mod, prog) {
             else if (!fit(a, t, f.ty)) throw E(`${w} 은(는) ${f.ty} 형식입니다 (받은 형식: ${tyTxt(t, a)})`, a);
           });
           return (e.ty = e.name);
+        }
+        if (e.of) {
+          // zz.items.find(값)
+          const lt = listExpr(e, sc);
+          if (e.name !== 'find')
+            throw E(
+              `'.${e.name}(...)' 은(는) 값을 돌려주지 않습니다 — 식 안에서는 .find(값) 과 .length 를 씁니다`,
+              e,
+            );
+          if (e.args.length !== 1) throw E(`'find' 은(는) 값 1개가 필요합니다 (받은 값: ${e.args.length}개)`, e);
+          const ft = ex(e.args[0], sc);
+          if (ft !== 'any') itemOk(e.args[0], ft, lt === 'compound');
+          e.lnode = e.of;
+          e.of = null;
+          e.lfind = true;
+          return (e.ty = 'int');
         }
         const fm = hget(MATH, e.name);
         const li = e.lib !== null ? listOf(e.lib, sc) : null;
@@ -1132,12 +1203,15 @@ function check(mod, prog) {
         if (fm && (e.lib === null || hget(mod.uses, e.lib) === 'jawbreaker') && !(e.lib === null && uf)) {
           if (e.args.length !== fm.n)
             throw E(`'${e.name}' 은(는) 값 ${fm.n}개가 필요합니다 (받은 값: ${e.args.length}개)`, e);
+          let anyA = false;
           const ts = e.args.map(a => {
             const t = ex(a, sc);
             if (!isNumA(a, t)) throw E(`'${e.name}' 에는 숫자만 넣을 수 있습니다 (받은 형식: ${tyTxt(t, a)})`, a);
+            if (t === 'any') anyA = true;
             return t === 'any' ? 'float' : t;
           });
           e.math = e.name;
+          if (!anyA && e.args.every((a, i) => ts[i] !== 'float' || a.anyInt) && (fm.r === 'same' || fm.r === 'num')) e.anyInt = true;
           if (fm.r === 'same') return (e.ty = ts[0] === 'float' ? 'float' : 'int');
           if (fm.r === 'num') return (e.ty = ts.some(t => t === 'float') ? 'float' : 'int');
           return (e.ty = fm.r);
@@ -1281,7 +1355,13 @@ function check(mod, prog) {
         if (op === '-' || op === '*' || op === '/') {
           if (a === 'string' || b === 'string')
             throw E(`문자열에는 '${op}' 를 쓸 수 없습니다 (문자열 연결은 + 만 가능)`, e);
-          if (intish(e.l, a) && intish(e.r, b)) e.anyInt = true;
+          if (intish(e.l, a) && intish(e.r, b)) {
+            e.anyInt = true;
+            if (op === '/') {
+              e.idv = true; // 정수끼리 나누기: 9 / 2 = 4.5 (0 으로 나누면 오류)
+              return (e.ty = 'float');
+            }
+          }
           return (e.ty = a === 'float' || b === 'float' ? 'float' : 'int');
         }
         if (op === '%') {
@@ -1301,6 +1381,26 @@ function check(mod, prog) {
   }
   function call(c, sc, cs) {
     let params, target;
+    if (c.of) {
+      // hero.bag.add(값);
+      const lt = listExpr(c, sc);
+      if (c.name === 'find')
+        throw E(
+          'find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = hero.bag.find(3);)',
+          c,
+        );
+      if (c.of.k === 'member')
+        throw E(
+          `라이브러리의 리스트는 밖에서 바꿀 수 없습니다 — var public 리스트면 이름만으로 ${c.of.name}.${c.name}(…); 처럼 부르고, 아니면 라이브러리에 바꾸는 함수를 만듭니다`,
+          c,
+        );
+      fieldRoot(c.of);
+      capROroot(c.of);
+      listCall(c, lt, sc);
+      c.lnode = c.of;
+      c.of = null;
+      return;
+    }
     if (
       hget(MATH, c.name) &&
       (c.lib === null || hget(mod.uses, c.lib) === 'jawbreaker') &&
@@ -1434,26 +1534,12 @@ function check(mod, prog) {
       if (li && c.name !== 'find') capRO(c, li); // (0.10.1) 값으로 붙잡은 리스트는 add · insert · remove · clear 못 함
       if (li) {
         // 리스트.add(값) · insert(번호, 값) · remove(번호) · clear()
-        const LM = { add: ['v'], insert: ['i', 'v'], remove: ['i'], clear: [] };
         if (c.name === 'find')
           throw E(
             `${c.lib}.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = ${c.lib}.find(3);)`,
             c,
           );
-        const ps = hget(LM, c.name);
-        if (!ps)
-          throw E(`리스트 명령어는 add, insert, remove, clear 입니다 (값: find, length) — 받은 이름: ${c.name}`, c);
-        if (c.args.length !== ps.length)
-          throw E(`'${c.name}' 은(는) 값 ${ps.length}개가 필요합니다 (받은 값: ${c.args.length}개)`, c);
-        c.args.forEach((a, i) => {
-          if (ps[i] === 'v' && li.ty === 'compound') compMark(a, sc); // party.add(["피카츄", 35]);
-          const t = ex(a, sc);
-          if (ps[i] === 'v') itemOk(a, t, li.ty === 'compound');
-          else if (t === 'any') a.chk = 'int';
-          else if (t !== 'int' && t !== 'bit' && !(t === 'float' && a.anyInt))
-            throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(t, a)})`, a);
-        });
-        c.target = { mod: '@list', name: c.name };
+        listCall(c, li.ty, sc);
         c.lnode = lnode(c.lib, li, c.line);
         return;
       }
@@ -2675,7 +2761,8 @@ function check(mod, prog) {
             s.strKey = true; // c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임
           else if (it === 'string') throw E('이름으로 넣기 ("이름") 는 compound 에만 씁니다 — list 는 [번호]', s.i);
           else if (it === 'any') s.i.chk = 'int';
-          else if (it !== 'int' && it !== 'bit' && !(it === 'float' && s.i.anyInt))
+          else if (it === 'float' && s.i.anyInt) toInt(s.i);
+          else if (it !== 'int' && it !== 'bit')
             throw E(`리스트 번호는 int 여야 합니다 (받은 형식: ${tyTxt(it, s.i)})`, s.i);
           if (bt === 'compound' || bt === 'any') compMark(s.expr, sc); // party[1] = ["라이츄", 60];
           const vt = ex(s.expr, sc);
@@ -2730,6 +2817,14 @@ function check(mod, prog) {
       }
       case 'if': {
         const head = chainHead || s;
+        if (s.isTry) {
+          // try { } catch (e) { } — break() · return() 은 바깥 반복문의 것
+          body(s.then, [...sc, new Map()], cs);
+          const m = new Map();
+          if (s.name !== null) m.set(s.name, { ty: 'string' });
+          body(s.else, [...sc, m, new Map()], cs);
+          return;
+        }
         const t = ex(s.cond, sc);
         if (t === 'any') s.cond.chk = 'float';
         if (t === 'string' || t === 'matrix' || isL(t))

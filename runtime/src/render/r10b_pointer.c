@@ -3,19 +3,20 @@
 
 /* ---------- 입력 ---------- */
 static long fN; /* 프레임 번호 (RT_FRAME 과 같음) */
-static int pDown;
-static long tapF = -9;
+/* 누르기 상태는 단추마다 따로: [0] 왼쪽 · 터치 · 펜 · [1] 오른쪽 */
+static int pDown[2];
+static long tapF[2] = {-9, -9};
 static double mx, my;
 static int mIn;
 static int lkDX, lkDY;
 static float lkFX, lkFY;
-static Click clickLog[32];
-static int nClick;
-static PtrEv ptrLog[256];
-static int nPtr;
+static Click clickLog[2][32];
+static int nClick[2];
+static PtrEv ptrLog[2][256];
+static int nPtr[2];
 static long pSeq;
-static double ptrs[16][3];
-static int nPtrs;
+static double ptrs[2][16][3];
+static int nPtrs[2];
 static double fing[16][3];
 static int nFing; /* 화면에 닿은 손가락 (id · x · y) — 닿은 차례 · can.TouchCount · Touch1X … */
 static double wheelSum; /* can.Wheel — 휠 · 터치패드 두 손가락 누적 (위 / 오므림 반대 = +) */
@@ -34,8 +35,8 @@ static struct {
 } taps[64];
 
 static int nTaps;
-static double downAt[16][4];
-static int nDown; /* id, x, y, f */
+static double downAt[2][16][4]; /* id, x, y, f */
+static int nDown[2];
 
 /* toUnits 의 반대 (UI 단위 → 창 좌표 · k = 단위 하나의 창 픽셀) */
 void rd_units_win(double ux, double uy, double *x, double *y, double *k) {

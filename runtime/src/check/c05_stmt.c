@@ -199,7 +199,8 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
                     s->strKey = 1; /* c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임 */
                 else if (it == TY_STRING) E(s->b, "이름으로 넣기 (\"이름\") 는 compound 에만 씁니다 — list 는 [번호]");
                 else if (it == TY_ANY) s->b->chk = TY_INT;
-                else if (it != TY_INT && it != TY_BIT && !(it == TY_FLOAT && s->b->anyInt))
+                else if (it == TY_FLOAT && s->b->anyInt) toInt(s->b);
+                else if (it != TY_INT && it != TY_BIT)
                     E(s->b, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(it, s->b));
                 if (bt == TY_COMPOUND || bt == TY_ANY) compMark(s->expr, sc, ns);
                 int vt = ex(s->expr, sc, ns);
@@ -306,6 +307,24 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             return;
         }
         case N_IF: {
+            if (s->isTry) { /* 안의 break · continue 는 바깥 것 그대로 */
+                InfoMap **st = jb_alloc(sizeof(InfoMap *) * (ns + 1));
+                memcpy(st, sc, sizeof(InfoMap *) * ns);
+                ex(s->expr, sc, ns);
+                st[ns] = im_new();
+                body(&s->then, st, ns + 1, cs, ncs);
+                st[ns] = im_new();
+                if (s->name) {
+                    Info *i = info_new(s->name, TY_STRING, NULL);
+                    i->kind = VK_LOCAL;
+                    i->mod = M->name;
+                    i->runK = runK;
+                    im_set(st[ns], i);
+                }
+                body(&s->els, st, ns + 1, cs, ncs);
+                free(st);
+                return;
+            }
             Node *head = chainHead ? chainHead : s;
             int t = ex(s->expr, sc, ns);
             if (t == TY_ANY) s->expr->chk = TY_FLOAT;

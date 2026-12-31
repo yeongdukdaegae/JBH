@@ -461,6 +461,16 @@ static double caFrom(Obj *o, int k, int set) { /* 서서히 바꿀 때의 처음
     return h < 0 ? h * 60 + 360 : h * 60;
 }
 
+/* 색 바꾸기 — 3D 모델이면 모든 면도 같이 (면 하나는 "id_번호" 로) */
+static void colPut(Obj *o, const char *hex) {
+    strcpy(o->color, hex);
+    if (o->kind != OK_M3D || !o->m3) return;
+    for (int k = 0; k < o->m3->nf; k++) {
+        Obj *f = obj_get(o->m3->fids[k]);
+        if (f && f->kind == OK_F3D) strcpy(f->color, hex);
+    }
+}
+
 static int tween(Obj *o, int prop, const double *to, int nv, double ms, Env *env, Node *c) {
     rt_need_async(c);
     Tw *prev = twOf(o, prop);
@@ -535,7 +545,11 @@ static void tweenStep(double now) {
         } else if (w->prop >= 10 && w->prop <= 12) {
             if (k >= 1) caTwin(w->o, w->prop - 10, 0);
             caPut(w->o, w->prop - 10, v[0], v[1] > 0);
-        } else rgbHex(v, w->o->color);
+        } else {
+            char hx[8];
+            rgbHex(v, hx);
+            colPut(w->o, hx);
+        }
         w->started = 1;
         if (k >= 1) {
             twEnd(w);

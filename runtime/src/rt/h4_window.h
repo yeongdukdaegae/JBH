@@ -50,10 +50,11 @@ int pad_event(void *ev, int block);
 void pad_begin(void);
 void pad_end(int block);
 int in_key(const char *canon);
-int in_clicked(void);
+/* 아래 b: 0 = 왼쪽 단추 · 터치 · 펜 · 1 = 오른쪽 단추 */
+int in_clicked(int b);
 int in_mouse_in(void);
 void in_mouse(double *x, double *y);
-int in_clicks(Click **out);
+int in_clicks(int b, Click **out);
 
 typedef struct {
     long s;
@@ -62,8 +63,8 @@ typedef struct {
     double x, y, t;
 } PtrEv;
 
-int in_ptrlog(PtrEv **out);
-int in_pointers(double (**xy)[3]); /* [id, x, y] */
+int in_ptrlog(int b, PtrEv **out);
+int in_pointers(int b, double (**xy)[3]); /* [id, x, y] */
 /* can.lockMouse · MouseLocked · MoveX (0) · MoveY (1) */
 int rd_locked(void);
 void rd_lock_mouse(int on);

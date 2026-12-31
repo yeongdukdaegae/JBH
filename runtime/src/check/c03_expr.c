@@ -116,7 +116,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 } /* c["이름"] — [이름, 값] 짝 */
                 if (it == TY_STRING) E(e->b, "이름으로 꺼내기 (\"이름\") 는 compound 에만 씁니다 — list 는 [번호]");
                 if (it == TY_ANY) e->b->chk = TY_INT;
-                else if (it != TY_INT && it != TY_BIT && !(it == TY_FLOAT && e->b->anyInt))
+                else if (it == TY_FLOAT && e->b->anyInt) toInt(e->b);
+                else if (it != TY_INT && it != TY_BIT)
                     E(e->b, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(it, e->b));
                 return e->ty = TY_ANY;
             }
@@ -218,6 +219,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         case N_CANOBJ: {
             const char *al = mod_use(M, e->lib);
             if (!al) aliasErr(e->lib, e);
+            if (e->btn >= 'A' && e->btn <= 'Z') P.rmb = 1;
             if (e->btn == 't') { /* jook.obj.id.isTouched */
                 if (strcmp(al, BOX_ID))
                     E(e, "'%s.obj.….isTouched' 는 jook 라이브러리 값입니다 ('%s' 은(는) %s)", e->lib, e->lib, al);
@@ -404,7 +406,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                     e,
                     "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
                 const char *n = e->name;
-                int t = !strcmp(n, "ScreenClicked") || !strcmp(n, "MouseLocked") ? TY_BIT
+                int t = !strcmp(n, "ScreenClicked") || !strcmp(n, "ScreenRightClicked") || !strcmp(n, "MouseLocked") ? TY_BIT
                         : !strcmp(n, "MoveX") || !strcmp(n, "MoveY")             ? TY_FLOAT
                         : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") ||
                                 !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") ||
@@ -415,10 +417,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                                                                                                             : 0;
                 if (!t)
                     E(e,
-                      "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, Wheel, "
+                      "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, ScreenRightClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, Wheel, "
                       "TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj, "
                       "FocusedInput · 입력칸은 %s.input.id.text · done · 슬라이더는 %s.slider.id.value · held · done)",
                       e->name, e->lib, e->lib);
+                if (!strcmp(n, "ScreenRightClicked")) P.rmb = 1;
                 e->target = M_CAN;
                 return e->ty = t;
             }
@@ -485,6 +488,14 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 return ex(e, sc, ns);
             }
             int t = ex(e->a, sc, ns);
+            if (isL(t) && (e->a->k == N_MEMBER || e->a->k == N_FIELD)) { /* zz.items.length · hero.bag.length */
+                if (strcmp(e->name, "length"))
+                    E(e, "리스트에서 읽을 수 있는 값은 .length (항목 개수) 와 .find(값) 입니다 (받은 값: .%s)", e->name);
+                e->k = N_MEMBER;
+                e->lnode = e->a;
+                e->a = NULL;
+                return e->ty = TY_INT;
+            }
             if (t == TY_ANY)
                 E(e,
                   "'.%s' — 리스트 · compound 항목의 타입은 실행해야 알 수 있습니다 — 먼저 'var 타입이름 call x = 항목;' 으로 받고 x.%s 를 씁니다",
@@ -563,6 +574,18 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 return e->ty = r;
             }
             int mn = math_n(e->name);
+            if (e->a) { /* zz.items.find(값) */
+                int lt = listExpr(e, sc, ns);
+                if (strcmp(e->name, "find"))
+                    E(e, "'.%s(...)' 은(는) 값을 돌려주지 않습니다 — 식 안에서는 .find(값) 과 .length 를 씁니다", e->name);
+                if (e->args.n != 1) E(e, "'find' 은(는) 값 1개가 필요합니다 (받은 값: %d개)", e->args.n);
+                int ft = ex(e->args.v[0], sc, ns);
+                if (ft != TY_ANY) itemOk(e->args.v[0], ft, lt == TY_COMPOUND);
+                e->lnode = e->a;
+                e->a = NULL;
+                e->lfind = 1;
+                return e->ty = TY_INT;
+            }
             Info *li = e->lib ? listOf(e->lib, sc, ns) : NULL;
             if (li) {
                 if (strcmp(e->name, "find"))
@@ -999,18 +1022,20 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (mn >= 0 && (!e->lib || (mod_use(M, e->lib) && !strcmp(mod_use(M, e->lib), "jawbreaker"))) &&
                 !(!e->lib && uf)) {
                 if (e->args.n != mn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, mn, e->args.n);
-                int anyF = 0, t0 = TY_INT;
+                int anyF = 0, t0 = TY_INT, ai = 1;
                 for (int i = 0; i < e->args.n; i++) {
                     Node *a = e->args.v[i];
                     int t = ex(a, sc, ns);
                     if (!isNumA(a, t, 0))
                         E(a, "'%s' 에는 숫자만 넣을 수 있습니다 (받은 형식: %s)", e->name, tyTxt(t, a));
+                    if (t == TY_ANY || (t == TY_FLOAT && !a->anyInt)) ai = 0;
                     if (t == TY_ANY) t = TY_FLOAT;
                     if (t == TY_FLOAT) anyF = 1;
                     if (!i) t0 = t;
                 }
                 e->isMath = 1;
                 const char *r = math_r(e->name);
+                if (ai && (!strcmp(r, "same") || !strcmp(r, "num"))) e->anyInt = 1;
                 if (!strcmp(r, "same")) return e->ty = t0 == TY_FLOAT ? TY_FLOAT : TY_INT;
                 if (!strcmp(r, "num")) return e->ty = anyF ? TY_FLOAT : TY_INT;
                 return e->ty = !strcmp(r, "int") ? TY_INT : TY_FLOAT;
@@ -1173,7 +1198,13 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             if (op == '-' || op == '*' || op == '/') {
                 if (a == TY_STRING || b == TY_STRING)
                     E(e, "문자열에는 '%s' 를 쓸 수 없습니다 (문자열 연결은 + 만 가능)", os);
-                if (INTISH(e->a, a) && INTISH(e->b, b)) e->anyInt = 1;
+                if (INTISH(e->a, a) && INTISH(e->b, b)) {
+                    e->anyInt = 1;
+                    if (op == '/') {
+                        e->idv = 1;
+                        return e->ty = TY_FLOAT;
+                    }
+                }
                 return e->ty = (a == TY_FLOAT || b == TY_FLOAT) ? TY_FLOAT : TY_INT;
             }
             if (op == '%') {

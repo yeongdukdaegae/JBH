@@ -33,12 +33,16 @@
 /* ---------- 작은 도구 ---------- */
 static int DIE_PAUSE = 0; /* 오류로 끝날 때 Enter 를 기다림 (jbdev 가 띄운 창이 바로 닫히지 않게) */
 
+static int ERR_OUT; /* 1 = 오류도 표준 출력으로 (jdh build — 출력만 받아 보는 곳에서도 까닭이 보이게) */
+
 static void die(const char *fmt, ...) {
+    FILE *o = ERR_OUT ? stdout : stderr;
     va_list ap;
     va_start(ap, fmt);
-    fputs("✖ ", stderr);
-    vfprintf(stderr, fmt, ap);
-    fputc('\n', stderr);
+    fputs("✖ ", o);
+    vfprintf(o, fmt, ap);
+    fputc('\n', o);
+    fflush(o);
     va_end(ap);
     if (DIE_PAUSE) {
         fputs("Enter 를 누르면 닫힙니다…", stderr);

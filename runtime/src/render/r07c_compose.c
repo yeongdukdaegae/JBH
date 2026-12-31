@@ -440,6 +440,7 @@ static void dbSetup(void *cx, int i0, int i1) {
         }
         DbTri *T = &DBT_[i];
         T->rt = 0;
+        T->em = S->em / 255.0f;
         T->y0 = 8;
         T->y1 = 0;
         int bad = 0;
@@ -747,7 +748,20 @@ static int dbDraw(void) {
     SWCLON = !MIRP && clParams(0.1, 100, SWCL);
     QZM = perf_now();
     DB_PASS = 1;
+    if (GION) {
+        if ((long)np > SWGFcap) {
+            SWGFcap = (int)np;
+            SWGF = jb_realloc(SWGF, 4 * np);
+        }
+        GIfr++;
+        jb_pfor(th, giOnes, NULL, 32);
+        DB_ONLY = 1;
+        jb_pfor(DBNI, dbBand, NULL, 1);
+        giSoft(sx);
+        DB_ONLY = 2;
+    }
     jb_pfor(DBNI, dbBand, NULL, 1);
+    DB_ONLY = 0;
     SWSON = 0;
     QZT[0] += perf_now() - QZM;
     QZM = perf_now();

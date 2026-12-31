@@ -318,6 +318,8 @@ const CAN_SRC = `// Canvas — DisPlayer 의 하위 내장 라이브러리 · �
 //                                · 마우스 · 터치 · 펜 모두 · 위쪽 ✕ 막대는 제외
 //                                · 아주 짧게 톡 눌러도 최소 1 프레임은 1 (프레임마다 확인하면 놓치지 않음)
 //                                · 화면이 닫혀 있으면 0
+//   can.ScreenRightClicked       오른쪽 단추로 화면을 누르고 있으면 1, 아니면 0  (bit) — 우클릭 · 규칙은 ScreenClicked 와 같음
+//                                · 서로 섞이지 않음 (왼쪽은 ScreenClicked 만 1) · 위치는 can.MouseX · MouseY · 터치 화면에는 우클릭이 없어 늘 0
 //   can.MouseX · can.MouseY      마우스(터치) 위치 (float) — 오브젝트와 같은 좌표
 //                                · (0, 0) = 화면 가운데 · 오른쪽 · 위쪽이 +
 //                                · 마우스는 누르지 않고 움직여도 바뀜 · 터치는 누른 곳 / 끌고 있는 곳
@@ -342,6 +344,9 @@ const CAN_SRC = `// Canvas — DisPlayer 의 하위 내장 라이브러리 · �
 //                                · 아주 짧게 눌러도 최소 1 프레임은 1 · 예: 누르는 동안 달리기  loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   그 버튼에서 누른 것을 뗀 순간 1 (bit) — 어디서 떼든 · 한 번만 (읽으면 0) · 0.5초 넘게 지난 것은 세지 않음
 //                                · IsButtonReleased 로 써도 같음 · 귀속된 파일에서는 can.obj.IsButtonPushed 처럼 id 없이 = 자기 자신
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                위의 셋을 오른쪽 단추로 — 우클릭했다 떼면 1 · 오른쪽 단추로 누르고 있는 동안 1 · 뗀 순간 1  (bit)
+//                                · 예: can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("메뉴"); } dis.waitF(1); }
 //   can.bindInput("버튼 id") to ("키");
 //                                그 버튼을 누르고 있는 동안 그 키를 누른 것으로 — jaw.isKeyInput("키") 가 1
 //                                · 버튼이 아니면 버튼으로 만듦 · 버튼 하나에 키 하나 (다시 쓰면 바뀜 · to ("") = 풀기)
@@ -424,6 +429,8 @@ const CAN_SRC_EN = `// Canvas — built-in sub-library of DisPlayer · input · 
 //                                · mouse · touch · pen · not the ✕ bar at the top
 //                                · even a quick tap stays 1 for at least 1 frame (checking every frame won't miss it)
 //                                · 0 while the display is closed
+//   can.ScreenRightClicked       1 while the screen is pressed with the right mouse button, otherwise 0  (bit) — right click · same rules as ScreenClicked
+//                                · the two never mix (the left button only sets ScreenClicked) · position: can.MouseX · MouseY · always 0 on touch screens
 //   can.MouseX · can.MouseY      mouse (touch) position (float) — same coordinates as objects
 //   can.Wheel                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
 //                                · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
@@ -446,6 +453,9 @@ const CAN_SRC_EN = `// Canvas — built-in sub-library of DisPlayer · input · 
 //                                · even a very short press is 1 for at least 1 frame · e.g. run while held  loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   1 the moment a press on the button is let go (bit) — released anywhere · once (reading resets it) · older than 0.5 s doesn't count
 //                                · IsButtonReleased works too · in a bound file, can.obj.IsButtonPushed without an id = itself
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                the three above with the right mouse button — right-clicked · held · let go  (bit)
+//                                · e.g. can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("menu"); } dis.waitF(1); }
 //   can.bindInput("button id") to ("key");
 //                                while that button is held, the key counts as pressed — jaw.isKeyInput("key") is 1
 //                                · makes it a button if it isn't one · one key per button (calling again replaces it · to ("") unbinds)

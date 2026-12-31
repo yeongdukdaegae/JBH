@@ -271,6 +271,7 @@ function acMembers0(lib, after, ext, idx) {
   if (lib === CAN_ID)
     return [
       AC_I('ScreenClicked', 'var', 'bit', 'ScreenClicked', 'Canvas · 화면을 누르고 있으면 1'),
+      AC_I('ScreenRightClicked', 'var', 'bit', 'ScreenRightClicked', 'Canvas · 오른쪽 단추를 누르고 있으면 1'),
       AC_I(
         'setUi',
         'func',

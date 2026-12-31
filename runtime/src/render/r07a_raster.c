@@ -16,6 +16,7 @@ typedef struct {
     const DbMir *m;
     float ior;
     unsigned char rl, fo;
+    float em;
 } DbTri;
 
 static DbTri *DBT_;

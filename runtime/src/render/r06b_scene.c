@@ -220,6 +220,7 @@ static void render3dIn(DrawList *dl) {
         R3_MS[0] += perf_now() - m0;
         TT[0] += perf_now() - m0;
     }
+    giFrame(dl);
     int nGasQ = 0, terVis = 1;
     static int noCC = -1;
     if (noCC < 0) noCC = getenv("JDH_NOCAVECULL") != NULL;
@@ -1221,6 +1222,13 @@ static void render3dIn(DrawList *dl) {
             hexRGB(hex, &r, &g, &b);
             if (fo && fo->m3 && fo->m3->vsrc) r = g = b = 255;
             double fl_ = fluoOf(m, fo);
+            T3_EM = 0;
+            if (GION) {
+                const M3 *gm = fo && fo->m3 && fo->m3->glow > 0 ? fo->m3 : m;
+                double e = gm->glow * fmax(gm->glowC[0], fmax(gm->glowC[1], gm->glowC[2])),
+                       c = fmax(r, fmax(g, b)) / 255.0 * 0.7;
+                T3_EM = (unsigned char)(255 * (e >= 1 || fl_ >= 1 ? 1 : fmax(fl_, e / (e + c + 1e-6))));
+            }
             if (T3_RTR && !m->rtr) { /* 거울 금속: 흡수 자리 = −1 (표시) · 몸 색 자리 = 금속 색 · 알파 자리 = 반사율 */
                 T3_SG = MIRON && mirIn(o) ? -2 : -1;
                 T3_A0 = (int)lrint(fmin(1, m->metal) * 255);
@@ -1288,6 +1296,7 @@ static void render3dIn(DrawList *dl) {
                     Q.skyO = skyO;
                     memcpy(Q.pc, pc, sizeof pc);
                     int fg_ = fo && fo->m3 && fo->m3->glow > 0;
+                    Q.em = T3_EM;
                     Q.gk = fg_ ? fo->m3->glow : m->glow;
                     memcpy(Q.gc, fg_ ? fo->m3->glowC : m->glowC, sizeof Q.gc);
                     if (tex && pt->uv) {
@@ -1677,6 +1686,7 @@ static void render3dIn(DrawList *dl) {
             }
         }
         T3_FR = 0;
+        T3_EM = 0;
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
     OLM = OPM = ~0ull;

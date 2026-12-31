@@ -183,6 +183,7 @@
 //       oje.setDisplay(); oje.setupObject(); oje.setDisplayColor("#3d3d3d");
 //       oje.setCube([0, 0, 0], [2, 2, 2], "box", "#e08040");
 //       oje.setObjColor("box_2", "#4080e0");
+//       oje.setObjColor("box", "#e04040");   // 模型 id = 所有面 · "box_2" = 僅該面
 //       oje.orbitCamera(35, 25, 7);  oje.orbitDrag(1);
 //       oje.setText([0, 0], "拖動旋轉", "help", 24, false, "#ffffff");  oje.nudgeObj("help", [true, true], 16, 16);
 //       loop{ oje.rotateModel("box", [0, 1, 0], 0); oje.waitF(1); }

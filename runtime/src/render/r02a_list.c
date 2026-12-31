@@ -18,7 +18,7 @@ typedef struct {
     float vn[3][3];
     float ior;
     unsigned short ro;
-    unsigned char rl;
+    unsigned char rl, em;
 } Tri3;
 
 /* fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아
@@ -333,6 +333,7 @@ typedef struct {
 /* 부드러운 음영: 색 = 바탕색 × 꼭짓점 빛 + 발광 */
 static int T3_SM;
 static float T3_GLA[3];
+static unsigned char T3_EM; /* 색에서 스스로 내는 빛의 몫 (0 ~ 255 · 간접광이 바꾸지 않음) */
 static int T3_FR; /* T3_FR = 넣는 삼각형의 fr (지형 1 · 내장 terra/ 텍스쳐 2) */
 #define NEAR3 0.05
 /* oje.setExRender: 눈에서 EXR 넘게 떨어진 곳부터 배경색 안개가 점점 짙어짐 (3 × EXR 에서 가장 짙음 · 80%) · 텍스쳐는
@@ -563,6 +564,7 @@ static void projPush(const CV *a, const CV *b, const CV *c, SDL_Color col, SDL_T
     T->ro = (unsigned short)T3_RO;
     T->rl = 0;
     T->bl = (unsigned char)T3_BL;
+    T->em = T3_EM;
     T->hv = (unsigned char)(T3_VN != 0);
     if (T3_VN) {
         const CV *sv[3] = {a, b, c};

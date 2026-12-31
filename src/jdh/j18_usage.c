@@ -16,7 +16,7 @@ static void usage(void) {
         "  jdh lib list [프로젝트]          적용된 라이브러리 보기\n"
         "  jdh lib remove <id> [프로젝트]   프로젝트에서 빼기\n"
         "  jdh build exe [프로젝트] [-o 파일] [--console]  Windows 실행 파일 만들기 (라이브러리 포함 · --console = 디버그 창 같이)\n"
-        "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일만)\n"
+        "  jdh check [프로젝트] [파일]      실행하지 않고 검사만 — JB · C · C++ · js · py · json · C# (오류는 ✖ 파일:줄 · 파일을 주면 그 파일부터 · --all = 모든 .jb)\n"
         "  jdh lock [프로젝트]              검수가 끝난 프로젝트를 잠금 (jdh.lock: JDH 판 · 파이썬 꾸러미 · 파일마다 해시) — 하나라도 바뀌면 run · build 를 거절\n"
         "  jdh verify [프로젝트]            잠근 뒤 바뀐 파일 보기 (그대로면 0 · 바뀌었으면 1)\n"
         "  jdh build html [프로젝트] [-o 파일] [--lang ko] [--ram auto|MB]  브라우저에서 따로 여는 HTML 만들기\n"
