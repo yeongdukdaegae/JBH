@@ -358,14 +358,14 @@ static wchar_t
 static UINT WM_FINDMSG;
 
 /* 열린 파일 (탭) */
-/* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) */
+/* ver = 고친 횟수 · lintVer = 검사한 ver (-1 = 못 함) · lintLn = 오류 줄 (0 = 없음) · lintGen = 그때의 LINTGEN */
 typedef struct {
     wchar_t path[MAX_PATH];
     wchar_t *text;
     int dirty, ro, kind, pv;
     CHARRANGE sel;
     POINT scroll;
-    int ver, lintVer, lintLn;
+    int ver, lintVer, lintLn, lintGen;
     wchar_t lintMsg[160];
     char enc, crlf;
 } Doc;
@@ -374,6 +374,9 @@ typedef struct {
 /* kind: 0 = 글자 · 1 = 그림 · 2 = 소리 (읽기 전용 보기) · 3 = 플러그인 탭 (API II tabView · path = 탭 이름 · pv = PLV
  * 번호 + 1) */
 static int lintable(int i);
+/* 어느 파일이든 고치거나 창으로 돌아올 때 +1 — 다른 파일에 선언을 더했을 수 있으니 그 전의 「오류」 는 다시 검사 */
+static int LINTGEN;
+static int lintFresh(int i);
 static int lintNow(int i, DWORD waitMs);
 static void lintShown(int i);
 static void lintStart(int i);

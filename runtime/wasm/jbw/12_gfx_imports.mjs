@@ -48,11 +48,28 @@
       const ti = g3.ti[id] || (g3.ti[id] = { w, h, mip: false, lin: false });
       ti.w = w;
       ti.h = h;
+      ti.al = true;
       if (ti.mip) {
         ti.mip = false;
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ti.lin ? gl.LINEAR : gl.NEAREST);
       }
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(p, p + w * h * 4));
+    },
+    // 그림의 한 부분 (x, y, w, h) 만 바꿈 · tw × th = 텍스처 전체 크기 (아직 올린 적이 없으면 자리부터 만듦)
+    tex_sub(id, p, x, y, w, h, tw, th) {
+      if (!gl || !texs[id]) return;
+      flush();
+      gl.bindTexture(gl.TEXTURE_2D, texs[id]);
+      let ti = g3.ti[id];
+      if (!ti || !ti.al) {
+        ti = g3.ti[id] = { ...(ti || { mip: false, lin: false }), w: tw, h: th, al: true };
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      if (ti.mip) {
+        ti.mip = false;
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, ti.lin ? gl.LINEAR : gl.NEAREST);
+      }
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, u8().subarray(p, p + w * h * 4));
     },
     tex_scale(id, lin) {
       if (!gl || !texs[id]) return;

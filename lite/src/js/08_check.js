@@ -45,6 +45,55 @@ function check(mod, prog) {
     L.f.caps.push({ name: n, ref: isRef });
     return ci;
   };
+  // 보이지 않는 변수: 같은 이름의 선언이 어디에 있는지 찾아 까닭을 알림 (없으면 null → 보통 문구) — 엔진 undecl 과 같음
+  const varIn = (l, n, line, best) => {
+    for (const s of Array.isArray(l) ? l : []) {
+      if (!s) continue;
+      if (s.k === 'var' && !s.pub && s.name === n) {
+        const b = best.v;
+        if (
+          !b ||
+          (s.line <= line ? b.line > line || s.line > b.line : b.line > line && s.line < b.line)
+        )
+          best.v = s;
+      }
+      for (const q of [s.body, s.then, s.else]) varIn(q, n, line, best);
+    }
+    return best.v;
+  };
+  const undecl = (n, at) => {
+    const line = at.line,
+      JE = m => new JBError(m, line, mod.file),
+      ast = mod.ast,
+      runs = ast.filter(s => s.k === 'run');
+    const below = l =>
+      JE(`변수 '${n}' 은(는) 더 아래인 ${l}번째 줄에서 만들어 아직 쓸 수 없습니다 — 그 줄을 여기보다 위로 옮기세요`);
+    const top = curFn && ast.includes(curFn) ? curFn : runK >= 0 ? runs[runK] : null;
+    if (top) {
+      const b = varIn(top.body, n, line, {});
+      if (b && b.line <= line)
+        return JE(
+          `변수 '${n}' 은(는) ${b.line}번째 줄의 { } 안에서 만들어 그 { } 밖에서는 쓸 수 없습니다 — 밖에서도 쓰려면 그 { } 보다 앞에서 만드세요`,
+        );
+      if (b) return below(b.line);
+    }
+    const own = ast.find(s => s.k === 'var' && !s.pub && s.name === n && s.line > line);
+    if (own) return below(own.line);
+    for (const f of prog.badDecl || []) if (f.has(n)) return f.err; // 선언이 있는 파일의 오류를 보여 줌
+    const b = varIn(ast, n, line, {});
+    if (b)
+      return JE(
+        `변수 '${n}' 은(는) ${b.line}번째 줄의 다른 run{ } 이나 함수 안에서 만들어 여기서는 쓸 수 없습니다 — 함께 쓰려면 파일 맨 위 (run{ } 밖) 에서 만드세요`,
+      );
+    for (const m of prog.tasks ? prog.tasks.values() : []) {
+      const o = m !== mod && m.ast.find(s => s.k === 'var' && !s.pub && s.name === n);
+      if (o)
+        return JE(
+          `변수 '${n}' 은(는) 다른 파일 ${m.file} 의 ${o.line}번째 줄에서 만들어 그 파일에서만 쓸 수 있습니다 — 함께 쓰려면 두 파일 모두 var public 으로 선언하세요`,
+        );
+    }
+    return null;
+  };
   const capRO = (at, i) => {
     if (i && i.cap === 1)
       throw E(
@@ -334,7 +383,7 @@ function check(mod, prog) {
   // data.이름.… 의 이름: 선언된 data 변수 · 번호 인자: int
   const dataVar = (e, sc) => {
     const i = look(e.name, sc);
-    if (!i) throw E(`변수 '${e.name}' 이(가) 선언되지 않았습니다 (var data call ${e.name}; 로 먼저 만드세요)`, e);
+    if (!i) throw undecl(e.name, e) || E(`변수 '${e.name}' 이(가) 선언되지 않았습니다 (var data call ${e.name}; 로 먼저 만드세요)`, e);
     if (i.ty !== 'data')
       throw E(`getPart · setPart 는 data 변수에만 쓸 수 있습니다 ('${e.name}' 은(는) ${tyTxt(i.ty, i)})`, e);
     e.info = i;
@@ -426,6 +475,10 @@ function check(mod, prog) {
           const f = fnByName(e.name);
           if (f) return fnRefNode(e, f);
         } // (0.10.1) 함수 이름 = 함수 값
+        if (!i && !hget(mod.uses, e.name)) {
+          const u = undecl(e.name, e);
+          if (u) throw u;
+        }
         if (!i)
           throw E(
             hget(mod.uses, e.name)
@@ -1906,7 +1959,7 @@ function check(mod, prog) {
           a,
         );
       const i = look(a.v, sc);
-      if (!i) throw E(`변수 '${a.v}' 이(가) 선언되지 않았습니다 (var compound call ${a.v}; 로 먼저 만드세요)`, a);
+      if (!i) throw undecl(a.v, a) || E(`변수 '${a.v}' 이(가) 선언되지 않았습니다 (var compound call ${a.v}; 로 먼저 만드세요)`, a);
       if (i.ty !== 'compound')
         throw E(`loadJson 은 compound 변수에만 넣을 수 있습니다 ('${a.v}' 은(는) ${tyTxt(i.ty, i)})`, a);
       c.jinfo = i;
@@ -2141,7 +2194,7 @@ function check(mod, prog) {
           c,
         );
       const i = look(c.asName, sc);
-      if (!i) throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
+      if (!i) throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
       if (c.name !== 'get' && c.name !== 'itemAt' && i.ty !== 'compound')
         throw E(`${c.name} 는 compound 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty, i)})`, { line: c.asLine });
       if (i.ty === 'matrix' || i.ty === 'data')
@@ -2161,7 +2214,7 @@ function check(mod, prog) {
       if (c.asName === undefined || !c.asQ)
         throw E('pasteText 는 받을 string 변수를 as ("이름") 으로 정합니다 (예: jaw.pasteText() as ("s");)', c);
       const i = look(c.asName, sc);
-      if (!i) throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
+      if (!i) throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
       if (i.ty !== 'string')
         throw E(`pasteText 는 string 변수에만 넣을 수 있습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty, i)})`, {
           line: c.asLine,
@@ -2190,7 +2243,7 @@ function check(mod, prog) {
       if (c.asName === undefined || !c.asQ)
         throw E(`${c.name} 은(는) 답을 받을 변수를 as ("이름") 으로 정합니다 (예: zer.get("https://…") as ("v");)`, c);
       const i = look(c.asName, sc);
-      if (!i) throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
+      if (!i) throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
       if (i.ty !== 'string' && i.ty !== 'int' && i.ty !== 'compound')
         throw E(
           `${c.name} 의 답은 string (본문) · int (상태) · compound ([상태, 본문]) 변수에 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty, i)})`,
@@ -2206,7 +2259,7 @@ function check(mod, prog) {
           c,
         );
       const i = look(c.asName, sc);
-      if (!i) throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
+      if (!i) throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다`, { line: c.asLine });
       if (c.name !== 'ask' && i.ty !== 'compound')
         throw E(`receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('${c.asName}' 은(는) ${tyTxt(i.ty, i)})`, {
           line: c.asLine,
@@ -2229,7 +2282,7 @@ function check(mod, prog) {
         );
       const i = look(c.asName, sc);
       if (!i)
-        throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다 (var data call ${c.asName}; 로 먼저 만드세요)`, {
+        throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다 (var data call ${c.asName}; 로 먼저 만드세요)`, {
           line: c.asLine,
         });
       if (isExOpen ? i.ty !== 'data' && i.ty !== 'string' : i.ty !== 'data')
@@ -2246,7 +2299,7 @@ function check(mod, prog) {
         throw E(`getVar 는 받을 변수를 'as' 로 정해야 합니다 (예: dis.getVar("yaju", "scale[1, 2]") as s;)`, c);
       const info = look(c.asName, sc);
       if (!info)
-        throw E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다 (getVar 로 받을 변수를 먼저 만드세요)`, {
+        throw undecl(c.asName, { line: c.asLine }) || E(`변수 '${c.asName}' 이(가) 선언되지 않았습니다 (getVar 로 받을 변수를 먼저 만드세요)`, {
           line: c.asLine,
         });
       c.asInfo = info;
@@ -2581,7 +2634,7 @@ function check(mod, prog) {
       case 'assign': {
         curLine = s.line;
         const i = look(s.name, sc);
-        if (!i) throw E(`변수 '${s.name}' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)`, s);
+        if (!i) throw undecl(s.name, s) || E(`변수 '${s.name}' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)`, s);
         capRO(s, i);
         if (i.param && i.ty === 'string') throw E(`string 매개변수 '${s.name}' 의 값은 바꿀 수 없습니다`, s);
         if (isL(i.ty) && s.expr.k === 'mat') {

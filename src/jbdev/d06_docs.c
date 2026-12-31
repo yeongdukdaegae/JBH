@@ -322,7 +322,7 @@ static int autosaveNow(void) { /* 고친 글 파일만 조용히 저장 (실패�
             docStash();
         }
         /* 아직 검사 전 = 뒤에서 검사 → 끝나면 (lintDone) 다시 자동 저장 */
-        if (lintable(i) && DOCS[i].lintVer != DOCS[i].ver) {
+        if (lintable(i) && !lintFresh(i)) {
             if (i == CURD) {
                 ASPEND = 1;
                 lintStart(i);

@@ -387,6 +387,123 @@ typedef struct {
     int cap;
 } GasRT;
 
+/* 아래 일들을 여러 코어로 (칸 · 줄마다 서로 상관없음) */
+typedef struct {
+    const float *in;
+    float *out;
+    int S, NA;
+} GasBlur;
+
+static void gasBlurRun(void *cx, int a, int b) { /* 한 축 [1 2 1] 흐림 */
+    const GasBlur *Q = cx;
+    const float *in = Q->in;
+    int S = Q->S, NA = Q->NA;
+    for (int c = a; c < b; c++) {
+        int ia = (c / S) % NA;
+        float l = ia > 0 ? in[c - S] : in[c], r = ia + 1 < NA ? in[c + S] : in[c];
+        Q->out[c] = 0.25f * l + 0.5f * in[c] + 0.25f * r;
+    }
+}
+
+typedef struct {
+    float *D, *T; /* T = NULL: 뜨거움 없음 */
+    int N0, N1, N2;
+} GasFade;
+
+static void gasFadeRun(void *cx, int a, int b) { /* 상자 면 가까이에서 0 으로 */
+    const GasFade *Q = cx;
+    int N0 = Q->N0, N1 = Q->N1, N2 = Q->N2, S2 = N0 * N1;
+    double fade = 2.0; /* 칸 */
+    for (int c = a; c < b; c++) {
+        int i = c % N0, j = (c / N0) % N1, k = c / S2;
+        double m = 1;
+        int e[3] = {i < N0 - 1 - i ? i : N0 - 1 - i, j < N1 - 1 - j ? j : N1 - 1 - j, k < N2 - 1 - k ? k : N2 - 1 - k};
+        for (int q = 0; q < 3; q++)
+            if (e[q] < fade) {
+                double x = (e[q] + 0.5) / (fade + 0.5);
+                m *= x * x * (3 - 2 * x);
+            }
+        Q->D[c] *= (float)m;
+        if (Q->T) Q->T[c] *= (float)m;
+    }
+}
+
+typedef struct {
+    const GasRay *K;
+    double x0, y0;
+    int P, U, bw, bh, ow, any;
+    float *LF, *FO;
+    unsigned char *OF;
+    const unsigned char *EG;
+    const int *XI, *YI;
+    const float *XF, *YF;
+} GasImg;
+
+static void gasLowRun(void *cx, int a, int b) { /* 낮은 해상도의 줄 */
+    GasImg *Q = cx;
+    int any = 0;
+    for (int py = a; py < b; py++)
+        for (int px = 0; px < Q->bw; px++) {
+            float *f = Q->LF + ((size_t)py * Q->bw + px) * 6;
+            gasRay(Q->K, Q->x0 + (px + 0.5) * Q->P, Q->y0 + (py + 0.5) * Q->P, f);
+            if (f[3] > 1e-3f) any = 1;
+        }
+    if (any) __atomic_store_n(&Q->any, 1, __ATOMIC_RELAXED);
+}
+
+static void gasFineRun(void *cx, int a, int b) { /* 화소 U 마다: 늘리거나 (윤곽이면) 광선을 다시 쏨 */
+    const GasImg *Q = cx;
+    int bw = Q->bw, bh = Q->bh, ow = Q->ow, U = Q->U;
+    const float *LF = Q->LF, *XF = Q->XF;
+    const int *XI = Q->XI;
+    float *FO = Q->FO;
+    unsigned char *OF = Q->OF;
+    for (int oy = a; oy < b; oy++) {
+        int j0 = Q->YI[oy], j1 = j0 + 1 < bh ? j0 + 1 : j0;
+        float fy = Q->YF[oy];
+        const float *R0 = LF + (size_t)j0 * bw * 6, *R1 = LF + (size_t)j1 * bw * 6;
+        const unsigned char *E0 = Q->EG + j0 * bw, *E1 = Q->EG + j1 * bw;
+        for (int ox = 0; ox < ow; ox++) {
+            int i0 = XI[ox], i1 = i0 + 1 < bw ? i0 + 1 : i0;
+            float fx = XF[ox];
+            size_t oi = (size_t)oy * ow + ox;
+            float *c = FO + oi * 4;
+            if (E0[i0] | E0[i1] | E1[i0] | E1[i1]) {
+                float cc[6];
+                gasRay(Q->K, Q->x0 + (ox + 0.5) * U, Q->y0 + (oy + 0.5) * U, cc);
+                for (int k = 0; k < 4; k++) c[k] = cc[k];
+                OF[oi] = cc[4] > 0 ? 2 : 1;
+                continue;
+            }
+            const float *pa = R0 + i0 * 6, *pb = R0 + i1 * 6, *pd = R1 + i0 * 6, *pe = R1 + i1 * 6;
+            OF[oi] = 0;
+            if (pa[3] + pb[3] + pd[3] + pe[3] < 1e-4f) {
+                c[0] = c[1] = c[2] = c[3] = 0;
+                continue;
+            }
+            float w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy;
+            for (int k = 0; k < 4; k++) c[k] = w0 * pa[k] + w1 * pb[k] + w2 * pd[k] + w3 * pe[k];
+        }
+    }
+}
+
+static void gasPackRun(void *cx, int a, int b) { /* 앞곱 색 → 8 비트 */
+    const float *FO = ((void **)cx)[0];
+    unsigned char *PX = ((void **)cx)[1];
+    for (int oi = a; oi < b; oi++) {
+        const float *c = FO + (size_t)oi * 4;
+        unsigned char *out = PX + (size_t)oi * 4;
+        if (c[3] < 1e-3f) {
+            out[0] = out[1] = out[2] = out[3] = 0;
+            continue;
+        }
+        out[0] = (unsigned char)fmin(255, c[0] / c[3] + 0.5);
+        out[1] = (unsigned char)fmin(255, c[1] / c[3] + 0.5);
+        out[2] = (unsigned char)fmin(255, c[2] / c[3] + 0.5);
+        out[3] = (unsigned char)fmin(255, c[3] * 255 + 0.5);
+    }
+}
+
 static void gasDraw3(Obj *o) {
     Gas *g = o->gas;
     int N0 = g->N[0], N1 = g->N[1], N2 = g->N[2];
@@ -533,31 +650,14 @@ static void gasDraw3(Obj *o) {
             const float *in = src[f];
             float *outs[3] = {TMP, dst[f], TMP};
             for (int a = 0; a < 3; a++) {
-                float *out = outs[a];
-                int S = SS[a], NA = NN[a];
-                for (int c = 0; c < n; c++) {
-                    int ia = (c / S) % NA;
-                    float l = ia > 0 ? in[c - S] : in[c], r = ia + 1 < NA ? in[c + S] : in[c];
-                    out[c] = 0.25f * l + 0.5f * in[c] + 0.25f * r;
-                }
-                in = out;
+                GasBlur Q = {in, outs[a], SS[a], NN[a]};
+                jb_pfor(n, gasBlurRun, &Q, 6000);
+                in = outs[a];
             }
             memcpy(dst[f], TMP, sizeof(float) * n);
         }
-        double fade = 2.0; /* 칸 */
-        for (int c = 0; c < n; c++) {
-            int i = c % N0, j = (c / N0) % N1, k = c / S2;
-            double m = 1;
-            int e[3] = {i < N0 - 1 - i ? i : N0 - 1 - i, j < N1 - 1 - j ? j : N1 - 1 - j,
-                        k < N2 - 1 - k ? k : N2 - 1 - k};
-            for (int a = 0; a < 3; a++)
-                if (e[a] < fade) {
-                    double x = (e[a] + 0.5) / (fade + 0.5);
-                    m *= x * x * (3 - 2 * x);
-                }
-            RD[c] *= (float)m;
-            if (hot) RT2[c] *= (float)m;
-        }
+        GasFade Q = {RD, hot ? RT2 : NULL, N0, N1, N2};
+        jb_pfor(n, gasFadeRun, &Q, 6000);
     }
     const float *D = RD, *TT = RT2;
     for (int c = 0; c < n; c++)
@@ -595,14 +695,17 @@ static void gasDraw3(Obj *o) {
         capLF = bw * bh * 6;
         LF = jb_realloc(LF, sizeof(float) * capLF);
     }
-    int anyPix = 0;
-    for (int py = 0; py < bh; py++)
-        for (int px = 0; px < bw; px++) {
-            float *f = LF + ((size_t)py * bw + px) * 6;
-            gasRay(&K, x0 + (px + 0.5) * P, y0 + (py + 0.5) * P, f);
-            if (f[3] > 1e-3f) anyPix = 1;
-        }
-    if (!anyPix) return;
+    GasImg IQ;
+    memset(&IQ, 0, sizeof IQ);
+    IQ.K = &K;
+    IQ.x0 = x0;
+    IQ.y0 = y0;
+    IQ.P = P;
+    IQ.bw = bw;
+    IQ.bh = bh;
+    IQ.LF = LF;
+    jb_pfor(bh, gasLowRun, &IQ, 4);
+    if (!IQ.any) return;
     /* 2) 가리개 윤곽 (이웃 텍셀과 막힘 여부 · 막힌 거리가 다름) — 여기를 낮은 해상도로 늘리면 물체 둘레가 계단 · 네모
      * 덩어리로 깨져 보였음 */
     static unsigned char *EG;
@@ -713,33 +816,16 @@ static void gasDraw3(Obj *o) {
                 F[k] = (float)f;
             }
         }
-        for (int oy = 0; oy < oh; oy++) {
-            int j0 = YI[oy], j1 = j0 + 1 < bh ? j0 + 1 : j0;
-            float fy = YF[oy];
-            const float *R0 = LF + (size_t)j0 * bw * 6, *R1 = LF + (size_t)j1 * bw * 6;
-            const unsigned char *E0 = EG + j0 * bw, *E1 = EG + j1 * bw;
-            for (int ox = 0; ox < ow; ox++) {
-                int i0 = XI[ox], i1 = i0 + 1 < bw ? i0 + 1 : i0;
-                float fx = XF[ox];
-                size_t oi = (size_t)oy * ow + ox;
-                float *c = FO + oi * 4;
-                if (E0[i0] | E0[i1] | E1[i0] | E1[i1]) {
-                    float cc[6];
-                    gasRay(&K, x0 + (ox + 0.5) * U, y0 + (oy + 0.5) * U, cc);
-                    for (int k = 0; k < 4; k++) c[k] = cc[k];
-                    OF[oi] = cc[4] > 0 ? 2 : 1;
-                    continue;
-                }
-                const float *pa = R0 + i0 * 6, *pb = R0 + i1 * 6, *pd = R1 + i0 * 6, *pe = R1 + i1 * 6;
-                OF[oi] = 0;
-                if (pa[3] + pb[3] + pd[3] + pe[3] < 1e-4f) {
-                    c[0] = c[1] = c[2] = c[3] = 0;
-                    continue;
-                }
-                float w0 = (1 - fx) * (1 - fy), w1 = fx * (1 - fy), w2 = (1 - fx) * fy, w3 = fx * fy;
-                for (int k = 0; k < 4; k++) c[k] = w0 * pa[k] + w1 * pb[k] + w2 * pd[k] + w3 * pe[k];
-            }
-        }
+        IQ.U = U;
+        IQ.ow = ow;
+        IQ.FO = FO;
+        IQ.OF = OF;
+        IQ.EG = EG;
+        IQ.XI = XI;
+        IQ.YI = YI;
+        IQ.XF = XF;
+        IQ.YF = YF;
+        jb_pfor(oh, gasFineRun, &IQ, 16);
         /* 가리개 윤곽 화소 = 물체 가장자리 화소는 배경과 반쯤 섞여 그려지므로 (경계 흐림) 바로 옆 안 가린 화소의
          * 기체와 반씩 섞음 — 안 하면 윤곽을 따라 거뭇한 톱니 */
         for (int oy = 0; oy < oh; oy++)
@@ -759,18 +845,8 @@ static void gasDraw3(Obj *o) {
                 if (m)
                     for (int k = 0; k < 4; k++) FO[oi * 4 + k] = (float)(0.5 * FO[oi * 4 + k] + 0.5 * s4[k] / m);
             }
-        for (size_t oi = 0; oi < (size_t)ow * oh; oi++) {
-            const float *c = FO + oi * 4;
-            unsigned char *out = PX + oi * 4;
-            if (c[3] < 1e-3f) {
-                out[0] = out[1] = out[2] = out[3] = 0;
-                continue;
-            }
-            out[0] = (unsigned char)fmin(255, c[0] / c[3] + 0.5);
-            out[1] = (unsigned char)fmin(255, c[1] / c[3] + 0.5);
-            out[2] = (unsigned char)fmin(255, c[2] / c[3] + 0.5);
-            out[3] = (unsigned char)fmin(255, c[3] * 255 + 0.5);
-        }
+        void *cx[2] = {FO, PX};
+        jb_pfor(ow * oh, gasPackRun, cx, 8000);
     }
     if (!RT.t || RT.w < ow || RT.h < oh) {
         if (RT.t) SDL_DestroyTexture(RT.t);

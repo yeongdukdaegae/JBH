@@ -418,8 +418,25 @@ static void lintStart(void) {
     fwrite(B.b, 1, B.gs, f);
     fwrite(B.b + B.ge, 1, B.cap - B.ge, f);
     fclose(f);
-    char env[4400];
-    snprintf(env, sizeof env, "%s|build/jdh/live.jb", rel);
+    char env[65536];
+    size_t en = (size_t)snprintf(env, sizeof env, "%s|build/jdh/live.jb", rel);
+    /* 저장하지 않은 다른 탭도 함께 — 거기에 새로 적은 선언도 알게 */
+    int nm = 0;
+    for (int i = 0; i < NDOC && nm < 24; i++) {
+        const Doc *d = &DOCS[i];
+        if (i == CURD || d->cv || d->ro || !d->mod || !d->path) continue;
+        size_t pl = strlen(PROJDIR), l = strlen(d->path);
+        if (strncmp(d->path, PROJDIR, pl) || d->path[pl] != '/') continue;
+        if (!(l > 3 && !strcmp(d->path + l - 3, ".jb")) && !(l > 4 && !strcmp(d->path + l - 4, ".jbl"))) continue;
+        if (en + l + 64 > sizeof env) break;
+        snprintf(tmp, sizeof tmp, "%s/build/jdh/live-%d.jb", PROJDIR, ++nm);
+        FILE *o = fopen(tmp, "wb");
+        if (!o) continue;
+        fwrite(d->b.b, 1, d->b.gs, o);
+        fwrite(d->b.b + d->b.ge, 1, d->b.cap - d->b.ge, o);
+        fclose(o);
+        en += (size_t)snprintf(env + en, sizeof env - en, "|%s|build/jdh/live-%d.jb", relPath(d->path), nm);
+    }
     int pf[2];
     if (pipe(pf)) return;
     pid_t pid = fork();

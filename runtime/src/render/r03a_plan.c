@@ -209,12 +209,14 @@ static unsigned long RT_BGEN;
 
 /* 화면에서 겹친 유리: 앞 유리 (가장 가까운 면이 더 앞) 뒤에 있는 유리는 뒤 층 (1) — 뒤 층을 먼저 합성해 장면에 넣고,
  * 앞 층이 그 위를 꺾어 봄 (거리에 따라 달라짐) */
+static int T3_GLS;
+
 static void rtLayers(void) {
     RT_LAYERS = 0;
     RT_LAYER = 0;
     static int off = -1;
     if (off < 0) off = getenv("JDH_NOGLASS2") != NULL;
-    if (off) return;
+    if (off || !T3_GLS) return;
 
     enum { NO = 64 };
 

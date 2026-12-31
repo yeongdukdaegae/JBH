@@ -161,6 +161,107 @@ static void vxRun(void *cx, int a, int b) { /* 꼭짓점: 크기 → Z → X →
     }
 }
 
+/* 모델의 둘레 구 (rad) 와 상자 (bbl ~ bbh) — 물처럼 프레임마다 바뀌는 큰 모델이 있어 여러 코어로 한 번에 */
+typedef struct {
+    const Model3 *md;
+    double r2, l[3], h[3];
+    int lk;
+} BndCx;
+
+static void m3bndRun(void *cx, int a, int b) {
+    BndCx *Q = cx;
+    double(*v)[3] = Q->md->v, r2 = 0, l[3] = {1e300, 1e300, 1e300}, h[3] = {-1e300, -1e300, -1e300};
+    for (int k = a; k < b; k++) {
+        double d = v[k][0] * v[k][0] + v[k][1] * v[k][1] + v[k][2] * v[k][2];
+        r2 = d > r2 ? d : r2;
+        for (int q = 0; q < 3; q++) {
+            double x = v[k][q];
+            l[q] = x < l[q] ? x : l[q];
+            h[q] = x > h[q] ? x : h[q];
+        }
+    }
+    while (__atomic_exchange_n(&Q->lk, 1, __ATOMIC_ACQUIRE)) {}
+    if (r2 > Q->r2) Q->r2 = r2;
+    for (int q = 0; q < 3; q++) {
+        if (l[q] < Q->l[q]) Q->l[q] = l[q];
+        if (h[q] > Q->h[q]) Q->h[q] = h[q];
+    }
+    __atomic_store_n(&Q->lk, 0, __ATOMIC_RELEASE);
+}
+
+static void m3bound(Model3 *md) {
+    if (md->nv <= 0) {
+        md->rad = 1e-9;
+        return;
+    }
+    BndCx Q = {md, 0, {1e300, 1e300, 1e300}, {-1e300, -1e300, -1e300}, 0};
+    jb_pfor(md->nv, m3bndRun, &Q, 4000);
+    if (md->rad <= 0) md->rad = fmax(1e-9, sqrt(Q.r2));
+    memcpy(md->bbl, Q.l, sizeof Q.l);
+    memcpy(md->bbh, Q.h, sizeof Q.h);
+    md->bbN = md->nv;
+    md->bbV = (const void *)md->v;
+}
+
+/* 층 번호 매기기 (render3d 의 「층」 설명) — 삼각형마다 상관없어 여러 코어로 */
+typedef struct {
+    const int *rank;
+    int n;
+} LayCx;
+
+static int T3_GLS; /* 사실적 유리 삼각형이 하나라도 있음 (rtLayers 가 모두 훑지 않게) */
+
+static int layAbove(float y, int n) {
+    int c = 0;
+    for (int k = 0; k < n; k++)
+        if (y > G3[k] + 1e-4 * (1 + fabs(G3[k]))) c++;
+    return c;
+}
+
+static void layTri(void *cx, int a, int b) {
+    const LayCx *X = cx;
+    int gls = 0;
+    for (int i = a; i < b; i++) {
+        Tri3 *T = &T3B[i];
+        T->rl = 0;
+        gls |= T->rt == 1 && T->sg >= 0;
+        if (T->lay == -2) {
+            if (!X->n) T->gd = 0;
+            T->lay = 0x30000000; /* 기체 층 = 맨 나중 */
+        } else if (!X->n) {
+            T->gd = 0;
+            T->lay = T->lay == -3 ? -1 : 0;
+        }
+        /* GL: 깊이 버퍼가 픽셀마다 가림 — 층으로 나누면 물가가 삼각형 모양 (톱니) 이 됨 · 바닥은 조금 뒤로 밀어
+         * (polygon offset) 위에 놓인 것이 이김 */
+        else if (GLON) {
+            T->gd = T->lay >= 0;
+            T->lay = 0;
+        } else {
+            T->gd = 0;
+            if (T->lay >= 0) T->lay = 3 * X->rank[T->lay] + 1;
+            else { /* 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
+                int n = layAbove(T->ymax, X->n);
+                T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;
+            }
+        }
+    }
+    if (gls) __atomic_store_n(&T3_GLS, 1, __ATOMIC_RELAXED);
+}
+
+static void layHit(void *cx, int a, int b) { /* 누르기도 같은 층 */
+    const LayCx *X = cx;
+    for (int i = a; i < b; i++) {
+        Hit3 *T = &H3[i];
+        if (!X->n) T->lay = T->lay == -3 ? -1 : 0;
+        else if (T->lay >= 0) T->lay = 3 * X->rank[T->lay] + 1;
+        else {
+            int n = layAbove(T->ymax, X->n);
+            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;
+        }
+    }
+}
+
 typedef struct {
     Obj *o, *fo;
     const M3 *m;
@@ -182,6 +283,12 @@ typedef struct {
     Tri3 *T;
     Hit3 *H;
     int seq;
+    /* 물체 · 부분의 값 (넣을 때의 T3_*) */
+    double fl;
+    float sg, ior;
+    int ground, ro, now; /* now = 모델을 여러 물체가 돌려 씀 (뼈대) → 미루지 않음 */
+    signed char df;
+    unsigned char fr, a0, bc[3];
 } TfCx;
 
 /* 라이브러리를 부르지 않는 최소 · 최대 · 내림 (삼각형마다 수십 번) */
@@ -251,14 +358,13 @@ static void tfLit(const TfCx *Q, const double *w, const double *n, double *lc) {
 
 static void tfFill(void *cx, int a, int b) {
     const TfCx *Q = cx;
-    const M3 *m = Q->m;
     const Model3 *md = Q->md;
     const Part3 *pt = Q->pt;
     const double *s = Q->s;
     const XF3 *f = Q->xf;
     float ovis[OPX_MAX];
     const double hx = C3W / 2, hy = C3H / 2;
-    double fl_ = fluoOf(m, Q->fo);
+    double fl_ = Q->fl;
     int wsh = md->wat && WATSH, dmax = md->wat && md->name && (!strcmp(md->name, "sea") || !strcmp(md->name, "lake"));
     double is[3];
     for (int q = 0; q < 3; q++) is[q] = 1 / (fabs(s[q]) > 1e-12 ? s[q] : 1e-12);
@@ -371,7 +477,7 @@ static void tfFill(void *cx, int a, int b) {
         Tri3 *T = &Q->T[k];
         memset(T, 0, sizeof *T);
         T->seq = Q->seq + k;
-        T->df = T3_DF;
+        T->df = Q->df;
         double z3 = (c[0][2] + c[1][2] + c[2][2]) / 3;
         SDL_Texture *tx = Q->tex[0];
         if (tx && Q->tex[1] && md->cave) {
@@ -398,19 +504,19 @@ static void tfFill(void *cx, int a, int b) {
         }
         T->t = tx;
         T->ymax = (float)dmx_(w[0][1], dmx_(w[1][1], w[2][1]));
-        T->lay = T3_GROUND;
+        T->lay = Q->ground;
         T->depth = dmax ? (float)dmx_(c[0][2], dmx_(c[1][2], c[2][2])) : (float)z3;
-        T->fr = (unsigned char)(tx ? T3_FR : 1);
-        T->sg = T3_SG;
-        T->ior = T3_IOR;
-        T->a0 = (unsigned char)T3_A0;
-        memcpy(T->bc, T3_BC, 3);
-        T->ro = (unsigned short)T3_RO;
+        T->fr = (unsigned char)(tx ? Q->fr : 1);
+        T->sg = Q->sg;
+        T->ior = Q->ior;
+        T->a0 = Q->a0;
+        memcpy(T->bc, Q->bc, 3);
+        T->ro = (unsigned short)Q->ro;
         Hit3 *h = &Q->H[k];
         h->face = Q->fo;
         h->model = Q->o;
         h->depth = (float)z3;
-        h->lay = T3_GROUND;
+        h->lay = Q->ground;
         h->ymax = T->ymax;
         for (int q = 0; q < 3; q++) {
             double iz = 1 / c[q][2];
@@ -425,20 +531,87 @@ static void tfFill(void *cx, int a, int b) {
 }
 
 static unsigned char *TFC;
-static int *TFL, TFcap;
+static int TFcap;
+
+/* 모델의 꼭짓점 (세계 WB · 카메라 CB) — 미뤄 둔 부분이 있으면 그 자리는 두고 뒤에 이어 씀 (WBo = 지금 모델의 처음) */
+static double (*WB)[3], (*CB)[3];
+static int *VCB, capWB, WBo, WBn;
+
+/* 작은 부분들의 채우기 (tfFill) 는 모아 두었다가 한 번에 여러 코어로 — 물체 수백 개가 저마다 삼각형 백 개쯤이면 부분마다
+ * 나누는 값이 더 큼. 삼각형 자리 (T3B · H3) 는 넣을 때 잡아 두므로 차례는 그대로 */
+typedef struct {
+    TfCx Q;
+    XF3 xf;
+    double s[3], uvm[8];
+    int w0, t0, h0, l0, k0, n; /* 꼭짓점 · 삼각형 · 누르기 · 목록의 처음 · 앞 일들의 삼각형 합 · 수 */
+} TfJob;
+
+static TfJob *TFJ;
+static int nTFJ, capTFJ, *TFL, nTFL, capTFL;
+
+static void tfJobs(void *cx, int a, int b) {
+    (void)cx;
+    int lo = 0, hi = nTFJ - 1;
+    while (lo < hi) {
+        int m = (lo + hi + 1) / 2;
+        if (TFJ[m].k0 <= a) lo = m;
+        else hi = m - 1;
+    }
+    for (; lo < nTFJ && a < b; lo++) {
+        TfJob *J = &TFJ[lo];
+        int e = J->k0 + J->n < b ? J->k0 + J->n : b;
+        tfFill(&J->Q, a - J->k0, e - J->k0);
+        a = e;
+    }
+}
+
+static void tfFlush(void) {
+    if (nTFJ) {
+        for (int i = 0; i < nTFJ; i++) { /* 모으는 동안 옮겨졌을 수 있어 자리는 이제 정함 */
+            TfJob *J = &TFJ[i];
+            J->Q.W = WB + J->w0;
+            J->Q.C = CB + J->w0;
+            J->Q.T = T3B + J->t0;
+            J->Q.H = H3 + J->h0;
+            J->Q.L = TFL + J->l0;
+            J->Q.xf = &J->xf;
+            J->Q.s = J->s;
+            J->Q.uvm = J->uvm;
+        }
+        jb_pfor(nTFL, tfJobs, NULL, 128);
+    }
+    nTFJ = nTFL = 0;
+    WBo = WBn = 0;
+}
+
+/* 다음 모델의 꼭짓점 자리 nv 칸 */
+static void tfVerts(int nv) {
+    if (WBn > 60000 || nTFL > 40000) tfFlush();
+    WBo = WBn;
+    if (WBo + nv > capWB) {
+        capWB = WBo + nv + 256 + capWB / 2;
+        WB = jb_realloc(WB, sizeof(double) * 3 * capWB);
+        CB = jb_realloc(CB, sizeof(double) * 3 * capWB);
+        VCB = jb_realloc(VCB, sizeof(int) * capWB);
+    }
+}
 
 static int tfPart(TfCx *Q) { /* 돌려줌: 예전 길로 갈 삼각형이 있으면 1 (TFC == 2 인 것만) */
     int n = Q->pt->ntri, nf = 0, ns = 0;
     if (n > TFcap) {
         TFcap = n + 1024;
         TFC = jb_realloc(TFC, TFcap);
-        TFL = jb_realloc(TFL, sizeof(int) * TFcap);
     }
+    if (nTFL + n > capTFL) {
+        capTFL = nTFL + n + 1024 + capTFL / 2;
+        TFL = jb_realloc(TFL, sizeof(int) * capTFL);
+    }
+    int *L = TFL + nTFL;
     Q->cls = TFC;
-    Q->L = TFL;
-    jb_pfor(n, tfClass, Q, 700);
+    Q->L = L;
+    jb_pfor(n, tfClass, Q, 256);
     for (int i = 0; i < n; i++) {
-        if (TFC[i] == 1) TFL[nf++] = i;
+        if (TFC[i] == 1) L[nf++] = i;
         else ns += TFC[i] == 2;
     }
     if (nf) {
@@ -451,7 +624,34 @@ static int tfPart(TfCx *Q) { /* 돌려줌: 예전 길로 갈 삼각형이 있으
         Q->T = T3B + nT3B;
         Q->H = H3 + nH3;
         Q->seq = nT3B;
-        jb_pfor(nf, tfFill, Q, 600);
+        Q->fl = fluoOf(Q->m, Q->fo);
+        Q->df = T3_DF;
+        Q->ground = T3_GROUND;
+        Q->fr = (unsigned char)T3_FR;
+        Q->sg = T3_SG;
+        Q->ior = T3_IOR;
+        Q->a0 = (unsigned char)T3_A0;
+        memcpy(Q->bc, T3_BC, 3);
+        Q->ro = T3_RO;
+        /* 물빛 · optix 빛은 그때그때의 전역 값을 봄 → 바로 */
+        if (nf < 2048 && Q->md->nv <= 8192 && !nOLV && !Q->md->wat && !Q->now) {
+            if (nTFJ == capTFJ) {
+                capTFJ = capTFJ ? capTFJ * 2 : 128;
+                TFJ = jb_realloc(TFJ, sizeof(TfJob) * capTFJ);
+            }
+            TfJob *J = &TFJ[nTFJ++];
+            J->Q = *Q;
+            J->xf = *Q->xf;
+            memcpy(J->s, Q->s, sizeof J->s);
+            memcpy(J->uvm, Q->uvm, sizeof J->uvm);
+            J->w0 = WBo;
+            J->t0 = nT3B;
+            J->h0 = nH3;
+            J->l0 = J->k0 = nTFL;
+            J->n = nf;
+            nTFL += nf;
+            WBn = WBo + Q->md->nv;
+        } else jb_pfor(nf, tfFill, Q, 128);
         nT3B += nf;
         nH3 += nf;
         T3_BUDGET += nf;

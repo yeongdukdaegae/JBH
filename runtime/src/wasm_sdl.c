@@ -15,6 +15,7 @@ GI("open") void jbwg_open(const char *title);
 GI("size") void jbwg_size(int *out4); /* 그리는 픽셀 w · h · 창 (CSS) w · h */
 GI("tex_new") int jbwg_tex_new(int w, int h);
 GI("tex_up") void jbwg_tex_up(int id, const void *px, int w, int h);
+GI("tex_sub") void jbwg_tex_sub(int id, const void *px, int x, int y, int w, int h, int tw, int th);
 GI("tex_scale") void jbwg_tex_scale(int id, int linear);
 GI("tex_del") void jbwg_tex_del(int id);
 GI("vid_tex") int jbwg_vid_tex(int id, int vid); /* <video> 의 장면을 텍스쳐로 → 1 = 장면이 있음 */
@@ -136,9 +137,25 @@ SDL_Texture *SDL_CreateTexture(SDL_Renderer *r, Uint32 fmt, int acc, int w, int 
 }
 
 int SDL_UpdateTexture(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) {
-    (void)rc;
-    (void)pitch;
-    jbwg_tex_up(t->id, px, t->w, t->h);
+    SDL_Rect r = rc ? *rc : (SDL_Rect){0, 0, t->w, t->h};
+    if (r.w <= 0 || r.h <= 0) return 0;
+    if (r.x < 0 || r.y < 0 || r.w > t->w - r.x || r.h > t->h - r.y) return -1;
+    const unsigned char *p = px;
+    if (pitch != r.w * 4) { /* 줄 사이가 떨어진 그림은 붙여서 보냄 (WebGL 1 에는 줄 너비 설정이 없음) */
+        static unsigned char *B;
+        static size_t cap;
+        size_t row = (size_t)r.w * 4, need = row * (size_t)r.h;
+        if (need > cap) {
+            unsigned char *q = realloc(B, need);
+            if (!q) return -1;
+            B = q;
+            cap = need;
+        }
+        for (int y = 0; y < r.h; y++) memcpy(B + row * (size_t)y, p + (ptrdiff_t)pitch * y, row);
+        p = B;
+    }
+    if (r.w == t->w && r.h == t->h) jbwg_tex_up(t->id, p, t->w, t->h);
+    else jbwg_tex_sub(t->id, p, r.x, r.y, r.w, r.h, t->w, t->h);
     return 0;
 }
 

@@ -796,7 +796,10 @@ void jb_build(void) {
         if (isjbl && strncmp(f, "lib/", 4)) continue;
         extern int jb_try_parse(const char *path, int isLib, NodeList *out);
         NodeList ast;
-        if (!jb_try_parse(f, isjbl, &ast)) continue;
+        if (!jb_try_parse(f, isjbl, &ast)) {
+            badAdd(f, isjbl);
+            continue;
+        }
         ds = jb_realloc(ds, sizeof(Decl) * (nd + 1));
         ds[nd].ast = ast;
         ds[nd].file = f;
@@ -806,6 +809,10 @@ void jb_build(void) {
         for (int i = 0; i < ds[q].ast.n; i++) {
             Node *s = ds[q].ast.v[i];
             if (s->k != N_VAR || !s->pub) continue;
+            if (s->tyName && !s->ty) { /* 불러오지 않은 파일의 var public 타입 — 형식은 recCollect 가 모은 것에서 */
+                if (strncmp(s->tyName, "func(", 5) && !rec_find(s->tyName)) continue;
+                recTy(ds[q].file, s->line, s->tyName, &s->ty);
+            }
             Info *ex_ = publicOf(s->name);
             if (ex_ && !dimsEq(ex_, s->ty, s->dims)) {
                 char a[64], b[64];

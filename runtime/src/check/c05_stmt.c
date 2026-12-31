@@ -157,6 +157,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
         case N_ASSIGN: {
             curLine = s->line;
             Info *i = look(s->name, sc, ns);
+            if (!i) undecl(s->line, s->name);
             if (!i) E(s, "변수 '%s' 이(가) 선언되지 않았습니다 (var 로 먼저 만드세요)", s->name);
             capRO(s, i);
             if (i->param && i->ty == TY_STRING) E(s, "string 매개변수 '%s' 의 값은 바꿀 수 없습니다", s->name);

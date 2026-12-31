@@ -313,6 +313,7 @@ static int fontOpen(TFont *f, const char *path, int needHangul) {
     void *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
     close(fd);
     if (m == MAP_FAILED) return 0;
+    stbtt_guard(m, (size_t)st.st_size); /* 등록한 만큼만 읽음 — 안 부르면 InitFont 가 실패 */
     int n = stbtt_GetNumberOfFonts(m);
     if (n < 1) n = 1;
     for (int i = 0; i < n; i++) {
@@ -325,6 +326,7 @@ static int fontOpen(TFont *f, const char *path, int needHangul) {
         f->ok = 1;
         return 1;
     }
+    stbtt_guard(m, 0);
     munmap(m, (size_t)st.st_size);
     return 0;
 }

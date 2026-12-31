@@ -21,6 +21,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 DWORD nw = GetTickCount();
                 if (nw - lastF > 1500) {
                     lastF = nw;
+                    LINTGEN++; /* 밖에서 파일이 바뀌었을 수 있음 */
+                    if (CURD >= 0 && DOCS[CURD].lintLn > 0) lintStart(CURD);
                     plFire(JDH_EV_FOCUS, L"");
                 }
             }
@@ -447,6 +449,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
                 case ID_EDIT:
                     if (HIWORD(wp) == EN_CHANGE && !COLORING && CURD >= 0) {
                         DOCS[CURD].ver++;
+                        LINTGEN++;
                         lkEdit(); /* 빨간 줄 검사는 저장할 때만 (전에는 0.7 초 쉬면) */
                         if (!DOCS[CURD].dirty) {
                             DOCS[CURD].dirty = 1;

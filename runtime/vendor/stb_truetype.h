@@ -1779,7 +1779,7 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
          if (flagcount == 0) {
             flags = ttBYTE(points); ++points;
             if (flags & 8)
-               flagcount = ttBYTE(points); ++points;
+               { flagcount = ttBYTE(points); ++points; }
          } else
             --flagcount;
          vertices[off+i].type = flags;

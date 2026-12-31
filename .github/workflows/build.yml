@@ -625,6 +625,13 @@ jobs:
           jdh new project ManyGame
           cp tests/fixtures/manybody-main.jb ManyGame/main.jb; (cd ManyGame && timeout 40 jawbreaker . < /dev/null) | grep -xF 'MANY2D 60 1'
           cp tests/fixtures/manybody3-main.jb ManyGame/main.jb; (cd ManyGame && timeout 40 jawbreaker . < /dev/null) | grep -xF 'MANY3D 200'
+          # 코어 1 개와 4 개의 그림이 완전히 같음 (기체 · 물 · 물체 천 개)
+          bash tests/cores.sh "$(command -v jawbreaker)" "$PWD/examples"
+          # 선언한 변수를 없다고 하지 않는지 · 못 쓰는 변수는 까닭을 알리는지
+          python3 tests/undecl.py "$(command -v jawbreaker)" "$PWD"
+          # 글꼴 읽기 (.ttf 의 글자 모양이 글꼴이 말한 상자 안에 있는지)
+          cc -O1 -w -Iruntime/vendor tests/font_shape.c -o /tmp/font_shape -lm
+          /tmp/font_shape $(find /usr/share/fonts -name 'DejaVu*.ttf' -o -name 'Liberation*.ttf' -o -name 'Nanum*.ttf' | head -12)
       - name: 게임패드 — jaw.isPadInput · jaw.pad · padRumble (SDL 가상 패드 · 기록 재생)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

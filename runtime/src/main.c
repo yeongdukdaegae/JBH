@@ -878,35 +878,39 @@ static void usage(const char *a0) {
             a0);
 }
 
-/* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일" — 그 파일만 저장하지 않은 글 (임시 파일) 로 바꿔서 검사 */
+/* Dev. 의 실시간 검사: JB_CHECK_SRC="프로젝트 기준 경로|임시 파일|경로|임시 파일…" — 그 파일들을 저장하지 않은 글 (임시
+ * 파일) 로 바꿔서 검사 · 첫 것 = 지금 고치는 파일 · 나머지 = 저장하지 않은 다른 탭 */
 static void checkSrcOverride(void) {
     const char *e = getenv("JB_CHECK_SRC");
     if (!e || !*e || !RT_OPT.checkOnly) return;
-    const char *bar = strchr(e, '|');
-    if (!bar) return;
-    char rel[PATH_MAX];
-    size_t rl = (size_t)(bar - e);
-    if (rl >= sizeof rel) return;
-    memcpy(rel, e, rl);
-    rel[rl] = 0;
-    for (char *q = rel; *q; q++)
-        if (*q == '\\') *q = '/';
-    size_t L;
-    char *t = readAll(bar + 1, &L);
-    if (!t) return;
-    {
+    for (int first = 1; e && *e; first = 0) {
+        const char *bar = strchr(e, '|'), *z = bar ? strchr(bar + 1, '|') : NULL;
+        if (!bar) return;
+        if (!z) z = bar + strlen(bar);
+        char rel[PATH_MAX], tmp[PATH_MAX];
+        size_t rl = (size_t)(bar - e), tl = (size_t)(z - bar - 1);
+        if (rl >= sizeof rel || tl >= sizeof tmp) return;
+        memcpy(rel, e, rl);
+        rel[rl] = 0;
+        memcpy(tmp, bar + 1, tl);
+        tmp[tl] = 0;
+        e = *z ? z + 1 : NULL;
+        for (char *q = rel; *q; q++)
+            if (*q == '\\') *q = '/';
+        size_t L;
+        char *t = readAll(tmp, &L);
+        if (!t) continue;
         char *w = t;
         for (char *q = t; *q; q++)
             if (!(*q == '\r' && q[1] == '\n')) *w++ = *q;
         *w = 0;
         L = (size_t)(w - t);
-    }
-    SrcFile *f = proj_file(rel);
-    if (f) {
+        SrcFile *f = proj_file(rel);
+        if (!f) continue;
         f->text = t;
         f->len = L;
         extern const char *JB_CHECK_REL;
-        JB_CHECK_REL = f->path;
+        if (first) JB_CHECK_REL = f->path;
     }
 }
 #ifdef _WIN32

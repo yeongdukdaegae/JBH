@@ -130,6 +130,7 @@ extern __thread Ctl C;
 #endif
 /* gfx.c 일꾼 스레드로 [0, n) 나눠 돌림 · mn 보다 적으면 한 스레드 */
 void jb_pfor(int n, void (*fn)(void *, int, int), void *cx, int mn);
+int jb_max_core(void); /* 나눠 쓰는 코어 수 (HTML 은 1) */
 int cgen_write(const char *path);
 void cgen_link(void); /* cgen.c — 컴파일러 1단계 */
 #define RT(n, ...) jb_fail((n)->file, (n)->line, __VA_ARGS__)

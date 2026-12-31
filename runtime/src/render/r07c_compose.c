@@ -432,6 +432,12 @@ static void dbSetup(void *cx, int i0, int i1) {
     for (int i = i0; i < i1; i++) {
         /* 버린 삼각형 = 빈 줄 범위 (목록에 안 들어감) */
         const Tri3 *S = &T3B[T3O[i]];
+        if (i + 6 < i1) { /* 정렬한 차례 = 메모리에서는 흩어짐 → 미리 읽어 둠 */
+            const char *q = (const char *)&T3B[T3O[i + 6]];
+            __builtin_prefetch(q);
+            __builtin_prefetch(q + 64);
+            __builtin_prefetch(q + 128);
+        }
         DbTri *T = &DBT_[i];
         T->rt = 0;
         T->y0 = 8;
@@ -570,6 +576,25 @@ static void dbSetup(void *cx, int i0, int i1) {
     }
 }
 
+/* 화면 크기 버퍼들을 줄 단위로 지움 · 다 그린 그림을 텍스쳐로 — 여러 코어로 */
+typedef struct {
+    size_t w;
+    void *p[3];
+    char *to;
+    int pitch;
+} DbRows;
+
+static void dbWipe(void *cx, int a, int b) {
+    const DbRows *R = cx;
+    for (int k = 0; k < 3; k++)
+        if (R->p[k]) memset((char *)R->p[k] + 4 * R->w * a, 0, 4 * R->w * (size_t)(b - a));
+}
+
+static void dbOut(void *cx, int a, int b) {
+    const DbRows *R = cx;
+    for (int y = a; y < b; y++) memcpy(R->to + (size_t)y * R->pitch, DBC + (size_t)y * R->w, 4 * R->w);
+}
+
 static int dbDraw(void) {
     int tw, th;
     SDL_Texture *tg = SDL_GetRenderTarget(ren);
@@ -587,8 +612,21 @@ static int dbDraw(void) {
     }
     DBW = tw;
     DBH = th;
-    memset(DBZ, 0, sizeof(float) * (size_t)tw * th);
-    memset(DBC, 0, 4 * (size_t)tw * th);
+    if (DB_PLANEX < 0) {
+        DB_SPAN = getenv("JDH_NODBSPAN") == NULL;
+        DB_DEFER = getenv("JDH_NODEFER") == NULL;
+        DB_PLANEX = getenv("JDH_PLANEX") != NULL;
+        DB_OLDSTEP = getenv("JDH_OLDSTEP") != NULL;
+        DB_NOHINT = getenv("JDH_NOHINT") != NULL;
+    }
+    if (DB_DEFER && (long)tw * th > DBIcap) {
+        DBIcap = tw * th;
+        DBI = jb_realloc(DBI, 4 * (size_t)DBIcap);
+    }
+    {
+        DbRows R = {(size_t)tw, {DBZ, DBC, DB_DEFER ? DBI : NULL}, NULL, 0};
+        jb_pfor(th, dbWipe, &R, 64);
+    }
     if (nT3B > DBTcap) {
         DBTcap = nT3B + 1024;
         DBT_ = jb_realloc(DBT_, sizeof(DbTri) * DBTcap);
@@ -628,13 +666,6 @@ static int dbDraw(void) {
     nrt = ngl + nmt;
     DBNI = 2 * jb_max_core();
     if (DBNI < 1) DBNI = 1;
-    if (DB_PLANEX < 0) {
-        DB_SPAN = getenv("JDH_NODBSPAN") == NULL;
-        DB_DEFER = getenv("JDH_NODEFER") == NULL;
-        DB_PLANEX = getenv("JDH_PLANEX") != NULL;
-        DB_OLDSTEP = getenv("JDH_OLDSTEP") != NULL;
-        DB_NOHINT = getenv("JDH_NOHINT") != NULL;
-    }
     DB_RT = nrt > 0;
     DB_GLASS = ngl > 0;
     size_t np = (size_t)tw * th;
@@ -691,13 +722,6 @@ static int dbDraw(void) {
             int b0 = DBK[i].y0 >> 3, b1 = DBK[i].y1 >> 3;
             if (b1 - b0 >= DBNI) b1 = b0 + DBNI - 1;
             for (int b = b0; b <= b1; b++) DBL[DBLS[b % DBNI + 1]++] = i;
-        }
-        if (DB_DEFER) {
-            if ((long)np > DBIcap) {
-                DBIcap = (int)np;
-                DBI = jb_realloc(DBI, 4 * np);
-            }
-            memset(DBI, 0, 4 * np);
         }
     }
     int ngl0 = ngl;
@@ -864,7 +888,10 @@ static int dbDraw(void) {
     void *pp;
     int pitch;
     if (SDL_LockTexture(DBTX, NULL, &pp, &pitch)) return 0;
-    for (int y = 0; y < th; y++) memcpy((char *)pp + (size_t)y * pitch, DBC + (size_t)y * tw, (size_t)tw * 4);
+    {
+        DbRows R = {(size_t)tw, {NULL, NULL, NULL}, pp, pitch};
+        jb_pfor(th, dbOut, &R, 64);
+    }
     SDL_UnlockTexture(DBTX);
     SDL_FRect dr = {0, 0, tw / sx, th / sy};
     SDL_RenderCopyF(ren, DBTX, NULL, &dr);

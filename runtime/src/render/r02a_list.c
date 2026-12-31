@@ -113,13 +113,58 @@ static void triKey(void *cx, int a, int b) { /* 기본 그리기의 정렬 키 (
     }
 }
 
+/* 기수 정렬 (11 비트씩) 을 조각으로 나눠 여러 코어로 */
+enum { RX_P = 8 };
+
+typedef struct {
+    int n, np, sh;
+    unsigned long long *K, *K2, o[RX_P], a[RX_P];
+    int *I, *I2, c[RX_P][2048];
+} RxCx;
+
+static int rxAt(const RxCx *X, int p) { return (int)((long long)X->n * p / X->np); }
+
+static void rxBits(void *cx, int p0, int p1) {
+    RxCx *X = cx;
+    for (int p = p0; p < p1; p++) {
+        unsigned long long o = 0, a = ~0ull;
+        for (int i = rxAt(X, p), e = rxAt(X, p + 1); i < e; i++) {
+            o |= X->K[i];
+            a &= X->K[i];
+        }
+        X->o[p] = o;
+        X->a[p] = a;
+    }
+}
+
+static void rxCount(void *cx, int p0, int p1) {
+    RxCx *X = cx;
+    for (int p = p0; p < p1; p++) {
+        int *c = X->c[p], sh = X->sh;
+        memset(c, 0, sizeof X->c[p]);
+        for (int i = rxAt(X, p), e = rxAt(X, p + 1); i < e; i++) c[X->K[i] >> sh & 2047]++;
+    }
+}
+
+static void rxMove(void *cx, int p0, int p1) {
+    RxCx *X = cx;
+    for (int p = p0; p < p1; p++) {
+        int *c = X->c[p], sh = X->sh;
+        for (int i = rxAt(X, p), e = rxAt(X, p + 1); i < e; i++) {
+            int d = c[X->K[i] >> sh & 2047]++;
+            X->K2[d] = X->K[i];
+            X->I2[d] = X->I[i];
+        }
+    }
+}
+
 static void triSort(void) {
     if (GLON) {
         memset(TXK, 0, sizeof TXK);
         nTX = 0;
     }
     static unsigned long long *K, *K2;
-    static int *I, *I2, *P, capK;
+    static int *I, *I2, capK;
     int n = nT3B;
     if (n > capK) {
         capK = n + 1024;
@@ -127,20 +172,11 @@ static void triSort(void) {
         K2 = jb_realloc(K2, 8 * capK);
         I = jb_realloc(I, sizeof(int) * capK);
         I2 = jb_realloc(I2, sizeof(int) * capK);
-        P = jb_realloc(P, sizeof(int) * capK);
     }
     T3O = I;
     if (n < 2) {
         if (n == 1) I[0] = 0;
         return;
-    }
-    if (n > capK) {
-        capK = n + 1024;
-        K = jb_realloc(K, 8 * capK);
-        K2 = jb_realloc(K2, 8 * capK);
-        I = jb_realloc(I, sizeof(int) * capK);
-        I2 = jb_realloc(I2, sizeof(int) * capK);
-        P = jb_realloc(P, sizeof(int) * capK);
     }
     if (!GLON) {
         void *cx[2] = {K, I};
@@ -175,26 +211,34 @@ static void triSort(void) {
                 K[i] = (K[i] & 0xffffffff00000000ull) | lo32;
             }
         }
-    /* 11 비트씩 여섯 번 — 세는 것은 한 번에 · 모두 같은 자리는 건너뜀 */
-    static int cnt[6][2048];
-    memset(cnt, 0, sizeof cnt);
-    for (int i = 0; i < n; i++) {
-        unsigned long long k = K[i];
-        for (int q = 0; q < 6; q++) cnt[q][k >> (q * 11) & 2047]++;
+    int np = n > 12000 ? jb_max_core() : 1; /* 조각 수 (조각마다 세고 · 조각 차례대로 자리를 나눠 받아 안정 정렬 그대로) */
+    if (np > RX_P) np = RX_P;
+    static RxCx X;
+    X.n = n;
+    X.np = np;
+    X.K = K;
+    /* 모든 키에서 같은 자리는 건너뜀 */
+    jb_pfor(np, rxBits, &X, np > 1 ? 1 : 2);
+    unsigned long long o = 0, a = ~0ull;
+    for (int p = 0; p < np; p++) {
+        o |= X.o[p];
+        a &= X.a[p];
     }
-    for (int q = 0; q < 6; q++) {
-        int *c = cnt[q], sh = q * 11;
-        if (c[K[0] >> sh & 2047] == n) continue;
-        for (int b = 0, t = 0; b < 2048; b++) {
-            int v = c[b];
-            c[b] = t;
-            t += v;
-        }
-        for (int i = 0; i < n; i++) {
-            int d = c[K[i] >> sh & 2047]++;
-            K2[d] = K[i];
-            I2[d] = I[i];
-        }
+    for (int sh = 0; sh < 64; sh += 11) {
+        if (!((o ^ a) >> sh & 2047)) continue;
+        X.K = K;
+        X.I = I;
+        X.K2 = K2;
+        X.I2 = I2;
+        X.sh = sh;
+        jb_pfor(np, rxCount, &X, np > 1 ? 1 : 2);
+        for (int b = 0, t = 0; b < 2048; b++)
+            for (int p = 0; p < np; p++) {
+                int v = X.c[p][b];
+                X.c[p][b] = t;
+                t += v;
+            }
+        jb_pfor(np, rxMove, &X, np > 1 ? 1 : 2);
         unsigned long long *tk = K;
         K = K2;
         K2 = tk;
@@ -203,7 +247,6 @@ static void triSort(void) {
         I2 = ti;
     }
     T3O = I;
-    (void)P;
 }
 
 static float T3_YMAX;

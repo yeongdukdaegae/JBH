@@ -36,6 +36,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
                 if (fm) return fnRefNode(e, fm, fd); /* 함수 이름 = 함수 값 */
                 if (mod_use(M, e->name))
                     E(e, "'%s' 은(는) 라이브러리 별칭입니다 — '%s.명령어' 형태로 쓰세요", e->name, e->name);
+                undecl(e->line, e->name);
                 E(e, "변수 '%s' 이(가) 선언되지 않았습니다 (var 형식 call %s; 으로 먼저 만드세요)", e->name, e->name);
             }
             e->info = i;

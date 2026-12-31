@@ -354,8 +354,10 @@ static void lzScene(DrawList *dl) {
 /* 지형 · 동굴: 막혔는지만 알 수 있으므로 절반씩 좁힘 */
 static double lzGround(const double *o, const double *d, double L) {
     for (int c = 0; c < nCAVES; c++) {
-        double h = 0;
-        if (cave_ray(CAVES[c], o, d, L, &h) && h > 0 && h < L) L = h;
+        double p[3], h;
+        if (!cave_ray(CAVES[c], o, d, L, p)) continue;
+        h = (p[0] - o[0]) * d[0] + (p[1] - o[1]) * d[1] + (p[2] - o[2]) * d[2];
+        if (h > 0 && h < L) L = h;
     }
     for (int t = 0; t < nTERS; t++) {
         Terra *T = TERS[t];

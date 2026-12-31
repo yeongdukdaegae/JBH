@@ -9,23 +9,54 @@
 #define TIMER_LINT 8
 #define WM_APP_LINT (WM_APP + 3)
 
+#define LINT_MORE 24 /* 함께 보낼 저장하지 않은 다른 탭의 수 */
+
 typedef struct {
     wchar_t path[MAX_PATH], proj[MAX_PATH], tmp[MAX_PATH];
     wchar_t *cmd, *env;
     char *text;
     DWORD n;
-    int ver;
+    int ver, gen;
     DWORD waitMs;
+    /* 저장하지 않은 다른 탭 — 여기에 새로 적은 선언도 알게 */
+    wchar_t *mtmp[LINT_MORE];
+    char *mtext[LINT_MORE];
+    DWORD mn[LINT_MORE];
+    int nm;
 } LintJob;
 
 typedef struct {
     wchar_t path[MAX_PATH];
-    int ver, ran;
+    int ver, gen, ran;
     wchar_t *out;
 } LintRes;
 
 static volatile LONG LINTBUSY;
 static int LINTAGAIN, LINTMARKED = -1;
+
+static int lintFresh(int i) { /* 지난 검사 결과를 그대로 써도 됨 */
+    return DOCS[i].lintVer == DOCS[i].ver && (DOCS[i].lintLn <= 0 || DOCS[i].lintGen == LINTGEN);
+}
+
+static void lintFree(LintJob *j) {
+    for (int k = 0; k < j->nm; k++) {
+        free(j->mtmp[k]);
+        free(j->mtext[k]);
+    }
+    free(j->cmd);
+    free(j->env);
+    free(j->text);
+    free(j);
+}
+
+static int lintTmp(const wchar_t *p, const char *b, DWORD n) {
+    HANDLE f = CreateFileW(p, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    DWORD w;
+    WriteFile(f, b, n, &w, NULL);
+    CloseHandle(f);
+    return 1;
+}
 
 static int lintable(int i) {
     if (i < 0 || i >= NDOCS || DOCS[i].kind || DOCS[i].ro || !PROJ[0] || langOf(DOCS[i].path) != LG_JB) return 0;
@@ -41,11 +72,12 @@ static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs, int nowait)
     _snwprintf(jdh, MAX_PATH, L"%ls\\jdh.exe", BINDIR);
     jdh[MAX_PATH - 1] = 0;
     if (!fileExists(jdh)) return NULL;
-    if (i == CURD) docStash();
+    docStash();
     LintJob *j = calloc(1, sizeof *j);
     wcscpy(j->path, DOCS[i].path);
     wcscpy(j->proj, PROJ);
     j->ver = DOCS[i].ver;
+    j->gen = LINTGEN;
     j->waitMs = waitMs;
     j->text = wideToUtf8(DOCS[i].text ? DOCS[i].text : L"", &j->n);
     _snwprintf(j->tmp, MAX_PATH, L"%ls\\build\\jdh\\%ls", PROJ, tmpName);
@@ -60,9 +92,28 @@ static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs, int nowait)
     size_t cn = 0;
     while (cur[cn] || cur[cn + 1]) cn++;
     cn += 1;
-    wchar_t add[MAX_PATH * 2 + 64];
-    _snwprintf(add, MAX_PATH * 2 + 64, L"JB_CHECK_SRC=%ls|build/jdh/%ls", rel, tmpName);
-    add[MAX_PATH * 2 + 63] = 0;
+    size_t ac = (size_t)(LINT_MORE + 1) * (MAX_PATH + 48), ao;
+    wchar_t *add = malloc(ac * sizeof(wchar_t));
+    _snwprintf(add, ac, L"JB_CHECK_SRC=%ls|build/jdh/%ls", rel, tmpName);
+    add[ac - 1] = 0;
+    ao = wcslen(add);
+    size_t pl = wcslen(PROJ);
+    for (int k = 0; k < NDOCS && j->nm < LINT_MORE; k++) {
+        const Doc *d = &DOCS[k];
+        if (k == i || d->kind || d->ro || !d->dirty || !d->text || langOf(d->path) != LG_JB) continue;
+        if (_wcsnicmp(d->path, PROJ, pl) || d->path[pl] != L'\\') continue;
+        wchar_t nm[64], full[MAX_PATH];
+        _snwprintf(nm, 64, L"%d-%ls", j->nm + 1, tmpName);
+        nm[63] = 0;
+        _snwprintf(full, MAX_PATH, L"%ls\\build\\jdh\\%ls", PROJ, nm);
+        full[MAX_PATH - 1] = 0;
+        _snwprintf(add + ao, ac - ao, L"|%ls|build/jdh/%ls", d->path + pl + 1, nm);
+        add[ac - 1] = 0;
+        ao = wcslen(add);
+        j->mtmp[j->nm] = _wcsdup(full);
+        j->mtext[j->nm] = wideToUtf8(d->text, &j->mn[j->nm]);
+        j->nm++;
+    }
     for (wchar_t *q = add; *q; q++)
         if (*q == L'\\') *q = L'/';
     size_t an = wcslen(add);
@@ -76,6 +127,7 @@ static LintJob *lintJob(int i, const wchar_t *tmpName, DWORD waitMs, int nowait)
     }
     memcpy(j->env + o, add, (an + 1) * sizeof(wchar_t));
     o += an + 1;
+    free(add);
     if (nowait) {
         wcscpy(j->env + o, L"JB_CHECK_NOWAIT=1");
         o += 18;
@@ -89,21 +141,18 @@ static LintRes *lintRun(LintJob *j) { /* 뒤 스레드에서도 씀 (전역을 �
     LintRes *r = calloc(1, sizeof *r);
     wcscpy(r->path, j->path);
     r->ver = j->ver;
+    r->gen = j->gen;
     wchar_t d[MAX_PATH];
     _snwprintf(d, MAX_PATH, L"%ls\\build", j->proj);
     d[MAX_PATH - 1] = 0;
     CreateDirectoryW(d, NULL);
     wcscat(d, L"\\jdh");
     CreateDirectoryW(d, NULL);
-    HANDLE f = CreateFileW(j->tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (f != INVALID_HANDLE_VALUE) {
-        DWORD w;
-        WriteFile(f, j->text, j->n, &w, NULL);
-        CloseHandle(f);
-    }
+    int ok = lintTmp(j->tmp, j->text, j->n);
+    for (int k = 0; k < j->nm; k++) lintTmp(j->mtmp[k], j->mtext[k], j->mn[k]);
     SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE};
     HANDLE rd = NULL, wr = NULL;
-    if (f != INVALID_HANDLE_VALUE && CreatePipe(&rd, &wr, &sa, 0)) {
+    if (ok && CreatePipe(&rd, &wr, &sa, 0)) {
         SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
         HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, NULL);
         STARTUPINFOW si;
@@ -177,10 +226,8 @@ static LintRes *lintRun(LintJob *j) { /* 뒤 스레드에서도 씀 (전역을 �
         if (job) CloseHandle(job);
     }
     DeleteFileW(j->tmp);
-    free(j->cmd);
-    free(j->env);
-    free(j->text);
-    free(j);
+    for (int k = 0; k < j->nm; k++) DeleteFileW(j->mtmp[k]);
+    lintFree(j);
     return r;
 }
 
@@ -279,6 +326,7 @@ static int lintApply(LintRes *r) {
             int was = DOCS[i].lintLn;
             DOCS[i].lintVer = r->ver;
             DOCS[i].lintLn = ln;
+            DOCS[i].lintGen = r->gen;
             wcscpy(DOCS[i].lintMsg, msg);
             if (i == CURD) {
                 lintMark();
@@ -294,7 +342,7 @@ static int lintApply(LintRes *r) {
 }
 
 static void lintStart(int i) {
-    if (!lintable(i) || DOCS[i].lintVer == DOCS[i].ver) return;
+    if (!lintable(i) || lintFresh(i)) return;
     if (InterlockedCompareExchange(&LINTBUSY, 1, 0)) {
         LINTAGAIN = 1;
         return;
@@ -308,10 +356,7 @@ static void lintStart(int i) {
     HANDLE t = CreateThread(NULL, 0, lintThread, j, 0, NULL);
     if (t) CloseHandle(t);
     else {
-        free(j->cmd);
-        free(j->env);
-        free(j->text);
-        free(j);
+        lintFree(j);
         LINTBUSY = 0;
     }
 }
@@ -331,12 +376,12 @@ static void lintDone(LintRes *r) {
 static int lintNow(int i, DWORD waitMs) {
     if (!lintable(i)) return 0;
     if (i == CURD) docStash();
-    if (DOCS[i].lintVer == DOCS[i].ver) return DOCS[i].lintLn;
+    if (lintFresh(i)) return DOCS[i].lintLn;
     /* 뒤에서 도는 검사와 실행기 (-live.exe) 를 같이 쓰지 않게 */
     DWORD t0 = GetTickCount();
     while (LINTBUSY && GetTickCount() - t0 < waitMs) Sleep(20);
     if (LINTBUSY) return -1;
-    if (DOCS[i].lintVer == DOCS[i].ver) return DOCS[i].lintLn;
+    if (lintFresh(i)) return DOCS[i].lintLn;
     DWORD used = GetTickCount() - t0, left = used + 1500 < waitMs ? waitMs - used : 1500;
     LintJob *j = lintJob(i, L"live-save.jb", left, waitMs <= LINT_SAVE_MS);
     if (!j) return 0;
@@ -356,7 +401,8 @@ static void lintShown(int i) { /* 탭을 보일 때: SetWindowText 로 서식이
         status(T(S_LINT_ERR), baseName(ERRPATH), ERRLINE, ERRMSG);
     }
     if (!lintable(i)) return;
-    /* 탭을 열 때 새로 검사하지 않음 (저장할 때만) */
+    /* 탭을 열 때 새로 검사하지 않음 (저장할 때만) — 지난 검사가 오류였고 그 뒤 다른 파일을 고쳤으면 다시 */
+    if (DOCS[i].lintVer == DOCS[i].ver && !lintFresh(i)) lintStart(i);
     if (DOCS[i].lintVer == DOCS[i].ver) {
         lintMark();
         if (DOCS[i].lintLn > 0) status(T(S_LINT_ERR), baseName(DOCS[i].path), DOCS[i].lintLn, DOCS[i].lintMsg);

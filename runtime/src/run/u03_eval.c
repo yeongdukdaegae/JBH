@@ -701,7 +701,6 @@ Value ev(Node *e, Env *env) {
             if (e->target == M_JAW && e->key == 19) return v_num(OPX_SHADER); /* opx.isShader */
             /* jaw.maxCore */
             if (e->target == M_JAW && e->key == 18) {
-                extern int jb_max_core(void);
                 return v_num(jb_max_core());
             }
             /* jook.isColRotEnabled */

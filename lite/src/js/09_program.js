@@ -503,6 +503,7 @@ function buildProgram(files, mainPath) {
   }
   // var public — 프로젝트 전체가 함께 쓰는 변수 (같은 이름이면 같은 변수, 형식은 같아야 함)
   const publics = new Map();
+  const badDecl = [];
   // 실행에 쓰이지 않는 파일도 포함해 프로젝트 안의 모든 .jb · .jbl 에서 public 선언을 모음
   const declSrc = [...libs, ...tasks.values()].map(m => ({ ast: m.ast, file: m.file }));
   const loaded = new Set(declSrc.map(d => d.file));
@@ -513,8 +514,14 @@ function buildProgram(files, mainPath) {
     try {
       ast = parse(lex(files[f], f), f, f.endsWith('.jbl') ? 'jbl' : 'jb');
     } catch (e) {
+      const t = files[f];
+      badDecl.push({
+        err: e,
+        has: n =>
+          [...t.matchAll(/public[^;{}]*?call\s+([\p{L}\p{N}_]+)/gu)].some(x => x[1] === n),
+      });
       continue;
-    } // 오류가 있는 파일은 건너뜀
+    } // 오류가 있는 파일은 건너뜀 (거기 선언한 변수를 쓰면 그 오류를 보여 줌)
     declSrc.push({ ast, file: f });
   }
   for (const m of declSrc)
@@ -600,7 +607,7 @@ function buildProgram(files, mainPath) {
         ex.clash = i.file;
     }
   for (const m of tasks.values()) if (m.bound) for (let a = extOf(m); a; a = extOf(a)) a.bound = true; // 귀속된 파일의 부모도 그 오브젝트 기준 (obj.Xpos · "" id)
-  const prog = { libs, byId, tasks, mainPath, proj, publics, belongs, objVars, parentVars, sceneBelongs, files };
+  const prog = { libs, byId, tasks, mainPath, proj, publics, belongs, objVars, parentVars, sceneBelongs, files, badDecl };
   /*DEV-START*/ prog.exts = usedExt; /*DEV-END*/
   {
     // DisPlayer 와 obJector 는 형제라 같이 쓸 수 없음 (프로그램 전체) · obJector 면 colliders 도 안 됨 — 실행기 check.c 와 같은 문구

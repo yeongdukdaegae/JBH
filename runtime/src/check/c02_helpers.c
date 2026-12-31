@@ -401,9 +401,105 @@ static void compMark(Node *x, InfoMap **sc, int ns) {
     } else if (x->k == N_MAT && x->nrows == 1 && !x->empty) x->dynMat = 1;
 }
 
+/* l 안에서 이름이 n 인 var (public 말고) — line 앞의 것 중 가장 가까운 것, 없으면 뒤의 첫 것 */
+static void varIn(NodeList *l, const char *n, int line, Node **best) {
+    for (int i = 0; i < l->n; i++) {
+        Node *s = l->v[i];
+        if (!s) continue;
+        if (s->k == N_VAR && !s->pub && s->name && !strcmp(s->name, n)) {
+            Node *b = *best;
+            if (!b || (s->line <= line ? b->line > line || s->line > b->line : b->line > line && s->line < b->line))
+                *best = s;
+        }
+        varIn(&s->body, n, line, best);
+        varIn(&s->then, n, line, best);
+        varIn(&s->els, n, line, best);
+    }
+}
+
+/* 불러오지 않은 파일 중 오류가 있어 var public 을 모으지 못한 것 */
+static struct {
+    const char *f;
+    int lib;
+} *BADF;
+
+static int nBADF;
+
+static void badAdd(const char *f, int lib) {
+    BADF = jb_realloc(BADF, sizeof *BADF * (size_t)(nBADF + 1));
+    BADF[nBADF].f = f;
+    BADF[nBADF++].lib = lib;
+}
+
+static int idCh(int c) { return c == '_' || c >= 128 || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'); }
+
+/* 글 t 에 public … call 이름 이 있는가 (문법이 틀린 파일이라 글자로만) */
+static int pubText(const char *t, const char *n) {
+    size_t nl = strlen(n);
+    for (const char *p = t; (p = strstr(p, "public")) != NULL; p += 6) {
+        const char *e = p + strcspn(p, ";{}"), *c = strstr(p, "call");
+        if (!c || c > e) continue;
+        for (c += 4; *c == ' ' || *c == '\t' || *c == '\r' || *c == '\n'; c++) {}
+        if (!strncmp(c, n, nl) && !idCh((unsigned char)c[nl])) return 1;
+    }
+    return 0;
+}
+
+static NodeList parseFile(const char *path, int isLib);
+
+/* 보이지 않는 변수: 같은 이름의 선언이 어디에 있는지 찾아 까닭을 알림 (없으면 돌아옴 → 보통 문구) */
+static void undecl(int line, const char *n) {
+    Node *b = NULL, *top = NULL;
+    int rk = 0;
+    for (int i = 0; i < M->ast.n; i++) { /* 지금 검사하는 run · 함수 */
+        Node *s = M->ast.v[i];
+        if (s->k == N_RUN && rk++ == runK) top = s;
+        if (s == curFn) top = s;
+    }
+    if (top) {
+        varIn(&top->body, n, line, &b);
+        if (b && b->line <= line)
+            jb_fail(M->file, line,
+                    "변수 '%s' 은(는) %d번째 줄의 { } 안에서 만들어 그 { } 밖에서는 쓸 수 없습니다 — 밖에서도 쓰려면 그 { } 보다 앞에서 만드세요",
+                    n, b->line);
+        if (b)
+            jb_fail(M->file, line,
+                    "변수 '%s' 은(는) 더 아래인 %d번째 줄에서 만들어 아직 쓸 수 없습니다 — 그 줄을 여기보다 위로 옮기세요", n,
+                    b->line);
+    }
+    for (int i = 0; i < M->ast.n; i++) {
+        Node *s = M->ast.v[i];
+        if (s->k == N_VAR && !s->pub && s->name && !strcmp(s->name, n) && s->line > line)
+            jb_fail(M->file, line,
+                    "변수 '%s' 은(는) 더 아래인 %d번째 줄에서 만들어 아직 쓸 수 없습니다 — 그 줄을 여기보다 위로 옮기세요", n,
+                    s->line);
+    }
+    /* 선언이 있는 파일에 오류가 있음 → 그 오류를 보여 줌 */
+    for (int i = 0; i < nBADF; i++) {
+        const SrcFile *f = proj_file(BADF[i].f);
+        if (f && f->text && pubText(f->text, n)) (void)parseFile(BADF[i].f, BADF[i].lib);
+    }
+    varIn(&M->ast, n, line, &b);
+    if (b)
+        jb_fail(M->file, line,
+                "변수 '%s' 은(는) %d번째 줄의 다른 run{ } 이나 함수 안에서 만들어 여기서는 쓸 수 없습니다 — 함께 쓰려면 파일 맨 위 (run{ } 밖) 에서 만드세요",
+                n, b->line);
+    for (int t = 0; t < P.ntasks; t++) {
+        Module *m = P.tasks[t];
+        for (int i = 0; m != M && i < m->ast.n; i++) {
+            Node *s = m->ast.v[i];
+            if (s->k == N_VAR && !s->pub && s->name && !strcmp(s->name, n))
+                jb_fail(M->file, line,
+                        "변수 '%s' 은(는) 다른 파일 %s 의 %d번째 줄에서 만들어 그 파일에서만 쓸 수 있습니다 — 함께 쓰려면 두 파일 모두 var public 으로 선언하세요",
+                        n, m->file, s->line);
+        }
+    }
+}
+
 /* data.이름.… 의 이름: 선언된 data 변수 · 번호 인자: int */
 static void dataVar(Node *e, InfoMap **sc, int ns) {
     Info *i = look(e->name, sc, ns);
+    if (!i) undecl(e->line, e->name);
     if (!i) E(e, "변수 '%s' 이(가) 선언되지 않았습니다 (var data call %s; 로 먼저 만드세요)", e->name, e->name);
     if (i->ty != TY_DATA)
         E(e, "getPart · setPart 는 data 변수에만 쓸 수 있습니다 ('%s' 은(는) %s)", e->name, ty_name(i->ty));

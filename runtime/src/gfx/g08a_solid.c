@@ -262,6 +262,7 @@ void jb_pin_thread(const int *core, int n) {
 
 int jb_max_core(void) { return 1; }
 #else
+#include <sched.h>
 /* PF_USE = 쓰는 코어 수 (본 스레드 포함 · jaw.setMaxCore) · PF_T = 이번 나눔에 쓴 수 */
 static int PF_NT = -1, PF_n, PF_gen, PF_left, PF_T = 1, PF_CORES, PF_USE, PF_SEEN0[257];
 static PForFn PF_fn;

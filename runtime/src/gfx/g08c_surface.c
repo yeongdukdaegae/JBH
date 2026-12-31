@@ -544,6 +544,10 @@ static void flNormals(void *cx, int t0, int t1) {
     Flu *F = X->F;
     Model3 *md = F->md;
     double h = X->cs;
+    /* 이웃 삼각형은 꼭짓점을 나눠 가짐 (자리가 비트까지 같음) → 방금 잰 기울기를 다시 씀 */
+    enum { GC = 512 };
+    double K[GC][3], V[GC][3];
+    for (int k = 0; k < GC; k++) K[k][0] = NAN;
     for (int t = t0; t < t1; t++) {
         const double(*v)[3] = (const double(*)[3])(md->v + (long)t * 3);
         float *N = md->p[0].nrm[t];
@@ -553,10 +557,18 @@ static void flNormals(void *cx, int t0, int t1) {
         for (int q = 0; q < 3; q++) {
             double x = v[q][0] + F->P[0], y = v[q][1] + F->P[1], z = v[q][2] + F->P[2];
             double g[3], l;
-            if (!flGrad(X, x, y, z, g)) {
-                g[0] = flSample(X, x - h, y, z) - flSample(X, x + h, y, z);
-                g[1] = flSample(X, x, y - h, z) - flSample(X, x, y + h, z);
-                g[2] = flSample(X, x, y, z - h) - flSample(X, x, y, z + h);
+            unsigned long long b[3];
+            memcpy(b, v[q], sizeof b);
+            unsigned c = (unsigned)(((b[0] * 3 + b[1] * 5 + b[2] * 7) * 0x9e3779b97f4a7c15ull) >> 55);
+            if (K[c][0] == v[q][0] && K[c][1] == v[q][1] && K[c][2] == v[q][2]) memcpy(g, V[c], sizeof g);
+            else {
+                if (!flGrad(X, x, y, z, g)) {
+                    g[0] = flSample(X, x - h, y, z) - flSample(X, x + h, y, z);
+                    g[1] = flSample(X, x, y - h, z) - flSample(X, x, y + h, z);
+                    g[2] = flSample(X, x, y, z - h) - flSample(X, x, y, z + h);
+                }
+                memcpy(K[c], v[q], sizeof K[c]);
+                memcpy(V[c], g, sizeof g);
             }
             l = sqrt(dot3g(g, g));
             if (l < 1e-12 || dot3g(g, fn) <= 0) {

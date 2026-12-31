@@ -507,11 +507,7 @@ static void render3dIn(DrawList *dl) {
         /* 둘레 구가 화면 밖 (시야 네 면 · 눈 뒤) 이면 건너뜀 · 1 픽셀보다 작으면 건너뜀 · lod (현실적인 나무 · 바위)
          * 는 작을수록 간단한 판 */
         if (!sf && md->nv >= 8) {
-            if (md->rad <= 0) {
-                double r = 1e-9;
-                for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k])));
-                md->rad = r;
-            }
+            if (md->rad <= 0) m3bound(md);
             double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]},
                    R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
             double cc[3] = {dot3(d, C3R), dot3(d, C3U), dot3(d, C3F)};
@@ -596,11 +592,7 @@ static void render3dIn(DrawList *dl) {
         }
         R3_OBJ++;
         if (OJE_RMODE || OJE_EXR > 0) { /* 그리기 범위 · setExRender 2배 거리: 모델 전체가 밖이면 건너뜀 (둘레 구) */
-            if (md->rad <= 0) {
-                double r = 1e-9;
-                for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k])));
-                md->rad = r;
-            }
+            if (md->rad <= 0) m3bound(md);
             double R = md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2]))),
                    d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]};
             T3_ND = sqrt(dot3(d, d)) - R;
@@ -618,11 +610,7 @@ static void render3dIn(DrawList *dl) {
         }
         /* 동굴 안 물체 · 동굴 안에서 본 물체: 가운데 · 꼭대기가 둘 다 바위에 막히면 건너뜀 */
         if (nCAVES && !md->cave && !noCC && (CAVE_CAM || cave_in(P_[0], P_[1], P_[2]))) {
-            if (md->rad <= 0) {
-                double r = 1e-9;
-                for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k])));
-                md->rad = r;
-            }
+            if (md->rad <= 0) m3bound(md);
             /* 붙박이 물체: 눈이 거리의 0.5 % (+0.25) 넘게 움직였거나 (가려짐 8 · 보임 4) 프레임 지나야 다시 광선 — 숲
              * 터널에서 나무 수천 개가 매 프레임 광선 두 개씩 쏘던 것 */
             int ck = sgOn && i < SGcap && SGin[i] && !SGdyn[i] && NOCC_ == 0, hid = 0;
@@ -649,11 +637,7 @@ static void render3dIn(DrawList *dl) {
             }
         }
         if (nTERS && !GLON) { /* 언덕 뒤로 완전히 가려진 모델 — 깊이 버퍼가 없어 지형을 먼저 그리므로 건너뜀 */
-            if (md->rad <= 0) {
-                double r = 1e-9;
-                for (int k = 0; k < md->nv; k++) r = fmax(r, sqrt(dot3(md->v[k], md->v[k])));
-                md->rad = r;
-            }
+            if (md->rad <= 0) m3bound(md);
             /* 동굴 조각 · 동굴 안 물체는 언덕 가림을 하지 않음 */
             if (!md->cave && !(nCAVES && cave_in(P_[0], P_[1], P_[2])) &&
                 terHides(P_, md->rad * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])))))
@@ -763,16 +747,9 @@ static void render3dIn(DrawList *dl) {
         for (int k_ = 0; k_ < md->np; k_++) CT_N[3] += md->p[k_].ntri;
         double rx = m->rot[0] * D2R, ry = m->rot[1] * D2R, rz = m->rot[2] * D2R, cx = cos(rx), sx_ = sin(rx),
                cy = cos(ry), sy_ = sin(ry), cz = cos(rz), sz_ = sin(rz);
-        static double(*WB)[3], (*CB)[3];
-        static int *VCB, capWB; /* 모델마다 malloc 하지 않고 다시 씀 */
-        if (md->nv > capWB) {
-            capWB = md->nv + 256;
-            WB = jb_realloc(WB, sizeof(double) * 3 * capWB);
-            CB = jb_realloc(CB, sizeof(double) * 3 * capWB);
-            VCB = jb_realloc(VCB, sizeof(int) * capWB);
-        }
+        tfVerts(md->nv);
         if (ska) gfx_sk_model(ska, 1);
-        double(*W0)[3] = WB, (*Cm0)[3] = CB, (*W)[3] = W0, (*Cm)[3] = Cm0;
+        double(*W0)[3] = WB + WBo, (*Cm0)[3] = CB + WBo, (*W)[3] = W0, (*Cm)[3] = Cm0;
         /* 갈라진 소프트바디: 꼭짓점마다 조각 → 두 조각에 걸친 삼각형은 그 가운데의 조각으로 꼭짓점을 다시 셈 (금이
          * 생기지 않게) */
         int *VC = sf && sf->comp ? VCB : NULL;
@@ -1169,19 +1146,7 @@ static void render3dIn(DrawList *dl) {
                     z0 = w[2] < z0 ? w[2] : z0;
                     z1 = w[2] > z1 ? w[2] : z1;
                 }
-                if (!sf && md->bbV != (const void *)md->v) {
-                    double l[3] = {md->v[0][0], md->v[0][1], md->v[0][2]}, h[3] = {l[0], l[1], l[2]};
-                    for (int k = 1; k < md->nv; k++)
-                        for (int a = 0; a < 3; a++) {
-                            double q = md->v[k][a];
-                            if (q < l[a]) l[a] = q;
-                            if (q > h[a]) h[a] = q;
-                        }
-                    memcpy(md->bbl, l, sizeof l);
-                    memcpy(md->bbh, h, sizeof h);
-                    md->bbN = md->nv;
-                    md->bbV = (const void *)md->v;
-                }
+                if (!sf && md->bbV != (const void *)md->v) m3bound(md);
             }
             /* 얇은 판 (setCube 바닥 · 납작한 그림자 원판) 도 바닥 — 두께가 가로 · 깊이의 2% 이하 · 0.25 이하면 윗면
              * 높이 (y1) 의 바닥으로 */
@@ -1303,6 +1268,7 @@ static void render3dIn(DrawList *dl) {
                     Q.W = W;
                     Q.C = Cm;
                     Q.xf = &xf;
+                    Q.now = ska != NULL;
                     Q.s = s;
                     Q.mirror = mirror;
                     Q.r = r;
@@ -1714,6 +1680,7 @@ static void render3dIn(DrawList *dl) {
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
     OLM = OPM = ~0ull;
+    tfFlush();
     sparkEmit();
     lzFrame(dl);
     wkEmit3();
@@ -1743,46 +1710,15 @@ static void render3dIn(DrawList *dl) {
             }
         int rank[64];
         for (int k = 0; k < nG3; k++) rank[ord[k]] = k;
-        for (int i = 0; i < nT3B; i++) {
-            Tri3 *T = &T3B[i];
-            if (T->lay == -2) {
-                T->lay = 0x30000000;
-                continue;
-            } /* 기체 층 = 맨 나중 */
-            T->gd = 0;
-            /* GL: 깊이 버퍼가 픽셀마다 가림 — 층으로 나누면 물가가 삼각형 모양 (톱니) 이 됨 · 바닥은 조금 뒤로 밀어
-             * (polygon offset) 위에 놓인 것이 이김 */
-            if (GLON) {
-                T->gd = T->lay >= 0;
-                T->lay = 0;
-                continue;
-            }
-            if (T->lay >= 0) {
-                T->lay = 3 * rank[T->lay] + 1;
-                continue;
-            }
-            int n = 0;
-            for (int k = 0; k < nG3; k++)
-                if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
-            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n; /* 지형 삼각형 = 아래 바닥들 다음 · 물체 전 */
-        }
-        for (int i = 0; i < nH3; i++) { /* 누르기도 같은 층 */
-            Hit3 *T = &H3[i];
-            if (T->lay >= 0) {
-                T->lay = 3 * rank[T->lay] + 1;
-                continue;
-            }
-            int n = 0;
-            for (int k = 0; k < nG3; k++)
-                if (T->ymax > G3[k] + 1e-4 * (1 + fabs(G3[k]))) n++;
-            T->lay = T->lay == -3 ? 3 * n - 1 : 3 * n;
-        }
+        LayCx X = {rank, nG3};
+        T3_GLS = 0;
+        jb_pfor(nT3B, layTri, &X, 4000);
+        jb_pfor(nH3, layHit, &X, 4000);
     } else {
-        for (int i = 0; i < nT3B; i++) {
-            T3B[i].gd = 0;
-            T3B[i].lay = T3B[i].lay == -2 ? 0x30000000 : T3B[i].lay == -3 ? -1 : 0;
-        }
-        for (int i = 0; i < nH3; i++) H3[i].lay = H3[i].lay == -3 ? -1 : 0;
+        LayCx X = {NULL, 0};
+        T3_GLS = 0;
+        jb_pfor(nT3B, layTri, &X, 4000);
+        jb_pfor(nH3, layHit, &X, 4000);
     }
     if (getenv("JDH_3D_STATS")) fprintf(stderr, "3D %d\n", nT3B);
     if (ctOn) CT_MS[ctC] += perf_now() - ctT;

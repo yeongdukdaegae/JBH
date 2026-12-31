@@ -220,11 +220,22 @@ static void gAdvFix(void *cx, int c0, int c1) {
 
 /* 이웃 표: 칸마다 상자 안 · 막히지 않은 이웃 비트 (−x +x −y +y −z +z) · 압력에서 세는 이웃 수 (상자 밖 = 압력 0 도 셈
  * · 물체는 안 셈) */
-static void gNbr(GasX *G) {
+/* 3D = 층 (z) · 2D = 줄 (y) 단위로 여러 코어에 나눔 (작은 격자는 한 코어) */
+static void gPlanes(GasX *G, PForFn fn, void *cx) {
+    pforT(G->g.dim == 3 ? G->nz : G->ny, fn, cx, G->n >= GPAR ? 1 : 1 << 30);
+}
+
+/* 나눔 [p0, p1) 의 층 · 줄 범위 */
+#define GSPAN                                                                                                          \
+    int z0 = D == 3 ? p0 : 0, z1 = D == 3 ? p1 : 1, y0 = D == 3 ? 0 : p0, y1 = D == 3 ? ny : p1;
+
+static void gNbrRun(void *cx, int p0, int p1) {
+    GasX *G = cx;
     int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz, sxy = G->sxy;
-    for (int c = 0, kz = 0; kz < nz; kz++)
-        for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++, c++) {
+    GSPAN
+    for (int kz = z0; kz < z1; kz++)
+        for (int j = y0; j < y1; j++)
+            for (int i = 0, c = nx * j + sxy * kz; i < nx; i++, c++) {
                 unsigned m = 0;
                 int cnt = 0;
                 int in[6] = {i > 0, i + 1 < nx, j > 0, j + 1 < ny, D == 3 && kz > 0, D == 3 && kz + 1 < nz},
@@ -244,13 +255,17 @@ static void gNbr(GasX *G) {
             }
 }
 
+static void gNbr(GasX *G) { gPlanes(G, gNbrRun, G); }
+
 /* 압력: 발산을 없애는 p (SOR 가우스-자이델 · 지난 걸음의 p 에서 시작) — 물체 칸 이웃은 막힘 · 상자 밖은 0 (열림) */
-static void gProject(GasX *G) {
-    int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz, sxy = G->sxy, n = G->n;
+static void gDivRun(void *cx, int p0, int p1) { /* 발산 */
+    GasX *G = cx;
+    int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz, sxy = G->sxy;
     float h = (float)G->g.cs, h2 = h * h;
-    for (int c = 0, kz = 0; kz < nz; kz++)
-        for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++, c++) {
+    GSPAN
+    for (int kz = z0; kz < z1; kz++)
+        for (int j = y0; j < y1; j++)
+            for (int i = 0, c = nx * j + sxy * kz; i < nx; i++, c++) {
                 if (G->sol[c]) {
                     G->dv[c] = 0;
                     G->p[c] = 0;
@@ -273,33 +288,75 @@ static void gProject(GasX *G) {
                 /* 오른쪽 = 발산 × h² · ex = 터뜨림의 팽창 (그만큼 밖으로 흐름) */
                 G->dv[c] = (s / h - (G->exOn ? G->ex[c] : 0)) * h2;
             }
+}
+
+/* 가우스-자이델은 앞 칸의 새 값을 바로 쓰므로 한 번 안에서는 나눌 수 없음 → 반복 it 를 반복 it − 1 의 두 덩어리 뒤에서
+ *   따라가게 겹쳐 돌림 (한 코어로 차례대로 돈 것과 비트까지 같음)
+ *   반복은 앞 번호부터 나눠 받으므로 기다리는 상대는 늘 이미 도는 중 (서로 기다리다 멈추지 않음) */
+enum { GSOR = 16 };
+
+typedef struct {
+    GasX *G;
+    int U, nU; /* 덩어리 = U 칸 · 수 */
+    int done[GSOR][16];
+} GSor;
+
+static void gSorCells(const GasX *G, int c0, int c1) {
+    int D = G->g.dim, nx = G->nx, sxy = G->sxy;
     unsigned full = D == 2 ? 0x0F : 0x3F;
     const float om = 1.6f;
     float *P = G->p;
     const unsigned char *nb = G->nb, *nc = G->nc, *sol = G->sol;
     const float *R = G->dv;
-    for (int it = 0; it < 16; it++)
-        for (int c = 0; c < n; c++) {
-            if (sol[c]) continue;
-            unsigned m = nb[c];
-            float sm;
-            if (m == full) sm = P[c - 1] + P[c + 1] + P[c - nx] + P[c + nx] + (D == 3 ? P[c - sxy] + P[c + sxy] : 0);
-            else {
-                sm = 0;
-                if (m & 1) sm += P[c - 1];
-                if (m & 2) sm += P[c + 1];
-                if (m & 4) sm += P[c - nx];
-                if (m & 8) sm += P[c + nx];
-                if (m & 16) sm += P[c - sxy];
-                if (m & 32) sm += P[c + sxy];
-            }
-            int cnt = nc[c];
-            if (!cnt) continue;
-            P[c] += om * ((sm - R[c]) / cnt - P[c]);
+    for (int c = c0; c < c1; c++) {
+        if (sol[c]) continue;
+        unsigned m = nb[c];
+        float sm;
+        if (m == full) sm = P[c - 1] + P[c + 1] + P[c - nx] + P[c + nx] + (D == 3 ? P[c - sxy] + P[c + sxy] : 0);
+        else {
+            sm = 0;
+            if (m & 1) sm += P[c - 1];
+            if (m & 2) sm += P[c + 1];
+            if (m & 4) sm += P[c - nx];
+            if (m & 8) sm += P[c + nx];
+            if (m & 16) sm += P[c - sxy];
+            if (m & 32) sm += P[c + sxy];
         }
-    for (int c = 0, kz = 0; kz < nz; kz++)
-        for (int j = 0; j < ny; j++)
-            for (int i = 0; i < nx; i++, c++) {
+        int cnt = nc[c];
+        if (!cnt) continue;
+        P[c] += om * ((sm - R[c]) / cnt - P[c]);
+    }
+}
+
+static void gSorRun(void *cx, int i0, int i1) {
+    GSor *Q = cx;
+    for (int it = i0; it < i1; it++)
+        for (int u = 0; u < Q->nU; u++) {
+            if (it > 0) {
+                int need = u + 2 < Q->nU ? u + 2 : Q->nU;
+                for (int w = 0; __atomic_load_n(&Q->done[it - 1][0], __ATOMIC_ACQUIRE) < need; w++) {
+#ifndef JB_WASM
+                    PF_RELAX();
+                    if (w > 2000) sched_yield(); /* 상대가 코어를 뺏겼을 때 */
+#endif
+                }
+            }
+            int c1 = (u + 1) * Q->U;
+            gSorCells(Q->G, u * Q->U, c1 < Q->G->n ? c1 : Q->G->n);
+            __atomic_store_n(&Q->done[it][0], u + 1, __ATOMIC_RELEASE);
+        }
+}
+
+static void gGradRun(void *cx, int p0, int p1) { /* 속도에서 압력의 기울기를 뺌 */
+    GasX *G = cx;
+    int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz, sxy = G->sxy;
+    float h = (float)G->g.cs;
+    const float *P = G->p;
+    const unsigned char *sol = G->sol;
+    GSPAN
+    for (int kz = z0; kz < z1; kz++)
+        for (int j = y0; j < y1; j++)
+            for (int i = 0, c = nx * j + sxy * kz; i < nx; i++, c++) {
                 if (sol[c]) continue;
                 int cc[3] = {i, j, kz}, nn[3] = {nx, ny, nz}, off[3] = {1, nx, sxy};
                 float pc = P[c];
@@ -311,15 +368,33 @@ static void gProject(GasX *G) {
             }
 }
 
+static void gProject(GasX *G) {
+    gPlanes(G, gDivRun, G);
+    GSor Q;
+    memset(&Q, 0, sizeof Q);
+    Q.G = G;
+    if (G->g.dim == 3) Q.U = G->sxy;
+    else Q.U = G->nx * (1 + 400 / G->nx);
+    Q.nU = (G->n + Q.U - 1) / Q.U;
+    pforT(GSOR, gSorRun, &Q, G->n >= GPAR && Q.nU >= 8 ? 1 : GSOR);
+    gPlanes(G, gGradRun, G);
+}
+
 /* 소용돌이 살리기 (vorticity confinement · Fedkiw 2001): 되짚기로 뭉개진 작은 소용돌이를 되살림 — 연기가 말려
  * 올라가는 모양 */
-static void gSwirl(GasX *G, double dt) {
-    if (G->swirl <= 0) return;
+typedef struct {
+    GasX *G;
+    double dt;
+} GSwl;
+
+static void gCurlRun(void *cx, int p0, int p1) { /* 도는 세기 */
+    GasX *G = ((GSwl *)cx)->G;
     int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz;
-    double h = G->g.cs, eps = G->swirl * 2.5 * h;
+    double h = G->g.cs;
+    GSPAN
 #define GU(a, c) G->u[a][c]
-    for (int kz = 0; kz < nz; kz++)
-        for (int j = 0; j < ny; j++)
+    for (int kz = z0; kz < z1; kz++)
+        for (int j = y0; j < y1; j++)
             for (int i = 0; i < nx; i++) {
                 int c = gI(G, i, j, kz);
                 int xp = i + 1 < nx ? c + 1 : c, xm = i > 0 ? c - 1 : c, yp = j + 1 < ny ? c + nx : c,
@@ -339,8 +414,16 @@ static void gSwirl(GasX *G, double dt) {
                 G->cm[c] = (float)sqrt(wx * wx + wy * wy + wz * wz);
             }
 #undef GU
-    for (int kz = 0; kz < nz; kz++)
-        for (int j = 0; j < ny; j++)
+}
+
+static void gSwirlRun(void *cx, int p0, int p1) { /* 센 쪽으로 감아 줌 */
+    GasX *G = ((GSwl *)cx)->G;
+    double dt = ((GSwl *)cx)->dt;
+    int D = G->g.dim, nx = G->nx, ny = G->ny, nz = G->nz;
+    double h = G->g.cs, eps = G->swirl * 2.5 * h;
+    GSPAN
+    for (int kz = z0; kz < z1; kz++)
+        for (int j = y0; j < y1; j++)
             for (int i = 0; i < nx; i++) {
                 int c = gI(G, i, j, kz);
                 if (G->sol[c]) continue;
@@ -367,6 +450,13 @@ static void gSwirl(GasX *G, double dt) {
                 G->u[1][c] += (float)(eps * (gz * wx - gx * wz) * dt);
                 G->u[2][c] += (float)(eps * (gx * wy - gy * wx) * dt);
             }
+}
+
+static void gSwirl(GasX *G, double dt) {
+    if (G->swirl <= 0) return;
+    GSwl Q = {G, dt};
+    gPlanes(G, gCurlRun, &Q);
+    gPlanes(G, gSwirlRun, &Q);
 }
 
 /* 세계 자리 → 칸 단위 (칸 가운데 = 정수) */

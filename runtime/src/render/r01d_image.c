@@ -41,6 +41,48 @@ static double FL_PRES, RD_PIN[4];
 static int FL_ON = -1, FL_RIT;
 static long FLC[8];
 #endif
+typedef struct {
+    unsigned char *p, *m, *m2;
+    const int *F;
+    int w, h;
+} BldCx;
+
+static void bleedEdge(void *cx, int y0, int y1) { /* 보이는 칸과 닿은 투명한 칸을 m2 에 표시 */
+    const BldCx *Q = cx;
+    const unsigned char *m = Q->m;
+    int w = Q->w, h = Q->h;
+    for (int y = y0; y < y1; y++)
+        for (int x = 0; x < w; x++) {
+            size_t i = (size_t)y * w + x;
+            if (m[i]) continue;
+            for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h && !Q->m2[i]; yy++)
+                for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++)
+                    if (m[(size_t)yy * w + xx]) {
+                        Q->m2[i] = 1;
+                        break;
+                    }
+        }
+}
+
+static void bleedFill(void *cx, int q0, int q1) { /* 이번 바퀴의 칸 = 지난 바퀴까지 채운 이웃의 평균 */
+    const BldCx *Q = cx;
+    const unsigned char *m = Q->m;
+    unsigned char *p = Q->p;
+    int w = Q->w, h = Q->h;
+    for (int q = q0; q < q1; q++) {
+        int i = Q->F[q], x = i % w, y = i / w, s3[3] = {0, 0, 0}, k = 0;
+        for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h; yy++)
+            for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++) {
+                size_t t = (size_t)yy * w + xx;
+                if (!m[t]) continue;
+                for (int c = 0; c < 3; c++) s3[c] += p[t * 4 + c];
+                k++;
+            }
+        if (k)
+            for (int c = 0; c < 3; c++) p[(size_t)i * 4 + c] = (unsigned char)(s3[c] / k);
+    }
+}
+
 /* 투명한 칸의 색을 옆의 보이는 칸 색으로 채움 (알파는 그대로) — 선형 필터 · 밉맵에서 잎 · 풀 테두리에 흰 · 검은 테가
  * 끼지 않게 */
 static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
@@ -62,35 +104,13 @@ static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
     /* 첫 바퀴만 그림 전체를 훑고 · 그 뒤는 방금 채운 칸의 이웃만 (m2 = 이미 후보에 넣음) — 채운 색은 전체를 훑을 때와 같음 */
     int *F = jb_alloc(sizeof(int) * n), *F2 = jb_alloc(sizeof(int) * n), nf = 0;
     memset(m2, 0, n);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            size_t i = (size_t)y * w + x;
-            if (m[i]) continue;
-            int hit = 0;
-            for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h && !hit; yy++)
-                for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++)
-                    if (m[(size_t)yy * w + xx]) {
-                        hit = 1;
-                        break;
-                    }
-            if (hit) {
-                F[nf++] = (int)i;
-                m2[i] = 1;
-            }
-        }
+    BldCx B = {p, m, m2, NULL, w, h};
+    jb_pfor(h, bleedEdge, &B, n > 60000 ? 32 : 1 << 30);
+    for (size_t i = 0; i < n; i++)
+        if (m2[i]) F[nf++] = (int)i;
     for (int it = 0; it < 16 && nf; it++) {
-        for (int q = 0; q < nf; q++) {
-            int i = F[q], x = i % w, y = i / w, s3[3] = {0, 0, 0}, k = 0;
-            for (int yy = y > 0 ? y - 1 : 0; yy <= y + 1 && yy < h; yy++)
-                for (int xx = x > 0 ? x - 1 : 0; xx <= x + 1 && xx < w; xx++) {
-                    size_t t = (size_t)yy * w + xx;
-                    if (!m[t]) continue;
-                    for (int c = 0; c < 3; c++) s3[c] += p[t * 4 + c];
-                    k++;
-                }
-            if (k)
-                for (int c = 0; c < 3; c++) p[(size_t)i * 4 + c] = (unsigned char)(s3[c] / k);
-        }
+        B.F = F;
+        jb_pfor(nf, bleedFill, &B, 4000);
         for (int q = 0; q < nf; q++) m[F[q]] = 1;
         int nn = 0;
         for (int q = 0; q < nf; q++) {
@@ -236,7 +256,6 @@ static void dbDel(SDL_Texture *t) {
 #define SDL_UpdateTexture(t, r, p, q) dbUpd((t), (r), (p), (q))
 #define SDL_DestroyTexture(t) dbDel(t)
 static int dbDraw(void);
-int jb_max_core(void);
 #endif
 static SDL_Texture *imgTex(Img *im) {
     if (im->tex) return im->tex;

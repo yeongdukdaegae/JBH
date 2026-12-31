@@ -1108,6 +1108,7 @@ argCheck:;
               "loadJson 의 두 번째 값은 compound 변수 이름을 \"따옴표\" 로 씁니다 (예: jaw.loadJson(\"save.json\", \"sav\");)");
         const char *nm = jb_in(a->str);
         Info *i = look(nm, sc, ns);
+        if (!i) undecl(a->line, a->str);
         if (!i) E(a, "변수 '%s' 이(가) 선언되지 않았습니다 (var compound call %s; 로 먼저 만드세요)", a->str, a->str);
         if (i->ty != TY_COMPOUND)
             E(a, "loadJson 은 compound 변수에만 넣을 수 있습니다 ('%s' 은(는) %s)", a->str, ty_name(i->ty));
@@ -1346,6 +1347,7 @@ argCheck:;
                                           : "reply");
         c->asName = jb_in(c->asName);
         Info *i = look(c->asName, sc, ns);
+        if (!i) undecl(c->asLine, c->asName);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (rcv && i->ty != TY_COMPOUND)
             EL(c->asLine, "lm.receive 는 compound 변수에 [종류, 보낸 번호, 값] 으로 넣습니다 ('%s' 은(는) %s)",
@@ -1361,6 +1363,7 @@ argCheck:;
             E(c, "pasteText 는 받을 string 변수를 as (\"이름\") 으로 정합니다 (예: jaw.pasteText() as (\"s\");)");
         c->asName = jb_in(c->asName);
         Info *i = look(c->asName, sc, ns);
+        if (!i) undecl(c->asLine, c->asName);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (i->ty != TY_STRING)
             EL(c->asLine, "pasteText 는 string 변수에 넣습니다 ('%s' 은(는) %s)", c->asName, ty_name(i->ty));
@@ -1378,6 +1381,7 @@ argCheck:;
                                          : "items(\"log\")");
         c->asName = jb_in(c->asName);
         Info *i = look(c->asName, sc, ns);
+        if (!i) undecl(c->asLine, c->asName);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (strcmp(c->name, "get") && strcmp(c->name, "itemAt") && i->ty != TY_COMPOUND)
             EL(c->asLine, "%s 는 compound 변수에 넣습니다 ('%s' 은(는) %s)", c->name, c->asName, ty_name(i->ty));
@@ -1398,6 +1402,7 @@ argCheck:;
               c->name);
         c->asName = jb_in(c->asName);
         Info *i = look(c->asName, sc, ns);
+        if (!i) undecl(c->asLine, c->asName);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (i->ty != TY_STRING && i->ty != TY_INT && i->ty != TY_COMPOUND)
             EL(c->asLine,
@@ -1411,6 +1416,7 @@ argCheck:;
               !strcmp(c->name, "ask") ? "ask(\"p\", \"score\", [3, 4])" : "receive(\"p\")");
         c->asName = jb_in(c->asName);
         Info *i = look(c->asName, sc, ns);
+        if (!i) undecl(c->asLine, c->asName);
         if (!i) EL(c->asLine, "변수 '%s' 이(가) 선언되지 않았습니다", c->asName);
         if (strcmp(c->name, "ask") && i->ty != TY_COMPOUND)
             EL(c->asLine, "receive 는 compound 변수에 [이름, 값] 으로 넣습니다 ('%s' 은(는) %s)", c->asName,
