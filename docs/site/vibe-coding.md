@@ -1,6 +1,6 @@
 ---
 title: Vibe coding with JawBreaker
-kicker: AI guide · JawBreaker 0.10.9
+kicker: AI guide · JawBreaker 0.10.13
 lede: Describe what you want, let an AI assistant write the .jb code, run it, and tell it what to fix. This page covers how to set that up so the AI writes JawBreaker and not something that only looks like it.
 ---
 
@@ -19,10 +19,10 @@ The fix is simple: give the AI the language guide before you ask for anything. W
 
 The file has two parts:
 
-1. **Sections 1 to 7**: the grammar rules, the mistakes AIs make most, a 2D and a 3D example that run as they are, a character example, a table of the libraries, and what changed in each version.
+1. **Sections 1 to 7**: the grammar rules, the mistakes AIs make most, a 2D and a 3D example that run as they are, examples for a character, a first-person view and sound without files, a table of the libraries, and what changed in each version.
 2. **Appendix**: the built-in reference of every library, word for word.
 
-The whole file is long (around 250 KB). If your AI has a small context window, paste sections 1 to 7 plus the appendix of each library you plan to use. For a 2D game that's usually jawbreaker, DisPlayer and colliders. For a 3D game, take jawbreaker, obJector, jook, GLManager and optix.
+The whole file is long (around 280 KB). If your AI has a small context window, paste sections 1 to 7 plus the appendix of each library you plan to use. For a 2D game that's usually jawbreaker, DisPlayer and colliders. For a 3D game, take jawbreaker, obJector, jook, GLManager and optix.
 
 ## Chat assistants (Claude, ChatGPT, Gemini)
 
@@ -79,7 +79,7 @@ Even with the guide, these come up. If you see one, point the AI at it by name.
 |---|---|
 | `if (x > 0)` · `while (…)` | `if [x > 0]` · `loop [x > 0]{ }` |
 | `for (int i = 0; i < 10; i++)` | `loop [for (10)]{ }` |
-| `k++` | `k += 1;` |
+| `print(k++);` · `a = k++;` | `k++;` on its own line, then use `k` |
 | `int hp = 10;` at the top, `let`, `const` | `var int call hp = 10;` (or the short `int hp = 10;`) |
 | `return a + b;` | `returnVal(a + b);` |
 | code at the top level | everything inside `run{ }` |
@@ -92,6 +92,9 @@ Even with the guide, these come up. If you see one, point the AI at it by name.
 | `oje.setLight([0, -1, 0], 1);` for light from above | `oje.setLight([0, 1, 0], 1);` (where the light comes from) |
 | `dis.setPIPScene(…)` | `can.setPIPScene(…)` |
 | `oje.playModelAnim(…)` on every frame | call it only when the motion changes |
+| `mag.importFile("jump.wav")` for a file you don't have | `moz.playNote("speaker", 5, 5, 14, 0.3, 0.8);` (0.10.13) |
+| turning the view by the cursor position | `can.lockMouse(true);` with `can.MoveX` and `can.MoveY` (0.10.13) |
+| `hit(10);` for a `run call hit loadedAtStart` | `hit();`, with the value in a `var public` |
 | expecting a box to fall | add physics with the same id: `col.setCollider` (2D), `jook.setBox` (3D) |
 
 Two more that are easy to miss:
@@ -134,6 +137,33 @@ Make a 3D scene in main.jb with obJector, GLManager and optix:
 
 `examples/walker` in the repository does most of this. Attaching its `main.jb` next to the guide helps a lot.
 
+## Sound, gamepads and video
+
+AIs like to load `jump.wav` and `music.mp3` that you don't have, and the program stops at the first one. Say it up front: "I have no image or sound files."
+
+| You want | Command |
+|---|---|
+| a jump sound, a short tune | `moz.playNote` (0.10.13), 15 instruments, no files |
+| a gamepad next to the keyboard | `jaw.isPadInput("a")` · `jaw.pad.LX` (0.10.12) |
+| a first-person camera | `can.lockMouse` (0.10.13) |
+| a volume bar in a menu | `can.setSlider` (0.10.13) |
+| an intro video | `can.setVideoPlayer` (0.10.10) |
+| many copies of one enemy | `dis.cloneObj` with `run belongObj("enemy") isCloned { }` (0.10.10) |
+
+A prompt for it:
+
+```
+I have no image or sound files. Draw everything with shapes and use
+mozzarella for the sounds.
+
+Add to my game:
+- a short rising tune when I pick up a coin, a low note when I'm hit
+- gamepad support next to the keyboard (left stick moves, A jumps)
+- a volume slider in the pause menu
+```
+
+For a first-person game, `examples/fps` in the repository is a complete one with bots and online play. Attach its files next to the guide.
+
 ## Working in small steps
 
 The AI does best when each request is small and can be tested.
@@ -165,9 +195,9 @@ When you're happy with it, run `jdh lock`. It writes down every file, and from t
 
 ## Limits
 
-- **Lite** (the browser version) has no `Zerver`, `Locmitt`, `.jbx` libraries, Python or C. Tell the AI if you're targeting Lite.
+- **Lite** (the browser version) has no `Zerver`, `Locmitt`, `optix`, `Terra`, `KefRame`, `mozzarella`, `.jbx` libraries, Python or C. Tell the AI if you're targeting Lite.
 - **Experimental features** (marked in the patch notes) only pass the check when experimental features are on in Settings.
-- The guide covers 0.10.9. Commands added later won't be in it. Download the guide again after you update.
+- The guide covers 0.10.13. Commands added later won't be in it. Download the guide again after you update.
 
 ## Everything else
 

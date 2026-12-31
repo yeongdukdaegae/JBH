@@ -1,9 +1,9 @@
-# Jawbreaker IDE 가이드 — 0.10.10 (바이브코딩용)
+# Jawbreaker IDE 가이드 — 0.10.13 (바이브코딩용)
 
 > 이 파일은 AI 코딩 도구 (Claude · ChatGPT · Cursor 등) 에게 그대로 붙여 넣으라고 만든 설명서입니다.
 > 앞부분 (1 ~ 7) 은 규칙 · 자주 틀리는 점 · 뼈대 예제이고, 뒷부분 (부록) 은 JawBreaker Dev. 에 들어 있는 내장 설명서 전문입니다.
 > 길면 앞부분 + 쓰려는 라이브러리의 부록만 붙여 넣어도 됩니다.
-> 기준: JDH 0.10.10 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
+> 기준: JDH 0.10.13 · 원본: `editor/native/docs/ko/*.jbl` (`python3 tools/genguide.py` 로 다시 만듦 · 사이트용은 `python3 tools/gensite.py`)
 
 ---
 
@@ -44,7 +44,7 @@ main = main.jb
 | 조건 | `if [hp > 0]{ … } else if [hp == 0]{ … } else{ … }` | `if (hp > 0)` — 조건은 **대괄호** |
 | 조건 잇기 | `[a > 0] and [b > 0]` · `or` · `xor` · `not [c]` · `&&` `\|\|` 도 됨 | |
 | 반복 | `loop [i < 10]{ … }` · `loop [for (10)]{ … }` (10 번 · 0.10.0b) · `loop{ … }` (무한) · `loop for 1000{ … }` (ms) | `while` · `for (…)` |
-| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) | `k++` |
+| 값 바꾸기 | `k = k + 1;` · `k += 1;` (`-=` `*=` `/=` · 0.10.0b) · 한 문장으로만 `k++;` `k--;` (0.10.10) | `print(k++);` · `a = k++;` |
 | 반복 탈출 · 처음으로 | `break();` · `return();` | `break;` · `continue;` |
 | 함수 | `func hit(int dmg){ … }` · `func int add(int a, int b){ returnVal(a + b); }` | `function` · `def` · `return a;` |
 | 값 돌려주기 | `returnVal(값);` (`return(값);` 도 됨) | `return 값;` |
@@ -77,7 +77,7 @@ main = main.jb
 ## 3. AI 가 자주 틀리는 것
 
 1. **조건에 소괄호** — `if (x > 0)` ✖ → `if [x > 0]` ✔. `loop` 도 같음.
-2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k = k + 1;` (`++` 없음 · `+=` 는 0.10.0b 부터).
+2. **`while` · `for (…)` 를 씀** — 없음. `loop [조건]{ }` · 횟수만큼은 `loop [for (10)]{ }` · 카운터는 `k += 1;` 또는 `k++;`.
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
@@ -88,25 +88,32 @@ main = main.jb
 8. **그림 오브젝트만 만들고 물리를 기대함** — 물리는 따로: 2D `col.setCollider(…)` · 3D `jook.setBox(…)` / `jook.setBall(…)` 를 **같은 id** 로.
 9. **바닥이 떨어짐** — 움직이지 않을 몸은 `col.setAnchor("id", true);` · `jook.setAnchor("id", true);` (중력 false 로 만들어도 밀리면 움직임).
 10. **식 안의 함수에서 기다림** — 값을 돌려주는 함수를 식 안에서 부르면 끝까지 한 번에 실행되므로 그 안에서 `wait` · `waitF` · `… for ms` · `sendto` 를 못 씀.
-11. **리스트에 행렬 · 리스트를 넣음** — `list` 는 숫자 · 문자열만. 섞으려면 `compound`.
+11. **리스트에 행렬 · 리스트를 넣음** — `list` 는 숫자 · 문자열만. 섞으려면 `compound` (`[1, "a", [2, 3]]` 은 compound).
 12. **없는 키 이름** — `isKeyInput` 은 `"a"`~`"z"` · `"0"`~`"9"` · `"space"` `"enter"` `"esc"` `"tab"` `"backspace"` `"up"` `"down"` `"left"` `"right"` `"shift"` `"ctrl"` `"alt"`.
 13. **문자열 안 `%`** — `"%이름%"` 은 변수로 바뀜. 글자 `%` 는 `%%`.
 14. **각도 단위** — `sin` · `cos` · 회전은 **도**. 라디안은 `sinRad` 처럼 끝에 `Rad`.
 15. **좌표계** — 2D: 화면 가운데가 (0, 0) · 오른쪽 · **위쪽이 +** · 단위 = `setResol(n)` 이면 짧은 쪽이 n. 3D: y 가 위.
 16. **시범적 기능** — 패치노트에 「(시범적 기능)」 이라고 적힌 것 (예: `jook.groupizeObj` · `jook.obj.id.isTouched`) 은 Dev. 설정 「중요 설정」 의 「시범적 기능」 을 켜야 검사를 통과함.
-17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `glm.setGL` 은 무시됨.
+17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `optix` · `Terra` · `KefRame` · `mozzarella` 도 없고 `glm.setGL` 은 무시됨.
 18. **GPU 그리기 없이 GPU 효과를 씀** — `opx.setQuality` · `opx.setMaterial` · `opx.setShadow` · `opx.setGodRay` · `opx.setWaterRay` · `oje.setFocus` · `oje.setMotionBlur` · `oje.setShader` 는 `Use GLManager call glm;` 과 `glm.setGL();` 이 있어야 보임.
 19. **빛을 아래에서 비춤** — `oje.setLight([x, y, z], 세기)` 는 빛이 **오는 쪽**. y 를 양수로.
 20. **동작 · 뼈 이름을 지어냄** — `"Run"` · `"Head"` · `"Hand_R"` 은 모델 파일 안의 이름이지 정해진 낱말이 아님. 사용자에게 이름을 묻거나, 틀린 이름을 한 번 쓰면 오류에 파일의 동작 (뼈) 이름이 모두 나옴.
 21. **동작을 매 프레임 다시 틂** — `oje.playModelAnim` 은 동작이 바뀔 때만 부름.
 22. **옮겨진 명령** — `dis.setPIPScene` 은 0.10.7 부터 오류. `can.setPIPScene` · `can.offPIPScene`.
 23. **허락 없이 컴퓨터를 조종함** — `jaw.compClick` · `jaw.compHold` · `jaw.moveCs` 는 먼저 `jaw.getInputPermit();` 을 부르고 `jaw.hasInputPermit` 이 1 이어야 함. EXE 에서만.
+24. **값 안에 `++` 를 씀** — `i++;` 는 한 문장으로만. `print(i++);` · `x = i++;` · `list[i++]` 는 오류.
+25. **없는 파일을 씀** — 사용자가 가진 파일이 아니면 `mag.importFile("jump.wav")` 를 쓰지 말 것. 그림은 도형으로, 소리는 `moz.playNote` 로. 내용이 확장자와 다른 파일 (이름만 `.png` 인 프로그램 등) 은 열지 않음.
+26. **1인칭 시점을 커서 위치로 만듦** — `can.lockMouse(true);` 뒤에 매 프레임 `can.MoveX` · `can.MoveY` 를 더할 것. Esc 로 놓고 클릭으로 다시 잡는 것은 이미 들어 있음. 브라우저에서는 처음에 한 번 클릭해야 잡힘.
+27. **게임패드만 받음** — 없는 사람도 있으니 키보드에 더할 것: `jaw.isKeyInput("d") - jaw.isKeyInput("a") + jaw.pad.LX`. 버튼 이름은 `a b x y lb rb lt rt up down left right start back ls rs` 만.
+28. **복제본을 손으로 다룸** — `dis.cloneObj("coin", "coin.%count%");` 가 번호를 붙이고, `run belongObj("coin") isCloned { … }` 이 복제본마다 하나씩 돎. 그 안에서는 id 없이 `obj.Xpos`, 명령에는 id `"&"` (`dis.removeObj("&");`) 가 그 복제본. 원본에서는 돌지 않음.
+29. **부르는 run 에 인자를 줌** — `run call hit loadedAtStart { … }` 은 `hit();` 로만 부름 (인자 · 반환값 없음). 값은 `var public` 으로 주고받거나 `func` 를 쓸 것.
+30. **동영상 시간** — 끝 시각 0 = 끝까지. 먼저 `mag.importFile("a.mp4") save as ("v");`. 리눅스 · macOS 는 ffmpeg 가 있어야 함.
 
 ---
 
 ## 4. 뼈대 예제 — 2D (DisPlayer + colliders)
 
-이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.10 로 검사함).
+이 그대로 `main.jb` 에 넣으면 돌아갑니다 (0.10.13 으로 검사함).
 
 ```jb
 Use jawbreaker call jaw;
@@ -226,6 +233,84 @@ run{
 
 - 보기 · 들기 · 뻗기: `oje.setBoneLook` 고개 돌리기 · `oje.setBoneChild` 손에 물건 (부를 때의 간격이 그대로 남으니 먼저 손 자리에 놓을 것) · `oje.setBoneIK` 손 · 발을 한 점으로 · `oje.setFootIK` 울퉁불퉁한 땅에 발 붙이기.
 
+### 1인칭 시점 (0.10.13)
+
+WASD 나 왼쪽 스틱 = 걷기 · 마우스 = 둘러보기 · Esc = 마우스 놓기 (클릭 = 다시 잡기).
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+Use GLManager call glm;
+
+run{
+    float x = 0;
+    float z = 6;
+    float yaw = 0;
+    float pitch = 0;
+    float ax = 0;
+    float az = 0;
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#8fb4d8");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);
+    oje.setCube([0, -0.1, 0], [40, 0.2, 40], "floor", "#6f8f5a");
+    oje.setCube([0, 1, 0], [1, 2, 1], "pillar", "#e0a040");
+    can.lockMouse(true);
+    loop{
+        yaw += can.MoveX * 0.14;
+        pitch = max(-80, min(80, pitch + can.MoveY * 0.14));
+        ax = jaw.isKeyInput("d") - jaw.isKeyInput("a") + jaw.pad.LX;
+        az = jaw.isKeyInput("w") - jaw.isKeyInput("s") + jaw.pad.LY;
+        x += (cos(yaw) * ax + sin(yaw) * az) * 0.06;
+        z += (sin(yaw) * ax - cos(yaw) * az) * 0.06;
+        oje.setCamera([x, 1.6, z], [x + sin(yaw) * cos(pitch), 1.6 + sin(pitch), z - cos(yaw) * cos(pitch)]);
+        oje.waitF(1);
+    }
+}
+```
+
+### 파일 없이 소리 내기 · 복제본
+
+`moz.playNote("스피커", 음 1 ~ 7, 옥타브, 악기, 초, 세기 0 ~ 1);`. 악기 1 = 피아노 · 14 = 오르골 · 나머지는 부록 mozzarella.
+
+```jb
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use mozzarella call moz;
+
+run{
+    int i = 0;
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1e2230");
+    sou.setSpeaker("band");
+    dis.setObject([0, 0], "coin", [60, 60], "#ffd34a");
+    loop [for (5)]{
+        i++;
+        dis.cloneObj("coin", "coin.%count%");
+        moz.playNote("band", i, 5, 14, 0.4, 0.8);
+        wait(200);
+    }
+    loop{
+        dis.waitF(1);
+    }
+}
+
+run belongObj("coin") isCloned {
+    float speed = 3 + random(1, 5);
+    loop{
+        obj.Xpos += speed;
+        if [abs(obj.Xpos) > 500]{ speed = 0 - speed; }
+        dis.waitF(1);
+    }
+}
+```
+
 ---
 
 ## 6. 내장 라이브러리 한눈에
@@ -257,9 +342,9 @@ run{
 
 ---
 
-## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.10 · 전부는 패치노트)
+## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.13 · 전부는 패치노트)
 
-- **0.10.13**: 함수처럼 부르는 run `run call hit loadedAtStart { … }` — 그 파일을 `jaw.setup` 하지 않아도 켜질 때 불러와 둠 · 어느 파일에서나 `hit();` 또는 `jaw.runLoaded("hit");` · 끝날 때까지 기다림 · 매개변수 · 반환값 없음 (`var public` 으로 주고받음) · 이름은 프로젝트에서 하나 · 안개 속 레이저 `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (방향 자리에 오브젝트 id = 겨눔 · 유리 (setRealTransp) 에서 꺾임 · 무지개 · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · 레이저의 넓은 빛 = `opx.setLaser(…, 굵기, [가로, 세로]);` (도) · 물속 빛기둥 `opx.setWaterRay(1);` (카메라가 물속 · GPU 그리기 · HTML) · 슬라이더 `can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, "#4aa3ff");` 값 `can.slider.id.value` · `held` · `done` · 내 소리를 악기로 `moz.setAsVInst("파일", 옥타브, 음, 번호);` (번호 15 ~ 999, 옥타브 · 음 = 녹음된 높이)
+- **0.10.13**: 함수처럼 부르는 run `run call hit loadedAtStart { … }` — 그 파일을 `jaw.setup` 하지 않아도 켜질 때 불러와 둠 · 어느 파일에서나 `hit();` 또는 `jaw.runLoaded("hit");` · 끝날 때까지 기다림 · 매개변수 · 반환값 없음 (`var public` 으로 주고받음) · 이름은 프로젝트에서 하나 · 안개 속 레이저 `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (방향 자리에 오브젝트 id = 겨눔 · 유리 (setRealTransp) 에서 꺾임 · 무지개 · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · 레이저의 넓은 빛 = `opx.setLaser(…, 굵기, [가로, 세로]);` (도) · 물속 빛기둥 `opx.setWaterRay(1);` (카메라가 물속 · GPU 그리기 · HTML) · 슬라이더 `can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, "#4aa3ff");` 값 `can.slider.id.value` · `held` · `done` · 1인칭 마우스 `can.lockMouse(true);` 와 `can.MoveX` · `can.MoveY` · `can.MouseLocked` · 파일 없이 음 연주 `moz.playNote("스피커", 1, 4, 1, 0.5, 0.7);` · 내 소리를 악기로 `moz.setAsVInst("파일", 옥타브, 음, 번호);` (번호 15 ~ 999, 옥타브 · 음 = 녹음된 높이) · `project.jbs` 의 `hide_directory = 0` = 만든 프로그램의 오류에 파일 이름을 보임 (기본은 숨김)
 - **0.10.12**: 둘째 ~ 넷째 게임패드의 값 `jaw.pad2.LX` · `jaw.pad3.on` … · 둘째 패드 진동 `jaw.padRumble(0.6, 2) for 200;` · 콘솔용 빌드 `jdh build deck` (스팀 덱) · `jdh build switch` (스위치 홈브루) · `jdh build port --console switch|xbox|ps` (정식 이식용 소스 묶음)
 - **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
 - **0.10.12**: `jdh build aab` 구글 플레이에 올리는 `.aab` (옵션은 `jdh build apk` 와 같음) · Android 앱은 API 36 대상
@@ -283,7 +368,7 @@ run{
 - **0.9.6a**: glTF (.gltf · .glb) · STL · PLY 모델 · 예제 `examples/arcade`.
 - **0.9.6**: `col.obj.id.collidedObjId` · `collidedPointX/Y(/Z)` (닿은 상대 · 접점 · `.2` `.3` …) · `jook.setArcadePhysics();` · `fl.setMode("id", "height" | "particle" | "visual")` · `fl.setAutoSimplify(거리)`.
 
-예제 프로젝트: 저장소 `examples/` (walker · shallows · materials · station · arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
+예제 프로젝트: 저장소 `examples/` (fps · mozzarella · laser · undersea · walker · shallows · materials · station · arcade · jook · slingshot · fluwery · steamfunk · wakppuBall · yunmint · octahedron · chat-* …).
 
 ---
 
