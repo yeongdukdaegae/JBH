@@ -30,7 +30,7 @@ int adk = 1;
 float adt = 0;
 int dk = 0;                           // 문을 여는 역 (전체 번호)
 func string tag(){ if [ln.way == 1]{ returnVal("a" + ln.route); } returnVal("b" + ln.route); }
-func string fx(){ if [ln.ex == 1]{ returnVal("f"); } returnVal(""); }
+func string fx(){ if [ln.ex == 1] and [ln.dv == ln.SQ[ln.next]]{ if [ln.next == ln.last()]{ returnVal(""); } returnVal("x"); } if [ln.ex == 1]{ returnVal("f"); } returnVal(""); }
 func settle(){                        // 역에 새로 놓였을 때
     tk.doors(dk, 0);
     dk = ln.SQ[ln.at_];
@@ -83,6 +83,7 @@ func label(){
     float m = max(0, (ln.sq(ln.next) * 10 - ln.s) * ln.way);                  // 다음 정차역까지 남은 거리
     string a = "다음 정차 " + ln.sname(ln.next) + "까지 " + round(m / 10) * 10 + " m";
     if [m >= 1000]{ a = "다음 정차 " + ln.sname(ln.next) + "까지 " + floor(m / 1000) + "." + floor(m / 100) % 10 + " km"; }
+    if [ln.ex == 1] and [ln.dv > 0] and [ln.dv == ln.SQ[ln.next]]{ a = a + " (일반 승강장)"; }
     if [ln.hold > 0]{ a = "정차 중"; }
     if [ln.over == 1]{ a = "종착"; }
     if [ln.hold > 0] and [ln.over == 0]{
@@ -100,9 +101,10 @@ func guide(float dt){                 // 안내방송 · 안내 화면 · 문 �
         if [(ln.sq(i) * 10 - ln.s) * ln.way < 0]{ ln.passed(i); }
     }
     if [phase == 0] and [ln.v > 25]{ phase = 1; em.screen(k, 0); if [fast < 4] and [r > 900]{ vo.say("next" + k); } }
+    if [dy.news() == 1] and [fast < 4] and [phase == 1]{ vo.say("side"); }
     if [phase == 1] and [r < 420 + vo.long("this" + k + fx()) * 15]{
         phase = 2;
-        em.screen(k, 1);
+        if [ln.dv == k]{ em.screen(k, 2); } else{ em.screen(k, 1); }
         if [fast < 4]{ vo.hush(); if [ln.next == ln.last()]{ vo.say("end" + k + fx()); } else{ vo.say("this" + k + fx()); } }
     }
     if [phase == 2] and [ln.hold > 0]{ phase = 0; warned = 0; dk = k; if [ln.over == 0]{ dk = ln.SQ[ln.at_]; } }

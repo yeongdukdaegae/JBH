@@ -19,6 +19,7 @@ def lines():
         if 'T' in x: a.append(('ko', '신청주, 진천, 대전 방면으로 가실 고객께서는 이번 역에서 특급 열차로 갈아타시기 바랍니다.'))
         if i in FASTS and i in PASS:
             c = [(l, t.replace('오른쪽', '왼쪽') if k == 0 else t.replace('급행 열차를', '완행 열차를')) for k, (l, t) in enumerate(a)]; T[f'this{i + 1}f'] = c + [('en', f'This stop is {e}, {e}. The doors are on your left.')]
+        if i in FASTS and i in PASS: T[f'this{i + 1}x'] = [(l, t.replace('급행 열차를', '완행 열차를')) for l, t in a] + [('en', f'This stop is {e}, {e}. The doors are on your {fe(i)}.')]      # 급행이 완행 승강장에 설 때
         elif i in FASTS: T[f'this{i + 1}f'] = [(l, t.replace('급행 열차를', '완행 열차를')) for l, t in a] + [('en', f'This stop is {e}, {e}. The doors are on your {fe(i)}.')]
         a.append(('en', f'This stop is {e}, {e}. The doors are on your {fe(i)}.')); T[f'this{i + 1}'] = a
     for i, x in [(i, x) for i in (0, 5, 11, 21, 27, 29, 34) for x in (0, 1)]: n, e = ST[i][:2]; T[f'end{i + 1}' + 'f' * x] = [('ko', f'이번 역은 이 열차의 마지막 역인 {n}, {n}역입니다. 내리실 문은 {f(i, x)}쪽입니다.'), ('ko', '두고 내리는 물건이 없는지 다시 한번 확인하시기 바랍니다. 이용해 주셔서 고맙습니다.'), ('en', f'This is the last stop, {e}. The doors are on your {fe(i, x)}. Thank you.')]
@@ -26,6 +27,7 @@ def lines():
         for d, x in ((1, b), (-1, a)):
             T[f'go{k + 1}{"a" if d > 0 else "b"}'] = [('ko', f'이 열차는 {x}, {x}행 {w}열차입니다.')]
     for q in (4, 5, 6, 7): T[f'wait{q}'] = [('ko', f'안내 말씀 드립니다. 뒤따라오는 열차를 먼저 보내기 위해, 이 역에서 약 {"사오육칠"[q - 4]} 분간 정차하겠습니다. 바쁘신 고객께서는 양해하여 주시기 바랍니다.')]
+    T['side'] = [('ko', '안내 말씀 드립니다. 앞서 가는 열차가 승강장에 있어, 이 열차는 이번 역에서 일반열차 승강장에 정차하겠습니다.')]
     T['door'] = [('ko', '출입문이 닫힙니다. 한 걸음 물러서 주시기 바랍니다.')]; return T
 def bell(f, t, d=1.2, a=.3): n = int(SR * (t + d)) + 2; x = np.zeros(n); u = np.arange(int(SR * d)) / SR; x[int(SR * t):int(SR * t) + len(u)] = a * (1 - np.exp(-u * 700)) * (np.sin(2 * np.pi * f * u) * np.exp(-u * 3.2) + .32 * np.sin(4 * np.pi * f * u) * np.exp(-u * 6) + .16 * np.sin(2 * np.pi * 3.01 * f * u) * np.exp(-u * 11)); return x
 def mix(*q): n = max(map(len, q)); x = np.zeros(n); [x.__setitem__(slice(0, len(p)), x[:len(p)] + p) for p in q]; return x

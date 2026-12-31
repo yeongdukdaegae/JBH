@@ -88,6 +88,7 @@ func screen(int st, int now){         // 역 st (1 ~ 35) · 1 이번 역 · 0 �
     int i = 1;
     string f = pre + "_" + st + "n";
     if [now == 1]{ f = pre + "_" + st + "a"; }
+    if [now == 2]{ f = pre + "_" + st + "x"; }      // 급행이 완행 승강장에 섬: 문이 반대쪽
     loop [i <= cars]{ mag.setObjTexture("en" + i + "_1", f, [0, 0], [768, 432]); i += 1; }
 }
 func ad(int k){

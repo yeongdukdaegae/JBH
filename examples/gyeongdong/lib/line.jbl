@@ -50,6 +50,48 @@ float pitch = 0;
 float hx = 0;
 float hy = 0;
 float hz = 0;
+var compound call PK;                 // KTX 의 선로 자리 (송동 남쪽에서 고속선으로 빠짐)
+// 급행이 완행 승강장에 서는 일: 역마다 급행 · 완행 선로가 갈라진 범위 (점 번호) · dv = 내 열차가 그렇게 설 역 · vs = 자리를 셈하는 열차가 그렇게 설 역
+list VA = [];
+list VB = [];
+int dv = 0;
+int vs = 0;
+func apart(){
+    int k = 1;
+    int g = 0;
+    int a = 0;
+    int b = 0;
+    loop [k <= 35]{
+        g = ST[k * 8 - 6];
+        a = 0;
+        b = 0;
+        if [FS[k * 2 - 1] == 1] and [abs(R[g * 4 + 4] - FA[g + 1]) > 0.1]{
+            a = g;
+            b = g;
+            loop [g - a < 60] and [abs(R[a * 4 + 4] - FA[a + 1]) > 0.02]{ a -= 1; }
+            loop [b - g < 60] and [abs(R[b * 4 + 4] - FA[b + 1]) > 0.02]{ b += 1; }
+        }
+        VA.add(a);
+        VB.add(b);
+        k += 1;
+    }
+}
+func veer(int st){ vs = st; }
+func divert(int st){ dv = st; look = 0; }
+func float lay(int gr, int g){        // 점 g 에서 등급 gr 의 좌우 자리 — 1 완행 · 2 급행 · 3 특급 · 4 KTX
+    if [gr == 1]{ returnVal(R[g * 4 + 4]); }
+    if [gr == 2]{
+        if [vs > 0]{ if [g >= VA[vs]] and [g <= VB[vs]]{ returnVal(R[g * 4 + 4]); } }
+        returnVal(FA[g + 1]);
+    }
+    if [gr == 4]{ returnVal(PK[g + 1]); }
+    returnVal(PA[g + 1]);
+}
+func int grade(int g){                // 점 g 에서 내 열차가 달리는 선로의 등급
+    if [ex == 0]{ returnVal(1); }
+    if [dv > 0]{ if [g >= VA[dv]] and [g <= VB[dv]]{ returnVal(1); } }
+    returnVal(2);
+}
 func load(){
     jaw.loadJson("data/route.json", "R");
     jaw.loadJson("data/limit.json", "LM");
@@ -61,6 +103,8 @@ func load(){
     jaw.loadJson("data/fstat.json", "FS");
     jaw.loadJson("data/joint.json", "JN");
     jaw.loadJson("data/misc.json", "MI");
+    jaw.loadJson("data/passk.json", "PK");
+    apart();
 }
 func int cell(int q){                 // 길 번호 → 점 번호
     if [br == 1] and [q >= MI[2]]{ returnVal(floor(min(MI[4] - 1, q - MI[2] + MI[1]))); }
@@ -88,7 +132,7 @@ func pick(int r){                     // 계통을 고름
     sn = SQ.length;
 }
 func int can(int k){ if [ex == 1]{ returnVal(FS[SQ[k] * 2 - 1]); } returnVal(1); }      // k 번째 역에 설 수 있는지
-func int left(int st){ if [ex == 1]{ returnVal(FS[st * 2]); } returnVal(ST[st * 8 - 2]); }      // 역 st 에서 왼쪽 문이 열리는지
+func int left(int st){ if [ex == 1] and [st != dv]{ returnVal(FS[st * 2]); } returnVal(ST[st * 8 - 2]); }      // 역 st 에서 왼쪽 문이 열리는지
 func int find(compound t, int g){
     int lo = 1;
     int hi = t.length / 2;
@@ -100,7 +144,7 @@ func int find(compound t, int g){
     returnVal(t[lo * 2]);
 }
 func int kind(int q){ returnVal(find(KD, cell(q))); }
-func spot(float m){ tread(m, way, ex + 1, br); }
+func spot(float m){ vs = dv; tread(m, way, ex + 1, br); vs = 0; }
 func int cellb(int q, int b){
     if [b == 1] and [q >= MI[2]]{ returnVal(floor(min(MI[4] - 1, q - MI[2] + MI[1]))); }
     returnVal(floor(max(0, min(MI[1] - 1, q))));
@@ -118,14 +162,12 @@ func tread(float m, int w, int gr, int b2){            // 길 위 m (미터) 의
     float dz = (R[b + 3] - R[p + 3]) * g + (R[e + 3] - R[a + 3]) * f;
     float d = sqrt(dx * dx + dz * dz);
     if [d < 0.1]{ d = 10; }
-    float o = 0 - (R[a + 4] * g + R[b + 4] * f) * w;                        // 좌측통행
-    if [gr == 2]{ o = 0 - (FA[a / 4 + 1] * g + FA[b / 4 + 1] * f) * w; }
-    if [gr == 3]{ o = 0 - (PA[a / 4 + 1] * g + PA[b / 4 + 1] * f) * w; }
+    float o = 0 - (lay(gr, a / 4) * g + lay(gr, b / 4) * f) * w;            // 좌측통행
     hx = R[a + 1] * g + R[b + 1] * f - dz / d * o;
     hy = R[a + 2] * g + R[b + 2] * f;
     hz = R[a + 3] * g + R[b + 3] * f + dx / d * o;
 }
-func at(float m){ rest_(m, way, ex + 1, br, 6.9); }
+func at(float m){ vs = dv; rest_(m, way, ex + 1, br, 6.9); vs = 0; }
 func rest_(float m, int w, int gr, int b2, float c){    // 두 대차 (±c m) 가 레일 위에 놓인 차의 자리 · 방위 · 기울기
     tread(m + c * w, w, gr, b2);
     float ax = hx;
@@ -162,11 +204,13 @@ func jump(int k){                     // k 번째 역에 세움
     hold = 14;
     rest = 5;
     gap = 9999;
+    dv = 0;
     seek();
 }
 func start(int w){ way = w; int k = 1; if [w == -1]{ k = sn; } jump(k); }
 func turn(){                          // 그 자리에서 방향을 바꿈 (역에 서 있을 때만)
     way = 0 - way;
+    dv = 0;
     over = 0;
     hold = 14;
     rest = 5;
@@ -198,7 +242,7 @@ func run_(float dt, float acc, float shut){            // acc = 그 속도에서
         q = floor(s / 10);
         i = 0 - 6;
         loop [i <= 178]{
-            if [ex == 1]{ w = find(LF, cell(q + i * way)) / 3.6; } else{ w = find(LM, cell(q + i * way)) / 3.6; }
+            if [grade(cell(q + i * way)) == 2]{ w = find(LF, cell(q + i * way)) / 3.6; } else{ w = find(LM, cell(q + i * way)) / 3.6; }
             vmax = min(vmax, 3.6 * sqrt(w * w + 1.56 * max(0, i * 10 - 70)));
             if [i * 10 < 300 + v * 5.6]{ low = min(low, w * 3.6); }
             i += 4;

@@ -33,6 +33,8 @@ quad = lambda sec: I0 <= sec < I1                      # sec = 역 sec 과 sec +
 def feeder(i, j, sec):                                 # 역 i 의 j 번 선로가 sec 구간에서 이어지는 본선의 자리
     if i >= MAIN or i == 0 and sec < 0 or not quad(sec): return G2
     t = ST[i][4]; return G4 if (t in 'CQ' and j >= 1) or (t == 'E' and j >= 2) or (t in 'DF' and j >= 1) else G2
+KB0, KB1, KB2, KOUT = 5440, 5502, 5512, 46.          # 고속선: 송동 남쪽 600 m 에서 KTX 선로가 좌우 바깥으로 갈라져 (외줄 굴) 빠지는 자리 — 갈라짐 시작 · 다 벌어짐 · 만든 끝 · 벌어진 거리
+kbr = lambda g: G2 + (KOUT - G2) * ease((np.asarray(g) - KB0) / (KB1 - KB0))
 ease = lambda u: (lambda c: c * c * c * (c * (6 * c - 15) + 10))(np.clip(u, 0, 1))
 def swing(a, b): return 40 + 9.5 * abs(a - b)           # 벌어지는 길이
 def tracks():                                          # [(첫 번호, 자리 배열, 역, 몇 번째)] — 역의 선로 (양쪽으로 본선에 합칠 때까지) + 역 사이 본선
@@ -51,6 +53,7 @@ def tracks():                                          # [(첫 번호, 자리 �
         for x in ((G2, G4) if i < MAIN and quad(i) else (G2,)):
             ga = min(reach.get((i, x, 1), [SG[i]])); gb = max(reach.get((i + 1, x, 0), [SG[i + 1]]))
             if gb > ga: T.append((ga, x + (han(np.arange(ga, gb + 1)) if i == 2 else np.zeros(gb - ga + 1)), -1, 0))
+    T.append((KB0, kbr(np.arange(KB0, KB2 + 1)), -1, 0))  # 고속선으로 가는 KTX 선로
     T.append((0, np.full(min(reach[(0, G2, 0)]) + 1, G2), -1, 0))      # 청량리 북쪽: 광운대 기지로 가는 복선
     return T
 def local(fast=False):                                           # 하행 완행이 달리는 자리 (번호마다)
@@ -62,7 +65,7 @@ def local(fast=False):                                           # 하행 완행
     return o
 def half():                                            # 구조물 안벽의 반 너비
     w = np.full(N, 4.9)
-    for g0, o, i, j in tracks(): k = np.arange(g0, g0 + len(o)); k = k[k < N]; w[k] = np.maximum(w[k], o[:len(k)] + 2.8)
+    for g0, o, i, j in tracks(): k = np.arange(g0, g0 + len(o)); k = k[k < N]; w[k] = np.maximum(w[k], np.where((k >= KB0) & (k <= KB2) & (o[:len(k)] > G2 + 7), 0, o[:len(k)]) + 2.8)
     for g, s in zip(SG, ST): xs, pf, lo, hl = LAY[s[4]]; q = int(np.ceil(hl / 10)) + 1; a, b = max(g - q, 0), min(g + q + 1, N); w[a:b] = np.maximum(w[a:b], max(pf[-1][1] if pf[-1][1] > xs[-1] else 0, xs[-1] + 2.8))
     m = w.copy(); m[1:] = np.maximum(m[1:], w[:-1]); m[:-1] = np.maximum(m[:-1], w[1:])
     if N > NM: k = np.arange(J0 - 1, C1); m[k] = np.maximum(m[k], G4 + (OUTB - G4) * ease((k - J0) / 14.) + 2.9)      # 지선이 갈라지는 곳은 본선 굴이 함께 넓어짐

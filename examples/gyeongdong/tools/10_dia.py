@@ -11,7 +11,7 @@ MB = {'완행': 1, '급행': 2, '특급': 3}
 S_ = lambda *a: a
 SV = [
  S_('특급', 3, 0, 4, 150, 20, (), [(0, 2), (4, 7), (5, 11), (11, 19), (13, 22), (21, 32), (25, 40), (28, 46), (29, 51)], {}),
- S_('KTX', 3, 0, 3, 200, 20, (), [(0, 11), (11, 25), (21, 36.6), (29, None, 56.4)], {}),
+ S_('KTX', 3, 0, 3, 200, 20, (), [(0, 11), (11, 25), (21, 36.6), (27, None, 46.9)], {}),
  S_('ITX', 3, 0, 5, 150, 20, (2,), [(0, 13), (5, 21), (11, 28.4), (21, 38.8), (25, 46), (29, None)], {}),
  S_('동부선 직결 완행', 1, 0, 1, 118, 40, (), [(5, 3), (6, 5), (7, 7), (8, 11), (9, 13), (10, 15), (11, 21), (12, 24), (13, 26), (14, 28), (15, 30), (16, 32), (17, 34), (18, 37), (19, 39), (20, 41), (21, 42)], {11: 5}),
  S_('동부선 직결 완행', 1, 0, 1, 118, 40, (), [(5, 23), (6, 25), (7, 27), (8, 31), (9, 33), (10, 35), (11, 37)], {}),
@@ -90,7 +90,8 @@ for si, (nm, gr, br, md, vm, per, skip, tab, waits) in enumerate(SV):
       for k in range(k0 + 1, len(tab)):
           i, mn = tab[k][:2]
           if mn is None:                                 # 지나감 (KTX · ITX 의 공도): 끝까지 달려 사라짐
-              e = min(sq[k] + 460, (NM - 3) * 10.); t, m = stretch(sq[k - 1], e, br, gr, vm, tab[k][2] * 60 - dep) if len(tab[k]) > 2 else run(sq[k - 1], e, br, gr, vm)[:2]; T.append(t + dep); M.append(m); break
+              e = min(sq[k] + 460, (NM - 3) * 10.) if md != 3 else KB2 * 10. + 4115;     # KTX 는 송동 남쪽에서 고속선으로 빠져 사라짐 (4 km 더 간 것으로 셈해 느려지지 않게 하고 잘라 냄)
+              t, m = stretch(sq[k - 1], e, br, gr, vm, tab[k][2] * 60 - dep) if len(tab[k]) > 2 else run(sq[k - 1], e, br, gr, vm)[:2]; c_ = m <= KB2 * 10. + 115 if md == 3 else m >= 0; t, m = t[c_], m[c_]; T.append(t + dep); M.append(m); break
           t, m, v = run(sq[k - 1], sq[k], br, gr, vm); need = t[-1]; last = k == len(tab) - 1
           if br and i >= MAIN: want = dep + need + 6 + (0 if last else 35)      # 표에 없는 오포지선: 달리는 시간 그대로
           else: want = mn * 60 + (20 if last else 0)
@@ -121,5 +122,5 @@ if __name__ == '__main__':
         D_ += [NMS.index(l['nm']) + 1, l['gr'], l['br'], l['md'], l['rows'][0][0] + 1, l['rows'][-1][0] + 1, l['per'], len(TT) // 3, len(l['rows']), len(SS), len(l['m']), round(float(l['t0']), 1), l['way'], l['skip'][0] if l['skip'] else -1]
         TT += [round(float(x), 1) if j else int(x) + 1 for r in l['rows'] for j, x in enumerate(r)]; SS += [round(float(x), 1) for x in l['m']]
     W = lambda n, d: json.dump(d, open(f'{R}/data/{n}.json', 'w'), ensure_ascii=False, separators=(',', ':'))
-    W('dia', D_); W('diat', TT); W('dias', SS); W('dian', NMS); W('pass', [round(float(x), 3) for x in O_3[3]]); print('줄', len(ALL), '표본', len(SS), NMS)
+    W('dia', D_); W('diat', TT); W('dias', SS); W('dian', NMS); W('pass', [round(float(x), 3) for x in O_3[3]]); k_ = O_3[3].copy(); k_[KB0:NM] = kbr(np.arange(KB0, NM)); W('passk', [round(float(x), 3) for x in k_]); print('줄', len(ALL), '표본', len(SS), NMS)
     for l in LINES: print(l['nm'], ' '.join(f'{ST[i][0]}{d / 60:.1f}' for i, a, d in l['rows']))

@@ -72,20 +72,25 @@ func dress(int k){
     int f = 0;
     int w = -1;
     int act = 0;
+    int e = ln.ex;
+    if [ln.dv == k]{ e = 0; }         // 완행 승강장에 서는 급행
     if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
     strip(k);
     loop [w <= 1]{
         act = 0;
-        if [w == ln.way] and [ln.ex * f == 0]{ act = 1; }
+        if [w == ln.way] and [e * f == 0]{ act = 1; }
         pair(k, u, w, act);
-        if [f == 1]{ act = 0; if [w == ln.way] and [ln.ex == 1]{ act = 1; } pair(k, u + "f", w, act); }
+        if [f == 1]{ act = 0; if [w == ln.way] and [e == 1]{ act = 1; } pair(k, u + "f", w, act); }
         if [u == "C"] or [u == "E"]{ pair(k, u + "k", w, 0); }      // 특급 승강장
         w += 2;
     }
 }
 int mode = 0;                         // 지금 놓인 문짝의 방향 · 등급
+int odd = 0;                          // 급행이 완행 승강장에 서려고 문짝을 바꿔 둔 역
+func redo(int k){ odd = k; if [so[k] == 1]{ dress(k); } }
 func dressAll(){
     int i = 1;
+    if [odd > 0]{ i = odd; odd = 0; if [so[i] == 1]{ dress(i); } i = 1; }
     int m = ln.way * (1 + ln.ex);
     if [m == mode]{ returnVal(); }
     mode = m;

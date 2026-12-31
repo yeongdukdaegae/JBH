@@ -44,9 +44,16 @@ H2 = np.where((dr < 40) & (ir > A0) & (K[ir] == 0), rail_cut(H1), H2)
 RW = {'motorway': 14.5, 'trunk': 11.5, 'primary': 12, 'secondary': 11, 'tertiary': 8.5, 'unclassified': 6.5, 'residential': 6, 'living_street': 5, 'service': 4.5, 'track': 3.2}; RD = []; MID = sg.LineString(P[G0:NM])
 raw = [r for r in J('road') if r['t'] == 'road' and r['c'] in RW and not r['u']]
 def near_line(q, d): return RT_.query(q)[0].min() < d
+# 공도 북쪽 (g 6985 ~ 7115): 고속도로가 노선과 거의 나란히 가며 지상에서 선로 위를 비스듬히 덮음 → 굴 위에서 미리 동쪽으로 넘어가게 옆으로 옮김 (길 전체를 고르게 밀어 이어진 길도 함께 감)
+SH_G = np.arange(6960, 7131); SH = nd.gaussian_filter1d(np.interp(SH_G, [6985, 7034, 7043, 7050, 7060, 7070, 7080, 7092, 7112], [0, 50, 50, 48, 36, 23, 13, 6, 0]), 3.5)
+def nudge(q):
+    d, j = RT_.query(q); m = (j > 6965) & (j < 7125) & (d < 230)
+    if not m.any(): return q
+    l = sg.LineString(q); n = max(1, int(np.ceil(l.length / 8))); q = np.array([l.interpolate(t, True).coords[0] for t in np.linspace(0, 1, n + 1)]); d, j = RT_.query(q); t = P[np.minimum(j + 1, NM - 1)] - P[j - 1]; t /= np.linalg.norm(t, axis=1, keepdims=True); nn = np.stack([-t[:, 1], t[:, 0]], 1); v = q - P[j]; s = (v * nn).sum(1)
+    a = np.interp(j + (v * t).sum(1) / 10, SH_G, SH) * np.clip((190 - np.abs(s)) / 125, 0, 1) * (d < 230); e = s + a; k = (j >= 7034) & (j <= 7112) & (np.abs(e) < 15.5) & (s > -60); e = np.where(k, 15.5, e); return q + nn * (e - s)[:, None]
 cross = []
 for r in raw:
-    q = geo(r['g'])[0]; q = q[np.r_[True, np.hypot(*np.diff(q, axis=0).T) > .3]]
+    q = geo(r['g'])[0]; q = nudge(q[np.r_[True, np.hypot(*np.diff(q, axis=0).T) > .3]])
     if len(q) < 2 or not near_line(q, 1700): continue
     l = sg.LineString(q); L = l.length; n = max(1, int(np.ceil(L / 8))); p = np.array([l.interpolate(t, True).coords[0] for t in np.linspace(0, 1, n + 1)]); RD.append(dict(p=p, w=RW[r['c']], c=r['c'], b=r['b'], n=r['n'], l=l))
     for x in shapely.get_parts(l.intersection(MID)):

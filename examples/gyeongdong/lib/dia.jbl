@@ -36,6 +36,7 @@ list sy = [0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 �
 list sl = [0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
 list ss = [0, 0, 0, 0, 0];            // 그 역
 list sg = [0, 0, 0, 0, 0];            // 앞 프레임에 그 열차 머리까지의 거리
+list sx = [0, 0, 0, 0, 0];            // 급행이 완행 승강장에 설 역 (0 = 제 승강장)
 list sv = [0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
 float ear = 0.3;                      // 다른 열차의 문소리가 들리는 정도 (보는 자리에 따라)
 func load(){
@@ -131,6 +132,108 @@ func int hand(int gr, int st){                         // 역 st 에서 등급 g
     returnVal(0);
 }
 func float since(int j, int r){ returnVal(near(T - DT[r * 3 - 1] - sk[j] * DI[si[j] * 14 - 7])); }      // 자료 줄 r 의 도착부터의 초
+int told = 0;                         // 1 = 방금 완행 승강장으로 가기로 함 (방송은 main 에서)
+func int rung(int l, int j, int g){    // 줄 l (자리 j · 없으면 0) 이 점 g 에서 달리는 선로의 등급
+    int gr = DI[l * 14 - 12];
+    if [DI[l * 14 - 10] == 3]{ returnVal(4); }
+    if [gr == 2] and [j > 0]{ if [sx[j] > 0]{ if [g >= ln.VA[sx[j]]] and [g <= ln.VB[sx[j]]]{ returnVal(1); } } }
+    returnVal(gr);
+}
+func int berth(int j, int st){        // 자리 j 의 열차가 역 st 에서 서는 승강장의 등급
+    if [sx[j] == st]{ returnVal(1); }
+    returnVal(DI[si[j] * 14 - 12]);
+}
+func int busy(int st, int gr, float t0, float t1){     // 지금부터 t0 ~ t1 초 사이에 역 st 의 등급 gr 승강장에 (같은 방향의) 다른 열차가 서 있는지
+    int l = 1;
+    int k = 0;
+    int r = 0;
+    int p = 0;
+    float a = 0;
+    loop [l <= 28]{
+        p = l * 14;
+        if [DI[p - 12] == gr] and [DI[p - 1] == ln.way]{
+            r = DI[p - 6] + 1;
+            loop [r <= DI[p - 6] + DI[p - 5]]{
+                if [DT[r * 3 - 2] == st]{
+                    k = 0;
+                    loop [k < 7200 / DI[p - 7]]{
+                        if [l == mi and k == mk] or [DI[p] == k % 3]{ a = 0; } else{
+                            a = near(DT[r * 3 - 1] + k * DI[p - 7] - T);
+                            if [a < t1] and [a + DT[r * 3] - DT[r * 3 - 1] > t0]{ returnVal(1); }
+                        }
+                        k += 1;
+                    }
+                }
+                r += 1;
+            }
+        }
+        l += 1;
+    }
+    returnVal(0);
+}
+func float eta(){ float r = (ln.sq(ln.next) * 10 - ln.s) * ln.way; returnVal(r / (max(ln.v, 40) / 3.6 * 0.62) + 8); }      // 내 열차가 다음 역에 서기까지의 초
+func turnout(){                       // 급행 승강장이 차 있으면 완행 승강장으로 (내 열차)
+    if [ln.dv > 0]{
+        if [ln.hold <= 0] and [(floor(ln.s / 10) - ln.back(ln.ST[ln.dv * 8 - 6])) * ln.way > ln.VB[ln.dv] - ln.VA[ln.dv]]{ ln.divert(0); }
+        returnVal();
+    }
+    if [ln.ex == 0] or [ln.hold > 0] or [ln.over == 1]{ returnVal(); }
+    int st = ln.SQ[ln.next];
+    if [ln.VA[st] == 0]{ returnVal(); }
+    float r = (ln.sq(ln.next) * 10 - ln.s) * ln.way;
+    int w = ln.ST[st * 8 - 6] - ln.VA[st];
+    if [ln.way == -1]{ w = ln.VB[st] - ln.ST[st * 8 - 6]; }
+    if [r > 1700] or [r < w * 10 + 90]{ returnVal(); }
+    float e = eta();
+    if [busy(st, 2, e - 25, e + 10) == 0]{ returnVal(); }
+    if [busy(st, 1, e - 20, max(e + 24, near(when(st) - T)) + 25) == 1]{ returnVal(); }
+    ln.divert(st);
+    tk.redo(st);
+    told = 1;
+}
+func int news(){ int a = told; told = 0; returnVal(a); }
+func makeroom(int j, float m){        // 내 열차가 급행 승강장에 있으면 뒤의 급행 (자리 j · 지금 m) 은 완행 승강장으로
+    int p = si[j] * 14;
+    int st = ln.SQ[ln.next];
+    float mine = eta() + 26;
+    if [ln.hold > 0]{ st = ln.SQ[ln.at_]; mine = ln.hold; }
+    if [sx[j] > 0]{
+        if [(m - ln.back(ln.ST[sx[j] * 8 - 6]) * 10) * ln.way > (ln.VB[sx[j]] - ln.VA[sx[j]]) * 10]{ sx[j] = 0; }
+        returnVal();
+    }
+    if [DI[p - 12] != 2] or [ln.ex == 0] or [ln.over == 1] or [ln.dv == st] or [ln.VA[st] == 0]{ returnVal(); }
+    int r = DI[p - 6] + 1;
+    int e = r + DI[p - 5];
+    float a = 0;
+    float b = 0;
+    float d = (ln.back(ln.ST[st * 8 - 6]) * 10 - m) * ln.way;
+    if [d < (ln.VB[st] - ln.VA[st]) * 5 + 90] or [d > 1500]{ returnVal(); }
+    loop [r < e]{
+        if [DT[r * 3 - 2] == st]{
+            a = 0 - since(j, r);
+            b = a + DT[r * 3] - DT[r * 3 - 1];
+            if [a > 0] and [a < mine + 20]{ if [busy(st, 1, a - 10, b + 15) == 0]{ sx[j] = st; } }
+        }
+        r += 1;
+    }
+}
+float held = 0;                       // 옆 승강장의 열차를 먼저 보내느라 기다린 초
+func giveway(){                       // 완행 승강장에 든 급행이 먼저 떠날 차례면 내 열차는 조금 더 섬
+    int j = 1;
+    int r = 0;
+    float a = 0;
+    if [ln.hold <= 0]{ held = 0; returnVal(); }
+    if [ln.hold > 12] or [ln.over == 1] or [held > 90] or [stuck == 1]{ returnVal(); }
+    loop [j <= 5]{
+        if [si[j] > 0] and [sx[j] > 0] and [sx[j] == ln.SQ[ln.at_]]{
+            r = DI[si[j] * 14 - 6] + 1;
+            loop [DT[r * 3 - 2] != sx[j]]{ r += 1; }
+            a = since(j, r) - DT[r * 3] + DT[r * 3 - 1];           // 떠난 뒤의 초 (음수 = 떠나기까지)
+            if [a > -50] and [a < 25]{ held += 13 - ln.hold; ln.wait(13); returnVal(); }
+        }
+        j += 1;
+    }
+}
 func halts(int j){                                     // 어느 역에 서 있는지 (0.25 초마다)
     int p = si[j] * 14;
     int r = DI[p - 6] + 1;
@@ -139,7 +242,7 @@ func halts(int j){                                     // 어느 역에 서 있�
     if [sq[j] > 0] or [sy[j] > 0]{ returnVal(); }
     loop [r < e]{
         a = since(j, r);
-        if [a >= 0] and [a < DT[r * 3] - DT[r * 3 - 1] - 9]{ sq[j] = r; ss[j] = DT[r * 3 - 2]; sl[j] = hand(DI[p - 12], ss[j]); sv[j] = 0; }
+        if [a >= 0] and [a < DT[r * 3] - DT[r * 3 - 1] - 9]{ sq[j] = r; ss[j] = DT[r * 3 - 2]; sl[j] = hand(berth(j, ss[j]), ss[j]); sv[j] = 0; }
         r += 1;
     }
 }
@@ -233,13 +336,13 @@ func int stay(int last){              // 역에 막 섰을 때: 떠날 때까지
 func tick(float dt){
     float r = 1;
     if [ln.hold > 0]{ late = near(T - dep_); } else{ if [late > 6]{ r = 0.88; late -= dt * 0.12; } }      // 늦으면 다른 열차도 조금 천천히: 차례가 바뀌지 않게
-    if [stuck == 1] and [ln.hold <= 0 or late > 6]{ r = 0; }
+    if [stuck == 1] and [ln.hold <= 0 or late > 6]{ r = 0; if [ln.v < 3] and [ln.hold <= 0]{ r = 0.4; } }      // 앞도 막혀 있으면 다 같이 멈추지 않게
     T += dt * r;
     if [T >= 7200]{ T -= 7200; }
 }
 func drop(int j){
     int i = 1;
-    if [sy[j] > 0]{ tk.others(ss[j], DI[si[j] * 14 - 12], DI[si[j] * 14 - 1], 0); }
+    if [sy[j] > 0]{ tk.others(ss[j], berth(j, ss[j]), DI[si[j] * 14 - 1], 0); }
     loop [i <= sc[j]]{
         oje.removeObj("xt" + j + "_" + i);
         if [i <= sy[j]]{ oje.removeObj("xe" + j + "_" + i); if [sm[j] < 3]{ oje.removeObj("xf" + j + "_" + i); } }
@@ -250,6 +353,7 @@ func drop(int j){
     si[j] = 0;
     sc[j] = 0;
     sd[j] = 0;
+    sx[j] = 0;
 }
 func float place(int l, int k){       // 줄 l 의 k 번째 회차가 지금 있는 자리 (m) · 없으면 -1
     int p = l * 14;
@@ -266,33 +370,30 @@ func float place(int l, int k){       // 줄 l 의 k 번째 회차가 지금 있
     if [q < DI[p - 3] - 2]{ m3 = DS[a + 2]; }
     returnVal(m1 + 0.5 * u * (m2 - m0 + u * (2 * m0 - 5 * m1 + 4 * m2 - m3 + u * (3 * (m1 - m2) + m3 - m0))));
 }
-func float side(int gr, int g){       // 점 g 에서 등급마다의 좌우 자리
-    if [gr == 1]{ returnVal(ln.R[g * 4 + 4]); }
-    if [gr == 2]{ returnVal(ln.FA[g + 1]); }
-    returnVal(ln.PA[g + 1]);
-}
 func int bore(int g, int gr, int w){  // 점 g 에서 등급 gr · 방향 w 의 선로가 드는 굴 번호
     int c = ln.find(BO, g);
-    int k = 6 - gr * 2;
+    int k = 6 - min(3, gr) * 2;
     if [w == -1]{ k += 0; } else{ k += 1; }
     loop [k > 0]{ c = floor(c / 10); k -= 1; }
     returnVal(c % 10);
 }
-func float brush(int l, float rel){   // 줄 l 의 열차와 스치는 소리의 크기 0 ~ 1 · rel = 서로 스치는 빠르기 (m/s)
+func float brush(int l, int j, float rel){   // 줄 l 의 열차와 스치는 소리의 크기 0 ~ 1 · rel = 서로 스치는 빠르기 (m/s)
     int q = floor(post / 10);
     int g = ln.cell(q);
-    int gr = DI[l * 14 - 12];
+    int gr = rung(l, j, g);
+    int me = ln.grade(g);
     int w = DI[l * 14 - 1];
     if [rel < 14] or [rel > 600]{ returnVal(0); }                              // 서 있거나 거의 나란히 달림 · 자리를 건너뜀
     if [ln.cellb(q, DI[l * 14 - 11]) != g]{ returnVal(0); }                   // 본선과 지선은 다른 길
-    if [bore(g, gr, w) != bore(g, ln.ex + 1, ln.way)]{ returnVal(0); }        // 벽 너머의 굴
-    float d = abs(side(gr, g) * w - side(ln.ex + 1, g) * ln.way);
+    if [bore(g, gr, w) != bore(g, me, ln.way)]{ returnVal(0); }        // 벽 너머의 굴
+    if [gr == 4]{ if [abs(ln.PK[g + 1] - ln.PA[g + 1]) > 2]{ returnVal(0); } }                 // 고속선의 외줄 굴
+    float d = abs(ln.lay(gr, g) * w - ln.lay(me, g) * ln.way);
     returnVal(min(1, (rel - 8) / 37) / (1 + max(0, d - 4.4) / 7));                  // 먼 선로일수록 작게
 }
-func int alike(float m, int l){       // 길 위 m 에서 줄 l 과 내 열차가 같은 선로인지
+func int alike(float m, int l, int j){       // 길 위 m 에서 줄 l 과 내 열차가 같은 선로인지
     int g = ln.cellb(floor(m / 10), DI[l * 14 - 11]);
     if [g != ln.cell(floor(m / 10))]{ returnVal(0); }
-    if [abs(side(DI[l * 14 - 12], g) - side(ln.ex + 1, g)) < 3.1]{ returnVal(1); }
+    if [abs(ln.lay(rung(l, j, g), g) - ln.lay(ln.grade(g), g)) < 3.1]{ returnVal(1); }
     returnVal(0);
 }
 func scan(){                          // 가까운 열차를 자리에 올리고 · 앞뒤 열차와의 간격을 잼
@@ -309,6 +410,8 @@ func scan(){                          // 가까운 열차를 자리에 올리고
     float b = 0;
     float ahead = 9999;
     stuck = 0;
+    turnout();
+    giveway();
     j = 1;
     loop [j <= 5]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } else{ halts(j); } } j += 1; }
     loop [l <= 28]{
@@ -327,8 +430,10 @@ func scan(){                          // 가까운 열차를 자리에 올리고
                 if [j == 0] and [a < 620]{ take(l, k); }
                 if [DI[l * 14 - 1] == ln.way] and [a < 2600]{
                     b = (m - ln.s) * ln.way;
-                    if [b > 0] and [alike(m, l) == 1] and [alike(ln.s, l) == 1]{ ahead = min(ahead, b - 60 - MN[DI[l * 14 - 10]] * MP[DI[l * 14 - 10]] / 2); }
-                    if [b < 0] and [b > 0 - 240] and [alike(m, l) == 1]{ stuck = 1; }
+                    j = seat(l, k);
+                    if [j > 0] and [b < 0 or sx[j] > 0]{ makeroom(j, m); }
+                    if [b > 0] and [alike(m, l, j) == 1] and [ln.dv > 0 or alike(ln.s, l, j) == 1]{ ahead = min(ahead, b - 60 - MN[DI[l * 14 - 10]] * MP[DI[l * 14 - 10]] / 2); }
+                    if [b < 0] and [b > 0 - 240] and [alike(m, l, j) == 1] and [alike(ln.s, l, j) == 1]{ if [j == 0]{ stuck = 1; } else{ if [sx[j] == 0]{ stuck = 1; } } }
                 }
             }
             k += 1;
@@ -352,6 +457,7 @@ func take(int l, int k){
             if [sm[j] == 5] and [k % 3 == 1]{ sm[j] = 6; }      // ITX: 새마을과 마음이 번갈아
             sc[j] = 0;
             sd[j] = 0;
+            sx[j] = 0;
             returnVal();
         }
         j += 1;
@@ -387,11 +493,12 @@ func show(float dt, int quiet){
                     if [a < 0 or a > DT[sq[j] * 3] - DT[sq[j] * 3 - 1] - 3.2]{ sq[j] = 0; o = 0; }
                     if [sq[j] > 0] and [sy[j] < n] and [most > 0]{ most -= 1; sy[j] = sy[j] + 1; swapcar(j, sy[j], 1); }      // 한 프레임에 한 칸씩
                 }
-                if [sq[j] == 0] and [sy[j] > 0]{ if [sy[j] == n]{ tk.others(ss[j], DI[l * 14 - 12], w, 0); } swapcar(j, sy[j], 0); sy[j] = sy[j] - 1; }
-                if [sq[j] > 0] and [sy[j] == n]{ tk.others(ss[j], DI[l * 14 - 12], w, o); }
+                if [sq[j] == 0] and [sy[j] > 0]{ if [sy[j] == n]{ tk.others(ss[j], berth(j, ss[j]), w, 0); } swapcar(j, sy[j], 0); sy[j] = sy[j] - 1; }
+                if [sq[j] > 0] and [sy[j] == n]{ tk.others(ss[j], berth(j, ss[j]), w, o); }
                 i = 1;
+                ln.veer(sx[j]);
                 loop [i <= sc[j]]{
-                    ln.rest_(m + w * ((n + 1) * 0.5 - i) * MP[sm[j]], w, DI[l * 14 - 12], DI[l * 14 - 11], MB[sm[j]]);
+                    ln.rest_(m + w * ((n + 1) * 0.5 - i) * MP[sm[j]], w, rung(l, 0, 0), DI[l * 14 - 11], MB[sm[j]]);
                     id = "xt" + j + "_" + i;
                     oje.setModelPos(id, [ln.x, ln.y, ln.z]);
                     if [i == n]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
@@ -410,12 +517,13 @@ func show(float dt, int quiet){
                     }
                     i += 1;
                 }
+                ln.veer(0);
                 u = m + w * n * MP[sm[j]] / 2;                 // 그 열차의 머리가 듣는 자리를 지나는 때: 스치는 소리
                 f = 1;
                 if [(u - post) * w > 0]{ f = -1; }
                 a = u - post;
                 if [sd[j] != 0] and [sd[j] != f] and [quiet == 0] and [sc[j] == n]{
-                    o = brush(l, abs(a - sg[j]) / max(dt, 0.001));
+                    o = brush(l, j, abs(a - sg[j]) / max(dt, 0.001));
                     if [o > 0.05]{ sou.setVol("trf", floor(150 * o)); sou.playSfx("trf", "pass", 0); }
                 }
                 sg[j] = a;
