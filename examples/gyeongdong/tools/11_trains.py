@@ -139,7 +139,6 @@ def car(K, part, op=0):                                # op = 문이 뚫린 쪽 
     m.mat_('body', '#ffffff', .15, .34, tex=f'{R}/{im}', glow=.16); m.mat_('win', '#403f39', 0, .30, glow=.45); m.mat_('dark', '#1d1f21', 0, .85); m.mat_('box', '#8e9396', .1, .6); m.mat_('steel', '#8b8d8f', .6, .4); tail = part == 'b'; off = part == 'c'; m.mat_('lens', '#ff2214' if tail else '#8d9296' if off else '#fff6e4', 0, .2, glow=4. if tail else 0. if off else 6.); m.mat_('red', '#ff2a18' if tail else '#4a100c', 0, .3, glow=4. if tail else 0.)      # b = 돌려 세운 뒤쪽 끝 차: 등 자리가 모두 빨갛게 켜짐 · h = 앞: 흰 등만 · c = 이어 붙인 머리 (KTX 8 + 8): 등이 꺼지고 연결기가 나옴
     zs = np.concatenate([[zb, zb + .3], np.linspace(zb + .3, z0, 7)[1:]]) if head else np.linspace(zb, z1, 7)
     dz_ = [z0 - 1.35 if head else q['L'] / 2 - 1.55, -(q['L'] / 2 - 1.55)]; dh = (1.03, 3.07) if K == 'ktx' else (1.0, 3.2)      # 문의 가운데 · 아래 위 (그림의 문과 같음)
-    if part == 'c': dz_ = dz_[1:]                      # 이어 붙인 머리: 이음새 쪽 문은 스크린도어 벽 앞이라 닫아 둠
     if op: zs = np.unique(np.concatenate([zs, *[(d - .46, d + .46) for d in dz_]]).round(4)); zs = zs[np.r_[True, np.diff(zs) > .01]]
     if head: zs = np.concatenate([zs, z0 + q['nose'] * (1 - (1 - np.linspace(0, 1, 27)[1:]) ** 1.35)])
     a1 = np.concatenate([np.linspace(0, .36, 4), np.linspace(.36, 1, 13)[1:]]); ad = [float(np.interp((y - q['y0']) / (q['top'] - q['y0']), SY(np.linspace(0, 1, 800)), np.linspace(0, 1, 800))) for y in dh]

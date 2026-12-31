@@ -74,14 +74,14 @@ func dress(int k){
     int act = 0;
     int e = ln.ex;
     if [ln.dv == k]{ e = 0; }         // 완행 승강장에 서는 급행
-    if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
+    if [u == "B"] or [u == "C"] or [u == "H"] or [u == "E"] or [u == "F"]{ f = 1; }
     strip(k);
     loop [w <= 1]{
         act = 0;
         if [w == ln.way] and [e * f == 0]{ act = 1; }
         pair(k, u, w, act);
         if [f == 1]{ act = 0; if [w == ln.way] and [e == 1]{ act = 1; } pair(k, u + "f", w, act); }
-        if [u == "C"] or [u == "E"]{ pair(k, u + "k", w, 0); }      // 특급 승강장
+        if [u == "C"] or [u == "H"] or [u == "E"]{ pair(k, u + "k", w, 0); }      // 특급 승강장
         w += 2;
     }
 }
@@ -155,13 +155,16 @@ func doors(int k, float d){           // 역 k 의 스크린도어를 d (0 ~ 1) 
 
 // 다른 열차가 선 선로의 스크린도어: 역 k · 등급 gr · 방향 w 를 d (0 ~ 1) 만큼 · 0 이면 닫힌 한 벌로 되돌림
 func int has(string id){ int i = 1; loop [i <= hv.length]{ if [hv[i] == id]{ returnVal(1); } i += 1; } returnVal(0); }
+string rv = "";                       // 400 m 승강장에서 여는 문짝: s 140 m 열차 · m KTX 8 량 · 빈 글 = 모두
+func reach(int m){ rv = "s"; if [m == 3]{ rv = "m"; } if [m == 7]{ rv = ""; } }
 func others(int k, int gr, int w, float d){
+    string v = "";
     string u = ln.ST[k * 8 - 4];
     float e = d;
     if [so[k] == 0]{ returnVal(); }
-    if [gr == 3]{ if [u != "C"] and [u != "E"]{ returnVal(); } u = u + "k"; e = d * 3.4; }      // 특급 승강장의 넓은 문
+    if [gr == 3]{ if [u != "C"] and [u != "H"] and [u != "E"]{ returnVal(); } if [u != "C"]{ v = rv; } u = u + "k"; e = d * 3.4; }      // 특급 승강장의 넓은 문
     int f = 0;
-    if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
+    if [u == "B"] or [u == "C"] or [u == "H"] or [u == "E"] or [u == "F"]{ f = 1; }
     if [gr == 2] and [f == 1]{ u = u + "f"; }
     float a = ln.ST[k * 8 - 3];
     float b = 0;
@@ -173,10 +176,11 @@ func others(int k, int gr, int w, float d){
     }
     if [has("pm" + n) == 0]{
         if [d <= 0]{ returnVal(); }
-        leaf("pm" + n, "ps_" + u + "l", k, b);
-        leaf("pn" + n, "ps_" + u + "r", k, b);
-        leaf("qm" + n, "pg_" + u + "l", k, b);
-        leaf("qn" + n, "pg_" + u + "r", k, b);
+        leaf("pm" + n, "ps_" + u + v + "l", k, b);
+        leaf("pn" + n, "ps_" + u + v + "r", k, b);
+        leaf("qm" + n, "pg_" + u + v + "l", k, b);
+        leaf("qn" + n, "pg_" + u + v + "r", k, b);
+        if [v != ""]{ leaf("po" + n, "ps_" + u + v + "z", k, b); leaf("qo" + n, "pg_" + u + v + "z", k, b); oje.setObjAlpha("qo" + n, 70); }      // 열차가 닿지 않는 문은 닫힌 채로
         oje.setObjAlpha("qm" + n, 70);
         oje.setObjAlpha("qn" + n, 70);
         oje.disableObj("pc" + n);
@@ -187,6 +191,8 @@ func others(int k, int gr, int w, float d){
         lose("pn" + n);
         lose("qm" + n);
         lose("qn" + n);
+        lose("po" + n);
+        lose("qo" + n);
         oje.enableObj("pc" + n);
         oje.enableObj("qc" + n);
         returnVal();

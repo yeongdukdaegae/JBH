@@ -52,7 +52,7 @@ func float slot(int m, int c){                         // 편성 가운데에서
     if [m == 7]{ if [c < 9]{ o += 0.45; } else{ o -= 0.45; } }      // 두 편성 사이의 연결기만큼 띄움
     returnVal(o);
 }
-func int inside(int m, int c){ if [abs(slot(m, c)) < 63]{ returnVal(1); } returnVal(0); }      // 승강장 (140 m) 안에 든 차만 문을 엶
+func int inside(int m, int c){ if [m == 3] or [m == 7]{ returnVal(1); } if [abs(slot(m, c)) < 63]{ returnVal(1); } returnVal(0); }      // 승강장 안에 든 차만 문을 엶 (KTX 가 서는 역의 가운데 승강장은 400 m 라 모두)
 func load(){
     int i = 1;
     int c = 1;
@@ -388,7 +388,7 @@ func drop(int j){
     sd[j] = 0;
     sx[j] = 0;
 }
-func float place(int l, int k){       // 줄 l 의 k 번째 회차가 지금 있는 자리 (m) · 없으면 -1
+func float road(int l, int k){        // 줄 l 의 k 번째 회차가 지금 있는 자리 (m) · 없으면 -1
     int p = l * 14;
     float u = wrap(T - DI[p - 2] - k * DI[p - 7]) / 2;
     int q = floor(u);
@@ -402,6 +402,11 @@ func float place(int l, int k){       // 줄 l 의 k 번째 회차가 지금 있
     if [q > 0]{ m0 = DS[a - 1]; }
     if [q < DI[p - 3] - 2]{ m3 = DS[a + 2]; }
     returnVal(m1 + 0.5 * u * (m2 - m0 + u * (2 * m0 - 5 * m1 + 4 * m2 - m3 + u * (3 * (m1 - m2) + m3 - m0))));
+}
+func float place(int l, int k){       // KTX 여섯 편 가운데 두 편은 판교발 · 판교착: 판교의 북쪽 860 m 까지만 있음 (한 편은 8 량 · 한 편은 8 + 8 량)
+    float m = road(l, k);
+    if [DI[l * 14 - 10] == 3] and [k % 3 == 2] and [m < ln.back(ln.ST[12 * 8 - 6]) * 10 - 860]{ returnVal(-1); }
+    returnVal(m);
 }
 func int bore(int g, int gr, int w){  // 점 g 에서 등급 gr · 방향 w 의 선로가 드는 굴 번호
     int c = ln.find(BO, g);
@@ -529,7 +534,7 @@ func show(float dt, int quiet){
                     if [sq[j] > 0] and [sy[j] < n] and [most > 0]{ most -= 1; sy[j] = sy[j] + 1; swapcar(j, sy[j], 1); }      // 한 프레임에 한 칸씩
                 }
                 if [sq[j] == 0] and [sy[j] > 0]{ if [sy[j] == n]{ tk.others(ss[j], berth(j, ss[j]), w, 0); } swapcar(j, sy[j], 0); sy[j] = sy[j] - 1; }
-                if [sq[j] > 0] and [sy[j] == n]{ tk.others(ss[j], berth(j, ss[j]), w, o); }
+                if [sq[j] > 0] and [sy[j] == n]{ tk.reach(sm[j]); tk.others(ss[j], berth(j, ss[j]), w, o); }
                 i = 1;
                 ln.veer(sx[j]);
                 loop [i <= sc[j]]{
