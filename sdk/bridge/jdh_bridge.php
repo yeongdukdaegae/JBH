@@ -81,7 +81,7 @@ final class JdhBridge {
         if (!is_array($m) || !isset($m['t'])) return;
         if ($m['t'] === 'ping') { $peer->write(self::enc(['t' => 'pong', 'v' => is_numeric($m['v'] ?? null) ? $m['v'] : 0])); return; }   // 게임의 zer.ping
         if ($m['t'] === 'call') {
-            $id = $m['id'] ?? 0; $fn = (string)($m['fn'] ?? '');
+            $id = $m['id'] ?? 0; $fn = is_string($m['fn'] ?? null) ? $m['fn'] : '';
             if (!isset($this->fns[$fn])) { $peer->write(self::enc(['t' => 'err', 'id' => $id, 'msg' => "'$fn' 함수가 없습니다"])); return; }
             try {
                 $args = is_array($m['args'] ?? null) ? array_values($m['args']) : [];
@@ -90,7 +90,7 @@ final class JdhBridge {
                 $peer->write(self::enc(['t' => 'ret', 'id' => $id, 'v' => $v === null ? 0 : $v]));
             } catch (\Throwable $e) { $peer->write(self::enc(['t' => 'err', 'id' => $id, 'msg' => self::errMsg($e)])); }
         } elseif ($m['t'] === 'ev') {
-            $name = (string)($m['name'] ?? ''); $f = $this->evs[$name] ?? ($this->evs['*'] ?? null);
+            $name = is_string($m['name'] ?? null) ? $m['name'] : ''; $f = $this->evs[$name] ?? ($this->evs['*'] ?? null);
             if ($f) { try { $f($m['v'] ?? 0, $peer, $name); } catch (\Throwable $e) { fwrite(STDERR, '✖ ' . $name . ': ' . self::errMsg($e) . "\n"); } }
         }
     }
@@ -200,13 +200,14 @@ final class JdhBridge {
             if ($ps) { $now = time(); if ($now !== $this->rateSec) { $this->rate = []; $this->rateSec = $now; } $this->rate[$ip] = ($this->rate[$ip] ?? 0) + 1; if ($this->rate[$ip] > $ps) { fclose($s); continue; } }   // IP 마다 초당 새 접속
             stream_set_blocking($s, false);
             $p = new JdhPeer(); $p->sock = $s; $p->ip = $ip; $p->num = 0;
+            if (count($this->pending) >= 256) { $k = array_key_first($this->pending); @fclose($this->pending[$k]->sock); unset($this->pending[$k]); }   // 머리를 끝내지 않는 접속은 256 개까지 (오래된 것부터 끊음)
             $this->pending[(int)$s] = $p;
         }
     }
     private $pending = [];   // 아직 HTTP 머리를 읽는 중 (WebSocket 이면 peers 로)
 
     private function httpReply(JdhPeer $p, int $st, string $type, string $body, array $extra = []): void {
-        $txt = [200 => 'OK', 204 => 'No Content', 403 => 'Forbidden', 404 => 'Not Found', 413 => 'Payload Too Large', 426 => 'Upgrade Required', 500 => 'Internal Server Error', 503 => 'Service Unavailable'][$st] ?? 'OK';
+        $txt = [200 => 'OK', 204 => 'No Content', 400 => 'Bad Request', 403 => 'Forbidden', 404 => 'Not Found', 413 => 'Payload Too Large', 426 => 'Upgrade Required', 500 => 'Internal Server Error', 503 => 'Service Unavailable'][$st] ?? 'OK';
         $h = "HTTP/1.1 $st $txt\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\nContent-Length: " . strlen($body) . "\r\n";
         if ($type !== '') $h .= "Content-Type: $type; charset=utf-8\r\n";
         foreach ($extra as $k => $v) $h .= "$k: $v\r\n";
@@ -214,11 +215,27 @@ final class JdhBridge {
         $p->closed = true;
     }
 
+    // 요청 머리 → 배열 · 속인 머리면 null (Host 없음 · 두 번 온 머리 · 어긋나는 길이 · chunked) · 인터넷에서 바로 온 접속이 지어낸 「내 주소는 …」 머리는 뺌
+    private static function headers(array $lines, bool $v11, string $ip): ?array {
+        $one = ['host', 'transfer-encoding', 'origin', 'upgrade', 'sec-websocket-key', 'sec-websocket-version', 'authorization', 'content-type', 'content-encoding']; $h = [];
+        foreach ($lines as $l) {
+            if (!preg_match('/^([!#$%&\'*+\-.^_`|~0-9A-Za-z]+):([^\x00-\x08\x0a-\x1f\x7f]*)$/D', $l, $m)) return null;
+            $k = strtolower($m[1]); $v = trim($m[2], " \t");
+            if (isset($h[$k])) { if (in_array($k, $one, true) || ($k === 'content-length' && $h[$k] !== $v)) return null; if ($k !== 'content-length') $v = $h[$k] . ($k === 'cookie' ? '; ' : ', ') . $v; }
+            $h[$k] = $v;
+        }
+        if (isset($h['transfer-encoding']) || !preg_match('/^[0-9]{1,10}$/D', $h['content-length'] ?? '0')) return null;
+        if (!preg_match('~^(\[[0-9A-Fa-f:.]+\]|[^\s/@:?#\\\\]+)(:[0-9]{1,5})?$~D', $h['host'] ?? ($v11 ? '' : 'x'))) return null;
+        if (filter_var(str_replace('::ffff:', '', $ip), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false)
+            foreach (array_keys($h) as $k) if (preg_match('/^(x-)?forwarded|^(x-real|x-client|client|x-cluster-client|true-client|cf-connecting|fastly-client)-ip$|^x-(original-url|rewrite-url|original-host|host)$/', (string)$k)) unset($h[$k]);
+        return $h;
+    }
+
     private function onHead(JdhPeer $p): void {   // HTTP 머리를 다 받았으면 — WebSocket 이면 넘어가고 · 아니면 본문을 다 받은 뒤 답함
         $e = strpos($p->buf, "\r\n\r\n"); if ($e === false) { if (strlen($p->buf) > 65536) $p->closed = true; return; }
         $head = substr($p->buf, 0, $e); $lines = explode("\r\n", $head);
         $req = explode(' ', array_shift($lines)); $method = strtoupper($req[0] ?? 'GET'); $url = $req[1] ?? '/';
-        $hd = []; foreach ($lines as $l) { $i = strpos($l, ':'); if ($i !== false) $hd[strtolower(trim(substr($l, 0, $i)))] = trim(substr($l, $i + 1)); }
+        $hd = self::headers($lines, ($req[2] ?? '') === 'HTTP/1.1', $p->ip); if ($hd === null) { $this->httpReply($p, 400, '', ''); return; }
         if (isset($this->banIps[$p->ip])) { if (isset($hd['upgrade'])) self::out("⛔ 밴된 IP {$p->ip} 의 접속을 막았습니다"); $this->httpReply($p, 403, 'text/plain', 'banned'); return; }
         if (strtolower($hd['upgrade'] ?? '') === 'websocket' && isset($hd['sec-websocket-key'])) {
             $mc = $this->settings['maxClients'];
@@ -231,7 +248,7 @@ final class JdhBridge {
             $this->wsData($p);
             return;
         }
-        $len = (int)($hd['content-length'] ?? 0);
+        $len = max(0, (int)($hd['content-length'] ?? 0));
         if ($len > $this->settings['maxPacket']) { $this->httpReply($p, 413, 'text/plain', 'payload too large'); return; }
         if (strlen($p->buf) < $e + 4 + $len) return;   // 본문이 덜 옴
         $body = substr($p->buf, $e + 4, $len);

@@ -9,16 +9,17 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-void jbp_init(void);                       /* main 의 처음 — 자료 · 네트워크 · 전원 정책 등 콘솔 기능 켜기 */
-void jbp_quit(void);                       /* 끝나기 바로 전 */
-const char *jbp_game(void);                /* 게임 묶음 game.jbp 의 경로 */
-const char *jbp_save_dir(void);            /* 저장 폴더 (쓸 수 있는 곳 · 끝의 / 없이) */
-void jbp_save_done(void);                  /* 저장 파일을 닫은 뒤마다 — 저장을 확정 (commit) 해야 하는 콘솔에서 */
-const unsigned char *jbp_font(size_t *n);  /* 기본 글꼴 (ttf · otf 내용) · 없으면 NULL → 게임 묶음 옆의 fonts/default.ttf */
-void jbp_lang(char *out, size_t n);        /* 콘솔의 언어 "ko" "en" "ja" "zh-CN" … */
-int jbp_cores(void);                       /* 게임이 쓸 수 있는 CPU 코어 수 */
-void jbp_error(const char *title, const char *text);   /* 게임이 오류로 멈출 때 보이는 창 (UTF-8) */
-void jbp_exit(int code) __attribute__((noreturn));     /* port_common.c — jbp_quit 을 부르고 끝냄 */
+void jbp_init(void); /* main 의 처음 — 자료 · 네트워크 · 전원 정책 등 콘솔 기능 켜기 */
+void jbp_quit(void); /* 끝나기 바로 전 */
+const char *jbp_game(void); /* 게임 묶음 game.jbp 의 경로 */
+const char *jbp_save_dir(void); /* 저장 폴더 (쓸 수 있는 곳 · 끝의 / 없이) */
+void jbp_save_done(void); /* 저장 파일을 닫은 뒤마다 — 저장을 확정 (commit) 해야 하는 콘솔에서 */
+const unsigned char *jbp_font(
+    size_t *n); /* 기본 글꼴 (ttf · otf 내용) · 없으면 NULL → 게임 묶음 옆의 fonts/default.ttf */
+void jbp_lang(char *out, size_t n); /* 콘솔의 언어 "ko" "en" "ja" "zh-CN" … */
+int jbp_cores(void); /* 게임이 쓸 수 있는 CPU 코어 수 */
+void jbp_error(const char *title, const char *text); /* 게임이 오류로 멈출 때 보이는 창 (UTF-8) */
+void jbp_exit(int code) __attribute__((noreturn)); /* port_common.c — jbp_quit 을 부르고 끝냄 */
 #ifdef __cplusplus
 }
 #endif

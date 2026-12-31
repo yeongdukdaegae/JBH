@@ -1,0 +1,79 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use state call st;
+// 다른 사람과 봇의 모델 — 새로 온 사람은 만들고, 나간 사람은 지우고, 받은 자리로 부드럽게 옮김
+func string colorOf(int id){
+    var list call c = ["#e05d5d", "#4d8fe0", "#58b868", "#d6a32f", "#a56be0", "#3fb8b0", "#e07fb0", "#8f9aa8"];
+    returnVal(c[id % 8 + 1]);
+}
+func makeModel(int id, string name){
+    var string call p = "pl" + id;
+    oje.setShape([0, -40, 0], [0.8, 1.3, 0.8], p, "capsule", 16, colorOf(id));
+    oje.setSphere([0, -39.05, 0], [0.55, 0.55, 0.55], p + "h", "#f0c8a0");
+    oje.setCube([0.42, -39.8, -0.45], [0.14, 0.18, 0.9], p + "g", "#2a2d33");
+    oje.setCube([0.42, -39.88, -0.62], [0.17, 0.12, 0.34], p + "s", "#8a4f24");       // 산탄총의 나무 손잡이
+    oje.setCube([0, -39.02, -0.22], [0.42, 0.13, 0.2], p + "v", "#23262c");
+    oje.setText([0, -38.4, 0], name, p + "n", 0.32, 0.03, "#ffffff");
+    oje.setParentOf(p) as (p + "h");
+    oje.setParentOf(p) as (p + "g");
+    oje.setParentOf(p) as (p + "s");
+    oje.setParentOf(p) as (p + "v");
+}
+func dropModel(int id){
+    var string call p = "pl" + id;
+    oje.removeObj(p + "h");
+    oje.removeObj(p + "g");
+    oje.removeObj(p + "s");
+    oje.removeObj(p + "v");
+    oje.removeObj(p + "n");
+    oje.removeObj(p);
+}
+run call showPlayers loadedAtStart {
+    var int call i = 1;
+    loop [i <= ps.length]{
+        var int call id = ps[i][1];
+        if [id != myId]{
+            if [ps[i][13] == 0]{
+                makeModel(id, ps[i][2]);
+                ps[i][13] = 1;
+                ps[i][15] = ps[i][3]; ps[i][16] = ps[i][4]; ps[i][17] = ps[i][5]; ps[i][18] = ps[i][6];
+            }
+            // 멀리 뛰었으면 (되살아남) 바로, 아니면 조금씩 따라감
+            var float call k = 0.3;
+            if [abs(ps[i][3] - ps[i][15]) + abs(ps[i][5] - ps[i][17]) + abs(ps[i][4] - ps[i][16]) > 6]{ k = 1; }
+            ps[i][15] += (ps[i][3] - ps[i][15]) * k;
+            ps[i][16] += (ps[i][4] - ps[i][16]) * k;
+            ps[i][17] += (ps[i][5] - ps[i][17]) * k;
+            var float call da = ps[i][6] - ps[i][18];
+            loop [da > 180]{ da -= 360; }
+            loop [da < -180]{ da += 360; }
+            ps[i][18] += da * k;
+            var string call p = "pl" + id;
+            var float call y = ps[i][16];
+            var float call lean = 0;
+            if [ps[i][8] <= 0]{ y = y - 0.5; lean = 85; }      // 쓰러진 사람은 누움
+            if [ps[i][19] == 2]{ oje.enableObj(p + "s"); } else { oje.disableObj(p + "s"); }
+            oje.setRotation(p, [lean, 0 - ps[i][18], 0]);
+            oje.setModelPos(p, [ps[i][15], y, ps[i][17]]);
+            oje.setModelPos(p + "n", [ps[i][15], y + 1.45, ps[i][17]]);
+            oje.setRotation(p + "n", [0, 0 - yaw, 0]);
+        }
+        i++;
+    }
+}
+run call clearModels loadedAtStart {
+    var int call i = 1;
+    loop [i <= ps.length]{
+        if [ps[i][13] == 1]{ dropModel(ps[i][1]); ps[i][13] = 0; }
+        i++;
+    }
+}
+var public int call leftId;
+run call removePlayer loadedAtStart {
+    var int call r = st.rowOf(leftId);
+    if [r > 0]{
+        if [ps[r][13] == 1]{ dropModel(leftId); }
+        ps.remove(r);
+    }
+}

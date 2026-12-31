@@ -160,6 +160,8 @@ ok(await pg.evaluate(()=>document.getElementById('st-kind').hidden),'Lite: no se
     want(lg,'SteamFunk 3D draw',['sfk3draw 1']);{const a=await PX(0,-60),b=await PX(-300,250);ok(a[0]>40,'Lite SteamFunk 3D smoke drawn '+a);ok(b[0]<20,'Lite SteamFunk 3D empty corner dark '+b);}
   }
   lg=await runWait('TermThis',fx('termthis-main.jb'),{},4000);want(lg,'terminateThis',['a 3','b n=3','b v=1','c alive']);ok(!lg.some(x=>/^(a 4|a never|b never)$/.test(x)),'Lite terminateThis: 끝난 run 은 더 안 찍음');
+  lg=await runWait('Loaded',fx('loaded-main.jb'),{'loaded-sub.jb':fx('loaded-sub.jb')},4000);want(lg,'loadedAtStart',['add 12','mine 12','hit n 1','after hit 5','hit n 3','after slow 115','hit n 51','loaded ok 123']);
+  lg=await runWait('RowVal',fx('rowval-main.jb'),{},4000);want(lg,'mixed [ ]',['add 7','[[1, "s", 3], [1.5, "k"], [2, "k"], [2, 3, 0, 9], ["nm", 1]]','[1, 2 | 3, 4]','["a",1.5] a|1','[3, 4, "z"]','24']);
   lg=await runWait('Ease',fx('ease-main.jb'),{},5000);want(lg,'moveEase',['ease mid in slow=1 out fast=1','ease a end x=400','ease b end x=400','ease type 0 x=100','ease type 6 x=100']);
   lg=await runWait('Ease3D',fx('ease3d-main.jb'),{},5000);want(lg,'moveEase 3D',['ease3d mid sin in slow=1 sin out fast=1','ease3d end a=4,0,-2 b=4,-2','ease3d ui x=50 y=60']);
   {   // 글자 입력: 화면을 누르면 숨은 글 상자에 초점 → 친 글자 · Enter

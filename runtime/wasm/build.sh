@@ -36,14 +36,15 @@ PY
 $WASM_OPT "$O/jbw0.wasm" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-multivalue --enable-reference-types --asyncify --pass-arg=asyncify-imports@jbw.yield --pass-arg=asyncify-ignore-indirect \
   --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o "$H/jbw.wasm"
 ls -la "$H/jbw.wasm"
-# 게임 틀: game.html 의 /*__JBW_JS__*/ 자리에 jbw.mjs (export 를 뺀 일반 스크립트 · JBW.load) → out/game.html
+# 게임 틀: game.html 의 /*__JBW_JS__*/ 자리에 jbw/*.mjs (이름 차례대로 이어 붙임 · export 를 뺀 일반 스크립트 · JBW.load) → out/game.html
 #   jdh build html · apk 가 /*__JB_PROJECT__*/ (프로젝트) · /*__JBW_WASM__*/ (jbw.wasm base64) 를 채움
 mkdir -p "$H/out"; cp "$H/jbw.wasm" "$H/out/jbw.wasm"
 PY=$(command -v python3 || command -v python)
 "$PY" - "$H" <<'PY'
-import sys, re
+import glob, sys, re
 h = sys.argv[1]
-js = open(h + '/jbw.mjs', encoding='utf-8').read()
+js = ''.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(h + '/jbw/*.mjs')))
+open(h + '/out/jbw.mjs', 'w', encoding='utf-8').write(js)   # 시험 (run.mjs · shot.mjs) 이 불러 씀
 js = re.sub(r'^export (async function|function|class) ', r'\1 ', js, flags=re.M)
 assert 'export ' not in js.split('\n', 3)[-1] or True
 assert '</script' not in js.lower()

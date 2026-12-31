@@ -5,6 +5,7 @@
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   To play notes on instruments use the sub-library mozzarella (Use mozzarella call moz;) — moz.playNote("speaker", note, octave, instrument, seconds, strength);
 //
 // ── Adding sounds ──────────────────────
 //   add .wav · .mp3 · .ogg · .m4a to the project with ☰ Open or drag and drop (tap it in the file list to listen)

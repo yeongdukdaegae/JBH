@@ -1,0 +1,51 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use optix call opx;
+Use Terra call tra;
+Use jook call jook;
+Use state call st;
+// 경기장 — 벽과 상자는 보이는 모델 · 충돌 몸 · 총알이 막히는 벽 목록 (walls) 세 가지로 같이 만듦
+var int call n = 0;
+
+func block(float x, float y, float z, float w, float h, float d, string c){
+    n++;
+    oje.setCube([x, y, z], [w, h, d], "w" + n, c);
+    opx.setMaterial("w" + n, 0, 0.8);
+    jook.setBox([x, y, z], [w, h, d], "w" + n, 0, false);
+    jook.setAnchor("w" + n, true);
+    jook.setFriction("w" + n, 0);
+    walls.add([x, y, z, w, h, d]);
+}
+run call buildArena loadedAtStart {
+    walls = [];
+    tra.setSun(58, 2.2, 1);
+    oje.setAmbient(0.4);
+    oje.setDisplayColor("#a9c4dd");
+    block(0, -0.5, 0, 48, 1, 48, "#7d8590");
+    block(0, 2, -24.5, 50, 6, 1, "#4a5568");
+    block(0, 2, 24.5, 50, 6, 1, "#4a5568");
+    block(-24.5, 2, 0, 1, 6, 48, "#4a5568");
+    block(24.5, 2, 0, 1, 6, 48, "#4a5568");
+    // 가운데 단과 오르는 계단
+    block(0, 0.75, 0, 10, 1.5, 10, "#c98b4a");
+    block(0, 0.25, 6.5, 4, 0.5, 1, "#b97b3d");
+    block(0, 0.5, 5.5, 4, 1, 1, "#b97b3d");
+    block(0, 0.25, -6.5, 4, 0.5, 1, "#b97b3d");
+    block(0, 0.5, -5.5, 4, 1, 1, "#b97b3d");
+    block(-3.6, 2.2, 0, 0.8, 1.4, 5, "#8a5a2c");
+    block(3.6, 2.2, 0, 0.8, 1.4, 5, "#8a5a2c");
+    // 네 귀퉁이의 엄폐물 (점대칭이라 어느 쪽도 유리하지 않음)
+    var int call k = 0;
+    loop [k < 2]{
+        var int call s = 1 - k * 2;
+        block(13 * s, 1, 9 * s, 6, 2, 1, "#5b7f95");
+        block(13 * s, 1, -9 * s, 1, 2, 6, "#5b7f95");
+        block(17 * s, 0.75, 16 * s, 3, 1.5, 3, "#d9a441");
+        block(16 * s, 2, 16.6 * s, 1.5, 1, 1.5, "#d9a441");
+        block(-17 * s, 0.75, 15 * s, 2.5, 1.5, 2.5, "#d9a441");
+        block(0, 1.25, 16 * s, 7, 2.5, 1, "#7a4b5f");
+        block(16 * s, 1.25, 0, 1, 2.5, 5, "#7a4b5f");
+        k++;
+    }
+}

@@ -55,6 +55,7 @@ jawbreaker	transmittToOther	builtin	(string.id="id", any.value=0, any.type=strin
 jawbreaker	setClass	builtin	(string.id="id")	setClass("$0");	jawbreaker · クラスを読み込む — 部品 run 開始 · 名前ごとに一つ
 jawbreaker	hookClass	builtin	(string.id="id")	hookClass("$0") to ("");	jawbreaker · クラスをオブジェクトにフック — そのオブジェクトがある間だけ
 jawbreaker	runClass	builtin	(string.id="id")	runClass("$0");	jawbreaker · 部品 run を関数のように今一回ずつ
+jawbreaker	runLoaded	builtin	(string.name="hit")	runLoaded("$0");	jawbreaker · その名前の run (loadedAtStart) を今一回 · 終わると次の行
 jawbreaker	belongToClass	builtin	(string.id="id")	belongToClass("$0");	jawbreaker · run をクラスの部品に (run 内の先頭)
 jawbreaker	isTmed	func	(string.id="id") → bit	isTmed("$0")	受信: 未読があれば 1
 jawbreaker	TmCn	func	(string.id="id", any.type=string) → その型	TmCn("$0", string)	受信: 最新の値 (既読にする · 違う型で届いたらエラー · 型を省くと string)
@@ -451,6 +452,9 @@ Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · オブジェクトを�
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 画面に文字入力欄を作る
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 入力欄の種類 (text · number · password · multi)
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 入力欄の最大文字数 (0 = 制限なし)
+Canvas	setSlider	func	([x, y], [w, h], string.id, float.min, float.max, float.value, color)	setSlider([0, 0], [300, 24], "$0", 0, 100, 50, "#4aa3ff");	Canvas · スライダー (ドラッグで値を選ぶ) · 値 = can.slider.id.value
+Canvas	setSliderStep	func	(string.id="id", float.step=1)	setSliderStep("$0", 1);	Canvas · スライダーの刻み (0 = なめらか)
+Canvas	setSliderVal	func	(string.id="id", float.value=50)	setSliderVal("$0", 50);	Canvas · スライダーの値を変える
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 入力欄の内容を変える
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 入力欄を選択 ("" = 解除)
 Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 動画を再生 — 開始 · 終了 ms (0 = 最後まで) · 音量 0 ~ 255 · 最後に "hold" | "off" | "loop"
@@ -460,6 +464,7 @@ Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · �
 Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 動画の音量 0 ~ 255
 Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 動画の繰り返し オン · オフ
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("キー")	bindInput("$0") to ("");	Canvas · ボタンを押している間、そのキーを押したことにする (jaw.isKeyInput)
+Canvas	lockMouse	func	(bit.on=true)	lockMouse($0);	Canvas · マウスを隠して固定 (一人称視点) · false = 解除
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · オブジェクトをボタンにする (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · シーン機能をオン
 Canvas	nameScene	func	(string.name="name")	nameScene("$0");	Canvas · 現在のシーンに名前を付ける
@@ -476,6 +481,9 @@ Canvas	MouseX	var	float	MouseX	Canvas · マウス (タッチ) の x 位置 — 
 Canvas	MouseX	var	float	MouseX	Canvas · マウス (タッチ) の x 位置 — 中央 0、右が +
 Canvas	MouseY	var	float	MouseY	Canvas · マウス (タッチ) の y 位置 — 中央 0、上が +
 Canvas	MouseY	var	float	MouseY	Canvas · マウス (タッチ) の y 位置 — 中央 0、上が +
+Canvas	MoveX	var	float	MoveX	Canvas · 固定したマウスが前のフレームから動いた量 (横)
+Canvas	MoveY	var	float	MoveY	Canvas · 固定したマウスが前のフレームから動いた量 (縦 · 上 +)
+Canvas	MouseLocked	var	bit	MouseLocked	Canvas · マウスを固定中なら 1
 Canvas	Wheel	var	float	Wheel	Canvas · ホイール · タッチパッドの累積値 (1 段上 +1)
 Canvas	Wheel	var	float	Wheel	Canvas · ホイール · タッチパッドの累積値 (1 段上 +1)
 Canvas	TouchCount	var	int	TouchCount	Canvas · 画面に触れている指の数
@@ -509,6 +517,8 @@ soundMaster	setFadein	func	(string.speaker="speaker", int.ms=300)	setFadein("$0"
 soundMaster	setFadeout	func	(string.speaker="speaker", int.ms=300)	setFadeout("$0", 300);	soundMaster · 止まるときのフェード
 soundMaster	spk	keyword	スピーカー	spk.	sou.spk.スピーカー.belongto("オブジェクト") — 空間オーディオ
 soundMaster	spk	keyword	スピーカー	spk.	sou.spk.スピーカー.belongto("オブジェクト") — 空間オーディオ
+mozzarella	playNote	func	(string.speaker="speaker", float.note=1, int.octave=4, int.style=1, float.seconds=0.5, float.strength=0.7)	playNote("$0", 1, 4, 1, 0.5, 0.7);	mozzarella · 音を一つ演奏 (音 1 ~ 7 = ド ~ シ · 1.5 = ド# · オクターブ 0 ~ 8 · 楽器 0 ~ 14 · 秒 · 強さ 0 ~ 1)
+mozzarella	setAsVInst	func	(string.file="file", int.octave=4, float.note=1, int.id=15)	setAsVInst("$0", 4, 1, 15);	mozzarella · 音声ファイルを楽器に登録 (ファイルのオクターブ · 音 · 楽器番号 15 ~ 999)
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · カメラ機能をオン
 SeongBin	setCam	func	(string.name="name")	setCam("$0");	SeongBin · カメラを作成 (id "cam.名前")
 SeongBin	setMainCamas	func	(string.name="name")	setMainCamas("$0");	SeongBin · 現在のシーンのメインカメラ
@@ -631,6 +641,8 @@ GLManager	setGL	func	()	setGL();	GLManager · プロジェクト全体の 3D を
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	soundMaster	lib			
+@lib	mozzarella	lib			
+@lib	mozzarella	lib			
 @lib	SeongBin	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
@@ -793,6 +805,10 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · リアルな光のオン · オフ (既定 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · ブルーム (明るい所がにじむ)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光の筋 (0 = オフ)
+optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 霧の中のレーザー (方向にオブジェクト id = 狙う)
+optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · レーザーを消す
+optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · レーザーが見える空気のかすみ · 色
+optix	setWaterRay	builtin	(float.strength=1)	setWaterRay($01);	opx · 水中の光の柱 (カメラが水中のとき · 0 = 切)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · アンビエントオクルージョン
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 高品質まとめ 0 ~ 3 (HDR · 影 · ブルーム)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 ビット HDR 描画
@@ -855,6 +871,7 @@ Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	se
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · シーン枠を消す
 @run	belongObj	keyword	(string.id="id")	belongObj("$0") 	この run だけをオブジェクトに帰属 — その id のオブジェクトができるたびに実行 · 中の "&" = そのオブジェクト
 @run	isCloned	keyword		isCloned 	cloneObj で作った複製だけで動く
+@run	loadedAtStart	keyword		loadedAtStart 	名前(); で呼ぶ run — setup していないファイルでも可
 @run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	クラスの部品の run — jaw.runClass · hookClass で動く
 @run	call	keyword	名前	call 	run に名前を付ける (breakRun · freezeRun · runState で選ぶ)
 @run	setCore	keyword	(int.n)	setCore($0) 	n 番のコアで実行

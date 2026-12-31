@@ -8,7 +8,7 @@ root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ai = os.path.join(root, 'docs', 'ai')
 docs = os.path.join(root, 'editor', 'native', 'docs', 'ko')
 ORDER = ['jawbreaker', 'Zerver', 'Store', 'Locmitt', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan',
-         'soundMaster', 'SeongBin', 'YunMint', 'jook', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager']
+         'soundMaster', 'mozzarella', 'SeongBin', 'YunMint', 'jook', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager']
 
 def read(p):
     with open(p, encoding='utf-8') as f: return f.read()

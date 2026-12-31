@@ -5,15 +5,31 @@
 #include "jdh_plugin.h"
 static const JdhHost *H;
 static int saves;
+
 static const wchar_t *T(const wchar_t *key) { return jdhTr(H, L"hello", key, key); }
-static void sayHello(void *ud) { (void)ud; H->replace(L"print(\"hello\");"); H->status(T(L"INSERTED")); }
-static void onEvent(int ev, const wchar_t *arg, void *ud) {
-    (void)ud; wchar_t b[600];
-    if (ev == JDH_EV_SAVE) { saves++; wsprintfW(b, T(L"LOG_SAVE"), saves, arg); H->log(b); }
-    if (ev == JDH_EV_PROJECT) { wsprintfW(b, T(L"LOG_PROJECT"), arg); H->log(b); }
+
+static void sayHello(void *ud) {
+    (void)ud;
+    H->replace(L"print(\"hello\");");
+    H->status(T(L"INSERTED"));
 }
+
+static void onEvent(int ev, const wchar_t *arg, void *ud) {
+    (void)ud;
+    wchar_t b[600];
+    if (ev == JDH_EV_SAVE) {
+        saves++;
+        wsprintfW(b, T(L"LOG_SAVE"), saves, arg);
+        H->log(b);
+    }
+    if (ev == JDH_EV_PROJECT) {
+        wsprintfW(b, T(L"LOG_PROJECT"), arg);
+        H->log(b);
+    }
+}
+
 JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
-    if (h->api < 1) return 0;   /* API 1 기능만 씀 (+ 있으면 tr) */
+    if (h->api < 1) return 0; /* API 1 기능만 씀 (+ 있으면 tr) */
     H = h;
     h->command(T(L"MENU"), L"Ctrl+Shift+H", sayHello, NULL);
     h->complete(L"jawbreaker", L"helloWorld", T(L"AC_DETAIL"), L"print(\"hello world\");$0", T(L"AC_DOC"));
@@ -24,4 +40,5 @@ JDH_PLUGIN int jdh_plugin_init(const JdhHost *h) {
     h->log(T(L"LOADED"));
     return 1;
 }
+
 JDH_PLUGIN void jdh_plugin_stop(void) {}

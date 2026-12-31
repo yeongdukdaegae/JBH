@@ -18,7 +18,7 @@ await pg.route('http://jbw.test/**', r => { const u = new URL(r.request().url())
 await pg.route('http://jbw.test/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas id=c hidden></canvas>' }));
 await pg.goto('http://jbw.test/');
 const code = await pg.evaluate(async ([files, ms]) => {
-  const { load } = await import('http://jbw.test/jbw.mjs');
+  const { load } = await import('http://jbw.test/out/jbw.mjs');
   const wasm = await (await fetch('http://jbw.test/jbw.wasm')).arrayBuffer();
   const out = s => console.log(s.replace(/\n$/, '')), e = await load(wasm, { out, err: out, canvas: document.getElementById('c'), project: 'shot' });
   for (const [p, b64] of Object.entries(files)) e.file(p, Uint8Array.from(atob(b64), c => c.charCodeAt(0)));

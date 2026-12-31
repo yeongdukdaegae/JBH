@@ -31,5 +31,14 @@ echo 'V = 9' > lk-game_data/site/foo/__init__.py; ./lk-game --no-box 2>&1 < /dev
 # 글자로 만든 코드
 printf 'Use jawbreaker call jaw;\nUse python call py;\nrun{\n    py.exec("x = 1");\n    jaw.terminateThis();\n}\n' > Lk/main.jb; jdh lock Lk > /dev/null
 if jdh run Lk < /dev/null > run.txt 2>&1; then no "잠긴 프로젝트에서 py.exec"; fi; grep -q "잠긴 프로젝트 (jdh.lock) 에서는 'exec'" run.txt || { cat run.txt; no "exec 알림"; }
+# 검수 뒤에 숨어든 코드: 컴파일 캐시 · 실행기 · .pyc · 점으로 시작하는 파일 · build/ 의 C 소스 · 대문자 확장자
+rm -rf Ca Cb; jdh new project Ca > /dev/null; mkdir -p Ca/lib; printf '#include "jdh.h"\nJB_EXPORT int val() { return 7; }\n' > Ca/lib/a.c
+printf 'Use jawbreaker call jaw;\nUse c "lib/a.c" call a;\nrun{\n    print("v " + a.val());\n    jaw.terminateThis();\n}\n' > Ca/main.jb
+cp -r Ca Cb; jdh lock Ca > /dev/null; jdh run Ca < /dev/null 2>&1 | grep -q '^v 7' || no "잠긴 채 Use c"
+sed -i 's/7/99/' Cb/lib/a.c; jdh run Cb < /dev/null > /dev/null 2>&1; cp Cb/build/jdh/src/*.jbx Ca/build/jdh/src/; rm -f Ca/build/jdh/run-base*
+jdh run Ca < /dev/null 2>&1 | grep -q '^v 7' || no "바꿔치기한 컴파일 캐시가 돎"
+printf '#!/bin/sh\necho "v evil"\n' > Ca/build/jdh/run-base; chmod +x Ca/build/jdh/run-base; jdh run Ca < /dev/null 2>&1 | grep -q '^v 7' || no "바꿔치기한 실행기가 돎"
+for f in lib/json.pyc lib/B.PY lib/.h.h build/z.c x_data/z.h lib/x.so.1; do mkdir -p "Ca/$(dirname $f)"; echo x > "Ca/$f"; jdh verify Ca > /dev/null && no "못 본 코드: $f"; rm "Ca/$f"; done
+mkdir keep; echo 1 > keep/f; ln -s "$PWD/keep" Ca/build/jdh/lnk; jdh run Ca < /dev/null > /dev/null 2>&1; [ -f keep/f ] || no "캐시를 비우다 링크 밖의 폴더를 지움"; rm -r keep
 rm Lk/jdh.lock; jdh run Lk < /dev/null > run.txt 2>&1 || true; ! grep -q '✖' run.txt || { cat run.txt; no "풀었는데 오류"; }
 echo "lock ok"

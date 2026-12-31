@@ -59,6 +59,7 @@ class Bridge {
   async _msg(peer, line) {
     let m; try { m = JSON.parse(line); } catch (e) { return; }
     if (!m || typeof m !== 'object') return;
+    if (typeof m.fn === 'object') m.fn = ''; if (typeof m.name === 'object') m.name = '';   // 이름은 글자만 (글자로 바꿀 수 없는 것을 보내 서버를 끄지 못하게)
     if (m.t === 'ping') { peer.write(JSON.stringify({ t: 'pong', v: typeof m.v === 'number' ? m.v : 0 })); return; }   // 게임의 zer.ping (받은 시각을 그대로)
     if (m.t === 'call') {
       const f = this.fns.get(m.fn);
@@ -106,20 +107,28 @@ function serve(opt = {}) {
   const maxPacket = Math.min(C.maxPacket || 16777216, 16777216), perSec = C.perSec || 0, maxClients = C.maxClients || 0;
   b.port = port; b.settings = { port, host, maxPacket, perSec, maxClients, tls: !!(C.pfx || C.cert) };
   b.banFile = path.join(process.cwd(), 'data', 'bans.json'); b._bansLoad();
+  // 인터넷에서 바로 온 접속이 지어낸 「내 주소는 …」 머리는 빼고 넘김 (이 컴퓨터 · 같은 네트워크의 프록시가 붙인 것은 남김)
+  const near = ip => /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80:)/i.test(ip);
+  const clean = q => near(ipOf(q.socket)) ? q.headers : Object.fromEntries(Object.entries(q.headers).filter(([k]) => !/^(x-)?forwarded|^(x-real|x-client|client|x-cluster-client|true-client|cf-connecting|fastly-client)-ip$|^x-(original-url|rewrite-url|original-host|host)$/.test(k)));
+  // 속인 머리: 한 번만 와야 하는 것이 두 번 · Host 가 주소 모양이 아님 · 본문을 chunked 로 (어긋난 길이 등은 node 가 거절)
+  const lies = q => { const n = {}; for (let i = 0; i < q.rawHeaders.length; i += 2) { const k = q.rawHeaders[i].toLowerCase(); if (n[k] && /^(host|transfer-encoding|origin|upgrade|sec-websocket-key|sec-websocket-version|authorization|content-type|content-encoding)$/.test(k)) return true; n[k] = 1; }
+    return !!n['transfer-encoding'] || (q.headers.host === undefined ? q.httpVersion !== '1.0' : !/^(\[[0-9A-Fa-f:.]+\]|[^\s/@:?#\\]+)(:\d{1,5})?$/.test(q.headers.host)); };
   const ipOf = sock => String(sock.remoteAddress || '').replace(/^::ffff:/, '');
   const rate = new Map(); let rateSec = 0;   // IP 마다 이번 초의 새 접속 수
   const handler = (q, r) => {
     const cors = { 'Access-Control-Allow-Origin': '*' };
+    if (lies(q)) { r.writeHead(400, { 'Content-Length': 0, Connection: 'close' }); r.end(); return; }
     if (b.banIps.has(ipOf(q.socket))) { r.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 6 }); r.end('banned'); return; }   // IP 밴
     if (q.method === 'OPTIONS') { r.writeHead(204, { ...cors, 'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS', 'Access-Control-Allow-Headers': '*' }); r.end(); return; }
-    const u = new URL(q.url, 'http://x'), f = b.routes.get(u.pathname) || b.routes.get('*');
+    let u; try { u = new URL(q.url.replace(/^\/+/, '/'), 'http://x'); } catch (e) { r.writeHead(400, { 'Content-Length': 0, Connection: 'close' }); r.end(); return; }   // 읽을 수 없는 주소
+    const f = b.routes.get(u.pathname) || b.routes.get('*');
     if (!f) { r.writeHead(404, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 9 }); r.end('not found'); return; }
     let body = '', size = 0, over = false; q.setEncoding('utf8');
     q.on('data', d => { if (over) return; size += Buffer.byteLength(d); if (size > maxPacket) { over = true; r.writeHead(413, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': 17, Connection: 'close' }); r.end('payload too large'); q.destroy(); return; } body += d; });
     q.on('end', async () => {
       if (over) return;
       try {
-        const v = await f({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, headers: q.headers });
+        const v = await f({ method: q.method, path: u.pathname, query: Object.fromEntries(u.searchParams), body, headers: clean(q) });
         const txt = typeof v === 'string', out = Buffer.from(txt ? v : JSON.stringify(v === undefined ? null : v), 'utf8');
         r.writeHead(200, { ...cors, 'Content-Type': (txt ? 'text/plain' : 'application/json') + '; charset=utf-8', 'Content-Length': out.length }); r.end(out);
       } catch (e) { const out = Buffer.from(String(e && e.message || e), 'utf8'); r.writeHead(500, { ...cors, 'Content-Type': 'text/plain; charset=utf-8', 'Content-Length': out.length }); r.end(out); }
@@ -137,9 +146,10 @@ function serve(opt = {}) {
     const ip = sock.remoteAddress || '', n = (rate.get(ip) || 0) + 1; rate.set(ip, n);
     if (n > perSec) sock.destroy();
   });
-  srv.on('upgrade', (req, sock) => {
+  srv.on('upgrade', (req, sock, first) => {
+    sock.on('error', () => {});   // 답하기 전에 끊긴 접속도 서버를 끄지 않게 맨 먼저
     const key = req.headers['sec-websocket-key'];
-    if (!key) { sock.destroy(); return; }
+    if (!key || lies(req)) { sock.destroy(); return; }
     if (b.banIps.has(ipOf(sock))) { console.log('⛔ 밴된 IP ' + ipOf(sock) + ' 의 접속을 막았습니다'); sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); setTimeout(() => sock.destroy(), 100); return; }
     if (maxClients && b.peers.size >= maxClients) { sock.end('HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return; }
     const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
@@ -161,7 +171,7 @@ function serve(opt = {}) {
         const fin = buf[0] & 0x80, op = buf[0] & 15, masked = buf[1] & 0x80; let n = buf[1] & 127, o = 2;
         if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); o = 4; } else if (n === 127) { if (buf.length < 10) return; n = Number(buf.readBigUInt64BE(2)); o = 10; }
         const m = masked ? buf.subarray(o, o + 4) : null; o += masked ? 4 : 0;
-        if (n > maxPacket || fragN + n > maxPacket) { kill(1009); return; }   // 패킷 최대 (serverSettings.json maxPacket)
+        if (n > maxPacket || fragN + n > maxPacket || (op >= 8 && n > 125)) { kill(1009); return; }   // 패킷 최대 (serverSettings.json maxPacket)
         if (buf.length < o + n) return;
         const p = Buffer.from(buf.subarray(o, o + n)); if (m) for (let i = 0; i < n; i++) p[i] ^= m[i & 3];
         buf = buf.subarray(o + n);
@@ -174,7 +184,7 @@ function serve(opt = {}) {
       }
     });
     sock.on('close', () => { b.peers.delete(peer); if (opt.onClose) opt.onClose(peer); });
-    sock.on('error', () => {});
+    if (first && first.length) sock.unshift(first);   // 악수와 같이 온 첫 메시지
   });
   srv.listen(port, host);
   if (S) console.log(`⇄ serverSettings.json — maxPacket ${maxPacket} · perSec ${perSec} · maxClients ${maxClients}${host === '127.0.0.1' ? ' · 이 PC 만 (127.0.0.1)' : ''}${C.pfx || C.cert ? ' · https · wss' : ''}`);

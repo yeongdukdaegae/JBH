@@ -1,0 +1,11 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+Use state call st;
+// 방에 들어가기 — 번호가 틀리거나 방이 없으면 이 파일만 오류로 끝남 (main.jb 가 jaw.deBug 로 띄우고 이유를 화면에 보여 줌)
+var public string call roomNo;
+run {
+    lm.join(roomNo);
+    myId = lm.me;
+    lm.send(["hi", myName]);
+    mode = "guest";
+}

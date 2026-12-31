@@ -1,0 +1,130 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use mozzarella call moz;
+Use band call bd;
+// 모짜렐라 밴드 — 악기 15 가지를 골라 건반으로 쳐 보고, 악기를 바꿔 가며 연주하는 「환희의 송가」(베토벤) 를 들음
+//   건반: 마우스 · 터치 (끌면 주르륵) · 키보드 A S D F G H J = 도 ~ 시 · W E T Y U = 검은 건반 · Z X = 한 옥타브 아래 · 위
+//   건반의 아래쪽을 누를수록 세게 울림 (세게 = 크고 밝은 소리) · 키보드는 보통 세기
+//   main.jb 화면과 건반 · song.jb 연주 · lib/band.jbl 함께 쓰는 값
+var public int call style;        // 고른 악기 (0 ~ 14)
+func hit(float n, int oct, float power){                     // 건반 하나를 침 — 소리는 스피커 "hand" 에서
+    if [oct > 8]{ return(); }
+    moz.playNote("hand", n, oct, style, 0.6, power);
+    bd.light(n, oct, "#ffb84d");
+}
+func pick(int k){                               // 악기 고르기
+    dis.setObjColor("i" + style, "#2b2e36");
+    style = k;
+    dis.setObjColor("i" + style, "#b8692e");
+}
+func float keyAt(float x, float y){             // 마우스 자리의 건반 (1 ~ 14 · 검은 건반은 + 0.5 · 없으면 0)
+    if [y > 10 || y < -250 || x < -490 || x >= 490]{ returnVal(0); }
+    if [y > -150]{
+        var int call b = floor((x + 490) / 70 + 0.5);
+        var int call n = (b - 1) % 7 + 1;
+        if [b >= 1 && b <= 13 && n != 3 && n != 7 && abs(x + 490 - b * 70) < 22]{ returnVal(b + 0.5); }
+    }
+    returnVal(floor((x + 490) / 70) + 1);
+}
+func press(float x, float y){                   // 단추: 악기 15 개 · 연주 듣기
+    var int call c = floor((x + 490) / 196);
+    var int call r = floor((279 - y) / 58);
+    if [c >= 0 && c < 5 && r >= 0 && r < 3]{
+        pick(r * 5 + c);
+        moz.playNote("hand", 1, base, style, 0.6);
+        bd.light(1, base, "#ffb84d");
+    }
+    if [abs(x + 150) < 135 && abs(y - 52) < 25]{
+        playing = 1 - playing;
+        if [playing == 0]{ sou.break("band", true); sou.break("back", true); }
+    }
+}
+run{
+    style = 1;
+    base = 4;
+    playing = 0;
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setResol(720);
+    dis.setDisplayColor("#17181d");
+    sou.setSpeaker("hand");
+    sou.setSpeaker("band");
+    sou.setSpeaker("back");
+    sou.setVol("band", 190);
+    sou.setVol("back", 105);
+    dis.setText([0, 318], "모짜렐라 밴드", "title", 34, false, "#ffe2b0");
+    // 악기 단추 15 개
+    var list call names = ["비트음", "피아노", "전자 피아노", "오르간", "통기타", "전기 기타", "베이스", "바이올린", "첼로", "플루트", "클라리넷", "색소폰", "트럼펫", "마림바", "오르골"];
+    var int call i = 0;
+    loop [i < 15]{
+        var float call x = (i % 5 - 2) * 196;
+        var float call y = 250 - floor(i / 5) * 58;
+        dis.setObject([x, y], "i" + i, [184, 46], "#2b2e36");
+        dis.setText([x, y], names[i + 1], "it" + i, 20, false, "#f1f1f1");
+        i++;
+    }
+    // 건반 두 옥타브
+    i = 1;
+    loop [i <= 14]{
+        dis.setObject([i * 70 - 525, -120], "w" + i, [66, 260], "#f4f1ea");
+        i++;
+    }
+    var list call wk = ["A", "S", "D", "F", "G", "H", "J"];
+    i = 1;
+    loop [i <= 7]{ dis.setText([i * 70 - 525, -228], wk[i], "wk" + i, 18, false, "#8a8478"); i++; }
+    i = 1;
+    loop [i <= 13]{
+        var int call n = (i - 1) % 7 + 1;
+        if [n != 3 && n != 7]{ dis.setObject([i * 70 - 490, -70], "b" + i, [44, 160], "#23252b"); }
+        i++;
+    }
+    dis.setObject([-150, 52], "play", [270, 50], "#3d6b4f");
+    dis.setText([-150, 52], "연주 듣기", "playT", 22, false, "#ffffff");
+    dis.setText([20, 52], "", "now", 20, false, "#b9bcc6");
+    dis.setTextNudge("now", "left");
+    dis.setText([0, -296], "", "help", 18, false, "#8d909b");
+    pick(1);
+    jaw.setup("song.jb");
+
+    var list call keys = ["a", "s", "d", "f", "g", "h", "j", "w", "e", "t", "y", "u"];
+    var list call tone = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 1.5, 2.5, 4.5, 5.5, 6.5];
+    var list call down = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    var float call last = 0;
+    var int call held = 0;
+    var int call zx = 0;
+    loop{
+        // 키보드
+        i = 1;
+        loop [i <= 12]{
+            if [jaw.isKeyInput(keys[i])]{
+                if [down[i] == 0]{ hit(tone[i], base, 0.7); }
+                down[i] = 1;
+            } else { down[i] = 0; }
+            i++;
+        }
+        if [jaw.isKeyInput("z") || jaw.isKeyInput("x")]{
+            if [zx == 0 && jaw.isKeyInput("z") && base > 0]{ base--; }
+            if [zx == 0 && jaw.isKeyInput("x") && base < 7]{ base++; }
+            zx = 1;
+        } else { zx = 0; }
+        obj.help.Text = "A ~ J 흰 건반 · W E T Y U 검은 건반 · Z X 옥타브 (지금 " + base + ") · 건반 아래쪽일수록 세게";
+        // 마우스 · 터치
+        var float call k = 0;
+        if [can.ScreenClicked]{
+            k = keyAt(can.MouseX, can.MouseY);
+            if [held == 0]{ press(can.MouseX, can.MouseY); }
+            held = 1;
+        } else { held = 0; }
+        if [k > 0 && k != last]{
+            var int call wi = floor(k);
+            var float call power = 0.4 + (10 - can.MouseY) / 260 * 0.6;      // 건반 위쪽 0.4 ~ 아래쪽 1
+            if [k > wi]{ power = 0.4 + (10 - can.MouseY) / 160 * 0.6; }
+            hit((wi - 1) % 7 + 1 + (k - wi), base + floor((wi - 1) / 7), min(1, power));
+        }
+        last = k;
+        dis.waitF(1);
+    }
+}

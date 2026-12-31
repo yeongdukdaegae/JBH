@@ -81,7 +81,7 @@ main = main.jb
 3. **화면을 쓰기 전에 켜지 않음** — 순서: `setDisplay();` → (`setResol(720);`) → `setupObject();` → 오브젝트 만들기.
 4. **매 프레임 반복에 `waitF(1)` 을 빼먹음** — `loop{ … dis.waitF(1); }` 가 아니면 화면이 굳습니다.
 5. **하위 라이브러리만 Use** — 하위 라이브러리는 같은 파일에 부모도 `Use` 해야 함:
-   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
+   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (또는 `obJector`) / `soundMaster` → `Magellan` / `mozzarella` → `soundMaster` / `SeongBin` → `Canvas` /
    `jook` · `YunMint` → `obJector` / `Fluwery` · `Terra` → `obJector` 와 `jook` / `wakppuBall` · `SteamFunk` · `optix` → `DisPlayer` 또는 `obJector` / `KefRame` → `wakppuBall`.
 6. **2D 와 3D 를 한 장면에 섞음** — `DisPlayer` (2D) 와 `obJector` (3D) 는 같은 장면에서 같이 못 씀. 3D (`obJector`) 에서 만든 2D 오브젝트 (`oje.setText` · `oje.setObject`) 는 **화면에 고정된 UI** 입니다. 2D 화면 안에 3D 장면을 보이려면 `can.setPIPScene` (0.10.4).
 7. **3D 크기를 반지름으로 줌** — `oje.setSphere([x, y, z], [지름x, 지름y, 지름z], "id", 색)` 은 **지름 행렬**, `jook.setBall([x, y, z], 반지름, "id", 탄성, 중력)` 은 **반지름 숫자**. 명령마다 부록의 인자 순서를 그대로 따르십시오.
@@ -95,7 +95,7 @@ main = main.jb
 15. **좌표계** — 2D: 화면 가운데가 (0, 0) · 오른쪽 · **위쪽이 +** · 단위 = `setResol(n)` 이면 짧은 쪽이 n. 3D: y 가 위.
 16. **시범적 기능** — 패치노트에 「(시범적 기능)」 이라고 적힌 것 (예: `jook.groupizeObj` · `jook.obj.id.isTouched`) 은 Dev. 설정 「중요 설정」 의 「시범적 기능」 을 켜야 검사를 통과함.
 17. **JawBreaker Lite (웹 판)** 에서는 서버 (`Zerver`) · `Locmitt` · 사용자 라이브러리 (`.jbx`) · Python · C 하위 언어가 안 됨. `glm.setGL` 은 무시됨.
-18. **GPU 그리기 없이 GPU 효과를 씀** — `opx.setQuality` · `opx.setMaterial` · `opx.setShadow` · `opx.setGodRay` · `oje.setFocus` · `oje.setMotionBlur` · `oje.setShader` 는 `Use GLManager call glm;` 과 `glm.setGL();` 이 있어야 보임.
+18. **GPU 그리기 없이 GPU 효과를 씀** — `opx.setQuality` · `opx.setMaterial` · `opx.setShadow` · `opx.setGodRay` · `opx.setWaterRay` · `oje.setFocus` · `oje.setMotionBlur` · `oje.setShader` 는 `Use GLManager call glm;` 과 `glm.setGL();` 이 있어야 보임.
 19. **빛을 아래에서 비춤** — `oje.setLight([x, y, z], 세기)` 는 빛이 **오는 쪽**. y 를 양수로.
 20. **동작 · 뼈 이름을 지어냄** — `"Run"` · `"Head"` · `"Hand_R"` 은 모델 파일 안의 이름이지 정해진 낱말이 아님. 사용자에게 이름을 묻거나, 틀린 이름을 한 번 쓰면 오류에 파일의 동작 (뼈) 이름이 모두 나옴.
 21. **동작을 매 프레임 다시 틂** — `oje.playModelAnim` 은 동작이 바뀔 때만 부름.
@@ -239,6 +239,7 @@ run{
 | Canvas | `Use Canvas call can;` | 마우스 · 터치 · 버튼 · 장면 | DisPlayer / obJector |
 | Magellan | `Use Magellan call mag;` | 그림 · 텍스쳐 · 소리 · 모델 파일 불러오기 | DisPlayer / obJector |
 | soundMaster | `Use soundMaster call sou;` | 스피커 · 효과음 · 공간 음향 | Magellan |
+| mozzarella | `Use mozzarella call moz;` | 악기 소리 (파일 없이 음 연주) | soundMaster |
 | SeongBin | `Use SeongBin call seo;` | 2D 카메라 | Canvas |
 | YunMint | `Use YunMint call yun;` | 3D 카메라 | obJector |
 | jook | `Use jook call jook;` | 3D 물리 (상자 · 공 · 회전 · 머티리얼 · 아케이드) | obJector |
@@ -258,6 +259,7 @@ run{
 
 ## 7. 최근 판에서 생긴 것 (0.9.6 ~ 0.10.10 · 전부는 패치노트)
 
+- **0.10.13**: 함수처럼 부르는 run `run call hit loadedAtStart { … }` — 그 파일을 `jaw.setup` 하지 않아도 켜질 때 불러와 둠 · 어느 파일에서나 `hit();` 또는 `jaw.runLoaded("hit");` · 끝날 때까지 기다림 · 매개변수 · 반환값 없음 (`var public` 으로 주고받음) · 이름은 프로젝트에서 하나 · 안개 속 레이저 `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (방향 자리에 오브젝트 id = 겨눔 · 유리 (setRealTransp) 에서 꺾임 · 무지개 · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · 레이저의 넓은 빛 = `opx.setLaser(…, 굵기, [가로, 세로]);` (도) · 물속 빛기둥 `opx.setWaterRay(1);` (카메라가 물속 · GPU 그리기 · HTML) · 슬라이더 `can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, "#4aa3ff");` 값 `can.slider.id.value` · `held` · `done` · 내 소리를 악기로 `moz.setAsVInst("파일", 옥타브, 음, 번호);` (번호 15 ~ 999, 옥타브 · 음 = 녹음된 높이)
 - **0.10.12**: 둘째 ~ 넷째 게임패드의 값 `jaw.pad2.LX` · `jaw.pad3.on` … · 둘째 패드 진동 `jaw.padRumble(0.6, 2) for 200;` · 콘솔용 빌드 `jdh build deck` (스팀 덱) · `jdh build switch` (스위치 홈브루) · `jdh build port --console switch|xbox|ps` (정식 이식용 소스 묶음)
 - **0.10.12**: 게임패드 — `jaw.isPadInput("a")` (둘째 패드 `jaw.isPadInput("a", 2)`) · 스틱 `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 ~ 1 · 위와 오른쪽이 +) · 방아쇠 `jaw.pad.LT` · `RT` (0 ~ 1) · 연결됨 `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · 버튼 이름 `a b x y lb rb lt rt up down left right start back ls rs` 만 됨 · 게임패드가 없는 사람도 있으니 키보드 입력도 같이 둠.
 - **0.10.12**: `jdh build aab` 구글 플레이에 올리는 `.aab` (옵션은 `jdh build apk` 와 같음) · Android 앱은 API 36 대상
@@ -287,7 +289,7 @@ run{
 
 # 부록 — 내장 설명서 전문 (한국어 · JawBreaker Dev. 와 같음)
 
-부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
+부록 목차: jawbreaker · Zerver · Store · Locmitt · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · mozzarella · SeongBin · YunMint · jook · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Terra · optix
 
 ## 부록 · jawbreaker
 
@@ -308,6 +310,8 @@ run{
 //   main = main.jb     ▶ 실행할 기본 파일
 //   icon = art/icon.png  (선택) EXE · HTML · APK 빌드 아이콘 — 프로젝트 폴더 안의 PNG 또는 ICO
 //                      없으면 icon.ico (EXE) · icon.png (HTML · APK) · 그것도 없으면 기본 아이콘
+//   hide_directory = 1   (선택) 빌드한 프로그램 (EXE · HTML · APK) 의 오류 메시지에서 파일 이름을 *** 로 가림
+//                      없으면 1 (가림) · 0 = 보임 · JawBreaker Dev. 와 jdh run 에서는 늘 보임
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
@@ -330,6 +334,10 @@ run{
 //                                · 그 파일의 최상위 var · 이 run 의 var 는 오브젝트마다 따로 (obj.id.변수) · 나머지 run 은 처음에 한 번 · dis.BelongObj (파일 전체 귀속) 과 함께 못 씀 · run id = 이름.오브젝트id
 //   run belongObj("id") isCloned { ... }   dis.cloneObj · oje.cloneObj 로 만든 복제본에서만 도는 run — "id" 를 복제할 때마다 그 복제본 기준으로 실행 · 원본에서는 돌지 않음 · 안의 "&" · obj. = 그 복제본
 //                                · 복제본을 다시 복제해도 돎 · dis.BelongObj 로 귀속된 파일에서는 run isCloned { ... } 만 써도 됨 · isCloned 없는 run belongObj 는 원본에서만
+//   run call hit loadedAtStart { ... }   함수처럼 부르는 run — 이 파일을 jaw.setup 하지 않아도 프로그램이 켜질 때 불러와 둠 · 스스로 돌지 않음
+//                                · 어느 파일에서나 hit(); 또는 jaw.runLoaded("hit"); — 끝날 때까지 기다린 뒤 다음 줄 · 이름은 프로젝트에서 하나
+//                                · 매개변수 · 반환값 없음 (var public 으로 주고받음) · 안의 파일 변수 = 그 파일의 것 (실행 중이면 지금 도는 것) · 안의 var 는 부를 때마다 새로
+//                                · belongObj · belongClass · isCloned · setCore 와 함께 쓸 수 없음 · dis.BelongObj 로 귀속된 파일에서는 func 를 씀
 //   수식어는 run 과 { 사이에 아무 순서로 여러 개: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 같은 것 두 번 · setCore 와 setMultiCore 함께 = 오류
 //   클래스 (실행자) (0.10.4) — 위치 · 형태가 없는 오브젝트 (고스트) · 장면에 매이지 않음 · 부품 run 들의 묶음
 //   run belongClass("ai", "hp"){ ... }   이 run 을 클래스의 부품으로 (여러 클래스 가능) · 처음에는 돌지 않음 · run 안 맨 위 jaw.belongToClass("ai"); 도 같음
@@ -727,6 +735,7 @@ run{
 //     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   다른 주소로 보내기
 //     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   정하면 엔진의 Content-Type 대신 · Cache-Control 등도
 //     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   받은 머리에서 (없으면 "" · 이름은 대소문자 무시)
+//     · 속인 머리는 받기 전에 400 으로 거절 (Host 없음 · 두 번 온 머리 · 어긋나는 길이) · X-Forwarded-For · X-Real-IP 등은 이 컴퓨터 · 같은 네트워크의 프록시가 붙였을 때만 넘어옴 (인터넷에서 바로 온 접속의 것은 지어낼 수 있어 뺌) · User-Agent 는 누구나 바꿀 수 있으니 믿지 않기
 //     · Content-Length · Connection · Transfer-Encoding 은 엔진이 정함 · 값에 줄바꿈 넣기 안 됨 (오류) · 이미 답한 요청이면 아무것도 안 함
 //     · 쿠키는 정적 파일과 같은 서버 (zer.serve) 에서 쓰면 간단함 · 다른 주소의 페이지가 쿠키를 보내려면 zer.cors 에 그 주소를 적음 ("*" 로는 안 됨)
 //   일 나누기: jaw.setup("chat.jb"); 로 띄운 파일에서 zer.receiveFor("srv", "chat") as ("m");  그 키만 (종류 · 함수 · 알림 · HTTP 경로 · [키, …])
@@ -748,6 +757,7 @@ run{
 //                                · 폴더/ = 폴더/index.html · 끝에 / 가 없는 폴더는 / 를 붙여 다시 (301) · ETag → 304 · 점으로 시작하는 이름 (.env 등) · .. 는 막음
 //                                · 프로젝트 폴더로 돌리면 디스크에서 (고치면 바로) · EXE 면 EXE 에 든 파일 · 여러 경로 가능 (zer.serve("srv", "/docs", "manual"))
 //   zer.cors("srv", "https://forum.example.com");   그 주소의 웹 페이지만 이 서버를 읽게 (쿠키 허용 · 여러 개는 빈칸으로) · "*" = 누구나 (기본) · "" = 끔 (같은 주소만)
+//     · 이 주소 목록은 WebSocket (zer.connect) 에도 듦 — EXE 는 그대로 접속 · HTML · APK 는 그 페이지의 주소가 목록에 있어야 함 (APK 와 파일로 연 HTML 은 null 또는 file://)
 //                                · 모든 답 (정적 · reply · respond · 오류) 에 엔진이 붙임 · 미리 묻기 (OPTIONS) 는 엔진이 바로 답함
 //   zer.every("srv", "tick", 1000);   1초마다 receive 에 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5초 뒤 한 번 · zer.stopTimer("srv", "tick");
 //                                · 같은 이름은 바꿈 · 10ms 이상 · 서버마다 256개 · 늦으면 한 번만 (몰아서 여러 번 넣지 않음) · 일 나누기: zer.receiveFor("srv", "timer") 를 쓰는 파일
@@ -831,6 +841,7 @@ run{
 //                                        · 일련번호 = 방장의 같은 네트워크 주소 + 방 번호 (PIN) — 같은 네트워크에 있어야 함
 //                                        · 같은 게임 (프로젝트 이름이 같음) 끼리만 · 틀리면 그 줄 오류 (일련번호 · 다른 게임 · 꽉 참 · 못 찾음)
 //                                        · https 로 연 웹 페이지에서는 안 됨 (브라우저가 막음 → ② 코드 교환) · 파일로 연 HTML · APK · EXE 는 됨
+//                                        · 틀린 일련번호를 되풀이하면 방장이 잠시 막음 (점점 길게) — 1분쯤 뒤에 다시
 //
 // ── 방 만들기 · 들어가기 ② 짧은 코드 (인터넷 · 같은 네트워크 · P2P · 셋 다 방장) ──
 //   lm.offer() as ("code");              방장: 방 코드 (10자 · 예: K7QM-2XAP-9F) → 메신저 등으로 알려 줌 (한 코드로 여러 명 · 다시 부르면 같은 코드 · 식 lm.code)
@@ -847,7 +858,7 @@ run{
 //   lm.sendTo(번호, 값);                 한 사람에게
 //   lm.receive() as ("m");               올 때까지 기다림 → compound m = [종류, 보낸 번호, 값]
 //                                        종류: "join" (들어옴) · "leave" (나감) · "msg" (값) · "end" (방이 닫힘 · 방장과 끊김) · "knock" (방장: 짧은 코드로 누가 들어오려 함 · 값 = 답신 코드)
-//   lm.leave();                          나감 (방장이면 방을 닫음 → 참가자에게 "end")
+//   lm.leave();                          나감 (방장이면 방을 닫음 → 참가자에게 "end") · 다른 run 이 receive 로 기다리고 있었으면 그 run 도 "end" 를 받음
 //   lm.kick(번호);                       방장: 내보냄
 //
 // ── 식 ──
@@ -1457,6 +1468,12 @@ run{
 //                                · 마우스는 누르지 않고 움직여도 바뀜 · 터치는 누른 곳 / 끌고 있는 곳
 //   can.Wheel                    마우스 휠 · 터치패드 누적값 (float) — 휠 한 칸 위 = +1 · 아래 = -1 (터치패드는 소수)
 //                                · 터치패드 두 손가락 오므림 · 벌림도 여기에 (벌림 = + · 1.25 배쯤 = 1 칸) · 확대 · 축소는 지난 프레임과의 차이로
+//   can.lockMouse(true);         커서를 숨기고 화면에 잡아 둠 — 1인칭 시점용 · false = 놓음
+//                                · Esc 를 누르거나 다른 창으로 가면 풀리고, 화면을 누르면 다시 잡힘 (그 누름은 게임에 넘어가지 않음)
+//                                · 브라우저에서는 화면을 한 번 눌러야 잡힘 · 잡힌 동안 can.MouseX · MouseY 는 0
+//   can.MoveX · can.MoveY        잡힌 마우스가 지난 프레임부터 움직인 양 (float · 화면 단위 · 오른쪽 · 위쪽이 +)
+//                                · 예: yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · 휴대폰은 끌고 있는 손가락이 움직인 양
+//   can.MouseLocked              지금 잡혀 있으면 1, 아니면 0  (bit · 휴대폰은 늘 0)
 //   can.TouchCount               화면에 닿은 손가락 수 (int · 마우스는 세지 않음)
 //   can.Touch1X · can.Touch1Y    첫째 손가락 위치 (float · 닿은 차례) · can.Touch2X · can.Touch2Y = 둘째 — 없으면 0
 //                                · 두 손가락 사이 거리로 오므림 · 벌림 확대를 만듦 (예: examples/chip 의 lib/pinchzoom.jbl)
@@ -1509,6 +1526,18 @@ run{
 //   can.input.id.done            Enter 를 누르면 1 (bit) — 읽으면 0 으로 돌아감 · 예: if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             지금 고른 칸 id (string · 없으면 "")
 //                                · HTML · APK: 숨은 입력칸을 그 자리에 옮겨 기기 입력기 · 화면 키보드를 씀 (number = 숫자 키보드)
+//
+// ── 슬라이더 ─────────────
+//   can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, #색);   화면 (UI) 에 끌어서 값을 고르는 막대를 만듦 — 가운데 [x, y] · 크기 [w, h] · 색
+//                                · 막대를 누르거나 끌면 값이 바뀜 · 막대 밖으로 끌어도 놓을 때까지 따라감 · 손가락 여럿으로 여러 개를 함께 끌 수 있음
+//                                · 세로가 더 길면 세로 슬라이더 (위 = 최대) · 같은 id 로 다시 하면 자리 · 범위 · 값을 바꿈
+//                                · 위치 · 투명도 · 색 · 레이어 · 회전 · 지우기 = 다른 오브젝트처럼 (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   값을 최소부터 5 씩 끊음 (0 = 매끄럽게 · 기본)
+//   can.setSliderVal("id", 50);   값을 바꿈 (범위 밖이면 최소 · 최대로)
+//   can.slider.id.value          지금 값 (float)
+//   can.slider.id.held           끌고 있는 동안 1 (bit)
+//   can.slider.id.done           손을 떼면 1 (bit) — 읽으면 0 으로 돌아감 · 예: if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · JawBreaker Lite 에는 없음
 //
 // ── 동영상 (0.10.10) ────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   먼저 이름을 붙임 (Magellan)
@@ -1602,6 +1631,7 @@ run{
 //                                · 이름 = 확장자를 뺀 파일 이름 (assets/sounds/choose.mp3 → "choose")
 //                                · 이름이 겹치면 오류 (그 파일만 importFile 로 따로) · "" = 프로젝트 전체 · 경로는 따옴표 안의 상수
 //   mag.importFile("경로") save as ("id");
+//                                · 이름과 속이 다른 파일 (예: .png 로 이름만 바꾼 실행 파일) 은 오류로 알리고 열지 않음
 //                                경로에 짧은 이름(id)을 붙임 — 파일을 복사하거나 따로 저장하지 않고, 이후 id 가 곧 그 경로
 //                                · 이름은 프로그램 전체(모든 파일)가 같이 씀 · 같은 id 로 다시 하면 다른 경로를 가리킴
 //                                · 경로는 따옴표 안의 상수 (프로젝트 최상위 기준, ./ ../ 는 현재 파일 기준)
@@ -1679,6 +1709,7 @@ run{
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   악기로 음을 연주하려면 하위 라이브러리 mozzarella (Use mozzarella call moz;) — moz.playNote("스피커", 음, 옥타브, 악기, 초, 세기);
 //
 // ── 소리 넣기 ──────────────────────────
 //   ☰ 불러오기 · 끌어다 놓기로 .wav · .mp3 · .ogg · .m4a 를 프로젝트에 넣음 (파일 목록에서 누르면 들어 봄)
@@ -1734,6 +1765,57 @@ run{
 // · 프로그램을 멈추거나(■) 다시 실행하면 소리도 모두 멈춤.
 // · C 변환: SDL2_mixer 로 같은 경로의 소리 파일을 재생합니다 (빌드에 -lSDL2_mixer).
 //   볼륨 바꾸기는 C 에서는 페이드 없이 바로 바뀝니다.
+```
+
+## 부록 · mozzarella
+
+```jb
+// mozzarella — soundMaster 의 하위 내장 라이브러리 · 악기 (읽기 전용 설명서)
+// 소리 파일 없이 음을 바로 연주합니다. soundMaster 에 종속됩니다: 같은 파일에 Use DisPlayer (또는 obJector) · Magellan · soundMaster 가 있어야 합니다.
+//
+// ── 사용 ───────────────────────────────
+//   Use DisPlayer call dis;
+//   Use Magellan call mag;
+//   Use soundMaster call sou;
+//   Use mozzarella call moz;
+//
+// ── 음 연주 ──
+//   moz.playNote("스피커", 음, 옥타브, 악기, 초, 세기);   음 하나를 스피커에서 연주 — 끝날 때까지 기다리지 않음
+//     · 음       1 도 · 2 레 · 3 미 · 4 파 · 5 솔 · 6 라 · 7 시   ·   검은 건반은 1.5 도# · 2.5 레# · 4.5 파# · 5.5 솔# · 6.5 라# (3.5 · 7.5 는 없음)
+//     · 옥타브   0 ~ 8 — 4 = 피아노 가운데 (6 음 · 4 옥타브 = 440 Hz) · 5 = 한 옥타브 위
+//     · 초       누르고 있는 시간 (0.5 = 반 초 · 600 까지) — 피아노 · 기타 · 마림바 · 오르골은 그 전에 저절로 잦아듦
+//     · 세기     0 ~ 1 — 0.3 여리게 · 0.7 보통 (안 적으면 0.7) · 1 세게 — 크기뿐 아니라 음색도 달라짐: 셀수록 밝고 여릴수록 부드러움
+//
+// ── 악기 번호 ──
+//   0 비트음 · 1 피아노 · 2 전자 피아노 · 3 오르간 · 4 통기타 · 5 전기 기타 · 6 베이스 · 7 바이올린
+//   8 첼로 · 9 플루트 · 10 클라리넷 · 11 색소폰 · 12 트럼펫 · 13 마림바 · 14 오르골
+//
+// ── 내 소리를 악기로 ──
+//   moz.setAsVInst("파일", 옥타브, 음, 번호);   소리 파일을 악기로 등록 — 옥타브와 음 = 그 파일이 녹음된 높이 · 그 뒤 moz.playNote 의 악기 자리에 번호를 적음
+//     · 파일     프로젝트 안의 .wav · .mp3 · .ogg 경로, 또는 mag.importFile 로 붙인 이름
+//     · 번호     15 ~ 999 (0 ~ 14 는 기본 악기) · 같은 번호에 다른 높이의 파일을 더 등록하면 연주할 음에 가장 가까운 것을 씀 (높이를 많이 옮길수록 부자연스러우므로 옥타브마다 하나씩이 좋음)
+//     · 파일이 끝나면 음도 끝남 · 높은 음일수록 빨리 끝남
+//     · 예) moz.setAsVInst("assets/bell.wav", 5, 1, 20);   moz.playNote("band", 3, 5, 20, 1);
+//
+// ── 쓰는 법 ──
+//   · 화음 = 연달아 부르기 · 가락 = 사이에 wait(밀리초);
+//   · 스피커의 음량 · 페이드 · 공간 음향이 그대로 걸림: sou.setVol · sou.setFadeout · sou.spk.스피커.belongto · 끄기 = sou.break("스피커");
+//   · 한꺼번에 64 음까지 — 넘으면 가장 오래된 음부터 잦아듦 · JawBreaker Lite 에는 없음
+//
+// ── 예 ──
+//   run{
+//       dis.setDisplay();
+//       sou.setSpeaker("band");
+//       moz.playNote("band", 1, 4, 1, 1.5);     // 화음 도 미 솔 (피아노)
+//       moz.playNote("band", 3, 4, 1, 1.5);
+//       moz.playNote("band", 5, 4, 1, 1.5);
+//       jaw.wait(1500);
+//       moz.playNote("band", 1, 4, 11, 0.45, 0.4);   // 색소폰으로 도 레 미 — 점점 세게
+//       jaw.wait(500);
+//       moz.playNote("band", 2, 4, 11, 0.45);
+//       jaw.wait(500);
+//       moz.playNote("band", 3, 4, 11, 0.9);
+//   }
 ```
 
 ## 부록 · SeongBin
@@ -2571,6 +2653,13 @@ run{
 //                                   투명 물체의 알파 (oje.setObjAlpha) = 뿌연 정도: 낮을수록 맑고 선명 · 높을수록 흐리고 뿌옇게 (렌즈 예: 알파 12 = 선명 · 70 = 조금 흐림)
 //   opx.setBloom(true);            블룸 — 밝은 곳이 둘레로 번져 빛나 보임 (GPU 그리기 · EXE · HTML · 기본 0)
 //   opx.setGodRay(1);              빛줄기 — 창 · 나무 사이로 드는 햇빛이 공기 중에 보임 (0 = 끔 · 1 = 보통 · 클수록 짙게) · 해 그림자를 따라가므로 opx.setShadow 를 함께 켬 · GPU 그리기 · EXE · HTML
+//   opx.setLaser("id", [x, y, z], [dx, dy, dz], 세기, "#색", 굵기);   안개 속 레이저 (3D) — 방향 자리에 오브젝트 "id" 를 넣으면 그 물체를 계속 겨눔 · 같은 id 로 다시 하면 바꿈 · 16 개까지 · 세기 1 = 보통 · 굵기 = 보이는 지름
+//                                  · 사실적 투명 물체 (setRealTransp) 에서는 굴절률 (setObjRefract) 대로 꺾이고 반사 · 색마다 다르게 꺾여 흰 빛은 무지개로 갈라짐 · 금속은 반사 · 그 밖의 물체 · 지형에서 멈춤
+//                                  · GPU 그리기 (glm.setGL) · HTML = 빛줄기 둘레에 은은한 번짐까지 · 번짐은 안개에서 여러 번 퍼진 빛이고 벽 · 지형 뒤로는 새지 않음 (빛줄기 바로 옆은 예외) · 기본 그리기 = 빛줄기만 · DisPlayer (2D) 에서는 아무 일도 하지 않음 · 예제 examples/laser
+//                                  · 마지막에 [가로, 세로] 각도 (0 ~ 120) 를 더 적으면 넓은 빛: opx.setLaser(…, 굵기, [40, 0]); = 가로 부채꼴 · [0, 40] = 세로 부채꼴 · [30, 30] = 손전등 같은 원뿔 · 유리공을 지나면 모였다가 다시 퍼짐 · 넓은 빛은 무지개로 갈라지지 않음
+//   opx.offLaser("id");            레이저 지우기
+//   opx.setAirFog(1, "#ffffff");   레이저가 보이는 공기의 뿌연 정도와 색 (0 = 맑음, 닿은 자리만 보임 · 기본 0.4 · 0 ~ 10)
+//   opx.setWaterRay(1);            물속 빛기둥 — 카메라가 tra.setSea · 호수의 물속에 있을 때, 물결에 모인 햇빛이 기둥으로 보임 (0 = 끔 · 1 = 보통 · 0 ~ 10) · oje.setLight 방향을 따라감 · 물결은 tra.setWave · GPU 그리기 · HTML
 //   opx.setAO(true);               둘레 가림 — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 AO · GPU 그리기 EXE · 기본 0)
 //   opx.setShadow(true);           해 그림자 — oje.setLight 방향 (빛이 오는 쪽) 의 그림자 지도로 물체 · 나무 · 지형 그림자가 드리움 (GPU 그리기 EXE · HTML · 기본 0 · 화면 앞 약 90 m · 가까운 곳은 더 촘촘한 지도)
 //   opx.setShadowLevel(3);          해 그림자 품질 — 1 가까운 곳 · 먼 곳 두 장 (기본) · 2 거리별 세 장 (약 360 m 까지) · 3 거기에 번짐 (닿은 곳은 또렷하고 가리는 것이 멀수록 가장자리가 부드러움 · 아래 빛 그림자에도 적용) · opx.setShadow(true) 일 때 보임 · GPU 그리기 EXE · HTML

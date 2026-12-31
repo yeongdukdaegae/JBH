@@ -12,7 +12,7 @@ def load_specs():
         T[m.group(1)]=dict(L)
     return T
 SP=load_specs()
-LIBT={'DisPlayer':['DIS_FUNCS'],'obJector':['OJE_FUNCS','DIS_FUNCS'],'Canvas':['CAN_FUNCS'],'Magellan':['MAG_FUNCS'],'soundMaster':['SND_FUNCS'],'SeongBin':['CAM_FUNCS'],'YunMint':['YUN_FUNCS'],'jook':['BOX_FUNCS'],'colliders':['COL_FUNCS'],'jawbreaker':['BUILTINS'],'Zerver':['ZER_FUNCS'],'Locmitt':['LM_FUNCS'],'PageJaw':['PJ_FUNCS'],'Store':['STORE_FUNCS'],'optix':['OPX_FUNCS','OPX_BM1'],'Terra':['TRA_FUNCS'],'Fluwery':['FLW_FUNCS'],'GLManager':['GLM_FUNCS'],'SteamFunk':['SFK_FUNCS3','SFK_FUNCS2'],'wakppuBall':['WAK_FUNCS3','WAK_FUNCS2'],'KefRame':['KEF_FUNCS3','KEF_FUNCS2']}
+LIBT={'DisPlayer':['DIS_FUNCS'],'obJector':['OJE_FUNCS','DIS_FUNCS'],'Canvas':['CAN_FUNCS'],'Magellan':['MAG_FUNCS'],'soundMaster':['SND_FUNCS'],'mozzarella':['MOZ_FUNCS'],'SeongBin':['CAM_FUNCS'],'YunMint':['YUN_FUNCS'],'jook':['BOX_FUNCS'],'colliders':['COL_FUNCS'],'jawbreaker':['BUILTINS'],'Zerver':['ZER_FUNCS'],'Locmitt':['LM_FUNCS'],'PageJaw':['PJ_FUNCS'],'Store':['STORE_FUNCS'],'optix':['OPX_FUNCS','OPX_BM1'],'Terra':['TRA_FUNCS'],'Fluwery':['FLW_FUNCS'],'GLManager':['GLM_FUNCS'],'SteamFunk':['SFK_FUNCS3','SFK_FUNCS2'],'wakppuBall':['WAK_FUNCS3','WAK_FUNCS2'],'KefRame':['KEF_FUNCS3','KEF_FUNCS2']}
 TN={'I_':'int','F_':'float','S_':'string','B_':'bit','C_':'color','L_':'list','A_':'any','J_':'json','CP':'compound','M12':'mat12','M13':'mat13'}
 TW=r'(?:int|float|double|string|bit|color|colour|list|json|compound|any|matrix|mat12|mat13|bool)'
 def split_top(s):
@@ -184,7 +184,7 @@ def lite_json():
 if __name__=='__main__':
     """ 자동완성 서명을 '형식.이름' 꼴로: python3 tools/acsig.py [write]
         새 명령 줄 (ac-*.txt) 을 넣은 뒤 다시 돌리면 그 줄만 바뀜 (이미 형식.이름 인 줄은 그대로)
-        write 와 함께 Lite (lite/src/jb.html) 의 AC_TSIG 도 다시 씀 · 그 뒤 tools/acex.py write 로 예시 값을 다시 붙임 """
+        write 와 함께 Lite (lite/src/js/*_tsig_data.js) 의 AC_TSIG 도 다시 씀 · 그 뒤 tools/acex.py write 로 예시 값을 다시 붙임 """
     L={k:open(ROOT+f'/editor/native/ac-{k}.txt',encoding='utf-8').read().split('\n') for k in ['ko','en','ja','zh-CN','zh-TW']}
     for k in L:   # 다섯 파일은 줄이 나란해야 함 (한 언어만 늘어난 채 돌리면 값이 밀림)
         if [l.split('\t')[:3] for l in L[k]]!=[l.split('\t')[:3] for l in L['en']]: sys.exit(f'✖ ac-{k}.txt 와 ac-en.txt 의 줄 (라이브러리 · 이름 · 종류) 이 다릅니다 — 다섯 언어에 같은 줄을 넣고 다시 돌리세요')
@@ -202,7 +202,7 @@ if __name__=='__main__':
             g[3]=nd; out[k].append('\t'.join(g))
     if len(sys.argv)>1:
         for k in L: open(ROOT+f'/editor/native/ac-{k}.txt','w',encoding='utf-8').write('\n'.join(out[k]))
-        h=ROOT+'/lite/src/jb.html'; t=open(h,encoding='utf-8').read()
+        h=glob.glob(ROOT+'/lite/src/js/*_tsig_data.js')[0]; t=open(h,encoding='utf-8').read()
         line='const AC_TSIG='+json.dumps(lite_json(),ensure_ascii=False,separators=(',',':'))+';   // (0.10.2) tools/acsig.py 가 씀 — 자동완성 서명 (형식.이름)'
-        t=re.sub(r'const AC_TSIG=.*\n',lambda m:line+'\n',t,count=1) if 'const AC_TSIG=' in t else t.replace('function acMembers(lib,after,ext,idx){',line+'\nfunction acMembers(lib,after,ext,idx){',1)
+        t=re.sub(r'const AC_TSIG=.*\n',lambda m:line+'\n',t,count=1)
         open(h,'w',encoding='utf-8').write(t)

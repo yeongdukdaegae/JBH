@@ -1,0 +1,23 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+// 받기를 기다리는 run 이 있을 때 이 쪽에서 나가면: 오류가 아니라 "end" · 나온 뒤의 send 는 아무 일도 안 함 · 같은 run 이 다음 방에서도 받음
+var public compound call m;
+run {
+    loop [for(2)]{
+        loop [lm.on == 0]{ jaw.wait(20); }
+        lm.receive() as ("m");
+        print("got " + m[1]);
+        loop [lm.on == 1]{ jaw.wait(20); }
+    }
+    print("alive");
+    jaw.terminate();
+}
+run {
+    loop [for(2)]{
+        lm.host(4);
+        jaw.wait(400);
+        lm.leave();
+        lm.send(["late", 1]);
+        jaw.wait(300);
+    }
+}

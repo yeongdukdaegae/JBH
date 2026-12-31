@@ -1,0 +1,41 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use mozzarella call moz;
+// mozzarella 시험 — tests/moz.py 가 소리를 받아 음높이 · 박자를 잼
+run{
+    dis.setDisplay();
+    sou.setSpeaker("s");
+    wait(400);
+    // 비트음 여덟 번 (125 ms 마다)
+    var int call i = 0;
+    var double call at = jaw.nowTime;
+    loop [i < 8]{
+        moz.playNote("s", 1, 6, 0, 0.05);
+        at = at + 0.125;
+        var int call left = floor((at - jaw.nowTime) * 1000);
+        if [left > 0]{ wait(left); }
+        i++;
+    }
+    wait(400);
+    // 악기 15 가지로 라 (440 Hz) · 0.5 초마다
+    i = 0;
+    loop [i < 15]{ moz.playNote("s", 6, 4, i, 0.4); wait(1000); i++; }
+    // 올림음
+    moz.playNote("s", 6.5, 4, 3, 0.4);
+    wait(1000);
+    // 세기: 피아노 여리게 · 세게
+    moz.playNote("s", 6, 4, 1, 0.4, 0.3);
+    wait(1500);
+    moz.playNote("s", 6, 4, 1, 0.4, 1);
+    wait(1500);
+    // 너무 많이 겹쳐도 됨 · 끄기
+    i = 0;
+    loop [i < 80]{ moz.playNote("s", i % 7 + 1, i % 4 + 2, i % 15, 5); i++; }
+    wait(300);
+    sou.break("s", true);
+    wait(1500);
+    jaw.log("moz ok");
+    jaw.terminate();
+}

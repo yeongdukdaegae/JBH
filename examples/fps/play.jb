@@ -1,0 +1,342 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use optix call opx;
+Use jook call jook;
+Use Locmitt call lm;
+Use state call st;
+// 내 몸 — 걷기 · 뛰기 · 겨누기 · 쏘기 · 화면 글자
+//   1인칭 시점: 커서를 숨겨 잡아 두고 (can.lockMouse) 마우스를 움직인 만큼 돌아봄 · 겨누는 점은 늘 화면 가운데 · 휴대폰은 손가락을 끌어 돌아보고 두 손가락으로 쏨
+//   총 두 가지: 1 소총 · 2 산탄총 — 숫자 키 · 휠 · Q 로 바꿈
+var int call shotNo = 0;
+var float call lastShot = 0;
+var int call gun = 1;                                // 든 총
+var list call gunName = ["소총", "산탄총"];
+var list call full = [12, 6];                        // 가득 채운 총알
+var list call ammo = [12, 6];                        // 지금 총알
+var list call gapT = [0.16, 0.8];                    // 다음 발까지 (초)
+var list call loadT = [1.1, 1.7];                    // 장전 (초)
+var list call back = [7, 22];                        // 반동으로 들리는 각도
+var float call reloadEnd = 0;
+var float call kick = 0;
+var float call raise = 0;                            // 총을 바꿀 때 아래에서 올라옴 (1 → 0)
+var float call walk = 0;                             // 걸음 (화면과 총이 흔들림)
+var float call sway = 0;
+var float call wheelWas = 0;
+var bit call qWas = 0;
+var bit call touch = 0;
+var list call trOff = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];      // 총알 자국을 지울 시각
+
+run call setupPlayer loadedAtStart {
+    mag.importFile("sounds/shot.wav") save as ("shot");
+    mag.importFile("sounds/shotgun.wav") save as ("shotgun");
+    mag.importFile("sounds/hit.wav") save as ("hit");
+    mag.importFile("sounds/hurt.wav") save as ("hurt");
+    mag.importFile("sounds/kill.wav") save as ("kill");
+    mag.importFile("sounds/reload.wav") save as ("reload");
+    mag.importFile("sounds/jump.wav") save as ("jump");
+    sou.setSpeaker("me");
+    sou.setSpeaker("far");
+    sou.setVol("me", 150);
+    // 내 몸 (공) — 내 눈에서는 보이지 않음
+    oje.setSphere([0, 6, 0], [1.2, 1.2, 1.2], "body", "#ffffff");
+    oje.setObjAlpha("body", 0);
+    jook.setBall([0, 6, 0], 0.6, "body", 0, true);
+    jook.setFriction("body", 0);
+    oje.setCube([0, -30, 0], [0.09, 0.12, 0.62], "gun", "#30343c");
+    oje.setCube([0, -30.12, 0.18], [0.07, 0.2, 0.1], "grip", "#6b4a30");
+    oje.setParentOf("gun") as ("grip");
+    // 산탄총: 총열 두 개 · 나무 앞손잡이 (쏘고 나면 당겼다 놓음) · 개머리
+    oje.setCube([0, -30, 0], [0.12, 0.1, 0.95], "sg", "#3a3d44");
+    oje.setCube([0, -29.95, -0.32], [0.05, 0.05, 0.5], "sgTop", "#23252a");
+    oje.setCube([0, -30.08, -0.12], [0.13, 0.1, 0.3], "sgPump", "#8a4f24");
+    oje.setCube([0, -30.09, 0.5], [0.09, 0.16, 0.3], "sgEnd", "#8a4f24");
+    oje.setParentOf("sg") as ("sgTop");
+    oje.setParentOf("sg") as ("sgEnd");
+    var int call i = 1;
+    loop [i <= 16]{
+        oje.setCube([0, -50, 0], [0.03, 0.03, 1], "tr" + i, "#ffe08a");
+        oje.setLight("tr" + i, 1, "#ffe08a");
+        i++;
+    }
+    // 화면 글자
+    oje.setText([0, 0], "", "hp", 30, 1, "#ffffff");
+    oje.setTextNudge("hp", "bottom left");
+    oje.nudgeObj("hp", [true, false], 24, 24);
+    oje.setText([0, 0], "", "am", 30, 1, "#ffe08a");
+    oje.setTextNudge("am", "bottom right");
+    oje.nudgeObj("am", [false, false], 24, 24);
+    oje.setText([0, 0], "", "score", 18, 1, "#ffffff");
+    oje.setTextNudge("score", "top left");
+    oje.nudgeObj("score", [true, true], 24, 20);
+    oje.setText([0, 0], "", "feed", 18, 1, "#ffd9a0");
+    oje.setTextNudge("feed", "top right");
+    oje.nudgeObj("feed", [false, true], 24, 20);
+    oje.setText([0, 90], "", "big", 34, 1, "#ff8a7a");
+    // 가운데 십자 · 아래 가운데의 총 칸 두 개
+    oje.setObject([0, 0], "cross", [20, 3], "#ffffff");
+    oje.setObject([0, 0], "cross2", [3, 20], "#ffffff");
+    i = 1;
+    loop [i <= 2]{
+        oje.setObject([i * 116 - 174, 44 - oje.displayY / 2], "slot" + i, [108, 56], "#1b2029");
+        oje.setObjAlpha("slot" + i, 0);
+        oje.setText([i * 116 - 174, 44 - oje.displayY / 2], "", "slotT" + i, 18, 1, "#ffffff");
+        i++;
+    }
+    oje.setObject([0, 0], "red", [oje.displayX, oje.displayY], "#d02020");
+    oje.setObjAlpha("red", 0);
+    oje.setObjLayer("red", 5);
+}
+func trace(float dx, float dy, float dz, float w){      // 총알 자국 하나와 닿은 곳의 불꽃
+    var float call d = st.rayWalls(fx1, fy1, fz1, dx, dy, dz);
+    shotNo = shotNo % 16 + 1;
+    var string call t = "tr" + shotNo;
+    oje.setModelScale(t, [w, w, d]);
+    oje.setModelPos(t, [fx1 + dx * d / 2, fy1 - 0.12 + dy * d / 2, fz1 + dz * d / 2]);
+    oje.setRotation(t, [asin(max(-1, min(1, dy))), atan2(0 - dx, 0 - dz), 0]);
+    trOff[shotNo] = jaw.nowTime + 0.06;
+    opx.setSpark([fx1 + dx * d * 0.98, fy1 + dy * d * 0.98, fz1 + dz * d * 0.98], "#ffb040", w * 5, 1.4, 20, 220);
+}
+run call showShot loadedAtStart {   // 총알 자국 · 불꽃 · 소리
+    var string call snd = "shot";
+    if [fireGun == 2]{
+        snd = "shotgun";
+        var int call k = 1;
+        loop [k <= 8]{ st.pellet(k, fx2, fy2, fz2); trace(pdx, pdy, pdz, 0.018); k++; }
+    } else { trace(fx2, fy2, fz2, 0.03); }
+    if [fireBy == myId]{ sou.playSfx("me", snd, 0); }
+    else {
+        var int call r = st.rowOf(myId);
+        var float call far = 30;
+        if [r > 0]{ far = abs(ps[r][3] - fx1) + abs(ps[r][5] - fz1); }
+        sou.setVol("far", floor(max(10, 130 - far * 3)));
+        sou.playSfx("far", snd, 0);
+    }
+}
+run call showDeath loadedAtStart {   // backId 가 fireBy 에게 쓰러짐
+    var int call a = st.rowOf(fireBy);
+    var int call b = st.rowOf(backId);
+    if [a > 0 && b > 0]{ st.note(ps[a][2] + " → " + ps[b][2]); }
+    if [b > 0]{ ps[b][8] = 0; }
+    if [fireBy == myId]{ sou.playSfx("me", "kill", 0); hitMark = 16; }
+}
+run call comeBack loadedAtStart {   // backId 가 backX.. 에서 되살아남
+    var int call r = st.rowOf(backId);
+    if [r > 0]{
+        ps[r][3] = backX; ps[r][4] = backY; ps[r][5] = backZ;
+        ps[r][8] = 100;
+        ps[r][6] = atan2(0 - backX, backZ);
+        if [backId == myId]{
+            oje.setModelPos("body", [backX, backY, backZ]);
+            jook.setVelocity("body", [0, 0, 0]);
+            yaw = ps[r][6];
+            pitch = 0;
+            ammo[1] = full[1];
+            ammo[2] = full[2];
+            reloadEnd = 0;
+        }
+    }
+}
+func bit onFloor(){
+    if [obj.body.collidedObjId != "" && obj.body.collidedPointY < -0.4]{ returnVal(1); }
+    if [obj.body.collidedObjId.2 != "" && obj.body.collidedPointY.2 < -0.4]{ returnVal(1); }
+    returnVal(0);
+}
+func shoot(float dx, float dy, float dz){
+    var int call r = st.rowOf(myId);
+    ammo[gun] = ammo[gun] - 1;
+    lastShot = jaw.nowTime;
+    kick = 1;
+    pitch += back[gun] * 0.06;                       // 쏠 때마다 시선이 조금 들림
+    fx1 = ps[r][3]; fy1 = ps[r][4] + 0.75; fz1 = ps[r][5];
+    fx2 = dx; fy2 = dy; fz2 = dz;
+    fireBy = myId;
+    fireGun = gun;
+    if [mode != "solo"]{ lm.send(["fire", fx1, fy1, fz1, fx2, fy2, fz2, gun, 0]); }
+    showShot();
+    if [mode != "guest"]{ judgeShot(); }
+}
+func takeGun(int k){                                 // 총 바꾸기 (1 · 2 밖이면 돌아감)
+    if [k > 2]{ k = 1; }
+    if [k < 1]{ k = 2; }
+    if [k != gun]{
+        gun = k;
+        raise = 1;
+        reloadEnd = 0;
+        var int call r = st.rowOf(myId);
+        if [r > 0]{ ps[r][19] = gun; }
+        if [mode != "solo"]{ lm.send(["gun", gun]); }
+        sou.playSfx("me", "reload", 0);
+    }
+}
+func holdGun(float ex, float ey, float ez, float lx, float ly, float lz, float ux, float uz, float cp){      // 든 총을 화면 오른쪽 아래에
+    kick = kick * 0.8;
+    raise = raise * 0.82;
+    var float call side = 0.27 + sin(walk) * 0.018 * sway;
+    var float call down = 0.23 + abs(cos(walk)) * 0.02 * sway + raise * 0.45;
+    var float call out = 0.72 - kick * 0.14;
+    var float call gx = ex + lx * out + cos(yaw) * side - ux * down;
+    var float call gy = ey + ly * out - cp * down;
+    var float call gz = ez + lz * out + sin(yaw) * side - uz * down;
+    var float call tilt = kick * back[gun] - raise * 40;
+    if [reloadEnd > 0]{ tilt = -28; }
+    if [gun == 1]{
+        oje.setRotation("gun", [pitch + tilt, 0 - yaw, 0]);
+        oje.setModelPos("gun", [gx, gy, gz]);
+        oje.setModelPos("sg", [0, -30, 0]);
+        oje.setModelPos("sgPump", [0, -30, 0]);
+    } else {
+        oje.setModelPos("gun", [0, -30, 0]);
+        oje.setRotation("sg", [pitch + tilt, 0 - yaw, 0]);
+        oje.setModelPos("sg", [gx, gy, gz]);
+        var float call since = jaw.nowTime - lastShot;     // 쏜 뒤 앞손잡이를 당겼다 놓음
+        var float call pull = 0;
+        if [since > 0.25 && since < 0.65]{ pull = sin((since - 0.25) / 0.4 * 180) * 0.16; }
+        var float call sp = sin(pitch + tilt);
+        var float call cq = cos(pitch + tilt);
+        var float call off = 0.12 - pull;
+        oje.setRotation("sgPump", [pitch + tilt, 0 - yaw, 0]);
+        oje.setModelPos("sgPump", [gx + sin(yaw) * (cq * off + sp * 0.08), gy + sp * off - cq * 0.08, gz - cos(yaw) * (cq * off + sp * 0.08)]);
+    }
+}
+func hideTracers(){
+    var int call i = 1;
+    loop [i <= 16]{
+        if [trOff[i] > 0 && jaw.nowTime > trOff[i]]{ trOff[i] = 0; oje.setModelPos("tr" + i, [0, -50, 0]); }
+        i++;
+    }
+}
+run call playFrame loadedAtStart {
+    hideTracers();
+    var int call r = st.rowOf(myId);
+    if [r > 0]{
+        var bit call alive = ps[r][8] > 0;
+        // 돌아보기 — 잡은 마우스가 움직인 만큼 (화면 단위 하나 = 0.14 도)
+        if [can.TouchCount > 0]{ touch = 1; }
+        var bit call held = can.MouseLocked || touch;
+        var float call mvX = can.MoveX;
+        var float call mvY = can.MoveY;
+        if [held]{ yaw += mvX * 0.14; pitch += mvY * 0.14; }
+        if [jaw.isKeyInput("left")]{ yaw -= 2.4; }
+        if [jaw.isKeyInput("right")]{ yaw += 2.4; }
+        if [jaw.isKeyInput("up")]{ pitch += 1.6; }
+        if [jaw.isKeyInput("down")]{ pitch -= 1.6; }
+        yaw += jaw.pad.RX * 3;
+        pitch += jaw.pad.RY * 2;
+        pitch = max(-89, min(89, pitch));
+        // 걷기
+        var float call f = jaw.pad.LY;
+        var float call s = jaw.pad.LX;
+        if [jaw.isKeyInput("w")]{ f += 1; }
+        if [jaw.isKeyInput("s")]{ f -= 1; }
+        if [jaw.isKeyInput("d")]{ s += 1; }
+        if [jaw.isKeyInput("a")]{ s -= 1; }
+        var float call l = sqrt(f * f + s * s);
+        if [l > 1]{ f /= l; s /= l; }
+        var float call v = 6.5;
+        if [alive == 0]{ v = 0; }
+        obj.body.Xvel = (sin(yaw) * f + cos(yaw) * s) * v;
+        obj.body.Zvel = (sin(yaw) * s - cos(yaw) * f) * v;
+        if [(jaw.isKeyInput("space") || jaw.isPadInput("a")) && onFloor() && alive && obj.body.Yvel < 1]{
+            obj.body.Yvel = 6.4;
+            sou.playSfx("me", "jump", 0);
+        }
+        if [obj.body.Ypos < -8]{ backId = myId; backX = 0; backY = 3; backZ = 0; comeBack(); }
+        ps[r][3] = obj.body.Xpos;
+        ps[r][4] = obj.body.Ypos + 0.05;
+        ps[r][5] = obj.body.Zpos;
+        ps[r][6] = yaw;
+        // 카메라
+        var float call ex = obj.body.Xpos;
+        var float call ey = obj.body.Ypos + 0.8;
+        var float call ez = obj.body.Zpos;
+        var float call go = 0;                       // 걷는 동안 화면이 살짝 흔들림
+        if [onFloor()]{ go = min(1, sqrt(obj.body.Xvel * obj.body.Xvel + obj.body.Zvel * obj.body.Zvel) / 6.5); }
+        sway += (go - sway) * 0.15;
+        walk += go * 9.5;
+        ey += abs(sin(walk)) * 0.06 * sway;
+        if [alive == 0]{ ey = ey - 0.9; }
+        var float call cp = cos(pitch);
+        var float call lx = sin(yaw) * cp;
+        var float call ly = sin(pitch);
+        var float call lz = 0 - cos(yaw) * cp;
+        oje.setCamera([ex, ey, ez], [ex + lx, ey + ly, ez + lz]);
+        aimX = lx; aimY = ly; aimZ = lz;             // 겨누는 곳 = 화면 가운데
+        // 총 바꾸기
+        if [jaw.isKeyInput("1")]{ takeGun(1); }
+        if [jaw.isKeyInput("2")]{ takeGun(2); }
+        var bit call q = jaw.isKeyInput("q") || jaw.isPadInput("y");
+        if [q && qWas == 0]{ takeGun(gun + 1); }
+        qWas = q;
+        if [can.Wheel - wheelWas >= 1]{ takeGun(gun - 1); wheelWas = can.Wheel; }
+        if [can.Wheel - wheelWas <= -1]{ takeGun(gun + 1); wheelWas = can.Wheel; }
+        holdGun(ex, ey, ez, lx, ly, lz, 0 - sin(yaw) * sin(pitch), cos(yaw) * sin(pitch), cp);
+        // 쏘기 · 장전
+        var float call now = jaw.nowTime;
+        if [reloadEnd > 0 && now > reloadEnd]{ reloadEnd = 0; ammo[gun] = full[gun]; }
+        if [alive && reloadEnd == 0 && (ammo[gun] == 0 || ((jaw.isKeyInput("r") || jaw.isPadInput("x")) && ammo[gun] < full[gun])) && now - lastShot > gapT[gun]]{
+            reloadEnd = now + loadT[gun];
+            sou.playSfx("me", "reload", 0);
+        }
+        if [alive && reloadEnd == 0 && ammo[gun] > 0 && raise < 0.2 && now - lastShot > gapT[gun] && ((can.MouseLocked && can.ScreenClicked) || can.TouchCount > 1 || jaw.isPadInput("rt"))]{ shoot(aimX, aimY, aimZ); }
+        // 화면 글자
+        var string call cc = "#ffffff";
+        if [hitMark > 0]{ hitMark -= 1; cc = "#ff5040"; }
+        oje.setObjColor("cross", cc);
+        oje.setObjColor("cross2", cc);
+        oje.setObjAlpha("cross", 210);
+        oje.setObjAlpha("cross2", 210);
+        var int call g = 1;
+        loop [g <= 2]{
+            oje.setObjPos("slot" + g, [g * 116 - 174, 44 - oje.displayY / 2]);
+            oje.setObjPos("slotT" + g, [g * 116 - 174, 44 - oje.displayY / 2]);
+            if [g == gun]{ oje.setObjColor("slot" + g, "#b8692e"); oje.setObjAlpha("slot" + g, 230); }
+            else { oje.setObjColor("slot" + g, "#1b2029"); oje.setObjAlpha("slot" + g, 150); }
+            oje.setTxtContent("slotT" + g, g + " " + gunName[g]);
+            g++;
+        }
+        if [hurtMark == 14]{ sou.playSfx("me", "hurt", 0); }
+        if [hurtMark > 0]{ hurtMark -= 1; }
+        oje.setObjAlpha("red", hurtMark * 6);
+        obj.hp.Text = "체력 " + ps[r][8];
+        if [reloadEnd > 0]{ obj.am.Text = "장전 중"; } else { obj.am.Text = "총알 " + ammo[gun] + " / " + full[gun]; }
+        obj.big.Text = "";
+        if [held == 0]{ obj.big.Text = "화면을 누르면 시작 · Esc = 처음 화면"; }
+        if [alive == 0]{ obj.big.Text = "쓰러졌습니다 — 곧 되살아납니다"; }
+    }
+}
+run call showScore loadedAtStart {   // 점수판 (처치가 많은 순) 과 알림
+    var list call done = [];
+    var string call t = "";
+    if [mode == "host"]{ t = "방 번호 " + lm.serial + "   ·   " + lm.count + "명\n"; }
+    var int call n = 0;
+    loop [n < ps.length && n < 8]{
+        var int call best = 0;
+        var int call i = 1;
+        loop [i <= ps.length]{
+            if [done.find(ps[i][1]) == 0]{
+                if [best == 0]{ best = i; } else { if [ps[i][9] > ps[best][9]]{ best = i; } }
+            }
+            i++;
+        }
+        done.add(ps[best][1]);
+        t += ps[best][2] + "   " + ps[best][9] + " / " + ps[best][10] + "\n";
+        n++;
+    }
+    obj.score.Text = t;
+    var string call u = "";
+    var int call k = 1;
+    loop [k <= feed.length]{ u += feed[k] + "\n"; k++; }
+    obj.feed.Text = u;
+}
+run call clearHud loadedAtStart {    // 처음 화면으로 돌아갈 때 화면 글자를 비움
+    obj.hp.Text = ""; obj.am.Text = ""; obj.score.Text = ""; obj.feed.Text = ""; obj.big.Text = ""; obj.slotT1.Text = ""; obj.slotT2.Text = "";
+    oje.setObjAlpha("cross", 0); oje.setObjAlpha("cross2", 0); oje.setObjAlpha("slot1", 0); oje.setObjAlpha("slot2", 0);
+    oje.setObjAlpha("red", 0);
+    oje.setModelPos("gun", [0, -30, 0]);
+    oje.setModelPos("sg", [0, -30, 0]);
+    oje.setModelPos("sgPump", [0, -30, 0]);
+    hitMark = 0; hurtMark = 0;
+}

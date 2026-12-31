@@ -41,4 +41,15 @@ $all = (Get-Content serve-out.txt -Encoding utf8) + (Get-Content serve-err.txt -
 if (-not ($all | Where-Object { "$_" -match '정적 파일: / → public/ \(EXE 에 든 파일 [34] 개\)' })) { Write-Host '✖ EXE 에 든 public/ 파일 (3 ~ 4 개) 을 등록하지 않았습니다'; $bad++ }
 if (-not ($all | Where-Object { "$_" -match '^⚠ GET /api/slow 처리 [0-9]+ms' })) { Write-Host '✖ 느린 요청 경고 (⚠ GET /api/slow 처리 …ms) 가 없습니다'; $bad++ }
 if (-not ($all | Where-Object { "$_" -match '^serve done static=[1-9][0-9]* http=[1-9][0-9]* slow=GET /api/slow p95ok=1$' })) { Write-Host '✖ 끝 줄 (static · http 수) 이 없습니다'; $bad++ }
+# 디스크의 public/ : 폴더 밖을 가리키는 정션은 막고 · 안쪽을 가리키는 것은 보냄
+New-Item -ItemType Directory serve-outside -Force | Out-Null; Set-Content serve-outside\k.txt 'KEY' -Encoding ascii -NoNewline
+New-Item -ItemType Junction ServeGame\public\outln -Target "$PWD\serve-outside" | Out-Null; New-Item -ItemType Junction ServeGame\public\inln -Target "$PWD\ServeGame\public\docs" | Out-Null
+$rb = Get-ChildItem ServeGame\build -Recurse -Filter 'run-base*.exe' | Select-Object -First 1
+$p = Start-Process $rb.FullName -ArgumentList '--no-box', 'ServeGame' -RedirectStandardOutput serve2-out.txt -RedirectStandardError serve2-err.txt -PassThru
+for ($w = 0; $w -lt 240; $w++) { try { $tc = [Net.Sockets.TcpClient]::new('127.0.0.1', 7093); $tc.Close(); break } catch { Start-Sleep -Milliseconds 250 } }
+Start-Sleep -Milliseconds 300
+if (-not (Select-String -Path serve2-out.txt -Pattern '디스크' -Encoding utf8 -Quiet)) { Write-Host '✖ 디스크의 public/ 으로 돌지 않았습니다'; Get-Content serve2-out.txt, serve2-err.txt -Encoding utf8; $bad++ }
+$jo = curl.exe -s -o NUL -w '%{http_code}' --max-time 10 "$U/outln/k.txt"; $ji = curl.exe -s --max-time 10 "$U/inln/index.html"; $ja = curl.exe -s --max-time 10 "$U/app.js"
+if ($jo -ne '404') { Write-Host "✖ 폴더 밖을 가리키는 링크를 보냈습니다 ($jo)"; $bad++ } elseif ($ji -ne 'DOCS' -or $ja -ne 'console.log(1)') { Write-Host "✖ 폴더 안의 파일을 막았습니다 ('$ji' '$ja')"; $bad++ } else { Write-Host '  ✔ 폴더 밖 링크 404' }
+curl.exe -s --max-time 10 "$U/api/quit" | Out-Null; if (-not $p.WaitForExit(30000)) { $p.Kill() }
 if ($bad) { exit 1 }

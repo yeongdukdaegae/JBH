@@ -15,6 +15,12 @@
 //                                · 鼠标不按下只移动也会变化 · 触摸则是按下的位置 / 正在拖动的位置
 //   can.Wheel                    鼠标滚轮 · 触控板累计值 (float) — 向上一格 = +1 · 向下 = -1 (触控板为小数)
 //                                · 触控板双指捏合也计入 (张开 = + · 约 1.25 倍 = 1 格) · 用与上一帧的差来缩放
+//   can.lockMouse(true);         隐藏光标并锁定在画面内 — 用于第一人称视角 · false = 解除
+//                                · 按 Esc 或切换到其他窗口会解除，点击画面会再次锁定 (这次点击不会传给游戏)
+//                                · 在浏览器中需要先点击一次画面 · 锁定期间 can.MouseX · MouseY 为 0
+//   can.MoveX · can.MoveY        锁定的鼠标从上一帧起移动的量 (float · 画面单位 · 右 · 上为 +)
+//                                · 例: yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · 手机上为拖动手指的移动量
+//   can.MouseLocked              锁定时为 1，否则为 0  (bit · 手机上始终为 0)
 //   can.TouchCount               触摸屏幕的手指数 (int · 不计鼠标)
 //   can.Touch1X · can.Touch1Y    第一根手指位置 (float · 按触摸顺序) · can.Touch2X · can.Touch2Y = 第二根 — 没有则为 0
 //                                · 用两指间距离做捏合缩放 (例: examples/chip 的 lib/pinchzoom.jbl)
@@ -67,6 +73,18 @@
 //   can.input.id.done            按 Enter 后为 1 (bit) — 读取后回到 0 · 例: if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             当前选中的输入框 id (string · 没有则为 "")
 //                                · HTML · APK: 把隐藏的输入框移到该位置, 使用设备输入法 · 屏幕键盘 (number = 数字键盘)
+//
+// ── 滑块 ─────────────
+//   can.setSlider([x, y], [w, h], "id", 最小, 最大, 初始值, #颜色);   在画面 (UI) 上做一个拖动选值的滑条 — 中心 [x, y] · 大小 [w, h] · 颜色
+//                                · 按下或拖动滑条即可改变值 · 拖到滑条外也会跟随直到松开 · 多根手指可同时拖动多个
+//                                · 高大于宽则为竖直滑块 (上 = 最大) · 用同一 id 再次调用会改变位置 · 范围 · 值
+//                                · 位置 · 透明度 · 颜色 · 图层 · 旋转 · 删除与其他对象相同 (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   值从最小开始每 5 一档 (0 = 平滑 · 默认)
+//   can.setSliderVal("id", 50);   改变值 (超出范围则取最小 · 最大)
+//   can.slider.id.value          当前值 (float)
+//   can.slider.id.held           拖动期间为 1 (bit)
+//   can.slider.id.done           松开后为 1 (bit) — 读取后回到 0 · 例: if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · JawBreaker Lite 中没有
 //
 // ── 视频 (0.10.10) ─────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   先起名 (Magellan)

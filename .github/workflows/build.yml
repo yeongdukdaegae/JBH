@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - name: llvm-mingw 받기
         shell: pwsh
@@ -225,7 +225,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - uses: actions/download-artifact@v4
         with:
@@ -284,7 +284,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - uses: actions/download-artifact@v4
         with:
@@ -328,6 +328,7 @@ jobs:
           path: examples-exe
           if-no-files-found: error
       - name: 업데이트 파일 만들기 (설치된 파일 목록 · 변경 목록 · 묶음) · 업데이트 시험
+        id: updtest
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -387,6 +388,11 @@ jobs:
             if ("$rep" -notmatch '모두 온전') { Write-Host '✖ 업데이트 뒤 검사에서 다른 파일이 남았습니다'; $bad++ }
             inst\bin\jdh.exe update --check | Out-Null
             if (Get-ChildItem inst -Recurse -Force | Where-Object { $_.Name -like '*.old-jdh' -or $_.Name -eq '.jdh-update' }) { Write-Host '✖ 임시 파일이 남았습니다'; $bad++ }
+            # Dev. 의 업데이트 창 (묻기 → 진행 막대 → 끝) 이 저절로 진행해 지운 파일을 되살려야 함 · 단계마다 그림
+            Remove-Item inst\sdk\jdh.h; New-Item -ItemType Directory -Force upd-shots | Out-Null
+            $uw = Start-Process inst\bin\jbdev.exe -ArgumentList '--updshot',"$PWD\upd-shots\win" -PassThru
+            if (-not $uw.WaitForExit(90000)) { $uw.Kill(); Write-Host '✖ 업데이트 창이 끝나지 않았습니다'; $bad++ } elseif ($uw.ExitCode) { Write-Host "✖ 업데이트 창 실패 (exit=$($uw.ExitCode))"; $bad++ }
+            if (-not (Test-Path inst\sdk\jdh.h) -or -not (Test-Path upd-shots\win-ask.bmp) -or -not (Test-Path upd-shots\win-done.bmp)) { Write-Host '✖ 업데이트 창이 파일을 되살리지 않았거나 그림이 없습니다'; $bad++ }
             # 받는 도중 손상: 묶음을 망가뜨리면 아무것도 바꾸지 않아야 함
             Set-Content inst\sdk\jdh.h -Value 'junk' -NoNewline -Encoding ascii   # 크기가 달라 변경 목록 방식에서도 받음
               $len = (Get-Item upd99\jdh-core.pack).Length; [IO.File]::WriteAllBytes("$PWD\upd99\jdh-core.pack", (New-Object byte[] $len))
@@ -398,6 +404,12 @@ jobs:
             if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 10) { Write-Host '✖ 실제 주소 확인이 비정상 종료'; $bad++ }
           } finally { Stop-Process -Id $srv.Id -Force }
           if ($bad) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.updtest.outcome != 'skipped'
+        with:
+          name: JDH-update-window
+          path: upd-shots
+          if-no-files-found: ignore
       - name: 설치 파일 만들기
         if: startsWith(github.ref, 'refs/tags/v')   # 압축에 1 ~ 2 분 — 릴리스 (버전 태그) 때만
         shell: cmd
@@ -454,7 +466,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/zig
-          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-linux-
       - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |
@@ -525,6 +537,8 @@ jobs:
           bash tests/recorder.sh | tee recp.txt
           grep -qx 'recorder ok' recp.txt
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy bash tests/recsound.sh
+          SDL_VIDEODRIVER=dummy python3 tests/moz.py "$(command -v jawbreaker)" "$PWD/moz"      # 악기 (mozzarella): 음높이 · 박자 · 틀린 값
+          jawbreaker --check examples/mozzarella
       - name: (0.10.1) run 제어 — run call 이름 · breakRun · freezeRun · reviveRun · runState · runId ("ai" · "ai.t")
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -605,9 +619,25 @@ jobs:
           for k in '#cc5533' '#00ff00' '#4c4c4c' '#402010' '#000066' '#123456' '#333333'; do grep -qF "fill=\"$k\"" HueGame/out.svg || { echo "✖ 색: $k 없음"; exit 1; }; done
           test "$(grep -o '#00ff00' HueGame/out.svg | wc -l)" = 2
           printf 'Use jawbreaker call jaw;\nUse DisPlayer call dis;\nrun {\n    dis.setDisplay();\n    dis.setObjSat("a", 2, "set");\n}\n' > HueGame/main.jb; (cd HueGame && timeout 20 jawbreaker . 2>&1 || true) | grep -F '0 ~ 1'
+      - name: 물체가 많은 2D · 3D 물리 (가까운 것만 골라 계산해도 결과가 맞는지)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project ManyGame
+          cp tests/fixtures/manybody-main.jb ManyGame/main.jb; (cd ManyGame && timeout 40 jawbreaker . < /dev/null) | grep -xF 'MANY2D 60 1'
+          cp tests/fixtures/manybody3-main.jb ManyGame/main.jb; (cd ManyGame && timeout 40 jawbreaker . < /dev/null) | grep -xF 'MANY3D 200'
+          # 코어 1 개와 4 개의 그림이 완전히 같음 (기체 · 물 · 물체 천 개)
+          bash tests/cores.sh "$(command -v jawbreaker)" "$PWD/examples"
+          # 선언한 변수를 없다고 하지 않는지 · 못 쓰는 변수는 까닭을 알리는지
+          python3 tests/undecl.py "$(command -v jawbreaker)" "$PWD"
+          # 글꼴 읽기 (.ttf 의 글자 모양이 글꼴이 말한 상자 안에 있는지)
+          cc -O1 -w -Iruntime/vendor tests/font_shape.c -o /tmp/font_shape -lm
+          /tmp/font_shape $(find /usr/share/fonts -name 'DejaVu*.ttf' -o -name 'Liberation*.ttf' -o -name 'Nanum*.ttf' | head -12)
       - name: 게임패드 — jaw.isPadInput · jaw.pad · padRumble (SDL 가상 패드 · 기록 재생)
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          # can.lockMouse: 잡은 마우스가 움직인 양
+          jdh new project LockGame && cp tests/fixtures/lock-main.jb LockGame/main.jb
+          O=$(SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy timeout 60 jawbreaker --hide --no-box --keys "1000:look@30;-20:d,1500:look@12.5;5:d,1501:look@7.5;5:d" LockGame); echo "$O"; echo "$O" | grep -q "^SUM 50 -10" && echo "$O" | grep -q "^END 0"
           jdh new project PadGame && cp tests/fixtures/pad-main.jb PadGame/main.jb
           (cd PadGame && JDH_PADLOG=1 JDH_RUN_REC=$PWD/rec.txt JDH_PADTEST="300:0:d,500:0:u,700:0:d,900:0:u,1100:axis0=32767:d,1100:axis1=-32768:d,1100:axis4=32767:d,1400:6:d,1700:off:d" timeout 30 jawbreaker . < /dev/null) | tee pad.txt
           for k in 'on 1' 'a 2 x 100 y 100' 'lt 1 1 rt 0 0 two 0' 'off 0 0'; do grep -qxF "$k" pad.txt || { echo "✖ 게임패드: $k 없음"; exit 1; }; done
@@ -675,6 +705,14 @@ jobs:
           (cd InGame && timeout 10 jawbreaker . --keys "$K" < /dev/null 2>&1 || true) | tee inbox.txt
           for k in 'in name abcde done 1 again 0' 'in age 12.5- pw xyz focus memo' 'in memo lines 2' 'in clear [] focus []'; do grep -qxF "$k" inbox.txt || { echo "✖ 입력칸: $k 없음"; exit 1; }; done
           grep -qF "입력칸 'nope' 이(가) 없습니다" inbox.txt || { echo "✖ 입력칸: 없는 칸 오류 없음"; exit 1; }
+      - name: 슬라이더 — can.setSlider (누르기 · 밖으로 끌기 · 간격 · 세로 · 돌린 것 · 복제)
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project SldGame && cp tests/fixtures/slider-main.jb SldGame/main.jb
+          K="300:click@0;200:d,700:move@100;200:d,900:move@900;-300:d,1000:click@900;-300:u,1100:click@30;100:d,1120:click@30;100:u,1200:click@-300;50:d,1220:click@-300;50:u,1300:click@200;-50:d,1320:click@200;-50:u"
+          (cd SldGame && timeout 10 jawbreaker . --keys "$K" < /dev/null 2>&1 || true) | tee slider.txt
+          for k in 'sl first 25 2.5 00' 'sl hold 50 1' 'sl vol 100 held 0 done 1 again 0' 'sl step 5 tall 0.5 turn 0.75' 'sl copy 100 vol 7'; do grep -qxF "$k" slider.txt || { echo "✖ 슬라이더: $k 없음"; exit 1; }; done
+          grep -qF "슬라이더 'nope' 이(가) 없습니다" slider.txt || { echo "✖ 슬라이더: 없는 id 오류 없음"; exit 1; }
       - name: (0.10.2) 컴파일러 3단계 — 파일 변수 · 리스트 · 행렬 빠른 길 · goTo (컴파일 = 실행기) · 다른 OS 대상도 컴파일
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -731,6 +769,8 @@ jobs:
           jdh new project FlowPy && mkdir -p FlowPy/ai FlowPy/scenes && cp tests/fixtures/flowpy-main.jb FlowPy/main.jb && cp tests/fixtures/flowpy-brain.py FlowPy/ai/brain.py && cp tests/fixtures/flowpy-boss.jb FlowPy/scenes/boss.jb && cp tests/fixtures/flowpy-end.py FlowPy/end.py
           timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
           for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
+          printf 'from JawHelper import setUpJaw\nn = "sec" + "ret.py"\nsetUpJaw(n)\nprint("never")\n' > FlowPy/ai/brain.py; echo 'print("secret ran")' > FlowPy/secret.py   # 변수로 만든 경로는 검사 때 못 보므로 막음
+          (cd FlowPy && timeout 60 jawbreaker . < /dev/null) > flowpy2.txt 2>&1 || true; cat flowpy2.txt; grep -q '검사 때 찾지 못한 파일입니다' flowpy2.txt; ! grep -q 'secret ran' flowpy2.txt
           jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && sed -i 's/^main = .*/main = start.py/' FlowStart/project.jbs
           timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
           for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
@@ -841,6 +881,34 @@ jobs:
           jdh new project CloneNoGame && cp tests/fixtures/cloneno-main.jb CloneNoGame/main.jb
           (cd CloneNoGame && timeout 60 jawbreaker .) | tee cn1.txt; (cd CloneNoGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee cn2.txt
           for f in cn1.txt cn2.txt; do for l in 'made a.1' 'made a.2' 'made a.5' 'made m1.x' 'made m2.x' 'made b7' 'cloneno ok'; do test "$(grep -cxF "$l" $f)" = 1; done; test "$(grep -cxF clone $f)" = 7; done
+      - name: 함수처럼 부르는 run (loadedAtStart) — 실행기 · 컴파일 · 오류
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project LoadedGame && cp tests/fixtures/loaded-main.jb LoadedGame/main.jb && cp tests/fixtures/loaded-sub.jb LoadedGame/loaded-sub.jb
+          (cd LoadedGame && timeout 60 jawbreaker .) | tee ld1.txt; (cd LoadedGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee ld2.txt
+          for f in ld1.txt ld2.txt; do for l in 'add 12' 'mine 12' 'hit n 1' 'after hit 5' 'hit n 3' 'after slow 115' 'sub started' 'hit n 51' 'loaded ok 123'; do test "$(grep -cxF "$l" $f)" = 1; done; done
+          printf 'Use jawbreaker call jaw;\nrun call hit loadedAtStart { }\nrun { hit(); }\n' > LoadedGame/main.jb
+          (cd LoadedGame && ! jawbreaker --check .) 2>&1 | tee ld3.txt; grep -q "loadedAtStart 의 이름 'hit'" ld3.txt
+      - name: 섞인 [ ] 와 항목 형식 · 방에서 나갈 때의 받기 · 온라인 FPS 예제 — 실행기 · 컴파일
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project RowGame && cp tests/fixtures/rowval-main.jb RowGame/main.jb
+          (cd RowGame && timeout 60 jawbreaker .) | tee rv1.txt; (cd RowGame && JDH_COMPILE=1 timeout 300 jdh run .) | tee rv2.txt
+          for f in rv1.txt rv2.txt; do for l in 'add 7' '[[1, "s", 3], [1.5, "k"], [2, "k"], [2, 3, 0, 9], ["nm", 1]]' '[1, 2 | 3, 4]' '["a",1.5] a|1' '[3, 4, "z"]' '24'; do test "$(grep -cxF "$l" $f)" = 1; done; test "$(grep -cxF '[1, 2, 3]' $f)" = 2; done
+          jdh new project LeaveGame && cp tests/fixtures/lmleave-main.jb LeaveGame/main.jb
+          (cd LeaveGame && JDH_LOCMITT_LOOPBACK=1 timeout 30 jawbreaker .) 2>&1 | tee lv.txt; test "$(grep -cxF 'got end' lv.txt)" = 2; grep -qxF alive lv.txt
+          jawbreaker --check examples/fps
+      - name: 온라인 기능 공격 시험 (이 PC 안에서만) · hide_directory
+        run: |
+          set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          sudo ip addr add 8.8.4.250/32 dev lo || true      # 인터넷에서 온 접속처럼 시험 (이 기계 안에서만)
+          timeout 300 python3 tests/net_attack.py "$(command -v jawbreaker)" "$PWD/attack"
+          timeout 200 python3 tests/bad_files.py "$(command -v jawbreaker)" "$PWD/badfiles"
+          mkdir -p headfiles && timeout 200 python3 tests/file_head.py "$(command -v jawbreaker)" "$PWD/headfiles"      # 이름과 속이 다른 파일
+          jdh new project HideGame && printf 'Use jawbreaker call jaw;\nrun{\n    var int call x = 0;\n    print(5 %% x);\n}\n' > HideGame/main.jb
+          jdh build exe HideGame -o hide1; (timeout 20 ./hide1 < /dev/null 2>&1 || true) | tee hd1.txt; grep -q '^✖ \*\*\*:4 ' hd1.txt; ! grep -q 'main\.jb' hd1.txt
+          (cd HideGame && jawbreaker --no-box . 2>&1 || true) | grep -q '^✖ main\.jb:4 '
+          echo 'hide_directory = 0' >> HideGame/project.jbs; jdh build exe HideGame -o hide0; (timeout 20 ./hide0 < /dev/null 2>&1 || true) | grep -q '^✖ main\.jb:4 '
       - name: 증감 연산자 (i++ · --i) — 실행기 · 컴파일 · 오류
         run: |
           set -e; export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
@@ -901,6 +969,13 @@ jobs:
           tests/rununtil.sh PostGame post-out.txt 'post ok'
           grep -qxF 'quality 3' post-out.txt
           i=0; for m in '계단 없애기는 0 (끔)' "3D 오브젝트 'none' 이(가) 없습니다" '움직임 흐림은 0 ~ 1 입니다'; do i=$((i+1)); cp tests/fixtures/post-bad$i.jb PostGame/main.jb; (cd PostGame && timeout 8 jawbreaker . > ../post-bad.txt 2>&1) || true; grep -qF "$m" post-bad.txt || { cat post-bad.txt; exit 1; }; done
+      - name: 안개 속 레이저 (opx.setLaser · offLaser · setAirFog)
+        run: |
+          export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
+          jdh new project LaserGame && cp tests/fixtures/laser-main.jb LaserGame/main.jb
+          jdh new project LaserFan && cp tests/fixtures/laserfan-main.jb LaserFan/main.jb
+          python3 tests/laser.py "$(command -v jawbreaker)" LaserGame LaserFan
+          jawbreaker --check examples/laser           jawbreaker --check examples/laser          jawbreaker --check examples/laser jawbreaker --check examples/undersea
       - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

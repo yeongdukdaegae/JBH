@@ -1,0 +1,25 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// can.lockMouse 시험 — 움직인 양은 프레임마다 한 번 읽고 비워짐
+run{
+    dis.setDisplay();
+    can.lockMouse(true);
+    var float call x = 0;
+    var float call y = 0;
+    var int call was = 0;
+    var float call end = jaw.nowTime + 4;
+    loop [jaw.nowTime < end]{
+        x += can.MoveX;
+        y += can.MoveY;
+        if [can.MoveX != can.MoveX]{ print("BAD"); }
+        if [can.MouseLocked != was]{ was = can.MouseLocked; print("LOCKED " + was + " " + round(x) + " " + round(y)); }
+        if [can.ScreenClicked]{ print("CLICK " + can.MouseX + " " + can.MouseY); }
+        dis.waitF(2);
+    }
+    print("SUM " + round(x) + " " + round(y));
+    can.lockMouse(false);
+    dis.waitF(3);
+    print("END " + can.MouseLocked);
+    jaw.terminate();
+}

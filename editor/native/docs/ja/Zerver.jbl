@@ -30,6 +30,7 @@
 //     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   リダイレクト
 //     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   指定するとエンジンの Content-Type の代わり · Cache-Control なども
 //     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   受けたヘッダーから (なければ "" · 名前は大文字小文字を区別しない)
+//     · 偽のヘッダーは 400 で拒否 (Host なし · 重複したヘッダー · 食い違う長さ) · X-Forwarded-For · X-Real-IP などは、このコンピューター · 同じネットワークのプロキシが付けたときだけ届く (インターネットから直接来た接続のものは偽造できるので取り除く) · User-Agent は誰でも変えられるので信用しない
 //     · Content-Length · Connection · Transfer-Encoding はエンジンが決める · 値に改行は不可 (エラー) · 応答済みの要求なら何もしない
 //     · Cookie は静的ファイルと同じサーバー (zer.serve) で使うと簡単 · 別オリジンのページから Cookie を送るには zer.cors にそのオリジンを書く ("*" では不可)
 //   分担: jaw.setup("chat.jb"); で起動したファイルで zer.receiveFor("srv", "chat") as ("m");  そのキーだけ (種類 · 関数 · 通知 · HTTP パス · [キー, …])
@@ -51,6 +52,7 @@
 //                                · フォルダ/ = フォルダ/index.html · 末尾に / のないフォルダは / を付けて再要求 (301) · ETag → 304 · ドットで始まる名前 (.env など) · .. は拒否
 //                                · プロジェクトフォルダで動かすとディスクから (直すとすぐ反映) · EXE なら EXE 内のファイル · 複数のパスも可 (zer.serve("srv", "/docs", "manual"))
 //   zer.cors("srv", "https://forum.example.com");   そのアドレスの Web ページだけがこのサーバーを読める (Cookie 可 · 複数は空白区切り) · "*" = 誰でも (既定) · "" = オフ (同じアドレスのみ)
+//     · このリストは WebSocket (zer.connect) にも適用 — EXE はそのまま接続 · HTML · APK はページのアドレスがリストに必要 (APK とファイルで開いた HTML は null または file://)
 //                                · すべての応答 (静的 · reply · respond · エラー) にエンジンが付ける · 事前確認 (OPTIONS) はエンジンがすぐ応答
 //   zer.every("srv", "tick", 1000);   1 秒ごとに receive に ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後に 1 回 · zer.stopTimer("srv", "tick");
 //                                · 同じ名前は置き換え · 10ms 以上 · サーバーごとに 256 個 · 遅れても 1 回だけ (まとめて何回も入れない) · 分担: zer.receiveFor("srv", "timer") を使うファイル

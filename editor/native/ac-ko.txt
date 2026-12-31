@@ -55,6 +55,7 @@ jawbreaker	transmittToOther	builtin	(string.id="id", any.value=0, any.type=strin
 jawbreaker	setClass	builtin	(string.id="id")	setClass("$0");	jawbreaker · 클래스 불러옴 — 부품 run 시작 · 이름당 하나
 jawbreaker	hookClass	builtin	(string.id="id")	hookClass("$0") to ("");	jawbreaker · 클래스를 오브젝트에 후킹 — 그 오브젝트가 있을 때만
 jawbreaker	runClass	builtin	(string.id="id")	runClass("$0");	jawbreaker · 부품 run 들을 함수처럼 지금 한 번씩
+jawbreaker	runLoaded	builtin	(string.name="hit")	runLoaded("$0");	jawbreaker · 이름의 run (loadedAtStart) 을 지금 한 번 · 끝나면 다음 줄
 jawbreaker	belongToClass	builtin	(string.id="id")	belongToClass("$0");	jawbreaker · run 을 클래스의 부품으로 (run 안 맨 위)
 jawbreaker	isTmed	func	(string.id="id") → bit	isTmed("$0")	전송 받기: 아직 읽지 않은 것이 있으면 1
 jawbreaker	TmCn	func	(string.id="id", any.type=string) → 그 형식	TmCn("$0", string)	전송 받기: 가장 최근 값 (읽음으로 표시 · 보낸 형식과 다르면 오류 · 형식을 빼면 string)
@@ -451,6 +452,9 @@ Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · 오브젝트를 카메
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 화면에 글자 입력칸을 만듦
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 입력칸 종류 (text · number · password · multi)
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · 입력칸 글자 수 최대 (0 = 없음)
+Canvas	setSlider	func	([x, y], [w, h], string.id, float.min, float.max, float.value, color)	setSlider([0, 0], [300, 24], "$0", 0, 100, 50, "#4aa3ff");	Canvas · 슬라이더 (끌어서 값 고르기) · 값 = can.slider.id.value
+Canvas	setSliderStep	func	(string.id="id", float.step=1)	setSliderStep("$0", 1);	Canvas · 슬라이더 값을 끊는 간격 (0 = 매끄럽게)
+Canvas	setSliderVal	func	(string.id="id", float.value=50)	setSliderVal("$0", 50);	Canvas · 슬라이더 값을 바꿈
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · 입력칸 내용을 바꿈
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · 입력칸을 고름 ("" = 풂)
 Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · 동영상 재생 — 시작 · 끝 ms (0 = 끝까지) · 볼륨 0 ~ 255 · 맨 뒤 "hold" | "off" | "loop"
@@ -460,6 +464,7 @@ Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · �
 Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · 동영상 볼륨 0 ~ 255
 Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · 동영상 반복 켜기 · 끄기
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("키")	bindInput("$0") to ("");	Canvas · 버튼을 누르는 동안 그 키를 누른 것으로 (jaw.isKeyInput)
+Canvas	lockMouse	func	(bit.on=true)	lockMouse($0);	Canvas · 마우스를 숨겨 화면에 잡음 (1인칭 시점) · false = 놓음
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · 오브젝트를 버튼으로 (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · 장면 기능 켜기
 Canvas	nameScene	func	(string.name="name")	nameScene("$0");	Canvas · 지금 장면에 이름 붙이기
@@ -476,6 +481,9 @@ Canvas	MouseX	var	float	MouseX	Canvas · 마우스(터치) x 위치 — 가운�
 Canvas	MouseX	var	float	MouseX	Canvas · 마우스(터치) x 위치 — 가운데 0, 오른쪽 +
 Canvas	MouseY	var	float	MouseY	Canvas · 마우스(터치) y 위치 — 가운데 0, 위쪽 +
 Canvas	MouseY	var	float	MouseY	Canvas · 마우스(터치) y 위치 — 가운데 0, 위쪽 +
+Canvas	MoveX	var	float	MoveX	Canvas · 잡은 마우스가 지난 프레임부터 움직인 양 (가로)
+Canvas	MoveY	var	float	MoveY	Canvas · 잡은 마우스가 지난 프레임부터 움직인 양 (세로 · 위 +)
+Canvas	MouseLocked	var	bit	MouseLocked	Canvas · 마우스가 잡혀 있으면 1
 Canvas	Wheel	var	float	Wheel	Canvas · 휠 · 터치패드 누적값 (한 칸 위 +1)
 Canvas	Wheel	var	float	Wheel	Canvas · 휠 · 터치패드 누적값 (한 칸 위 +1)
 Canvas	TouchCount	var	int	TouchCount	Canvas · 화면에 닿은 손가락 수
@@ -509,6 +517,8 @@ soundMaster	setFadein	func	(string.speaker="speaker", int.ms=300)	setFadein("$0"
 soundMaster	setFadeout	func	(string.speaker="speaker", int.ms=300)	setFadeout("$0", 300);	soundMaster · 꺼질 때 페이드
 soundMaster	spk	keyword	스피커	spk.	sou.spk.스피커.belongto("오브젝트") — 공간 음향
 soundMaster	spk	keyword	스피커	spk.	sou.spk.스피커.belongto("오브젝트") — 공간 음향
+mozzarella	playNote	func	(string.speaker="speaker", float.note=1, int.octave=4, int.style=1, float.seconds=0.5, float.strength=0.7)	playNote("$0", 1, 4, 1, 0.5, 0.7);	mozzarella · 음 하나 연주 (음 1 ~ 7 = 도 ~ 시 · 1.5 = 도# · 옥타브 0 ~ 8 · 악기 0 ~ 14 · 초 · 세기 0 ~ 1)
+mozzarella	setAsVInst	func	(string.file="file", int.octave=4, float.note=1, int.id=15)	setAsVInst("$0", 4, 1, 15);	mozzarella · 소리 파일을 악기로 등록 (파일의 옥타브 · 음 · 악기 번호 15 ~ 999)
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · 카메라 기능 켜기
 SeongBin	setCam	func	(string.name="name")	setCam("$0");	SeongBin · 카메라 만들기 (id "cam.이름")
 SeongBin	setMainCamas	func	(string.name="name")	setMainCamas("$0");	SeongBin · 지금 장면의 메인 카메라
@@ -631,6 +641,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	soundMaster	lib			
+@lib	mozzarella	lib			
+@lib	mozzarella	lib			
 @lib	SeongBin	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
@@ -793,6 +805,10 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 사실적 빛 켜기 · 끄기 (기본 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 블룸 (밝은 곳 번짐)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 빛줄기 (0 = 끔)
+optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 안개 속 레이저 (방향 자리에 오브젝트 id = 겨눔)
+optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · 레이저 지우기
+optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · 레이저가 보이는 공기의 뿌연 정도 · 색
+optix	setWaterRay	builtin	(float.strength=1)	setWaterRay($01);	opx · 물속 빛기둥 (카메라가 물속일 때 · 0 = 끔)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · 둘레 가림 (AO)
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · 고퀄리티 묶음 0 ~ 3 (HDR · 그림자 · 블룸)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16 비트 HDR 그리기
@@ -855,6 +871,7 @@ Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	se
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · 장면 칸 끄기
 @run	belongObj	keyword	(string.id="id")	belongObj("$0") 	이 run 하나만 오브젝트에 귀속 — 그 id 오브젝트가 생길 때마다 실행 · 안의 "&" = 그 오브젝트
 @run	isCloned	keyword		isCloned 	cloneObj 로 만든 복제본에서만 돎
+@run	loadedAtStart	keyword		loadedAtStart 	이름(); 으로 부르는 run — setup 하지 않은 파일도 됨
 @run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	클래스의 부품 run — jaw.runClass · hookClass 로 돎
 @run	call	keyword	이름	call 	run 에 이름을 붙임 (breakRun · freezeRun · runState 로 고름)
 @run	setCore	keyword	(int.n)	setCore($0) 	n 번 코어에서 실행

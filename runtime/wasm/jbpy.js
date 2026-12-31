@@ -1,6 +1,6 @@
 // Use python 이 있는 HTML · APK 게임에 jdh build html 이 넣는 Pyodide (runtime/wasm/pyodide_pack.py 가 JBPY_FILES 를 채움)
 //   파일 4개 (pyodide.asm.js · pyodide.mjs · pyodide.asm.wasm · python_stdlib.zip) = gzip + base64 → 여기서 풀어 그 자리에서 띄움 (인터넷 없이)
-//   JBPY.load() → Pyodide 객체 → JBW.load(…, { py }) (jbw.mjs 의 py_boot · py_op · py_put)
+//   JBPY.load() → Pyodide 객체 → JBW.load(…, { py }) (wasm/jbw/ 의 py_boot · py_op · py_put)
 const JBPY_FILES = /*__JBPY_FILES__*/;
 const JBPY = {
   version: JBPY_FILES.version,

@@ -1,0 +1,29 @@
+Use jawbreaker call jaw;
+
+var public int call score;
+var int call mine = 10;
+
+run call add loadedAtStart {
+    mine += 1;
+    jaw.log("add %mine%");
+}
+
+run {
+    score = 0;
+    add();
+    jaw.runLoaded("add");
+    jaw.log("mine %mine%");
+    hit();
+    jaw.log("after hit %score%");
+    hit();
+    jaw.runLoaded("hit");
+    var string call which = "slow";
+    jaw.runLoaded(which);
+    jaw.log("after slow %score%");
+    jaw.setup("loaded-sub.jb");
+    jaw.wait(50);
+    hit();
+    loop [for (3)] { count(); }
+    jaw.log("loaded ok %score%");
+    jaw.terminate();
+}

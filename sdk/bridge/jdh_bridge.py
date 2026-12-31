@@ -129,22 +129,24 @@ class Bridge:
 
     def _msg(self, peer, line):
         try: m = json.loads(line)
-        except ValueError: return
+        except (ValueError, RecursionError): return   # 틀린 JSON · 끝없이 겹친 [ [ [
         if not isinstance(m, dict): return
         if m.get('t') == 'ping':   # 게임의 zer.ping (받은 시각을 그대로)
             v = m.get('v'); peer.write(json.dumps({'t': 'pong', 'v': v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0}, separators=(',', ':'))); return
         if m.get('t') == 'call':
-            f = self.fns.get(m.get('fn'))
+            f = self.fns.get(m.get('fn')) if isinstance(m.get('fn'), str) else None
             if not f: peer.write(json.dumps({'t': 'err', 'id': m.get('id'), 'msg': "'%s' 함수가 없습니다" % m.get('fn')}, ensure_ascii=False)); return
             try:
-                v = f(*(m.get('args') or []))
+                a = m.get('args'); v = f(*(a if isinstance(a, list) else []))
                 peer.write(json.dumps({'t': 'ret', 'id': m.get('id'), 'v': 0 if v is None else v}, ensure_ascii=False))
             except Exception as e:
                 peer.write(json.dumps({'t': 'err', 'id': m.get('id'), 'msg': str(e)}, ensure_ascii=False))
         elif m.get('t') == 'ev':
-            f = self.evs.get(m.get('name'))
-            if f: f(m.get('v'), peer)
-            elif self.evs.get('*'): self.evs['*'](m.get('v'), peer, m.get('name'))   # '*' = 모든 알림 (세 번째 = 알림 이름)
+            nm = m.get('name') if isinstance(m.get('name'), str) else ''; f = self.evs.get(nm)
+            try:   # 이상한 값을 받은 함수의 오류로 접속 (표준 입출력이면 프로그램) 이 끝나지 않게 — Node 와 같음
+                if f: f(m.get('v'), peer)
+                elif self.evs.get('*'): self.evs['*'](m.get('v'), peer, nm)   # '*' = 모든 알림 (세 번째 = 알림 이름)
+            except Exception as e: print('✖ %s: %s' % (nm, e), file=sys.stderr, flush=True)
 
 
 class _StdioPeer:
@@ -179,18 +181,40 @@ class _WsPeer:
         except OSError: pass
 
 
-def _http(sock, head, buf, b):
+_ONE = ('host', 'transfer-encoding', 'origin', 'upgrade', 'sec-websocket-key', 'sec-websocket-version', 'authorization', 'content-type', 'content-encoding')
+_FROM = ('forwarded', 'x-forwarded', 'x-real-ip', 'x-client-ip', 'client-ip', 'x-cluster-client-ip', 'true-client-ip', 'cf-connecting-ip', 'fastly-client-ip', 'x-original-url', 'x-rewrite-url', 'x-original-host', 'x-host')
+
+
+def _headers(head, ip=''):
+    """요청 머리 → dict · 속인 머리면 None (Host 없음 · 두 번 온 머리 · 어긋나는 길이 · chunked) · 인터넷에서 바로 온 접속이 지어낸 「내 주소는 …」 머리는 뺌"""
+    import ipaddress, re
+    lines = head.decode('utf-8', 'replace').split('\r\n'); h = {}
+    for l in lines[1:]:
+        k, c, v = l.partition(':'); v = v.strip(' \t')
+        if not c or not re.fullmatch(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+", k) or re.search(r'[\x00-\x08\x0a-\x1f\x7f]', v): return None
+        k = k.lower()
+        if k in h and (k in _ONE or k == 'content-length' and h[k] != v): return None
+        h[k] = v if k not in h or k == 'content-length' else h[k] + ('; ' if k == 'cookie' else ', ') + v
+    if 'transfer-encoding' in h or not re.fullmatch(r'[0-9]{1,10}', h.get('content-length', '0')): return None
+    if not re.fullmatch(r'(\[[0-9A-Fa-f:.]+\]|[^\s/@:?#\\]+)(:[0-9]{1,5})?', h.get('host', '' if lines[0].endswith('/1.1') else 'x')): return None
+    try: near = not ipaddress.ip_address(ip.replace('::ffff:', '')).is_global
+    except ValueError: near = False
+    return h if near else {k: v for k, v in h.items() if not (k in _FROM or k.startswith('x-forwarded'))}
+
+
+def _http(sock, head, buf, b, ip=''):
     """WebSocket 이 아닌 요청 = HTTP → b.http 로 정한 함수 (글자는 text · 그 밖은 JSON · 누구나 읽게 CORS *)"""
     import urllib.parse
     try:
         lines = head.decode('utf-8', 'replace').split('\r\n'); method, target = lines[0].split(' ')[:2]
-        hdr = {l.split(':', 1)[0].strip().lower(): l.split(':', 1)[1].strip() for l in lines[1:] if ':' in l}
-        n = int(hdr.get('content-length', '0') or 0)
+        hdr = _headers(head, ip)
+        if hdr is None: sock.sendall(b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return
+        n = int(hdr.get('content-length', '0'))
         if n > b.settings['maxPacket']:   # 패킷 최대 (serverSettings.json maxPacket)
             sock.sendall(b'HTTP/1.1 413 Payload Too Large\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); return
         while len(buf) < n:
             d = sock.recv(65536)
-            if not d: break
+            if not d: return   # 말한 길이보다 덜 옴
             buf += d
         u = urllib.parse.urlsplit(target); cors = 'Access-Control-Allow-Origin: *\r\n'
         if method == 'OPTIONS':
@@ -279,22 +303,25 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
         except OSError: pass
 
     def client(sock, ip):
-        buf = b''
-        while b'\r\n\r\n' not in buf:
-            d = sock.recv(4096)
-            if not d: sock.close(); return
-            buf += d
+        buf = b''; sock.settimeout(15)   # 머리는 15 초 · 64 KB 안에 (끝내지 않는 접속이 메모리와 스레드를 쌓지 못하게)
+        try:
+            while b'\r\n\r\n' not in buf:
+                d = sock.recv(4096)
+                if not d or len(buf) > 65536: sock.close(); return
+                buf += d
+        except OSError: sock.close(); return
         head, buf = buf.split(b'\r\n\r\n', 1)
         key = [l.split(b':', 1)[1].strip() for l in head.split(b'\r\n') if l.lower().startswith(b'sec-websocket-key:')]
         if ip in b.ban_ips:   # IP 밴
             if key: print('⛔ 밴된 IP %s 의 접속을 막았습니다' % ip, flush=True)
             sock.sendall(b'HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 6\r\nConnection: close\r\n\r\nbanned'); sock.close(); return
-        if not key: _http(sock, head, buf, b); return
+        if not key: _http(sock, head, buf, b, ip); return
+        if _headers(head, ip) is None: sock.sendall(b'HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); sock.close(); return
         if mc and len(b.peers) >= mc:   # 동시 접속 (serverSettings.json maxClients)
             sock.sendall(b'HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'); sock.close(); return
         acc = base64.b64encode(hashlib.sha1(key[0] + b'258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest())
         sock.sendall(b'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + b'\r\n\r\n')
-        b.seq += 1; peer = _WsPeer(sock, b.seq, ip); b.peers.add(peer); frag = b''; msec = [0, 0]
+        sock.settimeout(None); b.seq += 1; peer = _WsPeer(sock, b.seq, ip); b.peers.add(peer); frag = b''; msec = [0, 0]
         try:
             while True:
                 while len(buf) < 2:
@@ -312,7 +339,7 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
                 if n == 126: n = struct.unpack('>H', buf[2:4])[0]; o = 4
                 elif n == 127: n = struct.unpack('>Q', buf[2:10])[0]; o = 10
                 mask = buf[o:o + 4] if masked else None; o += 4 if masked else 0
-                if n > mp or len(frag) + n > mp: kill(sock, 1009); return   # 패킷 최대
+                if n > mp or len(frag) + n > mp or (op >= 8 and n > 125): kill(sock, 1009); return   # 패킷 최대
                 while len(buf) < o + n:
                     d = sock.recv(65536)
                     if not d: return
@@ -336,15 +363,25 @@ def serve(port=None, host=None, maxPacket=None, perSec=None, maxClients=None, us
                 try: b.on_close(peer)
                 except Exception as e: print(e, file=sys.stderr)
 
+    live = [0]; llock = threading.Lock()
+    def one(s, ip):
+        with llock: live[0] += 1
+        try: client(s, ip)
+        except OSError: s.close()
+        finally:
+            with llock: live[0] -= 1
+
     def run():
         while True:
-            s, addr = srv.accept()
+            try: s, addr = srv.accept()
+            except OSError: time.sleep(0.05); continue   # 접속이 너무 많아 못 받아도 서버는 계속
+            if live[0] >= 512: s.close(); continue   # 동시 접속 (HTTP 포함)
             if ps:   # IP 마다 초당 새 접속
                 now = int(time.time())
                 if now != rate['sec']: rate['sec'], rate['ip'] = now, {}
                 n = rate['ip'].get(addr[0], 0) + 1; rate['ip'][addr[0]] = n
                 if n > ps: s.close(); continue
-            threading.Thread(target=client, args=(s, addr[0]), daemon=True).start()
+            threading.Thread(target=one, args=(s, addr[0]), daemon=True).start()
     b.run = run
     if use_console:   # 서버 콘솔 (server.bat 창) — 표준 입력 한 줄씩
         def con():

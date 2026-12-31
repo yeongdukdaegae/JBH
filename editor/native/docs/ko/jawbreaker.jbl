@@ -14,6 +14,8 @@
 //   main = main.jb     ▶ 실행할 기본 파일
 //   icon = art/icon.png  (선택) EXE · HTML · APK 빌드 아이콘 — 프로젝트 폴더 안의 PNG 또는 ICO
 //                      없으면 icon.ico (EXE) · icon.png (HTML · APK) · 그것도 없으면 기본 아이콘
+//   hide_directory = 1   (선택) 빌드한 프로그램 (EXE · HTML · APK) 의 오류 메시지에서 파일 이름을 *** 로 가림
+//                      없으면 1 (가림) · 0 = 보임 · JawBreaker Dev. 와 jdh run 에서는 늘 보임
 //
 // ── 코드 파일 (.jb) ────────────────────
 //   Use jawbreaker call jaw;     라이브러리 id 를 별칭으로 사용
@@ -36,6 +38,10 @@
 //                                · 그 파일의 최상위 var · 이 run 의 var 는 오브젝트마다 따로 (obj.id.변수) · 나머지 run 은 처음에 한 번 · dis.BelongObj (파일 전체 귀속) 과 함께 못 씀 · run id = 이름.오브젝트id
 //   run belongObj("id") isCloned { ... }   dis.cloneObj · oje.cloneObj 로 만든 복제본에서만 도는 run — "id" 를 복제할 때마다 그 복제본 기준으로 실행 · 원본에서는 돌지 않음 · 안의 "&" · obj. = 그 복제본
 //                                · 복제본을 다시 복제해도 돎 · dis.BelongObj 로 귀속된 파일에서는 run isCloned { ... } 만 써도 됨 · isCloned 없는 run belongObj 는 원본에서만
+//   run call hit loadedAtStart { ... }   함수처럼 부르는 run — 이 파일을 jaw.setup 하지 않아도 프로그램이 켜질 때 불러와 둠 · 스스로 돌지 않음
+//                                · 어느 파일에서나 hit(); 또는 jaw.runLoaded("hit"); — 끝날 때까지 기다린 뒤 다음 줄 · 이름은 프로젝트에서 하나
+//                                · 매개변수 · 반환값 없음 (var public 으로 주고받음) · 안의 파일 변수 = 그 파일의 것 (실행 중이면 지금 도는 것) · 안의 var 는 부를 때마다 새로
+//                                · belongObj · belongClass · isCloned · setCore 와 함께 쓸 수 없음 · dis.BelongObj 로 귀속된 파일에서는 func 를 씀
 //   수식어는 run 과 { 사이에 아무 순서로 여러 개: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 같은 것 두 번 · setCore 와 setMultiCore 함께 = 오류
 //   클래스 (실행자) (0.10.4) — 위치 · 형태가 없는 오브젝트 (고스트) · 장면에 매이지 않음 · 부품 run 들의 묶음
 //   run belongClass("ai", "hp"){ ... }   이 run 을 클래스의 부품으로 (여러 클래스 가능) · 처음에는 돌지 않음 · run 안 맨 위 jaw.belongToClass("ai"); 도 같음

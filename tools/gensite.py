@@ -15,7 +15,7 @@ SRC = os.path.join(ROOT, 'docs', 'site')
 AI = os.path.join(ROOT, 'docs', 'ai')
 JBL = os.path.join(ROOT, 'editor', 'native', 'docs', 'en')
 OUT = os.path.join(ROOT, 'site', 'docs')
-ORDER = ['jawbreaker', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan', 'soundMaster', 'SeongBin', 'YunMint',
+ORDER = ['jawbreaker', 'DisPlayer', 'obJector', 'colliders', 'Canvas', 'Magellan', 'soundMaster', 'mozzarella', 'SeongBin', 'YunMint',
          'jook', 'Terra', 'optix', 'wakppuBall', 'Fluwery', 'SteamFunk', 'GLManager', 'KefRame', 'PageJaw', 'Zerver', 'Store', 'Locmitt']
 
 
@@ -70,7 +70,7 @@ VERSION = re.search(r'#define\s+JDH_VERSION\s+"([^"]+)"', read(os.path.join(ROOT
 
 # ---------- JawBreaker 코드 색 (사이트 소개 페이지와 같은 색) ----------
 KW = {'Use', 'call', 'var', 'run', 'func', 'if', 'else', 'loop', 'for', 'and', 'or', 'not', 'xor', 'nand', 'nor', 'Type', 'Lib', 'id',
-      'parent', 'public', 'private', 'save', 'as', 'to', 'belongClass', 'belongObj', 'isCloned', 'setCore', 'setMultiCore', 'setVirtualCore', 'ref'}
+      'parent', 'public', 'private', 'save', 'as', 'to', 'belongClass', 'belongObj', 'isCloned', 'loadedAtStart', 'setCore', 'setMultiCore', 'setVirtualCore', 'ref'}
 TY = {'int', 'float', 'string', 'bit', 'list', 'compound', 'matrix', 'data', 'double'}
 CTL = {'returnVal', 'return', 'break', 'true', 'false'}
 TOK = re.compile(r'(//[^\n]*)|("(?:[^"\\\n]|\\.)*")|(\b\d+(?:\.\d+)?\b)|(\b[A-Za-z_]\w*\b)|(.)', re.S)
@@ -440,7 +440,7 @@ GROUPS = [
     ('Simulation and animation', [('wakppuBall', 'soft bodies, breaking, bending', 'DisPlayer or obJector'), ('Fluwery', '3D liquids', 'obJector, jook'),
             ('SteamFunk', 'gas, smoke, wind', 'DisPlayer or obJector'), ('KefRame', 'keyframes, animation, bones', 'wakppuBall')]),
     ('Input, images and sound', [('Canvas', 'mouse, touch, buttons, scenes', 'DisPlayer or obJector'),
-            ('Magellan', 'load images, textures, sounds, models, fonts', 'DisPlayer or obJector'), ('soundMaster', 'speakers, sound effects, 3D sound', 'Magellan')]),
+            ('Magellan', 'load images, textures, sounds, models, fonts', 'DisPlayer or obJector'), ('soundMaster', 'speakers, sound effects, 3D sound', 'Magellan'), ('mozzarella', 'instruments and notes without sound files', 'soundMaster')]),
     ('Network and data', [('Zerver', 'networking, servers, web APIs', ''), ('Store', 'key and value storage that survives restarts', ''),
             ('Locmitt', 'play together over LAN or a short code, no server', '')]),
     ('Web pages', [('PageJaw', 'scrolling web pages', '')]),

@@ -1,0 +1,128 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use GLManager call glm;
+Use Canvas call can;
+Use Locmitt call lm;
+Use state call st;
+// 온라인 FPS 예제 — 방장이 방을 열면 일련번호가 나오고, 같은 네트워크의 사람들이 그 번호로 들어옴 (서버 없음 · 방장이 심판)
+//   1인칭 시점: 마우스로 돌아봄 · WASD 걷기 · Space 뛰기 · 누르면 쏨 · 1 소총 · 2 산탄총 (휠 · Q) · R 장전 · Esc 마우스 놓기 (한 번 더 = 처음 화면)
+//   main.jb 처음 화면과 차례 · arena.jb 경기장 · play.jb 내 몸과 화면 · players.jb 다른 사람 · net.jb 주고받기 · referee.jb 심판과 봇 · open.jb 방 열기 · join.jb 들어가기
+func button(string id, float y, string label){
+    oje.setObject([0, y], id, [420, 58], "#2f3a4d");
+    oje.setText([0, y], label, id + "T", 24, 0, "#ffffff");
+    can.setasButton(id);
+}
+func openMenu(string why){
+    oje.setObject([0, 0], "menuBg", [620, 560], "#161b26");
+    oje.setObjAlpha("menuBg", 225);
+    oje.setText([0, 225], "JAW ARENA", "menuTitle", 46, 1, "#ffd166");
+    oje.setText([0, 175], "온라인 FPS 예제", "menuSub", 20, 0, "#b8c0d0");
+    can.setInputBox([0, 120], [420, 48], "nameBox", "이름", "#ffffff");
+    can.setInputMax("nameBox", 10);
+    can.setInputText("nameBox", myName);
+    button("bHost", 50, "방 만들기");
+    can.setInputBox([-80, -30], [260, 48], "roomBox", "방 번호 (예: 914-6364)", "#ffffff");
+    can.setInputText("roomBox", roomNo);
+    oje.setObject([135, -30], "bJoin", [150, 48], "#2f3a4d");
+    oje.setText([135, -30], "들어가기", "bJoinT", 22, 0, "#ffffff");
+    can.setasButton("bJoin");
+    button("bSolo", -110, "혼자 연습 (봇 셋)");
+    oje.setText([0, -205], why, "menuMsg", 18, 0, "#ff9a8a");
+}
+func string wrapped(string s){      // 긴 안내를 36자마다 줄을 바꿈
+    var string call t = "";
+    var int call i = 1;
+    loop [i <= strLen(s)]{ t += subStr(s, i, 36) + "\n"; i += 36; }
+    returnVal(t);
+}
+func closeMenu(){
+    var list call ids = ["menuBg", "menuTitle", "menuSub", "nameBox", "bHost", "bHostT", "roomBox", "bJoin", "bJoinT", "bSolo", "bSoloT", "menuMsg"];
+    loop [ids.length > 0]{ oje.removeObj(ids[1]); ids.remove(1); }
+}
+func readName(){
+    myName = trimStr(can.input.nameBox.text);
+    if [myName == ""]{ myName = "손님" + floor(random(100, 999)); }
+}
+run {
+    myName = "";
+    mode = "menu";
+    ps = [];
+    feed = [];
+    oje.setDisplay();
+    oje.setResol(720);
+    glm.setGL();
+    oje.setupObject();
+    oje.setFov(70);
+    buildArena();
+    setupPlayer();
+    jaw.setup("net.jb");
+    jaw.setup("referee.jb");
+    var string call why = "";
+    loop{
+        // ── 처음 화면 ──
+        clearModels();
+        clearHud();
+        ps = [];
+        feed = [];
+        mode = "menu";
+        myId = 0;
+        openMenu(why);
+        why = "";
+        var float call t = 0;
+        loop [mode == "menu"]{
+            t += 0.15;
+            oje.setCamera([sin(t) * 21, 11, cos(t) * 21], [0, 0, 0]);
+            if [can.obj.bHost.IsButtonClicked]{
+                readName();
+                jaw.deBug("open.jb") save as ("op");
+                oje.waitF(1);
+                loop [op.running]{ oje.waitF(1); }
+                if [op.bugOn]{ obj.menuMsg.Text = wrapped(op.bugMsg); }
+                else {
+                    st.addPlayer(myId, myName, 0);
+                    mode = "host";
+                    backId = myId;
+                    respawn();
+                }
+            }
+            if [can.obj.bSolo.IsButtonClicked]{
+                readName();
+                myId = 1;
+                st.addPlayer(1, myName, 0);
+                mode = "solo";
+                backId = 1;
+                respawn();
+                startBots();
+            }
+            if [can.obj.bJoin.IsButtonClicked || can.input.roomBox.done]{
+                readName();
+                roomNo = trimStr(can.input.roomBox.text);
+                obj.menuMsg.Text = "들어가는 중…";
+                jaw.deBug("join.jb") save as ("jn");
+                oje.waitF(1);
+                loop [jn.running && mode == "menu"]{ oje.waitF(1); }
+                if [jn.bugOn]{ obj.menuMsg.Text = wrapped(jn.bugMsg); }
+            }
+            oje.waitF(1);
+        }
+        closeMenu();
+        // ── 경기 ──
+        var int call tick = 0;
+        var float call freeT = jaw.nowTime;         // 마우스가 풀린 시각 — Esc 를 한 번 더 누르면 나감
+        var bit call out = 0;
+        can.lockMouse(true);
+        loop [mode != "closed" && out == 0]{
+            if [can.MouseLocked]{ freeT = jaw.nowTime; }
+            if [jaw.isKeyInput("esc") && jaw.nowTime - freeT > 0.4]{ out = 1; }
+            playFrame();
+            showPlayers();
+            if [tick % 10 == 0]{ showScore(); }
+            if [tick % 60 == 0 && jaw.isKeyInput("b") && mode == "host"]{ startBots(); }
+            tick++;
+            oje.waitF(1);
+        }
+        can.lockMouse(false);
+        if [mode == "closed"]{ why = "방이 닫혔습니다"; }
+        if [lm.on == 1]{ lm.leave(); }
+    }
+}

@@ -15,6 +15,12 @@
 //                                · マウスは押さずに動かしても変わる · タッチは押した場所 / ドラッグしている場所
 //   can.Wheel                    マウスホイール · タッチパッドの累積値 (float) — 1 段上 = +1 · 下 = -1 (タッチパッドは小数)
 //                                · タッチパッドの 2 本指ピンチもここに (広げる = + · 約 1.25 倍 = 1 段) · 拡大縮小は前のフレームとの差で
+//   can.lockMouse(true);         カーソルを隠して画面に固定 — 一人称視点用 · false = 解除
+//                                · Esc を押すか別のウィンドウに移ると解除され、画面を押すと再び固定 (その押下はゲームに渡らない)
+//                                · ブラウザでは画面を一度押すと固定される · 固定中の can.MouseX · MouseY は 0
+//   can.MoveX · can.MoveY        固定したマウスが前のフレームから動いた量 (float · 画面単位 · 右 · 上が +)
+//                                · 例: yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · スマホはドラッグ中の指が動いた量
+//   can.MouseLocked              固定中なら 1、そうでなければ 0  (bit · スマホは常に 0)
 //   can.TouchCount               画面に触れている指の数 (int · マウスは数えない)
 //   can.Touch1X · can.Touch1Y    1 本目の指の位置 (float · 触れた順) · can.Touch2X · can.Touch2Y = 2 本目 — なければ 0
 //                                · 2 本の指の距離でピンチ拡大を作る (例: examples/chip の lib/pinchzoom.jbl)
@@ -67,6 +73,18 @@
 //   can.input.id.done            Enter で 1 (bit) — 読むと 0 に戻る · 例: if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             今選択している欄の id (string · なければ "")
 //                                · HTML · APK: 隠れた入力欄をその位置に移し、端末の IME · 画面キーボードを使います (number = 数字キーボード)
+//
+// ── スライダー ─────────────
+//   can.setSlider([x, y], [w, h], "id", 最小, 最大, 初期値, #色);   ドラッグで値を選ぶ棒を画面 (UI) に作る — 中心 [x, y] · 大きさ [w, h] · 色
+//                                · 棒を押すかドラッグすると値が変わる · 棒の外へ出ても離すまで追う · 複数の指で複数を同時に動かせる
+//                                · 縦長なら縦のスライダー (上 = 最大) · 同じ id でもう一度呼ぶと位置 · 範囲 · 値を変える
+//                                · 位置 · 透明度 · 色 · レイヤー · 回転 · 削除は他のオブジェクトと同じ (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   値を最小から 5 刻みにする (0 = なめらか · 既定)
+//   can.setSliderVal("id", 50);   値を変える (範囲外は最小 · 最大に)
+//   can.slider.id.value          今の値 (float)
+//   can.slider.id.held           ドラッグ中は 1 (bit)
+//   can.slider.id.done           離すと 1 (bit) — 読むと 0 に戻る · 例: if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · JawBreaker Lite にはない
 //
 // ── 動画 (0.10.10) ─────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   先に名前を付けます (Magellan)

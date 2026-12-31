@@ -13,6 +13,12 @@
 //   can.MouseX · can.MouseY      mouse (touch) position (float) — same coordinates as objects
 //   can.Wheel                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
 //                                · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
+//   can.lockMouse(true);         hides the cursor and holds it in the screen — for first-person views · false = release
+//                                · Esc or switching to another window releases it; clicking the screen holds it again (that click is not passed to the game)
+//                                · in a browser the screen has to be clicked once first · while held, can.MouseX · MouseY are 0
+//   can.MoveX · can.MoveY        how far the held mouse moved since the last frame (float · screen units · right and up are +)
+//                                · e.g. yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · on phones: how far the dragging finger moved
+//   can.MouseLocked              1 while the mouse is held, otherwise 0  (bit · always 0 on phones)
 //   can.TouchCount               number of fingers on the screen (int · the mouse is not counted)
 //   can.Touch1X · can.Touch1Y    first finger position (float · in touch order) · can.Touch2X · can.Touch2Y = second — 0 if none
 //                                · pinch zoom = the distance between two fingers (e.g. lib/pinchzoom.jbl in examples/chip)
@@ -67,6 +73,18 @@
 //   can.input.id.done            1 after Enter (bit) — back to 0 once read · e.g. if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             id of the focused box (string · "" if none)
 //                                · HTML · APK: a hidden input is moved over the box so the device IME · on-screen keyboard is used (number = numeric keyboard)
+//
+// ── Sliders ─────────────
+//   can.setSlider([x, y], [w, h], "id", min, max, value, #color);   makes a bar on the screen (UI) that is dragged to pick a value — center [x, y] · size [w, h] · color
+//                                · press or drag the bar to change the value · it keeps following outside the bar until released · several fingers can drag several sliders
+//                                · taller than wide = vertical slider (top = max) · the same id again changes place · range · value
+//                                · position · alpha · color · layer · rotation · removal work as on other objects (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   snaps the value in steps of 5 from the minimum (0 = smooth · default)
+//   can.setSliderVal("id", 50);   changes the value (clamped to min · max)
+//   can.slider.id.value          current value (float)
+//   can.slider.id.held           1 while being dragged (bit)
+//   can.slider.id.done           1 after release (bit) — back to 0 once read · e.g. if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · not in JawBreaker Lite
 //
 // ── Video (0.10.10) ────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   name the file first (Magellan)

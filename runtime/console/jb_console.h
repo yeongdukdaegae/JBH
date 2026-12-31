@@ -1,4 +1,5 @@
-/* 콘솔 판을 컴파일할 때 모든 .c 앞에 먼저 넣음 (-include) — 콘솔에 없는 것 (다른 프로그램 띄우기 · 실행 중 라이브러리 불러오기) 을 「없음」 으로 */
+/* 콘솔 판을 컴파일할 때 모든 .c 앞에 먼저 넣음 (-include) — 콘솔에 없는 것 (다른 프로그램 띄우기 · 실행 중 라이브러리
+ * 불러오기) 을 「없음」 으로 */
 #ifndef JB_CONSOLE_H
 #define JB_CONSOLE_H
 #ifndef _GNU_SOURCE
@@ -20,14 +21,14 @@ extern "C" {
 #endif
 int jbc_attr_init(pthread_attr_t *a);
 int jbc_thread(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *u);
-int jbc_fclose(FILE *f);          /* 닫은 뒤 jbp_save_done */
-int jbc_rename(const char *a, const char *b);   /* 있는 파일 위로도 바꿔 넣음 */
-int jbc_none(const char *what);   /* 언제나 -1 · errno = ENOSYS */
+int jbc_fclose(FILE *f); /* 닫은 뒤 jbp_save_done */
+int jbc_rename(const char *a, const char *b); /* 있는 파일 위로도 바꿔 넣음 */
+int jbc_none(const char *what); /* 언제나 -1 · errno = ENOSYS */
 #ifdef __cplusplus
 }
 #endif
 #ifndef JBC_STACK
-#define JBC_STACK (4 << 20)   /* run 하나의 스택 — 콘솔은 잡은 만큼 메모리를 바로 씀 */
+#define JBC_STACK (4 << 20) /* run 하나의 스택 — 콘솔은 잡은 만큼 메모리를 바로 씀 */
 #endif
 #define pthread_attr_init(a) jbc_attr_init(a)
 #define pthread_create(t, a, f, u) jbc_thread(t, a, f, u)

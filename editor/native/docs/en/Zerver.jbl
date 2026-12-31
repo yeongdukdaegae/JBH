@@ -30,6 +30,7 @@
 //     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   redirect
 //     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   replaces the engine's Content-Type · Cache-Control etc. too
 //     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   from the received headers ("" if missing · names ignore case)
+//     · lying headers are rejected with 400 before your code (no Host · repeated headers · conflicting lengths) · X-Forwarded-For · X-Real-IP etc. arrive only from a proxy on this computer or network (removed when the connection comes straight from the internet, as anyone can make them up) · do not trust User-Agent, anyone can change it
 //     · Content-Length · Connection · Transfer-Encoding are set by the engine · line breaks in values are an error · a request already answered is left alone
 //     · cookies are simplest on the same server as the static files (zer.serve) · for a page on another origin to send cookies, list that origin in zer.cors ("*" does not allow it)
 //   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
@@ -51,6 +52,7 @@
 //                                · folder/ = folder/index.html · a folder without the trailing / is redirected with it (301) · ETag → 304 · names starting with a dot (.env …) · .. are blocked
 //                                · run as a project folder = from disk (changes show at once) · as an EXE = the files inside the EXE · several paths are fine (zer.serve("srv", "/docs", "manual"))
 //   zer.cors("srv", "https://forum.example.com");   only web pages from that address may read this server (cookies allowed · several = separated by spaces) · "*" = anyone (default) · "" = off (same address only)
+//     · the list also applies to WebSocket (zer.connect) — an EXE still connects · for HTML · APK the page address must be in the list (null or file:// for an APK and for HTML opened as a file)
 //                                · the engine adds it to every answer (static · reply · respond · errors) · it answers preflight (OPTIONS) itself
 //   zer.every("srv", "tick", 1000);   ["timer", 0, "tick", 0, 0] in receive every second · zer.after("srv", "save", 5000); once after 5 s · zer.stopTimer("srv", "tick");
 //                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")

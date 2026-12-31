@@ -55,6 +55,7 @@ jawbreaker	transmittToOther	builtin	(string.id="id", any.value=0, any.type=strin
 jawbreaker	setClass	builtin	(string.id="id")	setClass("$0");	jawbreaker · loads a class — its part runs start · one per name
 jawbreaker	hookClass	builtin	(string.id="id")	hookClass("$0") to ("");	jawbreaker · hooks a class to an object — exists only while it does
 jawbreaker	runClass	builtin	(string.id="id")	runClass("$0");	jawbreaker · runs the part runs once now, like functions
+jawbreaker	runLoaded	builtin	(string.name="hit")	runLoaded("$0");	jawbreaker · runs the run of that name (loadedAtStart) once now, then the next line
 jawbreaker	belongToClass	builtin	(string.id="id")	belongToClass("$0");	jawbreaker · makes this run a part of the class (top of a run)
 jawbreaker	isTmed	func	(string.id="id") → bit	isTmed("$0")	receive: 1 if something unread came
 jawbreaker	TmCn	func	(string.id="id", any.type=string) → that type	TmCn("$0", string)	receive: the latest value (marks it read · error if it came as another type · no type means string)
@@ -451,6 +452,9 @@ Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · fix an object to the c
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · make a text input box on the screen
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · input box kind (text · number · password · multi)
 Canvas	setInputMax	func	(string.id="id", int.max=10)	setInputMax("$0", 10);	Canvas · maximum characters of an input box (0 = none)
+Canvas	setSlider	func	([x, y], [w, h], string.id, float.min, float.max, float.value, color)	setSlider([0, 0], [300, 24], "$0", 0, 100, 50, "#4aa3ff");	Canvas · slider (drag to pick a value) · value = can.slider.id.value
+Canvas	setSliderStep	func	(string.id="id", float.step=1)	setSliderStep("$0", 1);	Canvas · step of a slider (0 = smooth)
+Canvas	setSliderVal	func	(string.id="id", float.value=50)	setSliderVal("$0", 50);	Canvas · change a slider value
 Canvas	setInputText	func	(string.id="id", string.text="text")	setInputText("$0", "");	Canvas · replace the content of an input box
 Canvas	focusInput	func	(string.id="id")	focusInput("$0");	Canvas · focus an input box ("" = unfocus)
 Canvas	setVideoPlayer	func	([float.posX=0, float.posY=0], [float.sizeX=640, float.sizeY=360], string.id="id", string.video="video", int.startMs=0, int.endMs=0, int.volume=255, string.end="hold")	setVideoPlayer([$00, 0], [640, 360], "id", "video", 0, 0, 255, "hold");	Canvas · play a video — start · end ms (0 = to the end) · volume 0 ~ 255 · last: "hold" | "off" | "loop"
@@ -460,6 +464,7 @@ Canvas	videoSeek	func	(string.id="id", int.ms=0)	videoSeek("$0", 0);	Canvas · j
 Canvas	videoVol	func	(string.id="id", int.volume=255)	videoVol("$0", 255);	Canvas · video volume 0 ~ 255
 Canvas	videoLoop	func	(string.id="id", bit.on=true)	videoLoop("$0", true);	Canvas · video repeat on · off
 Canvas	bindInput	func	(string.buttonId="buttonId") to ("key")	bindInput("$0") to ("");	Canvas · holding the button counts as holding the key (jaw.isKeyInput)
+Canvas	lockMouse	func	(bit.on=true)	lockMouse($0);	Canvas · hide and hold the mouse (first-person view) · false = release
 Canvas	setasButton	func	(string.id="id")	setasButton("$0");	Canvas · make the object a button (can.obj.id.IsButtonClicked)
 Canvas	setUpScene	func	()	setUpScene();$0	Canvas · enable scenes
 Canvas	nameScene	func	(string.name="name")	nameScene("$0");	Canvas · name the current scene
@@ -476,6 +481,9 @@ Canvas	MouseX	var	float	MouseX	Canvas · mouse (touch) x — center 0, right +
 Canvas	MouseX	var	float	MouseX	Canvas · mouse (touch) x — center 0, right +
 Canvas	MouseY	var	float	MouseY	Canvas · mouse (touch) y — center 0, up +
 Canvas	MouseY	var	float	MouseY	Canvas · mouse (touch) y — center 0, up +
+Canvas	MoveX	var	float	MoveX	Canvas · how far the held mouse moved since the last frame (sideways)
+Canvas	MoveY	var	float	MoveY	Canvas · how far the held mouse moved since the last frame (up +)
+Canvas	MouseLocked	var	bit	MouseLocked	Canvas · 1 while the mouse is held
 Canvas	Wheel	var	float	Wheel	Canvas · wheel · touchpad total (one notch up +1)
 Canvas	Wheel	var	float	Wheel	Canvas · wheel · touchpad total (one notch up +1)
 Canvas	TouchCount	var	int	TouchCount	Canvas · fingers on the screen
@@ -509,6 +517,8 @@ soundMaster	setFadein	func	(string.speaker="speaker", int.ms=300)	setFadein("$0"
 soundMaster	setFadeout	func	(string.speaker="speaker", int.ms=300)	setFadeout("$0", 300);	soundMaster · fade on stop
 soundMaster	spk	keyword	speaker	spk.	sou.spk.speaker.belongto("object") — spatial sound
 soundMaster	spk	keyword	speaker	spk.	sou.spk.speaker.belongto("object") — spatial sound
+mozzarella	playNote	func	(string.speaker="speaker", float.note=1, int.octave=4, int.style=1, float.seconds=0.5, float.strength=0.7)	playNote("$0", 1, 4, 1, 0.5, 0.7);	mozzarella · play one note (note 1–7 = C–B · 1.5 = C# · octave 0–8 · instrument 0–14 · seconds · strength 0–1)
+mozzarella	setAsVInst	func	(string.file="file", int.octave=4, float.note=1, int.id=15)	setAsVInst("$0", 4, 1, 15);	mozzarella · register a sound file as an instrument (its octave · note · instrument number 15–999)
 SeongBin	setUpCam	func	()	setUpCam();$0	SeongBin · turn cameras on
 SeongBin	setCam	func	(string.name="name")	setCam("$0");	SeongBin · make a camera (id "cam.name")
 SeongBin	setMainCamas	func	(string.name="name")	setMainCamas("$0");	SeongBin · main camera of the current scene
@@ -631,6 +641,8 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @lib	Magellan	lib			
 @lib	soundMaster	lib			
 @lib	soundMaster	lib			
+@lib	mozzarella	lib			
+@lib	mozzarella	lib			
 @lib	SeongBin	lib			
 @lib	SeongBin	lib			
 @lib	YunMint	lib			
@@ -793,6 +805,10 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · realistic light on / off (default 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · bloom (bright areas glow)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · light shafts (0 = off)
+optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · laser in fog (object id as direction = aim)
+optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · remove a laser
+optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · haze of the air where lasers show · color
+optix	setWaterRay	builtin	(float.strength=1)	setWaterRay($01);	opx · underwater light shafts (camera under water · 0 = off)
 optix	setAO	builtin	(bit.on=true)	setAO(true);	opx · ambient occlusion
 optix	setQuality	builtin	(int.level=2)	setQuality(2);	opx · quality bundle 0 ~ 3 (HDR · shadow · bloom)
 optix	setHDR	builtin	(bit.on=true)	setHDR(true);	opx · 16-bit HDR drawing
@@ -855,6 +871,7 @@ Canvas	setPIPScene	func	(string.scene="scene", matrix.pos=[], matrix.size=[])	se
 Canvas	offPIPScene	func	(string.scene="scene")	offPIPScene("$0scene");	Canvas · turn a scene box off
 @run	belongObj	keyword	(string.id="id")	belongObj("$0") 	bind only this run to an object — runs each time that object is created · "&" inside = the object
 @run	isCloned	keyword		isCloned 	runs only in clones made with cloneObj
+@run	loadedAtStart	keyword		loadedAtStart 	a run called with name(); — also from files that are not set up
 @run	belongClass	keyword	(string.id="id", …)	belongClass("$0") 	part of a class — started with jaw.runClass · hookClass
 @run	call	keyword	name	call 	name the run (for breakRun · freezeRun · runState)
 @run	setCore	keyword	(int.n)	setCore($0) 	run on core n

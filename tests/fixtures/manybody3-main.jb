@@ -1,0 +1,46 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use jook call jook;
+// 3D 몸이 많을 때 (가까운 짝만 골라 계산): 붙박이 상자 땅 위로 떨어진 상자 · 공이 모두 땅 위에 멈춰야 함
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 20, 34], [0, 0, 0]);
+    jook.setGravity(0);
+    var int call i = 0;
+    loop [i < 400]{
+        var float call gx = (i % 20) * 1.5 - 14;
+        var float call gz = floor(i / 20) * 1.5 - 14;
+        oje.setCube([gx, i % 3 * 0.05, gz], [1.5, 1, 1.5], "g" + i, "#6a8a5a");
+        jook.setBox([gx, i % 3 * 0.05, gz], [1.5, 1, 1.5], "g" + i, 0, false);
+        jook.setAnchor("g" + i, true);
+        i++;
+    }
+    i = 0;
+    loop [i < 200]{
+        var float call x = (i % 15) * 1.8 - 12;
+        var float call z = floor(i / 15) * 1.8 - 12;
+        if [i % 2 == 0]{
+            oje.setCube([x, 2 + i % 4, z], [0.8, 0.8, 0.8], "b" + i, "#cc7744");
+            jook.setBox([x, 2 + i % 4, z], [0.8, 0.8, 0.8], "b" + i, 0, true);
+        }
+        else{
+            oje.setSphere([x, 2 + i % 4, z], [0.8, 0.8, 0.8], "b" + i, "#44aacc");
+            jook.setBall([x, 2 + i % 4, z], 0.4, "b" + i, 0, true);
+        }
+        i++;
+    }
+    oje.waitF(3);
+    jook.setGravity(1);
+    jaw.wait(3000);
+    var int call ok = 0;
+    i = 0;
+    loop [i < 200]{
+        var float call y = 0;
+        oje.getVar("b" + i, "position[1, 2]") as y;
+        if [y > 0.8 && y < 1.2]{ ok++; }
+        i++;
+    }
+    print("MANY3D " + ok);
+    jaw.terminate();
+}

@@ -1,0 +1,46 @@
+// mozzarella — soundMaster 的内置子库 · 乐器 (只读参考文档)
+// 无需声音文件，直接演奏音符。从属于 soundMaster: 同一个文件中必须有 Use DisPlayer (或 obJector) · Magellan · soundMaster。
+//
+// ── 使用 ───────────────────────────────
+//   Use DisPlayer call dis;
+//   Use Magellan call mag;
+//   Use soundMaster call sou;
+//   Use mozzarella call moz;
+//
+// ── 演奏音符 ──
+//   moz.playNote("扬声器", 音, 八度, 乐器, 秒, 力度);   在扬声器上演奏一个音 — 不等它结束
+//     · 音       1 do · 2 re · 3 mi · 4 fa · 5 sol · 6 la · 7 si   ·   黑键: 1.5 do# · 2.5 re# · 4.5 fa# · 5.5 sol# · 6.5 la# (没有 3.5 · 7.5)
+//     · 八度     0 ~ 8 — 4 = 钢琴中央 (音 6 · 八度 4 = 440 Hz) · 5 = 高一个八度
+//     · 秒       按住的时间 (0.5 = 半秒 · 最长 600) — 钢琴 · 吉他 · 马林巴 · 八音盒会提前自然消失
+//     · 力度     0 ~ 1 — 0.3 轻 · 0.7 普通 (省略时为 0.7) · 1 重 — 不只改变音量，也改变音色: 越重越明亮，越轻越柔和
+//
+// ── 乐器编号 ──
+//   0 8 位电子音 · 1 钢琴 · 2 电钢琴 · 3 风琴 · 4 木吉他 · 5 电吉他 · 6 贝斯 · 7 小提琴
+//   8 大提琴 · 9 长笛 · 10 单簧管 · 11 萨克斯 · 12 小号 · 13 马林巴 · 14 八音盒
+//
+// ── 把自己的声音当乐器 ──
+//   moz.setAsVInst("文件", 八度, 音, 编号);   把声音文件注册为乐器 — 八度和音 = 该文件录制时的音高 · 之后在 moz.playNote 的乐器处填这个编号
+//     · 文件     项目内的 .wav · .mp3 · .ogg 路径，或 mag.importFile 起的名字
+//     · 编号     15 ~ 999 (0 ~ 14 为内置乐器) · 同一编号再注册其他音高的文件时，使用最接近所奏音的那个 (音高移动越多越不自然，最好每个八度一个)
+//     · 文件结束音也结束 · 音越高结束越快
+//     · 例) moz.setAsVInst("assets/bell.wav", 5, 1, 20);   moz.playNote("band", 3, 5, 20, 1);
+//
+// ── 用法 ──
+//   · 和弦 = 连续调用 · 旋律 = 中间加 wait(毫秒);
+//   · 扬声器的音量 · 淡入淡出 · 空间音效照常生效: sou.setVol · sou.setFadeout · sou.spk.扬声器.belongto · 停止 = sou.break("扬声器");
+//   · 最多同时 64 个音 — 超过时最早的音先消失 · JawBreaker Lite 中没有
+//
+// ── 示例 ──
+//   run{
+//       dis.setDisplay();
+//       sou.setSpeaker("band");
+//       moz.playNote("band", 1, 4, 1, 1.5);     // 和弦 do mi sol (钢琴)
+//       moz.playNote("band", 3, 4, 1, 1.5);
+//       moz.playNote("band", 5, 4, 1, 1.5);
+//       jaw.wait(1500);
+//       moz.playNote("band", 1, 4, 11, 0.45);   // 用萨克斯演奏 do re mi
+//       jaw.wait(500);
+//       moz.playNote("band", 2, 4, 11, 0.45);
+//       jaw.wait(500);
+//       moz.playNote("band", 3, 4, 11, 0.9);
+//   }

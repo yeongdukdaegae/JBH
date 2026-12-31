@@ -7,7 +7,12 @@
 #define RTLD_GLOBAL 4
 #define RTLD_NOLOAD 8
 #define RTLD_DEFAULT ((void *)0)
-static inline void *jbc_dl(const void *a) { (void)a; return (void *)0; }
+
+static inline void *jbc_dl(const void *a) {
+    (void)a;
+    return (void *)0;
+}
+
 #define dlopen(n, f) (jbc_dl(n))
 #define dlsym(h, n) (jbc_dl(n))
 #define dlclose(h) ((void)(h), 0)

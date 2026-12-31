@@ -30,6 +30,8 @@
 | `arcade/` | 아케이드 물리 공 굴리기 — `jook.setArcadePhysics()` (부력 · 바람 · 파열처럼 몸을 미는 계산을 끔 → 코드로 준 그대로 움직임) · 누르는 동안만 굴러가는 조작 · 동전 8 개 모으기 · 움직이는 발판 (setAnchorObj) · 오가는 빨간 상자 (닿으면 처음 자리로 · `collidedObjId`) · 발밑 접점 (`collidedPointY`) 일 때만 뛰기 — ←↑→↓ 굴리기 · Space 뛰기 · R 다시 · 휴대폰은 아래 버튼 | `▶` · `jdh run examples/arcade` · HTML · APK 로 내보내도 됨 |
 | `fingers/` | KefRame 손가락 시뮬레이터 — 휴대폰 OK (아래 버튼 · 가로 / 세로) · 손바닥 + 다섯 손가락 (마디마다 파트 · 마디 사이는 뼈 `kef.setBone`) · 손가락을 누르면 접기 / 펴기 (도중에 누르면 그 자리에서 바로 거꾸로) · 손바닥 = 주먹 / 펴기 · 키 1 ~ 5 · A · O · 엄지는 검지에 따라 다르게 접힘 (검지가 펴져 있으면 손바닥 위로 납작하게 · 접혀 있으면 접힌 검지 위를 감쌈 · 포즈 사이를 `kef.loadPose` 로 이어 줌) | `▶` · `jdh run examples/fingers` · HTML · APK 로 내보내도 됨 |
 | `train/` | 고가철도 기차 — 6 km 를 달리며 여섯 군계 (사막 · 초원 땅 위 · 호수 다리 · 숲 짧은 터널 · 산비탈 굽잇길 · 설원) 를 지나감 · 카메라는 기차 뒤에서 따라감 (끌기 = 돌려 보기 · 휠 / 두 손가락 = 확대 · `lib/pinchzoom.jbl`) · 배경 음악 `music.mp3` · 왼쪽 위 FPS · 지형 6 조각 (`terrain/` 높이 + 스플랫) · `glm.setGL()` | `▶` · `jdh run examples/train` |
+| `fps/` | 온라인 총싸움 (1인칭 시점 `can.lockMouse` · 소총 · 산탄총) — 방 만들기 (일련번호) · 참가 · 혼자 연습 (봇) · 방장이 판정하고 모두에게 상태를 보냄 (`Locmitt`) · 점수판 · `glm.setGL()` | `▶` · `jdh run examples/fps` · HTML · APK 는 같은 네트워크의 방에 참가 |
+| `mozzarella/` | 모짜렐라 밴드 — 악기 15 가지를 골라 건반으로 치고 (마우스 · 터치 · 키보드), 악기를 바꿔 가며 연주하는 「환희의 송가」를 들음 · 소리 파일 없음 (`mozzarella`) | `▶` · `jdh run examples/mozzarella` · HTML · APK |
 
 - 조작: 끌기 = 돌리기 · ↑ ↓ = 가까이 / 멀리 · 1 앞 · 3 오른쪽 · 7 위 (블렌더 숫자 패드처럼) · R = 처음대로.
 - 다른 물체도 됩니다: `main.jb` 의 꼭짓점 `v` · 면 `f` (밖에서 볼 때 시계 반대 방향) · 색 `c` 만 바꾸면 `orb.draw` 가 그립니다.

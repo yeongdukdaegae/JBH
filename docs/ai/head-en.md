@@ -81,7 +81,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 3. **Using the screen before opening it.** Order: `setDisplay();` → `setResol(720);` (optional) → `setupObject();` → make objects.
 4. **No `waitF(1)` in a frame loop.** A drawing loop must be `loop{ … dis.waitF(1); }` or the screen freezes.
 5. **`Use` of a sub-library alone.** A sub-library needs its parent in the same file:
-   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
+   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `mozzarella` → `soundMaster` / `SeongBin` → `Canvas` /
    `jook` · `YunMint` → `obJector` / `Fluwery` · `Terra` → `obJector` and `jook` / `wakppuBall` · `SteamFunk` · `optix` → `DisPlayer` or `obJector` / `KefRame` → `wakppuBall`.
 6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `can.setPIPScene` (0.10.4).
 7. **3D sizes given as radius.** `oje.setSphere([x, y, z], [diameter x, diameter y, diameter z], "id", colour)` takes a **diameter matrix**, `jook.setBall([x, y, z], radius, "id", bounce, gravity)` takes a **radius number**. Follow the argument order in the appendix for every command.
@@ -95,7 +95,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 15. **Coordinates.** 2D: (0, 0) is the middle of the screen, right and **up** are positive, and with `setResol(n)` the short side is n units. 3D: y is up.
 16. **Experimental features.** Commands the patch notes mark "(experimental)" pass the check only with experimental features turned on in Dev. settings.
 17. **JawBreaker Lite** (the web version) has no servers (`Zerver`), `Locmitt`, user libraries (`.jbx`), Python or C. `glm.setGL` is ignored there.
-18. **GPU effects without GPU drawing.** `opx.setQuality`, `opx.setMaterial`, `opx.setShadow`, `opx.setGodRay`, `oje.setFocus`, `oje.setMotionBlur` and `oje.setShader` only show with `Use GLManager call glm;` and `glm.setGL();` in the project.
+18. **GPU effects without GPU drawing.** `opx.setQuality`, `opx.setMaterial`, `opx.setShadow`, `opx.setGodRay`, `opx.setWaterRay`, `oje.setFocus`, `oje.setMotionBlur` and `oje.setShader` only show with `Use GLManager call glm;` and `glm.setGL();` in the project.
 19. **Light from below.** `oje.setLight([x, y, z], strength)` is the direction the light **comes from**. Keep y positive.
 20. **Guessed motion and bone names.** `"Run"`, `"Head"`, `"Hand_R"` are names inside the model file, not built-in words. Ask the person for the names, or use a wrong one once: the error lists every motion (or bone) in the file.
 21. **Restarting a motion every frame.** Call `oje.playModelAnim` only when the motion changes, not on every pass of the loop.
@@ -172,6 +172,7 @@ run{
 | Canvas | `Use Canvas call can;` | mouse, touch, buttons, scenes | DisPlayer / obJector |
 | Magellan | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer / obJector |
 | soundMaster | `Use soundMaster call sou;` | speakers, sound effects, spatial sound | Magellan |
+| mozzarella | `Use mozzarella call moz;` | instrument notes (no sound files) | soundMaster |
 | SeongBin | `Use SeongBin call seo;` | 2D camera | Canvas |
 | YunMint | `Use YunMint call yun;` | 3D camera | obJector |
 | jook | `Use jook call jook;` | 3D physics | obJector |
@@ -191,6 +192,7 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.13**: a run called like a function `run call hit loadedAtStart { … }` — its file is loaded at program start even without `jaw.setup` · call `hit();` or `jaw.runLoaded("hit");` from any file · waits until it ends · no parameters or return value (use `var public`) · the name is unique in the project · laser in fog `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (an object id as the direction = aim · bends in glass (setRealTransp) · rainbow · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · wide laser light `opx.setLaser(…, width, [horizontal, vertical]);` (degrees) · underwater shafts `opx.setWaterRay(1);` (camera under water · GPU drawing · HTML) · sliders `can.setSlider([x, y], [w, h], "id", min, max, value, "#4aa3ff");` read `can.slider.id.value` · `held` · `done` · your own sound as an instrument `moz.setAsVInst("file", octave, note, number);` (number 15–999, octave · note = recorded pitch)
 - **0.10.12**: values of the second to fourth gamepad `jaw.pad2.LX` · `jaw.pad3.on` … · rumble on the second pad `jaw.padRumble(0.6, 2) for 200;` · console builds `jdh build deck` (Steam Deck) · `jdh build switch` (Switch homebrew) · `jdh build port --console switch|xbox|ps` (source bundle for an official port)
 - **0.10.12**: gamepads — `jaw.isPadInput("a")` (second pad `jaw.isPadInput("a", 2)`) · sticks `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 to 1 · up and right are +) · triggers `jaw.pad.LT` · `RT` (0 to 1) · plugged in `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · only the button names `a b x y lb rb lt rt up down left right start back ls rs` · keep keyboard input too, not everyone has a pad.
 - **0.10.12**: `jdh build aab` makes the `.aab` for Google Play (same options as `jdh build apk`) · Android apps target API 36

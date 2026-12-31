@@ -1,0 +1,20 @@
+# C 소스 모양 — 한 줄에 한 문장 · 폭 120 (clang-format 18: clang-format -i 파일)
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: true
+IndentCaseLabels: true
+AlignEscapedNewlines: DontAlign
+AlignTrailingComments:
+  Kind: Never
+SpacesBeforeTrailingComments: 3
+SeparateDefinitionBlocks: Always
+SortIncludes: Never
+ReflowComments: false
+MaxEmptyLinesToKeep: 1
+BreakStringLiterals: false
+PenaltyReturnTypeOnItsOwnLine: 1000

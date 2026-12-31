@@ -1,0 +1,46 @@
+// mozzarella — soundMaster 的內建子函式庫 · 樂器 (唯讀參考文件)
+// 不需聲音檔，直接演奏音符。從屬於 soundMaster: 同一個檔案中必須有 Use DisPlayer (或 obJector) · Magellan · soundMaster。
+//
+// ── 使用 ───────────────────────────────
+//   Use DisPlayer call dis;
+//   Use Magellan call mag;
+//   Use soundMaster call sou;
+//   Use mozzarella call moz;
+//
+// ── 演奏音符 ──
+//   moz.playNote("揚聲器", 音, 八度, 樂器, 秒, 力度);   在揚聲器上演奏一個音 — 不等它結束
+//     · 音       1 do · 2 re · 3 mi · 4 fa · 5 sol · 6 la · 7 si   ·   黑鍵: 1.5 do# · 2.5 re# · 4.5 fa# · 5.5 sol# · 6.5 la# (沒有 3.5 · 7.5)
+//     · 八度     0 ~ 8 — 4 = 鋼琴中央 (音 6 · 八度 4 = 440 Hz) · 5 = 高一個八度
+//     · 秒       按住的時間 (0.5 = 半秒 · 最長 600) — 鋼琴 · 吉他 · 馬林巴 · 音樂盒會提前自然消失
+//     · 力度     0 ~ 1 — 0.3 輕 · 0.7 普通 (省略時為 0.7) · 1 重 — 不只改變音量，也改變音色: 越重越明亮，越輕越柔和
+//
+// ── 樂器編號 ──
+//   0 8 位元電子音 · 1 鋼琴 · 2 電鋼琴 · 3 風琴 · 4 木吉他 · 5 電吉他 · 6 貝斯 · 7 小提琴
+//   8 大提琴 · 9 長笛 · 10 單簧管 · 11 薩克斯風 · 12 小號 · 13 馬林巴 · 14 音樂盒
+//
+// ── 把自己的聲音當樂器 ──
+//   moz.setAsVInst("檔案", 八度, 音, 編號);   把聲音檔註冊為樂器 — 八度和音 = 該檔錄製時的音高 · 之後在 moz.playNote 的樂器處填這個編號
+//     · 檔案     專案內的 .wav · .mp3 · .ogg 路徑，或 mag.importFile 取的名稱
+//     · 編號     15 ~ 999 (0 ~ 14 為內建樂器) · 同一編號再註冊其他音高的檔案時，使用最接近所奏音的那個 (音高移動越多越不自然，最好每個八度一個)
+//     · 檔案結束音也結束 · 音越高結束越快
+//     · 例) moz.setAsVInst("assets/bell.wav", 5, 1, 20);   moz.playNote("band", 3, 5, 20, 1);
+//
+// ── 用法 ──
+//   · 和弦 = 連續呼叫 · 旋律 = 中間加 wait(毫秒);
+//   · 揚聲器的音量 · 淡入淡出 · 空間音效照常生效: sou.setVol · sou.setFadeout · sou.spk.揚聲器.belongto · 停止 = sou.break("揚聲器");
+//   · 最多同時 64 個音 — 超過時最早的音先消失 · JawBreaker Lite 中沒有
+//
+// ── 範例 ──
+//   run{
+//       dis.setDisplay();
+//       sou.setSpeaker("band");
+//       moz.playNote("band", 1, 4, 1, 1.5);     // 和弦 do mi sol (鋼琴)
+//       moz.playNote("band", 3, 4, 1, 1.5);
+//       moz.playNote("band", 5, 4, 1, 1.5);
+//       jaw.wait(1500);
+//       moz.playNote("band", 1, 4, 11, 0.45);   // 用薩克斯風演奏 do re mi
+//       jaw.wait(500);
+//       moz.playNote("band", 2, 4, 11, 0.45);
+//       jaw.wait(500);
+//       moz.playNote("band", 3, 4, 11, 0.9);
+//   }

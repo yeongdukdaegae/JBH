@@ -141,8 +141,8 @@ if __name__=='__main__':
             f,c=proc(l.split('\t')); tot+=c; out.append('\t'.join(f))
         if len(sys.argv)>1: open(p,'w',encoding='utf-8').write('\n'.join(out))
     if len(sys.argv)>1:
-        import json,acsig
-        h=ROOT+'/lite/src/jb.html'; t=open(h,encoding='utf-8').read()
+        import glob,json,acsig
+        h=glob.glob(ROOT+'/lite/src/js/*_tsig_data.js')[0]; t=open(h,encoding='utf-8').read()
         line='const AC_TSIG='+json.dumps(acsig.lite_json(),ensure_ascii=False,separators=(',',':'))+';   // tools/acsig.py · acex.py 가 씀 — 자동완성 서명 (형식.이름=예시)'
         t=re.sub(r'const AC_TSIG=.*\n',lambda m:line+'\n',t,count=1); open(h,'w',encoding='utf-8').write(t)
     print('changed',tot,'skipped (type mismatch)',sorted(set(BAD)))

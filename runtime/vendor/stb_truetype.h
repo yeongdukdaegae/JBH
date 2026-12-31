@@ -734,6 +734,7 @@ struct stbtt_fontinfo
    stbtt__buf fdselect;               // map from glyph to fontdict
 };
 
+STBTT_DEF void stbtt_guard(const void *data, size_t size);   // JBH: call before stbtt_InitFont — reads outside registered bytes give 0 · size 0 = before freeing
 STBTT_DEF int stbtt_InitFont(stbtt_fontinfo *info, const unsigned char *data, int offset);
 // Given an offset into the file that defines a font, this function builds
 // the necessary cached info for the rest of the system. You must allocate
@@ -1299,16 +1300,31 @@ static stbtt__buf stbtt__cff_index_get(stbtt__buf b, int i)
 // on platforms that don't allow misaligned reads, if we want to allow
 // truetype fonts that aren't padded to alignment, define ALLOW_UNALIGNED_TRUETYPE
 
-#define ttBYTE(p)     (* (stbtt_uint8 *) (p))
-#define ttCHAR(p)     (* (stbtt_int8 *) (p))
+/* JBH: the original does no range checks on offsets in the file. Every read below goes through the registered
+ * font bytes (stbtt_guard); a read outside of them gives 0. */
+#define STBTT_NGUARD 256
+static struct { const stbtt_uint8 *lo, *hi; } stbtt__gd[STBTT_NGUARD]; static int stbtt__gdn, stbtt__gdl;
+STBTT_DEF void stbtt_guard(const void *p, size_t n) { int i, k = stbtt__gdn < STBTT_NGUARD ? stbtt__gdn : STBTT_NGUARD;
+   for (i = 0; i < k; ++i) if (stbtt__gd[i].lo == (const stbtt_uint8 *) p) { stbtt__gd[i].hi = (const stbtt_uint8 *) p + n; return; }
+   if (!n) return;
+   i = stbtt__gdn % STBTT_NGUARD; stbtt__gd[i].hi = stbtt__gd[i].lo = (const stbtt_uint8 *) p; stbtt__gd[i].hi += n; ++stbtt__gdn; }
+static size_t stbtt__room(const stbtt_uint8 *p) {   /* bytes from p to the end of the font it belongs to */
+   int i = stbtt__gdl, k = stbtt__gdn < STBTT_NGUARD ? stbtt__gdn : STBTT_NGUARD;
+   if (i < k && p >= stbtt__gd[i].lo && p < stbtt__gd[i].hi) return (size_t)(stbtt__gd[i].hi - p);
+   for (i = 0; i < k; ++i) if (p >= stbtt__gd[i].lo && p < stbtt__gd[i].hi) { stbtt__gdl = i; return (size_t)(stbtt__gd[i].hi - p); }
+   return 0; }
+static const stbtt_uint8 stbtt__zero[4] = {0,0,0,0};
+#define stbtt__at(p,n) (stbtt__room((const stbtt_uint8 *)(p)) >= (n) ? (const stbtt_uint8 *)(p) : stbtt__zero)
+#define ttBYTE(p)     (*stbtt__at(p,1))
+#define ttCHAR(p)     ((stbtt_int8) *stbtt__at(p,1))
 #define ttFixed(p)    ttLONG(p)
 
-static stbtt_uint16 ttUSHORT(stbtt_uint8 *p) { return p[0]*256 + p[1]; }
-static stbtt_int16 ttSHORT(stbtt_uint8 *p)   { return p[0]*256 + p[1]; }
-static stbtt_uint32 ttULONG(stbtt_uint8 *p)  { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
-static stbtt_int32 ttLONG(stbtt_uint8 *p)    { return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
+static stbtt_uint16 ttUSHORT(const stbtt_uint8 *p) { p = stbtt__at(p,2); return p[0]*256 + p[1]; }
+static stbtt_int16 ttSHORT(const stbtt_uint8 *p)   { p = stbtt__at(p,2); return p[0]*256 + p[1]; }
+static stbtt_uint32 ttULONG(const stbtt_uint8 *p)  { p = stbtt__at(p,4); return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
+static stbtt_int32 ttLONG(const stbtt_uint8 *p)    { p = stbtt__at(p,4); return (p[0]<<24) + (p[1]<<16) + (p[2]<<8) + p[3]; }
 
-#define stbtt_tag4(p,c0,c1,c2,c3) ((p)[0] == (c0) && (p)[1] == (c1) && (p)[2] == (c2) && (p)[3] == (c3))
+#define stbtt_tag4(p,c0,c1,c2,c3) (stbtt__room(p) >= 4 && (p)[0] == (c0) && (p)[1] == (c1) && (p)[2] == (c2) && (p)[3] == (c3))
 #define stbtt_tag(p,str)           stbtt_tag4(p,str[0],str[1],str[2],str[3])
 
 static int stbtt__isfont(stbtt_uint8 *font)
@@ -1439,7 +1455,7 @@ static int stbtt_InitFont_internal(stbtt_fontinfo *info, unsigned char *data, in
       info->fdselect = stbtt__new_buf(NULL, 0);
 
       // @TODO this should use size from table (not 512MB)
-      info->cff = stbtt__new_buf(data+cff, 512*1024*1024);
+      info->cff = stbtt__new_buf(data+cff, stbtt__room(data+cff) < 512*1024*1024 ? stbtt__room(data+cff) : 512*1024*1024);
       b = info->cff;
 
       // read the header
@@ -1761,9 +1777,9 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
 
       for (i=0; i < n; ++i) {
          if (flagcount == 0) {
-            flags = *points++;
+            flags = ttBYTE(points); ++points;
             if (flags & 8)
-               flagcount = *points++;
+               { flagcount = ttBYTE(points); ++points; }
          } else
             --flagcount;
          vertices[off+i].type = flags;
@@ -1774,11 +1790,11 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
       for (i=0; i < n; ++i) {
          flags = vertices[off+i].type;
          if (flags & 2) {
-            stbtt_int16 dx = *points++;
+            stbtt_int16 dx = ttBYTE(points); ++points;
             x += (flags & 16) ? dx : -dx; // ???
          } else {
             if (!(flags & 16)) {
-               x = x + (stbtt_int16) (points[0]*256 + points[1]);
+               x = x + (stbtt_int16) ttUSHORT(points);
                points += 2;
             }
          }
@@ -1790,11 +1806,11 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
       for (i=0; i < n; ++i) {
          flags = vertices[off+i].type;
          if (flags & 4) {
-            stbtt_int16 dy = *points++;
+            stbtt_int16 dy = ttBYTE(points); ++points;
             y += (flags & 32) ? dy : -dy; // ???
          } else {
             if (!(flags & 32)) {
-               y = y + (stbtt_int16) (points[0]*256 + points[1]);
+               y = y + (stbtt_int16) ttUSHORT(points);
                points += 2;
             }
          }
@@ -1810,11 +1826,12 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
          y     = (stbtt_int16) vertices[off+i].y;
 
          if (next_move == i) {
+            if (j >= numberOfContours) break;   /* JBH: more starts than contours would overrun the array */
             if (i != 0)
                num_vertices = stbtt__close_shape(vertices, num_vertices, was_off, start_off, sx,sy,scx,scy,cx,cy);
 
             // now start the new one... avoid looking ahead if we're at the end of a contour
-            start_off = !(flags & 1) && i < ttUSHORT(endPtsOfContours+j*2);
+            start_off = !(flags & 1) && i < ttUSHORT(endPtsOfContours+j*2) && i + 1 < n;
             if (start_off) {
                // if we start off with an off-curve point, then when we need to find a point on the curve
                // where we can start, and we need to save some state for when we wraparound.
@@ -1914,7 +1931,10 @@ static int stbtt__GetGlyphShapeTT(const stbtt_fontinfo *info, int glyph_index, s
          }
 
          // Get indexed glyph.
-         comp_num_verts = stbtt_GetGlyphShape(info, gidx, &comp_verts);
+         {  /* JBH: a glyph that contains itself, or doubles at every level, must end */
+            static int depth, parts; if (!depth) parts = 0;
+            if (depth >= 8 || ++parts > 2000 || num_vertices > 1000000) break;
+            ++depth; comp_num_verts = stbtt_GetGlyphShape(info, gidx, &comp_verts); --depth; }
          if (comp_num_verts > 0) {
             // Transform vertices: v' = M·v + t. No double-scaling.
             for (i = 0; i < comp_num_verts; ++i) {
