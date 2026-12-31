@@ -1,6 +1,6 @@
 ---
 title: JawBreaker Manual
-kicker: Manual · JawBreaker 0.10.9
+kicker: Manual · JawBreaker 0.10.13
 lede: How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.
 ---
 
@@ -10,24 +10,24 @@ JawBreaker Dev. is the editor. It comes with `jdh`, the command-line tool that r
 
 | System | File | Notes |
 |---|---|---|
-| Windows | `JDH-Setup-0.10.9.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
+| Windows | `JDH-Setup-0.10.13.exe` | Installer. Adds JawBreaker Dev. to the Start menu and the desktop. |
 | macOS | `JDH-mac.dmg` | Universal (Apple silicon and Intel). `JDH-mac.tar.gz` holds the same thing as an archive. |
-| Linux | `jdh_0.10.9_amd64.deb` · `jdh_0.10.9_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
+| Linux | `jdh_0.10.13_amd64.deb` · `jdh_0.10.13_arm64.deb` | Installs Dev. into the desktop menu. The `.tar.gz` archives are there if you don't use `.deb`. |
 
 Open a new terminal after installing, so `jdh` is on the path. `jdh version` prints the version you have.
 
 ### Updates
 
-Dev. looks for a new version when it opens and asks before updating. Only the changed files are downloaded, and each one is checked with SHA-256 before anything is replaced.
+Dev. looks for a new version when it opens and asks before updating. Only the changed files are downloaded, and each one is checked with SHA-256 before anything is replaced. On Windows a progress window shows the download, with a Cancel button that works until files are being replaced (0.10.13).
 
 - From the terminal: `jdh update`. Add `--yes` to skip the question.
-- If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.
-- To skip small patches (0.10.8 → 0.10.9) and only take 0.x updates, turn on "Only major updates" in Settings.
+- If an install breaks: `jdh update --repair` checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins once the repair has succeeded.
+- To skip small patches (0.10.12 → 0.10.13) and only take 0.x updates, turn on "Only major updates" in Settings.
 - To turn the check off completely, set the environment variable `JDH_NO_UPDATE=1`.
 
 ### JawBreaker Lite
 
-Lite is the same language in a single HTML file that runs in the browser. Nothing to install. It is updated separately from Dev., and a few things are missing: servers (`Zerver`), `Locmitt`, user libraries (`.jbx`), and the Python and C sub-languages. `glm.setGL()` is ignored there. Lite releases are tagged `lite-v…` on the releases page.
+Lite is the same language in a single HTML file that runs in the browser. Nothing to install. It is updated separately from Dev., and a few things are missing: servers (`Zerver`), `Locmitt`, user libraries (`.jbx`), `optix`, `Terra`, `KefRame`, `mozzarella`, and the Python and C sub-languages. `glm.setGL()` is ignored there. Lite releases are tagged `lite-v…` on the releases page.
 
 ## JawBreaker Dev.
 
@@ -54,7 +54,7 @@ Shortcuts you will use a lot: Ctrl+S save all files, Alt+S save only this one (0
 
 - **Autocomplete** offers every built-in command as you type, with the parameter names and types (`float.posX`, `int.type`).
 - **Built-in reference** opens the manual of each library inside Dev. It is read-only, and it is the same text as the [library reference](reference/) on this site.
-- **Syntax check** runs while you type and again when you save. If a file has a syntax error it is not saved. The log shows the file, line and reason.
+- **Syntax check** runs while you type and again when you save. Since 0.10.10 the file is saved first and checked in the background. The log shows the file, line and reason.
 - **Check** (toolbar) checks the whole project without running it. Same as `jdh check`.
 
 ### Running and debugging
@@ -84,7 +84,7 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 
 ### Plugins
 
-Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9, and the record menu can turn it off), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), Git (changed files, commit, push, pull and branches in a panel), Discord RPC (shows what you are working on in your Discord profile), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Saving with Ctrl+S or Alt+S stops the game running in the Emulator tab; autosave does not. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
 
 Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
 
@@ -192,7 +192,7 @@ score += 10;
 label += "!";       // appends to a string
 ```
 
-There is no `++`.
+`hp++;` and `hp--;` add or take away 1 (0.10.10). They have to stand on their own: `print(hp++);` is an error.
 
 `%` gives the remainder: `7 % 3` is 1. It works on floats too (`7.5 % 2` is 1.5), and dividing by 0 is a run error. It's handy for doing something every so often, for example every 3 seconds at 60 frames per second:
 
@@ -275,6 +275,62 @@ run belongObj("enemy"){ … }         // one copy of this run per object with id
 
 Named runs can be stopped, frozen and revived with `jaw.breakRun`, `jaw.freezeRun` and `jaw.reviveRun`.
 
+**A run you call like a function** (0.10.13). With `loadedAtStart` the file is loaded when the program starts, even without `jaw.setup`, and the run waits until someone calls it:
+
+```jb
+// effects.jb
+var public int call shakes;
+
+run call hit loadedAtStart {
+    shakes++;
+    print("hit");
+}
+```
+
+Any other file can now write `hit();` or `jaw.runLoaded("hit");`. The caller waits until the run ends. It takes no arguments and returns nothing, so pass values through `var public`. The name must be the only one in the project.
+
+### Clones (0.10.10)
+
+`dis.cloneObj("coin", "coin.%count%");` copies an object and numbers the copies: `coin.1`, `coin.2` and so on. Leave out the second value and you get the same names (0.10.12). `run belongObj("coin") isCloned { … }` runs once for every clone and never for the original. Inside it, `obj.Xpos` and the id `"&"` mean that clone.
+
+```jb
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use mozzarella call moz;
+
+run{
+    int i = 0;
+    dis.setDisplay();
+    dis.setResol(720);
+    dis.setupObject();
+    dis.setDisplayColor("#1e2230");
+    sou.setSpeaker("band");
+    dis.setObject([0, 0], "coin", [60, 60], "#ffd34a");
+    loop [for (5)]{
+        i++;
+        dis.cloneObj("coin", "coin.%count%");
+        moz.playNote("band", i, 5, 14, 0.4, 0.8);
+        wait(200);
+    }
+    loop{
+        dis.waitF(1);
+    }
+}
+
+run belongObj("coin") isCloned {
+    float speed = 3 + random(1, 5);
+    loop{
+        obj.Xpos += speed;
+        if [abs(obj.Xpos) > 500]{ speed = 0 - speed; }
+        dis.waitF(1);
+    }
+}
+```
+
+A clone's `var private` variables start with the value the original had at that moment and change on their own afterwards.
+
 ### Classes (new in 0.10.4)
 
 A class is a bundle of runs with no position or shape. It isn't tied to a scene.
@@ -329,9 +385,10 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [DisPlayer](reference/DisPlayer.html) | `Use DisPlayer call dis;` | 2D screen, objects, text, movement | |
 | [obJector](reference/obJector.html) | `Use obJector call oje;` | 3D screen, shapes, models, light, camera | |
 | [colliders](reference/colliders.html) | `Use colliders call col;` | 2D physics and collisions | DisPlayer |
-| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, input boxes, scenes | DisPlayer or obJector |
+| [Canvas](reference/Canvas.html) | `Use Canvas call can;` | mouse, touch, buttons, sliders, input boxes, video, scenes | DisPlayer or obJector |
 | [Magellan](reference/Magellan.html) | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer or obJector |
 | [soundMaster](reference/soundMaster.html) | `Use soundMaster call sou;` | speakers, sound effects, 3D sound | Magellan |
+| [mozzarella](reference/mozzarella.html) | `Use mozzarella call moz;` | instruments and notes without sound files (0.10.13) | soundMaster |
 | [SeongBin](reference/SeongBin.html) | `Use SeongBin call seo;` | 2D camera | Canvas |
 | [YunMint](reference/YunMint.html) | `Use YunMint call yun;` | 3D camera | obJector |
 | [jook](reference/jook.html) | `Use jook call jook;` | 3D physics | obJector |
@@ -339,7 +396,7 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 | [Fluwery](reference/Fluwery.html) | `Use Fluwery call fl;` | 3D liquids | obJector, jook |
 | [SteamFunk](reference/SteamFunk.html) | `Use SteamFunk call sf;` | gas, smoke, wind | DisPlayer or obJector |
 | [Terra](reference/Terra.html) | `Use Terra call tra;` | terrain, open worlds, seas, lakes, clouds | obJector, jook |
-| [optix](reference/optix.html) | `Use optix call opx;` | lights, shadows, glass, metal | obJector |
+| [optix](reference/optix.html) | `Use optix call opx;` | lights, shadows, materials, glass, metal, lasers | obJector or DisPlayer |
 | [GLManager](reference/GLManager.html) | `Use GLManager call glm;` | draw 3D on the GPU | |
 | [KefRame](reference/KefRame.html) | `Use KefRame call kef;` | keyframes, animation, bones | wakppuBall |
 | [PageJaw](reference/PageJaw.html) | `Use PageJaw call pj;` | scrolling web pages | |
@@ -350,6 +407,83 @@ Each library is loaded with `Use` and an alias of your choice. Some libraries si
 2D (`DisPlayer`) and 3D (`obJector`) don't mix in one scene. Text and objects you make with `oje.setText` and `oje.setObject` in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use `can.setPIPScene` (0.10.4).
 
 The full command list of every library is in the [library reference](reference/).
+
+### Notes and instruments (0.10.13)
+
+`mozzarella` plays notes without sound files. It sits under `soundMaster`, so the `Use` lines for `Magellan` and `soundMaster` have to be there too.
+
+```jb
+sou.setSpeaker("band");
+moz.playNote("band", 1, 4, 1, 1.5);         // speaker, note, octave, instrument, seconds
+moz.playNote("band", 3, 4, 1, 1.5, 0.4);    // the last value is how hard it is played, 0 to 1
+```
+
+Notes 1 to 7 are C to B, and 1.5 is C sharp. Octave 4 is the middle of a piano. There are 15 instruments: 0 is an 8-bit beep, 1 a piano, 4 an acoustic guitar, 7 a violin, 14 a music box, and the full list is on the [mozzarella](reference/mozzarella.html) page. The call doesn't wait, so two in a row make a chord and a `wait` between them makes a melody.
+
+`moz.setAsVInst("bell.wav", 5, 1, 20);` turns your own recording into instrument 20. The two numbers in the middle are the octave and note it was recorded at.
+
+### Gamepads (0.10.12)
+
+`jaw.isPadInput("a")` is 1 while that button is held. The sticks are `jaw.pad.LX`, `LY`, `RX` and `RY` from -1 to 1, the triggers `jaw.pad.LT` and `RT` from 0 to 1, and `jaw.pad.on` tells whether a pad is plugged in. `jaw.padRumble(0.6) for 200;` shakes it. The other pads are `jaw.pad2`, `jaw.pad3`, `jaw.pad4` and `jaw.isPadInput("a", 2)`.
+
+Buttons are `a b x y lb rb lt rt up down left right start back ls rs`, in Xbox positions. It works the same in EXE, HTML and APK. Not everyone has a pad, so add it to the keyboard as the next example does.
+
+### First-person view (0.10.13)
+
+`can.lockMouse(true);` hides the cursor and holds it in the screen. `can.MoveX` and `can.MoveY` tell how far the mouse moved since the last frame. Esc lets it go and a click takes it back. In a browser the player has to click once first.
+
+```jb
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use Canvas call can;
+Use GLManager call glm;
+
+run{
+    float x = 0;
+    float z = 6;
+    float yaw = 0;
+    float pitch = 0;
+    float ax = 0;
+    float az = 0;
+    glm.setGL();
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setDisplayColor("#8fb4d8");
+    oje.setLight([-0.5, 0.9, 0.6], 0.9);
+    oje.setCube([0, -0.1, 0], [40, 0.2, 40], "floor", "#6f8f5a");
+    oje.setCube([0, 1, 0], [1, 2, 1], "pillar", "#e0a040");
+    can.lockMouse(true);
+    loop{
+        yaw += can.MoveX * 0.14;
+        pitch = max(-80, min(80, pitch + can.MoveY * 0.14));
+        ax = jaw.isKeyInput("d") - jaw.isKeyInput("a") + jaw.pad.LX;
+        az = jaw.isKeyInput("w") - jaw.isKeyInput("s") + jaw.pad.LY;
+        x += (cos(yaw) * ax + sin(yaw) * az) * 0.06;
+        z += (sin(yaw) * ax - cos(yaw) * az) * 0.06;
+        oje.setCamera([x, 1.6, z], [x + sin(yaw) * cos(pitch), 1.6 + sin(pitch), z - cos(yaw) * cos(pitch)]);
+        oje.waitF(1);
+    }
+}
+```
+
+`examples/fps` is a whole online shooter built this way.
+
+### Sliders and video
+
+```jb
+can.setSlider([0, -300], [300, 20], "vol", 0, 100, 40, "#4aa3ff");    // 0.10.13
+```
+
+`can.slider.vol.value` is the value, `held` is 1 while it is being dragged, and `done` is 1 once after the player lets go. `can.setSliderStep("vol", 5);` makes it snap.
+
+For video (0.10.10), import the file and place it:
+
+```jb
+mag.importFile("intro.mp4") save as ("intro");
+can.setVideoPlayer([0, 0], [1280, 720], "op", "intro", 0, 0, 255, "off");
+```
+
+The three numbers are the start, the end (0 means to the end) and the volume from 0 to 255. The last value says what happens at the end: `"hold"`, `"off"` or `"loop"`. `oje.setVideoPlayer` puts a video in 3D space or on one face of an object (0.10.11). Use `.mp4` with H.264 and AAC if it has to work everywhere. Linux and macOS need ffmpeg installed.
 
 ### High-quality 3D (new in 0.10.7)
 
@@ -409,6 +543,21 @@ Screen effects came in 0.10.9 and also need GPU drawing:
 - `oje.setFocus("hero", 1)` keeps that object sharp and blurs what is nearer or farther. A number instead of the id is a distance from the camera.
 - `oje.setMotionBlur(0.5)` smears the camera and moving objects along their path.
 - `opx.setGodRay(1)` makes sunlight visible in the air, through windows and trees.
+
+### Lasers and light in water (0.10.13)
+
+```jb
+opx.setAirFog(1, "#ffffff");
+opx.setLaser("beam", [-4, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);
+```
+
+A laser shows where the air is hazy. It bends in glass (`opx.setRealTransp` with `opx.setObjRefract`), and white light splits into a rainbow in a prism. Put an object id in place of the direction to keep aiming at it. One more value, `[40, 0]`, spreads it into a fan, and `[30, 30]` makes a cone like a flashlight. `opx.offLaser("beam");` removes it. See `examples/laser`.
+
+`opx.setWaterRay(1);` shows shafts of sunlight while the camera is inside a sea or lake. See `examples/undersea`. Both look best with `glm.setGL();`.
+
+### Light in 2D (0.10.10)
+
+`optix` also works with `DisPlayer`: `opx.setLight([x, y], strength, "#color");`, `opx.setSpark`, `opx.setObjGlow`, `opx.setObjBlend`, `opx.setBloom` and `opx.clearLights`. The other `opx` commands are accepted in 2D and do nothing. `opx.setObjAfI("id", true, 0.6, 0.4, 40);` leaves faint copies behind a moving object, in 2D and 3D.
 
 ### Characters with bones
 
@@ -482,11 +631,13 @@ if [jaw.hasInputPermit]{
 
 ## Shipping
 
-The same project builds three ways. In Dev. they are in the project menu.
+The same project builds for Windows, the browser, Android and consoles. In Dev. it is all in the project menu.
 
 ### EXE (Windows)
 
 "Convert to EXE" asks whether the EXE should also open a debug console that shows `print` output and errors. Pick yes while testing and no for release.
+
+Error messages of built programs show file names as `***` (0.10.13), in HTML and APK too. Put `hide_directory = 0` in `project.jbs` to see the real names.
 
 ### HTML
 
@@ -504,6 +655,16 @@ For Google Play, build an AAB (`jdh build aab`, same options as `jdh build apk`)
 
 Apps target Android 16 (API 36). On phones with a notch, the game is drawn beside the notch, not under it.
 
+### Consoles (0.10.12)
+
+| Command | What you get |
+|---|---|
+| `jdh build deck` | a zip for the Steam Deck that starts in full screen |
+| `jdh build switch` | Nintendo Switch homebrew (`.nro`). Needs devkitPro, runs on modified consoles only and can't be sold |
+| `jdh build port --console switch` | a source bundle for an official port, also for `xbox` and `ps`. You compile it with the SDK you get after the console maker approves you |
+
+"Convert for consoles" in the Dev. menu does the same.
+
 ## Command line (jdh)
 
 ```
@@ -520,6 +681,9 @@ jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pk
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
 jdh build aab  [project] [same options as build apk]    # the file for Google Play
+jdh build deck   [project] [-o file.zip]
+jdh build switch [project] [-o file.nro]
+jdh build port   [project] [--console switch|xbox|ps] [-o file.zip]
 jdh apk-key [path | export <file> | import <file>]
 jdh open [folder|file]
 jdh update [--yes] [--repair]
@@ -546,6 +710,36 @@ jdh lib add Hello-0.1.0.jbx <project>
 A `lore.md` in the library folder becomes its manual. Dev. shows it when you open the `.jbx`.
 
 Engine features need a permission in `jdl.json`: `draw`, `objects.read`, `objects.write`, `files.read`, `files.write` (0.10.5), `store` (0.10.5, the same storage as `Store`), `network` or `server`. More on the [Extensions](../extensions/) page.
+
+## What's new in 0.10.13
+
+- **Runs you can call.** `run call hit loadedAtStart { … }`. See [Several runs at once](#several-runs-at-once).
+- **mozzarella.** [Notes and instruments](#notes-and-instruments-0-10-13) without sound files.
+- **Lasers, underwater light, sliders and a locked mouse.** `opx.setLaser`, `opx.setWaterRay`, `can.setSlider`, `can.lockMouse`. There is an online shooter in `examples/fps`.
+- **Faster.** Wide tilemaps, physics with many bodies, gas, water and big 3D scenes.
+- **Safer.** Files that pretend to be something else are not opened. Servers turn away false headers and silent connections, and `jdh lock` catches more kinds of added code.
+- **Clearer errors.** The message says why a variable can't be used: made inside a `{ }`, in another run, on a later line or in another file.
+- **Changed.** `setUpJaw` and `sendJaw` need a quoted path for `.py` and `.c` files too.
+
+## What's new in 0.10.12
+
+- **Gamepads**, up to four. See [Gamepads](#gamepads-0-10-12).
+- **Google Play and consoles.** `jdh build aab`, `deck`, `switch` and `port`. See [Shipping](#shipping).
+- **Clones without a name.** `dis.cloneObj("a");` makes `a.1`, `a.2` and so on.
+- **Git panel.** A Push button that shows how many commits are waiting. Empty folders get a `.gitkeep`.
+
+## What's new in 0.10.11
+
+- **Video in 3D.** `oje.setVideoPlayer` stands in the scene or covers one face of an object.
+- **Colour.** `setObjHue`, `setObjSat` and `setObjBright` in `dis.` and `oje.` change an object, its texture or its video.
+- **Pivot.** `dis.setObjPivot("door", [-50, 0]);` turns a 2D object around a point other than its middle.
+- **Fixed.** Long mp3 files no longer cut out when they loop, and the Emulator tab looks the same as full screen.
+
+## What's new in 0.10.10
+
+- **`i++;` and `i--;`** as statements.
+- **Video**, runs for clones, and `optix` in 2D. See [Clones](#clones-0-10-10), [Sliders and video](#sliders-and-video) and [Light in 2D](#light-in-2d-0-10-10).
+- **Dev.** Saving is faster because the check runs in the background.
 
 ## What's new in 0.10.9
 
@@ -621,6 +815,12 @@ The full list for every version is under Patch notes in Dev.
 **A motion or bone "doesn't exist", or a character that doesn't move.** The names come from the model file, and the error message lists the ones it has. If the character stands frozen in the first frame of a motion, `oje.playModelAnim` is probably being called on every pass of the loop.
 
 **`jdh run` says the project is locked.** Someone ran `jdh lock` and a file changed after that. `jdh verify` shows which. Run `jdh lock` again to accept the change, or delete `jdh.lock`.
+
+**A sound or image is refused although the file is there.** Since 0.10.13 the content has to be what it claims to be. A program, archive or web page named `.png` or `.mp3` is not opened. Save the file again from the program that made it.
+
+**The error says `***` instead of a file name.** That is a built program hiding its file names. Run the project in Dev., or put `hide_directory = 0` in `project.jbs`.
+
+**No video on Linux or macOS.** Install ffmpeg.
 
 **`if (x > 0)` is an error.** Conditions use square brackets: `if [x > 0]`.
 

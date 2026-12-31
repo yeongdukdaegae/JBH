@@ -34,22 +34,22 @@
 </header>
 <nav class="tabs" aria-label="Docs"><div class="in"><a href="../docs/" aria-current="page">Manual</a><a href="../docs/vibe-coding.html">AI vibe coding</a><a href="../docs/reference/">Library reference</a><span class="ver">v0.10.13</span></div></nav>
 <div class="page">
-  <aside class="side"><div class="toc"><b>On this page</b><a href="#install">Install</a><a href="#jawbreaker-dev">JawBreaker Dev.</a><a href="#your-first-program">Your first program</a><a href="#projects">Projects</a><a href="#the-language">The language</a><a href="#libraries">Libraries</a><a href="#shipping">Shipping</a><a href="#command-line-jdh">Command line (jdh)</a><a href="#what-s-new-in-0-10-9">What's new in 0.10.9</a><a href="#what-s-new-in-0-10-8">What's new in 0.10.8</a><a href="#what-s-new-in-0-10-7">What's new in 0.10.7</a><a href="#what-s-new-in-0-10-6">What's new in 0.10.6</a><a href="#what-s-new-in-0-10-5">What's new in 0.10.5</a><a href="#what-s-new-in-0-10-4">What's new in 0.10.4</a><a href="#when-something-goes-wrong">When something goes wrong</a></div></aside>
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#install">Install</a><a href="#jawbreaker-dev">JawBreaker Dev.</a><a href="#your-first-program">Your first program</a><a href="#projects">Projects</a><a href="#the-language">The language</a><a href="#libraries">Libraries</a><a href="#shipping">Shipping</a><a href="#command-line-jdh">Command line (jdh)</a><a href="#what-s-new-in-0-10-13">What's new in 0.10.13</a><a href="#what-s-new-in-0-10-12">What's new in 0.10.12</a><a href="#what-s-new-in-0-10-11">What's new in 0.10.11</a><a href="#what-s-new-in-0-10-10">What's new in 0.10.10</a><a href="#what-s-new-in-0-10-9">What's new in 0.10.9</a><a href="#what-s-new-in-0-10-8">What's new in 0.10.8</a><a href="#what-s-new-in-0-10-7">What's new in 0.10.7</a><a href="#what-s-new-in-0-10-6">What's new in 0.10.6</a><a href="#what-s-new-in-0-10-5">What's new in 0.10.5</a><a href="#what-s-new-in-0-10-4">What's new in 0.10.4</a><a href="#when-something-goes-wrong">When something goes wrong</a></div></aside>
   <main>
     <div class="top">
-      <div class="kicker">Manual · JawBreaker 0.10.9</div>
+      <div class="kicker">Manual · JawBreaker 0.10.13</div>
       <h1>JawBreaker Manual</h1>
       <p class="lede">How to install JawBreaker, find your way around JawBreaker Dev., write .jb code and ship it as an EXE, an HTML page or an Android app.</p>
     </div>
 <h2 id="install">Install</h2>
 <p>JawBreaker Dev. is the editor. It comes with <code>jdh</code>, the command-line tool that runs, checks and builds projects. Download the file for your system from the <a href="https://github.com/yeongdukdaegae/JBH/releases">releases page</a>.</p>
-<div class="tbl"><table><thead><tr><th>System</th><th>File</th><th>Notes</th></tr></thead><tbody><tr><td>Windows</td><td><code>JDH-Setup-0.10.9.exe</code></td><td>Installer. Adds JawBreaker Dev. to the Start menu and the desktop.</td></tr><tr><td>macOS</td><td><code>JDH-mac.dmg</code></td><td>Universal (Apple silicon and Intel). <code>JDH-mac.tar.gz</code> holds the same thing as an archive.</td></tr><tr><td>Linux</td><td><code>jdh_0.10.9_amd64.deb</code> · <code>jdh_0.10.9_arm64.deb</code></td><td>Installs Dev. into the desktop menu. The <code>.tar.gz</code> archives are there if you don't use <code>.deb</code>.</td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>System</th><th>File</th><th>Notes</th></tr></thead><tbody><tr><td>Windows</td><td><code>JDH-Setup-0.10.13.exe</code></td><td>Installer. Adds JawBreaker Dev. to the Start menu and the desktop.</td></tr><tr><td>macOS</td><td><code>JDH-mac.dmg</code></td><td>Universal (Apple silicon and Intel). <code>JDH-mac.tar.gz</code> holds the same thing as an archive.</td></tr><tr><td>Linux</td><td><code>jdh_0.10.13_amd64.deb</code> · <code>jdh_0.10.13_arm64.deb</code></td><td>Installs Dev. into the desktop menu. The <code>.tar.gz</code> archives are there if you don't use <code>.deb</code>.</td></tr></tbody></table></div>
 <p>Open a new terminal after installing, so <code>jdh</code> is on the path. <code>jdh version</code> prints the version you have.</p>
 <h3 id="updates">Updates</h3>
-<p>Dev. looks for a new version when it opens and asks before updating. Only the changed files are downloaded, and each one is checked with SHA-256 before anything is replaced.</p>
-<ul><li>From the terminal: <code>jdh update</code>. Add <code>--yes</code> to skip the question.</li><li>If an install breaks: <code>jdh update --repair</code> checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins.</li><li>To skip small patches (0.10.8 → 0.10.9) and only take 0.x updates, turn on "Only major updates" in Settings.</li><li>To turn the check off completely, set the environment variable <code>JDH_NO_UPDATE=1</code>.</li></ul>
+<p>Dev. looks for a new version when it opens and asks before updating. Only the changed files are downloaded, and each one is checked with SHA-256 before anything is replaced. On Windows a progress window shows the download, with a Cancel button that works until files are being replaced (0.10.13).</p>
+<ul><li>From the terminal: <code>jdh update</code>. Add <code>--yes</code> to skip the question.</li><li>If an install breaks: <code>jdh update --repair</code> checks every installed file and fixes the bad ones. The "Repair install" button in Settings does the same, but it also removes your plugins once the repair has succeeded.</li><li>To skip small patches (0.10.12 → 0.10.13) and only take 0.x updates, turn on "Only major updates" in Settings.</li><li>To turn the check off completely, set the environment variable <code>JDH_NO_UPDATE=1</code>.</li></ul>
 <h3 id="jawbreaker-lite">JawBreaker Lite</h3>
-<p>Lite is the same language in a single HTML file that runs in the browser. Nothing to install. It is updated separately from Dev., and a few things are missing: servers (<code>Zerver</code>), <code>Locmitt</code>, user libraries (<code>.jbx</code>), and the Python and C sub-languages. <code>glm.setGL()</code> is ignored there. Lite releases are tagged <code>lite-v…</code> on the releases page.</p>
+<p>Lite is the same language in a single HTML file that runs in the browser. Nothing to install. It is updated separately from Dev., and a few things are missing: servers (<code>Zerver</code>), <code>Locmitt</code>, user libraries (<code>.jbx</code>), <code>optix</code>, <code>Terra</code>, <code>KefRame</code>, <code>mozzarella</code>, and the Python and C sub-languages. <code>glm.setGL()</code> is ignored there. Lite releases are tagged <code>lite-v…</code> on the releases page.</p>
 <h2 id="jawbreaker-dev">JawBreaker Dev.</h2>
 <h3 id="starting-a-project">Starting a project</h3>
 <p>The start window lists recent projects and servers. From there:</p>
@@ -59,7 +59,7 @@
 <ul><li><b>Project panel</b> on the left: the files of the project. Right-click for new file, new folder, rename, delete (goes to the Recycle Bin), import files and export as zip. Drag files onto a folder to move them, or drop them on the code to insert their path (without quotes). Files changed by other programs show up on their own, see "Folder refresh" in Settings.</li><li><b>Code</b> in the middle, in tabs. Images and sounds open in a preview instead.</li><li><b>Debug log</b> at the bottom: everything <code>print()</code> writes, plus errors with file and line.</li><li><b>Toolbar</b>: Save, Check, Run (▶) and Stop (■).</li></ul>
 <p>Shortcuts you will use a lot: Ctrl+S save all files, Alt+S save only this one (0.10.9), Ctrl+Z / Ctrl+Y undo and redo, Ctrl+F find, Ctrl+H replace. The Edit menu also has go to line, duplicate line, move line up and down, toggle comment and a clipboard history of what you copied.</p>
 <h3 id="writing-code">Writing code</h3>
-<ul><li><b>Autocomplete</b> offers every built-in command as you type, with the parameter names and types (<code>float.posX</code>, <code>int.type</code>).</li><li><b>Built-in reference</b> opens the manual of each library inside Dev. It is read-only, and it is the same text as the <a href="reference/">library reference</a> on this site.</li><li><b>Syntax check</b> runs while you type and again when you save. If a file has a syntax error it is not saved. The log shows the file, line and reason.</li><li><b>Check</b> (toolbar) checks the whole project without running it. Same as <code>jdh check</code>.</li></ul>
+<ul><li><b>Autocomplete</b> offers every built-in command as you type, with the parameter names and types (<code>float.posX</code>, <code>int.type</code>).</li><li><b>Built-in reference</b> opens the manual of each library inside Dev. It is read-only, and it is the same text as the <a href="reference/">library reference</a> on this site.</li><li><b>Syntax check</b> runs while you type and again when you save. Since 0.10.10 the file is saved first and checked in the background. The log shows the file, line and reason.</li><li><b>Check</b> (toolbar) checks the whole project without running it. Same as <code>jdh check</code>.</li></ul>
 <h3 id="running-and-debugging">Running and debugging</h3>
 <p><b>Run</b> saves (it can ask first, see Settings) and starts <code>main</code> from <code>project.jbs</code>. Since 0.10.4 Run uses compiled code on Windows and Linux. If compiling fails it falls back to the interpreter, so you still get a run.</p>
 <p>To debug, click a line number in the gutter to set a breakpoint (a red dot), then start with the 🐞 button instead of Run. When it stops you see the line and the variables. F8 continue, F10 step over, F11 step into, Shift+F11 step out. From the terminal, <code>jdh run --debug</code> does the same.</p>
@@ -70,7 +70,7 @@
 <p><b>Experimental features.</b> New features in a letter patch (like 0.9.6b) start out as experimental. While the switch is off, code that uses them does not pass the check. The patch notes mark them "(experimental)".</p>
 <p><b>RAM limit.</b> Caps how much memory decoded images, sounds and text use while a game runs. When it fills up, the least recently used ones are dropped and reloaded later. "Auto" picks a value for your machine.</p>
 <h3 id="plugins">Plugins</h3>
-<p>Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".</p>
+<p>Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9, and the record menu can turn it off), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), Git (changed files, commit, push, pull and branches in a panel), Discord RPC (shows what you are working on in your Discord profile), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Saving with Ctrl+S or Alt+S stops the game running in the Emulator tab; autosave does not. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".</p>
 <p>Plugins run with the same rights as Dev., so only install <code>.jbp</code> files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with <code>--no-plugins</code>) to open without any plugins.</p>
 <h2 id="your-first-program">Your first program</h2>
 <p>Make a new project and put this in <code>main.jb</code>:</p>
@@ -127,7 +127,7 @@ icon = art/icon.png</code></pre>
 hp -= <span class="n">1</span>;            <span class="c">// += -= *= /= work too</span>
 score += <span class="n">10</span>;
 label += <span class="s">&quot;!&quot;</span>;       <span class="c">// appends to a string</span></code></pre>
-<p>There is no <code>++</code>.</p>
+<p><code>hp++;</code> and <code>hp--;</code> add or take away 1 (0.10.10). They have to stand on their own: <code>print(hp++);</code> is an error.</p>
 <p><code>%</code> gives the remainder: <code>7 % 3</code> is 1. It works on floats too (<code>7.5 % 2</code> is 1.5), and dividing by 0 is a run error. It's handy for doing something every so often, for example every 3 seconds at 60 frames per second:</p>
 <pre class="code jb"><code><span class="k">if</span> [tick % <span class="n">180</span> == <span class="n">0</span>]{
     print(<span class="s">&quot;3 seconds&quot;</span>);
@@ -174,6 +174,51 @@ print(twice(<span class="n">4</span>));</code></pre>
 <pre class="code jb"><code><span class="k">run</span> <span class="k">call</span> spawner{ … }               <span class="c">// a named run</span>
 <span class="k">run</span> <span class="k">belongObj</span>(<span class="s">&quot;enemy&quot;</span>){ … }         <span class="c">// one copy of this run per object with id &quot;enemy&quot;</span></code></pre>
 <p>Named runs can be stopped, frozen and revived with <code>jaw.breakRun</code>, <code>jaw.freezeRun</code> and <code>jaw.reviveRun</code>.</p>
+<p><b>A run you call like a function</b> (0.10.13). With <code>loadedAtStart</code> the file is loaded when the program starts, even without <code>jaw.setup</code>, and the run waits until someone calls it:</p>
+<pre class="code jb"><code><span class="c">// effects.jb</span>
+<span class="k">var</span> <span class="k">public</span> <span class="t">int</span> <span class="k">call</span> shakes;
+
+<span class="k">run</span> <span class="k">call</span> hit <span class="k">loadedAtStart</span> {
+    shakes++;
+    print(<span class="s">&quot;hit&quot;</span>);
+}</code></pre>
+<p>Any other file can now write <code>hit();</code> or <code>jaw.runLoaded(&quot;hit&quot;);</code>. The caller waits until the run ends. It takes no arguments and returns nothing, so pass values through <code>var public</code>. The name must be the only one in the project.</p>
+<h3 id="clones-0-10-10">Clones (0.10.10)</h3>
+<p><code>dis.cloneObj(&quot;coin&quot;, &quot;coin.%count%&quot;);</code> copies an object and numbers the copies: <code>coin.1</code>, <code>coin.2</code> and so on. Leave out the second value and you get the same names (0.10.12). <code>run belongObj(&quot;coin&quot;) isCloned { … }</code> runs once for every clone and never for the original. Inside it, <code>obj.Xpos</code> and the id <code>&quot;&amp;&quot;</code> mean that clone.</p>
+<pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+<span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+<span class="k">Use</span> Magellan <span class="k">call</span> mag;
+<span class="k">Use</span> soundMaster <span class="k">call</span> sou;
+<span class="k">Use</span> mozzarella <span class="k">call</span> moz;
+
+<span class="k">run</span>{
+    <span class="t">int</span> i = <span class="n">0</span>;
+    <span class="a">dis</span>.<span class="f">setDisplay</span>();
+    <span class="a">dis</span>.<span class="f">setResol</span>(<span class="n">720</span>);
+    <span class="a">dis</span>.<span class="f">setupObject</span>();
+    <span class="a">dis</span>.<span class="f">setDisplayColor</span>(<span class="s">&quot;#1e2230&quot;</span>);
+    <span class="a">sou</span>.<span class="f">setSpeaker</span>(<span class="s">&quot;band&quot;</span>);
+    <span class="a">dis</span>.<span class="f">setObject</span>([<span class="n">0</span>, <span class="n">0</span>], <span class="s">&quot;coin&quot;</span>, [<span class="n">60</span>, <span class="n">60</span>], <span class="s">&quot;#ffd34a&quot;</span>);
+    <span class="k">loop</span> [<span class="k">for</span> (<span class="n">5</span>)]{
+        i++;
+        <span class="a">dis</span>.<span class="f">cloneObj</span>(<span class="s">&quot;coin&quot;</span>, <span class="s">&quot;coin.%count%&quot;</span>);
+        <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, i, <span class="n">5</span>, <span class="n">14</span>, <span class="n">0.4</span>, <span class="n">0.8</span>);
+        wait(<span class="n">200</span>);
+    }
+    <span class="k">loop</span>{
+        <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>);
+    }
+}
+
+<span class="k">run</span> <span class="k">belongObj</span>(<span class="s">&quot;coin&quot;</span>) <span class="k">isCloned</span> {
+    <span class="t">float</span> speed = <span class="n">3</span> + random(<span class="n">1</span>, <span class="n">5</span>);
+    <span class="k">loop</span>{
+        obj.<span class="f">Xpos</span> += speed;
+        <span class="k">if</span> [abs(obj.<span class="f">Xpos</span>) &gt; <span class="n">500</span>]{ speed = <span class="n">0</span> - speed; }
+        <span class="a">dis</span>.<span class="f">waitF</span>(<span class="n">1</span>);
+    }
+}</code></pre>
+<p>A clone's <code>var private</code> variables start with the value the original had at that moment and change on their own afterwards.</p>
 <h3 id="classes-new-in-0-10-4">Classes (new in 0.10.4)</h3>
 <p>A class is a bundle of runs with no position or shape. It isn't tied to a scene.</p>
 <pre class="code jb"><code><span class="k">run</span> <span class="k">belongClass</span>(<span class="s">&quot;ai&quot;</span>){
@@ -199,9 +244,60 @@ obj.<span class="f">score</span>.<span class="f">Text</span> = <span class="s">&
 <p>Put it in <code>lib/</code>. Another file uses it with <code>Use greet call g;</code> and <code>g.hello(&quot;Mina&quot;);</code>. A library can take a parent (<code>Lib id greet parent base;</code>) and inherits its functions and variables.</p>
 <h2 id="libraries">Libraries</h2>
 <p>Each library is loaded with <code>Use</code> and an alias of your choice. Some libraries sit under a parent, and the parent must be in the same file's <code>Use</code> lines too.</p>
-<div class="tbl"><table><thead><tr><th>Library</th><th>Use line</th><th>What it does</th><th>Needs</th></tr></thead><tbody><tr><td><a href="reference/jawbreaker.html">jawbreaker</a></td><td><code>Use jawbreaker call jaw;</code></td><td>the language, maths, text, JSON, time, keys</td><td></td></tr><tr><td><a href="reference/DisPlayer.html">DisPlayer</a></td><td><code>Use DisPlayer call dis;</code></td><td>2D screen, objects, text, movement</td><td></td></tr><tr><td><a href="reference/obJector.html">obJector</a></td><td><code>Use obJector call oje;</code></td><td>3D screen, shapes, models, light, camera</td><td></td></tr><tr><td><a href="reference/colliders.html">colliders</a></td><td><code>Use colliders call col;</code></td><td>2D physics and collisions</td><td>DisPlayer</td></tr><tr><td><a href="reference/Canvas.html">Canvas</a></td><td><code>Use Canvas call can;</code></td><td>mouse, touch, buttons, input boxes, scenes</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Magellan.html">Magellan</a></td><td><code>Use Magellan call mag;</code></td><td>load images, textures, sounds, models, fonts</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/soundMaster.html">soundMaster</a></td><td><code>Use soundMaster call sou;</code></td><td>speakers, sound effects, 3D sound</td><td>Magellan</td></tr><tr><td><a href="reference/SeongBin.html">SeongBin</a></td><td><code>Use SeongBin call seo;</code></td><td>2D camera</td><td>Canvas</td></tr><tr><td><a href="reference/YunMint.html">YunMint</a></td><td><code>Use YunMint call yun;</code></td><td>3D camera</td><td>obJector</td></tr><tr><td><a href="reference/jook.html">jook</a></td><td><code>Use jook call jook;</code></td><td>3D physics</td><td>obJector</td></tr><tr><td><a href="reference/wakppuBall.html">wakppuBall</a></td><td><code>Use wakppuBall call wak;</code></td><td>soft bodies, breaking, bending</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Fluwery.html">Fluwery</a></td><td><code>Use Fluwery call fl;</code></td><td>3D liquids</td><td>obJector, jook</td></tr><tr><td><a href="reference/SteamFunk.html">SteamFunk</a></td><td><code>Use SteamFunk call sf;</code></td><td>gas, smoke, wind</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Terra.html">Terra</a></td><td><code>Use Terra call tra;</code></td><td>terrain, open worlds, seas, lakes, clouds</td><td>obJector, jook</td></tr><tr><td><a href="reference/optix.html">optix</a></td><td><code>Use optix call opx;</code></td><td>lights, shadows, glass, metal</td><td>obJector</td></tr><tr><td><a href="reference/GLManager.html">GLManager</a></td><td><code>Use GLManager call glm;</code></td><td>draw 3D on the GPU</td><td></td></tr><tr><td><a href="reference/KefRame.html">KefRame</a></td><td><code>Use KefRame call kef;</code></td><td>keyframes, animation, bones</td><td>wakppuBall</td></tr><tr><td><a href="reference/PageJaw.html">PageJaw</a></td><td><code>Use PageJaw call pj;</code></td><td>scrolling web pages</td><td></td></tr><tr><td><a href="reference/Zerver.html">Zerver</a></td><td><code>Use Zerver call zer;</code></td><td>networking, servers, web APIs</td><td></td></tr><tr><td><a href="reference/Store.html">Store</a></td><td><code>Use Store call db;</code></td><td>key and value storage that survives restarts</td><td></td></tr><tr><td><a href="reference/Locmitt.html">Locmitt</a></td><td><code>Use Locmitt call lm;</code></td><td>play together over LAN or a short code, no server</td><td></td></tr></tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Library</th><th>Use line</th><th>What it does</th><th>Needs</th></tr></thead><tbody><tr><td><a href="reference/jawbreaker.html">jawbreaker</a></td><td><code>Use jawbreaker call jaw;</code></td><td>the language, maths, text, JSON, time, keys</td><td></td></tr><tr><td><a href="reference/DisPlayer.html">DisPlayer</a></td><td><code>Use DisPlayer call dis;</code></td><td>2D screen, objects, text, movement</td><td></td></tr><tr><td><a href="reference/obJector.html">obJector</a></td><td><code>Use obJector call oje;</code></td><td>3D screen, shapes, models, light, camera</td><td></td></tr><tr><td><a href="reference/colliders.html">colliders</a></td><td><code>Use colliders call col;</code></td><td>2D physics and collisions</td><td>DisPlayer</td></tr><tr><td><a href="reference/Canvas.html">Canvas</a></td><td><code>Use Canvas call can;</code></td><td>mouse, touch, buttons, sliders, input boxes, video, scenes</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Magellan.html">Magellan</a></td><td><code>Use Magellan call mag;</code></td><td>load images, textures, sounds, models, fonts</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/soundMaster.html">soundMaster</a></td><td><code>Use soundMaster call sou;</code></td><td>speakers, sound effects, 3D sound</td><td>Magellan</td></tr><tr><td><a href="reference/mozzarella.html">mozzarella</a></td><td><code>Use mozzarella call moz;</code></td><td>instruments and notes without sound files (0.10.13)</td><td>soundMaster</td></tr><tr><td><a href="reference/SeongBin.html">SeongBin</a></td><td><code>Use SeongBin call seo;</code></td><td>2D camera</td><td>Canvas</td></tr><tr><td><a href="reference/YunMint.html">YunMint</a></td><td><code>Use YunMint call yun;</code></td><td>3D camera</td><td>obJector</td></tr><tr><td><a href="reference/jook.html">jook</a></td><td><code>Use jook call jook;</code></td><td>3D physics</td><td>obJector</td></tr><tr><td><a href="reference/wakppuBall.html">wakppuBall</a></td><td><code>Use wakppuBall call wak;</code></td><td>soft bodies, breaking, bending</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Fluwery.html">Fluwery</a></td><td><code>Use Fluwery call fl;</code></td><td>3D liquids</td><td>obJector, jook</td></tr><tr><td><a href="reference/SteamFunk.html">SteamFunk</a></td><td><code>Use SteamFunk call sf;</code></td><td>gas, smoke, wind</td><td>DisPlayer or obJector</td></tr><tr><td><a href="reference/Terra.html">Terra</a></td><td><code>Use Terra call tra;</code></td><td>terrain, open worlds, seas, lakes, clouds</td><td>obJector, jook</td></tr><tr><td><a href="reference/optix.html">optix</a></td><td><code>Use optix call opx;</code></td><td>lights, shadows, materials, glass, metal, lasers</td><td>obJector or DisPlayer</td></tr><tr><td><a href="reference/GLManager.html">GLManager</a></td><td><code>Use GLManager call glm;</code></td><td>draw 3D on the GPU</td><td></td></tr><tr><td><a href="reference/KefRame.html">KefRame</a></td><td><code>Use KefRame call kef;</code></td><td>keyframes, animation, bones</td><td>wakppuBall</td></tr><tr><td><a href="reference/PageJaw.html">PageJaw</a></td><td><code>Use PageJaw call pj;</code></td><td>scrolling web pages</td><td></td></tr><tr><td><a href="reference/Zerver.html">Zerver</a></td><td><code>Use Zerver call zer;</code></td><td>networking, servers, web APIs</td><td></td></tr><tr><td><a href="reference/Store.html">Store</a></td><td><code>Use Store call db;</code></td><td>key and value storage that survives restarts</td><td></td></tr><tr><td><a href="reference/Locmitt.html">Locmitt</a></td><td><code>Use Locmitt call lm;</code></td><td>play together over LAN or a short code, no server</td><td></td></tr></tbody></table></div>
 <p>2D (<code>DisPlayer</code>) and 3D (<code>obJector</code>) don't mix in one scene. Text and objects you make with <code>oje.setText</code> and <code>oje.setObject</code> in a 3D scene stay fixed on the screen as UI. To show a 3D scene inside a 2D one, use <code>can.setPIPScene</code> (0.10.4).</p>
 <p>The full command list of every library is in the <a href="reference/">library reference</a>.</p>
+<h3 id="notes-and-instruments-0-10-13">Notes and instruments (0.10.13)</h3>
+<p><code>mozzarella</code> plays notes without sound files. It sits under <code>soundMaster</code>, so the <code>Use</code> lines for <code>Magellan</code> and <code>soundMaster</code> have to be there too.</p>
+<pre class="code jb"><code><span class="a">sou</span>.<span class="f">setSpeaker</span>(<span class="s">&quot;band&quot;</span>);
+<span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">1.5</span>);         <span class="c">// speaker, note, octave, instrument, seconds</span>
+<span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">1.5</span>, <span class="n">0.4</span>);    <span class="c">// the last value is how hard it is played, 0 to 1</span></code></pre>
+<p>Notes 1 to 7 are C to B, and 1.5 is C sharp. Octave 4 is the middle of a piano. There are 15 instruments: 0 is an 8-bit beep, 1 a piano, 4 an acoustic guitar, 7 a violin, 14 a music box, and the full list is on the <a href="reference/mozzarella.html">mozzarella</a> page. The call doesn't wait, so two in a row make a chord and a <code>wait</code> between them makes a melody.</p>
+<p><code>moz.setAsVInst(&quot;bell.wav&quot;, 5, 1, 20);</code> turns your own recording into instrument 20. The two numbers in the middle are the octave and note it was recorded at.</p>
+<h3 id="gamepads-0-10-12">Gamepads (0.10.12)</h3>
+<p><code>jaw.isPadInput(&quot;a&quot;)</code> is 1 while that button is held. The sticks are <code>jaw.pad.LX</code>, <code>LY</code>, <code>RX</code> and <code>RY</code> from -1 to 1, the triggers <code>jaw.pad.LT</code> and <code>RT</code> from 0 to 1, and <code>jaw.pad.on</code> tells whether a pad is plugged in. <code>jaw.padRumble(0.6) for 200;</code> shakes it. The other pads are <code>jaw.pad2</code>, <code>jaw.pad3</code>, <code>jaw.pad4</code> and <code>jaw.isPadInput(&quot;a&quot;, 2)</code>.</p>
+<p>Buttons are <code>a b x y lb rb lt rt up down left right start back ls rs</code>, in Xbox positions. It works the same in EXE, HTML and APK. Not everyone has a pad, so add it to the keyboard as the next example does.</p>
+<h3 id="first-person-view-0-10-13">First-person view (0.10.13)</h3>
+<p><code>can.lockMouse(true);</code> hides the cursor and holds it in the screen. <code>can.MoveX</code> and <code>can.MoveY</code> tell how far the mouse moved since the last frame. Esc lets it go and a click takes it back. In a browser the player has to click once first.</p>
+<pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
+<span class="k">Use</span> obJector <span class="k">call</span> oje;
+<span class="k">Use</span> Canvas <span class="k">call</span> can;
+<span class="k">Use</span> GLManager <span class="k">call</span> glm;
+
+<span class="k">run</span>{
+    <span class="t">float</span> x = <span class="n">0</span>;
+    <span class="t">float</span> z = <span class="n">6</span>;
+    <span class="t">float</span> yaw = <span class="n">0</span>;
+    <span class="t">float</span> pitch = <span class="n">0</span>;
+    <span class="t">float</span> ax = <span class="n">0</span>;
+    <span class="t">float</span> az = <span class="n">0</span>;
+    <span class="a">glm</span>.<span class="f">setGL</span>();
+    <span class="a">oje</span>.<span class="f">setDisplay</span>();
+    <span class="a">oje</span>.<span class="f">setupObject</span>();
+    <span class="a">oje</span>.<span class="f">setDisplayColor</span>(<span class="s">&quot;#8fb4d8&quot;</span>);
+    <span class="a">oje</span>.<span class="f">setLight</span>([-<span class="n">0.5</span>, <span class="n">0.9</span>, <span class="n">0.6</span>], <span class="n">0.9</span>);
+    <span class="a">oje</span>.<span class="f">setCube</span>([<span class="n">0</span>, -<span class="n">0.1</span>, <span class="n">0</span>], [<span class="n">40</span>, <span class="n">0.2</span>, <span class="n">40</span>], <span class="s">&quot;floor&quot;</span>, <span class="s">&quot;#6f8f5a&quot;</span>);
+    <span class="a">oje</span>.<span class="f">setCube</span>([<span class="n">0</span>, <span class="n">1</span>, <span class="n">0</span>], [<span class="n">1</span>, <span class="n">2</span>, <span class="n">1</span>], <span class="s">&quot;pillar&quot;</span>, <span class="s">&quot;#e0a040&quot;</span>);
+    <span class="a">can</span>.<span class="f">lockMouse</span>(<span class="r">true</span>);
+    <span class="k">loop</span>{
+        yaw += <span class="a">can</span>.<span class="f">MoveX</span> * <span class="n">0.14</span>;
+        pitch = max(-<span class="n">80</span>, min(<span class="n">80</span>, pitch + <span class="a">can</span>.<span class="f">MoveY</span> * <span class="n">0.14</span>));
+        ax = <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;d&quot;</span>) - <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;a&quot;</span>) + <span class="a">jaw</span>.<span class="f">pad</span>.<span class="f">LX</span>;
+        az = <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;w&quot;</span>) - <span class="a">jaw</span>.<span class="f">isKeyInput</span>(<span class="s">&quot;s&quot;</span>) + <span class="a">jaw</span>.<span class="f">pad</span>.<span class="f">LY</span>;
+        x += (cos(yaw) * ax + sin(yaw) * az) * <span class="n">0.06</span>;
+        z += (sin(yaw) * ax - cos(yaw) * az) * <span class="n">0.06</span>;
+        <span class="a">oje</span>.<span class="f">setCamera</span>([x, <span class="n">1.6</span>, z], [x + sin(yaw) * cos(pitch), <span class="n">1.6</span> + sin(pitch), z - cos(yaw) * cos(pitch)]);
+        <span class="a">oje</span>.<span class="f">waitF</span>(<span class="n">1</span>);
+    }
+}</code></pre>
+<p><code>examples/fps</code> is a whole online shooter built this way.</p>
+<h3 id="sliders-and-video">Sliders and video</h3>
+<pre class="code jb"><code><span class="a">can</span>.<span class="f">setSlider</span>([<span class="n">0</span>, -<span class="n">300</span>], [<span class="n">300</span>, <span class="n">20</span>], <span class="s">&quot;vol&quot;</span>, <span class="n">0</span>, <span class="n">100</span>, <span class="n">40</span>, <span class="s">&quot;#4aa3ff&quot;</span>);    <span class="c">// 0.10.13</span></code></pre>
+<p><code>can.slider.vol.value</code> is the value, <code>held</code> is 1 while it is being dragged, and <code>done</code> is 1 once after the player lets go. <code>can.setSliderStep(&quot;vol&quot;, 5);</code> makes it snap.</p>
+<p>For video (0.10.10), import the file and place it:</p>
+<pre class="code jb"><code><span class="a">mag</span>.<span class="f">importFile</span>(<span class="s">&quot;intro.mp4&quot;</span>) <span class="k">save</span> <span class="k">as</span> (<span class="s">&quot;intro&quot;</span>);
+<span class="a">can</span>.<span class="f">setVideoPlayer</span>([<span class="n">0</span>, <span class="n">0</span>], [<span class="n">1280</span>, <span class="n">720</span>], <span class="s">&quot;op&quot;</span>, <span class="s">&quot;intro&quot;</span>, <span class="n">0</span>, <span class="n">0</span>, <span class="n">255</span>, <span class="s">&quot;off&quot;</span>);</code></pre>
+<p>The three numbers are the start, the end (0 means to the end) and the volume from 0 to 255. The last value says what happens at the end: <code>&quot;hold&quot;</code>, <code>&quot;off&quot;</code> or <code>&quot;loop&quot;</code>. <code>oje.setVideoPlayer</code> puts a video in 3D space or on one face of an object (0.10.11). Use <code>.mp4</code> with H.264 and AAC if it has to work everywhere. Linux and macOS need ffmpeg installed.</p>
 <h3 id="high-quality-3d-new-in-0-10-7">High-quality 3D (new in 0.10.7)</h3>
 <p><code>optix</code> can draw 3D with realistic light and materials. It needs GPU drawing, so put <code>glm.setGL();</code> in the project. It works in EXE and HTML, not in Lite. Nothing changes until you call one of these commands.</p>
 <pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
@@ -237,6 +333,13 @@ obj.<span class="f">score</span>.<span class="f">Text</span> = <span class="s">&
 <p>The <code>materials</code> example shows every mix of metal and roughness, with keys 0 to 3 for the quality levels. All commands are on the <a href="reference/optix.html">optix</a> page.</p>
 <p>Screen effects came in 0.10.9 and also need GPU drawing:</p>
 <ul><li><code>oje.setAntiAliasing(1)</code> smooths edges. 2 gathers several frames, which is smoother still and stops thin lines from flickering.</li><li><code>oje.setFocus(&quot;hero&quot;, 1)</code> keeps that object sharp and blurs what is nearer or farther. A number instead of the id is a distance from the camera.</li><li><code>oje.setMotionBlur(0.5)</code> smears the camera and moving objects along their path.</li><li><code>opx.setGodRay(1)</code> makes sunlight visible in the air, through windows and trees.</li></ul>
+<h3 id="lasers-and-light-in-water-0-10-13">Lasers and light in water (0.10.13)</h3>
+<pre class="code jb"><code><span class="a">opx</span>.<span class="f">setAirFog</span>(<span class="n">1</span>, <span class="s">&quot;#ffffff&quot;</span>);
+<span class="a">opx</span>.<span class="f">setLaser</span>(<span class="s">&quot;beam&quot;</span>, [-<span class="n">4</span>, <span class="n">1</span>, <span class="n">0</span>], [<span class="n">1</span>, <span class="n">0</span>, <span class="n">0</span>], <span class="n">1</span>, <span class="s">&quot;#ff3040&quot;</span>, <span class="n">0.05</span>);</code></pre>
+<p>A laser shows where the air is hazy. It bends in glass (<code>opx.setRealTransp</code> with <code>opx.setObjRefract</code>), and white light splits into a rainbow in a prism. Put an object id in place of the direction to keep aiming at it. One more value, <code>[40, 0]</code>, spreads it into a fan, and <code>[30, 30]</code> makes a cone like a flashlight. <code>opx.offLaser(&quot;beam&quot;);</code> removes it. See <code>examples/laser</code>.</p>
+<p><code>opx.setWaterRay(1);</code> shows shafts of sunlight while the camera is inside a sea or lake. See <code>examples/undersea</code>. Both look best with <code>glm.setGL();</code>.</p>
+<h3 id="light-in-2d-0-10-10">Light in 2D (0.10.10)</h3>
+<p><code>optix</code> also works with <code>DisPlayer</code>: <code>opx.setLight([x, y], strength, &quot;#color&quot;);</code>, <code>opx.setSpark</code>, <code>opx.setObjGlow</code>, <code>opx.setObjBlend</code>, <code>opx.setBloom</code> and <code>opx.clearLights</code>. The other <code>opx</code> commands are accepted in 2D and do nothing. <code>opx.setObjAfI(&quot;id&quot;, true, 0.6, 0.4, 40);</code> leaves faint copies behind a moving object, in 2D and 3D.</p>
 <h3 id="characters-with-bones">Characters with bones</h3>
 <p><code>oje.setModel</code> reads the bones and motions of <code>.glb</code> and <code>.gltf</code> files (0.10.8). Motion and bone names are the ones in the file. If you get a name wrong, the error lists all of them.</p>
 <pre class="code jb"><code><span class="k">Use</span> jawbreaker <span class="k">call</span> jaw;
@@ -283,9 +386,10 @@ obj.<span class="f">score</span>.<span class="f">Text</span> = <span class="s">&
     <span class="a">jaw</span>.<span class="f">compClick</span>(<span class="s">&quot;lmb&quot;</span>);
 }</code></pre>
 <h2 id="shipping">Shipping</h2>
-<p>The same project builds three ways. In Dev. they are in the project menu.</p>
+<p>The same project builds for Windows, the browser, Android and consoles. In Dev. it is all in the project menu.</p>
 <h3 id="exe-windows">EXE (Windows)</h3>
 <p>"Convert to EXE" asks whether the EXE should also open a debug console that shows <code>print</code> output and errors. Pick yes while testing and no for release.</p>
+<p>Error messages of built programs show file names as <code>***</code> (0.10.13), in HTML and APK too. Put <code>hide_directory = 0</code> in <code>project.jbs</code> to see the real names.</p>
 <h3 id="html">HTML</h3>
 <p>"Export as HTML" makes one HTML file that runs in any recent browser. Send it as a file or put it on a web server.</p>
 <h3 id="android-apk-and-aab">Android (APK and AAB)</h3>
@@ -294,6 +398,9 @@ obj.<span class="f">score</span>.<span class="f">Text</span> = <span class="s">&
 <p>To update an app that is already installed, build it with the same package name, a bigger version code and the same signing key. Dev. makes the key on the first build and keeps it on your PC. Use "Export key" to back it up. If you lose the key, you can't update the app, only reinstall it.</p>
 <p>For Google Play, build an AAB (<code>jdh build aab</code>, same options as <code>jdh build apk</code>) and upload it in the Play Console. The same signing key is used as your upload key. Choose your own package name before the first upload, because it can't change afterwards, and use a bigger version code for every upload.</p>
 <p>Apps target Android 16 (API 36). On phones with a notch, the game is drawn beside the notch, not under it.</p>
+<h3 id="consoles-0-10-12">Consoles (0.10.12)</h3>
+<div class="tbl"><table><thead><tr><th>Command</th><th>What you get</th></tr></thead><tbody><tr><td><code>jdh build deck</code></td><td>a zip for the Steam Deck that starts in full screen</td></tr><tr><td><code>jdh build switch</code></td><td>Nintendo Switch homebrew (<code>.nro</code>). Needs devkitPro, runs on modified consoles only and can't be sold</td></tr><tr><td><code>jdh build port --console switch</code></td><td>a source bundle for an official port, also for <code>xbox</code> and <code>ps</code>. You compile it with the SDK you get after the console maker approves you</td></tr></tbody></table></div>
+<p>"Convert for consoles" in the Dev. menu does the same.</p>
 <h2 id="command-line-jdh">Command line (jdh)</h2>
 <pre class="code"><code>jdh version
 jdh new project &lt;name&gt;
@@ -308,6 +415,9 @@ jdh build apk  [project | --html file [--editor]] [-o file] [--label name] [--pk
                [--version-code N] [--version-name 1.0]
                [--orientation auto|landscape|portrait] [--icon icon.png]
 jdh build aab  [project] [same options as build apk]    # the file for Google Play
+jdh build deck   [project] [-o file.zip]
+jdh build switch [project] [-o file.nro]
+jdh build port   [project] [--console switch|xbox|ps] [-o file.zip]
 jdh apk-key [path | export &lt;file&gt; | import &lt;file&gt;]
 jdh open [folder|file]
 jdh update [--yes] [--repair]
@@ -322,6 +432,14 @@ jdh lib build                       → Hello-0.1.0.jbx
 jdh lib add Hello-0.1.0.jbx &lt;project&gt;</code></pre>
 <p>A <code>lore.md</code> in the library folder becomes its manual. Dev. shows it when you open the <code>.jbx</code>.</p>
 <p>Engine features need a permission in <code>jdl.json</code>: <code>draw</code>, <code>objects.read</code>, <code>objects.write</code>, <code>files.read</code>, <code>files.write</code> (0.10.5), <code>store</code> (0.10.5, the same storage as <code>Store</code>), <code>network</code> or <code>server</code>. More on the <a href="../extensions/">Extensions</a> page.</p>
+<h2 id="what-s-new-in-0-10-13">What's new in 0.10.13</h2>
+<ul><li><b>Runs you can call.</b> <code>run call hit loadedAtStart { … }</code>. See <a href="#several-runs-at-once">Several runs at once</a>.</li><li><b>mozzarella.</b> <a href="#notes-and-instruments-0-10-13">Notes and instruments</a> without sound files.</li><li><b>Lasers, underwater light, sliders and a locked mouse.</b> <code>opx.setLaser</code>, <code>opx.setWaterRay</code>, <code>can.setSlider</code>, <code>can.lockMouse</code>. There is an online shooter in <code>examples/fps</code>.</li><li><b>Faster.</b> Wide tilemaps, physics with many bodies, gas, water and big 3D scenes.</li><li><b>Safer.</b> Files that pretend to be something else are not opened. Servers turn away false headers and silent connections, and <code>jdh lock</code> catches more kinds of added code.</li><li><b>Clearer errors.</b> The message says why a variable can't be used: made inside a <code>{ }</code>, in another run, on a later line or in another file.</li><li><b>Changed.</b> <code>setUpJaw</code> and <code>sendJaw</code> need a quoted path for <code>.py</code> and <code>.c</code> files too.</li></ul>
+<h2 id="what-s-new-in-0-10-12">What's new in 0.10.12</h2>
+<ul><li><b>Gamepads</b>, up to four. See <a href="#gamepads-0-10-12">Gamepads</a>.</li><li><b>Google Play and consoles.</b> <code>jdh build aab</code>, <code>deck</code>, <code>switch</code> and <code>port</code>. See <a href="#shipping">Shipping</a>.</li><li><b>Clones without a name.</b> <code>dis.cloneObj(&quot;a&quot;);</code> makes <code>a.1</code>, <code>a.2</code> and so on.</li><li><b>Git panel.</b> A Push button that shows how many commits are waiting. Empty folders get a <code>.gitkeep</code>.</li></ul>
+<h2 id="what-s-new-in-0-10-11">What's new in 0.10.11</h2>
+<ul><li><b>Video in 3D.</b> <code>oje.setVideoPlayer</code> stands in the scene or covers one face of an object.</li><li><b>Colour.</b> <code>setObjHue</code>, <code>setObjSat</code> and <code>setObjBright</code> in <code>dis.</code> and <code>oje.</code> change an object, its texture or its video.</li><li><b>Pivot.</b> <code>dis.setObjPivot(&quot;door&quot;, [-50, 0]);</code> turns a 2D object around a point other than its middle.</li><li><b>Fixed.</b> Long mp3 files no longer cut out when they loop, and the Emulator tab looks the same as full screen.</li></ul>
+<h2 id="what-s-new-in-0-10-10">What's new in 0.10.10</h2>
+<ul><li><b><code>i++;</code> and <code>i--;</code></b> as statements.</li><li><b>Video</b>, runs for clones, and <code>optix</code> in 2D. See <a href="#clones-0-10-10">Clones</a>, <a href="#sliders-and-video">Sliders and video</a> and <a href="#light-in-2d-0-10-10">Light in 2D</a>.</li><li><b>Dev.</b> Saving is faster because the check runs in the background.</li></ul>
 <h2 id="what-s-new-in-0-10-9">What's new in 0.10.9</h2>
 <ul><li><b>Bone IK.</b> <code>oje.setBoneIK</code> puts a hand or foot at a point or on an object, <code>oje.setFootIK</code> keeps feet on the ground. Bones of a glTF model can also be moved with KefRame keyframes. See <a href="#characters-with-bones">Characters with bones</a>.</li><li><b>Screen effects.</b> <code>oje.setAntiAliasing(0..2)</code>, <code>oje.setFocus</code>, <code>oje.setMotionBlur</code> and <code>opx.setGodRay</code>.</li><li><b>Guide plugin.</b> The right sidebar lists the commands of the libraries your code uses, with search and insert.</li><li><b>Dev.</b> Alt+S saves only the current file. The Emulator keeps its aspect ratio (type <code>16:9</code> or <code>1280x720</code> in the size box, 0 fills the tab) and no longer starts the game on every save. The Recorder records game sound.</li><li><b>Fixed.</b> Scene boxes no longer change the scene around them when their file is started with <code>setup</code>. HTML and APK no longer lose the first letter of the first text.</li></ul>
 <h2 id="what-s-new-in-0-10-8">What's new in 0.10.8</h2>
@@ -344,6 +462,9 @@ jdh lib add Hello-0.1.0.jbx &lt;project&gt;</code></pre>
 <p><b><code>opx.setQuality</code> or <code>opx.setMaterial</code> changes nothing.</b> They need GPU drawing. Add <code>Use GLManager call glm;</code> and <code>glm.setGL();</code>.</p>
 <p><b>A motion or bone "doesn't exist", or a character that doesn't move.</b> The names come from the model file, and the error message lists the ones it has. If the character stands frozen in the first frame of a motion, <code>oje.playModelAnim</code> is probably being called on every pass of the loop.</p>
 <p><b><code>jdh run</code> says the project is locked.</b> Someone ran <code>jdh lock</code> and a file changed after that. <code>jdh verify</code> shows which. Run <code>jdh lock</code> again to accept the change, or delete <code>jdh.lock</code>.</p>
+<p><b>A sound or image is refused although the file is there.</b> Since 0.10.13 the content has to be what it claims to be. A program, archive or web page named <code>.png</code> or <code>.mp3</code> is not opened. Save the file again from the program that made it.</p>
+<p><b>The error says <code>***</code> instead of a file name.</b> That is a built program hiding its file names. Run the project in Dev., or put <code>hide_directory = 0</code> in <code>project.jbs</code>.</p>
+<p><b>No video on Linux or macOS.</b> Install ffmpeg.</p>
 <p><b><code>if (x &gt; 0)</code> is an error.</b> Conditions use square brackets: <code>if [x &gt; 0]</code>.</p>
 <p><b>A new command doesn't pass the check.</b> It may be experimental. Turn on experimental features in Settings, under Important.</p>
 <p><b>Dev. crashes on start.</b> Hold Shift while opening it to start without plugins. If that doesn't help, run <code>jdh update --repair</code>.</p>
