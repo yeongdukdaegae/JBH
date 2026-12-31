@@ -1,7 +1,7 @@
 // node 에서 wasm 판 엔진으로 프로젝트를 돌림 (시험용) — node runtime/wasm/run.mjs [--check] <프로젝트 폴더> [--main 파일.jb]
 //   EXE (jdh run) 와 같은 줄이 나오는지 보는 데 씀 · 화면 · 소리 · 네트워크는 아직 (M1)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
-import { load } from './jbw.mjs';
+import { load } from './out/jbw.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2); let check = false, dir = null, pick = '', wasm = path.join(here, 'jbw.wasm');
 for (let i = 0; i < args.length; i++) {

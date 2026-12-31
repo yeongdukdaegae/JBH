@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - name: llvm-mingw 받기
         shell: pwsh
@@ -225,7 +225,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - uses: actions/download-artifact@v4
         with:
@@ -284,7 +284,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~\AppData\Local\zig
-          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-
       - uses: actions/download-artifact@v4
         with:
@@ -466,7 +466,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/zig
-          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'tests/libs/**') }}
+          key: zigcache-linux-${{ hashFiles('runtime/**', 'sdk/**', 'src/jdh.c', 'src/jdh/**', 'tests/libs/**') }}
           restore-keys: zigcache-linux-
       - name: 도구 (SDL2 머리 파일 · zig — 묶음에 넣을 x64 · arm64 zig 도 pip 로)
         run: |

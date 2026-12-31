@@ -5,18 +5,23 @@
 #undef fclose
 
 /* 채울 곳 1: 켜기 — 게임 자료를 읽을 수 있게 하고, 네트워크를 쓰면 켬 */
-void jbp_init(void) { }
-void jbp_quit(void) { }
+void jbp_init(void) {}
+
+void jbp_quit(void) {}
 
 /* 채울 곳 2: 게임 묶음 (assets/game.jbp 를 콘솔 패키지의 자료로 넣은 자리) */
 const char *jbp_game(void) { return "assets/game.jbp"; }
 
 /* 채울 곳 3: 저장 — 사용자를 고르고 저장 공간을 연 경로 · 닫은 뒤 확정이 필요하면 save_done 에서 */
 const char *jbp_save_dir(void) { return "save"; }
-void jbp_save_done(void) { }
+
+void jbp_save_done(void) {}
 
 /* 채울 곳 4: 글꼴 — 콘솔에 든 글꼴의 내용 · NULL 이면 assets/fonts/default.ttf */
-const unsigned char *jbp_font(size_t *n) { (void)n; return NULL; }
+const unsigned char *jbp_font(size_t *n) {
+    (void)n;
+    return NULL;
+}
 
 /* 채울 곳 5: 콘솔의 언어 */
 void jbp_lang(char *out, size_t n) { snprintf(out, n, "en"); }

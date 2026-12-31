@@ -1,11 +1,14 @@
 /* run.c — 실행기 (인터프리터)
- *   사람이 다루기 쉽게 기능별 조각 (run 폴더의 u01 ~ u07) 으로 나눔 — 이 파일은 차례대로 포함만 함 (한 번역 단위 그대로 · 동작 같음)
+ *   사람이 다루기 쉽게 기능별 조각 (run 폴더의 u01 ~ u07) 으로 나눔 — 이 파일은 차례대로 포함만 함 (한 번역 단위
+ *     그대로 · 동작 같음)
  *   조각은 Makefile · jdh build exe · wasm build.sh 가 따로 컴파일하지 않음 (runtime/src 바로 아래 .c 만 컴파일)
  */
-#include "run/u01_core.c"   /* 실행 상태 · 차례 (GIL · FIFO · 코어 나누기) · 환경 · 값 */
-#include "run/u02_ext.c"   /* 사용자 라이브러리 (JDH) C 구현 연결 · 호스트 함수 */
-#include "run/u03_eval.c"   /* 식 계산 (ev · ev_ref) */
-#include "run/u04_exec.c"   /* 문장 실행 · 디버거 · 함수 부르기 (exec · seq · jdh_call) */
-#include "run/u05_threads.c"   /* 실행 스레드 · run id · breakRun · deBug 항목 */
-#include "run/u06_builtins.c"   /* jawbreaker · 리스트 명령 (파일 · 잠 · jaw_call) */
-#include "run/u07_start.c"   /* 시작 · 사용자 정의 타입 기본값 */
+#include "run/u01_core.c" /* 실행 상태 · 차례 (GIL · FIFO · 코어 나누기) · 환경 · 값 */
+#include "run/u02_ext.c" /* 사용자 라이브러리 (JDH) C 구현 연결 · 호스트 함수 */
+#include "run/u03_eval.c" /* 식 계산 (ev · ev_ref) */
+#include "run/u04a_exec.c" /* 문장 실행 · 디버거 (exec) */
+#include "run/u04b_interop.c" /* 함수 부르기 · 다른 언어와 주고받기 */
+#include "run/u05_threads.c" /* 실행 스레드 · run id · breakRun · deBug 항목 */
+#include "run/u06a_files.c" /* 출력 · 파일 · 저장 · 클래스 찾기 */
+#include "run/u06b_jaw.c" /* jawbreaker 명령 (jaw_call) */
+#include "run/u07_start.c" /* 시작 · 사용자 정의 타입 기본값 */

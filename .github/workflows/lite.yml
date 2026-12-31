@@ -1,5 +1,5 @@
 # JawBreaker Lite (웹 판) 릴리스 — JDH 와 따로 (자기 판 번호 · 자기 릴리스)
-#   판 번호 = lite/src/jb.html 의 PATCH_NOTES 맨 위 판 (예: 0.9.3) → 릴리스 lite-v0.9.3 · 파일 JawBreaker-Lite.html
+#   판 번호 = lite/src/js/*_patch_data.js 의 PATCH_NOTES 맨 위 판 (예: 0.9.3) → 릴리스 lite-v0.9.3 · 파일 JawBreaker-Lite.html
 #   손으로 돌림 (Run workflow) 또는 lite-v* 태그를 올림
 #   ★ JDH 의 jdh update 는 releases/latest 를 보므로 Lite 릴리스는 절대 「최신」 으로 두지 않음 (--latest=false · 끝에 JDH 릴리스를 다시 최신으로)
 name: Lite release
@@ -23,8 +23,8 @@ jobs:
         id: v
         run: |
           python3 - <<'EOF'
-          import json, os, re
-          s = open('lite/src/jb.html', encoding='utf-8').read()
+          import glob, json, os, re
+          s = open(glob.glob('lite/src/js/*_patch_data.js')[0], encoding='utf-8').read()
           m = re.search(r'const PATCH_NOTES=(\{.*?\});\n', s, re.S)
           notes = json.loads(m.group(1))
           ko = notes['ko'].split('\n\n')[0]
