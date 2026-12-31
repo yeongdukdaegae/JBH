@@ -770,7 +770,7 @@ jobs:
           timeout 600 jdh run FlowPy < /dev/null 2>&1 | tee flowpy.txt || true
           for e in 'py start __main__' 'jb x 7.5 pos [0, 7, 0]' 'py x 7.5' 'end.py ran' 'boss on'; do grep -qxF "$e" flowpy.txt || { echo "✖ 없음 (파이썬 흐름): $e"; exit 1; }; done
           printf 'from JawHelper import setUpJaw\nn = "sec" + "ret.py"\nsetUpJaw(n)\nprint("never")\n' > FlowPy/ai/brain.py; echo 'print("secret ran")' > FlowPy/secret.py   # 변수로 만든 경로는 검사 때 못 보므로 막음
-          timeout 60 jdh run FlowPy < /dev/null > flowpy2.txt 2>&1 || true; cat flowpy2.txt; grep -q '검사 때 찾지 못한 파일입니다' flowpy2.txt; ! grep -q 'secret ran' flowpy2.txt
+          (cd FlowPy && timeout 60 jawbreaker . < /dev/null) > flowpy2.txt 2>&1 || true; cat flowpy2.txt; grep -q '검사 때 찾지 못한 파일입니다' flowpy2.txt; ! grep -q 'secret ran' flowpy2.txt
           jdh new project FlowStart && cp tests/fixtures/flowstart.py FlowStart/start.py && cp tests/fixtures/flowstart-game.jb FlowStart/game.jb && sed -i 's/^main = .*/main = start.py/' FlowStart/project.jbs
           timeout 600 jdh run FlowStart < /dev/null 2>&1 | tee flowst.txt || true
           for e in 'start.py 64' 'game.jb' 'start done'; do grep -qxF "$e" flowst.txt || { echo "✖ 없음 (.py 시작 파일): $e"; exit 1; }; done
