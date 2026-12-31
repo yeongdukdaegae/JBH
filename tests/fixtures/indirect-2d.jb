@@ -1,0 +1,4 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use optix call opx;
+run{ dis.setDisplay(); dis.setupObject(); opx.setIndirect(1); jaw.log("gi 2d"); }

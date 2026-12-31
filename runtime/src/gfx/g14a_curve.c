@@ -82,8 +82,8 @@ void jdh_obj_set_color(const char *id, const char *c) {
     char cl[8];
     if (strlen(h) == 3) snprintf(cl, 8, "#%c%c%c%c%c%c", h[0], h[0], h[1], h[1], h[2], h[2]);
     else snprintf(cl, 8, "#%s", h);
-    if (strcmp(cl, o->color)) {
-        strcpy(o->color, cl);
+    if (o->kind == OK_M3D || strcmp(cl, o->color)) {
+        colPut(o, cl);
         redraw();
     }
 }

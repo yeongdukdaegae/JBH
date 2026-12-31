@@ -488,6 +488,16 @@ static int opxCall(Node *c, Env *env, const char *n) {
         redraw();
         return S_OK;
     }
+    /* opx.setIndirect(float) — 물체에 맞고 튄 빛이 둘레를 물들임 (하늘빛은 트인 만큼만 · 해 그림자를 함께 켬) */
+    if (IS("setIndirect")) {
+        double k = numArg(c->args.v[0], env);
+        if (!(k >= 0 && k <= 10)) RT(c->args.v[0], "간접광의 세기는 0 ~ 10 입니다 (0 = 끔 · 받은 값: %g)", k);
+        OPX_GI = k;
+        if (k > 0) OPX_SHADOW = 1;
+        OPX_VER++;
+        redraw();
+        return S_OK;
+    }
     /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
     if (IS("setAO")) {
         OPX_AO = numArg(c->args.v[0], env) != 0;
@@ -792,7 +802,7 @@ static Obj *faceNew(Obj *m, int k, const char *color, Obj *old) {
         f->tags = old->tags;
         f->ntags = old->ntags;
         f->btn = old->btn;
-        f->bst = old->bst;
+        memcpy(f->bst, old->bst, sizeof f->bst);
         f->an = old->an;
         if (f->an) {
             animObjDel(old);

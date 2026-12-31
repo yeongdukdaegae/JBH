@@ -1,16 +1,6 @@
 /* r07b_trace.c — 기본 그리기: 환경 · 광선 따라가기
  * render.c 가 차례대로 포함함 (따로 컴파일하지 않음) */
 
-static inline double swShVP(int x, int y, double sx, double *P) { /* 화면 화소 → 카메라 공간 자리 (0 = 빈 곳) */
-    float w = DBZ[(size_t)y * DBW + x];
-    if (w <= 0) return 0;
-    double z = 1.0 / w;
-    P[0] = ((x + 0.5) / sx - C3W / 2) * z / C3f;
-    P[1] = (C3H / 2 - (y + 0.5) / sx) * z / C3f;
-    P[2] = z;
-    return z;
-}
-
 static float SWCL[17];
 static int SWCLON; /* 구름 그림자 (clParams 와 같은 값) */
 
@@ -100,6 +90,7 @@ static void swShRows(int ya, int yb) {
                 W[q] = C3E[q] + C3R[q] * P[0] + C3U[q] * P[1] + C3F[q] * P[2];
                 N[q] = C3R[q] * n[0] + C3U[q] * n[1] + C3F[q] * n[2];
             }
+            if (GION) giFace(x, y, sx, P, N);
             double nl = dot3(N, swLd);
             if (nl <= 0) continue;
             double hd[3];
@@ -110,7 +101,9 @@ static void swShRows(int ya, int yb) {
             ed = ed <= 0.75 ? 0 : ed >= 1 ? 1 : (ed - 0.75) / 0.25;
             ed = ed * ed * (3 - 2 * ed);
             if (ed >= 1) continue;
-            for (int q = 0; q < 3; q++) d[q] = W[q] - swE[q];
+            /* 간접광을 켜면 어두운 방의 모서리로 해가 새지 않게: 빛 쪽 대신 면 방향으로 띄움 */
+            double of = GION ? tx * (0.6 + 2.6 * sqrt(fmax(0, 1 - nl * nl))) : 0;
+            for (int q = 0; q < 3; q++) d[q] = W[q] + N[q] * of - swE[q];
             double cz = dot3(d, swF);
             if (cz <= 1) continue;
             double u = dot3(d, swR) * swFl / cz + S * 0.5 - 0.5, v = S * 0.5 - dot3(d, swU) * swFl / cz - 0.5;
@@ -119,6 +112,7 @@ static void swShRows(int ya, int yb) {
             if (iu < 1 || iv < 1 || iu >= S - 2 || iv >= S - 2) continue;
             double tn = sqrt(fmax(0, 1 - nl * nl)) / fmax(nl, 0.05), b = tx * (1.5 + fmin(tn, 8.0) * 1.2), vis = 0,
                    wx[4] = {1 - ax, 1, 1, ax}, wy[4] = {1 - ay, 1, 1, ay};
+            if (GION) b = tx * 0.5;
             /* 3×3 쌍선형 (가장자리 계단 없이) */
             for (int j = 0; j < 4; j++) {
                 const float *r = SWSM + (size_t)(iv - 1 + j) * S + iu - 1;
@@ -132,6 +126,7 @@ static void swShRows(int ya, int yb) {
             double k = swK * nl, f = (swA + (1 - swA) * k * vis) / fmax(1e-3, swA + (1 - swA) * k);
             if (f > 1) f = 1;
             if (f < 0) f = 0;
+            if (GION) SWGF[(size_t)y * DBW + x] = (float)f;
             unsigned char *c = (unsigned char *)&DBC[(size_t)y * DBW + x];
             for (int q = 0; q < 3; q++) c[q] = (unsigned char)(c[q] * f + 0.5);
         }
@@ -149,6 +144,7 @@ static void dbBand(void *cx, int i0, int i1) {
         int np = DB_PASS == 5 ? 1 : DB_PASS == 6 ? 2 : (DB_RT ? (RT_LAYERS ? 2 : 3) : 2);
         for (int pi = 0; pi < np; pi++) {
             int pass = DB_PASS == 5 ? 5 : DB_PASS == 6 ? P6[pi] : (DB_RT ? P1[pi] : (pi ? 3 : 1));
+            if (DB_ONLY && (DB_ONLY == 1) != (pass == 1)) continue;
             int sub = pass == 1 && DB_DEFER ? 2 : 1;
             for (int sp = 0; sp < sub; sp++) { /* 불투명: 번호만 → 색 → 구멍 난 그림 (차례는 번호로 지킴) */
                 if (sp == 1) {

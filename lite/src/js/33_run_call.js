@@ -1228,7 +1228,8 @@
           k = keyCanon(ev(c.toExpr, env));
         if (!o.btn) {
           o.btn = true;
-          o.btnSeen = o.relSeen = performance.now();
+          o.relSeen = o.relSeenR = performance.now();
+          o.btnSeen = [o.relSeen, o.relSeen];
         }
         for (const set of keyBinds.values()) set.delete(o.id); // 버튼 하나에 키 하나 ("" = 풀기)
         if (k) {
@@ -1248,7 +1249,8 @@
         const o = objOf(idArg(c, 0, env), c);
         if (!o.btn) {
           o.btn = true;
-          o.btnSeen = o.relSeen = performance.now();
+          o.relSeen = o.relSeenR = performance.now();
+          o.btnSeen = [o.relSeen, o.relSeen];
         }
         return;
       }
@@ -2143,10 +2145,8 @@
             cl = parseColor(ev(c.args[1], env), c.args[1]),
             ms = tweenMs(c, env);
           if (ms > 0) return tween(o, 'color', hexRgb(cl), ms);
-          if (o.color !== cl) {
-            o.color = cl;
-            redraw();
-          }
+          colPut(o, cl);
+          redraw();
           return;
         }
         case 'setObjOverlay': {

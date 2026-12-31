@@ -277,6 +277,7 @@ static void glDrawRet(int w, int h, double n, double f) { /* 붙박이 지형 �
                 (float)(EXF[2] / 255.0));
     glWatU(p);
     shUni(p);
+    giUni(p, !SH_PASS && !DEPTHP);
     /* (최적화) 거울 그림도 붙박이 — 거울 면 뒤쪽은 화소에서 버림 */
     if (MIRP)
         G.Uniform4f(G.GetUniformLocation(p, "uCp"), (float)MPW[0], (float)MPW[1], (float)MPW[2],

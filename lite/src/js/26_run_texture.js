@@ -338,6 +338,15 @@
           .padStart(2, '0'),
       )
       .join('');
+  // 색 바꾸기 — 3D 모델이면 모든 면도 같이 (면 하나는 "id_번호" 로)
+  function colPut(o, cl) {
+    o.color = cl;
+    if (o.kind !== 'm3d') return;
+    for (const id of o.m3.fids) {
+      const f = objects.get(id);
+      if (f && f.kind === 'f3d') f.color = cl;
+    }
+  }
   function tween(o, prop, to, ms, ease) {
     // 지금 값 → to 로 ms 동안 (끝나면 다음 줄) · ease = 이징 함수 (없으면 고른 빠르기)
     const key = o.id + '|' + prop,
@@ -408,7 +417,7 @@
       else if (w.prop === 'angle') setAng(w.o, v[0]);
       else if (w.prop === 'ov')
         w.o.ov = { color: rgbHex(v.slice(0, 3)), a: Math.max(0, Math.min(255, Math.round(v[3]))) };
-      else w.o.color = rgbHex(v);
+      else colPut(w.o, rgbHex(v));
       if (w.first) {
         const f = w.first;
         w.first = null;

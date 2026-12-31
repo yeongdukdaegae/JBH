@@ -9,7 +9,7 @@ function loadedRun(prog, name) {
 function walkCalls(list, fn) {
   for (const s of list) {
     if (s.k === 'call') fn(s);
-    else if (s.k === 'run' || s.k === 'loop' || (s.k === 'func' && s.atStart)) walkCalls(s.body, fn);
+    else if (s.k === 'run' || s.k === 'loop' || s.k === 'func') walkCalls(s.body, fn);
     else if (s.k === 'if') {
       walkCalls(s.then, fn);
       if (s.else) walkCalls(s.else, fn);

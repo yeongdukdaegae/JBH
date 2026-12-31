@@ -15,8 +15,10 @@
 #include "render/r02d_bvh.c" /* 광선 나무 · 그림자 · 둘레 가림 · 조각 면 */
 #include "render/r02e_gas.c" /* 깨진 면 · 기체 그리기 */
 #include "render/r03a_plan.c" /* 그림자 상자와 그릴 차례 정하기 */
+#include "render/r03h_gi.c" /* 간접광의 격자 크기 · GL 셰이더 */
 #ifndef JB_WASM
 #include "render/r03b_shader.c" /* GL 셰이더 만들기 (glInit) */
+#include "render/r03i_giup.c" /* 간접광 격자 올리기 */
 #include "render/r03c_upload.c" /* 모델 · 지형 올리기 · 올려 둔 모델 그리기 */
 #include "render/r03d_glass.c" /* 사실적 투명 (GL) */
 #include "render/r03e_hdr.c" /* HDR · 블룸 · 둘레 가림 · 깊이 */
@@ -36,10 +38,13 @@
 #include "render/r05e_after.c" /* 잔상 (opx.setObjAfI) — 지나간 자세를 옅은 사본으로 */
 #include "render/r05f1_trace.c" /* 레이저: 빛의 길 (굴절 · 반사 · 부채꼴) */
 #include "render/r05f2_glow.c" /* 레이저: 빛줄기 · 번짐 격자 · 그리기 */
+#include "render/r05g1_probe.c" /* 간접광: 빛을 재는 점 · 광선 (opx.setIndirect) */
+#include "render/r05g2_grid.c" /* 간접광: 격자 자리 · 조금씩 다시 재기 */
 #include "render/r06a_batch.c" /* 3D 장면: 화면 밖 고르기 · 꼭짓점 채우기 */
 #include "render/r06b_scene.c" /* 3D 장면 그리기 (render3dIn) */
 #ifndef JB_WASM
 #include "render/r07a_raster.c" /* 기본 그리기: 삼각형 칠하기 · 깊이 · 그림자 지도 */
+#include "render/r07d_indirect.c" /* 기본 그리기: 간접광을 화소에 */
 #include "render/r07b_trace.c" /* 기본 그리기: 환경 · 광선 따라가기 */
 #include "render/r07c_compose.c" /* 기본 그리기: 겹치기 · 한 프레임 (dbDraw) */
 #endif

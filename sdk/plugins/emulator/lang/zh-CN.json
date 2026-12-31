@@ -50,7 +50,7 @@
   "OPEN_PROJECT": "请先打开项目",
   "MAC_TITLE": "创建宏 — Emulator",
   "MAC_INTRO": "每个项目最多 5 个宏 (项目文件夹之外 · 按序号) · 按下运行 · 再按停止 · 仅输入命令",
-  "MAC_HELP": "录制: Alt+R 开始 · Alt+Space 切换暂停 · Alt+R 结束\r\n\r\n命令 (JB · Python 形式)\r\n\r\nkey(\"space\")  按下并松开\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面单位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (缩进)\r\n\r\n注释 // · #  ·  末尾的 ; 可有可无\r\n不能使用其他命令",
+  "MAC_HELP": "录制: Alt+R 开始 · Alt+Space 切换暂停 · Alt+R 结束\r\n\r\n命令 (JB · Python 形式)\r\n\r\nkey(\"space\")  按下并松开\r\nkeyDown(\"a\") · keyUp(\"a\")\r\nclick(x, y)  画面单位\r\nmouseDown(x, y) · mouseUp(x, y)\r\nrightClick(x, y) · rightDown(x, y) · rightUp(x, y)\r\nmove(x, y)\r\nwheel(1)\r\ntext(\"文字\")\r\nwait(ms)\r\nrepeat(n) { … }\r\nfor _ in range(n):  (缩进)\r\n\r\n注释 // · #  ·  末尾的 ; 可有可无\r\n不能使用其他命令",
   "BTN_SAVE": "保存",
   "BTN_RESHOOT": "重新截取",
   "BTN_PTSAVE": "保存存档点",

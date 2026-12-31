@@ -10,6 +10,9 @@
 //                                · mouse · touch · pen · not the ✕ bar at the top
 //                                · even a quick tap stays 1 for at least 1 frame (checking every frame won't miss it)
 //                                · 0 while the display is closed
+//   can.ScreenRightClicked       1 while the screen is pressed with the right mouse button, otherwise 0  (bit) — right click · same rules as ScreenClicked
+//                                · the two never mix (the left button only sets ScreenClicked) · position: can.MouseX · MouseY · always 0 on touch screens
+//                                · Emulator tab: while a game that uses right click is running, right clicks go to the game (pause first, then right-click to edit)
 //   can.MouseX · can.MouseY      mouse (touch) position (float) — same coordinates as objects
 //   can.Wheel                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
 //                                · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
@@ -38,6 +41,9 @@
 //                                · even a very short press is 1 for at least 1 frame · e.g. run while held  loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   1 the moment a press on the button is let go (bit) — released anywhere · once (reading resets it) · older than 0.5 s doesn't count
 //                                · IsButtonReleased works too · in a bound file, can.obj.IsButtonPushed without an id = itself
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                the three above with the right mouse button — right-clicked · held · let go  (bit)
+//                                · e.g. can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("menu"); } dis.waitF(1); }
 //   can.bindInput("button id") to ("key");
 //                                while that button is held, the key counts as pressed — jaw.isKeyInput("key") is 1
 //                                · makes it a button if it isn't one · one key per button (calling again replaces it · to ("") unbinds)

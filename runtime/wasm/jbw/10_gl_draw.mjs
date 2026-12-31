@@ -39,7 +39,17 @@
     const rtOn = rt.active;
     rt.f3 = F[65];
     g3ShU(U, g3.shF);
-    if (g3.shF) {
+    giU(U, true);
+    if (g3.gi) {
+      const ln = FS_[75] | 0;
+      gl.uniform1i(U.uGiN, ln);
+      if (ln) {
+        gl.uniform4fv(U.uGiLp, FS_.subarray(80, 80 + ln * 4));
+        gl.uniform4fv(U.uGiLc, FS_.subarray(144, 144 + ln * 4));
+        gl.uniform4fv(U.uGiLd, FS_.subarray(208, 208 + ln * 4));
+      }
+    }
+    if (g3.shF || g3.gi) {
       gl.uniform3f(U.uCe, F[6], F[7], F[8]);
       gl.uniform3f(U.uCr, F[56], F[57], F[58]);
       gl.uniform3f(U.uCu, F[59], F[60], F[61]);

@@ -96,6 +96,9 @@
 //   runState("id")        值: 0 运行中 · 1 冻结 · 2 结束 (被停止 · 运行到底)
 //   runId()               值: 当前 run 的 id (run call 名称 · 否则为固定十六进制)
 //   throw("消息")         故意产生错误 — 在 deBug 启动的文件中则留在该 id，否则像普通错误一样停止
+//   try { … } catch (e) { … }   捕获其中发生的错误并转到 catch — 程序继续运行 · e = 错误文本 (string) · 不需要时写 catch { … }
+//                         · 被调用函数中的错误 · wait 之后的错误 · throw 也能捕获 · 不捕获一同启动的其他 run 的错误
+//                         · break() · return() · returnVal 照常 (属于外层循环 · 函数)
 //   goTo(行)              跳到该行的语句并从那里继续 (行号是编辑器左侧的数字)
 //                         · 只能跳到当前块或其外层块中的语句 (例如跳出 loop 回到前面)
 //                         · 不能进入内层块 · 其他函数 · 其他 run · 必须是以该行开头的语句
@@ -112,6 +115,8 @@
 //   var 类型 call 名称;          类型: int float string bit  (matrix · list 见下文) · double = 与 float 相同
 //   类型 名称; · 类型 名称 = 值;      简写 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定义的类型用 var … call)
 //   名称 = 值;
+//   a / b                        除法 — 始终保留小数: 9 / 2 → 4.5 (int 之间也是 · 用在哪里都一样) · 只有放进 int 变量 · 序号 · 次数时才舍去小数: int k = 9 / 2; → 4
+//                                只要商时用 floor(9 / 2) → 4 (负数向下取整) · int 除以 0 为运行错误
 //   a % b                        余数 — 7 % 3 → 1 · 小数也可以 (7.5 % 2 → 1.5) · 除以 0 是运行错误 · 例: if [tick % 180 == 0]{ }   (60 fps 时每 3 秒)
 //   名称 += 值;                  复合赋值 (0.10.0b) — 等同于 名称 = 名称 + 值; · -= *= /= 也可以
 //                                列表项 · 矩阵元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -130,6 +135,7 @@
 //                                也可以用 and · or · xor (只有其一) · nand · nor · not [条件] · && · ||
 //                                优先级 not > and · nand > xor > or · nor    ·  用 ( ) 分组
 //                                例: if [hp > 0] and not [jaw.isKeyInput("esc")] or ([x < 0] xor [y < 0]){ }
+//   也可直接作为值               hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);   (只写 [p] 则为矩阵)
 //   loop{ }                      无限重复 (用 terminate() 结束)
 //   loop for 1000{ }             重复 1000 毫秒 (开始时确定结束时刻 · 每次重复开始前检查时间)
 //   loop [条件] for 3000{ }      条件为真且未超过 3000ms 时重复
@@ -156,6 +162,7 @@
 //   myList.remove(索引);             移除该元素
 //   myList.clear();                  全部清空
 //   myList.length                    元素个数 (int)
+//   zz.items.length · zz.items.find(值)   也能读取库中的列表 (文本中用 %zz.items.length%) · 类型的列表字段还可修改: hero.bag.add(值);
 //   myList.find(值)                  值第一次出现的索引 (没有则为 0)
 //   print(myList);  "%myList%"    → [1, 2, "三"]
 //   · 把列表元素写在数字的位置时检查它是不是数字，写在字符串的位置时检查它是不是字符串 (运行时检查)

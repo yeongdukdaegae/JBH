@@ -96,6 +96,9 @@
 //   runState("id")        value: 0 running · 1 frozen · 2 ended (stopped · reached the end)
 //   runId()               value: id of the current run (run call name · otherwise the fixed hex id)
 //   throw("message")      raise an error on purpose — kept in the id inside a deBug file, otherwise stops like any error
+//   try { … } catch (e) { … }   catches an error raised inside and goes on with catch — the program keeps running · e = error text (string) · catch { … } if you do not need it
+//                         · also errors inside called functions, after wait, and throw · not errors of other runs started from it
+//                         · break() · return() · returnVal work as usual (they belong to the loop / function outside)
 //   goTo(line)            jump to the statement on that line and continue from there (the number in the editor's gutter)
 //                         · only to a statement in the current block or a block around it (e.g. leave a loop and go back up)
 //                         · not into an inner block · another function · another run · the line must start a statement
@@ -112,6 +115,8 @@
 //   var type call name;          types: int float string bit  (matrix · list below) · double = same as float
 //   type name; · type name = value;   short form (no var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type-named types use var … call)
 //   name = value;
+//   a / b                        division — always keeps the fraction: 9 / 2 → 4.5 (ints too, wherever it is used) · the fraction is dropped only when stored in an int variable, index or count: int k = 9 / 2; → 4
+//                                for the whole part use floor(9 / 2) → 4 (rounds down for negatives) · dividing ints by 0 is a runtime error
 //   a % b                        remainder — 7 % 3 → 1 · floats too (7.5 % 2 → 1.5) · dividing by 0 is a run error · e.g. if [tick % 180 == 0]{ }   (every 3 s at 60 fps)
 //   name += value;               compound assignment (0.10.0b) — same as name = name + value; · -= *= /= too
 //                                list items · matrix elements · obj.id.Xpos too: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -130,6 +135,7 @@
 //                                and · or · xor (exactly one) · nand · nor · not [cond] · && · || work too
 //                                precedence not > and · nand > xor > or · nor  ·  group with ( )
 //                                e.g. if [hp > 0] and not [jaw.isKeyInput("esc")] or ([x < 0] xor [y < 0]){ }
+//   also as a value              hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);   ([p] alone is a matrix)
 //   loop{ }                      repeat forever (end with break() or terminate())
 //   loop for 1000{ }             repeat for 1000 milliseconds (the end time is set at the start · checked before each pass)
 //   loop [condition] for 3000{ } repeat while the condition holds and 3000 ms haven't passed
@@ -156,6 +162,7 @@
 //   myList.remove(index);            remove that item
 //   myList.clear();                  remove everything
 //   myList.length                    number of items (int)
+//   zz.items.length · zz.items.find(value)   lists of a library can be read too (%zz.items.length% inside text) · list fields of a Type can also be changed: hero.bag.add(value);
 //   myList.find(value)               index of the first match (0 if none)
 //   print(myList);  "%myList%"    → [1, 2, "three"]
 //   · an item used where a number is expected must be a number, where a string is expected a string

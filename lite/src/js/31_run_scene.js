@@ -252,7 +252,27 @@
     if (ev(s.cond, env) !== 0) return block(s.then, env);
     if (s.else) return s.elseIf ? exec(s.else[0], env) : block(s.else, env);
   }
+  // try { } catch (e) { }: 안에서 난 오류 (부른 함수 안의 것도 · 기다린 뒤의 것도) 를 잡아 catch 로
+  function runTry(s, env) {
+    const keep = [selfNow, idOvNode, idOv];
+    const bad = e => {
+      if (!(e instanceof JBError) || e instanceof JBGoto) throw e;
+      [selfNow, idOvNode, idOv] = keep;
+      if (s.name === null) return block(s.else, env);
+      const e2 = new Env(env);
+      e2.def(s.name, 'string', String(e.message));
+      return seq(s.else, 0, e2);
+    };
+    let r;
+    try {
+      r = block(s.then, env);
+    } catch (e) {
+      return bad(e);
+    }
+    return r && r !== RETS && r.then ? r.then(undefined, bad) : r;
+  }
   function runIf(s, env) {
+    if (s.isTry) return runTry(s, env);
     for (;;) {
       let r;
       try {

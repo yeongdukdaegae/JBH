@@ -278,6 +278,7 @@ typedef struct {
     const unsigned long long *svm;
     Obj **LO;
     double skyO, pc[3], gk, gc[3];
+    unsigned char em;
     unsigned char *cls;
     const int *L;
     Tri3 *T;
@@ -510,6 +511,7 @@ static void tfFill(void *cx, int a, int b) {
         T->sg = Q->sg;
         T->ior = Q->ior;
         T->a0 = Q->a0;
+        T->em = Q->em;
         memcpy(T->bc, Q->bc, 3);
         T->ro = (unsigned short)Q->ro;
         Hit3 *h = &Q->H[k];

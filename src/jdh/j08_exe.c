@@ -539,9 +539,6 @@ static int cmdRun(const char *projArg, const char *mainArg) {
         char *cmd = fmtdup("cd \"%s\" && %s \"%s\"", pd, py ? "python3" : ph ? "php" : "node", nj);
 #endif
         int r = run(cmd);
-#ifndef _WIN32
-        if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
-#endif
         return r;
     }
     char *bd = fmtdup("%s/build/jdh/run", pd);
@@ -578,9 +575,6 @@ static int cmdRun(const char *projArg, const char *mainArg) {
     /* 오류는 이 창에만 (메시지 상자 없이) · 리눅스에서 Windows 대상이면 wine 으로 (시험용) */
     char *cmd = fmtdup("%s\"%s\" --no-box%s%s", hostRuns() ? "" : "wine ", out, mopt, RUN_PASS);
     int r = run(cmd);
-#ifndef _WIN32
-    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
-#endif
     return r;
 }
 

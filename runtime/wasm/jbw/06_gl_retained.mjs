@@ -40,7 +40,7 @@
     }
     if (dp) [g3.p2, g3.U2] = dp === 1 ? g3.pD : g3.pE;
     else {
-      let full = !!g3.su;
+      let full = !!g3.su || !!g3.gi;
       for (let i = 0; i < n && !full; i++) full = I[i * RIF + 50] > 0;
       if (full && !g3.pB) {
         g3.mk(true);
@@ -80,6 +80,7 @@
     gl.uniform1f(U.uLb, 0.0);
     if (!sp && !dp) g3.shF = shOn ? g3.su : null;
     g3ShU(U, sp ? null : g3.shF);
+    if (!dp) giU(U, !sp);
     const nw = F[4] | 0;
     gl.uniform1i(U.uWn, nw);
     gl.uniform1i(U.uWu, F[5] | 0);

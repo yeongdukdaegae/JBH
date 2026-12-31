@@ -448,6 +448,7 @@ colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj · collid
 colliders	obj	keyword	object	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.n) · collidedPointX/Y(.n) — collision info
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 1 while the screen is pressed
+Canvas	ScreenRightClicked	var	bit	ScreenRightClicked	Canvas · 1 while the right mouse button is pressed
 Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · fix an object to the camera (UI · position = screen coordinate)
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · make a text input box on the screen
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · input box kind (text · number · password · multi)
@@ -615,6 +616,8 @@ GLManager	setGL	func	()	setGL();	GLManager · draw the whole project's 3D on the
 @stmt	loop{}	snippet		loop{\n    $0\n}	repeat forever (leave with break)
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	repeat a set number of times
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	repeat a set number of times
+@stmt	try	snippet		try {\n    $0\n} catch (e) {\n    \n}	catch errors and go on
+@stmt	catch	snippet		catch (e) {\n    $0\n}	when an error occurs
 @stmt	var	snippet		var $0	declare a variable
 @stmt	var	snippet		var $0	declare a variable
 @stmt	Use	snippet		Use $0	use a library (Use name call alias;)
@@ -805,6 +808,7 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · realistic light on / off (default 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · bloom (bright areas glow)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · light shafts (0 = off)
+optix	setIndirect	builtin	(float.strength=1)	setIndirect($01);	opx · indirect light: bounced light colours the surroundings (0 = off · 1 = real ratio)
 optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · laser in fog (object id as direction = aim)
 optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · remove a laser
 optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · haze of the air where lasers show · color

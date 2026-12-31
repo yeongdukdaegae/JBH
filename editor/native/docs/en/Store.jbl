@@ -25,5 +25,6 @@
 //     · each write appends one line to .log (fast even for big collections) · when .log grows past .json they are merged into .json (written to .tmp, then swapped in)
 //     · stopping while writing loses at most the last line · a file broken in the middle is an error on that line
 //   web · HTML · APK: that device's browser storage (separate per project name · gone if cleared)
+//   · if it cannot be saved (the browser blocks storage · no space) that line raises an error — to keep the game going: try { db.set("best", "me", 10); } catch (e) { jaw.log(e); }
 //   · collection names: letters · digits · _ · - (up to 64) · values go through JSON once (matrix → list · data → hex text)
 //   · never store passwords as they are — mix them, e.g. sha256Str(randomToken(16) + password)

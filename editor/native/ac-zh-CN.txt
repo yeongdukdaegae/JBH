@@ -448,6 +448,7 @@ colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collid
 colliders	obj	keyword	对象	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.序号) · collidedPointX/Y(.序号) — 碰撞通知
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 按住屏幕时为 1
+Canvas	ScreenRightClicked	var	bit	ScreenRightClicked	Canvas · 按住右键时为 1
 Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · 把对象固定在摄像机上 (UI · 位置 = 屏幕坐标)
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 在屏幕上创建文字输入框
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 输入框类型 (text · number · password · multi)
@@ -615,6 +616,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 用 GPU (OpenGL) 绘制整个项�
 @stmt	loop{}	snippet		loop{\n    $0\n}	无限重复 (用 break 跳出)
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重复指定次数
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	重复指定次数
+@stmt	try	snippet		try {\n    $0\n} catch (e) {\n    \n}	捕获错误并继续
+@stmt	catch	snippet		catch (e) {\n    $0\n}	发生错误时
 @stmt	var	snippet		var $0	声明变量
 @stmt	var	snippet		var $0	声明变量
 @stmt	Use	snippet		Use $0	使用库 (Use 名称 call 别名;)
@@ -805,6 +808,7 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 真实光照开 · 关 (默认 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 泛光 (亮处晕开)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 光束 (0 = 关)
+optix	setIndirect	builtin	(float.strength=1)	setIndirect($01);	opx · 间接光: 反弹的光染上周围 (0 = 关 · 1 = 真实比例)
 optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 雾中的激光 (方向填对象 id = 瞄准)
 optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · 删除激光
 optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · 显示激光的空气朦胧度 · 颜色

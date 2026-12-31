@@ -392,7 +392,134 @@ int block(NodeList *l, Env *env) {
     return r;
 }
 
+/* try { } catch { }: 안에서 난 오류를 잡아 catch 로 — 오류 글은 e 로 (부른 함수 안의 오류도) */
+static int runCatch(Node *s, Env *env, const char *msg) {
+    if (!s->name) return block(&s->els, env);
+    Env *e2 = env_new(env);
+    env_def(e2, s->name, TY_STRING, NULL, v_str(msg));
+    return seq(&s->els, 0, e2);
+}
+
+typedef struct { /* 오류로 건너뛴 뒤 되돌릴 것 */
+    int sync, dn;
+    Node *syncNode, *idOvNode;
+    const char *selfNow, *idOv;
+    struct Obj *curObj;
+    Dc *dc;
+} TryKeep;
+
+static TryKeep tryKeep(Env *env) {
+    Dc *d = dcOf(env);
+    TryKeep k = {C.sync, d->n, C.syncNode, C.idOvNode, C.selfNow, C.idOv, C.curObj, d};
+    return k;
+}
+
+static void tryBack(const TryKeep *k) {
+    C.sync = k->sync;
+    C.syncNode = k->syncNode;
+    C.idOvNode = k->idOvNode;
+    C.idOv = k->idOv;
+    C.selfNow = k->selfNow;
+    C.curObj = k->curObj;
+    C.sig = 0;
+    k->dc->n = k->dn;
+}
+
+#ifndef JB_WASM
+extern __thread jmp_buf *JB_CATCH;
+extern __thread char JB_CATCH_MSG[1024];
+
+static int runTry(Node *s, Env *env) {
+    TryKeep k = tryKeep(env);
+    jmp_buf jb, *prev = JB_CATCH;
+    JB_CATCH = &jb;
+    if (!setjmp(jb)) {
+        int r = block(&s->then, env);
+        JB_CATCH = prev;
+        return r;
+    }
+    JB_CATCH = prev;
+    tryBack(&k);
+    char m[1024];
+    snprintf(m, sizeof m, "%s", JB_CATCH_MSG);
+    return runCatch(s, env, m);
+}
+#else
+/* wasm: 기다릴 수 있는 자리에서는 try 의 몸통을 코루틴으로 따로 돌리고 끝나기를 기다림 (JS 예외는 멈췄다 이어 가는
+ * 자리를 지나지 못함) · 값을 돌려주는 함수 안 (기다리지 않음) 에서는 JS 의 try 로 바로 */
+extern char JB_CATCH_MSG[1024];
+void co_catch(void (*fn)(void *), void *ud);
+int jbw_try_sync(Node *s, Env *env, int *r); /* wasm.c · 0 = 오류 */
+void co_wait_ctr(volatile long *ctr);
+void gfx_pip_mark(int m[3]);
+void gfx_pip_back(const int m[3]);
+
+typedef struct {
+    Node *s;
+    Env *env;
+    int r, bad, pip[3];
+    volatile long done;
+    Ctl c;
+    char msg[1024];
+} TryCo;
+
+static void tryCaught(void *a) {
+    TryCo *t = a;
+    t->bad = 1;
+    gfx_pip_back(t->pip);
+    snprintf(t->msg, sizeof t->msg, "%s", JB_CATCH_MSG);
+    t->done++;
+}
+
+static void tryBody(void *a) {
+    TryCo *t = a;
+    double st = C.sliceT;
+    C = t->c;
+    C.sliceT = st;
+    co_catch(tryCaught, t);
+    t->r = block(&t->s->then, t->env);
+    co_catch(NULL, NULL);
+    t->c = C;
+    t->done++;
+}
+
+static int runTry(Node *s, Env *env) {
+    TryKeep k = tryKeep(env);
+    if (C.sync > 0) {
+        int r = S_OK, pip[3];
+        gfx_pip_mark(pip);
+        if (jbw_try_sync(s, env, &r)) return r;
+        gfx_pip_back(pip);
+        tryBack(&k);
+        char m[1024];
+        snprintf(m, sizeof m, "%s", JB_CATCH_MSG);
+        return runCatch(s, env, m);
+    }
+    TryCo *t = jb_calloc(sizeof *t);
+    t->s = s;
+    t->env = env;
+    t->c = C;
+    gfx_pip_mark(t->pip);
+    rt_spawn_now(tryBody, t);
+    while (!t->done) co_wait_ctr(&t->done);
+    int r = t->r;
+    if (t->bad) {
+        tryBack(&k);
+        r = runCatch(s, env, t->msg);
+    } else {
+        double st = C.sliceT;
+        C = t->c;
+        C.sliceT = st;
+    }
+    free(t);
+    return r;
+}
+
+int rt_try_body(Node *s, Env *env) { return block(&s->then, env); }
+#endif
+
 static int runIf(Node *s, Env *env) {
+    if (s->isTry) return runTry(s, env);
     for (;;) {
         int r;
         if (evn(s->expr, env) != 0) r = block(&s->then, env);

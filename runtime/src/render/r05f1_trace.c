@@ -51,7 +51,8 @@ typedef struct LzB_ {
     int (*t)[2];
 } LzB;
 
-static LzB LZB[24];
+#define LZ_TREES 96
+static LzB LZB[LZ_TREES];
 static unsigned lzTick;
 
 static const int *lzTri(const Model3 *md, const int *q) { return md->p[q[0]].t[q[1]]; }
@@ -119,7 +120,7 @@ static LzB *lzTree(const Model3 *md) {
     if (nt <= 48) return NULL;
     unsigned h = lzHash(md);
     int old = -1;
-    for (int i = 0; i < 24; i++) {
+    for (int i = 0; i < LZ_TREES; i++) {
         if (LZB[i].md == md && LZB[i].h == h) {
             LZB[i].used = lzTick;
             return &LZB[i];
@@ -201,7 +202,7 @@ static int lzBox(const LzBn *b, const double *o, const double *iv, double tm) {
 }
 
 /* 물체 하나와 만나는 가장 가까운 곳 — n = 세계 법선 (굽은 면은 이어진 법선) */
-static int lzObj(const LzO *O, const double *o, const double *d, double *tb, double *n) {
+static int lzObjP(const LzO *O, const double *o, const double *d, double *tb, double *n, int *part) {
     double e[3] = {O->P[0] - o[0], O->P[1] - o[1], O->P[2] - o[2]}, tc = dot3(e, d);
     if (tc < -O->R || tc > *tb + O->R || dot3(e, e) - tc * tc > O->R * O->R) return 0;
     double lo[3], ld[3];
@@ -231,6 +232,7 @@ static int lzObj(const LzO *O, const double *o, const double *d, double *tb, dou
         for (int p = 0; p < md->np; p++)
             for (int k = 0; k < md->p[p].ntri; k++) lzHitTri(md, p, k, lo, ld, 1e-4, &h);
     if (h.p < 0) return 0;
+    *part = h.p;
     *tb = h.t;
     const int *t = md->p[h.p].t[h.k];
     double e1[3], e2[3], g[3], m[3];
@@ -279,75 +281,86 @@ static int lzObj(const LzO *O, const double *o, const double *d, double *tb, dou
     return 1;
 }
 
+static int lzObj(const LzO *O, const double *o, const double *d, double *tb, double *n) {
+    int p;
+    return lzObjP(O, o, d, tb, n, &p);
+}
+
+/* 광선이 맞을 수 있는 물체면 채움 (자리 · 크기 · 회전 · 종류 · 색) */
+static int lzMake(LzO *O, Obj *o) {
+    if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->off || o->ter || o->gas || o->alpha == 0) return 0;
+    M3 *m = o->m3;
+    Model3 *md = m->model;
+    if (md->cave || md->liq || md->wat || md->nv < 3) return 0;
+    /* 보통 반투명은 지나감 */
+    int gls = m->rtr && OPX_SHADER,
+        met = !gls && ((m->metal > 0.4) || (m->pb && m->pbM > 0.6 && m->pbR >= 0 && m->pbR < 0.3));
+    if (!gls && o->alpha > 0 && o->alpha < 200) return 0;
+    if (!o->scale[0] || !o->scale[1] || !m->sz) return 0;
+    if (md->rad <= 0) {
+        double r2 = 0;
+        for (int v = 0; v < md->nv; v++) r2 = fmax(r2, dot3(md->v[v], md->v[v]));
+        md->rad = sqrt(r2);
+    }
+    memset(O, 0, sizeof *O);
+    O->o = o;
+    O->md = md;
+    O->P[0] = o->pos[0];
+    O->P[1] = o->pos[1];
+    O->P[2] = m->z;
+    O->s[0] = o->scale[0];
+    O->s[1] = o->scale[1];
+    O->s[2] = m->sz;
+    O->R = md->rad * fmax(fabs(O->s[0]), fmax(fabs(O->s[1]), fabs(O->s[2]))) * (md->sk ? 1.6 : 1.001) + 1e-6;
+    double D = M_PI / 180, cx = cos(m->rot[0] * D), sx = sin(m->rot[0] * D), cy = cos(m->rot[1] * D),
+           sy = sin(m->rot[1] * D), cz = cos(m->rot[2] * D), sz = sin(m->rot[2] * D);
+    for (int k = 0; k < 3; k++) {
+        double x = k == 0, y = k == 1, z = k == 2, t;
+        t = x * cz - y * sz;
+        y = x * sz + y * cz;
+        x = t;
+        t = y * cx - z * sx;
+        z = y * sx + z * cx;
+        y = t;
+        t = x * cy + z * sy;
+        z = -x * sy + z * cy;
+        x = t;
+        O->M[0][k] = x;
+        O->M[1][k] = y;
+        O->M[2][k] = z;
+    }
+    int R_, G_, B_;
+    hexRGB(ocol(o), &R_, &G_, &B_);
+    O->mc[0] = R_ / 255.f;
+    O->mc[1] = G_ / 255.f;
+    O->mc[2] = B_ / 255.f;
+    if (gls) {
+        O->kind = 1;
+        int nr = m->refr == 2 || (!OPX_REFR && m->refr != 1);
+        O->ior = nr ? 1.f : m->ior > 0 ? m->ior : 1.4f;
+        int al = o->alpha < 0 ? 255 : o->alpha;
+        O->sg = (float)(-log(1 - fmin(al, 247) / 255.0) / fmax(1e-3, O->R));
+    } else if (met) {
+        O->kind = 2;
+        O->mt = (float)(m->metal > 0.4 ? m->metal : m->pbM);
+        if (m->metal > 0.4)
+            for (int q = 0; q < 3; q++) O->mc[q] = (float)m->metalC[q];
+    }
+    return 1;
+}
+
 static void lzScene(DrawList *dl) {
     nLZO = 0;
     lzTick++;
     for (int i = 0; i < dl->n; i++) {
-        Obj *o = dl->v[i];
-        if (o->kind != OK_M3D || !o->m3 || !o->m3->model || o->off || o->ter || o->gas || o->alpha == 0) continue;
-        M3 *m = o->m3;
-        Model3 *md = m->model;
-        if (md->cave || md->liq || md->wat || md->nv < 3) continue;
-        /* 보통 반투명은 지나감 */
-        int gls = m->rtr && OPX_SHADER,
-            met = !gls && ((m->metal > 0.4) || (m->pb && m->pbM > 0.6 && m->pbR >= 0 && m->pbR < 0.3));
-        if (!gls && o->alpha > 0 && o->alpha < 200) continue;
-        if (!o->scale[0] || !o->scale[1] || !m->sz) continue;
-        if (md->rad <= 0) {
-            double r2 = 0;
-            for (int v = 0; v < md->nv; v++) r2 = fmax(r2, dot3(md->v[v], md->v[v]));
-            md->rad = sqrt(r2);
-        }
         if (nLZO == capLZO) {
             capLZO = capLZO ? capLZO * 2 : 128;
             LZO = jb_realloc(LZO, sizeof(LzO) * (size_t)capLZO);
         }
-        LzO *O = &LZO[nLZO++];
-        memset(O, 0, sizeof *O);
-        O->o = o;
-        O->md = md;
-        O->tr = lzTree(md);
-        O->P[0] = o->pos[0];
-        O->P[1] = o->pos[1];
-        O->P[2] = m->z;
-        O->s[0] = o->scale[0];
-        O->s[1] = o->scale[1];
-        O->s[2] = m->sz;
-        O->R = md->rad * fmax(fabs(O->s[0]), fmax(fabs(O->s[1]), fabs(O->s[2]))) * (md->sk ? 1.6 : 1.001) + 1e-6;
-        double D = M_PI / 180, cx = cos(m->rot[0] * D), sx = sin(m->rot[0] * D), cy = cos(m->rot[1] * D),
-               sy = sin(m->rot[1] * D), cz = cos(m->rot[2] * D), sz = sin(m->rot[2] * D);
-        for (int k = 0; k < 3; k++) {
-            double x = k == 0, y = k == 1, z = k == 2, t;
-            t = x * cz - y * sz;
-            y = x * sz + y * cz;
-            x = t;
-            t = y * cx - z * sx;
-            z = y * sx + z * cx;
-            y = t;
-            t = x * cy + z * sy;
-            z = -x * sy + z * cy;
-            x = t;
-            O->M[0][k] = x;
-            O->M[1][k] = y;
-            O->M[2][k] = z;
-        }
-        int R_, G_, B_;
-        hexRGB(ocol(o), &R_, &G_, &B_);
-        O->mc[0] = R_ / 255.f;
-        O->mc[1] = G_ / 255.f;
-        O->mc[2] = B_ / 255.f;
-        if (gls) {
-            O->kind = 1;
-            int nr = m->refr == 2 || (!OPX_REFR && m->refr != 1);
-            O->ior = nr ? 1.f : m->ior > 0 ? m->ior : 1.4f;
-            int al = o->alpha < 0 ? 255 : o->alpha;
-            O->sg = (float)(-log(1 - fmin(al, 247) / 255.0) / fmax(1e-3, O->R));
-        } else if (met) {
-            O->kind = 2;
-            O->mt = (float)(m->metal > 0.4 ? m->metal : m->pbM);
-            if (m->metal > 0.4)
-                for (int q = 0; q < 3; q++) O->mc[q] = (float)m->metalC[q];
-        }
+        LzO *O = &LZO[nLZO];
+        if (!lzMake(O, dl->v[i])) continue;
+        O->tr = lzTree(O->md);
+        nLZO++;
     }
 }
 

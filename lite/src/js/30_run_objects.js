@@ -1,14 +1,15 @@
   // 버튼: 누르고 있는 손가락이 버튼 위에 있으면 누름 (어디서 눌렀든 · 다시 들어와도) — 누른 채 밖으로 나가는 순간 · 버튼 위에서 떼는 순간 뗀 것으로 기록 (o.bst.rel)
   //   held: 포인터 id → true (버튼 위) / false (버튼 밖)
-  function btnTrack(o) {
-    const st = o.bst || (o.bst = { s: 0, held: new Map(), rel: [] }),
+  function btnTrack(o, b) {
+    if (!o.bst) o.bst = [0, 1].map(() => ({ s: 0, held: new Map(), rel: [] }));
+    const st = o.bst[b], // b: 0 왼쪽 · 터치 · 1 오른쪽 단추
       lv = live(o);
     const inside = (x, y) => {
       if (!lv) return false;
       const w = toW(x, y);
       return inObj(o, w[0], w[1]);
     };
-    const L = io.dis.ptrLog();
+    const L = io.dis.ptrLog(b);
     let i0 = L.length;
     while (i0 > 0 && L[i0 - 1].s > st.s) i0--; // 아직 안 본 기록부터 (처음부터 다 훑지 않음)
     for (let i = i0; i < L.length; i++) {
@@ -27,7 +28,7 @@
       }
     }
     const cur = new Set(); // 손가락은 그대로인데 버튼이 움직이거나 꺼져서 밖이 된 경우
-    for (const [id, x, y] of io.dis.ptrNow()) {
+    for (const [id, x, y] of io.dis.ptrNow(b)) {
       cur.add(id);
       const now = inside(x, y);
       if (st.held.get(id) && !now) st.rel.push(performance.now());

@@ -9,7 +9,7 @@ static int LSn, LSid[4];
 
 /* 눈에서 가까운 빛 PXN 개 → 셰이더 (자리 · 닿는 거리² | 색 · 세기 | 방향 · 원뿔 cos (-2 = 점광)) */
 static int pxLights(float *lp, float *lc, float *ld) {
-    if ((!PXON() && !RT_MTL && !RT_PB) || !nOLV) return 0;
+    if ((!PXON() && !RT_MTL && !RT_PB && !GION) || !nOLV) return 0;
     int id[OPX_MAX], n = 0;
     double dk[OPX_MAX];
     for (int L = 0; L < nOLV; L++) {

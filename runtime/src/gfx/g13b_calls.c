@@ -359,7 +359,7 @@ static int gfxCallInner(Node *c, Env *env) {
             free(k0);
             if (!o->btn) {
                 o->btn = 1;
-                o->btnSeen = o->relSeen = perf_now();
+                o->btnSeen[0] = o->btnSeen[1] = o->relSeen = perf_now();
             }
             for (int i = 0; i < keyBinds.cap; i++)
                 if (keyBinds.t[i].k && keyBinds.t[i].v) is_del(keyBinds.t[i].v, o->id);
@@ -385,7 +385,7 @@ static int gfxCallInner(Node *c, Env *env) {
             Obj *o = objOf(idArg(c, 0, env), c);
             if (!o->btn) {
                 o->btn = 1;
-                o->btnSeen = o->relSeen = perf_now();
+                o->btnSeen[0] = o->btnSeen[1] = o->relSeen = perf_now();
             }
             return S_OK;
         }
@@ -1419,10 +1419,8 @@ static int gfxCallInner(Node *c, Env *env) {
             hexRgb(cl, to);
             return tween(o, 5, to, 3, ms, env, c);
         }
-        if (strcmp(o->color, cl)) {
-            strcpy(o->color, cl);
-            redraw();
-        }
+        colPut(o, cl);
+        redraw();
         return S_OK;
     }
     if (IS("setObjHue") || IS("setObjSat") ||
@@ -1686,7 +1684,7 @@ static int gfxCallInner(Node *c, Env *env) {
         o->dead = 0;
         o->rc = NULL;
         o->an = NULL;
-        o->bst = NULL;
+        o->bst[0] = o->bst[1] = NULL;
         o->soft = softDup(s->soft);
         if (o->soft) softAny = 1;
         o->tbl = tblDup(s->tbl);

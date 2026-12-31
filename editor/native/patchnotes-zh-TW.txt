@@ -1,3 +1,20 @@
+0.10.14
+新增
+- 間接光 opx.setIndirect(強度) — 照到牆壁和地面後反彈的光把周圍染成其顏色 · 0 = 關 (預設) · 1 = 真實比例 · 太陽 · opx.setLight · 發光物體 · 天空光全部適用 · 封閉房間變暗, 窗邊明亮 · EXE · HTML · 所有繪製方式
+- 右鍵偵測 — can.ScreenRightClicked (按住期間為 1) · 按鈕用 can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease · 與左鍵規則相同且互不混淆 · 巨集中可用 rightClick(x, y)
+- try { … } catch (e) { … } — 攔截其中發生的錯誤，程式不停止繼續執行 · e = 錯誤文字 · 也攔截儲存失敗 (db.set) · 被呼叫函式中的錯誤 · wait 之後的錯誤
+- [p] or [q] 等條件可用在任何需要值的地方 — hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);
+- 讀取程式庫的串列 zz.items.length · zz.items.find(值) · 修改型別的串列欄位 hero.bag.add(值);
+- jdh check 資料夾 other.jb — 從該檔案開始檢查 · jdh check 資料夾 --all — 檢查所有 .jb
+改進
+- int 相除在任何地方結果都相同 — 9 / 2 一律為 4.5 · 只有放進 int 變數 · 編號 · 次數時才為 4 (以前 "" + n / 2 和 x - n / 2 中為 4 — 只要商時用 floor(n / 2))
+- jdh build 在產生前先檢查程式碼，有錯誤則顯示並停止
+- 產生 HTML 時若無法重新編譯遊戲引擎，會顯示原因並用預製引擎完成
+- jaw.deBug · jaw.setup · jaw.sendto 也可在函式中使用
+- 用保留字當名稱 (int to = 3;) 時提示它是保留字
+修復
+- oje.setObjColor("box", 顏色) 對整個立方體無效的問題 — 現在所有面都會改變 · "box_2" 只改該面
+
 0.10.13
 新增
 - run call hit loadedAtStart { … } — 像函式一樣呼叫的 run · 檔案未 setup 也會在啟動時載入，任何檔案都可用 hit(); 或 jaw.runLoaded("hit"); 呼叫 · 會等到它結束

@@ -87,7 +87,13 @@ static void rtDel(unsigned b) {
     if (b) jbwg_rdel((int)b);
 }
 
+/* 간접광 (r03h): 셰이더 글 · 격자 그림의 띠 · 셰이더 값 (NULL = 끔 · ss = 화면 공간 판 번호, 없으면 −1) */
+__attribute__((import_module("jbwg"), import_name("gis"))) void jbwg_gis(const char *a, const char *b);
+__attribute__((import_module("jbwg"), import_name("giu"))) void jbwg_giu(const float *p, int W, int H, int y, int h);
+__attribute__((import_module("jbwg"), import_name("giv"))) void jbwg_giv(const float *u, int ss);
+
 static int glInit(void) {
+    jbwg_gis(GIG, GIG1);
     int ok = jbwg_gl3ok();
     if (ok) rt_sys("GLManager: 3D 를 GPU 로 그립니다 (WebGL2)");
     else rt_sys("GLManager: WebGL2 가 없어 원래 그리기로 그립니다");
@@ -230,6 +236,28 @@ static void umipWasm(void) {
 
 #include "r03p_post.c"
 
+static void giVals(void);
+
+static void giWasm(void) {
+    if (!GION || !GIA) {
+        jbwg_giv(NULL, -1);
+        return;
+    }
+    static int up;
+    giVals();
+    if (!up) jbwg_giu(GIA, GI_W, GI_H, 0, GI_H);
+    else
+        for (int b = 0; b < GI_RT / 2; b++) {
+            if (!GIUP[b * 2] && !GIUP[b * 2 + 1]) continue;
+            jbwg_giu(GIA, GI_W, GI_H, b * GI_TD, GI_TD);
+            jbwg_giu(GIA, GI_W, GI_H, GI_HD + b * GI_TI, GI_TI);
+        }
+    up = 1;
+    memset(GIUP, 0, sizeof GIUP);
+    if (MIRP) GIU[19] = 0; /* 거울 그림에는 화면 공간 몫을 쓰지 않음 */
+    jbwg_giv(GIU, GIU[19] > 0.5f ? PXT_GI : -1);
+}
+
 static void glDraw3(void) {
     impFlushGpu();
     if (nUMP) umipWasm();
@@ -353,6 +381,7 @@ static void glDraw3(void) {
         memcpy(U + 384, LOU, sizeof(float) * 4 * nLOU);
         memcpy(U + 448, LOUC, sizeof(float) * 4 * nLOU);
     }
+    giWasm();
     pxJit((int)C3W, (int)C3H);
     U[545] = PXJ[0];
     U[546] = PXJ[1]; /* 화소 안 어긋남 → wasm/jbw/ uJt */

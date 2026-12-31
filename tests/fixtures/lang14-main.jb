@@ -1,0 +1,67 @@
+Use jawbreaker call jaw;
+Use zz call zz;
+Type Hero { var list call bag; }
+var int call n = 9;
+func int half(int a){ returnVal(a / 2); }
+func bit both(bit a, bit b){ returnVal([a] and not [b]); }
+func show(bit b){ jaw.log("bit " + b); }
+func int pick(int i){
+    list b = [10, 20];
+    returnVal(b[i]);
+}
+func int safe(int i){
+    try { returnVal(pick(i)); } catch { returnVal(-1); }
+    returnVal(-2);
+}
+func dbg(){ jaw.deBug("sub.jb") save as ("s"); }
+run{
+    // 나누기: 어디서나 4.5 · 정수 자리에서만 버림
+    float f = n / 2;
+    int k = n / 2;
+    jaw.log("div " + n / 2 + " " + f + " " + k + " " + half(n) + " " + (n / 2 * 2) + " " + (10 - n / 2) + " " + n / 2 % 2);
+    k = -n / 2;
+    jaw.log("neg " + k + " " + -(n / 2) + " " + abs(-n / 2) + " " + floor(n / 2));
+    k = n / 2 * 2;
+    list b = [1, 2, 3, 4, 5];
+    int c = 0;
+    loop [for (n / 2)]{ c++; }
+    jaw.log("int " + k + " " + b[n / 2] + " " + c);
+    // 조건을 값으로
+    bit p = true;
+    bit q = false;
+    show([p] or [q]);
+    show(([p] or [q]) and [q]);
+    bit z = [p] xor [q];
+    jaw.log("cond " + z + " " + both(p, q) + " " + both(p, p));
+    // 라이브러리 · 타입 안의 목록
+    items = [1, 2, 3];
+    var Hero call h;
+    h.bag.add(4);
+    h.bag.add(6);
+    h.bag.insert(1, 9);
+    h.bag.remove(2);
+    int m = zz.items.length;
+    jaw.log("list " + m + " " + zz.items.find(3) + " " + h.bag + " " + h.bag.length + " " + h.bag.find(6));
+    jaw.log("text %zz.items.length%");
+    // 오류 잡기
+    try { jaw.log(n / 0); } catch (e) { jaw.log("got " + e); }
+    jaw.log("safe " + safe(1) + " " + safe(5));
+    int i = 0;
+    loop [i < 5]{
+        i++;
+        try {
+            if [i == 2]{ i = 3; return(); }
+            pick(i);
+            jaw.log("ok " + i);
+        } catch { jaw.log("bad " + i); break(); }
+    }
+    try { wait(50); pick(7); jaw.log("no"); } catch (e) { jaw.log("after wait"); }
+    try { try { throw("one"); } catch (e) { throw(e + " two"); } } catch (e) { jaw.log("nest " + e); }
+    i = 0;
+    loop [i < 3000]{ i++; try { pick(9); } catch { } }
+    jaw.log("many " + i);
+    dbg();
+    wait(100);
+    jaw.log("dbg " + s.bugMsg);
+    jaw.log("end");
+}

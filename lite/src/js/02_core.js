@@ -341,6 +341,7 @@ function jawNow(n) {
 }
 const CAN_VARS = new Map([
   ['ScreenClicked', 'bit'],
+  ['ScreenRightClicked', 'bit'],
   ['MouseX', 'float'],
   ['MouseY', 'float'],
   ['Wheel', 'float'],

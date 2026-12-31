@@ -21,6 +21,8 @@ enum {
     PX_LZB,
     PX_LZC,
     PX_WTR,
+    PX_SGI,
+    PX_SGB,
     PX_NP
 };
 
@@ -37,6 +39,9 @@ enum {
     PXT_LG,
     PXT_LB,
     PXT_LH,
+    PXT_SI,
+    PXT_SJ,
+    PXT_GI,
     PXT_N,
     PXT_NONE = -1,
     PXT_DEPTH = 100,
@@ -266,6 +271,37 @@ static const char *PX_FS[PX_NP] = {
     "a += max(mix(vec3(1.0), cau(p.xz, d), 1.0 / (1.0 + 12.0 * ds * ds * ds)) - 0.55, vec3(0.0)) "
     "* exp(-0.6 * s * d) * (1.0 - exp(-1.5 * d)); }\n"
     "  a *= u1 / 44.0 * uV[12].z; OUT = vec4(a * mix(uV[14].rgb, vec3(1.0), 0.45), min(L, 3e4)); }\n",
+    /* 화면 공간 간접광 (반 크기): 점마다 여덟 방향으로 짧게 나아가 화면에 보이는 가까운 면을 찾음 → rgb = 그 면의 빛
+     * (선형) · a = 가린 몫 · 7 = 거리 · 두께 · 세기 */
+    "vec3 vn(vec2 uv, vec3 p) { vec2 e = uV[2].zw; vec3 l = p - vpos(uv - vec2(e.x, 0.0), TX(uA, uv - vec2(e.x, 0.0)).r), "
+    "r = vpos(uv + vec2(e.x, 0.0), TX(uA, uv + vec2(e.x, 0.0)).r) - p, "
+    "b = p - vpos(uv - vec2(0.0, e.y), TX(uA, uv - vec2(0.0, e.y)).r), "
+    "t = vpos(uv + vec2(0.0, e.y), TX(uA, uv + vec2(0.0, e.y)).r) - p; "
+    "vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(b.z) < abs(t.z) ? b : t)); return dot(n, p) > 0.0 ? -n : n; }\n"
+    "void main() { vec2 g = floor(gl_FragCoord.xy), uv = (g * 2.0 + 0.5) * uV[2].zw; float d = TX(uA, uv).r; "
+    "if (d >= 0.99999) { OUT = vec4(0.0); return; } vec3 p = vpos(uv, d), n = vn(uv, p), "
+    "t = normalize(abs(n.y) < 0.9 ? cross(n, vec3(0.0, 1.0, 0.0)) : cross(n, vec3(1.0, 0.0, 0.0))), b = cross(n, t);\n"
+    "  vec2 g4 = mod(g, 4.0); float k = g4.x * 4.0 + g4.y, r1 = fract(k * 0.4375 + 0.03125), r2 = fract(k * 0.61803399), "
+    "R = uV[7].x; vec4 s = vec4(0.0); p += n * (0.002 * p.z + 0.004 * R);\n"
+    "  for (int i = 0; i < 8; i++) { float u = (float(i) + r1) / 8.0, a = 6.2831853 * fract(float(i) * 0.61803399 + r2); "
+    "vec3 v = n * sqrt(1.0 - u) + (t * cos(a) + b * sin(a)) * sqrt(u);\n"
+    "    for (int j = 0; j < 9; j++) { float l = (float(j) + 0.4 + 0.6 * r2) / 9.0; l *= l; vec3 q = p + v * R * l; "
+    "if (q.z < 0.05) break; vec2 h = q.xy / q.z * uV[1].z * uV[2].zw + 0.5; "
+    "if (min(h.x, h.y) < 0.0 || max(h.x, h.y) > 1.0) break; float z = q.z - lz(TX(uA, h).r); "
+    "if (z > 0.001 * q.z && z < uV[7].y * (0.3 + l)) { float w = 1.0 - l * l; "
+    "s += vec4(pow(clamp(TX(uB, h).rgb, 0.0, 4.0), vec3(2.2)) * uV[7].z, 1.0) * w; break; } } }\n"
+    "  OUT = s / 8.0; }\n",
+    /* 그것을 흐리게 — 같은 평면에 있는 이웃끼리만 · 7 = 걸음 (그림 좌표) · 8 = 재는 거리 */
+    "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw; float d = TX(uA, uv).r; if (d >= 0.99999) { OUT = vec4(0.0); return; } "
+    "vec3 p = vpos(uv, d); vec2 e = uV[2].zw; vec3 l = p - vpos(uv - vec2(e.x, 0.0), TX(uA, uv - vec2(e.x, 0.0)).r), "
+    "r = vpos(uv + vec2(e.x, 0.0), TX(uA, uv + vec2(e.x, 0.0)).r) - p, "
+    "b = p - vpos(uv - vec2(0.0, e.y), TX(uA, uv - vec2(0.0, e.y)).r), "
+    "t = vpos(uv + vec2(0.0, e.y), TX(uA, uv + vec2(0.0, e.y)).r) - p; "
+    "vec3 n = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(b.z) < abs(t.z) ? b : t)); vec4 s = vec4(0.0); float sw = 0.0;\n"
+    "  for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) { vec2 o = uv + vec2(float(x), float(y)) * uV[7].xy; "
+    "if (min(o.x, o.y) < 0.0 || max(o.x, o.y) > 1.0) continue; float c = TX(uA, o).r; if (c >= 0.99999) continue; "
+    "vec3 q = vpos(o, c) - p; float w = exp(-abs(dot(n, q)) * uV[8].x / (1.0 + 0.02 * p.z)) + 1e-5; s += TX(uB, o) * w; sw += w; }\n"
+    "  OUT = sw > 0.0 ? s / sw : TX(uB, uv); }\n",
 };
 #ifdef JB_WASM
 #define PXI(n) __attribute__((import_module("jbwg"), import_name(n)))
@@ -608,12 +644,55 @@ static void pxCam(int w, int h, double n, double f) { /* 이번 · 지난 카메
 /* 레이저를 화소마다 그릴 수 있음 */
 static int lzPx(void) { return !pxOff() && pxPr(PX_LZG) && pxPr(PX_LZU) && pxPr(PX_LZB) && pxPr(PX_LZC); }
 
+/* 화면 공간 간접광: 이번 그림에서 재어 다음 그림의 셰이더가 씀 (r03h 의 uGiS) */
+static double SSc[12]; /* 잰 때의 카메라: 자리 · 오른쪽 · 위 · 앞 */
+static float SSs[3]; /* 화면 크기 · 초점 거리 */
+static int giSSok, giSSn; /* 쓸 수 있음 · 바뀐 뒤에 다시 그린 장 수 */
+#define GI_SSN 8
+static double giStep(void);
+
+static int giSSon(void) { return GION && !PIPDRAW && !pxOff(); }
+
+static void ssGL(int w, int h) {
+    if (!giSSon() || !pxPr(PX_SGI) || !pxPr(PX_SGB)) {
+        giSSok = 0;
+        return;
+    }
+    int lw = (w + 1) / 2, lh = (h + 1) / 2;
+    double R = giStep() * 1.5, c[12];
+    for (int q = 0; q < 3; q++) {
+        c[q] = C3E[q];
+        c[3 + q] = C3R[q];
+        c[6 + q] = C3U[q];
+        c[9 + q] = C3F[q];
+    }
+    if (!giSSok || memcmp(c, SSc, sizeof c) || SSs[0] != (float)w || SSs[1] != (float)h) giSSn = 0;
+    px_tex(PXT_S, w, h, 2);
+    px_tex(PXT_SI, lw, lh, 1);
+    px_tex(PXT_SJ, lw, lh, 1);
+    px_tex(PXT_GI, w, h, 1);
+    px_copy(PXT_S, w, h);
+    pxV(7, R, R * 0.25, fmax(1, OPX_GI), 0);
+    pxDst(lw, lh);
+    px_draw(PX_SGI, PXT_DEPTH, PXT_S, PXT_NONE, PXT_SI, lw, lh, 0, PXV, NULL, 0);
+    pxV(7, 1.0 / lw, 1.0 / lh, 0, 0);
+    pxV(8, 12 / R, 0, 0, 0);
+    px_draw(PX_SGB, PXT_DEPTH, PXT_SI, PXT_NONE, PXT_SJ, lw, lh, 0, PXV, NULL, 0);
+    pxDst(w, h);
+    px_draw(PX_SGB, PXT_DEPTH, PXT_SJ, PXT_NONE, PXT_GI, w, h, 0, PXV, NULL, 0);
+    memcpy(SSc, c, sizeof c);
+    SSs[0] = (float)w;
+    SSs[1] = (float)h;
+    SSs[2] = (float)C3f;
+    giSSok = 1;
+}
+
 static int nLZS;
 static void lzGL(int w, int h);
 
 static int pxAny(void) {
     return !pxOff() &&
-           (nLZS > 0 || OPX_GOD > 0 || (OPX_WRAY > 0 && WUND >= 0) || OJE_AA == 2 || OJE_FOCB > 0 || OJE_MBLUR > 0);
+           (giSSon() || nLZS > 0 || OPX_GOD > 0 || (OPX_WRAY > 0 && WUND >= 0) || OJE_AA == 2 || OJE_FOCB > 0 || OJE_MBLUR > 0);
 }
 
 static void wrGL(int w, int h) {
@@ -649,13 +728,14 @@ static void wrGL(int w, int h) {
 static void pxGL(int w, int h, double n, double f) {
     if (!pxAny() || w < 16 || h < 16) {
         if (!pxOff()) {
-            pxHis = pxCamOK = 0;
+            pxHis = pxCamOK = giSSok = 0;
             nPVO = 0;
         }
         return;
     }
     pxCam(w, h, n, f);
     if (!px_begin(w, h, 1)) return;
+    ssGL(w, h);
     int hw = (w + 1) / 2, hh = (h + 1) / 2, god = OPX_GOD > 0 && OPX_SHADOW && SHU[0] > 0;
     if (god && pxPr(PX_GOD) && pxPr(PX_GODC)) {
         const float *u = SHU;
@@ -732,7 +812,7 @@ static void pxGL(int w, int h, double n, double f) {
     static int req, cnt;
     if (req) cnt++;
     else cnt = 0;
-    req = (OJE_MBLUR > 0 && pxMv) || (pxTAA() && cnt < 16);
+    req = (OJE_MBLUR > 0 && pxMv) || (pxTAA() && cnt < 16) || (giSSon() && giSSn++ < GI_SSN);
     if (req) jdh__redraw();
 }
 

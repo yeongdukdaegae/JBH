@@ -449,7 +449,8 @@
       el.hidden = true;
       killTicker();
       if (!keysLive) keyClear();
-      ptrs.clear();
+      ptrs[0].clear();
+      ptrs[1].clear();
     },
     isOpen() {
       return !el.hidden;
@@ -466,8 +467,9 @@
     showColliders(on) {
       showCol = !!on;
     },
-    clicked() {
-      return !el.hidden && (pDown > 0 || fN <= tapF + 1) ? 1 : 0;
+    // b: 0 왼쪽 · 터치 · 1 오른쪽 단추
+    clicked(b = 0) {
+      return !el.hidden && (pDown[b] > 0 || fN <= tapF[b] + 1) ? 1 : 0;
     },
     frameNo() {
       return fN;
@@ -481,7 +483,7 @@
     touch(i) {
       if (i < 0) return fing.length;
       const id = fing[i];
-      return id === undefined ? null : ptrs.get(id) || null;
+      return id === undefined ? null : ptrs[0].get(id) || null;
     },
     pick3d(x, y) {
       // obJector: 화면 좌표 (가운데 0 · 위 +) → 가장 앞의 면 {face, model}
@@ -501,8 +503,8 @@
     mouseIn() {
       return !el.hidden && mIn;
     },
-    clicks() {
-      return el.hidden ? [] : clickLog;
+    clicks(b = 0) {
+      return el.hidden ? [] : clickLog[b];
     },
     key(n) {
       if (el.hidden && !keysLive) return 0;
@@ -514,14 +516,14 @@
       keysLive = !!b;
       if (!b && el.hidden) keyClear();
     },
-    pointers() {
-      return el.hidden ? [] : [...ptrs.values()];
+    pointers(b = 0) {
+      return el.hidden ? [] : [...ptrs[b].values()];
     },
-    ptrLog() {
-      return el.hidden ? [] : ptrLog;
+    ptrLog(b = 0) {
+      return el.hidden ? [] : ptrLog[b];
     }, // 포인터 누름 · 움직임 · 뗌 기록
-    ptrNow() {
-      return el.hidden ? [] : [...ptrs].map(([id, q]) => [id, q[0], q[1]]);
+    ptrNow(b = 0) {
+      return el.hidden ? [] : [...ptrs[b]].map(([id, q]) => [id, q[0], q[1]]);
     }, // 지금 누르고 있는 포인터 [id, x, y]
     size() {
       if (!el.hidden) {
@@ -686,8 +688,8 @@
       /*DEV-END*/ userFont = '';
       killTicker();
       showCol = false;
-      pDown = 0;
-      tapF = -9;
+      pDown.fill(0);
+      tapF.fill(-9);
       mx = 0;
       my = 0;
       mIn = false;

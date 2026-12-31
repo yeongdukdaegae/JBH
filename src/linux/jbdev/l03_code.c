@@ -104,7 +104,7 @@ static int isId(int c) {
 static int wordKind(const char *w, size_t n) {
     static const char *KW[] = {"Use",  "use",   "Lib", "call",   "var",  "public", "private", "if",  "else",
                                "loop", "while", "run", "func",   "true", "false",  "as",      "obj", "cam",
-                               "spk",  "to",    "for", "parent", "id",   "Type",   NULL};
+                               "spk",  "to",    "for", "parent", "id",   "Type",   "try",  "catch", NULL};
     static const char *TY[] = {"int", "float", "double", "string", "bit", "matrix", "list", "compound", "data", NULL};
     for (int i = 0; KW[i]; i++)
         if (strlen(KW[i]) == n && !memcmp(KW[i], w, n)) return K_KW;

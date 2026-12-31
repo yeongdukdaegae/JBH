@@ -155,6 +155,22 @@ bad:
     free(o);
 }
 
+/* 미리 만든 엔진 (SDK 의 wasm/jbw.wasm) */
+static char *madeWasm(const char *sdk) {
+    const char *e = getenv("JDH_WASM");
+    char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
+    if (!isFile(w)) die("게임 엔진 (wasm) 이 없습니다: %s — JDH 를 다시 설치해 주세요", w);
+    return w;
+}
+
+/* 컴파일된 함수를 넣은 엔진을 만들지 못함 → 까닭을 보이고 미리 만든 엔진으로 (모두 실행기가 해석 · --interp 와 같음) */
+static char *wasmFall(const char *sdk, const char *what, int rc) {
+    printf("  ⚠ 게임 엔진을 다시 컴파일하지 못했습니다 (%s · 끝난 코드 %d · 까닭은 위의 줄) — 미리 만든 엔진으로 만듭니다 "
+           "(게임은 그대로 돌고, 계산이 많은 코드만 조금 느릴 수 있습니다)\n",
+           what, rc);
+    return madeWasm(sdk);
+}
+
 static char *gameWasm(const char *pd) {
     char *sdk = sdkDir();
     if (!sdk) die("jdh.h 를 찾을 수 없습니다 — JDH 를 다시 설치하거나 환경 변수 JDH_HOME 을 확인하세요");
@@ -177,12 +193,7 @@ static char *gameWasm(const char *pd) {
     if (!CFN_OFF && nonJbMain(pd, NULL) == NULL) {
         cfn = cfnPrep(pd);
     }
-    if (!nj && !cfn) { /* 라이브러리 · 컴파일된 함수 없음: 미리 만든 엔진 */
-        const char *e = getenv("JDH_WASM");
-        char *w = e && *e ? xdup(e) : fmtdup("%s/wasm/jbw.wasm", sdk);
-        if (!isFile(w)) die("게임 엔진 (wasm) 이 없습니다: %s — JDH 를 다시 설치해 주세요", w);
-        return w;
-    }
+    if (!nj && !cfn) return madeWasm(sdk); /* 라이브러리 · 컴파일된 함수 없음 */
     const char *rte = getenv("JDH_RUNTIME");
     char *rt = rte && *rte ? xdup(rte) : fmtdup("%s/runtime", sdk), *rtsrc = fmtdup("%s/src", rt),
          *sdlw = fmtdup("%s/wasm/sdl", rt);
@@ -237,7 +248,9 @@ static char *gameWasm(const char *pd) {
             fmtdup("%s cc %s -O2 -g0 -c -w -DJB_WASM -I\"%s\" -I\"%s/vendor\" -I\"%s\" -I\"%s\" -o \"%s\" \"%s\"", zig,
                    tg, sdlw, rt, rtsrc, sdk, o, sp);
         free(sp);
-        if (run(cmd)) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c", WASM_SRC[q]);
+        int rc = run(cmd);
+        if (rc && nj) die("게임 엔진 소스를 컴파일하지 못했습니다: %s.c (끝난 코드 %d)", WASM_SRC[q], rc);
+        if (rc) return wasmFall(sdk, WASM_SRC[q], rc);
         objs = catf(objs, " \"%s\"", o);
         free(cmd);
         free(o);
@@ -253,7 +266,9 @@ static char *gameWasm(const char *pd) {
     char *raw = fmtdup("%s/game0.wasm", bd);
     char *cmd = fmtdup("%s %s %s -O2 -mexec-model=reactor -Wl,--export=__stack_pointer -o \"%s\"%s", zig,
                        anyCpp ? "c++" : "cc", tg, raw, objs);
-    if (run(cmd)) die("게임 엔진 (wasm) 을 링크하지 못했습니다");
+    int lr = run(cmd);
+    if (lr && nj) die("게임 엔진 (wasm) 을 링크하지 못했습니다 (끝난 코드 %d)", lr);
+    if (lr) return wasmFall(sdk, "링크", lr);
     free(cmd);
     wasmStripDebug(raw);
     cmd = fmtdup("%s \"%s\" -O2 --enable-bulk-memory --enable-bulk-memory-opt --enable-sign-ext "
@@ -261,7 +276,10 @@ static char *gameWasm(const char *pd) {
                  "--enable-reference-types --asyncify --pass-arg=asyncify-imports@jbw.yield "
                  "--pass-arg=asyncify-ignore-indirect --pass-arg=asyncify-removelist@ev,evn,binNum,chkd,dco -o \"%s\"",
                  opt, raw, out);
-    if (run(cmd) || !isFile(out))
+    remove(out);
+    lr = run(cmd);
+    if ((lr || !isFile(out)) && !nj) return wasmFall(sdk, "wasm-opt", lr);
+    if (lr || !isFile(out))
         die("wasm-opt 를 돌리지 못했습니다 (%s) — JDH 를 다시 설치하거나 JDH_WASM_OPT 를 확인하십시오", opt);
     writeAll(kp, key, strlen(key));
     return out;

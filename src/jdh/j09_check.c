@@ -27,9 +27,6 @@ static char *capture(const char *pd, const char *cmd, int *code) { /* 명령의 
     char *full = fmtdup("%s > \"%s\" 2>&1", cmd, tmp);
     int r = run(full);
     free(full);
-#ifndef _WIN32
-    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
-#endif
     size_t n;
     char *o = (char *)readAll(tmp, &n);
     remove(tmp);
@@ -384,8 +381,32 @@ static int chkFiles(const char *pd, const char *only) { /* 돌려줌: 오류가 
 /* jdh check [프로젝트] [파일] — 실행하지 않고 검사만 (JB = jdh run 과 같은 실행기 · 다른 언어 = 위 검사 · 오류는 "✖
  *   파일:줄  메시지")
  *   파일을 주면 그 파일만 (프로젝트 기준 경로 · .jb · .jbl 이면 프로젝트의 JB 검사) */
-static int cmdCheck(const char *projArg, const char *only) {
+/* 프로젝트의 모든 .jb (build · _data · 숨긴 것 빼고) 를 하나씩 시작 파일로 보고 검사 — main 에서 닿지 않는 파일의 오류도 나옴 */
+static int chkAllJb(const char *pd, const char *base) {
+    PList pl = {NULL, 0};
+    allScan(pd, "", &pl);
+    if (pl.n > 1) qsort(pl.path, pl.n, sizeof(char *), cmpStr);
+    int bad = 0, n = 0;
+    for (int i = 0; i < pl.n; i++) {
+        if (!endsWith(pl.path[i], ".jb")) continue;
+        char *cmd = fmtdup("%s\"%s\" --no-box --main \"%s\" --check \"%s\"", hostRuns() ? "" : "wine ", base,
+                           pl.path[i], pd);
+        n++;
+        if (run(cmd)) bad++;
+        free(cmd);
+    }
+    printf("%s JB 파일 %d개 검사 · %s\n", bad ? "✖" : "✔", n, bad ? "오류가 있습니다" : "문제 없음");
+    if (bad) printf("  오류가 있는 파일: %d개\n", bad);
+    return bad;
+}
+
+static int cmdCheck(const char *projArg, const char *only, int all) {
     const char *pd = projDir(projArg);
+    if (only && endsWith(only, ".jb")) { /* 프로젝트 안의 그 파일 */
+        char *f = fmtdup("%s/%s", pd, only);
+        if (!isFile(f)) die("검사할 파일이 없습니다: %s", f);
+        free(f);
+    }
     if (only && !(endsWith(only, ".jb") || endsWith(only, ".jbl") || endsWith(only, ".jbs")))
         return chkFiles(pd, only) ? 1 : 0;
     int fb = only ? 0 : chkFiles(pd, NULL);
@@ -421,13 +442,37 @@ static int cmdCheck(const char *projArg, const char *only) {
         cmd = fmtdup("%s\"%s\" --no-box --check \"%s\"", hostRuns() ? "" : "wine ", base, pd);
     } else {
         cmdBuildExe(pd, out, 1, base);
-        cmd = fmtdup("%s\"%s\" --no-box --check", hostRuns() ? "" : "wine ", out);
+        if (all) return chkAllJb(pd, base) || fb ? 1 : 0;
+        char *mo = only && endsWith(only, ".jb") ? fmtdup(" --main \"%s\"", only) : xdup("");
+        cmd = fmtdup("%s\"%s\" --no-box%s --check", hostRuns() ? "" : "wine ", out, mo);
+        free(mo);
     }
     int r = run(cmd);
-#ifndef _WIN32
-    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
-#endif
     return r ? r : fb ? 1 : 0;
+}
+
+/* 만들기 전 검사 (jdh build …): 오류가 있는 코드로는 만들지 않음 — 오류 줄은 실행기가 보임 */
+static void buildCheck(const char *projArg) {
+    const char *pd = projDir(projArg);
+    if (!hostRuns() || nonJbMain(pd, NULL)) return;
+    int sv = TARGET;
+    TARGET = thisTarget();
+    char *cf = cfnFile(pd), *base = fmtdup("%s/build/jdh/run-base%s", pd, EXT()), *rd = fmtdup("%s/build/jdh/run", pd);
+    mkdirs(rd);
+    char *out = fmtdup("%s/%s%s", rd, projName(pd), EXT());
+    CFN_PATH = cfnHas(cf) ? cf : NULL;
+    BASE_ONLY = 1;
+    cmdBuildExe(pd, out, 1, base);
+    BASE_ONLY = 0;
+    CFN_PATH = NULL;
+    TARGET = sv;
+    char *cmd = fmtdup("\"%s\" --no-box --check \"%s\"", base, pd);
+    int r = run(cmd);
+    if (r) die("코드에 오류가 있어 만들지 않았습니다 — 위의 오류를 고친 뒤 다시 만드십시오");
+    free(cmd);
+    free(out);
+    free(rd);
+    free(base);
 }
 
 /* jdh build html [프로젝트] [-o 파일] [--lang ko|en|ja|zh-CN|zh-TW] — 브라우저에서 따로 여는 HTML 하나 (웹 판 실행기

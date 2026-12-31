@@ -10,6 +10,9 @@
 //                                · マウス · タッチ · ペンすべて · 上の ✕ バーは除く
 //                                · ごく短く軽く押しても最低 1 フレームは 1 (フレームごとに確認すれば見逃さない)
 //                                · 画面が閉じていれば 0
+//   can.ScreenRightClicked       右ボタンで画面を押している間 1、そうでなければ 0  (bit) — 右クリック · 規則は ScreenClicked と同じ
+//                                · 互いに混ざらない (左は ScreenClicked だけ 1) · 位置は can.MouseX · MouseY · タッチ画面には右クリックがないので常に 0
+//                                · Emulator タブ: 右クリックを使うゲームの実行中、右クリックはゲームが受け取る (編集は一時停止してから右クリック)
 //   can.MouseX · can.MouseY      マウス (タッチ) の位置 (float) — オブジェクトと同じ座標
 //                                · (0, 0) = 画面の中央 · 右 · 上が +
 //                                · マウスは押さずに動かしても変わる · タッチは押した場所 / ドラッグしている場所
@@ -40,6 +43,9 @@
 //                                · ごく短く押しても最低 1 フレームは 1 · 例: 押している間走る   loop{ if [can.obj.run.IsButtonPushed]{ … } dis.waitF(1); }
 //   can.obj.id.IsButtonRelease   そのボタンで押していたのを離した瞬間 1 (bit) — どこで離しても · 1 回だけ (読むと 0) · 0.5 秒以上経ったものは数えない
 //                                · IsButtonReleased と書いても同じ · バインドされたファイルでは can.obj.IsButtonPushed のように id なしで = 自分自身
+//   can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease
+//                                上の 3 つを右ボタンで — 右クリックして離すと 1 · 押している間 1 · 離した瞬間 1  (bit)
+//                                · 例: can.setasButton("slot");  loop{ if [can.obj.slot.IsButtonRightClicked]{ print("メニュー"); } dis.waitF(1); }
 //   can.bindInput("ボタン id") to ("キー");
 //                                そのボタンを押している間、そのキーを押したことにする — jaw.isKeyInput("キー") が 1
 //                                · ボタンでなければボタンにする · ボタン 1 つにキー 1 つ (もう一度書くと置き換わる · to ("") = 解除)

@@ -80,6 +80,10 @@ static void semi(void) {
 }
 
 static Tok *ident(const char *what) {
+    /* 같은 줄에 예약어를 이름으로 적음 (int to = 3; 등) */
+    if ((T()->t == T_KW || T()->t == T_TYPE) && S->p > 0 && S->toks[S->p - 1].line == T()->line &&
+        !(TK(1)->t == T_ID && T()->t == T_TYPE))
+        E("'%s' 은(는) 예약어라 이름으로 쓸 수 없습니다 — 다른 이름을 쓰세요", T()->raw[0] ? T()->raw : T()->v);
     if (T()->t != T_ID) EL(missLine(), "%s이(가) 필요합니다 (현재: %s)", what, desc(T()));
     return &S->toks[S->p++];
 }
@@ -354,7 +358,14 @@ static Node *strNode(Tok *t) {
                         x->lib = sg[0];
                         x->name = jb_intern_cat(jb_intern_cat(sg[1], "."), sg[2]);
                         nl_push(&parts, x);
-                    } else {
+                    } else if (ns == 3 && !strcmp(sg[2], "length")) { /* %zz.items.length% */
+                        Node *x = N(N_MEMBER, t->line), *f = N(N_FIELD, t->line);
+                        x->lib = sg[0];
+                        x->name = sg[1];
+                        f->a = x;
+                        f->name = sg[2];
+                        nl_push(&parts, f);
+} else {
                         Node *x = N(N_ID, t->line);
                         x->name = sg[0];
                         nl_push(&parts, x);
@@ -602,6 +613,13 @@ static Node *fieldChain(Node *x) {
     while (isOp(".") && TK(1)->t == T_ID) {
         S->p++;
         Tok *f = ident("필드 이름");
+        if (isOp("(") && (!strcmp(f->v, "add") || !strcmp(f->v, "insert") || !strcmp(f->v, "remove") ||
+                          !strcmp(f->v, "clear") || !strcmp(f->v, "find"))) { /* zz.items.add(5) · hero.bag.find(2) */
+            Node *c = callN(f->line, NULL, f->v);
+            c->a = (Node *)x;
+            c->args = argsList();
+            return c;
+        }
         if (isOp("("))
             EL(f->line, "'.%s' 다음에 ( ) 를 쓸 수 없습니다 — 타입의 필드는 값이고, 함수는 %s(값) 처럼 부릅니다", f->v,
                f->v);
@@ -621,6 +639,28 @@ static void dblName(Tok *t) {
         t->t = T_ID;
         t->v = jb_in(t->raw);
     }
+}
+
+/* 값 자리의 조건: [p] or [q] · ([p] and [q]) or [r] — 짝이 되는 괄호 뒤에 잇는 말이 오면 조건 (아니면 행렬 · 묶음) */
+static int condVal(void) {
+    int k = 0, d = 0;
+    if (isOp("(") && !(TK(1)->t == T_OP && !strcmp(TK(1)->v, "[")) && !(TK(1)->t == T_ID && !strcmp(TK(1)->v, "not")))
+        return 0;
+    for (;; k++) {
+        Tok *t = TK(k);
+        if (t->t == T_EOF) return 0;
+        if (t->t != T_OP) continue;
+        if (!strcmp(t->v, "[") || !strcmp(t->v, "(") || !strcmp(t->v, "{")) d++;
+        else if (!strcmp(t->v, "]") || !strcmp(t->v, ")") || !strcmp(t->v, "}")) {
+            if (--d == 0) break;
+        }
+    }
+    Tok *w = TK(k + 1), *n = TK(k + 2);
+    if (!((w->t == T_ID && (!strcmp(w->v, "and") || !strcmp(w->v, "or") || !strcmp(w->v, "xor") ||
+                            !strcmp(w->v, "nand") || !strcmp(w->v, "nor"))) ||
+          (w->t == T_OP && (!strcmp(w->v, "&&") || !strcmp(w->v, "||")) && isOp("["))))
+        return 0;
+    return (n->t == T_OP && (!strcmp(n->v, "[") || !strcmp(n->v, "("))) || (n->t == T_ID && !strcmp(n->v, "not"));
 }
 
 static Node *primary(void) {
@@ -653,7 +693,9 @@ static Node *primary(void) {
         n->num = !strcmp(t->v, "true");
         return n;
     }
+    if (LW("not") && TK(1)->t == T_OP && !strcmp(TK(1)->v, "[") && TK(1)->line == t->line) return condOr();
     if (t->t == T_OP && !strcmp(t->v, "(")) {
+        if (condVal()) return condOr();
         S->p++;
         Node *e = expr();
         opx(")");
@@ -661,6 +703,7 @@ static Node *primary(void) {
     }
     if (isFnTy()) return lambdaExpr(); /* 익명 함수 */
     if (t->t == T_OP && !strcmp(t->v, "[")) {
+        if (condVal()) return condOr();
         S->p++;
         return matLit(t);
     }
@@ -881,6 +924,19 @@ static Node *primary(void) {
                     x->id = id;
                     x->prop = prop;
                     x->btn = strieq(prop, "isbuttonpushed") ? 'p' : 'r';
+                    return x;
+                }
+                /* 오른쪽 단추: IsButtonRightClicked · RightPushed · RightRelease */
+                int rk = strieq(prop, "isbuttonrightclicked")   ? 'C'
+                         : strieq(prop, "isbuttonrightpushed") ? 'P'
+                         : strieq(prop, "isbuttonrightrelease") || strieq(prop, "isbuttonrightreleased") ? 'R'
+                                                                                                         : 0;
+                if (rk) {
+                    Node *x = N(N_CANOBJ, t->line);
+                    x->lib = t->v;
+                    x->id = id;
+                    x->prop = prop;
+                    x->btn = rk;
                     return x;
                 }
                 /* jook.obj.id.isTouched — 마우스가 올라가 있음 · 손가락이 닿아 있음 */

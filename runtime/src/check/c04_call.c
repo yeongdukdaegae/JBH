@@ -89,7 +89,43 @@ static void vidMode(Node *m) { /* setVideoPlayer 의 마지막 값 */
           m->str);
 }
 
+/* 리스트 명령의 값 검사 (add · insert · remove · clear) */
+static void listCall(Node *c, int lty, InfoMap **sc, int ns) {
+    const char *ps = !strcmp(c->name, "add")      ? "v"
+                     : !strcmp(c->name, "insert") ? "iv"
+                     : !strcmp(c->name, "remove") ? "i"
+                     : !strcmp(c->name, "clear")  ? ""
+                                                  : NULL;
+    if (!ps) E(c, "리스트 명령어는 add, insert, remove, clear 입니다 (값: find, length) — 받은 이름: %s", c->name);
+    if (c->args.n != (int)strlen(ps))
+        E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, (int)strlen(ps), c->args.n);
+    for (int i = 0; i < c->args.n; i++) {
+        Node *a = c->args.v[i];
+        if (ps[i] == 'v' && lty == TY_COMPOUND) compMark(a, sc, ns);
+        int t = ex(a, sc, ns);
+        if (ps[i] == 'v') itemOk(a, t, lty == TY_COMPOUND);
+        else if (t == TY_ANY) a->chk = TY_INT;
+        else if (t == TY_FLOAT && a->anyInt) toInt(a);
+        else if (t != TY_INT && t != TY_BIT) E(a, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(t, a));
+    }
+    c->target = M_LIST;
+}
+
 static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
+    if (c->a) { /* hero.bag.add(값); */
+        int lt = listExpr(c, sc, ns);
+        if (!strcmp(c->name, "find"))
+            E(c, "find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = hero.bag.find(3);)");
+        if (c->a->k == N_MEMBER)
+            E(c, "라이브러리의 리스트는 밖에서 바꿀 수 없습니다 — var public 리스트면 이름만으로 %s.%s(…); 처럼 부르고, 아니면 라이브러리에 바꾸는 함수를 만듭니다",
+              c->a->name, c->name);
+        fieldRoot(c->a);
+        capROroot(c->a);
+        listCall(c, lt, sc, ns);
+        c->lnode = c->a;
+        c->a = NULL;
+        return;
+    }
     /* 변수 자리에서만 */
     if (c->name && !strcmp(c->name, "setCoreShare") && c->lib && mod_use(M, c->lib) &&
         !strcmp(mod_use(M, c->lib), "jawbreaker") && (runK >= 0 || curFn))
@@ -156,25 +192,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!strcmp(c->name, "find"))
                 E(c, "%s.find(값) 은(는) 번호를 돌려주는 값이라 식 안에서 씁니다 (예: var int call k = %s.find(3);)",
                   c->lib, c->lib);
-            const char *ps = !strcmp(c->name, "add")      ? "v"
-                             : !strcmp(c->name, "insert") ? "iv"
-                             : !strcmp(c->name, "remove") ? "i"
-                             : !strcmp(c->name, "clear")  ? ""
-                                                          : NULL;
-            if (!ps)
-                E(c, "리스트 명령어는 add, insert, remove, clear 입니다 (값: find, length) — 받은 이름: %s", c->name);
-            if (c->args.n != (int)strlen(ps))
-                E(c, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", c->name, (int)strlen(ps), c->args.n);
-            for (int i = 0; i < c->args.n; i++) {
-                Node *a = c->args.v[i];
-                if (ps[i] == 'v' && li->ty == TY_COMPOUND) compMark(a, sc, ns);
-                int t = ex(a, sc, ns);
-                if (ps[i] == 'v') itemOk(a, t, li->ty == TY_COMPOUND);
-                else if (t == TY_ANY) a->chk = TY_INT;
-                else if (t != TY_INT && t != TY_BIT && !(t == TY_FLOAT && a->anyInt))
-                    E(a, "리스트 번호는 int 여야 합니다 (받은 형식: %s)", tyTxt(t, a));
-            }
-            c->target = M_LIST;
+            listCall(c, li->ty, sc, ns);
             c->lnode = lnode(c->lib, li, c->line);
             return;
         }
@@ -220,7 +238,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 char pre[64];
                 snprintf(pre, sizeof pre, "%s.", c->lib);
                 E(c,
-                  "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, "
+                  "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, ScreenRightClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, "
                   "Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)",
                   c->canObj ? "obj." : "", c->name, specList(CAN_FUNCS, pre, 0));
             }
@@ -1486,6 +1504,7 @@ argCheck:;
                    key == K_POS ? "coord" : "scale", ty_name(info->ty), c->asName);
         }
     }
+    if (IS(M_JAW, "deBug") && M->isLib) E(c, "deBug 는 라이브러리 (.jbl) 안에서는 쓸 수 없습니다 — 코드 파일 (.jb) 에서 부릅니다");
     if (IS(M_JAW, "deBug") && !c->taskPath)
         E(c, "deBug 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
     if (IS(M_JAW, "runLoaded") && c->args.v[0]->k == N_STR && !strchr(c->args.v[0]->str, '%')) {

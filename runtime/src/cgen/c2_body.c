@@ -56,7 +56,7 @@ static int may2(G2 *g, Node *e) { /* 오류 · 부작용이 있을 수 있음 �
         case N_ID: return 0;
         case N_UN: return may2(g, e->a);
         case N_BIN:
-            if (e->op == '%' || (e->op == '/' && e->ty == TY_INT)) return 1;
+            if (e->op == '%' || (e->op == '/' && (e->ty == TY_INT || e->idv))) return 1;
             return may2(g, e->a) || may2(g, e->b);
     }
     return 1;
@@ -77,7 +77,7 @@ static int sp3(G2 *g, Node *e) {
             return !e->strKey && e->a && e->a->k == N_ID && e->a->info && sp3(g, e->b) && (!e->c || sp3(g, e->c));
         case N_BIN:
             if (e->ty == TY_ANY) return e->op == '+' && sp3(g, e->a) && sp3(g, e->b);
-            if (!numT(e->ty) || (e->ty == TY_INT && e->op == '/')) return 0;
+            if (!numT(e->ty) || ((e->ty == TY_INT || e->idv) && e->op == '/') || e->chk) return 0;
             return strchr("+-*/<>lgen", e->op) && sp3(g, e->a) && sp3(g, e->b);
     }
     return 0;
@@ -155,6 +155,14 @@ static void bin2(G2 *g, const char *fn, Node *e, int withPos, const char *E) {
 }
 
 static void x2(G2 *g, Node *e, const char *E) {
+    if (chkInt(e)) {
+        e->chk = 0;
+        bput(g->b, "jbc_trunc(");
+        x2(g, e, E);
+        bput(g->b, ")");
+        e->chk = TY_INT;
+        return;
+    }
     if (!can2(g, e) && sp3(g, e)) { /* 리스트 빠른 길 (실패하면 evn 과 같게 실행기로) */
         int o = g->lab++, sv = DLF;
         DLF = 1;
@@ -230,6 +238,7 @@ static void x2(G2 *g, Node *e, const char *E) {
                 case '*': bin2(g, I ? "jbc_muli" : "jbc_mul", e, 0, E); return;
                 case '/':
                     if (I) bin2(g, "jbc_divi", e, 1, E);
+                    else if (e->idv) bin2(g, "jbc_divz", e, 1, E);
                     else bin2(g, "jbc_div", e, 0, E);
                     return;
                 case '%': bin2(g, "jbc_mod", e, 1, E); return;
@@ -294,7 +303,7 @@ static int pure2(G2 *g, Node *s) {
             return v >= 0 && g->sp[v] != 1;
         }
         case N_ASSIGN: return (pidx(g, s->info) >= 0 || gvar(g, s) >= 0) && numExpr(s->expr);
-        case N_IF: return pureL(g, &s->then) && (!s->hasEls || (s->elseIf ? pure2(g, s->els.v[0]) : pureL(g, &s->els)));
+        case N_IF: return !s->isTry && pureL(g, &s->then) && (!s->hasEls || (s->elseIf ? pure2(g, s->els.v[0]) : pureL(g, &s->els)));
         case N_LOOP:
         case N_RUN: return pureL(g, &s->body);
     }
@@ -411,6 +420,7 @@ static void st2(G2 *g, Node *s, const char *E, const char *H, int ind) {
             return;
         }
         case N_IF: { /* runIf 와 같음 */
+            if (s->isTry) break; /* 실행기가 (runTry) */
             int L = g->lab++, i = ndref(g, s);
             char Hh[24];
             snprintf(Hh, sizeof Hh, "L%d_h", L);
@@ -751,6 +761,9 @@ static const char *HEAD =
     "static inline double jbc_addi(double x, double y) { return jbc_i32(x + y); }\n"
     "static inline double jbc_subi(double x, double y) { return jbc_i32(x - y); }\n"
     "static inline double jbc_muli(double x, double y) { return (double)(int32_t)((uint32_t)jbc_i32(x) * (uint32_t)jbc_i32(y)); }\n"
+    "static inline double jbc_trunc(double x) { return __builtin_trunc(x); }\n"
+    "static inline double jbc_divz(double x, double y, const char *f, int l) { "
+    "if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return x / y; }\n"
     "static inline double jbc_divi(double x, double y, const char *f, int l) { "
     "if (y == 0) jbc_fail(f, l, \"0으로 나눌 수 없습니다\"); return jbc_i32(trunc(x / y)); }\n"
     "static inline double jbc_mod(double x, double y, const char *f, int l) { "

@@ -365,6 +365,25 @@ static Node *ifStmt(void) {
     return n;
 }
 
+/* try { … } catch { … } · catch (e) { … } — e = 오류 글 (string) */
+static Node *tryStmt(void) {
+    Tok *t = &S->toks[S->p++];
+    Node *n = N(N_IF, t->line);
+    n->isTry = 1;
+    n->expr = numN(1, t->line);
+    n->then = block();
+    if (!LW("catch")) EL(missLine(), "try { } 다음에는 catch { } 가 필요합니다 (예: try { … } catch (e) { print(e); })");
+    S->p++;
+    if (isOp("(")) {
+        S->p++;
+        n->name = ident("오류 글을 받을 이름")->v;
+        opx(")");
+    }
+    n->hasEls = 1;
+    n->els = block();
+    return n;
+}
+
 static Node *loopStmt(void) {
     Tok *t = &S->toks[S->p++];
     Node *n = N(N_LOOP, t->line);
@@ -506,11 +525,19 @@ static Node *stmt(void) {
         return c;
     }
     if (t->t == T_TYPE && shortDeclAt()) return varDeclX(0, 1); /* int a = 5; */
+    if (t->t == T_TYPE && (TK(1)->t == T_KW || TK(1)->t == T_TYPE) && TK(1)->line == t->line && TK(2)->t == T_OP &&
+        (!strcmp(TK(2)->v, "=") || !strcmp(TK(2)->v, ";")))
+        E("'%s' 은(는) 예약어라 이름으로 쓸 수 없습니다 — 다른 이름을 쓰세요",
+          TK(1)->raw[0] ? TK(1)->raw : TK(1)->v);
     if (t->t == T_TYPE)
         E("변수는 '%s 이름;' · '%s 이름 = 값;' (또는 'var %s call 이름;') 형태로 만듭니다", t->v, t->v, t->v);
     if (t->t == T_ID) {
         Tok *nx = TK(1);
         int start = S->p;
+        if (nx->t == T_OP && !strcmp(nx->v, "{")) {
+            if (!strcmp(t->v, "try")) return tryStmt();
+            if (!strcmp(t->v, "catch")) E("catch 앞에 짝이 되는 try { } 가 없습니다");
+        }
         if (nx->t == T_OP && !strcmp(nx->v, "=")) {
             S->p += 2;
             Node *n = N(N_ASSIGN, t->line);

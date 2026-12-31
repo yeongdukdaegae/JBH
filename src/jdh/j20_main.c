@@ -128,7 +128,19 @@ int main(int argc, char **argv) {
     }
     if (!strcmp(a, "lock")) return cmdLock(b);
     if (!strcmp(a, "verify")) return cmdVerify(b);
-    if (!strcmp(a, "check")) return cmdCheck(b, argc > 3 ? argv[3] : NULL);
+    if (!strcmp(a, "check")) {
+        ERR_OUT = 1;
+        const char *pj = NULL, *only = NULL;
+        int all = 0;
+        for (int i = 2; i < argc; i++) {
+            if (!strcmp(argv[i], "--all")) all = 1;
+            else if (!pj) pj = argv[i];
+            else if (!only) only = argv[i];
+            else die("파일은 하나만 줄 수 있습니다: %s (모든 .jb = jdh check 프로젝트 --all)", argv[i]);
+        }
+        return cmdCheck(pj, only, all);
+    }
+    if (!strcmp(a, "build")) ERR_OUT = 1;
     if (!strcmp(a, "build") && b && !strcmp(b, "html")) {
         const char *pj = NULL, *out = NULL, *lang = NULL;
         const char *ram = NULL;
@@ -146,6 +158,7 @@ int main(int argc, char **argv) {
             else pj = argv[i];
         }
         lockGate(pj);
+        buildCheck(pj);
         return cmdBuildHtml(pj, out, lang, ram);
     }
     if (!strcmp(a, "build") && b && (!strcmp(b, "apk") || !strcmp(b, "aab"))) {
@@ -183,7 +196,10 @@ int main(int argc, char **argv) {
             if (++i >= argc) die("%s 뒤에 값이 필요합니다", x);
             *dst = argv[i];
         }
-        if (!o.html) lockGate(pj);
+        if (!o.html) {
+            lockGate(pj);
+            if (!o.editor) buildCheck(pj);
+        }
         return cmdBuildApk(pj, &o);
     }
     if (!strcmp(a, "apk-key")) return cmdApkKey(b, argc > 3 ? argv[3] : NULL);
@@ -203,6 +219,7 @@ int main(int argc, char **argv) {
             else pj = x;
         }
         lockGate(pj);
+        buildCheck(pj);
         return !strcmp(b, "deck")     ? cmdBuildDeck(pj, out)
                : !strcmp(b, "switch") ? cmdBuildSwitch(pj, out)
                                       : cmdBuildPort(pj, out, con);
@@ -220,6 +237,7 @@ int main(int argc, char **argv) {
         }
         { /* 서버 프로젝트 (server.bat): jb 면 콘솔 창 + (dis 를 쓰면) 모니터 창 · node · python 은 EXE 로 만들 수 없음 */
             lockGate(pj);
+            buildCheck(pj);
             const char *pd = projDir(pj);
             int srv = isServerProj(pd);
             const char *nj = nonJbMain(pd, NULL);

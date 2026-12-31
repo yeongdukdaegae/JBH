@@ -170,7 +170,7 @@ static int newVar(G *g, Info *in) {
 static int mayFail(Node *e) {
     if (!e) return 0;
     if (e->k == N_CALL) return 1;
-    if (e->k == N_BIN && (e->op == '%' || (e->op == '/' && e->ty == TY_INT))) return 1;
+    if (e->k == N_BIN && (e->op == '%' || (e->op == '/' && (e->ty == TY_INT || e->idv)))) return 1;
     return mayFail(e->a) || mayFail(e->b);
 }
 
@@ -188,7 +188,9 @@ static void coerce(G *g, int ty, Node *e) { /* dcoD 의 숫자 변환 */
     } else expr(g, e);
 }
 
-static int numExpr(Node *e) { return e && numT(e->ty) && !e->chk; }
+static int chkInt(Node *e) { return e->chk == TY_INT && e->k == N_BIN && numT(e->ty); } /* 소수점 아래를 버림 */
+
+static int numExpr(Node *e) { return e && numT(e->ty) && (!e->chk || chkInt(e)); }
 
 static void bin(G *g, const char *fn, Node *e, int withPos) { /* fn(왼, 오[, 파일, 줄]) — 왼쪽부터 */
     if (mayFail(e->a) && mayFail(e->b)) {
@@ -214,6 +216,14 @@ static void bin(G *g, const char *fn, Node *e, int withPos) { /* fn(왼, 오[, �
 
 static void expr(G *g, Node *e) {
     if (g->fail) return;
+    if (chkInt(e)) {
+        e->chk = 0;
+        bput(g->b, "jbc_trunc(");
+        expr(g, e);
+        bput(g->b, ")");
+        e->chk = TY_INT;
+        return;
+    }
     switch (e->k) {
         case N_NUM: bnum(g->b, e->num); return;
         case N_BOOL: bput(g->b, e->num ? "1.0" : "0.0"); return;
@@ -271,6 +281,7 @@ static void expr(G *g, Node *e) {
                 case '*': bin(g, I ? "jbc_muli" : "jbc_mul", e, 0); return;
                 case '/':
                     if (I) bin(g, "jbc_divi", e, 1);
+                    else if (e->idv) bin(g, "jbc_divz", e, 1);
                     else bin(g, "jbc_div", e, 0);
                     return;
                 case '%': bin(g, "jbc_mod", e, 1); return;
@@ -387,6 +398,10 @@ static void stmt(G *g, Node *s, int ind) {
             return;
         }
         case N_IF: {
+            if (s->isTry) {
+                g->fail = 1;
+                return;
+            }
             if (!numExpr(s->expr) || g->nlab >= 256) {
                 g->fail = 1;
                 return;

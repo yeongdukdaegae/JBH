@@ -321,20 +321,21 @@
           if (!o.btn) throw rt(`'${o.id}' 은(는) 버튼이 아닙니다 (먼저 can.setasButton("${o.id}");)`, e);
           if (!io.dis || !io.dis.clicks || !live(o)) return 0;
           if (o.kind === 'text') fitText(o);
-          const now = performance.now();
+          const now = performance.now(),
+            rb = e.right ? 1 : 0; // 0 왼쪽 · 터치 · 1 오른쪽 단추
           if (e.btn === 'push') {
             // 누르고 있는 동안 1 (아주 짧게 눌러도 1 프레임은 1)
             if (io.dis.ptrLog) {
               // 누르고 있는 손가락이 버튼 위에 있으면 1 (밖에서 누르고 들어와도 · 나갔다 다시 들어와도 1)
-              btnTrack(o);
-              for (const v of o.bst.held.values()) if (v === true) return 1;
+              btnTrack(o, rb);
+              for (const v of o.bst[rb].held.values()) if (v === true) return 1;
             } else if (io.dis.pointers)
-              for (const q of io.dis.pointers()) {
+              for (const q of io.dis.pointers(rb)) {
                 const w = toW(q[0], q[1]);
                 if (inObj(o, w[0], w[1])) return 1;
               }
             const fn = fno();
-            for (const k of io.dis.clicks()) {
+            for (const k of io.dis.clicks(rb)) {
               if (fn <= k.f + 1 && (k.df == null || k.f - k.df <= 1)) {
                 const d = toW(k.dx, k.dy);
                 if (inObj(o, d[0], d[1])) return 1;
@@ -345,8 +346,8 @@
           if (e.btn === 'rel') {
             // 버튼을 누르던 손가락을 뗐거나 버튼 밖으로 나간 순간 1 (한 번만)
             if (io.dis.ptrLog) {
-              btnTrack(o);
-              const q = o.bst.rel;
+              btnTrack(o, rb);
+              const q = o.bst[rb].rel;
               while (q.length && now - q[0] > 500) q.shift(); // 0.5초 지나면 버림
               if (q.length) {
                 q.shift();
@@ -354,23 +355,23 @@
               }
               return 0;
             }
-            for (const k of io.dis.clicks()) {
-              if (k.t <= (o.relSeen || 0) || now - k.t > 500) continue;
+            for (const k of io.dis.clicks(rb)) {
+              if (k.t <= ((rb ? o.relSeenR : o.relSeen) || 0) || now - k.t > 500) continue;
               const d = toW(k.dx, k.dy);
               if (inObj(o, d[0], d[1])) {
-                o.relSeen = k.t;
+                o[rb ? 'relSeenR' : 'relSeen'] = k.t;
                 return 1;
               }
             }
             return 0;
           }
-          for (const k of io.dis.clicks()) {
+          for (const k of io.dis.clicks(rb)) {
             // 오래된 것부터 · 한 번 알린 클릭은 다시 알리지 않음 · 0.5초 지나면 버림
-            if (k.t <= o.btnSeen || now - k.t > 500) continue;
+            if (k.t <= o.btnSeen[rb] || now - k.t > 500) continue;
             const d = toW(k.dx, k.dy),
               u = toW(k.ux, k.uy);
             if (inObj(o, d[0], d[1]) && inObj(o, u[0], u[1])) {
-              o.btnSeen = k.t;
+              o.btnSeen[rb] = k.t;
               return 1;
             }
           }
@@ -408,6 +409,7 @@
           }
           if (!io.dis) return 0;
           if (e.name === 'ScreenClicked') return io.dis.clicked ? io.dis.clicked() : 0;
+          if (e.name === 'ScreenRightClicked') return io.dis.clicked ? io.dis.clicked(1) : 0;
           if (e.name === 'Wheel') return io.dis.wheel ? io.dis.wheel() : 0;
           if (e.name === 'TouchCount') return io.dis.touch ? io.dis.touch(-1) : 0;
           if (e.name.startsWith('Touch')) {
@@ -451,20 +453,21 @@
           isI = e.ty === 'int';
         switch (op) {
           case '+':
-            return e.ty === 'string' ? fmtVal(a, e.l.ty) + fmtVal(b, e.r.ty) : isI ? (a + b) | 0 : a + b;
+            return e.ty === 'string' ? fmtVal(a, e.l.ty) + fmtVal(b, e.r.ty) : isI ? (a + b) | 0 : e.trunc ? Math.trunc(a + b) : a + b;
           case '-':
-            return isI ? (a - b) | 0 : a - b;
+            return isI ? (a - b) | 0 : e.trunc ? Math.trunc(a - b) : a - b;
           case '*':
-            return isI ? Math.imul(a, b) : a * b;
+            return isI ? Math.imul(a, b) : e.trunc ? Math.trunc(a * b) : a * b;
           case '/':
             if (isI) {
               if (b === 0) throw rt('0으로 나눌 수 없습니다', e);
               return Math.trunc(a / b) | 0;
             }
-            return a / b;
+            if (e.idv && b === 0) throw rt('0으로 나눌 수 없습니다', e);
+            return e.trunc ? Math.trunc(a / b) : a / b;
           case '%':
             if (b === 0) throw rt('0으로 나눈 나머지는 구할 수 없습니다', e);
-            return a % b;
+            return e.trunc ? Math.trunc(a % b) : a % b;
           case '==':
             return a === b || (typeof a === 'object' && deepEq(a, b)) ? 1 : 0;
           case '!=':

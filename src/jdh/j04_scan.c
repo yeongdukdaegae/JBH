@@ -46,13 +46,16 @@ static JEnt *jent(JEnt *e, int n, const char *name) {
 
 static int run(const char *cmd) {
 #ifdef _WIN32
-    char *full = fmtdup("\"%s\"", cmd);
+    char *full = fmtdup("\"%s%s\"", cmd, ERR_OUT ? " 2>&1" : "");
 #else
-    char *full = xdup(cmd);
+    char *full = fmtdup("%s%s", cmd, ERR_OUT ? " 2>&1" : "");
 #endif
     fflush(stdout);
     int r = system(full);
     free(full);
+#ifndef _WIN32
+    if (r != -1 && WIFEXITED(r)) r = WEXITSTATUS(r);
+#endif
     return r;
 }
 

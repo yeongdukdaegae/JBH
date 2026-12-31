@@ -1,0 +1,30 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+// 우클릭 — 좌클릭과 같은 규칙 · 서로 섞이지 않음
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    dis.setObject([0, 0], "box", [200, 200], "#3355ff");
+    can.setasButton("box");
+    var string call log = "";
+    var string call last = "";
+    var int call lc = 0;
+    var int call rc = 0;
+    var int call lr = 0;
+    var int call rr = 0;
+    dis.waitF(2);
+    print("ready");
+    loop [for (270)]{
+        var string call s = "L" + can.ScreenClicked + "R" + can.ScreenRightClicked + "l" + can.obj.box.IsButtonPushed + "r" + can.obj.box.IsButtonRightPushed;
+        if [s != last]{ last = s; log = log + s + " "; }
+        if [can.obj.box.IsButtonClicked]{ lc++; }
+        if [can.obj.box.IsButtonRightClicked]{ rc++; }
+        if [can.obj.box.IsButtonRelease]{ lr++; }
+        if [can.obj.box.IsButtonRightRelease]{ rr++; }
+        dis.waitF(1);
+    }
+    print("states " + log);
+    print("clicks " + lc + " " + rc + " release " + lr + " " + rr);
+    jaw.terminate();
+}

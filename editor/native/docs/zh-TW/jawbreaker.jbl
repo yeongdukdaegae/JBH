@@ -96,6 +96,9 @@
 //   runState("id")        值: 0 執行中 · 1 凍結 · 2 結束 (被停止 · 執行到底)
 //   runId()               值: 目前 run 的 id (run call 名稱 · 否則為固定十六進位)
 //   throw("訊息")         故意產生錯誤 — 在 deBug 啟動的檔案中則留在該 id，否則像一般錯誤一樣停止
+//   try { … } catch (e) { … }   攔截其中發生的錯誤並轉到 catch — 程式繼續執行 · e = 錯誤文字 (string) · 不需要時寫 catch { … }
+//                         · 被呼叫函式中的錯誤 · wait 之後的錯誤 · throw 也能攔截 · 不攔截一同啟動的其他 run 的錯誤
+//                         · break() · return() · returnVal 照常 (屬於外層迴圈 · 函式)
 //   goTo(行)              跳到該行的陳述式並從那裡繼續 (行號是編輯器左側的數字)
 //                         · 只能跳到目前區塊或其外層區塊中的陳述式 (例如跳出 loop 回到前面)
 //                         · 不能進入內層區塊 · 其他函式 · 其他 run · 必須是以該行開頭的陳述式
@@ -112,6 +115,8 @@
 //   var 型別 call 名稱;          型別: int float string bit  (matrix · list 見下文) · double = 與 float 相同
 //   型別 名稱; · 型別 名稱 = 值;      簡寫 (省略 var · call) — int a = 5;  float b;  matrix[2, 2] m;  public int hp;  (Type 定義的型別用 var … call)
 //   名稱 = 值;
+//   a / b                        除法 — 一律保留小數: 9 / 2 → 4.5 (int 之間也是 · 用在哪裡都一樣) · 只有放進 int 變數 · 編號 · 次數時才捨去小數: int k = 9 / 2; → 4
+//                                只要商時用 floor(9 / 2) → 4 (負數向下取整) · int 除以 0 為執行錯誤
 //   a % b                        餘數 — 7 % 3 → 1 · 小數也可以 (7.5 % 2 → 1.5) · 除以 0 是執行錯誤 · 例: if [tick % 180 == 0]{ }   (60 fps 時每 3 秒)
 //   名稱 += 值;                  複合賦值 (0.10.0b) — 等同於 名稱 = 名稱 + 值; · -= *= /= 也可以
 //                                清單項目 · 矩陣元素 · obj.id.Xpos 也可以: l[2] += 1; · m[1, 2] *= 2; · obj.p.Xpos += 4;
@@ -130,6 +135,7 @@
 //                                也可以用 and · or · xor (只有其一) · nand · nor · not [條件] · && · ||
 //                                優先順序 not > and · nand > xor > or · nor  ·  用 ( ) 分組
 //                                例: if [hp > 0] and not [jaw.isKeyInput("esc")] or ([x < 0] xor [y < 0]){ }
+//   也可直接作為值               hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);   (只寫 [p] 則為矩陣)
 //   loop{ }                      無限重複 (用 terminate() 結束)
 //   loop for 1000{ }             重複 1000 毫秒 (開始時確定結束時刻 · 每次重複開始前檢查時間)
 //   loop [條件] for 3000{ }      條件為真且未超過 3000ms 時重複
@@ -156,6 +162,7 @@
 //   myList.remove(索引);             移除該元素
 //   myList.clear();                  全部清空
 //   myList.length                    元素個數 (int)
+//   zz.items.length · zz.items.find(值)   也能讀取程式庫中的串列 (文字中用 %zz.items.length%) · 型別的串列欄位還可修改: hero.bag.add(值);
 //   myList.find(值)                  值第一次出現的索引 (沒有則為 0)
 //   print(myList);  "%myList%"    → [1, 2, "三"]
 //   · 把串列元素寫在數字的位置時檢查它是不是數字，寫在字串的位置時檢查它是不是字串 (執行時檢查)

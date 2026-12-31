@@ -337,6 +337,19 @@
     page_set(p) {
       PJ.set(cstr(p));
     }, // (0.10.0a) PageJaw — 페이지 전체를 HTML 요소로
+    try_body(s, env, rp) {
+      const save = ex.__stack_pointer.value;
+      try {
+        dv().setInt32(rp, ex.jbw_try_body_impl(s, env), true);
+        return 1;
+      } catch (e) {
+        if (e instanceof JbwThrow && e.kind === 5) {
+          ex.__stack_pointer.value = save;
+          return 0;
+        }
+        throw e;
+      }
+    },
     try_parse(path, isLib, outp) {
       const save = ex.__stack_pointer.value;
       try {

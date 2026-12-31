@@ -448,6 +448,7 @@ colliders	obj	keyword	오브젝트	obj.	col.obj.id.isCollided · collidedObj · 
 colliders	obj	keyword	오브젝트	obj.	col.obj.id.isCollided · collidedObj · collidedObjId(.번호) · collidedPointX/Y(.번호) — 부딪힘 알림
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 화면을 누르고 있으면 1
 Canvas	ScreenClicked	var	bit	ScreenClicked	Canvas · 화면을 누르고 있으면 1
+Canvas	ScreenRightClicked	var	bit	ScreenRightClicked	Canvas · 오른쪽 단추를 누르고 있으면 1
 Canvas	setUi	func	(string.id="id")	setUi("$0");	Canvas · 오브젝트를 카메라에 고정 (UI · 위치 = 화면 좌표)
 Canvas	setInputBox	func	([float.posX=0, float.posY=0], [float.sizeX=300, float.sizeY=40], string.id="id", string.placeholder="placeholder", color.color="#ffffff")	setInputBox([$00, 0], [300, 40], "id", "", "#ffffff");	Canvas · 화면에 글자 입력칸을 만듦
 Canvas	setInputMode	func	(string.id="id", string.mode="text")	setInputMode("$0", "text");	Canvas · 입력칸 종류 (text · number · password · multi)
@@ -615,6 +616,8 @@ GLManager	setGL	func	()	setGL();	GLManager · 프로젝트 전체 3D 를 GPU (Op
 @stmt	loop{}	snippet		loop{\n    $0\n}	무한 반복 (break 로 탈출)
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	정해진 횟수만큼 반복
 @stmt	loop for	snippet		loop [for ($0)]{\n    \n}	정해진 횟수만큼 반복
+@stmt	try	snippet		try {\n    $0\n} catch (e) {\n    \n}	오류를 잡아 계속하기
+@stmt	catch	snippet		catch (e) {\n    $0\n}	오류가 났을 때
 @stmt	var	snippet		var $0	변수 선언
 @stmt	var	snippet		var $0	변수 선언
 @stmt	Use	snippet		Use $0	라이브러리 쓰기 (Use 이름 call 별칭;)
@@ -805,6 +808,7 @@ optix	setRefraction	builtin	(bit.on=false, string.id="id")	setRefraction(false, 
 optix	setShader	builtin	(bit.on=false)	setShader(false);	opx · 사실적 빛 켜기 · 끄기 (기본 1)
 optix	setBloom	builtin	(bit.on=true)	setBloom(true);	opx · 블룸 (밝은 곳 번짐)
 optix	setGodRay	builtin	(float.strength=1)	setGodRay($01);	opx · 빛줄기 (0 = 끔)
+optix	setIndirect	builtin	(float.strength=1)	setIndirect($01);	opx · 간접광: 튄 빛이 둘레를 물들임 (0 = 끔 · 1 = 실제 비율)
 optix	setLaser	builtin	(string.id, [x, y, z], [dx, dy, dz], float.strength, string.color, float.width)	setLaser("$01", [0, 1, 0], [1, 0, 0], 1, "#ff3040", 0.05);	opx · 안개 속 레이저 (방향 자리에 오브젝트 id = 겨눔)
 optix	offLaser	builtin	(string.id)	offLaser("$01");	opx · 레이저 지우기
 optix	setAirFog	builtin	(float.density=0.4, string.color)	setAirFog($01, "#ffffff");	opx · 레이저가 보이는 공기의 뿌연 정도 · 색

@@ -1,3 +1,20 @@
+0.10.14
+追加
+- 間接光 opx.setIndirect(強さ) — 壁や床で跳ね返った光が周りをその色に染める · 0 = オフ (既定) · 1 = 実際の割合 · 太陽 · opx.setLight · 光る物 · 空の光すべて · 閉じた部屋は暗く窓辺は明るい · EXE · HTML · すべての描画方式
+- 右クリックの検出 — can.ScreenRightClicked (押している間 1) · ボタンは can.obj.id.IsButtonRightClicked · IsButtonRightPushed · IsButtonRightRelease · 左クリックと同じ規則で混ざらない · マクロに rightClick(x, y)
+- try { … } catch (e) { … } — 中で起きたエラーを受け取り、プログラムを止めずに続ける · e = エラーの文 · 保存の失敗 (db.set) · 呼んだ関数の中 · wait の後のエラーも対象
+- [p] or [q] のような条件を値の場所ならどこでも — hit([p] or [q]); · var bit call z = [a] and not [b]; · returnVal([p] or [q]);
+- ライブラリのリストを読む zz.items.length · zz.items.find(値) · 型のリストのフィールドを変更 hero.bag.add(値);
+- jdh check フォルダ other.jb — そのファイルから検査 · jdh check フォルダ --all — すべての .jb を検査
+改善
+- int 同士の割り算がどこでも同じ値に — 9 / 2 は常に 4.5 · int 変数 · 番号 · 回数に入れるときだけ 4 (以前は "" + n / 2 や x - n / 2 で 4 — 商だけなら floor(n / 2))
+- jdh build が作る前にコードを検査し、エラーがあれば表示して止まる
+- HTML を作るときゲームエンジンを再コンパイルできなければ、理由を表示し用意済みのエンジンで最後まで作る
+- jaw.deBug · jaw.setup · jaw.sendto を関数の中でも使える
+- 予約語を名前に使うと (int to = 3;) 予約語だと知らせる
+修正
+- oje.setObjColor("box", 色) がキューブ全体に効かなかった問題 — すべての面が変わる · "box_2" はその面だけ
+
 0.10.13
 追加
 - run call hit loadedAtStart { … } — 関数のように呼ぶ run · setup していないファイルでも起動時に読み込み、どのファイルからでも hit(); または jaw.runLoaded("hit"); で呼ぶ · 終わるまで待つ

@@ -512,6 +512,7 @@
       o.btn = old.btn;
       o.btnSeen = old.btnSeen;
       o.relSeen = old.relSeen;
+      o.relSeenR = old.relSeenR;
       o.bst = old.bst; // 버튼도 그대로
       shiftKids(o.id, o.pos.d[0] - old.pos.d[0], o.pos.d[1] - old.pos.d[1]);
     }

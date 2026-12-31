@@ -11,9 +11,10 @@ const disUI = (() => {
     tickLast = 0,
     showCol = false;
   // can.ScreenClicked: 화면을 누르고 있는 동안 1 · 아주 짧게 눌러도 1 프레임은 1 (프레임마다 확인해도 놓치지 않게)
-  let pDown = 0,
-    tapF = -9,
-    mx = 0,
+  // 누르기 기록은 단추마다 따로: [0] 왼쪽 · 터치 · 펜 · [1] 오른쪽 (지금 처리하는 단추는 [pB(e)])
+  const pDown = [0, 0],
+    tapF = [-9, -9];
+  let mx = 0,
     my = 0,
     mIn = false; // mIn: 포인터가 화면 위에 있음 (터치는 누르는 동안) · tapF: 마지막으로 누른 프레임
   // 화면 프레임 번호 — 짧게 누른 것도 최소 1 프레임은 보이게 (누른 프레임 · 그 다음 프레임까지 1)
@@ -87,9 +88,9 @@ const disUI = (() => {
     mIn = false;
   });
   // 버튼 클릭: 누른 곳 · 뗀 곳 (최근 32개)
-  const downAt = new Map(),
-    clickLog = [],
-    ptrs = new Map(); // ptrs: 누르고 있는 포인터(손가락) → 지금 위치 (여러 손가락 가능)
+  const downAt = [new Map(), new Map()],
+    clickLog = [[], []],
+    ptrs = [new Map(), new Map()]; // ptrs: 누르고 있는 포인터(손가락) → 지금 위치 (여러 손가락 가능)
   const ptrXY = e => {
     const g = geom(),
       u = g.u;
@@ -97,10 +98,10 @@ const disUI = (() => {
   };
   // 누른 포인터의 누름 · 움직임 · 뗌 기록 (최근 256개) — 버튼 밖으로 나간 순간을 뗀 것으로 보기 위해
   let pSeq = 0;
-  const ptrLog = [];
-  const plog = (id, k, xy) => {
-    ptrLog.push({ s: ++pSeq, id, k, x: xy[0], y: xy[1], t: performance.now() });
-    if (ptrLog.length > 256) ptrLog.shift();
+  const ptrLog = [[], []];
+  const plog = (b, id, k, xy) => {
+    ptrLog[b].push({ s: ++pSeq, id, k, x: xy[0], y: xy[1], t: performance.now() });
+    if (ptrLog[b].length > 256) ptrLog[b].shift();
   };
   // can.Wheel (휠 · 터치패드 누적 · 한 칸 위 = +1 · Ctrl + 휠 = 터치패드 오므림 · 벌림 → 1.25 배당 1 칸 · Safari 는 gesture) · can.TouchCount · Touch1X … (손가락 · 닿은 차례) — C 엔진 render.c 와 같은 규칙
   let wheelSum = 0,
@@ -142,40 +143,48 @@ const disUI = (() => {
   };
   area.addEventListener('pointerup', fingOff);
   area.addEventListener('pointercancel', fingOff);
-  area.addEventListener('pointerdown', e => {
+  const pB = e => (e.button === 2 ? 1 : e.button === 0 ? 0 : -1); // 가운데 단추 등은 쓰지 않음
+  const pDn = e => {
+    const b = pB(e);
+    if (b < 0) return;
     mIn = true;
     pMove(e);
-    pDown++;
-    tapF = fN;
-    downAt.set(e.pointerId, [mx, my, fN]);
-    ptrs.set(e.pointerId, ptrXY(e));
-    plog(e.pointerId, 'd', ptrXY(e));
+    pDown[b]++;
+    tapF[b] = fN;
+    downAt[b].set(e.pointerId, [mx, my, fN]);
+    ptrs[b].set(e.pointerId, ptrXY(e));
+    plog(b, e.pointerId, 'd', ptrXY(e));
     try {
       area.setPointerCapture(e.pointerId);
     } catch (_) {}
-  });
-  area.addEventListener('pointermove', e => {
-    if (ptrs.has(e.pointerId)) {
-      const xy = ptrXY(e);
-      ptrs.set(e.pointerId, xy);
-      plog(e.pointerId, 'm', xy);
-    }
-  });
-  const pUp = () => {
-    pDown = Math.max(0, pDown - 1);
   };
-  area.addEventListener('pointerup', e => {
-    if (ptrs.has(e.pointerId)) plog(e.pointerId, 'u', ptrXY(e));
-    pUp();
-    ptrs.delete(e.pointerId);
-    const d = downAt.get(e.pointerId);
-    downAt.delete(e.pointerId);
+  const pUp = e => {
+    const b = pB(e);
+    if (b < 0) return;
+    if (ptrs[b].has(e.pointerId)) plog(b, e.pointerId, 'u', ptrXY(e));
+    pDown[b] = Math.max(0, pDown[b] - 1);
+    ptrs[b].delete(e.pointerId);
+    const d = downAt[b].get(e.pointerId);
+    downAt[b].delete(e.pointerId);
     if (!d) return;
     pMove(e);
-    clickLog.push({ dx: d[0], dy: d[1], ux: mx, uy: my, t: performance.now(), f: fN, df: d[2] });
-    if (clickLog.length > 32) clickLog.shift();
-    if (linkHits.length && Math.hypot(mx - d[0], my - d[1]) < 12) linkClick(e); // 글자 오브젝트의 링크 [[…]] 를 누름 → 브라우저로
+    clickLog[b].push({ dx: d[0], dy: d[1], ux: mx, uy: my, t: performance.now(), f: fN, df: d[2] });
+    if (clickLog[b].length > 32) clickLog[b].shift();
+    if (!b && linkHits.length && Math.hypot(mx - d[0], my - d[1]) < 12) linkClick(e); // 글자 오브젝트의 링크 [[…]] 를 누름 → 브라우저로
+  };
+  area.addEventListener('pointerdown', pDn);
+  area.addEventListener('pointermove', e => {
+    // 한 단추를 누른 채 다른 단추를 누르거나 떼면 브라우저가 pointermove 로 알림 (e.button = 바뀐 단추)
+    if (e.pointerType === 'mouse' && e.button >= 0) (e.buttons & (e.button === 2 ? 2 : e.button === 0 ? 1 : 0) ? pDn : pUp)(e);
+    for (const b of [0, 1])
+      if (ptrs[b].has(e.pointerId)) {
+        const xy = ptrXY(e);
+        ptrs[b].set(e.pointerId, xy);
+        plog(b, e.pointerId, 'm', xy);
+      }
   });
+  area.addEventListener('pointerup', pUp);
+  area.addEventListener('contextmenu', e => e.preventDefault()); // 우클릭 메뉴 대신 프로그램이 받음
   // 링크 누르기: 그릴 때 기억한 변환으로 캔버스 픽셀 → 글자 그림 픽셀 (돌린 글자도)
   let linkHits = [];
   const linkClick = e => {
@@ -205,11 +214,14 @@ const disUI = (() => {
     }
   };
   area.addEventListener('pointercancel', e => {
-    const q = ptrs.get(e.pointerId);
-    if (q) plog(e.pointerId, 'u', q);
-    pUp();
-    ptrs.delete(e.pointerId);
-    downAt.delete(e.pointerId);
+    for (const b of [0, 1]) {
+      const q = ptrs[b].get(e.pointerId);
+      if (!q) continue;
+      plog(b, e.pointerId, 'u', q);
+      pDown[b] = Math.max(0, pDown[b] - 1);
+      ptrs[b].delete(e.pointerId);
+      downAt[b].delete(e.pointerId);
+    }
   });
   // jaw.isKeyInput("키"): 누르고 있으면 1 · 짧게 눌러도 1 프레임은 1
   //   화면이 열려 있으면 모든 키 · 화면 없이 실행 중이면 편집기(글 쓰는 칸) 밖에서 누른 키만

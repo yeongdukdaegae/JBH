@@ -80,10 +80,13 @@
       '  if (cz < 0.02) return 1.0; p = clamp(p * Z.z / cz + 0.5 * P.z - 0.5, vec2(1.0), vec2(P.z - 3.0)); float dr = (Z.y / cz + Z.x + 1.0) * 0.5, v = uShA.z > 2.5 ? shP(p, o, P.z, cz, dr, Z.xy, Z.z / cz, vec3(0.0, 0.07, 0.12), min(4.0, st / nl)) : shB(p, o, dr); return mix(1.0, v, P.w); }\n' +
       'float shK(vec3 w, vec3 n) { float v = shV(w, n); if (v >= 0.999) return 1.0; float k = uShQ.y * max(dot(n, uShL), 0.0); return clamp((uShQ.x + (1.0 - uShQ.x) * k * v) / max(1e-3, uShQ.x + (1.0 - uShQ.x) * k), 0.0, 1.0); }\n' +
       'vec3 shFN(vec3 w, vec3 eye) { vec3 n = normalize(cross(dFdx(w), dFdy(w))); return dot(n, eye - w) < 0.0 ? -n : n; }\n';
-    const FSp = FS.replace('#define CIN vC', 'float SK_ = 1.0;\n#define CIN vec4(vC.rgb * SK_, vC.a)').replace(
+    const GI = g3.gg || ['', '']; // 간접광 (render/r03h_gi.c 의 글)
+    const FSp = FS.replace('#define CIN vC', 'vec3 SK_ = vec3(1.0);\n#define CIN vec4(vC.rgb * SK_, vC.a)').replace(
       'void main() { float df_ = uDf + DFX;',
       SHG +
-        'uniform int uRtM; uniform sampler2D uRtD; uniform vec2 uRtV; uniform vec3 uCe, uCr, uCu, uCf, uCv;\nvoid main() { SK_ = 1.0; if (uShOn > 0 && vC.a > 0.98) { float z = 1.0 / gl_FragCoord.w; vec2 q = (gl_FragCoord.xy - uCv.xy * 0.5) / uCv.z * z; vec3 w = uCe + uCr * q.x + uCu * q.y + uCf * z; SK_ = shK(w, shFN(w, uCe)); } if (uRtM > 0) { float zf = texture(uRtD, gl_FragCoord.xy / uRtV).b; bool fr = zf > 0.0 && 1.0 / gl_FragCoord.w < zf * 0.9999; if ((uRtM == 1 && fr) || (uRtM == 2 && !fr)) discard; } float df_ = uDf + DFX;',
+        GI[0] +
+        GI[1] +
+        'uniform int uRtM; uniform sampler2D uRtD; uniform vec2 uRtV; uniform vec3 uCe, uCr, uCu, uCf, uCv;\nvoid main() { SK_ = vec3(1.0); if ((uShOn > 0 || uGiOn > 0) && vC.a > 0.98) { float z = 1.0 / gl_FragCoord.w; vec2 q = (gl_FragCoord.xy - uCv.xy * 0.5) / uCv.z * z; vec3 w = uCe + uCr * q.x + uCu * q.y + uCf * z, n = shFN(w, uCe); float sk = uShOn > 0 ? shK(w, n) : 1.0; SK_ = vec3(sk); if (uGiOn > 0) SK_ *= giK(w, n, (vec3(giT0(n)) + giLc(w, n)) * sk); } if (uRtM > 0) { float zf = texture(uRtD, gl_FragCoord.xy / uRtV).b; bool fr = zf > 0.0 && 1.0 / gl_FragCoord.w < zf * 0.9999; if ((uRtM == 1 && fr) || (uRtM == 2 && !fr)) discard; } float df_ = uDf + DFX;',
     ); // (0.10.2) 투명체 앞 / 뒤 반투명 나눔
     const v = sh(gl.VERTEX_SHADER, VS),
       f = v && sh(gl.FRAGMENT_SHADER, FSp);
@@ -147,6 +150,12 @@
       'uLsZ',
       'uLsR',
       'uLsU',
+      'uGiOn',
+      'uGi',
+      'uGiN',
+      'uGiLp',
+      'uGiLc',
+      'uGiLd',
     ])
       g3.U[n] = gl.getUniformLocation(p, n);
     g3.vao = gl.createVertexArray();
@@ -170,6 +179,7 @@
     gl.uniform1i(g3.U.uShM, 9);
     gl.uniform1i(g3.U.uShOn, 0);
     gl.uniform1i(g3.U.uRtM, 0);
+    giTx(p);
     gl.uniform1i(g3.U.uBd, 7);
     gl.uniform1i(g3.U.uBm, 0);
     gl.useProgram(prog);
@@ -227,9 +237,12 @@
           '#define CIN vC',
           'vec4 C0; bool PB_ = false; uniform int uLon; uniform vec4 uLo[16], uLoC[16]; uniform vec3 uMk, uMg;\n#define CIN C0',
         )
+        .replace('uniform sampler2D uBd;', '')
+        .replace('texture(uBd,', 'texture(uS,') // 붙박이는 섞기 방식을 쓰지 않음 (그림 16 장 한도)
         .replace('void main() {', 'void shade() {') +
       // opx.setPixeLight — render.c FSM2 의 pxL · pxLit 와 같은 식
       SHG +
+      GI[0] +
       'float SV_ = 1.0; uniform vec4 uMt;\n' +
       'vec3 pxL(vec3 n) { vec3 lc = vec3(0.0); for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 d = uLp[k].xyz - vW; float dd = dot(d, d); if (dd > uLp[k].w) continue;\n' +
       '    float dl = sqrt(dd), f = dl < 1e-6 ? 1.0 : max(0.0, dot(n, d) / dl); if (f <= 0.0) continue; float kk = 1.0 - dd / uLp[k].w; f *= 2.4 * uLc[k].w / (1.0 + dd / (16.0 * uLc[k].w)) * kk * kk;\n' +
@@ -241,8 +254,8 @@
       '  for (int k = 0; k < 16; k++) { if (k >= uLn) break; vec3 dl = uLp[k].xyz - vW; float dd = dot(dl, dl), R2 = 576.0 * uLc[k].w; if (dd > R2 || dd < 1e-10) continue; float s2 = dot(r, dl) / sqrt(dd); if (s2 <= 0.6) continue; float kk = 1.0 - dd / R2;\n' +
       '    lg += uLc[k].rgb * uLc[k].w * (pow(s2, ex) * ka + pow(s2, 24.0) * kb) * kk * kk / (1.0 + dd * 0.05) * 3.0; }\n' +
       '  return min(vec3(1.0), base * (1.0 - uMt.w) + uMt.rgb * (mix(uMg, uMk, t) + vec3(sp / 255.0) + lg) * uMt.w); }\n' +
-      'vec4 pxLit() { if (vPx < 1.5) { vec3 n = normalize(vN); if (SHQ) SV_ = shV(vW, n); float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt)) * SV_) * vK.a; if (uTex == 2) li = (uAmb + (1.0 - uAmb) * (0.62 * max(0.0, dot(n, uLt)) * SV_ + 0.38 * (0.55 + 0.45 * dot(n, uLt)) * (0.45 + 0.55 * SV_))) * vK.a; vec3 bc = min(vB.rgb * (vec3(li) + pxL(n)) + vK.rgb, vec3(1.0)); if (uMt.w > 0.0) bc = mtl(n, bc); return vec4(bc, vB.a); }\n' +
-      '  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uEye - vW) < 0.0) n = -n; return vec4(min(vC.rgb * (SHQ ? shK(vW, n) : 1.0) + vB.rgb * pxL(n), vec3(1.0)), vC.a); }\n' +
+      'vec4 pxLit() { if (vPx < 1.5) { vec3 n = normalize(vN); if (SHQ) SV_ = shV(vW, n); float li = (uAmb + (1.0 - uAmb) * max(0.0, dot(n, uLt)) * SV_) * vK.a; if (uTex == 2) li = (uAmb + (1.0 - uAmb) * (0.62 * max(0.0, dot(n, uLt)) * SV_ + 0.38 * (0.55 + 0.45 * dot(n, uLt)) * (0.45 + 0.55 * SV_))) * vK.a; vec3 lt = vec3(li) + pxL(n); if (GIQ) lt *= giK(vW, n, lt); vec3 bc = min(vB.rgb * lt + vK.rgb, vec3(1.0)); if (uMt.w > 0.0) bc = mtl(n, bc); return vec4(bc, vB.a); }\n' +
+      '  vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (dot(n, uEye - vW) < 0.0) n = -n; float sk = SHQ ? shK(vW, n) : 1.0; vec3 lp = pxL(n), c = vC.rgb * sk + vB.rgb * lp; if (GIQ) c *= giK(vW, n, vec3(giT0(n) * sk) + lp); return vec4(min(c, vec3(1.0)), vC.a); }\n' +
       // opx.setMaterial — render.c FSM2 의 pbr 와 같은 식
       'uniform vec4 uPb, uPe; uniform float uHdr; uniform int uEnv; uniform highp sampler2D uEnA, uEnB; uniform vec3 uEnC, uEnL, uEnH;\n' + // 환경 반사 (render.c 와 같은 글)
       'vec2 enU(vec3 d) { return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.31830989); }\n' +
@@ -264,9 +277,9 @@
       '  for (int k = 0; k < 16; k++) { if (k >= uLon) break; vec3 d = uLo[k].xyz - vW; float dd = dot(d, d); if (dd < 1e-10) continue; c += gx(n, v, d / sqrt(dd), nv, a, f0, dif, pow(uLo[k].w / (1.0 + dd / 16.0) * uLoC[k].rgb, vec3(2.2))); }\n' +
       '  vec3 r = reflect(-v, n), S = pow(uMk, vec3(2.2)), Gd = pow(uMg, vec3(2.2)); float w = mix(0.12, 1.0, ro); vec3 ev = mix(Gd, S, smoothstep(-w, w, r.y + 0.05)), ir = vec3(mix(0.75, 1.2, n.y * 0.5 + 0.5)); if (uEnv > 0) { ev = enR(r, ro); ir = enB(enU(n), 5.0); }\n' +
       '  vec4 q = ro * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); float a4 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw;\n' +
-      '  c += (ev * (f0 * ab.x + ab.y) + dif * A * ir) * ao * K; vec3 em = pow(vK.rgb, vec3(2.2)); if (fe) em += pow(texture(uTL2, vT).rgb, vec3(2.2)) * uPe.rgb; else em += uPe.rgb; c += em;\n' +
+      '  vec3 ga = dif * A * ir * K; if (GIQ) { vec3 g = giG(vW, normalize(vN)); ga = dif * g; ev *= clamp(dot(g, vec3(0.33)) / max(A, 1e-3), 0.0, 1.0); } c += (ev * (f0 * ab.x + ab.y) * K + ga) * ao; vec3 em = pow(vK.rgb, vec3(2.2)); if (fe) em += pow(texture(uTL2, vT).rgb, vec3(2.2)) * uPe.rgb; else em += uPe.rgb; c += em;\n' +
       '  c = pow(max(c, vec3(0.0)), vec3(1.0 / 2.2)); if (uHdr < 0.5) c = min(c, vec3(1.0)); return vec4(c, vB.a * tx.a); }\n' +
-      'void main() { if (uCp.w > -1e29 && dot(uCp.xyz, vW) < uCp.w) discard; C0 = vC; if (PBQ && vPx > 2.5) { PB_ = true; C0 = pbr(); } else if (vPx > 0.5 && (uLn > 0 || uLon > 0) || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); else if (SHQ) { float sk_ = shK(vW, dot(vN, vN) > 0.1 ? normalize(vN) : shFN(vW, uEye)); C0.rgb *= uTex == 2 ? 0.4 + 0.6 * sk_ : sk_; } float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n' +
+      'void main() { if (uCp.w > -1e29 && dot(uCp.xyz, vW) < uCp.w) discard; C0 = vC; if (PBQ && vPx > 2.5) { PB_ = true; C0 = pbr(); } else if (vPx > 0.5 && (uLn > 0 || uLon > 0) || vPx > 0.5 && vPx < 1.5) C0 = pxLit(); else if (SHQ || GIQ) { vec3 n = dot(vN, vN) > 0.1 ? normalize(vN) : shFN(vW, uEye); float sk_ = SHQ ? shK(vW, n) : 1.0; if (uTex == 2) sk_ = 0.4 + 0.6 * sk_; C0.rgb *= sk_; if (GIQ) C0.rgb *= giK(vW, n, vec3(giT0(n) * sk_)); } float dist = length(vW - uEye), A = 0.0; if (uExr > 0.0 && dist > uExr) A = min(1.0, (dist - uExr) / uExr); vec3 gc = uExf; float F = A;\n' +
       '  if (uGn > 0.0 && vG.a > 0.002) { float t = clamp((dist - 0.45 * uGn) / (0.5 * uGn), 0.0, 1.0); t = t * t * (3.0 - 2.0 * t); float g = t * vG.a;\n' +
       '    if (g > 0.0) { vec3 G3 = min(vG.rgb / vG.a * vL, vec3(1.0)); float B = 1.0 - (1.0 - g) * (1.0 - A); gc = (G3 * g * (1.0 - A) + uExf * A) / B; F = B; } }\n' +
       '  vF = vec4(gc, F); shade(); }\n';
@@ -290,8 +303,8 @@
                 : FS2.replace(
                     '\n',
                     full
-                      ? '\n#define SHQ (uShOn > 0)\n#define LSQ (uLsN > 0)\n#define PBQ true\n'
-                      : '\n#define SHQ false\n#define LSQ false\n#define PBQ false\n',
+                      ? '\n#define SHQ (uShOn > 0)\n#define LSQ (uLsN > 0)\n#define PBQ true\n#define GIQ (uGiOn > 0)\n'
+                      : '\n#define SHQ false\n#define LSQ false\n#define PBQ false\n#define GIQ false\n',
                   ),
           );
       if (f2) {
@@ -392,6 +405,8 @@
             'uLo',
             'uLoC',
             'uPl',
+            'uGiOn',
+            'uGi',
           ])
             g3.U2[n] = gl.getUniformLocation(p2, n);
           gl.useProgram(p2);
@@ -401,6 +416,7 @@
           gl.uniform1i(g3.U2.uEnA, 14);
           gl.uniform1i(g3.U2.uEnB, 15);
           gl.uniform1i(g3.U2.uEnv, 0);
+          giTx(p2);
           TDU.forEach((u, q) => gl.uniform1i(gl.getUniformLocation(p2, q < 8 ? 'uTL' + q : 'uTW' + (q - 8)), u));
           for (const n of ['uTdN', 'uTdO', 'uTdH', 'uTdT', 'uTdB']) g3.U2[n] = gl.getUniformLocation(p2, n);
           gl.useProgram(prog);
@@ -539,6 +555,41 @@
       gl.uniform3fv(U.uLsR, Q.subarray(82, 82 + ln * 3));
       gl.uniform3fv(U.uLsU, Q.subarray(94, 94 + ln * 3));
     }
+  }
+  // 간접광 (opx.setIndirect): 격자 그림 = 칸 21 · 화면 공간 = 칸 22 (셰이더 글과 값은 C 가 넘김)
+  function giTx(p) {
+    gl.uniform1i(gl.getUniformLocation(p, 'uGiT'), 21);
+    gl.uniform1i(gl.getUniformLocation(p, 'uGiS'), 22);
+  }
+  function giUp(p, w, h, y, n) {
+    gl.activeTexture(gl.TEXTURE0);
+    const nw = !g3.giT;
+    if (nw) g3.giT = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, g3.giT);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    if (nw) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, null);
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    }
+    const o = p + y * w * 16;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, w, n, gl.RGBA, gl.FLOAT, new Float32Array(memOf().buffer, o, w * n * 4));
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+  function giU(U, on) {
+    const q = on && g3.giT ? g3.gi : null;
+    gl.uniform1i(U.uGiOn, q ? 1 : 0);
+    if (q) gl.uniform4fv(U.uGi, q.u);
+    for (const [k, t] of [
+      [21, q ? g3.giT : null],
+      [22, q && q.ss >= 0 ? px.t[q.ss] : null],
+    ]) {
+      gl.activeTexture(gl.TEXTURE0 + k);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+    }
+    gl.activeTexture(gl.TEXTURE0);
   }
   g3.env = []; // 환경 반사 (render.c ENVS): { a, b 텍스쳐, z 구역 값 }
   function g3Envt(i, A, aw, ah, B) {

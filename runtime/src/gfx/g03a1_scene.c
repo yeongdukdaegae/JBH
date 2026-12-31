@@ -56,9 +56,9 @@ static Obj *keepRel(Obj *old, Obj *o) {
         o->nud[0] = old->nud[0];
         o->nud[1] = old->nud[1];
         o->btn = old->btn;
-        o->btnSeen = old->btnSeen;
+        memcpy(o->btnSeen, old->btnSeen, sizeof o->btnSeen);
         o->relSeen = old->relSeen;
-        o->bst = old->bst;
+        memcpy(o->bst, old->bst, sizeof o->bst);
         o->cam = old->cam;
         o->zoom = old->zoom;
         o->follow = old->follow;
@@ -591,14 +591,14 @@ int key_on(const char *n0) {
             if (!o || !live(o)) continue;
             if (o->kind == OK_TEXT) fitText(o);
             double(*pp)[3];
-            int np = in_pointers(&pp);
+            int np = in_pointers(0, &pp);
             for (int q = 0; q < np; q++) {
                 double wx, wy;
                 toW(pp[q][1], pp[q][2], &wx, &wy);
                 if (inObj(o, wx, wy)) return 1;
             }
             Click *ck;
-            int nc = in_clicks(&ck);
+            int nc = in_clicks(0, &ck);
             for (int q = 0; q < nc; q++) {
                 if (RT_FRAME > ck[q].f + 1) continue;
                 double wx, wy;
@@ -668,12 +668,12 @@ static int inObj(Obj *o, double x, double y) {
     return fabs(dx) <= hw && fabs(dy) <= hh;
 }
 
-static void btnTrack(Obj *o) {
-    if (!o->bst) o->bst = jb_calloc(sizeof(BtnSt));
-    BtnSt *st = o->bst;
+static void btnTrack(Obj *o, int b) { /* b: 0 왼쪽 · 1 오른쪽 단추 */
+    if (!o->bst[b]) o->bst[b] = jb_calloc(sizeof(BtnSt));
+    BtnSt *st = o->bst[b];
     int lv = live(o);
     PtrEv *L;
-    int nl = in_ptrlog(&L);
+    int nl = in_ptrlog(b, &L);
     int i0 = nl;
     while (i0 > 0 && L[i0 - 1].s > st->s) i0--;
     for (int i = i0; i < nl; i++) {
@@ -704,7 +704,7 @@ static void btnTrack(Obj *o) {
         }
     }
     double(*pp)[3];
-    int np = in_pointers(&pp);
+    int np = in_pointers(b, &pp);
     for (int q = 0; q < np; q++) {
         int id = (int)pp[q][0], now = 0;
         if (lv) {

@@ -504,6 +504,8 @@ function genC(prog) {
         );
       case 'canobj':
         D();
+        if (e.right)
+          throw new JBError(`C 변환은 아직 can.${e.prop} 을(를) 지원하지 않습니다 (편집기 · HTML · EXE 에서만 실행됨)`, e.line, e.file);
         return `${e.btn === 'push' ? 'jb_btnPush' : e.btn === 'rel' ? 'jb_btnRel' : e.btn ? 'jb_btnClick' : 'jb_mtouch'}(${oid(e)}, ${e.line})`;
       case 'objvar':
         return ovx(e);
@@ -559,6 +561,16 @@ function genC(prog) {
           used.idiv = true;
           return `${e.op === '/' ? 'jb_idiv' : 'jb_imod'}(${cx(e.l)}, ${cx(e.r)}, ${e.line})`;
         } // 0 으로 나누면 오류 · 32비트로 감쌈
+        if (e.trunc || e.idv) {
+          used.math = true;
+          if (e.idv) used.idiv = true;
+          const v = e.idv
+            ? `jb_ddiv(${cx(e.l)}, ${cx(e.r)}, ${e.line})`
+            : e.op === '%'
+              ? `fmod((double)(${cx(e.l)}), (double)(${cx(e.r)}))`
+              : `(${cx(e.l)} ${e.op} ${cx(e.r)})`;
+          return e.trunc ? `trunc(${v})` : v;
+        } // 정수끼리 나눈 값 (9 / 2 = 4.5) · 정수 자리면 소수점 아래를 버림
         if (e.op === '%') {
           used.math = true;
           return `fmod((double)(${cx(e.l)}), (double)(${cx(e.r)}))`;
@@ -918,6 +930,12 @@ function genC(prog) {
     L(`/* ${s.lib}.${t.name}() */`);
   }
   function ifs(s, ind, head, out) {
+    if (s.isTry)
+      throw new JBError(
+        'C 변환은 아직 try { } catch { } 를 지원하지 않습니다 (편집기 · HTML 내보내기 · jdh build exe 에서 실행됨)',
+        s.line,
+        s.file,
+      );
     out.push(`${I(ind)}${head} (${cx(s.cond)}) {`);
     stmts(s.then, ind + 1, out);
     if (s.else) {
@@ -1594,6 +1612,7 @@ function genC(prog) {
     );
   if (used.idiv)
     o.push(
+      'static double jb_ddiv(double a, double b, int line) { if (b == 0) { fprintf(stderr, "%d: 0으로 나눌 수 없습니다\\n", line); exit(1); } return a / b; }',
       'static int jb_idiv(int a, int b, int line) {   /* 정수 나눗셈 — 인터프리터처럼 0 이면 오류 · 64비트로 계산해 32비트로 감쌈 */',
       '    if (b == 0) { fprintf(stderr, "line %d: division by zero\\n", line); exit(1); }',
       '    return (int)(unsigned)(long long)((long long)a / b);',
