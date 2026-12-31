@@ -57,7 +57,7 @@ def pine(name, seed, H, crown):                        # 소나무: 굽은 줄�
     for i in range(n):
         h = .42 + .56 * (i / (n - 1)) ** .85; a = i * 2.39996 + r.normal(0, .3); L = crown * (1.05 - .75 * ((h - .42) / .58) ** 1.6) * r.uniform(.72, 1.08); b = at(h); e = b + np.array([np.cos(a) * L, L * .16 + .2, np.sin(a) * L]); t.limb(t.bend(b, e, .06), .075, .025, 4)
         for f in (.55, .82, 1.02):
-            for q in range(5 if f > .6 else 3): p = b + (e - b) * f + [*(r.normal(0, .34, 1)), r.uniform(-.05, .3), *(r.normal(0, .34, 1))]; u = np.array([np.cos(a), .75, np.sin(a)]) + r.normal(0, .5, 3); t.card(p, u, r.uniform(.80, 1.10))
+            for q in range(4 if f > .6 else 2): p = b + (e - b) * f + [*(r.normal(0, .34, 1)), r.uniform(-.05, .3), *(r.normal(0, .34, 1))]; u = np.array([np.cos(a), .75, np.sin(a)]) + r.normal(0, .5, 3); t.card(p, u, r.uniform(.92, 1.24))
     for q in range(6): t.card(tr[-1] + r.normal(0, .25, 3), [r.normal(0, .6), 1, r.normal(0, .6)], 1.3)
     t.save(name, np.array([0, H * .66, 0]), np.array([crown, H * .34, crown]))
 def bush(name, seed):
@@ -66,5 +66,5 @@ def bush(name, seed):
     t.save(name, np.array([0, .2, 0]), np.array([1., .9, 1.]))
 if __name__ == '__main__':
     bark('pine', 'pinebark.png', .7, 96)
-    broad('t_oak1', 3, 9.0, 3.3, 17, 17, 'leaves.png', 1.12, .26); broad('t_oak2', 8, 10.0, 2.8, 17, 17, 'leaves.png', 1.08, .24, .30); broad('t_ash', 5, 8.6, 2.1, 12, 14, 'birchleaves.png', .86, .15, .28)
+    broad('t_oak1', 3, 9.0, 3.3, 14, 11, 'leaves.png', 1.48, .26); broad('t_oak2', 8, 10.0, 2.8, 14, 11, 'leaves.png', 1.42, .24, .30); broad('t_ash', 5, 8.6, 2.1, 11, 10, 'birchleaves.png', 1.02, .15, .28)
     pine('t_pine1', 4, 10.5, 2.7); pine('t_pine2', 9, 9.4, 3.1); bush('t_bush', 6)
