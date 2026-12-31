@@ -6,6 +6,7 @@ Use Magellan call mag;
 Use line call ln;
 Use track call tk;
 // 기본 다이어 — 두 시간 (7200 초) 되풀이 시계와 다른 열차들 (자료 = tools/10_dia.py · 모델 = tools/11_trains.py)
+var compound call BO;                 // 선로마다의 굴 번호 (tools/7c_bore.py)
 var compound call DI;                 // 줄마다 14 칸: 이름 · 선로 등급 · 지선 · 모델 · 첫 역 · 끝 역 · 되풀이 · 역 자료 시작 · 수 · 표본 시작 · 수 · 첫 때 · 방향 · 쉬는 회차
 var compound call DT;                 // 역 · 도착 · 출발 (초)
 var compound call DS;                 // 2 초마다의 길 위 자리 (m)
@@ -34,6 +35,7 @@ list sq = [0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달�
 list sy = [0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
 list sl = [0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
 list ss = [0, 0, 0, 0, 0];            // 그 역
+list sg = [0, 0, 0, 0, 0];            // 앞 프레임에 그 열차 머리까지의 거리
 list sv = [0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
 float ear = 0.3;                      // 다른 열차의 문소리가 들리는 정도 (보는 자리에 따라)
 func load(){
@@ -42,6 +44,7 @@ func load(){
     jaw.loadJson("data/dia.json", "DI");
     jaw.loadJson("data/diat.json", "DT");
     jaw.loadJson("data/dias.json", "DS");
+    jaw.loadJson("data/bore.json", "BO");
     sou.setSpeaker("trf");
     loop [i <= 5]{ sou.setSpeaker("td" + i); i += 1; }
     i = 1;
@@ -146,7 +149,12 @@ func float gate(int j){                                // 문이 열린 정도 0
     float n = DT[sq[j] * 3] - DT[sq[j] * 3 - 1];
     returnVal(max(0, min(1, min((a - 2.2) * 0.42, (n - 3.2 - a) * 0.42))));
 }
-func hear(int see, float d){                           // 5 승강장 · 2 운전실 · 그 밖은 객실 (내 문이 열리면 더 잘 들림)
+float post = 0;                       // 듣는 자리 (길 위 m): 후부 창 · 운전실은 열차의 끝 · 선로변은 서 있는 곳
+func hear(int see, float d, float spot){               // 5 승강장 · 2 운전실 · 그 밖은 객실 (내 문이 열리면 더 잘 들림)
+    post = ln.s;
+    if [see == 1]{ post = ln.s - 62 * ln.way; }
+    if [see == 2]{ post = ln.s + 62 * ln.way; }
+    if [see == 5]{ post = spot; }
     ear = 0.16 + 0.34 * d;
     if [see == 2]{ ear = 0.2; }
     if [see == 5]{ ear = 0.75; }
@@ -262,6 +270,24 @@ func float side(int gr, int g){       // 점 g 에서 등급마다의 좌우 자
     if [gr == 1]{ returnVal(ln.R[g * 4 + 4]); }
     if [gr == 2]{ returnVal(ln.FA[g + 1]); }
     returnVal(ln.PA[g + 1]);
+}
+func int bore(int g, int gr, int w){  // 점 g 에서 등급 gr · 방향 w 의 선로가 드는 굴 번호
+    int c = ln.find(BO, g);
+    int k = 6 - gr * 2;
+    if [w == -1]{ k += 0; } else{ k += 1; }
+    loop [k > 0]{ c = floor(c / 10); k -= 1; }
+    returnVal(c % 10);
+}
+func float brush(int l, float rel){   // 줄 l 의 열차와 스치는 소리의 크기 0 ~ 1 · rel = 서로 스치는 빠르기 (m/s)
+    int q = floor(post / 10);
+    int g = ln.cell(q);
+    int gr = DI[l * 14 - 12];
+    int w = DI[l * 14 - 1];
+    if [rel < 14] or [rel > 600]{ returnVal(0); }                              // 서 있거나 거의 나란히 달림 · 자리를 건너뜀
+    if [ln.cellb(q, DI[l * 14 - 11]) != g]{ returnVal(0); }                   // 본선과 지선은 다른 길
+    if [bore(g, gr, w) != bore(g, ln.ex + 1, ln.way)]{ returnVal(0); }        // 벽 너머의 굴
+    float d = abs(side(gr, g) * w - side(ln.ex + 1, g) * ln.way);
+    returnVal(min(1, (rel - 8) / 37) / (1 + max(0, d - 4.4) / 7));                  // 먼 선로일수록 작게
 }
 func int alike(float m, int l){       // 길 위 m 에서 줄 l 과 내 열차가 같은 선로인지
     int g = ln.cellb(floor(m / 10), DI[l * 14 - 11]);
@@ -384,10 +410,15 @@ func show(float dt, int quiet){
                     }
                     i += 1;
                 }
-                u = m + w * n * MP[sm[j]] / 2;                 // 그 열차의 머리가 내 열차 가운데를 지나는 때: 스치는 소리
+                u = m + w * n * MP[sm[j]] / 2;                 // 그 열차의 머리가 듣는 자리를 지나는 때: 스치는 소리
                 f = 1;
-                if [(u - ln.s) * w > 0]{ f = -1; }
-                if [sd[j] != 0] and [sd[j] != f] and [quiet == 0]{ sou.setVol("trf", 150); sou.playSfx("trf", "pass", 0); }
+                if [(u - post) * w > 0]{ f = -1; }
+                a = u - post;
+                if [sd[j] != 0] and [sd[j] != f] and [quiet == 0] and [sc[j] == n]{
+                    o = brush(l, abs(a - sg[j]) / max(dt, 0.001));
+                    if [o > 0.05]{ sou.setVol("trf", floor(150 * o)); sou.playSfx("trf", "pass", 0); }
+                }
+                sg[j] = a;
                 sd[j] = f;
             }
         }

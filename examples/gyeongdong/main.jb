@@ -186,7 +186,7 @@ run{
             es.run_(ln.notch, ln.v, dt);
             if [fast < 3]{ es.rail(ln.s * ln.way + 100000, ln.v); }
             vo.run_(dt);
-            dy.hear(vw.see, d);
+            dy.hear(vw.see, d, vw.fm);
         }
         tk.pump(floor(ln.s / 10), 40, 40, 1);
         gr.pump(floor(ln.s / 10), 1);
