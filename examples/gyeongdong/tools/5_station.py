@@ -148,11 +148,8 @@ def station(t, open_=False):
                 if not on: continue
                 X, Fc = (x, f) if a < 0 else (s * x, s * f); bx(m, 'dots', tuple(sorted((X - Fc * .75, X - Fc * 1.05))), PF, PF + .006, -hl + .2, hl - .2, 'b')
                 bx(m, 'steel', tuple(sorted((X, X - Fc * .12))), PF - .06, PF + .004, -hl, hl, 'b')
-                if a > 0 or t == 'G':
-                    sp_ = t == 'E' and a < 4; psd(m, G, X, Fc, hl, TOP, WIDE if sp_ else None)
-                    if sp_ and f > 0: [wide(X, Fc, q, m, G) for q in (-1, 1)]      # 특급이 서지 않는 면은 늘 닫힘
-                elif not open_:                         # 특급 승강장: 낮은 울타리
-                    for z in np.arange(-hl + 6, hl - 12, 14.): bx(m, 'steel', tuple(sorted((X - Fc * .5, X - Fc * .56))), PF + 1.0, PF + 1.07, z, z + 8); [bx(m, 'steel', tuple(sorted((X - Fc * .5, X - Fc * .56))), PF, PF + 1.0, zz, zz + .06) for zz in np.arange(z, z + 8.1, 2)]
+                sp_ = (t == 'E' and a < 4) or (t in 'CQ' and a < 0); psd(m, G, X, Fc, hl, TOP, WIDE if sp_ else None)      # 특급 승강장은 넓은 문
+                if t == 'E' and sp_ and f > 0: [wide(X, Fc, q, m, G) for q in (-1, 1)]      # 특급이 서지 않는 면은 늘 닫힘
             mid = (lo_ + hi) / 2; w = hi - lo_
             back = None if (ta and tb) else (hi if s > 0 else lo_)       # 상대식: 뒤가 벽
             if not open_:
@@ -216,7 +213,6 @@ def sign(i, t, open_):                                  # 역명판: 매단 판 
                         if False: [bs(-(x + f * .012), PF + 2.53, z, 1.3, -1 if f > 0 else 1) for z in np.arange(-50, 51, 10.)]
     # 스크린도어 머리판 (다음 역 ← 이 역 · 지난 역): 출입문마다 바로 위 · 아랫변은 문 열림 등 위
     for a, b, ta, tb in pf:
-        if not (a > 0 or t == 'G'): continue
         for s in ((1,) if a < 0 else (-1, 1)):
             for x, f, on in ((a, -1, ta), (b, 1, tb)):
                 if on:
@@ -239,11 +235,12 @@ if __name__ == '__main__':
                 lm, lg = leaves(e, f, -1 if n == 'l' else 1)
                 if n == 'c': leaves(e, f, -1, lm, lg)
                 lm.save(f'{OUT}ps_{t}{u}{n}.glb'); lg.save(f'{OUT}pg_{t}{u}{n}.glb')
-        if t == 'E':
+        if t in 'CQE':                                  # 특급 선로의 문짝: 섬식 (C · Q) 은 바깥 모서리
+            wx, wf = (pf[0][0], -1) if t == 'E' else (pf[0][1], 1)
             for n in 'lrc':
-                lm, lg = wide(pf[0][0], -1, -1 if n == 'l' else 1)
-                if n == 'c': wide(pf[0][0], -1, -1, lm, lg)
-                lm.save(f'{OUT}ps_Ek{n}.glb'); lg.save(f'{OUT}pg_Ek{n}.glb')
+                lm, lg = wide(wx, wf, -1 if n == 'l' else 1)
+                if n == 'c': wide(wx, wf, -1, lm, lg)
+                lm.save(f'{OUT}ps_{t}k{n}.glb'); lg.save(f'{OUT}pg_{t}k{n}.glb')
         print(t, a, b, '타는 끝', e, f)
     if sys.argv[1] != 'O': sys.exit()
     m, G = station('C', True); print('지상', m.save(OUT + 'st_O.glb'), G.save(OUT + 'sg_O.glb'))

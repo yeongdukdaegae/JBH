@@ -79,7 +79,7 @@ func dress(int k){
         if [w == ln.way] and [ln.ex * f == 0]{ act = 1; }
         pair(k, u, w, act);
         if [f == 1]{ act = 0; if [w == ln.way] and [ln.ex == 1]{ act = 1; } pair(k, u + "f", w, act); }
-        if [u == "E"]{ pair(k, "Ek", w, 0); }
+        if [u == "C"] or [u == "E"]{ pair(k, u + "k", w, 0); }      // 특급 승강장
         w += 2;
     }
 }
@@ -154,7 +154,7 @@ func others(int k, int gr, int w, float d){
     string u = ln.ST[k * 8 - 4];
     float e = d;
     if [so[k] == 0]{ returnVal(); }
-    if [gr == 3]{ if [u != "E"]{ returnVal(); } u = "Ek"; e = d * 3.4; }      // 특급: 판교 · 기흥 · 동탄만 스크린도어가 있음 (넓은 문)
+    if [gr == 3]{ if [u != "C"] and [u != "E"]{ returnVal(); } u = u + "k"; e = d * 3.4; }      // 특급 승강장의 넓은 문
     int f = 0;
     if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
     if [gr == 2] and [f == 1]{ u = u + "f"; }

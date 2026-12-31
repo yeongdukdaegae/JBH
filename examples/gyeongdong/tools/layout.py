@@ -27,7 +27,7 @@ FIN = {t: 0 if t == 'B' else {'C': 1, 'Q': 1, 'E': 2, 'F': 1}[t] for t in 'BCQEF
 def fin(i, t):                                          # 급행이 지나는 선로: 복선 구간의 D (대피선 역: 세곡 · 보라) 는 안쪽을 곧게 통과
     return 0 if t == 'D' and not quad(i) and not quad(i - 1) else FIN.get(t, LAY[t][2])
 def door(i, fast=False): t = ST[i][4]; return 1 if (fast and t in FIN) or t in 'AD' else 0      # 좌측통행: 문이 왼쪽에서 열리면 1
-SPECIAL = {('C', 0), ('Q', 0), ('E', 0)}                # 특급 승강장 (스크린도어 없음)
+SPECIAL = {('C', 0), ('Q', 0), ('E', 0)}                # 특급 승강장 (넓은 스크린도어)
 I0, I1 = 10, 21                                        # 복복선: 삼평 ~ 기흥
 quad = lambda sec: I0 <= sec < I1                      # sec = 역 sec 과 sec + 1 사이
 def feeder(i, j, sec):                                 # 역 i 의 j 번 선로가 sec 구간에서 이어지는 본선의 자리
