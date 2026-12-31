@@ -154,6 +154,18 @@ func int full(int j){                 // 자리 j 의 열차가 지금 얼마나
     if [sm[j] > 2]{ s = 1; }
     returnVal(pp.other(DT[r * 3 - 2], DI[l * 14 - 1], T / 3600, s));
 }
+func int goal(int l){                 // 줄 l 의 종착역 (역 번호)
+    int r = DI[l * 14 - 6] + DI[l * 14 - 5];
+    loop [r > DI[l * 14 - 6] + 1] and [DT[r * 3 - 2] == 0]{ r -= 1; }
+    returnVal(DT[r * 3 - 2]);
+}
+func sign(int j, int c){              // 전동차의 행선지 표시기 (끝 차는 앞까지 · 급행이면 x)
+    string s = "models/ds_";
+    if [c == 1] or [c == 6]{ s = "models/df_"; }
+    s = s + goal(si[j]);
+    if [DI[si[j] * 14 - 12] == 2]{ s = s + "x"; }
+    oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xs" + j + "_" + c, s + ".glb");
+}
 func string riders(int m, int c, int k, int l){          // 모델 m 의 c 번째 차 · 단계 k 의 승객 (l = 문이 뚫린 쪽 1 왼쪽 · 0 오른쪽 · -1 닫힘)
     string s = "m";
     if [m < 3]{ if [c == 1] or [c == 6]{ s = "tc"; } if [c == 4]{ s = "t"; } }
@@ -452,6 +464,7 @@ func drop(int j){
     if [sy[j] > 0]{ tk.others(ss[j], berth(j, ss[j]), DI[si[j] * 14 - 1], 0); }
     loop [i <= sc[j]]{
         oje.removeObj("xt" + j + "_" + i);
+        if [sm[j] < 3]{ oje.removeObj("xs" + j + "_" + i); }
         if [sn_[(j - 1) * 16 + i] == 1]{ oje.removeObj("xp" + j + "_" + i); sn_[(j - 1) * 16 + i] = 0; }
         if [i <= sy[j]] and [inside(sm[j], i) == 1]{ oje.removeObj("xe" + j + "_" + i); if [sm[j] < 3]{ oje.removeObj("xf" + j + "_" + i); } }
         i += 1;
@@ -622,7 +635,7 @@ func show(float dt, int quiet){
             m = place(l, sk[j]);
             if [m >= 0]{
                 n = MN[sm[j]];
-                if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); if [sc[j] == 1]{ sp[j] = full(j); } if [sp[j] > 0]{ seatin(j, sc[j], sp[j], -1); } }
+                if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); if [sm[j] < 3]{ sign(j, sc[j]); } if [sc[j] == 1]{ sp[j] = full(j); } if [sp[j] > 0]{ seatin(j, sc[j], sp[j], -1); } }
                 if [sc[j] == n] and [most > 0] and [pp.on == 0 and sp[j] > 0 or pp.on == 1 and sp[j] == 0]{ most -= 1; refill(j); }
                 w = DI[l * 14 - 1];
                 o = gate(j);
@@ -641,6 +654,11 @@ func show(float dt, int quiet){
                     id = "xt" + j + "_" + i;
                     oje.setModelPos(id, [ln.x, ln.y, ln.z]);
                     if [turned(sm[j], i) == 1]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    if [sm[j] < 3]{
+                        id = "xs" + j + "_" + i;
+                        oje.setModelPos(id, [ln.x, ln.y, ln.z]);
+                        if [turned(sm[j], i) == 1]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    }
                     if [sn_[(j - 1) * 16 + i] == 1]{
                         id = "xp" + j + "_" + i;
                         oje.setModelPos(id, [ln.x, ln.y, ln.z]);

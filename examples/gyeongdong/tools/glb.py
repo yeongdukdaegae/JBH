@@ -102,6 +102,13 @@ class Mesh:
         while len(B) % 4: B.append(0)
         J['buffers'] = [{'byteLength': len(B)}]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
         open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(B), 0x004E4942) + bytes(B)); return T
+def both(m, names, keep=False):
+    """뒤에서도 보이게 뒷면을 덧붙임 (엔진은 glb 의 doubleSided 를 읽지 않음) · keep = 법선은 그대로 (잎: 앞뒤 밝기가 같게)"""
+    for n in names:
+        if n not in m.m or not m.m[n][0]: continue
+        V, N, U = m.m[n]; ix = lambda a: a.reshape(-1, 3, a.shape[-1])[:, ::-1].reshape(-1, a.shape[-1]); v, q, u = [ix(np.concatenate(k)) for k in (V, N, U)] if U and all(k is not None for k in U) else (ix(np.concatenate(V)), ix(np.concatenate(N)), None)
+        V.append(v); N.append(q if keep else -q)
+        if u is not None: U.append(u)
 def one(m, names, img, name='pal', glow=0., rough=.7):
     """무늬 없는 재질들을 색판 그림 하나 (16 칸 × 16 칸) 의 재질로 합침 → 그리기 한 번   (img = glb 에서 본 그림 자리 · 실제 파일은 images/f_pal.png)"""
     from PIL import Image

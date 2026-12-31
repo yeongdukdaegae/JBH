@@ -64,18 +64,26 @@ func open(){                          // 메뉴가 떠 있을 때 한 번: 월�
     grass();
 }
 func trees(){
-    tra.addScatter("land", "oak", "realoak", 0, 31);
-    tra.setScatterRule("land", "oak", [24, 720], [11, 46], [1.0, 1.7]);
-    tra.addScatter("land", "oak", "realoak", 2300, 31);
-    tra.addScatter("land", "pine", "realpine", 0, 57);
+    tra.addScatter("land", "oak", "models/t_oak1.glb", 0, 31);
+    tra.setScatterRule("land", "oak", [24, 720], [11, 46], [0.9, 1.6]);
+    tra.addScatter("land", "oak", "models/t_oak1.glb", 1250, 31);
+    tra.addScatter("land", "oak2", "models/t_oak2.glb", 0, 37);
+    tra.setScatterRule("land", "oak2", [24, 720], [11, 46], [0.9, 1.6]);
+    tra.addScatter("land", "oak2", "models/t_oak2.glb", 1050, 37);
+    tra.addScatter("land", "pine", "models/t_pine1.glb", 0, 57);
     tra.setScatterRule("land", "pine", [24, 720], [13, 50], [1.1, 1.8]);
-    tra.addScatter("land", "pine", "realpine", 1700, 57);
+    tra.addScatter("land", "pine", "models/t_pine1.glb", 900, 57);
+    tra.addScatter("land", "pine2", "models/t_pine2.glb", 0, 63);
+    tra.setScatterRule("land", "pine2", [24, 720], [13, 50], [1.1, 1.8]);
+    tra.addScatter("land", "pine2", "models/t_pine2.glb", 800, 63);
+    tra.setScatterCollider("land", "oak2", 0);
+    tra.setScatterCollider("land", "pine2", 0);
     tra.setScatterCollider("land", "oak", 0);
     tra.setScatterCollider("land", "pine", 0);
-    tra.setPoliage("noak", "realoak", [1.0, 1.7], 0, 50);
-    tra.setPoliage("npine", "realpine", [1.1, 1.9], 0, 58);
-    tra.setPoliage("young", "realbirch", [0.3, 0.7], 0, 50);
-    tra.setPoliage("nbush", "realbush", [0.7, 1.6], 0, 60);
+    tra.setPoliage("noak", "models/t_oak1.glb", [1.0, 1.7], 0, 50);
+    tra.setPoliage("npine", "models/t_pine1.glb", [1.1, 1.9], 0, 58);
+    tra.setPoliage("young", "models/t_ash.glb", [0.3, 0.7], 0, 50);
+    tra.setPoliage("nbush", "models/t_bush.glb", [0.7, 1.6], 0, 60);
 }
 func grass(){
     tra.addGrass("land", 1, "terra/blade.png", 0.8, [0.2, 0.5]);

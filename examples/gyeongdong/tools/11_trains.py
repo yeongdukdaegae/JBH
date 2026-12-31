@@ -2,25 +2,33 @@
 """11 단계 — 다른 열차  (python3 tools/11_trains.py [emu | pass | ktx | itxs | itxm …])
 emu = ../emu/tools/emu.py 로 신분당선 색 (직결) 과 멀리서 보는 가벼운 차 lo_* · pass = 스치는 소리
 ktx · itxs · itxm = KTX-청룡 · ITX-새마을 · ITX-마음 (사진을 보고 단면을 이어 만든 차 · 옆 그림은 직접 그림): _h 앞머리 차 · _m 중간 차 · _p 집전기 차"""
-import os, sys, io, subprocess, numpy as np
+import shutil, os, sys, io, subprocess, numpy as np
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); OUT = R + '/models/'; sys.path.insert(0, R + '/../emu/tools')
 RED = '#d4003b'                                        # 신분당선의 붉은 자주
 def two(m, mat, *p): m.quad(mat, *p); m.quad(mat, *p[::-1])      # 양쪽에서 보이는 판
 def emu():
     import emu as e
-    M0 = e.Mesh; got = {}
+    class M0(e.Mesh):
+        def save(s, p):                                # 전동차 예제의 그림은 이 맵의 images/ 로 옮겨 씀 (exe 에 함께 담김)
+            for k, (c, a, b, t, *r) in list(s.mat.items()):
+                if isinstance(t, str) and '/emu/' in os.path.abspath(t):
+                    q = os.path.relpath(os.path.abspath(t), EMU_I); u = os.path.join(IMG_, q); os.makedirs(os.path.dirname(u), exist_ok=True); shutil.copyfile(t, u); s.mat[k] = (c, a, b, u, *r)
+            return super().save(p)
+    EMU_I = os.path.abspath(os.path.join(os.path.dirname(e.__file__), '..', 'images')); IMG_ = os.path.join(os.path.dirname(os.path.abspath(OUT.rstrip('/'))), 'images')
+    got = {}
+    os.makedirs(IMG_, exist_ok=True); [shutil.copyfile(f'{EMU_I}/skin_{c}.jpg', f'{IMG_}/skin_{c}.jpg') for c in 'gr']
     class M(M0):
         def save(s, p): got[os.path.basename(p)[4:-4]] = s
     tris = lambda m: sum(len(v) // 3 for q in m.m.values() for v in q[0])
     def paint(m, c):
         for k, (col, *r) in list(m.mat.items()):
-            if k == 'green': m.mat[k] = (c, *r)
+            if k in ('white', 'green', 'black', 'roof') and r[2]: r[2] = r[2].replace('skin_g', 'skin_r') if c == RED else r[2].replace('skin_r', 'skin_g'); m.mat[k] = (col, *r)
             if k in LIFT: x = list(m.ext[k]); x[2] = LIFT[k]; m.ext[k] = tuple(x)
     LIFT = dict(white=.15, green=.17, roof=.10, alum=.10, box1=.07, box2=.07, under=.10, cast=.08)      # 굴속에서 등을 등진 면이 새까매지지 않게 — 벽에 되비친 빛 몫
     e.Mesh = M; full = {}
     for k in ('tc', 'm', 't'): e.body(k); full[k] = got[k]
     for k, m in full.items(): paint(m, e.GREEN); M0.save(m, f'{OUT}emu_{k}.glb'); paint(m, RED); M0.save(m, f'{OUT}emu_{k}r.glb')
-    e.doors(); e.panto()
+    e.Mesh = M0; e.signs(OUT); e.Mesh = M; e.doors(); e.panto()
     for d in ('lf', 'lb', 'rf', 'rb'): m = got['door_' + d]; paint(m, e.GREEN); M0.save(m, f'{OUT}emu_door_{d}.glb'); paint(m, RED); M0.save(m, f'{OUT}emu_door_{d}r.glb')
     # 가벼운 차: 객실 · 차 끝 · 운전실을 빼고, 유리는 등이 켜진 창처럼 막음 · 작은 부품은 버림
     e.saloon = e.ends = e.cabin = lambda *a: None
@@ -31,7 +39,8 @@ def emu():
             v, nn, u = (np.concatenate(x) for x in (V, N_, U)); t = v.reshape(-1, 3, 3); size = (t.max(1) - t.min(1)).max(1)
             keep = size > (.05 if n in ('white', 'green', 'black', 'red', 'lens', 'on') else .13)
             if n == 'inw': keep[:] = False
-            if n not in q.mat: q.mat[n] = m.mat[n]; q.ext[n] = m.ext[n]; q.m[n] = [[], [], []]
+            if n in m.mat: q.mat[n] = m.mat[n]; q.ext[n] = m.ext[n]
+            if n not in q.m: q.mat[n] = m.mat[n]; q.ext[n] = m.ext[n]; q.m[n] = [[], [], []]
             kk = np.repeat(keep, 3); q.tri(n, v[kk], nn[kk], u[kk]) if keep.any() else None
         for V, N_, U in g.m.values(): v = np.concatenate(V); q.tri('win', v, np.concatenate(N_), None)
         if inside: inside(q)

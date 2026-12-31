@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """8 단계 — 지상 구간 (송동 남쪽 ~ 공도) 의 땅 · 길 · 건물 · 논 · 물 · 숲   (python3 -W ignore tools/8_land.py)
 terrain/w_x_z.png (1024 m · 8 m 칸 · 16 비트) · models/gd/g_x_z.glb (512 m 칸: 길 · 건물 · 논 · 물) · models/gt_번호.glb (갱문) · data/land.json clear.json wood.json paint.json caves.json"""
-from layout import *; from surface import kinds; from glb import Mesh, one as fuse; import shapely, shapely.geometry as sg, shapely.ops as so, scipy.ndimage as nd, concurrent.futures as cf, glob; from shapely.strtree import STRtree; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw
+from layout import *; from surface import kinds; from glb import Mesh, both, one as fuse; import shapely, shapely.geometry as sg, shapely.ops as so, scipy.ndimage as nd, concurrent.futures as cf, glob; from shapely.strtree import STRtree; from scipy.spatial import cKDTree; from PIL import Image, ImageDraw
 K, Q, G0 = kinds(); W = half(); xz = r2.xz; CELL, TILE, HM = 8, 1024, 1400.; I = '../../images/'; rng = np.random.default_rng(5)
 A0 = G0 - 150; LP = P[A0:NM]; TX0, TZ0 = np.floor((LP.min(0) - 2000) / TILE).astype(int); TX1, TZ1 = np.ceil((LP.max(0) + 2000) / TILE).astype(int); X0, Z0 = TX0 * TILE, TZ0 * TILE; nx, nz = (TX1 - TX0) * TILE // CELL + 1, (TZ1 - TZ0) * TILE // CELL + 1
 gx, gz = np.meshgrid(X0 + np.arange(nx) * CELL, Z0 + np.arange(nz) * CELL); GP = np.stack([gx, gz], -1).astype(float)
@@ -340,7 +340,7 @@ def cell(c):
             n = max(2, int(g.length / 10)); q = np.array([g.interpolate(t, True).coords[0] for t in np.linspace(0, 1, n)]); t = np.gradient(q, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1); y = nd.minimum_filter1d(nd.gaussian_filter1d(hf(q), 2, mode='nearest'), 3) + (.75 if w > 10 else .4)
             for a in range(n - 1):
                 if box_.contains(sg.Point(q[a])): V = [q3(q[a] - nn[a] * w / 2, y[a]), q3(q[a] + nn[a] * w / 2, y[a]), q3(q[a + 1] + nn[a + 1] * w / 2, y[a + 1]), q3(q[a + 1] - nn[a + 1] * w / 2, y[a + 1])]; nr = np.cross(V[1] - V[0], V[2] - V[0]); m.quad('water', *(V if nr[1] > 0 else V[::-1]))
-    fuse(m, ['lane', 'gold', 'dirt', 'conc', 'deck', 'gut', 'mud'], I + 'f_pal.png', rough=.9); fuse(E_M, FINE, I + 'f_pal.png'); fuse(L_, ['warm', 'cool', 'hall'], I + 'f_pal.png', glow=1.3); fuse(L_, ['amb', 'red'], I + 'f_pal.png', 'pal2', glow=2.6); dt_ = len(E_M.m['pal'][0]) > 0
+    both(m, ('conc', 'deck', 'gut')); both(E_M, ('line', 'rail', 'gut')); fuse(m, ['lane', 'gold', 'dirt', 'conc', 'deck', 'gut', 'mud'], I + 'f_pal.png', rough=.9); fuse(E_M, FINE, I + 'f_pal.png'); fuse(L_, ['warm', 'cool', 'hall'], I + 'f_pal.png', glow=1.3); fuse(L_, ['amb', 'red'], I + 'f_pal.png', 'pal2', glow=2.6); dt_ = len(E_M.m['pal'][0]) > 0
     if dt_: E_M.save(f'{R}/models/gd/d_{c[0]}_{c[1]}.glb')
     n = m.save(f'{R}/models/gd/g_{c[0]}_{c[1]}.glb'); lt = any(v[0] for v in L_.m.values())
     if lt: L_.save(f'{R}/models/gd/n_{c[0]}_{c[1]}.glb')

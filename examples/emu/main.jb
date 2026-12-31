@@ -39,7 +39,7 @@ func keys(float dt){
     if [jaw.isKeyInput("down")]{ far = min(70, far + 14 * dt); }
     if [jaw.isKeyInput("o")]{ any = 1; if [press == 0]{ want = 1 - want; } }
     if [jaw.isKeyInput("l")]{ any = 1; if [press == 0]{ lamp = 3 - lamp; em.light(1, lamp); em.light(6, 3 - lamp); } }
-    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [v < 0.1]{ step = 0 - step; moved = 0; em.way(floor((1 - step) / 2)); em.screen(st, 1); } }
+    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [v < 0.1]{ step = 0 - step; moved = 0; em.way(floor((1 - step) / 2)); em.bound(floor((1 + step) / 2) * 29 + 1, 0); em.screen(st, 1); } }
     if [jaw.isKeyInput("j")]{ any = 1; if [press == 0]{ joi = 1 - joi; es.joint(joi); } }
     press = any;
     notch = 0;
@@ -80,6 +80,7 @@ run{
     em.car(4, "t", 0);
     em.car(5, "m", 0);
     em.car(6, "tc", 1);
+    em.bound(30, 0);
     em.light(1, 1);
     em.light(6, 2);
     last = jaw.nowTime;

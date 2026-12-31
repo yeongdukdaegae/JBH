@@ -19,6 +19,7 @@ int back = 0;
 list ads = ["anseong_s", "milk_s", "seat_s", "yongin_s", "book_s", "plane_s", "seongnam_s", "quiet_s", "bank_s", "hwaseong_s", "pear_s"];
 float openL = 0;
 float openR = 0;
+string dest = "";                     // 행선지 (역 번호 · 급행이면 뒤에 x)
 func one(string id, string f){ oje.setModel([0, 0, 0], [1, 1, 1], id, "models/emu_" + f + ".glb"); }
 func car(int n, string k, int turn){
     int i = 1;
@@ -38,12 +39,28 @@ func car(int n, string k, int turn){
         oje.setObjAlpha("ew" + n + ls[i], 62);
         i += 1;
     }
+    if [dest != ""]{ signs(n); }
     if [k == "m"]{ one("ep" + n, "panto_up"); }
     if [k == "tc"]{
         one("eh" + n, "head");
         one("et" + n, "tail");
         light(n, 0);
     }
+}
+func signs(int n){                    // 차 n 의 행선지 글자 (양옆 · tc 는 앞까지)
+    string f = "models/ds_";
+    if [kind[n] == "tc"]{ f = "models/df_"; }
+    oje.setModel([0, 0, 0], [1, 1, 1], "es" + n, f + dest + ".glb");
+}
+func bound(int st, int fast){         // 행선지: 종착역 번호 (1 6 12 22 28 30 35) · 1 급행
+    int i = 1;
+    string s = "" + st;
+    if [fast == 1]{ s = s + "x"; }
+    if [s == dest]{ returnVal(); }
+    loop [i <= cars]{ if [dest != ""]{ oje.removeObj("es" + i); } i += 1; }
+    dest = s;
+    i = 1;
+    loop [i <= cars]{ signs(i); i += 1; }
 }
 func light(int n, int w){
     if [w == 1]{ oje.enableObj("eh" + n); } else{ oje.disableObj("eh" + n); }
@@ -73,6 +90,7 @@ func put(int n, float x, float y, float z, float yaw){
     set("em" + n, x, y, z, a);
     set("eg" + n, x, y, z, a);
     set("en" + n, x, y, z, a);
+    if [dest != ""]{ set("es" + n, x, y, z, a); }
     if [kind[n] == "m"]{ set("ep" + n, x, y, z, a); }
     if [kind[n] == "tc"]{ set("eh" + n, x, y, z, a); set("et" + n, x, y, z, a); }
     loop [i <= 4]{

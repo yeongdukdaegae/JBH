@@ -5,7 +5,7 @@
 import os, sys, numpy as np, shapely, shapely.affinity
 from shapely.geometry import Polygon, box as sbox, Point
 from shapely.ops import unary_union
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from glb import Mesh
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from glb import Mesh; import skin
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'models')
 W = 1.56; IN = 1.44                                    # 바깥 반폭 (폭 3.12) · 안벽
 Y0, YT = .45, 3.80; SILL, FL = .95, 1.15               # 앞치마 밑 · 지붕 · 옆판 밑 · 바닥
@@ -18,9 +18,15 @@ zf = lambda y: ZF - np.maximum(np.asarray(y, float) - KY, 0) / 3.       # 빗변
 DC = (-7.305, -2.435, 2.435, 7.305); DW = .65; DY0, DY1 = 1.13, 3.02    # 문 넷 · 폭 1.3 m · 높이 1.87 m
 WW = 1.0                                               # 문 사이 통창의 반폭 (분당선 전동차 사진: 문 사이 벽의 약 55 %)
 R = .11; RC = .12                                      # 앞 모서리 · 지붕 모서리 반지름
-WHITE, GREEN, BLACK = '#f1f3f2', '#08ed06', '#08090a'
+WHITE, GREEN, BLACK = '#f1f3f2', '#08ed06', '#08090a'      # 도면의 색 (실제 겉칠은 skin.py 의 그림)
 def rr(x0, y0, x1, y1, r): return sbox(x0 + r, y0 + r, x1 - r, y1 - r).buffer(r, 6) if r else sbox(x0, y0, x1, y1)
+SK = os.path.join(OUT, '..', 'images', 'skin_g.jpg'); TX = lambda n: os.path.join(OUT, '..', 'images', n + '.jpg')
+GR = dict(box1=('#a9aeb0', 1.3), box2=('#8b9093', 1.1), cast=('#5d5c5a', .9), under=('#3c3e41', 1.6), acw=('#dfe1dd', 2.6), gril=('#666b6d', .8), wheel=('#6a625c', .9), rub=('#26282a', .8))      # 밑 기기: 쇳가루 · 녹 먼지
 def mats(m):
+    paints(m)
+    for k, (c, s) in GR.items(): _, me, ro, _, d, al = m.mat.get(k) or ('', .1, .7, None, False, None); m.mat_(k, c, me, ro, tex=TX('grime'), double=d, scale=s)
+    for k, t, c, s in (('floor', 'floor', '#8f959b', 1.), ('seat', 'fabric', '#33865a', .5), ('seat2', 'fabric', '#b25a78', .5), ('inw', 'panel', '#e9ebe7', 2.4), ('ceil', 'panel', '#f3f4f0', 2.4)): _, me, ro, _, d, al = m.mat[k]; g = m.ext[k][2]; m.mat_(k, c, me, ro, tex=TX(t), double=d, glow=g, scale=s)
+def paints(m):
     m.mat_('white', WHITE, 0, .38, double=True); m.mat_('green', GREEN, 0, .42, double=True); m.mat_('black', BLACK, 0, .16, double=True); m.mat_('roof', '#b9bdbd', 0, .75, double=True); m.mat_('under', '#2b2d30', .2, .8); m.mat_('dark', '#3d3d3d', 0, .5)
     m.mat_('alum', '#c4c8ca', .45, .38, double=True); m.mat_('amber', '#e0851c', 0, .4, glow=.5); m.mat_('rlamp', '#a01812', 0, .3); m.mat_('glamp', '#1c7a3c', 0, .3); m.mat_('box1', '#8d9294', .15, .6); m.mat_('box2', '#74797c', .15, .65); m.mat_('yel', '#d8b21c', 0, .6); m.mat_('rub', '#1a1b1c', 0, .9); m.mat_('cast', '#4a4a49', .35, .6); m.mat_('gask', '#141516', 0, .85, double=True); m.mat_('inw', '#e4e6e3', 0, .55, double=True, glow=.30); m.mat_('ceil', '#f0f1ee', 0, .6, double=True, glow=.36); m.mat_('floor', '#7f858a', 0, .7, glow=.16); m.mat_('steel', '#c3c8ca', .85, .32); m.mat_('seat', '#2f7d4a', 0, .9, glow=.14); m.mat_('seat2', '#a8506e', 0, .9, glow=.16); m.mat_('red', '#c4201c', 0, .4, glow=.22); m.mat_('lamp', '#fffdf4', 0, .5, glow=1.6); m.mat_('wheel', '#5a5450', .7, .5); m.mat_('conc', '#8b8f91', .1, .7, glow=.12)
 def face(m, mat, g, f, n):
@@ -69,7 +75,7 @@ def body(kind):
         for y in (1.02, 1.14): 
             for a, b in zip([-HB + .04] + [c + DW + .05 for c in DC], [c - DW - .05 for c in DC] + [z1]): m.box('alum', (s * (W + .002), y, (a + b) / 2), (.010, .012, b - a))      # 옆판 아래의 가로 줄
         m.box('alum', (s * (W + .004), YT - RC - .02, (-HB + (float(zf(YT)) - .15 if cab else HB)) / 2), (.03, .03, HB + (float(zf(YT)) - .15 if cab else HB)))      # 지붕 물받이
-        m.box('gask', (s * (W + .006), 3.42, -.95), (.014, .17, .62)); m.box('amber', (s * (W + .010), 3.42, -.95), (.012, .09, .50)); m.box('gask', (s * (W + .008), 3.42, 1.10), (.02, .24, .07)); [m.box(k, (s * (W + .016), y, 1.10), (.02, .045, .045)) for k, y in (('rlamp', 3.50), ('amber', 3.42), ('glamp', 3.34))]      # 옆 행선 표시기 · 차측등
+        m.box('gask', (s * (W + .006), 3.42, -.95), (.014, .17, .62));  m.box('gask', (s * (W + .008), 3.42, 1.10), (.02, .24, .07)); [m.box(k, (s * (W + .016), y, 1.10), (.02, .045, .045)) for k, y in (('rlamp', 3.50), ('amber', 3.42), ('glamp', 3.34))]      # 옆 행선 표시기 · 차측등
         inn = sbox(-HB + .06, FL, PZ, 3.30).difference(doors).difference(win); face(m, 'inw', inn, I_, (-s, 0, 0))
         if cab: face(m, 'dark', sbox(PZ, FL, 9.75, 3.45).difference(win).intersection(g), I_, (-s, 0, 0)); m.quad('gask', *[(s * (W + .002), y, z) for y, z in ((1.0, 8.43), (1.0, 8.45), (3.25, 8.45), (3.25, 8.43))]); m.quad('gask', *[(s * (W + .002), y, z) for y, z in ((1.0, 9.15), (1.0, 9.17), (3.25, 9.17), (3.25, 9.15))]); m.quad('gask', *[(s * (W + .002), y, z) for y, z in ((3.25, 8.43), (3.27, 8.43), (3.27, 9.17), (3.25, 9.17))]); [m.cyl('steel', (s * (W + .045), 1.25, z), (s * (W + .045), 2.75, z), .014, 6) for z in (8.33, 9.24)]      # 승무원 문 둘레 · 손잡이
         for c in DC: m.box('steel', (s * (W + .012), DY0 - .03, c), (.05, .03, 1.34)); m.box('gask', (s * (W + .006), DY1 + .05, c), (.014, .03, 1.5))      # 문턱 · 빗물받이
@@ -88,7 +94,16 @@ def body(kind):
         k0 = {k: len(m.m[k][0]) for k in ('white', 'green', 'black')}; nose(m, gl)
         for k, a in k0.items(): [m.tri('dark', np.asarray(v).reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3)) for v in m.m[k][0][a:]]      # 운전실 안에서 보이는 앞머리의 뒷면
         cabin(m, PZ)
-    saloon(m, PZ, cab); ends(m, gl, -HB + .07, PZ, cab); under(m, kind); roof(m, kind); m.save(f'{OUT}/emu_{kind}.glb'); gl.save(f'{OUT}/emu_{kind}_glass.glb')
+    saloon(m, PZ, cab); ends(m, gl, -HB + .07, PZ, cab); under(m, kind); roof(m, kind); [m.box('roof', (x, YT + .008, (zr - HB) / 2), (.030, .018, zr + HB - .1), 'b') for x in np.arange(-1.26, 1.27, .21)]; skin.skin(m, SK); m.save(f'{OUT}/emu_{kind}.glb'); gl.save(f'{OUT}/emu_{kind}_glass.glb')
+DISP = [rr(fx(a), fy(199), fx(b), fy(127), .03) for a, b in ((1345, 1489), (1639, 1783))]      # 앞에서 볼 때 왼쪽 (행선지) · 오른쪽 (편성 번호)
+def ledq(m, k, d, tex): x0, y0, x1, y1 = d.bounds; x0 += .05; x1 -= .05; ym, hh = (y0 + y1) / 2, (x1 - x0) / 4; f = lambda x, y: (x, y, float(zf(y)) - .012); m.mat_(k, '#ffffff', 0, .5, tex=tex, glow=1.5); m.quad(k, f(x0, ym - hh), f(x1, ym - hh), f(x1, ym + hh), f(x0, ym + hh), uv=((0, 1), (1, 1), (1, 0), (0, 0)))
+def signs(out=None):                                   # 행선지: ds_역 = 옆 둘 · df_역 = 옆 둘과 앞 (tc) · 끝의 x = 급행
+    for k in skin.DEST:
+        for x in ('', 'x'):
+            for t in 'gf':
+                m = Mesh(); m.mat_('s', '#ffffff', 0, .5, tex=TX(f'led/{k}{x}_s'), glow=1.5); [pic(m, 's', (s * (W + .0145), 3.42, -.95), (0, 0, -s), .58, .1055) for s in (-1, 1)]
+                if t == 'f': ledq(m, 'f', DISP[0], TX(f'led/{k}{x}_f'))
+                m.save(f'{out or OUT}/{'ds' if t == 'g' else 'df'}_{k}{x}.glb')
 def nose(m, gl):
     top = lambda d: YT - d                             # 앞판: 둘레를 R 로 둥글린 뒤 안쪽 평면
     ys = sorted({Y0, SILL, G0, G1, B0, B1, YT - RC}); an = np.linspace(0, np.pi / 2, 7)[1:]
@@ -100,13 +115,19 @@ def nose(m, gl):
         for j in range(len(out) - 1):
             mt = col((out[j][1] + out[j + 1][1]) / 2); q = [A[j], A[j + 1], B[j + 1], B[j]]; k = (0, 1, 2, 0, 2, 3); c = np.cross(q[1][0] - q[0][0], q[2][0] - q[0][0]); c = c if np.linalg.norm(c) > 1e-9 else np.cross(q[2][0] - q[0][0], q[3][0] - q[0][0]); k = k if c @ (q[0][1] + q[2][1]) > 0 else k[::-1]; m.tri(mt, [q[i][0] for i in k], [q[i][1] for i in k])
     cap = Polygon([(p[0][0], p[0][1]) for p in rings[-1]]).buffer(0); F = lambda d=0.: (lambda x, y: (x, y, float(zf(y)) + d)); n = (0, .1, 1); low, up = sbox(-9, -9, 9, KY), sbox(-9, KY, 9, 9)
-    ws = rr(fx(1304), fy(461), fx(1825), fy(241), .13); skirt = rr(fx(1326), Y0 - .4, fx(1803), fy(636), .15).intersection(sbox(-9, Y0, 9, 9)); disp = [rr(fx(a), fy(199), fx(b), fy(127), .03) for a, b in ((1345, 1489), (1639, 1783))]; hl = Point(0, fy(162)).buffer(36 * 3.12 / 569, 12); sq = [rr(fx(a), fy(588), fx(b), fy(520), .03) for a, b in ((1383, 1451), (1677, 1745))]; tl = [sbox(fx(a), fy(585), fx(b), fy(524)) for a, b in ((1342, 1361), (1768, 1787))]
+    ws = rr(fx(1304), fy(461), fx(1825), fy(241), .13); skirt = rr(fx(1326), Y0 - .4, fx(1803), fy(636), .15).intersection(sbox(-9, Y0, 9, 9)); disp = DISP; hl = Point(0, fy(162)).buffer(36 * 3.12 / 569, 12); sq = [rr(fx(a), fy(588), fx(b), fy(520), .03) for a, b in ((1383, 1451), (1677, 1745))]; tl = [sbox(fx(a), fy(585), fx(b), fy(524)) for a, b in ((1342, 1361), (1768, 1787))]
     cut = unary_union([ws, skirt, hl, *disp, *sq, *tl]); c_ = cap.difference(cut)
     for z in (low, up): bands(m, c_.intersection(z), F(), n)
     reveal(m, 'gask', ws, F(), F(-.05)); face(gl, 'glass', ws, F(-.012), n); m.mat_('disp', '#3d3d3d', 0, .2); m.mat_('lens', '#ffffff', 0, .12); m.mat_('red', '#ff0000', 0, .25); m.mat_('frame', '#212121', 0, .7); m.mat_('rib', '#473f3f', 0, .8); m.mat_('rib2', '#3b3434', 0, .8); m.mat_('coup', '#3e3535', .3, .6); m.mat_('cone', '#544747', .4, .5); m.mat_('hole', '#171313', 0, .9)
-    for d in disp: face(m, 'disp', d, F(-.015), n); reveal(m, 'gask', d, F(), F(-.015))
+    for d in disp: face(m, 'disp', d, F(-.015), n); reveal(m, 'gask', d, F(), F(-.015))      # LED 표시기의 검은 유리 (글자 = signs)
+    ledq(m, 'led_no', disp[1], TX('led/no'))
     Hd, Tl = Mesh(), Mesh(); Hd.mat_('on', '#fffbe8', 0, .4, glow=6.); Tl.mat_('on', '#ff1408', 0, .4, glow=4.)
-    for d in (hl, *sq): face(m, 'lens', d, F(-.02), n); reveal(m, 'steel', d, F(.006), F(-.02)); face(Hd, 'on', d.buffer(-.012), F(-.012), n)
+    for d in (hl, *sq):                                # 전조등: 검은 집 안의 둥근 반사경 · 테 · 볼록한 유리
+        face(m, 'gask', d, F(-.05), n); reveal(m, 'gask', d, F(.004), F(-.05)); c = d.centroid; r0 = .14 if d is hl else .135; T_ = np.linspace(0, 2 * np.pi, 25)
+        P_ = lambda r, k: [(c.x + r * np.cos(a), c.y + r * np.sin(a), float(zf(c.y + r * np.sin(a))) + k) for a in T_]; prof = [(r0 + .018, -.01), (r0, .004), (r0 - .012, -.004), (r0 * .72, -.030), (r0 * .30, -.044)]
+        for (ra, ka), (rb, kb) in zip(prof, prof[1:]): A_, B_ = P_(ra, ka), P_(rb, kb); [m.quad('steel', A_[i], A_[i + 1], B_[i + 1], B_[i]) for i in range(24)]
+        face(m, 'lens', Point(c).buffer(r0 * .34, 8), F(-.042), n); face(Hd, 'on', Point(c).buffer(r0 * .80, 10), F(-.020), n)
+        if d is not hl: [m.cyl('alum', (c.x + a * .155, c.y + b * .155, float(zf(c.y)) - .05), (c.x + a * .155, c.y + b * .155, float(zf(c.y)) - .038), .009, 6) for a in (-1, 1) for b in (-1, 1)]
     for d in tl: face(m, 'red', d, F(-.008), n); reveal(m, 'gask', d, F(), F(-.008)); face(Tl, 'on', d.buffer(-.006), F(-.002), n)
     ring = hl.buffer(.012).difference(hl); face(m, 'gask', ring, F(.003), n); Hd.save(f'{OUT}/emu_head.glb'); Tl.save(f'{OUT}/emu_tail.glb')
     # 앞치마의 검은 자리: 10 cm 들어간 판 · 고무 완충 둘 · 밀착 연결기
@@ -133,7 +154,7 @@ def front(m):                                          # 앞 아래: 가로 골 
 def cabin(m, PZ):
     m.quad('floor', (-IN, FL, 10.3), (IN, FL, 10.3), (IN, FL, PZ), (-IN, FL, PZ)); m.quad('dark', (-IN, 3.45, PZ), (IN, 3.45, PZ), (IN, 3.45, 10.0), (-IN, 3.45, 10.0)); door = sbox(-.36, FL, .36, 3.0)
     for z, n, mt in ((PZ, -1, 'inw'), (PZ + .05, 1, 'dark')): face(m, mt, sbox(-IN, FL, IN, 3.45), lambda x, y, z=z: (x, y, z), (0, 0, n))
-    face(m, 'steel', door.difference(door.buffer(-.03)), lambda x, y: (x, y, PZ - .004), (0, 0, -1)); face(m, 'black', rr(-.24, 2.0, .24, 2.8, .05), lambda x, y: (x, y, PZ - .005), (0, 0, -1))
+    face(m, 'steel', door.difference(door.buffer(-.03)), lambda x, y: (x, y, PZ - .004), (0, 0, -1)); face(m, 'gask', rr(-.24, 2.0, .24, 2.8, .05), lambda x, y: (x, y, PZ - .005), (0, 0, -1))
     m.rbox('dark', (0, 1.55, 10.08), (2.7, .80, .62), .06); m.rbox('under', (0, 2.0, 10.02), (2.5, .07, .5), .03); m.mat_('scr', '#24485c', 0, .3, glow=.5); [m.box('scr', (x, 2.09, 10.02), (.30, .16, .03)) for x in (.25, .62, .99)]; m.cyl('steel', (.62, 2.03, 9.86), (.62, 2.17, 9.80), .018, 8); m.rbox('gask', (.62, 2.18, 9.80), (.16, .04, .04), .015); m.rbox('gask', (.62, 1.62, 9.12), (.48, .10, .46), .04); m.rbox('gask', (.62, 2.0, 8.90), (.46, .66, .09), .04); m.cyl('under', (.62, FL, 9.12), (.62, 1.57, 9.12), .05, 8)
 IMG = os.path.join(OUT, '..', 'images'); WIDE = ('anseong', 'milk', 'seat', 'yongin', 'book', 'plane', 'seongnam', 'quiet', 'bank', 'hwaseong', 'pear'); TALL = ('anseong', 'quiet', 'milk', 'pear', 'book')
 def pic(m, mat, c, right, w, h, up=(0, 1, 0)):         # 그림 한 장: 보는 사람의 오른쪽 방향 right
@@ -163,7 +184,7 @@ def saloon(m, PZ, cab):
         m.rbox('lamp', (s * .68, 3.425, (A + B) / 2), (.20, .035, B - A - .5), .015); m.box('steel', (s * 1.02, 3.05, (A + B) / 2), (.028, .028, B - A - .5))       # 등 두 줄 · 손잡이 봉
         segs = [(a + DW + .22, b - DW - .22) for a, b in zip(DC, DC[1:])] + [(A + .1, DC[0] - DW - .22)] + ([] if cab else [(DC[3] + DW + .22, B - .1)])
         for a, b in segs:                              # 긴 의자 · 끝 가림판 · 봉
-            c, L = (a + b) / 2, b - a; sm = 'seat2' if L < 2. else 'seat'; m.rbox(sm, (s * 1.21, 1.56, c), (.46, .12, L - .06), .04); m.rbox(sm, (s * 1.395, 1.86, c), (.085, .48, L - .06), .035); m.box('conc', (s * 1.33, 1.33, c), (.20, .34, L - .1))
+            c, L = (a + b) / 2, b - a; sm = 'seat2' if L < 2. else 'seat'; k_ = max(1, round((L - .08) / .455)); w_ = (L - .08) / k_; [(m.rbox(sm, (s * 1.205, 1.565, a + .04 + (i + .5) * w_), (.45, .085, w_ - .012), .035), m.rbox(sm, (s * 1.392, 1.87, a + .04 + (i + .5) * w_), (.075, .46, w_ - .012), .032)) for i in range(k_)]; m.box('steel', (s * 1.21, 1.505, c), (.44, .03, L - .05)); m.box('conc', (s * 1.33, 1.33, c), (.20, .34, L - .1))
             for z in (a, b): m.rbox('conc', (s * 1.21, 1.85, z), (.44, .86, .035), .015); m.cyl('steel', (s * .99, FL, z), (s * .99, 3.42, z), .016, 6)
             for z in np.arange(a + .25, b - .1, .36): m.box('conc', (s * 1.02, 2.94, z), (.012, .20, .025)); m.box('conc', (s * 1.02, 2.80, z), (.02, .02, .11)); m.box('conc', (s * 1.02, 2.72, z), (.02, .02, .11)); [m.box('conc', (s * 1.02, 2.76, z + e * .05), (.02, .10, .015)) for e in (-1, 1)]
             m.cyl('steel', (s * 1.10, 3.08, a), (s * 1.10, 3.08, b), .012, 6)
@@ -223,7 +244,7 @@ def under(m, kind):
 def roof(m, kind):
     hw = 1.88 / 2; h = 44 * (YT - Y0) / 632
     for c in (-4.6, 4.6):                              # 냉방기: 정면 그림의 폭 1.88 · 높이 0.23
-        m.rbox('white', (0, YT + h / 2 - .02, c), (2 * hw, h + .04, 3.9), .10); m.mat_('gril', '#54595b', .3, .7)
+        m.rbox('acw', (0, YT + h / 2 - .02, c), (2 * hw, h + .04, 3.9), .10)
         for z in (-1.1, 1.1): m.cyl('gril', (0, YT + h - .01, c + z), (0, YT + h + .012, c + z), .42, 24); m.cyl('under', (0, YT + h, c + z), (0, YT + h + .02, c + z), .12, 12)
         for s in (-1, 1): [m.box('gril', (s * (hw + .002), YT + h / 2, c + z), (.008, h * .55, .5)) for z in (-1.3, -.65, 0, .65, 1.3)]
     if kind == 'm': m.box('conc', (0, YT + .06, 0), (1.5, .12, 2.6)); [m.cyl('gask', (x, YT + .1, z), (x, YT + .26, z), .05, 8) for x in (-.55, .55) for z in (-.5, .5)]
@@ -235,7 +256,7 @@ def doors():                                           # 왼쪽 l · 오른쪽 r
             for c in DC:
                 a, b = sorted((c, c + d * DW)); leaf = sbox(a, DY0, b, DY1); w = rr(a + .15, 1.92, b - .15, 2.94, .09); O = lambda z, y: (s * 1.515, y, z); I_ = lambda z, y: (s * 1.475, y, z)
                 bands(m, leaf.difference(w), O, (s, 0, 0)); face(m, 'inw', leaf.difference(w), I_, (-s, 0, 0)); face(m, 'alum', w.buffer(.02).difference(w), lambda z, y: (s * 1.518, y, z), (s, 0, 0)); reveal(m, 'gask', w, O, I_); reveal(m, 'gask', leaf, O, I_); face(gl, 'glass', w, lambda z, y: (s * 1.505, y, z), (s, 0, 0)); m.box('gask', (s * 1.497, (DY0 + DY1) / 2, c + d * .012), (.05, DY1 - DY0, .024))
-            m.save(f'{OUT}/emu_door_{sn}{dn}.glb'); gl.save(f'{OUT}/emu_door_{sn}{dn}_glass.glb')
+            skin.skin(m, SK); m.save(f'{OUT}/emu_door_{sn}{dn}.glb'); gl.save(f'{OUT}/emu_door_{sn}{dn}_glass.glb')
 def panto():                                           # 외팔 집전기 (M 차 지붕 가운데) · 올림: 전차선 5.2 m · 내림
     for nme, top in (('up', 5.20), ('down', 4.36)):
         m = Mesh(); m.mat_('pt', '#8f2f2a', .2, .6); m.mat_('bar', '#3a3b3d', .3, .6); m.mat_('steel', '#c3c8ca', .85, .35); b = YT + .28; [m.box('pt', (x, b, 0), (.05, .05, 1.3)) for x in (-.55, .55)]; [m.box('pt', (0, b, z), (1.15, .05, .05)) for z in (-.5, .5)]
@@ -252,5 +273,5 @@ def track():                                           # 보기용 곧은 선로
     m.save(f'{OUT}/demo_track.glb'); m = Mesh(); m.mat_('c', '#a9a9a4', .3, .6); m.mat_('i', '#7a4a38', 0, .5); m.box('c', (-3.4, 2.7, 0), (.22, 7.2, .22)); m.cyl('c', (-3.4, 5.9, 0), (-.2, 5.75, 0), .03, 8); m.cyl('c', (-3.4, 5.2, 0), (-1.0, 5.8, 0), .025, 8); m.cyl('i', (-3.25, 5.88, 0), (-2.8, 5.87, 0), .07, 8); m.cyl('c', (-.2, 5.75, 0), (0, 5.26, 0), .012, 6); m.save(f'{OUT}/demo_pole.glb')
 if __name__ == '__main__':
     track()
-    [body(k) for k in ('tc', 'm', 't')]; doors(); panto(); screens()
+    [body(k) for k in ('tc', 'm', 't')]; doors(); panto(); screens(); signs()
     print('녹 %.2f~%.2f 검 %.2f~%.2f 꺾임 %.2f 지붕 앞끝 z %.2f' % (G0, G1, B0, B1, KY, zf(YT)))
