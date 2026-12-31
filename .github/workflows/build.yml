@@ -973,8 +973,8 @@ jobs:
         run: |
           export PATH="$HOME/.local/bin:$PATH" SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
           jdh new project LaserGame && cp tests/fixtures/laser-main.jb LaserGame/main.jb
-          jdh new project FanGame && cp tests/fixtures/laserfan-main.jb FanGame/main.jb
-          python3 tests/laser.py "$(command -v jawbreaker)" LaserGame FanGame
+          jdh new project LaserFan && cp tests/fixtures/laserfan-main.jb LaserFan/main.jb
+          python3 tests/laser.py "$(command -v jawbreaker)" LaserGame LaserFan
           jawbreaker --check examples/laser           jawbreaker --check examples/laser          jawbreaker --check examples/laser jawbreaker --check examples/undersea
       - name: glTF 뼈 · 동작 (oje.playModelAnim · setAnimLayer · setBoneChild · setBoneLook)
         run: |
