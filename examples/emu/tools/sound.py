@@ -66,7 +66,7 @@ def joint(v, var=0, far=False):                        # 대차 하나 (축 둘)
     if far: y = room(sosfilt(butter(2, 420, 'low', fs=FS, output='sos'), y), 91, .5)
     y /= np.abs(y).max(); y = np.tanh(1.5 * y) / np.tanh(1.5) * (.38 + .54 * v / 120) * rng.uniform(.88, 1.); n = min(len(y), g + int(.45 * FS)); y = y[:n]; e = int(.08 * FS); y[-e:] *= np.linspace(1, 0, e) ** 2; return y
 CV = tuple(range(10, 121, 5))                          # 정속 · 타행: 5 km/h 마다 되풀이 소리 하나
-def cruise(u, n=5): return loop(motor(lambda t: float(u) + (.5 * np.sin(2 * np.pi * t / n) + .35 * np.sin(6 * np.pi * t / n + u) if n > 5 else 0. * t), n + 1, 0, 40 + u, .55)[0], n * FS)      # 긴 것은 음높이가 아주 조금씩 오르내림
+def cruise(u, n=5): return loop(motor(lambda t: np.full(len(t), float(u)), n + 1, 0, 40 + u, .55)[0], n * FS)
 def job(q): return q, joint(*q[1:]) if q[0] == 'j' else cruise(q[1])
 def joints(v, J):                                         # 들어 보기용: 속도 곡선을 따라 모든 대차의 이음매 소리를 늘어놓음
     x = np.cumsum(v / 3.6) / FS; y = np.zeros(len(v) + 3 * FS); rng = np.random.default_rng(3)
