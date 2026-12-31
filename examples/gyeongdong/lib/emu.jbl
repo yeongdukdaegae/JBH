@@ -44,6 +44,22 @@ func car(int n, string k, int turn){
         light(n, 0);
     }
 }
+int coat = 0;
+func paint(int c){                    // 0 초록 · 1 신분당선 색 (직결)
+    int i = 1;
+    if [c == coat]{ returnVal(); }
+    coat = c;
+    string u = "";
+    if [c == 1]{ u = "r"; }
+    int j = 1;
+    loop [i <= cars]{
+        oje.removeObj("em" + i);
+        one("em" + i, kind[i] + u);
+        j = 1;
+        loop [j <= 4]{ oje.removeObj("ed" + i + ls[j]); one("ed" + i + ls[j], "door_" + ls[j] + u); j += 1; }
+        i += 1;
+    }
+}
 func light(int n, int w){
     if [w == 1]{ oje.enableObj("eh" + n); } else{ oje.disableObj("eh" + n); }
     if [w == 2]{ oje.enableObj("et" + n); } else{ oje.disableObj("et" + n); }

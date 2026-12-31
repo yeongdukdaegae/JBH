@@ -30,6 +30,15 @@ for g in range(N):
 def prof(w):                                           # 굴 안쪽 반쪽 단면 (밖 → 꼭대기) — 좁으면 아치 · 넓으면 상자
     if w < 7.3: a = np.linspace(0, np.pi / 2, 8); return np.r_[[[w, -.32]], np.stack([w * np.cos(a) ** (.86 if w > 4.5 else .72), 2.6 + max(4.1 + (w - 4.9) * .3, 3.75) * np.sin(a)], 1)]
     t = np.linspace(w - 1.2, 0, 6); return np.array([[w, -.32], [w, 2.6], [w, 5.9], [w - .5, 6.4], [w - 1.2, 6.45]] + [[x, 6.45] for x in t[1:-2]] + [[0, 6.45]])
+XL, XN = 6, 0                                          # 건넘선: 60 m 에 4.2 m 를 건넘 (약 1/14)
+XO = {}                                                # 토막 번호 → (놓은 첫 번호, 모양) — 1 = / · 2 = X (종착 · 중간 종착역 앞뒤는 X, 사이사이 / )
+def free(g):                                           # 상 · 하행 안쪽 선로만 곧게 나란한 토막인가
+    x = [abs(t) for v in LEAD[g].values() for q in v[2:4] for t in q if abs(t) < 4.3]; return x and max(abs(t - G2) for t in x) < 1e-3 and not INB[g] and not HAN0 - 1 <= g <= HAN1 and not NM - 2 <= g <= TW0
+for i_, side, kind_ in ((0, 1, 2), (2, 1, 1), (4, -1, 1), (5, 1, 2), (7, 1, 1), (9, -1, -1), (11, -1, 2), (11, 1, 2), (13, -1, 1), (15, 1, -1), (18, 1, 1), (21, -1, 2), (21, 1, 2), (23, 1, -1), (25, -1, 1), (25, 1, 2), (27, -1, 2), (27, 1, 2), (28, -1, 1), (28, 1, -1), (29, -1, 2), (30, 1, 1), (32, 1, -1), (34, -1, 2)):
+    for k_ in range(8, 60):
+        a_ = SG[i_] + side * k_ - (XL if side < 0 else 0); w_ = range(a_ - 1, a_ + XL + 1)
+        if a_ > 1 and a_ + XL + 2 < N and all(free(q) for q in w_) and len({int(K[q]) for q in w_}) == 1: [XO.__setitem__(a_ + q, (a_, kind_)) for q in range(XL)]; XN += 1; break
+    else: print('건넘선 자리 없음', ST[i_][0], side)
 import shapely; from shapely.geometry import Polygon, box as sbox; from shapely.ops import unary_union
 IST = np.full(N, -1); [IST.__setitem__(np.s_[a:b], i) for i, (a, b) in BOX.items()]
 def swide(t): xs, pf = LAY[t][:2]; b = pf[-1][1]; return max(b if min(abs(x - EDGE - b) for x in xs) >= .02 else 0, xs[-1] + 2.8)
@@ -118,6 +127,7 @@ def chunk(k):
         if und:
             for x, xe, wd in gaps[g]:                      # 기둥 (선로 사이가 넓은 곳 · 역 안은 승강장이 있는 곳만 뺌) — 차 옆 20 cm 를 남기고 가장 굵게 · 받침 · 위의 보
                 if INB[g] or hn or not any(min(w0, w1) > 5.5 and abs(x - c) < w0 - 3 for c, w0, _, w1 in bores(g) if not (len(bores(g)) == 1 and w0 < 7.3)): continue
+                if abs(x) < 1.2 and any(q in XO for q in (g - 1, g, g + 1)): continue      # 건넘선이 지나는 가운데
                 f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]])
                 for z in (2.5, 7.5): c0 = pt(g, x, 0) * (1 - z / 10) + pt(g + 1, xe, 0) * z / 10; m.box('col', c0 + [0, 2.75, 0], (wd, 6.1, 1.4), 'tb', Rm); m.box('foot', c0 + [0, .1, 0], (wd + .16, .9, 1.6), 'b', Rm)
                 m.box('col', (pt(g, x, 6.1) + pt(g + 1, xe, 6.1)) / 2, (wd + .3, .74, 10.3), 't', Rm)
@@ -141,10 +151,11 @@ def chunk(k):
                 n_, many, lo, hi, dd = LEAD[g][ti]; long_ = hi[0] + hi[1] - lo[0] - lo[1] > .3; f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]])
                 if n_ == 0:                             # 바닥은 묶음의 첫 가닥이 그림
                     m0, m1 = s * (lo[0] + hi[0]) / 2, s * (lo[1] + hi[1]) / 2; b0, b1 = (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2
+                    xo = g in XO and abs(m0) < 2.2; long_ = long_ or xo
                     if und:                             # 콘크리트 도상: 궤도마다 폭 3.5 m 의 판 · 판 사이와 벽 옆이 배수로
                         strip('slabp' if long_ else 'slab', g, (m0 - BW - b0, m0 + BW + b0), (m1 - BW - b1, m1 + BW + b1), (-.17,) * 2, (-.17,) * 2, pt(g, 0, 9), None if long_ else U4)
                         for e in (-1, 1): strip('slabp', g, (m0 + e * (BW + b0),) * 2, (m1 + e * (BW + b1),) * 2, (-.32, -.17), (-.32, -.17), pt(g, m0 + e * 19, 1))
-                    if long_ or not und:                # 침목 (분기기에서는 두 선로를 함께 받치는 긴 침목)
+                    if (long_ or not und) and not xo:   # 침목 (분기기에서는 두 선로를 함께 받치는 긴 침목)
                         for t in range(16): z = (t + .5) / 16; wd = 2 * (b0 * (1 - z) + b1 * z) + (2.4 if not und else 2.3); m.box('sleep' if not und else 'sleep_u', pt(g, m0, -.29 if not und else -.20) * (1 - z) + pt(g + 1, m1, -.29 if not und else -.20) * z, (wd, .22 if not und else .09, .26), 'b', Rm)
                     if und and (K[g - 1] < 2 or K[min(g + 1, N - 1)] < 2): e = g if K[g - 1] < 2 else g + 1; mm, bb = (m0, b0) if e == g else (m1, b1); face('slabp', pt(e, mm - BW - bb, -.6), pt(e, mm + BW + bb, -.6), pt(e, mm + BW + bb, -.17), pt(e, mm - BW - bb, -.17), pt(e + (-3 if e == g else 3), 0, 0))
                 if max(dd) < .08: continue              # 앞 가닥과 겹친 끝 (텅레일이 붙은 자리)
@@ -163,6 +174,27 @@ def chunk(k):
                 else:
                     for h0, h1 in ((y, y), ): strip('wire', g, (u - .012, u + .012), (v - .012, v + .012), (h0, h0), (h1, h1), pt(g, u, 0)); strip('wire', g, (u, u), (v, v), (h0, h0 + .02), (h1, h1 + .02), pt(g, 90, 5))
                     ph = lambda q: 1.25 - .95 * (1 - (2 * ((q % 5) / 5.) - 1) ** 2); strip('wire', g, (u, u), (v, v), (y + ph(g), y + ph(g) + .025), (y + (ph(g + 1) if (g + 1) % 5 else 1.25), y + (ph(g + 1) if (g + 1) % 5 else 1.25) + .025), pt(g, 90, 5)); q = ph(g + .5); c0 = (pt(g, u, y) + pt(g + 1, v, y)) / 2; m.box('wire', c0 + [0, q / 2, 0], (.012, q, .012), 'tb')
+    for g in range(a, b):                              # 건넘선: 두 선로를 함께 받치는 긴 침목 · 비스듬한 레일 · 크로싱 · 전철기
+        if g not in XO: continue
+        g0, kd = XO[g]; und = K[g] >= 2; f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]])
+        if und:
+            e = G2 - BW; strip('slabp', g, (-e, e), (-e, e), (-.17,) * 2, (-.17,) * 2, pt(g, 0, 9))
+            for q, z in ((g, -3), (g + 1, 3)):
+                if q - (z > 0) in (g0, g0 + XL - 1) and (q == g0 or q == g0 + XL): face('slabp', pt(q, -e, -.32), pt(q, e, -.32), pt(q, e, -.17), pt(q, -e, -.17), pt(q + z, 0, 0))
+        for t in range(16): z = (t + .5) / 16; y = -.20 if und else -.29; m.box('sleep_u' if und else 'sleep', pt(g, 0, y) * (1 - z) + pt(g + 1, 0, y) * z, (2 * G2 + 2.4, .09 if und else .22, .26), 'b', Rm)
+        for n_, s in enumerate((-1, 1) if kd == 2 else (int(np.sign(kd)),)):
+            u, v = [s * G2 * (1 - 2 * q / XL) for q in (g - g0, g + 1 - g0)]; h = (-.003 - .003 * n_,) * 2; y = 5.215 - .004 * n_
+            for e in (-.7525, .7525):
+                strip('rail', g, (u + e - .036, u + e + .036), (v + e - .036, v + e + .036), h, h, pt(g, 0, 9))
+                for h0 in (-1, 1): strip('rust', g, (u + e + h0 * .036, u + e + h0 * .03), (v + e + h0 * .036, v + e + h0 * .03), (-.004, -.17), (-.004, -.17), pt(g, u + e + h0 * 5, 0))
+            if und: strip('bar', g, (u - .05, u + .05), (v - .05, v + .05), (y, y), (y, y), pt(g, u, 0)); [strip('bar', g, (u + e, u + e), (v + e, v + e), (y, y + .12), (y, y + .12), pt(g, u + e * 60, 5)) for e in (-.05, .05)]
+            else: strip('wire', g, (u - .012, u + .012), (v - .012, v + .012), (y, y), (y, y), pt(g, u, 0)); strip('wire', g, (u, u), (v, v), (y, y + .02), (y, y + .02), pt(g, 90, 5))
+            fr = [(q * .595, q * 1.3475) for q in (-1, 1)] + ([(0, -.7525), (0, .7525), (.7525, 0), (-.7525, 0)] if kd == 2 and n_ == 0 else [])      # (비스듬한 선로의 자리, 레일이 만나는 자리)
+            for c, x in fr:
+                t = (c - u) / (v - u)
+                if 0 <= t < 1: at_ = pt(g, x, 0) * (1 - t) + pt(g + 1, x, 0) * t; m.box('rust', at_ - [0, .09, 0], (.22, .15, 2.4), 'b', Rm); m.box('rail', at_ - [0, .012, 0], (.11, .018, 2.8), 'b', Rm)
+            for q, x, z in ((0, s * G2, .06), (XL - 1, -s * G2, .94)):      # 전철기 · 당김대
+                if g - g0 == q: at_ = pt(g, x, 0) * (1 - z) + pt(g + 1, x, 0) * z; o_ = pt(g, x + np.sign(x) * 1.75, 0) - pt(g, x, 0); m.box('bar', at_ + o_ - [0, .06, 0], (.55, .24, 1.0), 'b', Rm); m.box('bar', at_ + o_ * .3 - [0, .13, 0], (2.4, .04, .06), 'b', Rm)
     for g in range(a, b):                              # 전주 (50 m)
         if K[g] < 2 and g % 5 == 0:
             xs = max(SIDE[g] or [2.1]); w = max(W[g] + .1, xs + 2.6); f = np.arctan2(D[g, 0], D[g, 1]); Rm = np.array([[np.cos(f), 0, np.sin(f)], [0, 1, 0], [-np.sin(f), 0, np.cos(f)]])
@@ -178,4 +210,4 @@ if __name__ == '__main__':
     n = len(CH); ks = [int(x) for x in sys.argv[1:]] or range(n)
     with cf.ProcessPoolExecutor(4) as ex: r = list(ex.map(chunk, ks, chunksize=4))
     if len(sys.argv) == 1: json.dump([v for (_, o), (a, b) in zip(r, CH) for v in [a, b] + o], open(R + '/data/chunks.json', 'w'))
-    print('토막', len(r), '삼각형 평균', int(np.mean([t for t, _ in r])), '최대', max(t for t, _ in r), 'MB', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1e6)
+    print('건넘선', XN, [(g, v[1]) for g, v in sorted(XO.items()) if g == v[0]]); print('토막', len(r), '삼각형 평균', int(np.mean([t for t, _ in r])), '최대', max(t for t, _ in r), 'MB', sum(os.path.getsize(OUT + f) for f in os.listdir(OUT)) / 1e6)

@@ -20,10 +20,10 @@ func int near(int a, int b, int g0, int g1){ if [b >= g0] and [a <= g1]{ returnV
 func int want(int a, int b, int q0, int q1){           // 점 a ~ b 가 길 번호 q0 ~ q1 의 둘레에 드는지 · 분기 언저리는 본선과 지선 모두
     int j = ln.MI[2];
     int nm = ln.MI[1];
-    if [a < nm] and [ln.route != 3]{ returnVal(near(a, b, q0, q1)); }
+    if [a < nm] and [ln.br == 0]{ returnVal(near(a, b, q0, q1)); }
     if [a < nm]{ returnVal(near(a, b, q0, floor(min(q1, j + 70)))); }
     if [near(a - nm + j, b - nm + j, q0, q1) == 1]{
-        if [ln.route == 3] or [a - nm < 40]{ returnVal(1); }
+        if [ln.br == 1] or [a - nm < 40]{ returnVal(1); }
     }
     returnVal(0);
 }

@@ -38,12 +38,12 @@ def motor(vf, dur, brk, seed, load=1.):              # load: 힘을 쓰는 정�
 def loop(x, n):                                        # 끝을 앞과 겹쳐 이음매 없는 되풀이
     f = len(x) - n; w = np.linspace(0, np.pi / 2, f); y = x[:n].copy(); y[:f] = x[:f] * np.sin(w) + x[n:] * np.cos(w); return y
 SPEC = ([31, 45, 63, 90, 125, 180, 250, 355, 500, 710, 1000, 1400, 2000, 2800, 5600, 20000], [-31, -33, -32, -28, -34, -35, -35, -45, -47, -49, -57, -62, -68, -75, -92, -120])                   # 71 km/h 굴림소리의 스펙트럼 (dB)
-def rolling():                                         # 바퀴 · 레일: 크기는 게임이 속도로 조절
-    n = 8 * FS; X = np.fft.rfft(noise(n + FS, 5)); f = np.maximum(np.fft.rfftfreq(n + FS, 1 / FS), 1); X *= 10 ** (np.interp(np.log(f), np.log(SPEC[0]), SPEC[1], left=-60) / 20); y = np.fft.irfft(X); y *= 1 + .16 * bp(noise(n + FS, 8), .4, 2.5) * 80; return loop(y / np.std(y) * .15, n)
-def wind():
-    n = 8 * FS; y = bp(noise(n + FS, 15), 200, 900, 1) + .5 * bp(noise(n + FS, 16), 90, 400); return loop(y / np.std(y) * .10, n)
-def idle():                                            # 정차 중: 보조 전원 · 송풍기
-    n = 8 * FS; t = np.arange(n + FS) / FS; y = .5 * np.sin(2 * np.pi * 120 * t) + .22 * np.sin(2 * np.pi * 240 * t) + .10 * np.sin(2 * np.pi * 360 * t); y = y * .045 + .035 * bp(noise(len(t), 25), 150, 900) / np.std(bp(noise(len(t), 25), 150, 900)); return loop(y, n)
+def rolling(L=8):                                         # 바퀴 · 레일: 크기는 게임이 속도로 조절
+    n = L * FS; X = np.fft.rfft(noise(n + FS, 5)); f = np.maximum(np.fft.rfftfreq(n + FS, 1 / FS), 1); X *= 10 ** (np.interp(np.log(f), np.log(SPEC[0]), SPEC[1], left=-60) / 20); y = np.fft.irfft(X); y *= 1 + .16 * bp(noise(n + FS, 8), .4, 2.5) * 80; return loop(y / np.std(y) * .15, n)
+def wind(L=8):
+    n = L * FS; y = bp(noise(n + FS, 15), 200, 900, 1) + .5 * bp(noise(n + FS, 16), 90, 400); return loop(y / np.std(y) * .10, n)
+def idle(L=8):                                            # 정차 중: 보조 전원 · 송풍기
+    n = L * FS; t = np.arange(n + FS) / FS; y = .5 * np.sin(2 * np.pi * 120 * t) + .22 * np.sin(2 * np.pi * 240 * t) + .10 * np.sin(2 * np.pi * 360 * t); y = y * .045 + .035 * bp(noise(len(t), 25), 150, 900) / np.std(bp(noise(len(t), 25), 150, 900)); return loop(y, n)
 def release(): n = int(1.7 * FS); t = np.arange(n) / FS; return bp(noise(n, 35), 500, 3200, 1) * np.minimum(t / .015, 1) * (np.exp(-t * 3.2) + .25 * np.exp(-((t - .9) / .12) ** 2)) * .35      # 제동 풀림
 WB, RAIL = 2.1, 25.                                    # 대차의 축 사이 · 레일 한 토막 (m)
 JV = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120)
@@ -66,7 +66,7 @@ def joint(v, var=0, far=False):                        # 대차 하나 (축 둘)
     if far: y = room(sosfilt(butter(2, 420, 'low', fs=FS, output='sos'), y), 91, .5)
     y /= np.abs(y).max(); y = np.tanh(1.5 * y) / np.tanh(1.5) * (.38 + .54 * v / 120) * rng.uniform(.88, 1.); n = min(len(y), g + int(.45 * FS)); y = y[:n]; e = int(.08 * FS); y[-e:] *= np.linspace(1, 0, e) ** 2; return y
 CV = tuple(range(10, 121, 5))                          # 정속 · 타행: 5 km/h 마다 되풀이 소리 하나
-def cruise(u): return loop(motor(lambda t: np.full(len(t), float(u)), 6, 0, 40 + u, .55)[0], 5 * FS)
+def cruise(u, n=5): return loop(motor(lambda t: float(u) + (.5 * np.sin(2 * np.pi * t / n) + .35 * np.sin(6 * np.pi * t / n + u) if n > 5 else 0. * t), n + 1, 0, 40 + u, .55)[0], n * FS)      # 긴 것은 음높이가 아주 조금씩 오르내림
 def job(q): return q, joint(*q[1:]) if q[0] == 'j' else cruise(q[1])
 def joints(v, J):                                         # 들어 보기용: 속도 곡선을 따라 모든 대차의 이음매 소리를 늘어놓음
     x = np.cumsum(v / 3.6) / FS; y = np.zeros(len(v) + 3 * FS); rng = np.random.default_rng(3)

@@ -4,11 +4,11 @@ Use soundMaster call sou;
 // 전동차 구동음 (IGBT · PMSM · 부산 1 호선 신차 녹음에 맞춰 tools/sound.py 로 계산한 소리) — lib/emusound.jbl 과 sfx/*.ogg 를 함께 옮겨 씀
 //   es.setup();                     한 번만
 //   es.run_(상태, 속도 km/h, dt);   매 프레임: 상태 1 가속 · 0 타행 · -1 제동
-//   es.accel(속도);                 그 속도에서 낼 가속도 (km/h/s) — 소리와 음높이를 맞추려면 이 값으로 가속하고 제동은 3.5 로
+//   es.accel(속도);                 그 속도에서 낼 가속도 (km/h/s) — 소리와 음높이를 맞추려면 이 값으로 가속하고 제동은 2.8 로
 //   es.joint(1 이음매 레일 덜컹덜컹 · 0 장대 레일);
 //   es.rail(달린 거리 m, 속도);     매 프레임: 대차가 25 m 마다 있는 이음매를 밟을 때 소리를 냄 (joint 가 1 일 때만)
 //   es.near(0 ~ 1);                 전체 크기 (객실 안 1 · 바깥 0.8 …)
-int mode = 0;                       // 지금 울리는 구동음: 1 가속 · -1 감속 · 10 ~ 200 정속 (5 km/h 마다) · 0 없음
+int mode = 0;                       // 지금 울리는 구동음: 1 가속 · -1 감속 · 10 ~ 130 정속 (5 km/h 마다) · 0 없음
 int now_ = 0;                        // 두 스피커를 번갈아 써서 부드럽게 이음
 float at = 0;                       // 틀고 있는 소리의 지금 자리 (초)
 float gain = 1;
@@ -99,20 +99,6 @@ func setup(){
     mag.importFile("sfx/cruise120.ogg") save as ("emu_c120");
     mag.importFile("sfx/cruise125.ogg") save as ("emu_c125");
     mag.importFile("sfx/cruise130.ogg") save as ("emu_c130");
-    mag.importFile("sfx/cruise135.ogg") save as ("emu_c135");
-    mag.importFile("sfx/cruise140.ogg") save as ("emu_c140");
-    mag.importFile("sfx/cruise145.ogg") save as ("emu_c145");
-    mag.importFile("sfx/cruise150.ogg") save as ("emu_c150");
-    mag.importFile("sfx/cruise155.ogg") save as ("emu_c155");
-    mag.importFile("sfx/cruise160.ogg") save as ("emu_c160");
-    mag.importFile("sfx/cruise165.ogg") save as ("emu_c165");
-    mag.importFile("sfx/cruise170.ogg") save as ("emu_c170");
-    mag.importFile("sfx/cruise175.ogg") save as ("emu_c175");
-    mag.importFile("sfx/cruise180.ogg") save as ("emu_c180");
-    mag.importFile("sfx/cruise185.ogg") save as ("emu_c185");
-    mag.importFile("sfx/cruise190.ogg") save as ("emu_c190");
-    mag.importFile("sfx/cruise195.ogg") save as ("emu_c195");
-    mag.importFile("sfx/cruise200.ogg") save as ("emu_c200");
     mag.importFile("sfx/roll.ogg") save as ("emu_roll");
     mag.importFile("sfx/wind.ogg") save as ("emu_wind");
     mag.importFile("sfx/idle.ogg") save as ("emu_idle");
@@ -166,7 +152,7 @@ func float accel(float v){
     returnVal(15600 / (v * v));
 }
 func float clock(int m, float v){                      // 그 속도의 소리가 있는 자리 (초)
-    if [m == -1]{ returnVal((200 - v) / 3.5); }
+    if [m == -1]{ returnVal((200 - v) / 2.8); }
     if [v < 40]{ returnVal(v / 3); }
     if [v < 130]{ returnVal(13.3333 + (v * v - 1600) / 240); }
     returnVal(77.0833 + (v * v * v - 2197000) / 46800);
@@ -186,13 +172,19 @@ func play(int m, float v){
     if [m == 1]{ sou.repeatPart("emu" + now_, "emu_acc", floor(at * 1000), -1); }
     else{ sou.repeatPart("emu" + now_, "emu_brk", floor(at * 1000), -1); }
 }
+float from = 0;                      // 앞 프레임의 속도
+float slow = 2.8;                    // 지금 느려지는 정도 (km/h/s)
+float easy = 1.3;
 func run_(int m, float v, float dt){
     float k = v / 80;
     int want = m;
+    if [dt > 0]{ slow += ((from - v) / dt - slow) * min(1, dt * 1.6); }
+    from = v;
+    if [m == -1] and [slow < easy]{ want = 0; easy = 2.2; } else{ easy = 1.9; }       // 살살 늦추는 동안은 제동음 (2.8 km/h/s 로 만든 소리) 을 되감지 않고 정속 소리로
     if [m == 1] and [v > 199]{ want = 0; }
     if [m == -1] and [v < 0.3]{ want = 0; }
     if [want == 0] and [v >= 8]{                           // 5 km/h 칸 · 칸의 끝에서 떨지 않게 여유를 둠
-        want = max(10, min(200, floor(v / 5 + 0.5) * 5));
+        want = max(10, min(130, floor(v / 5 + 0.5) * 5));
         if [mode >= 10] and [abs(v - mode) < 3.2]{ want = mode; }
     }
     at += dt;
@@ -201,7 +193,7 @@ func run_(int m, float v, float dt){
         if [m == -1] and [v < 0.3]{ sou.playSfx("emua", "emu_rel", 0); }     // 정차
         play(want, v);
     }
-    if [abs(mode) == 1] and [abs(at - clock(mode, v)) > 0.5]{ play(mode, v); }    // 어긋나면 다시 맞춤
+    if [abs(mode) == 1] and [abs(at - clock(mode, v)) > 1.3]{ play(mode, v); }    // 어긋나면 다시 맞춤
     tick -= dt;
     if [tick <= 0]{
         tick = 0.1;

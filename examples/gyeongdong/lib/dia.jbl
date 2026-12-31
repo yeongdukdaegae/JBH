@@ -1,0 +1,256 @@
+Lib id dia;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use soundMaster call sou;
+Use Magellan call mag;
+Use line call ln;
+// 기본 다이어 — 두 시간 (7200 초) 되풀이 시계와 다른 열차들 (자료 = tools/10_dia.py · 모델 = tools/11_trains.py)
+var compound call DI;                 // 줄마다 14 칸: 이름 · 선로 등급 · 지선 · 모델 · 첫 역 · 끝 역 · 되풀이 · 역 자료 시작 · 수 · 표본 시작 · 수 · 첫 때 · 방향 · 쉬는 회차
+var compound call DT;                 // 역 · 도착 · 출발 (초)
+var compound call DS;                 // 2 초마다의 길 위 자리 (m)
+float T = 0;                          // 지금 (초) · 0 = 12 시
+int mi = 6;                           // 내 열차의 줄 · 회차
+int mk = 0;
+int two = 1;                          // 같은 계통의 두 시각 가운데
+float late = 0;
+int stuck = 0;
+float dep_ = 0;                       // 지금 선 역의 출발 때
+list L1 = [6, 13, 8, 11, 12, 9, 10, 4];                // 계통마다 하행의 줄 (상행 = + 14)
+list L2 = [7, 14, 8, 11, 12, 9, 10, 4];
+// 보이는 열차 다섯 자리
+list si = [0, 0, 0, 0, 0];            // 줄 (0 = 빔)
+list sk = [0, 0, 0, 0, 0];            // 회차
+list sm = [0, 0, 0, 0, 0];            // 모델
+list sc = [0, 0, 0, 0, 0];            // 놓인 차 수
+list sd = [0, 0, 0, 0, 0];            // 내 앞 1 · 뒤 -1 (지나친 때를 앎)
+list MN = [6, 6, 8, 6, 6, 6];         // 모델마다 차 수 · 차 간격 · 대차까지
+list MP = [20, 20, 24.9, 23.6, 23.6, 23.6];
+list MB = [6.9, 6.9, 8.7, 8.2, 8.2, 8.2];
+list ME = ["lo_tc", "lo_m", "lo_m", "lo_t", "lo_m", "lo_tc"];
+float ct = 0;
+func load(){
+    int i = 1;
+    jaw.loadJson("data/dia.json", "DI");
+    jaw.loadJson("data/diat.json", "DT");
+    jaw.loadJson("data/dias.json", "DS");
+    sou.setSpeaker("trf");
+    mag.importFolder("sfx/pass");
+    loop [i <= 6]{                    // 미리 한 번 불러 두어 나타날 때 끊기지 않게
+        warm(i, 1);
+        warm(i, 2);
+        if [i < 3]{ warm(i, 4); }
+        i += 1;
+    }
+}
+func string file(int m, int c){       // 모델 m 의 c 번째 차
+    string s = "";
+    if [m < 3]{
+        s = ME[c];
+        if [m == 2]{ s = s + "r"; }
+        returnVal("models/emu_" + s + ".glb");
+    }
+    if [m == 3]{ s = "ktx"; }
+    if [m == 4] or [m == 5]{ s = "itxs"; }
+    if [m == 6]{ s = "itxm"; }
+    if [c == 1] or [c == MN[m]]{ returnVal("models/" + s + "_h.glb"); }
+    if [c == 3] or [c == MN[m] - 2]{ returnVal("models/" + s + "_p.glb"); }
+    returnVal("models/" + s + "_m.glb");
+}
+func warm(int m, int c){ string n = "wm" + m + "_" + c; oje.setModel([0, 0 - 900, 0], [1, 1, 1], n, file(m, c)); oje.disableObj(n); }
+func float wrap(float t){             // 0 ~ 7200
+    float a = t;
+    loop [a < 0]{ a += 7200; }
+    loop [a >= 7200]{ a -= 7200; }
+    returnVal(a);
+}
+func float near(float t){ float a = wrap(t); if [a > 3600]{ a -= 7200; } returnVal(a); }
+func float when(int st){              // 내 열차가 역 st 를 떠나는 때 (0 ~ 7200)
+    int b = DI[mi * 14 - 6] * 3;
+    int n = DI[mi * 14 - 5];
+    int j = 0;
+    loop [j < n]{
+        if [DT[b + j * 3 + 1] == st]{ returnVal(wrap(DT[b + j * 3 + 3] + mk * DI[mi * 14 - 7])); }
+        j += 1;
+    }
+    returnVal(wrap(T + 30));
+}
+func string clock(float t){           // 12:04
+    int a = floor(wrap(t) / 60);
+    int m = a % 60;
+    string z = ":";
+    if [m < 10]{ z = ":0"; }
+    returnVal("" + (12 + floor(a / 60)) + z + m);
+}
+func choose(){ mi = L1[ln.route]; if [two == 2]{ mi = L2[ln.route]; } }
+func swap(){ two = 3 - two; choose(); }
+func int double(){ if [L1[ln.route] == L2[ln.route]]{ returnVal(0); } returnVal(1); }
+func string first(int w){             // 첫 역을 떠나는 때
+    int o = mi;
+    choose();
+    if [w == -1]{ mi += 14; }
+    mk = 0;
+    int st = ln.SQ[1];
+    if [w == -1]{ st = ln.SQ[ln.sn]; }
+    string s = clock(when(st));
+    returnVal(s);
+}
+func sync(){                          // 역에 새로 놓였을 때: 시계를 그 역의 출발 14 초 앞으로
+    int i = 1;
+    choose();
+    if [ln.way == -1]{ mi += 14; }
+    dep_ = when(ln.SQ[ln.at_]);
+    T = wrap(dep_ - ln.hold);
+    late = 0;
+    stuck = 0;
+    ct = 0;
+    loop [i <= 5]{ drop(i); i += 1; }
+}
+func int stay(int last){              // 역에 막 섰을 때: 떠날 때까지의 초 · 돌려주는 값 = 대피하면 그 분
+    dep_ = when(ln.SQ[ln.at_]);
+    float d = near(dep_ - T);
+    if [last == 1]{ returnVal(0); }
+    ln.wait(max(22, d));
+    if [d > 170]{ returnVal(max(4, min(7, round(d / 60)))); }
+    returnVal(0);
+}
+func tick(float dt){
+    float r = 1;
+    if [ln.hold > 0]{ late = near(T - dep_); } else{ if [late > 6]{ r = 0.88; late -= dt * 0.12; } }      // 늦으면 다른 열차도 조금 천천히: 차례가 바뀌지 않게
+    if [stuck == 1] and [ln.hold <= 0 or late > 6]{ r = 0; }
+    T += dt * r;
+    if [T >= 7200]{ T -= 7200; }
+}
+func drop(int j){
+    int i = 1;
+    loop [i <= sc[j]]{ oje.removeObj("xt" + j + "_" + i); i += 1; }
+    si[j] = 0;
+    sc[j] = 0;
+    sd[j] = 0;
+}
+func float place(int l, int k){       // 줄 l 의 k 번째 회차가 지금 있는 자리 (m) · 없으면 -1
+    int p = l * 14;
+    float u = wrap(T - DI[p - 2] - k * DI[p - 7]) / 2;
+    int q = floor(u);
+    if [q >= DI[p - 3] - 1]{ returnVal(-1); }
+    int a = DI[p - 4] + q + 1;
+    u -= q;
+    float m1 = DS[a];
+    float m2 = DS[a + 1];
+    float m0 = 2 * m1 - m2;
+    float m3 = 2 * m2 - m1;
+    if [q > 0]{ m0 = DS[a - 1]; }
+    if [q < DI[p - 3] - 2]{ m3 = DS[a + 2]; }
+    returnVal(m1 + 0.5 * u * (m2 - m0 + u * (2 * m0 - 5 * m1 + 4 * m2 - m3 + u * (3 * (m1 - m2) + m3 - m0))));
+}
+func float side(int gr, int g){       // 점 g 에서 등급마다의 좌우 자리
+    if [gr == 1]{ returnVal(ln.R[g * 4 + 4]); }
+    if [gr == 2]{ returnVal(ln.FA[g + 1]); }
+    returnVal(ln.PA[g + 1]);
+}
+func int alike(float m, int l){       // 길 위 m 에서 줄 l 과 내 열차가 같은 선로인지
+    int g = ln.cellb(floor(m / 10), DI[l * 14 - 11]);
+    if [g != ln.cell(floor(m / 10))]{ returnVal(0); }
+    if [abs(side(DI[l * 14 - 12], g) - side(ln.ex + 1, g)) < 3.1]{ returnVal(1); }
+    returnVal(0);
+}
+func scan(){                          // 가까운 열차를 자리에 올리고 · 앞뒤 열차와의 간격을 잼
+    int l = 1;
+    int k = 0;
+    int n = 0;
+    int j = 0;
+    int g = 0;
+    int c = ln.cell(floor(ln.s / 10)) * 4;
+    float px = ln.R[c + 1];
+    float pz = ln.R[c + 3];
+    float m = 0;
+    float a = 0;
+    float b = 0;
+    float ahead = 9999;
+    stuck = 0;
+    j = 1;
+    loop [j <= 5]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } } j += 1; }
+    loop [l <= 28]{
+        n = 7200 / DI[l * 14 - 7];
+        k = 0;
+        loop [k < n]{
+            m = -1;
+            if [l == mi and k == mk] or [DI[l * 14] == k % 3]{ m = -1; } else{ m = place(l, k); }
+            if [m >= 0]{
+                g = ln.cellb(floor(m / 10), DI[l * 14 - 11]) * 4;
+                a = ln.R[g + 1] - px;
+                b = ln.R[g + 3] - pz;
+                a = sqrt(a * a + b * b);
+                j = seat(l, k);
+                if [j > 0] and [a > 700]{ drop(j); }
+                if [j == 0] and [a < 620]{ take(l, k); }
+                if [DI[l * 14 - 1] == ln.way] and [a < 2600]{
+                    b = (m - ln.s) * ln.way;
+                    if [b > 0] and [alike(m, l) == 1] and [alike(ln.s, l) == 1]{ ahead = min(ahead, b - 60 - MN[DI[l * 14 - 10]] * MP[DI[l * 14 - 10]] / 2); }
+                    if [b < 0] and [b > 0 - 240] and [alike(m, l) == 1]{ stuck = 1; }
+                }
+            }
+            k += 1;
+        }
+        l += 1;
+    }
+    ln.signal(ahead);
+}
+func int seat(int l, int k){
+    int j = 1;
+    loop [j <= 5]{ if [si[j] == l] and [sk[j] == k]{ returnVal(j); } j += 1; }
+    returnVal(0);
+}
+func take(int l, int k){
+    int j = 1;
+    loop [j <= 5]{
+        if [si[j] == 0]{
+            si[j] = l;
+            sk[j] = k;
+            sm[j] = DI[l * 14 - 10];
+            if [sm[j] == 5] and [k % 3 == 1]{ sm[j] = 6; }      // ITX: 새마을과 마음이 번갈아
+            sc[j] = 0;
+            sd[j] = 0;
+            returnVal();
+        }
+        j += 1;
+    }
+}
+func show(float dt, int quiet){
+    int j = 1;
+    int i = 0;
+    int n = 0;
+    int w = 0;
+    int l = 0;
+    int most = 1;
+    float m = 0;
+    float f = 0;
+    float u = 0;
+    string id = "";
+    ct -= dt;
+    if [ct <= 0]{ ct = 0.25; scan(); }
+    loop [j <= 5]{
+        l = si[j];
+        if [l > 0]{
+            m = place(l, sk[j]);
+            if [m >= 0]{
+                n = MN[sm[j]];
+                if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); }
+                w = DI[l * 14 - 1];
+                i = 1;
+                loop [i <= sc[j]]{
+                    ln.rest_(m + w * ((n + 1) / 2 - i) * MP[sm[j]], w, DI[l * 14 - 12], DI[l * 14 - 11], MB[sm[j]]);
+                    id = "xt" + j + "_" + i;
+                    oje.setModelPos(id, [ln.x, ln.y, ln.z]);
+                    if [i == n]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    i += 1;
+                }
+                u = m + w * n * MP[sm[j]] / 2;                 // 그 열차의 머리가 내 열차 가운데를 지나는 때: 스치는 소리
+                f = 1;
+                if [(u - ln.s) * w > 0]{ f = -1; }
+                if [sd[j] != 0] and [sd[j] != f] and [quiet == 0]{ sou.setVol("trf", 150); sou.playSfx("trf", "pass", 0); }
+                sd[j] = f;
+            }
+        }
+        j += 1;
+    }
+}

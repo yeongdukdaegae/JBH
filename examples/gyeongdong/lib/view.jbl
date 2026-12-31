@@ -84,6 +84,7 @@ func plat(){                          // 역의 천장 등: 열차 둘레 40 m �
         o = 3.1;
         if [ln.left(k / 8) == 1]{ o = -3.1; }
         opx.setLight([ln.x - cos(ln.yaw) * o + sin(ln.yaw) * i * 9, ln.y + 4.1, ln.z + sin(ln.yaw) * o + cos(ln.yaw) * i * 9], 0.55, "#fff8ea");
+        opx.setLight([ln.x + cos(ln.yaw) * o * 1.35 + sin(ln.yaw) * i * 11, ln.y + 2.6, ln.z - sin(ln.yaw) * o * 1.35 + cos(ln.yaw) * i * 11], 0.42, "#f2f1ea");      // 선로 쪽: 벽에 되비친 빛 (빛이 되비치지 않아 반대쪽 옆면이 새까매지므로)
         i += 1;
     }
 }

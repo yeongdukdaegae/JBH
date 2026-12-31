@@ -5,26 +5,27 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); src = open(R
 a = src.index('def info(k, st, rev=0):'); fn = src[a:].replace('def info(k, st, rev=0):', 'def info(rt, d, k, st):').replace("SQ = ST[::-1] if rev else ST; NO = (lambda q: 130 - q) if rev else (lambda q: 101 + q);", "IX = ROUTE[rt][::-1] if d == 'b' else ROUTE[rt]; SQ = [ST[i] for i in IX]; n_ = len(SQ);").replace("'경동선'", "'경동선'").replace("f'G{NO(k)}'", "('G%d' % (101 + IX[k])) if IX[k] < 30 else 'O%d' % (IX[k] - 29)").replace('30 - 6', 'n_ - 6').replace('a + 6 < 30', 'a + 6 < n_').replace("'내리실 문은 왼쪽입니다'", "'내리실 문은 %s쪽입니다' % ('왼' if LEFT_(IX[k], rt) else '오른')").replace("'Doors on your left'", "'Doors on your ' + ('left' if LEFT_(IX[k], rt) else 'right')")
 fn = fn.replace('for j in range(a, a + 6):', 'for j in range(a, min(a + 6, n_)):').replace('X(a + 5)', 'X(min(a + 5, n_ - 1))')
 fn = re.sub(r"c\.save\(.*\)", "os.makedirs(f'{P}/info/{d}{rt + 1}', exist_ok=True); c.save(f'info/{d}{rt + 1}/{d}{rt + 1}_{IX[k] + 1}{st}.jpg')", fn)
-exec(src[:a] + "ST = ST + [('분당', 'Bundang', ''), ('율동공원', 'Yuldong Park', ''), ('신현', 'Sinhyeon', ''), ('능평', 'Neungpyeong', ''), ('오포', 'Opo', '')]\nROUTE = [list(range(0, 22)), list(range(11, 30)), list(range(0, 14)) + list(range(30, 35)), list(range(21, 28))]\n" + fn)
+fn = re.sub(r'\bGR\b', "(GR if rt not in (5, 6) else '#d4003b')", fn).replace("'#06230a'", "('#06230a' if rt not in (5, 6) else '#ffffff')").replace("'일반  Local'", "'급행  Express' if EXS[rt] else '일반  Local'")      # 신분당선 직결은 붉은 줄
+exec(src[:a] + "ST = ST + [('분당', 'Bundang', ''), ('율동공원', 'Yuldong Park', ''), ('신현', 'Sinhyeon', ''), ('능평', 'Neungpyeong', ''), ('오포', 'Opo', '')]\nROUTE = [list(range(0, 22)), list(range(21, 30)), list(range(11, 30)), [11, 12, 13] + list(range(30, 35)), [11, 12, 13] + list(range(30, 35)), list(range(11, 28)), list(range(11, 22)), list(range(5, 22))]\nEXS = [0, 0, 1, 0, 1, 1, 1, 0]\n" + fn)
 from importlib import util as _u; _s = _u.spec_from_file_location('voice6', R + '/tools/6_voice.py'); V6 = _u.module_from_spec(_s); _s.loader.exec_module(V6)
-ROUTE += [[i for i in q if i in V6.FASTS] for q in ROUTE]      # 5 ~ 8 = 급행
-LEFT_ = lambda i, rt: i not in V6.INNER or (rt > 3 and i in V6.PASS)
+RALL = [list(q) for q in ROUTE]; ROUTE[:] = [[i for i in q if i in V6.FASTS] if EXS[r] else q for r, q in enumerate(ROUTE)]      # 급행은 서는 역만 (화면) · 메뉴는 모두
+LEFT_ = lambda i, rt: i not in V6.INNER or (EXS[rt] and i in V6.PASS)
 KF = os.path.join(R, 'fonts', 'korail')
 if os.path.exists(KF + '.ttf'): F = lambda s, w='Bold': ImageFont.truetype(KF + ('_b.ttf' if w in ('Bold', 'ExtraBold', 'Black') else '.ttf'), int(s * Q))      # 코레일체
 def spots(n):                                           # 메뉴의 역 자리 — 한 줄 8 역 · ㄹ 자 (lib/menu.jbl 의 sx · sy 와 같음)
     return [((-455 + 130 * (k % 8)) * (1 if k // 8 % 2 == 0 else -1), 150 - 122 * (k // 8)) for k in range(n)]
 def menu(rt):
-    c = Cv(1200, 660, '#f6efdf'); n = len(ROUTE[rt]); X = lambda p: (600 + p[0], 330 - p[1]); c.r(12, 12, 1188, 648, '#f6efdf', 16, outline='#c9b48c', width=6); c.r(36, 74, 1164, 78, '#d9c8a4'); q = [X(p) for p in spots(n)]; path = [q[0]]
+    c = Cv(1200, 660, '#f6efdf'); n = len(RALL[rt]); X = lambda p: (600 + p[0], 330 - p[1]); c.r(12, 12, 1188, 648, '#f6efdf', 16, outline='#c9b48c', width=6); c.r(36, 74, 1164, 78, '#d9c8a4'); q = [X(p) for p in spots(n)]; path = [q[0]]
     for a, b in zip(q, q[1:]):
         if a[1] != b[1]: e = 1 if a[0] > 600 else -1; path += [(a[0] + e * 62 * __import__('math').sin(t / 12 * 3.14159), a[1] + (b[1] - a[1]) * (1 - __import__('math').cos(t / 12 * 3.14159)) / 2) for t in range(1, 12)]
         path.append(b)
-    for w, col in ((17, '#5f9a00'), (12, '#8fd400')): c.l(path, col, w)
-    if rt == 2: c.l([X(p) for p in spots(n)[13:]] if spots(n)[13][1] == spots(n)[-1][1] else path[path.index(q[13]):], '#e07a10', 12)
+    for w, col in ((17, '#8a0f2e'), (12, '#d4003b')) if rt in (5, 6) else ((17, '#5f9a00'), (12, '#8fd400')): c.l(path, col, w)
+    if rt in (3, 4): c.l(q[2:], '#e07a10', 12)
     c.i.resize((2400, 1320), Image.LANCZOS).save(f'{P}/menu{rt + 1}.png')
 if __name__ == '__main__':
     jobs = [(r, d, k, s) for r in range(8) for d in 'ab' for k in range(len(ROUTE[r])) for s in 'na']
     with ProcessPoolExecutor(3) as ex: list(ex.map(info, *zip(*jobs), chunksize=8))
-    [menu(r) for r in range(4)]
+    [menu(r) for r in range(8)]
     for f, col, bd, r in (('on', '#d8322a', '#7a1510', 13), ('off', '#f6efdf', '#8a7a60', 9), ('end', '#ffffff', '#2f4a10', 15), ('no', '#cfc4ac', '#b3a688', 5), ('here', '#ffd23c', '#7a5a10', 15)): i = Image.new('RGBA', (136, 136), (0, 0, 0, 0)); d = ImageDraw.Draw(i); d.ellipse((68 - r * 4, 68 - r * 4, 68 + r * 4, 68 + r * 4), fill=col, outline=bd, width=14); i.resize((68, 68), Image.LANCZOS).save(f'{P}/dot_{f}.png')
     for f, w, a in (('btn', 380, '#e6d5ae'), ('go', 460, '#4f7d12')): i = Image.new('RGBA', (w, 104), (0, 0, 0, 0)); ImageDraw.Draw(i).rounded_rectangle((3, 3, w - 4, 100), 22, fill=a, outline='#8a744a' if f == 'btn' else '#2f4a10', width=5); i.save(f'{P}/{f}.png')
     print('안내 화면', len(jobs))
