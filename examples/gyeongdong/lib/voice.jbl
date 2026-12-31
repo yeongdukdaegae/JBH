@@ -8,9 +8,10 @@ list que = [];
 float wait = 0;
 int vol = 255;
 var compound call VJ;                 // 방송마다의 길이 (초)
-func near(int in){                     // 1 객실 안: 방송을 가장 크게 · 0 그 밖의 시점: 절반
+func near(int in){                     // 1 객실 안: 방송을 가장 크게 · 0 그 밖의 시점: 절반 · 2 승강장에서 열차가 멀리 있음: 들리지 않음
     int w = 94;
     if [in == 1]{ w = 255; }
+    if [in == 2]{ w = 0; }
     if [w == vol]{ returnVal(); }
     vol = w;
     sou.setVol("ann", vol);

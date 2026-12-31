@@ -4,7 +4,7 @@ Use optix call opx;
 Use jook call jook;
 Use Terra call tra;
 Use line call ln;
-// 빛 · 시점: 1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변
+// 빛 · 시점: 1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · 6 승강장
 int see = 1;
 float under = -1;                     // 1 = 지하의 어둠을 넣었음
 float t = 0;
@@ -12,6 +12,15 @@ float fx = 0;
 float fy = 0;
 float fz = 0;
 float fm = -99999;
+// 6 승강장: 서 있을 때는 그 역, 달릴 때는 다음에 설 역의 승강장에서 내 열차를 기다림
+int st = 0;                           // 서서 기다리는 역 (계통의 몇 번째 · 0 = 아직 안 정함)
+float sm = 0;                         // 그 역 (길 위 m)
+float sx = 0;                         // 선로 가운데의 자리 · 방위 (열차가 선 뒤에는 그대로 둠)
+float sy = 0;
+float sz = 0;
+float sw = 0;
+float su = 3.7;                       // 승강장 쪽 (+ 오른쪽)
+float sf = 0;                         // 보는 곳 (선로를 따라 앞 m)
 func sky(){
     oje.setModel([0, 0, 0], [1, 1, 1], "dk-1", "models/dark.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "dk1", "models/dark.glb");
@@ -33,7 +42,7 @@ func sun_(int u){
     deep = u;
     if [u == 1]{ tra.setSun(152, 1.2, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 1.2, 1.4, ""); oje.setAmbient(0.46); }
 }
-func shade(int q, int u){             // 굴의 먼 끝: 선로 모델이 끝나는 곳에 어두운 판을 세워 하늘이 비치지 않게 (그 사이에 바깥이 있으면 치움)
+func shade(int q, int u, float m){             // 굴의 먼 끝: 선로 모델이 끝나는 곳에 어두운 판을 세워 하늘이 비치지 않게 (그 사이에 바깥이 있으면 치움)
     int w = -1;
     int i = 0;
     int k = 0;
@@ -42,7 +51,7 @@ func shade(int q, int u){             // 굴의 먼 끝: 선로 모델이 끝나
         i = 0;
         loop [i <= 27] and [k == 1]{ if [ln.kind(q + i * w) < 2]{ k = 0; } i += 3; }
         if [k == 1]{
-            ln.at(max(0, ln.s + w * 262));         // 운전실 · 후부 창에서 190 m 앞 (그보다 멀면 하늘빛으로 흐려짐)
+            ln.at(max(0, m + w * 262));         // 운전실 · 후부 창에서 190 m 앞 (그보다 멀면 하늘빛으로 흐려짐)
             oje.setModelPos("dk" + w, [ln.x, ln.y, ln.z]);
             oje.setRotation("dk" + w, [0, ln.yaw, 0]);
             oje.enableObj("dk" + w);
@@ -50,17 +59,42 @@ func shade(int q, int u){             // 굴의 먼 끝: 선로 모델이 끝나
         w += 2;
     }
 }
-func light(){                         // 지금 자리에 맞는 빛
-    int q = floor(ln.s / 10);
+func light(float m){                  // 길 위 m 에 맞는 빛
+    int q = floor(m / 10);
     int u = 0;
     int i = -70;
     if [ln.kind(q - ln.way * 6) > 1] and [ln.kind(q + ln.way * 7) > 1]{ u = 1; }
     mood(u);
-    shade(q, u);
+    shade(q, u, m);
     loop [i <= 70] and [u == 1]{ if [ln.kind(q + i) != 2]{ u = 0; } i += 7; }
     sun_(u);
 }
-func look(int k){ see = k; fm = -99999; }
+func look(int k){ see = k; fm = -99999; st = 0; }
+func float spot(){ if [see == 6] and [st > 0]{ returnVal(sm); } if [see == 5]{ returnVal(fm); } returnVal(ln.s); }      // 보는 이가 있는 자리 (길 위 m)
+func float span(){                    // 승강장에 선 사람에서 내 열차까지의 거리 (옆에 있으면 0)
+    returnVal(max(0, abs(ln.s - sm) - 60));
+}
+func int following(){ if [see == 6] and [st == ln.at_] and [ln.hold <= 4] and [ln.next != st]{ returnVal(ln.sq(ln.next)); } returnVal(-1); }      // 곧 옮겨 갈 역 (미리 불러 둠)
+func stand(){                         // 어느 역에서 기다릴지
+    int o = st;
+    float a = 150;
+    if [see != 6]{ returnVal(); }
+    if [under == 0]{ a = 330; }
+    if [st == 0]{ st = ln.next; if [ln.hold > 0] or [ln.over == 1]{ st = ln.at_; } }
+    if [st == ln.at_] and [ln.hold <= 0] and [ln.over == 0] and [(ln.s - sm) * ln.way - 60 > a]{ st = ln.next; }      // 열차가 떠나 보이지 않으면 다음 역으로
+    if [st != ln.at_] and [st != ln.next]{ st = ln.next; }
+    sm = ln.sq(st) * 10;
+    if [st != o] or [st != ln.at_]{   // 오는 동안: 급행이 다른 승강장에 서게 되면 따라 옮김
+        ln.at(sm);
+        sx = ln.x;
+        sy = ln.y;
+        sz = ln.z;
+        sw = ln.yaw;
+        su = 3.7;
+        if [ln.left(ln.SQ[st]) == 1]{ su = -3.7; }
+        if [st != o]{ sf = -12; }
+    }
+}
 func lamps(int n){                    // 객실 천장 등
     int i = 0;
     float f = 0;
@@ -94,12 +128,35 @@ func aim(float u, float h, float f, float u2, float h2, float f2){           // 
     float k = tan(ln.pitch);
     oje.setCamera([ln.x - c * u + a * f, ln.y + h + k * f, ln.z + a * u + c * f], [ln.x - c * u2 + a * f2, ln.y + h2 + k * f2, ln.z + a * u2 + c * f2]);
 }
+func waiting(float dt){               // 승강장에 선 눈높이 (바닥에서 1.6 m) — 들어오는 쪽을 보다가 열차를 눈으로 좇음
+    float h = (ln.s - sm) * ln.way + 67.6;                                   // 열차 머리 · 꼬리가 나보다 얼마나 앞인지
+    float e = h - 120;
+    float a = sin(sw);
+    float c = cos(sw);
+    float f = 0.9;
+    int i = -2;
+    if [h < 0.9]{ f = max(-12, h); }
+    if [e > 0.9]{ f = min(12, e); }
+    sf += (f - sf) * min(1, dt * 1.8);
+    float x = sx - a * 7.6;
+    float z = sz - c * 7.6;
+    oje.setFov(64);
+    oje.setCamera([x - c * su, sy + 2.73, z + a * su], [x + a * sf, sy + 2.25, z + c * sf]);
+    if [under == 0]{ returnVal(); }
+    f = 3.1;
+    if [su < 0]{ f = -3.1; }
+    loop [i <= 2]{                    // 천장 등 · 벽에 되비친 빛
+        opx.setLight([x - c * f + a * i * 9, sy + 4.1, z + a * f + c * i * 9], 0.55, "#fff8ea");
+        opx.setLight([x + c * f * 1.35 + a * i * 11, sy + 2.6, z - a * f * 1.35 + c * i * 11], 0.42, "#f2f1ea");
+        i += 1;
+    }
+}
 func eye(float dt){
     float q = min(1, ln.v / 90);
     t += dt;
     float a = (sin(t * 190) + 0.6 * sin(t * 121)) * 0.007 * q;
     float b = sin(t * 610) * 0.002 * q + sin(t * 97) * 0.004 * q;
-    light();
+    if [see == 6]{ light(sm); } else{ light(ln.s); }
     opx.clearLights();
 
     if [see == 1]{ ln.car(6); oje.setFov(62 + ln.v * 0.07); aim(a, 2.72 + b, -9.55, 0, 2.35, -20); }
@@ -107,8 +164,9 @@ func eye(float dt){
     if [see == 3]{ lamps(3); ln.car(3); oje.setFov(54); aim(-1.14 + a, 2.38 + b, -0.45, 1.5, 2.3, 0.4); }        // 긴 의자에 앉은 눈높이 (바닥에서 1.25 m) — 건너편 창을 봄
     if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
     if [see == 5]{ lamps(3); side(); }
-    if [under == 1] and [see > 2]{ plat(); }
-    if [see < 3] or [see == 5]{
+    if [see == 6]{ if [span() < 60]{ lamps(4); } waiting(dt); }
+    if [under == 1] and [see > 2] and [see < 6]{ plat(); }
+    if [see < 3] or [see > 4]{
         ln.car(1);
         opx.setLight([ln.x + sin(ln.yaw) * 17, ln.y + 2.2, ln.z + cos(ln.yaw) * 17], 0.8, "#fff3d8");
         opx.setLight([ln.x + sin(ln.yaw) * 36, ln.y + 2.2, ln.z + cos(ln.yaw) * 36], 0.7, "#fff3d8");

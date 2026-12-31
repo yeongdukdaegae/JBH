@@ -28,6 +28,7 @@ int phase = 0;                        // 0 역 · 1 출발해 다음 역 안내�
 int warned = 0;                       // 문 닫힘 주의를 울림
 int adk = 1;
 float adt = 0;
+int lq = 0;                           // 지난 프레임에 둘레를 놓은 자리
 int dk = 0;                           // 문을 여는 역 (전체 번호)
 func string tag(){ if [ln.way == 1]{ returnVal("a" + ln.route); } returnVal("b" + ln.route); }
 func string fx(){ if [ln.ex == 1] and [ln.dv == ln.SQ[ln.next]]{ if [ln.next == ln.last()]{ returnVal(""); } returnVal("x"); } if [ln.ex == 1]{ returnVal("f"); } returnVal(""); }
@@ -61,7 +62,7 @@ func menu(){
 func keys(){
     int i = 1;
     int any = 0;
-    loop [i < 6]{ if [jaw.isKeyInput("" + i)] and [vw.see != i]{ vw.look(i); } i += 1; }
+    loop [i < 7]{ if [jaw.isKeyInput("" + i)] and [vw.see != i]{ vw.look(i); } i += 1; }
     if [jaw.isKeyInput("n")]{ any = 1; if [press == 0] and [ln.at_ != ln.last()]{ hop(ln.way); settle(); } }
     if [jaw.isKeyInput("p")]{ any = 1; if [press == 0] and [ln.at_ - ln.way >= 1] and [ln.at_ - ln.way <= ln.sn]{ hop(0 - ln.way); settle(); } }
     if [jaw.isKeyInput("up")]{ any = 1; if [press == 0]{ fast = min(16, fast * 2); } }
@@ -92,7 +93,7 @@ func label(){
         if [ln.hold > 100]{ a = a + " (먼저 보내는 열차를 기다림)"; }
     }
     obj.info.Text = dy.clock(dy.T) + "  ·  " + ln.RK[ln.route] + "  ·  " + ln.sname(ln.at_) + "  ·  " + a + "  ·  " + round(ln.v) + " km/h  ·  해발 " + round(ln.y - 20) + " m  ·  ×" + fast;
-    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N P 다음 앞 역 · T 시간표 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
+    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · 6 승강장 · N P 다음 앞 역 · T 시간표 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 func guide(float dt){                 // 안내방송 · 안내 화면 · 문 닫힘 주의
     int k = ln.SQ[ln.next];
@@ -131,6 +132,7 @@ func doors(float dt){
         float g = 0.9;
         if [vw.see == 2]{ g = 0.45; }
         if [vw.see == 5]{ g = 0.7; }
+        if [vw.see == 6]{ g = 0.8; if [vw.span() > 30]{ g = 0; } }
         vo.leaf(want, g);
     }
     d += max(0 - dt * 0.42, min(dt * 0.42, want - d));
@@ -184,15 +186,20 @@ run{
             guide(dt);
             keys();
             es.joint(ln.jointed());
-            if [vw.see == 1] or [vw.see == 3] or [vw.see == 4]{ vo.near(1); es.near(1 - vo.talk() * 0.45); } else{ vo.near(0); es.near(1 - floor(vw.see / 5) * 0.2); }      // 객실 (후부 창 · 창가 · 객실): 방송을 크게, 그동안 주행음은 낮춤
+            if [vw.see == 1] or [vw.see == 3] or [vw.see == 4]{ vo.near(1); es.near(1 - vo.talk() * 0.45); } else{ vo.near(0); if [vw.see == 6]{ if [vw.span() > 25]{ vo.near(2); } es.near(0.8 * max(0, 1 - vw.span() / 260)); } else{ es.near(1 - floor(vw.see / 5) * 0.2); } }      // 객실 (후부 창 · 창가 · 객실): 방송을 크게, 그동안 주행음은 낮춤
             es.outside(1 - floor(vw.under + 0.5));
             es.run_(ln.notch, ln.v, dt);
             if [fast < 3]{ es.rail(ln.s * ln.way + 100000, ln.v); }
             vo.run_(dt);
-            dy.hear(vw.see, d, vw.fm);
+            if [vw.see == 6]{ dy.hear(5, d, vw.spot()); } else{ dy.hear(vw.see, d, vw.fm); }
         }
-        tk.pump(floor(ln.s / 10), 40, 40, 1);
-        gr.pump(floor(ln.s / 10), 1);
+        vw.stand();
+        if [vw.see == 6]{ i = floor(vw.spot() / 10); dy.from(vw.spot()); tk.keep(vw.following()); } else{ i = floor(ln.s / 10); dy.from(-1); tk.keep(-1); }
+        m = 1;
+        if [abs(i - lq) > 30]{ m = 100000; }             // 보는 곳이 다른 역으로 옮겨짐: 한 번에 놓음
+        lq = i;
+        tk.pump(i, 40, 40, m);
+        gr.pump(i, m);
         m = 1;
         if [me.on == 0] and [fast < 5]{ m = 0; }
         dy.show(dt, m);

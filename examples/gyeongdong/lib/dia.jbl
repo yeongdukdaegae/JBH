@@ -26,25 +26,25 @@ int mk = 0;
 float late = 0;
 int stuck = 0;
 float dep_ = 0;                       // 지금 선 역의 출발 때
-// 보이는 열차 일곱 자리
-list si = [0, 0, 0, 0, 0, 0, 0];            // 줄 (0 = 빔)
-list sk = [0, 0, 0, 0, 0, 0, 0];            // 회차
-list sm = [0, 0, 0, 0, 0, 0, 0];            // 모델
-list sc = [0, 0, 0, 0, 0, 0, 0];            // 놓인 차 수
-list sd = [0, 0, 0, 0, 0, 0, 0];            // 내 앞 1 · 뒤 -1 (지나친 때를 앎)
+// 보이는 열차 아홉 자리
+list si = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 줄 (0 = 빔)
+list sk = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 회차
+list sm = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 모델
+list sc = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 놓인 차 수
+list sd = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 내 앞 1 · 뒤 -1 (지나친 때를 앎)
 list MN = [6, 6, 8, 6, 6, 6, 16];     // 7 = KTX 8 + 8 량 · 모델마다 차 수 · 차 간격 · 대차까지
 list MP = [20, 20, 24.9, 23.6, 23.6, 23.6, 24.9];
 list MB = [6.9, 6.9, 8.7, 8.2, 8.2, 8.2, 8.7];
 list ME = ["lo_tc", "lo_m", "lo_m", "lo_t", "lo_m", "lo_tb"];
 float ct = 0;
 // 역에 선 다른 열차의 문
-list sq = [0, 0, 0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달리는 중)
-list sy = [0, 0, 0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
-list sl = [0, 0, 0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
-list ss = [0, 0, 0, 0, 0, 0, 0];            // 그 역
-list sg = [0, 0, 0, 0, 0, 0, 0];            // 앞 프레임에 그 열차 머리까지의 거리
-list sx = [0, 0, 0, 0, 0, 0, 0];            // 급행이 완행 승강장에 설 역 (0 = 제 승강장)
-list sv = [0, 0, 0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
+list sq = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달리는 중)
+list sy = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
+list sl = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
+list ss = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 그 역
+list sg = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 앞 프레임에 그 열차 머리까지의 거리
+list sx = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 급행이 완행 승강장에 설 역 (0 = 제 승강장)
+list sv = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
 float ear = 0.3;                      // 다른 열차의 문소리가 들리는 정도 (보는 자리에 따라)
 func int kind_(int l, int k){ returnVal(DI[l * 14 - 10]); }          // 줄 l 의 모델
 func float half(int l, int k){ int m = kind_(l, k); returnVal(MN[m] * MP[m] / 2); }
@@ -70,7 +70,7 @@ func load(){
     i = 1;
     jaw.loadJson("data/bore.json", "BO");
     sou.setSpeaker("trf");
-    loop [i <= 7]{ sou.setSpeaker("td" + i); i += 1; }
+    loop [i <= 9]{ sou.setSpeaker("td" + i); i += 1; }
     i = 1;
     mag.importFolder("sfx/pass");
     loop [i <= 6]{                    // 미리 한 번 불러 두어 나타날 때 끊기지 않게
@@ -258,7 +258,7 @@ func giveway(){                       // 완행 승강장에 든 급행이 먼�
     if [ln.hold <= 0]{ held = 0; returnVal(); }
     if [ln.hold > 12] or [ln.over == 1] or [held > 90]{ cross = 0; returnVal(); }
     if [cross == 1]{ cross = 0; held += 13 - ln.hold; ln.wait(13); returnVal(); }
-    loop [j <= 7]{
+    loop [j <= 9]{
         if [si[j] > 0] and [sx[j] > 0] and [sx[j] == ln.SQ[ln.at_]]{
             r = DI[si[j] * 14 - 6] + 1;
             loop [DT[r * 3 - 2] != sx[j]]{ r += 1; }
@@ -286,12 +286,17 @@ func float gate(int j){                                // 문이 열린 정도 0
     float n = DT[sq[j] * 3] - DT[sq[j] * 3 - 1];
     returnVal(max(0, min(1, min((a - 2.2) * 0.42, (n - 3.2 - a) * 0.42))));
 }
+float ears = 0;                       // 다른 열차의 문소리를 듣는 자리
+float seen = -1;                      // 승강장에서 기다리는 이의 자리 (-1 = 열차에 있음)
+func from(float m){ seen = m; }
 float post = 0;                       // 듣는 자리 (길 위 m): 후부 창 · 운전실은 열차의 끝 · 선로변은 서 있는 곳
 func hear(int see, float d, float spot){               // 5 승강장 · 2 운전실 · 그 밖은 객실 (내 문이 열리면 더 잘 들림)
     post = ln.s;
     if [see == 1]{ post = ln.s - 62 * ln.way; }
     if [see == 2]{ post = ln.s + 62 * ln.way; }
     if [see == 5]{ post = spot; }
+    ears = ln.s;
+    if [see == 5]{ ears = spot; }
     ear = 0.16 + 0.34 * d;
     if [see == 2]{ ear = 0.2; }
     if [see == 5]{ ear = 0.75; }
@@ -303,9 +308,10 @@ func leafsound(int j, float m, int quiet){             // 문이 움직이기 �
     if [sv[j] == 0] and [a >= 2.2]{ sv[j] = 1; if [a < 3.4]{ f = "open"; } }
     if [sv[j] == 1] and [a >= n - 5.58]{ sv[j] = 2; if [a < n - 4.4]{ f = "close"; } }
     if [f == ""] or [quiet == 1]{ returnVal(); }
-    float g = max(0, abs(m - ln.s) - 60);              // 열차 길이 안이면 바로 옆
+    float g = max(0, abs(m - ears) - 60);              // 열차 길이 안이면 바로 옆
     if [g > 220]{ returnVal(); }
-    g = ear / (1 + g / 30) / (1 + ln.v / 8);           // 멀수록 · 내가 빨리 달릴수록 작게
+    if [seen < 0]{ g = (1 + g / 30) * (1 + ln.v / 8); } else{ g = 1 + g / 30; }
+    g = ear / g;           // 멀수록 · 내가 빨리 달릴수록 작게
     if [DI[si[j] * 14 - 1] != ln.way]{ g = g * 0.7; }  // 건너편 선로
     sou.setVol("td" + j, floor(255 * g));
     if [sm[j] < 3]{ sou.playSfx("td" + j, "d" + f, 0); } else{ sou.playSfx("td" + j, "k" + f, 0); }
@@ -373,7 +379,7 @@ func sync(){                          // 역에 새로 놓였을 때: 시계를 
     late = 0;
     stuck = 0;
     ct = 0;
-    loop [i <= 7]{ drop(i); i += 1; }
+    loop [i <= 9]{ drop(i); i += 1; }
 }
 func int stay(int last){              // 역에 막 섰을 때: 떠날 때까지의 초 · 돌려주는 값 = 대피하면 그 분
     dep_ = when(ln.SQ[ln.at_]);
@@ -477,6 +483,10 @@ func scan(){                          // 가까운 열차를 자리에 올리고
     int c = ln.cell(floor(ln.s / 10)) * 4;
     float px = ln.R[c + 1];
     float pz = ln.R[c + 3];
+    int e = ln.cell(floor(max(0, seen) / 10)) * 4;
+    float ex = ln.R[e + 1];
+    float ez = ln.R[e + 3];
+    float w = 0;
     float m = 0;
     float a = 0;
     float b = 0;
@@ -487,7 +497,7 @@ func scan(){                          // 가까운 열차를 자리에 올리고
     turnout();
     giveway();
     j = 1;
-    loop [j <= 7]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } else{ halts(j); } } j += 1; }
+    loop [j <= 9]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } else{ halts(j); } } j += 1; }
     n = 1;
     loop [n <= AC.length]{
         l = AC[n];
@@ -498,9 +508,11 @@ func scan(){                          // 가까운 열차를 자리에 올리고
             a = ln.R[g + 1] - px;
             b = ln.R[g + 3] - pz;
             a = sqrt(a * a + b * b);
+            w = a;                    // 내 열차나 승강장의 나에게 가까우면 보임
+            if [seen >= 0]{ w = min(a, sqrt((ln.R[g + 1] - ex) * (ln.R[g + 1] - ex) + (ln.R[g + 3] - ez) * (ln.R[g + 3] - ez))); }
             j = seat(l, k);
-            if [j > 0] and [a > 600 + half(l, k)]{ drop(j); }
-            if [j == 0] and [a < 520 + half(l, k)]{             // 내 열차와 겹친 자리에서는 나타나지 않음 (빌 때까지 기다림)
+            if [j > 0] and [w > 600 + half(l, k)]{ drop(j); }
+            if [j == 0] and [w < 520 + half(l, k)]{             // 내 열차와 겹친 자리에서는 나타나지 않음 (빌 때까지 기다림)
                 if [DI[l * 14 - 1] == ln.way] and [abs(m - ln.s) < 70 + half(l, k)] and [alike(m, l, 0) == 1] and [alike(ln.s, l, 0) == 1]{ j = 0; } else{ take(l, k); }
             }
             if [DI[l * 14 - 1] == ln.way] and [a < 2600]{
@@ -518,12 +530,12 @@ func scan(){                          // 가까운 열차를 자리에 올리고
 }
 func int seat(int l, int k){
     int j = 1;
-    loop [j <= 7]{ if [si[j] == l] and [sk[j] == k]{ returnVal(j); } j += 1; }
+    loop [j <= 9]{ if [si[j] == l] and [sk[j] == k]{ returnVal(j); } j += 1; }
     returnVal(0);
 }
 func take(int l, int k){
     int j = 1;
-    loop [j <= 7]{
+    loop [j <= 9]{
         if [si[j] == 0]{
             si[j] = l;
             sk[j] = k;
@@ -551,7 +563,7 @@ func show(float dt, int quiet){
     string id = "";
     ct -= dt;
     if [ct <= 0]{ ct = 0.25; scan(); }
-    loop [j <= 7]{
+    loop [j <= 9]{
         l = si[j];
         if [l > 0]{
             m = place(l, sk[j]);
