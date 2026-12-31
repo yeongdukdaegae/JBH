@@ -4,23 +4,25 @@ models/pp_색_표정.glb · pc_차_단계.glb · tp_역.glb · images/people.png
 import os, sys, json, numpy as np; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from glb import Mesh; from PIL import Image, ImageDraw, ImageFont
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); I = '../images/'; rng = np.random.default_rng(12)
 # ── 이용객 ──
-RJ = R + '/build/ridership.json'
-if len(sys.argv) > 1: s = open(sys.argv[1], encoding='utf8').read(); D = json.JSONDecoder(); json.dump({n: D.raw_decode(s[s.index('const ' + n + ' = ') + len('const ' + n + ' = '):])[0] for n in ('stations', 'connections', 'sections')}, open(RJ, 'w'), ensure_ascii=False)
-J = json.load(open(RJ)); S, C, Q = J['stations'], {c['name']: c for c in J['connections']}, J['sections']; NM = len(S)
-CR, BD, AL = [], [], []                                # [역 35][하행 · 상행][5 ~ 24 시]: 그 역을 떠날 때의 혼잡도 (%) · 열차 하나에 타는 · 내리는 사람
-z = lambda v: [x or 0 for x in v]
-for i in range(NM):
-    for k, d in enumerate(('down', 'up')):
-        o, b = (i, i - 1) if k == 0 else (i - 1, i); sec = Q[o][d] if 0 <= o < NM - 1 else None; near = sec or Q[b][d]; tr = [max(t, 1) for t in z(near['trains'])]
-        CR += z(sec['crowd']) if sec else [0] * 20; BD += [round(v / t, 1) for v, t in zip(z(S[i][d]['board']), tr)]; AL += [round(v / t, 1) for v, t in zip(z(S[i][d]['alight']), tr)]
-op = C['오포지선']; NB = 5                                # 지선 다섯 역은 한데 묶인 자료뿐이라 고르게 나눔 · 열차는 한 시간 4 ~ 7 편
-tb = [2, 4, 7, 7, 5, 4, 4, 4, 4, 4, 4, 5, 7, 7, 5, 4, 4, 3, 2, 1]
-for i in range(NB):
-    for d in ('down', 'up'):
-        b, a = op[d]['board'], op[d]['alight']; fr = (NB - 1 - i) / NB if d == 'down' else (NB - i) / NB; ld = a if d == 'down' else b
-        CR += [round(v * fr / t / 9.6) for v, t in zip(ld, tb)]; BD += [round(v / NB / t, 1) for v, t in zip(b, tb)]; AL += [round(v / NB / t, 1) for v, t in zip(a, tb)]
-json.dump({'crowd': CR, 'board': BD, 'alight': AL}, open(R + '/data/people.json', 'w'))
-[json.dump(v, open(f'{R}/data/{n}.json', 'w')) for n, v in (('p_crowd', CR), ('p_board', BD), ('p_alight', AL))]; os.remove(R + '/data/people.json')
+def data():
+    RJ = R + '/build/ridership.json'
+    if len(sys.argv) > 1: s = open(sys.argv[1], encoding='utf8').read(); D = json.JSONDecoder(); json.dump({n: D.raw_decode(s[s.index('const ' + n + ' = ') + len('const ' + n + ' = '):])[0] for n in ('stations', 'connections', 'sections')}, open(RJ, 'w'), ensure_ascii=False)
+    J = json.load(open(RJ)); S, C, Q = J['stations'], {c['name']: c for c in J['connections']}, J['sections']; NM = len(S)
+    CR, BD, AL = [], [], []                                # [역 35][하행 · 상행][5 ~ 24 시]: 그 역을 떠날 때의 혼잡도 (%) · 열차 하나에 타는 · 내리는 사람
+    z = lambda v: [x or 0 for x in v]
+    for i in range(NM):
+        for k, d in enumerate(('down', 'up')):
+            o, b = (i, i - 1) if k == 0 else (i - 1, i); sec = Q[o][d] if 0 <= o < NM - 1 else None; near = sec or Q[b][d]; tr = [max(t, 1) for t in z(near['trains'])]
+            CR += z(sec['crowd']) if sec else [0] * 20; BD += [round(v / t, 1) for v, t in zip(z(S[i][d]['board']), tr)]; AL += [round(v / t, 1) for v, t in zip(z(S[i][d]['alight']), tr)]
+    op = C['오포지선']; NB = 5                                # 지선 다섯 역은 한데 묶인 자료뿐이라 고르게 나눔 · 열차는 한 시간 4 ~ 7 편
+    tb = [2, 4, 7, 7, 5, 4, 4, 4, 4, 4, 4, 5, 7, 7, 5, 4, 4, 3, 2, 1]
+    for i in range(NB):
+        for d in ('down', 'up'):
+            b, a = op[d]['board'], op[d]['alight']; fr = (NB - 1 - i) / NB if d == 'down' else (NB - i) / NB; ld = a if d == 'down' else b
+            CR += [round(v * fr / t / 9.6) for v, t in zip(ld, tb)]; BD += [round(v / NB / t, 1) for v, t in zip(b, tb)]; AL += [round(v / NB / t, 1) for v, t in zip(a, tb)]
+    json.dump({'crowd': CR, 'board': BD, 'alight': AL}, open(R + '/data/people.json', 'w'))
+    print('혼잡 최대', max(CR), '승차 최대', max(BD), '하차 최대', max(AL)); [json.dump(v, open(f'{R}/data/{n}.json', 'w')) for n, v in (('p_crowd', CR), ('p_board', BD), ('p_alight', AL))]; os.remove(R + '/data/people.json')
+if __name__ == '__main__': data()
 # ── 그림: 옷 8 × 표정 5 칸 (한 칸 = 몸을 둘러 편 그림 256 × 384 · 가운데가 앞) ──
 NC, NF, CW, CH = 8, 5, 256, 384; CL = [((74, 98, 138), (44, 48, 60)), ((176, 82, 70), (58, 62, 72)), ((92, 130, 98), (70, 62, 54)), ((214, 208, 194), (52, 66, 92)), ((58, 62, 70), (38, 40, 46)), ((216, 168, 78), (74, 82, 98)), ((146, 120, 164), (50, 50, 58)), ((120, 168, 184), (188, 180, 164))]
 HR = [(38, 32, 30), (52, 38, 30), (28, 28, 32), (92, 62, 42), (168, 166, 162), (40, 32, 28), (66, 44, 34), (30, 30, 34)]; SK = [(240, 206, 174), (232, 192, 156), (246, 216, 188), (224, 182, 146)]
@@ -67,13 +69,14 @@ def person(m, c, f, o=(0, 0, 0), yaw=0., h=1.62, lo=False, sit=False, kh=1.):
                     if np.linalg.norm(np.cross(tri[1] - tri[0], tri[2] - tri[0])) < 1e-6: continue
                     for q in tri: V.append(P_(*(c0 + q * rh))); N.append(np.array([q[0] * cy + q[2] * sy, q[1], -q[0] * sy + q[2] * cy])); T.append(uv)
     m.tri('p', V, N, uv=np.array(T))
+CNT_, MOOD_ = [9, 24, 46, 78, 116, 156], [(0, 0, 1), (0, 1, 1), (1, 1, 2), (2, 2, 3), (3, 3, 2, 4), (4, 4, 3)]      # 단계마다의 사람 수 · 표정
 def new(): m = Mesh(); m.mat_('p', '#ffffff', 0, .75, I + 'people.png', glow=.34); return m
 if __name__ == '__main__':
     T = []
     for c in range(NC):
         for f in range(NF): m = new(); person(m, c, f, h=1.5 + .035 * c); T.append(m.save(f'{R}/models/pp_{c}_{f}.glb'))
     # 객실: 단계 1 ~ 6 (빈자리 많음 … 빈틈 없음) — 자리는 전동차 모델 (emu.py) 의 문 · 의자에 맞춤
-    FL, DC, DW, HB, PZ = 1.15, (-7.305, -2.435, 2.435, 7.305), .65, 9.75, 8.2; CNT = [9, 24, 46, 78, 116, 156]; MOOD = [(0, 0, 1), (0, 1, 1), (1, 1, 2), (2, 2, 3), (3, 3, 2, 4), (4, 4, 3)]; tot = []
+    FL, DC, DW, HB, PZ = 1.15, (-7.305, -2.435, 2.435, 7.305), .65, 9.75, 8.2; CNT, MOOD = CNT_, MOOD_; tot = []
     for k in ('tc', 'm', 'see'):
         r = np.random.default_rng(77); top = 7.1 if k == 'tc' else 9.2; seats = [(s * 1.17, zz) for s in (-1, 1) for a, b in [(p + DW + .3, q - DW - .3) for p, q in zip(DC, DC[1:])] for zz in np.linspace(a + .1, b - .1, 7)]
         no = lambda x, zz: k == 'see' and ((x > -.42 and -1.75 < zz < .75) or np.hypot(x, zz + 4.6) < 1.0 or (abs(x) < .42 and -4.6 < zz < -2.2))      # 창가 · 객실 시점의 눈앞은 비움
@@ -112,4 +115,4 @@ if __name__ == '__main__':
         if t == 'r': hut(m, -x, (-1, 1))
         if t == 'n': [gate(m, (e * x, -69.97), (0, 1), 4.6) for e in (-1, 1)]
         m.save(f'{R}/models/tp_{st}.glb')
-    print('사람', T[0], '객실', tot, '혼잡 최대', max(CR), '승차 최대', max(BD), '하차 최대', max(AL))
+    print('사람', T[0], '객실', tot)

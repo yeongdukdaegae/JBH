@@ -5,6 +5,7 @@ Use soundMaster call sou;
 Use Magellan call mag;
 Use line call ln;
 Use track call tk;
+Use crowd call pp;
 // 종일 다이어 — 시계 (0 시부터의 초 · 25 시까지) 와 하루의 열차들 (자료 = tools/10_dia.py · 모델 = tools/11_trains.py)
 var compound call BO;                 // 선로마다의 굴 번호 (tools/7c_bore.py)
 var compound call DI;                 // 열차마다 14 칸: 종별 · 선로 등급 · 지선 · 모델 · 첫 역 · 끝 역 · 계통 (0 = 탈 수 없음) · 역 자료 시작 · 수 · 나타남 · 사라짐 · 차례 (분) · 방향 · 0
@@ -37,6 +38,7 @@ list MP = [20, 20, 24.9, 23.6, 23.6, 23.6, 24.9];
 list MB = [6.9, 6.9, 8.7, 8.2, 8.2, 8.2, 8.7];
 list ME = ["lo_tc", "lo_m", "lo_m", "lo_t", "lo_m", "lo_tb"];
 float ct = 0;
+int was_ = 0;
 // 역에 선 다른 열차의 문
 list sq = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달리는 중)
 list sy = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
@@ -45,6 +47,8 @@ list ss = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 그 역
 list sg = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 앞 프레임에 그 열차 머리까지의 거리
 list sx = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 급행이 완행 승강장에 설 역 (0 = 제 승강장)
 list sv = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
+list sn_ = [];                       // 승객 모델이 놓인 차 (자리마다 16 칸)
+list sp = [0, 0, 0, 0, 0, 0, 0, 0, 0];            // 놓인 승객의 단계 (0 = 없음)
 float ear = 0.3;                      // 다른 열차의 문소리가 들리는 정도 (보는 자리에 따라)
 func int kind_(int l, int k){ returnVal(DI[l * 14 - 10]); }          // 줄 l 의 모델
 func float half(int l, int k){ int m = kind_(l, k); returnVal(MN[m] * MP[m] / 2); }
@@ -67,6 +71,8 @@ func load(){
     jaw.loadJson("data/dian.json", "DN");
     all = DM[1] + DM[2];
     loop [i <= all]{ CR.add(DI[i * 14 - 6] + 1); AF.add(0); i += 1; }
+    i = 1;
+    loop [i <= 144]{ sn_.add(0); i += 1; }
     i = 1;
     jaw.loadJson("data/bore.json", "BO");
     sou.setSpeaker("trf");
@@ -137,12 +143,57 @@ func string leafs(int m, int c, int l, int k){         // 문짝: 전동차 = �
     if [l == 1]{ returnVal(coachname(m) + s + "L.glb"); }
     returnVal(coachname(m) + s + "R.glb");
 }
+func int full(int j){                 // 자리 j 의 열차가 지금 얼마나 붐비는지: 막 떠난 (나타나는 때면 다음에 설) 역의 자료
+    int l = si[j];
+    int r = CR[l];
+    int e = DI[l * 14 - 6] + DI[l * 14 - 5];
+    int s = 0;
+    loop [r > DI[l * 14 - 6] + 1] and [DT[r * 3 - 2] == 0]{ r -= 1; }
+    if [DT[r * 3 - 2] == 0]{ r = CR[l]; loop [r < e] and [DT[r * 3 - 2] == 0]{ r += 1; } }
+    if [DT[r * 3 - 2] == 0]{ returnVal(0); }
+    if [sm[j] > 2]{ s = 1; }
+    returnVal(pp.other(DT[r * 3 - 2], DI[l * 14 - 1], T / 3600, s));
+}
+func string riders(int m, int c, int k, int l){          // 모델 m 의 c 번째 차 · 단계 k 의 승객 (l = 문이 뚫린 쪽 1 왼쪽 · 0 오른쪽 · -1 닫힘)
+    string s = "m";
+    if [m < 3]{ if [c == 1] or [c == 6]{ s = "tc"; } if [c == 4]{ s = "t"; } }
+    else{
+        s = part(m, c);
+        if [s == "h"] or [s == "b"] or [s == "c"]{ s = "h"; } else{ s = "m"; }
+        if [m == 3] or [m == 7]{ s = "k" + s; } else{ if [m == 6]{ s = "m" + s; } else{ s = "s" + s; } }
+    }
+    s = "models/rd_" + s + "_" + k;
+    if [l == 1]{ s = s + "L"; }
+    if [l == 0]{ s = s + "R"; }
+    returnVal(s + ".glb");
+}
+func seatin(int j, int c, int k, int l){                 // 차 c 의 승객을 단계 k 로 바꿔 놓음
+    string id = "xp" + j + "_" + c;
+    int q = (j - 1) * 16 + c;
+    if [sn_[q] == 1]{ oje.removeObj(id); sn_[q] = 0; }
+    if [k > 0]{ sn_[q] = 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], id, riders(sm[j], c, k, l)); }
+}
+func refill(int j){                   // 사람을 켜거나 끔: 그 열차의 모든 차를
+    int c = 1;
+    int l = 0;
+    int k = full(j);
+    if [k == sp[j]]{ returnVal(); }
+    loop [c <= sc[j]]{
+        l = -1;
+        if [c <= sy[j]] and [inside(sm[j], c) == 1]{ l = side_(j, c); }
+        seatin(j, c, k, l);
+        c += 1;
+    }
+    sp[j] = k;
+}
 func ready(string f, string n){ oje.setModel([0, 0 - 900, 0], [1, 1, 1], n, f); oje.disableObj(n); }
 func int side_(int j, int c){ if [turned(sm[j], c) == 1]{ returnVal(1 - sl[j]); } returnVal(sl[j]); }      // 돌려 세운 끝 차는 좌우가 바뀜
 func swapcar(int j, int c, int up){                    // 차 하나를 문이 열리는 모델로 (up 1) · 닫힌 모델로 (0)
     string id = "xt" + j + "_" + c;
     int l = side_(j, c);
-    if [inside(sm[j], c) == 0]{ returnVal(); }
+    if [up == 0] and [c == MN[sm[j]]]{ was_ = sp[j]; sp[j] = full(j); }           // 문이 닫히면 다음 구간의 승객으로
+    if [inside(sm[j], c) == 0]{ if [up == 0] and [sp[j] != was_]{ seatin(j, c, sp[j], -1); } returnVal(); }
+    if [up == 0]{ seatin(j, c, sp[j], -1); } else{ seatin(j, c, sp[j], l); }
     oje.removeObj(id);
     if [up == 0]{
         oje.setModel([0, 0 - 900, 0], [1, 1, 1], id, file(sm[j], c));
@@ -401,11 +452,13 @@ func drop(int j){
     if [sy[j] > 0]{ tk.others(ss[j], berth(j, ss[j]), DI[si[j] * 14 - 1], 0); }
     loop [i <= sc[j]]{
         oje.removeObj("xt" + j + "_" + i);
+        if [sn_[(j - 1) * 16 + i] == 1]{ oje.removeObj("xp" + j + "_" + i); sn_[(j - 1) * 16 + i] = 0; }
         if [i <= sy[j]] and [inside(sm[j], i) == 1]{ oje.removeObj("xe" + j + "_" + i); if [sm[j] < 3]{ oje.removeObj("xf" + j + "_" + i); } }
         i += 1;
     }
     sq[j] = 0;
     sy[j] = 0;
+    sp[j] = 0;
     si[j] = 0;
     sc[j] = 0;
     sd[j] = 0;
@@ -569,7 +622,8 @@ func show(float dt, int quiet){
             m = place(l, sk[j]);
             if [m >= 0]{
                 n = MN[sm[j]];
-                if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); }
+                if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); if [sc[j] == 1]{ sp[j] = full(j); } if [sp[j] > 0]{ seatin(j, sc[j], sp[j], -1); } }
+                if [sc[j] == n] and [most > 0] and [pp.on == 0 and sp[j] > 0 or pp.on == 1 and sp[j] == 0]{ most -= 1; refill(j); }
                 w = DI[l * 14 - 1];
                 o = gate(j);
                 if [sq[j] > 0]{ leafsound(j, m, quiet); }
@@ -587,6 +641,11 @@ func show(float dt, int quiet){
                     id = "xt" + j + "_" + i;
                     oje.setModelPos(id, [ln.x, ln.y, ln.z]);
                     if [turned(sm[j], i) == 1]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    if [sn_[(j - 1) * 16 + i] == 1]{
+                        id = "xp" + j + "_" + i;
+                        oje.setModelPos(id, [ln.x, ln.y, ln.z]);
+                        if [turned(sm[j], i) == 1]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    }
                     if [i <= sy[j]] and [inside(sm[j], i) == 1]{
                         a = ln.yaw;
                         u = 0 - ln.pitch;
