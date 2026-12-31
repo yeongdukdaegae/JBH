@@ -49,13 +49,13 @@ def emu():
                 q.box('iwn', (far * (X - .012), 2.43, (a + b) / 2), (.01, .86, b - a - .35)); [q.cyl('alum', (x * (X - .5), y0, z), (x * (X - .5), y1, z), .017, 6, cap=False) for x in (-1, 1) for z in (a, b)]
         return f
     for op in ('', 'L', 'R'):                          # 모두 닫힘 · 왼쪽이 뚫림 · 오른쪽이 뚫림
-        for k in ('tc', 'm', 't'):
-            e.body(k); m, g = got[k], got[k + '_glass']
+        for k in ('tc', 'tb', 'm', 't'):                 # tb = 돌려 세운 뒤쪽 끝 차 (후미등만 켜짐)
+            e.body('tc' if k == 'tb' else k); got[k], got[k + '_glass'] = got['tc' if k == 'tb' else k], got[('tc' if k == 'tb' else k) + '_glass']; m, g = got[k], got[k + '_glass']
             for d in ('lf', 'lb', 'rf', 'rb'):
                 if d[0] != op.lower(): m.add(got['door_' + d]); g.add(got[f'door_{d}_glass'])
-            if k == 'tc': m.add(got['head']) if 'head' in got else None
+            if k in ('tc', 'tb'): m.add(got['head' if k == 'tc' else 'tail'])
             if k == 'm': m.add(got['panto_up'])
-            light(m, g, k + op, saloon(-1 if op == 'L' else 1, 8.2 if k == 'tc' else 9.4) if op else None)
+            light(m, g, k + op, saloon(-1 if op == 'L' else 1, 8.2 if k in ('tc', 'tb') else 9.4) if op else None)
     for d in ('lf', 'lb', 'rf', 'rb'): light(got['door_' + d], got[f'door_{d}_glass'], 'd' + d)
 def whoosh():                                          # 스치는 소리 4 초: 바람이 부풀었다 가라앉음 + 바퀴의 낮은 떨림
     from scipy.signal import butter, sosfilt
@@ -129,16 +129,17 @@ def car(K, part, op=0):                                # op = 문이 뚫린 쪽 
     from PIL import Image
     import emu as e; import importlib.util as iu
     sp = iu.spec_from_file_location('g2', os.path.dirname(os.path.abspath(__file__)) + '/glb.py'); g2 = iu.module_from_spec(sp); sp.loader.exec_module(g2)
-    head = part == 'h'; q = KIND[K]; P, zb, z0, z1 = surf(K, head); m = g2.Mesh(); im = f'images/tr/{K}_{"h" if head else "m"}.jpg'
-    if part != 'p' and not op:                         # 그림: 가로 = z · 세로 = 단면 (왼쪽 아래 → 지붕 → 오른쪽 아래)
+    head = part in 'hbc'; q = KIND[K]; P, zb, z0, z1 = surf(K, head); m = g2.Mesh(); im = f'images/tr/{K}_{"h" if head else "m"}.jpg'
+    if part not in 'pbc' and not op:                         # 그림: 가로 = z · 세로 = 단면 (왼쪽 아래 → 지붕 → 오른쪽 아래)
         W_, H_ = 2048, 1024; k = 2; zz = zb + (np.arange(W_ * k) + .5) / (W_ * k) * (z1 - zb); aa = -1 + 2 * (np.arange(H_ * k) + .5) / (H_ * k); A = np.sign(aa) * (1 - np.abs(aa)); out = np.zeros((H_, W_, 3))
         A = np.where(aa < 0, -(1 + aa), 1 - aa)          # aa -1 → 0 (아래) … 0 → ±1 (지붕)
         for r0 in range(0, H_ * k, 128):
             X = P(A[r0:r0 + 128, None], zz[None]); c = paint(K, head, X, 1 if A[r0] < 0 else -1); out[r0 // k:(r0 + 128) // k] = c.reshape(-1, k, W_, k, 3).mean((1, 3))
         os.makedirs(R + '/images/tr', exist_ok=True); Image.fromarray(out.clip(0, 255).astype('uint8')).save(f'{R}/{im}', quality=88)
-    m.mat_('body', '#ffffff', .15, .34, tex=f'{R}/{im}', glow=.16); m.mat_('win', '#403f39', 0, .30, glow=.45); m.mat_('dark', '#1d1f21', 0, .85); m.mat_('box', '#8e9396', .1, .6); m.mat_('steel', '#8b8d8f', .6, .4); m.mat_('lens', '#fff6e4', 0, .2, glow=6.); m.mat_('red', '#ff2a18', 0, .3, glow=2.5)
+    m.mat_('body', '#ffffff', .15, .34, tex=f'{R}/{im}', glow=.16); m.mat_('win', '#403f39', 0, .30, glow=.45); m.mat_('dark', '#1d1f21', 0, .85); m.mat_('box', '#8e9396', .1, .6); m.mat_('steel', '#8b8d8f', .6, .4); tail = part == 'b'; off = part == 'c'; m.mat_('lens', '#ff2214' if tail else '#8d9296' if off else '#fff6e4', 0, .2, glow=4. if tail else 0. if off else 6.); m.mat_('red', '#ff2a18' if tail else '#4a100c', 0, .3, glow=4. if tail else 0.)      # b = 돌려 세운 뒤쪽 끝 차: 등 자리가 모두 빨갛게 켜짐 · h = 앞: 흰 등만 · c = 이어 붙인 머리 (KTX 8 + 8): 등이 꺼지고 연결기가 나옴
     zs = np.concatenate([[zb, zb + .3], np.linspace(zb + .3, z0, 7)[1:]]) if head else np.linspace(zb, z1, 7)
     dz_ = [z0 - 1.35 if head else q['L'] / 2 - 1.55, -(q['L'] / 2 - 1.55)]; dh = (1.03, 3.07) if K == 'ktx' else (1.0, 3.2)      # 문의 가운데 · 아래 위 (그림의 문과 같음)
+    if part == 'c': dz_ = dz_[1:]                      # 이어 붙인 머리: 이음새 쪽 문은 스크린도어 벽 앞이라 닫아 둠
     if op: zs = np.unique(np.concatenate([zs, *[(d - .46, d + .46) for d in dz_]]).round(4)); zs = zs[np.r_[True, np.diff(zs) > .01]]
     if head: zs = np.concatenate([zs, z0 + q['nose'] * (1 - (1 - np.linspace(0, 1, 27)[1:]) ** 1.35)])
     a1 = np.concatenate([np.linspace(0, .36, 4), np.linspace(.36, 1, 13)[1:]]); ad = [float(np.interp((y - q['y0']) / (q['top'] - q['y0']), SY(np.linspace(0, 1, 800)), np.linspace(0, 1, 800))) for y in dh]
@@ -155,7 +156,7 @@ def car(K, part, op=0):                                # op = 문이 뚫린 쪽 
         for d in dz_:                                  # 드나드는 칸: 바닥 · 벽 · 천장 등 · 건너편 문
             a_, b_ = d - .62, d + .62; x0, x1 = op * (X - .10), -op * (X - .16); two(m, 'ifl', (x0, y0_, a_), (x0, y0_, b_), (x1, y0_, b_), (x1, y0_, a_)); two(m, 'iw', (x0, y1_, a_), (x0, y1_, b_), (x1, y1_, b_), (x1, y1_, a_)); two(m, 'iw', (x1, y0_, a_), (x1, y0_, b_), (x1, y1_, b_), (x1, y1_, a_)); [two(m, 'iw', (x0, y0_, z), (x1, y0_, z), (x1, y1_, z), (x0, y1_, z)) for z in (a_, b_)]
             m.box('ilp', (op * .3, y1_ - .02, d), (.9, .02, .22)); m.box('dark', (x1 + op * .012, y0_ + 1.36, d), (.01, .70, .32)); [two(m, 'dark', (op * (X - .01), y0_, z), (x0, y0_, z), (x0, y1_, z), (op * (X - .01), y1_, z)) for z in (d - .46, d + .46)]
-        if part != 'p':                                # 문짝 둘: 겉면에서 4 cm 밀려 나와 +z 로 0.86 m
+        if part not in 'pb':                                # 문짝 둘: 겉면에서 4 cm 밀려 나와 +z 로 0.86 m
             l = g2.Mesh(); l.mat_('body', '#ffffff', .15, .34, tex=f'{R}/{im}', glow=.16, double=True); m_, m = m, l; G2_, N2_ = G + N * .04, N
             grid('body', G2_, N2_, U, hole); l.save(f'{OUT}{K}_d{part}{"L" if op > 0 else "R"}.glb'); m = m_
     else: grid('body', G, N, U)
@@ -195,6 +196,7 @@ def car(K, part, op=0):                                # op = 문이 뚫린 쪽 
             if K == 'ktx': lamp(s * .88, .66, (.05, .04, .16)); lamp(s * .93, .70, (.03, .03, .08), 'red')
             if K == 'itxs': lamp(s * 1.20, .52, (.05, .11, .11)); lamp(s * 1.24, .60, (.03, .05, .05), 'red')
             if K == 'itxm': lamp(s * 1.12, .74, (.09, .035, .06)); lamp(s * 1.10, .79, (.08, .02, .05), 'red')
+        if part == 'c': m.cyl('steel', (0, .88, z1 - .7), (0, .88, z1 + .30), .10, 14); m.box('dark', (0, .88, z1 + .34), (.34, .30, .30))
         if K != 'ktx': m.box('dark', (0, .42, z1 - .30), (1.5, .30, .10)); m.box('dark', (0, .95, z1 + .06), (.34, .28, .10))
     m.save(f'{OUT}{K}_{part}{chr(76) if op > 0 else chr(82) if op else ""}.glb'); print(K, part, op, sum(len(v) // 3 for v in m.m.values() for v in v[0]))
 if __name__ == '__main__':
@@ -202,4 +204,4 @@ if __name__ == '__main__':
     if 'emu' in w: emu()
     if 'pass' in w: whoosh()
     for k in KIND:
-        if k in w: [car(k, p, o) for o in (0, 1, -1) for p in 'hmp']
+        if k in w: [car(k, p, o) for o in (0, 1, -1) for p in ('hbcmp' if k == 'ktx' else 'hbmp')]

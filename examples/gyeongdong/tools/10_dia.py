@@ -59,7 +59,7 @@ def stretch(m0, m1, br, gr, vm, T):                    # T 초에 맞춰 최고 
         if t[-1] > T: lo = c
         else: hi = c
     return t, m
-LEN = {1: 60, 2: 60, 3: 102, 4: 72, 5: 72}; TG = np.arange(0, CYC, 4.)
+LEN = {1: 60, 2: 60, 3: 200, 4: 72, 5: 72}; TG = np.arange(0, CYC, 4.)
 def insts(l): return [k * l['per'] for k in range(CYC // l['per']) if k % 3 not in l['skip']]          # 두 시간 되풀이 안의 회차
 def grid(l):                                           # [(자리, 있음)] 회차마다 4 초 칸
     if 'gr_' not in l:
@@ -83,7 +83,8 @@ for si, (nm, gr, br, md, vm, per, skip, tab, waits) in enumerate(SV):
       dep = 0.
       if head: t0 = tab[1][1] * 60 - 100; k0 = 1; t, m, v = run(sq[1] - 860, sq[1], br, gr, 80); arr = tab[1][1] * 60 - dwell; T.append(t - t[-1] + arr); M.append(m); rows.append((tab[1][0], arr, tab[1][1] * 60)); dep = tab[1][1] * 60; k0 = 1
       else:                                              # 첫 역: 뒤에서 들어와 섬
-          dep = tab[0][1] * 60; w = win if tab[0][0] else 90; k0 = 0
+          dep = tab[0][1] * 60; w = win if tab[0][0] else 76 if md == 5 else 90;      # ITX 는 앞의 KTX (16 량 = 400 m) 가 빠진 뒤에 들어섬
+          k0 = 0
           if sq[0] - m0 > 60: t, m, v = run(m0, sq[0], br, gr, 60); T.append(t - t[-1] + dep - w); M.append(m)
           else: T.append(np.array([dep - w])); M.append(np.array([sq[0]]))
           rows.append((tab[0][0], dep - w, dep))
