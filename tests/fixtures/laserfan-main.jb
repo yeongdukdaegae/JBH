@@ -1,0 +1,22 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+// opx.setLaser 의 마지막 값 [가로, 세로] — 부채꼴 · 원뿔 (tests/laser.py 가 퍼진 각을 잼)
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 0, 12], [0, 0, 0]);
+    oje.setCube([0, -4.5, 0], [30, 1, 30], "floor", "#445566");
+    opx.setAirFog(1, "#ffffff");
+    opx.setLaser("a", [0, 3, 0], [0, -1, 0], 1, "#ffffff", 0.05, [60, 0]);
+    jaw.wait(400);
+    jaw.log("fan one");
+    opx.setLaser("a", [0, 3, 0], [0, -1, 0], 1, "#ffffff", 0.05, [0, 40]);
+    jaw.wait(400);
+    jaw.log("fan two");
+    opx.setLaser("a", [0, 3, 0], [0, -1, 0], 1, "#ffffff", 0.05, [30, 30]);
+    jaw.wait(400);
+    jaw.log("fan three");
+    opx.setWaterRay(1);
+    opx.setLaser("a", [0, 3, 0], [0, -1, 0], 1, "#ffffff", 0.05, [130, 0]);
+}

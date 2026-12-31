@@ -740,6 +740,7 @@ static void paintStrip(void) {
     { int iy = H - SBH - US(6) - s; if (LOGV) roundRect(ix, iy, s, s, US(6), TH.accent2); triRight(ix + US(10), iy + US(7), US(15), LOGV ? TH.text : TH.dim); hit(ix, iy, s, s, HB_STRIP_LOG, 0); }
     damage(0, TBH, STW, H - TBH - SBH);
 }
+static int jsonLike(const char *p) { const char *x = strrchr(p, '.'); return x && (!strcmp(x, ".json") || !strcmp(x, ".jsonc") || !strcmp(x, ".json5") || !strcmp(x, ".yml") || !strcmp(x, ".yaml")); }
 static void paintTree(void) {
     if (!fb || !win || SIDEMAXL == 2) return;
     if (!PW_) return;
@@ -769,7 +770,7 @@ static void paintTree(void) {
                 int ax = lx - (t->depth - d) * US(18); if (d == t->depth) fill(ax, y + TREE_RH / 2, US(1), TREE_RH - TREE_RH / 2, lnc); else fill(ax, y, US(1), TREE_RH, lnc);
             } }
         if (t->dir) { if (t->open) { line(ind - US(1), y + US(11), ind + US(3), y + US(15), US(1), TH.dim); line(ind + US(3), y + US(15), ind + US(7), y + US(11), US(1), TH.dim); } else { line(ind + US(1), y + US(9), ind + US(5), y + US(13), US(1), TH.dim); line(ind + US(5), y + US(13), ind + US(1), y + US(17), US(1), TH.dim); } iconFolder(ind + US(12), y + (TREE_RH - US(18)) / 2, TH.dim); { int mk = tmarkOf(t->path, 1); drawText(FT_UI, ind + US(34) + US(4) - US(4), y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text); } }
-        else { int mk = tmarkOf(t->path, 0); drawText(FT_UI, ind + US(8), y, TREE_RH, t->doc ? "?" : "<>", TH.dim); drawText(FT_UI, ind + US(8) + textW(FT_UI, "<>") + US(8), y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text);
+        else { int mk = tmarkOf(t->path, 0); drawText(FT_UI, ind + US(8), y, TREE_RH, t->doc ? "?" : jsonLike(t->path) ? "{}" : "<>", TH.dim); drawText(FT_UI, ind + US(8) + textW(FT_UI, "<>") + US(8), y, TREE_RH, t->name, mk >= 0 ? TMK[mk].col : TH.text);
             if (mk >= 0 && TMK[mk].badge[0]) drawText(FT_UI, x0 + w - US(14) - textW(FT_UI, TMK[mk].badge), y, TREE_RH, TMK[mk].badge, TMK[mk].col); }
         hit(x0, y, w - US(1), TREE_RH, HB_TREE, vis[TREETOP + r]);
     }
@@ -781,6 +782,7 @@ static uint32_t extCol(const char *p, char *letter) {   /* Windows 의 파일 �
     if (x && !strcmp(x, ".jbl")) return RGB(84, 138, 247);
     if (x && !strcmp(x, ".jbs")) return RGB(230, 180, 80);
     if (x && !strcmp(x, ".jbx")) return RGB(181, 132, 224);
+    if (jsonLike(p)) return RGB(214, 92, 212);
     if (x && (!strcmp(x, ".png") || !strcmp(x, ".jpg") || !strcmp(x, ".wav") || !strcmp(x, ".ogg") || !strcmp(x, ".mp3"))) return RGB(95, 184, 101);
     return TH.dim;
 }
@@ -795,7 +797,7 @@ static void paintTabs(void) {
         int ib = US(16), tw = US(12) + ib + US(8) + textW(FT_UI, nm) + (mod ? US(12) : 0) + US(8) + US(16) + US(10);
         if (i == CURD) { fill(x, y0, tw, TABH - US(1), TH.bg); fill(x, y0 + TABH - US(3), tw, US(2), TH.accent); }
         else if (HOVER == HB_TAB && HOVERARG == i) fill(x, y0, tw, TABH - US(1), TH.panel2);
-        char L; uint32_t c = extCol(p, &L); roundRect(x + US(12), y0 + (TABH - ib) / 2, ib, ib, US(3), c); char ls[2] = { L, 0 }; drawText(FT_BOLD, x + US(12) + (ib - textW(FT_BOLD, ls)) / 2, y0 + (TABH - ib) / 2, ib, ls, RGB(30, 31, 34));
+        char L; uint32_t c = extCol(p, &L); roundRect(x + US(12), y0 + (TABH - ib) / 2, ib, ib, US(3), c); const char *ls = jsonLike(p) ? "{}" : (const char[2]){ L, 0 }; drawText(FT_BOLD, x + US(12) + (ib - textW(FT_BOLD, ls)) / 2, y0 + (TABH - ib) / 2, ib, ls, RGB(30, 31, 34));
         int tx = drawText(FT_UI, x + US(20) + ib, y0, TABH, nm, i == CURD ? TH.text : TH.dim);
         if (mod) { roundRect(tx + US(4), y0 + TABH / 2 - US(3), US(6), US(6), US(3), TH.dim); tx += US(12); }
         int cx = tx + US(8) + US(8), cy = y0 + TABH / 2; uint32_t xc = HOVER == HB_TABX && HOVERARG == i ? TH.text : TH.dim; line(cx - US(4), cy - US(4), cx + US(4), cy + US(4), US(1), xc); line(cx - US(4), cy + US(4), cx + US(4), cy - US(4), US(1), xc);
@@ -1073,6 +1075,9 @@ static void acScanDoc(void) {   /* 지금 파일: var … call 이름 · func �
         char *c = strstr(p, " call ");
         if (!strncmp(p, "var ", 4) && c) { char *nm = c + 6; while (*nm == ' ') nm++; size_t k = 0; while (isId((unsigned char)nm[k])) k++; if (k) { char det[80]; size_t dl = (size_t)(c - p - 4); if (dl > 70) dl = 70; memcpy(det, p + 4, dl); det[dl] = 0; ACD[NACD++] = (AcItem){ "@dyn", acdStr(nm, k), strstr(p, "public") ? "pub" : "var", acdStr(det, strlen(det)), "", "이 파일의 변수" }; } }
         else if (!strncmp(p, "func ", 5)) { char *par = strchr(p, '('); if (par) { char *q = par; while (q > p && q[-1] == ' ') q--; char *b0 = q; while (b0 > p && isId((unsigned char)b0[-1])) b0--; if (q > b0) { char *pe = strchr(par, ')'); size_t pl = pe ? (size_t)(pe - par + 1) : 1; if (pl > 70) pl = 70; char nm[128]; size_t k = (size_t)(q - b0); if (k > 120) k = 120; memcpy(nm, b0, k); nm[k] = 0; char ins[160]; snprintf(ins, sizeof ins, "%s($0)", nm); ACD[NACD++] = (AcItem){ "@dyn", acdStr(nm, k), "func", acdStr(par, pl), acdStr(ins, strlen(ins)), "이 파일의 함수" }; } } }
+        else if (!strncmp(p, "run ", 4) && c && strstr(p, "loadedAtStart")) {   /* run call 이름 loadedAtStart { — 이름(); 으로 부름 */
+            char *nm = c + 6; while (*nm == ' ') nm++; size_t k = 0; while (isId((unsigned char)nm[k])) k++;
+            if (k && k < 100) { char ins[128]; snprintf(ins, sizeof ins, "%.*s();", (int)k, nm); ACD[NACD++] = (AcItem){ "@dyn", acdStr(nm, k), "func", "()", acdStr(ins, strlen(ins)), "run … loadedAtStart" }; } }
         else if (!strncmp(p, "Type ", 5)) { char *nm = p + 5; while (*nm == ' ') nm++; size_t k = 0; while (isId((unsigned char)nm[k])) k++; if (k) { ACD[NACD++] = (AcItem){ "@type", acdStr(nm, k), "type", "", "", "사용자 정의 타입" }; ACD[NACD++] = (AcItem){ "@dyn", ACD[NACD - 1].label, "type", "(필드, …)", "", "사용자 정의 타입" }; } }
         ln = e ? e + 1 : NULL;
     }
@@ -1107,9 +1112,9 @@ static int acRunCtx(const char *p) {
 }
 static int acRunHas(const char *k) { size_t n = strlen(k); for (const char *q = RUNHAS; (q = strstr(q, k)); q += n) if ((q == RUNHAS || !isId((unsigned char)q[-1])) && !isId((unsigned char)q[n])) return 1; return 0; }
 static int acRunOk(const char *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
-    static const char *X[][2] = {{"belongObj", "belongClass"}, {"isCloned", "belongClass"}, {"setCore", "setMultiCore"}};
+    static const char *X[][2] = {{"belongObj", "belongClass"}, {"isCloned", "belongClass"}, {"setCore", "setMultiCore"}, {"loadedAtStart", "belongObj"}, {"loadedAtStart", "belongClass"}, {"loadedAtStart", "isCloned"}, {"loadedAtStart", "setCore"}, {"loadedAtStart", "setMultiCore"}, {"loadedAtStart", "setVirtualCore"}};
     if (acRunHas(k)) return 0;
-    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!strcmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    for (int i = 0; i < (int)(sizeof X / sizeof *X); i++) for (int s = 0; s < 2; s++) if (!strcmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
     return 1;
 }
 static int acWant(const AcItem *a) {
@@ -1795,7 +1800,7 @@ static void projOpen(const char *arg) {
 }
 static void treeBuild(void) {   /* 프로젝트 + 맨 끝 「내장 설명서」 (Windows 와 같은 차례 · 프로젝트가 열려 있으면 접음) */
     NTN = 0; if (PROJDIR) treeScan(PROJDIR, 0);
-    static const char *ORDER[] = { "jawbreaker.jbl", "Zerver.jbl", "Store.jbl", "Locmitt.jbl", "DisPlayer.jbl", "obJector.jbl", "colliders.jbl", "Canvas.jbl", "Magellan.jbl", "soundMaster.jbl", "SeongBin.jbl", "YunMint.jbl", "jook.jbl", "Terra.jbl", "wakppuBall.jbl", "Fluwery.jbl", "SteamFunk.jbl", "GLManager.jbl", "KefRame.jbl", "PageJaw.jbl", "optix.jbl", NULL };
+    static const char *ORDER[] = { "jawbreaker.jbl", "Zerver.jbl", "Store.jbl", "Locmitt.jbl", "DisPlayer.jbl", "obJector.jbl", "colliders.jbl", "Canvas.jbl", "Magellan.jbl", "soundMaster.jbl", "mozzarella.jbl", "SeongBin.jbl", "YunMint.jbl", "jook.jbl", "Terra.jbl", "wakppuBall.jbl", "Fluwery.jbl", "SteamFunk.jbl", "GLManager.jbl", "KefRame.jbl", "PageJaw.jbl", "optix.jbl", NULL };
     char dir[4300]; snprintf(dir, sizeof dir, "%s/docs/%s", NATDIR, LANGC); struct stat st; if (stat(dir, &st)) snprintf(dir, sizeof dir, "%s/docs/ko", NATDIR);
     int root = -1;
     for (int i = 0; ORDER[i]; i++) {

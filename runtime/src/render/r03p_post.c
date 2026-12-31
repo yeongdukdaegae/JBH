@@ -3,8 +3,8 @@
  *         → 블룸 → 톤매핑 → FXAA (oje.setAntiAliasing(1))
  *   움직임 = 깊이로 되살린 자리를 지난 프레임의 카메라로 다시 비춤 · 움직인 물체 (여덟 개까지 · 화면에서 큰 것부터) 는 그 물체의 상자 안 자리를 지난 프레임의 물체 자세로
  *   px_* = 얇은 그리기 층 (네이티브 = 아래 · 웹 = jbw.mjs) — 무엇을 어떤 차례로 그릴지는 여기 C 한 곳에서 정함 */
-enum { PX_GOD, PX_GODC, PX_TAA, PX_COPY, PX_COC, PX_GATH, PX_DOFC, PX_VEL, PX_MB, PX_FXAA, PX_NP };
-enum { PXT_S, PXT_G, PXT_H0, PXT_H1, PXT_C, PXT_B, PXT_V, PXT_F, PXT_N, PXT_NONE = -1, PXT_DEPTH = 100, PXT_SHADOW = 101 };   /* 판: 화면 사본 · 빛줄기 (반) · 누적 두 장 · 초점 (반) 두 장 · 속도 (반) · 마지막 그림 */
+enum { PX_GOD, PX_GODC, PX_TAA, PX_COPY, PX_COC, PX_GATH, PX_DOFC, PX_VEL, PX_MB, PX_FXAA, PX_LZG, PX_LZU, PX_LZB, PX_LZC, PX_WTR, PX_NP };
+enum { PXT_S, PXT_G, PXT_H0, PXT_H1, PXT_C, PXT_B, PXT_V, PXT_F, PXT_LG, PXT_LB, PXT_LH, PXT_N, PXT_NONE = -1, PXT_DEPTH = 100, PXT_SHADOW = 101 };   /* 판: 화면 사본 · 빛줄기 (반) · 누적 두 장 · 초점 (반) 두 장 · 속도 (반) · 마지막 그림 */
 #define PX_SCR (-1)
 #define PX_OBJ 8
 static const char *PX_COM =
@@ -56,6 +56,40 @@ static const char *PX_FS[PX_NP] = {
     "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw, o = uV[2].zw; vec3 m = TX(uA, uv).rgb; float M = lu(m), a = lu(TX(uA, uv + vec2(-0.5, -0.5) * o).rgb), b = lu(TX(uA, uv + vec2(0.5, -0.5) * o).rgb), c = lu(TX(uA, uv + vec2(-0.5, 0.5) * o).rgb), e = lu(TX(uA, uv + vec2(0.5, 0.5) * o).rgb), lo = min(M, min(min(a, b), min(c, e))), hi = max(M, max(max(a, b), max(c, e)));\n"
     "  if (hi - lo < max(0.03, hi * 0.08)) { OUT = vec4(m, 1.0); return; } vec2 d = vec2(-((a + b) - (c + e)), (a + c) - (b + e)); float r = max((a + b + c + e) * 0.03125, 0.0078125), k = 1.0 / (min(abs(d.x), abs(d.y)) + r); d = clamp(d * k, vec2(-8.0), vec2(8.0)) * o;\n"
     "  vec3 A = 0.5 * (TX(uA, uv + d * (1.0 / 3.0 - 0.5)).rgb + TX(uA, uv + d * (2.0 / 3.0 - 0.5)).rgb), B = A * 0.5 + 0.25 * (TX(uA, uv - d * 0.5).rgb + TX(uA, uv + d * 0.5).rgb); float l = lu(B); OUT = vec4(l < lo || l > hi ? A : B, 1.0); }\n",
+    /* 레이저 격자: 번진 빛 (흐린 몫) 을 시선으로 적분 — 심프슨 3/8 · 24 칸 · 7 = 눈 (격자 칸 단위) · 8 ~ 10 = 카메라 축 (칸 단위) · 11 = 칸 수 · 층 줄 수 · 12 = 세기 · 줄어듦 (단위 거리) */
+    "vec3 gz(vec3 p, float k) { float x = mod(k, 8.0), y = floor(k / 8.0); return TX(uB, vec2((x * uV[11].x + p.x + 0.5) / (8.0 * uV[11].x), (y * uV[11].y + p.y + 0.5) / (uV[11].w * uV[11].y))).rgb; }\n"
+    "vec3 gs(vec3 p) { vec3 n = uV[11].xyz - 1.0; p = clamp(p, vec3(0.0), n); float k = floor(min(p.z, n.z - 0.001)); vec3 e = min(p, n - p) / (0.12 * n); float f = clamp(min(e.x, min(e.y, e.z)), 0.0, 1.0); return mix(gz(p, k), gz(p, k + 1.0), p.z - k) * f * f * (3.0 - 2.0 * f); }\n"
+    "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw; vec3 v = vpos(uv, TX(uA, uv).r); float L = length(v); v /= L; vec3 r = uV[8].xyz * v.x + uV[9].xyz * v.y + uV[10].xyz * v.z, o = uV[7].xyz, iv = 1.0 / (r + (vec3(1.0) - abs(sign(r))) * 1e-9), a = -o * iv, b = (uV[11].xyz - 1.0 - o) * iv, lo = min(a, b), hi = max(a, b);\n"
+    "  float t0 = max(0.0, max(lo.x, max(lo.y, lo.z))), t1 = min(L, min(hi.x, min(hi.y, hi.z))); OUT = vec4(0.0, 0.0, 0.0, min(L, 3e4)); if (t1 <= t0) return; float h = (t1 - t0) / 24.0; vec3 s = vec3(0.0);\n"
+    "  for (int i = 0; i <= 24; i++) { float t = t0 + h * float(i), w = (i == 0 || i == 24) ? 1.0 : mod(float(i), 3.0) < 0.5 ? 2.0 : 3.0; s += w * gs(o + r * t) * exp(-uV[12].y * t); } OUT = vec4(s * h * 0.375 * uV[12].x, min(L, 3e4)); }\n",
+    /* 절반 크기의 번짐을 거리 (알파) 가 비슷한 것끼리 섞어 키움 — 13 = 절반 판의 크기 */
+    "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw, p = uv * uV[13].xy - 0.5, b = floor(p), f = p - b; float L = min(length(vpos(uv, TX(uA, uv).r)), 3e4), W = 1e-6; vec3 c = vec3(0.0);\n"
+    "  for (int i = 0; i < 4; i++) { vec2 o = vec2(mod(float(i), 2.0), float(i / 2)); vec4 t = TX(uB, (b + o + 0.5) * uV[13].zw); float w = (abs(o.x - 1.0 + f.x) + 0.01) * (abs(o.y - 1.0 + f.y) + 0.01) / (0.02 + abs(t.a - L) / max(L, 0.01)); c += t.rgb * w; W += w; } OUT = vec4(c / W, 1.0); }\n",
+    /* 레이저 한 토막 (두 가장자리 사이의 부채꼴 · 카메라 공간): uO 0 = a0 · 굵기 · 1 = b0 · 닿은 자리 세기 · 2 = a1 · 시작 몫 · 3 = b1 · 끝 몫 · 6 = 끝의 굵기 (퍼지는 빛) · 4 = 색 · 빛줄기 세기 · 5 = R · 번짐 세기 · 줄어듦 · 안개 몫 */
+    "float ef(float x) { float a = abs(x), t = 1.0 + a * (0.278393 + a * (0.230389 + a * (0.000972 + a * 0.078108))); t *= t; t *= t; return sign(x) * (1.0 - 1.0 / t); }\n"
+    "float ah(float x) { return sign(x) * log(abs(x) + sqrt(x * x + 1.0)); }\n"
+    "float F0(float x, float d2, float R) { float e = d2 / (R * R), y = x * x / (R * R); return ah(x / sqrt(d2)) - x / R * (3.75 - 5.0 * (e + y / 3.0) + 2.25 * (e * e + 2.0 * e * y / 3.0 + y * y / 5.0)); }\n"
+    "float F1(float x, float d2, float R) { float u = (d2 + x * x) / (R * R); return sqrt(d2 + x * x) - R * u * (1.875 - 1.25 * u + 0.375 * u * u); }\n"
+    "float gw(vec3 p) { vec3 n = uV[11].xyz - 1.0, e = min(p, n - p) / (0.12 * n); float f = clamp(min(e.x, min(e.y, e.z)), 0.0, 1.0); return f * f * (3.0 - 2.0 * f); }\n"   /* 격자의 몫 (밖 = 0) — 보정도 같은 몫만 */
+    "vec4 ln(vec3 r, vec3 a, vec3 b) { vec3 u = normalize(b - a), n = cross(r, u); float s2 = max(dot(n, n), 1e-6), c = dot(r, u), ra = dot(r, a), ua = dot(u, a); return vec4(dot(a, n) / sqrt(s2), (ra - ua * c) / s2, (ra * c - ua) / s2, sqrt(s2)); }\n"   /* 부호 있는 거리 · 시선의 자리 · 빛의 자리 · sin */
+    "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw; vec3 v = vpos(uv, TX(uA, uv).r); float L = length(v); vec3 r = v / L, a0 = uO[0].xyz, b0 = uO[1].xyz, a1 = uO[2].xyz, b1 = uO[3].xyz; float w = uO[0].w; OUT = vec4(0.0); vec3 e = b1 - b0; float l2 = dot(e, e), wb = uO[6].x, rs = max(1.5 * wb, 1.2 * L / uV[1].z), I = 0.0;\n"
+    "  if (uO[1].w > 0.0) { vec3 s = v - b0 - e * (l2 > 1e-10 ? clamp(dot(v - b0, e) / l2, 0.0, 1.0) : 0.0); I = uO[1].w * exp(-dot(s, s) / (2.0 * rs * rs)) * 2.5 * wb / (sqrt(l2) + 2.5 * wb); }\n"
+    "  float d1 = ln(r, a0, b0).x, d2 = ln(r, a1, b1).x, q = abs(d1 - d2) > 1e-5 ? clamp(d1 / (d1 - d2), 0.0, 1.0) : 0.5; vec3 A = mix(a0, a1, q), B = mix(b0, b1, q); vec4 g = ln(r, A, B); float len = length(B - A), sa = max(g.w, 0.04), t = g.y;\n"
+    "  w = mix(w, uO[6].x, clamp(g.z / len, 0.0, 1.0)); float we = max(w, 0.55 * max(t, 0.0) / uV[1].z), k2 = 1.41421356 * we, dm = abs(d1 - d2);\n"
+    "  if (uO[4].w > 0.0 && t > -4.0 * we && (d1 * d2 < 0.0 || min(abs(d1), abs(d2)) < 4.5 * we)) { float p = dm < 0.05 * we ? exp(-g.x * g.x / (2.0 * we * we)) : 1.2533141 * we / dm * abs(ef(d1 / k2) - ef(d2 / k2)); I += p * sqrt(w / we) * uO[0].w / w * 0.25 * (1.0 + ef((L - t) * sa / k2)) * (1.0 + ef(t * sa / k2)) * 0.5 * (ef(g.z / k2) - ef((g.z - len) / k2)) * mix(uO[2].w, uO[3].w, clamp(g.z / len, 0.0, 1.0)) * min(1.0 / sa, 4.0) * exp(-uO[5].z * max(t, 0.0)) * uO[4].w; }\n"
+    "  float G = 0.0, R = uO[5].x; if (uO[5].y > 0.0) { A = (a0 + a1) * 0.5; B = (b0 + b1) * 0.5; g = ln(r, A, B); len = length(B - A); sa = max(g.w, 0.04); float hw = uO[5].w, dd = g.x * g.x + we * we + 0.35 * hw * hw; if (dd < R * R) { float X = sqrt(R * R - dd), x0 = clamp(-g.y * sa, -X, X), x1 = clamp((L - g.y) * sa, -X, X), c = dot(r, (B - A) / len) / sa; vec3 rg = uV[8].xyz * r.x + uV[9].xyz * r.y + uV[10].xyz * r.z;\n"
+    "    if (x1 > x0) { float xa = x0, fa = 0.0; for (int i = 0; i <= 4; i++) { float x = i == 2 ? clamp(0.0, x0, x1) : i == 0 ? x0 : i == 4 ? x1 : i == 1 ? mix(x0, clamp(0.0, x0, x1), 0.6) : mix(x1, clamp(0.0, x0, x1), 0.6), h = sqrt(dd + x * x), z = g.z + x * c, f = (atan((len - z) / h) + atan(z / h)) * exp(-uO[5].z * max(g.y + x / sa, 0.0)) * gw(uV[7].xyz + rg * max(g.y + x / sa, 0.0));\n"
+    "      if (i > 0 && x - xa > 1e-6) { float b = (f - fa) / (x - xa), a = fa - b * xa; G += a * (F0(x, dd, R) - F0(xa, dd, R)) + b * (F1(x, dd, R) - F1(xa, dd, R)); } xa = x; fa = f; } G *= uO[5].y / sa * (uO[2].w + uO[3].w) * 0.5; } } }\n"
+    "  OUT = vec4(uO[4].rgb * (I + G), 1.0); }\n",
+    /* 모은 레이저 빛을 화면에 더함 — 넘치는 밝기는 흰 쪽으로 · 7 = 안개 색 */
+    "void main() { vec3 c = max(TX(uA, gl_FragCoord.xy * uV[0].zw).rgb, vec3(0.0)), e = max(c - 1.0, vec3(0.0)); c += (e.r + e.g + e.b) * 0.18; OUT = vec4(max(c + (ign(gl_FragCoord.xy) - 0.5) / 255.0 * step(0.001, max(c.r, max(c.g, c.b))), vec3(0.0)), 1.0); }\n",
+    /* 물속 빛기둥: 수면 (사인 파의 합) 에서 꺾인 햇빛이 모이는 정도 = 1 / |det(1 + 깊이 · κ · 휨)| 를 시선으로 적분 — 무작위 없음 · 색마다 κ 가 조금 달라 가장자리에 무지개
+     *   7 = 눈 · 8 ~ 10 = 카메라 축 · 11 = 물속 햇빛이 내려가는 기울기 (x, z) · 모이는 깊이 · 파 수 · 12 = 수면 · 뿌연 정도 · 세기 · 13 = 절반 판 · 14 = 물색 */
+    "vec3 cau(vec2 p, float d) { float e = uV[11].z * (1.0 - exp(-d / uV[11].z)); vec2 q = p - uV[11].xy * d; for (int k = 0; k < 2; k++) { vec2 g = vec2(0.0); for (int i = 0; i < 10; i++) { if (float(i) >= uV[11].w) break; vec4 W = uO[i]; g += W.xy * W.w * cos(dot(W.xy, q) + W.z); } q = p - uV[11].xy * d - 0.25 * e * g; }\n"
+    "  vec3 H = vec3(0.0); for (int i = 0; i < 10; i++) { if (float(i) >= uV[11].w) break; vec4 W = uO[i]; H -= W.w * sin(dot(W.xy, q) + W.z) * vec3(W.x * W.x, W.y * W.y, W.x * W.y); } vec3 k = e * vec3(0.23, 0.25, 0.275); return 1.0 / max(abs((1.0 + k * H.x) * (1.0 + k * H.y) - k * k * H.z * H.z), vec3(0.14)); }\n"
+    "void main() { vec2 uv = gl_FragCoord.xy * uV[0].zw; vec3 v = vpos(uv, TX(uA, uv).r); float L = length(v); v /= L; vec3 r = uV[8].xyz * v.x + uV[9].xyz * v.y + uV[10].xyz * v.z; float s = uV[12].y, D = uV[12].x - uV[7].y, t1 = min(min(L, 3e4), 3.5 / s); if (r.y > 1e-4) t1 = min(t1, D / r.y); vec3 a = vec3(0.0);\n"
+    "  float u1 = 1.0 - exp(-s * t1), j = ign(gl_FragCoord.xy); for (int i = 0; i < 44; i++) { float u = u1 * (float(i) + j) / 44.0, t = -log(1.0 - u) / s, ds = u1 / (44.0 * s * (1.0 - u)) * length(r.xz); vec3 p = uV[7].xyz + r * t; float d = max(uV[12].x - p.y, 0.0); a += max(mix(vec3(1.0), cau(p.xz, d), 1.0 / (1.0 + 12.0 * ds * ds * ds)) - 0.55, vec3(0.0)) * exp(-0.6 * s * d) * (1.0 - exp(-1.5 * d)); }\n"
+    "  a *= u1 / 44.0 * uV[12].z; OUT = vec4(a * mix(uV[14].rgb, vec3(1.0), 0.45), min(L, 3e4)); }\n",
 };
 #ifdef JB_WASM
 #define PXI(n) __attribute__((import_module("jbwg"), import_name(n)))
@@ -65,6 +99,8 @@ PXI("pxt") int px_tex(int i, int w, int h, int fmt);
 PXI("pxc") void px_copy(int i, int w, int h);
 PXI("pxd") void px_draw(int k, int a, int b, int c, int dst, int w, int h, int bl, const float *V, const float *O, int nO);
 PXI("pxe") void px_end(void);
+PXI("pxu") void px_up(int i, int w, int h, const float *v);
+PXI("pxr") void px_rect(int x, int y, int w, int h);
 PXI("pxbl") void px_bloom(int w, int h);
 static int PIPDRAW;
 #else
@@ -76,7 +112,7 @@ static int px_prog(int k, const char *com, const char *fs) {
     static const char *nm[5] = {"uA", "uB", "uC", "uV", "uO"}; for (int i = 0; i < 5; i++) pxUl[k][i] = G.GetUniformLocation(PXP[k], nm[i]); return 1;
 }
 static int px_begin(int w, int h, int depth) {
-    GLint of; G.GetIntegerv(0x8CA6, &of); pxOf = (GLuint)of; if (depth) dpCopy(w, h); if (!pxFb) { GX.GenFramebuffers(1, &pxFb); GX.GenTextures(PXT_N, PXT); }
+    if (!rtGLInit()) return 0; GLint of; G.GetIntegerv(0x8CA6, &of); pxOf = (GLuint)of; if (depth) dpCopy(w, h); if (!pxFb) { GX.GenFramebuffers(1, &pxFb); GX.GenTextures(PXT_N, PXT); }
     pxSc = G.IsEnabled(GL_SCISSOR_TEST); G.Disable(GL_SCISSOR_TEST); G.Disable(GL_DEPTH_TEST); G.Disable(GL_BLEND); G.DepthMask(GL_FALSE);
     G.BindBuffer(GL_ARRAY_BUFFER, rtQb); G.EnableVertexAttribArray(1); G.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 8, (void *)0); return 1;
 }
@@ -89,9 +125,14 @@ static void px_copy(int i, int w, int h) { GX.BindFramebuffer(0x8D40, pxOf); G.A
 static void px_draw(int k, int a, int b, int c, int dst, int w, int h, int bl, const float *V, const float *O, int nO) {
     int t[3] = {a, b, c}; for (int i = 2; i >= 0; i--) if (t[i] != PXT_NONE) { G.ActiveTexture(GL_TEXTURE0 + (GLenum)i); G.BindTexture(GL_TEXTURE_2D, t[i] == PXT_DEPTH ? dpT : t[i] == PXT_SHADOW ? shT[0] : PXT[t[i]]); } G.ActiveTexture(GL_TEXTURE0);
     if (dst < 0) GX.BindFramebuffer(0x8D40, pxOf); else { GX.BindFramebuffer(0x8D40, pxFb); GX.FramebufferTexture2D(0x8D40, 0x8CE0, GL_TEXTURE_2D, PXT[dst], 0); }
-    if (bl) { G.Enable(GL_BLEND); G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); } else G.Disable(GL_BLEND);
+    if (bl) { G.Enable(GL_BLEND); if (bl == 2) G.BlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); else G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); } else G.Disable(GL_BLEND);
     G.Viewport(0, 0, w, h); G.UseProgram(PXP[k]); for (int i = 0; i < 3; i++) G.Uniform1i(pxUl[k][i], i); G.Uniform4fv(pxUl[k][3], 32, V); if (nO) G.Uniform4fv(pxUl[k][4], nO, O); G.DrawArrays(GL_TRIANGLES, 0, 3);
 }
+static void px_up(int i, int w, int h, const float *v) {   /* 실수 그림 올리기 (16 비트 판) */
+    PXS[i].w = w; PXS[i].h = h; PXS[i].f = 1; G.ActiveTexture(GL_TEXTURE0); G.BindTexture(GL_TEXTURE_2D, PXT[i]); GLint rl = 0, al = 4; G.GetIntegerv(0x0CF2, &rl); G.GetIntegerv(GL_UNPACK_ALIGNMENT, &al); G.PixelStorei(0x0CF2, 0); G.PixelStorei(GL_UNPACK_ALIGNMENT, 4); G.TexImage2D(GL_TEXTURE_2D, 0, 0x881A, w, h, 0, GL_RGBA, GL_FLOAT, v); G.PixelStorei(0x0CF2, rl); G.PixelStorei(GL_UNPACK_ALIGNMENT, al);
+    G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); G.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+}
+static void px_rect(int x, int y, int w, int h) { if (w > 0) { G.Enable(GL_SCISSOR_TEST); G.Scissor(x, y, w, h); } else G.Disable(GL_SCISSOR_TEST); }   /* 그릴 칸 · 0 = 전체 */
 static void px_end(void) {
     for (int i = 2; i >= 0; i--) { G.ActiveTexture(GL_TEXTURE0 + (GLenum)i); G.BindTexture(GL_TEXTURE_2D, 0); } GX.BindFramebuffer(0x8D40, pxOf); G.DisableVertexAttribArray(1); G.Enable(GL_DEPTH_TEST); G.Enable(GL_BLEND);
     G.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); if (pxSc) G.Enable(GL_SCISSOR_TEST);
@@ -142,7 +183,16 @@ static void pxCam(int w, int h, double n, double f) {   /* 이번 · 지난 카�
         affMul(o->prv, L, Q); affMul(PXW, Q, Q); for (int q = 0; q < 12; q++) { PXO[k * 24 + q] = (float)B[q]; PXO[k * 24 + 12 + q] = (float)Q[q]; } }
     PXV[24] = (float)pxNO; memcpy(PXW, w2v, sizeof w2v); memcpy(pxE, C3E, sizeof pxE); memcpy(pxF3, C3F, sizeof pxF3); pxCamOK = 1; nPVO = 0; PVF++;
 }
-static int pxAny(void) { return !pxOff() && (OPX_GOD > 0 || OJE_AA == 2 || OJE_FOCB > 0 || OJE_MBLUR > 0); }
+static int lzPx(void) { return !pxOff() && pxPr(PX_LZG) && pxPr(PX_LZU) && pxPr(PX_LZB) && pxPr(PX_LZC); }   /* 레이저를 화소마다 그릴 수 있음 */
+static int nLZS; static void lzGL(int w, int h);
+static int pxAny(void) { return !pxOff() && (nLZS > 0 || OPX_GOD > 0 || (OPX_WRAY > 0 && WUND >= 0) || OJE_AA == 2 || OJE_FOCB > 0 || OJE_MBLUR > 0); }
+static void wrGL(int w, int h) {
+    extern int sea_rays(const double *eye, float *O, double *W); float O[64]; double W[6]; memset(O, 0, sizeof O); int n = sea_rays(C3E, O, W); if (!n) return;
+    double L[3] = {CAM3.light[0], CAM3.light[1], CAM3.light[2]}, l = sqrt(dot3(L, L)); if (l < 1e-9 || L[1] <= 0.02 * l) return; for (int q = 0; q < 3; q++) L[q] /= l; double c = sqrt(1 - (1 - L[1] * L[1]) / (1.33 * 1.33)), k = fmin(1, L[1] * 3);
+    int lw = (w + 1) / 2, lh = (h + 1) / 2; px_tex(PXT_LB, w, h, 1); px_tex(PXT_LH, lw, lh, 1);
+    pxV(7, C3E[0], C3E[1], C3E[2], 0); pxV(8, C3R[0], C3R[1], C3R[2], 0); pxV(9, C3U[0], C3U[1], C3U[2], 0); pxV(10, C3F[0], C3F[1], C3F[2], 0); pxV(11, -L[0] / 1.33 / c, -L[2] / 1.33 / c, W[2], n); pxV(12, W[0], W[1], OPX_WRAY * 0.5 * k, 0); pxV(13, lw, lh, 1.0 / lw, 1.0 / lh); pxV(14, W[3], W[4], W[5], 0);
+    pxDst(lw, lh); px_draw(PX_WTR, PXT_DEPTH, PXT_NONE, PXT_NONE, PXT_LH, lw, lh, 0, PXV, O, 10); pxDst(w, h); px_draw(PX_LZU, PXT_DEPTH, PXT_LH, PXT_NONE, PXT_LB, w, h, 0, PXV, NULL, 0); px_draw(PX_LZC, PXT_LB, PXT_NONE, PXT_NONE, PX_SCR, w, h, 2, PXV, NULL, 0);
+}
 /* 블룸 앞의 효과들 (HDR 판 · 화면 어느 쪽이든 지금 그리는 곳에) */
 static void pxGL(int w, int h, double n, double f) {
     if (!pxAny() || w < 16 || h < 16) { if (!pxOff()) { pxHis = pxCamOK = 0; nPVO = 0; } return; }
@@ -155,6 +205,8 @@ static void pxGL(int w, int h, double n, double f) {
         px_tex(PXT_G, hw, hh, 0); pxDst(hw, hh); px_draw(PX_GOD, PXT_DEPTH, PXT_SHADOW, PXT_NONE, PXT_G, hw, hh, 0, PXV, NULL, 0);
         double g = fmin(1.3, 0.55 + 0.6 * u[7]); pxV(7, hw, hh, 0, 0); pxV(8, g, g * 0.93, g * 0.78, 0); pxDst(w, h); px_draw(PX_GODC, PXT_G, PXT_DEPTH, PXT_NONE, PX_SCR, w, h, 1, PXV, NULL, 0);
     }
+    if (OPX_WRAY > 0 && WUND >= 0 && pxPr(PX_WTR) && pxPr(PX_LZU) && pxPr(PX_LZC)) wrGL(w, h);
+    if (nLZS > 0 && lzPx()) lzGL(w, h);
     if (pxTAA() && pxPr(PX_TAA) && pxPr(PX_COPY)) {
         px_tex(PXT_S, w, h, 2); if (px_tex(PXT_H0, w, h, 1) | px_tex(PXT_H1, w, h, 1)) pxHis = 0; px_copy(PXT_S, w, h);
         pxV(7, pxHis, 0, 0, 0); pxDst(w, h); px_draw(PX_TAA, PXT_S, PXT_H0 + pxHi, PXT_DEPTH, PXT_H0 + !pxHi, w, h, 0, PXV, PXO, pxNO * 6); pxHi = !pxHi; pxHis = 1;

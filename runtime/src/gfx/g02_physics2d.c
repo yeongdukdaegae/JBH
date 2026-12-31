@@ -19,6 +19,7 @@ static int satHit(OBB *A, OBB *B, int touch, double *out) {
     }
     out[0] = nx; out[1] = ny; out[2] = best; out[3] = bq; return 1;
 }
+static int isActive(Obj *o) { return !o->anchored && (o->vel[0] != 0 || o->vel[1] != 0 || (o->hasCol && o->colGrav) || (o->cRot && o->angVel != 0)); }
 static int pushable(Obj *o) { return !o->anchored && !animOf(o->id) && !(o->kind == OK_NONE && o->vel[0] == 0 && o->vel[1] == 0 && !o->colGrav); }
 /* 질량 = 밀도 × 넓이 ÷ 10000 (100 × 100 · 밀도 1 = 1) · setMass 가 이김 · 움직이지 않는 것 = 질량 무한 (0 을 돌려줌) */
 static double colInvM(Obj *o, int d) {
@@ -139,91 +140,154 @@ static int mgKey(double e, double f, int fs) {   /* 머티리얼이 같은지 (�
     for (int i = 0; i < nK; i++) if (K[i][0] == e && K[i][1] == f && K[i][2] == fs) return i;
     if (nK < 64) { K[nK][0] = e; K[nK][1] = f; K[nK][2] = fs; return nK++; } return -1;
 }
-/* 2D (colliders): 같은 방식 — 서 있는 (밀리지 않는) 돌지 않은 사각 콜라이더 중 머티리얼이 같고 맞닿은 것을 큰 사각형 하나로 */
-static Obj **CMO; static Obj *CMS; static int nCMS; static MGrp *CMG; static Obj **CMB; static int nCMB; static unsigned long long CMSig = 1;
-static int colStatic(Obj *o) { return !(pushable(o) || (!o->anchored && animOf(o->id))); }
-static int colMerged(Obj **cs, int n, Obj ***out) {
-    static int off = -1; if (off < 0) off = getenv("JDH_NO_COL_MERGE") != NULL;
-    *out = cs; if (off || n < 3) return n;
-    int ns = 0; unsigned long long sig = 1469598103934665603ULL;
-    char *st = jb_calloc(n);
-    for (int i = 0; i < n; i++) {
-        Obj *o = cs[i]; if (o->angle || o->cRot || o->soft || o->parent || setOf(&kids, o->id, 0) || !colStatic(o) || setOf(&links, o->id, 0)) continue;
-        st[i] = 1; ns++;
-        double v[7] = {o->pos[0] + o->colOff[0], o->pos[1] + o->colOff[1], fabs(o->colSize[0]), fabs(o->colSize[1]), o->colE, o->cFricSet ? o->cFric : -1, (double)i};
-        sig ^= (unsigned long long)(uintptr_t)o; sig *= 1099511628211ULL; for (int q = 0; q < 7; q++) { unsigned long long u; memcpy(&u, &v[q], 8); sig ^= u; sig *= 1099511628211ULL; }
-    }
-    if (ns < 2) { free(st); return n; }
-    if (sig != CMSig) {
-        CMSig = sig; for (int g = 0; g < nCMS; g++) free(CMG[g].mem); free(CMG); free(CMS);
-        MGrp *G = jb_calloc(sizeof(MGrp) * ns); int m = 0;
-        for (int i = 0; i < n; i++) if (st[i]) {
-            Obj *o = cs[i]; double c[2] = {o->pos[0] + o->colOff[0], o->pos[1] + o->colOff[1]};
-            for (int q = 0; q < 2; q++) { G[m].lo[q] = c[q] - fabs(o->colSize[q]) / 2; G[m].hi[q] = c[q] + fabs(o->colSize[q]) / 2; }
-            G[m].key = mgKey(o->colE, o->cFricSet ? o->cFric : -1, o->cFricSet); if (G[m].key < 0) G[m].key = 1000 + m;
-            G[m].mem = jb_alloc(sizeof(int)); G[m].mem[0] = i; G[m].nm = 1; m++;
-        }
-        nCMS = mgMerge(G, m, 2); CMG = G; CMS = jb_calloc(sizeof(Obj) * nCMS);
-        for (int g = 0; g < nCMS; g++) {
-            if (G[g].nm < 2) continue; Obj *f = cs[G[g].mem[0]]; CMS[g] = *f; CMS[g].hits = NULL;
-            char nm[32]; snprintf(nm, sizeof nm, "\x01" "cm%d", g); CMS[g].id = jb_in(nm); CMS[g].parent = NULL; CMS[g].soft = NULL;
-            CMS[g].pos[0] = (G[g].lo[0] + G[g].hi[0]) / 2; CMS[g].pos[1] = (G[g].lo[1] + G[g].hi[1]) / 2;
-            CMS[g].colOff[0] = CMS[g].colOff[1] = 0; CMS[g].colSize[0] = G[g].hi[0] - G[g].lo[0]; CMS[g].colSize[1] = G[g].hi[1] - G[g].lo[1];
-            CMS[g].vel[0] = CMS[g].vel[1] = 0; CMS[g].angVel = 0; CMS[g].anchored = 1;
-        }
-    }
-    CMO = jb_realloc(CMO, sizeof(Obj *) * (n + nCMS)); int k = 0;
-    char *grouped = jb_calloc(n); for (int g = 0; g < nCMS; g++) if (CMG[g].nm >= 2) for (int q = 0; q < CMG[g].nm; q++) if (CMG[g].mem[q] < n) grouped[CMG[g].mem[q]] = 1;
-    for (int i = 0; i < n; i++) if (!grouped[i]) CMO[k++] = cs[i];
-    for (int g = 0; g < nCMS; g++) if (CMG[g].nm >= 2) CMO[k++] = &CMS[g];
-    free(grouped); free(st); CMB = cs; nCMB = n; *out = CMO; return k;
+/* 2D (colliders): 같은 방식 — 서 있는 (밀리지 않는) 돌지 않은 사각 콜라이더 중 머티리얼이 같고 맞닿은 것을 큰 사각형 하나로
+ *   서 있는 것 (PC · 타일맵의 벽 등) 은 한 번 모아 칸 (격자) 에 넣어 두고, 틱마다 움직이는 몸 (RC) 둘레의 것만 꺼내 봄 → 벽이 수만 개여도 틱의 비용은 몸 수만큼
+ *   다시 모으는 때: 오브젝트가 생기거나 없어짐 · 명령 (OBJ_GEN · actDirty) · 서 있던 것을 옮김 (movePos → plDirty) — 그 밖의 길로 바뀐 것은 조금씩 돌아가며 확인 */
+typedef struct { Obj *o; double x0, x1, y0, y1; int pc, g; } PItem;   /* 격자에 든 사각형: 혼자인 것 = PC[pc] · 묶음 = CMS[g] */
+static Obj *CMS; static int nCMS; static MGrp *CMG;
+static Obj **PC, **RC, **AC, **NP; static int *PK, *RK, *NK, nPC, nRC, nAC, nNP, capScan; static uint64_t PSIG; static double PMINH;   /* …K = ORD 의 차례 */
+static PItem *PI; static int nPI, *gBig, nBig, *gOff, *gIt, gNX, gNY, *gSt, gStamp, *QH, nQH, capQH; static double gX, gY, gC;
+static unsigned plTurn = 1, plGen; static int plAt;
+static uint64_t colSig(Obj *o) {
+    double v[7] = {o->pos[0], o->pos[1], o->colOff[0], o->colOff[1], o->colSize[0], o->colSize[1], o->colE}; uint64_t h = 1469598103934665603ULL ^ (o->cFricSet ? 1 : 0);
+    for (int q = 0; q < 7; q++) { uint64_t u; memcpy(&u, &v[q], 8); h = (h ^ u) * 1099511628211ULL; h ^= h >> 29; } if (o->cFricSet) { uint64_t u; memcpy(&u, &o->cFric, 8); h = (h ^ u) * 1099511628211ULL; } return h | 1;
 }
-static Obj *cmNear(int g, Obj **cs, int n, const double *c) {   /* 합친 묶음 g 에서 점 c 에 가장 가까운 원래 타일 */
+static int colPlain(Obj *o) {   /* 서 있고 · 돌지 않고 · 붙은 것이 없는 콜라이더 */
+    return colOn && o->hasCol && !o->ui && !o->angle && !o->cRot && !o->soft && !o->parent && !o->cam && live(o) && (o->anchored || (o->kind == OK_NONE && o->vel[0] == 0 && o->vel[1] == 0 && !o->colGrav));
+}
+static int cellOf(double v, double o, int n) { double k = floor((v - o) / gC); return k < 0 ? 0 : k >= n ? n - 1 : (int)k; }
+static void colGrid(void) {
+    double X1 = -INFINITY, Y1 = -INFINITY; gX = gY = INFINITY; double sum = 0;
+    for (int i = 0; i < nPI; i++) { PItem *t = &PI[i]; gX = fmin(gX, t->x0); gY = fmin(gY, t->y0); X1 = fmax(X1, t->x1); Y1 = fmax(Y1, t->y1); sum += fmin(t->x1 - t->x0, t->y1 - t->y0); }
+    free(gOff); free(gIt); gOff = gIt = NULL; nBig = 0; gNX = gNY = 0; gBig = jb_realloc(gBig, sizeof(int) * (nPI + 1)); gSt = jb_realloc(gSt, sizeof(int) * (nPI + 1)); memset(gSt, 0, sizeof(int) * (nPI + 1)); gStamp = 0;
+    if (!nPI) return;
+    if (!(X1 - gX < 1e12 && Y1 - gY < 1e12)) { for (int i = 0; i < nPI; i++) gBig[nBig++] = i; return; }
+    gC = fmax(1, sum / nPI * 2); while (((X1 - gX) / gC + 1) * ((Y1 - gY) / gC + 1) > 4.0 * nPI + 256) gC *= 1.5;
+    gNX = (int)((X1 - gX) / gC) + 1; gNY = (int)((Y1 - gY) / gC) + 1;
+    gOff = jb_calloc(sizeof(int) * ((size_t)gNX * gNY + 2)); int tot = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        for (int i = 0; i < nPI; i++) {
+            PItem *t = &PI[i]; int a0 = cellOf(t->x0, gX, gNX), a1 = cellOf(t->x1, gX, gNX), b0 = cellOf(t->y0, gY, gNY), b1 = cellOf(t->y1, gY, gNY);
+            if ((double)(a1 - a0 + 1) * (b1 - b0 + 1) > 256) { if (!pass) gBig[nBig++] = i; continue; }
+            for (int y = b0; y <= b1; y++) for (int x = a0; x <= a1; x++) { if (pass) gIt[gOff[y * gNX + x + 1]++] = i; else { gOff[y * gNX + x + 2]++; tot++; } }
+        }
+        if (!pass) { for (int k = 2; k < gNX * gNY + 2; k++) gOff[k] += gOff[k - 1]; gIt = jb_alloc(sizeof(int) * (tot + 1)); }
+    }
+}
+static void qPut(int i) { if (nQH == capQH) { capQH = capQH ? capQH * 2 : 64; QH = jb_realloc(QH, sizeof(int) * capQH); } QH[nQH++] = i; }
+static void colQuery(double x0, double y0, double x1, double y1, int keep) {   /* 상자에 닿는 서 있는 사각형 → QH · keep = 앞의 결과에 이어 (겹치지 않게) */
+    if (!keep) { nQH = 0; if (++gStamp == 0x7fffffff) { memset(gSt, 0, sizeof(int) * nPI); gStamp = 1; } }
+    #define QTRY(i_) do { int i = (i_); PItem *t = &PI[i]; if (gSt[i] != gStamp && t->x0 <= x1 && t->x1 >= x0 && t->y0 <= y1 && t->y1 >= y0) { gSt[i] = gStamp; qPut(i); } } while (0)
+    for (int k = 0; k < nBig; k++) QTRY(gBig[k]);
+    if (!gOff || x1 < gX || y1 < gY) return;
+    int a0 = cellOf(x0, gX, gNX), a1 = cellOf(x1, gX, gNX), b0 = cellOf(y0, gY, gNY), b1 = cellOf(y1, gY, gNY);
+    for (int y = b0; y <= b1; y++) for (int x = a0; x <= a1; x++) for (int k = gOff[y * gNX + x]; k < gOff[y * gNX + x + 1]; k++) QTRY(gIt[k]);
+    #undef QTRY
+}
+static void pItem(Obj *o, int pc, int g) {
+    PItem *t = &PI[nPI++]; double cx = o->pos[0] + o->colOff[0], cy = o->pos[1] + o->colOff[1], ex = fabs(o->colSize[0]) / 2, ey = fabs(o->colSize[1]) / 2;
+    t->o = o; t->pc = pc; t->g = g; t->x0 = cx - ex; t->x1 = cx + ex; t->y0 = cy - ey; t->y1 = cy + ey;
+}
+static void colBuild(void) {   /* 서 있는 것이 바뀜: 맞닿은 것끼리 묶고 격자를 다시 만듦 */
+    static int off = -1; if (off < 0) off = getenv("JDH_NO_COL_MERGE") != NULL;
+    int n = nPC; for (int g = 0; g < nCMS; g++) { free(CMG[g].mem); free(CMS[g].hits); } free(CMG); free(CMS); CMG = NULL; CMS = NULL; nCMS = 0;
+    PI = jb_realloc(PI, sizeof(PItem) * (n + 1)); nPI = 0; PMINH = INFINITY;
+    for (int i = 0; i < n; i++) { double a = fabs(PC[i]->colSize[0]) / 2, b = fabs(PC[i]->colSize[1]) / 2; if (!a) a = INFINITY; if (!b) b = INFINITY; PMINH = fmin(PMINH, fmin(a, b)); }
+    if (off || n < 2) { for (int i = 0; i < n; i++) pItem(PC[i], i, -1); colGrid(); return; }
+    MGrp *G = jb_calloc(sizeof(MGrp) * n);
+    for (int m = 0; m < n; m++) {
+        Obj *o = PC[m]; double c[2] = {o->pos[0] + o->colOff[0], o->pos[1] + o->colOff[1]};
+        for (int q = 0; q < 2; q++) { G[m].lo[q] = c[q] - fabs(o->colSize[q]) / 2; G[m].hi[q] = c[q] + fabs(o->colSize[q]) / 2; }
+        G[m].key = mgKey(o->colE, o->cFricSet ? o->cFric : -1, o->cFricSet); if (G[m].key < 0) G[m].key = 1000 + m;
+        G[m].mem = jb_alloc(sizeof(int)); G[m].mem[0] = m; G[m].nm = 1;
+    }
+    nCMS = mgMerge(G, n, 2); CMG = G; CMS = jb_calloc(sizeof(Obj) * nCMS);
+    char *grouped = jb_calloc(n);
+    for (int g = 0; g < nCMS; g++) {
+        if (G[g].nm < 2) continue; Obj *f = PC[G[g].mem[0]]; CMS[g] = *f; CMS[g].hits = NULL;
+        for (int q = 0; q < G[g].nm; q++) grouped[G[g].mem[q]] = 1;
+        char nm[32]; snprintf(nm, sizeof nm, "\x01" "cm%d", g); CMS[g].id = jb_in(nm); CMS[g].parent = NULL; CMS[g].soft = NULL;
+        CMS[g].pos[0] = (G[g].lo[0] + G[g].hi[0]) / 2; CMS[g].pos[1] = (G[g].lo[1] + G[g].hi[1]) / 2;
+        CMS[g].colOff[0] = CMS[g].colOff[1] = 0; CMS[g].colSize[0] = G[g].hi[0] - G[g].lo[0]; CMS[g].colSize[1] = G[g].hi[1] - G[g].lo[1];
+        CMS[g].vel[0] = CMS[g].vel[1] = 0; CMS[g].angVel = 0; CMS[g].anchored = 1;
+    }
+    for (int i = 0; i < n; i++) if (!grouped[i]) pItem(PC[i], i, -1);
+    for (int g = 0; g < nCMS; g++) if (G[g].nm >= 2) pItem(&CMS[g], -1, g);
+    free(grouped); colGrid();
+}
+static void physScan(void) {   /* 오브젝트를 서 있는 콜라이더 (PC) · 나머지 콜라이더 (RC) · 움직일 수 있는 것 (AC) 으로 나눔 — 바뀐 것이 없으면 그대로 */
+    plTurn++;
+    #define REST(o_) do { Obj *q_ = (o_); if (q_) { if (q_->pln) plDirty = 1; q_->crest = plTurn + 30; } } while (0)   /* 움직이는 중인 것은 서 있는 것으로 치지 않음 */
+    for (int i = 0; i < nAn; i++) if (anims[i]->active) { REST(anims[i]->o); if (anims[i]->o->dead) REST(obj_get(anims[i]->id)); }
+    for (int i = 0; i < nTw; i++) if (tweens[i]->active) REST(tweens[i]->o);
+    for (int i = 0; i < nAnimObjs; i++) REST(animObjs[i]);
+    #undef REST
+    if (!plDirty && !actDirty && plGen == OBJ_GEN) {
+        for (int k = 0; k < 256 && k < nPC; k++) { if (plAt >= nPC) plAt = 0; Obj *o = PC[plAt++]; if (!colPlain(o) || colSig(o) != o->csig) { plDirty = 1; break; } }
+        if (!plDirty) return;
+    }
+    if (capScan < NORD + 1) { capScan = NORD + NORD / 2 + 64; PC = jb_realloc(PC, sizeof(Obj*) * capScan); RC = jb_realloc(RC, sizeof(Obj*) * capScan); AC = jb_realloc(AC, sizeof(Obj*) * capScan); NP = jb_realloc(NP, sizeof(Obj*) * capScan);
+        PK = jb_realloc(PK, sizeof(int) * capScan); RK = jb_realloc(RK, sizeof(int) * capScan); NK = jb_realloc(NK, sizeof(int) * capScan); }
+    uint64_t sig = 1469598103934665603ULL; int old = nPC; nPC = nRC = nAC = nNP = 0;
+    for (int i = 0; i < NORD; i++) {
+        Obj *o = ORD[i]; if (!o) continue; int pl = colPlain(o);
+        if (pl) {
+            uint64_t h = colSig(o); if (o->pln && o->csig != h) o->crest = plTurn + 120; o->csig = h;   /* 자주 옮기는 벽 (움직이는 발판) 은 한동안 따로 — 옮길 때마다 묶음을 다시 만들지 않게 */
+            if ((int)(o->crest - plTurn) > 0 || setOf(&kids, o->id, 0) || setOf(&links, o->id, 0)) pl = 0;
+            else { sig = (sig ^ (uint64_t)(uintptr_t)o ^ h) * 1099511628211ULL; sig ^= sig >> 31; PK[nPC] = i; PC[nPC++] = o; }
+        }
+        o->pln = pl; if (pl) continue;
+        NK[nNP] = i; NP[nNP++] = o;
+        if (colOn && o->hasCol && !o->ui) { RK[nRC] = i; RC[nRC++] = o; AC[nAC++] = o; } else if (isActive(o)) AC[nAC++] = o;
+    }
+    plGen = OBJ_GEN; plDirty = 0; actDirty = 0;
+    if (nPC != old || sig != PSIG || !PI) { PSIG = sig; colBuild(); }
+}
+static Obj *cmNear(int g, const double *c) {   /* 합친 묶음 g 에서 점 c 에 가장 가까운 원래 타일 */
     double best = 1e300; Obj *bo = NULL;
     for (int q = 0; q < CMG[g].nm; q++) {
-        int j = CMG[g].mem[q]; if (j >= n) continue; Obj *t = cs[j]; double d2 = 0;
+        Obj *t = PC[CMG[g].mem[q]]; double d2 = 0;
         for (int a = 0; a < 2; a++) { double e = fabs(c[a] - (t->pos[a] + t->colOff[a])) - fabs(t->colSize[a]) / 2; if (e > 0) d2 += e * e; }
         if (d2 < best) { best = d2; bo = t; }
     }
     return bo;
 }
 static void colUnmerge(void) {   /* 큰 사각형과 부딪힌 몸: 상대를 가장 가까운 원래 타일로 */
-    Obj **cs = CMB; int n = nCMB;
+    Obj **cs = RC; int n = nRC;   /* 서 있는 것끼리는 부딪히지 않으므로 나머지만 */
     for (int i = 0; i < n; i++) {   /* collidedObjId 목록: 합친 사각형 → 접점에 가장 가까운 원래 타일 (그 타일에도 이 몸을) */
         Obj *o = cs[i]; Hits *H = o->hits; if (o->colN != physN || !H || H->n != physN) continue;
         for (int q = H->k - 1; q >= 0; q--) {
             if (H->h[q].id[0] != '\x01') continue; int g = atoi(H->h[q].id + 3); double w[2] = {o->pos[0] + H->h[q].p[0], o->pos[1] + H->h[q].p[1]};
-            hitDel(H, q); if (g < 0 || g >= nCMS) continue; Obj *bo = cmNear(g, cs, n, w);
+            hitDel(H, q); if (g < 0 || g >= nCMS) continue; Obj *bo = cmNear(g, w);
             if (bo) { hitAdd(o, physN, bo->id, w[0], w[1], 0); hitAdd(bo, physN, o->id, w[0], w[1], 0); }
         }
     }
     for (int i = 0; i < n; i++) {
         Obj *o = cs[i]; if (o->colN != physN || !o->colWith || o->colWith[0] != '\x01') continue;
         int g = atoi(o->colWith + 3); if (g < 0 || g >= nCMS) continue;
-        double c[2] = {o->pos[0] + o->colOff[0], o->pos[1] + o->colOff[1]}, best = 1e300; Obj *bo = NULL;
-        for (int q = 0; q < CMG[g].nm; q++) {
-            int j = CMG[g].mem[q]; if (j >= n) continue; Obj *t = cs[j]; double d2 = 0;
-            for (int a = 0; a < 2; a++) { double e = fabs(c[a] - (t->pos[a] + t->colOff[a])) - fabs(t->colSize[a]) / 2; if (e > 0) d2 += e * e; }
-            if (d2 < best) { best = d2; bo = t; }
-        }
+        double c[2] = {o->pos[0] + o->colOff[0], o->pos[1] + o->colOff[1]}; Obj *bo = cmNear(g, c);
         if (bo) { o->colWith = bo->id; bo->colN = physN; bo->colWith = o->id; }
     }
 }
-typedef struct { Obj *o; double x0, x1; int d; } CB;
-static int cbcmp(const void *a, const void *b) { double x = ((const CB*)a)->x0, y = ((const CB*)b)->x0; return x < y ? -1 : x > y; }
-static void collide(Obj **cs0, int n0) {
-    if (n0 < 2) return;
-    nCCS = 0;
-    Obj **cs; int n = colMerged(cs0, n0, &cs);   /* 붙은 정적 타일은 큰 사각형 하나로 */
-    CB *L = jb_alloc(sizeof(CB) * n);
-    for (int i = 0; i < n; i++) {
-        Obj *o = cs[i]; double cx, ex;
-        if (o->angle) { OBB B = obb(o, o->colOff, o->colSize); cx = B.x; ex = B.hx * fabs(B.c) + B.hy * fabs(B.s); }
-        else { cx = o->pos[0] + o->colOff[0]; ex = fabs(o->colSize[0]) / 2; }
-        L[i].o = o; L[i].x0 = cx - ex; L[i].x1 = cx + ex; L[i].d = pushable(o) || (!o->anchored && animOf(o->id));
+typedef struct { Obj *o; double x0, x1; int d, k; } CB;   /* k = 만든 차례 (같은 x 면 이 차례로) */
+static int cbcmp(const void *a, const void *b) { const CB *p = a, *q = b; return p->x0 < q->x0 ? -1 : p->x0 > q->x0 ? 1 : p->k - q->k; }
+static void collide(void) {
+    static CB *L; static int capL; int n = 0, nd_ = 0; nCCS = 0;
+    #define CBPUT(o_, a_, b_, d_, k_) do { if (n == capL) { capL = capL ? capL * 2 : 256; L = jb_realloc(L, sizeof(CB) * capL); } L[n].o = o_; L[n].x0 = a_; L[n].x1 = b_; L[n].d = d_; L[n++].k = k_; } while (0)
+    for (int i = 0; i < nRC; i++) {
+        Obj *o = RC[i]; if (!o->hasCol || o->ui || !live(o)) continue; double cx, ex, cy, ey;
+        if (o->angle) { OBB B = obb(o, o->colOff, o->colSize); cx = B.x; ex = B.hx * fabs(B.c) + B.hy * fabs(B.s); cy = B.y; ey = B.hx * fabs(B.s) + B.hy * fabs(B.c); }
+        else { cx = o->pos[0] + o->colOff[0]; ex = fabs(o->colSize[0]) / 2; cy = o->pos[1] + o->colOff[1]; ey = fabs(o->colSize[1]) / 2; }
+        int d = pushable(o) || (!o->anchored && animOf(o->id)); CBPUT(o, cx - ex, cx + ex, d, RK[i]);
+        if (d && nPI) { double m = ey + ex + 4; colQuery(cx - ex, cy - ey - m, cx + ex, cy + ey + m, nd_); }   /* 위아래 여유: 이 틱에 밀려나는 만큼 */
+        nd_ += d;
     }
-    /* 같은 x 면 원래 순서 (안정 정렬) */
-    for (int i = 1; i < n; i++) { CB x = L[i]; int j = i - 1; while (j >= 0 && L[j].x0 > x.x0) { L[j + 1] = L[j]; j--; } L[j + 1] = x; }
+    if (!nd_) return;
+    if (nPI) for (int q = 0; q < nQH; q++) { PItem *t = &PI[QH[q]]; CBPUT(t->o, t->x0, t->x1, 0, t->g < 0 ? PK[t->pc] : NORD + t->g); }
+    #undef CBPUT
+    if (n < 2) return;
+    if (n > 24) qsort(L, n, sizeof(CB), cbcmp);
+    else for (int i = 1; i < n; i++) { CB x = L[i]; int j = i - 1; while (j >= 0 && cbcmp(&L[j], &x) > 0) { L[j + 1] = L[j]; j--; } L[j + 1] = x; }
     /* nd[k] = k 이후 첫 '움직이는 몸' — 서 있는 A 는 움직이는 B 와만 짝을 보면 되므로 서 있는 것 (타일 바닥 등) 을 건너뜀 · 짝을 보는 순서는 그대로 */
     int *nd = jb_alloc(sizeof(int) * (n + 1)); nd[n] = n;
     for (int k = n - 1; k >= 0; k--) nd[k] = L[k].d ? k : nd[k + 1];
@@ -233,6 +297,8 @@ static void collide(Obj **cs0, int n0) {
             CB *B = &L[k]; if (B->x0 > A->x1) break;
             if (!A->d && !B->d) continue;
             Obj *b = B->o;
+            if (!a->angle && !b->angle && !(A->d && a->cRot) && !(B->d && b->cRot)   /* 묶음 · 부모를 찾아보기 전에 겹치는지부터 */
+                && ((fabs(a->colSize[1]) + fabs(b->colSize[1])) / 2 <= fabs(a->pos[1] + a->colOff[1] - b->pos[1] - b->colOff[1]) || (fabs(a->colSize[0]) + fabs(b->colSize[0])) / 2 <= fabs(a->pos[0] + a->colOff[0] - b->pos[0] - b->colOff[0]))) continue;
             if ((a->parent || b->parent) && (isAncestor(a->id, b->id) || isAncestor(b->id, a->id))) continue;
             IdSet *lk = setOf(&links, a->id, 0); if (lk && is_has(lk, b->id)) continue;
             int da = A->d, db = B->d; double nx, ny, pen, h4[4] = {0, 0, 0, 0}, cp[2]; OBB oa, ob;
@@ -257,8 +323,8 @@ static void collide(Obj **cs0, int n0) {
         }
     }
     for (int it = 0; it < 12 && nCCS; it++) for (int k = 0; k < nCCS; k++) colSolve(&CCS[k]);
-    free(L); free(nd);
-    if (cs != cs0) colUnmerge();
+    free(nd);
+    if (nCMS) colUnmerge();
 }
 static int boxOf(Obj *o, double *b) {
     if (o->hasCol) { b[0] = o->pos[0] + o->colOff[0]; b[1] = o->pos[1] + o->colOff[1]; b[2] = fabs(o->colSize[0]) / 2; b[3] = fabs(o->colSize[1]) / 2; return 1; }
@@ -276,22 +342,29 @@ static int trigTouch(Obj *t, Obj *o, double tx, double ty, double tw, double th,
 }
 static void checkTriggers(void) {
     if (!trigOn) return;
+    if (plDirty || actDirty || plGen != OBJ_GEN) physScan();
     FOR_OBJ(t) {
         if (!t->hasTrig || !live(t) || t->ui) continue;
         double tx = t->pos[0] + t->trigOff[0], ty = t->pos[1] + t->trigOff[1], tw = fabs(t->trigSize[0]) / 2, th = fabs(t->trigSize[1]) / 2;
         OBB TB; int hasTB = 0; const char *hit = NULL;
         if (t->trigId && *t->trigId && obj_has(t->trigId)) { Obj *o = obj_get(t->trigId); if (live(o) && trigTouch(t, o, tx, ty, tw, th, &TB, &hasTB)) hit = t->trigId; }
-        if (!hit) for (int j = 0; j < NORD && !hit; j++) {
-            Obj *o = ORD[j]; if (!o) continue;
+        int hk = 0x7fffffff;
+        if (!hit && nPI) {   /* 서 있는 콜라이더는 격자에서 둘레의 것만 */
+            double ex = tw, ey = th, qx = tx, qy = ty; if (t->angle) { OBB B = obb(t, t->trigOff, t->trigSize); qx = B.x; qy = B.y; ex = B.hx * fabs(B.c) + B.hy * fabs(B.s); ey = B.hx * fabs(B.s) + B.hy * fabs(B.c); }
+            colQuery(qx - ex, qy - ey, qx + ex, qy + ey, 0);
+            for (int q = 0; q < nQH; q++) { PItem *I = &PI[QH[q]]; int nm = I->g < 0 ? 1 : CMG[I->g].nm;
+                for (int k = 0; k < nm; k++) { int pc = I->g < 0 ? I->pc : CMG[I->g].mem[k]; if (PK[pc] < hk && PC[pc] != t && trigTouch(t, PC[pc], tx, ty, tw, th, &TB, &hasTB)) { hk = PK[pc]; hit = PC[pc]->id; } } }
+        }
+        if (!hit || hk < 0x7fffffff) for (int j = 0; j < nNP && NK[j] < hk; j++) {
+            Obj *o = NP[j]; if (o->dead) continue;
             if (o == t || o->ui || (o->hasTrig && !o->hasCol && o->kind == OK_NONE) || !live(o) || isAncestor(o->id, t->id) || isAncestor(t->id, o->id)) continue;
-            if (trigTouch(t, o, tx, ty, tw, th, &TB, &hasTB)) hit = o->id;
+            if (trigTouch(t, o, tx, ty, tw, th, &TB, &hasTB)) { hit = o->id; break; }
         }
         if (hit) { t->isTrig = 1; t->trigId = hit; trigAny = 1; }
         else if (!t->trigHold) { t->isTrig = 0; t->trigId = ""; }
     }
 }
 static Obj *trigOf(Obj *o, Node *n) { if (!o->hasTrig) RT(n, "'%s' 은(는) 트리거가 아닙니다 (col.setTrigger 로 만든 오브젝트만)", o->id); checkTriggers(); return o; }
-static int isActive(Obj *o) { return !o->anchored && (o->vel[0] != 0 || o->vel[1] != 0 || (o->hasCol && o->colGrav) || (o->cRot && o->angVel != 0)); }
 static int physOn; static double physLast, tickAcc;
 static void physStart(void) { actDirty = 1; if (physOn) return; physOn = 1; physLast = perf_now(); tickAcc = 0; }
 static void physKick(Obj *o) { actDirty = 1; if (isActive(o)) physStart(); }
@@ -332,37 +405,22 @@ static int physTick(double dt) {
         }
         nAn = w_;
     }
-    static Obj **cs; static int capcs; int ncs = 0; double minH = INFINITY, maxV = 0;
-    if (capcs < NORD + 1) { capcs = NORD + 64; cs = jb_realloc(cs, sizeof(Obj*) * capcs); }
-    if (colOn) FOR_OBJ(o) if (o->hasCol && live(o) && !o->ui) {
-        cs[ncs++] = o;
-        double a = fabs(o->colSize[0]) / 2, b = fabs(o->colSize[1]) / 2;
-        if (!a) a = INFINITY; if (!b) b = INFINITY;
-        minH = fmin(minH, fmin(a, b));
+    double minH = nPC ? PMINH : INFINITY, maxV = 0;
+    if (plDirty || actDirty || plGen != OBJ_GEN) physScan();
+    for (int i = 0; i < nRC; i++) { Obj *o = RC[i]; if (!live(o)) continue; double a = fabs(o->colSize[0]) / 2, b = fabs(o->colSize[1]) / 2; if (!a) a = INFINITY; if (!b) b = INFINITY; minH = fmin(minH, fmin(a, b)); }
+    for (int i = 0; i < nAC; i++) {
+        Obj *o = AC[i]; if (!isActive(o)) continue;
+        double g = o->hasCol && o->colGrav ? fabs(GRAVITY * gravScale) * dt : 0;
+        maxV = fmax(maxV, fabs(o->vel[0]) + fabs(o->vel[1]) + g + (o->cRot ? fabs(o->angVel) * hypot(o->colSize[0], o->colSize[1]) / 2 : 0));
     }
-    /* 움직이는 오브젝트 목록 (만든 순서) — 카메라 따라가기만 있어도 매 틱 (250 번/초) 모든 오브젝트를 두 번씩 훑던 것을 한 번으로,
-     *   지난 틱에 하나도 없었고 그 뒤로 새로 생기거나 속도를 준 것이 없으면 (actDirty) 아예 훑지 않음 */
-    static Obj **act; static int capAct, nActLast;
-    if (capAct < NORD + 1) { capAct = NORD + 64; act = jb_realloc(act, sizeof(Obj*) * capAct); }
-    int nact = 0;
-    if (actDirty || nActLast > 0 || ncs) {
-        FOR_OBJ(o) if (isActive(o)) {
-            act[nact++] = o;
-            double g = o->hasCol && o->colGrav ? fabs(GRAVITY * gravScale) * dt : 0;
-            maxV = fmax(maxV, fabs(o->vel[0]) + fabs(o->vel[1]) + g + (o->cRot ? fabs(o->angVel) * hypot(o->colSize[0], o->colSize[1]) / 2 : 0));
-        }
-        actDirty = 0;
-    }
-    nActLast = nact;
+    int ncs = nRC + nPC;
     int steps = 1;
     if (ncs && minH < INFINITY) { steps = (int)ceil(maxV * dt / fmax(1, minH)); if (steps < 1) steps = 1; if (steps > 16) steps = 16; }
     double h = dt / steps;
     for (int st = 0; st < steps; st++) {
         int moved = 0;
-        /* 첫 걸음은 위 목록 · 나눈 걸음 (충돌로 새로 움직이게 된 것이 있을 수 있음) 은 전처럼 모두 */
-        int nst = st == 0 ? nact : NORD;
-        for (int _k = 0; _k < nst; _k++) {
-            Obj *o = st == 0 ? act[_k] : ORD[_k]; if (!o) continue;
+        for (int _k = 0; _k < nAC; _k++) {
+            Obj *o = AC[_k];
             if (!isActive(o) || animOf(o->id) || !live(o)) continue;
             active = 1;
             double *v = o->vel;
@@ -374,7 +432,7 @@ static int physTick(double dt) {
                 movePos(o, c0[0] + dx * cc - dy * ss, c0[1] + dx * ss + dy * cc); moved = 1;
             }
         }
-        if (ncs > 1 && (moved || st == 0)) { colH = h; collide(cs, ncs); }
+        if (ncs > 1 && nRC && (moved || st == 0)) { colH = h; collide(); }
         any = any || moved;
     }
     if (camOn && camFollow()) { any = 1; active = 1; }
@@ -401,6 +459,7 @@ void gfx_tick_loop(double dtms) {
     }
     if (perf_now() - spatT >= 33) { spatT = perf_now(); spatial(); }
     if (!physOn) return;
+    physScan();
     double now = perf_now(), el = now - physLast; physLast = now;
     if (el > 250) el = 250;
     tickAcc += el;

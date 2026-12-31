@@ -318,7 +318,7 @@ static void render3dB(DrawList *dl) {   /* oje.setAntiAliasing(true): 3D 를 가
         double e_ = perf_now(), fr = lastS ? a0 - lastS : 0, cpu = e_ - a0 - R3_MS[2]; lastS = a0; if (!w0) w0 = a0;
         static double prevGl, prevCpu, prevPr; static long pc[8];
         static double flMs = -1; if (flMs < 0) { const char *e = getenv("JDH_FRAMELOG_MS"); flMs = e ? atof(e) : 12; }   /* 이보다 긴 프레임은 한 줄씩 (165 Hz 한 프레임 = 6 ms) */
-        if (ff && fr > flMs) fprintf(ff, "  끊김 %.0f ms (지난 프레임: 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 텍스쳐 올림 %ld KB · 만들기 %ld · 밉맵 %ld (%ld KB) · 붙박이 버퍼 %ld KB · 흘림 %ld KB · 굽기 %ld · 그림나무 %ld)\n", fr, prevCpu, prevGl, prevPr, fr - prevCpu - prevGl - prevPr, pc[0] >> 10, pc[4], pc[1], pc[2] >> 10, pc[3] >> 10, pc[5] >> 10, pc[6], pc[7]);
+        if (ff && fr > flMs) fprintf(ff, "  끊김 %.0f ms (지난 프레임: 3D CPU %.1f · GL/GPU %.1f · 화면 내기 %.1f · 나머지 %.1f · 텍스쳐 올림 %ld KB · 만들기 %ld · 밉맵 %ld (%ld KB) · 붙박이 버퍼 %ld KB · 흘림 %ld KB · 굽기 %ld · 그림나무 %ld · 셰이더 %.0f ms %d 개)\n", fr, prevCpu, prevGl, prevPr, fr - prevCpu - prevGl - prevPr, pc[0] >> 10, pc[4], pc[1], pc[2] >> 10, pc[3] >> 10, pc[5] >> 10, pc[6], pc[7], SHMS, SHN); if (fr > flMs) SHMS = 0, SHN = 0;
         static double pv[16]; double cv[16] = {R3_MS[0], R3_MS[1], SPK[0], SPK[1], SPK[2], SPK[3], RT_FLR[0], RT_FLR[1], RT_FLR[2], RT_FLR[3], RT_FLR[4], RT_FLR[5], R3P[0], R3P[1], R3P[2], R3P[3]}; for (int q = 0; q < 6; q++) RT_FLR[q] = 0;
         double pin[4] = {RD_PIN[0], RD_PIN[1], RD_PIN[2], RD_PIN[3]}; RD_PIN[0] = RD_PIN[1] = RD_PIN[2] = RD_PIN[3] = 0;
         static double ttP[6], ttD[6], ttPv[6]; for (int q = 0; q < 6; q++) { ttD[q] = TT[q] - ttP[q]; ttP[q] = TT[q]; }

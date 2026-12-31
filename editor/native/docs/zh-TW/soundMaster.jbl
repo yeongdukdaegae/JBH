@@ -5,6 +5,7 @@
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   要用樂器演奏音符，請用子函式庫 mozzarella (Use mozzarella call moz;) — moz.playNote("揚聲器", 音, 八度, 樂器, 秒, 力度);
 //
 // ── 放入聲音 ───────────────────────────
 //   透過 ☰ 開啟 · 拖放把 .wav · .mp3 · .ogg · .m4a 放入專案 (在檔案清單中點選可試聽)

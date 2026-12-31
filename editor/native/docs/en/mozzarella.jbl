@@ -1,0 +1,46 @@
+// mozzarella — built-in sub-library of soundMaster · instruments (read-only reference)
+// Plays notes directly, without sound files. It depends on soundMaster: the same file needs Use DisPlayer (or obJector) · Magellan · soundMaster.
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;
+//   Use Magellan call mag;
+//   Use soundMaster call sou;
+//   Use mozzarella call moz;
+//
+// ── Playing notes ──
+//   moz.playNote("speaker", note, octave, instrument, seconds, strength);   play one note on the speaker — does not wait for it to end
+//     · note         1 C · 2 D · 3 E · 4 F · 5 G · 6 A · 7 B   ·   black keys: 1.5 C# · 2.5 D# · 4.5 F# · 5.5 G# · 6.5 A# (no 3.5 or 7.5)
+//     · octave       0 ~ 8 — 4 = middle of the piano (note 6 · octave 4 = 440 Hz) · 5 = one octave higher
+//     · seconds      how long the note is held (0.5 = half a second · up to 600) — piano · guitar · marimba · music box fade by themselves before that
+//     · strength   0–1 — 0.3 soft · 0.7 normal (used when left out) · 1 hard — changes the tone as well as the loudness: harder is brighter, softer is mellower
+//
+// ── Instrument numbers ──
+//   0 8-bit beep · 1 piano · 2 electric piano · 3 organ · 4 acoustic guitar · 5 electric guitar · 6 bass · 7 violin
+//   8 cello · 9 flute · 10 clarinet · 11 saxophone · 12 trumpet · 13 marimba · 14 music box
+//
+// ── Your own sound as an instrument ──
+//   moz.setAsVInst("file", octave, note, number);   registers a sound file as an instrument — octave and note = the pitch it was recorded at · then use the number as the instrument in moz.playNote
+//     · file         a .wav · .mp3 · .ogg path inside the project, or a name given by mag.importFile
+//     · number       15 ~ 999 (0 ~ 14 are built in) · registering more files of other pitches under the same number uses the one closest to the played note (large shifts sound unnatural, so one per octave is best)
+//     · the note ends when the file ends · higher notes end sooner
+//     · e.g. moz.setAsVInst("assets/bell.wav", 5, 1, 20);   moz.playNote("band", 3, 5, 20, 1);
+//
+// ── Tips ──
+//   · chord = calls in a row · melody = wait(milliseconds); between them
+//   · speaker volume · fades · spatial sound apply: sou.setVol · sou.setFadeout · sou.spk.speaker.belongto · stop with sou.break("speaker");
+//   · up to 64 notes at once — beyond that the oldest fades out · not in JawBreaker Lite
+//
+// ── Example ──
+//   run{
+//       dis.setDisplay();
+//       sou.setSpeaker("band");
+//       moz.playNote("band", 1, 4, 1, 1.5);     // chord C E G (piano)
+//       moz.playNote("band", 3, 4, 1, 1.5);
+//       moz.playNote("band", 5, 4, 1, 1.5);
+//       jaw.wait(1500);
+//       moz.playNote("band", 1, 4, 11, 0.45);   // C D E on the saxophone
+//       jaw.wait(500);
+//       moz.playNote("band", 2, 4, 11, 0.45);
+//       jaw.wait(500);
+//       moz.playNote("band", 3, 4, 11, 0.9);
+//   }

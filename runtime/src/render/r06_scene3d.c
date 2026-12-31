@@ -53,6 +53,10 @@ static void vxRun(void *cx, int a, int b) {   /* 꼭짓점: 크기 → Z → X �
 }
 typedef struct { Obj *o, *fo; const M3 *m; const Model3 *md; const Part3 *pt; double (*W)[3], (*C)[3]; const XF3 *xf; const double *s; int mirror, r, g, b, al, smP, useF, nLO, ovis; const float (*NRM)[9]; SDL_Texture *tex[4]; const double *uvm;
     const float *opl, *sky; const unsigned long long *svm; Obj **LO; double skyO, pc[3], gk, gc[3]; unsigned char *cls; const int *L; Tri3 *T; Hit3 *H; int seq; } TfCx;
+/* 라이브러리를 부르지 않는 최소 · 최대 · 내림 (삼각형마다 수십 번) */
+static inline double dmn_(double a, double b) { return a < b ? a : b; }
+static inline double dmx_(double a, double b) { return a > b ? a : b; }
+static inline double dfl_(double x) { if (!(x > -1e9 && x < 1e9)) return floor(x); int t = (int)x; return t > x ? t - 1 : t; }
 static void tfClass(void *cx, int a, int b) {   /* 0 = 안 보임 · 1 = 빠른 길 · 2 = 예전 길 */
     const TfCx *Q = cx; double hw = C3W / 2 * 1.02, hh = C3H / 2 * 1.02, R2 = OJE_EXR > 0 ? OJE_EXR * OJE_EXR : 1e300; int direct = GLON;
 #ifndef JB_WASM
@@ -68,7 +72,7 @@ static void tfClass(void *cx, int a, int b) {   /* 0 = 안 보임 · 1 = 빠른 
         Q->cls[ti] = ok ? 1 : 2; }
 }
 static void tfLit(const TfCx *Q, const double *w, const double *n, double *lc) {   /* 빛 오브젝트 (oje.setObjLight) */
-    for (int L = 0; L < Q->nLO; L++) { Obj *lo = Q->LO[L]; if (lo == Q->o) continue; double d[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, dd = dot3(d, d), dl = sqrt(dd), f = dl < 1e-9 ? 1 : fmax(0, dot3(n, d) / dl); f *= lo->m3->lightK / (1 + dd / 16); for (int q = 0; q < 3; q++) lc[q] += f * lo->m3->lightC[q]; }
+    for (int L = 0; L < Q->nLO; L++) { Obj *lo = Q->LO[L]; if (lo == Q->o) continue; double d[3] = {lo->pos[0] - w[0], lo->pos[1] - w[1], lo->m3->z - w[2]}, dd = dot3(d, d), dl = sqrt(dd), f = dl < 1e-9 ? 1 : dmx_(0, dot3(n, d) / dl); f *= lo->m3->lightK / (1 + dd / 16); for (int q = 0; q < 3; q++) lc[q] += f * lo->m3->lightC[q]; }
 }
 static void tfFill(void *cx, int a, int b) {
     const TfCx *Q = cx; const M3 *m = Q->m; const Model3 *md = Q->md; const Part3 *pt = Q->pt; const double *s = Q->s; const XF3 *f = Q->xf; float ovis[OPX_MAX]; const double hx = C3W / 2, hy = C3H / 2; double fl_ = fluoOf(m, Q->fo);
@@ -80,14 +84,14 @@ static void tfFill(void *cx, int a, int b) {
         double e1[3] = {w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]}, e2[3] = {w[2][0] - w[0][0], w[2][1] - w[0][1], w[2][2] - w[0][2]}, nn[3]; cross3(e1, e2, nn); norm3(nn);
         int al = Q->al;
         if (wsh && al < 255) { double v[3] = {C3E[0] - (w[0][0] + w[1][0] + w[2][0]) / 3, C3E[1] - (w[0][1] + w[1][1] + w[2][1]) / 3, C3E[2] - (w[0][2] + w[1][2] + w[2][2]) / 3}; norm3(v);
-            double fr = watFres(fabs(dot3(nn, v)), md->wf0 > 0 ? md->wf0 : 0.02), fo = pt->fm ? fmax(pt->fm[ti][0], fmax(pt->fm[ti][1], pt->fm[ti][2])) : 0; fr = fr + (1 - fr) * 0.5 * fo; al = (int)(al + (255 - al) * fr); }
+            double fr = watFres(fabs(dot3(nn, v)), md->wf0 > 0 ? md->wf0 : 0.02), fo = pt->fm ? dmx_(pt->fm[ti][0], dmx_(pt->fm[ti][1], pt->fm[ti][2])) : 0; fr = fr + (1 - fr) * 0.5 * fo; al = (int)(al + (255 - al) * fr); }
         SDL_Color col[3];
         if (Q->smP) {
             float fN[9]; if (Q->useF) { const double *p0 = md->v[t[0]], *p1 = md->v[t[1]], *p2 = md->v[t[2]]; double g1[3], g2[3], c3[3]; for (int q = 0; q < 3; q++) { g1[q] = p1[q] - p0[q]; g2[q] = p2[q] - p0[q]; } cross3(g1, g2, c3); norm3(c3); for (int q = 0; q < 9; q++) fN[q] = (float)c3[q % 3]; }
             for (int q = 0; q < 3; q++) { const float *N = Q->useF ? fN + kk[q] * 3 : Q->NRM[ti] + kk[q] * 3; double x = N[0] * is[0], y = N[1] * is[1], z = N[2] * is[2], h;
                 h = x * f->cz - y * f->sz; y = x * f->sz + y * f->cz; x = h; h = y * f->cx - z * f->sx; z = y * f->sx + z * f->cx; y = h; h = x * f->cy + z * f->sy; z = -x * f->sy + z * f->cy; x = h;
                 double vn[3] = {x, y, z}; norm3(vn); if (dot3(vn, nn) < 0) { vn[0] = -vn[0]; vn[1] = -vn[1]; vn[2] = -vn[2]; }
-                double li = (CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(vn, CAM3.light))) * (Q->sky ? fmax(0.04, Q->sky[t[kk[q]]]) : Q->skyO), l3[3] = {li, li, li};
+                double li = (CAM3.amb + (1 - CAM3.amb) * dmx_(0, dot3(vn, CAM3.light))) * (Q->sky ? dmx_(0.04, Q->sky[t[kk[q]]]) : Q->skyO), l3[3] = {li, li, li};
                 if (Q->nLO) tfLit(Q, w[q], vn, l3);
                 if (Q->opl) for (int j = 0; j < 3; j++) l3[j] += Q->opl[ix[q] * 3 + j];
                 else if (nOLV) { if (Q->svm) for (int L = 0; L < nOLV; L++) ovis[L] = opxVb(Q->svm, ix[q], L, w[q]); opxAdd(w[q], vn, Q->ovis ? ovis : NULL, l3); }
@@ -96,7 +100,7 @@ static void tfFill(void *cx, int a, int b) {
                 double G = 255 * Q->gk, cr = Q->r * l3[0] + G * Q->gc[0], cg = Q->g * l3[1] + G * Q->gc[1], cb = Q->b * l3[2] + G * Q->gc[2];
                 col[q].r = (Uint8)(cr < 255 ? cr : 255); col[q].g = (Uint8)(cg < 255 ? cg : 255); col[q].b = (Uint8)(cb < 255 ? cb : 255); col[q].a = (Uint8)al; }
         } else {
-            double lit = CAM3.amb + (1 - CAM3.amb) * fmax(0, dot3(nn, CAM3.light)); lit *= Q->sky ? fmax(0.04, (Q->sky[t[0]] + Q->sky[t[1]] + Q->sky[t[2]]) / 3) : Q->skyO; double lc[3] = {lit, lit, lit};
+            double lit = CAM3.amb + (1 - CAM3.amb) * dmx_(0, dot3(nn, CAM3.light)); lit *= Q->sky ? dmx_(0.04, (Q->sky[t[0]] + Q->sky[t[1]] + Q->sky[t[2]]) / 3) : Q->skyO; double lc[3] = {lit, lit, lit};
             if (Q->nLO) tfLit(Q, Q->pc, nn, lc);
             if (Q->opl) for (int j = 0; j < 3; j++) lc[j] += (Q->opl[t[0] * 3 + j] + Q->opl[t[1] * 3 + j] + Q->opl[t[2] * 3 + j]) / 3;
             else if (nOLV) { if (Q->svm) for (int L = 0; L < nOLV; L++) ovis[L] = (opxVb(Q->svm, t[0], L, Q->W[t[0]]) + opxVb(Q->svm, t[1], L, Q->W[t[1]]) + opxVb(Q->svm, t[2], L, Q->W[t[2]])) / 3; opxAdd(Q->pc, nn, Q->ovis ? ovis : NULL, lc); }
@@ -109,9 +113,9 @@ static void tfFill(void *cx, int a, int b) {
         if (tx && Q->tex[1] && md->cave) { double px = z3 > NEAR3 ? md->prm[(pt - md->p) < 3 ? (pt - md->p) : 0] * C3f / z3 : 0; if (px > 0) tx = Q->tex[px < 45 ? 3 : px < 100 ? 2 : px < 200 ? 1 : 0]; }
         const float *uv = pt->uv ? pt->uv[ti] : NULL; if (!uv) tx = NULL;
         double U[3], V[3]; for (int q = 0; q < 3; q++) { U[q] = uv ? uv[kk[q] * 2] : 0; V[q] = uv ? uv[kk[q] * 2 + 1] : 0; }
-        if (tx) { double ku = floor(fmin(U[0], fmin(U[1], U[2])) + 1e-6), kv = floor(fmin(V[0], fmin(V[1], V[2])) + 1e-6); const double *u = Q->uvm;
-            for (int q = 0; q < 3; q++) { double x = fmax(0, fmin(1, U[q] - ku)), y = fmax(0, fmin(1, V[q] - kv)); if (u[4]) x = 1 - x; if (u[5]) y = 1 - y; U[q] = (u[0] + x * u[2]) / u[6]; V[q] = (u[1] + y * u[3]) / u[7]; } }
-        T->t = tx; T->ymax = (float)fmax(w[0][1], fmax(w[1][1], w[2][1])); T->lay = T3_GROUND; T->depth = dmax ? (float)fmax(c[0][2], fmax(c[1][2], c[2][2])) : (float)z3; T->fr = (unsigned char)(tx ? T3_FR : 1);
+        if (tx) { double ku = dfl_(dmn_(U[0], dmn_(U[1], U[2])) + 1e-6), kv = dfl_(dmn_(V[0], dmn_(V[1], V[2])) + 1e-6); const double *u = Q->uvm;
+            for (int q = 0; q < 3; q++) { double x = dmx_(0, dmn_(1, U[q] - ku)), y = dmx_(0, dmn_(1, V[q] - kv)); if (u[4]) x = 1 - x; if (u[5]) y = 1 - y; U[q] = (u[0] + x * u[2]) / u[6]; V[q] = (u[1] + y * u[3]) / u[7]; } }
+        T->t = tx; T->ymax = (float)dmx_(w[0][1], dmx_(w[1][1], w[2][1])); T->lay = T3_GROUND; T->depth = dmax ? (float)dmx_(c[0][2], dmx_(c[1][2], c[2][2])) : (float)z3; T->fr = (unsigned char)(tx ? T3_FR : 1);
         T->sg = T3_SG; T->ior = T3_IOR; T->a0 = (unsigned char)T3_A0; memcpy(T->bc, T3_BC, 3); T->ro = (unsigned short)T3_RO;
         Hit3 *h = &Q->H[k]; h->face = Q->fo; h->model = Q->o; h->depth = (float)z3; h->lay = T3_GROUND; h->ymax = T->ymax;
         for (int q = 0; q < 3; q++) { double iz = 1 / c[q][2]; T->v[q].position.x = h->x[q] = (float)(hx + C3f * c[q][0] * iz); T->v[q].position.y = h->y[q] = (float)(hy - C3f * c[q][1] * iz); T->v[q].color = col[q]; T->v[q].tex_coord.x = (float)U[q]; T->v[q].tex_coord.y = (float)V[q]; T->cz[q] = (float)c[q][2]; }
@@ -120,11 +124,11 @@ static void tfFill(void *cx, int a, int b) {
 static unsigned char *TFC; static int *TFL, TFcap;
 static int tfPart(TfCx *Q) {   /* 돌려줌: 예전 길로 갈 삼각형이 있으면 1 (TFC == 2 인 것만) */
     int n = Q->pt->ntri, nf = 0, ns = 0; if (n > TFcap) { TFcap = n + 1024; TFC = jb_realloc(TFC, TFcap); TFL = jb_realloc(TFL, sizeof(int) * TFcap); }
-    Q->cls = TFC; Q->L = TFL; jb_pfor(n, tfClass, Q, 3000);
+    Q->cls = TFC; Q->L = TFL; jb_pfor(n, tfClass, Q, 700);
     for (int i = 0; i < n; i++) { if (TFC[i] == 1) TFL[nf++] = i; else ns += TFC[i] == 2; }
     if (nf) { int c0 = capT3B; while (nT3B + nf > capT3B) capT3B = capT3B ? capT3B * 2 : 1024; if (c0 != capT3B) T3B = jb_realloc(T3B, sizeof(Tri3) * capT3B);
         c0 = capH3; while (nH3 + nf > capH3) capH3 = capH3 ? capH3 * 2 : 256; if (c0 != capH3) H3 = jb_realloc(H3, sizeof(Hit3) * capH3);
-        Q->T = T3B + nT3B; Q->H = H3 + nH3; Q->seq = nT3B; jb_pfor(nf, tfFill, Q, 1200); nT3B += nf; nH3 += nf; T3_BUDGET += nf; }
+        Q->T = T3B + nT3B; Q->H = H3 + nH3; Q->seq = nT3B; jb_pfor(nf, tfFill, Q, 600); nT3B += nf; nH3 += nf; T3_BUDGET += nf; }
     return ns > 0;
 }
 static void render3dIn(DrawList *dl) {
@@ -229,6 +233,9 @@ static void render3dIn(DrawList *dl) {
     for (int vq = 0; vq < nVIS; vq++) { int i = VIS[vq];
         if (MIRP && mirIn(VOBJ(i))) continue;   /* 거울 그림: 거울 자신은 빼고 */
         if (vq + 8 < nVIS) { const char *po = (const char *)VOBJ(VIS[vq + 8]); __builtin_prefetch(po); __builtin_prefetch(po + 64); __builtin_prefetch(po + offsetof(Obj, m3)); }   /* 앞 물체 미리 읽기 */
+        if (vq + 5 < nVIS) { const Obj *q = VOBJ(VIS[vq + 5]); const char *pm = (const char *)q->m3; if (pm) { __builtin_prefetch(pm); __builtin_prefetch(pm + offsetof(M3, nf)); __builtin_prefetch(pm + offsetof(M3, glow)); __builtin_prefetch(pm + offsetof(M3, fco)); __builtin_prefetch(pm + offsetof(M3, fluo)); } }
+        if (vq + 3 < nVIS) { const M3 *q = VOBJ(VIS[vq + 3])->m3; if (q && q->fco && q->nf <= 8) for (int k = 0; k < q->nf; k++) { const char *f = (const char *)q->fco[k]; if (f) { __builtin_prefetch(f + offsetof(Obj, color)); __builtin_prefetch(f + offsetof(Obj, off)); __builtin_prefetch(f + offsetof(Obj, m3)); } } }   /* 상자의 면 오브젝트도 */
+        if (vq + 1 < nVIS) { const M3 *q = VOBJ(VIS[vq + 1])->m3; if (q && q->fco && q->fcg == gfx_obj_gen() && q->nf <= 8) for (int k = 0; k < q->nf; k++) { const Obj *f = q->fco[k]; if (f && f->m3) { __builtin_prefetch((const char *)f->m3 + offsetof(M3, glow)); __builtin_prefetch((const char *)f->m3 + offsetof(M3, fluo)); } } }
         if (ctOn) { double t_ = perf_now(); CT_MS[ctC] += t_ - ctT; ctT = t_; } ctC = 0; T3_DF = 0;
         { static int on = -1; if (on < 0) on = getenv("JDH_OBJMS") != NULL; if (on) {   /* 시험용: 물체마다 CPU ms (240 프레임 평균 · 거울 그림은 한 줄) */ static const char *ln; static double tl, acc[64]; static const char *nm[64]; static int nn, fr; double t_ = perf_now();
             if (ln) { int k; for (k = 0; k < nn && nm[k] != ln; k++); if (k == nn && nn < 64) nm[nn++] = ln; if (k < 64) acc[k] += t_ - tl; }
@@ -243,10 +250,10 @@ static void render3dIn(DrawList *dl) {
         if (sf) md = softMesh(md, sf); SkAnim *ska = sf ? NULL : SKA(m); if (ska) md = gfx_sk_model(ska, !GLON);   /* 뼈 자세 · GPU 로 그리면 꼭짓점은 필요할 때만 */
         double s[3] = {o->scale[0], o->scale[1], m->sz}, P_[3] = {o->pos[0], o->pos[1], m->z};
         if (!sf && md->np == 1 && md->name && !strcmp(md->name, "sphere") && md->nv > 7 * 13) {   /* 작게 보이는 공은 낮은 해상도 공으로 (LOD) — 작은 공 20개가 매 프레임 삼각형 2만 개였음 */
-            static Model3 *LODS[4]; static const int SEG[4] = {8, 12, 18, 24};
+            static Model3 *LODS[6]; static const int SEG[6] = {4, 6, 8, 12, 18, 24};   /* 둘레가 어긋나는 양이 0.2 화소를 넘지 않게 */
             double d[3] = {P_[0] - C3E[0], P_[1] - C3E[1], P_[2] - C3E[2]}, z = dot3(d, C3F), R = 0.5 * fmax(fabs(s[0]), fmax(fabs(s[1]), fabs(s[2])));
             double px = z > NEAR3 ? R * C3f / z : 1e9;   /* 화면 반지름 (화소) */
-            int L = px < 8 ? 0 : px < 20 ? 1 : px < 45 ? 2 : px < 90 ? 3 : -1;
+            int L = px < 2 ? 0 : px < 4.4 ? 1 : px < 8 ? 2 : px < 20 ? 3 : px < 45 ? 4 : px < 90 ? 5 : -1;
             if (L >= 0) { if (!LODS[L]) LODS[L] = m3_sphere(SEG[L]); if (LODS[L]->nv < md->nv) md = LODS[L]; }
         }
         const Imp *imp = NULL, *impB = NULL; const Model3 *mdB = NULL; int dq = 0; double lpx = 0; T3_PX = 0;   /* impB · mdB = LOD 디더 전환의 먼 단계 · dq = 가까운 단계가 차지하는 화소 (1 ~ 15 / 16) */
@@ -348,7 +355,7 @@ static void render3dIn(DrawList *dl) {
         XF3 xf = {{s[0], s[1], s[2]}, {P_[0], P_[1], P_[2]}, cos(m->rot[0] * D2R), sin(m->rot[0] * D2R), cos(m->rot[1] * D2R), sin(m->rot[1] * D2R), cos(m->rot[2] * D2R), sin(m->rot[2] * D2R)};
         double Wx[3][3], Cx[3][3];
         if (!sf && pvWant()) { double pm[9]; rtXf(m, pm); pvNote(m, md, pm, s, P_, 1); }   /* 움직임 흐림 · 시간 누적: 지난 프레임의 자세 */
-        if (!sf && md->nv >= 256) { VxCx Q = {&xf, s, W, Cm, md}; jb_pfor(md->nv, vxRun, &Q, 6000); }
+        if (!sf && md->nv >= 256) { VxCx Q = {&xf, s, W, Cm, md}; jb_pfor(md->nv, vxRun, &Q, 1500); }
         else for (int k = 0; k < md->nv; k++) {   /* 크기 → Z → X → Y 로 돌림 → 위치 */
             double x = md->v[k][0], y = md->v[k][1], z = md->v[k][2], t;
             if (sf) { double q[3] = {(x - sf->lo[0]) / sf->ext[0], (y - sf->lo[1]) / sf->ext[1], (z - sf->lo[2]) / sf->ext[2]}, d[3]; if (VC) { VC[k] = soft_comp(sf, q); soft_at_c(sf, q, VC[k], d); } else soft_at(sf, q, d); x += d[0] * sf->ext[0]; y += d[1] * sf->ext[1]; z += d[2] * sf->ext[2]; }
@@ -467,7 +474,17 @@ static void render3dIn(DrawList *dl) {
             }
         }
         for (int pi = 0; pi < md->np; pi++) {
-            Part3 *pt = &md->p[pi]; Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL;
+            Part3 *pt = &md->p[pi];
+            if (pt->ntri <= 4 && !VC && !(T3_RTR && m->rtr)) {   /* 면 전체가 뒤를 보거나 화면 밖이면 여기서 끝 — 면 오브젝트 (넓게 흩어진 메모리) · 색 · 그림을 읽지 않음 (상자는 여섯 면 중 셋이 늘 뒷면) */
+                int vis = 0;
+                for (int ti = 0; ti < pt->ntri && !vis; ti++) {
+                    int ia = pt->t[ti][0], ib = pt->t[ti][1], ic = pt->t[ti][2]; if (mirror) { int q = ib; ib = ic; ic = q; }
+                    double e1[3] = {W[ib][0] - W[ia][0], W[ib][1] - W[ia][1], W[ib][2] - W[ia][2]}, e2[3] = {W[ic][0] - W[ia][0], W[ic][1] - W[ia][1], W[ic][2] - W[ia][2]}, nn[3], toE[3] = {C3E[0] - W[ia][0], C3E[1] - W[ia][1], C3E[2] - W[ia][2]};
+                    cross3(e1, e2, nn); vis = dot3(nn, toE) > 0 && !triOut(Cm[ia], Cm[ib], Cm[ic]);
+                }
+                if (!vis) continue;
+            }
+            Obj *fo = m->vf ? (pi < m->nvf ? m->vf[pi] : NULL) : pi < m->nf ? faceObj(m, pi) : NULL;
             if (fo && (fo->off || fo->alpha == 0)) continue;
             Obj *co = fo && !md->own ? fo : o; const char *hex = adjHex(co, co == fo ? fo->color : pt->color[0] ? pt->color : o->color);
             int al = fo && fo->alpha >= 0 ? fo->alpha : 255; if (o->alpha >= 0) al = al * o->alpha / 255;
@@ -626,7 +643,7 @@ static void render3dIn(DrawList *dl) {
         T3_FR = 0;
         if (VC) fracFaces(o, sf, &xf, T3_GROUND, nLO, LO);
     }
-    OLM = OPM = ~0ull; sparkEmit(); wkEmit3(); ptcEmit3(); fogEmit3(); ultCloudEmit(); vlineEmit3();
+    OLM = OPM = ~0ull; sparkEmit(); lzFrame(dl); wkEmit3(); ptcEmit3(); fogEmit3(); ultCloudEmit(); vlineEmit3();
     T3_DF = 0; T3_RTR = 0; T3_BL = 0; R3P[2] = perf_now() - r3p0; r3p0 = perf_now();
     if (!nT3B && !nRIT) { if (nGasQ && !MIRP) gasPass(dl); return; }
     if (nG3) {   /* 층: 바닥 높이를 낮은 것부터 h1 < h2 … — 바닥 k 는 2k + 1 · 그 밖의 삼각형은 2 × (꼭대기가 위에 있는 바닥 수) — 같은 층 안에서만 먼 것부터 */

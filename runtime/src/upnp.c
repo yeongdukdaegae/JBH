@@ -70,8 +70,8 @@ static char *http(const char *url, const char *method, const char *soapAction, c
     n += snprintf(req + n, (size_t)bl + 1024 - n, "\r\n%s", body ? body : "");
     int sent = 0; while (sent < n) { int k = (int)send(s, req + sent, n - sent, 0); if (k <= 0) break; sent += k; }
     free(req);
-    size_t cap = 8192, len = 0; char *buf = malloc(cap);
-    for (;;) { if (len + 4096 > cap) { cap *= 2; if (cap > (1u << 20)) break; buf = realloc(buf, cap); } int k = (int)recv(s, buf + len, 4096, 0); if (k <= 0) break; len += (size_t)k; }
+    size_t cap = 8192, len = 0; char *buf = malloc(cap + 1);
+    for (;;) { if (len + 4096 > cap) { cap *= 2; if (cap > (1u << 20)) break; buf = realloc(buf, cap + 1); } int k = (int)recv(s, buf + len, 4096, 0); if (k <= 0) break; len += (size_t)k; }
     CLOSES(s); buf[len] = 0;
     int st = 0; sscanf(buf, "HTTP/%*s %d", &st); if (status) *status = st;
     char *b = strstr(buf, "\r\n\r\n"); if (!b) { free(buf); return NULL; }

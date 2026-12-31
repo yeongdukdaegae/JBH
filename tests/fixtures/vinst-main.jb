@@ -1,0 +1,24 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Magellan call mag;
+Use soundMaster call sou;
+Use mozzarella call moz;
+// moz.setAsVInst — 사인파 파일을 악기로 등록해 다른 음 · 옥타브로 연주 (소리 파일은 tests/moz.py 가 만듦)
+run{
+    dis.setDisplay();
+    sou.setSpeaker("s");
+    mag.importFile("assets/a4.wav") save as ("a4");
+    moz.setAsVInst("a4", 4, 6, 20);
+    moz.setAsVInst("assets/short.wav", 4, 6, 21);
+    wait(500);
+    moz.playNote("s", 6, 4, 20, 0.5); wait(1000);
+    moz.playNote("s", 6, 5, 20, 0.5); wait(1000);
+    moz.playNote("s", 1, 4, 20, 0.5); wait(1000);
+    moz.playNote("s", 6.5, 4, 20, 0.5); wait(1000);
+    moz.playNote("s", 6, 4, 21, 0.8); wait(1000);
+    moz.setAsVInst("assets/a6.wav", 6, 6, 20);
+    moz.playNote("s", 6, 6, 20, 0.5); wait(1000);
+    moz.playNote("s", 6, 4, 20, 0.5, 0.3); wait(1000);
+    jaw.log("vinst ok");
+    jaw.terminate();
+}

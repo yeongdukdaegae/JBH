@@ -281,6 +281,12 @@ static Node *primary(void) {
                 Node *c = callN(t->line, t->v, !strcmp(f->v, "text") ? "input.text" : "input.done");
                 nl_push(&c->args, strN(a->v, a->line, 0)); return c;
             }
+            if (T()->t == T_ID && !strcmp(T()->v, "slider") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* can.slider.id.value · held · done (슬라이더) */
+                S->p += 2; Tok *a = T(); S->p += 2; Tok *f = T(); S->p++;
+                if (strcmp(f->v, "value") && strcmp(f->v, "held") && strcmp(f->v, "done")) EL(f->line, "'%s.slider.%s.' 다음에는 value · held · done 을 씁니다 (받은 값: %s)", t->v, a->v, f->v);
+                Node *c = callN(t->line, t->v, !strcmp(f->v, "value") ? "slider.value" : !strcmp(f->v, "held") ? "slider.held" : "slider.done");
+                nl_push(&c->args, strN(a->v, a->line, 0)); return c;
+            }
             if (T()->t == T_ID && !strcmp(T()->v, "video") && TK(1)->t == T_OP && !strcmp(TK(1)->v, ".") && TK(2)->t == T_ID && TK(3)->t == T_OP && !strcmp(TK(3)->v, ".") && TK(4)->t == T_ID) {   /* can.video.id.time · length · done (동영상) */
                 S->p += 2; Tok *a = T(); S->p += 2; Tok *f = T(); S->p++;
                 if (strcmp(f->v, "time") && strcmp(f->v, "length") && strcmp(f->v, "done")) EL(f->line, "'%s.video.%s.' 다음에는 time · length · done 을 씁니다 (받은 값: %s)", t->v, a->v, f->v);
@@ -833,6 +839,8 @@ static Node *top(void) {
                         nl_push(&n->args, strN(T()->v, T()->line, 0)); S->p++; if (isOp(",")) { S->p++; continue; } break; }
                     opx(")"); n->str = (char *)""; continue;
                 }
+                if (LW("loadedAtStart") && (TK(1)->t == T_OP ? !strcmp(TK(1)->v, "{") : TK(1)->t == T_ID || TK(1)->t == T_KW)) {   /* loadedAtStart — 스스로 돌지 않고 이름(); · jaw.runLoaded("이름") 으로 부름 */
+                    if (n->atStart) E("run 의 loadedAtStart 는 한 번만 씁니다"); n->atStart = 1; S->p++; continue; }
                 if (LW("isCloned") && (TK(1)->t == T_OP ? !strcmp(TK(1)->v, "{") : TK(1)->t == T_ID || TK(1)->t == T_KW)) {   /* isCloned — 복제본에서만 도는 run */
                     if (n->clo) E("run 의 isCloned 는 한 번만 씁니다"); n->clo = 1; S->p++; continue; }
                 if ((LW("setCore") || LW("setMultiCore") || LW("setVirtualCore") || LW("belongObj")) && TK(1)->t == T_OP && !strcmp(TK(1)->v, "(")) {
@@ -845,6 +853,10 @@ static Node *top(void) {
                     Node *c = callN(cl, NULL, cm); nl_push(&c->args, ca); nl_push(&hid, c); continue;
                 }
                 break;
+            }
+            if (n->atStart) {
+                if (!n->name) E("loadedAtStart 를 쓴 run 에는 부를 이름이 필요합니다 (예: run call hit loadedAtStart { … })");
+                if (n->str || n->clo || hasCore || hasV) E("loadedAtStart 는 belongObj · belongClass · isCloned · setCore 와 함께 쓸 수 없습니다 — 부른 run 안에서 그대로 돕니다");
             }
             if (n->clo && n->str && !*n->str) E("run 하나에 isCloned 와 belongClass 를 함께 쓸 수 없습니다 (복제본은 오브젝트에만 있습니다)");
             /* run 몸통 바로 아래 var private func … = 이 run 안에서만 부르는 함수
@@ -865,6 +877,7 @@ static Node *top(void) {
                 for (int q = 0; q < n->body.n; q++) privRename(n->body.v[q], on, nn, k);
                 for (int q = 0; q < pf.n; q++) { Node *f = pf.v[q]; for (int r = 0; r < f->body.n; r++) privRename(f->body.v[r], on, nn, k); f->pub = 0; nl_push(&PRIV, f); }
             }
+            if (n->atStart) { n->k = N_FUNC; return n; }   /* 매개변수 · 반환값이 없는 func 와 같음 */
             for (int q = hid.n - 1; q >= 0; q--) { nl_push(&n->body, NULL); memmove(n->body.v + 1, n->body.v, sizeof(Node *) * (n->body.n - 1)); n->body.v[0] = hid.v[q]; }
             return n; }
         if (!strcmp(t->v, "func")) return funcDef();   /* .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea()) */

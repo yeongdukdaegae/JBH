@@ -1,3 +1,45 @@
+0.10.13
+Added
+- run call hit loadedAtStart { … } — a run called like a function · its file is loaded at program start even without setup, and any file can call hit(); or jaw.runLoaded("hit"); · waits until it ends
+- mozzarella library — moz.playNote("speaker", note, octave, instrument, seconds, strength); plays 15 instruments (piano, guitar, violin, saxophone, trumpet …) without sound files · notes 1–7 (C–B) · strength 0–1 (harder = brighter) · 1.5 = C# · example examples/mozzarella
+- Online shooter example (examples/fps) — host, join, or practise alone with bots · first-person view · rifle and shotgun
+- opx.setLaser("id", [x, y, z], [dx, dy, dz], strength, "#color", width); — a laser in fog that bends and reflects in glass, with white light splitting into a rainbow · opx.offLaser · opx.setAirFog(density, "#color") · example examples/laser
+- Last value [horizontal, vertical] of opx.setLaser — fan and cone lights · laser glow now scatters many times and does not leak behind walls
+- opx.setWaterRay(1); — sunlight shafts while the camera is inside a sea or lake (GPU drawing · HTML)
+- can.setSlider([x, y], [w, h], "id", min, max, value, #color); — a slider to drag · read can.slider.id.value · held · done · can.setSliderStep · can.setSliderVal
+- moz.setAsVInst("file", octave, note, number); — register your own sound file as an instrument for moz.playNote (numbers 15–999)
+- can.lockMouse(true); — hides the cursor and holds it in the screen for first-person views · movement in can.MoveX · can.MoveY · state in can.MouseLocked
+- Files that pretend to be something else are blocked — a picture, sound, model or video by name that is really a program, archive, web page etc. is reported and not opened (red line while checking) · public server folders do not send them either
+- hide_directory = 1 · 0 in project.jbs — file names are shown as *** in error messages of built programs · default 1 (hidden) · always shown in JawBreaker Dev. and jdh run
+Improved
+- Servers (Zerver · node · python · php) reject lying headers: missing or repeated Host, a Host that is not an address, repeated headers, conflicting lengths → 400 · X-Forwarded-For, X-Real-IP and similar are removed before your code when the connection comes straight from the internet (kept from a proxy on this computer or network)
+- Update and repair install (Windows) — a window in the Dev. style instead of a console · progress bar, downloaded size, Cancel (until files are replaced), and the reason with "Try again" if it fails
+- Repair install keeps your plugins if it is cancelled or fails (they are removed only after it succeeds)
+- Online security — repeated wrong serial numbers are blocked for longer and longer · silent connections are dropped · unread data is kept up to 64 MB
+- The zer.cors address list now also applies to WebSocket connections (an EXE still connects)
+- setUpJaw · sendJaw need a quoted path for .py · .c files too, as for .jb
+- jdh lock now catches more code slipped in after a review: .pyc · files starting with a dot · upper-case extensions · C sources in the build folder · a locked project clears compiled files (build/jdh) and rebuilds from source
+- Servers — one address can no longer take every slot with silent connections · links (junctions) in a public folder that point outside it are not served on Windows either
+- Tilemaps — much faster on wide maps with wall tiles (200 × 200 cells: 5 → 60 fps) · placing a map (1000 × 1000 cells: 4.8 → 0.3 s) · memory no longer keeps growing while you move around
+- 2D and 3D physics with many bodies (colliders · jook) — only nearby bodies are compared (1300 3D bodies: 5.6 → 60 fps) · 3D scenes with very many boxes are a little faster too
+- Faster 3D drawing (the default drawing, without glm.setGL) — the more triangles, the bigger the gain (up to 1.6x in the examples) · textures on distant faces shimmer less
+- A mixed [1, "a", [2, 3]] can be written anywhere (treated as a compound) · a row of numbers [x, y, z] taken from a compound goes straight into a matrix or list variable and can be read and written with a single index
+Fixed
+- Realistic transparent objects (opx.setRealTransp) were invisible in HTML with glm.setGL
+- The program could close when the camera was under water with some screen effects on
+- zer.get · zer.request (Linux · macOS): an answer shorter than its stated length was accepted as complete · chunk sizes were mixed into chunked answers · line breaks in the address could insert headers
+- One deliberately broken message could shut down a room host or a server (jb · Node.js)
+- A room member could send forged connection data or broken values to the others
+- The Python server helper piled up unfinished connections, and an error in an event function closed the connection
+- Leaving a room while lm.receive was waiting ended that run with an error — it now receives "end"
+- Damaged font or tilemap files could shut the program down, and .wav · .ogg files with a false length could use up memory or freeze it
+- Plugin packages (.jbp) are refused if a name inside ends with a dot or space or is a Windows device name
+- Drawing aligned multi-line text and text input boxes could read past the end of memory
+- A saved .cave file could not be opened again, depending on where the cave was
+- .cave files with a false size or position and damaged game files could shut the program down or freeze it, and an image file of a few dozen bytes could take over 1 GB of memory
+- After typing code, the mouse cursor could stay hidden when moved onto the game in the Emulator
+- File icons for .json · .yml · .js · .txt and others did not appear in Explorer on PCs that were only updated — opening Dev. now registers them (types another program owns are left alone) · in the Dev. file list and tabs, the .json · .yml icon looked like the .jb one
+
 0.10.12
 Added
 - Gamepads — jaw.isPadInput("a"(, pad number)) buttons · jaw.pad.LX · LY · RX · RY sticks · LT · RT triggers · on plugged in · jaw.padRumble(strength) for ms · the same in EXE, HTML and APK · also part of Emulator recordings and macros

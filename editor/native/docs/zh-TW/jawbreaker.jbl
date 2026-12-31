@@ -14,6 +14,8 @@
 //   main = main.jb     ▶ 執行的預設檔案
 //   icon = art/icon.png  (選用) EXE · HTML · APK 建置的圖示 — 專案資料夾內的 PNG 或 ICO
 //                      未設定時用 icon.ico (EXE) · icon.png (HTML · APK) · 都沒有則用預設圖示
+//   hide_directory = 1   (選用) 在建置的程式 (EXE · HTML · APK) 的錯誤訊息中把檔名隱藏為 ***
+//                      預設 1 (隱藏) · 0 = 顯示 · 在 JawBreaker Dev. 和 jdh run 中一律顯示
 //
 // ── 程式碼檔案 (.jb) ───────────────────
 //   Use jawbreaker call jaw;     用別名使用函式庫 id
@@ -36,6 +38,10 @@
 //                                · 該檔案的頂層 var 與此 run 的 var 每個物件各自一份 (obj.id.變數) · 其他 run 在開始時執行一次 · 不能與 dis.BelongObj (整個檔案歸屬) 混用 · run id = 名稱.物件id
 //   run belongObj("id") isCloned { ... }   只在 dis.cloneObj · oje.cloneObj 做出的複製體上執行的 run — 每次複製 "id" 時以該複製體為準執行 · 原物件上不執行 · 裡面的 "&" · obj. = 該複製體
 //                                · 再次複製複製體也會執行 · 用 dis.BelongObj 歸屬的檔案裡只寫 run isCloned { ... } 即可 · 沒有 isCloned 的 run belongObj 只在原物件上執行
+//   run call hit loadedAtStart { ... }   像函式一樣呼叫的 run — 不用 jaw.setup，程式啟動時就會載入該檔案 · 不會自行執行
+//                                · 任何檔案中都可用 hit(); 或 jaw.runLoaded("hit"); — 等它結束後執行下一行 · 名稱在專案中必須唯一
+//                                · 沒有參數和傳回值 (用 var public 傳遞) · 其中的檔案變數 = 它所在檔案的變數 (正在執行時為目前執行的那份) · 其中的 var 每次呼叫都重新建立
+//                                · 不能與 belongObj · belongClass · isCloned · setCore 一起使用 · 用 dis.BelongObj 歸屬的檔案請使用 func
 //   修飾詞寫在 run 和 { 之間，順序任意、可多個: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同一個寫兩次 · setCore 與 setMultiCore 同用 = 錯誤
 //   類別 (執行者) (0.10.4) — 沒有位置和形狀的物件 (幽靈) · 不受場景限制 · 部件 run 的集合
 //   run belongClass("ai", "hp"){ ... }   把這個 run 設為類別的部件 (可屬於多個類別) · 不會自行啟動 · run 內頂部寫 jaw.belongToClass("ai"); 效果相同

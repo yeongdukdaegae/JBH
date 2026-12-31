@@ -1,0 +1,72 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+Use Canvas call can;
+// 안개 속 레이저 — 흰 레이저가 프리즘에서 무지개로 갈라지고, 노란 레이저는 유리 공에서 꺾임 (opx.setLaser · opx.setAirFog)
+// 끌기 = 돌려 보기 · 아래 슬라이더 = 안개 · 프리즘 각도 · 노란 빛을 부채꼴로 벌리기 (can.setSlider) · Space = 붉은 레이저 · G = 굴절
+
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setupObject();
+    oje.setDisplayColor("#08090c");
+    jaw.setFps(60);
+    oje.setAntiAliasing(1);
+    oje.setLight([-0.3, 1, 0.5], 0.25);
+    oje.setAmbient(0.22);
+
+    oje.setCube([0, -0.05, 0], [9, 0.1, 6], "floor", "#2a2c33");
+    oje.setCube([0, 1.5, -3], [9, 3.2, 0.1], "wall", "#30333b");
+
+    oje.setExtrude([0.4, 1.3, 0], [1, 1, 1], "prism", [[-0.65, -0.5], [0.65, -0.5], [0, 0.62]], [], 0.9, "#ffffff");
+    oje.setObjAlpha("prism", 40);
+    opx.setRealTransp("prism", true);
+    opx.setObjRefract("prism", 1.5);
+
+    oje.setSphere([-1.6, 0.6, 1.3], [1, 1, 1], "ball", "#fff4e0");
+    oje.setObjAlpha("ball", 40);
+    opx.setRealTransp("ball", true);
+    opx.setObjRefract("ball", 1.5);
+
+    bit red = true;
+    bit bend = true;
+    oje.setCube([2.0, 0.35, 1.7], [0.5, 0.7, 0.5], "target", "#7a2f38");
+    opx.setAirFog(1, "#ffffff");
+    opx.setLaser("white", [-4, 0.2, 0], [1, 0.27, 0], 1.2, "#ffffff", 0.05);
+    opx.setLaser("gold", [-3.4, 2.4, 1.3], [1, -0.93, 0], 1, "#ffc060", 0.05);
+    opx.setLaser("red", [3.2, 2.7, -1.5], "target", 1, "#ff3040", 0.04);
+    oje.setCamera([0, 2.0, 4.6], [0, 0.8, 0]);
+    oje.orbitDrag(1);
+    oje.setText([0, 0], "끌기 = 돌려 보기 · Space = 붉은 레이저 · G = 굴절", "help", 15, false, "#c9d1dc");
+    oje.setTextNudge("help", "top left");
+    oje.setObjPos("help", [-oje.displayX / 2 + 14, oje.displayY / 2 - 12]);
+
+    // 슬라이더 세 개: 안개 · 프리즘 · 부채꼴
+    float by = -oje.displayY / 2 + 34;
+    can.setSlider([-300, by], [240, 22], "air", 0, 3, 1, "#8fb7ff");
+    can.setSlider([0, by], [240, 22], "turn", -180, 180, 0, "#c9d1dc");
+    can.setSlider([300, by], [240, 22], "fan", 0, 40, 0, "#ffc060");
+    can.setSliderStep("turn", 1);
+    can.setSliderStep("fan", 1);
+    oje.setText([-300, by + 24], "안개", "t1", 15, false, "#c9d1dc");
+    oje.setText([0, by + 24], "프리즘", "t2", 15, false, "#c9d1dc");
+    oje.setText([300, by + 24], "노란 빛의 폭", "t3", 15, false, "#c9d1dc");
+    float air = 1;
+    float fan = 0;
+
+    loop{
+        if [can.slider.air.value != air]{ air = can.slider.air.value; opx.setAirFog(air, "#ffffff"); }
+        if [can.slider.fan.value != fan]{ fan = can.slider.fan.value; opx.setLaser("gold", [-3.4, 2.4, 1.3], [1, -0.93, 0], 1, "#ffc060", 0.05, [0, fan]); }
+        if [jaw.isKeyInput("space")]{
+            red = !red;
+            if [red]{ opx.setLaser("red", [3.2, 2.7, -1.5], "target", 1, "#ff3040", 0.04); }
+            else{ opx.offLaser("red"); }
+            jaw.wait(200);
+        }
+        if [jaw.isKeyInput("g")]{ bend = !bend; opx.setRefraction(bend, ""); jaw.wait(200); }
+        oje.setRotation("prism", [0, 0, can.slider.turn.value]);
+        oje.setModelPos("target", [2.0, 0.35, 1.7 + 0.5 * sin(jaw.nowTime * 60)]);
+        oje.waitF(1);
+    }
+}

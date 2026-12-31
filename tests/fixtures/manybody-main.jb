@@ -1,0 +1,37 @@
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use colliders call col;
+// 2D 콜라이더가 많을 때 (가까운 것만 골라 계산): 바닥 타일 위로 상자들이 떨어져 모두 바닥 위에 멈춰야 함
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    col.setGravity(0);
+    var int call i = 0;
+    loop [i < 1500]{      // 두 줄로 어긋난 바닥 (합쳐지지 않게 높이를 조금씩 다르게)
+        dis.setObject([i * 20 - 15000, -300 - i % 3], "f" + i, [20, 20], "#777777");
+        col.setCollider([i * 20 - 15000, -300 - i % 3], [20, 20], "f" + i, 0, false);
+        col.setAnchor("f" + i, true);
+        i++;
+    }
+    i = 0;
+    loop [i < 60]{
+        dis.setObject([i * 480 - 14500, -200 + i % 5 * 10], "b" + i, [16, 16], "#ff8844");
+        col.setCollider([i * 480 - 14500, -200 + i % 5 * 10], [16, 16], "b" + i, 0, true);
+        i++;
+    }
+    dis.setObject([-14500, -285], "t", [60, 40], "#333333");
+    col.setTrigger([-14500, -285], [60, 40], "t", false);
+    dis.waitF(3);
+    col.setGravity(1);
+    jaw.wait(2500);
+    var int call ok = 0;
+    i = 0;
+    loop [i < 60]{
+        var float call y = 0;
+        dis.getVar("b" + i, "position[1, 2]") as y;
+        if [y > -285 && y < -270]{ ok++; }
+        i++;
+    }
+    print("MANY2D " + ok + " " + obj.t.IsTrigged);
+    jaw.terminate();
+}

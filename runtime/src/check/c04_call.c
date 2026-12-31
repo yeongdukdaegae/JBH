@@ -59,6 +59,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
       fnFieldCall(c, sc, ns); }
     if (!c->lib) {
         Node *def = NULL; Module *f = M->isLib ? resolveFunc(M->name, c->name, &def) : taskFunc(M, c->name, &def);
+        if (!f && !spec(BUILTINS, c->name) && (f = loaded_run(c->name, &def))) c->cross = 1;   /* 다른 파일의 run … loadedAtStart */
         if (f) { np = def->nparams; for (int i = 0; i < np && i < 64; i++) params[i] = def->params[i].ty; c->target = M_USER; c->tmod = f; c->tdef = def; }
         else if ((sp = spec(BUILTINS, c->name))) SETSPEC(sp, M_JAW);
         else E(c, "함수 '%s' 을(를) 찾을 수 없습니다", c->name);
@@ -100,7 +101,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) {
                 if (!strcmp(c->name, "setExistableScene")) E(c, "setExistableScene 은 %s.obj.setExistableScene(\"장면\", \"id\"); 로 씁니다", c->lib);
                 char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib);
-                E(c, "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", c->canObj ? "obj." : "", c->name, specList(CAN_FUNCS, pre, 0));
+                E(c, "Canvas 에 '%s%s' 명령어가 없습니다 (사용 가능: %s · 값: ScreenClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName)", c->canObj ? "obj." : "", c->name, specList(CAN_FUNCS, pre, 0));
             }
             SETSPEC(sp, M_CAN);
         } else if (!strcmp(al, SND_ID)) {
@@ -113,6 +114,11 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
                 E(c, "soundMaster 에 '%s%s%s' 명령어가 없습니다 (사용 가능: %s)", c->sub ? c->sub : "", c->sub ? ".id." : "", c->name, specList(SND_FUNCS, pre, 2));
             }
             SETSPEC(sp, M_SND);
+        } else if (!strcmp(al, MOZ_ID)) {
+            if (!mod_uses_lib(M, SND_ID)) E(c, "mozzarella 는 soundMaster 의 하위 라이브러리라 이 파일에 'Use soundMaster call 별칭;' 도 필요합니다 (음은 스피커에서 남)");
+            sp = c->sub ? NULL : spec(MOZ_FUNCS, c->name);
+            if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "mozzarella 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(MOZ_FUNCS, pre, 0)); }
+            SETSPEC(sp, M_MOZ);
         } else if (!strcmp(al, CAM_ID)) {
             if (!mod_uses_lib(M, CAN_ID) || !usesDisp(M)) E(c, "SeongBin 은 Canvas(DisPlayer · obJector 하위)의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' (또는 obJector) 과 'Use Canvas call 별칭;' 도 필요합니다");
             char key[128]; snprintf(key, sizeof key, "%s%s", c->sub && !strcmp(c->sub, "cam") ? "cam." : "", c->name);
@@ -153,6 +159,7 @@ static void call(Node *c, InfoMap **sc, int ns, CS *cs, int ncs) {
             if (!sp) { char pre[64]; snprintf(pre, sizeof pre, "%s.", c->lib); E(c, "optix 에 '%s' 명령어가 없습니다 (사용 가능: %s)", c->name, specList(OPX_FUNCS, pre, 0)); }
             if (!strcmp(c->name, "setEnvMap") && c->args.n == 0) sp = &OPX_ENV0;
             if (!strcmp(c->name, "setLight") && c->args.n == 5) sp = &OPX_SPOT;
+            static const Spec OPX_LASER7 = {"setLaser",7,{S_,M13,A_,F_,C_,F_,M12}}; if (!strcmp(c->name, "setLaser") && c->args.n == 7) sp = &OPX_LASER7;   /* 끝의 [가로, 세로] = 퍼지는 각도 */
             if (!strcmp(c->name, "setSpark") && c->args.n == 8) sp = &OPX_SPARK8;
             if ((!strcmp(c->name, "setBlendMode") || !strcmp(c->name, "setBlentMode")) && c->args.n == 1) sp = &OPX_BM1[0];
             if (!strcmp(c->name, "setSpark") && c->args.n != 6 && c->args.n != 8) E(c, "'setSpark' 은(는) 값 6개 ([x, y, z], \"#색\", 반지름, 세기, 켜지는 ms, 꺼지는 ms) 또는 8개 ([x, y, z] 뒤에 방향 [dx, dy, dz] 또는 \"모델 id\", 원뿔 각) 가 필요합니다 (받은 값: %d개)", c->args.n);
@@ -411,6 +418,7 @@ argCheck:;
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setBoneIK")) { if (c->args.n == 2) np = 2; else { if (c->args.n == 4) { np = 4; params[3] = TY_INT; } Node *t = c->args.n > 2 ? c->args.v[2] : NULL; if (t && t->k == N_MAT) params[2] = TY_MAT13; else if (t && t->k == N_STR) params[2] = TY_STRING; else if (t && t->k == N_NUM) E(t, "setBoneIK 의 셋째 값은 자리 [x, y, z] 또는 따라갈 오브젝트의 \"id\" 입니다"); } }   /* 두 값 = 그만 · 넷째 = 뼈 수 */
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setIKBend") && c->args.n == 2) np = 2;
     if (T_ == M_DIS && c->oje && !strcmp(c->name, "setFootIK") && c->args.n == 1) np = 1;
+    if (T_ == M_MOZ && !strcmp(c->name, "playNote") && c->args.n != 6) { if (c->args.n == 5) np = 5; else E(c, "playNote 는 값 5개 (\"스피커\", 음, 옥타브, 악기, 초) 나 6개 (… , 세기 0 ~ 1) 가 필요합니다 (받은 값: %d개)", c->args.n); }   /* 세기는 빼도 됨 (0.7) */
     if (T_ == M_JAW && !strcmp(c->name, "padRumble") && c->args.n < 2) np = 1;   /* 번호를 안 적으면 첫째 패드 */
     if (T_ == M_JAW && !strcmp(c->name, "openExFile") && c->args.n == 1) np = 1;   /* 경로로 열 때 종류는 빼도 됨 */   /* 시작 칸은 빼도 됨 (= [1, 1]) */
     if (T_ == M_DIS && !c->oje && !strcmp(c->name, "setGraph")) {   /* 표: 값 4 · 5 (+칸 너비 비율) · 9 · 10 개 */
@@ -430,6 +438,11 @@ argCheck:;
         if (pt == TY_JSON && a->k == N_MAT) { a->asList = 1; a->comp = 1; }
         if (isL(pt) && a->k == N_MAT) { a->asList = 1; a->comp = pt == TY_COMPOUND; }
         if (pt == TY_ANY && T_ == M_EXT && a->k == N_MAT) { a->asList = 1; a->comp = 1; }   /* 파이썬의 아무 값: [ ] = 리스트 */
+        if (pt == TY_ANY && a->k == N_MAT && !zh && a->nrows == 1) {   /* 아무 값 자리의 [ ]: 주고받기 · 저장 = 늘 목록 (JSON) · 그 밖 (print …) = 글자 · 목록이 섞였을 때만 */
+            static const char *const NETV[] = {"send", "sendTo", "emit", "emitTo", "reply", "respond", "request", "set", "append", "update", NULL};
+            int nv = 0; if (T_ == M_JAW || c->lm || c->store) for (int q = 0; NETV[q]; q++) if (!strcmp(NETV[q], c->name)) nv = 1;
+            if (nv) { a->asList = 1; a->comp = 1; } else compMark(a, sc, ns);
+        }
         if (zh && i == 1 && a->k == N_MAT) a->asList = 1;   /* zer.handle 의 키 [키, …] = 글자 리스트 */
         int t = ex(a, sc, ns);
         objCtx = 0;
@@ -548,6 +561,7 @@ argCheck:;
             const char *dot = strrchr(b, '.'); char *nm = jb_strndup(b, dot ? (size_t)(dot - b) : strlen(b));
             for (int q = 0; q < c->nfolder; q++) if (!strcmp(c->folderNames[q], nm))
                 E(a, "importFolder: 이름 '%s' 이(가) 겹칩니다 — %s · %s (파일 이름을 바꾸거나 importFile 로 따로 이름을 붙이세요)", nm, c->folderPaths[q], f);
+            { char *lie = proj_lie(f); if (lie) E(a, "%s", lie); }
             if (c->nfolder == cap) { cap *= 2; c->folderNames = jb_realloc(c->folderNames, sizeof(char*) * cap); c->folderPaths = jb_realloc(c->folderPaths, sizeof(char*) * cap); }
             c->folderNames[c->nfolder] = jb_in(nm); c->folderPaths[c->nfolder] = f; c->nfolder++; free(nm);
         }
@@ -562,6 +576,7 @@ argCheck:;
         if (!proj_file(n)) E(a, "프로젝트에 '%s' 파일이 없습니다 (이미지는 불러오기 · 끌어다 놓기로 프로젝트에 넣으세요)", n);
         extern int jb_is_img(const char *), jb_is_aud(const char *), jb_is_ttf(const char *), jb_is_tl(const char *), jb_is_obj(const char *), jb_is_vid(const char *);
         if (!jb_is_img(n) && !jb_is_aud(n) && !jb_is_ttf(n) && !jb_is_tl(n) && !jb_is_obj(n) && !jb_is_vid(n)) E(a, "importFile 은 이미지(.png · .jpg · .gif · .webp · .bmp) · 소리(.wav · .mp3 · .ogg · .m4a) · 동영상(.mp4 · .webm · .mov · .avi …) · 글꼴(.ttf · .otf) · 타일맵(.tl) · 3D 모델(.obj · .gltf · .glb · .stl · .ply) 파일만 불러옵니다: %s", n);
+        { char *lie = proj_lie(n); if (lie) E(a, "%s", lie); }   /* 겉과 속이 다른 파일은 코드를 쓸 때부터 알림 */
         c->imgPath = n;
         int st = ex(c->saveAs, sc, ns);
         if (st != TY_STRING && st != TY_ANY) E(c->saveAs, "save as 다음은 id 문자열입니다 (받은 형식: %s)", tyTxt(st, c->saveAs));
@@ -642,6 +657,8 @@ argCheck:;
         }
     }
     if (IS(M_JAW, "deBug") && !c->taskPath) E(c, "deBug 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.deBug(\"tools/a.jb\") save as (\"a\");)");
+    if (IS(M_JAW, "runLoaded") && c->args.v[0]->k == N_STR && !strchr(c->args.v[0]->str, '%')) { Node *d;
+        if (!loaded_run(c->args.v[0]->str, &d)) E(c->args.v[0], "runLoaded: '%s' 라는 이름의 run 이 없습니다 (run call %s loadedAtStart { … })", c->args.v[0]->str, c->args.v[0]->str); }
     if (IS(M_JAW, "sendto") || IS(M_JAW, "setup")) {
         if (M->isLib) E(c, "%s 는 코드 파일(.jb) 의 run{ } 안에서만 쓸 수 있습니다", c->name);
         if (!c->taskPath) E(c, "%s 경로는 따옴표 안의 문자열 상수여야 합니다 (예: jaw.%s(\"tools/a.jb\");)", c->name, c->name);

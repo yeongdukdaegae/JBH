@@ -5,6 +5,7 @@
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   악기로 음을 연주하려면 하위 라이브러리 mozzarella (Use mozzarella call moz;) — moz.playNote("스피커", 음, 옥타브, 악기, 초, 세기);
 //
 // ── 소리 넣기 ──────────────────────────
 //   ☰ 불러오기 · 끌어다 놓기로 .wav · .mp3 · .ogg · .m4a 를 프로젝트에 넣음 (파일 목록에서 누르면 들어 봄)

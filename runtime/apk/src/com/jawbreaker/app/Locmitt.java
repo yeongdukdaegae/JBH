@@ -29,9 +29,10 @@ public class Locmitt {
     private final ArrayList<String> evs = new ArrayList<String>();
     private final HashMap<Integer, ServerSocket> srvs = new HashMap<Integer, ServerSocket>();
     private final HashMap<Integer, Conn> conns = new HashMap<Integer, Conn>();
-    private int nextS = 1, nextC = 1;
+    private int nextS = 1, nextC = 1, live;
 
-    private void push(String ev) { synchronized (mu) { if (evs.size() < 100000) evs.add(ev); } }
+    private long evN;   /* 게임이 아직 꺼내지 않은 글자 수 */
+    private void push(String ev) { synchronized (mu) { if (evs.size() < 100000 && (evN + ev.length() < 32 * 1024 * 1024 || !ev.startsWith("{\"e\":\"msg\""))) { evs.add(ev); evN += ev.length(); } } }
 
     static String q(String s) {   /* JSON 문자열 */
         StringBuilder b = new StringBuilder(s.length() + 8); b.append('"');
@@ -64,7 +65,7 @@ public class Locmitt {
             if (evs.isEmpty()) return "[]";
             StringBuilder b = new StringBuilder("[");
             for (int i = 0; i < evs.size(); i++) { if (i > 0) b.append(','); b.append(evs.get(i)); }
-            evs.clear();
+            evs.clear(); evN = 0;
             return b.append(']').toString();
         }
     }
@@ -110,8 +111,9 @@ public class Locmitt {
         while (!ss.isClosed()) {
             try {
                 final Socket so = ss.accept();
+                synchronized (mu) { if (live >= 96) { try { so.close(); } catch (IOException e) { } continue; } live++; }   /* 자리만 잡는 접속이 스레드를 쌓지 못하게 */
                 final int s2 = sid;
-                Thread t = new Thread(new Runnable() { public void run() { serve(s2, so); } }, "locmitt-conn");
+                Thread t = new Thread(new Runnable() { public void run() { try { serve(s2, so); } finally { synchronized (mu) { live--; } } } }, "locmitt-conn");
                 t.setDaemon(true); t.start();
             } catch (IOException e) { break; }
         }
@@ -121,7 +123,7 @@ public class Locmitt {
         Conn k = null;
         try {
             so.setTcpNoDelay(true);
-            so.setSoTimeout(0);
+            so.setSoTimeout(15000);   /* 악수는 15 초 안에 */
             InputStream in = so.getInputStream(); OutputStream out = so.getOutputStream();
             String req = readHead(in);
             String key = null;
@@ -132,6 +134,7 @@ public class Locmitt {
             MessageDigest sha = MessageDigest.getInstance("SHA-1");
             String acc = b64(sha.digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(UTF8)));
             out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acc + "\r\n\r\n").getBytes(UTF8)); out.flush();
+            so.setSoTimeout(0);
             synchronized (mu) { k = new Conn(nextC++, so, out); conns.put(k.id, k); }
             push("{\"e\":\"open\",\"s\":" + sid + ",\"c\":" + k.id + ",\"a\":" + q(so.getInetAddress().getHostAddress() + ":" + so.getPort()) + "}");
             ByteArrayOutputStream msg = new ByteArrayOutputStream(); int msgOp = 0;

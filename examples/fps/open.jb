@@ -1,0 +1,8 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+Use state call st;
+// 방 열기 — 네트워크가 없으면 이 파일만 오류로 끝남 (main.jb 가 이유를 화면에 보여 줌)
+run {
+    lm.host(8);
+    myId = lm.me;
+}

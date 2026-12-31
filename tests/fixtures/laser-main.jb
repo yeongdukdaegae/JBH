@@ -1,0 +1,26 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+// opx.setLaser · offLaser · setAirFog — 유리판은 나란히 나가고 · 못 나가는 각이면 안에서 튕기고 · 상자에 막힘 (tests/laser.py 가 길을 잼)
+run{
+    oje.setDisplay();
+    oje.setupObject();
+    oje.setCamera([0, 0, 8], [0, 0, 0]);
+    oje.setCube([0, 0, 0], [1, 4, 4], "slab", "#ffffff");
+    oje.setObjAlpha("slab", 20);
+    opx.setRealTransp("slab", true);
+    opx.setObjRefract("slab", 1.5);
+    oje.setCube([4.5, 3, 0], [1, 6, 4], "stop", "#445566");
+    opx.setAirFog(1, "#ffffff");
+    opx.setLaser("a", [-3, -3, 0], [1, 1, 0], 1, "#ffffff", 0.05);
+    opx.setLaser("b", [0, 0, 5], "stop", 1, "#ff0000", 0.05);
+    opx.offLaser("b");
+    jaw.wait(300);
+    jaw.log("laser one");
+    opx.setLaser("a", [-3, 0, 0], "stop", 1, "#ffffff", 0.05);
+    opx.setRefraction(false, "");
+    jaw.wait(300);
+    jaw.log("laser two");
+    jaw.log("laser ok");
+    opx.offLaser("b");   // 이미 지운 이름 → 오류로 끝남
+}

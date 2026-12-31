@@ -743,8 +743,8 @@ function makeGfx(io, memOf, cstr, alloc) {
   }
   function g3RtFront(vp, nf, nb, up) {   // 1 = 이 프레임은 투명체를 따로 (장면 판에 그리기 시작)
     flush(); if (!rtInit()) return 0;
-    const F = new Float32Array(memOf().buffer, up, 364), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
-    const nm = F[363] | 0; rt.near = u8().slice(vp, vp + (nf + nb + nm) * 40); rtBufs(rt.near, nf, nb, nm, F, w, h);
+    const F = new Float32Array(memOf().buffer, up, 548), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; if (!rtSize(w, h)) return 0;
+    const nm = F[363] | 0; rt.jx = F[545]; rt.jy = F[546]; rt.near = u8().slice(vp, vp + (nf + nb + nm) * 40); rtBufs(rt.near, nf, nb, nm, F, w, h);
     // 장면 판: 투명하게 비움 → 붙박이 · 흘려 보내는 3D 가 여기에 (알파 = 미리 곱한 꼴) · 합성할 때 원래 화면 (배경 · 2D) 위에 얹음
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbS); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.BLEND); gl.depthFunc(gl.LEQUAL); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog);
@@ -757,7 +757,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     gl.bindVertexArray(rt.vao); gl.bindBuffer(gl.ARRAY_BUFFER, rt.vb); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW);
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbF); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3]); gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
-    gl.useProgram(rt.pf); gl.uniform2f(rt.uf.vp, F[0] || w, F[1] || h); gl.uniform2f(rt.uf.jt, F[545], F[546]); gl.uniform4f(rt.uf.pj, F[2], F[3], 1, 1); if (nf) gl.drawArrays(gl.TRIANGLES, 0, nf);
+    gl.useProgram(rt.pf); gl.uniform2f(rt.uf.vp, F[0] || w, F[1] || h); gl.uniform2f(rt.uf.jt, rt.jx, rt.jy); gl.uniform4f(rt.uf.pj, F[2], F[3], 1, 1); if (nf) gl.drawArrays(gl.TRIANGLES, 0, nf);
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbB); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nb) gl.drawArrays(gl.TRIANGLES, nf, nb);   // (0.10.2) 맨 앞 뒷면 (방향 · 깊이)
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbM); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE, gl.COLOR_ATTACHMENT2]); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (nm) gl.drawArrays(gl.TRIANGLES, nf + nb, nm);   // (0.10.2) 맨 앞 금속만 (유리에 가려져도) → MN · MB
   }
@@ -775,7 +775,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     if (rt.nf - rt.nm > 0) {   // (0.10.2 · 최적화) 유리가 없으면 두께 판을 건너뜀 (금속만 = 쓰지 않음)
     gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbT); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, rt.t.SD);
-    gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform2f(rt.ut.jt, F[545], F[546]); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb); }
+    gl.useProgram(rt.pt); gl.uniform2f(rt.ut.vp, F[0] || w, F[1] || h); gl.uniform2f(rt.ut.jt, rt.jx, rt.jy); gl.uniform4f(rt.ut.pj, F[2], F[3], 1, 1); gl.bindVertexArray(rt.vao); gl.drawArrays(gl.TRIANGLES, 0, rt.nf + rt.nb); }
     const hz = false && rt.hok && rt.nf - rt.nm > 0;   // (0.10.2) 기본 끔 — 사용자 PC 에서 켜면 느렸음
     if (hz) {   // (0.10.2 · 최적화) 칸마다 가장 가까운 장면 깊이
       gl.bindFramebuffer(gl.FRAMEBUFFER, rt.fbH); gl.viewport(0, 0, rt.hw, rt.hh); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
@@ -1076,9 +1076,14 @@ function makeGfx(io, memOf, cstr, alloc) {
   function pxDraw(k, a, b, c, dst, w, h, mix, V, O, nO) {
     const U = px.p[k], M = memOf().buffer, T = [a, b, c]; for (let i = 2; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, T[i] === 100 ? px.d : T[i] === 101 ? (g3.sh ? g3.sh.t : null) : T[i] < 0 ? null : px.t[T[i]]); }
     if (dst < 0) gl.bindFramebuffer(gl.FRAMEBUFFER, px.of); else { gl.bindFramebuffer(gl.FRAMEBUFFER, px.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, px.t[dst], 0); }
-    if (mix) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND);
+    if (mix) { gl.enable(gl.BLEND); if (mix === 2) gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE); else gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); } else gl.disable(gl.BLEND);
     gl.viewport(0, 0, w, h); gl.useProgram(U.p); gl.uniform1i(U.uA, 0); gl.uniform1i(U.uB, 1); gl.uniform1i(U.uC, 2); gl.uniform4fv(U.uV, new Float32Array(M, V, 128)); if (nO && U.uO) gl.uniform4fv(U.uO, new Float32Array(M, O, nO * 4)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
+  function pxUp(i, w, h, v) {   // 실수 그림 올리기 (16 비트 판 · 레이저의 번짐 격자)
+    px.s[i] = [w, h, 1]; if (!px.t[i]) px.t[i] = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); pxTexP(px.t[i], false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.FLOAT, new Float32Array(memOf().buffer, v, w * h * 4));
+  }
+  function pxRect(x, y, w, h) { if (w > 0) { gl.enable(gl.SCISSOR_TEST); gl.scissor(x, y, w, h); } else gl.disable(gl.SCISSOR_TEST); }
   function pxEnd() {
     for (let i = 2; i >= 0; i--) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); } gl.bindFramebuffer(gl.FRAMEBUFFER, px.of); gl.depthMask(true); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H);
@@ -1191,9 +1196,10 @@ function makeGfx(io, memOf, cstr, alloc) {
     on(win, 'keyup', e => { const s = keySym(e.code); if (s) ex.jbw_ev_key(0, s, codeId(e.code), 0); });
     on(win, 'blur', () => ex.jbw_ev_window(13));
     const xy = e => { const r = cv.getBoundingClientRect(); return [Math.round(e.clientX - r.left), Math.round(e.clientY - r.top)]; };
-    on(cv, 'mousemove', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(0, 0, x, y); });
-    on(cv, 'mousedown', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(1, e.button === 0 ? 1 : 3, x, y); });
-    on(win, 'mouseup', e => { const [x, y] = xy(e); ex.jbw_ev_mouse(2, e.button === 0 ? 1 : 3, x, y); });
+    offs.push(() => { if (mlOn()) doc.exitPointerLock?.(); });
+    on(cv, 'mousemove', e => { if (mlOn()) { if (e.movementX || e.movementY) ex.jbw_ev_look(e.movementX, e.movementY); return; } const [x, y] = xy(e); ex.jbw_ev_mouse(0, 0, x, y); });
+    on(cv, 'mousedown', e => { if (ml.want && !mlOn() && e.button === 0) { mlAsk(); ml.skip = true; return; } const [x, y] = xy(e); ex.jbw_ev_mouse(1, e.button === 0 ? 1 : 3, x, y); });
+    on(win, 'mouseup', e => { if (ml.skip && e.button === 0) { ml.skip = false; return; } const [x, y] = xy(e); ex.jbw_ev_mouse(2, e.button === 0 ? 1 : 3, x, y); });
     on(cv, 'mouseenter', () => ex.jbw_ev_window(10)); on(cv, 'mouseleave', () => ex.jbw_ev_window(11));
     const tf = k => e => { e.preventDefault(); const r = cv.getBoundingClientRect(); for (const t of e.changedTouches) ex.jbw_ev_finger(k, t.identifier & 0xffff, (t.clientX - r.left) / r.width, (t.clientY - r.top) / r.height); };
     on(cv, 'touchstart', tf(1), { passive: false }); on(cv, 'touchmove', tf(0), { passive: false }); on(cv, 'touchend', tf(2), { passive: false }); on(cv, 'touchcancel', tf(2), { passive: false });
@@ -1209,6 +1215,10 @@ function makeGfx(io, memOf, cstr, alloc) {
     const tiFocus = () => { if (inb.on && inb.el) { setTimeout(() => inb.on && inb.el.focus({ preventScroll: true }), 0); return; } if (ti.on && ti.el) ti.el.focus({ preventScroll: true }); };   // jaw.textInput — 누를 때 글자 칸에 (휴대폰은 이때 화면 키보드가 뜸)
     on(cv, 'mousedown', tiFocus); on(cv, 'touchend', tiFocus);
   }
+  // can.lockMouse — 브라우저의 마우스 잡기 (화면을 누른 때만 허락됨 · Esc 로 풀림)
+  const ml = { want: false, skip: false };
+  const mlOn = () => !!(doc && cv && doc.pointerLockElement === cv);
+  const mlAsk = () => { try { const r = cv.requestPointerLock?.(); r?.catch?.(() => {}); } catch { } };
   // 글자 입력 (textin.c · jaw.textInput) — 보이지 않는 글자 칸: 기기의 입력기 (한글 · 화면 키보드) 를 그대로 · 내용 = jaw.inputText · Enter = inputDone
   const ti = { on: false, el: null, lock: false };   // lock = Enter 뒤 jaw.setInput 까지 (그 줄이 꺼내지기 전에 다음 글자가 붙지 않게)
   const tiSend = () => { if (!ex || !ti.el) return; const b = new TextEncoder().encode(ti.el.value + '\0'), p = alloc(b.length); u8().set(b, p); ex.jbw_ti_text(p); ex.jbw_free?.(p); };
@@ -1294,7 +1304,7 @@ function makeGfx(io, memOf, cstr, alloc) {
     rdel(id) { if (gl && g3.rb[id]) { gl.deleteBuffer(g3.rb[id]); g3.rb[id] = null; } },
     envt(i, A, w, h, B) { if (gl && g3Init()) g3Envt(i, A, w, h, B); }, envz(i, p) { (g3.env[i] || (g3.env[i] = {})).z = new Float32Array(memOf().buffer.slice(p, p + 36)); },
     readpx(x, y, w, h, p) { if (!gl) return 0; flush(); const b = new Uint8Array(w * h * 4); gl.readPixels(x, H - y - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, b); const m = u8(); for (let j = 0; j < h; j++) m.set(b.subarray((h - 1 - j) * w * 4, (h - j) * w * 4), p + j * w * 4); return 1; },
-    pxp(k, c, f) { return gl ? pxProg(k, cstr(c), cstr(f)) : 0; }, pxb(w, h, d) { return gl ? pxBegin(w, h, d) : 0; }, pxt(i, w, h, f) { return pxTex(i, w, h, f); }, pxc(i, w, h) { pxCopy(i, w, h); }, pxd(k, a, b, c, d, w, h, m, V, O, n) { pxDraw(k, a, b, c, d, w, h, m, V, O, n); }, pxe() { pxEnd(); },
+    pxp(k, c, f) { return gl ? pxProg(k, cstr(c), cstr(f)) : 0; }, pxb(w, h, d) { return gl ? pxBegin(w, h, d) : 0; }, pxt(i, w, h, f) { return pxTex(i, w, h, f); }, pxc(i, w, h) { pxCopy(i, w, h); }, pxd(k, a, b, c, d, w, h, m, V, O, n) { pxDraw(k, a, b, c, d, w, h, m, V, O, n); }, pxe() { pxEnd(); }, pxu(i, w, h, v) { if (gl) pxUp(i, w, h, v); }, pxr(x, y, w, h) { if (gl) pxRect(x, y, w, h); },
     pxbl(w, h) { if (!gl) return; flush(); const d2 = w < 0; if (d2) { if (!g3.v2) return; w = -w; } bloomGL(w, h, d2 ? 0.5 : 1); gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.useProgram(prog); gl.viewport(0, 0, W, H); },   // 후처리 뒤의 블룸
     hdr(on, tone, expo) { return gl && g3.v2 ? hdPass(on, tone, expo) : 0; },
     gl3s(u, v, nv, idx, ni, all) { if (gl) g3ShIn(u, v, nv, idx, ni, all); }, mts() { return gl ? gl.getParameter(gl.MAX_TEXTURE_SIZE) : 4096; },   // 그림자 계획 · 텍스쳐 최대 크기
@@ -1358,6 +1368,8 @@ function makeGfx(io, memOf, cstr, alloc) {
         let bits = 0; const val = k => { const b = g.buttons[k]; return b ? typeof b === 'object' ? Math.max(b.value || 0, b.pressed && !b.value ? 1 : 0) : +b : 0; };
         for (let k = 0; k < 16; k++) if (k !== 6 && k !== 7 && val(k) > 0.5) bits |= 1 << k;
         F[o] = 1; F[o + 1] = bits; for (let k = 0; k < 4; k++) F[o + 2 + k] = Math.max(-1, Math.min(1, +g.axes[k] || 0)); F[o + 6] = val(6); F[o + 7] = val(7); } },
+    mouse_lock(on) { ml.want = !!on; if (!on) { if (mlOn()) doc.exitPointerLock?.(); } else if (cv && typeof navigator !== 'undefined' && navigator.userActivation?.isActive) mlAsk(); },
+    mouse_locked() { return mlOn() ? 1 : 0; },
     pad_rumble(k, ms, p) { let g = null; try { g = (navigator.getGamepads() || [])[p]; } catch { } if (!g) return; const a = g.vibrationActuator, h = g.hapticActuators && g.hapticActuators[0];
       try { const r = a && a.playEffect ? k > 0 ? a.playEffect('dual-rumble', { startDelay: 0, duration: ms, strongMagnitude: k, weakMagnitude: k }) : a.reset && a.reset() : h && h.pulse ? h.pulse(k, ms) : null; if (r && r.catch) r.catch(() => { }); } catch { } },
     vid_new(p, n, nm) {

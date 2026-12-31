@@ -114,6 +114,7 @@ static int skPrim(GL *g, JN *at, double *P, double *NR, long nv, int base, int n
         return 1; }
     JN *sj = ji(jg(g->root, "skins"), skin), *js = jg(sj, "joints"); int nj = jlen(js); if (!nj) return gErr(g, "스킨 %d 에 관절이 없습니다", skin);
     if (S->skinPal[skin] < 0) { long ni = 0; double *IB = jg(sj, "inverseBindMatrices") ? gAcc(g, jint(jg(sj, "inverseBindMatrices"), -1), 16, &ni) : NULL; if (g->bad) return 0;
+        for (long i = 0; IB && i < ni * 16; i++) if (!isfinite(IB[i])) { free(IB); return gErr(g, "스킨 %d 의 뼈 행렬이 수가 아닙니다 (NaN · 무한)", skin); }
         static const double ID[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
         for (int k = 0; k < nj; k++) { long nd = jint(js->a[k], -1); if (nd < 0 || nd >= S->nn) { free(IB); return gErr(g, "스킨 %d 의 관절 번호가 올바르지 않습니다", skin); } int q = skPalAdd(S, (int)nd, IB && k < ni ? IB + k * 16 : ID); if (!k) S->skinPal[skin] = q; }
         free(IB); if (S->np > 65535) return gErr(g, "뼈가 너무 많습니다"); }

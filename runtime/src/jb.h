@@ -120,7 +120,7 @@ typedef struct Info {
     int capd;  /* 이 변수를 익명 함수가 붙잡음 (컴파일러: C 변수로 올리지 않음 — 클로저가 칸을 읽고 씀) */
 } Info;
 /* 명령의 대상 */
-enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_FNV };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
+enum { M_NONE, M_JAW, M_LIST, M_BELONG, M_DIS, M_COL, M_MAG, M_CAN, M_SND, M_CAM, M_USER, M_EXT, M_METH, M_YUN, M_BOX, M_WAK, M_FLW, M_SFK, M_GLM, M_KEF, M_TRA, M_OPX, M_MOZ, M_FNV };   /* M_FNV = 함수 형식 변수로 부르기 f(3) */   /* M_KEF = KefRame (키프레임 · 애니메이션 · 뼈 · wakppuBall 하위) */   /* M_METH = 오브젝트의 메서드 (hero.iceTea() · <태그>.iceTea()) */
 /* jaw.now… (지금 시각 · 이 컴퓨터의 시간대): 0 년 1 월 2 일 3 요일 (0 = 일) 4 시 5 분 6 초 7 밀리초 8 Unix 초 */
 int jb_core_count(void); void jb_pin_thread(const int *core, int n); void jb_thread_prio(int lv);   /* affin.c run setCore · setMultiCore */
 #define JAW_NOW_LIST "nowYear, nowMonth, nowDate, nowDay, nowHour, nowMinute, nowSecond, nowMilli, nowTime, nowUtc"
@@ -133,6 +133,7 @@ typedef struct { int ty; int dims[2]; const char *name; Info *info; const char *
 
 struct Node {
     int k, line;
+    int atStart, cross;   /* run call 이름 loadedAtStart { } = N_FUNC + atStart (프로그램이 켜질 때 불러와 두고 이름으로 부름) · cross = 다른 파일의 것을 부름 */
     int clo;   /* run … isCloned { } — dis.cloneObj 로 만든 복제본에서만 도는 run */
     const char *file;
     /* 실행기의 변수 자리 캐시 (run.c slot_of) — 같은 환경 (id) · 같은 변수 수일 때만 씀 */
@@ -158,7 +159,7 @@ struct Node {
     Node *a, *b, *c;                  /* bin l r · un e · idx base i j · eassign target i j */
     NodeList args;                    /* call · mat 성분 (한 줄로) */
     int nrows, *rowLen;               /* mat */
-    int empty, asList, comp;          /* mat */
+    int empty, asList, comp, dynMat;  /* mat (dynMat: 항목의 형식을 실행해야 앎 — 모두 숫자면 행렬 · 아니면 compound) */
     /* call 부가 */
     const char *sub; int canObj, objId;
     Node *relChild, *relParent, *saveAs, *toExpr, *forExpr, *easeExpr;
@@ -210,6 +211,7 @@ struct Module {
     struct InfoMap *globals;
     Node **funcs; int nfuncs;
     int bound, sceneBound;
+    int hasStart; void *startEnv;   /* run … loadedAtStart 가 있음 · 다른 파일에서 부를 때 쓰는 이 파일의 변수 (Env) */
     Module *ext; int extLine, funcsDone, checked;   /* jaw.extends("부모.jb") 의 부모 · 함수 표 (물려받은 것 포함) · 검사함 */
     struct { int scene; const char *id; } belong[16]; int nbelong;
     struct { const char *name; int line; } labels[512]; int nlabels; int labelsBuilt;
@@ -223,7 +225,9 @@ void nl_push(NodeList *l, Node *n);
 Node *node_new(int k, int line, const char *file);
 
 /* ---------- 프로젝트 ---------- */
-typedef struct { char *path; char *text; size_t len; } SrcFile;
+typedef struct { char *path; char *text; size_t len; int head; } SrcFile;   /* head: 겉과 속을 견줌 (0 아직 · 1 맞음 · 2 다름) */
+int jb_head_kind(const unsigned char *b, size_t n, const char **name); char *jb_head_lie(const char *path, const unsigned char *b, size_t n, size_t all);   /* check/c07_filehead.c */
+char *proj_lie(const char *path);   /* 프로젝트 파일의 겉과 속이 다르면 그 까닭 (malloc) */
 typedef struct { const char *id; const char **files; int n; } Belong;
 typedef struct {
     char *root;
@@ -247,8 +251,11 @@ const char *proj_text(const char *path);
 char *path_resolve(const char *raw, const char *fromFile);
 Module *lib_by_id(const char *id);
 Module *task_by_path(const char *path);
+Module *loaded_run(const char *name, Node **def);   /* run call 이름 loadedAtStart { } — 프로젝트 전체에서 이름으로 */
 Module *jb_snippet(const char *src);   /* JawHelper 의 jawCall */
 int rt_foreign_kind(const char *path);   /* 1 = .py · 2 = .c · .cpp · 0 = 그 밖 */
+int foreign_seen(const char *path);   /* 검사 때 찾은 .py · .c 인지 */
+extern int JB_BUILT, JB_HIDEDIR; const char *jb_efile(const char *file); void jb_hide_names(char *m, size_t cap);   /* 빌드본의 오류에서 파일 이름 가리기 (main.c) */
 const char *rt_run_id(Node *run, Module *m);   /* (run.c) run call 이름 · 없으면 파일 경로 + 차례로 만든 고정 16진수 xxxx-xxxx-xxxx-xxxx */
 void jb_build(void);                      /* 불러오기 · 검사 */
 void jb_check(Module *m);

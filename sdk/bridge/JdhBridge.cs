@@ -116,6 +116,7 @@ public sealed class JdhBridge
                         {
                             var r = await ws.ReceiveAsync(buf, CancellationToken.None);
                             if (r.MessageType == WebSocketMessageType.Close) break;
+                            if (acc.Length + r.Count > 16777216) break;   // 메시지 하나 16MB 까지
                             acc.Write(buf, 0, r.Count);
                             if (r.EndOfMessage) { var s = Encoding.UTF8.GetString(acc.ToArray()); acc.SetLength(0); b.Msg(peer, s); }
                         }

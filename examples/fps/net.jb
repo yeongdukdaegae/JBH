@@ -1,0 +1,133 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+Use state call st;
+// 온라인 — 방장이 심판: 참가자는 자리와 「쐈음」 만 알리고, 맞았는지 · 체력 · 점수는 방장이 정해서 모두에게 알림
+//   ["at", x, y, z, 좌우각, 위아래각]              내 자리 (1초에 20번)
+//   ["hi", 이름]                                    들어온 사람 → 모두
+//   ["fire", ox, oy, oz, dx, dy, dz, 총, 번호]      쐈음 → 모두 (그림 · 소리) · 방장은 맞았는지도 봄
+//   ["all", [[번호, 이름, 체력, 처치, 쓰러짐, 봇, 총], …]]   방장 → 모두 (바뀔 때)
+//   ["gun", 총]                                     총을 바꿈 → 모두
+//   ["bots", [[번호, x, y, z, 각], …]]               방장 → 모두 (1초에 20번)
+//   ["dead", 맞은 사람, 쏜 사람] · ["back", 번호, x, y, z]   방장 → 모두
+var public float call fx1;   var public float call fy1;   var public float call fz1;
+var public float call fx2;   var public float call fy2;   var public float call fz2;
+var public int call fireBy;
+var public int call fireGun;                       // 쏜 총 (1 소총 · 2 산탄총)
+var public int call backId;
+var public float call backX;   var public float call backY;   var public float call backZ;
+
+func sendAll(){   // 방장: 사람 목록을 모두에게
+    var compound call t = [];
+    var int call i = 1;
+    loop [i <= ps.length]{
+        t.add([ps[i][1], ps[i][2], ps[i][8], ps[i][9], ps[i][10], ps[i][12], ps[i][19]]);
+        i++;
+    }
+    var compound call msg = ["all", 0];
+    msg[2] = t;
+    lm.send(msg);
+}
+func readAll(compound t){   // 참가자: 받은 목록으로 맞춤 (없는 사람은 지움)
+    var int call i = 1;
+    loop [i <= t.length]{
+        var int call r = st.addPlayer(t[i][1], t[i][2], t[i][6]);
+        if [t[i][1] == myId && t[i][3] < ps[r][8]]{ hurtMark = 14; }
+        ps[r][8] = t[i][3]; ps[r][9] = t[i][4]; ps[r][10] = t[i][5];
+        if [t[i][1] != myId]{ ps[r][19] = t[i][7]; }      // 나중에 들어온 사람도 든 총을 앎
+        i++;
+    }
+    i = ps.length;
+    loop [i >= 1]{
+        var bit call here = 0;
+        var int call k = 1;
+        loop [k <= t.length]{ if [t[k][1] == ps[i][1]]{ here = 1; } k++; }
+        if [here == 0]{ leftId = ps[i][1]; removePlayer(); }
+        i--;
+    }
+}
+run call tellAll loadedAtStart { if [mode == "host"]{ sendAll(); } }
+
+run {   // 받기
+    loop{
+        if [lm.on == 0]{ jaw.wait(50); return(); }
+        var compound call m = [];
+        lm.receive() as ("m");
+        var int call who = m[2];
+        if [m[1] == "end"]{
+            if [mode == "guest"]{ mode = "closed"; }       // 내가 나간 것이면 이미 처음 화면
+            return();
+        }
+        if [m[1] == "leave"]{
+            var int call r = st.rowOf(who);
+            if [r > 0]{ st.note(ps[r][2] + " 나감"); }
+            leftId = who;
+            removePlayer();
+            if [mode == "host"]{ sendAll(); }
+        }
+        if [m[1] == "msg"]{
+            var compound call v = m[3];
+            var string call kind = v[1];
+            if [kind == "at"]{
+                var int call r = st.rowOf(who);
+                if [r > 0]{
+                    if [ps[r][8] > 0]{ ps[r][3] = v[2]; ps[r][4] = v[3]; ps[r][5] = v[4]; }
+                    ps[r][6] = v[5]; ps[r][7] = v[6]; ps[r][11] = jaw.nowTime;
+                }
+            }
+            if [kind == "hi" && mode == "host"]{
+                var int call r = st.addPlayer(who, v[2], 0);
+                st.note(v[2] + " 들어옴");
+                sendAll();
+                backId = who;
+                respawn();
+            }
+            if [kind == "gun"]{
+                var int call r = st.rowOf(who);
+                if [r > 0]{ ps[r][19] = v[2]; }
+            }
+            if [kind == "all"]{ readAll(v[2]); }
+            if [kind == "bots"]{
+                var compound call b = v[2];
+                var int call i = 1;
+                loop [i <= b.length]{
+                    var int call r = st.rowOf(b[i][1]);
+                    if [r > 0]{ ps[r][3] = b[i][2]; ps[r][4] = b[i][3]; ps[r][5] = b[i][4]; ps[r][6] = b[i][5]; }
+                    i++;
+                }
+            }
+            if [kind == "fire"]{
+                fireBy = who;
+                fireGun = v[8];
+                if [v[9] > 0]{ fireBy = v[9]; }           // 봇이 쏜 것은 방장이 번호를 붙여 보냄
+                fx1 = v[2]; fy1 = v[3]; fz1 = v[4];
+                fx2 = v[5]; fy2 = v[6]; fz2 = v[7];
+                showShot();
+                if [mode == "host"]{ judgeShot(); }
+            }
+            if [kind == "dead"]{ backId = v[2]; fireBy = v[3]; showDeath(); }
+            if [kind == "back"]{ backId = v[2]; backX = v[3]; backY = v[4]; backZ = v[5]; comeBack(); }
+        }
+    }
+}
+run {   // 보내기: 1초에 20번
+    loop{
+        jaw.wait(50);
+        if [lm.on == 1 && (mode == "host" || mode == "guest")]{
+            var int call r = st.rowOf(myId);
+            if [r > 0]{ lm.send(["at", ps[r][3], ps[r][4], ps[r][5], yaw, pitch]); }
+            if [mode == "host"]{
+                var compound call b = [];
+                var int call i = 1;
+                loop [i <= ps.length]{
+                    if [ps[i][12] == 1]{ b.add([ps[i][1], ps[i][3], ps[i][4], ps[i][5], ps[i][6]]); }
+                    i++;
+                }
+                if [b.length > 0]{
+                    var compound call msg = ["bots", 0];
+                    msg[2] = b;
+                    lm.send(msg);
+                }
+            }
+        }
+    }
+}

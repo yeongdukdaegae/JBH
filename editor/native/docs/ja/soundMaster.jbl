@@ -5,6 +5,7 @@
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   楽器で音を演奏するには下位ライブラリ mozzarella (Use mozzarella call moz;) — moz.playNote("スピーカー", 音, オクターブ, 楽器, 秒, 強さ);
 //
 // ── サウンドを入れる ───────────────────
 //   ☰ 開く · ドラッグ＆ドロップで .wav · .mp3 · .ogg · .m4a をプロジェクトに入れる (ファイル一覧で押すと試聴)

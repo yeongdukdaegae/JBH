@@ -11,6 +11,11 @@ static int lix(double i, List *L, Node *n, int extra) {
     if (!(i >= 1 && i <= len)) { char *s = fmt_any(v_num(i)); RT(n, "리스트 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", s, len); }
     return (int)i - 1;
 }
+#define ROWMAT(L) ((L)->k == V_MAT && (L)->u.m->r == 1)   /* 숫자만 든 줄 [1, 2, 3] 은 행렬로 들어 있음 → 번호 하나로도 읽고 씀 */
+static int rmix(double i, Mat *m, Node *n) {
+    if (!(i >= 1 && i <= m->c)) { char *s = fmt_any(v_num(i)); RT(n, "리스트 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", s, m->c); }
+    return (int)i - 1;
+}
 static int ix(double v, int n, const char *w, Node *node) {
     if (!(v >= 1 && v <= n)) { char *s = fmt_any(v_num(v)); RT(node, "행렬의 %s 번호 %s 이(가) 범위(1~%d)를 벗어났습니다", w, s, n); }
     return (int)v - 1;
@@ -80,6 +85,7 @@ static void fnBind(Value *v, Env *env) {   /* 타입 필드의 기본값 (환경
 }
 static int fnvRun(Node *c, Env *env, Value *out);
 static int methCall(Node *c, Env *env, Value *out);
+static int loadedCall(Node *c, Module *m, Node *def, Env *env);
 /* 복사하지 않고 읽기 — 변수 · 라이브러리 변수 · obj.id.변수 · 리스트 항목 */
 Value *ev_ref(Node *e, Env *env) {
     switch (e->k) {
@@ -93,6 +99,7 @@ Value *ev_ref(Node *e, Env *env) {
     case N_IDX:
         if (!e->c) {
             Value *L = ev_ref(e->a, env); if (!L) return NULL;
+            if (e->anyBase && ROWMAT(L) && !e->strKey) return NULL;
             if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (e->chk) return NULL;   /* 확인이 필요하면 복사본으로 */
             if (e->strKey) { char *k = evs(e->b, env); L = ev_ref(e->a, env); Value *r = keyNeed(L->u.l, k, e); free(k); return r; }
@@ -110,6 +117,7 @@ Value *ev_refw(Node *e, Env *env) {   /* 쓰기용 ev_ref: 지나가는 리스�
     case N_IDX:
         if (!e->c) {
             Value *L = ev_refw(e->a, env); if (!L) return NULL;
+            if (e->anyBase && ROWMAT(L) && !e->strKey) return NULL;
             if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (e->chk) return NULL;
             if (e->strKey) { char *k = evs(e->b, env); L = ev_refw(e->a, env); l_mut(L); Value *r = keyNeed(L->u.l, k, e); free(k); return r; }
@@ -159,6 +167,12 @@ Value ev(Node *e, Env *env) {
     case N_MAT: {
         if (e->asList) { Value l = v_list(e->comp); for (int i = 0; i < e->args.n; i++) list_push(l.u.l, v_own(ev(e->args.v[i], env))); return l; }
         Value m = v_mat(e->dims[0], e->dims[1]);
+        if (e->dynMat) {   /* 항목의 형식을 이제 앎: 모두 숫자 = 행렬 · 하나라도 아니면 compound */
+            Value l = v_list(1); int num = 1; for (int i = 0; i < e->args.n; i++) { Value x = ev(e->args.v[i], env); if (x.k != V_NUM) num = 0; list_push(l.u.l, v_own(x)); }
+            if (!num) { v_free(&m); return l; }
+            for (int i = 0; i < e->args.n; i++) m.u.m->d[i] = l.u.l->items[i].u.n;
+            v_free(&l); return m;
+        }
         for (int i = 0; i < e->args.n; i++) { Value x = chkd(ev(e->args.v[i], env), e->args.v[i]); m.u.m->d[i] = x.k == V_NUM ? x.u.n : NAN; v_free(&x); }
         return m;
     }
@@ -166,6 +180,11 @@ Value ev(Node *e, Env *env) {
         if (!e->c) {
             Value tmp; int own = 0; Value *L = ev_ref(e->a, env);
             if (!L) { tmp = ev(e->a, env); L = &tmp; own = 1; }
+            if (e->anyBase && ROWMAT(L) && !e->strKey) {
+                double i = evn(e->b, env); if (!own) L = ev_ref(e->a, env);
+                double x = L->u.m->d[rmix(i, L->u.m, e)]; if (own) v_free(&tmp);
+                return chkd(v_num(x), e);
+            }
             if (e->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(e, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (e->strKey) { char *k = evs(e->b, env); if (!own) L = ev_ref(e->a, env); Value v = v_copy(*keyNeed(L->u.l, k, e)); free(k); if (own) v_free(&tmp); return chkd(v, e); }
             double i = evn(e->b, env);

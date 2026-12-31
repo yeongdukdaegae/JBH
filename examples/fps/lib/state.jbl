@@ -1,0 +1,99 @@
+Lib id state;
+Use jawbreaker call jaw;
+// 온라인 FPS 의 공용 값과 계산 — 사람 목록 · 벽 목록 · 총알 광선
+//   사람 한 줄 = [1 번호, 2 이름, 3 x, 4 y, 5 z, 6 좌우각, 7 위아래각, 8 체력, 9 처치, 10 쓰러짐, 11 마지막 소식, 12 봇, 13 모델 있음, 14 되살아날 시각, 15~18 화면에 그린 x y z 각, 19 든 총]
+//   총 = 1 소총 (한 발씩 빠르게) · 2 산탄총 (작은 알 여덟을 흩뿌림 · 가까울수록 셈)
+var public compound call ps;
+var public compound call walls;      // 벽 한 줄 = [가운데 x, y, z, 가로, 높이, 깊이]
+var public int call myId;
+var public string call myName;
+var public string call mode;         // "menu" · "host" · "guest" · "solo"
+var public compound call feed;       // 오른쪽 위 알림 (최근 5줄)
+var public float call aimX;
+var public float call aimY;
+var public float call aimZ;
+var public float call yaw;
+var public float call pitch;
+var public int call hitMark;         // 맞힘 표시가 남은 프레임
+var public int call hurtMark;        // 맞은 표시가 남은 프레임
+
+// 산탄 여덟 알이 흩어지는 자리 (화면 오른쪽 · 위로 치우친 비율) — 모두의 화면과 심판이 같은 값을 써야 하므로 정해 둠
+var list call pelX = [0, 0.045, -0.045, 0.03, -0.03, 0.062, -0.062, 0];
+var list call pelY = [0.02, 0.02, 0.02, -0.03, -0.03, -0.01, -0.01, 0.06];
+var public float call pdx;
+var public float call pdy;
+var public float call pdz;
+func pellet(int k, float dx, float dy, float dz){      // k 번째 알의 방향을 pdx · pdy · pdz 에
+    var float call h = max(0.001, sqrt(dx * dx + dz * dz));
+    var float call rx = 0 - dz / h;                    // 오른쪽
+    var float call rz = dx / h;
+    var float call ux = 0 - dy * dx / h;               // 위쪽
+    var float call uz = 0 - dy * dz / h;
+    pdx = dx + rx * pelX[k] + ux * pelY[k];
+    pdy = dy + h * pelY[k];
+    pdz = dz + rz * pelX[k] + uz * pelY[k];
+    var float call l = sqrt(pdx * pdx + pdy * pdy + pdz * pdz);
+    pdx /= l; pdy /= l; pdz /= l;
+}
+
+func int rowOf(int id){
+    var int call i = 1;
+    loop [i <= ps.length]{
+        if [ps[i][1] == id]{ returnVal(i); }
+        i++;
+    }
+    returnVal(0);
+}
+func int addPlayer(int id, string name, bit bot){
+    var int call r = rowOf(id);
+    if [r > 0]{ ps[r][2] = name; returnVal(r); }
+    ps.add([id, name, 0, -40, 0, 0, 0, 100, 0, 0, jaw.nowTime, bot, 0, 0, 0, -40, 0, 0, 1]);
+    returnVal(ps.length);
+}
+func note(string s){
+    feed.add(s);
+    loop [feed.length > 5]{ feed.remove(1); }
+}
+// 광선이 상자에 닿는 거리 (안 닿으면 9999)
+func float rayBox(float ox, float oy, float oz, float dx, float dy, float dz, float cx, float cy, float cz, float w, float h, float d){
+    var float call lo = 0;
+    var float call hi = 9999;
+    var float call a = 0;
+    var float call b = 0;
+    if [abs(dx) < 0.00001]{ if [abs(ox - cx) > w / 2]{ returnVal(9999); } }
+    else {
+        a = (cx - w / 2 - ox) / dx; b = (cx + w / 2 - ox) / dx;
+        lo = max(lo, min(a, b)); hi = min(hi, max(a, b));
+    }
+    if [abs(dy) < 0.00001]{ if [abs(oy - cy) > h / 2]{ returnVal(9999); } }
+    else {
+        a = (cy - h / 2 - oy) / dy; b = (cy + h / 2 - oy) / dy;
+        lo = max(lo, min(a, b)); hi = min(hi, max(a, b));
+    }
+    if [abs(dz) < 0.00001]{ if [abs(oz - cz) > d / 2]{ returnVal(9999); } }
+    else {
+        a = (cz - d / 2 - oz) / dz; b = (cz + d / 2 - oz) / dz;
+        lo = max(lo, min(a, b)); hi = min(hi, max(a, b));
+    }
+    if [lo > hi]{ returnVal(9999); }
+    returnVal(lo);
+}
+// 가장 가까운 벽까지의 거리
+func float rayWalls(float ox, float oy, float oz, float dx, float dy, float dz){
+    var float call best = 120;
+    var int call i = 1;
+    loop [i <= walls.length]{
+        best = min(best, rayBox(ox, oy, oz, dx, dy, dz, walls[i][1], walls[i][2], walls[i][3], walls[i][4], walls[i][5], walls[i][6]));
+        i++;
+    }
+    returnVal(best);
+}
+// 봇이 설 수 있는 자리인지 (벽과 겹치지 않음)
+func bit freeAt(float x, float y, float z){
+    var int call i = 1;
+    loop [i <= walls.length]{
+        if [abs(x - walls[i][1]) < walls[i][4] / 2 + 0.6 && abs(z - walls[i][3]) < walls[i][6] / 2 + 0.6 && abs(y - walls[i][2]) < walls[i][5] / 2 + 0.7]{ returnVal(0); }
+        i++;
+    }
+    returnVal(1);
+}

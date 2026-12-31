@@ -224,7 +224,7 @@ static struct {
     void (APIENTRY *Clear)(GLbitfield); void (APIENTRY *ClearDepth)(GLdouble); void (APIENTRY *Viewport)(GLint, GLint, GLsizei, GLsizei); void (APIENTRY *DrawArrays)(GLenum, GLint, GLsizei);
     void (APIENTRY *EnableClientState)(GLenum); void (APIENTRY *BindTexture)(GLenum, GLuint); void (APIENTRY *DisableClientState)(GLenum);
     void (APIENTRY *TexParameteri)(GLenum, GLenum, GLint); void (APIENTRY *TexParameterf)(GLenum, GLenum, GLfloat); PFNGLGENERATEMIPMAPPROC GenerateMipmap; void (APIENTRY *Finish)(void);
-    void (APIENTRY *TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *); void (APIENTRY *TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *); void (APIENTRY *PixelStorei)(GLenum, GLint);
+    void (APIENTRY *Scissor)(GLint, GLint, GLsizei, GLsizei); void (APIENTRY *TexImage2D)(GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void *); void (APIENTRY *TexSubImage2D)(GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *); void (APIENTRY *PixelStorei)(GLenum, GLint);
     PFNGLBLENDFUNCSEPARATEPROC BlendFuncSeparate; PFNGLACTIVETEXTUREPROC ActiveTexture;
     PFNGLCREATESHADERPROC CreateShader; PFNGLSHADERSOURCEPROC ShaderSource; PFNGLCOMPILESHADERPROC CompileShader; PFNGLGETSHADERIVPROC GetShaderiv; PFNGLGETSHADERINFOLOGPROC GetShaderInfoLog;
     PFNGLCREATEPROGRAMPROC CreateProgram; PFNGLATTACHSHADERPROC AttachShader; PFNGLBINDATTRIBLOCATIONPROC BindAttribLocation; PFNGLLINKPROGRAMPROC LinkProgram; PFNGLGETPROGRAMIVPROC GetProgramiv;
@@ -284,7 +284,7 @@ static void rtProgPick(void) {
 static int glInit(void) {
     SDL_RendererInfo ri; if (SDL_GetRendererInfo(ren, &ri) || !ri.name || strcmp(ri.name, "opengl")) { rt_sys("GLManager: OpenGL 그리기를 만들 수 없어 원래 그리기로 그립니다 (%s)", ri.name ? ri.name : "?"); return 0; }
 #define GLP(n) if (!(*(void **)&G.n = SDL_GL_GetProcAddress("gl" #n))) { rt_sys("GLManager: gl" #n " 이 없어 원래 그리기로 그립니다"); return 0; }
-    GLP(TexImage2D) GLP(TexSubImage2D) GLP(PixelStorei) GLP(Finish) GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture) GLP(TexParameteri) GLP(TexParameterf) GLP(GenerateMipmap)
+    GLP(Scissor) GLP(TexImage2D) GLP(TexSubImage2D) GLP(PixelStorei) GLP(Finish) GLP(GetString) GLP(GetIntegerv) GLP(IsEnabled) GLP(Enable) GLP(Disable) GLP(PolygonOffset) GLP(DepthMask) GLP(DepthFunc) GLP(Clear) GLP(ClearDepth) GLP(Viewport) GLP(DrawArrays) GLP(EnableClientState) GLP(DisableClientState) GLP(BindTexture) GLP(TexParameteri) GLP(TexParameterf) GLP(GenerateMipmap)
     const char *ver = (const char *)G.GetString(GL_VERSION); int ma = 0, mi = 0; if (!ver || sscanf(ver, "%d.%d", &ma, &mi) != 2 || ma * 10 + mi < 33) { rt_sys("GLManager: OpenGL %s — 3.3 이상이 아니라 원래 그리기로 그립니다", ver ? ver : "?"); return 0; }
     GLint db = 0; G.GetIntegerv(GL_DEPTH_BITS, &db); if (db < 16) { rt_sys("GLManager: 깊이 버퍼가 없어 (%d 비트) 원래 그리기로 그립니다", (int)db); return 0; }
     GLP(BlendFuncSeparate) GLP(ActiveTexture) GLP(CreateShader) GLP(ShaderSource) GLP(CompileShader) GLP(GetShaderiv) GLP(GetShaderInfoLog) GLP(CreateProgram) GLP(AttachShader) GLP(BindAttribLocation) GLP(LinkProgram) GLP(GetProgramiv)
@@ -654,7 +654,9 @@ static struct {
 } GX;
 static int RTG = -1, rtMRT = -1; static GLuint rtFbo, rtT[12], rtPF, rtPF4, rtPT, rtPC, rtVb, rtQb, rtHZ, rtPH; static int rtHW, rtHH, rtHon = -1;   /* (최적화) HZ = 8×8 칸마다 둘레 ±8 화소의 가장 가까운 깊이 — 빈 칸은 빛을 크게 건너뜀 (그림은 같음) */ static int rtW, rtH, rtNM_, rtNG_, rtBB[4];   /* rtBB = 유리 · 금속이 차지하는 화면 칸 (GL 아래쪽 원점 · x0 y0 x1 y1) — 합성은 이 칸만 */   /* rtNG_ = 유리 (금속 아닌) 앞면 삼각형 수 — 0 이면 두께 · 뒷면 판을 건너뜀 */ static GLint rtUf[4], rtUt[3], rtUc[8], rtUr[4], rtUl[2];
 enum { RT_FN, RT_FC, RT_FB, RT_FD, RT_TH, RT_SC, RT_SD, RT_MN, RT_MB, RT_MC, RT_BN, RT_FX };   /* BN = 맨 앞 뒷면 (방향 · 깊이) · FX = 앞면 굴절률 */   /* MC = 맨 앞 금속의 반사까지 끝난 색 (유리 너머로 비칠 때 그대로) */   /* MN · MB = 맨 앞 금속 (유리에 가려져도) */
-static GLuint rtProg(const char *vs, const char *fs, int quad) {
+static GLuint rtProg0(const char *vs, const char *fs, int quad);
+static GLuint rtProg(const char *vs, const char *fs, int quad) { double t0 = perf_now(); GLuint p = rtProg0(vs, fs, quad); SHMS += perf_now() - t0; SHN++; return p; }
+static GLuint rtProg0(const char *vs, const char *fs, int quad) {
     GLuint v = glSh(GL_VERTEX_SHADER, vs), f = v ? glSh(GL_FRAGMENT_SHADER, fs) : 0; if (!f) return 0;
     GLuint p = G.CreateProgram(); G.AttachShader(p, v); G.AttachShader(p, f);
     if (quad) G.BindAttribLocation(p, 1, "aQ"); else { G.BindAttribLocation(p, 1, "aP"); G.BindAttribLocation(p, 6, "aC"); G.BindAttribLocation(p, 7, "aN"); G.BindAttribLocation(p, 11, "aB"); G.BindAttribLocation(p, 12, "aS"); }

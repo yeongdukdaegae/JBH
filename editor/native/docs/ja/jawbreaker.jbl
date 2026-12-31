@@ -14,6 +14,8 @@
 //   main = main.jb     ▶ 実行する基本ファイル
 //   icon = art/icon.png  (任意) EXE · HTML · APK ビルドのアイコン — プロジェクトフォルダ内の PNG または ICO
 //                      ない場合は icon.ico (EXE) · icon.png (HTML · APK) · それもなければ既定のアイコン
+//   hide_directory = 1   (任意) ビルドしたプログラム (EXE · HTML · APK) のエラーメッセージでファイル名を *** で隠す
+//                      省略時 1 (隠す) · 0 = 表示 · JawBreaker Dev. と jdh run では常に表示
 //
 // ── コードファイル (.jb) ───────────────
 //   Use jawbreaker call jaw;     ライブラリ id をエイリアスで使う
@@ -36,6 +38,10 @@
 //                                · そのファイルの最上位 var · この run の var はオブジェクトごとに別 (obj.id.変数) · ほかの run は最初に一度 · dis.BelongObj (ファイル全体の帰属) とは併用不可 · run id = 名前.オブジェクトid
 //   run belongObj("id") isCloned { ... }   dis.cloneObj · oje.cloneObj で作った複製だけで動く run — "id" を複製するたびにその複製を基準に実行 · 元では動かない · 中の "&" · obj. = その複製
 //                                · 複製をさらに複製しても動く · dis.BelongObj で帰属したファイルでは run isCloned { ... } だけでよい · isCloned のない run belongObj は元だけ
+//   run call hit loadedAtStart { ... }   関数のように呼ぶ run — jaw.setup しなくてもプログラムの起動時に読み込んでおく · 自分では動かない
+//                                · どのファイルからでも hit(); または jaw.runLoaded("hit"); — 終わるまで待って次の行 · 名前はプロジェクトで一つ
+//                                · 引数 · 戻り値なし (var public で受け渡し) · 中のファイル変数 = そのファイルのもの (実行中なら今動いているもの) · 中の var は呼ぶたびに新しく作る
+//                                · belongObj · belongClass · isCloned · setCore とは一緒に使えない · dis.BelongObj で帰属したファイルでは func を使う
 //   修飾子は run と { の間に順不同で複数: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — 同じものを二度 · setCore と setMultiCore の併用 = エラー
 //   クラス (実行者) (0.10.4) — 位置 · 形のないオブジェクト (ゴースト) · シーンに縛られない · 部品 run の束
 //   run belongClass("ai", "hp"){ ... }   この run をクラスの部品に (複数クラス可) · 最初は動かない · run 内の先頭 jaw.belongToClass("ai"); も同じ

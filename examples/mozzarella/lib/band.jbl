@@ -1,0 +1,17 @@
+Lib id band;
+Use DisPlayer call dis;
+// 모짜렐라 밴드의 함께 쓰는 값 — 건반 물들이기 · 연주 중인지
+var public int call base;         // 왼쪽 도의 옥타브
+var public int call playing;      // 연주 중 = 1
+
+func light(float n, int oct, string color){     // 울린 건반을 잠깐 물들임 (화면에 있는 두 옥타브만 · n = 1 ~ 7 · 검은 건반은 + 0.5)
+    var int call w = (oct - base) * 7 + floor(n);
+    if [w < 1 || w > 14]{ return(); }
+    if [n == floor(n)]{
+        dis.setObjColor("w" + w, color);
+        dis.setObjColor("w" + w, "#f4f1ea") for 450;
+    } else {
+        dis.setObjColor("b" + w, color);
+        dis.setObjColor("b" + w, "#23252b") for 450;
+    }
+}

@@ -442,6 +442,8 @@ static Value gfxValue0(Node *e, Env *env) {
             if (!strcmp(e->name, "SceneName")) { if (!sceneOn) return v_str(""); return v_str(curScene < nSceneNames && sceneNames[curScene] ? sceneNames[curScene] : ""); }
             if (!strcmp(e->name, "ScreenClicked")) return v_num(in_clicked());
             if (!strcmp(e->name, "Wheel")) return v_num(in_wheel());
+            if (!strcmp(e->name, "MoveX") || !strcmp(e->name, "MoveY")) return v_num(in_move(e->name[4] == 'Y'));
+            if (!strcmp(e->name, "MouseLocked")) return v_num(rd_locked());
             if (!strcmp(e->name, "TouchCount")) return v_num(in_touch(-1, NULL, NULL));
             if (!strcmp(e->name, "FocusedInput")) { InBox *b = gfx_inb_focus(); return v_str(b ? b->o->id : ""); }   /* 지금 고른 입력칸 id (없으면 "") */
             if (!strcmp(e->name, "TouchedObj")) {   /* 손가락 (첫째) 또는 마우스 밑의 오브젝트 id — UI 위부터 · 3D 는 모델 id · 없으면 "" */
@@ -502,32 +504,34 @@ int gfx_oassign(Node *s, Env *env) {
 }
 
 /* ---------- 타일맵 (.tl) ---------- */
-typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; } TL;
+typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; unsigned char *texAny; } TL;
 static HM tlCache, tlPlaced;   /* 경로 → TL · 타일맵 id → IdSet */
 extern TL *tl_parse(const char *path, const char *text, char *err, size_t en);
 extern Img *rd_tilemap_layer(TL *t, int li, const char *key);
+static int tlRectCmp(const void *a, const void *b) { const int *p = a, *q = b; return p[1] != q[1] ? p[1] - q[1] : p[0] - q[0]; }
 static void tlSolid(TL *t, int **outR, int *nout) {
     int w = t->w, h = t->h; unsigned char *solid = jb_calloc(w * h), *climb = jb_calloc(w * h);
     for (int l = 0; l < t->nl; l++) { if (!t->lvis[l]) continue; for (int i = 0; i < w * h; i++) { int v = t->ltiles[l][i]; if (v < 0) continue; if (t->texClimb[v]) climb[i] = 1; else if (t->texCol[v]) solid[i] = 1; } }
     for (int i = 0; i < w * h; i++) if (climb[i]) solid[i] = 0;
-    /* 줄마다 이어진 칸 → 아래로 같은 칸이 이어지면 합침 */
-    typedef struct { int x, len, y, rows; int open; } R;
-    R *open = NULL; int nopen = 0; int *out = NULL; int no = 0;
+    /* 줄마다 이어진 칸 → 아래로 같은 칸이 이어지면 합침 (at[x] = x 에서 시작해 아직 이어지는 묶음 + 1 · 줄마다 그 줄의 것만 봄) */
+    typedef struct { int x, len, y, rows; } R;
+    R *open = jb_alloc(sizeof(R) * (w / 2 + 2)), *next = jb_alloc(sizeof(R) * (w / 2 + 2)); int nopen = 0; int *out = NULL, no = 0, cap = 0;
     for (int y = 0; y <= h; y++) {
-        int *runs = NULL; int nr = 0;
-        if (y < h) for (int x = 0; x < w;) { if (!solid[y * w + x]) { x++; continue; } int e = x; while (e < w && solid[y * w + e]) e++; runs = jb_realloc(runs, sizeof(int) * 2 * (nr + 1)); runs[nr * 2] = x; runs[nr * 2 + 1] = e - x; nr++; x = e; }
-        for (int i = 0; i < nopen; i++) {
-            if (!open[i].open) continue;
-            int has = 0; for (int q = 0; q < nr; q++) if (runs[q * 2] == open[i].x && runs[q * 2 + 1] == open[i].len) has = 1;
-            if (!has) { out = jb_realloc(out, sizeof(int) * 4 * (no + 1)); out[no * 4] = open[i].x; out[no * 4 + 1] = open[i].y; out[no * 4 + 2] = open[i].len; out[no * 4 + 3] = open[i].rows; no++; open[i].open = 0; }
+        int nn = 0, oi = 0, no0 = no;
+        #define SHUT(r_) do { if (no == cap) { cap = cap ? cap * 2 : 64; out = jb_realloc(out, sizeof(int) * 4 * cap); } R *r__ = (r_); out[no * 4] = r__->x; out[no * 4 + 1] = r__->y; out[no * 4 + 2] = r__->len; out[no * 4 + 3] = r__->rows; no++; } while (0)
+        if (y < h) for (int x = 0; x < w;) {   /* open 과 이 줄의 이어진 칸은 둘 다 왼쪽부터 */
+            if (!solid[y * w + x]) { x++; continue; } int e = x; while (e < w && solid[y * w + e]) e++;
+            while (oi < nopen && open[oi].x < x) { SHUT(&open[oi]); oi++; }
+            if (oi < nopen && open[oi].x == x && open[oi].len == e - x) { next[nn] = open[oi++]; next[nn++].rows++; }
+            else { if (oi < nopen && open[oi].x == x) { SHUT(&open[oi]); oi++; } next[nn].x = x; next[nn].len = e - x; next[nn].y = y; next[nn++].rows = 1; }
+            x = e;
         }
-        for (int q = 0; q < nr; q++) {
-            int f = -1; for (int i = 0; i < nopen; i++) if (open[i].open && open[i].x == runs[q * 2] && open[i].len == runs[q * 2 + 1]) f = i;
-            if (f >= 0) open[f].rows++;
-            else { open = jb_realloc(open, sizeof(R) * (nopen + 1)); open[nopen].x = runs[q * 2]; open[nopen].len = runs[q * 2 + 1]; open[nopen].y = y; open[nopen].rows = 1; open[nopen].open = 1; nopen++; }
-        }
-        free(runs);
+        while (oi < nopen) { SHUT(&open[oi]); oi++; }
+        #undef SHUT
+        if (no - no0 > 1) qsort(out + no0 * 4, no - no0, sizeof(int) * 4, tlRectCmp);   /* 같은 줄에서 끝난 것은 시작한 차례로 (벽의 번호가 그대로) */
+        R *t_ = open; open = next; next = t_; nopen = nn;
     }
+    free(next);
     free(open); free(solid); free(climb);
     *outR = out; *nout = no;
 }
@@ -544,7 +548,7 @@ static int tilemapPlace(const char *id, const char *path, double x, double y, No
         if (!t->lvis[li]) continue;
         Obj *o = obj_new(jb_in(jb_fmt("%s.layer%d", id, li)), OK_RECT);
         o->pos[0] = cx; o->pos[1] = cy; o->scale[0] = W; o->scale[1] = H; strcpy(o->color, "#ffffff"); o->alpha = 0; o->layer = -1000 + li; o->hasLayer = 1;
-        obj_set(o); born(o, n); is_add(made, o->id); nLayer++;
+        obj_set(o); born(o, n); is_push(made, o->id); nLayer++;
     }
     int *rs, nr; tlSolid(t, &rs, &nr);
     for (int i = 0; i < nr; i++) {
@@ -553,7 +557,7 @@ static int tilemapPlace(const char *id, const char *path, double x, double y, No
         o->scale[0] = o->colSize[0] = cw * t->ts; o->scale[1] = o->colSize[1] = ch * t->ts;
         o->pos[0] = cx - W / 2 + (rx + cw / 2.0) * t->ts; o->pos[1] = cy + H / 2 - (ry + ch / 2.0) * t->ts;
         o->hasCol = 1;
-        obj_set(o); born(o, n); is_add(made, o->id); colOn = 1; nCol++;
+        obj_set(o); born(o, n); is_push(made, o->id); colOn = 1; nCol++;
     }
     free(rs);
     hm_put(&tlPlaced, iid, made); layerOn = 1;

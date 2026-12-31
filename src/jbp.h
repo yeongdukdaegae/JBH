@@ -124,6 +124,10 @@ static int jbpSafeName(char *nm) {
     for (char *q = nm; *q; q++) { if (*q == '\\') *q = '/'; if ((unsigned char)*q < 32 || *q == ':' || *q == '*' || *q == '?' || *q == '"' || *q == '<' || *q == '>' || *q == '|') return 0; }
     for (char *q = nm; *q;) { char *e = strchr(q, '/'); size_t L = e ? (size_t)(e - q) : strlen(q);
         if ((L == 2 && q[0] == '.' && q[1] == '.') || (L == 1 && q[0] == '.')) return 0;
+        if (L && (q[L - 1] == '.' || q[L - 1] == ' ')) return 0;   /* Windows 는 이름 끝의 점 · 빈칸을 떼어 냄 (".. " → "..") */
+        { char b[5] = ""; size_t bl = 0; while (bl < L && q[bl] != '.') bl++;   /* 장치 이름 (con · nul · com1 …) */
+          if (bl == 3 || bl == 4) { for (size_t i = 0; i < bl; i++) b[i] = (char)(q[i] >= 'A' && q[i] <= 'Z' ? q[i] + 32 : q[i]);
+            if (!strcmp(b, "con") || !strcmp(b, "prn") || !strcmp(b, "aux") || !strcmp(b, "nul") || (bl == 4 && (!strncmp(b, "com", 3) || !strncmp(b, "lpt", 3)) && b[3] >= '0' && b[3] <= '9')) return 0; } }
         if (!e) break;
         q = e + 1; }
     return 1;
@@ -133,7 +137,7 @@ static int jbpList(const uint8_t *z, size_t n, JbpEnt *e, int max) {
     if (n < 22) return -1;
     size_t lo = n > 22 + 65535 ? n - 22 - 65535 : 0, p = n - 22;
     for (;; p--) { if (jbpR32(z + p) == 0x06054b50u) break; if (p == lo) return -1; }
-    uint32_t cnt = jbpR16(z + p + 10), cd = jbpR32(z + p + 16); int k = 0;
+    uint32_t cnt = jbpR16(z + p + 10), cd = jbpR32(z + p + 16); int k = 0; uint64_t tot = 0;
     for (uint32_t i = 0; i < cnt; i++) {
         if ((size_t)cd + 46 > n || jbpR32(z + cd) != 0x02014b50u) return -1;
         uint32_t nl = jbpR16(z + cd + 28), xl = jbpR16(z + cd + 30), cl = jbpR16(z + cd + 32);
@@ -143,6 +147,7 @@ static int jbpList(const uint8_t *z, size_t n, JbpEnt *e, int max) {
         size_t L = nl < sizeof t->name - 1 ? nl : sizeof t->name - 1; memcpy(t->name, z + cd + 46, L); t->name[L] = 0;
         if (L && (t->name[L - 1] == '/' || t->name[L - 1] == '\\')) { t->dir = 1; t->name[--L] = 0; }
         if (L && !jbpSafeName(t->name)) return -1;
+        if ((tot += t->usize) > (1ull << 30)) return -1;   /* 풀면 1 GB 를 넘는 묶음 */
         if (L) k++;
         cd += 46 + nl + xl + cl;
     }

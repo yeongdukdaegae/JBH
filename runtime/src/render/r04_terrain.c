@@ -329,7 +329,7 @@ static void impViews(void *cx, int k0, int k1) {   /* 방향 k0 ~ k1 − 1 의 �
                     if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue;
                     float z = (float)(w0 * D[0] + w1 * D[1] + w2 * D[2]); if (z <= Z[y * S + x]) continue;
                     double c[3] = {cr, cg, cb};
-                    if (im && uv) { double u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5]; long iu = (long)u, iv = (long)v; if (iu > u) iu--; if (iv > v) iv--; int tx = (int)((u - iu) * im->w), ty = (int)((v - iv) * im->h); if (tx >= im->w) tx = 0; if (ty >= im->h) ty = 0;
+                    if (im && uv) { double u = w0 * uv[0] + w1 * uv[2] + w2 * uv[4], v = w0 * uv[1] + w1 * uv[3] + w2 * uv[5]; long iu = (long)u, iv = (long)v; if (iu > u) iu--; if (iv > v) iv--; int tx = (int)((u - iu) * im->w), ty = (int)((v - iv) * im->h); if (tx >= im->w || tx < 0) tx = 0; if (ty >= im->h || ty < 0) ty = 0;
                         const unsigned char *tp = im->px + ((size_t)ty * im->w + tx) * 4; if (tp[3] < 128) continue; for (int q = 0; q < 3; q++) c[q] *= tp[q] / 255.0; }
                     Z[y * S + x] = z; sh = w0 * shv[0] + w1 * shv[1] + w2 * shv[2]; unsigned char *o = B + ((size_t)y * S + x) * 4; for (int q = 0; q < 3; q++) { double cv = c[q] * sh; o[q] = (unsigned char)(cv < 255 ? cv : 255); } o[3] = 255;
                 } }

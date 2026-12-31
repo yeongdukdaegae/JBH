@@ -221,7 +221,9 @@ static int dial(const char *url, const char *scheme, const char *sscheme, int *t
     *tls = startsWith(url, sscheme); if (!*tls && !startsWith(url, scheme)) return -1;
     const char *p = url + strlen(*tls ? sscheme : scheme), *sl = strchr(p, '/'); size_t L = sl ? (size_t)(sl - p) : strlen(p);
     if (L >= hn || L >= nn) return -1;
-    memcpy(host, p, L); host[L] = 0; snprintf(path, pn, "%s", sl ? sl : "/");
+    for (const char *q = url; *q; q++) if ((unsigned char)*q < 0x20) return -1;   /* 주소에 섞인 줄 바꿈으로 다른 머리를 끼워 넣지 못하게 (Windows 의 WinHTTP 도 받지 않음) */
+    memcpy(host, p, L); host[L] = 0;
+    { size_t w = 0; for (const char *q = sl ? sl : "/"; *q && w + 4 < pn; q++) { if (*q == ' ') { memcpy(path + w, "%20", 3); w += 3; } else path[w++] = *q; } path[w] = 0; }   /* 빈칸은 %20 (WinHTTP 와 같음) */
     snprintf(name, nn, "%s", host); const char *port = *tls ? "443" : "80";
     if (name[0] == '[') { char *e = strchr(name, ']'); if (!e) return -1; if (e[1] == ':') port = e + 2; *e = 0; memmove(name, name + 1, strlen(name)); }   /* [IPv6]:포트 */
     else { char *co = strrchr(name, ':'); if (co) { *co = 0; port = co + 1; } }
@@ -237,24 +239,53 @@ static int dial(const char *url, const char *scheme, const char *sscheme, int *t
 }
 static int sendAll(int fd, const void *b, size_t n) { const char *p = b; while (n) { ssize_t k = send(fd, p, n, MSG_NOSIGNAL); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
 static int recvN(int fd, void *b, size_t n) { char *p = b; while (n) { ssize_t k = recv(fd, p, n, 0); if (k <= 0) return 0; p += k; n -= (size_t)k; } return 1; }
+/* 답 읽기: 머리가 말한 길이와 실제 본문을 맞춰 봄 — 덜 왔거나 길이를 두 가지로 말하면 실패 (0) · 더 왔으면 말한 만큼만 · chunked 는 풀어서 */
+static int hdrGet(const char *h, const char *name, char *out, size_t n);
+static long long hdrLength(const char *hd);
+static int lowEq(const char *a, const char *b, size_t n);
+static void hdrPut(char **w, const char *uh);
+static int httpAnswer(const char *method, unsigned char *all, int an, int *status, unsigned char **body, int *blen) {
+    char *a = (char *)all; int at = 0, st = 0; char *hd = NULL;
+    for (;;) {
+        char *sep = strstr(a + at, "\r\n\r\n"); if (!sep || strncmp(a + at, "HTTP/1.", 7) || sscanf(a + at, "HTTP/%*s %d", &st) != 1 || st < 100 || st > 999) return 0;
+        free(hd); char *l1 = strstr(a + at, "\r\n"); size_t L = l1 < sep ? (size_t)(sep - l1 - 2) : 0; hd = malloc(L + 1); size_t w = 0;
+        for (size_t i = 0; i < L; i++) if (l1[2 + i] != '\r') hd[w++] = l1[2 + i];
+        hd[w] = 0; at = (int)(sep + 4 - a);
+        if (st >= 200) break;   /* 100 · 103 = 아직 진짜 답이 아님 */
+    }
+    char te[64] = ""; hdrGet(hd, "transfer-encoding", te, sizeof te); long long len = hdrLength(hd); free(hd);
+    int have = an - at, none = !strcmp(method, "HEAD") || st == 204 || st == 304; unsigned char *b = malloc((size_t)have + 1); int n = 0, ok = 1;
+    if (none) ;
+    else if (*te) {
+        if (strlen(te) != 7 || !lowEq(te, "chunked", 7)) ok = 0;
+        for (int p = at; ok; ) {
+            long long k = 0; int dg = 0; char c;
+            while (p < an && dg < 9 && (c = a[p], (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))) { k = k * 16 + (c <= '9' ? c - '0' : (c | 32) - 'a' + 10); p++; dg++; }
+            while (p < an && a[p] != '\n') p++;   /* 덧붙임 (;…) 은 버림 */
+            if (!dg || dg > 8 || p >= an) { ok = 0; break; }
+            p++; if (!k) break;
+            if (k > an - p - 2 || a[p + k] != '\r' || a[p + k + 1] != '\n') { ok = 0; break; }
+            memcpy(b + n, a + p, (size_t)k); n += (int)k; p += (int)k + 2;
+        }
+    } else if (len == -2 || len > have) ok = 0;
+    else { n = len >= 0 ? (int)len : have; memcpy(b, a + at, (size_t)n); }
+    if (!ok) { free(b); return 0; }
+    b[n] = 0; *body = b; *blen = n; *status = st; return 1;
+}
 static void httpRun(Conn *c, int *status, unsigned char **body, int *blen) {
     char host[256], path[2048], name[256]; int tls; int fd = dial(c->url, "http://", "https://", &tls, host, sizeof host, path, sizeof path, name, sizeof name); if (fd < 0) return;
     struct timeval tv = {30, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
     Ts *t = NULL; if (tls && !(t = tsConnect(fd, name))) { close(fd); return; }   /* 인증서가 맞지 않거나 OpenSSL 이 없음 */
     size_t hl = strlen(c->headers ? c->headers : ""); char *head = malloc(strlen(path) + hl * 2 + 512), *w = head;
     w += sprintf(w, "%s %s HTTP/1.1\r\nHost: %s\r\nConnection: close\r\nContent-Length: %d\r\n", c->method, path, host, c->reqn);
-    for (const char *p = c->headers ? c->headers : ""; *p; p++) { if (*p == '\r') continue; if (*p == '\n') { *w++ = '\r'; *w++ = '\n'; } else *w++ = *p; }
-    if (hl && w[-1] != '\n') { *w++ = '\r'; *w++ = '\n'; }
+    hdrPut(&w, c->headers ? c->headers : "");   /* 길이 · 연결 머리는 위에서 붙인 것만 */
     *w++ = '\r'; *w++ = '\n';
     unsigned char *all = NULL; int an = 0, cap = 0, ok = cxSend(fd, t, head, (size_t)(w - head)) && (!c->reqn || cxSend(fd, t, c->req, (size_t)c->reqn));
     free(head);
     unsigned char *buf = malloc(65536);
     while (ok) { int k = cxRecv(fd, t, buf, 65536); if (k < 0) ok = 0; if (k <= 0) break; if (!grow(&all, &an, &cap, buf, k)) ok = 0; }
     free(buf); tsEnd(t); close(fd);
-    char *sep = ok && all ? strstr((char *)all, "\r\n\r\n") : NULL; int st = 0;
-    if (sep && sscanf((char *)all, "HTTP/%*s %d", &st) == 1 && st > 0) {
-        int off = (int)(sep + 4 - (char *)all); *blen = an - off; *body = malloc(*blen + 1); memcpy(*body, all + off, *blen); (*body)[*blen] = 0; *status = st;
-    }
+    if (ok && all) httpAnswer(c->method, all, an, status, body, blen);
     free(all);
 }
 static int wsConnect(Conn *c) {
@@ -265,7 +296,8 @@ static int wsConnect(Conn *c) {
         c->proto && *c->proto ? "Sec-WebSocket-Protocol: " : "", c->proto && *c->proto ? c->proto : "", c->proto && *c->proto ? "\r\n" : "");
     char resp[4096]; int rn = 0, ok = cxSend(fd, t, req, (size_t)n);
     while (ok && rn < (int)sizeof resp - 1) { if (!cxRecvN(fd, t, resp + rn, 1)) { ok = 0; break; } rn++; resp[rn] = 0; if (rn >= 4 && !strcmp(resp + rn - 4, "\r\n\r\n")) break; }
-    if (!ok || !strstr(resp, " 101 ")) { tsEnd(t); close(fd); return 0; }
+    char acc[64] = ""; hdrGet(resp, "sec-websocket-accept", acc, sizeof acc); { size_t L = strlen(acc); if (L && acc[L - 1] == '\r') acc[L - 1] = 0; }
+    if (!ok || strncmp(resp, "HTTP/1.1 101", 12) || strcmp(acc, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=")) {   /* 정말 WebSocket 서버인지 (위 열쇠의 답) */ tsEnd(t); close(fd); return 0; }
     if (t) { struct timeval tv = {0, 0}; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv); }   /* 열린 뒤에는 끝없이 기다림 (평문과 같게) */
     pthread_mutex_lock(&MU); c->fd = fd; c->ts = t; pthread_mutex_unlock(&MU);
     return 1;
@@ -686,7 +718,7 @@ static void hdrPut(char **w, const char *uh) {   /* "이름: 값\n…" → CRLF 
     for (const char *p = uh; *p; ) {
         const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p);
         while (ln && p[ln - 1] == '\r') ln--;
-        int skip = !ln || !memchr(p, ':', ln) || (ln >= 15 && lowEq(p, "content-length:", 15)) || (ln >= 11 && lowEq(p, "connection:", 11));
+        int skip = !ln || !memchr(p, ':', ln) || (ln >= 15 && lowEq(p, "content-length:", 15)) || (ln >= 11 && lowEq(p, "connection:", 11)) || (ln >= 18 && lowEq(p, "transfer-encoding:", 18)) || (ln >= 5 && lowEq(p, "host:", 5));
         for (size_t i = 0; i < ln && !skip; i++) { unsigned char ch = (unsigned char)p[i]; if ((ch < 32 && ch != '\t') || ch == 127) skip = 1; }   /* CR · LF · NUL 등 = 머리 끼워 넣기 */
         if (!skip) { const char *co = memchr(p, ':', ln); if (co == p) skip = 1; for (const char *q = p; q < co && !skip; q++) if (*q == ' ' || *q == '\t') skip = 1; }   /* 이름에 빈칸 없음 */
         if (!skip) { memcpy(*w, p, ln); *w += ln; *(*w)++ = '\r'; *(*w)++ = '\n'; }
@@ -803,7 +835,17 @@ static int rateHit(int sid, unsigned ip, int lim) {   /* 1 = 넘음 */
 }
 static int srvLimBytes(int sid) { Conn *sv = slotOf(sid, K_SRV); return sv && sv->limBytes > 0 ? sv->limBytes : NET_CAP; }   /* MU */
 static int srvLimRate(int sid) { Conn *sv = slotOf(sid, K_SRV); return sv ? sv->limRate : 0; }   /* MU */
-typedef struct { sk_t s; int sid; char addr[64]; TCred *cr; } Acc;
+/* 아직 요청을 다 보내지 않은 접속이 어디서 왔는지 — 한 주소가 말없는 접속으로 자리 (NET_PEND) 를 다 차지하지 못하게 (MU · 0 = 빈 칸) */
+#define NET_PENDIP 64
+static unsigned PENDIP[NET_PEND];
+static int pendAdd(unsigned ip) {   /* 칸 번호 · -1 = 이 주소에서 너무 많음 */
+    int n = 0, at = -1; if (!ip) ip = 1;
+    for (int i = 0; i < NET_PEND; i++) if (PENDIP[i] == ip) n++; else if (!PENDIP[i]) at = i;
+    if (n >= NET_PENDIP || at < 0) return -1;
+    PENDIP[at] = ip; return at;
+}
+static void pendDone(int *at) { if (*at < 0) return; pthread_mutex_lock(&MU); PENDIP[*at] = 0; pthread_mutex_unlock(&MU); *at = -1; }
+typedef struct { sk_t s; int sid; char addr[64]; TCred *cr; int pend; } Acc;
 /* 남은 시간 (마감까지) 을 받기 시간 제한으로 — 0 이하면 마감 지남 */
 static int dlLeft(sk_t s, time_t dl) { long left = (long)(dl - time(NULL)); if (left <= 0) return 0; skTimeout(s, (int)(left * 1000)); return 1; }
 static int tokenCh(char ch) { return ch > 32 && ch < 127 && !strchr("()<>@,;:\\\"/[]?={}", ch); }
@@ -835,6 +877,43 @@ static long long hdrLength(const char *hd) {
         p = e ? e + 1 : p + ln;
     }
     return v;
+}
+/* 속인 머리 막기: 한 번만 와야 하는 머리가 두 번 · Host 가 없거나 주소 모양이 아님 · 길이를 두 가지로 말함 → 거절 (앞의 프록시와 이 서버가 서로 다르게 읽는 틈을 없앰) */
+static int hdrCount(const char *hd, const char *name) {
+    size_t L = strlen(name); int n = 0;
+    for (const char *p = hd; *p; ) { const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) : strlen(p); if (ln > L && p[L] == ':' && lowEq(p, name, L)) n++; p = e ? e + 1 : p + ln; }
+    return n;
+}
+static int hdrLies(const char *hd, int v11) {   /* 1 = 거절 */
+    static const char *ONE[] = {"host", "transfer-encoding", "origin", "upgrade", "sec-websocket-key", "sec-websocket-version", "authorization", "content-type", "content-encoding", "if-none-match", "range", "user-agent", "referer", NULL};
+    for (int i = 0; ONE[i]; i++) if (hdrCount(hd, ONE[i]) > 1) return 1;
+    char h[300] = ""; int has = hdrGet(hd, "host", h, sizeof h);
+    if (!has && v11) return 1;
+    if (has) {
+        size_t L = strlen(h); if (L > 262) return 1;   /* 이름 255 + :포트 */
+        const char *co = h[0] == '[' ? strchr(h, ']') : strchr(h, ':');
+        if (h[0] == '[') { if (!co) return 1; for (const char *q = h + 1; q < co; q++) if (!strchr("0123456789abcdefABCDEF:.", *q)) return 1; co++; if (!*co) co = NULL; else if (*co != ':') return 1; }
+        for (const char *q = h[0] == '[' ? "" : h; *q && q != co; q++) if (!((unsigned char)*q >= 128 || (*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'z') || (*q >= 'A' && *q <= 'Z') || *q == '.' || *q == '-' || *q == '_')) return 1;
+        if (co) { int pt = 0; for (const char *q = co + 1; *q; q++) { if (*q < '0' || *q > '9' || (pt = pt * 10 + *q - '0') > 65535) return 1; } }
+    }
+    long long len = hdrLength(hd); if (len == -2) return 1;
+    return len >= 0 && hdrCount(hd, "transfer-encoding");
+}
+/* 「나는 이 주소에서 왔다」 고 말하는 머리 (X-Forwarded-For 등) 는 누구나 지어낼 수 있음 → 이 컴퓨터 · 같은 네트워크의 프록시가 붙인 것만 남기고, 인터넷에서 바로 온 접속의 것은 코드에 넘기기 전에 뺌 */
+static int addrInside(const char *a) {
+    unsigned b[4]; if (sscanf(a, "%u.%u.%u.%u", b, b + 1, b + 2, b + 3) != 4) return 0;
+    return b[0] == 127 || b[0] == 10 || (b[0] == 172 && b[1] >= 16 && b[1] <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] >= 64 && b[1] <= 127);
+}
+static void hdrForged(char *hd) {
+    static const char *F[] = {"forwarded:", "x-forwarded", "x-real-ip:", "x-client-ip:", "client-ip:", "x-cluster-client-ip:", "true-client-ip:", "cf-connecting-ip", "fastly-client-ip:", "x-original-url:", "x-rewrite-url:", "x-original-host:", "x-host:", NULL};
+    char *w = hd;
+    for (const char *p = hd; *p; ) {
+        const char *e = strchr(p, '\n'); size_t ln = e ? (size_t)(e - p) + 1 : strlen(p); int cut = 0;
+        for (int i = 0; F[i] && !cut; i++) { size_t L = strlen(F[i]); cut = ln >= L && lowEq(p, F[i], L); }
+        if (!cut) { memmove(w, p, ln); w += ln; }
+        p += ln;
+    }
+    *w = 0;
 }
 /* ================= 정적 파일 · CORS (zer.serve · zer.cors) =================
  *   정적 파일: GET · HEAD 이고 zer.serve 의 경로 아래에 그 파일이 있으면 접속 스레드가 바로 보냄 (JB 코드의 차례를 기다리지 않음 · 밴 · 라우트와 상관없음)
@@ -873,6 +952,13 @@ static void corsHdr(const Conn *sv, const char *hd, int pre, char *o, size_t n) 
         for (char *q = rh; *q; q++) if (!(tokenCh(*q) || *q == ',' || *q == ' ')) { rh[0] = 0; break; }
         snprintf(o + w, n - w, "Access-Control-Allow-Methods: GET, POST, PUT, PATCH, DELETE, OPTIONS\nAccess-Control-Allow-Headers: %s\nAccess-Control-Max-Age: 600\n", *rh ? rh : any ? "*" : "Content-Type, Authorization");
     }
+}
+/* WebSocket 은 CORS 를 거치지 않으므로 zer.cors 로 주소를 정했으면 여기서 봄 (다른 웹 페이지가 방문자의 쿠키로 접속하지 못하게) · Origin 이 없는 것 (EXE · 서버) 과 같은 주소는 됨 */
+static int wsOriginOk(const Conn *sv, const char *hd) {
+    if (!sv->corsSet || (sv->cors && !strcmp(sv->cors, "*"))) return 1;
+    char org[300] = "", host[300] = ""; hdrGet(hd, "origin", org, sizeof org); if (!*org) return 1;
+    hdrGet(hd, "host", host, sizeof host); const char *h = strstr(org, "://");
+    return (h && *host && !strcmp(h + 3, host)) || originIn(sv->cors ? sv->cors : "", org);
 }
 static const char *mimeOf(const char *p) {
     static const char *M[][2] = {
@@ -918,6 +1004,22 @@ static SvF *svMem(SvMount *m, const char *rel) {   /* 이름 차례로 정렬해
 #ifdef _WIN32
 typedef struct _stat64 SvStat;
 #define svStat(p, s) _stat64(p, s)
+/* 링크 (심볼릭 · 정션 · 마운트) 를 모두 따라간 진짜 자리 — 못 알아내면 NULL */
+static wchar_t *svReal(const char *p) {
+    int k = MultiByteToWideChar(CP_ACP, 0, p, -1, NULL, 0); if (k <= 0) return NULL;
+    wchar_t *w = malloc(sizeof(wchar_t) * (size_t)k), *o = NULL; if (!w) return NULL;
+    MultiByteToWideChar(CP_ACP, 0, p, -1, w, k);
+    HANDLE h = CreateFileW(w, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL); free(w);   /* BACKUP_SEMANTICS = 폴더도 열림 */
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    DWORD n = GetFinalPathNameByHandleW(h, NULL, 0, 0);
+    if (n && (o = malloc(sizeof(wchar_t) * ((size_t)n + 1)))) { DWORD g = GetFinalPathNameByHandleW(h, o, n + 1, 0); if (!g || g > n) { free(o); o = NULL; } }
+    CloseHandle(h); return o;
+}
+static int svInside(const char *dir, const char *file) {
+    wchar_t *d = svReal(dir), *f = svReal(file); int ok = 0;
+    if (d && f) { size_t L = wcslen(d); while (L && d[L - 1] == L'\\') L--; ok = !wcsncmp(d, f, L) && f[L] == L'\\'; }
+    free(d); free(f); return ok;
+}
 #else
 typedef struct stat SvStat;
 #define svStat(p, s) stat(p, s)
@@ -944,11 +1046,15 @@ static int svTry(Io *io, SvMount *ms, const char *method, const char *target, co
         if (S_ISDIR(st.st_mode)) isDir = 1;
         else {
             if (!S_ISREG(st.st_mode)) return 0;
-#ifndef _WIN32
+#ifdef _WIN32
+            if (!svInside(m->disk, full)) return 0;   /* 폴더 밖을 가리키는 링크 · 정션 */
+#else
             { char rp[4096], rd[4096]; size_t dl; if (!realpath(full, rp) || !realpath(m->disk, rd) || strncmp(rp, rd, dl = strlen(rd)) || rp[dl] != '/') return 0; }   /* 폴더 밖을 가리키는 링크 */
 #endif
             n = (unsigned long long)st.st_size; snprintf(etag, sizeof etag, "\"%llx-%llx\"", n, (unsigned long long)st.st_mtime);
             if (!(f = fopen(full, "rb"))) return 0;
+            { extern char *jb_head_lie(const char *, const unsigned char *, size_t, size_t); unsigned char h[4096]; size_t k = fread(h, 1, sizeof h, f); char *lie = jb_head_lie(rel, h, k, (size_t)n); rewind(f);   /* 받은 파일을 이름만 그림으로 해 둔 실행 파일 · 웹페이지는 보내지 않음 */
+              if (lie) { static volatile int told; if (told < 20) { told++; fprintf(stderr, "⚠ 보내지 않음: %s\n", lie); fflush(stderr); } free(lie); fclose(f); return 0; } }
         }
     } else {
         SvF *x = *rel ? svMem(m, rel) : NULL;
@@ -957,6 +1063,7 @@ static int svTry(Io *io, SvMount *ms, const char *method, const char *target, co
     }
     if (isDir) {   /* 폴더: 끝에 / 를 붙여 다시 (상대 경로의 그림 · 스크립트가 맞게) */
         if (dirReq) return 0;
+        while (tl > 1 && target[0] == '/' && (target[1] == '/' || target[1] == '\\')) { target++; tl--; }   /* //다른주소 로 보내지 않게 */
         char loc[4400]; snprintf(loc, sizeof loc, "Location: %.*s/%s", (int)tl, target, target + tl);
         srvReply(io, 301, loc, cx, (const unsigned char *)"moved", 5); return 1;
     }
@@ -970,7 +1077,8 @@ static int svTry(Io *io, SvMount *ms, const char *method, const char *target, co
     if (f) fclose(f);
     return 1;
 }
-static void *connBody(Acc x) {
+static void *connBody(Acc *xp) {
+    Acc x = *xp;
     sk_t s = x.s; Io io0 = {s, NULL, NULL, 0}, *io = &io0;
     time_t dl = time(NULL) + SRV_DEADLINE;   /* 머리 + 본문을 받는 마감 (느리게 보내기 막음) */
     skTimeout(s, SRV_DEADLINE * 1000); skSndTimeout(s, SRV_SNDTIMEO);
@@ -1011,13 +1119,17 @@ static void *connBody(Acc x) {
         *hw++ = *p;
     }
     *hw = 0;
-    if (!hdrValid(hd)) { free(hd); srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    if (!hdrValid(hd) || hdrLies(hd, sp[8] != '0')) { free(hd); srvBye(io, 400, "bad request"); free(buf); return NULL; }
+    if (!addrInside(x.addr)) hdrForged(hd);
     char up[32] = "", key[128] = "", te[64] = "", ver[16] = "";
     hdrGet(hd, "upgrade", up, sizeof up); hdrGet(hd, "sec-websocket-key", key, sizeof key); hdrGet(hd, "transfer-encoding", te, sizeof te); hdrGet(hd, "sec-websocket-version", ver, sizeof ver);
-    if (*up && lowEq(up, "websocket", 10) && *key) {
+    if (*up && lowEq(up, "websocket", 10) && *key) {   /* 10 = 끝의 0 까지 */
         /* ---- WebSocket ---- (GET · 판 13 · 키는 base64 24자) */
-        if (strcmp(method, "GET") || strcmp(ver, "13") || strlen(key) != 24) { free(hd); free(buf); srvBye(io, 400, "bad websocket request"); return NULL; }
+        pendDone(&xp->pend);
+        if (strcmp(method, "GET") || strcmp(ver, "13") || strlen(key) != 24 || *te || hdrLength(hd) > 0) { free(hd); free(buf); srvBye(io, 400, "bad websocket request"); return NULL; }
         pthread_mutex_lock(&MU);
+        { Conn *s0 = slotOf(x.sid, K_SRV); int ok = !s0 || wsOriginOk(s0, hd);
+          if (!ok) { pthread_mutex_unlock(&MU); free(hd); free(buf); srvBye(io, 403, "origin not allowed"); return NULL; } }
         int nws = 0; for (int i = 0; i < NET_MAX; i++) if (CN[i].kind == K_WS && CN[i].srv) nws++;
         Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC && nws < NET_WSMAX ? slotNew(K_WS) : NULL;   /* WebSocket 은 HTTP 자리를 남김 */
         if (c) { c->srv = x.sid; c->sk = (long long)s; c->tls = io->t; c->running = 1; c->method = sdup("GET"); c->url = sdup(target); c->headers = hd; hd = NULL; snprintf(c->addr, sizeof c->addr, "%s", x.addr); c->seq = ++SEQ; }
@@ -1045,6 +1157,7 @@ static void *connBody(Acc x) {
         ioClose(io);
         return NULL;
     }
+    if (hdrLength(hd) <= 0) pendDone(&xp->pend);   /* 본문이 없으면 다 받음 */
     /* ---- CORS · 정적 파일 ---- 본문을 받기 전 · JB 코드 (차례) 를 거치지 않고 이 스레드가 바로 답함 */
     char cx[1024]; SvMount *ms = NULL;
     pthread_mutex_lock(&MU); { Conn *sv0 = slotOf(x.sid, K_SRV); corsHdr(sv0, hd, !strcmp(method, "OPTIONS"), cx, sizeof cx); ms = sv0 ? sv0->mounts : NULL; } pthread_mutex_unlock(&MU);
@@ -1074,7 +1187,7 @@ static void *connBody(Acc x) {
         got += k;
     }
     if (got < want) { free(body); free(hd); free(buf); pthread_mutex_lock(&MU); REQMEM -= want; pthread_mutex_unlock(&MU); srvBye(io, 408, "request timeout"); return NULL; }
-    body[want] = 0; free(buf);
+    body[want] = 0; free(buf); pendDone(&xp->pend);
     pthread_mutex_lock(&MU);
     Conn *sv = slotOf(x.sid, K_SRV); Conn *c = sv && slotCount(1) < NET_ACC ? slotNew(K_REQ) : NULL;
     if (c) {
@@ -1097,7 +1210,7 @@ static void *connBody(Acc x) {
 }
 static void *connThread(void *a) {
     Acc x = *(Acc *)a; free(a);
-    connBody(x);
+    connBody(&x); pendDone(&x.pend);
     pthread_mutex_lock(&MU); ACTIVE--; pthread_mutex_unlock(&MU);
     return NULL;
 }
@@ -1111,14 +1224,14 @@ static void *srvThread(void *a) {
         if (k == SK_BAD) { if (stop) break; skSleep(20); continue; }
         if (stop) { skClose(k); break; }
         unsigned ipv = ntohl(ad.sin_addr.s_addr);
-        pthread_mutex_lock(&MU); int lr = sv->limRate, over = lr > 0 && rateHit(sid, ipv, lr), full = over || ACTIVE >= NET_PEND; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
+        pthread_mutex_lock(&MU); int lr = sv->limRate, over = lr > 0 && rateHit(sid, ipv, lr), pat = over || ACTIVE >= NET_PEND ? -1 : pendAdd(ipv), full = pat < 0; if (!full) ACTIVE++; pthread_mutex_unlock(&MU);
         if (full) { shutdown(k, 2); skClose(k); continue; }   /* 접속이 너무 많음 (전체 · 또는 이 IP 의 초당 횟수) — 스레드 · 메모리를 쓰기 전에 닫음 */
         tlsMaybeReload(sv);
-        Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid;
+        Acc *x = malloc(sizeof *x); x->s = k; x->sid = sid; x->pend = pat;
         pthread_mutex_lock(&MU); x->cr = sv->cred; if (x->cr) x->cr->ref++; pthread_mutex_unlock(&MU);
         const unsigned char *ip = (const unsigned char *)&ad.sin_addr; snprintf(x->addr, sizeof x->addr, "%u.%u.%u.%u:%u", ip[0], ip[1], ip[2], ip[3], (unsigned)ntohs(ad.sin_port));
         pthread_t t; pthread_attr_t at; pthread_attr_init(&at); pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-        if (pthread_create(&t, &at, connThread, x)) { pthread_mutex_lock(&MU); credDrop(x->cr); ACTIVE--; pthread_mutex_unlock(&MU); free(x); skClose(k); }
+        if (pthread_create(&t, &at, connThread, x)) { pthread_mutex_lock(&MU); credDrop(x->cr); ACTIVE--; PENDIP[pat] = 0; pthread_mutex_unlock(&MU); free(x); skClose(k); }
         pthread_attr_destroy(&at);
     }
 #ifndef _WIN32
@@ -1325,8 +1438,9 @@ int jdh_srv_timing(int sid, int *avg, int *p95, int *slow, char *path, int pn) {
 }
 
 /* ================= jdh.h 의 함수 ================= */
+static int urlClean(const char *u) { for (; *u; u++) if ((unsigned char)*u < 32 || *u == 127) return 0; return 1; }   /* 주소에 줄바꿈 등이 있으면 머리를 끼워 넣을 수 있음 */
 int jdh_http_request(const char *method, const char *url, const char *headers, const void *body, int n) {
-    if (!url || !(startsWith(url, "http://") || startsWith(url, "https://")) || strlen(url) > 3900 || n < 0 || n > NET_CAP) return 0;
+    if (!url || !(startsWith(url, "http://") || startsWith(url, "https://")) || strlen(url) > 3900 || !urlClean(url) || n < 0 || n > NET_CAP) return 0;
     if (!method || !*method || strlen(method) > 12) return 0;
     pthread_mutex_lock(&MU);
     Conn *c = slotCount(0) < NET_CLI ? slotNew(K_HTTP) : NULL; int id = 0;
@@ -1352,7 +1466,7 @@ void jdh_http_close(int id) {
     pthread_mutex_unlock(&MU);
 }
 int jdh_ws_open_proto(const char *url, const char *proto) {   /* 하위 프로토콜을 붙여 (Locmitt 의 MQTT 중계) — 라이브러리 기능 (jdh.h) 은 아님 */
-    if (!url || !(startsWith(url, "ws://") || startsWith(url, "wss://")) || strlen(url) > 3900 || (proto && strlen(proto) > 100)) return 0;
+    if (!url || !(startsWith(url, "ws://") || startsWith(url, "wss://")) || strlen(url) > 3900 || !urlClean(url) || (proto && (strlen(proto) > 100 || !urlClean(proto)))) return 0;
     pthread_mutex_lock(&MU);
     Conn *c = slotCount(0) < NET_CLI ? slotNew(K_WS) : NULL; int id = 0;
     if (c) { c->url = sdup(url); c->proto = proto && *proto ? sdup(proto) : NULL; c->rtt = -1; id = c->id; if (!spawn(wsThread, c)) { slotFree(c); id = 0; } }

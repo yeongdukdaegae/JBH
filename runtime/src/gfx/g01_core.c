@@ -57,6 +57,7 @@ static void hm_del(HM *m, const void *k) { if (!m->cap) return; for (unsigned i 
 /* 순서 있는 id 집합 */
 typedef struct { const char **v; int n, cap; } IdSet;
 static int is_has(IdSet *s, const char *id) { if (!s) return 0; for (int i = 0; i < s->n; i++) if (s->v[i] == id) return 1; return 0; }
+static void is_push(IdSet *s, const char *id) { if (s->n == s->cap) { s->cap = s->cap ? s->cap * 2 : 4; s->v = jb_realloc(s->v, sizeof(char*) * s->cap); } s->v[s->n++] = id; }   /* 없는 것이 확실할 때 (겹치는지 찾지 않음) */
 static void is_add(IdSet *s, const char *id) { if (is_has(s, id)) return; if (s->n == s->cap) { s->cap = s->cap ? s->cap * 2 : 4; s->v = jb_realloc(s->v, sizeof(char*) * s->cap); } s->v[s->n++] = id; }
 static void is_del(IdSet *s, const char *id) { if (!s) return; for (int i = 0; i < s->n; i++) if (s->v[i] == id) { memmove(&s->v[i], &s->v[i + 1], sizeof(char*) * (s->n - 1 - i)); s->n--; return; } }
 static IdSet *setOf(HM *m, const char *id, int make) { IdSet *s = hm_get(m, id); if (!s && make) { s = jb_calloc(sizeof(IdSet)); hm_put(m, id, s); } return s; }
@@ -77,6 +78,7 @@ static Obj **GRAVE; static int nGrave, capGrave; static M3 JMM0;
 static unsigned OBJ_GEN = 1;   /* 오브젝트 목록 · 속성이 바뀌었을 수 있음 (만들기 · 지우기 · 명령) — 틱마다 전체를 훑던 것을 목록 캐시로 */
 static int softAny, trigAny;   /* 말랑 몸 · 트리거가 한 번이라도 생김 (없으면 틱마다 훑지 않음) */
 static int nTextObj;    /* 살아 있는 글자 오브젝트 수 — 0 이면 매 틱 fitText 를 위해 모두 훑지 않음 */
+static int plDirty = 1;  /* 서 있던 콜라이더가 바뀜 (g02_physics2d.c 의 physScan) */
 static int actDirty = 1; /* 움직일 수 있는 오브젝트가 새로 생겼을 수 있음 → 다음 물리 틱에서 다시 훑음 */
 static void grpGone(Obj *o);
 static void bury(Obj *o) { if (o->afi) rd_afi_set(o, 0, 0, 0);
@@ -189,7 +191,7 @@ static An **anims; static int nAn, capAn;
 
 static void physStart(void);
 static void redraw(void);
-static void vidGone(Obj *o); static void vidStep(void); static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c); static void vidMove(Obj *a, Obj *b); static void vidFaces(Obj *o); static void objRemove(Obj *o);   /* 동영상 (g03d) · 지우기 (g13) */
+static void vidGone(Obj *o); static void sldGone(Obj *o); static void vidStep(void); static Obj *modelPut(const char *id, Model3 *md, const double *pos, const double *size, const char *color, Node *c); static void vidMove(Obj *a, Obj *b); static void vidFaces(Obj *o); static void objRemove(Obj *o);   /* 동영상 (g03d) · 지우기 (g13) */
 static void inbGone(Obj *o);   /* 입력칸 놓기 (g03c) */
 static void tblFree(Obj *o);   /* 표 놓기 (g12b) */
 static void checkTriggers(void);
@@ -344,7 +346,7 @@ static void unlinkAll(const char *id) {
     for (int i = 0; i < L->n; i++) { IdSet *o = setOf(&links, L->v[i], 0); if (o) { is_del(o, id); if (!o->n) hm_del(&links, L->v[i]); } }
     hm_del(&links, id);
 }
-static void movePos(Obj *o, double x, double y) { double dx = x - o->pos[0], dy = y - o->pos[1]; o->pos[0] = x; o->pos[1] = y; shiftKids(o->id, dx, dy, NULL); }
+static void movePos(Obj *o, double x, double y) { if (o->pln) plDirty = 1; double dx = x - o->pos[0], dy = y - o->pos[1]; o->pos[0] = x; o->pos[1] = y; shiftKids(o->id, dx, dy, NULL); }
 static int isAncestor(const char *a, const char *b) {
     int n = 0; for (Obj *x = obj_get(b); x && x->parent && n < 1000; x = obj_get(x->parent), n++) if (x->parent == a) return 1;
     return 0;
@@ -411,6 +413,7 @@ void gfx_reap(void) {
         if (!freed) { rd_drop_hits(); freed = 1; }
         rd_obj_gone(o); if (o->ter) { ter_free(o->ter); o->ter = NULL; }
         if (o->inb) inbGone(o);
+        if (o->sld) sldGone(o);
         if (o->vid) vidGone(o);
         if (o->tbl) tblFree(o);
         free(o->text); free(o->fitT); free(o->pts); softFree(o); free(o->hits);

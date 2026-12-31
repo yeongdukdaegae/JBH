@@ -81,7 +81,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 3. **Using the screen before opening it.** Order: `setDisplay();` → `setResol(720);` (optional) → `setupObject();` → make objects.
 4. **No `waitF(1)` in a frame loop.** A drawing loop must be `loop{ … dis.waitF(1); }` or the screen freezes.
 5. **`Use` of a sub-library alone.** A sub-library needs its parent in the same file:
-   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `SeongBin` → `Canvas` /
+   `colliders` · `Canvas` · `Magellan` → `DisPlayer` (or `obJector`) / `soundMaster` → `Magellan` / `mozzarella` → `soundMaster` / `SeongBin` → `Canvas` /
    `jook` · `YunMint` → `obJector` / `Fluwery` · `Terra` → `obJector` and `jook` / `wakppuBall` · `SteamFunk` · `optix` → `DisPlayer` or `obJector` / `KefRame` → `wakppuBall`.
 6. **2D and 3D in one scene.** `DisPlayer` (2D) and `obJector` (3D) can't share a scene. 2D objects made in 3D (`oje.setText`, `oje.setObject`) are **UI fixed on the screen**. A 3D scene can be shown inside a 2D one with `can.setPIPScene` (0.10.4).
 7. **3D sizes given as radius.** `oje.setSphere([x, y, z], [diameter x, diameter y, diameter z], "id", colour)` takes a **diameter matrix**, `jook.setBall([x, y, z], radius, "id", bounce, gravity)` takes a **radius number**. Follow the argument order in the appendix for every command.
@@ -95,7 +95,7 @@ Commands of `jawbreaker` also work without the alias (`print(…)` = `jaw.print(
 15. **Coordinates.** 2D: (0, 0) is the middle of the screen, right and **up** are positive, and with `setResol(n)` the short side is n units. 3D: y is up.
 16. **Experimental features.** Commands the patch notes mark "(experimental)" pass the check only with experimental features turned on in Dev. settings.
 17. **JawBreaker Lite** (the web version) has no servers (`Zerver`), `Locmitt`, user libraries (`.jbx`), Python or C. `glm.setGL` is ignored there.
-18. **GPU effects without GPU drawing.** `opx.setQuality`, `opx.setMaterial`, `opx.setShadow`, `opx.setGodRay`, `oje.setFocus`, `oje.setMotionBlur` and `oje.setShader` only show with `Use GLManager call glm;` and `glm.setGL();` in the project.
+18. **GPU effects without GPU drawing.** `opx.setQuality`, `opx.setMaterial`, `opx.setShadow`, `opx.setGodRay`, `opx.setWaterRay`, `oje.setFocus`, `oje.setMotionBlur` and `oje.setShader` only show with `Use GLManager call glm;` and `glm.setGL();` in the project.
 19. **Light from below.** `oje.setLight([x, y, z], strength)` is the direction the light **comes from**. Keep y positive.
 20. **Guessed motion and bone names.** `"Run"`, `"Head"`, `"Hand_R"` are names inside the model file, not built-in words. Ask the person for the names, or use a wrong one once: the error lists every motion (or bone) in the file.
 21. **Restarting a motion every frame.** Call `oje.playModelAnim` only when the motion changes, not on every pass of the loop.
@@ -239,6 +239,7 @@ run{
 | Canvas | `Use Canvas call can;` | mouse, touch, buttons, scenes | DisPlayer / obJector |
 | Magellan | `Use Magellan call mag;` | load images, textures, sounds, models, fonts | DisPlayer / obJector |
 | soundMaster | `Use soundMaster call sou;` | speakers, sound effects, spatial sound | Magellan |
+| mozzarella | `Use mozzarella call moz;` | instrument notes (no sound files) | soundMaster |
 | SeongBin | `Use SeongBin call seo;` | 2D camera | Canvas |
 | YunMint | `Use YunMint call yun;` | 3D camera | obJector |
 | jook | `Use jook call jook;` | 3D physics | obJector |
@@ -258,6 +259,7 @@ run{
 
 ## 7. Recent versions (0.10.1 to 0.10.10; the rest is in the patch notes)
 
+- **0.10.13**: a run called like a function `run call hit loadedAtStart { … }` — its file is loaded at program start even without `jaw.setup` · call `hit();` or `jaw.runLoaded("hit");` from any file · waits until it ends · no parameters or return value (use `var public`) · the name is unique in the project · laser in fog `opx.setLaser("id", [x, y, z], [dx, dy, dz], 1, "#ff3040", 0.05);` (an object id as the direction = aim · bends in glass (setRealTransp) · rainbow · 3D) · `opx.offLaser("id");` · `opx.setAirFog(1, "#ffffff");` · wide laser light `opx.setLaser(…, width, [horizontal, vertical]);` (degrees) · underwater shafts `opx.setWaterRay(1);` (camera under water · GPU drawing · HTML) · sliders `can.setSlider([x, y], [w, h], "id", min, max, value, "#4aa3ff");` read `can.slider.id.value` · `held` · `done` · your own sound as an instrument `moz.setAsVInst("file", octave, note, number);` (number 15–999, octave · note = recorded pitch)
 - **0.10.12**: values of the second to fourth gamepad `jaw.pad2.LX` · `jaw.pad3.on` … · rumble on the second pad `jaw.padRumble(0.6, 2) for 200;` · console builds `jdh build deck` (Steam Deck) · `jdh build switch` (Switch homebrew) · `jdh build port --console switch|xbox|ps` (source bundle for an official port)
 - **0.10.12**: gamepads — `jaw.isPadInput("a")` (second pad `jaw.isPadInput("a", 2)`) · sticks `jaw.pad.LX` · `LY` · `RX` · `RY` (-1 to 1 · up and right are +) · triggers `jaw.pad.LT` · `RT` (0 to 1) · plugged in `jaw.pad.on` · `jaw.padRumble(0.6) for 200;` · only the button names `a b x y lb rb lt rt up down left right start back ls rs` · keep keyboard input too, not everyone has a pad.
 - **0.10.12**: `jdh build aab` makes the `.aab` for Google Play (same options as `jdh build apk`) · Android apps target API 36
@@ -279,7 +281,7 @@ Example projects are in the repository's `examples/` folder (walker · shallows 
 
 # Appendix: full built-in reference (English, same as JawBreaker Dev.)
 
-Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Locmitt
+Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas · Magellan · soundMaster · mozzarella · SeongBin · YunMint · jook · Terra · optix · wakppuBall · Fluwery · SteamFunk · GLManager · KefRame · PageJaw · Zerver · Store · Locmitt
 
 ## Appendix · jawbreaker
 
@@ -300,6 +302,8 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   main = main.jb     ▶ the file Run starts
 //   icon = art/icon.png  (optional) icon of EXE · HTML · APK builds — a PNG or ICO inside the project folder
 //                      without it: icon.ico (EXE) · icon.png (HTML · APK) · else the default icon
+//   hide_directory = 1   (optional) hides file names as *** in error messages of built programs (EXE · HTML · APK)
+//                      default 1 (hidden) · 0 = shown · always shown in JawBreaker Dev. and jdh run
 //
 // ── Code files (.jb) ───────────────────
 //   Use jawbreaker call jaw;     use a library id under an alias
@@ -322,6 +326,10 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
 //   run belongObj("id") isCloned { ... }   a run only for clones made by dis.cloneObj · oje.cloneObj — starts on the clone each time "id" is cloned · never runs on the original · "&" · obj. inside = that clone
 //                                · also runs when a clone is cloned again · in a file bound with dis.BelongObj, run isCloned { ... } alone is enough · run belongObj without isCloned = original only
+//   run call hit loadedAtStart { ... }   a run you call like a function — the file is loaded when the program starts, even without jaw.setup · never runs by itself
+//                                · from any file: hit(); or jaw.runLoaded("hit"); — waits until it ends, then the next line · the name must be unique in the project
+//                                · no parameters or return value (pass values with var public) · file variables inside = those of its own file (of the running copy, if any) · vars inside are new on every call
+//                                · cannot be combined with belongObj · belongClass · isCloned · setCore · in a file bound with dis.BelongObj use func
 //   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
 //   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
 //   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same
@@ -1272,6 +1280,12 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   can.MouseX · can.MouseY      mouse (touch) position (float) — same coordinates as objects
 //   can.Wheel                    mouse wheel · touchpad running total (float) — one notch up = +1 · down = -1 (touchpads give fractions)
 //                                · touchpad two-finger pinch counts too (spread = + · about 1.25× = 1 notch) · zoom with the change since the last frame
+//   can.lockMouse(true);         hides the cursor and holds it in the screen — for first-person views · false = release
+//                                · Esc or switching to another window releases it; clicking the screen holds it again (that click is not passed to the game)
+//                                · in a browser the screen has to be clicked once first · while held, can.MouseX · MouseY are 0
+//   can.MoveX · can.MoveY        how far the held mouse moved since the last frame (float · screen units · right and up are +)
+//                                · e.g. yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · on phones: how far the dragging finger moved
+//   can.MouseLocked              1 while the mouse is held, otherwise 0  (bit · always 0 on phones)
 //   can.TouchCount               number of fingers on the screen (int · the mouse is not counted)
 //   can.Touch1X · can.Touch1Y    first finger position (float · in touch order) · can.Touch2X · can.Touch2Y = second — 0 if none
 //                                · pinch zoom = the distance between two fingers (e.g. lib/pinchzoom.jbl in examples/chip)
@@ -1326,6 +1340,18 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   can.input.id.done            1 after Enter (bit) — back to 0 once read · e.g. if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             id of the focused box (string · "" if none)
 //                                · HTML · APK: a hidden input is moved over the box so the device IME · on-screen keyboard is used (number = numeric keyboard)
+//
+// ── Sliders ─────────────
+//   can.setSlider([x, y], [w, h], "id", min, max, value, #color);   makes a bar on the screen (UI) that is dragged to pick a value — center [x, y] · size [w, h] · color
+//                                · press or drag the bar to change the value · it keeps following outside the bar until released · several fingers can drag several sliders
+//                                · taller than wide = vertical slider (top = max) · the same id again changes place · range · value
+//                                · position · alpha · color · layer · rotation · removal work as on other objects (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   snaps the value in steps of 5 from the minimum (0 = smooth · default)
+//   can.setSliderVal("id", 50);   changes the value (clamped to min · max)
+//   can.slider.id.value          current value (float)
+//   can.slider.id.held           1 while being dragged (bit)
+//   can.slider.id.done           1 after release (bit) — back to 0 once read · e.g. if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · not in JawBreaker Lite
 //
 // ── Video (0.10.10) ────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   name the file first (Magellan)
@@ -1417,6 +1443,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · name = the file name without its extension (assets/sounds/choose.mp3 → "choose")
 //                                · clashing names are an error (name those with importFile) · "" = the whole project · the path is a quoted constant
 //   mag.importFile("path") save as ("id");
+//                                · a file whose content does not match its name (e.g. a program renamed to .png) is reported as an error and not opened
 //                                gives the path a short name (id) — nothing is copied or stored; from then on the id means that path
 //                                · the name is shared by the whole program (every file) · the same id again points it at another path
 //                                · the path is a quoted constant (from the project root; ./ ../ from the current file)
@@ -1494,6 +1521,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   Use DisPlayer call dis;
 //   Use Magellan call mag;
 //   Use soundMaster call sou;
+//   To play notes on instruments use the sub-library mozzarella (Use mozzarella call moz;) — moz.playNote("speaker", note, octave, instrument, seconds, strength);
 //
 // ── Adding sounds ──────────────────────
 //   add .wav · .mp3 · .ogg · .m4a to the project with ☰ Open or drag and drop (tap it in the file list to listen)
@@ -1546,6 +1574,57 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 // · Stopping (■) or running again stops every sound.
 // · C conversion: plays the sound files at the same paths with SDL2_mixer (build with -lSDL2_mixer).
 //   In C, volume changes apply at once without a fade.
+```
+
+## Appendix · mozzarella
+
+```jb
+// mozzarella — built-in sub-library of soundMaster · instruments (read-only reference)
+// Plays notes directly, without sound files. It depends on soundMaster: the same file needs Use DisPlayer (or obJector) · Magellan · soundMaster.
+//
+// ── Use ────────────────────────────────
+//   Use DisPlayer call dis;
+//   Use Magellan call mag;
+//   Use soundMaster call sou;
+//   Use mozzarella call moz;
+//
+// ── Playing notes ──
+//   moz.playNote("speaker", note, octave, instrument, seconds, strength);   play one note on the speaker — does not wait for it to end
+//     · note         1 C · 2 D · 3 E · 4 F · 5 G · 6 A · 7 B   ·   black keys: 1.5 C# · 2.5 D# · 4.5 F# · 5.5 G# · 6.5 A# (no 3.5 or 7.5)
+//     · octave       0 ~ 8 — 4 = middle of the piano (note 6 · octave 4 = 440 Hz) · 5 = one octave higher
+//     · seconds      how long the note is held (0.5 = half a second · up to 600) — piano · guitar · marimba · music box fade by themselves before that
+//     · strength   0–1 — 0.3 soft · 0.7 normal (used when left out) · 1 hard — changes the tone as well as the loudness: harder is brighter, softer is mellower
+//
+// ── Instrument numbers ──
+//   0 8-bit beep · 1 piano · 2 electric piano · 3 organ · 4 acoustic guitar · 5 electric guitar · 6 bass · 7 violin
+//   8 cello · 9 flute · 10 clarinet · 11 saxophone · 12 trumpet · 13 marimba · 14 music box
+//
+// ── Your own sound as an instrument ──
+//   moz.setAsVInst("file", octave, note, number);   registers a sound file as an instrument — octave and note = the pitch it was recorded at · then use the number as the instrument in moz.playNote
+//     · file         a .wav · .mp3 · .ogg path inside the project, or a name given by mag.importFile
+//     · number       15 ~ 999 (0 ~ 14 are built in) · registering more files of other pitches under the same number uses the one closest to the played note (large shifts sound unnatural, so one per octave is best)
+//     · the note ends when the file ends · higher notes end sooner
+//     · e.g. moz.setAsVInst("assets/bell.wav", 5, 1, 20);   moz.playNote("band", 3, 5, 20, 1);
+//
+// ── Tips ──
+//   · chord = calls in a row · melody = wait(milliseconds); between them
+//   · speaker volume · fades · spatial sound apply: sou.setVol · sou.setFadeout · sou.spk.speaker.belongto · stop with sou.break("speaker");
+//   · up to 64 notes at once — beyond that the oldest fades out · not in JawBreaker Lite
+//
+// ── Example ──
+//   run{
+//       dis.setDisplay();
+//       sou.setSpeaker("band");
+//       moz.playNote("band", 1, 4, 1, 1.5);     // chord C E G (piano)
+//       moz.playNote("band", 3, 4, 1, 1.5);
+//       moz.playNote("band", 5, 4, 1, 1.5);
+//       jaw.wait(1500);
+//       moz.playNote("band", 1, 4, 11, 0.45);   // C D E on the saxophone
+//       jaw.wait(500);
+//       moz.playNote("band", 2, 4, 11, 0.45);
+//       jaw.wait(500);
+//       moz.playNote("band", 3, 4, 11, 0.9);
+//   }
 ```
 
 ## Appendix · SeongBin
@@ -1971,6 +2050,13 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                   the transparent object's alpha (oje.setObjAlpha) = haze: lower is clearer and sharper · higher is blurrier and hazier (lens example: alpha 12 = sharp · 70 = slightly soft)
 //   opx.setBloom(true);            bloom — bright areas bleed light around them (GPU drawing · EXE · HTML · default 0)
 //   opx.setGodRay(1);              light shafts — sunlight through windows · trees becomes visible in the air (0 = off · 1 = normal · larger = denser) · it follows the sun shadows, so it also turns on opx.setShadow · GPU drawing · EXE · HTML
+//   opx.setLaser("id", [x, y, z], [dx, dy, dz], strength, "#color", width);   a laser in fog (3D) — put an object "id" in the direction slot to keep aiming at it · the same id again replaces it · up to 16 · strength 1 = normal · width = visible diameter
+//                                  · it bends and reflects in realistic transparent objects (setRealTransp) by their index (setObjRefract) · each color bends differently, so white light splits into a rainbow · metal reflects it · other objects and terrain stop it
+//                                  · GPU drawing (glm.setGL) · HTML = with a soft glow around the beam · the glow is light scattered many times in the fog and does not leak behind walls or terrain (except right next to the beam) · default drawing = the beam only · does nothing in DisPlayer (2D) · example: examples/laser
+//                                  · one more value [horizontal, vertical] in degrees (0 to 120) makes a wide light: opx.setLaser(…, width, [40, 0]); = horizontal fan · [0, 40] = vertical fan · [30, 30] = a cone like a flashlight · a glass ball focuses it and it spreads again · wide lights do not split into a rainbow
+//   opx.offLaser("id");            removes a laser
+//   opx.setAirFog(1, "#ffffff");   how hazy the air is where lasers show, and its color (0 = clear, only the hit spot shows · default 0.4 · 0 to 10)
+//   opx.setWaterRay(1);            underwater light shafts — while the camera is inside tra.setSea or lake water, sunlight focused by the waves shows as shafts (0 = off · 1 = normal · 0 to 10) · follows oje.setLight · waves come from tra.setWave · GPU drawing · HTML
 //   opx.setAO(true);               ambient occlusion — corners · gaps · contact areas get darker (screen-space AO · GPU drawing EXE · default 0)
 //   opx.setShadow(true);           sun shadows — a shadow map along oje.setLight (where the light comes from) casts object · tree · terrain shadows (GPU drawing EXE · HTML · default 0 · about 90 m ahead · a finer map up close)
 //   opx.setShadowLevel(3);          sun shadow quality — 1 two maps, close and far (default) · 2 three maps by distance (to about 360 m) · 3 also spreads the edge (sharp where it touches, softer the farther the blocker is · applies to the light shadows below too) · visible while opx.setShadow(true) · GPU drawing EXE · HTML
@@ -2468,6 +2554,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   redirect
 //     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   replaces the engine's Content-Type · Cache-Control etc. too
 //     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   from the received headers ("" if missing · names ignore case)
+//     · lying headers are rejected with 400 before your code (no Host · repeated headers · conflicting lengths) · X-Forwarded-For · X-Real-IP etc. arrive only from a proxy on this computer or network (removed when the connection comes straight from the internet, as anyone can make them up) · do not trust User-Agent, anyone can change it
 //     · Content-Length · Connection · Transfer-Encoding are set by the engine · line breaks in values are an error · a request already answered is left alone
 //     · cookies are simplest on the same server as the static files (zer.serve) · for a page on another origin to send cookies, list that origin in zer.cors ("*" does not allow it)
 //   split the work: in a file started with jaw.setup("chat.jb"); use zer.receiveFor("srv", "chat") as ("m");  only that key (kind · function · event · HTTP path · [key, …])
@@ -2489,6 +2576,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                · folder/ = folder/index.html · a folder without the trailing / is redirected with it (301) · ETag → 304 · names starting with a dot (.env …) · .. are blocked
 //                                · run as a project folder = from disk (changes show at once) · as an EXE = the files inside the EXE · several paths are fine (zer.serve("srv", "/docs", "manual"))
 //   zer.cors("srv", "https://forum.example.com");   only web pages from that address may read this server (cookies allowed · several = separated by spaces) · "*" = anyone (default) · "" = off (same address only)
+//     · the list also applies to WebSocket (zer.connect) — an EXE still connects · for HTML · APK the page address must be in the list (null or file:// for an APK and for HTML opened as a file)
 //                                · the engine adds it to every answer (static · reply · respond · errors) · it answers preflight (OPTIONS) itself
 //   zer.every("srv", "tick", 1000);   ["timer", 0, "tick", 0, 0] in receive every second · zer.after("srv", "save", 5000); once after 5 s · zer.stopTimer("srv", "tick");
 //                                · the same name replaces · 10 ms or more · 256 per server · if late, only once (no burst) · split work: a file that uses zer.receiveFor("srv", "timer")
@@ -2572,6 +2660,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //                                        · serial = the host's address on the same network + room number (PIN) — must be on the same network
 //                                        · same game only (same project name) · otherwise an error on that line (serial · other game · full · not found)
 //                                        · not from a page opened over https (the browser blocks it → ② code exchange) · HTML opened as a file · APK · EXE work
+//                                        · repeated wrong serials are blocked by the host for a while (longer each time) — try again after about a minute
 //
 // ── open · join ② short codes (internet · same network · P2P · any of the three can host) ──
 //   lm.offer() as ("code");              host: a room code (10 chars · e.g. K7QM-2XAP-9F) → tell people by messenger etc. (one code for many · calling again gives the same · value lm.code)
@@ -2588,7 +2677,7 @@ Appendix contents: jawbreaker · DisPlayer · obJector · colliders · Canvas ·
 //   lm.sendTo(number, value);            to one person
 //   lm.receive() as ("m");               waits → compound m = [kind, sender number, value]
 //                                        kind: "join" · "leave" · "msg" (a value) · "end" (room closed · lost the host) · "knock" (host: someone asks to join by code · value = reply code)
-//   lm.leave();                          leave (the host closes the room → guests get "end")
+//   lm.leave();                          leave (the host closes the room → guests get "end") · another run waiting in receive also gets "end"
 //   lm.kick(number);                     host: removes someone
 //
 // ── values ──

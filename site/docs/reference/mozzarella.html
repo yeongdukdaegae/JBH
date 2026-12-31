@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mozzarella reference · JawBreaker</title>
+<meta name="description" content="built-in sub-library of soundMaster · instruments (read-only reference)">
+<meta name="theme-color" content="#0e0e10">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Snacks Found.">
+<link rel="canonical" href="https://yeongdukdaegae.github.io/JBH/docs/reference/mozzarella.html">
+<meta property="og:url" content="https://yeongdukdaegae.github.io/JBH/docs/reference/mozzarella.html">
+<meta property="og:title" content="mozzarella reference · JawBreaker">
+<meta property="og:description" content="built-in sub-library of soundMaster · instruments (read-only reference)">
+<meta property="og:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://yeongdukdaegae.github.io/JBH/img/og-jawbreaker.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Ccircle cx='128' cy='128' r='96.8' fill='none' stroke='%23255ff5' stroke-width='34.4'/%3E%3Ccircle cx='185' cy='48.2' r='16.9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../docs/docs.css">
+<!-- 만든 곳: tools/gensite.py (글 원본: docs/site/*.md · editor/native/docs/en/*.jbl) · 이 파일을 직접 고치지 말 것 -->
+</head>
+<body>
+<header>
+  <div class="in">
+    <a class="found" href="../../" aria-label="Snacks Found. home"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#111"/><path d="M32 32H51A19 19 0 1 1 32 13Z" fill="#fff"/></svg><span data-t="common.brand">Snacks Found.</span></a>
+    <nav class="products" aria-label="Products">
+      <span class="label" data-t="common.products">Products</span>
+      <a href="../../jawbreaker/" aria-current="page"><svg class="mono" viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="#000"/><circle cx="128" cy="128" r="96.8" fill="none" stroke="#255ff5" stroke-width="34.4"/><circle cx="185" cy="48.2" r="16.9" fill="#fff"/></svg><span data-t="common.jawbreaker">JawBreaker</span></a>
+      <a href="../../#coming-soon"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="13" fill="none" stroke="currentColor" stroke-width="3" stroke-dasharray="6 6"/><text x="32" y="42" text-anchor="middle" font-family="ui-monospace,Consolas,monospace" font-weight="700" font-size="28" fill="currentColor">?</text></svg><span data-t="common.comingSoon">Coming soon</span></a>
+    </nav>
+  </div>
+</header>
+<nav class="tabs" aria-label="Docs"><div class="in"><a href="../../docs/">Manual</a><a href="../../docs/vibe-coding.html">AI vibe coding</a><a href="../../docs/reference/" aria-current="page">Library reference</a><span class="ver">v0.10.13</span></div></nav>
+<div class="page">
+  <aside class="side"><div class="toc"><b>On this page</b><a href="#use">Use</a><a href="#playing-notes">Playing notes</a><a href="#instrument-numbers">Instrument numbers</a><a href="#your-own-sound-as-an-instrument">Your own sound as an instrument</a><a href="#tips">Tips</a><a href="#example">Example</a></div><div class="toc"><b><a class="all" href="./">All libraries</a></b><a href="jawbreaker.html">jawbreaker</a><a href="DisPlayer.html">DisPlayer</a><a href="obJector.html">obJector</a><a href="colliders.html">colliders</a><a href="Canvas.html">Canvas</a><a href="Magellan.html">Magellan</a><a href="soundMaster.html">soundMaster</a><a href="mozzarella.html" aria-current="page">mozzarella</a><a href="SeongBin.html">SeongBin</a><a href="YunMint.html">YunMint</a><a href="jook.html">jook</a><a href="Terra.html">Terra</a><a href="optix.html">optix</a><a href="wakppuBall.html">wakppuBall</a><a href="Fluwery.html">Fluwery</a><a href="SteamFunk.html">SteamFunk</a><a href="GLManager.html">GLManager</a><a href="KefRame.html">KefRame</a><a href="PageJaw.html">PageJaw</a><a href="Zerver.html">Zerver</a><a href="Store.html">Store</a><a href="Locmitt.html">Locmitt</a></div></aside>
+  <main>
+    <div class="top">
+      <div class="kicker">Library reference · JawBreaker 0.10.13</div>
+      <h1><code>mozzarella</code></h1>
+      <p class="lede">built-in sub-library of soundMaster · instruments (read-only reference)</p>
+    </div>
+<p class="note">The same text as the built-in reference in JawBreaker Dev. 0.10.13. <a href="./">All libraries</a></p>
+<pre class="code"><code>Plays notes directly, without sound <span class="a">files</span>. It depends on soundMaster: the same file needs <span class="k">Use</span> DisPlayer (<span class="k">or</span> obJector) · Magellan · <span class="a">soundMaster</span>.</code></pre>
+<h2 id="use">Use</h2>
+<pre class="code"><code>  <span class="k">Use</span> DisPlayer <span class="k">call</span> dis;
+  <span class="k">Use</span> Magellan <span class="k">call</span> mag;
+  <span class="k">Use</span> soundMaster <span class="k">call</span> sou;
+  <span class="k">Use</span> mozzarella <span class="k">call</span> moz;</code></pre>
+<h2 id="playing-notes">Playing notes</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;speaker&quot;</span>, note, octave, instrument, seconds, strength);</code></td><td>play one note on the speaker — does not wait for it to end<br>· note         1 C · 2 D · 3 E · 4 F · 5 G · 6 A · 7 B   ·   black keys: 1.5 C# · 2.5 D# · 4.5 F# · 5.5 G# · 6.5 A# (no 3.5 or 7.5)<br>· octave       0 ~ 8 — 4 = middle of the piano (note 6 · octave 4 = 440 Hz) · 5 = one octave higher<br>· seconds      how long the note is held (0.5 = half a second · up to 600) — piano · guitar · marimba · music box fade by themselves before that<br>· strength   0–1 — 0.3 soft · 0.7 normal (used when left out) · 1 hard — changes the tone as well as the loudness: harder is brighter, softer is mellower</td></tr></tbody></table></div>
+<h2 id="instrument-numbers">Instrument numbers</h2>
+<pre class="code"><code>  <span class="n">0</span> <span class="n">8</span>-<span class="t">bit</span> beep · <span class="n">1</span> piano · <span class="n">2</span> electric piano · <span class="n">3</span> organ · <span class="n">4</span> acoustic guitar · <span class="n">5</span> electric guitar · <span class="n">6</span> bass · <span class="n">7</span> violin
+  <span class="n">8</span> cello · <span class="n">9</span> flute · <span class="n">10</span> clarinet · <span class="n">11</span> saxophone · <span class="n">12</span> trumpet · <span class="n">13</span> marimba · <span class="n">14</span> music box</code></pre>
+<h2 id="your-own-sound-as-an-instrument">Your own sound as an instrument</h2>
+<div class="tbl reft"><table><tbody><tr><td class="cc"><code><span class="a">moz</span>.<span class="f">setAsVInst</span>(<span class="s">&quot;file&quot;</span>, octave, note, number);</code></td><td>registers a sound file as an instrument — octave and note = the pitch it was recorded at · then use the number as the instrument in <code class="cmd"><span class="a">moz</span>.<span class="f">playNote</span></code><br>· file         a .wav · .mp3 · .ogg path inside the project, or a name given by <code class="cmd"><span class="a">mag</span>.<span class="f">importFile</span></code><br>· number       15 ~ 999 (0 ~ 14 are built in) · registering more files of other pitches under the same number uses the one closest to the played note (large shifts sound unnatural, so one per octave is best)<br>· the note ends when the file ends · higher notes end sooner<br>· e.g. <code class="cmd"><span class="a">moz</span>.<span class="f">setAsVInst</span>(<span class="s">&quot;assets/bell.wav&quot;</span>, <span class="n">5</span>, <span class="n">1</span>, <span class="n">20</span>)</code>;   <code class="cmd"><span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">3</span>, <span class="n">5</span>, <span class="n">20</span>, <span class="n">1</span>)</code>;</td></tr></tbody></table></div>
+<h2 id="tips">Tips</h2>
+<pre class="code"><code>  · chord = calls in a row · melody = wait(milliseconds); between them
+  · speaker volume · fades · spatial sound apply: <span class="a">sou</span>.<span class="f">setVol</span> · <span class="a">sou</span>.<span class="f">setFadeout</span> · <span class="a">sou</span>.<span class="f">spk</span>.<span class="f">speaker</span>.<span class="f">belongto</span> · stop with <span class="a">sou</span>.<span class="f">break</span>(<span class="s">&quot;speaker&quot;</span>);
+  · up <span class="k">to</span> <span class="n">64</span> notes at once — beyond that the oldest fades out · <span class="k">not</span> in JawBreaker Lite</code></pre>
+<h2 id="example">Example</h2>
+<pre class="code"><code>  <span class="k">run</span>{
+      <span class="a">dis</span>.<span class="f">setDisplay</span>();
+      <span class="a">sou</span>.<span class="f">setSpeaker</span>(<span class="s">&quot;band&quot;</span>);
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">1.5</span>);     <span class="c">// chord C E G (piano)</span>
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">1.5</span>);
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">5</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">1.5</span>);
+      <span class="a">jaw</span>.<span class="f">wait</span>(<span class="n">1500</span>);
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">11</span>, <span class="n">0.45</span>);   <span class="c">// C D E on the saxophone</span>
+      <span class="a">jaw</span>.<span class="f">wait</span>(<span class="n">500</span>);
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">2</span>, <span class="n">4</span>, <span class="n">11</span>, <span class="n">0.45</span>);
+      <span class="a">jaw</span>.<span class="f">wait</span>(<span class="n">500</span>);
+      <span class="a">moz</span>.<span class="f">playNote</span>(<span class="s">&quot;band&quot;</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">11</span>, <span class="n">0.9</span>);
+  }</code></pre>
+  </main>
+</div>
+<footer>
+  <div class="in">
+    <span data-t="common.footer">© 2026 Snacks Found. — the foundation behind JawBreaker and what comes next.</span>
+    <a href="https://github.com/yeongdukdaegae/JBH" data-t="common.github">GitHub</a>
+  </div>
+</footer>
+<script src="../../menu.js"></script>
+<script src="../../i18n.js"></script>
+</body>
+</html>

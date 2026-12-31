@@ -227,7 +227,7 @@ static char *ptProto(const PTy *t, char *b, size_t n) {
 static const char *VT[] = { "int", "float", "string", "bit", "compound", NULL };
 static const char *ctyOf(const char *t);
 static const char *PERMS[] = { "draw", "objects.read", "objects.write", "files.read", "files.write", "store", "network", "server", NULL };
-static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
+static const char *BUILTIN[] = { "jawbreaker", "Zerver", "Store", "Locmitt", "DisPlayer", "obJector", "colliders", "Canvas", "Magellan", "soundMaster", "mozzarella", "SeongBin", "YunMint", "jook", "wakppuBall", "Fluwery", "SteamFunk", "GLManager", "KefRame", "PageJaw", "Terra", "optix", NULL };
 static const char *HOSTKEYS[] = { "values", NULL };
 /* 이름 규칙: 영문 · 숫자 · _ (첫 글자는 숫자 아님) · UTF-8 글자(한글 등)도 허용 */
 static int okName(const char *s) {
@@ -1970,7 +1970,9 @@ static const char *nonJbMain(const char *pd, const char *mainArg) {
 }
 /* 파이썬 서버를 JDH 의 파이썬으로: 서버와 그것이 import 하는 프로젝트 .py 가 쓰는 모듈이 모두 있으면 그대로 돌리고, 없는 것이 있으면 97 로 끝냄 (→ 그 PC 의 파이썬) */
 static const char *PYSRV =
-"import sys, os, ast, runpy, importlib.util as iu\n"
+"import sys, os\n"
+"sys.pycache_prefix = os.path.join(os.getcwd(), 'build', 'jdh', 'pyc')\n"   /* 프로젝트의 __pycache__ 를 읽지 않음 — 소스와 다른 코드가 들어 있을 수 있음 (jdh lock 은 이 폴더를 비움) */
+"import ast, runpy, importlib.util as iu\n"
 "f = sys.argv[1]; root = os.getcwd(); top = os.path.dirname(os.path.abspath(f))\n"
 "sys.path[:0] = [p for p in dict.fromkeys([top, root, os.path.join(root, 'lib', 'site')]) if os.path.isdir(p)]\n"
 "def lacks():\n"
@@ -2756,12 +2758,26 @@ static int cmpUPack(const void *a, const void *b) {
     const UFile *x = a, *y = b; int c = strcmp(x->pack, y->pack);
     return c ? c : x->off < y->off ? -1 : x->off > y->off ? 1 : strcmp(x->path, y->path);
 }
+static int isLink(const char *p) {
+#ifdef _WIN32
+    DWORD a = GetFileAttributesA(p); return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_REPARSE_POINT);
+#else
+    struct stat st; return !lstat(p, &st) && S_ISLNK(st.st_mode);
+#endif
+}
+static void unLink(const char *p) {
+#ifdef _WIN32
+    if (_rmdir(p)) remove(p);
+#else
+    remove(p);
+#endif
+}
 static void rmTree(const char *dir) {
     DIR *d = opendir(dir); if (!d) return; struct dirent *e;
     while ((e = readdir(d))) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         char *p = fmtdup("%s/%s", dir, e->d_name);
-        if (isDir(p)) rmTree(p); else remove(p);
+        if (isLink(p)) unLink(p); else if (isDir(p)) rmTree(p); else remove(p);   /* 링크 (정션) 는 링크만 지움 — 가리키는 폴더는 그대로 */
         free(p);
     }
     closedir(d);
@@ -3550,6 +3566,15 @@ static int cmdPackUpdate(const char *dist, const char *out, const char *ver, con
     if (hasPm) printf("  지난 버전 %s 와 비교: 바뀐 파일 %d개 · 지운 파일 %d개\n", pm.ver, nchg, ngone);
     return 0;
 }
+/* jdh update --progress (Dev. 의 업데이트 창이 읽음): "@P <단계> <한 것> <모두>" 를 한 줄씩 — check 검사 · get 받기 (바이트) · verify 받은 것 검사 · ready 바꾸기 직전 · apply 바꾸기 · done 끝
+ *   ready 에서 표준 입력으로 go 를 받아야 바꿈 (아니면 받은 것을 지우고 3) — 창에서 취소해도 바꾸는 도중에 끊기지 않음 */
+static int UPD_PROG;
+static void updP(const char *stage, uint64_t done, uint64_t total) {
+    static char ls[16]; static int lp = -1; if (!UPD_PROG) return;
+    int pct = total ? (int)(done * 100 / total) : 100; if (!strcmp(ls, stage) && pct == lp) return;
+    snprintf(ls, sizeof ls, "%s", stage); lp = pct;
+    printf("@P %s %llu %llu\n", stage, (unsigned long long)done, (unsigned long long)total); fflush(stdout);
+}
 /* 묶음의 한 구간을 받아 파일들로 나눠 씀 */
 typedef struct { UFile *f; int i, end; uint64_t pos; FILE *out; const char *stage; uint64_t *done; uint64_t total; int lastPct; } CutSink;
 static char *stagePath(const char *stage, const UFile *f) { return fmtdup("%s/%s", stage, f->path); }
@@ -3566,11 +3591,12 @@ static int cutSink(void *ud, const unsigned char *p, size_t n) {
         p += k; n -= (size_t)k; c->pos += k; *c->done += k;
         if (c->pos == f->off + f->size) { if (fclose(c->out)) { c->out = NULL; return 1; } c->out = NULL; c->i++; }
         int pct = c->total ? (int)(*c->done * 100 / c->total) : 100;
-        if (pct != c->lastPct) { c->lastPct = pct; printf("\r  받는 중… %3d%%", pct); fflush(stdout); }
+        updP("get", *c->done, c->total);
+        if (pct != c->lastPct && !UPD_PROG) { c->lastPct = pct; printf("\r  받는 중… %3d%%", pct); fflush(stdout); }
     }
     return 0;
 }
-/* jdh update [--check | --yes] [--pause]
+/* jdh update [--check | --yes] [--pause] [--progress]
  *   --check: 새 버전이 있으면 그 버전을 찍고 10 을 돌려줌 (없거나 확인하지 못하면 0 · 아무것도 찍지 않음) — jbdev 가 시작할 때 씀 */
 static int cmdUpdate(int check, int yes, int repair) {
 #ifndef _WIN32
@@ -3592,7 +3618,7 @@ static int cmdUpdate(int check, int yes, int repair) {
     }
     int vc = verCmp(lat.ver, JDH_VERSION);
     if (check) { if (vc > 0) { printf("%s\n", lat.ver); return 10; } return 0; }
-    if (vc < 0) { printf("✔ 설치된 버전 (%s) 이 게시된 버전 (%s) 보다 새 것입니다 — 바꾸지 않았습니다\n", JDH_VERSION, lat.ver); return 0; }
+    if (vc < 0) { printf("✔ 설치된 버전 (%s) 이 게시된 버전 (%s) 보다 새 것입니다 — 바꾸지 않았습니다\n", JDH_VERSION, lat.ver); updP("done", 0, 0); return 0; }
     printf("지금 버전: %s · 게시된 버전: %s\n", JDH_VERSION, lat.ver);
     /* 1. 파일 목록 (jdh-latest.txt 에 적힌 크기 · SHA-256 과 같아야 함) */
     char *mu = updUrl(lat.ver, "jdh-manifest.txt"); MemSink mm = { NULL, 0, 0, 64u << 20 }; UMan man; char sh[65];
@@ -3618,13 +3644,15 @@ static int cmdUpdate(int check, int yes, int repair) {
     if (useChg) printf("  변경 목록으로 %s 뒤에 바뀐 파일을 고릅니다…\n", JDH_VERSION);
     else printf("  설치된 파일 %d개를 검사합니다…\n", man.n);
     fflush(stdout);
+    uint64_t seen = 0, all = 0; for (int i = 0; i < man.n; i++) all += man.f[i].size;
+    updP("check", 0, all);
     for (int i = 0; i < man.n; i++) {
         UFile *f = &man.f[i]; char *p = fmtdup("%s/%s", root, f->path); char cur[65];
         if (!isFile(p) || fileSize(p) != f->size) f->need = 1;
         else if (useChg) { UChg *c = chgFind(&chg, f->path, 0); f->need = (!c || verCmp(c->ver, JDH_VERSION) > 0) && !(shaFile(p, cur, NULL) && !strcmp(cur, f->sha)); }
         else f->need = !(shaFile(p, cur, NULL) && !strcmp(cur, f->sha));
         if (f->need) { need++; total += f->size; }
-        free(p);
+        free(p); updP("check", seen += f->size, all);
     }
     char *lmp = fmtdup("%s/jdh-manifest.txt", root);
     if (!need) {
@@ -3633,7 +3661,7 @@ static int cmdUpdate(int check, int yes, int repair) {
         if (vc) writeAll(lmp, mtext, strlen(mtext));
         if (useChg) printf("✔ 바꿀 파일이 없습니다 (%s · 변경 목록 기준%s)\n", lat.ver, gone ? " · 지운 파일 있음" : "");
         else printf("✔ 최신 버전이고 파일이 모두 온전합니다 (%s)\n", lat.ver);
-        return 0;
+        updP("done", 0, 0); return 0;
     }
     printf("  %s: 파일 %d개 · %.1f MB\n", vc ? "바뀐 것" : "손상되었거나 없는 것", need, total / 1048576.0);
     if (!yes) {
@@ -3643,7 +3671,7 @@ static int cmdUpdate(int check, int yes, int repair) {
     /* 3. 받기: 다른 파일만 · 묶음에서 그 자리만 (가까이 붙은 것은 한 번에) → 임시 폴더 */
     char *stage = fmtdup("%s/.jdh-update", root); rmTree(stage); mkdirs(stage);
     qsort(man.f, man.n, sizeof(UFile), cmpUPack);
-    uint64_t done = 0; int lastPct = -1;
+    uint64_t done = 0; int lastPct = -1; updP("get", 0, total);
     for (int i = 0; i < man.n; i++) if (man.f[i].need && !man.f[i].size) { char *sp = stagePath(stage, &man.f[i]); char *sl = strrchr(sp, '/'); *sl = 0; mkdirs(sp); *sl = '/'; writeAll(sp, "", 0); free(sp); }   /* 빈 파일 */
     for (int i = 0; i < man.n; ) {
         UFile *f = &man.f[i];
@@ -3663,13 +3691,19 @@ static int cmdUpdate(int check, int yes, int repair) {
         if (!ok) { putchar('\n'); rmTree(stage); die("받지 못했습니다 (%s) — %s · 아무것도 바꾸지 않았습니다", f->pack, err); }
         free(pu); i = j;
     }
-    printf("\r  받는 중… 100%%\n");
+    if (!UPD_PROG) printf("\r  받는 중… 100%%\n");
     /* 4. 받은 파일 검사 — 하나라도 틀리면 아무것도 바꾸지 않음 */
+    uint64_t chk = 0; updP("verify", 0, total);
     for (int i = 0; i < man.n; i++) {
         UFile *f = &man.f[i]; if (!f->need) continue;
         char *sp = stagePath(stage, f); char cur[65]; uint64_t sz = 0;
         if (!shaFile(sp, cur, &sz) || sz != f->size || strcmp(cur, f->sha)) { rmTree(stage); die("받은 파일이 손상되었습니다 (SHA-256 이 다름): %s — 아무것도 바꾸지 않았습니다", f->path); }
-        free(sp);
+        free(sp); updP("verify", chk += f->size, total);
+    }
+    if (UPD_PROG) {
+        char go[16]; updP("ready", 0, 0);
+        if (!fgets(go, sizeof go, stdin) || strncmp(go, "go", 2)) { rmTree(stage); return 3; }
+        updP("apply", 0, (uint64_t)need);
     }
     /* 5. 바꾸기: 원래 파일을 옆으로 치우고 새 파일을 넣음 (쓰는 중인 실행 파일도 됨) · 실패하면 되돌림 */
     int applied = 0, fail = -1;
@@ -3681,7 +3715,7 @@ static int cmdUpdate(int check, int yes, int repair) {
         int had = isFile(tp);
         if (had && rename(tp, old)) fail = i;
         else if (rename(sp, tp)) { if (had) rename(old, tp); fail = i; }
-        else { f->need = had ? 2 : 3; applied++; }   /* 2 = 바꿈 (옛 파일이 옆에 있음) · 3 = 새로 넣음 */
+        else { f->need = had ? 2 : 3; applied++; updP("apply", (uint64_t)applied, (uint64_t)need); }   /* 2 = 바꿈 (옛 파일이 옆에 있음) · 3 = 새로 넣음 */
         free(tp); free(old); free(sp);
     }
     if (fail >= 0) {
@@ -3724,7 +3758,7 @@ static int cmdUpdate(int check, int yes, int repair) {
     if (vc) printf("✔ 업데이트했습니다: %s → %s (파일 %d개", JDH_VERSION, lat.ver, applied);
     else printf("✔ 고쳤습니다: %s (파일 %d개", lat.ver, applied);
     if (gone) printf(" · 지운 것 %d개", gone);
-    puts(")");
+    puts(")"); updP("done", 0, 0);
     return 0;
 }
 /* ---------- PortBreaker (jdh port · 0.9.2) — 공유기 포트 포워딩 (UPnP) · 진단 · Windows 방화벽 규칙 ----------
@@ -4329,24 +4363,30 @@ static void expEnv(void) {
  *   jdh.lock = "lock 1" · "jdh <판>" · "python <판>" · "package <이름> <판> <라이선스>" (탭으로 나눔) · "file <sha256> <경로>"
  *   글자 파일은 줄 끝 (CRLF) 을 LF 로 보고 셈 (git 이 바꿔도 같음) · 다르면 jdh run · build 를 거절 */
 static int lockCode(const char *n) {
-    static const char *E[] = {".jb", ".jbl", ".jbs", ".jbx", ".py", ".pyd", ".pth", ".js", ".mjs", ".cjs", ".ts", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".csproj", ".php", ".bat", ".cmd", ".sh", ".ps1", ".dll", ".so", ".dylib", ".exe", ".wasm", NULL};
-    for (int i = 0; E[i]; i++) if (endsWith(n, E[i])) return 1;
-    return 0;
+    static const char *E[] = {".jb", ".jbl", ".jbs", ".jbx", ".py", ".pyc", ".pyw", ".pyd", ".pth", ".node", ".js", ".mjs", ".cjs", ".ts", ".c", ".h", ".cpp", ".hpp", ".cc", ".cs", ".csproj", ".php", ".bat", ".cmd", ".sh", ".ps1", ".dll", ".so", ".dylib", ".exe", ".wasm", NULL};
+    size_t L = strlen(n), k = L > 15 ? L - 15 : 0; char t[16]; int j = 0; for (; k < L; k++) t[j++] = (char)tolower((unsigned char)n[k]); t[j] = 0;   /* .PY 도 */
+    for (int i = 0; E[i]; i++) if (endsWith(t, E[i])) return 1;
+    return strstr(n, ".so.") != NULL;
 }
-static void lockScan(const char *root, const char *rel, const char *name, PList *pl) {
+static int lockSrc(const char *n) { static const char *E[] = {".c", ".h", ".cpp", ".hpp", ".cc", ".cs", NULL}; for (int i = 0; E[i]; i++) if (endsWith(n, E[i])) return 1; return 0; }
+/* only: 0 = 모든 파일 · 1 = 코드만 (점으로 시작하는 것) · 2 = C · C# 소스만 (build/ · _data/ = 게임에 안 묶이지만 Use c 의 경로로는 읽힘) */
+static void lockScan(const char *root, const char *rel, const char *name, PList *pl, int only) {
     char *dir = *rel ? fmtdup("%s/%s", root, rel) : xdup(root); DIR *d = opendir(dir); if (!d) { free(dir); return; }
     struct dirent *e;
     while ((e = readdir(d))) {
-        const char *n = e->d_name; if (n[0] == '.' || endsWith(n, ".pyc") || !strcmp(n, "__pycache__")) continue;
-        char *r2 = *rel ? fmtdup("%s/%s", rel, n) : xdup(n), *f2 = fmtdup("%s/%s", root, r2); int skip = 0;
+        const char *n = e->d_name; if (!strcmp(n, ".") || !strcmp(n, "..") || !strcmp(n, ".git") || !strcmp(n, "__pycache__")) continue;   /* __pycache__ 는 잠긴 채로 돌 때 읽지 않음 (PYSRV) */
+        char *r2 = *rel ? fmtdup("%s/%s", rel, n) : xdup(n), *f2 = fmtdup("%s/%s", root, r2); int skip = 0, on = only ? only : n[0] == '.';
+        if (!strcmp(r2, "build/jdh")) skip = 1;   /* 캐시 — 잠긴 채로 돌 때 비우고 다시 만듦 (lockGate) */
         if (!*rel) {   /* 만든 것: build/ · <이름>_data/ · 내보낸 게임 */
             size_t L = strlen(name);
-            if (!strcmp(n, "build") || !strcmp(n, "jdh.lock") || (endsWith(n, "_data") && isDir(f2))) skip = 1;
+            if (!strcmp(n, "jdh.lock")) skip = 1;
+            else if ((!strcmp(n, "build") || endsWith(n, "_data")) && isDir(f2)) on = nonJbMain(root, NULL) ? 1 : 2;
             else if (!strncmp(n, name, L)) { const char *x = n + L; skip = !strcmp(x, ".exe") || !strcmp(x, ".apk") || !strcmp(x, ".html") || !strcmp(x, "-mac.zip") || !strcmp(x, ".app") || (!*x && isElf(f2)); }
         }
         if (!skip && (!strncmp(r2, "emulator/", 9) || !strncmp(r2, "recordings/", 11)) && !isDir(f2) && !lockCode(n)) skip = 1;   /* 에디터가 남기는 기록 */
+        if (!isDir(f2) && ((on == 1 && !lockCode(n)) || (on == 2 && !lockSrc(n)))) skip = 1;
         if (skip) free(r2);
-        else if (isDir(f2)) { lockScan(root, r2, name, pl); free(r2); }
+        else if (isDir(f2)) { lockScan(root, r2, name, pl, on); free(r2); }
         else if (isFile(f2)) { pl->path = realloc(pl->path, sizeof(char*) * (pl->n + 1)); pl->path[pl->n++] = r2; }
         else free(r2);
         free(f2);
@@ -4393,7 +4433,7 @@ static PyPkg *pyPkgs(const PList *pl, const char *pd, int *cnt) {   /* lib/site 
 }
 static int isCopyleft(const char *l) { return strstr(l, "GPL") || strstr(l, "General Public License"); }
 static int cmdLock(const char *projArg) {
-    const char *pd = projDir(projArg); PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
+    const char *pd = projDir(projArg); PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl, 0); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     Sb o = {0}; int py = 0, js = 0;
     for (int i = 0; i < pl.n; i++) if (endsWith(pl.path[i], ".py")) py = 1; else if (endsWith(pl.path[i], ".js")) js = 1;
     (void)js; py |= codeUsesPython(pd);
@@ -4413,7 +4453,7 @@ static int cmdLock(const char *projArg) {
 /* 잠금과 다른 것의 수 (jdh.lock 이 없으면 -1) · show = 화면에 */
 static int lockDiff(const char *pd, int show) {
     char *lp = fmtdup("%s/jdh.lock", pd); char *t = (char *)readAll(lp, NULL); free(lp); if (!t) return -1;
-    int bad = 0, note = 0, okv = 0; PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
+    int bad = 0, note = 0, okv = 0; PList pl = { NULL, 0 }; lockScan(pd, "", projName(pd), &pl, 0); qsort(pl.path, pl.n, sizeof(char*), cmpStr);
     char *seen = calloc(pl.n + 1, 1);
     #define BAD(...) do { if (++bad <= (show ? 200 : 12)) { printf("  ✖ " __VA_ARGS__); printf("\n"); } } while (0)
     for (char *ln = strtok(t, "\r\n"); ln; ln = strtok(NULL, "\r\n")) {
@@ -4455,6 +4495,15 @@ static int codeUsesPad(const char *pd) {   /* 게임패드 명령을 쓰는지 (
 static void lockGate(const char *projArg) {
     char *lp = fmtdup("%s/jdh.lock", projArg ? projArg : "."); int on = isFile(lp); free(lp); if (!on) return;
     LOCKED = 1; if (lockDiff(projDir(projArg), 0)) die("잠긴 프로젝트인데 검수한 것과 다릅니다 — 다시 검수했으면 jdh lock 으로 새로 잠그십시오 (자세히 = jdh verify)");
+    /* 컴파일해 둔 것 (build/jdh: .jbx · 실행기 · cfn.c …) 은 검수에 없음 → 비우고 검수한 소스로 다시 만듦 · run/ 은 저장한 데이터가 있어 그대로 (실행 파일은 어차피 새로 씀) */
+    char *bd = fmtdup("%s/build/jdh", projDir(projArg)); DIR *d = opendir(bd); struct dirent *e; if (!d) { free(bd); return; }
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || !strcmp(e->d_name, "run")) continue;
+        char *p = fmtdup("%s/%s", bd, e->d_name); if (isLink(p)) unLink(p); else if (isDir(p)) rmTree(p); else remove(p);
+        if (isDir(p) || isFile(p)) die("잠긴 프로젝트의 컴파일 캐시를 비우지 못했습니다: %s — 이 게임이 켜져 있으면 끄고 다시 해 주십시오", p);
+        free(p);
+    }
+    closedir(d); free(bd);
 }
 int main(int argc, char **argv) {
 #ifdef _WIN32
@@ -4481,7 +4530,7 @@ int main(int argc, char **argv) {
     if (!strcmp(a, "plugin")) return cmdPlugin(argc, argv);
     if (!strcmp(a, "update")) {
         int check = 0, yes = 0, repair = 0;
-        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--check")) check = 1; else if (!strcmp(argv[i], "--yes") || !strcmp(argv[i], "-y")) yes = 1; else if (!strcmp(argv[i], "--repair")) repair = 1; else if (!strcmp(argv[i], "--pause")) DIE_PAUSE = 1; else die("알 수 없는 옵션입니다: %s (jdh update [--check | --yes | --repair])", argv[i]); }
+        for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "--check")) check = 1; else if (!strcmp(argv[i], "--yes") || !strcmp(argv[i], "-y")) yes = 1; else if (!strcmp(argv[i], "--repair")) repair = 1; else if (!strcmp(argv[i], "--pause")) DIE_PAUSE = 1; else if (!strcmp(argv[i], "--progress")) UPD_PROG = 1; else die("알 수 없는 옵션입니다: %s (jdh update [--check | --yes | --repair])", argv[i]); }
         return cmdUpdate(check, yes, repair);
     }
     if (!strcmp(a, "pack-update")) {

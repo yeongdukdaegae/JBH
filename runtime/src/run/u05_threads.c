@@ -126,10 +126,11 @@ Tk *rt_pip_tk(Env *env) { for (Tk *t = env ? env->tk : NULL; t; t = t->up) if (t
 int rt_scene_only(const char *path) { Module *m = task_by_path(path); return m && m->sceneBound; }   /* can.BelongScene 파일 — 그 장면이 열릴 때 엔진이 실행 */
 int rt_run_task_here(const char *path) { return rt_run_task_up(path, NULL); }
 int rt_run_task_up(const char *path, Tk *up) {
+    static int once; if (!once) { once = 1; for (int i = 0; i < P.ntasks; i++) if (P.tasks[i]->hasStart && strcmp(P.tasks[i]->file, path)) loadedEnv(P.tasks[i]); }   /* loadedAtStart 가 있는 파일의 변수를 켜질 때 준비 */
     if (rt_foreign_kind(path)) return runForeign(path);   /* .py · .c · .cpp = 그 언어의 흐름 */
     Module *m = task_by_path(path);
     Env *env = env_new(NULL); if (up) { env->tk = jb_calloc(sizeof(Tk)); env->tk->up = up; }
-    rt_module_vars(m, env);
+    rt_module_vars(m, env); if (m->hasStart) m->startEnv = env;   /* 다른 파일에서 부르는 loadedAtStart 도 지금 도는 이 파일의 변수 위에서 */
     for (int i = 0; i < m->ast.n; i++) {
         Node *r = m->ast.v[i]; if (r->k != N_RUN || r->str || r->clo) continue;   /* run belongObj = 오브젝트가 생길 때만 · isCloned = 복제본에서만 */
         Env *renv = rt_run_env(env, r, m); env_add_run(env, renv);
@@ -149,7 +150,7 @@ static Dbg *DBGS;
 static Dbg *dbgOf(const char *id) { for (Dbg *d = DBGS; d; d = d->next) if (d->id == id) return d; return NULL; }
 static void dbgFail(Dbg *d) {   /* 이 스레드에서 난 오류를 항목에 (처음 것만) · 로그에도 */
     if (!d->on) { d->on = 1; d->msg = jb_strdup(JB_CATCH_MSG); d->file = jb_strdup(JB_CATCH_FILE ? JB_CATCH_FILE : ""); d->line = JB_CATCH_LINE; }
-    printf("⚠ 디버그 '%s' — %s:%d  %s\n", d->id, JB_CATCH_FILE ? JB_CATCH_FILE : "", JB_CATCH_LINE, JB_CATCH_MSG); fflush(stdout);
+    printf("⚠ 디버그 '%s' — %s:%d  %s\n", d->id, jb_efile(JB_CATCH_FILE), JB_CATCH_LINE, JB_CATCH_MSG); fflush(stdout);
 }
 typedef struct { NodeList *body; Env *env; Dbg *d; } DbgRun;
 #ifndef JB_WASM   /* wasm 판은 wasm.c (코루틴) */

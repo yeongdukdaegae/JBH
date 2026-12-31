@@ -1,0 +1,25 @@
+// Canvas 슬라이더 시험 — 누르기 · 끌기 · 밖으로 끌기 · 간격 · 세로 · 돌린 것 · done (읽으면 0) · 복제 · 범위 밖 값 · 잘못된 id
+Use jawbreaker call jaw;
+Use DisPlayer call dis;
+Use Canvas call can;
+run{
+    dis.setDisplay();
+    dis.setupObject();
+    can.setSlider([0, 200], [420, 20], "vol", 0, 100, 25, "#4aa3ff");
+    can.setSlider([0, 100], [420, 20], "step", 0, 10, 3, "#ffb04a");
+    can.setSliderStep("step", 2.5);
+    can.setSlider([-300, 0], [20, 220], "tall", 0 - 1, 1, 0, "#5ad08a");
+    can.setSlider([200, -100], [220, 20], "turn", 0, 1, 0, "#d06adf");
+    dis.rotateObj("turn", 90, 0);
+    print("sl first " + can.slider.vol.value + " " + can.slider.step.value + " " + can.slider.vol.held + can.slider.vol.done);
+    jaw.wait(500);
+    print("sl hold " + can.slider.vol.value + " " + can.slider.vol.held);
+    jaw.wait(1500);
+    print("sl vol " + can.slider.vol.value + " held " + can.slider.vol.held + " done " + can.slider.vol.done + " again " + can.slider.vol.done);
+    print("sl step " + can.slider.step.value + " tall " + can.slider.tall.value + " turn " + can.slider.turn.value);
+    can.setSliderVal("vol", 400);
+    dis.cloneObj("vol", "copy");
+    can.setSliderVal("vol", 7);
+    print("sl copy " + can.slider.copy.value + " vol " + can.slider.vol.value);
+    can.setSliderVal("nope", 1);
+}

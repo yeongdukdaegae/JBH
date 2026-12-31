@@ -15,6 +15,12 @@
 //                                · 마우스는 누르지 않고 움직여도 바뀜 · 터치는 누른 곳 / 끌고 있는 곳
 //   can.Wheel                    마우스 휠 · 터치패드 누적값 (float) — 휠 한 칸 위 = +1 · 아래 = -1 (터치패드는 소수)
 //                                · 터치패드 두 손가락 오므림 · 벌림도 여기에 (벌림 = + · 1.25 배쯤 = 1 칸) · 확대 · 축소는 지난 프레임과의 차이로
+//   can.lockMouse(true);         커서를 숨기고 화면에 잡아 둠 — 1인칭 시점용 · false = 놓음
+//                                · Esc 를 누르거나 다른 창으로 가면 풀리고, 화면을 누르면 다시 잡힘 (그 누름은 게임에 넘어가지 않음)
+//                                · 브라우저에서는 화면을 한 번 눌러야 잡힘 · 잡힌 동안 can.MouseX · MouseY 는 0
+//   can.MoveX · can.MoveY        잡힌 마우스가 지난 프레임부터 움직인 양 (float · 화면 단위 · 오른쪽 · 위쪽이 +)
+//                                · 예: yaw += can.MoveX * 0.14; pitch += can.MoveY * 0.14; · 휴대폰은 끌고 있는 손가락이 움직인 양
+//   can.MouseLocked              지금 잡혀 있으면 1, 아니면 0  (bit · 휴대폰은 늘 0)
 //   can.TouchCount               화면에 닿은 손가락 수 (int · 마우스는 세지 않음)
 //   can.Touch1X · can.Touch1Y    첫째 손가락 위치 (float · 닿은 차례) · can.Touch2X · can.Touch2Y = 둘째 — 없으면 0
 //                                · 두 손가락 사이 거리로 오므림 · 벌림 확대를 만듦 (예: examples/chip 의 lib/pinchzoom.jbl)
@@ -67,6 +73,18 @@
 //   can.input.id.done            Enter 를 누르면 1 (bit) — 읽으면 0 으로 돌아감 · 예: if [can.input.name.done]{ print(can.input.name.text); }
 //   can.FocusedInput             지금 고른 칸 id (string · 없으면 "")
 //                                · HTML · APK: 숨은 입력칸을 그 자리에 옮겨 기기 입력기 · 화면 키보드를 씀 (number = 숫자 키보드)
+//
+// ── 슬라이더 ─────────────
+//   can.setSlider([x, y], [w, h], "id", 최소, 최대, 처음 값, #색);   화면 (UI) 에 끌어서 값을 고르는 막대를 만듦 — 가운데 [x, y] · 크기 [w, h] · 색
+//                                · 막대를 누르거나 끌면 값이 바뀜 · 막대 밖으로 끌어도 놓을 때까지 따라감 · 손가락 여럿으로 여러 개를 함께 끌 수 있음
+//                                · 세로가 더 길면 세로 슬라이더 (위 = 최대) · 같은 id 로 다시 하면 자리 · 범위 · 값을 바꿈
+//                                · 위치 · 투명도 · 색 · 레이어 · 회전 · 지우기 = 다른 오브젝트처럼 (setObjPos · setObjAlpha · setObjColor · rotateObj · removeObj)
+//   can.setSliderStep("id", 5);   값을 최소부터 5 씩 끊음 (0 = 매끄럽게 · 기본)
+//   can.setSliderVal("id", 50);   값을 바꿈 (범위 밖이면 최소 · 최대로)
+//   can.slider.id.value          지금 값 (float)
+//   can.slider.id.held           끌고 있는 동안 1 (bit)
+//   can.slider.id.done           손을 떼면 1 (bit) — 읽으면 0 으로 돌아감 · 예: if [can.slider.vol.done]{ sou.setVol("bgm", floor(can.slider.vol.value)); }
+//                                · JawBreaker Lite 에는 없음
 //
 // ── 동영상 (0.10.10) ────────────────────
 //   mag.importFile("intro.mp4") save as ("intro");   먼저 이름을 붙임 (Magellan)

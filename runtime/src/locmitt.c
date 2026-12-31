@@ -15,6 +15,7 @@
 #ifdef _WIN32
 #define _CRT_RAND_S
 #endif
+#include <ctype.h>
 #include "rt.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -37,9 +38,9 @@
 #endif
 int jdh_ws_open(const char *url); int jdh_ws_state(int id); int jdh_ws_send(int id, const void *data, int n, int text);
 int jdh_ws_peek(int id); int jdh_ws_recv(int id, void *buf, int n); void jdh_ws_close(int id);
-int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_next(int sid); void jdh_srv_close(int sid);
+int jdh_srv_listen(int port, int flags); int jdh_srv_ws(int sid); int jdh_srv_next(int sid); void jdh_srv_close(int sid); int jdh_srv_limit(int sid, int max_bytes, int per_sec); int jdh_req_info(int id, int what, char *out, int n);
 int jdh_req_respond(int rid, int status, const char *headers, const void *body, int n);
-char *peer_jfield(const char *s, const char *key); char *peer_jstr(const char *s, const char *key); int peer_jparse(const char *s, Value *v);
+char *peer_jfield(const char *s, const char *key); char *peer_jstr(const char *s, const char *key); int peer_jparse(const char *s, Value *v); int peer_jok(const char *s);
 void peer_lan_addr(char *out, int n); long long peer_ms(void);
 #ifdef JB_WASM
 /* APK 의 실행기 (Java) 가 여는 방 — HTML (브라우저) 에서는 0 (jbw.mjs) */
@@ -60,7 +61,8 @@ static int LINK, GST, HELLO;           /* 참가자: 방장과의 연결 · 0 �
 static unsigned PIN; static char SERIAL[40], GAME[16], DENY[16];
 static LG G[LM_MAXP + 8]; static int NG;
 static int MEM[LM_MAXP + 1]; static int NMEM;
-static LQ *Q; static int NQ;
+static LQ *Q; static int NQ; static long long QB;   /* QB = 쌓인 글자 수 */
+#define LM_QBYTES (64ll << 20)
 static int THR;
 /* 짧은 코드 (공개 MQTT 중계 · 아래 「짧은 코드」) */
 static char CODE[16];                  /* 방장: 방 코드 10자 ("" = 없음) */
@@ -91,7 +93,8 @@ static int lmListen(int port) {
 #ifdef JB_WASM
     return jbwl_listen(port);
 #else
-    return jdh_srv_listen(port, 0);   /* 모든 주소 (같은 네트워크의 휴대폰 등 · 처음이면 방화벽이 물을 수 있음) */
+    int s = jdh_srv_listen(port, 0); if (s > 0) jdh_srv_limit(s, 0, 30);   /* 한 곳에서 1 초에 30 번까지 접속 */
+    return s;   /* 모든 주소 (같은 네트워크의 휴대폰 등 · 처음이면 방화벽이 물을 수 있음) */
 #endif
 }
 static int lmAccept(int s) {
@@ -112,21 +115,43 @@ static void lmUnlisten(int s) {
 
 /* ---- 받은 것 · 방의 사람 ---- */
 static void qpush(const char *kind, int from, const char *json) {
-    if (NQ >= 10000) { free(Q[0].kind); free(Q[0].json); memmove(Q, Q + 1, sizeof(LQ) * (NQ - 1)); NQ--; }   /* 아무도 꺼내지 않으면 오래된 것부터 버림 */
+    long long L = json ? (long long)strlen(json) : 1; int cut = 0;
+    while (cut < NQ && (NQ - cut >= 10000 || QB + L > LM_QBYTES)) { QB -= (long long)strlen(Q[cut].json); free(Q[cut].kind); free(Q[cut].json); cut++; }   /* 아무도 꺼내지 않으면 오래된 것부터 버림 */
+    if (cut) { memmove(Q, Q + cut, sizeof(LQ) * (NQ - cut)); NQ -= cut; }
+    QB += L;
     Q = realloc(Q, sizeof(LQ) * (NQ + 1)); Q[NQ].kind = strdup(kind); Q[NQ].from = from; Q[NQ].json = strdup(json ? json : "0"); NQ++;
 }
-static void qclear(void) { for (int i = 0; i < NQ; i++) { free(Q[i].kind); free(Q[i].json); } NQ = 0; }
+static void qclear(void) { for (int i = 0; i < NQ; i++) { free(Q[i].kind); free(Q[i].json); } NQ = 0; QB = 0; }
 static void memAdd(int id) { for (int i = 0; i < NMEM; i++) if (MEM[i] == id) return; if (NMEM < LM_MAXP) MEM[NMEM++] = id; }
 static void memDel(int id) { for (int i = 0; i < NMEM; i++) if (MEM[i] == id) { memmove(MEM + i, MEM + i + 1, sizeof(int) * (NMEM - i - 1)); NMEM--; return; } }
 static char *fmtS(const char *f, ...) { va_list a; va_start(a, f); int n = vsnprintf(NULL, 0, f, a); va_end(a); char *o = malloc((size_t)n + 1); va_start(a, f); vsnprintf(o, (size_t)n + 1, f, a); va_end(a); return o; }
 
 /* ---- 방장 ---- */
 static void hostBcast(const char *m, int except) { for (int k = 0; k < NG; k++) if (G[k].hello == 1 && G[k].id != except) lkSend(G[k].link, m); }
+/* 일련번호의 PIN 은 12 비트라 마구 넣어 보면 금방 맞음 → 보낸 곳 (IP) 마다 5 번까지 바로 · 그 뒤로는 틀릴 때마다 기다림이 두 배 (1 초 ~ 60 초) · 10 분 조용하면 잊음 */
+typedef struct { char ip[64]; int bad; long long until, last; } PTry;
+static PTry PT[64]; static int NPT;
+static void lkIp(int l, char *o, int n) {   /* 보낸 곳 (포트 없이) · 모르면 "" (휴대폰 방장 · 짧은 코드) */
+    o[0] = 0;
+#ifndef JB_WASM
+    if (l > 0) { char a[96] = ""; jdh_req_info(l, 3, a, sizeof a); char *c = strrchr(a, ':'); if (c) *c = 0; snprintf(o, (size_t)n, "%s", a); }
+#else
+    (void)l; (void)n;
+#endif
+}
+static PTry *pinTry(int link) {
+    char ip[64]; lkIp(link, ip, sizeof ip); long long now = peer_ms(); int old = 0;
+    for (int i = 0; i < NPT; i++) { if (!strcmp(PT[i].ip, ip)) { if (now - PT[i].last > 600000) PT[i].bad = 0; return &PT[i]; } if (PT[i].last < PT[old].last) old = i; }
+    PTry *p = &PT[NPT < 64 ? NPT++ : old]; memset(p, 0, sizeof *p); snprintf(p->ip, sizeof p->ip, "%s", ip); p->last = now; return p;
+}
 static void hostMsg(LG *g, const char *m) {
     char *t = peer_jstr(m, "t"); if (!t) return;
     if (g->hello == 0 && !strcmp(t, "hello")) {
         char *pin = peer_jfield(m, "pin"), *game = peer_jstr(m, "game");
-        const char *why = !pin || (unsigned)strtoul(pin, NULL, 10) != PIN ? "pin" : !game || strcmp(game, GAME) ? "game" : NMEM >= MAXP ? "full" : NULL;
+        PTry *pt = g->link > 0 ? pinTry(g->link) : NULL; long long now = peer_ms();   /* 짧은 코드로 온 연결은 이미 50 비트 코드를 앎 */
+        int badPin = !pin || (unsigned)strtoul(pin, NULL, 10) != PIN, wait = pt && now < pt->until;
+        if (badPin && pt && !wait) { pt->last = now; if (++pt->bad >= 5) pt->until = now + (pt->bad >= 11 ? 60000 : 1000ll << (pt->bad - 5)); }
+        const char *why = wait ? "slow" : badPin ? "pin" : !game || strcmp(game, GAME) ? "game" : NMEM >= MAXP ? "full" : NULL;
         if (why) { char *d = fmtS("{\"t\":\"deny\",\"why\":\"%s\"}", why); lkSend(g->link, d); free(d); g->hello = -1; g->t0 = peer_ms(); }
         else {
             g->hello = 1; g->id = ++NEXTID; memAdd(g->id);
@@ -141,7 +166,7 @@ static void hostMsg(LG *g, const char *m) {
         char *to = peer_jfield(m, "to"), *v = peer_jfield(m, "v"), *sk = peer_jfield(m, "skip"); int tn = to ? atoi(to) : 0;
         int skip[LM_MAXP], ns = 0;   /* 보낸 사람이 바로 (참가자끼리) 보낸 번호 — 방장은 그들에게 다시 전하지 않음 */
         if (sk) for (char *p = sk; *p && ns < LM_MAXP; ) { if (*p >= '0' && *p <= '9') skip[ns++] = (int)strtol(p, &p, 10); else p++; }
-        if (v) {
+        if (peer_jok(v)) {   /* 온전한 값만 받고 전함 */
             if (tn == 0 || tn == ME) qpush("msg", g->id, v);
             if (tn != ME) { char *o = fmtS("{\"t\":\"msg\",\"from\":%d,\"v\":%s}", g->id, v);
                 for (int k = 0; k < NG; k++) { if (G[k].hello != 1 || G[k].id == g->id || (tn && G[k].id != tn)) continue; int sk2 = 0; for (int q = 0; q < ns; q++) if (skip[q] == G[k].id) sk2 = 1; if (!sk2) lkSend(G[k].link, o); }
@@ -150,15 +175,20 @@ static void hostMsg(LG *g, const char *m) {
         free(to); free(v); free(sk);
     } else if (g->hello == 1 && !strcmp(t, "sig")) {   /* 참가자끼리 바로 이을 때의 코드 — 받을 사람에게 그대로 전함 */
         char *to = peer_jfield(m, "to"), *k = peer_jfield(m, "k"), *cd = peer_jfield(m, "c"); int tn = to ? atoi(to) : 0;
-        if (k && cd) { char *o = fmtS("{\"t\":\"sig\",\"from\":%d,\"k\":%s,\"c\":%s}", g->id, k, cd); for (int q = 0; q < NG; q++) if (G[q].hello == 1 && G[q].id == tn) lkSend(G[q].link, o); free(o); }
+        if (k && cd && k[0] == '"' && cd[0] == '"' && peer_jok(k) && peer_jok(cd)) { char *o = fmtS("{\"t\":\"sig\",\"from\":%d,\"k\":%s,\"c\":%s}", g->id, k, cd); for (int q = 0; q < NG; q++) if (G[q].hello == 1 && G[q].id == tn) lkSend(G[q].link, o); free(o); }
         free(to); free(k); free(cd);
-    } else if (!strcmp(t, "ping")) { char *v = peer_jfield(m, "v"); char *o = fmtS("{\"t\":\"pong\",\"v\":%s}", v ? v : "0"); lkSend(g->link, o); free(o); free(v); }
+    } else if (!strcmp(t, "ping")) { char *v = peer_jfield(m, "v"); char *o = fmtS("{\"t\":\"pong\",\"v\":%s}", peer_jok(v) ? v : "0"); lkSend(g->link, o); free(o); free(v); }
     free(t);
 }
 static void hostPump(void) {
     long long now = peer_ms();
     hpPump();   /* 짧은 코드: 중계로 온 참가자 */
-    for (int w; SRV > 0 && (w = lmAccept(SRV)); ) { if (NG >= LM_MAXP + 8) { lkClose(w); continue; } G[NG].id = 0; G[NG].link = w; G[NG].hello = 0; G[NG].t0 = now; NG++; }
+    for (int w; SRV > 0 && (w = lmAccept(SRV)); ) {
+        char ip[64], b[64]; lkIp(w, ip, sizeof ip); int same = 0, old = -1;   /* 인사 없이 자리만 잡는 접속: 한 곳에서 8 개까지 · 넘치거나 자리가 없으면 가장 오래된 것부터 끊음 */
+        for (int i = 0; i < NG; i++) if (G[i].hello != 1) { lkIp(G[i].link, b, sizeof b); int s = !strcmp(ip, b); same += s; if ((s || NG >= LM_MAXP + 8) && (old < 0 || G[i].t0 < G[old].t0)) old = i; }
+        if (old >= 0 && (same >= 8 || NG >= LM_MAXP + 8)) { lkClose(G[old].link); memmove(G + old, G + old + 1, sizeof(LG) * (NG - old - 1)); NG--; }
+        if (NG >= LM_MAXP + 8) { lkClose(w); continue; }
+        G[NG].id = 0; G[NG].link = w; G[NG].hello = 0; G[NG].t0 = now; NG++; }
     for (int i = 0; i < NG; i++) {
         LG *g = &G[i];
         for (char *m; g->hello >= 0 && (m = lkRecv(g->link)); free(m)) hostMsg(g, m);
@@ -211,7 +241,7 @@ static void dlPump(void) {
         if (d->st == 3 && s == 1) d->st = 4;
         if (d->st == 4) for (char *m; (m = lkRecv(-d->rtc)); free(m)) {   /* 바로 온 것 — 보낸 번호는 이 연결의 번호 */
             char *t = peer_jstr(m, "t"), *v = peer_jfield(m, "v");
-            if (t && v && !strcmp(t, "msg")) qpush("msg", d->id, v);
+            if (t && !strcmp(t, "msg") && peer_jok(v)) qpush("msg", d->id, v);
             free(t); free(v);
         }
         if (s >= 2 || s < 0 || (d->st < 4 && now - d->t0 > 15000)) dlDrop(i--);
@@ -236,7 +266,7 @@ static void guestMsg(const char *m) {
         free(f); free(k); free(cd);
     } else if (!strcmp(t, "msg")) {
         char *f = peer_jfield(m, "from"), *v = peer_jfield(m, "v");
-        if (v) qpush("msg", f ? atoi(f) : 0, v);
+        if (peer_jok(v)) qpush("msg", f ? atoi(f) : 0, v);
         free(f); free(v);
     }
     free(t);
@@ -272,6 +302,7 @@ static void startPump(void) {
     if (THR) return; THR = 1; pthread_t th; pthread_create(&th, NULL, pumpThread, NULL); pthread_detach(th);
 #endif
 }
+static int WASIN;   /* 방에 있다가 나왔음 */
 static void closeAll(void) {
     rlCloseAll();
     UPNP_GEN++;
@@ -281,6 +312,7 @@ static void closeAll(void) {
     NETSERIAL[0] = 0;
     if (ROLE == 1) { for (int k = 0; k < NG; k++) lkClose(G[k].link); NG = 0; if (SRV > 0) lmUnlisten(SRV); SRV = 0; }
     if (ROLE == 2) { lkClose(LINK); LINK = 0; dlClear(); }
+    if (ROLE) WASIN = 1;
     ROLE = 0; ME = 0; NMEM = 0; SERIAL[0] = 0; GST = 0; HELLO = 0; DENY[0] = 0; qclear();
 }
 void lm_close_all(void) { pthread_mutex_lock(&LMU); closeAll(); pthread_mutex_unlock(&LMU); }
@@ -358,13 +390,8 @@ static void gameHash(void) {   /* 같은 게임인지 — 프로젝트 이름의
     uint32_t h = 2166136261u; for (const char *p = P.name ? P.name : ""; *p; p++) { h ^= (unsigned char)*p; h *= 16777619u; }
     snprintf(GAME, sizeof GAME, "%08x", h);
 }
-static unsigned rnd12(void) {
-    unsigned r = (unsigned)time(NULL) ^ (unsigned)(peer_ms() * 2654435761u) ^ (unsigned)(uintptr_t)&r;
-#ifdef _WIN32
-    unsigned x; if (rand_s(&x) == 0) r ^= x;
-#endif
-    r ^= r >> 13; r *= 0x5bd1e995u; r ^= r >> 15; return r & 4095;
-}
+static void randBytes(unsigned char *b, int n);
+static unsigned rnd12(void) { unsigned char b[2]; randBytes(b, 2); return (b[0] << 8 | b[1]) & 4095; }
 
 /* ---- 명령 ---- */
 #define LRT(n, ...) do { pthread_mutex_unlock(&LMU); RT(n, __VA_ARGS__); } while (0)
@@ -450,6 +477,8 @@ static char *sdpUnpack(const char *code, int *kind, int *slot, uint32_t *game, u
     *kind = b[i++]; *slot = b[i++]; *game = (uint32_t)b[i] << 24 | (uint32_t)b[i + 1] << 16 | (uint32_t)b[i + 2] << 8 | b[i + 3]; i += 4; *pin = (unsigned)b[i] << 8 | b[i + 1]; i += 2;
     char uf[256], pw[256], fp[100]; int L = b[i++]; if (i + L > n) return NULL; memcpy(uf, b + i, L); uf[L] = 0; i += L;
     L = b[i++]; if (i + L > n) return NULL; memcpy(pw, b + i, L); pw[L] = 0; i += L;
+    for (const char *q = uf; *q; q++) if (!isalnum((unsigned char)*q) && !strchr("+/-_=", *q)) return NULL;   /* 줄 바꿈으로 다른 줄을 끼워 넣지 못하게 */
+    for (const char *q = pw; *q; q++) if (!isalnum((unsigned char)*q) && !strchr("+/-_=", *q)) return NULL;
     if (i + 33 > n) return NULL; { char *w = fp; for (int k = 0; k < 32; k++) w += sprintf(w, "%s%02X", k ? ":" : "", b[i + k]); } i += 32;
     int nc = b[i++];
     char *sdp = fmtS("v=0\r\no=- %u 2 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\na=group:BUNDLE 0\r\na=msid-semantic: WMS\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\nc=IN IP4 0.0.0.0\r\n"
@@ -580,6 +609,7 @@ static void rlPump(void) {
         if (s >= 2 || s < 0 || (r->st < 2 && now - r->t0 > 15000)) { jdh_ws_close(r->ws); r->ws = 0; r->st = 3; continue; }
         if (s == 1 && r->st == 0) { mqConnect(r); r->st = 1; r->ping = now; }
         for (int n; (n = jdh_ws_peek(r->ws)) >= 0; ) {
+            if (r->bn + n > (32 << 20)) { jdh_ws_close(r->ws); r->ws = 0; r->st = 3; break; }   /* 중계가 끝나지 않는 메시지를 보냄 → 그 중계는 그만 씀 */
             r->buf = realloc(r->buf, (size_t)r->bn + (size_t)n + 1); jdh_ws_recv(r->ws, r->buf + r->bn, n); r->bn += n;
             for (;;) {   /* 다 온 패킷마다 */
                 if (r->bn < 2) break;
@@ -712,6 +742,7 @@ int lm_stmt(Node *c, Env *env, int *st) {
         while (GST == 0 && perf_now() - t0 < 8000) { int r = sleepT(env, c); if (r != S_OK) { closeAll(); pthread_mutex_unlock(&LMU); *st = r; return 1; } }
         if (GST != 1) {
             char why[16]; snprintf(why, sizeof why, "%s", DENY); int g = GST; closeAll();
+            if (g == 3 && !strcmp(why, "slow")) LRT(c, "틀린 일련번호를 너무 많이 넣어 방장이 잠시 막았습니다 — 1분쯤 뒤에 다시 하십시오");
             if (g == 3 && !strcmp(why, "pin")) LRT(c, "일련번호가 맞지 않습니다 — 방장의 lm.serial 을 다시 확인하십시오");
             if (g == 3 && !strcmp(why, "game")) LRT(c, "다른 게임의 방입니다 — 같은 게임끼리만 들어갈 수 있습니다");
             if (g == 3 && !strcmp(why, "full")) LRT(c, "방이 꽉 찼습니다");
@@ -722,6 +753,7 @@ int lm_stmt(Node *c, Env *env, int *st) {
     }
     if (!strcmp(n, "send") || isSendTo) {   /* lm.send(값); · lm.sendTo(번호, 값); — 끊긴 뒤에는 아무것도 하지 않음 (receive 가 "end" 를 줌) */
         int to = isSendTo ? (int)d0 : 0;
+        if (!ROLE && WASIN) { free(jv); pthread_mutex_unlock(&LMU); return 1; }   /* 방에서 나온 뒤 (lm.on 을 본 바로 뒤에 다른 run 이 "end" 를 받거나 나갈 수 있음) */
         if (!ROLE) LRT(c, "방에 들어가 있지 않습니다 — lm.host · lm.join · lm.offer · lm.answer 로 먼저 들어가십시오");
         if (ROLE == 1) { char *o = fmtS("{\"t\":\"msg\",\"from\":%d,\"v\":%s}", ME, jv); for (int k = 0; k < NG; k++) if (G[k].hello == 1 && (!to || G[k].id == to)) lkSend(G[k].link, o); free(o); }
         else if (ROLE == 2 && GST == 1 && to != ME) {
@@ -733,15 +765,21 @@ int lm_stmt(Node *c, Env *env, int *st) {
         free(jv); pthread_mutex_unlock(&LMU); return 1;
     }
     if (!strcmp(n, "receive")) {   /* lm.receive() as ("m"); — 올 때까지 기다림 · m = [종류, 보낸 번호, 값] */
-        rt_need_async(c);
+        rt_need_async(c); int in = ROLE;
         for (;;) {
             if (NQ) break;
+            if (!ROLE && in) {   /* 기다리는 동안 이 쪽에서 lm.leave() — 방이 닫힌 것과 같이 "end" (오류로 받는 run 이 죽으면 다음 방에서 아무것도 못 받음) */
+                pthread_mutex_unlock(&LMU);
+                Value l = v_list(1); list_push(l.u.l, v_str("end")); list_push(l.u.l, v_num(0)); list_push(l.u.l, v_num(0));
+                Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; return 1;
+            }
+            if (ROLE) in = ROLE;
             if (!ROLE) LRT(c, "방에 들어가 있지 않습니다 — lm.host · lm.join 으로 먼저 들어가십시오");
             if (ROLE == 2 && GST >= 2) LRT(c, "방이 닫혔습니다 (\"end\" 를 받은 뒤) — 다시 lm.join 하십시오");
             int r = sleepT(env, c); if (r != S_OK) { pthread_mutex_unlock(&LMU); *st = r; return 1; }
             pumpL();
         }
-        LQ e = Q[0]; memmove(Q, Q + 1, sizeof(LQ) * (NQ - 1)); NQ--;
+        LQ e = Q[0]; QB -= (long long)strlen(e.json); memmove(Q, Q + 1, sizeof(LQ) * (NQ - 1)); NQ--;
         if (ROLE == 2 && GST >= 2 && !NQ) closeAll();   /* "end" 를 꺼냈으면 방에서 나온 것 */
         pthread_mutex_unlock(&LMU);
         Value v; if (peer_jparse(e.json, &v) <= 0) v = v_str(e.json);

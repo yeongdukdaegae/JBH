@@ -34,7 +34,7 @@ extern const unsigned char *proj_bytes(const char *path, size_t *len);
 
 /* ---------- 이미지 ---------- */
 struct TLC;
-struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; SDL_Texture *lod[4]; unsigned ver; int hot; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
+struct Img { const char *path; unsigned char *px; int w, h; int loaded, failed; SDL_Texture *tex, *sil, *up; const unsigned char *src; size_t srcLen; int owned; struct TLC *tlc; SDL_Texture *lod[4]; unsigned ver; int hot, raw; };   /* tlc = 타일맵 레이어 (픽셀은 조각마다 따로 · 아래) */
 static int imgLoad(Img *im) {
     if (im->tlc) return 0;   /* 타일맵 레이어는 한 장의 픽셀이 없음 (tlDraw 가 조각으로 그림) */
     if (im->loaded) return !im->failed;
@@ -88,16 +88,15 @@ static unsigned char *fBitmap(Font *f, float sc, float fx, int cp, int *w, int *
 }
 static Font userF, defF; static int defTried; static char userKey[512];
 static int fontFromBytes(Font *f, const unsigned char *b, size_t len, int idx, int own) {
-    (void)len;
     unsigned char *d = own ? (unsigned char *)b : jb_alloc(len); if (!own) memcpy(d, b, len);
-    int off = stbtt_GetFontOffsetForIndex(d, idx);
+    stbtt_guard(d, len); int off = stbtt_GetFontOffsetForIndex(d, idx);
     if (off < 0 || !stbtt_InitFont(&f->info, d, off)) return 0;
     f->data = d; f->ok = 1; return 1;
 }
 static unsigned char *readFile(const char *p, size_t *len) {
     FILE *f = fopen(p, "rb"); if (!f) return NULL;
     fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-    unsigned char *b = jb_alloc(n + 1); *len = fread(b, 1, n, f); fclose(f); return b;
+    unsigned char *b = jb_alloc(n + 1); *len = fread(b, 1, n, f); fclose(f); stbtt_guard(b, *len); return b;
 }
 /* ttc 안에서 한글(가)을 가진 글꼴 (Noto CJK 는 KR 을 고름) */
 static int ttcPickKR(unsigned char *d) {
@@ -163,7 +162,7 @@ static void loadDefault(void) {
             if (fcKorean(fp, sizeof fp, &fi)) { size_t len; unsigned char *b = readFile(fp, &len);
                 if (b) { stbtt_fontinfo t; int off = stbtt_GetFontOffsetForIndex(b, fi);
                     if (off >= 0 && stbtt_InitFont(&t, b, off) && stbtt_FindGlyphIndex(&t, 0xAC00) && fontFromBytes(&defF, b, len, fi, 1)) return;
-                    free(b); } }
+                    stbtt_guard(b, 0); free(b); } }
         }
 #endif
         if (!cands[i]) continue;
@@ -599,7 +598,9 @@ static unsigned char *rgbBleed(const unsigned char *src, int w, int h) {
 }
 #ifndef JB_WASM
 /* 소프트웨어 깊이 버퍼: 3D 삼각형을 CPU 로 칠하려면 텍스쳐 픽셀이 필요 — SDL 텍스쳐는 GPU 에만 있으므로 올릴 때 사본을 둠 (GLManager 가 켜져 있으면 두지 않음) */
-typedef struct { SDL_Texture *t; int w, h; uint32_t *px; signed char opq; } DbMir;   /* opq = 모든 화소가 불투명한지 (0 모름 · 1 불투명 · -1 비침) */
+#define DBMIPS 10
+typedef struct { SDL_Texture *t; int w, h; uint32_t *px; signed char opq; unsigned char use, nm; unsigned upd; uint32_t *mip; } DbMir;   /* mip = 반씩 줄인 그림들 (이어 붙임 · nm 개 · 불투명한 큰 그림만 · dbMips) · upd = 바뀐 프레임 */
+static unsigned DBFR;   /* opq = 모든 화소가 불투명한지 (0 모름 · 1 불투명 · -1 비침) */
 static DbMir *DBM; static int DBMcap, DBMn;
 static int DB_ON = -1;   /* -1 = 아직 모름 · JDH_NODEPTH=1 이면 0 */
 static int dbOn(void) { if (DB_ON < 0) DB_ON = getenv("JDH_NODEPTH") ? 0 : 1; return DB_ON && !GLON; }
@@ -623,7 +624,7 @@ static int dbUpd(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) 
     if (t && px && dbOn()) {
         Uint32 f; int a, w, h;
         if (!SDL_QueryTexture(t, &f, &a, &w, &h) && f == SDL_PIXELFORMAT_ABGR8888 && w > 0 && h > 0) {
-            DbMir *m = dbSlot(t); m->opq = 0;
+            DbMir *m = dbSlot(t); m->opq = 0; free(m->mip); m->mip = NULL; m->nm = 0; m->upd = DBFR;
             if (!m->px || m->w != w || m->h != h) { free(m->px); m->px = jb_calloc((size_t)w * h * 4); m->w = w; m->h = h; }
             int x0 = rc ? rc->x : 0, y0 = rc ? rc->y : 0, rw = rc ? rc->w : w, rh = rc ? rc->h : h;
             if (x0 >= 0 && y0 >= 0 && x0 + rw <= w && y0 + rh <= h)
@@ -635,8 +636,8 @@ static int dbUpd(SDL_Texture *t, const SDL_Rect *rc, const void *px, int pitch) 
 static void dbDel(SDL_Texture *t) {
     DbMir *m = dbFind(t);
     if (m) {   /* 지운 칸 뒤의 이어진 칸을 다시 넣음 (열린 주소법) */
-        free(m->px); unsigned h = (unsigned)(m - DBM); DBM[h].t = NULL; DBM[h].px = NULL; DBMn--;
-        for (unsigned j = (h + 1) & (DBMcap - 1); DBM[j].t; j = (j + 1) & (DBMcap - 1)) { DbMir e = DBM[j]; DBM[j].t = NULL; DBM[j].px = NULL; DBMn--; DbMir *d = dbSlot(e.t); *d = e; }
+        free(m->px); free(m->mip); unsigned h = (unsigned)(m - DBM); DBM[h].t = NULL; DBM[h].px = NULL; DBM[h].mip = NULL; DBM[h].nm = 0; DBMn--;
+        for (unsigned j = (h + 1) & (DBMcap - 1); DBM[j].t; j = (j + 1) & (DBMcap - 1)) { DbMir e = DBM[j]; DBM[j].t = NULL; DBM[j].px = NULL; DBM[j].mip = NULL; DBM[j].nm = 0; DBMn--; DbMir *d = dbSlot(e.t); *d = e; }
     }
     SDL_DestroyTexture(t);
 }
@@ -649,7 +650,7 @@ static SDL_Texture *imgTex(Img *im) {
     if (!imgLoad(im)) return NULL;
     im->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, im->w, im->h);
     if (!im->tex) return NULL;
-    { unsigned char *bl = rgbBleed(im->px, im->w, im->h); SDL_UpdateTexture(im->tex, NULL, bl ? bl : im->px, im->w * 4); free(bl); }
+    { unsigned char *bl = im->raw ? NULL : rgbBleed(im->px, im->w, im->h); SDL_UpdateTexture(im->tex, NULL, bl ? bl : im->px, im->w * 4); free(bl); }
     SDL_SetTextureBlendMode(im->tex, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(im->tex, SDL_ScaleModeNearest);
     return im->tex;
@@ -880,7 +881,7 @@ float *rd_text_mask(const char *text, double px, int *W, int *H) {   /* 3D 글�
     float *om = NULL; double bw, bh; float *m = textMask(text, px, 0, 1, W, H, &om, &bw, &bh, NULL, NULL, NULL); free(om); return m;
 }
 static void textImgMake(TextImg *T, const char *text, double sz, const char *color, int outline, double s, int mono) {   /* mono: 오버레이 (링크 색 없이 한 색) */
-    const char *al = TM_AL && *TM_AL ? TM_AL : NULL; char als[34] = ""; if (al) { for (int i = 0; i < 32 && i < 33; i++) als[i] = al[i] ? al[i] : '.'; als[32] = 0; } TM_AL = NULL;
+    const char *al = TM_AL && *TM_AL ? TM_AL : NULL; char als[34] = ""; if (al) { size_t na = strlen(al); for (size_t i = 0; i < 32; i++) als[i] = i < na ? al[i] : '.'; als[32] = 0; } TM_AL = NULL;
     char *key = jb_fmt("%s\x01%.6g\x01%s\x01%d\x01%s\x01%.6g\x01%s", text, sz, color, outline, userKey, s, als);
     if (T->tex && T->key && !strcmp(T->key, key)) { free(key); return; }
     if (T->tex && T->key && !T->nlk) tcPut(T->key, T->tex, T->W, T->H, T->w, T->h), T->key = NULL;   /* 바뀌기 전 글자 그림은 버리지 않고 모아 둠 */
@@ -894,7 +895,7 @@ static void textImgMake(TextImg *T, const char *text, double sz, const char *col
     int W, H; float *om = NULL; double bw, bh;
     for (int i = 0; i < T->nlk; i++) free(T->lk[i].url); free(T->lk); T->lk = NULL; T->nlk = 0;
     unsigned *cb = NULL;
-    TM_AL = al; float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk); TM_AL = NULL;
+    TM_AL = al ? als : NULL; float *m = textMask(text, sz, outline, s, &W, &H, &om, &bw, &bh, mono ? NULL : &cb, mono ? NULL : &T->lk, &T->nlk); TM_AL = NULL;
     if (!m) return;
     int r, g, b; hexRGB(color, &r, &g, &b); int r0 = r, g0 = g, b0 = b;
     double lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255; int orr = lum > 0.55 ? 0 : 255;
@@ -989,7 +990,7 @@ static void drawPrep(Obj *o, double sc) {
     if (o->kind == OK_TEXT) {
         if (!o->text || !*o->text) return;
         RC *rc = rcOf(o); TM_AL = o->lal; textImgMake(&rc->ti, o->text, fabs(o->size), ocol(o), o->outline, sc, 0);
-        if (o->hasOv && o->ovA > 0) TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1);
+        if (o->hasOv && o->ovA > 0) { TM_AL = o->lal; textImgMake(&rc->tov, o->text, fabs(o->size), o->ovColor, o->outline, sc, 1); }
         return;
     }
     if (o->hasTex && o->tex.ref && !o->tex.ref->tlc) {
@@ -1153,6 +1154,16 @@ static void drawTexCrop(SDL_Texture *t, double cx, double cy, double w, double h
     double P[4][4] = {{X0, Y1, u0, v0}, {X1, Y1, u1, v0}, {X1, Y0, u1, v1}, {X0, Y0, u0, v1}};
     for (int i = 0; i < 4; i++) { w2s(P[i][0], P[i][1], &v[i].position.x, &v[i].position.y); v[i].tex_coord.x = (float)P[i][2]; v[i].tex_coord.y = (float)P[i][3]; }
     SDL_Color m = {255, 255, 255, a}; geomTex(t, v, 4, idx, 6, m);
+}
+/* 슬라이더: 둥근 막대 (옅게) · 채워진 몫 · 둥근 손잡이 */
+static void sldBar(double px, double py, double a, double b, double r, int hz, double rot, SDL_Color c) {   /* 막대 방향의 a ~ b · 반지름 r · 양 끝이 둥긂 — 한 번에 그려 겹친 곳이 진해지지 않음 */
+    double p[34][2]; for (int i = 0; i < 34; i++) { double t = i < 17 ? M_PI / 2 + M_PI * i / 16 : -M_PI / 2 + M_PI * (i - 17) / 16, u = (i < 17 ? a : b) + r * cos(t), v = r * sin(t), x = px + (hz ? u : -v), y = py + (hz ? v : u); if (rot) rotPt(px, py, rot, x, y, &x, &y); p[i][0] = x; p[i][1] = y; }
+    fillPoly((const double (*)[2])p, 34, c);
+}
+static void sldDraw(Obj *o, double px, double py, double sw, double sh, double rot, SDL_Color c) {
+    const Sld *s = o->sld; int hz = sw >= sh; double R = (hz ? sh : sw) / 2, L = (hz ? sw : sh) / 2 - R, t = (s->v - s->lo) / (s->hi - s->lo), k = -L + 2 * L * t, r = R * 0.36, x = px + (hz ? k : 0), y = py + (hz ? 0 : k); if (rot) rotPt(px, py, rot, x, y, &x, &y);
+    SDL_Color b = c, e = c; b.a = (Uint8)(c.a * 0.28); sldBar(px, py, -L, L, r, hz, rot, b); if (t > 0) sldBar(px, py, -L, k, r, hz, rot, c);
+    fillEllipse(x, y, R * 2, R * 2, 0, c); e.r = (Uint8)(c.r + (255 - c.r) * 0.75); e.g = (Uint8)(c.g + (255 - c.g) * 0.75); e.b = (Uint8)(c.b + (255 - c.b) * 0.75); double q = s->ptr ? 1.1 : 1.45; fillEllipse(x, y, R * q, R * q, 0, e);
 }
 static void inbDraw(Obj *o, double al, double sc) {
     InBox *b = o->inb; InGeo g; inbGeo(o, b, &g); RC *rc = rcOf(o);
@@ -1340,7 +1351,8 @@ static void drawO(Obj *o, double vx, double vy, double vw, double vh, int ui) {
             double (*p)[2] = jb_alloc(sizeof(double) * 2 * o->npts);
             for (int i = 0; i < o->npts; i++) { double x = px + o->pts[i][0] * fx, y = py + o->pts[i][1] * fy; if (rot) rotPt(px, py, rot, x, y, &x, &y); p[i][0] = x; p[i][1] = y; }
             fillPoly((const double (*)[2])p, o->npts, c); free(p);
-        } else fillRectW(px, py, sw, sh, rot, c);
+        } else if (o->sld) sldDraw(o, px, py, sw, sh, rot, c);
+        else fillRectW(px, py, sw, sh, rot, c);
     }
     if (o->tbl && o->kind == OK_RECT) tblDraw(o, px, py, sw, sh, rot, al, sc);   /* 표 */
     if (o->inb && o->kind == OK_RECT) inbDraw(o, al, sc);   /* 입력칸: 글 · 커서 */

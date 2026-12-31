@@ -84,14 +84,35 @@ int jb_max_core(void) { return 1; }
 #else
 static int PF_NT = -1, PF_n, PF_gen, PF_left, PF_T = 1, PF_CORES, PF_USE, PF_SEEN0[257]; static PForFn PF_fn; static void *PF_cx;   /* PF_USE = 쓰는 코어 수 (본 스레드 포함 · jaw.setMaxCore) · PF_T = 이번 나눔에 쓴 수 */
 static pthread_mutex_t PF_M = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t PF_C = PTHREAD_COND_INITIALIZER, PF_D = PTHREAD_COND_INITIALIZER;
+/* 나눔이 잇달아 올 때 (3D 한 장면에 수십 번) 잠들었다 깨는 값 (한 번에 0.1 ms 안팎) 이 일보다 커지지 않게, 잠들기 전에 잠깐 (0.1 ms) 다음 일을 지켜봄 — 코어가 4 개 이상일 때만 · JDH_NOSPIN=1 끔 */
+#if defined(__x86_64__) || defined(__i386__)
+#define PF_RELAX() __builtin_ia32_pause()
+#elif defined(__aarch64__)
+#define PF_RELAX() __asm__ volatile("yield")
+#else
+#define PF_RELAX() ((void)0)
+#endif
+static int PF_SPIN;
+static int pfSpin(const int *v, int x, int eq) {   /* *v == x (eq) 또는 != x 가 될 때까지 잠깐 · 되면 1 */
+    if (!PF_SPIN) return 0;
+    double t0 = 0; for (int i = 1;; i++) {
+        if ((__atomic_load_n(v, __ATOMIC_ACQUIRE) == x) == eq) return 1;
+        PF_RELAX(); if (!(i & 63)) { double t = rt_mono(); if (t0 == 0) t0 = t; else if (t - t0 > 0.1) return 0; } }
+}
+/* 일을 일꾼 수의 4 배로 잘게 나누고 먼저 끝난 쪽이 다음 조각을 가져감 — 늦은 일꾼 (다른 프로그램에 코어를 뺏김 · 그 구간만 무거움) 하나를 모두가 기다리지 않게 */
+static int PF_next, PF_parts;
+static void pfTake(PForFn fn, void *cx, int n, int P) {
+    for (;;) { int q = __atomic_fetch_add(&PF_next, 1, __ATOMIC_RELAXED); if (q >= P) return;
+        int i0 = (int)((long long)n * q / P), i1 = (int)((long long)n * (q + 1) / P); if (i1 > i0) fn(cx, i0, i1); }
+}
 static void *pfWork(void *a) {
     jb_thread_prio(-1);   /* 일꾼은 그리는 스레드보다 낮게 (코어를 다 차지해도 그리기가 밀리지 않게) */
     int k = (int)(intptr_t)a, seen = PF_SEEN0[k];   /* 나중에 만든 일꾼이 지난 일을 다시 하지 않게 (만들 때의 번호부터) */
     for (;;) {
-        pthread_mutex_lock(&PF_M); while (PF_gen == seen) pthread_cond_wait(&PF_C, &PF_M);
-        seen = PF_gen; PForFn fn = PF_fn; void *cx = PF_cx; int n = PF_n, T = PF_T; pthread_mutex_unlock(&PF_M);
-        if (k < T) { int i0 = (int)((long long)n * k / T), i1 = (int)((long long)n * (k + 1) / T); if (i1 > i0) fn(cx, i0, i1); }   /* 코어 수를 줄였으면 남는 일꾼은 쉼 */
-        pthread_mutex_lock(&PF_M); if (--PF_left == 0) pthread_cond_signal(&PF_D); pthread_mutex_unlock(&PF_M);
+        pfSpin(&PF_gen, seen, 0); pthread_mutex_lock(&PF_M); while (PF_gen == seen) pthread_cond_wait(&PF_C, &PF_M);
+        seen = PF_gen; PForFn fn = PF_fn; void *cx = PF_cx; int n = PF_n, T = PF_T, P = PF_parts; pthread_mutex_unlock(&PF_M);
+        if (k < T) pfTake(fn, cx, n, P);   /* 코어 수를 줄였으면 남는 일꾼은 쉼 */
+        pthread_mutex_lock(&PF_M); if (__atomic_sub_fetch(&PF_left, 1, __ATOMIC_RELEASE) == 0) pthread_cond_signal(&PF_D); pthread_mutex_unlock(&PF_M);
     }
     return NULL;
 }
@@ -103,7 +124,7 @@ static void pfInit(int want) {
 #else
         PF_CORES = jb_core_count();
 #endif
-        if (PF_CORES < 1) PF_CORES = 1; if (PF_CORES > 256) PF_CORES = 256;
+        if (PF_CORES < 1) PF_CORES = 1; if (PF_CORES > 256) PF_CORES = 256; PF_SPIN = PF_CORES >= 4 && !getenv("JDH_NOSPIN");
     }
     int c = want;
     if (c <= 0) { const char *e = getenv("JDH_FLU_THREADS"); c = e && *e ? atoi(e) : PF_CORES; if (c > 8) c = 8; }
@@ -126,9 +147,9 @@ static void pforT(int n, PForFn fn, void *cx, int mn) {   /* mn = 이보다 적�
     if (!PF_NT || PF_USE <= 1 || n <= mn) { fn(cx, 0, n); return; }
     if (pthread_mutex_trylock(&PF_U)) { fn(cx, 0, n); return; }
     int T = PF_USE < PF_NT + 1 ? PF_USE : PF_NT + 1;
-    pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_T = T; PF_left = PF_NT; PF_gen++; pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
-    fn(cx, 0, (int)((long long)n / T));
-    pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
+    pthread_mutex_lock(&PF_M); PF_fn = fn; PF_cx = cx; PF_n = n; PF_T = T; PF_next = 0; PF_parts = n < T * 4 ? n : T * 4; int P = PF_parts; __atomic_store_n(&PF_left, PF_NT, __ATOMIC_RELAXED); __atomic_add_fetch(&PF_gen, 1, __ATOMIC_RELEASE); pthread_cond_broadcast(&PF_C); pthread_mutex_unlock(&PF_M);
+    pfTake(fn, cx, n, P);
+    pfSpin(&PF_left, 0, 1); pthread_mutex_lock(&PF_M); while (PF_left) pthread_cond_wait(&PF_D, &PF_M); pthread_mutex_unlock(&PF_M);
     pthread_mutex_unlock(&PF_U);
 }
 #endif

@@ -71,6 +71,7 @@ static char *xfCheck(const char *exts, const char *name, const unsigned char *b,
     if (!inList) return jb_fmt("'%s' 은(는) 고를 수 있는 종류 (%s) 가 아닙니다", name, exts);
     const char *m = xfMagic(b, n);
     if (!strcasecmp(ext, "json")) { Value t; char *z = jb_alloc(n + 1); memcpy(z, b, n); z[n] = 0; int ok = json_parse(z, &t); free(z); if (ok == 1) v_free(&t); if (!ok) return jb_fmt("'%s' 은(는) 올바른 JSON 이 아닙니다", name); return NULL; }
+    { char *lie = jb_head_lie(name, b, n, n); if (lie) return lie; }   /* 이름은 그림 · 소리인데 속은 실행 파일 · 웹페이지 … */
     const char *want = xfExpect(ext);
     if (*want) { int same = !strcasecmp(m, want);
         if (!same) return *m ? jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용은 %s 파일입니다", name, ext, m) : jb_fmt("'%s' 은(는) 확장자는 %s 이지만 내용이 %s 파일이 아닙니다", name, ext, ext); }
@@ -481,14 +482,14 @@ int jaw_call(Node *c, Env *env) {
         extern int jb_alert(const char *s, double ms); static double t0; static int cnt, said, over;
         double ms = c->forExpr ? evn(c->forExpr, env) : 0; if (!(ms >= 0)) RT(c->forExpr, "알림까지의 시간은 0 이상이어야 합니다");
         if (perf_now() - t0 > 1000) { t0 = perf_now(); cnt = 0; }
-        if (++cnt > 10) { if (!over++) printf("⚠ %s:%d  알림이 1초에 10개를 넘어 나머지는 띄우지 않습니다 (되풀이 안에서 부르고 있지 않은지 보세요)\n", c->file ? c->file : "", c->line); return S_OK; }
+        if (++cnt > 10) { if (!over++) printf("⚠ %s:%d  알림이 1초에 10개를 넘어 나머지는 띄우지 않습니다 (되풀이 안에서 부르고 있지 않은지 보세요)\n", jb_efile(c->file), c->line); return S_OK; }
         char *t = evs(c->args.v[0], env); size_t k = strlen(t); if (k > 1000) { k = 1000; while (k && ((unsigned char)t[k] & 0xC0) == 0x80) k--; t[k] = 0; }
         int ok = jb_alert(t, ms); if (getenv("JDH_ALERTLOG")) printf("[alert] %.0f %d\n", ms, ok);   /* 시험용 */
-        if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서 운영체제 알림을 띄우지 못했습니다\n", c->file ? c->file : "", c->line);
+        if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서 운영체제 알림을 띄우지 못했습니다\n", jb_efile(c->file), c->line);
         free(t); return S_OK;
     }
     /* 컴퓨터 입력 제어 (comp.c) — 사람이 허락 창에서 허락한 뒤에만 */
-    if (!strcmp(n, "getInputPermit")) { extern int comp_ask(void); rt_need_async(c); gil_unlock(); int ok = comp_ask(); gil_lock(); if (!ok) printf("⚠ %s:%d  컴퓨터 입력 제어를 허락받지 못했습니다 (jaw.hasInputPermit = 0)\n", c->file ? c->file : "", c->line); return S_OK; }
+    if (!strcmp(n, "getInputPermit")) { extern int comp_ask(void); rt_need_async(c); gil_unlock(); int ok = comp_ask(); gil_lock(); if (!ok) printf("⚠ %s:%d  컴퓨터 입력 제어를 허락받지 못했습니다 (jaw.hasInputPermit = 0)\n", jb_efile(c->file), c->line); return S_OK; }
     if (!strcmp(n, "compClick") || !strcmp(n, "compHold") || !strcmp(n, "compReleaseKey")) {   /* ("a, ctrl, lmb, rmb, scroll …") — 쓴 차례대로 */
         extern int comp_permit(void), comp_key(const char *n), comp_send(int k, int down), comp_is_scroll(int k); static int said;
         char *t = evs(c->args.v[0], env); int ks[64], nk = 0; int md = !strcmp(n, "compClick") ? 0 : !strcmp(n, "compHold") ? 1 : 2;
@@ -501,7 +502,7 @@ int jaw_call(Node *c, Env *env) {
         if (!comp_permit()) RT(c, "컴퓨터 입력 제어를 허락받지 않았습니다 — 먼저 jaw.getInputPermit(); 을 부르고 jaw.hasInputPermit 이 1 인지 보십시오");
         for (int i = 0; i < nk; i++) { int ok = 1; if (md != 2 || !comp_is_scroll(ks[i])) ok = comp_send(ks[i], md != 2);
             if (md == 0 && ok && !comp_is_scroll(ks[i])) { int st = doSleep(12, env, c); comp_send(ks[i], 0); if (st != S_OK) return st; }   /* 한 번 누름: 12 ms 뒤 뗌 (너무 짧으면 못 알아채는 프로그램이 있음) */
-            if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 입력을 보내지 못했습니다\n", c->file ? c->file : "", c->line); }
+            if (!ok && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 입력을 보내지 못했습니다\n", jb_efile(c->file), c->line); }
         return S_OK;
     }
     if (!strcmp(n, "moveCs")) {   /* jaw.moveCs([x, y]) [for ms] [ease 종류]; — 커서를 화면 자리 (화소) 로 · for 동안 그 run 이 기다림 */
@@ -512,7 +513,7 @@ int jaw_call(Node *c, Env *env) {
             else if (w.k == V_NUM && w.u.n >= 0 && w.u.n <= 6 && w.u.n == (int)w.u.n) ez = w.u.n == 0 ? 0 : 10 + (int)w.u.n; else { v_free(&w); RT(c->easeExpr, "ease 는 \"linear\" · \"sin\" · \"sinleft\" · \"sinright\" 나 번호 0 ~ 6 입니다"); } v_free(&w); }
         if (!comp_permit()) RT(c, "컴퓨터 입력 제어를 허락받지 않았습니다 — 먼저 jaw.getInputPermit(); 을 부르고 jaw.hasInputPermit 이 1 인지 보십시오");
         double p[2], t0 = perf_now(); if (ms > 0 && comp_pos(p)) for (;;) { double k = (perf_now() - t0) / ms; if (k >= 1) break; double e = ez > 0 && k > 0 ? jb_ease(ez, k) : k; comp_move(p[0] + (q[0] - p[0]) * e, p[1] + (q[1] - p[1]) * e); int st = doSleep(6, env, c); if (st != S_OK) return st; }
-        if (!comp_move(q[0], q[1]) && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 커서를 옮기지 못했습니다\n", c->file ? c->file : "", c->line);
+        if (!comp_move(q[0], q[1]) && !said++) printf("⚠ %s:%d  이 컴퓨터에서는 커서를 옮기지 못했습니다\n", jb_efile(c->file), c->line);
         return S_OK;
     }
     if (!strcmp(n, "clearAlert")) { extern void jb_alert_clear(void); jb_alert_clear(); return S_OK; }   /* 예약한 알림을 모두 없앰 */
@@ -533,14 +534,14 @@ int jaw_call(Node *c, Env *env) {
         #undef CORE_ADD
         v_free(&v);
         if (autoAll) { jb_pin_thread(NULL, 0); return S_OK; }   /* 목록에 -1 → 이 run 은 자동 (다른 번호 · 잘못된 번호는 보지 않음) */
-        if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", c->file ? c->file : "", c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
+        if (bad) { printf("⚠ %s:%d  %s — PC 코어는 0 ~ %d 입니다 · %s\n", jb_efile(c->file), c->line, one ? "setCore 의 코어 번호가 PC 코어 밖입니다" : "setMultiCore 의 코어 번호 중 PC 코어 밖 (또는 숫자가 아닌) 것을 뺐습니다", nc - 1, nw ? "남은 코어에 묶습니다" : "자동 배정합니다"); fflush(stdout); }
         jb_pin_thread(want, nw); return S_OK;
     }
     if (!strcmp(n, "__runVCore")) {   /* run setVirtualCore(k){ } — 이 run 은 jaw.setCoreShare 의 k 번 몫으로 차례를 받음 (몫 밖의 번호 = 로그 + 등록 안 함) */
         double f = evn(c->args.v[0], env);
 #ifndef JB_WASM
         extern void rt_vcore_set(int); extern int rt_core_share_n(void); int nv = rt_core_share_n();
-        if (!isfinite(f) || f < 0 || f != floor(f) || (nv && f >= nv) || f >= 64) { printf("⚠ %s:%d  setVirtualCore 의 번호가 jaw.setCoreShare 의 몫 밖입니다 (0 ~ %d) · 이 run 은 등록하지 않습니다 (남는 몫)\n", c->file ? c->file : "", c->line, (nv ? nv : 64) - 1); fflush(stdout); rt_vcore_set(-1); }
+        if (!isfinite(f) || f < 0 || f != floor(f) || (nv && f >= nv) || f >= 64) { printf("⚠ %s:%d  setVirtualCore 의 번호가 jaw.setCoreShare 의 몫 밖입니다 (0 ~ %d) · 이 run 은 등록하지 않습니다 (남는 몫)\n", jb_efile(c->file), c->line, (nv ? nv : 64) - 1); fflush(stdout); rt_vcore_set(-1); }
         else rt_vcore_set((int)f);
 #else
         (void)f;
@@ -594,6 +595,11 @@ int jaw_call(Node *c, Env *env) {
         Cls *k = clsOf(id, ob); free(id); free(ob);   /* 같은 짝을 다시 후킹하면 그대로 */
         if (gfx_obj_live(k->hook)) clsStart(k);
         return S_OK;
+    }
+    if (!strcmp(n, "runLoaded")) {   /* jaw.runLoaded("이름"); — run call 이름 loadedAtStart { } */
+        char *id = evs(c->args.v[0], env); Node *d = NULL; Module *m = loaded_run(id, &d);
+        if (!m) { char sh[80]; snprintf(sh, sizeof sh, "%.70s", id); free(id); RT(c, "runLoaded: '%s' 라는 이름의 run 이 없습니다 (run call 이름 loadedAtStart { … })", sh); }
+        free(id); return loadedCall(c, m, d, env);
     }
     if (!strcmp(n, "belongToClass")) return S_OK;   /* 검사기가 run 을 클래스 부품으로 바꿔 둠 */
     if (!strcmp(n, "transmittToOther")) {   /* jaw.transmittToOther("id", "내용"); — C · 파이썬 · JS · 다른 JB 파일이 isTmed · TmCn 으로 받음 */

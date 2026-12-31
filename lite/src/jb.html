@@ -471,8 +471,11 @@ html,body{margin:0;height:100%;background:#000;color:#e9e6f5;overflow:hidden;fon
 // 내보낸 실행 파일: 게임 화면만 (디버그 로그 · 닫기 버튼 없음 — 닫으려면 창 · 탭을 닫음)
 const $=s=>document.querySelector(s);
 /*__DISUI__*/
+// project.jbs 의 hide_directory (기본 1): 오류 메시지의 프로젝트 파일 이름을 *** 로 가림
+const HIDEDIR=!Object.keys(PROJECT.files||{}).some(f=>/^[^/]+\.jbs$/.test(f)&&/^\s*hide_directory\s*=\s*0\s*(\/\/.*)?$/m.test(String(PROJECT.files[f])));
+const hideNames=t=>{if(HIDEDIR)for(const f of Object.keys(PROJECT.files||{}).sort((a,b)=>b.length-a.length))t=String(t).split(f).join('***');return t;};
 function showErr(e){   // 오류만 화면 아래에 작게
-  const m=e instanceof JBError?`✖ ${e.file?e.file+':'+e.line+'  ':''}${tr(e.message)}`:tr('✖ 내부 오류: '+(e&&e.message||e));
+  const m=e instanceof JBError?`✖ ${e.file?(HIDEDIR?'***':e.file)+':'+e.line+'  ':''}${hideNames(tr(e.message))}`:tr('✖ 내부 오류: '+(e&&e.message||e));
   const b=$('#jberr');b.textContent=m;b.hidden=false;console.error(m);
 }
 // genJson 으로 만든 파일(세이브 등)은 이 실행 파일의 저장 공간에 둠 — 내려받지 않음 · 다음에 열어도 loadJson · fileExists 가 그대로 읽음
@@ -1493,9 +1496,10 @@ function parse(toks,file,kind){
           if(kind!=='jb')throw E('run{ } 은 코드 파일(.jb) 에서만 쓸 수 있습니다');
           p++;
           {let nm=null;const callNm=()=>{if(T().t==='kw'&&T().v==='call'){if(nm)throw E('run 의 이름 (call) 은 한 번만 씁니다');p++;if(T().t!=='id')throw E('run call 뒤에는 이름이 필요합니다 (예: run call mover { … })');nm=T().v;p++;}};   // (0.10.1) run call 이름 { } — jaw.breakRun · freezeRun · reviveRun · runState
-          let cls=null,core=false;
+          let cls=null,core=false,ls=false;
           for(;;){   // 꾸밈말은 아무 순서 — call 이름 · setCore/setMultiCore/setVirtualCore (Lite 는 한 스레드라 문법만 받음) · belongClass("a", "b") (클래스 부품)
             if(T().t==='kw'&&T().v==='call'){callNm();continue;}
+            if(T().t==='id'&&T().v==='loadedAtStart'){if(ls)throw E('run 의 loadedAtStart 는 한 번만 씁니다');ls=true;p++;continue;}   // 스스로 돌지 않고 이름(); · jaw.runLoaded("이름") 으로 부름
             if(T().t==='id'&&(T().v==='setCore'||T().v==='setMultiCore'||T().v==='setVirtualCore')&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('){if(core)throw E('run 의 코어 지정은 한 번만 씁니다');core=true;p++;opx('(');expr();opx(')');continue;}
             if(T().t==='id'&&T().v==='belongClass'&&toks[p+1]&&toks[p+1].t==='op'&&toks[p+1].v==='('){
               if(cls)throw E('run 의 belongClass 는 한 번만 씁니다 — 클래스가 여럿이면 belongClass("a", "b")');
@@ -1506,6 +1510,11 @@ function parse(toks,file,kind){
               opx(')');continue;
             }
             break;
+          }
+          if(ls){
+            if(!nm)throw E('loadedAtStart 를 쓴 run 에는 부를 이름이 필요합니다 (예: run call hit loadedAtStart { … })');
+            if(cls||core)throw E('loadedAtStart 는 belongObj · belongClass · isCloned · setCore 와 함께 쓸 수 없습니다 — 부른 run 안에서 그대로 돕니다');
+            return N('func',t.line,{name:nm,params:[],retTy:null,body:block(),atStart:true});   // 매개변수 · 반환값이 없는 func 와 같음
           }
           return N('run',t.line,{body:block(),name:nm,cls});}
         case 'func':return funcDef();   // .jb 의 func = 그 파일 안에서 부름 · 귀속된 오브젝트의 메서드 (hero.iceTea())
@@ -1536,7 +1545,7 @@ const isJbsRoot=f=>/^[^/]+\.jbs$/.test(f);
 // project.jbs 형식:  첫 줄 'jbs 1',  그 다음  '키 = 값'  (name, main)  — // 주석
 function parseJbs(src,file){
   if(src.charCodeAt(0)===0xFEFF)src=src.slice(1);   // (0.10.2) BOM
-  const out={name:'',main:'',id:'',icon:''};let ver=null;   // id = 프로젝트 일련번호 (Dev. 의 Emulator 플러그인이 넣음 · 여기서는 안 씀)
+  const out={name:'',main:'',id:'',icon:'',hide_directory:''};let ver=null;   // id = 프로젝트 일련번호 (Dev. 의 Emulator 플러그인이 넣음 · 여기서는 안 씀)
   src.split('\n').forEach((raw,i)=>{
     const line=raw.replace(/(^|\s)\/\/.*$/,'').trim();if(!line)return;const ln=i+1;   // 줄 처음이나 공백 뒤의 // 만 주석 (name = My//Game 은 그대로)
     if(ver===null){
@@ -1548,7 +1557,7 @@ function parseJbs(src,file){
     }
     const m=/^([A-Za-z_]+)\s*=\s*(.*)$/.exec(line);
     if(!m)throw new JBError("'키 = 값' 형식이어야 합니다 (예: main = main.jb)",ln,file);
-    if(!Object.hasOwn(out,m[1]))throw new JBError(`알 수 없는 항목 '${m[1]}' (사용 가능: name, main, icon)`,ln,file);
+    if(!Object.hasOwn(out,m[1]))throw new JBError(`알 수 없는 항목 '${m[1]}' (사용 가능: name, main, icon, hide_directory)`,ln,file);
     out[m[1]]=m[2].trim();
   });
   if(ver===null)throw new JBError("프로젝트 파일에 'jbs 1' 줄이 필요합니다",1,file);
@@ -1830,7 +1839,7 @@ const usesDis=mod=>Object.values(mod.uses||{}).some(l=>l==='DisPlayer'||l==='obJ
 const BUILTINS={
   log:{params:['any']},print:{params:['any']},
   wait:{params:['int']},terminate:{params:[]},terminateThis:{params:[]},sendto:{params:['string']},
-  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},setFps:{params:['int']},setClass:{params:['string']},hookClass:{params:['string']},runClass:{params:['string']},belongToClass:{params:['string']},transmittToOther:{params:['string','string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
+  break:{params:[]},return:{params:[]},goTo:{params:['int']},label:{params:['string']},setup:{params:['string']},extends:{params:['string']},deBug:{params:['string']},termDebug:{params:['string']},breakRun:{params:['string']},setFps:{params:['int']},setClass:{params:['string']},hookClass:{params:['string']},runClass:{params:['string']},runLoaded:{params:['string']},belongToClass:{params:['string']},transmittToOther:{params:['string','string']},freezeRun:{params:['string']},reviveRun:{params:['string']},throw:{params:['string']},
   keyClick:{params:['string']},keyPush:{params:['string']},keyRlse:{params:['string']},   // 키를 누른 것처럼 (isKeyInput 에 보임)
   setJson:{params:['string','json']},genJson:{params:['string','string']},loadJson:{params:['string','string']},   // JSON 으로 담아 두고 · 파일로 저장 · 파일에서 compound 로
   timeSetUtc:{params:['float']},copyText:{params:['string']},setAlert:{params:['string']},clearAlert:{params:[]},getInputPermit:{params:[]},compClick:{params:['string']},compHold:{params:['string']},compReleaseKey:{params:['string']},moveCs:{params:['mat12']},pasteText:{params:[]},textInput:{params:['bit']},setInput:{params:['string']},   // 시간대 · 클립보드 · 글자 입력 (C 엔진과 같음)
@@ -1889,6 +1898,7 @@ function check(mod,prog){
       if(mod.funcs.has(s.name))throw E(`함수 '${s.name}' 이(가) 중복 정의되었습니다`,s);
       mod.funcs.set(s.name,s);
     }else if(s.k==='run')runs++;
+    if(s.k==='func'&&s.atStart)runs++;
   }
   mod.funcsDone=true;
   const pm=mod.ext?prog.tasks.get(mod.ext):null;
@@ -2016,7 +2026,7 @@ function check(mod,prog){
     return false;
   };
   const wantComp=(x,sc)=>x.k==='mat'&&(x.empty||(x.rows.length===1&&x.rows[0].some(y=>strish(y,sc))));
-  const compMark=(x,sc)=>{if(wantComp(x,sc)){x.asList=true;x.comp=true;}};
+  const compMark=(x,sc)=>{if(wantComp(x,sc)){x.asList=true;x.comp=true;}else if(x.k==='mat'&&x.rows.length===1&&!x.empty)x.dynMat=true;};   // dynMat: 실행할 때 항목이 모두 숫자면 행렬 · 아니면 compound
   // 리스트 항목: 숫자 · 문자열만 (compound 는 무엇이든). 다른 항목(any)은 실행할 때 확인
   // data.이름.… 의 이름: 선언된 data 변수 · 번호 인자: int
   const dataVar=(e,sc)=>{const i=look(e.name,sc);
@@ -2070,13 +2080,19 @@ function check(mod,prog){
         e.info=i;e.dims=i.dims;return e.ty=i.ty;
       }
       case 'mat':{
+        if(!e.asList&&!e.empty&&wantComp(e,sc)){e.asList=true;e.comp=true;}   // 글자 · 목록이 섞인 [ ] 는 어디서나 compound
         if(e.asList){   // var list call x = [1, "a", 3];
           if(e.rows.length!==1)throw E("리스트는 [a, b, c] 처럼 한 줄로 씁니다 ('|' 는 쓸 수 없음)",e);
           for(const x of e.rows[0]){if(e.comp)compMark(x,sc);itemOk(x,ex(x,sc),e.comp);}
           return e.ty=e.comp?'compound':'list';
         }
         if(e.empty)throw E('빈 행렬은 쓸 수 없습니다',e);
-        for(const row of e.rows)for(const x of row){
+        if(e.rows.length===1){   // 숫자가 아닌 항목이 하나라도 있으면 compound
+          const ts=e.rows[0].map(x=>ex(x,sc));
+          if(ts.some(t=>t!=='any'&&!isNum(t))){e.asList=true;e.comp=true;e.rows[0].forEach((x,i)=>itemOk(x,ts[i],true));return e.ty='compound';}
+          if(!ts.includes('any'))e.dynMat=false;
+          if(!e.dynMat)e.rows[0].forEach((x,i)=>isNumA(x,ts[i]));
+        }else for(const row of e.rows)for(const x of row){
           const t=ex(x,sc);
           if(!isNumA(x,t))throw E(`행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: ${tyTxt(t,x)})`,x);
         }
@@ -2364,6 +2380,7 @@ function check(mod,prog){
           return e.ty=fm.r;
         }
         if(uf){
+          if(uf.def.atStart)throw E(`run '${e.name}' (loadedAtStart) 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 값은 var public 변수로 주고받습니다`,e);
           if(!uf.def.retTy)throw E(`함수 '${e.name}' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 ${e.name}(...)' 로 만들고 returnVal(값); 으로 돌려주세요`,e);
           fnArgs(e,uf.def,sc);
           e.target={mod:uf.mod,name:e.name,def:uf.def,task:!!uf.task};if(uf.def.retTy==='matrix')e.dims=uf.def.retDims;return e.ty=uf.def.retTy;
@@ -2494,7 +2511,8 @@ function check(mod,prog){
       params=f.def.params.map(p=>p.ty);target={mod:f.mod,name:c.name,def:f.def};
     };
     if(c.lib===null){
-      const f=isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
+      let f=isLib?resolveFunc(prog,mod.name,c.name):taskFunc(mod,c.name);
+      if(!f&&!hget(BUILTINS,c.name)&&(f=loadedRun(prog,c.name)))c.cross=true;   // 다른 파일의 run … loadedAtStart
       if(f){params=f.def.params.map(p=>p.ty);target={mod:f.mod,name:c.name,def:f.def,task:!!f.task};}
       else if(hget(BUILTINS,c.name))builtin();
       else throw E(`함수 '${c.name}' 을(를) 찾을 수 없습니다`,c);
@@ -2980,6 +2998,7 @@ function check(mod,prog){
         s.ty=t;return;
       }
       case 'var':{
+        if(s.priv&&curFn&&curFn.atStart)s.priv=false;   // loadedAtStart 안의 private = 이번 한 번만 있는 보통 변수
         if(s.priv&&(isLib||runK<0||curFn))throw E(`private 변수 '${s.name}' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)`,s);
         const cur=sc[sc.length-1];
         const old=cur.get(s.name);
@@ -3121,10 +3140,14 @@ function check(mod,prog){
 }
 
 /* ---------- program builder ---------- */
+function loadedRun(prog,name){   // run call 이름 loadedAtStart { } — 프로젝트 전체에서 이름으로
+  for(const m of prog.tasks.values())for(const s of m.ast)if(s.k==='func'&&s.atStart&&s.name===name)return{mod:m.name,def:s,task:true,file:m.file};
+  return null;
+}
 function walkCalls(list,fn){
   for(const s of list){
     if(s.k==='call')fn(s);
-    else if(s.k==='run'||s.k==='loop')walkCalls(s.body,fn);
+    else if(s.k==='run'||s.k==='loop'||(s.k==='func'&&s.atStart))walkCalls(s.body,fn);
     else if(s.k==='if'){walkCalls(s.then,fn);if(s.else)walkCalls(s.else,fn);}
   }
 }
@@ -3308,12 +3331,20 @@ function buildProgram(files,mainPath){
   // 귀속 선언(BelongObj · BelongScene)이 있는 .jb 파일은 누가 부르지 않아도 모두 불러옴
   for(const f of Object.keys(files).sort()){
     if(!f.endsWith('.jb')||tasks.has(f))continue;
-    if(/\.\s*Belong(?:Obj|Scene)\s*\(|\bbelong(?:Class|ToClass)\s*\(/.test(files[f].replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,'')))loadTask(f);
+    if(/\.\s*Belong(?:Obj|Scene)\s*\(|\bbelong(?:Class|ToClass)\s*\(|\brun\b[^{]*\bloadedAtStart\b/.test(files[f].replace(/\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/g,'')))loadTask(f);
   }
   const extOf=m=>m.ext?tasks.get(m.ext):null;
   for(const m of tasks.values()){   // jaw.extends 가 돌고 도는지
     let k=0;for(let a=extOf(m);a&&k<64;a=extOf(a),k++)if(a===m)throw new JBError(`jaw.extends 가 돌고 돕니다 (부모를 따라가면 이 파일 '${m.file}' 로 돌아옴)`,m.extLine,m.file);
   }
+  {const seen=new Map();   // run call 이름 loadedAtStart — 이름은 프로젝트 전체에서 하나
+  for(const m of tasks.values())for(const s of m.ast)if(s.k==='func'&&s.atStart){
+    if((m.belongDecl||[]).some(d=>!d.scene))throw new JBError(`이 파일은 dis.BelongObj 로 귀속되어 있어 loadedAtStart 를 쓸 수 없습니다 — 귀속된 파일에서는 func 를 만들고 오브젝트id.${s.name}(); 로 부릅니다`,s.line,m.file);
+    if(hget(BUILTINS,s.name)||hget(MATH,s.name))throw new JBError(`loadedAtStart 의 이름 '${s.name}' 은(는) 이미 있는 명령어 이름입니다 — 다른 이름을 씁니다`,s.line,m.file);
+    const o=seen.get(s.name);if(o)throw new JBError(`loadedAtStart 의 이름 '${s.name}' 은(는) ${o[0]} 파일 ${o[1]}번째 줄에서 이미 썼습니다 — 어느 파일에서나 부르므로 이름이 겹치면 안 됩니다`,s.line,m.file);
+    seen.set(s.name,[m.file,s.line]);
+    const y=m.ast.find(r=>r.k==='run'&&r.name===s.name);if(y)throw new JBError(`run 이름 '${s.name}' 은(는) 이 파일 ${y.line}번째 줄에서 이미 썼습니다`,s.line,m.file);
+  }}
   recCollect([...libs,...tasks.values()]);   // (0.10.1) Type — public 변수 · 함수 표보다 먼저
   for(const m of tasks.values()){   // .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음
     m.funcs=new Map();
@@ -3900,7 +3931,20 @@ async function execProgram(prog,io,ctl){
   const own=v=>typeof v==='object'?deepCopy(v):v;   // 리스트 · compound 에 넣을 때 복사
   {const done=new Set(),ready=R=>{if(done.has(R.name))return;done.add(R.name);for(const f of R.f){if(isRec(f.ty))ready(RECS.get(f.ty));f.dv=f.def?dco(ev(f.def,null),f.ty,f.dims,dflt(f.ty,f.dims)):dflt(f.ty,f.dims);}};for(const R of RECS.values())ready(R);}   // (0.10.1) 타입 필드의 기본값 (품은 타입부터)
   // 리스트 항목 형식 확인 (쓰이는 곳이 숫자/문자열을 원할 때)
+  const rowMat=v=>typeof v==='object'&&v!==null&&!!v.d&&v.r===1;
+  // 꺼낸 항목을 받는 형식으로 — 숫자만 든 [1, 2, 3] 은 행렬 · 리스트 · compound 어느 것으로도 받음
+  const itemConv=(v,w)=>{
+    if(typeof v!=='object'||v===null||v.rec)return v;
+    if(w==='matrix'&&v.items&&v.items.length){
+      if(v.items.every(x=>typeof x==='number'))return {r:1,c:v.items.length,d:v.items.slice()};
+      const R=v.items.map(x=>typeof x!=='object'||x===null||x.rec?null:rowMat(x)?x.d:x.items&&x.items.length&&x.items.every(y=>typeof y==='number')?x.items:null);
+      return R.every(x=>x&&x.length===R[0].length)?{r:R.length,c:R[0].length,d:R.flat()}:v;}
+    if(w!=='matrix'&&rowMat(v))return w==='list'?{items:v.d.slice()}:{items:v.d.slice(),comp:true};
+    if(w==='list'&&v.items&&v.comp&&v.items.every(x=>typeof x!=='object'))return {items:v.items.slice()};
+    if(w==='compound'&&v.items&&!v.comp)return {items:v.items.slice(),comp:true};
+    return v;};
   function dynChk(v,w,n){
+    if(w==='matrix'||w==='list'||w==='compound')v=itemConv(v,w);
     if(isRec(w)){const r=recFrom(v,w);if(r===null)throw rt(`항목이 ${w} 이(가) 아닙니다 (값: ${kindTxt(v)})`,n);return r;}   // (0.10.1) 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝
     if(w==='string'){if(typeof v!=='string')throw rt(`리스트 항목이 문자열이 아닙니다 (값: ${kindTxt(v)})`,n);return v;}
     if(w==='scalar'){if(typeof v==='object')throw rt(`리스트에는 숫자나 문자열만 넣을 수 있습니다 (받은 값: ${kindTxt(v)}) — compound 를 쓰세요`,n);return v;}
@@ -6972,6 +7016,7 @@ async function execProgram(prog,io,ctl){
       case 'dpart':{const b=dataBytes(slotOf(e.info,e.name,env,e).v),[s,t]=dRange(env,e.args,b.length);return {bytes:b.slice(s,t)};}   // data.이름.getPart(시작, 끝)
       case 'mat':{
         if(e.asList){const it=e.rows[0].map(x=>own(ev(x,env)));return e.comp?{items:it,comp:true}:{items:it};}
+        if(e.dynMat){const it=e.rows[0].map(x=>own(ev(x,env)));if(it.some(v=>typeof v!=='number'))return {items:it,comp:true};return {r:1,c:it.length,d:it};}
         const m=matNew(e.dims[0],e.dims[1]);let k=0;
         for(const row of e.rows)for(const x of row)m.d[k++]=+ev(x,env);
         return m;
@@ -6979,6 +7024,7 @@ async function execProgram(prog,io,ctl){
       case 'idx':{
         if(e.j===null){   // 리스트 항목
           const L=ev(e.base,env);
+          if(e.anyBase&&!e.strKey&&rowMat(L)){const v=L.d[lix(ev(e.i,env),{items:L.d},e)];return e.chk?dynChk(v,e.chk,e):v;}   // 숫자만 든 줄 [1, 2, 3] 도 번호 하나로
           if(e.anyBase&&(typeof L!=='object'||!L.items))throw rt(`[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: ${kindTxt(L)})`,e);
           if(e.strKey){const k=String(ev(e.i,env)),p=keyOf(L,k);if(!p)throw rt(`"${k}" 이(가) 없습니다 — compound 에 ["${k}", 값] 짝이 없음`,e);return e.chk?dynChk(p.items[1],e.chk,e):p.items[1];}
           const v=L.items[lix(ev(e.i,env),L,e)];
@@ -7686,6 +7732,9 @@ async function execProgram(prog,io,ctl){
       case 'eassign':{
         if(s.isList){
           const L=ev(s.target,env);
+          if(s.anyBase&&rowMat(L)){   // 숫자만 든 줄: 그 칸이면 바로 · 글자를 넣거나 늘리면 compound 로 바꿔서
+            if(!s.strKey){const i=ev(s.i,env);if(i>=1&&i<L.c+1){const v=ev(s.expr,env);if(typeof v==='number'){L.d[Math.trunc(i)-1]=v;return;}}}
+            L.items=L.d;L.comp=true;delete L.d;delete L.r;delete L.c;}
           if(s.anyBase&&(typeof L!=='object'||!L.items))throw rt(`[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: ${kindTxt(L)})`,s);
           if(s.strKey){const k=String(ev(s.i,env)),v=own(ev(s.expr,env)),p=keyOf(L,k);if(p)p.items[1]=v;else L.items.push({items:[k,v],comp:true});return;}   // 있으면 바꾸고 없으면 덧붙임
           const i=ev(s.i,env);
@@ -7763,9 +7812,27 @@ async function execProgram(prog,io,ctl){
     }
     d.running--;
   }
+  /* run call 이름 loadedAtStart { } 부르기 — 같은 파일이면 부른 쪽의 파일 변수 위 · 다른 파일이면 그 파일의 변수 위 (가장 나중에 실행된 것 · 없으면 켜질 때 만든 것) */
+  const startEnvs=new Map(),hasStart=m=>m.ast.some(s=>s.k==='func'&&s.atStart);let startDone=false;
+  function loadedEnv(m){
+    let e=startEnvs.get(m);
+    if(!e){e=new Env(null);e.runEnvs=[];startEnvs.set(m,e);const ps=selfNow;selfNow=null;try{modVars(m,e);}finally{selfNow=ps;}}
+    return e;
+  }
+  function loadedCall(c,m,def,env){
+    let own=false;for(let a=prog.tasks.get(c.file),k=0;a&&k<64;a=a.ext?prog.tasks.get(a.ext):null,k++)if(a===m)own=true;
+    const dc=dcOf(env);if(dc.n>=200)throw rt('run 부르기가 너무 깊습니다 (무한 재귀?)',c);
+    const fenv=new Env(own?envRoot(env):loadedEnv(m));fenv.dc=dc;fenv.tk=env.tk;dc.n++;
+    const bad=e=>{if(e instanceof JBRet)return;if(e instanceof JBGoto)throw new JBError(e.message,e.line,e.file);throw e;};
+    let r;try{r=seq(def.body,0,fenv);}catch(e){dc.n--;return bad(e);}
+    if(r===RETS){RETS.v=undefined;dc.n--;return;}
+    if(r)return r.then(undefined,bad).finally(()=>{dc.n--;});
+    dc.n--;
+  }
   function runTask(path){
+    if(!startDone){startDone=true;for(const x of prog.tasks.values())if(x.file!==path&&hasStart(x))loadedEnv(x);}   // loadedAtStart 가 있는 파일의 변수를 켜질 때 준비
     const m=prog.tasks.get(path),env=new Env(null);env.runEnvs=[];
-    modVars(m,env);
+    modVars(m,env);if(hasStart(m))startEnvs.set(m,env);
     const fail=e=>{if(!halted)halted=e;throw e;};
     const ps=[];
     for(const r of m.ast){
@@ -8120,6 +8187,11 @@ async function execProgram(prog,io,ctl){
           const v=Number(ev(c.args[0],env));
           if(!(v>=1&&v<=1000))throw rt(`초당 프레임은 1 ~ 1000 입니다 (받은 값: ${v})`,c.args[0]);
           JFPS=Math.round(v);return;
+        }
+        case 'runLoaded':{   // run call 이름 loadedAtStart { }
+          const id=String(ev(c.args[0],env)),f=loadedRun(prog,id);
+          if(!f)throw rt(`runLoaded: '${id.slice(0,70)}' 라는 이름의 run 이 없습니다 (run call 이름 loadedAtStart { … })`,c);
+          return loadedCall(c,prog.tasks.get(f.file),f.def,env);
         }
         case 'setClass':case 'hookClass':case 'runClass':{   // 클래스 (실행자)
           const id=String(ev(c.args[0],env)),nm=c.name;
@@ -8889,6 +8961,7 @@ async function execProgram(prog,io,ctl){
       }
     }
     if(t.mod==='@meth')return methCall(c,env,false);
+    if(c.cross)return loadedCall(c,prog.tasks.get(t.mod.slice(1)),t.def,env);
     const f=t.task?{def:t.def,env:envRoot(env)}:fns.get(t.mod+'.'+t.name);   // .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서
     const dc=dcOf(env);
     if(dc.n>=200)throw rt('함수 호출이 너무 깊습니다 (무한 재귀?)',c);
@@ -12991,12 +13064,13 @@ function acCanonLib(id){   // (0.9.10) 대소문자만 틀린 기본 라이브�
 }
 function acSymsOf(raw){
   const t=acStrip(raw);
-  const o={uses:[],vars:[],funcs:[],types:[],lib:null,parent:null};
+  const o={uses:[],vars:[],funcs:[],runs:[],types:[],lib:null,parent:null};
   for(const m of t.matchAll(new RegExp(`\\bType\\s+(${AC_ID})\\s*\\{`,'gu')))o.types.push(m[1]);   // (0.10.1) 사용자 정의 타입 — 프로젝트 전체
   for(const m of t.matchAll(new RegExp(`\\b[Uu]se\\s+(${AC_ID})\\s+call\\s+(${AC_ID})`,'gu')))o.uses.push({lib:acCanonLib(m[1]),alias:m[2]});
   for(const m of t.matchAll(new RegExp(`\\bvar\\s+(public\\s+)?(int|float|string|bit|list|compound|matrix\\s*\\[[^\\]]*\\]|\\p{Lu}[\\p{L}\\p{N}_]*)\\s+call\\s+(${AC_ID})`,'gu')))o.vars.push({name:m[3],ty:m[2],pub:!!m[1]});
   for(const m of t.matchAll(new RegExp(`\\bfunc\\s+(?:(int|float|string|bit)\\s+)?(${AC_ID})\\s*\\(([^)]*)\\)`,'gu')))
     o.funcs.push({name:m[2],ret:m[1]||null,params:m[3].split(',').map(x=>x.trim()).filter(Boolean).map(x=>{const [ty,n]=x.split(/\s+/);return{ty,name:n||''};})});
+  for(const m of t.matchAll(/\brun\b([^{};]*)\{/g))if(/\bloadedAtStart\b/.test(m[1])){const n=new RegExp(`\\bcall\\s+(${AC_ID})`,'u').exec(m[1]);if(n)o.runs.push(n[1]);}   // run call 이름 loadedAtStart — 어느 파일에서나 이름();
   const h=new RegExp(`\\bLib\\s+id\\s+(${AC_ID})(?:\\s+parent\\s+(${AC_ID}))?`,'u').exec(t);
   if(h){o.lib=h[1];o.parent=h[2]||null;}
   return o;
@@ -13269,6 +13343,7 @@ function acVars(me,ext,idx){
   const out=[];
   for(const x of me.vars)out.push(AC_I(x.name,x.pub?'pub':'var',(x.pub?'public ':'')+x.ty,x.name,x.pub?'프로젝트 전체 공유 변수':''));
   for(const f of me.funcs)for(const p of f.params)if(p.name)out.push(AC_I(p.name,'param',p.ty,p.name,`${f.name}() 의 매개변수`));
+  for(const f of Object.keys(files))if(/\.jb$/.test(f))for(const n of acSyms(f).runs)out.push(AC_I(n,'func','()',n+'();','run … loadedAtStart · '+f));
   for(const f of Object.keys(files))if(f!==active)for(const x of acSyms(f).vars)if(x.pub)out.push(AC_I(x.name,'pub','public '+x.ty,x.name,'공유 변수 · '+f+' 에서 선언'));
   if(ext==='jbl'&&me.parent)for(const L of acChain(me.parent,idx))for(const x of L.sy.vars)if(!x.pub)out.push(AC_I(x.name,'var',x.ty,x.name,`부모 라이브러리 ${L.id} 의 변수`));
   return out;
@@ -13383,8 +13458,8 @@ function acCompute(){
   if(m&&/\s$/.test(head)){
     if(/\bcall\s+$/.test(head))return null;
     const has=k=>new RegExp('\\b'+k+'\\b').test(m[1].replace(/\([^)]*\)/g,' '));
-    return R([['belongClass','("id", …)','belongClass("${1}") ','클래스의 부품 run — jaw.runClass · hookClass 로 돎'],['call','이름','call ','run 에 이름을 붙임'],['setCore','(n)','setCore(${1}) ','n 번 코어에서 실행 (Lite 는 문법만)'],['setMultiCore','([a, b])','setMultiCore([${1}]) ','고른 코어들에서 실행 (Lite 는 문법만)'],['setVirtualCore','(k)','setVirtualCore(${1}) ','가상 코어 k 에 등록 (Lite 는 문법만)']]
-      .filter(([k])=>!has(k)&&!(k==='setCore'&&has('setMultiCore'))&&!(k==='setMultiCore'&&has('setCore'))).map(([k,d,i,t])=>AC_I(k,'keyword',d,i,t)),true);
+    return R([['belongClass','("id", …)','belongClass("${1}") ','클래스의 부품 run — jaw.runClass · hookClass 로 돎'],['call','이름','call ','run 에 이름을 붙임'],['loadedAtStart','','loadedAtStart ','켜질 때 불러와 둠 — 이름(); · jaw.runLoaded("이름"); 으로 부름'],['setCore','(n)','setCore(${1}) ','n 번 코어에서 실행 (Lite 는 문법만)'],['setMultiCore','([a, b])','setMultiCore([${1}]) ','고른 코어들에서 실행 (Lite 는 문법만)'],['setVirtualCore','(k)','setVirtualCore(${1}) ','가상 코어 k 에 등록 (Lite 는 문법만)']]
+      .filter(([k])=>!has(k)&&!(k==='setCore'&&has('setMultiCore'))&&!(k==='setMultiCore'&&has('setCore'))&&!(k==='loadedAtStart'&&/\b(?:belongClass|set(?:Multi|Virtual)?Core)\b/.test(m[1]))&&!(has('loadedAtStart')&&k!=='call')).map(([k,d,i,t])=>AC_I(k,'keyword',d,i,t)),true);
   }}
   // var …
   if(/\bvar\s+$/.test(head))return R([AC_I('public','keyword','프로젝트 전체 공유','public ','',{retrigger:true}),...acTypes(true)],true);

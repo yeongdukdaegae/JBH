@@ -302,7 +302,8 @@ static void json_rec(SB *b, Value v) {
 }
 char *json_of(Value v) { SB b = {0}; sb_put(&b, ""); json_rec(&b, v); return b.s; }
 
-typedef struct { const char *p; int obj; } JP;
+#define JSON_DEEP 512   /* [ 를 겹칠 수 있는 깊이 — 네트워크로 온 끝없는 [[[[ 에 스택이 넘치지 않게 */
+typedef struct { const char *p; int obj, deep; } JP;
 static void jws(JP *j) { while (*j->p == ' ' || *j->p == '\t' || *j->p == '\n' || *j->p == '\r') j->p++; }
 static int jval(JP *j, Value *out);
 static int u8put(char *o, unsigned c) {
@@ -346,8 +347,9 @@ static int jval(JP *j, Value *out) {
     jws(j);
     char c = *j->p;
     if (c == '[') {
+        if (++j->deep > JSON_DEEP) return 0;
         j->p++; Value l = v_list(1); jws(j);
-        if (*j->p == ']') { j->p++; *out = l; return 1; }
+        if (*j->p == ']') { j->p++; j->deep--; *out = l; return 1; }
         for (;;) {
             Value x; if (!jval(j, &x)) { v_free(&l); return 0; }
             list_push(l.u.l, x); jws(j);
@@ -355,7 +357,7 @@ static int jval(JP *j, Value *out) {
             if (*j->p == ']') { j->p++; break; }
             v_free(&l); return 0;
         }
-        *out = l; return 1;
+        j->deep--; *out = l; return 1;
     }
     if (c == '{') { j->obj = 1; return 0; }
     if (c == '"') { char *s; if (!jstr(j, &s)) return 0; *out = v_strown(s); return 1; }
@@ -366,7 +368,7 @@ static int jval(JP *j, Value *out) {
     return 0;
 }
 int json_parse(const char *s, Value *out) {
-    JP j = {s, 0};
+    JP j = {s, 0, 0};
     if (!jval(&j, out)) return j.obj ? -1 : 0;
     jws(&j);
     if (*j.p) { v_free(out); return 0; }

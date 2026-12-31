@@ -36,6 +36,13 @@
 //                                   透明物体的透明度 (oje.setObjAlpha) = 雾化程度: 越低越清晰 · 越高越模糊发雾 (透镜例: 12 = 清晰 · 70 = 略模糊)
 //   opx.setBloom(true);            泛光 — 明亮处向四周晕开发光 (GPU 绘制 · EXE · HTML · 默认 0)
 //   opx.setGodRay(1);              光束 — 从窗户 · 树间射入的阳光在空气中可见 (0 = 关 · 1 = 普通 · 越大越浓) · 跟随太阳阴影, 因此会一并打开 opx.setShadow · GPU 绘制 · EXE · HTML
+//   opx.setLaser("id", [x, y, z], [dx, dy, dz], 强度, "#颜色", 粗细);   雾中的激光 (3D) — 方向处填写对象 "id" 时会一直瞄准该物体 · 用同一 id 再次调用即替换 · 最多 16 条 · 强度 1 = 普通 · 粗细 = 可见直径
+//                                  · 在写实透明物体 (setRealTransp) 中按折射率 (setObjRefract) 弯折并反射 · 每种颜色弯折不同, 白光会分成彩虹 · 金属会反射 · 遇到其他物体 · 地形则停止
+//                                  · GPU 绘制 (glm.setGL) · HTML = 连同光束周围的柔和光晕 · 光晕是在雾中多次散射的光，不会漏到墙 · 地形后面 (紧挨光束处除外) · 默认绘制 = 仅光束 · 在 DisPlayer (2D) 中不起作用 · 示例 examples/laser
+//                                  · 最后再写 [水平, 垂直] 角度 (0 ~ 120) 就是宽光: opx.setLaser(…, 粗细, [40, 0]); = 水平扇形 · [0, 40] = 垂直扇形 · [30, 30] = 手电筒般的圆锥 · 穿过玻璃球会聚拢再散开 · 宽光不会分成彩虹
+//   opx.offLaser("id");            删除激光
+//   opx.setAirFog(1, "#ffffff");   显示激光的空气的朦胧程度和颜色 (0 = 清澈, 只显示照到的点 · 默认 0.4 · 0 ~ 10)
+//   opx.setWaterRay(1);            水下光柱 — 摄像机在 tra.setSea · 湖水中时，被波浪聚拢的阳光显示为光柱 (0 = 关 · 1 = 普通 · 0 ~ 10) · 跟随 oje.setLight 方向 · 波浪用 tra.setWave · GPU 绘制 · HTML
 //   opx.setAO(true);               环境光遮蔽 — 角落 · 缝隙 · 接触处变暗 (屏幕空间 AO · GPU 绘制 EXE · 默认 0)
 //   opx.setShadow(true);           太阳阴影 — 沿 oje.setLight 方向 (光来自的一侧) 的阴影贴图投下物体 · 树 · 地形的影子 (GPU 绘制 EXE · HTML · 默认 0 · 画面前方约 90 m · 近处用更细的贴图)
 //   opx.setShadowLevel(3);          太阳阴影质量 — 1 近处 · 远处两张 (默认) · 2 按距离分三张 (约 360 m) · 3 再加扩散 (接触处清晰、遮挡物越远边缘越柔和 · 也用于下面的灯光阴影) · opx.setShadow(true) 时可见 · GPU 绘制 EXE · HTML

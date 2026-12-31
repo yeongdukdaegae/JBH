@@ -172,6 +172,9 @@ void gfx_fog_step(int dim, double dt);   /* 안개 뿜기 · 움직이기 (그�
 double gfx_fog_inside(const double *eye, float *rgb);   /* 카메라가 안개 덩어리 안 → 덮는 진하기 0~1 (색 rgb 0~255) */
 void gfx_ptc_collide(int dim, double dt);   /* setParticle 의 interferedWithCollider: 이 차원의 입자를 콜라이더 (3D = jook 몸 · 지형 · 2D = colliders) 밖으로 밀고 튕김 */
 extern OpxSpark SPKS[SPARK_MAX]; extern int nSPKS;
+typedef struct { char id[64], aim[64]; double p[3], d[3], c[3], s, w, sp[2]; } OpxLaser;   /* opx.setLaser — w = 가우스 굵기 */
+#define LASER_MAX 16
+extern OpxLaser LZR[LASER_MAX]; extern int nLZR; extern double OPX_AIR, OPX_AIRC[3], OPX_WRAY;   /* WRAY = opx.setWaterRay */
 extern OpxSpark SPK2[SPARK_MAX]; extern int nSPK2; extern OpxL OPX2[OPX_MAX]; extern int nOPX2; int *opx2f(int sc); void rd_afi_set(struct Obj *o, double str, double sec, int gap); int gfx_shown(struct Obj *o); void rd_afi_get(const struct Obj *o, double *v); int opx2scn(void);   /* 2D 는 장면마다 따로 (.sc) · opx2f = 그 장면의 [블룸, 전체 섞기] */
 #define OGLOW_MAX 64
 extern char OGLOW_ID[OGLOW_MAX][64]; extern double OGLOW_S[OGLOW_MAX]; extern int nOGLOW;   /* opx.setObjGlow — 겉면이 빛나고 둘레를 비추는 오브젝트 (세기 = opx.setLight 와 같은 식) */
@@ -231,6 +234,9 @@ typedef struct Tbl { int gx, gy; double *rx; int nrx; double line; int hx, hy; c
 void rd_tbl_free(Tbl *t);
 typedef struct InBox { char *t, *comp, *ph; int cur, anc, mode, max, done, ord; double size, sx, sy; int outline, hasCol; char tcol[8]; double blink; struct Obj *o; } InBox;   /* mode 0 text · 1 number · 2 password · 3 multi · size 0 = 칸 높이에 맞춤 */
 typedef struct VidO { struct Vid *v; const char *path; double st, en, vol, w0, h0; int mode, pause, autoSz, isNew, worn; unsigned ver; void *tex; struct Obj *o; } VidO;   /* mode 0 hold · 1 off · 2 loop */
+typedef struct Sld { double lo, hi, v, step; int ptr, done; struct Obj *o; } Sld;   /* Canvas 슬라이더 — ptr = 끌고 있는 손가락 번호 + 1 (0 = 놓음) */
+int gfx_sld_held(void);
+void gfx_sld_ptr(int ph, int id, double x, double y);   /* 0 누름 · 1 끎 · 2 뗌 */
 Value gfx_inb_query(Node *e, Env *env);    /* can.input.id.text · done */
 InBox *gfx_inb_focus(void);                 /* 지금 고른 칸 (없으면 NULL) */
 int gfx_inb_key(int key, int ctl, int shift); /* 고른 칸에 키 (INK_*) — 받았으면 1 */
@@ -430,6 +436,7 @@ typedef struct Obj {
     int spk;
     Inst **insts; int ninsts;
     long colN; const char *colWith;
+    int pln; unsigned crest; uint64_t csig;   /* 2D 물리: 서 있는 콜라이더로 모아 둠 · 이 차례까지는 따로 둠 · 모을 때의 자리와 크기 */
     struct Hits *hits;         /* 닿은 상대 · 접점 목록 (collidedObjId · collidedPointX/Y/Z · 처음 닿을 때 한 번 잡음) */
     int dead;                  /* 지워졌거나 같은 id 로 다시 만들어짐 */
     void *rc;                  /* 그리기 캐시 (render.c) */
@@ -440,6 +447,7 @@ typedef struct Obj {
     struct Gas *gas;           /* SteamFunk: 이 오브젝트가 기체 (2D = OK_NONE 오브젝트를 render.c 가 텍스쳐로 · 3D = 빈 모델을 층으로) */
     struct VidO *vid;          /* 동영상 (can.setVideoPlayer) — 이 사각형에 장면을 그림 */
     struct InBox *inb;         /* Canvas 입력칸 (can.setInputBox) — 이 사각형이 글자를 받음 */
+    struct Sld *sld;           /* Canvas 슬라이더 (can.setSlider) — 이 사각형이 막대 */
     struct Tbl *tbl;           /* 표 (dis.setGraph) — 이 사각형을 칸으로 나눔 */
     struct Soft *soft;         /* wakppuBall: 말랑함 (머티리얼 다섯째 칸) — 3D 는 모델 오브젝트에만 */
     const char *srcFile; int srcLine;   /* 만든 줄 (Emulator 「코드 열기」) */
@@ -500,6 +508,7 @@ int in_clicks(Click **out);
 typedef struct { long s; int id; char k; double x, y, t; } PtrEv;
 int in_ptrlog(PtrEv **out);
 int in_pointers(double (**xy)[3]);          /* [id, x, y] */
+int rd_locked(void); void rd_lock_mouse(int on); double in_move(int k);   /* can.lockMouse · MouseLocked · MoveX (0) · MoveY (1) */
 double in_wheel(void);                       /* can.Wheel */
 int in_touch(int i, double *x, double *y);   /* i < 0 = 손가락 수 · 아니면 i 번째 (0 부터) 위치 */
 
@@ -509,6 +518,8 @@ void au_init(void);
 int au_load(const char *path);              /* 미리 디코드 시작 · 실패하면 0 */
 Spk *au_speaker(const char *id);
 void au_play(Spk *k, const char *path, double ms, int loops, int hasPart, double a, double e, int intro);
+void au_inst(int id, const char *path, double hz); int au_inst_has(int id);   /* moz.setAsVInst */
+void au_note(Spk *k, double hz, int style, double sec, double sg); double au_note_hz(double n, int oct);   /* mozzarella (audio/synth.c) */
 void au_break(Spk *k, int noFade);
 void au_set_vol(Spk *k, int v);
 void au_set_fade(Spk *k, int in, int ms);

@@ -108,7 +108,8 @@ static void otStep(void) {   /* orbitTarget for ms — 보는 곳만 부드럽�
 static void ojeDrag(void) {
     static int held, pin, wOn; static double lx, ly, pd, lw;
     otStep();
-    if (!CAM3.drag || !rd_is_open()) { held = 0; pin = 0; wOn = 0; return; }
+    if (!CAM3.drag || !rd_is_open() || gfx_sld_held()) {   /* 슬라이더를 끄는 동안에는 돌지 않음 */
+        held = 0; pin = 0; wOn = 0; return; }
     if (CAM3.drag == 2) {   /* 휠 · 두 손가락 오므리기 = 거리 (휠 값은 누적 → 지난 프레임과의 차) */
         double wn = in_wheel(), w = wOn ? wn - lw : 0; lw = wn; wOn = 1; if (w != 0) { if (!CAM3.orbit) { camFromEye(); CAM3.orbit = 1; } CAM3.dist *= pow(0.9, w); if (CAM3.dist < 1e-3) CAM3.dist = 1e-3; olClamp(&CAM3); camOrbitApply(); redraw(); }
         double ax, ay, bx, by;
@@ -179,6 +180,7 @@ static void yunStep(void) {
 }
 /* optix — 빛 (obJector · DisPlayer 하위 · Use optix call opx;) · 옛 oje.setLight / setObjLight 는 그대로 (레거시) */
 OpxSpark SPKS[SPARK_MAX]; int nSPKS;
+OpxLaser LZR[LASER_MAX]; int nLZR; double OPX_AIR = 0.4, OPX_AIRC[3] = {1, 1, 1}, OPX_WRAY;
 Ptc PTCL[PTC_MAX]; int nPTCL;
 VLine VLN[VLN_MAX]; int nVLN;
 int gfx_vline_end(const VLine *L, int k, double *p) { Obj *o = obj_get(k ? L->b : L->a); if (!o) return 0; p[0] = o->pos[0]; p[1] = o->pos[1]; p[2] = o->m3 ? o->m3->z : 0; return 1; }
@@ -289,6 +291,25 @@ static int opxCall(Node *c, Env *env, const char *n) {
         if (nSPKS >= SPARK_MAX) { memmove(SPKS, SPKS + 1, sizeof(OpxSpark) * (SPARK_MAX - 1)); nSPKS--; }   /* 가득하면 가장 오래된 것을 뺌 */
         SPKS[nSPKS++] = S; redraw(); return S_OK;
     }
+    if (IS("setLaser")) {   /* opx.setLaser("id", [x, y, z], [dx, dy, dz] 또는 "오브젝트 id", 세기, "#색", 굵기) — 같은 id = 바꿈 */
+        Node **A = c->args.v; char *id = strArg(A[0], env); if (!*id) RT(A[0], "레이저의 이름이 비어 있습니다"); OpxLaser Z; memset(&Z, 0, sizeof Z); snprintf(Z.id, sizeof Z.id, "%s", id); free(id); mat13(A[1], env, Z.p);
+        Value v = ev(A[2], env);
+        if (v.k == V_STR) { Obj *t = objOf(v.u.s, A[2]); (void)t; snprintf(Z.aim, sizeof Z.aim, "%s", v.u.s); }
+        else if (v.k == V_MAT && v.u.m->r == 1 && v.u.m->c == 3) { memcpy(Z.d, v.u.m->d, sizeof Z.d); double l = sqrt(Z.d[0] * Z.d[0] + Z.d[1] * Z.d[1] + Z.d[2] * Z.d[2]); if (!(l > 1e-9)) { v_free(&v); RT(A[2], "방향 [dx, dy, dz] 가 0 입니다"); } for (int q = 0; q < 3; q++) Z.d[q] /= l; }
+        else { char *k = kind_txt(v); RT(A[2], "방향에는 [dx, dy, dz] 나 겨눌 오브젝트 id (문자열) 를 넣습니다 (받은 값: %s)", k); }
+        v_free(&v);
+        Z.s = numArg(A[3], env); if (!(Z.s > 0 && Z.s <= 100)) RT(A[3], "레이저의 세기는 0 보다 크고 100 이하입니다 (1 = 보통 · 받은 값: %g)", Z.s);
+        char cc[8]; colorArg(A[4], env, cc); hexRgb(cc, Z.c); for (int q = 0; q < 3; q++) Z.c[q] /= 255;
+        double w = numArg(A[5], env); if (!(w > 0 && w <= 10)) RT(A[5], "레이저의 굵기는 0 보다 크고 10 이하입니다 (받은 값: %g)", w); Z.w = w / 4;   /* 보이는 지름 ≈ 가우스 굵기의 4 배 */
+        if (c->args.n > 6) { mat12(A[6], env, Z.sp); if (!(Z.sp[0] >= 0 && Z.sp[0] <= 120 && Z.sp[1] >= 0 && Z.sp[1] <= 120)) RT(A[6], "퍼지는 각도 [가로, 세로] 는 0 ~ 120 도입니다 (받은 값: [%g, %g])", Z.sp[0], Z.sp[1]); }   /* [30, 0] = 부채꼴 · [30, 30] = 원뿔 */
+        int k = 0; while (k < nLZR && strcmp(LZR[k].id, Z.id)) k++; if (k == LASER_MAX) RT(c, "레이저는 %d 개까지입니다 (opx.offLaser 로 지울 수 있음)", LASER_MAX);
+        LZR[k] = Z; if (k == nLZR) nLZR++; redraw(); return S_OK;
+    }
+    if (IS("offLaser")) { char *id = strArg(c->args.v[0], env); int k = 0; while (k < nLZR && strcmp(LZR[k].id, id)) k++; if (k == nLZR) RT(c->args.v[0], "레이저 '%s' 이(가) 없습니다", id); free(id); nLZR--; memmove(LZR + k, LZR + k + 1, sizeof(OpxLaser) * (size_t)(nLZR - k)); redraw(); return S_OK; }
+    if (IS("setAirFog")) {   /* opx.setAirFog(진하기, "#색") — 레이저가 보이는 공기의 뿌연 정도 */
+        double k = numArg(c->args.v[0], env); if (!(k >= 0 && k <= 10)) RT(c->args.v[0], "공기 안개의 진하기는 0 ~ 10 입니다 (0 = 맑음 · 받은 값: %g)", k);
+        char cc[8]; colorArg(c->args.v[1], env, cc); double q[3]; hexRgb(cc, q); OPX_AIR = k; for (int j = 0; j < 3; j++) OPX_AIRC[j] = q[j] / 255; redraw(); return S_OK;
+    }
     if (IS("setObjGlow")) {   /* opx.setObjGlow("id", 세기, bit) — 오브젝트 겉면이 제 색으로 빛나고 (발광) 그 자리에서 둘레를 비춤 (opx.setLight 와 같은 세기 식 · 닿는 거리 24 √세기) · false = 끔 */
         Obj *o = objOf(idArg(c, 0, env), c); if (!o) return S_OK; if (o->kind == OK_F3D && o->m3) o = objOf(o->m3->owner, c);
         if (o->kind != OK_M3D || !o->m3) RT(c, "optix: '%s' 은(는) 3D 오브젝트가 아닙니다", o->id);
@@ -375,6 +396,7 @@ static int opxCall(Node *c, Env *env, const char *n) {
         int k = (int)numArg(c->args.v[0], env); if (k < 0 || k > 3) RT(c->args.v[0], "품질은 0 ~ 3 입니다 (받은 값: %d)", k);
         OPX_HDR = k >= 1; OPX_TONE = k >= 3 ? 2 : k >= 1 ? 1 : 0; OPX_PX = OPX_SHADOW = OPX_AO = k >= 2; OPX_BLOOM = k >= 3; if (OPX_ENV != 2 && (k >= 2) != (OPX_ENV == 1)) rd_env_map(k >= 2 ? (const unsigned char *)"" : NULL, 0); OPX_VER++; rd_mat_changed(); redraw(); return S_OK;
     }
+    if (IS("setWaterRay")) { double k = numArg(c->args.v[0], env); if (!(k >= 0 && k <= 10)) RT(c->args.v[0], "물속 빛기둥의 세기는 0 ~ 10 입니다 (0 = 끔 · 받은 값: %g)", k); OPX_WRAY = k; redraw(); return S_OK; }   /* 바다 · 호수 속에서 보이는 햇빛 (GL · HTML) */
     if (IS("setGodRay")) { double k = numArg(c->args.v[0], env); if (!(k >= 0)) RT(c->args.v[0], "빛줄기의 세기는 0 보다 크거나 같아야 합니다 (받은 값: %g)", k); OPX_GOD = k; if (k > 0) OPX_SHADOW = 1; redraw(); return S_OK; }   /* opx.setGodRay(float) — 해 그림자 지도를 따라 비치는 빛줄기 (그림자를 함께 켬) */
     if (IS("setAO")) { OPX_AO = numArg(c->args.v[0], env) != 0; redraw(); return S_OK; }   /* opx.setAO(bit) — 구석 · 틈 · 맞닿은 곳이 어두워짐 (화면 공간 둘레 가림) */
     if (IS("setShadow")) { OPX_SHADOW = numArg(c->args.v[0], env) != 0; OPX_VER++; redraw(); return S_OK; }   /* opx.setShadow(bit) — 해 (빛 방향) 그림자 지도 */

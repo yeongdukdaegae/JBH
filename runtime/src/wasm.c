@@ -33,7 +33,7 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
     if (PY_TRY) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; jbw_throw(4); }   /* 파이썬 jb.call 안 (run.c · jbw.mjs 가 잡음) */
     if (co_has_catch()) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; jbw_throw(1); }
     fflush(stdout);
-    char msg[4096]; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);
+    char msg[4096]; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap); jb_hide_names(msg, sizeof msg); file = jb_efile(file);
     if (file && *file) fprintf(stderr, "✖ %s:%d  %s\n", file, line, msg);
     else fprintf(stderr, "✖ %s\n", msg);
     fflush(stderr);

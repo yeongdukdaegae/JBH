@@ -17,6 +17,7 @@
 //                                · name = the file name without its extension (assets/sounds/choose.mp3 → "choose")
 //                                · clashing names are an error (name those with importFile) · "" = the whole project · the path is a quoted constant
 //   mag.importFile("path") save as ("id");
+//                                · a file whose content does not match its name (e.g. a program renamed to .png) is reported as an error and not opened
 //                                gives the path a short name (id) — nothing is copied or stored; from then on the id means that path
 //                                · the name is shared by the whole program (every file) · the same id again points it at another path
 //                                · the path is a quoted constant (from the project root; ./ ../ from the current file)

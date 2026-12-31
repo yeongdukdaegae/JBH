@@ -749,6 +749,7 @@ static Model3 *m3_load_ply(const char *path, char *err, int en) {
 Model3 *m3_load(const char *path, char *err, int en) {
     const char *x = strrchr(path, '.'); char e[8] = "";
     if (x) for (int i = 0; i < 7 && x[1 + i]; i++) { e[i] = (char)tolower((unsigned char)x[1 + i]); e[i + 1] = 0; }
+    { extern char *proj_lie(const char *); char *lie = proj_lie(path); if (lie) { snprintf(err, en, "%s", lie); free(lie); return NULL; } }
     if (!strcmp(e, "gltf") || !strcmp(e, "glb")) return m3_load_gltf(path, err, en);
     if (!strcmp(e, "stl")) return m3_load_stl(path, err, en);
     if (!strcmp(e, "ply")) return m3_load_ply(path, err, en);

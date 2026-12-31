@@ -545,13 +545,16 @@ static char *jstr(void) {
     size_t cap = 64, n = 0; char *s = jb_alloc(cap);
     while (*jp && *jp != '"') {
         if (n + 8 > cap) { cap *= 2; s = jb_realloc(s, cap); }
-        if (*jp == '\\') { jp++; char e = *jp++; if (e == 'n') s[n++] = '\n'; else if (e == 't') s[n++] = '\t'; else if (e == 'u') { jp += 4; s[n++] = '?'; } else s[n++] = e; }
+        if (*jp == '\\') { jp++; if (!*jp) break; char e = *jp++; if (e == 'n') s[n++] = '\n'; else if (e == 't') s[n++] = '\t'; else if (e == 'u') { for (int k = 0; k < 4 && *jp && *jp != '"'; k++) jp++; s[n++] = '?'; } else s[n++] = e; }
         else s[n++] = *jp++;
     }
     if (*jp == '"') jp++;
     s[n] = 0; return s;
 }
-static J *jv(void) {
+static int jdeep;   /* 겹친 깊이 — 깨진 파일의 [[[[… 이 스택을 넘기지 않게 */
+static J *jv1(void);
+static J *jv(void) { if (jdeep >= 200) return NULL; jdeep++; J *j = jv1(); jdeep--; return j; }
+static J *jv1(void) {
     jws(); J *j = jb_calloc(sizeof(J));
     if (*jp == '{') {
         jp++; j->t = 4; jws();
@@ -567,7 +570,14 @@ static J *jv(void) {
     if (*jp == '[') {
         jp++; j->t = 3; jws();
         if (*jp == ']') { jp++; return j; }
-        for (;;) { J *v = jv(); if (!v) return NULL; j->a = jb_realloc(j->a, sizeof(J*) * (j->na + 1)); j->a[j->na++] = v; jws(); if (*jp == ',') { jp++; continue; } if (*jp == ']') { jp++; break; } return NULL; }
+        int cap = 0;
+        for (;;) {
+            J *v = NULL; const char *q = jp; while (*q == ' ' || *q == '\n' || *q == '\r' || *q == '\t') q++;
+            int neg = *q == '-', num = 0, nd = 0; const char *d = q + neg; while (*d >= '0' && *d <= '9' && nd < 5) { num = num * 10 + *d++ - '0'; nd++; }
+            if (nd && nd < 5 && num < 1024 && !(neg && num != 1) && (*d == ',' || *d == ']')) {   /* 타일 번호 (-1 ~ 1023) 는 같은 값을 나눠 씀 — 칸마다 하나씩 만들면 큰 맵이 수백 MB */
+                static J small[1025]; v = &small[neg ? 0 : num + 1]; v->t = 1; v->n = neg ? -1 : num; jp = d;
+            } else v = jv();
+            if (!v) return NULL; if (j->na == cap) { cap = cap ? cap * 2 : 4; j->a = jb_realloc(j->a, sizeof(J*) * cap); } j->a[j->na++] = v; jws(); if (*jp == ',') { jp++; continue; } if (*jp == ']') { jp++; break; } return NULL; }
         return j;
     }
     if (*jp == '"') { j->t = 2; j->s = jstr(); return j->s ? j : NULL; }

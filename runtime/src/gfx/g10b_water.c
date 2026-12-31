@@ -184,6 +184,17 @@ static void seaTick(void) {   /* 프레임마다: 시간 · 격자 (보이는 �
         S->t += dt; S->pt += dt * S->pv; if (!o->off) { seaMesh(S); redraw(); } }
 }
 int sea_pattern(const Model3 *md, double *k) { for (int i = 0; i < nSEAS; i++) if (SEAS[i]->md == md) { k[0] = SEAS[i]->pk; k[1] = SEAS[i]->pt; k[2] = SEAS[i]->ps; return 1; } return 0; }
+/* 물속 빛기둥 (opx.setWaterRay): 눈이 들어 있는 물의 물결 — O = 파마다 (Kx, Kz, 위상, 높이) · W = 수면 높이 · 뿌연 정도 · 빛이 모이는 깊이 */
+int sea_rays(const double *eye, float *O, double *W) {
+    for (int q = 0; q < nSEAS; q++) { Sea *S = SEAS[q]; Obj *o = obj_get(S->id); if (!o || o->dead || o->off || eye[0] < S->bb[0] || eye[0] > S->bb[1] || eye[2] < S->bb[2] || eye[2] > S->bb[3] || eye[1] >= S->lv) continue;
+        double K[SEA_NW][2], A[SEA_NW], P[SEA_NW], r2 = 0; int n = 0; for (int i = 0; i < SEA_NW; i++) if (S->A[i] > 0 && S->lam[i] > 0.3 && S->lam[i] < 7) { K[n][0] = S->K[i][0]; K[n][1] = S->K[i][1]; A[n] = S->A[i]; P[n++] = fmod(S->ph[i] - S->om[i] * S->t, 2 * M_PI); }
+        if (n < 4) for (n = 0; n < 8; n++) { double lam = 3.2 * pow(0.8, n), th = seaHash(n, 3) * 2 * M_PI, k = 2 * M_PI / lam; K[n][0] = k * cos(th); K[n][1] = k * sin(th); A[n] = lam * lam * 0.004; P[n] = fmod(seaHash(n, 5) * 6.2831853 - sqrt(BOX_G * k) * 0.5 * S->t, 2 * M_PI); }   /* 잔잔한 물 · 아주 긴 파도 = 잔물결로 */
+        for (int i = 0; i < n; i++) { double c = A[i] * (K[i][0] * K[i][0] + K[i][1] * K[i][1]); r2 += c * c / 2; }
+        double F = 1 / (0.25 * 2 * sqrt(fmax(r2, 1e-12))), m = F > 5 ? F / 5 : F < 1.2 ? F / 1.2 : 1;   /* 빛이 모이는 깊이를 1.2 ~ 5 로 */
+        for (int i = 0; i < n; i++) { O[i * 4] = (float)K[i][0]; O[i * 4 + 1] = (float)K[i][1]; O[i * 4 + 2] = (float)P[i]; O[i * 4 + 3] = (float)(A[i] * m); }
+        W[0] = S->lv; W[1] = S->clar > 0 ? 3 / S->clar : 0.12; W[2] = F / m; unsigned r = 40, g = 90, b = 120; if (S->color[0] == '#') sscanf(S->color + 1, "%02x%02x%02x", &r, &g, &b); W[3] = r / 255.0; W[4] = g / 255.0; W[5] = b / 255.0; return n; }
+    return 0;
+}
 double sea_clock(void) { return nSEAS ? SEAS[0]->t : 0; }
 int sea_waters(double (*w)[9], const Model3 **md, int max) {   /* 물 목록 (맑기 · 물속 안개 · 그림) — flu_waters 뒤에 붙음 */
     int n = 0;

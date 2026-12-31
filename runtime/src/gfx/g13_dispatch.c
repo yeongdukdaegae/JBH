@@ -457,6 +457,7 @@ static int gfxCallInner(Node *c, Env *env) {
     }
     if (T_ == M_CAN) {
         if (IS("setPIPScene") || IS("offPIPScene")) return pipCmd(c, env, n);   /* 장면 칸 */
+        if (IS("lockMouse")) { rd_lock_mouse(numArg(c->args.v[0], env) != 0); return S_OK; }
         if (IS("bindInput")) {
             Obj *o = objOf(idArg(c, 0, env), c); char *k0 = strArg(c->toExpr, env); char kb[64]; key_canon(k0, kb, sizeof kb); free(k0);
             if (!o->btn) { o->btn = 1; o->btnSeen = o->relSeen = perf_now(); }
@@ -464,7 +465,7 @@ static int gfxCallInner(Node *c, Env *env) {
             if (*kb) is_add(setOf(&keyBinds, jb_in(kb), 1), o->id);
             return S_OK;
         }
-        { int r = inbCall(c, env); if (r >= 0) return r; }   /* 입력칸 (g03c) */
+        { int r = inbCall(c, env); if (r >= 0) return r; r = sldCall(c, env); if (r >= 0) return r; }   /* 입력칸 (g03c) */
         { int r = vidCall(c, env); if (r >= 0) return r; }   /* 동영상 (g03d) */
         if (IS("setUi")) { uiTree(objOf(idArg(c, 0, env), c)); redraw(); return S_OK; }
         if (IS("setasButton")) { Obj *o = objOf(idArg(c, 0, env), c); if (!o->btn) { o->btn = 1; o->btnSeen = o->relSeen = perf_now(); } return S_OK; }
@@ -529,6 +530,27 @@ static int gfxCallInner(Node *c, Env *env) {
             free(sn); redraw(); physStart(); return S_OK;
         }
         return S_OK;
+    }
+    if (T_ == M_MOZ && IS("setAsVInst")) {   /* moz.setAsVInst("파일", 옥타브, 음, 번호) — 소리 파일을 악기로 등록 */
+        char *f = strArg(c->args.v[0], env); int oc = i32(numArg(c->args.v[1], env)), id = i32(numArg(c->args.v[3], env)); double nt = numArg(c->args.v[2], env), hz = au_note_hz(nt, oc);
+        if (oc < 0 || oc > 8) RT(c->args.v[1], "파일의 옥타브는 0 ~ 8 입니다 (4 = 피아노 가운데 · 받은 값: %d)", oc);
+        if (!hz) RT(c->args.v[2], "파일의 음은 1 ~ 7 (도 ~ 시) 이고 올림음은 1.5 · 2.5 · 4.5 · 5.5 · 6.5 입니다 (받은 값: %g)", nt);
+        if (id >= 0 && id <= 14) RT(c->args.v[3], "0 ~ 14 번은 기본 악기입니다 — 15 ~ 999 를 쓰세요 (받은 값: %d)", id);
+        if (id < 0 || id > 999) RT(c->args.v[3], "악기 번호는 15 ~ 999 입니다 (받은 값: %d)", id);
+        size_t len; const char *pa = !hm_get(&imgAlias, jb_in(f)) && jb_is_aud(f) && proj_bytes(jb_in(f), &len) ? jb_in(f) : NULL;   /* 붙인 이름이 먼저 · 아니면 프로젝트 안의 경로 */
+        if (!pa && !hm_get(&imgAlias, jb_in(f))) RT(c->args.v[0], "소리 파일 '%s' 이(가) 없습니다 (프로젝트 안의 .wav · .mp3 · .ogg 경로나 mag.importFile 로 붙인 이름)", f);
+        au_inst(id, pa ? pa : sndPath(f, c->args.v[0]), hz); free(f); return S_OK;
+    }
+    if (T_ == M_MOZ) {   /* moz.playNote("스피커", 음, 옥타브, 악기, 초(, 세기)) */
+        char *sid = strArg(c->args.v[0], env); SpkE *k = spkOf(sid, c->args.v[0]); free(sid);
+        double nt = numArg(c->args.v[1], env), sec = numArg(c->args.v[4], env); int oc = i32(numArg(c->args.v[2], env)), st = i32(numArg(c->args.v[3], env)); double hz = au_note_hz(nt, oc);
+        if (!hz) RT(c->args.v[1], "음은 1 ~ 7 (도 ~ 시) 이고 올림음은 1.5 · 2.5 · 4.5 · 5.5 · 6.5 입니다 (받은 값: %g)", nt);
+        if (oc < 0 || oc > 8) RT(c->args.v[2], "옥타브는 0 ~ 8 입니다 (4 = 피아노 가운데 · 받은 값: %d)", oc);
+        if (st > 14 && !au_inst_has(st)) RT(c->args.v[3], "%d 번 악기가 없습니다 — moz.setAsVInst(\"파일\", 옥타브, 음, %d); 로 먼저 등록하세요 (기본 악기는 0 ~ 14)", st, st);
+        if (st < 0) RT(c->args.v[3], "악기는 0 ~ 14 입니다 (0 비트음 · 1 피아노 · 2 전자 피아노 · 3 오르간 · 4 통기타 · 5 전기 기타 · 6 베이스 · 7 바이올린 · 8 첼로 · 9 플루트 · 10 클라리넷 · 11 색소폰 · 12 트럼펫 · 13 마림바 · 14 오르골 · 받은 값: %d)", st);
+        if (!(sec > 0) || sec > 600) RT(c->args.v[4], "길이는 0 보다 크고 600 이하인 초입니다 (0.5 = 반 초 · 받은 값: %g)", sec);
+        double sg = c->args.n > 5 ? numArg(c->args.v[5], env) : .7; if (!(sg >= 0 && sg <= 1)) RT(c->args.v[5], "세기는 0 ~ 1 입니다 (0 소리 없음 · 0.7 보통 · 1 가장 세게 · 받은 값: %g)", sg);
+        au_note(k->k, hz, st, sec, sg); return S_OK;
     }
     if (T_ == M_SND) {
         char *sid = strArg(c->args.v[0], env);
@@ -969,7 +991,7 @@ static int gfxCallInner(Node *c, Env *env) {
         if (s->kind == OK_F3D) RT(c, "'%s' 은(는) 3D 모델의 면이라 복제할 수 없습니다 — 모델 ('%s') 을 복제하십시오", s->id, s->m3 ? s->m3->owner : "?");
         id = cloneId(id);
         if (obj_has(id)) RT(c->args.v[1], "'%s' 오브젝트가 이미 있습니다 — 복제는 새 id 로 만듭니다 (\"%s.%%count%%\" 처럼 적으면 번호가 붙음)", id, s->id);
-        Obj *o = obj_new(id, s->kind); *o = *s; o->caTw = 0; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL; o->vid = NULL; o->clo = s->clo ? s->clo : s->id; o->afi = NULL; if (s->afi) { double af[3]; rd_afi_get(s, af); rd_afi_set(o, af[0], af[1], (int)af[2]); }
+        Obj *o = obj_new(id, s->kind); *o = *s; o->caTw = 0; o->id = id; o->dead = 0; o->rc = NULL; o->an = NULL; o->bst = NULL; o->soft = softDup(s->soft); if (o->soft) softAny = 1; o->tbl = tblDup(s->tbl); o->inb = NULL; o->sld = sldDup(s, o); o->vid = NULL; o->clo = s->clo ? s->clo : s->id; o->afi = NULL; if (s->afi) { double af[3]; rd_afi_get(s, af); rd_afi_set(o, af[0], af[1], (int)af[2]); }
         o->insts = NULL; o->ninsts = 0; o->colN = 0; o->colWith = NULL; o->hits = NULL; o->isTrig = 0; o->trigId = "";
         o->text = s->text ? jb_strdup(s->text) : NULL; o->fitT = NULL; o->fitOk = 0;
         if (s->npts) { o->pts = jb_alloc(sizeof(double[2]) * s->npts); memcpy(o->pts, s->pts, sizeof(double[2]) * s->npts); }

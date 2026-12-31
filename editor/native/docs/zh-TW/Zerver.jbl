@@ -30,6 +30,7 @@
 //     zer.setHeader("srv", m[5], "Location", "/me");  zer.respond("srv", m[5], 302, "");   重新導向
 //     zer.setHeader("srv", m[5], "Content-Type", "text/html; charset=utf-8");   指定後取代引擎的 Content-Type · Cache-Control 等也可
 //     zer.getCookie(m[4][3], "sid") · zer.getHeader(m[4][3], "User-Agent")   從收到的標頭中取 (沒有則 "" · 名稱不分大小寫)
+//     · 偽造的標頭直接以 400 拒絕 (沒有 Host · 重複的標頭 · 矛盾的長度) · X-Forwarded-For · X-Real-IP 等只有本機 · 同一網路的代理加上時才會傳入 (直接來自網際網路的可以偽造，所以去掉) · User-Agent 誰都能改，不要相信
 //     · Content-Length · Connection · Transfer-Encoding 由引擎決定 · 值中不能有換行 (報錯) · 已回應的請求則不做任何事
 //     · Cookie 在與靜態檔案相同的伺服器 (zer.serve) 上使用最簡單 · 其他來源的頁面要送出 Cookie 時, 在 zer.cors 中寫上該來源 ("*" 不行)
 //   分擔工作: 在用 jaw.setup("chat.jb"); 啟動的檔案中 zer.receiveFor("srv", "chat") as ("m");  只接收該鍵 (類型 · 函式 · 通知 · HTTP 路徑 · [鍵, …])
@@ -51,6 +52,7 @@
 //                                · 資料夾/ = 資料夾/index.html · 結尾沒有 / 的資料夾會加上 / 重新導向 (301) · ETag → 304 · 以點開頭的名稱 (.env 等) · .. 會被拒絕
 //                                · 以專案資料夾執行時從磁碟讀取 (修改後立即生效) · EXE 則用 EXE 內的檔案 · 可設多個路徑 (zer.serve("srv", "/docs", "manual"))
 //   zer.cors("srv", "https://forum.example.com");   只允許該位址的網頁讀取此伺服器 (允許 Cookie · 多個用空格分隔) · "*" = 任何人 (預設) · "" = 關閉 (僅同一位址)
+//     · 此清單也適用於 WebSocket (zer.connect) — EXE 仍可連線 · HTML · APK 的頁面位址必須在清單中 (APK 和以檔案開啟的 HTML 為 null 或 file://)
 //                                · 引擎會加到所有回應 (靜態 · reply · respond · 錯誤) · 預檢請求 (OPTIONS) 由引擎直接回應
 //   zer.every("srv", "tick", 1000);   每秒在 receive 中放入 ["timer", 0, "tick", 0, 0] · zer.after("srv", "save", 5000); 5 秒後一次 · zer.stopTimer("srv", "tick");
 //                                · 同名則替換 · 10ms 以上 · 每個伺服器 256 個 · 延遲時只放一次 (不會堆積) · 分擔: 使用 zer.receiveFor("srv", "timer") 的檔案

@@ -106,7 +106,7 @@ void gfx_inb_comp(const char *s) { InBox *b = gfx_inb_focus(); if (!b) return; f
 int gfx_inb_ptr(int ph, double ux, double uy) {   /* 누르면 그 칸을 고르고 커서를 그 자리로 · 끌면 고르기 · 칸 밖을 누르면 풂 */
     if (ph == 1) { if (!INB_DRAG || !gfx_inb_focus()) return 0; INB_F->cur = rd_inb_hit(INB_F, ux, uy); INB_F->blink = perf_now(); redraw(); return 1; }
     if (ph == 2) { int d = INB_DRAG; INB_DRAG = 0; return d; }
-    InBox *hit = NULL; int hl = -1 << 30;
+    InBox *hit = NULL; int hl = -(1 << 30);
     for (int i = 0; i < nINB; i++) { InBox *q = INBS[i]; if (!inbLive(q)) continue; Obj *o = q->o;
         double x = o->ui ? ux : ux, y = o->ui ? uy : uy;   /* 칸은 UI 층 (화면 단위) */
         if (!inObj(o, x, y)) continue; int ly = o->hasLayer ? o->layer : 0; if (!hit || ly >= hl) { hit = q; hl = ly; } }
@@ -190,9 +190,11 @@ static int inbSetTextCmd(Node *c, Env *env) {
     if (strcmp(b->t, text)) inbSetText(b, text);
     free(text); if (b == INB_F) inbWeb(); redraw(); return S_OK;
 }
+static Value sldQuery(Node *e, Env *env);
 /* 값: can.input.id.text · done */
 Value gfx_inb_query(Node *e, Env *env) {
     if (!strncmp(e->name, "video.", 6)) return gfx_vid_query(e, env);
+    if (!strncmp(e->name, "slider.", 7)) return sldQuery(e, env);
     const char *id = idArg(e, 0, env); Obj *o = obj_get(id);
     if (!o || !o->inb) RT(e, "'%s' 은(는) 입력칸이 아닙니다 (먼저 can.setInputBox(…, \"%s\", …);)", id, id);
     InBox *b = o->inb;

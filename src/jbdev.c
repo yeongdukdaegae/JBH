@@ -5,7 +5,7 @@
  *   EXE 만들기 = jdh build exe · 새 프로젝트 = jdh new project
  *   화면 글자는 5개 언어 (ko · en · ja · zh-CN · zh-TW · Windows 표시 언어를 따름)
  *   열기 전에 새 버전이 있는지 확인 (jdh update --check · 5초 한도) → 있으면 "업데이트하시겠습니까?" 를 물음.
- *     예 = jdh update --yes · 아니요 = 그 버전은 다시 묻지 않음 · 취소 = 다음에 다시 물음 · JDH_NO_UPDATE=1 이면 확인하지 않음.
+ *     업데이트 = jdh update --progress 를 창 없이 돌리며 진행 막대를 보임 (updWindow) · 이 버전 건너뛰기 = 그 버전은 다시 묻지 않음 · 나중에 = 다음에 다시 물음 · JDH_NO_UPDATE=1 이면 확인하지 않음.
  *   jbdev.exe [프로젝트 폴더] — 그 프로젝트를 엶 (없으면 지난번 프로젝트)
  *   jbdev.exe --selftest <프로젝트> <결과 이름> — 시험용: 열고 · 실행하고 · 끝나면 로그 (<결과>.log) 와 창 그림 (<결과>.bmp) 을 남기고 닫힘
  */
@@ -97,6 +97,7 @@ static int verMajorSame(const char *a, const char *b) {
     int a0 = 0, a1 = 0, b0 = 0, b1 = 0; sscanf(a, "%d.%d", &a0, &a1); sscanf(b, "%d.%d", &b0, &b1); return a0 == b0 && a1 == b1;
 }
 /* 새 버전이 있으면 묻고 업데이트 — 업데이트했으면 1 (새 jbdev.exe 로 다시 시작해야 함) */
+static int updWindow(const char *ver, int repair);   /* 1 = 바꿨음 · 2 = 이 버전 건너뛰기 · 0 = 나중에 · 실패 */
 static int checkUpdate(const wchar_t *dir) {
     wchar_t no[8]; DWORD nn = GetEnvironmentVariableW(L"JDH_NO_UPDATE", no, 8);
     if (nn && nn < 8 && wcscmp(no, L"0")) return 0;
@@ -115,17 +116,12 @@ static int checkUpdate(const wchar_t *dir) {
         HANDLE f = CreateFileW(skip, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
         if (f != INVALID_HANDLE_VALUE) { char old[24]; DWORD got = 0; ReadFile(f, old, 23, &got, NULL); old[got] = 0; CloseHandle(f); if (!strcmp(old, ver)) return 0; }
     }
-    wchar_t wver[24], msg[512]; for (int i = 0; i <= n; i++) wver[i] = (wchar_t)ver[i];
-    _snwprintf(msg, 512, L"새 버전 %ls 이(가) 나왔습니다 (지금 " JDH_VER_W L"). 업데이트하시겠습니까?\n\n예: 지금 업데이트 — 바뀐 파일만 받아 검사한 뒤 바꿉니다\n아니요: 이 버전은 다시 묻지 않음\n취소: 다음에 다시 물음", wver); msg[511] = 0;
-    int r = MessageBoxW(NULL, msg, L"JawBreaker Dev. 업데이트", MB_YESNOCANCEL | MB_ICONQUESTION);
-    if (r == IDNO && skip[0]) {
+    int r = updWindow(ver, 0);
+    if (r == 2 && skip[0]) {
         HANDLE f = CreateFileW(skip, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
         if (f != INVALID_HANDLE_VALUE) { DWORD w; WriteFile(f, ver, (DWORD)n, &w, NULL); CloseHandle(f); }
     }
-    if (r != IDYES) return 0;
-    code = 1;
-    if (!runJdh(dir, L"update --yes --pause", 1, INFINITE, NULL, 0, &code) || code) { MessageBoxW(NULL, L"업데이트하지 못했습니다. 지금 버전으로 엽니다.", L"JawBreaker Dev.", MB_OK | MB_ICONWARNING); return 0; }
-    return 1;
+    return r == 1;
 }
 
 
@@ -1517,7 +1513,7 @@ static void findDocs(void) {   /* 내장 설명서: NATDIR\docs\<언어>\*.jbl (
     NDOC = 0; wchar_t dir[MAX_PATH], pat[MAX_PATH];
     _snwprintf(dir, MAX_PATH, L"%ls\\docs\\%ls", NATDIR, LANGCODE[LANG]); dir[MAX_PATH - 1] = 0;
     if (!dirExists(dir)) { _snwprintf(dir, MAX_PATH, L"%ls\\docs\\ko", NATDIR); dir[MAX_PATH - 1] = 0; }
-    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"Terra.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", L"optix.jbl", NULL};
+    static const wchar_t *ORDER[] = {L"jawbreaker.jbl", L"Zerver.jbl", L"Store.jbl", L"Locmitt.jbl", L"DisPlayer.jbl", L"obJector.jbl", L"colliders.jbl", L"Canvas.jbl", L"Magellan.jbl", L"soundMaster.jbl", L"mozzarella.jbl", L"SeongBin.jbl", L"YunMint.jbl", L"jook.jbl", L"Terra.jbl", L"wakppuBall.jbl", L"Fluwery.jbl", L"SteamFunk.jbl", L"GLManager.jbl", L"KefRame.jbl", L"PageJaw.jbl", L"optix.jbl", NULL};
     for (int i = 0; ORDER[i] && NDOC < 32; i++) { _snwprintf(pat, MAX_PATH, L"%ls\\%ls", dir, ORDER[i]); pat[MAX_PATH - 1] = 0; if (fileExists(pat)) wcscpy(DOCP[NDOC++], pat); }
     plDocsAdd();   /* 플러그인이 넣은 쪽 */
 }
@@ -2178,6 +2174,11 @@ static void acSymsOf(const wchar_t *t, int mode, const wchar_t *fname, const wch
             if (mode == 1 && !pub) continue;
             wchar_t det[96]; _snwprintf(det, 96, L"%ls%ls", pub ? L"public " : L"", ty); det[95] = 0;
             acDyn(dst, nm, mode == 2 ? L"var" : pub ? L"pub" : L"var", det, nm, mode == 1 ? baseName(fname) : L"");
+        } else if (mode != 2 && acAtKw(t, i, L"run")) {   /* run call 이름 loadedAtStart { — 어느 파일에서나 이름(); 으로 부름 */
+            int j = i + 3, ls = 0; wchar_t nm[64] = L"", w[64];
+            for (;;) { acWs(t, &j); if (!acIsW(t[j]) || !acId(t, &j, w, 64)) break;
+                if (!wcscmp(w, L"loadedAtStart")) ls = 1; else if (!wcscmp(w, L"call")) { acWs(t, &j); if (!acIsW(t[j]) || !acId(t, &j, nm, 64)) break; } else break; }
+            if (ls && nm[0] && t[j] == L'{') { wchar_t ins[72]; _snwprintf(ins, 72, L"%ls();", nm); ins[71] = 0; acDyn(dst, nm, L"func", L"()", ins, mode == 1 ? baseName(fname) : L"run loadedAtStart"); }
         } else if (mode != 1 && acAtKw(t, i, L"func")) {
             int j = i + 4; if (!acWs(t, &j)) continue; wchar_t a1[64], nm[64]; if (!acId(t, &j, a1, 64)) continue; int k = j; acWs(t, &k);
             if (acIsW(t[k])) { j = k; if (!acId(t, &j, nm, 64)) continue; } else wcscpy(nm, a1);
@@ -2282,9 +2283,9 @@ static int acRunCtx(const wchar_t *p) {
 }
 static int acRunHas(const wchar_t *k) { size_t n = wcslen(k); for (const wchar_t *q = RUNHAS; (q = wcsstr(q, k)); q += n) if ((q == RUNHAS || !acIsW(q[-1])) && !acIsW(q[n])) return 1; return 0; }
 static int acRunOk(const wchar_t *k) {   /* 같은 꾸밈말은 한 번 · 같이 못 쓰는 짝은 뺌 */
-    static const wchar_t *X[][2] = {{L"belongObj", L"belongClass"}, {L"isCloned", L"belongClass"}, {L"setCore", L"setMultiCore"}};
+    static const wchar_t *X[][2] = {{L"belongObj", L"belongClass"}, {L"isCloned", L"belongClass"}, {L"setCore", L"setMultiCore"}, {L"loadedAtStart", L"belongObj"}, {L"loadedAtStart", L"belongClass"}, {L"loadedAtStart", L"isCloned"}, {L"loadedAtStart", L"setCore"}, {L"loadedAtStart", L"setMultiCore"}, {L"loadedAtStart", L"setVirtualCore"}};
     if (acRunHas(k)) return 0;
-    for (int i = 0; i < 3; i++) for (int s = 0; s < 2; s++) if (!wcscmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
+    for (int i = 0; i < (int)(sizeof X / sizeof *X); i++) for (int s = 0; s < 2; s++) if (!wcscmp(k, X[i][s]) && acRunHas(X[i][!s])) return 0;
     return 1;
 }
 static int acWant(const AcItem *a) {
@@ -2465,19 +2466,22 @@ static void tabsEnsure(int W) {
     if (TX[CURD] + TWD[CURD] - TSCROLL > W) TSCROLL = TX[CURD] + TWD[CURD] - W;
     if (TSCROLL < 0) TSCROLL = 0;
 }
+static int extIs(const wchar_t *p, const wchar_t *list);
+static int jsonLike(const wchar_t *p) { return extIs(p, L".json.jsonc.json5.yml.yaml"); }
 static COLORREF fileColor(const wchar_t *p) {   /* 파일 종류 표시 색 (IntelliJ 의 파일 아이콘 색과 비슷하게) */
     const wchar_t *x = wcsrchr(p, L'.');
     if (x && !_wcsicmp(x, L".jb")) return RGB(207, 142, 109);
     if (x && !_wcsicmp(x, L".jbl")) return RGB(84, 138, 247);
     if (x && !_wcsicmp(x, L".jbs")) return RGB(230, 180, 80);
     if (x && !_wcsicmp(x, L".jbx")) return RGB(181, 132, 224);
+    if (jsonLike(p)) return RGB(214, 92, 212);
     if (x && (!_wcsicmp(x, L".png") || !_wcsicmp(x, L".jpg") || !_wcsicmp(x, L".wav") || !_wcsicmp(x, L".ogg") || !_wcsicmp(x, L".mp3"))) return RGB(95, 184, 101);
     return TH.dim;
 }
 static void fileBadge(HDC dc, int x, int y, int sz, const wchar_t *p) {   /* 작은 파일 표시: 색 네모 + 첫 글자 */
     const wchar_t *x2 = wcsrchr(p, L'.'); wchar_t ch[2] = {x2 && x2[1] ? (wchar_t)towupper(x2[1]) : L'·', 0};
     roundRect(dc, x, y, sz, sz, SC(4), fileColor(p), fileColor(p));
-    textAt(dc, hFontSmall, TH.bg, x, y, sz, sz, ch, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    textAt(dc, hFontSmall, TH.bg, x, y, sz, sz, jsonLike(p) ? L"{}" : ch, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 /* ---- 탐색기 줄 그리기: ㄴ 표시 (위계) · ▸/▾ · 폴더 · 파일 아이콘 · 이름 ---- */
 static void lineAt(HDC dc, COLORREF c, int w, int x1, int y1, int x2, int y2) {
@@ -2541,9 +2545,9 @@ static void iconFile(HDC dc, int x, int y, int sz, const wchar_t *p) {
     } else if (extIs(p, L".ttf.otf.woff.woff2")) {   /* 글꼴: A */
         POINT a[] = {{x + m * 2, y + s - m}, {x + s / 2, y + m}, {x + s - m * 2, y + s - m}}; polyLine(dc, a, 3, c);
         lineAt(dc, c, 1, x + s / 3, y + s * 2 / 3, x + s * 2 / 3, y + s * 2 / 3);
-    } else if (extIs(p, L".json")) {   /* JSON: { } */
-        POINT l[] = {{x + s * 2 / 5, y + m}, {x + s / 4, y + m * 2}, {x + s / 4, y + s / 2 - m}, {x + m, y + s / 2}, {x + s / 4, y + s / 2 + m}, {x + s / 4, y + s - m * 2}, {x + s * 2 / 5, y + s - m}}; polyLine(dc, l, 7, c);
-        POINT r[] = {{x + s * 3 / 5, y + m}, {x + s * 3 / 4, y + m * 2}, {x + s * 3 / 4, y + s / 2 - m}, {x + s - m, y + s / 2}, {x + s * 3 / 4, y + s / 2 + m}, {x + s * 3 / 4, y + s - m * 2}, {x + s * 3 / 5, y + s - m}}; polyLine(dc, r, 7, c);
+    } else if (extIs(p, L".json.jsonc.json5.yml.yaml")) {   /* JSON · YAML: { } — 굵은 글자로 (선으로 그리면 작은 크기에서 .jb 의 < > 와 같아 보였음) */
+        static HFONT fj; static int fjz; if (!fj || fjz != sz) { if (fj) DeleteObject(fj); fj = CreateFontW(-(sz * 14 / 16), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Consolas"); fjz = sz; }
+        textAt(dc, fj, c, x - m, y - m, sz / 2 + m + 1, sz + m, L"{", DT_RIGHT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX); textAt(dc, fj, c, x + sz / 2, y - m, sz / 2 + m + 1, sz + m, L"}", DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
     } else if (extIs(p, L".js.mjs.cjs.ts.c.h.cpp.hpp.cc.cxx.hh.cs.py.php.bat.cmd")) {   /* 다른 언어: 테두리 + 짧은 이름 (JS · TS · C · H · C++ · C# · PY · PHP · BAT) */
         const wchar_t *lb = extIs(p, L".js.mjs.cjs") ? L"JS" : extIs(p, L".ts") ? L"TS" : extIs(p, L".c") ? L"C" : extIs(p, L".h.hh.hpp") ? L"H" : extIs(p, L".cs") ? L"C#" : extIs(p, L".py") ? L"PY" : extIs(p, L".php") ? L"PHP" : extIs(p, L".bat.cmd") ? L">_" : L"C++";
         static HFONT fIco[2]; static int fSz; if (!fIco[0] || fSz != sz) { for (int q = 0; q < 2; q++) { if (fIco[q]) DeleteObject(fIco[q]); fIco[q] = CreateFontW(-(sz * (q ? 6 : 9) / 16), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI"); } fSz = sz; }
@@ -5194,6 +5198,162 @@ static void plDelTree(const wchar_t *dir) {
     } while (FindNextFileW(h, &f));
     FindClose(h);
 }
+/* ----- 업데이트 창: 묻기 → 진행 막대 → 다시 열기 (실패하면 까닭 + 다시 시도) · 시작할 때 (주 창이 아직 없음) 와 복구 설치가 씀 ----- */
+#define WM_UPD_LINE (WM_APP + 60)   /* jdh 가 찍은 한 줄 (lParam = char* · 받은 쪽이 free) */
+#define WM_UPD_END (WM_APP + 61)    /* jdh 가 끝남 (wParam = 종료 코드) */
+enum { U_ASK, U_RUN, U_OK, U_FAIL };
+enum { UT_CONN, UT_CHECK, UT_GET, UT_VERIFY, UT_APPLY, UT_DONE };
+typedef struct {
+    int mode, repair, stage, done, result, going, gen, nojdh; wchar_t ver[24], detail[300]; unsigned long long cur, all;
+    HANDLE proc, in; DWORD t0; HWND b1, b2, b3;
+} UpdWin;
+typedef struct { HWND h; HANDLE rd, proc; int gen; } UpdRd;
+static int UPDREP; static wchar_t UPDSHOT[MAX_PATH];   /* 시험 (--updshot): 저절로 진행하며 단계마다 그림을 남김 */
+static void uiBase(void); static void saveShotOf(HWND hw, const wchar_t *path);
+static void updShot(HWND h, const wchar_t *tag) {
+    if (!UPDSHOT[0]) return;
+    wchar_t p[MAX_PATH + 32]; _snwprintf(p, MAX_PATH + 32, L"%ls-%ls.bmp", UPDSHOT, tag); p[MAX_PATH + 31] = 0;
+    RedrawWindow(h, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN); saveShotOf(h, p);
+}
+static DWORD WINAPI updReader(LPVOID a) {
+    UpdRd *r = a; char b[1024], ln[600]; int n = 0; DWORD got;
+    while (ReadFile(r->rd, b, sizeof b, &got, NULL) && got) for (DWORD i = 0; i < got; i++) {
+        if (b[i] != '\n' && b[i] != '\r') { if (n < (int)sizeof ln - 1) ln[n++] = b[i]; continue; }
+        if (n) { ln[n] = 0; char *c = _strdup(ln); if (!PostMessageW(r->h, WM_UPD_LINE, (WPARAM)r->gen, (LPARAM)c)) free(c); n = 0; }
+    }
+    WaitForSingleObject(r->proc, INFINITE); DWORD code = 1; GetExitCodeProcess(r->proc, &code);
+    PostMessageW(r->h, WM_UPD_END, (WPARAM)code, (LPARAM)r->gen);
+    CloseHandle(r->rd); CloseHandle(r->proc); free(r); return 0;
+}
+static void updMode(HWND h, UpdWin *u, int mode) {
+    u->mode = mode;
+    if (mode == U_ASK) { SetWindowTextW(u->b1, T(S_UPD_GO)); SetWindowTextW(u->b2, T(S_UPD_LATER)); SetWindowTextW(u->b3, T(S_UPD_SKIP)); }
+    else if (mode == U_FAIL) { SetWindowTextW(u->b1, T(S_UPD_RETRY)); SetWindowTextW(u->b2, T(u->repair ? S_UPD_CLOSE : S_UPD_OLD)); }
+    else SetWindowTextW(u->b2, T(S_CANCELB));
+    ShowWindow(u->b1, mode == U_ASK || mode == U_FAIL ? SW_SHOW : SW_HIDE); ShowWindow(u->b3, mode == U_ASK ? SW_SHOW : SW_HIDE); ShowWindow(u->b2, mode == U_OK ? SW_HIDE : SW_SHOW);
+    { RECT c, b; GetClientRect(h, &c); GetWindowRect(u->b2, &b); int w = b.right - b.left, by = c.bottom - SC(20) - (b.bottom - b.top), one = mode == U_RUN; SetWindowPos(u->b2, NULL, c.right - SC(24) - w - (one ? 0 : SC(118)), by, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); }   /* 취소 하나뿐이면 오른쪽 끝 */
+    EnableWindow(u->b2, TRUE); SetFocus(mode == U_ASK || mode == U_FAIL ? u->b1 : h); InvalidateRect(h, NULL, TRUE);
+}
+static void updFail(HWND h, UpdWin *u) { KillTimer(h, 1); updMode(h, u, U_FAIL); updShot(h, L"fail"); if (UPDSHOT[0]) SetTimer(h, 3, 700, NULL); }
+static void updStart(HWND h, UpdWin *u) {
+    wchar_t exe[MAX_PATH], cmd[MAX_PATH + 64]; HANDLE rd = NULL, wr = NULL, ir = NULL, iw = NULL;
+    u->stage = UT_CONN; u->cur = u->all = 0; u->going = u->nojdh = 0; u->detail[0] = 0; u->gen++; u->t0 = GetTickCount();
+    _snwprintf(exe, MAX_PATH, L"%ls\\jdh.exe", BINDIR); exe[MAX_PATH - 1] = 0;
+    _snwprintf(cmd, MAX_PATH + 64, L"\"%ls\" update --yes --progress%ls", exe, u->repair ? L" --repair" : L""); cmd[MAX_PATH + 63] = 0;
+    SECURITY_ATTRIBUTES sa = {sizeof sa, NULL, TRUE}; STARTUPINFOW si; PROCESS_INFORMATION pi; ZeroMemory(&si, sizeof si); si.cb = sizeof si; ZeroMemory(&pi, sizeof pi);
+    int ok = CreatePipe(&rd, &wr, &sa, 0) && CreatePipe(&ir, &iw, &sa, 0);
+    if (ok) {
+        SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0); SetHandleInformation(iw, HANDLE_FLAG_INHERIT, 0);
+        si.dwFlags = STARTF_USESTDHANDLES; si.hStdOutput = si.hStdError = wr; si.hStdInput = ir;
+        envGuard(); ok = CreateProcessW(exe, cmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, NULL, &si, &pi);
+    }
+    if (wr) CloseHandle(wr); if (ir) CloseHandle(ir);
+    if (!ok) { if (rd) CloseHandle(rd); if (iw) CloseHandle(iw); u->nojdh = 1; updFail(h, u); return; }
+    CloseHandle(pi.hThread); u->proc = pi.hProcess; u->in = iw;
+    UpdRd *r = malloc(sizeof *r); r->h = h; r->rd = rd; r->gen = u->gen;
+    DuplicateHandle(GetCurrentProcess(), pi.hProcess, GetCurrentProcess(), &r->proc, 0, FALSE, DUPLICATE_SAME_ACCESS);
+    CloseHandle(CreateThread(NULL, 0, updReader, r, 0, NULL));
+    updMode(h, u, U_RUN); SetTimer(h, 1, 30, NULL);
+}
+static void updDrop(UpdWin *u) { if (u->in) CloseHandle(u->in); if (u->proc) CloseHandle(u->proc); u->in = u->proc = NULL; }
+static void updCancel(UpdWin *u) {   /* 바꾸기 (apply) 전에만: 받던 것을 버림 — 설치된 파일은 그대로 */
+    u->gen++; TerminateProcess(u->proc, 1); WaitForSingleObject(u->proc, 3000); updDrop(u);
+    wchar_t st[MAX_PATH]; _snwprintf(st, MAX_PATH, L"%ls\\..\\.jdh-update", BINDIR); st[MAX_PATH - 1] = 0;
+    if (dirExists(st)) { plDelTree(st); RemoveDirectoryW(st); }
+}
+static void updLine(HWND h, UpdWin *u, const char *l) {
+    char st[16]; unsigned long long a, b;
+    if (sscanf(l, "@P %15s %llu %llu", st, &a, &b) == 3) {
+        static const char *const N[] = {"", "check", "get", "verify", "apply", "done"};
+        if (!strcmp(st, "ready")) { DWORD w; u->going = 1; EnableWindow(u->b2, FALSE); WriteFile(u->in, "go\n", 3, &w, NULL); return; }
+        for (int i = 1; i < 6; i++) if (!strcmp(st, N[i])) { int was = u->stage; u->stage = i; u->cur = a; u->all = b; if (i == UT_GET && b && a * 2 >= b && was == UT_GET && UPDSHOT[0]) { static int once; if (!once) { once = 1; updShot(h, L"get"); } } }
+        InvalidateRect(h, NULL, FALSE);
+    } else if (!strncmp(l, "\xE2\x9C\x96 ", 4)) { MultiByteToWideChar(CP_UTF8, 0, l + 4, -1, u->detail, 299); u->detail[299] = 0; }   /* ✖ 까닭 */
+}
+static void updPaint(HWND h, UpdWin *u) {
+    PAINTSTRUCT ps; HDC wd = BeginPaint(h, &ps); RECT r; GetClientRect(h, &r); int W = r.right, H = r.bottom, M = SC(24), x = M + SC(44) + SC(16);
+    HDC dc = CreateCompatibleDC(wd); HBITMAP bm = CreateCompatibleBitmap(wd, W, H); HGDIOBJ ob = SelectObject(dc, bm);
+    fillRect(dc, 0, 0, W, H, TH.panel);
+    static HICON ic; if (!ic) ic = (HICON)LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, SC(44), SC(44), 0);
+    if (ic) DrawIconEx(dc, M, M, ic, SC(44), SC(44), 0, NULL, DI_NORMAL);
+    int ti = u->mode == U_ASK ? S_UPD_NEW : u->mode == U_FAIL ? (u->repair ? S_UPD_RFAIL : S_UPD_FAIL) : u->repair ? S_UPD_RDOING : S_UPD_DOING;
+    textAt(dc, hFontBrand, TH.text, x, M - SC(2), W - x - M, SC(26), T(ti), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    wchar_t v[80]; if (u->ver[0]) _snwprintf(v, 80, L"%ls  →  %ls", JDH_VER_W, u->ver); else _snwprintf(v, 80, L"%ls", JDH_VER_W); v[79] = 0;
+    textAt(dc, hFontUI, TH.dim, x, M + SC(24), W - x - M, SC(22), v, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    int y = M + SC(44) + SC(20), w = W - 2 * M;
+    if (u->mode == U_ASK) textAt(dc, hFontUI, TH.text, M, y, w, SC(60), T(S_UPD_ASK), DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+    else if (u->mode == U_FAIL) {
+        int e = u->nojdh ? S_NOJDH : u->stage == UT_APPLY ? S_UPD_EBUSY : u->stage == UT_VERIFY ? S_UPD_EHASH : S_UPD_ENET, th = textH(hFontUI, w, T(e));
+        textAt(dc, hFontUI, TH.text, M, y, w, th, T(e), DT_LEFT | DT_WORDBREAK | DT_NOPREFIX);
+        if (LANG == L_KO && u->detail[0]) textAt(dc, hFontSmall, TH.dim, M, y + th + SC(4), w, SC(68) - th, u->detail, DT_LEFT | DT_WORDBREAK | DT_NOPREFIX | DT_END_ELLIPSIS | DT_EDITCONTROL);   /* jdh 의 까닭은 한국어뿐 */
+    } else {
+        static const int N[] = {S_UPD_CONN, S_UPD_CHK, S_UPD_GET, S_UPD_VERIFY, S_UPD_APPLY, S_UPD_OK};
+        int known = u->stage != UT_CONN, by = y + SC(30), bh = SC(8); wchar_t t[80] = L"";
+        double f = u->stage == UT_DONE || !u->all ? 1 : (double)u->cur / (double)u->all; if (f > 1) f = 1;
+        textAt(dc, hFontUI, TH.text, M, y, w - SC(140), SC(22), T(N[u->stage]), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (u->stage == UT_GET) _snwprintf(t, 80, L"%.1f / %.1f MB   %d%%", u->cur / 1048576.0, u->all / 1048576.0, (int)(f * 100)); else if (known) _snwprintf(t, 80, L"%d%%", (int)(f * 100));
+        textAt(dc, hFontUI, TH.dim, M, y, w, SC(22), t, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        roundRect(dc, M, by, w, bh, bh, TH.panel2, TH.panel2);
+        if (known) { int fw = (int)(w * f); if (fw > 0) roundRect(dc, M, by, fw < bh ? bh : fw, bh, bh, TH.accent, TH.accent); }
+        else { int bw = w / 4, p = (int)((GetTickCount() - u->t0) / 4 % (DWORD)(w + bw)) - bw, l = p < 0 ? 0 : p, e = p + bw > w ? w : p + bw; if (e - l >= bh) roundRect(dc, M + l, by, e - l, bh, bh, TH.accent, TH.accent); }   /* 아직 얼마인지 모름: 흐르는 막대 */
+    }
+    BitBlt(wd, 0, 0, W, H, dc, 0, 0, SRCCOPY); SelectObject(dc, ob); DeleteObject(bm); DeleteDC(dc); EndPaint(h, &ps);
+}
+static LRESULT CALLBACK UpdProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
+    UpdWin *u = (UpdWin *)GetWindowLongPtrW(h, GWLP_USERDATA);
+    if (!u) return DefWindowProcW(h, msg, wp, lp);
+    switch (msg) {
+    case WM_PAINT: updPaint(h, u); return 0;
+    case WM_ERASEBKGND: return 1;
+    case WM_DRAWITEM: drawBtn((DRAWITEMSTRUCT *)lp); return TRUE;
+    case WM_TIMER:
+        if (wp == 3) { KillTimer(h, 3); u->done = 1; u->result = 0; }   /* 시험 */
+        else if (wp == 2) { KillTimer(h, 2); u->done = 1; u->result = 1; }
+        else if (u->mode == U_RUN && u->stage == UT_CONN) InvalidateRect(h, NULL, FALSE);
+        return 0;
+    case WM_UPD_LINE: { char *l = (char *)lp; if ((int)wp == u->gen) updLine(h, u, l); free(l); return 0; }
+    case WM_UPD_END:
+        if ((int)lp != u->gen) return 0;
+        updDrop(u); KillTimer(h, 1);
+        if (wp) { updFail(h, u); return 0; }
+        u->stage = UT_DONE; updMode(h, u, U_OK); updShot(h, L"done"); SetTimer(h, 2, 700, NULL); return 0;
+    case WM_CLOSE: wp = IDCANCEL;   /* 아래로 이어짐 */
+    case WM_COMMAND: {
+        int id = LOWORD(wp);
+        if (id == IDOK && (u->mode == U_ASK || u->mode == U_FAIL)) { updStart(h, u); return 0; }
+        if (id == IDIGNORE && u->mode == U_ASK) { u->done = 1; u->result = 2; return 0; }
+        if (id == IDCANCEL) {
+            if (u->mode == U_OK || (u->mode == U_RUN && u->going)) return 0;   /* 바꾸는 중에는 닫지 않음 */
+            if (u->mode == U_RUN) { KillTimer(h, 1); updCancel(u); }
+            u->done = 1; u->result = 0;
+        }
+        return 0; }
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+static int updWindow(const char *ver, int repair) {
+    static int reg; HINSTANCE hi = GetModuleHandleW(NULL); UpdWin u; ZeroMemory(&u, sizeof u); u.repair = repair; uiBase();
+    MultiByteToWideChar(CP_UTF8, 0, ver, -1, u.ver, 23);
+    if (!reg) { WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = UpdProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1)); wc.lpszClassName = L"JBDevUpdate"; RegisterClassExW(&wc); reg = 1; }
+    HWND own = GetActiveWindow(); int ownOn = own && IsWindowEnabled(own);
+    int W = SC(480), H = SC(214), M = SC(24), bh = SC(32), by = H - SC(20) - bh; DWORD sty = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
+    RECT rr = {0, 0, W, H}, r; AdjustWindowRectEx(&rr, sty, FALSE, 0); int ww = rr.right - rr.left, hh = rr.bottom - rr.top;
+    if (own) GetWindowRect(own, &r); else SystemParametersInfoW(SPI_GETWORKAREA, 0, &r, 0);
+    HWND h = CreateWindowExW(own ? 0 : WS_EX_APPWINDOW, L"JBDevUpdate", T(repair ? S_REPAIR : S_UPD_T), sty, r.left + (r.right - r.left - ww) / 2, r.top + (r.bottom - r.top - hh) / 2, ww, hh, own, NULL, hi, NULL);
+    if (!h) return 0;
+    u.b3 = dlgButton(h, IDIGNORE, M, by, SC(150), bh, L"", BS_J_GHOST);
+    u.b2 = dlgButton(h, IDCANCEL, W - M - SC(110) - SC(8) - SC(160), by, SC(160), bh, L"", BS_J_PLAIN);
+    u.b1 = dlgButton(h, IDOK, W - M - SC(110), by, SC(110), bh, L"", BS_J_PRIMARY);
+    SetWindowLongPtrW(h, GWLP_USERDATA, (LONG_PTR)&u); darkTitle(h); if (ownOn) EnableWindow(own, FALSE);
+    updMode(h, &u, U_ASK); if (repair) updStart(h, &u);
+    ShowWindow(h, SW_SHOW); SetForegroundWindow(h); UpdateWindow(h);
+    if (UPDSHOT[0] && !repair) { updShot(h, L"ask"); PostMessageW(h, WM_COMMAND, IDOK, 0); }
+    MSG m;
+    while (!u.done && GetMessageW(&m, NULL, 0, 0)) if (!IsDialogMessageW(h, &m)) { TranslateMessage(&m); DispatchMessageW(&m); }
+    updDrop(&u); if (ownOn) EnableWindow(own, TRUE);
+    SetWindowLongPtrW(h, GWLP_USERDATA, 0); DestroyWindow(h); if (own) SetForegroundWindow(own);
+    return u.result;
+}
 static int cmdRepair(void) {   /* 설정 창에서: 1 = Dev. 를 닫고 다시 엶 */
     DlgCtx c = {0, 0, rpCmd}; int W = SC(520), M = SC(20);
     HWND d = dlgNew(T(S_REPAIR), W, SC(260), &c);
@@ -5204,10 +5364,9 @@ static int cmdRepair(void) {   /* 설정 창에서: 1 = Dev. 를 닫고 다시 �
     dlgButton(d, IDOK, W - M - SC(120), SC(170), SC(120), SC(30), T(S_REPAIR_GO), BS_J_PRIMARY);
     dlgFit(d, SC(170) + SC(30) + SC(16));
     if (dlgRun(d, &c, NULL) != IDOK) return 0;
+    if (updWindow("", 1) != 1) return 0;   /* 취소 · 실패: 플러그인도 그대로 */
     wchar_t dir[MAX_PATH], lp[MAX_PATH]; plDir(dir); plListPath(lp);
     if (dir[0]) plDelTree(dir); if (lp[0]) DeleteFileW(lp);
-    DWORD code = 1;
-    if (!runJdh(BINDIR, L"update --repair --yes --pause", 1, INFINITE, NULL, 0, &code)) { msgf(MB_ICONERROR, L"%ls", T(S_NOJDH)); return 0; }
     return 1;
 }
 
@@ -5472,7 +5631,7 @@ static void selftestNext(void) {
               for (const wchar_t *k = L"x = i"; *k; k++) { PostMessageW(hEdit, WM_CHAR, *k, 1); stPump(60); }
               stPump(150); int nst = 0; if (acOpen()) for (int i = 0; i < nAcShown; i++) nst += !wcscmp(acAt(acShown[i])->lib, L"@stmt"); acClose();
               logLine(L"[selftest] ac ctx var=%d exprstmt=%d", nty, nst);
-              int nr[2] = {0, 0}; static const wchar_t *RT[2] = {L"run ", L"run belongObj(\"a\") "};   /* run 뒤 = 꾸밈말 7 개 · belongObj 를 쓴 뒤 = isCloned 등 5 개 */
+              int nr[2] = {0, 0}; static const wchar_t *RT[2] = {L"run ", L"run belongObj(\"a\") "};   /* run 뒤 = 꾸밈말 8 개 · belongObj 를 쓴 뒤 = isCloned 등 5 개 */
               for (int r = 0; r < 2; r++) {
                   L4 = GetWindowTextLengthW(hEdit); c4.cpMin = c4.cpMax = L4; SendMessageW(hEdit, EM_EXSETSEL, 0, (LPARAM)&c4); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)L"\r"); SendMessageW(hEdit, EM_REPLACESEL, TRUE, (LPARAM)RT[r]); stPump(30);
                   PostMessageW(hEdit, WM_CHAR, L' ', 1); stPump(210); nr[r] = acOpen() ? nAcShown : 0; acClose(); }
@@ -6458,12 +6617,21 @@ static HWND mkChild(const wchar_t *cls, WNDPROC proc, int id, HINSTANCE hi) {
     return CreateWindowExW(0, cls, L"", WS_CHILD | WS_VISIBLE, 0, 0, 10, 10, hMain, (HMENU)(INT_PTR)id, hi, NULL);
 }
 static HFONT mkFont(int px, int weight, const wchar_t *face) { return CreateFontW(-SC(px), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, face); }
+static void uiBase(void) {   /* 화면 배율 · 테마 · 글꼴 (한 번) — 주 창보다 먼저 뜨는 업데이트 창도 씀 */
+    static int once; if (once) return; once = 1;
+    { HDC dc = GetDC(NULL); DPI = GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); if (DPI < 96) DPI = 96; }
+    themeSet(themeNow());
+    /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
+    hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");
+    hFontSmall = mkFont(11, FW_NORMAL, L"Segoe UI"); hFontEmoji = mkFont(15, FW_NORMAL, L"Segoe UI Emoji");
+    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE); hFontLog = mkFont(13, FW_NORMAL, CODEFACE); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
+    hFontIcon = mkFont(15, FW_NORMAL, L"Segoe UI Symbol"); hFontTitle = mkFont(15, FW_SEMIBOLD, L"Segoe UI");
+}
 static void createUI(HINSTANCE hi) {
     LoadLibraryW(L"Msftedit.dll");
-    { HDC dc = GetDC(NULL); DPI = GetDeviceCaps(dc, LOGPIXELSY); ReleaseDC(NULL, dc); if (DPI < 96) DPI = 96; }
+    uiBase();
     INITCOMMONCONTROLSEX ic = {sizeof ic, ICC_TREEVIEW_CLASSES | ICC_BAR_CLASSES | ICC_STANDARD_CLASSES}; InitCommonControlsEx(&ic);
     WM_FINDMSG = RegisterWindowMessageW(FINDMSGSTRINGW);
-    themeSet(themeNow());
     WNDCLASSEXW wc; ZeroMemory(&wc, sizeof wc); wc.cbSize = sizeof wc; wc.lpfnWndProc = WndProc; wc.hInstance = hi; wc.hCursor = LoadCursor(NULL, IDC_ARROW);
     wc.hbrBackground = NULL; wc.lpszClassName = L"JawBreakerDev"; wc.hIcon = LoadIconW(hi, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
@@ -6471,11 +6639,6 @@ static void createUI(HINSTANCE hi) {
     DragAcceptFiles(hMain, TRUE);   /* .jbp 끌어다 놓기 = 플러그인 설치 · 다른 파일 = 프로젝트로 복사 */
     AddClipboardFormatListener(hMain);   /* 편집 → 클립보드 기록 */
     darkTitle(hMain);
-    /* 글꼴: 화면 글자 = Segoe UI (한글은 맑은 고딕으로 이어짐) · 코드 = Consolas (웹 판 --fs 14px · 줄 22px) */
-    hFontUI = mkFont(13, FW_NORMAL, L"Segoe UI"); hFontBold = mkFont(13, FW_SEMIBOLD, L"Segoe UI"); hFontBrand = mkFont(17, FW_BOLD, L"Segoe UI");
-    hFontSmall = mkFont(11, FW_NORMAL, L"Segoe UI"); hFontEmoji = mkFont(15, FW_NORMAL, L"Segoe UI Emoji");
-    hFontCode = mkFont(14 * ZOOM / 100, FW_NORMAL, CODEFACE); hFontLog = mkFont(13, FW_NORMAL, CODEFACE); hFontPath = mkFont(13, FW_NORMAL, L"Segoe UI");
-    hFontIcon = mkFont(15, FW_NORMAL, L"Segoe UI Symbol"); hFontTitle = mkFont(15, FW_SEMIBOLD, L"Segoe UI");
     { WNDCLASSEXW wc2; ZeroMemory(&wc2, sizeof wc2); wc2.cbSize = sizeof wc2; wc2.lpfnWndProc = WelProc; wc2.hInstance = hi; wc2.hCursor = LoadCursor(NULL, IDC_ARROW); wc2.lpszClassName = L"JBDevWelcome"; RegisterClassExW(&wc2);
       hWel = CreateWindowExW(0, L"JBDevWelcome", L"", WS_CHILD | WS_CLIPCHILDREN, 0, 0, 10, 10, hMain, NULL, hi, NULL); }
     for (int i = 0; i < B_N; i++) {
@@ -6639,6 +6802,36 @@ static void handleMsg(MSG *m) {
     if (m->message == WM_KEYDOWN && m->hwnd == hEdit && (m->wParam == VK_BACK || m->wParam == VK_DELETE)) acRefilter();
     if (m->message == WM_LBUTTONDBLCLK && m->hwnd == hLog) { CHARRANGE cr; SendMessageW(hLog, EM_EXGETSEL, 0, (LPARAM)&cr); logJump((int)SendMessageW(hLog, EM_EXLINEFROMCHAR, 0, cr.cpMin)); }
 }
+/* 탐색기의 파일 아이콘 등록 (installer/jdh.iss 의 [Registry] 와 같은 내용): 업데이트는 파일만 바꾸고 설치 프로그램을 거치지 않으므로, 나중 버전에서 생긴 종류 (js · json · yml · txt …) 가 등록되지 않던 것을 Dev. 가 켜질 때 채움
+ *   .jb · .jbl · .jbs 는 늘 · 나머지는 다른 프로그램이 기본으로 잡고 있지 않을 때만 · 이미 같으면 쓰지 않음 */
+static int regStr(const wchar_t *sub, const wchar_t *name, const wchar_t *val) {   /* HKCU\Software\Classes\<sub> — 바꿨으면 1 */
+    wchar_t p[200], cur[MAX_PATH * 2 + 32] = L""; DWORD sz = sizeof cur - sizeof(wchar_t), ty = 0; HKEY k; _snwprintf(p, 200, L"Software\\Classes\\%ls", sub); p[199] = 0;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, p, 0, NULL, 0, KEY_QUERY_VALUE | KEY_SET_VALUE, NULL, &k, NULL)) return 0;
+    int ch = RegQueryValueExW(k, name, NULL, &ty, (BYTE *)cur, &sz) || ty != REG_SZ || wcscmp(cur, val); if (ch) RegSetValueExW(k, name, 0, REG_SZ, (const BYTE *)val, (DWORD)((wcslen(val) + 1) * sizeof(wchar_t)));
+    RegCloseKey(k); return ch;
+}
+static int regOwned(HKEY root, const wchar_t *sub, const wchar_t *name) {   /* 다른 프로그램이 잡고 있나 (지워진 프로그램의 남은 이름은 세지 않음) */
+    HKEY k, q; wchar_t v[260] = L"", u[340]; DWORD sz = sizeof v - sizeof(wchar_t); if (RegOpenKeyExW(root, sub, 0, KEY_QUERY_VALUE, &k)) return 0;
+    if (RegQueryValueExW(k, name, NULL, NULL, (BYTE *)v, &sz)) v[0] = 0; RegCloseKey(k);
+    if (!v[0] || !wcsncmp(v, L"JawBreaker.", 11) || (RegOpenKeyExW(HKEY_CLASSES_ROOT, v, 0, KEY_QUERY_VALUE, &q) && (_snwprintf(u, 340, L"Software\\Classes\\%ls", v), RegOpenKeyExW(HKEY_CURRENT_USER, u, 0, KEY_QUERY_VALUE, &q)))) return 0;
+    RegCloseKey(q); return 1;
+}
+static void regIcons(const wchar_t *root) {   /* root = 설치 폴더 */
+    static const struct { const wchar_t *id, *desc, *ico, *ext; int own; } T_[] = {
+        {L"JawBreaker.Jb", L"JawBreaker 코드", L"jb", L".jb.jbl", 1}, {L"JawBreaker.Jbs", L"JawBreaker 프로젝트", L"jbs", L".jbs", 1},
+        {L"JawBreaker.C", L"C 코드", L"c", L".c.h", 0}, {L"JawBreaker.Cpp", L"C++ 코드", L"cpp", L".cpp.cc.cxx.hpp", 0}, {L"JawBreaker.Js", L"JavaScript 코드", L"js", L".js.mjs", 0},
+        {L"JawBreaker.Json", L"JSON · YAML 파일", L"json", L".json.yml.yaml", 0}, {L"JawBreaker.Text", L"글 파일", L"file", L".txt.md.log.csv.ini.cfg.xml", 0}};
+    int ch = 0; wchar_t s[200], v[MAX_PATH * 2 + 32];
+    for (int i = 0; i < (int)(sizeof T_ / sizeof T_[0]); i++) {
+        _snwprintf(v, MAX_PATH * 2, L"%ls\\bin\\icons\\%ls.ico", root, T_[i].ico); if (GetFileAttributesW(v) == INVALID_FILE_ATTRIBUTES) continue;
+        ch |= regStr(T_[i].id, NULL, T_[i].desc); _snwprintf(s, 200, L"%ls\\DefaultIcon", T_[i].id); ch |= regStr(s, NULL, v);
+        _snwprintf(s, 200, L"%ls\\shell\\open\\command", T_[i].id); _snwprintf(v, MAX_PATH * 2, L"\"%ls\\bin\\jbdev.exe\" \"%%1\"", root); ch |= regStr(s, NULL, v);
+        for (const wchar_t *e = T_[i].ext; e; ) { const wchar_t *n = wcschr(e + 1, L'.'); wchar_t x[16]; size_t L = n ? (size_t)(n - e) : wcslen(e); wcsncpy(x, e, L); x[L] = 0; e = n;
+            _snwprintf(s, 200, L"%ls\\OpenWithProgids", x); ch |= regStr(s, T_[i].id, L"");
+            _snwprintf(s, 200, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\%ls\\UserChoice", x);
+            if (T_[i].own || (!regOwned(HKEY_CLASSES_ROOT, x, NULL) && !regOwned(HKEY_CURRENT_USER, s, L"ProgId") && (_snwprintf(s, 200, L"Software\\Classes\\%ls", x), !regOwned(HKEY_CURRENT_USER, s, NULL)))) ch |= regStr(x, NULL, T_[i].id); } }
+    if (ch) SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, NULL, NULL);   /* 탐색기가 바로 다시 그리게 */
+}
 /* Windows 「앱」 목록의 버전 · 이름을 지금 것으로 (jdh update 로 올리면 설치 때 적힌 값이 남아 있으므로 · 설치 프로그램이 만든 열쇠가 있을 때만) */
 static void regSync(void) {
     HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\{6B1E6C0E-5E0B-4B1B-9C0E-4A44483D4831}_is1", 0, KEY_QUERY_VALUE | KEY_SET_VALUE, &k)) return;
@@ -6648,6 +6841,10 @@ static void regSync(void) {
         wchar_t cur[128] = L""; DWORD sz = sizeof cur, ty = 0;
         if (RegQueryValueExW(k, names[i], NULL, &ty, (BYTE *)cur, &sz) || wcscmp(cur, vals[i])) RegSetValueExW(k, names[i], 0, REG_SZ, (const BYTE *)vals[i], (DWORD)((wcslen(vals[i]) + 1) * sizeof(wchar_t)));
     }
+    /* 설치된 바로 그 Dev. 일 때만 (다른 폴더에 풀어 쓰는 것이 설치본의 아이콘을 가로채지 않게) */
+    wchar_t root[MAX_PATH] = L""; DWORD rs = sizeof root - sizeof(wchar_t); if (RegQueryValueExW(k, L"InstallLocation", NULL, NULL, (BYTE *)root, &rs)) root[0] = 0;
+    size_t rl = wcslen(root); while (rl && root[rl - 1] == L'\\') root[--rl] = 0;
+    if (rl && !_wcsnicmp(BINDIR, root, rl) && !_wcsicmp(BINDIR + rl, L"\\bin")) regIcons(root);
     RegCloseKey(k);
 }
 int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
@@ -6667,11 +6864,13 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cl, int show) {
         else if (!wcscmp(argv[i], L"--safe")) NOPLUG = SAFE = 1;
         else if (!wcscmp(argv[i], L"--shots") && i + 2 < argc) { SELFTEST = SHOTSONLY = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else if (!wcscmp(argv[i], L"--emushot") && i + 2 < argc) { SELFTEST = EMUSHOT = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
+        else if (!wcscmp(argv[i], L"--updshot") && i + 1 < argc) { wcsncpy(UPDSHOT, argv[++i], MAX_PATH - 1); if (i + 1 < argc && !wcscmp(argv[i + 1], L"repair")) { i++; UPDREP = 1; } }   /* 시험: 업데이트 창이 저절로 진행 · 끝나면 닫음 (0 = 바꿨음) */
         else if (!wcscmp(argv[i], L"--soloshot") && i + 2 < argc) { SOLOSHOT = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }   /* 시험: 파일 하나 열기 그림 */
         else if (!wcscmp(argv[i], L"--memtest") && i + 3 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); MEMTEST = _wtoi(argv[i + 3]); i += 3; }
         else if (!wcscmp(argv[i], L"--selftest") && i + 2 < argc) { SELFTEST = 1; noUpdate = 1; openArg = argv[i + 1]; wcsncpy(SELFOUT, argv[i + 2], MAX_PATH - 1); i += 2; }
         else openArg = argv[i];
     }
+    if (UPDSHOT[0]) return (UPDREP ? updWindow("", 1) == 1 : checkUpdate(BINDIR)) ? 0 : 1;
     /* 새 버전 확인 — 업데이트했으면 (이 파일도 바뀌었을 수 있으니) 새 jbdev.exe 로 다시 시작 */
     if (!noUpdate && checkUpdate(BINDIR)) {
         static wchar_t again[MAX_PATH + 32]; _snwprintf(again, MAX_PATH + 32, L"\"%ls\" --no-update", exe); again[MAX_PATH + 31] = 0;

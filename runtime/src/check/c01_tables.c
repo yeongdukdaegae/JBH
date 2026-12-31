@@ -44,6 +44,7 @@ static int ext_ty(int t) { return t == JDH_T_BUF ? TY_DATA : t == JDH_T_INT ? TY
 #define OJE_ID "obJector"   /* 3D (DisPlayer 의 형제 · 둘은 같이 못 씀 · 2D 는 UI 로만) */
 #define STORE_ID "Store"   /* 저장 (Use Store call db; · store.c) */
 #define LM_ID "Locmitt"   /* 같은 게임끼리 주고받기 (Use Locmitt call lm; · locmitt.c · EXE · HTML · APK) */
+#define MOZ_ID "mozzarella"   /* 악기 (soundMaster 하위 · Use mozzarella call moz;) */
 #define OPX_ID "optix"      /* 빛 (obJector 하위 · 옛 oje 빛은 레거시) */
 #define TRA_ID "Terra"      /* 지형 (0.10.1 · jook 하위 (obJector → jook → Terra) · terra.c) */
 #define TRA_NEED "Terra 는 jook (obJector 하위) 의 하위 라이브러리라 이 파일에 'Use obJector call 별칭;' 과 'Use jook call 별칭;' 도 필요합니다"
@@ -62,7 +63,7 @@ static const Spec DIS_FUNCS[] = {
     {"setObjCyl",4,{M12,S_,F_,C_}},{"saveAsSvg",2,{S_,S_}},{"setObjFan",6,{M12,S_,F_,F_,F_,C_}},{"setFanAngle",2,{S_,F_}},{"setFanPivot",2,{S_,F_}},{"setGraph",10,{M12,M12,S_,M12,L_,F_,M12,C_,C_,C_}},{"setGraphGrid",2,{S_,M12}},{"setGraphRatio",2,{S_,L_}},{"setGraphLine",2,{S_,F_}},{"setGraphHighlight",2,{S_,M12}},{"setGraphColor",4,{S_,C_,C_,C_}},{"setGraphText",3,{S_,M12,S_}},{"setGphCont",3,{S_,A_,M12}},{"setObjPlg",6,{M12,M12,M12,M12,S_,C_}},{"setObjAlpha",2,{S_,F_}},
     {"disableObj",1,{S_}},{"enableObj",1,{S_}},{"setObjRenderable",1,{S_}},{"setObjRenderableOut",1,{S_}},{"setObjColor",2,{S_,C_}},{"setObjOverlay",3,{S_,C_,I_}},{"setObjHue",2,{S_,F_}},{"setObjSat",2,{S_,F_}},{"setObjBright",2,{S_,F_}},{"setGlow",3,{S_,C_,F_}},
     {"rotateObj",3,{S_,F_,I_}},{"setRenderLimit",1,{I_}},{"setTilemap",2,{M12,S_}},{"setParticle",8,{M12,S_,M12,B_,B_,I_,F_,C_}},{"setFog",9,{A_,M12,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M12}},{"offFog",1,{S_}},{"clearFog",0},{"setVideoPlayer",6,{M12,S_,S_,I_,I_,I_}},{"videoOff",1,{S_}},{"videoPause",2,{S_,B_}},{"videoSeek",2,{S_,I_}},{"videoVol",2,{S_,I_}},{"videoLoop",2,{S_,B_}},{NULL}};
-static const Spec CAN_FUNCS[] = {{"setPIPScene",3,{S_,M12,M12}},{"offPIPScene",1,{S_}},{"setText",6,{M12,S_,S_,F_,B_,C_}},{"setUi",1,{S_}},{"setInputBox",5,{M12,M12,S_,S_,C_}},{"setInputMode",2,{S_,S_}},{"setInputMax",2,{S_,I_}},{"setInputText",2,{S_,S_}},{"focusInput",1,{S_}},{"setVideoPlayer",6,{M12,S_,S_,I_,I_,I_}},{"videoOff",1,{S_}},{"videoPause",2,{S_,B_}},{"videoSeek",2,{S_,I_}},{"videoVol",2,{S_,I_}},{"videoLoop",2,{S_,B_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
+static const Spec CAN_FUNCS[] = {{"lockMouse",1,{B_}},{"setSlider",7,{M12,M12,S_,F_,F_,F_,C_}},{"setSliderStep",2,{S_,F_}},{"setSliderVal",2,{S_,F_}},{"setPIPScene",3,{S_,M12,M12}},{"offPIPScene",1,{S_}},{"setText",6,{M12,S_,S_,F_,B_,C_}},{"setUi",1,{S_}},{"setInputBox",5,{M12,M12,S_,S_,C_}},{"setInputMode",2,{S_,S_}},{"setInputMax",2,{S_,I_}},{"setInputText",2,{S_,S_}},{"focusInput",1,{S_}},{"setVideoPlayer",6,{M12,S_,S_,I_,I_,I_}},{"videoOff",1,{S_}},{"videoPause",2,{S_,B_}},{"videoSeek",2,{S_,I_}},{"videoVol",2,{S_,I_}},{"videoLoop",2,{S_,B_}},{"setasButton",1,{S_}},{"bindInput",1,{S_}},{"setUpScene",0},{"nameScene",1,{S_}},{"setScene",1,{S_}},
     {"sendtoScene",1,{S_}},{"popupScene",1,{S_}},{"closeScene",0},{"obj.setExistableScene",2,{S_,S_}},{NULL}};
 /* obJector 의 3D 명령 (나머지 이름은 DisPlayer 와 같은 명령 — 만든 2D 오브젝트는 모두 UI) · 실행은 M_DIS 와 같은 길 (gfx.c) */
 static const Spec OJE_FUNCS[] = {{"playModelAnim",3,{S_,S_,B_}},{"stopModelAnim",1,{S_}},{"setModelAnimSpeed",2,{S_,F_}},{"setAnimLayer",3,{S_,S_,S_}},{"setBoneChild",2,{S_,S_}},{"setBoneLook",3,{S_,S_,M13}},{"setBoneIK",3,{S_,S_,A_}},{"setIKBend",3,{S_,S_,M13}},{"setFootIK",3,{S_,L_,F_}},{"setStream",2,{S_,B_}},{"setFog",9,{A_,M13,F_,C_,F_,F_,I_,I_,S_}},{"setFogTexture",2,{S_,S_}},{"setFogRise",2,{S_,F_}},{"setFogWind",1,{M13}},{"offFog",1,{S_}},{"clearFog",0},{"setParentOf",1,{S_}},{"setChildOf",1,{S_}},{"setVector",3,{S_,S_,S_}},{"setLine",3,{S_,F_,C_}},{"setLink",2,{S_,S_}},{"escParent",1,{S_}},{"splitParent",1,{S_}},{"setParticle",8,{M13,S_,M13,B_,B_,I_,F_,C_}},{"setCube",4,{M13,M13,S_,C_}},{"setCamera",2,{M13,M13}},{"setFov",1,{F_}},{"orbitCamera",3,{F_,F_,F_}},{"orbitDrag",1,{B_}},
@@ -75,6 +76,7 @@ static const Spec MAG_FUNCS[] = {{"importFile",1,{S_}},{"importFolder",1,{S_}},{
 static const Spec SND_FUNCS[] = {{"setSpeaker",1,{S_}},{"playSfx",3,{S_,S_,I_}},{"setVol",2,{S_,I_}},
     {"repeatingPlay",3,{S_,S_,I_}},{"repeatPart",4,{S_,S_,I_,I_}},{"repatPart",4,{S_,S_,I_,I_}},{"introPart",4,{S_,S_,I_,I_}},{"break",1,{S_}},{"setFadein",2,{S_,I_}},{"setFadeout",2,{S_,I_}},
     {"spk.belongto",2,{S_,S_}},{"spk.belongtoScene",2,{S_,S_}},{NULL}};
+static const Spec MOZ_FUNCS[] = {{"playNote",6,{S_,F_,I_,I_,F_,F_}},{"setAsVInst",4,{S_,I_,F_,I_}},{NULL}};
 static const Spec CAM_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas",1,{S_}},
     {"cam.setZoom",2,{S_,F_}},{"cam.moveCamto",2,{S_,M12}},{"cam.follow",2,{S_,S_}},{"cam.followOut",1,{S_}},{NULL}};
 static const Spec YUN_FUNCS[] = {{"setUpCam",0},{"setCam",1,{S_}},{"setMainCamas",1,{S_}},
@@ -88,7 +90,7 @@ static const Spec COL_FUNCS[] = {{"setVelocity",2,{S_,M12}},{"setVelocityX",2,{S
     {"setColliderVisible",1,{B_}},{"setGravity",1,{F_}},{"setTrigger",4,{M12,M12,S_,B_}},{"setLink",2,{S_,S_}},
     {"setMaterial",4,{S_,F_,F_,F_}},{"obj.setObjMaterialAs",2,{S_,S_}},{"setObjMaterialAs",2,{S_,S_}},{"setCenter",2,{S_,M12}},{"setMassCenter",2,{S_,M12}},{"setMass",2,{S_,F_}},{"push",2,{S_,M12}},{"setSpin",2,{S_,F_}},{NULL}};
 static const Spec BUILTINS[] = {{"log",1,{A_}},{"print",1,{A_}},{"setVarHouse",1,{A_}},{"wait",1,{I_}},{"terminate",0},{"terminateThis",0},{"collectGarbage",0},{"sendto",1,{S_}},
-    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"setAlert",1,{S_}},{"padRumble",2,{F_,I_}},{"clearAlert",0},{"getInputPermit",0},{"compClick",1,{S_}},{"compHold",1,{S_}},{"compReleaseKey",1,{S_}},{"moveCs",1,{M12}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
+    {"break",0},{"return",0},{"returnVal",1,{A_}},{"__leave",0},{"goTo",1,{I_}},{"label",1,{S_}},{"setup",1,{S_}},{"extends",1,{S_}},{"deBug",1,{S_}},{"termDebug",1,{S_}},{"breakRun",1,{S_}},{"transmittToOther",2,{S_,S_}},{"setClass",1,{S_}},{"hookClass",1,{S_}},{"runClass",1,{S_}},{"runLoaded",1,{S_}},{"belongToClass",1,{S_}},{"freezeRun",1,{S_}},{"reviveRun",1,{S_}},{"throw",1,{S_}},{"timeSetUtc",1,{F_}},{"setFps",1,{F_}},{"setMaxCore",1,{I_}},{"__runCore",1,{I_}},{"__runCores",1,{A_}},{"__runVCore",1,{I_}},{"setCoreShare",1,{A_}},{"copyText",1,{S_}},{"setAlert",1,{S_}},{"padRumble",2,{F_,I_}},{"clearAlert",0},{"getInputPermit",0},{"compClick",1,{S_}},{"compHold",1,{S_}},{"compReleaseKey",1,{S_}},{"moveCs",1,{M12}},{"pasteText",0},{"textInput",1,{B_}},{"setInput",1,{S_}},
     {"keyClick",1,{S_}},{"keyPush",1,{S_}},{"keyRlse",1,{S_}},
     {"setJson",2,{S_,J_}},{"genJson",2,{S_,S_}},{"loadJson",2,{S_,S_}},{"exportFile",2,{S_,S_}},{"openFile",1,{S_}},{"copyFileData",1,{S_}},{"overWriteFile",2,{A_,S_}},{"openExFile",2,{S_,S_}},{"updateExFile",1,{A_}},{"saveExFile",2,{A_,S_}},
     {NULL}};
@@ -124,7 +126,7 @@ static char *specList(const Spec *t, const char *pre, int objStyle) {
     return s;
 }
 int is_builtin_lib(const char *l) {
-    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID);
+    return !strcmp(l, "jawbreaker") || !strcmp(l, ZER_ID) || !strcmp(l, STORE_ID) || !strcmp(l, LM_ID) || !strcmp(l, DIS_ID) || !strcmp(l, OJE_ID) || !strcmp(l, COL_ID) || !strcmp(l, CAN_ID) || !strcmp(l, MAG_ID) || !strcmp(l, SND_ID) || !strcmp(l, CAM_ID) || !strcmp(l, YUN_ID) || !strcmp(l, BOX_ID) || !strcmp(l, WAK_ID) || !strcmp(l, FLW_ID) || !strcmp(l, SFK_ID) || !strcmp(l, GLM_ID) || !strcmp(l, KEF_ID) || !strcmp(l, PJ_ID) || !strcmp(l, TRA_ID) || !strcmp(l, OPX_ID) || !strcmp(l, MOZ_ID);
 }
 static int usesDis(Module *m) { for (int i = 0; m && i < m->nuses; i++) if (!strcmp(m->uses[i].lib, DIS_ID) || !strcmp(m->uses[i].lib, OJE_ID)) return 1; return 0; }   /* "run.오브젝트" = 오브젝트가 있는 파일만 */
 const char *mod_use(Module *m, const char *alias) { for (int i = 0; i < m->nuses; i++) if (m->uses[i].alias == alias || !strcmp(m->uses[i].alias, alias)) return m->uses[i].lib; return NULL; }
@@ -151,6 +153,11 @@ static int assignable(int to, int from) {
 int jb_assignable(int to, int from) { return assignable(to, from); }
 static int isNum(int t) { return t == TY_INT || t == TY_FLOAT || t == TY_BIT; }
 Module *lib_by_id(const char *id) { for (int i = 0; i < P.nlibs; i++) if (!strcmp(P.libs[i]->name, id)) return P.libs[i]; return NULL; }
+Module *loaded_run(const char *n, Node **def) {
+    for (int i = 0; i < P.ntasks; i++) { Module *m = P.tasks[i]; if (!m->hasStart) continue;
+        for (int q = 0; q < m->ast.n; q++) { Node *s = m->ast.v[q]; if (s->k == N_FUNC && s->atStart && !strcmp(s->name, n)) { *def = s; return m; } } }
+    return NULL;
+}
 Module *task_by_path(const char *path) { for (int i = 0; i < P.ntasks; i++) if (!strcmp(P.tasks[i]->file, path)) return P.tasks[i]; return NULL; }
 static Node *mod_func(Module *m, const char *n) { for (int i = 0; i < m->nfuncs; i++) if (m->funcs[i]->name == n || !strcmp(m->funcs[i]->name, n)) return m->funcs[i]; return NULL; }
 static Module *resolveFunc(const char *id, const char *n, Node **def) {

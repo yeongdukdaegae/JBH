@@ -354,11 +354,15 @@ int cave_drop(Cave *C, const double *lo, const double *hi) {   /* 상자와 겹�
     C->ver++; return n;
 }
 int cave_load(Cave *C, const unsigned char *b, size_t len) {   /* 칸 크기는 파일 것 · 파일에 있는 조각은 파일 값으로 바꿈 */
-    double cs; int n, off = 0, ver = 0; if (len < 10 || sscanf((const char *)b, "JBCAVE %d %lf %d\n%n", &ver, &cs, &n, &off) < 3 || off <= 0 || !(cs > 0) || ver < 1 || ver > 2) return 0;
+    double cs; int n, off = 0, ver = 0; char hd[80]; while (off < 79 && (size_t)off < len && b[off] != '\n') { hd[off] = (char)b[off]; off++; } hd[off] = 0;
+    if ((size_t)off >= len || b[off++] != '\n' || sscanf(hd, "JBCAVE %d %lf %d", &ver, &cs, &n) < 3 ||   /* 머리 줄만 따로 읽음: 줄바꿈까지 sscanf 에 맡기면 첫 조각의 자리가 9 ~ 13 · 32 일 때 그 바이트도 공백으로 삼킴 */
+        !(cs >= 0.0999 && cs <= 8.001) || ver < 1 || ver > 2 || n < 0) return 0;
+    if ((size_t)off > len || (len - (size_t)off) / (12 + CN3) < (size_t)n) return 0;   /* 다 들어 있고 자리가 맞는 파일만 — 하나라도 틀리면 동굴을 건드리지 않음 */
+    for (int k = 0; k < n; k++) { int ijk[3]; memcpy(ijk, b + (size_t)off + (size_t)k * (12 + CN3), 12); for (int a = 0; a < 3; a++) if (ijk[a] < -(1 << 20) || ijk[a] > 1 << 20) return 0; }
     if (fabs(cs - C->cs) > 1e-9) { C->cs = cs; C->far = -4 * cs; C->lo = -12 * cs; }
     double sc = ver == 1 ? 31.0 : 10.0;
     size_t p = (size_t)off;
-    for (int k = 0; k < n; k++) { if (p + 12 + CN3 > len) return 0; int ijk[3]; memcpy(ijk, b + p, 12); p += 12;
+    for (int k = 0; k < n; k++) { int ijk[3]; memcpy(ijk, b + p, 12); p += 12;
         CaveCh *h = cave_chunk(C, ijk[0], ijk[1], ijk[2], 1); h->dirty = 1;
         for (int q = 0; q < CN3; q++) { double v = (signed char)b[p + q] / sc * C->cs; if (v < C->lo) v = C->lo; h->c[q] = (float)v; }
         p += CN3; }

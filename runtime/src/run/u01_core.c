@@ -423,8 +423,37 @@ Value dflt(int ty, const int *dims) {
     }
     return v_num(0);
 }
+/* 꺼낸 항목을 받는 형식으로 — 뜻이 같은 것끼리만: 숫자만 든 [1, 2, 3] 은 행렬 · 리스트 · compound 어느 것으로도 받음
+ * (네트워크 · JSON · Store 로 온 [x, y, z] 는 compound 라서 그대로는 위치 자리 · matrix 변수에 못 넣었음) */
+static Value itemConv(Value v, int w) {
+    if (w == TY_MATRIX && v.k == V_LIST && !v.u.l->rec && v.u.l->n) {
+        List *l = v.u.l; int r = 1, c = l->n, ok = 1;
+        if (l->items[0].k != V_NUM) {   /* [[1, 2], [3, 4]] = 두 줄 */
+            r = l->n; c = l->items[0].k == V_LIST ? l->items[0].u.l->n : l->items[0].k == V_MAT && l->items[0].u.m->r == 1 ? l->items[0].u.m->c : 0; ok = c > 0;
+            for (int i = 0; i < r && ok; i++) { Value *y = &l->items[i];
+                if (y->k == V_MAT) ok = y->u.m->r == 1 && y->u.m->c == c;
+                else if (y->k == V_LIST && !y->u.l->rec && y->u.l->n == c) { for (int j = 0; j < c && ok; j++) ok = y->u.l->items[j].k == V_NUM; }
+                else ok = 0; }
+        } else for (int j = 0; j < c && ok; j++) ok = l->items[j].k == V_NUM;
+        if (!ok) return v;
+        Value m = v_mat(r, c);
+        for (int i = 0; i < r; i++) for (int j = 0; j < c; j++) { Value *y = &l->items[l->items[0].k == V_NUM ? j : i];
+            m.u.m->d[i * c + j] = y->k == V_NUM ? y->u.n : y->k == V_MAT ? y->u.m->d[j] : y->u.l->items[j].u.n; }
+        v_free(&v); return m;
+    }
+    if ((w == TY_LIST || w == TY_COMPOUND) && v.k == V_MAT && v.u.m->r == 1) {
+        Value l = v_list(w == TY_COMPOUND); for (int j = 0; j < v.u.m->c; j++) list_push(l.u.l, v_num(v.u.m->d[j]));
+        v_free(&v); return l;
+    }
+    if (w == TY_LIST && v.k == V_LIST && v.u.l->comp && !v.u.l->rec) {
+        for (int i = 0; i < v.u.l->n; i++) if (v.u.l->items[i].k != V_NUM && v.u.l->items[i].k != V_STR) return v;
+        l_mut(&v); v.u.l->comp = 0; return v;
+    }
+    if (w == TY_COMPOUND && v.k == V_LIST && !v.u.l->comp) { l_mut(&v); v.u.l->comp = 1; return v; }
+    return v;
+}
 static Value dynChk(Value v, Node *n) {
-    int w = n->chk;
+    int w = n->chk; if (w == TY_MATRIX || w == TY_LIST || w == TY_COMPOUND) v = itemConv(v, w);
     if (isRec(w)) {   /* 항목 → 타입: 같은 타입 · compound 의 [이름, 값] 짝 */
         Value r; if (rec_from(v, w, &r)) { v_free(&v); return r; }
         char *k = kind_txt(v); RT(n, "항목이 %s 이(가) 아닙니다 (값: %s)", ty_name(w), k);

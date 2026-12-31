@@ -8,7 +8,8 @@ static unsigned char *b64dec(const char *s, size_t *len) {
     for (size_t i = 0; i < L; i++) { int v = T[(unsigned char)s[i]]; if (v < 0) continue; acc = acc << 6 | (uint32_t)v; bits += 6; if (bits >= 8) { bits -= 8; o[n++] = (unsigned char)(acc >> bits & 255); } }
     *len = n; return o;
 }
-typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; } TL;
+#define TL_CHUNK 1024
+typedef struct { int w, h; double ts; int ntex; char **texData; int *texCol, *texClimb; char **texName; int nl; int *lvis; int **ltiles; int hasZero, zero[2]; Img **layerImg; unsigned char **texPx; int *texW, *texH; unsigned char *texAny; } TL;
 TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
     jp = text; J *j = jv();
     if (!j) { snprintf(err, en, "'%s' 은(는) 올바른 타일맵 파일이 아닙니다 (JSON 이 아님)", path); return NULL; }
@@ -16,8 +17,11 @@ TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
     if (!fmt || fmt->t != 2 || strcmp(fmt->s, "jawbreaker-tilemap") || !layers || layers->t != 3 || !texs || texs->t != 3) { snprintf(err, en, "'%s' 은(는) 타일맵 에디터의 .tl 파일이 아닙니다", path); return NULL; }
     TL *t = jb_calloc(sizeof(TL));
     J *jw = jget(j, "width"), *jh = jget(j, "height"), *jt = jget(j, "tileSize");
-    t->w = jw && jw->t == 1 ? (int)jw->n : 0; t->h = jh && jh->t == 1 ? (int)jh->n : 0; t->ts = jt && jt->t == 1 ? jt->n : jt && jt->t == 2 ? atof(jt->s) : 0;
-    if (!(t->w > 0 && t->h > 0 && t->ts > 0)) { snprintf(err, en, "'%s' 의 크기가 올바르지 않습니다", path); return NULL; }
+    #define TLN(q) ((q) && (q)->t == 1 && (q)->n >= 1 && (q)->n <= 1e6 ? (int)(q)->n : 0)
+    t->w = TLN(jw); t->h = TLN(jh);
+    #undef TLN
+    t->ts = jt && jt->t == 1 ? jt->n : jt && jt->t == 2 ? atof(jt->s) : 0;
+    if (!(t->w > 0 && t->h > 0 && t->ts > 0) || (double)t->w * t->h > 1e8 || t->ts * t->w > 1e9 || t->ts * t->h > 1e9 || (t->ts * t->w / TL_CHUNK + 1) * (t->ts * t->h / TL_CHUNK + 1) > 1.6e7) { snprintf(err, en, "'%s' 의 크기가 올바르지 않습니다", path); return NULL; }
     t->ntex = texs->na; t->texData = jb_calloc(sizeof(char*) * (t->ntex + 1)); t->texCol = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texClimb = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texName = jb_calloc(sizeof(char*) * (t->ntex + 1));
     int miss = 0;
     for (int i = 0; i < t->ntex; i++) {
@@ -35,6 +39,7 @@ TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
         if (!tl || tl->t != 3 || tl->na != t->w * t->h) { snprintf(err, en, "'%s' 레이어 %d 의 칸 수가 %d×%d 와 다릅니다", path, li, t->w, t->h); return NULL; }
         t->ltiles[li] = jb_alloc(sizeof(int) * t->w * t->h);
         for (int i = 0; i < t->w * t->h; i++) { J *x = tl->a[i]; double q = x->t == 1 ? x->n : -1; t->ltiles[li][i] = (q == floor(q) && q >= 0 && q < t->ntex) ? (int)q : -1; }
+        free(tl->a); tl->a = NULL; tl->na = 0;
     }
     J *z = jget(j, "zero");
     if (z && z->t == 3 && z->na >= 2 && z->a[0]->t == 1 && z->a[1]->t == 1) {
@@ -45,16 +50,28 @@ TL *tl_parse(const char *path, const char *text, char *err, size_t en) {
 }
 /* 타일맵 레이어: 전에는 레이어 하나를 (칸 수 × 타일 크기) 픽셀의 그림 한 장으로 미리 그려, 큰 맵은 메모리를 크게 쓰고
  *   GPU 그림 크기 한도 (흔히 4096 ~ 16384) 를 넘으면 맵이 안 보였음 → TL_CHUNK 픽셀 조각으로 나눠, 화면에 처음 보일 때 그 조각만 만들고 보이는 조각만 그림 (빈 조각은 건너뜀) */
-#define TL_CHUNK 1024
-typedef struct TLC { TL *t; int li, nx, ny; Img **ck; unsigned char *st; } TLC;   /* st: 0 아직 · 1 만듦 · 2 비어 있음 */
+typedef struct TLC { TL *t; int li, nx, ny; Img **ck; unsigned char *st; unsigned *use; } TLC;   /* st: 0 아직 · 1 만듦 · 2 비어 있음 */
 static void tlDecode(TL *t) {
     if (t->texPx) return;
-    t->texPx = jb_calloc(sizeof(unsigned char*) * (t->ntex + 1)); t->texW = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texH = jb_calloc(sizeof(int) * (t->ntex + 1));
+    t->texPx = jb_calloc(sizeof(unsigned char*) * (t->ntex + 1)); t->texW = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texH = jb_calloc(sizeof(int) * (t->ntex + 1)); t->texAny = jb_calloc(t->ntex + 1);
     for (int i = 0; i < t->ntex; i++) {
         const char *d = t->texData[i]; if (!d) continue;
         const char *comma = strchr(d, ','); if (!comma) continue;
         size_t len; unsigned char *b = b64dec(comma + 1, &len); int n;
         t->texPx[i] = stbi_load_from_memory(b, (int)len, &t->texW[i], &t->texH[i], &n, 4); free(b);
+        if (t->texPx[i]) for (int q = 0, m = t->texW[i] * t->texH[i]; q < m; q++) { unsigned char *c = t->texPx[i] + q * 4; if (c[3]) t->texAny[i] = 1; else c[0] = c[1] = c[2] = 0; }   /* 안 보이는 픽셀의 색은 0 (예전 조각 그림과 같게) */
+    }
+}
+/* 만들어 둔 조각은 TL_KEEP 장까지만 — 넘으면 오래 안 보인 것부터 놓음 (넓은 맵을 돌아다니면 조각마다 8 MB 가 끝없이 쌓였음) · 다시 보이면 다시 만듦 */
+#define TL_KEEP 48
+static struct { TLC *k; int ci; } *TLL; static int nTLL, capTLL; static unsigned tlFrame;
+static void tlTrim(void) {
+    while (nTLL > TL_KEEP) {
+        int b = -1; unsigned old = 0; for (int i = 0; i < nTLL; i++) { unsigned a = tlFrame - TLL[i].k->use[TLL[i].ci]; if (a > old) { old = a; b = i; } }
+        if (b < 0 || old < 30) return;   /* 지금 보이는 것은 몇 장이든 그대로 */
+        TLC *k = TLL[b].k; int ci = TLL[b].ci; Img *im = k->ck[ci]; TLL[b] = TLL[--nTLL];
+        if (im->tex) { SDL_DestroyTexture(im->tex); im->tex = NULL; } if (im->sil) { SDL_DestroyTexture(im->sil); im->sil = NULL; } if (im->up) { SDL_DestroyTexture(im->up); im->up = NULL; } imgLodFree(im);
+        free(im->px); im->px = NULL; k->st[ci] = 0;
     }
 }
 static Img *tlChunk(TLC *k, int cx, int cy, int W, int H) {   /* 조각 (cx, cy) 의 그림 — 픽셀은 예전 한 장 그림의 같은 자리와 똑같음 */
@@ -65,31 +82,34 @@ static Img *tlChunk(TLC *k, int cx, int cy, int W, int H) {   /* 조각 (cx, cy)
     unsigned char *px = jb_calloc((size_t)cw * ch * 4); int any = 0;
     int tx0 = (int)floor(X0 / t->ts) - 1, tx1 = (int)ceil((X0 + cw) / t->ts) + 1, ty0 = (int)floor(Y0 / t->ts) - 1, ty1 = (int)ceil((Y0 + ch) / t->ts) + 1;
     if (tx0 < 0) tx0 = 0; if (ty0 < 0) ty0 = 0; if (tx1 > t->w) tx1 = t->w; if (ty1 > t->h) ty1 = t->h;
+    int *cs = jb_alloc(sizeof(int) * (cw + 1));   /* 타일 안의 가로 자리 → 그림의 가로 자리 (줄마다 다시 계산하지 않게) */
     for (int ty = ty0; ty < ty1; ty++) for (int tx = tx0; tx < tx1; tx++) {
         int v = t->ltiles[k->li][ty * t->w + tx]; if (v < 0 || !t->texPx[v]) continue;
         const unsigned char *tp = t->texPx[v]; int tw = t->texW[v], th = t->texH[v];
         double x0 = tx * t->ts, y0 = ty * t->ts;
         int A0 = (int)floor(x0 + 0.5), B0 = (int)floor(y0 + 0.5), A1 = (int)floor(x0 + t->ts + 0.5), B1 = (int)floor(y0 + t->ts + 0.5);
         if (A0 < X0) A0 = X0; if (B0 < Y0) B0 = Y0; if (A1 > X0 + cw) A1 = X0 + cw; if (B1 > Y0 + ch) B1 = Y0 + ch;
-        for (int y = B0; y < B1; y++) for (int x = A0; x < A1; x++) {
-            int sx = (int)((x - x0 + 0.5) / t->ts * tw), sy = (int)((y - y0 + 0.5) / t->ts * th);
-            if (sx >= tw) sx = tw - 1; if (sy >= th) sy = th - 1; if (sx < 0) sx = 0; if (sy < 0) sy = 0;
-            const unsigned char *sp = tp + (sy * tw + sx) * 4; unsigned char *d = px + ((size_t)(y - Y0) * cw + (x - X0)) * 4;
-            float a = sp[3] / 255.0f, da = d[3] / 255.0f, oa = a + da * (1 - a);
-            if (oa <= 0) continue;
-            for (int q = 0; q < 3; q++) d[q] = (unsigned char)((sp[q] * a + d[q] * da * (1 - a)) / oa + 0.5f);
-            d[3] = (unsigned char)(oa * 255 + 0.5f); any = 1;
+        if (A1 <= A0 || B1 <= B0) continue;
+        int line = 1;   /* 배율 1 = 한 줄을 그대로 베낌 */
+        for (int x = A0; x < A1; x++) { int sx = (int)((x - x0 + 0.5) / t->ts * tw); if (sx >= tw) sx = tw - 1; if (sx < 0) sx = 0; cs[x - A0] = sx; if (sx != cs[0] + x - A0) line = 0; }
+        for (int y = B0; y < B1; y++) {
+            int sy = (int)((y - y0 + 0.5) / t->ts * th); if (sy >= th) sy = th - 1; if (sy < 0) sy = 0;
+            const uint32_t *sp = (const uint32_t *)(tp + (size_t)sy * tw * 4); uint32_t *d = (uint32_t *)(px + ((size_t)(y - Y0) * cw + (A0 - X0)) * 4); int n = A1 - A0;   /* 칸마다 타일 하나라 아래에 깔린 것이 없음 → 그대로 옮김 */
+            if (line) memcpy(d, sp + cs[0], (size_t)n * 4); else for (int x = 0; x < n; x++) d[x] = sp[cs[x]];
         }
+        any |= t->texAny[v];
     }
+    free(cs);
     if (!any) { free(px); k->st[ci] = 2; return NULL; }
-    Img *im = jb_calloc(sizeof(Img)); im->path = "tilemap-chunk"; im->px = px; im->w = cw; im->h = ch; im->loaded = 1;
+    Img *im = k->ck[ci] ? k->ck[ci] : jb_calloc(sizeof(Img)); im->path = "tilemap-chunk"; im->px = px; im->w = cw; im->h = ch; im->loaded = 1; im->raw = 1;   /* 늘 가까운 픽셀로 그림 → 안 보이는 픽셀에 색을 번지게 할 필요 없음 */
+    if (nTLL == capTLL) { capTLL = capTLL ? capTLL * 2 : 64; TLL = jb_realloc(TLL, sizeof(*TLL) * capTLL); } TLL[nTLL].k = k; TLL[nTLL++].ci = ci;
     k->ck[ci] = im; k->st[ci] = 1; return im;
 }
 Img *rd_tilemap_layer(TL *t, int li, const char *key) {
     if (t->layerImg[li]) return t->layerImg[li];
     int W = (int)fmax(1, floor(t->w * t->ts + 0.5)), H = (int)fmax(1, floor(t->h * t->ts + 0.5));
     TLC *k = jb_calloc(sizeof(TLC)); k->t = t; k->li = li; k->nx = (W + TL_CHUNK - 1) / TL_CHUNK; k->ny = (H + TL_CHUNK - 1) / TL_CHUNK;
-    k->ck = jb_calloc(sizeof(Img*) * k->nx * k->ny); k->st = jb_calloc((size_t)k->nx * k->ny);
+    k->ck = jb_calloc(sizeof(Img*) * k->nx * k->ny); k->st = jb_calloc((size_t)k->nx * k->ny); k->use = jb_calloc(sizeof(unsigned) * k->nx * k->ny);
     Img *im = jb_calloc(sizeof(Img)); im->path = jb_in(key); im->w = W; im->h = H; im->loaded = 1; im->tlc = k;
     t->layerImg[li] = im;
     return im;
@@ -102,7 +122,15 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
     int fx = o->tex.x2 < o->tex.x1, fy = o->tex.y2 < o->tex.y1;
     if (rw <= 0 || rh <= 0) return;
     double L = px - sw / 2, T = py + sh / 2;   /* 그림의 왼쪽 위 (세계) */
-    for (int cy = 0; cy < k->ny; cy++) for (int cx = 0; cx < k->nx; cx++) {
+    int cx0 = (int)floor(sx / TL_CHUNK), cx1 = (int)ceil((sx + rw) / TL_CHUNK), cy0 = (int)floor(sy / TL_CHUNK), cy1 = (int)ceil((sy + rh) / TL_CHUNK);
+    if (!rot && sw > 0 && sh > 0) {   /* 화면에 걸치는 조각의 범위만 (맵이 넓으면 조각이 수백만 개) */
+        double u0 = (vx - vw - L) / sw, u1 = (vx + vw - L) / sw, v0 = (T - vy - vh) / sh, v1 = (T - vy + vh) / sh, t_;
+        if (fx) { t_ = 1 - u1; u1 = 1 - u0; u0 = t_; } if (fy) { t_ = 1 - v1; v1 = 1 - v0; v0 = t_; }
+        cx0 = (int)fmax(cx0, floor((sx + u0 * rw) / TL_CHUNK) - 1); cx1 = (int)fmin(cx1, ceil((sx + u1 * rw) / TL_CHUNK) + 1); cy0 = (int)fmax(cy0, floor((sy + v0 * rh) / TL_CHUNK) - 1); cy1 = (int)fmin(cy1, ceil((sy + v1 * rh) / TL_CHUNK) + 1);
+    }
+    if (cx0 < 0) cx0 = 0; if (cy0 < 0) cy0 = 0; if (cx1 > k->nx) cx1 = k->nx; if (cy1 > k->ny) cy1 = k->ny;
+    { static long rf = -1; if (rf != tcFrame) { rf = tcFrame; tlFrame++; if (nTLL > TL_KEEP) tlTrim(); } }
+    for (int cy = cy0; cy < cy1; cy++) for (int cx = cx0; cx < cx1; cx++) {
         double X0 = cx * TL_CHUNK, Y0 = cy * TL_CHUNK, X1 = fmin(im->w, X0 + TL_CHUNK), Y1 = fmin(im->h, Y0 + TL_CHUNK);
         double a0 = fmax(X0, sx), a1 = fmin(X1, sx + rw), b0 = fmax(Y0, sy), b1 = fmin(Y1, sy + rh);   /* 텍스쳐 칸과 겹치는 부분 */
         if (a1 <= a0 || b1 <= b0) continue;
@@ -112,7 +140,7 @@ static void tlDraw(Obj *o, Img *im, double px, double py, double sw, double sh, 
         double wx0 = L + u0 * sw, wx1 = L + u1 * sw, wy0 = T - v0 * sh, wy1 = T - v1 * sh;
         double ccx = (wx0 + wx1) / 2, ccy = (wy0 + wy1) / 2, cw = wx1 - wx0, chh = wy0 - wy1;
         if (!rot && (fabs(ccx - vx) - cw / 2 > vw || fabs(ccy - vy) - chh / 2 > vh)) continue;
-        Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue; ci = adjImg(o, ci);
+        k->use[cy * k->nx + cx] = tlFrame; Img *ci = tlChunk(k, cx, cy, im->w, im->h); if (!ci) continue; ci = adjImg(o, ci);
         Obj q = *o; q.pos[0] = ccx; q.pos[1] = ccy; q.kind = OK_RECT;
         q.tex.ref = ci; q.tex.x1 = fx ? a1 - X0 : a0 - X0; q.tex.x2 = fx ? a0 - X0 : a1 - X0; q.tex.y1 = fy ? b1 - Y0 : b0 - Y0; q.tex.y2 = fy ? b0 - Y0 : b1 - Y0;
         SDL_Texture *t = imgTex(ci); if (!t) continue;
@@ -392,6 +420,40 @@ int in_pointers(double (**xy)[3]) {
     *xy = M; return opened ? nPtrs : 0;
 }
 double in_wheel(void) { return wheelSum; }
+/* can.lockMouse — 커서를 숨기고 창에 잡아 둠 (1인칭 시점) · 움직인 양은 can.MoveX · MoveY
+ *   풀림: Esc · 다른 창으로 감 · 일시 정지 · Emulator 편집 → 화면을 누르면 다시 잡힘 (그 누름은 게임에 넘기지 않음) · 휴대폰은 마지막에 닿은 손가락이 움직인 양 */
+static struct { int want, on, inj; volatile int req; double ax, ay, x, y; long f; int fid; double fx, fy; } LKM;
+#ifdef JB_WASM
+extern __attribute__((import_module("jbwg"), import_name("mouse_lock"))) void jbwg_mouse_lock(int on);
+extern __attribute__((import_module("jbwg"), import_name("mouse_locked"))) int jbwg_mouse_locked(void);
+static void lkmSet(int on) { jbwg_mouse_lock(on); }   /* 브라우저는 화면을 눌러야 잡히므로 jbw.mjs 가 다음 누름에 잡음 */
+static int lkmOn(void) { return jbwg_mouse_locked(); }
+#else
+static void lkmSet(int on) {
+    if (on == LKM.on) return;
+    if (on) SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_MODE_WARP, emu_embedded() || getenv("JDH_MOUSEWARP") ? "1" : "0");   /* Emulator 탭에 끼운 창은 커서를 가운데로 되돌리는 방식 */
+    if (SDL_SetRelativeMouseMode(on ? SDL_TRUE : SDL_FALSE) && on) return;
+    LKM.on = on; LKM.ax = LKM.ay = 0;
+    if (on) EMU(emu_key("look@0;0", 1));
+}
+static int lkmOn(void) { return LKM.on; }
+#endif
+int rd_locked(void) { return LKM.want && (lkmOn() || LKM.inj); }   /* inj = 매크로 · 다시 넣기가 움직인 것도 잡힌 것으로 침 */
+void rd_lock_mouse(int on) { LKM.want = on; LKM.ax = LKM.ay = LKM.x = LKM.y = 0; LKM.f = -1; LKM.inj = 0;
+#ifdef JB_WASM
+    lkmSet(on);
+#else
+    LKM.req = 1;   /* 창을 가진 스레드 (rd_poll) 에서 */
+#endif
+    if (on) { mx = my = 0; } }
+static void lkmMove(double dx, double dy) { LKM.ax += dx; LKM.ay += dy; }
+double in_move(int k) {   /* 지난번에 읽은 프레임부터 움직인 양 (화면 단위 · 위 = +) — 같은 프레임 안에서는 몇 번 읽어도 같음 */
+    if (LKM.f != RT_FRAME) { LKM.f = RT_FRAME; LKM.x = LKM.ax; LKM.y = LKM.ay; LKM.ax = LKM.ay = 0; }
+    return k ? LKM.y : LKM.x;
+}
+#ifdef JB_WASM
+__attribute__((export_name("jbw_ev_look"))) void jbw_ev_look(double dx, double dy) { double x0, y0, x1, y1; toUnits(0, 0, &x0, &y0); toUnits(1000, 1000, &x1, &y1); lkmMove(dx * (x1 - x0) / 1000, dy * (y1 - y0) / 1000); }
+#endif
 int in_touch(int i, double *x, double *y) {
     if (!opened) return 0;
     if (i < 0) return nFing;
@@ -418,6 +480,7 @@ static void keyDown(SDL_Keysym ks, int repeat) {
 }
 static void keyUp(SDL_Keysym ks) { for (int i = 0; i < nHeld; i++) if (held[i].sc == ks.scancode) { held[i] = held[--nHeld]; return; } }
 static void ptrDown(int id, double x, double y) {
+    gfx_sld_ptr(0, id, x, y);
     mIn = 1; mx = x; my = y; pDown++; tapF = RT_FRAME; pSX = x; pSY = y;
     if (nDown < 16) { downAt[nDown][0] = id; downAt[nDown][1] = x; downAt[nDown][2] = y; downAt[nDown][3] = (double)RT_FRAME; nDown++; }
     int pi = -1; for (int i = 0; i < nPtrs; i++) if ((int)ptrs[i][0] == id) pi = i;
@@ -426,9 +489,11 @@ static void ptrDown(int id, double x, double y) {
     plog(id, 'd', x, y);
 }
 static void ptrMove(int id, double x, double y) {
+    gfx_sld_ptr(1, id, x, y);
     for (int i = 0; i < nPtrs; i++) if ((int)ptrs[i][0] == id) { ptrs[i][1] = x; ptrs[i][2] = y; plog(id, 'm', x, y); }
 }
 static void ptrUp(int id, double x, double y) {
+    gfx_sld_ptr(2, id, x, y);
     int had = 0; for (int i = 0; i < nPtrs; i++) if ((int)ptrs[i][0] == id) { had = 1; ptrs[i][0] = ptrs[nPtrs - 1][0]; ptrs[i][1] = ptrs[nPtrs - 1][1]; ptrs[i][2] = ptrs[nPtrs - 1][2]; nPtrs--; break; }
     if (had) plog(id, 'u', x, y);
     pDown = pDown > 0 ? pDown - 1 : 0;
@@ -452,6 +517,7 @@ void rd_inject(const char *key, int down) {
     if (!strncmp(key, "text@", 5)) { if (down) { if (gfx_inb_focus()) gfx_inb_text(key + 5); else ti_append(key + 5); } return; }   /* text@글자 — jaw.textInput 의 시험 (입력기 대신) */
     if (!strcmp(key, "enter") && down) { if (gfx_inb_focus()) gfx_inb_key(INK_ENTER, 0, 0); else ti_enter(); }
     if (down && gfx_inb_focus()) { static const char *const KN[] = {"left","right","up","down","home","end","backspace","delete",NULL,"tab","escape"}; for (int i = 0; i < 11; i++) if (KN[i] && !strcmp(KN[i], key)) gfx_inb_key(i + 1, 0, 0); }
+    if (!strncmp(key, "look@", 5)) { double x = 0, y = 0; if (down) { sscanf(key + 5, "%lf;%lf", &x, &y); lkmMove(x, y); LKM.inj = LKM.want; } return; }   /* look@x;y — 잡은 마우스가 움직인 양 */
     if (!strncmp(key, "wheel@", 6)) { if (down) wheelSum += atof(key + 6); return; }   /* wheel@칸 — can.Wheel 의 시험 */
     if (!strncmp(key, "touch@", 6) || !strncmp(key, "tmove@", 6)) {   /* touch@번호;x;y (:d 닿음 · :u 뗌) · tmove@번호;x;y — 손가락 시험 (화면 단위) */
         int fid = 0; double x = 0, y = 0; sscanf(key + 6, "%d;%lf;%lf", &fid, &x, &y); fid += 2;
@@ -468,6 +534,7 @@ void rd_inject(const char *key, int down) {
     }
     int hi = -1; for (int q = 0; q < nHeld; q++) if ((held[q].n && !strcmp(held[q].names[0], key))) hi = q;
     if (down) {
+        if (!strncmp(key, "esc", 3)) LKM.inj = 0;
         if (hi < 0 && nHeld < 64) hi = nHeld++;
         if (hi >= 0) { held[hi].sc = 100000 + hi; held[hi].n = 1; snprintf(held[hi].names[0], 24, "%s", key); const char *al = codeAlias(key); if (al) { snprintf(held[hi].names[1], 24, "%s", al); held[hi].n = 2; } }
         int ti = -1; for (int q = 0; q < nTaps; q++) if (!strcmp(taps[q].name, key)) ti = q;
@@ -505,6 +572,8 @@ void rd_poll(void) {
     EMU(emu_poll());
 #ifndef JB_WASM
     emu_capture_guard(win, GLON);
+    if (LKM.on && (RT_PAUSE || EMU_EDIT)) lkmSet(0);
+    if (LKM.req) { LKM.req = 0; if (!LKM.want || (win && (SDL_GetWindowFlags(win) & SDL_WINDOW_INPUT_FOCUS) && !RT_PAUSE && !EMU_EDIT)) lkmSet(LKM.want); }
     if (EMU_CAMAUTO && !RT_PAUSE && !EMU_EDIT && !EMU_FREE) { EMU_CAMAUTO = 0; if (EMU_CAM_ON) { EMU_CAM_ON = 0; EMU_SEQ++; } }   /* 멈춘 동안 돌린 시점 → 계속하면 게임 카메라 */
 #endif
     pad_begin();
@@ -547,6 +616,9 @@ void rd_poll(void) {
         switch (e.type) {
         case SDL_QUIT: { extern void comp_release_all(void); comp_release_all(); } fflush(stdout); au_stop_all(); _exit(0);
         case SDL_KEYDOWN: keyDown(e.key.keysym, e.key.repeat);
+#ifndef JB_WASM
+            if (LKM.on && e.key.keysym.sym == SDLK_ESCAPE) lkmSet(0);
+#endif
 #ifndef JB_WASM   /* wasm 은 jbw.mjs 의 글자 칸이 맡음 */
             if (gfx_inb_focus()) {   /* Canvas 입력칸 (g03c) */
                 SDL_Keycode k = e.key.keysym.sym; int ctl = (e.key.keysym.mod & (KMOD_CTRL | KMOD_GUI)) != 0, sh = (e.key.keysym.mod & KMOD_SHIFT) != 0;
@@ -571,11 +643,24 @@ void rd_poll(void) {
         case SDL_WINDOWEVENT:
             if (e.window.event == SDL_WINDOWEVENT_LEAVE) mIn = 0;
             else if (e.window.event == SDL_WINDOWEVENT_ENTER) mIn = 1;
-            else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { nHeld = 0; nTaps = 0; }
+            else if (e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) { nHeld = 0; nTaps = 0;
+#ifndef JB_WASM
+                if (LKM.on) lkmSet(0);
+#endif
+            }
             break;
-        case SDL_MOUSEMOTION: { double x, y; toUnits(e.motion.x, e.motion.y, &x, &y); EMU(emu_ptr(0, x, y)); mIn = 1; mx = x; my = y; gfx_inb_ptr(1, x, y); ptrMove(1, x, y); break; }
-        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(1, x, y)); gfx_inb_ptr(0, x, y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
-        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); EMU(emu_ptr(2, x, y)); gfx_inb_ptr(2, x, y); ptrUp(1, x, y);
+        case SDL_MOUSEMOTION: { double x, y;
+#ifndef JB_WASM
+            if (LKM.on) { double x0, y0; toUnits(0, 0, &x0, &y0); toUnits(e.motion.xrel * 16, e.motion.yrel * 16, &x, &y); x = (x - x0) / 16; y = (y - y0) / 16; lkmMove(x, y); mIn = 1; char k[64]; snprintf(k, sizeof k, "look@%.2f;%.2f", x, y); EMU(emu_key(k, 1)); break; }
+#endif
+            toUnits(e.motion.x, e.motion.y, &x, &y); EMU(emu_ptr(0, x, y)); mIn = 1; mx = x; my = y; gfx_inb_ptr(1, x, y); ptrMove(1, x, y); break; }
+        case SDL_MOUSEBUTTONDOWN: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y);
+#ifndef JB_WASM
+            if (LKM.want && !LKM.on) { lkmSet(1); if (LKM.on) { mx = my = 0; break; } }   /* 풀린 뒤 화면을 누름 = 다시 잡음 */
+#endif
+            if (rd_locked()) x = y = 0;
+            EMU(emu_ptr(1, x, y)); gfx_inb_ptr(0, x, y); ptrDown(1, x, y); lkDX = e.button.x; lkDY = e.button.y; } break;
+        case SDL_MOUSEBUTTONUP: if (e.button.button == SDL_BUTTON_LEFT) { double x, y; toUnits(e.button.x, e.button.y, &x, &y); if (rd_locked()) x = y = 0; EMU(emu_ptr(2, x, y)); gfx_inb_ptr(2, x, y); ptrUp(1, x, y);
             if (nLH && abs(e.button.x - lkDX) + abs(e.button.y - lkDY) < 12) { int w = 1, h = 1, pw, ph; if (win) SDL_GetWindowSize(win, &w, &h); pixSize(&pw, &ph); linkClick(e.button.x * (double)pw / (w ? w : 1), e.button.y * (double)ph / (h ? h : 1)); } } break;
         case SDL_MOUSEWHEEL: {   /* 1 = 휠 한 칸 위 (터치패드는 소수 · 뒤집힌 설정이면 되돌림) */
 #ifdef JB_WASM
@@ -590,6 +675,7 @@ void rd_poll(void) {
             if (PGV.w && ren && pg_on()) { int ow, oh; SDL_GetRendererOutputSize(ren, &ow, &oh); PGV.on = 1; pixSize(&pw, &ph); u = unitPx(); PGV.on = 0; fx = e.tfinger.x * ow - PGV.x; fy = e.tfinger.y * oh - PGV.y; }   /* PageJaw 게임 칸 */
             double x = (fx - pw / 2.0) / u, y = (ph / 2.0 - fy) / u; int id = 2 + (int)(e.tfinger.fingerId & 0xffff);
             fingSet(id, x, y, e.type == SDL_FINGERDOWN ? 1 : e.type == SDL_FINGERUP ? 2 : 0);
+            if (LKM.want) { if (e.type == SDL_FINGERDOWN) LKM.fid = id; else if (id == LKM.fid) lkmMove(x - LKM.fx, y - LKM.fy); if (id == LKM.fid) { LKM.fx = x; LKM.fy = y; } }
             if (e.type == SDL_FINGERDOWN) { ptrDown(id, x, y); lkFX = e.tfinger.x; lkFY = e.tfinger.y; } else if (e.type == SDL_FINGERMOTION) { mx = x; my = y; ptrMove(id, x, y); }
             else { ptrUp(id, x, y); if (nLH && fabs(e.tfinger.x - lkFX) * pw + fabs(e.tfinger.y - lkFY) * ph < 12) linkClick(e.tfinger.x * pw, e.tfinger.y * ph); }
             break;

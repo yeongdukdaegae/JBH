@@ -1,0 +1,163 @@
+Use jawbreaker call jaw;
+Use Locmitt call lm;
+Use state call st;
+// 심판 — 방장 (또는 혼자 연습) 에서만 일함: 맞았는지 · 체력 · 되살리기 · 봇
+var list call spotX = [-20, 20, -20, 20, 0, 0, -21, 21];
+var list call spotZ = [-20, 20, 20, -20, -20, 20, 3, -3];
+
+run call respawn loadedAtStart {   // backId 를 빈 자리에 되살림 — 다른 사람에게서 가장 먼 곳
+    var int call best = 1;
+    var float call bestD = -1;
+    var int call k = 1;
+    loop [k <= spotX.length]{
+        var float call d = 999;
+        var int call i = 1;
+        loop [i <= ps.length]{
+            if [ps[i][1] != backId && ps[i][8] > 0]{ d = min(d, abs(ps[i][3] - spotX[k]) + abs(ps[i][5] - spotZ[k])); }
+            i++;
+        }
+        d += random(0, 4);
+        if [d > bestD]{ bestD = d; best = k; }
+        k++;
+    }
+    backX = spotX[best]; backY = 1; backZ = spotZ[best];
+    if [mode == "host"]{ lm.send(["back", backId, backX, backY, backZ]); }
+    comeBack();
+    tellAll();
+}
+var float call lastD = 0;           // hurtOf 가 잰 거리
+func int hurtOf(int i, int by, float dx, float dy, float dz, float wall){    // 이 알이 i 번째 사람에게 주는 피해 (더 가까운 사람이 있으면 judgeShot 이 고름)
+    lastD = 9999;
+    if [i == by || ps[i][8] <= 0]{ returnVal(0); }
+    var int call dmg = 0;
+    var float call b = st.rayBox(fx1, fy1, fz1, dx, dy, dz, ps[i][3], ps[i][4], ps[i][5], 0.8, 1.3, 0.8);
+    var float call h = st.rayBox(fx1, fy1, fz1, dx, dy, dz, ps[i][3], ps[i][4] + 0.95, ps[i][5], 0.55, 0.55, 0.55);
+    if [b < wall]{ lastD = b; dmg = 25; if [fireGun == 2]{ dmg = 12; } }
+    if [h < wall && h < b]{ lastD = h; dmg = 60; if [fireGun == 2]{ dmg = 18; } }
+    if [fireGun == 2 && lastD > 7]{ dmg = floor(dmg * max(0.15, 1 - (lastD - 7) / 16)); }      // 산탄은 7 을 넘으면 약해짐
+    returnVal(dmg);
+}
+run call judgeShot loadedAtStart {   // fx1.. 에서 fx2.. 쪽으로 쏜 총알 (산탄은 여덟 알) 에 누가 맞았는지
+    var int call by = st.rowOf(fireBy);
+    var bit call ok = by > 0;
+    if [ok]{ ok = ps[by][8] > 0; }      // 쓰러진 사람이 쏜 것은 세지 않음
+    if [ok]{
+        var int call shots = 1;
+        if [fireGun == 2]{ shots = 8; }
+        var bit call any = 0;
+        var int call q = 1;
+        loop [q <= shots]{
+            var float call dx = fx2;
+            var float call dy = fy2;
+            var float call dz = fz2;
+            if [shots > 1]{ st.pellet(q, fx2, fy2, fz2); dx = pdx; dy = pdy; dz = pdz; }
+            var float call best = st.rayWalls(fx1, fy1, fz1, dx, dy, dz);
+            var int call who = 0;
+            var int call dmg = 0;
+            var int call i = 1;
+            loop [i <= ps.length]{
+                var int call d = hurtOf(i, by, dx, dy, dz, best);
+                if [d > 0]{ best = lastD; who = i; dmg = d; }
+                i++;
+            }
+            if [who > 0]{
+                any = 1;
+                ps[who][8] = max(0, ps[who][8] - dmg);
+                if [ps[who][1] == myId]{ hurtMark = 14; }
+                if [ps[by][1] == myId]{ hitMark = 10; }
+                if [ps[who][8] == 0]{
+                    ps[who][10] += 1;
+                    ps[by][9] += 1;
+                    ps[who][14] = jaw.nowTime + 3;
+                    backId = ps[who][1];
+                    if [mode == "host"]{ lm.send(["dead", backId, fireBy]); }
+                    showDeath();
+                }
+            }
+            q++;
+        }
+        if [any]{
+            tellAll();
+        }
+    }
+}
+func addBots(int count){
+    var int call k = 1;
+    loop [k <= count]{
+        var int call r = st.addPlayer(100 + k, "봇 " + k, 1);
+        backId = 100 + k;
+        respawn();
+        k++;
+    }
+}
+run call startBots loadedAtStart { addBots(3); }
+
+func botStep(int i, float dt){
+    // 가장 가까운 보이는 상대를 찾음
+    var int call foe = 0;
+    var float call near = 26;
+    var int call k = 1;
+    loop [k <= ps.length]{
+        if [k != i && ps[k][8] > 0]{
+            var float call dx = ps[k][3] - ps[i][3];
+            var float call dy = ps[k][4] - ps[i][4];
+            var float call dz = ps[k][5] - ps[i][5];
+            var float call d = sqrt(dx * dx + dy * dy + dz * dz);
+            if [d < near && d > 0.1]{
+                if [st.rayWalls(ps[i][3], ps[i][4] + 0.6, ps[i][5], dx / d, dy / d, dz / d) > d]{ foe = k; near = d; }
+            }
+        }
+        k++;
+    }
+    var float call want = ps[i][6];
+    if [foe > 0]{
+        var float call tx = ps[foe][3] - ps[i][3];
+        var float call tz = ps[foe][5] - ps[i][5];
+        want = atan2(tx, 0 - tz);
+    }
+    var float call da = want - ps[i][6];
+    loop [da > 180]{ da -= 360; }
+    loop [da < -180]{ da += 360; }
+    ps[i][6] += max(-200 * dt, min(200 * dt, da));
+    // 앞으로 걷다가 막히면 방향을 바꿈 · 상대가 가까우면 섬
+    if [foe == 0 || near > 9]{
+        var float call nx = ps[i][3] + sin(ps[i][6]) * 3.4 * dt;
+        var float call nz = ps[i][5] - cos(ps[i][6]) * 3.4 * dt;
+        if [st.freeAt(nx, 1, nz)]{ ps[i][3] = nx; ps[i][5] = nz; }
+        else { ps[i][6] += random(60, 200); }
+    }
+    if [foe > 0 && abs(da) < 12 && random(0, 1) < dt * 1.3]{
+        fx1 = ps[i][3]; fy1 = ps[i][4] + 0.6; fz1 = ps[i][5];
+        var float call ax = ps[foe][3] - fx1 + random(-1.1, 1.1);
+        var float call ay = ps[foe][4] - fy1 + random(-0.8, 0.8);
+        var float call az = ps[foe][5] - fz1 + random(-1.1, 1.1);
+        var float call len = sqrt(ax * ax + ay * ay + az * az);
+        fx2 = ax / len; fy2 = ay / len; fz2 = az / len;
+        fireBy = ps[i][1];
+        fireGun = 1;
+        if [mode == "host"]{ lm.send(["fire", fx1, fy1, fz1, fx2, fy2, fz2, 1, fireBy]); }
+        showShot();
+        judgeShot();
+    }
+}
+run {
+    var float call last = jaw.nowTime;
+    loop{
+        jaw.wait(33);
+        var float call now = jaw.nowTime;
+        var float call dt = min(0.1, now - last);
+        last = now;
+        if [mode == "host" || mode == "solo"]{
+            var int call i = 1;
+            loop [i <= ps.length]{
+                if [ps[i][8] <= 0 && ps[i][14] > 0 && now > ps[i][14]]{
+                    ps[i][14] = 0;
+                    backId = ps[i][1];
+                    respawn();
+                }
+                if [i <= ps.length]{ if [ps[i][12] == 1 && ps[i][8] > 0]{ botStep(i, dt); } }
+                i++;
+            }
+        }
+    }
+}

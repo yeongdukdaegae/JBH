@@ -158,8 +158,8 @@ function NoOwner(Ext: String): Boolean;
 var V: String;
 begin
   Result := True;
-  if RegQueryStringValue(HKCR, Ext, '', V) and (V <> '') and (Pos('JawBreaker.', V) <> 1) then Result := False;
-  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\' + Ext + '\UserChoice', 'ProgId', V) and (V <> '') and (Pos('JawBreaker.', V) <> 1) then Result := False;
+  if RegQueryStringValue(HKCR, Ext, '', V) and (V <> '') and (Pos('JawBreaker.', V) <> 1) and RegKeyExists(HKCR, V) then Result := False;
+  if RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\' + Ext + '\UserChoice', 'ProgId', V) and (V <> '') and (Pos('JawBreaker.', V) <> 1) and RegKeyExists(HKCR, V) then Result := False;
 end;
 // 사용자 PATH 에 {app}\bin 을 더하고, 제거할 때 뺌
 procedure AddToPath(Dir: string);

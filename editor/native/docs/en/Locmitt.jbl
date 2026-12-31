@@ -11,6 +11,7 @@
 //                                        · serial = the host's address on the same network + room number (PIN) — must be on the same network
 //                                        · same game only (same project name) · otherwise an error on that line (serial · other game · full · not found)
 //                                        · not from a page opened over https (the browser blocks it → ② code exchange) · HTML opened as a file · APK · EXE work
+//                                        · repeated wrong serials are blocked by the host for a while (longer each time) — try again after about a minute
 //
 // ── open · join ② short codes (internet · same network · P2P · any of the three can host) ──
 //   lm.offer() as ("code");              host: a room code (10 chars · e.g. K7QM-2XAP-9F) → tell people by messenger etc. (one code for many · calling again gives the same · value lm.code)
@@ -27,7 +28,7 @@
 //   lm.sendTo(number, value);            to one person
 //   lm.receive() as ("m");               waits → compound m = [kind, sender number, value]
 //                                        kind: "join" · "leave" · "msg" (a value) · "end" (room closed · lost the host) · "knock" (host: someone asks to join by code · value = reply code)
-//   lm.leave();                          leave (the host closes the room → guests get "end")
+//   lm.leave();                          leave (the host closes the room → guests get "end") · another run waiting in receive also gets "end"
 //   lm.kick(number);                     host: removes someone
 //
 // ── values ──

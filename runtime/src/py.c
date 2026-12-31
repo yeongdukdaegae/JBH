@@ -502,7 +502,8 @@ static const char *flowPathPy(const char *raw) {   /* sendJaw 의 대상 (run.c 
     if (!n || !proj_file(n)) { char sh[200]; snprintf(sh, sizeof sh, "%.180s", raw ? raw : ""); free(n); jb_fail("", 0, "sendJaw: 프로젝트에 '%s' 파일이 없습니다", sh); }
     const char *p = proj_file(n)->path; free(n);
     if (!rt_foreign_kind(p)) { size_t L = strlen(p); if (L < 3 || strcmp(p + L - 3, ".jb")) jb_fail("", 0, "sendJaw: .jb · .py · .c · .cpp 파일만 실행할 수 있습니다 (%s)", p);
-        if (!task_by_path(p)) jb_fail("", 0, "sendJaw(\"%s\"): 검사 때 찾지 못한 .jb 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", p); }
+    }
+    if (rt_foreign_kind(p) ? !foreign_seen(p) : !task_by_path(p)) jb_fail("", 0, "sendJaw(\"%s\"): 검사 때 찾지 못한 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", p);
     return p;
 }
 /* jb 모듈이 부르는 엔진 쪽: _host("read", 경로) → bytes ("" = 없음) · _host("call", "이름\0[JSON]") → "j…" / "e…" */

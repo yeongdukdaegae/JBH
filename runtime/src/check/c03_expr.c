@@ -34,13 +34,21 @@ static int ex(Node *e, InfoMap **sc, int ns) {
     }
     case N_MAT: {
         if (!e->asList && !e->empty && e->nrows == 1) for (int q = 0; q < e->args.n; q++) if (e->args.v[q]->k == N_MAT && !e->args.v[q]->empty) { e->asList = 1; e->comp = 1; break; }   /* [[x, y], …] 안의 [[…]] = 행렬 목록 (리스트) */
+        if (!e->asList && !e->empty && wantComp(e, sc, ns)) { e->asList = 1; e->comp = 1; }   /* 글자 · 목록이 섞인 [ ] 는 어디서나 compound ("x" + ["a", 1] …) */
         if (e->asList) {
             if (e->nrows != 1) E(e, "리스트는 [a, b, c] 처럼 한 줄로 씁니다 ('|' 는 쓸 수 없음)");
             for (int q = 0; q < e->args.n; q++) { Node *x = e->args.v[q]; if (e->comp) compMark(x, sc, ns); itemOk(x, ex(x, sc, ns), e->comp); }
             return e->ty = e->comp ? TY_COMPOUND : TY_LIST;
         }
         if (e->empty) E(e, "빈 행렬은 쓸 수 없습니다");
-        for (int q = 0; q < e->args.n; q++) {
+        if (e->nrows == 1) {   /* 숫자가 아닌 항목이 하나라도 있으면 compound */
+            int *tt = jb_alloc(sizeof(int) * (size_t)(e->args.n + 1)), other = 0, any = 0;
+            for (int q = 0; q < e->args.n; q++) { tt[q] = ex(e->args.v[q], sc, ns); if (tt[q] == TY_ANY) any = 1; else if (!isNum(tt[q])) other = 1; }
+            if (other) { e->asList = 1; e->comp = 1; for (int q = 0; q < e->args.n; q++) itemOk(e->args.v[q], tt[q], 1); free(tt); return e->ty = TY_COMPOUND; }
+            if (!any) e->dynMat = 0;
+            if (!e->dynMat) for (int q = 0; q < e->args.n; q++) isNumA(e->args.v[q], tt[q], 0);
+            free(tt);
+        } else for (int q = 0; q < e->args.n; q++) {
             Node *x = e->args.v[q]; int t = ex(x, sc, ns);
             if (!isNumA(x, t, 0)) E(x, "행렬에는 숫자(float)만 넣을 수 있습니다 (받은 형식: %s)", tyTxt(t, x));
         }
@@ -167,12 +175,12 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (!strcmp(al, COL_ID)) E(e, "colliders 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, MAG_ID)) E(e, "Magellan 라이브러리에는 변수가 없습니다 (명령어는 %s.%s(...) 로 호출)", e->lib, e->name);
         if (!strcmp(al, BOX_ID) && !strcmp(e->name, "isColRotEnabled")) { e->target = M_JAW; e->key = 12; return e->ty = TY_BIT; }   /* jook 회전 물리가 켜졌는지 */
-        if (!strcmp(al, SND_ID) || !strcmp(al, CAM_ID) || !strcmp(al, YUN_ID) || !strcmp(al, BOX_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
+        if (!strcmp(al, SND_ID) || !strcmp(al, MOZ_ID) || !strcmp(al, CAM_ID) || !strcmp(al, YUN_ID) || !strcmp(al, BOX_ID)) E(e, "라이브러리 '%s' (부모 포함) 에 변수 '%s' 이(가) 없습니다", al, e->name);
         if (!strcmp(al, CAN_ID)) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             const char *n = e->name;
-            int t = !strcmp(n, "ScreenClicked") ? TY_BIT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") || !strcmp(n, "FocusedInput") ? TY_STRING : 0;
-            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj, FocusedInput · 입력칸은 %s.input.id.text · done)", e->name, e->lib);
+            int t = !strcmp(n, "ScreenClicked") || !strcmp(n, "MouseLocked") ? TY_BIT : !strcmp(n, "MoveX") || !strcmp(n, "MoveY") ? TY_FLOAT : !strcmp(n, "MouseX") || !strcmp(n, "MouseY") || !strcmp(n, "Wheel") || !strcmp(n, "Touch1X") || !strcmp(n, "Touch1Y") || !strcmp(n, "Touch2X") || !strcmp(n, "Touch2Y") ? TY_FLOAT : !strcmp(n, "TouchCount") ? TY_INT : !strcmp(n, "SceneName") || !strcmp(n, "TouchedObj") || !strcmp(n, "FocusedInput") ? TY_STRING : 0;
+            if (!t) E(e, "Canvas 에 변수 '%s' 이(가) 없습니다 (사용 가능: ScreenClicked, MouseX, MouseY, MoveX, MoveY, MouseLocked, Wheel, TouchCount, Touch1X, Touch1Y, Touch2X, Touch2Y, SceneName, TouchedObj, FocusedInput · 입력칸은 %s.input.id.text · done · 슬라이더는 %s.slider.id.value · held · done)", e->name, e->lib, e->lib);
             e->target = M_CAN; return e->ty = t;
         }
         if (!strcmp(al, OJE_ID)) {   /* 메인 카메라 읽기 값 (oje 만) */
@@ -325,6 +333,11 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
             e->inQ = 1; return e->ty = !strcmp(e->name, "input.done") ? TY_BIT : TY_STRING;
         }
+        if (e->name && !strncmp(e->name, "slider.", 7) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.slider.id.value → float · held · done → bit */
+            if (!e->lib || !mod_use(M, e->lib) || strcmp(mod_use(M, e->lib), CAN_ID)) E(e, "'%s.slider.…' 은(는) Canvas 의 슬라이더 값입니다 (Use Canvas call %s;)", e->lib ? e->lib : "?", e->lib ? e->lib : "can");
+            needDis(e, "Canvas 는 DisPlayer · obJector 의 하위 라이브러리라 이 파일에 'Use DisPlayer call 별칭;' 또는 'Use obJector call 별칭;' 도 필요합니다");
+            e->inQ = 1; return e->ty = !strcmp(e->name, "slider.value") ? TY_FLOAT : TY_BIT;
+        }
         if (e->name && !strncmp(e->name, "video.", 6) && e->args.n == 1 && e->args.v[0]->k == N_STR) {   /* can.video.id.time · length → int · done → bit */
             const char *vl = e->lib ? mod_use(M, e->lib) : NULL;
             if (!vl || (strcmp(vl, CAN_ID) && strcmp(vl, DIS_ID) && strcmp(vl, OJE_ID))) E(e, "'%s.video.…' 은(는) Canvas · DisPlayer · obJector 의 동영상 값입니다", e->lib ? e->lib : "?");
@@ -409,7 +422,8 @@ static int ex(Node *e, InfoMap **sc, int ns) {
         if (sn >= 0 && jaw) {
             if (e->args.n != sn) E(e, "'%s' 은(는) 값 %d개가 필요합니다 (받은 값: %d개)", e->name, sn, e->args.n);
             for (int i = 0; i < e->args.n; i++) {
-                Node *a = e->args.v[i]; int t = ex(a, sc, ns);
+                Node *a = e->args.v[i]; if ((sig[i] == 'a' || sig[i] == 'l') && a->k == N_MAT && a->nrows == 1) { if (sig[i] == 'l') { a->asList = 1; a->comp = 1; } else compMark(a, sc, ns); }
+                int t = ex(a, sc, ns);
                 if (sig[i] == 's') { if (!fit(a, t, TY_STRING)) E(a, "'%s' 의 %d번째 값은 문자열이어야 합니다 (받은 형식: %s)", e->name, i + 1, tyTxt(t, a)); }
                 else if (sig[i] == 'l') { if (!isL(t)) E(a, "'%s' 의 %d번째 값은 리스트나 compound 여야 합니다 (받은 형식: %s)", e->name, i + 1, tyTxt(t, a)); }
                 else if (sig[i] == 'a') { char w0[96]; snprintf(w0, sizeof w0, "'%s'", e->name); noFn(a, t, w0); }
@@ -435,6 +449,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             return e->ty = !strcmp(r, "int") ? TY_INT : TY_FLOAT;
         }
         if (uf) {
+            if (ufd->atStart) E(e, "run '%s' (loadedAtStart) 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 값은 var public 변수로 주고받습니다", e->name);
             if (!ufd->retTy) E(e, "함수 '%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 'func 형식 %s(...)' 로 만들고 returnVal(값); 으로 돌려주세요", e->name, e->name);
             fnArgs(e, ufd, sc, ns);
             e->target = M_USER; e->tmod = uf; e->tdef = ufd;
@@ -457,6 +472,7 @@ static int ex(Node *e, InfoMap **sc, int ns) {
             call(e, sc, ns, NULL, 0);
             return e->ty = ext_ty(xc->rt);
         }
+        { Node *d; if (!e->lib && loaded_run(e->name, &d)) E(e, "run '%s' (loadedAtStart) 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 — 값은 var public 변수로 주고받습니다", e->name); }
         E(e, "'%s' 은(는) 값을 돌려주지 않아서 식 안에서 쓸 수 없습니다 (식 안에서는 수학 함수와 'func 형식 이름(...)' 로 만든 함수만 쓸 수 있음)", e->name);
         return 0;
     }

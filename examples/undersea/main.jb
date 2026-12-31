@@ -1,0 +1,46 @@
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use optix call opx;
+Use GLManager call glm;
+Use jook call jook;
+Use Terra call tra;
+Use Canvas call can;
+// 물속 빛기둥 — 바닷속에서 올려다본 햇빛 (opx.setWaterRay) · 끌기 = 돌려 보기 · 아래 슬라이더 = 빛기둥의 세기
+run{
+    oje.setDisplay();
+    glm.setGL();
+    oje.setupObject();
+    jaw.setFps(60);
+    oje.setLight([0.35, 1, -0.25], 0.5);
+    oje.setExRender(110);
+    tra.setTerrainNoise([0, -9, 0], [160, 4, 160], "sand", [120, 120], 21, 0.25);
+    tra.setSea("sea", 0, "#1a7f98", 30);
+    tra.setWave("sea", 0.25, 40, 1.9, 0.6);
+    opx.setWaterRay(1);
+
+    // 떠다니는 공 (물고기 대신) 과 가라앉은 상자
+    int i = 0;
+    loop [i < 14]{
+        oje.setSphere([0, -4, 0], [0.34, 0.22, 0.5], "f" + i, "#e8a04a");
+        i++;
+    }
+    oje.setCube([-2.6, -5.8, -4], [1.6, 1.2, 1.6], "crate", "#7a5a38");
+    oje.setRotation("crate", [8, 30, 14]);
+    oje.setCamera([0, -4.6, 7], [0, -3.4, 0]);
+    oje.orbitDrag(1);
+
+    can.setSlider([0, -oje.displayY / 2 + 34], [280, 22], "ray", 0, 3, 1, "#d8f4ff");
+    oje.setText([0, -oje.displayY / 2 + 58], "빛기둥", "t", 15, false, "#d8f4ff");
+    float ray = 1;
+    loop{
+        i = 0;
+        loop [i < 14]{
+            float a = jaw.nowTime * 20 + i * 26;      // 도 (한 바퀴 = 360)
+            float r = 2.2 + (i % 4) * 0.6;
+            oje.setModelPos("f" + i, [sin(a) * r, -3.6 + 0.5 * sin(a * 2) - (i % 3) * 0.4, cos(a) * r - 1]);
+            i++;
+        }
+        if [can.slider.ray.value != ray]{ ray = can.slider.ray.value; opx.setWaterRay(ray); }
+        oje.waitF(1);
+    }
+}

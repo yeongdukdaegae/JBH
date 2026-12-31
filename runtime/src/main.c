@@ -5,6 +5,7 @@
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
 #endif
+#include <ctype.h>
 #include "jb.h"
 #include "rt.h"
 #include <stdio.h>
@@ -32,6 +33,20 @@
 Project P;
 const char *JB_EXE_DIR = ".";
 
+/* project.jbs 의 hide_directory (기본 1): 빌드한 프로그램의 오류 메시지에서 프로젝트 파일 이름을 *** 로 가림 · 편집기 · jdh run 에서는 그대로 (오류 줄로 가야 함) */
+int JB_BUILT, JB_HIDEDIR = 1;
+const char *jb_efile(const char *file) { return !file ? "" : *file && JB_BUILT && JB_HIDEDIR ? "***" : file; }
+void jb_hide_names(char *m, size_t cap) {   /* 글 안에 나오는 프로젝트 파일 이름도 */
+    if (!JB_BUILT || !JB_HIDEDIR) return;
+    for (char *p = m; *p; p++) {
+        if (p > m && (isalnum((unsigned char)p[-1]) || p[-1] == '_' || p[-1] == '/' || p[-1] == '.' || p[-1] == '-')) continue;
+        size_t best = 0;
+        for (int i = 0; i < P.nfiles; i++) { const char *f = P.files[i].path; size_t L = strlen(f); if (L > best && f[0] == *p && !strncmp(p, f, L) && !isalnum((unsigned char)p[L]) && p[L] != '_') best = L; }
+        if (!best) continue;
+        size_t rest = strlen(p + best) + 1, at = (size_t)(p - m); if (best < 3 && at + 3 + rest > cap) return;
+        memmove(p + 3, p + best, rest); memcpy(p, "***", 3); p += 2;
+    }
+}
 #ifndef JB_WASM   /* wasm 판은 wasm.c (setjmp 대신 JS 예외 · 코루틴마다 잡음) */
 /* 오류: 시도 중(jb_try_parse)이면 되돌아감 · 아니면 찍고 끝 */
 static __thread jmp_buf *tryJmp;
@@ -43,7 +58,7 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
     if (JB_CATCH) { va_start(ap, fmt); vsnprintf(JB_CATCH_MSG, sizeof JB_CATCH_MSG, fmt, ap); va_end(ap); JB_CATCH_FILE = file; JB_CATCH_LINE = line; longjmp(*JB_CATCH, 1); }
     if (tryJmp) { longjmp(*tryJmp, 1); }
     if (RUN_CATCH) {   /* run{ } 안의 실행 오류: 실패 신호 (✖ 줄) 만 내고 그 run 만 끝냄 — 다른 run · 화면은 계속 (run.c 의 spawnMain) */
-        char m[4096]; va_start(ap, fmt); vsnprintf(m, sizeof m, fmt, ap); va_end(ap);
+        char m[4096]; va_start(ap, fmt); vsnprintf(m, sizeof m, fmt, ap); va_end(ap); jb_hide_names(m, sizeof m); file = jb_efile(file);
         fflush(stdout);
         if (file && *file) fprintf(stderr, "✖ %s:%d  %s\n", file, line, m); else fprintf(stderr, "✖ %s\n", m);
         fflush(stderr);
@@ -53,7 +68,7 @@ void jb_fail(const char *file, int line, const char *fmt, ...) {
     static pthread_mutex_t once = PTHREAD_MUTEX_INITIALIZER;
     pthread_mutex_lock(&once);
     fflush(stdout);
-    char msg[4096]; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap);
+    char msg[4096]; va_start(ap, fmt); vsnprintf(msg, sizeof msg, fmt, ap); va_end(ap); jb_hide_names(msg, sizeof msg); file = jb_efile(file);
     if (file && *file) fprintf(stderr, "✖ %s:%d  %s\n", file, line, msg);
     else fprintf(stderr, "✖ %s\n", msg);
     fflush(stderr);
@@ -114,7 +129,7 @@ static void scan(const char *dir, const char *rel) {
         struct stat st; if (stat(f2, &st)) continue;
         if (S_ISDIR(st.st_mode)) { if (RT_OPT.checkOnly && ((!*rel && (!strcmp(r2, "build") || !strcmp(r2, "ext") || endsWith(r2, "_data"))) || !strcmp(e->d_name, "node_modules") || !strcmp(e->d_name, "__pycache__"))) continue;   /* 검사: EXE 에 넣지 않는 폴더 (만든 것 · 저장 데이터) 는 읽지 않음 */ scan(dir, r2); continue; }
         P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
-        SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); sf->text = NULL; sf->len = (size_t)st.st_size;
+        SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); sf->text = NULL; sf->len = (size_t)st.st_size; sf->head = 0;
         if (isText(r2)) {
             size_t L; char *t = readAll(f2, &L);
             if (t && !endsWith(r2, ".tl")) { char *w = t; for (char *q = t; *q; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; L = w - t; }
@@ -145,9 +160,18 @@ const char *proj_text(const char *path) {
     if (!f->text) { char full[PATH_MAX * 2]; snprintf(full, sizeof full, "%s/%s", P.root, f->path); size_t L; f->text = readAll(full, &L); if (!f->text) f->text = jb_strdup(""); else f->len = L; }
     return f->text;
 }
-/* 바이너리 파일 (이미지 · 소리 · 글꼴) — 처음 쓸 때 읽음 */
+/* 겉 (확장자) 과 속이 다른 파일인지 — 앞머리만 읽음 */
+char *proj_lie(const char *path) {
+    SrcFile *f = proj_file(path); if (!f || f->head == 1) return NULL;
+    char *r;
+    if (f->text) r = jb_head_lie(f->path, (const unsigned char *)f->text, f->len, f->len);
+    else { char full[PATH_MAX * 2]; snprintf(full, sizeof full, "%s/%s", P.root, f->path); FILE *q = fopen(full, "rb"); if (!q) return NULL; unsigned char h[4096]; size_t n = fread(h, 1, sizeof h, q); fclose(q); r = jb_head_lie(f->path, h, n, f->len); }
+    f->head = r ? 2 : 1; return r;
+}
+/* 바이너리 파일 (이미지 · 소리 · 글꼴) — 처음 쓸 때 읽음 · 겉과 속이 다르면 주지 않음 */
 const unsigned char *proj_bytes(const char *path, size_t *len) {
     SrcFile *f = proj_file(path); if (!f) return NULL;
+    if (f->head != 1) { int first = !f->head; char *w = proj_lie(path); if (w) { if (first) { fprintf(stderr, "✖ %s\n", w); fflush(stderr); } free(w); *len = 0; return NULL; } }
     proj_text(path);
     *len = f->len; return (const unsigned char *)f->text;
 }
@@ -219,19 +243,19 @@ static int loadPayload(const char *exe) {
     long end = ftell(f) - 16;
     if ((long)off >= end) { fclose(f); return 0; }
     size_t len = (size_t)(end - (long)off); unsigned char *b = jb_alloc(len);
-    fseek(f, (long)off, SEEK_SET); if (fread(b, 1, len, f) != len || memcmp(b, "JBPK", 4)) { fclose(f); free(b); return 0; }
+    fseek(f, (long)off, SEEK_SET); if (fread(b, 1, len, f) != len || len < 8 || memcmp(b, "JBPK", 4)) { fclose(f); free(b); return 0; }
     fclose(f);
     uint32_t n = rd32(b + 4); size_t p = 8;
     for (uint32_t i = 0; i < n && p + 8 <= len; i++) {
-        uint32_t pl = rd32(b + p); p += 4; char *path = jb_strndup((char *)b + p, pl); p += pl;
-        uint32_t dl = rd32(b + p); p += 4; if (p + dl > len) break;
+        uint32_t pl = rd32(b + p); p += 4; if (pl > len - p || len - p - pl < 4) break; char *path = jb_strndup((char *)b + p, pl); p += pl;
+        uint32_t dl = rd32(b + p); p += 4; if (dl > len - p) { free(path); break; }
 #if defined(__APPLE__) && defined(__aarch64__)
         if (!strncmp(path, "__python/mac-x64/", 17)) { p += dl; free(path); continue; }   /* 다른 CPU 의 파이썬 */
 #elif defined(__APPLE__)
         if (!strncmp(path, "__python/mac-arm64/", 19)) { p += dl; free(path); continue; }
 #endif
         P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
-        SrcFile *sf = &P.files[P.nfiles++]; sf->path = path;
+        SrcFile *sf = &P.files[P.nfiles++]; sf->path = path; sf->head = 0;
         char *t = jb_alloc(dl + 1); memcpy(t, b + p, dl); t[dl] = 0; p += dl;
         size_t L = dl;
         if (isText(path) && !endsWith(path, ".tl")) { char *w = t; for (char *q = t; q < t + L; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; L = w - t; }
@@ -266,7 +290,7 @@ static void overlay(const char *dir, const char *rel) {
         if (isCode(r2)) continue;
         size_t L; char *t = readAll(f2, &L); if (!t) continue;
         SrcFile *sf = NULL; for (int i = 0; i < P.nfiles; i++) if (!strcmp(P.files[i].path, r2)) sf = &P.files[i];
-        if (!sf) { P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1)); sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); }
+        if (!sf) { P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1)); sf = &P.files[P.nfiles++]; sf->path = jb_strdup(r2); sf->head = 0; }
         else free(sf->text);
         sf->text = t; sf->len = L;
     }
@@ -307,7 +331,11 @@ static void readJbs(const char *pickMain) {
                 else if (kl == 4 && !strncmp(k, "main", 4)) P.main = jb_strdup(v);
                 else if (kl == 2 && !strncmp(k, "id", 2)) {}
                 else if (kl == 4 && !strncmp(k, "icon", 4)) {}   /* 빌드 아이콘 (jdh build exe/html/apk · 0.10.1) — 실행에는 안 씀 */   /* 프로젝트 일련번호 (Emulator 의 매크로 · 지점 자리 · 0.9.3) — 실행에는 안 씀 */
-                else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main, icon)", k); }
+                else if (kl == 14 && !strncmp(k, "hide_directory", 14)) {
+                    if (strcmp(v, "0") && strcmp(v, "1")) jb_fail(jbs, ln, "hide_directory 는 1 (오류 메시지의 파일 이름을 가림 · 기본) 또는 0 (보임) 입니다 (받은 값: %s)", v);
+                    JB_HIDEDIR = v[0] == '1';
+                }
+                else { k[kl] = 0; jb_fail(jbs, ln, "알 수 없는 항목 '%s' (사용 가능: name, main, icon, hide_directory)", k); }
             }
         }
         free(line);
@@ -484,6 +512,7 @@ int main(int argc, char **argv) {
         overlay(P.root, "");
         qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
         checkSrcOverride();
+        JB_BUILT = !noBox;   /* --no-box = jdh run · check · Dev. 의 ▶ (프로젝트를 붙여 돌리지만 개발 중) */
         readJbs(mainOpt);
         jb_build();
         if (cgenOut) return cgen_write(cgenOut);
@@ -526,13 +555,13 @@ int main(int argc, char **argv) {
 /* wasm 판: JS 가 프로젝트 파일을 넣고 (jbw_file · 내용은 jbw_alloc 으로 받은 자리 · 끝에 0) 검사 (jbw_build) */
 __attribute__((export_name("jbw_file"))) void jbw_file(const char *path, char *data, int len) {
     P.files = jb_realloc(P.files, sizeof(SrcFile) * (P.nfiles + 1));
-    SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(path); sf->text = data; sf->len = (size_t)len;
+    SrcFile *sf = &P.files[P.nfiles++]; sf->path = jb_strdup(path); sf->head = 0; sf->text = data; sf->len = (size_t)len;
     if (isText(path) && !endsWith(path, ".tl")) { char *w = data; for (char *q = data; q < data + len; q++) if (!(*q == '\r' && q[1] == '\n')) *w++ = *q; *w = 0; sf->len = w - data; }
 }
 __attribute__((export_name("jbw_build"))) void jbw_build(const char *pick) {
     P.root = "";
     qsort(P.files, P.nfiles, sizeof(SrcFile), cmpFile);
-    readJbs(pick && *pick ? pick : NULL);
+    JB_BUILT = 1; readJbs(pick && *pick ? pick : NULL);
     jb_build();
     cgen_link();
 }

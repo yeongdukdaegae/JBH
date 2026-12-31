@@ -41,7 +41,7 @@ static Module *loadLib(const char *id, const char *fromFile, int fromLine) {
     }
     if (!np && !strncmp(id, "src_", 4) && strlen(id) > 7 && !strcmp(id + strlen(id) - 3, "_cs")) jb_fail(fromFile, fromLine, "C# 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build exe) 로 실행하면 같이 컴파일합니다 (.NET SDK 필요)");
     if (!np && !strncmp(id, "src_", 4)) jb_fail(fromFile, fromLine, "C · C++ 소스가 컴파일되지 않았습니다 — jdh (JawBreaker Dev. 의 ▶ · jdh run · jdh build) 로 실행하면 같이 컴파일합니다");
-        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID, OPX_ID};   /* 대소문자만 틀린 기본 라이브러리 (Use objector) */
+        if (!np) { static const char *BI[] = {"jawbreaker", ZER_ID, STORE_ID, LM_ID, DIS_ID, OJE_ID, COL_ID, CAN_ID, MAG_ID, SND_ID, CAM_ID, YUN_ID, BOX_ID, WAK_ID, FLW_ID, SFK_ID, GLM_ID, KEF_ID, PJ_ID, TRA_ID, OPX_ID, MOZ_ID};   /* 대소문자만 틀린 기본 라이브러리 (Use objector) */
             for (size_t q = 0; q < sizeof BI / sizeof *BI; q++) if (!strcasecmp(id, BI[q])) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 은(는) 없습니다 — 대소문자가 다릅니다: 'Use %s call …;' 로 씁니다", id, BI[q]); }
         if (!np) jb_fail(fromFile, fromLine, "라이브러리 id '%s' 을(를) 찾을 수 없습니다 (lib/ 폴더의 .jbl 파일 맨 위에 'Lib id %s;' 가 있어야 합니다)", id, id);
     if (np > 1) { char b[1024] = ""; for (int q = 0; q < np; q++) { if (q) strcat(b, ", "); strncat(b, paths[q], 200); } jb_fail(fromFile, fromLine, "라이브러리 id '%s' 이(가) 여러 파일에 중복되었습니다: %s", id, b); }
@@ -73,7 +73,7 @@ static void walkCalls(NodeList *l, void (*fn)(Node *, void *), void *ud) {
     for (int i = 0; i < l->n; i++) {
         Node *s = l->v[i];
         if (s->k == N_CALL) fn(s, ud);
-        else if (s->k == N_RUN || s->k == N_LOOP) walkCalls(&s->body, fn, ud);
+        else if (s->k == N_RUN || s->k == N_LOOP || (s->k == N_FUNC && s->atStart)) walkCalls(&s->body, fn, ud);
         else if (s->k == N_IF) { walkCalls(&s->then, fn, ud); walkCalls(&s->els, fn, ud); }
     }
 }
@@ -89,6 +89,7 @@ static void findTask(Node *c, void *ud) {
 /* .py · .c · .cpp 를 흐름으로 실행 — 그 파일 안의 setUpJaw("…") · sendJaw("…") 글자 상수를 따라가 .jb 를 미리 읽어 검사 */
 static const char **FSEEN; static int NFSEEN;
 static Module *loadTask(const char *path);
+int foreign_seen(const char *path) { for (int i = 0; i < NFSEEN; i++) if (!strcmp(FSEEN[i], path)) return 1; return 0; }
 static void foreignScan(const char *path) {
     for (int i = 0; i < NFSEEN; i++) if (!strcmp(FSEEN[i], path)) return;
     FSEEN = jb_realloc(FSEEN, sizeof(char *) * (NFSEEN + 1)); FSEEN[NFSEEN++] = jb_in(path);
@@ -208,6 +209,16 @@ static char *stripComments(const char *s) {
         o[n++] = s[i++];
     }
     o[n] = 0; return o;
+}
+static int hasLoadedRun(const char *src) {   /* run … loadedAtStart — setup 하지 않아도 켜질 때 불러옴 */
+    if (!strstr(src, "loadedAtStart")) return 0;
+    char *s = stripComments(src); int r = 0;
+    for (char *p = s; (p = strstr(p, "loadedAtStart")) && !r; p += 13) {
+        char b = p > s ? p[-1] : ' ', a = p[13];
+        if (b == '"' || b == '.' || b == '_' || isalnum((unsigned char)b) || a == '_' || isalnum((unsigned char)a)) continue;
+        r = 1;
+    }
+    free(s); return r;
 }
 static int hasBelongDecl(const char *src) {   /* /\.\s*Belong(?:Obj|Scene)\s*\(/ */
     char *s = stripComments(src); int r = 0;
@@ -336,7 +347,7 @@ void jb_build(void) {
     for (int i = 0; i < P.nfiles; i++) {
         const char *f = P.files[i].path; size_t L = strlen(f);
         if (L < 3 || strcmp(f + L - 3, ".jb") || task_by_path(f)) continue;
-        if (hasBelongDecl(P.files[i].text)) loadTask(f);
+        if (hasBelongDecl(P.files[i].text) || hasLoadedRun(P.files[i].text)) loadTask(f);
     }
     if (JB_CHECK_REL) {   /* Dev. 의 실시간 검사: 고치는 파일이 main 에서 닿지 않아도 (sendto · setup 없이) 검사 — .jb = 코드 파일처럼 · .jbl = 문법만 */
         size_t L = strlen(JB_CHECK_REL); SrcFile *sf = proj_file(JB_CHECK_REL);
@@ -351,6 +362,17 @@ void jb_build(void) {
         Module *m = P.tasks[i];
         for (int a = 0; a < m->ast.n; a++) { Node *x = m->ast.v[a]; if (x->k != N_RUN || !x->name) continue;
             for (int b = 0; b < a; b++) { Node *y = m->ast.v[b]; if (y->k == N_RUN && y->name && !strcmp(y->name, x->name)) jb_fail(m->file, x->line, "run 이름 '%s' 은(는) 이 파일 %d번째 줄에서 이미 썼습니다", x->name, y->line); } }
+    }
+    for (int i = 0; i < P.ntasks; i++) {   /* run call 이름 loadedAtStart — 이름은 프로젝트 전체에서 하나 */
+        Module *m = P.tasks[i];
+        for (int q = 0; q < m->ast.n; q++) { Node *s = m->ast.v[q]; if (s->k != N_FUNC || !s->atStart) continue;
+            m->hasStart = 1;
+            for (int b = 0; b < m->nbelong; b++) if (m->belong[b].scene == 0) jb_fail(m->file, s->line, "이 파일은 dis.BelongObj 로 귀속되어 있어 loadedAtStart 를 쓸 수 없습니다 — 귀속된 파일에서는 func 를 만들고 오브젝트id.%s(); 로 부릅니다", s->name);
+            if (spec(BUILTINS, s->name) || math_n(s->name) >= 0) jb_fail(m->file, s->line, "loadedAtStart 의 이름 '%s' 은(는) 이미 있는 명령어 이름입니다 — 다른 이름을 씁니다", s->name);
+            for (int j = 0; j <= i; j++) { Module *o = P.tasks[j]; for (int k = 0; k < o->ast.n && (j < i || k < q); k++) { Node *y = o->ast.v[k];
+                if (y->k == N_FUNC && y->atStart && !strcmp(y->name, s->name)) jb_fail(m->file, s->line, "loadedAtStart 의 이름 '%s' 은(는) %s 파일 %d번째 줄에서 이미 썼습니다 — 어느 파일에서나 부르므로 이름이 겹치면 안 됩니다", s->name, o->file, y->line); } }
+            for (int k = 0; k < m->ast.n; k++) { Node *y = m->ast.v[k]; if (y->k == N_RUN && y->name && !strcmp(y->name, s->name)) jb_fail(m->file, s->line, "run 이름 '%s' 은(는) 이 파일 %d번째 줄에서 이미 썼습니다", s->name, y->line); }
+        }
     }
     recCollect();   /* Type — public 변수 · 함수 표보다 먼저 */
     for (int i = 0; i < P.ntasks; i++) {   /* .jb 의 func — 메서드를 다른 파일에서 찾으므로 검사 전에 모두 모음 */

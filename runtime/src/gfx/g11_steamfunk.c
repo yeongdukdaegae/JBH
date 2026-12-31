@@ -582,6 +582,48 @@ static void jookHidden(Obj **B, int nb) {   /* jook.setOccludedStatic: 눈 → �
     }
 }
 static void seaForces(Obj **B, int nb, double h);
+/* 부딪힐 수 있는 짝 찾기: 둘레 상자 (여유를 둠) 를 가로로 훑어 겹치는 것만 · 전에는 몸 n 개에 n² / 2 짝을 걸음마다 봄 */
+typedef struct { int a, b; } JPr; typedef struct { double lo[3], hi[3], c[3], mg; } JBx; typedef struct { double x; int i; } JSx;
+static JPr *JPR; static int capJPR; static JBx *JBX; static int capJBX;
+static int jsxCmp(const void *a, const void *b) { double x = ((const JSx *)a)->x, y = ((const JSx *)b)->x; if (x != y) return x < y ? -1 : 1; return ((const JSx *)a)->i - ((const JSx *)b)->i; }
+static int jpMoved(Obj *o, int i) { double c[3]; bodyC(o, c); const JBx *B = &JBX[i]; for (int q = 0; q < 3; q++) if (!(fabs(c[q] - B->c[q]) <= B->mg)) return 1; return 0; }
+static int jpHit(const JBx *a, const JBx *b) { return a->lo[0] <= b->hi[0] && b->lo[0] <= a->hi[0] && a->lo[2] <= b->hi[2] && b->lo[2] <= a->hi[2] && a->lo[1] <= b->hi[1] && b->lo[1] <= a->hi[1]; }
+static int jpFind(Obj **P, int np, const char *fix) {   /* 짝의 수 (JPR · 작은 번호부터) · -1 = 전부 훑는 편이 나음 */
+    static int off = -1; if (off < 0) off = getenv("JDH_NO_JOOK_GRID") != NULL;
+    if (off || np < 24) return -1;
+    static JSx *D, *F; static JPr *T; static int *cnt, *big; static int capN, capT; int nD = 0, nF = 0, nB = 0, n = 0; double wsum = 0; int wn = 0;
+    if (np > capJBX) { capJBX = np + np / 2; JBX = jb_realloc(JBX, sizeof(JBx) * capJBX); }
+    if (np + 1 > capN) { capN = np + np / 2 + 1; D = jb_realloc(D, sizeof(JSx) * capN); F = jb_realloc(F, sizeof(JSx) * capN); cnt = jb_realloc(cnt, sizeof(int) * capN); big = jb_realloc(big, sizeof(int) * capN); }
+    for (int i = 0; i < np; i++) {
+        if (fix[i] == 2) continue; M3 *m = P[i]->m3; JBx *B = &JBX[i]; double e[3]; bodyC(P[i], B->c);
+        if (m->body == 2) e[0] = e[1] = e[2] = m->brad;
+        else if (m->brot) { double R[9]; rotMat(m->rot, R); for (int q = 0; q < 3; q++) e[q] = (fabs(R[q * 3] * m->bsize[0]) + fabs(R[q * 3 + 1] * m->bsize[1]) + fabs(R[q * 3 + 2] * m->bsize[2])) / 2; }
+        else for (int q = 0; q < 3; q++) e[q] = fabs(m->bsize[q]) / 2;
+        B->mg = fix[i] ? 1e-6 : fmin(e[0], fmin(e[1], e[2])) * 0.3 + 1e-4;
+        for (int q = 0; q < 3; q++) { double r = e[q] + B->mg + 1e-6 * (1 + fabs(B->c[q])); B->lo[q] = B->c[q] - r; B->hi[q] = B->c[q] + r; if (!(B->hi[q] - B->lo[q] < 1e30)) return -1; }
+        if (fix[i]) { wsum += B->hi[0] - B->lo[0]; wn++; }
+    }
+    double wide = wn ? wsum / wn * 4 : 0, wmax = 0;   /* 유난히 넓은 붙박이 (바닥 등) 는 따로 — 나머지는 가로 자리로 바로 찾음 */
+    for (int i = 0; i < np; i++) { if (fix[i] == 2) continue; const JBx *B = &JBX[i]; double w = B->hi[0] - B->lo[0];
+        if (!fix[i]) { D[nD].x = B->lo[0]; D[nD++].i = i; } else if (w > wide) big[nB++] = i; else { if (w > wmax) wmax = w; F[nF].x = B->lo[0]; F[nF++].i = i; } }
+    if (!nD) return 0;
+    qsort(D, nD, sizeof(JSx), jsxCmp); if (nF) qsort(F, nF, sizeof(JSx), jsxCmp);
+#define JPADD(x_, y_) do { int a_ = (x_), b_ = (y_); if (n == capT) { capT = capT ? capT * 2 : 512; T = jb_realloc(T, sizeof(JPr) * capT); } T[n].a = a_ < b_ ? a_ : b_; T[n++].b = a_ < b_ ? b_ : a_; } while (0)
+    int f0 = 0;
+    for (int k = 0; k < nD; k++) {
+        int i = D[k].i; const JBx *B = &JBX[i];
+        for (int q = k + 1; q < nD && D[q].x <= B->hi[0]; q++) if (jpHit(B, &JBX[D[q].i])) JPADD(i, D[q].i);
+        for (int q = 0; q < nB; q++) if (jpHit(B, &JBX[big[q]])) JPADD(i, big[q]);
+        while (f0 < nF && F[f0].x < B->lo[0] - wmax) f0++;
+        for (int q = f0; q < nF && F[q].x <= B->hi[0]; q++) if (jpHit(B, &JBX[F[q].i])) JPADD(i, F[q].i);
+    }
+#undef JPADD
+    if (n > capJPR) { capJPR = n + n / 2; JPR = jb_realloc(JPR, sizeof(JPr) * capJPR); }
+    memset(cnt, 0, sizeof(int) * (np + 1)); for (int k = 0; k < n; k++) cnt[T[k].a + 1]++; for (int i = 0; i < np; i++) cnt[i + 1] += cnt[i];
+    for (int k = 0; k < n; k++) JPR[cnt[T[k].a]++] = T[k];
+    for (int k = 1; k < n; k++) { JPr x = JPR[k]; int q = k - 1; while (q >= 0 && JPR[q].a == x.a && JPR[q].b > x.b) { JPR[q + 1] = JPR[q]; q--; } JPR[q + 1] = x; }
+    return n;
+}
 static void boxStep(void) {
     if (!boxOn) return;
     double now = perf_now(), dt = (now - boxLast) / 1000, rdt = dt; boxLast = now; if (dt > 0.05) dt = 0.05; if (dt <= 0) return;
@@ -630,12 +672,15 @@ static void boxStep(void) {
         if (JOOK_HID && s == 0) jookHidden(B, nb);
         char *fix = jb_alloc(np ? np : 1); for (int i = 0; i < np; i++) fix[i] = P[i]->m3->btrig || sbOf(P[i]) ? 2 : bodyInvM(P[i]) == 0;
         static Obj **TG; static int capTG; if (nGS) { if (np > capTG) { capTG = np; TG = jb_realloc(TG, sizeof(Obj *) * np); } for (int i = 0; i < np; i++) TG[i] = P[i]->m3->gpar ? grpTop(P[i]) : NULL; }
-        for (int i = 0; i < np; i++) for (int j = i + 1; j < np; j++) {
-            if (fix[i] == 2 || fix[j] == 2 || (fix[i] && fix[j])) continue;
+        int nPR = nGS ? -1 : jpFind(P, np, fix), spill = 0, k0 = 0;   /* 가까운 짝만 (차례는 전부 훑을 때와 같음) · 묶음이 있으면 전부 */
+        for (int i = 0, j = 0;;) {
+            if (nPR >= 0 && !spill) { if (k0 == nPR) break; i = JPR[k0].a; j = JPR[k0].b; k0++; }
+            else { if (++j >= np) { if (++i >= np - 1) break; j = i + 1; } if (fix[i] == 2 || fix[j] == 2 || (fix[i] && fix[j])) continue; }
             if (JOOK_HID && !fix[i] && !fix[j] && (P[i]->m3->bhid || P[j]->m3->bhid)) continue;   /* 가려진 몸: 움직이는 몸끼리는 계산 안 함 */
             if (nGS && TG[i] && TG[i] == TG[j]) continue;   /* 같은 묶음의 부분끼리는 부딪히지 않음 */
             if (P[i]->m3->brot || P[j]->m3->brot) { if (nc == capC) { capC = capC ? capC * 2 : 16; CT = jb_realloc(CT, sizeof(BCt) * capC); } if (bodyPrep(&CT[nc], P[i], P[j], h)) nc++; }
             else bodyResolve(P[i], P[j], h);
+            if (nPR >= 0 && !spill && (jpMoved(P[i], i) || jpMoved(P[j], j))) spill = 1;   /* 밀려서 여유보다 멀리 감 (드묾) → 남은 짝은 전부 훑음 */
         }
         if (nTERS) for (int i = 0; i < np; i++) {   /* Terra 지형 */
             if (fix[i]) continue;

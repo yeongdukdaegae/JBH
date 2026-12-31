@@ -229,6 +229,17 @@ static void macroTrack(const char *key, int down) {
     if (down && hi < 0 && nMacroHeld < 32) snprintf(macroHeld[nMacroHeld++], 120, "%s", key);
     else if (!down && hi >= 0) { memmove(macroHeld[hi], macroHeld[nMacroHeld - 1], 120); nMacroHeld--; }
 }
+#ifdef _WIN32
+/* 끼운 게임 창은 Dev. 와 커서 표시 상태를 함께 씀 (SetParent 가 두 프로그램의 입력을 묶음): 코드 칸이 「입력하는 동안 포인터 숨기기」 로 숨긴 커서가 게임 위로 옮겨도 숨은 채였음
+ *   → 커서가 게임 창 위에 있으면 다시 보이게. 터치 · 펜이라 Windows 가 안 그리는 것 (CURSOR_SUPPRESSED = 2) 은 그대로 둠 */
+static void curShow(void) {
+    if (rd_locked()) return;   /* can.lockMouse 로 일부러 숨김 */
+    CURSORINFO c; c.cbSize = sizeof c; if (!GetCursorInfo(&c) || (c.flags & 2) || ((c.flags & 1) && c.hCursor) || WindowFromPoint(c.ptScreenPos) != CHILD) return;
+    int n = ShowCursor(TRUE); for (int i = 0; n < 0 && i < 64; i++) n = ShowCursor(TRUE);
+    if (n > 0) ShowCursor(FALSE);
+    if (!c.hCursor) SetCursor(LoadCursorW(NULL, (LPCWSTR)IDC_ARROW));
+}
+#endif
 void emu_poll(void) {
     if (T0 < 0) T0 = perf_now();
     if (CT) {
@@ -267,6 +278,7 @@ void emu_poll(void) {
 #ifdef _WIN32
     if (PARENT && CHILD) {
         if (!IsWindow(PARENT)) { fflush(stdout); _exit(0); }   /* 탭 (부모 창) 이 닫힘 */
+        curShow();
         RECT r; GetClientRect(PARENT, &r);
         if (r.right != lastW || r.bottom != lastH) { lastW = r.right; lastH = r.bottom; SetWindowPos(CHILD, NULL, 0, 0, r.right, r.bottom, SWP_NOZORDER | SWP_NOACTIVATE); }
     }

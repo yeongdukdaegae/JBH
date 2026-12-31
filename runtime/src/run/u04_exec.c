@@ -112,6 +112,7 @@ static int jbcChkN(int w, double *x) {   /* dynChk 의 숫자 쪽 (w = 0 이면 
 double jbc_lget(int i, void *env, double ix, int *ok) {
     if (!*ok) return 0;
     Node *e = jbc_nd(i); Value *L = ev_ref(e->a, env);
+    if (L && ROWMAT(L) && ix >= 1 && ix < L->u.m->c + 1) { double x = L->u.m->d[(int)ix - 1]; if (!jbcChkN(e->chk, &x)) *ok = 0; return x; }
     if (!L || L->k != V_LIST || !(ix >= 1 && ix <= L->u.l->n)) { *ok = 0; return 0; }
     Value *it = &L->u.l->items[(int)ix - 1];
     if (it->k != V_NUM) { *ok = 0; return 0; }
@@ -121,6 +122,7 @@ double jbc_lget(int i, void *env, double ix, int *ok) {
 double jbc_chkn(int i, double x, int *ok) { if (*ok && !jbcChkN(jbc_nd(i)->chk, &x)) *ok = 0; return x; }
 int jbc_lset(int i, void *env, double ix, double x) {
     Node *s = jbc_nd(i); Value *L = ev_refw(s->a, env);
+    if (L && ROWMAT(L) && ix >= 1 && ix < L->u.m->c + 1) { if (!jbcChkN(s->expr->chk, &x)) return 0; L->u.m->d[(int)ix - 1] = x; return 1; }
     if (!L || L->k != V_LIST || !(ix >= 1 && isfinite(ix) && ix <= L->u.l->n)) return 0;
     if (!jbcChkN(s->expr->chk, &x)) return 0;
     l_mut(L); Value *it = &L->u.l->items[(int)ix - 1]; v_free(it); *it = v_num(x); return 1;
@@ -319,6 +321,20 @@ int exec(Node *s, Env *env) {
         if (s->isList) {
             Value *L = ev_refw(s->a, env); Value tmp; int own = 0;
             if (!L) { tmp = ev(s->a, env); L = &tmp; own = 1; }
+            if (s->anyBase && ROWMAT(L)) {   /* 숫자만 든 줄: 그 칸이면 바로 · 글자를 넣거나 늘리면 compound 로 바꿔서 */
+                double i = s->strKey ? 0 : chkd(ev(s->b, env), s->b).u.n; Value v = s->strKey ? v_num(0) : chkd(ev(s->expr, env), s->expr);
+                if (!own) L = ev_refw(s->a, env);
+                if (!s->strKey && v.k == V_NUM && i >= 1 && i < L->u.m->c + 1) { L->u.m->d[(int)i - 1] = v.u.n; if (own) v_free(&tmp); return S_OK; }
+                Value l = v_list(1); for (int q = 0; q < L->u.m->c; q++) list_push(l.u.l, v_num(L->u.m->d[q]));
+                v_free(L); *L = l;
+                if (!s->strKey) {
+                    if (!(i >= 1) || i > 1e6) { char *t = fmt_any(v_num(i)); RT(s->b, "리스트 번호는 1 ~ 1000000 이어야 합니다 (받은 값: %s)", t); }
+                    while (L->u.l->n < (int)i) list_push(L->u.l, v_num(0));
+                    v_free(&L->u.l->items[(int)i - 1]); L->u.l->items[(int)i - 1] = v; if (own) v_free(&tmp);
+                    return S_OK;
+                }
+                v_free(&v);
+            }
             if (s->anyBase && L->k != V_LIST) { char *k = kind_txt(*L); RT(s, "[번호] 는 리스트 · compound 에만 쓸 수 있습니다 (값: %s)", k); }
             if (s->strKey) {   /* c["이름"] = 값; — 있으면 바꾸고 없으면 [이름, 값] 을 덧붙임 */
                 char *k = evs(s->b, env); Value v = chkd(ev(s->expr, env), s->expr);
@@ -371,6 +387,7 @@ int exec(Node *s, Env *env) {
         else if (s->target == M_EXT) r = ext_call(s, env);
         else if (s->target == M_USER) {
             Node *def = s->tdef; Dc *dc = dcOf(env);
+            if (s->cross) { r = loadedCall(s, s->tmod, def, env); if (r == S_OK && C.sig) { r = C.sig; C.sig = 0; } return r; }
             if (dc->n >= 200) RT(s, "함수 호출이 너무 깊습니다 (무한 재귀?)");
             Env *fenv = env_take(s->tmod->isLib ? lib_env(s->tmod->name) : envRoot(env)); fenv->dc = dc; fenv->tk = env->tk;   /* .jb 의 func 는 그 파일 (그 오브젝트) 의 변수 위에서 */
             for (int i = 0; i < def->nparams; i++) env_def(fenv, def->params[i].name, def->params[i].ty, def->params[i].dims, dcoD(chkd(ev(s->args.v[i], env), s->args.v[i]), def->params[i].ty, def->params[i].dims));
@@ -392,6 +409,23 @@ int exec(Node *s, Env *env) {
     }
     RT(s, "알 수 없는 문장입니다");
     return S_OK;
+}
+/* run call 이름 loadedAtStart { } 부르기 — 이름(); · jaw.runLoaded("이름"); (끝날 때까지 기다림)
+ *   같은 파일에서 부르면 부른 쪽의 파일 변수 위에서 (func 와 같음) · 다른 파일에서 부르면 그 파일의 변수 위에서 */
+static Env *loadedEnv(Module *m) {   /* 가장 나중에 실행된 그 파일의 변수 · 실행된 적이 없으면 켜질 때 만들어 둔 것 */
+    if (!m->startEnv) { Env *e = env_new(NULL); m->startEnv = e; const char *ps = C.selfNow; C.selfNow = NULL; rt_module_vars(m, e); C.selfNow = ps; }
+    return m->startEnv;
+}
+static int loadedCall(Node *c, Module *m, Node *def, Env *env) {
+    int own = 0; { int k = 0; for (Module *a = c->file ? task_by_path(c->file) : NULL; a && k < 64; a = a->ext, k++) if (a == m) own = 1; }
+    Env *base = own ? envRoot(env) : loadedEnv(m); Dc *dc = dcOf(env);
+    if (dc->n >= 200) RT(c, "run 부르기가 너무 깊습니다 (무한 재귀?)");
+    Env *fenv = env_take(base); fenv->dc = dc; fenv->tk = env->tk;
+    const char *ps = C.selfNow; if (!own) C.selfNow = NULL;
+    dc->n++; int r = seq(&def->body, 0, fenv); dc->n--; C.selfNow = ps;
+    if (r == S_RET) { v_free(&C.ret); r = S_OK; }
+    if (r == S_GOTO) jb_fail(C.gotoFile, C.gotoAt, "goTo(%d): %d번째 줄의 문장을 찾을 수 없습니다 — 지금 있는 블록이나 그 바깥 블록의 문장으로만 갈 수 있습니다 (안쪽 블록 · 다른 함수 · 다른 run 으로는 못 감)", C.gotoLine, C.gotoLine);
+    env_give(fenv); return r;
 }
 /* 오브젝트의 메서드 — hero.iceTea(…) · <태그>.iceTea(…) (태그면 그 메서드가 있는 오브젝트마다 · 없는 것은 건너뜀)
  *   그 오브젝트의 귀속 파일 (jaw.extends 부모 포함 · 내 것이 먼저) 의 func 를 그 오브젝트의 변수 · obj. (자기 자신) 위에서 · 인자는 한 번만 계산 */
@@ -575,8 +609,8 @@ static const char *flowPath(const char *raw, const char *what) {
     const char *p = proj_file(n)->path; free(n);
     if (!rt_foreign_kind(p)) {
         size_t L = strlen(p); if (L < 3 || strcmp(p + L - 3, ".jb")) jb_fail("", 0, "%s: .jb · .py · .c · .cpp 파일만 실행할 수 있습니다 (%s)", what, p);
-        if (!task_by_path(p)) jb_fail("", 0, "%s(\"%s\"): 검사 때 찾지 못한 .jb 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", what, p);
     }
+    if (rt_foreign_kind(p) ? !foreign_seen(p) : !task_by_path(p)) jb_fail("", 0, "%s(\"%s\"): 검사 때 찾지 못한 파일입니다 — 경로를 따옴표 안의 글자 상수로 적어야 실행 전에 검사됩니다", what, p);   /* .jb · .py · .c 모두 같은 규칙 */
     return p;
 }
 void jdh_jaw_setup(const char *raw) {

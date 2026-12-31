@@ -424,6 +424,7 @@ static void repos(Vid *v, double ms) { v->want = (v->want > v->decGen ? v->want 
 Vid *vid_open(const char *path, double st, double en, char *err, size_t en_) {
     Vid *v = jb_calloc(sizeof(Vid)); v->st = st < 0 ? 0 : st; v->en = en; v->vol = 1; v->play = v->shown = 1; v->m = SDL_CreateMutex(); v->c = SDL_CreateCond(); v->base = v->st;
     if (!VM) VM = SDL_CreateMutex();
+    { char *lie = proj_lie(path); if (lie) { snprintf(v->err, sizeof v->err, "%s", lie); free(lie); goto bad; } }
     int r = aviOpen(v, path); if (r < 0) goto bad;
 #ifdef JB_WASM
     if (!r) {

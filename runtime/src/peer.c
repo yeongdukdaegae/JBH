@@ -51,7 +51,7 @@ typedef struct Peer {
     char *url;   /* zer.connect 의 주소 (zer.reconnect 가 씀) */
     char **routes; int nroutes;   /* zer.route 로 정한 HTTP 경로 (있으면 맞지 않는 요청은 404) */
     struct PTimer { char *name; long long every, next; int repeat; } *tm; int ntm;   /* 서버 타이머 (zer.every · after · stopTimer) → receive 에 ["timer", 0, 이름, 0, 0] */
-    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int nhq; struct HPend { int req, ws; char *id, *hdr; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
+    int srv, port, tls, maxClients, maxPacket, perSec; long long recvN, sentN, httpN, blockedN, t0, lastPing; int *conns; int nconns; Value *hq; int *hqn, nhq; long long hqb; struct HPend { int req, ws; char *id, *hdr; } *pend; int npend;   /* 서버: 연결 · 받은 것 · 답할 ask */
     int ws, st;                    /* st: 0 여는 중 · 1 열림 · 2 닫힘 */
     int rtt, wantPing; long long cPing;   /* 클라이언트 (connect · spawn) 의 zer.ping: 처음 물은 뒤부터 2초마다 {"t":"ping","v":시각} → {"t":"pong"} 으로 잼 · -1 = 모름 */
     pthread_mutex_t mu; char **lines; int nlines;   /* 프로세스가 보낸 줄 (읽기 스레드가 넣음) */
@@ -94,11 +94,17 @@ static char *jstr(const char *s, const char *key) {   /* 문자열 값 (\" \\ \n
     *w = 0; free(f); return o;
 }
 /* 받은 JSON 의 { } (객체) → [["이름", 값], …] (이름 · 값 짝) — compound 에서 c["이름"] 으로 꺼냄 (웹 판 objPairs 와 같음) */
-typedef struct { char *b; size_t n, cap; } JB_;
+#define JSON_DEEP 256   /* [ · { 를 겹칠 수 있는 깊이 ({ } 하나 = [ ] 두 겹 · value.c 는 512) */
+typedef struct { char *b; size_t n, cap; int deep; } JB_;
 static void jbPut(JB_ *o, const char *s, size_t n) { while (o->n + n + 1 > o->cap) { o->cap = o->cap ? o->cap * 2 : 256; o->b = realloc(o->b, o->cap); } memcpy(o->b + o->n, s, n); o->n += n; o->b[o->n] = 0; }
 static const char *jpVal(const char *p, JB_ *o);
 static const char *jpWs(const char *p) { while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n') p++; return p; }
-static const char *jpVal(const char *p, JB_ *o) {
+static const char *jpVal1(const char *p, JB_ *o);
+static const char *jpVal(const char *p, JB_ *o) {   /* 너무 깊으면 끝으로 — 닫히지 않은 글이 되어 json_parse 가 받지 않음 */
+    if (++o->deep > JSON_DEEP) return p + strlen(p);
+    p = jpVal1(p, o); o->deep--; return p;
+}
+static const char *jpVal1(const char *p, JB_ *o) {
     p = jpWs(p);
     if (*p == '"') { const char *e = jskip(p); jbPut(o, p, (size_t)(e - p)); return e; }
     if (*p == '[') {
@@ -125,6 +131,31 @@ static const char *jpVal(const char *p, JB_ *o) {
 static char *objPairs(const char *s) { if (!s || !strchr(s, '{')) return NULL; JB_ o = {0}; jpVal(s, &o); return o.b; }
 char *jb_obj_pairs(const char *s) { return objPairs(s); }   /* fromJson (builtins · run.c) 도 같은 규칙 */
 static int jparseP(const char *s, Value *v) { char *t = objPairs(s); int r = json_parse(t ? t : s, v); free(t); return r; }
+/* 남이 보낸 값 글자가 온전한 JSON 하나인지 — 그대로 다른 메시지에 끼워 넣어도 되는지 (짝이 안 맞는 괄호 · 닫히지 않은 따옴표로 다른 칸을 지어내지 못하게) */
+static const char *jokStr(const char *p) {
+    for (p++; *p != '"'; p++) {
+        if ((unsigned char)*p < 0x20) return NULL;
+        if (*p == '\\' && !*++p) return NULL;
+    }
+    return p + 1;
+}
+static const char *jokVal(const char *p, int deep) {
+    p = jpWs(p);
+    if (*p == '"') return jokStr(p);
+    if (*p == '[' || *p == '{') {
+        char end = *p == '[' ? ']' : '}'; if (deep >= JSON_DEEP) return NULL;
+        p = jpWs(p + 1); if (*p == end) return p + 1;
+        for (;;) {
+            if (end == '}') { p = jpWs(p); if (*p != '"' || !(p = jokStr(p))) return NULL; p = jpWs(p); if (*p++ != ':') return NULL; }
+            if (!(p = jokVal(p, deep + 1))) return NULL;
+            p = jpWs(p); if (*p == end) return p + 1;
+            if (*p++ != ',') return NULL;
+        }
+    }
+    const char *e = p; while ((*e >= '0' && *e <= '9') || (*e >= 'a' && *e <= 'z') || *e == '-' || *e == '+' || *e == '.' || *e == 'E') e++;
+    return e > p ? e : NULL;
+}
+int peer_jok(const char *s) { const char *p = s ? jokVal(s, 0) : NULL; return p && !*jpWs(p); }
 static long long pmsNow(void);
 static int peerHandle(Peer *P, const char *line) {   /* 한 메시지 → 답 · 알림 */
     char *t = jstr(line, "t"); if (!t) return 0;
@@ -256,10 +287,16 @@ static int sleepTick(Env *env, Node *c) { extern int rt_peer_sleep(double ms, En
 
 /* ---- 서버 (zer.host) — 클라이언트는 zer.connect (웹 · HTML · APK · EXE) 나 sdk/bridge 의 같은 규약 ----
  *   받은 것 = [종류, 연결번호, 이름, 값, 요청번호] (compound): "open" (이름 = 보낸 곳) · "close" · "ev" (이름 = 알림) · "call" (이름 = 함수 · 값 = [인자] · 요청번호 → zer.reply) */
+#define HQ_BYTES (64ll << 20)
+static Value hqTake(Peer *P, int i) {   /* 받은 줄에서 i 번째를 뺌 */
+    Value l = P->hq[i]; P->hqb -= P->hqn[i];
+    memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); memmove(P->hqn + i, P->hqn + i + 1, sizeof(int) * (P->nhq - i - 1)); P->nhq--; return l;
+}
+static int HQSZ;   /* 지금 넣는 것의 글자 수 (hostMsg · http 가 정함) */
 static void hostPush(Peer *P, const char *kind, int ws, const char *name, Value v, int req) {
-    if (P->nhq >= 10000) { v_free(&P->hq[0]); memmove(P->hq, P->hq + 1, sizeof(Value) * (P->nhq - 1)); P->nhq--; }   /* 아무도 꺼내지 않는 것이 쌓이면 가장 오래된 것부터 버림 */
+    while (P->nhq && (P->nhq >= 10000 || P->hqb + HQSZ > HQ_BYTES)) { Value o = hqTake(P, 0); v_free(&o); }   /* 아무도 꺼내지 않는 것이 쌓이면 가장 오래된 것부터 버림 */
     Value l = v_list(1); list_push(l.u.l, v_str(kind)); list_push(l.u.l, v_num(ws)); list_push(l.u.l, v_str(name ? name : "")); list_push(l.u.l, v); list_push(l.u.l, v_num(req));
-    P->hq = jb_realloc(P->hq, sizeof(Value) * (P->nhq + 1)); P->hq[P->nhq++] = l;
+    P->hq = jb_realloc(P->hq, sizeof(Value) * (P->nhq + 1)); P->hqn = jb_realloc(P->hqn, sizeof(int) * (P->nhq + 1)); P->hqn[P->nhq] = HQSZ; P->hqb += HQSZ; P->hq[P->nhq++] = l;
 }
 static void hostSend(Peer *P, int ws, const char *m) { if (jdh_ws_send(ws, m, (int)strlen(m), 1)) P->sentN++; }
 static long long pmsNow(void) {   /* 단조 시계 (ms) — 켜진 시간 · 핑 간격 */
@@ -428,6 +465,8 @@ static void hostMsg(Peer *P, int ws, const char *line) {
             char *m = jb_fmt("{\"t\":\"err\",\"id\":%s,\"msg\":\"인자에 { } (객체) 가 있습니다 — [ ] · 숫자 · 문자열 · true/false · null 만 씁니다\"}", id ? id : "0"); hostSend(P, ws, m); free(m);
             v_free(&a); free(id); free(fn); free(as); free(t); return;
         }
+        int mine = 0, old = -1; for (int k = 0; k < P->npend; k++) if (P->pend[k].ws == ws) { mine++; if (old < 0 || P->pend[k].req < P->pend[old].req) old = k; }
+        if (mine >= 1000) { free(P->pend[old].id); free(P->pend[old].hdr); P->pend[old] = P->pend[--P->npend]; }   /* 한 연결이 답 없는 물음을 끝없이 쌓지 못하게 */
         int req = ++P->seq;
         P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = ws; P->pend[P->npend].id = id ? id : jb_strdup("0"); P->pend[P->npend].hdr = NULL; P->npend++;
         hostPush(P, "call", ws, fn, a, req); free(fn); free(as);
@@ -470,7 +509,7 @@ static void hostPump(Peer *P) {
         Value info = v_list(1); list_push(info.u.l, v_str(meth)); list_push(info.u.l, v_str(bd)); list_push(info.u.l, v_str(hd)); list_push(info.u.l, v_str(path)); free(hd); free(bd);
         int req = ++P->seq;
         P->pend = jb_realloc(P->pend, sizeof(struct HPend) * (P->npend + 1)); P->pend[P->npend].req = req; P->pend[P->npend].ws = -r; P->pend[P->npend].id = NULL; P->pend[P->npend].hdr = NULL; P->npend++;
-        P->httpN++; hostPush(P, "http", 0, rk ? rk : path, info, req);
+        P->httpN++; HQSZ = hn + bn; hostPush(P, "http", 0, rk ? rk : path, info, req); HQSZ = 0;
     }
     for (int w; (w = jdh_srv_ws(P->srv)); ) {
         char addr[96] = ""; jdh_req_info(w, 3, addr, sizeof addr);
@@ -482,7 +521,7 @@ static void hostPump(Peer *P) {
     }
     for (int i = 0; i < P->nconns; i++) {
         int w = P->conns[i];
-        for (int n; (n = jdh_ws_peek(w)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(w, b, n); b[n] = 0; hostMsg(P, w, b); free(b); }
+        for (int n; (n = jdh_ws_peek(w)) >= 0; ) { char *b = malloc(n + 1); jdh_ws_recv(w, b, n); b[n] = 0; HQSZ = n; hostMsg(P, w, b); HQSZ = 0; free(b); }
         if (jdh_ws_state(w) != 1) {
             jdh_ws_close(w); hostPush(P, "close", w, "", v_num(0), 0); cidDrop(w);
             for (int k = 0; k < P->npend; k++) if (P->pend[k].ws == w) { free(P->pend[k].id); P->pend[k--] = P->pend[--P->npend]; }
@@ -692,7 +731,7 @@ static int peerTake(Peer *P, char **keys, int nk, Value *out, Node *c, const cha
         List *L = P->hq[i].u.l; const char *kd = L->items[0].u.s, *nm2 = L->items[2].u.s; int hit = 0;
         for (int q = 0; q < nk && !hit; q++) { size_t kl = strlen(keys[q]); hit = !strcmp(kd, keys[q]) || !strcmp(nm2, keys[q]) || (!strcmp(kd, "http") && !strncmp(nm2, keys[q], kl) && (nm2[kl] == '?' || nm2[kl] == 0)); }
         if (!hit) continue;
-        Value l = P->hq[i]; memmove(P->hq + i, P->hq + i + 1, sizeof(Value) * (P->nhq - i - 1)); P->nhq--;
+        Value l = hqTake(P, i);
         *out = l; return 1;
     }
     if (P->srv <= 0 && !quiet) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm);
@@ -1035,7 +1074,7 @@ int peer_stmt(Node *c, Env *env, int *st) {
         char *nm = evs(c->args.v[0], env); Peer *P = peerOf(nm, c);
         if (P->kind == 3) {   /* 서버: [종류, 연결번호, 이름, 값, 요청번호] */
             for (;;) { hostPump(P); if (P->nhq) break; if (P->srv <= 0) RT(c, "서버 '%s' 이(가) 닫혔습니다", nm); int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }
-            Value l = P->hq[0]; memmove(P->hq, P->hq + 1, sizeof(Value) * (P->nhq - 1)); P->nhq--;
+            Value l = hqTake(P, 0);
             Slot *sl = slot_of(c->asInfo, c->asName, env, c); v_free(&sl->v); sl->v = l; free(nm); return 1;
         }
         for (;;) { peerPump(P); if (P->nq) break; if (P->st == 2) RT(c, "백엔드 '%s' 와의 연결이 끊어졌습니다", nm); int r = sleepTick(env, c); if (r != S_OK) { *st = r; return 1; } }

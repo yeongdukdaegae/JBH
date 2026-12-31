@@ -14,6 +14,8 @@
 //   main = main.jb     ▶ the file Run starts
 //   icon = art/icon.png  (optional) icon of EXE · HTML · APK builds — a PNG or ICO inside the project folder
 //                      without it: icon.ico (EXE) · icon.png (HTML · APK) · else the default icon
+//   hide_directory = 1   (optional) hides file names as *** in error messages of built programs (EXE · HTML · APK)
+//                      default 1 (hidden) · 0 = shown · always shown in JawBreaker Dev. and jdh run
 //
 // ── Code files (.jb) ───────────────────
 //   Use jawbreaker call jaw;     use a library id under an alias
@@ -36,6 +38,10 @@
 //                                · the file's top-level vars and this run's vars are per object (obj.id.var) · other runs run once at start · cannot be mixed with dis.BelongObj (whole-file binding) · run id = name.objectid
 //   run belongObj("id") isCloned { ... }   a run only for clones made by dis.cloneObj · oje.cloneObj — starts on the clone each time "id" is cloned · never runs on the original · "&" · obj. inside = that clone
 //                                · also runs when a clone is cloned again · in a file bound with dis.BelongObj, run isCloned { ... } alone is enough · run belongObj without isCloned = original only
+//   run call hit loadedAtStart { ... }   a run you call like a function — the file is loaded when the program starts, even without jaw.setup · never runs by itself
+//                                · from any file: hit(); or jaw.runLoaded("hit"); — waits until it ends, then the next line · the name must be unique in the project
+//                                · no parameters or return value (pass values with var public) · file variables inside = those of its own file (of the running copy, if any) · vars inside are new on every call
+//                                · cannot be combined with belongObj · belongClass · isCloned · setCore · in a file bound with dis.BelongObj use func
 //   modifiers go between run and { in any order: run call ai setCore(1) setVirtualCore(0) belongObj("enemy"){ … } — the same one twice · setCore with setMultiCore = error
 //   classes (runners) (0.10.4) — objects with no position or shape (ghosts) · not tied to scenes · a bundle of part runs
 //   run belongClass("ai", "hp"){ ... }   makes this run a part of the classes (several allowed) · does not start by itself · jaw.belongToClass("ai"); at the top of a run does the same

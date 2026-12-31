@@ -33,6 +33,7 @@ static void stmt(Node *s, InfoMap **sc, int ns, CS *cs, int ncs, Node *chainHead
             if (!(s->ty == TY_INT || s->ty == TY_FLOAT || s->ty == TY_BIT || (s->ty == TY_MATRIX && s->hasDims && s->dims[0] > 0 && s->dims[1] > 0)))
                 E(s, "house 변수는 int · float · bit · matrix[행, 열] (크기를 적은 것) 만 됩니다 — '%s' 은(는) %s (글자 · 리스트처럼 크기가 바뀌는 값은 버퍼에 자리를 고정할 수 없습니다)", s->name, ty_name(s->ty));
         }
+        if (s->priv && curFn && curFn->atStart) s->priv = 0;   /* loadedAtStart 안의 private = 이번 한 번만 있는 보통 변수 */
         if (s->priv && (M->isLib || runK < 0 || curFn)) E(s, "private 변수 '%s' 은(는) run{ } 안에서만 선언할 수 있습니다 (func · 익명 함수 · 라이브러리 안에서는 못 씀)", s->name);
         InfoMap *cur = sc[ns - 1];
         Info *old_ = im_get(cur, s->name);
@@ -255,6 +256,7 @@ void jb_check(Module *mod) {
             if (mod_func(mod, s->name)) E(s, "함수 '%s' 이(가) 중복 정의되었습니다", s->name);
             mod->funcs = jb_realloc(mod->funcs, sizeof(Node*) * (mod->nfuncs + 1)); mod->funcs[mod->nfuncs++] = s;
         } else if (s->k == N_RUN) runs++;
+        if (s->k == N_FUNC && s->atStart) runs++;
     }
     mod->funcsDone = 1;
     if (!mod->isLib && runs == 0 && !mod->bound && !mod->sceneBound) jb_fail(mod->file, 1, "run{ } 블록이 없습니다 — 실행할 코드는 run{ ... } 안에 써야 합니다");

@@ -1,5 +1,6 @@
 /* render/r02_tri3d.c — 3D 삼각형 (Tri3) 모으기 · 정렬 · 잘라내기 · 부드러운 몸 메쉬 · optix 빛 계산 · 그림자 광선
  * render.c 가 차례대로 포함하는 조각 (따로 컴파일하지 않음 · 앞 조각의 static 을 그대로 씀) */
+static double SHMS; static int SHN;   /* (측정) 셰이더를 만든 시간 · 수 — JDH_FRAMELOG 의 끊김 줄 */
 typedef struct { SDL_Vertex v[3]; float depth; SDL_Texture *t; float ymax; int lay, seq; float cz[3]; unsigned char fr, gd, fg[3][4]; signed char df; unsigned char rt, a0, bc[3], bl, hv; float sg; float vn[3][3]; float ior; unsigned short ro; unsigned char rl; } Tri3;   /* fr = GL 에서 차례가 상관없음 (1 = 불투명 · 2 = 잘라내는 텍스쳐 (투명 / 불투명뿐 · 내장 잎)) → 텍스쳐끼리 모아 한 번에 */   /* cz = 꼭짓점의 카메라 깊이 (GLManager 의 깊이 버퍼 · 원근 보정) */   /* seq = 넣은 차례 (깊이가 같으면 먼저 넣은 것부터 — 안개 덧칠이 제 면 바로 뒤에) */   /* ymax = 원래 삼각형의 가장 높은 y (세계) · lay = 바닥 층 (아래 render3d) */
 /* 누르기 (can.obj.id.isMouseTouched · 버튼): 그린 앞면 삼각형 (화면 픽셀) 과 그 면 · 모델 */
 typedef struct { struct Obj *face, *model; float x[3], y[3], depth, ymax; int lay; } Hit3;   /* lay = 그리는 층 (바닥은 그 위의 것보다 먼저 그리므로 누르기도 위의 것이 이김) */
@@ -24,13 +25,18 @@ static Tri3 *triPush(void) { if (nT3B == capT3B) { capT3B = capT3B ? capT3B * 2 
 static __attribute__((unused)) int triCmp(const void *a, const void *b) { const Tri3 *A = a, *B = b; if (A->lay != B->lay) return A->lay - B->lay; float x = A->depth, y = B->depth; if (x != y) return x < y ? 1 : -1; return A->seq - B->seq; }
 static int *T3O;   /* 정렬한 차례 (triSort) — 88 바이트 구조체를 두 번 옮기지 않고 번호만 */
 enum { TXH = 8192 }; static unsigned long long TXK[TXH]; static int TXV[TXH], nTX;   /* 텍스쳐 → 차례 번호 (프레임마다 새로) */
+static void triKey(void *cx, int a, int b) {   /* 기본 그리기의 정렬 키 (여러 코어로 · 아래 고리와 같은 식) */
+    unsigned long long *K = ((void **)cx)[0]; int *I = ((void **)cx)[1];
+    for (int i = a; i < b; i++) { unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u); K[i] = ((unsigned long long)(unsigned)(T3B[i].lay + 0x40000000) << 32) | (unsigned)~u; I[i] = i; }
+}
 static void triSort(void) {
     if (GLON) { memset(TXK, 0, sizeof TXK); nTX = 0; }
     static unsigned long long *K, *K2; static int *I, *I2, *P, capK;
     int n = nT3B; if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
     T3O = I; if (n < 2) { if (n == 1) I[0] = 0; return; }
     if (n > capK) { capK = n + 1024; K = jb_realloc(K, 8 * capK); K2 = jb_realloc(K2, 8 * capK); I = jb_realloc(I, sizeof(int) * capK); I2 = jb_realloc(I2, sizeof(int) * capK); P = jb_realloc(P, sizeof(int) * capK); }
-    for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
+    if (!GLON) { void *cx[2] = {K, I}; jb_pfor(n, triKey, cx, 4000); }
+    else for (int i = 0; i < n; i++) {   /* 키 = 층 (위 32 비트) · 깊이를 거꾸로 (아래 32 비트) — 같으면 기수 정렬이 안정적이라 넣은 차례 그대로 */
         unsigned u; float f = T3B[i].depth; memcpy(&u, &f, 4); u = (u & 0x80000000u) ? ~u : (u | 0x80000000u);
         K[i] = ((unsigned long long)(unsigned)(T3B[i].lay + 0x40000000) << 32) | (unsigned)~u; I[i] = i;
         if (GLON) {   /* GL (깊이 버퍼): 차례가 상관없는 불투명 삼각형은 층 안에서 먼저 · 텍스쳐끼리 모음 (그리기 호출 수 = 텍스쳐 수) · 반투명은 그 뒤에 먼 것부터 */
@@ -43,13 +49,12 @@ static void triSort(void) {
             K[i] = (K[i] & 0xffffffff00000000ull) | lo32;
         }
     }
-    int cnt[256];
-    for (int sh = 0; sh < 64; sh += 8) {
-        unsigned long long a0 = K[0] >> sh & 255; int same = 1; for (int i = 1; i < n && same; i++) if ((K[i] >> sh & 255) != a0) same = 0;
-        if (same) continue;
-        memset(cnt, 0, sizeof cnt); for (int i = 0; i < n; i++) cnt[K[i] >> sh & 255]++;
-        for (int b = 0, t = 0; b < 256; b++) { int c = cnt[b]; cnt[b] = t; t += c; }
-        for (int i = 0; i < n; i++) { int d = cnt[K[i] >> sh & 255]++; K2[d] = K[i]; I2[d] = I[i]; }
+    static int cnt[6][2048]; memset(cnt, 0, sizeof cnt);   /* 11 비트씩 여섯 번 — 세는 것은 한 번에 · 모두 같은 자리는 건너뜀 */
+    for (int i = 0; i < n; i++) { unsigned long long k = K[i]; for (int q = 0; q < 6; q++) cnt[q][k >> (q * 11) & 2047]++; }
+    for (int q = 0; q < 6; q++) {
+        int *c = cnt[q], sh = q * 11; if (c[K[0] >> sh & 2047] == n) continue;
+        for (int b = 0, t = 0; b < 2048; b++) { int v = c[b]; c[b] = t; t += v; }
+        for (int i = 0; i < n; i++) { int d = c[K[i] >> sh & 2047]++; K2[d] = K[i]; I2[d] = I[i]; }
         unsigned long long *tk = K; K = K2; K2 = tk; int *ti = I; I = I2; I2 = ti;
     }
     T3O = I; (void)P;
