@@ -34,6 +34,8 @@ list sq = [0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달�
 list sy = [0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
 list sl = [0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
 list ss = [0, 0, 0, 0, 0];            // 그 역
+list sv = [0, 0, 0, 0, 0];            // 문소리: 0 아직 · 1 여는 소리를 냄 · 2 닫는 소리를 냄
+float ear = 0.3;                      // 다른 열차의 문소리가 들리는 정도 (보는 자리에 따라)
 func load(){
     int i = 1;
     int c = 1;
@@ -41,6 +43,8 @@ func load(){
     jaw.loadJson("data/diat.json", "DT");
     jaw.loadJson("data/dias.json", "DS");
     sou.setSpeaker("trf");
+    loop [i <= 5]{ sou.setSpeaker("td" + i); i += 1; }
+    i = 1;
     mag.importFolder("sfx/pass");
     loop [i <= 6]{                    // 미리 한 번 불러 두어 나타날 때 끊기지 않게
         warm(i, 1);
@@ -132,7 +136,7 @@ func halts(int j){                                     // 어느 역에 서 있�
     if [sq[j] > 0] or [sy[j] > 0]{ returnVal(); }
     loop [r < e]{
         a = since(j, r);
-        if [a >= 0] and [a < DT[r * 3] - DT[r * 3 - 1] - 9]{ sq[j] = r; ss[j] = DT[r * 3 - 2]; sl[j] = hand(DI[p - 12], ss[j]); }
+        if [a >= 0] and [a < DT[r * 3] - DT[r * 3 - 1] - 9]{ sq[j] = r; ss[j] = DT[r * 3 - 2]; sl[j] = hand(DI[p - 12], ss[j]); sv[j] = 0; }
         r += 1;
     }
 }
@@ -141,6 +145,25 @@ func float gate(int j){                                // 문이 열린 정도 0
     float a = since(j, sq[j]);
     float n = DT[sq[j] * 3] - DT[sq[j] * 3 - 1];
     returnVal(max(0, min(1, min((a - 2.2) * 0.42, (n - 3.2 - a) * 0.42))));
+}
+func hear(int see, float d){                           // 5 승강장 · 2 운전실 · 그 밖은 객실 (내 문이 열리면 더 잘 들림)
+    ear = 0.16 + 0.34 * d;
+    if [see == 2]{ ear = 0.2; }
+    if [see == 5]{ ear = 0.75; }
+}
+func leafsound(int j, float m, int quiet){             // 문이 움직이기 시작하는 때에 한 번 · m = 그 열차의 자리
+    float a = since(j, sq[j]);
+    float n = DT[sq[j] * 3] - DT[sq[j] * 3 - 1];
+    string f = "";
+    if [sv[j] == 0] and [a >= 2.2]{ sv[j] = 1; if [a < 3.4]{ f = "open"; } }
+    if [sv[j] == 1] and [a >= n - 5.58]{ sv[j] = 2; if [a < n - 4.4]{ f = "close"; } }
+    if [f == ""] or [quiet == 1]{ returnVal(); }
+    float g = max(0, abs(m - ln.s) - 60);              // 열차 길이 안이면 바로 옆
+    if [g > 220]{ returnVal(); }
+    g = ear / (1 + g / 30) / (1 + ln.v / 8);           // 멀수록 · 내가 빨리 달릴수록 작게
+    if [DI[si[j] * 14 - 1] != ln.way]{ g = g * 0.7; }  // 건너편 선로
+    sou.setVol("td" + j, floor(255 * g));
+    if [sm[j] < 3]{ sou.playSfx("td" + j, "d" + f, 0); } else{ sou.playSfx("td" + j, "k" + f, 0); }
 }
 func warm(int m, int c){ string n = "wm" + m + "_" + c; oje.setModel([0, 0 - 900, 0], [1, 1, 1], n, file(m, c)); oje.disableObj(n); }
 func float wrap(float t){             // 0 ~ 7200
@@ -332,6 +355,7 @@ func show(float dt, int quiet){
                 if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); }
                 w = DI[l * 14 - 1];
                 o = gate(j);
+                if [sq[j] > 0]{ leafsound(j, m, quiet); }
                 if [sq[j] > 0] and [sc[j] == n]{
                     a = since(j, sq[j]);
                     if [a < 0 or a > DT[sq[j] * 3] - DT[sq[j] * 3 - 1] - 3.2]{ sq[j] = 0; o = 0; }

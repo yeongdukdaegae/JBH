@@ -19,4 +19,9 @@ def save(n, x): x = np.tanh(x / np.abs(x).max() * 1.6) / np.tanh(1.6) * .88; sub
 os.makedirs(O, exist_ok=True)
 x = np.zeros(int(3.4 * SR)); put(x, 0, LATCH(), .8); put(x, .05, air(.5), .35); put(x, .10, slide(1), .55); put(x, .16, slide(1), .22); put(x, T + .02, CLUNK(), .55); save('dopen', room(x))
 x = np.zeros(int(3.6 * SR)); put(x, 0, slide(0), .55); put(x, .07, slide(0), .22); put(x, T - .05, CLUNK(), 1.25); put(x, T + .02, CLUNK(), .5); put(x, T + .16, LATCH(), .75); put(x, T + .25, air(.6), .30); put(x, T + .34, CLUNK(), .30); save('dclose', room(x))      # 마지막은 조금 늦게 닫히는 스크린도어
-for n in ('dopen', 'dclose'): y = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', O + n + '.ogg', '-f', 'f32le', '-ac', '1', '-'], capture_output=True).stdout, '<f4'); print(n, round(len(y) / SR, 2), '초', [round(float(np.sqrt(np.mean(q ** 2))), 2) for q in np.array_split(y, 12)])
+# KTX · ITX: 공기로 밀려 나와 옆으로 미끄러지는 문 — 쉬익 · 툭 · 낮은 미끄러짐 · 끝의 쿵
+def hiss(d, k): u = np.arange(int(d * SR)) / SR; return bp(R.normal(size=len(u)), 700, 3200) * np.exp(-u * k) * np.clip(u * 60, 0, 1)
+def glide(): u = np.arange(int(1.7 * SR)) / SR; v = np.sin(np.pi * u / 1.7) ** .7; return bp(R.normal(size=len(u)), 160, 1300) * v * .7 + .16 * np.sin(2 * np.pi * np.cumsum(95 + 45 * v) / SR) * v
+x = np.zeros(int(3.4 * SR)); put(x, 0, hiss(.9, 4.), .75); put(x, .12, LATCH(), .45); put(x, .32, CLUNK(), .45); put(x, .5, glide(), .5); put(x, 2.22, CLUNK(), .4); save('kopen', room(x))
+x = np.zeros(int(3.6 * SR)); put(x, 0, glide(), .5); put(x, 1.72, CLUNK(), .45); put(x, 1.85, hiss(1.1, 3.4), .8); put(x, T, CLUNK(), 1.1); put(x, T + .12, LATCH(), .5); save('kclose', room(x))
+for n in ('dopen', 'dclose', 'kopen', 'kclose'): y = np.frombuffer(subprocess.run(['ffmpeg', '-loglevel', 'error', '-i', O + n + '.ogg', '-f', 'f32le', '-ac', '1', '-'], capture_output=True).stdout, '<f4'); print(n, round(len(y) / SR, 2), '초', [round(float(np.sqrt(np.mean(q ** 2))), 2) for q in np.array_split(y, 12)])
