@@ -79,6 +79,7 @@ func dress(int k){
         if [w == ln.way] and [ln.ex * f == 0]{ act = 1; }
         pair(k, u, w, act);
         if [f == 1]{ act = 0; if [w == ln.way] and [ln.ex == 1]{ act = 1; } pair(k, u + "f", w, act); }
+        if [u == "E"]{ pair(k, "Ek", w, 0); }
         w += 2;
     }
 }
@@ -145,4 +146,52 @@ func doors(int k, float d){           // 역 k 의 스크린도어를 d (0 ~ 1) 
     slide("ql" + k, k, 0 - d, f);
     slide("pr" + k, k, d, f);
     slide("qr" + k, k, d, f);
+}
+
+// 다른 열차가 선 선로의 스크린도어: 역 k · 등급 gr · 방향 w 를 d (0 ~ 1) 만큼 · 0 이면 닫힌 한 벌로 되돌림
+func int has(string id){ int i = 1; loop [i <= hv.length]{ if [hv[i] == id]{ returnVal(1); } i += 1; } returnVal(0); }
+func others(int k, int gr, int w, float d){
+    string u = ln.ST[k * 8 - 4];
+    float e = d;
+    if [so[k] == 0]{ returnVal(); }
+    if [gr == 3]{ if [u != "E"]{ returnVal(); } u = "Ek"; e = d * 3.4; }      // 특급: 판교 · 기흥 · 동탄만 스크린도어가 있음 (넓은 문)
+    int f = 0;
+    if [u == "B"] or [u == "C"] or [u == "E"] or [u == "F"]{ f = 1; }
+    if [gr == 2] and [f == 1]{ u = u + "f"; }
+    float a = ln.ST[k * 8 - 3];
+    float b = 0;
+    if [w == 1]{ b = 180; }
+    string n = u + w + "_" + k;
+    if [has("pc" + n) == 0]{                            // 내 열차와 같은 선로: 내 문짝을 씀
+        if [w == ln.way] and [has("pl" + k) == 1]{ doors(k, d); }
+        returnVal();
+    }
+    if [has("pm" + n) == 0]{
+        if [d <= 0]{ returnVal(); }
+        leaf("pm" + n, "ps_" + u + "l", k, b);
+        leaf("pn" + n, "ps_" + u + "r", k, b);
+        leaf("qm" + n, "pg_" + u + "l", k, b);
+        leaf("qn" + n, "pg_" + u + "r", k, b);
+        oje.setObjAlpha("qm" + n, 70);
+        oje.setObjAlpha("qn" + n, 70);
+        oje.disableObj("pc" + n);
+        oje.disableObj("qc" + n);
+    }
+    if [d <= 0]{
+        lose("pm" + n);
+        lose("pn" + n);
+        lose("qm" + n);
+        lose("qn" + n);
+        oje.enableObj("pc" + n);
+        oje.enableObj("qc" + n);
+        returnVal();
+    }
+    slide("pm" + n, k, 0 - e, a + b);
+    slide("qm" + n, k, 0 - e, a + b);
+    slide("pn" + n, k, e, a + b);
+    slide("qn" + n, k, e, a + b);
+}
+func lose(string id){                 // 문짝 하나를 치움
+    int i = hv.length - 1;
+    loop [i >= 1]{ if [hv[i] == id]{ oje.removeObj(id); hv.remove(i + 1); hv.remove(i); returnVal(); } i -= 1; }
 }

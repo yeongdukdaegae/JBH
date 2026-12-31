@@ -4,6 +4,7 @@ Use obJector call oje;
 Use soundMaster call sou;
 Use Magellan call mag;
 Use line call ln;
+Use track call tk;
 // 기본 다이어 — 두 시간 (7200 초) 되풀이 시계와 다른 열차들 (자료 = tools/10_dia.py · 모델 = tools/11_trains.py)
 var compound call DI;                 // 줄마다 14 칸: 이름 · 선로 등급 · 지선 · 모델 · 첫 역 · 끝 역 · 되풀이 · 역 자료 시작 · 수 · 표본 시작 · 수 · 첫 때 · 방향 · 쉬는 회차
 var compound call DT;                 // 역 · 도착 · 출발 (초)
@@ -28,8 +29,14 @@ list MP = [20, 20, 24.9, 23.6, 23.6, 23.6];
 list MB = [6.9, 6.9, 8.7, 8.2, 8.2, 8.2];
 list ME = ["lo_tc", "lo_m", "lo_m", "lo_t", "lo_m", "lo_tc"];
 float ct = 0;
+// 역에 선 다른 열차의 문
+list sq = [0, 0, 0, 0, 0];            // 지금 선 역의 자료 줄 (0 = 달리는 중)
+list sy = [0, 0, 0, 0, 0];            // 문이 열리는 차로 바꿔 놓은 수
+list sl = [0, 0, 0, 0, 0];            // 문이 열리는 쪽 1 왼쪽 · 0 오른쪽 (가는 쪽을 보고)
+list ss = [0, 0, 0, 0, 0];            // 그 역
 func load(){
     int i = 1;
+    int c = 1;
     jaw.loadJson("data/dia.json", "DI");
     jaw.loadJson("data/diat.json", "DT");
     jaw.loadJson("data/dias.json", "DS");
@@ -39,6 +46,18 @@ func load(){
         warm(i, 1);
         warm(i, 2);
         if [i < 3]{ warm(i, 4); }
+        c = 1;
+        loop [c <= 4]{
+            if [c != 3 or i > 2] and [c != 4 or i < 3]{
+                ready(opens(i, c, 1), "wl" + i + "_" + c);
+                ready(opens(i, c, 0), "wr" + i + "_" + c);
+            }
+            if [c < 3]{
+                ready(leafs(i, c, 1, c), "wa" + i + "_" + c);
+                ready(leafs(i, c, 0, c), "wb" + i + "_" + c);
+            }
+            c += 1;
+        }
         i += 1;
     }
 }
@@ -55,6 +74,73 @@ func string file(int m, int c){       // 모델 m 의 c 번째 차
     if [c == 1] or [c == MN[m]]{ returnVal("models/" + s + "_h.glb"); }
     if [c == 3] or [c == MN[m] - 2]{ returnVal("models/" + s + "_p.glb"); }
     returnVal("models/" + s + "_m.glb");
+}
+func string opens(int m, int c, int l){               // 한쪽 (1 왼쪽) 문이 뚫린 차
+    string s = "R.glb";
+    if [l == 1]{ s = "L.glb"; }
+    if [m == 2]{ s = "Rr.glb"; if [l == 1]{ s = "Lr.glb"; } }
+    if [m < 3]{ returnVal("models/emu_" + ME[c] + s); }
+    returnVal(coachname(m) + part(m, c) + s);
+}
+func string coachname(int m){ if [m == 3]{ returnVal("models/ktx_"); } if [m == 6]{ returnVal("models/itxm_"); } returnVal("models/itxs_"); }
+func string part(int m, int c){
+    if [c == 1] or [c == MN[m]]{ returnVal("h"); }
+    if [c == 3] or [c == MN[m] - 2]{ returnVal("p"); }
+    returnVal("m");
+}
+func string leafs(int m, int c, int l, int k){         // 문짝: 전동차 = 앞 · 뒤로 열리는 두 벌 (k 1 · 2) · KTX · ITX = 밀려 나오는 한 벌
+    string s = "models/emu_lo_dr";
+    if [m < 3]{
+        if [l == 1]{ s = "models/emu_lo_dl"; }
+        if [k == 1]{ s = s + "f"; } else{ s = s + "b"; }
+        if [m == 2]{ s = s + "r"; }
+        returnVal(s + ".glb");
+    }
+    s = "dm";
+    if [part(m, c) == "h"]{ s = "dh"; }
+    if [l == 1]{ returnVal(coachname(m) + s + "L.glb"); }
+    returnVal(coachname(m) + s + "R.glb");
+}
+func ready(string f, string n){ oje.setModel([0, 0 - 900, 0], [1, 1, 1], n, f); oje.disableObj(n); }
+func int side_(int j, int c){ if [c == MN[sm[j]]]{ returnVal(1 - sl[j]); } returnVal(sl[j]); }      // 돌려 세운 끝 차는 좌우가 바뀜
+func swapcar(int j, int c, int up){                    // 차 하나를 문이 열리는 모델로 (up 1) · 닫힌 모델로 (0)
+    string id = "xt" + j + "_" + c;
+    int l = side_(j, c);
+    oje.removeObj(id);
+    if [up == 0]{
+        oje.setModel([0, 0 - 900, 0], [1, 1, 1], id, file(sm[j], c));
+        oje.removeObj("xe" + j + "_" + c);
+        if [sm[j] < 3]{ oje.removeObj("xf" + j + "_" + c); }
+        returnVal();
+    }
+    oje.setModel([0, 0 - 900, 0], [1, 1, 1], id, opens(sm[j], c, l));
+    oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xe" + j + "_" + c, leafs(sm[j], c, l, 1));
+    if [sm[j] < 3]{ oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xf" + j + "_" + c, leafs(sm[j], c, l, 2)); }
+}
+func int hand(int gr, int st){                         // 역 st 에서 등급 gr 의 문이 왼쪽에서 열리는지
+    if [gr == 1]{ returnVal(ln.ST[st * 8 - 2]); }
+    if [gr == 2]{ returnVal(ln.FS[st * 2]); }
+    if [ln.ST[st * 8 - 4] == "E"]{ returnVal(1); }
+    returnVal(0);
+}
+func float since(int j, int r){ returnVal(near(T - DT[r * 3 - 1] - sk[j] * DI[si[j] * 14 - 7])); }      // 자료 줄 r 의 도착부터의 초
+func halts(int j){                                     // 어느 역에 서 있는지 (0.25 초마다)
+    int p = si[j] * 14;
+    int r = DI[p - 6] + 1;
+    int e = r + DI[p - 5];
+    float a = 0;
+    if [sq[j] > 0] or [sy[j] > 0]{ returnVal(); }
+    loop [r < e]{
+        a = since(j, r);
+        if [a >= 0] and [a < DT[r * 3] - DT[r * 3 - 1] - 9]{ sq[j] = r; ss[j] = DT[r * 3 - 2]; sl[j] = hand(DI[p - 12], ss[j]); }
+        r += 1;
+    }
+}
+func float gate(int j){                                // 문이 열린 정도 0 ~ 1
+    if [sq[j] == 0]{ returnVal(0); }
+    float a = since(j, sq[j]);
+    float n = DT[sq[j] * 3] - DT[sq[j] * 3 - 1];
+    returnVal(max(0, min(1, min((a - 2.2) * 0.42, (n - 3.2 - a) * 0.42))));
 }
 func warm(int m, int c){ string n = "wm" + m + "_" + c; oje.setModel([0, 0 - 900, 0], [1, 1, 1], n, file(m, c)); oje.disableObj(n); }
 func float wrap(float t){             // 0 ~ 7200
@@ -122,7 +208,14 @@ func tick(float dt){
 }
 func drop(int j){
     int i = 1;
-    loop [i <= sc[j]]{ oje.removeObj("xt" + j + "_" + i); i += 1; }
+    if [sy[j] > 0]{ tk.others(ss[j], DI[si[j] * 14 - 12], DI[si[j] * 14 - 1], 0); }
+    loop [i <= sc[j]]{
+        oje.removeObj("xt" + j + "_" + i);
+        if [i <= sy[j]]{ oje.removeObj("xe" + j + "_" + i); if [sm[j] < 3]{ oje.removeObj("xf" + j + "_" + i); } }
+        i += 1;
+    }
+    sq[j] = 0;
+    sy[j] = 0;
     si[j] = 0;
     sc[j] = 0;
     sd[j] = 0;
@@ -168,7 +261,7 @@ func scan(){                          // 가까운 열차를 자리에 올리고
     float ahead = 9999;
     stuck = 0;
     j = 1;
-    loop [j <= 5]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } } j += 1; }
+    loop [j <= 5]{ if [si[j] > 0]{ if [place(si[j], sk[j]) < 0]{ drop(j); } else{ halts(j); } } j += 1; }
     loop [l <= 28]{
         n = 7200 / DI[l * 14 - 7];
         k = 0;
@@ -225,6 +318,8 @@ func show(float dt, int quiet){
     float m = 0;
     float f = 0;
     float u = 0;
+    float o = 0;
+    float a = 0;
     string id = "";
     ct -= dt;
     if [ct <= 0]{ ct = 0.25; scan(); }
@@ -236,12 +331,33 @@ func show(float dt, int quiet){
                 n = MN[sm[j]];
                 if [sc[j] < n] and [most > 0]{ most -= 1; sc[j] = sc[j] + 1; oje.setModel([0, 0 - 900, 0], [1, 1, 1], "xt" + j + "_" + sc[j], file(sm[j], sc[j])); }
                 w = DI[l * 14 - 1];
+                o = gate(j);
+                if [sq[j] > 0] and [sc[j] == n]{
+                    a = since(j, sq[j]);
+                    if [a < 0 or a > DT[sq[j] * 3] - DT[sq[j] * 3 - 1] - 3.2]{ sq[j] = 0; o = 0; }
+                    if [sq[j] > 0] and [sy[j] < n] and [most > 0]{ most -= 1; sy[j] = sy[j] + 1; swapcar(j, sy[j], 1); }      // 한 프레임에 한 칸씩
+                }
+                if [sq[j] == 0] and [sy[j] > 0]{ if [sy[j] == n]{ tk.others(ss[j], DI[l * 14 - 12], w, 0); } swapcar(j, sy[j], 0); sy[j] = sy[j] - 1; }
+                if [sq[j] > 0] and [sy[j] == n]{ tk.others(ss[j], DI[l * 14 - 12], w, o); }
                 i = 1;
                 loop [i <= sc[j]]{
-                    ln.rest_(m + w * ((n + 1) / 2 - i) * MP[sm[j]], w, DI[l * 14 - 12], DI[l * 14 - 11], MB[sm[j]]);
+                    ln.rest_(m + w * ((n + 1) * 0.5 - i) * MP[sm[j]], w, DI[l * 14 - 12], DI[l * 14 - 11], MB[sm[j]]);
                     id = "xt" + j + "_" + i;
                     oje.setModelPos(id, [ln.x, ln.y, ln.z]);
                     if [i == n]{ oje.setRotation(id, [ln.pitch, ln.yaw + 180, 0]); } else{ oje.setRotation(id, [0 - ln.pitch, ln.yaw, 0]); }
+                    if [i <= sy[j]]{
+                        a = ln.yaw;
+                        u = 0 - ln.pitch;
+                        if [i == n]{ a += 180; u = ln.pitch; }
+                        f = o * 0.86;
+                        if [sm[j] < 3]{
+                            f = o * 0.62;
+                            oje.setModelPos("xf" + j + "_" + i, [ln.x - sin(a) * f, ln.y, ln.z - cos(a) * f]);
+                            oje.setRotation("xf" + j + "_" + i, [u, a, 0]);
+                        }
+                        oje.setModelPos("xe" + j + "_" + i, [ln.x + sin(a) * f, ln.y, ln.z + cos(a) * f]);
+                        oje.setRotation("xe" + j + "_" + i, [u, a, 0]);
+                    }
                     i += 1;
                 }
                 u = m + w * n * MP[sm[j]] / 2;                 // 그 열차의 머리가 내 열차 가운데를 지나는 때: 스치는 소리

@@ -26,16 +26,24 @@ def pane(m, G, c, face, a, b, d, tag):                  # 유리 한 칸 (사진
     bx(G, 'glass', e(-.006, .006), PF + .17, PF + .65, a + .15, b - .15, 'tbfk'); bx(G, 'glass', e(-.006, .006), PF + .85, PF + 2.2, a + .15, b - .15, 'tbfk')
     z = (a + b) / 2; q = c - face * .012; pl(m, 'emer' if tag else 'warn', q, face, PF + .36, PF + .45, z, w - .30); pl(m, 'red', c + face * .012, -face, PF + .36, PF + .45, z, w - .30)
     if tag: pl(m, 'tag', q, face, PF + 1.28, PF + 1.56, z + face * (w / 2 - .27), .22); bx(m, 'handle', tuple(sorted((c - face * d, c - face * (d + .02)))), PF + .62, PF + .92, z + face * (w / 2 - .065) - .025, z + face * (w / 2 - .065) + .025)
-def psd(m, G, x, face, hl, top):                        # x = 승강장 끝 · face = 선로 쪽 (+1 바깥 · -1 안) · 유리 벽 두께 .16 은 승강장 안쪽
-    c = x - face * .14; L = hl - .1; e = lambda a, b: (c + a, c + b); zs = np.r_[-L, np.sort(np.r_[DOOR - 1.05, DOOR + 1.05]), L]
+WIDE = [(z, 3.5) for z in (-48.5, -24.25, 0, 24.25, 48.5)] + [(z, 1.05) for z in (-66.3, 66.3)]      # 특급 승강장의 넓은 문: KTX (24.9 m) 와 ITX (23.6 m) 의 문이 모두 드는 자리 (가운데, 반 폭)
+def psd(m, G, x, face, hl, top, D=None):                        # x = 승강장 끝 · face = 선로 쪽 (+1 바깥 · -1 안) · 유리 벽 두께 .16 은 승강장 안쪽
+    c = x - face * .14; L = hl - .1; e = lambda a, b: (c + a, c + b); D = D or [(z, 1.05) for z in DOOR]; zs = np.r_[-L, np.sort([z + q * w for z, w in D for q in (-1, 1)]), L]
     bx(m, 'head', e(-.15, .13), PF + 2.35, PF + 2.98, -L, L); bx(m, 'head2', e(-.13, .11), PF + 2.98, PF + 3.02, -L, L); bx(m, 'head', e(-.17, .13), PF + 3.02, PF + 3.32, -L, L); bx(m, 'silver', e(-.1, .1), PF, PF + .02, -L, L)
-    for z in DOOR: bx(m, 'gled', tuple(sorted((c - face * .15, c - face * .158))), PF + 2.385, PF + 2.41, z - .12, z + .12)
+    for z, _ in D: bx(m, 'gled', tuple(sorted((c - face * .15, c - face * .158))), PF + 2.385, PF + 2.41, z - .12, z + .12)
     for a, b in zip(zs[::2], zs[1::2]):                 # 문 사이 = 비상문 (밀어 여는 유리)
         n = max(1, int(round((b - a) / 1.45))); t = np.linspace(a, b, n + 1); [pane(m, G, c, face, u, v, .06, True) for u, v in zip(t, t[1:])]
 def leaves(x, face, sgn, m=None, G=None):                               # 여는 문짝 (모든 문의 한쪽) — 열면 ±z 로 1 m
     if m is None: m = Mesh(); pmat(m); G = Mesh(); G.mat_('glass', '#bcd0d4', 0, .1, alpha=.28)
     c = x - face * .02
     for z in DOOR: a, b = (z - 1.03, z - .005) if sgn < 0 else (z + .005, z + 1.03); pane(m, G, c, face, a, b, .03, False)
+    return m, G
+def wide(x, face, sgn, m=None, G=None):                # 특급 승강장의 문짝: 양쪽으로 3.4 m · 끝의 좁은 문은 통째로 안쪽으로
+    if m is None: m = Mesh(); pmat(m); G = Mesh(); G.mat_('glass', '#bcd0d4', 0, .1, alpha=.28)
+    c = x - face * .02
+    for z, w in WIDE:
+        if w > 2: a, b = (z - w + .02, z - .005) if sgn < 0 else (z + .005, z + w - .02); [pane(m, G, c, face, u, v, .03, False) for u, v in ((a, (a + b) / 2), ((a + b) / 2, b))]
+        elif z * sgn < 0: pane(m, G, c, face, z - 1.03, z + 1.03, .03, False)
     return m, G
 def pmat(m):
     a = lambda n, c, me, ro, **k: m.mat_(n, c, me, ro, **k)
@@ -141,8 +149,8 @@ def station(t, open_=False):
                 X, Fc = (x, f) if a < 0 else (s * x, s * f); bx(m, 'dots', tuple(sorted((X - Fc * .75, X - Fc * 1.05))), PF, PF + .006, -hl + .2, hl - .2, 'b')
                 bx(m, 'steel', tuple(sorted((X, X - Fc * .12))), PF - .06, PF + .004, -hl, hl, 'b')
                 if a > 0 or t == 'G':
-                    psd(m, G, X, Fc, hl, TOP)
-                    if t == 'E' and a < 4: [leaves(X, Fc, q, m, G) for q in (-1, 1)]      # 특급 승강장은 늘 닫힘
+                    sp_ = t == 'E' and a < 4; psd(m, G, X, Fc, hl, TOP, WIDE if sp_ else None)
+                    if sp_ and f > 0: [wide(X, Fc, q, m, G) for q in (-1, 1)]      # 특급이 서지 않는 면은 늘 닫힘
                 elif not open_:                         # 특급 승강장: 낮은 울타리
                     for z in np.arange(-hl + 6, hl - 12, 14.): bx(m, 'steel', tuple(sorted((X - Fc * .5, X - Fc * .56))), PF + 1.0, PF + 1.07, z, z + 8); [bx(m, 'steel', tuple(sorted((X - Fc * .5, X - Fc * .56))), PF, PF + 1.0, zz, zz + .06) for zz in np.arange(z, z + 8.1, 2)]
             mid = (lo_ + hi) / 2; w = hi - lo_
@@ -231,6 +239,11 @@ if __name__ == '__main__':
                 lm, lg = leaves(e, f, -1 if n == 'l' else 1)
                 if n == 'c': leaves(e, f, -1, lm, lg)
                 lm.save(f'{OUT}ps_{t}{u}{n}.glb'); lg.save(f'{OUT}pg_{t}{u}{n}.glb')
+        if t == 'E':
+            for n in 'lrc':
+                lm, lg = wide(pf[0][0], -1, -1 if n == 'l' else 1)
+                if n == 'c': wide(pf[0][0], -1, -1, lm, lg)
+                lm.save(f'{OUT}ps_Ek{n}.glb'); lg.save(f'{OUT}pg_Ek{n}.glb')
         print(t, a, b, '타는 끝', e, f)
     if sys.argv[1] != 'O': sys.exit()
     m, G = station('C', True); print('지상', m.save(OUT + 'st_O.glb'), G.save(OUT + 'sg_O.glb'))
