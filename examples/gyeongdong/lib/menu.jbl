@@ -5,16 +5,27 @@ Use Magellan call mag;
 Use Canvas call can;
 Use line call ln;
 Use dia call dy;
-// 종이 노선도 메뉴 — 출발 전: 계통 · 방향 · 설 역 / 달리는 중 M: 누른 역으로 옮김   (그림 = tools/6b_info.py · 한 줄 8 역 ㄹ 자)
+// 종이 시간표 — 출발 전 · 달리는 중 T: 열차 한 편 (세로줄) 의 역 시각을 누르면 그 역에서 탐   /   종이 노선도 — 달리는 중 M: 누른 역으로 옮김   (그림 = tools/6b_info.py)
 int on = 0;
-int kind = 1;                         // 1 출발 전 · 2 역 이동
+int kind = 1;                         // 1 시간표 · 2 역 이동
 int held = 1;
 int way = 1;
 int pick = 1;
 int here = 0;
-int shown = 0;                        // 놓인 역 수
+int shown = 0;                        // 노선도에 놓인 역 수
 int keyM = 0;
-list btn = ["mroute", "mtime", "mdir", "mall", "mnone"];
+int first = 1;                        // 1 = 처음 (닫을 수 없음)
+int train = 1;                        // 고른 열차 (dia 의 줄)
+int from = 1;                         // 탈 역 (전체 번호)
+int kinds = 0;                        // 보이는 종별: 0 모두 · 1 통근 · 2 급행 · 3 완행 · 4 특급 · KTX · ITX · 5 오포지선
+int po = 1;                           // 첫 세로줄이 PG 의 몇 번째인지
+int cols = 0;
+int lit = 0;                          // 1 = 고른 칸이 보임
+int keyA = 1;
+list PG = [];                         // 지금 방향 · 종별의 열차들
+list NK = ["모든 열차", "탈 수 있는 열차", "급행", "완행", "특급 · KTX · ITX", "오포지선"];
+list NC = ["#1c2b57", "#6b3fa0", "#0b8094", "#c8202f", "#b0106c", "#2f8a1e", "#56718f", "#c4600a", "#c4600a"];
+list btn = ["mdir", "mfil", "mprev", "mnext"];
 func pics(){
     mag.importFile("images/menu1.png") save as ("menu1.png");
     mag.importFile("images/menu2.png") save as ("menu2.png");
@@ -24,6 +35,13 @@ func pics(){
     mag.importFile("images/menu6.png") save as ("menu6.png");
     mag.importFile("images/menu7.png") save as ("menu7.png");
     mag.importFile("images/menu8.png") save as ("menu8.png");
+    mag.importFile("images/menu9.png") save as ("menu9.png");
+    mag.importFile("images/menu10.png") save as ("menu10.png");
+    mag.importFile("images/menu11.png") save as ("menu11.png");
+    mag.importFile("images/menu12.png") save as ("menu12.png");
+    mag.importFile("images/menu13.png") save as ("menu13.png");
+    mag.importFile("images/menu14.png") save as ("menu14.png");
+    mag.importFile("images/table.png") save as ("table.png");
     mag.importFile("images/dot_on.png") save as ("dot_on.png");
     mag.importFile("images/dot_off.png") save as ("dot_off.png");
     mag.importFile("images/dot_no.png") save as ("dot_no.png");
@@ -45,10 +63,9 @@ func pic(string id, float x, float y, float w, float h, string f, float iw, floa
 }
 func dot(int k){
     string f = "dot_off.png";
-    if [kind == 1] and [ln.SW[k] == 1]{ f = "dot_on.png"; }
     if [k == 1] or [k == ln.sn]{ f = "dot_end.png"; }
     if [ln.ex == 1] and [ln.can(k) == 0]{ f = "dot_no.png"; }
-    if [kind == 2] and [k == here]{ f = "dot_here.png"; }
+    if [k == here]{ f = "dot_here.png"; }
     mag.setObjTexture("mp" + k, f, [0, 0], [68, 68]);
 }
 func words(){
@@ -56,7 +73,7 @@ func words(){
     string b = ln.sname(ln.sn);
     string e = ln.RK[ln.route];
     if [way == 1]{ obj.mtitle.Text = "경동선 " + e + "   " + a + "  →  " + b; } else{ obj.mtitle.Text = "경동선 " + e + "   " + b + "  →  " + a; }
-    if [kind == 1]{ obj.msub.Text = "역을 누르면 서고 (붉은 점) 지나갑니다 (빈 점) · 급행은 작은 점의 역에 서지 않습니다"; } else{ obj.msub.Text = "누른 역으로 바로 옮깁니다"; }
+    obj.msub.Text = "누른 역으로 바로 옮깁니다 · 이 열차가 서지 않는 역이면 다음 열차로 갈아탑니다";
 }
 func stops(){                         // 지금 계통의 노선도와 역
     int k = 1;
@@ -79,36 +96,182 @@ func clear(){
     if [shown > 0]{ oje.removeObj("mpaper"); oje.removeObj("mtitle"); oje.removeObj("msub"); }
     shown = 0;
 }
-func button(string id, float x, float w, string f, float iw, string s, string col){
-    pic(id, x, -282, w, 52, f, iw, 104);
+func button(string id, float x, float y, float w, float h, string f, float iw, string s, string col){
+    pic(id, x, y, w, h, f, iw, 104);
     can.setasButton(id);
-    oje.setText([x, -281], s, id + "t", 20, false, col);
+    oje.setText([x, y + 1], s, id + "t", 18, false, col);
 }
-func lay(){
-    on = 1;
-    held = 1;
-    stops();
-    bar();
+func float cx(int i){ returnVal(76 * i - 522); }                      // i 번째 세로줄
+func int rowof(int st){               // 역 → 가로줄 (1 ~ 30 본선 · 31 ~ 35 오포지선)
+    if [way == 1]{ returnVal(st); }
+    if [st > 30]{ returnVal(66 - st); }
+    returnVal(31 - st);
 }
+func float ry(int r){ if [r > 30]{ returnVal(-213.2 - 14.4 * (r - 31)); } returnVal(226.8 - 14.4 * (r - 1)); }
+func fill(){                          // 방향과 종별에 맞는 열차를 모음
+    int l = 1;
+    int e = dy.DM[1];
+    int k = 0;
+    int c = 0;
+    if [way == -1]{ l = e + 1; e = dy.all; }
+    PG = [];
+    loop [l <= e]{
+        k = dy.DI[l * 14 - 13];
+        c = 1;
+        if [kinds == 1] and [dy.DI[l * 14 - 7] == 0]{ c = 0; }
+        if [kinds == 2] and [k != 4 and k != 5 and k != 8]{ c = 0; }
+        if [kinds == 3] and [k != 6 and k != 7 and k != 9]{ c = 0; }
+        if [kinds == 4] and [k > 3]{ c = 0; }
+        if [kinds == 5] and [k < 8]{ c = 0; }
+        if [c == 1]{ PG.add(l); }
+        l += 1;
+    }
+}
+func toHour(int m){                   // 차례 (판교를 지나는 분) 가 m 뒤인 첫 열차부터
+    int i = 1;
+    loop [i < PG.length] and [dy.DI[PG[i] * 14 - 2] < m]{ i += 1; }
+    po = max(1, min(i, PG.length - 13));
+}
+func string bound(int l){              // 행선: 노선 밖으로 나가는 하행 KTX · ITX 는 가는 쪽
+    int k = dy.DI[l * 14 - 13];
+    if [way == 1] and [k == 2]{ returnVal("고속선"); }
+    if [way == 1] and [k == 3]{ returnVal("공도 이남"); }
+    returnVal(ln.ST[dy.DI[l * 14 - 8] * 8 - 7] + "행");
+}
+func column(int i, int l){            // 세로줄 하나
+    int r = dy.DI[l * 14 - 6] + 2;
+    int e = r + dy.DI[l * 14 - 5] - 2;
+    int a = rowof(dy.DI[l * 14 - 9]);
+    int b = rowof(dy.DI[l * 14 - 8]);
+    int k = 1;
+    int j = 0;
+    int br = dy.DI[l * 14 - 11];
+    string t = "";
+    string u = "";
+    string h = "";
+    string col = "#2b2118";
+    if [dy.DI[l * 14 - 7] == 0]{ col = "#84745b"; }
+    oje.setObject([cx(i), 264], "tc" + i, [70, 19], NC[dy.DI[l * 14 - 13]]);
+    oje.setText([cx(i), 264.5], dy.DN[dy.DI[l * 14 - 13]], "tn" + i, 12, false, "#ffffff");
+    oje.setText([cx(i), 245], bound(l), "td" + i, 11, false, col);
+    loop [k <= 35]{
+        h = " ";
+        if [br == 0] and [k > a] and [k < b]{ h = "|"; }
+        if [br == 1] and [way == 1] and [k > a] and [k < 15]{ h = "|"; }
+        if [br == 1] and [way == -1] and [k > 16] and [k < b]{ h = "|"; }
+        if [br == 1] and [k > 30]{ h = "|"; }
+        j = r;
+        loop [j < e]{ if [rowof(dy.DT[j * 3 - 2]) == k]{ h = dy.clock(dy.DT[j * 3]); if [j == e - 1]{ h = dy.clock(dy.DT[j * 3 - 1]); } } j += 1; }
+        if [k < 31]{ t = t + h; if [k < 30]{ t = t + "\n"; } } else{ u = u + h; if [k < 35]{ u = u + "\n"; } }
+        k += 1;
+    }
+    oje.setText([cx(i), 18], t, "tt" + i, 12, false, col);
+    oje.setText([cx(i), -242], u, "tu" + i, 12, false, col);
+}
+func names(){
+    int k = 1;
+    string t = "";
+    string u = "";
+    int st = 0;
+    loop [k <= 35]{
+        st = k;
+        if [way == -1]{ st = 31 - k; if [k > 30]{ st = 66 - k; } }
+        if [k < 31]{ t = t + ln.ST[st * 8 - 7]; if [k < 30]{ t = t + "\n"; } } else{ u = u + ln.ST[st * 8 - 7]; if [k < 35]{ u = u + "\n"; } }
+        k += 1;
+    }
+    oje.setText([-552, 18], t, "tnames", 12, false, "#4a3626");
+    oje.setText([-552, -242], u, "tnameu", 12, false, "#a04c06");
+}
+func say(){                           // 고른 열차
+    int p = train * 14;
+    int r = dy.DI[p - 6] + 2;
+    int e = dy.DI[p - 6] + dy.DI[p - 5] - 1;
+    int g = dy.row(train, from);
+    string a = dy.DN[dy.DI[p - 13]] + "   " + ln.ST[dy.DI[p - 9] * 8 - 7] + " " + dy.clock(dy.DT[r * 3]) + "  →  " + ln.ST[dy.DI[p - 8] * 8 - 7] + " " + dy.clock(dy.DT[e * 3 - 1]);
+    if [g > 0]{ a = a + "      " + ln.ST[from * 8 - 7] + "에서 " + dy.clock(dy.DT[g * 3]) + "에 탐"; }
+    oje.setText([-330, -315], a, "msub", 18, false, "#3b2c20");
+}
+func wipe(){                          // 시간표를 걷음
+    int i = 1;
+    if [cols == 0]{ returnVal(); }
+    loop [i <= cols]{ oje.removeObj("tc" + i); oje.removeObj("tn" + i); oje.removeObj("td" + i); oje.removeObj("tt" + i); oje.removeObj("tu" + i); i += 1; }
+    i = 5;
+    loop [i < 25]{ oje.removeObj("th" + i); i += 1; }
+    if [lit == 1]{ oje.removeObj("tsel"); oje.removeObj("tcell"); }
+    oje.removeObj("tnames");
+    oje.removeObj("tnameu");
+    oje.removeObj("mtitle");
+    oje.removeObj("msub");
+    oje.removeObj("mpaper");
+    cols = 0;
+    lit = 0;
+}
+func table(){                         // 시간표 한 쪽
+    int i = 1;
+    int l = 0;
+    int h = 0;
+    wipe();
+    pic("mpaper", 0, 0, 1240, 704, "table.png", 2480, 1408);
+    i = 0;
+    loop [i < 14] and [po + i <= PG.length]{
+        l = PG[po + i];
+        if [l == train]{
+            oje.setObject([cx(i + 1), 0], "tsel", [74, 552], "#ffe9a8");
+            oje.setObject([cx(i + 1), ry(rowof(from))], "tcell", [74, 15], "#f0a020");
+            h = 1;
+        }
+        i += 1;
+    }
+    lit = h;
+    cols = i;
+    names();
+    i = 1;
+    loop [i <= cols]{ column(i, PG[po + i - 1]); i += 1; }
+    h = floor(dy.DI[PG[po] * 14 - 2] / 60);
+    i = 5;
+    loop [i < 25]{
+        if [i == h]{ oje.setText([i * 50 - 725, 296], i + "시", "th" + i, 19, false, "#b3261e"); } else{ oje.setText([i * 50 - 725, 296], "" + i, "th" + i, 16, false, "#6a563f"); }
+        i += 1;
+    }
+    string a = "하행   청량리  →  공도";
+    if [way == -1]{ a = "상행   공도  →  청량리"; }
+    oje.setText([-425, 328], "경동선 시간표   " + a, "mtitle", 22, false, "#3b2c20");
+    say();
+}
+func again(){ unbar(); table(); bar(); }
 func bar(){
     if [kind == 1]{
-        button("mroute", -468, 200, "btn.png", 380, ln.RK[ln.route], "#4a3626");
-        button("mtime", -296, 128, "btn.png", 380, dy.first(way) + " 발", "#b3261e");
-        button("mdir", -158, 132, "btn.png", 380, "방향 바꾸기", "#4a3626");
-        button("mall", -28, 112, "btn.png", 380, "모두 섬", "#4a3626");
-        button("mnone", 98, 124, "btn.png", 380, "모두 통과", "#4a3626");
-        button("mgo", 440, 230, "go.png", 460, "출발  (Enter)", "#f6ecd8");
-    } else{ button("mgo", 440, 230, "go.png", 460, "닫기  (M)", "#f6ecd8"); }
+        button("mdir", 124, 328, 118, 30, "btn.png", 380, "방향 바꾸기", "#4a3626");
+        button("mfil", 270, 328, 158, 30, "btn.png", 380, NK[kinds + 1], "#4a3626");
+        button("mprev", 416, 328, 116, 30, "btn.png", 380, "앞 시간", "#4a3626");
+        button("mnext", 540, 328, 116, 30, "btn.png", 380, "뒤 시간", "#4a3626");
+        button("mgo", 500, -315, 210, 44, "go.png", 460, "출발  (Enter)", "#f6ecd8");
+    } else{ button("mgo", 440, -282, 230, 52, "go.png", 460, "닫기  (M)", "#f6ecd8"); }
 }
 func unbar(){
     int k = 1;
-    loop [k <= 5] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
+    loop [k <= 4] and [kind == 1]{ oje.removeObj(btn[k]); oje.removeObj(btn[k] + "t"); k += 1; }
     oje.removeObj("mgo");
     oje.removeObj("mgot");
 }
-func open(){ kind = 1; lay(); }
-func move(int k, int w){ kind = 2; here = k; way = w; keyM = 1; lay(); }
-func close(){ clear(); unbar(); on = 0; }
+func open(){                          // 시간표: 지금 열차가 보이는 쪽부터
+    kind = 1;
+    on = 1;
+    held = 1;
+    keyA = 1;
+    train = dy.mi;
+    from = ln.SQ[ln.at_];
+    if [dy.row(train, from) == 0] or [ln.over == 1]{ from = dy.DI[train * 14 - 9]; }
+    way = dy.DI[train * 14 - 1];
+    kinds = 0;
+    fill();
+    toHour(dy.DI[train * 14 - 2]);
+    po = max(1, po - 5);
+    table();
+    bar();
+}
+func move(int k, int w){ kind = 2; on = 1; held = 1; here = k; way = w; keyM = 1; stops(); bar(); }
+func close(){ unbar(); if [kind == 1]{ wipe(); } else{ clear(); } on = 0; first = 0; }
 func int hit(float x, float y){
     int k = 1;
     loop [k <= ln.sn]{
@@ -117,19 +280,37 @@ func int hit(float x, float y){
     }
     returnVal(0);
 }
-func all(int w){
-    int k = 2;
-    loop [k < ln.sn]{ if [ln.can(k) == 1]{ ln.stop(k, w); } dot(k); k += 1; }
+func touch(float x, float y){         // 시간표를 누름: 위 = 시 · 세로줄 = 열차 · 그 안의 시각 = 탈 역
+    int i = round((x + 725) / 50);
+    int l = 0;
+    int r = 0;
+    int k = 0;
+    if [abs(y - 296) < 13] and [i >= 5] and [i < 25]{ toHour(i * 60); again(); returnVal(); }
+    i = round((x + 522) / 76);
+    if [i < 1] or [i > cols] or [y > 275] or [y < -280]{ returnVal(); }
+    l = PG[po + i - 1];
+    if [dy.DI[l * 14 - 7] == 0]{ obj.msub.Text = dy.DN[dy.DI[l * 14 - 13]] + "은(는) 보기만 하는 열차입니다 · 짙은 글자의 열차를 고르세요"; returnVal(); }
+    train = l;
+    from = dy.DI[l * 14 - 9];
+    k = 1;
+    loop [k <= 35]{
+        if [abs(y - ry(k)) <= 7.2]{
+            r = k;
+            if [way == -1]{ r = 31 - k; if [k > 30]{ r = 66 - k; } }
+            if [dy.row(l, r) > 0] and [r != dy.DI[l * 14 - 8]]{ from = r; }
+        }
+        k += 1;
+    }
+    again();
 }
+func page(int d){ po = max(1, min(po + d, max(1, PG.length - 13))); again(); }
 func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 3 pick 역으로
     int down = can.ScreenClicked;
     int k = 0;
     if [down == 1] and [held == 0]{
-        k = hit(can.MouseX, can.MouseY);
-        if [k > 0]{
-            if [kind == 2] and [ln.can(k) == 1]{ pick = k; close(); returnVal(3); }
-            if [k > 1] and [k < ln.sn] and [ln.can(k) == 1]{ ln.stop(k, 1 - ln.SW[k]); dot(k); }
-        }
+        held = 1;
+        if [kind == 2]{ k = hit(can.MouseX, can.MouseY); if [k > 0] and [ln.can(k) == 1]{ pick = k; close(); returnVal(3); } }
+        if [kind == 1]{ touch(can.MouseX, can.MouseY); }
     }
     held = down;
     if [kind == 2]{
@@ -137,11 +318,22 @@ func int step(){                      // 0 그대로 · 1 출발 · 2 닫음 · 
         if [jaw.isKeyInput("m")]{ if [keyM == 0]{ close(); returnVal(2); } } else{ keyM = 0; }
         returnVal(0);
     }
-    if [can.obj.mroute.IsButtonClicked]{ unbar(); ln.pick(ln.route % 8 + 1); stops(); bar(); }
-    if [can.obj.mtime.IsButtonClicked]{ if [dy.double() == 1]{ dy.swap(); } unbar(); bar(); }
-    if [can.obj.mdir.IsButtonClicked]{ way = 0 - way; words(); unbar(); bar(); }
-    if [can.obj.mall.IsButtonClicked]{ all(1); }
-    if [can.obj.mnone.IsButtonClicked]{ all(0); }
+    if [can.obj.mdir.IsButtonClicked]{
+        way = 0 - way;
+        k = dy.DI[PG[po] * 14 - 2];
+        fill();
+        toHour(k);
+        again();
+        returnVal(0);
+    }
+    if [can.obj.mfil.IsButtonClicked]{ k = dy.DI[PG[po] * 14 - 2]; kinds = (kinds + 1) % 6; fill(); toHour(k); again(); returnVal(0); }
+    if [can.obj.mprev.IsButtonClicked]{ page(-14); returnVal(0); }
+    if [can.obj.mnext.IsButtonClicked]{ page(14); returnVal(0); }
+    k = 0;
+    if [jaw.isKeyInput("left")]{ k = -14; }
+    if [jaw.isKeyInput("right")]{ k = 14; }
+    if [jaw.isKeyInput("t")]{ k = 1; }
+    if [k == 0]{ keyA = 0; } else{ if [keyA == 0]{ keyA = 1; if [k == 1]{ if [first == 0]{ close(); returnVal(2); } } else{ page(k); returnVal(0); } } }
     if [can.obj.mgo.IsButtonClicked] or [jaw.isKeyInput("enter")]{ close(); returnVal(1); }
     returnVal(0);
 }

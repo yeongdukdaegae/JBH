@@ -15,8 +15,8 @@ Use menu call me;
 Use emu call em;
 Use emusound call es;
 Use voice call vo;
-// 경동선 — 기본 다이어의 통근 계통 여덟 (6 량) 을 몰고 · 특급 · KTX · ITX 와 다른 열차가 시각대로 오감 · 1 단위 = 1 m
-//   1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N / P 다음 / 앞 역 · M 역 이동 · R 방향 (역에서) · 위 / 아래 배속 · F 전체 화면 · H 글자 숨김
+// 경동선 — 종일 다이어 (05 ~ 25 시) 의 시간표에서 통근 열차 (6 량) 한 편을 골라 몰고 · 특급 · KTX · ITX 와 다른 열차가 시각대로 오감 · 1 단위 = 1 m
+//   1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N / P 다음 / 앞 역 · T 시간표 · M 역 이동 · R 방향 (역에서) · 위 / 아래 배속 · F 전체 화면 · H 글자 숨김
 //   x = 동쪽 · z = 남쪽 · y = 해발 + 20
 int fast = 1;
 int hud = 1;
@@ -55,8 +55,8 @@ func menu(){
     int r = me.step();
     if [r == 0]{ returnVal(); }
     press = 1;
-    if [r == 1]{ ln.start(me.way); settle(); }
-    if [r == 3]{ ln.jump(me.pick); settle(); }
+    if [r == 1]{ dy.board(me.train, me.from); settle(); }
+    if [r == 3]{ dy.hopto(ln.SQ[me.pick]); settle(); }
 }
 func keys(){
     int i = 1;
@@ -68,14 +68,15 @@ func keys(){
     if [jaw.isKeyInput("down")]{ any = 1; if [press == 0]{ fast = max(1, floor(fast / 2)); } }
     if [jaw.isKeyInput("f")]{ any = 1; if [press == 0]{ wide = 1 - wide; oje.setFullscreen(wide); } }
     if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; label(); } }
-    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [ln.hold > 0]{ ln.turn(); settle(); } }
+    if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [ln.hold > 0]{ dy.back(); settle(); } }
     if [jaw.isKeyInput("m")]{ any = 1; if [press == 0]{ blank(); me.move(ln.at_, ln.way); } }
+    if [jaw.isKeyInput("t")]{ any = 1; if [press == 0]{ blank(); me.open(); } }
     press = any;
 }
 func hop(int w){                       // 다음 · 앞의 설 수 있는 역으로
     int k = ln.at_ + w;
     loop [k > 1] and [k < ln.sn] and [ln.can(k) == 0]{ k += w; }
-    ln.jump(k);
+    dy.hopto(ln.SQ[k]);
 }
 func blank(){ obj.info.Text = " "; obj.help.Text = " "; }
 func label(){
@@ -91,7 +92,7 @@ func label(){
         if [ln.hold > 100]{ a = a + " (먼저 보내는 열차를 기다림)"; }
     }
     obj.info.Text = dy.clock(dy.T) + "  ·  " + ln.RK[ln.route] + "  ·  " + ln.sname(ln.at_) + "  ·  " + a + "  ·  " + round(ln.v) + " km/h  ·  해발 " + round(ln.y - 20) + " m  ·  ×" + fast;
-    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N P 다음 앞 역 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
+    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N P 다음 앞 역 · T 시간표 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 func guide(float dt){                 // 안내방송 · 안내 화면 · 문 닫힘 주의
     int k = ln.SQ[ln.next];
@@ -166,7 +167,7 @@ run{
     em.car(5, "m", 0);
     em.car(6, "tc", 1);
     me.pics();
-    ln.start(1);
+    dy.noon();
     settle();
     vo.hush();
     oje.setText([0, 330], " ", "info", 22, false, "#ffffff");
