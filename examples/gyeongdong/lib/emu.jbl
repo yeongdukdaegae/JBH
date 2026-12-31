@@ -75,6 +75,12 @@ func way(string f){                   // 계통 · 방향의 안내 화면을 �
     if [f == "a6"]{ mag.importFolder("images/info/a6"); }
     if [f == "a7"]{ mag.importFolder("images/info/a7"); }
     if [f == "a8"]{ mag.importFolder("images/info/a8"); }
+    if [f == "a9"]{ mag.importFolder("images/info/a9"); }
+    if [f == "a10"]{ mag.importFolder("images/info/a10"); }
+    if [f == "a11"]{ mag.importFolder("images/info/a11"); }
+    if [f == "a12"]{ mag.importFolder("images/info/a12"); }
+    if [f == "a13"]{ mag.importFolder("images/info/a13"); }
+    if [f == "a14"]{ mag.importFolder("images/info/a14"); }
     if [f == "b1"]{ mag.importFolder("images/info/b1"); }
     if [f == "b2"]{ mag.importFolder("images/info/b2"); }
     if [f == "b3"]{ mag.importFolder("images/info/b3"); }
@@ -83,6 +89,12 @@ func way(string f){                   // 계통 · 방향의 안내 화면을 �
     if [f == "b6"]{ mag.importFolder("images/info/b6"); }
     if [f == "b7"]{ mag.importFolder("images/info/b7"); }
     if [f == "b8"]{ mag.importFolder("images/info/b8"); }
+    if [f == "b9"]{ mag.importFolder("images/info/b9"); }
+    if [f == "b10"]{ mag.importFolder("images/info/b10"); }
+    if [f == "b11"]{ mag.importFolder("images/info/b11"); }
+    if [f == "b12"]{ mag.importFolder("images/info/b12"); }
+    if [f == "b13"]{ mag.importFolder("images/info/b13"); }
+    if [f == "b14"]{ mag.importFolder("images/info/b14"); }
 }
 func screen(int st, int now){         // 역 st (1 ~ 35) · 1 이번 역 · 0 다음 역
     int i = 1;

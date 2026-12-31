@@ -102,3 +102,12 @@ class Mesh:
         while len(B) % 4: B.append(0)
         J['buffers'] = [{'byteLength': len(B)}]; j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
         open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(j) + len(B)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(B), 0x004E4942) + bytes(B)); return T
+def one(m, names, img, name='pal', glow=0., rough=.7):
+    """무늬 없는 재질들을 색판 그림 하나 (16 칸 × 16 칸) 의 재질로 합침 → 그리기 한 번   (img = glb 에서 본 그림 자리 · 실제 파일은 images/f_pal.png)"""
+    from PIL import Image
+    f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'images', 'f_pal.png'); im = Image.open(f).convert('RGB') if os.path.exists(f) else Image.new('RGB', (128, 128), (255, 255, 255)); seen = [im.getpixel((k % 16 * 8 + 4, k // 16 * 8 + 4)) for k in range(256)]; m.mat_(name, '#ffffff', .05, rough, img, double=True, glow=glow); m.ext[name] = (None, None, glow, None, 1.)
+    for n in names:
+        if n not in m.m: continue
+        V, N, U = m.m.pop(n); h = m.mat.pop(n)[0].lstrip('#'); c = tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)); k = seen.index(c) if c in seen else None
+        if k is None: raise SystemExit(f'색판에 없는 색 {h}: tools/8a_fields.py 의 PAL 에 넣을 것')
+        for v, nn in zip(V, N): m.m[name][0].append(v); m.m[name][1].append(nn); m.m[name][2].append(np.full((len(v), 2), 0, np.float32) + [(k % 16 + .5) / 16, (k // 16 + .5) / 16])

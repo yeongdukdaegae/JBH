@@ -12,7 +12,13 @@ var compound call CL;                 // 나무를 치울 원 [x, z, 반지름, 
 var compound call PT;                 // 붓칠 [x, z, 2 숲 바닥 · 3 먼 논, …]
 var compound call WD;                 // 나무 무리 [x, z, 9 참나무 · 10 소나무 · 11 어린나무 · 12 덤불, …]
 var compound call WC;                 // 256 m 칸 [가운데 x, z, 첫 번호, 끝 번호 + 1, …]
+var compound call LI;                 // 칸마다 밤 불빛 모델이 있는지
+var compound call SD;                 // 선로변 토막 [첫 점, 끝 점, x, y, z, …]
 list lon = [];
+list son = [];
+list fon = [];                        // 놓인 잔 시설 (전봇대 · 가드레일 · 옥상 …)
+list non = [];                        // 켜 둔 밤 불빛
+int night = 0;
 list won = [];
 list gon = [];
 int first = 0;                        // 첫 갱문의 번호
@@ -24,7 +30,11 @@ func load(){
     jaw.loadJson("data/paint.json", "PT");
     jaw.loadJson("data/wood.json", "WD");
     jaw.loadJson("data/wood_c.json", "WC");
-    loop [i <= LD.length / 2]{ lon.add(0); i += 1; }
+    jaw.loadJson("data/lit.json", "LI");
+    jaw.loadJson("data/side.json", "SD");
+    loop [i <= LD.length / 2]{ lon.add(0); non.add(0); fon.add(0); i += 1; }
+    i = 1;
+    loop [i <= SD.length / 5]{ son.add(0); i += 1; }
     i = 1;
     loop [i <= WC.length / 4]{ won.add(WC[i * 4 - 1]); i += 1; }
     i = 1;
@@ -80,6 +90,23 @@ func int close(int q, int m){         // 지상 구간의 m 칸 (10 m) 안에 �
     if [g > first - m] and [g < ln.MI[1]]{ returnVal(1); }
     returnVal(0);
 }
+func dusk(int w){ night = w; }         // 1 = 창 · 가로등을 켬
+func sides(int g, int most){          // 울타리 · 배수로 · 신호기: 700 m 안
+    int i = 1;
+    int p = 0;
+    int left = most;
+    loop [i <= son.length]{
+        p = i * 5 - 5;
+        if [SD[p + 1] < g + 55] and [SD[p + 2] > g - 55]{
+            if [son[i] == 0] and [left > 0]{
+                oje.setModel([SD[p + 3], SD[p + 4], SD[p + 5]], [1, 1, 1], "sd" + i, "models/sd/s_" + SD[p + 1] + ".glb");
+                son[i] = 1;
+                left -= 1;
+            }
+        } else{ if [son[i] == 1]{ oje.removeObj("sd" + i); son[i] = 0; } }
+        i += 1;
+    }
+}
 func gates(float x, float z, int most){
     int i = 1;
     int p = 0;
@@ -110,15 +137,21 @@ func pump(int q, int most){           // 가까운 칸을 most 개까지 놓음 
     if [close(q, 180) == 0]{ x = -90000; }
     if [wide == 0] and [close(q, 170) == 1]{ spread(1); }
     if [wide == 1] and [close(q, 230) == 0]{ spread(0); }
-    if [x > -90000]{ gates(x, z, most); }
+    if [x > -90000]{ gates(x, z, most); sides(ln.cell(q), most); }
     loop [i <= lon.length]{
         d = max(abs(LD[i * 2 - 1] * 512 + 256 - x), abs(LD[i * 2] * 512 + 256 - z));
-        if [d < 1300] and [lon[i] == 0] and [left > 0]{
+        if [d < 1060] and [lon[i] == 0] and [left > 0]{
             oje.setModel([LD[i * 2 - 1] * 512 + 256, 0, LD[i * 2] * 512 + 256], [1, 1, 1], "gd" + i, "models/gd/g_" + LD[i * 2 - 1] + "_" + LD[i * 2] + ".glb");
             lon[i] = 1;
             left -= 1;
         }
-        if [d > 1600] and [lon[i] == 1]{ oje.removeObj("gd" + i); lon[i] = 0; }
+        k = 0;
+        if [night == 1] and [lon[i] == 1] and [LI[i] % 2 == 1] and [d < 1060]{ k = 1; }
+        if [k == 1] and [non[i] == 0]{ oje.setModel([LD[i * 2 - 1] * 512 + 256, 0, LD[i * 2] * 512 + 256], [1, 1, 1], "gn" + i, "models/gd/n_" + LD[i * 2 - 1] + "_" + LD[i * 2] + ".glb"); non[i] = 1; }
+        if [k == 0] and [non[i] == 1]{ oje.removeObj("gn" + i); non[i] = 0; }
+        if [d < 760] and [fon[i] == 0] and [lon[i] == 1] and [LI[i] > 1]{ oje.setModel([LD[i * 2 - 1] * 512 + 256, 0, LD[i * 2] * 512 + 256], [1, 1, 1], "ge" + i, "models/gd/d_" + LD[i * 2 - 1] + "_" + LD[i * 2] + ".glb"); fon[i] = 1; }
+        if [d > 900] and [fon[i] == 1]{ oje.removeObj("ge" + i); fon[i] = 0; }
+        if [d > 1250] and [lon[i] == 1]{ oje.removeObj("gd" + i); lon[i] = 0; }
         i += 1;
     }
     if [x < -80000]{ returnVal(); }

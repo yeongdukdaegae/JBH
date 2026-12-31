@@ -1,0 +1,107 @@
+Lib id cars;
+Use jawbreaker call jaw;
+Use obJector call oje;
+Use line call ln;
+// 지상 구간의 큰길을 다니는 차 (28 대) — 보는 곳 둘레 420 m 안에서만 나타나고, 멀어지면 다른 길로 옮김   (자료 = tools/8_land.py · 모델 = tools/8c_cars.py)
+var compound call RT;                 // 길 [첫 점 - 1, 점 수, 한 방향 1, 반폭, …]
+var compound call PT;                 // 점 [x, y, z, …] 12 m 마다
+var compound call AT;                 // 나타날 자리 [노선 번호, 길, 점, …] (노선 번호 순)
+list r = [];                          // 차마다: 길 (0 = 쉼) · 자리 (점 단위) · 방향 · 옆 자리 · 빠르기 (점/초)
+list u = [];
+list w = [];
+list o = [];
+list q = [];
+int n = 28;
+int on = 0;
+int turn = 0;
+int a0 = 1;
+int a1 = 0;
+int ag = -999;
+func load(){
+    int i = 1;
+    jaw.loadJson("data/cars.json", "RT");
+    jaw.loadJson("data/carp.json", "PT");
+    jaw.loadJson("data/cara.json", "AT");
+    loop [i <= n]{ r.add(0); u.add(0); w.add(1); o.add(0); q.add(1); i += 1; }
+}
+func int seek(int g){                 // 노선 번호가 g 이상인 첫 자리
+    int lo = 1;
+    int hi = AT.length / 3 + 1;
+    int m = 0;
+    loop [lo < hi]{ m = floor((lo + hi) / 2); if [AT[m * 3 - 2] < g]{ lo = m + 1; } else{ hi = m; } }
+    returnVal(lo);
+}
+func stop(){                          // 땅속: 모두 치움
+    int i = 1;
+    if [on == 0]{ returnVal(); }
+    on = 0;
+    loop [i <= n]{ oje.removeObj("cr" + i); r[i] = 0; i += 1; }
+}
+func enter(int i, int far){           // 차 i 를 가까운 길에 올림 · far 1 = 눈에 띄지 않게 먼 곳에서만
+    int k = floor(jaw.random(a0, a1 + 0.99));
+    int j = 1;
+    if [k > a1]{ k = a1; }
+    if [far == 1] and [abs(AT[k * 3 - 2] - ag) < 20]{ returnVal(); }
+    int e = AT[k * 3 - 1];
+    int p = e * 4 - 4;
+    float lane = 0;
+    r[i] = e;
+    u[i] = AT[k * 3];
+    w[i] = 1;
+    if [RT[p + 3] == 1]{
+        lane = floor(jaw.random(0, floor((RT[p + 4] * 2 - 3) / 3.6)));
+        o[i] = RT[p + 4] - 2.6 - lane * 3.6;
+        q[i] = jaw.random(22, 27) / 12 - lane * 0.02;
+    } else{
+        if [jaw.random(0, 1) < 0.5]{ w[i] = -1; }
+        o[i] = RT[p + 4] * 0.5;
+        q[i] = jaw.random(12, 16) / 12;
+    }
+    loop [j <= n]{                    // 앞뒤 24 m 안에 다른 차가 있으면 다음에
+        if [j != i] and [r[j] == e] and [w[j] == w[i]] and [abs(o[j] - o[i]) < 1.5] and [abs(u[j] - u[i]) < 2]{ r[i] = 0; }
+        j += 1;
+    }
+}
+func run_(float dt, int g, float x, float z){           // g = 보는 곳의 점 번호 · x z = 그 자리
+    int i = 1;
+    int j = 0;
+    int k = 0;
+    int p = 0;
+    float f = 0;
+    float dx = 0;
+    float dz = 0;
+    float l = 0;
+    if [abs(g - ag) > 4]{ ag = g; a0 = seek(g - 42); a1 = seek(g + 43) - 1; }
+    if [a1 - a0 < 6]{ stop(); returnVal(); }
+    k = 0;
+    if [on == 0]{
+        on = 1;
+        k = 1;
+        loop [i <= n]{ j = i % 9 + 1; if [j > 6]{ j -= 6; } oje.setModel([0, -500, 0], [1, 1, 1], "cr" + i, "models/cr_" + j + ".glb"); i += 1; }
+        i = 1;
+    }
+    turn = turn % n + 1;
+    if [r[turn] == 0]{ enter(turn, 1 - k); }
+    loop [i <= n]{
+        if [k == 1] and [r[i] == 0]{ enter(i, 0); }
+        if [r[i] > 0]{
+            p = r[i] * 4 - 4;
+            u[i] += dt * q[i] * w[i];
+            j = floor(u[i]);
+            if [j < 1] or [j >= RT[p + 2]]{ r[i] = 0; oje.setModelPos("cr" + i, [0, -500, 0]); }
+            else{
+                f = u[i] - j;
+                j = (RT[p + 1] + j) * 3 - 3;
+                dx = PT[j + 4] - PT[j + 1];
+                dz = PT[j + 6] - PT[j + 3];
+                l = max(1, sqrt(dx * dx + dz * dz)) * w[i];
+                float cx = PT[j + 1] + dx * f - dz / l * o[i];
+                float cz = PT[j + 3] + dz * f + dx / l * o[i];
+                oje.setModelPos("cr" + i, [cx, PT[j + 2] + (PT[j + 5] - PT[j + 2]) * f, cz]);
+                oje.setRotation("cr" + i, [0, atan2(dx * w[i], dz * w[i]), 0]);
+                if [abs(cx - x) + abs(cz - z) > 760]{ r[i] = 0; }
+            }
+        }
+        i += 1;
+    }
+}

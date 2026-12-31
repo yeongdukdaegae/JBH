@@ -10,13 +10,15 @@ Use line call ln;
 Use dia call dy;
 Use track call tk;
 Use ground call gr;
+Use cars call cs;
+Use crowd call pp;
 Use view call vw;
 Use menu call me;
 Use emu call em;
 Use emusound call es;
 Use voice call vo;
 // 경동선 — 종일 다이어 (05 ~ 25 시) 의 시간표에서 통근 열차 (6 량) 한 편을 골라 몰고 · 특급 · KTX · ITX 와 다른 열차가 시각대로 오감 · 1 단위 = 1 m
-//   1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N / P 다음 / 앞 역 · T 시간표 · M 역 이동 · R 방향 (역에서) · 위 / 아래 배속 · F 전체 화면 · H 글자 숨김
+//   1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · N / P 다음 / 앞 역 · C 사람 · T 시간표 · M 역 이동 · R 방향 (역에서) · 위 / 아래 배속 · F 전체 화면 · H 글자 숨김
 //   x = 동쪽 · z = 남쪽 · y = 해발 + 20
 int fast = 1;
 int hud = 1;
@@ -42,6 +44,9 @@ func settle(){                        // 역에 새로 놓였을 때
     em.paint(ln.RC[ln.route]);
     warned = 0;
     vo.hush();
+    vw.hour(dy.T);
+    vw.fresh();
+    pp.reset();
     tk.pump(floor(ln.s / 10), 40, 40, 100000);
     tk.dressAll();
     gr.pump(floor(ln.s / 10), 100000);
@@ -71,6 +76,7 @@ func keys(){
     if [jaw.isKeyInput("h")]{ any = 1; if [press == 0]{ hud = 1 - hud; label(); } }
     if [jaw.isKeyInput("r")]{ any = 1; if [press == 0] and [ln.hold > 0]{ dy.back(); settle(); } }
     if [jaw.isKeyInput("m")]{ any = 1; if [press == 0]{ blank(); me.move(ln.at_, ln.way); } }
+    if [jaw.isKeyInput("c")]{ any = 1; if [press == 0]{ pp.toggle(); label(); } }
     if [jaw.isKeyInput("t")]{ any = 1; if [press == 0]{ blank(); me.open(); } }
     press = any;
 }
@@ -80,6 +86,7 @@ func hop(int w){                       // 다음 · 앞의 설 수 있는 역으
     dy.hopto(ln.SQ[k]);
 }
 func blank(){ obj.info.Text = " "; obj.help.Text = " "; }
+func string crowded(){ if [pp.on == 0]{ returnVal(""); } returnVal("  ·  혼잡 " + pp.pct + "%"); }
 func label(){
     if [hud == 0]{ blank(); returnVal(); }
     float m = max(0, (ln.sq(ln.next) * 10 - ln.s) * ln.way);                  // 다음 정차역까지 남은 거리
@@ -92,8 +99,8 @@ func label(){
         a = dy.clock(dy.dep_) + " 출발";
         if [ln.hold > 100]{ a = a + " (먼저 보내는 열차를 기다림)"; }
     }
-    obj.info.Text = dy.clock(dy.T) + "  ·  " + ln.RK[ln.route] + "  ·  " + ln.sname(ln.at_) + "  ·  " + a + "  ·  " + round(ln.v) + " km/h  ·  해발 " + round(ln.y - 20) + " m  ·  ×" + fast;
-    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · 6 승강장 · N P 다음 앞 역 · T 시간표 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
+    obj.info.Text = dy.clock(dy.T) + "  ·  " + ln.RK[ln.route] + "  ·  " + ln.sname(ln.at_) + "  ·  " + a + "  ·  " + round(ln.v) + " km/h  ·  해발 " + round(ln.y - 20) + " m  ·  ×" + fast + crowded();
+    obj.help.Text = "1 후부 창 · 2 운전실 · 3 창가 · 4 객실 · 5 선로변 · 6 승강장 · N P 다음 앞 역 · C 사람 · T 시간표 · M 역 이동 · R 방향 · 위 아래 화살표 배속 · F 전체 화면 · H 숨김";
 }
 func guide(float dt){                 // 안내방송 · 안내 화면 · 문 닫힘 주의
     int k = ln.SQ[ln.next];
@@ -141,6 +148,7 @@ func doors(float dt){
     tk.doors(dk, d);
 }
 run{
+    int c = 0;
     int i = 1;
     int m = 0;
     float dt = 0;
@@ -158,6 +166,8 @@ run{
     dy.load();
     tk.load();
     gr.load();
+    cs.load();
+    pp.load();
     gr.open();
     vw.sky();
     es.setup();
@@ -199,12 +209,21 @@ run{
         if [abs(i - lq) > 30]{ m = 100000; }             // 보는 곳이 다른 역으로 옮겨짐: 한 번에 놓음
         lq = i;
         tk.pump(i, 40, 40, m);
+        vw.hour(dy.T);
+        gr.dusk(round(min(1, vw.dusk + 0.25)));
         gr.pump(i, m);
+        c = ln.cell(i);
+        if [me.on == 0] and [gr.close(i, 40) == 1]{ cs.run_(min(dt * fast, 0.5), c, ln.R[c * 4 + 1], ln.R[c * 4 + 3]); } else{ cs.stop(); }
         m = 1;
         if [me.on == 0] and [fast < 5]{ m = 0; }
         dy.show(dt, m);
         i = 1;
-        loop [i <= 6]{ ln.car(i); em.put(i, ln.x, ln.y, ln.z, ln.yaw, ln.pitch); i += 1; }
+        pp.ride(vw.hr, d);
+        loop [i <= 6]{ ln.car(i); em.put(i, ln.x, ln.y, ln.z, ln.yaw, ln.pitch); pp.seat(i, ln.x, ln.y, ln.z, ln.yaw, ln.pitch); i += 1; }
+        i = 0;
+        if [vw.see == 6]{ i = vw.st; pp.eye(-7.6 * ln.way); } else{ pp.eye(-999); }
+        if [me.on == 0] and [fast < 5]{ pp.run_(dt * fast, d, vw.hr, i, vw.spot()); }
+        if [fast > 4] and [pp.st > 0]{ pp.reset(); }
         vw.eye(dt);
         lt -= dt;
         if [lt <= 0] and [me.on == 0]{ lt = 0.25; label(); }

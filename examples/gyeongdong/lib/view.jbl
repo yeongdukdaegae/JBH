@@ -21,26 +21,53 @@ float sz = 0;
 float sw = 0;
 float su = 3.7;                       // 승강장 쪽 (+ 오른쪽)
 float sf = 0;                         // 보는 곳 (선로를 따라 앞 m)
+float hr = 12;                        // 지금 시각 (0 ~ 24) · 해의 자리 · 0 낮 ~ 1 밤
+float dusk = 0;
+float ang = 152;
+func hour(float t){                   // t = 0 시부터 초 — 해를 옮기면 땅의 그늘을 다시 만들어 멈칫하므로 자리만 셈해 두고, 땅이 보이지 않을 때 옮김
+    hr = t / 3600;
+    if [hr >= 24]{ hr -= 24; }
+    ang = 28 + (hr - 7.2) * 15.4;     // 해 뜸 5 시 25 분쯤 · 짐 19 시 40 분쯤
+    if [hr > 8.8] and [hr < 12]{ ang = 52; }
+    if [hr >= 12] and [hr < 16.4]{ ang = 146; }
+    if [hr >= 16.4]{ ang = 146 + (hr - 16.4) * 10.6; }
+    if [hr < 5.2] or [hr > 20.2]{ ang = 236; }
+    dusk = 0;
+    if [ang < 6]{ dusk = min(1, (6 - ang) / 8); }
+    if [ang > 172]{ dusk = min(1, (ang - 172) / 10); }
+}
+func sunset(){                        // 셈해 둔 해 · 달을 하늘에 놓음
+    tra.setSun(ang, 22, 1.4 - 1.05 * dusk, "images/sun.png");
+    if [dusk > 0.7]{ tra.setMoon(128, 1.1, 0.42, ""); } else{ tra.setMoon(); }
+    oje.setAmbient(0.46 - 0.12 * dusk);
+}
 func sky(){
     oje.setModel([0, 0, 0], [1, 1, 1], "dk-1", "models/dark.glb");
     oje.setModel([0, 0, 0], [1, 1, 1], "dk1", "models/dark.glb");
     opx.setQuality(3);
-    oje.setSaturation(0.82);
-    tra.setSun(152, 1.2, 1.4, "");
-    oje.setAmbient(0.46);
+    oje.setSaturation(0.76);
+    tra.setCloud("models/cloud1.glb", 1200, 25, 5);      // 부피가 있는 여름 뭉게구름
+    tra.setUltCloud(1);
+    sunset();
     mood(1);
 }
 func mood(int u){                     // 굴속과 바깥: 먼 곳의 색과 노출만 바꿈 (해는 그대로 → 땅을 다시 만들지 않음)
     if [u == under]{ returnVal(); }
     under = u;
     if [u == 1]{ oje.setDisplayColor("#090b0d"); oje.setExRender(190); opx.setExposure(1.28); }
-    else{ oje.setDisplayColor("#b8c6cb"); oje.setExRender(750); opx.setExposure(1.1); }
+    else{
+        oje.setDisplayColor("#b8c6cb");
+        if [dusk > 0.3]{ oje.setDisplayColor("#5d6470"); }
+        if [dusk > 0.7]{ oje.setDisplayColor("#10151d"); }
+        oje.setExRender(750);
+        opx.setExposure(1.1 + 0.5 * dusk);
+    }
 }
 int deep = -1;                       // 1 = 갱문에서 멀어 해를 끈 상태 (땅이 놓이지 않은 곳에서만 바꿈 → 렉 없음)
 func sun_(int u){
     if [u == deep]{ returnVal(); }
     deep = u;
-    if [u == 1]{ tra.setSun(152, 1.2, 0, ""); oje.setAmbient(0.72); } else{ tra.setSun(152, 1.2, 1.4, ""); oje.setAmbient(0.46); }
+    if [u == 1]{ tra.setSun(152, 1.2, 0, ""); oje.setAmbient(0.72); } else{ sunset(); }
 }
 func shade(int q, int u, float m){             // 굴의 먼 끝: 선로 모델이 끝나는 곳에 어두운 판을 세워 하늘이 비치지 않게 (그 사이에 바깥이 있으면 치움)
     int w = -1;
@@ -69,6 +96,7 @@ func light(float m){                  // 길 위 m 에 맞는 빛
     loop [i <= 70] and [u == 1]{ if [ln.kind(q + i) != 2]{ u = 0; } i += 7; }
     sun_(u);
 }
+func fresh(){ deep = -1; under = -1; }                // 열차를 갈아타면 그 시각의 하늘로
 func look(int k){ see = k; fm = -99999; st = 0; }
 func float spot(){ if [see == 6] and [st > 0]{ returnVal(sm); } if [see == 5]{ returnVal(fm); } returnVal(ln.s); }      // 보는 이가 있는 자리 (길 위 m)
 func float span(){                    // 승강장에 선 사람에서 내 열차까지의 거리 (옆에 있으면 0)
@@ -142,7 +170,7 @@ func waiting(float dt){               // 승강장에 선 눈높이 (바닥에�
     float z = sz - c * 7.6;
     oje.setFov(64);
     oje.setCamera([x - c * su, sy + 2.73, z + a * su], [x + a * sf, sy + 2.25, z + c * sf]);
-    if [under == 0]{ returnVal(); }
+    if [under == 0] and [dusk < 0.4]{ returnVal(); }
     f = 3.1;
     if [su < 0]{ f = -3.1; }
     loop [i <= 2]{                    // 천장 등 · 벽에 되비친 빛
@@ -165,7 +193,7 @@ func eye(float dt){
     if [see == 4]{ lamps(3); ln.car(3); oje.setFov(62); aim(a, 2.72 + b, -4.6, 0, 2.7, 4); }
     if [see == 5]{ lamps(3); side(); }
     if [see == 6]{ if [span() < 60]{ lamps(4); } waiting(dt); }
-    if [under == 1] and [see > 2] and [see < 6]{ plat(); }
+    if [under == 1 or dusk > 0.4] and [see > 2] and [see < 6]{ plat(); }
     if [see < 3] or [see > 4]{
         ln.car(1);
         opx.setLight([ln.x + sin(ln.yaw) * 17, ln.y + 2.2, ln.z + cos(ln.yaw) * 17], 0.8, "#fff3d8");
