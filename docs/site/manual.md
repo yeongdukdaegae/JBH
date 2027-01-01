@@ -84,7 +84,21 @@ Settings has five tabs: Display, Features, Sound, Patch notes and Bug report. Th
 
 ### Plugins
 
-Plugins change the editor itself. Official ones ship with Dev.: Emulator (runs the game in a tab beside the code, with save points, macros in a side panel and a recorder: Alt+R starts and stops recording, Alt+Space pauses; game sound is recorded too since 0.10.9, and the record menu can turn it off), Guide (a dictionary of the commands of the libraries your code uses, in the right sidebar, Ctrl+Shift+U), Git (changed files, commit, push, pull and branches in a panel), Discord RPC (shows what you are working on in your Discord profile), ModelList and LayerCake (edit objects of a paused frame), Styler and forest. Saving with Ctrl+S or Alt+S stops the game running in the Emulator tab; autosave does not. Turn them on in Settings under Important → Apply plugins, then press "Save and restart".
+Plugins change the editor itself. The official ones ship with Dev. Turn them on in Settings under Important → Apply plugins, then press "Save and restart". Three of them let you work on the game by looking at it, with pictures on the [intro page](../jawbreaker/#plugins).
+
+**Emulator** (Ctrl+Shift+E) runs the game in a tab beside the code.
+
+- Pause with Alt+Space, and set the speed from 0.25× to 8×.
+- "Save point" keeps up to 9 places in a run. "Load point" replays your input and brings you back there.
+- Macros sit in a side panel. Alt+R starts and stops recording your input.
+- The Recorder plugin adds ⏺ to the toolbar and saves a video. Game sound is recorded too since 0.10.9, and the record menu can turn it off.
+- With experimental features on: a time slider, a free camera, and "Edit". Click an object in the paused game, drag its handles, and "Apply to code" changes the line that made it.
+
+**ModelList** (Ctrl+Shift+M) shows and builds 3D models without running the game. Select code like `oje.setCube` lines, copy it and press "Paste" under `{ }`, and it becomes a model. "Copy" turns the model back into code. G, R and S move, rotate and scale, and F1 lists all shortcuts. It also edits keyframes, bones, physics bodies and textures.
+
+**LayerCake** (Ctrl+Shift+L) is the 2D version, for `DisPlayer` objects, their layers and their colliders.
+
+The others are Guide (a dictionary of the commands your code uses, Ctrl+Shift+U), Git (changed files, commit, push, pull and branches in a panel), Discord RPC (shows what you are working on in your Discord profile), Styler and forest. Saving with Ctrl+S or Alt+S stops the game running in the Emulator tab; autosave does not.
 
 Plugins run with the same rights as Dev., so only install `.jbp` files you trust. If a plugin crashes Dev., it is turned off the next time. Hold Shift while opening Dev. (or start it with `--no-plugins`) to open without any plugins.
 

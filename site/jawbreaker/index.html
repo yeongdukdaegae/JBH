@@ -110,6 +110,21 @@ section.block{padding:64px 0;border-bottom:1px solid var(--line)}
 .points li{padding:14px 16px;border:1px solid var(--line);border-radius:0;background:var(--panel);font-size:14px;color:var(--dim)}
 .points b{display:block;color:var(--strong);font-size:14px;margin-bottom:2px;font-weight:600}
 
+/* 공식 플러그인: 큰 화면 그림 + 기능 */
+.head p em,.plug em{font-style:normal;font-size:12px;color:var(--jaw-text);border:1px solid var(--jaw);padding:0 5px;white-space:nowrap}
+.plugs{display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.plug{display:grid;grid-template-columns:1.5fr 1fr;border:1px solid var(--line);background:var(--panel)}
+.plug .shot{display:block;border-right:1px solid var(--line);background:#1e1f23}
+.plug img{display:block;width:100%;height:auto}
+.plug>div{padding:20px;align-self:center}
+.plug h3{margin:0 0 4px;font-size:20px;line-height:1.3;color:var(--strong);font-weight:700}
+.plug kbd{font:12px var(--mono);color:var(--dim);margin-left:6px;white-space:nowrap}
+.plug p{margin:0 0 12px;color:var(--text)}
+.plug ul{margin:0;padding:0;list-style:none}
+.plug li{padding:9px 0;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+.plug li b{color:var(--strong);font-weight:600}.plug li code{color:var(--jaw-text)}
+@media (max-width:860px){.plug{grid-template-columns:1fr}.plug .shot{border-right:0;border-bottom:1px solid var(--line)}}
+
 .libs{display:flex;flex-wrap:wrap;gap:6px}
 .libs a{font:13px var(--mono);padding:5px 10px;border-radius:0;background:var(--panel2);color:var(--text);text-decoration:none;border:1px solid transparent}
 .libs a:hover{border-color:var(--jaw);color:var(--strong)}
@@ -278,6 +293,59 @@ run{
   </div>
 </section>
 
+<!-- ✎ 공식 플러그인 (그림: site/img/plugins · 리눅스판 Dev. 에서 찍음) -->
+<section class="block" id="plugins">
+  <div class="wrap">
+    <div class="head">
+      <span class="k" data-t="jawbreaker.plugins.kicker">Official plugins</span>
+      <h2 data-t="jawbreaker.plugins.title">Edit the game you are looking at.</h2>
+      <p data-t-html="jawbreaker.plugins.text_html">These three come with the installer. Turn them on in Settings under <b>Important</b>. Parts marked <em>Experimental</em> also need the experimental features switch there.</p>
+    </div>
+    <div class="plugs">
+      <article class="plug" id="emulator">
+        <a class="shot" href="../img/plugins/emulator.png"><img src="../img/plugins/emulator.png" width="940" height="734" loading="lazy" alt="The Emulator tab in edit mode: a paused robot game with the green ball selected, its move handles, and its position and size on the right"></a>
+        <div>
+          <h3>Emulator <kbd>Ctrl+Shift+E</kbd></h3>
+          <p data-t="jawbreaker.plugins.emulator.title">Run the game beside your code.</p>
+          <ul>
+          <li data-t-html="jawbreaker.plugins.emulator.points_html.0">Pause it, or play it at 0.25× to 8× speed.</li>
+          <li data-t-html="jawbreaker.plugins.emulator.points_html.1">Save up to 9 points in a run and jump back to any of them.</li>
+          <li data-t-html="jawbreaker.plugins.emulator.points_html.2">Record what you press as a macro and play it again.</li>
+          <li data-t-html="jawbreaker.plugins.emulator.points_html.3">Click an object in the paused game, move it, and press <b>Apply to code</b>. The line in your file changes. <em>Experimental</em></li>
+          </ul>
+        </div>
+      </article>
+      <article class="plug" id="modellist">
+        <a class="shot" href="../img/plugins/modellist.png"><img src="../img/plugins/modellist.png" width="940" height="734" loading="lazy" alt="ModelList with the robot model: the list of parts, the properties of the body, and its move handles"></a>
+        <div>
+          <h3>ModelList <kbd>Ctrl+Shift+M</kbd></h3>
+          <p data-t="jawbreaker.plugins.modellist.title">Build 3D models without running anything.</p>
+          <ul>
+          <li data-t-html="jawbreaker.plugins.modellist.points_html.0">Paste code and it becomes a model. Copy the model and it is code again.</li>
+          <li data-t-html="jawbreaker.plugins.modellist.points_html.1">Cubes, stairs, arches, lathes and metaballs, with <b>G</b>, <b>R</b> and <b>S</b> to move, rotate and scale.</li>
+          <li data-t-html="jawbreaker.plugins.modellist.points_html.2">Drop an image on a face to texture it.</li>
+          <li data-t-html="jawbreaker.plugins.modellist.points_html.3">Set keyframes and bones on a timeline.</li>
+          </ul>
+        </div>
+      </article>
+      <article class="plug" id="layercake">
+        <a class="shot" href="../img/plugins/layercake.png"><img src="../img/plugins/layercake.png" width="940" height="734" loading="lazy" alt="LayerCake with a 2D scene of a house, a tree and a sun: the list of shapes and the properties of the house"></a>
+        <div>
+          <h3>LayerCake <kbd>Ctrl+Shift+L</kbd></h3>
+          <p data-t="jawbreaker.plugins.layercake.title">The same for 2D.</p>
+          <ul>
+          <li data-t-html="jawbreaker.plugins.layercake.points_html.0">Lay out rectangles, circles and polygons on a grid, or paste <code>DisPlayer</code> code.</li>
+          <li data-t-html="jawbreaker.plugins.layercake.points_html.1">Move things in front or behind with the layer buttons.</li>
+          <li data-t-html="jawbreaker.plugins.layercake.points_html.2">Give shapes a collider right there.</li>
+          <li data-t-html="jawbreaker.plugins.layercake.points_html.3">Open the screen UI of a paused game from the Emulator and edit it on its own. <em>Experimental</em></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+    <a class="btn doc" href="../docs/#plugins" data-t="jawbreaker.plugins.more">More in the manual</a>
+  </div>
+</section>
+
 <!-- ✎ 라이브러리 (Use 이름 · call 별칭) -->
 <section class="block" id="libraries">
   <div class="wrap">
@@ -292,7 +360,7 @@ run{
       <a href="../docs/reference/Fluwery.html">Fluwery <em data-t="jawbreaker.libraries.libs.Fluwery">Liquids</em></a><a href="../docs/reference/SteamFunk.html">SteamFunk <em data-t="jawbreaker.libraries.libs.SteamFunk">Gas</em></a><a href="../docs/reference/Terra.html">Terra <em data-t="jawbreaker.libraries.libs.Terra">Terrain</em></a>
       <a href="../docs/reference/optix.html">optix <em data-t="jawbreaker.libraries.libs.optix">Light and Optics</em></a><a href="../docs/reference/GLManager.html">GLManager <em data-t="jawbreaker.libraries.libs.GLManager">GPU</em></a><a href="../docs/reference/KefRame.html">KefRame <em data-t="jawbreaker.libraries.libs.KefRame">Animation</em></a>
       <a href="../docs/reference/YunMint.html">YunMint <em data-t="jawbreaker.libraries.libs.YunMint">3D camera</em></a><a href="../docs/reference/SeongBin.html">SeongBin <em data-t="jawbreaker.libraries.libs.SeongBin">2D camera</em></a><a href="../docs/reference/Canvas.html">Canvas <em data-t="jawbreaker.libraries.libs.Canvas">Input, GUI</em></a>
-      <a href="../docs/reference/Magellan.html">Magellan <em data-t="jawbreaker.libraries.libs.Magellan">Importing Files</em></a><a href="../docs/reference/soundMaster.html">soundMaster <em data-t="jawbreaker.libraries.libs.soundMaster">Sound</em></a><a href="../docs/reference/Zerver.html">Zerver <em data-t="jawbreaker.libraries.libs.Zerver">Networking with Others</em></a>
+      <a href="../docs/reference/Magellan.html">Magellan <em data-t="jawbreaker.libraries.libs.Magellan">Importing Files</em></a><a href="../docs/reference/soundMaster.html">soundMaster <em data-t="jawbreaker.libraries.libs.soundMaster">Sound</em></a><a href="../docs/reference/mozzarella.html">mozzarella <em data-t="jawbreaker.libraries.libs.mozzarella">Instruments</em></a><a href="../docs/reference/Zerver.html">Zerver <em data-t="jawbreaker.libraries.libs.Zerver">Networking with Others</em></a>
       <a href="../docs/reference/Store.html">Store <em data-t="jawbreaker.libraries.libs.Store">Storage</em></a><a href="../docs/reference/Locmitt.html">Locmitt <em data-t="jawbreaker.libraries.libs.Locmitt">Local Networks</em></a><a href="../docs/reference/PageJaw.html">PageJaw <em data-t="jawbreaker.libraries.libs.PageJaw">Web pages</em></a>
     </div>
   </div>
