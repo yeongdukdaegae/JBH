@@ -1,4 +1,4 @@
-// OfficeMaster (.jbx · files.write) — ofm.save() 로 .xlsx · .docx · saveExFile 로 바깥 .docx · 종류 검사 (docx 의 내용은 zip)
+// OfficeMaster (.jbx · files.write) — ofm.save() 로 .xlsx · .pptx · .docx · saveExFile 로 바깥 .docx · 종류 검사 (docx 의 내용은 zip)
 Use jawbreaker call jaw;
 Use OfficeMaster call ofm;
 
@@ -12,6 +12,16 @@ run{
     ofm.setFormula("B" + ofm.row, "SUM(B2:B3)");
     ofm.save();
     print("office xlsx " + ofm.file + " row " + ofm.row);
+
+    ofm.setPptx("docs", "deck");
+    ofm.addTitleSlide("발표 & <시험>", "부제");
+    ofm.addSlide("요점");
+    ofm.addBullet("하나");
+    ofm.addSubBullet("둘");
+    ofm.addTable([["a", "b"], [1, 2]], 1);
+    ofm.addMarkdown("## 마크다운\n- **점**\n| x | y |\n|---|---|\n| 1 | 2 |");
+    ofm.save();
+    print("office pptx " + ofm.file + " slides " + ofm.slides);
 
     ofm.setDocx("docs", "report");
     ofm.addTitle("보고서 & <시험>");

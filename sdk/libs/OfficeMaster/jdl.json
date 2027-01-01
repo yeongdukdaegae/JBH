@@ -1,4 +1,4 @@
-{"jdl":1,"id":"OfficeMaster","version":"0.5.0","requires":{"engine":">=1.9.3"},
+{"jdl":1,"id":"OfficeMaster","version":"0.6.0","requires":{"engine":">=1.9.3"},
  "permissions":["files.read","files.write"],
  "commands":{
   "setDocx":{"params":["string","string"]},
@@ -7,6 +7,10 @@
   "addText":{"params":["string"]},
   "addBullet":{"params":["string"]},
   "addNumber":{"params":["string"]},
+  "setPptx":{"params":["string","string"]},
+  "addTitleSlide":{"params":["string","string"]},
+  "addSlide":{"params":["string"]},
+  "addSubBullet":{"params":["string"]},
   "addMarkdown":{"params":["string"]},
   "setDocFont":{"params":["string"]},
   "setDocSize":{"params":["float"]},
@@ -39,5 +43,5 @@
   "readNum":{"params":["string","string"],"returns":"float"},
   "readText":{"params":["string","string"],"returns":"string"}
  },
- "values":{"file":"string","size":"int","count":"int","row":"int","sheets":"compound","source":"string"},
+ "values":{"file":"string","size":"int","count":"int","slides":"int","row":"int","sheets":"compound","source":"string"},
  "native":["native/officemaster.c","native/om_read.c"]}

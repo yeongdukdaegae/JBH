@@ -1,4 +1,4 @@
-// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) 문서 만들기 · 엑셀 읽기 (C 라이브러리 · JDH 가 같이 줌)
+// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) · 파워포인트 (.pptx) 문서 만들기 · 엑셀 읽기 (C 라이브러리 · JDH 가 같이 줌)
 //   넣기: jdh lib add <JDH 설치 폴더>/sdk/libs/OfficeMaster.jbx   (또는 Dev. 에서 불러오기 → lib/)
 //
 //   Use OfficeMaster call ofm;
@@ -6,9 +6,10 @@
 // ── 새 문서 ──
 //   ofm.setDocx("docs", "report");     새 워드 문서 — 저장할 곳은 docs/report.docx
 //   ofm.setXlsx("docs", "scores");     새 엑셀 통합 문서 — docs/scores.xlsx (첫 시트 "Sheet1")
+//   ofm.setPptx("docs", "deck");       새 파워포인트 — docs/deck.pptx (0.6 · 16:9 · 슬라이드 없이 시작)
 //                                      · 첫 인자 = 폴더 ("" = 프로젝트 맨 위) · 둘째 = 이름 (".docx" · ".xlsx" 는 빼도 붙여 줌)
 //                                      · 한 번에 문서 하나 — 다시 부르면 그때까지 넣은 내용은 버리고 새로 시작 (저장한 뒤 다음 문서로)
-//                                      · 워드 명령을 엑셀 문서에 (또는 거꾸로) 쓰면 오류
+//                                      · 그 문서에 없는 명령을 쓰면 오류 (예: 엑셀 문서에 addBullet)
 //
 // ── 워드: 내용 (넣은 차례대로) ──
 //   ofm.addTitle("주간 보고서");        문서 제목 (큰 글씨)
@@ -25,6 +26,20 @@
 //   ofm.setDocFont("바탕");             문서 전체의 기본 글꼴 — 제목 · 목록 · 표까지 (0.5 · setDocx 뒤에)
 //                                      · 명조체: "바탕" (Windows) · "나눔명조" · 고딕: "맑은 고딕" · "나눔고딕" — 그 PC 에 없는 글꼴은 비슷한 글꼴로 보임
 //   ofm.setDocSize(11);                 문서 전체의 기본 크기 (포인트 · 제목은 그에 맞춰 큼)
+//
+// ── 파워포인트: 슬라이드 (0.6) ──
+//   ofm.addTitleSlide("제목", "부제");  표지 슬라이드 (가운데 큰 제목 · 부제는 "" 도 됨 · "\n" = 줄 바꿈) — addTitle("제목") 도 같음 (부제 없음)
+//   ofm.addSlide("제목");               제목 + 내용 슬라이드 — 그 뒤의 글 · 표는 이 슬라이드에
+//   ofm.addBullet("요점");              • 점 (첫째 단계)      ofm.addSubBullet("세부");   – 둘째 단계
+//   ofm.addNumber("순서");              1. 2. 3. (끊기면 1 부터)      ofm.addText("글");   점 없는 글
+//   ofm.addTable([["구분", "1년차"], ["매출", 180]], 1);   표 — 글 아래에 (글이 없으면 제목 바로 아래) · 한 슬라이드에 표 하나 (또 넣으면 "제목 (계속)" 슬라이드)
+//   ofm.addMarkdown(글);                마크다운 → 슬라이드: # 표지 (바로 다음 글 줄 = 부제) · ## 새 슬라이드 · ### 굵은 글
+//                                      · - 점 (두 칸 들여 쓰면 둘째 단계) · 1. 번호 · | 표 | · **굵게** · 그 밖의 줄 = 점 없는 글
+//                                      · 예: Claude 에게 "## 슬라이드 제목\n- 요점" 꼴로 발표 자료를 부탁해 cl.text 를 그대로 (examples/bizplan)
+//   ofm.setDocFont("나눔명조");  ofm.setDocSize(20);   전체 글꼴 (테마 글꼴 — 제목 · 본문 · 표) · 본문 첫째 단계 크기 (기본 24)
+//   · 글 모양 (setFont · setSize · setBold · setColor · setAlign …) 은 그 뒤의 글 · 표 칸에
+//   · 글이 많으면 PowerPoint · LibreOffice 가 상자에 맞게 줄임 (자동 맞춤) — 한 장에 요점 5 ~ 7개가 알맞음
+//   · ofm.slides = 지금까지 만든 슬라이드 수
 //
 // ── 엑셀: 시트 · 칸 ──
 //   ofm.addSheet("점수");               새 시트를 만들고 그 시트에 씀 (아무것도 넣지 않은 첫 "Sheet1" 은 이름만 바꿈)

@@ -1,14 +1,15 @@
-// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) 문서 만들기 (C · .jbx)
+// OfficeMaster — 워드 (.docx) · 엑셀 (.xlsx) · 파워포인트 (.pptx) 문서 만들기 (C · .jbx)
 //   ofm.setDocx("docs", "report");      새 워드 문서 — 저장할 곳은 docs/report.docx (".docx" 는 빼도 붙여 줌 · 폴더 "" = 프로젝트 맨 위)
 //     ofm.addTitle · addHeading · addText · addBullet · addNumber · addTable · addPageBreak   내용을 차례로 덧붙임
 //   ofm.setXlsx("docs", "scores");      새 엑셀 통합 문서 — docs/scores.xlsx (첫 시트 "Sheet1")
 //     ofm.addSheet · setCell · setNum · setFormula · addRow · setWidth · setFill   시트 · 칸
+//   ofm.setPptx("docs", "deck");        새 파워포인트 — addTitleSlide · addSlide · addBullet · addSubBullet · addNumber · addText · addTable · addMarkdown
 //   ofm.setFont · setSize · setBold · setItalic · setUnderline · setColor · setAlign · resetStyle   그 뒤에 넣는 글 (칸) 의 모양
 //   저장: ofm.save();   — ofm.file 에 씀 (권한 files.write · 엔진 1.9.3 부터 · jdh_file_write)
 //     PC 아무 곳에: var data call b = jaw.share(ofm.size);  ofm.writeTo(b);  jaw.saveExFile(b, "docx");   (저장 창 · 공유 버퍼에 파일 바이트를 채움)
 //   값: ofm.file (저장할 경로) · ofm.size (지금 내용의 파일 바이트 수) · ofm.count (넣은 단락 · 표 · 칸 수) · ofm.row (엑셀: addRow 가 다음에 채울 행)
 //
-//   .docx · .xlsx = ZIP (압축하지 않고 담음 · STORED) 안에 XML 몇 개 — 표준 Office Open XML
+//   .docx · .xlsx · .pptx = ZIP (압축하지 않고 담음 · STORED) 안에 XML 몇 개 — 표준 Office Open XML
 #include "jdh.h"
 #include <stdio.h>
 #include <string.h>
@@ -46,7 +47,7 @@ static void sbX(SB *b, const char *s, size_t n) {
 }
 
 /* ---- 상태 ---- */
-static int opened, mode, count, nlists, last;   /* mode: 1 = 워드 · 2 = 엑셀 */
+static int opened, mode, count, nlists, last;   /* mode: 1 = 워드 · 2 = 엑셀 · 3 = 파워포인트 */
    /* last: 바로 앞에 넣은 것 (0 그 밖 · 1 점 목록 · 2 번호 목록 · 3 표) — 번호 목록은 끊기면 1 부터 다시 */
 static char file[600], title[256];
 static SB body;
@@ -55,10 +56,12 @@ static char docFont[128]; static int docHalfpt;   /* 문서 전체의 기본 글
 static unsigned char *zip; static int zipn, dirty = 1;
 
 static void style0(void) { font[0] = color[0] = align[0] = fill[0] = 0; halfpt = bold = italic = underline = 0; }
-static int need(const char *what, int want) {   /* want: 0 = 둘 다 · 1 = 워드만 · 2 = 엑셀만 */
+static int need(const char *what, int want) {   /* want: 0 = 모두 · 1 = 워드만 · 2 = 엑셀만 · 3 = 파워포인트만 · 13 = 워드 · 파워포인트 */
     char m[300];
-    if (!opened) snprintf(m, sizeof m, "OfficeMaster: %s 전에 먼저 ofm.%s(\"폴더\", \"이름\"); 으로 문서를 만드세요", what, want == 2 ? "setXlsx" : "setDocx");
-    else if (want && want != mode) snprintf(m, sizeof m, "OfficeMaster: %s 는 %s 문서에서만 씁니다 — 지금 문서는 %s (%s) 입니다", what, want == 1 ? "워드 (setDocx)" : "엑셀 (setXlsx)", mode == 1 ? "워드" : "엑셀", file);
+    static const char *NM[] = {"", "워드 (setDocx)", "엑셀 (setXlsx)", "파워포인트 (setPptx)"}, *SH[] = {"", "워드", "엑셀", "파워포인트"}, *OP[] = {"setDocx", "setDocx", "setXlsx", "setPptx"};
+    if (!opened) snprintf(m, sizeof m, "OfficeMaster: %s 전에 먼저 ofm.%s(\"폴더\", \"이름\"); 으로 문서를 만드세요", what, OP[want >= 0 && want <= 3 ? want : 0]);
+    else if (want == 13 && mode == 2) snprintf(m, sizeof m, "OfficeMaster: %s 는 워드 · 파워포인트 문서에서 씁니다 — 지금 문서는 엑셀 (%s) 입니다", what, file);
+    else if (want && want != 13 && want != mode) snprintf(m, sizeof m, "OfficeMaster: %s 는 %s 문서에서만 씁니다 — 지금 문서는 %s (%s) 입니다", what, NM[want], SH[mode], file);
     else return 1;
     jdh_error(m); return 0;
 }
@@ -104,6 +107,11 @@ static void added(int kind) { last = kind; count++; dirty = 1; }
 
 /* ---- 명령 ---- */
 static void xReset(void);
+static void pReset(void);
+typedef struct Slide_ Slide;
+static Slide *pNew(int kind, const char *t, const char *sub);
+static void pPara(int kind, const char *t, size_t n, int md);
+static void pMarkdown(const char *md);
 /* 저장할 경로 정하기 — 폴더 · 이름 (확장자 ext 는 빼도 붙여 줌) */
 static int openFile(const char *cmd, const char *path, const char *name, const char *ext) {
     while (*name == ' ') name++;
@@ -120,21 +128,22 @@ static int openFile(const char *cmd, const char *path, const char *name, const c
     snprintf(file, sizeof file, "%s%s%s%s", d, *d ? "/" : "", name, hasExt ? "" : ext);
     snprintf(title, sizeof title, "%.*s", (int)(hasExt ? nl - el : nl), name);
     body.n = 0; if (body.p) body.p[0] = 0;
-    xReset();
+    xReset(); pReset();
     opened = 1; count = nlists = last = 0; dirty = 1; style0(); docFont[0] = 0; docHalfpt = 0;
     return 1;
 }
 JDH_COMMAND(setDocx, const char *path, const char *name) { if (openFile("setDocx", path, name, ".docx")) mode = 1; }
-JDH_COMMAND(addTitle, const char *t) { if (!need("addTitle", 1)) return; para(&body, "Title", 0, t, 0); added(0); }
+JDH_COMMAND(addTitle, const char *t) { if (opened && mode == 3) { if (pNew(1, t, "")) count++; return; } if (!need("addTitle", 1)) return; para(&body, "Title", 0, t, 0); added(0); }
 JDH_COMMAND(addHeading, const char *t, int level) {
     if (!need("addHeading", 1)) return;
     if (level < 1) level = 1;
     if (level > 6) level = 6;
     char s[16]; snprintf(s, sizeof s, "Heading%d", level); para(&body, s, 0, t, 0); added(0);
 }
-JDH_COMMAND(addText, const char *t) { if (!need("addText", 1)) return; para(&body, NULL, 0, t, 0); added(0); }
-JDH_COMMAND(addBullet, const char *t) { if (!need("addBullet", 1)) return; para(&body, "ListParagraph", 1, t, 0); added(1); }
+JDH_COMMAND(addText, const char *t) { if (opened && mode == 3) { pPara(0, t, strlen(t), 0); return; } if (!need("addText", 1)) return; para(&body, NULL, 0, t, 0); added(0); }
+JDH_COMMAND(addBullet, const char *t) { if (opened && mode == 3) { pPara(1, t, strlen(t), 0); return; } if (!need("addBullet", 1)) return; para(&body, "ListParagraph", 1, t, 0); added(1); }
 JDH_COMMAND(addNumber, const char *t) {
+    if (opened && mode == 3) { pPara(2, t, strlen(t), 0); return; }
     if (!need("addNumber", 1)) return;
     if (last != 2) nlists++;   /* 새 번호 목록 — 1 부터 */
     para(&body, "ListParagraph", 1 + nlists, t, 0); added(2);
@@ -212,8 +221,9 @@ static void tableOut(Row *rows, int nr, int cols, int header) {
     for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); }
     free(rows);
 }
+static void pTable(Row *rows, int nr, int cols, int header);
 JDH_COMMAND(addTable, const char *json, int header) {
-    if (!need("addTable", 1)) return;
+    if (!need("addTable", 13)) return;
     const char *p = jws(json);
     if (*p != '[') { jdh_error("OfficeMaster: addTable 은 [[\"칸\", \"칸\"], [1, 2]] 꼴의 compound 를 받습니다"); return; }
     Row *rows = 0; int nr = 0, cols = 0;
@@ -236,6 +246,7 @@ JDH_COMMAND(addTable, const char *json, int header) {
         p = jws(p); if (*p == ',') p = jws(p + 1);
     }
     if (!nr || !cols) { free(rows); jdh_error("OfficeMaster: addTable 에 넣을 줄이 없습니다 (예: [[\"이름\", \"점수\"], [\"lee\", 90]])"); return; }
+    if (mode == 3) { pTable(rows, nr, cols, header); return; }
     tableOut(rows, nr, cols, header);
     added(3);
 }
@@ -284,7 +295,8 @@ static int mdIsSep(const char *l, size_t n) {   /* |---|:--:| 줄 */
     return dash;
 }
 JDH_COMMAND(addMarkdown, const char *md) {
-    if (!need("addMarkdown", 1)) return;
+    if (!need("addMarkdown", 13)) return;
+    if (mode == 3) { pMarkdown(md); return; }
     SB para0 = {0};   /* 이어지는 글 줄을 모은 단락 */
     Row *rows = 0; int nr = 0, cols = 0;
     int inCode = 0;
@@ -370,9 +382,9 @@ JDH_COMMAND(setAlign, const char *a) {
 }
 JDH_COMMAND(resetStyle, void) { style0(); }
 /* 문서 전체의 기본 글꼴 · 크기 — 제목 · 표 · 목록까지 (예: 명조체 "바탕" · "나눔명조" · 고딕 "맑은 고딕") · "" = 기본 */
-JDH_COMMAND(setDocFont, const char *f) { if (!need("setDocFont", 1)) return; snprintf(docFont, sizeof docFont, "%s", f); dirty = 1; }
+JDH_COMMAND(setDocFont, const char *f) { if (!need("setDocFont", 13)) return; snprintf(docFont, sizeof docFont, "%s", f); dirty = 1; }
 JDH_COMMAND(setDocSize, double pt) {
-    if (!need("setDocSize", 1)) return;
+    if (!need("setDocSize", 13)) return;
     if (pt < 6 || pt > 72) { jdh_error("OfficeMaster: setDocSize 는 6 ~ 72 (포인트) 입니다"); return; }
     docHalfpt = (int)(pt * 2 + 0.5); dirty = 1;
 }
@@ -751,9 +763,299 @@ static void buildXlsx(void) {
     for (int s = 0; s < nsheets; s++) free(names[s]);
     free(names); free(E);
 }
+/* ==== 파워포인트 (.pptx) ====
+ *   ofm.setPptx("docs", "deck");  addTitleSlide("제목", "부제") · addSlide("제목") · addBullet · addSubBullet · addNumber · addText · addTable · addMarkdown
+ *   슬라이드 16:9 · 마스터 1개 (제목 + 내용 · 표지) · 글꼴 = setDocFont (테마 글꼴) */
+struct Slide_ { int kind; SB title, sub, paras, tbl; int npara, trows, tcols, theader; };   /* kind 1 = 표지 · 2 = 제목 + 내용 */
+static Slide *slides; static int nslides, capslides, pnum;   /* pnum: 번호 목록이 이어지는지 */
+static void pReset(void) {
+    for (int i = 0; i < nslides; i++) { sbFree(&slides[i].title); sbFree(&slides[i].sub); sbFree(&slides[i].paras); sbFree(&slides[i].tbl); }
+    free(slides); slides = NULL; nslides = capslides = 0; pnum = 0;
+}
+static Slide *pNew(int kind, const char *t, const char *sub) {
+    if (nslides >= 1000) { jdh_error("OfficeMaster: 슬라이드는 1000 장까지입니다"); return NULL; }
+    if (nslides == capslides) { capslides = capslides ? capslides * 2 : 16; slides = (Slide *)realloc(slides, sizeof(Slide) * (size_t)capslides); }
+    Slide *s = &slides[nslides++]; memset(s, 0, sizeof *s); s->kind = kind;
+    sbS(&s->title, t ? t : ""); sbS(&s->sub, sub ? sub : "");
+    pnum = 0; dirty = 1; return s;
+}
+static Slide *pCur(void) { return nslides && slides[nslides - 1].kind == 2 ? &slides[nslides - 1] : pNew(2, "", ""); }
+/* 글 한 덩이 — 지금 글 모양 (setFont · setSize · setBold · setColor …) · \n = 줄 바꿈 */
+static void pRun(SB *b, const char *t, size_t n, int forceBold, int sz) {
+    const char *p = t, *e = t + n;
+    while (p < e) {
+        const char *q = p; while (q < e && *q != '\n' && *q != '\r') q++;
+        if (q > p) {
+            sbS(b, "<a:r><a:rPr lang=\"ko-KR\" altLang=\"en-US\" dirty=\"0\"");
+            int hs = sz ? sz : halfpt * 50; if (hs) sbF(b, " sz=\"%d\"", hs);
+            if (bold || forceBold) sbS(b, " b=\"1\"");
+            if (italic) sbS(b, " i=\"1\"");
+            if (underline) sbS(b, " u=\"sng\"");
+            sbS(b, ">");
+            if (color[0]) sbF(b, "<a:solidFill><a:srgbClr val=\"%s\"/></a:solidFill>", color);
+            if (font[0]) { sbS(b, "<a:latin typeface=\""); sbX(b, font, strlen(font)); sbS(b, "\"/><a:ea typeface=\""); sbX(b, font, strlen(font)); sbS(b, "\"/>"); }
+            sbS(b, "</a:rPr><a:t>"); sbX(b, p, (size_t)(q - p)); sbS(b, "</a:t></a:r>");
+        }
+        if (q >= e) break;
+        if (*q == '\n') sbS(b, "<a:br><a:rPr lang=\"ko-KR\" altLang=\"en-US\"/></a:br>");
+        p = q + 1;
+    }
+}
+static void pRunsMd(SB *b, const char *t, size_t n, int sz) {   /* **굵게** · `코드` */
+    size_t i = 0, s0 = 0; int on = 0;
+    char *buf = (char *)malloc(n + 1); size_t k = 0;
+    for (i = 0; i <= n; i++) {
+        int star2 = i + 1 < n && t[i] == '*' && t[i + 1] == '*';
+        if (i == n || star2) { if (k) pRun(b, buf, k, on, sz); k = 0; if (star2) { on = !on; i++; } continue; }
+        if (t[i] == '`') continue;
+        buf[k++] = t[i];
+    }
+    (void)s0; free(buf);
+}
+static const char *pAlgn(void) { return !strcmp(align, "center") ? "ctr" : !strcmp(align, "right") ? "r" : !strcmp(align, "both") ? "just" : NULL; }
+/* 단락 — kind 0 = 글 (점 없음) · 1 = 점 · 2 = 번호 · 3 = 작은 점 (둘째 단계) */
+static void pPara(int kind, const char *t, size_t n, int md) {
+    if (!need("슬라이드 글", 3)) return;
+    Slide *s = pCur(); if (!s) return;
+    SB *b = &s->paras; const char *al = pAlgn();
+    sbS(b, "<a:p>");
+    if (kind == 0) { sbS(b, "<a:pPr marL=\"0\" indent=\"0\""); if (al) sbF(b, " algn=\"%s\"", al); sbS(b, "><a:buNone/></a:pPr>"); }
+    else if (kind == 2) { sbS(b, "<a:pPr marL=\"457200\" indent=\"-457200\""); if (al) sbF(b, " algn=\"%s\"", al); sbF(b, "><a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"arabicPeriod\"%s/></a:pPr>", pnum ? "" : " startAt=\"1\""); }
+    else if (kind == 3) { sbS(b, "<a:pPr lvl=\"1\""); if (al) sbF(b, " algn=\"%s\"", al); sbS(b, "/>"); }
+    else if (al) sbF(b, "<a:pPr algn=\"%s\"/>", al);
+    if (md) pRunsMd(b, t, n, 0); else pRun(b, t, n, 0, 0);
+    sbS(b, "<a:endParaRPr lang=\"ko-KR\" altLang=\"en-US\" dirty=\"0\"/></a:p>");
+    s->npara++; pnum = kind == 2; count++; dirty = 1;
+}
+/* 표 — 지금 슬라이드에 하나 (이미 있으면 같은 제목의 새 슬라이드 "(계속)") · 다 쓴 칸은 풀어 줌 */
+static void pTable(Row *rows, int nr, int cols, int header) {
+    Slide *s = pCur();
+    if (s && s->tbl.n) { char t[600]; snprintf(t, sizeof t, "%s (계속)", s->title.p ? s->title.p : ""); s = pNew(2, t, ""); }
+    if (!s) { for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); } free(rows); return; }
+    SB *b = &s->tbl;
+    sbF(b, "<a:tbl><a:tblPr firstRow=\"%d\" bandRow=\"1\"/><a:tblGrid>", header ? 1 : 0);
+    for (int c = 0; c < cols; c++) sbF(b, "<a:gridCol w=\"%d\"/>", 10972800 / cols);
+    sbS(b, "</a:tblGrid>");
+    for (int r = 0; r < nr; r++) {
+        sbS(b, "<a:tr h=\"@ROWH@\">");
+        int hd = r == 0 && header;
+        for (int c = 0; c < cols; c++) {
+            const char *v = c < rows[r].n ? rows[r].c[c] : "";
+            sbS(b, "<a:tc><a:txBody><a:bodyPr/><a:lstStyle/><a:p>");
+            if (*v) {
+                char keep[8]; snprintf(keep, sizeof keep, "%s", color);
+                if (hd) snprintf(color, sizeof color, "FFFFFF");
+                pRun(b, v, strlen(v), hd, 1600);
+                snprintf(color, sizeof color, "%s", keep);
+            }
+            sbS(b, "<a:endParaRPr lang=\"ko-KR\" altLang=\"en-US\" sz=\"1600\" dirty=\"0\"/></a:p></a:txBody><a:tcPr marL=\"91440\" marR=\"91440\" marT=\"45720\" marB=\"45720\" anchor=\"ctr\">");
+            const char *ln = "<a:solidFill><a:srgbClr val=\"BFBFBF\"/></a:solidFill>";
+            sbF(b, "<a:lnL w=\"6350\">%s</a:lnL><a:lnR w=\"6350\">%s</a:lnR><a:lnT w=\"6350\">%s</a:lnT><a:lnB w=\"6350\">%s</a:lnB>", ln, ln, ln, ln);
+            sbF(b, "<a:solidFill><a:srgbClr val=\"%s\"/></a:solidFill></a:tcPr></a:tc>", hd ? "1F3864" : (r % 2 ? "FFFFFF" : "EEF2F8"));
+        }
+        sbS(b, "</a:tr>");
+    }
+    sbS(b, "</a:tbl>");
+    s->trows = nr; s->tcols = cols; s->theader = header;
+    for (int r = 0; r < nr; r++) { for (int c = 0; c < rows[r].n; c++) free(rows[r].c[c]); free(rows[r].c); }
+    free(rows);
+    pnum = 0; count++; dirty = 1;
+}
+/* 마크다운 → 슬라이드: # 표지 (다음 글 줄 = 부제) · ## 새 슬라이드 · ### 굵은 글 · - 점 (들여 쓰면 둘째 단계) · 1. 번호 · | 표 | · 글 */
+static void pMarkdown(const char *md) {
+    Row *rows = 0; int nr = 0, cols = 0; int wantSub = 0;
+    const char *p = md;
+#define PFLUSH_T() do { if (nr) { pTable(rows, nr, cols, 1); rows = 0; nr = cols = 0; } } while (0)
+    while (*p) {
+        const char *e = strchr(p, '\n'); size_t n = e ? (size_t)(e - p) : strlen(p);
+        const char *l = p; size_t ln = n; if (ln && l[ln - 1] == '\r') ln--;
+        p = e ? e + 1 : p + n;
+        size_t ind = 0; while (ind < ln && (l[ind] == ' ' || l[ind] == '\t')) ind++;
+        const char *t = l + ind; size_t tn = ln - ind;
+        if (!tn) { PFLUSH_T(); continue; }
+        if (tn >= 3 && (!strncmp(t, "```", 3))) { PFLUSH_T(); continue; }
+        if (t[0] == '|') {
+            if (mdIsSep(t, tn)) continue;
+            Row r = {0, 0}; const char *c = t + 1, *end = t + tn; if (end > c && end[-1] == '|') end--;
+            while (c <= end) { const char *bar = c; while (bar < end && *bar != '|') bar++; r.c = (char **)realloc(r.c, sizeof(char *) * (size_t)(r.n + 1)); r.c[r.n++] = mdCell(c, (size_t)(bar - c)); if (bar >= end) break; c = bar + 1; }
+            rows = (Row *)realloc(rows, sizeof(Row) * (size_t)(nr + 1)); rows[nr++] = r; if (r.n > cols) cols = r.n;
+            continue;
+        }
+        PFLUSH_T();
+        int h = 0; while (h < (int)tn && t[h] == '#') h++;
+        if (h >= 1 && h <= 6 && h < (int)tn && t[h] == ' ') {
+            const char *x = t + h; size_t xn = tn - (size_t)h; while (xn && *x == ' ') { x++; xn--; } while (xn && (x[xn - 1] == '#' || x[xn - 1] == ' ')) xn--;
+            char *tt = mdCell(x, xn);
+            if (h == 1) { pNew(1, tt, ""); wantSub = 1; count++; }
+            else if (h == 2) { pNew(2, tt, ""); count++; wantSub = 0; }
+            else { int wb = bold; bold = 1; pPara(0, tt, strlen(tt), 0); bold = wb; }
+            free(tt); continue;
+        }
+        if ((tn >= 3 && (!strncmp(t, "---", 3) || !strncmp(t, "***", 3))) && strspn(t, "-* ") == tn) continue;
+        if (wantSub && nslides && slides[nslides - 1].kind == 1) {   /* 표지 바로 뒤 글 = 부제 */
+            char *tt = mdCell(t, tn); SB *sb = &slides[nslides - 1].sub; if (sb->n) sbS(sb, "\n"); sbS(sb, tt); free(tt); dirty = 1; continue;
+        }
+        wantSub = 0;
+        if (tn >= 2 && (t[0] == '-' || t[0] == '*' || t[0] == '+') && t[1] == ' ') { pPara(ind >= 2 ? 3 : 1, t + 2, tn - 2, 1); continue; }
+        if (tn >= 4 && !strncmp(t, "\xE2\x80\xA2", 3) && t[3] == ' ') { pPara(ind >= 2 ? 3 : 1, t + 4, tn - 4, 1); continue; }
+        size_t dg = 0; while (dg < tn && t[dg] >= '0' && t[dg] <= '9') dg++;
+        if (dg && dg < 4 && dg + 1 < tn && (t[dg] == '.' || t[dg] == ')') && t[dg + 1] == ' ') { pPara(2, t + dg + 2, tn - dg - 2, 1); continue; }
+        if (t[0] == '>') { size_t s0 = tn > 1 && t[1] == ' ' ? 2 : 1; int wi = italic; italic = 1; pPara(0, t + s0, tn - s0, 1); italic = wi; continue; }
+        pPara(0, t, tn, 1);
+    }
+    PFLUSH_T();
+#undef PFLUSH_T
+}
+
+/* ---- .pptx 묶기 ---- */
+#define PNS "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""
+#define XMLH "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+#define GRP "<p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>"
+#define REL_NS "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+#define RT "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
+static void pPhL(SB *b, int id, const char *name, const char *ph, const char *xfrm, const char *bodyPr, const char *lst, const char *text);
+static void pPh(SB *b, int id, const char *name, const char *ph, const char *xfrm, const char *bodyPr, const char *text) { pPhL(b, id, name, ph, xfrm, bodyPr, NULL, text); }
+static void pPhL(SB *b, int id, const char *name, const char *ph, const char *xfrm, const char *bodyPr, const char *lst, const char *text) {
+    sbF(b, "<p:sp><p:nvSpPr><p:cNvPr id=\"%d\" name=\"%s\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr>", id, name); sbS(b, ph); sbS(b, "</p:nvPr></p:nvSpPr><p:spPr>"); if (xfrm) { sbS(b, xfrm); sbS(b, "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>"); } sbS(b, "</p:spPr>");
+    sbS(b, "<p:txBody>"); sbS(b, bodyPr); sbS(b, lst ? lst : "<a:lstStyle/>"); sbS(b, text); sbS(b, "</p:txBody></p:sp>");   /* 글은 길 수 있음 — sbF (1KB) 를 쓰지 않음 */
+}
+static void xfrmOf(char *o, size_t n, long x, long y, long cx, long cy) { snprintf(o, n, "<a:xfrm><a:off x=\"%ld\" y=\"%ld\"/><a:ext cx=\"%ld\" cy=\"%ld\"/></a:xfrm>", x, y, cx, cy); }
+static void pTheme(SB *b) {
+    const char *mj = docFont[0] ? docFont : "맑은 고딕", *mn = docFont[0] ? docFont : "맑은 고딕";
+    sbS(b, XMLH "<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"OfficeMaster\"><a:themeElements>"
+        "<a:clrScheme name=\"OfficeMaster\"><a:dk1><a:srgbClr val=\"1B1B1B\"/></a:dk1><a:lt1><a:srgbClr val=\"FFFFFF\"/></a:lt1><a:dk2><a:srgbClr val=\"1F3864\"/></a:dk2><a:lt2><a:srgbClr val=\"E7E6E6\"/></a:lt2>"
+        "<a:accent1><a:srgbClr val=\"2F5FB8\"/></a:accent1><a:accent2><a:srgbClr val=\"ED7D31\"/></a:accent2><a:accent3><a:srgbClr val=\"A5A5A5\"/></a:accent3><a:accent4><a:srgbClr val=\"FFC000\"/></a:accent4>"
+        "<a:accent5><a:srgbClr val=\"5B9BD5\"/></a:accent5><a:accent6><a:srgbClr val=\"70AD47\"/></a:accent6><a:hlink><a:srgbClr val=\"0563C1\"/></a:hlink><a:folHlink><a:srgbClr val=\"954F72\"/></a:folHlink></a:clrScheme>"
+        "<a:fontScheme name=\"OfficeMaster\"><a:majorFont><a:latin typeface=\"");
+    sbX(b, docFont[0] ? mj : "Calibri Light", strlen(docFont[0] ? mj : "Calibri Light")); sbS(b, "\"/><a:ea typeface=\""); sbX(b, mj, strlen(mj)); sbS(b, "\"/><a:cs typeface=\"\"/><a:font script=\"Hang\" typeface=\""); sbX(b, mj, strlen(mj));
+    sbS(b, "\"/></a:majorFont><a:minorFont><a:latin typeface=\""); sbX(b, docFont[0] ? mn : "Calibri", strlen(docFont[0] ? mn : "Calibri")); sbS(b, "\"/><a:ea typeface=\""); sbX(b, mn, strlen(mn)); sbS(b, "\"/><a:cs typeface=\"\"/><a:font script=\"Hang\" typeface=\""); sbX(b, mn, strlen(mn));
+    sbS(b, "\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"OfficeMaster\">"
+        "<a:fillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:fillStyleLst>"
+        "<a:lnStyleLst><a:ln w=\"6350\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln><a:ln w=\"12700\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln><a:ln w=\"19050\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln></a:lnStyleLst>"
+        "<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>"
+        "<a:bgFillStyleLst><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:bgFillStyleLst>"
+        "</a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>");
+}
+#define DEFR(sz, extra, clr, mj) "<a:defRPr sz=\"" #sz "\"" extra " kern=\"1200\"><a:solidFill><a:schemeClr val=\"" clr "\"/></a:solidFill><a:latin typeface=\"+" mj "-lt\"/><a:ea typeface=\"+" mj "-ea\"/><a:cs typeface=\"+" mj "-cs\"/></a:defRPr>"
+static void pMaster(SB *b) {
+    int bsz = docHalfpt ? docHalfpt * 50 : 2400;   /* 본문 1 단계 크기 (1/100 pt) */
+    sbS(b, XMLH "<p:sldMaster " PNS "><p:cSld><p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg><p:spTree>" GRP);
+    pPh(b, 2, "Title Placeholder 1", "<p:ph type=\"title\"/>", "<a:xfrm><a:off x=\"609600\" y=\"320040\"/><a:ext cx=\"10972800\" cy=\"1005840\"/></a:xfrm>", "<a:bodyPr vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"b\"><a:normAutofit/></a:bodyPr>", "<a:p><a:r><a:rPr lang=\"ko-KR\" altLang=\"en-US\"/><a:t>제목</a:t></a:r></a:p>");
+    pPh(b, 3, "Text Placeholder 2", "<p:ph type=\"body\" idx=\"1\"/>", "<a:xfrm><a:off x=\"609600\" y=\"1554480\"/><a:ext cx=\"10972800\" cy=\"4754880\"/></a:xfrm>", "<a:bodyPr vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\"><a:normAutofit/></a:bodyPr>", "<a:p><a:r><a:rPr lang=\"ko-KR\" altLang=\"en-US\"/><a:t>내용</a:t></a:r></a:p>");
+    /* 꾸밈: 위 띠 · 제목 밑줄 */
+    sbS(b, "<p:sp><p:nvSpPr><p:cNvPr id=\"4\" name=\"Top Bar\"/><p:cNvSpPr/><p:nvPr userDrawn=\"1\"/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12192000\" cy=\"109728\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:schemeClr val=\"accent1\"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"ko-KR\"/></a:p></p:txBody></p:sp>");
+    sbS(b, "</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>"
+        "<p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/><p:sldLayoutId id=\"2147483650\" r:id=\"rId2\"/></p:sldLayoutIdLst><p:txStyles>"
+        "<p:titleStyle><a:lvl1pPr algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/>" DEFR(3600, " b=\"1\"", "tx2", "mj") "</a:lvl1pPr></p:titleStyle><p:bodyStyle>");
+    sbF(b, "<a:lvl1pPr marL=\"342900\" indent=\"-342900\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buClr><a:schemeClr val=\"accent1\"/></a:buClr><a:buFont typeface=\"Arial\"/><a:buChar char=\"\xE2\x80\xA2\"/><a:defRPr sz=\"%d\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr>", bsz);
+    sbF(b, "<a:lvl2pPr marL=\"800100\" indent=\"-342900\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"100000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"500\"/></a:spcBef><a:buClr><a:schemeClr val=\"accent1\"/></a:buClr><a:buFont typeface=\"Arial\"/><a:buChar char=\"\xE2\x80\x93\"/><a:defRPr sz=\"%d\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"75000\"/><a:lumOff val=\"25000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl2pPr>", bsz * 5 / 6);
+    sbS(b, "</p:bodyStyle><p:otherStyle><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\">" DEFR(1800, "", "tx1", "mn") "</a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>");
+}
+static void pLayout(SB *b, int which) {
+    if (which == 1) {
+        sbS(b, XMLH "<p:sldLayout " PNS " type=\"obj\" preserve=\"1\"><p:cSld name=\"Title and Content\"><p:spTree>" GRP);
+        pPh(b, 2, "Title 1", "<p:ph type=\"title\"/>", NULL, "<a:bodyPr/>", "<a:p><a:endParaRPr lang=\"ko-KR\"/></a:p>");
+        pPh(b, 3, "Content Placeholder 2", "<p:ph idx=\"1\"/>", NULL, "<a:bodyPr/>", "<a:p><a:endParaRPr lang=\"ko-KR\"/></a:p>");
+    } else {
+        sbS(b, XMLH "<p:sldLayout " PNS " type=\"title\" preserve=\"1\"><p:cSld name=\"Title Slide\"><p:spTree>" GRP);
+        pPhL(b, 2, "Title 1", "<p:ph type=\"ctrTitle\"/>", "<a:xfrm><a:off x=\"914400\" y=\"2011680\"/><a:ext cx=\"10363200\" cy=\"1554480\"/></a:xfrm>", "<a:bodyPr anchor=\"b\"><a:normAutofit/></a:bodyPr>",
+            "<a:lstStyle><a:lvl1pPr algn=\"ctr\"><a:defRPr sz=\"4400\"/></a:lvl1pPr></a:lstStyle>", "<a:p><a:endParaRPr lang=\"ko-KR\"/></a:p>");
+        pPhL(b, 3, "Subtitle 2", "<p:ph type=\"subTitle\" idx=\"1\"/>", "<a:xfrm><a:off x=\"1828800\" y=\"3749040\"/><a:ext cx=\"8534400\" cy=\"1463040\"/></a:xfrm>", "<a:bodyPr><a:normAutofit/></a:bodyPr>",
+            "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"2000\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>", "<a:p><a:endParaRPr lang=\"ko-KR\"/></a:p>");
+    }
+    sbS(b, "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>");
+}
+static void pSlideXml(SB *b, Slide *s) {
+    sbS(b, XMLH "<p:sld " PNS "><p:cSld><p:spTree>" GRP);
+    SB tp = {0}; sbS(&tp, "<a:p>"); if (s->title.n) pRun(&tp, s->title.p, s->title.n, 0, 0); sbS(&tp, "<a:endParaRPr lang=\"ko-KR\" altLang=\"en-US\" dirty=\"0\"/></a:p>");
+    if (s->kind == 1) {
+        pPh(b, 2, "Title 1", "<p:ph type=\"ctrTitle\"/>", NULL, "<a:bodyPr><a:normAutofit/></a:bodyPr>", tp.p);
+        if (s->sub.n) { SB sp = {0}; sbS(&sp, "<a:p>"); pRun(&sp, s->sub.p, s->sub.n, 0, 0); sbS(&sp, "<a:endParaRPr lang=\"ko-KR\" altLang=\"en-US\" dirty=\"0\"/></a:p>"); pPh(b, 3, "Subtitle 2", "<p:ph type=\"subTitle\" idx=\"1\"/>", NULL, "<a:bodyPr><a:normAutofit/></a:bodyPr>", sp.p); sbFree(&sp); }
+    } else {
+        pPh(b, 2, "Title 1", "<p:ph type=\"title\"/>", NULL, "<a:bodyPr><a:normAutofit/></a:bodyPr>", tp.p);
+        long top = 1554480, bottom = 6309360, bodyH = bottom - top;
+        if (s->npara && s->tbl.n) { bodyH = (long)s->npara * 480000; if (bodyH > 2286000) bodyH = 2286000; }
+        if (s->npara) {
+            char xf[200]; xfrmOf(xf, sizeof xf, 609600, top, 10972800, bodyH);
+            pPh(b, 3, "Content Placeholder 2", "<p:ph idx=\"1\"/>", s->tbl.n ? xf : NULL, "<a:bodyPr><a:normAutofit/></a:bodyPr>", s->paras.p);
+        }
+        if (s->tbl.n) {
+            long ty = s->npara ? top + bodyH + 137160 : top, avail = bottom - ty, rh = s->trows ? avail / s->trows : 370840;
+            if (rh > 411480) rh = 411480;
+            if (rh < 228600) rh = 228600;
+            char hs[24]; snprintf(hs, sizeof hs, "%ld", rh);
+            sbF(b, "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"4\" name=\"Table 3\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>"
+                   "<p:xfrm><a:off x=\"609600\" y=\"%ld\"/><a:ext cx=\"%d\" cy=\"%ld\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">", ty, (10972800 / (s->tcols ? s->tcols : 1)) * (s->tcols ? s->tcols : 1), rh * s->trows);
+            /* 줄 높이 자리 @ROWH@ 를 채움 */
+            const char *q = s->tbl.p, *m;
+            while ((m = strstr(q, "@ROWH@"))) { sbPut(b, q, (size_t)(m - q)); sbS(b, hs); q = m + 6; }
+            sbS(b, q);
+            sbS(b, "</a:graphicData></a:graphic></p:graphicFrame>");
+        }
+    }
+    sbFree(&tp);
+    sbS(b, "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+}
+static void buildPptx(void) {
+    int ne = 16 + 2 * nslides;   /* 고정 16 개 + 슬라이드마다 2 개 */
+    Ent *E = (Ent *)calloc((size_t)ne, sizeof(Ent));
+    static char (*names)[48]; static int nnames;
+    if (nnames < 2 * nslides) { free(names); nnames = 2 * nslides + 16; names = (char (*)[48])malloc(sizeof(*names) * (size_t)nnames); }
+    int k = 0;
+    SB *ct = &E[k].data; E[k++].name = "[Content_Types].xml";
+    sbS(ct, XMLH "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>"
+        "<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>"
+        "<Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/>"
+        "<Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>"
+        "<Override PartName=\"/ppt/slideLayouts/slideLayout2.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/>"
+        "<Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>"
+        "<Override PartName=\"/ppt/presProps.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presProps+xml\"/>"
+        "<Override PartName=\"/ppt/viewProps.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.viewProps+xml\"/>"
+        "<Override PartName=\"/ppt/tableStyles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml\"/>"
+        "<Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>"
+        "<Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>");
+    for (int i = 0; i < nslides; i++) sbF(ct, "<Override PartName=\"/ppt/slides/slide%d.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>", i + 1);
+    sbS(ct, "</Types>");
+    SB *r = &E[k].data; E[k++].name = "_rels/.rels";
+    sbS(r, XMLH REL_NS "<Relationship Id=\"rId1\" Type=\"" RT "officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"" RT "extended-properties\" Target=\"docProps/app.xml\"/></Relationships>");
+    coreXml(&E[k].data); E[k++].name = "docProps/core.xml";
+    sbF(&E[k].data, XMLH "<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>JawBreaker OfficeMaster</Application><Slides>%d</Slides></Properties>", nslides); E[k++].name = "docProps/app.xml";
+    SB *pr = &E[k].data; E[k++].name = "ppt/presentation.xml";
+    sbS(pr, XMLH "<p:presentation " PNS " saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst>");
+    if (nslides) { sbS(pr, "<p:sldIdLst>"); for (int i = 0; i < nslides; i++) sbF(pr, "<p:sldId id=\"%d\" r:id=\"rId%d\"/>", 256 + i, 10 + i); sbS(pr, "</p:sldIdLst>"); }
+    sbS(pr, "<p:sldSz cx=\"12192000\" cy=\"6858000\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle></p:presentation>");
+    SB *prr = &E[k].data; E[k++].name = "ppt/_rels/presentation.xml.rels";
+    sbS(prr, XMLH REL_NS "<Relationship Id=\"rId1\" Type=\"" RT "slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/><Relationship Id=\"rId2\" Type=\"" RT "presProps\" Target=\"presProps.xml\"/><Relationship Id=\"rId3\" Type=\"" RT "viewProps\" Target=\"viewProps.xml\"/><Relationship Id=\"rId4\" Type=\"" RT "theme\" Target=\"theme/theme1.xml\"/><Relationship Id=\"rId5\" Type=\"" RT "tableStyles\" Target=\"tableStyles.xml\"/>");
+    for (int i = 0; i < nslides; i++) sbF(prr, "<Relationship Id=\"rId%d\" Type=\"" RT "slide\" Target=\"slides/slide%d.xml\"/>", 10 + i, i + 1);
+    sbS(prr, "</Relationships>");
+    sbS(&E[k].data, XMLH "<p:presentationPr " PNS "/>"); E[k++].name = "ppt/presProps.xml";
+    sbS(&E[k].data, XMLH "<p:viewPr " PNS "><p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:gridSpacing cx=\"72008\" cy=\"72008\"/></p:viewPr>"); E[k++].name = "ppt/viewProps.xml";
+    sbS(&E[k].data, XMLH "<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}\"/>"); E[k++].name = "ppt/tableStyles.xml";
+    pTheme(&E[k].data); E[k++].name = "ppt/theme/theme1.xml";
+    pMaster(&E[k].data); E[k++].name = "ppt/slideMasters/slideMaster1.xml";
+    sbS(&E[k].data, XMLH REL_NS "<Relationship Id=\"rId1\" Type=\"" RT "slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/><Relationship Id=\"rId2\" Type=\"" RT "slideLayout\" Target=\"../slideLayouts/slideLayout2.xml\"/><Relationship Id=\"rId3\" Type=\"" RT "theme\" Target=\"../theme/theme1.xml\"/></Relationships>"); E[k++].name = "ppt/slideMasters/_rels/slideMaster1.xml.rels";
+    for (int l = 1; l <= 2; l++) {
+        pLayout(&E[k].data, l); E[k++].name = l == 1 ? "ppt/slideLayouts/slideLayout1.xml" : "ppt/slideLayouts/slideLayout2.xml";
+        sbS(&E[k].data, XMLH REL_NS "<Relationship Id=\"rId1\" Type=\"" RT "slideMaster\" Target=\"../slideMasters/slideMaster1.xml\"/></Relationships>"); E[k++].name = l == 1 ? "ppt/slideLayouts/_rels/slideLayout1.xml.rels" : "ppt/slideLayouts/_rels/slideLayout2.xml.rels";
+    }
+    for (int i = 0; i < nslides; i++) {
+        snprintf(names[2 * i], 48, "ppt/slides/slide%d.xml", i + 1); pSlideXml(&E[k].data, &slides[i]); E[k++].name = names[2 * i];
+        snprintf(names[2 * i + 1], 48, "ppt/slides/_rels/slide%d.xml.rels", i + 1);
+        sbF(&E[k].data, XMLH REL_NS "<Relationship Id=\"rId1\" Type=\"" RT "slideLayout\" Target=\"../slideLayouts/slideLayout%d.xml\"/></Relationships>", slides[i].kind == 1 ? 2 : 1); E[k++].name = names[2 * i + 1];
+    }
+    zipUp(E, k);
+    free(E);
+}
+
+/* ---- 명령 ---- */
+JDH_COMMAND(setPptx, const char *path, const char *name) { if (openFile("setPptx", path, name, ".pptx")) mode = 3; }
+JDH_COMMAND(addTitleSlide, const char *t, const char *sub) { if (!need("addTitleSlide", 3)) return; if (pNew(1, t, sub)) count++; }
+JDH_COMMAND(addSlide, const char *t) { if (!need("addSlide", 3)) return; if (pNew(2, t, "")) count++; }
+JDH_COMMAND(addSubBullet, const char *t) { if (!need("addSubBullet", 3)) return; pPara(3, t, strlen(t), 0); }
+
 static void build(void) {
     if (!dirty && zip) return;
-    if (mode == 2) buildXlsx(); else buildDocx();
+    if (mode == 2) buildXlsx(); else if (mode == 3) buildPptx(); else buildDocx();
 }
 
 JDH_COMMAND(writeTo, void *p, int n) {
@@ -778,4 +1080,5 @@ JDH_COMMAND(save, void) {
 JDH_VALUE(const char *, file) { return file; }
 JDH_VALUE(int, size) { if (!opened) return 0; build(); return zipn; }
 JDH_VALUE(int, count) { return count; }
+JDH_VALUE(int, slides) { return opened && mode == 3 ? nslides : 0; }
 JDH_VALUE(int, row) { return opened && mode == 2 && nsheets ? sheets[cur].maxRow + 1 : 0; }

@@ -3,8 +3,8 @@ Use DisPlayer call dis;
 Use Canvas call can;
 Use OfficeMaster call ofm;
 
-// 상반기 실적을 화면에 표로 보여 주고, 단추를 누르면 워드 (.docx) · 엑셀 (.xlsx) 보고서로 저장
-//   워드로 저장 · 엑셀로 저장   → 프로젝트의 reports/ 폴더 (ofm.save — jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data)
+// 상반기 실적을 화면에 표로 보여 주고, 단추를 누르면 워드 (.docx) · 엑셀 (.xlsx) 보고서 · 파워포인트 (.pptx) 발표 자료로 저장
+//   워드로 저장 · 엑셀로 저장 · 파워포인트로 저장   → 프로젝트의 reports/ 폴더 (ofm.save — jdh run 은 build/jdh/run/<이름>_data · EXE 는 <EXE 이름>_data)
 //   다른 곳에 저장 …            → 저장 창으로 PC 아무 곳에 (ofm.writeTo + jaw.saveExFile)
 
 var list call month = ["1월", "2월", "3월", "4월", "5월", "6월"];
@@ -19,7 +19,7 @@ run {
     dis.setDisplay(); dis.setupObject();
     dis.setDisplayColor("#1b1e24");
     dis.setText([0, 318], "OfficeMaster — 보고서 만들기", "title", 34, 0, "#ffffff");
-    dis.setText([0, 282], "제목을 적고 단추를 누르면 워드 · 엑셀 파일로 저장합니다 (단위: 만 원)", "sub", 16, 0, "#8a93a3");
+    dis.setText([0, 282], "제목을 적고 단추를 누르면 워드 · 엑셀 · 파워포인트 파일로 저장합니다 (단위: 만 원)", "sub", 16, 0, "#8a93a3");
 
     // ── 자료: 이익 · 가장 매출이 높은 달 · 합계 ──
     int i = 1;
@@ -49,8 +49,9 @@ run {
     button([330, 80], "btnXls", "엑셀로 저장", "#2e8b57");
     button([330, -10], "btnDocEx", "워드 · 다른 곳에 저장 …", "#3a4f78");
     button([330, -80], "btnXlsEx", "엑셀 · 다른 곳에 저장 …", "#2f5d47");
-    dis.setText([330, -170], "", "status", 15, 0, "#f2b84b");
-    dis.setText([330, -200], "", "status2", 13, 0, "#8a93a3");
+    button([330, -170], "btnPpt", "파워포인트로 저장", "#c55a11");
+    dis.setText([330, -240], "", "status", 15, 0, "#f2b84b");
+    dis.setText([330, -270], "", "status2", 13, 0, "#8a93a3");
 
     loop {
         if [can.obj.btnDoc.IsButtonClicked]{
@@ -62,6 +63,11 @@ run {
             makeXlsx();
             ofm.save();
             status("저장했습니다: " + ofm.file, ofm.size + " 바이트 · 칸 " + ofm.count + "개 · 시트 2개");
+        }
+        if [can.obj.btnPpt.IsButtonClicked]{
+            makePptx();
+            ofm.save();
+            status("저장했습니다: " + baseName(ofm.file), ofm.size + " 바이트 · 슬라이드 " + ofm.slides + "장");
         }
         if [can.obj.btnDocEx.IsButtonClicked]{
             makeDocx();
@@ -181,6 +187,42 @@ func makeXlsx(){
         i += 1;
     }
     ofm.setWidth("A:C", 12);
+}
+
+// ── 파워포인트: 표지 · 요약 · 실적 표 · 부서별 비용 · 할 일 ──
+func makePptx(){
+    ofm.setPptx("reports", "report");
+    ofm.addTitleSlide(titleText(), "단위: 만 원 · JawBreaker OfficeMaster");
+
+    ofm.addSlide("요약");
+    ofm.addBullet("상반기 매출 " + sales + " · 비용 " + cost);
+    ofm.setBold(1); ofm.setColor("#2f5fb8");
+    ofm.addBullet("이익 " + (sales - cost) + " · 이익률 " + round((sales - cost) / sales * 1000) / 10 + " 퍼센트");
+    ofm.resetStyle();
+    ofm.addBullet("매출이 가장 높은 달: " + month[best]);
+    ofm.addSubBullet(month[best] + " 매출 " + m[best, 1] + " · 이익 " + m[best, 3]);
+
+    ofm.addSlide("달별 실적");
+    var compound call rows = [["월", "매출", "비용", "이익"]];
+    int i = 1;
+    loop [i <= 6]{
+        var compound call row = [];
+        row.add(month[i]); row.add(m[i, 1]); row.add(m[i, 2]); row.add(m[i, 3]);
+        rows.add(row);
+        i += 1;
+    }
+    rows.add(["합계", sales, cost, sales - cost]);
+    ofm.addTable(rows, 1);
+
+    // 마크다운으로도 슬라이드를 만들 수 있음 (## = 새 슬라이드 · - = 점 · 두 칸 들여 쓰면 둘째 단계)
+    var string call md = "## 부서별 비용 비중\n";
+    i = 1;
+    loop [i <= 4]{
+        md = md + "- **" + dept[i] + "** " + share[i] + " 퍼센트\n  - 약 " + round(cost * share[i] / 100) + " 만 원\n";
+        i += 1;
+    }
+    md = md + "## 다음 할 일\n1. 3월 매출이 줄어든 까닭 살펴보기\n2. 하반기 비용 계획 세우기\n3. **7월 첫 주까지 보고**\n";
+    ofm.addMarkdown(md);
 }
 
 // 저장 창으로 PC 아무 곳에 (취소하면 그대로)

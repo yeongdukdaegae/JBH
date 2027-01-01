@@ -7,11 +7,12 @@ Use OfficeMaster call ofm;
 // 사업계획서 자동 작성 — 회사 정보를 적으면 Claude 가 장 (章) 마다 초안을 쓰고, 명조체 워드 문서 (.docx) 로 저장
 //   ① 왼쪽 칸에 회사 · 아이템 · 고객 · 차별점 · 목표를 적음 (API 키는 칸에 적거나 환경 변수 ANTHROPIC_API_KEY)
 //   ② [사업계획서 쓰기] → 8 장을 차례로 Claude 에게 부탁 (앞에서 쓴 장을 같이 보내 내용 · 숫자가 이어지게) → 마지막에 요약
-//   ③ 다 쓰면 reports/사업계획서.docx — 글꼴은 바탕 또는 나눔명조 (명조체) · Claude 의 마크다운을 ofm.addMarkdown 으로 제목 · 목록 · 표로 바꿈
+//   ③ 다 쓰면 reports/사업계획서.docx + 발표 자료 reports/사업계획서-발표.pptx (Claude 가 슬라이드 개요를 마크다운으로 → ofm.addMarkdown)
+//      워드 — 글꼴은 바탕 또는 나눔명조 (명조체) · Claude 의 마크다운을 ofm.addMarkdown 으로 제목 · 목록 · 표로 바꿈
 //   · 초안입니다: 시장 규모 같은 숫자는 Claude 가 (가정) · (추정) 으로 표시하게 했습니다 — 내기 전에 사람이 확인하세요
 //   · 장마다 요청 한 번 (claude-opus-5-6 · effort medium) — API 사용료가 듭니다
 
-var list call secName = ["사업 개요", "시장 분석", "제품 및 서비스", "사업 모델", "마케팅 및 영업 전략", "운영 및 조직 계획", "재무 계획", "위험 요인과 대응 방안", "요약"];
+var list call secName = ["사업 개요", "시장 분석", "제품 및 서비스", "사업 모델", "마케팅 및 영업 전략", "운영 및 조직 계획", "재무 계획", "위험 요인과 대응 방안", "요약", "발표 자료"];
 var list call secGuide = [
     "회사 소개, 추진 배경과 해결하려는 문제, 사업 목표와 비전",
     "목표 시장의 정의와 규모 (가정 · 추정 표시), 고객 세분화와 핵심 고객의 문제, 경쟁 현황과 우리의 위치 (경쟁사 비교 표 1개)",
@@ -21,9 +22,10 @@ var list call secGuide = [
     "조직 구성과 핵심 인력 계획, 단계별 채용 계획 (표 1개), 운영 프로세스와 일정",
     "3 년 추정 손익 (매출 · 비용 · 영업이익 표 1개 · 단위 백만 원), 필요한 자금과 쓰임새 (표 1개), 손익분기 시점 — 모든 숫자에 (가정) 표시",
     "시장 · 기술 · 운영 · 재무 위험을 각각 적고 대응 방안을 표 1개로 정리",
-    "앞의 8 장 전체를 바탕으로 사업계획서 맨 앞에 둘 요약 — 문제 · 해결책 · 시장 · 사업 모델 · 핵심 숫자 · 필요한 자금을 짧게"
+    "앞의 8 장 전체를 바탕으로 사업계획서 맨 앞에 둘 요약 — 문제 · 해결책 · 시장 · 사업 모델 · 핵심 숫자 · 필요한 자금을 짧게",
+    "투자자 · 심사위원 앞에서 발표할 슬라이드 10 ~ 12 장"
 ];
-var list call secText = ["", "", "", "", "", "", "", "", ""];
+var list call secText = ["", "", "", "", "", "", "", "", "", ""];
 var list call fonts = ["바탕", "나눔명조"];
 int fontI = 1;
 int sec = 0;            // 지금 쓰는 장 (0 = 쉬는 중)
@@ -33,12 +35,13 @@ int totalIn = 0;
 int totalOut = 0;
 float started = 0;
 var string call brief = "";
+var string call docFile = "";
 
 run {
     dis.setDisplay(); dis.setupObject();
     dis.setDisplayColor("#15181d");
     dis.setText([-330, 330], "사업계획서 자동 작성", "title", 28, 0, "#ffffff");
-    dis.setText([-330, 298], "회사 정보를 적으면 Claude 가 장마다 초안을 쓰고 명조체 워드 문서로 저장합니다", "sub", 14, 0, "#8a93a3");
+    dis.setText([-330, 298], "회사 정보를 적으면 Claude 가 장마다 초안을 쓰고 명조체 워드 문서 · 파워포인트 발표 자료로 저장합니다", "sub", 14, 0, "#8a93a3");
 
     // ── 입력칸 ──
     field(220, "company", "회사 이름", "예: 별빛테크 (가상)");
@@ -63,18 +66,19 @@ run {
     // ── 오른쪽: 장 목록 · 미리 보기 ──
     dis.setText([300, 250], "진행", "progL", 18, 0, "#d7dbe3");
     int i = 1;
-    loop [i <= 9]{
-        float y = 215 - (i - 1) * 30;
+    loop [i <= 10]{
+        float y = 218 - (i - 1) * 28;
         dis.setObject([110, y], "dot" + i, [12, 12], "#3a404b");
         var string call label = "" + i + ". " + secName[i];
         if [i == 9]{ label = "요약 (마지막에 써서 맨 앞에)"; }
+        if [i == 10]{ label = "발표 자료 (파워포인트)"; }
         dis.setText([250, y], label, "secT" + i, 15, 0, "#aab2bf");
         dis.setText([520, y], "", "secS" + i, 13, 0, "#6f7785");
         i += 1;
     }
-    dis.setObject([330, -150], "pvBox", [560, 190], "#1e232b");
-    dis.setText([330, -70], "", "pvTitle", 14, 0, "#8fb4ff");
-    dis.setText([330, -155], "", "pv", 13, 0, "#c3c9d4");
+    dis.setObject([330, -180], "pvBox", [560, 170], "#1e232b");
+    dis.setText([330, -112], "", "pvTitle", 14, 0, "#8fb4ff");
+    dis.setText([330, -188], "", "pv", 13, 0, "#c3c9d4");
     dis.setText([0, -335], "", "status", 14, 0, "#f2b84b");
 
     loop {
@@ -120,9 +124,9 @@ func begin(){
     cl.setModel("claude-opus-5-6");
     cl.setEffort("medium");
     cl.setMaxTokens(16000);
-    cl.setSystem("당신은 한국의 창업 · 중소기업 지원사업과 투자 심사를 오래 해 온 사업계획서 작성 전문가입니다. 사용자가 준 회사 정보로 사업계획서의 한 장 (章) 을 씁니다.\n\n쓰는 법:\n- 한국 사업계획서에서 흔한 개조식 문체 (~함, ~임, ~예정) 로 간결하고 구체적으로 씁니다.\n- 그 장의 본문만 씁니다. 장 제목은 쓰지 않습니다 (프로그램이 붙임). 소제목은 '## ' 로 시작합니다.\n- 서식은 ## 소제목, - 점 목록, 1. 번호 목록, **굵게**, 마크다운 표 (| 칸 | 칸 |) 만 씁니다. 다른 마크다운 · 이모지 · 인사말 · 맺음말은 쓰지 않습니다.\n- 분량은 A4 한 쪽 안팎 (한글 900 ~ 1,400 자) 입니다.\n- 시장 규모 · 성장률 · 점유율 같은 숫자는 출처를 확인할 수 없으므로 숫자 뒤에 (가정) 또는 (추정) 을 붙이고, 실제 기관 · 보고서의 통계를 인용한 것처럼 쓰지 않습니다.\n- 앞에서 쓴 장이 주어지면 그 내용 · 숫자 · 용어와 어긋나지 않게 이어서 씁니다.");
+    cl.setSystem("당신은 한국의 창업 · 중소기업 지원사업과 투자 심사를 오래 해 온 사업계획서 작성 전문가입니다. 사용자가 준 회사 정보로 사업계획서의 한 장 (章) 을 씁니다.\n\n쓰는 법:\n- 한국 사업계획서에서 흔한 개조식 문체 (~함, ~임, ~예정) 로 간결하고 구체적으로 씁니다.\n- 그 장의 본문만 씁니다. 장 제목은 쓰지 않습니다 (프로그램이 붙임). 소제목은 '## ' 로 시작합니다.\n- 서식은 ## 소제목, - 점 목록, 1. 번호 목록, **굵게**, 마크다운 표 (| 칸 | 칸 |) 만 씁니다. 다른 마크다운 · 이모지 · 인사말 · 맺음말은 쓰지 않습니다.\n- 분량은 A4 한 쪽 안팎 (한글 900 ~ 1,400 자) 입니다.\n- 시장 규모 · 성장률 · 점유율 같은 숫자는 출처를 확인할 수 없으므로 숫자 뒤에 (가정) 또는 (추정) 을 붙이고, 실제 기관 · 보고서의 통계를 인용한 것처럼 쓰지 않습니다.\n- 앞에서 쓴 장이 주어지면 그 내용 · 숫자 · 용어와 어긋나지 않게 이어서 씁니다.\n- 발표 자료를 부탁받으면 위의 분량 · 제목 규칙 대신 그 요청의 형식을 따릅니다.");
     int i = 1;
-    loop [i <= 9]{
+    loop [i <= 10]{
         secText[i] = "";
         dis.setObjColor("dot" + i, "#3a404b");
         dis.setTxtContent("secS" + i, "");
@@ -153,14 +157,18 @@ func ask(int k){
     var string call p = "[회사 정보]\n" + brief + "\n\n";
     int i = 1;
     var string call before = "";
-    loop [i < k && i <= 8]{
+    loop [i < k && i <= 9]{
         before = before + "### " + i + ". " + secName[i] + "\n" + secText[i] + "\n\n";
         i += 1;
     }
     if [before != ""]{ p = p + "[앞에서 쓴 장]\n" + before; }
+    if [k == 10]{
+        p = p + "위 사업계획서로 「발표 자료」 를 만드세요 — " + secGuide[k] + ".\n형식 (이대로만):\n# 회사 이름 — 한 줄 소개\n(다음 줄에 부제 한 줄)\n## 슬라이드 제목\n- 요점 (한 줄 30 자 안팎 · 명사형)\n  - 필요하면 세부 (두 칸 들여 씀)\n슬라이드마다 요점 3 ~ 5 개 · 핵심 숫자는 마크다운 표 (| 칸 |) 로 1 ~ 2 장 · 마지막 슬라이드는 '## 요청 사항' (필요한 자금 · 협력).";
+    }
     if [k == 9]{
         p = p + "위 사업계획서의 「요약」 을 쓰세요.\n다룰 것: " + secGuide[k] + "\n분량은 한글 600 ~ 900 자로 합니다.";
-    } else {
+    }
+    if [k < 9]{
         p = p + "사업계획서의 「" + k + ". " + secName[k] + "」 장을 쓰세요.\n다룰 것: " + secGuide[k];
     }
     cl.ask(p);
@@ -193,10 +201,10 @@ func step(){
         dis.setTxtContent("secS" + sec, "" + floor(jaw.nowTime - started) + "초 · 완료");
         obj.pvTitle.Text = secName[sec] + " (미리 보기)";
         obj.pv.Text = preview(cl.text);
-        if [sec < 9]{
-            ask(sec + 1);
-        } else {
-            saveDoc();
+        if [sec < 9]{ ask(sec + 1); }
+        else {
+            if [sec == 9]{ saveDoc(); ask(10); }
+            else { savePptx(); }
         }
     }
 }
@@ -247,9 +255,23 @@ func saveDoc(){
         i += 1;
     }
     ofm.save();
+    docFile = ofm.file;
+}
+
+// ── 파워포인트: Claude 가 쓴 슬라이드 개요 (마크다운) 를 그대로 ──
+func savePptx(){
+    ofm.setPptx("reports", "사업계획서-발표");
+    ofm.setDocFont(fonts[fontI]);
+    ofm.addMarkdown(secText[10]);
+    ofm.addSlide("참고");
+    ofm.setColor("#666666");
+    ofm.addText("이 자료는 Claude (" + cl.model + ") 가 쓴 초안입니다.");
+    ofm.addText("(가정) · (추정) 표시 숫자는 확인 후 고쳐 쓰세요.");
+    ofm.resetStyle();
+    ofm.save();
     busy = 0;
     sec = 0;
     obj.goT.Text = "다시 쓰기";
     dis.setObjColor("go", "#2f5fb8");
-    obj.status.Text = "저장했습니다: " + ofm.file + " · 토큰 입력 " + totalIn + " · 출력 " + totalOut;
+    obj.status.Text = "저장했습니다: " + docFile + " · " + ofm.file + " (" + ofm.slides + "장) · 토큰 입력 " + totalIn + " · 출력 " + totalOut;
 }
