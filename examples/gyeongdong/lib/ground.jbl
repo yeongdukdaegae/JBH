@@ -76,6 +76,10 @@ func trees(){
     tra.addScatter("land", "pine2", "models/t_pine2.glb", 0, 63);
     tra.setScatterRule("land", "pine2", [24, 720], [13, 50], [1.1, 1.8]);
     tra.addScatter("land", "pine2", "models/t_pine2.glb", 800, 63);
+    tra.addScatter("land", "under", "models/t_bush.glb", 0, 71);          // 나무 밑의 덤불
+    tra.setScatterRule("land", "under", [20, 720], [9, 48], [0.8, 2.0]);
+    tra.addScatter("land", "under", "models/t_bush.glb", 900, 71);
+    tra.setScatterCollider("land", "under", 0);
     tra.setScatterCollider("land", "oak2", 0);
     tra.setScatterCollider("land", "pine2", 0);
     tra.setScatterCollider("land", "oak", 0);
