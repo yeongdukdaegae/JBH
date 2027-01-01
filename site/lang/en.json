@@ -89,6 +89,72 @@
       ]
     },
 
+    "plugins": {
+
+      "kicker": "Official plugins",
+
+      "title": "Edit the game you are looking at.",
+
+      "text_html": "These three come with the installer. Turn them on in Settings under <b>Important</b>. Parts marked <em>Experimental</em> also need the experimental features switch there.",
+
+      "more": "More in the manual",
+
+      "emulator": {
+
+        "title": "Run the game beside your code.",
+
+        "points_html": [
+
+          "Pause it, or play it at 0.25× to 8× speed.",
+
+          "Save up to 9 points in a run and jump back to any of them.",
+
+          "Record what you press as a macro and play it again.",
+
+          "Click an object in the paused game, move it, and press <b>Apply to code</b>. The line in your file changes. <em>Experimental</em>"
+
+        ]
+
+      },
+
+      "modellist": {
+
+        "title": "Build 3D models without running anything.",
+
+        "points_html": [
+
+          "Paste code and it becomes a model. Copy the model and it is code again.",
+
+          "Cubes, stairs, arches, lathes and metaballs, with <b>G</b>, <b>R</b> and <b>S</b> to move, rotate and scale.",
+
+          "Drop an image on a face to texture it.",
+
+          "Set keyframes and bones on a timeline."
+
+        ]
+
+      },
+
+      "layercake": {
+
+        "title": "The same for 2D.",
+
+        "points_html": [
+
+          "Lay out rectangles, circles and polygons on a grid, or paste <code>DisPlayer</code> code.",
+
+          "Move things in front or behind with the layer buttons.",
+
+          "Give shapes a collider right there.",
+
+          "Open the screen UI of a paused game from the Emulator and edit it on its own. <em>Experimental</em>"
+
+        ]
+
+      }
+
+    },
+
     "libraries": {
       "kicker": "Built in",
       "title": "Layers of flavor.",
@@ -111,6 +177,7 @@
         "Canvas": "Input, GUI",
         "Magellan": "Importing Files",
         "soundMaster": "Sound",
+        "mozzarella": "Instruments",
         "Zerver": "Networking with Others",
         "Store": "Storage",
         "Locmitt": "Local Networks",
