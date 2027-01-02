@@ -54,7 +54,7 @@ func sky(){
 float ev = 0;                         // 지금 노출 (지하)
 func bright(float m){                 // 지하역 안은 환하게 · 터널로 나가면 90 m 에 걸쳐 서서히 어둡게
     float d = min(abs(ln.sq(ln.at_) * 10 - m), abs(ln.sq(ln.next) * 10 - m));
-    float e = 1.28 + 0.77 * max(0, min(1, (200 - d) / 90));
+    float e = 1.28 + 0.6 * max(0, min(1, (200 - d) / 90));
     if [under != 1]{ ev = 0; returnVal(); }
     e = floor(e * 25 + 0.5) / 25;
     if [e != ev]{ ev = e; opx.setExposure(e); }
@@ -154,8 +154,8 @@ func plat(){                          // 역의 천장 등: 열차 둘레 40 m �
     loop [i <= 2]{
         o = 3.1;
         if [ln.left(k / 8) == 1]{ o = -3.1; }
-        opx.setLight([ln.x - cos(ln.yaw) * o + sin(ln.yaw) * i * 9, ln.y + 4.1, ln.z + sin(ln.yaw) * o + cos(ln.yaw) * i * 9], 0.75, "#fff8ea");
-        opx.setLight([ln.x + cos(ln.yaw) * o * 1.35 + sin(ln.yaw) * i * 11, ln.y + 2.6, ln.z - sin(ln.yaw) * o * 1.35 + cos(ln.yaw) * i * 11], 0.55, "#f2f1ea");      // 선로 쪽: 벽에 되비친 빛 (빛이 되비치지 않아 반대쪽 옆면이 새까매지므로)
+        opx.setLight([ln.x - cos(ln.yaw) * o + sin(ln.yaw) * i * 9, ln.y + 4.1, ln.z + sin(ln.yaw) * o + cos(ln.yaw) * i * 9], 0.34, "#fff8ea");
+        opx.setLight([ln.x + cos(ln.yaw) * o * 1.35 + sin(ln.yaw) * i * 11, ln.y + 2.6, ln.z - sin(ln.yaw) * o * 1.35 + cos(ln.yaw) * i * 11], 0.3, "#f2f1ea");      // 선로 쪽: 벽에 되비친 빛 (빛이 되비치지 않아 반대쪽 옆면이 새까매지므로)
         if [ln.ex == 1] and [ln.ST[k - 4] == "C" or ln.ST[k - 4] == "E" or ln.ST[k - 4] == "Q" or ln.ST[k - 4] == "G"]{      // 가운데 특급 승강장 위: 건너편 KTX · ITX 의 옆면을 비춤
             opx.setLight([ln.x + cos(ln.yaw) * o * 3.6 + sin(ln.yaw) * i * 13, ln.y + 4.1, ln.z - sin(ln.yaw) * o * 3.6 + cos(ln.yaw) * i * 13], 0.8, "#fff8ea");
         }
@@ -186,8 +186,8 @@ func waiting(float dt){               // 승강장에 선 눈높이 (바닥에�
     f = 3.1;
     if [su < 0]{ f = -3.1; }
     loop [i <= 2]{                    // 천장 등 · 벽에 되비친 빛
-        opx.setLight([x - c * f + a * i * 9, sy + 4.1, z + a * f + c * i * 9], 0.75, "#fff8ea");
-        opx.setLight([x + c * f * 1.35 + a * i * 11, sy + 2.6, z - a * f * 1.35 + c * i * 11], 0.55, "#f2f1ea");
+        opx.setLight([x - c * f + a * i * 9, sy + 4.1, z + a * f + c * i * 9], 0.62, "#fff8ea");
+        opx.setLight([x + c * f * 1.35 + a * i * 11, sy + 2.6, z - a * f * 1.35 + c * i * 11], 0.5, "#f2f1ea");
         i += 1;
     }
 }
