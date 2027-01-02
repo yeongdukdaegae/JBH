@@ -1,0 +1,25 @@
+Lib id way;
+Use obJector call oje;
+Use line call ln;
+
+// 환승 통로 ("갈아타는 곳") — 서 있는 역 · 다가가는 역에만 놓음 (models/tp_역.glb = tools/12_way.py)
+int on_ = 0;                          // 통로를 놓은 역 (전체 번호 · 0 = 없음)
+func clear(){ if [on_ > 0]{ oje.removeObj("tp" + on_); on_ = 0; } }
+func see(int w){                      // w = 승강장 시점에서 기다리는 역 (계통의 몇 번째 · 0 = 내 열차를 따름)
+    int k = w;
+    int c = 0;
+    if [k == 0]{
+        k = ln.next;
+        if [ln.hold > 0] or [ln.over == 1] or [abs(ln.sq(ln.at_) * 10 - ln.s) < 230]{ k = ln.at_; }
+        if [abs(ln.sq(k) * 10 - ln.s) > 420]{ clear(); returnVal(); }
+    }
+    k = ln.SQ[k];
+    if [k == on_]{ returnVal(); }
+    clear();
+    if [k < 7] or [k == 13] or [k == 14] or [k == 26]{
+        c = ln.ST[k * 8 - 6] * 4;
+        oje.setModel([ln.R[c + 1], ln.R[c + 2], ln.R[c + 3]], [1, 1, 1], "tp" + k, "models/tp_" + k + ".glb");
+        oje.setRotation("tp" + k, [0, ln.ST[k * 8 - 3], 0]);
+        on_ = k;
+    }
+}

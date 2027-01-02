@@ -126,6 +126,46 @@ for i, s in FACE:                                      # s = 1: 번호가 커지
         row0 = row; nr += 1
     m.save(f'{R}/models/gt_{i}.glb'); gates += [i, round(float(P[i, 0]), 2), round(float(H[i]), 2), round(float(P[i, 1]), 2), s, round(float(w), 1)]
 if __name__ == '__main__' and 'gates' in __import__('sys').argv: raise SystemExit      # 갱문만 다시
+def level(r):                                          # 길 바닥의 높이 (점마다): 폭 안에서 땅이 솟은 곳까지 덮음 (1.4 m 까지)
+    if 'lv' in r: return r['lv']
+    p, h, w = r['p'], np.array(r['h'], float), r['w'] / 2; t = np.gradient(p, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1); G_ = np.array([[float(hs(q + v * o)) for o in np.linspace(-w - .5, w + .5, 6)] for q, v in zip(p, nn)]); c_ = np.maximum(h, G_[:, 2:4].mean(1)); y = np.maximum(c_, np.minimum(G_.max(1), c_ + 1.4)); up = np.array(r['up'], bool)
+    if len(y) > 6: y = np.where(up, y, np.maximum(y, nd.gaussian_filter1d(nd.maximum_filter1d(y, 3), 1.2, mode='nearest')))
+    return np.where(up, h, y)
+# 길 자리의 땅은 길바닥 아래로 깎음 (넓은 길 · 교차로에서 풀이 솟지 않게)
+for r in RD: r['lv'] = level(r)
+# 만나는 길끼리 (1.5 m 안의 끝점 · 중간점) 는 한 높이로: 다리 쪽이 있으면 그 높이
+EP_ = np.concatenate([r['p'] for r in RD]); EO_ = [(k, a) for k, r in enumerate(RD) for a in range(len(r['p']))]; ET_ = cKDTree(EP_); fix = {}
+for k, r in enumerate(RD):
+    for a in (0, len(r['p']) - 1):
+        g_ = [EO_[i] for i in ET_.query_ball_point(r['p'][a], 1.5)]; g_ = [(q, b) for q, b in g_ if abs(RD[q]['lv'][b] - r['lv'][a]) < 2.5]
+        if len({q for q, _ in g_}) < 2: continue
+        f_ = [RD[q]['lv'][b] for q, b in g_ if RD[q]['up'][b]] or [RD[q]['lv'][b] for q, b in g_ if RD[q]['w'] >= 8.5] or [RD[q]['lv'][b] for q, b in g_]; v = float(np.mean(f_))
+        for q, b in g_: fix.setdefault(q, {})[b] = v
+for q, f in fix.items():
+    y = RD[q]['lv']; k = np.array(sorted(f)); e = np.array([f[b] for b in k]) - y[k]; L_ = np.r_[0, np.cumsum(np.hypot(*np.diff(RD[q]['p'], axis=0).T))]; g_ = np.abs(L_[:, None] - L_[k][None]); z = g_.argmin(1); u_ = np.clip(1 - g_.min(1) / 45, 0, 1); RD[q]['lv'] = y + e[z] * u_ * u_ * (3 - 2 * u_)
+print('만나는 길의 높이를 맞춘 곳', sum(map(len, fix.values())))
+WD_ = [r for r in RD if r['w'] >= 8.5]; w_p = np.concatenate([r['p'] for r in WD_]); w_h = np.concatenate([r['lv'] for r in WD_]); w_w = np.concatenate([np.full(len(r['p']), r['w'] / 2) for r in WD_]); WT_ = cKDTree(w_p); jn = 0
+for r in RD:                                           # 샛길의 끝은 큰길 바닥에 맞춤 (턱이 지지 않게 · 앞 다섯 점에 걸쳐 이어짐)
+    if r['w'] >= 8.5: continue
+    d, i = WT_.query(r['p']); y = r['lv']; on = (d < w_w[i] + 1.5) & (np.abs(w_h[i] - y) < 2.2); e = np.where(on, w_h[i] - .04 - y, 0.); jn += on.any()
+    if on.any(): k = np.flatnonzero(on); g_ = np.abs(np.arange(len(y))[:, None] - k[None]); z = g_.argmin(1); r['lv'] = y + e[k][z] * np.clip(1 - g_.min(1) / 5, 0, 1)
+print('큰길에 맞춘 샛길', jn)
+CV = np.full(HF.shape, 1e9)
+for r in RD:
+    p, y, w = r['p'], r['lv'], r['w'] / 2 + .6; t = np.gradient(p, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1)
+    for a in range(len(p) - 1):
+        if r['up'][a] or r['up'][a + 1]: continue
+        n = max(2, int(np.hypot(*(p[a + 1] - p[a])) / 1.5) + 1); u = np.linspace(0, 1, n)[:, None]; o = np.linspace(-w, w, int(w * 2 / 1.5) + 2)[None]; q = [(p[a, e] * (1 - u) + p[a + 1, e] * u + (nn[a, e] * (1 - u) + nn[a + 1, e] * u) * o) for e in (0, 1)]; yy = np.broadcast_to(y[a] * (1 - u) + y[a + 1] * u - .15, q[0].shape)
+        x_, z_ = np.floor((q[0] - X0) / CELL).astype(int), np.floor((q[1] - Z0) / CELL).astype(int); m_ = (x_ >= 0) & (z_ >= 0) & (x_ < nx - 1) & (z_ < nz - 1)
+        for dx in (0, 1):
+            for dz in (0, 1): np.minimum.at(CV, (z_[m_] + dz, x_[m_] + dx), yy[m_])
+for g in range(G0, NM - 1):                            # 선로 옆 배수로 자리 (W + 3.8 m) 까지도 고르게
+    if K[g] or K[g + 1]: continue
+    for t in np.arange(0, 1, .2):
+        q = P[g] * (1 - t) + P[g + 1] * t; n = np.array([-D[g, 1], D[g, 0]]) / np.hypot(*D[g]); w = W[g] * (1 - t) + W[g + 1] * t + 3.8; o = np.arange(-w, w + .1, 1.)[:, None]; c = (q + n * o - [X0, Z0]) / CELL; i_ = np.floor(c).astype(int)
+        for dx in (0, 1):
+            for dz in (0, 1): np.minimum.at(CV, (i_[:, 1] + dz, i_[:, 0] + dx), H[g] * (1 - t) + H[g + 1] * t - 1.15)
+dp_ = HF - np.minimum(HF, CV); print('길 아래로 깎은 칸', int((CV < HF).sum()), '가장 깊게', round(float((HF - np.minimum(HF, CV)).max()), 2)); HF = np.minimum(HF, CV); HS = np.minimum(HS, np.where(TZ_, HS, CV))
 # ── 땅 그림 ──
 N_ = TILE // CELL; tiles = []; [os.remove(f) for f in glob.glob(R + '/terrain/w_*.png')]; os.makedirs(R + '/terrain', exist_ok=True); q_ = np.round(np.clip(HF, 0, HM - 1) / HM * 65535 / 4) * 4
 for j in range(TZ1 - TZ0):
@@ -133,7 +173,6 @@ for j in range(TZ1 - TZ0):
         c = np.array([(TX0 + i + .5) * TILE, (TZ0 + j + .5) * TILE])
         if RT_.query(c)[0] < 3000: Image.fromarray(q_[j * N_:j * N_ + N_ + 1, i * N_:i * N_ + N_ + 1].astype(np.uint16)).save(f'{R}/terrain/w_{TX0 + i}_{TZ0 + j}.png'); tiles.append((TX0 + i, TZ0 + j))
 # ── 512 m 칸의 모델 ──
-def split(polys): return polys
 BL = []
 RL = [(sg.LineString(r['p']).buffer(r['w'] / 2 + .6), r) for r in RD]; RTr = STRtree([a for a, _ in RL]); RAIL = MID.buffer(16, cap_style=2)
 for r in J('bld'):
@@ -151,6 +190,10 @@ for r in J('bld'):
     elif ar > 260: h, mt = (f or rng.integers(2, 5)) * 3.4, 'office'
     else: h, mt = (f or rng.integers(1, 3)) * 3.1, 'flat'
     BL.append((p, h, mt, float(hs(np.array(p.exterior.coords)).min()), rng.integers(0, 4), c))
+MR_ = so.unary_union([a for a, r in RL if r['w'] >= 7]); shapely.prepare(MR_); DONG = {}; n_ = {}      # 큰길 (상가가 앉는 쪽) · 아파트 동 번호 (단지 = 400 m 칸)
+for k, b in enumerate(BL):
+    if b[2] == 'apt': z = tuple((b[5] // 400).astype(int)); n_[z] = n_.get(z, 0) + 1; DONG[k] = (n_[z] - 1) % 24
+FW = {'af': [(b * 256 + 20, b * 256 + 236, 14, 170) for b in range(4)], 'ab': [(34, 184, 62, 166), (232, 294, 62, 128), (560, 622, 62, 128), (670, 820, 62, 166)], 'cm': [(b * 256 + 8, b * 256 + 248, 42, 180) for b in range(4)], 'vb': [(48, 216, 54, 182), (300, 376, 54, 126), (560, 728, 54, 182), (830, 940, 54, 154)], 'hs': [(40, 230, 50, 150), (330, 410, 60, 130), (560, 760, 20, 196), (840, 950, 60, 150)]}; FW['vi'] = FW['vb']      # 외벽 그림의 창 자리 (1024 점 가운데 · tools/8d_facades.py)
 PAD = []; busy = so.unary_union([a.buffer(1.) for a, r in RL if near_line(r['p'], 560)] + [b[0].buffer(4) for b in BL if RT_.query(b[5])[0] < 560] + [g.buffer(w / 2 + 3) for g, w in water] + [MID.buffer(24)] + [sg.Point(P[i]).buffer(W[i] + 30) for i in range(max(G0 - 700, 0), NM) if K[i] >= 2]); shapely.prepare(busy)
 NEAR_ = 470
 def block(a, b, n=64):                                 # 512 m 칸의 논밭 자리 (칸에서 숲 · 마을 · 물을 뺀 곳) 를 다각형으로
@@ -207,10 +250,6 @@ for k, (g, w) in enumerate(water):
     for c in {tuple((np.array(q) // 512).astype(int)) for p in shapely.get_parts(g) for q in (p.coords if p.geom_type == 'LineString' else p.exterior.coords)}:
         if RT_.query((np.array(c) + .5) * 512)[0] < 1250: CEL.setdefault(c, ([], [], [], []))[3].append(k)
 ck = sorted(c for c in CEL if RT_.query((np.array(c) + .5) * 512)[0] < 1250)
-def level(r):                                          # 길 바닥의 높이 (점마다): 폭 안에서 땅이 솟은 곳까지 덮음 (1.4 m 까지)
-    p, h, w = r['p'], np.array(r['h'], float), r['w'] / 2; t = np.gradient(p, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1); G_ = np.array([[float(hs(q + v * o)) for o in np.linspace(-w - .5, w + .5, 6)] for q, v in zip(p, nn)]); c_ = np.maximum(h, G_[:, 2:4].mean(1)); y = np.maximum(c_, np.minimum(G_.max(1), c_ + 1.4)); up = np.array(r['up'], bool)
-    if len(y) > 6: y = np.where(up, y, np.maximum(y, nd.gaussian_filter1d(nd.maximum_filter1d(y, 3), 1.2, mode='nearest')))
-    return np.where(up, h, y)
 FINE = ('pole', 'steel', 'line', 'rail', 'bulb', 'tank', 'tank2', 'box', 'gut')      # 잔 시설: 가까운 칸에서만 보이는 따로 된 모델 (d_x_z)
 def cell(c):
     bs, rs, ps, ws = CEL[c]; O = np.array([(c[0] + .5) * 512, 0, (c[1] + .5) * 512]); m = Mesh(); q3 = lambda p, y: np.array([p[0] - O[0], y, p[1] - O[2]])
@@ -221,7 +260,9 @@ def cell(c):
     E_M = Mesh(); [E_M.mat_(n_, m.mat[n_][0], 0, .8) for n_ in FINE]
     L_ = Mesh(); [L_.mat_(n_, a, 0, .5, glow=g_) for n_, a, g_ in (('warm', '#ffd79a', 1.5), ('cool', '#e8f0ff', 1.4), ('amb', '#ffc36b', 3.), ('red', '#ff2a18', 2.), ('hall', '#fff1d2', .75))]; L_.mat_('lit', '#ffffff', 0, .9, I + 'f_lit.jpg', glow=.9)      # 밤에만 켜는 불빛
     m.mat_('mud', '#8f8468', 0, .95); m.mat_('water', '#4f5f58', .15, .12)
-    for n in ('apt', 'flat', 'office', 'shed'): [m.mat_(n + str(i), a, 0, .75, I + f'fc_{n}.jpg') for i, a in enumerate(('#ffffff', '#ebe2d4'))]
+    for n, cs in (('af', ('#ffffff', '#efe3d0', '#dfe5ea')), ('ab', ('#ffffff', '#efe3d0', '#dfe5ea')), ('as', ('#ffffff', '#efe3d0', '#dfe5ea')), ('st', ('#ffffff',)), ('cm', ('#ffffff', '#d9cdbb', '#c4cbd0')), ('sh', ('#ffffff',)), ('vb', ('#ffffff',)), ('vi', ('#ffffff',)), ('hs', ('#ffffff', '#e8dcc2', '#d5dcda')), ('pn', ('#ffffff', '#b9cbd8', '#d8d2c0')), ('dr', ('#ffffff',))): [m.mat_(f'{n}{i}', a, 0, .8, I + f'bd_{n}.jpg') for i, a in enumerate(cs)]
+    E_M.mat_('sg', '#ffffff', 0, .6, I + 'bd_sg.jpg'); m.mat_('num', '#ffffff', 0, .8, '../../terra/bdnum.png', alpha=.99)
+    for i, a in enumerate(('#b98a6a', '#7f93a6', '#8fa08a')): m.mat_(f'tc{i}', a, 0, .8)
     for i, a in enumerate(('#b5b8b8', '#5f8a6e')): m.mat_(f'rf{i}', a, .05, .8)
     for k in rs:
         r = RD[k]; p, h, w = r['p'], level(r), r['w'] / 2; t = np.gradient(p, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1); mt = 'dirt' if r['c'] == 'track' else 'road'; dist = RT_.query(p)[0]; gi = RT_.query(p)[1]
@@ -272,26 +313,54 @@ def cell(c):
                     A_, B_ = q3(p[a] + nn[a] * sd * (w - .1), hy(a) + .5), q3(p[a + 1] + nn[a + 1] * sd * (w - .1), hy(a + 1) + .5); E_M.quad('rail', A_, B_, B_ + [0, .32, 0], A_ + [0, .32, 0])
                     if a % 1 == 0: E_M.box('steel', A_ - [0, .1, 0], (.1, .9, .1), 'b')
     for k in bs:
-        p, h, mt, y, col, _ = BL[k]; col %= 2; rr = np.random.default_rng(300 + k); mr = p.minimum_rotated_rectangle; gable = mt == 'flat' and p.area < 230 and mr.geom_type == 'Polygon' and p.area > .72 * mr.area and rr.random() < .8
-        if gable: p = mr; h = min(h, 5.4) if rr.random() < .8 else h
-        near_ = RT_.query(_)[0] < 520; q = np.array(p.exterior.coords)[:-1]; q = q if sg.LinearRing(q).is_ccw else q[::-1]; q = q[::-1]; bay, fl = (48., 45.) if False else (24., 24.); fl = {'apt': 11.6, 'flat': 12.4, 'office': 14.4, 'shed': 10.}[mt]; bay = {'apt': 15., 'flat': 12., 'office': 18., 'shed': 24.}[mt]; n = f'{mt}{col}'; s = 0
-        for a, b in zip(q, np.roll(q, -1, 0)):
-            L = np.hypot(*(b - a)); nu = max(1, int(np.ceil(L / bay))); nv = max(1, int(np.ceil(h / fl)))
-            for iu in range(nu):
-                a_, b_ = a + (b - a) * iu / nu, a + (b - a) * (iu + 1) / nu; uu = L / nu / bay
-                for iv in range(nv):
-                    y0, y1 = y + h * iv / nv, y + h * (iv + 1) / nv; vv = h / nv / fl; V = [q3(a_, y0 - (1.5 if iv == 0 else 0)), q3(b_, y0 - (1.5 if iv == 0 else 0)), q3(b_, y1), q3(a_, y1)]; nr = np.cross(V[1] - V[0], V[2] - V[0]); d = np.array([b_[1] - a_[1], 0, -(b_[0] - a_[0])]); uv = ((0, 1), (uu, 1), (uu, 1 - vv), (0, 1 - vv)); m.quad(n, *V, uv=uv)
-        if near_:                                       # 밤의 창 불빛: 층 · 칸마다 켜짐
-            fh, bw = {'apt': (2.9, 3.75), 'flat': (3.1, 3.), 'office': (3.6, 4.5), 'shed': (0, 0)}[mt]; lit = {'apt': .42, 'flat': .4, 'office': .22, 'shed': 0}[mt]
-            for a, b in zip(q, np.roll(q, -1, 0)):
-                L = np.hypot(*(b - a)); t_ = (b - a) / max(L, 1e-6); o_ = np.array([-t_[1], t_[0]]) * .05
-                for iu in range(int(L / bw) if lit and L > 5 else 0):
-                    for iv in range(int(h / fh + .2)):
-                        if rr.random() > lit: continue
-                        c1, c2 = a + t_ * (iu + .22) * bw, a + t_ * (iu + .78) * bw; y0 = y + iv * fh + 1.0
-                        for sg_ in (1,): V = [q3(c1 + o_ * sg_, y0), q3(c2 + o_ * sg_, y0), q3(c2 + o_ * sg_, y0 + 1.35), q3(c1 + o_ * sg_, y0 + 1.35)]
-                        if sg.Polygon(q).contains(sg.Point((c1 + c2) / 2 + o_)): V = [v - [2 * o_[0], 0, 2 * o_[1]] for v in V]
-                        n_ = np.cross(V[1] - V[0], V[2] - V[0]); w_ = V[0] - q3(_, y0); f_ = n_ @ w_ > 0; L_.quad('warm' if rr.random() < .6 else 'cool', *(V if f_ else V[::-1]))
+        p, h, mt, y, col, _ = BL[k]; cz = col % 3; col %= 2; rr = np.random.default_rng(300 + k); mr = p.minimum_rotated_rectangle; rect = mr.geom_type == 'Polygon' and p.area > .72 * mr.area; gable = mt == 'flat' and p.area < 230 and rect and rr.random() < .8; slope = mt == 'shed' and rect and p.area > 150 and p.area > .88 * mr.area and rr.random() < .8
+        if gable: h = min(h, 5.4) if rr.random() < .8 else h
+        if gable or slope: p = mr
+        near_ = RT_.query(_)[0] < 520; q = np.array(p.exterior.coords)[:-1]; q = q if sg.LinearRing(q).is_ccw else q[::-1]; q = q[::-1]; e = np.array(mr.exterior.coords)[:3] if mr.geom_type == 'Polygon' else q[:3]; ax = e[1] - e[0] if np.hypot(*(e[1] - e[0])) > np.hypot(*(e[2] - e[1])) else e[2] - e[1]; ax = ax / np.hypot(*ax); WL = []
+        shop = mt == 'office' and p.distance(MR_) < 22; kd = {'apt': 'a', 'shed': 'pn'}.get(mt) or ('cm' if shop or p.area > 700 else ('hs' if gable and rr.random() < .62 else 'vb' if rr.random() < .5 else 'vi')); fh, bw = {'a': (2.9, 15.), 'pn': (h, 24.), 'cm': (3.6, 16.), 'hs': (2.9, 11.), 'vb': (3.1, 12.), 'vi': (3.1, 12.)}[kd]; nf = max(1, int(round(h / fh))); h = nf * fh; ro = int(rr.integers(0, 4)) / 4; cz = cz if kd in ('a', 'cm', 'hs', 'pn') else 0
+        if kd == 'a': cz = int(np.abs((_ // 400).astype(int) @ [7, 13])) % 3      # 한 단지는 한 가지 빛깔
+        def wl(M_, n, a, b, y0, y1, uv4, o=0.): t_ = (b - a) / max(np.hypot(*(b - a)), 1e-6); o_ = np.array([-t_[1], t_[0]]) * o; u0, u1, v0, v1 = uv4; M_.quad(n, q3(a + o_, y0), q3(b + o_, y0), q3(b + o_, y1), q3(a + o_, y1), uv=((u0, v0), (u1, v0), (u1, v1), (u0, v1)))      # v0 = 아래
+        for a, b in zip(q, np.roll(q, -1, 0)):          # 벽: 층과 칸을 딱 맞춰 창이 잘리지 않게
+            L = np.hypot(*(b - a))
+            if L < .05: continue
+            t_ = (b - a) / L; no = np.array([-t_[1], t_[0]]); nb = max(1, int(round(L / bw * 4))) / 4; wl(m, 'st0', a, b, y - 1.5, y + .02, (0, L / 6, .25, 0), .02)
+            if kd == 'pn': wl(m, f'pn{cz}', a, b, y, y + h, (0, max(1, round(L / 6)) / 4, 1, 0)); continue
+            if kd == 'a':
+                lo = abs(t_ @ ax) > .7; n = ('af' if (no[1] > 0 if abs(no[1]) > .25 else no[0] > 0) else 'ab') if lo and L > 5.5 else 'as'; wl(m, f'{n}{cz}', a, b, y, y + h, (0, nb, 0, -nf / 4))
+                if n != 'as': WL.append((a, b, n, nb, 0)); continue
+                if not lo and L > 7:
+                    c1, c2 = a + t_ * L * .36, a + t_ * L * .64; wl(m, 'st0', a, b, y, y + 2 * fh, (0, L / 6, 1, 0), .05); wl(m, f'tc{cz}', c1, c2, y + 2 * fh, y + h, (0, 1, 0, 1), .04)
+                    if near_ and k in DONG: z = DONG[k]; c0 = (a + b) / 2; w_ = min(3.1, L * .4); u_, v_ = z % 6 * 170 / 1024, z // 6 * 192 / 768; wl(m, f'{n}{cz}', c0 - t_ * w_, c0 + t_ * w_, y + h - 2.1 * fh, y + h - .6 * fh, (.02, .3, .9, .6), .07); wl(m, 'num', c0 - t_ * w_ * .9, c0 + t_ * w_ * .9, y + h - 2.2 * fh, y + h - .5 * fh, (u_ + .004, u_ + .162, v_ + .24, v_ + .01), .12)
+                continue
+            fr = shop and L > 4 and MR_.distance(sg.Point((a + b) / 2 + no * 5)) < 14
+            if L < 2.2: wl(m, f'as{cz}' if kd in ('cm', 'hs') else f'{kd}{cz}', a, b, y, y + h, (.44, .46, 0, -nf / 4)); continue
+            f0 = 1 if fr else 0
+            if fr:
+                ns = max(1, int(round(L / 4.2))); wl(m, 'sh0', a, b, y, y + fh, (ro, ro + ns / 4, 1, 0))
+                if near_:
+                    for iu in range(ns): z = int(rr.integers(32)); u_, v_ = z % 4 / 4, z // 4 / 8; c1, c2 = a + t_ * L * (iu + .04) / ns, a + t_ * L * (iu + .96) / ns; wl(E_M, 'sg', c1, c2, y + 2.55, y + 3.42, (u_ + .002, u_ + .248, v_ + .123, v_ + .002), .16)
+                    for iv in range(1, nf):
+                        for iu in range(ns):
+                            if rr.random() < .5: z = int(rr.integers(32)); u_, v_ = z % 4 / 4, z // 4 / 8; w_ = L / ns; c1, c2 = a + t_ * w_ * (iu + .1), a + t_ * w_ * (iu + .9); wl(E_M, 'sg', c1, c2, y + iv * fh + .02, y + iv * fh + .92, (u_ + .002, u_ + .248, v_ + .123, v_ + .002), .14)
+            if nf > f0: wl(m, f'{kd}{cz}', a, b, y + f0 * fh, y + h, (ro, ro + nb, 0, -(nf - f0) / 4)); WL.append((a, b, kd, nb, f0))
+        if kd == 'pn' and near_ and h > 5:              # 공장의 셔터 문 · 작은 문
+            a, b = max(zip(q, np.roll(q, -1, 0)), key=lambda z: np.hypot(*(z[1] - z[0]))); L = np.hypot(*(b - a)); t_ = (b - a) / L
+            for x0 in np.arange(5, L - 9, 14): wl(m, 'dr0', a + t_ * x0, a + t_ * (x0 + 4.4), y, y + 4.3, (0, .5, 1, 0), .06); wl(m, 'dr0', a + t_ * (x0 + 5.6), a + t_ * (x0 + 6.6), y, y + 2.2, (.5, 1, 1, 0), .06)
+        if near_ and mt != 'shed':                      # 밤의 창 불빛: 그림의 창 자리에 맞춤
+            lit = {'a': .42, 'cm': .24}.get(kd, .4)
+            for a, b, n, nb, f0 in WL:
+                wi = 1 / nb; r0_ = ro if n not in ('af', 'ab') else 0
+                for iu in range(int(np.ceil(nb + r0_))):
+                    for x0, x1, v0, v1 in FW[n]:
+                        c0, c1 = (iu + x0 / 1024 - r0_) * wi, (iu + x1 / 1024 - r0_) * wi
+                        if c0 < 0 or c1 > 1: continue
+                        for iv in range(f0, nf):
+                            if rr.random() < lit: wl(L_, 'warm' if rr.random() < .6 else 'cool', a + (b - a) * c0, a + (b - a) * c1, y + (iv + 1 - v1 / 256) * fh, y + (iv + 1 - v0 / 256) * fh, (0, 1, 0, 1), .06)
+        if slope:                                       # 공장의 낮은 맞배지붕
+            e = np.array(p.exterior.coords)[:4]; e = e if np.hypot(*(e[1] - e[0])) >= np.hypot(*(e[2] - e[1])) else np.roll(e, -1, 0); z0, z1 = (e[0] + e[3]) / 2, (e[1] + e[2]) / 2; rs_ = np.hypot(*(e[2] - e[1])) * .07
+            for V in ([q3(e[0], y + h), q3(e[1], y + h), q3(z1, y + h + rs_), q3(z0, y + h + rs_)], [q3(e[3], y + h), q3(e[2], y + h), q3(z1, y + h + rs_), q3(z0, y + h + rs_)]): n_ = np.cross(V[1] - V[0], V[2] - V[0]); m.quad(f'tl{[2, 0, 5][cz]}', *(V if n_[1] > 0 else V[::-1]))
+            for c1, c2, z in ((e[0], e[3], z0), (e[1], e[2], z1)): V = np.array([q3(c1, y + h), q3(c2, y + h), q3(z, y + h + rs_)]); m.tri('gut', V); m.tri('gut', V[::-1])
+            continue
         if gable:                                       # 박공지붕 (처마 50 cm · 기와 모양 강판) · 박공벽
             e = np.array(p.exterior.coords)[:4]; e = e if np.hypot(*(e[1] - e[0])) >= np.hypot(*(e[2] - e[1])) else np.roll(e, -1, 0); u = e[1] - e[0]; La = np.hypot(*u); u = u / La; v = e[2] - e[1]; Lb = np.hypot(*v); v = v / Lb; rs_ = Lb / 2 * rr.uniform(.38, .55); tl = f'tl{rr.choice(6, p=[.24, .22, .2, .12, .1, .12])}'; o = .5; dn = o * rs_ / (Lb / 2)
             r0, r1 = e[0] + v * Lb / 2 - u * o, e[0] + v * Lb / 2 + u * (La + o)
@@ -300,8 +369,14 @@ def cell(c):
             for c1, c2, s1 in ((e[0], e[3], -1), (e[1], e[2], 1)): V = np.array([q3(c1, y + h), q3(c2, y + h), q3((c1 + c2) / 2, y + h + rs_)]); n_ = np.cross(V[1] - V[0], V[2] - V[0]); f_ = n_[0] * u[0] * s1 + n_[2] * u[1] * s1 > 0; m.tri('gut', V if f_ else V[::-1])
             continue
         if near_ and mt != 'shed' and p.area > 40:      # 옥상: 난간벽 · 계단실 · 물탱크
-            for a, b in zip(q, np.roll(q, -1, 0)): E_M.quad('gut', q3(a, y + h), q3(b, y + h), q3(b, y + h + .9), q3(a, y + h + .9))
-            c1 = np.array(p.representative_point().coords[0]); hb = 4.2 if mt == 'apt' else 2.6; E_M.box('box', q3(c1, y + h + hb / 2), (5.5 if mt == 'apt' else 3.2, hb, 5.5 if mt == 'apt' else 3.4), 'b')
+            for a, b in zip(q, np.roll(q, -1, 0)): (wl(m, f'tc{cz}', a, b, y + h, y + h + 1.5, (0, 1, 0, 1), .03), wl(m, f'tc{cz}', b, a, y + h, y + h + 1.5, (0, 1, 0, 1))) if mt == 'apt' else E_M.quad('gut', q3(a, y + h), q3(b, y + h), q3(b, y + h + .9), q3(a, y + h + .9))
+            c1 = np.array(p.representative_point().coords[0]); hb = 5.2 if mt == 'apt' else 2.6; f2 = np.arctan2(ax[0], ax[1]); R2 = np.array([[np.cos(f2), 0, np.sin(f2)], [0, 1, 0], [-np.sin(f2), 0, np.cos(f2)]])
+            if mt == 'apt':                             # 계단탑: 길이를 따라 18 m 마다 하나씩 솟음
+                pr = (q - c1) @ ax; nt = max(1, int(round((pr.max() - pr.min()) / 18)))
+                for z in range(nt):
+                    c3 = c1 + ax * (pr.min() + (pr.max() - pr.min()) * (z + .5) / nt)
+                    if p.contains(sg.Point(c3)): m.box(f'tc{cz}', q3(c3, y + h + hb / 2), (5., hb, 6.4), 'b', R2); E_M.box('box', q3(c3, y + h + hb + .12), (5.7, .24, 7.1), '', R2)
+            else: E_M.box('box', q3(c1, y + h + hb / 2), (3.2, hb, 3.4), 'b', R2); E_M.box('steel', q3(c1, y + h + 1.) + R2 @ np.array([1.62, 0, 0]), (.06, 2., .9), 'b', R2)
             if mt != 'apt' and rr.random() < .7: c2 = c1 + [2.9, .4]; E_M.cyl('tank' if rr.random() < .5 else 'tank2', q3(c2, y + h), q3(c2, y + h + 1.7), .85, 10)
             if mt == 'apt': L_.box('red', q3(c1, y + h + hb + .3), (.4, .4, .4))
         T = [np.array(t.exterior.coords)[:3] for t in (shapely.get_parts(shapely.constrained_delaunay_triangles(p)))]; T = np.concatenate([t if cr(t) < 0 else t[::-1] for t in T]); m.tri(f'rf{col}', np.c_[T[:, 0] - O[0], np.full(len(T), y + h), T[:, 1] - O[2]])
@@ -340,7 +415,7 @@ def cell(c):
             n = max(2, int(g.length / 10)); q = np.array([g.interpolate(t, True).coords[0] for t in np.linspace(0, 1, n)]); t = np.gradient(q, axis=0); t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6); nn = np.stack([-t[:, 1], t[:, 0]], 1); y = nd.minimum_filter1d(nd.gaussian_filter1d(hf(q), 2, mode='nearest'), 3) + (.75 if w > 10 else .4)
             for a in range(n - 1):
                 if box_.contains(sg.Point(q[a])): V = [q3(q[a] - nn[a] * w / 2, y[a]), q3(q[a] + nn[a] * w / 2, y[a]), q3(q[a + 1] + nn[a + 1] * w / 2, y[a + 1]), q3(q[a + 1] - nn[a + 1] * w / 2, y[a + 1])]; nr = np.cross(V[1] - V[0], V[2] - V[0]); m.quad('water', *(V if nr[1] > 0 else V[::-1]))
-    both(m, ('conc', 'deck', 'gut')); both(E_M, ('line', 'rail', 'gut')); fuse(m, ['lane', 'gold', 'dirt', 'conc', 'deck', 'gut', 'mud'], I + 'f_pal.png', rough=.9); fuse(E_M, FINE, I + 'f_pal.png'); fuse(L_, ['warm', 'cool', 'hall'], I + 'f_pal.png', glow=1.3); fuse(L_, ['amb', 'red'], I + 'f_pal.png', 'pal2', glow=2.6); dt_ = len(E_M.m['pal'][0]) > 0
+    both(m, ('conc', 'deck', 'gut')); both(E_M, ('line', 'rail', 'gut')); fuse(m, ['lane', 'gold', 'dirt', 'conc', 'deck', 'gut', 'mud', 'tc0', 'tc1', 'tc2'], I + 'f_pal.png', rough=.9); fuse(E_M, FINE, I + 'f_pal.png'); fuse(L_, ['warm', 'cool', 'hall'], I + 'f_pal.png', glow=1.3); fuse(L_, ['amb', 'red'], I + 'f_pal.png', 'pal2', glow=2.6); dt_ = len(E_M.m['pal'][0]) + len(E_M.m['sg'][0]) > 0
     if dt_: E_M.save(f'{R}/models/gd/d_{c[0]}_{c[1]}.glb')
     n = m.save(f'{R}/models/gd/g_{c[0]}_{c[1]}.glb'); lt = any(v[0] for v in L_.m.values())
     if lt: L_.save(f'{R}/models/gd/n_{c[0]}_{c[1]}.glb')

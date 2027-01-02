@@ -162,10 +162,14 @@ func tread(float m, int w, int gr, int b2){            // 길 위 m (미터) 의
     float dz = (R[b + 3] - R[p + 3]) * g + (R[e + 3] - R[a + 3]) * f;
     float d = sqrt(dx * dx + dz * dz);
     if [d < 0.1]{ d = 10; }
-    float o = 0 - (lay(gr, a / 4) * g + lay(gr, b / 4) * f) * w;            // 좌측통행
-    hx = R[a + 1] * g + R[b + 1] * f - dz / d * o;
-    hy = R[a + 2] * g + R[b + 2] * f;
-    hz = R[a + 3] * g + R[b + 3] * f + dx / d * o;
+    float k0 = 0 - f * 0.5 * g * g;       // 네 점을 지나는 매끈한 곡선의 몫 (선로 모델 tools/4_line.py 의 cr 과 같은 식)
+    float k1 = 1 + f * f * (1.5 * f - 2.5);
+    float k2 = f * (0.5 + 2 * f - 1.5 * f * f);
+    float k3 = f * f * (f - 1) * 0.5;
+    float o = 0 - (lay(gr, p / 4) * k0 + lay(gr, a / 4) * k1 + lay(gr, b / 4) * k2 + lay(gr, e / 4) * k3) * w;            // 좌측통행
+    hx = R[p + 1] * k0 + R[a + 1] * k1 + R[b + 1] * k2 + R[e + 1] * k3 - dz / d * o;
+    hy = R[p + 2] * k0 + R[a + 2] * k1 + R[b + 2] * k2 + R[e + 2] * k3;
+    hz = R[p + 3] * k0 + R[a + 3] * k1 + R[b + 3] * k2 + R[e + 3] * k3 + dx / d * o;
 }
 func at(float m){ vs = dv; rest_(m, way, ex + 1, br, 6.9); vs = 0; }
 func rest_(float m, int w, int gr, int b2, float c){    // 두 대차 (±c m) 가 레일 위에 놓인 차의 자리 · 방위 · 기울기
